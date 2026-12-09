@@ -35,16 +35,24 @@
 
 #include <WebCore/DoublePoint.h>
 #include <WebCore/EventTarget.h>
+#include <WebCore/GCAllocation.h>
+#include <WebCore/GCMember.h>
+#include <WebCore/GCObject.h>
 #include <WebCore/LayoutPoint.h>
-#include <wtf/RefCounted.h>
 #include <wtf/RefPtr.h>
 
 namespace WebCore {
 
 class LocalFrame;
 
-class Touch : public RefCounted<Touch> {
+// GC allocated (GC DOM Phase 2): the object lives in its main-world JS wrapper cell, and
+// Ref<Touch> is a pin. TouchList traces its touches. (The IOS_TOUCH_EVENTS Touch is a
+// different class and is not converted.)
+class Touch final : public GCObject {
+    WEBCORE_MAKE_GC_ALLOCATED(Touch);
 public:
+    using GCRootType = Touch;
+
     static Ref<Touch> create(LocalFrame* frame, EventTarget* target,
         int identifier, const DoublePoint& screenPos, const DoublePoint& pagePos,
         const DoubleSize& radius, float rotationAngle, float force, double twist = 0)
@@ -53,7 +61,7 @@ public:
             *new Touch(frame, target, identifier, screenPos, pagePos, radius, rotationAngle, twist, force));
     }
 
-    ~Touch();
+    ~Touch(); // Runs at sweep (destroyGCObject).
 
     EventTarget* target() const LIFETIME_BOUND { return m_target.get(); }
     int identifier() const { return m_identifier; }
@@ -71,6 +79,9 @@ public:
     const DoublePoint& absoluteLocation() const LIFETIME_BOUND { return m_absoluteLocation; }
     Ref<Touch> cloneWithNewTarget(EventTarget*) const;
 
+    // GC thread (bound into s_gcTypeInfo).
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
+
 private:
     Touch(LocalFrame*, EventTarget*, int identifier,
         const DoublePoint& screenPosition, const DoublePoint& pagePosition,
@@ -80,7 +91,9 @@ private:
         const DoublePoint& screenPosition, const DoublePoint& pagePosition,
         const DoubleSize& radius, float rotationAngle, double twist, float force, DoublePoint absoluteLocation);
 
-    const RefPtr<EventTarget> m_target;
+    // A mixed EventTarget (Dynamic GCMember). Set once, in the constructor. Traced (flip item X4,
+    // phase3-spec §12.3).
+    GCMember<EventTarget> m_target;
     int m_identifier;
     // Position relative to the viewport in CSS px.
     DoublePoint m_clientPosition;
@@ -96,6 +109,14 @@ private:
     float m_force;
     DoublePoint m_absoluteLocation;
 };
+
+template<typename Visitor>
+void Touch::visitGCMembers(Visitor& visitor) const
+{
+    // A node target is a GC cell that nothing else need keep alive (phase3-spec §12.3). Touch is held only by
+    // traced TouchLists (TouchEvent's GCMembers) and transient Ref<TouchList>s, so this adds no cycle.
+    m_target.visit(visitor, *this);
+}
 
 } // namespace WebCore
 

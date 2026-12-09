@@ -34,7 +34,7 @@ namespace WebCore {
 class TimeRanges;
 
 class BufferedChangeEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(BufferedChangeEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(BufferedChangeEvent);
 public:
     ~BufferedChangeEvent();
 

@@ -29,12 +29,13 @@
 
 #if ENABLE(PICTURE_IN_PICTURE_API)
 
+#include "JSPictureInPictureEvent.h"
 #include "PictureInPictureWindow.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(PictureInPictureEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(PictureInPictureEvent);
 
 Ref<PictureInPictureEvent> PictureInPictureEvent::create(const AtomString& type, Init&& init, IsTrusted isTrusted)
 {

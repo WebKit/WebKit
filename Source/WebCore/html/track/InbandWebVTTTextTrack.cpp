@@ -35,12 +35,12 @@
 #include "ScriptExecutionContext.h"
 #include "VTTCue.h"
 #include "VTTRegionList.h"
-#include <wtf/TZoneMallocInlines.h>
+#include "JSTextTrack.h"
 #include <wtf/text/CString.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(InbandWebVTTTextTrack);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL_WITH_WRAPPER(InbandWebVTTTextTrack, TextTrack);
 
 inline InbandWebVTTTextTrack::InbandWebVTTTextTrack(ScriptExecutionContext& context, InbandTextTrackPrivate& trackPrivate)
     : InbandTextTrack(context, trackPrivate)
@@ -81,7 +81,7 @@ void InbandWebVTTTextTrack::parseWebVTTCueData(ISOWebVTTCue&& cueData)
 
 void InbandWebVTTTextTrack::newCuesParsed()
 {
-    RefPtr document = dynamicDowncast<Document>(scriptExecutionContext());
+    auto* document = dynamicDowncast<Document>(scriptExecutionContext());
     if (!document)
         return;
 

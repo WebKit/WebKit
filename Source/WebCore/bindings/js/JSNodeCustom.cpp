@@ -59,40 +59,19 @@
 #include "RegisteredEventListener.h"
 #include "SVGElement.h"
 #include "ShadowRoot.h"
-#include "GCReachableRef.h"
 #include "Text.h"
 #include "WebCoreOpaqueRootInlines.h"
+
+#include "HTMLDocument.h"
+#include "JSDOMGCWrapper.h"
+#include "JSHTMLDocument.h"
+#include "JSXMLDocument.h"
+#include "XMLDocument.h"
 
 namespace WebCore {
 
 using namespace JSC;
 using namespace HTMLNames;
-
-bool JSNodeOwner::isReachableFromOpaqueRoots(JSC::Handle<JSC::Unknown> handle, void*, AbstractSlotVisitor& visitor, ASCIILiteral* reason)
-{
-    SUPPRESS_UNCHECKED_LOCAL auto& node = downcast<JSNode>(handle.slot()->asCell())->wrapped();
-    if (!node.isConnected()) {
-        if (GCReachableRefMap::contains(node) || node.isInCustomElementReactionQueue()) {
-            if (reason) [[unlikely]]
-                *reason = "Node is scheduled to be used in an async script invocation)"_s;
-            return true;
-        }
-    }
-
-    if (reason) [[unlikely]]
-        *reason = "Connected node"_s;
-
-    return containsWebCoreOpaqueRoot(visitor, node);
-}
-
-template<typename Visitor>
-void JSNode::visitAdditionalChildrenInGCThread(Visitor& visitor)
-{
-    // Cannot ref on the GC thread.
-    SUPPRESS_UNCOUNTED_ARG SUPPRESS_UNCHECKED_ARG addWebCoreOpaqueRoot(visitor, wrapped());
-}
-
-DEFINE_VISIT_ADDITIONAL_CHILDREN_IN_GC_THREAD(JSNode);
 
 JSDOMGlobalObject* globalObjectForNode(Node& node, JSDOMGlobalObject* globalObject)
 {
@@ -107,82 +86,47 @@ JSDOMGlobalObject* globalObjectForNode(Node& node, JSDOMGlobalObject* globalObje
     return globalObject;
 }
 
-static ALWAYS_INLINE JSValue createWrapperForGlobalObject(JSGlobalObject* lexicalGlobalObject, JSDOMGlobalObject* globalObject, Ref<Node>&& node)
+// A document's wrapper is created by its window's (the window's "document" property): make the window's
+// wrapper first. That may expose the document.
+static void createWindowWrapperFirst(JSDOMGlobalObject& globalObject, Document& document)
 {
-    ASSERT(!getCachedWrapper(globalObject->world(), node));
+    if (RefPtr window = document.window())
+        toJS(&globalObject, *window);
+}
 
-    JSDOMObject* wrapper;
-    switch (node->nodeType()) {
-    case NodeType::Element:
-        if (is<HTMLElement>(node))
-            wrapper = createJSHTMLWrapper(globalObject, uncheckedDowncast<HTMLElement>(WTF::move(node)));
-        else if (is<SVGElement>(node))
-            wrapper = createJSSVGWrapper(globalObject, uncheckedDowncast<SVGElement>(WTF::move(node)));
-#if ENABLE(MATHML)
-        else if (is<MathMLElement>(node))
-            wrapper = createJSMathMLWrapper(globalObject, uncheckedDowncast<MathMLElement>(WTF::move(node)));
-#endif
-        else
-            wrapper = createWrapper<Element>(globalObject, WTF::move(node));
-        break;
-    case NodeType::Attribute:
-        wrapper = createWrapper<Attr>(globalObject, WTF::move(node));
-        break;
-    case NodeType::Text:
-        wrapper = createWrapper<Text>(globalObject, WTF::move(node));
-        break;
-    case NodeType::CDATASection:
-        wrapper = createWrapper<CDATASection>(globalObject, WTF::move(node));
-        break;
-    case NodeType::ProcessingInstruction:
-        wrapper = createWrapper<ProcessingInstruction>(globalObject, WTF::move(node));
-        break;
-    case NodeType::Comment:
-        wrapper = createWrapper<Comment>(globalObject, WTF::move(node));
-        break;
-    case NodeType::Document:
-        // we don't want to cache the document itself in the per-document dictionary
-        return toJS(lexicalGlobalObject, globalObject, uncheckedDowncast<Document>(node.get()));
-    case NodeType::DocumentType:
-        wrapper = createWrapper<DocumentType>(globalObject, WTF::move(node));
-        break;
-    case NodeType::DocumentFragment:
-        if (node->isShadowRoot())
-            wrapper = createWrapper<ShadowRoot>(globalObject, WTF::move(node));
-        else
-            wrapper = createWrapper<DocumentFragment>(globalObject, WTF::move(node));
-        break;
-    default:
-        wrapper = createWrapper<Node>(globalObject, WTF::move(node));
+NEVER_INLINE JSObject* exposeNode(JSDOMGlobalObject& globalObject, Node& node)
+{
+    ASSERT(globalObject.world().isNormal());
+    auto* cell = gcCell(node);
+    if (node.isGCExposed())
+        return asObject(cell);
+    if (auto* document = dynamicDowncast<Document>(node)) [[unlikely]] {
+        createWindowWrapperFirst(globalObject, *document);
+        if (node.isGCExposed())
+            return asObject(cell);
     }
-
-    return wrapper;
+    // The realm is the node's document's, not the caller's (phase3-spec §10.1).
+    return exposeGCObject(*globalObjectForNode(node, &globalObject), cell, static_cast<const GCObject&>(node));
 }
 
-static ALWAYS_INLINE JSValue createWrapperInline(JSGlobalObject* lexicalGlobalObject, JSDOMGlobalObject* globalObject, Ref<Node>&& node)
+JSObject* getOrCreateOutOfLineNodeWrapper(JSDOMGlobalObject& globalObject, Node& node)
 {
-    return createWrapperForGlobalObject(lexicalGlobalObject, globalObjectForNode(node, globalObject), WTF::move(node));
+    auto& world = globalObject.world();
+    ASSERT(!world.isNormal());
+    auto* cell = gcCell(node);
+    if (auto* wrapper = getCachedGCWrapper(world, cell))
+        return wrapper;
+    if (auto* document = dynamicDowncast<Document>(node)) [[unlikely]] {
+        createWindowWrapperFirst(globalObject, *document);
+        if (auto* wrapper = getCachedGCWrapper(world, cell))
+            return wrapper;
+    }
+    return getOrCreateOutOfLineGCWrapper(*globalObjectForNode(node, &globalObject), cell);
 }
 
-JSValue createWrapper(JSGlobalObject* lexicalGlobalObject, JSDOMGlobalObject* globalObject, Ref<Node>&& node)
+void exposeNodeInDocumentRealmSlowCase(Node& node, Document& document)
 {
-    return createWrapperInline(lexicalGlobalObject, globalObject, WTF::move(node));
-}
-    
-JSValue toJSNewlyCreated(JSGlobalObject* lexicalGlobalObject, JSDOMGlobalObject* globalObject, Ref<Node>&& node)
-{
-    return createWrapperInline(lexicalGlobalObject, globalObject, WTF::move(node));
-}
-
-JSC::JSObject* getOutOfLineCachedWrapper(JSDOMGlobalObject* globalObject, Node& node)
-{
-    ASSERT(!globalObject->world().isNormal());
-    return globalObject->world().wrappers().get(&node);
-}
-
-void createNodeWrapperInDocumentRealmSlowCase(Node& node, Document& document)
-{
-    ASSERT(!node.wrapper());
+    ASSERT(!node.isGCExposed());
 
     // FIXME: This only preserves the realm for the main world.
     auto* globalObject = [&] -> JSDOMGlobalObject* {
@@ -197,7 +141,50 @@ void createNodeWrapperInDocumentRealmSlowCase(Node& node, Document& document)
         return;
 
     JSLockHolder lock(globalObject);
-    createWrapperForGlobalObject(globalObject, globalObject, node);
+    exposeGCObject(*globalObject, gcCell(node), static_cast<const GCObject&>(node));
 }
+
+#if ASSERT_ENABLED
+// The JS class of each kind of node, as a table.
+const ClassInfo* expectedJSClassInfoForNode(const Node& node)
+{
+    switch (node.nodeType()) {
+    case NodeType::Element:
+        if (auto* element = dynamicDowncast<HTMLElement>(node))
+            return expectedJSClassInfoForHTMLElement(*element);
+        if (auto* element = dynamicDowncast<SVGElement>(node))
+            return expectedJSClassInfoForSVGElement(*element);
+#if ENABLE(MATHML)
+        if (auto* element = dynamicDowncast<MathMLElement>(node))
+            return expectedJSClassInfoForMathMLElement(*element);
+#endif
+        return JSElement::info();
+    case NodeType::Attribute:
+        return JSAttr::info();
+    case NodeType::Text:
+        return JSText::info();
+    case NodeType::CDATASection:
+        return JSCDATASection::info();
+    case NodeType::ProcessingInstruction:
+        return JSProcessingInstruction::info();
+    case NodeType::Comment:
+        return JSComment::info();
+    case NodeType::Document:
+        // The generated toJSNewlyCreated(Document).
+        if (is<HTMLDocument>(node))
+            return JSHTMLDocument::info();
+        if (is<XMLDocument>(node))
+            return JSXMLDocument::info();
+        return JSDocument::info();
+    case NodeType::DocumentType:
+        return JSDocumentType::info();
+    case NodeType::DocumentFragment:
+        if (node.isShadowRoot())
+            return JSShadowRoot::info();
+        return JSDocumentFragment::info();
+    }
+    return JSNode::info();
+}
+#endif // ASSERT_ENABLED
 
 } // namespace WebCore

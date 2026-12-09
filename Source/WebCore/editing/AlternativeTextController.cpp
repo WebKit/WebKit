@@ -123,7 +123,7 @@ void AlternativeTextController::startAlternativeTextUITimer(AlternativeTextType 
     if (type == AlternativeTextType::Correction)
         m_rangeWithAlternative = std::nullopt;
     m_type = type;
-    m_timer = protect(protect(m_document)->eventLoop())->scheduleTask(correctionPanelTimerInterval, TaskSource::UserInteraction, [weakThis = WeakPtr { *this }] {
+    m_timer = protect(keepAlive(m_document.get())->eventLoop())->scheduleTask(correctionPanelTimerInterval, TaskSource::UserInteraction, [weakThis = WeakPtr { *this }] {
         if (CheckedPtr checkedThis = weakThis.get())
             checkedThis->timerFired();
     });
@@ -247,7 +247,7 @@ void AlternativeTextController::respondToUnappliedSpellCorrection(const VisibleS
     if (CheckedPtr client = alternativeTextClient())
         client->recordAutocorrectionResponse(AutocorrectionResponse::Reverted, corrected, correction);
 
-    Ref document = m_document;
+    GCKeepAliveRef document = m_document.get();
     RefPtr protectedFrame { document->frame() };
     document->updateLayout();
 
@@ -265,7 +265,7 @@ void AlternativeTextController::timerFired()
     m_isDismissedByEditing = false;
     switch (m_type) {
     case AlternativeTextType::Correction: {
-        Ref document = m_document;
+        GCKeepAliveRef document = m_document.get();
         VisibleSelection selection(document->selection().selection());
         VisiblePosition start(selection.start(), selection.affinity());
         VisiblePosition p = startOfWord(start, WordSide::LeftWordIfOnBoundary);
@@ -377,10 +377,10 @@ bool AlternativeTextController::canEnableAutomaticSpellingCorrection() const
 {
 #if ENABLE(AUTOCORRECT)
     auto position = m_document->selection().selection().start();
-    if (RefPtr control = enclosingTextFormControl(position)) {
+    if (GCKeepAlivePtr control = enclosingTextFormControl(position)) {
         if (!control->shouldAutocorrect())
             return false;
-    } else if (RefPtr editableRoot = dynamicDowncast<HTMLElement>(position.rootEditableElement()); editableRoot && !editableRoot->shouldAutocorrect())
+    } else if (auto* editableRoot = dynamicDowncast<HTMLElement>(position.rootEditableElement()); editableRoot && !editableRoot->shouldAutocorrect())
         return false;
 #endif
 
@@ -586,7 +586,7 @@ void AlternativeTextController::markPrecedingWhitespaceForDeletedAutocorrectionA
 
 bool AlternativeTextController::processMarkersOnTextToBeReplacedByResult(const TextCheckingResult& result, const SimpleRange& rangeWithAlternative, const String& stringToBeReplaced)
 {
-    Ref document = m_document;
+    GCKeepAliveRef document = m_document.get();
     CheckedRef markers = document->markers();
     if (markers->hasMarkers(rangeWithAlternative, DocumentMarkerType::Replacement)) {
         if (result.type == TextCheckingType::Correction)
@@ -635,7 +635,7 @@ bool AlternativeTextController::respondToMarkerAtEndOfWord(RenderedDocumentMarke
         return false;
     if (&marker == m_markerForLastResponse.get())
         return true;
-    RefPtr node = endOfWordPosition.containerNode();
+    GCKeepAlivePtr node = endOfWordPosition.containerNode();
     auto wordRange = makeSimpleRange(*node, marker);
     String currentWord = plainText(wordRange);
     if (!currentWord.length())
@@ -701,7 +701,7 @@ void AlternativeTextController::applyAlternativeTextToRange(const SimpleRange& r
     auto paragraphStart = makeBoundaryPoint(startOfParagraph(makeDeprecatedLegacyPosition(range.start)));
     if (!paragraphStart)
         return;
-    Ref treeScopeRoot = range.start.container->treeScope().rootNode();
+    GCKeepAliveRef treeScopeRoot = range.start.container->treeScope().rootNode();
     auto treeScopeStart = BoundaryPoint { treeScopeRoot.get(), 0 };
     auto correctionOffsetInParagraph = characterCount({ *paragraphStart, range.start });
     auto paragraphOffsetInTreeScope = characterCount({ treeScopeStart, *paragraphStart });
@@ -758,7 +758,7 @@ void AlternativeTextController::respondToAppliedEditing(CompositeEditCommand* co
 bool AlternativeTextController::insertDictatedText(const String& text, const Vector<DictationAlternative>& dictationAlternatives, Event* triggeringEvent)
 {
     RefPtr<EventTarget> target;
-    Ref document = m_document;
+    GCKeepAliveRef document = m_document.get();
     if (triggeringEvent)
         target = triggeringEvent->target();
     else
@@ -799,11 +799,11 @@ Vector<String> AlternativeTextController::dictationAlternativesForMarker(const D
 void AlternativeTextController::applyDictationAlternative(const String& alternativeString)
 {
 #if USE(DICTATION_ALTERNATIVES)
-    Ref editor = protect(m_document)->editor();
+    Ref editor = m_document.get().editor();
     auto selection = editor->selectedRange();
     if (!selection || !editor->shouldInsertText(alternativeString, *selection, EditorInsertAction::Pasted))
         return;
-    for (auto& marker : protect(protect(protect(selection->startContainer())->document())->markers())->markersInRange(*selection, DocumentMarkerType::DictationAlternatives))
+    for (auto& marker : protect(keepAlive(keepAlive(selection->startContainer())->document())->markers())->markersInRange(*selection, DocumentMarkerType::DictationAlternatives))
         removeDictationAlternativesForMarker(*marker);
     applyAlternativeTextToRange(*selection, alternativeString, AlternativeTextType::DictationAlternatives, markerTypesForAppliedDictationAlternative());
 #else

@@ -154,7 +154,7 @@ void DocumentMarkerController::addTransparentContentMarker(const SimpleRange& ra
         //
         // Otherwise, this information would be lost if the original range is collapsed, so this prevents that from happening.
 
-        Ref node = range.startContainer();
+        GCKeepAliveRef node = range.startContainer();
         DocumentMarker::TransparentContentData markerData { { node.ptr() }, uuid };
         addMarker(node.get(), { DocumentMarkerType::TransparentContent, { range.startOffset(), range.endOffset() }, WTF::move(markerData) });
 
@@ -257,7 +257,7 @@ void DocumentMarkerController::updateRectsForInvalidatedMarkersOfType(DocumentMa
             if (marker->type() != type || marker->isValid())
                 continue;
             if (!updatedLayout) {
-                updateMainFrameLayoutIfNeeded(protect(m_document));
+                updateMainFrameLayoutIfNeeded(m_document.get());
                 updatedLayout = true;
             }
             updateRenderedRectsForMarker(marker, nodeMarkers.key);
@@ -603,7 +603,7 @@ void DocumentMarkerController::applyToCollapsedRangeMarker(const SimpleRange& ra
     if (!range.collapsed())
         return;
 
-    Ref node = range.startContainer();
+    GCKeepAliveRef node = range.startContainer();
     if (auto list = m_markers.get(node.ptr())) {
         auto offsetRange = characterDataOffsetRange(range, node.get());
         for (auto& uniqueMarker : *list) {
@@ -624,7 +624,7 @@ void DocumentMarkerController::forEach<DocumentMarkerController::IterationDirect
         return;
     ASSERT(!m_markers.isEmpty());
 
-    for (Ref node : intersectingNodes(range)) {
+    for (GCKeepAliveRef node : intersectingNodes(range)) {
         if (auto list = m_markers.get(node.ptr())) {
             auto offsetRange = characterDataOffsetRange(range, node.get());
             for (auto& uniqueMarker : *list) {
@@ -685,7 +685,7 @@ void DocumentMarkerController::forEachOfTypes(OptionSet<DocumentMarkerType> type
             if (!types.contains(marker->type()))
                 continue;
 
-            Ref node = nodeMarkers.key;
+            auto& node = nodeMarkers.key.get();
             function(node, marker);
         }
     }
@@ -985,17 +985,17 @@ size_t DocumentMarkerController::appliedGrammarTextEffectCount() const
 
 void addMarker(const SimpleRange& range, DocumentMarkerType type, const DocumentMarker::Data& data)
 {
-    protect(protect(range.start.document())->markers())->addMarker(range, type, data);
+    protect(keepAlive(range.start.document())->markers())->addMarker(range, type, data);
 }
 
 void addMarker(Node& node, unsigned startOffset, unsigned length, DocumentMarkerType type, DocumentMarker::Data&& data)
 {
-    protect(protect(node.document())->markers())->addMarker(node, startOffset, length, type, WTF::move(data));
+    protect(keepAlive(node.document())->markers())->addMarker(node, startOffset, length, type, WTF::move(data));
 }
 
 void removeMarkers(const SimpleRange& range, OptionSet<DocumentMarkerType> types, RemovePartiallyOverlappingMarker policy)
 {
-    protect(protect(range.start.document())->markers())->removeMarkers(range, types, policy);
+    protect(keepAlive(range.start.document())->markers())->removeMarkers(range, types, policy);
 }
 
 SimpleRange makeSimpleRange(Node& node, const DocumentMarker& marker)

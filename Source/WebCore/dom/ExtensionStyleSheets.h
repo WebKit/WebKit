@@ -27,6 +27,7 @@
 
 #pragma once
 
+#include <WebCore/GCOwnedRef.h>
 #include <WebCore/UserStyleSheet.h>
 #include <memory>
 #include <wtf/CheckedRef.h>
@@ -91,7 +92,7 @@ public:
     void detachFromDocument();
 
 private:
-    WeakRef<Document, WeakPtrImplWithEventTargetData> m_document;
+    GCOwnedRef<Document> m_document; // The owner.
 
     RefPtr<CSSStyleSheet> m_pageUserSheet;
 

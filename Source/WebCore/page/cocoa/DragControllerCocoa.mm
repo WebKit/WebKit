@@ -172,7 +172,7 @@ void DragController::updateSupportedTypeIdentifiersForDragHandlingMethod(DragHan
 
 void DragController::declareAndWriteDragImage(DataTransfer& dataTransfer, Element& element, const URL& url, const String& label)
 {
-    client().declareAndWriteDragImage(dataTransfer.pasteboard().name(), element, url, label, protect(protect(element.document())->frame()));
+    client().declareAndWriteDragImage(dataTransfer.pasteboard().name(), element, url, label, protect(keepAlive(element.document())->frame()));
 }
 
 #if PLATFORM(MAC)
@@ -295,7 +295,7 @@ std::pair<DragImage, RefPtr<TextIndicator>> DragController::dragImageAndTextIndi
 {
     LinkImageLayout layout(url, title);
 
-    LocalDefaultSystemAppearance localAppearance(protect(element.document())->useDarkAppearance(protect(element.computedStyle())));
+    LocalDefaultSystemAppearance localAppearance(element.document().useDarkAppearance(protect(element.computedStyle())));
 
     auto imageSize = layout.boundingRect.size();
     RetainPtr<NSImage> dragImage = adoptNS([[NSImage alloc] initWithSize:imageSize]);

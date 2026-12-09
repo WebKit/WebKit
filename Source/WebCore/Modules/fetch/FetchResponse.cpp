@@ -411,7 +411,7 @@ void FetchResponse::Loader::didReceiveResponse(std::optional<ResourceLoaderIdent
         resourceLoaderIdentifier = std::nullopt;
     response->m_resourceLoaderIdentifier = resourceLoaderIdentifier;
 
-    if (RefPtr document = dynamicDowncast<Document>(response->scriptExecutionContext()))
+    if (GCKeepAlivePtr document = dynamicDowncast<Document>(response->scriptExecutionContext()))
         document->quirks().clearLogoutSurvivingIdentityCookiesIfNeeded(resourceResponse.url(), resourceResponse.httpStatusCode());
 
     response->setReceivedInternalResponse(resourceResponse, m_credentials);

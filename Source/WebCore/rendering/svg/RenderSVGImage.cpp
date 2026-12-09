@@ -78,7 +78,7 @@ SVGImageElement& RenderSVGImage::imageElement() const
 
 FloatRect RenderSVGImage::calculateObjectBoundingBox() const
 {
-    return calculateSVGImageObjectBoundingBox(protect(imageElement()), protect(style()), protect(imageResource().cachedImage()));
+    return calculateSVGImageObjectBoundingBox(imageElement(), protect(style()), protect(imageResource().cachedImage()));
 }
 
 void RenderSVGImage::layout()
@@ -199,7 +199,7 @@ void RenderSVGImage::paintForeground(PaintInfo& paintInfo, const LayoutPoint& pa
 
         auto localVisibleRect = visibleRect;
         localVisibleRect.moveBy(-paintOffset);
-        protect(document())->didPaintImage(protect(imageElement()).get(), protect(cachedImage()), localVisibleRect);
+        document().didPaintImage(protect(imageElement()).get(), protect(cachedImage()), localVisibleRect);
     }
 }
 
@@ -323,7 +323,7 @@ void RenderSVGImage::imageChanged(const Style::Image& image, const IntRect* rect
 
     if (RefPtr image = imageResource().cachedImage(); image && image->currentFrameIsComplete()) {
         if (auto styleable = Styleable::fromRenderer(*this))
-            protect(document())->didLoadImage(styleable->element, image);
+            document().didLoadImage(styleable->element, image);
     }
 }
 
@@ -365,12 +365,12 @@ bool RenderSVGImage::bufferForeground(PaintInfo& paintInfo, const LayoutPoint& p
 
 bool RenderSVGImage::needsHasSVGTransformFlags() const
 {
-    return protect(imageElement())->hasTransformRelatedAttributes();
+    return imageElement().hasTransformRelatedAttributes();
 }
 
 void RenderSVGImage::applyTransform(TransformationMatrix& transform, const Style::ComputedStyle& style, const FloatRect& boundingBox, OptionSet<Style::TransformResolverOption> options) const
 {
-    applySVGTransform(transform, protect(imageElement()), style, boundingBox, std::nullopt, std::nullopt, options);
+    applySVGTransform(transform, imageElement(), style, boundingBox, std::nullopt, std::nullopt, options);
 }
 
 } // namespace WebCore

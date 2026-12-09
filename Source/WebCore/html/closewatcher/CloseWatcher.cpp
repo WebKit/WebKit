@@ -53,7 +53,7 @@ RefPtr<CloseWatcher> CloseWatcher::create(Document& document)
 
 ExceptionOr<Ref<CloseWatcher>> CloseWatcher::create(ScriptExecutionContext& context, const Options& options)
 {
-    RefPtr document = dynamicDowncast<Document>(context);
+    GCKeepAlivePtr document = dynamicDowncast<Document>(context);
     if (!document->isFullyActive())
         return Exception { ExceptionCode::InvalidStateError, "Document is not fully active."_s };
 
@@ -108,7 +108,7 @@ void CloseWatcher::requestClose()
 
 bool CloseWatcher::requestToClose(RequireHistoryActionActivation requireHistoryActionActivation)
 {
-    RefPtr document = downcast<Document>(scriptExecutionContext());
+    GCKeepAlivePtr document = downcast<Document>(scriptExecutionContext());
     if (!isActive() || !enabled() || m_isRunningCancelAction || !document || !document->isFullyActive())
         return true;
 
@@ -129,7 +129,7 @@ bool CloseWatcher::requestToClose(RequireHistoryActionActivation requireHistoryA
 
 void CloseWatcher::close()
 {
-    RefPtr document = downcast<Document>(scriptExecutionContext());
+    GCKeepAlivePtr document = downcast<Document>(scriptExecutionContext());
     if (!isActive() || !enabled() || !document || !document->isFullyActive())
         return;
 
@@ -145,7 +145,7 @@ void CloseWatcher::destroy()
     if (!isActive())
         return;
 
-    RefPtr document = downcast<Document>(scriptExecutionContext());
+    GCKeepAlivePtr document = downcast<Document>(scriptExecutionContext());
     if (document && document->window()) {
         Ref manager = protect(document->window())->closeWatcherManager();
         manager->remove(*this);

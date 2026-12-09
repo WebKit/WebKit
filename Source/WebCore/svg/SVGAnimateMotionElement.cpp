@@ -27,6 +27,7 @@
 #include "CommonAtomStrings.h"
 #include "ContainerNodeInlines.h"
 #include "ElementChildIteratorInlines.h"
+#include "JSSVGAnimateMotionElement.h"
 #include "LegacyRenderSVGResource.h"
 #include "PathTraversalState.h"
 #include "SVGElementTypeHelpers.h"
@@ -46,7 +47,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGAnimateMotionElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(SVGAnimateMotionElement);
     
 using namespace SVGNames;
 
@@ -57,14 +58,14 @@ inline SVGAnimateMotionElement::SVGAnimateMotionElement(const QualifiedName& tag
     ASSERT(hasTagName(animateMotionTag));
 }
 
-Ref<SVGAnimateMotionElement> SVGAnimateMotionElement::create(const QualifiedName& tagName, Document& document)
+SVGAnimateMotionElement& SVGAnimateMotionElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new SVGAnimateMotionElement(tagName, document));
+    return *new SVGAnimateMotionElement(tagName, document);
 }
 
 bool SVGAnimateMotionElement::hasValidAttributeType() const
 {
-    RefPtr targetElement = this->targetElement();
+    auto* targetElement = this->targetElement();
     if (!targetElement)
         return false;
 
@@ -128,7 +129,7 @@ void SVGAnimateMotionElement::updateAnimationPath()
     m_animationPath = Path();
     bool foundMPath = false;
 
-    for (Ref mPath : childrenOfType<SVGMPathElement>(*this)) {
+    for (GCKeepAliveRef mPath : childrenOfType<SVGMPathElement>(*this)) {
         if (RefPtr pathElement = mPath->pathElement()) {
             m_animationPath = pathFromGraphicsElement(*pathElement);
             foundMPath = true;
@@ -146,7 +147,7 @@ void SVGAnimateMotionElement::startAnimation()
 {
     if (!hasValidAttributeType())
         return;
-    RefPtr targetElement = this->targetElement();
+    GCKeepAlivePtr targetElement = this->targetElement();
     if (!targetElement)
         return;
     if (auto* transform = targetElement->ensureSupplementalTransform())
@@ -155,7 +156,7 @@ void SVGAnimateMotionElement::startAnimation()
 
 void SVGAnimateMotionElement::stopAnimation(SVGElement* targetElement)
 {
-    RefPtr target = targetElement;
+    auto* target = targetElement;
     if (!target)
         return;
     if (auto* transform = target->ensureSupplementalTransform())
@@ -190,7 +191,7 @@ bool SVGAnimateMotionElement::setToAtEndOfDurationValue(const String& toAtEndOfD
 
 void SVGAnimateMotionElement::calculateAnimatedValue(float percentage, unsigned repeatCount)
 {
-    RefPtr targetElement = this->targetElement();
+    GCKeepAlivePtr targetElement = this->targetElement();
     if (!targetElement)
         return;
 
@@ -284,7 +285,7 @@ void SVGAnimateMotionElement::applyResultsToTarget(SVGElement& targetElement)
 void SVGAnimateMotionElement::applyResultsToTarget()
 {
     // We accumulate to the target element transform list so there is not much to do here.
-    if (RefPtr targetElement = this->targetElement())
+    if (auto* targetElement = this->targetElement())
         applyResultsToTarget(*targetElement);
 }
 

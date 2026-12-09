@@ -56,7 +56,7 @@ namespace WebCore {
 
 // HTMLCollection that limits to a particular tag.
 class TagCollection final : public CachedHTMLCollection<TagCollection> {
-    WTF_MAKE_TZONE_ALLOCATED(TagCollection);
+    WEBCORE_MAKE_GC_ALLOCATED(TagCollection);
 public:
     static Ref<TagCollection> create(ContainerNode& rootNode, CollectionType type, const AtomString& qualifiedName)
     {
@@ -74,7 +74,7 @@ private:
 };
 
 class TagCollectionNS final : public CachedHTMLCollection<TagCollectionNS> {
-    WTF_MAKE_TZONE_ALLOCATED(TagCollectionNS);
+    WEBCORE_MAKE_GC_ALLOCATED(TagCollectionNS);
 public:
     static Ref<TagCollectionNS> create(ContainerNode& rootNode, const AtomString& namespaceURI, const AtomString& localName)
     {
@@ -92,7 +92,7 @@ private:
 };
 
 class HTMLTagCollection final : public CachedHTMLCollection<HTMLTagCollection> {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLTagCollection);
+    WEBCORE_MAKE_GC_ALLOCATED(HTMLTagCollection);
 public:
     static Ref<HTMLTagCollection> create(ContainerNode& rootNode, CollectionType type, const AtomString& qualifiedName)
     {

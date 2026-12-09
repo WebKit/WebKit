@@ -30,15 +30,23 @@
 
 #include "Node.h"
 #include "Touch.h"
+#include <WebCore/GCAllocation.h>
+#include <WebCore/GCMember.h>
+#include <WebCore/GCObject.h>
 #include <wtf/FixedVector.h>
 #include <wtf/Ref.h>
-#include <wtf/RefCounted.h>
-#include <wtf/Vector.h>
 
 namespace WebCore {
 
-class TouchList : public RefCounted<TouchList> {
+// GC allocated (GC DOM Phase 2): the object lives in its main-world JS wrapper cell, and
+// Ref<TouchList> is a pin (EventContext, EventHandler); TouchEvent holds its lists through
+// traced GCMembers. Its touches are traced.
+// (The IOS_TOUCH_EVENTS TouchList is a different class and is not converted.)
+class TouchList final : public GCObject {
+    WEBCORE_MAKE_GC_ALLOCATED(TouchList);
 public:
+    using GCRootType = TouchList;
+
     static Ref<TouchList> create()
     {
         return adoptRef(*new TouchList);
@@ -54,19 +62,22 @@ public:
     Touch* item(unsigned);
     const Touch* item(unsigned) const;
 
-    void append(Ref<Touch>&& touch) { m_values.append(WTF::move(touch)); }
+    void append(Ref<Touch>&& touch) { m_values.append(*this, touch.get()); }
+
+    // GC thread (bound into s_gcTypeInfo).
+    template<typename Visitor> void visitGCMembers(Visitor& visitor) const { m_values.visit(visitor, *this); }
 
 private:
-    TouchList() = default;
+    TouchList() { didConstructGCRoot(this); }
 
     explicit TouchList(FixedVector<std::reference_wrapper<Touch>>&& touches)
     {
-        m_values = WTF::map(touches, [](auto& touch) -> Ref<Touch> {
-            return touch.get();
-        });
+        didConstructGCRoot(this);
+        for (auto& touch : touches)
+            m_values.append(*this, touch.get());
     }
 
-    Vector<Ref<Touch>> m_values;
+    GCMemberVector<Touch> m_values;
 };
 
 } // namespace WebCore

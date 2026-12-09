@@ -112,10 +112,12 @@ using namespace Inspector;
 
 static std::atomic<CrossOriginMode> globalCrossOriginMode { CrossOriginMode::Shared };
 
+// A context removes its entry when it is destroyed. A GC-allocated document's entry is cleared first, at the
+// end of the GC that finds it dead (phase3-spec §7.3), so every reader null-checks what get() returns.
 static Lock allScriptExecutionContextsMapLock;
-NODELETE static HashMap<ScriptExecutionContextIdentifier, WeakRef<ScriptExecutionContext>>& allScriptExecutionContextsMap() WTF_REQUIRES_LOCK(allScriptExecutionContextsMapLock)
+NODELETE static HashMap<ScriptExecutionContextIdentifier, WeakPtr<ScriptExecutionContext>>& allScriptExecutionContextsMap() WTF_REQUIRES_LOCK(allScriptExecutionContextsMapLock)
 {
-    static NeverDestroyed<HashMap<ScriptExecutionContextIdentifier, WeakRef<ScriptExecutionContext>>> contexts;
+    static NeverDestroyed<HashMap<ScriptExecutionContextIdentifier, WeakPtr<ScriptExecutionContext>>> contexts;
     ASSERT_WITH_SECURITY_IMPLICATION(allScriptExecutionContextsMapLock.isLocked());
     return contexts;
 }
@@ -181,6 +183,12 @@ void ScriptExecutionContext::removeFromContextsMap()
     allScriptExecutionContextsMap().remove(m_identifier);
 }
 
+void ScriptExecutionContext::removeClearedEntriesFromContextsMap()
+{
+    Locker locker { allScriptExecutionContextsMapLock };
+    allScriptExecutionContextsMap().removeIf([](auto& entry) { return !entry.value; });
+}
+
 #if !ASSERT_ENABLED
 
 inline void ScriptExecutionContext::checkConsistency() const
@@ -191,15 +199,22 @@ inline void ScriptExecutionContext::checkConsistency() const
 
 void ScriptExecutionContext::checkConsistency() const
 {
+    // GC DOM: a dead document's weak pointers are cleared before it is destroyed, so its observers see
+    // a null context from then on.
+    auto isThisOrClearedByGC = [this](ScriptExecutionContext* context) {
+        return context == this || (!context && isDocument());
+    };
+    UNUSED_VARIABLE(isThisOrClearedByGC);
+
     for (auto& messagePort : m_messagePorts)
-        ASSERT(messagePort.scriptExecutionContext() == this);
+        ASSERT(isThisOrClearedByGC(messagePort.scriptExecutionContext()));
 
     for (auto& destructionObserver : m_destructionObservers)
-        ASSERT(destructionObserver.scriptExecutionContext() == this);
+        ASSERT(isThisOrClearedByGC(destructionObserver.scriptExecutionContext()));
 
     // This can run on a GC thread.
     for (SUPPRESS_UNCOUNTED_LOCAL auto& activeDOMObject : m_activeDOMObjects) {
-        ASSERT(activeDOMObject.scriptExecutionContext() == this);
+        ASSERT(isThisOrClearedByGC(activeDOMObject.scriptExecutionContext()));
         activeDOMObject.assertSuspendIfNeededWasCalled();
     }
 }
@@ -213,12 +228,13 @@ ScriptExecutionContext::~ScriptExecutionContext()
 #if ASSERT_ENABLED
     {
         Locker locker { allScriptExecutionContextsMapLock };
-        ASSERT_WITH_MESSAGE(!allScriptExecutionContextsMap().contains(m_identifier), "A ScriptExecutionContext subclass instance implementing postTask should have already removed itself from the map");
+        // A GC-allocated document's entry is cleared by the GC and pruned after its death (Document::addToDocumentsMap()).
+        ASSERT_WITH_MESSAGE(!allScriptExecutionContextsMap().get(m_identifier), "A ScriptExecutionContext subclass instance implementing postTask should have already removed itself from the map");
     }
 #endif // ASSERT_ENABLED
 
-    // Subclasses must destroy RejectedPromiseTracker since it holds a CheckedRef to us and the CheckedPtr counter
-    // lives in the subclass, which has already been destroyed at this point.
+    // Subclasses must destroy RejectedPromiseTracker since it holds a raw reference to us (GCOwnedRef) and the
+    // subclass has already been destroyed at this point.
     ASSERT(!m_rejectedPromiseTracker);
 
     m_inScriptExecutionContextDestructor = true;

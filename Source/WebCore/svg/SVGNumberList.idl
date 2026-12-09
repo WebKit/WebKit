@@ -25,6 +25,7 @@
  */
 
 [
+    JSCustomMarkFunction,
     Exposed=Window
 ] interface SVGNumberList {
     readonly attribute unsigned long length;

@@ -24,8 +24,9 @@
 #include "ActiveDOMObject.h"
 #include "ContextDestructionObserverInlines.h"
 #include "DOMWrapperWorld.h"
-#include "ExtendedDOMClientIsoSubspaces.h"
-#include "ExtendedDOMIsoSubspaces.h"
+#include "GCAllocation.h"
+#include "GCDOMHeap.h"
+#include "GCObject.h"
 #include "JSDOMAttribute.h"
 #include "JSDOMBinding.h"
 #include "JSDOMBindingFacade.h"
@@ -35,15 +36,17 @@
 #include "JSDOMConvertOptional.h"
 #include "JSDOMConvertStrings.h"
 #include "JSDOMExceptionHandling.h"
+#include "JSDOMGCWrapper.h"
 #include "JSDOMGlobalObjectInlines.h"
 #include "JSDOMWrapperCache.h"
 #include "ScriptExecutionContext.h"
 #include "WebCoreJSClientData.h"
 #include <JavaScriptCore/HeapAnalyzer.h>
-#include <JavaScriptCore/JSDestructibleObjectHeapCellType.h>
+#include <JavaScriptCore/IsoSubspaceInlines.h>
 #include <JavaScriptCore/SlotVisitorMacros.h>
 #include <JavaScriptCore/StructureCreateInlines.h>
 #include <JavaScriptCore/SubspaceInlines.h>
+#include <JavaScriptCore/WeakInlines.h>
 #include <type_traits>
 #include <wtf/GetPtr.h>
 #include <wtf/IsIncreasing.h>
@@ -215,16 +218,41 @@ template<> EncodedJSValue JSC_HOST_CALL_ATTRIBUTES JSTestEventConstructorDOMCons
     auto eventInitDictConversionResult = convert<IDLDictionary<TestEventConstructor::Init>>(*lexicalGlobalObject, argument1.value());
     if (eventInitDictConversionResult.hasException(throwScope)) [[unlikely]]
        return encodedJSValue();
-    auto object = TestEventConstructor::create(typeConversionResult.releaseReturnValue(), eventInitDictConversionResult.releaseReturnValue());
-    if constexpr (IsExceptionOr<decltype(object)>)
+    auto& globalObject = *castedThis->realm();
+    if (!globalObject.world().isNormal()) [[unlikely]] {
+        // Objects constructed in an isolated world stay unexposed in the normal world. This world gets an out-of-line wrapper.
+        decltype(auto) object = TestEventConstructor::create(typeConversionResult.releaseReturnValue(), eventInitDictConversionResult.releaseReturnValue());
+        if constexpr (IsExceptionOr<decltype(object)>)
+            RETURN_IF_EXCEPTION(throwScope, { });
+        auto jsValue = toJSNewlyCreated<IDLInterface<TestEventConstructor>>(*lexicalGlobalObject, globalObject, throwScope, std::forward<decltype(object)>(object));
+        if constexpr (IsExceptionOr<decltype(object)>)
+            RETURN_IF_EXCEPTION(throwScope, { });
+        setSubclassStructureIfNeeded<TestEventConstructor>(lexicalGlobalObject, callFrame, asObject(jsValue));
         RETURN_IF_EXCEPTION(throwScope, { });
-    static_assert(TypeOrExceptionOrUnderlyingType<decltype(object)>::isRef);
-    auto jsValue = toJSNewlyCreated<IDLInterface<TestEventConstructor>>(*lexicalGlobalObject, *castedThis->realm(), throwScope, WTF::move(object));
-    if constexpr (IsExceptionOr<decltype(object)>)
-        RETURN_IF_EXCEPTION(throwScope, { });
-    setSubclassStructureIfNeeded<TestEventConstructor>(lexicalGlobalObject, callFrame, asObject(jsValue));
+        return JSValue::encode(jsValue);
+    }
+    auto* structure = getGCConstructionStructure<TestEventConstructor>(lexicalGlobalObject, callFrame, globalObject);
     RETURN_IF_EXCEPTION(throwScope, { });
-    return JSValue::encode(jsValue);
+    GCExposureScope exposureScope(vm, *structure);
+    decltype(auto) object = TestEventConstructor::create(typeConversionResult.releaseReturnValue(), eventInitDictConversionResult.releaseReturnValue());
+    if constexpr (IsExceptionOr<decltype(object)>)
+        RETURN_IF_EXCEPTION(throwScope, { });
+    auto* impl = [&](auto& result) -> TestEventConstructor* {
+        if constexpr (IsExceptionOr<decltype(result)>) {
+            if (result.hasException()) [[unlikely]] {
+                propagateException(*lexicalGlobalObject, throwScope, result.releaseException());
+                return nullptr;
+            }
+            return &const_cast<TestEventConstructor&>(static_cast<const TestEventConstructor&>(result.returnValue()));
+        } else
+            return &static_cast<TestEventConstructor&>(result);
+    }(object);
+    if (!impl) [[unlikely]]
+        return { };
+    // create() may have allocated another object of this class first, which consumed the scope.
+    if (!exposureScope.wasConsumed() || !impl->isGCExposed())
+        exposeGCObjectWithStructure(gcCell(*impl), *structure);
+    return JSValue::encode(gcCell(*impl));
 }
 JSC_ANNOTATE_HOST_FUNCTION(JSTestEventConstructorDOMConstructorConstruct, JSTestEventConstructorDOMConstructor::construct);
 
@@ -273,24 +301,46 @@ void JSTestEventConstructorPrototype::finishCreation(VM& vm)
 
 const ClassInfo JSTestEventConstructor::s_info = { "TestEventConstructor"_s, &Base::s_info, nullptr, nullptr, CREATE_METHOD_TABLE(JSTestEventConstructor) };
 
-JSTestEventConstructor::JSTestEventConstructor(Structure* structure, JSDOMGlobalObject& globalObject, Ref<TestEventConstructor>&& impl)
-    : JSEvent(structure, globalObject, WTF::move(impl))
-{
-}
-
 static_assert(!std::is_base_of<ActiveDOMObject, TestEventConstructor>::value, "Interface is not marked as [ActiveDOMObject] even though implementation class subclasses ActiveDOMObject.");
 
-JSTestEventConstructor* JSTestEventConstructor::create(JSC::Structure* structure, JSDOMGlobalObject* globalObject, Ref<TestEventConstructor>&& impl)
+static_assert(IsGCAllocated<TestEventConstructor>, "Interface is marked as [GCAllocated] but implementation class is not GC allocated (WEBCORE_MAKE_GC_ALLOCATED).");
+
+void JSTestEventConstructor::constructCell(JSC::JSCell* cell, JSC::VM& vm, JSC::Structure* structure)
 {
-    auto& vm = globalObject->vm();
-    JSTestEventConstructor* ptr = new (NotNull, JSC::allocateCell<JSTestEventConstructor>(vm)) JSTestEventConstructor(structure, *globalObject, WTF::move(impl));
-    ptr->finishCreation(vm);
-    return ptr;
+    // Called by allocateGCObjectImpl right after the allocation, with no safepoint in between, and
+    // before the TestEventConstructor constructor runs. structure is the inert or the born-exposed Structure.
+    auto* wrapper = new (NotNull, cell) JSTestEventConstructor(vm, structure);
+    wrapper->finishCreation(vm);
+}
+
+JSTestEventConstructor* JSTestEventConstructor::createOutOfLine(JSC::Structure* structure, JSDOMGlobalObject& globalObject, TestEventConstructor& impl)
+{
+    auto& vm = globalObject.vm();
+    auto& world = globalObject.world();
+    ASSERT(!world.isNormal());
+    // Out-of-line layout: header, butterfly, then the TestEventConstructor* at +16, flagged by the cell's perCellBit.
+    static_assert(sizeof(JSTestEventConstructor) == inlineObjectOffset);
+    constexpr size_t cellSize = WTF::roundUpToMultipleOf<16>(sizeof(JSTestEventConstructor) + sizeof(void*));
+    void* cell = gcDOMHeap(vm).outOfLineWrapperSpace().allocate(vm, cellSize, nullptr, JSC::AllocationFailureMode::Assert);
+#if ENABLE(GC_VALIDATION)
+    vm.setInitializingObjectClass(info());
+#endif
+    auto* wrapper = new (NotNull, cell) JSTestEventConstructor(vm, structure);
+    *std::bit_cast<TestEventConstructor::GCRootType**>(std::bit_cast<uintptr_t>(wrapper) + inlineObjectOffset) = &impl;
+    wrapper->setPerCellBit(true);
+    wrapper->finishCreation(vm);
+    SUPPRESS_UNCOUNTED_ARG weakAdd(world.wrappers(), wrapperKey(&impl), JSC::Weak<JSC::JSObject>(wrapper, wrapperOwner(world, &impl), &world));
+    return wrapper;
 }
 
 JSC::Structure* JSTestEventConstructor::createStructure(JSC::VM& vm, JSC::JSGlobalObject* globalObject, JSC::JSValue prototype)
 {
     return JSC::Structure::create(vm, globalObject, prototype, JSC::TypeInfo(JSC::JSType(JSEventType), StructureFlags), info(), JSC::NonArray);
+}
+
+JSC::Structure* JSTestEventConstructor::createInertStructure(JSC::VM& vm)
+{
+    return JSC::Structure::create(vm, nullptr, JSC::jsNull(), JSC::TypeInfo(JSC::JSType(JSEventType), StructureFlags), info(), JSC::NonArray);
 }
 
 JSObject* JSTestEventConstructor::createPrototype(VM& vm, JSDOMGlobalObject& globalObject)
@@ -362,64 +412,15 @@ JSC_DEFINE_CUSTOM_GETTER(jsTestEventConstructor_attr3, (JSGlobalObject* lexicalG
 
 #endif
 
-JSC::GCClient::IsoSubspace* JSTestEventConstructor::subspaceForImpl(JSC::VM& vm)
-{
-    return WebCore::subspaceForImpl<JSTestEventConstructor, UseCustomHeapCellType::No>(vm, "JSTestEventConstructor"_s,
-        [] (auto& spaces) { return spaces.m_clientSubspaceForTestEventConstructor.get(); },
-        [] (auto& spaces, auto&& space) { spaces.m_clientSubspaceForTestEventConstructor = std::forward<decltype(space)>(space); },
-        [] (auto& spaces) { return spaces.m_subspaceForTestEventConstructor.get(); },
-        [] (auto& spaces, auto&& space) { spaces.m_subspaceForTestEventConstructor = std::forward<decltype(space)>(space); }
-    );
-}
-
 void JSTestEventConstructor::analyzeHeap(JSCell* cell, HeapAnalyzer& analyzer)
 {
     auto* thisObject = uncheckedDowncast<JSTestEventConstructor>(cell);
     analyzer.setWrappedObjectForCell(cell, &thisObject->wrapped());
-    if (RefPtr context = thisObject->scriptExecutionContext())
-        analyzer.setLabelForCell(cell, makeString("url "_s, context->url().string()));
-    Base::analyzeHeap(cell, analyzer);
-}
-
-#if ENABLE(BINDING_INTEGRITY)
-#if PLATFORM(WIN)
-#pragma warning(disable: 4483)
-extern "C" { extern void (*const __identifier("??_7TestEventConstructor@WebCore@@6B@")[])(); }
-#else
-extern "C" { extern void* _ZTVN7WebCore20TestEventConstructorE[]; }
-#endif
-template<std::same_as<TestEventConstructor> T>
-static inline void verifyVTable(TestEventConstructor* ptr)
-{
-    if constexpr (std::is_polymorphic_v<T>) {
-        const void* actualVTablePointer = getVTablePointer<T>(ptr);
-#if PLATFORM(WIN)
-        void* expectedVTablePointer = __identifier("??_7TestEventConstructor@WebCore@@6B@");
-#else
-        const void* expectedVTablePointer = itaniumVTableAddressPoint<2>(_ZTVN7WebCore20TestEventConstructorE);
-#endif
-
-        // If you hit this assertion you either have a use after free bug, or
-        // TestEventConstructor has subclasses. If TestEventConstructor has subclasses that get passed
-        // to toJS() we currently require TestEventConstructor you to opt out of binding hardening
-        // by adding the SkipVTableValidation attribute to the interface IDL definition
-        RELEASE_ASSERT(actualVTablePointer == expectedVTablePointer);
+    if (auto* realm = thisObject->realmIfExposed()) {
+        if (RefPtr context = realm->scriptExecutionContext())
+            analyzer.setLabelForCell(cell, makeString("url "_s, context->url().string()));
     }
-}
-#endif
-
-JSC::JSValue toJSNewlyCreated(JSC::JSGlobalObject* lexicalGlobalObject, JSDOMGlobalObject* globalObject, Ref<TestEventConstructor>&& impl)
-{
-    UNUSED_PARAM(lexicalGlobalObject);
-#if ENABLE(BINDING_INTEGRITY)
-    verifyVTable<TestEventConstructor>(impl.ptr());
-#endif
-    return createWrapper<TestEventConstructor>(globalObject, WTF::move(impl));
-}
-
-JSC::JSValue toJS(JSC::JSGlobalObject* lexicalGlobalObject, JSDOMGlobalObject* globalObject, TestEventConstructor& impl)
-{
-    return wrap(lexicalGlobalObject, globalObject, impl);
+    Base::analyzeHeap(cell, analyzer);
 }
 
 

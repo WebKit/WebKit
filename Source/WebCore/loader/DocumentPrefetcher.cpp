@@ -127,7 +127,7 @@ static ResourceRequest makePrefetchRequest(URL&& url, const Vector<String>& tags
 
 void DocumentPrefetcher::prefetch(const URL& url, const Vector<String>& tags, std::optional<ReferrerPolicy> referrerPolicy, bool lowPriority)
 {
-    RefPtr document = m_frame ? m_frame->document() : nullptr;
+    GCKeepAlivePtr document = m_frame ? m_frame->document() : nullptr;
     if (!document)
         return;
 
@@ -199,7 +199,7 @@ bool DocumentPrefetcher::canServeNavigations(const ResourceResponse& response) c
     if (!response.isSuccessful())
         return false;
     // A navigation served from a prefetch stays in this process, so its Document-Isolation-Policy has to match this document's.
-    RefPtr document = m_frame ? m_frame->document() : nullptr;
+    GCKeepAlivePtr document = m_frame ? m_frame->document() : nullptr;
     if (!document || !document->settings().documentIsolationPolicyEnabled() || !document->settings().siteIsolationEnabled())
         return true;
     auto documentIsolationPolicy = obtainDocumentIsolationPolicy(response, document->isSecureContext() ? IsSecureContext::Yes : IsSecureContext::No, credentiallessSupport(document->settingsValues()));

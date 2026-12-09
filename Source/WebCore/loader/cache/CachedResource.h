@@ -154,7 +154,16 @@ public:
 
     WEBCORE_EXPORT void addClient(CachedResourceClient&);
     WEBCORE_EXPORT void removeClient(CachedResourceClient&);
+    // A client that is a GC-allocated node cannot call removeClient() when it dies: the GC clears its weak
+    // pointers (so its entries are null) and its destructor runs at sweep, where it may not touch other objects
+    // (phase3-spec §7.1). Its destructor calls this instead: after the sweep, it runs what removeClient() does
+    // once the last client is gone. A null resource is ignored.
+    WEBCORE_EXPORT static void removeClientsDestroyedByGCAfterSweep(CachedResource*);
     bool hasClients() const { return !m_clients.computeIsEmpty() || !m_clientsAwaitingCallback.computeIsEmpty(); }
+    // Whether the memory cache counts this resource's size as live (it has clients) or dead. A GC clears
+    // the weak entries of dead node clients, so hasClients() turns false without removeClient(); the size stays
+    // live until didRemoveLastClient() moves it (removeClientsDestroyedByGCAfterSweep()).
+    bool countsAsLiveInMemoryCache() const { return m_countsAsLiveInMemoryCache; }
     bool hasClient(const CachedResourceClient& client) { return m_clients.contains(client) || m_clientsAwaitingCallback.contains(client); }
     enum class PreloadResult : uint8_t {
         PreloadNotReferenced,
@@ -170,6 +179,7 @@ public:
     virtual void didRemoveClient(CachedResourceClient&) { }
     virtual void allClientsRemoved();
     void destroyDecodedDataIfNeeded();
+    void didRemoveLastClient();
 
     unsigned numberOfClients() const { return m_clients.computeSize(); }
 
@@ -423,6 +433,7 @@ private:
     bool m_isLinkPreload : 1;
     bool m_hasUnknownEncoding : 1;
     bool m_switchingClientsToRevalidatedResource : 1 { false };
+    bool m_countsAsLiveInMemoryCache : 1 { false };
     bool m_ignoreForRequestCount : 1;
     bool m_isHashReportingNeeded : 1 { false };
     bool m_isPreloaded : 1 { false };

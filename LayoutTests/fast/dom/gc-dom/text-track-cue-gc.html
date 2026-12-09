@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html>
+<body>
+<video id="video"></video>
+<script src="../../../resources/js-test.js"></script>
+<script src="resources/removed-frames.js"></script>
+<script>
+description("GC-allocated TextTrackCue, VTTCue, DataCue and VTTRegion: identity and expandos of cues in a track and of a cue's region, collection of cues and regions that only reference each other, and no document leaks through exposed cues.");
+jsTestIsAsync = true;
+
+var video = document.getElementById("video");
+var track = video.addTextTrack("subtitles", "label", "en");
+track.mode = "hidden";
+var metadataTrack = video.addTextTrack("metadata", "data", "en");
+metadataTrack.mode = "hidden";
+
+// A cue in a track is kept by the track's cue list, with its identity and expandos.
+(function() {
+    var cue = new VTTCue(0, 100, "first");
+    cue.expando = "vtt cue";
+    var region = new VTTRegion();
+    region.id = "region";
+    region.expando = "region expando";
+    cue.region = region;
+    track.addCue(cue);
+    var dataCue = new DataCue(1, 2, "data value", "org.webkit.test");
+    dataCue.expando = "data cue";
+    metadataTrack.addCue(dataCue);
+})();
+gc();
+gc();
+shouldBeEqualToString("track.cues[0].expando", "vtt cue");
+shouldBeEqualToString("track.cues[0].constructor.name", "VTTCue");
+shouldBe("track.cues[0].track", "track");
+// The cue traces its region: the region keeps its identity and expandos while the cue lives.
+shouldBeEqualToString("track.cues[0].region.id", "region");
+shouldBeEqualToString("track.cues[0].region.expando", "region expando");
+shouldBeEqualToString("metadataTrack.cues[0].expando", "data cue");
+shouldBeEqualToString("metadataTrack.cues[0].value", "data value");
+shouldBeEqualToString("metadataTrack.cues[0].constructor.name", "DataCue");
+
+// EventTarget methods work on a GC-allocated cue.
+var listenerCalls = 0;
+track.cues[0].addEventListener("enter", () => ++listenerCalls);
+track.cues[0].onenter = () => ++listenerCalls;
+shouldBeTrue("track.cues[0].dispatchEvent(new Event('enter'))");
+shouldBe("listenerCalls", "2");
+
+// A cue and a region that only reference each other are collected, and so is a cue removed from its track.
+var cycleCueRef, cycleRegionRef, removedCueRef;
+(function() {
+    var cue = new VTTCue(0, 1, "cycle");
+    var region = new VTTRegion();
+    cue.region = region;
+    region.cue = cue;
+    cycleCueRef = new WeakRef(cue);
+    cycleRegionRef = new WeakRef(region);
+
+    var removed = new VTTCue(0, 1, "removed");
+    removed.self = removed;
+    track.addCue(removed);
+    track.removeCue(removed);
+    removedCueRef = new WeakRef(removed);
+})();
+
+// isDone() must not call WeakRef.deref(): a deref keeps its target alive past the next GCs.
+async function collect(isDone)
+{
+    for (var i = 0; i < 40; ++i) {
+        gc();
+        await new Promise(resolve => setTimeout(resolve, 10));
+        if (i >= 20 && isDone())
+            return;
+    }
+}
+
+var frameDocumentIdentifiers;
+async function runAsyncTests()
+{
+    await collect(() => true);
+    shouldBeUndefined("cycleCueRef.deref()");
+    shouldBeUndefined("cycleRegionRef.deref()");
+    shouldBeUndefined("removedCueRef.deref()");
+
+    frameDocumentIdentifiers = await loadAndRemoveFrames("resources/text-track-cue-frame.html");
+    await collectRemovedFrameDocuments(frameDocumentIdentifiers);
+    shouldBeTrue("aliveDocumentCount(frameDocumentIdentifiers) <= removedFramesAllowedToSurvive");
+
+    shouldBeEqualToString("track.cues[0].expando", "vtt cue");
+    shouldBeEqualToString("track.cues[0].region.expando", "region expando");
+    finishJSTest();
+}
+
+runAsyncTests();
+</script>
+</body>
+</html>

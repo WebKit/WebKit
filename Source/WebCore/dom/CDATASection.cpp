@@ -23,22 +23,23 @@
 #include "CDATASection.h"
 
 #include "Document.h"
+#include "JSCDATASection.h"
 #include "NodeDocument.h"
 #include "SerializedNode.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(CDATASection);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(CDATASection);
 
 inline CDATASection::CDATASection(Document& document, String&& data)
     : Text(document, WTF::move(data), NodeType::CDATASection, { })
 {
 }
 
-Ref<CDATASection> CDATASection::create(Document& document, String&& data)
+CDATASection& CDATASection::create(Document& document, String&& data)
 {
-    return adoptRef(*new CDATASection(document, WTF::move(data)));
+    return *new CDATASection(document, WTF::move(data));
 }
 
 String CDATASection::nodeName() const
@@ -46,7 +47,7 @@ String CDATASection::nodeName() const
     return "#cdata-section"_s;
 }
 
-Ref<Node> CDATASection::cloneNodeInternal(Document& document, CloningOperation, CustomElementRegistry*) const
+Node& CDATASection::cloneNodeInternal(Document& document, CloningOperation, CustomElementRegistry*) const
 {
     return create(document, String { data() });
 }
@@ -58,7 +59,7 @@ SerializedNode CDATASection::serializeNode(CloningOperation) const
 
 Ref<Text> CDATASection::virtualCreate(String&& data)
 {
-    return create(protect(document()), WTF::move(data));
+    return create(document(), WTF::move(data));
 }
 
 } // namespace WebCore

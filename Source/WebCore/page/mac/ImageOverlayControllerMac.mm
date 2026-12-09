@@ -111,7 +111,7 @@ bool ImageOverlayController::platformHandleMouseEvent(const PageOverlay& overlay
     if (!rootView || rootFrame != rootFrameForHost(m_hostElementForDataDetectors))
         return false;
 
-    RefPtr<HTMLElement> activeDataDetectorElement;
+    GCKeepAlivePtr<HTMLElement> activeDataDetectorElement;
     auto previousActiveHighlight = std::exchange(m_activeDataDetectorHighlight, nullptr);
     auto mousePositionInContents = rootView->windowToContents(event.position());
     bool mouseIsOverActiveDataDetectorHighlightButton = false;

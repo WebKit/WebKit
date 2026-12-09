@@ -28,7 +28,8 @@
 
 [
     SkipVTableValidation,
-    Exposed=Window
+    Exposed=Window,
+    GCAllocated,
 ] interface DataTransfer {
     constructor();
 

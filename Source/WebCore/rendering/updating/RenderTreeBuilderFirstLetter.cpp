@@ -374,7 +374,7 @@ void RenderTreeBuilder::FirstLetter::createRenderers(RenderText& currentTextChil
         // FIXME: This should probably be using `fontDescription().usedLocale()`, as that is what is used for shaping.
         unsigned length = firstLetterLength(oldText, currentTextChild.style().fontDescription().computedLocale());
 
-        RefPtr textNode = currentTextChild.textNode();
+        GCKeepAlivePtr textNode = currentTextChild.textNode();
         WeakPtr beforeChild = currentTextChild.nextSibling();
         std::unique_ptr<Style::ComputedStyle> displayContentsParentStyle;
         if (currentTextChild.inheritsStyleFromDisplayContentsParent())

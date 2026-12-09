@@ -110,7 +110,7 @@ IDBFactory* DOMWindowIndexedDatabase::indexedDB()
     if (!window)
         return nullptr;
 
-    RefPtr document = window->document();
+    GCKeepAlivePtr document = window->document();
     if (!document)
         return nullptr;
 

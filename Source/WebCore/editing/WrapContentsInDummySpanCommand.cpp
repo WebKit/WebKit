@@ -41,10 +41,10 @@ WrapContentsInDummySpanCommand::WrapContentsInDummySpanCommand(Element& element)
 void WrapContentsInDummySpanCommand::executeApply()
 {
     Vector<Ref<Node>> children;
-    for (RefPtr child = m_element->firstChild(); child; child = child->nextSibling())
+    for (auto* child = m_element->firstChild(); child; child = child->nextSibling())
         children.append(*child);
 
-    RefPtr dummySpan = m_dummySpan;
+    auto* dummySpan = m_dummySpan.get();
     for (auto& child : borrow(children))
         dummySpan->appendChild(child);
 
@@ -67,8 +67,8 @@ void WrapContentsInDummySpanCommand::doUnapply()
         return;
 
     Vector<Ref<Node>> children;
-    RefPtr dummySpan = m_dummySpan;
-    for (RefPtr child = dummySpan->firstChild(); child; child = child->nextSibling())
+    auto* dummySpan = m_dummySpan.get();
+    for (auto* child = dummySpan->firstChild(); child; child = child->nextSibling())
         children.append(*child);
 
     for (auto& child : borrow(children))

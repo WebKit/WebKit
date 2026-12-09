@@ -30,7 +30,7 @@
 namespace WebCore {
 
 class MediaQueryListEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(MediaQueryListEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(MediaQueryListEvent);
 public:
     struct Init : EventInit {
         String media;

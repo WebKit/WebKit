@@ -141,19 +141,19 @@ static void invalidateAssignedElements(HTMLSlotElement& slot)
     if (!assignedNodes)
         return;
     for (auto& node : *assignedNodes) {
-        RefPtr element = dynamicDowncast<Element>(node.get());
+        GCKeepAlivePtr element = dynamicDowncast<Element>(node.get());
         if (!element)
             continue;
-        if (RefPtr slotElement = dynamicDowncast<HTMLSlotElement>(*element); slotElement && node->containingShadowRoot()) {
+        if (auto* slotElement = dynamicDowncast<HTMLSlotElement>(*element); slotElement && node->containingShadowRoot()) {
             invalidateAssignedElements(*slotElement);
             continue;
         }
         element->invalidateStyle();
         // Invalidate ::slotted nested pseudo-elements.
-        if (RefPtr shadowRoot = element->userAgentShadowRoot()) {
-            for (Ref descendant : descendantsOfType<Element>(*shadowRoot)) {
-                if (!descendant->userAgentPart().isEmpty())
-                    descendant->invalidateStyle();
+        if (GCKeepAlivePtr shadowRoot = element->userAgentShadowRoot()) {
+            for (auto& descendant : descendantsOfType<Element>(*shadowRoot)) {
+                if (!descendant.userAgentPart().isEmpty())
+                    descendant.invalidateStyle();
             }
         }
     }
@@ -204,12 +204,12 @@ void Invalidator::invalidateStyleForTree(Element& root, SelectorMatchingState* s
 void Invalidator::invalidateStyleForDescendants(Element& root, SelectorMatchingState* selectorMatchingState)
 {
     Vector<Element*, 20> parentStack;
-    RefPtr previousElement = &root;
+    auto* previousElement = &root;
     for (auto it = descendantsOfType<Element>(root).begin(); it; ) {
-        Ref descendant = *it;
-        RefPtr parent = descendant->parentElement();
+        auto& descendant = *it;
+        GCKeepAlivePtr parent = descendant.parentElement();
         if (parentStack.isEmpty() || parentStack.last() != parent.get()) {
-            if (parent.get() == previousElement.get()) {
+            if (parent.get() == previousElement) {
                 parentStack.append(parent.get());
                 if (selectorMatchingState)
                     selectorMatchingState->selectorFilter.pushParentInitializingIfNeeded(*parent);
@@ -221,9 +221,9 @@ void Invalidator::invalidateStyleForDescendants(Element& root, SelectorMatchingS
                 }
             }
         }
-        previousElement = descendant.ptr();
+        previousElement = &descendant;
 
-        if (invalidateIfNeeded(descendant.get(), selectorMatchingState) == CheckDescendants::Yes)
+        if (invalidateIfNeeded(descendant, selectorMatchingState) == CheckDescendants::Yes)
             it.traverseNext();
         else
             it.traverseNextSkippingChildren();
@@ -234,7 +234,7 @@ void Invalidator::invalidateStyle(Document& document)
 {
     ASSERT(!m_dirtiesAllStyle);
 
-    RefPtr documentElement = document.documentElement();
+    GCKeepAlivePtr documentElement = document.documentElement();
     if (!documentElement)
         return;
 
@@ -249,7 +249,7 @@ void Invalidator::invalidateStyle(Scope& scope)
         return;
     }
 
-    if (RefPtr shadowRoot = scope.shadowRoot()) {
+    if (auto* shadowRoot = scope.shadowRoot()) {
         invalidateStyle(*shadowRoot);
         return;
     }
@@ -262,9 +262,9 @@ void Invalidator::invalidateStyle(ShadowRoot& shadowRoot)
     ASSERT(!m_dirtiesAllStyle);
 
     if (m_ruleInformation.hasRulesMatchingShadowHost && shadowRoot.host())
-        protect(shadowRoot.host())->invalidateStyle();
+        shadowRoot.host()->invalidateStyle();
 
-    for (Ref child : childrenOfType<Element>(shadowRoot)) {
+    for (GCKeepAliveRef child : childrenOfType<Element>(shadowRoot)) {
         SelectorMatchingState selectorMatchingState;
         invalidateStyleForTree(child.get(), &selectorMatchingState);
     }
@@ -291,8 +291,8 @@ void Invalidator::invalidateStyleWithMatchElement(Element& element, MatchElement
             break;
         case Relation::Parent:
             // .changed > .subject
-            for (Ref child : childrenOfType<Element>(element))
-                invalidateIfNeeded(child.get(), nullptr);
+            for (auto& child : childrenOfType<Element>(element))
+                invalidateIfNeeded(child, nullptr);
             break;
         case Relation::Ancestor: {
             // .changed .subject
@@ -302,30 +302,30 @@ void Invalidator::invalidateStyleWithMatchElement(Element& element, MatchElement
         }
         case Relation::DirectSibling:
             // .changed + .subject
-            if (RefPtr sibling = element.nextElementSibling())
+            if (auto* sibling = element.nextElementSibling())
                 invalidateIfNeeded(*sibling, nullptr);
             break;
         case Relation::IndirectSibling:
             // .changed ~ .subject
-            for (RefPtr sibling = element.nextElementSibling(); sibling; sibling = sibling->nextElementSibling())
+            for (auto* sibling = element.nextElementSibling(); sibling; sibling = sibling->nextElementSibling())
                 invalidateIfNeeded(*sibling, nullptr);
             break;
         case Relation::AnySibling:
             // :nth-last-child(even of .changed)
-            for (Ref parentChild : childrenOfType<Element>(*element.parentNode()))
-                invalidateIfNeeded(parentChild.get(), nullptr);
+            for (auto& parentChild : childrenOfType<Element>(*element.parentNode()))
+                invalidateIfNeeded(parentChild, nullptr);
             break;
         case Relation::ParentSibling:
             // .changed ~ .a > .subject
-            for (RefPtr sibling = element.nextElementSibling(); sibling; sibling = sibling->nextElementSibling()) {
-                for (Ref siblingChild : childrenOfType<Element>(*sibling))
-                    invalidateIfNeeded(siblingChild.get(), nullptr);
+            for (GCKeepAlivePtr sibling = element.nextElementSibling(); sibling; sibling = sibling->nextElementSibling()) {
+                for (auto& siblingChild : childrenOfType<Element>(*sibling))
+                    invalidateIfNeeded(siblingChild, nullptr);
             }
             break;
         case Relation::AncestorSibling: {
             // .changed ~ .a .subject
             SelectorMatchingState selectorMatchingState;
-            for (RefPtr sibling = element.nextElementSibling(); sibling; sibling = sibling->nextElementSibling()) {
+            for (auto* sibling = element.nextElementSibling(); sibling; sibling = sibling->nextElementSibling()) {
                 selectorMatchingState.selectorFilter.popParentsUntil(element.parentElement());
                 invalidateStyleForDescendants(*sibling, &selectorMatchingState);
             }
@@ -333,17 +333,17 @@ void Invalidator::invalidateStyleWithMatchElement(Element& element, MatchElement
         }
         case Relation::ParentAnySibling:
             // :nth-last-child(even of .changed) > .subject
-            for (Ref sibling : childrenOfType<Element>(*element.parentNode())) {
-                for (Ref siblingChild : childrenOfType<Element>(sibling.get()))
-                    invalidateIfNeeded(siblingChild.get(), nullptr);
+            for (GCKeepAliveRef sibling : childrenOfType<Element>(*element.parentNode())) {
+                for (auto& siblingChild : childrenOfType<Element>(sibling.get()))
+                    invalidateIfNeeded(siblingChild, nullptr);
             }
             break;
         case Relation::AncestorAnySibling: {
             // :nth-last-child(even of .changed) .subject
             SelectorMatchingState selectorMatchingState;
-            for (Ref sibling : childrenOfType<Element>(*element.parentNode())) {
+            for (auto& sibling : childrenOfType<Element>(*element.parentNode())) {
                 selectorMatchingState.selectorFilter.popParentsUntil(element.parentElement());
-                invalidateStyleForDescendants(sibling.get(), &selectorMatchingState);
+                invalidateStyleForDescendants(sibling, &selectorMatchingState);
             }
             break;
         }
@@ -353,9 +353,9 @@ void Invalidator::invalidateStyleWithMatchElement(Element& element, MatchElement
             break;
         case Relation::HostChild:
             // ::slotted(.changed)
-            if (RefPtr host = element.shadowHost()) {
-                for (Ref hostChild : childrenOfType<Element>(*host))
-                    invalidateIfNeeded(hostChild.get(), nullptr);
+            if (GCKeepAlivePtr host = element.shadowHost()) {
+                for (auto& hostChild : childrenOfType<Element>(*host))
+                    invalidateIfNeeded(hostChild, nullptr);
             }
             break;
         }
@@ -369,30 +369,30 @@ void Invalidator::invalidateStyleWithMatchElement(Element& element, MatchElement
         if (matchElement.relation == Relation::Parent && hasRelation == HasRelation::Child) {
             // :has(> .changed) > .subject
             SelectorMatchingState selectorMatchingState;
-            if (RefPtr parent = element.parentElement())
+            if (auto* parent = element.parentElement())
                 selectorMatchingState.selectorFilter.pushParentInitializingIfNeeded(*parent);
-            for (Ref sibling : childrenOfType<Element>(*element.parentNode()))
-                invalidateIfNeeded(sibling.get(), &selectorMatchingState);
+            for (auto& sibling : childrenOfType<Element>(*element.parentNode()))
+                invalidateIfNeeded(sibling, &selectorMatchingState);
             return;
         }
         if (matchElement.relation == Relation::Parent && hasRelation == HasRelation::Descendant) {
             // :has(.changed) > .subject
             Vector<Element*, 16> ancestors;
-            for (RefPtr parent = element.parentElement(); parent; parent = parent->parentElement())
-                ancestors.append(parent.get());
+            for (auto* parent = element.parentElement(); parent; parent = parent->parentElement())
+                ancestors.append(parent);
 
             SelectorMatchingState selectorMatchingState;
             selectorMatchingState.selectorFilter.parentStackReserveInitialCapacity(ancestors.size());
-            for (RefPtr ancestor : ancestors | std::views::reverse) {
+            for (GCKeepAlivePtr ancestor : ancestors | std::views::reverse) {
                 selectorMatchingState.selectorFilter.pushParent(ancestor.get());
-                for (Ref ancestorChild : childrenOfType<Element>(*ancestor))
-                    invalidateIfNeeded(ancestorChild.get(), &selectorMatchingState);
+                for (auto& ancestorChild : childrenOfType<Element>(*ancestor))
+                    invalidateIfNeeded(ancestorChild, &selectorMatchingState);
             }
             return;
         }
         if (matchElement.relation == Relation::Ancestor && hasRelation == HasRelation::Child) {
             // :has(> .changed) .subject
-            if (CheckedPtr parent = element.parentElement()) {
+            if (GCKeepAlivePtr parent = element.parentElement()) {
                 SelectorMatchingState selectorMatchingState;
                 invalidateStyleForDescendants(*parent, &selectorMatchingState);
             }
@@ -400,15 +400,15 @@ void Invalidator::invalidateStyleWithMatchElement(Element& element, MatchElement
         }
         if (hasRelation == HasRelation::HostDescendant) {
             // :host:has(...) .subject — has-bearer is the host; subjects live in the shadow tree.
-            RefPtr shadowRoot = element.containingShadowRoot();
+            GCKeepAlivePtr shadowRoot = element.containingShadowRoot();
             if (!shadowRoot)
                 return;
-            for (Ref shadowChild : childrenOfType<Element>(*shadowRoot)) {
+            for (GCKeepAliveRef shadowChild : childrenOfType<Element>(*shadowRoot)) {
                 SelectorMatchingState shadowMatchingState;
                 invalidateIfNeeded(shadowChild.get(), &shadowMatchingState);
                 invalidateStyleForDescendants(shadowChild.get(), &shadowMatchingState);
             }
-            if (RefPtr host = shadowRoot->host())
+            if (auto* host = shadowRoot->host())
                 invalidateIfNeeded(*host, nullptr);
             return;
         }
@@ -452,7 +452,7 @@ void Invalidator::invalidateStyleWithMatchElement(Element& element, MatchElement
         }();
         if (someRuleSetIsScopeBreaking) {
             SelectorMatchingState selectorMatchingState;
-            invalidateStyleForDescendants(protect(*element.document().documentElement()), &selectorMatchingState);
+            invalidateStyleForDescendants(*element.document().documentElement(), &selectorMatchingState);
             return;
         }
 
@@ -469,25 +469,25 @@ void Invalidator::invalidateStyleWithMatchElement(Element& element, MatchElement
 
         if (matchElement.relation == Relation::Parent && hasRelation == HasRelation::DirectSibling) {
             // :has(+ .changed) > .subject — :has() scope element is element's previous sibling.
-            if (RefPtr scopeElement = element.previousElementSibling())
+            if (auto* scopeElement = element.previousElementSibling())
                 invalidateScopeElementChildren(*scopeElement);
             return;
         }
         if (matchElement.relation == Relation::Ancestor && hasRelation == HasRelation::DirectSibling) {
             // :has(+ .changed) .subject
-            if (RefPtr scopeElement = element.previousElementSibling())
+            if (auto* scopeElement = element.previousElementSibling())
                 invalidateScopeElementDescendants(*scopeElement);
             return;
         }
         if (matchElement.relation == Relation::Parent && hasRelation == HasRelation::IndirectSibling) {
             // :has(~ .changed) > .subject — any earlier sibling can be the :has() scope element.
-            for (RefPtr scopeElement = element.previousElementSibling(); scopeElement; scopeElement = scopeElement->previousElementSibling())
+            for (auto* scopeElement = element.previousElementSibling(); scopeElement; scopeElement = scopeElement->previousElementSibling())
                 invalidateScopeElementChildren(*scopeElement);
             return;
         }
         if (matchElement.relation == Relation::Ancestor && hasRelation == HasRelation::IndirectSibling) {
             // :has(~ .changed) .subject
-            for (RefPtr scopeElement = element.previousElementSibling(); scopeElement; scopeElement = scopeElement->previousElementSibling())
+            for (auto* scopeElement = element.previousElementSibling(); scopeElement; scopeElement = scopeElement->previousElementSibling())
                 invalidateScopeElementDescendants(*scopeElement);
             return;
         }
@@ -505,42 +505,42 @@ void Invalidator::invalidateStyleWithMatchElement(Element& element, MatchElement
     switch (hasRelation) {
     case HasRelation::Child:
         // :has(> .changed)
-        if (RefPtr parent = element.parentElement())
+        if (auto* parent = element.parentElement())
             invalidateIfNeeded(*parent, nullptr);
         break;
     case HasRelation::Descendant: {
         // :has(.changed)
         Vector<Element*, 16> ancestors;
-        for (RefPtr parent = element.parentElement(); parent; parent = parent->parentElement())
-            ancestors.append(parent.get());
+        for (auto* parent = element.parentElement(); parent; parent = parent->parentElement())
+            ancestors.append(parent);
 
         SelectorMatchingState selectorMatchingState;
         selectorMatchingState.selectorFilter.parentStackReserveInitialCapacity(ancestors.size());
-        for (RefPtr ancestor : ancestors | std::views::reverse) {
+        for (auto* ancestor : ancestors | std::views::reverse) {
             invalidateIfNeeded(*ancestor, &selectorMatchingState);
-            selectorMatchingState.selectorFilter.pushParent(ancestor.get());
+            selectorMatchingState.selectorFilter.pushParent(ancestor);
         }
         break;
     }
     case HasRelation::HostDescendant: {
         // :host:has(...) — has-bearer is the changed element's shadow host.
-        if (RefPtr shadowRoot = element.containingShadowRoot()) {
-            if (RefPtr host = shadowRoot->host())
+        if (GCKeepAlivePtr shadowRoot = element.containingShadowRoot()) {
+            if (auto* host = shadowRoot->host())
                 invalidateIfNeeded(*host, nullptr);
         }
         break;
     }
     case HasRelation::DirectSibling:
         // :has(+ .changed)
-        if (RefPtr sibling = element.previousElementSibling())
+        if (auto* sibling = element.previousElementSibling())
             invalidateIfNeeded(*sibling, nullptr);
         break;
     case HasRelation::IndirectSibling: {
         // :has(~ .changed)
         SelectorMatchingState selectorMatchingState;
-        if (RefPtr parent = element.parentElement())
+        if (auto* parent = element.parentElement())
             selectorMatchingState.selectorFilter.pushParentInitializingIfNeeded(*parent);
-        for (RefPtr sibling = element.previousElementSibling(); sibling; sibling = sibling->previousElementSibling())
+        for (auto* sibling = element.previousElementSibling(); sibling; sibling = sibling->previousElementSibling())
             invalidateIfNeeded(*sibling, &selectorMatchingState);
         break;
     }
@@ -549,15 +549,15 @@ void Invalidator::invalidateStyleWithMatchElement(Element& element, MatchElement
         // :has(~ .a .changed) or :has(~ .a > .changed)
         Vector<Element*, 16> elementAndAncestors;
         elementAndAncestors.append(&element);
-        for (RefPtr parent = element.parentElement(); parent; parent = parent->parentElement())
-            elementAndAncestors.append(parent.get());
+        for (auto* parent = element.parentElement(); parent; parent = parent->parentElement())
+            elementAndAncestors.append(parent);
 
         SelectorMatchingState selectorMatchingState;
         selectorMatchingState.selectorFilter.parentStackReserveInitialCapacity(elementAndAncestors.size());
-        for (RefPtr elementOrAncestor : elementAndAncestors | std::views::reverse) {
-            for (RefPtr sibling = elementOrAncestor->previousElementSibling(); sibling; sibling = sibling->previousElementSibling())
+        for (auto* elementOrAncestor : elementAndAncestors | std::views::reverse) {
+            for (auto* sibling = elementOrAncestor->previousElementSibling(); sibling; sibling = sibling->previousElementSibling())
                 invalidateIfNeeded(*sibling, &selectorMatchingState);
-            selectorMatchingState.selectorFilter.pushParent(elementOrAncestor.get());
+            selectorMatchingState.selectorFilter.pushParent(elementOrAncestor);
         }
         break;
     }
@@ -572,12 +572,12 @@ void Invalidator::invalidateShadowParts(ShadowRoot& shadowRoot)
     if (shadowRoot.mode() == ShadowRootMode::UserAgent)
         return;
 
-    for (Ref descendant : descendantsOfType<Element>(shadowRoot)) {
+    for (GCKeepAliveRef descendant : descendantsOfType<Element>(shadowRoot)) {
         // FIXME: We could only invalidate part names that actually show up in rules.
         if (!descendant->partNames().isEmpty())
             descendant->invalidateStyle();
 
-        RefPtr nestedShadowRoot = descendant->shadowRoot();
+        auto* nestedShadowRoot = descendant->shadowRoot();
         if (nestedShadowRoot && !nestedShadowRoot->partMappings().isEmpty())
             invalidateShadowParts(*nestedShadowRoot);
     }
@@ -588,20 +588,20 @@ void Invalidator::invalidateUserAgentParts(ShadowRoot& shadowRoot)
     if (shadowRoot.mode() != ShadowRootMode::UserAgent)
         return;
 
-    for (Ref descendant : descendantsOfType<Element>(shadowRoot)) {
-        auto& part = descendant->userAgentPart();
+    for (auto& descendant : descendantsOfType<Element>(shadowRoot)) {
+        auto& part = descendant.userAgentPart();
         if (!part)
             continue;
         for (auto& ruleSet : m_ruleSets) {
             if (ruleSet.ruleSet->userAgentPartRules(part))
-                descendant->invalidateStyle();
+                descendant.invalidateStyle();
         }
     }
 }
 
 void Invalidator::invalidateInShadowTreeIfNeeded(Element& element)
 {
-    RefPtr shadowRoot = element.shadowRoot();
+    auto* shadowRoot = element.shadowRoot();
     if (!shadowRoot)
         return;
 
@@ -609,7 +609,7 @@ void Invalidator::invalidateInShadowTreeIfNeeded(Element& element)
         invalidateUserAgentParts(*shadowRoot);
 
     if (m_ruleInformation.hasHostPseudoClassRulesMatchingInShadowTree) {
-        for (Ref child : childrenOfType<Element>(*shadowRoot)) {
+        for (GCKeepAliveRef child : childrenOfType<Element>(*shadowRoot)) {
             SelectorMatchingState selectorMatchingState;
             invalidateStyleForTree(child.get(), &selectorMatchingState);
         }
@@ -652,9 +652,9 @@ void Invalidator::invalidateWithMatchElementRuleSets(Element& element, const Mat
 
 void Invalidator::invalidateAllStyle(Scope& scope)
 {
-    if (RefPtr shadowRoot = scope.shadowRoot()) {
-        for (Ref shadowChild : childrenOfType<Element>(*shadowRoot))
-            shadowChild->invalidateStyleForSubtree();
+    if (auto* shadowRoot = scope.shadowRoot()) {
+        for (auto& shadowChild : childrenOfType<Element>(*shadowRoot))
+            shadowChild.invalidateStyleForSubtree();
         invalidateHostAndSlottedStyleIfNeeded(*shadowRoot);
         return;
     }

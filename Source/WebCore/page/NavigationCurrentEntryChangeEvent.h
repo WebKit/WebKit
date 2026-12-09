@@ -33,7 +33,7 @@
 namespace WebCore {
 
 class NavigationCurrentEntryChangeEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(NavigationCurrentEntryChangeEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(NavigationCurrentEntryChangeEvent);
 public:
     struct Init : EventInit {
         std::optional<NavigationNavigationType> navigationType;

@@ -25,30 +25,36 @@
 
 #pragma once
 
-#include "ScriptWrappable.h"
-
-#include <wtf/RefCounted.h>
+#include <WebCore/GCAllocation.h>
+#include <WebCore/GCMember.h>
+#include <WebCore/GCObject.h>
+#include <WebCore/Node.h>
 
 namespace WebCore {
 
 class DOMRect;
-class Node;
 
-class CaretPosition : public ScriptWrappable, public RefCounted<CaretPosition> {
-    WTF_MAKE_TZONE_ALLOCATED_EXPORT(CaretPosition, WEBCORE_EXPORT);
+// GC allocated (GC DOM Phase 2): the object lives in its main-world JS wrapper cell, and
+// Ref<CaretPosition> is a pin. The offset node is a traced GCMember.
+class CaretPosition final : public GCObject {
+    WEBCORE_MAKE_GC_ALLOCATED(CaretPosition);
 public:
-    static Ref<CaretPosition> create(RefPtr<Node>&& offsetNode, unsigned offset) { return adoptRef(*new CaretPosition(WTF::move(offsetNode), offset)); }
-    ~CaretPosition();
+    using GCRootType = CaretPosition;
 
-    RefPtr<Node> offsetNode() const { return m_offsetNode; }
+    static Ref<CaretPosition> create(RefPtr<Node>&& offsetNode, unsigned offset) { return adoptRef(*new CaretPosition(WTF::move(offsetNode), offset)); }
+
+    RefPtr<Node> offsetNode() const { return m_offsetNode.get(); }
     unsigned offset() const { return m_offset; }
 
     RefPtr<DOMRect> getClientRect();
 
+    // GC thread (bound into s_gcTypeInfo).
+    template<typename Visitor> void visitGCMembers(Visitor& visitor) const { m_offsetNode.visit(visitor, *this); }
+
 private:
     CaretPosition(RefPtr<Node>&& offsetNode, unsigned offset);
 
-    const RefPtr<Node> m_offsetNode;
+    GCMember<Node> m_offsetNode; // Set once, in the constructor.
     unsigned m_offset;
 };
 

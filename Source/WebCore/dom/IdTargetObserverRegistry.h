@@ -60,7 +60,10 @@ private:
 
         ObserverSet();
         ~ObserverSet();
-        HashSet<CheckedRef<IdTargetObserver>> observers;
+        // Raw: an observer (owned by an element) and this registry (owned by a tree scope) can die in the same
+        // collection and be swept in either order, and a checked count must not be touched from a sweep. A dying
+        // observer belongs to a dead tree scope (observers exist only while their element is connected).
+        HashSet<IdTargetObserver*> observers;
     };
 
     using IdToObserverSetMap = HashMap<AtomString, std::unique_ptr<ObserverSet>>;

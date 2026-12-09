@@ -69,7 +69,7 @@ void LegacyRenderSVGImage::imageFinishedLoading(const Style::Image& image)
     if (renderTreeBeingDestroyed())
         return;
 
-    if (RefPtr imageElement = dynamicDowncast<SVGImageElement>(LegacyRenderSVGModelObject::element()))
+    if (auto* imageElement = dynamicDowncast<SVGImageElement>(LegacyRenderSVGModelObject::element()))
         protect(page())->didFinishLoadingImageForSVGImage(*imageElement);
 
     LegacyRenderSVGModelObject::imageFinishedLoading(image);
@@ -88,7 +88,7 @@ SVGImageElement& LegacyRenderSVGImage::imageElement() const
 
 FloatRect LegacyRenderSVGImage::calculateObjectBoundingBox() const
 {
-    return calculateSVGImageObjectBoundingBox(protect(imageElement()), protect(style()), protect(imageResource().cachedImage()));
+    return calculateSVGImageObjectBoundingBox(imageElement(), protect(style()), protect(imageResource().cachedImage()));
 }
 
 bool LegacyRenderSVGImage::updateImageViewport()
@@ -117,7 +117,7 @@ void LegacyRenderSVGImage::layout()
 
     bool transformOrBoundariesUpdate = m_needsTransformUpdate || m_needsBoundariesUpdate;
     if (m_needsTransformUpdate) {
-        m_localTransform = protect(imageElement())->animatedLocalTransform();
+        m_localTransform = keepAlive(imageElement())->animatedLocalTransform();
         m_needsTransformUpdate = false;
     }
 
@@ -193,7 +193,7 @@ void LegacyRenderSVGImage::paintForeground(PaintInfo& paintInfo)
     styleImage->draw(context, *this, descriptor, destRect, srcRect);
 
     if (RefPtr cachedImage = imageResource().cachedImage(); cachedImage && !context.paintingDisabled())
-        protect(document())->didPaintImage(protect(imageElement()), cachedImage, destRect);
+        document().didPaintImage(imageElement(), cachedImage, destRect);
 }
 
 void LegacyRenderSVGImage::invalidateBufferedForeground()
@@ -264,7 +264,7 @@ void LegacyRenderSVGImage::imageChanged(const Style::Image&, const IntRect*)
 
     if (RefPtr image = imageResource().cachedImage(); image && image->currentFrameIsComplete()) {
         if (auto styleable = Styleable::fromRenderer(*this))
-            protect(document())->didLoadImage(styleable->element, image);
+            document().didLoadImage(styleable->element, image);
     }
 }
 

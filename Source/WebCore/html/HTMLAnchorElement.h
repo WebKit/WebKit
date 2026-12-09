@@ -39,11 +39,11 @@ class DOMTokenList;
 
 enum class ReferrerPolicy : uint8_t;
 class HTMLAnchorElement : public HTMLElement, public URLDecomposition {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLAnchorElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLAnchorElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLAnchorElement);
 public:
-    static Ref<HTMLAnchorElement> create(Document&);
-    static Ref<HTMLAnchorElement> create(const QualifiedName&, Document&);
+    template<typename Visitor> void visitGCMembers(Visitor&) const; // + its GCMembers (phase3-spec §8.2)
+    static HTMLAnchorElement& create(Document&);
+    static HTMLAnchorElement& create(const QualifiedName&, Document&);
 
     virtual ~HTMLAnchorElement();
 
@@ -142,7 +142,7 @@ private:
     // This is computed only once and must not be affected by subsequent URL changes.
     mutable Markable<SharedStringHash> m_storedVisitedLinkHash;
 
-    const std::unique_ptr<DOMTokenList> m_relList;
+    GCMember<DOMTokenList> m_relList; // Traced (visitGCMembers).
 };
 
 // Functions shared with the other anchor elements (i.e., SVG).

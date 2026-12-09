@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html>
+<body>
+<div id="tree"><div id="outer"><span id="middle"><b id="inner"></b></span></div><i id="related"></i></div>
+<div id="host"></div>
+<svg id="svg" width="10" height="10"><defs><rect id="referenced" width="10" height="10"/></defs></svg>
+<script src="../../resources/js-test.js"></script>
+<script>
+description("Event dispatch through nodes without listeners: currentTarget, target and relatedTarget seen by each listener, a listener added during dispatch to a node that had none, the copied listeners of an SVG use instance, and the event's state after dispatch.");
+
+function describe(target) {
+    if (target === null || target === undefined)
+        return "null";
+    if (target === window)
+        return "window";
+    if (target === document)
+        return "document";
+    return target.id || target.localName;
+}
+
+var log = [];
+function logger(label) {
+    return (event) => {
+        log.push(`${label}: phase ${event.eventPhase}, currentTarget ${describe(event.currentTarget)}, target ${describe(event.target)}, relatedTarget ${describe(event.relatedTarget)}`);
+    };
+}
+
+// 1. Only outer, inner and window have listeners when the dispatch starts. inner's listener adds one to middle, which
+// has none until then and is reached later, in the bubbling phase.
+var outer = document.getElementById("outer");
+var middle = document.getElementById("middle");
+var inner = document.getElementById("inner");
+var related = document.getElementById("related");
+outer.addEventListener("probe", logger("outer, capturing"), true);
+outer.addEventListener("probe", logger("outer"));
+inner.addEventListener("probe", (event) => {
+    logger("inner")(event);
+    middle.addEventListener("probe", logger("middle, added during dispatch"));
+});
+var composedPathLengthAtWindow = -1;
+window.addEventListener("probe", (event) => {
+    logger("window")(event);
+    composedPathLengthAtWindow = event.composedPath().length;
+});
+var probeEvent = new MouseEvent("probe", { bubbles: true, relatedTarget: related });
+inner.dispatchEvent(probeEvent);
+for (let line of log)
+    debug(line);
+shouldBe("composedPathLengthAtWindow", "8");
+shouldBeNull("probeEvent.currentTarget");
+shouldBe("probeEvent.target", "inner");
+shouldBe("probeEvent.relatedTarget", "related");
+shouldBe("probeEvent.eventPhase", "0");
+shouldBe("probeEvent.composedPath().length", "0");
+
+// 2. A composed, non-bubbling event from a closed shadow tree whose host has no listeners: the target is retargeted to
+// the host, during and after the dispatch.
+debug("");
+log = [];
+var host = document.getElementById("host");
+var shadowRoot = host.attachShadow({ mode: "closed" });
+shadowRoot.innerHTML = '<button id="shadowChild"></button>';
+var shadowChild = shadowRoot.getElementById("shadowChild");
+document.addEventListener("probe2", logger("document, capturing"), true);
+var shadowEvent = new Event("probe2", { composed: true });
+shadowChild.dispatchEvent(shadowEvent);
+for (let line of log)
+    debug(line);
+shouldBe("shadowEvent.target", "host");
+shouldBeNull("shadowEvent.currentTarget");
+
+// 3. An SVG <use> instance holds copies of the listeners of the element it clones, and its context's current target
+// is the <use> element, which has no listeners.
+debug("");
+log = [];
+var referenced = document.getElementById("referenced");
+referenced.addEventListener("probe3", logger("instance"));
+var useElement = document.createElementNS("http://www.w3.org/2000/svg", "use");
+useElement.id = "useElement";
+useElement.setAttribute("href", "#referenced");
+document.getElementById("svg").appendChild(useElement);
+document.body.offsetHeight;
+var instance = internals.shadowRoot(useElement).querySelector("rect");
+var instanceEvent = new Event("probe3", { bubbles: true });
+instance.dispatchEvent(instanceEvent);
+for (let line of log)
+    debug(line);
+shouldBe("instanceEvent.target", "useElement");
+shouldBeNull("instanceEvent.currentTarget");
+</script>
+</body>
+</html>

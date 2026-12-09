@@ -148,7 +148,7 @@ void FrameDOMDebuggerAgent::willInsertDOMNode(Node& parent)
     if (m_subtreeModifiedBreakpoints.isEmptyIgnoringNullReferences())
         return;
 
-    for (RefPtr owner = &parent; owner; owner = InspectorDOMAgent::innerParentNode(owner.get())) {
+    for (auto* owner = &parent; owner; owner = InspectorDOMAgent::innerParentNode(owner)) {
         if (RefPtr breakpoint = m_subtreeModifiedBreakpoints.get(*owner)) {
             breakOnDOMBreakpoint(Inspector::Protocol::DOMDebugger::DOMBreakpointType::SubtreeModified, *owner, breakpoint.releaseNonNull(), nullptr, true);
             return;
@@ -158,12 +158,12 @@ void FrameDOMDebuggerAgent::willInsertDOMNode(Node& parent)
 
 void FrameDOMDebuggerAgent::willRemoveDOMNode(Node& node)
 {
-    RefPtr<Node> closestOwner;
+    GCKeepAlivePtr<Node> closestOwner;
     RefPtr<JSC::Breakpoint> closestBreakpoint;
     std::optional<size_t> closestDistance;
     for (auto entry : m_nodeRemovedBreakpoints) {
         size_t distance = 0;
-        RefPtr current = &entry.key;
+        GCKeepAlivePtr current = &entry.key;
         while (current && current != &node) {
             ++distance;
             current = InspectorDOMAgent::innerParentNode(current.get());
@@ -186,7 +186,7 @@ void FrameDOMDebuggerAgent::willRemoveDOMNode(Node& node)
     if (m_subtreeModifiedBreakpoints.isEmptyIgnoringNullReferences())
         return;
 
-    for (RefPtr owner = &node; owner; owner = InspectorDOMAgent::innerParentNode(owner.get())) {
+    for (auto* owner = &node; owner; owner = InspectorDOMAgent::innerParentNode(owner)) {
         if (RefPtr breakpoint = m_subtreeModifiedBreakpoints.get(*owner)) {
             breakOnDOMBreakpoint(Inspector::Protocol::DOMDebugger::DOMBreakpointType::SubtreeModified, *owner, breakpoint.releaseNonNull(), &node);
             return;

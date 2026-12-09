@@ -1009,7 +1009,7 @@ void ContentSecurityPolicy::reportViolation(const String& effectiveViolatedDirec
 
     if (m_client)
         m_client->enqueueSecurityPolicyViolationEvent(WTF::move(violationEventInit));
-    else if (RefPtr document = dynamicDowncast<Document>(*m_scriptExecutionContext)) {
+    else if (GCKeepAlivePtr document = dynamicDowncast<Document>(*m_scriptExecutionContext)) {
         if (element && &element->document() == document.get())
             element->enqueueSecurityPolicyViolationEvent(WTF::move(violationEventInit));
         else
@@ -1202,7 +1202,7 @@ void ContentSecurityPolicy::upgradeInsecureRequestIfNeeded(URL& url, InsecureReq
 
     ShouldUpgradeLocalhostAndIPAddress shouldUpgradeLocalhostAndIPAddress = (upgradeRequest || shouldUpgradeLocalhostAndIPAddressInMixedContext) ? ShouldUpgradeLocalhostAndIPAddress::Yes : ShouldUpgradeLocalhostAndIPAddress::No;
     std::optional<uint16_t> upgradePort;
-    if (RefPtr document = dynamicDowncast<Document>(scriptExecutionContext.get()); document && document->page()) {
+    if (GCKeepAlivePtr document = dynamicDowncast<Document>(scriptExecutionContext.get()); document && document->page()) {
         auto portsForUpgradingInsecureScheme = document->page()->portsForUpgradingInsecureSchemeForTesting();
         if (portsForUpgradingInsecureScheme) {
             if (url.port() == portsForUpgradingInsecureScheme->first)
@@ -1253,7 +1253,7 @@ void ContentSecurityPolicy::setInsecureNavigationRequestsToUpgrade(HashSet<Secur
 
 void ContentSecurityPolicy::notifyInsecureNavigationRequestsToUpgradeChanged() const
 {
-    RefPtr document = dynamicDowncast<Document>(m_scriptExecutionContext.get());
+    GCKeepAlivePtr document = dynamicDowncast<Document>(m_scriptExecutionContext.get());
     if (!document)
         return;
     if (!document->settings().siteIsolationEnabled())

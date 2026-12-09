@@ -275,7 +275,7 @@ void DOMTimer::makeImminentlyScheduledWorkScopeIfPossible(ScriptExecutionContext
     if (!m_oneShot || m_currentTimerInterval > 1_ms)
         return;
 
-    RefPtr document = dynamicDowncast<Document>(context);
+    GCKeepAlivePtr document = dynamicDowncast<Document>(context);
     if (!document)
         return;
 

@@ -33,6 +33,7 @@
 #include "Event.h"
 #include "EventNames.h"
 #include "EventTargetInlines.h"
+#include "JSAbortSignal.h"
 #include "JSDOMException.h"
 #include "JSValueInWrappedObjectInlines.h"
 #include "ScriptExecutionContext.h"
@@ -40,6 +41,7 @@
 #include "WebCoreOpaqueRoot.h"
 #include <JavaScriptCore/Exception.h>
 #include <JavaScriptCore/JSCast.h>
+#include <wtf/Scope.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
@@ -57,23 +59,35 @@ Ref<AbortSignal> AbortSignal::abort(JSDOMGlobalObject& globalObject, ScriptExecu
     ASSERT(reason);
     if (reason.isUndefined())
         reason = toJS(&globalObject, &globalObject, DOMException::create(ExceptionCode::AbortError));
-    return adoptRef(*new AbortSignal(globalObject, &context, Aborted::Yes, reason));
+    Ref signal = adoptRef(*new AbortSignal(&context, Aborted::Yes));
+    // Only the wrapper visits the reason, and nothing else references a reason created above, so create the wrapper
+    // before storing the reason: creating it can collect garbage. (So the IDL operation is not [NewObject].)
+    auto* wrapper = toJS(&globalObject, &globalObject, signal.get()).asCell();
+    signal->m_reason.set(globalObject, wrapper, reason);
+    return signal;
 }
 
 // https://dom.spec.whatwg.org/#dom-abortsignal-timeout
 Ref<AbortSignal> AbortSignal::timeout(ScriptExecutionContext& context, uint64_t milliseconds)
 {
     Ref signal = AbortSignal::create(&context);
+    // The flag means that the timeout can still fire, so clear it whenever the timer's action is destroyed, including
+    // without running: DOMTimer::stop() destroys it when the context stops (e.g. when a frame's document is detached),
+    // and the signal must not stay reachable for a timeout that will never fire.
     signal->setHasActiveTimeoutTimer(true);
-    auto action = [signal](ScriptExecutionContext& context) mutable {
+    auto clearActiveTimeoutTimer = makeScopeExit([signal] {
         signal->setHasActiveTimeoutTimer(false);
-
+    });
+    auto action = [signal, clearActiveTimeoutTimer = WTF::move(clearActiveTimeoutTimer)](ScriptExecutionContext& context) {
         auto* globalObject = downcast<JSDOMGlobalObject>(context.globalObject());
         if (!globalObject)
             return;
 
+        // Clear the flag only after signaling abort: creating the reason can collect garbage, and the signal must
+        // stay reachable until then. signalAbort() keeps it reachable from then until its abort steps ran.
         JSC::JSLockHolder locker(globalObject->vm());
         signal->signalAbort(toJS(globalObject, globalObject, DOMException::create(ExceptionCode::TimeoutError)));
+        signal->setHasActiveTimeoutTimer(false);
     };
     DOMTimer::install(context, WTF::move(action), Seconds::fromMilliseconds(milliseconds), DOMTimer::Type::SingleShot);
     return signal;
@@ -100,13 +114,6 @@ Ref<AbortSignal> AbortSignal::any(ScriptExecutionContext& context, const Vector<
 
 AbortSignal::AbortSignal(ScriptExecutionContext* context, Aborted aborted)
     : ContextDestructionObserver(context)
-    , m_aborted(aborted == Aborted::Yes)
-{
-}
-
-AbortSignal::AbortSignal(JSC::JSGlobalObject& globalObject, ScriptExecutionContext* context, Aborted aborted, JSC::JSValue reason)
-    : ContextDestructionObserver(context)
-    , m_reason(globalObject, reason)
     , m_aborted(aborted == Aborted::Yes)
 {
 }
@@ -174,6 +181,7 @@ void AbortSignal::signalAbort(JSC::JSValue reason)
 void AbortSignal::markAborted(JSC::JSGlobalObject& globalObject, JSC::JSValue reason)
 {
     m_aborted = true;
+    m_hasPendingAbortSteps = true;
     m_sourceSignals.clear();
 
     ASSERT(reason);
@@ -195,6 +203,8 @@ void AbortSignal::runAbortSteps()
 
     // 3. Fire an event named abort at signal.
     dispatchEvent(Event::create(eventNames().abortEvent, Event::CanBubble::No, Event::IsCancelable::No));
+
+    m_hasPendingAbortSteps = false;
 }
 
 // https://dom.spec.whatwg.org/#abortsignal-follow

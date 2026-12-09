@@ -73,8 +73,8 @@ bool IndentOutdentCommand::tryIndentingAsListItem(const Position& start, const P
         return false;
     
     // FIXME: previousElementSibling does not ignore non-rendered content like <span></span>.  Should we?
-    RefPtr<Element> previousList = ElementTraversal::previousSibling(*selectedListItem);
-    RefPtr<Element> nextList = ElementTraversal::nextSibling(*selectedListItem);
+    GCKeepAlivePtr<Element> previousList = ElementTraversal::previousSibling(*selectedListItem);
+    Element* nextList = ElementTraversal::nextSibling(*selectedListItem);
 
     RefPtr<Element> newList;
     if (is<HTMLUListElement>(*listNode))
@@ -87,7 +87,7 @@ bool IndentOutdentCommand::tryIndentingAsListItem(const Position& start, const P
 
     if (canMergeLists(previousList.get(), newList.get()))
         mergeIdenticalElements(*previousList, *newList);
-    if (canMergeLists(newList.get(), nextList.get()))
+    if (canMergeLists(newList.get(), nextList))
         mergeIdenticalElements(*newList, *nextList);
 
     return true;
@@ -139,7 +139,7 @@ void IndentOutdentCommand::outdentParagraph()
     VisiblePosition visibleEndOfParagraph = endOfParagraph(visibleStartOfParagraph);
 
     RefPtr enclosingNode = downcast<HTMLElement>(enclosingNodeOfType(visibleStartOfParagraph.deepEquivalent(), &isListOrIndentBlockquote));
-    if (!enclosingNode || !enclosingNode->parentNode() || !protect(enclosingNode->parentNode())->hasEditableStyle()) // We can't outdent if there is no place to go!
+    if (!enclosingNode || !enclosingNode->parentNode() || !enclosingNode->parentNode()->hasEditableStyle()) // We can't outdent if there is no place to go!
         return;
 
     // Use InsertListCommand to remove the selection from the list
@@ -162,21 +162,21 @@ void IndentOutdentCommand::outdentParagraph()
     if (visibleStartOfParagraph == startOfEnclosingBlock &&
         visibleEndOfParagraph == endOfEnclosingBlock) {
         // The blockquote doesn't contain anything outside the paragraph, so it can be totally removed.
-        RefPtr splitPoint = enclosingNode->nextSibling();
+        GCKeepAlivePtr splitPoint = enclosingNode->nextSibling();
         removeNodePreservingChildren(*enclosingNode);
         // outdentRegion() assumes it is operating on the first paragraph of an enclosing blockquote, but if there are multiply nested blockquotes and we've
         // just removed one, then this assumption isn't true. By splitting the next containing blockquote after this node, we keep this assumption true
         if (splitPoint) {
-            if (RefPtr splitPointParent = dynamicDowncast<Element>(splitPoint->parentNode())) {
+            if (auto* splitPointParent = dynamicDowncast<Element>(splitPoint->parentNode())) {
                 if (splitPointParent->hasTagName(blockquoteTag)
                     && !splitPoint->hasTagName(blockquoteTag)
                     && splitPointParent->parentNode()
-                    && protect(splitPointParent->parentNode())->hasEditableStyle()) // We can't outdent if there is no place to go!
+                    && splitPointParent->parentNode()->hasEditableStyle()) // We can't outdent if there is no place to go!
                     splitElement(*splitPointParent, *splitPoint);
             }
         }
 
-        protect(document())->updateLayoutIgnorePendingStylesheets();
+        document().updateLayoutIgnorePendingStylesheets();
         visibleStartOfParagraph = VisiblePosition(visibleStartOfParagraph.deepEquivalent());
         visibleEndOfParagraph = VisiblePosition(visibleEndOfParagraph.deepEquivalent());
         if (visibleStartOfParagraph.isNotNull() && !isStartOfParagraph(visibleStartOfParagraph))
@@ -187,7 +187,7 @@ void IndentOutdentCommand::outdentParagraph()
         return;
     }
 
-    RefPtr startOfParagraphNode = visibleStartOfParagraph.deepEquivalent().deprecatedNode();
+    GCKeepAlivePtr startOfParagraphNode = visibleStartOfParagraph.deepEquivalent().deprecatedNode();
     RefPtr enclosingBlockFlow = enclosingBlock(startOfParagraphNode.get());
     RefPtr<Node> splitBlockquoteNode = enclosingNode;
     if (enclosingBlockFlow != enclosingNode)
@@ -198,7 +198,7 @@ void IndentOutdentCommand::outdentParagraph()
         splitElement(*enclosingNode, highestInlineNode ? *highestInlineNode : *protect(visibleStartOfParagraph.deepEquivalent().deprecatedNode()));
     }
 
-    Ref placeholder = HTMLBRElement::create(document());
+    GCKeepAliveRef placeholder = HTMLBRElement::create(document());
     Ref placeholderWrapper = createDefaultParagraphElement(document());
     placeholderWrapper->appendChild(placeholder.get());
     insertNodeBefore(placeholderWrapper, *splitBlockquoteNode);

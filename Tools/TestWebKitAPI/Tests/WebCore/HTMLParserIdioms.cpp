@@ -313,14 +313,14 @@ TEST(WebCoreHTMLParser, HTMLInputElementCheckedState)
     ProcessWarming::initializeNames();
 
     auto settings = Settings::create(nullptr);
-    auto document = HTMLDocument::create(nullptr, settings.get(), aboutBlankURL());
-    auto documentElement = HTMLHtmlElement::create(document);
+    Ref document = HTMLDocument::create(nullptr, settings.get(), aboutBlankURL());
+    Ref documentElement = HTMLHtmlElement::create(document);
     document->appendChild(documentElement);
-    auto body = HTMLBodyElement::create(document);
+    Ref body = HTMLBodyElement::create(document);
     documentElement->appendChild(body);
 
-    auto div1 = HTMLDivElement::create(document);
-    auto div2 = HTMLDivElement::create(document);
+    Ref div1 = HTMLDivElement::create(document);
+    Ref div2 = HTMLDivElement::create(document);
     document->body()->appendChild(div1);
     document->body()->appendChild(div2);
 
@@ -341,17 +341,17 @@ TEST(WebCoreHTMLParser, FastPathComplexHTMLEntityParsing)
     ProcessWarming::initializeNames();
 
     auto settings = Settings::create(nullptr);
-    auto document = HTMLDocument::create(nullptr, settings.get(), aboutBlankURL());
-    auto documentElement = HTMLHtmlElement::create(document);
+    Ref document = HTMLDocument::create(nullptr, settings.get(), aboutBlankURL());
+    Ref documentElement = HTMLHtmlElement::create(document);
     document->appendChild(documentElement);
-    auto body = HTMLBodyElement::create(document);
+    Ref body = HTMLBodyElement::create(document);
     documentElement->appendChild(body);
 
-    auto div = HTMLDivElement::create(document);
+    Ref div = HTMLDivElement::create(document);
     document->body()->appendChild(div);
 
     auto testFastParser = [&](const String& input) -> String {
-        auto fragment = DocumentFragment::create(document);
+        Ref fragment = DocumentFragment::create(document);
         bool result = tryFastParsingHTMLFragment(input, document, fragment, div, { ParserContentPolicy::AllowScriptingContent });
         EXPECT_TRUE(result);
         auto textChild = dynamicDowncast<Text>(fragment->firstChild());
@@ -372,16 +372,16 @@ TEST(WebCoreHTMLParser, FastPathHandlesLi)
     ProcessWarming::initializeNames();
 
     auto settings = Settings::create(nullptr);
-    auto document = HTMLDocument::create(nullptr, settings.get(), aboutBlankURL());
-    auto documentElement = HTMLHtmlElement::create(document);
+    Ref document = HTMLDocument::create(nullptr, settings.get(), aboutBlankURL());
+    Ref documentElement = HTMLHtmlElement::create(document);
     document->appendChild(documentElement);
-    auto body = HTMLBodyElement::create(document);
+    Ref body = HTMLBodyElement::create(document);
     documentElement->appendChild(body);
 
-    auto div = HTMLDivElement::create(document);
+    Ref div = HTMLDivElement::create(document);
     document->body()->appendChild(div);
 
-    auto fragment = DocumentFragment::create(document);
+    Ref fragment = DocumentFragment::create(document);
     bool result = tryFastParsingHTMLFragment("<div><li></li></div>"_s, document, fragment, div, { ParserContentPolicy::AllowScriptingContent });
     EXPECT_TRUE(result);
     EXPECT_EQ("DIV"_s, fragment->firstChild()->nodeName());
@@ -393,16 +393,16 @@ TEST(WebCoreHTMLParser, FastPathFailsWithNestedLi)
     ProcessWarming::initializeNames();
 
     auto settings = Settings::create(nullptr);
-    auto document = HTMLDocument::create(nullptr, settings.get(), aboutBlankURL());
-    auto documentElement = HTMLHtmlElement::create(document);
+    Ref document = HTMLDocument::create(nullptr, settings.get(), aboutBlankURL());
+    Ref documentElement = HTMLHtmlElement::create(document);
     document->appendChild(documentElement);
-    auto body = HTMLBodyElement::create(document);
+    Ref body = HTMLBodyElement::create(document);
     documentElement->appendChild(body);
 
-    auto div = HTMLDivElement::create(document);
+    Ref div = HTMLDivElement::create(document);
     document->body()->appendChild(div);
 
-    auto fragment = DocumentFragment::create(document);
+    Ref fragment = DocumentFragment::create(document);
     bool result = tryFastParsingHTMLFragment("<li><li></li></li>"_s, document, fragment, div, { ParserContentPolicy::AllowScriptingContent });
     EXPECT_FALSE(result);
 }
@@ -412,18 +412,18 @@ TEST(WebCoreHTMLParser, FastPathAttributeNameWithUnderscore)
     ProcessWarming::initializeNames();
 
     auto settings = Settings::create(nullptr);
-    auto document = HTMLDocument::create(nullptr, settings.get(), aboutBlankURL());
-    auto documentElement = HTMLHtmlElement::create(document);
+    Ref document = HTMLDocument::create(nullptr, settings.get(), aboutBlankURL());
+    Ref documentElement = HTMLHtmlElement::create(document);
     document->appendChild(documentElement);
-    auto body = HTMLBodyElement::create(document);
+    Ref body = HTMLBodyElement::create(document);
     documentElement->appendChild(body);
 
-    auto div = HTMLDivElement::create(document);
+    Ref div = HTMLDivElement::create(document);
     document->body()->appendChild(div);
 
     // Underscore is valid in HTML attribute names but isValidAttributeNameChar() rejects it,
     // causing an unnecessary fallback to the slow parser.
-    auto fragment = DocumentFragment::create(document);
+    Ref fragment = DocumentFragment::create(document);
     bool result = tryFastParsingHTMLFragment("<span data_value=\"test\"></span>"_s, document, fragment, div, { ParserContentPolicy::AllowScriptingContent });
     EXPECT_TRUE(result);
 }
@@ -433,17 +433,17 @@ TEST(WebCoreHTMLParser, FastPathEscapedAttributeValues)
     ProcessWarming::initializeNames();
 
     auto settings = Settings::create(nullptr);
-    auto document = HTMLDocument::create(nullptr, settings.get(), aboutBlankURL());
-    auto documentElement = HTMLHtmlElement::create(document);
+    Ref document = HTMLDocument::create(nullptr, settings.get(), aboutBlankURL());
+    Ref documentElement = HTMLHtmlElement::create(document);
     document->appendChild(documentElement);
-    auto body = HTMLBodyElement::create(document);
+    Ref body = HTMLBodyElement::create(document);
     documentElement->appendChild(body);
 
-    auto div = HTMLDivElement::create(document);
+    Ref div = HTMLDivElement::create(document);
     document->body()->appendChild(div);
 
     auto testFastParserAttribute = [&](const String& input) -> String {
-        auto fragment = DocumentFragment::create(document);
+        Ref fragment = DocumentFragment::create(document);
         bool result = tryFastParsingHTMLFragment(input, document, fragment, div, { ParserContentPolicy::AllowScriptingContent });
         EXPECT_TRUE(result);
         if (!result)
@@ -474,19 +474,19 @@ TEST(WebCoreHTMLParser, FastPathRejectsNullInEscapedAttributeValue)
     ProcessWarming::initializeNames();
 
     auto settings = Settings::create(nullptr);
-    auto document = HTMLDocument::create(nullptr, settings.get(), aboutBlankURL());
-    auto documentElement = HTMLHtmlElement::create(document);
+    Ref document = HTMLDocument::create(nullptr, settings.get(), aboutBlankURL());
+    Ref documentElement = HTMLHtmlElement::create(document);
     document->appendChild(documentElement);
-    auto body = HTMLBodyElement::create(document);
+    Ref body = HTMLBodyElement::create(document);
     documentElement->appendChild(body);
 
-    auto div = HTMLDivElement::create(document);
+    Ref div = HTMLDivElement::create(document);
     document->body()->appendChild(div);
 
     // A \0 after an entity reaches scanEscapedAttributeValue's loop body.
     // The entity forces the SIMD fast scan to hand off to the escaped path,
     // and the \0 must be rejected there.
-    auto fragment = DocumentFragment::create(document);
+    Ref fragment = DocumentFragment::create(document);
     bool result = tryFastParsingHTMLFragment("<span title=\"&amp;\0\"></span>"_s, document, fragment, div, { ParserContentPolicy::AllowScriptingContent });
     EXPECT_FALSE(result);
 }
@@ -496,17 +496,17 @@ TEST(WebCoreHTMLParser, FastPathEntityWithoutSemicolonInAttributeValue)
     ProcessWarming::initializeNames();
 
     auto settings = Settings::create(nullptr);
-    auto document = HTMLDocument::create(nullptr, settings.get(), aboutBlankURL());
-    auto documentElement = HTMLHtmlElement::create(document);
+    Ref document = HTMLDocument::create(nullptr, settings.get(), aboutBlankURL());
+    Ref documentElement = HTMLHtmlElement::create(document);
     document->appendChild(documentElement);
-    auto body = HTMLBodyElement::create(document);
+    Ref body = HTMLBodyElement::create(document);
     documentElement->appendChild(body);
 
-    auto div = HTMLDivElement::create(document);
+    Ref div = HTMLDivElement::create(document);
     document->body()->appendChild(div);
 
     auto testFastParserAttribute = [&](const String& input) -> String {
-        auto fragment = DocumentFragment::create(document);
+        Ref fragment = DocumentFragment::create(document);
         bool result = tryFastParsingHTMLFragment(input, document, fragment, div, { ParserContentPolicy::AllowScriptingContent });
         EXPECT_TRUE(result);
         if (!result)

@@ -88,6 +88,13 @@ void KeyframeEffectStack::removeEffect(KeyframeEffect& effect)
         startAcceleratedAnimationsIfPossible();
 }
 
+void KeyframeEffectStack::removeEffectsClearedByGC()
+{
+    m_effects.removeAllMatching([](auto& effect) {
+        return !effect;
+    });
+}
+
 bool KeyframeEffectStack::hasMatchingEffect(NOESCAPE const Function<bool(const KeyframeEffect&)>& function) const
 {
     for (RefPtr effect : m_effects) {

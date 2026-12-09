@@ -74,7 +74,7 @@ Ref<ReportingObserver> ReportingObserver::create(ScriptExecutionContext& scriptE
 
 static WeakPtr<ReportingScope> reportingScopeForContext(ScriptExecutionContext& scriptExecutionContext)
 {
-    if (RefPtr document = dynamicDowncast<Document>(scriptExecutionContext))
+    if (auto* document = dynamicDowncast<Document>(scriptExecutionContext))
         return document->reportingScope();
 
     if (auto* workerGlobalScope = dynamicDowncast<WorkerGlobalScope>(scriptExecutionContext))

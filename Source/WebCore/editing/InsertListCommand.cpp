@@ -63,7 +63,7 @@ RefPtr<HTMLElement> InsertListCommand::insertList(Ref<Document>&& document, Type
 
 HTMLElement* InsertListCommand::fixOrphanedListChild(Node& node)
 {
-    RefPtr parentNode { node.parentNode() };
+    GCKeepAlivePtr parentNode { node.parentNode() };
     if (parentNode && !parentNode->hasRichlyEditableStyle())
         return nullptr;
 
@@ -81,7 +81,7 @@ HTMLElement* InsertListCommand::fixOrphanedListChild(Node& node)
 Ref<HTMLElement> InsertListCommand::mergeWithNeighboringLists(HTMLElement& list)
 {
     Ref<HTMLElement> protectedList = list;
-    RefPtr previousList = list.previousElementSibling();
+    GCKeepAlivePtr previousList = list.previousElementSibling();
     if (canMergeLists(previousList.get(), &list))
         mergeIdenticalElements(*previousList, list);
 
@@ -240,14 +240,14 @@ void InsertListCommand::doApplyForSingleParagraph(bool forceCreateList, const HT
     // FIXME: This will produce unexpected results for a selection that starts just before a
     // table and ends inside the first cell, selectionForParagraphIteration should probably
     // be renamed and deployed inside setEndingSelection().
-    RefPtr selectionNode = endingSelection().start().deprecatedNode();
+    GCKeepAlivePtr selectionNode = endingSelection().start().deprecatedNode();
     RefPtr listChildNode = enclosingListChild(selectionNode.get());
     bool switchListType = false;
     if (listChildNode) {
         // Remove the list child.
         RefPtr listNode = enclosingList(listChildNode.get());
         if (!listNode) {
-            RefPtr<HTMLElement> listElement = fixOrphanedListChild(*listChildNode);
+            GCKeepAlivePtr<HTMLElement> listElement = fixOrphanedListChild(*listChildNode);
             if (!listElement || !listElement->isConnected())
                 return;
 
@@ -318,7 +318,7 @@ void InsertListCommand::unlistifyParagraph(const VisiblePosition& originalStart,
     VisiblePosition start;
     VisiblePosition end;
 
-    if (!listNode.parentNode() || !protect(listNode.parentNode())->hasEditableStyle())
+    if (!listNode.parentNode() || !listNode.parentNode()->hasEditableStyle())
         return;
 
     if (listChildNode->hasTagName(liTag)) {
@@ -365,7 +365,7 @@ void InsertListCommand::unlistifyParagraph(const VisiblePosition& originalStart,
         // in listNode that comes before listChildNode, as listChildNode could have ancestors
         // between it and listNode. So, we split up to listNode before inserting the placeholder
         // where we're about to move listChildNode to.
-        if (RefPtr listChildNodeParentNode { listChildNode->parentNode() }; listChildNodeParentNode && listChildNodeParentNode != &listNode)
+        if (GCKeepAlivePtr listChildNodeParentNode { listChildNode->parentNode() }; listChildNodeParentNode && listChildNodeParentNode != &listNode)
             splitListElement(listNode, *listChildNode);
         insertNodeBefore(WTF::move(nodeToInsert), listNode);
     } else
@@ -402,12 +402,12 @@ RefPtr<HTMLElement> InsertListCommand::listifyParagraph(const VisiblePosition& o
     VisiblePosition start = startOfParagraph(originalStart, EditingBoundaryCrossingRule::CanSkipOver);
     VisiblePosition end = endOfParagraph(start, EditingBoundaryCrossingRule::CanSkipOver);
     
-    if (start.isNull() || end.isNull() || !protect(start.deepEquivalent().containerNode())->hasEditableStyle() || !protect(end.deepEquivalent().containerNode())->hasEditableStyle())
+    if (start.isNull() || end.isNull() || !keepAlive(start.deepEquivalent().containerNode())->hasEditableStyle() || !end.deepEquivalent().containerNode()->hasEditableStyle())
         return nullptr;
 
     // Check for adjoining lists.
-    auto listItemElement = HTMLLIElement::create(document());
-    auto placeholder = HTMLBRElement::create(document());
+    Ref listItemElement = HTMLLIElement::create(document());
+    Ref placeholder = HTMLBRElement::create(document());
     appendNode(placeholder.copyRef(), listItemElement.copyRef());
 
     // Place list item into adjoining lists.
@@ -424,7 +424,7 @@ RefPtr<HTMLElement> InsertListCommand::listifyParagraph(const VisiblePosition& o
         appendNode(WTF::move(listItemElement), *listElement);
 
         if (start == end) {
-            RefPtr node = start.deepEquivalent().deprecatedNode();
+            GCKeepAlivePtr node = start.deepEquivalent().deprecatedNode();
             if (node && isBlock(*node)) {
                 // Inserting the list into an empty paragraph that isn't held open
                 // by a br or a '\n', will invalidate start and end. Insert
@@ -460,7 +460,7 @@ RefPtr<HTMLElement> InsertListCommand::listifyParagraph(const VisiblePosition& o
     }
 
     // Inserting list element and list item list may change start of pargraph to move. We calculate start of paragraph again.
-    protect(document())->updateLayoutIgnorePendingStylesheets();
+    document().updateLayoutIgnorePendingStylesheets();
     start = startOfParagraph(startOfParagraph(start, EditingBoundaryCrossingRule::CanSkipOver));
     end = endOfParagraph(endOfParagraph(start, EditingBoundaryCrossingRule::CanSkipOver));
     moveParagraph(start, end, positionBeforeNode(placeholder), true);

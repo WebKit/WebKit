@@ -1,0 +1,166 @@
+<!DOCTYPE html><!-- webkit-test-runner [ MathMLAnchorElementEnabled=true ] -->
+<html>
+<body>
+<script src="../../../resources/js-test.js"></script>
+<script src="resources/removed-frames.js"></script>
+<script>
+description("DOMTokenList is a GC object that its element traces and that traces its element: every token list (classList, part, relList, sandbox, sizes, blocking, htmlFor) keeps its identity and expandos across GC, a list keeps its element alive and usable, and element/list expando cycles (el.x = el.classList) are collected, also in removed frames and frameless documents.");
+jsTestIsAsync = true;
+
+const svgNS = "http://www.w3.org/2000/svg";
+const mathMLNS = "http://www.w3.org/1998/Math/MathML";
+
+// [element factory, token list attribute]: the 13 owners of a DOMTokenList.
+const owners = [
+    [doc => doc.createElement("div"), "classList"],
+    [doc => doc.createElement("div"), "part"],
+    [doc => doc.createElement("a"), "relList"],
+    [doc => doc.createElement("area"), "relList"],
+    [doc => doc.createElement("form"), "relList"],
+    [doc => doc.createElement("iframe"), "sandbox"],
+    [doc => doc.createElement("link"), "relList"],
+    [doc => doc.createElement("link"), "sizes"],
+    [doc => doc.createElement("link"), "blocking"],
+    [doc => doc.createElement("output"), "htmlFor"],
+    [doc => doc.createElement("script"), "blocking"],
+    [doc => doc.createElement("style"), "blocking"],
+    [doc => doc.createElementNS(svgNS, "a"), "relList"],
+    [doc => doc.createElementNS(mathMLNS, "a"), "relList"],
+];
+
+const ownerNames = ["div.classList", "div.part", "a.relList", "area.relList", "form.relList", "iframe.sandbox", "link.relList", "link.sizes",
+    "link.blocking", "output.htmlFor", "script.blocking", "style.blocking", "svg:a.relList", "math:a.relList"];
+function name(index) { return ownerNames[index]; }
+
+function scrubStack(depth) { const a = new Array(32).fill(depth); return depth ? scrubStack(depth - 1) + a.length : 0; }
+
+function gcTwice()
+{
+    scrubStack(50);
+    gc();
+    gc();
+}
+
+// Identity and expandos of lists reached only through their elements (connected, and detached but referenced by script).
+const container = document.body.appendChild(document.createElement("div"));
+const connected = [];
+const detached = [];
+const savedLists = [];
+(function() {
+    for (let i = 0; i < owners.length; ++i) {
+        const [create, attribute] = owners[i];
+        connected[i] = container.appendChild(create(document));
+        connected[i][attribute].expando = "connected " + i;
+        detached[i] = create(document);
+        detached[i][attribute].expando = "detached " + i;
+        detached[i][attribute].value = "allow-forms";
+        savedLists[i] = connected[i][attribute];
+    }
+})();
+gcTwice();
+
+let failures = [];
+for (let i = 0; i < owners.length; ++i) {
+    const attribute = owners[i][1];
+    if (!(connected[i][attribute] instanceof DOMTokenList))
+        failures.push(name(i) + " is not a DOMTokenList");
+    else if (connected[i][attribute].expando !== "connected " + i)
+        failures.push(name(i) + " of a connected element lost its expando");
+    if (connected[i][attribute] !== savedLists[i])
+        failures.push(name(i) + " changed identity");
+    if (detached[i][attribute].expando !== "detached " + i)
+        failures.push(name(i) + " of a detached element lost its expando");
+    if (detached[i][attribute].value !== "allow-forms")
+        failures.push(name(i) + " of a detached element lost its tokens");
+}
+window.identityFailures = failures.join(", ");
+shouldBeEqualToString("identityFailures", "");
+
+// A list keeps its element alive and usable when script references only the list.
+const lonelyLists = [];
+(function() {
+    for (let i = 0; i < owners.length; ++i) {
+        const [create, attribute] = owners[i];
+        const element = create(document);
+        element.setAttribute("data-index", i);
+        element[attribute].value = "allow-forms";
+        lonelyLists[i] = element[attribute];
+    }
+})();
+gcTwice();
+failures = [];
+for (let i = 0; i < owners.length; ++i) {
+    lonelyLists[i].add("allow-popups");
+    if (lonelyLists[i].value !== "allow-forms allow-popups")
+        failures.push(name(i) + ": " + lonelyLists[i].value);
+}
+window.ownerFailures = failures.join(", ");
+shouldBeEqualToString("ownerFailures", "");
+
+// Element/list cycles of detached elements are collected.
+const cycleCount = 100;
+const slack = 10; // Conservative stack scanning may keep a few alive.
+function makeCycles(index)
+{
+    const [create, attribute] = owners[index];
+    for (let i = 0; i < cycleCount; ++i) {
+        const element = create(document);
+        element.x = element[attribute];
+        element[attribute].owner = element;
+        element[attribute].add("allow-forms");
+    }
+}
+
+async function runAsyncTests()
+{
+    if (!window.internals) {
+        testFailed("This test needs window.internals.");
+        finishJSTest();
+        return;
+    }
+
+    debug("");
+    debug("Detached elements with el.x = el.list and el.list.owner = el are collected:");
+    failures = [];
+    for (let i = 0; i < owners.length; ++i) {
+        gcTwice();
+        const before = internals.numberOfLiveNodes();
+        makeCycles(i);
+        gcTwice();
+        const leaked = internals.numberOfLiveNodes() - before;
+        if (leaked > slack)
+            failures.push(name(i) + ": " + leaked + " nodes");
+    }
+    window.cycleFailures = failures.join(", ");
+    shouldBeEqualToString("cycleFailures", "");
+
+    debug("");
+    debug("Removed frames with element/list cycles are collected:");
+    window.identifiers = await loadAndRemoveFrames("resources/dom-token-list-frame.html");
+    await collectRemovedFrameDocuments(identifiers);
+    shouldBeTrue("aliveDocumentCount(identifiers) <= removedFramesAllowedToSurvive");
+
+    debug("");
+    debug("Frameless documents with element/list cycles are collected:");
+    window.identifiers = [];
+    for (let k = 0; k < removedFramesCount; ++k) {
+        (function() {
+            const framelessDocument = document.implementation.createHTMLDocument("");
+            for (const [create, attribute] of owners) {
+                const element = framelessDocument.body.appendChild(create(framelessDocument));
+                element.x = element[attribute];
+                element[attribute].doc = framelessDocument;
+            }
+            identifiers.push(internals.documentIdentifier(framelessDocument));
+        })();
+    }
+    await collectRemovedFrameDocuments(identifiers);
+    shouldBeTrue("aliveDocumentCount(identifiers) <= removedFramesAllowedToSurvive");
+
+    finishJSTest();
+}
+
+runAsyncTests();
+</script>
+</body>
+</html>

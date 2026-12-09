@@ -26,7 +26,7 @@
 namespace WebCore {
 
 class HashChangeEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(HashChangeEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(HashChangeEvent);
 public:
     static Ref<HashChangeEvent> create(const String& oldURL, const String& newURL)
     {

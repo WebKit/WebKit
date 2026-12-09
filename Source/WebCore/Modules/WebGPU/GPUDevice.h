@@ -89,7 +89,7 @@ class WebXRSession;
 class XRGPUBinding;
 template<typename T> struct UniquelyAnnotatedDescriptor;
 
-class GPUDevice : public RefCounted<GPUDevice>, public ActiveDOMObject, public EventTarget {
+class GPUDevice : public RefCounted<GPUDevice>, public ActiveDOMObject, public ScriptWrappableEventTarget {
     WTF_MAKE_TZONE_ALLOCATED(GPUDevice);
 public:
     static Ref<GPUDevice> create(ScriptExecutionContext*, Ref<::WebGPU::Device>&&, Ref<WebGPUIntegration>&&, String&& label, String&& queueLabel, GPUAdapterInfo&);
@@ -224,7 +224,10 @@ private:
     GPUExternalTexture* externalTextureForDescriptor(const GPUExternalTextureDescriptor&);
 
     WeakHashMap<HTMLVideoElement, WeakPtr<GPUExternalTexture>> m_videoElementToExternalTextureMap;
-    std::pair<RefPtr<HTMLVideoElement>, RefPtr<GPUExternalTexture>> m_previouslyImportedExternalTexture;
+    // The element is only a cache key; hold it weakly so the device, whose lifetime its JS wrapper
+    // can control, does not keep it alive. HTMLVideoElement only exists on the main thread, so in a
+    // worker this stays null.
+    std::pair<WeakPtr<HTMLVideoElement>, RefPtr<GPUExternalTexture>> m_previouslyImportedExternalTexture;
     std::pair<Vector<GPUBindGroupEntry>, RefPtr<GPUBindGroup>> m_lastCreatedExternalTextureBindGroup;
 #endif
     const Ref<GPUSupportedFeatures> m_features;

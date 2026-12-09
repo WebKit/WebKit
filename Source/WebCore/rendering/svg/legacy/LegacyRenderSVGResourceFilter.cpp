@@ -54,7 +54,7 @@ LegacyRenderSVGResourceFilter::~LegacyRenderSVGResourceFilter() = default;
 
 bool LegacyRenderSVGResourceFilter::isIdentity() const
 {
-    return SVGFilterRenderer::isIdentity(protect(filterElement()));
+    return SVGFilterRenderer::isIdentity(filterElement());
 }
 
 void LegacyRenderSVGResourceFilter::removeAllClientsFromCache()
@@ -99,8 +99,8 @@ auto LegacyRenderSVGResourceFilter::applyResource(RenderElement& renderer, const
     auto addResult = m_rendererFilterDataMap.set(renderer, makeUnique<FilterData>());
     auto filterData = addResult.iterator->value.get();
 
-    Ref filterElement = this->filterElement();
-    RefPtr contextElement = dynamicDowncast<SVGElement>(renderer.element());
+    GCKeepAliveRef filterElement = this->filterElement();
+    GCKeepAlivePtr contextElement = dynamicDowncast<SVGElement>(renderer.element());
     auto targetBoundingBox = renderer.objectBoundingBox();
 
     auto filterRegion = SVGLengthContext::resolveRectangle(contextElement.get(), filterElement.get(), filterElement->filterUnits(), targetBoundingBox);
@@ -225,13 +225,13 @@ void LegacyRenderSVGResourceFilter::postApplyResource(RenderElement& renderer, G
 
 FloatRect LegacyRenderSVGResourceFilter::resourceBoundingBox(const RenderObject& object, RepaintRectCalculation)
 {
-    Ref filterElement = this->filterElement();
+    GCKeepAliveRef filterElement = this->filterElement();
 
     CheckedPtr renderer = dynamicDowncast<RenderElement>(object);
     if (!renderer)
         return SVGLengthContext::resolveRectangle(filterElement.get(), filterElement->filterUnits(), object.objectBoundingBox());
 
-    RefPtr contextElement = dynamicDowncast<SVGElement>(renderer->element());
+    GCKeepAlivePtr contextElement = dynamicDowncast<SVGElement>(renderer->element());
 
     return SVGLengthContext::resolveRectangle(contextElement.get(), filterElement.get(), filterElement->filterUnits(), object.objectBoundingBox());
 }

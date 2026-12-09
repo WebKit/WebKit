@@ -62,20 +62,23 @@ class NativeImage;
 class OffscreenCanvas;
 class VideoFrame;
 class WebGLRenderingContextBase;
-class WebCoreOpaqueRoot;
 struct CanvasRenderingContext2DSettings;
 struct ImageBitmapRenderingContextSettings;
 struct UncachedString;
 struct UpdateElementGeometryOptions;
 
 class HTMLCanvasElement final : public HTMLElement, public ActiveDOMObject, public CanvasBase {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLCanvasElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLCanvasElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLCanvasElement);
 public:
+    template<typename Visitor> void visitGCMembers(Visitor&) const; // + the CanvasBase opaque root (replaces JSHTMLCanvasElement's custom mark)
+    // Weak pointer factories besides EventTarget's, cleared when a GC finds the node dead (phase3-spec §7.4).
+    using GCWeakPtrBases = GCWeakPtrBaseList<ContextDestructionObserver, CanvasBase>;
     USING_CAN_MAKE_WEAKPTR(HTMLElement);
+    // And the rendering context's observer weak pointers (GCObject.h, INTERFACE-CHANGES P4-XC).
+    void gcClearWeakPointersOfOwnedObjects() const;
 
-    static Ref<HTMLCanvasElement> create(Document&);
-    static Ref<HTMLCanvasElement> create(const QualifiedName&, Document&);
+    static HTMLCanvasElement& create(Document&);
+    static HTMLCanvasElement& create(const QualifiedName&, Document&);
     virtual ~HTMLCanvasElement();
 
     WEBCORE_EXPORT ExceptionOr<void> setWidth(unsigned);
@@ -214,8 +217,6 @@ private:
     PlatformDynamicRangeLimit m_dynamicRangeLimit { PlatformDynamicRangeLimit::initialValue() };
     mutable RefPtr<NativeImage> m_copiedImage; // For CSSCanvasValue.
 };
-
-NODELETE WebCoreOpaqueRoot root(HTMLCanvasElement*);
 
 } // namespace WebCore
 

@@ -1,0 +1,55 @@
+<!DOCTYPE html><!-- webkit-test-runner [ jscOptions=--useDollarVM=true ] -->
+<html>
+<body>
+<script src="../../resources/js-test.js"></script>
+<script>
+description("A cue keeps its track's JS wrapper alive (its custom mark adds the track's opaque root). The cues below become old first; each is then added to a new track whose wrapper only the cue keeps, and only Eden collections run. Adding a cue to a track must re-visit the cue, or the Eden collections never add the new track's root and collect the track's wrapper.");
+
+jsTestIsAsync = true;
+
+const count = 10;
+const cues = [];
+
+function scrubStack(depth) { const a = new Array(64).fill(0); return depth ? scrubStack(depth - 1) + a.length : 0; }
+
+function addToNewTrack(cue, label)
+{
+    // A <track> element that is not in a media element: its track's opaque root is the track itself. Neither the
+    // element nor the track is referenced from JS after this returns.
+    const track = document.createElement("track").track;
+    track.expando = label;
+    track.addCue(cue);
+}
+
+function countLost()
+{
+    let lost = 0;
+    for (let i = 0; i < count; ++i) {
+        const track = cues[i].track;
+        if (!track || track.expando !== "track" + i)
+            ++lost;
+    }
+    return lost;
+}
+
+for (let i = 0; i < count; ++i)
+    cues[i] = new VTTCue(0, 1, "cue " + i);
+
+setTimeout(() => {
+    // The cues become old.
+    gc();
+    gc();
+
+    for (let i = 0; i < count; ++i)
+        addToNewTrack(cues[i], "track" + i);
+    scrubStack(50);
+    for (let k = 0; k < 5; ++k)
+        $vm.edenGC();
+
+    window.lostTracks = countLost();
+    shouldBe("lostTracks", "0");
+    finishJSTest();
+}, 0);
+</script>
+</body>
+</html>

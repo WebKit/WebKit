@@ -78,7 +78,7 @@ ExceptionOr<void> SpeechRecognition::startRecognition()
     if (!m_connection)
         return Exception { ExceptionCode::UnknownError, "Recognition does not have a valid connection"_s };
 
-    Ref document = downcast<Document>(*scriptExecutionContext());
+    GCKeepAliveRef document = downcast<Document>(*scriptExecutionContext());
     RefPtr frame = document->frame();
     if (!frame || !document->frameID())
         return Exception { ExceptionCode::UnknownError, "Recognition is not in a valid frame"_s };
@@ -125,8 +125,8 @@ void SpeechRecognition::stop()
         return;
     m_connection->unregisterClient(*this);
 
-    Ref document = downcast<Document>(*scriptExecutionContext());
-    document->setActiveSpeechRecognition(nullptr);
+    auto& document = downcast<Document>(*scriptExecutionContext());
+    document.setActiveSpeechRecognition(nullptr);
 }
 
 void SpeechRecognition::didStart()
@@ -146,7 +146,7 @@ void SpeechRecognition::captureSourceCreated(RealtimeMediaSource& source)
 
 void SpeechRecognition::didStartCapturingAudio()
 {
-    Ref document = downcast<Document>(*scriptExecutionContext());
+    GCKeepAliveRef document = downcast<Document>(*scriptExecutionContext());
     document->setActiveSpeechRecognition(this);
 
     queueTaskToDispatchEvent(*this, TaskSource::Speech, Event::create(eventNames().audiostartEvent, Event::CanBubble::No, Event::IsCancelable::No));
@@ -174,7 +174,7 @@ void SpeechRecognition::didStopCapturingSound()
 
 void SpeechRecognition::didStopCapturingAudio()
 {
-    Ref document = downcast<Document>(*scriptExecutionContext());
+    GCKeepAliveRef document = downcast<Document>(*scriptExecutionContext());
     document->setActiveSpeechRecognition(nullptr);
 
     queueTaskToDispatchEvent(*this, TaskSource::Speech, Event::create(eventNames().audioendEvent, Event::CanBubble::No, Event::IsCancelable::No));

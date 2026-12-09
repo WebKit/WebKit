@@ -184,7 +184,7 @@ static const InlineIterator::LeafBoxIterator logicallyPreviousBox(const VisibleP
     }
 
     while (true) {
-        RefPtr startNode = startBox->renderer().nonPseudoNode();
+        GCKeepAlivePtr startNode = startBox->renderer().nonPseudoNode();
         if (!startNode)
             break;
 
@@ -222,7 +222,7 @@ static const InlineIterator::LeafBoxIterator logicallyNextBox(const VisiblePosit
     }
 
     while (true) {
-        RefPtr startNode = startBox->renderer().nonPseudoNode();
+        GCKeepAlivePtr startNode = startBox->renderer().nonPseudoNode();
         if (!startNode)
             break;
 
@@ -321,7 +321,7 @@ static VisiblePosition visualWordPosition(const VisiblePosition& visiblePosition
     if (visiblePosition.isNull() || !visiblePosition.deepEquivalent().document())
         return VisiblePosition();
 
-    protect(visiblePosition.deepEquivalent().document())->updateLayoutIgnorePendingStylesheets();
+    visiblePosition.deepEquivalent().document()->updateLayoutIgnorePendingStylesheets();
 
     TextDirection blockDirection = directionOfEnclosingBlock(visiblePosition.deepEquivalent());
     InlineIterator::LeafBoxIterator previouslyVisitedBox;
@@ -576,7 +576,7 @@ static VisiblePosition previousBoundary(const VisiblePosition& position, Boundar
         return it.atEnd() ? VisiblePosition(makeDeprecatedLegacyPosition(searchRange->start), VisiblePosition::defaultAffinity, position.allowUserSelectNone()) : position;
 
     Ref node = (it.atEnd() ? *searchRange : it.range()).start.container;
-    RefPtr textNode = dynamicDowncast<Text>(node);
+    GCKeepAlivePtr textNode = dynamicDowncast<Text>(node);
     if (textNode && !suffixLength && next <= textNode->length()) {
         // The next variable contains a usable index into a text node.
         return VisiblePosition(makeDeprecatedLegacyPosition(node.ptr(), next), VisiblePosition::defaultAffinity, position.allowUserSelectNone());
@@ -597,7 +597,7 @@ static VisiblePosition nextBoundary(const VisiblePosition& c, BoundarySearchFunc
     if (!boundary)
         return VisiblePosition();
 
-    Ref boundaryDocument = boundary->document();
+    GCKeepAliveRef boundaryDocument = boundary->document();
 
     Vector<char16_t, 1024> string;
     unsigned prefixLength = 0;
@@ -758,7 +758,7 @@ static VisiblePosition startPositionForLine(const VisiblePosition& c, LineEndpoi
 
     InlineIterator::LineLogicalOrderCache orderCache;
 
-    RefPtr<Node> startNode;
+    GCKeepAlivePtr<Node> startNode;
     auto startBox = mode == UseLogicalOrdering ? InlineIterator::firstLeafOnLineInLogicalOrderWithNode(lineBox, orderCache) : lineBox->lineLeftmostLeafBox();
     // Generated content (e.g. list markers and CSS :before and :after pseudoelements) have no corresponding DOM element,
     // and so cannot be represented by a VisiblePosition. Use whatever follows instead.
@@ -831,7 +831,7 @@ static VisiblePosition endPositionForLine(const VisiblePosition& c, LineEndpoint
 
     InlineIterator::LineLogicalOrderCache orderCache;
 
-    RefPtr<Node> endNode;
+    GCKeepAlivePtr<Node> endNode;
     auto endBox = mode == UseLogicalOrdering ? InlineIterator::lastLeafOnLineInLogicalOrder(lineBox, orderCache) : lineBox->lineRightmostLeafBox();
     // Generated content (e.g. list markers and CSS :before and :after pseudoelements) have no corresponding DOM element,
     // and so cannot be represented by a VisiblePosition. Use whatever precedes instead.
@@ -970,7 +970,7 @@ VisiblePosition previousLinePosition(const VisiblePosition& visiblePosition, Lay
     if (!node)
         return VisiblePosition();
     
-    protect(node->document())->updateLayoutIgnorePendingStylesheets();
+    node->document().updateLayoutIgnorePendingStylesheets();
     
     CheckedPtr renderer = node->renderer();
     if (!renderer)
@@ -1004,7 +1004,7 @@ VisiblePosition previousLinePosition(const VisiblePosition& visiblePosition, Lay
         if (!box)
             return VisiblePosition();
         CheckedRef renderer = box->renderer();
-        RefPtr node = renderer->nonPseudoNode();
+        GCKeepAlivePtr node = renderer->nonPseudoNode();
         if (node && editingIgnoresContent(*node))
             return positionInParentBeforeNode(*node);
         // FIXME: The HitTestSource state should be propagated down from calls into JavaScript bindings.
@@ -1030,7 +1030,7 @@ VisiblePosition nextLinePosition(const VisiblePosition& visiblePosition, LayoutU
     if (!node)
         return VisiblePosition();
     
-    protect(node->document())->updateLayoutIgnorePendingStylesheets();
+    node->document().updateLayoutIgnorePendingStylesheets();
 
     if (!node->renderer())
         return VisiblePosition();
@@ -1068,7 +1068,7 @@ VisiblePosition nextLinePosition(const VisiblePosition& visiblePosition, LayoutU
         if (!box)
             return VisiblePosition();
         CheckedRef renderer = box->renderer();
-        RefPtr node = renderer->nonPseudoNode();
+        GCKeepAlivePtr node = renderer->nonPseudoNode();
         if (node && editingIgnoresContent(*node))
             return VisiblePosition(positionInParentBeforeNode(*node), VisiblePosition::defaultAffinity, visiblePosition.allowUserSelectNone());
         // FIXME: The HitTestSource state should be propagated down from calls into JavaScript bindings.
@@ -1254,7 +1254,7 @@ RefPtr<Node> findEndOfParagraph(Node* startNode, Node* highestRoot, Node* stayIn
 VisiblePosition startOfParagraph(const VisiblePosition& c, EditingBoundaryCrossingRule boundaryCrossingRule)
 {
     auto p = c.deepEquivalent();
-    RefPtr startNode = p.deprecatedNode();
+    GCKeepAlivePtr startNode = p.deprecatedNode();
 
     if (!startNode)
         return VisiblePosition();
@@ -1287,7 +1287,7 @@ VisiblePosition endOfParagraph(const VisiblePosition& c, EditingBoundaryCrossing
         return VisiblePosition();
 
     auto p = c.deepEquivalent();
-    RefPtr startNode = p.deprecatedNode();
+    GCKeepAlivePtr startNode = p.deprecatedNode();
 
     if (isRenderedAsNonInlineTableImageOrHR(startNode.get()))
         return positionAfterNode(*startNode);
@@ -1410,7 +1410,7 @@ VisiblePosition startOfDocument(const Node* node)
     // The canonicalization of the position at (documentElement, 0) can turn the visible
     // position to null, even when there's a valid candidate to be had, because the root HTML element
     // is not content editable.  So we construct directly from the valid candidate.
-    RefPtr documentElement = node->document().documentElement();
+    GCKeepAlivePtr documentElement = node->document().documentElement();
     Position firstCandidate = nextCandidate(makeDeprecatedLegacyPosition(documentElement.get(), 0));
     if (firstCandidate.isNull())
         return VisiblePosition();
@@ -1430,7 +1430,7 @@ VisiblePosition endOfDocument(const Node* node)
     // (As above, in startOfDocument.)  The canonicalization can reject valid visible positions
     // when descending from the root element, so we construct the visible position directly from a
     // valid candidate.
-    RefPtr documentElement = node->document().documentElement();
+    GCKeepAlivePtr documentElement = node->document().documentElement();
     Position lastPosition = makeDeprecatedLegacyPosition(documentElement.get(), documentElement->countChildNodes());
     Position lastCandidate = previousCandidate(lastPosition);
     if (lastCandidate.isNull())

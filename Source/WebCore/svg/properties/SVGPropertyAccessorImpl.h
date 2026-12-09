@@ -46,7 +46,11 @@ public:
 
     void detach(const OwnerType& owner) const override
     {
-        protect(property(owner))->detach();
+        // Lists that were never created have nothing to detach. Creating them here would allocate, and ref the
+        // owner, while it is being destroyed (SVGElement::willBeDestroyedByGC(), Node::removedLastRef()).
+        // As SVGPointerMemberAccessor::detach(), a list only the owner refs needs no detach.
+        if (auto* attributes = owner.conditionalProcessingAttributesIfExists(); attributes && !(attributes->*m_property)->hasOneRef())
+            protect(attributes->*m_property)->detach();
     }
 
     std::optional<String> synchronize(const OwnerType& owner) const override

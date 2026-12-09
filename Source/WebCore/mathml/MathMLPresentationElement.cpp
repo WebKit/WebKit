@@ -37,6 +37,7 @@
 #include "HTMLMapElement.h"
 #include "HTMLNames.h"
 #include "HTTPParsers.h"
+#include "JSMathMLElement.h"
 #include "MathMLMathElement.h"
 #include "MathMLNames.h"
 #include "RenderMathMLBlockInlines.h"
@@ -49,7 +50,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(MathMLPresentationElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(MathMLPresentationElement, MathMLElement);
 
 using namespace MathMLNames;
 
@@ -58,9 +59,9 @@ MathMLPresentationElement::MathMLPresentationElement(const QualifiedName& tagNam
 {
 }
 
-Ref<MathMLPresentationElement> MathMLPresentationElement::create(const QualifiedName& tagName, Document& document)
+MathMLPresentationElement& MathMLPresentationElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new MathMLPresentationElement(tagName, document));
+    return *new MathMLPresentationElement(tagName, document);
 }
 
 RenderPtr<RenderElement> MathMLPresentationElement::createElementRenderer(UniqueRef<Style::ComputedStyle>&& style, const RenderTreePosition& insertionPosition)

@@ -1,0 +1,18 @@
+CanvasCaptureMediaStreamTrack keeps its canvas until its context stops, and its JS wrapper keeps the canvas's wrapper alive.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS holder.stream.getVideoTracks()[0].canvas instanceof HTMLCanvasElement is true
+PASS holder.track.canvas.expando is "canvas expando"
+PASS holder.track.canvas is holder.track.canvas
+PASS holder.track.readyState is "ended"
+PASS holder.stream.getVideoTracks()[0].canvas instanceof HTMLCanvasElement is true
+PASS holder.stream.getVideoTracks()[0].canvas.width is 300
+PASS holder.clone.canvas is holder.cloneCanvas
+PASS aliveDocumentCount(frameDocumentIdentifiers) <= removedFramesAllowedToSurvive is true
+PASS holder.stream.getVideoTracks()[0].canvas instanceof HTMLCanvasElement is true
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

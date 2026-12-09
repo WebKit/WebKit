@@ -29,6 +29,7 @@
 #include "CanvasBase.h"
 #include "GraphicsLayerContentsDisplayDelegate.h"
 #include "ImageBuffer.h"
+#include "GCObject.h"
 #include "ScriptWrappable.h"
 #include <wtf/CheckedRef.h>
 #include <wtf/CurrentThread.h>
@@ -44,6 +45,7 @@ class CSSStyleImageValue;
 class CachedImage;
 class CanvasPattern;
 class ColorSpace;
+class EventTarget;
 class GraphicsLayer;
 class HTMLCanvasElement;
 class HTMLImageElement;
@@ -64,10 +66,28 @@ public:
     NODELETE static HashSet<CanvasRenderingContext*>& instances() WTF_REQUIRES_LOCK(instancesLock());
     NODELETE static Lock& instancesLock() WTF_RETURNS_LOCK(s_instancesLock);
 
+    // Forward to the canvas. Not used by the JS wrappers ([GCPartOf=canvasEventTarget]), which hold the
+    // canvas through a GCMember instead: a Ref to a context is a pin on an HTMLCanvasElement once elements
+    // are GC allocated.
     NODELETE WEBCORE_EXPORT void ref() const;
     WEBCORE_EXPORT void deref() const;
 
     CanvasBase& canvasBase() const { return m_canvas; }
+
+    // GC DOM (INTERFACE-CHANGES P4-XC). An HTMLCanvasElement's context is destroyed when the sweep reaches the canvas,
+    // but the canvas's weak pointers, m_canvas among them, are null from the end of the GC that found it dead. Code that
+    // reaches a context without going through its canvas (a static registry of contexts, a GPU process callback) must
+    // check this first: such a context must not be ref()'d (that forwards to the dead canvas) nor used.
+    bool canvasWasFoundDeadByGC() const { return !m_canvas.ptrAllowingHashTableEmptyValue(); }
+    // Called by the canvas's GCTypeInfo when the GC finds it dead (HTMLCanvasElement::gcClearWeakPointersOfOwnedObjects()):
+    // clears the weak pointers through which registries reach this context (Document::m_canvasContextsToPrepare,
+    // Page::m_gpuCanvasesRequestingPacing, WebGL's restore timer task). World stopped, maybe a GC thread: plain stores only
+    // (GCObject.h). A subclass with more such factories clears them too, after calling this.
+    virtual void gcClearWeakPointersBecauseCanvasDied() const { gcClearWeakPtrFactories<CanMakeWeakPtr<CanvasRenderingContext>>(*this); }
+    // The canvas as an EventTarget: an HTMLCanvasElement or an OffscreenCanvas. The owner of the JS wrapper
+    // ([GCPartOf]). A CustomPaintCanvas is not an EventTarget, so this must not be called for a
+    // PaintRenderingContext2D.
+    EventTarget& canvasEventTarget() const;
 
     bool is2dBase() const { return is2d() || isOffscreen2d() || isPaint(); }
     bool is2d() const { return m_type == Type::CanvasElement2D; }

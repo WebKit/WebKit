@@ -34,6 +34,7 @@
 #include "CustomEffect.h"
 #include "CustomEffectCallback.h"
 #include "Document.h"
+#include "ElementAnimationRareData.h"
 #include "EventNames.h"
 #include "KeyframeEffect.h"
 #include "KeyframeEffectStack.h"
@@ -79,7 +80,7 @@ Document* DocumentTimeline::document() const { return m_document.get(); }
 
 AnimationTimelinesController* DocumentTimeline::controller() const
 {
-    if (RefPtr document = m_document.get())
+    if (auto* document = m_document.get())
         return &document->ensureTimelinesController();
     return nullptr;
 }
@@ -89,6 +90,12 @@ void DocumentTimeline::detachFromDocument()
     AnimationTimeline::detachFromDocument();
 
     m_pendingAnimationEvents.clear();
+    // GC DOM: nothing applies these once the document is gone, so they are pins for as long as this timeline
+    // lives, and anything a pinned animation reaches can keep this timeline alive: its realm's global object
+    // keeps the document.timeline wrapper, which keeps this timeline, so a detached document whose script
+    // references its timeline would never be collected (INTERFACE-CHANGES P5-L3T). Removing the animations
+    // above may add some.
+    m_acceleratedAnimationsPendingRunningStateChange.clear();
 
     clearTickScheduleTimer();
     m_document = nullptr;
@@ -121,8 +128,8 @@ void DocumentTimeline::resumeAnimations()
 unsigned DocumentTimeline::numberOfActiveAnimationsForTesting() const
 {
     unsigned count = 0;
-    for (const auto& animation : m_animations) {
-        if (!animation->isSuspended())
+    for (auto& animation : m_animations) {
+        if (!animation.isSuspended())
             ++count;
     }
     return count;
@@ -149,7 +156,7 @@ void DocumentTimeline::removeAnimation(WebAnimation& animation)
 {
     AnimationTimeline::removeAnimation(animation);
 
-    if (m_animations.isEmpty())
+    if (!hasRelevantAnimations())
         clearTickScheduleTimer();
 }
 
@@ -184,7 +191,7 @@ bool DocumentTimeline::shouldRunUpdateAnimationsAndSendEventsIgnoringSuspensionS
         }
     }
 #endif
-    return !m_animations.isEmpty() || !m_pendingAnimationEvents.isEmpty() || !m_acceleratedAnimationsPendingRunningStateChange.isEmpty();
+    return hasRelevantAnimations() || !m_pendingAnimationEvents.isEmpty() || !m_acceleratedAnimationsPendingRunningStateChange.isEmpty();
 }
 
 AnimationTimeline::ShouldUpdateAnimationsAndSendEvents DocumentTimeline::documentWillUpdateAnimationsAndSendEvents()
@@ -298,7 +305,7 @@ void DocumentTimeline::removeReplacedAnimations()
     Vector<Ref<WebAnimation>> animationsToRemove;
 
     // When asked to remove replaced animations for a Document, doc, then for every animation, animation
-    for (auto& animation : m_animations) {
+    for (Ref animation : copyOfRelevantAnimations()) {
         if (!animationCanBeRemoved(animation))
             continue;
 
@@ -327,7 +334,7 @@ void DocumentTimeline::removeReplacedAnimations()
         }();
         animation->enqueueAnimationPlaybackEvent(eventNames.removeEvent, animationCurrentTime, scheduledTime);
 
-        animationsToRemove.append(animation.get());
+        animationsToRemove.append(WTF::move(animation));
     }
 
     for (auto& animation : animationsToRemove) {
@@ -355,7 +362,7 @@ void DocumentTimeline::scheduleNextTick()
         scheduleAnimationResolution();
 
     // There is no tick to schedule if we don't have any relevant animations.
-    if (m_animations.isEmpty())
+    if (!hasRelevantAnimations())
         return;
 
     Seconds scheduleDelay = Seconds::infinity();
@@ -372,16 +379,16 @@ void DocumentTimeline::scheduleNextTick()
 
     auto animationInterval = this->animationInterval();
     
-    for (const auto& animation : m_animations) {
-        if (!animation->isRelevant())
+    for (auto& animation : m_animations) {
+        if (!animation.isRelevant())
             continue;
 
         // Get the time until the next tick for this animation. This does not
         // account for the animation frame rate, only accounting for the timing
         // model and the playback rate.
-        auto animationTimeToNextRequiredTick = animation->timeToNextTick();
+        auto animationTimeToNextRequiredTick = animation.timeToNextTick();
 
-        if (auto animationFrameRate = animation->frameRate()) {
+        if (auto animationFrameRate = animation.frameRate()) {
             // Now let's get the time until any animation with this animation's frame rate would tick.
             // If that time is longer than what we previously computed without accounting for the frame
             // rate, we use this time instead since our animation wouldn't tick anyway since the
@@ -421,6 +428,10 @@ void DocumentTimeline::scheduleAcceleratedEffectStackUpdate()
 
 void DocumentTimeline::animationAcceleratedRunningStateDidChange(WebAnimation& animation)
 {
+    // A detached timeline never applies them (see detachFromDocument()).
+    if (!m_document)
+        return;
+
     m_acceleratedAnimationsPendingRunningStateChange.add(animation);
 
     if (shouldRunUpdateAnimationsAndSendEventsIgnoringSuspensionState())
@@ -488,7 +499,7 @@ unsigned DocumentTimeline::numberOfAnimationTimelineInvalidationsForTesting() co
 
 ExceptionOr<Ref<WebAnimation>> DocumentTimeline::animate(Ref<CustomEffectCallback>&& callback, Variant<double, CustomAnimationOptions>&& options)
 {
-    RefPtr document = m_document.get();
+    GCKeepAlivePtr document = m_document.get();
     if (!document)
         return Exception { ExceptionCode::InvalidStateError };
 

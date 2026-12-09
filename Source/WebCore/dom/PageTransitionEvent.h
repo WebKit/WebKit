@@ -30,7 +30,7 @@
 namespace WebCore {
 
 class PageTransitionEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(PageTransitionEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(PageTransitionEvent);
 public:
     static Ref<PageTransitionEvent> create(const AtomString& type, bool persisted)
     {

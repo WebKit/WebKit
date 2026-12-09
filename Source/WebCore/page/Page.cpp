@@ -31,7 +31,6 @@
 #include "AnimationTimelinesController.h"
 #include "AppHighlightStorage.h"
 #include "ArchiveResource.h"
-#include "AsyncNodeDeletionQueueInlines.h"
 #include "AttachmentElementClient.h"
 #include "AuthenticatorCoordinator.h"
 #include "AuthenticatorCoordinatorClient.h"
@@ -347,7 +346,7 @@ void Page::scheduleValidationMessageUpdate(ValidatedFormListedElement& element, 
 void Page::updateValidationMessages()
 {
     for (auto& item : std::exchange(m_validationMessageUpdates, { })) {
-        if (RefPtr anchor = item.second.get())
+        if (auto* anchor = item.second.get())
             Ref { item.first }->updateVisibleValidationMessage(*anchor);
     }
 }
@@ -366,7 +365,7 @@ static void networkStateChanged(bool isOnLine)
 
     auto& eventName = isOnLine ? eventNames().onlineEvent : eventNames().offlineEvent;
     for (auto& frame : borrow(frames)) {
-        if (RefPtr document = frame->document())
+        if (GCKeepAlivePtr document = frame->document())
             document->dispatchWindowEvent(Event::create(eventName, Event::CanBubble::No, Event::IsCancelable::No));
     }
 }
@@ -679,9 +678,9 @@ void Page::destroyRenderTrees()
             continue;
         if (!localFrame->document())
             continue;
-        Ref document = *localFrame->document();
-        if (document->renderTreeState() == Document::RenderTreeState::Built)
-            document->destroyRenderTree();
+        auto& document = *localFrame->document();
+        if (document.renderTreeState() == Document::RenderTreeState::Built)
+            document.destroyRenderTree();
     }
 }
 
@@ -725,7 +724,7 @@ void Page::setOverrideViewportArguments(const std::optional<ViewportArguments>& 
     if (oldArguments == viewportArguments)
         return;
     m_overrideViewportArguments = viewportArguments ? makeUnique<ViewportArguments>(*viewportArguments) : nullptr;
-    if (RefPtr localTopDocument = this->localTopDocument())
+    if (auto* localTopDocument = this->localTopDocument())
         localTopDocument->updateViewportArguments();
 }
 
@@ -763,7 +762,7 @@ String Page::scrollingStateTreeAsText()
 String Page::synchronousScrollingReasonsAsText()
 {
     RefPtr localMainFrame = dynamicDowncast<LocalFrame>(m_mainFrame.get());
-    if (RefPtr document = localMainFrame ? localMainFrame->document() : nullptr)
+    if (auto* document = localMainFrame ? localMainFrame->document() : nullptr)
         document->updateLayout();
 
     if (RefPtr scrollingCoordinator = this->scrollingCoordinator())
@@ -851,7 +850,7 @@ void Page::settingsDidChange()
 
 std::optional<AXTreeData> Page::accessibilityTreeData(IncludeDOMInfo includeDOMInfo) const
 {
-    RefPtr localTopDocument = this->localTopDocument();
+    GCKeepAlivePtr localTopDocument = this->localTopDocument();
     if (!localTopDocument)
         return std::nullopt;
 
@@ -873,7 +872,7 @@ void Page::clearAccessibilityIsolatedTree()
 
 void Page::progressEstimateChanged(LocalFrame& frameWithProgressUpdate) const
 {
-    if (RefPtr document = frameWithProgressUpdate.document()) {
+    if (GCKeepAlivePtr document = frameWithProgressUpdate.document()) {
         if (CheckedPtr axObjectCache = document->existingAXObjectCache())
             axObjectCache->updateLoadingProgress(progress().estimatedProgress());
     }
@@ -881,7 +880,7 @@ void Page::progressEstimateChanged(LocalFrame& frameWithProgressUpdate) const
 
 void Page::progressFinished(LocalFrame& frameWithCompletedProgress) const
 {
-    if (RefPtr document = frameWithCompletedProgress.document()) {
+    if (GCKeepAlivePtr document = frameWithCompletedProgress.document()) {
         if (CheckedPtr axObjectCache = document->existingAXObjectCache())
             axObjectCache->loadingFinished();
     }
@@ -892,7 +891,7 @@ void Page::setMainFrame(Ref<Frame>&& frame)
     m_mainFrame = WTF::move(frame);
 
     if (RefPtr localFrame = dynamicDowncast<LocalFrame>(m_mainFrame.get())) {
-        if (RefPtr document = localFrame->document())
+        if (GCKeepAlivePtr document = localFrame->document())
             m_topDocumentSyncData = document->syncData();
         pageOverlayController().mainFrameDidBecomeLocal();
     }
@@ -1264,7 +1263,7 @@ bool Page::showAllPlugins() const
 inline std::optional<std::pair<WeakRef<MediaCanStartListener>, WeakRef<Document, WeakPtrImplWithEventTargetData>>>  Page::takeAnyMediaCanStartListener()
 {
     for (Ref localFrame : inclusiveDescendantFrames<LocalFrame>(mainFrame())) {
-        RefPtr document = localFrame->document();
+        GCKeepAlivePtr document = localFrame->document();
         if (!document)
             continue;
         if (RefPtr listener = document->takeAnyMediaCanStartListener())
@@ -1433,7 +1432,7 @@ Vector<CueMatch> Page::findCueMatches(const String& target, FindOptions options)
     RefPtr frame { &mainFrame() };
     do {
         if (RefPtr localFrame = dynamicDowncast<LocalFrame>(frame.get())) {
-            if (RefPtr document = localFrame->document())
+            if (GCKeepAlivePtr document = localFrame->document())
                 results.appendVector(document->findCueMatches(target, options));
         }
         frame = incrementFrame(frame.get(), true, CanWrap::No);
@@ -1828,7 +1827,7 @@ void Page::setZoomedOutPageScaleFactor(float scale)
 void Page::setPageScaleFactor(float scale, const IntPoint& origin, bool inStableState)
 {
     LOG_WITH_STREAM(Viewports, stream << "Page " << this << " setPageScaleFactor " << scale << " at " << origin << " - stable " << inStableState);
-    RefPtr mainDocument = localTopDocument();
+    GCKeepAlivePtr mainDocument = localTopDocument();
     RefPtr mainFrameView = mainDocument ? mainDocument->view() : nullptr;
 
     bool scaleIsChanging = scale != m_pageScaleFactor;
@@ -1851,7 +1850,7 @@ void Page::setPageScaleFactor(float scale, const IntPoint& origin, bool inStable
             if (!delegatesScaling()) {
                 view->setNeedsLayoutAfterViewConfigurationChange();
 
-                if (RefPtr doc = rootFrame->document())
+                if (auto* doc = rootFrame->document())
                     doc->resolveStyle(Document::ResolveStyleType::Rebuild);
 
                 // Transform change on RenderView doesn't trigger repaint on non-composited contents.
@@ -1972,8 +1971,8 @@ void Page::setDeviceScaleFactor(float scaleFactor)
 
 #if ENABLE(ATTACHMENT_ELEMENT)
     forEachDocument([](Document& document) {
-        for (Ref attachment : document.attachmentElementsByIdentifier().values())
-            attachment->deviceScaleFactorChanged();
+        for (HTMLAttachmentElement& attachment : document.attachmentElements())
+            attachment.deviceScaleFactorChanged();
     });
 #endif
 
@@ -2312,7 +2311,7 @@ unsigned Page::pageCount() const
     if (m_pagination.mode == Pagination::Mode::Unpaginated)
         return 0;
 
-    if (RefPtr localTopDocument = this->localTopDocument())
+    if (auto* localTopDocument = this->localTopDocument())
         localTopDocument->updateLayoutIgnorePendingStylesheets();
 
     return pageCountAssumingLayoutIsUpToDate();
@@ -3020,7 +3019,7 @@ bool Page::shouldUpdateAccessibilityRegions() const
         if (RefPtr localMainFrame = this->localMainFrame())
             protectedMainDocument = localMainFrame ? localMainFrame->document() : nullptr;
         else if (RefPtr remoteFrame = dynamicDowncast<RemoteFrame>(mainFrame())) {
-            if (RefPtr owner = remoteFrame->ownerElement())
+            if (GCKeepAlivePtr owner = remoteFrame->ownerElement())
                 protectedMainDocument = owner->document();
         }
 
@@ -3844,7 +3843,7 @@ void Page::setActivityState(OptionSet<ActivityState> activityState)
         stopKeyboardScrollAnimation();
     }
 
-    if (RefPtr document = localMainFrame ? localMainFrame->document() : nullptr) {
+    if (GCKeepAlivePtr document = localMainFrame ? localMainFrame->document() : nullptr) {
         if (CheckedPtr cache = document->existingAXObjectCache())
             cache->onPageActivityStateChange(m_activityState);
     }
@@ -4058,7 +4057,7 @@ NODELETE void Page::removeLayoutMilestones(OptionSet<LayoutMilestone> milestones
 
 Color Page::themeColor() const
 {
-    if (RefPtr localTopDocument = this->localTopDocument())
+    if (auto* localTopDocument = this->localTopDocument())
         return localTopDocument->themeColor();
 
     return { };
@@ -4711,7 +4710,7 @@ void Page::appearanceDidChange()
 void Page::clearAXObjectCache()
 {
     RefPtr localMainFrame = dynamicDowncast<LocalFrame>(m_mainFrame.get());
-    RefPtr mainFrameDocument = localMainFrame ? localMainFrame->document() : nullptr;
+    auto* mainFrameDocument = localMainFrame ? localMainFrame->document() : nullptr;
     if (mainFrameDocument)
         mainFrameDocument->clearAXObjectCache();
 }
@@ -4719,14 +4718,14 @@ void Page::clearAXObjectCache()
 AXObjectCache* Page::existingAXObjectCache()
 {
     RefPtr localMainFrame = dynamicDowncast<LocalFrame>(m_mainFrame.get());
-    RefPtr mainFrameDocument = localMainFrame ? localMainFrame->document() : nullptr;
+    auto* mainFrameDocument = localMainFrame ? localMainFrame->document() : nullptr;
     return mainFrameDocument ? mainFrameDocument->existingAXObjectCache() : nullptr;
 }
 
 AXObjectCache* Page::axObjectCache()
 {
     RefPtr localMainFrame = dynamicDowncast<LocalFrame>(m_mainFrame.get());
-    RefPtr mainFrameDocument = localMainFrame ? localMainFrame->document() : nullptr;
+    auto* mainFrameDocument = localMainFrame ? localMainFrame->document() : nullptr;
     if (!mainFrameDocument)
         return nullptr;
 
@@ -4872,8 +4871,8 @@ RefPtr<Document> Page::outermostFullscreenDocument() const
     if (!localMainFrame)
         return nullptr;
 
-    RefPtr<Document> outermostFullscreenDocument;
-    RefPtr currentDocument = localMainFrame->document();
+    Document* outermostFullscreenDocument = nullptr;
+    auto* currentDocument = localMainFrame->document();
     while (currentDocument) {
         RefPtr fullscreenElement = protect(currentDocument->fullscreen())->fullscreenElement();
         if (!fullscreenElement)
@@ -5032,7 +5031,7 @@ bool Page::findMatchingLocalDocument(NOESCAPE const Function<bool(Document&)>& f
         RefPtr localFrame = dynamicDowncast<LocalFrame>(*frame);
         if (!localFrame)
             continue;
-        RefPtr document = localFrame->document();
+        auto* document = localFrame->document();
         if (!document)
             continue;
         if (functor(*document))
@@ -5103,7 +5102,7 @@ void Page::forEachWindowEventLoop(NOESCAPE const Function<void(WindowEventLoop&)
         RefPtr localFrame = dynamicDowncast<LocalFrame>(*frame);
         if (!localFrame)
             continue;
-        RefPtr document = localFrame->document();
+        GCKeepAlivePtr document = localFrame->document();
         if (!document)
             continue;
         Ref currentEventLoop = document->windowEventLoop();
@@ -5197,7 +5196,7 @@ static void dispatchPrintEvent(Frame& mainFrame, const AtomString& eventType, Di
             };
             if (dispatchedOnDocumentEventLoop == DispatchedOnDocumentEventLoop::No)
                 return dispatchEvent();
-            if (RefPtr document = frame->document())
+            if (GCKeepAlivePtr document = frame->document())
                 protect(document->eventLoop())->queueTask(TaskSource::DOMManipulation, WTF::move(dispatchEvent));
         }
     }
@@ -5314,7 +5313,7 @@ void Page::configureLoggingChannel(const String& channelName, WTFLogChannelState
 
 void Page::didFinishLoadingImageForElement(HTMLImageElement& element)
 {
-    protect(protect(element.document())->eventLoop())->queueTask(TaskSource::Networking, [element = Ref { element }]() {
+    protect(keepAlive(element.document())->eventLoop())->queueTask(TaskSource::Networking, [element = Ref { element }]() {
         RefPtr frame = element->document().frame();
         if (!frame)
             return;
@@ -5438,7 +5437,7 @@ void Page::injectUserStyleSheet(UserStyleSheet& userStyleSheet)
     }
 
     if (userStyleSheet.injectedFrames() == UserContentInjectedFrames::InjectInTopFrameOnly) {
-        if (RefPtr document = localMainFrame ? localMainFrame->document() : nullptr)
+        if (GCKeepAlivePtr document = localMainFrame ? localMainFrame->document() : nullptr)
             protect(document->extensionStyleSheets())->injectPageSpecificUserStyleSheet(userStyleSheet);
     } else {
         forEachDocument([&] (Document& document) {
@@ -5581,7 +5580,7 @@ void Page::updateElementsWithTextRecognitionResults()
     }
 
     for (auto& [element, result] : borrow(elementsToUpdate)) {
-        protect(protect(element->document())->eventLoop())->queueTask(TaskSource::InternalAsyncTask, [result = TextRecognitionResult { result }, weakElement = WeakPtr { element }] {
+        protect(keepAlive(element->document())->eventLoop())->queueTask(TaskSource::InternalAsyncTask, [result = TextRecognitionResult { result }, weakElement = WeakPtr { element }] {
             if (RefPtr element = weakElement.get())
                 ImageOverlay::updateWithTextRecognitionResult(*element, result, ImageOverlay::CacheTextRecognitionResults::No);
         });
@@ -5812,7 +5811,7 @@ void Page::reloadExecutionContextsForOrigin(const ClientOrigin& origin, std::opt
             frame = frame->tree().traverseNext();
             continue;
         }
-        RefPtr document = localFrame->document();
+        GCKeepAlivePtr document = localFrame->document();
         if (!document || document->securityOrigin().data() != origin.clientOrigin) {
             frame = frame->tree().traverseNext();
             continue;
@@ -5857,7 +5856,6 @@ void Page::deleteRemovedNodesAndDetachedRenderers()
         RefPtr document = frame.document();
         if (!document)
             return;
-        document->asyncNodeDeletionQueue().deleteNodesNow();
         RefPtr frameView = document->view();
         if (!frameView)
             return;
@@ -5908,7 +5906,7 @@ void Page::setObscuredInsets(const FloatBoxExtent& insets)
 bool Page::canSampleTopFixedContainerEdge() const
 {
     RefPtr mainFrame = localMainFrame();
-    RefPtr document = mainFrame ? mainFrame->document() : nullptr;
+    GCKeepAlivePtr document = mainFrame ? mainFrame->document() : nullptr;
     RefPtr frameView = mainFrame ? mainFrame->view() : nullptr;
     if (!document || !frameView)
         return true;
@@ -5924,7 +5922,7 @@ void Page::updateFixedContainerEdges(BoxSideSet sides)
     if (!mainFrame)
         return;
 
-    RefPtr document = mainFrame->document();
+    GCKeepAlivePtr document = mainFrame->document();
     if (!document)
         return;
 
@@ -6183,7 +6181,7 @@ void Page::respondToReappliedWritingToolsEditing(EditCommandComposition* command
 
 Vector<FloatRect> Page::proofreadingSessionSuggestionTextRectsInRootViewCoordinates(const CharacterRange& enclosingRangeRelativeToSessionRange) const
 {
-    RefPtr localTopDocument = this->localTopDocument();
+    GCKeepAlivePtr localTopDocument = this->localTopDocument();
     if (!localTopDocument) {
         ASSERT_NOT_REACHED();
         return { };
@@ -6200,7 +6198,7 @@ Vector<FloatRect> Page::proofreadingSessionSuggestionTextRectsInRootViewCoordina
 
 void Page::updateTextVisibilityForActiveWritingToolsSession(const CharacterRange& rangeRelativeToSessionRange, bool visible, const WTF::UUID& identifier)
 {
-    RefPtr localTopDocument = this->localTopDocument();
+    GCKeepAlivePtr localTopDocument = this->localTopDocument();
     if (!localTopDocument) {
         ASSERT_NOT_REACHED();
         return;
@@ -6217,7 +6215,7 @@ void Page::updateTextVisibilityForActiveWritingToolsSession(const CharacterRange
 
 RefPtr<TextIndicator> Page::textPreviewDataForActiveWritingToolsSession(const CharacterRange& rangeRelativeToSessionRange)
 {
-    RefPtr localTopDocument = this->localTopDocument();
+    GCKeepAlivePtr localTopDocument = this->localTopDocument();
     if (!localTopDocument) {
         ASSERT_NOT_REACHED();
         return nullptr;
@@ -6234,7 +6232,7 @@ RefPtr<TextIndicator> Page::textPreviewDataForActiveWritingToolsSession(const Ch
 
 void Page::decorateTextReplacementsForActiveWritingToolsSession(const CharacterRange& rangeRelativeToSessionRange)
 {
-    RefPtr localTopDocument = this->localTopDocument();
+    GCKeepAlivePtr localTopDocument = this->localTopDocument();
     if (!localTopDocument) {
         ASSERT_NOT_REACHED();
         return;
@@ -6251,7 +6249,7 @@ void Page::decorateTextReplacementsForActiveWritingToolsSession(const CharacterR
 
 void Page::setSelectionForActiveWritingToolsSession(const CharacterRange& rangeRelativeToSessionRange)
 {
-    RefPtr localTopDocument = this->localTopDocument();
+    GCKeepAlivePtr localTopDocument = this->localTopDocument();
     if (!localTopDocument) {
         ASSERT_NOT_REACHED();
         return;
@@ -6289,7 +6287,7 @@ void Page::setLastAuthentication(LoginStatus::AuthenticationType authType)
         return;
     m_lastAuthentication = loginStatus.releaseReturnValue().moveToUniquePtr();
 
-    if (RefPtr document = localMainFrame() ? localMainFrame()->document() : nullptr)
+    if (auto* document = localMainFrame() ? localMainFrame()->document() : nullptr)
         ResourceLoadObserver::singleton().logUserInteractionWithReducedTimeResolution(*document);
 }
 
@@ -6357,7 +6355,7 @@ bool Page::requiresConsistentPrivacyQuirkForDomain(const URL& url) const
 bool Page::requiresScriptTrackingPrivacyProtections(const URL& scriptURL) const
 {
     RefPtr localMainFrame = dynamicDowncast<LocalFrame>(m_mainFrame.get());
-    if (RefPtr document = localMainFrame ? localMainFrame->document() : nullptr) {
+    if (GCKeepAlivePtr document = localMainFrame ? localMainFrame->document() : nullptr) {
         if (document->quirks().needsConsistentQueryParameterFilteringQuirkForScript(scriptURL))
             return true;
     }

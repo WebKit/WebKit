@@ -35,6 +35,7 @@
 #include "EventNames.h"
 #include "HTMLInputElement.h"
 #include "HTMLNames.h"
+#include "JSHTMLDivElement.h"
 #include "LocalFrame.h"
 #include "LocalizedStrings.h"
 #include "MouseEvent.h"
@@ -62,12 +63,12 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(TextControlInnerContainer);
-WTF_MAKE_TZONE_ALLOCATED_IMPL(TextControlInnerElement);
-WTF_MAKE_TZONE_ALLOCATED_IMPL(TextControlInnerTextElement);
-WTF_MAKE_TZONE_ALLOCATED_IMPL(TextControlPlaceholderElement);
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SearchFieldResultsButtonElement);
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SearchFieldCancelButtonElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(TextControlInnerContainer, HTMLDivElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(TextControlInnerElement, HTMLDivElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(TextControlInnerTextElement, HTMLDivElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(TextControlPlaceholderElement, HTMLDivElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(SearchFieldResultsButtonElement, HTMLDivElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(SearchFieldCancelButtonElement, HTMLDivElement);
 
 using namespace CSS::Literals;
 using namespace HTMLNames;
@@ -77,9 +78,9 @@ TextControlInnerContainer::TextControlInnerContainer(Document& document)
 {
 }
 
-Ref<TextControlInnerContainer> TextControlInnerContainer::create(Document& document)
+TextControlInnerContainer& TextControlInnerContainer::create(Document& document)
 {
-    return adoptRef(*new TextControlInnerContainer(document));
+    return *new TextControlInnerContainer(document);
 }
     
 RenderPtr<RenderElement> TextControlInnerContainer::createElementRenderer(UniqueRef<Style::ComputedStyle>&& style, const RenderTreePosition&)
@@ -95,7 +96,7 @@ NODELETE static inline bool isStrongPasswordTextField(const Element* element)
 
 std::optional<Style::UnadjustedStyle> TextControlInnerContainer::resolveCustomStyle(const Style::ResolutionContext& resolutionContext, const Style::ComputedStyle* shadowHostStyle)
 {
-    RefPtr shadowHost = this->shadowHost();
+    GCKeepAlivePtr shadowHost = this->shadowHost();
     auto elementStyle = resolveStyle(resolutionContext);
     CheckedRef elementStyleStyle = *elementStyle.style;
     if (isStrongPasswordTextField(shadowHost.get())) {
@@ -115,9 +116,9 @@ TextControlInnerElement::TextControlInnerElement(Document& document)
 {
 }
 
-Ref<TextControlInnerElement> TextControlInnerElement::create(Document& document)
+TextControlInnerElement& TextControlInnerElement::create(Document& document)
 {
-    return adoptRef(*new TextControlInnerElement(document));
+    return *new TextControlInnerElement(document);
 }
 
 std::optional<Style::UnadjustedStyle> TextControlInnerElement::resolveCustomStyle(const Style::ResolutionContext&, const Style::ComputedStyle* shadowHostStyle)
@@ -159,9 +160,9 @@ inline TextControlInnerTextElement::TextControlInnerTextElement(Document& docume
 {
 }
 
-Ref<TextControlInnerTextElement> TextControlInnerTextElement::create(Document& document, bool isEditable)
+TextControlInnerTextElement& TextControlInnerTextElement::create(Document& document, bool isEditable)
 {
-    auto result = adoptRef(*new TextControlInnerTextElement(document));
+    GCKeepAliveRef result = *new TextControlInnerTextElement(document);
     constexpr bool initialization = true;
     ScriptDisallowedScope::EventAllowedScope eventAllowedScope { result };
     result->updateInnerTextElementEditabilityImpl(isEditable, initialization);
@@ -189,7 +190,7 @@ void TextControlInnerTextElement::defaultEventHandler(Event& event)
         // cause events to be sent to the TextControlInnerTextElement. To
         // prevent an infinite loop, we must check for this case before sending
         // the event up the chain.
-        if (RefPtr host = shadowHost())
+        if (auto* host = shadowHost())
             host->defaultEventHandler(event);
     }
     if (!event.defaultHandled())
@@ -208,7 +209,7 @@ RenderTextControlInnerBlock* TextControlInnerTextElement::renderer() const
 
 std::optional<Style::UnadjustedStyle> TextControlInnerTextElement::resolveCustomStyle(const Style::ResolutionContext&, const Style::ComputedStyle* shadowHostStyle)
 {
-    Ref shadowHost = *this->shadowHost();
+    GCKeepAliveRef shadowHost = *this->shadowHost();
     auto style = downcast<HTMLTextFormControlElement>(shadowHost.get()).createInnerTextStyle(*shadowHostStyle);
 
     if (shadowHostStyle)
@@ -224,9 +225,9 @@ inline TextControlPlaceholderElement::TextControlPlaceholderElement(Document& do
 {
 }
 
-Ref<TextControlPlaceholderElement> TextControlPlaceholderElement::create(Document& document)
+TextControlPlaceholderElement& TextControlPlaceholderElement::create(Document& document)
 {
-    auto element = adoptRef(*new TextControlPlaceholderElement(document));
+    GCKeepAliveRef element = *new TextControlPlaceholderElement(document);
     ScriptDisallowedScope::EventAllowedScope eventAllowedScope { element };
     element->setUserAgentPart(UserAgentParts::placeholder());
     return element;
@@ -240,7 +241,7 @@ std::optional<Style::UnadjustedStyle> TextControlPlaceholderElement::resolveCust
     CheckedRef styleStyle = *style.style;
     styleStyle->setDisplay(controlElement->isPlaceholderVisible() ? Style::DisplayType::BlockFlow : Style::DisplayType::None);
 
-    if (RefPtr inputElement = dynamicDowncast<HTMLInputElement>(controlElement)) {
+    if (GCKeepAlivePtr inputElement = dynamicDowncast<HTMLInputElement>(controlElement)) {
         if (inputElement->shouldTruncateText(*shadowHostStyle))
             styleStyle->setTextOverflow(CSS::Keyword::Ellipsis { });
         else
@@ -268,16 +269,16 @@ inline SearchFieldResultsButtonElement::SearchFieldResultsButtonElement(Document
 {
 }
 
-Ref<SearchFieldResultsButtonElement> SearchFieldResultsButtonElement::create(Document& document)
+SearchFieldResultsButtonElement& SearchFieldResultsButtonElement::create(Document& document)
 {
-    return adoptRef(*new SearchFieldResultsButtonElement(document));
+    return *new SearchFieldResultsButtonElement(document);
 }
 
 std::optional<Style::UnadjustedStyle> SearchFieldResultsButtonElement::resolveCustomStyle(const Style::ResolutionContext& resolutionContext, const Style::ComputedStyle* shadowHostStyle)
 {
     m_canAdjustStyleForAppearance = true;
 
-    RefPtr input = downcast<HTMLInputElement>(shadowHost());
+    GCKeepAlivePtr input = downcast<HTMLInputElement>(shadowHost());
     if (input && input->maxResults() >= 0)
         return std::nullopt;
 
@@ -304,13 +305,13 @@ std::optional<Style::UnadjustedStyle> SearchFieldResultsButtonElement::resolveCu
 void SearchFieldResultsButtonElement::defaultEventHandler(Event& event)
 {
     // On mousedown, bring up a menu, if needed
-    if (RefPtr input = downcast<HTMLInputElement>(shadowHost())) {
+    if (GCKeepAlivePtr input = downcast<HTMLInputElement>(shadowHost())) {
         auto* mouseEvent = dynamicDowncast<MouseEvent>(event);
         if (event.type() == eventNames().mousedownEvent && mouseEvent && mouseEvent->button() == MouseButton::Left) {
             input->focus();
             input->select();
 #if !PLATFORM(IOS_FAMILY)
-            protect(document())->updateStyleIfNeeded();
+            document().updateStyleIfNeeded();
 
             if (RefPtr searchInputType = dynamicDowncast<SearchInputType>(*input->inputType())) {
                 if (searchInputType->popupIsVisible())
@@ -341,9 +342,9 @@ inline SearchFieldCancelButtonElement::SearchFieldCancelButtonElement(Document& 
 {
 }
 
-Ref<SearchFieldCancelButtonElement> SearchFieldCancelButtonElement::create(Document& document)
+SearchFieldCancelButtonElement& SearchFieldCancelButtonElement::create(Document& document)
 {
-    auto element = adoptRef(*new SearchFieldCancelButtonElement(document));
+    GCKeepAliveRef element = *new SearchFieldCancelButtonElement(document);
 
     ScriptDisallowedScope::EventAllowedScope eventAllowedScope { element };
     element->setUserAgentPart(UserAgentParts::webkitSearchCancelButton());
@@ -357,7 +358,7 @@ Ref<SearchFieldCancelButtonElement> SearchFieldCancelButtonElement::create(Docum
 std::optional<Style::UnadjustedStyle> SearchFieldCancelButtonElement::resolveCustomStyle(const Style::ResolutionContext& resolutionContext, const Style::ComputedStyle* shadowHostStyle)
 {
     auto elementStyle = resolveStyle(resolutionContext);
-    Ref inputElement = downcast<HTMLInputElement>(*shadowHost());
+    GCKeepAliveRef inputElement = downcast<HTMLInputElement>(*shadowHost());
     elementStyle.style->setVisibility(elementStyle.style->visibility() == Visibility::Hidden || elementStyle.style->isForceHidden() || inputElement->value()->isEmpty() ? Visibility::Hidden : Visibility::Visible);
 
     if (shadowHostStyle && searchFieldStyleHasExplicitlySpecifiedTextFieldAppearance(*shadowHostStyle))
@@ -368,7 +369,7 @@ std::optional<Style::UnadjustedStyle> SearchFieldCancelButtonElement::resolveCus
 
 void SearchFieldCancelButtonElement::defaultEventHandler(Event& event)
 {
-    RefPtr input = downcast<HTMLInputElement>(shadowHost());
+    GCKeepAlivePtr input = downcast<HTMLInputElement>(shadowHost());
     if (!input || !input->isMutable()) {
         if (!event.defaultHandled())
             HTMLDivElement::defaultEventHandler(event);
@@ -393,7 +394,7 @@ void SearchFieldCancelButtonElement::defaultEventHandler(Event& event)
 #if !PLATFORM(IOS_FAMILY)
 bool SearchFieldCancelButtonElement::willRespondToMouseClickEventsWithEditability(Editability editability) const
 {
-    RefPtr input = downcast<HTMLInputElement>(shadowHost());
+    GCKeepAlivePtr input = downcast<HTMLInputElement>(shadowHost());
     if (input && input->isMutable())
         return true;
 

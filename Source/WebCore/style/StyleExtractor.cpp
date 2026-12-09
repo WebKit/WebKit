@@ -104,11 +104,11 @@ Extractor::Extractor(Element* element, bool allowVisitedStyle)
 
 RefPtr<CSSValue> Extractor::getFontSizeCSSValuePreferringKeyword() const
 {
-    RefPtr element = m_element;
+    GCKeepAlivePtr element = m_element.get();
     if (!element)
         return nullptr;
 
-    protect(element->document())->updateLayoutIgnorePendingStylesheets();
+    element->document().updateLayoutIgnorePendingStylesheets();
 
     CheckedPtr style = element->computedStyle(m_pseudoElementIdentifier);
     if (!style)
@@ -122,7 +122,7 @@ RefPtr<CSSValue> Extractor::getFontSizeCSSValuePreferringKeyword() const
 
 bool Extractor::useFixedFontDefaultSize() const
 {
-    RefPtr element = m_element;
+    GCKeepAlivePtr element = m_element.get();
     if (!element)
         return false;
 
@@ -135,7 +135,7 @@ bool Extractor::useFixedFontDefaultSize() const
 
 const RenderElement* Extractor::computeRenderer() const
 {
-    RefPtr element = m_element;
+    auto* element = m_element.get();
     if (!element)
         return nullptr;
     if (m_pseudoElementIdentifier)
@@ -186,9 +186,9 @@ static inline bool hasValidStyleForProperty(Element& element, const std::optiona
 
 bool Extractor::updateStyleIfNeededForProperty(Element& element, const std::optional<Style::PseudoElementIdentifier>& pseudoElementIdentifier, CSSPropertyID propertyID)
 {
-    Ref document = element.document();
+    auto& document = element.document();
 
-    document->styleScope().flushPendingUpdate();
+    document.styleScope().flushPendingUpdate();
 
     auto hasValidStyle = [&] {
         auto shorthand = shorthandForProperty(propertyID);
@@ -205,7 +205,7 @@ bool Extractor::updateStyleIfNeededForProperty(Element& element, const std::opti
     if (hasValidStyle)
         return false;
 
-    document->updateStyleIfNeeded();
+    document.updateStyleIfNeeded();
     return true;
 }
 
@@ -224,7 +224,7 @@ static inline const Style::ComputedStyle* computeRenderStyleForProperty(Element&
 
 CheckedPtr<const Style::ComputedStyle> Extractor::computeStyleForCustomProperty(std::unique_ptr<Style::ComputedStyle>& ownedStyle) const
 {
-    RefPtr element = m_element;
+    GCKeepAlivePtr element = m_element.get();
     if (!element)
         return nullptr;
 
@@ -234,12 +234,12 @@ CheckedPtr<const Style::ComputedStyle> Extractor::computeStyleForCustomProperty(
     if (!style)
         return nullptr;
 
-    Ref document = element->document();
+    GCKeepAliveRef document = element->document();
 
     if (document->hasStyleWithViewportUnits()) {
-        if (RefPtr owner = document->ownerElement()) {
+        if (GCKeepAlivePtr owner = document->ownerElement()) {
             style = nullptr;
-            protect(owner->document())->updateLayout();
+            owner->document().updateLayout();
             style = computeRenderStyleForProperty(*element, m_pseudoElementIdentifier, CSSPropertyID::Custom, ownedStyle);
         }
     }
@@ -427,7 +427,7 @@ CheckedPtr<const Style::ComputedStyle> Extractor::computeStyle(CSSPropertyID pro
         updateStyleIfNeededForProperty(*element, m_pseudoElementIdentifier, propertyID);
         CheckedPtr renderer = computeRenderer();
         if (propertyID == CSSPropertyID::Display && !renderer) {
-            RefPtr svgElement = dynamicDowncast<SVGElement>(*element);
+            auto* svgElement = dynamicDowncast<SVGElement>(*element);
             if (svgElement && !svgElement->isValid())
                 return nullptr;
         }
@@ -458,10 +458,10 @@ CheckedPtr<const Style::ComputedStyle> Extractor::computeStyle(CSSPropertyID pro
             renderer = nullptr;
             document->updateLayoutIgnorePendingStylesheets({ LayoutOptions::TreatContentVisibilityHiddenAsVisible, LayoutOptions::TreatContentVisibilityAutoAsVisible }, element.get());
         } else if (forcedLayout == ForcedLayout::ParentDocument) {
-            if (RefPtr owner = document->ownerElement()) {
+            if (GCKeepAlivePtr owner = document->ownerElement()) {
                 style = nullptr;
                 renderer = nullptr;
-                protect(owner->document())->updateLayout();
+                owner->document().updateLayout();
             } else
                 forcedLayout = ForcedLayout::No;
         }
@@ -587,7 +587,7 @@ bool Extractor::propertyMatches(CSSPropertyID propertyID, const CSSValue* value)
         return false;
     if (propertyID == CSSPropertyID::FontSize) {
         if (auto* keywordValue = dynamicDowncast<CSSKeywordValue>(*value)) {
-            protect(m_element->document())->updateLayoutIgnorePendingStylesheets();
+            m_element->document().updateLayoutIgnorePendingStylesheets();
             if (auto* style = m_element->computedStyle(m_pseudoElementIdentifier)) {
                 if (auto sizeIdentifier = style->fontDescription().keywordSizeAsIdentifier(); sizeIdentifier != CSSValueID::Invalid) {
                     if (keywordValue->valueID() == sizeIdentifier)

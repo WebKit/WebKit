@@ -42,8 +42,6 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGGradientElement);
-
 SVGGradientElement::SVGGradientElement(const QualifiedName& tagName, Document& document, const SVGPropertyRegistry& propertyRegistry)
     : SVGElement(tagName, document, propertyRegistry)
     , SVGURIReference(this)
@@ -112,7 +110,7 @@ GradientColorStops SVGGradientElement::buildStops()
 {
     GradientColorStops stops;
     float previousOffset = 0.0f;
-    for (Ref stop : childrenOfType<SVGStopElement>(*this)) {
+    for (GCKeepAliveRef stop : childrenOfType<SVGStopElement>(*this)) {
         auto monotonicallyIncreasingOffset = std::clamp(stop->offset(), previousOffset, 1.0f);
         previousOffset = monotonicallyIncreasingOffset;
         stops.addColorStop({ monotonicallyIncreasingOffset, stop->stopColorIncludingOpacity() });

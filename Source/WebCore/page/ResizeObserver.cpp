@@ -30,9 +30,11 @@
 
 #include "ContextDestructionObserverInlines.h"
 #include "Element.h"
+#include "GCFinalization.h"
 #include "InspectorInstrumentation.h"
 #include "JSNodeCustom.h"
 #include "Logging.h"
+#include "JSResizeObserverEntry.h"
 #include "ResizeObserverEntry.h"
 #include "ResizeObserverOptions.h"
 #include "WebCoreOpaqueRootInlines.h"
@@ -41,6 +43,8 @@
 #include <wtf/text/TextStream.h>
 
 namespace WebCore {
+
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(ResizeObserverEntry);
 
 Ref<ResizeObserver> ResizeObserver::create(Document& document, Ref<ResizeObserverCallback>&& callback)
 {
@@ -79,6 +83,15 @@ void ResizeObserver::observeInternal(Element& target, const ResizeObserverBoxOpt
 
         // This removes target from m_observations/m_observationMap.
         unobserve(target);
+    }
+
+    // The observer forgets a dead target from a death callback, not from the target's destructor
+    // (phase3-spec §7.2).
+    if (m_targetsWithDeathCallbacks.add(target).isNewEntry) {
+        runAfterDeath(target, [weakThis = WeakPtr { *this }] {
+            if (RefPtr observer = weakThis.get())
+                observer->targetDied();
+        });
     }
 
     Ref newObservation = ResizeObservation::create(target, boxOptions);
@@ -134,9 +147,20 @@ void ResizeObserver::disconnect()
     removeAllTargets();
 }
 
-void ResizeObserver::targetDestroyed(Element& target)
+void ResizeObserver::targetDied()
 {
-    removeObservation(target);
+    // What removeObservation() does for a live target. Weak pointers to the dead target are already null,
+    // and m_observations hashes by target, so its observation is found by iterating.
+    {
+        Locker locker { m_observationTargetsLock };
+        m_targetsWaitingForFirstObservation.removeAllMatching([](auto& pendingTarget) {
+            return !pendingTarget;
+        });
+    }
+    m_observationMap.removeNullReferences();
+    m_observations.removeIf([](auto& observation) {
+        return !observation->target();
+    });
 }
 
 size_t ResizeObserver::gatherObservations(size_t deeperThan)
@@ -177,23 +201,23 @@ void ResizeObserver::deliverObservations()
     });
     m_activeObservations.shrink(0);
 
-    // Use GCReachableRef here to make sure the targets and their JS wrappers are kept alive while we deliver.
+    // Hold Refs here to make sure the targets (each is its own JS wrapper) are kept alive while we deliver.
     // It is important since m_activeObservationTargets / m_targetsWaitingForFirstObservation will get cleared and
     // thus JSResizeObserver::visitAdditionalChildrenInGCThread() won't be able to visit them on a GC thread.
-    Vector<GCReachableRef<Element>> activeObservationTargets;
-    Vector<GCReachableRef<Element>> targetsWaitingForFirstObservation;
+    Vector<Ref<Element>> activeObservationTargets;
+    Vector<Ref<Element>> targetsWaitingForFirstObservation;
     {
         Locker locker { m_observationTargetsLock };
-        activeObservationTargets = WTF::compactMap(m_activeObservationTargets, [](auto& weakTarget) -> std::optional<GCReachableRef<Element>> {
+        activeObservationTargets = WTF::compactMap(m_activeObservationTargets, [](auto& weakTarget) -> std::optional<Ref<Element>> {
             if (RefPtr target = weakTarget)
-                return GCReachableRef<Element> { *target };
+                return Ref<Element> { *target };
             ASSERT_NOT_REACHED(); // Targets are supposed to be kept alive via JSResizeObserver::visitAdditionalChildrenInGCThread().
             return std::nullopt;
         });
         m_activeObservationTargets = { };
-        targetsWaitingForFirstObservation = WTF::compactMap(m_targetsWaitingForFirstObservation, [](auto& weakTarget) -> std::optional<GCReachableRef<Element>> {
+        targetsWaitingForFirstObservation = WTF::compactMap(m_targetsWaitingForFirstObservation, [](auto& weakTarget) -> std::optional<Ref<Element>> {
             if (RefPtr target = weakTarget)
-                return GCReachableRef<Element> { *target };
+                return Ref<Element> { *target };
             ASSERT_NOT_REACHED(); // Targets are supposed to be kept alive via JSResizeObserver::visitAdditionalChildrenInGCThread().
             return std::nullopt;
         });
@@ -224,7 +248,7 @@ void ResizeObserver::deliverObservations()
 bool ResizeObserver::isReachableFromOpaqueRoots(JSC::AbstractSlotVisitor& visitor) const
 {
     for (auto& observation : m_observations) {
-        if (SUPPRESS_UNCOUNTED_LOCAL auto* target = observation->target(); target && containsWebCoreOpaqueRoot(visitor, target))
+        if (SUPPRESS_UNCOUNTED_LOCAL auto* target = observation->target(); isGCNodeMarked(visitor, target))
             return true;
     }
 
@@ -232,12 +256,13 @@ bool ResizeObserver::isReachableFromOpaqueRoots(JSC::AbstractSlotVisitor& visito
 
     // Cannot borrow on the GC thread.
     for (SUPPRESS_UNBORROWED_LOCAL const auto& weakTarget : m_activeObservationTargets) {
-        SUPPRESS_UNCOUNTED_LOCAL if (auto* target = weakTarget.get(); target && containsWebCoreOpaqueRoot(visitor, target))
+        SUPPRESS_UNCOUNTED_LOCAL auto* target = weakTarget.get();
+        if (isGCNodeMarked(visitor, target))
             return true;
     }
     // Cannot borrow on the GC thread.
     for (SUPPRESS_UNBORROWED_LOCAL const auto& weakTarget : m_targetsWaitingForFirstObservation) {
-        if (SUPPRESS_UNCOUNTED_LOCAL auto* element = weakTarget.get(); element && containsWebCoreOpaqueRoot(visitor, element))
+        if (SUPPRESS_UNCOUNTED_LOCAL auto* element = weakTarget.get(); isGCNodeMarked(visitor, element))
             return true;
     }
     return false;
@@ -256,7 +281,13 @@ bool ResizeObserver::removeTarget(Element& target)
 void ResizeObserver::removeAllTargets()
 {
     for (auto& observation : m_observations) {
-        bool removed = removeTarget(*protect(observation->target()));
+        // A target that a GC found dead is null here until targetDied() runs from its death callback. That is the
+        // case for every target when this observer dies with its document at sweep (Document's
+        // m_resizeObserverForContainIntrinsicSize): the dead target has nothing to unregister from.
+        auto* target = observation->target();
+        if (!target)
+            continue;
+        bool removed = removeTarget(*target);
         ASSERT_UNUSED(removed, removed);
     }
     {

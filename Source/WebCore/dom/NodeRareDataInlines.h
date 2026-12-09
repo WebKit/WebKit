@@ -38,24 +38,32 @@ inline void NodeListsNodeData::adoptDocument(Document& oldDocument, Document& ne
         return;
     }
 
-    for (auto& cache : m_atomNameCaches.values())
-        cache->invalidateCacheForDocument(oldDocument);
-
-    for (auto& list : m_tagCollectionNSCache.values()) {
-        ASSERT(!list->isRootedAtTreeScope());
-        list->invalidateCacheForDocument(oldDocument);
+    for (auto& cache : m_atomNameCaches.values()) {
+        if (RefPtr list = cache.get())
+            list->invalidateCacheForDocument(oldDocument);
     }
 
-    for (auto& collection : m_cachedCollections.values())
-        collection->invalidateCacheForDocument(oldDocument);
+    for (auto& entry : m_tagCollectionNSCache.values()) {
+        if (RefPtr list = entry.get()) {
+            ASSERT(!list->isRootedAtTreeScope());
+            list->invalidateCacheForDocument(oldDocument);
+        }
+    }
+
+    for (auto& entry : m_cachedCollections.values()) {
+        if (RefPtr collection = entry.get())
+            collection->invalidateCacheForDocument(oldDocument);
+    }
 }
 
 void NodeListsNodeData::removeCachedCollection(HTMLCollection* collection, const AtomString& name)
 {
-    ASSERT(collection == m_cachedCollections.get(namedCollectionKey(collection->type(), name)));
-    if (deleteThisAndUpdateNodeRareDataIfAboutToRemoveLastList(collection->ownerNode()))
+    auto iterator = m_cachedCollections.find(namedCollectionKey(collection->type(), name));
+    if (iterator == m_cachedCollections.end() || !isEntryOf(iterator->value, *collection))
         return;
-    m_cachedCollections.remove(namedCollectionKey(collection->type(), name));
+    if (deleteThisAndUpdateNodeRareDataIfRemovingLastList(collection->ownerNode(), 1))
+        return;
+    m_cachedCollections.remove(iterator);
 }
 
 }

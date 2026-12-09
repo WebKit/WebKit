@@ -21,6 +21,7 @@
 #pragma once
 
 #include <WebCore/SVGPropertyOwner.h>
+#include <wtf/Lock.h>
 #include <wtf/ThreadSafeRefCounted.h>
 #include <wtf/text/WTFString.h>
 
@@ -28,6 +29,12 @@ namespace WebCore {
 
 enum class SVGPropertyAccess : uint8_t { ReadWrite, ReadOnly };
 enum class SVGPropertyState : uint8_t { Clean, Dirty };
+
+// The wrapper of an SVG property tear-off keeps the property's context element alive (JSSVGPropertyTearOffCustom.cpp):
+// its custom mark walks the owner chain (SVGProperty::m_owner, SVGAnimatedPropertyBase::m_contextElement) on a GC thread.
+// Every change of an owner link after construction holds this lock, and so does the walk. An owner detaches its
+// properties in its destructor, so under the lock an owner that a property still points to has not been freed.
+WEBCORE_EXPORT Lock& svgPropertyOwnerLock();
 
 class SVGProperty : public ThreadSafeRefCounted<SVGProperty> {
 public:
@@ -39,13 +46,13 @@ public:
     {
         ASSERT(!m_owner);
         ASSERT(m_state == SVGPropertyState::Clean);
-        m_owner = owner;
+        setOwner(owner);
         m_access = access;
     }
 
     virtual void detach()
     {
-        m_owner = nullptr;
+        setOwner(nullptr);
         m_access = SVGPropertyAccess::ReadWrite;
         m_state = SVGPropertyState::Clean;
     }
@@ -63,6 +70,9 @@ public:
             return nullptr;
         return m_owner->attributeContextElement();
     }
+
+    // GC threads: the context element, read under svgPropertyOwnerLock(). Does not ref anything.
+    WEBCORE_EXPORT const SVGElement* contextElementConcurrently() const;
 
     void commitChange()
     {
@@ -88,6 +98,13 @@ public:
 
     // This is used when calling setAttribute().
     virtual String valueAsString() const { return emptyString(); }
+
+private:
+    void setOwner(SVGPropertyOwner* owner)
+    {
+        Locker locker { svgPropertyOwnerLock() };
+        m_owner = owner;
+    }
 
 protected:
     SVGProperty(SVGPropertyOwner* owner = nullptr, SVGPropertyAccess access = SVGPropertyAccess::ReadWrite)

@@ -461,7 +461,7 @@ void DocumentLoader::notifyFinished(CachedResource& resource, const NetworkLoadM
 
     hideRedirectTimingForNoReferrerNavigation(*this, *metrics);
 
-    if (RefPtr document = this->document()) {
+    if (GCKeepAlivePtr document = this->document()) {
         if (RefPtr window = document->window())
             protect(window->performance())->documentLoadFinished(*metrics);
     }
@@ -628,7 +628,7 @@ void DocumentLoader::matchRegistration(const URL& url, SWClientConnection::Regis
     }
 
     RefPtr frame = m_frame.get();
-    auto origin = (!frame->isMainFrame() && frame->document() && !hasUnpartitionedStorageAccess(url)) ? protect(frame->document())->topOrigin().data() : SecurityOriginData::fromURL(url);
+    auto origin = (!frame->isMainFrame() && frame->document() && !hasUnpartitionedStorageAccess(url)) ? keepAlive(frame->document())->topOrigin().data() : SecurityOriginData::fromURL(url);
     if (!ServiceWorkerProvider::singleton().serviceWorkerConnection()->mayHaveServiceWorkerRegisteredForOrigin(origin)) {
         callback(std::nullopt);
         return;
@@ -703,7 +703,7 @@ void DocumentLoader::willSendRequest(ResourceRequest&& newRequest, const Resourc
     RefPtr frame = m_frame.get();
     if (auto requester = m_triggeringAction.requester(); requester && requester->documentIdentifier) {
         if (frame && Document::isNavigationBlockedByThirdPartyIFrameRedirectBlocking(*requester, *frame, newRequest.url())) {
-            if (RefPtr document = frame->document()) {
+            if (GCKeepAlivePtr document = frame->document()) {
                 auto message = makeString("Unsafe JavaScript attempt to initiate navigation for frame with URL '"_s
                     , document->url().string()
                     , "' from frame with URL '"_s
@@ -722,7 +722,7 @@ void DocumentLoader::willSendRequest(ResourceRequest&& newRequest, const Resourc
             DOCUMENTLOADER_RELEASE_LOG("willSendRequest: canceling - redirecting URL scheme is not allowed");
             loadErrorDocument();
             if (frame && frame->document())
-                protect(frame->document())->addConsoleMessage(MessageSource::Security, MessageLevel::Error, makeString("Not allowed to redirect to "_s, newRequest.url().stringCenterEllipsizedToLength(), " due to its scheme"_s));
+                frame->document()->addConsoleMessage(MessageSource::Security, MessageLevel::Error, makeString("Not allowed to redirect to "_s, newRequest.url().stringCenterEllipsizedToLength(), " due to its scheme"_s));
 
             if (RefPtr frameLoader = this->frameLoader())
                 cancelMainResourceLoad(frameLoader->blockedError(newRequest));
@@ -866,13 +866,13 @@ std::optional<CrossOriginOpenerPolicyEnforcementResult> DocumentLoader::doCrossO
     if (!frame->isMainFrame())
         return std::nullopt;
 
-    RefPtr document = frame->document();
+    GCKeepAlivePtr document = frame->document();
     if (!document || !frame->document()->settings().crossOriginOpenerPolicyEnabled())
         return std::nullopt;
 
     URL openerURL;
     if (RefPtr openerFrame = dynamicDowncast<LocalFrame>(frame->opener()))
-        openerURL = openerFrame->document() ? protect(openerFrame->document())->url() : URL();
+        openerURL = openerFrame->document() ? keepAlive(openerFrame->document())->url() : URL();
 
     auto currentCoopEnforcementResult = CrossOriginOpenerPolicyEnforcementResult::from(document->url(), document->securityOrigin(), document->crossOriginOpenerPolicy(), m_triggeringAction.requester(), openerURL);
 
@@ -1048,7 +1048,7 @@ void DocumentLoader::responseReceived(ResourceResponse&& response, CompletionHan
             if (!frameOptions.isNull()) {
                 if (protect(frameLoader())->shouldInterruptLoadForXFrameOptions(frameOptions, url, identifier)) {
                     auto message = makeString("Refused to display '"_s, url.stringCenterEllipsizedToLength(), "' in a frame because it set 'X-Frame-Options' to '"_s, frameOptions, "'."_s);
-                    protect(frame->document())->addConsoleMessage(MessageSource::Security, MessageLevel::Error, message, identifier.toUInt64());
+                    frame->document()->addConsoleMessage(MessageSource::Security, MessageLevel::Error, message, identifier.toUInt64());
                     stopLoadingAfterXFrameOptionsOrContentSecurityPolicyDenied(identifier, response);
                     return;
                 }
@@ -1163,7 +1163,7 @@ bool DocumentLoader::disallowDataRequest() const
     if (!frame() || !frame()->isMainFrame() || allowsDataURLsForMainFrame() || frame()->settings().allowTopNavigationToDataURLs())
         return false;
 
-    if (RefPtr currentDocument = frame()->document()) {
+    if (GCKeepAlivePtr currentDocument = frame()->document()) {
         ResourceLoaderIdentifier identifier = m_identifierForLoadWithoutResourceLoader ? *m_identifierForLoadWithoutResourceLoader : *m_mainResource->resourceLoaderIdentifier();
         currentDocument->addConsoleMessage(MessageSource::Security, MessageLevel::Error, makeString("Not allowed to navigate top frame to data URL '"_s, m_response.url().stringCenterEllipsizedToLength(), "'."_s), identifier.toUInt64());
     }
@@ -1218,7 +1218,7 @@ void DocumentLoader::continueAfterContentPolicy(PolicyAction policy, CompletionH
                 protect(frameLoader()->client())->startDownload(m_request);
             } else
                 protect(frameLoader()->client())->convertMainResourceLoadToDownload(this, m_request, m_response);
-        } else if (RefPtr document = frame->document())
+        } else if (auto* document = frame->document())
             document->addConsoleMessage(MessageSource::Security, MessageLevel::Error, "Not allowed to download due to sandboxing"_s);
 
         // The main resource might be loading from the memory cache, or its loader might have gone missing.
@@ -1248,7 +1248,7 @@ void DocumentLoader::continueAfterContentPolicy(PolicyAction policy, CompletionH
         int status = m_response.httpStatusCode(); // Status may be zero when loading substitute data, in particular from a WebArchive.
         if (status) {
             if (!isHttpOkStatus(status)) {
-                if (RefPtr owner = dynamicDowncast<HTMLObjectElement>(frame->ownerElement())) {
+                if (GCKeepAlivePtr owner = dynamicDowncast<HTMLObjectElement>(frame->ownerElement())) {
                     owner->renderFallbackContent();
                     // object elements are no longer rendered after we fallback, so don't
                     // keep trying to process data from their load
@@ -1378,7 +1378,7 @@ void DocumentLoader::commitData(const SharedBuffer& data)
 
         if (!documentOrNull)
             return;
-        Ref document = *documentOrNull;
+        GCKeepAliveRef document = *documentOrNull;
         ASSERT(frame);
 
 #if ENABLE(CONTENT_EXTENSIONS)
@@ -1410,7 +1410,7 @@ void DocumentLoader::commitData(const SharedBuffer& data)
                 if (m_serviceWorkerRegistrationData && m_serviceWorkerRegistrationData->activeWorker) {
                     document->setActiveServiceWorker(ServiceWorker::getOrCreate(document, WTF::move(m_serviceWorkerRegistrationData->activeWorker.value())));
                     m_serviceWorkerRegistrationData = { };
-                } else if (RefPtr parent = document->parentDocument()) {
+                } else if (GCKeepAlivePtr parent = document->parentDocument()) {
                     if (shouldUseActiveServiceWorkerFromParent(document, *parent))
                         document->setActiveServiceWorker(parent->activeServiceWorker());
                 }
@@ -1483,7 +1483,7 @@ void DocumentLoader::commitData(const SharedBuffer& data)
 
 #if ENABLE(CONTENT_EXTENSIONS)
     if (!m_pendingNamedContentExtensionStyleSheets.isEmpty() || !m_pendingContentExtensionDisplayNoneSelectors.isEmpty()) {
-        CheckedRef extensionStyleSheets = protect(m_frame->document())->extensionStyleSheets();
+        CheckedRef extensionStyleSheets = m_frame->document()->extensionStyleSheets();
         for (auto& pendingStyleSheet : m_pendingNamedContentExtensionStyleSheets)
             extensionStyleSheets->maybeAddContentExtensionSheet(pendingStyleSheet.key, Ref { pendingStyleSheet.value });
         for (auto& pendingSelectorEntry : m_pendingContentExtensionDisplayNoneSelectors) {
@@ -1696,7 +1696,7 @@ void DocumentLoader::loadApplicationManifest(CompletionHandler<void(const std::o
     if (isLoading)
         return;
 
-    RefPtr document = this->document();
+    GCKeepAlivePtr document = this->document();
     if (!document)
         return;
 
@@ -1706,13 +1706,13 @@ void DocumentLoader::loadApplicationManifest(CompletionHandler<void(const std::o
     if (document->url().isEmpty() || document->url().protocolIsAbout())
         return;
 
-    RefPtr head = document->head();
+    GCKeepAlivePtr head = document->head();
     if (!head)
         return;
 
     URL manifestURL;
     bool useCredentials = false;
-    for (Ref link : childrenOfType<HTMLLinkElement>(*head)) {
+    for (GCKeepAliveRef link : childrenOfType<HTMLLinkElement>(*head)) {
         if (!link->isApplicationManifest())
             continue;
 
@@ -1769,7 +1769,7 @@ bool DocumentLoader::isLoadingInAPISense() const
     // but we still need to consider subframes.
     if (frameLoader()->state() != FrameState::Complete) {
         ASSERT(m_frame->document());
-        Ref document = *m_frame->document();
+        GCKeepAliveRef document = *m_frame->document();
         if ((isLoadingMainResource() || !document->loadEventFinished()) && isLoading())
             return true;
         if (m_cachedResourceLoader->requestCount())
@@ -2157,7 +2157,7 @@ void DocumentLoader::removePlugInStreamLoader(ResourceLoader& loader)
     ASSERT(m_plugInStreamLoaders.contains(&loader));
     m_plugInStreamLoaders.remove(&loader);
     if (m_frame && m_frame->document()) {
-        protect(protect(m_frame->document())->eventLoop())->queueTask(TaskSource::Networking, [protectedThis = Ref { *this }]() {
+        protect(keepAlive(m_frame->document())->eventLoop())->queueTask(TaskSource::Networking, [protectedThis = Ref { *this }]() {
             protectedThis->checkLoadComplete();
         });
     }
@@ -2213,7 +2213,7 @@ void DocumentLoader::loadErrorDocument()
         return;
 
     commitData(SharedBuffer::create());
-    protect(protect(m_frame)->document())->enforceSandboxFlags(SandboxFlag::Origin);
+    protect(m_frame)->document()->enforceSandboxFlags(SandboxFlag::Origin);
     m_writer.end();
 }
 
@@ -2382,7 +2382,7 @@ void DocumentLoader::loadMainResource(ResourceRequest&& request)
 
     CachedResourceRequest mainResourceRequest(WTF::move(request), mainResourceLoadOptions);
     if (!frame->isMainFrame() && frame->document())
-        mainResourceRequest.resourceRequest().setShouldBlockThirdPartyStorage(protect(frame->document())->shouldBlockThirdPartyStorage());
+        mainResourceRequest.resourceRequest().setShouldBlockThirdPartyStorage(keepAlive(frame->document())->shouldBlockThirdPartyStorage());
     else
         mainResourceRequest.resourceRequest().setShouldBlockThirdPartyStorage(frameLoader()->frame().settings().storageBlockingPolicy() == StorageBlockingPolicy::BlockThirdParty);
 
@@ -2469,7 +2469,7 @@ void DocumentLoader::cancelPolicyCheckIfNeeded()
     // The current document stays, so it stops holding its rendering for a transition that will not happen.
     if (std::exchange(m_waitingForOutboundViewTransitionCapture, false)) {
         RefPtr frame = m_frame.get();
-        if (RefPtr document = frame ? frame->document() : nullptr) {
+        if (GCKeepAlivePtr document = frame ? frame->document() : nullptr) {
             if (RefPtr viewTransition = document->activeViewTransition())
                 viewTransition->skipTransition();
         }
@@ -2621,7 +2621,7 @@ ShouldOpenExternalURLsPolicy DocumentLoader::shouldOpenExternalURLsPolicyToPropa
     if (m_frame->isMainFrame())
         return m_shouldOpenExternalURLsPolicy;
 
-    if (RefPtr document = this->document(); document && document->isSameOriginAsTopDocument())
+    if (auto* document = this->document(); document && document->isSameOriginAsTopDocument())
         return m_shouldOpenExternalURLsPolicy;
 
     return ShouldOpenExternalURLsPolicy::ShouldNotAllow;
@@ -2715,12 +2715,12 @@ PreviewConverter* DocumentLoader::previewConverter() const
 
 void DocumentLoader::addConsoleMessage(MessageSource messageSource, MessageLevel messageLevel, const String& message, unsigned long requestIdentifier)
 {
-    protect(protect(frame())->document())->addConsoleMessage(messageSource, messageLevel, message, requestIdentifier);
+    protect(frame())->document()->addConsoleMessage(messageSource, messageLevel, message, requestIdentifier);
 }
 
 void DocumentLoader::enqueueSecurityPolicyViolationEvent(SecurityPolicyViolationEventInit&& eventInit)
 {
-    protect(protect(frame())->document())->enqueueSecurityPolicyViolationEvent(WTF::move(eventInit));
+    protect(frame())->document()->enqueueSecurityPolicyViolationEvent(WTF::move(eventInit));
 }
 
 #if ENABLE(CONTENT_FILTERING)

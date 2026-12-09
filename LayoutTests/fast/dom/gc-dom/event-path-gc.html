@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script src="../../../resources/js-test.js"></script>
+<script>
+description("An event path keeps the nodes of its contexts alive across a GC while it is their only holder, both when its contexts are in its inline buffer (16 contexts) and when they went out of line (80 contexts).");
+
+jsTestIsAsync = true;
+
+// A detached chain of `depth` nested divs; returns the deepest. Every ancestor has a bubbling listener that captures no node.
+function makeChain(depth, counter) {
+    const root = document.createElement("div");
+    let node = root;
+    for (let i = 1; i < depth; ++i) {
+        const child = document.createElement("div");
+        node.appendChild(child);
+        node = child;
+    }
+    for (let ancestor = node.parentNode; ancestor; ancestor = ancestor.parentNode)
+        ancestor.addEventListener("ping", () => { ++counter.count; });
+    return node;
+}
+
+// WeakRefs to the ancestors, nearest first, made in an earlier task than the GCs (a WeakRef keeps its target alive
+// until the end of the task that made it). They observe whether the nodes survive, without keeping them alive.
+function weakRefsToAncestors(node) {
+    const result = [];
+    for (let ancestor = node.parentNode; ancestor; ancestor = ancestor.parentNode)
+        result.push(new WeakRef(ancestor));
+    return result;
+}
+
+function liveCount(weakRefs) {
+    return weakRefs.filter((weakRef) => weakRef.deref()).length;
+}
+
+var shallowCounter = { count: 0 };
+var shallowTarget = makeChain(16, shallowCounter);
+var shallowAncestors = weakRefsToAncestors(shallowTarget);
+
+var deepCounter = { count: 0 };
+var deepTarget = makeChain(80, deepCounter);
+var deepAncestors = weakRefsToAncestors(deepTarget);
+
+setTimeout(() => {
+    // 1. 16 contexts, in the path's inline buffer on the stack. The target removes itself, so only the path holds
+    // its 15 ancestors while the listener collects.
+    shallowTarget.addEventListener("ping", () => {
+        shallowTarget.remove();
+        gc();
+        gc();
+        window.liveShallowAncestorsAfterGC = liveCount(shallowAncestors);
+        window.rootedDuringShallowDispatch = internals.gcDOMRootedStackObjectCount;
+    });
+    shallowTarget.dispatchEvent(new Event("ping", { bubbles: true }));
+    shouldBe("liveShallowAncestorsAfterGC", "15");
+    shouldBe("rootedDuringShallowDispatch", "0");
+    shouldBe("shallowCounter.count", "15");
+
+    // 2. 80 contexts, which went out of line. Removing the ancestor of path context 40 cuts contexts 41 to 79 off from
+    // the target, so only the path's heap buffer holds them while the second listener collects. (Stale copies of
+    // contexts 0 to 31 may remain in the inline buffer on the stack.)
+    deepTarget.addEventListener("ping", () => {
+        let node = deepTarget;
+        for (let i = 0; i < 40; ++i)
+            node = node.parentNode;
+        node.remove();
+    });
+    deepTarget.addEventListener("ping", () => {
+        gc();
+        gc();
+        window.liveCutOffAncestorsAfterGC = liveCount(deepAncestors.slice(40));
+        window.rootedDuringDeepDispatch = internals.gcDOMRootedStackObjectCount;
+    });
+    deepTarget.dispatchEvent(new Event("ping", { bubbles: true }));
+    shouldBe("liveCutOffAncestorsAfterGC", "39");
+    shouldBe("rootedDuringDeepDispatch", "1");
+    shouldBe("deepCounter.count", "79");
+    shouldBe("internals.gcDOMRootedStackObjectCount", "0");
+
+    finishJSTest();
+}, 0);
+</script>
+</body>
+</html>

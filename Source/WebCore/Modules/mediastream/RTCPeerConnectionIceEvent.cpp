@@ -28,12 +28,13 @@
 #if ENABLE(WEB_RTC)
 
 #include "EventNames.h"
+#include "JSRTCPeerConnectionIceEvent.h"
 #include "RTCIceCandidate.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(RTCPeerConnectionIceEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(RTCPeerConnectionIceEvent);
 
 Ref<RTCPeerConnectionIceEvent> RTCPeerConnectionIceEvent::create(CanBubble canBubble, IsCancelable cancelable, RefPtr<RTCIceCandidate>&& candidate, String&& serverURL)
 {

@@ -53,7 +53,7 @@ Instance* pluginInstance(HTMLElement& element)
 
 JSObject* pluginScriptObject(JSGlobalObject* lexicalGlobalObject, JSHTMLElement* jsHTMLElement)
 {
-    CheckedPtr element = dynamicDowncast<HTMLPlugInElement>(jsHTMLElement->wrapped());
+    GCKeepAlivePtr element = dynamicDowncast<HTMLPlugInElement>(jsHTMLElement->wrapped());
     if (!element)
         return nullptr;
 
@@ -147,7 +147,7 @@ CallData pluginElementCustomGetCallData(JSHTMLElement* element)
 {
     CallData callData;
 
-    RefPtr instance = pluginInstance(protect(element->wrapped()));
+    RefPtr instance = pluginInstance(element->wrapped());
     if (instance && instance->supportsInvokeDefaultMethod()) {
         callData.type = CallData::Type::Native;
         callData.native.function = callPlugin;

@@ -27,11 +27,10 @@
 namespace WebCore {
 
 class HTMLDivElement : public HTMLElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLDivElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLDivElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLDivElement);
 public:
-    NODELETE WEBCORE_EXPORT static Ref<HTMLDivElement> create(Document&);
-    NODELETE static Ref<HTMLDivElement> create(const QualifiedName&, Document&);
+    NODELETE WEBCORE_EXPORT static HTMLDivElement& create(Document&);
+    NODELETE static HTMLDivElement& create(const QualifiedName&, Document&);
 
 protected:
     HTMLDivElement(Document&, OptionSet<TypeFlag> = { });

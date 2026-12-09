@@ -30,10 +30,9 @@
 namespace WebCore {
 
 class HTMLDataElement final : public HTMLElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLDataElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLDataElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLDataElement);
 public:
-    NODELETE static Ref<HTMLDataElement> create(const QualifiedName&, Document&);
+    NODELETE static HTMLDataElement& create(const QualifiedName&, Document&);
 
     ~HTMLDataElement();
 

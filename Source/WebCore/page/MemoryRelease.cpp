@@ -26,7 +26,6 @@
 #include "config.h"
 #include "MemoryRelease.h"
 
-#include "AsyncNodeDeletionQueueInlines.h"
 #include "BackForwardCache.h"
 #include "CSSFontSelector.h"
 #include "CSSValuePool.h"
@@ -83,22 +82,20 @@
 
 namespace WebCore {
 
-static void releaseNoncriticalMemory(MaintainMemoryCache maintainMemoryCache)
+// The loops over documents and media elements run in their own frames (NEVER_INLINE): releaseCriticalMemory() ends with
+// a synchronous collection, which scans this thread's registers and stack conservatively, so a pointer to the last
+// document or media element a loop visited, left in the caller's frame or in a callee-saved register that the
+// collector's frames save, would keep that object and its whole document alive across the collection. The collection
+// clears the dead stack below its caller (GarbageCollectionController::garbageCollectNow()), where these frames were.
+// (The last media element of a page that had just navigated away survived both collections of every --world-leaks
+// check that started while it was still alive: releaseCriticalMemory() kept it in x21 across garbageCollectNow().)
+NEVER_INLINE static void releaseNoncriticalMemoryOfDocuments(MaintainMemoryCache maintainMemoryCache)
 {
-    RenderTheme::singleton().purgeCaches();
-
-    FontCache::releaseNoncriticalMemoryInAllFontCaches();
-
-    GlyphDisplayListCache::singleton().clear();
-    SelectorQueryCache::singleton().clear();
-
-    auto allDocuments = Document::allDocuments();
-    auto protectedDocuments = WTF::map(allDocuments, [](auto& document) -> Ref<Document> {
-        return document.get();
-    });
+    Vector<Ref<Document>> protectedDocuments;
+    for (auto& document : Document::allDocuments())
+        protectedDocuments.append(document.get());
 
     for (auto& document : borrow(protectedDocuments)) {
-        document->asyncNodeDeletionQueue().deleteNodesNow();
         if (CheckedPtr renderView = document->renderView()) {
             LayoutIntegration::LineLayout::releaseCaches(*renderView);
             Layout::TextBreakingPositionCache::singleton().clear();
@@ -109,6 +106,46 @@ static void releaseNoncriticalMemory(MaintainMemoryCache maintainMemoryCache)
         if (maintainMemoryCache == MaintainMemoryCache::No)
             protect(document->cachedResourceLoader())->garbageCollectDocumentResources();
     }
+}
+
+NEVER_INLINE static void releaseCriticalMemoryOfDocuments()
+{
+    Vector<Ref<Document>> protectedDocuments;
+    for (auto& document : Document::allDocuments())
+        protectedDocuments.append(document.get());
+    for (auto& document : borrow(protectedDocuments)) {
+        document->clearQuerySelectorResults();
+        document->styleScope().releaseMemory();
+        if (RefPtr fontSelector = document->fontSelectorIfExists())
+            fontSelector->emptyCaches();
+        protect(document->cachedResourceLoader())->garbageCollectDocumentResources();
+
+        if (RefPtr pluginDocument = dynamicDowncast<PluginDocument>(document))
+            pluginDocument->releaseMemory();
+
+        if (RefPtr editor = document->editorIfExists())
+            editor->releaseMemory();
+    }
+}
+
+#if ENABLE(VIDEO)
+NEVER_INLINE static void purgeBufferedDataOfMediaElements()
+{
+    for (auto& mediaElement : HTMLMediaElement::allMediaElements())
+        Ref { mediaElement }->purgeBufferedDataIfPossible();
+}
+#endif
+
+static void releaseNoncriticalMemory(MaintainMemoryCache maintainMemoryCache)
+{
+    RenderTheme::singleton().purgeCaches();
+
+    FontCache::releaseNoncriticalMemoryInAllFontCaches();
+
+    GlyphDisplayListCache::singleton().clear();
+    SelectorQueryCache::singleton().clear();
+
+    releaseNoncriticalMemoryOfDocuments(maintainMemoryCache);
 
     if (maintainMemoryCache == MaintainMemoryCache::No)
         MemoryCache::singleton().pruneDeadResourcesToSize(0);
@@ -146,27 +183,8 @@ static void releaseCriticalMemory(Synchronous synchronous, MaintainBackForwardCa
         page.cookieJar().clearCache();
     });
 
-    {
-        // Iterate the documents in a scope so that we don't leave a pointer to them on the stack
-        // when we call GC later in this function.
-        auto allDocuments = Document::allDocuments();
-        auto protectedDocuments = WTF::map(allDocuments, [](auto& document) -> Ref<Document> {
-            return document.get();
-        });
-        for (auto& document : borrow(protectedDocuments)) {
-            document->clearQuerySelectorResults();
-            document->styleScope().releaseMemory();
-            if (RefPtr fontSelector = document->fontSelectorIfExists())
-                fontSelector->emptyCaches();
-            protect(document->cachedResourceLoader())->garbageCollectDocumentResources();
-
-            if (RefPtr pluginDocument = dynamicDowncast<PluginDocument>(document))
-                pluginDocument->releaseMemory();
-
-            if (RefPtr editor = document->editorIfExists())
-                editor->releaseMemory();
-        }
-    }
+    // In its own frame, so that no pointer to a document is left on the stack when we call GC later in this function.
+    releaseCriticalMemoryOfDocuments();
 
     if (synchronous == Synchronous::Yes)
         GarbageCollectionController::singleton().deleteAllCode(JSC::PreventCollectionAndDeleteAllCode);
@@ -174,8 +192,7 @@ static void releaseCriticalMemory(Synchronous synchronous, MaintainBackForwardCa
         GarbageCollectionController::singleton().deleteAllCode(JSC::DeleteAllCodeIfNotCollecting);
 
 #if ENABLE(VIDEO)
-    for (auto& mediaElement : HTMLMediaElement::allMediaElements())
-        Ref { mediaElement.get() }->purgeBufferedDataIfPossible();
+    purgeBufferedDataOfMediaElements();
 #endif
 
     if (synchronous == Synchronous::Yes) {

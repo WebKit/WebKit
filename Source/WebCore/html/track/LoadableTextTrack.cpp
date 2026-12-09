@@ -36,11 +36,11 @@
 #include "VTTCue.h"
 #include "VTTRegionList.h"
 #include <wtf/SetForScope.h>
-#include <wtf/TZoneMallocInlines.h>
+#include "JSTextTrack.h"
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(LoadableTextTrack);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL_WITH_WRAPPER(LoadableTextTrack, TextTrack);
 
 LoadableTextTrack::LoadableTextTrack(HTMLTrackElement& track, const AtomString& kind, const AtomString& label, const AtomString& language)
     : TextTrack(track.scriptExecutionContext(), kind, emptyAtom(), label, language, TrackElement)
@@ -106,23 +106,21 @@ void LoadableTextTrack::newCuesAvailable(TextTrackLoader& loader)
 {
     ASSERT(m_loader.get() == &loader);
 
-    if (!m_cues)
-        lazyInitialize(m_cues, TextTrackCueList::create());
-
+    Ref cues = ensureTextTrackCueList();
     for (auto& newCue : loader.getNewCues()) {
         newCue->setTrack(this);
         INFO_LOG(LOGIDENTIFIER, newCue.get());
-        m_cues->add(WTF::move(newCue));
+        cues->add(WTF::move(newCue));
     }
 
-    TextTrack::newCuesAvailable(*m_cues);
+    TextTrack::newCuesAvailable(cues);
 }
 
 void LoadableTextTrack::cueLoadingCompleted(TextTrackLoader& loader, bool loadingFailed)
 {
     ASSERT_UNUSED(loader, m_loader.get() == &loader);
 
-    RefPtr trackElement = m_trackElement.get();
+    auto* trackElement = m_trackElement.get();
     if (!trackElement)
         return;
 

@@ -77,7 +77,7 @@ AccessibilityMenuListOption* AccessibilityMenuListPopup::menuListOptionAccessibi
     if (!element || !element->inRenderedDocument())
         return nullptr;
 
-    CheckedPtr cache = protect(document())->axObjectCache();
+    CheckedPtr cache = document()->axObjectCache();
     if (!cache)
         return nullptr;
 
@@ -98,7 +98,7 @@ void AccessibilityMenuListPopup::addChildren()
     if (!m_parent)
         return;
 
-    RefPtr select = dynamicDowncast<HTMLSelectElement>(m_parent->node());
+    GCKeepAlivePtr select = dynamicDowncast<HTMLSelectElement>(m_parent->node());
     if (!select)
         return;
 

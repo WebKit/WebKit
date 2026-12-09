@@ -26,23 +26,24 @@
 #include "config.h"
 #include "XMLDocument.h"
 
+#include "JSXMLDocument.h"
 #include "NodeInlines.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(XMLDocument);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(XMLDocument);
 
-Ref<XMLDocument> XMLDocument::createXHTML(LocalFrame* frame, const Settings& settings, const URL& url)
+XMLDocument& XMLDocument::createXHTML(LocalFrame* frame, const Settings& settings, const URL& url)
 {
-    auto document = adoptRef(*new XMLDocument(frame, settings, url, { DocumentClass::XML, DocumentClass::XHTML }));
+    GCKeepAliveRef document = *new XMLDocument(frame, settings, url, { DocumentClass::XML, DocumentClass::XHTML });
     document->addToContextsMap();
     return document;
 }
 
-Ref<XMLDocument> XMLDocument::createXHTML(Document& contextDocument, const URL& url, RefPtr<SecurityOriginPolicy>&& securityOriginPolicy)
+XMLDocument& XMLDocument::createXHTML(Document& contextDocument, const URL& url, RefPtr<SecurityOriginPolicy>&& securityOriginPolicy)
 {
-    Ref document = adoptRef(*new XMLDocument(contextDocument, url, WTF::move(securityOriginPolicy), { DocumentClass::XML, DocumentClass::XHTML }));
+    GCKeepAliveRef document = *new XMLDocument(contextDocument, url, WTF::move(securityOriginPolicy), { DocumentClass::XML, DocumentClass::XHTML });
     document->addToContextsMap();
     return document;
 }

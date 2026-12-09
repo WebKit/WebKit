@@ -33,7 +33,7 @@
 namespace WebCore {
 
 class RTCErrorEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(RTCErrorEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(RTCErrorEvent);
 public:
     struct Init : EventInit {
         Ref<RTCError> error;

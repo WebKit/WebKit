@@ -58,7 +58,7 @@ void RenderSVGResourceMarker::invalidateMarker()
 
 FloatRect RenderSVGResourceMarker::computeViewport() const
 {
-    Ref useMarkerElement = markerElement();
+    GCKeepAliveRef useMarkerElement = markerElement();
     SVGLengthContext lengthContext(useMarkerElement.ptr());
     return { 0, 0, useMarkerElement->markerWidth().value(lengthContext), useMarkerElement->markerHeight().value(lengthContext) };
 }
@@ -88,7 +88,7 @@ void RenderSVGResourceMarker::updateFromStyle()
 
 void RenderSVGResourceMarker::updateSupplementalTransform()
 {
-    Ref markerElement = this->markerElement();
+    GCKeepAliveRef markerElement = this->markerElement();
     if (markerElement->hasAttribute(SVGNames::viewBoxAttr) && !markerElement->hasEmptyViewBox()) {
         auto viewportSize = this->viewportSize();
         m_supplementalTransform = markerElement->viewBoxToViewTransform(viewportSize.width(), viewportSize.height());
@@ -100,7 +100,7 @@ void RenderSVGResourceMarker::updateLayerTransform()
 {
     // An empty viewBox disables the rendering -- dirty the visible descendant status!
     if (hasLayer()) {
-        Ref markerElement = this->markerElement();
+        GCKeepAliveRef markerElement = this->markerElement();
         if (markerElement->hasAttribute(SVGNames::viewBoxAttr) && markerElement->hasEmptyViewBox())
             layer()->dirtyVisibleContentStatus();
     }
@@ -127,7 +127,7 @@ void RenderSVGResourceMarker::applyTransform(TransformationMatrix& transform, co
 
 LayoutRect RenderSVGResourceMarker::overflowClipRect(const LayoutPoint& location, OverlayScrollbarSizeRelevancy, PaintPhase) const
 {
-    Ref useMarkerElement = markerElement();
+    GCKeepAliveRef useMarkerElement = markerElement();
 
     auto clipRect = enclosingLayoutRect(viewport());
     if (useMarkerElement->hasAttribute(SVGNames::viewBoxAttr)) {

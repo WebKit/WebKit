@@ -248,7 +248,7 @@ void WindowProxy::setDOMWindow(DOMWindow* newDOMWindow)
             windowProxy->window()->setConsoleClient(localFrame->console());
 
             // Apply the document's CSP state to the new JSDOMWindow created by setWindow().
-            if (RefPtr document = localFrame->document()) {
+            if (GCKeepAlivePtr document = localFrame->document()) {
                 if (CheckedPtr csp = document->contentSecurityPolicy())
                     csp->didCreateWindowProxy(*windowProxy.get());
             }

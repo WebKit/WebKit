@@ -43,10 +43,9 @@ class EventListener;
 class ScriptExecutionContext;
 
 class HTMLDialogElement final : public HTMLElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLDialogElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLDialogElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLDialogElement);
 public:
-    template<typename... Args> static Ref<HTMLDialogElement> create(Args&&... args) { return adoptRef(*new HTMLDialogElement(std::forward<Args>(args)...)); }
+    template<typename... Args> static HTMLDialogElement& create(Args&&... args) { return *new HTMLDialogElement(std::forward<Args>(args)...); }
 
     bool isOpen() const { return m_isOpen; }
 

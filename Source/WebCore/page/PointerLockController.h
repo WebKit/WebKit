@@ -94,7 +94,7 @@ private:
     bool m_unlockPending { false };
     bool m_forceCursorVisibleUponUnlock { false };
     PointerLockOptions m_options;
-    RefPtr<Element> m_element;
+    WeakPtr<Element, WeakPtrImplWithEventTargetData> m_element; // Weak with GC nodes (phase3-spec §8.2).
     Vector<Ref<DeferredPromise>> m_promises;
     WeakPtr<Document, WeakPtrImplWithEventTargetData> m_documentOfRemovedElementWhileWaitingForUnlock;
     WeakPtr<Document, WeakPtrImplWithEventTargetData> m_documentAllowedToRelockWithoutUserGesture;

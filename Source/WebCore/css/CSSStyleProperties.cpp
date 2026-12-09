@@ -34,6 +34,8 @@
 #include "Document.h"
 #include "HTMLNames.h"
 #include "InspectorInstrumentation.h"
+#include "JSCSSRuleCustom.h"
+#include "JSCSSStyleProperties.h"
 #include "JSDOMGlobalObject.h"
 #include "JSDOMWindowBase.h"
 #include "LocalDOMWindow.h"
@@ -44,17 +46,16 @@
 #include "StyleProperties.h"
 #include "StyleSheetContents.h"
 #include "StyledElement.h"
+#include "WebCoreOpaqueRootInlines.h"
 #include <wtf/StdLibExtras.h>
-#include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/ParsingUtilities.h>
 #include <wtf/text/StringParsingBuffer.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(CSSStyleProperties);
-WTF_MAKE_TZONE_ALLOCATED_IMPL(PropertySetCSSStyleProperties);
-WTF_MAKE_TZONE_ALLOCATED_IMPL(StyleRuleCSSStyleProperties);
-WTF_MAKE_TZONE_ALLOCATED_IMPL(InlineCSSStyleProperties);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL_WITH_WRAPPER(PropertySetCSSStyleProperties, CSSStyleProperties);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL_WITH_WRAPPER(StyleRuleCSSStyleProperties, CSSStyleProperties);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL_WITH_WRAPPER(InlineCSSStyleProperties, CSSStyleProperties);
 
 namespace {
 
@@ -313,20 +314,15 @@ ExceptionOr<void> CSSStyleProperties::setCssFloat(const String& value)
 
 // MARK: - PropertySetCSSStyleProperties
 
-void PropertySetCSSStyleProperties::ref() const
+Ref<PropertySetCSSStyleProperties> PropertySetCSSStyleProperties::create(MutableStyleProperties& propertySet)
 {
-    m_propertySet->ref();
-}
-
-void PropertySetCSSStyleProperties::deref() const
-{
-    m_propertySet->deref();
+    return adoptRef(*new PropertySetCSSStyleProperties(propertySet));
 }
 
 unsigned PropertySetCSSStyleProperties::length() const
 {
     unsigned exposed = 0;
-    for (auto property : *m_propertySet) {
+    for (auto property : m_propertySet.get()) {
         if (isExposed(property.id()))
             exposed++;
     }
@@ -348,7 +344,7 @@ String PropertySetCSSStyleProperties::item(unsigned i) const
 
 String PropertySetCSSStyleProperties::cssText() const
 {
-    return protect(m_propertySet)->asText(CSS::defaultSerializationContext());
+    return m_propertySet->asText(CSS::defaultSerializationContext());
 }
 
 ExceptionOr<void> PropertySetCSSStyleProperties::setCssText(const String& text)
@@ -357,7 +353,7 @@ ExceptionOr<void> PropertySetCSSStyleProperties::setCssText(const String& text)
     if (!willMutate())
         return { };
 
-    bool changed = protect(m_propertySet)->parseDeclaration(text, cssParserContext());
+    bool changed = m_propertySet->parseDeclaration(text, cssParserContext());
     didMutate(changed ? MutationType::PropertyChanged : MutationType::StyleAttributeChanged);
 
     mutationScope.enqueueMutationRecord();
@@ -367,7 +363,7 @@ ExceptionOr<void> PropertySetCSSStyleProperties::setCssText(const String& text)
 RefPtr<DeprecatedCSSOMValue> PropertySetCSSStyleProperties::getPropertyCSSValue(const String& propertyName)
 {
     if (isCustomPropertyName(propertyName)) {
-        RefPtr<CSSValue> value = protect(m_propertySet)->getCustomPropertyCSSValue(propertyName);
+        RefPtr<CSSValue> value = m_propertySet->getCustomPropertyCSSValue(propertyName);
         if (!value)
             return nullptr;
         return wrapForDeprecatedCSSOM(value.get());
@@ -376,13 +372,13 @@ RefPtr<DeprecatedCSSOMValue> PropertySetCSSStyleProperties::getPropertyCSSValue(
     CSSPropertyID propertyID = cssPropertyID(propertyName);
     if (!isExposed(propertyID))
         return nullptr;
-    return wrapForDeprecatedCSSOM(protect(m_propertySet)->getPropertyCSSValue(propertyID).get());
+    return wrapForDeprecatedCSSOM(m_propertySet->getPropertyCSSValue(propertyID).get());
 }
 
 String PropertySetCSSStyleProperties::getPropertyValue(const String& propertyName)
 {
     if (isCustomPropertyName(propertyName))
-        return protect(m_propertySet)->getCustomPropertyValue(propertyName);
+        return m_propertySet->getCustomPropertyValue(propertyName);
 
     CSSPropertyID propertyID = cssPropertyID(propertyName);
     if (!isExposed(propertyID))
@@ -393,12 +389,12 @@ String PropertySetCSSStyleProperties::getPropertyValue(const String& propertyNam
 String PropertySetCSSStyleProperties::getPropertyPriority(const String& propertyName)
 {
     if (isCustomPropertyName(propertyName))
-        return protect(m_propertySet)->customPropertyIsImportant(propertyName) ? "important"_s : emptyString();
+        return m_propertySet->customPropertyIsImportant(propertyName) ? "important"_s : emptyString();
 
     CSSPropertyID propertyID = cssPropertyID(propertyName);
     if (!isExposed(propertyID))
         return emptyString();
-    return protect(m_propertySet)->propertyIsImportant(propertyID) ? "important"_s : emptyString();
+    return m_propertySet->propertyIsImportant(propertyID) ? "important"_s : emptyString();
 }
 
 String PropertySetCSSStyleProperties::getPropertyShorthand(const String& propertyName)
@@ -406,12 +402,12 @@ String PropertySetCSSStyleProperties::getPropertyShorthand(const String& propert
     CSSPropertyID propertyID = cssPropertyID(propertyName);
     if (!isExposed(propertyID))
         return String();
-    return protect(m_propertySet)->getPropertyShorthand(propertyID);
+    return m_propertySet->getPropertyShorthand(propertyID);
 }
 
 bool PropertySetCSSStyleProperties::isPropertyImplicit(const String& propertyName)
 {
-    return protect(m_propertySet)->isPropertyImplicit(cssPropertyID(propertyName));
+    return m_propertySet->isPropertyImplicit(cssPropertyID(propertyName));
 }
 
 ExceptionOr<void> PropertySetCSSStyleProperties::setProperty(const String& propertyName, const String& value, const String& priority)
@@ -434,9 +430,9 @@ ExceptionOr<void> PropertySetCSSStyleProperties::setProperty(const String& prope
 
     bool changed;
     if (propertyID == CSSPropertyID::Custom) [[unlikely]]
-        changed = protect(m_propertySet)->setCustomProperty(propertyName, value, cssParserContext(), important ? IsImportant::Yes : IsImportant::No);
+        changed = m_propertySet->setCustomProperty(propertyName, value, cssParserContext(), important ? IsImportant::Yes : IsImportant::No);
     else
-        changed = protect(m_propertySet)->setProperty(propertyID, value, cssParserContext(), important ? IsImportant::Yes : IsImportant::No);
+        changed = m_propertySet->setProperty(propertyID, value, cssParserContext(), important ? IsImportant::Yes : IsImportant::No);
 
     didMutate(changed ? MutationType::PropertyChanged : MutationType::NoChanges);
 
@@ -462,7 +458,7 @@ ExceptionOr<String> PropertySetCSSStyleProperties::removeProperty(const String& 
         return String();
 
     String result;
-    bool changed = propertyID != CSSPropertyID::Custom ? protect(m_propertySet)->removeProperty(propertyID, &result) : protect(m_propertySet)->removeCustomProperty(propertyName, &result);
+    bool changed = propertyID != CSSPropertyID::Custom ? m_propertySet->removeProperty(propertyID, &result) : m_propertySet->removeCustomProperty(propertyName, &result);
 
     didMutate(changed ? MutationType::PropertyChanged : MutationType::NoChanges);
 
@@ -476,7 +472,7 @@ String PropertySetCSSStyleProperties::getPropertyValueInternal(CSSPropertyID pro
     if (!isExposed(propertyID))
         return { };
 
-    auto value = protect(m_propertySet)->getPropertyValue(propertyID);
+    auto value = m_propertySet->getPropertyValue(propertyID);
 
     if (!value.isEmpty())
         return value;
@@ -544,20 +540,40 @@ OptionalOrReference<CSSParserContext> PropertySetCSSStyleProperties::cssParserCo
 
 Ref<MutableStyleProperties> PropertySetCSSStyleProperties::copyProperties() const
 {
-    return protect(m_propertySet)->mutableCopy();
+    return m_propertySet->mutableCopy();
 }
 
 // MARK: - StyleRuleCSSStyleProperties
 
 StyleRuleCSSStyleProperties::StyleRuleCSSStyleProperties(MutableStyleProperties& propertySet, CSSRule& parentRule)
-    : StyleRuleCSSStylePropertiesOwner(propertySet)
-    , PropertySetCSSStyleProperties(propertySet)
+    : PropertySetCSSStyleProperties(propertySet)
     , m_parentRuleType(parentRule.styleRuleType())
     , m_parentRule(&parentRule)
 {
 }
 
 StyleRuleCSSStyleProperties::~StyleRuleCSSStyleProperties() = default;
+
+bool StyleRuleCSSStyleProperties::gcIsReachableFromOpaqueRoots(void* object, JSC::AbstractSlotVisitor& visitor)
+{
+    // object is the GC root at cell + 16; only exposed (so constructed) cells are asked. Cannot ref on the GC thread.
+    SUPPRESS_UNCOUNTED_LOCAL auto& declaration = *static_cast<StyleRuleCSSStyleProperties*>(static_cast<CSSStyleDeclaration*>(object));
+    SUPPRESS_UNCOUNTED_LOCAL auto* parentRule = declaration.m_parentRule.get();
+    return parentRule && containsWebCoreOpaqueRoot(visitor, root(parentRule));
+}
+
+template<typename Visitor>
+void StyleRuleCSSStyleProperties::visitGCMembers(Visitor& visitor) const
+{
+    PropertySetCSSStyleProperties::visitGCMembers(visitor);
+    // What the JS wrapper's visit did: script that holds only the declaration keeps the rule's and the style
+    // sheet's wrappers. Zero-valid: a zeroed body has no rule. Cannot ref on the GC thread.
+    if (SUPPRESS_UNCOUNTED_LOCAL auto* parentRule = m_parentRule.get())
+        addWebCoreOpaqueRoot(visitor, root(parentRule));
+}
+
+template void StyleRuleCSSStyleProperties::visitGCMembers(JSC::AbstractSlotVisitor&) const;
+template void StyleRuleCSSStyleProperties::visitGCMembers(JSC::SlotVisitor&) const;
 
 bool StyleRuleCSSStyleProperties::willMutate()
 {
@@ -603,17 +619,32 @@ OptionalOrReference<CSSParserContext> StyleRuleCSSStyleProperties::cssParserCont
 
 void StyleRuleCSSStyleProperties::reattach(MutableStyleProperties& propertySet)
 {
-    // Update m_propertySet first so that it no longer points to the old property set when it is released.
-    m_propertySet = &propertySet;
-    setOwnedPropertySet(propertySet);
+    m_propertySet = propertySet;
 }
 
 // MARK: - InlineCSSStyleProperties
 
+Ref<InlineCSSStyleProperties> InlineCSSStyleProperties::create(MutableStyleProperties& propertySet, StyledElement& parentElement)
+{
+    return adoptRef(*new InlineCSSStyleProperties(propertySet, parentElement));
+}
+
+InlineCSSStyleProperties::InlineCSSStyleProperties(MutableStyleProperties& propertySet, StyledElement& parentElement)
+    : PropertySetCSSStyleProperties(propertySet)
+{
+    m_parentElement.set(*this, parentElement);
+    propertySet.setHasInlineCSSOMWrapper(true);
+}
+
+InlineCSSStyleProperties::~InlineCSSStyleProperties()
+{
+    // At sweep: a plain store into the property set, which m_propertySet still keeps alive.
+    m_propertySet->setHasInlineCSSOMWrapper(false);
+}
+
 bool InlineCSSStyleProperties::willMutate()
 {
-    if (m_parentElement)
-        InspectorInstrumentation::willInvalidateStyleAttr(protect(*m_parentElement));
+    InspectorInstrumentation::willInvalidateStyleAttr(*m_parentElement);
     return true;
 }
 
@@ -622,23 +653,20 @@ void InlineCSSStyleProperties::didMutate(MutationType type)
     if (type == MutationType::NoChanges)
         return;
 
-    if (type == MutationType::StyleAttributeChanged && m_parentElement) {
-        protect(m_parentElement)->dirtyStyleAttribute();
+    Ref parentElement = *m_parentElement;
+    if (type == MutationType::StyleAttributeChanged) {
+        parentElement->dirtyStyleAttribute();
         return;
     }
 
     m_cssomValueWrappers.clear();
-
-    RefPtr parentElement = m_parentElement.get();
-    if (!parentElement)
-        return;
 
     // Inline style changes from JavaScript (e.g., element.style.color = 'red') need to set
     // the mutation bit for innerHTML prefix cache invalidation, since they don't go through
     // the normal attribute change notification path.
     parentElement->setDidMutateSubtreeAfterSetInnerHTMLOnAncestors();
     parentElement->invalidateStyleAttribute();
-    InspectorInstrumentation::didInvalidateStyleAttr(*parentElement);
+    InspectorInstrumentation::didInvalidateStyleAttr(parentElement);
 }
 
 CSSStyleSheet* InlineCSSStyleProperties::parentStyleSheet() const
@@ -659,10 +687,7 @@ static OptionalOrReference<CSSParserContext> cssParserContextWithMode(const Docu
 
 OptionalOrReference<CSSParserContext> InlineCSSStyleProperties::cssParserContext() const
 {
-    if (!m_parentElement)
-        return PropertySetCSSStyleProperties::cssParserContext();
-
-    return cssParserContextWithMode(protect(protect(m_parentElement)->document()), m_propertySet->cssParserMode());
+    return cssParserContextWithMode(protect(m_parentElement->document()), m_propertySet->cssParserMode());
 }
 
 }

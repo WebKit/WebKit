@@ -51,7 +51,7 @@ String MediaControlsUtils::formattedStringForDuration(double durationInSeconds)
 
 RefPtr<HTMLImageElement> MediaControlsUtils::createImageForIconNameAndType(const String& iconName, const String& iconType)
 {
-    RefPtr protectedDocument = document();
+    GCKeepAlivePtr protectedDocument = document();
     if (!protectedDocument)
         return nullptr;
 

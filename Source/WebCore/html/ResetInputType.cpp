@@ -54,7 +54,7 @@ void ResetInputType::handleDOMActivateEvent(Event& event)
     ASSERT(element());
     if (element()->isDisabledFormControl())
         return;
-    RefPtr form = element()->form();
+    GCKeepAlivePtr form = element()->form();
     if (!form)
         return;
     form->reset();

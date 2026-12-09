@@ -30,13 +30,17 @@
 #include <wtf/HashSet.h>
 #include <wtf/WeakPtr.h>
 
+namespace JSC {
+class JSObject;
+}
+
 namespace WebCore {
 
 class DOMPromise;
 template<typename> class ExceptionOr;
 
 class ExtendableEvent : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(ExtendableEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(ExtendableEvent);
 public:
     static Ref<ExtendableEvent> create(const AtomString& type, const ExtendableEventInit& initializer, IsTrusted isTrusted = IsTrusted::No)
     {
@@ -50,6 +54,10 @@ public:
 
     WEBCORE_EXPORT void whenAllExtendLifetimePromisesAreSettled(Function<void(HashSet<Ref<DOMPromise>>&&)>&&);
 
+    // Worker teardown: the handler can hold a reference to this event, a pin that would outlive the
+    // worker's VM (GC DOM, spec §3.6). The handler would never run anyway.
+    void dropExtendLifetimeHandlerForTeardown() { m_whenAllExtendLifetimePromisesAreSettledHandler = nullptr; }
+
     virtual bool isBackgroundFetchEvent() const { return false; }
 
 protected:
@@ -58,6 +66,9 @@ protected:
 
     void addExtendLifetimePromise(Ref<DOMPromise>&&);
     bool isWaiting() const { return m_isWaiting; }
+
+    // This event's JS wrapper in the promise's world, for DOMPromise::whenSettled(callback, protectedWrapper).
+    JSC::JSObject* wrapperForPromiseReaction(DOMPromise&);
 
 private:
     unsigned m_pendingPromiseCount { 0 };

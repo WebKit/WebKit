@@ -27,6 +27,7 @@
 #include "PointerEvent.h"
 
 #include "EventNames.h"
+#include "JSPointerEvent.h"
 #include "MouseEventTypes.h"
 #include "Node.h"
 #include "PointerEventTypeNames.h"
@@ -35,7 +36,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(PointerEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(PointerEvent);
 
 AtomString PointerEvent::typeFromMouseEventType(const AtomString& mouseEventType)
 {
@@ -149,9 +150,10 @@ PointerEvent::PointerEvent(const AtomString& type, Init&& initializer, IsTrusted
     , m_pointerType(initializer.pointerType)
     , m_isPrimary(initializer.isPrimary)
     , m_fractionalCoordinatesAllowed(fractionalCoordinatesAllowedForType(type))
-    , m_coalescedEvents(initializer.coalescedEvents)
-    , m_predictedEvents(initializer.predictedEvents)
 {
+    m_coalescedEvents.set(*this, initializer.coalescedEvents);
+    m_predictedEvents.set(*this, initializer.predictedEvents);
+
     // A pair of components is complete when both or no values have been initialized to non-default values.
     bool tiltComponentsComplete = !initializer.tiltX == !initializer.tiltY;
     bool angleComponentsComplete = !initializer.azimuthAngle == (initializer.altitudeAngle == piOverTwoDouble);
@@ -239,9 +241,9 @@ PointerEvent::PointerEvent(
     , m_pointerType(pointerType)
     , m_isPrimary(true)
     , m_fractionalCoordinatesAllowed(fractionalCoordinatesAllowedForType(type))
-    , m_coalescedEvents(createCoalescedPointerEvents(type, button, mouseEvent, pointerId, pointerType))
-    , m_predictedEvents(createPredictedPointerEvents(type, button, mouseEvent, pointerId, pointerType))
 {
+    m_coalescedEvents.set(*this, createCoalescedPointerEvents(type, button, mouseEvent, pointerId, pointerType));
+    m_predictedEvents.set(*this, createPredictedPointerEvents(type, button, mouseEvent, pointerId, pointerType));
 }
 
 PointerEvent::PointerEvent(const AtomString& type, PointerID pointerId, const String& pointerType, IsPrimary isPrimary)
@@ -278,21 +280,22 @@ PointerEvent::~PointerEvent() = default;
 
 Vector<Ref<PointerEvent>> PointerEvent::getCoalescedEvents() const
 {
+    auto coalescedEvents = m_coalescedEvents.toRefVector();
 #if ASSERT_ENABLED
     if (isTrusted()) {
         auto& names = eventNames();
         if (type() == names.pointermoveEvent)
-            ASSERT(!m_coalescedEvents.isEmpty(), "Trusted pointermove events must have more than zero coalesced events.");
+            ASSERT(!coalescedEvents.isEmpty(), "Trusted pointermove events must have more than zero coalesced events.");
         else
-            ASSERT(m_coalescedEvents.isEmpty(), "Trusted non-pointermove events must have zero coalesced events.");
+            ASSERT(coalescedEvents.isEmpty(), "Trusted non-pointermove events must have zero coalesced events.");
 
-        auto timestampsAreMonotonicallyIncreasing = std::ranges::is_sorted(m_coalescedEvents, [](const auto& previousEvent, const auto& newEvent) {
+        auto timestampsAreMonotonicallyIncreasing = std::ranges::is_sorted(coalescedEvents, [](const auto& previousEvent, const auto& newEvent) {
             return previousEvent->timeStamp() <= newEvent->timeStamp();
         });
 
         ASSERT(timestampsAreMonotonicallyIncreasing, "Coalesced event timestamps are not monotonically increasing.");
 
-        auto canBubbleOrIsCancelable = std::ranges::any_of(m_coalescedEvents, [](const auto& event) {
+        auto canBubbleOrIsCancelable = std::ranges::any_of(coalescedEvents, [](const auto& event) {
             return event->bubbles() || event->cancelable();
         });
 
@@ -300,27 +303,28 @@ Vector<Ref<PointerEvent>> PointerEvent::getCoalescedEvents() const
     }
 #endif
 
-    return m_coalescedEvents;
+    return coalescedEvents;
 }
 
 Vector<Ref<PointerEvent>> PointerEvent::getPredictedEvents() const
 {
+    auto predictedEvents = m_predictedEvents.toRefVector();
 #if ASSERT_ENABLED
     if (isTrusted()) {
         auto& names = eventNames();
         if (type() != names.pointermoveEvent)
-            ASSERT(m_predictedEvents.isEmpty(), "Trusted non-pointermove events must have zero predicted events.");
+            ASSERT(predictedEvents.isEmpty(), "Trusted non-pointermove events must have zero predicted events.");
 
-        auto timestampsAreMonotonicallyIncreasing = std::ranges::is_sorted(m_predictedEvents, [](const auto& previousEvent, const auto& newEvent) {
+        auto timestampsAreMonotonicallyIncreasing = std::ranges::is_sorted(predictedEvents, [](const auto& previousEvent, const auto& newEvent) {
             return previousEvent->timeStamp() <= newEvent->timeStamp();
         });
 
         ASSERT(timestampsAreMonotonicallyIncreasing, "Predicted event timestamps are not monotonically increasing.");
 
-        if (!m_predictedEvents.isEmpty())
-            ASSERT(m_predictedEvents.first()->timeStamp() >= this->timeStamp(), "Predicted events must have a timestamp greater than or equal to the dispatched event.");
+        if (!predictedEvents.isEmpty())
+            ASSERT(predictedEvents.first()->timeStamp() >= this->timeStamp(), "Predicted events must have a timestamp greater than or equal to the dispatched event.");
 
-        auto canBubbleOrIsCancelable = std::ranges::any_of(m_predictedEvents, [](const auto& event) {
+        auto canBubbleOrIsCancelable = std::ranges::any_of(predictedEvents, [](const auto& event) {
             return event->bubbles() || event->cancelable();
         });
 
@@ -328,7 +332,7 @@ Vector<Ref<PointerEvent>> PointerEvent::getPredictedEvents() const
     }
 #endif
 
-    return m_predictedEvents;
+    return predictedEvents;
 }
 
 void PointerEvent::receivedTarget()

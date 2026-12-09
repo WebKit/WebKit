@@ -29,6 +29,7 @@
 #include "DocumentMarker.h"
 #include "EventLoop.h"
 #include "Position.h"
+#include <WebCore/GCOwnedRef.h>
 #include <wtf/CheckedRef.h>
 #include <wtf/Noncopyable.h>
 #include <wtf/TZoneMalloc.h>
@@ -143,7 +144,7 @@ private:
 #endif
     void removeCorrectionIndicatorMarkers();
 
-    WeakRef<Document, WeakPtrImplWithEventTargetData> m_document;
+    GCOwnedRef<Document> m_document; // The owner.
 };
 
 #undef UNLESS_ENABLED

@@ -32,10 +32,9 @@ namespace WebCore {
 class FormAssociatedCustomElement;
 
 class HTMLMaybeFormAssociatedCustomElement final : public HTMLElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLMaybeFormAssociatedCustomElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLMaybeFormAssociatedCustomElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLMaybeFormAssociatedCustomElement);
 public:
-    static Ref<HTMLMaybeFormAssociatedCustomElement> create(const QualifiedName& tagName, Document&);
+    static HTMLMaybeFormAssociatedCustomElement& create(const QualifiedName& tagName, Document&);
 
     NODELETE bool isMaybeFormAssociatedCustomElement() const final { return true; }
     NODELETE bool isFormListedElement() const final;

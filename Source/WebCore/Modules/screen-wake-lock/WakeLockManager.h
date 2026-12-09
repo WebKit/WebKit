@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include <WebCore/GCOwnedRef.h>
 #include "PageIdentifier.h"
 #include "VisibilityChangeClient.h"
 #include "WakeLockType.h"
@@ -56,7 +57,7 @@ public:
 private:
     void visibilityStateChanged() final;
 
-    const CheckedRef<Document> m_document;
+    const GCOwnedRef<Document> m_document; // The owner.
     HashMap<WakeLockType, Vector<Ref<WakeLockSentinel>>, WTF::IntHash<WakeLockType>> m_wakeLocks;
     std::unique_ptr<SleepDisabler> m_screenLockDisabler;
 };

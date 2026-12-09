@@ -395,6 +395,9 @@ public:
     JS_EXPORT_PRIVATE void assertIsExclusiveAccessHolderOrConductorWithWorldStopped() const;
     // For asserts that thread-safety analysis cannot express.
     inline bool currentThreadIsConductor() const;
+    // True if the current thread may run the allocation slow path: it holds the API lock, or it is the heap-access
+    // holder (web-thread aware on iOS). Embedders allocate cells without the API lock while holding heap access.
+    JS_EXPORT_PRIVATE bool currentThreadMayAllocate() const;
 #else
     ALWAYS_INLINE void assertIsAccessHolder() const WTF_ASSERTS_ACQUIRED_SHARED_CAPABILITY(m_accessHolderRole) { }
     ALWAYS_INLINE void assertIsExclusiveAccessHolder() const WTF_ASSERTS_ACQUIRED_CAPABILITY(m_accessHolderRole) { }

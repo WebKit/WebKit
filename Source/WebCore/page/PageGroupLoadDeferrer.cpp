@@ -52,7 +52,7 @@ PageGroupLoadDeferrer::PageGroupLoadDeferrer(Page& page, bool deferSelf)
             RefPtr localFrame = dynamicDowncast<LocalFrame>(frame);
             if (!localFrame)
                 continue;
-            protect(localFrame->document())->suspendScheduledTasks(ReasonForSuspension::WillDeferLoading);
+            localFrame->document()->suspendScheduledTasks(ReasonForSuspension::WillDeferLoading);
         }
     }
 
@@ -74,7 +74,7 @@ PageGroupLoadDeferrer::~PageGroupLoadDeferrer()
             RefPtr localFrame = dynamicDowncast<LocalFrame>(frame);
             if (!localFrame)
                 continue;
-            protect(localFrame->document())->resumeScheduledTasks(ReasonForSuspension::WillDeferLoading);
+            localFrame->document()->resumeScheduledTasks(ReasonForSuspension::WillDeferLoading);
         }
     }
 }

@@ -1,0 +1,133 @@
+# Strong node references in node-owned memory that are deliberately not NodeLink/GCMember/GCOwnedRef/weak.
+# Checked by Tools/Scripts/check-gc-dom-node-members and by check-webkit-style (runtime/gc-dom-node-member).
+# Format: Class::m_member form reason. Forms (GC DOM phase3-spec §8.1):
+#   queue-pin        released by a definite event; also listed in LayoutTests/gc-dom-allowed-pins.txt when it pins GC objects
+#   not-node-owned   found through a spurious ownership chain
+#   audit            not classified yet
+
+AppendNodeCommand::m_parent queue-pin editing command or undo step; released when the command finishes or leaves the undo stack
+AppendNodeCommand::m_node queue-pin editing command or undo step; released when the command finishes or leaves the undo stack
+ApplyStyleCommand::m_styledInlineElement queue-pin editing command or undo step; released when the command finishes or leaves the undo stack
+CachedSVGDocument::m_document not-node-owned the memory-cache resource owns its parsed SVG document; elements only hold a CachedResourceHandle to the shared resource
+CachedSVGFont::m_externalSVGDocument not-node-owned the memory-cache font resource owns its parsed SVG document; elements only hold a CachedResourceHandle to the shared resource
+CanvasCaptureMediaStreamTrack::m_canvasUntilStopped queue-pin released by delivery, the end of a microtask or task, or stop() (phase3-spec §8.1)
+CustomElementQueue::m_elements queue-pin released by delivery, the end of a microtask or task, or stop() (phase3-spec §8.1)
+DeleteFromTextNodeCommand::m_node queue-pin editing command or undo step; released when the command finishes or leaves the undo stack
+DeleteSelectionCommand::m_startBlock queue-pin editing command or undo step; released when the command finishes or leaves the undo stack
+DeleteSelectionCommand::m_endBlock queue-pin editing command or undo step; released when the command finishes or leaves the undo stack
+DeleteSelectionCommand::m_startRoot queue-pin editing command or undo step; released when the command finishes or leaves the undo stack
+DeleteSelectionCommand::m_endRoot queue-pin editing command or undo step; released when the command finishes or leaves the undo stack
+DeleteSelectionCommand::m_startTableRow queue-pin editing command or undo step; released when the command finishes or leaves the undo stack
+DeleteSelectionCommand::m_endTableRow queue-pin editing command or undo step; released when the command finishes or leaves the undo stack
+Document::m_currentScriptStack queue-pin released by delivery, the end of a microtask or task, or stop() (phase3-spec §8.1)
+DocumentFullscreen::m_pendingEvents queue-pin released by delivery, the end of a microtask or task, or stop() (phase3-spec §8.1)
+DocumentImmersive::m_pendingEvents queue-pin released by delivery, the end of a microtask or task, or stop() (phase3-spec §8.1)
+EditCommand::m_document queue-pin editing command or undo step; released when the command finishes or leaves the undo stack
+EditCommandComposition::m_document queue-pin editing command or undo step; released when the command finishes or leaves the undo stack
+EditCommandComposition::m_startingRootEditableElement queue-pin editing command or undo step; released when the command finishes or leaves the undo stack
+EditCommandComposition::m_endingRootEditableElement queue-pin editing command or undo step; released when the command finishes or leaves the undo stack
+Editor::m_imageElementsToLoadBeforeRevealingSelection queue-pin released by delivery, the end of a microtask or task, or stop() (phase3-spec §8.1)
+FormDataConsumer::m_context queue-pin transient (stack, task or rendering-update scoped); found through a spurious ownership chain or released by a definite event
+FormState::m_form queue-pin transient (stack, task or rendering-update scoped); found through a spurious ownership chain or released by a definite event
+FormState::m_sourceDocument queue-pin transient (stack, task or rendering-update scoped); found through a spurious ownership chain or released by a definite event
+FormState::m_submitter queue-pin transient (stack, task or rendering-update scoped); found through a spurious ownership chain or released by a definite event
+FrameCSSAgent::m_documentToInspectorStyleSheet queue-pin Web Inspector state; released when the agent or the inspected document goes away
+FrameDOMAgent::m_document queue-pin Web Inspector state; released when the agent or the inspected document goes away
+FrameDOMAgent::m_inspectedNode queue-pin Web Inspector state; released when the agent or the inspected document goes away
+FrameDOMAgent::m_mousedOverNode queue-pin Web Inspector state; released when the agent or the inspected document goes away
+FrameDOMAgent::m_nodeToFocus queue-pin Web Inspector state; released when the agent or the inspected document goes away
+HTMLConstructionSite::m_form queue-pin parser state; released when parsing finishes or the parser detaches
+HTMLConstructionSite::m_currentTextNode queue-pin parser state; released when parsing finishes or the parser detaches
+HTMLElementStack::m_rootNode queue-pin parser state; released when parsing finishes or the parser detaches
+HTMLElementStack::m_headElement queue-pin parser state; released when parsing finishes or the parser detaches
+HTMLElementStack::m_bodyElement queue-pin parser state; released when parsing finishes or the parser detaches
+HTMLStackItem::m_node queue-pin parser state; released when parsing finishes or the parser detaches
+HitTestResult::m_innerNode queue-pin transient (stack, task or rendering-update scoped); found through a spurious ownership chain or released by a definite event
+HitTestResult::m_innerNonSharedNode queue-pin transient (stack, task or rendering-update scoped); found through a spurious ownership chain or released by a definite event
+HitTestResult::m_innerURLElement queue-pin transient (stack, task or rendering-update scoped); found through a spurious ownership chain or released by a definite event
+IncreaseSelectionListLevelCommand::m_listElement queue-pin editing command or undo step; released when the command finishes or leaves the undo stack
+InsertAdjacentHTMLAction::m_element queue-pin Web Inspector state; released when the agent or the inspected document goes away
+InsertAdjacentHTMLAction::m_addedNodes queue-pin Web Inspector state; released when the agent or the inspected document goes away
+InsertBeforeAction::m_parentNode queue-pin Web Inspector state; released when the agent or the inspected document goes away
+InsertBeforeAction::m_node queue-pin Web Inspector state; released when the agent or the inspected document goes away
+InsertBeforeAction::m_anchorNode queue-pin Web Inspector state; released when the agent or the inspected document goes away
+InsertIntoTextNodeCommand::m_node queue-pin editing command or undo step; released when the command finishes or leaves the undo stack
+InsertListCommand::m_listElement queue-pin editing command or undo step; released when the command finishes or leaves the undo stack
+InsertNodeBeforeCommand::m_insertChild queue-pin editing command or undo step; released when the command finishes or leaves the undo stack
+InsertNodeBeforeCommand::m_refChild queue-pin editing command or undo step; released when the command finishes or leaves the undo stack
+InspectableFrameNode::m_node queue-pin Web Inspector state; released when the agent or the inspected document goes away
+InspectableNode::m_node queue-pin Web Inspector state; released when the agent or the inspected document goes away
+InspectorDOMAgent::m_document queue-pin Web Inspector state; released when the agent or the inspected document goes away
+InspectorDOMAgent::m_nodeToFocus queue-pin Web Inspector state; released when the agent or the inspected document goes away
+InspectorDOMAgent::m_mousedOverNode queue-pin Web Inspector state; released when the agent or the inspected document goes away
+InspectorDOMAgent::m_inspectedNode queue-pin Web Inspector state; released when the agent or the inspected document goes away
+InspectorOverlay::m_highlightNode queue-pin Web Inspector state; released when the agent or the inspected document goes away
+InspectorStyleSheetForInlineStyle::m_element queue-pin Web Inspector state; released when the agent or the inspected document goes away
+IntersectionObserver::m_pendingTargets queue-pin released by delivery, the end of a microtask or task, or stop() (phase3-spec §8.1)
+IntersectionObserver::m_targetsWaitingForFirstObservation queue-pin released by delivery, the end of a microtask or task, or stop() (phase3-spec §8.1)
+JSCustomElementInterface::m_constructionStack queue-pin released by delivery, the end of a microtask or task, or stop() (phase3-spec §8.1)
+LineLayout::m_document queue-pin transient (stack, task or rendering-update scoped); found through a spurious ownership chain or released by a definite event
+LocalFrame::m_doc not-node-owned the frame owns its document; found through a spurious ownership chain
+MergeIdenticalElementsCommand::m_element1 queue-pin editing command or undo step; released when the command finishes or leaves the undo stack
+MergeIdenticalElementsCommand::m_element2 queue-pin editing command or undo step; released when the command finishes or leaves the undo stack
+MergeIdenticalElementsCommand::m_atChild queue-pin editing command or undo step; released when the command finishes or leaves the undo stack
+MoveSelectionCommand::m_fragment queue-pin editing command or undo step; released when the command finishes or leaves the undo stack
+MutationObserver::m_pendingTargets queue-pin released by delivery, the end of a microtask or task, or stop() (phase3-spec §8.1)
+NodeSet::m_nodes queue-pin transient (stack, task or rendering-update scoped); found through a spurious ownership chain or released by a definite event
+PlaybackSessionModelMediaElement::m_mediaElement not-node-owned owned by page-level playback session controllers (WebKit PlaybackSessionManager, WebView, fullscreen controllers); released by setMediaElement(nullptr) when the session ends
+Position::m_anchorNode queue-pin transient (stack, task or rendering-update scoped); found through a spurious ownership chain or released by a definite event
+RemoveAttributeAction::m_element queue-pin Web Inspector state; released when the agent or the inspected document goes away
+RemoveChildAction::m_parentNode queue-pin Web Inspector state; released when the agent or the inspected document goes away
+RemoveChildAction::m_node queue-pin Web Inspector state; released when the agent or the inspected document goes away
+RemoveChildAction::m_anchorNode queue-pin Web Inspector state; released when the agent or the inspected document goes away
+RemoveNodeCommand::m_node queue-pin editing command or undo step; released when the command finishes or leaves the undo stack
+RemoveNodeCommand::m_parent queue-pin editing command or undo step; released when the command finishes or leaves the undo stack
+RemoveNodeCommand::m_refChild queue-pin editing command or undo step; released when the command finishes or leaves the undo stack
+RemoveNodePreservingChildrenCommand::m_node queue-pin editing command or undo step; released when the command finishes or leaves the undo stack
+RenderScrollbar::m_ownerElement queue-pin a renderer's scrollbar; released when the render tree is torn down (removal of the element, or frame detach)
+ReplaceChildNodeAction::m_parentNode queue-pin Web Inspector state; released when the agent or the inspected document goes away
+ReplaceChildNodeAction::m_newNode queue-pin Web Inspector state; released when the agent or the inspected document goes away
+ReplaceChildNodeAction::m_oldNode queue-pin Web Inspector state; released when the agent or the inspected document goes away
+ReplaceNodeWithSpanCommand::m_elementToReplace queue-pin editing command or undo step; released when the command finishes or leaves the undo stack
+ReplaceNodeWithSpanCommand::m_spanElement queue-pin editing command or undo step; released when the command finishes or leaves the undo stack
+ReplaceRangeWithTextCommand::m_textFragment queue-pin editing command or undo step; released when the command finishes or leaves the undo stack
+ReplaceSelectionCommand::m_documentFragment queue-pin editing command or undo step; released when the command finishes or leaves the undo stack
+ReplaceWholeTextAction::m_textNode queue-pin Web Inspector state; released when the agent or the inspected document goes away
+ReplacementFragment::m_fragment queue-pin editing command or undo step; released when the command finishes or leaves the undo stack
+RevalidateStyleAttributeTask::m_elements queue-pin Web Inspector state; released when the agent or the inspected document goes away
+ScheduledURLNavigation::m_initiatingDocument queue-pin transient (stack, task or rendering-update scoped); found through a spurious ownership chain or released by a definite event
+SetAttributeAction::m_element queue-pin Web Inspector state; released when the agent or the inspected document goes away
+SetNodeAttributeCommand::m_element queue-pin editing command or undo step; released when the command finishes or leaves the undo stack
+SetNodeValueAction::m_node queue-pin Web Inspector state; released when the agent or the inspected document goes away
+SetOuterHTMLAction::m_node queue-pin Web Inspector state; released when the agent or the inspected document goes away
+SetOuterHTMLAction::m_nextSibling queue-pin Web Inspector state; released when the agent or the inspected document goes away
+SetOuterHTMLAction::m_newNode queue-pin Web Inspector state; released when the agent or the inspected document goes away
+SimplifyMarkupCommand::m_firstNode queue-pin editing command or undo step; released when the command finishes or leaves the undo stack
+SimplifyMarkupCommand::m_nodeAfterLast queue-pin editing command or undo step; released when the command finishes or leaves the undo stack
+SpellCheckRequest::m_rootEditableElement queue-pin transient (stack, task or rendering-update scoped); found through a spurious ownership chain or released by a definite event
+SpellingCorrectionCommand::m_correctionFragment queue-pin editing command or undo step; released when the command finishes or leaves the undo stack
+SplitElementCommand::m_element1 queue-pin editing command or undo step; released when the command finishes or leaves the undo stack
+SplitElementCommand::m_element2 queue-pin editing command or undo step; released when the command finishes or leaves the undo stack
+SplitElementCommand::m_atChild queue-pin editing command or undo step; released when the command finishes or leaves the undo stack
+SplitTextNodeCommand::m_text1 queue-pin editing command or undo step; released when the command finishes or leaves the undo stack
+SplitTextNodeCommand::m_text2 queue-pin editing command or undo step; released when the command finishes or leaves the undo stack
+SplitTextNodeContainingElementCommand::m_text queue-pin editing command or undo step; released when the command finishes or leaves the undo stack
+TextAutoSizingValue::m_autoSizedNodes queue-pin transient (stack, task or rendering-update scoped); found through a spurious ownership chain or released by a definite event
+TextIterator::m_currentNode queue-pin transient (stack, task or rendering-update scoped); found through a spurious ownership chain or released by a definite event
+TextIterator::m_startContainer queue-pin transient (stack, task or rendering-update scoped); found through a spurious ownership chain or released by a definite event
+TextIterator::m_endContainer queue-pin transient (stack, task or rendering-update scoped); found through a spurious ownership chain or released by a definite event
+TextIterator::m_pastEndNode queue-pin transient (stack, task or rendering-update scoped); found through a spurious ownership chain or released by a definite event
+TextIterator::m_positionNode queue-pin transient (stack, task or rendering-update scoped); found through a spurious ownership chain or released by a definite event
+TextIterator::m_positionOffsetBaseNode queue-pin transient (stack, task or rendering-update scoped); found through a spurious ownership chain or released by a definite event
+TextIterator::m_nodeForAdditionalNewline queue-pin transient (stack, task or rendering-update scoped); found through a spurious ownership chain or released by a definite event
+TextIterator::m_lastTextNode queue-pin transient (stack, task or rendering-update scoped); found through a spurious ownership chain or released by a definite event
+Update::m_document queue-pin transient (stack, task or rendering-update scoped); found through a spurious ownership chain or released by a definite event
+Update::m_roots queue-pin transient (stack, task or rendering-update scoped); found through a spurious ownership chain or released by a definite event
+Update::m_rebuildRoots queue-pin transient (stack, task or rendering-update scoped); found through a spurious ownership chain or released by a definite event
+Update::m_elements queue-pin transient (stack, task or rendering-update scoped); found through a spurious ownership chain or released by a definite event
+Update::m_texts queue-pin transient (stack, task or rendering-update scoped); found through a spurious ownership chain or released by a definite event
+WindowEventLoop::m_signalSlotList queue-pin released by delivery, the end of a microtask or task, or stop() (phase3-spec §8.1)
+WrapContentsInDummySpanCommand::m_element queue-pin editing command or undo step; released when the command finishes or leaves the undo stack
+WrapContentsInDummySpanCommand::m_dummySpan queue-pin editing command or undo step; released when the command finishes or leaves the undo stack
+XMLDocumentParser::m_leafTextNode queue-pin parser state; released when parsing finishes or the parser detaches
+XMLErrors::m_document queue-pin parser state; released when parsing finishes or the parser detaches

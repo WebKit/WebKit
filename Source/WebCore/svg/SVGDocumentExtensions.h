@@ -21,11 +21,12 @@
 #pragma once
 
 #include "StyleURL.h"
+#include <WebCore/GCOwnedRef.h>
 #include <wtf/CheckedPtr.h>
 #include <wtf/Forward.h>
 #include <wtf/HashMap.h>
 #include <wtf/HashSet.h>
-#include <wtf/OrderedHashSet.h>
+#include <wtf/ListHashSet.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/URLHash.h>
 #include <wtf/WeakHashSet.h>
@@ -117,12 +118,13 @@ public:
     std::optional<RefPtr<SVGDocument>> externalResourceDocument(const Style::URL&) const;
 
 private:
-    WeakRef<Document, WeakPtrImplWithEventTargetData> m_document;
+    GCOwnedRef<Document> m_document; // The owner.
     WeakHashSet<SVGSVGElement, WeakPtrImplWithEventTargetData> m_timeContainers; // For SVG 1.2 support this will need to be made more general.
     WeakListHashSet<SVGFontFaceElement, WeakPtrImplWithEventTargetData> m_svgFontFaceElements;
     const UniqueRef<SVGResourcesCache> m_resourcesCache;
 
-    OrderedHashSet<Ref<SVGElement>> m_rebuildElements;
+    // Elements of the document: weak (a pin here would keep the document alive, phase3-spec §8.2).
+    WeakListHashSet<SVGElement, WeakPtrImplWithEventTargetData> m_rebuildElements;
     bool m_areAnimationsPaused { false };
 
     HashMap<SVGExternalResourceKey, Ref<IsolatedSVGDocumentContext>> m_externalSVGDocuments;

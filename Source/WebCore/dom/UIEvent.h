@@ -35,7 +35,7 @@ namespace WebCore {
 typedef WindowProxy AbstractView;
 
 class UIEvent : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(UIEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(UIEvent);
 public:
     static Ref<UIEvent> create(const AtomString& type, CanBubble canBubble, IsCancelable isCancelable, IsComposed isComposed, RefPtr<WindowProxy>&& view, int detail)
     {
@@ -54,6 +54,8 @@ public:
     WEBCORE_EXPORT void initUIEvent(const AtomString& type, bool canBubble, bool cancelable, RefPtr<WindowProxy>&&, int detail);
 
     WindowProxy* view() const LIFETIME_BOUND { return m_view.get(); }
+
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
     int detail() const { return m_detail; }
     EventTimingInteractionID interactionID() const { return m_interactionID; }
     void setInteractionID(EventTimingInteractionID interactionID) { m_interactionID = interactionID; }
@@ -80,10 +82,18 @@ protected:
 private:
     bool isUIEvent() const final { return true; }
 
-    RefPtr<WindowProxy> m_view;
+    // GCMember for the deferred deref at sweep (spec §3.9); not traced (spec §7 P12).
+    GCMember<WindowProxy> m_view;
     int m_detail;
     EventTimingInteractionID m_interactionID;
 };
+
+template<typename Visitor>
+void UIEvent::visitGCMembers(Visitor& visitor) const
+{
+    Event::visitGCMembers(visitor);
+    m_view.visit(visitor, *this);
+}
 
 } // namespace WebCore
 

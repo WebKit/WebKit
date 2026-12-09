@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html>
+<body>
+<!-- Elements whose owned helpers others reach through weak pointers: rendering contexts (active DOM objects), the
+     media controls host (media session observer), image loaders (image clients; the images animate). -->
+<video controls src="../../../../media/content/test.mp4"></video>
+<video poster="../../../images/resources/animated-10color.gif"></video>
+<img id="image" src="../../../images/resources/animated-10color.gif">
+<input type="image" src="../../../images/resources/animated-10color.gif">
+<object data="../../../images/resources/animated-10color.gif" type="image/gif"></object>
+<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><image href="../../../images/resources/animated-10color.gif" width="10" height="10"/></svg>
+<script>
+for (var type of ["2d", "webgl", "webgl2", "bitmaprenderer"]) {
+    var canvas = document.body.appendChild(document.createElement("canvas"));
+    var context = canvas.getContext(type);
+    canvas.context = context;
+    context.doc = document;
+}
+var image = document.getElementById("image");
+image.decode().then(() => { }, () => { });
+var dataTransfer = new DataTransfer();
+dataTransfer.items.add("frame", "text/plain");
+var item = dataTransfer.items[0];
+item.doc = document;
+</script>
+</body>
+</html>

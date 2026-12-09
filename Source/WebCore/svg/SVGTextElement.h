@@ -25,10 +25,9 @@
 namespace WebCore {
 
 class SVGTextElement final : public SVGTextPositioningElement {
-    WTF_MAKE_TZONE_ALLOCATED(SVGTextElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGTextElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGTextElement);
 public:
-    static Ref<SVGTextElement> create(const QualifiedName&, Document&);
+    static SVGTextElement& create(const QualifiedName&, Document&);
 
 private:
     SVGTextElement(const QualifiedName&, Document&);

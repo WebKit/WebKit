@@ -133,7 +133,7 @@ Ref<AXIsolatedTree> AXIsolatedTree::createEmpty(AXObjectCache& axObjectCache)
     auto tree = adoptRef(*new AXIsolatedTree(axObjectCache));
     axObjectCache.initializeIsolatedTreeGeometry();
 
-    if (RefPtr axRoot = axObjectCache.document() ? axObjectCache.getOrCreate(protect(protect(axObjectCache.document())->view())) : nullptr) {
+    if (RefPtr axRoot = axObjectCache.document() ? axObjectCache.getOrCreate(protect(keepAlive(axObjectCache.document())->view())) : nullptr) {
         tree->updatingSubtree(axRoot.get());
         tree->createEmptyContent(*axRoot);
     }
@@ -202,7 +202,7 @@ RefPtr<AXIsolatedTree> AXIsolatedTree::create(AXObjectCache& axObjectCache)
         tree->m_replacingTree = existingTree;
     axObjectCache.initializeIsolatedTreeGeometry();
 
-    RefPtr document = axObjectCache.document();
+    GCKeepAlivePtr document = axObjectCache.document();
     if (!document)
         return nullptr;
 
@@ -1350,7 +1350,7 @@ void AXIsolatedTree::updateFrameGeometryAndScrollPositionIfNeeded(AXObjectCache&
 {
     if (std::optional geometry = cache.getAndUpdateFrameGeometry()) {
         IntPoint viewOriginScrollPosition;
-        if (CheckedPtr view = protect(cache.document())->view())
+        if (CheckedPtr view = cache.document()->view())
             viewOriginScrollPosition = IntPoint(view->documentScrollPositionRelativeToViewOrigin());
         setFrameGeometry(AXFrameGeometry { *geometry }, viewOriginScrollPosition);
     }
@@ -1397,7 +1397,7 @@ void AXIsolatedTree::updateRootScreenRelativePosition()
     AX_ASSERT(isMainThread());
 
     CheckedPtr cache = m_axObjectCache;
-    if (RefPtr axRoot = cache && cache->document() ? dynamicDowncast<AccessibilityScrollView>(cache->getOrCreate(protect(protect(cache->document())->view()))) : nullptr) {
+    if (RefPtr axRoot = cache && cache->document() ? dynamicDowncast<AccessibilityScrollView>(cache->getOrCreate(protect(keepAlive(cache->document())->view()))) : nullptr) {
         queueNodeUpdate(axRoot->objectID(), { AXProperty::ScreenRelativePosition });
 
 #if ENABLE(ACCESSIBILITY_LOCAL_FRAME)

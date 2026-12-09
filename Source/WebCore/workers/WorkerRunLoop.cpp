@@ -32,6 +32,7 @@
 #include "config.h"
 #include "WorkerRunLoop.h"
 
+#include "GCAllocation.h"
 #include "JSDOMExceptionHandling.h"
 #include "JSDOMGlobalObject.h"
 #include "Logging.h"
@@ -375,6 +376,12 @@ WorkerDedicatedRunLoop::RunInModeResult WorkerDedicatedRunLoop::runInMode(Worker
         }
     }
 #endif
+
+    // Work deferred by GC destructors (GC DOM, spec §3.9) is also posted to the thread's RunLoop, which a
+    // worker services only when a CF timer is due. Drain it here, after the task or the timers (the
+    // incremental sweeper among them) that may have queued it. This is a thread-local flag check when
+    // there is nothing to do.
+    drainDeferredGCWork();
 
     return runInModeResult;
 }

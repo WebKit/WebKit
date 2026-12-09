@@ -37,8 +37,6 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(MouseRelatedEvent);
-
 // FIXME: Remove this variant.
 MouseRelatedEvent::MouseRelatedEvent()
     : UIEventWithKeyState(EventInterfaceType::Invalid)
@@ -226,7 +224,7 @@ void MouseRelatedEvent::computeRelativePosition()
     m_offsetLocation = m_pageLocation;
 
     // Must have an updated render tree for this math to work correctly.
-    protect(targetNode->document())->updateLayoutIgnorePendingStylesheets();
+    targetNode->document().updateLayoutIgnorePendingStylesheets();
 
     // Adjust offsetLocation to be relative to the target's padding box.
     auto [renderer, adjustedNode] = findTargetRendererAndAdjustedNode(targetNode);

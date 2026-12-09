@@ -89,6 +89,23 @@ public:
 
     ScriptExecutionContext* scriptExecutionContext() const;
 
+    // GC DOM: the exposed Structure of each GC type that has one in this realm, indexed by GCTypeInfo::index
+    // (JSDOMGCWrapper.cpp), so that exposing an object does not look up structures(). Every entry is also in
+    // structures(), which keeps it alive, so this is not visited. Mutator only.
+    JSC::Structure* exposedGCStructure(unsigned gcTypeIndex) const
+    {
+        if (gcTypeIndex - 1 < m_exposedGCStructures.size()) [[likely]] // An unassigned index (0) wraps around.
+            return m_exposedGCStructures[gcTypeIndex - 1];
+        return nullptr;
+    }
+    void setExposedGCStructure(unsigned gcTypeIndex, JSC::Structure& structure)
+    {
+        ASSERT(gcTypeIndex);
+        while (m_exposedGCStructures.size() < gcTypeIndex)
+            m_exposedGCStructures.append(nullptr);
+        m_exposedGCStructures[gcTypeIndex - 1] = &structure;
+    }
+
     static String codeForEval(JSC::JSGlobalObject*, JSC::JSValue);
     static bool canCompileStrings(JSC::JSGlobalObject*, JSC::CompilationType, String, const JSC::ArgList&);
     static JSC::Structure* trustedScriptStructure(JSC::JSGlobalObject*);
@@ -155,6 +172,7 @@ protected:
 
     JSDOMStructureMap m_structures WTF_GUARDED_BY_LOCK(m_gcLock);
     DOMGuardedObjectSet m_guardedObjects WTF_GUARDED_BY_LOCK(m_gcLock);
+    Vector<JSC::Structure*> m_exposedGCStructures;
     const UniqueRef<DOMConstructors> m_constructors;
 
     const Ref<DOMWrapperWorld> m_world;

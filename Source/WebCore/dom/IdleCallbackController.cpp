@@ -67,7 +67,7 @@ unsigned IdleCallbackController::queueIdleCallback(Ref<IdleRequestCallback>&& ca
         });
     }
 
-    if (RefPtr document = m_document.get())
+    if (GCKeepAlivePtr document = m_document.get())
         protect(document->windowEventLoop())->scheduleIdlePeriod();
 
     return handle;
@@ -105,7 +105,7 @@ bool IdleCallbackController::invokeIdleCallbacks()
     if (!m_runnableRequestCount)
         return false;
 
-    RefPtr document = m_document.get();
+    GCKeepAlivePtr document = m_document.get();
     if (!document || !document->frame())
         return false;
 

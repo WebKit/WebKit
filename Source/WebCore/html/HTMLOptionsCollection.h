@@ -43,7 +43,7 @@ struct CollectionClassTraits<HTMLOptionsCollection> {
 namespace WebCore {
 
 class HTMLOptionsCollection final : public CachedHTMLCollection<HTMLOptionsCollection> {
-    WTF_MAKE_TZONE_ALLOCATED_EXPORT(HTMLOptionsCollection, WEBCORE_EXPORT);
+    WEBCORE_MAKE_GC_ALLOCATED(HTMLOptionsCollection);
 public:
     using Base = CachedHTMLCollection<HTMLOptionsCollection>;
 

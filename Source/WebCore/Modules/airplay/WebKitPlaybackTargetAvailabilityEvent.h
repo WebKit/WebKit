@@ -32,7 +32,7 @@
 namespace WebCore {
 
 class WebKitPlaybackTargetAvailabilityEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(WebKitPlaybackTargetAvailabilityEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(WebKitPlaybackTargetAvailabilityEvent);
 public:
 
     static Ref<WebKitPlaybackTargetAvailabilityEvent> create(const AtomString& eventType, bool available)

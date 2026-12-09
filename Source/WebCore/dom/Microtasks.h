@@ -67,12 +67,17 @@ public:
 
     bool isPerformingCheckpoint() const { return m_performingMicrotaskCheckpoint; }
 
+    // RejectedPromiseTracker::promiseRejected(): a context of this event loop has rejected promises to notify about.
+    // Until then a checkpoint skips step 4, which visits every context associated with the event loop.
+    void didQueueRejectedPromiseNotification() { m_hasRejectedPromisesToNotify = true; }
+
 private:
     WEBCORE_EXPORT MicrotaskQueue(JSC::VM&, EventLoop&);
 
     void scheduleToRunIfNeeded() override;
 
     bool m_performingMicrotaskCheckpoint { false };
+    bool m_hasRejectedPromisesToNotify { false };
     WeakPtr<EventLoop> m_eventLoop;
 
     EventLoop::TaskVector m_checkpointTasks;

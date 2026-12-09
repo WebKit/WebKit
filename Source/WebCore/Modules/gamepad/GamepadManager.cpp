@@ -188,7 +188,7 @@ void GamepadManager::makeGamepadVisible(PlatformGamepad& platformGamepad, WeakHa
         NavigatorGamepad& navigator = navigatorGamepadFromDOMWindow(*window);
 
         Ref gamepad = navigator.gamepadFromPlatformGamepad(platformGamepad);
-        RefPtr document = navigator.navigator().document();
+        GCKeepAlivePtr document = navigator.navigator().document();
 
         LOG_WITH_STREAM(Gamepad, stream << "("_s << (unsigned)getpid() << ") GamepadManager::makeGamepadVisible - Dispatching gamepadconnected event for gamepad '"_s << platformGamepad.id() << "'"_s);
         UserGestureIndicator gestureIndicator(IsProcessingUserGesture::Yes, document.get());

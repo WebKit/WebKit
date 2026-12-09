@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script src="../../../resources/js-test.js"></script>
+<script>
+description("GC-allocated DOM objects: a C++ Ref is a pin, which keeps the cell and its expandos alive.");
+
+if (!window.internals)
+    testFailed("This test requires internals.");
+
+function pinnedTestObjectCount() {
+    return internals.gcDOMPinnedObjects().filter((entry) => entry.startsWith("GCTestObject ")).length;
+}
+
+var basePins = pinnedTestObjectCount();
+var weak;
+var liveBefore;
+(function() {
+    var object = internals.createGCTestObject("pinned");
+    object.expando = "kept by the pin";
+    internals.pinGCTestObject(object);
+    weak = new WeakRef(object);
+})();
+
+shouldBe("pinnedTestObjectCount()", "basePins + 1");
+shouldBeTrue("internals.gcDOMPinnedObjects().includes('GCTestObject 1')");
+
+jsTestIsAsync = true;
+setTimeout(() => {
+    gc();
+    gc();
+    shouldBeEqualToString("weak.deref().name", "pinned");
+    shouldBeEqualToString("weak.deref().expando", "kept by the pin");
+    internals.unpinGCTestObjects();
+    shouldBe("pinnedTestObjectCount()", "basePins");
+
+    // Unpinned and unreferenced objects are collected.
+    liveBefore = internals.gcTestObjectLiveCount();
+    (function() {
+        for (var i = 0; i < 200; ++i)
+            internals.createGCTestObject("garbage");
+    })();
+    setTimeout(() => {
+        gc();
+        gc();
+        shouldBeTrue("internals.gcTestObjectLiveCount() < liveBefore + 200");
+        finishJSTest();
+    }, 0);
+}, 0);
+</script>
+</body>
+</html>

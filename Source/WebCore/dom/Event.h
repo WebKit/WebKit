@@ -27,10 +27,10 @@
 #include <WebCore/EventInit.h>
 #include <WebCore/EventInterfaces.h>
 #include <WebCore/EventOptions.h>
-#include <WebCore/ScriptWrappable.h>
-#include <wtf/Lock.h>
+#include <WebCore/GCAllocation.h>
+#include <WebCore/GCMember.h>
+#include <WebCore/GCObject.h>
 #include <wtf/MonotonicTime.h>
-#include <wtf/RefCountedAndCanMakeWeakPtr.h>
 #include <wtf/TypeCasts.h>
 #include <wtf/WeakPtr.h>
 #include <wtf/text/AtomString.h>
@@ -41,6 +41,7 @@ class TextStream;
 
 namespace JSC {
 class JSGlobalObject;
+struct ClassInfo;
 }
 
 namespace WebCore {
@@ -49,9 +50,16 @@ class EventPath;
 class EventTarget;
 class ScriptExecutionContext;
 
-class Event : public ScriptWrappable, public RefCountedAndCanMakeWeakPtr<Event> {
-    WTF_MAKE_TZONE_ALLOCATED(Event);
+// Events are garbage collected (GC DOM): each Event lives in its own JS cell, at cell + 16, and that
+// cell is its main-world JS wrapper. Ref/RefPtr are pins (GCObject). Every Event subclass must use
+// WEBCORE_MAKE_GC_ALLOCATED(Class), keep Event at offset 0 (single inheritance), and hold node,
+// window and event references that JS can reach in GCMember/GCMemberVector, visited from
+// visitGCMembers(). Destructors run at sweep (spec §3.9).
+class Event : public GCObjectAndCanMakeWeakPtr<Event> {
+    WEBCORE_MAKE_GC_ALLOCATED(Event);
 public:
+    using GCRootType = Event;
+
     using IsTrusted = EventIsTrusted;
     using CanBubble = EventCanBubble;
     using IsCancelable = EventIsCancelable;
@@ -79,11 +87,14 @@ public:
 
     enum EventInterfaceType interfaceType() const { return static_cast<enum EventInterfaceType>(m_eventInterface); }
 
+    // GC DOM: the target setters take raw pointers. m_target and m_currentTarget are GCMembers, which keep a GC
+    // target alive from the store on (and ref a refcounted one), so a caller needs no pin.
     EventTarget* target() const LIFETIME_BOUND { return m_target.get(); }
-    void setTarget(RefPtr<EventTarget>&&);
+    void setTarget(EventTarget*);
+    void setTarget(Ref<EventTarget>&&); // For `Ref { *this }`, which does not convert to a pointer.
 
     EventTarget* currentTarget() const LIFETIME_BOUND { return m_currentTarget.get(); }
-    void setCurrentTarget(RefPtr<EventTarget>&&, std::optional<bool> isInShadowTree = std::nullopt);
+    void setCurrentTarget(EventTarget*, std::optional<bool> isInShadowTree = std::nullopt);
     bool currentTargetIsInShadowTree() const { return m_currentTargetIsInShadowTree; }
 
     unsigned short eventPhase() const { return m_eventPhase; }
@@ -142,7 +153,7 @@ public:
     bool isBeingDispatched() const { return eventPhase(); }
 
     virtual EventTarget* relatedTarget() const { return nullptr; }
-    virtual void setRelatedTarget(RefPtr<EventTarget>&&) { }
+    virtual void setRelatedTarget(EventTarget*) { }
 
     virtual String debugDescription() const;
 
@@ -151,7 +162,10 @@ public:
 
     bool isTrustedForBindings() const { return m_isTrusted || m_isTrustedForBindingsOnly; }
 
-    template<typename Visitor> void visitInGCThread(Visitor&);
+    // The GC trace function (non-virtual, selected through the cell's subspace). It runs on GC threads and
+    // may run while the constructor still runs, so it reads only zero-valid fields. Subclasses with
+    // traced members define their own, which calls Base::visitGCMembers() first.
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
 
 protected:
     explicit Event(enum EventInterfaceType, IsTrusted = IsTrusted::No);
@@ -192,17 +206,31 @@ private:
 
     unsigned m_eventInterface : 7 { 0 };
 
-    Lock m_targetLock;
-
     AtomString m_type;
 
-    RefPtr<EventTarget> m_currentTarget;
-    SingleThreadWeakPtr<const EventPath> m_eventPath;
-    RefPtr<EventTarget> m_target;
+    GCMember<EventTarget> m_currentTarget;
+    // EventPath is a stack-only object (it roots its nodes through the conservative scan, EventPath.h), so it can be
+    // neither CheckedPtr'd nor WeakPtr'd. Every setEventPath() is paired with resetAfterDispatch() in the frame that
+    // owns the path, so this is null whenever the path is not alive.
+    SUPPRESS_UNCOUNTED_MEMBER const EventPath* m_eventPath { nullptr };
+    GCMember<EventTarget> m_target;
     MonotonicTime m_createTime;
 
-    RefPtr<Event> m_underlyingEvent;
+    GCMember<Event> m_underlyingEvent;
 };
+
+// Debug and ASan builds (security assertions) have a larger WeakPtr.
+#if !ASSERT_ENABLED && ASSERT_WITH_SECURITY_IMPLICATION_DISABLED
+static_assert(sizeof(Event) <= 80, "Event should stay small: its cell is 16 + sizeof(Event), rounded up to 16");
+#endif
+
+template<typename Visitor>
+void Event::visitGCMembers(Visitor& visitor) const
+{
+    m_target.visit(visitor, *this);
+    m_currentTarget.visit(visitor, *this);
+    m_underlyingEvent.visit(visitor, *this);
+}
 
 inline void Event::preventDefault()
 {
@@ -231,6 +259,19 @@ inline void Event::setCancelBubble(bool cancel)
 }
 
 WEBCORE_EXPORT WTF::TextStream& operator<<(WTF::TextStream&, const Event&);
+
+// Allocates the events created while it is active in the given global object's VM, rather than in the
+// current thread's default DOM VM (spec §2.3, D9). The create() functions that take a JSGlobalObject
+// use it: paint worklets run on the main thread in a VM of their own.
+class EventAllocationScope : public GCDOMVMScope {
+public:
+    WEBCORE_EXPORT explicit EventAllocationScope(JSC::JSGlobalObject&);
+};
+
+#if ASSERT_ENABLED
+// The JS class that an event of this interface type is exposed as (generated by make_event_factory.pl).
+WEBCORE_EXPORT const JSC::ClassInfo* expectedJSClassInfoForEventInterface(EventInterfaceType);
+#endif
 
 } // namespace WebCore
 

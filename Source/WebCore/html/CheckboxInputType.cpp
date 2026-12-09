@@ -89,17 +89,17 @@ void CheckboxInputType::createShadowSubtree()
     ASSERT(element());
     Ref element = *this->element();
     ASSERT(element->userAgentShadowRoot());
-    Ref shadowRoot = *element->userAgentShadowRoot();
+    GCKeepAliveRef shadowRoot = *element->userAgentShadowRoot();
     ScriptDisallowedScope::EventAllowedScope eventAllowedScope { shadowRoot };
 
-    Ref document = element->document();
-    Ref track = HTMLDivElement::create(document);
+    GCKeepAliveRef document = element->document();
+    GCKeepAliveRef track = HTMLDivElement::create(document);
     {
         ScriptDisallowedScope::EventAllowedScope eventAllowedScopeBeforeAppend { track };
         track->setUserAgentPart(UserAgentParts::sliderTrack());
     }
     shadowRoot->appendChild(ContainerNode::ChildChange::Source::Parser, track);
-    Ref thumb = HTMLDivElement::create(document);
+    GCKeepAliveRef thumb = HTMLDivElement::create(document);
     {
         ScriptDisallowedScope::EventAllowedScope eventAllowedScopeBeforeAppend { thumb };
         thumb->setUserAgentPart(UserAgentParts::sliderThumb());
@@ -149,7 +149,7 @@ void CheckboxInputType::handleTouchEvent(TouchEvent& event)
 void CheckboxInputType::willDispatchClick(InputElementClickState& state)
 {
     ASSERT(element());
-    Ref element = *this->element();
+    GCKeepAliveRef element = *this->element();
 
     // An event handler can use preventDefault or "return false" to reverse the checking we do here.
     // The InputElementClickState object contains what we need to undo what we did here in didDispatchClick.
@@ -176,9 +176,9 @@ void CheckboxInputType::didDispatchClick(Event& event, const InputElementClickSt
     bool didSkipSwitchToggle = m_switch && protect(m_switch)->takeDidSkipSwitchToggle();
     if (event.defaultPrevented() || event.defaultHandled()) {
         ASSERT(element());
-        Ref element = *this->element();
-        element->setIndeterminate(state.indeterminate);
-        element->setChecked(state.checked);
+        auto& element = *this->element();
+        element.setIndeterminate(state.indeterminate);
+        element.setChecked(state.checked);
     } else if (!didSkipSwitchToggle)
         fireInputAndChangeEvents();
 

@@ -32,10 +32,9 @@ namespace WebCore {
 class SVGLegacyAnimatedProperty;
 
 class SVGAnimateElement final : public SVGAnimateElementBase {
-    WTF_MAKE_TZONE_ALLOCATED(SVGAnimateElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGAnimateElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGAnimateElement);
 public:
-    NODELETE static Ref<SVGAnimateElement> create(const QualifiedName&, Document&);
+    NODELETE static SVGAnimateElement& create(const QualifiedName&, Document&);
 
 private:
     SVGAnimateElement(const QualifiedName&, Document&);

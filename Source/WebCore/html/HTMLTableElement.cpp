@@ -38,6 +38,7 @@
 #include "HTMLTableRowsCollection.h"
 #include "HTMLTableSectionElement.h"
 #include "ImmutableStyleProperties.h"
+#include "JSHTMLTableElement.h"
 #include "MutableStyleProperties.h"
 #include "NodeName.h"
 #include "NodeRareData.h"
@@ -49,7 +50,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLTableElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLTableElement);
 
 using namespace HTMLNames;
 
@@ -61,14 +62,14 @@ HTMLTableElement::HTMLTableElement(const QualifiedName& tagName, Document& docum
 
 HTMLTableElement::~HTMLTableElement() = default;
 
-Ref<HTMLTableElement> HTMLTableElement::create(Document& document)
+HTMLTableElement& HTMLTableElement::create(Document& document)
 {
-    return adoptRef(*new HTMLTableElement(tableTag, document));
+    return *new HTMLTableElement(tableTag, document);
 }
 
-Ref<HTMLTableElement> HTMLTableElement::create(const QualifiedName& tagName, Document& document)
+HTMLTableElement& HTMLTableElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new HTMLTableElement(tagName, document));
+    return *new HTMLTableElement(tagName, document);
 }
 
 RefPtr<HTMLTableCaptionElement> HTMLTableElement::caption() const
@@ -130,13 +131,13 @@ ExceptionOr<void> HTMLTableElement::setTFoot(RefPtr<HTMLTableSectionElement>&& n
     return appendChild(*newFoot);
 }
 
-Ref<HTMLTableSectionElement> HTMLTableElement::createTHead()
+HTMLTableSectionElement& HTMLTableElement::createTHead()
 {
     if (RefPtr existingHead = tHead())
-        return existingHead.releaseNonNull();
-    Ref head = HTMLTableSectionElement::create(theadTag, protect(document()));
+        return unpinned(existingHead.releaseNonNull());
+    Ref head = HTMLTableSectionElement::create(theadTag, document());
     setTHead(head.copyRef());
-    return head;
+    return unpinned(WTF::move(head));
 }
 
 void HTMLTableElement::deleteTHead()
@@ -145,13 +146,13 @@ void HTMLTableElement::deleteTHead()
         removeChild(*head);
 }
 
-Ref<HTMLTableSectionElement> HTMLTableElement::createTFoot()
+HTMLTableSectionElement& HTMLTableElement::createTFoot()
 {
     if (RefPtr existingFoot = tFoot())
-        return existingFoot.releaseNonNull();
-    Ref foot = HTMLTableSectionElement::create(tfootTag, protect(document()));
+        return unpinned(existingFoot.releaseNonNull());
+    Ref foot = HTMLTableSectionElement::create(tfootTag, document());
     setTFoot(foot.copyRef());
-    return foot;
+    return unpinned(WTF::move(foot));
 }
 
 void HTMLTableElement::deleteTFoot()
@@ -160,21 +161,21 @@ void HTMLTableElement::deleteTFoot()
         removeChild(*foot);
 }
 
-Ref<HTMLTableSectionElement> HTMLTableElement::createTBody()
+HTMLTableSectionElement& HTMLTableElement::createTBody()
 {
-    Ref body = HTMLTableSectionElement::create(tbodyTag, protect(document()));
+    Ref body = HTMLTableSectionElement::create(tbodyTag, document());
     RefPtr referenceElement = lastBody() ? lastBody()->nextSibling() : nullptr;
     insertBefore(body, WTF::move(referenceElement));
-    return body;
+    return unpinned(WTF::move(body));
 }
 
-Ref<HTMLTableCaptionElement> HTMLTableElement::createCaption()
+HTMLTableCaptionElement& HTMLTableElement::createCaption()
 {
     if (RefPtr existingCaption = caption())
-        return existingCaption.releaseNonNull();
-    Ref caption = HTMLTableCaptionElement::create(captionTag, protect(document()));
+        return unpinned(existingCaption.releaseNonNull());
+    Ref caption = HTMLTableCaptionElement::create(captionTag, document());
     setCaption(caption.copyRef());
-    return caption;
+    return unpinned(WTF::move(caption));
 }
 
 void HTMLTableElement::deleteCaption()
@@ -197,9 +198,9 @@ ExceptionOr<Ref<HTMLTableRowElement>> HTMLTableElement::insertRow(int index)
     if (index < -1)
         return Exception { ExceptionCode::IndexSizeError };
 
-    Ref<HTMLTableElement> protectedThis(*this);
+    GCKeepAliveRef<HTMLTableElement> protectedThis(*this);
 
-    RefPtr<HTMLTableRowElement> lastRow;
+    GCKeepAlivePtr<HTMLTableRowElement> lastRow;
     RefPtr<HTMLTableRowElement> row;
     if (index == -1)
         lastRow = HTMLTableRowsCollection::lastRow(*this);
@@ -211,18 +212,18 @@ ExceptionOr<Ref<HTMLTableRowElement>> HTMLTableElement::insertRow(int index)
                     return Exception { ExceptionCode::IndexSizeError };
                 break;
             }
-            lastRow = row;
+            lastRow = row.get();
         }
     }
 
-    RefPtr<ContainerNode> parent;
-    Ref document = this->document();
+    GCKeepAlivePtr<ContainerNode> parent;
+    GCKeepAliveRef document = this->document();
     if (lastRow)
         parent = row ? row->parentNode() : lastRow->parentNode();
     else {
         parent = lastBody();
         if (!parent) {
-            Ref newBody = HTMLTableSectionElement::create(tbodyTag, document);
+            GCKeepAliveRef newBody = HTMLTableSectionElement::create(tbodyTag, document);
             Ref newRow = HTMLTableRowElement::create(document);
             newBody->appendChild(newRow);
             // FIXME: Why ignore the exception if the first appendChild failed?
@@ -242,14 +243,14 @@ ExceptionOr<Ref<HTMLTableRowElement>> HTMLTableElement::insertRow(int index)
 
 ExceptionOr<void> HTMLTableElement::deleteRow(int index)
 {
-    RefPtr<HTMLTableRowElement> row;
+    HTMLTableRowElement* row = nullptr;
     if (index == -1) {
         row = HTMLTableRowsCollection::lastRow(*this);
         if (!row)
             return { };
     } else {
         for (int i = 0; i <= index; ++i) {
-            row = HTMLTableRowsCollection::rowAfter(*this, row.get());
+            row = HTMLTableRowsCollection::rowAfter(*this, row);
             if (!row)
                 break;
         }
@@ -331,7 +332,7 @@ void HTMLTableElement::collectPresentationalHintsForAttribute(const QualifiedNam
         break;
     case AttributeNames::backgroundAttr:
         if (auto url = value.string().trim(isASCIIWhitespace); !url.isEmpty())
-            style.setProperty(CSSProperty(CSSPropertyID::BackgroundImage, CSSImageValue::create(protect(document())->encodingParseURL(url))));
+            style.setProperty(CSSProperty(CSSPropertyID::BackgroundImage, CSSImageValue::create(keepAlive(document())->encodingParseURL(url))));
         break;
     case AttributeNames::valignAttr:
         if (!value.isEmpty())
@@ -640,7 +641,7 @@ void HTMLTableElement::addSubresourceAttributeURLs(OrderedHashSet<URL>& urls) co
 {
     HTMLElement::addSubresourceAttributeURLs(urls);
 
-    addSubresourceURL(urls, protect(document())->encodingParseURL(attributeWithoutSynchronization(backgroundAttr)));
+    addSubresourceURL(urls, keepAlive(document())->encodingParseURL(attributeWithoutSynchronization(backgroundAttr)));
 }
 
 }

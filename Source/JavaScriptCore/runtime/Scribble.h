@@ -29,6 +29,10 @@
 #include <JavaScriptCore/JSCell.h>
 #include <JavaScriptCore/Options.h>
 
+#if ASAN_ENABLED
+#include <sanitizer/asan_interface.h>
+#endif
+
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 
 namespace JSC {
@@ -48,6 +52,11 @@ inline bool isScribbledValue(JSValue value)
 inline void scribble(void* base, size_t size)
 {
     for (size_t i = size / sizeof(EncodedJSValue); i--;) {
+#if ASAN_ENABLED
+        // Clients may poison the bodies of dead cells (WebCore's GC DOM objects); ASan watches those words.
+        if (__asan_address_is_poisoned(static_cast<EncodedJSValue*>(base) + i))
+            continue;
+#endif
         // Use a 16-byte aligned value to ensure that it passes the cell check.
         static_cast<EncodedJSValue*>(base)[i] = JSValue::encode(std::bit_cast<JSCell*>(SCRIBBLE_WORD));
     }

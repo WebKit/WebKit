@@ -72,6 +72,13 @@ DataTransferItem::DataTransferItem(WeakPtr<DataTransferItemList>&& list, const S
 
 DataTransferItem::~DataTransferItem() = default;
 
+bool DataTransferItem::isInDisabledMode() const
+{
+    // The list's DataTransfer is GC allocated: the GC can find it dead (and clear the list's
+    // WeakRef) before the sweep destroys it and the list, which clears m_list.
+    return !m_list || !m_list->dataTransferIfAlive();
+}
+
 void DataTransferItem::clearListAndPutIntoDisabledMode()
 {
     m_list.clear();
@@ -104,10 +111,10 @@ String DataTransferItem::type() const
 
 void DataTransferItem::getAsString(Document& document, RefPtr<StringCallback>&& callback) const
 {
-    if (!callback || !m_list || m_file)
+    if (!callback || isInDisabledMode() || m_file)
         return;
 
-    Ref dataTransfer = m_list->dataTransfer();
+    Ref dataTransfer = *m_list->dataTransferIfAlive();
     if (!dataTransfer->canReadData())
         return;
 
@@ -117,7 +124,7 @@ void DataTransferItem::getAsString(Document& document, RefPtr<StringCallback>&& 
 
 File* DataTransferItem::getAsFile() const
 {
-    if (!m_list || !m_list->dataTransfer().canReadData())
+    if (isInDisabledMode() || !m_list->dataTransferIfAlive()->canReadData())
         return nullptr;
     return m_file;
 }

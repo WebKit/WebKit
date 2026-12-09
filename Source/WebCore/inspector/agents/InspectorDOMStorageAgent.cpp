@@ -219,7 +219,7 @@ RefPtr<StorageArea> InspectorDOMStorageAgent::findStorageArea(Inspector::Protoco
         return nullptr;
     }
 
-    Ref document = *targetFrame->document();
+    auto& document = *targetFrame->document();
     if (!*isLocalStorage)
         return protect(m_inspectedPage->storageNamespaceProvider())->sessionStorageArea(document);
     return protect(m_inspectedPage->storageNamespaceProvider())->localStorageArea(document);

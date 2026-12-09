@@ -28,12 +28,13 @@
 
 #if ENABLE(WIRELESS_PLAYBACK_TARGET_AVAILABILITY_API)
 
+#include "JSWebKitPlaybackTargetAvailabilityEvent.h"
 #include <wtf/NeverDestroyed.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(WebKitPlaybackTargetAvailabilityEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(WebKitPlaybackTargetAvailabilityEvent);
 
 static const AtomString& stringForPlaybackTargetAvailability(bool available)
 {

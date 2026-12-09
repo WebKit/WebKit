@@ -23,13 +23,14 @@
 #include "config.h"
 #include "SVGAnimateTransformElement.h"
 
+#include "JSSVGAnimateTransformElement.h"
 #include "SVGNames.h"
 #include "SVGTransformList.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGAnimateTransformElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(SVGAnimateTransformElement);
 
 inline SVGAnimateTransformElement::SVGAnimateTransformElement(const QualifiedName& tagName, Document& document)
     : SVGAnimateElementBase(tagName, document)
@@ -38,9 +39,9 @@ inline SVGAnimateTransformElement::SVGAnimateTransformElement(const QualifiedNam
     ASSERT(hasTagName(SVGNames::animateTransformTag));
 }
 
-Ref<SVGAnimateTransformElement> SVGAnimateTransformElement::create(const QualifiedName& tagName, Document& document)
+SVGAnimateTransformElement& SVGAnimateTransformElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new SVGAnimateTransformElement(tagName, document));
+    return *new SVGAnimateTransformElement(tagName, document);
 }
 
 bool SVGAnimateTransformElement::hasValidAttributeType() const

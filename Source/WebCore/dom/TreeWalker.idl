@@ -21,6 +21,7 @@
 // https://dom.spec.whatwg.org/#interface-treewalker
 [
     ExportToWrappedFunction,
+    GCAllocated,
     JSCustomMarkFunction,
     Exposed=Window
 ] interface TreeWalker {

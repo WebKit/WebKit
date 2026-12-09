@@ -74,7 +74,7 @@ Ref<Element> JSCustomElementInterface::constructElementWithFallback(Document& do
     if (auto element = tryToConstructCustomElement(document, registry, localName, parserConstructElementWithEmptyStack))
         return element.releaseNonNull();
 
-    auto element = HTMLUnknownElement::create(QualifiedName(nullAtom(), localName, HTMLNames::xhtmlNamespaceURI), document);
+    Ref element = HTMLUnknownElement::create(QualifiedName(nullAtom(), localName, HTMLNames::xhtmlNamespaceURI), document);
     element->setIsCustomElementUpgradeCandidate();
     element->setIsFailedCustomElement();
     if (registry.isScoped())
@@ -91,7 +91,7 @@ Ref<Element> JSCustomElementInterface::constructElementWithFallback(Document& do
         return element.releaseNonNull();
     }
 
-    auto element = HTMLUnknownElement::create(name, document);
+    Ref element = HTMLUnknownElement::create(name, document);
     element->setIsCustomElementUpgradeCandidate();
     element->setIsFailedCustomElement();
     if (registry.isScoped())
@@ -103,7 +103,7 @@ Ref<Element> JSCustomElementInterface::constructElementWithFallback(Document& do
 Ref<HTMLElement> JSCustomElementInterface::createElement(Document& document)
 {
     if (m_isFormAssociated) {
-        auto element = HTMLMaybeFormAssociatedCustomElement::create(m_name, document);
+        Ref element = HTMLMaybeFormAssociatedCustomElement::create(m_name, document);
         element->setInterfaceIsFormAssociated();
         return element;
     }
@@ -282,7 +282,7 @@ void JSCustomElementInterface::upgradeElement(Element& element)
         return;
     }
 
-    CheckedPtr wrappedElement = JSElement::toWrapped(vm, returnedElement);
+    GCKeepAlivePtr wrappedElement = JSElement::toWrapped(vm, returnedElement);
     if (!wrappedElement || wrappedElement != &element) {
         element.clearReactionQueueFromFailedCustomElement();
         reportException(lexicalGlobalObject, createDOMException(lexicalGlobalObject, ExceptionCode::TypeError, "Custom element constructor returned a wrong element"_s));

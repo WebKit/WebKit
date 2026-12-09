@@ -49,52 +49,31 @@ struct InheritsTraits<WebCore::JSNode> {
 
 namespace WebCore {
 
-WEBCORE_EXPORT JSC::JSValue createWrapper(JSC::JSGlobalObject*, JSDOMGlobalObject*, Ref<Node>&&);
-WEBCORE_EXPORT JSC::JSObject* getOutOfLineCachedWrapper(JSDOMGlobalObject*, Node&);
-
 WEBCORE_EXPORT JSDOMGlobalObject* globalObjectForNode(Node&, JSDOMGlobalObject*);
 
-inline JSC::JSValue toJS(JSC::JSGlobalObject* lexicalGlobalObject, JSDOMGlobalObject* globalObject, Node& node)
-{
-    if (globalObject->worldIsNormal()) [[likely]] {
-        if (auto* wrapper = node.wrapper())
-            return wrapper;
-    } else {
-        if (auto* wrapper = getOutOfLineCachedWrapper(globalObject, node))
-            return wrapper;
-    }
+// A node is its own main-world wrapper (phase3-spec §10.1). toJS and toJSNewlyCreated are generated
+// (JSNode.h and its subclasses: toJSGCObject), which reach exposeNode() for an unexposed node and
+// getOrCreateOutOfLineNodeWrapper() in isolated worlds (JSDOMGCWrapper.h).
 
-    return createWrapper(lexicalGlobalObject, globalObject, node);
-}
-
-// In the C++ DOM, a node tree survives as long as there is a reference to its
-// root. In the JavaScript DOM, a node tree survives as long as there is a
-// reference to any node in the tree. To model the JavaScript DOM on top of
-// the C++ DOM, we ensure that the root of every tree has a JavaScript wrapper.
-//
-// The wrapper is created in the given document's realm, bypassing the usual
-// globalObjectForNode() remap: the caller has already determined the correct
-// document (e.g., the node's tree scope may have moved on during adoption).
-void createNodeWrapperInDocumentRealmSlowCase(Node&, Document&);
-
-inline void willCreatePossiblyOrphanedTreeByRemoval(Node& root)
-{
-    if (!root.wrapper() && (root.hasChildNodes() || root.shadowRoot()))
-        createNodeWrapperInDocumentRealmSlowCase(root, protect(root.document()));
-}
+// Exposes the node in the main-world realm of the given document. Like the refcounted
+// createNodeWrapperInDocumentRealmSlowCase, it bypasses globalObjectForNode().
+void exposeNodeInDocumentRealmSlowCase(Node&, Document&);
 
 inline void ensureWrapperForAdoptedNodeWithForeignGlobalObjectIfNeeded(Node& node, Document& oldDocument, Document& newDocument)
 {
-    if (node.wrapper())
+    if (node.isGCExposed())
         return;
     if (&oldDocument.contextDocument() == &newDocument.contextDocument())
         return;
-    createNodeWrapperInDocumentRealmSlowCase(node, oldDocument);
+    exposeNodeInDocumentRealmSlowCase(node, oldDocument);
 }
 
-inline WebCoreOpaqueRoot root(Node&);
-inline WebCoreOpaqueRoot root(Node*);
-inline WebCoreOpaqueRoot root(Document*);
+#if ASSERT_ENABLED
+// The JS class this node's wrapper must have, from its node type and, for elements, the make_names.pl tables
+// (expectedJSClassInfoFor<Namespace>Element). The JS class is fixed by the C++ class
+// (WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER), and exposure asserts that the two agree (phase3-spec §3.3).
+const JSC::ClassInfo* expectedJSClassInfoForNode(const Node&);
+#endif
 
 ALWAYS_INLINE JSC::JSValue JSNode::nodeType(JSC::JSGlobalObject&) const
 {

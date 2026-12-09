@@ -26,11 +26,12 @@
 #include "config.h"
 #include "ContentVisibilityAutoStateChangeEvent.h"
 
+#include "JSContentVisibilityAutoStateChangeEvent.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(ContentVisibilityAutoStateChangeEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(ContentVisibilityAutoStateChangeEvent);
 
 ContentVisibilityAutoStateChangeEvent::ContentVisibilityAutoStateChangeEvent(const AtomString& type, Init&& initializer, IsTrusted isTrusted)
     : Event(EventInterfaceType::ContentVisibilityAutoStateChangeEvent, type, WTF::move(initializer), isTrusted)

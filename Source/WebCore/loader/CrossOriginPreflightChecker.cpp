@@ -70,7 +70,7 @@ CrossOriginPreflightChecker::~CrossOriginPreflightChecker()
 
 void CrossOriginPreflightChecker::validatePreflightResponse(DocumentThreadableLoader& loader, ResourceRequest&& request, std::optional<ResourceLoaderIdentifier> identifier, const ResourceResponse& response)
 {
-    RefPtr loaderDocument = loader.document();
+    GCKeepAlivePtr loaderDocument = loader.document();
     if (!loaderDocument) {
         ASSERT_NOT_REACHED();
         return;
@@ -121,7 +121,7 @@ void CrossOriginPreflightChecker::notifyFinished(CachedResource& resource, const
             preflightError.setType(ResourceError::Type::AccessControl);
 
         if (!preflightError.isTimeout()) {
-            if (RefPtr loaderDocument = loader->document())
+            if (auto* loaderDocument = loader->document())
                 loaderDocument->addConsoleMessage(MessageSource::Security, MessageLevel::Error, "CORS-preflight request was blocked"_s);
         }
         loader->preflightFailure(m_resource->resourceLoaderIdentifier(), preflightError);
@@ -141,7 +141,7 @@ void CrossOriginPreflightChecker::redirectReceived(CachedResource& resource, Res
 void CrossOriginPreflightChecker::startPreflight()
 {
     RefPtr loader = m_loader.get();
-    RefPtr loaderDocument = loader->document();
+    GCKeepAlivePtr loaderDocument = loader->document();
     if (!loaderDocument)
         return;
 
@@ -166,7 +166,7 @@ void CrossOriginPreflightChecker::startPreflight()
 
 void CrossOriginPreflightChecker::doPreflight(DocumentThreadableLoader& loader, ResourceRequest&& request)
 {
-    RefPtr loaderDocument = loader.document();
+    GCKeepAlivePtr loaderDocument = loader.document();
     if (!loaderDocument)
         return;
 

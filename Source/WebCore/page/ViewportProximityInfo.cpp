@@ -91,8 +91,8 @@ static ViewportProximityInfo viewportProximityInfo(const FloatRect& visibleBound
 AbsoluteTextBounds absoluteTextBounds(const SimpleRange& range)
 {
     AbsoluteTextBounds bounds;
-    for (Ref node : intersectingNodes(range)) {
-        RefPtr text = dynamicDowncast<Text>(node.get());
+    for (GCKeepAliveRef node : intersectingNodes(range)) {
+        GCKeepAlivePtr text = dynamicDowncast<Text>(node.get());
         if (!text)
             continue;
 
@@ -122,7 +122,7 @@ AbsoluteTextBounds absoluteTextBounds(const SimpleRange& range)
 static std::optional<FloatRect> ancestorFrameClipInRootView(const Document& document)
 {
     std::optional<FloatRect> clip;
-    for (RefPtr owner = document.ownerElement(); owner; owner = owner->document().ownerElement()) {
+    for (auto* owner = document.ownerElement(); owner; owner = owner->document().ownerElement()) {
         CheckedPtr renderer = owner->renderer();
         RefPtr ownerView = owner->document().view();
         if (!renderer || !ownerView)
@@ -139,7 +139,7 @@ static std::optional<FloatRect> ancestorFrameClipInRootView(const Document& docu
 
 std::optional<ViewportProximityInfo> viewportProximityInfoForRange(const SimpleRange& range, const AbsoluteTextBounds& bounds)
 {
-    Ref document = range.startContainer().document();
+    GCKeepAliveRef document = range.startContainer().document();
     RefPtr view = document->view();
     if (!view)
         return std::nullopt;

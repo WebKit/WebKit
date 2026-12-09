@@ -129,7 +129,7 @@ public:
     inline TreeScope* treeScope() const;
     inline Element* rootEditableElement() const
     {
-        RefPtr container = containerNode();
+        auto* container = containerNode();
         return container ? container->rootEditableElement() : nullptr;
     }
 

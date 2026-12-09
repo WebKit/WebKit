@@ -26,6 +26,7 @@
 #include "ContainerNodeInlines.h"
 #include "Document.h"
 #include "ImageBuffer.h"
+#include "JSSVGClipPathElement.h"
 #include "LegacyRenderSVGResourceClipper.h"
 #include "RenderElementInlines.h"
 #include "RenderElementStyleInlines.h"
@@ -45,7 +46,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGClipPathElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(SVGClipPathElement);
 
 inline SVGClipPathElement::SVGClipPathElement(const QualifiedName& tagName, Document& document)
     : SVGGraphicsElement(tagName, document, PropertyRegistry::singleton())
@@ -59,9 +60,9 @@ inline SVGClipPathElement::SVGClipPathElement(const QualifiedName& tagName, Docu
     }
 }
 
-Ref<SVGClipPathElement> SVGClipPathElement::create(const QualifiedName& tagName, Document& document)
+SVGClipPathElement& SVGClipPathElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new SVGClipPathElement(tagName, document));
+    return *new SVGClipPathElement(tagName, document);
 }
 
 void SVGClipPathElement::attributeChanged(const QualifiedName& name, const AtomString& oldValue, const AtomString& newValue, AttributeModificationReason attributeModificationReason)
@@ -199,7 +200,7 @@ FloatRect SVGClipPathElement::calculateClipContentRepaintRect(RepaintRectCalcula
             continue;
 
         // For <use> elements, verify the target is visible and valid
-        if (RefPtr useElement = dynamicDowncast<SVGUseElement>(childNode)) {
+        if (auto* useElement = dynamicDowncast<SVGUseElement>(childNode)) {
             if (!useElement->rendererClipChild())
                 continue;
         }

@@ -248,7 +248,7 @@ void PolicyChecker::checkNavigationPolicy(ResourceRequest&& request, const Resou
     String suggestedFilename = action.downloadAttribute().isEmpty() ? nullAtom() : action.downloadAttribute();
     FromDownloadAttribute fromDownloadAttribute = action.downloadAttribute().isNull() ? FromDownloadAttribute::No : FromDownloadAttribute::Yes;
     if (!action.downloadAttribute().isNull()) {
-        RefPtr document = frame->document();
+        GCKeepAlivePtr document = frame->document();
         if (document && document->settings().navigationAPIEnabled()) {
             if (RefPtr window = document->window()) {
                 if (!protect(window->navigation())->dispatchDownloadNavigateEvent(request.url(), action.downloadAttribute(), protect(action.sourceElement())))
@@ -311,7 +311,7 @@ void PolicyChecker::checkNavigationPolicy(ResourceRequest&& request, const Resou
 
     // Historically, we haven't asked the client for JS URL but we still want to execute them asynchronously.
     if (requestIsJavaScriptURL) {
-        RefPtr document = frame->document();
+        GCKeepAlivePtr document = frame->document();
         if (!document)
             return decisionHandler(PolicyAction::Ignore);
 
@@ -381,7 +381,7 @@ void PolicyChecker::checkNewWindowPolicy(NavigationAction&& navigationAction, Re
     if (!LocalDOMWindow::allowPopUp(protect(m_frame)))
         return function({ }, nullptr, { }, { }, ShouldContinuePolicyCheck::No);
 
-    auto blobURLLifetimeExtension = extendBlobURLLifetimeIfNecessary(request, protect(*m_frame->document()));
+    auto blobURLLifetimeExtension = extendBlobURLLifetimeIfNecessary(request, *m_frame->document());
 
     Ref frame = m_frame.get();
     RefPtr formState = formSubmission ? protect(formSubmission->state()): nullptr;

@@ -35,8 +35,16 @@ bool JSAbortSignalOwner::isReachableFromOpaqueRoots(JSC::Handle<JSC::Unknown> ha
 {
     // Cannot ref on the GC thread.
     SUPPRESS_UNCOUNTED_LOCAL auto& abortSignal = downcast<JSAbortSignal>(handle.slot()->asCell())->wrapped();
-    if (abortSignal.aborted())
+    if (abortSignal.aborted()) {
+        // The abort steps fire the abort event after the signal is marked aborted, and a dependent signal's run only
+        // after its source signal's listeners ran script. Collecting the wrapper in between would drop its listeners.
+        if (abortSignal.hasPendingAbortSteps()) {
+            if (reason) [[unlikely]]
+                *reason = "Has Pending Abort Steps"_s;
+            return true;
+        }
         return false;
+    }
 
     if (abortSignal.isFollowingSignal()) {
         if (reason) [[unlikely]]
@@ -59,21 +67,19 @@ bool JSAbortSignalOwner::isReachableFromOpaqueRoots(JSC::Handle<JSC::Unknown> ha
                 return true;
             }
         }
-    } else if (abortSignal.hasAbortEventListener()) {
-        if (abortSignal.hasActiveTimeoutTimer()) {
+    } else if (abortSignal.hasActiveTimeoutTimer()) {
+        // Likewise for the signal returned by AbortSignal.timeout(): its timer keeps only the C++ signal alive, and
+        // the abort event listeners are visited through the wrapper. The flag is cleared if the timer is cancelled.
+        if (abortSignal.hasAbortEventListener() || abortSignal.hasAbortAlgorithms()) {
             if (reason) [[unlikely]]
-                *reason = "Has Timeout And Abort Event Listener"_s;
+                *reason = "Has Timeout And Abort Event Listener Or Abort Algorithm"_s;
             return true;
         }
-        bool isReachable = containsWebCoreOpaqueRoot(visitor, abortSignal);
-        if (isReachable && reason) [[unlikely]]
-            *reason = "Has Abort Event Listener And Is Referenced By Other Objects"_s;
-        return isReachable;
     }
 
     bool isReachable = containsWebCoreOpaqueRoot(visitor, abortSignal);
     if (isReachable && reason) [[unlikely]]
-        *reason = "Is Referenced By Other Objects"_s;
+        *reason = abortSignal.hasAbortEventListener() ? "Has Abort Event Listener And Is Referenced By Other Objects"_s : "Is Referenced By Other Objects"_s;
     return isReachable;
 }
 

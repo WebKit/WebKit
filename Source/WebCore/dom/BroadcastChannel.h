@@ -45,7 +45,7 @@ namespace WebCore {
 class SerializedScriptValue;
 template<typename> class ExceptionOr;
 
-class BroadcastChannel : public ThreadSafeRefCountedAndCanMakeThreadSafeWeakPtr<BroadcastChannel>, public EventTarget, public ActiveDOMObject {
+class BroadcastChannel : public ThreadSafeRefCountedAndCanMakeThreadSafeWeakPtr<BroadcastChannel>, public ScriptWrappableEventTarget, public ActiveDOMObject {
     WTF_MAKE_TZONE_ALLOCATED(BroadcastChannel);
 public:
     static Ref<BroadcastChannel> create(ScriptExecutionContext& context, const String& name)

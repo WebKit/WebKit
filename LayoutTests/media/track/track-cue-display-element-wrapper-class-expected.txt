@@ -1,0 +1,8 @@
+
+EVENT(canplaythrough)
+EVENT(seeked)
+EXPECTED (box.localName == 'div') OK
+EXPECTED (box instanceof HTMLDivElement == 'true') OK
+EXPECTED (Object.getPrototypeOf(box) === HTMLDivElement.prototype == 'true') OK
+END OF TEST
+

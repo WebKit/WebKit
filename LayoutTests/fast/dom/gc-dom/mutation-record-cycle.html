@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script src="../../../resources/js-test.js"></script>
+<script>
+description("A MutationRecord stored as an expando on its own (detached) target must not keep that target alive: the record's node lists are traced edges, not pins, so the cycle target wrapper -> expando -> record -> node lists -> target's opaque root is collectable.");
+
+jsTestIsAsync = true;
+
+const N = 10;
+var childList = [], attributes = [], childListNoCycle = [];
+
+function make(kind) {
+    var target = document.createElement("div");
+    var observer = new MutationObserver(() => { });
+    observer.observe(target, { childList: true, attributes: true });
+    if (kind === "attributes")
+        target.setAttribute("x", "1");
+    else
+        target.appendChild(document.createElement("span"));
+    var records = observer.takeRecords();
+    observer.disconnect();
+    if (kind !== "nocycle")
+        target.records = records;
+    return new WeakRef(target);
+}
+
+(function() {
+    for (var i = 0; i < N; ++i) {
+        childList.push(make("childList"));
+        attributes.push(make("attributes"));
+        childListNoCycle.push(make("nocycle"));
+    }
+})();
+
+// Clears stale pointers to the targets from the stack, for the conservative scan.
+function scrub(depth) { var a = new Array(32).fill(depth); return depth ? scrub(depth - 1) + a.length : 0; }
+function aliveCount(weakRefs) { return weakRefs.filter((weak) => weak.deref() !== undefined).length; }
+
+setTimeout(() => {
+    scrub(40);
+    gc();
+    setTimeout(() => {
+        scrub(40);
+        gc();
+        gc();
+        setTimeout(() => {
+            // A leak keeps all N alive; allow a stray conservative root or two.
+            shouldBeTrue("aliveCount(childList) <= 2");
+            shouldBeTrue("aliveCount(attributes) <= 2");
+            shouldBeTrue("aliveCount(childListNoCycle) <= 2");
+            finishJSTest();
+        }, 0);
+    }, 0);
+}, 0);
+</script>
+</body>
+</html>

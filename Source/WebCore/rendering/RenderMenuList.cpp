@@ -105,17 +105,17 @@ void RenderMenuList::updateOptionsWidth()
         maxOptionWidth = std::max(maxOptionWidth, font.width(run));
     };
 
-    if (RefPtr button = select->buttonElement()) {
+    if (GCKeepAlivePtr button = select->buttonElement()) {
         measure(select->buttonLabelText(""_s));
         if (hasSelectedContent(*button)) {
             for (auto& item : select->listItems()) {
-                if (RefPtr option = dynamicDowncast<HTMLOptionElement>(item.get()))
+                if (GCKeepAlivePtr option = dynamicDowncast<HTMLOptionElement>(item.get()))
                     measure(select->buttonLabelText(option->textIndentedToRespectGroupLabel()));
             }
         }
     } else {
         for (auto& item : select->listItems()) {
-            if (RefPtr option = dynamicDowncast<HTMLOptionElement>(item.get()))
+            if (GCKeepAlivePtr option = dynamicDowncast<HTMLOptionElement>(item.get()))
                 measure(option->textIndentedToRespectGroupLabel());
         }
     }
@@ -244,14 +244,14 @@ std::pair<LayoutUnit, LayoutUnit> RenderMenuList::computeIntrinsicLogicalWidthCo
 
 void RenderMenuList::getItemBackgroundColor(unsigned listIndex, Color& itemBackgroundColor, bool& itemHasCustomBackgroundColor) const
 {
-    Ref select = selectElement();
+    GCKeepAliveRef select = selectElement();
     const auto& listItems = select->listItems();
     if (listIndex >= listItems.size()) {
         itemBackgroundColor = protect(style())->visitedDependentUsedBackgroundColorApplyingColorFilter();
         itemHasCustomBackgroundColor = false;
         return;
     }
-    RefPtr element = listItems[listIndex].get();
+    GCKeepAlivePtr element = listItems[listIndex].get();
 
     Color backgroundColor;
     if (CheckedPtr style = element->computedStyleForEditability())

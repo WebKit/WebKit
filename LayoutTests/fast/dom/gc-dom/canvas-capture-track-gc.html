@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script src="../../../resources/js-test.js"></script>
+<script src="resources/removed-frames.js"></script>
+<script>
+description("CanvasCaptureMediaStreamTrack keeps its canvas until its context stops, and its JS wrapper keeps the canvas's wrapper alive.");
+jsTestIsAsync = true;
+
+var holder = { };
+
+// The canvas is referenced only by the track, which JS reaches only through its stream.
+(function() {
+    var canvas = document.createElement("canvas");
+    canvas.getContext("2d").fillRect(0, 0, 10, 10);
+    holder.stream = canvas.captureStream();
+})();
+gc();
+gc();
+shouldBe("holder.stream.getVideoTracks()[0].canvas instanceof HTMLCanvasElement", "true");
+
+holder.track = holder.stream.getVideoTracks()[0];
+holder.track.canvas.expando = "canvas expando";
+gc();
+gc();
+shouldBeEqualToString("holder.track.canvas.expando", "canvas expando");
+shouldBe("holder.track.canvas", "holder.track.canvas");
+
+// An ended track keeps its canvas, also when JS reaches it again through its stream only.
+holder.track.stop();
+shouldBeEqualToString("holder.track.readyState", "ended");
+holder.track = null;
+gc();
+gc();
+shouldBe("holder.stream.getVideoTracks()[0].canvas instanceof HTMLCanvasElement", "true");
+shouldBe("holder.stream.getVideoTracks()[0].canvas.width", "300");
+
+// A clone shares the canvas.
+(function() {
+    var canvas = document.createElement("canvas");
+    var track = canvas.captureStream().getVideoTracks()[0];
+    holder.clone = track.clone();
+    holder.cloneCanvas = canvas;
+})();
+gc();
+shouldBe("holder.clone.canvas", "holder.cloneCanvas");
+
+// Many short-lived capture tracks.
+(function() {
+    for (var i = 0; i < 50; ++i) {
+        var track = document.createElement("canvas").captureStream().getVideoTracks()[0];
+        if (i % 2)
+            track.stop();
+    }
+})();
+gc();
+gc();
+
+// Frames whose canvases are captured do not stay alive after they are removed.
+var frameDocumentIdentifiers;
+(async function() {
+    frameDocumentIdentifiers = await loadAndRemoveFrames("resources/canvas-capture-frame.html");
+    await collectRemovedFrameDocuments(frameDocumentIdentifiers);
+    shouldBeTrue("aliveDocumentCount(frameDocumentIdentifiers) <= removedFramesAllowedToSurvive");
+    shouldBe("holder.stream.getVideoTracks()[0].canvas instanceof HTMLCanvasElement", "true");
+    finishJSTest();
+})();
+</script>
+</body>
+</html>

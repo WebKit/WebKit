@@ -169,10 +169,10 @@ void MemoryCache::revalidationSucceeded(CachedResource& revalidatingResource, co
     resource->updateResponseAfterRevalidation(response);
     insertInLRUList(*resource);
     long long delta = resource->size();
-    if (resource->decodedSize() && resource->hasClients())
+    if (resource->decodedSize() && resource->countsAsLiveInMemoryCache())
         insertInLiveDecodedResourcesList(*resource);
     if (delta)
-        adjustSize(resource->hasClients(), delta);
+        adjustSize(resource->countsAsLiveInMemoryCache(), delta);
 
     revalidatingResource.switchClientsToRevalidatedResource();
     // This deletes the revalidating resource.
@@ -451,7 +451,7 @@ void MemoryCache::remove(CachedResource& resource)
             // Remove from the appropriate LRU list.
             removeFromLRUList(resource);
             removeFromLiveDecodedResourcesList(resource);
-            adjustSize(resource.hasClients(), -static_cast<long long>(resource.size()));
+            adjustSize(resource.countsAsLiveInMemoryCache(), -static_cast<long long>(resource.size()));
         } else {
             RELEASE_ASSERT(resources->get(key) != &resource);
             LOG(ResourceLoading, "  resource %p is not in cache", &resource);
@@ -516,7 +516,7 @@ void MemoryCache::resourceAccessed(CachedResource& resource)
     
     // If this is the first time the resource has been accessed, adjust the size of the cache to account for its initial size.
     if (!resource.accessCount())
-        adjustSize(resource.hasClients(), resource.size());
+        adjustSize(resource.countsAsLiveInMemoryCache(), resource.size());
     
     // Add to our access count.
     resource.increaseAccessCount();
@@ -708,7 +708,7 @@ void MemoryCache::TypeStatistic::addResource(CachedResource& resource)
 {
     count++;
     size += resource.size();
-    liveSize += resource.hasClients() ? resource.size() : 0;
+    liveSize += resource.countsAsLiveInMemoryCache() ? resource.size() : 0;
     decodedSize += resource.decodedSize();
 }
 

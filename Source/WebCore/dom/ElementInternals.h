@@ -27,11 +27,12 @@
 
 #include "CustomElementFormValue.h"
 #include "HTMLElement.h"
-#include "ScriptWrappable.h"
 #include "ValidityState.h"
 #include "ValidityStateFlags.h"
+#include <WebCore/GCAllocation.h>
+#include <WebCore/GCMember.h>
+#include <WebCore/GCObject.h>
 #include <wtf/Ref.h>
-#include <wtf/RefCounted.h>
 
 namespace WebCore {
 
@@ -39,16 +40,18 @@ class CustomStateSet;
 class FormAssociatedCustomElement;
 class HTMLFormElement;
 
-class ElementInternals final : public ScriptWrappable, public RefCounted<ElementInternals> {
-    WTF_MAKE_TZONE_ALLOCATED(ElementInternals);
-
+// attachInternals(). A GC object (like DOMTokenList, INTERFACE-CHANGES P4-H67 H6): its main-world JS wrapper is
+// its cell. The element traces it (ElementRareData::m_elementInternals: the spec's "attached internals") and it
+// traces the element, so the internals keep their expandos while the element lives, the element lives while
+// script holds the internals, and a custom element's this.#internals is collectible with it.
+// Ref<ElementInternals> is a pin of the internals (GCObject::ref()).
+class ElementInternals final : public GCObject {
+    WEBCORE_MAKE_GC_ALLOCATED(ElementInternals);
 public:
-    static Ref<ElementInternals> create(HTMLElement& element)
-    {
-        return adoptRef(*new ElementInternals(element));
-    }
+    using GCRootType = ElementInternals;
+    static Ref<ElementInternals> create(HTMLElement&);
 
-    Element* element() const { return m_element.get(); }
+    HTMLElement& element() const { return *m_element; }
     NODELETE RefPtr<ShadowRoot> shadowRoot() const;
 
     ExceptionOr<RefPtr<HTMLFormElement>> form() const;
@@ -75,15 +78,15 @@ public:
 
     CustomStateSet& states();
 
+    // GC thread, possibly on a zeroed body.
+    template<typename Visitor> void visitGCMembers(Visitor& visitor) const { m_element.visit(visitor, *this); }
+
 private:
-    ElementInternals(HTMLElement& element)
-        : m_element(element)
-    {
-    }
+    explicit ElementInternals(HTMLElement&);
 
     NODELETE FormAssociatedCustomElement* elementAsFormAssociatedCustom() const;
 
-    WeakPtr<HTMLElement, WeakPtrImplWithEventTargetData> m_element;
+    GCMember<HTMLElement> m_element; // Set once, by the constructor. Never null.
 };
 
 } // namespace WebCore

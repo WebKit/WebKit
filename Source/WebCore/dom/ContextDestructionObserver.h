@@ -26,6 +26,7 @@
 
 #pragma once
 
+#include <WebCore/GCObject.h>
 #include <wtf/AbstractRefCountedAndCanMakeWeakPtr.h>
 #include <wtf/Forward.h>
 #include <wtf/WeakPtr.h>
@@ -39,6 +40,10 @@ public:
     WEBCORE_EXPORT virtual void contextDestroyed();
 
     inline ScriptExecutionContext* scriptExecutionContext() const; // Defined in ContextDestructionObserverInlines.h.
+
+    // WTF/WeakPtrFactory.h hook. In a GC-allocated object this is one of its GCWeakPtrBases (GCObject.h);
+    // the verifier checks that the object lists it.
+    void weakPtrFactoryDidCreateImpl() const { gcWeakPtrBaseDidCreateImpl(*this); }
 
 protected:
     NODELETE WEBCORE_EXPORT explicit ContextDestructionObserver(ScriptExecutionContext*);

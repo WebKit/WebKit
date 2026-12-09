@@ -67,13 +67,13 @@ FocusCandidate::FocusCandidate(Element* element, FocusDirection direction)
     , isOffscreen(true)
     , isOffscreenAfterScrolling(true)
 {
-    if (CheckedPtr area = dynamicDowncast<HTMLAreaElement>(element)) {
+    if (auto* area = dynamicDowncast<HTMLAreaElement>(element)) {
         RefPtr image = area->imageElement();
         if (!image || !image->renderer())
             return;
 
         visibleNode = image.get();
-        rect = virtualRectForAreaElementAndDirection(area.get(), direction);
+        rect = virtualRectForAreaElementAndDirection(area, direction);
     } else {
         if (!element->renderer())
             return;
@@ -83,7 +83,7 @@ FocusCandidate::FocusCandidate(Element* element, FocusDirection direction)
     }
 
     focusableNode = element;
-    RefPtr protectedVisibleNode { visibleNode.get() };
+    auto* protectedVisibleNode = visibleNode.get();
     isOffscreen = hasOffscreenRect(*protectedVisibleNode);
     isOffscreenAfterScrolling = hasOffscreenRect(*protectedVisibleNode, direction);
 }
@@ -503,7 +503,7 @@ static LayoutRect rectToAbsoluteCoordinates(LocalFrame* initialFrame, const Layo
 {
     LayoutRect rect = initialRect;
     for (Ref frame : inclusiveAncestorFrames(initialFrame)) {
-        if (RefPtr<Element> element = frame->ownerElement()) {
+        if (GCKeepAlivePtr<Element> element = frame->ownerElement()) {
             do {
                 rect.move(LayoutUnit(element->offsetLeft()), LayoutUnit(element->offsetTop()));
             } while ((element = element->offsetParent()));
@@ -709,7 +709,7 @@ bool canBeScrolledIntoView(FocusDirection direction, const FocusCandidate& candi
 {
     ASSERT(candidate.visibleNode && candidate.isOffscreen);
     LayoutRect candidateRect = candidate.rect;
-    for (RefPtr<ContainerNode> parentNode = candidate.visibleNode->parentNode(); parentNode; parentNode = parentNode->parentNode()) {
+    for (ContainerNode* parentNode = candidate.visibleNode->parentNode(); parentNode; parentNode = parentNode->parentNode()) {
         if (!parentNode->renderer())
             continue;
         LayoutRect parentRect = nodeRectInAbsoluteCoordinates(*parentNode);

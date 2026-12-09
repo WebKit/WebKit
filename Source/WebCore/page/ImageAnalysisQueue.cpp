@@ -147,9 +147,9 @@ void ImageAnalysisQueue::enqueueAllImagesRecursive(Frame& frame)
 {
     RefPtr localFrame = dynamicDowncast<LocalFrame>(frame);
     if (localFrame) {
-        if (RefPtr document = localFrame->document()) {
-            for (Ref image : descendantsOfType<HTMLImageElement>(*document))
-                enqueueIfNeeded(image.get());
+        if (GCKeepAlivePtr document = localFrame->document()) {
+            for (auto& image : descendantsOfType<HTMLImageElement>(*document))
+                enqueueIfNeeded(image);
         }
     }
 

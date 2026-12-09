@@ -37,12 +37,13 @@
 #include "ElementInlines.h"
 #include "HTMLFormElement.h"
 #include "HTMLNames.h"
+#include "JSHTMLOutputElement.h"
 #include <wtf/NeverDestroyed.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLOutputElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLOutputElement);
 
 inline HTMLOutputElement::HTMLOutputElement(const QualifiedName& tagName, Document& document)
     : HTMLFormControlElement(tagName, document)
@@ -51,12 +52,12 @@ inline HTMLOutputElement::HTMLOutputElement(const QualifiedName& tagName, Docume
 
 HTMLOutputElement::~HTMLOutputElement() = default;
 
-Ref<HTMLOutputElement> HTMLOutputElement::create(const QualifiedName& tagName, Document& document)
+HTMLOutputElement& HTMLOutputElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new HTMLOutputElement(tagName, document));
+    return *new HTMLOutputElement(tagName, document);
 }
 
-Ref<HTMLOutputElement> HTMLOutputElement::create(Document& document)
+HTMLOutputElement& HTMLOutputElement::create(Document& document)
 {
     return create(HTMLNames::outputTag, document);
 }
@@ -113,8 +114,18 @@ void HTMLOutputElement::setDefaultValue(String&& value)
 DOMTokenList& HTMLOutputElement::htmlFor()
 {
     if (!m_forTokens)
-        lazyInitialize(m_forTokens, makeUniqueWithoutRefCountedCheck<DOMTokenList>(*this, HTMLNames::forAttr));
+        m_forTokens.set(*this, DOMTokenList::create(*this, HTMLNames::forAttr));
     return *m_forTokens;
 }
+
+template<typename Visitor>
+void HTMLOutputElement::visitGCMembers(Visitor& visitor) const
+{
+    HTMLFormControlElement::visitGCMembers(visitor);
+    m_forTokens.visit(visitor, *this);
+}
+
+template void HTMLOutputElement::visitGCMembers(JSC::AbstractSlotVisitor&) const;
+template void HTMLOutputElement::visitGCMembers(JSC::SlotVisitor&) const;
 
 } // namespace

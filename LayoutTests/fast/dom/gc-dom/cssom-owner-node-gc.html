@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script src="../../../resources/js-test.js"></script>
+<script src="resources/removed-frames.js"></script>
+<script>
+description("A CSSOM object held from a removed iframe or a frameless document (its style sheet, a rule, a rule's style, a media list, an @import-ed sheet) keeps the sheet's owner node and so its document alive across GC: sheet.ownerNode stays non-null. Dropping it lets the document die. Sheets without an owner node (constructed sheets) keep working.");
+jsTestIsAsync = true;
+
+function scrubStack(depth) { const a = new Array(32).fill(depth); return depth ? scrubStack(depth - 1) + a.length : 0; }
+
+async function collect()
+{
+    for (let i = 0; i < 4; ++i) {
+        scrubStack(50);
+        gc();
+        await new Promise(resolve => setTimeout(resolve, 0));
+    }
+}
+
+// [name, take the object from the frame's document, check that its owner node is still there]
+const kinds = [
+    ["style sheet", doc => doc.getElementById("sheet").sheet, held => held.ownerNode && held.ownerNode.id === "sheet"],
+    ["rule", doc => doc.getElementById("sheet").sheet.cssRules[1], held => held.parentStyleSheet.ownerNode && held.parentStyleSheet.ownerNode.id === "sheet"],
+    ["rule.style", doc => doc.getElementById("sheet").sheet.cssRules[1].style, held => held.color === "red" && held.parentRule.parentStyleSheet.ownerNode && held.parentRule.parentStyleSheet.ownerNode.id === "sheet"],
+    ["media list", doc => doc.getElementById("sheet").sheet.cssRules[2].media, held => held.mediaText === "screen"],
+    ["@import-ed sheet", doc => doc.getElementById("sheet").sheet.cssRules[0].styleSheet, held => held.ownerRule.parentStyleSheet.ownerNode && held.ownerRule.parentStyleSheet.ownerNode.id === "sheet"],
+];
+
+function safeCheck(check, object)
+{
+    try {
+        return check(object);
+    } catch (e) {
+        return false; // A parent link went null.
+    }
+}
+
+async function runKind(name, take, check)
+{
+    debug("");
+    debug(name + ":");
+    window.held = [];
+    window.identifiers = await loadAndRemoveFrames("resources/cssom-owner-node-frame.html", frame => {
+        held.push(take(frame.contentDocument));
+    });
+    // Control: the same frames with nothing held. Collect until they are gone, so the held ones had every chance to die.
+    window.controlIdentifiers = await loadAndRemoveFrames("resources/cssom-owner-node-frame.html");
+    await collectRemovedFrameDocuments(controlIdentifiers);
+    await collect();
+    shouldBeTrue("aliveDocumentCount(controlIdentifiers) <= removedFramesAllowedToSurvive");
+    window.aliveWhileHeld = aliveDocumentCount(identifiers);
+    shouldBe("aliveWhileHeld", "removedFramesCount");
+    window.checkFailures = held.filter(object => !safeCheck(check, object)).length;
+    shouldBe("checkFailures", "0");
+    held = null;
+    await collectRemovedFrameDocuments(identifiers);
+    shouldBeTrue("aliveDocumentCount(identifiers) <= removedFramesAllowedToSurvive");
+}
+
+async function runAsyncTests()
+{
+    if (!window.internals) {
+        testFailed("This test needs window.internals.");
+        finishJSTest();
+        return;
+    }
+
+    for (const [name, take, check] of kinds)
+        await runKind(name, take, check);
+
+    // A frameless document: unlike a removed frame's, its wrappers belong to this window's global object, which does not
+    // keep it alive, so only the CSSOM object's own reachability can keep its owner node and document.
+    for (const [name, take, check] of kinds) {
+        debug("");
+        debug(name + " of a frameless document:");
+        window.held = [];
+        window.identifiers = [];
+        window.controlIdentifiers = [];
+        for (let k = 0; k < removedFramesCount; ++k) {
+            (function() {
+                for (const isControl of [false, true]) {
+                    const framelessDocument = document.implementation.createHTMLDocument("");
+                    framelessDocument.head.innerHTML = '<style id="sheet">@import url("data:text/css,.imported { color: green; }"); .a { color: red; } @media screen { .b { color: blue; } }</style>';
+                    (isControl ? controlIdentifiers : identifiers).push(internals.documentIdentifier(framelessDocument));
+                    if (!isControl)
+                        held.push(take(framelessDocument));
+                }
+            })();
+        }
+        await collectRemovedFrameDocuments(controlIdentifiers);
+        await collect();
+        shouldBeTrue("aliveDocumentCount(controlIdentifiers) <= removedFramesAllowedToSurvive");
+        window.heldCount = held.filter(object => object).length;
+        if (!heldCount) {
+            debug("(not available in a frameless document)");
+            continue;
+        }
+        window.aliveWhileHeld = aliveDocumentCount(identifiers);
+        shouldBe("aliveWhileHeld", "removedFramesCount");
+        window.checkFailures = held.filter(object => !safeCheck(check, object)).length;
+        shouldBe("checkFailures", "0");
+        held = null;
+        await collectRemovedFrameDocuments(identifiers);
+        shouldBeTrue("aliveDocumentCount(identifiers) <= removedFramesAllowedToSurvive");
+    }
+
+    debug("");
+    debug("A constructed style sheet (no owner node):");
+    window.constructed = new CSSStyleSheet();
+    constructed.replaceSync(".c { color: blue; }");
+    document.adoptedStyleSheets = [constructed];
+    (function() {
+        constructed.expando = "sheet";
+        constructed.cssRules[0].expando = "rule";
+        constructed.cssRules[0].style.expando = "style";
+    })();
+    await collect();
+    shouldBeNull("constructed.ownerNode");
+    shouldBeEqualToString("constructed.expando", "sheet");
+    shouldBeEqualToString("constructed.cssRules[0].expando", "rule");
+    shouldBeEqualToString("constructed.cssRules[0].style.expando", "style");
+    shouldBeEqualToString("constructed.cssRules[0].style.color", "blue");
+
+    finishJSTest();
+}
+
+runAsyncTests();
+</script>
+</body>
+</html>

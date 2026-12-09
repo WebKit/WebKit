@@ -73,7 +73,7 @@ private:
     CSSPositionTryRule(StyleRulePositionTry&, CSSStyleSheet*);
 
     Ref<StyleRulePositionTry> m_positionTryRule;
-    const RefPtr<CSSPositionTryDescriptors> m_propertiesCSSOMWrapper;
+    WeakPtr<CSSPositionTryDescriptors> m_propertiesCSSOMWrapper; // A GC object: the rule holds it weakly (CSSStyleDeclaration.h).
 };
 
 } // namespace WebCore

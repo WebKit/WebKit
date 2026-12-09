@@ -69,8 +69,7 @@ template<typename OwnerType, typename... BaseTypes>
 class SVGPropertyOwnerRegistry;
 
 class SVGElement : public StyledElement, public SVGPropertyOwner {
-    WTF_MAKE_TZONE_ALLOCATED(SVGElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGElement);
 public:
     NODELETE bool isInnerSVGSVGElement() const;
     NODELETE bool isOutermostSVGSVGElement() const;
@@ -168,6 +167,9 @@ public:
     using PropertyRegistry = SVGPropertyOwnerRegistry<SVGElement>;
     const SVGPropertyRegistry& propertyRegistry() const { return m_propertyRegistry; }
     inline void detachAllProperties(); // Defined in SVGElementInlines.h
+    // destroyGCObject() calls it before the destructor, with the most-derived object intact: the registry
+    // reaches the animated properties through members of the most-derived class (INTERFACE-CHANGES P3C-9).
+    void willBeDestroyedByGC();
 
     bool isAnimatedPropertyAttribute(const QualifiedName&) const;
     bool isAnimatedAttribute(const QualifiedName&) const;

@@ -34,6 +34,7 @@
 #include "EventNames.h"
 #include "FrameDestructionObserverInlines.h"
 #include "HTMLNames.h"
+#include "JSHTMLDivElement.h"
 #include "LocalFrame.h"
 #include "MouseEvent.h"
 #include "NodeDocument.h"
@@ -48,7 +49,9 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SpinButtonElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(SpinButtonElement, HTMLDivElement);
+
+static_assert(gcWeakPtrBasesAreValid<SpinButtonElement>());
 
 using namespace HTMLNames;
 
@@ -62,9 +65,9 @@ inline SpinButtonElement::SpinButtonElement(Document& document, SpinButtonOwner&
 {
 }
 
-Ref<SpinButtonElement> SpinButtonElement::create(Document& document, SpinButtonOwner& spinButtonOwner)
+SpinButtonElement& SpinButtonElement::create(Document& document, SpinButtonOwner& spinButtonOwner)
 {
-    auto element = adoptRef(*new SpinButtonElement(document, spinButtonOwner));
+    GCKeepAliveRef element = *new SpinButtonElement(document, spinButtonOwner);
     ScriptDisallowedScope::EventAllowedScope eventAllowedScope { element };
     element->setUserAgentPart(UserAgentParts::webkitInnerSpinButton());
     return element;
@@ -77,7 +80,7 @@ void SpinButtonElement::willDetachRenderers()
 
 bool SpinButtonElement::isDisabledFormControl() const
 {
-    RefPtr host = shadowHost();
+    auto* host = shadowHost();
     return host && host->isDisabledFormControl();
 }
 
@@ -111,7 +114,6 @@ void SpinButtonElement::defaultEventHandler(Event& event)
             // and check renderer() after such function calls. Release the
             // CheckedPtr first so it isn't left dangling if the renderer dies.
             box = nullptr;
-            Ref<SpinButtonElement> protectedThis(*this);
             if (RefPtr spinButtonOwner = m_spinButtonOwner)
                 spinButtonOwner->focusAndSelectSpinButtonOwner();
             if (renderer()) {
@@ -215,7 +217,7 @@ void SpinButtonElement::releaseCapture()
 
 bool SpinButtonElement::matchesReadWritePseudoClass() const
 {
-    return protect(shadowHost())->matchesReadWritePseudoClass();
+    return shadowHost()->matchesReadWritePseudoClass();
 }
 
 void SpinButtonElement::startRepeatingTimer()

@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html>
+<body>
+<video id="video"></video>
+<script>
+// DataCues whose values reference this frame's document: one that only this frame's window references, and
+// one in a track of this frame's media element.
+var cue = new DataCue(0, 100, { document: document }, "org.webkit.test");
+var metadataTrack = document.getElementById("video").addTextTrack("metadata", "data", "en");
+metadataTrack.addCue(new DataCue(0, 100, document, "org.webkit.test"));
+</script>
+</body>
+</html>

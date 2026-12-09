@@ -126,7 +126,7 @@ unsigned RemoteDOMWindow::length() const
 
 ExceptionOr<void> RemoteDOMWindow::postMessage(JSC::JSGlobalObject& lexicalGlobalObject, LocalDOMWindow& incumbentWindow, JSC::JSValue message, WindowPostMessageOptions&& options)
 {
-    RefPtr sourceDocument = incumbentWindow.document();
+    GCKeepAlivePtr sourceDocument = incumbentWindow.document();
     if (!sourceDocument)
         return { };
 
@@ -168,7 +168,7 @@ void RemoteDOMWindow::setLocation(LocalDOMWindow& activeWindow, const URL& compl
     if (!passesSetLocationSecurityChecks(activeWindow, completedURL, navigationState))
         return;
 
-    RefPtr activeDocument = activeWindow.document();
+    GCKeepAlivePtr activeDocument = activeWindow.document();
     if (!activeDocument)
         return;
     RefPtr frame = this->frame();

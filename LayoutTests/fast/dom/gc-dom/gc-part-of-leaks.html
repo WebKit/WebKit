@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script src="../../../resources/js-test.js"></script>
+<script src="resources/removed-frames.js"></script>
+<script>
+description("Ref-forwarding parts ([GCPartOf]) do not keep their owners alive: expando cycles such as el.x = el.attributes in a removed frame or a detached document are collected.");
+jsTestIsAsync = true;
+
+if (!window.internals)
+    testFailed("This test requires internals.");
+
+// Owner/part expando cycles in a document that is not in a frame.
+var detachedDocumentIdentifier = (function() {
+    var detachedDocument = document.implementation.createHTMLDocument("");
+    var element = detachedDocument.body.appendChild(detachedDocument.createElement("div"));
+    element.className = "a";
+    element.x = element.attributes;
+    element.attributes.back = element;
+    element.cl = element.classList;
+    element.classList.doc = detachedDocument;
+    element.ds = element.dataset;
+    element.dataset[Symbol("doc")] = detachedDocument;
+    var input = detachedDocument.body.appendChild(detachedDocument.createElement("input"));
+    input.v = input.validity;
+    input.validity.back = input;
+    detachedDocument.impl = detachedDocument.implementation;
+    detachedDocument.implementation.doc = detachedDocument;
+    var canvas = detachedDocument.body.appendChild(detachedDocument.createElement("canvas"));
+    canvas.context = canvas.getContext("2d");
+    canvas.context.doc = detachedDocument;
+    return internals.documentIdentifier(detachedDocument);
+})();
+
+// isDone() must not call WeakRef.deref(): a deref keeps its target alive past the next GCs.
+async function collect(isDone)
+{
+    for (var i = 0; i < 40; ++i) {
+        gc();
+        await new Promise(resolve => setTimeout(resolve, 10));
+        if (i >= 5 && isDone())
+            return;
+    }
+}
+
+// Every removed frame has the cycles, so a leak keeps all of them. In Debug under --gc-stress one or two can stay alive
+// a while longer without a leak (resources/removed-frames.js; INTERFACE-CHANGES, P5-XF2).
+var frameDocumentIdentifiers;
+async function runAsyncTests()
+{
+    frameDocumentIdentifiers = await loadAndRemoveFrames("resources/gc-part-of-frame.html");
+    shouldBe("frameDocumentIdentifiers.length", "removedFramesCount");
+
+    await collect(() => aliveDocumentCount(frameDocumentIdentifiers) <= removedFramesAllowedToSurvive && !internals.isDocumentAlive(detachedDocumentIdentifier));
+    shouldBeTrue("aliveDocumentCount(frameDocumentIdentifiers) <= removedFramesAllowedToSurvive");
+    shouldBeFalse("internals.isDocumentAlive(detachedDocumentIdentifier)");
+    finishJSTest();
+}
+
+runAsyncTests();
+</script>
+</body>
+</html>

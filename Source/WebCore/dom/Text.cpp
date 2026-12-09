@@ -23,6 +23,7 @@
 #include "Text.h"
 
 #include "Event.h"
+#include "JSText.h"
 #include "RenderSVGInlineText.h"
 #include "RenderText.h"
 #include "SVGElementInlines.h"
@@ -42,11 +43,11 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(Text);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(Text);
 
-Ref<Text> Text::createEditingText(Document& document, String&& data)
+Text& Text::createEditingText(Document& document, String&& data)
 {
-    auto node = adoptRef(*new Text(document, WTF::move(data), NodeType::Text, { TypeFlag::IsPseudoElementOrSpecialInternalNode }));
+    GCKeepAliveRef node = *new Text(document, WTF::move(data), NodeType::Text, { TypeFlag::IsPseudoElementOrSpecialInternalNode });
     ASSERT(node->isEditingText());
     return node;
 }
@@ -70,13 +71,13 @@ ExceptionOr<Ref<Text>> Text::splitText(unsigned offset)
 
     dispatchModifiedEvent(oldData);
 
-    if (RefPtr parent = parentNode()) {
+    if (GCKeepAlivePtr parent = parentNode()) {
         auto insertResult = parent->insertBefore(newText, protect(nextSibling()));
         if (insertResult.hasException())
             return insertResult.releaseException();
     }
 
-    protect(document())->textNodeSplit(*this);
+    document().textNodeSplit(*this);
 
     updateRendererAfterContentChange(0, oldData.length());
 
@@ -109,13 +110,13 @@ NODELETE static const Text* latestLogicallyAdjacentTextNode(const Text* text)
 
 String Text::wholeText() const
 {
-    RefPtr startText = earliestLogicallyAdjacentTextNode(this);
+    GCKeepAlivePtr startText = earliestLogicallyAdjacentTextNode(this);
     RefPtr endText = latestLogicallyAdjacentTextNode(this);
     ASSERT(endText);
-    RefPtr<const Node> onePastEndText = TextNodeTraversal::nextSibling(*endText);
+    GCKeepAlivePtr<const Node> onePastEndText = TextNodeTraversal::nextSibling(*endText);
 
     StringBuilder result;
-    for (RefPtr text = startText; text != onePastEndText; text = TextNodeTraversal::nextSibling(*text))
+    for (auto* text = startText.get(); text != onePastEndText; text = TextNodeTraversal::nextSibling(*text))
         result.append(text->data());
     return result.toString();
 }
@@ -124,9 +125,9 @@ void Text::replaceWholeText(const String& newText)
 {
     // Protect startText and endText against mutation event handlers removing the last ref
     RefPtr startText = const_cast<Text*>(earliestLogicallyAdjacentTextNode(this));
-    RefPtr endText = const_cast<Text*>(latestLogicallyAdjacentTextNode(this));
+    GCKeepAlivePtr endText = const_cast<Text*>(latestLogicallyAdjacentTextNode(this));
 
-    RefPtr parent = parentNode(); // Protect against mutation handlers moving this node during traversal
+    GCKeepAlivePtr parent = parentNode(); // Protect against mutation handlers moving this node during traversal
     for (RefPtr<Node> node = WTF::move(startText); is<Text>(node) && node != this && node->parentNode() == parent;) {
         Ref nodeToRemove = node.releaseNonNull();
         node = nodeToRemove->nextSibling();
@@ -134,7 +135,7 @@ void Text::replaceWholeText(const String& newText)
     }
 
     if (this != endText) {
-        RefPtr nodePastEndText = endText->nextSibling();
+        auto* nodePastEndText = endText->nextSibling();
         for (RefPtr node = nextSibling(); is<Text>(node) && node != nodePastEndText && node->parentNode() == parent;) {
             Ref nodeToRemove = node.releaseNonNull();
             node = nodeToRemove->nextSibling();
@@ -156,7 +157,7 @@ String Text::nodeName() const
     return "#text"_s;
 }
 
-Ref<Node> Text::cloneNodeInternal(Document& document, CloningOperation, CustomElementRegistry*) const
+Node& Text::cloneNodeInternal(Document& document, CloningOperation, CustomElementRegistry*) const
 {
     return create(document, String { data() });
 }
@@ -190,7 +191,7 @@ RenderPtr<RenderText> Text::createTextRenderer()
 
 Ref<Text> Text::virtualCreate(String&& data)
 {
-    return create(protect(document()), WTF::move(data));
+    return create(document(), WTF::move(data));
 }
 
 void Text::updateRendererAfterContentChange(unsigned offsetOfReplacedData, unsigned lengthOfReplacedData)
@@ -201,7 +202,7 @@ void Text::updateRendererAfterContentChange(unsigned offsetOfReplacedData, unsig
     if (hasInvalidRenderer())
         return;
 
-    protect(document())->updateTextRenderer(*this, offsetOfReplacedData, lengthOfReplacedData);
+    document().updateTextRenderer(*this, offsetOfReplacedData, lengthOfReplacedData);
 }
 
 static void appendTextRepresentation(StringBuilder& builder, const Text& text)
@@ -246,7 +247,7 @@ void Text::setDataAndUpdate(const String& newData, unsigned offsetOfReplacedData
 
     // FIXME: Does not seem correct to do this for 0 offset only.
     if (!offsetOfReplacedData) {
-        Ref document = this->document();
+        GCKeepAliveRef document = this->document();
         CheckedPtr textManipulationController = document->textManipulationControllerIfExists();
         if (textManipulationController && oldData != newData) [[unlikely]]
             textManipulationController->didUpdateContentForNode(*this);

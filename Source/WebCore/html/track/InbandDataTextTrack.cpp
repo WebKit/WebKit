@@ -34,11 +34,11 @@
 #include "ExceptionOr.h"
 #include "InbandTextTrackPrivate.h"
 #include "TextTrackList.h"
-#include <wtf/TZoneMallocInlines.h>
+#include "JSTextTrack.h"
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(InbandDataTextTrack);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL_WITH_WRAPPER(InbandDataTextTrack, TextTrack);
 
 inline InbandDataTextTrack::InbandDataTextTrack(ScriptExecutionContext& context, InbandTextTrackPrivate& trackPrivate)
     : InbandTextTrack(context, trackPrivate)
@@ -54,10 +54,22 @@ Ref<InbandDataTextTrack> InbandDataTextTrack::create(ScriptExecutionContext& con
 
 InbandDataTextTrack::~InbandDataTextTrack() = default;
 
+template<typename Visitor>
+void InbandDataTextTrack::visitGCMembers(Visitor& visitor) const
+{
+    TextTrack::visitGCMembers(visitor);
+#if ENABLE(DATACUE_VALUE)
+    m_incompleteCueMap.visit(visitor, *this);
+#endif
+}
+
+template void InbandDataTextTrack::visitGCMembers(JSC::AbstractSlotVisitor&) const;
+template void InbandDataTextTrack::visitGCMembers(JSC::SlotVisitor&) const;
+
 void InbandDataTextTrack::addDataCue(const MediaTime& start, const MediaTime& end, std::span<const uint8_t> data)
 {
     // FIXME: handle datacue creation on worker.
-    if (RefPtr document = dynamicDowncast<Document>(scriptExecutionContext()))
+    if (GCKeepAlivePtr document = dynamicDowncast<Document>(scriptExecutionContext()))
         addCue(DataCue::create(*document, start, end, data));
 }
 
@@ -66,7 +78,7 @@ void InbandDataTextTrack::addDataCue(const MediaTime& start, const MediaTime& en
 void InbandDataTextTrack::addDataCue(const MediaTime& start, const MediaTime& end, Ref<SerializedPlatformDataCue>&& platformValue, const String& type)
 {
     // FIXME: handle datacue creation on worker.
-    RefPtr document = dynamicDowncast<Document>(scriptExecutionContext());
+    GCKeepAlivePtr document = dynamicDowncast<Document>(scriptExecutionContext());
     if (!document)
         return;
 
@@ -83,7 +95,7 @@ void InbandDataTextTrack::addDataCue(const MediaTime& start, const MediaTime& en
     if (end.isPositiveInfinite()) {
         if (textTrackList && textTrackList->duration().isValid())
             cue->setEndTime(textTrackList->duration());
-        m_incompleteCueMap.append(cue.copyRef());
+        m_incompleteCueMap.append(*this, cue.get());
     }
 
     INFO_LOG(LOGIDENTIFIER, cue.get());
@@ -93,14 +105,11 @@ void InbandDataTextTrack::addDataCue(const MediaTime& start, const MediaTime& en
 
 RefPtr<DataCue> InbandDataTextTrack::findIncompleteCue(const SerializedPlatformDataCue& cueToFind)
 {
-    auto index = m_incompleteCueMap.findIf([&](const Ref<DataCue>& cue) {
-        return cueToFind.isEqual(*protect(cue->platformValue()));
-    });
-
-    if (index == notFound)
-        return nullptr;
-
-    return m_incompleteCueMap[index].ptr();
+    for (auto& cue : m_incompleteCueMap) {
+        if (cueToFind.isEqual(*protect(cue.platformValue())))
+            return &cue;
+    }
+    return nullptr;
 }
 
 void InbandDataTextTrack::updateDataCue(const MediaTime& start, const MediaTime& inEnd, SerializedPlatformDataCue& platformValue)
@@ -116,7 +125,7 @@ void InbandDataTextTrack::updateDataCue(const MediaTime& start, const MediaTime&
     if (end.isPositiveInfinite() && textTrackList && textTrackList->duration().isValid())
         end = textTrackList->duration();
     else
-        m_incompleteCueMap.removeFirst(cue.get());
+        m_incompleteCueMap.removeFirst(*this, *cue);
 
     INFO_LOG(LOGIDENTIFIER, "was start = ", cue->startMediaTime(), ", end = ", cue->endMediaTime(), ", will be start = ", start, ", end = ", end);
 
@@ -130,7 +139,7 @@ void InbandDataTextTrack::removeDataCue(const MediaTime&, const MediaTime&, Seri
 {
     if (auto cue = findIncompleteCue(platformValue)) {
         INFO_LOG(LOGIDENTIFIER, "removing: ", *cue);
-        m_incompleteCueMap.removeFirst(cue.get());
+        m_incompleteCueMap.removeFirst(*this, *cue);
         InbandTextTrack::removeCue(*cue);
     }
 }

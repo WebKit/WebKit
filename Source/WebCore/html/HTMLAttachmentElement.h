@@ -46,10 +46,10 @@ class ShadowRoot;
 class FragmentedSharedBuffer;
 
 class HTMLAttachmentElement final : public HTMLElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLAttachmentElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLAttachmentElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLAttachmentElement);
 public:
-    static Ref<HTMLAttachmentElement> create(const QualifiedName&, Document&);
+    template<typename Visitor> void visitGCMembers(Visitor&) const; // + its GCMembers (phase3-spec §8.2)
+    static HTMLAttachmentElement& create(const QualifiedName&, Document&);
     WEBCORE_EXPORT static String getAttachmentIdentifier(HTMLElement&);
     static URL archiveResourceURL(const String&);
 
@@ -151,17 +151,17 @@ private:
     String m_uniqueIdentifier;
     AttachmentIcon m_icon;
 
-    const RefPtr<HTMLImageElement> m_imageElement;
-    const RefPtr<HTMLImageElement> m_downloadImageElement;
-    const RefPtr<HTMLElement> m_containerElement;
-    const RefPtr<HTMLElement> m_placeholderElement;
-    const RefPtr<HTMLElement> m_progressElement;
-    const RefPtr<HTMLElement> m_informationBlock;
-    const RefPtr<HTMLElement> m_actionTextElement;
-    const RefPtr<HTMLElement> m_titleElement;
-    const RefPtr<HTMLElement> m_subtitleElement;
-    RefPtr<HTMLElement> m_saveArea;
-    RefPtr<HTMLElement> m_saveButton;
+    GCMember<HTMLImageElement> m_imageElement;
+    GCMember<HTMLImageElement> m_downloadImageElement;
+    GCMember<HTMLElement> m_containerElement;
+    GCMember<HTMLElement> m_placeholderElement;
+    GCMember<HTMLElement> m_progressElement;
+    GCMember<HTMLElement> m_informationBlock;
+    GCMember<HTMLElement> m_actionTextElement;
+    GCMember<HTMLElement> m_titleElement;
+    GCMember<HTMLElement> m_subtitleElement;
+    GCMember<HTMLElement> m_saveArea;
+    GCMember<HTMLElement> m_saveButton;
     mutable RefPtr<DOMRectReadOnly> m_saveButtonClientRect;
     uint64_t m_latestIconRequestID { 0 };
 

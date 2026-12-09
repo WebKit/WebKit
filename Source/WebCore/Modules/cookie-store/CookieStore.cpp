@@ -587,7 +587,7 @@ void CookieStore::cookiesDeleted(const String& host, const Vector<Cookie>& cooki
 void CookieStore::stop()
 {
     // FIXME: This should work for service worker contexts as well.
-    RefPtr document = dynamicDowncast<Document>(scriptExecutionContext());
+    GCKeepAlivePtr document = dynamicDowncast<Document>(scriptExecutionContext());
     if (!document)
         return;
 
@@ -621,7 +621,7 @@ ScriptExecutionContext* CookieStore::scriptExecutionContext() const
 void CookieStore::eventListenersDidChange()
 {
     // FIXME: This should work for service worker contexts as well.
-    RefPtr document = dynamicDowncast<Document>(scriptExecutionContext());
+    GCKeepAlivePtr document = dynamicDowncast<Document>(scriptExecutionContext());
     if (!document)
         return;
 

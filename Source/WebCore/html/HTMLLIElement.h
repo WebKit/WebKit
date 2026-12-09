@@ -27,11 +27,10 @@
 namespace WebCore {
 
 class HTMLLIElement final : public HTMLElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLLIElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLLIElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLLIElement);
 public:
-    static Ref<HTMLLIElement> create(Document&);
-    static Ref<HTMLLIElement> create(const QualifiedName&, Document&);
+    static HTMLLIElement& create(Document&);
+    static HTMLLIElement& create(const QualifiedName&, Document&);
 
 private:
     HTMLLIElement(const QualifiedName&, Document&);

@@ -1283,7 +1283,10 @@ void WebProcess::setTextScaleFactor(std::optional<float> textScaleFactor)
     if (textScaleFactor == WebCore::textScaleFactor())
         return;
     WebCore::setTextScaleFactor(textScaleFactor);
-    for (Ref document : copyToVectorOf<Ref<Document>>(Document::allDocuments())) {
+    Vector<Ref<Document>> documents;
+    for (auto& document : Document::allDocuments())
+        documents.append(document.get());
+    for (Ref document : documents) {
         if (document->textScaleMeta() == TextScaleMeta::Scale)
             document->updateStyleAfterChangeInEnvironment();
     }

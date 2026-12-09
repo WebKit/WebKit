@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html>
+<body>
+<div id="container"><p id="a">first</p><p id="b">second</p></div>
+<script src="../../../resources/js-test.js"></script>
+<script>
+description("GC-allocated Highlight: identity and expandos survive GC, a highlight keeps its ranges, and unreferenced highlights and their ranges are collected.");
+jsTestIsAsync = true;
+
+var a = document.getElementById("a");
+var b = document.getElementById("b");
+
+// Registered highlights are kept by the registry.
+(function() {
+    var range = document.createRange();
+    range.selectNodeContents(a);
+    range.expando = "range expando";
+    var highlight = new Highlight(range, new StaticRange({ startContainer: b.firstChild, startOffset: 1, endContainer: b.firstChild, endOffset: 3 }));
+    highlight.expando = "highlight expando";
+    highlight.priority = 3;
+    CSS.highlights.set("registered", highlight);
+})();
+gc();
+gc();
+shouldBeEqualToString("CSS.highlights.get('registered').expando", "highlight expando");
+shouldBe("CSS.highlights.get('registered').priority", "3");
+shouldBe("CSS.highlights.get('registered').size", "2");
+shouldBeTrue("CSS.highlights.get('registered') === CSS.highlights.get('registered')");
+var ranges = Array.from(CSS.highlights.get('registered'));
+shouldBeEqualToString("ranges[0].expando", "range expando");
+shouldBeEqualToString("ranges[0].toString()", "first");
+shouldBe("ranges[1].endOffset", "3");
+shouldBeTrue("ranges[1] instanceof StaticRange");
+ranges = null;
+
+// Removing and re-adding a range, and clearing, after GC.
+var highlight = CSS.highlights.get("registered");
+var first = Array.from(highlight)[0];
+shouldBeTrue("highlight.delete(first)");
+gc();
+shouldBe("highlight.size", "1");
+highlight.add(first);
+first = null;
+gc();
+gc();
+shouldBe("highlight.size", "2");
+shouldBeEqualToString("Array.from(highlight)[1].expando", "range expando");
+highlight.clear();
+shouldBe("highlight.size", "0");
+highlight = null;
+CSS.highlights.delete("registered");
+
+// Unreferenced highlights, their ranges and the detached trees the ranges point into are collected.
+var weakHighlight;
+var weakRange;
+var weakNode;
+(function() {
+    var detached = document.createElement("div");
+    detached.innerHTML = "<span>one</span><span>two</span>";
+    var range = document.createRange();
+    range.setStart(detached.firstChild, 0);
+    range.setEnd(detached.lastChild, 1);
+    var highlight = new Highlight(range);
+    highlight.cycle = range;
+    range.cycle = highlight;
+    weakHighlight = new WeakRef(highlight);
+    weakRange = new WeakRef(range);
+    weakNode = new WeakRef(detached);
+})();
+
+setTimeout(function() {
+    gc();
+    gc();
+    setTimeout(function() {
+        gc();
+        shouldBeUndefined("weakHighlight.deref()");
+        shouldBeUndefined("weakRange.deref()");
+        shouldBeUndefined("weakNode.deref()");
+        finishJSTest();
+    }, 0);
+}, 0);
+</script>
+</body>
+</html>

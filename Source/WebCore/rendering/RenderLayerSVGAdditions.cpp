@@ -828,7 +828,7 @@ void RenderLayer::paintRendererByApplyingTransformForSVG(GraphicsContext& contex
     if (!localToContainerTransform)
         return;
 
-    Ref document = rendererToPaint->document();
+    GCKeepAliveRef document = rendererToPaint->document();
     float deviceScaleFactor = document->deviceScaleFactor();
 
     ASSERT(paintingInfo.subpixelOffset.isZero());

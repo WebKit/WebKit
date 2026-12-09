@@ -27,11 +27,12 @@
 #include "FormDataEvent.h"
 
 #include "DOMFormData.h"
+#include "JSFormDataEvent.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(FormDataEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(FormDataEvent);
 
 Ref<FormDataEvent> FormDataEvent::create(const AtomString& eventType, Init&& init)
 {

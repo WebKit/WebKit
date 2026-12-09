@@ -35,6 +35,7 @@ namespace WebCore {
 class VideoTrack;
 
 class VideoTrackList final : public TrackListBase {
+    WEBCORE_MAKE_GC_ALLOCATED(VideoTrackList);
 public:
     static Ref<VideoTrackList> create(ScriptExecutionContext* context)
     {
@@ -42,7 +43,7 @@ public:
         list->suspendIfNeeded();
         return list;
     }
-    virtual ~VideoTrackList();
+    virtual ~VideoTrackList(); // Runs at sweep.
 
     RefPtr<VideoTrack> getTrackById(const AtomString&) const;
     RefPtr<VideoTrack> getTrackById(TrackID) const;
@@ -62,6 +63,9 @@ private:
     explicit VideoTrackList(ScriptExecutionContext*);
 };
 static_assert(sizeof(VideoTrackList) == sizeof(TrackListBase));
+
+// GCMemberTraits<VideoTrackList> (TrackBase.h) finds the cell at (TrackListBase*) - 16.
+static_assert(std::is_base_of_v<TrackListBase, VideoTrackList> && std::is_same_v<VideoTrackList::GCRootType, TrackListBase>);
 
 } // namespace WebCore
 

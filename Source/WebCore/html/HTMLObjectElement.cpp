@@ -36,6 +36,7 @@
 #include "HTMLMetaElement.h"
 #include "HTMLNames.h"
 #include "HTMLParamElement.h"
+#include "JSHTMLObjectElement.h"
 #include "LocalFrame.h"
 #include "MIMETypeRegistry.h"
 #include "NodeList.h"
@@ -58,7 +59,9 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLObjectElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLObjectElement);
+
+static_assert(gcWeakPtrBasesAreValid<HTMLObjectElement>());
 
 using namespace HTMLNames;
 
@@ -68,15 +71,13 @@ inline HTMLObjectElement::HTMLObjectElement(const QualifiedName& tagName, Docume
     ASSERT(hasTagName(objectTag));
 }
 
-Ref<HTMLObjectElement> HTMLObjectElement::create(const QualifiedName& tagName, Document& document)
+HTMLObjectElement& HTMLObjectElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new HTMLObjectElement(tagName, document));
+    return *new HTMLObjectElement(tagName, document);
 }
 
-HTMLObjectElement::~HTMLObjectElement()
-{
-    clearForm();
-}
+// At sweep: as in ~HTMLFormControlElement (phase3-spec §7.2 W).
+HTMLObjectElement::~HTMLObjectElement() = default;
 
 int HTMLObjectElement::defaultTabIndex() const
 {
@@ -221,7 +222,6 @@ void HTMLObjectElement::updateWidget(CreatePlugins createPlugins)
 
     setNeedsWidgetUpdate(false);
 
-    Ref protectedThis = *this; // Plugin loading can make arbitrary DOM mutations.
 
     // HTML5 says that fallback content should be rendered if a non-empty
     // classid is specified for which the UA can't find a suitable plug-in.
@@ -309,7 +309,7 @@ void HTMLObjectElement::addSubresourceAttributeURLs(OrderedHashSet<URL>& urls) c
 {
     HTMLPlugInElement::addSubresourceAttributeURLs(urls);
 
-    addSubresourceURL(urls, protect(document())->encodingParseURL(attributeWithoutSynchronization(dataAttr)));
+    addSubresourceURL(urls, keepAlive(document())->encodingParseURL(attributeWithoutSynchronization(dataAttr)));
 }
 
 void HTMLObjectElement::didMoveToNewDocument(Document& oldDocument, Document& newDocument)

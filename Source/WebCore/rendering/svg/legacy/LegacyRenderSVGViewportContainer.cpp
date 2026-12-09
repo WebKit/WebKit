@@ -60,7 +60,7 @@ void LegacyRenderSVGViewportContainer::applyViewportClip(PaintInfo& paintInfo)
 
 void LegacyRenderSVGViewportContainer::calcViewport()
 {
-    Ref element = svgSVGElement();
+    GCKeepAliveRef element = svgSVGElement();
     SVGLengthContext lengthContext(element.ptr());
     FloatRect newViewport(element->x().value(lengthContext), element->y().value(lengthContext), element->width().value(lengthContext), element->height().value(lengthContext));
 
@@ -86,7 +86,7 @@ bool LegacyRenderSVGViewportContainer::calculateLocalTransform()
 
 AffineTransform LegacyRenderSVGViewportContainer::viewportTransform() const
 {
-    return protect(svgSVGElement())->viewBoxToViewTransform(m_viewport.width(), m_viewport.height());
+    return svgSVGElement().viewBoxToViewTransform(m_viewport.width(), m_viewport.height());
 }
 
 bool LegacyRenderSVGViewportContainer::pointIsInsideViewportClip(const FloatPoint& pointInParent)

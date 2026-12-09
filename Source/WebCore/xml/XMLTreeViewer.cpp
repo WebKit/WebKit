@@ -57,7 +57,7 @@ XMLTreeViewer::XMLTreeViewer(Document& document)
 void XMLTreeViewer::transformDocumentToTreeView()
 {
     String scriptString = StringImpl::createWithoutCopying(byteCast<Latin1Character>(std::span { XMLViewer_js }));
-    Ref document = m_document.get();
+    GCKeepAliveRef document = m_document.get();
     RefPtr frame = document->frame();
     protect(frame->script())->evaluateIgnoringException(ScriptSourceCode(scriptString, JSC::SourceTaintedOrigin::Untainted));
     protect(frame->script())->evaluateIgnoringException(ScriptSourceCode(AtomString("prepareWebKitXMLViewer('This XML file does not appear to have any style information associated with it. The document tree is shown below.');"_s), JSC::SourceTaintedOrigin::Untainted));

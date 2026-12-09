@@ -27,10 +27,9 @@ namespace WebCore {
 class HTMLDetailsElement;
 
 class HTMLSummaryElement final : public HTMLElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLSummaryElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLSummaryElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLSummaryElement);
 public:
-    NODELETE static Ref<HTMLSummaryElement> create(const QualifiedName&, Document&);
+    NODELETE static HTMLSummaryElement& create(const QualifiedName&, Document&);
 
     bool isActiveSummary() const;
     bool willRespondToMouseClickEventsWithEditability(Editability) const final;

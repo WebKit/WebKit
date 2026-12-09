@@ -100,13 +100,13 @@ const AtomString& RangeInputType::formControlType() const
 double RangeInputType::valueAsDouble() const
 {
     ASSERT(element());
-    return parseToDoubleForNumberType(protect(element())->value().get());
+    return parseToDoubleForNumberType(element()->value().get());
 }
 
 ExceptionOr<void> RangeInputType::setValueAsDecimal(const Decimal& newValue, TextFieldEventBehavior eventBehavior) const
 {
     ASSERT(element());
-    protect(element())->setValue(serialize(newValue), eventBehavior);
+    element()->setValue(serialize(newValue), eventBehavior);
     return { };
 }
 
@@ -123,7 +123,7 @@ bool RangeInputType::supportsRequired() const
 StepRange RangeInputType::createStepRange(AnyStepHandling anyStepHandling) const
 {
     ASSERT(element());
-    Ref element = *this->element();
+    GCKeepAliveRef element = *this->element();
     const Decimal stepBase = findStepBase(rangeDefaultStepBase);
     const Decimal minimum = parseToNumber(element->attributeWithoutSynchronization(minAttr), rangeDefaultMinimum);
     const Decimal maximum = ensureMaximum(parseToNumber(element->attributeWithoutSynchronization(maxAttr), rangeDefaultMaximum), minimum);
@@ -144,14 +144,14 @@ void RangeInputType::handleMouseDownEvent(MouseEvent& event)
     if (element->isDisabledFormControl())
         return;
 
-    RefPtr targetNode = dynamicDowncast<Node>(event.target());
+    GCKeepAlivePtr targetNode = dynamicDowncast<Node>(event.target());
     if (!targetNode)
         return;
 
     ASSERT(element->shadowRoot());
     if (targetNode != element.ptr() && !targetNode->isDescendantOf(element->userAgentShadowRoot()))
         return;
-    Ref thumb = typedSliderThumbElement();
+    GCKeepAliveRef thumb = typedSliderThumbElement();
     if (targetNode == thumb.ptr())
         return;
     thumb->dragFrom(LayoutPoint(event.absoluteLocation()));
@@ -191,14 +191,14 @@ void RangeInputType::disabledStateChanged()
 {
     if (!hasCreatedShadowSubtree())
         return;
-    protect(typedSliderThumbElement())->hostDisabledStateChanged();
+    typedSliderThumbElement().hostDisabledStateChanged();
 }
 
 auto RangeInputType::handleKeydownEvent(KeyboardEvent& event) -> ShouldCallBaseEventHandler
 {
     ASSERT(element());
 
-    Ref element = *this->element();
+    GCKeepAliveRef element = *this->element();
     if (element->isDisabledFormControl())
         return ShouldCallBaseEventHandler::Yes;
 
@@ -255,14 +255,14 @@ void RangeInputType::createShadowSubtree()
     ASSERT(element());
     ASSERT(element()->userAgentShadowRoot());
 
-    Ref element = *this->element();
-    Ref document = element->document();
+    GCKeepAliveRef element = *this->element();
+    GCKeepAliveRef document = element->document();
 
-    Ref shadowRoot = *element->userAgentShadowRoot();
+    GCKeepAliveRef shadowRoot = *element->userAgentShadowRoot();
     ScriptDisallowedScope::EventAllowedScope eventAllowedScope { shadowRoot };
 
-    Ref track = HTMLDivElement::create(document);
-    Ref container = SliderContainerElement::create(document);
+    GCKeepAliveRef track = HTMLDivElement::create(document);
+    GCKeepAliveRef container = SliderContainerElement::create(document);
     shadowRoot->appendChild(ContainerNode::ChildChange::Source::Parser, container);
     container->appendChild(ContainerNode::ChildChange::Source::Parser, track);
 
@@ -329,7 +329,7 @@ String RangeInputType::serialize(const Decimal& value) const
 // FIXME: Could share this with BaseClickableWithKeyInputType and BaseCheckableInputType if we had a common base class.
 bool RangeInputType::accessKeyAction(bool sendMouseEvents)
 {
-    RefPtr element = this->element();
+    auto* element = this->element();
     return InputType::accessKeyAction(sendMouseEvents) || (element && element->dispatchSimulatedClick(0, sendMouseEvents ? SendMouseUpDownEvents : SendNoEvents));
 }
 
@@ -340,12 +340,12 @@ void RangeInputType::attributeChanged(const QualifiedName& name)
     case AttributeNames::minAttr:
     case AttributeNames::valueAttr:
         // Sanitize the value.
-        if (RefPtr element = this->element()) {
+        if (auto* element = this->element()) {
             if (element->hasDirtyValue())
                 element->setValue(element->value());
         }
         if (hasCreatedShadowSubtree())
-            protect(typedSliderThumbElement())->setPositionFromValue();
+            typedSliderThumbElement().setPositionFromValue();
         break;
     default:
         break;
@@ -361,10 +361,10 @@ void RangeInputType::setValue(const String& value, bool valueChanged, TextFieldE
         return;
 
     if (eventBehavior == DispatchNoEvent)
-        protect(element())->setTextAsOfLastFormControlChangeEvent(String(value));
+        element()->setTextAsOfLastFormControlChangeEvent(String(value));
 
     if (hasCreatedShadowSubtree())
-        protect(typedSliderThumbElement())->setPositionFromValue();
+        typedSliderThumbElement().setPositionFromValue();
 }
 
 ValueOrReference<String> RangeInputType::fallbackValue() const
@@ -387,7 +387,7 @@ bool RangeInputType::shouldRespectListAttribute()
 void RangeInputType::dataListMayHaveChanged()
 {
     m_tickMarkValuesDirty = true;
-    RefPtr sliderTrackElement = this->sliderTrackElement();
+    GCKeepAlivePtr sliderTrackElement = this->sliderTrackElement();
     if (!sliderTrackElement)
         return;
     if (CheckedPtr renderer = sliderTrackElement->renderer())
@@ -401,14 +401,14 @@ void RangeInputType::updateTickMarkValues()
     m_tickMarkValues.clear();
     m_tickMarkValuesDirty = false;
     ASSERT(element());
-    Ref element = *this->element();
+    GCKeepAliveRef element = *this->element();
     RefPtr dataList = element->dataList();
     if (!dataList)
         return;
     Ref options = dataList->options();
     m_tickMarkValues.reserveCapacity(options->length());
     for (unsigned i = 0; i < options->length(); ++i) {
-        Ref optionElement = downcast<HTMLOptionElement>(*options->item(i));
+        GCKeepAliveRef optionElement = downcast<HTMLOptionElement>(*options->item(i));
         auto optionValue = optionElement->value();
         if (!element->isValidValue(optionValue))
             continue;

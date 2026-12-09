@@ -33,7 +33,7 @@ namespace WebCore {
 class RTCIceCandidate;
 
 class RTCPeerConnectionIceEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(RTCPeerConnectionIceEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(RTCPeerConnectionIceEvent);
 public:
     virtual ~RTCPeerConnectionIceEvent();
 

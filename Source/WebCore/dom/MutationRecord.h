@@ -31,15 +31,12 @@
 
 #pragma once
 
-#include <wtf/RefCounted.h>
+#include <WebCore/GCAllocation.h>
+#include <WebCore/GCObject.h>
+#include <wtf/Forward.h>
+#include <wtf/Ref.h>
 #include <wtf/RefPtr.h>
 #include <wtf/text/WTFString.h>
-
-namespace JSC {
-
-class AbstractSlotVisitor;
-
-}
 
 namespace WebCore {
 
@@ -50,13 +47,21 @@ class Node;
 class NodeList;
 class QualifiedName;
 
-class MutationRecord : public RefCounted<MutationRecord> {
+// GC DOM Phase 2: every record lives in its main-world JS wrapper cell, and Ref<MutationRecord>
+// is a pin (MutationObserver's pending queue, the interest group while it enqueues). The concrete
+// classes (MutationRecord.cpp) hold their nodes in GCMembers (refcounted until the Node flip, and
+// reporting the nodes' opaque roots), and their node lists and the wrapped record in traced
+// GCMembers. MutationRecord is their GC root, at offset 0 of each.
+class MutationRecord : public GCObject {
+    WEBCORE_MAKE_GC_ALLOCATED(MutationRecord);
 public:
-    NODELETE static Ref<MutationRecord> createChildList(ContainerNode& target, Ref<NodeList>&& added, Ref<NodeList>&& removed, RefPtr<Node>&& previousSibling, RefPtr<Node>&& nextSibling);
-    NODELETE static Ref<MutationRecord> createAttributes(Element& target, const QualifiedName&, const AtomString& oldValue);
-    NODELETE static Ref<MutationRecord> createCharacterData(CharacterData& target, const String& oldValue);
+    using GCRootType = MutationRecord;
 
-    NODELETE static Ref<MutationRecord> createWithNullOldValue(MutationRecord&);
+    static Ref<MutationRecord> createChildList(ContainerNode& target, Ref<NodeList>&& added, Ref<NodeList>&& removed, RefPtr<Node>&& previousSibling, RefPtr<Node>&& nextSibling);
+    static Ref<MutationRecord> createAttributes(Element& target, const QualifiedName&, const AtomString& oldValue);
+    static Ref<MutationRecord> createCharacterData(CharacterData& target, const String& oldValue);
+
+    static Ref<MutationRecord> createWithNullOldValue(MutationRecord&);
 
     virtual ~MutationRecord();
 
@@ -73,7 +78,11 @@ public:
 
     virtual String oldValue() { return String(); }
 
-    virtual void visitNodesInGCThread(JSC::AbstractSlotVisitor&) const = 0;
+    // GC thread, possibly on a zeroed body (no virtual calls). Each concrete class defines its own.
+    template<typename Visitor> void visitGCMembers(Visitor&) const { }
+
+protected:
+    MutationRecord() { didConstructGCRoot(this); }
 };
 
 } // namespace WebCore

@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html>
+<head>
+<style id="documentStyle">p { color: green; }</style>
+</head>
+<body>
+<script>
+if (location.search != "?plain") {
+// Expando cycles between this document, a shadow root and their parts (implementation, styleSheets).
+document.impl = document.implementation;
+document.implementation.doc = document;
+document.sheets = document.styleSheets;
+document.styleSheets.doc = document;
+document.styleSheets.firstSheet = document.styleSheets[0];
+
+var host = document.body.appendChild(document.createElement("div"));
+var shadowRoot = host.attachShadow({ mode: "open" });
+shadowRoot.appendChild(document.createElement("style")).textContent = "p { color: blue; }";
+host.sheets = shadowRoot.styleSheets;
+shadowRoot.styleSheets.host = host;
+shadowRoot.styleSheets.doc = document;
+
+// The shadow root of a detached host.
+var detachedHost = document.createElement("div");
+var detachedShadowRoot = detachedHost.attachShadow({ mode: "closed" });
+detachedShadowRoot.appendChild(document.createElement("style")).textContent = "p { color: red; }";
+detachedHost.sheets = detachedShadowRoot.styleSheets;
+detachedShadowRoot.styleSheets.host = detachedHost;
+detachedShadowRoot.styleSheets.doc = document;
+}
+</script>
+</body>
+</html>

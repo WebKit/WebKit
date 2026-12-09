@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include <WebCore/GCOwnedRef.h>
 #include <WebCore/RegistrableDomain.h>
 #include <WebCore/Supplementable.h>
 #include <wtf/TZoneMalloc.h>
@@ -102,7 +103,7 @@ private:
 
     std::unique_ptr<UserGestureIndicator> m_temporaryUserGesture;
     
-    WeakRef<Document, WeakPtrImplWithEventTargetData> m_document;
+    GCOwnedRef<Document> m_document; // The owner.
 
     uint8_t m_numberOfTimesExplicitlyDeniedFrameSpecificStorageAccess = 0;
 

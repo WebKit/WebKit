@@ -59,7 +59,7 @@ struct ApplePayShippingContactUpdate;
 struct ApplePayShippingMethodUpdate;
 template<typename> class ExceptionOr;
 
-class ApplePaySession final : public PaymentSession, public ActiveDOMObject, public EventTarget {
+class ApplePaySession final : public PaymentSession, public ActiveDOMObject, public ScriptWrappableEventTarget {
     WTF_MAKE_TZONE_ALLOCATED(ApplePaySession);
 public:
     static ExceptionOr<Ref<ApplePaySession>> create(Document&, unsigned version, ApplePayPaymentRequest&&);

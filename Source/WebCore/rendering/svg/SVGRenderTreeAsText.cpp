@@ -221,7 +221,7 @@ static void writeSVGStrokePaintingResource(TextStream& ts, const RenderElement& 
     if (!dashArray.isEmpty())
         writeNameValuePair(ts, "dash array"_s, dashArray);
 
-    if (RefPtr element = dynamicDowncast<SVGGeometryElement>(shape)) {
+    if (GCKeepAlivePtr element = dynamicDowncast<SVGGeometryElement>(shape)) {
         double pathLength = element->pathLength();
         writeIfNotDefault(ts, "path length"_s, pathLength, 0.0);
     }
@@ -241,7 +241,7 @@ void writeSVGPaintingFeatures(TextStream& ts, const RenderElement& renderer, Opt
     if (auto* shape = dynamicDowncast<LegacyRenderSVGShape>(renderer)) {
         Color fallbackColor;
         if (auto* strokePaintingResource = LegacyRenderSVGResource::strokePaintingResource(const_cast<LegacyRenderSVGShape&>(*shape), style, fallbackColor))
-            writeSVGStrokePaintingResource(ts, renderer, *strokePaintingResource, protect(shape->graphicsElement()));
+            writeSVGStrokePaintingResource(ts, renderer, *strokePaintingResource, shape->graphicsElement());
 
         if (auto* fillPaintingResource = LegacyRenderSVGResource::fillPaintingResource(const_cast<LegacyRenderSVGShape&>(*shape), style, fallbackColor))
             writeSVGFillPaintingResource(ts, renderer, *fillPaintingResource);
@@ -250,7 +250,7 @@ void writeSVGPaintingFeatures(TextStream& ts, const RenderElement& renderer, Opt
     } else if (auto* shape = dynamicDowncast<RenderSVGShape>(renderer)) {
         Color fallbackColor;
         if (auto* strokePaintingResource = LegacyRenderSVGResource::strokePaintingResource(const_cast<RenderSVGShape&>(*shape), style, fallbackColor))
-            writeSVGStrokePaintingResource(ts, renderer, *strokePaintingResource, protect(shape->graphicsElement()));
+            writeSVGStrokePaintingResource(ts, renderer, *strokePaintingResource, shape->graphicsElement());
 
         if (auto* fillPaintingResource = LegacyRenderSVGResource::fillPaintingResource(const_cast<RenderSVGShape&>(*shape), style, fallbackColor))
             writeSVGFillPaintingResource(ts, renderer, *fillPaintingResource);
@@ -323,7 +323,7 @@ void writeSVGGraphicsElement(TextStream& ts, const SVGGraphicsElement& svgElemen
 static TextStream& operator<<(TextStream& ts, const LegacyRenderSVGShape& shape)
 {
     writePositionAndStyle(ts, shape);
-    writeSVGGraphicsElement(ts, protect(shape.graphicsElement()));
+    writeSVGGraphicsElement(ts, shape.graphicsElement());
     return ts;
 }
 
@@ -417,7 +417,7 @@ static void writeStandardPrefix(TextStream& ts, const RenderObject& object, Opti
         ts << ' ' << &object;
 
     if (object.node())
-        ts << " {"_s << protect(object.node())->nodeName() << '}';
+        ts << " {"_s << keepAlive(object.node())->nodeName() << '}';
 
     writeDebugInfo(ts, object, behavior);
 }
@@ -460,7 +460,7 @@ void writeSVGResourceContainer(TextStream& ts, const LegacyRenderSVGResourceCont
         writeNameValuePair(ts, "primitiveUnits"_s, filter->primitiveUnits());
         ts << '\n';
         // Creating a placeholder filter which is passed to the builder.
-        Ref filterElement = filter->filterElement();
+        GCKeepAliveRef filterElement = filter->filterElement();
         auto placeholderFilter = SVGFilterRenderer::create(filterElement.ptr(), filterElement, FilterGeometry {
                 .referenceBox = { },
                 .filterRegion = { },
@@ -499,7 +499,7 @@ void writeSVGResourceContainer(TextStream& ts, const LegacyRenderSVGResourceCont
         // Dump final results that are used for rendering. No use in asking SVGGradientElement for its gradientUnits(), as it may
         // link to other gradients using xlink:href, we need to build the full inheritance chain, aka. collectGradientProperties()
         LinearGradientAttributes attributes;
-        protect(gradient->linearGradientElement())->collectGradientAttributes(attributes);
+        gradient->linearGradientElement().collectGradientAttributes(attributes);
         writeCommonGradientProperties(ts, attributes.spreadMethod(), attributes.gradientTransform(), attributes.gradientUnits());
 
         ts << " [start="_s << gradient->startPoint(attributes) << "] [end="_s << gradient->endPoint(attributes) << "]\n"_s;
@@ -507,7 +507,7 @@ void writeSVGResourceContainer(TextStream& ts, const LegacyRenderSVGResourceCont
         // Dump final results that are used for rendering. No use in asking SVGGradientElement for its gradientUnits(), as it may
         // link to other gradients using xlink:href, we need to build the full inheritance chain, aka. collectGradientProperties()
         RadialGradientAttributes attributes;
-        protect(gradient->radialGradientElement())->collectGradientAttributes(attributes);
+        gradient->radialGradientElement().collectGradientAttributes(attributes);
         writeCommonGradientProperties(ts, attributes.spreadMethod(), attributes.gradientTransform(), attributes.gradientUnits());
 
         FloatPoint focalPoint = gradient->focalPoint(attributes);
@@ -577,7 +577,7 @@ void writeSVGGradientStop(TextStream& ts, const RenderSVGGradientStop& stop, Opt
 {
     writeStandardPrefix(ts, stop, behavior);
 
-    ts << " [offset="_s << stop.element().offset() << "] [color="_s << protect(stop.element())->stopColorIncludingOpacity() << "]\n"_s;
+    ts << " [offset="_s << stop.element().offset() << "] [color="_s << keepAlive(stop.element())->stopColorIncludingOpacity() << "]\n"_s;
 }
 
 void writeResources(TextStream& ts, const RenderObject& renderer, OptionSet<RenderAsTextFlag> behavior)
@@ -589,7 +589,7 @@ void writeResources(TextStream& ts, const RenderObject& renderer, OptionSet<Rend
     // For now leave the DRT output as is, but later on we should change this so cycles are properly ignored in the DRT output.
     if (style->hasPositionedMask()) {
         if (RefPtr maskImage = style->maskLayers().usedFirst().image().tryStyleImage()) {
-            Ref document = renderer.document();
+            GCKeepAliveRef document = renderer.document();
             auto resourceID = SVGURIReference::fragmentIdentifierFromIRIString(maskImage->url(), document);
             if (CheckedPtr masker = getRenderSVGResourceById<LegacyRenderSVGResourceMasker>(protect(renderer.treeScopeForSVGReferences()), resourceID)) {
                 ts << indent << ' ';

@@ -135,7 +135,7 @@ const String& MediaKeySession::sessionId() const
 bool MediaKeySession::hasSecurityOrigin(const String& origin) const
 {
     String sessionOrigin;
-    if (RefPtr document = downcast<Document>(scriptExecutionContext()))
+    if (GCKeepAlivePtr document = downcast<Document>(scriptExecutionContext()))
         sessionOrigin = protect(document->securityOrigin())->toString();
     return origin == sessionOrigin;
 }
@@ -856,7 +856,7 @@ void MediaKeySession::sessionClosed()
 
 String MediaKeySession::mediaKeysStorageDirectory() const
 {
-    RefPtr document = downcast<Document>(scriptExecutionContext());
+    GCKeepAlivePtr document = downcast<Document>(scriptExecutionContext());
     return document ? document->mediaKeysStorageDirectory() : emptyString();
 }
 

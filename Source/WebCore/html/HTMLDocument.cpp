@@ -73,6 +73,7 @@
 #include "HTMLHtmlElement.h"
 #include "HTMLIFrameElement.h"
 #include "HTMLNames.h"
+#include "JSHTMLDocument.h"
 #include "LocalDOMWindow.h"
 #include "LocalFrame.h"
 #include "LocalFrameView.h"
@@ -85,13 +86,13 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLDocument);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLDocument);
 
 using namespace HTMLNames;
 
-Ref<HTMLDocument> HTMLDocument::createSynthesizedDocument(LocalFrame& frame, const URL& url)
+HTMLDocument& HTMLDocument::createSynthesizedDocument(LocalFrame& frame, const URL& url)
 {
-    auto document = adoptRef(*new HTMLDocument(&frame, frame.settings(), url, { }, { DocumentClass::HTML }, { ConstructionFlag::Synthesized }));
+    GCKeepAliveRef document = *new HTMLDocument(&frame, frame.settings(), url, { }, { DocumentClass::HTML }, { ConstructionFlag::Synthesized });
     document->addToContextsMap();
     return document;
 }
@@ -128,7 +129,7 @@ std::optional<Variant<Ref<WindowProxy>, Ref<Element>, Ref<HTMLCollection>>> HTML
     }
 
     Ref element = *documentNamedItem(name);
-    if (RefPtr iframe = dynamicDowncast<HTMLIFrameElement>(element)) [[unlikely]] {
+    if (auto* iframe = dynamicDowncast<HTMLIFrameElement>(element)) [[unlikely]] {
         if (RefPtr window = iframe->contentWindow())
             return Variant<Ref<WindowProxy>, Ref<Element>, Ref<HTMLCollection>> { window.releaseNonNull() };
     }

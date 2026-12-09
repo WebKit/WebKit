@@ -149,9 +149,9 @@ void EnvironmentVariables::setLinkParameters(const LinkParameters& parameters)
         );
     }
 
-    Ref<Document> document = m_document.get();
+    GCKeepAliveRef<Document> document = m_document.get();
     document->styleScope().invalidateMatchedDeclarationsCache();
-    if (RefPtr documentElement = document->documentElement())
+    if (auto* documentElement = document->documentElement())
         documentElement->invalidateStyleForSubtree();
 }
 
@@ -201,7 +201,7 @@ void EnvironmentVariables::updateSafeAreaInsetVariables()
 void EnvironmentVariables::didChangeSafeAreaInsets()
 {
     updateSafeAreaInsetVariables();
-    protect(m_document)->invalidateMatchedPropertiesCacheAndForceStyleRecalc();
+    m_document.get().invalidateMatchedPropertiesCacheAndForceStyleRecalc();
 }
 
 void EnvironmentVariables::updateFullscreenVariables()
@@ -220,13 +220,13 @@ void EnvironmentVariables::updateFullscreenVariables()
 void EnvironmentVariables::didChangeFullscreenInsets()
 {
     updateFullscreenVariables();
-    protect(m_document)->invalidateMatchedPropertiesCacheAndForceStyleRecalc();
+    m_document.get().invalidateMatchedPropertiesCacheAndForceStyleRecalc();
 }
 
 void EnvironmentVariables::setFullscreenAutoHideDuration(Seconds duration)
 {
     setValueForVariable(UADefinedVariable::FullscreenAutoHideDuration, variableDataForPositiveDuration(duration));
-    protect(m_document)->invalidateMatchedPropertiesCacheAndForceStyleRecalc();
+    m_document.get().invalidateMatchedPropertiesCacheAndForceStyleRecalc();
 }
 
 void EnvironmentVariables::updateViewportSegmentVariables()
@@ -287,7 +287,7 @@ void EnvironmentVariables::updateViewportSegmentVariables()
 void EnvironmentVariables::didChangeViewportSegments()
 {
     updateViewportSegmentVariables();
-    protect(m_document)->invalidateMatchedPropertiesCacheAndForceStyleRecalc();
+    m_document.get().invalidateMatchedPropertiesCacheAndForceStyleRecalc();
 }
 
 }

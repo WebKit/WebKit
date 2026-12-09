@@ -32,7 +32,7 @@ namespace WebCore {
 class SpeechRecognitionResultList;
 
 class SpeechRecognitionEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(SpeechRecognitionEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(SpeechRecognitionEvent);
 public:
     struct Init : EventInit {
         uint32_t resultIndex;

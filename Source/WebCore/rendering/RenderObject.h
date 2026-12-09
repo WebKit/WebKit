@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include <WebCore/GCOwnedRef.h>
 #include <WebCore/LayoutRect.h>
 #include <WebCore/PlatformLayerIdentifier.h>
 #include <WebCore/Position.h>
@@ -1063,6 +1064,14 @@ public:
 
     void destroy();
 
+    // GC DOM verification (Debug, or JSC_verifyEmbedderTracing: GCDOMHeap::registerConstraints() enables it for the node
+    // heap). While it is on, a renderer is registered from its construction until willBeDestroyedAndForgetNode(), and the
+    // end of each collection checks that the node of every registered renderer is marked
+    // (GCDOMHeap::verifyRendererNodesAreMarked()).
+    static void enableNodeTrackingForGCVerification();
+    // Any thread, with the world stopped (the end of a collection).
+    static void forEachNodeOfLiveRendererForGCVerification(const ScopedLambda<void(const Node&)>&);
+
     // Virtual function helpers for the deprecated Flexible Box Layout (display: -webkit-box).
     bool isRenderDeprecatedFlexibleBox() const { return m_type == RenderObject::Type::DeprecatedFlexibleBox; }
     // Virtual function helper for the new FlexibleBox Layout (display: -webkit-flex).
@@ -1208,6 +1217,10 @@ private:
 
     bool hasRareData() const { return m_stateBitfields.hasFlag(StateFlag::HasRareData); }
 
+    // Calls willBeDestroyed(), then forgets the node (m_node). RenderObject::destroy() and the deferred destruction in
+    // RenderTreeBuilder::destroy() call this instead of willBeDestroyed().
+    void willBeDestroyedAndForgetNode();
+
 #if ASSERT_ENABLED
     void setNeedsLayoutIsForbidden(bool flag) const { m_setNeedsLayoutForbidden = flag; }
     mutable bool m_setNeedsLayoutForbidden : 1;
@@ -1317,7 +1330,13 @@ private:
 
     StateBitfields m_stateBitfields;
 
-    WeakRef<Node, WeakPtrImplWithEventTargetData> m_node;
+    // GC DOM: a plain pointer to the node, not a pin and not traced. A renderer exists only while its node is in its
+    // document's shadow-including tree, or is a pseudo-element of an element there: a node's renderers are torn down
+    // before it is removed (ContainerNode::removeBetween()). There the node is reachable from the Document, which its
+    // frame (or CachedFrame) pins while the render tree exists. Anonymous renderers point to the Document.
+    // willBeDestroyedAndForgetNode() nulls it, except in the RenderView. With the GC verifier on, the end of each
+    // collection checks that the node of every renderer is marked (GCDOMHeap::verifyRendererNodesAreMarked()).
+    GCOwnedPtr<Node> m_node;
 
     SingleThreadWeakPtr<RenderElement> m_parent;
     SingleThreadPackedWeakPtr<RenderObject> m_previous;

@@ -26,10 +26,11 @@
 #include "config.h"
 #include "HashChangeEvent.h"
 
+#include "JSHashChangeEvent.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HashChangeEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(HashChangeEvent);
 
 }

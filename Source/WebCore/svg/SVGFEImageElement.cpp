@@ -31,6 +31,7 @@
 #include "GraphicsContext.h"
 #include "Image.h"
 #include "ImageBuffer.h"
+#include "JSSVGFEImageElement.h"
 #include "LegacyRenderSVGResource.h"
 #include "LegacyRenderSVGResourceFEImage.h"
 #include "NativeImage.h"
@@ -54,7 +55,9 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGFEImageElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(SVGFEImageElement);
+
+static_assert(gcWeakPtrBasesAreValid<SVGFEImageElement>());
 
 inline SVGFEImageElement::SVGFEImageElement(const QualifiedName& tagName, Document& document)
     : SVGFilterPrimitiveStandardAttributes(tagName, document, PropertyRegistry::singleton())
@@ -69,14 +72,16 @@ inline SVGFEImageElement::SVGFEImageElement(const QualifiedName& tagName, Docume
     }
 }
 
-Ref<SVGFEImageElement> SVGFEImageElement::create(const QualifiedName& tagName, Document& document)
+SVGFEImageElement& SVGFEImageElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new SVGFEImageElement(tagName, document));
+    return *new SVGFEImageElement(tagName, document);
 }
 
 SVGFEImageElement::~SVGFEImageElement()
 {
-    clearResourceReferences();
+    // At sweep (phase3-spec §7.2 W + F): removeClient()'s tail runs after the sweep; the referenced element's
+    // set of referencing elements is weak, and a dying element has no renderer to update.
+    CachedResource::removeClientsDestroyedByGCAfterSweep(m_cachedImage.get());
 }
 
 bool SVGFEImageElement::renderingTaintsOrigin() const
@@ -101,9 +106,9 @@ void SVGFEImageElement::requestImageResource()
     ResourceLoaderOptions options = CachedResourceLoader::defaultCachedResourceOptions();
     options.contentSecurityPolicyImposition = isInUserAgentShadowTree() ? ContentSecurityPolicyImposition::SkipPolicyCheck : ContentSecurityPolicyImposition::DoPolicyCheck;
 
-    CachedResourceRequest request(ResourceRequest(protect(document())->encodingParseURL(href())), options);
+    CachedResourceRequest request(ResourceRequest(document().encodingParseURL(href())), options);
     request.setInitiator(*this);
-    m_cachedImage = protect(protect(document())->cachedResourceLoader())->requestImage(WTF::move(request)).value_or(nullptr);
+    m_cachedImage = protect(keepAlive(document())->cachedResourceLoader())->requestImage(WTF::move(request)).value_or(nullptr);
 
     if (RefPtr cachedImage = m_cachedImage)
         cachedImage->addClient(*this);
@@ -154,7 +159,7 @@ void SVGFEImageElement::buildPendingResource()
     auto target = SVGURIReference::targetElementFromIRIString(href(), treeScopeForReferences);
     if (!target.element) {
         // A fragment in another resource's URL, such as an SVG image's svgView(), does not name an element here.
-        Ref document = this->document();
+        GCKeepAliveRef document = this->document();
         bool referencesThisDocument = href().startsWith('#') || equalIgnoringFragmentIdentifier(document->encodingParseURL(href()), document->url());
         if (target.identifier.isEmpty() || !referencesThisDocument)
             requestImageResource();
@@ -162,7 +167,7 @@ void SVGFEImageElement::buildPendingResource()
             treeScopeForReferences->addPendingSVGResource(target.identifier, *this);
             ASSERT(hasPendingResources());
         }
-    } else if (RefPtr element = dynamicDowncast<SVGElement>(*target.element))
+    } else if (auto* element = dynamicDowncast<SVGElement>(*target.element))
         element->addReferencingElement(*this);
 
     updateSVGRendererForElementChange();
@@ -223,7 +228,7 @@ void SVGFEImageElement::notifyFinished(CachedResource&, const NetworkLoadMetrics
     if (!isConnected())
         return;
 
-    RefPtr parent = parentElement();
+    GCKeepAlivePtr parent = parentElement();
 
     if (!parent || !parent->hasTagName(SVGNames::filterTag))
         return;
@@ -268,7 +273,7 @@ std::tuple<RefPtr<ImageBuffer>, FloatRect> SVGFEImageElement::imageBufferForEffe
         // Ancestor transforms -- the viewBox transform of the outermost <svg> above all -- live on
         // RenderLayers, where calculateTransformationToOutermostCoordinateSystem() cannot see them.
         scale = SVGTransformComputation(*layerRenderer).computeAccumulatedSVGAncestorTransformScale();
-        scale.scale(protect(document())->deviceScaleFactor());
+        scale.scale(keepAlive(document())->deviceScaleFactor());
         if (scale.isEmpty())
             return { };
     } else {
@@ -372,7 +377,7 @@ void SVGFEImageElement::addSubresourceAttributeURLs(OrderedHashSet<URL>& urls) c
 {
     SVGFilterPrimitiveStandardAttributes::addSubresourceAttributeURLs(urls);
 
-    addSubresourceURL(urls, protect(document())->encodingParseURL(href()));
+    addSubresourceURL(urls, keepAlive(document())->encodingParseURL(href()));
 }
 
 } // namespace WebCore

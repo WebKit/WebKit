@@ -29,9 +29,9 @@
  */
 
 // https://dom.spec.whatwg.org/#interface-mutationrecord
-[    
+[
+    GCAllocated,
     SkipVTableValidation,
-    JSCustomMarkFunction,
     Exposed=Window
 ] interface MutationRecord {
     readonly attribute DOMString type;

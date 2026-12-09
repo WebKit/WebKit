@@ -29,13 +29,25 @@
 
 #include "TouchList.h"
 
+#if !ENABLE(IOS_TOUCH_EVENTS)
+#include "JSTouchList.h"
+#endif
+
 namespace WebCore {
+
+#if !ENABLE(IOS_TOUCH_EVENTS)
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(TouchList);
+#endif
 
 Touch* TouchList::item(unsigned index)
 {
     if (index >= m_values.size())
         return nullptr;
+#if ENABLE(IOS_TOUCH_EVENTS)
     return m_values[index].ptr();
+#else
+    return m_values.at(index);
+#endif
 }
 
 const Touch* TouchList::item(unsigned index) const

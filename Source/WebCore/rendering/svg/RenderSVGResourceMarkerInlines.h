@@ -31,26 +31,26 @@ inline SVGMarkerElement& RenderSVGResourceMarker::markerElement() const
 
 FloatPoint RenderSVGResourceMarker::referencePoint() const
 {
-    Ref markerElement = this->markerElement();
+    GCKeepAliveRef markerElement = this->markerElement();
     SVGLengthContext lengthContext(markerElement.ptr());
     return { markerElement->refX().value(lengthContext), markerElement->refY().value(lengthContext) };
 }
 
 std::optional<float> RenderSVGResourceMarker::angle() const
 {
-    if (Ref markerElement = this->markerElement(); markerElement->orientType() == SVGMarkerOrientAngle)
-        return markerElement->orientAngle().value();
+    if (auto& markerElement = this->markerElement(); markerElement.orientType() == SVGMarkerOrientAngle)
+        return markerElement.orientAngle().value();
     return std::nullopt;
 }
 
 SVGMarkerUnitsType RenderSVGResourceMarker::markerUnits() const
 {
-    return protect(markerElement())->markerUnits();
+    return markerElement().markerUnits();
 }
 
 bool RenderSVGResourceMarker::hasReverseStart() const
 {
-    return protect(markerElement())->orientType() == SVGMarkerOrientAutoStartReverse;
+    return markerElement().orientType() == SVGMarkerOrientAutoStartReverse;
 }
 
 }

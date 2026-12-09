@@ -137,10 +137,10 @@ void SVGTests::svgAttributeChanged(const QualifiedName& attrName)
     if (!PropertyRegistry::isKnownAttribute(attrName))
         return;
 
-    Ref contextElement = m_contextElement.get();
-    if (!contextElement->isConnected())
+    auto& contextElement = m_contextElement.get();
+    if (!contextElement.isConnected())
         return;
-    contextElement->invalidateStyleAndRenderersForSubtree();
+    contextElement.invalidateStyleAndRenderersForSubtree();
 }
 
 void SVGTests::addSupportedAttributes(MemoryCompactLookupOnlyRobinHoodHashSet<QualifiedName>& supportedAttributes)
@@ -151,8 +151,8 @@ void SVGTests::addSupportedAttributes(MemoryCompactLookupOnlyRobinHoodHashSet<Qu
 
 SVGConditionalProcessingAttributes& SVGTests::conditionalProcessingAttributes()
 {
-    Ref contextElement = m_contextElement;
-    return contextElement->conditionalProcessingAttributes();
+    auto& contextElement = m_contextElement.get();
+    return contextElement.conditionalProcessingAttributes();
 }
 
 SVGConditionalProcessingAttributes* SVGTests::conditionalProcessingAttributesIfExists() const

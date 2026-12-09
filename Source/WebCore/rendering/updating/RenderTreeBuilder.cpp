@@ -299,7 +299,7 @@ void RenderTreeBuilder::destroy(RenderObject& renderer, CanCollapseAnonymousBloc
             return;
         CheckedRef rendererToDelete = *toDestroy;
         if (protect(rendererToDelete->view().layoutContext())->addToDetachedRendererList(WTF::move(toDestroy))) {
-            rendererToDelete->willBeDestroyed();
+            rendererToDelete->willBeDestroyedAndForgetNode();
             rendererToDelete->setIsBeingDestroyed();
             rendererToDelete->weakPtrFactory().revokeAll();
         }
@@ -493,7 +493,7 @@ void RenderTreeBuilder::attachToRenderElement(RenderElement& parent, RenderPtr<R
     if (tableBuilder().childRequiresTable(parent, *child)) {
         CheckedPtr table = dynamicDowncast<RenderTable>(beforeChild ? beforeChild->previousSibling() : parent.lastChild());
         if (!table || !table->isAnonymous() || table->isBeforeContent()) {
-            auto newTable = Table::createAnonymousTableWithStyle(protect(parent.document()), protect(parent.style()));
+            auto newTable = Table::createAnonymousTableWithStyle(parent.document(), protect(parent.style()));
             table = newTable.get();
             attach(parent, WTF::move(newTable), beforeChild);
         }
@@ -823,7 +823,7 @@ void RenderTreeBuilder::createAnonymousWrappersForInlineContent(RenderBlock& par
 
         child = inlineRunEnd->nextSibling();
 
-        auto newBlock = Block::createAnonymousBlockWithStyle(protect(parent.document()), protect(parent.style()));
+        auto newBlock = Block::createAnonymousBlockWithStyle(parent.document(), protect(parent.style()));
         CheckedRef block = *newBlock;
         attachToRenderElementInternal(parent, WTF::move(newBlock), inlineRunStart);
         moveChildren(parent, block, inlineRunStart, child, RenderTreeBuilder::NormalizeAfterInsertion::No);
@@ -893,7 +893,7 @@ void RenderTreeBuilder::childFlowStateChangesAndAffectsParentBlock(RenderElement
     }
     // An anonymous block must be made to wrap this inline.
     CheckedPtr parent = child.parent();
-    auto newBlock = Block::createAnonymousBlockWithStyle(protect(parent->document()), protect(parent->style()));
+    auto newBlock = Block::createAnonymousBlockWithStyle(parent->document(), protect(parent->style()));
     CheckedRef block = *newBlock;
     attachToRenderElementInternal(*parent, WTF::move(newBlock), &child);
     auto thisToMove = detachFromRenderElement(*parent, child, WillBeDestroyed::No);
@@ -1129,7 +1129,7 @@ RenderPtr<RenderObject> RenderTreeBuilder::detachFromRenderElement(RenderElement
     // and the code running here would force an untimely rebuilding, leaving |child| dangling.
     auto childToTake = parent.detachRendererInternal(child);
 
-    if (CheckedPtr cache = protect(parent.document())->existingAXObjectCache())
+    if (CheckedPtr cache = parent.document().existingAXObjectCache())
         cache->childrenChanged(parent);
 
     return childToTake;
@@ -1221,19 +1221,19 @@ void RenderTreeBuilder::removePlacedFloats(RenderBlock& renderer)
 RenderPtr<RenderBox> RenderTreeBuilder::createAnonymousBoxWithSameTypeAndWithStyle(const RenderBox& renderer, const Style::ComputedStyle& style)
 {
     if (is<RenderTableCell>(renderer))
-        return Table::createAnonymousTableCellWithStyle(protect(renderer.document()), style);
+        return Table::createAnonymousTableCellWithStyle(renderer.document(), style);
 
     if (is<RenderTableRow>(renderer))
-        return Table::createAnonymousTableRowWithStyle(protect(renderer.document()), style);
+        return Table::createAnonymousTableRowWithStyle(renderer.document(), style);
 
     if (is<RenderTableSection>(renderer))
-        return Table::createAnonymousTableSectionWithStyle(protect(renderer.document()), style);
+        return Table::createAnonymousTableSectionWithStyle(renderer.document(), style);
 
     if (is<RenderTable>(renderer))
-        return Table::createAnonymousTableWithStyle(protect(renderer.document()), style);
+        return Table::createAnonymousTableWithStyle(renderer.document(), style);
 
     if (is<RenderBlock>(renderer))
-        return Block::createAnonymousBlockWithStyle(protect(renderer.document()), style);
+        return Block::createAnonymousBlockWithStyle(renderer.document(), style);
 
     ASSERT_NOT_REACHED();
     return { };

@@ -29,7 +29,7 @@
 namespace WebCore {
 
 class NameNodeList final : public CachedLiveNodeList<NameNodeList> {
-    WTF_MAKE_TZONE_ALLOCATED(NameNodeList);
+    WEBCORE_MAKE_GC_ALLOCATED(NameNodeList);
 public:
     static Ref<NameNodeList> create(ContainerNode& rootNode, const AtomString& name);
     virtual ~NameNodeList();

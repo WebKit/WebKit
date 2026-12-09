@@ -53,7 +53,13 @@ public:
     virtual bool isPrimitiveValue() const { return false; }
     virtual bool isValueList() const { return false; }
 
-    CSSStyleDeclaration& owner() const LIFETIME_BOUND { return m_owner; }
+    // The declaration that created this value. It is a GC object: the JS wrapper of this value traces it
+    // (JSDeprecatedCSSOMValue's visitAdditionalChildrenInGCThread), and this holds it weakly, since a pin would make
+    // style.x = style.getPropertyCSSValue(...) (or a node expando holding the value) uncollectable. Null once the
+    // GC has collected it (a C++ holder without a JS wrapper, such as the Objective-C DOM, outlived it).
+    CSSStyleDeclaration* owner() const { return m_owner.get(); }
+    // GC thread, from the JS wrapper's visit. No ref.
+    CSSStyleDeclaration* ownerForGCThread() const { return m_owner.get(); }
 
 protected:
     DeprecatedCSSOMValue(CSSStyleDeclaration& owner)
@@ -61,7 +67,10 @@ protected:
     {
     }
 
-    const Ref<CSSStyleDeclaration> m_owner;
+    // The owner, or a standalone declaration if the owner was collected: for the values this one creates.
+    Ref<CSSStyleDeclaration> ownerOrStandIn() const;
+
+    const WeakPtr<CSSStyleDeclaration> m_owner;
 };
 
 } // namespace WebCore

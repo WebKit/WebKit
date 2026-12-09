@@ -307,7 +307,7 @@ void LocalFrame::setView(RefPtr<LocalFrameView>&& view)
     // notified. If we wait until the view is destroyed, then things won't be hooked up enough for
     // these calls to work.
     if (!view && m_doc && m_doc->backForwardCacheState() != Document::InBackForwardCache)
-        protect(document())->willBeRemovedFromFrame();
+        document()->willBeRemovedFromFrame();
     
     if (RefPtr view = m_view)
         protect(view->layoutContext())->unscheduleLayout();
@@ -339,9 +339,9 @@ void LocalFrame::setDocument(RefPtr<Document>&& newDocument)
         loader().client().dispatchDidChangeMainDocument();
     }
 
-    if (RefPtr previousDocument = m_doc) {
+    if (auto* previousDocument = m_doc.get()) {
 #if ENABLE(ATTACHMENT_ELEMENT)
-        for (Ref attachment : previousDocument->attachmentElementsByIdentifier().values())
+        for (HTMLAttachmentElement& attachment : previousDocument->attachmentElements())
             protect(editor())->didRemoveAttachmentElement(attachment);
 #endif
 
@@ -362,9 +362,9 @@ void LocalFrame::setDocument(RefPtr<Document>&& newDocument)
         newDocument->didBecomeCurrentDocumentInFrame();
 
 #if ENABLE(ATTACHMENT_ELEMENT)
-    if (RefPtr document = m_doc) {
+    if (GCKeepAlivePtr document = m_doc.get()) {
         Ref editor = this->editor();
-        for (Ref attachment : document->attachmentElementsByIdentifier().values())
+        for (HTMLAttachmentElement& attachment : document->attachmentElements())
             editor->didInsertAttachmentElement(attachment);
     }
 #endif
@@ -389,7 +389,7 @@ bool LocalFrame::preventsParentFromBeingComplete() const
 {
     if (loader().isWaitingForDelegatedBackForwardLoad())
         return true;
-    return !loader().isComplete() && (!ownerElement() || !protect(ownerElement())->isLazyLoadObserverActive());
+    return !loader().isComplete() && (!ownerElement() || !ownerElement()->isLazyLoadObserverActive());
 }
 
 void LocalFrame::changeLocation(FrameLoadRequest&& request)
@@ -449,8 +449,8 @@ void LocalFrame::invalidateContentEventRegionsIfNeeded(InvalidateContentEventReg
     if (!protect(protect(document->renderView())->compositor())->viewNeedsToInvalidateEventRegionOfEnclosingCompositingLayerForRepaint())
         return;
 
-    if (RefPtr ownerElement = this->ownerElement())
-        protect(ownerElement->document())->invalidateEventRegionsForFrame(*ownerElement);
+    if (auto* ownerElement = this->ownerElement())
+        ownerElement->document().invalidateEventRegionsForFrame(*ownerElement);
 }
 
 #if ENABLE(ORIENTATION_EVENTS)
@@ -499,10 +499,10 @@ static JSC::Yarr::RegularExpression createRegExpForLabels(const Vector<String>& 
 
 String LocalFrame::searchForLabelsAboveCell(const JSC::Yarr::RegularExpression& regExp, HTMLTableCellElement* cell, size_t* resultDistanceFromStartOfCell)
 {
-    if (RefPtr aboveCell = cell->cellAbove()) {
+    if (auto* aboveCell = cell->cellAbove()) {
         // search within the above cell we found for a match
         size_t lengthSearched = 0;
-        for (RefPtr textNode = TextNodeTraversal::firstWithin(*aboveCell); textNode; textNode = TextNodeTraversal::next(*textNode, aboveCell.get())) {
+        for (auto* textNode = TextNodeTraversal::firstWithin(*aboveCell); textNode; textNode = TextNodeTraversal::next(*textNode, aboveCell)) {
             if (!textNode->renderer() || textNode->renderer()->usedStyle().visibility() != UsedVisibility::Visible)
                 continue;
             // For each text chunk, run the regexp
@@ -534,7 +534,7 @@ String LocalFrame::searchForLabelsBeforeElement(const Vector<String>& labels, El
     // charsSearchedThreshold, to make it more likely that we'll search whole nodes.
     const unsigned int maxCharsSearched = 600;
     // If the starting element is within a table, the cell that contains it
-    RefPtr<HTMLTableCellElement> startingTableCell;
+    GCKeepAlivePtr<HTMLTableCellElement> startingTableCell;
     bool searchedCellAbove = false;
 
     if (resultDistance)
@@ -681,7 +681,7 @@ bool LocalFrame::requestDOMPasteAccess(DOMPasteAccessCategory pasteAccessCategor
         if (!client)
             return false;
 
-        auto response = client->requestDOMPasteAccess(pasteAccessCategory, frameID(), protect(m_doc)->originIdentifierForPasteboard());
+        auto response = client->requestDOMPasteAccess(pasteAccessCategory, frameID(), keepAlive(m_doc)->originIdentifierForPasteboard());
         gestureToken->didRequestDOMPasteAccess(response);
         switch (response) {
         case DOMPasteAccessResponse::GrantedForCommand:
@@ -704,7 +704,7 @@ void LocalFrame::setPrinting(bool printing, FloatSize pageSize, FloatSize origin
 
     Frame::setPrinting(printing, pageSize, originalPageSize, maximumShrinkRatio, shouldAdjustViewSize, notifyUIProcess);
 
-    RefPtr document = m_doc;
+    GCKeepAlivePtr document = m_doc.get();
     // In setting printing, we should not validate resources already cached for the document.
     // See https://bugs.webkit.org/show_bug.cgi?id=43704
     ResourceCacheValidationSuppressor validationSuppressor(document->cachedResourceLoader());
@@ -824,7 +824,7 @@ void LocalFrame::injectUserScriptImmediately(DOMWrapperWorld& world, const UserS
     loader->client().notifyPageOfAppBoundBehavior();
 #endif
 
-    RefPtr document = this->document();
+    GCKeepAlivePtr document = this->document();
     if (!document)
         return;
 
@@ -840,7 +840,7 @@ void LocalFrame::injectUserScriptImmediately(DOMWrapperWorld& world, const UserS
 
     auto url = document->url();
 
-    if (RefPtr parentDocument = document->parentDocument()) {
+    if (GCKeepAlivePtr parentDocument = document->parentDocument()) {
         switch (script.matchParentFrame()) {
         case UserContentMatchParentFrame::ForOpaqueOrigins:
             if (url.protocolIsAbout() || url.protocolIsBlob() || url.protocolIsData())
@@ -960,14 +960,14 @@ void LocalFrame::willBeReplacedByRemoteFrame()
 
 String LocalFrame::displayStringModifiedByEncoding(const String& str) const
 {
-    return document() ? protect(document())->displayStringModifiedByEncoding(str) : str;
+    return document() ? document()->displayStringModifiedByEncoding(str) : str;
 }
 
 VisiblePosition LocalFrame::visiblePositionForPoint(const IntPoint& framePoint) const
 {
     constexpr OptionSet hitType { HitTestRequest::Type::ReadOnly, HitTestRequest::Type::Active, HitTestRequest::Type::AllowVisibleChildFrameContentOnly };
     HitTestResult result = eventHandler().hitTestResultAtPoint(framePoint, hitType);
-    RefPtr node = result.innerNonSharedNode();
+    GCKeepAlivePtr node = result.innerNonSharedNode();
     if (!node)
         return VisiblePosition();
     CheckedPtr renderer = node->renderer();
@@ -1071,7 +1071,7 @@ DOMWindow* LocalFrame::virtualWindow() const
 
 void LocalFrame::reinitializeDocumentSecurityContext()
 {
-    if (RefPtr document = this->document())
+    if (auto* document = this->document())
         document->initSecurityContext();
 }
 
@@ -1092,7 +1092,7 @@ FrameLoaderClient& LocalFrame::loaderClient()
 
 URL LocalFrame::urlForConsoleLog() const
 {
-    RefPtr document = this->document();
+    auto* document = this->document();
     if (!document)
         return { };
     return document->url();
@@ -1124,7 +1124,7 @@ void LocalFrame::setPageAndTextZoomFactors(float pageZoomFactor, float textZoomF
     if (!page)
         return;
 
-    RefPtr document = this->document();
+    GCKeepAlivePtr document = this->document();
     if (!document)
         return;
 
@@ -1132,7 +1132,7 @@ void LocalFrame::setPageAndTextZoomFactors(float pageZoomFactor, float textZoomF
 
     // Respect SVGs zoomAndPan="disabled" property in standalone SVG documents.
     // FIXME: How to handle compound documents + zoomAndPan="disabled"? Needs SVG WG clarification.
-    if (RefPtr svgDocument = dynamicDowncast<SVGDocument>(*document); svgDocument && !svgDocument->zoomAndPanEnabled())
+    if (auto* svgDocument = dynamicDowncast<SVGDocument>(*document); svgDocument && !svgDocument->zoomAndPanEnabled())
         return;
 
     std::optional<ScrollPosition> scrollPositionAfterZoomed;
@@ -1175,7 +1175,7 @@ void LocalFrame::frameOwnerZoomDidChange()
     if (frameOwnerZoomFactor == m_frameOwnerZoomFactor)
         return;
     m_frameOwnerZoomFactor = frameOwnerZoomFactor;
-    if (RefPtr document = this->document())
+    if (auto* document = this->document())
         document->scheduleFullStyleRebuild();
 }
 
@@ -1202,7 +1202,7 @@ void LocalFrame::suspendActiveDOMObjectsAndAnimations()
 
     // FIXME: Suspend/resume calls will not match if the frame is navigated, and gets a new document.
     clearTimers(); // Suspends animations and pending relayouts.
-    if (RefPtr document = m_doc)
+    if (auto* document = m_doc.get())
         document->suspendScheduledTasks(ReasonForSuspension::PageWillBeSuspended);
 }
 
@@ -1219,7 +1219,7 @@ void LocalFrame::resumeActiveDOMObjectsAndAnimations()
     if (!m_doc)
         return;
 
-    Ref document = *m_doc;
+    GCKeepAliveRef document = *m_doc;
     // FIXME: Suspend/resume calls will not match if the frame is navigated, and gets a new document.
     document->resumeScheduledTasks(ReasonForSuspension::PageWillBeSuspended);
 
@@ -1270,7 +1270,7 @@ FloatSize LocalFrame::screenSize() const
         return defaultSize;
     }
 
-    RefPtr document = this->document();
+    GCKeepAlivePtr document = this->document();
     if (!document)
         return defaultSize;
 
@@ -1290,7 +1290,7 @@ void LocalFrame::setOverrideScreenSize(FloatSize&& screenSize)
         return;
 
     m_overrideScreenSize = makeUnique<OverrideScreenSize>(OverrideScreenSize { WTF::move(screenSize) });
-    if (RefPtr document = this->document())
+    if (auto* document = this->document())
         document->updateViewportArguments();
 }
 
@@ -1324,7 +1324,7 @@ String LocalFrame::debugDescription() const
     if (isMainFrame())
         builder.append(" (main frame)"_s);
 
-    if (RefPtr document = this->document())
+    if (GCKeepAlivePtr document = this->document())
         builder.append(' ', document->documentURI());
     
     return builder.toString();
@@ -1369,7 +1369,7 @@ LocalFrame* LocalFrame::contentFrameFromWindowOrFrameElement(JSContextRef contex
     if (!jsNode)
         return nullptr;
 
-    RefPtr frameOwner = dynamicDowncast<HTMLFrameOwnerElement>(jsNode->wrapped());
+    auto* frameOwner = dynamicDowncast<HTMLFrameOwnerElement>(jsNode->wrapped());
     return frameOwner ? dynamicDowncast<LocalFrame>(frameOwner->contentFrame()) : nullptr;
 }
 
@@ -1379,7 +1379,7 @@ void LocalFrame::documentURLOrOriginDidChange()
         return;
 
     RefPtr page = this->page();
-    RefPtr document = this->document();
+    GCKeepAlivePtr document = this->document();
     if (page && document)
         page->setMainFrameURLAndOrigin(document->url(), protect(document->securityOrigin()));
 }
@@ -1396,7 +1396,7 @@ void LocalFrame::dispatchLoadEventToParent()
 {
     if (dispatchLoadEventToRemoteParent())
         return;
-    if (RefPtr owner = ownerElement())
+    if (GCKeepAlivePtr owner = ownerElement())
         owner->dispatchEvent(Event::create(eventNames().loadEvent, Event::CanBubble::No, Event::IsCancelable::No));
 }
 
@@ -1425,7 +1425,7 @@ void LocalFrame::frameWasDisconnectedFromOwner() const
     // CachedFrame::destroy, so running willBeRemovedFromFrame here would fire it while still
     // cached (matches the guards in setView() and setDocument()).
     if (m_doc->backForwardCacheState() != Document::InBackForwardCache)
-        protect(document())->willBeRemovedFromFrame();
+        document()->willBeRemovedFromFrame();
 }
 
 void LocalFrame::storageAccessExceptionReceivedForDomain(const RegistrableDomain& domain)
@@ -1529,7 +1529,7 @@ void LocalFrame::updateScrollingMode()
 {
     if (!ownerElement())
         return;
-    m_scrollingMode = protect(ownerElement())->scrollingMode();
+    m_scrollingMode = ownerElement()->scrollingMode();
     if (RefPtr view = this->view())
         view->setCanHaveScrollbars(m_scrollingMode != ScrollbarMode::AlwaysOff);
 }
@@ -1543,7 +1543,7 @@ void LocalFrame::setScrollingMode(ScrollbarMode scrollingMode)
 
 void LocalFrame::reportMixedContentViolation(bool blocked, const URL& target) const
 {
-    RefPtr document = this->document();
+    GCKeepAlivePtr document = this->document();
     if (!document)
         return;
 
@@ -1697,7 +1697,7 @@ void LocalFrame::applyResourceMonitorErrorToIFrameElement(HTMLIFrameElement& ifr
 
 #if ENABLE(DARK_MODE_CSS)
     if (CheckedPtr style = iframeElement.existingComputedStyle())
-        colorScheme = protect(iframeElement.document())->resolvedColorScheme(style);
+        colorScheme = keepAlive(iframeElement.document())->resolvedColorScheme(style);
 #endif
 
     iframeElement.setSrcdoc(generateResourceMonitorErrorHTML(colorScheme), SubstituteData::SessionHistoryVisibility::Hidden);
@@ -1705,7 +1705,7 @@ void LocalFrame::applyResourceMonitorErrorToIFrameElement(HTMLIFrameElement& ifr
 
 void LocalFrame::showResourceMonitoringError()
 {
-    RefPtr document = this->document();
+    GCKeepAlivePtr document = this->document();
     if (!document)
         return;
 
@@ -1727,7 +1727,7 @@ void LocalFrame::showResourceMonitoringError()
         }
     }
 
-    if (RefPtr iframeElement = dynamicDowncast<HTMLIFrameElement>(ownerElement())) {
+    if (auto* iframeElement = dynamicDowncast<HTMLIFrameElement>(ownerElement())) {
         applyResourceMonitorErrorToIFrameElement(*iframeElement);
         return;
     }
@@ -1740,7 +1740,7 @@ void LocalFrame::reportResourceMonitoringWarning()
 {
     URL url;
     URL mainFrameURL;
-    if (RefPtr document = this->document())
+    if (GCKeepAlivePtr document = this->document())
         url = document->url();
     if (RefPtr page = this->page()) {
         mainFrameURL = page->mainFrameURL();
@@ -1749,7 +1749,7 @@ void LocalFrame::reportResourceMonitoringWarning()
 
     FRAME_RELEASE_LOG(ResourceMonitoring, "Detected excessive network usage in frame at %" SENSITIVE_LOG_STRING " and main frame at %" SENSITIVE_LOG_STRING ": not unloading due to global limits", url.isValid() ? makeUTF8CString(url.string()) : "invalid"_s, mainFrameURL.isValid() ? makeUTF8CString(mainFrameURL.string()) : "invalid"_s);
 
-    if (RefPtr document = this->document())
+    if (auto* document = this->document())
         document->addConsoleMessage(MessageSource::ContentBlocker, MessageLevel::Warning, "Frame's network usage exceeded the limit."_s);
 }
 
@@ -1790,7 +1790,7 @@ void LocalFrame::applyMemoryMonitorErrorToIFrameElement(HTMLIFrameElement& ifram
 
 #if ENABLE(DARK_MODE_CSS)
     if (CheckedPtr style = iframeElement.existingComputedStyle())
-        colorScheme = protect(iframeElement.document())->resolvedColorScheme(style);
+        colorScheme = keepAlive(iframeElement.document())->resolvedColorScheme(style);
 #endif
 
     iframeElement.setSrcdoc(generateFrameMemoryMonitorErrorHTML(colorScheme), SubstituteData::SessionHistoryVisibility::Hidden);
@@ -1808,7 +1808,7 @@ void LocalFrame::showMemoryMonitorError()
         }
     }
 
-    if (RefPtr iframeElement = dynamicDowncast<HTMLIFrameElement>(ownerElement())) {
+    if (auto* iframeElement = dynamicDowncast<HTMLIFrameElement>(ownerElement())) {
         applyMemoryMonitorErrorToIFrameElement(*iframeElement);
         return;
     }
@@ -1830,7 +1830,7 @@ bool LocalFrame::frameCanCreatePaymentSession() const
 
 SecurityOrigin* LocalFrame::frameDocumentSecurityOrigin() const
 {
-    if (RefPtr document = this->document())
+    if (auto* document = this->document())
         return &document->securityOrigin();
 
     return nullptr;
@@ -1838,7 +1838,7 @@ SecurityOrigin* LocalFrame::frameDocumentSecurityOrigin() const
 
 std::optional<DocumentSecurityPolicy> LocalFrame::frameDocumentSecurityPolicy() const
 {
-    RefPtr document = this->document();
+    auto* document = this->document();
     if (!document)
         return std::nullopt;
 
@@ -1847,13 +1847,13 @@ std::optional<DocumentSecurityPolicy> LocalFrame::frameDocumentSecurityPolicy() 
 
 std::optional<AgentClusterIdentifier> LocalFrame::frameAgentClusterIdentifier() const
 {
-    RefPtr document = this->document();
+    auto* document = this->document();
     return document ? document->agentClusterIdentifier() : std::nullopt;
 }
 
 String LocalFrame::frameURLProtocol() const
 {
-    if (RefPtr document = this->document())
+    if (GCKeepAlivePtr document = this->document())
         return document->url().protocol().toString();
 
     return ""_s;
@@ -1877,10 +1877,10 @@ static bool nodeIsMouseFocusable(Node& node)
     if (element->isMouseFocusable())
         return true;
 
-    if (RefPtr shadowRoot = element->shadowRoot()) {
+    if (GCKeepAlivePtr shadowRoot = element->shadowRoot()) {
         if (shadowRoot->delegatesFocus()) {
             for (Ref node : composedTreeDescendants(*element)) {
-                if (RefPtr element = dynamicDowncast<Element>(node); element && element->isMouseFocusable())
+                if (auto* element = dynamicDowncast<Element>(node); element && element->isMouseFocusable())
                     return true;
             }
         }
@@ -2013,7 +2013,7 @@ RefPtr<Node> LocalFrame::qualifyingNodeAtViewportLocation(const FloatPoint& view
             -.9f, -.9f,
         };
 
-        RefPtr originalApproximateNode = approximateNode;
+        auto* originalApproximateNode = approximateNode.get();
         for (unsigned n = 0; n < std::size(testOffsets); n += 2) {
             IntSize testOffset(testOffsets[n] * searchRadius, testOffsets[n + 1] * searchRadius);
             IntPoint testPoint = testCenter + testOffset;
@@ -2029,14 +2029,14 @@ RefPtr<Node> LocalFrame::qualifyingNodeAtViewportLocation(const FloatPoint& view
         }
     } else if (!approximateNode && shouldApproximate == ShouldApproximate::Yes) {
         // Grab the closest parent element of our failed candidate node.
-        RefPtr candidate = candidateInfo.innerNode();
-        RefPtr failedNode = candidate;
+        GCKeepAlivePtr candidate = candidateInfo.innerNode();
+        GCKeepAlivePtr failedNode = candidate.get();
 
         while (candidate && !candidate->isElementNode())
             candidate = candidate->parentInComposedTree();
 
         if (candidate)
-            failedNode = candidate;
+            failedNode = candidate.get();
 
         // The center point was tested earlier.
         constexpr std::array testOffsets {

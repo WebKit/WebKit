@@ -28,7 +28,6 @@
 #pragma once
 
 #include <WebCore/AgentClusterIdentifier.h>
-#include <WebCore/AsyncNodeDeletionQueue.h>
 #include <WebCore/Color.h>
 #include <WebCore/ColorHash.h>
 #include <WebCore/ContainerNode.h>
@@ -418,7 +417,16 @@ public:
 
     struct Entry {
         String selector;
-        Variant<Ref<NodeList>, RefPtr<Element>> result;
+        // GC DOM: weak. A pinned list would keep reporting the opaque roots of the nodes it holds,
+        // which keeps the context's tree (and so this weakly keyed entry) alive: a leak cycle. A pin
+        // here would also root the document. A cleared entry is a cache miss.
+        // The first element of querySelector() is weak for the same reason: the document owns this
+        // cache, so a pin on one of its elements would keep the document alive after it left its frame
+        // (every Speedometer suite page). It cannot go stale while the entry is valid: removing the element
+        // from the context's subtree invalidates the context's entries, so a cleared pointer only means the
+        // context is unreachable too.
+        Variant<WeakPtr<NodeList>, WeakPtr<Element, WeakPtrImplWithEventTargetData>> result;
+        bool hasFirstElement { false };
         AtomString classNameToMatch;
     };
 
@@ -475,10 +483,13 @@ class Document
     , public Supplementable<Document>
     , public Logger::Observer
     , public ReportingClient {
-    WTF_MAKE_TZONE_ALLOCATED_EXPORT(Document, WEBCORE_EXPORT);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(Document);
+    WEBCORE_MAKE_NODE_ALLOCATED_EXPORT(Document, WEBCORE_EXPORT);
 public:
     USING_CAN_MAKE_WEAKPTR(EventTarget);
+    // Weak pointer factories besides EventTarget's, cleared when a GC finds the document dead (phase3-spec §7.4).
+    using GCWeakPtrBases = GCWeakPtrBaseList<FrameDestructionObserver, TimerAlignment>;
+    // And those of the helpers it owns that queued work and client callbacks reach through WeakPtrs (GCObject.h, INTERFACE-CHANGES P4-XC).
+    void gcClearWeakPointersOfOwnedObjects() const;
 
     OVERRIDE_ABSTRACT_CAN_MAKE_CHECKEDPTR(ContainerNode);
 
@@ -488,11 +499,11 @@ public:
     using ContainerNode::incrementCheckedPtrCount;
     using ContainerNode::setDidBeginCheckedPtrDeletion;
 
-    inline static Ref<Document> create(const Settings&, const URL&);
-    static Ref<Document> createNonRenderedPlaceholder(LocalFrame&, const URL&);
-    static Ref<Document> create(Document&);
-    static Ref<Document> create(Document& contextDocument, const URL&, RefPtr<SecurityOriginPolicy>&&);
-    static Ref<Document> createCloned(ClonedDocumentType, const URL&, const URL& baseURL, const URL& aboutBaseURL, const Variant<String, URL>& documentURI, DocumentCompatibilityMode, OptionSet<ParserContentPolicy>, Document& contextDocument, SecurityOriginPolicy*, const String& contentType, TextResourceDecoder*);
+    inline static Document& create(const Settings&, const URL&);
+    static Document& createNonRenderedPlaceholder(LocalFrame&, const URL&);
+    static Document& create(Document&);
+    static Document& create(Document& contextDocument, const URL&, RefPtr<SecurityOriginPolicy>&&);
+    static Document& createCloned(ClonedDocumentType, const URL&, const URL& baseURL, const URL& aboutBaseURL, const Variant<String, URL>& documentURI, DocumentCompatibilityMode, OptionSet<ParserContentPolicy>, Document& contextDocument, SecurityOriginPolicy*, const String& contentType, TextResourceDecoder*);
 
     virtual ~Document();
 
@@ -500,39 +511,20 @@ public:
     SWIFT_UNSAFE void ref() const final { ContainerNode::ref(); }
     SWIFT_UNSAFE void deref() const final { ContainerNode::deref(); }
 
-    // Nodes belonging to this document increase referencingNodeCount -
-    // these are enough to keep the document from being destroyed, but
-    // not enough to keep it from removing its children. This allows a
-    // node that outlives its document to still have a valid document
-    // pointer without introducing reference cycles.
-    ALWAYS_INLINE void incrementReferencingNodeCount(unsigned count = 1)
-    {
-        ASSERT_WITH_SECURITY_IMPLICATION(!deletionHasBegun());
-        m_referencingNodeCount += count;
-    }
+    // A node traces its tree scope, so its document outlives it without a count (phase3-spec §15.1 X1). Kept for
+    // Internals and the Cocoa showAllDocuments notification (PageCocoa.mm), which still print it.
+    unsigned referencingNodeCount() const { return 0; }
 
-    ALWAYS_INLINE void decrementReferencingNodeCount(unsigned count = 1)
-    {
-        RELEASE_ASSERT_WITH_SECURITY_IMPLICATION(m_referencingNodeCount >= count);
+    // + the owned edges (§8.1), the template and transform documents, the composition node, the highlight
+    // registries, the CSS canvas elements, and this document's opaque root as a ScriptExecutionContext.
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
 
-        m_referencingNodeCount -= count;
-        if (!m_referencingNodeCount && !refCount()) {
-            // Restore the the final overlooking ref that deref() maintains.
-            m_refCountAndParentBit = s_refCountIncrement;
-
-#if ASSERT_ENABLED || ENABLE(SECURITY_ASSERTIONS)
-            m_deletionHasBegun = true;
-#endif
-            delete this;
-        }
-    }
-
-    unsigned referencingNodeCount() const { return m_referencingNodeCount; }
-
-    void removedLastRef();
-
-    using DocumentsMap = HashMap<ScriptExecutionContextIdentifier, WeakRef<Document, WeakPtrImplWithEventTargetData>>;
-    NODELETE WEBCORE_EXPORT static DocumentsMap::ValuesIteratorRange allDocuments();
+    // Every document, by identifier. A document's entry is cleared at the end of the GC that finds the
+    // document dead (phase3-spec §7.3) and pruned afterwards (addToDocumentsMap()), so readers of the map
+    // must null-check (get() returns a pointer). allDocuments() skips cleared entries.
+    using DocumentsMap = HashMap<ScriptExecutionContextIdentifier, WeakPtr<Document, WeakPtrImplWithEventTargetData>>;
+    class AllDocumentsRange;
+    NODELETE WEBCORE_EXPORT static AllDocumentsRange allDocuments();
     NODELETE WEBCORE_EXPORT static DocumentsMap& allDocumentsMap();
 
     MediaQueryMatcher& mediaQueryMatcher();
@@ -599,33 +591,32 @@ public:
     WEBCORE_EXPORT DOMImplementation& implementation();
     
     Element* documentElement() const LIFETIME_BOUND { return m_documentElement.get(); }
-    AsyncNodeDeletionQueue& asyncNodeDeletionQueue() LIFETIME_BOUND { return m_asyncNodeDeletionQueue; };
     static constexpr ptrdiff_t documentElementMemoryOffset() { return OBJECT_OFFSETOF(Document, m_documentElement); }
 
     NODELETE WEBCORE_EXPORT Element* activeElement();
     NODELETE WEBCORE_EXPORT bool hasFocus() const;
     void whenVisible(Function<void()>&&);
 
-    WEBCORE_EXPORT ExceptionOr<Ref<Element>> createElementForBindings(const AtomString& tagName);
+    WEBCORE_EXPORT ExceptionOr<Element&> createElementForBindings(const AtomString& tagName);
     // FIXME: Remove the #if once WebKit no longer builds Swift with Swift 6.3.
 #if !defined(__swift__) || __swift__ >= 60400
-    ExceptionOr<Ref<Element>> createElementForBindings(const AtomString& tagName, Variant<String, ElementCreationOptions>&&);
+    ExceptionOr<Element&> createElementForBindings(const AtomString& tagName, Variant<String, ElementCreationOptions>&&);
 #endif
-    WEBCORE_EXPORT Ref<DocumentFragment> createDocumentFragment();
-    WEBCORE_EXPORT Ref<Text> createTextNode(String&& data);
-    WEBCORE_EXPORT Ref<Comment> createComment(String&& data);
-    WEBCORE_EXPORT ExceptionOr<Ref<CDATASection>> createCDATASection(String&& data);
-    WEBCORE_EXPORT ExceptionOr<Ref<ProcessingInstruction>> createProcessingInstruction(String&& target, String&& data);
+    WEBCORE_EXPORT DocumentFragment& createDocumentFragment();
+    WEBCORE_EXPORT Text& createTextNode(String&& data);
+    WEBCORE_EXPORT Comment& createComment(String&& data);
+    WEBCORE_EXPORT ExceptionOr<CDATASection&> createCDATASection(String&& data);
+    WEBCORE_EXPORT ExceptionOr<ProcessingInstruction&> createProcessingInstruction(String&& target, String&& data);
     WEBCORE_EXPORT ExceptionOr<Ref<Attr>> createAttribute(const AtomString& name);
     WEBCORE_EXPORT ExceptionOr<Ref<Attr>> createAttributeNS(const AtomString& namespaceURI, const AtomString& qualifiedName, bool shouldIgnoreNamespaceChecks = false);
     WEBCORE_EXPORT ExceptionOr<Ref<Node>> importNode(Node& nodeToImport, Variant<bool, ImportNodeOptions>&&);
-    WEBCORE_EXPORT ExceptionOr<Ref<Element>> createElementNS(const AtomString& namespaceURI, const AtomString& qualifiedName);
+    WEBCORE_EXPORT ExceptionOr<Element&> createElementNS(const AtomString& namespaceURI, const AtomString& qualifiedName);
     // FIXME: Remove the #if once WebKit no longer builds Swift with Swift 6.3.
 #if !defined(__swift__) || __swift__ >= 60400
-    ExceptionOr<Ref<Element>> createElementNS(const AtomString& namespaceURI, const AtomString& qualifiedName, Variant<String, ElementCreationOptions>&&);
+    ExceptionOr<Element&> createElementNS(const AtomString& namespaceURI, const AtomString& qualifiedName, Variant<String, ElementCreationOptions>&&);
 #endif
 
-    WEBCORE_EXPORT Ref<Element> createElement(const QualifiedName&, bool createdByParser, CustomElementRegistry* = nullptr);
+    WEBCORE_EXPORT Element& createElement(const QualifiedName&, bool createdByParser, CustomElementRegistry* = nullptr);
 
     NODELETE CustomElementRegistry* effectiveGlobalCustomElementRegistry();
     void addCustomElementUpgradeCandidateLocalName(const AtomString& localName) { m_customElementUpgradeCandidateLocalNames.add(localName); }
@@ -831,7 +822,7 @@ public:
 
     // Special support for editing
     WEBCORE_EXPORT Ref<CSSStyleProperties> createCSSStyleDeclaration();
-    Ref<Text> createEditingTextNode(String&&);
+    Text& createEditingTextNode(String&&);
 
     enum class ResolveStyleType : bool { Normal, Rebuild };
     WEBCORE_EXPORT void resolveStyle(ResolveStyleType = ResolveStyleType::Normal);
@@ -1111,6 +1102,12 @@ public:
     void unregisterNodeListForInvalidation(LiveNodeList&);
     WEBCORE_EXPORT void registerCollection(HTMLCollection&);
     WEBCORE_EXPORT void unregisterCollection(HTMLCollection&);
+    // A list or collection died with a valid cache; the GC already cleared its weak-set entries.
+    void nodeListOrCollectionWithValidCacheDied(NodeListInvalidationType type)
+    {
+        ASSERT(m_nodeListAndCollectionCounts[static_cast<unsigned>(type)]);
+        m_nodeListAndCollectionCounts[static_cast<unsigned>(type)]--;
+    }
     NODELETE void collectionCachedIdNameMap(const HTMLCollection&);
     NODELETE void collectionWillClearIdNameMap(const HTMLCollection&);
     NODELETE bool shouldInvalidateNodeListAndCollectionCaches() const;
@@ -1126,7 +1123,7 @@ public:
 
     void attachRange(Range&);
     void detachRange(Range&);
-    bool hasRanges() { return !m_ranges.isEmpty(); }
+    bool hasRanges() { return !m_ranges.isEmptyIgnoringNullReferences(); }
 
     void updateRangesAfterChildrenChanged(ContainerNode&);
     // nodeChildrenWillBeRemoved is used when removing all node children at once.
@@ -1392,8 +1389,8 @@ public:
     void scheduleToApplyXSLTransforms();
     void applyPendingXSLTransformsNowIfScheduled();
     void logXSLTDeprecationWarningIfNeeded();
-    RefPtr<Document> transformSourceDocument() { return m_transformSourceDocument; }
-    void setTransformSourceDocument(Document* document) { m_transformSourceDocument = document; }
+    RefPtr<Document> transformSourceDocument() { return m_transformSourceDocument.get(); }
+    void setTransformSourceDocument(Document* document) { m_transformSourceDocument.set(*this, document); }
 
     void setTransformSource(std::unique_ptr<TransformSource>);
     TransformSource* transformSource() const LIFETIME_BOUND { return m_transformSource.get(); }
@@ -1767,16 +1764,17 @@ public:
 
     NODELETE void adjustStyleColorOptionsIfNeeded(OptionSet<StyleColorOptions>&) const;
 
-    bool hasDisabledFieldsetElement() const { return m_disabledFieldsetElementsCount; }
-    void addDisabledFieldsetElement() { m_disabledFieldsetElementsCount++; }
-    void removeDisabledFieldsetElement() { ASSERT(m_disabledFieldsetElementsCount); m_disabledFieldsetElementsCount--; }
+    // Weak sets rather than counts, so that a dying element need not update them (phase3-spec §7.2, C2).
+    bool hasDisabledFieldsetElement() const { return !m_disabledFieldsetElements.computeIsEmpty(); }
+    void addDisabledFieldsetElement(Element& fieldset) { m_disabledFieldsetElements.add(fieldset); }
+    void removeDisabledFieldsetElement(Element& fieldset) { ASSERT(m_disabledFieldsetElements.contains(fieldset)); m_disabledFieldsetElements.remove(fieldset); }
     bool hasConnectedDisabledFieldsetElement() const { return m_connectedDisabledFieldsetElementsCount; }
     void addConnectedDisabledFieldsetElement() { m_connectedDisabledFieldsetElementsCount++; }
     void removeConnectedDisabledFieldsetElement() { ASSERT(m_connectedDisabledFieldsetElementsCount); m_connectedDisabledFieldsetElementsCount--; }
 
-    bool hasDataListElements() const { return m_dataListElementCount; }
-    void incrementDataListElementCount() { ++m_dataListElementCount; }
-    void decrementDataListElementCount() { ASSERT(m_dataListElementCount); --m_dataListElementCount; }
+    bool hasDataListElements() const { return !m_dataListElements.computeIsEmpty(); }
+    void addDataListElement(Element& dataList) { m_dataListElements.add(dataList); }
+    void removeDataListElement(Element& dataList) { ASSERT(m_dataListElements.contains(dataList)); m_dataListElements.remove(dataList); }
 
     void getParserLocation(String& url, unsigned& line, unsigned& column) const;
 
@@ -2019,13 +2017,15 @@ public:
 
     void addTopLayerElement(Element&);
     void removeTopLayerElement(Element&);
-    const OrderedHashSet<Ref<Element>>& topLayerElements() const LIFETIME_BOUND { return m_topLayerElements; }
+    const NodeMemberOrderedSet<Element>& topLayerElements() const LIFETIME_BOUND { return m_topLayerElements; }
     bool hasTopLayerElement() const { return !m_topLayerElements.isEmpty(); }
 
-    const OrderedHashSet<Ref<HTMLElement>>& autoPopoverList() const LIFETIME_BOUND { return m_autoPopoverList; }
-    const OrderedHashSet<Ref<HTMLElement>>& hintPopoverList() const LIFETIME_BOUND { return m_hintPopoverList; }
+    const NodeMemberOrderedSet<HTMLElement>& autoPopoverList() const LIFETIME_BOUND { return m_autoPopoverList; }
+    const NodeMemberOrderedSet<HTMLElement>& hintPopoverList() const LIFETIME_BOUND { return m_hintPopoverList; }
 
-    OrderedHashSet<Ref<HTMLDialogElement>>& openDialogsList() LIFETIME_BOUND { return m_openDialogsList; }
+    const NodeMemberOrderedSet<HTMLDialogElement>& openDialogsList() const LIFETIME_BOUND { return m_openDialogsList; }
+    void addOpenDialog(HTMLDialogElement&);
+    void removeOpenDialog(HTMLDialogElement&);
 
     NODELETE HTMLDialogElement* activeModalDialog() const;
     NODELETE HTMLElement* topmostAutoPopover() const;
@@ -2058,7 +2058,7 @@ public:
     void didInsertAttachmentElement(HTMLAttachmentElement&);
     void didRemoveAttachmentElement(HTMLAttachmentElement&);
     WEBCORE_EXPORT RefPtr<HTMLAttachmentElement> attachmentForIdentifier(const String&) const;
-    const HashMap<String, Ref<HTMLAttachmentElement>>& attachmentElementsByIdentifier() const LIFETIME_BOUND { return m_attachmentIdentifierToElementMap; }
+    Vector<Ref<HTMLAttachmentElement>> attachmentElements() const;
 #endif
 
     void setServiceWorkerConnection(RefPtr<SWClientConnection>&&);
@@ -2294,6 +2294,7 @@ private:
     void frameDestroyed() final;
 
     void commonTeardown();
+    Ref<HighlightRegistry> createHighlightRegistry();
 
     ExceptionOr<void> write(Document* entryDocument, FixedVector<Variant<Ref<TrustedHTML>, String>>&&, ASCIILiteral lineFeed);
 
@@ -2340,7 +2341,7 @@ private:
 
     String nodeName() const final;
     NODELETE bool childTypeAllowed(NodeType) const final;
-    Ref<Node> cloneNodeInternal(Document&, CloningOperation, CustomElementRegistry*) const final;
+    Node& cloneNodeInternal(Document&, CloningOperation, CustomElementRegistry*) const final;
     NODELETE ClonedDocumentType clonedDocumentType() const;
 
     SerializedNode serializeNode(CloningOperation) const final;
@@ -2470,7 +2471,6 @@ private:
     RefPtr<LocalDOMWindow> m_domWindow;
     WeakPtr<Document, WeakPtrImplWithEventTargetData> m_contextDocument;
     OptionSet<ParserContentPolicy> m_parserContentPolicy;
-    AsyncNodeDeletionQueue m_asyncNodeDeletionQueue;
 
     const RefPtr<CachedResourceLoader> m_cachedResourceLoader;
     RefPtr<DocumentParser> m_parser;
@@ -2504,14 +2504,16 @@ private:
     // MIME type of the document in case it was cloned or created by XHR.
     String m_overriddenMIMEType;
 
-    const std::unique_ptr<DOMImplementation> m_implementation;
+    GCMember<DOMImplementation> m_implementation; // Traced (visitGCMembers); it traces this document.
 
-    RefPtr<Node> m_focusNavigationStartingNode;
+    // Owned edges (phase3-spec §8.1): traced by the document, because a pin would keep the document alive
+    // through its own descendant. The raw pointer stays at offset 0 (DOMJIT reads m_documentElement).
+    GCMember<Node> m_focusNavigationStartingNode;
     Deque<WeakPtr<Element, WeakPtrImplWithEventTargetData>> m_autofocusCandidates;
-    RefPtr<Element> m_focusedElement;
-    RefPtr<Element> m_hoveredElement;
-    RefPtr<Element> m_activeElement;
-    RefPtr<Element> m_documentElement;
+    GCMember<Element> m_focusedElement;
+    GCMember<Element> m_hoveredElement;
+    GCMember<Element> m_activeElement;
+    GCMember<Element> m_documentElement;
     UserActionElementSet m_userActionElements;
 
     uint64_t m_domTreeVersion;
@@ -2521,12 +2523,12 @@ private:
     mutable String m_uniqueIdentifier;
 
     WeakHashSet<NodeIterator> m_nodeIterators;
-    HashSet<SingleThreadWeakRef<Range>> m_ranges;
+    SingleThreadWeakHashSet<Range> m_ranges; // GC-allocated ranges; entries are cleared when a range dies.
 
     const UniqueRef<Style::DocumentScope> m_styleScope;
     const std::unique_ptr<ExtensionStyleSheets> m_extensionStyleSheets;
     std::unique_ptr<SingleThreadWeakHashMap<DOMWrapperWorld, HashSet<std::pair<String, String>>>> m_injectedUserScripts;
-    const RefPtr<StyleSheetList> m_styleSheetList;
+    GCMember<StyleSheetList> m_styleSheetList; // Traced (visitGCMembers); it traces this document.
 
     std::unique_ptr<FormController> m_formController;
 
@@ -2543,7 +2545,7 @@ private:
 
     StringWithDirection m_title;
     StringWithDirection m_rawTitle;
-    RefPtr<Element> m_titleElement;
+    GCMember<Element> m_titleElement;
 
     const std::unique_ptr<DocumentMarkerController> m_markers;
     
@@ -2569,7 +2571,7 @@ private:
     void applyPendingXSLTransformsTimerFired();
 
     std::unique_ptr<TransformSource> m_transformSource;
-    RefPtr<Document> m_transformSourceDocument;
+    GCMember<Document> m_transformSourceDocument;
     Timer m_applyPendingXSLTransformsTimer;
 #endif
 
@@ -2583,8 +2585,11 @@ private:
 
     RefPtr<TextResourceDecoder> m_decoder;
 
-    HashSet<LiveNodeList*> m_listsInvalidatedAtDocument;
-    HashCountedSet<HTMLCollection*> m_collectionsInvalidatedAtDocument;
+    // GC DOM: weak, because lists are GC objects. A dead list's entry is cleared by the GC before
+    // the list is swept, so invalidation never touches (or pins) a dead list. Its destructor then
+    // finds nothing to remove.
+    WeakHashSet<LiveNodeList> m_listsInvalidatedAtDocument;
+    WeakHashCountedSet<HTMLCollection> m_collectionsInvalidatedAtDocument;
     std::array<unsigned, numNodeListInvalidationTypes> m_nodeListAndCollectionCounts = { };
 
     const RefPtr<XPathEvaluator> m_xpathEvaluator;
@@ -2598,7 +2603,7 @@ private:
 
     WeakHashSet<HTMLCanvasElement, WeakPtrImplWithEventTargetData> m_canvasesNeedingPaintEvent;
 
-    HashMap<String, Ref<HTMLCanvasElement>> m_cssCanvasElements;
+    NodeMemberMap<String, HTMLCanvasElement> m_cssCanvasElements; // Not in the tree: owned by the document.
 
     WeakHashSet<Element, WeakPtrImplWithEventTargetData> m_documentSuspensionCallbackElements;
 
@@ -2724,10 +2729,10 @@ private:
     using LocaleIdentifierToLocaleMap = HashMap<AtomString, std::unique_ptr<Locale>>;
     LocaleIdentifierToLocaleMap m_localeCache;
 
-    const RefPtr<Document> m_templateDocument;
+    GCMember<Document> m_templateDocument; // Set once.
     WeakPtr<Document, WeakPtrImplWithEventTargetData> m_templateDocumentHost; // Manually managed weakref (backpointer from m_templateDocument).
 
-    RefPtr<DocumentFragment> m_documentFragmentForInnerOuterHTML;
+    GCMember<DocumentFragment> m_documentFragmentForInnerOuterHTML;
 
     const RefPtr<CSSFontSelector> m_fontSelector;
     const std::unique_ptr<DocumentFontLoader> m_fontLoader;
@@ -2749,7 +2754,7 @@ private:
     RefPtr<IDBClient::IDBConnectionProxy> m_idbConnectionProxy;
 
 #if ENABLE(ATTACHMENT_ELEMENT)
-    HashMap<String, Ref<HTMLAttachmentElement>> m_attachmentIdentifierToElementMap;
+    NodeMemberMap<String, HTMLAttachmentElement> m_attachmentIdentifierToElementMap;
 #endif
 
     Timer m_didAssociateFormControlsTimer;
@@ -2814,10 +2819,12 @@ private:
 
     const Ref<FragmentDirective> m_fragmentDirectiveForBindings;
 
-    OrderedHashSet<Ref<Element>> m_topLayerElements;
-    OrderedHashSet<Ref<HTMLElement>> m_autoPopoverList;
-    OrderedHashSet<Ref<HTMLElement>> m_hintPopoverList;
-    OrderedHashSet<Ref<HTMLDialogElement>> m_openDialogsList;
+    // This document's own elements (each list holds connected elements only). NodeMemberOrderedSets: the
+    // document traces them; pins would keep a document that has an open popover or dialog alive forever.
+    NodeMemberOrderedSet<Element> m_topLayerElements;
+    NodeMemberOrderedSet<HTMLElement> m_autoPopoverList;
+    NodeMemberOrderedSet<HTMLElement> m_hintPopoverList;
+    NodeMemberOrderedSet<HTMLDialogElement> m_openDialogsList;
     unsigned m_popoverShowOrHideDepth { 0 };
 
     WeakPtr<HTMLElement, WeakPtrImplWithEventTargetData> m_popoverPointerDownTarget;
@@ -2858,16 +2865,15 @@ private:
     unsigned m_numberOfRejectedSyncXHRs { 0 };
     unsigned m_parserYieldTokenCount { 0 };
 
-    unsigned m_disabledFieldsetElementsCount { 0 };
+    WeakHashSet<Element, WeakPtrImplWithEventTargetData> m_disabledFieldsetElements;
     unsigned m_connectedDisabledFieldsetElementsCount { 0 };
-    unsigned m_dataListElementCount { 0 };
+    WeakHashSet<Element, WeakPtrImplWithEventTargetData> m_dataListElements;
     unsigned m_deferredLifecycleEventCount { 0 };
 
     OptionSet<ListenerType> m_listenerTypes;
     MemoryCompactRobinHoodHashMap<AtomString, EventListenerCounts> m_eventListenerCounts;
     unsigned m_connectedPluginElementCount { 0 };
 
-    unsigned m_referencingNodeCount { 0 };
     int m_loadEventDelayCount { 0 };
     unsigned m_lastStyleUpdateSizeForTesting { 0 };
     RefPtr<SecurityOrigin> m_loadSourceOriginOverrideForTesting;
@@ -3052,6 +3058,70 @@ private:
 
     CachedSetInnerHTML m_cachedSetInnerHTML;
 }; // class Document
+
+// The live documents of Document::allDocumentsMap(). Like iterating the map's values when they were WeakRefs,
+// but entries that a GC has cleared are skipped. The iterator owns the WeakRef it yields, so
+// `for (auto& document : Document::allDocuments())` binds to it for the duration of the loop body.
+class Document::AllDocumentsRange {
+public:
+    using WeakDocument = WeakRef<Document, WeakPtrImplWithEventTargetData>;
+
+    class iterator {
+    public:
+        iterator(DocumentsMap::iterator position, DocumentsMap::iterator end)
+            : m_position(position)
+            , m_end(end)
+        {
+            skipClearedEntries();
+        }
+
+        const WeakDocument& operator*() const { return *m_current; }
+        const WeakDocument* operator->() const { return &*m_current; }
+        iterator& operator++()
+        {
+            ++m_position;
+            skipClearedEntries();
+            return *this;
+        }
+        bool operator==(const iterator& other) const { return m_position == other.m_position; }
+
+    private:
+        void skipClearedEntries()
+        {
+            m_current = std::nullopt;
+            while (m_position != m_end && !m_position->value)
+                ++m_position;
+            if (m_position != m_end)
+                m_current.emplace(*m_position->value);
+        }
+
+        DocumentsMap::iterator m_position;
+        DocumentsMap::iterator m_end;
+        std::optional<WeakDocument> m_current;
+    };
+
+    explicit AllDocumentsRange(DocumentsMap& map)
+        : m_map(map)
+    {
+    }
+
+    iterator begin() const { return { m_map.begin(), m_map.end() }; }
+    iterator end() const { return { m_map.end(), m_map.end() }; }
+
+    unsigned computeSize() const
+    {
+        unsigned size = 0;
+        for (auto& document : m_map.values()) {
+            if (document)
+                ++size;
+        }
+        return size;
+    }
+    bool computeIsEmpty() const { return begin() == end(); }
+
+private:
+    DocumentsMap& m_map;
+};
 
 inline AXObjectCache* Document::existingAXObjectCache() const
 {

@@ -130,7 +130,9 @@ namespace WebCore {
 
 using namespace HTMLNames;
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLModelElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLModelElement);
+
+static_assert(gcWeakPtrBasesAreValid<HTMLModelElement>());
 
 static const Seconds reloadModelDelay { 1_s };
 
@@ -186,20 +188,29 @@ HTMLModelElement::HTMLModelElement(const QualifiedName& tagName, Document& docum
 
 HTMLModelElement::~HTMLModelElement()
 {
-    if (RefPtr resource = std::exchange(m_resource, nullptr))
-        resource->removeClient(*this);
-
-    LazyLoadElementObserver::unobserve(*this, protect(document()));
-
+    // At sweep (phase3-spec §7.2, F + W). The resource's client set is weak (removeClient()'s tail runs after
+    // the sweep), the lazy-load observer forgets this element from a death callback, and the players are
+    // released to their provider after the sweep. An immersive element is connected, so it cannot die.
+    CachedResource::removeClientsDestroyedByGCAfterSweep(m_resource.get());
     m_loadModelTimer = nullptr;
-
-    deletePendingModelPlayer();
-    deleteModelPlayer();
+    deferUntilAfterSweep([modelPlayerProvider = m_modelPlayerProvider, modelPlayer = std::exchange(m_modelPlayer, nullptr), pendingModelPlayer = std::exchange(m_pendingModelPlayer, nullptr)] {
+        RefPtr provider = modelPlayerProvider.get();
+        if (!provider)
+            return;
+#if ENABLE(GPU_PROCESS_MODEL)
+        if (pendingModelPlayer)
+            provider->deleteModelPlayer(*pendingModelPlayer);
+#else
+        UNUSED_PARAM(pendingModelPlayer);
+#endif
+        if (modelPlayer)
+            provider->deleteModelPlayer(*modelPlayer);
+    });
 }
 
-Ref<HTMLModelElement> HTMLModelElement::create(const QualifiedName& tagName, Document& document)
+HTMLModelElement& HTMLModelElement::create(const QualifiedName& tagName, Document& document)
 {
-    auto model = adoptRef(*new HTMLModelElement(tagName, document));
+    GCKeepAliveRef model = *new HTMLModelElement(tagName, document);
     model->suspendIfNeeded();
     return model;
 }
@@ -260,8 +271,8 @@ URL HTMLModelElement::selectModelSource() const
     if (auto src = getNonEmptyURLAttribute(srcAttr); src.isValid())
         return src;
 
-    Ref document = this->document();
-    for (Ref element : childrenOfType<HTMLSourceElement>(*this)) {
+    GCKeepAliveRef document = this->document();
+    for (GCKeepAliveRef element : childrenOfType<HTMLSourceElement>(*this)) {
         auto& type = element->attributeWithoutSynchronization(typeAttr);
         if (!isSupportedModelType(type))
             continue;
@@ -293,7 +304,7 @@ CachedResourceRequest HTMLModelElement::createResourceRequest(const URL& resourc
 
     auto crossOriginAttribute = parseCORSSettingsAttribute(attributeWithoutSynchronization(HTMLNames::crossoriginAttr));
     // Make sure CORS is always enabled by passing a non-null cross origin attribute
-    Ref document = this->document();
+    GCKeepAliveRef document = this->document();
     if (crossOriginAttribute.isNull()) {
         Ref documentOrigin = document->securityOrigin();
         if (LegacySchemeRegistry::shouldTreatURLSchemeAsCORSEnabled(documentOrigin->protocol()) || documentOrigin->protocol() != resourceURL.protocol())
@@ -849,7 +860,7 @@ bool HTMLModelElement::isVisible() const
         return !protect(document())->hidden();
     }
 #endif
-    bool isVisibleInline = !protect(document())->hidden() && m_isIntersectingViewport;
+    bool isVisibleInline = !document().hidden() && m_isIntersectingViewport;
 #if ENABLE(MODEL_ELEMENT_IMMERSIVE) || ENABLE(CONNECTED_VOLUMETRIC_SCENE)
     return isVisibleInline || m_presentationMode != ModelPresentationMode::Inline;
 #else
@@ -866,7 +877,7 @@ void HTMLModelElement::logWarning(ModelPlayer& modelPlayer, const String& warnin
     ASSERT_UNUSED(modelPlayer, &modelPlayer == m_modelPlayer);
 #endif
 
-    protect(document())->addConsoleMessage(MessageSource::Rendering, MessageLevel::Warning, warningMessage);
+    document().addConsoleMessage(MessageSource::Rendering, MessageLevel::Warning, warningMessage);
 }
 
 // MARK: - ModelPlayer support
@@ -1136,7 +1147,7 @@ void HTMLModelElement::startLoadModelTimer()
     if (m_loadModelTimer)
         return;
 
-    Ref document = this->document();
+    GCKeepAliveRef document = this->document();
     Seconds delay = document->page() && document->page()->shouldDisableModelLoadDelaysForTesting() ? 0_s : reloadModelDelay;
     m_loadModelTimer = protect(document->eventLoop())->scheduleTask(delay, TaskSource::ModelElement, [weakThis = WeakPtr { *this }] {
         if (RefPtr protectedThis = weakThis)
@@ -1178,7 +1189,7 @@ void HTMLModelElement::paintCurrentFrameInContext(GraphicsContext& context, cons
     if (!modelPlayer)
         return;
 
-    if (RefPtr imageBuffer { modelPlayer->snapshotCurrentFrame(destinationRect.size().scaled(protect(document())->deviceScaleFactor()), context.colorSpace()) })
+    if (RefPtr imageBuffer { modelPlayer->snapshotCurrentFrame(destinationRect.size().scaled(keepAlive(document())->deviceScaleFactor()), context.colorSpace()) })
         context.drawImageBuffer(*imageBuffer, destinationRect);
 }
 
@@ -2197,7 +2208,7 @@ void HTMLModelElement::stop()
 {
     RELEASE_LOG(ModelElement, "%p - HTMLModelElement::stop()", this);
 
-    LazyLoadElementObserver::unobserve(*this, protect(document()));
+    LazyLoadElementObserver::unobserve(*this, document());
 
     m_loadModelTimer = nullptr;
 
@@ -2280,7 +2291,7 @@ Node::NeedsPostConnectionSteps HTMLModelElement::insertionSteps(InsertionType in
     auto insertResult = HTMLElement::insertionSteps(insertionType, parentOfInsertedTree);
 
     if (insertionType.connectedToDocument) {
-        Ref document = this->document();
+        GCKeepAliveRef document = this->document();
         document->registerForVisibilityStateChangedCallbacks(*this);
         if (RefPtr page = document->page()) {
             m_modelPlayerProvider = page->modelPlayerProvider();
@@ -2301,7 +2312,7 @@ void HTMLModelElement::removingSteps(RemovalType removalType, ContainerNode& old
     HTMLElement::removingSteps(removalType, oldParentOfRemovedTree);
 
     if (removalType.disconnectedFromDocument) {
-        Ref document = this->document();
+        GCKeepAliveRef document = this->document();
         document->unregisterForVisibilityStateChangedCallbacks(*this);
         LazyLoadElementObserver::unobserve(*this, document);
 
@@ -2365,7 +2376,7 @@ void HTMLModelElement::sourceRequestResource()
         return triggerModelPlayerCreationCallbacksIfNeeded(Exception { ExceptionCode::AbortError, "The source URL is empty"_s });
 
     auto request = createResourceRequest(m_sourceURL, FetchOptions::Destination::Model);
-    auto resource = protect(protect(document())->cachedResourceLoader())->requestModelResource(WTF::move(request));
+    auto resource = protect(keepAlive(document())->cachedResourceLoader())->requestModelResource(WTF::move(request));
     if (!resource.has_value()) {
         ActiveDOMObject::queueTaskToDispatchEvent(*this, TaskSource::DOMManipulation, Event::create(eventNames().errorEvent, Event::CanBubble::No, Event::IsCancelable::No));
         if (!m_readyPromise->isFulfilled())

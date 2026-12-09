@@ -32,12 +32,11 @@
 namespace WebCore {
 
 class ModelDocument final : public HTMLDocument {
-    WTF_MAKE_TZONE_ALLOCATED(ModelDocument);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(ModelDocument);
+    WEBCORE_MAKE_NODE_ALLOCATED(ModelDocument);
 public:
-    static Ref<ModelDocument> create(LocalFrame* frame, const Settings& settings, const URL& url)
+    static ModelDocument& create(LocalFrame* frame, const Settings& settings, const URL& url)
     {
-        auto document = adoptRef(*new ModelDocument(frame, settings, url));
+        GCKeepAliveRef document = *new ModelDocument(frame, settings, url);
         document->addToContextsMap();
         return document;
     }

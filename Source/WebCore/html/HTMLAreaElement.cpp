@@ -29,6 +29,7 @@
 #include "HTMLMapElement.h"
 #include "HTMLParserIdioms.h"
 #include "HitTestResult.h"
+#include "JSHTMLAreaElement.h"
 #include "LocalFrame.h"
 #include "NodeName.h"
 #include "Path.h"
@@ -40,7 +41,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLAreaElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLAreaElement);
 
 using namespace HTMLNames;
 
@@ -52,9 +53,9 @@ inline HTMLAreaElement::HTMLAreaElement(const QualifiedName& tagName, Document& 
 
 HTMLAreaElement::~HTMLAreaElement() = default;
 
-Ref<HTMLAreaElement> HTMLAreaElement::create(const QualifiedName& tagName, Document& document)
+HTMLAreaElement& HTMLAreaElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new HTMLAreaElement(tagName, document));
+    return *new HTMLAreaElement(tagName, document);
 }
 
 void HTMLAreaElement::attributeChanged(const QualifiedName& name, const AtomString& oldValue, const AtomString& newValue, AttributeModificationReason attributeModificationReason)
@@ -186,7 +187,7 @@ Path HTMLAreaElement::getRegion(const LayoutSize& size) const
 
 RefPtr<HTMLImageElement> HTMLAreaElement::imageElement() const
 {
-    if (RefPtr mapElement = dynamicDowncast<HTMLMapElement>(parentNode()))
+    if (auto* mapElement = dynamicDowncast<HTMLMapElement>(parentNode()))
         return mapElement->imageElement();
     return nullptr;
 }

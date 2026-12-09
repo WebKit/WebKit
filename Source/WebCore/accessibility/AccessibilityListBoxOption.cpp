@@ -72,8 +72,8 @@ AccessibilityRole AccessibilityListBoxOption::determineAccessibilityRole()
     // Base-appearance select options live inside a popover and behave as menu
     // items (activate to select and close), not listbox options (toggle selection
     // in an always-visible list).
-    if (RefPtr option = dynamicDowncast<HTMLOptionElement>(m_node)) {
-        if (RefPtr select = option->ownerSelectElement(); select && select->usesBaseAppearancePicker())
+    if (GCKeepAlivePtr option = dynamicDowncast<HTMLOptionElement>(m_node)) {
+        if (auto* select = option->ownerSelectElement(); select && select->usesBaseAppearancePicker())
             return AccessibilityRole::MenuItem;
     }
     return AccessibilityRole::ListBoxOption;
@@ -91,19 +91,19 @@ bool AccessibilityListBoxOption::isEnabled() const
     if (is<HTMLOptGroupElement>(m_node) || equalLettersIgnoringASCIICase(getAttribute(aria_disabledAttr), "true"_s))
         return false;
 
-    RefPtr element = dynamicDowncast<Element>(m_node);
+    auto* element = dynamicDowncast<Element>(m_node);
     return !element || !element->isDisabledFormControl();
 }
 
 bool AccessibilityListBoxOption::isSelected() const
 {
-    RefPtr option = dynamicDowncast<HTMLOptionElement>(m_node);
+    auto* option = dynamicDowncast<HTMLOptionElement>(m_node);
     return option && option->selected();
 }
 
 bool AccessibilityListBoxOption::isSelectedOptionActive() const
 {
-    RefPtr listBoxParentNode = listBoxOptionParentNode();
+    GCKeepAlivePtr listBoxParentNode = listBoxOptionParentNode();
     if (!listBoxParentNode)
         return false;
 
@@ -115,7 +115,7 @@ LayoutRect AccessibilityListBoxOption::elementRect() const
     if (!m_node)
         return { };
 
-    RefPtr listBoxParentNode = listBoxOptionParentNode();
+    GCKeepAlivePtr listBoxParentNode = listBoxOptionParentNode();
     if (!listBoxParentNode)
         return { };
 
@@ -123,7 +123,7 @@ LayoutRect AccessibilityListBoxOption::elementRect() const
     if (!listBoxRenderer)
         return AccessibilityRenderObject::elementRect();
 
-    CheckedPtr cache = protect(listBoxRenderer->document())->axObjectCache();
+    CheckedPtr cache = listBoxRenderer->document().axObjectCache();
     RefPtr listbox = cache ? cache->getOrCreate(*listBoxRenderer) : nullptr;
     if (!listbox)
         return { };
@@ -144,7 +144,7 @@ bool AccessibilityListBoxOption::computeIsIgnored() const
     if (canHaveChildren())
         return true;
 
-    RefPtr select = listBoxOptionParentNode();
+    GCKeepAlivePtr select = listBoxOptionParentNode();
     CheckedPtr cache = axObjectCache();
     RefPtr selectObject = select && cache ? cache->getOrCreate(*select) : nullptr;
     return !selectObject || selectObject->isIgnored();
@@ -152,7 +152,7 @@ bool AccessibilityListBoxOption::computeIsIgnored() const
 
 bool AccessibilityListBoxOption::canHaveChildren() const
 {
-    RefPtr select = listBoxOptionParentNode();
+    auto* select = listBoxOptionParentNode();
     return select && is<HTMLOptGroupElement>(m_node) && !listItemsAreChildrenOfSelect(*select);
 }
 
@@ -170,14 +170,14 @@ void AccessibilityListBoxOption::addChildren()
 
 bool AccessibilityListBoxOption::canSetSelectedAttribute() const
 {
-    RefPtr optionElement = dynamicDowncast<HTMLOptionElement>(m_node);
+    GCKeepAlivePtr optionElement = dynamicDowncast<HTMLOptionElement>(m_node);
     if (!optionElement)
         return false;
 
     if (optionElement->isDisabledFormControl())
         return false;
 
-    RefPtr selectElement = listBoxOptionParentNode();
+    auto* selectElement = listBoxOptionParentNode();
     return !selectElement || !selectElement->isDisabledFormControl();
 }
 
@@ -190,10 +190,10 @@ String AccessibilityListBoxOption::stringValue() const
     if (!ariaLabel.isEmpty())
         return ariaLabel;
 
-    if (RefPtr option = dynamicDowncast<HTMLOptionElement>(*m_node))
+    if (auto* option = dynamicDowncast<HTMLOptionElement>(*m_node))
         return option->displayLabel();
 
-    if (RefPtr optgroup = dynamicDowncast<HTMLOptGroupElement>(*m_node))
+    if (auto* optgroup = dynamicDowncast<HTMLOptGroupElement>(*m_node))
         return optgroup->groupLabelText();
 
     return { };
@@ -207,14 +207,14 @@ RefPtr<Element> AccessibilityListBoxOption::actionElement() const
 
 AccessibilityObject* AccessibilityListBoxOption::parentObject() const
 {
-    RefPtr parentNode = listBoxOptionParentNode();
+    GCKeepAlivePtr parentNode = listBoxOptionParentNode();
     if (!parentNode)
         return nullptr;
 
     if (!listItemsAreChildrenOfSelect(*parentNode))
         return AccessibilityRenderObject::parentObject();
 
-    CheckedPtr cache = protect(protect(m_node)->document())->axObjectCache();
+    CheckedPtr cache = protect(m_node)->document().axObjectCache();
     return cache ? cache->getOrCreate(*parentNode) : nullptr;
 }
 
@@ -238,7 +238,7 @@ int AccessibilityListBoxOption::listBoxOptionIndex() const
     if (!m_node)
         return -1;
 
-    RefPtr selectElement = listBoxOptionParentNode();
+    GCKeepAlivePtr selectElement = listBoxOptionParentNode();
     if (!selectElement)
         return -1;
 

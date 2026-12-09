@@ -29,6 +29,8 @@
 
 #include "ScriptExecutionContext.h"
 
+#include "GCAllocation.h"
+
 namespace WebCore {
 
 ContextDestructionObserver::ContextDestructionObserver(ScriptExecutionContext* scriptExecutionContext)
@@ -38,6 +40,11 @@ ContextDestructionObserver::ContextDestructionObserver(ScriptExecutionContext* s
 
 ContextDestructionObserver::~ContextDestructionObserver()
 {
+    // At sweep the context may be dead too, and its observer set is a WeakHashSet whose entry for this observer
+    // is already null (a GC object's weak pointers are cleared at GC end; a refcounted one's when its factory
+    // goes, right after this). Do not mutate the set from a sweep (phase3-spec §7.1, W).
+    if (isInGCDestructor())
+        return;
     observeContext(nullptr);
 }
 

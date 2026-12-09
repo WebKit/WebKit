@@ -66,7 +66,7 @@ WeakSimpleRange::WeakSimpleRange(WeakBoundaryPoint&& start, WeakBoundaryPoint&& 
 
 std::optional<SimpleRange> makeRangeSelectingNode(Node& node)
 {
-    RefPtr parent = node.parentNode();
+    auto* parent = node.parentNode();
     if (!parent)
         return std::nullopt;
     unsigned offset = node.computeNodeIndex();
@@ -350,7 +350,7 @@ bool intersectsForTesting(TreeType type, const SimpleRange& range, const Node& n
 
 bool containsCrossingDocumentBoundaries(const SimpleRange& range, Node& node)
 {
-    RefPtr ancestor = &node;
+    auto* ancestor = &node;
     while (&range.start.document() != &ancestor->document()) {
         ancestor = ancestor->document().ownerElement();
         if (!ancestor)

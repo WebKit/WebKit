@@ -26,8 +26,6 @@
 #include "config.h"
 #include "DataTransferItemList.h"
 
-#include "ContextDestructionObserver.h"
-#include "ContextDestructionObserverInlines.h"
 #include "DataTransferItem.h"
 #include "DeprecatedGlobalSettings.h"
 #include "Document.h"
@@ -44,8 +42,8 @@ namespace WebCore {
 WTF_MAKE_TZONE_ALLOCATED_IMPL(DataTransferItemList);
 
 DataTransferItemList::DataTransferItemList(Document& document, DataTransfer& dataTransfer)
-    : ContextDestructionObserver(&document)
-    , m_dataTransfer(dataTransfer)
+    : m_dataTransfer(dataTransfer)
+    , m_document(document)
 {
 }
 
@@ -124,7 +122,7 @@ ExceptionOr<void> DataTransferItemList::remove(unsigned index)
     removedItem->clearListAndPutIntoDisabledMode();
     items.removeAt(index);
     if (removedItem->isFile())
-        dataTransfer->updateFileList(protect(scriptExecutionContext()).get());
+        dataTransfer->updateFileList(RefPtr { document() }.get());
 
     return { };
 }
@@ -147,7 +145,7 @@ void DataTransferItemList::clear()
     }
 
     if (removedItemContainingFile)
-        dataTransfer->updateFileList(protect(scriptExecutionContext()).get());
+        dataTransfer->updateFileList(RefPtr { document() }.get());
 }
 
 Vector<Ref<DataTransferItem>>& DataTransferItemList::ensureItems() const
@@ -223,7 +221,7 @@ void DataTransferItemList::didSetStringData(const String& type)
 
 Document* DataTransferItemList::document() const
 {
-    return downcast<Document>(scriptExecutionContext());
+    return m_document.get();
 }
 
 }

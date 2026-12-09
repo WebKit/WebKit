@@ -42,7 +42,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLBodyElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLBodyElement);
 
 using namespace HTMLNames;
 
@@ -52,14 +52,14 @@ HTMLBodyElement::HTMLBodyElement(const QualifiedName& tagName, Document& documen
     ASSERT(hasTagName(bodyTag));
 }
 
-Ref<HTMLBodyElement> HTMLBodyElement::create(Document& document)
+HTMLBodyElement& HTMLBodyElement::create(Document& document)
 {
-    return adoptRef(*new HTMLBodyElement(bodyTag, document));
+    return *new HTMLBodyElement(bodyTag, document);
 }
 
-Ref<HTMLBodyElement> HTMLBodyElement::create(const QualifiedName& tagName, Document& document)
+HTMLBodyElement& HTMLBodyElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new HTMLBodyElement(tagName, document));
+    return *new HTMLBodyElement(tagName, document);
 }
 
 HTMLBodyElement::~HTMLBodyElement() = default;
@@ -87,7 +87,7 @@ void HTMLBodyElement::collectPresentationalHintsForAttribute(const QualifiedName
     case AttributeNames::backgroundAttr: {
         auto url = value.string().trim(isASCIIWhitespace);
         if (!url.isEmpty())
-            style.setProperty(CSSProperty(CSSPropertyID::BackgroundImage, CSSImageValue::create(protect(document())->encodingParseURL(url), AtomString { localName() })));
+            style.setProperty(CSSProperty(CSSPropertyID::BackgroundImage, CSSImageValue::create(keepAlive(document())->encodingParseURL(url), AtomString { localName() })));
         break;
     }
     case AttributeNames::marginwidthAttr:
@@ -126,7 +126,7 @@ const AtomString& HTMLBodyElement::eventNameForWindowEventHandlerAttribute(const
 
 void HTMLBodyElement::attributeChanged(const QualifiedName& name, const AtomString& oldValue, const AtomString& newValue, AttributeModificationReason attributeModificationReason)
 {
-    Ref document = this->document();
+    GCKeepAliveRef document = this->document();
     switch (name.nodeName()) {
     case AttributeNames::vlinkAttr:
         if (auto parsedColor = parseLegacyColorValue(newValue))
@@ -180,11 +180,11 @@ void HTMLBodyElement::postConnectionSteps()
 {
     // A DOM mutation could have happened in between the call to insertionSteps() and the
     // call to postConnectionSteps().
-    Ref document = this->document();
+    GCKeepAliveRef document = this->document();
     if (!is<HTMLFrameElementBase>(document->ownerElement()))
         return;
 
-    Ref ownerElement = *document->ownerElement();
+    GCKeepAliveRef ownerElement = *document->ownerElement();
 
     // FIXME: It's surprising this is web compatible since it means marginwidth and marginheight attributes
     // appear or get overwritten on body elements of a document embedded through <iframe> or <frame>.
@@ -213,7 +213,7 @@ void HTMLBodyElement::addSubresourceAttributeURLs(OrderedHashSet<URL>& urls) con
 {
     HTMLElement::addSubresourceAttributeURLs(urls);
 
-    addSubresourceURL(urls, protect(document())->encodingParseURL(attributeWithoutSynchronization(backgroundAttr)));
+    addSubresourceURL(urls, keepAlive(document())->encodingParseURL(attributeWithoutSynchronization(backgroundAttr)));
 }
 
 } // namespace WebCore

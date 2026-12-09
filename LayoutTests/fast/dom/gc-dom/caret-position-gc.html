@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html>
+<body>
+<div id="container" style="position: absolute; left: 0; top: 0; font: 20px monospace;"><span id="text">caret position text</span></div>
+<script src="../../../resources/js-test.js"></script>
+<script>
+description("GC-allocated CaretPosition: identity, expandos and the traced offset node survive GC.");
+
+var holder = { };
+holder.position = document.caretPositionFromPoint(25, 10);
+holder.position.expando = "caret expando";
+gc();
+gc();
+shouldBeEqualToString("holder.position.expando", "caret expando");
+shouldBe("holder.position.offsetNode", "document.getElementById('text').firstChild");
+shouldBeTrue("holder.position.offset > 0");
+shouldBeTrue("holder.position.getClientRect() instanceof DOMRect");
+
+// The offset node keeps its tree's wrappers alive after it leaves the document.
+var span = document.getElementById("text");
+span.expando = "span expando";
+span.remove();
+span = null;
+gc();
+gc();
+shouldBeEqualToString("holder.position.offsetNode.parentNode.expando", "span expando");
+shouldBeTrue("holder.position.getClientRect() instanceof DOMRect");
+
+// Many short-lived positions.
+(function() {
+    document.body.appendChild(document.createElement("p")).textContent = "more text";
+    for (var i = 0; i < 500; ++i)
+        document.caretPositionFromPoint(i % 50, 5);
+})();
+gc();
+gc();
+shouldBeEqualToString("holder.position.expando", "caret expando");
+</script>
+</body>
+</html>

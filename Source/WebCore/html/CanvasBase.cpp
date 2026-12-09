@@ -319,7 +319,7 @@ void CanvasBase::addCanvasNeedingPreparationForDisplayOrFlush()
         return;
     if (context->isInPreparationForDisplayOrFlush())
         return;
-    if (RefPtr document = dynamicDowncast<Document>(scriptExecutionContext()))
+    if (auto* document = dynamicDowncast<Document>(scriptExecutionContext()))
         document->addCanvasNeedingPreparationForDisplayOrFlush(*context);
     // FIXME: WorkerGlobalContext does not have prepare phase yet.
 }
@@ -331,7 +331,7 @@ void CanvasBase::removeCanvasNeedingPreparationForDisplayOrFlush()
         return;
     if (!context->isInPreparationForDisplayOrFlush())
         return;
-    if (RefPtr document = dynamicDowncast<Document>(scriptExecutionContext()))
+    if (auto* document = dynamicDowncast<Document>(scriptExecutionContext()))
         document->removeCanvasNeedingPreparationForDisplayOrFlush(*context);
     // FIXME: WorkerGlobalContext does not have prepare phase yet.
 }

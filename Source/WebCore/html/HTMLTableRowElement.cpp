@@ -32,6 +32,7 @@
 #include "HTMLTableCellElement.h"
 #include "HTMLTableElement.h"
 #include "HTMLTableSectionElement.h"
+#include "JSHTMLTableRowElement.h"
 #include "NodeDocument.h"
 #include "NodeList.h"
 #include "NodeRareData.h"
@@ -40,7 +41,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLTableRowElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLTableRowElement);
 
 using namespace HTMLNames;
 
@@ -50,14 +51,14 @@ inline HTMLTableRowElement::HTMLTableRowElement(const QualifiedName& tagName, Do
     ASSERT(hasTagName(trTag));
 }
 
-Ref<HTMLTableRowElement> HTMLTableRowElement::create(Document& document)
+HTMLTableRowElement& HTMLTableRowElement::create(Document& document)
 {
-    return adoptRef(*new HTMLTableRowElement(trTag, document));
+    return *new HTMLTableRowElement(trTag, document);
 }
 
-Ref<HTMLTableRowElement> HTMLTableRowElement::create(const QualifiedName& tagName, Document& document)
+HTMLTableRowElement& HTMLTableRowElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new HTMLTableRowElement(tagName, document));
+    return *new HTMLTableRowElement(tagName, document);
 }
 
 HTMLTableRowElement::~HTMLTableRowElement() = default;
@@ -101,9 +102,9 @@ int HTMLTableRowElement::rowIndex() const
 static inline RefPtr<HTMLCollection> findRows(const HTMLTableRowElement& row)
 {
     RefPtr parent = row.parentNode();
-    if (RefPtr section = dynamicDowncast<HTMLTableSectionElement>(parent))
+    if (auto* section = dynamicDowncast<HTMLTableSectionElement>(parent))
         return section->rows();
-    if (RefPtr table = dynamicDowncast<HTMLTableElement>(parent))
+    if (auto* table = dynamicDowncast<HTMLTableElement>(parent))
         return table->rows();
     return nullptr;
 }
@@ -131,7 +132,7 @@ ExceptionOr<Ref<HTMLTableCellElement>> HTMLTableRowElement::insertCell(int index
     int numCells = children->length();
     if (index > numCells)
         return Exception { ExceptionCode::IndexSizeError };
-    Ref cell = HTMLTableCellElement::create(tdTag, protect(document()));
+    Ref cell = HTMLTableCellElement::create(tdTag, document());
     ExceptionOr<void> result;
     if (numCells == index || index == -1)
         result = appendChild(cell);

@@ -24,22 +24,23 @@
 #include "ClipboardEvent.h"
 
 #include "DataTransfer.h"
+#include "JSClipboardEvent.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(ClipboardEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(ClipboardEvent);
 
 ClipboardEvent::ClipboardEvent(const AtomString& type, Ref<DataTransfer>&& dataTransfer)
     : Event(EventInterfaceType::ClipboardEvent, type, CanBubble::Yes, IsCancelable::Yes, IsComposed::Yes)
-    , m_clipboardData(WTF::move(dataTransfer))
 {
+    m_clipboardData.set(*this, WTF::move(dataTransfer));
 }
 
 ClipboardEvent::ClipboardEvent(const AtomString& type, Init&& init)
     : Event(EventInterfaceType::ClipboardEvent, type, WTF::move(init), IsTrusted::No)
-    , m_clipboardData(WTF::move(init.clipboardData))
 {
+    m_clipboardData.set(*this, WTF::move(init.clipboardData));
 }
 
 ClipboardEvent::~ClipboardEvent() = default;

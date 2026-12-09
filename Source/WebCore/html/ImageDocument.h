@@ -35,12 +35,11 @@ class HTMLImageElement;
 class LayoutSize;
 
 class ImageDocument final : public HTMLDocument {
-    WTF_MAKE_TZONE_ALLOCATED(ImageDocument);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(ImageDocument);
+    WEBCORE_MAKE_NODE_ALLOCATED(ImageDocument);
 public:
-    static Ref<ImageDocument> create(LocalFrame& frame, const URL& url)
+    static ImageDocument& create(LocalFrame& frame, const URL& url)
     {
-        Ref document = adoptRef(*new ImageDocument(frame, url));
+        GCKeepAliveRef document = *new ImageDocument(frame, url);
         document->addToContextsMap();
         return document;
     }

@@ -215,7 +215,7 @@ bool Quirks::needsAutoplayPlayPauseEvents() const
     if (m_quirksData.isBehaviorEnabled(QuirkBehaviorID::ShouldDispatchPlayPauseEventsOnResume))
         return true;
 
-    Ref document = *m_document;
+    GCKeepAliveRef document = *m_document;
     if (allowedAutoplayQuirks(document).contains(AutoplayQuirk::SynthesizedPauseEvents))
         return true;
 
@@ -480,7 +480,7 @@ bool Quirks::shouldBypassBackForwardCache() const
 {
     QUIRKS_EARLY_RETURN_IF_DISABLED_WITH_VALUE(false);
 
-    RefPtr document = m_document.get();
+    GCKeepAlivePtr document = m_document.get();
 
     if (m_quirksData.isBehaviorEnabled(QuirkBehaviorID::ShouldBypassBackForwardCacheForNoStoreQuirk) && topDocumentURL().protocolIs("https"_s)) {
         if (RefPtr documentLoader = document->frame() ? document->frame()->loader().documentLoader() : nullptr; documentLoader && documentLoader->response().cacheControlContainsNoStore())
@@ -523,7 +523,7 @@ bool Quirks::shouldMakeEventListenerPassive(const EventTarget& eventTarget, cons
 
     if (eventType.isInCategory(EventCategory::TouchScrollBlocking)) {
         if (eventTargetIsRoot(eventTarget)) {
-            if (RefPtr document = documentFromEventTarget(eventTarget))
+            if (GCKeepAlivePtr document = documentFromEventTarget(eventTarget))
                 return document->settings().passiveTouchListenersAsDefaultOnDocument();
         }
         return false;
@@ -531,7 +531,7 @@ bool Quirks::shouldMakeEventListenerPassive(const EventTarget& eventTarget, cons
 
     if (eventType.isInCategory(EventCategory::Wheel)) {
         if (eventTargetIsRoot(eventTarget)) {
-            if (RefPtr document = documentFromEventTarget(eventTarget))
+            if (GCKeepAlivePtr document = documentFromEventTarget(eventTarget))
                 return document->settings().passiveWheelListenersAsDefaultOnDocument();
         }
         return false;
@@ -542,7 +542,7 @@ bool Quirks::shouldMakeEventListenerPassive(const EventTarget& eventTarget, cons
 
 static Ref<Element> createFacebookFlagElement(Document& document, ASCIILiteral value)
 {
-    Ref text = Text::create(document, makeString("{\"require\":[[\"HasteSupportData\",\"handle\",null,[{\"gkxData\":{\""_s, value, "\":{\"result\":true,\"hash\":null}}}]]]}"_s));
+    GCKeepAliveRef text = Text::create(document, makeString("{\"require\":[[\"HasteSupportData\",\"handle\",null,[{\"gkxData\":{\""_s, value, "\":{\"result\":true,\"hash\":null}}}]]]}"_s));
 
     Ref script = HTMLScriptElement::create(HTMLNames::scriptTag, document, false);
     Ref { script->dataset() }->setNamedItem("contentLen"_s, AtomString { makeString(text->length()) });
@@ -614,7 +614,7 @@ static HashSet<RegistrableDomain> singleOwnerLoginDomains(const QuirksData& quir
 
 Quirks::StorageAccessResult Quirks::requestStorageAccessAndHandleClick(CompletionHandler<void(ShouldDispatchClick)>&& completionHandler) const
 {
-    RefPtr document = m_document.get();
+    GCKeepAlivePtr document = m_document.get();
     auto firstPartyDomain = RegistrableDomain(topDocumentURL());
     auto domainsInNeedOfStorageAccess = subResourceDomainsInNeedOfStorageAccessForFirstParty(firstPartyDomain);
     if (!domainsInNeedOfStorageAccess || domainsInNeedOfStorageAccess->isEmpty())
@@ -652,11 +652,11 @@ Quirks::StorageAccessResult Quirks::requestStorageAccessAndHandleClick(Completio
 
 void Quirks::triggerOptionalStorageAccessIframeQuirk(const URL& frameURL, CompletionHandler<void()>&& completionHandler) const
 {
-    if (RefPtr document = m_document.get()) {
+    if (GCKeepAlivePtr document = m_document.get()) {
         if (document->frame() && !m_document->frame()->isMainFrame()) {
             Ref mainFrame = document->frame()->mainFrame();
             if (RefPtr localMainFrame = dynamicDowncast<LocalFrame>(mainFrame); localMainFrame && localMainFrame->document()) {
-                protect(localMainFrame->document())->quirks().triggerOptionalStorageAccessIframeQuirk(frameURL, WTF::move(completionHandler));
+                keepAlive(localMainFrame->document())->quirks().triggerOptionalStorageAccessIframeQuirk(frameURL, WTF::move(completionHandler));
                 return;
             }
         }
@@ -693,7 +693,7 @@ Quirks::StorageAccessResult Quirks::triggerOptionalStorageAccessQuirk(Element& e
     static NeverDestroyed<UserScript> kinjaLoginUserScript { "function triggerLoginForm() { let elements = document.getElementsByClassName('js_header-userbutton'); if (elements && elements[0]) { elements[0].click(); clearInterval(interval); } } let interval = setInterval(triggerLoginForm, 200);"_s, URL(aboutBlankURL()), Vector<String>(), Vector<String>(), UserScriptInjectionTime::DocumentEnd, UserContentInjectedFrames::InjectInTopFrameOnly };
 
     if (isAnyClick(eventType)) {
-        RefPtr document = m_document.get();
+        GCKeepAlivePtr document = m_document.get();
         if (!document)
             return Quirks::StorageAccessResult::ShouldNotCancelEvent;
 
@@ -1401,7 +1401,7 @@ void Quirks::clearLogoutSurvivingIdentityCookiesIfNeeded(const URL& fetchURL, in
     if (httpStatusCode < 200 || httpStatusCode >= 300)
         return;
 
-    RefPtr document = m_document.get();
+    GCKeepAlivePtr document = m_document.get();
     if (!document)
         return;
 
@@ -1491,8 +1491,8 @@ bool Quirks::shouldPreventKeyframeEffectAcceleration(const KeyframeEffect& effec
     if (!target)
         return false;
 
-    Ref element = target->element;
-    return behaviorAppliesToNode(QuirkBehaviorID::ShouldPreventKeyframeEffectAccelerationQuirk, element.ptr());
+    auto& element = target->element.get();
+    return behaviorAppliesToNode(QuirkBehaviorID::ShouldPreventKeyframeEffectAccelerationQuirk, &element);
 }
 
 URL Quirks::topDocumentURL() const
@@ -1524,7 +1524,7 @@ void Quirks::setTopDocumentURLForTesting(URL&& url)
 {
     m_topDocumentURLForTesting = WTF::move(url);
     determineRelevantQuirks();
-    protect(*m_document)->invalidateCachedCSSParserContext();
+    m_document->invalidateCachedCSSParserContext();
     updateInjectedStyleSheets();
 }
 
@@ -1591,7 +1591,7 @@ void Quirks::urlsDidChange()
 
 void Quirks::logQuirksToConsoleIfNecessary() const
 {
-    RefPtr document = m_document.get();
+    GCKeepAlivePtr document = m_document.get();
     if (!document)
         return;
 

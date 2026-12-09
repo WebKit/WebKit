@@ -32,6 +32,7 @@
 #include "HTMLNames.h"
 #include "HTMLParserIdioms.h"
 #include "HTMLTableElement.h"
+#include "JSHTMLTableCellElement.h"
 #include "NodeName.h"
 #include "RenderElementInlines.h"
 #include "RenderTableCell.h"
@@ -39,13 +40,13 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLTableCellElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLTableCellElement);
 
 using namespace HTMLNames;
 
-Ref<HTMLTableCellElement> HTMLTableCellElement::create(const QualifiedName& tagName, Document& document)
+HTMLTableCellElement& HTMLTableCellElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new HTMLTableCellElement(tagName, document));
+    return *new HTMLTableCellElement(tagName, document);
 }
 
 HTMLTableCellElement::HTMLTableCellElement(const QualifiedName& tagName, Document& document)
@@ -180,7 +181,7 @@ void HTMLTableCellElement::addSubresourceAttributeURLs(OrderedHashSet<URL>& urls
 {
     HTMLTablePartElement::addSubresourceAttributeURLs(urls);
 
-    addSubresourceURL(urls, protect(document())->encodingParseURL(attributeWithoutSynchronization(backgroundAttr)));
+    addSubresourceURL(urls, keepAlive(document())->encodingParseURL(attributeWithoutSynchronization(backgroundAttr)));
 }
 
 HTMLTableCellElement* HTMLTableCellElement::cellAbove() const

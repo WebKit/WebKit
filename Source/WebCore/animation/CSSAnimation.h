@@ -41,8 +41,7 @@ class ComputedStyle;
 }
 
 class CSSAnimation final : public StyleOriginatedAnimation {
-    WTF_MAKE_TZONE_ALLOCATED(CSSAnimation);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(CSSAnimation);
+    WEBCORE_MAKE_GC_ALLOCATED(CSSAnimation);
 public:
     static Ref<CSSAnimation> create(const Styleable&, Style::Animation&&, Style::ZoomFactor, const Style::ComputedStyle* oldStyle, const Style::ComputedStyle& newStyle, const Style::ResolutionContext&);
     ~CSSAnimation();

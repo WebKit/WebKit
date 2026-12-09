@@ -35,10 +35,9 @@
 namespace WebCore {
 
 class MathMLOperatorElement final : public MathMLTokenElement {
-    WTF_MAKE_TZONE_ALLOCATED(MathMLOperatorElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(MathMLOperatorElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(MathMLOperatorElement);
 public:
-    static Ref<MathMLOperatorElement> create(const QualifiedName&, Document&);
+    static MathMLOperatorElement& create(const QualifiedName&, Document&);
     struct OperatorChar {
         // Exactly one of character or characters is valid, determined by
         // hasTwoCharacters. For multi-character operators (e.g. "&&", "!=",

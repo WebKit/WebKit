@@ -42,6 +42,12 @@ IdTargetObserver::IdTargetObserver(IdTargetObserverRegistry& registry, const Ato
 
 IdTargetObserver::~IdTargetObserver()
 {
+    // Owned by an element, so this can run at sweep (phase3-spec §7.1). Observers exist only while their element
+    // is connected and are dropped on removal, so a dying element's observer belongs to a dead tree scope, whose
+    // registry may already be destroyed (zero-and-leak deleted). Do not touch it; the registry's CheckedRef keeps
+    // this object's memory valid if the registry goes later.
+    if (isInGCDestructor())
+        return;
     if (m_registry)
         m_registry->removeObserver(m_id, *this);
 }

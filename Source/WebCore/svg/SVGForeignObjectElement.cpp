@@ -24,6 +24,7 @@
 
 #include "CSSPropertyNames.h"
 #include "ContainerNodeInlines.h"
+#include "JSSVGForeignObjectElement.h"
 #include "LegacyRenderSVGForeignObject.h"
 #include "LegacyRenderSVGResource.h"
 #include "NodeName.h"
@@ -40,7 +41,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGForeignObjectElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(SVGForeignObjectElement);
 
 inline SVGForeignObjectElement::SVGForeignObjectElement(const QualifiedName& tagName, Document& document)
     : SVGGraphicsElement(tagName, document, PropertyRegistry::singleton())
@@ -56,9 +57,9 @@ inline SVGForeignObjectElement::SVGForeignObjectElement(const QualifiedName& tag
     }
 }
 
-Ref<SVGForeignObjectElement> SVGForeignObjectElement::create(const QualifiedName& tagName, Document& document)
+SVGForeignObjectElement& SVGForeignObjectElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new SVGForeignObjectElement(tagName, document));
+    return *new SVGForeignObjectElement(tagName, document);
 }
 
 void SVGForeignObjectElement::attributeChanged(const QualifiedName& name, const AtomString& oldValue, const AtomString& newValue, AttributeModificationReason attributeModificationReason)
@@ -124,7 +125,7 @@ bool SVGForeignObjectElement::rendererIsNeeded(const Style::ComputedStyle& style
     // Note that we currently do not support foreignObject instantiation via <use>, hence it is safe
     // to use parentElement() here. If that changes, this method should be updated to use
     // parentOrShadowHostElement() instead.
-    RefPtr ancestor = parentElement();
+    GCKeepAlivePtr ancestor = parentElement();
     if (!ancestor)
         return false;
 

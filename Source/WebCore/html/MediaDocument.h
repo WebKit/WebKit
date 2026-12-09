@@ -32,12 +32,11 @@
 namespace WebCore {
 
 class MediaDocument final : public HTMLDocument {
-    WTF_MAKE_TZONE_ALLOCATED(MediaDocument);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(MediaDocument);
+    WEBCORE_MAKE_NODE_ALLOCATED(MediaDocument);
 public:
-    static Ref<MediaDocument> create(LocalFrame* frame, const Settings& settings, const URL& url)
+    static MediaDocument& create(LocalFrame* frame, const Settings& settings, const URL& url)
     {
-        Ref document = adoptRef(*new MediaDocument(frame, settings, url));
+        GCKeepAliveRef document = *new MediaDocument(frame, settings, url);
         document->addToContextsMap();
         return document;
     }

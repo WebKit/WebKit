@@ -29,10 +29,10 @@ class HTMLSlotElement;
 class ToggleEventTask;
 
 class HTMLDetailsElement final : public HTMLElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLDetailsElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLDetailsElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLDetailsElement);
 public:
-    static Ref<HTMLDetailsElement> create(const QualifiedName& tagName, Document&);
+    template<typename Visitor> void visitGCMembers(Visitor&) const; // + its GCMembers (phase3-spec §8.2)
+    static HTMLDetailsElement& create(const QualifiedName& tagName, Document&);
     ~HTMLDetailsElement();
 
     void toggleOpen();
@@ -59,7 +59,7 @@ private:
 
     WeakPtr<HTMLSlotElement, WeakPtrImplWithEventTargetData> m_summarySlot;
     WeakPtr<HTMLSummaryElement, WeakPtrImplWithEventTargetData> m_defaultSummary;
-    const RefPtr<HTMLSlotElement> m_defaultSlot;
+    GCMember<HTMLSlotElement> m_defaultSlot;
     bool m_isOpen { false };
     bool m_shouldCloseElementAfterInsertion { false };
 

@@ -40,6 +40,7 @@
 #include "DOMTokenList.h"
 #include "ElementChildIteratorInlines.h"
 #include "HTMLDivElement.h"
+#include "JSVTTRegion.h"
 #include "Logging.h"
 #include "RenderElement.h"
 #include "UserAgentParts.h"
@@ -57,6 +58,8 @@ namespace WebCore {
 static const float lineHeight = 6;
 
 // Default scrolling animation time period (s).
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(VTTRegion);
+
 static const Seconds scrollTime { 433_ms };
 
 VTTRegion::VTTRegion(ScriptExecutionContext& context)
@@ -68,6 +71,7 @@ VTTRegion::VTTRegion(ScriptExecutionContext& context)
     , m_logIdentifier(uniqueLogIdentifier())
 #endif
 {
+    didConstructGCRoot(this);
 }
 
 VTTRegion::~VTTRegion() = default;
@@ -280,7 +284,7 @@ void VTTRegion::displayLastTextTrackCueBox()
     float regionBottom = m_regionDisplayTree->boundingClientRect().maxY();
 
     // Find first cue that is not entirely displayed and scroll it upwards.
-    for (Ref child : childrenOfType<Element>(*m_cueContainer)) {
+    for (GCKeepAliveRef child : childrenOfType<Element>(*m_cueContainer)) {
         auto rect = child->boundingClientRect();
         float childTop = rect.y();
         float childBottom = rect.maxY();
@@ -314,7 +318,7 @@ void VTTRegion::willRemoveTextTrackCueBox(VTTCueBox* box)
 HTMLDivElement& VTTRegion::getDisplayTree()
 {
     if (!m_regionDisplayTree) {
-        lazyInitialize(m_regionDisplayTree, HTMLDivElement::create(*protect(document())));
+        m_regionDisplayTree.set(*this, &HTMLDivElement::create(*protect(document())));
         m_regionDisplayTree->setUserAgentPart(UserAgentParts::webkitMediaTextTrackRegion());
         m_recalculateStyles = true;
     }
@@ -337,7 +341,7 @@ void VTTRegion::prepareRegionDisplayTree()
     // The cue container is used to wrap the cues and it is the object which is
     // gradually scrolled out as multiple cues are appended to the region.
     if (!m_cueContainer) {
-        lazyInitialize(m_cueContainer, HTMLDivElement::create(*protect(document())));
+        m_cueContainer.set(*this, &HTMLDivElement::create(*protect(document())));
         m_cueContainer->setUserAgentPart(UserAgentParts::webkitMediaTextTrackRegionContainer());
         m_regionDisplayTree->appendChild(*m_cueContainer);
     }

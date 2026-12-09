@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script src="../../../resources/js-test.js"></script>
+<script>
+description("GC-allocated DOM objects: the cell is the wrapper, so identity and expandos survive GC.");
+
+if (!window.internals)
+    testFailed("This test requires internals.");
+
+var holder = internals.createGCTestObject("holder");
+var object = internals.createGCTestObject("target");
+object.expando = { value: 42 };
+holder.strongTarget = object;
+var prototypeOfObject = Object.getPrototypeOf(object);
+object = null;
+gc();
+gc();
+
+shouldBeEqualToString("holder.strongTarget.name", "target");
+shouldBe("holder.strongTarget.expando.value", "42");
+shouldBeTrue("holder.strongTarget === holder.strongTarget");
+shouldBeTrue("Object.getPrototypeOf(holder.strongTarget) === prototypeOfObject");
+shouldBeEqualToString("Object.prototype.toString.call(holder)", "[object GCTestObject]");
+
+// Lazy exposure: the children are created and stored in C++ (unexposed); the first access
+// exposes them in this realm.
+for (var i = 0; i < 10; ++i)
+    holder.appendChild(internals.createGCTestObject("child" + i));
+gc();
+shouldBe("holder.childCount", "10");
+var child3 = holder.childAt(3);
+shouldBeEqualToString("child3.name", "child3");
+shouldBeTrue("holder.childAt(3) === child3");
+shouldBeTrue("Object.getPrototypeOf(child3) === prototypeOfObject");
+child3.expando = "child expando";
+child3 = null;
+gc();
+shouldBeEqualToString("holder.childAt(3).expando", "child expando");
+shouldBe("holder.childAt(10)", "null");
+
+holder.clearChildren();
+shouldBe("holder.childCount", "0");
+
+// Cycles between GC objects are collectable.
+var liveBefore = internals.gcTestObjectLiveCount();
+(function() {
+    for (var i = 0; i < 100; ++i) {
+        var a = internals.createGCTestObject("a");
+        var b = internals.createGCTestObject("b");
+        a.strongTarget = b;
+        b.strongTarget = a;
+    }
+})();
+gc();
+gc();
+shouldBeTrue("internals.gcTestObjectLiveCount() < liveBefore + 100");
+</script>
+</body>
+</html>

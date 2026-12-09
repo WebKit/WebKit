@@ -42,8 +42,6 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLFrameOwnerElement);
-
 HTMLFrameOwnerElement::HTMLFrameOwnerElement(const QualifiedName& tagName, Document& document, OptionSet<TypeFlag> constructionType)
     : HTMLElement(tagName, document, constructionType)
 {
@@ -82,8 +80,8 @@ void HTMLFrameOwnerElement::clearContentFrame()
 void HTMLFrameOwnerElement::disconnectContentFrame()
 {
     if (RefPtr frame = m_contentFrame.get()) {
-        if (RefPtr innerDocument = contentDocument())
-            innerDocument->willBeDisconnectedFromFrame(protect(document()));
+        if (GCKeepAlivePtr innerDocument = contentDocument())
+            innerDocument->willBeDisconnectedFromFrame(document());
         frame->frameDetached();
         if (frame == m_contentFrame.get())
             frame->disconnectOwnerElement();
@@ -93,8 +91,16 @@ void HTMLFrameOwnerElement::disconnectContentFrame()
 
 HTMLFrameOwnerElement::~HTMLFrameOwnerElement()
 {
-    if (RefPtr contentFrame = m_contentFrame.get())
-        contentFrame->disconnectOwnerElement();
+    // At sweep (phase3-spec §7.2 R): disconnectContentFrame() runs on removal, and a document's subframes are
+    // disconnected when it leaves its frame (Document::willBeRemovedFromFrame()), so a dying owner should have no
+    // content frame. If one is left anyway, the frame (not a GC object, its owner pointer is weak) is
+    // disconnected after the sweep.
+    if (m_contentFrame) {
+        deferUntilAfterSweep([contentFrame = m_contentFrame] {
+            if (RefPtr frame = contentFrame.get())
+                frame->disconnectOwnerElement();
+        });
+    }
 }
 
 Document* HTMLFrameOwnerElement::contentDocument() const

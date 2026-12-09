@@ -30,6 +30,7 @@
 #include "DateComponents.h"
 #include "DateTimeFieldsState.h"
 #include "HTMLNames.h"
+#include "JSHTMLDivElement.h"
 #include "LocalizedStrings.h"
 #include "ScriptDisallowedScope.h"
 #include "UserAgentParts.h"
@@ -37,16 +38,16 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(DateTimeDayFieldElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(DateTimeDayFieldElement, HTMLDivElement);
 
 DateTimeDayFieldElement::DateTimeDayFieldElement(Document& document, DateTimeFieldElementFieldOwner& fieldOwner)
     : DateTimeNumericFieldElement(document, fieldOwner, Range(1, 31), fieldOwner.placeholderDate().monthDay())
 {
 }
 
-Ref<DateTimeDayFieldElement> DateTimeDayFieldElement::create(Document& document, DateTimeFieldElementFieldOwner& fieldOwner)
+DateTimeDayFieldElement& DateTimeDayFieldElement::create(Document& document, DateTimeFieldElementFieldOwner& fieldOwner)
 {
-    auto element = adoptRef(*new DateTimeDayFieldElement(document, fieldOwner));
+    GCKeepAliveRef element = *new DateTimeDayFieldElement(document, fieldOwner);
     ScriptDisallowedScope::EventAllowedScope eventAllowedScope { element };
     element->setUserAgentPart(UserAgentParts::webkitDatetimeEditDayField());
     element->setAttributeWithoutSynchronization(HTMLNames::aria_labelAttr, AtomString { AXDateFieldDayText() });
@@ -67,16 +68,16 @@ void DateTimeDayFieldElement::setValueAsDate(const DateComponents& date)
     setValueAsInteger(date.monthDay());
 }
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(DateTimeHourFieldElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(DateTimeHourFieldElement, HTMLDivElement);
 
 DateTimeHourFieldElement::DateTimeHourFieldElement(Document& document, DateTimeFieldElementFieldOwner& fieldOwner, int minimum, int maximum)
     : DateTimeNumericFieldElement(document, fieldOwner, Range(minimum, maximum), (maximum >= 12) ? 12 : 11)
 {
 }
 
-Ref<DateTimeHourFieldElement> DateTimeHourFieldElement::create(Document& document, DateTimeFieldElementFieldOwner& fieldOwner, int minimum, int maximum)
+DateTimeHourFieldElement& DateTimeHourFieldElement::create(Document& document, DateTimeFieldElementFieldOwner& fieldOwner, int minimum, int maximum)
 {
-    auto element = adoptRef(*new DateTimeHourFieldElement(document, fieldOwner, minimum, maximum));
+    GCKeepAliveRef element = *new DateTimeHourFieldElement(document, fieldOwner, minimum, maximum);
     ScriptDisallowedScope::EventAllowedScope eventAllowedScope { element };
     element->setUserAgentPart(UserAgentParts::webkitDatetimeEditHourField());
     element->setAttributeWithoutSynchronization(HTMLNames::aria_labelAttr, AtomString { AXTimeFieldHourText() });
@@ -134,16 +135,16 @@ void DateTimeHourFieldElement::setValueAsDate(const DateComponents& date)
     }
 }
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(DateTimeMeridiemFieldElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(DateTimeMeridiemFieldElement, HTMLDivElement);
 
 DateTimeMeridiemFieldElement::DateTimeMeridiemFieldElement(Document& document, DateTimeFieldElementFieldOwner& fieldOwner, const Vector<String>& labels)
     : DateTimeSymbolicFieldElement(document, fieldOwner, labels, labels.size() - 1)
 {
 }
 
-Ref<DateTimeMeridiemFieldElement> DateTimeMeridiemFieldElement::create(Document& document, DateTimeFieldElementFieldOwner& fieldOwner, const Vector<String>& labels)
+DateTimeMeridiemFieldElement& DateTimeMeridiemFieldElement::create(Document& document, DateTimeFieldElementFieldOwner& fieldOwner, const Vector<String>& labels)
 {
-    auto element = adoptRef(*new DateTimeMeridiemFieldElement(document, fieldOwner, labels));
+    GCKeepAliveRef element = *new DateTimeMeridiemFieldElement(document, fieldOwner, labels);
     ScriptDisallowedScope::EventAllowedScope eventAllowedScope { element };
     element->setUserAgentPart(UserAgentParts::webkitDatetimeEditMeridiemField());
     element->setAttributeWithoutSynchronization(HTMLNames::roleAttr, AtomString { "spinbutton"_s });
@@ -183,16 +184,16 @@ void DateTimeMeridiemFieldElement::setEmptyValue(EventBehavior eventBehavior)
     updateAriaValueAttributes();
 }
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(DateTimeMillisecondFieldElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(DateTimeMillisecondFieldElement, HTMLDivElement);
 
 DateTimeMillisecondFieldElement::DateTimeMillisecondFieldElement(Document& document, DateTimeFieldElementFieldOwner& fieldOwner)
     : DateTimeNumericFieldElement(document, fieldOwner, Range(0, 999), 0)
 {
 }
 
-Ref<DateTimeMillisecondFieldElement> DateTimeMillisecondFieldElement::create(Document& document, DateTimeFieldElementFieldOwner& fieldOwner)
+DateTimeMillisecondFieldElement& DateTimeMillisecondFieldElement::create(Document& document, DateTimeFieldElementFieldOwner& fieldOwner)
 {
-    auto element = adoptRef(*new DateTimeMillisecondFieldElement(document, fieldOwner));
+    GCKeepAliveRef element = *new DateTimeMillisecondFieldElement(document, fieldOwner);
     ScriptDisallowedScope::EventAllowedScope eventAllowedScope { element };
     element->setUserAgentPart(UserAgentParts::webkitDatetimeEditMillisecondField());
     element->setAttributeWithoutSynchronization(HTMLNames::aria_labelAttr, AtomString { AXTimeFieldMillisecondText() });
@@ -213,16 +214,16 @@ void DateTimeMillisecondFieldElement::setValueAsDate(const DateComponents& date)
     setValueAsInteger(date.millisecond());
 }
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(DateTimeMinuteFieldElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(DateTimeMinuteFieldElement, HTMLDivElement);
 
 DateTimeMinuteFieldElement::DateTimeMinuteFieldElement(Document& document, DateTimeFieldElementFieldOwner& fieldOwner)
     : DateTimeNumericFieldElement(document, fieldOwner, Range(0, 59), 30)
 {
 }
 
-Ref<DateTimeMinuteFieldElement> DateTimeMinuteFieldElement::create(Document& document, DateTimeFieldElementFieldOwner& fieldOwner)
+DateTimeMinuteFieldElement& DateTimeMinuteFieldElement::create(Document& document, DateTimeFieldElementFieldOwner& fieldOwner)
 {
-    auto element = adoptRef(*new DateTimeMinuteFieldElement(document, fieldOwner));
+    GCKeepAliveRef element = *new DateTimeMinuteFieldElement(document, fieldOwner);
     ScriptDisallowedScope::EventAllowedScope eventAllowedScope { element };
     element->setUserAgentPart(UserAgentParts::webkitDatetimeEditMinuteField());
     element->setAttributeWithoutSynchronization(HTMLNames::aria_labelAttr, AtomString { AXTimeFieldMinuteText() });
@@ -243,16 +244,16 @@ void DateTimeMinuteFieldElement::setValueAsDate(const DateComponents& date)
     setValueAsInteger(date.minute());
 }
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(DateTimeMonthFieldElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(DateTimeMonthFieldElement, HTMLDivElement);
 
 DateTimeMonthFieldElement::DateTimeMonthFieldElement(Document& document, DateTimeFieldElementFieldOwner& fieldOwner)
     : DateTimeNumericFieldElement(document, fieldOwner, Range(1, 12), fieldOwner.placeholderDate().month() + 1)
 {
 }
 
-Ref<DateTimeMonthFieldElement> DateTimeMonthFieldElement::create(Document& document, DateTimeFieldElementFieldOwner& fieldOwner)
+DateTimeMonthFieldElement& DateTimeMonthFieldElement::create(Document& document, DateTimeFieldElementFieldOwner& fieldOwner)
 {
-    auto element = adoptRef(*new DateTimeMonthFieldElement(document, fieldOwner));
+    GCKeepAliveRef element = *new DateTimeMonthFieldElement(document, fieldOwner);
     ScriptDisallowedScope::EventAllowedScope eventAllowedScope { element };
     element->setUserAgentPart(UserAgentParts::webkitDatetimeEditMonthField());
     element->setAttributeWithoutSynchronization(HTMLNames::aria_labelAttr, AtomString { AXDateFieldMonthText() });
@@ -274,16 +275,16 @@ void DateTimeMonthFieldElement::setValueAsDate(const DateComponents& date)
     setValueAsInteger(date.month() + 1);
 }
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(DateTimeSecondFieldElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(DateTimeSecondFieldElement, HTMLDivElement);
 
 DateTimeSecondFieldElement::DateTimeSecondFieldElement(Document& document, DateTimeFieldElementFieldOwner& fieldOwner)
     : DateTimeNumericFieldElement(document, fieldOwner, Range(0, 59), 0)
 {
 }
 
-Ref<DateTimeSecondFieldElement> DateTimeSecondFieldElement::create(Document& document, DateTimeFieldElementFieldOwner& fieldOwner)
+DateTimeSecondFieldElement& DateTimeSecondFieldElement::create(Document& document, DateTimeFieldElementFieldOwner& fieldOwner)
 {
-    auto element = adoptRef(*new DateTimeSecondFieldElement(document, fieldOwner));
+    GCKeepAliveRef element = *new DateTimeSecondFieldElement(document, fieldOwner);
     ScriptDisallowedScope::EventAllowedScope eventAllowedScope { element };
     element->setUserAgentPart(UserAgentParts::webkitDatetimeEditSecondField());
     element->setAttributeWithoutSynchronization(HTMLNames::aria_labelAttr, AtomString { AXTimeFieldSecondText() });
@@ -304,16 +305,16 @@ void DateTimeSecondFieldElement::setValueAsDate(const DateComponents& date)
     setValueAsInteger(date.second());
 }
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(DateTimeSymbolicMonthFieldElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(DateTimeSymbolicMonthFieldElement, HTMLDivElement);
 
 DateTimeSymbolicMonthFieldElement::DateTimeSymbolicMonthFieldElement(Document& document, DateTimeFieldElementFieldOwner& fieldOwner, const Vector<String>& labels)
     : DateTimeSymbolicFieldElement(document, fieldOwner, labels, fieldOwner.placeholderDate().month())
 {
 }
 
-Ref<DateTimeSymbolicMonthFieldElement> DateTimeSymbolicMonthFieldElement::create(Document& document, DateTimeFieldElementFieldOwner& fieldOwner, const Vector<String>& labels)
+DateTimeSymbolicMonthFieldElement& DateTimeSymbolicMonthFieldElement::create(Document& document, DateTimeFieldElementFieldOwner& fieldOwner, const Vector<String>& labels)
 {
-    auto element = adoptRef(*new DateTimeSymbolicMonthFieldElement(document, fieldOwner, labels));
+    GCKeepAliveRef element = *new DateTimeSymbolicMonthFieldElement(document, fieldOwner, labels);
     ScriptDisallowedScope::EventAllowedScope eventAllowedScope { element };
     element->setUserAgentPart(UserAgentParts::webkitDatetimeEditMonthField());
     element->setAttributeWithoutSynchronization(HTMLNames::aria_labelAttr, AtomString { AXDateFieldMonthText() });
@@ -334,16 +335,16 @@ void DateTimeSymbolicMonthFieldElement::setValueAsDate(const DateComponents& dat
     setValueAsInteger(date.month());
 }
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(DateTimeYearFieldElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(DateTimeYearFieldElement, HTMLDivElement);
 
 DateTimeYearFieldElement::DateTimeYearFieldElement(Document& document, DateTimeFieldElementFieldOwner& fieldOwner)
     : DateTimeNumericFieldElement(document, fieldOwner, Range(DateComponents::minimumYear(), DateComponents::maximumYear()), fieldOwner.placeholderDate().year())
 {
 }
 
-Ref<DateTimeYearFieldElement> DateTimeYearFieldElement::create(Document& document, DateTimeFieldElementFieldOwner& fieldOwner)
+DateTimeYearFieldElement& DateTimeYearFieldElement::create(Document& document, DateTimeFieldElementFieldOwner& fieldOwner)
 {
-    auto element = adoptRef(*new DateTimeYearFieldElement(document, fieldOwner));
+    GCKeepAliveRef element = *new DateTimeYearFieldElement(document, fieldOwner);
     ScriptDisallowedScope::EventAllowedScope eventAllowedScope { element };
     element->setUserAgentPart(UserAgentParts::webkitDatetimeEditYearField());
     element->setAttributeWithoutSynchronization(HTMLNames::aria_labelAttr, AtomString { AXDateFieldYearText() });

@@ -25,12 +25,11 @@
 
 #pragma once
 
+#include "DataTransfer.h"
 #include "MouseEvent.h"
 #include "MouseEventInit.h"
 
 namespace WebCore {
-
-class DataTransfer;
 
 enum class SyntheticClickType : uint8_t;
 
@@ -39,7 +38,7 @@ struct DragEventInit : public MouseEventInit {
 };
 
 class DragEvent final : public MouseEvent {
-    WTF_MAKE_TZONE_ALLOCATED(DragEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(DragEvent);
 public:
     using Init = DragEventInit;
 
@@ -53,6 +52,12 @@ public:
 
     DataTransfer* dataTransfer() const LIFETIME_BOUND { return m_dataTransfer.get(); }
 
+    template<typename Visitor> void visitGCMembers(Visitor& visitor) const
+    {
+        MouseEvent::visitGCMembers(visitor);
+        m_dataTransfer.visit(visitor, *this);
+    }
+
 private:
     DragEvent(const AtomString& eventType, Init&&);
     DragEvent(const AtomString& type, CanBubble, IsCancelable, IsComposed, MonotonicTime timestamp, RefPtr<WindowProxy>&&, int detail,
@@ -60,7 +65,7 @@ private:
         RefPtr<EventTarget>&& relatedTarget, double force, SyntheticClickType, DataTransfer*, IsSimulated, IsTrusted);
     DragEvent();
 
-    const RefPtr<DataTransfer> m_dataTransfer;
+    GCMember<DataTransfer> m_dataTransfer; // DataTransfer is GC-allocated: a traced GC-to-GC edge. Set once, in the constructor.
 };
 
 } // namespace WebCore

@@ -971,7 +971,7 @@ private:
 
 inline bool AccessibilityObject::hasDisplayContents() const
 {
-    RefPtr element = this->element();
+    auto* element = this->element();
     return element && element->hasDisplayContents();
 }
 

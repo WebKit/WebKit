@@ -28,29 +28,31 @@
 #include <WebCore/ActiveDOMObject.h>
 #include <WebCore/AnimationFrameRate.h>
 #include <WebCore/AnimationFrameRatePreset.h>
+#include <WebCore/AnimationTimeline.h>
 #include <WebCore/CSSNumericValue.h>
 #include <WebCore/CSSOMKeywordValue.h>
 #include <WebCore/EventTarget.h>
 #include <WebCore/EventTargetInterfaces.h>
 #include <WebCore/ExceptionOr.h>
+#include <WebCore/GCAllocation.h>
+#include <WebCore/GCMember.h>
+#include <WebCore/GCObject.h>
 #include <WebCore/IDLTypes.h>
 #include <WebCore/ResolvableTimelineRange.h>
 #include <WebCore/Styleable.h>
 #include <WebCore/TimelineRangeValue.h>
 #include <WebCore/WebAnimationTypes.h>
-#include <wtf/CheckedPtr.h>
 #include <wtf/Forward.h>
 #include <wtf/Markable.h>
-#include <wtf/RefCounted.h>
 #include <wtf/Seconds.h>
 #include <wtf/UniqueRef.h>
+#include <wtf/WeakHashSet.h>
 #include <wtf/WeakPtr.h>
 
 namespace WebCore {
 
 class AnimationEffect;
 class AnimationEventBase;
-class AnimationTimeline;
 class AnimationTrigger;
 class Document;
 class KeyframeEffect;
@@ -62,20 +64,41 @@ class ComputedStyle;
 struct ResolutionContext;
 }
 
-class WebAnimation : public RefCounted<WebAnimation>, public EventTarget, public ActiveDOMObject, public CanMakeCheckedPtr<WebAnimation> {
-    WTF_MAKE_TZONE_ALLOCATED(WebAnimation);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(WebAnimation);
+// GC allocated (GC DOM Phase 3, item A1): the GC root of CSSAnimation and CSSTransition, an EventTarget
+// at offset 0 of its cell body, like GCTestEventTarget. The animation lives in its main-world JS wrapper
+// cell; Ref<WebAnimation> and CheckedPtr<WebAnimation> are pins. Liveness:
+//  - C++ owners pin it: the target element's animation lists (ElementAnimationRareData, until nodes are
+//    GC allocated), the pending animation events of a DocumentTimeline (which trace it), tasks.
+//  - Timelines hold their animations weakly (AnimationTimeline::m_animations).
+//  - An exposed animation with pending activity (virtualHasPendingActivity(): relevant, or able to become
+//    relevant again through its timeline) is kept by the GC's pending-activity constraint, which runs
+//    the test the generated wrapper owner ran before.
+//  - The effect is a traced member, so an animation and its effect referencing each other through JS
+//    (animation.effect.x = animation) are collected together.
+class WebAnimation : public EventTarget, public GCObject, public ActiveDOMObject {
+    WEBCORE_MAKE_GC_ALLOCATED(WebAnimation);
 public:
+    using GCRootType = WebAnimation;
+    // WeakPtr<WebAnimation, WeakPtrImplWithEventTargetData> uses EventTarget's factory. ActiveDOMObject's
+    // (ScriptExecutionContext::m_activeDOMObjects, the destruction observers) is created while the
+    // ActiveDOMObject base is constructed, so the cell is on the weak list from didConstructGCRoot().
+    using GCPrimaryWeakPtrBase = EventTarget;
+    using GCWeakPtrBases = GCWeakPtrBaseList<ContextDestructionObserver>;
+
     static Ref<WebAnimation> create(Document&, AnimationEffect*);
     static Ref<WebAnimation> create(Document&, AnimationEffect*, AnimationTimeline*);
-    ~WebAnimation();
+    ~WebAnimation(); // Runs at sweep (destroyGCObject).
 
-    // ContextDestructionObserver.
-    void ref() const final { RefCounted::ref(); }
-    void deref() const final { RefCounted::deref(); }
+    // ContextDestructionObserver. Pin/unpin.
+    void ref() const final { GCObject::ref(); }
+    void deref() const final { GCObject::deref(); }
     USING_CAN_MAKE_WEAKPTR(EventTarget);
 
-    NODELETE WEBCORE_EXPORT static HashSet<CheckedRef<WebAnimation>>& instances();
+    // Every live animation. Weak: an animation the GC found dead is skipped, before it is swept.
+    NODELETE WEBCORE_EXPORT static WeakHashSet<WebAnimation, WeakPtrImplWithEventTargetData>& instances();
+
+    // GC thread (bound into s_gcTypeInfo of every class of the family). Reads only zero-valid fields.
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
 
     virtual bool isStyleOriginatedAnimation() const { return false; }
     virtual bool isCSSAnimation() const { return false; }
@@ -88,7 +111,9 @@ public:
 
     AnimationEffect* bindingsEffect() const { return effect(); }
     virtual void setBindingsEffect(RefPtr<AnimationEffect>&&);
-    AnimationEffect* effect() const LIFETIME_BOUND { return m_effect.get(); }
+    // Out of line: GCMember<AnimationEffect>::get() needs AnimationEffect complete (its Debug liveness check
+    // instantiates GCMemberTraits<AnimationEffect>), and this header cannot include AnimationEffect.h.
+    WEBCORE_EXPORT AnimationEffect* effect() const LIFETIME_BOUND;
     void setEffect(RefPtr<AnimationEffect>&&);
     NODELETE KeyframeEffect* keyframeEffect() const;
 
@@ -245,11 +270,15 @@ private:
 
     // EventTarget
     enum EventTargetInterfaceType eventTargetInterface() const final { return EventTargetInterfaceType::WebAnimation; }
-    void refEventTarget() final { ref(); }
-    void derefEventTarget() final { deref(); }
+    void refEventTarget() final { GCObject::ref(); }
+    void derefEventTarget() final { GCObject::deref(); }
+    void gcAllocatedEventTargetDidCreateWeakPtrImpl() const final { GCObject::weakPtrFactoryDidCreateImpl(); }
 
-    RefPtr<AnimationEffect> m_effect;
-    RefPtr<AnimationTimeline> m_timeline;
+    // Traced: AnimationEffect is GC allocated (GC to GC, no pin).
+    GCMember<AnimationEffect> m_effect;
+    // Refcounted, not traced (no wrapper liveness comes from it, as before). A GCMember so that the deref
+    // in ~WebAnimation, which runs at sweep, is deferred: a timeline's destruction can release nodes.
+    GCMember<AnimationTimeline> m_timeline;
     UniqueRef<ReadyPromise> m_readyPromise;
     UniqueRef<FinishedPromise> m_finishedPromise;
     std::optional<WebAnimationTime> m_previousCurrentTime;
@@ -278,6 +307,15 @@ private:
     ResolvableTimelineRange m_timelineRange;
     RefPtr<AnimationTrigger> m_trigger;
 };
+
+template<typename Visitor>
+void WebAnimation::visitGCMembers(Visitor& visitor) const
+{
+    // GCMember<AnimationEffect> is the GC kind only where AnimationEffect is complete. This header cannot
+    // include AnimationEffect.h (which includes it), and must not test IsGCAllocated<AnimationEffect>
+    // (INTERFACE-CHANGES P3R-11): each .cpp that defines a GC type info of this family asserts the kind.
+    m_effect.visit(visitor, *this);
+}
 
 } // namespace WebCore
 

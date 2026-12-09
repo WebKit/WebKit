@@ -29,26 +29,31 @@
 
 #include "ActiveDOMObject.h"
 #include "EventTarget.h"
-#include "WebCoreOpaqueRoot.h"
-#include <wtf/Observer.h>
-#include <wtf/RefCounted.h>
+#include "GCAllocation.h"
+#include "GCMember.h"
+#include "GCObject.h"
+#include "TrackBase.h"
 #include <wtf/Vector.h>
 #include <wtf/WeakPtr.h>
 
 namespace WebCore {
 
-class TrackBase;
-class TrackOpaqueRoot;
 using TrackID = uint64_t;
 
-class TrackListBase : public RefCounted<TrackListBase>, public EventTarget, public ActiveDOMObject {
-    WTF_MAKE_TZONE_ALLOCATED(TrackListBase);
+// GC allocated (GC DOM Phase 5, INTERFACE-CHANGES P5-L1T): the GC root of AudioTrackList, TextTrackList and
+// VideoTrackList, an EventTarget at offset 0 of its cell body. A list traces its tracks; its owner (the media
+// element) traces it, a SourceBuffer pins its own lists. A track holds its list weakly. Ref<TrackListBase> is a pin.
+class TrackListBase : public EventTarget, public GCObject, public ActiveDOMObject {
 public:
-    virtual ~TrackListBase();
+    using GCRootType = TrackListBase;
+    using GCPrimaryWeakPtrBase = EventTarget;
+    using GCWeakPtrBases = GCWeakPtrBaseList<ContextDestructionObserver>;
 
-    // ContextDestructionObserver.
-    void ref() const final { RefCounted::ref(); }
-    void deref() const final { RefCounted::deref(); }
+    virtual ~TrackListBase(); // Runs at sweep.
+
+    // ContextDestructionObserver. Pin/unpin.
+    void ref() const final { GCObject::ref(); }
+    void deref() const final { GCObject::deref(); }
     USING_CAN_MAKE_WEAKPTR(EventTarget);
 
     NODELETE virtual unsigned length() const;
@@ -61,12 +66,8 @@ public:
     // EventTarget
     enum EventTargetInterfaceType eventTargetInterface() const override = 0;
     ScriptExecutionContext* scriptExecutionContext() const final;
-    NODELETE WebCoreOpaqueRoot opaqueRoot() const final;
 
     void didMoveToNewDocument(Document&);
-
-    TrackOpaqueRoot* trackOpaqueRoot() LIFETIME_BOUND { return m_trackOpaqueRoot.get(); }
-    virtual void setOpaqueRoot(TrackOpaqueRoot&);
 
     // Needs to be public so tracks can call it
     void scheduleChangeEvent();
@@ -74,13 +75,19 @@ public:
 
     bool isAnyTrackEnabled() const;
 
+    // GC thread (bound into s_gcTypeInfo of the three list classes).
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
+
 protected:
     explicit TrackListBase(ScriptExecutionContext*);
 
     void scheduleAddTrackEvent(Ref<TrackBase>&&);
     void scheduleRemoveTrackEvent(Ref<TrackBase>&&);
 
-    Vector<Ref<TrackBase>> m_inbandTracks;
+    // The concrete classes are IsGCAllocated (GCOwner { *this }); this abstract base is not.
+    GCOwner gcOwner() const { return GCOwner { *std::bit_cast<JSC::JSCell*>(std::bit_cast<uintptr_t>(this) - 16) }; }
+
+    GCMemberVector<TrackBase> m_inbandTracks; // Traced.
 
 private:
     void scheduleTrackEvent(const AtomString& eventName, Ref<TrackBase>&&);
@@ -88,15 +95,10 @@ private:
     // EventTarget
     void refEventTarget() final { ref(); }
     void derefEventTarget() final { deref(); }
+    void gcAllocatedEventTargetDidCreateWeakPtrImpl() const final { GCObject::weakPtrFactoryDidCreateImpl(); }
 
-    RefPtr<TrackOpaqueRoot> m_trackOpaqueRoot;
     bool m_isChangeEventScheduled { false };
 };
-
-inline WebCoreOpaqueRoot root(TrackListBase* trackList)
-{
-    return trackList->opaqueRoot();
-}
 
 } // namespace WebCore
 

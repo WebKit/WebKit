@@ -34,7 +34,8 @@ namespace WebCore {
 inline Node& RenderObject::nodeForNonAnonymous() const
 {
     ASSERT(!isAnonymous());
-    return m_node.get();
+    RELEASE_ASSERT(m_node);
+    return *m_node;
 }
 
 inline Node* RenderObject::nonPseudoNode() const
@@ -48,7 +49,8 @@ NODELETE inline Node* RenderObject::node() const
 {
     if (isAnonymous())
         return nullptr;
-    return m_node.ptr();
+    RELEASE_ASSERT(m_node);
+    return m_node.get();
 }
 
 inline bool RenderObject::isBody() const { return node() && node()->hasTagName(HTMLNames::bodyTag); }

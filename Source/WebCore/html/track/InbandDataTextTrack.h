@@ -35,17 +35,18 @@ namespace WebCore {
 class DataCue;
 
 class InbandDataTextTrack final : public InbandTextTrack {
-    WTF_MAKE_TZONE_ALLOCATED(InbandDataTextTrack);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(InbandDataTextTrack);
+    WEBCORE_MAKE_GC_ALLOCATED(InbandDataTextTrack);
 public:
     static Ref<InbandDataTextTrack> create(ScriptExecutionContext&, InbandTextTrackPrivate&);
-    virtual ~InbandDataTextTrack();
+    virtual ~InbandDataTextTrack(); // Runs at sweep.
+
+    // GC thread.
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
 
 private:
     InbandDataTextTrack(ScriptExecutionContext&, InbandTextTrackPrivate&);
 
     void addDataCue(const MediaTime& start, const MediaTime& end, std::span<const uint8_t>) final;
-
     bool shouldPurgeCuesFromUnbufferedRanges() const final { return true; }
 
 #if !RELEASE_LOG_DISABLED
@@ -60,7 +61,7 @@ private:
 
     RefPtr<DataCue> findIncompleteCue(const SerializedPlatformDataCue&);
 
-    Vector<Ref<DataCue>> m_incompleteCueMap;
+    GCMemberVector<DataCue> m_incompleteCueMap; // Traced.
 #endif
 };
 

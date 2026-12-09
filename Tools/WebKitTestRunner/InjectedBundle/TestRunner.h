@@ -356,7 +356,7 @@ public:
     bool didCancelClientRedirect() const { return m_didCancelClientRedirect; }
     void setDidCancelClientRedirect(bool value) { m_didCancelClientRedirect = value; }
 
-    void clearTestRunnerCallbacks();
+    static void clearTestRunnerCallbacks();
 
     void accummulateLogsForChannel(JSStringRef channel);
 

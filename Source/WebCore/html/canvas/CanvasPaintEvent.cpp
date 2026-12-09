@@ -27,11 +27,12 @@
 #include "CanvasPaintEvent.h"
 
 #include "Element.h"
+#include "JSCanvasPaintEvent.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(CanvasPaintEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(CanvasPaintEvent);
 
 Ref<CanvasPaintEvent> CanvasPaintEvent::create(const AtomString& type, Init&& initializer, IsTrusted isTrusted)
 {
@@ -40,10 +41,15 @@ Ref<CanvasPaintEvent> CanvasPaintEvent::create(const AtomString& type, Init&& in
 
 CanvasPaintEvent::CanvasPaintEvent(const AtomString& type, Init&& initializer, IsTrusted isTrusted)
     : Event(EventInterfaceType::CanvasPaintEvent, type, initializer, isTrusted)
-    , m_changedElements(WTF::move(initializer.changedElements))
 {
+    m_changedElements.set(*this, initializer.changedElements);
 }
 
 CanvasPaintEvent::~CanvasPaintEvent() = default;
+
+Vector<Ref<Element>> CanvasPaintEvent::changedElements() const
+{
+    return m_changedElements.toRefVector();
+}
 
 } // namespace WebCore

@@ -43,8 +43,6 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(StyleOriginatedAnimation);
-
 StyleOriginatedAnimation::StyleOriginatedAnimation(const Styleable& styleable)
     : WebAnimation(protect(styleable.element->document()))
     , m_owningElement(styleable.element)
@@ -112,10 +110,10 @@ void StyleOriginatedAnimation::initialize(const Style::ComputedStyle* oldStyle, 
 
     ASSERT(m_owningElement);
 
-    Ref owningElement = *m_owningElement;
+    GCKeepAliveRef owningElement = *m_owningElement;
     Ref effect = KeyframeEffect::create(owningElement, m_owningPseudoElementIdentifier);
     setEffect(effect.copyRef());
-    setTimeline(&protect(owningElement->document())->timeline());
+    setTimeline(&keepAlive(owningElement->document())->timeline());
     effect->computeStyleOriginatedAnimationBlendingKeyframes(oldStyle, newStyle, resolutionContext);
     syncPropertiesWithBackingAnimation();
     if (backingAnimationPlayState() == AnimationPlayState::Running)
@@ -187,8 +185,8 @@ ExceptionOr<void> StyleOriginatedAnimation::bindingsPause()
 void StyleOriginatedAnimation::flushPendingStyleChanges() const
 {
     if (RefPtr keyframeEffect = this->keyframeEffect()) {
-        if (RefPtr target = keyframeEffect->target())
-            protect(target->document())->updateStyleIfNeeded();
+        if (GCKeepAlivePtr target = keyframeEffect->target())
+            target->document().updateStyleIfNeeded();
     }
 }
 

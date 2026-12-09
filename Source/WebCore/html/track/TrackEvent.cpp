@@ -28,39 +28,48 @@
 #if ENABLE(VIDEO)
 
 #include "TrackEvent.h"
-#include <wtf/TZoneMallocInlines.h>
+
+#include "JSTrackEvent.h"
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(TrackEvent);
-
-static inline std::optional<TrackEvent::TrackEventTrack> convertToTrackEventTrack(Ref<TrackBase>&& track)
-{
-    switch (track->type()) {
-    case TrackBase::BaseTrack:
-        return std::nullopt;
-    case TrackBase::TextTrack:
-        return TrackEvent::TrackEventTrack { uncheckedDowncast<TextTrack>(WTF::move(track)) };
-    case TrackBase::AudioTrack:
-        return TrackEvent::TrackEventTrack { uncheckedDowncast<AudioTrack>(WTF::move(track)) };
-    case TrackBase::VideoTrack:
-        return TrackEvent::TrackEventTrack { uncheckedDowncast<VideoTrack>(WTF::move(track)) };
-    }
-    
-    ASSERT_NOT_REACHED();
-    return std::nullopt;
-}
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(TrackEvent);
 
 TrackEvent::TrackEvent(const AtomString& type, CanBubble canBubble, IsCancelable cancelable, Ref<TrackBase>&& track)
     : Event(EventInterfaceType::TrackEvent, type, canBubble, cancelable)
-    , m_track(convertToTrackEventTrack(WTF::move(track)))
 {
+    m_track.set(*this, WTF::move(track));
 }
 
 TrackEvent::TrackEvent(const AtomString& type, Init&& initializer, IsTrusted isTrusted)
     : Event(EventInterfaceType::TrackEvent, type, initializer, isTrusted)
-    , m_track(WTF::move(initializer.track))
 {
+    if (initializer.track) {
+        WTF::switchOn(*initializer.track, [&](auto& track) {
+            m_track.set(*this, track.get());
+        });
+    }
+}
+
+auto TrackEvent::track() const -> std::optional<TrackEventTrack>
+{
+    RefPtr track = m_track.get();
+    if (!track)
+        return std::nullopt;
+
+    switch (track->type()) {
+    case TrackBase::BaseTrack:
+        return std::nullopt;
+    case TrackBase::TextTrack:
+        return TrackEventTrack { uncheckedDowncast<TextTrack>(track.releaseNonNull()) };
+    case TrackBase::AudioTrack:
+        return TrackEventTrack { uncheckedDowncast<AudioTrack>(track.releaseNonNull()) };
+    case TrackBase::VideoTrack:
+        return TrackEventTrack { uncheckedDowncast<VideoTrack>(track.releaseNonNull()) };
+    }
+
+    ASSERT_NOT_REACHED();
+    return std::nullopt;
 }
 
 TrackEvent::~TrackEvent() = default;

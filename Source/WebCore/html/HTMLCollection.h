@@ -61,7 +61,6 @@ private:
 
 // HTMLCollection subclasses NodeList to maintain legacy ObjC API compatibility.
 class HTMLCollection : public NodeList {
-    WTF_MAKE_TZONE_ALLOCATED_EXPORT(HTMLCollection, WEBCORE_EXPORT);
 public:
     WEBCORE_EXPORT virtual ~HTMLCollection();
 
@@ -78,13 +77,20 @@ public:
     inline bool isRootedAtTreeScope() const;
     inline NodeListInvalidationType invalidationType() const;
     inline CollectionType type() const;
-    ContainerNode& ownerNode() const LIFETIME_BOUND { return m_ownerNode; }
+    ContainerNode& ownerNode() const LIFETIME_BOUND { return *m_ownerNode; }
     inline ContainerNode& rootNode() const;
     inline void invalidateCacheForAttribute(const QualifiedName& attributeName);
     WEBCORE_EXPORT virtual void invalidateCacheForDocument(Document&);
     inline void invalidateCache();
 
     inline bool hasNamedElementCache() const;
+
+    // Members only: the subclass that defines the final memoryCost() reports it.
+    template<typename Visitor> void visitGCMembers(Visitor& visitor) const
+    {
+        NodeList::visitGCMembers(visitor);
+        m_ownerNode.visit(visitor, *this);
+    }
 
 protected:
     HTMLCollection(ContainerNode& base, CollectionType);
@@ -108,7 +114,11 @@ protected:
     const unsigned m_invalidationType : 4; // NodeListInvalidationType
     const unsigned m_rootType : 1; // RootType
 
-    const Ref<ContainerNode> m_ownerNode;
+    GCMember<ContainerNode> m_ownerNode;
+
+    // The document the index cache and the named element cache are registered with (both are dropped
+    // when the owner moves to another document); see releaseNodeListInvalidationCountAfterSweep().
+    mutable WeakPtr<Document, WeakPtrImplWithEventTargetData> m_documentOfValidCache;
 
     // Only mutated on the main thread while holding m_namedElementCacheAssignmentLock, so
     // main-thread reads use assertIsOwnerThread() instead of locking; memoryCost() runs on the

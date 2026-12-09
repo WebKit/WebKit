@@ -166,11 +166,11 @@ NODELETE static Node* moveOutOfUserAgentShadowTree(Node& node)
 
 void HitTestResult::setToNonUserAgentShadowAncestor()
 {
-    if (RefPtr node = innerNode()) {
+    if (auto* node = innerNode()) {
         node = moveOutOfUserAgentShadowTree(*node);
         setInnerNode(node);
     }
-    if (RefPtr node = innerNonSharedNode()) {
+    if (auto* node = innerNonSharedNode()) {
         node = moveOutOfUserAgentShadowTree(*node);
         setInnerNonSharedNode(node);
     }
@@ -240,7 +240,7 @@ RefPtr<Frame> HitTestResult::targetFrame() const
     if (!frame)
         return nullptr;
 
-    return frame->tree().findBySpecifiedName(protect(m_innerURLElement)->target(), *frame);
+    return frame->tree().findBySpecifiedName(keepAlive(m_innerURLElement)->target(), *frame);
 }
 
 bool HitTestResult::isSelected() const
@@ -265,7 +265,7 @@ bool HitTestResult::allowsFollowingLink() const
     if (!innerFrame)
         return false;
 
-    RefPtr document = innerFrame->document();
+    GCKeepAlivePtr document = innerFrame->document();
     if (!document)
         return false;
 
@@ -282,7 +282,7 @@ bool HitTestResult::allowsFollowingImageURL() const
     if (!innerFrame)
         return false;
 
-    RefPtr document = innerFrame->document();
+    GCKeepAlivePtr document = innerFrame->document();
     if (!document)
         return false;
 
@@ -355,8 +355,8 @@ String HitTestResult::title(TextDirection& dir) const
     dir = TextDirection::LTR;
     // Find the title in the nearest enclosing DOM node.
     // For <area> tags in image maps, walk the tree for the <area>, not the <img> using it.
-    for (RefPtr titleNode = m_innerNode.get(); titleNode; titleNode = titleNode->parentInComposedTree()) {
-        if (RefPtr titleElement = dynamicDowncast<Element>(*titleNode)) {
+    for (auto* titleNode = m_innerNode.get(); titleNode; titleNode = titleNode->parentInComposedTree()) {
+        if (GCKeepAlivePtr titleElement = dynamicDowncast<Element>(*titleNode)) {
             auto title = titleElement->title();
             if (!title.isNull()) {
                 if (auto renderer = titleElement->renderer())
@@ -370,8 +370,8 @@ String HitTestResult::title(TextDirection& dir) const
 
 String HitTestResult::innerTextIfTruncated(TextDirection& dir) const
 {
-    for (RefPtr truncatedNode = m_innerNode.get(); truncatedNode; truncatedNode = truncatedNode->parentInComposedTree()) {
-        RefPtr element = dynamicDowncast<Element>(*truncatedNode);
+    for (auto* truncatedNode = m_innerNode.get(); truncatedNode; truncatedNode = truncatedNode->parentInComposedTree()) {
+        GCKeepAlivePtr element = dynamicDowncast<Element>(*truncatedNode);
         if (!element)
             continue;
 
@@ -394,7 +394,7 @@ String displayString(const String& string, const Node* node)
 {
     if (!node)
         return string;
-    return protect(node->document())->displayStringModifiedByEncoding(string);
+    return node->document().displayStringModifiedByEncoding(string);
 }
 
 String HitTestResult::altDisplayString() const
@@ -402,10 +402,10 @@ String HitTestResult::altDisplayString() const
     if (!m_innerNonSharedNode)
         return String();
 
-    if (RefPtr image = dynamicDowncast<HTMLImageElement>(*m_innerNonSharedNode))
+    if (GCKeepAlivePtr image = dynamicDowncast<HTMLImageElement>(*m_innerNonSharedNode))
         return displayString(image->attributeWithoutSynchronization(altAttr), m_innerNonSharedNode.get());
 
-    if (RefPtr input = dynamicDowncast<HTMLInputElement>(*m_innerNonSharedNode))
+    if (GCKeepAlivePtr input = dynamicDowncast<HTMLInputElement>(*m_innerNonSharedNode))
         return displayString(input->attributeWithoutSynchronization(altAttr), m_innerNonSharedNode.get());
 
     return String();
@@ -488,9 +488,9 @@ URL HitTestResult::absoluteImageURL() const
     if (!renderer || !renderer->isImage())
         return { };
 
-    if (RefPtr element = dynamicDowncast<Element>(*imageNode); element
+    if (GCKeepAlivePtr element = dynamicDowncast<Element>(*imageNode); element
         && isAnyOf<HTMLEmbedElement, HTMLImageElement, HTMLInputElement, HTMLObjectElement, SVGImageElement>(*element)) {
-        auto imageURL = protect(imageNode->document())->encodingParseURL(element->imageSourceURL());
+        auto imageURL = imageNode->document().encodingParseURL(element->imageSourceURL());
         if (RefPtr page = imageNode->document().page())
             return page->applyLinkDecorationFiltering(imageURL, LinkDecorationFilteringTrigger::Unspecified);
         return imageURL;
@@ -504,11 +504,11 @@ URL HitTestResult::absolutePDFURL() const
     if (!m_innerNonSharedNode)
         return URL();
 
-    RefPtr element = dynamicDowncast<HTMLPlugInElement>(*m_innerNonSharedNode);
+    GCKeepAlivePtr element = dynamicDowncast<HTMLPlugInElement>(*m_innerNonSharedNode);
     if (!element)
         return URL();
 
-    auto url = protect(m_innerNonSharedNode->document())->encodingParseURL(element->url());
+    auto url = m_innerNonSharedNode->document().encodingParseURL(element->url());
     if (!url.isValid())
         return URL();
 
@@ -520,7 +520,7 @@ URL HitTestResult::absolutePDFURL() const
 URL HitTestResult::absoluteMediaURL() const
 {
 #if ENABLE(VIDEO)
-    if (RefPtr element = mediaElement()) {
+    if (GCKeepAlivePtr element = mediaElement()) {
         auto sourceURL = element->currentSrc();
         if (RefPtr page = element->document().page())
             return page->applyLinkDecorationFiltering(sourceURL, LinkDecorationFilteringTrigger::Unspecified);
@@ -533,7 +533,7 @@ URL HitTestResult::absoluteMediaURL() const
 URL HitTestResult::absoluteModelURL() const
 {
 #if ENABLE(MODEL_ELEMENT)
-    if (RefPtr element = dynamicDowncast<HTMLModelElement>(m_innerNonSharedNode.get())) {
+    if (GCKeepAlivePtr element = dynamicDowncast<HTMLModelElement>(m_innerNonSharedNode.get())) {
         auto sourceURL = element->currentSrc();
         if (RefPtr page = element->document().page())
             return page->applyLinkDecorationFiltering(sourceURL, LinkDecorationFilteringTrigger::Unspecified);
@@ -546,7 +546,7 @@ URL HitTestResult::absoluteModelURL() const
 bool HitTestResult::mediaSupportsFullscreen() const
 {
 #if ENABLE(VIDEO)
-    if (RefPtr element = mediaElement())
+    if (auto* element = mediaElement())
         return is<HTMLVideoElement>(*element) && element->supportsFullscreen(HTMLMediaElementEnums::VideoFullscreenModeStandard);
 #endif
     return false;
@@ -577,7 +577,7 @@ bool HitTestResult::hasMediaElement() const
 void HitTestResult::toggleMediaControlsDisplay() const
 {
 #if ENABLE(VIDEO)
-    if (RefPtr mediaElt = mediaElement())
+    if (GCKeepAlivePtr mediaElt = mediaElement())
         mediaElt->setControls(!mediaElt->controls());
 #endif
 }
@@ -585,7 +585,7 @@ void HitTestResult::toggleMediaControlsDisplay() const
 void HitTestResult::toggleMediaLoopPlayback() const
 {
 #if ENABLE(VIDEO)
-    if (RefPtr mediaElt = mediaElement())
+    if (GCKeepAlivePtr mediaElt = mediaElement())
         mediaElt->setLoop(!mediaElt->loop());
 #endif
 }
@@ -593,7 +593,7 @@ void HitTestResult::toggleMediaLoopPlayback() const
 void HitTestResult::toggleShowMediaStats() const
 {
 #if ENABLE(VIDEO)
-    if (RefPtr mediaElt = mediaElement())
+    if (GCKeepAlivePtr mediaElt = mediaElement())
         mediaElt->setShowingStats(!mediaElt->showingStats());
 #endif
 }
@@ -601,7 +601,7 @@ void HitTestResult::toggleShowMediaStats() const
 bool HitTestResult::mediaIsInFullscreen() const
 {
 #if ENABLE(VIDEO)
-    if (RefPtr mediaElement = this->mediaElement())
+    if (auto* mediaElement = this->mediaElement())
         return mediaElement->isVideo() && mediaElement->isStandardFullscreen();
 #endif
     return false;
@@ -610,7 +610,7 @@ bool HitTestResult::mediaIsInFullscreen() const
 void HitTestResult::toggleMediaFullscreenState() const
 {
 #if ENABLE(VIDEO)
-    if (RefPtr mediaElement = this->mediaElement()) {
+    if (GCKeepAlivePtr mediaElement = this->mediaElement()) {
         if (mediaElement->isVideo() && mediaElement->supportsFullscreen(HTMLMediaElementEnums::VideoFullscreenModeStandard)) {
             UserGestureIndicator indicator(IsProcessingUserGesture::Yes, protect(mediaElement->document()).ptr());
             mediaElement->toggleStandardFullscreenState();
@@ -623,7 +623,7 @@ void HitTestResult::enterFullscreenForVideo() const
 {
 #if ENABLE(VIDEO)
     RefPtr mediaElement(this->mediaElement());
-    if (RefPtr videoElement = dynamicDowncast<HTMLVideoElement>(mediaElement)) {
+    if (GCKeepAlivePtr videoElement = dynamicDowncast<HTMLVideoElement>(mediaElement)) {
         if (!videoElement->isFullscreen() && mediaElement->supportsFullscreen(HTMLMediaElementEnums::VideoFullscreenModeStandard)) {
             UserGestureIndicator indicator(IsProcessingUserGesture::Yes, protect(mediaElement->document()).ptr());
             videoElement->webkitEnterFullscreen();
@@ -645,7 +645,7 @@ void HitTestResult::toggleVideoViewer() const
 {
 #if PLATFORM(MAC) && ENABLE(VIDEO) && ENABLE(VIDEO_PRESENTATION_MODE)
     RefPtr mediaElement(this->mediaElement());
-    RefPtr videoElement = dynamicDowncast<HTMLVideoElement>(mediaElement);
+    GCKeepAlivePtr videoElement = dynamicDowncast<HTMLVideoElement>(mediaElement);
     if (!videoElement || !mediaElement->supportsFullscreen(HTMLMediaElementEnums::VideoFullscreenModeInWindow))
         return;
 
@@ -659,7 +659,7 @@ void HitTestResult::toggleVideoViewer() const
 bool HitTestResult::mediaControlsEnabled() const
 {
 #if ENABLE(VIDEO)
-    if (RefPtr mediaElement = this->mediaElement())
+    if (auto* mediaElement = this->mediaElement())
         return mediaElement->controls();
 #endif
     return false;
@@ -686,7 +686,7 @@ bool HitTestResult::mediaStatsShowing() const
 bool HitTestResult::mediaPlaying() const
 {
 #if ENABLE(VIDEO)
-    if (RefPtr mediaElt = mediaElement())
+    if (auto* mediaElt = mediaElement())
         return !mediaElt->paused();
 #endif
     return false;
@@ -695,7 +695,7 @@ bool HitTestResult::mediaPlaying() const
 void HitTestResult::toggleMediaPlayState() const
 {
 #if ENABLE(VIDEO)
-    if (RefPtr mediaElt = mediaElement())
+    if (auto* mediaElt = mediaElement())
         mediaElt->togglePlayState();
 #endif
 }
@@ -703,7 +703,7 @@ void HitTestResult::toggleMediaPlayState() const
 bool HitTestResult::mediaHasAudio() const
 {
 #if ENABLE(VIDEO)
-    if (RefPtr mediaElt = mediaElement())
+    if (auto* mediaElt = mediaElement())
         return mediaElt->hasAudio();
 #endif
     return false;
@@ -721,7 +721,7 @@ bool HitTestResult::mediaIsVideo() const
 bool HitTestResult::mediaMuted() const
 {
 #if ENABLE(VIDEO)
-    if (RefPtr mediaElt = mediaElement())
+    if (auto* mediaElt = mediaElement())
         return mediaElt->muted();
 #endif
     return false;
@@ -730,7 +730,7 @@ bool HitTestResult::mediaMuted() const
 void HitTestResult::toggleMediaMuteState() const
 {
 #if ENABLE(VIDEO)
-    if (RefPtr mediaElt = mediaElement())
+    if (GCKeepAlivePtr mediaElt = mediaElement())
         mediaElt->setMuted(!mediaElt->muted());
 #endif
 }
@@ -738,7 +738,7 @@ void HitTestResult::toggleMediaMuteState() const
 bool HitTestResult::isDownloadableMedia() const
 {
 #if ENABLE(VIDEO)
-    if (RefPtr mediaElt = mediaElement())
+    if (auto* mediaElt = mediaElement())
         return mediaElt->canSaveMediaData();
 #endif
 
@@ -747,7 +747,7 @@ bool HitTestResult::isDownloadableMedia() const
 
 bool HitTestResult::isOverTextInsideFormControlElement() const
 {
-    RefPtr element = dynamicDowncast<Element>(innerNode());
+    GCKeepAlivePtr element = dynamicDowncast<Element>(innerNode());
     if (!element || !element->isTextField())
         return false;
 
@@ -772,7 +772,7 @@ URL HitTestResult::absoluteLinkURL() const
     if (!m_innerURLElement)
         return { };
 
-    auto url = protect(m_innerURLElement)->absoluteLinkURL();
+    auto url = m_innerURLElement->absoluteLinkURL();
     if (RefPtr page = m_innerURLElement->document().page())
         return page->applyLinkDecorationFiltering(url, LinkDecorationFilteringTrigger::Unspecified);
 
@@ -801,14 +801,14 @@ String HitTestResult::titleDisplayString() const
     if (!m_innerURLElement)
         return String();
     
-    return displayString(protect(m_innerURLElement)->title(), m_innerURLElement.get());
+    return displayString(keepAlive(m_innerURLElement)->title(), m_innerURLElement.get());
 }
 
 String HitTestResult::textContent() const
 {
     if (!m_innerURLElement)
         return String();
-    return protect(m_innerURLElement)->textContent();
+    return m_innerURLElement->textContent();
 }
 
 // FIXME: This function needs a better name and may belong in a different class. It's not
@@ -826,7 +826,7 @@ bool HitTestResult::isContentEditable() const
     if (auto* input = dynamicDowncast<HTMLInputElement>(*m_innerNonSharedNode))
         return input->isTextField();
 
-    return protect(m_innerNonSharedNode)->hasEditableStyle();
+    return m_innerNonSharedNode->hasEditableStyle();
 }
 
 template<typename RectType>
@@ -941,7 +941,7 @@ Element* HitTestResult::innerNonSharedElement() const
 
 String HitTestResult::linkSuggestedFilename() const
 {
-    RefPtr urlElement = URLElement();
+    GCKeepAlivePtr urlElement = URLElement();
     if (!is<HTMLAnchorElement>(urlElement))
         return nullAtom();
     return ResourceResponse::sanitizeSuggestedFilename(urlElement->attributeWithoutSynchronization(HTMLNames::downloadAttr));
@@ -950,7 +950,7 @@ String HitTestResult::linkSuggestedFilename() const
 bool HitTestResult::mediaSupportsPictureInPicture() const
 {
 #if PLATFORM(MAC) && ENABLE(VIDEO) && ENABLE(VIDEO_PRESENTATION_MODE)
-    if (RefPtr mediaElt = mediaElement())
+    if (auto* mediaElt = mediaElement())
         return is<HTMLVideoElement>(mediaElt) && mediaElt->supportsFullscreen(HTMLMediaElementEnums::VideoFullscreenModePictureInPicture);
 #endif
     return false;
@@ -969,7 +969,7 @@ void HitTestResult::togglePictureInPictureForVideo() const
 {
 #if PLATFORM(MAC) && ENABLE(VIDEO) && ENABLE(VIDEO_PRESENTATION_MODE)
     RefPtr mediaElement(this->mediaElement());
-    RefPtr videoElement = dynamicDowncast<HTMLVideoElement>(mediaElement);
+    GCKeepAlivePtr videoElement = dynamicDowncast<HTMLVideoElement>(mediaElement);
     if (!mediaElement || !videoElement || !mediaElement->supportsFullscreen(HTMLMediaElementEnums::VideoFullscreenModePictureInPicture))
         return;
 
@@ -991,7 +991,7 @@ HTMLImageElement* HitTestResult::imageElement() const
 
 bool HitTestResult::isAnimating() const
 {
-    if (RefPtr imageElement = this->imageElement())
+    if (auto* imageElement = this->imageElement())
         return imageElement->allowsAnimation();
     return false;
 }
@@ -1008,7 +1008,7 @@ void HitTestResult::pauseAnimation() const
 
 void HitTestResult::setAnimationOverride(ImageAnimationOverride animationOverride) const
 {
-    if (RefPtr imageElement = this->imageElement()) {
+    if (GCKeepAlivePtr imageElement = this->imageElement()) {
         imageElement->setAnimationOverride(animationOverride);
         if (CheckedPtr renderer = m_innerNonSharedNode->renderer())
             renderer->repaint();

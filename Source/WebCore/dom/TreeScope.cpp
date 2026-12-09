@@ -51,6 +51,7 @@
 #include "LocalDOMWindow.h"
 #include "LocalFrame.h"
 #include "LocalFrameView.h"
+#include "NodeLink.h"
 #include "NodeRareData.h"
 #include "Page.h"
 #include "PointerLockController.h"
@@ -74,9 +75,12 @@ namespace WebCore {
 
 struct SameSizeAsTreeScope {
     void* pointers[13];
+    JSValueInWrappedObject cachedAdoptedStyleSheets; // phase3-spec §3.5
 };
 
 static_assert(sizeof(TreeScope) == sizeof(SameSizeAsTreeScope), "treescope should stay small");
+// TreeScope is the base right after ContainerNode in Document and ShadowRoot (GCMemberTraits<TreeScope>).
+static_assert(sizeof(ContainerNode) == treeScopeOffsetInRoot, "Update treeScopeOffsetInRoot (GCMember.h)");
 
 using namespace HTMLNames;
 
@@ -100,37 +104,35 @@ NODELETE static NodesInCommonTreeScope findNodesInCommonTreeScope(Node*, Node*);
 
 TreeScope::TreeScope(ShadowRoot& shadowRoot, Document& document, RefPtr<CustomElementRegistry>&& registry)
     : m_rootNode(shadowRoot)
-    , m_documentScope(document)
-    , m_parentTreeScope(&document)
+    , m_documentScope(shadowRoot, &document)
+    , m_parentTreeScope(shadowRoot, &document)
     , m_customElementRegistry(WTF::move(registry))
 {
+    // GCMemberTraits<TreeScope>::gcCellForGCObject.
+    RELEASE_ASSERT(std::bit_cast<uintptr_t>(this) - std::bit_cast<uintptr_t>(static_cast<Node*>(&shadowRoot)) == treeScopeOffsetInRoot);
     shadowRoot.setTreeScope(*this);
 }
 
 TreeScope::TreeScope(Document& document)
     : m_rootNode(document)
-    , m_documentScope(document)
-    , m_parentTreeScope(nullptr)
+    , m_documentScope(document, &document)
 {
+    // GCMemberTraits<TreeScope>::gcCellForGCObject.
+    RELEASE_ASSERT(std::bit_cast<uintptr_t>(this) - std::bit_cast<uintptr_t>(static_cast<Node*>(&document)) == treeScopeOffsetInRoot);
     document.setTreeScope(*this);
 }
 
 TreeScope::~TreeScope() = default;
 
+// A pin of the root node (Document and ShadowRoot use Node's ref() and deref()); no type check needed.
 void TreeScope::ref() const
 {
-    if (auto* document = dynamicDowncast<Document>(m_rootNode.get()))
-        document->ref();
-    else
-        downcast<ShadowRoot>(m_rootNode.get()).ref();
+    m_rootNode.get().ref();
 }
 
 void TreeScope::deref() const
 {
-    if (auto* document = dynamicDowncast<Document>(m_rootNode.get()))
-        document->deref();
-    else
-        downcast<ShadowRoot>(m_rootNode.get()).deref();
+    m_rootNode.get().deref();
 }
 
 IdTargetObserverRegistry& TreeScope::ensureIdTargetObserverRegistry()
@@ -154,7 +156,7 @@ void TreeScope::setParentTreeScope(TreeScope& newParentScope)
     // A document node cannot be re-parented.
     ASSERT(!m_rootNode->isDocumentNode());
 
-    m_parentTreeScope = &newParentScope;
+    m_parentTreeScope.set(m_rootNode.get(), &newParentScope);
     setDocumentScope(newParentScope.documentScope());
 }
 
@@ -352,8 +354,8 @@ const Vector<WeakRef<Element, WeakPtrImplWithEventTargetData>>* TreeScope::label
         // Populate the map on first access.
         m_labelsByForAttribute = makeUnique<TreeScopeOrderedMap>();
 
-        for (Ref label : descendantsOfType<HTMLLabelElement>(m_rootNode.get())) {
-            const AtomString& forValue = label->attributeWithoutSynchronization(forAttr);
+        for (auto& label : descendantsOfType<HTMLLabelElement>(m_rootNode.get())) {
+            const AtomString& forValue = label.attributeWithoutSynchronization(forAttr);
             if (!forValue.isEmpty())
                 addLabel(forValue, label);
         }
@@ -401,7 +403,7 @@ static std::optional<LayoutPoint> absolutePointIfNotClipped(Document& document, 
 
 RefPtr<Node> TreeScope::nodeFromPoint(const LayoutPoint& clientPoint, LayoutPoint* localPoint, HitTestSource source)
 {
-    Ref document = documentScope();
+    GCKeepAliveRef document = documentScope();
     auto absolutePoint = absolutePointIfNotClipped(document, clientPoint);
     if (!absolutePoint)
         return nullptr;
@@ -437,7 +439,7 @@ Vector<Ref<Element>> TreeScope::elementsFromPoint(double clientX, double clientY
 {
     Vector<Ref<Element>> elements;
 
-    Ref document = documentScope();
+    GCKeepAliveRef document = documentScope();
     if (document->renderTreeState() != Document::RenderTreeState::Built)
         return elements;
 
@@ -456,7 +458,7 @@ Vector<Ref<Element>> TreeScope::elementsFromPoint(double clientX, double clientY
     HitTestResult result { absolutePoint.value() };
     document->hitTest({ source, hitTypes }, result);
 
-    RefPtr<Node> lastNode;
+    GCKeepAlivePtr<Node> lastNode;
     auto& nodeSet = result.listBasedTestResult();
     elements.reserveInitialCapacity(nodeSet.size());
     for (auto& listBasedNode : nodeSet) {
@@ -471,7 +473,7 @@ Vector<Ref<Element>> TreeScope::elementsFromPoint(double clientX, double clientY
         if (!node)
             continue;
 
-        if (RefPtr pseudoElement = dynamicDowncast<PseudoElement>(*node))
+        if (auto* pseudoElement = dynamicDowncast<PseudoElement>(*node))
             node = pseudoElement->hostElement();
 
         // Prune duplicate entries. A pseudo ::before content above its parent
@@ -480,11 +482,11 @@ Vector<Ref<Element>> TreeScope::elementsFromPoint(double clientX, double clientY
             continue;
 
         elements.append(uncheckedDowncast<Element>(*node));
-        lastNode = node;
+        lastNode = node.get();
     }
 
     if (auto* rootDocument = dynamicDowncast<Document>(m_rootNode.get())) {
-        if (RefPtr rootElement = rootDocument->documentElement()) {
+        if (auto* rootElement = rootDocument->documentElement()) {
             if (elements.isEmpty() || elements.last().ptr() != rootElement)
                 elements.append(*rootElement);
         }
@@ -501,7 +503,7 @@ RefPtr<Element> TreeScope::findAnchor(StringView name)
         return nullptr;
     if (RefPtr element = getElementById(name))
         return element;
-    Ref rootNode = m_rootNode.get();
+    GCKeepAliveRef rootNode = m_rootNode.get();
     for (auto& anchor : descendantsOfType<HTMLAnchorElement>(rootNode)) {
         if (isMatchingAnchor(anchor, name))
             return &anchor;

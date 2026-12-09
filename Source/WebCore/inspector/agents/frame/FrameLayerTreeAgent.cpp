@@ -128,7 +128,7 @@ Inspector::CommandResult<Ref<JSON::ArrayOf<Inspector::Protocol::LayerTree::Layer
     if (!domAgent)
         return makeUnexpected("DOM domain must be enabled"_s);
 
-    RefPtr node = domAgent->nodeForId(nodeId);
+    GCKeepAlivePtr node = domAgent->nodeForId(nodeId);
     if (!node)
         return makeUnexpected("Missing node for given nodeId"_s);
 

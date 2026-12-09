@@ -33,6 +33,7 @@
 #include "ElementInlines.h"
 #include "HTMLNames.h"
 #include "HTMLParserIdioms.h"
+#include "JSHTMLIFrameElement.h"
 #include "LazyLoadElementObserver.h"
 #include "LazyLoading.h"
 #include "NodeName.h"
@@ -49,7 +50,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLIFrameElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLIFrameElement);
 
 using namespace HTMLNames;
 
@@ -66,9 +67,9 @@ inline HTMLIFrameElement::HTMLIFrameElement(const QualifiedName& tagName, Docume
 
 HTMLIFrameElement::~HTMLIFrameElement() = default;
 
-Ref<HTMLIFrameElement> HTMLIFrameElement::create(const QualifiedName& tagName, Document& document)
+HTMLIFrameElement& HTMLIFrameElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new HTMLIFrameElement(tagName, document));
+    return *new HTMLIFrameElement(tagName, document);
 }
 
 int HTMLIFrameElement::defaultTabIndex() const
@@ -79,7 +80,7 @@ int HTMLIFrameElement::defaultTabIndex() const
 DOMTokenList& HTMLIFrameElement::sandbox()
 {
     if (!m_sandbox) {
-        lazyInitialize(m_sandbox, makeUniqueWithoutRefCountedCheck<DOMTokenList>(*this, sandboxAttr, [](Document&, StringView token) {
+        m_sandbox.set(*this, DOMTokenList::create(*this, sandboxAttr, [](Document&, StringView token) {
             return SecurityContext::isSupportedSandboxPolicy(token);
         }));
     }
@@ -135,7 +136,7 @@ void HTMLIFrameElement::attributeChanged(const QualifiedName& name, const AtomSt
         String invalidTokens;
         setSandboxFlags(newValue.isNull() ? SandboxFlags { } : SecurityContext::parseSandboxPolicy(newValue, invalidTokens));
         if (!invalidTokens.isNull())
-            protect(document())->addConsoleMessage(MessageSource::Security, MessageLevel::Error, makeString("Error while parsing the 'sandbox' attribute: "_s, invalidTokens));
+            document().addConsoleMessage(MessageSource::Security, MessageLevel::Error, makeString("Error while parsing the 'sandbox' attribute: "_s, invalidTokens));
         break;
     }
     case AttributeNames::allowAttr:
@@ -146,7 +147,7 @@ void HTMLIFrameElement::attributeChanged(const QualifiedName& name, const AtomSt
         // Allow loading=eager to load the frame immediately if the lazy load was started, but
         // do not allow the reverse situation since the eager load is already started.
         if (m_isLazyLoading && !LazyLoading::hasLazyAttributeValue(newValue)) {
-            LazyLoadElementObserver::unobserve(*this, protect(document()));
+            LazyLoadElementObserver::unobserve(*this, document());
             loadDeferredFrame();
         }
         break;
@@ -188,7 +189,7 @@ String HTMLIFrameElement::srcdoc() const
 
 ExceptionOr<void> HTMLIFrameElement::setSrcdoc(Variant<Ref<TrustedHTML>, String>&& value, SubstituteData::SessionHistoryVisibility sessionHistoryVisibility)
 {
-    auto stringValueHolder = trustedTypeCompliantString(protect(document().contextDocument()), WTF::move(value), "HTMLIFrameElement srcdoc"_s);
+    auto stringValueHolder = trustedTypeCompliantString(document().contextDocument(), WTF::move(value), "HTMLIFrameElement srcdoc"_s);
 
     if (stringValueHolder.hasException())
         return stringValueHolder.releaseException();
@@ -213,7 +214,7 @@ static bool isFrameLazyLoadable(const HTMLIFrameElement& element, const URL& url
 
 bool HTMLIFrameElement::shouldLoadFrameLazily()
 {
-    Ref document = this->document();
+    GCKeepAliveRef document = this->document();
     if (!LazyLoading::isLazyLoadingEnabled(*this))
         return false;
     URL completeURL = document->encodingParseURL(frameURL());
@@ -254,8 +255,18 @@ void HTMLIFrameElement::lazyLoadIntersectionCallbackInvoked(bool isIntersecting)
 {
     if (!isIntersecting)
         return;
-    LazyLoadElementObserver::unobserve(*this, protect(document()));
+    LazyLoadElementObserver::unobserve(*this, document());
     loadDeferredFrame();
 }
+
+template<typename Visitor>
+void HTMLIFrameElement::visitGCMembers(Visitor& visitor) const
+{
+    HTMLFrameElementBase::visitGCMembers(visitor);
+    m_sandbox.visit(visitor, *this);
+}
+
+template void HTMLIFrameElement::visitGCMembers(JSC::AbstractSlotVisitor&) const;
+template void HTMLIFrameElement::visitGCMembers(JSC::SlotVisitor&) const;
 
 }

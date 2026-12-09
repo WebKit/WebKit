@@ -34,7 +34,6 @@ typedef (HTMLScriptElement or SVGScriptElement) HTMLOrSVGScriptElement;
     DOMJIT,
     ExportMacro=WEBCORE_EXPORT,
     JSCustomHeader,
-    JSCustomMarkFunction,
     JSGenerateToNativeObject,
     Exposed=Window
 ] interface Document : Node {

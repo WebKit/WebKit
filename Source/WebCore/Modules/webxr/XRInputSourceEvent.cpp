@@ -29,13 +29,14 @@
 #if ENABLE(WEBXR)
 
 #include "ContextDestructionObserverInlines.h"
+#include "JSXRInputSourceEvent.h"
 #include "WebXRFrame.h"
 #include "WebXRInputSource.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(XRInputSourceEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(XRInputSourceEvent);
 
 Ref<XRInputSourceEvent> XRInputSourceEvent::create(const AtomString& type, Init&& initializer, IsTrusted isTrusted)
 {

@@ -45,10 +45,10 @@ static Ref<Document> createDocument()
     ProcessWarming::initializeNames();
 
     auto settings = Settings::create(nullptr);
-    auto document = Document::create(settings.get(), aboutBlankURL());
-    auto documentElement = HTMLHtmlElement::create(document);
+    Ref document = Document::create(settings.get(), aboutBlankURL());
+    Ref documentElement = HTMLHtmlElement::create(document);
     document->appendChild(documentElement);
-    auto body = HTMLBodyElement::create(document);
+    Ref body = HTMLBodyElement::create(document);
     documentElement->appendChild(body);
     return document;
 }
@@ -64,7 +64,7 @@ TEST(StaticRangeValidity, CollapsedSameNode)
     auto& body = *document->body();
 
     // Collapsed on element with no children (length 0).
-    auto div = HTMLDivElement::create(document);
+    Ref div = HTMLDivElement::create(document);
     body.appendChild(div);
     EXPECT_TRUE(createStaticRange(div, 0, div, 0)->computeValidity());
 
@@ -78,9 +78,9 @@ TEST(StaticRangeValidity, NonCollapsedSameNode)
     auto document = createDocument();
     auto& body = *document->body();
 
-    auto div1 = HTMLDivElement::create(document);
+    Ref div1 = HTMLDivElement::create(document);
     body.appendChild(div1);
-    auto div2 = HTMLDivElement::create(document);
+    Ref div2 = HTMLDivElement::create(document);
     body.appendChild(div2);
 
     // Forward range within element (body has 2 children).
@@ -97,7 +97,7 @@ TEST(StaticRangeValidity, OffsetBeyondLength)
     auto document = createDocument();
     auto& body = *document->body();
 
-    auto div = HTMLDivElement::create(document);
+    Ref div = HTMLDivElement::create(document);
     body.appendChild(div);
 
     // Offset beyond length on element with no children.
@@ -115,9 +115,9 @@ TEST(StaticRangeValidity, DifferentNodesInSameTree)
     auto document = createDocument();
     auto& body = *document->body();
 
-    auto div1 = HTMLDivElement::create(document);
+    Ref div1 = HTMLDivElement::create(document);
     body.appendChild(div1);
-    auto div2 = HTMLDivElement::create(document);
+    Ref div2 = HTMLDivElement::create(document);
     body.appendChild(div2);
 
     // Start in earlier sibling, end in later sibling.
@@ -150,14 +150,14 @@ TEST(StaticRangeValidity, DisconnectedNode)
     auto document = createDocument();
     auto& body = *document->body();
 
-    auto disconnected = HTMLDivElement::create(document);
+    Ref disconnected = HTMLDivElement::create(document);
 
     // One node connected, one disconnected.
     EXPECT_FALSE(createStaticRange(body, 0, disconnected, 0)->computeValidity());
     EXPECT_FALSE(createStaticRange(disconnected, 0, body, 0)->computeValidity());
 
     // Both disconnected but from the same document.
-    auto disconnected2 = HTMLDivElement::create(document);
+    Ref disconnected2 = HTMLDivElement::create(document);
     EXPECT_FALSE(createStaticRange(disconnected, 0, disconnected2, 0)->computeValidity());
 }
 

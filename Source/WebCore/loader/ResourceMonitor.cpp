@@ -93,7 +93,7 @@ void ResourceMonitor::setDocumentURL(URL&& url)
 
     didReceiveResponse(m_frameURL, m_frame->isMainFrame() ? ContentExtensions::ResourceType::TopDocument : ContentExtensions::ResourceType::ChildDocument);
 
-    if (RefPtr iframe = dynamicDowncast<HTMLIFrameElement>(frame->ownerElement())) {
+    if (GCKeepAlivePtr iframe = dynamicDowncast<HTMLIFrameElement>(frame->ownerElement())) {
         if (auto& url = iframe->initiatorSourceURL(); !url.isEmpty())
             didReceiveResponse(url, ContentExtensions::ResourceType::Script);
     }
@@ -239,7 +239,7 @@ void ResourceMonitor::checkNetworkUsageExcessIfNecessary()
 ResourceMonitor* ResourceMonitor::parentResourceMonitorIfExists() const
 {
     RefPtr frame = m_frame.get();
-    RefPtr document = frame ? frame->document() : nullptr;
+    auto* document = frame ? frame->document() : nullptr;
     return document ? document->parentResourceMonitorIfExists() : nullptr;
 }
 

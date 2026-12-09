@@ -52,7 +52,7 @@ void InsertNestedListCommand::doApply()
         return;
 
     if (RefPtr enclosingItem = enclosingElementWithTag(endingSelection().visibleStart().deepEquivalent(), HTMLNames::liTag)) {
-        auto newListItem = HTMLLIElement::create(document());
+        Ref newListItem = HTMLLIElement::create(document());
         insertNodeAfter(newListItem.copyRef(), *enclosingItem);
         setEndingSelection({ Position { newListItem.ptr(), Position::PositionIsBeforeChildren }, Affinity::Downstream });
 

@@ -25,6 +25,7 @@
 
 #include "config.h"
 #include "DataTransfer.h"
+#include "HTMLInputElement.h"
 
 #include "CachedImage.h"
 #include "CachedImageClient.h"
@@ -43,9 +44,11 @@
 #include "FileList.h"
 #include "FrameDestructionObserverInlines.h"
 #include "FrameLoader.h"
+#include "GCAllocation.h"
 #include "HTMLImageElement.h"
 #include "HostWindow.h"
 #include "Image.h"
+#include "JSDataTransfer.h"
 #include "LocalFrame.h"
 #include "LocalFrameView.h"
 #include "NativeImage.h"
@@ -92,6 +95,8 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(DragImageLoader);
 
 #endif
 
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(DataTransfer);
+
 DataTransfer::DataTransfer(StoreMode mode, std::unique_ptr<Pasteboard> pasteboard, Type type, String&& effectAllowed)
     : m_storeMode(mode)
     , m_pasteboard(WTF::move(pasteboard))
@@ -102,6 +107,7 @@ DataTransfer::DataTransfer(StoreMode mode, std::unique_ptr<Pasteboard> pasteboar
     , m_shouldUpdateDragImage(false)
 #endif
 {
+    didConstructGCRoot(this);
 #if !ENABLE(DRAG_SUPPORT)
     UNUSED_PARAM(effectAllowed);
     ASSERT_UNUSED(type, type != Type::DragAndDropData && type != Type::DragAndDropFiles);
@@ -123,9 +129,21 @@ Ref<DataTransfer> DataTransfer::create()
 DataTransfer::~DataTransfer()
 {
 #if ENABLE(DRAG_SUPPORT)
-    if (RefPtr dragImageLoader = m_dragImageLoader; dragImageLoader && m_dragImage)
-        dragImageLoader->stopLoading(m_dragImage);
+    // This runs at sweep: remove the loader from the image's clients (and release the image)
+    // after the sweep. The loader's WeakPtr to this object was cleared when the GC found it dead.
+    if (m_dragImageLoader && m_dragImage) {
+        deferUntilAfterSweep([dragImageLoader = m_dragImageLoader.releaseNonNull(), dragImage = WTF::move(m_dragImage)] mutable {
+            dragImageLoader->stopLoading(dragImage);
+        });
+    }
 #endif
+}
+
+void DataTransfer::gcClearWeakPointersOfOwnedObjects() const
+{
+    // GC end, world stopped (GCObject.h). The list is destroyed with this object, at sweep.
+    if (auto* itemList = m_itemList.get())
+        itemList->gcClearWeakPointersBecauseDataTransferDied();
 }
 
 bool DataTransfer::canReadTypes() const
@@ -604,7 +622,7 @@ void DataTransfer::setDragImage(Ref<Element>&& element, int x, int y)
     CachedResourceHandle<CachedImage> image;
     float density = 1;
     ImageRenditionOptions rendition;
-    if (RefPtr imageElement = dynamicDowncast<HTMLImageElement>(element); imageElement && !imageElement->isConnected()) {
+    if (auto* imageElement = dynamicDowncast<HTMLImageElement>(element); imageElement && !imageElement->isConnected()) {
         image = imageElement->cachedImage();
         density = imageElement->currentPixelDensity();
         rendition = imageElement->renditionOptionsForSourceImage();
@@ -612,7 +630,7 @@ void DataTransfer::setDragImage(Ref<Element>&& element, int x, int y)
 
     m_dragLocation = IntPoint(x, y);
 
-    Ref document = element->document();
+    auto& document = element->document();
     if (RefPtr dragImageLoader = m_dragImageLoader; dragImageLoader && m_dragImage)
         dragImageLoader->stopLoading(m_dragImage);
     m_dragImage = image;
@@ -625,11 +643,11 @@ void DataTransfer::setDragImage(Ref<Element>&& element, int x, int y)
     }
 
     if (image)
-        m_dragImageElement = nullptr;
+        m_dragImageElement.clear(*this);
     else
-        m_dragImageElement = WTF::move(element);
+        m_dragImageElement.set(*this, WTF::move(element));
 
-    updateDragImage(document.ptr());
+    updateDragImage(&document);
 }
 
 void DataTransfer::updateDragImage(const Document* document)
@@ -648,7 +666,7 @@ void DataTransfer::updateDragImage(const Document* document)
 
 RefPtr<Element> DataTransfer::dragImageElement() const
 {
-    return m_dragImageElement;
+    return m_dragImageElement.get();
 }
 
 std::pair<DragImage, IntPoint> DataTransfer::createDragImage(const Document* document) const
@@ -711,7 +729,7 @@ void DragImageLoader::stopLoading(CachedResourceHandle<WebCore::CachedImage>& im
 
 void DragImageLoader::imageChanged(CachedImage*, const IntRect*)
 {
-    RefPtr document = m_document.get();
+    GCKeepAlivePtr document = m_document.get();
     if (RefPtr dataTransfer = m_dataTransfer.get())
         dataTransfer->updateDragImage(document.get());
 }
@@ -837,7 +855,8 @@ void DataTransfer::moveDragState(Ref<DataTransfer>&& other)
     m_dragLocation = other->m_dragLocation;
     m_dragImage = other->m_dragImage;
     m_dragImageRendition = WTF::move(other->m_dragImageRendition);
-    m_dragImageElement = WTF::move(other->m_dragImageElement);
+    m_dragImageElement.set(*this, other->m_dragImageElement.get());
+    other->m_dragImageElement.clear(other.get());
     m_dragImageLoader = WTF::move(other->m_dragImageLoader);
     if (auto* dragImageLoader = m_dragImageLoader.get())
         dragImageLoader->moveToDataTransfer(*this);

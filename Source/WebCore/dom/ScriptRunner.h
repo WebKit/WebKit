@@ -27,6 +27,7 @@
 #pragma once
 
 #include "PendingScriptClient.h"
+#include <WebCore/GCOwnedRef.h>
 #include <WebCore/Timer.h>
 #include <wtf/CheckedRef.h>
 #include <wtf/Deque.h>
@@ -79,7 +80,7 @@ private:
 
     void notifyFinished(PendingScript&) override;
 
-    WeakRef<Document, WeakPtrImplWithEventTargetData> m_document;
+    GCOwnedRef<Document> m_document; // The owner.
     Deque<Ref<PendingScript>> m_scriptsToExecuteInOrder;
     Vector<Ref<PendingScript>> m_scriptsToExecuteSoon; // https://html.spec.whatwg.org/#set-of-scripts-that-will-execute-as-soon-as-possible
     HashSet<Ref<PendingScript>> m_pendingAsyncScripts;

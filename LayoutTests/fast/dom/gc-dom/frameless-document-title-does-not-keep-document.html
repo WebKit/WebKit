@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script src="../../../resources/js-test.js"></script>
+<script>
+description("A frameless document with a title must be collectable as soon as script drops it (GC DOM: its title update task pinned it until the task ran, so a script that creates many such documents in one task kept them all alive through any number of collections).");
+jsTestIsAsync = true;
+
+const count = 100;
+
+function createDocuments() {
+    for (let i = 0; i < count; ++i) {
+        const htmlDocument = document.implementation.createHTMLDocument("title " + i);
+        htmlDocument.body.append("text " + i);
+        const parsedDocument = new DOMParser().parseFromString("<title>parsed " + i + "</title><p>" + i, "text/html");
+        parsedDocument.title = "changed " + i;
+    }
+}
+
+gc();
+var documentsBefore = internals.numberOfLiveDocuments();
+createDocuments();
+// Still in the same task: no task queued by the documents has run yet.
+gc();
+gc();
+var documentsAfterGC = internals.numberOfLiveDocuments();
+var documentsLater;
+// A few may be kept by stale stack slots; not the 200 documents.
+shouldBeTrue("documentsAfterGC <= documentsBefore + 10");
+
+// The title of a document with a frame still works.
+document.title = "frame title";
+shouldBeEqualToString("document.title", "frame title");
+
+setTimeout(() => {
+    gc();
+    documentsLater = internals.numberOfLiveDocuments();
+    shouldBeTrue("documentsLater <= documentsBefore + 10");
+    finishJSTest();
+}, 0);
+</script>
+</body>
+</html>

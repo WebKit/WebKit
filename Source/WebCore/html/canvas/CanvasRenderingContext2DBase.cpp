@@ -2041,7 +2041,7 @@ ExceptionOr<void> CanvasRenderingContext2DBase::drawImage(SVGImageElement& image
 
 ExceptionOr<void> CanvasRenderingContext2DBase::drawImage(CSSStyleImageValue& image, const FloatRect& srcRect, const FloatRect& dstRect)
 {
-    RefPtr imageDocument = image.document();
+    GCKeepAlivePtr imageDocument = image.document();
     auto drawableImage = image.drawableImage(CanvasDrawImageSizing { FloatSize { canvasBase().size() } });
     if (!imageDocument || !drawableImage)
         return { };
@@ -3135,7 +3135,7 @@ bool CanvasRenderingContext2DBase::delegatesDisplay() const
 {
 #if !USE(SKIA)
     // FIXME: Delegate display of all accelerated 2D canvases.
-    RefPtr canvas = dynamicDowncast<HTMLCanvasElement>(canvasBase());
+    GCKeepAlivePtr canvas = dynamicDowncast<HTMLCanvasElement>(canvasBase());
     if (!canvas || !canvas->hasDrawableContent())
         return false;
 #endif
@@ -3144,7 +3144,7 @@ bool CanvasRenderingContext2DBase::delegatesDisplay() const
 
 bool CanvasRenderingContext2DBase::needsPreparationForDisplay() const
 {
-    RefPtr canvas = dynamicDowncast<HTMLCanvasElement>(canvasBase());
+    auto* canvas = dynamicDowncast<HTMLCanvasElement>(canvasBase());
     return canvas && canvas->usesContentsAsLayerContents();
 }
 
@@ -3877,7 +3877,7 @@ struct DisplayEDRState {
 
 static DisplayEDRState displayEDRState(const CanvasBase& canvas)
 {
-    RefPtr document = dynamicDowncast<Document>(canvas.scriptExecutionContext());
+    GCKeepAlivePtr document = dynamicDowncast<Document>(canvas.scriptExecutionContext());
     RefPtr page = document ? document->page() : nullptr;
     if (!page)
         return { };
@@ -4167,7 +4167,7 @@ ImageBuffer* CanvasRenderingContext2DBase::buffer() const
 
 #if USE(CA) || USE(SKIA)
     // Recalculate compositing requirements if acceleration state changed.
-    if (RefPtr canvasElement = dynamicDowncast<HTMLCanvasElement>(canvasBase())) {
+    if (GCKeepAlivePtr canvasElement = dynamicDowncast<HTMLCanvasElement>(canvasBase())) {
         canvasElement->invalidateStyleAndLayerComposition();
         if (CheckedPtr renderer = canvasElement->renderBox()) {
             if (renderer->hasAcceleratedCompositing() && delegatesDisplay())

@@ -44,6 +44,9 @@
 #include "EventNames.h"
 #include "HTMLDivElement.h"
 #include "HTMLStyleElement.h"
+#include "JSHTMLDivElement.h"
+#include "JSHTMLElement.h"
+#include "JSTextTrackCue.h"
 #include "Logging.h"
 #include "NodeTraversal.h"
 #include "ScriptDisallowedScope.h"
@@ -65,18 +68,19 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(TextTrackCue);
-WTF_MAKE_TZONE_ALLOCATED_IMPL(TextTrackCueBox);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(TextTrackCue);
+// An HTMLDivElement (TextTrackCueBox): wrapped as one in both modes.
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(TextTrackCueBox, HTMLDivElement);
 
-Ref<TextTrackCueBox> TextTrackCueBox::create(Document& document, TextTrackCue& cue)
+TextTrackCueBox& TextTrackCueBox::create(Document& document, TextTrackCue& cue)
 {
-    auto box = adoptRef(*new TextTrackCueBox(document, cue));
+    GCKeepAliveRef box = *new TextTrackCueBox(document, cue);
     box->initialize();
     return box;
 }
 
 TextTrackCueBox::TextTrackCueBox(Document& document, TextTrackCue& cue)
-    : HTMLElement(HTMLNames::divTag, document, TypeFlag::HasCustomStyleResolveCallbacks)
+    : HTMLDivElement(document, TypeFlag::HasCustomStyleResolveCallbacks)
     , m_cue(cue)
 {
 }
@@ -118,7 +122,7 @@ static ExceptionOr<void> checkForInvalidNodeTypes(Node& root)
     if (!isLegalNode(root))
         return invalidNodeException(root);
 
-    for (RefPtr child = root.firstChild(); child; child = child->nextSibling()) {
+    for (auto* child = root.firstChild(); child; child = child->nextSibling()) {
         if (!isLegalNode(*child))
             return invalidNodeException(*child);
 
@@ -170,7 +174,7 @@ enum RequiredNodes {
 
 static ExceptionOr<void> tagPseudoObjects(Node& node, OptionSet<RequiredNodes>& nodeTypes)
 {
-    RefPtr element = dynamicDowncast<Element>(node);
+    auto* element = dynamicDowncast<Element>(node);
     if (!element)
         return { };
 
@@ -190,21 +194,21 @@ static ExceptionOr<void> tagPseudoObjects(Node& node, OptionSet<RequiredNodes>& 
     if (nodeTypes.contains(RequiredNodes::CueBackground) && nodeTypes.contains(RequiredNodes::Cue))
         return { };
 
-    for (RefPtr child = element->firstChild(); child; child = child->nextSibling())
+    for (auto* child = element->firstChild(); child; child = child->nextSibling())
         tagPseudoObjects(*child, nodeTypes);
     return { };
 }
 
 static void removeUserAgentPartAttributes(Node& node)
 {
-    RefPtr element = dynamicDowncast<Element>(node);
+    auto* element = dynamicDowncast<Element>(node);
     if (!element)
         return;
 
     if (element->hasAttributeWithoutSynchronization(HTMLNames::cueAttr) || element->hasAttributeWithoutSynchronization(HTMLNames::cuebackgroundAttr))
         element->removeAttribute(HTMLNames::useragentpartAttr);
 
-    for (RefPtr child = element->firstChild(); child; child = child->nextSibling())
+    for (auto* child = element->firstChild(); child; child = child->nextSibling())
         removeUserAgentPartAttributes(*child);
 }
 
@@ -216,14 +220,14 @@ ExceptionOr<Ref<TextTrackCue>> TextTrackCue::create(Document& document, double s
     if (cueFragment.firstChild()->nodeType() == NodeType::Text)
         return Exception { ExceptionCode::InvalidNodeTypeError, "Invalid first child"_s };
 
-    for (RefPtr node = cueFragment.firstChild(); node; node = node->nextSibling()) {
+    for (auto* node = cueFragment.firstChild(); node; node = node->nextSibling()) {
         auto result = checkForInvalidNodeTypes(*node);
         if (result.hasException())
             return result.releaseException();
     }
 
     Ref fragment = DocumentFragment::create(document);
-    for (RefPtr node = cueFragment.firstChild(); node; node = node->nextSibling()) {
+    for (auto* node = cueFragment.firstChild(); node; node = node->nextSibling()) {
         auto result = fragment->ensurePreInsertionValidity(*node, nullptr);
         if (result.hasException())
             return result.releaseException();
@@ -234,7 +238,7 @@ ExceptionOr<Ref<TextTrackCue>> TextTrackCue::create(Document& document, double s
         removeDisallowedAttributes(*node);
 
     OptionSet<RequiredNodes> nodeTypes = { };
-    for (RefPtr node = fragment->firstChild(); node; node = node->nextSibling()) {
+    for (auto* node = fragment->firstChild(); node; node = node->nextSibling()) {
         auto result = tagPseudoObjects(*node, nodeTypes);
         if (result.hasException())
             return result.releaseException();
@@ -251,11 +255,9 @@ ExceptionOr<Ref<TextTrackCue>> TextTrackCue::create(Document& document, double s
 }
 
 TextTrackCue::TextTrackCue(Document& document, const MediaTime& start, const MediaTime& end, Ref<DocumentFragment>&& cueFragment)
-    : ActiveDOMObject(document)
-    , m_startTime(start)
-    , m_endTime(end)
-    , m_cueNode(WTF::move(cueFragment))
+    : TextTrackCue(document, start, end)
 {
+    m_cueNode.set(*this, WTF::move(cueFragment));
 }
 
 TextTrackCue::TextTrackCue(Document& document, const MediaTime& start, const MediaTime& end)
@@ -263,6 +265,10 @@ TextTrackCue::TextTrackCue(Document& document, const MediaTime& start, const Med
     , m_startTime(start)
     , m_endTime(end)
 {
+    // GCMemberTraits<EventTarget> finds the cell at (EventTarget*) - 16.
+    RELEASE_ASSERT(std::bit_cast<uintptr_t>(static_cast<EventTarget*>(this)) == std::bit_cast<uintptr_t>(this));
+    setEventTargetFlag(EventTargetFlag::IsGCAllocatedNonNode);
+    didConstructGCRoot(this);
 }
 
 TextTrackCue::~TextTrackCue() = default;
@@ -270,9 +276,9 @@ TextTrackCue::~TextTrackCue() = default;
 void TextTrackCue::didMoveToNewDocument(Document& newDocument)
 {
     ActiveDOMObject::didMoveToNewDocument(newDocument);
-    if (RefPtr cueNode = m_cueNode)
+    if (auto* cueNode = m_cueNode.get())
         cueNode->setTreeScopeRecursively(newDocument);
-    if (RefPtr displayTree = m_displayTree; displayTree && !displayTree->parentNode())
+    if (auto* displayTree = m_displayTree.get(); displayTree && !displayTree->parentNode())
         displayTree->setTreeScopeRecursively(newDocument);
 }
 
@@ -309,23 +315,30 @@ void TextTrackCue::didChange(bool affectOrder)
 
 TextTrack* TextTrackCue::track() const
 {
-    assertIsOwnerThread();
     return m_track.get();
-}
-
-bool TextTrackCue::containsTrackAsOpaqueRootInGCThread(JSC::AbstractSlotVisitor& visitor) const
-{
-    Locker locker { m_trackLockForGC };
-    if (!m_track)
-        return false;
-    SUPPRESS_UNCHECKED_ARG return containsWebCoreOpaqueRoot(visitor, m_track.get());
 }
 
 void TextTrackCue::setTrack(TextTrack* track)
 {
-    Locker locker { m_trackLockForGC };
-    m_track = track;
+    m_track.set(*this, track);
 }
+
+static_assert(GCMemberTraits<TextTrack>::kind == GCMemberKind::GC, "TextTrackCue::visitGCMembers() must trace its track");
+
+template<typename Visitor>
+void TextTrackCue::visitGCMembers(Visitor& visitor) const
+{
+    // The cue's nodes (m_cueNode, m_displayTree here; VTTCue's m_webVTTNodeTree, m_cueHighlightBox,
+    // m_cueBackdropBox and m_displayTree) are traced edges (owned memory of the cue): nothing else keeps a
+    // display tree that is not attached. They are never exposed to script (getCueAsHTML() returns clones).
+    m_cueNode.visit(visitor, *this);
+    m_displayTree.visit(visitor, *this);
+    // The track (TextTrack.h).
+    m_track.visit(visitor, *this);
+}
+
+template void TextTrackCue::visitGCMembers(JSC::AbstractSlotVisitor&) const;
+template void TextTrackCue::visitGCMembers(JSC::SlotVisitor&) const;
 
 void TextTrackCue::setId(const AtomString& id)
 {
@@ -492,14 +505,14 @@ RefPtr<DocumentFragment> TextTrackCue::getCueAsHTML()
     if (!m_cueNode)
         return nullptr;
 
-    RefPtr document = this->document();
+    GCKeepAlivePtr document = this->document();
     if (!document)
         return nullptr;
 
     Ref clonedFragment = DocumentFragment::create(*document);
     m_cueNode->cloneChildNodes(*document, nullptr, clonedFragment);
 
-    for (RefPtr node = clonedFragment->firstChild(); node; node = node->nextSibling())
+    for (auto* node = clonedFragment->firstChild(); node; node = node->nextSibling())
         removeUserAgentPartAttributes(*node);
 
     return clonedFragment;
@@ -513,11 +526,11 @@ bool TextTrackCue::isRenderable() const
 RefPtr<TextTrackCueBox> TextTrackCue::getDisplayTree()
 {
     if (m_displayTree && !m_displayTreeNeedsUpdate)
-        return m_displayTree;
+        return m_displayTree.get();
 
     rebuildDisplayTree();
 
-    return m_displayTree;
+    return m_displayTree.get();
 }
 
 void TextTrackCue::removeDisplayTree()
@@ -545,25 +558,25 @@ void TextTrackCue::rebuildDisplayTree()
     if (!m_cueNode)
         return;
 
-    RefPtr document = this->document();
+    GCKeepAlivePtr document = this->document();
     if (!document)
         return;
 
     ScriptDisallowedScope::EventAllowedScope allowedScopeForReferenceTree(*m_cueNode);
 
     if (!m_displayTree) {
-        lazyInitialize(m_displayTree, TextTrackCueBox::create(*document, *this));
+        m_displayTree.set(*this, &TextTrackCueBox::create(*document, *this));
         m_displayTree->setUserAgentPart(UserAgentParts::webkitGenericCueRoot());
     }
 
     m_displayTree->removeChildren();
-    Ref clonedFragment = DocumentFragment::create(*document);
+    GCKeepAliveRef clonedFragment = DocumentFragment::create(*document);
     m_cueNode->cloneChildNodes(*document, nullptr, clonedFragment);
     m_displayTree->appendChild(clonedFragment);
 
     if (m_fontSize) {
         if (RefPtr page = document->page()) {
-            Ref style = HTMLStyleElement::create(HTMLNames::styleTag, *document, false);
+            GCKeepAliveRef style = HTMLStyleElement::create(HTMLNames::styleTag, *document, false);
             style->setTextContent(makeString(page->captionUserPreferencesStyleSheet(),
                 " ::"_s, UserAgentParts::cue(), "{font-size:"_s, m_fontSize, m_fontSizeIsImportant ? "px !important}"_s : "px}"_s));
             m_displayTree->appendChild(style);
@@ -572,16 +585,6 @@ void TextTrackCue::rebuildDisplayTree()
 
     m_displayTreeNeedsUpdate = false;
 }
-
-template<typename Visitor>
-void TextTrackCue::visitAdditionalChildrenInGCThread(Visitor& visitor)
-{
-    Locker locker { m_trackLockForGC };
-    if (m_track)
-        SUPPRESS_UNCHECKED_ARG addWebCoreOpaqueRoot(visitor, *m_track);
-}
-
-DEFINE_VISIT_ADDITIONAL_CHILDREN_IN_GC_THREAD(TextTrackCue);
 
 } // namespace WebCore
 

@@ -255,7 +255,7 @@ static void setUpFullyClippedStack(BitStack& stack, Node& node, TextIteratorBeha
     // Put the nodes in a vector so we can iterate in reverse order.
     // FIXME: This (and TextIterator in general) should use ComposedTreeIterator.
     Vector<Ref<Node>, 100> ancestry;
-    for (RefPtr parent = node.parentOrShadowHostNode(); parent; parent = parent->parentOrShadowHostNode())
+    for (auto* parent = node.parentOrShadowHostNode(); parent; parent = parent->parentOrShadowHostNode())
         ancestry.append(*parent);
 
     // Call pushFullyClippedState on each node starting with the earliest ancestor.
@@ -267,7 +267,7 @@ static void setUpFullyClippedStack(BitStack& stack, Node& node, TextIteratorBeha
 
 static bool isClippedByFrameAncestor(const Document& document, TextIteratorBehaviors behaviors)
 {
-    if (RefPtr owner = document.ownerElement())
+    if (auto* owner = document.ownerElement())
         return isFrameOwnerFullyClipped(*owner, behaviors);
 
     // With site isolation, the owner of a root frame is in another process.
@@ -279,7 +279,7 @@ bool isFrameOwnerFullyClipped(HTMLFrameOwnerElement& owner, TextIteratorBehavior
 {
     BitStack ownerClipStack;
     setUpFullyClippedStack(ownerClipStack, owner, behaviors);
-    return ownerClipStack.top() || isClippedByFrameAncestor(protect(owner.document()), behaviors);
+    return ownerClipStack.top() || isClippedByFrameAncestor(owner.document(), behaviors);
 }
 
 // FIXME: editingIgnoresContent and isRendererReplacedElement try to do the same job.
@@ -379,7 +379,7 @@ TextIterator::TextIterator(const SimpleRange& range, TextIteratorBehaviors behav
 {
     ASSERT(!m_behaviors.contains(TextIteratorBehavior::EmitsObjectReplacementCharacters) || !m_behaviors.contains(TextIteratorBehavior::EmitsObjectReplacementCharactersForImages));
 
-    protect(range.start.document())->updateLayoutIgnorePendingStylesheets();
+    range.start.document().updateLayoutIgnorePendingStylesheets();
 
     m_startOffset = range.start.offset;
     m_endOffset = range.end.offset;
@@ -393,8 +393,8 @@ TextIterator::TextIterator(const SimpleRange& range, TextIteratorBehaviors behav
 
 void TextIterator::init()
 {
-    RefPtr currentNode = m_currentNode;
-    if (m_behaviors.contains(TextIteratorBehavior::ClipsToFrameAncestors) && isClippedByFrameAncestor(protect(currentNode->document()), m_behaviors))
+    GCKeepAlivePtr currentNode = m_currentNode.get();
+    if (m_behaviors.contains(TextIteratorBehavior::ClipsToFrameAncestors) && isClippedByFrameAncestor(currentNode->document(), m_behaviors))
         return;
 
     setUpFullyClippedStack(m_fullyClippedStack, *currentNode, m_behaviors);
@@ -583,7 +583,7 @@ void TextIterator::advance()
 
         // set the new current node
         m_currentNode = WTF::move(next);
-        if (RefPtr currentNode = m_currentNode)
+        if (auto* currentNode = m_currentNode.get())
             pushFullyClippedState(m_fullyClippedStack, *currentNode, m_behaviors);
         m_handledNode = false;
         m_handledChildren = false;
@@ -837,7 +837,7 @@ bool TextIterator::handleReplacedElement()
     }
 
     if (CheckedPtr renderTextControl = dynamicDowncast<RenderTextControl>(*renderer); renderTextControl && m_behaviors.contains(TextIteratorBehavior::EntersTextControls)) {
-        if (auto innerTextElement = protect(renderTextControl->textFormControlElement())->innerTextElement()) {
+        if (auto innerTextElement = renderTextControl->textFormControlElement().innerTextElement()) {
             m_currentNode = innerTextElement->containingShadowRoot();
             pushFullyClippedState(m_fullyClippedStack, *protect(m_currentNode), m_behaviors);
             m_offset = 0;
@@ -845,7 +845,7 @@ bool TextIterator::handleReplacedElement()
         }
     }
 
-    RefPtr currentElement = dynamicDowncast<HTMLElement>(m_currentNode.get());
+    GCKeepAlivePtr currentElement = dynamicDowncast<HTMLElement>(m_currentNode.get());
     if (m_behaviors.contains(TextIteratorBehavior::EntersImageOverlays) && currentElement && ImageOverlay::hasOverlay(*currentElement)) {
         if (RefPtr shadowRoot = m_currentNode->shadowRoot()) {
             m_currentNode = WTF::move(shadowRoot);
@@ -912,7 +912,7 @@ bool TextIterator::handleReplacedElement()
     }
 
     if (m_behaviors.contains(TextIteratorBehavior::EmitsNewlinesPerInnerTextSpec)) {
-        if (RefPtr selectElement = dynamicDowncast<HTMLSelectElement>(m_currentNode)) {
+        if (GCKeepAlivePtr selectElement = dynamicDowncast<HTMLSelectElement>(m_currentNode)) {
             m_handledChildren = true;
             if (String selectText = selectElement->collectOptionInnerText(HTMLSelectElement::EmitNewlineForEmptyItems::Yes); !selectText.isEmpty()) {
                 m_hasEmitted = true;
@@ -1058,7 +1058,7 @@ static bool shouldEmitExtraNewlineForNode(Node& node, bool emitsNewlinesPerInner
 
     // For non-innerText uses (accessibility, selection, etc.), use the original
     // margin-based heuristic for both <p> and heading elements.
-    RefPtr element = dynamicDowncast<HTMLElement>(node);
+    GCKeepAlivePtr element = dynamicDowncast<HTMLElement>(node);
     if (!element || !isAnyOf<HTMLHeadingElement, HTMLParagraphElement>(*element))
         return false;
 
@@ -1117,7 +1117,7 @@ bool TextIterator::shouldRepresentNodeOffsetZero()
     
     // If we are outside the start container's subtree, assume we need to emit.
     // FIXME: m_startContainer could be an inline block
-    Ref currentNode = *m_currentNode;
+    GCKeepAliveRef currentNode = *m_currentNode;
     if (!currentNode->isDescendantOf(m_startContainer.get()))
         return true;
 
@@ -1421,7 +1421,7 @@ void TextIterator::showTreeForThis() const
 
 SimplifiedBackwardsTextIterator::SimplifiedBackwardsTextIterator(const SimpleRange& range)
 {
-    protect(range.start.document())->updateLayoutIgnorePendingStylesheets();
+    range.start.document().updateLayoutIgnorePendingStylesheets();
 
     RefPtr startNode = range.start.container.ptr();
     RefPtr endNode = range.end.container.ptr();
@@ -1617,7 +1617,7 @@ bool SimplifiedBackwardsTextIterator::handleReplacedElement()
 
 bool SimplifiedBackwardsTextIterator::handleNonTextNode()
 {
-    RefPtr currentNode = m_node;
+    GCKeepAlivePtr currentNode = m_node.get();
     if (shouldEmitTabBeforeNode(*currentNode)) {
         unsigned index = currentNode->computeNodeIndex();
         emitCharacter('\t', protect(currentNode->parentNode()), index + 1, index + 1);
@@ -2161,7 +2161,7 @@ static inline bool isInsideReplacedElement(TextIterator& iterator, TextIteratorB
 {
     ASSERT(!iterator.atEnd());
     ASSERT(iterator.text().length() == 1);
-    RefPtr node = iterator.node();
+    GCKeepAlivePtr node = iterator.node();
     return node && isRendererReplacedElement(protect(node->renderer()), behaviors);
 }
 
@@ -2247,7 +2247,7 @@ String plainText(const SimpleRange& range, TextIteratorBehaviors defaultBehavior
     // The initial buffer size can be critical for performance: https://bugs.webkit.org/show_bug.cgi?id=81192
     constexpr unsigned initialCapacity = 1 << 15;
 
-    Ref document = range.start.document();
+    GCKeepAliveRef document = range.start.document();
 
     TextIteratorBehaviors behaviors = defaultBehavior;
     if (!isDisplayString)
@@ -2295,7 +2295,7 @@ static void forEachMatch(const SimpleRange& range, const String& target, FindOpt
 {
     SearchBuffer buffer(target, options);
     if (buffer.needsMoreContext()) {
-        auto beforeStartRange = SimpleRange { makeBoundaryPointBeforeNodeContents(protect(range.start.document())), range.start };
+        auto beforeStartRange = SimpleRange { makeBoundaryPointBeforeNodeContents(range.start.document()), range.start };
         for (SimplifiedBackwardsTextIterator backwardsIterator(beforeStartRange); !backwardsIterator.atEnd(); backwardsIterator.advance()) {
             buffer.prependContext(backwardsIterator.text());
             if (!buffer.needsMoreContext())

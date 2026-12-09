@@ -76,7 +76,7 @@ void WebPageTesting::isLayerTreeFrozen(CompletionHandler<void(bool)>&& completio
 
 void WebPageTesting::numberOfLiveDocuments(CompletionHandler<void(uint64_t)>&& completionHandler)
 {
-    completionHandler(WebCore::Document::allDocuments().size());
+    completionHandler(WebCore::Document::allDocuments().computeSize());
 }
 
 void WebPageTesting::preferredRenderingUpdateIntervalInMilliseconds(CompletionHandler<void(double)>&& completionHandler)

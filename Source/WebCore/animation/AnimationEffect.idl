@@ -25,6 +25,7 @@
 
 [
     Exposed=Window,
+    GCAllocated,
 ] interface AnimationEffect {
     [ImplementedAs=getBindingsTiming] EffectTiming getTiming();
     [ImplementedAs=getBindingsComputedTiming] ComputedEffectTiming getComputedTiming();

@@ -3250,7 +3250,7 @@ void RenderLayer::resize(const PlatformMouseEvent& evt, const LayoutSize& oldOff
         return;
 
     // FIXME: This should be possible on all elements but is not right now.
-    RefPtr styledElement = dynamicDowncast<StyledElement>(renderer().element());
+    GCKeepAlivePtr styledElement = dynamicDowncast<StyledElement>(renderer().element());
     if (!styledElement)
         return;
 
@@ -3258,7 +3258,7 @@ void RenderLayer::resize(const PlatformMouseEvent& evt, const LayoutSize& oldOff
     // If they do it would still be better to deal with them explicitly.
     CheckedPtr renderer = downcast<RenderBox>(styledElement->renderer());
 
-    Ref document = styledElement->document();
+    GCKeepAliveRef document = styledElement->document();
     if (!document->frame()->eventHandler().mousePressed())
         return;
 
@@ -4857,7 +4857,7 @@ bool RenderLayer::hitTest(const HitTestRequest& request, const HitTestLocation& 
     }
 
     // Now determine if the result is inside an anchor - if the urlElement isn't already set.
-    RefPtr node = result.innerNode();
+    GCKeepAlivePtr node = result.innerNode();
     if (node && !result.URLElement())
         result.setURLElement(protect(node->enclosingLinkEventParentOrSelf()).get());
 

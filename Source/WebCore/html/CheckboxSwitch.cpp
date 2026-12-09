@@ -75,7 +75,7 @@ bool CheckboxSwitch::isSwitch() const
 void CheckboxSwitch::handleMouseDownEvent(MouseEvent& event)
 {
     ASSERT(element());
-    Ref element = *this->element();
+    GCKeepAliveRef element = *this->element();
     if (element->isDisabledFormControl() || !element->renderer())
         return;
     startSwitchPointerTracking(LayoutPoint(event.absoluteLocation()));
@@ -112,7 +112,7 @@ void CheckboxSwitch::handleMouseUpEvent(MouseEvent& event)
         return;
 
     ASSERT(element());
-    Ref element = *this->element();
+    GCKeepAliveRef element = *this->element();
     bool releasedOutside = !m_hasSwitchVisuallyOnChanged && !switchContainsAbsoluteLocation(element, LayoutPoint(event.absoluteLocation()));
     if (!hasSwitchThumbReturned() && !releasedOutside)
         return;
@@ -319,7 +319,7 @@ void CheckboxSwitch::performSwitchAnimation(SwitchAnimationType type)
 {
     ASSERT(isSwitch());
     ASSERT(element());
-    Ref element = *this->element();
+    GCKeepAliveRef element = *this->element();
     if (!element->renderer() || !element->renderer()->style().hasUsedAppearance())
         return;
 
@@ -410,7 +410,7 @@ bool CheckboxSwitch::isSwitchHeld() const
 
 void CheckboxSwitch::updateIsSwitchVisuallyOnFromAbsoluteLocation(LayoutPoint absoluteLocation)
 {
-    Ref element = *this->element();
+    GCKeepAliveRef element = *this->element();
     CheckedPtr renderer = element->renderBox();
     if (!renderer)
         return;
@@ -445,7 +445,7 @@ void CheckboxSwitch::switchAnimationTimerFired()
     if (!isSwitch())
         return;
 
-    Ref element = *this->element();
+    GCKeepAliveRef element = *this->element();
     if (!element->renderer())
         return;
 

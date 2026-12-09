@@ -46,6 +46,7 @@
 #include "FrameCSSAgent.h"
 #include "FrameDestructionObserverInlines.h"
 #include "FrameInlines.h"
+#include "GCFinalization.h"
 #include "HTMLFrameOwnerElement.h"
 #include "HTMLMediaElement.h"
 #include "HTMLNames.h"
@@ -157,7 +158,7 @@ NODELETE static bool framePseudoElementType(PseudoElementType pseudoElementType,
 
 static String frameComputeContentSecurityPolicySHA256Hash(const Element& element)
 {
-    Ref document = element.document();
+    GCKeepAliveRef document = element.document();
     PAL::TextEncoding documentEncoding = document->textEncoding();
     const PAL::TextEncoding& encodingToUse = documentEncoding.isValid() ? documentEncoding : PAL::UTF8Encoding();
     auto content = encodingToUse.encode(TextNodeTraversal::contentsAsString(element), PAL::UnencodableHandling::Entities);
@@ -197,13 +198,13 @@ void FrameDOMAgent::didCreateFrontendAndBackend()
     m_document = protect(m_inspectedFrame)->document();
 
 #if ENABLE(VIDEO)
-    if (RefPtr document = m_document)
+    if (auto* document = m_document.get())
         addEventListenersToNode(*document);
 
     for (auto& weakMediaElement : HTMLMediaElement::allMediaElements()) {
-        Ref mediaElement = weakMediaElement;
-        if (mediaElement->document().frame() == m_inspectedFrame.ptr())
-            addEventListenersToNode(mediaElement.get());
+        auto& mediaElement = weakMediaElement;
+        if (mediaElement.document().frame() == m_inspectedFrame.ptr())
+            addEventListenersToNode(mediaElement);
     }
 #endif // ENABLE(VIDEO)
 
@@ -216,7 +217,7 @@ void FrameDOMAgent::didCreateFrontendAndBackend()
 
 void FrameDOMAgent::relayoutDocument()
 {
-    RefPtr document = m_document;
+    auto* document = m_document.get();
     if (!document)
         return;
 
@@ -262,6 +263,13 @@ Inspector::Protocol::DOM::NodeId FrameDOMAgent::bind(Node& node)
     return m_nodeToId.ensure(node, [&] {
         auto id = m_lastNodeId++;
         m_idToNode.set(id, node);
+        // As in InspectorDOMAgent::bind() (phase3-spec §10.3).
+        if (!frameContainsOnlyASCIIWhitespace(&node)) {
+            runAfterDeath(node, [weakThis = WeakPtr { *this }, id] {
+                if (CheckedPtr agent = weakThis.get())
+                    agent->boundNodeDied(id);
+            });
+        }
         return id;
     }).iterator->value;
 }
@@ -276,21 +284,21 @@ void FrameDOMAgent::unbind(Node& node)
 
     if (auto* frameOwner = dynamicDowncast<HTMLFrameOwnerElement>(node)) {
         // FIXME: <https://webkit.org/b/298980> Skip if child frame has its own FrameDOMAgent.
-        if (RefPtr contentDocument = frameOwner->contentDocument())
+        if (auto* contentDocument = frameOwner->contentDocument())
             unbind(*contentDocument);
     }
 
-    if (RefPtr element = dynamicDowncast<Element>(node)) {
-        if (RefPtr root = element->shadowRoot())
+    if (auto* element = dynamicDowncast<Element>(node)) {
+        if (auto* root = element->shadowRoot())
             unbind(*root);
-        if (RefPtr before = element->beforePseudoElement())
+        if (auto* before = element->beforePseudoElement())
             unbind(*before);
-        if (RefPtr after = element->afterPseudoElement())
+        if (auto* after = element->afterPseudoElement())
             unbind(*after);
     }
 
     if (m_childrenRequested.remove(id)) {
-        for (RefPtr child = InspectorDOMAgent::innerFirstChild(&node); child; child = InspectorDOMAgent::innerNextSibling(child.get()))
+        for (auto* child = InspectorDOMAgent::innerFirstChild(&node); child; child = InspectorDOMAgent::innerNextSibling(child))
             unbind(*child);
     }
 }
@@ -450,24 +458,24 @@ Ref<Inspector::Protocol::DOM::Node> FrameDOMAgent::buildObjectForNode(Node* node
             value->setLayoutFlags(layoutFlags.releaseNonNull());
     }
 
-    if (RefPtr element = dynamicDowncast<Element>(*node)) {
+    if (GCKeepAlivePtr element = dynamicDowncast<Element>(*node)) {
         value->setAttributes(buildArrayForElementAttributes(element.get()));
 
         // FIXME: <https://webkit.org/b/298980> Skip if child frame has its own FrameDOMAgent.
-        if (RefPtr frameOwner = dynamicDowncast<HTMLFrameOwnerElement>(*element)) {
+        if (auto* frameOwner = dynamicDowncast<HTMLFrameOwnerElement>(*element)) {
             if (RefPtr contentFrame = frameOwner->contentFrame())
                 value->setContentFrameId(IdentifierRegistry::protocolFrameId(*contentFrame));
-            if (RefPtr document = frameOwner->contentDocument())
+            if (GCKeepAlivePtr document = frameOwner->contentDocument())
                 value->setContentDocument(buildObjectForNode(document.get(), 0));
         }
 
-        if (RefPtr root = element->shadowRoot()) {
+        if (GCKeepAlivePtr root = element->shadowRoot()) {
             auto shadowRoots = JSON::ArrayOf<Inspector::Protocol::DOM::Node>::create();
             shadowRoots->addItem(buildObjectForNode(root.get(), 0));
             value->setShadowRoots(WTF::move(shadowRoots));
         }
 
-        if (RefPtr templateElement = dynamicDowncast<HTMLTemplateElement>(*element))
+        if (auto* templateElement = dynamicDowncast<HTMLTemplateElement>(*element))
             value->setTemplateContent(buildObjectForNode(protect(templateElement->content()).ptr(), 0));
 
         if (is<HTMLStyleElement>(element) || (is<HTMLScriptElement>(element) && !element->hasAttributeWithoutSynchronization(HTMLNames::srcAttr)))
@@ -485,19 +493,19 @@ Ref<Inspector::Protocol::DOM::Node> FrameDOMAgent::buildObjectForNode(Node* node
             if (auto pseudoElements = buildArrayForPseudoElements(*element))
                 value->setPseudoElements(pseudoElements.releaseNonNull());
         }
-    } else if (RefPtr document = dynamicDowncast<Document>(*node)) {
+    } else if (GCKeepAlivePtr document = dynamicDowncast<Document>(*node)) {
         value->setDocumentURL(InspectorDOMAgent::documentURLString(document.get()));
         value->setBaseURL(InspectorDOMAgent::documentBaseURLString(document.get()));
         value->setXmlVersion(document->xmlVersion());
         if (RefPtr frame = document->frame())
             value->setFrameId(IdentifierRegistry::protocolFrameId(*frame));
-    } else if (RefPtr doctype = dynamicDowncast<DocumentType>(*node)) {
+    } else if (GCKeepAlivePtr doctype = dynamicDowncast<DocumentType>(*node)) {
         value->setPublicId(doctype->publicId());
         value->setSystemId(doctype->systemId());
-    } else if (RefPtr attribute = dynamicDowncast<Attr>(*node)) {
+    } else if (GCKeepAlivePtr attribute = dynamicDowncast<Attr>(*node)) {
         value->setName(attribute->name());
         value->setValue(attribute->value());
-    } else if (RefPtr shadowRoot = dynamicDowncast<ShadowRoot>(*node))
+    } else if (GCKeepAlivePtr shadowRoot = dynamicDowncast<ShadowRoot>(*node))
         value->setShadowRootType(frameShadowRootType(shadowRoot->mode()));
 
     return value;
@@ -519,7 +527,7 @@ Ref<JSON::ArrayOf<Inspector::Protocol::DOM::Node>> FrameDOMAgent::buildArrayForC
 {
     auto children = JSON::ArrayOf<Inspector::Protocol::DOM::Node>::create();
     if (!depth) {
-        RefPtr firstChild = container->firstChild();
+        GCKeepAlivePtr firstChild = container->firstChild();
         if (firstChild && firstChild->nodeType() == NodeType::Text && !firstChild->nextSibling()) {
             children->addItem(buildObjectForNode(firstChild.get(), 0));
             m_childrenRequested.add(bind(*container));
@@ -527,21 +535,21 @@ Ref<JSON::ArrayOf<Inspector::Protocol::DOM::Node>> FrameDOMAgent::buildArrayForC
         return children;
     }
 
-    RefPtr child = InspectorDOMAgent::innerFirstChild(container);
+    auto* child = InspectorDOMAgent::innerFirstChild(container);
     depth--;
     m_childrenRequested.add(bind(*container));
 
     while (child) {
-        children->addItem(buildObjectForNode(child.get(), depth));
-        child = InspectorDOMAgent::innerNextSibling(child.get());
+        children->addItem(buildObjectForNode(child, depth));
+        child = InspectorDOMAgent::innerNextSibling(child);
     }
     return children;
 }
 
 RefPtr<JSON::ArrayOf<Inspector::Protocol::DOM::Node>> FrameDOMAgent::buildArrayForPseudoElements(const Element& element)
 {
-    RefPtr beforeElement = element.beforePseudoElement();
-    RefPtr afterElement = element.afterPseudoElement();
+    GCKeepAlivePtr beforeElement = element.beforePseudoElement();
+    GCKeepAlivePtr afterElement = element.afterPseudoElement();
     if (!beforeElement && !afterElement)
         return nullptr;
 
@@ -555,7 +563,7 @@ RefPtr<JSON::ArrayOf<Inspector::Protocol::DOM::Node>> FrameDOMAgent::buildArrayF
 
 void FrameDOMAgent::pushChildNodesToFrontend(Inspector::Protocol::DOM::NodeId nodeId, int depth)
 {
-    RefPtr node = nodeForId(nodeId);
+    GCKeepAlivePtr node = nodeForId(nodeId);
     if (!node || (node->nodeType() != NodeType::Element && node->nodeType() != NodeType::Document && node->nodeType() != NodeType::DocumentFragment))
         return;
 
@@ -599,11 +607,11 @@ Inspector::Protocol::DOM::NodeId FrameDOMAgent::pushNodePathToFrontend(Inspector
     if (auto result = boundNodeId(nodeToPush))
         return result;
 
-    RefPtr node = nodeToPush;
+    GCKeepAlivePtr node = nodeToPush;
     Vector<Node*> path;
 
     while (true) {
-        RefPtr parent = InspectorDOMAgent::innerParentNode(node.get());
+        auto* parent = InspectorDOMAgent::innerParentNode(node.get());
         if (!parent) {
             auto children = JSON::ArrayOf<Inspector::Protocol::DOM::Node>::create();
             children->addItem(buildObjectForNode(node.get(), 0));
@@ -611,14 +619,14 @@ Inspector::Protocol::DOM::NodeId FrameDOMAgent::pushNodePathToFrontend(Inspector
             break;
         }
 
-        path.append(parent.get());
-        if (boundNodeId(parent.get()))
+        path.append(parent);
+        if (boundNodeId(parent))
             break;
         node = parent;
     }
 
     for (int i = path.size() - 1; i >= 0; --i) {
-        RefPtr pathNode = path.at(i);
+        GCKeepAlivePtr pathNode = path.at(i);
         auto nodeId = boundNodeId(pathNode.get());
         ASSERT(nodeId);
         pushChildNodesToFrontend(nodeId);
@@ -768,7 +776,7 @@ Inspector::CommandResult<std::optional<int>> FrameDOMAgent::requestAssignedSlot(
     if (!node)
         return makeUnexpected(errorString);
 
-    RefPtr slotElement = node->assignedSlot();
+    GCKeepAlivePtr slotElement = node->assignedSlot();
     if (!slotElement)
         return { std::optional<int>() };
 
@@ -787,14 +795,14 @@ Inspector::CommandResult<Ref<JSON::ArrayOf<int>>> FrameDOMAgent::requestAssigned
     if (!node)
         return makeUnexpected(errorString);
 
-    RefPtr slotElement = dynamicDowncast<HTMLSlotElement>(node);
+    GCKeepAlivePtr slotElement = dynamicDowncast<HTMLSlotElement>(node);
     if (!slotElement)
         return makeUnexpected("Node for given nodeId is not a slot element"_s);
 
     auto assignedNodeIds = JSON::ArrayOf<int>::create();
     if (const auto* weakAssignedNodes = slotElement->assignedNodes()) {
         for (const auto& weakAssignedNode : *weakAssignedNodes) {
-            if (RefPtr assignedNode = weakAssignedNode.get()) {
+            if (GCKeepAlivePtr assignedNode = weakAssignedNode.get()) {
                 auto assignedNodeId = pushNodePathToFrontend(errorString, assignedNode.get());
                 if (!assignedNodeId)
                     return makeUnexpected(errorString);
@@ -862,7 +870,7 @@ void FrameDOMAgent::didInsertDOMNode(Node& node)
 
     unbind(node);
 
-    RefPtr parent = node.parentNode();
+    GCKeepAlivePtr parent = node.parentNode();
     auto parentId = boundNodeId(parent.get());
     if (!parentId)
         return;
@@ -871,7 +879,7 @@ void FrameDOMAgent::didInsertDOMNode(Node& node)
         // No children are mapped yet -> only notify on changes of hasChildren.
         m_frontendDispatcher->childNodeCountUpdated(parentId, InspectorDOMAgent::innerChildNodeCount(parent.get()));
     } else {
-        RefPtr prevSibling = InspectorDOMAgent::innerPreviousSibling(&node);
+        GCKeepAlivePtr prevSibling = InspectorDOMAgent::innerPreviousSibling(&node);
         auto prevId = boundNodeId(prevSibling.get());
         auto value = buildObjectForNode(&node, 0);
         m_frontendDispatcher->childNodeInserted(parentId, prevId, WTF::move(value));
@@ -889,7 +897,7 @@ void FrameDOMAgent::frameOwnerContentFrameChanged(HTMLFrameOwnerElement& frameOw
     unbind(frameOwner);
 
     auto value = buildObjectForNode(&frameOwner, 0);
-    RefPtr previousSibling = InspectorDOMAgent::innerPreviousSibling(&frameOwner);
+    GCKeepAlivePtr previousSibling = InspectorDOMAgent::innerPreviousSibling(&frameOwner);
     auto prevId = boundNodeId(previousSibling.get());
     m_frontendDispatcher->childNodeInserted(parentId, prevId, WTF::move(value));
 }
@@ -899,7 +907,7 @@ void FrameDOMAgent::didRemoveDOMNode(Node& node)
     if (frameContainsOnlyASCIIWhitespace(&node))
         return;
 
-    RefPtr parent = node.parentNode();
+    GCKeepAlivePtr parent = node.parentNode();
     auto parentId = boundNodeId(parent.get());
     if (!parentId)
         return;
@@ -912,23 +920,17 @@ void FrameDOMAgent::didRemoveDOMNode(Node& node)
     unbind(node);
 }
 
-void FrameDOMAgent::willDestroyDOMNode(Node& node)
+void FrameDOMAgent::boundNodeDied(Inspector::Protocol::DOM::NodeId nodeId)
 {
-    if (frameContainsOnlyASCIIWhitespace(&node))
+    // As in InspectorDOMAgent::boundNodeDied().
+    auto iterator = m_idToNode.find(nodeId);
+    if (iterator == m_idToNode.end())
         return;
-
-    auto nodeId = m_nodeToId.take(node);
-    if (!nodeId)
-        return;
-
-    m_idToNode.remove(nodeId);
+    ASSERT(!iterator->value);
+    m_idToNode.remove(iterator);
     m_childrenRequested.remove(nodeId);
 
-    RefPtr parentNode = node.parentNode();
-    if (auto parentId = boundNodeId(parentNode.get()))
-        m_destroyedAttachedNodeIdentifiers.append({ parentId, nodeId });
-    else
-        m_destroyedDetachedNodeIdentifiers.append(nodeId);
+    m_destroyedDetachedNodeIdentifiers.append(nodeId);
 
     if (!m_destroyedNodesTimer.isActive())
         m_destroyedNodesTimer.startOneShot(0_s);
@@ -938,7 +940,7 @@ void FrameDOMAgent::destroyedNodesTimerFired()
 {
     for (auto& [parentId, nodeId] : std::exchange(m_destroyedAttachedNodeIdentifiers, { })) {
         if (!m_childrenRequested.contains(parentId)) {
-            RefPtr parent = nodeForId(parentId);
+            GCKeepAlivePtr parent = nodeForId(parentId);
             if (parent && InspectorDOMAgent::innerChildNodeCount(parent.get()) == 1)
                 m_frontendDispatcher->childNodeCountUpdated(parentId, 0);
         } else
@@ -1024,7 +1026,7 @@ void FrameDOMAgent::didChangeCustomElementState(Element& element)
 
 void FrameDOMAgent::pseudoElementCreated(PseudoElement& pseudoElement)
 {
-    RefPtr parent = pseudoElement.hostElement();
+    GCKeepAlivePtr parent = pseudoElement.hostElement();
     if (!parent)
         return;
 
@@ -1056,8 +1058,8 @@ void FrameDOMAgent::frameDocumentUpdated(LocalFrame& frame)
     if (&frame != m_inspectedFrame.ptr())
         return;
 
-    RefPtr document = frame.document();
-    setDocument(document.get());
+    auto* document = frame.document();
+    setDocument(document);
 }
 
 Inspector::CommandResult<std::optional<int>> FrameDOMAgent::querySelector(int nodeId, const String& selector)
@@ -1067,7 +1069,7 @@ Inspector::CommandResult<std::optional<int>> FrameDOMAgent::querySelector(int no
     RefPtr node = assertNode(errorString, nodeId);
     if (!node)
         return makeUnexpected(errorString);
-    RefPtr containerNode = dynamicDowncast<ContainerNode>(*node);
+    GCKeepAlivePtr containerNode = dynamicDowncast<ContainerNode>(*node);
     if (!containerNode)
         return makeUnexpected("Node for given nodeId is not a container node"_s);
 
@@ -1075,7 +1077,7 @@ Inspector::CommandResult<std::optional<int>> FrameDOMAgent::querySelector(int no
     if (queryResult.hasException())
         return makeUnexpected(InspectorDOMAgent::toErrorString(queryResult.releaseException()));
 
-    RefPtr queryResultNode = queryResult.releaseReturnValue();
+    GCKeepAlivePtr queryResultNode = queryResult.releaseReturnValue();
     if (!queryResultNode)
         return { };
 
@@ -1093,7 +1095,7 @@ Inspector::CommandResult<Ref<JSON::ArrayOf<int>>> FrameDOMAgent::querySelectorAl
     RefPtr node = assertNode(errorString, nodeId);
     if (!node)
         return makeUnexpected(errorString);
-    RefPtr containerNode = dynamicDowncast<ContainerNode>(*node);
+    GCKeepAlivePtr containerNode = dynamicDowncast<ContainerNode>(*node);
     if (!containerNode)
         return makeUnexpected("Node for given nodeId is not a container node"_s);
 
@@ -1105,7 +1107,7 @@ Inspector::CommandResult<Ref<JSON::ArrayOf<int>>> FrameDOMAgent::querySelectorAl
 
     auto nodeIds = JSON::ArrayOf<Inspector::Protocol::DOM::NodeId>::create();
     for (unsigned i = 0; i < nodes->length(); ++i) {
-        RefPtr node = nodes->item(i);
+        GCKeepAlivePtr node = nodes->item(i);
         nodeIds->addItem(pushNodePathToFrontend(node.get()));
     }
     return nodeIds;
@@ -1205,8 +1207,8 @@ RefPtr<Node> FrameDOMAgent::nodeForPath(const String& path)
         if (!childNumber)
             return nullptr;
 
-        RefPtr<Node> child;
-        if (RefPtr frameOwner = dynamicDowncast<HTMLFrameOwnerElement>(*node)) {
+        GCKeepAlivePtr<Node> child;
+        if (auto* frameOwner = dynamicDowncast<HTMLFrameOwnerElement>(*node)) {
             ASSERT(!*childNumber);
             child = frameOwner->contentDocument();
         } else {
@@ -1253,7 +1255,7 @@ Inspector::CommandResult<Ref<Inspector::Protocol::DOM::MediaStats>> FrameDOMAgen
     if (!element)
         return makeUnexpected(errorString);
 
-    RefPtr mediaElement = dynamicDowncast<HTMLMediaElement>(element);
+    auto* mediaElement = dynamicDowncast<HTMLMediaElement>(element);
     if (!mediaElement)
         return makeUnexpected("Node for given nodeId is not a media element"_s);
 
@@ -1275,8 +1277,8 @@ Inspector::CommandResult<Ref<JSON::ArrayOf<Inspector::Protocol::DOM::EventListen
     Vector<RefPtr<EventTarget>> ancestors;
     ancestors.append(node.get());
     if (includeAncestors.value_or(true)) {
-        for (RefPtr ancestor = node->parentOrShadowHostNode(); ancestor; ancestor = ancestor->parentOrShadowHostNode())
-            ancestors.append(ancestor.get());
+        for (auto* ancestor = node->parentOrShadowHostNode(); ancestor; ancestor = ancestor->parentOrShadowHostNode())
+            ancestors.append(ancestor);
         if (RefPtr window = node->document().window())
             ancestors.append(window.get());
     }
@@ -1374,7 +1376,7 @@ Inspector::CommandResult<void> FrameDOMAgent::setBreakpointForEventListener(int 
     // Events of nested frames only reach their own frame's agents.
     Ref eventTarget = *it->value.eventTarget;
     RefPtr<LocalFrame> frame;
-    if (RefPtr node = dynamicDowncast<Node>(eventTarget))
+    if (GCKeepAlivePtr node = dynamicDowncast<Node>(eventTarget))
         frame = node->document().frame();
     else if (RefPtr window = dynamicDowncast<LocalDOMWindow>(eventTarget))
         frame = window->frame();
@@ -1475,7 +1477,7 @@ Ref<Inspector::Protocol::DOM::EventListener> FrameDOMAgent::buildObjectForEventL
         RefPtr<Document> document;
         if (RefPtr scriptExecutionContext = eventTarget.scriptExecutionContext())
             document = dynamicDowncast<Document>(*scriptExecutionContext);
-        else if (RefPtr node = dynamicDowncast<Node>(eventTarget))
+        else if (auto* node = dynamicDowncast<Node>(eventTarget))
             document = node->document();
 
         JSC::JSObject* handlerObject = nullptr;
@@ -1534,7 +1536,7 @@ Ref<Inspector::Protocol::DOM::EventListener> FrameDOMAgent::buildObjectForEventL
         .setUseCapture(registeredEventListener->useCapture())
         .setIsAttribute(eventListener->isAttribute())
         .release();
-    if (RefPtr node = dynamicDowncast<Node>(eventTarget))
+    if (GCKeepAlivePtr node = dynamicDowncast<Node>(eventTarget))
         value->setNodeId(pushNodePathToFrontend(node.get()));
     else if (is<LocalDOMWindow>(eventTarget))
         value->setOnWindow(true);
@@ -1581,16 +1583,16 @@ Inspector::CommandResult<void> FrameDOMAgent::setAttributesAsText(int nodeId, co
     if (!element)
         return makeUnexpected(errorString);
 
-    Ref parsedElement = createHTMLElement(protect(element->document()), HTMLNames::spanTag);
+    Ref parsedElement = createHTMLElement(element->document(), HTMLNames::spanTag);
     auto result = parsedElement.get().setInnerHTML(makeString("<span "_s, text, "></span>"_s));
     if (result.hasException())
         return makeUnexpected(InspectorDOMAgent::toErrorString(result.releaseException()));
 
-    RefPtr child = parsedElement->firstChild();
+    GCKeepAlivePtr child = parsedElement->firstChild();
     if (!child)
         return makeUnexpected("Could not parse given text"_s);
 
-    RefPtr childElement = dynamicDowncast<Element>(*child);
+    GCKeepAlivePtr childElement = dynamicDowncast<Element>(*child);
     if (!childElement)
         return makeUnexpected("Could not parse given text"_s);
 
@@ -1638,7 +1640,7 @@ Inspector::CommandResult<void> FrameDOMAgent::removeNode(int nodeId)
     if (!node)
         return makeUnexpected(errorString);
 
-    RefPtr parentNode = node->parentNode();
+    GCKeepAlivePtr parentNode = node->parentNode();
     if (!parentNode)
         return makeUnexpected("Cannot remove detached node"_s);
 
@@ -1656,21 +1658,21 @@ Inspector::CommandResult<int> FrameDOMAgent::setNodeName(int nodeId, const Strin
     if (!oldNode)
         return makeUnexpected(errorString);
 
-    auto createElementResult = protect(oldNode->document())->createElementForBindings(AtomString { tagName });
+    auto createElementResult = oldNode->document().createElementForBindings(AtomString { tagName });
     if (createElementResult.hasException())
         return makeUnexpected(InspectorDOMAgent::toErrorString(createElementResult.releaseException()));
 
-    auto newElement = createElementResult.releaseReturnValue();
+    Ref newElement = createElementResult.releaseReturnValue();
 
     newElement->cloneAttributesFromElement(*oldNode);
 
-    RefPtr<Node> child;
+    GCKeepAlivePtr<Node> child;
     while ((child = oldNode->firstChild())) {
         if (!m_domEditor->insertBefore(newElement, *child, 0, errorString))
             return makeUnexpected(errorString);
     }
 
-    RefPtr<ContainerNode> parent = oldNode->parentNode();
+    GCKeepAlivePtr<ContainerNode> parent = oldNode->parentNode();
     if (!m_domEditor->insertBefore(*parent, newElement.copyRef(), protect(oldNode->nextSibling()).get(), errorString))
         return makeUnexpected(errorString);
     if (!m_domEditor->removeChild(*parent, *oldNode, errorString))
@@ -1690,7 +1692,7 @@ Inspector::CommandResult<void> FrameDOMAgent::setOuterHTML(int nodeId, const Str
     if (!nodeId) {
         if (!m_document)
             return makeUnexpected("Internal error: missing document"_s);
-        DOMPatchSupport { *m_domEditor, protect(*m_document) }.patchDocument(outerHTML);
+        DOMPatchSupport { *m_domEditor, *m_document }.patchDocument(outerHTML);
         return { };
     }
 
@@ -1698,7 +1700,7 @@ Inspector::CommandResult<void> FrameDOMAgent::setOuterHTML(int nodeId, const Str
     if (!node)
         return makeUnexpected(errorString);
 
-    Ref document = node->document();
+    GCKeepAliveRef document = node->document();
     if (!document->isHTMLDocument() && !document->isXMLDocument())
         return makeUnexpected("Document of node for given nodeId is not HTML/XML"_s);
 
@@ -1725,7 +1727,7 @@ Inspector::CommandResult<void> FrameDOMAgent::insertAdjacentHTML(int nodeId, con
     if (!node)
         return makeUnexpected(errorString);
 
-    RefPtr element = dynamicDowncast<Element>(*node);
+    GCKeepAlivePtr element = dynamicDowncast<Element>(*node);
     if (!element)
         return makeUnexpected("Node for given nodeId is not an element"_s);
 
@@ -1743,7 +1745,7 @@ Inspector::CommandResult<void> FrameDOMAgent::setNodeValue(int nodeId, const Str
     if (!node)
         return makeUnexpected(errorString);
 
-    RefPtr text = dynamicDowncast<Text>(*node);
+    GCKeepAlivePtr text = dynamicDowncast<Text>(*node);
     if (!text)
         return makeUnexpected("Node for given nodeId is not text"_s);
 
@@ -2138,7 +2140,7 @@ bool FrameDOMAgent::ownsElementSelection() const
 
 void FrameDOMAgent::highlightMousedOverNode()
 {
-    RefPtr node = m_mousedOverNode;
+    auto* node = m_mousedOverNode.get();
     if (node && node->isTextNode())
         node = node->parentNode();
     if (!node)
@@ -2150,7 +2152,7 @@ void FrameDOMAgent::highlightMousedOverNode()
     if (!ownsElementSelection())
         return;
 
-    protect(overlay())->highlightNode(node.get(), *m_inspectModeHighlightConfig, m_inspectModeGridOverlayConfig, m_inspectModeFlexOverlayConfig, m_inspectModeShowRulers);
+    protect(overlay())->highlightNode(node, *m_inspectModeHighlightConfig, m_inspectModeGridOverlayConfig, m_inspectModeFlexOverlayConfig, m_inspectModeShowRulers);
 }
 
 void FrameDOMAgent::mouseDidMoveOverElement(const HitTestResult& result, OptionSet<PlatformEventModifier>)
@@ -2193,7 +2195,7 @@ bool FrameDOMAgent::handleMousePress()
     if (!ownsElementSelection())
         return false;
 
-    if (RefPtr node = protect(overlay())->highlightedNode()) {
+    if (auto* node = protect(overlay())->highlightedNode()) {
         inspect(*node);
         return true;
     }
@@ -2312,7 +2314,7 @@ void FrameDOMAgent::processAccessibilityChildren(AXCoreObject& axObject, JSON::A
         return;
 
     for (const auto& childObject : children) {
-        if (RefPtr childNode = childObject->node())
+        if (GCKeepAlivePtr childNode = childObject->node())
             childNodeIds.addItem(pushNodePathToFrontend(childNode.get()));
         else
             processAccessibilityChildren(childObject.get(), childNodeIds);
@@ -2323,7 +2325,7 @@ Ref<Inspector::Protocol::DOM::AccessibilityProperties> FrameDOMAgent::buildObjec
 {
     AXObjectCache::enableAccessibility();
 
-    RefPtr<Node> activeDescendantNode;
+    GCKeepAlivePtr<Node> activeDescendantNode;
     bool busy = false;
     auto checked = Inspector::Protocol::DOM::AccessibilityProperties::Checked::False;
     auto switchState = Inspector::Protocol::DOM::AccessibilityProperties::SwitchState::Off;
@@ -2343,9 +2345,9 @@ Ref<Inspector::Protocol::DOM::AccessibilityProperties> FrameDOMAgent::buildObjec
     bool liveRegionAtomic = false;
     RefPtr<JSON::ArrayOf<String>> liveRegionRelevant;
     auto liveRegionStatus = Inspector::Protocol::DOM::AccessibilityProperties::LiveRegionStatus::Off;
-    RefPtr<Node> mouseEventNode;
+    GCKeepAlivePtr<Node> mouseEventNode;
     RefPtr<JSON::ArrayOf<Inspector::Protocol::DOM::NodeId>> ownedNodeIds;
-    RefPtr<Node> parentNode;
+    GCKeepAlivePtr<Node> parentNode;
     bool pressed = false;
     bool readonly = false;
     bool required = false;
@@ -2364,7 +2366,7 @@ Ref<Inspector::Protocol::DOM::AccessibilityProperties> FrameDOMAgent::buildObjec
     unsigned hierarchicalLevel = 0;
     unsigned level = 0;
 
-    if (CheckedPtr axObjectCache = protect(node.document())->axObjectCache()) {
+    if (CheckedPtr axObjectCache = node.document().axObjectCache()) {
         if (RefPtr axObject = axObjectCache->getOrCreate(node)) {
 
             if (RefPtr activeDescendant = axObject->activeDescendant())
@@ -2540,7 +2542,7 @@ Ref<Inspector::Protocol::DOM::AccessibilityProperties> FrameDOMAgent::buildObjec
             if (selectedChildren.size()) {
                 selectedChildNodeIds = JSON::ArrayOf<Inspector::Protocol::DOM::NodeId>::create();
                 for (auto& selectedChildObject : selectedChildren) {
-                    if (RefPtr selectedChildNode = selectedChildObject->node()) {
+                    if (GCKeepAlivePtr selectedChildNode = selectedChildObject->node()) {
                         if (auto selectedChildNodeId = pushNodePathToFrontend(selectedChildNode.get()))
                             selectedChildNodeIds->addItem(selectedChildNodeId);
                     }

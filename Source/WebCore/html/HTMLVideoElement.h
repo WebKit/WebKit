@@ -50,11 +50,12 @@ struct ImageBufferFormat;
 enum class RenderingMode : uint8_t;
 
 class HTMLVideoElement final : public HTMLMediaElement, public Supplementable<HTMLVideoElement> {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLVideoElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLVideoElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLVideoElement);
 public:
-    WEBCORE_EXPORT static Ref<HTMLVideoElement> create(Document&);
-    static Ref<HTMLVideoElement> create(const QualifiedName&, Document&, bool createdByParser);
+    // And the poster image loader's, besides HTMLMediaElement's (GCObject.h, INTERFACE-CHANGES P4-XC).
+    void gcClearWeakPointersOfOwnedObjects() const;
+    WEBCORE_EXPORT static HTMLVideoElement& create(Document&);
+    static HTMLVideoElement& create(const QualifiedName&, Document&, bool createdByParser);
     ~HTMLVideoElement();
 
     WEBCORE_EXPORT unsigned videoWidth() const;

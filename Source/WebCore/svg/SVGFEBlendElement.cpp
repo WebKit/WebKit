@@ -24,6 +24,7 @@
 #include "SVGFEBlendElement.h"
 
 #include "FEBlend.h"
+#include "JSSVGFEBlendElement.h"
 #include "NodeName.h"
 #include "SVGElementTypeHelpers.h"
 #include "SVGNames.h"
@@ -32,7 +33,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGFEBlendElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(SVGFEBlendElement);
 
 inline SVGFEBlendElement::SVGFEBlendElement(const QualifiedName& tagName, Document& document)
     : SVGFilterPrimitiveStandardAttributes(tagName, document, PropertyRegistry::singleton())
@@ -48,9 +49,9 @@ inline SVGFEBlendElement::SVGFEBlendElement(const QualifiedName& tagName, Docume
     }
 }
 
-Ref<SVGFEBlendElement> SVGFEBlendElement::create(const QualifiedName& tagName, Document& document)
+SVGFEBlendElement& SVGFEBlendElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new SVGFEBlendElement(tagName, document));
+    return *new SVGFEBlendElement(tagName, document);
 }
 
 void SVGFEBlendElement::attributeChanged(const QualifiedName& name, const AtomString& oldValue, const AtomString& newValue, AttributeModificationReason attributeModificationReason)

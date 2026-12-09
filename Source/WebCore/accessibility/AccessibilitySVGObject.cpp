@@ -80,7 +80,7 @@ Ref<AccessibilitySVGObject> AccessibilitySVGObject::create(AXID axID, Element& e
 
 AccessibilityObject* AccessibilitySVGObject::targetForUseElement() const
 {
-    RefPtr use = dynamicDowncast<SVGUseElement>(element());
+    GCKeepAlivePtr use = dynamicDowncast<SVGUseElement>(element());
     if (!use)
         return nullptr;
 
@@ -122,7 +122,7 @@ void AccessibilitySVGObject::alternativeText(Vector<AccessibilityText>& textOrde
 
 auto AccessibilitySVGObject::matchingTitleAndDescChildren() const -> MatchingLanguageChildren
 {
-    RefPtr element = this->element();
+    GCKeepAlivePtr element = this->element();
     if (!element)
         return { };
 
@@ -138,22 +138,22 @@ auto AccessibilitySVGObject::matchingTitleAndDescChildren() const -> MatchingLan
     RefPtr<Element> descFallback;
     bool hasDescWithLang = false;
 
-    for (Ref child : childrenOfType<SVGElement>(*element)) {
-        const auto& lang = child->attributeWithoutSynchronization(SVGNames::langAttr);
-        if (is<SVGTitleElement>(child.get())) {
+    for (auto& child : childrenOfType<SVGElement>(*element)) {
+        const auto& lang = child.attributeWithoutSynchronization(SVGNames::langAttr);
+        if (is<SVGTitleElement>(child)) {
             titleLangs.append(lang);
-            titleElements.append(const_cast<Element*>(static_cast<const Element*>(child.ptr())));
+            titleElements.append(const_cast<Element*>(static_cast<const Element*>(&child)));
             if (lang.isEmpty()) {
                 if (!titleFallback)
-                    titleFallback = child.ptr();
+                    titleFallback = &child;
             } else
                 hasTitleWithLang = true;
-        } else if (is<SVGDescElement>(child.get())) {
+        } else if (is<SVGDescElement>(child)) {
             descLangs.append(lang);
-            descElements.append(const_cast<Element*>(static_cast<const Element*>(child.ptr())));
+            descElements.append(const_cast<Element*>(static_cast<const Element*>(&child)));
             if (lang.isEmpty()) {
                 if (!descFallback)
-                    descFallback = child.ptr();
+                    descFallback = &child;
             } else
                 hasDescWithLang = true;
         }
@@ -194,7 +194,7 @@ String AccessibilitySVGObject::descriptionFromTitleChild(Element* titleChild) co
             return result;
     }
 
-    RefPtr element = this->element();
+    GCKeepAlivePtr element = this->element();
     if (is<SVGAElement>(element.get())) {
         const auto& xlinkTitle = element->attributeWithoutSynchronization(XLinkNames::titleAttr);
         if (!xlinkTitle.isEmpty())
@@ -223,7 +223,7 @@ String AccessibilitySVGObject::descriptionFromTitleChild(Element* titleChild) co
 String AccessibilitySVGObject::helpTextFromChildren(Element* titleChild, Element* descChild, const String& descriptionText) const
 {
     // Priority per SVG AAM: aria-describedby, desc child, use target, title child (if != description).
-    RefPtr element = this->element();
+    GCKeepAlivePtr element = this->element();
     if (!element)
         return { };
 
@@ -271,7 +271,7 @@ String AccessibilitySVGObject::helpText() const
 
 bool AccessibilitySVGObject::hasTitleOrDescriptionChild() const
 {
-    RefPtr element = this->element();
+    GCKeepAlivePtr element = this->element();
     if (!element)
         return false;
 
@@ -366,7 +366,7 @@ AccessibilityRole AccessibilitySVGObject::determineAccessibilityRole()
     if (m_ariaRole != AccessibilityRole::Unknown)
         return m_ariaRole;
 
-    RefPtr element = this->element();
+    GCKeepAlivePtr element = this->element();
     if (is<SVGGElement>(element)) {
         // https://w3c.github.io/svg-aam/#include_elements
         // g elements are generic (like a div) unless they have a name or is focusable.
@@ -419,7 +419,7 @@ bool AccessibilitySVGObject::isRootWithAccessibleContent() const
     if (!isAccessibilitySVGRoot())
         return false;
 
-    RefPtr rootElement = this->element();
+    GCKeepAlivePtr rootElement = this->element();
     if (!rootElement)
         return false;
 
@@ -441,13 +441,13 @@ bool AccessibilitySVGObject::isRootWithAccessibleContent() const
         return false;
     };
 
-    RefPtr svgRootElement = dynamicDowncast<SVGElement>(*rootElement);
+    auto* svgRootElement = dynamicDowncast<SVGElement>(*rootElement);
     if (svgRootElement && isAccessibleSVGElement(*svgRootElement))
         return true;
 
     // This SVG hierarchy is accessible if any of its descendants is accessible.
-    for (const Ref descendant : descendantsOfType<SVGElement>(*rootElement)) {
-        if (isAccessibleSVGElement(descendant.get()))
+    for (auto& descendant : descendantsOfType<SVGElement>(*rootElement)) {
+        if (isAccessibleSVGElement(descendant))
             return true;
     }
 

@@ -34,10 +34,9 @@ namespace WebCore {
 enum class RootType;
 
 class MathMLRootElement final : public MathMLRowElement {
-    WTF_MAKE_TZONE_ALLOCATED(MathMLRootElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(MathMLRootElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(MathMLRootElement);
 public:
-    NODELETE static Ref<MathMLRootElement> create(const QualifiedName& tagName, Document&);
+    NODELETE static MathMLRootElement& create(const QualifiedName& tagName, Document&);
     RootType rootType() const { return m_rootType; }
 
 private:

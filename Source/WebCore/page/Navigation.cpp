@@ -294,7 +294,7 @@ void Navigation::setActivation(HistoryItem* previousItem, std::optional<Navigati
     if (wasAboutBlank) // FIXME: For navigations on the initial about blank this should already be the type.
         type = NavigationNavigationType::Replace;
 
-    bool isSameOrigin = frame()->document() && previousItem && SecurityOrigin::create(previousItem->url())->isSameOriginAs(protect(protect(frame()->document())->securityOrigin()));
+    bool isSameOrigin = frame()->document() && previousItem && SecurityOrigin::create(previousItem->url())->isSameOriginAs(protect(keepAlive(frame()->document())->securityOrigin()));
     auto previousEntryIndex = previousItem ? getEntryIndexOfHistoryItem(m_entries, *previousItem) : std::nullopt;
 
     RefPtr<NavigationHistoryEntry> previousEntry = nullptr;
@@ -316,7 +316,7 @@ RefPtr<NavigationActivation> Navigation::createForPageswapEvent(HistoryItem* new
         return nullptr;
 
     // Skip cross-origin requests, or if any cross-origin redirects have been made.
-    bool isSameOrigin = SecurityOrigin::create(documentLoader->documentURL())->isSameOriginAs(protect(protect(window()->document())->securityOrigin()));
+    bool isSameOrigin = SecurityOrigin::create(documentLoader->documentURL())->isSameOriginAs(protect(keepAlive(window()->document())->securityOrigin()));
     if (!isSameOrigin || (!documentLoader->request().isSameSite() && !fromBackForwardCache))
         return nullptr;
 
@@ -463,7 +463,7 @@ Navigation::Result Navigation::reload(JSC::JSGlobalObject& globalObject, Navigat
         state = currentEntry()->associatedHistoryItem().navigationAPIStateObject();
 
     RefPtr window = this->window();
-    if (RefPtr document = window->document(); !document->isFullyActive() || frame()->loader().isDispatchingPageSwapEvent() || document->unloadCounter())
+    if (GCKeepAlivePtr document = window->document(); !document->isFullyActive() || frame()->loader().isDispatchingPageSwapEvent() || document->unloadCounter())
         return createErrorResult(WTF::move(committed), WTF::move(finished), ExceptionCode::InvalidStateError, "Invalid state"_s);
 
     RefPtr apiMethodTracker = maybeSetUpcomingNonTraversalTracker(globalObject, WTF::move(committed), WTF::move(finished), WTF::move(options.info), WTF::move(state));
@@ -471,7 +471,7 @@ Navigation::Result Navigation::reload(JSC::JSGlobalObject& globalObject, Navigat
     RefPtr lexicalFrame = lexicalFrameFromCommonVM();
     auto initiatedByMainFrame = lexicalFrame && lexicalFrame->isMainFrame() ? InitiatedByMainFrame::Yes : InitiatedByMainFrame::Unknown;
     RefPtr frame = this->frame();
-    RefPtr document = frame->document();
+    GCKeepAlivePtr document = frame->document();
     ResourceRequest resourceRequest { URL { document->url() }, frame->loader().outgoingReferrer(), ResourceRequestCachePolicy::ReloadIgnoringCacheData };
     FrameLoadRequest frameLoadRequest { *document, protect(document->securityOrigin()), WTF::move(resourceRequest), selfTargetFrameName(), initiatedByMainFrame };
     frameLoadRequest.setLockHistory(LockHistory::Yes);
@@ -487,7 +487,7 @@ Navigation::Result Navigation::reload(JSC::JSGlobalObject& globalObject, Navigat
 Navigation::Result Navigation::navigate(JSC::JSGlobalObject& globalObject, const String& url, NavigationNavigateOptions&& options, Ref<DeferredPromise>&& committed, Ref<DeferredPromise>&& finished)
 {
     RefPtr window = this->window();
-    auto newURL = protect(window->document())->parseURL(url);
+    auto newURL = window->document()->parseURL(url);
     const URL& currentURL = protect(scriptExecutionContext())->url();
 
     if (!newURL.isValid())
@@ -504,7 +504,7 @@ Navigation::Result Navigation::navigate(JSC::JSGlobalObject& globalObject, const
     if (serializedState.hasException())
         return createErrorResult(WTF::move(committed), WTF::move(finished), serializedState.releaseException());
 
-    if (!protect(window->document())->isFullyActive() || frame()->loader().isDispatchingPageSwapEvent() || window->document()->unloadCounter())
+    if (!keepAlive(window->document())->isFullyActive() || frame()->loader().isDispatchingPageSwapEvent() || window->document()->unloadCounter())
         return createErrorResult(WTF::move(committed), WTF::move(finished), ExceptionCode::InvalidStateError, "Invalid state"_s);
 
     RefPtr apiMethodTracker = maybeSetUpcomingNonTraversalTracker(globalObject, WTF::move(committed), WTF::move(finished), WTF::move(options.info), serializedState.releaseReturnValue());
@@ -526,14 +526,14 @@ Navigation::Result Navigation::navigate(JSC::JSGlobalObject& globalObject, const
 Navigation::Result Navigation::performTraversal(JSC::JSGlobalObject& globalObject, const String& key, NavigationOptions options, Ref<DeferredPromise>&& committed, Ref<DeferredPromise>&& finished)
 {
     RefPtr window = this->window();
-    if (!protect(window->document())->isFullyActive() || window->document()->unloadCounter())
+    if (!keepAlive(window->document())->isFullyActive() || window->document()->unloadCounter())
         return createErrorResult(WTF::move(committed), WTF::move(finished), ExceptionCode::InvalidStateError, "Invalid state"_s);
 
     if (!hasEntryWithKey(key))
         return createErrorResult(WTF::move(committed), WTF::move(finished), ExceptionCode::AbortError, "Navigation aborted"_s);
 
     RefPtr frame = this->frame();
-    if (!frame->isMainFrame() && protect(window->document())->canNavigate(protect(frame->page()->mainFrame()).ptr()) != CanNavigateState::Able)
+    if (!frame->isMainFrame() && window->document()->canNavigate(protect(frame->page()->mainFrame()).ptr()) != CanNavigateState::Able)
         return createErrorResult(WTF::move(committed), WTF::move(finished), ExceptionCode::SecurityError, "Invalid state"_s);
 
     RefPtr current = currentEntry();
@@ -650,7 +650,7 @@ bool Navigation::hasEntriesAndEventsDisabled() const
     if (!window)
         return true;
 
-    RefPtr document = window->document();
+    GCKeepAlivePtr document = window->document();
     if (!document || !document->isFullyActive())
         return true;
     if (document->loader() && document->loader()->isInitialAboutBlank() == IsInitialAboutBlank::Yes)
@@ -1370,23 +1370,27 @@ void Navigation::runNavigatePrecommitHandlers(NavigateEvent& event, NavigationAP
         return;
     }
 
-    auto successSteps = [weakThis = WeakPtr { this }, event = Ref { event }, apiMethodTracker = RefPtr { apiMethodTracker }, abortController = Ref { abortController }, document = Ref { document }, classicHistoryAPIState = WTF::move(classicHistoryAPIState)]() mutable {
+    // The closures below end up in GC cells (JSNativeStdFunction), so they hold the event weakly. While
+    // the event is still the ongoing navigate event, m_ongoingNavigateEvent keeps it alive.
+    auto successSteps = [weakThis = WeakPtr { this }, weakEvent = WeakPtr { event }, apiMethodTracker = RefPtr { apiMethodTracker }, abortController = Ref { abortController }, document = Ref { document }, classicHistoryAPIState = WTF::move(classicHistoryAPIState)]() mutable {
         RefPtr protectedThis = weakThis.get();
-        if (!protectedThis || abortController->signal().aborted() || !document->isFullyActive() || protectedThis->m_ongoingNavigateEvent != event.ptr())
+        RefPtr event = weakEvent.get();
+        if (!protectedThis || !event || abortController->signal().aborted() || !document->isFullyActive() || protectedThis->m_ongoingNavigateEvent != event)
             return;
 
-        protectedThis->setupInterceptionState(event.get(), event->navigationType(), event->destination(), document.get(), classicHistoryAPIState.get());
+        protectedThis->setupInterceptionState(*event, event->navigationType(), event->destination(), document.get(), classicHistoryAPIState.get());
 
-        auto dispatchResult = protectedThis->handleSameDocumentNavigation(event.get(), event->navigationType(), apiMethodTracker.get(), abortController.get(), document.get());
+        auto dispatchResult = protectedThis->handleSameDocumentNavigation(*event, event->navigationType(), apiMethodTracker.get(), abortController.get(), document.get());
         if (dispatchResult && dispatchResult->isAborted())
             return;
 
         protectedThis->resumeDeferredTraversalIfNeeded();
     };
 
-    auto failureSteps = [weakThis = WeakPtr { this }, event = Ref { event }, apiMethodTracker = RefPtr { apiMethodTracker }, abortController = Ref { abortController }, document = Ref { document }](JSC::JSValue result) mutable {
+    auto failureSteps = [weakThis = WeakPtr { this }, weakEvent = WeakPtr { event }, apiMethodTracker = RefPtr { apiMethodTracker }, abortController = Ref { abortController }, document = Ref { document }](JSC::JSValue result) mutable {
         RefPtr protectedThis = weakThis.get();
-        if (!protectedThis || abortController->signal().aborted() || !document->isFullyActive() || protectedThis->m_ongoingNavigateEvent != event.ptr())
+        RefPtr event = weakEvent.get();
+        if (!protectedThis || !event || abortController->signal().aborted() || !document->isFullyActive() || protectedThis->m_ongoingNavigateEvent != event)
             return;
 
         // The navigation has not been committed yet (interception state is still "intercepted"), so unlike
@@ -1452,7 +1456,7 @@ NavigateEventDispatchResult Navigation::innerDispatchNavigateEvent(NavigationNav
         // Log a warning once per window when the limit is reached.
         if (!m_rateLimiter.wasReported()) {
             m_rateLimiter.markReported();
-            if (RefPtr document = window()->document())
+            if (auto* document = window()->document())
                 document->addConsoleMessage(MessageSource::JS, MessageLevel::Warning, "Excessive navigation attempts blocked."_s);
         }
 
@@ -1462,7 +1466,7 @@ NavigateEventDispatchResult Navigation::innerDispatchNavigateEvent(NavigationNav
         return NavigateEventDispatchResult::aborted();
     }
 
-    RefPtr document = window()->document();
+    GCKeepAlivePtr document = window()->document();
 
     // FIXME: this should not be needed, we should pass it into FrameLoader.
     if (apiMethodTracker && apiMethodTracker->serializedState())
@@ -1477,23 +1481,23 @@ NavigateEventDispatchResult Navigation::innerDispatchNavigateEvent(NavigationNav
 
     RefPtr scriptExecutionContext = this->scriptExecutionContext();
     RefPtr<DOMFormData> formData = nullptr;
-    RefPtr updatedSourceElement = sourceElement;
+    GCKeepAlivePtr updatedSourceElement = sourceElement;
     if (RefPtr state = formState) {
-        RefPtr submitter = state->submitter();
-        Ref form = state->form();
+        GCKeepAlivePtr submitter = state->submitter();
+        auto& form = state->form();
 
-        if (form->isMethodPost() && (navigationType == NavigationNavigationType::Push || navigationType == NavigationNavigationType::Replace)) {
-            if (auto domFormData = DOMFormData::create(*scriptExecutionContext, form.ptr(), submitter.get()); !domFormData.hasException())
+        if (form.isMethodPost() && (navigationType == NavigationNavigationType::Push || navigationType == NavigationNavigationType::Replace)) {
+            if (auto domFormData = DOMFormData::create(*scriptExecutionContext, &form, submitter.get()); !domFormData.hasException())
                 formData = domFormData.releaseReturnValue();
         }
 
         updatedSourceElement = submitter.get();
         if (!updatedSourceElement)
-            updatedSourceElement = form.ptr();
+            updatedSourceElement = &form;
     }
 
     if (updatedSourceElement) {
-        Ref sourceDocument = updatedSourceElement->document();
+        GCKeepAliveRef sourceDocument = updatedSourceElement->document();
         if (!isPlatformObjectSameOrigin(protect(document->securityOrigin()), document->agentClusterIdentifier(), protect(sourceDocument->securityOrigin()), sourceDocument->agentClusterIdentifier()))
             updatedSourceElement = nullptr;
     }

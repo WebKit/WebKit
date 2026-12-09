@@ -1,0 +1,7 @@
+Test that the WebGPU contexts of canvases collected by the GC do not reach their canvas when the inspector is attached.
+
+
+== Running test suite: Canvas.WebGPUContextOfCollectedCanvas
+-- Running test case: Canvas.WebGPUContextOfCollectedCanvas.CollectWithFrontend
+PASS: Collected the dropped WebGPU canvases.
+

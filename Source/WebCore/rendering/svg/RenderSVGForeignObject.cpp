@@ -103,7 +103,7 @@ void RenderSVGForeignObject::layout()
 
     LayoutRepainter repainter(*this);
 
-    Ref useForeignObjectElement = foreignObjectElement();
+    GCKeepAliveRef useForeignObjectElement = foreignObjectElement();
     SVGLengthContext lengthContext(useForeignObjectElement.ptr());
     CheckedRef usedStyle = style();
     auto usedZoom = usedStyle->usedZoomForLength();
@@ -139,7 +139,7 @@ void RenderSVGForeignObject::updateFromStyle()
 
 void RenderSVGForeignObject::applyTransform(TransformationMatrix& transform, const Style::ComputedStyle& style, const FloatRect& boundingBox, OptionSet<Style::TransformResolverOption> options) const
 {
-    applySVGTransform(transform, protect(foreignObjectElement()), style, boundingBox, std::nullopt, std::nullopt, options);
+    applySVGTransform(transform, foreignObjectElement(), style, boundingBox, std::nullopt, std::nullopt, options);
 }
 
 }

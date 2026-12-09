@@ -428,7 +428,7 @@ bool AccessibilityObject::isEditableWebArea() const
     if (page && page->isEditable())
         return true;
 
-    RefPtr document = this->document();
+    auto* document = this->document();
     return document && document->inDesignMode();
 }
 
@@ -436,11 +436,11 @@ Vector<AXTextMarkerRange> AccessibilityObject::misspellingRanges() const
 {
     AXTRACE("AccessibilityObject::misspellingRanges"_s);
 
-    RefPtr node = this->node();
+    GCKeepAlivePtr node = this->node();
     if (!node)
         return { };
 
-    RefPtr frame = protect(node->document())->frame();
+    RefPtr frame = node->document().frame();
     if (!frame)
         return { };
 
@@ -484,7 +484,7 @@ std::optional<SimpleRange> AccessibilityObject::misspellingRange(const SimpleRan
     if (!node)
         return std::nullopt;
 
-    RefPtr frame = protect(node->document())->frame();
+    RefPtr frame = node->document().frame();
     if (!frame)
         return std::nullopt;
 
@@ -524,7 +524,7 @@ AXTextMarkerRange AccessibilityObject::textInputMarkedTextMarkerRange() const
     if (!node)
         return { };
 
-    RefPtr frame = protect(node->document())->frame();
+    RefPtr frame = node->document().frame();
     if (!frame)
         return { };
 
@@ -549,7 +549,7 @@ AXTextMarkerRange AccessibilityObject::textInputMarkedTextMarkerRange() const
 AccessibilityObject* AccessibilityObject::displayContentsParent() const
 {
     RefPtr parentNode = node() ? node()->parentNode() : nullptr;
-    if (RefPtr parentElement = dynamicDowncast<Element>(parentNode); !parentElement || !parentElement->hasDisplayContents())
+    if (auto* parentElement = dynamicDowncast<Element>(parentNode); !parentElement || !parentElement->hasDisplayContents())
         return nullptr;
 
     CheckedPtr cache = axObjectCache();
@@ -560,8 +560,8 @@ AccessibilityObject::iterator::iterator(const AccessibilityObject* object, const
     : m_current(object)
     , m_displayContentsParent(displayContentsParent)
 {
-    RefPtr parentNode = displayContentsParent ? dynamicDowncast<ContainerNode>(displayContentsParent->node()) : nullptr;
-    RefPtr node = object ? object->node() : nullptr;
+    GCKeepAlivePtr parentNode = displayContentsParent ? dynamicDowncast<ContainerNode>(displayContentsParent->node()) : nullptr;
+    GCKeepAlivePtr node = object ? object->node() : nullptr;
     if (!parentNode || !node || composedParentIgnoringDocumentFragments(*node) != parentNode)
         return;
 
@@ -583,7 +583,7 @@ RefPtr<AccessibilityObject> AccessibilityObject::iterator::nextSiblingInComposed
 
     auto& [child, end] = *m_composedTreeChildren;
     for (++child; child != end; ++child) {
-        Ref node = *child;
+        GCKeepAliveRef node = *child;
         if (RefPtr object = cache->getOrCreate(node.get()))
             return object;
     }
@@ -601,7 +601,7 @@ RefPtr<AccessibilityObject> AccessibilityObject::iterator::previousSiblingInComp
 
     auto& [child, end] = *m_composedTreeChildren;
     for (--child; child != end; --child) {
-        Ref node = *child;
+        GCKeepAliveRef node = *child;
         if (RefPtr object = cache->getOrCreate(node.get()))
             return object;
     }
@@ -751,11 +751,11 @@ AccessibilityObject* AccessibilityObject::firstAccessibleObjectFromNode(const No
 
 AccessibilityObject* firstAccessibleObjectFromNode(const Node* node, NOESCAPE const Function<bool(const AccessibilityObject&)>& isAccessible)
 {
-    RefPtr axNode = node;
+    GCKeepAlivePtr axNode = node;
     if (!axNode)
         return nullptr;
 
-    CheckedPtr cache = protect(axNode->document())->axObjectCache();
+    CheckedPtr cache = axNode->document().axObjectCache();
     if (!cache)
         return nullptr;
 
@@ -956,7 +956,7 @@ std::optional<SimpleRange> AccessibilityObject::rangeOfStringClosestToRangeInDir
 
 VisibleSelection AccessibilityObject::selection() const
 {
-    RefPtr document = this->document();
+    GCKeepAlivePtr document = this->document();
     RefPtr frame = document ? document->frame() : nullptr;
     return frame ? frame->selection().selection() : VisibleSelection();
 }
@@ -972,8 +972,8 @@ std::optional<SimpleRange> AccessibilityObject::selectionRange() const
     if (auto range = frame->selection().selection().firstRange())
         return *range;
 
-    Ref document = *frame->document();
-    return { { { document.get(), 0 }, { document.get(), 0 } } };
+    auto& document = *frame->document();
+    return { { { document, 0 }, { document, 0 } } };
 }
 
 #if ENABLE(WRITING_TOOLS)
@@ -986,7 +986,7 @@ bool AccessibilityObject::writingToolsAvailable() const
 
 std::optional<SimpleRange> AccessibilityObject::simpleRange() const
 {
-    RefPtr node = this->node();
+    GCKeepAlivePtr node = this->node();
     if (!node)
         return std::nullopt;
 
@@ -1017,7 +1017,7 @@ AXTextMarkerRange AccessibilityObject::textMarkerRange() const
     // A native text control's value lives in its shadow inner text element, so the host has no
     // children whose contents to take: simpleRange covers the control as a single replaced object,
     // which stringifies to an object replacement character rather than the value.
-    if (RefPtr textControl = nativeTextControl()) {
+    if (GCKeepAlivePtr textControl = nativeTextControl()) {
         if (RefPtr innerText = textControl->innerTextElement()) {
             auto range = AXObjectCache::rangeForNodeContents(*innerText);
             // A value ending in a line break renders an empty final line, which
@@ -1161,7 +1161,7 @@ std::optional<SimpleRange> AccessibilityObject::visibleCharacterRangeInternal(Si
         auto lineStartBoundaryPoint = makeBoundaryPoint(startBoundaryLineStartPosition);
         if (lineStartBoundaryPoint && lineStartBoundaryPoint->container.ptr() == startBoundary.container.ptr()) {
             auto lineStartRect = boundsForRange(SimpleRange(*lineStartBoundaryPoint, range.end));
-            Ref lineStartContainer = lineStartBoundaryPoint->container;
+            GCKeepAliveRef lineStartContainer = lineStartBoundaryPoint->container.get();
             if (contentRect.contains(textStartPoint(lineStartRect, isFlipped))) {
                 elementRect = lineStartRect;
                 startBoundary = *lineStartBoundaryPoint;
@@ -1247,26 +1247,26 @@ std::optional<SimpleRange> AccessibilityObject::findTextRange(const Vector<Strin
         // To achieve this, we slide the range to the next or previous node (depending on the direction).
         SimpleRange movedStartRange = startRange;
         if (direction == AccessibilitySearchTextDirection::Forward) {
-            Ref currentNode = startRange.start.container.get();
-            if (RefPtr nextNode = NodeTraversal::next(currentNode.get()))
+            GCKeepAliveRef currentNode = startRange.start.container.get();
+            if (auto* nextNode = NodeTraversal::next(currentNode.get()))
                 movedStartRange = { { *nextNode, 0 }, startRange.end };
             else
                 break;
         } else if (direction == AccessibilitySearchTextDirection::Backward) {
-            Ref currentNode = startRange.end.container.get();
-            if (RefPtr previousNode = NodeTraversal::previous(currentNode.get())) {
+            GCKeepAliveRef currentNode = startRange.end.container.get();
+            if (auto* previousNode = NodeTraversal::previous(currentNode.get())) {
                 unsigned length = previousNode->isCharacterDataNode() ? previousNode->length() : previousNode->countChildNodes();
                 movedStartRange = { startRange.start, { *previousNode, length } };
             } else
                 break;
         } else {
             // For other directions, try advancing forward first, then backward if that fails.
-            Ref startNode = startRange.start.container.get();
-            if (RefPtr nextNode = NodeTraversal::next(startNode.get()))
+            GCKeepAliveRef startNode = startRange.start.container.get();
+            if (GCKeepAlivePtr nextNode = NodeTraversal::next(startNode.get()))
                 movedStartRange = { { *nextNode, 0 }, startRange.end };
             else {
-                Ref endNode = startRange.end.container.get();
-                if (RefPtr<Node> previousNode = NodeTraversal::previous(endNode.get())) {
+                GCKeepAliveRef endNode = startRange.end.container.get();
+                if (Node* previousNode = NodeTraversal::previous(endNode.get())) {
                     unsigned length = previousNode->isCharacterDataNode() ? previousNode->length() : previousNode->countChildNodes();
                     movedStartRange = { startRange.start, { *previousNode, length } };
                 } else
@@ -1334,7 +1334,7 @@ struct TextOperationRange {
 
 static std::optional<TextOperationRange> textOperationRangeFromRange(const SimpleRange& range)
 {
-    RefPtr<Element> rootEditableElement = protect(range.startContainer())->rootEditableElement();
+    GCKeepAlivePtr<Element> rootEditableElement = range.startContainer().rootEditableElement();
     if (!rootEditableElement)
         return std::nullopt;
 
@@ -1679,18 +1679,18 @@ bool AccessibilityObject::press()
     RefPtr actionElement = this->actionElement();
     if (!actionElement)
         return false;
-    if (RefPtr frame = protect(actionElement->document())->frame())
+    if (RefPtr frame = actionElement->document().frame())
         frame->loader().resetMultipleFormSubmissionProtection();
 
     // Hit test at this location to determine if there is a sub-node element that should act
     // as the target of the action.
     RefPtr<Element> hitTestElement;
-    RefPtr document = this->document();
+    GCKeepAlivePtr document = this->document();
     if (document) {
         constexpr OptionSet hitType { HitTestRequest::Type::ReadOnly, HitTestRequest::Type::Active, HitTestRequest::Type::AccessibilityHitTest };
         HitTestResult hitTestResult { clickPoint() };
         document->hitTest(hitType, hitTestResult);
-        if (RefPtr innerNode = hitTestResult.innerNode()) {
+        if (GCKeepAlivePtr innerNode = hitTestResult.innerNode()) {
             if (RefPtr shadowHost = innerNode->shadowHost())
                 hitTestElement = WTF::move(shadowHost);
             else if (RefPtr element = dynamicDowncast<Element>(*innerNode))
@@ -1726,7 +1726,7 @@ bool AccessibilityObject::press()
     if (dispatchedEvent)
         return true;
 
-    if (RefPtr input = dynamicDowncast<HTMLInputElement>(*actionElement)) {
+    if (GCKeepAlivePtr input = dynamicDowncast<HTMLInputElement>(*actionElement)) {
         if (RefPtr inputType = input->isDateField() || input->isDateTimeLocalField() ? input->inputType() : nullptr) {
             inputType->handleAccessibilityActivation();
             return true;
@@ -1744,7 +1744,7 @@ bool AccessibilityObject::press()
 
 bool AccessibilityObject::pressPreservingFocus()
 {
-    RefPtr document = this->document();
+    GCKeepAlivePtr document = this->document();
     RefPtr page = document ? document->page() : nullptr;
     WeakPtr cache = axObjectCache();
     if (!cache || !document || !page) {
@@ -1764,11 +1764,11 @@ bool AccessibilityObject::pressPreservingFocus()
     if (is<RemoteFrame>(focusController.focusedFrame()))
         return press();
     RefPtr focusedLocalFrame = focusController.localFocusedFrame();
-    RefPtr originalFocusedElement = focusedLocalFrame ? focusedLocalFrame->document()->focusedElement() : nullptr;
+    GCKeepAlivePtr originalFocusedElement = focusedLocalFrame ? focusedLocalFrame->document()->focusedElement() : nullptr;
     if (originalFocusedElement && &originalFocusedElement->document() != document.get())
         return press();
 
-    RefPtr actionTarget = dynamicDowncast<Element>(node());
+    GCKeepAlivePtr actionTarget = dynamicDowncast<Element>(node());
     cache->beginSuppressingFocusChange(actionTarget.get());
     bool result = press();
 
@@ -1803,8 +1803,8 @@ bool AccessibilityObject::pressPreservingFocus()
     // If focus didn't end up where we intended (e.g. author script disconnected the origin during
     // the press so it couldn't take focus back), surface the real focus now so assistive technology
     // moves to it, rather than being left pointed at the stale origin whose focus change we suppressed above.
-    if (RefPtr currentFocusedElement = document->focusedElement(); currentFocusedElement && currentFocusedElement != originalFocusedElement)
-        protect(cache)->onFocusChange(nullptr, currentFocusedElement.get());
+    if (auto* currentFocusedElement = document->focusedElement(); currentFocusedElement && currentFocusedElement != originalFocusedElement)
+        protect(cache)->onFocusChange(nullptr, currentFocusedElement);
 
     return result;
 }
@@ -1820,7 +1820,7 @@ bool AccessibilityObject::performShowMenuAction()
     if (!frameView)
         return false;
 
-    RefPtr document = this->document();
+    GCKeepAlivePtr document = this->document();
     RefPtr frame = document ? document->frame() : nullptr;
     if (!frame)
         return false;
@@ -1857,7 +1857,7 @@ Document* AccessibilityObject::topDocument() const
 {
     if (!document())
         return nullptr;
-    return protect(document())->mainFrameDocument();
+    return document()->mainFrameDocument();
 }
 
 RenderView* AccessibilityObject::topRenderer() const
@@ -1874,7 +1874,7 @@ unsigned AccessibilityObject::ariaLevel() const
 
 unsigned AccessibilityObject::computedHeadingLevel() const
 {
-    if (RefPtr heading = dynamicDowncast<HTMLHeadingElement>(node()))
+    if (auto* heading = dynamicDowncast<HTMLHeadingElement>(node()))
         return heading->level();
     return 0;
 }
@@ -1887,7 +1887,7 @@ String AccessibilityObject::language() const
 
     if (isScrollArea() && !parentObject()) {
         // If this is the root, use the content language specified in the meta tag.
-        if (RefPtr document = this->document())
+        if (auto* document = this->document())
             return document->contentLanguage();
     }
 
@@ -1906,7 +1906,7 @@ VisiblePosition AccessibilityObject::visiblePositionForPoint(const IntPoint& poi
     CheckedRef frameView = renderView->frameView();
 #endif
 
-    RefPtr<Node> innerNode;
+    GCKeepAlivePtr<Node> innerNode;
 
     // Locate the node containing the point
     // FIXME: Remove this loop and instead add HitTestRequest::Type::AllowVisibleChildFrameContentOnly to the hit test request type.
@@ -1920,7 +1920,7 @@ VisiblePosition AccessibilityObject::visiblePositionForPoint(const IntPoint& poi
 #endif
         constexpr OptionSet hitType { HitTestRequest::Type::ReadOnly, HitTestRequest::Type::Active };
         HitTestResult result { pointToUse };
-        protect(renderView->document())->hitTest(hitType, result);
+        renderView->document().hitTest(hitType, result);
         innerNode = result.innerNode();
         if (!innerNode)
             return VisiblePosition();
@@ -1941,7 +1941,7 @@ VisiblePosition AccessibilityObject::visiblePositionForPoint(const IntPoint& poi
         RefPtr frameView = dynamicDowncast<LocalFrameView>(widget);
         if (!frameView)
             break;
-        RefPtr document = frameView->frame().document();
+        GCKeepAlivePtr document = frameView->frame().document();
         if (!document)
             break;
 
@@ -2183,7 +2183,7 @@ VisiblePositionRange AccessibilityObject::lineRangeForPosition(const VisiblePosi
         // which are empty for a replaced element, so that reading the line emits the element's
         // object-replacement attachment.
         CheckedPtr renderer = this->renderer();
-        if (RefPtr node = this->node(); node && renderer && isReplacedElement()
+        if (GCKeepAlivePtr node = this->node(); node && renderer && isReplacedElement()
             && isRendererReplacedElement(renderer.get())
             && renderer->isFloatingOrOutOfFlowPositioned())
             return makeVisiblePositionRange(makeRangeSelectingNode(*node));
@@ -2244,7 +2244,7 @@ bool AccessibilityObject::replacedNodeNeedsCharacter(Node& replacedNode)
         return false;
 
     // create an AX object, but skip it if it is not supposed to be seen
-    if (CheckedPtr cache = protect(replacedNode.renderer()->document())->axObjectCache()) {
+    if (CheckedPtr cache = replacedNode.renderer()->document().axObjectCache()) {
         if (RefPtr axObject = cache->getOrCreate(replacedNode))
             return !axObject->isIgnored();
     }
@@ -2258,19 +2258,19 @@ bool AccessibilityObject::isReplacedElementForTextEmission() const
     // This is the unignored half of replacedNodeNeedsCharacter, so that the AX-thread text walks
     // can apply the ignored check themselves: an ignored replaced element (e.g. a <legend>) emits
     // no U+FFFC, but its block boundaries still don't emit newlines.
-    RefPtr node = this->node();
+    GCKeepAlivePtr node = this->node();
     return node && !node->isTextNode() && isRendererReplacedElement(protect(node->renderer()));
 }
 
 bool AccessibilityObject::isInUserAgentShadowTree() const
 {
-    RefPtr node = this->node();
+    auto* node = this->node();
     return node && node->isInUserAgentShadowTree();
 }
 
 bool AccessibilityObject::isInsideNativeTextControl() const
 {
-    RefPtr node = this->node();
+    auto* node = this->node();
     return node && is<HTMLTextFormControlElement>(node->shadowHost());
 }
 #endif // ENABLE(ACCESSIBILITY_ISOLATED_TREE)
@@ -2279,7 +2279,7 @@ bool AccessibilityObject::isInsideNativeTextControl() const
 
 ModelPlayerAccessibilityChildren AccessibilityObject::modelElementChildren()
 {
-    RefPtr model = dynamicDowncast<HTMLModelElement>(node());
+    auto* model = dynamicDowncast<HTMLModelElement>(node());
     if (!model)
         return { };
 
@@ -2310,7 +2310,7 @@ static String lineStartListMarkerText(const RenderListItem* listItem, const Visi
         return { };
 
     // Only include the list marker if the range includes the line start (where the marker would be), and is in the same line as the marker.
-    if (!isStartOfLine(startVisiblePosition) || !inSameLine(startVisiblePosition, firstPositionInNode(protect(*listItem->element()))))
+    if (!isStartOfLine(startVisiblePosition) || !inSameLine(startVisiblePosition, firstPositionInNode(keepAlive(*listItem->element()))))
         return { };
     return WTF::move(markerText);
 }
@@ -2397,7 +2397,7 @@ String AccessibilityObject::stringForVisiblePositionRange(const VisiblePositionR
             it.appendTextToStringBuilder(builder);
         } else {
             // locate the node and starting offset for this replaced range
-            if (replacedNodeNeedsCharacter(protect(*it.node())))
+            if (replacedNodeNeedsCharacter(*it.node()))
                 builder.append(objectReplacementCharacter);
         }
     }
@@ -2480,7 +2480,7 @@ bool AccessibilityObject::isVisited() const
 // This only returns true if this is the element that actually has the contentEditable attribute set.
 bool AccessibilityObject::hasContentEditableAttributeSet() const
 {
-    RefPtr element = this->element();
+    auto* element = this->element();
     return element && contentEditableAttributeIsEnabled(*element);
 }
 
@@ -2611,7 +2611,7 @@ int AccessibilityObject::lineForPosition(const VisiblePosition& visiblePos) cons
         return -1;
 
     // If the position is not in the same editable region as this AX object, return -1.
-    RefPtr containerNode = visiblePos.deepEquivalent().containerNode();
+    GCKeepAlivePtr containerNode = visiblePos.deepEquivalent().containerNode();
     if (!containerNode->isShadowIncludingInclusiveAncestorOf(node()) && !node()->isShadowIncludingInclusiveAncestorOf(containerNode.get()))
         return -1;
 
@@ -2690,7 +2690,7 @@ void AccessibilityObject::updateBackingStore()
 
     // Updating the layout may delete this object.
     RefPtr<AccessibilityObject> protectedThis(this);
-    if (RefPtr document = this->document()) {
+    if (auto* document = this->document()) {
         if (!Accessibility::inRenderTreeOrStyleUpdate(*document))
             document->updateLayoutIgnorePendingStylesheets();
     }
@@ -2711,7 +2711,7 @@ const AccessibilityScrollView* AccessibilityObject::ancestorAccessibilityScrollV
 #if PLATFORM(COCOA)
 RetainPtr<RemoteAXObjectRef> AccessibilityObject::remoteParent() const
 {
-    RefPtr document = this->document();
+    GCKeepAlivePtr document = this->document();
     RefPtr frame = document ? document->frame() : nullptr;
     return frame ? frame->loader().client().accessibilityRemoteObject() : nullptr;
 }
@@ -2720,7 +2720,7 @@ RetainPtr<RemoteAXObjectRef> AccessibilityObject::remoteParent() const
 IntPoint AccessibilityObject::remoteFrameOffset() const
 {
 #if PLATFORM(COCOA)
-    RefPtr document = this->document();
+    GCKeepAlivePtr document = this->document();
     RefPtr frame = document ? document->frame() : nullptr;
     return frame ? frame->loader().client().accessibilityRemoteFrameOffset() : IntPoint();
 #else
@@ -2739,7 +2739,7 @@ Document* AccessibilityObject::document() const
 
 Page* AccessibilityObject::page() const
 {
-    RefPtr document = this->document();
+    auto* document = this->document();
     if (!document)
         return nullptr;
     return document->page();
@@ -2800,7 +2800,7 @@ AccessibilityObject* AccessibilityObject::anchorElementForNode(Node& node)
     if (!renderer)
         return nullptr;
 
-    CheckedPtr cache = protect(renderer->document())->axObjectCache();
+    CheckedPtr cache = renderer->document().axObjectCache();
     RefPtr axObject = cache ? cache->getOrCreate(node) : nullptr;
     RefPtr anchor = axObject ? axObject->anchorElement() : nullptr;
     return anchor ? cache->getOrCreate(*anchor) : nullptr;
@@ -2815,7 +2815,7 @@ AccessibilityObject* AccessibilityObject::headingElementForNode(Node* node)
     if (!renderObject)
         return nullptr;
 
-    RefPtr axObject = protect(protect(renderObject->document())->axObjectCache())->getOrCreate(*node);
+    RefPtr axObject = protect(keepAlive(renderObject->document())->axObjectCache())->getOrCreate(*node);
 
     return Accessibility::findAncestor<AccessibilityObject>(*axObject, true, [] (const AccessibilityObject& object) {
         return object.role() == AccessibilityRole::Heading;
@@ -2912,8 +2912,8 @@ String AccessibilityObject::actionVerb() const
 RefPtr<AXCoreObject> AccessibilityObject::formOwnerObject() const
 {
     if (CheckedPtr cache = axObjectCache()) {
-        RefPtr element = this->element();
-        return cache->formOwnerObject(element.get());
+        auto* element = this->element();
+        return cache->formOwnerObject(element);
     }
 
     return nullptr;
@@ -2967,7 +2967,7 @@ String AccessibilityObject::invalidStatusIncludingInferred() const
                 // wrong, so those count straight away. Waiting for the user to work on the form or try to
                 // submit it is what :user-invalid does, and this is the same bit it is built on.
                 bool invalidOnlyBecauseEmpty = validatedFormListedElement->valueMissing() && !validatedFormListedElement->customError();
-                RefPtr document = this->document();
+                GCKeepAlivePtr document = this->document();
                 if (!invalidOnlyBecauseEmpty || !document || !document->settings().accessibilityFormErrorDetectionEnabled()
                     || validatedFormListedElement->wasInteractedWithSinceLastFormSubmitEvent())
                     return trueValue;
@@ -2975,7 +2975,7 @@ String AccessibilityObject::invalidStatusIncludingInferred() const
         }
     }
 
-    if (RefPtr element = this->element()) {
+    if (GCKeepAlivePtr element = this->element()) {
         // Trust our field error-detection more than the author keeping their aria-invalid
         // state up-to-date (this staleness was observed on a popular flight booking webpage).
         if (CheckedPtr cache = axObjectCache(); cache && cache->fieldHasDetectedError(*element))
@@ -3061,12 +3061,12 @@ bool AccessibilityObject::ignoredFromModalPresence() const
         return false;
 
     // modalNode is the current displayed modal dialog.
-    RefPtr modalNode = cache->modalNode();
+    auto* modalNode = cache->modalNode();
     if (!modalNode)
         return false;
 
     // We only want to ignore the objects within the same frame as the modal dialog.
-    if (protect(modalNode->document())->frame() != this->frame())
+    if (keepAlive(modalNode->document())->frame() != this->frame())
         return false;
 
     // Some objects might be outside of a modal, but are linked to elements inside of it. Don't ignore those.
@@ -3097,7 +3097,7 @@ bool AccessibilityObject::ignoredFromModalPresence() const
 
 bool AccessibilityObject::hasAttribute(const QualifiedName& attribute) const
 {
-    RefPtr element = this->element();
+    GCKeepAlivePtr element = this->element();
     if (!element)
         return false;
 
@@ -3116,7 +3116,7 @@ bool AccessibilityObject::hasAttribute(const QualifiedName& attribute) const
 
 const AtomString& AccessibilityObject::getAttribute(const QualifiedName& attribute) const
 {
-    RefPtr element = this->element();
+    GCKeepAlivePtr element = this->element();
     return element ? element->attributeWithDefaultARIA(attribute) : nullAtom();
 }
 
@@ -3132,7 +3132,7 @@ String AccessibilityObject::getAttributeTrimmed(const QualifiedName& attribute) 
 bool AccessibilityObject::replaceTextInRange(const String& replacementString, const CharacterRange& range)
 {
     // If this is being called on the web area, redirect it to be on the body, which will have a renderer associated with it.
-    if (RefPtr document = dynamicDowncast<Document>(node())) {
+    if (GCKeepAlivePtr document = dynamicDowncast<Document>(node())) {
         if (RefPtr bodyObject = protect(axObjectCache())->getOrCreate(protect(document->body())))
             return bodyObject->replaceTextInRange(replacementString, range);
         return false;
@@ -3171,7 +3171,7 @@ bool AccessibilityObject::replaceTextInRange(const String& replacementString, co
     }
 
     // On Cocoa, text that AX clients insert in password fields reaches this code path, since password fields don't use input methods.
-    if (RefPtr textControl = dynamicDowncast<HTMLTextFormControlElement>(element)) {
+    if (GCKeepAlivePtr textControl = dynamicDowncast<HTMLTextFormControlElement>(element)) {
         // setRangeText() takes the end of the range, not its length. It clamps both to the length of the value.
         unsigned start = clampTo<unsigned>(range.location);
         unsigned end = clampTo<unsigned>(range.location + std::min(range.length, std::numeric_limits<uint64_t>::max() - range.location));
@@ -3188,7 +3188,7 @@ bool AccessibilityObject::insertText(const String& text)
     if (!renderer())
         return false;
 
-    RefPtr element = dynamicDowncast<Element>(node());
+    GCKeepAlivePtr element = dynamicDowncast<Element>(node());
     if (!element)
         return false;
 
@@ -3540,13 +3540,13 @@ RefPtr<SharedBuffer> AccessibilityObject::imageData(const AXImageDataParameters&
 
 bool AccessibilityObject::isLoaded() const
 {
-    RefPtr document = this->document();
+    auto* document = this->document();
     return document && !document->parser();
 }
 
 CheckedPtr<RenderObject> AccessibilityObject::rendererOrNearestAncestor() const
 {
-    RefPtr node = this->node();
+    auto* node = this->node();
     return node ? nearestRendererFromNode(*node) : nullptr;
 }
 
@@ -3568,7 +3568,7 @@ const Style::ComputedStyle* AccessibilityObject::style() const
         return &renderer->style();
     }
 
-    RefPtr element = this->element();
+    auto* element = this->element();
     return element ? safeStyleFrom(*element) : nullptr;
 }
 
@@ -3577,7 +3577,7 @@ bool AccessibilityObject::isValueAutofillAvailable() const
     if (!isNativeTextControl())
         return false;
 
-    RefPtr input = dynamicDowncast<HTMLInputElement>(node());
+    auto* input = dynamicDowncast<HTMLInputElement>(node());
     return input && (input->autofillAvailable() || input->autofillButtonType() != AutoFillButtonType::None);
 }
 
@@ -3600,7 +3600,7 @@ bool AccessibilityObject::isSelected() const
     if (isTabItem() && isTabItemSelected())
         return true;
 
-    if (RefPtr option = dynamicDowncast<HTMLOptionElement>(node())) {
+    if (auto* option = dynamicDowncast<HTMLOptionElement>(node())) {
         // Non-base-appearance select options are handled by AccessibilityMenuListOption
         // or AccessibilityListBoxOption, so only base-appearance options reach here.
         return option->selected();
@@ -3623,7 +3623,7 @@ bool AccessibilityObject::isSelected() const
 String AccessibilityObject::selectedOptionCheckmark() const
 {
     // Options in a base-appearance select render a ::checkmark, which the UA stylesheet hides unless the option is selected.
-    RefPtr option = dynamicDowncast<HTMLOptionElement>(node());
+    GCKeepAlivePtr option = dynamicDowncast<HTMLOptionElement>(node());
     CheckedPtr renderer = option ? option->renderer() : nullptr;
     CheckedPtr checkmark = renderer ? renderer->pseudoElementRenderer(PseudoElementType::Checkmark).get() : nullptr;
     if (!checkmark || checkmark->usedStyle().visibility() != UsedVisibility::Visible || !option->selected())
@@ -3786,7 +3786,7 @@ RefPtr<AXCoreObject> AccessibilityObject::focusedUIElementInAnyLocalFrame() cons
     if (!focusedOrMainFrame)
         return nullptr;
 
-    RefPtr focusedDocument = focusedOrMainFrame->document();
+    GCKeepAlivePtr focusedDocument = focusedOrMainFrame->document();
     if (!focusedDocument)
         return nullptr;
 
@@ -3816,7 +3816,7 @@ void AccessibilityObject::setFocused(bool focus)
 {
     if (focus) {
         // Ensure that the view is focused and active, otherwise, any attempt to set focus to an object inside it will fail.
-        RefPtr frame = document() ? protect(document())->frame() : nullptr;
+        RefPtr frame = document() ? document()->frame() : nullptr;
         if (frame && frame->selection().isFocusedAndActive())
             return; // Nothing to do, already focused and active.
 
@@ -3950,7 +3950,7 @@ String AccessibilityObject::identifierAttribute() const
 
 Vector<String> AccessibilityObject::classList() const
 {
-    RefPtr element = this->element();
+    GCKeepAlivePtr element = this->element();
     if (!element)
         return { };
 
@@ -4015,7 +4015,7 @@ bool AccessibilityObject::supportsExpanded() const
     if (isColumnHeader() || isRowHeader())
         return hasValidAriaExpandedValue();
 
-    if (RefPtr select = dynamicDowncast<HTMLSelectElement>(node()); select && select->isDropdownBox())
+    if (auto* select = dynamicDowncast<HTMLSelectElement>(node()); select && select->isDropdownBox())
         return true;
 
     switch (role()) {
@@ -4054,7 +4054,7 @@ double AccessibilityObject::loadingProgress() const
 
 bool AccessibilityObject::isExpanded() const
 {
-    if (RefPtr details = dynamicDowncast<HTMLDetailsElement>(node()))
+    if (auto* details = dynamicDowncast<HTMLDetailsElement>(node()))
         return details->hasAttribute(openAttr);
 
     // Summary element should use its details parent's expanded status.
@@ -4066,7 +4066,7 @@ bool AccessibilityObject::isExpanded() const
     }
 
     if (supportsExpanded()) {
-        if (RefPtr select = dynamicDowncast<HTMLSelectElement>(node()); select && select->isDropdownBox())
+        if (auto* select = dynamicDowncast<HTMLSelectElement>(node()); select && select->isDropdownBox())
             return select->isOpen();
         if (RefPtr commandForElement = this->commandForElement())
             return commandForElement->isPopoverShowing();
@@ -4109,7 +4109,7 @@ AccessibilityButtonState AccessibilityObject::checkboxOrRadioValue() const
 
 HashMap<String, AXEditingStyleValueVariant> AccessibilityObject::resolvedEditingStyles() const
 {
-    RefPtr document = this->document();
+    GCKeepAlivePtr document = this->document();
     if (!document)
         return { };
 
@@ -4305,7 +4305,7 @@ void AccessibilityObject::scrollToMakeVisibleWithSubFocus(IntRect&& subfocus) co
 
 FloatRect AccessibilityObject::unobscuredContentRect() const
 {
-    RefPtr document = this->document();
+    GCKeepAlivePtr document = this->document();
     if (!document || !document->view())
         return { };
     return FloatRect(snappedIntRect(protect(document->view())->unobscuredContentRect()));
@@ -4462,7 +4462,7 @@ bool AccessibilityObject::scrollByPage(ScrollByPageDirection direction) const
 
     if (newScrollPosition != scrollPosition) {
         scrollParent->scrollTo(newScrollPosition);
-        protect(document())->updateLayoutIgnorePendingStylesheets();
+        document()->updateLayoutIgnorePendingStylesheets();
         return true;
     }
 
@@ -4472,7 +4472,7 @@ bool AccessibilityObject::scrollByPage(ScrollByPageDirection direction) const
 bool AccessibilityObject::includeIgnoredInCoreTree() const
 {
 #if ENABLE(INCLUDE_IGNORED_IN_CORE_AX_TREE)
-    RefPtr document = this->document();
+    GCKeepAlivePtr document = this->document();
     return document ? document->settings().includeIgnoredInCoreAXTree() : false;
 #else
     return false;
@@ -4512,7 +4512,7 @@ AccessibilityRole AccessibilityObject::buttonRoleType() const
 
 std::optional<InputType::Type> AccessibilityObject::inputType() const
 {
-    RefPtr input = dynamicDowncast<HTMLInputElement>(node());
+    GCKeepAlivePtr input = dynamicDowncast<HTMLInputElement>(node());
     RefPtr inputType = input ? input->inputType() : nullptr;
     return inputType ? std::optional(inputType->type()) : std::nullopt;
 }
@@ -4523,13 +4523,13 @@ bool AccessibilityObject::isARIAHidden() const
         return false;
 
     RefPtr node = this->node();
-    RefPtr element = dynamicDowncast<Element>(node);
+    GCKeepAlivePtr element = dynamicDowncast<Element>(node);
 
     // Check whether aria-hidden="true" is specified before doing anything else. Every remaining condition
     // below can only turn a true result into false, so the vast majority of objects, which don't
     // specify aria-hidden at all, can bail out here without paying for the focus and tag name checks.
     bool isHiddenByAssignedSlot = false;
-    if (RefPtr assignedSlot = node ? node->assignedSlot() : nullptr)
+    if (GCKeepAlivePtr assignedSlot = node ? node->assignedSlot() : nullptr)
         isHiddenByAssignedSlot = equalLettersIgnoringASCIICase(assignedSlot->attributeWithDefaultARIA(aria_hiddenAttr), "true"_s);
     if (!isHiddenByAssignedSlot && !(element && equalLettersIgnoringASCIICase(element->attributeWithDefaultARIA(aria_hiddenAttr), "true"_s)))
         return false;
@@ -4550,7 +4550,7 @@ bool AccessibilityObject::isARIAHidden() const
 
 bool AccessibilityObject::isShowingValidationMessage() const
 {
-    if (RefPtr element = this->element()) {
+    if (GCKeepAlivePtr element = this->element()) {
         if (RefPtr listedElement = element->asValidatedFormListedElement())
             return listedElement->isShowingValidationMessage();
     }
@@ -4559,7 +4559,7 @@ bool AccessibilityObject::isShowingValidationMessage() const
 
 String AccessibilityObject::validationMessage() const
 {
-    if (RefPtr element = this->element()) {
+    if (GCKeepAlivePtr element = this->element()) {
         if (RefPtr listedElement = element->asValidatedFormListedElement())
             return listedElement->validationMessage();
     }
@@ -4736,7 +4736,7 @@ void AccessibilityObject::recomputeIsIgnoredForDescendants(bool includeSelf)
 
 Vector<Ref<Element>> AccessibilityObject::elementsFromAttribute(const QualifiedName& attribute) const
 {
-    RefPtr element = dynamicDowncast<Element>(node());
+    GCKeepAlivePtr element = dynamicDowncast<Element>(node());
     if (!element)
         return { };
 
@@ -4789,7 +4789,7 @@ bool AccessibilityObject::isStyleFormatGroup() const
 
 bool AccessibilityObject::isKeyboardFocusable() const
 {
-    RefPtr element = this->element();
+    auto* element = this->element();
     return element && element->isFocusable();
 }
 
@@ -4802,7 +4802,7 @@ bool AccessibilityObject::isContainedBySecureField() const
     if (ariaRoleAttribute() != AccessibilityRole::Unknown)
         return false;
 
-    RefPtr input = dynamicDowncast<HTMLInputElement>(node->shadowHost());
+    auto* input = dynamicDowncast<HTMLInputElement>(node->shadowHost());
     return input && input->isSecureField();
 }
 
@@ -4905,13 +4905,13 @@ void AccessibilityObject::setIsIgnoredFromParentDataForChild(AccessibilityObject
 
 String AccessibilityObject::innerHTML() const
 {
-    RefPtr element = this->element();
+    auto* element = this->element();
     return element ? element->innerHTML() : String();
 }
 
 String AccessibilityObject::outerHTML() const
 {
-    RefPtr element = this->element();
+    auto* element = this->element();
     return element ? element->outerHTML() : String();
 }
 

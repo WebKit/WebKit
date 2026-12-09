@@ -36,11 +36,11 @@ template<typename T, typename Counter> class EventSender;
 using StyleEventSender = EventSender<HTMLStyleElement, WeakPtrImplWithEventTargetData>;
 
 class HTMLStyleElement final : public HTMLElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLStyleElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLStyleElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLStyleElement);
 public:
-    static Ref<HTMLStyleElement> create(Document&);
-    static Ref<HTMLStyleElement> create(const QualifiedName&, Document&, bool createdByParser);
+    template<typename Visitor> void visitGCMembers(Visitor&) const; // + its GCMembers (phase3-spec §8.2)
+    static HTMLStyleElement& create(Document&);
+    static HTMLStyleElement& create(const QualifiedName&, Document&, bool createdByParser);
     virtual ~HTMLStyleElement();
 
     CSSStyleSheet* sheet() const LIFETIME_BOUND { return m_styleSheetOwner.sheet(); }
@@ -71,7 +71,7 @@ private:
     void addSubresourceAttributeURLs(OrderedHashSet<URL>&) const final;
 
     InlineStyleSheetOwner m_styleSheetOwner;
-    const std::unique_ptr<DOMTokenList> m_blockingList;
+    GCMember<DOMTokenList> m_blockingList; // Traced (visitGCMembers).
     bool m_loadedSheet { false };
 };
 

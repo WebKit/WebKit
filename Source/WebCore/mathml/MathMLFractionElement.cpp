@@ -32,6 +32,7 @@
 
 #include "ContainerNodeInlines.h"
 #include "ElementInlines.h"
+#include "JSMathMLElement.h"
 #include "NodeName.h"
 #include "RenderMathMLFraction.h"
 #include "RenderObjectInlines.h"
@@ -40,7 +41,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(MathMLFractionElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(MathMLFractionElement, MathMLElement);
 
 using namespace MathMLNames;
 
@@ -49,9 +50,9 @@ inline MathMLFractionElement::MathMLFractionElement(const QualifiedName& tagName
 {
 }
 
-Ref<MathMLFractionElement> MathMLFractionElement::create(const QualifiedName& tagName, Document& document)
+MathMLFractionElement& MathMLFractionElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new MathMLFractionElement(tagName, document));
+    return *new MathMLFractionElement(tagName, document);
 }
 
 MathMLElement::Length MathMLFractionElement::lineThickness() const

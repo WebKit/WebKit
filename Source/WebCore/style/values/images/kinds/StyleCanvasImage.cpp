@@ -52,7 +52,7 @@ CanvasImage::CanvasImage(CustomIdent&& name)
 CanvasImage::~CanvasImage()
 {
     if (m_element)
-        protect(m_element.get())->removeObserver(*this);
+        m_element.get()->removeObserver(*this);
 }
 
 bool CanvasImage::operator==(const Image& other) const
@@ -151,7 +151,7 @@ InterpolationQuality CanvasImage::interpolationQualityForImageDraw(GraphicsConte
 
 FloatRect CanvasImage::mapChangedRectToSource(const RenderElement& renderer, ConcreteObjectSize concreteObjectSize, const FloatRect& changedRect) const
 {
-    RefPtr element = this->element(protect(renderer.document()));
+    auto* element = this->element(renderer.document());
     if (!element)
         return Image::mapChangedRectToSource(renderer, concreteObjectSize, changedRect);
     return mapSizeToSource(changedRect, FloatSize { element->size() }, concreteObjectSize);
@@ -159,7 +159,7 @@ FloatRect CanvasImage::mapChangedRectToSource(const RenderElement& renderer, Con
 
 NaturalDimensions CanvasImage::naturalDimensions(const RenderElement& renderer, const ImageSizingContext&) const
 {
-    if (auto* element = this->element(protect(renderer.document())))
+    if (auto* element = this->element(renderer.document()))
         return NaturalDimensions::fixed(FloatSize { element->size() });
     return NaturalDimensions::zero();
 }
@@ -176,13 +176,13 @@ void CanvasImage::didRemoveClient(ImageClient& client)
 
 void CanvasImage::didChangeClients(ImageClient& client)
 {
-    RefPtr element = m_element;
+    auto* element = m_element.get();
     if (!element) {
         HashSet<Ref<Element>> elements;
         client.collectElementsShowingImage(*this, elements);
         if (elements.isEmpty())
             return;
-        element = this->element(protect(elements.begin()->get().document()));
+        element = this->element(elements.begin()->get().document());
     }
     if (element)
         InspectorInstrumentation::didChangeCSSCanvasClientNodes(*element);
@@ -208,7 +208,8 @@ void CanvasImage::canvasResized(CanvasBase& canvasBase)
 void CanvasImage::canvasDestroyed(CanvasBase& canvasBase)
 {
     ASSERT_UNUSED(canvasBase, is<HTMLCanvasElement>(canvasBase));
-    ASSERT_UNUSED(canvasBase, m_element == &downcast<HTMLCanvasElement>(canvasBase));
+    // A canvas the GC found dead tells its observers from its destructor, after its weak pointers were cleared.
+    ASSERT_UNUSED(canvasBase, !m_element || m_element == &downcast<HTMLCanvasElement>(canvasBase));
     m_element = nullptr;
 }
 
@@ -216,7 +217,7 @@ HTMLCanvasElement* CanvasImage::element(Document& document) const
 {
     if (!m_element) {
         m_element = document.getCSSCanvasElement(m_name.value);
-        protect(m_element.get())->addObserver(const_cast<CanvasImage&>(*this));
+        m_element.get()->addObserver(const_cast<CanvasImage&>(*this));
     }
     return m_element.get();
 }
@@ -224,7 +225,7 @@ HTMLCanvasElement* CanvasImage::element(Document& document) const
 RefPtr<NativeImage> CanvasImage::resolvedImage(const RenderElement& renderer) const
 {
     ASSERT(!clients().isEmpty());
-    RefPtr element = this->element(protect(renderer.document()));
+    auto* element = this->element(renderer.document());
     if (!element)
         return nullptr;
     return element->copiedImage();

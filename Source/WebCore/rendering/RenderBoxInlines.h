@@ -313,7 +313,7 @@ inline LayoutUnit resolveHeightForRatio(LayoutUnit borderAndPaddingLogicalWidth,
 
 inline bool isSkippedContentRoot(const RenderBox& renderBox)
 {
-    RefPtr element = renderBox.element();
+    auto* element = renderBox.element();
     if (!element)
         return false;
 

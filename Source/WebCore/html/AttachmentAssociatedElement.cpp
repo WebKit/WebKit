@@ -38,16 +38,16 @@ namespace WebCore {
 
 void AttachmentAssociatedElement::setAttachmentElement(Ref<HTMLAttachmentElement>&& attachment)
 {
-    if (RefPtr existingAttachment = attachmentElement())
+    if (auto* existingAttachment = attachmentElement())
         existingAttachment->remove();
 
     attachment->setInlineStyleProperty(CSSPropertyID::Display, CSSValueID::None, IsImportant::Yes);
-    protect(protect(asHTMLElement())->ensureUserAgentShadowRoot())->appendChild(WTF::move(attachment));
+    keepAlive(asHTMLElement())->ensureUserAgentShadowRoot().appendChild(WTF::move(attachment));
 }
 
 HTMLAttachmentElement* AttachmentAssociatedElement::attachmentElement() const
 {
-    if (RefPtr shadowRoot = asHTMLElement().userAgentShadowRoot())
+    if (GCKeepAlivePtr shadowRoot = asHTMLElement().userAgentShadowRoot())
         return childrenOfType<HTMLAttachmentElement>(*shadowRoot).first();
 
     return nullptr;
@@ -76,7 +76,7 @@ void AttachmentAssociatedElement::copyAttachmentAssociatedPropertiesFromElement(
 
 void AttachmentAssociatedElement::cloneAttachmentAssociatedElementWithoutAttributesAndChildren(AttachmentAssociatedElement& clone, Document& targetDocument) const
 {
-    if (RefPtr attachment = attachmentElement()) {
+    if (GCKeepAlivePtr attachment = attachmentElement()) {
         Ref attachmentClone = attachment->cloneElementWithoutChildren(targetDocument, nullptr);
         clone.setAttachmentElement(downcast<HTMLAttachmentElement>(attachmentClone.get()));
     }

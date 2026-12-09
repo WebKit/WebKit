@@ -133,7 +133,7 @@ bool HTMLParserScheduler::shouldYieldBeforeExecutingScript(const ScriptElement* 
 {
     // If we've never painted before and a layout is pending, yield prior to running
     // scripts to give the page a chance to paint earlier.
-    RefPtr<Document> document = m_parser->document();
+    GCKeepAlivePtr<Document> document = m_parser->document();
 
     session.didSeeScript = true;
 

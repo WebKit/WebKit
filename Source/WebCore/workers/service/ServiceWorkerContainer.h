@@ -54,7 +54,7 @@ enum class WorkerType : bool;
 
 struct CookieChangeSubscription;
 
-class ServiceWorkerContainer final : public EventTarget, public ActiveDOMObject, public ServiceWorkerJobClient {
+class ServiceWorkerContainer final : public ScriptWrappableEventTarget, public ActiveDOMObject, public ServiceWorkerJobClient {
     WTF_MAKE_NONCOPYABLE(ServiceWorkerContainer);
     WTF_MAKE_TZONE_ALLOCATED(ServiceWorkerContainer);
 public:

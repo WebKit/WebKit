@@ -25,7 +25,11 @@
 #pragma once
 
 #include <WebCore/EventTarget.h>
+#include <WebCore/GCKeepAlive.h>
+#include <WebCore/GCNodeAllocation.h>
+#include <WebCore/GCRootedNodeVector.h>
 #include <WebCore/NodeIdentifier.h>
+#include <WebCore/NodeLink.h>
 #include <WebCore/NodeType.h>
 #include <WebCore/StyleValidity.h>
 #include <WebCore/WebCoreOpaqueRoot.h>
@@ -108,7 +112,9 @@ enum class CloneSubtree : bool { No, Yes };
 using NodeOrString = Variant<Ref<Node>, String>;
 
 const int initialNodeVectorSize = 11; // Covers 99.5%. See webkit.org/b/80706
-typedef Vector<Ref<Node>, initialNodeVectorSize> NodeVector;
+// A stack-only vector of nodes that roots them without pins (bindings/js/GCRootedNodeVector.h). Use it only for
+// locals, parameters and temporaries; memory on the heap holds Vector<Ref<Node>> or a GCMemberVector.
+using NodeVector = GCRootedNodeVector<initialNodeVectorSize>;
 
 // FIXME: The Windows Swift 6.3 toolchain hits a clang assertion (CurPool == nullptr) while importing
 // the members of Node as a reference type.
@@ -118,15 +124,26 @@ typedef Vector<Ref<Node>, initialNodeVectorSize> NodeVector;
 #define WEBCORE_NODE_SWIFT_REFERENCE SWIFT_SHARED_REFERENCE(.ref, .deref) SWIFT_RETURNED_AS_UNRETAINED_BY_DEFAULT
 #endif
 
-class Node : public EventTarget, public CanMakeCheckedPtr<Node> {
-    WTF_MAKE_PREFERABLY_COMPACT_TZONE_ALLOCATED(Node);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(Node);
+// GC DOM nodes (phase3-spec N1, §2.8): the node is at cell + 16 and is its own main-world wrapper, so it has no
+// ScriptWrappable. GCObject replaces the refcount (ref()/deref() are pins), and CheckedPtr<Node> counts the same pins.
+class Node : public EventTarget, public GCObject {
+    WEBCORE_MAKE_NODE_ALLOCATED_ROOT(Node);
 
     friend class Document;
     friend class TreeScope;
 public:
     // This opts the entire Node family tree into being allocated in the BuiltinTypeDescriptor TZone category.
     static constexpr bool usesBuiltinTypeDescriptorTZoneCategory = true;
+
+    // The factory whose WTF hook puts the cell on the weak list (EventTarget::weakPtrFactoryDidCreateImpl()
+    // calls GCObject's for nodes, GCObject.h).
+    using GCPrimaryWeakPtrBase = EventTarget;
+
+    // GC thread (phase3-spec §4.2, §6): the traced tree links, listeners, rare data and the opaque-root
+    // bridge. Subclasses that add traced members define their own, which calls their base's first; the GC
+    // calls the most-derived one non-virtually (makeGCTypeInfo). Instantiated for JSC::SlotVisitor and
+    // JSC::AbstractSlotVisitor in Node.cpp.
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
 
     enum DocumentPosition {
         DOCUMENT_POSITION_EQUIVALENT = 0x00,
@@ -141,7 +158,6 @@ public:
     NODELETE static void dumpStatistics();
 
     WEBCORE_EXPORT virtual ~Node();
-    void willBeDeletedFrom(Document&);
 
     // DOM methods & attributes for Node
 
@@ -187,7 +203,7 @@ public:
         SelfWithTemplateContent,
         Everything,
     };
-    virtual Ref<Node> cloneNodeInternal(Document&, CloningOperation, CustomElementRegistry*) const = 0;
+    virtual Node& cloneNodeInternal(Document&, CloningOperation, CustomElementRegistry*) const = 0;
     virtual SerializedNode serializeNode(CloningOperation) const = 0;
     Ref<Node> cloneNode(CloneSubtree) const;
     using ShouldCloneChild = bool (*)(const Node&);
@@ -332,14 +348,16 @@ public:
     NODELETE inline Node& rootNode() const;
     NODELETE WEBCORE_EXPORT Node& traverseToRootNode() const;
     Node& shadowIncludingRoot() const { return *m_shadowIncludingRoot; }
-    void resetShadowIncludingRoot() { m_shadowIncludingRoot = this; }
+    void resetShadowIncludingRoot() { m_shadowIncludingRoot.set(*this, this); }
 
     struct GetRootNodeOptions {
         bool composed;
     };
     NODELETE Node& getRootNode(const GetRootNodeOptions&) const;
 
-    inline WebCoreOpaqueRoot opaqueRoot() const final { return WebCoreOpaqueRoot { m_shadowIncludingRoot.get() }; }
+    // True if script may hold this node through its main-world wrapper (for assertions). The node is its own
+    // wrapper once exposed.
+    bool hasMainWorldWrapper() const { return isGCExposed(); }
 
     template<typename T, typename Task> static void queueTaskKeepingNodeAlive(T&, TaskSource, Task&&);
     void queueTaskToDispatchEvent(TaskSource, Ref<Event>&&);
@@ -362,8 +380,8 @@ public:
     NODELETE WEBCORE_EXPORT Element* enclosingLinkEventParentOrSelf();
 
     // These low-level calls give the caller responsibility for maintaining the integrity of the tree.
-    void setPreviousSibling(Node* previous) { m_previousSibling = previous; }
-    void setNextSibling(Node* next) { m_next = next; }
+    void setPreviousSibling(Node* previous) { m_previousSibling.set(*this, previous); }
+    void setNextSibling(Node* next) { m_next.set(*this, next); }
 
     virtual bool canContainRangeEndPoint() const { return false; }
 
@@ -567,6 +585,7 @@ public:
     void invalidateNodeListAndCollectionCachesInAncestors();
     void invalidateNodeListCollectionAndInnerHTMLPrefixCachesInAncestorsForAttribute(const QualifiedName&, const IsMutationBySetInnerHTML = IsMutationBySetInnerHTML::No);
     NODELETE NodeListsNodeData* nodeLists();
+    NodeListsNodeData& ensureNodeLists();
     void clearNodeLists();
 
     virtual bool willRespondToMouseMoveEvents() const;
@@ -613,7 +632,6 @@ public:
     SWIFT_UNSAFE ALWAYS_INLINE void deref() const;
     ALWAYS_INLINE bool hasOneRef() const;
     ALWAYS_INLINE unsigned refCount() const;
-    void applyRefDuringDestructionCheck() const;
 
     HashMap<Ref<MutationObserver>, MutationRecordDeliveryOptions> registeredMutationObservers(MutationObserverOptionType, const QualifiedName* attributeName);
     void registerMutationObserver(MutationObserver&, MutationObserverOptions, const MemoryCompactLookupOnlyRobinHoodHashSet<AtomString>& attributeFilter);
@@ -644,10 +662,6 @@ public:
     static auto flagIsLink() { return std::to_underlying(StateFlag::IsLink); }
     static auto flagIsParsingChildren() { return std::to_underlying(StateFlag::IsParsingChildren); }
 #endif // ENABLE(JIT)
-
-#if ASSERT_ENABLED || ENABLE(SECURITY_ASSERTIONS)
-    bool deletionHasBegun() const { return m_deletionHasBegun; }
-#endif
 
     bool containsSelectionEndPoint() const { return hasStateFlag(StateFlag::ContainsSelectionEndPoint); }
     void setContainsSelectionEndPoint(bool value) { setStateFlag(StateFlag::ContainsSelectionEndPoint, value); }
@@ -689,7 +703,7 @@ protected:
         ContainsOnlyASCIIWhitespaceIsValid = 1 << 8, // Only used on CharacterData.
         HasHeldBackChildrenChanged = 1 << 9,
         ContainsSelectionEndPoint = 1 << 10,
-        HasNodeIdentifier = 1 << 11,
+        // 1 << 11 is free.
         IsUserActionElement = 1 << 12,
         IsInCustomElementReactionQueue = 1 << 13,
         UsesEffectiveTextDirection = 1 << 14,
@@ -708,7 +722,7 @@ protected:
         DirectChildNeedsStyleResolution = 1 << 25,
         IsInSelectOrDataListSubtree = 1 << 26, // Only used on Element.
         KeepsCustomElementRegistryNull = 1 << 27, // Only used on Element.
-        // 4 bits free.
+        // 4 more bits free.
     };
 
     enum class TabIndexState : uint8_t {
@@ -761,9 +775,6 @@ protected:
     void clearIsParsingChildrenFinished() { setStateFlag(StateFlag::IsParsingChildren); }
 
     NODELETE Node(Document&, NodeType, OptionSet<TypeFlag>);
-
-    static constexpr uint32_t s_refCountIncrement = 2;
-    static constexpr uint32_t s_refCountMask = ~static_cast<uint32_t>(1);
 
     enum class NodeStyleFlag : uint16_t {
         AffectedByHasWithBackwardSiblingRelationship            = 1 << 0,
@@ -832,8 +843,6 @@ protected:
 private:
     NODELETE Node(ClangVTableWorkaroundTag, Document&);
 
-    WEBCORE_EXPORT void removedLastRef();
-
     void refEventTarget() final;
     void derefEventTarget() final;
 
@@ -862,21 +871,18 @@ private:
 
     WEBCORE_EXPORT void notifyInspectorOfRendererChange();
 
-#if ASSERT_ENABLED || ENABLE(SECURITY_ASSERTIONS)
-    mutable bool m_inRemovedLastRefFunction { false };
-    bool m_deletionHasBegun { false };
-#endif
-
-    mutable uint32_t m_refCountAndParentBit { s_refCountIncrement };
     const uint16_t m_typeBitFields;
     mutable StyleBitfields m_styleBitfields;
     mutable OptionSet<StateFlag> m_stateFlags;
 
-    CheckedPtr<ContainerNode> m_parentNode;
-    CheckedPtr<TreeScope> m_treeScope;
-    CheckedPtr<Node> m_shadowIncludingRoot;
-    CheckedPtr<Node> m_previousSibling;
-    CheckedPtr<Node> m_next;
+    // Tree links (phase3-spec §4.1). The traced ones are edges of this node's cell. Previous sibling and last child are redundant for reachability (§4.3).
+    // m_shadowIncludingRoot names a node of this node's own tree, so it is redundant too, and only the mutator reads it: a non-node
+    // wrapper tests a node's tree with the node's cell mark (isGCNodeMarked), not with the root as an opaque root (INTERFACE-CHANGES P5-L2C6).
+    NodeLink<ContainerNode> m_parentNode;
+    NodeLink<TreeScope> m_treeScope;
+    NodeLink<Node, GCLinkPolicy::Untraced> m_shadowIncludingRoot;
+    NodeLink<Node, GCLinkPolicy::Untraced> m_previousSibling;
+    NodeLink<Node> m_next;
     CheckedPtr<RenderObject> m_renderer;
     CompactUniquePtrTuple<NodeRareData, uint16_t> m_rareDataWithBitfields;
 } WEBCORE_NODE_SWIFT_REFERENCE;
@@ -892,42 +898,22 @@ NODELETE WEBCORE_EXPORT std::partial_ordering treeOrderForTesting(TreeType, cons
 
 NODELETE bool isTouchRelatedEventType(const EventTypeInfo&, const EventTarget&);
 
+// Pins (phase3-spec §5.1). A pin never destroys: the GC does, at sweep.
 ALWAYS_INLINE void Node::ref() const
 {
     ASSERT_WITH_SECURITY_IMPLICATION(isMainThread());
-    applyRefDuringDestructionCheck();
-    m_refCountAndParentBit += s_refCountIncrement;
-}
-
-inline void Node::applyRefDuringDestructionCheck() const
-{
-#if ASSERT_ENABLED || ENABLE(SECURITY_ASSERTIONS)
-    if (!deletionHasBegun())
-        return;
-    WTF::RefCountDebuggerBase::logRefDuringDestruction(this);
-#endif
+    GCObject::ref();
 }
 
 ALWAYS_INLINE void Node::deref() const
 {
     ASSERT_WITH_SECURITY_IMPLICATION(isMainThread());
-
-    ASSERT_WITH_SECURITY_IMPLICATION(refCount());
-    auto updatedRefCount = m_refCountAndParentBit - s_refCountIncrement;
-    if (!updatedRefCount) {
-        ASSERT_WITH_SECURITY_IMPLICATION(!deletionHasBegun());
-#if ASSERT_ENABLED || ENABLE(SECURITY_ASSERTIONS)
-        m_inRemovedLastRefFunction = true;
-#endif
-        const_cast<Node&>(*this).removedLastRef();
-        return;
-    }
-    m_refCountAndParentBit = updatedRefCount;
+    GCObject::deref();
 }
 
 ALWAYS_INLINE unsigned Node::refCount() const
 {
-    return m_refCountAndParentBit / s_refCountIncrement;
+    return GCObject::refCount();
 }
 
 inline ContainerNode* Node::parentNode() const
@@ -946,6 +932,7 @@ ALWAYS_INLINE void Node::setStyleFlag(NodeStyleFlag flag)
 WEBCORE_EXPORT WTF::TextStream& operator<<(WTF::TextStream&, const Node&);
 
 inline void collectChildNodes(Node&, NodeVector&);
+inline void collectChildNodes(Node&, Vector<Ref<Node>>&);
 
 } // namespace WebCore
 

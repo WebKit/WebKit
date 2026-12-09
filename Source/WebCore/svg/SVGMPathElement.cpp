@@ -22,6 +22,7 @@
 #include "SVGMPathElement.h"
 
 #include "Document.h"
+#include "JSSVGMPathElement.h"
 #include "SVGAnimateMotionElement.h"
 #include "SVGDocumentExtensions.h"
 #include "SVGElementTypeHelpers.h"
@@ -31,7 +32,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGMPathElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(SVGMPathElement);
 
 inline SVGMPathElement::SVGMPathElement(const QualifiedName& tagName, Document& document)
     : SVGElement(tagName, document, PropertyRegistry::singleton())
@@ -40,15 +41,13 @@ inline SVGMPathElement::SVGMPathElement(const QualifiedName& tagName, Document& 
     ASSERT(hasTagName(SVGNames::mpathTag));
 }
 
-Ref<SVGMPathElement> SVGMPathElement::create(const QualifiedName& tagName, Document& document)
+SVGMPathElement& SVGMPathElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new SVGMPathElement(tagName, document));
+    return *new SVGMPathElement(tagName, document);
 }
 
-SVGMPathElement::~SVGMPathElement()
-{
-    clearResourceReferences();
-}
+// At sweep (phase3-spec §7.2 W): the referenced element's set of referencing elements is weak.
+SVGMPathElement::~SVGMPathElement() = default;
 
 void SVGMPathElement::buildPendingResource()
 {
@@ -67,7 +66,7 @@ void SVGMPathElement::buildPendingResource()
             treeScope->addPendingSVGResource(target.identifier, *this);
             ASSERT(hasPendingResources());
         }
-    } else if (RefPtr svgElement = dynamicDowncast<SVGElement>(*target.element))
+    } else if (auto* svgElement = dynamicDowncast<SVGElement>(*target.element))
         svgElement->addReferencingElement(*this);
 
     targetPathChanged();
@@ -124,7 +123,7 @@ RefPtr<SVGPathElement> SVGMPathElement::pathElement()
 
 void SVGMPathElement::targetPathChanged()
 {
-    if (RefPtr animateMotionElement = dynamicDowncast<SVGAnimateMotionElement>(parentNode()))
+    if (auto* animateMotionElement = dynamicDowncast<SVGAnimateMotionElement>(parentNode()))
         animateMotionElement->updateAnimationPath();
 }
 

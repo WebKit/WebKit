@@ -43,8 +43,7 @@ using SMILEventSender = EventSender<SVGSMILElement, WeakPtrImplWithEventTargetDa
 
 // This class implements SMIL interval timing model as needed for SVG animation.
 class SVGSMILElement : public SVGElement {
-    WTF_MAKE_TZONE_ALLOCATED(SVGSMILElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGSMILElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGSMILElement);
 public:
     SVGSMILElement(const QualifiedName&, Document&, const SVGPropertyRegistry&);
     virtual ~SVGSMILElement();
@@ -166,7 +165,7 @@ private:
         AtomString m_name;
         SMILTime m_offset;
         int m_repeats { -1 };
-        RefPtr<Element> m_syncbase;
+        WeakPtr<Element, WeakPtrImplWithEventTargetData> m_syncbase; // An element of the tree scope (weak with GC nodes).
         RefPtr<ConditionEventListener> m_eventListener;
     };
     bool parseCondition(StringView, BeginOrEnd);

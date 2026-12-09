@@ -30,13 +30,14 @@
 
 #include "ElementInlines.h"
 #include "HTMLSpanElement.h"
+#include "JSElement.h"
 #include "RenderTreePosition.h"
 #include "TextTrack.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(WebVTTElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(WebVTTElement, Element);
 
 static const QualifiedName& nodeTypeToTagName(WebVTTNodeType nodeType)
 {
@@ -79,17 +80,17 @@ WebVTTElement::WebVTTElement(WebVTTNodeType nodeType, AtomString&& language, Doc
 {
 }
 
-Ref<Element> WebVTTElement::create(WebVTTNodeType nodeType, AtomString&& language, Document& document)
+Element& WebVTTElement::create(WebVTTNodeType nodeType, AtomString&& language, Document& document)
 {
-    return adoptRef(*new WebVTTElement(nodeType, WTF::move(language), document));
+    return *new WebVTTElement(nodeType, WTF::move(language), document);
 }
 
-Ref<Element> WebVTTElement::cloneElementWithoutAttributesAndChildren(Document& document, CustomElementRegistry*) const
+Element& WebVTTElement::cloneElementWithoutAttributesAndChildren(Document& document, CustomElementRegistry*) const
 {
     return create(m_webVTTNodeType, AtomString { m_language }, document);
 }
 
-Ref<HTMLElement> WebVTTElement::createEquivalentHTMLElement(Document& document)
+HTMLElement& WebVTTElement::createEquivalentHTMLElement(Document& document)
 {
     RefPtr<HTMLElement> htmlElement;
 
@@ -124,7 +125,7 @@ Ref<HTMLElement> WebVTTElement::createEquivalentHTMLElement(Document& document)
     ASSERT(htmlElement);
     if (htmlElement)
         htmlElement->setAttributeWithoutSynchronization(HTMLNames::classAttr, attributeWithoutSynchronization(HTMLNames::classAttr));
-    return htmlElement.releaseNonNull();
+    return unpinned(htmlElement.releaseNonNull());
 }
 
 } // namespace WebCore

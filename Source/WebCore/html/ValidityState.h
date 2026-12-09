@@ -31,10 +31,11 @@ namespace WebCore {
 // is published as part of the DOM. We could implement this as a base class of FormListedElement,
 // but that would have a small runtime cost, and no significant benefit. We'd prefer to implement this
 // as a typedef of FormListedElement, but that would require changes to bindings generation.
+// The JS wrapper is [GCPartOf=asHTMLElement]: it holds the element through a GCMember and never refs
+// this object (whose ref() would ref the element, a pin once elements are GC allocated).
 class ValidityState : public FormListedElement {
 public:
     Element* element() { return &asHTMLElement(); }
-    Node* opaqueRootConcurrently() { return &asHTMLElement(); }
 };
 
 inline ValidityState& FormListedElement::validity()

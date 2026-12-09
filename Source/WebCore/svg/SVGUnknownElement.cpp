@@ -26,12 +26,13 @@
 #include "config.h"
 #include "SVGUnknownElement.h"
 
+#include "JSSVGElement.h"
 #include "SVGPropertyOwnerRegistry.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGUnknownElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(SVGUnknownElement, SVGElement);
 
 } // namespace WebCore
 

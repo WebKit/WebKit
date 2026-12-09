@@ -325,7 +325,7 @@ void ContentChangeObserver::didAddTransition(const CSSTransition& transition)
     auto owningElement = transition.owningElement();
     if (!owningElement)
         return;
-    Ref element = owningElement->element;
+    Ref element { owningElement->element };
     if (!isVisuallyHidden(element))
         return;
     if (m_observedTransitions.contains(transition))
@@ -343,7 +343,7 @@ void ContentChangeObserver::didFinishTransition(const CSSTransition& transition)
     auto owningElement = transition.owningElement();
     if (!owningElement)
         return;
-    Ref element = owningElement->element;
+    Ref element { owningElement->element };
     if (!m_observedTransitions.remove(transition))
         return;
     LOG_WITH_STREAM(ContentObservation, stream << "didFinishTransition: transition finished (" << element.ptr() << ").");
@@ -371,7 +371,7 @@ void ContentChangeObserver::didRemoveTransition(const CSSTransition& transition)
     auto owningElement = transition.owningElement();
     if (!owningElement)
         return;
-    Ref element = owningElement->element;
+    Ref element { owningElement->element };
     if (!m_observedTransitions.remove(transition))
         return;
     LOG_WITH_STREAM(ContentObservation, stream << "didRemoveTransition: transition got interrupted (" << element.ptr() << ").");
@@ -651,7 +651,7 @@ void ContentChangeObserver::confirmVisibilityCandidates()
     if (m_visibilityCandidateList.computeIsEmpty())
         return;
 
-    protect(m_document)->updateLayout();
+    protect(m_document.get())->updateLayout();
 
     Vector<Ref<Element>> offscreenCandidates;
     for (Ref candidate : m_visibilityCandidateList) {

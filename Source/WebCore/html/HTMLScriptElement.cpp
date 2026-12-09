@@ -29,6 +29,7 @@
 #include "EventNames.h"
 #include "HTMLNames.h"
 #include "HTMLParserIdioms.h"
+#include "JSHTMLScriptElement.h"
 #include "JSRequestPriority.h"
 #include "NodeName.h"
 #include "RequestPriority.h"
@@ -40,7 +41,9 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLScriptElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLScriptElement);
+
+static_assert(gcWeakPtrBasesAreValid<HTMLScriptElement>());
 
 using namespace HTMLNames;
 
@@ -51,9 +54,9 @@ inline HTMLScriptElement::HTMLScriptElement(const QualifiedName& tagName, Docume
     ASSERT(hasTagName(scriptTag));
 }
 
-Ref<HTMLScriptElement> HTMLScriptElement::create(const QualifiedName& tagName, Document& document, bool wasInsertedByParser, bool alreadyStarted)
+HTMLScriptElement& HTMLScriptElement::create(const QualifiedName& tagName, Document& document, bool wasInsertedByParser, bool alreadyStarted)
 {
-    Ref scriptElement = adoptRef(*new HTMLScriptElement(tagName, document, wasInsertedByParser, alreadyStarted));
+    GCKeepAliveRef scriptElement = *new HTMLScriptElement(tagName, document, wasInsertedByParser, alreadyStarted);
     scriptElement->suspendIfNeeded();
     return scriptElement;
 }
@@ -116,7 +119,7 @@ void HTMLScriptElement::setText(String&& value)
 DOMTokenList& HTMLScriptElement::blocking()
 {
     if (!m_blockingList) {
-        lazyInitialize(m_blockingList, makeUniqueWithoutRefCountedCheck<DOMTokenList>(*this, HTMLNames::blockingAttr, [](Document&, StringView token) {
+        m_blockingList.set(*this, DOMTokenList::create(*this, HTMLNames::blockingAttr, [](Document&, StringView token) {
             if (equalLettersIgnoringASCIICase(token, "render"_s))
                 return true;
             return false;
@@ -136,7 +139,7 @@ void HTMLScriptElement::potentiallyBlockRendering()
 {
     bool explicitRenderBlocking = m_blockingList && m_blockingList->contains("render"_s);
     if (explicitRenderBlocking || isImplicitlyPotentiallyRenderBlocking()) {
-        protect(document())->blockRenderingOn(*this, explicitRenderBlocking ? Document::ImplicitRenderBlocking::No : Document::ImplicitRenderBlocking::Yes);
+        document().blockRenderingOn(*this, explicitRenderBlocking ? Document::ImplicitRenderBlocking::No : Document::ImplicitRenderBlocking::Yes);
         m_isRenderBlocking = true;
     }
 }
@@ -144,7 +147,7 @@ void HTMLScriptElement::potentiallyBlockRendering()
 void HTMLScriptElement::unblockRendering()
 {
     if (m_isRenderBlocking) {
-        protect(document())->unblockRenderingOn(*this);
+        document().unblockRenderingOn(*this);
         m_isRenderBlocking = false;
     }
 }
@@ -220,7 +223,7 @@ void HTMLScriptElement::addSubresourceAttributeURLs(OrderedHashSet<URL>& urls) c
 {
     HTMLElement::addSubresourceAttributeURLs(urls);
 
-    addSubresourceURL(urls, protect(document())->encodingParseURL(sourceAttributeValue()));
+    addSubresourceURL(urls, keepAlive(document())->encodingParseURL(sourceAttributeValue()));
 }
 
 String HTMLScriptElement::sourceAttributeValue() const
@@ -289,7 +292,7 @@ bool HTMLScriptElement::isScriptPreventedByAttributes() const
     return false;
 }
 
-Ref<Element> HTMLScriptElement::cloneElementWithoutAttributesAndChildren(Document& document, CustomElementRegistry*) const
+Element& HTMLScriptElement::cloneElementWithoutAttributesAndChildren(Document& document, CustomElementRegistry*) const
 {
     return HTMLScriptElement::create(tagQName(), document, false, alreadyStarted());
 }
@@ -324,5 +327,15 @@ void HTMLScriptElement::eventListenersDidChange()
 {
     setHasRelevantLoadEventsListener(hasEventListeners(eventNames().errorEvent) || hasEventListeners(eventNames().loadEvent));
 }
+
+template<typename Visitor>
+void HTMLScriptElement::visitGCMembers(Visitor& visitor) const
+{
+    HTMLElement::visitGCMembers(visitor);
+    m_blockingList.visit(visitor, *this);
+}
+
+template void HTMLScriptElement::visitGCMembers(JSC::AbstractSlotVisitor&) const;
+template void HTMLScriptElement::visitGCMembers(JSC::SlotVisitor&) const;
 
 }

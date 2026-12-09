@@ -50,12 +50,16 @@ class CanvasCaptureMediaStreamTrack final : public MediaStreamTrack {
 public:
     static Ref<CanvasCaptureMediaStreamTrack> create(Document&, Ref<HTMLCanvasElement>&&, std::optional<double>&& frameRequestRate);
 
-    HTMLCanvasElement& canvas() LIFETIME_BOUND { return m_canvas.get(); }
+    // Null only after the context stopped, if nothing else kept the canvas alive.
+    HTMLCanvasElement* canvas() const { return m_canvas.get(); }
     NODELETE void requestFrame();
 
     RefPtr<VideoFrame> grabFrame();
 
     RefPtr<MediaStreamTrack> clone() final;
+
+    // GC thread: the canvas whose opaque root the JS wrapper adds. Set while the canvas is pinned.
+    template<typename Visitor> void visitAdditionalChildrenInGCThread(Visitor&);
 
 private:
     class Source final : public RealtimeMediaSource, private CanvasObserver, private CanvasDisplayBufferObserver, public ThreadSafeRefCountedAndCanMakeThreadSafeWeakPtr<Source, WTF::DestructionThread::MainRunLoop>, public CanMakeThreadSafeCheckedPtr<Source> {
@@ -113,7 +117,24 @@ private:
 
     bool isCanvas() const final { return true; }
 
-    const Ref<HTMLCanvasElement> m_canvas;
+    // ActiveDOMObject.
+    void stop() final;
+
+    void releaseCanvas();
+
+    // GC DOM Phase 2 (must-convert #39, fix 2T): this refcounted track, whose lifetime JS controls,
+    // does not keep its canvas alive once its context has stopped. Until then the canvas is pinned
+    // (m_canvasUntilStopped): the track can be reached again from JS long after its wrapper is gone
+    // (through MediaStream.getTracks(), a media element's srcObject, a recorder), ended or not, and
+    // `canvas` must still answer, so a "while capturing" pin would not do. The stop releases the
+    // reference cycle canvas -> document -> media element -> MediaStream -> track -> canvas that the
+    // pin would be once nodes are GC allocated. While pinned, the JS wrapper also adds the canvas's
+    // opaque root (JSCanvasCaptureMediaStreamTrack::visitAdditionalChildrenInGCThread()), which keeps
+    // the canvas's wrapper alive with the track's, and becomes a mark of the canvas at the flip.
+    WeakPtr<HTMLCanvasElement, WeakPtrImplWithEventTargetData> m_canvas;
+    RefPtr<HTMLCanvasElement> m_canvasUntilStopped;
+    mutable Lock m_canvasLockForGC;
+    HTMLCanvasElement* m_canvasForGC WTF_GUARDED_BY_LOCK(m_canvasLockForGC) { nullptr }; // == m_canvasUntilStopped.get()
 };
 
 }

@@ -29,6 +29,7 @@
 
 #include <WebCore/AnchorPositionEvaluator.h>
 #include <WebCore/Document.h>
+#include <WebCore/GCOwnedRef.h>
 #include <WebCore/LayoutRect.h>
 #include <WebCore/LayoutSize.h>
 #include <WebCore/StyleScopeIdentifier.h>
@@ -207,8 +208,10 @@ private:
 
     NODELETE TreeScope& treeScope();
 
-    const CheckedRef<Document> m_document;
-    const CheckedPtr<ShadowRoot> m_shadowRoot;
+    // Back-pointers to the owner (the document, or the shadow root and its document), which destroys this
+    // scope in its destructor.
+    const GCOwnedRef<Document> m_document;
+    const GCOwnedPtr<ShadowRoot> m_shadowRoot;
 
     RefPtr<Resolver> m_resolver;
 

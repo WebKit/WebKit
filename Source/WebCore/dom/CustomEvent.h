@@ -33,7 +33,7 @@
 namespace WebCore {
 
 class CustomEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(CustomEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(CustomEvent);
 public:
     virtual ~CustomEvent();
 

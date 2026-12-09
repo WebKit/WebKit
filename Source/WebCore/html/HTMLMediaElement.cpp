@@ -147,7 +147,6 @@
 #include "TextTrackRepresentation.h"
 #include "ThreadableBlobRegistry.h"
 #include "TimeRanges.h"
-#include "TrackOpaqueRoot.h"
 #include "UserContentController.h"
 #include "UserGestureIndicator.h"
 #include "VTTCue.h"
@@ -237,6 +236,11 @@
 #include "MediaSessionCoordinator.h"
 #endif
 
+#include "MediaControlTextTrackContainerElement.h"
+#include "WebCoreOpaqueRootInlines.h"
+#include <JavaScriptCore/AbstractSlotVisitorInlines.h>
+#include <JavaScriptCore/SlotVisitorInlines.h>
+
 #if RELEASE_LOG_DISABLED
 #define HTMLMEDIAELEMENT_RELEASE_LOG_WITH_THIS(thisPtr, formatString, ...) do { } while (0)
 #else
@@ -270,15 +274,16 @@ struct LogArgument<URL> {
         UNUSED_PARAM(url);
         return "[url]"_s;
 #endif
+
     }
 };
 }
 
 namespace WebCore {
 
-using TextTrackCueIntervalTree = PODIntervalTree<MediaTime, CheckedPtr<TextTrackCue>>;
+using TextTrackCueIntervalTree = PODIntervalTree<MediaTime, TextTrackCue*>; // See CueInterval (HTMLMediaElement.h).
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLMediaElement);
+static_assert(gcWeakPtrBasesAreValid<HTMLMediaElement>());
 
 static const Seconds SeekRepeatDelay { 100_ms };
 static const double SeekTime = 0.2;
@@ -409,7 +414,7 @@ public:
     }
     ~TrackDisplayUpdateScope()
     {
-        if (RefPtr element = m_element.ptr())
+        if (auto* element = m_element.ptr())
             element->endIgnoringTrackDisplayUpdateRequests();
     }
 
@@ -432,9 +437,9 @@ struct HTMLMediaElement::TrackGroup {
     bool hasSrcLang { false };
 };
 
-HashSet<WeakRef<HTMLMediaElement>>& HTMLMediaElement::allMediaElements()
+WeakHashSet<HTMLMediaElement>& HTMLMediaElement::allMediaElements()
 {
-    static NeverDestroyed<HashSet<WeakRef<HTMLMediaElement>>> elements;
+    static NeverDestroyed<WeakHashSet<HTMLMediaElement>> elements;
     return elements;
 }
 
@@ -453,7 +458,7 @@ struct MediaElementSessionInfo {
 
 static MediaElementSessionInfo mediaElementSessionInfoForSession(const MediaElementSession& session, MediaElementSession::PlaybackControlsPurpose purpose)
 {
-    if (RefPtr element = session.element()) {
+    if (auto* element = session.element()) {
         return {
             &session,
             purpose,
@@ -667,7 +672,6 @@ HTMLMediaElement::HTMLMediaElement(const QualifiedName& tagName, Document& docum
     , m_haveVisibleTextTrack(false)
     , m_processingPreferenceChange(false)
     , m_volumeLocked(defaultVolumeLocked())
-    , m_trackOpaqueRoot(TrackOpaqueRoot::create(WebCoreOpaqueRoot { this }))
 #if USE(AUDIO_SESSION)
     , m_categoryAtMostRecentPlayback(AudioSessionCategory::None)
     , m_modeAtMostRecentPlayback(AudioSessionMode::Default)
@@ -714,7 +718,7 @@ void HTMLMediaElement::invalidateMediaSession()
     if (!mediaSession)
         return;
 
-    mediaSession->unregisterWithDocument(protect(document()));
+    mediaSession->unregisterWithDocument(document());
     mediaSession->invalidateClient();
     m_mediaSession = nullptr;
 }
@@ -793,99 +797,105 @@ void HTMLMediaElement::initializeMediaSession()
     mediaSession->clientWillBeginAutoplaying();
 }
 
+// At sweep (phase3-spec §7.2). The GC has cleared every weak pointer to this element (the client interfaces are
+// GCWeakPtrBases), so the document's media sets, the tracks' clients, the audio session's observers, the
+// lazy-load observer, the CDM clients and the media controller's list no longer see it. What remains is done in
+// two steps:
+//  - now, with owned memory only: stop the timers, tell the player to forget its client (it is refcounted and
+//    may outlive this element), invalidate the session's client;
+//  - after the sweep, with the non-GC objects moved out of this element and a weak pointer to the document:
+//    release the load-event delay, unregister the session, detach MediaSource and media keys, recompute the
+//    document's media state. A dead document needs none of that.
 HTMLMediaElement::~HTMLMediaElement()
 {
     HTMLMEDIAELEMENT_RELEASE_LOG(Destructor);
 
     if (m_seekRequest->hasCallback())
         m_seekRequest->disconnect();
-
     if (m_beginPlaybackRequest->hasCallback())
         m_beginPlaybackRequest->disconnect();
 
-    invalidateWatchtimeTimer();
-    invalidateBufferingStopwatch();
+    // Without their diagnostic logging, which needs the page.
+    if (auto watchtimeTimer = std::exchange(m_watchtimeTimer, nullptr))
+        watchtimeTimer->stop();
+    if (RefPtr bufferingStopwatch = m_bufferingStopwatch; bufferingStopwatch && bufferingStopwatch->isActive())
+        bufferingStopwatch->stop();
 
     beginIgnoringTrackDisplayUpdateRequests();
 
-    m_trackOpaqueRoot->clear();
-
-    if (m_textTracks) {
-        for (unsigned i = 0; i < m_textTracks->length(); ++i) {
-            RefPtr track = m_textTracks->item(i);
-            track->clearClient(*this);
-        }
-    }
-
-    if (m_audioTracks) {
-        for (unsigned i = 0; i < m_audioTracks->length(); ++i) {
-            Ref track = m_audioTracks->item(i);
-            track->clearClient(*this);
-        }
-    }
-
-    if (m_videoTracks) {
-        for (unsigned i = 0; i < m_videoTracks->length(); ++i) {
-            Ref track = m_videoTracks->item(i);
-            track->clearClient(*this);
-        }
-    }
-
-    allMediaElements().remove(*this);
-
-    LazyLoadElementObserver::unobserve(*this, protect(document()));
-
-    setShouldDelayLoadEvent(false);
-
-#if USE(AUDIO_SESSION)
-    AudioSession::singleton().removeConfigurationChangeObserver(*this);
-#endif
-
-#if ENABLE(WIRELESS_PLAYBACK_TARGET)
-    if (hasTargetAvailabilityListeners()) {
-        m_hasPlaybackTargetAvailabilityListeners = false;
-        if (RefPtr mediaSession = m_mediaSession)
-            mediaSession->setHasPlaybackTargetAvailabilityListeners(false);
-        updateMediaState();
-    }
-#endif
-
-    if (RefPtr mediaController = m_mediaController) {
-        mediaController->removeMediaElement(*this);
-        m_mediaController = nullptr;
-    }
-
-#if ENABLE(MEDIA_SOURCE)
-    if (auto mediaProvider = std::exchange(m_mediaProvider, { }); mediaProvider && std::holds_alternative<Ref<MediaSource>>(*mediaProvider))
-        protect(std::get<Ref<MediaSource>>(*mediaProvider))->elementIsShuttingDown();
-    if (RefPtr mediaSource = std::exchange(m_mediaSource, { }))
-        mediaSource->elementIsShuttingDown();
-#endif
-
-#if ENABLE(LEGACY_ENCRYPTED_MEDIA)
-    webkitSetMediaKeys(nullptr);
-#endif
+    // The tracks' client sets are weak (TextTrackClient and friends are GCWeakPtrBases), so this element is
+    // already gone from them. The track lists, the tracks and their cues are GC objects that died with this
+    // element unless something else keeps them; the cue tree's raw pointers are not used again.
 
 #if ENABLE(ENCRYPTED_MEDIA)
-    if (RefPtr mediaKeys = std::exchange(m_mediaKeys, nullptr)) {
-        mediaKeys->detachCDMClient(*this);
-        if (RefPtr player = m_player)
-            player->cdmInstanceDetached(mediaKeys->cdmInstance());
-        updateMediaState();
-    }
+    RefPtr mediaKeys = std::exchange(m_mediaKeys, nullptr);
+    if (RefPtr player = m_player; player && mediaKeys)
+        player->cdmInstanceDetached(mediaKeys->cdmInstance());
 #endif
 
     m_completelyLoaded = true;
 
-    if (RefPtr player = m_player) {
+    RefPtr player = std::exchange(m_player, nullptr);
+    if (player)
         player->invalidate();
-        m_player = nullptr;
-    }
 
-    schedulePlaybackControlsManagerUpdate();
+    RefPtr mediaSession = std::exchange(m_mediaSession, nullptr);
+    if (mediaSession)
+        mediaSession->invalidateClient();
 
-    invalidateMediaSession();
-    unregisterWithDocument(Ref<Document> { document() });
+    m_screenPropertiesChangedObserver = nullptr;
+
+    deferUntilAfterSweep([
+#if ENABLE(MEDIA_SOURCE)
+        mediaProvider = std::exchange(m_mediaProvider, { }),
+        mediaSource = std::exchange(m_mediaSource, { }),
+#endif
+#if ENABLE(LEGACY_ENCRYPTED_MEDIA)
+        webKitMediaKeys = std::exchange(m_webKitMediaKeys, nullptr),
+#endif
+#if ENABLE(ENCRYPTED_MEDIA)
+        mediaKeys = WTF::move(mediaKeys),
+#endif
+#if ENABLE(SPEECH_SYNTHESIS)
+        speechSynthesis = std::exchange(m_speechSynthesis, nullptr),
+#endif
+        document = m_documentForGCTeardown,
+        shouldDelayLoadEvent = static_cast<bool>(m_shouldDelayLoadEvent),
+        player = WTF::move(player),
+        mediaSession = WTF::move(mediaSession),
+        mediaController = std::exchange(m_mediaController, nullptr)
+    ] {
+        UNUSED_PARAM(player); // Released here, after the sweep.
+        if (mediaController)
+            mediaController->removeMediaElementsClearedByGC();
+#if ENABLE(MEDIA_SOURCE)
+        if (mediaProvider && std::holds_alternative<Ref<MediaSource>>(*mediaProvider))
+            protect(std::get<Ref<MediaSource>>(*mediaProvider))->elementIsShuttingDown();
+        if (mediaSource)
+            mediaSource->elementIsShuttingDown();
+#endif
+#if ENABLE(LEGACY_ENCRYPTED_MEDIA)
+        if (webKitMediaKeys)
+            webKitMediaKeys->setMediaElement(nullptr);
+#endif
+#if ENABLE(SPEECH_SYNTHESIS)
+        if (speechSynthesis)
+            speechSynthesis->cancel();
+#endif
+#if ENABLE(ENCRYPTED_MEDIA)
+        UNUSED_PARAM(mediaKeys); // Its CDM client set is weak.
+#endif
+        RefPtr protectedDocument = document.get();
+        if (mediaSession)
+            mediaSession->unregisterAfterClientDied(protectedDocument.get());
+        if (!protectedDocument)
+            return;
+        if (shouldDelayLoadEvent)
+            protectedDocument->decrementLoadEventDelayCount();
+        if (RefPtr page = protectedDocument->page())
+            page->schedulePlaybackControlsManagerUpdate();
+        protectedDocument->updateIsPlayingMedia();
+    });
 }
 
 std::optional<MediaPlayerIdentifier> HTMLMediaElement::playerIdentifier() const
@@ -938,6 +948,7 @@ WeakPtr<PlatformMediaSessionInterface> HTMLMediaElement::selectBestMediaSession(
 
 void HTMLMediaElement::registerWithDocument(Document& document)
 {
+    m_documentForGCTeardown = document;
     document.registerMediaElement(*this);
 
     protect(mediaSession())->registerWithDocument(document);
@@ -1030,12 +1041,12 @@ void HTMLMediaElement::didMoveToNewDocument(Document& oldDocument, Document& new
 
 void HTMLMediaElement::prepareForDocumentSuspension()
 {
-    protect(mediaSession())->unregisterWithDocument(protect(document()));
+    protect(mediaSession())->unregisterWithDocument(document());
 }
 
 void HTMLMediaElement::resumeFromDocumentSuspension()
 {
-    protect(mediaSession())->registerWithDocument(protect(document()));
+    protect(mediaSession())->registerWithDocument(document());
     updateShouldAutoplay();
 }
 
@@ -1187,7 +1198,7 @@ Node::NeedsPostConnectionSteps HTMLMediaElement::insertionSteps(InsertionType in
 
 void HTMLMediaElement::postConnectionSteps()
 {
-    Ref protectedThis { *this }; // prepareForLoad may result in a 'beforeload' event, which can make arbitrary DOM mutations.
+    GCKeepAliveRef protectedThis { *this }; // prepareForLoad may result in a 'beforeload' event, which can make arbitrary DOM mutations.
 
     HTMLMEDIAELEMENT_RELEASE_LOG(PostConnectionSteps);
 
@@ -1204,8 +1215,8 @@ void HTMLMediaElement::postConnectionSteps()
 
     configureMediaControls();
 
-    if (protect(document())->quirks().needsYouTubeCaptionsQuirk()) {
-        DocumentMediaElement::from(protect(document())).setupAndCallYouTubeQuirkJS([this](JSDOMGlobalObject& globalObject, JSC::JSGlobalObject& lexicalGlobalObject, ScriptController&, DOMWrapperWorld&) {
+    if (keepAlive(document())->quirks().needsYouTubeCaptionsQuirk()) {
+        DocumentMediaElement::from(keepAlive(document())).setupAndCallYouTubeQuirkJS([this](JSDOMGlobalObject& globalObject, JSC::JSGlobalObject& lexicalGlobalObject, ScriptController&, DOMWrapperWorld&) {
             auto& vm = globalObject.vm();
             auto scope = DECLARE_THROW_SCOPE(vm);
 
@@ -1234,8 +1245,8 @@ void HTMLMediaElement::postConnectionSteps()
         });
     }
 
-    if (protect(document())->quirks().needsCNNCaptionQuirk()) {
-        DocumentMediaElement::from(protect(document())).setupAndCallCNNQuirkJS([this](JSDOMGlobalObject& globalObject, JSC::JSGlobalObject& lexicalGlobalObject, ScriptController&, DOMWrapperWorld&) {
+    if (keepAlive(document())->quirks().needsCNNCaptionQuirk()) {
+        DocumentMediaElement::from(keepAlive(document())).setupAndCallCNNQuirkJS([this](JSDOMGlobalObject& globalObject, JSC::JSGlobalObject& lexicalGlobalObject, ScriptController&, DOMWrapperWorld&) {
             auto& vm = globalObject.vm();
             auto scope = DECLARE_THROW_SCOPE(vm);
 
@@ -1276,12 +1287,12 @@ void HTMLMediaElement::pauseAfterDetachedTask()
     // (now-detached) element by an active test still receive these events.
     if (m_videoFullscreenMode != VideoFullscreenModePictureInPicture && m_networkState > NETWORK_EMPTY && !m_wasInterruptedForInvisibleAutoplay && !m_seeking)
         pause();
-    if (m_videoFullscreenMode == VideoFullscreenModeStandard && !protect(document())->quirks().needsNowPlayingFullscreenSwapQuirk())
+    if (m_videoFullscreenMode == VideoFullscreenModeStandard && !keepAlive(document())->quirks().needsNowPlayingFullscreenSwapQuirk())
         exitFullscreen();
 
     if (m_controlsState == ControlsState::Initializing || m_controlsState == ControlsState::Ready) {
         // Call MediaController.deinitialize() to get rid of circular references.
-        bool isDeinitialized = DocumentMediaElement::from(protect(document())).setupAndCallMediaControlsJS([this](JSDOMGlobalObject& globalObject, JSC::JSGlobalObject& lexicalGlobalObject, ScriptController&, DOMWrapperWorld&) {
+        bool isDeinitialized = DocumentMediaElement::from(keepAlive(document())).setupAndCallMediaControlsJS([this](JSDOMGlobalObject& globalObject, JSC::JSGlobalObject& lexicalGlobalObject, ScriptController&, DOMWrapperWorld&) {
             auto& vm = globalObject.vm();
             auto scope = DECLARE_THROW_SCOPE(vm);
             if (!m_mediaControlsHost)
@@ -1485,7 +1496,6 @@ void HTMLMediaElement::maybeFirePendingPlaying()
 
 void HTMLMediaElement::notifyAboutPlaying(PlayPromiseVector&& pendingPlayPromises)
 {
-    Ref protectedThis { *this }; // The 'playing' event can make arbitrary DOM mutations.
     m_playbackStartedTime = currentMediaTime().toDouble();
     m_hasEverNotifiedAboutPlaying = true;
     // updatePlayState() runs from the admission reply, so report the element as playing here or a
@@ -1690,7 +1700,7 @@ void HTMLMediaElement::clearLazyLoadState()
     m_lazyLoadState = LazyLoadState::NotDeferred;
 
     if (wasDeferred && !shouldObserveViewportIntersection())
-        LazyLoadElementObserver::unobserve(*this, protect(document()));
+        LazyLoadElementObserver::unobserve(*this, document());
 }
 
 void HTMLMediaElement::resumeDeferredMediaResourceLoad()
@@ -1703,7 +1713,7 @@ void HTMLMediaElement::resumeDeferredMediaResourceLoad()
     // An <audio> is observed only to trigger this resumption or build deferred controls, so release it
     // once neither is pending. A <video> keeps tracking intersection for accelerated rendering.
     if (!shouldObserveViewportIntersection())
-        LazyLoadElementObserver::unobserve(*this, protect(document()));
+        LazyLoadElementObserver::unobserve(*this, document());
 
     queueSelectMediaResourceTask();
 }
@@ -1760,7 +1770,7 @@ void HTMLMediaElement::prepareForLoad(IsExplicitLoad isExplicitLoad)
 #endif
 
     m_loadState = WaitingForSource;
-    m_currentSourceNode = nullptr;
+    m_currentSourceNode.clear(*this);
 
 #if ENABLE(ENCRYPTED_MEDIA)
     m_playbackBlockedWaitingForKey = false;
@@ -1909,7 +1919,7 @@ void HTMLMediaElement::selectMediaResource()
         if (m_isWaitingUntilMediaCanStart)
             return;
         m_isWaitingUntilMediaCanStart = true;
-        protect(document())->addMediaCanStartListener(*this);
+        document().addMediaCanStartListener(*this);
         return;
     }
 
@@ -1929,12 +1939,12 @@ void HTMLMediaElement::queueSelectMediaResourceTask()
         // HTMLMediaElement::textTracksAreReady will need "... the text tracks whose mode was not in the
         // disabled state when the element's resource selection algorithm last started".
         // FIXME: Update this to match "populate the list of pending text tracks" step.
-        element.m_textTracksWhenResourceSelectionBegan.clear();
-        if (RefPtr textTracks = element.m_textTracks) {
+        element.m_textTracksWhenResourceSelectionBegan.clear(element);
+        if (RefPtr textTracks = element.m_textTracks.get()) {
             for (unsigned i = 0; i < textTracks->length(); ++i) {
                 Ref track = *textTracks->item(i);
                 if (track->mode() != TextTrack::Mode::Disabled)
-                    element.m_textTracksWhenResourceSelectionBegan.append(WTF::move(track));
+                    element.m_textTracksWhenResourceSelectionBegan.append(element, track);
             }
         }
 
@@ -1956,8 +1966,8 @@ void HTMLMediaElement::queueSelectMediaResourceTask()
             //    but does have a source element child, then let mode be children and let candidate be the first such source element
             //    child in tree order.
             mode = Children;
-            element.m_nextChildNodeToConsider = firstSource;
-            element.m_currentSourceNode = nullptr;
+            element.m_nextChildNodeToConsider.set(element, firstSource);
+            element.m_currentSourceNode.clear(element);
         } else {
             //  Otherwise the media element has no assigned media provider object and has neither a src attribute nor a source
             //  element child: set the networkState to NETWORK_EMPTY, and abort these steps; the synchronous section ends.
@@ -2224,8 +2234,8 @@ void HTMLMediaElement::loadResource(const URL& initialURL, const std::optional<M
         ALWAYS_LOG(logSiteIdentifier, "loading generic blob");
         if (!m_blobURLForReading.isEmpty())
             ThreadableBlobRegistry::unregisterBlobURL(m_blobURLForReading);
-        m_blobURLForReading = { BlobURL::createPublicURL(protect(protect(document())->securityOrigin()).ptr()), protect(document())->topOrigin().data() };
-        ThreadableBlobRegistry::registerBlobURL(protect(protect(document())->securityOrigin()).ptr(), protect(document())->policyContainer(), m_blobURLForReading, m_blob->url());
+        m_blobURLForReading = { BlobURL::createPublicURL(protect(keepAlive(document())->securityOrigin()).ptr()), keepAlive(document())->topOrigin().data() };
+        ThreadableBlobRegistry::registerBlobURL(protect(keepAlive(document())->securityOrigin()).ptr(), keepAlive(document())->policyContainer(), m_blobURLForReading, m_blob->url());
 
         url = m_blobURLForReading;
         if (!mimeType)
@@ -2249,9 +2259,9 @@ void HTMLMediaElement::loadResource(const URL& initialURL, const std::optional<M
         .mimeTypeWasInferredFromExtension = mimeTypeWasInferredFromExtension,
         .requiresRemotePlayback = !!m_remotePlaybackConfiguration,
         .supportsLimitedMatroska = limitedMatroskaSupportEnabled(),
-        .disableTeardownOnVisibilityChange = protect(document())->quirks().shouldDisableMediaLayerTeardownOnPageVisibilityChangeQuirk(),
+        .disableTeardownOnVisibilityChange = keepAlive(document())->quirks().shouldDisableMediaLayerTeardownOnPageVisibilityChangeQuirk(),
 #if ENABLE(MEDIA_SOURCE)
-        .supportsProgressMonitoringOverride = protect(document())->quirks().needsSupportsProgressMonitoring() ? std::optional<bool> { true } : std::nullopt,
+        .supportsProgressMonitoringOverride = keepAlive(document())->quirks().needsSupportsProgressMonitoring() ? std::optional<bool> { true } : std::nullopt,
 #endif
     };
 
@@ -2271,7 +2281,7 @@ void HTMLMediaElement::loadResource(const URL& initialURL, const std::optional<M
         mediaSource->setLogIdentifier(m_logIdentifier);
 #endif
         if (url.protocolIs(mediaSourceBlobProtocol) && mediaSource->detachable()) {
-            protect(document())->addConsoleMessage(MessageSource::MediaSource, MessageLevel::Error, makeString("Unable to attach detachable MediaSource via blob URL, use srcObject attribute"_s));
+            document().addConsoleMessage(MessageSource::MediaSource, MessageLevel::Error, makeString("Unable to attach detachable MediaSource via blob URL, use srcObject attribute"_s));
             return mediaLoadingFailed(MediaPlayer::NetworkState::FormatError);
         }
 
@@ -2435,6 +2445,15 @@ void HTMLMediaElement::updateActiveTextTrackCues(const MediaTime& movieTime)
     }
 
     m_lastTextTrackUpdateTime = movieTime;
+
+    // The cues are kept by their tracks (CueInterval), but what follows allocates GC objects and calls out (pause(),
+    // events, speech): pin them while it runs, so that the raw pointers in these lists stay valid whatever happens.
+    Vector<Ref<TextTrackCue>> protectedCues;
+    protectedCues.reserveInitialCapacity(currentCues.size() + missedCues.size() + previousCues.size());
+    for (auto* cues : { &currentCues, &missedCues, &previousCues }) {
+        for (auto& interval : *cues)
+            protectedCues.append(*interval.data());
+    }
 
     // 5 - If the time was reached through the usual monotonic increase of the
     // current playback position during normal playback, and if the user agent
@@ -2766,7 +2785,7 @@ bool HTMLMediaElement::shouldSpeakCueTextForTime(const MediaTime& time)
 SpeechSynthesis& HTMLMediaElement::speechSynthesis()
 {
     if (!m_speechSynthesis) {
-        m_speechSynthesis = SpeechSynthesis::create(protect(document()));
+        m_speechSynthesis = SpeechSynthesis::create(keepAlive(document()));
         m_speechSynthesis->removeBehaviorRestriction(SpeechSynthesis::BehaviorRestrictionFlags::RequireUserGestureForSpeechStart);
     }
 
@@ -2855,8 +2874,8 @@ void HTMLMediaElement::textTrackModeChanged(TextTrack& track, TextTrack::ModeCha
     // list so textTracksAreReady() blocks ready state advancement until this track
     // finishes loading. Don't do this if the ready state has already advanced, as that
     // would cause a readyState regression and re-fire canplaythrough.
-    if (track.mode() != TextTrack::Mode::Disabled && !m_textTracksWhenResourceSelectionBegan.contains(&track) && m_readyState < HAVE_FUTURE_DATA)
-        m_textTracksWhenResourceSelectionBegan.append(track);
+    if (track.mode() != TextTrack::Mode::Disabled && !m_textTracksWhenResourceSelectionBegan.contains(track) && m_readyState < HAVE_FUTURE_DATA)
+        m_textTracksWhenResourceSelectionBegan.append(*this, track);
 
     if (track.mode() != TextTrack::Mode::Disabled && trackIsLoaded)
         textTrackAddCues(track, *protect(track.cues()));
@@ -2975,6 +2994,15 @@ void HTMLMediaElement::textTrackAddCue(TextTrack& track, TextTrackCue& cue)
     if (track.mode() == TextTrack::Mode::Disabled)
         return;
 
+    // GC DOM: the cue tree holds raw pointers. It may, because every cue in it is in the cue list of a track in
+    // this element's text track list: m_textTracks traces the track, the track its cue list, the list the cue.
+    // A cue leaves the tree in the call that takes it out of its track (TextTrack::removeCue(), removeAllCues(); and
+    // cueWillChange() until cueDidChange()), before its track is disabled (TextTrack::setMode()) and before its track
+    // leaves the list (removeTextTrack()).
+    ASSERT(cue.track() == &track);
+    ASSERT(m_textTracks && m_textTracks->contains(track));
+    ASSERT(track.cuesInternal() && track.cuesInternal()->item(track.cuesInternal()->cueIndex(cue)) == &cue);
+
     if (!m_cueData)
         lazyInitialize(m_cueData, makeUnique<CueData>());
 
@@ -3048,7 +3076,7 @@ bool HTMLMediaElement::isSafeToLoadURL(const URL& url, InvalidURLAction actionIf
     }
 
     RefPtr frame = document().frame();
-    if (!frame || !protect(protect(document())->securityOrigin())->canDisplay(url, OriginAccessPatternsForWebProcess::singleton())) {
+    if (!frame || !protect(keepAlive(document())->securityOrigin())->canDisplay(url, OriginAccessPatternsForWebProcess::singleton())) {
         if (actionIfInvalid == InvalidURLAction::Complain) {
             FrameLoader::reportLocalLoadFailed(frame.get(), url.stringCenterEllipsizedToLength());
             if (shouldLog)
@@ -3121,7 +3149,7 @@ void HTMLMediaElement::noneSupported()
 
     stopPeriodicTimers();
     m_loadState = WaitingForSource;
-    m_currentSourceNode = nullptr;
+    m_currentSourceNode.clear(*this);
 
     // 4.8.10.5
     // 6 - Reaching this step indicates that the media resource failed to load or that the given
@@ -3206,7 +3234,7 @@ void HTMLMediaElement::mediaLoadingFailedFatally(MediaPlayer::NetworkState error
     scheduleEvent(eventNames().errorEvent);
 
     // 6 - Abort the overall resource selection algorithm.
-    m_currentSourceNode = nullptr;
+    m_currentSourceNode.clear(*this);
 }
 
 void HTMLMediaElement::cancelPendingEventsAndCallbacks()
@@ -3267,7 +3295,7 @@ void HTMLMediaElement::mediaLoadingFailed(MediaPlayer::NetworkState error)
 
         // resource selection algorithm
         // Step 9.Otherwise.9 - Failed with elements: Queue a task, using the DOM manipulation task source, to fire a simple event named error at the candidate element.
-        if (RefPtr currentSourceNode = m_currentSourceNode)
+        if (RefPtr currentSourceNode = m_currentSourceNode.copyRef())
             currentSourceNode->scheduleErrorEvent();
         else
             ALWAYS_LOG(LOGIDENTIFIER, "error event not sent, <source> was removed");
@@ -3524,7 +3552,7 @@ void HTMLMediaElement::setReadyState(MediaPlayer::ReadyState state)
             scheduleResizeEvent(player->naturalSize());
             scheduleEvent(eventNames().loadedmetadataEvent);
 
-            if (m_requestedPlaybackRate > maximumHLSPlaybackRate && protect(document())->quirks().shouldLimitHLSPlaybackRate() && movieLoadType() == HTMLMediaElement::MovieLoadType::HttpLiveStream)
+            if (m_requestedPlaybackRate > maximumHLSPlaybackRate && keepAlive(document())->quirks().shouldLimitHLSPlaybackRate() && movieLoadType() == HTMLMediaElement::MovieLoadType::HttpLiveStream)
                 setPlaybackRate(m_requestedPlaybackRate);
 
             if (m_defaultPlaybackStartPosition > MediaTime::zeroTime()) {
@@ -3542,7 +3570,7 @@ void HTMLMediaElement::setReadyState(MediaPlayer::ReadyState state)
 
             updateRenderer();
 
-            if (RefPtr mediaDocument = dynamicDowncast<MediaDocument>(document()))
+            if (GCKeepAlivePtr mediaDocument = dynamicDowncast<MediaDocument>(document()))
                 mediaDocument->mediaElementNaturalSizeChanged(expandedIntSize(player->naturalSize()));
 
             logMediaLoadRequest(protect(document().page()).get(), player->engineDescription(), String(), true);
@@ -3656,7 +3684,7 @@ void HTMLMediaElement::updateShouldContinueAfterNeedKey()
     RefPtr player = m_player;
     if (!player)
         return;
-    bool shouldContinue = hasEventListeners(eventNames().webkitneedkeyEvent) || (document().settings().encryptedMediaAPIEnabled() && !protect(document())->quirks().hasBrokenEncryptedMediaAPISupportQuirk());
+    bool shouldContinue = hasEventListeners(eventNames().webkitneedkeyEvent) || (document().settings().encryptedMediaAPIEnabled() && !keepAlive(document())->quirks().hasBrokenEncryptedMediaAPISupportQuirk());
     player->setShouldContinueAfterKeyNeeded(shouldContinue);
 }
 #endif
@@ -3676,7 +3704,7 @@ void HTMLMediaElement::mediaPlayerKeyNeeded(const SharedBuffer& initData)
 #if ENABLE(ENCRYPTED_MEDIA)
         // Only fire an error if ENCRYPTED_MEDIA is not enabled, to give clients of the
         // "encrypted" event a chance to handle it without resulting in a synthetic error.
-        && (!document().settings().encryptedMediaAPIEnabled() || protect(document())->quirks().hasBrokenEncryptedMediaAPISupportQuirk())
+        && (!document().settings().encryptedMediaAPIEnabled() || keepAlive(document())->quirks().hasBrokenEncryptedMediaAPISupportQuirk())
 #endif
         ) {
         m_error = MediaError::create(MediaError::MEDIA_ERR_ENCRYPTED, "Media is encrypted"_s);
@@ -3695,7 +3723,7 @@ void HTMLMediaElement::mediaPlayerKeyNeeded(const SharedBuffer& initData)
 
 String HTMLMediaElement::mediaPlayerMediaKeysStorageDirectory() const
 {
-    return protect(document())->mediaKeysStorageDirectory();
+    return document().mediaKeysStorageDirectory();
 }
 
 void HTMLMediaElement::webkitSetMediaKeys(WebKitMediaKeys* mediaKeys)
@@ -3812,7 +3840,7 @@ void HTMLMediaElement::setMediaKeys(MediaKeys* mediaKeys, Ref<DeferredPromise>&&
 
 void HTMLMediaElement::mediaPlayerInitializationDataEncountered(const String& initDataType, RefPtr<ArrayBuffer>&& initData)
 {
-    if (!document().settings().encryptedMediaAPIEnabled() || protect(document())->quirks().hasBrokenEncryptedMediaAPISupportQuirk())
+    if (!document().settings().encryptedMediaAPIEnabled() || keepAlive(document())->quirks().hasBrokenEncryptedMediaAPISupportQuirk())
         return;
 
     // https://w3c.github.io/encrypted-media/#initdata-encountered
@@ -4601,7 +4629,7 @@ void HTMLMediaElement::setPlaybackRate(double rate)
         return;
 #endif
 
-    if (rate > maximumHLSPlaybackRate && protect(document())->quirks().shouldLimitHLSPlaybackRate() && movieLoadType() == HTMLMediaElement::MovieLoadType::HttpLiveStream) {
+    if (rate > maximumHLSPlaybackRate && keepAlive(document())->quirks().shouldLimitHLSPlaybackRate() && movieLoadType() == HTMLMediaElement::MovieLoadType::HttpLiveStream) {
         ALWAYS_LOG(LOGIDENTIFIER, "Limiting rate to ", maximumHLSPlaybackRate);
         rate = maximumHLSPlaybackRate;
     }
@@ -5149,7 +5177,7 @@ void HTMLMediaElement::setMutedInternal(bool muted, ForceMuteChange forceChange)
                     if (RefPtr page = document().page())
                         page->clearMediaUserInteractionToCarryForwardAcrossNavigation();
                 } else if (hasAudio() && volume()) {
-                    Ref document = this->document();
+                    GCKeepAliveRef document = this->document();
                     if (RefPtr mainFrameDocument = document->mainFrameDocument())
                         mainFrameDocument->noteUserDidEnableMediaElementAudio(document);
                 }
@@ -5176,7 +5204,7 @@ void HTMLMediaElement::setMutedInternal(bool muted, ForceMuteChange forceChange)
 
         updateShouldPlay();
 
-        protect(document())->updateIsPlayingMedia();
+        document().updateIsPlayingMedia();
 
 #if ENABLE(WIRELESS_PLAYBACK_TARGET)
         scheduleUpdateMediaState();
@@ -5467,7 +5495,7 @@ void HTMLMediaElement::mediaPlayerDidAddTextTrack(InbandTextTrackPrivate& track)
 {
     // 4.8.10.12.2 Sourcing in-band text tracks
     // 1. Associate the relevant data with a new text track and its corresponding new TextTrack object.
-    Ref textTrack = InbandTextTrack::create(protect(document()), track);
+    Ref textTrack = InbandTextTrack::create(document(), track);
 
     // 2. Set the new text track's kind, label, and language based on the semantics of the relevant data,
     // as defined by the relevant specification. If there is no label in that data, then the label must
@@ -5521,7 +5549,7 @@ void HTMLMediaElement::mediaPlayerDidReportGPUMemoryFootprint(size_t footPrint)
     RefPtr frame = document().frame();
 
     if (frame && !frame->isMainFrame())
-        protect(protect(document())->frameMemoryMonitor())->setUsage(footPrint);
+        protect(keepAlive(document())->frameMemoryMonitor())->setUsage(footPrint);
 }
 
 void HTMLMediaElement::addAudioTrack(Ref<AudioTrack>&& track)
@@ -5542,7 +5570,7 @@ void HTMLMediaElement::addTextTrack(Ref<TextTrack>&& track)
 
     if (!m_requireCaptionPreferencesChangedCallbacks) {
         m_requireCaptionPreferencesChangedCallbacks = true;
-        Ref document = this->document();
+        GCKeepAliveRef document = this->document();
         document->registerForCaptionPreferencesChangedCallbacks(*this);
         if (RefPtr page = document->page()) {
             Ref captionPreferences = protect(page->group())->ensureCaptionPreferences();
@@ -5588,8 +5616,8 @@ bool HTMLMediaElement::removeTextTrack(TextTrack& track, ScheduleEvent scheduleE
     if (!m_textTracks || !m_textTracks->contains(track))
         return false;
 
-    if (m_findCaptionTrack == &track) {
-        m_findCaptionTrack = nullptr;
+    if (m_findCaptionTrack.get() == &track) {
+        m_findCaptionTrack.clear(*this);
         m_findCaptionTrackPreviousMode = std::nullopt;
     }
 
@@ -5701,8 +5729,7 @@ ExceptionOr<void> HTMLMediaElement::removeTextTrack(TextTrack& track)
 AudioTrackList& HTMLMediaElement::ensureAudioTracks()
 {
     if (!m_audioTracks) {
-        lazyInitialize(m_audioTracks, AudioTrackList::create(protect(ActiveDOMObject::scriptExecutionContext()).get()));
-        m_audioTracks->setOpaqueRoot(m_trackOpaqueRoot);
+        m_audioTracks.set(*this, AudioTrackList::create(protect(ActiveDOMObject::scriptExecutionContext()).get()));
     }
 
     return *m_audioTracks;
@@ -5711,8 +5738,7 @@ AudioTrackList& HTMLMediaElement::ensureAudioTracks()
 TextTrackList& HTMLMediaElement::ensureTextTracks()
 {
     if (!m_textTracks) {
-        lazyInitialize(m_textTracks, TextTrackList::create(protect(ActiveDOMObject::scriptExecutionContext()).get()));
-        m_textTracks->setOpaqueRoot(m_trackOpaqueRoot);
+        m_textTracks.set(*this, TextTrackList::create(protect(ActiveDOMObject::scriptExecutionContext()).get()));
         m_textTracks->setDuration(durationMediaTime());
     }
 
@@ -5722,8 +5748,7 @@ TextTrackList& HTMLMediaElement::ensureTextTracks()
 VideoTrackList& HTMLMediaElement::ensureVideoTracks()
 {
     if (!m_videoTracks) {
-        lazyInitialize(m_videoTracks, VideoTrackList::create(protect(ActiveDOMObject::scriptExecutionContext()).get()));
-        m_videoTracks->setOpaqueRoot(m_trackOpaqueRoot);
+        m_videoTracks.set(*this, VideoTrackList::create(protect(ActiveDOMObject::scriptExecutionContext()).get()));
     }
 
     return *m_videoTracks;
@@ -5762,7 +5787,7 @@ void HTMLMediaElement::didRemoveTextTrack(HTMLTrackElement& trackElement)
     // media element's list of text tracks.
     removeTextTrack(textTrack, ScheduleEvent::Yes);
 
-    m_textTracksWhenResourceSelectionBegan.removeFirst(textTrack.ptr());
+    m_textTracksWhenResourceSelectionBegan.removeFirst(*this, textTrack);
 }
 
 void HTMLMediaElement::configureMetadataTextTrackGroup(const TrackGroup& group)
@@ -5802,7 +5827,7 @@ void HTMLMediaElement::configureTextTrackGroup(const TrackGroup& group)
     // track if it is less suitable, and we do want to disable it if another track is more suitable.
     int alreadyVisibleTrackScore = 0;
     if (group.visibleTrack && captionPreferences) {
-        alreadyVisibleTrackScore = captionPreferences->textTrackSelectionScore(protect(*group.visibleTrack), protect(*this));
+        alreadyVisibleTrackScore = captionPreferences->textTrackSelectionScore(protect(*group.visibleTrack), *this);
         currentlyEnabledTracks.append(protect(*group.visibleTrack));
     }
 
@@ -6129,14 +6154,14 @@ RefPtr<TextTrack> HTMLMediaElement::bestFindCaptionTrack() const
 void HTMLMediaElement::updateFindCaptionTrack()
 {
     RefPtr best = hasShowingFindSearchableTextTrackExcept(m_findCaptionTrack.get()) ? nullptr : bestFindCaptionTrack();
-    if (m_findCaptionTrack == best)
+    if (m_findCaptionTrack.get() == best)
         return;
 
-    if (RefPtr previous = m_findCaptionTrack; previous && m_findCaptionTrackPreviousMode && previous->mode() == TextTrack::Mode::Showing)
+    if (RefPtr previous = m_findCaptionTrack.get(); previous && m_findCaptionTrackPreviousMode && previous->mode() == TextTrack::Mode::Showing)
         previous->setMode(*m_findCaptionTrackPreviousMode);
     m_findCaptionTrackPreviousMode = std::nullopt;
 
-    m_findCaptionTrack = best;
+    m_findCaptionTrack.set(*this, best.get());
     if (best) {
         m_findCaptionTrackPreviousMode = best->mode();
         best->setMode(TextTrack::Mode::Showing);
@@ -6145,9 +6170,9 @@ void HTMLMediaElement::updateFindCaptionTrack()
 
 void HTMLMediaElement::clearFindCaptionTrack()
 {
-    if (RefPtr findCaptionTrack = m_findCaptionTrack; findCaptionTrack && m_findCaptionTrackPreviousMode && findCaptionTrack->mode() == TextTrack::Mode::Showing)
+    if (RefPtr findCaptionTrack = m_findCaptionTrack.get(); findCaptionTrack && m_findCaptionTrackPreviousMode && findCaptionTrack->mode() == TextTrack::Mode::Showing)
         findCaptionTrack->setMode(*m_findCaptionTrackPreviousMode);
-    m_findCaptionTrack = nullptr;
+    m_findCaptionTrack.clear(*this);
     m_findCaptionTrackPreviousMode = std::nullopt;
 }
 
@@ -6159,7 +6184,7 @@ Vector<MediaTime> HTMLMediaElement::findCueMatches(const String& target, FindOpt
     updateFindCaptionTrack();
 
     Vector<MediaTime> matches;
-    if (RefPtr tracks = m_textTracks) {
+    if (RefPtr tracks = m_textTracks.get()) {
         MediaTime duration = durationMediaTime();
         for (unsigned i = 0; i < tracks->length(); ++i) {
             RefPtr track = tracks->item(i);
@@ -6201,13 +6226,13 @@ bool HTMLMediaElement::havePotentialSourceChild()
 {
     // Stash the current <source> node and next nodes so we can restore them after checking
     // to see there is another potential.
-    RefPtr currentSourceNode = m_currentSourceNode;
-    RefPtr nextNode = m_nextChildNodeToConsider;
+    RefPtr currentSourceNode = m_currentSourceNode.copyRef();
+    RefPtr nextNode = m_nextChildNodeToConsider.copyRef();
 
     auto nextURL = selectNextSourceChild(nullptr, InvalidURLAction::DoNothing);
 
-    m_currentSourceNode = currentSourceNode;
-    m_nextChildNodeToConsider = nextNode;
+    m_currentSourceNode.set(*this, currentSourceNode);
+    m_nextChildNodeToConsider.set(*this, nextNode);
 
     return nextURL.isValid();
 }
@@ -6253,13 +6278,13 @@ URL HTMLMediaElement::selectNextSourceChild(std::optional<MIMEType>* mimeType, I
         // from parsing the URL specified by candidate's src attribute's value
         // relative to the candidate's node document when the src attribute was
         // last changed.
-        mediaURL = protect(source->document())->encodingParseURL(srcValue);
+        mediaURL = keepAlive(source->document())->encodingParseURL(srcValue);
 
-        if (auto mediaQueryList = source->parsedMediaAttribute(protect(document())); !mediaQueryList.isEmpty()) {
+        if (auto mediaQueryList = source->parsedMediaAttribute(document()); !mediaQueryList.isEmpty()) {
             if (shouldLog)
                 INFO_LOG(LOGIDENTIFIER, "'media' is ", source->attributeWithoutSynchronization(mediaAttr));
             LOG(MediaQueries, "HTMLMediaElement %p selectNextSourceChild evaluating media queries", this);
-            if (!MQ::MediaQueryEvaluator { screenAtom(), protect(document()) }.evaluate(mediaQueryList))
+            if (!MQ::MediaQueryEvaluator { screenAtom(), document() }.evaluate(mediaQueryList))
                 goto CheckAgain;
         }
 
@@ -6302,8 +6327,8 @@ URL HTMLMediaElement::selectNextSourceChild(std::optional<MIMEType>* mimeType, I
         // Making it this far means the <source> looks reasonable.
         if (mimeType)
             *mimeType = WTF::move(sourceMIMEType);
-        m_nextChildNodeToConsider = Traversal<HTMLSourceElement>::nextSkippingChildren(source);
-        m_currentSourceNode = WTF::move(source);
+        m_nextChildNodeToConsider.set(*this, Traversal<HTMLSourceElement>::nextSkippingChildren(source));
+        m_currentSourceNode.set(*this, WTF::move(source));
 
         if (shouldLog)
             INFO_LOG(LOGIDENTIFIER, " = ", mediaURL);
@@ -6315,8 +6340,8 @@ CheckAgain:
             source->scheduleErrorEvent();
     }
 
-    m_currentSourceNode = nullptr;
-    m_nextChildNodeToConsider = nullptr;
+    m_currentSourceNode.clear(*this);
+    m_nextChildNodeToConsider.clear(*this);
 
 #if !LOG_DISABLED
     if (shouldLog)
@@ -6350,7 +6375,7 @@ void HTMLMediaElement::sourceWasAdded(HTMLSourceElement& source)
     // attribute and whose networkState has the value NETWORK_EMPTY, the user agent must invoke
     // the media element's resource selection algorithm.
     if (m_networkState == NETWORK_EMPTY) {
-        m_nextChildNodeToConsider = source;
+        m_nextChildNodeToConsider.set(*this, source);
 #if PLATFORM(IOS_FAMILY)
         if (protect(mediaSession())->dataLoadingPermitted())
 #endif
@@ -6360,7 +6385,7 @@ void HTMLMediaElement::sourceWasAdded(HTMLSourceElement& source)
 
     if (m_currentSourceNode && &source == Traversal<HTMLSourceElement>::nextSibling(*m_currentSourceNode.copyRef())) {
         INFO_LOG(LOGIDENTIFIER, "<source> inserted immediately after current source");
-        m_nextChildNodeToConsider = source;
+        m_nextChildNodeToConsider.set(*this, source);
         return;
     }
 
@@ -6383,7 +6408,7 @@ void HTMLMediaElement::sourceWasAdded(HTMLSourceElement& source)
     m_networkState = NETWORK_LOADING;
 
     // 25. Jump back to the find next candidate step above.
-    m_nextChildNodeToConsider = source;
+    m_nextChildNodeToConsider.set(*this, source);
     scheduleNextSourceChild();
 }
 
@@ -6394,17 +6419,17 @@ void HTMLMediaElement::sourceWasRemoved(HTMLSourceElement& source)
         INFO_LOG(LOGIDENTIFIER, "'src' is ", url);
     }
 
-    if (&source != m_currentSourceNode && &source != m_nextChildNodeToConsider)
+    if (&source != m_currentSourceNode.get() && &source != m_nextChildNodeToConsider.get())
         return;
 
-    if (&source == m_nextChildNodeToConsider) {
-        m_nextChildNodeToConsider = m_currentSourceNode ? Traversal<HTMLSourceElement>::nextSibling(*m_currentSourceNode.copyRef()) : nullptr;
+    if (&source == m_nextChildNodeToConsider.get()) {
+        m_nextChildNodeToConsider.set(*this, m_currentSourceNode ? Traversal<HTMLSourceElement>::nextSibling(*m_currentSourceNode.copyRef()) : nullptr);
         INFO_LOG(LOGIDENTIFIER);
-    } else if (&source == m_currentSourceNode) {
+    } else if (&source == m_currentSourceNode.get()) {
         // Clear the current source node pointer, but don't change the movie as the spec says:
         // 4.8.8 - Dynamically modifying a source element and its attribute when the element is already
         // inserted in a video or audio element will have no effect.
-        m_currentSourceNode = nullptr;
+        m_currentSourceNode.clear(*this);
         INFO_LOG(LOGIDENTIFIER, "m_currentSourceNode cleared");
     }
 }
@@ -6681,7 +6706,7 @@ void HTMLMediaElement::mediaPlayerSizeChanged()
     auto naturalSize = player->naturalSize();
     HTMLMEDIAELEMENT_RELEASE_LOG(MediaPlayerSizeChanged, naturalSize.width(), naturalSize.height());
 
-    if (RefPtr mediaDocument = dynamicDowncast<MediaDocument>(document()))
+    if (GCKeepAlivePtr mediaDocument = dynamicDowncast<MediaDocument>(document()))
         mediaDocument->mediaElementNaturalSizeChanged(expandedIntSize(naturalSize));
 
     beginProcessingMediaPlayerCallback();
@@ -6817,7 +6842,7 @@ void HTMLMediaElement::mediaPlayerCharacteristicChanged()
         setAutoplayEventPlaybackState(AutoplayEventPlaybackState::PreventedAutoplay);
     }
 
-    protect(document())->updateIsPlayingMedia();
+    document().updateIsPlayingMedia();
 
     checkForAudioAndVideo();
     updateSleepDisabling();
@@ -7003,7 +7028,7 @@ void HTMLMediaElement::updateVolume()
             player->setVolume(effectiveVolume());
         }
 
-        protect(document())->updateIsPlayingMedia();
+        document().updateIsPlayingMedia();
         return;
     }
 
@@ -7193,7 +7218,7 @@ void HTMLMediaElement::setPlaying(bool playing)
 
     m_playing = playing;
 
-    protect(document())->updateIsPlayingMedia();
+    document().updateIsPlayingMedia();
 
 #if ENABLE(WIRELESS_PLAYBACK_TARGET)
     scheduleUpdateMediaState();
@@ -7280,7 +7305,7 @@ void HTMLMediaElement::userCancelledLoad(ShouldDestroyMediaPlayer shouldDestroyM
     setShouldDelayLoadEvent(false);
 
     // 6 - Abort the overall resource selection algorithm.
-    m_currentSourceNode = nullptr;
+    m_currentSourceNode.clear(*this);
 
     // Reset m_readyState since m_player is gone.
     m_readyState = HAVE_NOTHING;
@@ -7416,7 +7441,7 @@ void HTMLMediaElement::stop()
 {
     HTMLMEDIAELEMENT_RELEASE_LOG(Stop);
 
-    Ref protectedThis { *this };
+    GCKeepAliveRef protectedThis { *this };
     stopWithoutDestroyingMediaPlayer();
     closeTaskQueues();
 
@@ -7428,12 +7453,22 @@ void HTMLMediaElement::stop()
 
     if (RefPtr mediaSession = m_mediaSession)
         mediaSession->stopSession();
+
+#if ENABLE(SPEECH_SYNTHESIS)
+    // GC DOM: a cue being spoken is pinned by m_cueBeingSpoken and by its utterance's completion handler
+    // (VTTCue::prepareToSpeak) until the speech ends, which a stopped document never sees. A live cue adds its
+    // track's opaque root, this element's document, so that document would be kept alive by its own media element.
+    // Release them without the state changes setSpeechSynthesisState() makes (it can resume playback).
+    m_speechState = SpeechSynthesisState::None;
+    if (RefPtr cueBeingSpoken = std::exchange(m_cueBeingSpoken, nullptr))
+        cueBeingSpoken->cancelSpeaking();
+#endif
 }
 
 void HTMLMediaElement::suspend(ReasonForSuspension reason)
 {
     ALWAYS_LOG(LOGIDENTIFIER, static_cast<int>(reason));
-    Ref protectedThis { *this };
+    GCKeepAliveRef protectedThis { *this };
 
     m_resumeTaskCancellationGroup.cancel();
 
@@ -7574,7 +7609,7 @@ bool HTMLMediaElement::elementIsHidden() const
     if (m_videoFullscreenMode != VideoFullscreenModeNone)
         return false;
 
-    return protect(document())->hidden() && (!m_player || !m_player->isVisibleForCanvas());
+    return keepAlive(document())->hidden() && (!m_player || !m_player->isVisibleForCanvas());
 }
 
 void HTMLMediaElement::visibilityStateChanged()
@@ -7638,7 +7673,7 @@ void HTMLMediaElement::setTextTrackRepresentation(TextTrackRepresentation* repre
         player->setTextTrackRepresentation(representation);
 
     if (!representation) {
-        protect(document())->clearMediaElementShowingTextTrack();
+        document().clearMediaElementShowingTextTrack();
         return;
     }
 
@@ -7770,7 +7805,7 @@ bool HTMLMediaElement::hasWirelessPlaybackTargetAlternative() const
 {
     if (m_loadState != LoadingFromSourceElement)
         return false;
-    for (Ref source : childrenOfType<HTMLSourceElement>(*this)) {
+    for (GCKeepAliveRef source : childrenOfType<HTMLSourceElement>(*this)) {
         auto mediaURL = source->getNonEmptyURLAttribute(srcAttr);
         bool maybeSuitable = !mediaURL.isEmpty();
 #if ENABLE(MEDIA_SOURCE)
@@ -7844,7 +7879,7 @@ void HTMLMediaElement::dispatchEvent(Event& event)
 
     if (event.type() == eventNames().endedEvent) {
         if (m_removedBehaviorRestrictionsAfterFirstUserGesture)
-            protect(document())->userActivatedMediaFinishedPlaying();
+            document().userActivatedMediaFinishedPlaying();
 
         updateSleepDisabling();
     }
@@ -7856,7 +7891,7 @@ void HTMLMediaElement::dispatchEvent(Event& event)
     // changing the behavior of existing clients listening for the prefixed
     // "webkitfullscreenchange" event.
     if (event.type() == eventNames().fullscreenchangeEvent) {
-        if (RefPtr root = userAgentShadowRoot())
+        if (GCKeepAlivePtr root = userAgentShadowRoot())
             root->dispatchEvent(Event::create(eventNames().fullscreenchangeEvent, Event::CanBubble::No, Event::IsCancelable::No));
     }
 
@@ -8048,7 +8083,7 @@ void HTMLMediaElement::setPlayerIdentifierForVideoElement()
     if (!window)
         return;
 
-    if (RefPtr asVideo = dynamicDowncast<HTMLVideoElement>(*this)) {
+    if (auto* asVideo = dynamicDowncast<HTMLVideoElement>(*this)) {
         auto& client = document().page()->chrome().client();
         client.setPlayerIdentifierForVideoElement(*asVideo);
     }
@@ -8152,7 +8187,7 @@ void HTMLMediaElement::exitFullscreen()
     m_waitingToEnterFullscreen = false;
 
 #if ENABLE(FULLSCREEN_API)
-    Ref fullscreen = protect(document())->fullscreen();
+    Ref fullscreen = document().fullscreen();
     if (fullscreen->fullscreenElement() == this) {
         if (fullscreen->isFullscreen()) {
             setChangingVideoFullscreenMode(true);
@@ -8234,7 +8269,7 @@ void HTMLMediaElement::willBecomeFullscreenElement(VideoFullscreenMode mode)
 
 #if PLATFORM(MAC) && ENABLE(VIDEO_PRESENTATION_MODE)
     if (oldVideoFullscreenMode == VideoFullscreenModePictureInPicture) {
-        if (RefPtr video = dynamicDowncast<HTMLVideoElement>(*this)) {
+        if (auto* video = dynamicDowncast<HTMLVideoElement>(*this)) {
             if (RefPtr page = document().page(); page && mode == VideoFullscreenModeInWindow)
                 page->chrome().client().exitVideoFullscreenForVideoElement(*video);
             else
@@ -8418,8 +8453,8 @@ bool HTMLMediaElement::textTracksAreReady() const
     // in the disabled state when the element's resource selection algorithm last started now
     // have a text track readiness state of loaded or failed to load.
     for (unsigned i = 0; i < m_textTracksWhenResourceSelectionBegan.size(); ++i) {
-        if (m_textTracksWhenResourceSelectionBegan[i]->readinessState() == TextTrack::Loading
-            || m_textTracksWhenResourceSelectionBegan[i]->readinessState() == TextTrack::NotLoaded)
+        if (m_textTracksWhenResourceSelectionBegan[i].readinessState() == TextTrack::Loading
+            || m_textTracksWhenResourceSelectionBegan[i].readinessState() == TextTrack::NotLoaded)
             return false;
     }
 
@@ -8435,7 +8470,7 @@ void HTMLMediaElement::textTrackReadyStateChanged(TextTrack* track)
         // cues can be accumulated with the old ones, that's why they needs to be flushed
         updateTextTrackDisplay();
     }
-    if (RefPtr player = m_player; player && m_textTracksWhenResourceSelectionBegan.contains(track)) {
+    if (RefPtr player = m_player; player && m_textTracksWhenResourceSelectionBegan.contains(*track)) {
         if (track->readinessState() != TextTrack::Loading)
             setReadyState(player->readyState());
     }
@@ -8597,7 +8632,7 @@ void HTMLMediaElement::setShouldDelayLoadEvent(bool shouldDelay)
     if (shouldDelay)
         document().incrementLoadEventDelayCount();
     else
-        protect(document())->decrementLoadEventDelayCount();
+        document().decrementLoadEventDelayCount();
 }
 
 NODELETE static String& sharedMediaCacheDirectory()
@@ -8663,7 +8698,7 @@ void HTMLMediaElement::configureMediaControls()
 
     // The spatial video renderer lives alongside the controls in the shadow tree, so a projected
     // video needs them to exist even when they are never shown.
-    if (RefPtr videoElement = dynamicDowncast<HTMLVideoElement>(*this); videoElement && videoElement->hasSpatialVideoProjection())
+    if (auto* videoElement = dynamicDowncast<HTMLVideoElement>(*this); videoElement && videoElement->hasSpatialVideoProjection())
         forceControls = true;
 
 #if ENABLE(WIRELESS_PLAYBACK_TARGET)
@@ -8700,7 +8735,7 @@ bool HTMLMediaElement::deferMediaControlsIfNeeded()
         return false;
 
     // The first build in a document starts loading the icon images that later builds share, so it happens at once.
-    if (!DocumentMediaElement::from(protect(document())).hasBuiltMediaControls())
+    if (!DocumentMediaElement::from(keepAlive(document())).hasBuiltMediaControls())
         return false;
 
     if (m_controlsState == ControlsState::None) {
@@ -8728,7 +8763,7 @@ void HTMLMediaElement::cancelDeferredMediaControls()
 
     m_controlsState = ControlsState::None;
     if (!shouldObserveViewportIntersection())
-        LazyLoadElementObserver::unobserve(*this, protect(document()));
+        LazyLoadElementObserver::unobserve(*this, document());
 }
 
 void HTMLMediaElement::ensureMediaControlsStyleSheets()
@@ -8740,11 +8775,11 @@ void HTMLMediaElement::ensureMediaControlsStyleSheets()
     if (styleSheets.isEmpty())
         return;
 
-    Ref shadowRoot = ensureUserAgentShadowRoot();
+    auto& shadowRoot = ensureUserAgentShadowRoot();
     for (auto& styleSheet : styleSheets) {
-        Ref style = HTMLStyleElement::create(protect(document()));
+        Ref style = HTMLStyleElement::create(document());
         style->setTextContent(WTF::move(styleSheet));
-        shadowRoot->appendChild(style);
+        shadowRoot.appendChild(style);
         // Every media element must share one parsed copy of these sheets. There is no sheet yet if the host is not connected.
         ASSERT(!style->sheet() || style->sheet()->contents().isCacheableWithNoBaseURLDependency());
     }
@@ -8834,7 +8869,6 @@ void HTMLMediaElement::markCaptionAndSubtitleTracksAsUnconfigured(ReconfigureMod
     m_processingPreferenceChange = true;
     m_configureTextTracksTaskCancellationGroup.cancel();
     if (mode == Immediately) {
-        Ref protectedThis { *this }; // configureTextTracks calls methods that can trigger arbitrary DOM mutations.
         configureTextTracks();
     }
     else
@@ -8999,7 +9033,7 @@ void HTMLMediaElement::setMediaGroup(const String& group)
     // 4. If there is another media element whose Document is the same as m's Document (even if one or both
     // of these elements are not actually in the Document),
     // FIXME: It does not seem OK that this algorithm iterates the media elements in a random order.
-    protect(document())->forEachMediaElement([&] (HTMLMediaElement& element) {
+    document().forEachMediaElement([&] (HTMLMediaElement& element) {
         // and which also has a mediagroup attribute, and whose mediagroup attribute has the same value as
         // the new value of m's mediagroup attribute,
         if (&element != this && !controller() && element.mediaGroup() == group) {
@@ -9010,7 +9044,7 @@ void HTMLMediaElement::setMediaGroup(const String& group)
 
     // Otherwise, let controller be a newly created MediaController.
     if (!controller())
-        setController(MediaController::create(protect(document())));
+        setController(MediaController::create(keepAlive(document())));
 }
 
 MediaController* HTMLMediaElement::controller() const
@@ -9257,7 +9291,7 @@ NODELETE static inline PlatformTextTrackData::TrackMode toPlatform(TextTrack::Mo
 Vector<Ref<PlatformTextTrack>> HTMLMediaElement::outOfBandTrackSources()
 {
     Vector<Ref<PlatformTextTrack>> outOfBandTrackSources;
-    for (Ref trackElement : childrenOfType<HTMLTrackElement>(*this)) {
+    for (GCKeepAliveRef trackElement : childrenOfType<HTMLTrackElement>(*this)) {
         URL url = trackElement->getNonEmptyURLAttribute(srcAttr);
         if (url.isEmpty())
             continue;
@@ -9330,13 +9364,13 @@ bool HTMLMediaElement::mediaPlayerIsLooping() const
 
 CachedResourceLoader* HTMLMediaElement::mediaPlayerCachedResourceLoader() const
 {
-    return &protect(document())->cachedResourceLoader();
+    return &document().cachedResourceLoader();
 }
 
 Ref<PlatformMediaResourceLoader> HTMLMediaElement::mediaPlayerCreateResourceLoader()
 {
     auto destination = isVideo() ? FetchOptions::Destination::Video : FetchOptions::Destination::Audio;
-    Ref mediaResourceLoader = MediaResourceLoader::create(protect(document()), *this, crossOrigin(), destination);
+    Ref mediaResourceLoader = MediaResourceLoader::create(document(), *this, crossOrigin(), destination);
 
     m_lastMediaResourceLoaderForTesting = mediaResourceLoader.get();
 
@@ -9553,7 +9587,7 @@ void HTMLMediaElement::removeBehaviorRestrictionsAfterFirstUserGesture(MediaElem
 
     protect(mediaSession())->removeBehaviorRestriction(restrictionsToRemove);
 
-    if (RefPtr mainFrameDocument = protect(document())->mainFrameDocument())
+    if (auto* mainFrameDocument = document().mainFrameDocument())
         mainFrameDocument->noteUserInteractionWithMediaElement();
     else
         LOG_ONCE(SiteIsolation, "Unable to fully perform HTMLMediaElement::removeBehaviorRestrictionsAfterFirstUserGesture() without access to the main frame document ");
@@ -9561,7 +9595,7 @@ void HTMLMediaElement::removeBehaviorRestrictionsAfterFirstUserGesture(MediaElem
 
 void HTMLMediaElement::updateRateChangeRestrictions()
 {
-    Ref document = this->document();
+    GCKeepAliveRef document = this->document();
     if (!document->ownerElement() && document->isMediaDocument())
         return;
 
@@ -9625,7 +9659,7 @@ void HTMLMediaElement::updateUsesLTRUserInterfaceLayoutDirectionJSProperty()
 
 void HTMLMediaElement::setControllerJSProperty(ASCIILiteral propertyName, JSC::JSValue propertyValue)
 {
-    DocumentMediaElement::from(protect(document())).setupAndCallMediaControlsJS([this, propertyName, propertyValue](JSDOMGlobalObject& globalObject, JSC::JSGlobalObject& lexicalGlobalObject, ScriptController&, DOMWrapperWorld&) {
+    DocumentMediaElement::from(keepAlive(document())).setupAndCallMediaControlsJS([this, propertyName, propertyValue](JSDOMGlobalObject& globalObject, JSC::JSGlobalObject& lexicalGlobalObject, ScriptController&, DOMWrapperWorld&) {
         auto& vm = globalObject.vm();
         auto scope = DECLARE_THROW_SCOPE(vm);
         if (!m_mediaControlsHost)
@@ -9666,7 +9700,7 @@ bool HTMLMediaElement::ensureMediaControls()
     auto controlsReady = false;
     if (oldControlsState == ControlsState::None || oldControlsState == ControlsState::Deferred) {
         ensureMediaControlsStyleSheets();
-        controlsReady = DocumentMediaElement::from(protect(document())).setupAndCallMediaControlsJS([this, mediaControlsScripts = WTF::move(mediaControlsScripts)](JSDOMGlobalObject& globalObject, JSC::JSGlobalObject& lexicalGlobalObject, ScriptController&, DOMWrapperWorld&) {
+        controlsReady = DocumentMediaElement::from(keepAlive(document())).setupAndCallMediaControlsJS([this, mediaControlsScripts = WTF::move(mediaControlsScripts)](JSDOMGlobalObject& globalObject, JSC::JSGlobalObject& lexicalGlobalObject, ScriptController&, DOMWrapperWorld&) {
             auto& vm = globalObject.vm();
             auto scope = DECLARE_THROW_SCOPE(vm);
 
@@ -9684,7 +9718,7 @@ bool HTMLMediaElement::ensureMediaControls()
                 return false;
 
             if (!m_mediaControlsHost)
-                lazyInitialize(m_mediaControlsHost, makeUniqueWithoutRefCountedCheck<MediaControlsHost>(*this));
+                lazyInitialize(m_mediaControlsHost, createMediaControlsHost());
 
             auto mediaJSWrapper = toJS(&lexicalGlobalObject, &globalObject, *this);
             auto mediaControlsHostJSWrapper = toJS(&lexicalGlobalObject, &globalObject, *m_mediaControlsHost);
@@ -9716,7 +9750,7 @@ bool HTMLMediaElement::ensureMediaControls()
             return true;
         });
     } else if (oldControlsState == ControlsState::PartiallyDeinitialized) {
-        controlsReady = DocumentMediaElement::from(protect(document())).setupAndCallMediaControlsJS([this](JSDOMGlobalObject& globalObject, JSC::JSGlobalObject& lexicalGlobalObject, ScriptController&, DOMWrapperWorld&) {
+        controlsReady = DocumentMediaElement::from(keepAlive(document())).setupAndCallMediaControlsJS([this](JSDOMGlobalObject& globalObject, JSC::JSGlobalObject& lexicalGlobalObject, ScriptController&, DOMWrapperWorld&) {
             auto& vm = globalObject.vm();
             auto scope = DECLARE_THROW_SCOPE(vm);
 
@@ -9735,7 +9769,7 @@ bool HTMLMediaElement::ensureMediaControls()
                 return false;
 
             if (!m_mediaControlsHost)
-                lazyInitialize(m_mediaControlsHost, makeUniqueWithoutRefCountedCheck<MediaControlsHost>(*this));
+                lazyInitialize(m_mediaControlsHost, createMediaControlsHost());
 
             auto mediaJSWrapper = toJS(&lexicalGlobalObject, &globalObject, *this);
             auto mediaControlsHostJSWrapper = toJS(&lexicalGlobalObject, &globalObject, *m_mediaControlsHost);
@@ -9766,14 +9800,14 @@ bool HTMLMediaElement::ensureMediaControls()
 
     m_controlsState = controlsReady ? ControlsState::Ready : oldControlsState;
     if (controlsReady)
-        DocumentMediaElement::from(protect(document())).didBuildMediaControls();
+        DocumentMediaElement::from(keepAlive(document())).didBuildMediaControls();
 
     if (oldControlsState == ControlsState::Deferred) {
         if (!controlsReady)
             LazyLoadElementObserver::observe(*this); // The build may have run script that moved the element between documents.
         else {
             if (!shouldObserveViewportIntersection())
-                LazyLoadElementObserver::unobserve(*this, protect(document()));
+                LazyLoadElementObserver::unobserve(*this, document());
             // The element was laid out before its text track container existed, so size the container and show the active cues.
             if (m_mediaControlsHost && m_haveVisibleTextTrack)
                 m_mediaControlsHost->updateCaptionDisplaySizes(MediaControlsHost::ForceUpdate::Yes);
@@ -9968,7 +10002,7 @@ void HTMLMediaElement::setCurrentSrc(const URL& src)
     m_currentIdentifier = MediaUniqueIdentifier::generate();
 
     if (changed) {
-        if (CheckedPtr cache = protect(document())->existingAXObjectCache())
+        if (CheckedPtr cache = document().existingAXObjectCache())
             cache->onMediaElementCurrentSrcChanged(*this);
     }
 }
@@ -10033,7 +10067,7 @@ void HTMLMediaElement::didReceiveRemoteControlCommand(PlatformMediaSession::Remo
 
 bool HTMLMediaElement::supportsSeeking() const
 {
-    return !protect(document())->quirks().needsSeekingSupportDisabled();
+    return !keepAlive(document())->quirks().needsSeekingSupportDisabled();
 }
 
 #if ENABLE(MEDIA_STREAM)
@@ -10069,7 +10103,7 @@ bool HTMLMediaElement::shouldOverrideBackgroundPlaybackRestriction(PlatformMedia
         }
 #endif
 #if ENABLE(MEDIA_STREAM)
-        if (protect(document())->quirks().shouldEnableCameraBackgroundPlayback() && mediaState().containsAny(MediaProducerMediaState::IsPlayingVideo) && m_mediaStreamSrcObject && protect(m_mediaStreamSrcObject)->hasMatchingTrack(isCameraTrack)) {
+        if (keepAlive(document())->quirks().shouldEnableCameraBackgroundPlayback() && mediaState().containsAny(MediaProducerMediaState::IsPlayingVideo) && m_mediaStreamSrcObject && protect(m_mediaStreamSrcObject)->hasMatchingTrack(isCameraTrack)) {
             INFO_LOG(LOGIDENTIFIER, "returning true because playing a camera MediaStreamTrack");
             return true;
         }
@@ -10105,7 +10139,7 @@ bool HTMLMediaElement::shouldOverrideBackgroundPlaybackRestriction(PlatformMedia
 
 bool HTMLMediaElement::processingUserGestureForMedia() const
 {
-    return protect(document())->processingUserGestureForMedia();
+    return document().processingUserGestureForMedia();
 }
 
 void HTMLMediaElement::processIsSuspendedChanged()
@@ -10188,7 +10222,7 @@ void HTMLMediaElement::updateMediaState()
     protect(mediaSession())->mediaStateDidChange(m_mediaState);
 #endif
 
-    protect(document())->updateIsPlayingMedia();
+    document().updateIsPlayingMedia();
 }
 
 MediaProducerMediaStateFlags HTMLMediaElement::mediaState() const
@@ -10666,7 +10700,7 @@ void HTMLMediaElement::hasObjectViewBoxChanged(bool hasObjectViewBox)
 #if ENABLE(MEDIA_SESSION)
 RefPtr<MediaSession> HTMLMediaElement::mediaSessionIfNeededAndExists() const
 {
-    if (!protect(document())->quirks().needsYouTubeCaptionsQuirk())
+    if (!keepAlive(document())->quirks().needsYouTubeCaptionsQuirk())
         return nullptr;
 
     if (RefPtr window = document().window())
@@ -10769,7 +10803,7 @@ void HTMLMediaElement::mediaStreamCaptureStarted()
 
 SecurityOriginData HTMLMediaElement::documentSecurityOrigin() const
 {
-    return protect(document())->securityOrigin().data();
+    return keepAlive(document())->securityOrigin().data();
 }
 
 void HTMLMediaElement::setShowPosterFlag(bool flag)
@@ -10799,7 +10833,7 @@ void HTMLMediaElement::updateMediaPlayer(IntSize presentationSize, bool shouldMa
     visibilityStateChanged();
     player->setViewportVisibility(viewportVisibility());
 
-    if (protect(document())->quirks().needsVideoShouldMaintainAspectRatioQuirk())
+    if (keepAlive(document())->quirks().needsVideoShouldMaintainAspectRatioQuirk())
         shouldMaintainAspectRatio = true;
 
     player->setShouldMaintainAspectRatio(shouldMaintainAspectRatio);
@@ -10825,7 +10859,7 @@ void HTMLMediaElement::setShowingStats(bool shouldShowStats)
     if (!ensureMediaControls())
         return;
 
-    m_showingStats = DocumentMediaElement::from(protect(document())).setupAndCallMediaControlsJS([this, shouldShowStats](JSDOMGlobalObject& globalObject, JSC::JSGlobalObject& lexicalGlobalObject, ScriptController&, DOMWrapperWorld&) {
+    m_showingStats = DocumentMediaElement::from(keepAlive(document())).setupAndCallMediaControlsJS([this, shouldShowStats](JSDOMGlobalObject& globalObject, JSC::JSGlobalObject& lexicalGlobalObject, ScriptController&, DOMWrapperWorld&) {
         auto& vm = globalObject.vm();
         auto scope = DECLARE_THROW_SCOPE(vm);
 
@@ -11205,7 +11239,7 @@ void HTMLMediaElement::invalidateBufferingStopwatch()
 bool HTMLMediaElement::limitedMatroskaSupportEnabled() const
 {
 #if ENABLE(MEDIA_RECORDER_WEBM)
-    return protect(document())->quirks().needsLimitedMatroskaSupport() || document().settings().limitedMatroskaSupportEnabled();
+    return keepAlive(document())->quirks().needsLimitedMatroskaSupport() || document().settings().limitedMatroskaSupportEnabled();
 #else
     return false;
 #endif
@@ -11280,8 +11314,8 @@ void HTMLMediaElement::rebuildMediaEngineForWirelessPlayback()
     }
 
     case LoadingFromSourceElement:
-        m_currentSourceNode = nullptr;
-        m_nextChildNodeToConsider = childrenOfType<HTMLSourceElement>(*this).first();
+        m_currentSourceNode.clear(*this);
+        m_nextChildNodeToConsider.set(*this, childrenOfType<HTMLSourceElement>(*this).first());
         loadNextSourceChild();
         break;
     }
@@ -11311,6 +11345,42 @@ void HTMLMediaElement::setScreenReserved(bool reserved)
         player->setScreenReserved(reserved);
 }
 #endif
+
+std::unique_ptr<MediaControlsHost> HTMLMediaElement::createMediaControlsHost()
+{
+    auto host = makeUniqueWithoutRefCountedCheck<MediaControlsHost>(*this);
+    // visitGCMembers() reads the host from a GC thread.
+    WTF::storeStoreFence();
+    return host;
+}
+
+template<typename Visitor>
+void HTMLMediaElement::visitGCMembers(Visitor& visitor) const
+{
+    HTMLElement::visitGCMembers(visitor);
+    m_currentSourceNode.visit(visitor, *this);
+    m_nextChildNodeToConsider.visit(visitor, *this);
+    // The track lists (which trace their tracks, and the text tracks their cues: the cue tree's raw pointers rely on
+    // it), the resource-selection snapshot and the find-in-video track.
+    m_audioTracks.visit(visitor, *this);
+    m_textTracks.visit(visitor, *this);
+    m_videoTracks.visit(visitor, *this);
+    m_textTracksWhenResourceSelectionBegan.visit(visitor, *this);
+    m_findCaptionTrack.visit(visitor, *this);
+    // Published after a store-store fence (createMediaControlsHost()).
+    if (auto* host = m_mediaControlsHost.get())
+        Dependency::fence(host).consume(host)->visitGCMembers(visitor, *this);
+}
+
+template void HTMLMediaElement::visitGCMembers(JSC::AbstractSlotVisitor&) const;
+template void HTMLMediaElement::visitGCMembers(JSC::SlotVisitor&) const;
+
+void HTMLMediaElement::gcClearWeakPointersOfOwnedObjects() const
+{
+    // GC end, world stopped (GCObject.h). The host is destroyed with this element, at sweep.
+    if (auto* host = m_mediaControlsHost.get())
+        host->gcClearWeakPointersBecauseMediaElementDied();
+}
 
 } // namespace WebCore
 

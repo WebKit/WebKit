@@ -263,7 +263,7 @@ bool InputType::shouldSaveAndRestoreFormControlState() const
 FormControlState InputType::saveFormControlState() const
 {
     ASSERT(element());
-    Ref input = *element();
+    GCKeepAliveRef input = *element();
     AtomString currentValue { input->value().get() };
     if (currentValue == input->attributeWithoutSynchronization(valueAttr))
         return { };
@@ -273,22 +273,22 @@ FormControlState InputType::saveFormControlState() const
 void InputType::restoreFormControlState(const FormControlState& state)
 {
     ASSERT(element());
-    protect(element())->setValue(state[0]);
+    element()->setValue(state[0]);
 }
 
 bool InputType::isFormDataAppendable() const
 {
     ASSERT(element());
     // There is no form data unless there's a name for non-image types.
-    return !protect(element())->name().isEmpty();
+    return !element()->name().isEmpty();
 }
 
 bool InputType::appendFormData(DOMFormData& formData) const
 {
     ASSERT(element());
     // Always successful.
-    Ref input = *element();
-    formData.append(input->name(), input->value());
+    auto& input = *element();
+    formData.append(input.name(), input.value());
     return true;
 }
 
@@ -535,7 +535,7 @@ String InputType::valueMissingText() const
 String InputType::validationMessage() const
 {
     ASSERT(element());
-    Ref element = *this->element();
+    GCKeepAliveRef element = *this->element();
     String value = element->value();
 
     // The order of the following checks is meaningful. e.g. We'd like to show the
@@ -630,7 +630,7 @@ RenderPtr<RenderElement> InputType::createInputRenderer(UniqueRef<Style::Compute
 void InputType::blur()
 {
     ASSERT(element());
-    protect(element())->defaultBlur();
+    element()->defaultBlur();
 }
 
 void InputType::createShadowSubtree()
@@ -640,7 +640,7 @@ void InputType::createShadowSubtree()
 void InputType::removeShadowSubtree()
 {
     ASSERT(element());
-    RefPtr root = element()->userAgentShadowRoot();
+    auto* root = element()->userAgentShadowRoot();
     if (!root)
         return;
 
@@ -684,7 +684,7 @@ DateComponentsType InputType::dateType() const
 void InputType::dispatchSimulatedClickIfActive(KeyboardEvent& event) const
 {
     ASSERT(element());
-    Ref element = *this->element();
+    GCKeepAliveRef element = *this->element();
     if (element->active())
         element->dispatchSimulatedClick(&event);
     event.setDefaultHandled();
@@ -711,14 +711,14 @@ bool InputType::hasCustomFocusLogic() const
 bool InputType::isKeyboardFocusable(const FocusEventData& focusEventData) const
 {
     ASSERT(element());
-    Ref element = *this->element();
-    return !element->isReadOnly() && element->isTextFormControlKeyboardFocusable(focusEventData);
+    auto& element = *this->element();
+    return !element.isReadOnly() && element.isTextFormControlKeyboardFocusable(focusEventData);
 }
 
 bool InputType::isMouseFocusable() const
 {
     ASSERT(element());
-    return protect(element())->isTextFormControlMouseFocusable();
+    return element()->isTextFormControlMouseFocusable();
 }
 
 bool InputType::shouldUseInputMethod() const
@@ -737,7 +737,7 @@ void InputType::handleBlurEvent()
 bool InputType::accessKeyAction(bool)
 {
     ASSERT(element());
-    protect(element())->focus({ { }, { }, SelectionRestorationMode::SelectAll });
+    element()->focus({ { }, { }, SelectionRestorationMode::SelectAll });
     return false;
 }
 
@@ -828,7 +828,7 @@ void InputType::setValue(const String& sanitizedValue, bool valueChanged, TextFi
         break;
     }
 
-    if (CheckedPtr cache = protect(element->document())->existingAXObjectCache())
+    if (CheckedPtr cache = element->document().existingAXObjectCache())
         cache->valueChanged(*element);
 }
 
@@ -840,7 +840,7 @@ String InputType::localizeValue(const String& proposedValue) const
 String InputType::visibleValue() const
 {
     ASSERT(element());
-    return protect(element())->value();
+    return element()->value();
 }
 
 bool InputType::isEmptyValue() const
@@ -992,7 +992,7 @@ ExceptionOr<void> InputType::applyStep(int count, AnyStepHandling anyStepHandlin
         return { };
 
     ASSERT(element());
-    Ref element = *this->element();
+    GCKeepAliveRef element = *this->element();
     const Decimal current = parseToNumber(element->value(), 0);
     Decimal base = stepRange.stepBase();
     Decimal step = stepRange.step();
@@ -1050,7 +1050,7 @@ ExceptionOr<void> InputType::applyStep(int count, AnyStepHandling anyStepHandlin
     if (result.hasException() || !this->element())
         return result;
 
-    if (CheckedPtr cache = protect(element->document())->existingAXObjectCache())
+    if (CheckedPtr cache = element->document().existingAXObjectCache())
         cache->valueChanged(element);
 
     return result;
@@ -1137,7 +1137,7 @@ void InputType::stepUpOrDown(StepDirection direction)
         sign = 0;
 
     ASSERT(element());
-    Ref element = *this->element();
+    GCKeepAliveRef element = *this->element();
 
     Ref beforeInputEvent = InputEvent::create(eventNames().beforeinputEvent, emptyString(), Event::IsCancelable::Yes,
         element->document().windowProxy(), { }, nullptr, { }, 0, IsInputMethodComposing::No);
@@ -1195,7 +1195,7 @@ RefPtr<TextControlInnerTextElement> InputType::innerTextElementCreatingShadowSub
 String InputType::resultForDialogSubmit() const
 {
     ASSERT(element());
-    return protect(element())->value();
+    return element()->value();
 }
 
 void InputType::createShadowSubtreeIfNeeded()
@@ -1204,7 +1204,7 @@ void InputType::createShadowSubtreeIfNeeded()
         return;
     // FIXME: Remove protectedThis once all the callsites protect InputType.
     Ref protectedThis { *this };
-    protect(element())->ensureUserAgentShadowRoot();
+    element()->ensureUserAgentShadowRoot();
     m_hasCreatedShadowSubtree = true;
     createShadowSubtree();
 }
@@ -1227,7 +1227,7 @@ bool InputType::hasTouchEventHandler() const
 
 Decimal InputType::findStepBase(const Decimal& defaultValue) const
 {
-    Ref element = *this->element();
+    GCKeepAliveRef element = *this->element();
     Decimal stepBase = parseToNumber(element->attributeWithoutSynchronization(minAttr), Decimal::nan());
     if (!stepBase.isFinite())
         stepBase = parseToNumber(element->attributeWithoutSynchronization(valueAttr), defaultValue);

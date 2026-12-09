@@ -31,27 +31,26 @@
 namespace WebCore {
 
 class XMLDocument : public Document {
-    WTF_MAKE_TZONE_ALLOCATED(XMLDocument);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(XMLDocument);
+    WEBCORE_MAKE_NODE_ALLOCATED(XMLDocument);
 public:
-    static Ref<XMLDocument> create(LocalFrame* frame, const Settings& settings, const URL& url)
+    static XMLDocument& create(LocalFrame* frame, const Settings& settings, const URL& url)
     {
-        auto document = adoptRef(*new XMLDocument(frame, settings, url, { DocumentClass::XML }));
+        GCKeepAliveRef document = *new XMLDocument(frame, settings, url, { DocumentClass::XML });
         document->addToContextsMap();
         return document;
     }
 
-    static Ref<XMLDocument> create(Document& contextDocument, const URL& url, RefPtr<SecurityOriginPolicy>&& securityOriginPolicy)
+    static XMLDocument& create(Document& contextDocument, const URL& url, RefPtr<SecurityOriginPolicy>&& securityOriginPolicy)
     {
-        Ref document = adoptRef(*new XMLDocument(contextDocument, url, WTF::move(securityOriginPolicy), { DocumentClass::XML }));
+        GCKeepAliveRef document = *new XMLDocument(contextDocument, url, WTF::move(securityOriginPolicy), { DocumentClass::XML });
         document->addToContextsMap();
         return document;
     }
 
     ~XMLDocument();
 
-    WEBCORE_EXPORT static Ref<XMLDocument> createXHTML(LocalFrame*, const Settings&, const URL&);
-    static Ref<XMLDocument> createXHTML(Document& contextDocument, const URL&, RefPtr<SecurityOriginPolicy>&&);
+    WEBCORE_EXPORT static XMLDocument& createXHTML(LocalFrame*, const Settings&, const URL&);
+    static XMLDocument& createXHTML(Document& contextDocument, const URL&, RefPtr<SecurityOriginPolicy>&&);
 
 protected:
     XMLDocument(LocalFrame* frame, const Settings& settings, const URL& url, DocumentClasses documentClasses = { })

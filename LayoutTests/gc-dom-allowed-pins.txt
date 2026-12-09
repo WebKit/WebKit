@@ -1,0 +1,47 @@
+# GC DOM pin types allowed when run-webkit-tests --world-leaks finds an abandoned document.
+#
+# WebKitTestRunner lists every GC DOM object that is still pinned (a Ref, RefPtr or CheckedPtr from
+# memory outside the GC heap) at the world-leak check, as Internals::gcDOMPinnedObjects() does.
+# webkitpy groups them by type (Tools/Scripts/webkitpy/layout_tests/models/gc_dom_pins.py). When a
+# document leaked and a pinned type is not listed here, the leak is an unexpected failure even if the
+# test is marked [ Leak ]: a pin of that type is a likely cause, because a pin retains everything its
+# object traces, and a pinned node retains its document.
+#
+# Only queue pins belong here: pins released by an event that will definitely happen (delivery, the
+# end of a scope, a rendering update, the end of a navigation). See must-convert's "Legitimate
+# queue-style pins" table and phase3-spec section 8.1. Give each entry its holder.
+#
+# Format: one type per line, an fnmatch pattern over GCTypeInfo names (the C++ class name), optionally
+# followed by max=N (at most N pinned objects of that type). The first matching entry decides.
+
+# Pending events. MediaController::m_pendingEvents, DocumentFullscreen::m_pendingEvents,
+# DocumentImmersive::m_pendingEvents, DocumentTimeline::m_pendingAnimationEvents,
+# ScopedEventQueue::ScopedEvent::event, FormSubmission::m_event, ContextMenuContext::m_event,
+# Navigation::m_ongoingNavigateEvent, NavigationPrecommitController::m_event,
+# IDBRequest::m_eventBeingDispatched, ServiceWorkerContainer::m_deferredMessageEvents, and the task
+# closures of queueTaskToDispatchEvent.
+*Event
+
+# MutationObserver::m_records (delivery or takeRecords()).
+ChildListRecord
+AttributesRecord
+CharacterDataRecord
+MutationRecordWithNullOldValue
+
+# IntersectionObserver::m_queuedEntries (notify, or the next rendering update).
+IntersectionObserverEntry
+
+# Node queue pins. Node pins of arbitrary element types
+# (MutationObserver::m_pendingTargets, MutationObserverRegistration's transient registrations,
+# IntersectionObserver::m_pendingTargets, the custom element reaction queue)
+# cannot be allowed by type; they drain before the world-leak check, which runs after every task and
+# timer, so they are not listed.
+HTMLSlotElement             # WindowEventLoop::m_signalSlotList (slotchange microtask)
+HTMLScriptElement max=1     # Document::m_currentScriptStack (end of script execution)
+SVGScriptElement max=1      # Document::m_currentScriptStack
+HTMLImageElement max=4      # Editor::m_imageElementsToLoadBeforeRevealingSelection (image load)
+HTMLDocument max=1          # LocalFrame::m_doc of the about:blank document the check runs in
+# LocalFrame::m_doc of an SVGImage's internal page: an SVG image's document is pinned by its own frame, and released
+# with the SVGImage (CachedImage in the memory cache, or a renderer theme's icon cache: the media controls' icons stay
+# cached across tests). These documents are in a frame, so they are never reported as abandoned.
+SVGDocument

@@ -25,11 +25,12 @@
 
 #pragma once
 
+#include <WebCore/GCAllocation.h>
+#include <WebCore/GCObject.h>
 #include <WebCore/PlatformExportMacros.h>
 #include <optional>
 #include <wtf/Forward.h>
 #include <wtf/Ref.h>
-#include <wtf/RefCounted.h>
 
 namespace WebCore {
 
@@ -37,8 +38,13 @@ class Node;
 
 struct SimpleRange;
 
-class AbstractRange : public RefCounted<AbstractRange> {
+// The GC root of Range and StaticRange (GC DOM Phase 2). Both are GC allocated: each lives in
+// its main-world JS wrapper cell, and Ref<> is a pin. The root is at offset 0 of both.
+class AbstractRange : public GCObject {
+    WEBCORE_MAKE_GC_ALLOCATED(AbstractRange);
 public:
+    using GCRootType = AbstractRange;
+
     virtual ~AbstractRange() = default;
 
     virtual Node& startContainer() const = 0;
@@ -48,6 +54,12 @@ public:
     virtual bool collapsed() const = 0;
 
     virtual bool isLiveRange() const = 0;
+
+    // Subclasses with GC members define their own.
+    template<typename Visitor> void visitGCMembers(Visitor&) const { }
+
+protected:
+    AbstractRange() { didConstructGCRoot(this); }
 };
 
 WEBCORE_EXPORT SimpleRange makeSimpleRange(const AbstractRange&);

@@ -24,6 +24,7 @@
  */
 
 [
+    ActiveDOMObject,
     Conditional=MODEL_ELEMENT,
     EnabledBySetting=ModelElementEnabled,
     ExportToWrappedFunction,

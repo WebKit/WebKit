@@ -39,10 +39,9 @@ namespace WebCore {
 class HTMLCollection;
 
 class HTMLDataListElement final : public HTMLElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLDataListElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLDataListElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLDataListElement);
 public:
-    static Ref<HTMLDataListElement> create(const QualifiedName&, Document&);
+    static HTMLDataListElement& create(const QualifiedName&, Document&);
     ~HTMLDataListElement();
 
     Ref<HTMLCollection> options();

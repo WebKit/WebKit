@@ -30,11 +30,10 @@
 namespace WebCore {
 
 class HTMLSpanElement final : public HTMLElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLSpanElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLSpanElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLSpanElement);
 public:
-    static Ref<HTMLSpanElement> create(Document&);
-    static Ref<HTMLSpanElement> create(const QualifiedName&, Document&);
+    static HTMLSpanElement& create(Document&);
+    static HTMLSpanElement& create(const QualifiedName&, Document&);
 
     ~HTMLSpanElement();
 

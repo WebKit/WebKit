@@ -36,39 +36,6 @@
 namespace WebCore {
 using namespace JSC;
 
-JSObject* cachedDocumentWrapper(JSGlobalObject& lexicalGlobalObject, JSDOMGlobalObject& globalObject, Document& document)
-{
-    if (auto* wrapper = getCachedWrapper(globalObject.world(), document))
-        return wrapper;
-
-    RefPtr window = document.window();
-    if (!window)
-        return nullptr;
-
-    auto* documentGlobalObject = toJSDOMGlobalObject<JSDOMWindow>(lexicalGlobalObject.vm(), toJS(&lexicalGlobalObject, *window));
-    if (!documentGlobalObject)
-        return nullptr;
-
-    // Creating a wrapper for domWindow might have created a wrapper for document as well.
-    return getCachedWrapper(documentGlobalObject->world(), document);
-}
-
-void reportMemoryForDocumentIfFrameless(JSGlobalObject& lexicalGlobalObject, Document& document)
-{
-    // Make sure the document is kept around by the window object, and works right with the back/forward cache.
-    if (document.frame())
-        return;
-
-    VM& vm = lexicalGlobalObject.vm();
-    size_t memoryCost = 0;
-    for (CheckedPtr<Node> node = &document; node; node = NodeTraversal::next(*node))
-        memoryCost += node->approximateMemoryCost();
-
-    // FIXME: Adopt reportExtraMemoryVisited, and switch to reportExtraMemoryAllocated.
-    // https://bugs.webkit.org/show_bug.cgi?id=142595
-    vm.heap.deprecatedReportExtraMemory(memoryCost);
-}
-
 void setAdoptedStyleSheetsOnTreeScope(TreeScope& treeScope, JSC::JSGlobalObject& lexicalGlobalObject, JSC::JSValue value)
 {
     auto& vm = JSC::getVM(&lexicalGlobalObject);
@@ -85,17 +52,8 @@ void setAdoptedStyleSheetsOnTreeScope(TreeScope& treeScope, JSC::JSGlobalObject&
 
 void JSDocument::setAdoptedStyleSheets(JSC::JSGlobalObject& lexicalGlobalObject, JSC::JSValue value)
 {
-    setAdoptedStyleSheetsOnTreeScope(protect(wrapped()), lexicalGlobalObject, value);
+    setAdoptedStyleSheetsOnTreeScope(wrapped(), lexicalGlobalObject, value);
 }
-
-template<typename Visitor>
-void JSDocument::visitAdditionalChildrenInGCThread(Visitor& visitor)
-{
-    // This may get called on a GC thread so we cannot ref this object.
-    SUPPRESS_UNCOUNTED_ARG addWebCoreOpaqueRoot(visitor, static_cast<ScriptExecutionContext&>(wrapped()));
-}
-
-DEFINE_VISIT_ADDITIONAL_CHILDREN_IN_GC_THREAD(JSDocument);
 
 void JSDocument::analyzeHeap(JSCell* cell, HeapAnalyzer& analyzer)
 {

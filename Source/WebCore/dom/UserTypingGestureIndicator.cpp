@@ -56,7 +56,7 @@ UserTypingGestureIndicator::UserTypingGestureIndicator(LocalFrame& frame)
     , m_previousFocusedNode(focusedNode())
 {
     s_processingUserTypingGesture = true;
-    RefPtr document = frame.document();
+    GCKeepAlivePtr document = frame.document();
     focusedNode() = document ? document->focusedElement() : nullptr;
 }
 

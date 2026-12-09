@@ -57,7 +57,7 @@ RefPtr<Node> PerformanceEventTiming::target() const
     if (!node || !node->isConnected())
         return nullptr;
 
-    if (!protect(node->document())->isFullyActive())
+    if (!node->document().isFullyActive())
         return nullptr;
 
     return node;

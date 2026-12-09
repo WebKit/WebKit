@@ -2215,6 +2215,8 @@ $(PROJECT_DIR)/testing/FakeXRJointStateInit.idl
 $(PROJECT_DIR)/testing/FakeXRRigidTransformInit.idl
 $(PROJECT_DIR)/testing/FakeXRViewInit.idl
 $(PROJECT_DIR)/testing/FakeXRWorldInit.idl
+$(PROJECT_DIR)/testing/GCTestEventTarget.idl
+$(PROJECT_DIR)/testing/GCTestObject.idl
 $(PROJECT_DIR)/testing/InternalSettings.idl
 $(PROJECT_DIR)/testing/Internals.idl
 $(PROJECT_DIR)/testing/InternalsMapLike.idl

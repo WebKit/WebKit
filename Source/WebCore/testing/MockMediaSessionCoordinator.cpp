@@ -54,6 +54,11 @@ MockMediaSessionCoordinator::MockMediaSessionCoordinator(ScriptExecutionContext&
 {
 }
 
+ScriptExecutionContext* MockMediaSessionCoordinator::context() const
+{
+    return m_context.get();
+}
+
 std::optional<Exception> MockMediaSessionCoordinator::result() const
 {
     if (m_failCommands)
@@ -64,9 +69,12 @@ std::optional<Exception> MockMediaSessionCoordinator::result() const
 
 void MockMediaSessionCoordinator::join(CompletionHandler<void(std::optional<Exception>&&)>&& callback)
 {
-    m_context->postTask([this, protectedThis = Ref { *this }, callback = WTF::move(callback)] (ScriptExecutionContext&) mutable {
-        callback(result());
-    });
+    if (RefPtr context = this->context())
+        context->postTask([this, protectedThis = Ref { *this }, callback = WTF::move(callback)] (ScriptExecutionContext&) mutable {
+            callback(result());
+        });
+    else
+        callback(Exception { ExceptionCode::InvalidStateError }); // The document is gone.
 }
 
 void MockMediaSessionCoordinator::leave()
@@ -76,57 +84,73 @@ void MockMediaSessionCoordinator::leave()
 void MockMediaSessionCoordinator::seekTo(double time, CompletionHandler<void(std::optional<Exception>&&)>&& callback)
 {
     ALWAYS_LOG_IF_POSSIBLE(LOGIDENTIFIER, time);
-    m_context->postTask([this, protectedThis = Ref { *this }, callback = WTF::move(callback)] (ScriptExecutionContext&) mutable {
-        callback(result());
-    });
+    if (RefPtr context = this->context())
+        context->postTask([this, protectedThis = Ref { *this }, callback = WTF::move(callback)] (ScriptExecutionContext&) mutable {
+            callback(result());
+        });
+    else
+        callback(Exception { ExceptionCode::InvalidStateError }); // The document is gone.
 }
 
 void MockMediaSessionCoordinator::play(CompletionHandler<void(std::optional<Exception>&&)>&& callback)
 {
     ALWAYS_LOG_IF_POSSIBLE(LOGIDENTIFIER);
-    m_context->postTask([this, protectedThis = Ref { *this }, callback = WTF::move(callback)] (ScriptExecutionContext&) mutable {
-        callback(result());
-    });
+    if (RefPtr context = this->context())
+        context->postTask([this, protectedThis = Ref { *this }, callback = WTF::move(callback)] (ScriptExecutionContext&) mutable {
+            callback(result());
+        });
+    else
+        callback(Exception { ExceptionCode::InvalidStateError }); // The document is gone.
 }
 
 void MockMediaSessionCoordinator::pause(CompletionHandler<void(std::optional<Exception>&&)>&& callback)
 {
     ALWAYS_LOG_IF_POSSIBLE(LOGIDENTIFIER);
-    m_context->postTask([this, protectedThis = Ref { *this }, callback = WTF::move(callback)] (ScriptExecutionContext&) mutable {
-        callback(result());
-    });
+    if (RefPtr context = this->context())
+        context->postTask([this, protectedThis = Ref { *this }, callback = WTF::move(callback)] (ScriptExecutionContext&) mutable {
+            callback(result());
+        });
+    else
+        callback(Exception { ExceptionCode::InvalidStateError }); // The document is gone.
 }
 
 void MockMediaSessionCoordinator::setTrack(const String&, CompletionHandler<void(std::optional<Exception>&&)>&& callback)
 {
     ALWAYS_LOG_IF_POSSIBLE(LOGIDENTIFIER);
-    m_context->postTask([this, protectedThis = Ref { *this }, callback = WTF::move(callback)] (ScriptExecutionContext&) mutable {
-        callback(result());
-    });
+    if (RefPtr context = this->context())
+        context->postTask([this, protectedThis = Ref { *this }, callback = WTF::move(callback)] (ScriptExecutionContext&) mutable {
+            callback(result());
+        });
+    else
+        callback(Exception { ExceptionCode::InvalidStateError }); // The document is gone.
 }
 
 void MockMediaSessionCoordinator::positionStateChanged(const std::optional<MediaPositionState>&)
 {
     ALWAYS_LOG_IF_POSSIBLE(LOGIDENTIFIER);
-    m_stateChangeListener->scheduleCallback(m_context.get(), "positionStateChanged"_s);
+    if (RefPtr context = this->context())
+        m_stateChangeListener->scheduleCallback(*context, "positionStateChanged"_s);
 }
 
 void MockMediaSessionCoordinator::readyStateChanged(MediaSessionReadyState state)
 {
     ALWAYS_LOG_IF_POSSIBLE(LOGIDENTIFIER, state);
-    m_stateChangeListener->scheduleCallback(m_context.get(), "readyStateChanged"_s);
+    if (RefPtr context = this->context())
+        m_stateChangeListener->scheduleCallback(*context, "readyStateChanged"_s);
 }
 
 void MockMediaSessionCoordinator::playbackStateChanged(MediaSessionPlaybackState state)
 {
     ALWAYS_LOG_IF_POSSIBLE(LOGIDENTIFIER, state);
-    m_stateChangeListener->scheduleCallback(m_context.get(), "playbackStateChanged"_s);
+    if (RefPtr context = this->context())
+        m_stateChangeListener->scheduleCallback(*context, "playbackStateChanged"_s);
 }
 
 void MockMediaSessionCoordinator::trackIdentifierChanged(const String& identifier)
 {
     ALWAYS_LOG_IF_POSSIBLE(LOGIDENTIFIER, identifier);
-    m_stateChangeListener->scheduleCallback(m_context.get(), "trackIdentifierChanged"_s);
+    if (RefPtr context = this->context())
+        m_stateChangeListener->scheduleCallback(*context, "trackIdentifierChanged"_s);
 }
 
 WTFLogChannel& MockMediaSessionCoordinator::logChannel() const

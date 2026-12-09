@@ -101,7 +101,7 @@ static std::optional<std::tuple<SVGFilterEffectGraph, FilterEffectGeometryMap>> 
     SVGFilterEffectGraph graph(SourceGraphic::create(colorSpace), SourceAlpha::create(colorSpace));
     FilterEffectGeometryMap effectGeometryMap;
 
-    for (Ref effectElement : childrenOfType<SVGFilterPrimitiveStandardAttributes>(filterElement)) {
+    for (GCKeepAliveRef effectElement : childrenOfType<SVGFilterPrimitiveStandardAttributes>(filterElement)) {
         auto inputs = graph.getNamedNodes(effectElement->filterEffectInputsNames());
         if (!inputs)
             return std::nullopt;

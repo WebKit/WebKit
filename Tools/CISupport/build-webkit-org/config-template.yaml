@@ -163,7 +163,7 @@ workers:
       - {name: bot688, template: golden-gate-m2pro}
       - {name: bot105, template: golden-gate-m1}
 
-      - {name: bot611, template: disconnected}
+      - {name: bot611, template: disconnected, tag: golden-gate-debug-gc-dom-nodes}
       - {name: bot612, template: disconnected}
       - {name: bot684, template: disconnected}
       - {name: bot686, template: disconnected}
@@ -396,6 +396,13 @@ builders:
     architectures: [arm64]
     additionalArguments: ['--no-retry-failures', '-2', '-1']
     workernames: {$map: {$eval: "range(0, 2)"}, each(i): {$eval: "pop(workers, \"tag == 'golden-gate-m2pro'\").name"}}
+  - name: Apple-Golden-Gate-Debug-GC-DOM-Nodes-BuildAndTest
+    factory: BuildAndTestGCDOMNodesFactory
+    platform: mac-golden-gate
+    configuration: debug
+    architectures: [arm64]
+    additionalArguments: ['--cmake', '--no-retry-failures']
+    workernames: {$map: {$eval: "range(0, 1)"}, each(i): {$eval: "pop(workers, \"tag == 'golden-gate-debug-gc-dom-nodes'\").name"}}
   - name: Apple-Golden-Gate-LLINT-CLoop-BuildAndTest
     factory: BuildAndTestLLINTCLoopFactory
     platform: mac-golden-gate
@@ -1035,7 +1042,7 @@ schedulers:
     platform: mac-golden-gate
     branch: main
     treeStableTimer: 45.0
-    builderNames: [Apple-Golden-Gate-Release-Build, Apple-Golden-Gate-Debug-Build, Apple-Golden-Gate-LLINT-CLoop-BuildAndTest, Apple-Golden-Gate-AppleSilicon-O3-Debug-JSC-BuildAndTest]
+    builderNames: [Apple-Golden-Gate-Release-Build, Apple-Golden-Gate-Debug-Build, Apple-Golden-Gate-LLINT-CLoop-BuildAndTest, Apple-Golden-Gate-AppleSilicon-O3-Debug-JSC-BuildAndTest, Apple-Golden-Gate-Debug-GC-DOM-Nodes-BuildAndTest]
   - type: Triggerable
     name: golden-gate-release-applesilicon-tests-wk2
     builderNames: [Apple-Golden-Gate-Release-AppleSilicon-WK2-Tests]

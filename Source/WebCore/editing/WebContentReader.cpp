@@ -38,7 +38,7 @@ void WebContentReader::addFragment(Ref<DocumentFragment>&& newFragment)
     if (!m_fragment)
         m_fragment = WTF::move(newFragment);
     else
-        protect(fragment())->appendChild(newFragment);
+        fragment()->appendChild(newFragment);
 }
 
 bool FrameWebContentReader::shouldSanitize() const

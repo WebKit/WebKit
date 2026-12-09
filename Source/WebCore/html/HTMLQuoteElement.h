@@ -29,10 +29,9 @@
 namespace WebCore {
 
 class HTMLQuoteElement final : public HTMLElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLQuoteElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLQuoteElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLQuoteElement);
 public:
-    static Ref<HTMLQuoteElement> create(const QualifiedName&, Document&);
+    static HTMLQuoteElement& create(const QualifiedName&, Document&);
 
 private:
     HTMLQuoteElement(const QualifiedName&, Document&);

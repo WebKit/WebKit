@@ -49,7 +49,7 @@ private:
     StyleRuleType styleRuleType() const final { return StyleRuleType::NestedDeclarations; }
 
     Ref<StyleRuleNestedDeclarations> m_styleRule;
-    const RefPtr<StyleRuleCSSStyleProperties> m_propertiesCSSOMWrapper;
+    WeakPtr<StyleRuleCSSStyleProperties> m_propertiesCSSOMWrapper; // A GC object: the rule holds it weakly (CSSStyleDeclaration.h).
 };
 
 } // namespace WebCore

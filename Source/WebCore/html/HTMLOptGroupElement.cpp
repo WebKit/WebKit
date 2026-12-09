@@ -34,6 +34,7 @@
 #include "HTMLOptionElement.h"
 #include "HTMLSelectElement.h"
 #include "HTMLSlotElement.h"
+#include "JSHTMLOptGroupElement.h"
 #include "PseudoClassChangeInvalidation.h"
 #include "NodeRenderStyle.h"
 #include "ScriptDisallowedScope.h"
@@ -46,7 +47,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLOptGroupElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLOptGroupElement);
 
 using namespace HTMLNames;
 
@@ -56,9 +57,9 @@ inline HTMLOptGroupElement::HTMLOptGroupElement(const QualifiedName& tagName, Do
     ASSERT(hasTagName(optgroupTag));
 }
 
-Ref<HTMLOptGroupElement> HTMLOptGroupElement::create(const QualifiedName& tagName, Document& document)
+HTMLOptGroupElement& HTMLOptGroupElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new HTMLOptGroupElement(tagName, document));
+    return *new HTMLOptGroupElement(tagName, document);
 }
 
 void HTMLOptGroupElement::invalidateShadowTree()
@@ -71,7 +72,7 @@ void HTMLOptGroupElement::invalidateShadowTree()
 
     m_shadowTreeNeedsUpdate = true;
     if (isConnected())
-        protect(document())->addElementWithPendingUserAgentShadowTreeUpdate(*this);
+        document().addElementWithPendingUserAgentShadowTreeUpdate(*this);
 }
 
 void HTMLOptGroupElement::updateUserAgentShadowTree()
@@ -80,7 +81,7 @@ void HTMLOptGroupElement::updateUserAgentShadowTree()
         return;
 
     m_shadowTreeNeedsUpdate = false;
-    protect(document())->removeElementWithPendingUserAgentShadowTreeUpdate(*this);
+    document().removeElementWithPendingUserAgentShadowTreeUpdate(*this);
 
     if (!m_ownerSelect && !userAgentShadowRoot())
         return;
@@ -94,7 +95,7 @@ void HTMLOptGroupElement::updateUserAgentShadowTree()
         ensureUserAgentShadowRoot();
     }
 
-    Ref labelContainer = *m_labelContainer;
+    GCKeepAliveRef labelContainer = *m_labelContainer;
 
     ScriptDisallowedScope::EventAllowedScope labelContainerScope { labelContainer };
 
@@ -109,7 +110,7 @@ void HTMLOptGroupElement::updateUserAgentShadowTree()
 
 void HTMLOptGroupElement::didAddUserAgentShadowRoot(ShadowRoot& root)
 {
-    Ref document = this->document();
+    GCKeepAliveRef document = this->document();
     ScriptDisallowedScope::EventAllowedScope rootScope { root };
 
     Ref labelContainer = HTMLDivElement::create(document);
@@ -126,10 +127,10 @@ auto HTMLOptGroupElement::insertionSteps(InsertionType insertionType, ContainerN
     auto result = HTMLElement::insertionSteps(insertionType, parentOfInsertedTree);
 
     if (insertionType.connectedToDocument && m_shadowTreeNeedsUpdate)
-        protect(document())->addElementWithPendingUserAgentShadowTreeUpdate(*this);
+        document().addElementWithPendingUserAgentShadowTreeUpdate(*this);
 
     if (!m_ownerSelect) {
-        if (RefPtr select = HTMLSelectElement::findOwnerSelect(parentNode(), HTMLSelectElement::ExcludeOptGroup::Yes)) {
+        if (GCKeepAlivePtr select = HTMLSelectElement::findOwnerSelect(parentNode(), HTMLSelectElement::ExcludeOptGroup::Yes)) {
             m_ownerSelect = select.get();
             select->setRecalcListItems();
             invalidateShadowTree();
@@ -144,7 +145,7 @@ void HTMLOptGroupElement::removingSteps(RemovalType removalType, ContainerNode& 
     HTMLElement::removingSteps(removalType, oldParentOfRemovedTree);
 
     if (removalType.disconnectedFromDocument && m_shadowTreeNeedsUpdate)
-        protect(document())->removeElementWithPendingUserAgentShadowTreeUpdate(*this);
+        document().removeElementWithPendingUserAgentShadowTreeUpdate(*this);
 
     if (!m_ownerSelect)
         return;
@@ -165,7 +166,7 @@ void HTMLOptGroupElement::movingSteps(MovingType movingType, ContainerNode& oldP
     HTMLElement::movingSteps(movingType, oldParent);
 
     RefPtr oldSelect = m_ownerSelect;
-    RefPtr newSelect = HTMLSelectElement::findOwnerSelect(parentNode(), HTMLSelectElement::ExcludeOptGroup::Yes);
+    GCKeepAlivePtr newSelect = HTMLSelectElement::findOwnerSelect(parentNode(), HTMLSelectElement::ExcludeOptGroup::Yes);
     if (oldSelect == newSelect) {
         if (newSelect)
             newSelect->setRecalcListItems();
@@ -191,13 +192,13 @@ bool HTMLOptGroupElement::isActuallyDisabled() const
 {
     if (HTMLElement::isActuallyDisabled())
         return true;
-    RefPtr select = ownerSelectElement();
+    auto* select = ownerSelectElement();
     return select && select->isDisabledFormControl();
 }
 
 bool HTMLOptGroupElement::isFocusable() const
 {
-    RefPtr select = ownerSelectElement();
+    GCKeepAlivePtr select = ownerSelectElement();
     if (select && select->isDropdownBox() && !select->usesBaseAppearancePicker())
         return false;
     return HTMLElement::isFocusable();
@@ -247,13 +248,13 @@ void HTMLOptGroupElement::parseDisabledAttribute(const AtomString& value)
     if (m_isDisabled == newDisabled)
         return;
 
-    RefPtr select = ownerSelectElement();
+    auto* select = ownerSelectElement();
     RefPtr oldSelectedOption = select ? select->selectedOptionForSelectedContent() : nullptr;
     {
         Style::PseudoClassChangeInvalidation disabledInvalidation(*this, { { CSSSelector::PseudoClass::Disabled, newDisabled }, { CSSSelector::PseudoClass::Enabled, !newDisabled } });
 
         Vector<Style::PseudoClassChangeInvalidation> optionInvalidation;
-        for (Ref descendant : descendantsOfType<HTMLOptionElement>(*this))
+        for (auto& descendant : descendantsOfType<HTMLOptionElement>(*this))
             optionInvalidation.append({ descendant, { { CSSSelector::PseudoClass::Disabled, newDisabled }, { CSSSelector::PseudoClass::Enabled, !newDisabled } } });
 
         m_isDisabled = newDisabled;
@@ -266,7 +267,7 @@ void HTMLOptGroupElement::parseDisabledAttribute(const AtomString& value)
 
 void HTMLOptGroupElement::recalcSelectOptions()
 {
-    if (RefPtr selectElement = ownerSelectElement()) {
+    if (auto* selectElement = ownerSelectElement()) {
         selectElement->setRecalcListItems();
         selectElement->updateValidity();
     }
@@ -281,10 +282,10 @@ HTMLLegendElement* HTMLOptGroupElement::legendElement() const
 
 String HTMLOptGroupElement::groupLabelText() const
 {
-    if (RefPtr legend = legendElement())
+    if (auto* legend = legendElement())
         return htmlAwareTextContent(*legend, IncludeAltText::Yes);
 
-    return protect(document())->displayStringModifiedByEncoding(attributeWithoutSynchronization(labelAttr)).simplifyWhiteSpace(deprecatedIsSpaceOrNewline);
+    return keepAlive(document())->displayStringModifiedByEncoding(attributeWithoutSynchronization(labelAttr)).simplifyWhiteSpace(deprecatedIsSpaceOrNewline);
 }
 
 HTMLOptGroupElement* HTMLOptGroupElement::optGroupForLabel(const Element& element)
@@ -303,7 +304,7 @@ HTMLSelectElement* HTMLOptGroupElement::ownerSelectElement() const
 
 bool HTMLOptGroupElement::accessKeyAction(bool)
 {
-    RefPtr select = ownerSelectElement();
+    auto* select = ownerSelectElement();
     // send to the parent to bring focus to the list box
     if (select && !select->focused())
         return select->accessKeyAction(false);

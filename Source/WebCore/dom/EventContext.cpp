@@ -31,25 +31,42 @@
 #include "Document.h"
 #include "EventNames.h"
 #include "FocusEvent.h"
+#include "GCMember.h"
 #include "HTMLFieldSetElement.h"
 #include "HTMLFormElement.h"
 #include "LocalDOMWindow.h"
 #include "MouseEvent.h"
+#include "NodeLink.h"
 #include "TouchEvent.h"
-#include <wtf/TZoneMallocInlines.h>
+#include <JavaScriptCore/AbstractSlotVisitor.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(EventContext);
-
 void EventContext::handleLocalEvents(Event& event, EventInvokePhase phase) const
 {
-    event.setTarget(m_target.copyRef());
-    event.setCurrentTarget(m_currentTarget.copyRef(), m_currentTargetIsInShadowTree);
+    // GC DOM: no pins. The EventPath roots the nodes and GC targets of its contexts (EventPath.h), and the event's
+    // GCMembers keep them alive from the store on.
+    event.setTarget(m_target);
+
+    // GC DOM: event.currentTarget is a GCMember, so each store is a write barrier on the event's cell (and a ref for a
+    // refcounted target). Only a listener of this context can observe it: nothing else reads it during the dispatch,
+    // and resetAfterDispatch() clears it. So a node context whose node has no listeners skips the store.
+    //  - hasEventTargetData() is read when the context is reached, so a listener that an earlier listener added to this
+    //    node fires, and sees the right currentTarget.
+    //  - The listeners that fire are m_node's. For an SVG <use> instance that is the instance, which holds the copied
+    //    listeners, not the <use> element that is currentTarget.
+    //  - Every other context still sets currentTarget: a form element (the nested submit/reset check below runs without
+    //    listeners), and touch, window and node-less contexts.
+    //  - event.target and relatedTarget are still set at every context, because they stay observable after the
+    //    dispatch.
+    bool isNodeContextWithoutListeners = m_node && (m_type == Type::Normal || m_type == Type::MouseOrFocus)
+        && !m_contextNodeIsFormElement && !m_node->hasEventTargetData();
+    if (!isNodeContextWithoutListeners)
+        event.setCurrentTarget(m_currentTarget, m_currentTargetIsInShadowTree);
 
     if (m_relatedTargetIsSet) {
         ASSERT(!m_relatedTarget || isMouseOrFocusEventContext() || isWindowContext());
-        event.setRelatedTarget(m_relatedTarget.copyRef());
+        event.setRelatedTarget(m_relatedTarget);
     }
 
 #if ENABLE(TOUCH_EVENTS)
@@ -72,6 +89,9 @@ void EventContext::handleLocalEvents(Event& event, EventInvokePhase phase) const
         touchEvent.setChangedTouches(m_changedTouches.get());
     }
 #endif
+
+    if (isNodeContextWithoutListeners)
+        return;
 
     if (!m_node) {
         protect(currentTarget())->fireEventListeners(event, phase);
@@ -96,7 +116,20 @@ void EventContext::handleLocalEvents(Event& event, EventInvokePhase phase) const
     if (!m_node->hasEventTargetData())
         return;
 
-    protect(node())->fireEventListeners(event, phase);
+    node()->fireEventListeners(event, phase);
+}
+
+void EventContext::visitGCReferences(JSC::AbstractSlotVisitor& visitor) const
+{
+    // Reads only this context's fields, never the referents. A target without a ref is a GC object (EventContext.h).
+    if (m_node)
+        visitor.appendUnbarriered(gcCellForNode(*m_node));
+    if (m_currentTarget && !m_currentTargetRef)
+        visitor.appendUnbarriered(GCMemberTraits<EventTarget>::gcCellForGCObject(*m_currentTarget));
+    if (m_target && !m_targetRef)
+        visitor.appendUnbarriered(GCMemberTraits<EventTarget>::gcCellForGCObject(*m_target));
+    if (m_relatedTarget)
+        visitor.appendUnbarriered(gcCellForNode(*m_relatedTarget));
 }
 
 #if ENABLE(TOUCH_EVENTS)

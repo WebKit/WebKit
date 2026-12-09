@@ -119,8 +119,8 @@ bool compareStyleablePositionsInDocumentTreeOrder(const Styleable& a, const Styl
         }
     };
 
-    Ref aReferenceElement = a.element;
-    Ref bReferenceElement = b.element;
+    GCKeepAliveRef aReferenceElement = a.element.get();
+    GCKeepAliveRef bReferenceElement = b.element.get();
 
     if (aReferenceElement.ptr() == bReferenceElement.ptr()) {
         if (isNamedViewTransitionPseudoElement(a.pseudoElementIdentifier) && isNamedViewTransitionPseudoElement(b.pseudoElementIdentifier) && a.pseudoElementIdentifier->nameOrPart != b.pseudoElementIdentifier->nameOrPart) {

@@ -37,6 +37,7 @@
 #include "DocumentTimeline.h"
 #include "DocumentView.h"
 #include "Element.h"
+#include "ElementAnimationRareData.h"
 #include "KeyframeEffect.h"
 #include "KeyframeEffectStack.h"
 #include "RenderChildIterator.h"
@@ -122,7 +123,7 @@ const std::optional<const Styleable> Styleable::fromRenderer(const RenderElement
         // pseudo style) to recover the Styleable that owns any animations targeting the pseudo-element.
         // ::first-line has no associated renderer, so it cannot get here.
         for (CheckedPtr ancestor = renderer.parent(); ancestor; ancestor = ancestor->parent()) {
-            if (RefPtr element = ancestor->element(); element && ancestor->style().hasPseudoStyle(PseudoElementType::FirstLetter))
+            if (auto* element = ancestor->element(); element && ancestor->style().hasPseudoStyle(PseudoElementType::FirstLetter))
                 return Styleable(*element, Style::PseudoElementIdentifier { PseudoElementType::FirstLetter });
         }
         break;
@@ -295,23 +296,13 @@ void Styleable::animationWasAdded(WebAnimation& animation) const
     ensureAnimations().add(animation);
 }
 
-static inline bool removeCSSTransitionFromMap(CSSTransition& transition, AnimatableCSSPropertyToTransitionMap& cssTransitionsByProperty)
-{
-    auto transitionIterator = cssTransitionsByProperty.find(transition.property());
-    if (transitionIterator == cssTransitionsByProperty.end() || transitionIterator->value.ptr() != &transition)
-        return false;
-
-    cssTransitionsByProperty.remove(transitionIterator);
-    return true;
-}
-
 void Styleable::removeStyleOriginatedAnimationFromListsForOwningElement(WebAnimation& animation) const
 {
     ASSERT(is<StyleOriginatedAnimation>(animation));
 
     if (auto* transition = dynamicDowncast<CSSTransition>(animation)) {
-        if (!removeCSSTransitionFromMap(*transition, ensureRunningTransitionsByProperty()))
-            removeCSSTransitionFromMap(*transition, ensureCompletedTransitionsByProperty());
+        if (!ensureRunningTransitionsByProperty().removeTransition(*transition))
+            ensureCompletedTransitionsByProperty().removeTransition(*transition);
     }
 }
 
@@ -461,7 +452,7 @@ void Styleable::updateCSSAnimations(const Style::ComputedStyle* currentStyle, co
                     // the last style update, so we must ensure keyframes are picked up.
                     previousAnimation->updateKeyframesIfNeeded(currentStyle, newStyle, resolutionContext);
                     newStyleOriginatedAnimations.append(previousAnimation.ptr());
-                    newAnimations.add(previousAnimation);
+                    newAnimations.add(previousAnimation.get());
                     // Remove the matched animation from the list of previous animations so we may not match it again.
                     previousAnimations.remove(previousAnimation);
                     foundMatchingAnimation = true;
@@ -479,7 +470,7 @@ void Styleable::updateCSSAnimations(const Style::ComputedStyle* currentStyle, co
 
     // Any animation found in previousAnimations but not found in newAnimations is not longer current and should be canceled.
     for (auto& previousAnimation : previousAnimations) {
-        if (!newAnimations.contains(previousAnimation)) {
+        if (!newAnimations.contains(previousAnimation.get())) {
             if (previousAnimation->owningElement())
                 previousAnimation->cancelFromStyle();
         }
@@ -788,9 +779,8 @@ void Styleable::updateCSSTransitions(const Style::ComputedStyle& currentStyle, c
     // unless it will transition the "display" property itself.
     if (!currentStyle.transitions().isInitial() && currentStyle.display() != Style::DisplayType::None && newStyle.display() == Style::DisplayType::None && !styleHasDisplayTransition(newStyle, protect(element))) {
         if (hasRunningTransitions()) {
-            auto runningTransitions = ensureRunningTransitionsByProperty();
-            for (const auto& cssTransitionsByAnimatableCSSPropertyMapItem : runningTransitions)
-                protect(cssTransitionsByAnimatableCSSPropertyMapItem.value)->cancelFromStyle();
+            for (auto& runningTransition : ensureRunningTransitionsByProperty().values())
+                runningTransition->cancelFromStyle();
         }
         return;
     }
@@ -885,7 +875,7 @@ void Styleable::updateCSSScrollTimelines(const Style::ComputedStyle* currentStyl
     if (currentStyle && currentStyle->scrollTimelines() == afterChangeStyle.scrollTimelines())
         return;
 
-    CheckedRef styleOriginatedTimelinesController = protect(element->document())->ensureStyleOriginatedTimelinesController();
+    CheckedRef styleOriginatedTimelinesController = element->document().ensureStyleOriginatedTimelinesController();
 
     HashSet<AtomString> registeredScrollTimelineNames;
 
@@ -922,7 +912,7 @@ void Styleable::updateCSSViewTimelines(const Style::ComputedStyle* currentStyle,
     if (currentStyle && currentStyle->viewTimelines() == afterChangeStyle.viewTimelines())
         return;
 
-    CheckedRef styleOriginatedTimelinesController = protect(element->document())->ensureStyleOriginatedTimelinesController();
+    CheckedRef styleOriginatedTimelinesController = element->document().ensureStyleOriginatedTimelinesController();
 
     HashSet<AtomString> registeredViewTimelineNames;
 
@@ -962,7 +952,7 @@ void Styleable::queryContainerDidChange() const
     for (auto& animation : *animations) {
         RefPtr keyframeEffect = animation->keyframeEffect();
         if (keyframeEffect && keyframeEffect->blendingKeyframes().usesContainerUnits()) {
-            if (RefPtr cssAnimation = dynamicDowncast<CSSAnimation>(animation))
+            if (RefPtr cssAnimation = dynamicDowncast<CSSAnimation>(animation.get()))
                 cssAnimation->keyframesRuleDidChange();
             else
                 keyframeEffect->recomputeKeyframesAtNextOpportunity();
@@ -979,7 +969,7 @@ bool Styleable::viewportSizeDidChange() const
     for (auto& animation : *animations) {
         RefPtr keyframeEffect = animation->keyframeEffect();
         if (keyframeEffect && keyframeEffect->blendingKeyframes().usesViewportUnits()) {
-            if (RefPtr cssAnimation = dynamicDowncast<CSSAnimation>(animation))
+            if (RefPtr cssAnimation = dynamicDowncast<CSSAnimation>(animation.get()))
                 cssAnimation->keyframesRuleDidChange();
             else
                 keyframeEffect->recomputeKeyframesAtNextOpportunity();

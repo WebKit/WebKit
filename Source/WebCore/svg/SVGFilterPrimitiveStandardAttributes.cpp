@@ -38,8 +38,6 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGFilterPrimitiveStandardAttributes);
-
 SVGFilterPrimitiveStandardAttributes::SVGFilterPrimitiveStandardAttributes(const QualifiedName& tagName, Document& document, const SVGPropertyRegistry& propertyRegistry)
     : SVGElement(tagName, document, propertyRegistry)
 {
@@ -228,7 +226,7 @@ void SVGFilterPrimitiveStandardAttributes::invalidateFilterPrimitiveParent(SVGEl
     if (!element)
         return;
 
-    RefPtr parent = element->parentNode();
+    GCKeepAlivePtr parent = element->parentNode();
     if (!parent)
         return;
 

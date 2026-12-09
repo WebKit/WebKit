@@ -28,11 +28,11 @@
 #include "IntersectionObserverEntry.h"
 
 #include "Element.h"
-#include <wtf/TZoneMallocInlines.h>
+#include "JSIntersectionObserverEntry.h"
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(IntersectionObserverEntry);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(IntersectionObserverEntry);
 
 IntersectionObserverEntry::IntersectionObserverEntry(Init&& init)
     : m_time(init.time)
@@ -40,9 +40,10 @@ IntersectionObserverEntry::IntersectionObserverEntry(Init&& init)
     , m_boundingClientRect(DOMRectReadOnly::fromRect(init.boundingClientRect))
     , m_intersectionRect(DOMRectReadOnly::fromRect(init.intersectionRect))
     , m_intersectionRatio(init.intersectionRatio)
-    , m_target(WTF::move(init.target))
+    , m_target(*this, init.target.ptr())
     , m_isIntersecting(init.isIntersecting)
 {
+    didConstructGCRoot(this);
 }
 
 TextStream& operator<<(TextStream& ts, const IntersectionObserverEntry& entry)

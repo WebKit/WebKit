@@ -160,7 +160,7 @@ private:
     void showPicker() override;
 
     RefPtr<DateTimeChooser> m_dateTimeChooser;
-    RefPtr<DateTimeEditElement> m_dateTimeEditElement;
+    WeakPtr<DateTimeEditElement, WeakPtrImplWithEventTargetData> m_dateTimeEditElement; // A part of the host's user agent shadow tree (weak with GC nodes).
 
     bool m_popupIsVisible { false };
     bool m_didTransferFocusToPicker { false };

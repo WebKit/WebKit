@@ -1,0 +1,14 @@
+A canvas's rendering context is destroyed when the sweep reaches the canvas, but its canvas is dead, and the context's back-pointer to it null, from the end of the GC that found the canvas dead. Nothing may reach the context in between: a document's destruction observers when a removed frame's document and canvases die in the same collection, the frame document's active DOM objects when the frame is removed, the WebGL active-context limit, the document's list of canvases to prepare for display. $vm.edenGC() does not sweep, so cases 2 to 4 run between the GC and the sweep. It passes if it does not crash.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS aliveDocumentCount(identifiers) <= removedFramesAllowedToSurvive is true
+PASS Removed frames whose documents had contexts of dead canvases.
+PASS newestContext.isContextLost() is false
+PASS Rendering updates ran with dead drawn-into canvases.
+PASS No crash.
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

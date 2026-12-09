@@ -27,18 +27,19 @@
 #include "HTMLWBRElement.h"
 
 #include "HTMLNames.h"
+#include "JSHTMLElement.h"
 #include "RenderLineBreak.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLWBRElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(HTMLWBRElement, HTMLElement);
 
 using namespace HTMLNames;
 
-Ref<HTMLWBRElement> HTMLWBRElement::create(const QualifiedName& tagName, Document& document)
+HTMLWBRElement& HTMLWBRElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new HTMLWBRElement(tagName, document));
+    return *new HTMLWBRElement(tagName, document);
 }
 
 HTMLWBRElement::HTMLWBRElement(const QualifiedName& tagName, Document& document)

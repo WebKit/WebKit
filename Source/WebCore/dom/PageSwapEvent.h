@@ -33,7 +33,7 @@
 namespace WebCore {
 
 class PageSwapEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(PageSwapEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(PageSwapEvent);
 public:
     struct Init : EventInit {
         RefPtr<NavigationActivation> activation;

@@ -36,7 +36,21 @@ class JS_EXPORT_PRIVATE IsoHeapCellType final : public HeapCellType {
 public:
     using DestroyFunctionPtr = void (*)(JSCell*);
 
+    // For embedders: clientData is an opaque pointer the embedder can recover from a cell
+    // through cell->subspace()->heapCellType() and tryFrom().
+    IsoHeapCellType(DestructionMode, DestroyFunctionPtr, const void* clientData);
+
     ~IsoHeapCellType();
+
+    const void* clientData() const { return m_clientData; }
+
+    // Returns nullptr if the given HeapCellType is not an IsoHeapCellType.
+    static const IsoHeapCellType* tryFrom(const HeapCellType* type)
+    {
+        if (!type || !type->isIsoHeapCellType())
+            return nullptr;
+        return static_cast<const IsoHeapCellType*>(type);
+    }
 
     template<typename CellType>
     struct Args {
@@ -66,6 +80,7 @@ private:
     IsoHeapCellType(DestructionMode, DestroyFunctionPtr);
 
     DestroyFunctionPtr WTF_VTBL_FUNCPTR_PTRAUTH_STR("IsoHeapCellType.destroy") m_destroy;
+    const void* m_clientData { nullptr };
 };
 
 } // namespace JSC

@@ -33,6 +33,7 @@
 #include "ImageRenditionOptions.h"
 #include "ImageRequestState.h"
 #include "ImageSizingContext.h"
+#include "JSSVGImageElement.h"
 #include "LegacyRenderSVGImage.h"
 #include "LegacyRenderSVGResource.h"
 #include "NodeName.h"
@@ -51,7 +52,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGImageElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(SVGImageElement);
 
 inline SVGImageElement::SVGImageElement(const QualifiedName& tagName, Document& document)
     : SVGGraphicsElement(tagName, document, PropertyRegistry::singleton(), TypeFlag::HasDidMoveToNewDocument)
@@ -71,9 +72,15 @@ inline SVGImageElement::SVGImageElement(const QualifiedName& tagName, Document& 
     }
 }
 
-Ref<SVGImageElement> SVGImageElement::create(const QualifiedName& tagName, Document& document)
+SVGImageElement& SVGImageElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new SVGImageElement(tagName, document));
+    return *new SVGImageElement(tagName, document);
+}
+
+void SVGImageElement::gcClearWeakPointersOfOwnedObjects() const
+{
+    // GC end, world stopped (GCObject.h). The loader is destroyed with this element, at sweep.
+    m_imageLoader->gcClearWeakPointersBecauseElementDied();
 }
 
 CachedImage* SVGImageElement::cachedImage() const
@@ -100,7 +107,7 @@ ImageOrientation SVGImageElement::orientationForSourceImage()
 
 ImageRenditionOptions SVGImageElement::renditionOptionsForSourceImage()
 {
-    Ref document = this->document();
+    GCKeepAliveRef document = this->document();
     auto rendition = ImageRenditionOptions::forDocument(document);
     if (CheckedPtr style = renderStyle() ? renderStyle() : computedStyle())
         rendition.setImageURL(document, document->encodingParseURL(imageSourceURL()), { }, style->linkParametersOutOfLine());
@@ -279,7 +286,7 @@ void SVGImageElement::addSubresourceAttributeURLs(OrderedHashSet<URL>& urls) con
 {
     SVGGraphicsElement::addSubresourceAttributeURLs(urls);
 
-    addSubresourceURL(urls, protect(document())->encodingParseURL(href()));
+    addSubresourceURL(urls, keepAlive(document())->encodingParseURL(href()));
 }
 
 void SVGImageElement::didMoveToNewDocument(Document& oldDocument, Document& newDocument)

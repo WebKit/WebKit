@@ -99,8 +99,6 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLPlugInElement);
-
 using namespace HTMLNames;
 
 constexpr auto HTMLPlugInElement::pluginElementTypeFlags() -> OptionSet<TypeFlag>
@@ -119,9 +117,14 @@ HTMLPlugInElement::~HTMLPlugInElement()
 {
     ASSERT(!m_instance); // cleared in detach()
     ASSERT(!m_pendingPDFTestCallback);
+    // The document's suspension callback set is weak, so it needs no update here (phase3-spec §7.2).
+}
 
-    if (m_needsDocumentActivationCallbacks)
-        protect(document())->unregisterForDocumentSuspensionCallbacks(*this);
+void HTMLPlugInElement::gcClearWeakPointersOfOwnedObjects() const
+{
+    // GC end, world stopped (GCObject.h). The loader is destroyed with this element, at sweep.
+    if (auto* imageLoader = m_imageLoader.get())
+        imageLoader->gcClearWeakPointersBecauseElementDied();
 }
 
 bool HTMLPlugInElement::willRespondToMouseClickEventsWithEditability(Editability) const
@@ -177,7 +180,7 @@ PluginViewBase* HTMLPlugInElement::pluginWidget(PluginLoadingPolicy loadPolicy) 
 
 CheckedPtr<RenderWidget> HTMLPlugInElement::renderWidgetLoadingPlugin() const
 {
-    Ref document = this->document();
+    GCKeepAliveRef document = this->document();
     RefPtr view = document->view();
     if (!view || (!view->inUpdateEmbeddedObjects() && !view->layoutContext().isInLayout() && !view->isPainting())) {
         // Needs to load the plugin immediatedly because this function is called
@@ -318,7 +321,7 @@ RenderPtr<RenderElement> HTMLPlugInElement::createElementRenderer(UniqueRef<Styl
     // inactive or reactivates so it can clear the renderer before going into the back/forward cache.
     if (!m_needsDocumentActivationCallbacks) {
         m_needsDocumentActivationCallbacks = true;
-        protect(document())->registerForDocumentSuspensionCallbacks(*this);
+        document().registerForDocumentSuspensionCallbacks(*this);
     }
 
     if (useFallbackContent())
@@ -526,7 +529,7 @@ void HTMLPlugInElement::scheduleUpdateForAfterStyleResolution()
 bool HTMLPlugInElement::shouldBypassCSPForPDFPlugin(const String& contentType) const
 {
 #if ENABLE(PDF_PLUGIN)
-    return protect(document().frame()->loader().client())->shouldUsePDFPlugin(contentType, protect(document())->url().path());
+    return protect(document().frame()->loader().client())->shouldUsePDFPlugin(contentType, keepAlive(document())->url().path());
 #else
     UNUSED_PARAM(contentType);
     return false;
@@ -541,7 +544,7 @@ RenderEmbeddedObject* HTMLPlugInElement::renderEmbeddedObject() const
 
 bool HTMLPlugInElement::canLoadURL(const String& relativeURL) const
 {
-    return canLoadURL(protect(document())->encodingParseURL(relativeURL));
+    return canLoadURL(keepAlive(document())->encodingParseURL(relativeURL));
 }
 
 bool HTMLPlugInElement::canLoadURL(const URL& completeURL) const
@@ -549,8 +552,8 @@ bool HTMLPlugInElement::canLoadURL(const URL& completeURL) const
     if (completeURL.protocolIsJavaScript()) {
         if (is<RemoteFrame>(contentFrame()))
             return false;
-        RefPtr contentDocument = this->contentDocument();
-        if (contentDocument && !protect(protect(document())->securityOrigin())->isSameOriginDomain(protect(contentDocument->securityOrigin()).get()))
+        GCKeepAlivePtr contentDocument = this->contentDocument();
+        if (contentDocument && !protect(keepAlive(document())->securityOrigin())->isSameOriginDomain(protect(contentDocument->securityOrigin()).get()))
             return false;
     }
 
@@ -588,7 +591,7 @@ bool HTMLPlugInElement::isImageType()
     if (m_serviceType.isEmpty() && protocolIs(m_url, "data"_s))
         m_serviceType = mimeTypeFromDataURL(m_url);
 
-    Ref document = this->document();
+    GCKeepAliveRef document = this->document();
     if (RefPtr frame = document->frame())
         return frame->loader().client().objectContentType(document->encodingParseURL(m_url), m_serviceType) == ObjectContentType::Image;
 
@@ -621,7 +624,7 @@ void HTMLPlugInElement::updateAfterStyleResolution()
     // Either way, clear the flag now, since we don't need to remember to try again.
     m_needsImageReload = false;
 
-    protect(document())->decrementLoadEventDelayCount();
+    document().decrementLoadEventDelayCount();
 }
 
 void HTMLPlugInElement::didMoveToNewDocument(Document& oldDocument, Document& newDocument)
@@ -719,7 +722,7 @@ bool HTMLPlugInElement::canLoadPlugInContent(const String& relativeURL, const St
     if (!shouldBypassCSPForPDFPlugin(mimeType) && !contentSecurityPolicy->allowObjectFromSource(completedURL, document->currentParserSourcePosition()))
         return false;
 
-    RefPtr ownerElement = document->ownerElement();
+    GCKeepAlivePtr ownerElement = document->ownerElement();
     auto& declaredMIMEType = document->isPluginDocument() && ownerElement ?
         ownerElement->attributeWithoutSynchronization(HTMLNames::typeAttr) : attributeWithoutSynchronization(HTMLNames::typeAttr);
     return contentSecurityPolicy->allowPluginType(mimeType, declaredMIMEType, completedURL);

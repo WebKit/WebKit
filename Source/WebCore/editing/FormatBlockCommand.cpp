@@ -101,10 +101,10 @@ void FormatBlockCommand::formatRange(const Position& start, const Position& end,
         // Preserve the inline style of the element being replaced so that formatting
         // such as color and font properties are not lost when the block type changes.
         // See: https://bugs.webkit.org/show_bug.cgi?id=47054
-        if (RefPtr element = dynamicDowncast<HTMLElement>(nodeAfterInsertionPosition)) {
+        if (GCKeepAlivePtr element = dynamicDowncast<HTMLElement>(nodeAfterInsertionPosition)) {
             if (element->hasAttribute(styleAttr)) {
                 auto style = EditingStyle::create(protect(element->inlineStyle()));
-                if (RefPtr styledBlockNode = dynamicDowncast<StyledElement>(blockNode))
+                if (auto* styledBlockNode = dynamicDowncast<StyledElement>(blockNode))
                     style->removeStyleFromRulesAndContext(*styledBlockNode, protect(styledBlockNode->parentNode()));
                 if (!style->isEmpty())
                     blockNode->setAttribute(styleAttr, AtomString { protect(style->style())->asText(CSS::defaultSerializationContext()) });
@@ -112,7 +112,7 @@ void FormatBlockCommand::formatRange(const Position& start, const Position& end,
         }
     }
 
-    RefPtr lastChild = blockNode->lastChild();
+    GCKeepAlivePtr lastChild = blockNode->lastChild();
     Position lastParagraphInBlockNode = lastChild ? positionAfterNode(*lastChild) : Position();
     bool wasEndOfParagraph = isEndOfParagraph(lastParagraphInBlockNode);
 
@@ -135,8 +135,8 @@ RefPtr<Element> FormatBlockCommand::elementForFormatBlockCommand(const std::opti
     if (!commonAncestorElement)
         return nullptr;
 
-    RefPtr rootEditableElement = protect(range->start.container)->rootEditableElement();
-    if (!rootEditableElement || commonAncestor->contains(rootEditableElement.get()))
+    auto* rootEditableElement = range->start.container->rootEditableElement();
+    if (!rootEditableElement || commonAncestor->contains(rootEditableElement))
         return nullptr;
 
     return commonAncestorElement;

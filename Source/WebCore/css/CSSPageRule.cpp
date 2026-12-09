@@ -53,8 +53,10 @@ CSSPageRule::~CSSPageRule()
 
 CSSPageDescriptors& CSSPageRule::style()
 {
-    if (!m_propertiesCSSOMWrapper)
-        lazyInitialize(m_propertiesCSSOMWrapper, CSSPageDescriptors::create(protect(protect(m_pageRule)->mutableProperties()), protect(*this)));
+    if (m_propertiesCSSOMWrapper)
+        return *m_propertiesCSSOMWrapper;
+    Ref wrapper = CSSPageDescriptors::create(protect(protect(m_pageRule)->mutableProperties()), protect(*this)); // A GC allocation.
+    m_propertiesCSSOMWrapper = wrapper.get();
     return *m_propertiesCSSOMWrapper;
 }
 

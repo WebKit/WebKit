@@ -1,0 +1,48 @@
+GC-allocated MutationRecord objects keep today's identity and lifetime rules: a record stays alive while JS or an observer's pending queue references it, keeps its nodes and node lists (and their wrappers) alive, and nothing else keeps it alive.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS held.pending.length is 5
+PASS held.pending[0].type is "childList"
+PASS held.pending[0].target is container
+PASS held.pending[0].removedNodes.length is 1
+PASS held.pending[0].removedNodes[0].expando is "removed expando"
+PASS held.pending[0].previousSibling is document.getElementById('a')
+PASS held.pending[0].nextSibling is document.getElementById('c')
+PASS held.pending[1].addedNodes[0].tagName is "I"
+PASS held.pending[2].type is "attributes"
+PASS held.pending[2].attributeName is "data-x"
+PASS held.pending[2].oldValue is null
+PASS held.pending[3].oldValue is "1"
+PASS held.pending[4].type is "characterData"
+PASS held.pending[4].oldValue is "a"
+PASS held.pending[4].target is document.getElementById('a').firstChild
+PASS held.pending.every((record, i) => record.expando === 'record' + i) is true
+PASS held.pending.every((record, i) => record.addedNodes.expando === 'added' + i && record.removedNodes.expando === 'removed' + i) is true
+PASS held.pending.every((record) => record.addedNodes === record.addedNodes && record.removedNodes === record.removedNodes && record.target === record.target) is true
+PASS held.pending[2].addedNodes.length is 0
+PASS held.pending[2].removedNodes.length is 0
+PASS held.detachedRecords.length is 2
+PASS held.detachedRecords[0].addedNodes[0].firstChild.expando is "grandchild expando"
+PASS held.detachedRecords[0].addedNodes[0] is held.detachedRecords[1].removedNodes[0]
+PASS held.detachedRecords[1].target.tagName is "DIV"
+PASS held.nullOldValueRecords.length is 2
+PASS held.nullOldValueRecords[1].type is "attributes"
+PASS held.nullOldValueRecords[1].attributeName is "data-y"
+PASS held.nullOldValueRecords[1].oldValue is null
+PASS held.nullOldValueRecords[1].target is container
+PASS held.nullOldValueRecords[1].addedNodes.length is 0
+PASS weakRecords.length is 100
+PASS weakRecords.filter((weak) => weak.deref() !== undefined).length < 10 is true
+PASS weakRecords[0].deref() is keptRecord
+PASS keptRecord.expando is "kept"
+PASS keptRecord.addedNodes[0].tagName is "U"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+a2
+
+c
+
+

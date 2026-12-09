@@ -31,13 +31,14 @@
 #include "HTMLOListElement.h"
 #include "HTMLParserIdioms.h"
 #include "HTMLUListElement.h"
+#include "JSHTMLLIElement.h"
 #include "RenderListItem.h"
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/MakeString.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLLIElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLLIElement);
 
 using namespace HTMLNames;
 
@@ -47,14 +48,14 @@ HTMLLIElement::HTMLLIElement(const QualifiedName& tagName, Document& document)
     ASSERT(hasTagName(liTag));
 }
 
-Ref<HTMLLIElement> HTMLLIElement::create(Document& document)
+HTMLLIElement& HTMLLIElement::create(Document& document)
 {
-    return adoptRef(*new HTMLLIElement(liTag, document));
+    return *new HTMLLIElement(liTag, document);
 }
 
-Ref<HTMLLIElement> HTMLLIElement::create(const QualifiedName& tagName, Document& document)
+HTMLLIElement& HTMLLIElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new HTMLLIElement(tagName, document));
+    return *new HTMLLIElement(tagName, document);
 }
 
 bool HTMLLIElement::hasPresentationalHintsForAttribute(const QualifiedName& name) const

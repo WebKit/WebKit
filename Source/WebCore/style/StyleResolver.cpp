@@ -217,8 +217,8 @@ void Resolver::addCurrentSVGFontFaceRules()
 {
     if (document().svgExtensionsIfExists()) {
         auto& svgFontFaceElements = document().svgExtensionsIfExists()->svgFontFaceElements();
-        for (Ref svgFontFaceElement : svgFontFaceElements)
-            protect(protect(document())->fontSelector())->addFontFaceRule(svgFontFaceElement->fontFaceRule(), svgFontFaceElement->isInUserAgentShadowTree());
+        for (GCKeepAliveRef svgFontFaceElement : svgFontFaceElements)
+            protect(keepAlive(document())->fontSelector())->addFontFaceRule(svgFontFaceElement->fontFaceRule(), svgFontFaceElement->isInUserAgentShadowTree());
     }
 }
 
@@ -227,7 +227,7 @@ void Resolver::appendAuthorStyleSheets(std::span<const Ref<CSSStyleSheet>> style
     m_ruleSets.appendAuthorStyleSheets(styleSheets, &m_mediaQueryEvaluator, m_inspectorCSSOMWrappers);
 
     if (CheckedPtr renderView = document().renderView())
-        renderView->style().fontCascade().update(&protect(document())->fontSelector());
+        renderView->style().fontCascade().update(&keepAlive(document())->fontSelector());
 }
 
 KeyframesRuleMap& Resolver::userAgentKeyframes()
@@ -247,7 +247,7 @@ void Resolver::addKeyframeStyle(Ref<StyleRuleKeyframes>&& rule)
 {
     const auto& animationName = rule->name();
     m_keyframesRuleMap.set(animationName, WTF::move(rule));
-    protect(document())->keyframesRuleDidChange(animationName);
+    document().keyframesRuleDidChange(animationName);
 }
 
 auto Resolver::initializeStateAndStyle(const Element& element, const ResolutionContext& context, std::unique_ptr<Style::ComputedStyle>&& initialStyle) -> State
@@ -275,7 +275,7 @@ auto Resolver::initializeStateAndStyle(const Element& element, const ResolutionC
     if (element.isLink()) {
         CheckedRef style = *state.style();
         style->setIsLink(true);
-        InsideLink linkState = protect(protect(document())->visitedLinkState())->determineLinkState(element);
+        InsideLink linkState = protect(keepAlive(document())->visitedLinkState())->determineLinkState(element);
         if (linkState != InsideLink::NotInside) {
             bool forceVisited = InspectorInstrumentation::forcePseudoState(element, CSSSelector::PseudoClass::Visited);
             if (forceVisited)
@@ -617,7 +617,7 @@ bool Resolver::keyframeStylesForAnimation(Element& element, const Style::Compute
 // for this identifier, and then reads and caches into the style being replaced.
 static const Style::ComputedStyle* parentHighlightStyleIgnoringPendingUpdate(const Element& element, const PseudoElementIdentifier& pseudoElementIdentifier)
 {
-    RefPtr parentElement = element.parentElementInComposedTree();
+    GCKeepAlivePtr parentElement = element.parentElementInComposedTree();
     if (!parentElement)
         return nullptr;
 
@@ -721,9 +721,9 @@ std::unique_ptr<Style::ComputedStyle> Resolver::defaultStyleForElement(const Ele
     fontDescription.setOneFamily(WebCore::FontFamily { standardFamily, FontFamilyKind::Generic });
     fontDescription.setKeywordSizeFromIdentifier(CSSValueID::Medium);
 
-    auto size = fontSizeForKeyword(CSSValueID::Medium, false, protect(document()));
+    auto size = fontSizeForKeyword(CSSValueID::Medium, false, document());
     fontDescription.setComputedSize(size);
-    auto usedFontSize = usedFontSizeFromComputedSize(size, fontDescription.isAbsoluteSize(), is<SVGElement>(element), *style, protect(document()));
+    auto usedFontSize = usedFontSizeFromComputedSize(size, fontDescription.isAbsoluteSize(), is<SVGElement>(element), *style, document());
     fontDescription.setUsedSize(usedFontSize.size, usedFontSize.zoomFactor);
 
     fontDescription.setShouldAllowUserInstalledFonts(settings().shouldAllowUserInstalledFonts() ? AllowUserInstalledFonts::Yes : AllowUserInstalledFonts::No);
@@ -781,7 +781,7 @@ void Resolver::applyMatchedProperties(State& state, const MatchResult& matchResu
 {
     auto& style = *state.style();
     auto& parentStyle = *state.parentStyle();
-    Ref element = *state.element();
+    GCKeepAliveRef element = *state.element();
 
     auto includedProperties = PropertyCascade::normalProperties();
 

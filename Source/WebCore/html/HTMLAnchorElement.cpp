@@ -45,6 +45,7 @@
 #include "HTMLModelElement.h"
 #include "HTMLParserIdioms.h"
 #include "HTMLPictureElement.h"
+#include "JSHTMLAnchorElement.h"
 #include "KeyboardEvent.h"
 #include "LoaderStrategy.h"
 #include "LocalFrameInlines.h"
@@ -80,7 +81,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLAnchorElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLAnchorElement);
 
 using namespace HTMLNames;
 
@@ -89,14 +90,14 @@ HTMLAnchorElement::HTMLAnchorElement(const QualifiedName& tagName, Document& doc
 {
 }
 
-Ref<HTMLAnchorElement> HTMLAnchorElement::create(Document& document)
+HTMLAnchorElement& HTMLAnchorElement::create(Document& document)
 {
-    return adoptRef(*new HTMLAnchorElement(aTag, document));
+    return *new HTMLAnchorElement(aTag, document);
 }
 
-Ref<HTMLAnchorElement> HTMLAnchorElement::create(const QualifiedName& tagName, Document& document)
+HTMLAnchorElement& HTMLAnchorElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new HTMLAnchorElement(tagName, document));
+    return *new HTMLAnchorElement(tagName, document);
 }
 
 HTMLAnchorElement::~HTMLAnchorElement() = default;
@@ -113,7 +114,7 @@ bool HTMLAnchorElement::isMouseFocusable() const
 {
 #if !(PLATFORM(GTK) || PLATFORM(WPE))
     // Only allow links with tabIndex or contentEditable to be mouse focusable.
-    if (isLink() && !protect(document())->quirks().needsAnchorToBeMouseFocusable(*this))
+    if (isLink() && !keepAlive(document())->quirks().needsAnchorToBeMouseFocusable(*this))
         return HTMLElement::supportsFocus();
 #endif
 
@@ -149,7 +150,7 @@ static void appendServerMapMousePosition(StringBuilder& url, Event& event)
     if (!mouseEvent)
         return;
 
-    RefPtr imageElement = dynamicDowncast<HTMLImageElement>(mouseEvent->target());
+    GCKeepAlivePtr imageElement = dynamicDowncast<HTMLImageElement>(mouseEvent->target());
     if (!imageElement)
         return;
 
@@ -168,15 +169,15 @@ static void appendServerMapMousePosition(StringBuilder& url, Event& event)
 void HTMLAnchorElement::defaultEventHandler(Event& event)
 {
     if (m_prefetchEagerness == PrefetchEagerness::Conservative && (event.type() == eventNames().keydownEvent || event.type() == eventNames().mousedownEvent || event.type() == eventNames().pointerdownEvent))
-        protect(document())->prefetch(href(), m_speculationRulesTags, m_prefetchReferrerPolicy);
+        document().prefetch(href(), m_speculationRulesTags, m_prefetchReferrerPolicy);
     else if (m_prefetchEagerness == PrefetchEagerness::None
         && document().settings().speculationRulesPrefetchEnabled()
         && (event.type() == eventNames().keydownEvent || event.type() == eventNames().mousedownEvent || event.type() == eventNames().pointerdownEvent)) {
         // Lazy matching for conservative rules: evaluate at interaction time
         // instead of scanning all links on every style recalculation.
-        if (auto prefetchRule = SpeculationRulesMatcher::hasMatchingRule(protect(document()), *this)) {
+        if (auto prefetchRule = SpeculationRulesMatcher::hasMatchingRule(document(), *this)) {
             if (prefetchRule->eagerness != SpeculationRules::Eagerness::Immediate)
-                protect(document())->prefetch(href(), prefetchRule->tags, prefetchRule->referrerPolicy);
+                document().prefetch(href(), prefetchRule->tags, prefetchRule->referrerPolicy);
         }
     }
 
@@ -246,7 +247,7 @@ void HTMLAnchorElement::attributeChanged(const QualifiedName& name, const AtomSt
         if (m_relList)
             m_relList->associatedAttributeValueChanged();
     } else if (name == nameAttr)
-        protect(document())->processInternalResourceLinks(this);
+        document().processInternalResourceLinks(this);
 
     // Check speculation rules for any attribute change to catch either an href attribute change
     // or anything that can impact CSS selectors.
@@ -278,7 +279,7 @@ bool HTMLAnchorElement::draggable() const
 
 URL HTMLAnchorElement::href() const
 {
-    return protect(document())->encodingParseURL(attributeWithoutSynchronization(hrefAttr));
+    return document().encodingParseURL(attributeWithoutSynchronization(hrefAttr));
 }
 
 bool HTMLAnchorElement::hasRel(Relation relation) const
@@ -289,7 +290,7 @@ bool HTMLAnchorElement::hasRel(Relation relation) const
 DOMTokenList& HTMLAnchorElement::relList()
 {
     if (!m_relList) {
-        lazyInitialize(m_relList, makeUniqueWithoutRefCountedCheck<DOMTokenList>(*this, HTMLNames::relAttr, isSupportedRelToken));
+        m_relList.set(*this, DOMTokenList::create(*this, HTMLNames::relAttr, isSupportedRelToken));
     }
     return *m_relList;
 }
@@ -357,19 +358,19 @@ std::optional<URL> HTMLAnchorElement::attributionDestinationURLForPCM() const
     if (destinationURL.isValid() && destinationURL.protocolIsInHTTPFamily())
         return destinationURL;
 
-    protect(document())->addConsoleMessage(MessageSource::PrivateClickMeasurement, MessageLevel::Warning, "attributiondestination could not be converted to a valid HTTP-family URL."_s);
+    document().addConsoleMessage(MessageSource::PrivateClickMeasurement, MessageLevel::Warning, "attributiondestination could not be converted to a valid HTTP-family URL."_s);
     return std::nullopt;
 }
 
 std::optional<RegistrableDomain> HTMLAnchorElement::mainDocumentRegistrableDomainForPCM() const
 {
-    Ref document = this->document();
-    if (RefPtr page = document->page()) {
+    auto& document = this->document();
+    if (RefPtr page = document.page()) {
         if (auto mainFrameURL = page->mainFrameURL(); !mainFrameURL.isEmpty())
             return RegistrableDomain(mainFrameURL);
     }
 
-    document->addConsoleMessage(MessageSource::PrivateClickMeasurement, MessageLevel::Warning, "Could not find a main document to use as source site for Private Click Measurement."_s);
+    document.addConsoleMessage(MessageSource::PrivateClickMeasurement, MessageLevel::Warning, "Could not find a main document to use as source site for Private Click Measurement."_s);
     return std::nullopt;
 }
 
@@ -381,7 +382,7 @@ std::optional<PCM::EphemeralNonce> HTMLAnchorElement::attributionSourceNonceForP
 
     auto ephemeralNonce = PCM::EphemeralNonce { attributionSourceNonceAttr };
     if (!ephemeralNonce.isValid()) {
-        protect(document())->addConsoleMessage(MessageSource::PrivateClickMeasurement, MessageLevel::Warning, "attributionsourcenonce was not valid."_s);
+        document().addConsoleMessage(MessageSource::PrivateClickMeasurement, MessageLevel::Warning, "attributionsourcenonce was not valid."_s);
         return std::nullopt;
     }
 
@@ -454,36 +455,36 @@ std::optional<PrivateClickMeasurement> HTMLAnchorElement::parsePrivateClickMeasu
     auto attributionDestinationAttr = attributeWithoutSynchronization(attributiondestinationAttr);
 
     if (!hasAttributionSourceIDAttr || !hasAttributionDestinationAttr || attributionSourceIDAttr.isEmpty() || attributionDestinationAttr.isEmpty()) {
-        protect(document())->addConsoleMessage(MessageSource::PrivateClickMeasurement, MessageLevel::Warning, "Both attributionsourceid and attributiondestination need to be set for Private Click Measurement to work."_s);
+        document().addConsoleMessage(MessageSource::PrivateClickMeasurement, MessageLevel::Warning, "Both attributionsourceid and attributiondestination need to be set for Private Click Measurement to work."_s);
         return std::nullopt;
     }
 
     auto attributionSourceID = parseHTMLNonNegativeInteger(attributionSourceIDAttr);
     if (!attributionSourceID) {
-        protect(document())->addConsoleMessage(MessageSource::PrivateClickMeasurement, MessageLevel::Warning, "attributionsourceid is not a non-negative integer which is required for Private Click Measurement."_s);
+        document().addConsoleMessage(MessageSource::PrivateClickMeasurement, MessageLevel::Warning, "attributionsourceid is not a non-negative integer which is required for Private Click Measurement."_s);
         return std::nullopt;
     }
     
     if (attributionSourceID.value() > std::numeric_limits<uint8_t>::max()) {
-        protect(document())->addConsoleMessage(MessageSource::PrivateClickMeasurement, MessageLevel::Warning, makeString("attributionsourceid must have a non-negative value less than or equal to "_s, std::numeric_limits<uint8_t>::max(), " for Private Click Measurement."_s));
+        document().addConsoleMessage(MessageSource::PrivateClickMeasurement, MessageLevel::Warning, makeString("attributionsourceid must have a non-negative value less than or equal to "_s, std::numeric_limits<uint8_t>::max(), " for Private Click Measurement."_s));
         return std::nullopt;
     }
 
     URL destinationURL { attributionDestinationAttr };
     if (!destinationURL.isValid() || !destinationURL.protocolIsInHTTPFamily()) {
-        protect(document())->addConsoleMessage(MessageSource::PrivateClickMeasurement, MessageLevel::Warning, "attributiondestination could not be converted to a valid HTTP-family URL."_s);
+        document().addConsoleMessage(MessageSource::PrivateClickMeasurement, MessageLevel::Warning, "attributiondestination could not be converted to a valid HTTP-family URL."_s);
         return std::nullopt;
     }
 
     auto& mainURL = page->mainFrameURL();
     if (mainURL.isEmpty()) {
-        protect(document())->addConsoleMessage(MessageSource::PrivateClickMeasurement, MessageLevel::Warning, "Could not find a main document to use as source site for Private Click Measurement."_s);
+        document().addConsoleMessage(MessageSource::PrivateClickMeasurement, MessageLevel::Warning, "Could not find a main document to use as source site for Private Click Measurement."_s);
         return std::nullopt;
     }
 
     RegistrableDomain mainDocumentRegistrableDomain = RegistrableDomain { mainURL };
     if (mainDocumentRegistrableDomain.matches(destinationURL)) {
-        protect(document())->addConsoleMessage(MessageSource::PrivateClickMeasurement, MessageLevel::Warning, "attributiondestination can not be the same site as the current website."_s);
+        document().addConsoleMessage(MessageSource::PrivateClickMeasurement, MessageLevel::Warning, "attributiondestination can not be the same site as the current website."_s);
         return std::nullopt;
     }
 
@@ -675,7 +676,7 @@ ReferrerPolicy HTMLAnchorElement::referrerPolicy() const
 Node::NeedsPostConnectionSteps HTMLAnchorElement::insertionSteps(InsertionType insertionType, ContainerNode& parentOfInsertedTree)
 {
     HTMLElement::insertionSteps(insertionType, parentOfInsertedTree);
-    protect(document())->processInternalResourceLinks(this);
+    document().processInternalResourceLinks(this);
     if (insertionType.connectedToDocument && document().settings().speculationRulesPrefetchEnabled())
         return NeedsPostConnectionSteps::Yes;
     return NeedsPostConnectionSteps::No;
@@ -701,7 +702,7 @@ void HTMLAnchorElement::setShouldBePrefetched(SpeculationRules::Eagerness eagern
     m_speculationRulesTags = WTF::move(tags);
     m_prefetchReferrerPolicy = WTF::move(referrerPolicy);
     if (m_prefetchEagerness == PrefetchEagerness::Immediate)
-        protect(document())->prefetch(href(), m_speculationRulesTags, m_prefetchReferrerPolicy, true);
+        document().prefetch(href(), m_speculationRulesTags, m_prefetchReferrerPolicy, true);
 }
 
 String HTMLAnchorElement::prefetchEagernessForTesting() const
@@ -728,7 +729,7 @@ void HTMLAnchorElement::checkForSpeculationRules()
         m_prefetchReferrerPolicy = std::nullopt;
         return;
     }
-    if (auto prefetchRule = SpeculationRulesMatcher::hasMatchingRule(protect(document()), *this))
+    if (auto prefetchRule = SpeculationRulesMatcher::hasMatchingRule(document(), *this))
         setShouldBePrefetched(prefetchRule->eagerness, WTF::move(prefetchRule->tags), WTF::move(prefetchRule->referrerPolicy));
     else {
         m_prefetchEagerness = PrefetchEagerness::None;
@@ -736,5 +737,15 @@ void HTMLAnchorElement::checkForSpeculationRules()
         m_prefetchReferrerPolicy = std::nullopt;
     }
 }
+
+template<typename Visitor>
+void HTMLAnchorElement::visitGCMembers(Visitor& visitor) const
+{
+    HTMLElement::visitGCMembers(visitor);
+    m_relList.visit(visitor, *this);
+}
+
+template void HTMLAnchorElement::visitGCMembers(JSC::AbstractSlotVisitor&) const;
+template void HTMLAnchorElement::visitGCMembers(JSC::SlotVisitor&) const;
 
 }

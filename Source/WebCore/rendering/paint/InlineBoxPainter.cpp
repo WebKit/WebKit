@@ -245,7 +245,7 @@ void InlineBoxPainter::paintDecorations()
         paintBoxShadow(Style::ShadowStyle::Normal, paintRect);
 
     auto color = style.visitedDependentUsedBackgroundColor(m_paintInfo.paintBehavior);
-    auto compositeOp = protect(renderer().document())->compositeOperatorForBackgroundColor(color, renderer());
+    auto compositeOp = renderer().document().compositeOperatorForBackgroundColor(color, renderer());
 
     Style::ColorResolver colorResolver { style };
     color = colorResolver.colorApplyingColorFilter(color);

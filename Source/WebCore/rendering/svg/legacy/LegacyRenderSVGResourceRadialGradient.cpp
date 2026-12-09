@@ -39,7 +39,7 @@ LegacyRenderSVGResourceRadialGradient::~LegacyRenderSVGResourceRadialGradient() 
 bool LegacyRenderSVGResourceRadialGradient::collectGradientAttributes()
 {
     m_attributes = RadialGradientAttributes();
-    return protect(radialGradientElement())->collectGradientAttributes(m_attributes);
+    return radialGradientElement().collectGradientAttributes(m_attributes);
 }
 
 FloatPoint LegacyRenderSVGResourceRadialGradient::centerPoint(const RadialGradientAttributes& attributes) const

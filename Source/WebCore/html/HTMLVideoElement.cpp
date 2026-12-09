@@ -47,6 +47,7 @@
 #include "ImageBuffer.h"
 #include "ImmersiveVideoMetadata.h"
 #include "JSDOMPromiseDeferred.h"
+#include "JSHTMLVideoElement.h"
 #include "JSVideoFrameRequestCallback.h"
 #include "LazyLoadElementObserver.h"
 #include "LocalDOMWindow.h"
@@ -103,7 +104,7 @@ do { \
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLVideoElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLVideoElement);
 
 using namespace HTMLNames;
 
@@ -116,9 +117,17 @@ inline HTMLVideoElement::HTMLVideoElement(const QualifiedName& tagName, Document
 
 HTMLVideoElement::~HTMLVideoElement() = default;
 
-Ref<HTMLVideoElement> HTMLVideoElement::create(const QualifiedName& tagName, Document& document, bool createdByParser)
+void HTMLVideoElement::gcClearWeakPointersOfOwnedObjects() const
 {
-    Ref videoElement = adoptRef(*new HTMLVideoElement(tagName, document, createdByParser));
+    // GC end, world stopped (GCObject.h). The loader is destroyed with this element, at sweep.
+    HTMLMediaElement::gcClearWeakPointersOfOwnedObjects();
+    if (auto* imageLoader = m_imageLoader.get())
+        imageLoader->gcClearWeakPointersBecauseElementDied();
+}
+
+HTMLVideoElement& HTMLVideoElement::create(const QualifiedName& tagName, Document& document, bool createdByParser)
+{
+    GCKeepAliveRef videoElement = *new HTMLVideoElement(tagName, document, createdByParser);
 
 #if ENABLE(PICTURE_IN_PICTURE_API)
     HTMLVideoElementPictureInPicture::providePictureInPictureTo(videoElement);
@@ -130,7 +139,7 @@ Ref<HTMLVideoElement> HTMLVideoElement::create(const QualifiedName& tagName, Doc
     return videoElement;
 }
 
-Ref<HTMLVideoElement> HTMLVideoElement::create(Document& document)
+HTMLVideoElement& HTMLVideoElement::create(Document& document)
 {
     return create(videoTag, document, false);
 }
@@ -197,7 +206,7 @@ void HTMLVideoElement::computeAcceleratedRenderingStateAndUpdateMediaPlayer()
     // 311380@main added the viewport intersection to this condition. Some clients keep
     // displaying the video layer they host after scrolling it out of view or hiding their
     // web view, so for those ignore it as it was before.
-    bool isIntersectingViewport = this->isIntersectingViewport() || protect(document())->quirks().shouldDisableMediaLayerTeardownOnPageVisibilityChangeQuirk();
+    bool isIntersectingViewport = this->isIntersectingViewport() || keepAlive(document())->quirks().shouldDisableMediaLayerTeardownOnPageVisibilityChangeQuirk();
     bool canBeAccelerated = player->supportsAcceleratedRendering() && (isInFullScreen || (isIntersectingViewport && renderer && protect(renderer->view())->compositor().hasAcceleratedCompositing()));
     if (canBeAccelerated == m_renderingCanBeAccelerated)
         return;
@@ -564,7 +573,7 @@ void HTMLVideoElement::mediaPlayerFirstVideoFrameAvailable()
 
     if (CheckedPtr renderer = this->renderer()) {
         renderer->updateFromElement();
-        protect(document())->didPaintImage(*this, nullptr, renderer->videoBox());
+        document().didPaintImage(*this, nullptr, renderer->videoBox());
     }
 }
 
@@ -730,7 +739,7 @@ URL HTMLVideoElement::posterImageURL() const
     auto url = imageSourceURL().trim(isASCIIWhitespace);
     if (url.isEmpty())
         return URL();
-    return protect(document())->encodingParseURL(url);
+    return document().encodingParseURL(url);
 }
 
 #if ENABLE(VIDEO_PRESENTATION_MODE)
@@ -814,7 +823,7 @@ void HTMLVideoElement::setPresentationMode(VideoPresentationMode mode)
     }
 
 #if ENABLE(PICTURE_IN_PICTURE_API)
-    bool requiresUserGesture = mode != VideoPresentationMode::PictureInPicture || !protect(document())->pictureInPictureElement();
+    bool requiresUserGesture = mode != VideoPresentationMode::PictureInPicture || !document().pictureInPictureElement();
 #else
     bool requiresUserGesture = true;
 #endif
@@ -1092,7 +1101,7 @@ void HTMLVideoElement::serviceRequestVideoFrameCallbacks(ReducedResolutionSecond
 
     processVideoFrameMetadataTimestamps(*videoFrameMetadata, protect(protect(document().window())->performance()));
 
-    Ref protectedThis { *this };
+    GCKeepAliveRef protectedThis { *this };
 
     m_videoFrameRequests.swap(m_servicedVideoFrameRequests);
     for (auto& request : m_servicedVideoFrameRequests) {

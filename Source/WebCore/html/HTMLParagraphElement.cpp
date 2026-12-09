@@ -27,11 +27,12 @@
 #include "CSSValueKeywords.h"
 #include "Document.h"
 #include "HTMLNames.h"
+#include "JSHTMLParagraphElement.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLParagraphElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLParagraphElement);
 
 using namespace HTMLNames;
 
@@ -41,14 +42,14 @@ inline HTMLParagraphElement::HTMLParagraphElement(const QualifiedName& tagName, 
     ASSERT(hasTagName(pTag));
 }
 
-Ref<HTMLParagraphElement> HTMLParagraphElement::create(Document& document)
+HTMLParagraphElement& HTMLParagraphElement::create(Document& document)
 {
-    return adoptRef(*new HTMLParagraphElement(pTag, document));
+    return *new HTMLParagraphElement(pTag, document);
 }
 
-Ref<HTMLParagraphElement> HTMLParagraphElement::create(const QualifiedName& tagName, Document& document)
+HTMLParagraphElement& HTMLParagraphElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new HTMLParagraphElement(tagName, document));
+    return *new HTMLParagraphElement(tagName, document);
 }
 
 void HTMLParagraphElement::collectPresentationalHintsForAttribute(const QualifiedName& name, const AtomString& value, MutableStyleProperties& style)

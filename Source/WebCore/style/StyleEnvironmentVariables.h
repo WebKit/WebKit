@@ -26,6 +26,7 @@
 
 #pragma once
 
+#include <WebCore/GCOwnedRef.h>
 #include <wtf/HashMap.h>
 #include <wtf/Ref.h>
 #include <wtf/RefPtr.h>
@@ -99,7 +100,7 @@ private:
 
     LinkParameterValues m_linkParameterValues;
 
-    WeakRef<Document, WeakPtrImplWithEventTargetData> m_document;
+    GCOwnedRef<Document> m_document; // The owner (Document -> Style::DocumentScope -> this).
 };
 
 } // namespace Style

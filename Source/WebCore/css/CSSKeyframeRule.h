@@ -94,7 +94,7 @@ private:
     StyleRuleType styleRuleType() const final { return StyleRuleType::Keyframe; }
 
     const Ref<StyleRuleKeyframe> m_keyframe;
-    const RefPtr<StyleRuleCSSStyleProperties> m_propertiesCSSOMWrapper;
+    WeakPtr<StyleRuleCSSStyleProperties> m_propertiesCSSOMWrapper; // A GC object: the rule holds it weakly (CSSStyleDeclaration.h).
     
     friend class CSSKeyframesRule;
 };

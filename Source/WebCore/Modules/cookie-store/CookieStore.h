@@ -44,7 +44,7 @@ class Document;
 class DeferredPromise;
 class ScriptExecutionContext;
 
-class CookieStore final : public RefCounted<CookieStore>, public EventTarget, public ActiveDOMObject, public CookieChangeListener {
+class CookieStore final : public RefCounted<CookieStore>, public ScriptWrappableEventTarget, public ActiveDOMObject, public CookieChangeListener {
     WTF_MAKE_TZONE_ALLOCATED(CookieStore);
 public:
     void ref() const final { RefCounted::ref(); }

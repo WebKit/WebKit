@@ -288,7 +288,7 @@ void RenderSVGInlineText::computeNewScaledFontForStyle(const RenderObject& rende
         fontDescription.setOrientation(FontOrientation::Horizontal);
 
     scaledFont = FontCascade { WTF::move(fontDescription) };
-    scaledFont.update(protect(protect(renderer.document())->fontSelector()).ptr());
+    scaledFont.update(protect(keepAlive(renderer.document())->fontSelector()).ptr());
 }
 
 }

@@ -52,7 +52,6 @@ class Document;
 
 template <typename HTMLCollectionClass>
 class HTMLNameCollection : public CachedHTMLCollection<HTMLCollectionClass> {
-    WTF_MAKE_TZONE_NON_HEAP_ALLOCATABLE(HTMLNameCollection);
 public:
     virtual ~HTMLNameCollection();
 
@@ -72,7 +71,7 @@ HTMLNameCollection<HTMLCollectionClass>::HTMLNameCollection(Document& document, 
 }
 
 class WindowNameCollection final : public HTMLNameCollection<WindowNameCollection> {
-    WTF_MAKE_TZONE_ALLOCATED(WindowNameCollection);
+    WEBCORE_MAKE_GC_ALLOCATED(WindowNameCollection);
 public:
     static Ref<WindowNameCollection> create(Document& document, CollectionType type, const AtomString& name)
     {
@@ -95,7 +94,7 @@ private:
 };
 
 class DocumentNameCollection final : public HTMLNameCollection<DocumentNameCollection> {
-    WTF_MAKE_TZONE_ALLOCATED(DocumentNameCollection);
+    WEBCORE_MAKE_GC_ALLOCATED(DocumentNameCollection);
 public:
     static Ref<DocumentNameCollection> create(Document& document, CollectionType type, const AtomString& name)
     {

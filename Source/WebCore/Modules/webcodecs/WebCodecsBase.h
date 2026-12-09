@@ -34,7 +34,7 @@ namespace WebCore {
 
 class WebCodecsBase
     : public WebCodecsControlMessageQueue
-    , public EventTarget {
+    , public ScriptWrappableEventTarget {
     WTF_MAKE_TZONE_ALLOCATED(WebCodecsBase);
 public:
     // ActiveDOMObject.

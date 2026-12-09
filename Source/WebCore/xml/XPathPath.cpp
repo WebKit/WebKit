@@ -94,7 +94,7 @@ Value LocationPath::evaluate() const
     // An attribute is in its owner element's tree, so without an owner element there is no root to select.
     RefPtr context = evaluationContext.node;
     if (m_isAbsolute) {
-        if (RefPtr attr = dynamicDowncast<Attr>(*context); attr && !attr->ownerElement())
+        if (auto* attr = dynamicDowncast<Attr>(*context); attr && !attr->ownerElement())
             return Value(NodeSet { });
         context = &treeRoot(*context);
     }

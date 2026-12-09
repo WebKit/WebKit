@@ -33,6 +33,7 @@
 #include "DocumentTimeline.h"
 #include "DocumentView.h"
 #include "FrameLoader.h"
+#include "GCAllocation.h"
 #include "GraphicsContext.h"
 #include "ImageDrawDescriptor.h"
 #include "LegacyRenderSVGRoot.h"
@@ -121,7 +122,7 @@ Ref<SVGImageInstance> SVGImageInstance::create(SVGImage& image, const std::optio
     });
     activeDocumentLoader->writer().end();
 
-    protect(localMainFrame->document())->updateLayoutIgnorePendingStylesheets();
+    localMainFrame->document()->updateLayoutIgnorePendingStylesheets();
 
 #if ENABLE(ADAPTIVE_DARK_MODE)
     instance->m_fallbackInvertContent = AXCustomColorModeController::shouldAdjustSVGImages(protect(*localMainFrame->document()));
@@ -151,8 +152,14 @@ SVGImageInstance::SVGImageInstance(Ref<Page>&& page)
 
 SVGImageInstance::~SVGImageInstance()
 {
-    ScriptDisallowedScope::DisableAssertionsInScope disabledScope;
-    m_page = nullptr;
+    // The page's teardown detaches its frame and document, which tears down their render tree and cancels CSS
+    // animations, and that creates events: it must not run at sweep time (P3XW), where the last reference to an
+    // SVG image can go away (a dead document's CachedResourceLoader, a dead element's image). The page outlives
+    // this instance safely: its chrome client is already detached from the image (SVGImageInstanceCache::detachAll()).
+    deferUntilAfterSweep([page = WTF::move(m_page)] mutable {
+        ScriptDisallowedScope::DisableAssertionsInScope disabledScope;
+        page = nullptr;
+    });
 }
 
 void SVGImageInstance::detachFromImage()
@@ -222,14 +229,14 @@ bool SVGImageInstance::isAnimating() const
     if (!rootElement)
         return false;
 
-    Ref document = rootElement->document();
+    GCKeepAliveRef document = rootElement->document();
     if (CheckedPtr svgExtensions = document->svgExtensionsIfExists()) {
         if (svgExtensions->hasActiveSMILAnimations())
             return true;
     }
 
     RefPtr timeline = document->existingTimeline();
-    return timeline && !timeline->animationsAreSuspended() && !timeline->relevantAnimations().isEmpty();
+    return timeline && !timeline->animationsAreSuspended() && timeline->hasRelevantAnimations();
 }
 
 bool SVGImageInstance::isAnimationPaused() const
@@ -250,20 +257,20 @@ void SVGImageInstance::copyAnimationTimes(const SVGImageInstance& source)
     rootElement->setCurrentTime(sourceRootElement->getCurrentTime());
 
     // Both documents are parsed from the same data, so their animations should pair up in order.
-    auto animations = protect(rootElement->document())->getAnimations();
-    auto sourceAnimations = protect(sourceRootElement->document())->getAnimations();
+    auto animations = rootElement->document().getAnimations();
+    auto sourceAnimations = sourceRootElement->document().getAnimations();
     for (auto [animation, sourceAnimation] : zippedRange(animations, sourceAnimations))
         std::ignore = animation->setCurrentTime(sourceAnimation->currentTime());
 }
 
 size_t SVGImageInstance::approximateMemoryCost() const
 {
-    RefPtr localTopDocument = m_page ? protect(m_page)->localTopDocument() : nullptr;
+    auto* localTopDocument = m_page ? protect(m_page)->localTopDocument() : nullptr;
     if (!localTopDocument)
         return 0;
 
     size_t cost = 0;
-    for (RefPtr<Node> node = localTopDocument; node; node = NodeTraversal::next(*node))
+    for (Node* node = localTopDocument; node; node = NodeTraversal::next(*node))
         cost += node->approximateMemoryCost();
     return cost;
 }
@@ -274,7 +281,7 @@ bool SVGImageInstance::hasHDRContent() const
     if (!m_page)
         return false;
 
-    if (RefPtr localTopDocument = protect(m_page)->localTopDocument())
+    if (auto* localTopDocument = protect(m_page)->localTopDocument())
         return localTopDocument->hasHDRContent();
 #endif
 
@@ -323,7 +330,7 @@ void SVGImageInstance::applyDocumentState(const DocumentState& state)
     RefPtr localMainFrame = page->localMainFrame();
     if (!localMainFrame)
         return;
-    RefPtr document = localMainFrame->document();
+    GCKeepAlivePtr document = localMainFrame->document();
     if (!document)
         return;
     RefPtr frameView = localMainFrame->view();

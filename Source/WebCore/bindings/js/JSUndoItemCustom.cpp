@@ -43,10 +43,10 @@ DEFINE_VISIT_ADDITIONAL_CHILDREN_IN_GC_THREAD(JSUndoItem);
 bool JSUndoItemOwner::isReachableFromOpaqueRoots(JSC::Handle<JSC::Unknown> handle, void*, JSC::AbstractSlotVisitor& visitor, ASCIILiteral* reason)
 {
     if (reason) [[unlikely]]
-        *reason = "Document is an opaque root."_s;
+        *reason = "Document is marked."_s;
 
     SUPPRESS_UNCHECKED_LOCAL auto* documentForUndoItem = downcast<JSUndoItem>(handle.slot()->asCell())->wrapped().document();
-    return containsWebCoreOpaqueRoot(visitor, documentForUndoItem);
+    return isGCNodeMarked(visitor, documentForUndoItem);
 }
 
 } // namespace WebCore

@@ -39,6 +39,7 @@ from webkitpy.common.iteration_compatibility import iteritems
 from webkitpy.common.interrupt_debugging import log_stack_trace_on_signal
 from webkitpy.layout_tests.controllers import single_test_runner
 from webkitpy.layout_tests.models.test_run_results import TestRunResults
+from webkitpy.layout_tests.models import gc_dom_pins
 from webkitpy.layout_tests.models import test_expectations
 from webkitpy.layout_tests.models import test_failures
 from webkitpy.layout_tests.models import test_results
@@ -274,6 +275,8 @@ class LayoutTestRunner(object):
                 expectations = self._expectations.filtered_expectations_for_test(new_result.test_name, self._options.pixel_tests or bool(new_result.reftest_type), self._options.world_leaks)
                 was_expected = self._expectations.matches_an_expected_result(new_result.test_name, existing_result.type, expectations)
                 now_expected = self._expectations.matches_an_expected_result(new_result.test_name, new_result.type, expectations)
+                if any(isinstance(f, test_failures.FailureDocumentLeak) and f.is_retained_by_unexpected_pin() for f in new_result.failures):
+                    now_expected = False
                 if was_expected != now_expected:
                     # When annotation is not just about leaks, this logging should be changed.
                     _log.warning('  %s -> changed by leak detection from a %s (%s) to a %s (%s)' % (new_result.test_name,
@@ -391,8 +394,14 @@ class Worker(object):
 
         post_test_output = driver.do_post_tests_work()
         if post_test_output:
+            allowed_pins, unexpected_pins = [], []
+            if post_test_output.world_leaks_dict and post_test_output.gc_dom_pins:
+                allowed_pins, unexpected_pins = gc_dom_pins.load_allowlist(self._port).classify(gc_dom_pins.group_by_type(post_test_output.gc_dom_pins))
+                if unexpected_pins:
+                    _log.warning('GC DOM objects pinned when documents leaked, of types not in %s: %s' % (
+                        gc_dom_pins.ALLOWLIST_FILENAME, ', '.join(str(p) for p in unexpected_pins)))
             for test_name, doc_list in iteritems(post_test_output.world_leaks_dict):
-                additional_results.append(test_results.TestResult(test_name, [test_failures.FailureDocumentLeak(doc_list)]))
+                additional_results.append(test_results.TestResult(test_name, [test_failures.FailureDocumentLeak(doc_list, allowed_pins, unexpected_pins)]))
         return additional_results
 
     def stop(self):

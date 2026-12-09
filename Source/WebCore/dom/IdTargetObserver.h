@@ -45,7 +45,8 @@ protected:
     IdTargetObserver(IdTargetObserverRegistry&, const AtomString& id);
 
 private:
-    const CheckedPtr<IdTargetObserverRegistry> m_registry;
+    // Raw, see IdTargetObserverRegistry::ObserverSet.
+    IdTargetObserverRegistry* const m_registry;
     AtomString m_id;
 };
 

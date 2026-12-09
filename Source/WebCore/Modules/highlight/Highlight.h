@@ -25,6 +25,10 @@
 
 #pragma once
 
+#include <WebCore/GCAllocation.h>
+#include <WebCore/GCMember.h>
+#include <WebCore/GCObject.h>
+#include <WebCore/GCOwnedRef.h>
 #include <WebCore/Position.h>
 #include <WebCore/Range.h>
 #include <WebCore/StaticRange.h>
@@ -37,11 +41,12 @@ class DOMSetAdapter;
 class Document;
 class RenderObject;
 
+// Owned by a Highlight, which keeps its range alive (Highlight::m_ranges).
 class HighlightRange : public RefCountedAndCanMakeWeakPtr<HighlightRange> {
 public:
-    static Ref<HighlightRange> create(Ref<AbstractRange>&& range)
+    static Ref<HighlightRange> create(AbstractRange& range)
     {
-        return adoptRef(*new HighlightRange(WTF::move(range)));
+        return adoptRef(*new HighlightRange(range));
     }
 
     AbstractRange& range() const LIFETIME_BOUND { return m_range.get(); }
@@ -55,22 +60,28 @@ public:
     void didUpdatePositions() { m_needsPositionUpdate = false; }
 
 private:
-    explicit HighlightRange(Ref<AbstractRange>&& range)
-        : m_range(WTF::move(range))
+    explicit HighlightRange(AbstractRange& range)
+        : m_range(range)
     {
-        if (RefPtr liveRange = dynamicDowncast<Range>(m_range))
+        if (RefPtr liveRange = dynamicDowncast<Range>(range))
             liveRange->didAssociateWithHighlight();
     }
 
-    const Ref<AbstractRange> m_range;
+    const GCOwnedRef<AbstractRange> m_range;
     Position m_startPosition;
     Position m_endPosition;
     bool m_needsPositionUpdate { true };
 };
 
-class Highlight : public RefCounted<Highlight> {
+// GC allocated (GC DOM Phase 3 prework O5, must-convert #37): it lives in its main-world JS wrapper cell
+// and traces its ranges, so a highlight no longer pins them from its own memory. Ref<> is a pin.
+class Highlight final : public GCObject {
+    WEBCORE_MAKE_GC_ALLOCATED(Highlight);
 public:
+    using GCRootType = Highlight;
+
     WEBCORE_EXPORT static Ref<Highlight> create(FixedVector<std::reference_wrapper<AbstractRange>>&&);
+    ~Highlight();
     static void repaintRange(const AbstractRange&);
     void clearFromSetLike();
     bool addToSetLike(AbstractRange&);
@@ -92,9 +103,15 @@ public:
     void updateHighlightRangesForRendererIfNeeded(Document&);
     void invalidateHighlightRangesForRenderer();
 
+    // GC thread (bound into s_gcTypeInfo).
+    template<typename Visitor> void visitGCMembers(Visitor& visitor) const { m_ranges.visit(visitor, *this); }
+
 private:
     explicit Highlight(FixedVector<std::reference_wrapper<AbstractRange>>&&);
 
+    // The range of each element of m_highlightRanges, in the same multiset; traced. HighlightRange::m_range
+    // points into it.
+    GCMemberVector<AbstractRange> m_ranges;
     Vector<Ref<HighlightRange>> m_highlightRanges;
     SingleThreadWeakHashMap<RenderObject, Vector<Ref<HighlightRange>>> m_highlightRangesForRenderer;
     WeakPtr<Document, WeakPtrImplWithEventTargetData> m_highlightRangesForRendererDocument;

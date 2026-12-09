@@ -171,7 +171,6 @@ class FormController::FormKeyGenerator {
 public:
     FormKeyGenerator() = default;
     String formKey(const ValidatedFormListedElement&);
-    void willDeleteForm(HTMLFormElement&);
 
 private:
     WeakHashMap<HTMLFormElement, String, WeakPtrImplWithEventTargetData> m_formToKeyMap;
@@ -206,7 +205,7 @@ static String formSignature(const HTMLFormElement& form)
     ScriptDisallowedScope::InMainThread scriptDisallowedScope;
     unsigned count = 0;
     builder.append(" ["_s);
-    for (Ref element : descendantsOfType<Element>(form)) {
+    for (GCKeepAliveRef element : descendantsOfType<Element>(form)) {
         if (!shouldBeUsedForFormSignature(element.get()) || element->hasAttributeWithoutSynchronization(HTMLNames::formAttr))
             continue;
         auto& name = element->getNameAttribute();
@@ -235,11 +234,6 @@ String FormController::FormKeyGenerator::formKey(const ValidatedFormListedElemen
     }).iterator->value;
 }
 
-void FormController::FormKeyGenerator::willDeleteForm(HTMLFormElement& form)
-{
-    m_formToKeyMap.remove(form);
-}
-
 // ----------------------------------------------------------------------------
 
 FormController::FormController() = default;
@@ -262,7 +256,7 @@ Vector<AtomString> FormController::formElementsState(const Document& document) c
     {
         // FIXME: We should be saving the state of form controls in shadow trees, too.
         FormKeyGenerator keyGenerator;
-        for (Ref element : descendantsOfType<Element>(document)) {
+        for (GCKeepAliveRef element : descendantsOfType<Element>(document)) {
             RefPtr control = const_cast<Element&>(element.get()).asValidatedFormListedElement();
             if (!control || !control->isCandidateForSavingAndRestoringState())
                 continue;
@@ -333,12 +327,6 @@ FormController::SavedFormStateMap FormController::parseStateVector(const Vector<
             return { };
         map.add(formKey, WTF::move(state));
     }
-}
-
-void FormController::willDeleteForm(HTMLFormElement& form)
-{
-    if (m_formKeyGenerator)
-        m_formKeyGenerator->willDeleteForm(form);
 }
 
 void FormController::restoreControlStateFor(ValidatedFormListedElement& control)

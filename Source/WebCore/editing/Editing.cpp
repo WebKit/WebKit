@@ -104,7 +104,7 @@ RefPtr<ContainerNode> highestEditableRoot(const Position& position, EditableType
     if (!highestEditableRoot)
         return nullptr;
 
-    for (RefPtr<ContainerNode> node = highestEditableRoot; !is<HTMLBodyElement>(*node); ) {
+    for (ContainerNode* node = highestEditableRoot.get(); !is<HTMLBodyElement>(*node); ) {
         node = node->parentNode();
         if (!node)
             break;
@@ -118,7 +118,7 @@ RefPtr<ContainerNode> highestEditableRoot(const Position& position, EditableType
 
 Element* lowestEditableAncestor(Node* node)
 {
-    for (RefPtr currentNode = node; currentNode; currentNode = currentNode->parentNode()) {
+    for (auto* currentNode = node; currentNode; currentNode = currentNode->parentNode()) {
         if (currentNode->hasEditableStyle())
             return currentNode->rootEditableElement();
         if (is<HTMLBodyElement>(*currentNode))
@@ -132,7 +132,7 @@ static bool isEditableToAccessibility(const Node& node)
     ASSERT(AXObjectCache::accessibilityEnabled());
     ASSERT(node.document().existingAXObjectCache());
 
-    if (CheckedPtr cache = protect(node.document())->existingAXObjectCache())
+    if (CheckedPtr cache = node.document().existingAXObjectCache())
         return !!cache->rootAXEditableElement(&node);
 
     return false;
@@ -165,32 +165,32 @@ bool isEditableNode(const Node& node)
 
 bool isEditablePosition(const Position& position, EditableType editableType)
 {
-    RefPtr node = position.containerNode();
+    auto* node = position.containerNode();
     return node && computeEditability(*node, editableType, Node::ShouldUpdateStyle::Update);
 }
 
 bool isAtUnsplittableElement(const Position& position)
 {
-    RefPtr node = position.containerNode();
+    GCKeepAlivePtr node = position.containerNode();
     return node == editableRootForPosition(position) || node == enclosingNodeOfType(position, isTableCell);
 }
 
 bool isRichlyEditablePosition(const Position& position)
 {
-    RefPtr node = position.containerNode();
+    auto* node = position.containerNode();
     return node && node->hasRichlyEditableStyle();
 }
 
 RefPtr<Element> editableRootForPosition(const Position& position, EditableType editableType)
 {
-    RefPtr node = position.containerNode();
+    auto* node = position.containerNode();
     if (!node)
         return nullptr;
 
     switch (editableType) {
     case EditableType::AXRole:
-        if (CheckedPtr cache = protect(node->document())->existingAXObjectCache())
-            return cache->rootAXEditableElement(node.get());
+        if (CheckedPtr cache = node->document().existingAXObjectCache())
+            return cache->rootAXEditableElement(node);
         [[fallthrough]];
     case EditableType::Content:
         return node->rootEditableElement();
@@ -262,7 +262,7 @@ Position previousVisuallyDistinctCandidate(const Position& position)
         previousPosition = previousPosition.previous(Character);
         if (previousPosition.isCandidate() && previousPosition.downstream() != downstreamStart)
             return previousPosition;
-        if (RefPtr node = previousPosition.containerNode()) {
+        if (GCKeepAlivePtr node = previousPosition.containerNode()) {
             if (!node->renderer())
                 previousPosition = firstPositionInOrBeforeNode(node.get());
         }
@@ -282,7 +282,7 @@ Position firstEditablePositionAfterPositionInRoot(const Position& position, Cont
     Position candidate = position;
 
     if (&position.deprecatedNode()->treeScope() != &highestRoot->treeScope()) {
-        RefPtr shadowAncestor = highestRoot->treeScope().ancestorNodeInThisScope(position.deprecatedNode());
+        GCKeepAlivePtr shadowAncestor = highestRoot->treeScope().ancestorNodeInThisScope(position.deprecatedNode());
         if (!shadowAncestor)
             return { };
 
@@ -290,7 +290,7 @@ Position firstEditablePositionAfterPositionInRoot(const Position& position, Cont
     }
 
     while (candidate.deprecatedNode() && !isEditablePosition(candidate) && candidate.deprecatedNode()->isDescendantOf(*highestRoot))
-        candidate = isAtomicNode(protect(candidate.deprecatedNode())) ? positionInParentAfterNode(protect(*candidate.deprecatedNode())) : nextVisuallyDistinctCandidate(candidate);
+        candidate = isAtomicNode(protect(candidate.deprecatedNode())) ? positionInParentAfterNode(keepAlive(*candidate.deprecatedNode())) : nextVisuallyDistinctCandidate(candidate);
 
     if (candidate.deprecatedNode() && !candidate.deprecatedNode()->isInclusiveDescendantOf(*highestRoot))
         return { };
@@ -310,7 +310,7 @@ Position lastEditablePositionBeforePositionInRoot(const Position& position, Cont
     Position candidate = position;
 
     if (&position.deprecatedNode()->treeScope() != &highestRoot->treeScope()) {
-        RefPtr shadowAncestor = highestRoot->treeScope().ancestorNodeInThisScope(position.deprecatedNode());
+        GCKeepAlivePtr shadowAncestor = highestRoot->treeScope().ancestorNodeInThisScope(position.deprecatedNode());
         if (!shadowAncestor)
             return { };
 
@@ -318,7 +318,7 @@ Position lastEditablePositionBeforePositionInRoot(const Position& position, Cont
     }
 
     while (candidate.deprecatedNode() && !isEditablePosition(candidate) && candidate.deprecatedNode()->isDescendantOf(*highestRoot))
-        candidate = isAtomicNode(protect(candidate.deprecatedNode())) ? positionInParentBeforeNode(protect(*candidate.deprecatedNode())) : previousVisuallyDistinctCandidate(candidate);
+        candidate = isAtomicNode(protect(candidate.deprecatedNode())) ? positionInParentBeforeNode(keepAlive(*candidate.deprecatedNode())) : previousVisuallyDistinctCandidate(candidate);
 
     if (candidate.deprecatedNode() && !candidate.deprecatedNode()->isInclusiveDescendantOf(*highestRoot))
         return { };
@@ -476,12 +476,12 @@ VisiblePosition closestEditablePositionInElementForAbsolutePoint(const Element& 
     if (!element.isConnected() || !element.document().frame())
         return { };
 
-    Ref<const Element> protectedElement { element };
-    protect(element.document())->updateLayoutIgnorePendingStylesheets();
+    GCKeepAliveRef<const Element> protectedElement { element };
+    element.document().updateLayoutIgnorePendingStylesheets();
 
     CheckedPtr renderer = element.renderer();
     // Look at the inner element of a form control, not the control itself, as it is the editable part.
-    if (RefPtr formControlElement = dynamicDowncast<HTMLTextFormControlElement>(element)) {
+    if (GCKeepAlivePtr formControlElement = dynamicDowncast<HTMLTextFormControlElement>(element)) {
         if (!formControlElement->isInnerTextElementEditable())
             return { };
         if (RefPtr innerTextElement = formControlElement->innerTextElement())
@@ -509,7 +509,7 @@ bool isListItem(const Node& node)
 RefPtr<Element> enclosingElementWithTag(const Position& position, const QualifiedName& tagName)
 {
     auto root = highestEditableRoot(position);
-    for (RefPtr node = position.deprecatedNode(); node; node = node->parentNode()) {
+    for (auto* node = position.deprecatedNode(); node; node = node->parentNode()) {
         if (root && !node->hasEditableStyle())
             continue;
         RefPtr element = dynamicDowncast<Element>(*node);
@@ -545,11 +545,11 @@ RefPtr<Node> highestEnclosingNodeOfType(const Position& position, bool (*nodeIsO
 {
     RefPtr<Node> highest;
     RefPtr root = rule == EditingBoundaryCrossingRule::CannotCross ? highestEditableRoot(position) : nullptr;
-    for (RefPtr<Node> n = position.containerNode(); n && n != stayWithin; n = n->parentNode()) {
+    for (Node* n = position.containerNode(); n && n != stayWithin; n = n->parentNode()) {
         if (root && !n->hasEditableStyle())
             continue;
         if (nodeIsOfType(*n))
-            highest = n.get();
+            highest = n;
         if (n == root)
             break;
     }
@@ -573,13 +573,13 @@ NODELETE static bool hasARenderedDescendant(Node* node, Node* excludedNode)
 RefPtr<Node> highestNodeToRemoveInPruning(Node* node)
 {
     RefPtr<Node> previousNode;
-    RefPtr rootEditableElement = node ? node->rootEditableElement() : nullptr;
-    for (RefPtr currentNode = node; currentNode; currentNode = currentNode->parentNode()) {
+    auto* rootEditableElement = node ? node->rootEditableElement() : nullptr;
+    for (auto* currentNode = node; currentNode; currentNode = currentNode->parentNode()) {
         if (CheckedPtr renderer = currentNode->renderer()) {
-            if (!renderer->canHaveChildren() || hasARenderedDescendant(currentNode.get(), previousNode.get()) || rootEditableElement == currentNode.get())
+            if (!renderer->canHaveChildren() || hasARenderedDescendant(currentNode, previousNode.get()) || rootEditableElement == currentNode)
                 return previousNode;
         }
-        previousNode = currentNode.get();
+        previousNode = currentNode;
     }
     return nullptr;
 }
@@ -700,7 +700,7 @@ static Node* nextNodeConsideringAtomicNodes(const Node* node)
         return node->firstChild();
     if (node->nextSibling())
         return node->nextSibling();
-    RefPtr<const Node> n = node;
+    const Node* n = node;
     while (n && !n->nextSibling())
         n = n->parentNode();
     if (n)
@@ -815,7 +815,7 @@ HTMLSpanElement* parentTabSpanNode(Node* node)
 
 static Ref<Element> createTabSpanElement(Document& document, Text& tabTextNode)
 {
-    auto spanElement = HTMLSpanElement::create(document);
+    Ref spanElement = HTMLSpanElement::create(document);
 
     spanElement->setAttributeWithoutSynchronization(classAttr, AppleTabSpanClass);
     spanElement->setAttribute(styleAttr, "white-space:pre"_s);
@@ -838,7 +838,7 @@ Ref<Element> createTabSpanElement(Document& document)
 unsigned numEnclosingMailBlockquotes(const Position& position)
 {
     unsigned count = 0;
-    for (RefPtr node = position.deprecatedNode(); node; node = node->parentNode()) {
+    for (auto* node = position.deprecatedNode(); node; node = node->parentNode()) {
         if (isMailBlockquote(*node))
             ++count;
     }
@@ -896,8 +896,8 @@ static bool isCodeElement(const HTMLElement& element)
 RefPtr<HTMLElement> codeElementOfCodeBlock(const Element& block)
 {
     RefPtr<HTMLElement> codeElement;
-    for (RefPtr child = block.firstChild(); child; child = child->nextSibling()) {
-        if (RefPtr text = dynamicDowncast<Text>(*child)) {
+    for (auto* child = block.firstChild(); child; child = child->nextSibling()) {
+        if (auto* text = dynamicDowncast<Text>(*child)) {
             if (!text->containsOnlyASCIIWhitespace())
                 return nullptr;
         } else if (is<Element>(*child)) {
@@ -970,7 +970,7 @@ bool lineBreakExistsAtPosition(const Position& position)
     if (!position.anchorNode()->renderer())
         return false;
 
-    RefPtr textNode = dynamicDowncast<Text>(*position.anchorNode());
+    auto* textNode = dynamicDowncast<Text>(*position.anchorNode());
     if (!textNode || !textNode->renderer()->style().preserveNewline())
         return false;
 

@@ -190,7 +190,7 @@ void AccessibilityNodeObject::detachRemoteParts(AccessibilityDetachmentType deta
 
 AccessibilityObject* AccessibilityNodeObject::firstChild() const
 {
-    RefPtr node = this->node();
+    GCKeepAlivePtr node = this->node();
     if (!node)
         return nullptr;
 
@@ -198,15 +198,15 @@ AccessibilityObject* AccessibilityNodeObject::firstChild() const
     if (!cache)
         return nullptr;
 
-    if (RefPtr element = dynamicDowncast<Element>(*node); element && element->hasDisplayContents()) {
-        for (Ref currentChild : composedTreeChildren</* InlineContextCapacity */ 0>(*element)) {
+    if (GCKeepAlivePtr element = dynamicDowncast<Element>(*node); element && element->hasDisplayContents()) {
+        for (GCKeepAliveRef currentChild : composedTreeChildren</* InlineContextCapacity */ 0>(*element)) {
             if (auto* axCurrentChild = cache->getOrCreate(currentChild.get()))
                 return axCurrentChild;
         }
         return nullptr;
     }
 
-    for (RefPtr currentChild = node->firstChild(); currentChild; currentChild = currentChild->nextSibling()) {
+    for (auto* currentChild = node->firstChild(); currentChild; currentChild = currentChild->nextSibling()) {
         if (auto* axCurrentChild = cache->getOrCreate(*currentChild))
             return axCurrentChild;
     }
@@ -218,7 +218,7 @@ AccessibilityObject* AccessibilityNodeObject::previousSibling() const
     if (!node())
         return nullptr;
 
-    RefPtr previousSibling = node()->previousSibling();
+    GCKeepAlivePtr previousSibling = node()->previousSibling();
     if (!previousSibling)
         return nullptr;
 
@@ -231,7 +231,7 @@ AccessibilityObject* AccessibilityNodeObject::nextSibling() const
     if (!node())
         return nullptr;
 
-    RefPtr nextSibling = node()->nextSibling();
+    GCKeepAlivePtr nextSibling = node()->nextSibling();
     if (!nextSibling)
         return nullptr;
 
@@ -279,8 +279,8 @@ AccessibilityObject* AccessibilityNodeObject::parentObject() const
     if (!cache)
         return nullptr;
 
-    if (RefPtr areaElement = dynamicDowncast<HTMLAreaElement>(*node)) {
-        RefPtr map = ancestorsOfType<HTMLMapElement>(*areaElement).first();
+    if (GCKeepAlivePtr areaElement = dynamicDowncast<HTMLAreaElement>(*node)) {
+        GCKeepAlivePtr map = ancestorsOfType<HTMLMapElement>(*areaElement).first();
         if (RefPtr imageElement = map ? map->imageElement() : nullptr)
             return cache->getOrCreate(imageElement.get());
         // The usemap-associated image was removed from the DOM. Fall through and use
@@ -329,11 +329,11 @@ LayoutRect AccessibilityNodeObject::checkboxOrRadioRect() const
 
 LayoutRect AccessibilityNodeObject::elementRect() const
 {
-    RefPtr node = this->node();
-    if (RefPtr input = dynamicDowncast<HTMLInputElement>(node.get()); input && (input->isCheckbox() || input->isRadioButton()))
+    GCKeepAlivePtr node = this->node();
+    if (auto* input = dynamicDowncast<HTMLInputElement>(node.get()); input && (input->isCheckbox() || input->isRadioButton()))
         return checkboxOrRadioRect();
 
-    if (RefPtr areaElement = dynamicDowncast<HTMLAreaElement>(node.get())) {
+    if (GCKeepAlivePtr areaElement = dynamicDowncast<HTMLAreaElement>(node.get())) {
         CheckedPtr renderer = AXImageMapHelpers::rendererFromAreaElement(*areaElement);
         return renderer ? areaElement->computeRect(renderer.get()) : LayoutRect();
     }
@@ -343,7 +343,7 @@ LayoutRect AccessibilityNodeObject::elementRect() const
 
 Path AccessibilityNodeObject::elementPath() const
 {
-    if (RefPtr areaElement = dynamicDowncast<HTMLAreaElement>(node())) {
+    if (GCKeepAlivePtr areaElement = dynamicDowncast<HTMLAreaElement>(node())) {
         CheckedPtr renderer = AXImageMapHelpers::rendererFromAreaElement(*areaElement);
         return renderer ? areaElement->computePath(*renderer) : Path();
     }
@@ -420,8 +420,8 @@ Document* AccessibilityNodeObject::document() const
 
 LocalFrameView* AccessibilityNodeObject::documentFrameView() const
 {
-    if (RefPtr node = this->node())
-        return protect(node->document())->view();
+    if (GCKeepAlivePtr node = this->node())
+        return node->document().view();
     return AccessibilityObject::documentFrameView();
 }
 
@@ -535,14 +535,14 @@ AccessibilityRole AccessibilityNodeObject::determineAccessibilityRoleFromNode(Tr
 {
     AXTRACE("AccessibilityNodeObject::determineAccessibilityRoleFromNode"_s);
 
-    RefPtr node = this->node();
+    GCKeepAlivePtr node = this->node();
     if (!node)
         return AccessibilityRole::Unknown;
 
     if (node->isTextNode())
         return AccessibilityRole::StaticText;
 
-    RefPtr element = dynamicDowncast<HTMLElement>(*node);
+    GCKeepAlivePtr element = dynamicDowncast<HTMLElement>(*node);
     if (!element)
         return AccessibilityRole::Unknown;
 
@@ -577,7 +577,7 @@ AccessibilityRole AccessibilityNodeObject::determineAccessibilityRoleFromNode(Tr
     if (is<HTMLTableCellElement>(*element))
         return AXTableHelpers::layoutTableCellRole;
 
-    if (RefPtr input = dynamicDowncast<HTMLInputElement>(*element))
+    if (auto* input = dynamicDowncast<HTMLInputElement>(*element))
         return roleFromInputElement(*input);
 
     if (matchesTextAreaRole())
@@ -676,7 +676,7 @@ AccessibilityRole AccessibilityNodeObject::determineAccessibilityRoleFromNode(Tr
         return AccessibilityRole::Mark;
     if (is<HTMLDetailsElement>(*element))
         return AccessibilityRole::Details;
-    if (RefPtr summaryElement = dynamicDowncast<HTMLSummaryElement>(*element); summaryElement && summaryElement->isActiveSummary())
+    if (auto* summaryElement = dynamicDowncast<HTMLSummaryElement>(*element); summaryElement && summaryElement->isActiveSummary())
         return AccessibilityRole::Summary;
 
     // http://rawgit.com/w3c/aria/master/html-aam/html-aam.html
@@ -792,7 +792,7 @@ bool AccessibilityNodeObject::isDescendantOfElementType(const HashSet<LocalNameW
     if (!m_node)
         return false;
 
-    for (Ref ancestorElement : ancestorsOfType<Element>(*m_node)) {
+    for (GCKeepAliveRef ancestorElement : ancestorsOfType<Element>(*m_node)) {
         if (tagNames.contains(ancestorElement->tagQName()))
             return true;
     }
@@ -890,7 +890,7 @@ void AccessibilityNodeObject::addChildren()
 #else
     // For listbox selects, use listItems() to get option elements instead of
     // composedTreeChildren which would return shadow DOM content.
-    if (RefPtr selectElement = dynamicDowncast<HTMLSelectElement>(node); selectElement && !selectElement->isDropdownBox()) {
+    if (GCKeepAlivePtr selectElement = dynamicDowncast<HTMLSelectElement>(node); selectElement && !selectElement->isDropdownBox()) {
         for (const auto& listItem : selectElement->listItems()) {
             if (listItem)
                 addChild(protect(cache->getOrCreate(protect(listItem))));
@@ -898,11 +898,11 @@ void AccessibilityNodeObject::addChildren()
         return;
     }
 
-    if (RefPtr containerNode = dynamicDowncast<ContainerNode>(*node)) {
+    if (GCKeepAlivePtr containerNode = dynamicDowncast<ContainerNode>(*node)) {
         // Specify an InlineContextCapacity template parameter of 0 to avoid allocating ComposedTreeIterator's
         // internal vector on the stack. See comment in AccessibilityRenderObject::addChildren() for a full
         // explanation of this behavior.
-        for (Ref child : composedTreeChildren</* InlineContextCapacity */ 0>(*containerNode))
+        for (GCKeepAliveRef child : composedTreeChildren</* InlineContextCapacity */ 0>(*containerNode))
             addChild(protect(cache->getOrCreate(child.get())));
     }
 #endif // USE(ATSPI)
@@ -930,7 +930,7 @@ bool AccessibilityNodeObject::canHaveChildren() const
         return false;
 
     if (CheckedPtr renderer = this->renderer(); renderer && renderer->isOutsideListMarker())
-        return listMarkerUsesContentProperty(renderer->style(), protect(renderer->document()));
+        return listMarkerUsesContentProperty(renderer->style(), renderer->document());
 
     // Markers are exposed as markerText(), so ignore any children.
     if (CheckedPtr renderer = this->renderer(); renderer && renderer->isListMarkerBox())
@@ -966,7 +966,7 @@ bool AccessibilityNodeObject::canHaveChildren() const
         // Base-appearance selects expose their popover and options as real
         // AX children, so the PopUpButton must be able to have children.
         if (role() == AccessibilityRole::PopUpButton) {
-            if (RefPtr select = dynamicDowncast<HTMLSelectElement>(node()))
+            if (auto* select = dynamicDowncast<HTMLSelectElement>(node()))
                 return select->usesBaseAppearancePicker();
         }
         return false;
@@ -988,7 +988,7 @@ AXCoreObject::AccessibilityChildrenVector AccessibilityNodeObject::visibleChildr
         return result;
     }
 
-    if (RefPtr selectElement = dynamicDowncast<HTMLSelectElement>(node()); selectElement && !selectElement->isDropdownBox()) {
+    if (GCKeepAlivePtr selectElement = dynamicDowncast<HTMLSelectElement>(node()); selectElement && !selectElement->isDropdownBox()) {
         CheckedPtr selectBox = dynamicDowncast<RenderBox>(renderer());
         if (!selectBox)
             return result;
@@ -1015,7 +1015,7 @@ bool AccessibilityNodeObject::isValidTree() const
 {
     // A valid tree can only have treeitem or group of treeitems as a child.
     // https://www.w3.org/TR/wai-aria/#tree
-    RefPtr node = this->node();
+    GCKeepAlivePtr node = this->node();
     if (!node)
         return false;
 
@@ -1026,7 +1026,7 @@ bool AccessibilityNodeObject::isValidTree() const
     while (!queue.isEmpty()) {
         Ref child = queue.takeFirst();
 
-        RefPtr childElement = dynamicDowncast<Element>(child);
+        auto* childElement = dynamicDowncast<Element>(child);
         if (!childElement)
             continue;
         if (hasRole(*childElement, "treeitem"_s))
@@ -1052,12 +1052,12 @@ bool AccessibilityNodeObject::computeIsIgnored() const
     if (isTree())
         return isIgnoredByDefault();
 
-    RefPtr node = this->node();
+    GCKeepAlivePtr node = this->node();
     if (!node)
         return true;
 
     if (node->isTextNode() && !renderer()) {
-        RefPtr parent = node->parentNode();
+        GCKeepAlivePtr parent = node->parentNode();
         // Fallback content in iframe nodes should be ignored.
         if (WebCore::elementName(parent.get()) == ElementName::HTML_iframe && parent->renderer())
             return true;
@@ -1122,14 +1122,14 @@ NODELETE static bool isFlowContent(Node& node)
 
 bool AccessibilityNodeObject::isSearchField() const
 {
-    RefPtr node = this->node();
+    GCKeepAlivePtr node = this->node();
     if (!node)
         return false;
 
     if (role() == AccessibilityRole::SearchField)
         return true;
 
-    RefPtr inputElement = dynamicDowncast<HTMLInputElement>(*node);
+    GCKeepAlivePtr inputElement = dynamicDowncast<HTMLInputElement>(*node);
     if (!inputElement)
         return false;
 
@@ -1143,7 +1143,7 @@ bool AccessibilityNodeObject::isSearchField() const
         return true;
 
     // Check the form action and the name, which will sometimes be "search".
-    RefPtr form = inputElement->form();
+    GCKeepAlivePtr form = inputElement->form();
     if (form && (form->name().containsIgnoringASCIICase("search"_s) || form->action().containsIgnoringASCIICase("search"_s)))
         return true;
 
@@ -1171,7 +1171,7 @@ bool AccessibilityNodeObject::isNativeImage() const
 
 bool AccessibilityNodeObject::isSecureField() const
 {
-    RefPtr input = dynamicDowncast<HTMLInputElement>(node());
+    auto* input = dynamicDowncast<HTMLInputElement>(node());
     if (!input || ariaRoleAttribute() != AccessibilityRole::Unknown)
         return false;
     return input->isSecureField();
@@ -1198,15 +1198,15 @@ bool AccessibilityNodeObject::isEnabled() const
     if (optGroupForLabel())
         return false;
 
-    RefPtr element = dynamicDowncast<Element>(node());
+    auto* element = dynamicDowncast<Element>(node());
     return !element || !element->isDisabledFormControl();
 }
 
 RefPtr<HTMLOptGroupElement> AccessibilityNodeObject::optGroupForLabel() const
 {
-    RefPtr element = this->element();
+    GCKeepAlivePtr element = this->element();
     RefPtr optGroup = element ? HTMLOptGroupElement::optGroupForLabel(*element) : nullptr;
-    RefPtr select = optGroup ? optGroup->ownerSelectElement() : nullptr;
+    auto* select = optGroup ? optGroup->ownerSelectElement() : nullptr;
     if (!select || !select->optionsAreRenderedWithBaseAppearance())
         return nullptr;
     return optGroup;
@@ -1229,7 +1229,7 @@ bool AccessibilityNodeObject::isPressed() const
     if (!isButton())
         return false;
 
-    RefPtr node = this->node();
+    auto* node = this->node();
     if (!node)
         return false;
 
@@ -1237,13 +1237,13 @@ bool AccessibilityNodeObject::isPressed() const
     if (isToggleButton())
         return equalLettersIgnoringASCIICase(getAttribute(aria_pressedAttr), "true"_s);
 
-    RefPtr element = dynamicDowncast<Element>(*node);
+    auto* element = dynamicDowncast<Element>(*node);
     return element && element->active();
 }
 
 bool AccessibilityNodeObject::isChecked() const
 {
-    RefPtr node = this->node();
+    GCKeepAlivePtr node = this->node();
     if (!node)
         return false;
 
@@ -1291,18 +1291,18 @@ bool AccessibilityNodeObject::isMultiSelectable() const
     if (equalLettersIgnoringASCIICase(ariaMultiSelectable, "false"_s))
         return false;
 
-    RefPtr select = dynamicDowncast<HTMLSelectElement>(node());
+    auto* select = dynamicDowncast<HTMLSelectElement>(node());
     return select && select->multiple();
 }
 
 bool AccessibilityNodeObject::isRequired() const
 {
-    RefPtr formControlElement = dynamicDowncast<HTMLFormControlElement>(node());
+    GCKeepAlivePtr formControlElement = dynamicDowncast<HTMLFormControlElement>(node());
     if (formControlElement && formControlElement->isRequired())
         return true;
 
     // A radio button is required when any button in its group is.
-    if (RefPtr input = dynamicDowncast<HTMLInputElement>(node()); input && input->isRadioButton()) {
+    if (auto* input = dynamicDowncast<HTMLInputElement>(node()); input && input->isRadioButton()) {
         if (auto* radioButtonGroups = input->radioButtonGroups(); radioButtonGroups && radioButtonGroups->isInRequiredGroup(*input))
             return true;
     }
@@ -1318,7 +1318,7 @@ bool AccessibilityNodeObject::isRequired() const
 
 String AccessibilityNodeObject::accessKey() const
 {
-    RefPtr element = this->element();
+    auto* element = this->element();
     return element ? element->attributeWithoutSynchronization(accesskeyAttr) : String();
 }
 
@@ -1378,7 +1378,7 @@ AXCoreObject::AccessibilityChildrenVector AccessibilityNodeObject::radioButtonGr
 {
     AccessibilityChildrenVector result;
 
-    if (RefPtr input = dynamicDowncast<HTMLInputElement>(node())) {
+    if (GCKeepAlivePtr input = dynamicDowncast<HTMLInputElement>(node())) {
         auto radioButtonGroup = input->radioButtonGroup();
         result.reserveInitialCapacity(radioButtonGroup.size());
 
@@ -1404,11 +1404,11 @@ String AccessibilityNodeObject::valueDescription() const
 
 float AccessibilityNodeObject::valueForRange() const
 {
-    if (RefPtr input = dynamicDowncast<HTMLInputElement>(node()); input && input->isRangeControl())
+    if (auto* input = dynamicDowncast<HTMLInputElement>(node()); input && input->isRangeControl())
         return input->valueAsNumber();
 
 #if ENABLE(ATTACHMENT_ELEMENT)
-    if (RefPtr attachmentElement = dynamicDowncast<HTMLAttachmentElement>(node())) {
+    if (auto* attachmentElement = dynamicDowncast<HTMLAttachmentElement>(node())) {
         float progress = 0;
         if (AXAttachmentHelpers::hasProgress(*attachmentElement, &progress))
             return progress;
@@ -1430,7 +1430,7 @@ float AccessibilityNodeObject::valueForRange() const
 #if ENABLE(ATTACHMENT_ELEMENT)
 bool AccessibilityNodeObject::hasProgress() const
 {
-    if (RefPtr attachmentElement = dynamicDowncast<HTMLAttachmentElement>(node()))
+    if (auto* attachmentElement = dynamicDowncast<HTMLAttachmentElement>(node()))
         return AXAttachmentHelpers::hasProgress(*attachmentElement);
     return false;
 }
@@ -1438,7 +1438,7 @@ bool AccessibilityNodeObject::hasProgress() const
 
 float AccessibilityNodeObject::maxValueForRange() const
 {
-    if (RefPtr input = dynamicDowncast<HTMLInputElement>(node()); input && input->isRangeControl())
+    if (auto* input = dynamicDowncast<HTMLInputElement>(node()); input && input->isRangeControl())
         return input->maximum();
 
     if (!isRangeControl())
@@ -1455,7 +1455,7 @@ float AccessibilityNodeObject::maxValueForRange() const
 
 float AccessibilityNodeObject::minValueForRange() const
 {
-    if (RefPtr input = dynamicDowncast<HTMLInputElement>(node()); input && input->isRangeControl())
+    if (auto* input = dynamicDowncast<HTMLInputElement>(node()); input && input->isRangeControl())
         return input->minimum();
 
     if (!isRangeControl())
@@ -1500,7 +1500,7 @@ bool AccessibilityNodeObject::isFieldset() const
 
 AccessibilityButtonState AccessibilityNodeObject::checkboxOrRadioValue() const
 {
-    if (RefPtr input = dynamicDowncast<HTMLInputElement>(node()); input && (input->isCheckbox() || input->isRadioButton()))
+    if (GCKeepAlivePtr input = dynamicDowncast<HTMLInputElement>(node()); input && (input->isCheckbox() || input->isRadioButton()))
         return input->indeterminate() && !input->isSwitch() ? AccessibilityButtonState::Mixed : isChecked() ? AccessibilityButtonState::On : AccessibilityButtonState::Off;
 
     return AccessibilityObject::checkboxOrRadioValue();
@@ -1509,7 +1509,7 @@ AccessibilityButtonState AccessibilityNodeObject::checkboxOrRadioValue() const
 #if ENABLE(ACCESSIBILITY_ISOLATED_TREE)
 TextEmissionBehavior AccessibilityNodeObject::textEmissionBehavior() const
 {
-    RefPtr node = this->node();
+    GCKeepAlivePtr node = this->node();
     if (!node)
         return TextEmissionBehavior::None;
 
@@ -1570,19 +1570,19 @@ RefPtr<Element> AccessibilityNodeObject::anchorElement() const
 
 RefPtr<Element> AccessibilityNodeObject::popoverTargetElement() const
 {
-    RefPtr formControlElement = dynamicDowncast<HTMLFormControlElement>(node());
+    auto* formControlElement = dynamicDowncast<HTMLFormControlElement>(node());
     return formControlElement ? formControlElement->popoverTargetElement() : nullptr;
 }
 
 RefPtr<Element> AccessibilityNodeObject::commandForElement() const
 {
-    RefPtr element = dynamicDowncast<HTMLButtonElement>(node());
+    auto* element = dynamicDowncast<HTMLButtonElement>(node());
     return element ? element->commandForElement() : nullptr;
 }
 
 CommandType AccessibilityNodeObject::commandType() const
 {
-    RefPtr element = dynamicDowncast<HTMLButtonElement>(node());
+    auto* element = dynamicDowncast<HTMLButtonElement>(node());
     return element ? element->commandType() : CommandType::Invalid;
 }
 
@@ -1599,7 +1599,7 @@ AccessibilityObject* AccessibilityNodeObject::internalLinkElement() const
         return nullptr;
 
     // Check if URL is the same as current URL
-    RefPtr document = this->document();
+    GCKeepAlivePtr document = this->document();
     if (!document || !equalIgnoringFragmentIdentifier(document->url(), linkURL))
         return nullptr;
 
@@ -1611,7 +1611,7 @@ AccessibilityObject* AccessibilityNodeObject::internalLinkElement() const
 bool AccessibilityNodeObject::toggleDetailsAncestor()
 {
     for (RefPtr node = this->node(); node; node = node->parentOrShadowHostNode()) {
-        if (RefPtr details = dynamicDowncast<HTMLDetailsElement>(node)) {
+        if (auto* details = dynamicDowncast<HTMLDetailsElement>(node)) {
             details->toggleOpen();
             return true;
         }
@@ -1621,7 +1621,7 @@ bool AccessibilityNodeObject::toggleDetailsAncestor()
 
 void AccessibilityNodeObject::revealAncestors()
 {
-    RefPtr node = this->node();
+    auto* node = this->node();
     if (!node)
         return;
     revealClosedDetailsAndHiddenUntilFoundAncestors(*node);
@@ -1629,7 +1629,7 @@ void AccessibilityNodeObject::revealAncestors()
 
 bool AccessibilityNodeObject::isHiddenUntilFoundContainer() const
 {
-    RefPtr element = dynamicDowncast<HTMLElement>(node());
+    auto* element = dynamicDowncast<HTMLElement>(node());
     return element && element->isHiddenUntilFound();
 }
 
@@ -1667,11 +1667,11 @@ static RefPtr<Element> nativeActionElement(Node* start)
     // We have to look at Nodes, since this method should only be called on objects that do not have children (like buttons).
     // It solves the problem when authors put role="button" on a group and leave the actual button inside the group.
 
-    for (RefPtr child = start->firstChild(); child; child = child->nextSibling()) {
+    for (auto* child = start->firstChild(); child; child = child->nextSibling()) {
         if (RefPtr element = nodeActionElement(*child))
             return element;
 
-        if (RefPtr subChild = nativeActionElement(child.get()))
+        if (RefPtr subChild = nativeActionElement(child))
             return subChild;
     }
     return nullptr;
@@ -1717,7 +1717,7 @@ RefPtr<Element> AccessibilityNodeObject::actionElement() const
 
 bool AccessibilityNodeObject::hasClickHandler() const
 {
-    RefPtr element = this->element();
+    GCKeepAlivePtr element = this->element();
     return element && element->hasAnyEventListeners(std::array { eventNames().clickEvent, eventNames().mousedownEvent, eventNames().mouseupEvent });
 }
 
@@ -1820,7 +1820,7 @@ void AccessibilityNodeObject::alterRangeValue(StepAction stepAction)
     if (role() != AccessibilityRole::Slider && role() != AccessibilityRole::SpinButton)
         return;
 
-    RefPtr element = this->element();
+    GCKeepAlivePtr element = this->element();
     if (!element || element->isDisabledFormControl())
         return;
 
@@ -2000,7 +2000,7 @@ bool AccessibilityNodeObject::liveRegionAtomic() const
 // a Range that we can convert to a WebCoreTextMarkerRange in the Obj-C file
 VisiblePositionRange AccessibilityNodeObject::visiblePositionRange() const
 {
-    RefPtr node = this->node();
+    GCKeepAlivePtr node = this->node();
     if (!node)
         return VisiblePositionRange();
 
@@ -2022,7 +2022,7 @@ VisiblePositionRange AccessibilityNodeObject::visiblePositionRange() const
 
 VisiblePositionRange AccessibilityNodeObject::selectedVisiblePositionRange() const
 {
-    RefPtr document = this->document();
+    GCKeepAlivePtr document = this->document();
     if (RefPtr localFrame = document ? document->frame() : nullptr) {
         if (auto selection = localFrame->selection().selection(); !selection.isNone())
             return selection;
@@ -2032,7 +2032,7 @@ VisiblePositionRange AccessibilityNodeObject::selectedVisiblePositionRange() con
 
 int AccessibilityNodeObject::indexForVisiblePosition(const VisiblePosition& position) const
 {
-    RefPtr node = this->node();
+    GCKeepAlivePtr node = this->node();
     if (!node)
         return 0;
     // We need to consider replaced elements for GTK, as they will be
@@ -2062,7 +2062,7 @@ VisiblePositionRange AccessibilityNodeObject::visiblePositionRangeForLine(unsign
     if (!lineCount)
         return { };
 
-    RefPtr document = this->document();
+    GCKeepAlivePtr document = this->document();
     CheckedPtr renderView = document ? document->renderView() : nullptr;
     if (!renderView)
         return { };
@@ -2295,12 +2295,12 @@ bool AccessibilityNodeObject::isDataTable() const
     if (node && node->hasEditableStyle())
         return true;
 
-    if (RefPtr tableElement = AXTableHelpers::tableElementIncludingAncestors(node, renderer())) {
+    if (auto* tableElement = AXTableHelpers::tableElementIncludingAncestors(node, renderer())) {
         if (AXTableHelpers::tableElementIndicatesAccessibleTable(*tableElement))
             return true;
     }
 
-    RefPtr table = dynamicDowncast<HTMLTableElement>(node);
+    auto* table = dynamicDowncast<HTMLTableElement>(node);
     // The following checks should only apply if this is a real <table> element.
     if (!table)
         return false;
@@ -2623,7 +2623,7 @@ unsigned AccessibilityNodeObject::computeCellSlots()
     };
 
     // Step 4: Let the table be the table represented by the table element.
-    RefPtr tableElement = element();
+    GCKeepAlivePtr tableElement = element();
     // `isAriaTable()` will return true for table-like ARIA structures (grid, treegrid, table).
     if (!is<HTMLTableElement>(tableElement.get()) && !isAriaTable())
         return 0;
@@ -2707,11 +2707,11 @@ unsigned AccessibilityNodeObject::computeCellSlots()
 
     // Step 7: Let the current element be the first element child of the table element.
     // Use composedTreeChildren to traverse shadow DOM children too.
-    for (Ref child : composedTreeChildren<0>(*tableElement)) {
+    for (auto& child : composedTreeChildren<0>(*tableElement)) {
         // Skip children that are aria-owned; they'll be processed in aria-owns order below.
-        if (ownedChildNodes.contains(&child.get()))
+        if (ownedChildNodes.contains(&child))
             continue;
-        processTableDescendant(&child.get());
+        processTableDescendant(&child);
         // Step 17 + 18: Advance the current element to the next child of the table.
     }
 
@@ -2948,7 +2948,7 @@ RefPtr<AXCoreObject> AccessibilityNodeObject::disclosedByRow() const
 
 bool AccessibilityNodeObject::isARIAGridRow() const
 {
-    RefPtr element = this->element();
+    auto* element = this->element();
     return element ? AXTableHelpers::hasRowRole(*element) : false;
 }
 
@@ -2963,13 +2963,13 @@ bool AccessibilityNodeObject::isARIATreeGridRow() const
 
 bool AccessibilityNodeObject::isTableRow() const
 {
-    RefPtr element = this->element();
+    auto* element = this->element();
     return element && AXTableHelpers::isTableRowElement(*element);
 }
 
 RefPtr<AXCoreObject> AccessibilityNodeObject::parentTableIfExposedTableRow() const
 {
-    RefPtr element = this->element();
+    GCKeepAlivePtr element = this->element();
     if (!element || !AXTableHelpers::isTableRowElement(*element))
         return nullptr;
 
@@ -2981,13 +2981,13 @@ RefPtr<AXCoreObject> AccessibilityNodeObject::parentTableIfExposedTableRow() con
 
 bool AccessibilityNodeObject::isTableCell() const
 {
-    RefPtr element = this->element();
+    auto* element = this->element();
     return element ? AXTableHelpers::isTableCellElement(*element) : false;
 }
 
 bool AccessibilityNodeObject::isARIAGridCell() const
 {
-    RefPtr element = this->element();
+    auto* element = this->element();
     return element && hasCellARIARole(*element);
 }
 
@@ -3010,7 +3010,7 @@ RefPtr<AXCoreObject> AccessibilityNodeObject::parentTableIfTableCell() const
 
 bool AccessibilityNodeObject::isTableHeaderCell() const
 {
-    RefPtr element = this->element();
+    GCKeepAlivePtr element = this->element();
     if (!element)
         return false;
 
@@ -3045,8 +3045,8 @@ bool AccessibilityNodeObject::isColumnHeader() const
     // We are in a situation after checking the scope attribute.
     // It is an attempt to resolve the type of th element without support in the specification.
     // Checking tableTag and tbodyTag allows to check the case of direct row placement in the table and lets stop the loop at the table level.
-    RefPtr element = this->element();
-    for (RefPtr ancestor = element->parentNode(); ancestor; ancestor = ancestor->parentNode()) {
+    auto* element = this->element();
+    for (auto* ancestor = element->parentNode(); ancestor; ancestor = ancestor->parentNode()) {
         auto elementName = WebCore::elementName(*ancestor);
         if (elementName == ElementName::HTML_thead)
             return true;
@@ -3077,8 +3077,8 @@ bool AccessibilityNodeObject::isRowHeader() const
     // We are in a situation after checking the scope attribute.
     // It is an attempt to resolve the type of th element without support in the specification.
     // Checking tableTag allows to check the case of direct row placement in the table and lets stop the loop at the table level.
-    RefPtr element = this->element();
-    for (RefPtr ancestor = element->parentNode(); ancestor; ancestor = ancestor->parentNode()) {
+    auto* element = this->element();
+    for (auto* ancestor = element->parentNode(); ancestor; ancestor = ancestor->parentNode()) {
         auto elementName = WebCore::elementName(*ancestor);
         if (elementName == ElementName::HTML_tfoot || elementName == ElementName::HTML_tbody || elementName == ElementName::HTML_table) {
             // If we're in the first column, we're a row header.
@@ -3243,8 +3243,8 @@ bool AccessibilityNodeObject::isTable() const
     // FIXME: Consider removing this with https://bugs.webkit.org/show_bug.cgi?id=282117.
     isAnonymous = renderer && renderer->isAnonymous();
 #endif
-    RefPtr node = this->node();
-    if ((is<RenderTable>(renderer) && !isAnonymous && !is<HTMLTableSectionElement>(node.get())) || is<HTMLTableElement>(node.get())) {
+    auto* node = this->node();
+    if ((is<RenderTable>(renderer) && !isAnonymous && !is<HTMLTableSectionElement>(node)) || is<HTMLTableElement>(node)) {
         // Regarding the !is<HTMLTableSectionElement> check: some websites put display:table on
         // tbody / thead / tfoot, resulting in a RenderTable being generated. We don't want to
         // consider these tables (since they are typically wrapped by an actual <table> element).
@@ -3255,7 +3255,7 @@ bool AccessibilityNodeObject::isTable() const
 
 AccessibilityObject* AccessibilityNodeObject::controlForLabelElement() const
 {
-    RefPtr labelElement = labelElementContainer();
+    GCKeepAlivePtr labelElement = labelElementContainer();
     return labelElement ? protect(axObjectCache())->getOrCreate(Accessibility::controlForLabelElement(*labelElement).get()) : nullptr;
 }
 
@@ -3281,8 +3281,8 @@ AccessibilityObject* AccessibilityNodeObject::captionForFigure() const
     if (!cache)
         return nullptr;
 
-    RefPtr node = this->node();
-    for (RefPtr child = node->firstChild(); child; child = child->nextSibling()) {
+    auto* node = this->node();
+    for (auto* child = node->firstChild(); child; child = child->nextSibling()) {
         if (WebCore::elementName(*child) == ElementName::HTML_figcaption)
             return cache->getOrCreate(*child);
     }
@@ -3300,7 +3300,7 @@ bool AccessibilityNodeObject::usesAltForTextComputation() const
 
 bool AccessibilityNodeObject::isLabelable() const
 {
-    RefPtr node = this->node();
+    GCKeepAlivePtr node = this->node();
     if (!node)
         return false;
     return is<HTMLInputElement>(*node) || isControl() || isProgressIndicator() || isMeter();
@@ -3334,7 +3334,7 @@ String AccessibilityNodeObject::textAsLabelFor(const AccessibilityObject& labele
             if (child->isListBox()) {
                 auto selectedChildren = child->selectedChildren();
                 for (const auto& selectedGrandChild : selectedChildren)
-                    appendNameToStringBuilder(builder, accessibleNameForNode(protect(*selectedGrandChild->node())));
+                    appendNameToStringBuilder(builder, accessibleNameForNode(keepAlive(*selectedGrandChild->node())));
                 continue;
             }
 
@@ -3371,7 +3371,7 @@ String AccessibilityNodeObject::textForLabelElements(Vector<Ref<HTMLElement>>&& 
     // "...if more than one label is associated; concatenate by DOM order, delimited by spaces."
     StringBuilder result;
 
-    RefPtr thisElement = this->element();
+    GCKeepAlivePtr thisElement = this->element();
     bool referencedByARIA = thisElement && (thisElement->hasAttributeWithoutSynchronization(aria_labelledbyAttr)
         || thisElement->hasAttributeWithoutSynchronization(aria_labeledbyAttr));
 
@@ -3504,13 +3504,13 @@ void AccessibilityNodeObject::alternativeText(Vector<AccessibilityText>& textOrd
 
     CheckedPtr objectCache = axObjectCache();
     // The fieldset element derives its alternative text from the first associated legend element if one is available.
-    if (RefPtr fieldset = dynamicDowncast<HTMLFieldSetElement>(*node); fieldset && objectCache) {
+    if (auto* fieldset = dynamicDowncast<HTMLFieldSetElement>(*node); fieldset && objectCache) {
         RefPtr object = objectCache->getOrCreate(protect(fieldset->legend()));
         if (object && !object->isHidden())
             textOrder.append(AccessibilityText(accessibleNameForNode(*object->node()), AccessibilityTextSource::Alternative));
     }
 
-    if (RefPtr image = dynamicDowncast<HTMLImageElement>(*node)) {
+    if (auto* image = dynamicDowncast<HTMLImageElement>(*node)) {
         // https://github.com/w3c/aria/pull/2224
         // Per html-aam, <img> elements that are unlabeled (e.g., alt attribute, ARIA, title) derive accname
         // from an ancestor figure's <figcaption> if and only if the <figure> does not contain other flow content (besides the <figcaption>).
@@ -3519,7 +3519,7 @@ void AccessibilityNodeObject::alternativeText(Vector<AccessibilityText>& textOrd
         // Check for a missing alt rather than an empty one. An image with alt="" is decorative, so it has no
         // accessible name and must not take one from the <figcaption>.
         if (alt.isNull() && image->attributeWithoutSynchronization(titleAttr).isEmpty()) {
-            for (RefPtr ancestor = node->parentNode(); ancestor; ancestor = ancestor->parentNode()) {
+            for (GCKeepAlivePtr ancestor = node->parentNode(); ancestor; ancestor = ancestor->parentNode()) {
                 if (auto* figure = dynamicDowncast<HTMLElement>(ancestor.get()); figure && figure->hasTagName(figureTag)) {
                     bool figureHasFlowContent = false;
                     // Iterate over the direct children of the <img>'s ancestor <figure> for any common
@@ -3535,7 +3535,7 @@ void AccessibilityNodeObject::alternativeText(Vector<AccessibilityText>& textOrd
                         RefPtr figureObject = objectCache ? objectCache->getOrCreate(*figure) : nullptr;
                         RefPtr caption = figureObject && figureObject->isFigureElement() ? downcast<AccessibilityNodeObject>(figureObject)->captionForFigure() : nullptr;
                         if (caption && !caption->isHidden()) {
-                            RefPtr captionNode = caption->node();
+                            GCKeepAlivePtr captionNode = caption->node();
                             if (String captionAccname = captionNode ? accessibleNameForNode(*captionNode) : emptyString(); !captionAccname.isEmpty())
                                 textOrder.append(AccessibilityText(WTF::move(captionAccname), AccessibilityTextSource::Alternative));
                         }
@@ -3554,8 +3554,8 @@ void AccessibilityNodeObject::alternativeText(Vector<AccessibilityText>& textOrd
         CheckedPtr cache = axObjectCache();
         // Where an element supports nameFrom: heading and no nameFrom: content/author is supplied, its accname may be
         // derived from the first descendant node that is a heading (depth-first search, preorder traversal).
-        if (RefPtr containerNode = dynamicDowncast<ContainerNode>(node); containerNode && cache) {
-            for (Ref element : descendantsOfType<Element>(*containerNode)) {
+        if (GCKeepAlivePtr containerNode = dynamicDowncast<ContainerNode>(node); containerNode && cache) {
+            for (GCKeepAliveRef element : descendantsOfType<Element>(*containerNode)) {
                 if (RefPtr descendantObject = cache->getOrCreate(element.get()); descendantObject && descendantObject->isHeading()) {
                     TextUnderElementMode mode;
                     mode.includeFocusableContent = true;
@@ -3585,7 +3585,7 @@ void AccessibilityNodeObject::visibleText(Vector<AccessibilityText>& textOrder) 
     if (!node)
         return;
 
-    if (RefPtr input = dynamicDowncast<HTMLInputElement>(*node); input && input->isTextButton()) {
+    if (auto* input = dynamicDowncast<HTMLInputElement>(*node); input && input->isTextButton()) {
         textOrder.append(AccessibilityText(input->valueWithDefault(), AccessibilityTextSource::Visible));
         return;
     }
@@ -3607,7 +3607,7 @@ void AccessibilityNodeObject::visibleText(Vector<AccessibilityText>& textOrder) 
 
         // Base-appearance select options can have interactive content (buttons, links) whose text
         // should be included in the menu item's title for VoiceOver to read.
-        if (RefPtr optionElement = dynamicDowncast<HTMLOptionElement>(node.get()); optionElement && optionElement->isRenderedWithBaseAppearance())
+        if (auto* optionElement = dynamicDowncast<HTMLOptionElement>(node.get()); optionElement && optionElement->isRenderedWithBaseAppearance())
             mode.includeFocusableContent = true;
 
         // Track nodes referenced via aria-labelledby to avoid double-counting them
@@ -3662,13 +3662,13 @@ void AccessibilityNodeObject::helpText(Vector<AccessibilityText>& textOrder) con
 void AccessibilityNodeObject::accessibilityText(Vector<AccessibilityText>& textOrder) const
 {
 #if ENABLE(ATTACHMENT_ELEMENT)
-    if (RefPtr attachmentElement = dynamicDowncast<HTMLAttachmentElement>(node())) {
+    if (auto* attachmentElement = dynamicDowncast<HTMLAttachmentElement>(node())) {
         AXAttachmentHelpers::accessibilityText(*attachmentElement, textOrder);
         return;
     }
 #endif
 
-    if (RefPtr areaElement = dynamicDowncast<HTMLAreaElement>(node())) {
+    if (GCKeepAlivePtr areaElement = dynamicDowncast<HTMLAreaElement>(node())) {
         AXImageMapHelpers::accessibilityText(*areaElement, description(), textOrder);
         return;
     }
@@ -3702,7 +3702,7 @@ String AccessibilityNodeObject::alternativeTextForWebArea() const
     //     title on the <iframe>
     //     name on the <iframe>
 
-    RefPtr document = this->document();
+    GCKeepAlivePtr document = this->document();
     if (!document)
         return String();
 
@@ -3740,7 +3740,7 @@ String AccessibilityNodeObject::alternativeTextForWebArea() const
     if (!documentTitle.isEmpty())
         return documentTitle;
 
-    if (RefPtr body = document->bodyOrFrameset())
+    if (auto* body = document->bodyOrFrameset())
         return body->getNameAttribute();
 
     return String();
@@ -3818,7 +3818,7 @@ String AccessibilityNodeObject::helpText() const
 
     String description = this->description();
     for (RefPtr ancestor = node.get(); ancestor; ancestor = ancestor->parentNode()) {
-        if (RefPtr element = dynamicDowncast<HTMLElement>(ancestor)) {
+        if (GCKeepAlivePtr element = dynamicDowncast<HTMLElement>(ancestor)) {
             const auto& summary = element->getAttribute(summaryAttr);
             if (!summary.isEmpty())
                 return summary;
@@ -3847,20 +3847,20 @@ String AccessibilityNodeObject::helpText() const
 URL AccessibilityNodeObject::url() const
 {
     RefPtr node = this->node();
-    if (RefPtr anchor = dynamicDowncast<HTMLAnchorElement>(node); anchor && isLink())
+    if (auto* anchor = dynamicDowncast<HTMLAnchorElement>(node); anchor && isLink())
         return anchor->href();
 
-    if (RefPtr image = dynamicDowncast<HTMLImageElement>(node); image && isImage())
+    if (auto* image = dynamicDowncast<HTMLImageElement>(node); image && isImage())
         return image->getURLAttribute(srcAttr);
 
-    if (RefPtr input = dynamicDowncast<HTMLInputElement>(node); input && isInputImage())
+    if (auto* input = dynamicDowncast<HTMLInputElement>(node); input && isInputImage())
         return input->getURLAttribute(srcAttr);
 
-    if (RefPtr areaElement = dynamicDowncast<HTMLAreaElement>(node))
+    if (auto* areaElement = dynamicDowncast<HTMLAreaElement>(node))
         return areaElement->href();
 
 #if ENABLE(VIDEO)
-    if (RefPtr video = dynamicDowncast<HTMLVideoElement>(node); video && isVideo())
+    if (auto* video = dynamicDowncast<HTMLVideoElement>(node); video && isVideo())
         return video->currentSrc();
 #endif
 
@@ -3869,7 +3869,7 @@ URL AccessibilityNodeObject::url() const
 
 void AccessibilityNodeObject::setIsExpanded(bool expand)
 {
-    if (RefPtr details = dynamicDowncast<HTMLDetailsElement>(node())) {
+    if (auto* details = dynamicDowncast<HTMLDetailsElement>(node())) {
         if (expand != details->hasAttribute(openAttr))
             details->toggleOpen();
     }
@@ -3988,13 +3988,13 @@ static bool shouldPrependSpace(AccessibilityObject& object, AccessibilityObject*
 
 static bool shouldPrependNewline(AccessibilityObject* previousObject)
 {
-    RefPtr node = previousObject ? previousObject->node() : nullptr;
+    auto* node = previousObject ? previousObject->node() : nullptr;
     return node && WebCore::shouldEmitNewlinesBeforeAndAfterNode(*node);
 }
 
 static RefPtr<HTMLSelectElement> selectForSelectedContent(Node* node)
 {
-    RefPtr selectedContent = dynamicDowncast<HTMLSelectedContentElement>(node);
+    GCKeepAlivePtr selectedContent = dynamicDowncast<HTMLSelectedContentElement>(node);
     if (!selectedContent || selectedContent->isDisabled())
         return nullptr;
     RefPtr select = ancestorsOfType<HTMLSelectElement>(*selectedContent).first();
@@ -4006,7 +4006,7 @@ static String selectedOptionLabels(const AccessibilityObject& selectedContent, c
 {
     Vector<String> labels;
     for (Ref child : AXChildIterator(selectedContent)) {
-        RefPtr option = dynamicDowncast<HTMLOptionElement>(child->node());
+        GCKeepAlivePtr option = dynamicDowncast<HTMLOptionElement>(child->node());
         if (!option)
             continue;
         auto label = option->attributeTrimmedWithDefaultARIA(aria_labelAttr);
@@ -4213,7 +4213,7 @@ String AccessibilityNodeObject::revealableText() const
     if (!style || !style->autoRevealsWhenFound())
         return nullString();
 
-    if (RefPtr characterData = dynamicDowncast<CharacterData>(node()))
+    if (GCKeepAlivePtr characterData = dynamicDowncast<CharacterData>(node()))
         return characterData->data().trim(isASCIIWhitespace).simplifyWhiteSpace(isASCIIWhitespace);
     return nullString();
 }
@@ -4239,9 +4239,9 @@ String AccessibilityNodeObject::text() const
     if (!isTextControl())
         return { };
 
-    if (RefPtr textControl = nativeTextControl())
+    if (auto* textControl = nativeTextControl())
         return textControl->value();
-    RefPtr element = dynamicDowncast<Element>(node());
+    auto* element = dynamicDowncast<Element>(node());
     return element ? element->innerText() : String();
 }
 
@@ -4382,7 +4382,7 @@ std::optional<AXStitchGroup> AccessibilityNodeObject::stitchGroup(IncludeGroupMe
 
 String AccessibilityNodeObject::stringValue() const
 {
-    RefPtr node = this->node();
+    GCKeepAlivePtr node = this->node();
     if (!node)
         return { };
 
@@ -4432,7 +4432,7 @@ String AccessibilityNodeObject::stringValue() const
                 continue;
             }
 
-            if (RefPtr memberNode = object->node()) {
+            if (GCKeepAlivePtr memberNode = object->node()) {
                 if (!runStartNode)
                     runStartNode = memberNode;
                 runEndNode = memberNode;
@@ -4447,8 +4447,8 @@ String AccessibilityNodeObject::stringValue() const
         return builder.toString();
     }
 
-    if (RefPtr selectElement = dynamicDowncast<HTMLSelectElement>(*node)) {
-        if (RefPtr option = selectElement->selectedOption()) {
+    if (auto* selectElement = dynamicDowncast<HTMLSelectElement>(*node)) {
+        if (GCKeepAlivePtr option = selectElement->selectedOption()) {
             auto overriddenDescription = option->attributeTrimmedWithDefaultARIA(aria_labelAttr);
             if (!overriddenDescription.isEmpty())
                 return overriddenDescription;
@@ -4484,7 +4484,7 @@ WallTime AccessibilityNodeObject::dateTimeValue() const
     if (!isDateTime())
         return { };
 
-    RefPtr input = dynamicDowncast<HTMLInputElement>(node());
+    auto* input = dynamicDowncast<HTMLInputElement>(node());
     return input ? input->accessibilityValueAsDate() : WallTime();
 }
 
@@ -4502,7 +4502,7 @@ SRGBA<uint8_t> AccessibilityNodeObject::colorValue() const
     if (!isColorWell())
         return Color::black;
 
-    RefPtr input = dynamicDowncast<HTMLInputElement>(node());
+    GCKeepAlivePtr input = dynamicDowncast<HTMLInputElement>(node());
     if (!input)
         return Color::black;
 
@@ -4525,7 +4525,7 @@ static String accessibleNameForNode(Node& node, Node* labelledbyNode, DescendInt
     if (!alt.isEmpty())
         return alt;
 
-    if (RefPtr svgElement = dynamicDowncast<SVGElement>(element)) {
+    if (auto* svgElement = dynamicDowncast<SVGElement>(element)) {
         // For SVG elements, check for SVG-specific labeling mechanisms per SVG-AAM spec.
         if (String title = svgElement->title(); !title.isEmpty())
             return title;
@@ -4546,7 +4546,7 @@ static String accessibleNameForNode(Node& node, Node* labelledbyNode, DescendInt
 
     // If the node can be turned into an AX object, we can use standard name computation rules.
     // If however, the node cannot (because there's no renderer e.g.) fallback to using the basic text underneath.
-    CheckedPtr cache = protect(node.document())->axObjectCache();
+    CheckedPtr cache = node.document().axObjectCache();
     RefPtr axObject = cache ? cache->getOrCreate(node) : nullptr;
     if (axObject) {
         String valueDescription = axObject->valueDescription();
@@ -4569,14 +4569,14 @@ static String accessibleNameForNode(Node& node, Node* labelledbyNode, DescendInt
 
         StringBuilder builder;
         for (const auto& child : selectedChildren)
-            appendNameToStringBuilder(builder, accessibleNameForNode(protect(*child->node()), nullptr, descendIntoContainers));
+            appendNameToStringBuilder(builder, accessibleNameForNode(keepAlive(*child->node()), nullptr, descendIntoContainers));
 
         String childText = builder.toString();
         if (!childText.isEmpty())
             return childText;
     }
 
-    if (RefPtr input = dynamicDowncast<HTMLInputElement>(element)) {
+    if (auto* input = dynamicDowncast<HTMLInputElement>(element)) {
         // Checkboxes and radio buttons derive their accessible name from labels, not their value attribute.
         if (input->isCheckbox() || input->isRadioButton()) {
             auto labels = Accessibility::labelsForElement(element);
@@ -4601,7 +4601,7 @@ static String accessibleNameForNode(Node& node, Node* labelledbyNode, DescendInt
             return inputValue;
         }
     }
-    if (RefPtr option = dynamicDowncast<HTMLOptionElement>(element))
+    if (auto* option = dynamicDowncast<HTMLOptionElement>(element))
         return option->value();
 
     if (auto* slotElement = dynamicDowncast<HTMLSlotElement>(node); slotElement && labelledbyNode) {
@@ -4612,7 +4612,7 @@ static String accessibleNameForNode(Node& node, Node* labelledbyNode, DescendInt
             StringBuilder builder;
             for (const auto& assignedNode : *assignedNodes) {
                 // Skip hidden assigned nodes, e.g. those with display:none.
-                RefPtr assignedElement = dynamicDowncast<Element>(assignedNode.get());
+                GCKeepAlivePtr assignedElement = dynamicDowncast<Element>(assignedNode.get());
                 if (assignedElement && (assignedElement->renderer() ? isRenderHidden(*assignedElement->renderer()) : isRenderHidden(safeStyleFrom(*assignedElement))))
                     continue;
                 appendNameToStringBuilder(builder, accessibleNameForNode(*protect(assignedNode), nullptr, descendIntoContainers));
@@ -4643,7 +4643,7 @@ static String accessibleNameForNode(Node& node, Node* labelledbyNode, DescendInt
 
 String AccessibilityNodeObject::accessibilityDescriptionForChildren() const
 {
-    RefPtr node = this->node();
+    GCKeepAlivePtr node = this->node();
     if (!node)
         return String();
 
@@ -4652,7 +4652,7 @@ String AccessibilityNodeObject::accessibilityDescriptionForChildren() const
         return String();
 
     StringBuilder builder;
-    for (RefPtr child = node->firstChild(); child; child = child->nextSibling()) {
+    for (auto* child = node->firstChild(); child; child = child->nextSibling()) {
         if (!is<Element>(child))
             continue;
 
@@ -4729,13 +4729,13 @@ String AccessibilityNodeObject::ariaLabeledByAttribute() const
 
 bool AccessibilityNodeObject::hasAccNameAttribute() const
 {
-    RefPtr element = this->element();
+    auto* element = this->element();
     return element && WebCore::hasAccNameAttribute(*element);
 }
 
 bool AccessibilityNodeObject::hasAttributesRequiredForInclusion() const
 {
-    RefPtr element = this->element();
+    auto* element = this->element();
     if (!element)
         return false;
 
@@ -4761,8 +4761,8 @@ bool AccessibilityNodeObject::isFocused() const
     if (!m_node)
         return false;
 
-    Ref document = node()->document();
-    RefPtr focusedElement = document->focusedElement();
+    GCKeepAliveRef document = node()->document();
+    GCKeepAlivePtr focusedElement = document->focusedElement();
     if (!focusedElement)
         return false;
 
@@ -4786,7 +4786,7 @@ void AccessibilityNodeObject::setFocused(bool on)
     if (!canSetFocusAttribute())
         return;
 
-    RefPtr document = this->document();
+    GCKeepAlivePtr document = this->document();
 
     // This is needed or else focus won't always go into iframes with different origins.
     UserGestureIndicator gestureIndicator(IsProcessingUserGesture::Yes, document.get());
@@ -4811,14 +4811,14 @@ void AccessibilityNodeObject::setFocused(bool on)
     // If we return from setFocusedElement and our element has been removed from a tree, axObjectCache() may be null.
     if (CheckedPtr cache = axObjectCache()) {
         cache->setIsSynchronizingSelection(true);
-        protect(downcast<Element>(*m_node))->focus({ .preventInputViewPresentation = true });
+        downcast<Element>(*m_node).focus({ .preventInputViewPresentation = true });
         cache->setIsSynchronizingSelection(false);
     }
 }
 
 bool AccessibilityNodeObject::canSetFocusAttribute() const
 {
-    RefPtr node = this->node();
+    auto* node = this->node();
     if (!node)
         return false;
 
@@ -4828,20 +4828,20 @@ bool AccessibilityNodeObject::canSetFocusAttribute() const
     // NOTE: It would be more accurate to ask the document whether setFocusedElement() would
     // do anything. For example, setFocusedElement() will do nothing if the current focused
     // node will not relinquish the focus.
-    RefPtr element = dynamicDowncast<Element>(*node);
+    auto* element = dynamicDowncast<Element>(*node);
     return element && !element->isDisabledFormControl() && element->supportsFocus();
 }
 
 bool AccessibilityNodeObject::canSetValueAttribute() const
 {
-    RefPtr node = this->node();
+    GCKeepAlivePtr node = this->node();
     if (!node)
         return false;
 
     // The host-language readonly attribute trumps aria-readonly.
-    if (RefPtr textarea = dynamicDowncast<HTMLTextAreaElement>(*node))
+    if (auto* textarea = dynamicDowncast<HTMLTextAreaElement>(*node))
         return !textarea->isReadOnly();
-    if (RefPtr input = dynamicDowncast<HTMLInputElement>(*node); input && input->isTextField())
+    if (auto* input = dynamicDowncast<HTMLInputElement>(*node); input && input->isTextField())
         return !input->isReadOnly();
 
     String readOnly = readOnlyValue();
@@ -4870,11 +4870,11 @@ bool AccessibilityNodeObject::canSetValueAttribute() const
 #endif
 
     if (isWebArea()) {
-        RefPtr document = this->document();
+        auto* document = this->document();
         if (!document)
             return false;
 
-        if (RefPtr body = document->bodyOrFrameset()) {
+        if (auto* body = document->bodyOrFrameset()) {
             if (body->hasEditableStyle())
                 return true;
         }
@@ -5004,13 +5004,13 @@ bool AccessibilityNodeObject::canSetSelectedAttribute() const
 
 void AccessibilityNodeObject::setSelected(bool selected)
 {
-    if (RefPtr option = dynamicDowncast<HTMLOptionElement>(node()); option && canSetSelectedAttribute())
+    if (auto* option = dynamicDowncast<HTMLOptionElement>(node()); option && canSetSelectedAttribute())
         option->setSelectedByUser(selected);
 }
 
 bool AccessibilityNodeObject::isAccessibilityList() const
 {
-    RefPtr element = this->element();
+    auto* element = this->element();
     return element ? AXListHelpers::isAccessibilityList(*element) : false;
 }
 
@@ -5064,7 +5064,7 @@ bool AccessibilityNodeObject::isLabelContainingOnlyStaticText() const
 
 bool AccessibilityNodeObject::isNativeLabel() const
 {
-    RefPtr labelElement = dynamicDowncast<HTMLLabelElement>(node());
+    GCKeepAlivePtr labelElement = dynamicDowncast<HTMLLabelElement>(node());
     return labelElement && hasRole(*labelElement, nullAtom());
 }
 

@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html>
+<body>
+<video id="video"></video>
+<script>
+// Exposed cues and a region that this frame's media element keeps (through its track's cue list), each
+// with an expando that references the frame's document.
+var track = document.getElementById("video").addTextTrack("captions", "label", "en");
+track.mode = "showing";
+var cue = new VTTCue(0, 100, "frame cue");
+cue.expando = document;
+cue.region = new VTTRegion();
+cue.region.expando = document;
+track.addCue(cue);
+var dataCue = new DataCue(0, 100, "frame data", "org.webkit.test");
+dataCue.expando = document;
+var metadataTrack = document.getElementById("video").addTextTrack("metadata", "data", "en");
+metadataTrack.addCue(dataCue);
+</script>
+</body>
+</html>

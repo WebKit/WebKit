@@ -99,9 +99,9 @@ inline const Document* Document::templateDocument() const
     return m_templateDocumentHost ? this : m_templateDocument.get();
 }
 
-inline Ref<Document> Document::create(const Settings& settings, const URL& url)
+inline Document& Document::create(const Settings& settings, const URL& url)
 {
-    auto document = adoptRef(*new Document(nullptr, settings, url));
+    GCKeepAliveRef document = *new Document(nullptr, settings, url);
     document->addToContextsMap();
     return document;
 }

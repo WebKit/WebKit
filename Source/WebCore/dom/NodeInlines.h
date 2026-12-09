@@ -25,7 +25,6 @@
 #include <WebCore/Element.h>
 #include <WebCore/EventLoop.h>
 #include <WebCore/EventTargetInlines.h>
-#include <WebCore/GCReachableRef.h>
 #include <WebCore/InspectorInstrumentationPublic.h>
 #include <WebCore/LayoutRect.h>
 #include <WebCore/Node.h>
@@ -176,14 +175,11 @@ inline Node& Node::rootNode() const
 inline void Node::setParentNode(ContainerNode* parent)
 {
     ASSERT_WITH_SECURITY_IMPLICATION(isMainThread());
-    m_parentNode = parent;
-    m_refCountAndParentBit = (m_refCountAndParentBit & s_refCountMask) | !!parent;
+    m_parentNode.set(*this, parent);
 }
 
 ALWAYS_INLINE bool Node::hasOneRef() const
 {
-    ASSERT(!deletionHasBegun());
-    ASSERT(!m_inRemovedLastRefFunction);
     return refCount() == 1;
 }
 
@@ -213,7 +209,6 @@ inline void Node::setHasValidStyle()
 inline void Node::setTreeScopeRecursively(TreeScope& newTreeScope)
 {
     ASSERT(!isDocumentNode());
-    ASSERT_WITH_SECURITY_IMPLICATION(!deletionHasBegun());
     if (m_treeScope != &newTreeScope) {
         Ref oldTreeScope = *m_treeScope;
         moveTreeToNewScope(*this, oldTreeScope, newTreeScope);
@@ -229,7 +224,7 @@ inline void Node::setTreeScopeRecursivelyToMatch(const Node& node)
 inline void Node::setTreeScopeRecursivelyToDocument()
 {
     if (m_treeScope != &document()) [[unlikely]]
-        setTreeScopeRecursively(protect(document()));
+        setTreeScopeRecursively(document());
 }
 
 inline ContainerNode* Node::parentNodeGuaranteedHostFree() const
@@ -241,7 +236,7 @@ inline ContainerNode* Node::parentNodeGuaranteedHostFree() const
 inline void Node::setTreeScope(TreeScope& scope)
 {
     Locker locker { TreeScope::treeScopeMutationLock() };
-    m_treeScope = &scope;
+    m_treeScope.set(*this, &scope);
 }
 
 template<typename NodeClass>
@@ -271,13 +266,19 @@ inline void collectChildNodes(Node& node, NodeVector& children)
         children.append(*child);
 }
 
+// For memory on the heap (DOMEditor's undo actions): pins.
+inline void collectChildNodes(Node& node, Vector<Ref<Node>>& children)
+{
+    for (SUPPRESS_UNCOUNTED_LOCAL Node* child = node.firstChild(); child; child = child->nextSibling())
+        children.append(*child);
+}
+
 template<typename T, typename Task>
 void Node::queueTaskKeepingNodeAlive(T& node, TaskSource source, Task&& task)
 {
     static_assert(!std::is_base_of_v<ActiveDOMObject, T>, "Use ActiveDOMObject::queueTaskKeepingObjectAlive instead");
-    protect(protect(node.document())->eventLoop())->queueTask(source, [protectedThis = GCReachableRef(node), task = std::forward<Task>(task)]() mutable {
-        // Static analyzer does not know about GCReachableRef.
-        SUPPRESS_UNCOUNTED_ARG task(protectedThis.get());
+    protect(protect(node.document())->eventLoop())->queueTask(source, [protectedThis = Ref { node }, task = std::forward<Task>(task)]() mutable {
+        task(protectedThis.get());
     });
 }
 

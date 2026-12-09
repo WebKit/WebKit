@@ -1,0 +1,190 @@
+<!DOCTYPE html><!-- webkit-test-runner [ OffscreenCanvasEnabled=true ] -->
+<html>
+<body>
+<script src="../../../resources/js-test.js"></script>
+<script>
+description("Ref-forwarding parts ([GCPartOf]: classList, relList, attributes, dataset, validity, implementation, canvas contexts, DataTransfer items): identity and expandos survive GC, and a part keeps its owner alive and usable.");
+jsTestIsAsync = true;
+
+function gcTwice()
+{
+    gc();
+    gc();
+}
+
+var container = document.body.appendChild(document.createElement("div"));
+function make(tagName)
+{
+    return container.appendChild(document.createElement(tagName));
+}
+
+// A part reached only through its connected owner keeps its identity and expandos across GC.
+var datasetKey = Symbol("dataset expando");
+var div = make("div");
+div.className = "a b";
+div.setAttribute("title", "div title");
+div.dataset.key = "value";
+var anchor = make("a");
+anchor.rel = "noopener";
+var input = make("input");
+input.required = true;
+var canvas2d = make("canvas");
+var canvasWebGL = make("canvas");
+var canvasWebGL2 = make("canvas");
+(function() {
+    div.classList.expando = "classList";
+    anchor.relList.expando = "relList";
+    div.attributes.expando = "attributes";
+    div.dataset[datasetKey] = "dataset";
+    input.validity.expando = "validity";
+    document.implementation.expando = "implementation";
+    canvas2d.getContext("2d").expando = "2d";
+    canvasWebGL.getContext("webgl").expando = "webgl";
+    canvasWebGL2.getContext("webgl2").expando = "webgl2";
+})();
+gcTwice();
+shouldBeEqualToString("div.classList.expando", "classList");
+shouldBeEqualToString("anchor.relList.expando", "relList");
+shouldBeEqualToString("div.attributes.expando", "attributes");
+shouldBeEqualToString("div.dataset[datasetKey]", "dataset");
+shouldBeEqualToString("div.dataset.key", "value");
+shouldBeEqualToString("input.validity.expando", "validity");
+shouldBeEqualToString("document.implementation.expando", "implementation");
+shouldBeEqualToString("canvas2d.getContext('2d').expando", "2d");
+shouldBeEqualToString("canvasWebGL.getContext('webgl').expando", "webgl");
+shouldBeEqualToString("canvasWebGL2.getContext('webgl2').expando", "webgl2");
+
+// [SameObject]: the same wrapper every time, also across GC while referenced.
+var savedClassList = div.classList;
+var savedAttributes = div.attributes;
+var savedDataset = div.dataset;
+var savedValidity = input.validity;
+var saved2d = canvas2d.getContext("2d");
+var canvasBitmap = make("canvas");
+var savedBitmap = canvasBitmap.getContext("bitmaprenderer");
+savedBitmap.expando = "bitmaprenderer";
+var dataTransfer = new DataTransfer();
+var savedItems = dataTransfer.items;
+savedItems.expando = "items";
+gcTwice();
+shouldBeTrue("div.classList === savedClassList");
+shouldBeTrue("div.attributes === savedAttributes");
+shouldBeTrue("div.dataset === savedDataset");
+shouldBeTrue("input.validity === savedValidity");
+shouldBeTrue("canvas2d.getContext('2d') === saved2d");
+shouldBeTrue("canvasBitmap.getContext('bitmaprenderer') === savedBitmap");
+shouldBeEqualToString("canvasBitmap.getContext('bitmaprenderer').expando", "bitmaprenderer");
+shouldBeTrue("dataTransfer.items === savedItems");
+shouldBeEqualToString("dataTransfer.items.expando", "items");
+
+// A part keeps its owner alive and usable when nothing else references the owner.
+var held = { };
+(function() {
+    var element = document.createElement("div");
+    element.className = "x y";
+    element.setAttribute("title", "detached title");
+    element.setAttribute("data-key", "detached value");
+    element.ownerExpando = "owner";
+    held.classList = element.classList;
+    held.attributes = element.attributes;
+    held.dataset = element.dataset;
+
+    var detachedInput = document.createElement("input");
+    detachedInput.required = true;
+    held.validity = detachedInput.validity;
+
+    var detachedDocument = document.implementation.createHTMLDocument("detached document");
+    held.implementation = detachedDocument.implementation;
+
+    function canvasWithContext(type) {
+        var canvas = document.createElement("canvas");
+        canvas.width = 7;
+        return canvas.getContext(type);
+    }
+    held.context2d = canvasWithContext("2d");
+    held.webgl = canvasWithContext("webgl");
+    held.webgl2 = canvasWithContext("webgl2");
+    held.bitmaprenderer = canvasWithContext("bitmaprenderer");
+
+    function offscreenContext(type) {
+        return new OffscreenCanvas(9, 3).getContext(type);
+    }
+    held.offscreen2d = offscreenContext("2d");
+    held.offscreenWebGL = offscreenContext("webgl");
+    held.offscreenWebGL2 = offscreenContext("webgl2");
+    held.offscreenBitmaprenderer = offscreenContext("bitmaprenderer");
+
+    held.items = new DataTransfer().items;
+    held.items.add("item string", "text/plain");
+})();
+gcTwice();
+held.classList.add("z");
+shouldBeEqualToString("held.classList.value", "x y z");
+shouldBeEqualToString("held.attributes.getNamedItem('title').value", "detached title");
+shouldBeEqualToString("held.attributes.getNamedItem('class').ownerElement.className", "x y z");
+shouldBeEqualToString("held.dataset.key", "detached value");
+shouldBeTrue("held.validity.valueMissing");
+shouldBeEqualToString("held.implementation.createDocumentType('html', '', '').ownerDocument.title", "detached document");
+shouldBe("held.context2d.canvas.width", "7");
+shouldBe("held.webgl.canvas.width", "7");
+shouldBe("held.webgl2.canvas.width", "7");
+shouldBe("held.bitmaprenderer.canvas.width", "7");
+shouldBe("held.offscreen2d.canvas.width", "9");
+shouldBe("held.offscreenWebGL.canvas.width", "9");
+shouldBe("held.offscreenWebGL2.canvas.width", "9");
+shouldBe("held.offscreenBitmaprenderer.canvas.width", "9");
+shouldBe("held.items.length", "1");
+shouldBeEqualToString("held.items[0].type", "text/plain");
+
+// The part's wrapper reports its owner's opaque root, so the owner's wrapper and expandos survive too.
+shouldBeEqualToString("held.attributes.getNamedItem('class').ownerElement.ownerExpando", "owner");
+
+// Many short-lived parts: wrappers that die release their owners.
+(function() {
+    for (var i = 0; i < 500; ++i) {
+        var element = document.createElement("span");
+        element.className = "c" + i;
+        element.classList.expando = i;
+        element.attributes.expando = i;
+        element.dataset.index = i;
+        element.dataset[datasetKey] = i;
+        var canvas = document.createElement("canvas");
+        canvas.getContext(i % 2 ? "2d" : "bitmaprenderer").expando = i;
+        new DataTransfer().items.expando = i;
+    }
+})();
+gcTwice();
+shouldBeEqualToString("div.classList.expando", "classList");
+shouldBeEqualToString("held.classList.value", "x y z");
+
+// OffscreenCanvas contexts in a worker: the context keeps its canvas.
+var workerSource = `
+function collect() {
+    for (var i = 0; i < 20000; ++i)
+        new String("garbage" + i);
+}
+onmessage = function() {
+    var held = { };
+    for (var type of ["2d", "webgl", "webgl2", "bitmaprenderer"]) {
+        var context = new OffscreenCanvas(11, 5).getContext(type);
+        context.expando = type;
+        held[type] = context;
+    }
+    collect();
+    var results = [];
+    for (var type in held)
+        results.push(type + ": " + held[type].canvas.width + " " + held[type].expando);
+    postMessage(results.join(", "));
+};`;
+var workerResult;
+var worker = new Worker(URL.createObjectURL(new Blob([workerSource], { type: "text/javascript" })));
+worker.onmessage = function(event) {
+    workerResult = event.data;
+    shouldBeEqualToString("workerResult", "2d: 11 2d, webgl: 11 webgl, webgl2: 11 webgl2, bitmaprenderer: 11 bitmaprenderer");
+    worker.terminate();
+    finishJSTest();
+};
+worker.postMessage("run");
+</script>
+</body>
+</html>

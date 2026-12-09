@@ -29,7 +29,7 @@
 namespace WebCore {
 
 class MutationEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(MutationEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(MutationEvent);
 public:
     enum {
         MODIFICATION = 1,
@@ -55,16 +55,25 @@ public:
     String attrName() const { return m_attrName; }
     unsigned short attrChange() const { return m_attrChange; }
 
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
+
 private:
     MutationEvent();
     MutationEvent(const AtomString& type, CanBubble, IsCancelable, Node* relatedNode, const String& prevValue, const String& newValue);
 
-    RefPtr<Node> m_relatedNode;
+    GCMember<Node> m_relatedNode;
     String m_prevValue;
     String m_newValue;
     String m_attrName;
     unsigned short m_attrChange { 0 };
 };
+
+template<typename Visitor>
+void MutationEvent::visitGCMembers(Visitor& visitor) const
+{
+    Event::visitGCMembers(visitor);
+    m_relatedNode.visit(visitor, *this);
+}
 
 } // namespace WebCore
 

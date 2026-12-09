@@ -186,7 +186,7 @@ RefPtr<StorageArea> FrameDOMStorageAgent::findStorageArea(Inspector::Protocol::E
 
     Ref frame = m_inspectedFrame;
     RefPtr page = frame->page();
-    RefPtr document = frame->document();
+    auto* document = frame->document();
     if (!page || !document) {
         errorString = "Frame or page not available"_s;
         return nullptr;

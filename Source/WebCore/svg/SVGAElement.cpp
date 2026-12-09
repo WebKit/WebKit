@@ -31,6 +31,7 @@
 #include "FrameLoader.h"
 #include "FrameLoaderTypes.h"
 #include "HTMLAnchorElement.h"
+#include "JSSVGAElement.h"
 #include "KeyboardEvent.h"
 #include "LegacyRenderSVGTransformableContainer.h"
 #include "LocalFrame.h"
@@ -50,7 +51,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGAElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(SVGAElement);
 
 inline SVGAElement::SVGAElement(const QualifiedName& tagName, Document& document)
     : SVGGraphicsElement(tagName, document, PropertyRegistry::singleton())
@@ -67,9 +68,9 @@ inline SVGAElement::SVGAElement(const QualifiedName& tagName, Document& document
 
 SVGAElement::~SVGAElement() = default;
 
-Ref<SVGAElement> SVGAElement::create(const QualifiedName& tagName, Document& document)
+SVGAElement& SVGAElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new SVGAElement(tagName, document));
+    return *new SVGAElement(tagName, document);
 }
 
 String SVGAElement::title() const
@@ -115,7 +116,7 @@ void SVGAElement::svgAttributeChanged(const QualifiedName& attrName)
 
 RenderPtr<RenderElement> SVGAElement::createElementRenderer(UniqueRef<Style::ComputedStyle>&& style, const RenderTreePosition&)
 {
-    RefPtr svgParent = dynamicDowncast<SVGElement>(parentNode());
+    GCKeepAlivePtr svgParent = dynamicDowncast<SVGElement>(parentNode());
     if (svgParent && svgParent->isTextContent())
         return createRenderer<RenderSVGInline>(RenderObject::Type::SVGInline, *this, WTF::move(style));
 
@@ -145,7 +146,7 @@ void SVGAElement::defaultEventHandler(Event& event)
                 }
             }
 
-            Ref document = this->document();
+            GCKeepAliveRef document = this->document();
             URL completedURL = document->encodingParseURL(url);
 
             auto downloadAttribute = parseDownloadAttribute(*this, completedURL, SVGNames::downloadAttr);
@@ -227,7 +228,7 @@ bool SVGAElement::childShouldCreateRenderer(const Node& child) const
         return false;
 
     if (parentElement() && parentElement()->isSVGElement())
-        return protect(parentElement())->childShouldCreateRenderer(child);
+        return parentElement()->childShouldCreateRenderer(child);
 
     return SVGElement::childShouldCreateRenderer(child);
 }
@@ -248,7 +249,7 @@ SharedStringHash SVGAElement::visitedLinkHash() const
 // https://w3c.github.io/svgwg/svg2-draft/linking.html#InterfaceSVGAElement
 URL SVGAElement::fullURL() const
 {
-    return protect(document())->encodingParseURL(hrefAnimated().baseVal());
+    return document().encodingParseURL(hrefAnimated().baseVal());
 }
 
 void SVGAElement::setFullURL(const URL& fullURL)
@@ -259,7 +260,7 @@ void SVGAElement::setFullURL(const URL& fullURL)
 DOMTokenList& SVGAElement::relList()
 {
     if (!m_relList) {
-        lazyInitialize(m_relList, makeUniqueWithoutRefCountedCheck<DOMTokenList>(*this, SVGNames::relAttr, isSupportedRelToken));
+        m_relList.set(*this, DOMTokenList::create(*this, SVGNames::relAttr, isSupportedRelToken));
     }
     return *m_relList;
 }
@@ -273,5 +274,15 @@ ReferrerPolicy SVGAElement::referrerPolicy() const
 {
     return parseReferrerPolicy(attributeWithoutSynchronization(SVGNames::referrerpolicyAttr), ReferrerPolicySource::ReferrerPolicyAttribute).value_or(ReferrerPolicy::EmptyString);
 }
+
+template<typename Visitor>
+void SVGAElement::visitGCMembers(Visitor& visitor) const
+{
+    SVGGraphicsElement::visitGCMembers(visitor);
+    m_relList.visit(visitor, *this);
+}
+
+template void SVGAElement::visitGCMembers(JSC::AbstractSlotVisitor&) const;
+template void SVGAElement::visitGCMembers(JSC::SlotVisitor&) const;
 
 } // namespace WebCore

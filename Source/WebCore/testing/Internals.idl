@@ -1098,6 +1098,25 @@ enum LayerType {
     boolean isFromCurrentWorld(any obj);
     any evaluateInWorldIgnoringException(DOMString name, DOMString source);
 
+    // GC DOM (GC-allocated DOM objects) testing.
+    GCTestObject createGCTestObject(optional DOMString name = "");
+    GCTestEventTarget createGCTestEventTarget(optional DOMString name = "");
+    unsigned long gcTestObjectLiveCount();
+    unsigned long gcTestEventTargetLiveCount();
+    undefined pinGCTestObject(GCTestObject object);
+    undefined unpinGCTestObjects();
+    sequence<DOMString> gcDOMPinnedObjects();
+    DOMString gcDebuggingHeapSnapshot();
+    sequence<DOMString> gcDOMPinnedCells();
+    DOMString gcCellAddressOfDocument(DOMString documentIdentifier);
+    // How many times a worker or worklet VM released its GC DOM pins before being destroyed.
+    readonly attribute unsigned long gcDOMReleasePinsBeforeVMDestructionCount;
+    // Deep EventPaths registered with the node heap because their contexts went out of line (GCRootedStackObjectBase).
+    readonly attribute unsigned long gcDOMRootedStackObjectCount;
+    // Evaluates source in the named isolated world with the global `gcTestObject` set to that world's
+    // wrapper of object. Returns the completion value converted to a string.
+    DOMString evaluateInIsolatedWorldWithGCTestObject(DOMString worldName, GCTestObject object, DOMString source);
+
     undefined setUsesOverlayScrollbars(boolean enabled);
 
     undefined forceAXObjectCacheUpdate();

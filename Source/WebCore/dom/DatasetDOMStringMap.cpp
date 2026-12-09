@@ -27,15 +27,29 @@
 #include "DatasetDOMStringMap.h"
 
 #include "ElementInlines.h"
-#include "ScriptWrappableInlines.h"
+#include "JSDOMStringMap.h"
 #include <wtf/ASCIICType.h>
-#include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/AtomString.h>
 #include <wtf/text/StringBuilder.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(DatasetDOMStringMap);
+// The IDL interface is DOMStringMap (DOMStringMap.h: using DOMStringMap = DatasetDOMStringMap).
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(DatasetDOMStringMap);
+
+// The element's rare data holds it in a GCMember: GCMember<DatasetDOMStringMap> must be the traced kind (P3R-11).
+static_assert(GCMemberTraits<DatasetDOMStringMap>::kind == GCMemberKind::GC);
+
+Ref<DatasetDOMStringMap> DatasetDOMStringMap::create(Element& element)
+{
+    return adoptRef(*new DatasetDOMStringMap(element));
+}
+
+DatasetDOMStringMap::DatasetDOMStringMap(Element& element)
+{
+    didConstructGCRoot(this);
+    m_element.set(*this, element);
+}
 
 static bool isValidAttributeName(const String& name)
 {
@@ -114,19 +128,9 @@ static AtomString convertPropertyNameToAttributeName(const String& name)
     return convertPropertyNameToAttributeName<char16_t>(*nameImpl);
 }
 
-void DatasetDOMStringMap::ref()
-{
-    m_element->ref();
-}
-
-void DatasetDOMStringMap::deref()
-{
-    m_element->deref();
-}
-
 bool DatasetDOMStringMap::isSupportedPropertyName(const String& propertyName) const
 {
-    Ref element = m_element.get();
+    GCKeepAliveRef element = *m_element;
     if (!element->hasAttributes())
         return false;
 
@@ -153,7 +157,7 @@ Vector<String> DatasetDOMStringMap::supportedPropertyNames() const
 {
     Vector<String> names;
 
-    Ref element = m_element.get();
+    GCKeepAliveRef element = *m_element;
     if (!element->hasAttributes())
         return names;
 
@@ -167,7 +171,7 @@ Vector<String> DatasetDOMStringMap::supportedPropertyNames() const
 
 const AtomString* DatasetDOMStringMap::item(const String& propertyName) const
 {
-    Ref element = m_element.get();
+    GCKeepAliveRef element = *m_element;
     if (element->hasAttributes()) {
         auto attributes = element->attributes();
 
@@ -201,14 +205,12 @@ ExceptionOr<void> DatasetDOMStringMap::setNamedItem(const String& name, const At
 {
     if (!isValidPropertyName(name))
         return Exception { ExceptionCode::SyntaxError };
-    return protect(element())->setAttribute(convertPropertyNameToAttributeName(name), value);
+    return element().setAttribute(convertPropertyNameToAttributeName(name), value);
 }
 
 bool DatasetDOMStringMap::deleteNamedProperty(const String& name)
 {
-    return protect(element())->removeAttribute(convertPropertyNameToAttributeName(name));
+    return element().removeAttribute(convertPropertyNameToAttributeName(name));
 }
-
-DatasetDOMStringMap::~DatasetDOMStringMap() = default;
 
 } // namespace WebCore

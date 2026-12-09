@@ -67,7 +67,7 @@ bool ImageInputType::isFormDataAppendable() const
 bool ImageInputType::appendFormData(DOMFormData& formData) const
 {
     ASSERT(element());
-    Ref element = *this->element();
+    GCKeepAliveRef element = *this->element();
     if (!element->isActivatedSubmit())
         return false;
 
@@ -87,7 +87,7 @@ bool ImageInputType::appendFormData(DOMFormData& formData) const
 void ImageInputType::handleDOMActivateEvent(Event& event)
 {
     ASSERT(element());
-    Ref element = *this->element();
+    GCKeepAliveRef element = *this->element();
     if (element->isDisabledFormControl() || !element->form())
         return;
 
@@ -101,9 +101,9 @@ void ImageInputType::handleDOMActivateEvent(Event& event)
 
     // Update layout before processing form actions in case the style changes
     // the Form or button relationships.
-    protect(element->document())->updateLayoutIgnorePendingStylesheets();
+    element->document().updateLayoutIgnorePendingStylesheets();
 
-    if (RefPtr currentForm = element->form())
+    if (auto* currentForm = element->form())
         currentForm->submitIfPossible(&event, element.ptr()); // Event handlers can run.
 
     event.setDefaultHandled();
@@ -118,10 +118,10 @@ RenderPtr<RenderElement> ImageInputType::createInputRenderer(UniqueRef<Style::Co
 void ImageInputType::attributeChanged(const QualifiedName& name)
 {
     if (name == altAttr) {
-        if (RefPtr element = this->element())
+        if (GCKeepAlivePtr element = this->element())
             element->invalidateRendererState();
     } else if (name == srcAttr) {
-        if (RefPtr element = this->element()) {
+        if (GCKeepAlivePtr element = this->element()) {
             if (element->renderer())
                 protect(element->ensureImageLoader())->updateFromElementIgnoringPreviousError();
         }
@@ -134,7 +134,7 @@ void ImageInputType::attach()
     BaseButtonInputType::attach();
 
     ASSERT(element());
-    Ref imageLoader = protect(element())->ensureImageLoader();
+    Ref imageLoader = element()->ensureImageLoader();
     imageLoader->updateFromElement();
 
     CheckedPtr renderer = downcast<RenderImage>(element()->renderer());
@@ -171,9 +171,9 @@ bool ImageInputType::shouldRespectHeightAndWidthAttributes()
 unsigned ImageInputType::height() const
 {
     ASSERT(element());
-    Ref element = *this->element();
+    GCKeepAliveRef element = *this->element();
 
-    protect(element->document())->updateLayout({ LayoutOptions::TreatContentVisibilityHiddenAsVisible, LayoutOptions::TreatContentVisibilityAutoAsVisible }, element.ptr());
+    element->document().updateLayout({ LayoutOptions::TreatContentVisibilityHiddenAsVisible, LayoutOptions::TreatContentVisibilityAutoAsVisible }, element.ptr());
 
     CheckedPtr renderer = element->renderer();
     if (renderer)
@@ -196,9 +196,9 @@ unsigned ImageInputType::height() const
 unsigned ImageInputType::width() const
 {
     ASSERT(element());
-    Ref element = *this->element();
+    GCKeepAliveRef element = *this->element();
 
-    protect(element->document())->updateLayout({ LayoutOptions::TreatContentVisibilityHiddenAsVisible, LayoutOptions::TreatContentVisibilityAutoAsVisible }, element.ptr());
+    element->document().updateLayout({ LayoutOptions::TreatContentVisibilityHiddenAsVisible, LayoutOptions::TreatContentVisibilityAutoAsVisible }, element.ptr());
 
     CheckedPtr renderer = element->renderer();
     if (renderer)

@@ -107,7 +107,7 @@ void DocumentPictureInPicture::requestWindow(Options&& options, Ref<DeferredProm
     RefPtr window = this->window();
     RefPtr frame = this->frame();
     RefPtr page = frame ? frame->page() : nullptr;
-    RefPtr document = window ? window->document() : nullptr;
+    GCKeepAlivePtr document = window ? window->document() : nullptr;
     if (!window || !frame || !page || !document) {
         promise->reject(Exception { ExceptionCode::InvalidStateError });
         return;
@@ -165,7 +165,7 @@ void DocumentPictureInPicture::requestWindow(Options&& options, Ref<DeferredProm
     auto [newFrame, created] = WebCore::createWindow(*frame, WTF::move(frameLoadRequest), WTF::move(windowFeatures));
     RefPtr newLocalFrame = dynamicDowncast<LocalFrame>(newFrame);
     RefPtr newPage = newLocalFrame ? newLocalFrame->page() : nullptr;
-    RefPtr newDocument = newLocalFrame ? newLocalFrame->document() : nullptr;
+    GCKeepAlivePtr newDocument = newLocalFrame ? newLocalFrame->document() : nullptr;
     if (created != CreatedNewPage::Yes || !newPage || !newDocument) {
         promise->reject(Exception { ExceptionCode::NotAllowedError, "Unable to open a Document Picture-in-Picture window."_s });
         return;

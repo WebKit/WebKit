@@ -42,7 +42,7 @@ template<typename> class ExceptionOr;
 enum class DOMAudioSessionType : uint8_t { Auto, Playback, Transient, TransientSolo, Ambient, PlayAndRecord };
 enum class DOMAudioSessionState : uint8_t { Inactive, Active, Interrupted };
 
-class DOMAudioSession final : public RefCounted<DOMAudioSession>, public ActiveDOMObject, public EventTarget, public AudioSessionInterruptionObserver {
+class DOMAudioSession final : public RefCounted<DOMAudioSession>, public ActiveDOMObject, public ScriptWrappableEventTarget, public AudioSessionInterruptionObserver {
     WTF_MAKE_TZONE_ALLOCATED(DOMAudioSession);
 public:
     USING_CAN_MAKE_WEAKPTR(EventTarget);

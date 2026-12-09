@@ -118,8 +118,11 @@ DatabaseContext::~DatabaseContext()
 // It is not safe to just delete the context here.
 void DatabaseContext::contextDestroyed()
 {
-    ActiveDOMObject::contextDestroyed();
+    // Stop while the context is still set: stopDatabases() disassociates this object from it.
+    // A document's databases no longer keep it alive (GC DOM Phase 2), so a document that was
+    // never stopped can now be destroyed while it has open databases.
     stopDatabases();
+    ActiveDOMObject::contextDestroyed();
 }
 
 // stop() is from stopActiveDOMObjects() which indicates that the owner Frame
@@ -150,9 +153,8 @@ DatabaseThread* DatabaseContext::databaseThread()
 
 bool DatabaseContext::stopDatabases(DatabaseTaskSynchronizer* synchronizer)
 {
-    // FIXME: What guarantees this is never called after the script execution context is null?
-    ASSERT(scriptExecutionContext());
-
+    // The script execution context is null here only when this object outlives it (its databases
+    // reference it): contextDestroyed() has already stopped the databases then.
     // Though we initiate termination of the DatabaseThread here in
     // stopDatabases(), we can't clear the m_databaseThread ref till we get to
     // the destructor. This is because the Databases that are managed by
@@ -168,8 +170,8 @@ bool DatabaseContext::stopDatabases(DatabaseTaskSynchronizer* synchronizer)
         m_hasRequestedTermination = true;
     }
 
-    Ref context = *scriptExecutionContext();
-    if (context->databaseContext()) {
+    RefPtr context = scriptExecutionContext();
+    if (context && context->databaseContext()) {
         ASSERT(context->databaseContext() == this);
         context->setDatabaseContext(nullptr);
     }
@@ -180,7 +182,7 @@ bool DatabaseContext::stopDatabases(DatabaseTaskSynchronizer* synchronizer)
 bool DatabaseContext::allowDatabaseAccess() const
 {
     RefPtr context = scriptExecutionContext();
-    if (RefPtr document = dynamicDowncast<Document>(*context)) {
+    if (GCKeepAlivePtr document = dynamicDowncast<Document>(*context)) {
         if (!document->page() || (document->page()->usesEphemeralSession() && !LegacySchemeRegistry::allowsDatabaseAccessInPrivateBrowsing(protect(document->securityOrigin())->protocol())))
             return false;
         return true;
@@ -193,7 +195,7 @@ bool DatabaseContext::allowDatabaseAccess() const
 void DatabaseContext::databaseExceededQuota(const String& name, DatabaseDetails details)
 {
     RefPtr context = scriptExecutionContext();
-    if (RefPtr document = dynamicDowncast<Document>(*context)) {
+    if (GCKeepAlivePtr document = dynamicDowncast<Document>(*context)) {
         if (RefPtr page = document->page())
             page->chrome().client().exceededDatabaseQuota(*protect(document->frame()), name, details);
         return;

@@ -59,6 +59,7 @@
 #include "HTMLParserIdioms.h"
 #include "HTMLSelectedContentElement.h"
 #include "HTMLSlotElement.h"
+#include "JSHTMLSelectElement.h"
 #include "KeyboardEvent.h"
 #include "LocalDOMWindow.h"
 #include "LocalFrameInlines.h"
@@ -100,7 +101,9 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLSelectElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLSelectElement);
+
+static_assert(gcWeakPtrBasesAreValid<HTMLSelectElement>());
 
 using namespace WTF::Unicode;
 
@@ -217,15 +220,15 @@ HTMLSelectElement::HTMLSelectElement(const QualifiedName& tagName, Document& doc
     setIsInSelectOrDataListSubtree();
 }
 
-Ref<HTMLSelectElement> HTMLSelectElement::create(const QualifiedName& tagName, Document& document)
+HTMLSelectElement& HTMLSelectElement::create(const QualifiedName& tagName, Document& document)
 {
     ASSERT(tagName.matches(selectTag));
-    Ref select = adoptRef(*new HTMLSelectElement(tagName, document));
+    GCKeepAliveRef select = *new HTMLSelectElement(tagName, document);
     select->addShadowRoot(ShadowRoot::create(document, makeUnique<SelectSlotAssignment>()));
     return select;
 }
 
-Ref<HTMLSelectElement> HTMLSelectElement::create(Document& document)
+HTMLSelectElement& HTMLSelectElement::create(Document& document)
 {
     return HTMLSelectElement::create(selectTag, document);
 }
@@ -245,7 +248,7 @@ void HTMLSelectElement::didDetachRenderers()
 
 void HTMLSelectElement::didAddUserAgentShadowRoot(ShadowRoot& root)
 {
-    Ref document = this->document();
+    GCKeepAliveRef document = this->document();
 
     ScriptDisallowedScope::EventAllowedScope rootScope { root };
 
@@ -367,7 +370,7 @@ void HTMLSelectElement::optionSelectedByUser(int optionIndex, bool fireOnChangeN
     // The selectOption function does not behave this way, possibly because other callers need a change event even
     // in cases where the selected option is not change.
     if (optionIndex == selectedIndex()) {
-        if (RefPtr option = selectedOption())
+        if (auto* option = selectedOption())
             option->setDirty(true);
         return;
     }
@@ -419,8 +422,8 @@ bool HTMLSelectElement::hasPlaceholderLabelOption() const
     ASSERT(listIndex >= 0);
     if (listIndex)
         return false;
-    Ref option = downcast<HTMLOptionElement>(*listItems()[listIndex]);
-    return option->value().isEmpty();
+    auto& option = downcast<HTMLOptionElement>(*listItems()[listIndex]);
+    return option.value().isEmpty();
 }
 
 String HTMLSelectElement::validationMessage() const
@@ -563,12 +566,12 @@ Element* HTMLSelectElement::buttonElement() const
 
 String HTMLSelectElement::buttonLabelText(StringView selectedContentText) const
 {
-    RefPtr button = buttonElement();
+    GCKeepAlivePtr button = buttonElement();
     if (!button)
         return { };
 
     StringBuilder text;
-    for (RefPtr node = button->firstChild(); node;) {
+    for (auto* node = button->firstChild(); node;) {
         if (!selectedContentText.isNull() && is<HTMLSelectedContentElement>(*node)) {
             text.append(selectedContentText);
             node = NodeTraversal::nextSkippingChildren(*node, button.get());
@@ -578,7 +581,7 @@ String HTMLSelectElement::buttonLabelText(StringView selectedContentText) const
             node = NodeTraversal::nextSkippingChildren(*node, button.get());
             continue;
         }
-        if (RefPtr textNode = dynamicDowncast<Text>(*node))
+        if (auto* textNode = dynamicDowncast<Text>(*node))
             text.append(textNode->data());
         node = NodeTraversal::next(*node, button.get());
     }
@@ -589,7 +592,7 @@ static size_t selectedOptionCount(const HTMLSelectElement& selectElement)
 {
     size_t count = 0;
     for (auto& item : selectElement.listItems()) {
-        if (RefPtr option = dynamicDowncast<HTMLOptionElement>(item.get()); option && option->selected())
+        if (auto* option = dynamicDowncast<HTMLOptionElement>(item.get()); option && option->selected())
             ++count;
     }
     return count;
@@ -618,7 +621,7 @@ String HTMLSelectElement::selectedOptionsText(ForAccessibility forAccessibility,
     if (optionIndex < 0)
         optionIndex = selectedIndex();
 
-    RefPtr option = selectedOption;
+    GCKeepAlivePtr option = selectedOption;
     if (!option) {
         auto& listItems = this->listItems();
         int i = optionToListIndex(optionIndex);
@@ -657,7 +660,7 @@ void HTMLSelectElement::updateOptionSlotIfNeeded(bool usedListBoxSlot)
 {
     if (usedListBoxSlot == usesListBoxSlot(*this))
         return;
-    if (RefPtr root = userAgentShadowRoot())
+    if (auto* root = userAgentShadowRoot())
         root->didChangeSlotNamesOfShadowHostChildren();
 }
 
@@ -683,7 +686,7 @@ void HTMLSelectElement::setSizeAndMultiple(unsigned size, bool multiple)
 
 void HTMLSelectElement::queuePickerClose(PickerCloseReason reason)
 {
-    protect(protect(document())->eventLoop())->queueTask(TaskSource::DOMManipulation, [weakThis = WeakPtr { *this }, reason] {
+    protect(keepAlive(document())->eventLoop())->queueTask(TaskSource::DOMManipulation, [weakThis = WeakPtr { *this }, reason] {
         RefPtr select = weakThis.get();
         if (!select)
             return;
@@ -713,7 +716,7 @@ static inline auto navigationKeyIdentifiersForWritingMode(WritingMode writingMod
 
 auto HTMLSelectElement::optionNavigationKeyIdentifiers() const -> NavigationKeyIdentifiers
 {
-    RefPtr container = optionContainer();
+    GCKeepAlivePtr container = optionContainer();
     CheckedPtr renderer = container ? container->renderer() : nullptr;
     auto writingMode = renderer ? renderer->writingMode() : WritingMode { };
     return navigationKeyIdentifiersForWritingMode(writingMode);
@@ -785,7 +788,7 @@ ExceptionOr<void> HTMLSelectElement::add(const OptionOrOptGroupElement& element,
         if (std::holds_alternative<int>(before.value()) && beforeElement && beforeElement->parentNode())
             parent = *beforeElement->parentNode();
     }
-    Ref toInsert = WTF::switchOn(element,
+    auto& toInsert = WTF::switchOn(element,
         [](const auto& htmlElement) -> HTMLElement& { return htmlElement; }
     );
 
@@ -803,10 +806,10 @@ void HTMLSelectElement::remove(int optionIndex)
 
 String HTMLSelectElement::value() const
 {
-    if (protect(document())->requiresScriptTrackingPrivacyProtection(ScriptTrackingPrivacyCategory::FormControls))
+    if (document().requiresScriptTrackingPrivacyProtection(ScriptTrackingPrivacyCategory::FormControls))
         return emptyString();
     for (auto& item : listItems()) {
-        if (RefPtr option = dynamicDowncast<HTMLOptionElement>(item.get())) {
+        if (auto* option = dynamicDowncast<HTMLOptionElement>(item.get())) {
             if (option->selected())
                 return option->value();
         }
@@ -818,7 +821,7 @@ String HTMLSelectElement::collectOptionInnerText(EmitNewlineForEmptyItems emitNe
 {
     StringBuilder builder;
     for (auto& item : listItems()) {
-        if (RefPtr option = dynamicDowncast<HTMLOptionElement>(item.get())) {
+        if (GCKeepAlivePtr option = dynamicDowncast<HTMLOptionElement>(item.get())) {
             if (!builder.isEmpty())
                 builder.append('\n');
             builder.append(option->text());
@@ -836,7 +839,7 @@ void HTMLSelectElement::setValue(const String& value)
     // Find the option with value() matching the given parameter and make it the current selection.
     unsigned optionIndex = 0;
     for (auto& item : listItems()) {
-        if (RefPtr option = dynamicDowncast<HTMLOptionElement>(item.get())) {
+        if (GCKeepAlivePtr option = dynamicDowncast<HTMLOptionElement>(item.get())) {
             if (option->value() == value) {
                 selectOption(optionIndex, { SelectOptionFlag::DeselectOtherOptions, SelectOptionFlag::MakeOptionDirty });
                 return;
@@ -900,11 +903,11 @@ void HTMLSelectElement::setDisabledInternal(bool disabled, bool disabledByAncest
     }
 
     Vector<Style::PseudoClassChangeInvalidation> descendantInvalidations;
-    for (Ref descendant : descendantsOfType<HTMLElement>(*this)) {
-        if (!isAnyOf<HTMLOptionElement, HTMLOptGroupElement>(descendant.get()))
+    for (auto& descendant : descendantsOfType<HTMLElement>(*this)) {
+        if (!isAnyOf<HTMLOptionElement, HTMLOptGroupElement>(descendant))
             continue;
-        bool newDescendantDisabled = newDisabledState || descendant->isDisabledFormControl();
-        descendantInvalidations.append({ descendant.get(), {
+        bool newDescendantDisabled = newDisabledState || descendant.isDisabledFormControl();
+        descendantInvalidations.append({ descendant, {
             { CSSSelector::PseudoClass::Disabled, newDescendantDisabled },
             { CSSSelector::PseudoClass::Enabled, !newDescendantDisabled },
         } });
@@ -1064,7 +1067,7 @@ void HTMLSelectElement::selectDefaultOptionIfNeeded(HTMLOptionElement& candidate
         }
         // A non-disabled option before the candidate exists — the candidate
         // is not the first non-disabled option.
-        if (!protect(*it)->isDisabledFormControl())
+        if (!(it)->isDisabledFormControl())
             return;
     }
 }
@@ -1087,7 +1090,7 @@ auto HTMLSelectElement::insertionSteps(InsertionType insertionType, ContainerNod
 
     if (insertionType.connectedToDocument) {
         if (m_buttonTextNeedsUpdate)
-            protect(document())->addElementWithPendingUserAgentShadowTreeUpdate(*this);
+            document().addElementWithPendingUserAgentShadowTreeUpdate(*this);
         else
             invalidateButtonText();
     }
@@ -1100,7 +1103,7 @@ void HTMLSelectElement::removingSteps(RemovalType removalType, ContainerNode& ol
     HTMLFormControlElement::removingSteps(removalType, oldParentOfRemovedTree);
 
     if (removalType.disconnectedFromDocument && m_buttonTextNeedsUpdate)
-        protect(document())->removeElementWithPendingUserAgentShadowTreeUpdate(*this);
+        document().removeElementWithPendingUserAgentShadowTreeUpdate(*this);
 }
 
 void HTMLSelectElement::finishParsingChildren()
@@ -1123,9 +1126,9 @@ void HTMLSelectElement::updateButtonText(HTMLOptionElement* selectedOption, int 
 {
     if (m_buttonTextNeedsUpdate) {
         m_buttonTextNeedsUpdate = false;
-        protect(document())->removeElementWithPendingUserAgentShadowTreeUpdate(*this);
+        document().removeElementWithPendingUserAgentShadowTreeUpdate(*this);
     }
-    protect(*m_fallbackButton)->updateText(selectedOption, optionIndex);
+    m_fallbackButton->updateText(selectedOption, optionIndex);
 }
 
 void HTMLSelectElement::invalidateButtonText()
@@ -1134,7 +1137,7 @@ void HTMLSelectElement::invalidateButtonText()
         return;
     m_buttonTextNeedsUpdate = true;
     if (isConnected())
-        protect(document())->addElementWithPendingUserAgentShadowTreeUpdate(*this);
+        document().addElementWithPendingUserAgentShadowTreeUpdate(*this);
 }
 
 void HTMLSelectElement::updateUserAgentShadowTree()
@@ -1172,7 +1175,7 @@ ExceptionOr<void> HTMLSelectElement::setItem(unsigned index, HTMLOptionElement* 
 
     // If we are adding options, we should check 'index > maxSelectItems' first to avoid integer overflow.
     if (index > length() && index >= maxSelectItems) {
-        protect(document())->addConsoleMessage(MessageSource::Other, MessageLevel::Warning, makeString("Unable to expand the option list and set an option at index. The maximum list length is "_s, maxSelectItems, '.'));
+        document().addConsoleMessage(MessageSource::Other, MessageLevel::Warning, makeString("Unable to expand the option list and set an option at index. The maximum list length is "_s, maxSelectItems, '.'));
         return { };
     }
 
@@ -1206,7 +1209,7 @@ ExceptionOr<void> HTMLSelectElement::setLength(unsigned newLength)
 {
     // If we are adding options, we should check 'index > maxSelectItems' first to avoid integer overflow.
     if (newLength > length() && newLength > maxSelectItems) {
-        protect(document())->addConsoleMessage(MessageSource::Other, MessageLevel::Warning, makeString("Unable to expand the option list to length "_s, newLength, " items. The maximum number of items allowed is "_s, maxSelectItems, '.'));
+        document().addConsoleMessage(MessageSource::Other, MessageLevel::Warning, makeString("Unable to expand the option list to length "_s, newLength, " items. The maximum number of items allowed is "_s, maxSelectItems, '.'));
         return { };
     }
 
@@ -1214,7 +1217,7 @@ ExceptionOr<void> HTMLSelectElement::setLength(unsigned newLength)
 
     if (diff < 0) { // Add dummy elements.
         do {
-            auto result = add(HTMLOptionElement::create(protect(document())), std::nullopt);
+            auto result = add(HTMLOptionElement::create(keepAlive(document())), std::nullopt);
             if (result.hasException())
                 return result;
         } while (++diff);
@@ -1270,7 +1273,7 @@ int HTMLSelectElement::nextValidIndex(int listIndex, SkipDirection direction, in
     bool skipHiddenOptions = optionsAreRenderedWithBaseAppearance();
     for (listIndex += step; listIndex >= 0 && listIndex < size; listIndex += step) {
         --skip;
-        RefPtr listItem = listItems[listIndex].get();
+        auto* listItem = listItems[listIndex].get();
         if (!listItem->isDisabledFormControl() && is<HTMLOptionElement>(*listItem)) {
             if (skipHiddenOptions && !listItem->isFocusable())
                 continue;
@@ -1350,7 +1353,7 @@ int HTMLSelectElement::nextSelectableListIndexForPickerPageMove(int startIndex, 
     int lastGoodIndex = startIndex;
 
     for (int i = startIndex + step; i >= 0 && i < size; i += step) {
-        RefPtr listItem = items[i].get();
+        auto* listItem = items[i].get();
         if (!is<HTMLOptionElement>(*listItem) || listItem->isDisabledFormControl() || !listItem->isFocusable())
             continue;
 
@@ -1438,7 +1441,7 @@ void HTMLSelectElement::updateListBoxSelection(bool deselectOtherOptions)
 
     auto& items = listItems();
     for (unsigned i = 0; i < items.size(); ++i) {
-        RefPtr element = dynamicDowncast<HTMLOptionElement>(*items[i]);
+        auto* element = dynamicDowncast<HTMLOptionElement>(*items[i]);
         if (!element || element->isDisabledFormControl())
             continue;
 
@@ -1595,7 +1598,7 @@ void HTMLSelectElement::setRecalcListItems()
         invalidateSelectedItems();
     }
 
-    Ref document = this->document();
+    GCKeepAliveRef document = this->document();
     // A RenderListBox paints the list items itself, so the render tree does not report changes to them.
     if (CheckedPtr renderListBox = dynamicDowncast<RenderListBox>(this->renderer())) {
         if (CheckedPtr cache = document->existingAXObjectCache())
@@ -1631,7 +1634,7 @@ void HTMLSelectElement::recalcListItems(bool updateSelectedStates, AllowStyleInv
 
     for (auto it = descendantsOfType<HTMLElement>(*const_cast<HTMLSelectElement*>(this)).begin(); it;) {
         Ref descendant = *it;
-        if (RefPtr option = dynamicDowncast<HTMLOptionElement>(descendant)) {
+        if (auto* option = dynamicDowncast<HTMLOptionElement>(descendant)) {
             handleOptionElement(*option);
             it.traverseNextSkippingChildren();
             continue;
@@ -1640,7 +1643,7 @@ void HTMLSelectElement::recalcListItems(bool updateSelectedStates, AllowStyleInv
             m_listItems.append(descendant.ptr());
             for (auto optGroupIt = descendantsOfType<HTMLElement>(descendant).begin(); optGroupIt;) {
                 Ref optGroupDescendant = *optGroupIt;
-                if (RefPtr option = dynamicDowncast<HTMLOptionElement>(optGroupDescendant)) {
+                if (auto* option = dynamicDowncast<HTMLOptionElement>(optGroupDescendant)) {
                     handleOptionElement(*option);
                     optGroupIt.traverseNextSkippingChildren();
                     continue;
@@ -1673,7 +1676,7 @@ int HTMLSelectElement::selectedIndex() const
 
     // Return the number of the first option selected.
     for (auto& element : listItems()) {
-        if (RefPtr option = dynamicDowncast<HTMLOptionElement>(*element)) {
+        if (auto* option = dynamicDowncast<HTMLOptionElement>(*element)) {
             if (option->selected())
                 return index;
             ++index;
@@ -1713,7 +1716,7 @@ void HTMLSelectElement::optionSelectionStateChanged(HTMLOptionElement& option, b
     }
 
     for (auto& item : listItems()) {
-        if (RefPtr candidate = dynamicDowncast<HTMLOptionElement>(item); candidate && !candidate->isDisabledFormControl()) {
+        if (GCKeepAlivePtr candidate = dynamicDowncast<HTMLOptionElement>(item); candidate && !candidate->isDisabledFormControl()) {
             selectOption(candidate->index());
             return;
         }
@@ -1735,8 +1738,8 @@ void HTMLSelectElement::selectOption(int optionIndex, OptionSet<SelectOptionFlag
     if (shouldDeselect)
         deselectItemsWithoutValidation(element.get());
 
-    RefPtr<HTMLOptionElement> selectedOption;
-    if (RefPtr option = dynamicDowncast<HTMLOptionElement>(element)) {
+    GCKeepAlivePtr<HTMLOptionElement> selectedOption;
+    if (auto* option = dynamicDowncast<HTMLOptionElement>(element)) {
         if (m_activeSelectionAnchorIndex < 0 || shouldDeselect)
             setActiveSelectionAnchorIndex(listIndex);
         if (m_activeSelectionEndIndex < 0 || shouldDeselect)
@@ -1825,7 +1828,7 @@ void HTMLSelectElement::deselectItemsWithoutValidation(HTMLElement* excludeEleme
     for (auto& element : listItems()) {
         if (element == excludeElement)
             continue;
-        if (RefPtr option = dynamicDowncast<HTMLOptionElement>(*element))
+        if (auto* option = dynamicDowncast<HTMLOptionElement>(*element))
             option->setSelectedState(false);
     }
     invalidateSelectedItems();
@@ -1836,7 +1839,7 @@ FormControlState HTMLSelectElement::saveFormControlState() const
     auto& items = listItems();
     FormControlState state(ReserveCapacityTag { }, items.size());
     for (auto& element : items) {
-        RefPtr option = dynamicDowncast<HTMLOptionElement>(*element);
+        GCKeepAlivePtr option = dynamicDowncast<HTMLOptionElement>(*element);
         if (!option || !option->selected())
             continue;
         state.append(option->value());
@@ -1851,7 +1854,7 @@ size_t HTMLSelectElement::searchOptionsForValue(const String& value, size_t list
     auto& items = listItems();
     size_t loopEndIndex = std::min(items.size(), listIndexEnd);
     for (size_t i = listIndexStart; i < loopEndIndex; ++i) {
-        RefPtr option = dynamicDowncast<HTMLOptionElement>(*items[i]);
+        auto* option = dynamicDowncast<HTMLOptionElement>(*items[i]);
         if (!option)
             continue;
         if (option->value() == value)
@@ -1870,7 +1873,7 @@ void HTMLSelectElement::restoreFormControlState(const FormControlState& state)
         return;
 
     for (auto& element : items) {
-        if (RefPtr option = dynamicDowncast<HTMLOptionElement>(*element))
+        if (auto* option = dynamicDowncast<HTMLOptionElement>(*element))
             option->setSelectedState(false);
     }
 
@@ -1929,7 +1932,7 @@ bool HTMLSelectElement::appendFormData(DOMFormData& formData)
 
     bool successful = false;
     for (auto& element : listItems()) {
-        RefPtr option = dynamicDowncast<HTMLOptionElement>(*element);
+        auto* option = dynamicDowncast<HTMLOptionElement>(*element);
         if (option && option->selected() && !option->isDisabledFormControl()) {
             formData.append(name, option->value());
             successful = true;
@@ -1945,7 +1948,7 @@ bool HTMLSelectElement::appendFormData(DOMFormData& formData)
 void HTMLSelectElement::reset()
 {
     RefPtr<HTMLOptionElement> firstOption;
-    RefPtr<HTMLOptionElement> selectedOption;
+    GCKeepAlivePtr<HTMLOptionElement> selectedOption;
 
     for (auto& element : listItems()) {
         RefPtr option = dynamicDowncast<HTMLOptionElement>(*element);
@@ -1958,7 +1961,7 @@ void HTMLSelectElement::reset()
             if (selectedOption && !m_multiple)
                 selectedOption->setSelectedState(false);
             option->setSelectedState(true);
-            selectedOption = option;
+            selectedOption = option.get();
         } else
             option->setSelectedState(false);
 
@@ -1988,7 +1991,7 @@ bool HTMLSelectElement::platformHandleKeydownEvent(KeyboardEvent* event)
     if (!document().settings().spatialNavigationEnabled()) {
         if (event->keyIdentifier() == "Down"_s || event->keyIdentifier() == "Up"_s) {
             focus();
-            protect(document())->updateStyleIfNeeded();
+            document().updateStyleIfNeeded();
             // Calling focus() may cause us to lose our renderer. Return true so
             // that our caller doesn't process the event further, but don't set
             // the event as handled.
@@ -2014,8 +2017,8 @@ static bool isClickInsidePopover(SelectPopoverElement* popover, Event& event)
     RefPtr targetNode = dynamicDowncast<Node>(event.target());
     if (!targetNode)
         return false;
-    RefPtr select = popover->selectElement();
-    for (RefPtr element = dynamicDowncast<Element>(targetNode); element; element = element->parentElementInComposedTree()) {
+    auto* select = popover->selectElement();
+    for (auto* element = dynamicDowncast<Element>(targetNode); element; element = element->parentElementInComposedTree()) {
         if (element == popover)
             return true;
         if (element == select)
@@ -2107,7 +2110,7 @@ void HTMLSelectElement::menuListDefaultEventHandler(Event& event)
         if (RenderTheme::singleton().popsMenuBySpaceOrReturn()) {
             if (keyCode == ' ' || keyCode == '\r') {
                 focus();
-                protect(document())->updateStyleIfNeeded();
+                document().updateStyleIfNeeded();
 
                 // Calling focus() may remove the renderer or change the renderer type.
                 if (!renderer() || !isDropdownBox())
@@ -2120,7 +2123,7 @@ void HTMLSelectElement::menuListDefaultEventHandler(Event& event)
         } else if (RenderTheme::singleton().popsMenuByArrowKeys()) {
             if (keyCode == ' ') {
                 focus();
-                protect(document())->updateStyleIfNeeded();
+                document().updateStyleIfNeeded();
 
                 // Calling focus() may remove the renderer or change the renderer type.
                 if (!renderer() || !isDropdownBox())
@@ -2130,7 +2133,7 @@ void HTMLSelectElement::menuListDefaultEventHandler(Event& event)
 
                 handled = true;
             } else if (keyCode == '\r') {
-                if (RefPtr form = this->form())
+                if (auto* form = this->form())
                     form->submitImplicitly(*keyboardEvent, false);
                 if (isSingleSelectDropdownBox())
                     dispatchChangeEventForMenuList();
@@ -2147,7 +2150,7 @@ void HTMLSelectElement::menuListDefaultEventHandler(Event& event)
 
     if (RefPtr mouseEvent = dynamicDowncast<MouseEvent>(event); event.type() == eventNames.mousedownEvent && mouseEvent && mouseEvent->button() == MouseButton::Left) {
         focus();
-        protect(document())->updateStyleIfNeeded();
+        document().updateStyleIfNeeded();
 #if !PLATFORM(IOS_FAMILY)
         if (!renderer() || !isDropdownBox()) {
 #else
@@ -2203,7 +2206,7 @@ void HTMLSelectElement::updateSelectedState(int listIndex, bool multi, bool shif
     bool shiftSelect = m_multiple && shift;
     bool multiSelect = m_multiple && multi && !shift;
 
-    if (RefPtr option = dynamicDowncast<HTMLOptionElement>(clickedElement)) {
+    if (auto* option = dynamicDowncast<HTMLOptionElement>(clickedElement)) {
         // Keep track of whether an active selection (like during drag
         // selection), should select or deselect.
         if (option->selected() && multiSelect)
@@ -2224,7 +2227,7 @@ void HTMLSelectElement::updateSelectedState(int listIndex, bool multi, bool shif
         setActiveSelectionAnchorIndex(optionToListIndex(selectedIndex()));
 
     // Set the selection state of the clicked option.
-    if (RefPtr option = dynamicDowncast<HTMLOptionElement>(clickedElement); option && !option->isDisabledFormControl())
+    if (auto* option = dynamicDowncast<HTMLOptionElement>(clickedElement); option && !option->isDisabledFormControl())
         option->setSelectedState(true);
 
     // If there was no selectedIndex() for the previous initialization, or If
@@ -2248,7 +2251,7 @@ void HTMLSelectElement::listBoxDefaultEventHandler(Event& event)
     RefPtr frame = document().frame();
     if (event.type() == eventNames.mousedownEvent && mouseEvent && mouseEvent->button() == MouseButton::Left) {
         focus();
-        protect(document())->updateStyleIfNeeded();
+        document().updateStyleIfNeeded();
 
         // Calling focus() may remove or change our renderer, in which case we don't want to handle the event further.
         CheckedPtr renderListBox = dynamicDowncast<RenderListBox>(this->renderer());
@@ -2495,7 +2498,7 @@ int HTMLSelectElement::lastSelectedListIndex() const
 {
     auto& items = listItems();
     for (size_t i = items.size(); i;) {
-        RefPtr element = dynamicDowncast<HTMLOptionElement>(*items[--i]);
+        auto* element = dynamicDowncast<HTMLOptionElement>(*items[--i]);
         if (element && element->selected())
             return i;
     }
@@ -2514,7 +2517,7 @@ int HTMLSelectElement::optionCount() const
 
 String HTMLSelectElement::optionAtIndex(int index) const
 {
-    RefPtr option = dynamicDowncast<HTMLOptionElement>(*listItems()[index]);
+    auto* option = dynamicDowncast<HTMLOptionElement>(*listItems()[index]);
     if (!option || option->isDisabledFormControl())
         return { };
     return option->textIndentedToRespectGroupLabel();
@@ -2574,7 +2577,7 @@ void HTMLSelectElement::showPopup()
     setPopupIsVisible(true);
 
     // Ensure layout is up-to-date before computing the element location.
-    protect(document())->updateLayout();
+    document().updateLayout();
 
     // A :open rule can rebuild the renderer, which also hides the popup.
     CheckedPtr renderer = this->renderer();
@@ -2637,7 +2640,7 @@ void HTMLSelectElement::showPickerInternal()
         return;
 
     // Script run by hiding other popovers, or a :open rule that now matches, can rule out the picker.
-    protect(document())->updateStyleIfNeeded();
+    document().updateStyleIfNeeded();
     if (!usesBaseAppearancePicker())
         hidePickerPopoverElement();
 }
@@ -2696,7 +2699,7 @@ bool HTMLSelectElement::handleImplicitSubmissionKeypress(KeyboardEvent& event)
     if (event.keyCode() != '\r')
         return false;
 
-    if (RefPtr form = this->form())
+    if (auto* form = this->form())
         form->submitImplicitly(event, false);
     event.setDefaultHandled();
     return true;
@@ -2711,7 +2714,7 @@ void HTMLSelectElement::focusOptionAtIndex(int listIndex, std::optional<bool> fo
     if (listIndex < 0 || static_cast<size_t>(listIndex) >= items.size())
         return;
 
-    RefPtr option = dynamicDowncast<HTMLOptionElement>(items[listIndex].get());
+    auto* option = dynamicDowncast<HTMLOptionElement>(items[listIndex].get());
     if (!option)
         return;
 
@@ -2744,14 +2747,14 @@ ExceptionOr<void> HTMLSelectElement::showPicker()
 
     // In cross-origin iframes it should throw a "SecurityError" DOMException. In same-origin iframes it should work fine.
     RefPtr localTopFrame = dynamicDowncast<LocalFrame>(frame->tree().top());
-    if (!localTopFrame || !protect(protect(frame->document())->securityOrigin())->isSameOriginAs(protect(protect(localTopFrame->document())->securityOrigin())))
+    if (!localTopFrame || !protect(keepAlive(frame->document())->securityOrigin())->isSameOriginAs(protect(keepAlive(localTopFrame->document())->securityOrigin())))
         return Exception { ExceptionCode::SecurityError, "Select showPicker() called from cross-origin iframe."_s };
 
     RefPtr window = frame->window();
     if (!window || !window->consumeTransientActivation())
         return Exception { ExceptionCode::NotAllowedError, "Select showPicker() requires a user gesture."_s };
 
-    protect(document())->updateStyleIfNeeded();
+    document().updateStyleIfNeeded();
     showPickerInternal(); // showPickerInternal() may run JS and cause the renderer to get destroyed.
 
     return { };
@@ -2780,8 +2783,8 @@ void HTMLSelectElement::updateSelectedContent(HTMLOptionElement* selectedOption)
         return;
 
     if (shouldCloneOptionsToSelectedContent()) {
-        for (Ref selectedContent : selectedContentElements())
-            selectedContent->updateClonedOptionSelectedStates();
+        for (HTMLSelectedContentElement& selectedContent : selectedContentElements())
+            selectedContent.updateClonedOptionSelectedStates();
 
         return;
     }
@@ -2791,8 +2794,8 @@ void HTMLSelectElement::updateSelectedContent(HTMLOptionElement* selectedOption)
         selectedOptionRef = firstSelectedOption();
     m_selectedContentShowsOption = !!selectedOptionRef;
 
-    for (Ref selectedContent : selectedContentElements())
-        selectedContent->updateFromOption(selectedOptionRef.get());
+    for (HTMLSelectedContentElement& selectedContent : selectedContentElements())
+        selectedContent.updateFromOption(selectedOptionRef.get());
 }
 
 bool HTMLSelectElement::updatesSelectedContent() const
@@ -2817,7 +2820,7 @@ void HTMLSelectElement::cloneOptionsIntoSelectedContent()
     if (!shouldCloneOptionsToSelectedContent() || !m_selectedContentDescendantCount || !updatesSelectedContent())
         return;
 
-    for (Ref selectedContent : selectedContentElements())
+    for (HTMLSelectedContentElement& selectedContent : selectedContentElements())
         cloneOptionsIntoSelectedContent(selectedContent);
 }
 
@@ -2864,7 +2867,7 @@ void HTMLSelectElement::queueSelectedContentUpdate()
         return;
 
     m_hasQueuedSelectedContentUpdate = true;
-    Ref document = this->document();
+    GCKeepAliveRef document = this->document();
     protect(document->eventLoop())->queueMicrotask(document->vm(), [weakThis = WeakPtr<HTMLSelectElement, WeakPtrImplWithEventTargetData> { *this }] {
         RefPtr select = weakThis;
         if (!select || !std::exchange(select->m_hasQueuedSelectedContentUpdate, false))
@@ -2917,9 +2920,9 @@ String HTMLSelectElement::itemText(unsigned listIndex) const
         return String();
 
     String itemString;
-    if (RefPtr optGroupElement = dynamicDowncast<HTMLOptGroupElement>(listItems[listIndex].get()))
+    if (GCKeepAlivePtr optGroupElement = dynamicDowncast<HTMLOptGroupElement>(listItems[listIndex].get()))
         itemString = optGroupElement->groupLabelText();
-    if (RefPtr optionElement = dynamicDowncast<HTMLOptionElement>(listItems[listIndex].get()))
+    if (GCKeepAlivePtr optionElement = dynamicDowncast<HTMLOptionElement>(listItems[listIndex].get()))
         itemString = optionElement->textIndentedToRespectGroupLabel();
 
     if (CheckedPtr renderer = this->renderer())
@@ -2933,7 +2936,7 @@ String HTMLSelectElement::itemToolTip(unsigned listIndex) const
     if (listIndex >= listItems.size())
         return String();
 
-    RefPtr element = listItems[listIndex].get();
+    auto* element = listItems[listIndex].get();
     return element ? element->title() : String();
 }
 
@@ -2943,7 +2946,7 @@ String HTMLSelectElement::itemAccessibilityText(unsigned listIndex) const
     const auto& listItems = this->listItems();
     if (listIndex >= listItems.size())
         return String();
-    RefPtr element = listItems[listIndex].get();
+    auto* element = listItems[listIndex].get();
     return element->attributeWithoutSynchronization(aria_labelAttr);
 }
 
@@ -2953,11 +2956,11 @@ bool HTMLSelectElement::itemIsEnabled(unsigned listIndex) const
     if (listIndex >= listItems.size())
         return false;
 
-    RefPtr element = listItems[listIndex].get();
+    auto* element = listItems[listIndex].get();
     if (!is<HTMLOptionElement>(*element))
         return false;
 
-    if (RefPtr parentElement = element->parentElement()) {
+    if (auto* parentElement = element->parentElement()) {
         if (is<HTMLOptGroupElement>(*parentElement) && parentElement->isDisabledFormControl())
             return false;
     }
@@ -2972,7 +2975,7 @@ PopupMenuStyle HTMLSelectElement::itemStyle(unsigned listIndex) const
         return menuStyle();
     if (listIndex >= listItems.size())
         listIndex = 0;
-    RefPtr element = listItems[listIndex].get();
+    GCKeepAlivePtr element = listItems[listIndex].get();
 
     Color itemBackgroundColor;
     bool itemHasCustomBackgroundColor = false;
@@ -3090,7 +3093,7 @@ bool HTMLSelectElement::itemIsSelected(unsigned listIndex) const
     const auto& listItems = this->listItems();
     if (listIndex >= listItems.size())
         return false;
-    RefPtr option = dynamicDowncast<HTMLOptionElement>(listItems[listIndex].get());
+    auto* option = dynamicDowncast<HTMLOptionElement>(listItems[listIndex].get());
     return option && option->selected();
 }
 
@@ -3142,7 +3145,7 @@ void HTMLSelectElement::didUpdateActiveOption(int optionIndex)
     if (!AXObjectCache::accessibilityEnabled())
         return;
 
-    CheckedPtr axCache = protect(document())->existingAXObjectCache();
+    CheckedPtr axCache = document().existingAXObjectCache();
     if (!axCache)
         return;
 

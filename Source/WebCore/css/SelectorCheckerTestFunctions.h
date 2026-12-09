@@ -266,7 +266,7 @@ ALWAYS_INLINE bool matchesLangPseudoClass(const Element& element, const FixedVec
 
 ALWAYS_INLINE bool matchesHeadingPseudoClass(const Element& element, const FixedVector<int>* integerList)
 {
-    CheckedPtr headingElement = dynamicDowncast<HTMLHeadingElement>(element);
+    GCKeepAlivePtr headingElement = dynamicDowncast<HTMLHeadingElement>(element);
     if (!headingElement)
         return false;
     if (!integerList)
@@ -428,7 +428,7 @@ ALWAYS_INLINE bool matchesFullscreenPseudoClass(const Element& element)
     if (element.hasFullscreenFlag())
         return true;
     if (element.shadowRoot())
-        return DocumentOrShadowRootFullscreen::fullscreenElement(protect(element.document())) == &element;
+        return DocumentOrShadowRootFullscreen::fullscreenElement(element.document()) == &element;
     return false;
 }
 
@@ -469,7 +469,7 @@ ALWAYS_INLINE bool matchesInWindowFullscreenPseudoClass(const Element& element)
 
 ALWAYS_INLINE bool matchesPictureInPicturePseudoClass(const Element& element)
 {
-    return is<HTMLVideoElement>(element) && protect(element.document())->pictureInPictureElement() == &element;
+    return is<HTMLVideoElement>(element) && element.document().pictureInPictureElement() == &element;
 }
 
 #endif
@@ -638,21 +638,21 @@ ALWAYS_INLINE bool matchesActiveViewTransitionPseudoClass(const Element& element
 
 ALWAYS_INLINE bool matchesEvenLessGoodPseudoClass(const Element& element)
 {
-    if (RefPtr meterElement = dynamicDowncast<HTMLMeterElement>(element))
+    if (auto* meterElement = dynamicDowncast<HTMLMeterElement>(element))
         return meterElement->gaugeRegion() == HTMLMeterElement::GaugeRegion::EvenLessGood;
     return false;
 }
 
 ALWAYS_INLINE bool matchesOptimumPseudoClass(const Element& element)
 {
-    if (RefPtr meterElement = dynamicDowncast<HTMLMeterElement>(element))
+    if (auto* meterElement = dynamicDowncast<HTMLMeterElement>(element))
         return meterElement->gaugeRegion() == HTMLMeterElement::GaugeRegion::Optimum;
     return false;
 }
 
 ALWAYS_INLINE bool matchesSuboptimumPseudoClass(const Element& element)
 {
-    if (RefPtr meterElement = dynamicDowncast<HTMLMeterElement>(element))
+    if (auto* meterElement = dynamicDowncast<HTMLMeterElement>(element))
         return meterElement->gaugeRegion() == HTMLMeterElement::GaugeRegion::Suboptimal;
     return false;
 }

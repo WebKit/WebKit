@@ -28,10 +28,12 @@
 #include "APICast.h"
 #include "BuiltinNames.h"
 #include "Completion.h"
+#include "HeapInlines.h"
 #include "JSGlobalObjectInlines.h"
 #include "JSMarkingConstraintPrivate.h"
 #include "JSPromise.h"
 #include "MarkedVector.h"
+#include "ObjectConstructor.h"
 #include "SourceProfiler.h"
 #include <JavaScriptCore/JSContextRefPrivate.h>
 #include <JavaScriptCore/JSObjectRefPrivate.h>
@@ -144,6 +146,7 @@ public:
     void proxyReturnedWithJSSubclassing();
     void testJSObjectSetOnGlobalObjectSubclassDefinition();
     void heapMembershipChanges();
+    void allocateWithHeapAccessWithoutAPILock();
     void testBigInt();
     void sourceProfiler();
 
@@ -838,6 +841,61 @@ void TestAPI::heapMembershipChanges()
     check(!constraintsThatNeverRan.load(), "a marking constraint added while a collection is queued runs in the next full collection");
 }
 
+void TestAPI::allocateWithHeapAccessWithoutAPILock()
+{
+    // An embedder that holds heap access but not the API lock (WebCore allocating GC-managed DOM objects) runs the
+    // allocation slow path: LocalAllocator::allocateSlowCase, BlockDirectory::addBlock and the collections it
+    // starts. run-javascriptcore-tests also runs this with JSC_slowPathAllocsBetweenGCs=1, so that every slow-path
+    // allocation does a synchronous full collection from the lockless thread.
+    JSContextGroupRef group = JSContextGroupCreate();
+    JSGlobalContextRef context = JSGlobalContextCreateInGroup(group, nullptr);
+    JSC::JSGlobalObject* globalObject = toJS(context);
+    JSC::VM& vm = globalObject->vm();
+
+    check(!vm.currentThreadIsHoldingAPILock(), "the allocating thread does not hold the API lock");
+    // Like a WebCore thread, register for stack scanning (JSLock would). The atom string table is process-wide.
+    vm.heap.machineThreads().addCurrentThread();
+    vm.heap.acquireAccess();
+#if ASSERT_ENABLED
+    check(vm.heap.currentThreadMayAllocate(), "the heap-access holder may allocate without the API lock");
+#endif
+
+    // Cells referenced only from this stack must survive the collections: the conservative scan of the lockless
+    // conductor finds them.
+    // With slowPathAllocsBetweenGCs every few hundred allocations collect, so fewer iterations suffice.
+    unsigned numberOfIterations = JSC::Options::slowPathAllocsBetweenGCs() ? 2000 : 20000;
+    constexpr unsigned numberOfLiveStrings = 16;
+    JSC::JSString* liveStrings[numberOfLiveStrings] { };
+    unsigned liveStringIndices[numberOfLiveStrings] { };
+    bool liveStringsKeptTheirValues = true;
+    auto hasValue = [](JSC::JSString* string, unsigned index) {
+        return String { string->tryGetValue() } == makeString("string "_s, index);
+    };
+    for (unsigned i = 0; i < numberOfIterations; ++i) {
+        JSC::JSFinalObject* object = JSC::constructEmptyObject(globalObject);
+        RELEASE_ASSERT(object);
+        unsigned slot = i % numberOfLiveStrings;
+        if (JSC::JSString* previous = liveStrings[slot]) {
+            if (!hasValue(previous, liveStringIndices[slot]))
+                liveStringsKeptTheirValues = false;
+        }
+        liveStrings[slot] = JSC::jsNontrivialString(vm, makeString("string "_s, i));
+        liveStringIndices[slot] = i;
+        if (!(i % 1000))
+            vm.heap.collectNow(JSC::Sync, JSC::CollectionScope::Full);
+    }
+    vm.heap.collectNow(JSC::Sync, JSC::CollectionScope::Full);
+    for (unsigned slot = 0; slot < numberOfLiveStrings; ++slot) {
+        if (!hasValue(liveStrings[slot], liveStringIndices[slot]))
+            liveStringsKeptTheirValues = false;
+    }
+    check(liveStringsKeptTheirValues, "cells allocated without the API lock and referenced from the stack survive collections");
+
+    vm.heap.releaseAccess();
+    JSGlobalContextRelease(context);
+    JSContextGroupRelease(group);
+}
+
 void TestAPI::checkThrownException(JSValueRef* exception, const ASCIILiteral& expectedMessage, const char* description)
 {
     check(exception, description, " throws an exception");
@@ -1414,6 +1472,7 @@ int testCAPIViaCpp(const char* filter)
     RUN(proxyReturnedWithJSSubclassing());
     RUN(testJSObjectSetOnGlobalObjectSubclassDefinition());
     RUN(heapMembershipChanges());
+    RUN(allocateWithHeapAccessWithoutAPILock());
 
     static Atomic<int> failed { 0 };
 

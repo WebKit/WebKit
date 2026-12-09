@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script src="../../../resources/js-test.js"></script>
+<script>
+description("GC-allocated DOM objects: an exposed object with pending activity (an ActiveDOMObject) is a root, which keeps the cell and its expandos alive.");
+
+if (!window.internals)
+    testFailed("This test requires internals.");
+
+const count = 20;
+var active = [];
+var idle = [];
+(function() {
+    for (let i = 0; i < count; ++i) {
+        let target = internals.createGCTestEventTarget("active" + i);
+        target.expando = "kept by pending activity";
+        target.hasPendingActivityForTesting = true;
+        active.push(new WeakRef(target));
+        idle.push(new WeakRef(internals.createGCTestEventTarget("idle" + i)));
+    }
+})();
+
+function liveCount(weakRefs) {
+    return weakRefs.filter((weakRef) => weakRef.deref()).length;
+}
+
+function activeObjectsAreIntact() {
+    return active.every((weakRef, i) => weakRef.deref() && weakRef.deref().name == "active" + i && weakRef.deref().expando == "kept by pending activity");
+}
+
+jsTestIsAsync = true;
+setTimeout(() => {
+    gc();
+    gc();
+    shouldBeTrue("activeObjectsAreIntact()");
+    shouldBeTrue("liveCount(idle) < count");
+    for (let weakRef of active)
+        weakRef.deref().hasPendingActivityForTesting = false;
+    setTimeout(() => {
+        gc();
+        gc();
+        // Without pending activity nothing keeps them.
+        shouldBeTrue("liveCount(active) < count");
+        finishJSTest();
+    }, 0);
+}, 0);
+</script>
+</body>
+</html>

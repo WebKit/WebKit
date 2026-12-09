@@ -24,6 +24,7 @@
 
 #include "ContainerNodeInlines.h"
 #include "Document.h"
+#include "JSSVGStopElement.h"
 #include "LegacyRenderSVGResource.h"
 #include "RenderSVGGradientStop.h"
 #include "SVGElementTypeHelpers.h"
@@ -36,7 +37,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGStopElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(SVGStopElement);
 
 inline SVGStopElement::SVGStopElement(const QualifiedName& tagName, Document& document)
     : SVGElement(tagName, document, PropertyRegistry::singleton())
@@ -50,9 +51,9 @@ inline SVGStopElement::SVGStopElement(const QualifiedName& tagName, Document& do
     }
 }
 
-Ref<SVGStopElement> SVGStopElement::create(const QualifiedName& tagName, Document& document)
+SVGStopElement& SVGStopElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new SVGStopElement(tagName, document));
+    return *new SVGStopElement(tagName, document);
 }
 
 void SVGStopElement::attributeChanged(const QualifiedName& name, const AtomString& oldValue, const AtomString& newValue, AttributeModificationReason attributeModificationReason)

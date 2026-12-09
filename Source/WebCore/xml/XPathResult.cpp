@@ -29,53 +29,77 @@
 
 #include "Document.h"
 #include "ExceptionOr.h"
-#include "WebCoreOpaqueRootInlines.h"
+#include "JSXPathResult.h"
 #include "XPathEvaluator.h"
-#include <JavaScriptCore/SlotVisitorMacros.h>
-#include <wtf/Locker.h>
 
 namespace WebCore {
 
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(XPathResult);
+
 XPathResult::XPathResult(Document& document, const XPath::Value& value)
-    : m_value(value)
 {
-    WTF::switchOn(m_value,
-        [&](bool) {
+    didConstructGCRoot(this);
+    value.switchOn(
+        [&](bool boolean) {
             m_resultType = BOOLEAN_TYPE;
+            m_scalarValue = boolean;
         },
-        [&](double) {
+        [&](double number) {
             m_resultType = NUMBER_TYPE;
+            m_scalarValue = number;
         },
-        [&](const String&) {
+        [&](const String& string) {
             m_resultType = STRING_TYPE;
+            m_scalarValue = string;
         },
         [&](const XPath::NodeSet& nodeSet) {
             m_resultType = UNORDERED_NODE_ITERATOR_TYPE;
-            m_nodeSetPosition = 0;
-            {
-                Locker locker { m_nodeSetLock };
-                m_nodeSet = nodeSet;
-            }
-            lazyInitialize(m_document, Ref { document });
+            m_isNodeSet = true;
+            m_nodesAreSorted = nodeSet.isSorted();
+            m_subtreesAreDisjoint = nodeSet.subtreesAreDisjoint();
+            Vector<Ref<Node>> nodes;
+            nodes.reserveInitialCapacity(nodeSet.size());
+            for (auto& node : nodeSet)
+                nodes.append(node.copyRef());
+            m_nodes.set(*this, nodes);
+            m_document.set(*this, &document);
             m_domTreeVersion = document.domTreeVersion();
         }
     );
 }
 
-XPathResult::~XPathResult()
+XPath::NodeSet XPathResult::nodeSet() const
 {
-#if ASSERT_ENABLED
-    if (!m_value.isNodeSet())
-        return;
+    XPath::NodeSet nodeSet;
+    nodeSet.reserveCapacity(m_nodes.size());
+    for (size_t i = 0; i < m_nodes.size(); ++i)
+        nodeSet.append(m_nodes[i]);
+    nodeSet.markSorted(m_nodesAreSorted);
+    nodeSet.markSubtreesDisjoint(m_subtreesAreDisjoint);
+    return nodeSet;
+}
 
-    auto& valueNodeSet = m_value.toNodeSet();
-    ASSERT(valueNodeSet.size() == m_nodeSet.size());
-    HashSet<const Node*> set;
-    for (auto& node : m_nodeSet)
-        set.add(node.ptr());
-    for (auto& node : valueNodeSet)
-        ASSERT(set.contains(node.ptr()));
-#endif
+XPath::Value XPathResult::value() const
+{
+    if (m_isNodeSet)
+        return XPath::Value { nodeSet() };
+    return WTF::switchOn(m_scalarValue, [](const auto& scalar) {
+        return XPath::Value { scalar };
+    });
+}
+
+void XPathResult::sortNodes() const
+{
+    if (m_nodesAreSorted)
+        return;
+    auto nodeSet = this->nodeSet();
+    nodeSet.sort();
+    Vector<Ref<Node>> nodes;
+    nodes.reserveInitialCapacity(nodeSet.size());
+    for (auto& node : nodeSet)
+        nodes.append(node.copyRef());
+    m_nodes.set(*this, nodes);
+    m_nodesAreSorted = true;
 }
 
 ExceptionOr<void> XPathResult::convertTo(unsigned short type)
@@ -85,37 +109,32 @@ ExceptionOr<void> XPathResult::convertTo(unsigned short type)
         break;
     case NUMBER_TYPE:
         m_resultType = type;
-        m_value = m_value.toNumber();
+        m_scalarValue = value().toNumber();
+        m_isNodeSet = false;
         break;
     case STRING_TYPE:
         m_resultType = type;
-        m_value = m_value.toString();
+        m_scalarValue = value().toString();
+        m_isNodeSet = false;
         break;
     case BOOLEAN_TYPE:
         m_resultType = type;
-        m_value = m_value.toBoolean();
+        m_scalarValue = value().toBoolean();
+        m_isNodeSet = false;
         break;
     case UNORDERED_NODE_ITERATOR_TYPE:
     case UNORDERED_NODE_SNAPSHOT_TYPE:
     case ANY_UNORDERED_NODE_TYPE:
     case FIRST_ORDERED_NODE_TYPE: // This is correct - singleNodeValue() will take care of ordering.
-        if (!m_value.isNodeSet())
+        if (!m_isNodeSet)
             return Exception { ExceptionCode::TypeError };
         m_resultType = type;
         break;
     case ORDERED_NODE_ITERATOR_TYPE:
-        if (!m_value.isNodeSet())
-            return Exception { ExceptionCode::TypeError };
-        {
-            Locker locker { m_nodeSetLock };
-            m_nodeSet.sort();
-        }
-        m_resultType = type;
-        break;
     case ORDERED_NODE_SNAPSHOT_TYPE:
-        if (!m_value.isNodeSet())
+        if (!m_isNodeSet)
             return Exception { ExceptionCode::TypeError };
-        m_value.toNodeSet().sort();
+        sortNodes();
         m_resultType = type;
         break;
     }
@@ -131,21 +150,21 @@ ExceptionOr<double> XPathResult::numberValue() const
 {
     if (resultType() != NUMBER_TYPE)
         return Exception { ExceptionCode::TypeError };
-    return m_value.toNumber();
+    return value().toNumber();
 }
 
 ExceptionOr<String> XPathResult::stringValue() const
 {
     if (resultType() != STRING_TYPE)
         return Exception { ExceptionCode::TypeError };
-    return m_value.toString();
+    return value().toString();
 }
 
 ExceptionOr<bool> XPathResult::booleanValue() const
 {
     if (resultType() != BOOLEAN_TYPE)
         return Exception { ExceptionCode::TypeError };
-    return m_value.toBoolean();
+    return value().toBoolean();
 }
 
 ExceptionOr<Node*> XPathResult::singleNodeValue() const
@@ -153,11 +172,10 @@ ExceptionOr<Node*> XPathResult::singleNodeValue() const
     if (resultType() != ANY_UNORDERED_NODE_TYPE && resultType() != FIRST_ORDERED_NODE_TYPE)
         return Exception { ExceptionCode::TypeError };
 
-    auto& nodes = m_value.toNodeSet();
+    // Like XPath::NodeSet::firstNode(), sort on first use (and keep the order).
     if (resultType() == FIRST_ORDERED_NODE_TYPE)
-        return nodes.firstNode();
-    else
-        return nodes.anyNode();
+        sortNodes();
+    return m_nodes.isEmpty() ? nullptr : m_nodes.at(0);
 }
 
 bool XPathResult::invalidIteratorState() const
@@ -174,7 +192,7 @@ ExceptionOr<unsigned> XPathResult::snapshotLength() const
     if (resultType() != UNORDERED_NODE_SNAPSHOT_TYPE && resultType() != ORDERED_NODE_SNAPSHOT_TYPE)
         return Exception { ExceptionCode::TypeError };
 
-    return m_value.toNodeSet().size();
+    return m_nodes.size();
 }
 
 ExceptionOr<Node*> XPathResult::iterateNext()
@@ -185,11 +203,10 @@ ExceptionOr<Node*> XPathResult::iterateNext()
     if (invalidIteratorState())
         return Exception { ExceptionCode::InvalidStateError };
 
-    Locker locker { m_nodeSetLock };
-    if (m_nodeSetPosition >= m_nodeSet.size())
+    if (m_nodeSetPosition >= m_nodes.size())
         return nullptr;
 
-    return m_nodeSet[m_nodeSetPosition++];
+    return m_nodes.at(m_nodeSetPosition++);
 }
 
 ExceptionOr<Node*> XPathResult::snapshotItem(unsigned index)
@@ -197,21 +214,10 @@ ExceptionOr<Node*> XPathResult::snapshotItem(unsigned index)
     if (resultType() != UNORDERED_NODE_SNAPSHOT_TYPE && resultType() != ORDERED_NODE_SNAPSHOT_TYPE)
         return Exception { ExceptionCode::TypeError };
 
-    auto& nodes = m_value.toNodeSet();
-    if (index >= nodes.size())
+    if (index >= m_nodes.size())
         return nullptr;
 
-    return nodes[index];
+    return m_nodes.at(index);
 }
-
-template<typename Visitor>
-void XPathResult::visitAdditionalChildrenInGCThread(Visitor& visitor)
-{
-    Locker locker { m_nodeSetLock };
-    for (auto& node : m_nodeSet)
-        addWebCoreOpaqueRoot(visitor, node.get());
-}
-
-DEFINE_VISIT_ADDITIONAL_CHILDREN_IN_GC_THREAD(XPathResult);
 
 } // namespace WebCore

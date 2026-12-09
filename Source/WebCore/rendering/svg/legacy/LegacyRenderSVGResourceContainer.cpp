@@ -152,7 +152,7 @@ void LegacyRenderSVGResourceContainer::markAllClientLayersForInvalidation()
     if (m_clientLayers.computeIsEmpty())
         return;
 
-    Ref document = (*m_clientLayers.begin())->renderer().document();
+    GCKeepAliveRef document = (*m_clientLayers.begin())->renderer().document();
     if (!document->view() || document->renderTreeState() == Document::RenderTreeState::BeingDestroyed)
         return;
 
@@ -164,7 +164,7 @@ void LegacyRenderSVGResourceContainer::markAllClientLayersForInvalidation()
             clientLayer->renderer().repaint();
             continue;
         }
-        if (RefPtr enclosingElement = clientLayer->enclosingElement())
+        if (auto* enclosingElement = clientLayer->enclosingElement())
             enclosingElement->invalidateStyleAndLayerComposition();
         clientLayer->renderer().repaint();
     }
@@ -255,7 +255,7 @@ AffineTransform LegacyRenderSVGResourceContainer::transformOnNonScalingStroke(Re
     if (!object->isRenderOrLegacyRenderSVGShape())
         return resourceTransform;
 
-    RefPtr element = downcast<SVGGraphicsElement>(object->node());
+    GCKeepAlivePtr element = downcast<SVGGraphicsElement>(object->node());
     AffineTransform transform = element->getScreenCTM(StyleUpdateStrategy::Disallow);
     transform *= resourceTransform;
     return transform;

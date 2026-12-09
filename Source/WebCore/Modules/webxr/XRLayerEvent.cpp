@@ -28,11 +28,12 @@
 
 #if ENABLE(WEBXR_LAYERS)
 
+#include "JSXRLayerEvent.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(XRLayerEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(XRLayerEvent);
 
 Ref<XRLayerEvent> XRLayerEvent::create(const AtomString& type, Init&& initializer, IsTrusted isTrusted)
 {

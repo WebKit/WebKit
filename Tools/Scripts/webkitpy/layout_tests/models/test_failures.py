@@ -162,12 +162,25 @@ class FailureLeak(TestFailure):
 
 
 class FailureDocumentLeak(FailureLeak):
-    def __init__(self, leaked_document_urls=None):
+    def __init__(self, leaked_document_urls=None, allowed_gc_dom_pins=None, unexpected_gc_dom_pins=None):
         super(FailureDocumentLeak, self).__init__()
         self.leaked_document_urls = leaked_document_urls
+        # GC DOM objects still pinned when the leak was found, grouped by type (gc_dom_pins.PinnedType),
+        # split by LayoutTests/gc-dom-allowed-pins.txt.
+        self.allowed_gc_dom_pins = allowed_gc_dom_pins or []
+        self.unexpected_gc_dom_pins = unexpected_gc_dom_pins or []
+
+    def is_retained_by_unexpected_pin(self):
+        """A leak seen with a pin type that is not allowed cannot be expected away with [ Leak ]."""
+        return bool(self.unexpected_gc_dom_pins)
 
     def message(self):
-        return "test leaked document%s %s" % ("s" if len(self.leaked_document_urls) else "", ', '.join(self.leaked_document_urls))
+        message = "test leaked document%s %s" % ("s" if len(self.leaked_document_urls) else "", ', '.join(self.leaked_document_urls))
+        if self.unexpected_gc_dom_pins:
+            message += "; GC DOM pins not in gc-dom-allowed-pins.txt: %s" % ', '.join(str(p) for p in self.unexpected_gc_dom_pins)
+        if self.allowed_gc_dom_pins:
+            message += "; allowed GC DOM pins: %s" % ', '.join(str(p) for p in self.allowed_gc_dom_pins)
+        return message
 
 
 class FailureMissingResult(FailureText):

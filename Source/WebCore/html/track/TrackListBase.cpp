@@ -33,19 +33,29 @@
 #include "EventNames.h"
 #include "ScriptExecutionContext.h"
 #include "TrackEvent.h"
-#include "TrackOpaqueRoot.h"
-#include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
-
-WTF_MAKE_TZONE_ALLOCATED_IMPL(TrackListBase);
 
 TrackListBase::TrackListBase(ScriptExecutionContext* context)
     : ActiveDOMObject(context)
 {
+    // GCMemberTraits<EventTarget> finds the cell at (EventTarget*) - 16.
+    RELEASE_ASSERT(std::bit_cast<uintptr_t>(static_cast<EventTarget*>(this)) == std::bit_cast<uintptr_t>(this));
+    setEventTargetFlag(EventTargetFlag::IsGCAllocatedNonNode);
+    didConstructGCRoot(this);
 }
 
+// At sweep. The tracks hold this list weakly.
 TrackListBase::~TrackListBase() = default;
+
+template<typename Visitor>
+void TrackListBase::visitGCMembers(Visitor& visitor) const
+{
+    m_inbandTracks.visit(visitor, gcOwner());
+}
+
+template void TrackListBase::visitGCMembers(JSC::AbstractSlotVisitor&) const;
+template void TrackListBase::visitGCMembers(JSC::SlotVisitor&) const;
 
 ScriptExecutionContext* TrackListBase::scriptExecutionContext() const
 {
@@ -55,22 +65,8 @@ ScriptExecutionContext* TrackListBase::scriptExecutionContext() const
 void TrackListBase::didMoveToNewDocument(Document& newDocument)
 {
     ActiveDOMObject::didMoveToNewDocument(newDocument);
-    for (Ref track : m_inbandTracks)
+    for (Ref track : m_inbandTracks.toRefVector())
         track->didMoveToNewDocument(newDocument);
-}
-
-void TrackListBase::setOpaqueRoot(TrackOpaqueRoot& trackOpaqueRoot)
-{
-    m_trackOpaqueRoot = &trackOpaqueRoot;
-    for (Ref track : m_inbandTracks)
-        track->setOpaqueRoot(trackOpaqueRoot);
-}
-
-WebCoreOpaqueRoot TrackListBase::opaqueRoot() const
-{
-    SUPPRESS_UNCOUNTED_LOCAL if (RefPtr trackOpaqueRoot = m_trackOpaqueRoot)
-        return trackOpaqueRoot->opaqueRoot();
-    return WebCoreOpaqueRoot { const_cast<TrackListBase*>(this) };
 }
 
 unsigned TrackListBase::length() const
@@ -80,12 +76,11 @@ unsigned TrackListBase::length() const
 
 RefPtr<TrackBase> TrackListBase::find(TrackID trackID) const
 {
-    size_t index = m_inbandTracks.findIf([&](auto& value) {
-        return value->trackId() == trackID;
-    });
-    if (index == notFound)
-        return nullptr;
-    return m_inbandTracks[index].copyRef();
+    for (auto& track : m_inbandTracks) {
+        if (track.trackId() == trackID)
+            return &track;
+    }
+    return nullptr;
 }
 
 void TrackListBase::remove(TrackID trackID, bool scheduleEvent)
@@ -96,16 +91,16 @@ void TrackListBase::remove(TrackID trackID, bool scheduleEvent)
 
 void TrackListBase::remove(TrackBase& track, bool scheduleEvent)
 {
-    size_t index = m_inbandTracks.find(&track);
+    size_t index = m_inbandTracks.find(track);
     if (index == notFound)
         return;
 
     if (track.trackList() == this)
         track.clearTrackList();
 
-    Ref trackRef = m_inbandTracks[index];
+    Ref trackRef = track;
 
-    m_inbandTracks.removeAt(index);
+    m_inbandTracks.removeAt(gcOwner(), index);
 
     if (scheduleEvent)
         scheduleRemoveTrackEvent(WTF::move(trackRef));
@@ -113,7 +108,7 @@ void TrackListBase::remove(TrackBase& track, bool scheduleEvent)
 
 bool TrackListBase::contains(TrackBase& track) const
 {
-    return m_inbandTracks.contains(&track);
+    return m_inbandTracks.contains(track);
 }
 
 bool TrackListBase::contains(TrackID trackID) const
@@ -198,7 +193,7 @@ void TrackListBase::scheduleChangeEvent()
 bool TrackListBase::isAnyTrackEnabled() const
 {
     for (auto& track : m_inbandTracks) {
-        if (track->enabled())
+        if (track.enabled())
             return true;
     }
     return false;

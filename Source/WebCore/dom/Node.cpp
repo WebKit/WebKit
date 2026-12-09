@@ -46,6 +46,7 @@
 #include "EventHandler.h"
 #include "EventNames.h"
 #include "FrameInlines.h"
+#include "GCFinalization.h"
 #include "HTMLAreaElement.h"
 #include "HTMLBodyElement.h"
 #include "HTMLDialogElement.h"
@@ -92,6 +93,9 @@
 #include "TouchEvent.h"
 #include "TreeScopeInlines.h"
 #include "WebCoreOpaqueRoot.h"
+#include "WebCoreOpaqueRootInlines.h"
+#include <JavaScriptCore/AbstractSlotVisitorInlines.h>
+#include <JavaScriptCore/SlotVisitorInlines.h>
 #include "WheelEvent.h"
 #include "XMLNSNames.h"
 #include "XMLNames.h"
@@ -100,6 +104,7 @@
 #include <wtf/SHA1.h>
 #include <wtf/StdLibExtras.h>
 #include <wtf/TZoneMallocInlines.h>
+#include <wtf/WeakHashMap.h>
 #include <wtf/text/CString.h>
 #include <wtf/text/MakeString.h>
 #include <wtf/text/StringBuilder.h>
@@ -113,20 +118,15 @@ template class mpark::variant<WTF::Ref<WebCore::Node>, WTF::String>;
 
 namespace WebCore {
 
-WTF_MAKE_PREFERABLY_COMPACT_TZONE_ALLOCATED_IMPL(Node);
-
 using namespace HTMLNames;
 
-struct SameSizeAsNode : EventTarget, CanMakeCheckedPtr<SameSizeAsNode> {
-    WTF_MAKE_TZONE_ALLOCATED(SameSizeAsNode);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SameSizeAsNode);
-public:
-#if ASSERT_ENABLED || ENABLE(SECURITY_ASSERTIONS)
-    bool inRemovedLastRefFunction;
-    bool deletionHasBegun;
-#endif
-    uint32_t refCountAndParentBit;
-    uint32_t nodeFlags;
+// phase3-spec §3.1, slot freed: vptr 0, weak factory 8, GCObject 16 (pin count 16, flags 20), type bits 22,
+// style bits 24, state flags 28, links from 32, rare data 80.
+struct SameSizeAsNode : EventTarget {
+    uint32_t pinCount;
+    uint8_t gcFlags;
+    uint16_t typeBitFields;
+    uint16_t styleBitFields;
     uint32_t stateFlags;
     void* parentNode;
     void* treeScope;
@@ -137,9 +137,14 @@ public:
     uint8_t rareDataWithBitfields[8];
 };
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SameSizeAsNode);
-
+// Debug and ASan builds add state to EventTarget and WeakPtr (security-assertion members), so the exact layout holds in
+// release builds only.
+#if CPU(ADDRESS64) && !ASSERT_ENABLED && ASSERT_WITH_SECURITY_IMPLICATION_DISABLED
 static_assert(sizeof(Node) == sizeof(SameSizeAsNode), "Node should stay small");
+static_assert(sizeof(Node) == 88);
+static_assert(Node::parentNodeMemoryOffset() == 32);
+static_assert(Node::treeScopeMemoryOffset() == 40);
+#endif
 
 #if DUMP_NODE_STATISTICS
 static WeakHashSet<Node, WeakPtrImplWithEventTargetData>& liveNodeSet()
@@ -380,14 +385,32 @@ inline void NodeRareData::operator delete(NodeRareData* nodeRareData, std::destr
 Node::Node(Document& document, NodeType type, OptionSet<TypeFlag> flags)
     : EventTarget(ConstructNode)
     , m_typeBitFields(constructBitFieldsFromNodeTypeAndFlags(type, flags))
-    , m_treeScope((isDocumentNode() || isShadowRoot()) ? nullptr : &document)
-    , m_shadowIncludingRoot(this)
+    , m_treeScope(NodeLink<TreeScope>::InitializingNewCell, *this, (isDocumentNode() || isShadowRoot()) ? nullptr : &document)
+    , m_shadowIncludingRoot(*this, this)
 {
+    // The links above are stored into the already allocated cell, m_treeScope without a barrier (NodeLink's
+    // InitializingNewCell). What the barrier's slow path did for it during concurrent marking stays: a store-store fence
+    // (JSCell::finishCreation()'s), so that a marker that finds the node through the store that publishes it sees the
+    // zeroed body and these links, not what the cell held before (allocateGCObject() fences before zeroing the body).
+    g_nodeHeap->mutatorFence();
+    // First: the cell must be known before anything makes a WeakPtr to the node (phase3-spec §5.1). No pin: create()
+    // returns T& (INTERFACE-CHANGES P4-H2). GCObject::didConstructGCRoot() without the pin, inline: Node's GCObject offset
+    // is a constant here, so setRootOffset() is a byte store.
+    setRootOffset(this);
+    // A class with GCWeakPtrBases is on the weak list from construction (GCObject.h). Common case: this is the cell that
+    // this thread allocated last, whose type the allocation recorded (g_lastMainVMGCAllocationCell/Type, GCAllocation.h),
+    // so no subspace lookup. Nodes live in commonVM() and only the thread that allocates in it (the main thread; on iOS,
+    // the web lock holder) constructs them; that thread is the only writer of the record, so the identity test needs no
+    // thread test. A nested allocation between operator new and here replaces the record, and the lookup decides.
+    auto* cell = gcCellForNode(*this);
+    if (cell == g_lastMainVMGCAllocationCell) [[likely]] {
+        ASSERT(&GCTypeInfo::forCell(cell) == g_lastMainVMGCAllocationType);
+        if (g_lastMainVMGCAllocationType->weakListedAtConstruction) [[unlikely]]
+            appendToWeakListAtConstruction(cell);
+    } else
+        didConstructUnpinnedGCRootSlow(cell);
     ASSERT(nodeType() == type);
     ASSERT_WITH_SECURITY_IMPLICATION(isMainThread());
-
-    if (!isDocumentNode())
-        document.incrementReferencingNodeCount();
 
 #if !defined(NDEBUG) || DUMP_NODE_STATISTICS
     trackForDebugging();
@@ -399,91 +422,66 @@ Node::Node(ClangVTableWorkaroundTag, Document& document)
 {
 }
 
-NODELETE static HashMap<WeakPtr<Node, WeakPtrImplWithEventTargetData>, NodeIdentifier>& nodeIdentifiersMap()
+// A weak map: the entry of a dead node is skipped by its readers and removed by the map's own cleanup, so the
+// node's destructor need not touch it (phase3-spec §7.2, C7).
+NODELETE static WeakHashMap<Node, NodeIdentifier, WeakPtrImplWithEventTargetData>& nodeIdentifiersMap()
 {
-    static MainThreadNeverDestroyed<HashMap<WeakPtr<Node, WeakPtrImplWithEventTargetData>, NodeIdentifier>> map;
+    static MainThreadNeverDestroyed<WeakHashMap<Node, NodeIdentifier, WeakPtrImplWithEventTargetData>> map;
     return map;
 }
 
+// Runs at sweep (destroyGCObject), after the GC found the node dead and cleared its weak pointers. It frees
+// owned memory only (phase3-spec §7.1): the parent, siblings and tree scope may be dead and swept already,
+// so nothing here follows a link. A dead node's tree is dead too (every link that keeps a node reachable is
+// traced from it), so there is no detached child to tear down and no document reference to release.
 Node::~Node()
 {
     ASSERT_WITH_SECURITY_IMPLICATION(isMainThread());
-    ASSERT(deletionHasBegun());
-
-    InspectorInstrumentation::willDestroyDOMNode(*this);
-
-    if (hasStateFlag(StateFlag::HasNodeIdentifier)) [[unlikely]]
-        nodeIdentifiersMap().remove(*this);
-    else
-        ASSERT(!nodeIdentifiersMap().contains(*this));
-
 #if DUMP_NODE_STATISTICS
     liveNodeSet().remove(*this);
 #endif
-
-    ASSERT(!renderer());
-    ASSERT(!parentNode());
-    ASSERT(!m_previousSibling);
-    ASSERT(!m_next);
-
-    m_shadowIncludingRoot = nullptr;
-
-    {
-        SUPPRESS_UNCHECKED_LOCAL auto& document = this->document(); // Store document before clearing out m_treeScope.
-
-        // The call to decrementReferencingNodeCount() below may destroy the document so we need to clear our
-        // m_treeScope CheckedPtr beforehand.
-        m_treeScope = nullptr;
-
-        if (!isDocumentNode())
-            document.decrementReferencingNodeCount(); // This may destroy the document.
-    }
-
-#if ENABLE(TOUCH_EVENTS) && PLATFORM(IOS_FAMILY) && ASSERT_ENABLED
-    for (auto& document : Document::allDocuments()) {
-        ASSERT(!document->touchEventListenersContain(*this));
-        ASSERT(!document->touchEventHandlersContain(*this));
-        ASSERT(!document->touchEventTargetsContain(*this));
-    }
-#endif
-
-#if ASSERT_ENABLED || ENABLE(SECURITY_ASSERTIONS)
-    if (m_refCountAndParentBit != s_refCountIncrement)
-        WTF::RefCountDebuggerBase::printRefDuringDestructionLogAndCrash(this);
-#endif
-    RELEASE_ASSERT(m_refCountAndParentBit == s_refCountIncrement);
 }
 
-void Node::willBeDeletedFrom(Document& document)
+void EventTarget::nodeDidCreateWeakPtrImpl() const
 {
-    if (hasEventTargetData()) {
-        document.didRemoveWheelEventHandler(*this, EventHandlerRemoval::All);
-#if ENABLE(TOUCH_EVENTS)
-#if PLATFORM(IOS_FAMILY)
-        document.removeTouchEventListener(*this, EventHandlerRemoval::All);
-#endif
-        document.didRemoveTouchEventHandler(*this, EventHandlerRemoval::All);
-#endif
-    }
-
-#if ENABLE(TOUCH_EVENTS) && PLATFORM(IOS_FAMILY)
-    document.removeTouchEventHandler(*this, EventHandlerRemoval::All);
-#endif
-
-    if (CheckedPtr cache = document.existingAXObjectCache())
-        cache->remove(*this);
+    uncheckedDowncast<Node>(*this).GCObject::weakPtrFactoryDidCreateImpl();
 }
+
+template<typename Visitor>
+void Node::visitGCMembers(Visitor& visitor) const
+{
+    // Listeners are visited by the generated root visitChildren (INTERFACE-CHANGES P3G-1).
+    m_parentNode.visit(visitor);
+    m_next.visit(visitor);
+    m_treeScope.visit(visitor);
+
+    // Owned memory outside the cell (phase3-spec §14.1): the rare-data pointer and the type flags only.
+    if (hasRareData())
+        reportNodeRareDataVisited(visitor, isElementNode());
+}
+
+template void Node::visitGCMembers(JSC::SlotVisitor&) const;
+template void Node::visitGCMembers(JSC::AbstractSlotVisitor&) const;
 
 void Node::materializeRareData()
 {
+    // A GC thread can read the pointer and then the (zero-initialized) members behind it, so publish it
+    // after a store-store fence (phase3-spec §11).
+    std::unique_ptr<NodeRareData> rareData;
     if (is<Element>(*this))
-        m_rareDataWithBitfields.setPointer(makeUnique<ElementRareData>());
+        rareData = makeUnique<ElementRareData>();
     else
-        m_rareDataWithBitfields.setPointer(makeUnique<NodeRareData>());
+        rareData = makeUnique<NodeRareData>();
+    WTF::storeStoreFence();
+    m_rareDataWithBitfields.setPointer(WTF::move(rareData));
+    // Owned memory outside the cell (phase3-spec §14.1); visitGCMembers reports the same size.
+    reportExtraMemoryAllocatedForNode(*this, nodeRareDataExtraMemoryCost(is<Element>(*this)));
 }
 
 void Node::clearRareData()
 {
+    // Rare data lives as long as its node (a GC thread may be reading it); only ~Document frees it early.
+    ASSERT(isDocumentNode());
     ASSERT(hasRareData());
     ASSERT(!transientMutationObserverRegistry() || transientMutationObserverRegistry()->computeIsEmpty());
 
@@ -609,7 +607,7 @@ ExceptionOr<RefPtr<Node>> Node::convertNodesOrStringsIntoNode(FixedVector<NodeOr
     if (nodes.size() == 1)
         return RefPtr<Node> { WTF::move(nodes.first()) };
 
-    auto nodeToReturn = DocumentFragment::create(document);
+    Ref nodeToReturn = DocumentFragment::create(document);
     for (auto& node : nodes) {
         auto appendResult = nodeToReturn->appendChild(node);
         if (appendResult.hasException())
@@ -624,7 +622,7 @@ ExceptionOr<NodeVector> Node::convertNodesOrStringsIntoNodeVector(FixedVector<No
     if (nodeOrStringVector.isEmpty())
         return NodeVector { };
 
-    Ref document = this->document();
+    GCKeepAliveRef document = this->document();
     NodeVector nodeVector(ReserveCapacityTag { }, nodeOrStringVector.size());
     for (auto& variant : nodeOrStringVector) {
         if (std::holds_alternative<String>(variant)) {
@@ -635,8 +633,8 @@ ExceptionOr<NodeVector> Node::convertNodesOrStringsIntoNodeVector(FixedVector<No
         ASSERT(std::holds_alternative<Ref<Node>>(variant));
         RefPtr node = WTF::move(std::get<Ref<Node>>(variant));
         ASSERT(node);
-        if (RefPtr fragment = dynamicDowncast<DocumentFragment>(node.get()); fragment) [[unlikely]] {
-            for (RefPtr child = fragment->firstChild(); child; child = child->nextSibling())
+        if (auto* fragment = dynamicDowncast<DocumentFragment>(node.get()); fragment) [[unlikely]] {
+            for (auto* child = fragment->firstChild(); child; child = child->nextSibling())
                 nodeVector.append(*child);
         } else
             nodeVector.append(node.releaseNonNull());
@@ -651,7 +649,7 @@ ExceptionOr<NodeVector> Node::convertNodesOrStringsIntoNodeVector(FixedVector<No
     {
         HashSet<Ref<Node>> seen;
         for (size_t i = nodeVector.size(); i > 0; --i) {
-            if (!seen.add(nodeVector[i - 1]).isNewEntry)
+            if (!seen.add(nodeVector[i - 1].get()).isNewEntry)
                 nodeVector.removeAt(i - 1);
         }
     }
@@ -667,7 +665,7 @@ ExceptionOr<NodeVector> Node::convertNodesOrStringsIntoNodeVector(FixedVector<No
 
 ExceptionOr<void> Node::before(FixedVector<NodeOrString>&& nodeOrStringVector)
 {
-    RefPtr parent = parentNode();
+    GCKeepAlivePtr parent = parentNode();
     if (!parent)
         return { };
 
@@ -679,15 +677,15 @@ ExceptionOr<void> Node::before(FixedVector<NodeOrString>&& nodeOrStringVector)
         return result.releaseException();
 
     auto newChildren = result.releaseReturnValue();
-    RefPtr viableNextSibling = viablePreviousSibling ? viablePreviousSibling->nextSibling() : parent->firstChild();
-    if (auto checkResult = parent->ensurePreInsertionValidityForPhantomDocumentFragment(newChildren, viableNextSibling.get()); checkResult.hasException())
+    auto* viableNextSibling = viablePreviousSibling ? viablePreviousSibling->nextSibling() : parent->firstChild();
+    if (auto checkResult = parent->ensurePreInsertionValidityForPhantomDocumentFragment(newChildren, viableNextSibling); checkResult.hasException())
         return checkResult;
-    return parent->insertChildrenBeforeWithoutPreInsertionValidityCheck(WTF::move(newChildren), viableNextSibling.get());
+    return parent->insertChildrenBeforeWithoutPreInsertionValidityCheck(WTF::move(newChildren), viableNextSibling);
 }
 
 ExceptionOr<void> Node::after(FixedVector<NodeOrString>&& nodeOrStringVector)
 {
-    RefPtr parent = parentNode();
+    GCKeepAlivePtr parent = parentNode();
     if (!parent)
         return { };
 
@@ -707,7 +705,7 @@ ExceptionOr<void> Node::after(FixedVector<NodeOrString>&& nodeOrStringVector)
 
 ExceptionOr<void> Node::replaceWith(FixedVector<NodeOrString>&& nodeOrStringVector)
 {
-    RefPtr parent = parentNode();
+    GCKeepAlivePtr parent = parentNode();
     if (!parent)
         return { };
 
@@ -731,7 +729,7 @@ ExceptionOr<void> Node::replaceWith(FixedVector<NodeOrString>&& nodeOrStringVect
 
 ExceptionOr<void> Node::remove()
 {
-    RefPtr parent = parentNode();
+    auto* parent = parentNode();
     if (!parent)
         return { };
     return parent->removeChild(*this);
@@ -742,12 +740,12 @@ ExceptionOr<void> Node::normalize()
     // Go through the subtree beneath us, normalizing all nodes. This means that
     // any two adjacent text nodes are merged and any empty text nodes are removed.
 
-    Ref document = this->document();
+    auto& document = this->document();
     RefPtr node = this;
     while (RefPtr firstChild = node->firstChild())
         node = WTF::move(firstChild);
     while (node) {
-        if (RefPtr element = dynamicDowncast<Element>(*node))
+        if (auto* element = dynamicDowncast<Element>(*node))
             element->normalizeAttributes();
 
         if (node == this)
@@ -758,7 +756,7 @@ ExceptionOr<void> Node::normalize()
             continue;
         }
 
-        Ref text = uncheckedDowncast<Text>(*node);
+        GCKeepAliveRef text = uncheckedDowncast<Text>(*node);
 
         // Remove empty text nodes.
         if (!text->length()) {
@@ -789,7 +787,7 @@ ExceptionOr<void> Node::normalize()
             }
 
             // Update start/end for any affected Ranges before appendData since modifying contents might trigger mutation events that modify ordering.
-            document->textNodesMerged(nextText, offset);
+            document.textNodesMerged(nextText, offset);
 
             // FIXME: DOM spec requires contents to be replaced all at once (see https://dom.spec.whatwg.org/#dom-node-normalize).
             // Appending once per sibling may trigger mutation events too many times.
@@ -807,7 +805,7 @@ Ref<Node> Node::cloneNode(CloneSubtree subtree) const
 {
     ASSERT(!isShadowRoot());
     RefPtr registry = CustomElementRegistry::registryForNodeOrTreeScope(*this, treeScope());
-    return cloneNodeInternal(protect(document()), subtree == CloneSubtree::Yes ? CloningOperation::Everything : CloningOperation::SelfWithShadowTree, registry.get());
+    return cloneNodeInternal(document(), subtree == CloneSubtree::Yes ? CloningOperation::Everything : CloningOperation::SelfWithShadowTree, registry.get());
 }
 
 Ref<Node> Node::cloneNodeWithSubtree(ShouldCloneChild shouldCloneChild) const
@@ -815,16 +813,16 @@ Ref<Node> Node::cloneNodeWithSubtree(ShouldCloneChild shouldCloneChild) const
     ASSERT(!isShadowRoot());
     ASSERT(!isDocumentNode());
     ASSERT(shouldCloneChild);
-    Ref document = this->document();
+    auto& document = this->document();
     RefPtr registry = CustomElementRegistry::registryForNodeOrTreeScope(*this, treeScope());
     Ref clone = cloneNodeInternal(document, CloningOperation::SelfWithTemplateContent, registry.get());
-    if (RefPtr element = dynamicDowncast<Element>(*this)) {
-        Ref clonedElement = downcast<Element>(clone);
+    if (auto* element = dynamicDowncast<Element>(*this)) {
+        auto& clonedElement = downcast<Element>(clone.get());
         ScriptDisallowedScope::EventAllowedScope eventAllowedScope { clonedElement };
         element->cloneShadowTreeIfPossible(clonedElement, shouldCloneChild);
         element->cloneChildNodes(document, registry.get(), clonedElement, shouldCloneChild);
-    } else if (RefPtr container = dynamicDowncast<ContainerNode>(*this))
-        container->cloneChildNodes(document, registry.get(), downcast<ContainerNode>(clone), shouldCloneChild);
+    } else if (auto* container = dynamicDowncast<ContainerNode>(*this))
+        container->cloneChildNodes(document, registry.get(), downcast<ContainerNode>(clone.get()), shouldCloneChild);
     return clone;
 }
 
@@ -895,10 +893,10 @@ NODELETE static Node::Editability computeEditabilityFromComputedStyle(const Styl
 
 Node::Editability Node::computeEditabilityWithStyle(const Style::ComputedStyle* incomingStyle, UserSelectAllTreatment treatment, ShouldUpdateStyle shouldUpdateStyle) const
 {
-    if (!protect(document())->canEverRender() || isPseudoElement())
+    if (!keepAlive(document())->canEverRender() || isPseudoElement())
         return Editability::ReadOnly;
 
-    Ref document = this->document();
+    GCKeepAliveRef document = this->document();
     auto pageIsEditable = document->page() && document->page()->isEditable() ? PageIsEditable::Yes : PageIsEditable::No;
 
     if (isInShadowTree())
@@ -989,15 +987,15 @@ void Node::updateAncestorsForStyleRecalc()
 {
     markAncestorsForInvalidatedStyle();
 
-    RefPtr documentElement = document().documentElement();
+    GCKeepAlivePtr documentElement = document().documentElement();
     if (!documentElement)
         return;
     if (!documentElement->childNeedsStyleRecalc() && !documentElement->needsStyleRecalc())
         return;
 
-    Ref document = this->document();
-    document->setChildNeedsStyleRecalc();
-    document->scheduleStyleRecalc();
+    auto& document = this->document();
+    document.setChildNeedsStyleRecalc();
+    document.scheduleStyleRecalc();
 }
 
 void Node::markAncestorsForInvalidatedStyle()
@@ -1084,10 +1082,19 @@ inline bool Document::shouldInvalidateNodeListAndCollectionCachesForAttribute(co
 template <typename InvalidationFunction>
 void Document::invalidateNodeListAndCollectionCaches(InvalidationFunction invalidate)
 {
-    for (RefPtr list : copyToVectorSpecialization<Vector<LiveNodeList*, 8>>(m_listsInvalidatedAtDocument))
+    // Invalidating one list can unregister others, so iterate over copies. Iteration skips the
+    // entries the GC cleared, so every copied list is alive, and invalidation runs no JS and
+    // allocates no GC cells, so none of them can be swept during the loops.
+    Vector<LiveNodeList*, 8> lists;
+    for (auto& list : m_listsInvalidatedAtDocument)
+        lists.append(&list);
+    for (RefPtr list : lists)
         invalidate(*list);
 
-    for (RefPtr collection : copyToVectorSpecialization<Vector<HTMLCollection*, 8>>(m_collectionsInvalidatedAtDocument.values()))
+    Vector<HTMLCollection*, 8> collections;
+    for (auto entry : m_collectionsInvalidatedAtDocument)
+        collections.append(&entry.key);
+    for (RefPtr collection : collections)
         invalidate(*collection);
 }
 
@@ -1107,7 +1114,7 @@ void Node::invalidateNodeListAndCollectionCachesInAncestors()
         list.invalidateCache();
     });
 
-    for (CheckedPtr node = this; node; node = node->parentNode()) {
+    for (GCKeepAlivePtr<Node> node = this; node; node = node->parentNode()) {
         if (!node->hasRareData())
             continue;
 
@@ -1134,7 +1141,7 @@ void Node::invalidateNodeListCollectionAndInnerHTMLPrefixCachesInAncestorsForAtt
         });
     }
 
-    for (CheckedPtr node = this; node; node = node->parentNode()) {
+    for (GCKeepAlivePtr<Node> node = this; node; node = node->parentNode()) {
         if (shouldSetMutationBit && !node->hasDidMutateSubtreeAfterSetInnerHTML()) {
             node->setDidMutateSubtreeAfterSetInnerHTML();
             if (node == cachedContainer.get())
@@ -1165,6 +1172,11 @@ void Node::setDidMutateSubtreeAfterSetInnerHTMLOnAncestors()
 NodeListsNodeData* Node::nodeLists()
 {
     return hasRareData() ? rareData()->nodeLists() : nullptr;
+}
+
+NodeListsNodeData& Node::ensureNodeLists()
+{
+    return ensureRareData().ensureNodeLists();
 }
 
 void Node::clearNodeLists()
@@ -1276,7 +1288,7 @@ const Style::ComputedStyle* Node::computedStyle()
 
 const Style::ComputedStyle* Node::computedStyle(const std::optional<Style::PseudoElementIdentifier>& pseudoElementIdentifier)
 {
-    RefPtr composedParent = parentElementInComposedTree();
+    auto* composedParent = parentElementInComposedTree();
     return composedParent ? composedParent->computedStyle(pseudoElementIdentifier) : nullptr;
 }
 
@@ -1295,7 +1307,7 @@ bool Node::canStartSelection() const
         if (style.userDrag() == UserDrag::Element && style.usedUserSelect() == UserSelect::None)
             return false;
     }
-    return !parentOrShadowHostNode() || protect(parentOrShadowHostNode())->canStartSelection();
+    return !parentOrShadowHostNode() || parentOrShadowHostNode()->canStartSelection();
 }
 
 Element* Node::shadowHost() const
@@ -1376,9 +1388,9 @@ HTMLSlotElement* Node::manuallyAssignedSlot() const
 
 void Node::setManuallyAssignedSlot(HTMLSlotElement* slotElement)
 {
-    if (RefPtr element = dynamicDowncast<Element>(*this))
+    if (auto* element = dynamicDowncast<Element>(*this))
         RenderTreeUpdater::tearDownRenderers(*element);
-    else if (RefPtr text = dynamicDowncast<Text>(*this))
+    else if (auto* text = dynamicDowncast<Text>(*this))
         RenderTreeUpdater::tearDownRenderer(*text);
 
     ensureRareData().setManuallyAssignedSlot(slotElement);
@@ -1512,12 +1524,12 @@ static Node* realRootFromShadowIncludingRoot(Node* shadowIncludingRoot)
 ALWAYS_INLINE void Node::updateShadowIncludingRoot()
 {
     if (auto* parent = parentNode(); parent && !parent->isDocumentFragmentForInnerOuterHTML())
-        m_shadowIncludingRoot = parent->m_shadowIncludingRoot;
+        m_shadowIncludingRoot.set(*this, parent->m_shadowIncludingRoot.get());
     else if (auto* shadowRoot = dynamicDowncast<ShadowRoot>(this)) [[unlikely]] {
         auto* host = shadowRoot->host();
-        m_shadowIncludingRoot = host ? host->m_shadowIncludingRoot : shadowRoot;
+        m_shadowIncludingRoot.set(*this, host ? host->m_shadowIncludingRoot.get() : shadowRoot);
     } else
-        m_shadowIncludingRoot = this;
+        m_shadowIncludingRoot.set(*this, this);
     ASSERT(traverseToShadowIncludingRoot(this) == realRootFromShadowIncludingRoot(m_shadowIncludingRoot));
 }
 
@@ -1570,7 +1582,7 @@ void Node::updateShadowIncludingRootForSubtree()
 
 bool Node::isRootEditableElement() const
 {
-    return hasEditableStyle() && isElementNode() && (!parentNode() || !protect(parentNode())->hasEditableStyle()
+    return hasEditableStyle() && isElementNode() && (!parentNode() || !keepAlive(parentNode())->hasEditableStyle()
         || !parentNode()->isElementNode() || document().body() == this);
 }
 
@@ -1703,18 +1715,18 @@ static const AtomString& locateDefaultNamespace(const Node& node, const AtomStri
         return parent ? locateDefaultNamespace(*parent, prefix) : nullAtom();
     }
     case NodeType::Document:
-        if (RefPtr documentElement = uncheckedDowncast<Document>(node).documentElement())
+        if (auto* documentElement = uncheckedDowncast<Document>(node).documentElement())
             return locateDefaultNamespace(*documentElement, prefix);
         return nullAtom();
     case NodeType::DocumentType:
     case NodeType::DocumentFragment:
         return nullAtom();
     case NodeType::Attribute:
-        if (RefPtr ownerElement = uncheckedDowncast<Attr>(node).ownerElement())
+        if (auto* ownerElement = uncheckedDowncast<Attr>(node).ownerElement())
             return locateDefaultNamespace(*ownerElement, prefix);
         return nullAtom();
     default:
-        if (RefPtr parent = node.parentElement())
+        if (auto* parent = node.parentElement())
             return locateDefaultNamespace(*parent, prefix);
         return nullAtom();
     }
@@ -1760,18 +1772,18 @@ const AtomString& Node::lookupPrefix(const AtomString& namespaceURI) const
     case NodeType::Element:
         return locateNamespacePrefix(uncheckedDowncast<Element>(*this), namespaceURI);
     case NodeType::Document:
-        if (RefPtr documentElement = uncheckedDowncast<Document>(*this).documentElement())
+        if (auto* documentElement = uncheckedDowncast<Document>(*this).documentElement())
             return locateNamespacePrefix(*documentElement, namespaceURI);
         return nullAtom();
     case NodeType::DocumentFragment:
     case NodeType::DocumentType:
         return nullAtom();
     case NodeType::Attribute:
-        if (RefPtr ownerElement = uncheckedDowncast<Attr>(*this).ownerElement())
+        if (auto* ownerElement = uncheckedDowncast<Attr>(*this).ownerElement())
             return locateNamespacePrefix(*ownerElement, namespaceURI);
         return nullAtom();
     default:
-        if (RefPtr parent = parentElement())
+        if (auto* parent = parentElement())
             return locateNamespacePrefix(*parent, namespaceURI);
         return nullAtom();
     }
@@ -1806,10 +1818,10 @@ static void appendTextContent(const Node* node, bool convertBRsToNewlines, bool&
         [[fallthrough]];
     case NodeType::DocumentFragment:
         isNullString = false;
-        for (RefPtr child = node->firstChild(); child; child = child->nextSibling()) {
+        for (auto* child = node->firstChild(); child; child = child->nextSibling()) {
             if (child->nodeType() == NodeType::Comment || child->nodeType() == NodeType::ProcessingInstruction)
                 continue;
-            appendTextContent(child.get(), convertBRsToNewlines, isNullString, content);
+            appendTextContent(child, convertBRsToNewlines, isNullString, content);
         }
         break;
 
@@ -1889,14 +1901,14 @@ unsigned short Node::compareDocumentPosition(Node& otherNode)
     auto* attr1 = dynamicDowncast<Attr>(*this);
     auto* attr2 = dynamicDowncast<Attr>(otherNode);
 
-    RefPtr start1 = attr1 ? attr1->ownerElement() : this;
-    RefPtr start2 = attr2 ? attr2->ownerElement() : &otherNode;
+    GCKeepAlivePtr start1 = attr1 ? attr1->ownerElement() : this;
+    GCKeepAlivePtr start2 = attr2 ? attr2->ownerElement() : &otherNode;
 
     if (!start1 || !start2)
         return compareDetachedElementsPosition(*this, otherNode);
 
     if (attr1 && attr2 && start1 == start2) {
-        Ref element = downcast<Element>(*start1);
+        GCKeepAliveRef element = downcast<Element>(*start1);
         element->synchronizeAllAttributes();
         for (auto& attribute : element->attributes()) {
             if (attr1->qualifiedName() == attribute.name())
@@ -1941,7 +1953,7 @@ FloatPoint Node::convertToPage(const FloatPoint& p) const
         return renderer->localToAbsolute(p, MapCoordinatesMode::UseTransforms);
 
     // Otherwise go up the tree looking for a renderer
-    if (RefPtr parent = parentElement())
+    if (auto* parent = parentElement())
         return parent->convertToPage(p);
 
     // No parent - no conversion needed
@@ -1955,7 +1967,7 @@ FloatPoint Node::convertFromPage(const FloatPoint& p) const
         return renderer->absoluteToLocal(p, MapCoordinatesMode::UseTransforms);
 
     // Otherwise go up the tree looking for a renderer
-    if (RefPtr parent = parentElement())
+    if (auto* parent = parentElement())
         return parent->convertFromPage(p);
 
     // No parent - no conversion needed
@@ -2133,23 +2145,33 @@ void Node::showTreeForThisAcrossFrame() const
 
 void NodeListsNodeData::invalidateCaches()
 {
-    for (auto& atomName : m_atomNameCaches)
-        protect(atomName.value)->invalidateCache();
+    for (auto& atomName : m_atomNameCaches) {
+        if (RefPtr list = atomName.value.get())
+            list->invalidateCache();
+    }
 
-    for (auto& collection : m_cachedCollections)
-        protect(collection.value)->invalidateCache();
+    for (auto& collection : m_cachedCollections) {
+        if (RefPtr protectedCollection = collection.value.get())
+            protectedCollection->invalidateCache();
+    }
 
-    for (auto& tagCollection : m_tagCollectionNSCache)
-        protect(tagCollection.value)->invalidateCache();
+    for (auto& tagCollection : m_tagCollectionNSCache) {
+        if (RefPtr collection = tagCollection.value.get())
+            collection->invalidateCache();
+    }
 }
 
 void NodeListsNodeData::invalidateCachesForAttribute(const QualifiedName& attrName)
 {
-    for (auto& atomName : m_atomNameCaches)
-        protect(atomName.value)->invalidateCacheForAttribute(attrName);
+    for (auto& atomName : m_atomNameCaches) {
+        if (RefPtr list = atomName.value.get())
+            list->invalidateCacheForAttribute(attrName);
+    }
 
-    for (auto& collection : m_cachedCollections)
-        protect(collection.value)->invalidateCacheForAttribute(attrName);
+    for (auto& collection : m_cachedCollections) {
+        if (RefPtr protectedCollection = collection.value.get())
+            protectedCollection->invalidateCacheForAttribute(attrName);
+    }
 }
 
 void Node::getSubresourceURLs(OrderedHashSet<URL>& urls) const
@@ -2183,11 +2205,14 @@ enum EventTargetInterfaceType Node::eventTargetInterface() const
 template <typename MoveNodeFunction, typename MoveShadowRootFunction>
 static unsigned traverseSubtreeToUpdateTreeScope(Node& root, NOESCAPE const MoveNodeFunction& moveNode, NOESCAPE const MoveShadowRootFunction& moveShadowRoot)
 {
+    // Raw pointers, not pins (GC DOM): the nodes are in root's subtree, which the caller keeps alive and whose child links
+    // the GC traces. The current node is a local that is live across moveNode() and moveShadowRoot(), so the conservative
+    // scan finds it if they allocate.
     unsigned count = 0;
-    for (CheckedPtr node = &root; node; node = NodeTraversal::next(*node, &root)) {
+    for (auto* node = &root; node; node = NodeTraversal::next(*node, &root)) {
         count += moveNode(*node);
 
-        RefPtr element = dynamicDowncast<Element>(*node);
+        auto* element = dynamicDowncast<Element>(*node);
         if (!element)
             continue;
 
@@ -2196,7 +2221,7 @@ static unsigned traverseSubtreeToUpdateTreeScope(Node& root, NOESCAPE const Move
                 count += moveNode(attr);
         }
 
-        if (RefPtr shadow = element->shadowRoot())
+        if (auto* shadow = element->shadowRoot())
             count += moveShadowRoot(*shadow);
     }
     return count;
@@ -2276,11 +2301,10 @@ void Node::moveTreeToNewScope(Node& root, TreeScope& oldScope, TreeScope& newSco
     Ref newDocument = newScope.documentScope();
     bool newScopeIsUAShadowTree = newScope.rootNode().hasBeenInUserAgentShadowTree();
     if (&oldDocument.get() != &newDocument.get()) {
-        oldDocument->incrementReferencingNodeCount();
         RefPtr oldScopeScopedRegistry = scopedCustomElementRegistry(oldScope);
         bool isFastCase = isDocumentEligibleForFastAdoption(oldDocument) && !newScopeIsUAShadowTree;
         if (isFastCase) {
-            unsigned nodeCount = traverseSubtreeToUpdateTreeScope(root, [&](Node& node) -> unsigned {
+            traverseSubtreeToUpdateTreeScope(root, [&](Node& node) -> unsigned {
                 ASSERT(!node.isTreeScope());
                 RELEASE_ASSERT_WITH_SECURITY_IMPLICATION(&node.treeScope() == &oldScope);
                 node.setTreeScope(newScope);
@@ -2291,8 +2315,6 @@ void Node::moveTreeToNewScope(Node& root, TreeScope& oldScope, TreeScope& newSco
                 shadowRoot.moveShadowRootToNewParentScope(newScope, newDocument);
                 return moveShadowTreeToNewDocumentFastCase(shadowRoot, oldDocument, newDocument);
             });
-            newDocument->incrementReferencingNodeCount(nodeCount);
-            oldDocument->decrementReferencingNodeCount(nodeCount);
         } else {
             traverseSubtreeToUpdateTreeScope(root, [&](Node& node) -> unsigned {
                 ASSERT(!node.isTreeScope());
@@ -2310,7 +2332,6 @@ void Node::moveTreeToNewScope(Node& root, TreeScope& oldScope, TreeScope& newSco
             });
         }
         RELEASE_ASSERT_WITH_SECURITY_IMPLICATION(&oldScope.documentScope() == oldDocument.ptr() && &newScope.documentScope() == newDocument.ptr());
-        oldDocument->decrementReferencingNodeCount();
     } else {
         traverseSubtreeToUpdateTreeScope(root, [&](Node& node) -> unsigned {
             ASSERT(!node.isTreeScope());
@@ -2351,7 +2372,7 @@ static bool shouldClearNullCustomElementRegistryOnAdoption(const Node& node, Doc
         return true;
     if (downcast<Element>(node).keepsCustomElementRegistryNull())
         return false;
-    RefPtr parent = node.parentNode();
+    GCKeepAlivePtr parent = node.parentNode();
     if (!parent || (parent->isDocumentFragment() && !parent->isShadowRoot()))
         return true;
     RefPtr registry = CustomElementRegistry::registryForNodeOrTreeScope(*parent, protect(parent->isInShadowTree() ? parent->treeScope() : newDocument));
@@ -2425,9 +2446,6 @@ void Node::moveNodeToNewDocumentSlowCase(Document& oldDocument, Document& newDoc
         oldDocument.removeQuerySelectorResults(*this);
 
     ensureWrapperForAdoptedNodeWithForeignGlobalObjectIfNeeded(*this, oldDocument, newDocument);
-
-    newDocument.incrementReferencingNodeCount();
-    oldDocument.decrementReferencingNodeCount();
 
     adoptCustomElementRegistry(*this, scopedRegistryOfOldTreeScope, newDocument);
 
@@ -2723,7 +2741,7 @@ HashMap<Ref<MutationObserver>, MutationRecordDeliveryOptions> Node::registeredMu
         }
     };
 
-    for (RefPtr node = this; node; node = node->parentNode()) {
+    for (GCKeepAlivePtr node = this; node; node = node->parentNode()) {
         if (auto* registry = node->mutationObserverRegistry()) {
             for (Ref registration : *registry)
                 collectMatchingObserversForMutation(registration);
@@ -2789,7 +2807,7 @@ void Node::notifyMutationObserversNodeWillDetach()
     if (!document().hasMutationObservers())
         return;
 
-    for (CheckedPtr node = parentNode(); node; node = node->parentNode()) {
+    for (GCKeepAlivePtr node = parentNode(); node; node = node->parentNode()) {
         if (auto* registry = node->mutationObserverRegistry()) {
             for (Ref registration : *registry)
                 registration->observedSubtreeNodeWillDetach(*this);
@@ -3032,36 +3050,6 @@ bool Node::willRespondToMouseClickEventsWithEditability(Editability editability)
     });
 }
 
-// It's important not to inline removedLastRef, because we don't want to inline the code to
-// delete a Node at each deref call site.
-void Node::removedLastRef()
-{
-    RELEASE_ASSERT(m_refCountAndParentBit == s_refCountIncrement);
-
-    // An explicit check for Document here is better than a virtual function since it is
-    // faster for non-Document nodes, and because the call to removedLastRef that is inlined
-    // at all deref call sites is smaller if it's a non-virtual function.
-    if (auto* document = dynamicDowncast<Document>(*this)) {
-        document->removedLastRef();
-        return;
-    }
-
-    // This runs before Node destruction because detachAllProperties() accesses
-    // properties that are members of our derived SVG class.
-
-    // Properties may outlive an SVGElement, but no commit will be carried out
-    // unless a property has attached to a new owner.
-
-    // FIXME: Detach properties in subclass destructors so we can remove this workaround.
-    if (auto* svgElement = dynamicDowncast<SVGElement>(*this))
-        svgElement->detachAllProperties();
-
-#if ASSERT_ENABLED || ENABLE(SECURITY_ASSERTIONS)
-    m_deletionHasBegun = true;
-#endif
-    delete this;
-}
-
 void Node::incrementConnectedSubframeCount(unsigned amount)
 {
     static_assert(RareDataBitFields { Page::maxNumberOfFrames, 0, 0, 0 }.connectedSubframeCount == Page::maxNumberOfFrames, "connectedSubframeCount must fit Page::maxNumberOfFrames");
@@ -3290,17 +3278,16 @@ TextStream& operator<<(TextStream& ts, const Node& node)
 
 NodeIdentifier Node::nodeIdentifier() const
 {
-    return nodeIdentifiersMap().ensure(const_cast<Node&>(*this), [&] {
-        setStateFlag(StateFlag::HasNodeIdentifier);
+    return nodeIdentifiersMap().ensure(const_cast<Node&>(*this), [] {
         return NodeIdentifier::generate();
     }).iterator->value;
 }
 
 Node* Node::fromIdentifier(NodeIdentifier identifier)
 {
-    for (auto& [node, nodeIdentifier] : nodeIdentifiersMap()) {
+    for (auto [node, nodeIdentifier] : nodeIdentifiersMap()) {
         if (nodeIdentifier == identifier)
-            return node.get();
+            return &node;
     }
     return nullptr;
 }

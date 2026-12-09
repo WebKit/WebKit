@@ -122,28 +122,28 @@ RefPtr<AccessibilityObject> AccessibilitySlider::elementAccessibilityHitTest(con
 
 float AccessibilitySlider::valueForRange() const
 {
-    if (RefPtr input = inputElement())
+    if (auto* input = inputElement())
         return input->value()->toFloat();
     return 0;
 }
 
 float AccessibilitySlider::maxValueForRange() const
 {
-    if (RefPtr input = inputElement())
+    if (auto* input = inputElement())
         return static_cast<float>(input->maximum());
     return 0;
 }
 
 float AccessibilitySlider::minValueForRange() const
 {
-    if (RefPtr input = inputElement())
+    if (auto* input = inputElement())
         return static_cast<float>(input->minimum());
     return 0;
 }
 
 bool AccessibilitySlider::setValue(const String& value)
 {
-    RefPtr input = inputElement();
+    auto* input = inputElement();
     if (!input)
         return false;
 
@@ -176,7 +176,7 @@ LayoutRect AccessibilitySliderThumb::elementRect() const
     CheckedPtr sliderRenderer = dynamicDowncast<RenderSlider>(protect(m_parent)->renderer());
     if (!sliderRenderer)
         return LayoutRect();
-    if (CheckedPtr thumbRenderer = protect(sliderRenderer->element())->sliderThumbElement()->renderer())
+    if (CheckedPtr thumbRenderer = keepAlive(sliderRenderer->element())->sliderThumbElement()->renderer())
         return thumbRenderer->absoluteBoundingBoxRect();
     return LayoutRect();
 }

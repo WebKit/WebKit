@@ -50,7 +50,7 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(NavigatorGamepad);
 NavigatorGamepad::NavigatorGamepad(Navigator& navigator)
     : m_navigator(navigator)
 {
-    RefPtr document = navigator.document();
+    GCKeepAlivePtr document = navigator.document();
     if (document && document->settingsValues().gamepadsEnabled)
         GamepadManager::singleton().registerNavigator(navigator);
 }
@@ -82,7 +82,7 @@ Ref<Gamepad> NavigatorGamepad::gamepadFromPlatformGamepad(PlatformGamepad& platf
 
 ExceptionOr<const Vector<RefPtr<Gamepad>>&> NavigatorGamepad::getGamepads(Navigator& navigator)
 {
-    RefPtr document = navigator.document() ? navigator.document() : nullptr;
+    GCKeepAlivePtr document = navigator.document() ? navigator.document() : nullptr;
     if (!document || !document->isFullyActive()) {
         static NeverDestroyed<Vector<RefPtr<Gamepad>>> emptyGamepads;
         return { emptyGamepads.get() };

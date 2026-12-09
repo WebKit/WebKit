@@ -35,7 +35,7 @@ class History;
 class SerializedScriptValue;
 
 class PopStateEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(PopStateEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(PopStateEvent);
 public:
     virtual ~PopStateEvent();
     static Ref<PopStateEvent> create(RefPtr<SerializedScriptValue>&&, History*);

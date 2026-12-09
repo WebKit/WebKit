@@ -529,9 +529,10 @@ sub GetParentClassName
 
     return $interface->extendedAttributes->{JSLegacyParent} if $interface->extendedAttributes->{JSLegacyParent};
     return "JSDOMObject" unless NeedsImplementationClass($interface);
+    return "JSDOMGCWrapper<" . GetImplClassName($interface) . ">" if IsGCAllocatedRoot($interface);
     return "JS" . $interface->parentType->name if $interface->parentType;
+    return "JSDOMObject" if IsGCPartOf($interface);
     return "JSDOMErrorWrapper<" . GetImplClassName($interface) . ">" if $interface->extendedAttributes->{Exception};
-    return "JSDOMEmbedderArrayLikeWrapper<" . GetImplClassName($interface) . ">" if $interface->extendedAttributes->{EmbedderArrayLike};
     return "JSDOMWrapper<" . GetImplClassName($interface) . ", SignedPtrTraits<" . GetImplClassName($interface) . ", " . GetImplClassPtrTag($interface) . ">>" if HasTaggedWrapperForInterface($interface);
     return "JSDOMWrapper<" . GetImplClassName($interface) . ">";
 }
@@ -803,10 +804,153 @@ sub GetGenerateIsReachable
     return $interface->extendedAttributes->{GenerateIsReachable};
 }
 
+# The GenerateIsReachable owners that are nodes. A node is a GC object: its tree is alive exactly when the node's cell is
+# marked, so the predicate tests that mark instead of an opaque root (INTERFACE-CHANGES P5-L2).
+sub IsReachableOwnerIsNode
+{
+    my $interface = shift;
+    my $generateIsReachable = GetGenerateIsReachable($interface);
+    return 0 unless $generateIsReachable;
+    return $generateIsReachable eq "ImplDocument" || $generateIsReachable eq "ImplElementRoot" || $generateIsReachable eq "ImplOwnerNodeRoot";
+}
+
+# The reachability test for the `owner` that GenerateIsReachableOwnerString declares.
+sub GenerateIsReachableOwnerTest
+{
+    my $interface = shift;
+    return IsReachableOwnerIsNode($interface) ? "isGCNodeMarked(visitor, owner)" : "containsWebCoreOpaqueRoot(visitor, owner)";
+}
+
 sub GetCustomIsReachable
 {
     my $interface = shift;
     return $interface->extendedAttributes->{CustomIsReachable};
+}
+
+# [GCAllocated] interfaces: the C++ object is allocated by JSC, embedded in its own JS cell
+# (at cell + 16), and the cell is the main-world wrapper. [GCAllocated] is inherited: every
+# interface deriving from a [GCAllocated] interface is GC allocated too.
+sub IsGCAllocated
+{
+    my $interface = shift;
+    return $codeGenerator->InheritsExtendedAttribute($interface, "GCAllocated");
+}
+
+# The root of a [GCAllocated] hierarchy (Event, Node): its JS class derives from JSDOMGCWrapper<Impl>.
+# A root may have the non-GC IDL parent EventTarget (Node): see IsGCAllocatedRootWithNonGCParent.
+sub IsGCAllocatedRoot
+{
+    my $interface = shift;
+    return 0 unless $interface->extendedAttributes->{GCAllocated} && !$interface->extendedAttributes->{JSLegacyParent};
+    return !$interface->parentType || IsGCAllocatedRootWithNonGCParent($interface);
+}
+
+# A [GCAllocated] root whose IDL parent is the non-GC EventTarget. The JS class derives from
+# JSDOMGCWrapper<Impl>, not JSEventTarget, and its ClassInfo chain does not contain JSEventTarget:
+# JSEventTarget::wrapped() reads a Ref at a fixed offset that is inside the embedded C++ object, so
+# jsDynamicCast<JSEventTarget*> must fail on these cells (jsEventTargetCast and JSEventTarget::toWrapped
+# have their own branch for them). The prototype and interface object chains still go through EventTarget.
+sub IsGCAllocatedRootWithNonGCParent
+{
+    my $interface = shift;
+    return $interface->extendedAttributes->{GCAllocated} && !$interface->extendedAttributes->{JSLegacyParent}
+        && $interface->parentType && $interface->parentType->name eq "EventTarget";
+}
+
+# Whether the JS class has a JS parent class other than its wrapper base (JSDOMWrapper, JSDOMGCWrapper, ...).
+sub HasJSParentClass
+{
+    my $interface = shift;
+    return 1 if $interface->extendedAttributes->{JSLegacyParent};
+    return $interface->parentType && !IsGCAllocatedRootWithNonGCParent($interface);
+}
+
+# [GCPartOf=ownerAccessor] (phase3-spec §9, fix 3): a non-GC interface whose implementation object is part of
+# its owner (it lives in the owner's rare data, or is a subobject of it) and forwards ref()/deref() to it.
+# Holding Ref<Impl> in the wrapper would be a pin on the owner once the owner is a GC object, which keeps
+# itself alive through the wrapper. Instead the wrapper holds a raw pointer to the object and a
+# GCMember<EventTarget> to the owner, owned by the wrapper cell: a traced edge if the owner is GC allocated,
+# a reference that also reports the owner's opaque root otherwise (as Ref<Impl> did).
+sub IsGCPartOf
+{
+    my $interface = shift;
+    return $interface->extendedAttributes->{GCPartOf};
+}
+
+sub ValidateGCPartOf
+{
+    my $interface = shift;
+
+    my $interfaceName = $interface->type->name;
+    my $error = sub { die "Interface $interfaceName is [GCPartOf]: " . shift() . "\n"; };
+
+    if (!IsGCPartOf($interface)) {
+        &$error("[GCPartOf] interfaces cannot have derived interfaces.") if $codeGenerator->InheritsExtendedAttribute($interface, "GCPartOf");
+        return;
+    }
+
+    &$error("the value must name the implementation's owner accessor.") if $interface->extendedAttributes->{GCPartOf} eq "VALUE_IS_MISSING";
+    &$error("[GCPartOf] interfaces need an implementation class.") unless NeedsImplementationClass($interface);
+    &$error("[GCPartOf] cannot be combined with [GCAllocated]: a GC object is its own wrapper.") if IsGCAllocated($interface);
+    &$error("[GCPartOf] interfaces cannot have a parent interface.") if $interface->parentType;
+    &$error("[GCPartOf] is not supported on callback interfaces.") if $interface->isCallback;
+    &$error("[GCPartOf] cannot be used on a global object.") if IsDOMGlobalObject($interface);
+    foreach my $attributeName ("Exception", "JSLegacyParent", "MasqueradesAsUndefined", "TaggedWrapper") {
+        &$error("[$attributeName] cannot be combined with [GCPartOf].") if $interface->extendedAttributes->{$attributeName};
+    }
+}
+
+sub ValidateGCAllocated
+{
+    my $interface = shift;
+
+    # JSC reads the EmbedderArrayLike of an EmbedderArrayLikeType object at cell + 16 (JSEmbedderArrayLike.h),
+    # which is the [GCAllocated] layout.
+    die "Interface " . $interface->type->name . " is [EmbedderArrayLike]: it must also be [GCAllocated].\n" if $interface->extendedAttributes->{EmbedderArrayLike} && !IsGCAllocated($interface);
+
+    return unless IsGCAllocated($interface);
+
+    my $interfaceName = $interface->type->name;
+    my $error = sub { die "Interface $interfaceName is [GCAllocated]: " . shift() . "\n"; };
+
+    &$error("[GCAllocated] interfaces need an implementation class.") unless NeedsImplementationClass($interface);
+    &$error("[GCAllocated] is not supported on callback interfaces.") if $interface->isCallback;
+    my $gcAllocatedValue = $interface->extendedAttributes->{GCAllocated};
+    &$error("[GCAllocated] takes no value.") if defined($gcAllocatedValue) && $gcAllocatedValue ne "VALUE_IS_MISSING";
+
+    # The only non-GC parent a GC root may have is EventTarget, which stays a mixed hierarchy (IsGCAllocatedRootWithNonGCParent).
+    if ($interface->extendedAttributes->{GCAllocated} && $interface->parentType && !IsGCAllocatedRootWithNonGCParent($interface) && !IsGCAllocated($codeGenerator->ParseInterface($interface, $interface->parentType->name))) {
+        &$error("a [GCAllocated] interface cannot inherit from the non-[GCAllocated] interface " . $interface->parentType->name . " (only EventTarget is allowed).");
+    }
+    &$error("EventTarget itself cannot be [GCAllocated]: it is the base of refcounted event targets.") if $interfaceName eq "EventTarget";
+
+    # Attributes that change the wrapper class, its allocation or its lifetime in ways the
+    # GC wrapper shape (JSDOMGCWrapper, cell + 16, out-of-line isolated-world wrappers) cannot express.
+    my %incompatibleAttributes = (
+        "CustomToJSObject" => "toJS is generated inline (toJSGCObject); the cell's Structure selects the JS class",
+        "Exception" => "the wrapper derives from JSDOMGCWrapper",
+        "GenerateAddOpaqueRoot" => "add opaque roots from the C++ class's visitGCMembers()",
+        "Global" => "global objects cannot be GC allocated",
+        "JSBuiltinConstructor" => "JS builtin constructors allocate the wrapper with JSClass::create",
+        "JSCustomFinalize" => "out-of-line wrappers finalize by removing themselves from the world's wrapper map",
+        "JSLegacyParent" => "the wrapper derives from JSDOMGCWrapper",
+        "TaggedWrapper" => "the wrapped pointer is not stored in the wrapper",
+    );
+    for my $attributeName (sort keys %incompatibleAttributes) {
+        my $found = $interface->extendedAttributes->{$attributeName};
+        $found = $codeGenerator->InheritsExtendedAttribute($interface, $attributeName) if $attributeName eq "Exception";
+        &$error("[$attributeName] cannot be combined with [GCAllocated]: $incompatibleAttributes{$attributeName}.") if $found;
+    }
+    &$error("[GCAllocated] cannot be used on a global object.") if IsDOMGlobalObject($interface);
+
+    foreach my $attribute (@{$interface->attributes}) {
+        next unless $attribute->extendedAttributes->{CachedAttribute};
+        # The cache slot of a GC interface lives in the C++ object (JSValueInWrappedObject m_cached<Name>,
+        # accessor cached<Name>()), because wrapper slots would overlap the embedded object. A custom
+        # getter has no such slot to read.
+        &$error("[CachedAttribute] cannot be combined with [CustomGetter] on attribute '" . $attribute->name . "': GC interfaces cache in the C++ object (cached" . $codeGenerator->WK_ucfirst($attribute->name) . "()).") if HasCustomGetter($attribute);
+        &$error("[CachedAttribute] is not supported on the static attribute '" . $attribute->name . "'.") if $attribute->isStatic;
+    }
 }
 
 sub IsDOMGlobalObject
@@ -1847,6 +1991,8 @@ sub ShouldGenerateWrapperOwnerCode
     return 0 if not NeedsImplementationClass($interface);
     return 1 if !$hasParent;
     return 1 if GetGenerateIsReachable($interface);
+    # [GCAllocated]: the owner is only used for out-of-line (isolated-world) wrappers.
+    return 0 if IsGCAllocated($interface);
     return 1 if GetCustomIsReachable($interface);
     return 1 if $interface->extendedAttributes->{JSCustomFinalize};
     return 1 if $codeGenerator->InheritsExtendedAttribute($interface, "ActiveDOMObject");
@@ -1868,6 +2014,8 @@ sub ShouldGenerateToJSImplementation
     my ($hasParent, $interface) = @_;
 
     return 0 if not ShouldGenerateToJSDeclaration($hasParent, $interface);
+    # [GCAllocated] toJS/toJSNewlyCreated are inline in the header (toJSGCObject).
+    return 0 if IsGCAllocated($interface);
     return 1 if not $interface->extendedAttributes->{CustomToJSObject};
     return 0;
 }
@@ -2505,6 +2653,10 @@ sub InstanceNeedsVisitChildren
 
     return 1 if $interface->extendedAttributes->{JSCustomMarkFunction};
     return 1 if $interface->extendedAttributes->{GenerateAddOpaqueRoot};
+    # The GC root's visitChildren dispatches to the C++ trace function (GCTypeInfo::forCell).
+    return 1 if IsGCAllocatedRoot($interface);
+    # [GCPartOf] wrappers visit their owner.
+    return 1 if IsGCPartOf($interface);
     return 1 if $interface->extendedAttributes->{Plugin};
     return 1 if $interface->extendedAttributes->{ReportExtraMemoryCost};
     return 0;
@@ -3292,9 +3444,11 @@ sub GenerateHeader
     my $interfaceName = $interface->type->name;
     my $className = "JS$interfaceName";
     my %structureFlags = ();
-    my $hasParent = $interface->parentType || $interface->extendedAttributes->{JSLegacyParent};
+    # A GC root under the non-GC EventTarget has an IDL parent but no JS parent class.
+    my $hasParent = HasJSParentClass($interface);
     my $parentClassName = GetParentClassName($interface);
     my $needsVisitChildren = InstanceNeedsVisitChildren($interface);
+    my $isGCAllocated = IsGCAllocated($interface);
 
     # - Add default header template and header protection
     push(@headerContentHeader, GenerateHeaderContentHeader($interface));
@@ -3303,6 +3457,8 @@ sub GenerateHeader
         $headerIncludes{"$parentClassName.h"} = 1;
     } else {
         $headerIncludes{"<WebCore/JSDOMWrapper.h>"} = 1;
+        $headerIncludes{"<WebCore/JSDOMGCWrapper.h>"} = 1 if $isGCAllocated;
+        $headerIncludes{"<WebCore/GCMember.h>"} = 1 if IsGCPartOf($interface);
         if ($interface->extendedAttributes->{Exception}) {
             $headerIncludes{"<JavaScriptCore/ErrorPrototype.h>"} = 1;
         }
@@ -3343,13 +3499,18 @@ sub GenerateHeader
     # Static create methods
     push(@headerContent, "public:\n");
     push(@headerContent, "    using Base = $parentClassName;\n");
-    push(@headerContent, "    using DOMWrapped = $implType;\n") if $hasParent;
+    push(@headerContent, "    using DOMWrapped = $implType;\n") if $hasParent || IsGCPartOf($interface);
+    if (IsGCPartOf($interface)) {
+        # The type the owner accessor returns. It must be complete where this header is included.
+        my $ownerAccessor = $interface->extendedAttributes->{GCPartOf};
+        push(@headerContent, "    using GCPartOfOwnerType = std::remove_cvref_t<decltype(std::declval<${implType}&>().${ownerAccessor}())>;\n");
+    }
 
     if ($interfaceName eq "DOMWindow") {
         push(@headerContent, "    static $className* create(JSC::VM&, JSC::Structure*, Ref<$implType>&&, JSWindowProxy*);\n\n");
     } elsif (ShouldCreateWithJSGlobalProxy($codeGenerator, $interface)) {
         push(@headerContent, "    static $className* create(JSC::VM&, JSC::Structure*, Ref<$implType>&&, JSC::JSGlobalProxy*);\n\n");
-    } elsif ($interface->extendedAttributes->{MasqueradesAsUndefined}) {
+    } elsif ($interface->extendedAttributes->{MasqueradesAsUndefined} && !$isGCAllocated) {
         AddIncludesForImplementationTypeInHeader($implType);
         push(@headerContent, "    static $className* create(JSC::Structure*, JSDOMGlobalObject*, Ref<$implType>&&);\n\n");
     } elsif (!NeedsImplementationClass($interface)) {
@@ -3358,7 +3519,8 @@ sub GenerateHeader
         if (!$codeGenerator->IsSVGAnimatedType($interface->type)) {
             AddIncludesForImplementationTypeInHeader($implType);
         }
-        push(@headerContent, "    static $className* create(JSC::Structure*, JSDOMGlobalObject*, Ref<$implType>&&);\n\n");
+        # [GCAllocated] cells are allocated by the C++ object's operator new (allocateGCObjectImpl), which calls constructCell.
+        push(@headerContent, "    static $className* create(JSC::Structure*, JSDOMGlobalObject*, Ref<$implType>&&);\n\n") unless $isGCAllocated;
     }
 
     $structureFlags{"JSC::HasStaticPropertyTable"} = 1 if InstancePropertyCount($interface) > 0;
@@ -3450,7 +3612,8 @@ sub GenerateHeader
     # Exception wrappers (IDL [Exception] interfaces) are allocated in per-class subspaces whose
     # custom heap cell type captures &destroy statically, so each subclass needs its own destroy
     # (unlike other wrappers, which share a heap cell type with virtual, method-table dispatch).
-    if (!$hasParent || $codeGenerator->InheritsExtendedAttribute($interface, "Exception")) {
+    # [GCAllocated] wrappers have nothing to destroy: the subspace's IsoHeapCellType destroys the C++ object.
+    if ((!$hasParent || $codeGenerator->InheritsExtendedAttribute($interface, "Exception")) && !$isGCAllocated) {
         push(@headerContent, "    static void destroy(JSC::JSCell*);\n");
     }
 
@@ -3468,6 +3631,31 @@ sub GenerateHeader
 
     # Structure ID
     push(@headerContent, "    static JSC::Structure* createStructure(JSC::VM&, JSC::JSGlobalObject*, JSC::JSValue);\n");
+    if ($isGCAllocated) {
+        push(@headerContent, "    // [GCAllocated]: the realm-less Structure of unexposed cells, the in-place construction of the cell\n");
+        push(@headerContent, "    // (called by allocateGCObjectImpl), and the out-of-line (isolated-world) wrapper.\n");
+        push(@headerContent, "    static JSC::Structure* createInertStructure(JSC::VM&);\n");
+        push(@headerContent, "    static void constructCell(JSC::JSCell*, JSC::VM&, JSC::Structure*);\n");
+        if (!$hasNonTrivialFinishCreation && !$hasNonDefaultFinishCreation) {
+            push(@headerContent, "    // constructCell is the default (the constructor below and JSCell::finishCreation()), so allocateGCObject()\n");
+            push(@headerContent, "    // may write the header of an inert cell itself (GCTypeInfo::hasTrivialConstructCell).\n");
+            push(@headerContent, "    using GCTrivialConstructCellClass = $className;\n");
+        }
+        push(@headerContent, "    static $className* createOutOfLine(JSC::Structure*, JSDOMGlobalObject&, $implType&);\n");
+        if (GetGenerateIsReachable($interface) || GetCustomIsReachable($interface)) {
+            push(@headerContent, "    // Bound into GCTypeInfo::isReachableFromOpaqueRoots. The argument is the C++ object (cell + 16).\n");
+            push(@headerContent, "    static bool isReachableFromOpaqueRoots(void* object, JSC::AbstractSlotVisitor&);\n");
+        }
+        if ($interface->extendedAttributes->{ActiveDOMObject}) {
+            push(@headerContent, "    // Bound into GCTypeInfo::hasPendingActivity (the pending-activity constraint keeps exposed cells with\n");
+            push(@headerContent, "    // pending activity alive). The argument is the C++ object (cell + 16). Inherited by JS subclasses.\n");
+            push(@headerContent, "    static bool hasPendingActivity(const void* object);\n");
+        }
+        if (GetCustomIsReachable($interface)) {
+            push(@headerContent, "    // [CustomIsReachable]: hand-written. wrapper is the inline cell or an out-of-line (isolated-world) wrapper of impl.\n");
+            push(@headerContent, "    static bool isWrapperReachableFromOpaqueRoots(JSC::JSObject& wrapper, $implType& impl, JSC::AbstractSlotVisitor&, ASCIILiteral* reason);\n");
+        }
+    }
 
     if ($codeGenerator->InheritsInterface($interface, "HTMLElement")) {
         push(@headerContent, "    JSC::JSScope* pushEventHandlerScope(JSC::JSGlobalObject*, JSC::JSScope*) const;\n\n");
@@ -3504,7 +3692,8 @@ sub GenerateHeader
             $numCustomAttributes++ if HasCustomGetter($attribute);
             $numCustomAttributes++ if HasCustomSetter($attribute);
             $numCustomEnabledBy++ if $attribute->extendedAttributes->{CustomEnabledBy};
-            if ($attribute->extendedAttributes->{CachedAttribute}) {
+            # [GCAllocated] interfaces cache in the C++ object (JSValueInWrappedObject m_cached<Name>).
+            if ($attribute->extendedAttributes->{CachedAttribute} && !$isGCAllocated) {
                 my $conditionalString = $codeGenerator->GenerateConditionalString($attribute);
                 push(@headerContent, "#if ${conditionalString}\n") if $conditionalString;
                 push(@headerContent, "    mutable JSC::WriteBarrier<JSC::Unknown> m_" . $attribute->name . ";\n");
@@ -3514,13 +3703,16 @@ sub GenerateHeader
         }
     }
 
-    push(@headerContent, "    template<typename, JSC::SubspaceAccess mode> static JSC::GCClient::IsoSubspace* subspaceFor(JSC::VM& vm)\n");
-    push(@headerContent, "    {\n");
-    push(@headerContent, "        if constexpr (mode == JSC::SubspaceAccess::Concurrently)\n");
-    push(@headerContent, "            return nullptr;\n");
-    push(@headerContent, "        return subspaceForImpl(vm);\n");
-    push(@headerContent, "    }\n");
-    push(@headerContent, "    static JSC::GCClient::IsoSubspace* subspaceForImpl(JSC::VM& vm);\n");
+    # [GCAllocated] cells live in per-C++-class subspaces owned by GCDOMHeap, so there is no subspaceFor.
+    unless ($isGCAllocated) {
+        push(@headerContent, "    template<typename, JSC::SubspaceAccess mode> static JSC::GCClient::IsoSubspace* subspaceFor(JSC::VM& vm)\n");
+        push(@headerContent, "    {\n");
+        push(@headerContent, "        if constexpr (mode == JSC::SubspaceAccess::Concurrently)\n");
+        push(@headerContent, "            return nullptr;\n");
+        push(@headerContent, "        return subspaceForImpl(vm);\n");
+        push(@headerContent, "    }\n");
+        push(@headerContent, "    static JSC::GCClient::IsoSubspace* subspaceForImpl(JSC::VM& vm);\n");
+    }
 
     # visit function
     if ($needsVisitChildren) {
@@ -3528,7 +3720,8 @@ sub GenerateHeader
         push(@headerContent, "    template<typename Visitor> void visitAdditionalChildrenInGCThread(Visitor&);\n") if $interface->extendedAttributes->{JSCustomMarkFunction};
         push(@headerContent, "\n");
 
-        if ($interface->extendedAttributes->{JSCustomMarkFunction}) {
+        # [GCAllocated] interfaces have no output constraints: every store to a traced field is barriered.
+        if ($interface->extendedAttributes->{JSCustomMarkFunction} && !$isGCAllocated) {
             # We assume that the logic in visitAdditionalChildrenInGCThread is highly volatile, and during a
             # concurrent GC or in between eden GCs something may happen that would lead to this
             # logic behaving differently. Since this could mark objects or add opaque roots, this
@@ -3634,6 +3827,10 @@ sub GenerateHeader
         push(@headerContent, $endAppleCopyright) if $inAppleCopyright;
     }
 
+    if (IsGCPartOf($interface)) {
+        push(@headerContent, "    $implType& wrapped() const LIFETIME_BOUND { return *m_wrapped; }\n\n");
+    }
+
     if (NeedsImplementationClass($interface)) {
         # JSLegacyParent base classes already return the right type from wrapped().
         if ($hasParent && !$interface->extendedAttributes->{JSLegacyParent}) {
@@ -3664,6 +3861,11 @@ sub GenerateHeader
         push(@headerContent, "    $className(JSC::VM&, JSC::Structure*, Ref<$implType>&&);\n");
     } elsif (!NeedsImplementationClass($interface)) {
         push(@headerContent, "    $className(JSC::Structure*, JSDOMGlobalObject&);\n\n");
+    } elsif ($isGCAllocated) {
+        push(@headerContent, "    $className(JSC::VM& vm, JSC::Structure* structure)\n");
+        push(@headerContent, "        : Base(vm, structure)\n");
+        push(@headerContent, "    {\n");
+        push(@headerContent, "    }\n\n");
      } else {
         push(@headerContent, "    $className(JSC::Structure*, JSDOMGlobalObject&, Ref<$implType>&&);\n\n");
     }
@@ -3682,24 +3884,53 @@ sub GenerateHeader
         push(@headerContent, "    DECLARE_DEFAULT_FINISH_CREATION;\n");
     }
 
+    if (IsGCPartOf($interface)) {
+        push(@headerContent, "\n");
+        push(@headerContent, "private:\n");
+        push(@headerContent, "    // [GCPartOf]: the owner keeps the object alive, and this wrapper keeps the owner. Never ref'd:\n");
+        push(@headerContent, "    // ${implType}::ref() would ref the owner, and once the owner is a GC object that is a pin.\n");
+        push(@headerContent, "    SUPPRESS_UNCOUNTED_MEMBER ${implType}* const m_wrapped;\n");
+        # An EventTarget owner may be GC allocated or refcounted (GCMember<EventTarget> decides per object);
+        # any other owner must be GC allocated (DataTransferItemList's DataTransfer).
+        push(@headerContent, "    GCMember<std::conditional_t<std::is_base_of_v<EventTarget, GCPartOfOwnerType>, EventTarget, GCPartOfOwnerType>> m_owner; // Owned by this cell. Traced if the owner is GC allocated, ref'd otherwise.\n");
+    }
+
     push(@headerContent, "};\n\n");
 
-    if (ShouldGenerateWrapperOwnerCode($hasParent, $interface)) {
-        my $overrideDecl = "final";
-        if ($interfaceName eq "Node") {
-            push(@headerContent, "class ${exportMacro}JS${interfaceName}Owner : public JSC::WeakHandleOwner {\n");
-            $overrideDecl = "override";
-        } elsif ($codeGenerator->InheritsInterface($interface, "Node")) {
-            $headerIncludes{"JSNode.h"} = 1;
-            push(@headerContent, "class ${exportMacro}JS${interfaceName}Owner final : public JSNodeOwner {\n");
-        } else {
-            push(@headerContent, "class ${exportMacro}JS${interfaceName}Owner final : public JSC::WeakHandleOwner {\n");
-        }
+    if (ShouldGenerateWrapperOwnerCode($hasParent, $interface) && $isGCAllocated) {
+        # The main-world wrapper is the cell itself. Only out-of-line (isolated-world) wrappers are
+        # cached in DOMWrapperWorld::wrappers(), keyed by the C++ object (cell + 16), with this owner.
+        $headerIncludes{"<wtf/NeverDestroyed.h>"} = 1;
+        push(@headerContent, "class ${exportMacro}JS${interfaceName}OutOfLineOwner final : public JSC::WeakHandleOwner {\n");
+        push(@headerContent, "public:\n");
+        push(@headerContent, "    JS${interfaceName}OutOfLineOwner() = default;\n");
+        push(@headerContent, "    bool isReachableFromOpaqueRoots(JSC::Handle<JSC::Unknown>, void* context, JSC::AbstractSlotVisitor&, ASCIILiteral*) final;\n");
+        push(@headerContent, "    FinalizeResult finalize(JSC::Handle<JSC::Unknown>, void* context) final;\n");
+        push(@headerContent, "\n");
+        push(@headerContent, "private:\n");
+        push(@headerContent, "    explicit JS${interfaceName}OutOfLineOwner(ClangVTableWorkaroundTag);\n");
+        push(@headerContent, "};\n");
+        push(@headerContent, "\n");
+        push(@headerContent, "// Out-of-line (isolated-world) wrappers only.\n");
+        push(@headerContent, "inline JSC::WeakHandleOwner* wrapperOwner(DOMWrapperWorld&, $implType*)\n");
+        push(@headerContent, "{\n");
+        push(@headerContent, "    static NeverDestroyed<JS${interfaceName}OutOfLineOwner> owner;\n");
+        push(@headerContent, "    return &owner.get();\n");
+        push(@headerContent, "}\n");
+        push(@headerContent, "\n");
+        push(@headerContent, "inline void* wrapperKey($implType* wrappableObject)\n");
+        push(@headerContent, "{\n");
+        push(@headerContent, "    return wrappableObject;\n");
+        push(@headerContent, "}\n");
+        push(@headerContent, "\n");
+    } elsif (ShouldGenerateWrapperOwnerCode($hasParent, $interface)) {
+        # Not a node: every node interface is [GCAllocated] (the branch above).
+        push(@headerContent, "class ${exportMacro}JS${interfaceName}Owner final : public JSC::WeakHandleOwner {\n");
         $headerIncludes{"<wtf/NeverDestroyed.h>"} = 1;
         push(@headerContent, "public:\n");
         push(@headerContent, "    JS${interfaceName}Owner() = default;\n");
-        push(@headerContent, "    bool isReachableFromOpaqueRoots(JSC::Handle<JSC::Unknown>, void* context, JSC::AbstractSlotVisitor&, ASCIILiteral*) ${overrideDecl};\n");
-        push(@headerContent, "    FinalizeResult finalize(JSC::Handle<JSC::Unknown>, void* context) ${overrideDecl};\n");
+        push(@headerContent, "    bool isReachableFromOpaqueRoots(JSC::Handle<JSC::Unknown>, void* context, JSC::AbstractSlotVisitor&, ASCIILiteral*) final;\n");
+        push(@headerContent, "    FinalizeResult finalize(JSC::Handle<JSC::Unknown>, void* context) final;\n");
         push(@headerContent, "\n");
         push(@headerContent, "private:\n");
         # When -fpch-debuginfo is enabled, clang sometimes fails to emit the
@@ -3720,7 +3951,11 @@ sub GenerateHeader
         push(@headerContent, "}\n");
         push(@headerContent, "\n");
     }
-    if (ShouldGenerateToJSDeclaration($hasParent, $interface)) {
+    if (ShouldGenerateToJSDeclaration($hasParent, $interface) && $isGCAllocated) {
+        push(@headerContent, "ALWAYS_INLINE JSC::JSValue toJS(JSC::JSGlobalObject*, JSDOMGlobalObject* globalObject, $implType& impl) { return toJSGCObject(*globalObject, impl); }\n");
+        push(@headerContent, "ALWAYS_INLINE JSC::JSValue toJSNewlyCreated(JSC::JSGlobalObject*, JSDOMGlobalObject* globalObject, Ref<$implType>&& impl) { return toJSGCObject(*globalObject, impl.get()); }\n");
+        push(@headerContent, "ALWAYS_INLINE JSC::JSValue toJSNewlyCreated(JSC::JSGlobalObject*, JSDOMGlobalObject* globalObject, $implType& impl) { return toJSGCObject(*globalObject, impl); }\n");
+    } elsif (ShouldGenerateToJSDeclaration($hasParent, $interface)) {
         # Node and NodeList have custom inline implementations which thus cannot be exported.
         # FIXME: The special case for Node and NodeList should probably be implemented via an IDL attribute.
         if ($implType eq "Node" or $implType eq "NodeList") {
@@ -4754,10 +4989,15 @@ sub GenerateImplementation
     my $interfaceName = $interface->type->name;
     my $className = "JS$interfaceName";
 
-    my $hasParent = $interface->parentType || $interface->extendedAttributes->{JSLegacyParent};
+    # A GC root under the non-GC EventTarget has an IDL parent but no JS parent class.
+    my $hasParent = HasJSParentClass($interface);
     my $parentClassName = GetParentClassName($interface);
     my $visibleInterfaceName = $codeGenerator->GetVisibleInterfaceName($interface);
     my $needsVisitChildren = InstanceNeedsVisitChildren($interface);
+
+    ValidateGCAllocated($interface);
+    ValidateGCPartOf($interface);
+    my $isGCAllocated = IsGCAllocated($interface);
 
     my $namedGetterOperation = GetNamedGetterOperation($interface);
     my $indexedGetterOperation = GetIndexedGetterOperation($interface);
@@ -5261,6 +5501,16 @@ sub GenerateImplementation
     } elsif (!NeedsImplementationClass($interface)) {
         push(@implContent, "${className}::$className(Structure* structure, JSDOMGlobalObject& globalObject)\n");
         push(@implContent, "    : $parentClassName(structure, globalObject) { }\n\n");
+    } elsif ($isGCAllocated) {
+        # The constructor is inline in the header.
+    } elsif (IsGCPartOf($interface)) {
+        # impl is the reference toJS took; dropping it unrefs the owner. The wrapper keeps the owner through
+        # m_owner, set in finishCreation.
+        push(@implContent, "${className}::$className(Structure* structure, JSDOMGlobalObject& globalObject, Ref<$implType>&& impl)\n");
+        push(@implContent, "    : $parentClassName(structure, globalObject)\n");
+        push(@implContent, "    , m_wrapped(impl.ptr())\n");
+        push(@implContent, "{\n");
+        push(@implContent, "}\n\n");
     } else {
         push(@implContent, "${className}::$className(Structure* structure, JSDOMGlobalObject& globalObject, Ref<$implType>&& impl)\n");
         push(@implContent, "    : $parentClassName(structure, globalObject, WTF::move(impl))\n");
@@ -5299,6 +5549,15 @@ sub GenerateImplementation
         } elsif (!$codeGenerator->InheritsExtendedAttribute($interface, "CustomIsReachable")) {
             push(@implContent, "static_assert(!std::is_base_of<ActiveDOMObject, ${implType}>::value, \"Interface is not marked as [ActiveDOMObject] even though implementation class subclasses ActiveDOMObject.\");\n\n");
         }
+    }
+    if ($isGCAllocated) {
+        push(@implContent, "static_assert(IsGCAllocated<${implType}>, \"Interface is marked as [GCAllocated] but implementation class is not GC allocated (WEBCORE_MAKE_GC_ALLOCATED).\");\n\n");
+    }
+    if (IsGCPartOf($interface)) {
+        AddToImplIncludes("<wtf/RefCounted.h>");
+        push(@implContent, "static_assert(!std::is_base_of_v<WTF::RefCountedBase, ${implType}>, \"Interface is marked as [GCPartOf] but implementation class is ref counted: its lifetime must be its owner's.\");\n");
+        push(@implContent, "static_assert(!IsGCAllocated<${implType}>, \"Interface is marked as [GCPartOf] but implementation class is GC allocated.\");\n");
+        push(@implContent, "static_assert(std::is_base_of_v<EventTarget, ${className}::GCPartOfOwnerType> || IsGCAllocated<${className}::GCPartOfOwnerType>, \"Interface is marked as [GCPartOf] but its owner is neither an EventTarget nor GC allocated.\");\n\n");
     }
 
     if ($interfaceName eq "Location") {
@@ -5381,11 +5640,23 @@ sub GenerateImplementation
         push(@finishCreation, "#endif\n") if $conditionalString;
         $hasNonTrivialFinishCreation = 1;
     }
-    if ($interface->extendedAttributes->{ReportExtraMemoryCost}) {
+    if (IsGCPartOf($interface)) {
+        AddToImplIncludes("EventTarget.h");
+        my $ownerAccessor = $interface->extendedAttributes->{GCPartOf};
+        push(@finishCreation, "    // [GCPartOf]: this cell owns the member, so the store is barriered against it.\n");
+        push(@finishCreation, "    SUPPRESS_UNCOUNTED_ARG m_owner.set(*this, &wrapped().${ownerAccessor}());\n");
+        $hasNonTrivialFinishCreation = 1;
+    }
+    # A [GCAllocated] cell is constructed before its C++ object, so the C++ constructor reports the extra memory.
+    if ($interface->extendedAttributes->{ReportExtraMemoryCost} && !$isGCAllocated) {
         push(@finishCreation, "    vm.heap.reportExtraMemoryAllocated(this, protect(wrapped())->memoryCost());\n");
         $hasNonTrivialFinishCreation = 1;
     }
     push(@finishCreation, "}\n");
+
+    # finishCreation of a [GCAllocated] cell runs inside the C++ object's operator new, on the realm-less
+    # inert Structure and before the C++ object is constructed, so it cannot add instance properties.
+    die "Interface $interfaceName is [GCAllocated]: instance properties that need finishCreation (runtime-enabled or [PrivateIdentifier] instance members) are not supported.\n" if $isGCAllocated && $hasNonTrivialFinishCreation;
 
     if ($hasNonTrivialFinishCreation || $hasNonDefaultFinishCreation) {
         push(@implContent, "#if ASSERT_ENABLED\n") if !$hasNonTrivialFinishCreation;
@@ -5409,7 +5680,7 @@ sub GenerateImplementation
         push(@implContent, "    ptr->finishCreation(vm, proxy);\n");
         push(@implContent, "    return ptr;\n");
         push(@implContent, "}\n\n");
-    } elsif ($interface->extendedAttributes->{MasqueradesAsUndefined}) {
+    } elsif ($interface->extendedAttributes->{MasqueradesAsUndefined} && !$isGCAllocated) {
         push(@implContent, "$className* $className\::create(JSC::Structure* structure, JSDOMGlobalObject* globalObject, Ref<$implType>&& impl)\n");
         push(@implContent, "{\n");
         push(@implContent, "    auto& vm = globalObject->vm();\n");
@@ -5426,6 +5697,8 @@ sub GenerateImplementation
         push(@implContent, "    ptr->finishCreation(vm);\n");
         push(@implContent, "    return ptr;\n");
         push(@implContent, "}\n\n");
+    } elsif ($isGCAllocated) {
+        GenerateGCAllocatedCellCreation(\@implContent, $interface, $className, $implType);
     } else {
         push(@implContent, "$className* $className\::create(JSC::Structure* structure, JSDOMGlobalObject* globalObject, Ref<$implType>&& impl)\n");
         push(@implContent, "{\n");
@@ -5439,6 +5712,10 @@ sub GenerateImplementation
     AddToImplIncludes("JSDOMBindingFacade.h");
     push(@implContent, "JSC::Structure* ${className}::createStructure(JSC::VM& vm, JSC::JSGlobalObject* globalObject, JSC::JSValue prototype)\n");
     push(@implContent, "{\n");
+    if ($isGCAllocated && $interface->extendedAttributes->{MasqueradesAsUndefined}) {
+        push(@implContent, "    // [GCAllocated]: cells are not created by create(). Every masquerading object of this realm has this Structure.\n");
+        push(@implContent, "    globalObject->masqueradesAsUndefinedWatchpointSet().fireAll(vm, \"Allocated masquerading object\");\n");
+    }
     my $indexingModeIncludingHistory = InstanceOverridesGetOwnPropertySlot($interface) ? "JSC::MayHaveIndexedAccessors" : "JSC::NonArray";
     if (IsDOMGlobalObject($interface)) {
         push(@implContent, "    return JSC::Structure::create(vm, globalObject, prototype, JSC::TypeInfo(JSC::GlobalObjectType, StructureFlags), info(), $indexingModeIncludingHistory);\n");
@@ -5455,6 +5732,25 @@ sub GenerateImplementation
         push(@implContent, "    return JSC::Structure::create(vm, globalObject, prototype, JSC::TypeInfo(JSC::ObjectType, StructureFlags), info(), $indexingModeIncludingHistory);\n");
     }
     push(@implContent, "}\n\n");
+
+    if ($isGCAllocated) {
+        # Same TypeInfo, ClassInfo and indexing type as createStructure, so that exposure can setStructure()
+        # to the realm's Structure. No global object and a null prototype: an unexposed cell is never seen by JS.
+        my $jsType = "JSC::ObjectType";
+        $jsType = "JSC::JSType(" . GetJSTypeForNode($interface) . ")" if $codeGenerator->InheritsInterface($interface, "Node");
+        $jsType = "JSC::JSType(JSEventType)" if $codeGenerator->InheritsInterface($interface, "Event");
+        $jsType = "JSC::JSType(JSEmbedderArrayLikeType)" if $interface->extendedAttributes->{EmbedderArrayLike};
+        # A Structure without a realm cannot masquerade as undefined (Structure.cpp). The flag is an inline
+        # type flag, so exposure's setStructure() adds it to the cell.
+        my $inertFlags = $interface->extendedAttributes->{MasqueradesAsUndefined} ? "StructureFlags & ~JSC::MasqueradesAsUndefined" : "StructureFlags";
+        push(@implContent, "JSC::Structure* ${className}::createInertStructure(JSC::VM& vm)\n");
+        push(@implContent, "{\n");
+        push(@implContent, "    return JSC::Structure::create(vm, nullptr, JSC::jsNull(), JSC::TypeInfo($jsType, $inertFlags), info(), $indexingModeIncludingHistory);\n");
+        push(@implContent, "}\n\n");
+    }
+
+    # The prototype and interface object chains go through the IDL parent, whose JS class is not the C++ base.
+    AddToImplIncludes("JS" . $interface->parentType->name . ".h") if IsGCAllocatedRootWithNonGCParent($interface);
 
     unless (ShouldUseGlobalObjectPrototype($interface) || ShouldUseOrdinaryObjectPrototype($interface)) {
         push(@implContent, "JSObject* ${className}::createPrototype(VM& vm, JSDOMGlobalObject& globalObject)\n");
@@ -5506,7 +5802,7 @@ sub GenerateImplementation
         push(@implContent, "}\n\n");
     }
 
-    if (!$hasParent || $codeGenerator->InheritsExtendedAttribute($interface, "Exception")) {
+    if ((!$hasParent || $codeGenerator->InheritsExtendedAttribute($interface, "Exception")) && !$isGCAllocated) {
         push(@implContent, "void ${className}::destroy(JSC::JSCell* cell)\n");
         push(@implContent, "{\n");
         push(@implContent, "    SUPPRESS_MEMORY_UNSAFE_CAST ${className}* thisObject = static_cast<${className}*>(cell);\n");
@@ -5569,34 +5865,40 @@ sub GenerateImplementation
     GenerateIterableDefinition($interface) if $interface->iterable;
     GenerateAsyncIterableDefinition($interface) if $interface->asyncIterable;
 
-    AddToImplIncludes("ExtendedDOMClientIsoSubspaces.h");
-    AddToImplIncludes("ExtendedDOMIsoSubspaces.h");
     AddToImplIncludes("WebCoreJSClientData.h");
-    AddToImplIncludes("<JavaScriptCore/JSDestructibleObjectHeapCellType.h>");
     AddToImplIncludes("<JavaScriptCore/SlotVisitorMacros.h>");
     AddToImplIncludes("<JavaScriptCore/SubspaceInlines.h>");
-    push(@implContent, "JSC::GCClient::IsoSubspace* ${className}::subspaceForImpl(JSC::VM& vm)\n");
-    push(@implContent, "{\n");
+    # [GCAllocated] cells are allocated from GCDOMHeap's per-C++-class subspaces, not from a per-wrapper-class subspace.
+    unless ($isGCAllocated) {
+        AddToImplIncludes("ExtendedDOMClientIsoSubspaces.h");
+        AddToImplIncludes("ExtendedDOMIsoSubspaces.h");
+        AddToImplIncludes("<JavaScriptCore/JSDestructibleObjectHeapCellType.h>");
+        push(@implContent, "JSC::GCClient::IsoSubspace* ${className}::subspaceForImpl(JSC::VM& vm)\n");
+        push(@implContent, "{\n");
 
-    my $isGlobal = IsDOMGlobalObject($interface);
-    my $isError = $codeGenerator->InheritsExtendedAttribute($interface, "Exception");
-    my $usesCustomHeapCellType = $isGlobal || $isError;
-    push(@implContent, "    return WebCore::subspaceForImpl<${className}, UseCustomHeapCellType::" . ($usesCustomHeapCellType ? "Yes" : "No") . ">(vm, \"${className}\"_s,\n");
-    push(@implContent, "        [] (auto& spaces) { return spaces.m_clientSubspaceFor${interfaceName}.get(); },\n");
-    push(@implContent, "        [] (auto& spaces, auto&& space) { spaces.m_clientSubspaceFor${interfaceName} = std::forward<decltype(space)>(space); },\n");
-    push(@implContent, "        [] (auto& spaces) { return spaces.m_subspaceFor${interfaceName}.get(); },\n");
-    push(@implContent, "        [] (auto& spaces, auto&& space) { spaces.m_subspaceFor${interfaceName} = std::forward<decltype(space)>(space); }" . ($usesCustomHeapCellType ? "," : "") . "\n");
-    push(@implContent, "        [] (auto& server) -> JSC::HeapCellType& { return server.m_heapCellTypeFor${className}; }\n") if $usesCustomHeapCellType;
-    push(@implContent, "    );\n");
-    push(@implContent, "}\n\n");
+        my $isGlobal = IsDOMGlobalObject($interface);
+        my $isError = $codeGenerator->InheritsExtendedAttribute($interface, "Exception");
+        my $usesCustomHeapCellType = $isGlobal || $isError;
+        push(@implContent, "    return WebCore::subspaceForImpl<${className}, UseCustomHeapCellType::" . ($usesCustomHeapCellType ? "Yes" : "No") . ">(vm, \"${className}\"_s,\n");
+        push(@implContent, "        [] (auto& spaces) { return spaces.m_clientSubspaceFor${interfaceName}.get(); },\n");
+        push(@implContent, "        [] (auto& spaces, auto&& space) { spaces.m_clientSubspaceFor${interfaceName} = std::forward<decltype(space)>(space); },\n");
+        push(@implContent, "        [] (auto& spaces) { return spaces.m_subspaceFor${interfaceName}.get(); },\n");
+        push(@implContent, "        [] (auto& spaces, auto&& space) { spaces.m_subspaceFor${interfaceName} = std::forward<decltype(space)>(space); }" . ($usesCustomHeapCellType ? "," : "") . "\n");
+        push(@implContent, "        [] (auto& server) -> JSC::HeapCellType& { return server.m_heapCellTypeFor${className}; }\n") if $usesCustomHeapCellType;
+        push(@implContent, "    );\n");
+        push(@implContent, "}\n\n");
+    }
 
-    if ($needsVisitChildren) {
+    if ($needsVisitChildren && $isGCAllocated) {
+        GenerateGCAllocatedVisitChildren(\@implContent, $interface, $className);
+    } elsif ($needsVisitChildren) {
         push(@implContent, "template<typename Visitor>\n");
         push(@implContent, "void ${className}::visitChildrenImpl(JSCell* cell, Visitor& visitor)\n");
         push(@implContent, "{\n");
         push(@implContent, "    auto* thisObject = uncheckedDowncast<${className}>(cell);\n");
         push(@implContent, "    ASSERT_GC_OBJECT_INHERITS(thisObject, info());\n");
         push(@implContent, "    Base::visitChildren(thisObject, visitor);\n");
+        push(@implContent, "    thisObject->m_owner.visit(visitor, *thisObject);\n") if IsGCPartOf($interface);
         push(@implContent, "    thisObject->visitAdditionalChildrenInGCThread(visitor);\n") if $interface->extendedAttributes->{JSCustomMarkFunction};
         if ($interface->extendedAttributes->{GenerateAddOpaqueRoot}) {
             AddToImplIncludes("<wtf/GetPtr.h>");
@@ -5647,6 +5949,11 @@ sub GenerateImplementation
         push(@implContent, "size_t ${className}::estimatedSize(JSCell* cell, VM& vm)\n");
         push(@implContent, "{\n");
         push(@implContent, "    auto* thisObject = uncheckedDowncast<${className}>(cell);\n");
+        if ($isGCAllocated) {
+            # The inline cell accounts for the object; an out-of-line wrapper does not count it again.
+            push(@implContent, "    if (thisObject->isOutOfLineWrapper())\n");
+            push(@implContent, "        return Base::estimatedSize(thisObject, vm);\n");
+        }
         push(@implContent, "    // Cannot ref on the GC thread.\n");
         push(@implContent, "    SUPPRESS_UNCOUNTED_ARG SUPPRESS_UNCHECKED_ARG return Base::estimatedSize(thisObject, vm) + thisObject->wrapped().memoryCost();\n");
         push(@implContent, "}\n\n");
@@ -5662,8 +5969,16 @@ sub GenerateImplementation
         push(@implContent, "{\n");
         push(@implContent, "    auto* thisObject = uncheckedDowncast<${className}>(cell);\n");
         push(@implContent, "    analyzer.setWrappedObjectForCell(cell, &thisObject->wrapped());\n");
-        push(@implContent, "    if (RefPtr context = thisObject->scriptExecutionContext())\n");
-        push(@implContent, "        analyzer.setLabelForCell(cell, makeString(\"url \"_s, context->url().string()));\n");
+        if ($isGCAllocated) {
+            # Heap snapshots see unexposed cells, which have no realm.
+            push(@implContent, "    if (auto* realm = thisObject->realmIfExposed()) {\n");
+            push(@implContent, "        if (RefPtr context = realm->scriptExecutionContext())\n");
+            push(@implContent, "            analyzer.setLabelForCell(cell, makeString(\"url \"_s, context->url().string()));\n");
+            push(@implContent, "    }\n");
+        } else {
+            push(@implContent, "    if (RefPtr context = thisObject->scriptExecutionContext())\n");
+            push(@implContent, "        analyzer.setLabelForCell(cell, makeString(\"url \"_s, context->url().string()));\n");
+        }
         push(@implContent, "    Base::analyzeHeap(cell, analyzer);\n");
         push(@implContent, "}\n\n");
     }
@@ -5683,11 +5998,15 @@ sub GenerateImplementation
         }
     }
 
-    if (ShouldGenerateWrapperOwnerCode($hasParent, $interface)) {
+    GenerateGCAllocatedHasPendingActivity(\@implContent, $interface, $className, $implType) if $isGCAllocated && $interface->extendedAttributes->{ActiveDOMObject};
+
+    if (ShouldGenerateWrapperOwnerCode($hasParent, $interface) && $isGCAllocated) {
+        GenerateGCAllocatedOutOfLineOwner(\@implContent, $interface, $className, $implType);
+    } elsif (ShouldGenerateWrapperOwnerCode($hasParent, $interface)) {
         push(@implContent, "JS${interfaceName}Owner::JS${interfaceName}Owner(ClangVTableWorkaroundTag) { }\n\n");
     }
 
-    if (ShouldGenerateWrapperOwnerCode($hasParent, $interface) && !GetCustomIsReachable($interface)) {
+    if (ShouldGenerateWrapperOwnerCode($hasParent, $interface) && !GetCustomIsReachable($interface) && !$isGCAllocated) {
         push(@implContent, "bool JS${interfaceName}Owner::isReachableFromOpaqueRoots(JSC::Handle<JSC::Unknown> handle, void*, AbstractSlotVisitor& visitor, ASCIILiteral* reason)\n");
         push(@implContent, "{\n");
         # All ActiveDOMObjects implement hasPendingActivity(), but not all of them
@@ -5708,14 +6027,6 @@ sub GenerateImplementation
             push(@implContent, "        return true;\n");
             push(@implContent, "     }\n");
         }
-        if ($codeGenerator->InheritsInterface($interface, "Node")) {
-            if (!$emittedJSCast) {
-                push(@implContent, "    auto* js${interfaceName} = uncheckedDowncast<JS${interfaceName}>(handle.slot()->asCell());\n");
-                $emittedJSCast = 1;
-            }
-            push(@implContent, "    if (JSNodeOwner::isReachableFromOpaqueRoots(handle, 0, visitor, reason))\n");
-            push(@implContent, "        return true;\n");
-        }
         if (GetGenerateIsReachable($interface)) {
            AddToImplIncludes("WebCoreOpaqueRootInlines.h");
 
@@ -5724,70 +6035,9 @@ sub GenerateImplementation
                 $emittedJSCast = 1;
             }
 
-            my $rootString;
-            if (GetGenerateIsReachable($interface) eq "Impl") {
-                $rootString  = "    ${implType}* owner = &js${interfaceName}->wrapped();\n";
-                $rootString .= "    if (reason) [[unlikely]]\n";
-                $rootString .= "        *reason = \"Reachable from ${interfaceName}\"_s;\n";
-            } elsif (GetGenerateIsReachable($interface) eq "ReachableFromDOMWindow") {
-                $rootString  = "    auto* owner = WTF::getPtr(js${interfaceName}->wrapped().window());\n";
-                $rootString .= "    if (!owner)\n";
-                $rootString .= "        return false;\n";
-                $rootString .= "    if (reason) [[unlikely]]\n";
-                $rootString .= "        *reason = \"Reachable from Window\"_s;\n";
-            } elsif (GetGenerateIsReachable($interface) eq "ReachableFromNavigator") {
-                $implIncludes{"Navigator.h"} = 1;
-                $implIncludes{"WorkerNavigator.h"} = 1;
-                $rootString  = "    NavigatorBase* owner = WTF::getPtr(js${interfaceName}->wrapped().navigator());\n";
-                $rootString .= "    if (!owner)\n";
-                $rootString .= "        return false;\n";
-                $rootString .= "    if (reason) [[unlikely]]\n";
-                $rootString .= "        *reason = \"Reachable from Navigator\"_s;\n";
-            } elsif (GetGenerateIsReachable($interface) eq "ImplCanvasBase") {
-                $rootString  = "    auto& owner = js${interfaceName}->wrapped().canvasBase();\n";
-                $rootString .= "    if (reason) [[unlikely]]\n";
-                $rootString .= "        *reason = \"Reachable from CanvasBase\"_s;\n";
-            } elsif (GetGenerateIsReachable($interface) eq "ImplDocument") {
-                $rootString  = "    Document* owner = WTF::getPtr(js${interfaceName}->wrapped().document());\n";
-                $rootString .= "    if (!owner)\n";
-                $rootString .= "        return false;\n";
-                $rootString .= "    if (reason) [[unlikely]]\n";
-                $rootString .= "        *reason = \"Reachable from Document\"_s;\n";
-            } elsif (GetGenerateIsReachable($interface) eq "ImplElementRoot") {
-                $implIncludes{"Element.h"} = 1;
-                $implIncludes{"JSNodeCustom.h"} = 1;
-                $rootString  = "    Element* owner = WTF::getPtr(js${interfaceName}->wrapped().element());\n";
-                $rootString .= "    if (!owner)\n";
-                $rootString .= "        return false;\n";
-                $rootString .= "    if (reason) [[unlikely]]\n";
-                $rootString .= "        *reason = \"Reachable from ${interfaceName}Owner\"_s;\n";
-            } elsif (GetGenerateIsReachable($interface) eq "ImplOwnerNodeRoot") {
-                $implIncludes{"Element.h"} = 1;
-                $implIncludes{"JSNodeCustom.h"} = 1;
-                $rootString  = "    auto* owner = WTF::getPtr(js${interfaceName}->wrapped().ownerNode());\n";
-                $rootString .= "    if (reason) [[unlikely]]\n";
-                $rootString .= "        *reason = \"Reachable from ${interfaceName} ownerNode\"_s;\n";
-            } elsif (GetGenerateIsReachable($interface) eq "ImplScriptExecutionContext") {
-                $rootString  = "    ScriptExecutionContext* owner = WTF::getPtr(js${interfaceName}->wrapped().scriptExecutionContext());\n";
-                $rootString .= "    if (!owner)\n";
-                $rootString .= "        return false;\n";
-                $rootString .= "    if (reason) [[unlikely]]\n";
-                $rootString .= "        *reason = \"Reachable from ScriptExecutionContext\"_s;\n";
-            } elsif (GetGenerateIsReachable($interface) eq "ImplWebXRSessionRoot") {
-                $rootString  = "    WebXRSession* owner = WTF::getPtr(js${interfaceName}->wrapped().session());\n";
-                $rootString .= "    if (!owner)\n";
-                $rootString .= "        return false;\n";
-                $rootString .= "    if (reason) [[unlikely]]\n";
-                $rootString .= "        *reason = \"Reachable from WebXRSession\"_s;\n";
-            } else {
-                $rootString  = "    auto& owner = js${interfaceName}->wrapped();\n";
-                $rootString .= "    if (reason) [[unlikely]]\n";
-                $rootString .= "        *reason = \"Reachable from js${interfaceName}\"_s;\n";
-            }
-
-            $rootString =~ s/^    (\S.*? owner = )/    \/\/ Cannot ref on the GC thread.\n    SUPPRESS_UNCOUNTED_LOCAL SUPPRESS_UNCHECKED_LOCAL $1/;
+            my $rootString = GenerateIsReachableOwnerString($interface, "js${interfaceName}->wrapped()");
             push(@implContent, $rootString);
-            push(@implContent, "    return containsWebCoreOpaqueRoot(visitor, owner);\n");
+            push(@implContent, "    return " . GenerateIsReachableOwnerTest($interface) . ";\n");
         } else {
             if (!$emittedJSCast) {
                 push(@implContent, "    UNUSED_PARAM(handle);\n");
@@ -5799,7 +6049,7 @@ sub GenerateImplementation
         push(@implContent, "}\n\n");
     }
 
-    if (ShouldGenerateWrapperOwnerCode($hasParent, $interface) && !$interface->extendedAttributes->{JSCustomFinalize}) {
+    if (ShouldGenerateWrapperOwnerCode($hasParent, $interface) && !$interface->extendedAttributes->{JSCustomFinalize} && !$isGCAllocated) {
         push(@implContent, "JSC::WeakHandleOwner::FinalizeResult JS${interfaceName}Owner::finalize(JSC::Handle<JSC::Unknown> handle, void* context)\n");
         push(@implContent, "{\n");
         push(@implContent, "    SUPPRESS_MEMORY_UNSAFE_CAST auto* js${interfaceName} = static_cast<JS${interfaceName}*>(handle.slot()->asCell());\n");
@@ -5933,6 +6183,345 @@ END
     push(@implContent, "\n#endif // ${conditionalString}\n") if $conditionalString;
 }
 
+# The owner computation of [GenerateIsReachable], as C++ statements that set `owner` (or return false),
+# with `reason` assignments. $wrapped is the C++ expression for the wrapped object.
+sub GenerateIsReachableOwnerString
+{
+    my ($interface, $wrapped) = @_;
+
+    my $interfaceName = $interface->type->name;
+    my $implType = GetImplClassName($interface);
+
+    my $rootString;
+    if (GetGenerateIsReachable($interface) eq "Impl") {
+        $rootString  = "    ${implType}* owner = &${wrapped};\n";
+        $rootString .= "    if (reason) [[unlikely]]\n";
+        $rootString .= "        *reason = \"Reachable from ${interfaceName}\"_s;\n";
+    } elsif (GetGenerateIsReachable($interface) eq "ReachableFromDOMWindow") {
+        # root(DOMWindow*) needs window() to convert to DOMWindow*.
+        $implIncludes{"LocalDOMWindow.h"} = 1;
+        $rootString  = "    auto* owner = WTF::getPtr(${wrapped}.window());\n";
+        $rootString .= "    if (!owner)\n";
+        $rootString .= "        return false;\n";
+        $rootString .= "    if (reason) [[unlikely]]\n";
+        $rootString .= "        *reason = \"Reachable from Window\"_s;\n";
+    } elsif (GetGenerateIsReachable($interface) eq "ReachableFromNavigator") {
+        $implIncludes{"Navigator.h"} = 1;
+        $implIncludes{"WorkerNavigator.h"} = 1;
+        $rootString  = "    NavigatorBase* owner = WTF::getPtr(${wrapped}.navigator());\n";
+        $rootString .= "    if (!owner)\n";
+        $rootString .= "        return false;\n";
+        $rootString .= "    if (reason) [[unlikely]]\n";
+        $rootString .= "        *reason = \"Reachable from Navigator\"_s;\n";
+    } elsif (GetGenerateIsReachable($interface) eq "ImplCanvasBase") {
+        $rootString  = "    auto& owner = ${wrapped}.canvasBase();\n";
+        $rootString .= "    if (reason) [[unlikely]]\n";
+        $rootString .= "        *reason = \"Reachable from CanvasBase\"_s;\n";
+    } elsif (GetGenerateIsReachable($interface) eq "ImplDocument") {
+        $implIncludes{"Document.h"} = 1;
+        $rootString  = "    Document* owner = WTF::getPtr(${wrapped}.document());\n";
+        $rootString .= "    if (!owner)\n";
+        $rootString .= "        return false;\n";
+        $rootString .= "    if (reason) [[unlikely]]\n";
+        $rootString .= "        *reason = \"Reachable from Document\"_s;\n";
+    } elsif (GetGenerateIsReachable($interface) eq "ImplElementRoot") {
+        $implIncludes{"Element.h"} = 1;
+        $implIncludes{"JSNodeCustom.h"} = 1;
+        $rootString  = "    Element* owner = WTF::getPtr(${wrapped}.element());\n";
+        $rootString .= "    if (!owner)\n";
+        $rootString .= "        return false;\n";
+        $rootString .= "    if (reason) [[unlikely]]\n";
+        $rootString .= "        *reason = \"Reachable from ${interfaceName}Owner\"_s;\n";
+    } elsif (GetGenerateIsReachable($interface) eq "ImplOwnerNodeRoot") {
+        $implIncludes{"Element.h"} = 1;
+        $implIncludes{"JSNodeCustom.h"} = 1;
+        $rootString  = "    auto* owner = WTF::getPtr(${wrapped}.ownerNode());\n";
+        $rootString .= "    if (reason) [[unlikely]]\n";
+        $rootString .= "        *reason = \"Reachable from ${interfaceName} ownerNode\"_s;\n";
+    } elsif (GetGenerateIsReachable($interface) eq "ImplScriptExecutionContext") {
+        $rootString  = "    ScriptExecutionContext* owner = WTF::getPtr(${wrapped}.scriptExecutionContext());\n";
+        $rootString .= "    if (!owner)\n";
+        $rootString .= "        return false;\n";
+        $rootString .= "    if (reason) [[unlikely]]\n";
+        $rootString .= "        *reason = \"Reachable from ScriptExecutionContext\"_s;\n";
+    } elsif (GetGenerateIsReachable($interface) eq "ImplWebXRSessionRoot") {
+        $rootString  = "    WebXRSession* owner = WTF::getPtr(${wrapped}.session());\n";
+        $rootString .= "    if (!owner)\n";
+        $rootString .= "        return false;\n";
+        $rootString .= "    if (reason) [[unlikely]]\n";
+        $rootString .= "        *reason = \"Reachable from WebXRSession\"_s;\n";
+    } else {
+        $rootString  = "    auto& owner = ${wrapped};\n";
+        $rootString .= "    if (reason) [[unlikely]]\n";
+        $rootString .= "        *reason = \"Reachable from js${interfaceName}\"_s;\n";
+    }
+
+    $rootString =~ s/^    (\S.*? owner = )/    \/\/ Cannot ref on the GC thread.\n    SUPPRESS_UNCOUNTED_LOCAL SUPPRESS_UNCHECKED_LOCAL $1/;
+
+    return $rootString;
+}
+
+# [GCAllocated]: the in-place construction of the cell header (called by allocateGCObjectImpl
+# through GCTypeInfo) and the out-of-line wrapper used by isolated worlds.
+sub GenerateGCAllocatedCellCreation
+{
+    my ($outputArray, $interface, $className, $implType) = @_;
+
+    AddToImplIncludes("GCAllocation.h");
+    AddToImplIncludes("GCDOMHeap.h");
+    AddToImplIncludes("GCObject.h");
+    AddToImplIncludes("<JavaScriptCore/IsoSubspaceInlines.h>");
+    AddToImplIncludes("<JavaScriptCore/WeakInlines.h>");
+
+    push(@$outputArray, "void ${className}::constructCell(JSC::JSCell* cell, JSC::VM& vm, JSC::Structure* structure)\n");
+    push(@$outputArray, "{\n");
+    push(@$outputArray, "    // Called by allocateGCObjectImpl right after the allocation, with no safepoint in between, and\n");
+    push(@$outputArray, "    // before the ${implType} constructor runs. structure is the inert or the born-exposed Structure.\n");
+    push(@$outputArray, "    auto* wrapper = new (NotNull, cell) ${className}(vm, structure);\n");
+    push(@$outputArray, "    wrapper->finishCreation(vm);\n");
+    push(@$outputArray, "}\n\n");
+
+    push(@$outputArray, "${className}* ${className}::createOutOfLine(JSC::Structure* structure, JSDOMGlobalObject& globalObject, ${implType}& impl)\n");
+    push(@$outputArray, "{\n");
+    push(@$outputArray, "    auto& vm = globalObject.vm();\n");
+    push(@$outputArray, "    auto& world = globalObject.world();\n");
+    push(@$outputArray, "    ASSERT(!world.isNormal());\n");
+    push(@$outputArray, "    // Out-of-line layout: header, butterfly, then the ${implType}* at +16, flagged by the cell's perCellBit.\n");
+    push(@$outputArray, "    static_assert(sizeof(${className}) == inlineObjectOffset);\n");
+    push(@$outputArray, "    constexpr size_t cellSize = WTF::roundUpToMultipleOf<16>(sizeof(${className}) + sizeof(void*));\n");
+    push(@$outputArray, "    void* cell = gcDOMHeap(vm).outOfLineWrapperSpace().allocate(vm, cellSize, nullptr, JSC::AllocationFailureMode::Assert);\n");
+    push(@$outputArray, "#if ENABLE(GC_VALIDATION)\n");
+    push(@$outputArray, "    vm.setInitializingObjectClass(info());\n");
+    push(@$outputArray, "#endif\n");
+    push(@$outputArray, "    auto* wrapper = new (NotNull, cell) ${className}(vm, structure);\n");
+    push(@$outputArray, "    *std::bit_cast<${implType}::GCRootType**>(std::bit_cast<uintptr_t>(wrapper) + inlineObjectOffset) = &impl;\n");
+    push(@$outputArray, "    wrapper->setPerCellBit(true);\n");
+    push(@$outputArray, "    wrapper->finishCreation(vm);\n");
+    push(@$outputArray, "    SUPPRESS_UNCOUNTED_ARG weakAdd(world.wrappers(), wrapperKey(&impl), JSC::Weak<JSC::JSObject>(wrapper, wrapperOwner(world, &impl), &world));\n");
+    push(@$outputArray, "    return wrapper;\n");
+    push(@$outputArray, "}\n\n");
+}
+
+sub GenerateGCAllocatedVisitChildren
+{
+    my ($outputArray, $interface, $className) = @_;
+
+    AddToImplIncludes("GCAllocation.h");
+    AddToImplIncludes("GCObject.h");
+    AddToImplIncludes("GCVisitInlines.h") if IsGCAllocatedRoot($interface);
+
+    push(@$outputArray, "template<typename Visitor>\n");
+    push(@$outputArray, "void ${className}::visitChildrenImpl(JSCell* cell, Visitor& visitor)\n");
+    push(@$outputArray, "{\n");
+    push(@$outputArray, "    auto* thisObject = uncheckedDowncast<${className}>(cell);\n");
+    push(@$outputArray, "    ASSERT_GC_OBJECT_INHERITS(thisObject, info());\n");
+    if (IsGCAllocatedRoot($interface)) {
+        push(@$outputArray, "    if (thisObject->isOutOfLineWrapper()) [[unlikely]] {\n");
+        push(@$outputArray, "        Base::visitChildren(thisObject, visitor);\n");
+        push(@$outputArray, "        // An isolated-world wrapper keeps the object, and so its inline cell, alive.\n");
+        push(@$outputArray, "        visitor.appendUnbarriered(gcCell(thisObject->wrapped()));\n");
+        push(@$outputArray, "    } else {\n");
+        push(@$outputArray, "        // The C++ trace function of the cell's C++ class (which may be a subclass of the JS class's\n");
+        push(@$outputArray, "        // class), found through the cell's subspace. It reads only zero-valid fields, never the vptr.\n");
+        push(@$outputArray, "        auto& typeInfo = gcTypeInfoForInlineCell(thisObject);\n");
+        push(@$outputArray, "        // An unexposed cell's JSObject part is its class's inert Structure and no butterfly (GCVisitInlines.h).\n");
+        push(@$outputArray, "        if (!canSkipJSObjectPartOfInlineGCCell(thisObject, typeInfo, visitor))\n");
+        push(@$outputArray, "            Base::visitChildren(thisObject, visitor);\n");
+        push(@$outputArray, "        void* object = std::bit_cast<void*>(std::bit_cast<uintptr_t>(thisObject) + inlineObjectOffset);\n");
+        push(@$outputArray, "        if constexpr (std::is_same_v<Visitor, JSC::SlotVisitor>)\n");
+        push(@$outputArray, "            typeInfo.visitSlot(object, visitor);\n");
+        push(@$outputArray, "        else\n");
+        push(@$outputArray, "            typeInfo.visitAbstract(object, visitor);\n");
+        if (IsGCAllocatedRootWithNonGCParent($interface)) {
+            # JSEventTarget's [JSCustomMarkFunction] is not in this class's chain. Zero-valid: a zeroed body has no event
+            # target data. (EventTargetInlines.h comes with JSEventTarget.h, which the prototype chain needs.)
+            push(@$outputArray, "        // What JSEventTarget::visitAdditionalChildrenInGCThread does for refcounted event targets.\n");
+            push(@$outputArray, "        thisObject->wrapped().visitJSEventListenersInGCThread(visitor);\n");
+        }
+        push(@$outputArray, "    }\n");
+    } else {
+        push(@$outputArray, "    Base::visitChildren(thisObject, visitor);\n");
+    }
+    # Custom marks and cache slots also run for out-of-line wrappers: redundant (the inline cell runs them too), but correct.
+    push(@$outputArray, "    thisObject->visitAdditionalChildrenInGCThread(visitor);\n") if $interface->extendedAttributes->{JSCustomMarkFunction};
+    if ($interface->extendedAttributes->{ReportExtraMemoryCost}) {
+        # Only the inline cell reports, so that an isolated-world wrapper does not count the memory twice. This can run
+        # before the C++ constructor (zeroed body), so memoryCost() must read only zero-valid fields.
+        push(@$outputArray, "    if (!thisObject->isOutOfLineWrapper()) {\n");
+        push(@$outputArray, "        // Cannot ref on the GC thread.\n");
+        push(@$outputArray, "        SUPPRESS_UNCOUNTED_ARG SUPPRESS_UNCHECKED_ARG visitor.reportExtraMemoryVisited(thisObject->wrapped().memoryCost());\n");
+        if ($interface->extendedAttributes->{ReportExternalMemoryCost}) {
+            push(@$outputArray, "#if ENABLE(RESOURCE_USAGE)\n");
+            push(@$outputArray, "        visitor.reportExternalMemoryVisited(thisObject->wrapped().externalMemoryCost());\n");
+            push(@$outputArray, "#endif\n");
+        }
+        push(@$outputArray, "    }\n");
+    }
+    foreach my $attribute (@{$interface->attributes}) {
+        next unless $attribute->extendedAttributes->{CachedAttribute};
+        my $conditionalString = $codeGenerator->GenerateConditionalString($attribute);
+        my $name = $codeGenerator->WK_ucfirst($attribute->name);
+        push(@$outputArray, "#if ${conditionalString}\n") if $conditionalString;
+        if ($attribute->extendedAttributes->{CachedAttribute} eq "OutOfCell") {
+            # The slot is in memory the object owns, which may not exist (rare data). The hook returns early then,
+            # and never creates it: it runs on a GC thread, possibly on a zeroed body.
+            push(@$outputArray, "    thisObject->wrapped().visitCached${name}InGCThread(visitor);\n");
+        } else {
+            push(@$outputArray, "    thisObject->wrapped().cached${name}().visitInGCThread(visitor);\n");
+        }
+        push(@$outputArray, "#endif\n") if $conditionalString;
+    }
+    push(@$outputArray, "}\n\n");
+    push(@$outputArray, "DEFINE_VISIT_CHILDREN(${className});\n\n");
+}
+
+# [GCAllocated] + [ActiveDOMObject]: there is no wrapper owner for the inline cell. Instead GCTypeInfo binds this
+# static, and the heap's pending-activity constraint marks exposed cells for which it returns true. It is the
+# test today's generated owners make, run with the world stopped. Exposure happens after the C++ constructor,
+# so the object is fully constructed (hasPendingActivity() is virtual).
+sub GenerateGCAllocatedHasPendingActivity
+{
+    my ($outputArray, $interface, $className, $implType) = @_;
+
+    push(@$outputArray, "bool ${className}::hasPendingActivity(const void* object)\n");
+    push(@$outputArray, "{\n");
+    push(@$outputArray, "    // object is the GC root at cell + 16, and only exposed (so constructed) cells are asked.\n");
+    push(@$outputArray, "    SUPPRESS_UNCOUNTED_LOCAL auto& impl = *static_cast<const ${implType}*>(static_cast<const ${implType}::GCRootType*>(object));\n");
+    push(@$outputArray, "    return !impl.isContextStopped() && impl.hasPendingActivity();\n");
+    push(@$outputArray, "}\n\n");
+}
+
+sub GenerateGCAllocatedOutOfLineOwner
+{
+    my ($outputArray, $interface, $className, $implType) = @_;
+
+    my $interfaceName = $interface->type->name;
+    my $ownerClassName = "${className}OutOfLineOwner";
+    my $wrapperVariable = "js${interfaceName}";
+
+    if (GetCustomIsReachable($interface)) {
+        push(@$outputArray, "bool ${className}::isReachableFromOpaqueRoots(void* object, AbstractSlotVisitor& visitor)\n");
+        push(@$outputArray, "{\n");
+        push(@$outputArray, "    // object is the ${implType} at cell + 16, and the cell is its main-world wrapper.\n");
+        push(@$outputArray, "    SUPPRESS_UNCOUNTED_LOCAL auto& impl = *static_cast<${implType}*>(object);\n");
+        push(@$outputArray, "    return isWrapperReachableFromOpaqueRoots(*JSC::asObject(gcCell(impl)), impl, visitor, nullptr);\n");
+        push(@$outputArray, "}\n\n");
+
+        push(@$outputArray, "${ownerClassName}::${ownerClassName}(ClangVTableWorkaroundTag) { }\n\n");
+        push(@$outputArray, "bool ${ownerClassName}::isReachableFromOpaqueRoots(JSC::Handle<JSC::Unknown> handle, void*, AbstractSlotVisitor& visitor, ASCIILiteral* reason)\n");
+        push(@$outputArray, "{\n");
+        push(@$outputArray, "    auto* ${wrapperVariable} = uncheckedDowncast<${className}>(handle.slot()->asCell());\n");
+        push(@$outputArray, "    // Cannot ref on the GC thread.\n");
+        push(@$outputArray, "    SUPPRESS_UNCOUNTED_ARG return ${className}::isWrapperReachableFromOpaqueRoots(*${wrapperVariable}, ${wrapperVariable}->wrapped(), visitor, reason);\n");
+        push(@$outputArray, "}\n\n");
+    } elsif (GetGenerateIsReachable($interface)) {
+        AddToImplIncludes("WebCoreOpaqueRootInlines.h");
+
+        my $rootString = GenerateIsReachableOwnerString($interface, "wrapped");
+        my ($reason) = $rootString =~ /\*reason = (".*?"_s);/;
+        $rootString =~ s/    if \(reason\) \[\[unlikely\]\]\n        \*reason = [^\n]*\n//g;
+
+        push(@$outputArray, "bool ${className}::isReachableFromOpaqueRoots(void* object, AbstractSlotVisitor& visitor)\n");
+        push(@$outputArray, "{\n");
+        push(@$outputArray, "    // object is the ${implType} at cell + 16. Only exposed cells are asked (the conditional-roots constraint),\n");
+        push(@$outputArray, "    // plus out-of-line wrappers through ${ownerClassName}.\n");
+        push(@$outputArray, "    SUPPRESS_UNCOUNTED_LOCAL auto& wrapped = *static_cast<${implType}*>(object);\n");
+        push(@$outputArray, $rootString);
+        push(@$outputArray, "    return " . GenerateIsReachableOwnerTest($interface) . ";\n");
+        push(@$outputArray, "}\n\n");
+
+        push(@$outputArray, "${ownerClassName}::${ownerClassName}(ClangVTableWorkaroundTag) { }\n\n");
+        push(@$outputArray, "bool ${ownerClassName}::isReachableFromOpaqueRoots(JSC::Handle<JSC::Unknown> handle, void*, AbstractSlotVisitor& visitor, ASCIILiteral* reason)\n");
+        push(@$outputArray, "{\n");
+        push(@$outputArray, "    auto* ${wrapperVariable} = uncheckedDowncast<${className}>(handle.slot()->asCell());\n");
+        push(@$outputArray, "    if (!${className}::isReachableFromOpaqueRoots(&${wrapperVariable}->wrapped(), visitor))\n");
+        push(@$outputArray, "        return false;\n");
+        push(@$outputArray, "    if (reason) [[unlikely]]\n");
+        push(@$outputArray, "        *reason = ${reason};\n");
+        push(@$outputArray, "    return true;\n");
+        push(@$outputArray, "}\n\n");
+    } else {
+        # The isolated-world wrapper lives as long as the object (phase3-spec §10.2): its JS identity and
+        # expandos then survive GC as they do in the main world, where the inline cell is the wrapper. Not a
+        # cycle: the wrapper keeps the inline cell alive only once it is itself marked.
+        push(@$outputArray, "${ownerClassName}::${ownerClassName}(ClangVTableWorkaroundTag) { }\n\n");
+        push(@$outputArray, "bool ${ownerClassName}::isReachableFromOpaqueRoots(JSC::Handle<JSC::Unknown> handle, void*, AbstractSlotVisitor& visitor, ASCIILiteral* reason)\n");
+        push(@$outputArray, "{\n");
+        push(@$outputArray, "    auto* ${wrapperVariable} = uncheckedDowncast<${className}>(handle.slot()->asCell());\n");
+        push(@$outputArray, "    // The inline cell is the object (and its main-world wrapper).\n");
+        push(@$outputArray, "    if (!visitor.isMarked(gcCell(${wrapperVariable}->wrapped())))\n");
+        push(@$outputArray, "        return false;\n");
+        push(@$outputArray, "    if (reason) [[unlikely]]\n");
+        push(@$outputArray, "        *reason = \"Wrapped GC object is marked\"_s;\n");
+        push(@$outputArray, "    return true;\n");
+        push(@$outputArray, "}\n\n");
+    }
+
+    push(@$outputArray, "JSC::WeakHandleOwner::FinalizeResult ${ownerClassName}::finalize(JSC::Handle<JSC::Unknown> handle, void* context)\n");
+    push(@$outputArray, "{\n");
+    push(@$outputArray, "    SUPPRESS_MEMORY_UNSAFE_CAST auto* ${wrapperVariable} = static_cast<${className}*>(handle.slot()->asCell());\n");
+    push(@$outputArray, "    ASSERT(${wrapperVariable}->isOutOfLineWrapper());\n");
+    push(@$outputArray, "    auto& world = *static_cast<DOMWrapperWorld*>(context);\n");
+    push(@$outputArray, "    SUPPRESS_UNCOUNTED_ARG weakRemove(world.wrappers(), wrapperKey(&${wrapperVariable}->wrapped()), ${wrapperVariable});\n");
+    push(@$outputArray, "    return FinalizeResult::KeepImpl;\n");
+    push(@$outputArray, "}\n\n");
+}
+
+# [GCAllocated] constructors allocate the object born exposed (GCExposureScope) with the final
+# Structure, which is computed (including any new.target subclass Structure) before the C++ create().
+sub GenerateGCAllocatedConstructorTail
+{
+    my ($outputArray, $interface, $functionString) = @_;
+
+    my $IDLType = GetIDLType($interface, $interface->type);
+    my $implType = GetImplClassName($interface);
+
+    AddToImplIncludes("GCAllocation.h");
+    AddToImplIncludes("GCObject.h");
+    AddToImplIncludes("JSDOMConvertInterface.h");
+    AddToImplIncludes("JSDOMGCWrapper.h");
+    AddToImplIncludes("<JavaScriptCore/StructureCreateInlines.h>");
+
+    push(@$outputArray, "    auto& globalObject = *castedThis->realm();\n");
+    push(@$outputArray, "    if (!globalObject.world().isNormal()) [[unlikely]] {\n");
+    push(@$outputArray, "        // Objects constructed in an isolated world stay unexposed in the normal world. This world gets an out-of-line wrapper.\n");
+    # create() returns T& for nodes (INTERFACE-CHANGES P4-H2), Ref<T> or ExceptionOr of either for other GC classes.
+    push(@$outputArray, "        decltype(auto) object = ${functionString};\n");
+    push(@$outputArray, "        if constexpr (IsExceptionOr<decltype(object)>)\n");
+    push(@$outputArray, "            RETURN_IF_EXCEPTION(throwScope, { });\n");
+    push(@$outputArray, "        auto jsValue = toJSNewlyCreated<${IDLType}>(*lexicalGlobalObject, globalObject, throwScope, std::forward<decltype(object)>(object));\n");
+    push(@$outputArray, "        if constexpr (IsExceptionOr<decltype(object)>)\n");
+    push(@$outputArray, "            RETURN_IF_EXCEPTION(throwScope, { });\n");
+    push(@$outputArray, "        setSubclassStructureIfNeeded<${implType}>(lexicalGlobalObject, callFrame, asObject(jsValue));\n");
+    push(@$outputArray, "        RETURN_IF_EXCEPTION(throwScope, { });\n");
+    push(@$outputArray, "        return JSValue::encode(jsValue);\n");
+    push(@$outputArray, "    }\n");
+    push(@$outputArray, "    auto* structure = getGCConstructionStructure<${implType}>(lexicalGlobalObject, callFrame, globalObject);\n");
+    push(@$outputArray, "    RETURN_IF_EXCEPTION(throwScope, { });\n");
+    push(@$outputArray, "    GCExposureScope exposureScope(vm, *structure);\n");
+    push(@$outputArray, "    decltype(auto) object = ${functionString};\n");
+    push(@$outputArray, "    if constexpr (IsExceptionOr<decltype(object)>)\n");
+    push(@$outputArray, "        RETURN_IF_EXCEPTION(throwScope, { });\n");
+    # A generic lambda, so that the ExceptionOr-only branch is discarded for a plain T& or Ref.
+    # The casts accept T& and Ref<T> (whose operator T& they use), and nothing that may be null.
+    push(@$outputArray, "    auto* impl = [&](auto& result) -> ${implType}* {\n");
+    push(@$outputArray, "        if constexpr (IsExceptionOr<decltype(result)>) {\n");
+    push(@$outputArray, "            if (result.hasException()) [[unlikely]] {\n");
+    push(@$outputArray, "                propagateException(*lexicalGlobalObject, throwScope, result.releaseException());\n");
+    push(@$outputArray, "                return nullptr;\n");
+    push(@$outputArray, "            }\n");
+    push(@$outputArray, "            return &const_cast<${implType}&>(static_cast<const ${implType}&>(result.returnValue()));\n");
+    push(@$outputArray, "        } else\n");
+    push(@$outputArray, "            return &static_cast<${implType}&>(result);\n");
+    push(@$outputArray, "    }(object);\n");
+    push(@$outputArray, "    if (!impl) [[unlikely]]\n");
+    push(@$outputArray, "        return { };\n");
+    push(@$outputArray, "    // create() may have allocated another object of this class first, which consumed the scope.\n");
+    push(@$outputArray, "    if (!exposureScope.wasConsumed() || !impl->isGCExposed())\n");
+    push(@$outputArray, "        exposeGCObjectWithStructure(gcCell(*impl), *structure);\n");
+    push(@$outputArray, "    return JSValue::encode(gcCell(*impl));\n");
+}
+
 sub GenerateAttributeGetterAndSetterDeclaration
 {
     my ($outputArray, $interface, $className, $attribute) = @_;
@@ -6063,7 +6652,7 @@ sub GenerateAttributeGetterBodyDefinition
             push(@$outputArray, "    return JS" . $constructorType . "::${constructorGetter}(JSC::getVM(&lexicalGlobalObject), thisObject.realm());\n");
         }
     } else {
-        if ($attribute->extendedAttributes->{CachedAttribute}) {
+        if ($attribute->extendedAttributes->{CachedAttribute} && !IsGCAllocated($interface)) {
             push(@$outputArray, "    if (JSValue cachedValue = thisObject.m_" . $attribute->name . ".get())\n");
             push(@$outputArray, "        return cachedValue;\n");
         }
@@ -6140,7 +6729,15 @@ sub GenerateAttributeGetterBodyDefinition
             }
         }
 
-        if ($attribute->extendedAttributes->{CachedAttribute}) {
+        if ($attribute->extendedAttributes->{CachedAttribute} && IsGCAllocated($interface)) {
+            # The cache slot is a JSValueInWrappedObject in the C++ object (wrapper slots would overlap the
+            # embedded object). cachedPropertyValue uses the inline cell as the write-barrier owner.
+            AddToImplIncludes("JSValueInWrappedObjectInlines.h", $conditional);
+            my $cachedSlot = "impl.cached" . $codeGenerator->WK_ucfirst($attribute->name) . "()";
+            push(@$outputArray, "    RELEASE_AND_RETURN(throwScope, cachedPropertyValue(throwScope, lexicalGlobalObject, thisObject, ${cachedSlot}, [&](JSC::ThrowScope&) -> JSC::JSValue {\n");
+            push(@$outputArray, "        return ${toJSExpression};\n");
+            push(@$outputArray, "    }));\n");
+        } elsif ($attribute->extendedAttributes->{CachedAttribute}) {
             push(@$outputArray, "    JSValue result = ${toJSExpression};\n");
             push(@$outputArray, "    RETURN_IF_EXCEPTION(throwScope, { });\n") if ($needThrowScope);
             push(@$outputArray, "    thisObject.m_" . $attribute->name . ".set(JSC::getVM(&lexicalGlobalObject), &thisObject, result);\n");
@@ -7091,8 +7688,27 @@ sub IsInterfaceConversionResult
     my ($interface, $type) = @_;
 
     return 0 if $type->name eq "XPathNSResolver";
+    # Converting to a GC interface yields T& or T* (IDLInterface<T>::ConversionResultType), which is passed as is.
+    return 0 if IsGCAllocatedInterfaceType($interface, $type);
 
     return GetIDLType($interface, $type) =~ /^(IDLNullable<)?IDLInterface</;
+}
+
+# Whether $type names a [GCAllocated] interface. The bindings do not ref those: IDLInterface<T> conversions
+# yield T& (T* if nullable), whose JSValue (an argument, or the value being set) keeps the object alive for the
+# call. That should agree with IsGCAllocated<T> in C++. If only C++ says GC, the generated .get() does not
+# compile; if only the IDL does, the Ref<T>/RefPtr<T> result converts to T&/T* and keeps today's pin.
+sub IsGCAllocatedInterfaceType
+{
+    my ($interface, $type) = @_;
+
+    return 0 unless $codeGenerator->IsInterfaceType($type);
+    return 0 unless GetIDLType($interface, $type) =~ /^(IDLNullable<)?IDLInterface</;
+    return IsGCAllocated($interface) if $type->name eq $interface->type->name;
+    # An interface whose IDL file is not known to this build (or the bindings tests) is treated as not GC allocated.
+    return 0 unless $codeGenerator->IDLFileForInterface($type->name);
+    my $typeInterface = $codeGenerator->ParseInterface($interface, $type->name);
+    return $typeInterface && !$typeInterface->isCallback && IsGCAllocated($typeInterface);
 }
 
 sub GenerateArgumentConversions
@@ -9047,32 +9663,37 @@ sub GenerateConstructorDefinition
             my $functionImplementationName = $generatingLegacyFactoryFunction ? "createForLegacyFactoryFunction" : "create";
             my $functionString = GenerateOperationParametersCheck($outputArray, $operation, $interface, $functionImplementationName, "    ");
 
-            push(@$outputArray, "    auto object = ${functionString};\n");
-            push(@$outputArray, "    if constexpr (IsExceptionOr<decltype(object)>)\n");
-            push(@$outputArray, "        RETURN_IF_EXCEPTION(throwScope, { });\n");
+            if (IsGCAllocated($interface)) {
+                GenerateGCAllocatedConstructorTail($outputArray, $interface, $functionString);
+                push(@$outputArray, "}\n");
+            } else {
+                push(@$outputArray, "    auto object = ${functionString};\n");
+                push(@$outputArray, "    if constexpr (IsExceptionOr<decltype(object)>)\n");
+                push(@$outputArray, "        RETURN_IF_EXCEPTION(throwScope, { });\n");
 
-            push(@$outputArray, "    static_assert(TypeOrExceptionOrUnderlyingType<decltype(object)>::isRef);\n");
+                push(@$outputArray, "    static_assert(TypeOrExceptionOrUnderlyingType<decltype(object)>::isRef);\n");
 
-            my $IDLType = GetIDLType($interface, $interface->type);
-            my $implType = GetImplClassName($interface);
+                my $IDLType = GetIDLType($interface, $interface->type);
+                my $implType = GetImplClassName($interface);
 
-            AddToImplIncludes("JSDOMConvertInterface.h");
-            AddToImplIncludes("<JavaScriptCore/StructureCreateInlines.h>");
+                AddToImplIncludes("JSDOMConvertInterface.h");
+                AddToImplIncludes("<JavaScriptCore/StructureCreateInlines.h>");
 
-            my @constructionConversionArguments = ();
-            push(@constructionConversionArguments, "*lexicalGlobalObject");
-            push(@constructionConversionArguments, "*castedThis->realm()");
-            push(@constructionConversionArguments, "throwScope");
-            push(@constructionConversionArguments, "WTF::move(object)");
+                my @constructionConversionArguments = ();
+                push(@constructionConversionArguments, "*lexicalGlobalObject");
+                push(@constructionConversionArguments, "*castedThis->realm()");
+                push(@constructionConversionArguments, "throwScope");
+                push(@constructionConversionArguments, "WTF::move(object)");
 
-            # FIXME: toJSNewlyCreated should return JSObject* instead of JSValue.
-            push(@$outputArray, "    auto jsValue = toJSNewlyCreated<${IDLType}>(" . join(", ", @constructionConversionArguments) . ");\n");
-            push(@$outputArray, "    if constexpr (IsExceptionOr<decltype(object)>)\n");
-            push(@$outputArray, "        RETURN_IF_EXCEPTION(throwScope, { });\n");
-            push(@$outputArray, "    setSubclassStructureIfNeeded<${implType}>(lexicalGlobalObject, callFrame, asObject(jsValue));\n");
-            push(@$outputArray, "    RETURN_IF_EXCEPTION(throwScope, { });\n");
-            push(@$outputArray, "    return JSValue::encode(jsValue);\n");
-            push(@$outputArray, "}\n");
+                # FIXME: toJSNewlyCreated should return JSObject* instead of JSValue.
+                push(@$outputArray, "    auto jsValue = toJSNewlyCreated<${IDLType}>(" . join(", ", @constructionConversionArguments) . ");\n");
+                push(@$outputArray, "    if constexpr (IsExceptionOr<decltype(object)>)\n");
+                push(@$outputArray, "        RETURN_IF_EXCEPTION(throwScope, { });\n");
+                push(@$outputArray, "    setSubclassStructureIfNeeded<${implType}>(lexicalGlobalObject, callFrame, asObject(jsValue));\n");
+                push(@$outputArray, "    RETURN_IF_EXCEPTION(throwScope, { });\n");
+                push(@$outputArray, "    return JSValue::encode(jsValue);\n");
+                push(@$outputArray, "}\n");
+            }
             if (!$isOverloaded) {
                 push(@$outputArray, "JSC_ANNOTATE_HOST_FUNCTION(${constructorClassName}Construct, ${constructorClassName}::construct);\n");
             }

@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script src="../../../resources/js-test.js"></script>
+<script>
+description("internals.typeConversions() holds the nodes stored in it weakly; its JS wrapper keeps them alive.");
+
+var holder = { };
+holder.converter = internals.typeConversions();
+(function() {
+    // These nodes are referenced only by the converter.
+    var a = document.createElement("a");
+    a.expando = "record a";
+    var b = document.createTextNode("b");
+    b.expando = "record b";
+    holder.converter.setTestNodeRecord({ a: a, b: b });
+    var unionNode = document.createElement("span");
+    unionNode.expando = "union node";
+    holder.converter.testUnion = unionNode;
+    var dictionaryNode = document.createElement("div");
+    dictionaryNode.expando = "dictionary node";
+    holder.converter.testDictionary = { longValue: 1, stringValue: "s", unionValue: dictionaryNode };
+})();
+gc();
+gc();
+shouldBeEqualToString("holder.converter.testNodeRecord().a.expando", "record a");
+shouldBeEqualToString("holder.converter.testNodeRecord().b.expando", "record b");
+shouldBe("holder.converter.testNodeRecord().a.constructor", "HTMLAnchorElement");
+shouldBeEqualToString("holder.converter.testUnion.expando", "union node");
+shouldBe("holder.converter.testUnion", "holder.converter.testUnion");
+shouldBeEqualToString("holder.converter.testDictionary.unionValue.expando", "dictionary node");
+shouldBe("holder.converter.testDictionary.longValue", "1");
+shouldBeEqualToString("holder.converter.testDictionary.stringValue", "s");
+
+// Replacing the values drops the nodes.
+holder.converter.testUnion = 3;
+shouldBe("holder.converter.testUnion", "3");
+holder.converter.testDictionary = { longValue: 2, stringValue: "t", unionValue: ["x"] };
+shouldBe("holder.converter.testDictionary.unionValue", "['x']");
+holder.converter.setTestNodeRecord({ });
+shouldBe("Object.keys(holder.converter.testNodeRecord()).length", "0");
+
+// A retained text iterator does not crash when the document changes.
+internals.retainTextIteratorForDocumentContent();
+document.body.appendChild(document.createElement("div")).textContent = "changed";
+</script>
+</body>
+</html>

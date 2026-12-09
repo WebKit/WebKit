@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html>
+<body>
+<div id="target" style="width: 100px; height: 50px;"></div>
+<script src="../../../resources/js-test.js"></script>
+<script>
+description("GC-allocated ResizeObserverEntry: identity, expandos and the traced target survive GC.");
+jsTestIsAsync = true;
+
+var holder = { };
+var target = document.getElementById("target");
+var detachedTarget = document.createElement("span");
+document.createElement("div").appendChild(detachedTarget);
+
+var resizeObserver = new ResizeObserver(function(entries) {
+    holder.entry = entries[0];
+    holder.entry.expando = "resize expando";
+    resizeObserver.disconnect();
+    setTimeout(checkEntry, 0);
+});
+resizeObserver.observe(target);
+
+function checkEntry()
+{
+    gc();
+    gc();
+    shouldBeEqualToString("holder.entry.expando", "resize expando");
+    shouldBe("holder.entry.target", "target");
+    shouldBe("holder.entry.contentRect.width", "100");
+    shouldBe("holder.entry.borderBoxSize[0].blockSize", "50");
+    shouldBeTrue("holder.entry.contentRect === holder.entry.contentRect");
+
+    // The entry keeps its target's tree wrappers alive, after the target leaves the document.
+    target.firstExpando = "target expando";
+    var parent = document.createElement("p");
+    target.remove();
+    parent.appendChild(target);
+    parent.expando = "parent expando";
+    target = null;
+    parent = null;
+    gc();
+    gc();
+    shouldBeEqualToString("holder.entry.target.firstExpando", "target expando");
+    shouldBeEqualToString("holder.entry.target.parentNode.expando", "parent expando");
+    finishJSTest();
+}
+</script>
+</body>
+</html>

@@ -30,13 +30,14 @@
 #include "HTMLNames.h"
 #include "HTMLParserIdioms.h"
 #include "HTMLSelectElement.h"
+#include "JSHTMLHRElement.h"
 #include "MutableStyleProperties.h"
 #include "NodeName.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLHRElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLHRElement);
 
 using namespace HTMLNames;
 
@@ -46,14 +47,14 @@ HTMLHRElement::HTMLHRElement(const QualifiedName& tagName, Document& document)
     ASSERT(hasTagName(hrTag));
 }
 
-Ref<HTMLHRElement> HTMLHRElement::create(Document& document)
+HTMLHRElement& HTMLHRElement::create(Document& document)
 {
-    return adoptRef(*new HTMLHRElement(hrTag, document));
+    return *new HTMLHRElement(hrTag, document);
 }
 
-Ref<HTMLHRElement> HTMLHRElement::create(const QualifiedName& tagName, Document& document)
+HTMLHRElement& HTMLHRElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new HTMLHRElement(tagName, document));
+    return *new HTMLHRElement(tagName, document);
 }
 
 auto HTMLHRElement::insertionSteps(InsertionType insertionType, ContainerNode& parentOfInsertedTree) -> NeedsPostConnectionSteps
@@ -63,8 +64,8 @@ auto HTMLHRElement::insertionSteps(InsertionType insertionType, ContainerNode& p
     if (m_ownerSelect)
         return result;
 
-    if (RefPtr select = HTMLSelectElement::findOwnerSelect(parentNode(), HTMLSelectElement::ExcludeOptGroup::Yes)) {
-        m_ownerSelect = select.get();
+    if (auto* select = HTMLSelectElement::findOwnerSelect(parentNode(), HTMLSelectElement::ExcludeOptGroup::Yes)) {
+        m_ownerSelect = select;
         select->setRecalcListItems();
     }
 
@@ -92,14 +93,14 @@ void HTMLHRElement::movingSteps(MovingType movingType, ContainerNode& oldParent)
     HTMLElement::movingSteps(movingType, oldParent);
 
     RefPtr oldSelect = m_ownerSelect;
-    RefPtr newSelect = HTMLSelectElement::findOwnerSelect(parentNode(), HTMLSelectElement::ExcludeOptGroup::Yes);
+    auto* newSelect = HTMLSelectElement::findOwnerSelect(parentNode(), HTMLSelectElement::ExcludeOptGroup::Yes);
     if (oldSelect == newSelect) {
         if (newSelect)
             newSelect->setRecalcListItems();
         return;
     }
 
-    m_ownerSelect = newSelect.get();
+    m_ownerSelect = newSelect;
 
     if (oldSelect)
         oldSelect->setRecalcListItems();

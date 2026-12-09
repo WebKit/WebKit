@@ -26,11 +26,12 @@
 #include "config.h"
 #include "BackgroundFetchEvent.h"
 
+#include "JSBackgroundFetchEvent.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(BackgroundFetchEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(BackgroundFetchEvent);
 
 Ref<BackgroundFetchEvent> BackgroundFetchEvent::create(const AtomString& type, Init&& init, IsTrusted isTrusted)
 {

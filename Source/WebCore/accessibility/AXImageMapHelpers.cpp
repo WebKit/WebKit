@@ -53,7 +53,7 @@ void AXImageMapHelpers::accessibilityText(const HTMLAreaElement& areaElement, St
 
 RenderElement* AXImageMapHelpers::rendererFromAreaElement(const HTMLAreaElement& element)
 {
-    RefPtr map = ancestorsOfType<HTMLMapElement>(element).first();
+    auto* map = ancestorsOfType<HTMLMapElement>(element).first();
     return map ? map->renderer() : nullptr;
 }
 

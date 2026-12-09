@@ -25,8 +25,11 @@
 [
     Conditional=MEDIA_STREAM,
     SkipVTableValidation,
+    JSCustomMarkFunction,
     Exposed=Window
 ] interface CanvasCaptureMediaStreamTrack : MediaStreamTrack {
-    readonly attribute HTMLCanvasElement canvas;
+    // Nullable only in WebKit's implementation: null after the track's context has stopped, if
+    // nothing else kept the canvas alive (GC DOM Phase 2).
+    readonly attribute HTMLCanvasElement? canvas;
     undefined requestFrame();
 };

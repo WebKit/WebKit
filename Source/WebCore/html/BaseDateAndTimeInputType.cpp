@@ -146,7 +146,7 @@ WallTime BaseDateAndTimeInputType::valueAsDate() const
 ExceptionOr<void> BaseDateAndTimeInputType::setValueAsDate(WallTime value) const
 {
     ASSERT(element());
-    protect(element())->setValue(serializeWithMilliseconds(value.secondsSinceEpoch().milliseconds()));
+    element()->setValue(serializeWithMilliseconds(value.secondsSinceEpoch().milliseconds()));
     return { };
 }
 
@@ -157,7 +157,7 @@ WallTime BaseDateAndTimeInputType::accessibilityValueAsDate() const
         // The value for this element has not been set. Try to get a value from
         // m_dateTimeEditElement if exists. That value may have been indirectly
         // set as placeholder values for the field elements.
-        Ref dateTimeEditElement = *m_dateTimeEditElement;
+        GCKeepAliveRef dateTimeEditElement = *m_dateTimeEditElement;
         String value = dateTimeEditElement->value();
         if (value.isEmpty())
             value = dateTimeEditElement->placeholderValue();
@@ -177,14 +177,14 @@ WallTime BaseDateAndTimeInputType::accessibilityValueAsDate() const
 double BaseDateAndTimeInputType::valueAsDouble() const
 {
     ASSERT(element());
-    const Decimal value = parseToNumber(protect(element())->value(), Decimal::nan());
+    const Decimal value = parseToNumber(element()->value(), Decimal::nan());
     return value.isFinite() ? value.toDouble() : DateComponents::invalidMilliseconds();
 }
 
 ExceptionOr<void> BaseDateAndTimeInputType::setValueAsDecimal(const Decimal& newValue, TextFieldEventBehavior eventBehavior) const
 {
     ASSERT(element());
-    protect(element())->setValue(serialize(newValue), eventBehavior);
+    element()->setValue(serialize(newValue), eventBehavior);
     return { };
 }
 
@@ -196,13 +196,13 @@ bool BaseDateAndTimeInputType::typeMismatchFor(StringView value) const
 bool BaseDateAndTimeInputType::typeMismatch() const
 {
     ASSERT(element());
-    return typeMismatchFor(protect(element())->value());
+    return typeMismatchFor(element()->value());
 }
 
 bool BaseDateAndTimeInputType::hasBadInput() const
 {
     ASSERT(element());
-    return protect(element())->value()->isEmpty() && m_dateTimeEditElement && protect(m_dateTimeEditElement)->editableFieldsHaveValues();
+    return element()->value()->isEmpty() && m_dateTimeEditElement && protect(m_dateTimeEditElement)->editableFieldsHaveValues();
 }
 
 Decimal BaseDateAndTimeInputType::defaultValueForStepUp() const
@@ -236,7 +236,7 @@ String BaseDateAndTimeInputType::serializeWithComponents(const DateComponents& d
 {
     ASSERT(element());
     Decimal step;
-    if (!protect(element())->getAllowedValueStep(&step) || step.remainder(msecPerMinute).isZero())
+    if (!keepAlive(element())->getAllowedValueStep(&step) || step.remainder(msecPerMinute).isZero())
         return date.toString();
     if (step.remainder(msecPerSecond).isZero())
         return date.toString(SecondFormat::Second);
@@ -255,14 +255,14 @@ String BaseDateAndTimeInputType::localizeValue(const String& proposedValue) cons
         return proposedValue;
 
     ASSERT(element());
-    String localized = protect(protect(element())->locale())->formatDateTime(*date);
+    String localized = protect(keepAlive(element())->locale())->formatDateTime(*date);
     return localized.isEmpty() ? proposedValue : localized;
 }
 
 String BaseDateAndTimeInputType::visibleValue() const
 {
     ASSERT(element());
-    return localizeValue(protect(element())->value());
+    return localizeValue(element()->value());
 }
 
 ValueOrReference<String> BaseDateAndTimeInputType::sanitizeValue(const String& proposedValue LIFETIME_BOUND) const
@@ -275,20 +275,20 @@ ValueOrReference<String> BaseDateAndTimeInputType::sanitizeValue(const String& p
 bool BaseDateAndTimeInputType::valueMissing(StringView value) const
 {
     ASSERT(element());
-    return protect(element())->isMutable() && element()->isRequired() && value.isEmpty();
+    return keepAlive(element())->isMutable() && element()->isRequired() && value.isEmpty();
 }
 
 bool BaseDateAndTimeInputType::isKeyboardFocusable(const FocusEventData&) const
 {
     ASSERT(element());
-    Ref input = *element();
-    return !input->isReadOnly() && input->isTextFormControlFocusable();
+    auto& input = *element();
+    return !input.isReadOnly() && input.isTextFormControlFocusable();
 }
 
 bool BaseDateAndTimeInputType::isMouseFocusable() const
 {
     ASSERT(element());
-    return protect(element())->isTextFormControlFocusable();
+    return element()->isTextFormControlFocusable();
 }
 
 bool BaseDateAndTimeInputType::shouldHaveSecondField(const DateComponents& date) const
@@ -321,7 +321,7 @@ void BaseDateAndTimeInputType::setValue(const String& value, bool valueChanged, 
 void BaseDateAndTimeInputType::handleDOMActivateEvent(Event& event)
 {
     ASSERT(element());
-    if (!element()->renderer() || !protect(element())->isMutable() || !UserGestureIndicator::processingUserGesture())
+    if (!element()->renderer() || !keepAlive(element())->isMutable() || !UserGestureIndicator::processingUserGesture())
         return;
 
     m_pickerWasActivatedByKeyboard = is<KeyboardEvent>(event);
@@ -334,7 +334,7 @@ void BaseDateAndTimeInputType::handleDOMActivateEvent(Event& event)
 
 void BaseDateAndTimeInputType::handleAccessibilityActivation()
 {
-    RefPtr element = this->element();
+    GCKeepAlivePtr element = this->element();
     if (!element || !element->renderer() || !element->isMutable())
         return;
 
@@ -379,18 +379,18 @@ void BaseDateAndTimeInputType::createShadowSubtree()
     ASSERT(needsShadowSubtree());
     ASSERT(element());
 
-    Ref element = *this->element();
-    Ref document = element->document();
+    GCKeepAliveRef element = *this->element();
+    GCKeepAliveRef document = element->document();
 
-    Ref shadowRoot = *element->userAgentShadowRoot();
+    GCKeepAliveRef shadowRoot = *element->userAgentShadowRoot();
     ScriptDisallowedScope::EventAllowedScope eventAllowedScope { shadowRoot };
 
     if (document->settings().dateTimeInputsEditableComponentsEnabled()) {
-        Ref dateTimeEditElement = DateTimeEditElement::create(document, *this);
-        m_dateTimeEditElement = dateTimeEditElement.copyRef();
+        GCKeepAliveRef dateTimeEditElement = DateTimeEditElement::create(document, *this);
+        m_dateTimeEditElement = dateTimeEditElement.ptr();
         shadowRoot->appendChild(ContainerNode::ChildChange::Source::Parser, dateTimeEditElement);
     } else {
-        Ref valueContainer = HTMLDivElement::create(document);
+        GCKeepAliveRef valueContainer = HTMLDivElement::create(document);
         shadowRoot->appendChild(ContainerNode::ChildChange::Source::Parser, valueContainer);
         valueContainer->setUserAgentPart(UserAgentParts::webkitDateAndTimeValue());
     }
@@ -409,10 +409,10 @@ void BaseDateAndTimeInputType::updateInnerTextValue()
 
     createShadowSubtreeIfNeeded();
 
-    Ref input = *element();
+    GCKeepAliveRef input = *element();
 
     if (!m_dateTimeEditElement) {
-        RefPtr firstChildElement = dynamicDowncast<HTMLElement>(input->userAgentShadowRoot()->firstChild());
+        GCKeepAlivePtr firstChildElement = dynamicDowncast<HTMLElement>(input->userAgentShadowRoot()->firstChild());
         if (!firstChildElement)
             return;
         auto displayValue = visibleValue();
@@ -457,11 +457,11 @@ void BaseDateAndTimeInputType::attributeChanged(const QualifiedName& name)
     switch (name.nodeName()) {
     case AttributeNames::maxAttr:
     case AttributeNames::minAttr:
-        if (RefPtr element = this->element())
+        if (auto* element = this->element())
             element->invalidateStyleForSubtree();
         break;
     case AttributeNames::valueAttr:
-        if (RefPtr element = this->element()) {
+        if (GCKeepAlivePtr element = this->element()) {
             if (!element->hasDirtyValue())
                 updateInnerTextValue();
         }
@@ -562,14 +562,14 @@ void BaseDateAndTimeInputType::didBlurFromControl()
 {
     closeDateTimeChooser();
 
-    RefPtr element = this->element();
+    auto* element = this->element();
     if (element && element->wasChangedSinceLastFormControlChangeEvent())
         element->dispatchFormControlChangeEvent();
 }
 
 void BaseDateAndTimeInputType::didChangeValueFromControl()
 {
-    Ref input = *element();
+    GCKeepAliveRef input = *element();
 
     String value = sanitizeValue(protect(m_dateTimeEditElement)->value());
     bool valueChanged = !equalIgnoringNullity(value, input->value());
@@ -577,7 +577,7 @@ void BaseDateAndTimeInputType::didChangeValueFromControl()
     InputType::setValue(value, valueChanged, DispatchNoEvent, DoNotSet);
 
     if (!valueChanged) {
-        if (CheckedPtr cache = protect(input->document())->existingAXObjectCache()) {
+        if (CheckedPtr cache = input->document().existingAXObjectCache()) {
             // This method is called when a sub-field of a date or time input changes. An HTML input's DOM value
             // only changes when all fields are filled out, but accessibility needs to represent the partial value
             // for assistive technologies, so notify accessibility here so it can take the appropriate actions, e.g.
@@ -602,7 +602,7 @@ void BaseDateAndTimeInputType::didChangeValueFromControl()
 void BaseDateAndTimeInputType::didReceiveSpaceKeyFromControl()
 {
     ASSERT(element());
-    if (!element()->renderer() || !protect(element())->isMutable())
+    if (!element()->renderer() || !element()->isMutable())
         return;
 
     // One of our subfields received a space key event, so let's move focus into the picker.
@@ -628,19 +628,19 @@ bool BaseDateAndTimeInputType::isEditControlOwnerDisabled() const
 bool BaseDateAndTimeInputType::isEditControlOwnerReadOnly() const
 {
     ASSERT(element());
-    return protect(element())->isReadOnly();
+    return element()->isReadOnly();
 }
 
 AtomString BaseDateAndTimeInputType::localeIdentifier() const
 {
     ASSERT(element());
-    return protect(element())->effectiveLang();
+    return element()->effectiveLang();
 }
 
 void BaseDateAndTimeInputType::didChooseValue(StringView value)
 {
     ASSERT(element());
-    protect(element())->setValue(value.toString(), DispatchInputAndChangeEvent);
+    element()->setValue(value.toString(), DispatchInputAndChangeEvent);
 }
 
 void BaseDateAndTimeInputType::didEndChooser()
@@ -651,11 +651,11 @@ void BaseDateAndTimeInputType::didEndChooser()
 
 bool BaseDateAndTimeInputType::setupDateTimeChooserParameters(DateTimeChooserParameters& parameters)
 {
-    RefPtr element = this->element();
+    GCKeepAlivePtr element = this->element();
     if (!element)
         return false;
 
-    Ref document = element->document();
+    GCKeepAliveRef document = element->document();
 
     if (!document->view())
         return false;
@@ -697,7 +697,7 @@ bool BaseDateAndTimeInputType::setupDateTimeChooserParameters(DateTimeChooserPar
     parameters.wasActivatedByKeyboard = m_pickerWasActivatedByKeyboard;
 
     if (auto dataList = element->dataList()) {
-        for (Ref option : dataList->suggestions()) {
+        for (GCKeepAliveRef option : dataList->suggestions()) {
             auto label = option->label();
             auto value = option->value();
             if (!element->isValidValue(value))

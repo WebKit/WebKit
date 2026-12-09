@@ -31,6 +31,7 @@
 #include "HTMLLegendElement.h"
 #include "HTMLNames.h"
 #include "HTMLObjectElement.h"
+#include "JSHTMLFieldSetElement.h"
 #include "NodeRareData.h"
 #include "PseudoClassChangeInvalidation.h"
 #include "RenderElement.h"
@@ -41,7 +42,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLFieldSetElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLFieldSetElement);
 
 using namespace HTMLNames;
 
@@ -51,15 +52,11 @@ inline HTMLFieldSetElement::HTMLFieldSetElement(const QualifiedName& tagName, Do
     ASSERT(hasTagName(fieldsetTag));
 }
 
-HTMLFieldSetElement::~HTMLFieldSetElement()
-{
-    if (hasDisabledAttribute())
-        document().removeDisabledFieldsetElement();
-}
+HTMLFieldSetElement::~HTMLFieldSetElement() = default;
 
-Ref<HTMLFieldSetElement> HTMLFieldSetElement::create(const QualifiedName& tagName, Document& document)
+HTMLFieldSetElement& HTMLFieldSetElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new HTMLFieldSetElement(tagName, document));
+    return *new HTMLFieldSetElement(tagName, document);
 }
 
 bool HTMLFieldSetElement::isDisabledFormControl() const
@@ -87,12 +84,12 @@ static void updateFromControlElementsAncestorDisabledStateUnder(HTMLElement& sta
     it.dropAssertions();
 
     while (it != range.end()) {
-        Ref element = *it;
-        if (RefPtr listedElement = element->asValidatedFormListedElement())
+        auto& element = *it;
+        if (RefPtr listedElement = element.asValidatedFormListedElement())
             listedElement->setDisabledByAncestorFieldset(isDisabled);
 
         // Don't call setDisabledByAncestorFieldset() on form controls inside disabled fieldsets.
-        if (is<HTMLFieldSetElement>(element) && element->hasAttributeWithoutSynchronization(disabledAttr))
+        if (is<HTMLFieldSetElement>(element) && element.hasAttributeWithoutSynchronization(disabledAttr))
             it.traverseNextSkippingChildren();
         else
             it.traverseNext();
@@ -109,13 +106,13 @@ void HTMLFieldSetElement::attributeChanged(const QualifiedName& name, const Atom
         return;
 
     if (hasDisabledAttribute()) {
-        document().addDisabledFieldsetElement();
+        document().addDisabledFieldsetElement(*this);
         if (isConnected())
             document().addConnectedDisabledFieldsetElement();
         return;
     }
 
-    document().removeDisabledFieldsetElement();
+    document().removeDisabledFieldsetElement(*this);
     if (isConnected())
         document().removeConnectedDisabledFieldsetElement();
 }
@@ -145,7 +142,7 @@ void HTMLFieldSetElement::disabledStateChanged()
 
     bool thisFieldsetIsDisabled = hasAttributeWithoutSynchronization(disabledAttr);
     bool hasSeenFirstLegendElement = false;
-    for (RefPtr<HTMLElement> control = Traversal<HTMLElement>::firstChild(*this); control; control = Traversal<HTMLElement>::nextSibling(*control)) {
+    for (HTMLElement* control = Traversal<HTMLElement>::firstChild(*this); control; control = Traversal<HTMLElement>::nextSibling(*control)) {
         if (!hasSeenFirstLegendElement && is<HTMLLegendElement>(*control)) {
             hasSeenFirstLegendElement = true;
             updateFromControlElementsAncestorDisabledStateUnder(*control, false /* isDisabled */);
@@ -161,7 +158,7 @@ void HTMLFieldSetElement::childrenChanged(const ChildChange& change)
     if (!hasAttributeWithoutSynchronization(disabledAttr))
         return;
 
-    RefPtr<HTMLLegendElement> legend = Traversal<HTMLLegendElement>::firstChild(*this);
+    HTMLLegendElement* legend = Traversal<HTMLLegendElement>::firstChild(*this);
     if (!legend)
         return;
 
@@ -176,8 +173,8 @@ void HTMLFieldSetElement::didMoveToNewDocument(Document& oldDocument, Document& 
     ASSERT_WITH_SECURITY_IMPLICATION(&document() == &newDocument);
     HTMLFormControlElement::didMoveToNewDocument(oldDocument, newDocument);
     if (hasDisabledAttribute()) {
-        oldDocument.removeDisabledFieldsetElement();
-        newDocument.addDisabledFieldsetElement();
+        oldDocument.removeDisabledFieldsetElement(*this);
+        newDocument.addDisabledFieldsetElement(*this);
     }
 }
 

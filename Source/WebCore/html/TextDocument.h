@@ -30,12 +30,11 @@
 namespace WebCore {
 
 class TextDocument final : public HTMLDocument {
-    WTF_MAKE_TZONE_ALLOCATED(TextDocument);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(TextDocument);
+    WEBCORE_MAKE_NODE_ALLOCATED(TextDocument);
 public:
-    static Ref<TextDocument> create(LocalFrame* frame, const Settings& settings, const URL& url, std::optional<ScriptExecutionContextIdentifier> identifier)
+    static TextDocument& create(LocalFrame* frame, const Settings& settings, const URL& url, std::optional<ScriptExecutionContextIdentifier> identifier)
     {
-        auto document = adoptRef(*new TextDocument(frame, settings, url, identifier));
+        GCKeepAliveRef document = *new TextDocument(frame, settings, url, identifier);
         document->addToContextsMap();
         return document;
     }

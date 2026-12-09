@@ -30,10 +30,9 @@ namespace WebCore {
 class SVGTRefTargetEventListener;
 
 class SVGTRefElement final : public SVGTextPositioningElement, public SVGURIReference {
-    WTF_MAKE_TZONE_ALLOCATED(SVGTRefElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGTRefElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGTRefElement);
 public:
-    static Ref<SVGTRefElement> create(const QualifiedName&, Document&);
+    static SVGTRefElement& create(const QualifiedName&, Document&);
 
     using PropertyRegistry = SVGPropertyOwnerRegistry<SVGTRefElement, SVGTextPositioningElement, SVGURIReference>;
 

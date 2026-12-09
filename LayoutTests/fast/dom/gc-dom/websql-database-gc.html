@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script src="../../../resources/js-test.js"></script>
+<script>
+description("A WebSQL Database holds its document weakly: it keeps working while its document lives, and a removed frame's database fails quietly.");
+jsTestIsAsync = true;
+
+if (window.testRunner) {
+    testRunner.clearAllDatabases();
+    testRunner.setDatabaseQuota(327680);
+}
+
+var holder = { };
+holder.database = openDatabase("GCDOMWebSQL" + Date.now(), "1.0", "", 32768);
+holder.database.expando = "database expando";
+gc();
+gc();
+shouldBeEqualToString("holder.database.expando", "database expando");
+
+holder.database.transaction(function(tx) {
+    tx.executeSql("CREATE TABLE IF NOT EXISTS T (value)", []);
+    tx.executeSql("INSERT INTO T VALUES (?)", [42]);
+    gc();
+    tx.executeSql("SELECT value FROM T", [], function(tx, result) {
+        gc();
+        window.selected = result.rows.item(0).value;
+    });
+}, function(error) {
+    testFailed("Transaction failed: " + error.message);
+    finishJSTest();
+}, function() {
+    shouldBe("selected", "42");
+    holder.database.readTransaction(function(tx) {
+        tx.executeSql("SELECT oops FROM Missing", [], null, function(tx, error) {
+            window.statementError = error.code;
+            return false;
+        });
+    }, null, function() {
+        shouldBe("statementError", "SQLError.SYNTAX_ERR");
+        loadFrame();
+    });
+});
+
+var frame;
+function loadFrame()
+{
+    frame = document.createElement("iframe");
+    frame.src = "resources/websql-database-frame.html";
+    document.body.appendChild(frame);
+}
+
+function frameDatabaseReady()
+{
+    frame.remove();
+    frame = null;
+    setTimeout(useRemovedFrameDatabase, 0);
+}
+
+function useRemovedFrameDatabase()
+{
+    for (var i = 0; i < 5; ++i)
+        gc();
+    shouldBeEqualToString("frameDatabase.version", "1.0");
+    // The frame's database was closed when its document stopped; no callback runs.
+    frameDatabase.transaction(function() {
+        testFailed("Transaction callback ran on a closed database.");
+    }, function() {
+        testFailed("Error callback ran on a removed frame's database.");
+    });
+    gc();
+    setTimeout(finishJSTest, 100);
+}
+</script>
+</body>
+</html>

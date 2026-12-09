@@ -27,11 +27,12 @@
 #include "config.h"
 #include "CompositionEvent.h"
 
+#include "JSCompositionEvent.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(CompositionEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(CompositionEvent);
 
 CompositionEvent::CompositionEvent()
     : UIEvent(EventInterfaceType::CompositionEvent)

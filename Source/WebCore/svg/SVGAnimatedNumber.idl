@@ -27,6 +27,7 @@
 // https://svgwg.org/svg2-draft/types.html#InterfaceSVGAnimatedNumber
 
 [
+    JSCustomMarkFunction,
     SkipVTableValidation,
     Exposed=Window
 ] interface SVGAnimatedNumber {

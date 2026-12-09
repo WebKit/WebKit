@@ -62,7 +62,7 @@ static bool shouldApplyScreenFingerprintingProtections(const LocalFrame& frame)
     if (!page)
         return false;
 
-    RefPtr document = frame.document();
+    auto* document = frame.document();
     if (!document)
         return false;
 
@@ -71,7 +71,7 @@ static bool shouldApplyScreenFingerprintingProtections(const LocalFrame& frame)
 
 static bool shouldFlipScreenDimensions(const LocalFrame& frame)
 {
-    RefPtr document = frame.document();
+    GCKeepAlivePtr document = frame.document();
     return document && document->quirks().shouldFlipScreenDimensions();
 }
 

@@ -27,10 +27,9 @@
 namespace WebCore {
 
 class SVGDefsElement final : public SVGGraphicsElement {
-    WTF_MAKE_TZONE_ALLOCATED(SVGDefsElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGDefsElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGDefsElement);
 public:
-    static Ref<SVGDefsElement> create(const QualifiedName&, Document&);
+    static SVGDefsElement& create(const QualifiedName&, Document&);
 
     using PropertyRegistry = SVGPropertyOwnerRegistry<SVGDefsElement, SVGGraphicsElement>;
 

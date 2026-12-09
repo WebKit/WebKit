@@ -38,7 +38,7 @@ namespace WebCore {
 
 class DeferredPromise;
 
-class ScreenOrientation final : public ActiveDOMObject, public EventTarget, public ScreenOrientationManagerObserver, public VisibilityChangeClient, public RefCounted<ScreenOrientation> {
+class ScreenOrientation final : public ActiveDOMObject, public ScriptWrappableEventTarget, public ScreenOrientationManagerObserver, public VisibilityChangeClient, public RefCounted<ScreenOrientation> {
     WTF_MAKE_TZONE_ALLOCATED(ScreenOrientation);
 public:
     void ref() const final { RefCounted::ref(); }

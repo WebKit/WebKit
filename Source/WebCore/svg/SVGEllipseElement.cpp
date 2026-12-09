@@ -22,6 +22,7 @@
 #include "config.h"
 #include "SVGEllipseElement.h"
 
+#include "JSSVGEllipseElement.h"
 #include "LegacyRenderSVGEllipse.h"
 #include "LegacyRenderSVGResource.h"
 #include "NodeName.h"
@@ -35,7 +36,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGEllipseElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(SVGEllipseElement);
 
 inline SVGEllipseElement::SVGEllipseElement(const QualifiedName& tagName, Document& document)
     : SVGGeometryElement(tagName, document, PropertyRegistry::singleton())
@@ -52,9 +53,9 @@ inline SVGEllipseElement::SVGEllipseElement(const QualifiedName& tagName, Docume
     }
 }    
 
-Ref<SVGEllipseElement> SVGEllipseElement::create(const QualifiedName& tagName, Document& document)
+SVGEllipseElement& SVGEllipseElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new SVGEllipseElement(tagName, document));
+    return *new SVGEllipseElement(tagName, document);
 }
 
 void SVGEllipseElement::attributeChanged(const QualifiedName& name, const AtomString& oldValue, const AtomString& newValue, AttributeModificationReason attributeModificationReason)

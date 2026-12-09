@@ -27,10 +27,9 @@
 namespace WebCore {
 
 class HTMLDirectoryElement final : public HTMLElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLDirectoryElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLDirectoryElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLDirectoryElement);
 public:
-    NODELETE static Ref<HTMLDirectoryElement> create(const QualifiedName& tagName, Document&);
+    NODELETE static HTMLDirectoryElement& create(const QualifiedName& tagName, Document&);
 
     ~HTMLDirectoryElement();
 

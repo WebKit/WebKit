@@ -48,7 +48,7 @@ FrameIndexedDBAgent::~FrameIndexedDBAgent() = default;
 Inspector::Protocol::ErrorStringOr<Ref<LocalFrame>> FrameIndexedDBAgent::frameForSecurityOrigin(const String& securityOrigin)
 {
     Ref frame = m_inspectedFrame.get();
-    RefPtr document = frame->document();
+    GCKeepAlivePtr document = frame->document();
     if (!document)
         return makeUnexpected("Missing document for given frame"_s);
 

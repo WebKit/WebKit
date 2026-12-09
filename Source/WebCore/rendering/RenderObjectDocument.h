@@ -34,11 +34,15 @@
 
 namespace WebCore {
 
-inline Document& RenderObject::document() const { return m_node.get().document(); }
+inline Document& RenderObject::document() const
+{
+    RELEASE_ASSERT(m_node);
+    return m_node->document();
+}
 
 inline bool RenderObject::isDocumentElementRenderer() const
 {
-    return document().documentElement() == m_node.ptr();
+    return document().documentElement() == m_node.get();
 }
 
 inline RenderView& RenderObject::view() const LIFETIME_BOUND

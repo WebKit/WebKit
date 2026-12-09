@@ -1,0 +1,733 @@
+#!/usr/bin/env python3
+#
+# Copyright (C) 2026 Apple Inc. All rights reserved.
+#
+# Redistribution and use in source and binary forms, with or without
+# modification, are permitted provided that the following conditions
+# are met:
+# 1.  Redistributions of source code must retain the above copyright
+#     notice, this list of conditions and the following disclaimer.
+# 2.  Redistributions in binary form must reproduce the above copyright
+#     notice, this list of conditions and the following disclaimer in the
+#     documentation and/or other materials provided with the distribution.
+#
+# THIS SOFTWARE IS PROVIDED BY APPLE INC. AND ITS CONTRIBUTORS ``AS IS'' AND
+# ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+# WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+# DISCLAIMED. IN NO EVENT SHALL APPLE INC. OR ITS CONTRIBUTORS BE LIABLE FOR
+# ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+# DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+# SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+# CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+# OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+# OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+"""Swap the allocation macros of every Node subclass to the GC DOM node macros (GC DOM Phase 3, X2).
+
+Nodes are always GC allocated. The tree in this repository is converted; the script stays for source trees that
+still have TZone node classes (WebKitAdditions, through --extra-source-dir), and can be deleted once they are
+converted.
+
+Run with `python3 -I Tools/Scripts/gc-dom-swap-node-allocation [--dry-run]` from the checkout root.
+
+What it does, for every class that derives from WebCore::Node (Node included):
+  1. Enumerate. Parses `class|struct X ... : bases {` in Source/WebCore (and --extra-source-dir, for
+     WebKitAdditions), at namespace scope inside namespace WebCore only, so nested or foreign classes that
+     share a name with a DOM class (FloatPointGraph::Node, SuffixTree::Node) are not node classes.
+     SameSizeAs* layout-check structs are skipped.
+  2. Header macro. In the class body (its own brace level, not nested structs) replaces exactly one of
+        WTF_MAKE_TZONE_ALLOCATED(X)                     -> WEBCORE_MAKE_NODE_ALLOCATED(X)
+        WTF_MAKE_TZONE_ALLOCATED_EXPORT(X, E)           -> WEBCORE_MAKE_NODE_ALLOCATED_EXPORT(X, E)
+        WTF_MAKE_PREFERABLY_COMPACT_TZONE_ALLOCATED(Node) -> WEBCORE_MAKE_NODE_ALLOCATED_ROOT(Node)
+     and deletes WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(X) in the same body. The node macros, defined in
+     bindings/js/GCNodeAllocation.h, are the GC allocation macros (GCAllocation.h).
+     A body with zero or two allocation macros is an error.
+  3. JS class. If X has an IDL interface (a JS*.h in the derived sources whose DOMWrapped is X), the
+     IDL class is X. Otherwise the explicit JSInterfaceName of X in html/HTMLTagNames.in, svg/svgtags.in or
+     mathml/mathtags.in. Otherwise the nearest node base that has an IDL interface.
+  4. Impl macro. For an instantiated class, WTF_MAKE_TZONE_ALLOCATED_IMPL(X) becomes
+     WEBCORE_MAKE_NODE_ALLOCATED_IMPL(X) when the IDL class is X, else
+     WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(X, IDL), and #include "JS<IDL>.h" is added to that file
+     in sorted position. WTF_MAKE_STRUCT_TZONE_ALLOCATED_IMPL lines are not touched.
+  5. Abstract classes (no `new X`, `adoptRef(*new X` or `Ref<X> create...`) keep the header macro, so that
+     GCSelfType is right in subclasses, and their impl line is deleted: a GC type info cannot be made for a
+     class that is never constructed. An abstract class without an impl line is "already". A tree that
+     still has refcounted-node-mode conditionals (WebKitAdditions) needs gc-dom-delete-off-mode first; it was
+     deleted with the mode; take it from the history ("Add gc-dom-delete-off-mode, the driver for deleting
+     the reference-counted node mode").
+  6. Writes a TSV report (--report): class, header file:line, old and new header macro, impl file:line,
+     new impl macro, IDL class and how it was found, instantiated or not, sizeof/alignof (with --sizes).
+     Exits non-zero if any node class could not be classified or rewritten.
+  7. Idempotent: classes already using the node macros are reported as "already" and left alone.
+     --dry-run prints the unified diff instead of writing (to --diff-output if given).
+Validation is the build (makeGCTypeInfo's GCSelfType static_assert catches a missed header macro) and
+the debug expectedJSClassInfoForNode assertion (wrong IDL class).
+"""
+
+import argparse
+import collections
+import difflib
+import json
+import os
+import re
+import sys
+
+NODE_MACRO_HEADER = 'bindings/js/GCNodeAllocation.h'
+TAG_FILES = ['html/HTMLTagNames.in', 'svg/svgtags.in', 'mathml/mathtags.in']
+SOURCE_EXTENSIONS = ('.h', '.cpp', '.mm')
+
+HEADER_MACRO_MAP = {
+    'WTF_MAKE_TZONE_ALLOCATED': 'WEBCORE_MAKE_NODE_ALLOCATED',
+    'WTF_MAKE_TZONE_ALLOCATED_EXPORT': 'WEBCORE_MAKE_NODE_ALLOCATED_EXPORT',
+    'WTF_MAKE_PREFERABLY_COMPACT_TZONE_ALLOCATED': 'WEBCORE_MAKE_NODE_ALLOCATED_ROOT',
+}
+IMPL_MACROS = ('WTF_MAKE_TZONE_ALLOCATED_IMPL', 'WTF_MAKE_PREFERABLY_COMPACT_TZONE_ALLOCATED_IMPL')
+NEW_IMPL = 'WEBCORE_MAKE_NODE_ALLOCATED_IMPL'
+NEW_IMPL_WITH_WRAPPER = 'WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER'
+
+# ---------------------------------------------------------------------------------------------
+# Lexing: a copy of the text with comments, string/char literals and preprocessor directives
+# replaced by spaces (newlines kept), so offsets are the same as in the original.
+
+_LITERALS = re.compile(
+    r'//[^\n]*'
+    r'|/\*.*?\*/'
+    r'|R"(?P<delim>[^(\s]{0,16})\(.*?\)(?P=delim)"'
+    r'|"(?:\\.|[^"\\\n])*"'
+    r"|(?<![0-9A-Za-z_])'(?:\\.|[^'\\\n])+'",
+    re.S)
+_DIRECTIVE = re.compile(r'^[ \t]*#(?:[^\n]*\\\n)*[^\n]*', re.M)
+
+
+def _blank(match):
+    return re.sub(r'[^\n]', ' ', match.group(0))
+
+
+def blank_text(text):
+    text = _LITERALS.sub(_blank, text)
+    return _DIRECTIVE.sub(_blank, text)
+
+
+_CLASS_HEAD = re.compile(
+    r'(?:^|[\s;{}>])(?P<kind>class|struct)\s+'
+    r'(?P<attrs>(?:(?:alignas\s*\([^)]*\)|\[\[[^\]]*\]\]|[A-Z][A-Z0-9_]*(?:\s*\([^)]*\))?)\s+)*)'
+    r'(?P<name>[A-Za-z_]\w*)\s*(?:final\s*)?'
+    r'(?::(?P<bases>[^{};]*))?\s*$', re.S)
+_NAMESPACE_HEAD = re.compile(r'(?:^|[\s;{}])(?:inline\s+)?namespace(?:\s+(?P<name>[\w:]+))?\s*(?:\[\[[^\]]*\]\]\s*)?$', re.S)
+_ACCESS = re.compile(r'\b(?:public|protected|private)\s*:(?!:)')
+
+
+def split_bases(bases):
+    """'public A, private B<C, D>' -> ['A', 'B'] (qualified names, template arguments dropped)."""
+    result, depth, current = [], 0, ''
+    for ch in bases:
+        if ch == '<':
+            depth += 1
+        elif ch == '>':
+            depth -= 1
+        elif ch == ',' and depth == 0:
+            result.append(current)
+            current = ''
+            continue
+        if depth == 0 and ch not in '<>':
+            current += ch
+    result.append(current)
+    names = []
+    for part in result:
+        words = [w for w in re.findall(r'[\w:]+', part) if w not in ('public', 'protected', 'private', 'virtual')]
+        if words:
+            names.append(words[-1])
+    return names
+
+
+ClassDef = collections.namedtuple('ClassDef', 'name kind path line head_offset body_open body_close scope bases')
+
+
+def scan_classes(path, relpath, blanked):
+    """Yields every class/struct definition in a file with its enclosing scope."""
+    stack = []  # (kind, name, open_offset, ClassDef-or-None)
+    defs = []
+    last_delimiter = -1
+    for m in re.finditer(r'[{};]', blanked):
+        ch = m.group(0)
+        pos = m.start()
+        if ch == ';':
+            last_delimiter = pos
+            continue
+        if ch == '}':
+            if stack:
+                kind, name, open_pos, pending = stack.pop()
+                if pending is not None:
+                    defs.append(pending._replace(body_close=pos))
+            last_delimiter = pos
+            continue
+        head = blanked[last_delimiter + 1:pos]
+        head_for_match = _ACCESS.sub(' ', head)
+        scope = tuple((k, n) for k, n, _, _ in stack)
+        ns = _NAMESPACE_HEAD.search(head_for_match)
+        cls = None if ns else _CLASS_HEAD.search(head_for_match)
+        if ns:
+            stack.append(('namespace', ns.group('name') or '(anonymous)', pos, None))
+        elif cls and not re.search(r'\benum\s+(?:class|struct)\s*$', head_for_match[:cls.start('kind') + 1]):
+            head_offset = last_delimiter + 1 + cls.start('kind')
+            line = blanked.count('\n', 0, head_offset) + 1
+            bases = split_bases(cls.group('bases') or '')
+            pending = ClassDef(cls.group('name'), cls.group('kind'), relpath, line, head_offset, pos, None, scope, bases)
+            stack.append(('class', cls.group('name'), pos, pending))
+        else:
+            stack.append(('block', '', pos, None))
+        last_delimiter = pos
+    return defs, len(stack)
+
+
+def webcore_namespace_scope(scope):
+    """True for classes at namespace scope inside namespace WebCore (or a namespace nested in it)."""
+    if not scope or any(kind != 'namespace' for kind, _ in scope):
+        return False
+    names = [n for _, n in scope]
+    first = names[0].split('::')[0]
+    return first == 'WebCore'
+
+
+def nested_ranges(blanked, open_pos, close_pos):
+    """Brace ranges strictly inside a class body."""
+    ranges, stack = [], []
+    for m in re.finditer(r'[{}]', blanked[open_pos + 1:close_pos]):
+        p = open_pos + 1 + m.start()
+        if m.group(0) == '{':
+            stack.append(p)
+        elif stack:
+            start = stack.pop()
+            if not stack:
+                ranges.append((start, p))
+    return ranges
+
+
+def at_body_level(pos, ranges):
+    return not any(a < pos < b for a, b in ranges)
+
+
+def default_interface_name(namespace, tag):
+    """make_names.pl's defaultInterfaceName for tags without SVG capitalization hacks: font-face -> SVGFontFaceElement."""
+    parts = re.split(r'[-_]', tag)
+    return namespace + ''.join(p[:1].upper() + p[1:] for p in parts) + 'Element'
+
+
+def line_of(text, pos):
+    return text.count('\n', 0, pos) + 1
+
+
+# ---------------------------------------------------------------------------------------------
+
+class Swapper(object):
+    def __init__(self, args):
+        self.args = args
+        self.root = os.path.abspath(args.root)
+        self.webcore = os.path.join(self.root, 'Source', 'WebCore')
+        self.source_dirs = [self.webcore] + [os.path.abspath(d) for d in args.extra_source_dir]
+        self.texts = {}      # relpath -> original text
+        self.blanked = {}    # relpath -> blanked text
+        self.abspaths = {}
+        self.edits = collections.defaultdict(list)  # relpath -> [(start, end, replacement)]
+        self.errors = []
+        self.warnings = []
+        self.rows = []
+
+    def rel(self, path):
+        for d in self.source_dirs:
+            if path.startswith(d + os.sep):
+                prefix = '' if d == self.webcore else os.path.basename(d) + ':'
+                return prefix + os.path.relpath(path, d)
+        return os.path.relpath(path, self.root)
+
+    def load(self):
+        for d in self.source_dirs:
+            for dirpath, dirnames, filenames in os.walk(d):
+                dirnames[:] = [n for n in dirnames if not n.startswith('.')]
+                for f in filenames:
+                    if not f.endswith(SOURCE_EXTENSIONS):
+                        continue
+                    p = os.path.join(dirpath, f)
+                    with open(p, encoding='utf-8', errors='surrogateescape') as fh:
+                        text = fh.read()
+                    r = self.rel(p)
+                    self.texts[r] = text
+                    self.abspaths[r] = p
+
+    # 1. Enumerate --------------------------------------------------------------------------
+    def enumerate_node_classes(self):
+        defs_by_name = collections.defaultdict(list)
+        for r, text in self.texts.items():
+            blanked = blank_text(text)
+            self.blanked[r] = blanked
+            defs, unbalanced = scan_classes(self.abspaths[r], r, blanked)
+            if unbalanced:
+                self.warnings.append('%s: %d unbalanced braces after preprocessing; classes after the imbalance may be misplaced' % (r, unbalanced))
+            for d in defs:
+                if webcore_namespace_scope(d.scope):
+                    defs_by_name[d.name].append(d)
+        roots = [d for d in defs_by_name.get('Node', []) if [n for _, n in d.scope] == ['WebCore'] and d.path == 'dom/Node.h']
+        if len(roots) != 1:
+            raise SystemExit('error: could not find class WebCore::Node in dom/Node.h')
+        node_classes = {'Node': roots[0]}
+        children = collections.defaultdict(list)
+        for name, ds in defs_by_name.items():
+            for d in ds:
+                for b in d.bases:
+                    qualifier, _, base = b.rpartition('::')
+                    if qualifier in ('', 'WebCore', '::WebCore'):
+                        children[base].append(d)
+        work = ['Node']
+        while work:
+            base = work.pop()
+            for d in children.get(base, []):
+                if d.name.startswith('SameSizeAs'):
+                    continue
+                if d.name in node_classes:
+                    if node_classes[d.name] is not d:
+                        self.errors.append('%s: class %s defined twice as a node class (%s:%d and %s:%d)' % (
+                            d.name, d.name, node_classes[d.name].path, node_classes[d.name].line, d.path, d.line))
+                    continue
+                node_classes[d.name] = d
+                work.append(d.name)
+        self.node_classes = node_classes
+        return node_classes
+
+    def node_bases(self, d):
+        result = []
+        for b in d.bases:
+            qualifier, _, base = b.rpartition('::')
+            if qualifier in ('', 'WebCore', '::WebCore') and base in self.node_classes and base != d.name:
+                result.append(base)
+        return result
+
+    # 3. JS class ---------------------------------------------------------------------------
+    def load_idl_map(self):
+        ds = self.args.derived_sources
+        if not ds:
+            for config in ('Release', 'Debug'):
+                candidate = os.path.join(self.root, 'WebKitBuild', 'cmake-mac', config, 'WebCore', 'DerivedSources')
+                if os.path.isdir(candidate):
+                    ds = candidate
+                    break
+        if not ds or not os.path.isdir(ds):
+            raise SystemExit('error: no derived sources directory; pass --derived-sources (WebKitBuild/<...>/WebCore/DerivedSources)')
+        self.derived_sources = ds
+        wrapped_to_js = collections.defaultdict(set)
+        rx = re.compile(r'^\s*using\s+DOMWrapped\s*=\s*(\w+)\s*;', re.M)
+        for f in os.listdir(ds):
+            if not (f.startswith('JS') and f.endswith('.h')):
+                continue
+            with open(os.path.join(ds, f), encoding='utf-8', errors='replace') as fh:
+                text = fh.read()
+            m = rx.search(text)
+            if m and m.group(1) in self.node_classes:
+                wrapped_to_js[m.group(1)].add(f[2:-2])
+        self.idl_for = {}
+        for cls, names in wrapped_to_js.items():
+            if cls in names:
+                self.idl_for[cls] = cls
+            elif len(names) == 1:
+                self.idl_for[cls] = next(iter(names))
+            else:
+                self.errors.append('%s: wrapped by several JS classes %s' % (cls, sorted(names)))
+
+    def load_tag_overrides(self):
+        self.tag_override = {}
+        sources = collections.defaultdict(set)
+        for tf in TAG_FILES:
+            path = os.path.join(self.webcore, tf)
+            if not os.path.exists(path):
+                continue
+            namespace = ''
+            with open(path) as fh:
+                for number, line in enumerate(fh, 1):
+                    line = line.split('#', 1)[0].strip()
+                    if not line:
+                        continue
+                    if '=' in line.split()[0]:
+                        key, _, value = line.partition('=')
+                        if key.strip() == 'namespace':
+                            namespace = value.strip().strip('"')
+                        continue
+                    parts = line.split(None, 1)
+                    props = {}
+                    if len(parts) > 1:
+                        for item in parts[1].split(','):
+                            key, _, value = item.strip().partition('=')
+                            props[key.strip()] = value.strip()
+                    if 'JSInterfaceName' not in props:
+                        continue
+                    if 'interfaceName' not in props:
+                        props['interfaceName'] = default_interface_name(namespace, parts[0])
+                    if props['JSInterfaceName'] != props['interfaceName']:
+                        sources[props['interfaceName']].add((props['JSInterfaceName'], '%s:%d' % (tf, number)))
+        for cls, entries in sources.items():
+            names = {n for n, _ in entries}
+            if len(names) > 1:
+                self.errors.append('%s: tag files give different JSInterfaceNames %s' % (cls, sorted(entries)))
+                continue
+            self.tag_override[cls] = (next(iter(names)), sorted(w for _, w in entries)[0])
+
+    def js_class(self, name, seen=()):
+        """Returns (IDL C++ class, how it was found) or (None, reason)."""
+        if name in self.idl_for:
+            idl = self.idl_for[name]
+            if idl == name:
+                how = 'idl'
+            else:
+                how = 'idl:JS%s (ImplementedAs)' % idl
+            if name in self.tag_override and self.tag_override[name][0] != idl:
+                self.warnings.append('%s: has IDL class %s but %s says JSInterfaceName=%s; following the spec order (IDL first)' % (
+                    name, idl, self.tag_override[name][1], self.tag_override[name][0]))
+            return idl, how
+        if name in self.tag_override:
+            js, where = self.tag_override[name]
+            if js not in self.node_classes:
+                return None, 'tag file %s names %s, which is not a node class' % (where, js)
+            if js not in self.idl_for:
+                return None, 'tag file %s names %s, which has no IDL interface' % (where, js)
+            return self.idl_for[js] if self.idl_for[js] == js else js, 'tag:%s' % where
+        bases = self.node_bases(self.node_classes[name])
+        if len(bases) != 1:
+            return None, 'no IDL interface, no tag-file override, and %d node bases %s' % (len(bases), bases)
+        base = bases[0]
+        if base in seen:
+            return None, 'inheritance cycle'
+        idl, how = self.js_class(base, seen + (name,))
+        if idl is None:
+            return None, how
+        if how.startswith('base:'):
+            return idl, 'base:%s>%s' % (base, how[5:])
+        return idl, 'base:%s(%s)' % (base, how)
+
+    # 5. Instantiation ----------------------------------------------------------------------
+    def find_instantiations(self):
+        names = sorted(self.node_classes, key=len, reverse=True)
+        alternation = '|'.join(re.escape(n) for n in names)
+        new_rx = re.compile(r'\bnew\s+(?:WebCore::)?(%s)\b\s*[({]' % alternation)
+        create_rx = re.compile(r'\bRef<\s*(?:WebCore::)?(%s)\s*>\s+(?:(?:WebCore::)?(?:\1)::)?create\w*\s*\(' % alternation)
+        self.instantiated = collections.defaultdict(list)
+        for r, blanked in self.blanked.items():
+            for m in new_rx.finditer(blanked):
+                self.instantiated[m.group(1)].append('new@%s:%d' % (r, line_of(blanked, m.start())))
+            for m in create_rx.finditer(blanked):
+                self.instantiated[m.group(1)].append('create@%s:%d' % (r, line_of(blanked, m.start())))
+
+    def has_body_level_pure_virtual(self, d):
+        blanked = self.blanked[d.path]
+        ranges = nested_ranges(blanked, d.body_open, d.body_close)
+        rx = re.compile(r'\)\s*(?:const\s*)?(?:override\s*)?=\s*0\s*;')
+        return any(at_body_level(m.start(), ranges) for m in rx.finditer(blanked, d.body_open + 1, d.body_close))
+
+    # 2. Header macro -----------------------------------------------------------------------
+    def rewrite_header(self, d):
+        text = self.texts[d.path]
+        blanked = self.blanked[d.path]
+        ranges = nested_ranges(blanked, d.body_open, d.body_close)
+        body = (d.body_open + 1, d.body_close)
+        alloc_rx = re.compile(r'\b(WTF_MAKE_\w*ALLOCATED\w*|WEBCORE_MAKE_NODE_ALLOCATED\w*|WEBCORE_MAKE_GC_ALLOCATED\w*)\s*\(([^()]*)\)')
+        found = []
+        for m in alloc_rx.finditer(text, body[0], body[1]):
+            if blanked[m.start()] == ' ' or not at_body_level(m.start(), ranges):
+                continue
+            found.append(m)
+        override_rx = re.compile(r'\bWTF_OVERRIDE_DELETE_FOR_CHECKED_PTR\s*\(\s*%s\s*\)\s*;?' % re.escape(d.name))
+        overrides = [m for m in override_rx.finditer(text, body[0], body[1]) if blanked[m.start()] != ' ' and at_body_level(m.start(), ranges)]
+        where = '%s:%d' % (d.path, line_of(text, found[0].start()) if found else d.line)
+        if len(found) != 1:
+            return None, where, '%d allocation macros in the class body (%s)' % (len(found), ', '.join(m.group(1) for m in found) or 'none')
+        m = found[0]
+        macro = m.group(1)
+        args = [a.strip() for a in m.group(2).split(',')]
+        if macro.startswith('WEBCORE_MAKE_NODE_ALLOCATED'):
+            if overrides:
+                return None, where, 'already uses %s but still has WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR' % macro
+            return ('already', macro, macro), where, None
+        if macro not in HEADER_MACRO_MAP:
+            return None, where, 'unsupported allocation macro %s' % macro
+        if args[0] != d.name:
+            return None, where, '%s names %s, not %s' % (macro, args[0], d.name)
+        if macro == 'WTF_MAKE_PREFERABLY_COMPACT_TZONE_ALLOCATED' and d.name != 'Node':
+            return None, where, 'PREFERABLY_COMPACT allocation is only expected on Node'
+        if len(overrides) > 1:
+            return None, where, '%d WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR in the body' % len(overrides)
+        new_macro = HEADER_MACRO_MAP[macro]
+        self.edits[d.path].append((m.start(1), m.end(1), new_macro))
+        for o in overrides:
+            start, end = o.start(), o.end()
+            line_start = text.rfind('\n', 0, start) + 1
+            line_end = text.find('\n', end)
+            line_end = len(text) if line_end < 0 else line_end
+            if not text[line_start:start].strip() and not text[end:line_end].strip():
+                start, end = line_start, min(line_end + 1, len(text))
+            self.edits[d.path].append((start, end, ''))
+        old = macro + ('' if overrides else ' (no WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR)')
+        return ('rewritten', old, new_macro), where, None
+
+    # 4. Impl macro -------------------------------------------------------------------------
+    def find_all_impls(self):
+        names = '|'.join(re.escape(m) for m in IMPL_MACROS + (NEW_IMPL, NEW_IMPL_WITH_WRAPPER))
+        rx = re.compile(r'^[ \t]*(?P<macro>%s)\s*\(\s*(?P<name>\w+)\s*(?:,\s*(?P<idl>\w+)\s*)?\)\s*;?[ \t]*\n?' % names, re.M)
+        self.impls = collections.defaultdict(list)
+        for r, text in self.texts.items():
+            if 'ALLOCATED_IMPL' not in text:
+                continue
+            blanked = self.blanked[r]
+            for m in rx.finditer(text):
+                if blanked[m.start('macro')] == ' ':
+                    continue  # in a comment
+                if m.group('name') in self.node_classes:
+                    self.impls[m.group('name')].append((r, m))
+
+    def rewrite_impl(self, d, idl, instantiated):
+        impls = self.impls.get(d.name, [])
+        if not impls:
+            if not instantiated:
+                return ('already', 'none (abstract)'), '', None
+            return None, '', 'no allocation impl macro found'
+        if len(impls) > 1:
+            return None, ', '.join('%s:%d' % (r, line_of(self.texts[r], m.start())) for r, m in impls), 'several impl macros'
+        r, m = impls[0]
+        text = self.texts[r]
+        where = '%s:%d' % (r, line_of(text, m.start()))
+        macro = m.group('macro')
+        if macro in (NEW_IMPL, NEW_IMPL_WITH_WRAPPER):
+            return ('already', macro), where, None
+        if not instantiated:
+            self.edits[r].append(self.deletion_of_abstract_impl(text, m))
+            return ('rewritten', 'deleted (abstract)'), where, None
+        if macro == 'WTF_MAKE_PREFERABLY_COMPACT_TZONE_ALLOCATED_IMPL':
+            return None, where, 'an instantiated class with a PREFERABLY_COMPACT impl has no GC equivalent'
+        new = '%s(%s)' % (NEW_IMPL, d.name) if idl == d.name else '%s(%s, %s)' % (NEW_IMPL_WITH_WRAPPER, d.name, idl)
+        line = m.group(0)
+        replaced = re.sub(r'%s\s*\(\s*%s\s*\)' % (re.escape(macro), re.escape(d.name)), new, line, count=1)
+        self.edits[r].append((m.start(), m.end(), replaced))
+        self.add_include(r, 'JS%s.h' % idl)
+        return ('rewritten', new), where, None
+
+    @staticmethod
+    def deletion_of_abstract_impl(text, m):
+        """The edit that deletes the impl line m, and one of the blank lines around it if it was between two."""
+        start, end = m.start(), m.end()
+        if not text[start:end].endswith('\n') and end < len(text) and text[end] == '\n':
+            end += 1
+        if text[max(start - 2, 0):start] == '\n\n' and text[end:end + 1] == '\n':
+            end += 1
+        return (start, end, '')
+
+    def add_include(self, r, header):
+        text = self.texts[r]
+        include = '#include "%s"' % header
+        if re.search(r'^\s*#\s*include\s+"%s"' % re.escape(header), text, re.M):
+            return
+        if any(e[2] == include + '\n' for e in self.edits[r]):
+            return
+        lines = text.split('\n')
+        offsets, total = [], 0
+        for l in lines:
+            offsets.append(total)
+            total += len(l) + 1
+        own = os.path.splitext(os.path.basename(r))[0] + '.h'
+        own_index = None
+        for i, l in enumerate(lines):
+            if l.strip() in ('#include "%s"' % own,) and own_index is None:
+                own_index = i
+        config_index = next((i for i, l in enumerate(lines) if l.strip() == '#include "config.h"'), None)
+        start = own_index if own_index is not None else config_index
+        if start is None:
+            self.errors.append('%s: no config.h or own header include; cannot place %s' % (r, include))
+            return
+        # The sorted block: the includes after the own header. A file whose whole body is inside
+        # `#if ENABLE(FEATURE)` has that block right after the #if.
+        i = start + 1
+        while i < len(lines) and not lines[i].strip():
+            i += 1
+        if i < len(lines) and re.match(r'\s*#\s*if', lines[i]):
+            j = i + 1
+            while j < len(lines) and not lines[j].strip():
+                j += 1
+            if j < len(lines) and re.match(r'\s*#\s*include\s', lines[j]):
+                i = j
+        block = []
+        while i < len(lines) and re.match(r'\s*#\s*include\s', lines[i]):
+            block.append(i)
+            i += 1
+        if not block:
+            insert_at = start + 1
+            self.edits[r].append((offsets[insert_at], offsets[insert_at], '\n' + include + '\n'))
+            return
+        insert_at = block[-1] + 1
+        for j in block:
+            if lines[j].strip() > include:
+                insert_at = j
+                break
+        self.edits[r].append((offsets[insert_at], offsets[insert_at], include + '\n'))
+
+    def ensure_node_header_includes_macros(self):
+        r = 'dom/Node.h'
+        text = self.texts[r]
+        if re.search(r'^\s*#\s*include\s+[<"](?:WebCore/)?GCNodeAllocation.h[">]', text, re.M):
+            return False
+        lines = text.split('\n')
+        offsets, total = [], 0
+        for l in lines:
+            offsets.append(total)
+            total += len(l) + 1
+        includes = [i for i, l in enumerate(lines) if re.match(r'#include [<"]', l)]
+        if not includes:
+            self.errors.append('dom/Node.h: no includes found')
+            return False
+        framework_style = any(lines[i].startswith('#include <WebCore/') for i in includes)
+        new = '#include <WebCore/GCNodeAllocation.h>' if framework_style else '#include "GCNodeAllocation.h"'
+        block = [i for i in includes if lines[i].startswith(new[:new.index('GC')])]
+        insert_at = (block or includes)[-1] + 1
+        for j in block or includes:
+            if lines[j].strip() > new:
+                insert_at = j
+                break
+        self.edits[r].append((offsets[insert_at], offsets[insert_at], new + '\n'))
+        return True
+
+    # ---------------------------------------------------------------------------------------
+    def run(self):
+        self.load()
+        self.enumerate_node_classes()
+        self.load_idl_map()
+        self.load_tag_overrides()
+        self.find_instantiations()
+        self.find_all_impls()
+        sizes = {}
+        if self.args.sizes:
+            with open(self.args.sizes) as fh:
+                sizes = json.load(fh)
+        if not os.path.exists(os.path.join(self.webcore, NODE_MACRO_HEADER)):
+            self.warnings.append('%s does not exist yet (owner: R, spec section 2.1); the rewritten tree needs it' % NODE_MACRO_HEADER)
+        added_node_include = self.ensure_node_header_includes_macros()
+
+        unclassified = []
+        for name in sorted(self.node_classes):
+            d = self.node_classes[name]
+            evidence = sorted(self.instantiated.get(name, []), key=lambda e: not e.startswith('new@'))
+            instantiated = bool(evidence)
+            pure_virtual = self.has_body_level_pure_virtual(d)
+            problems = []
+            if instantiated and pure_virtual:
+                # A same-named class elsewhere (PODRedBlackTree's Node) matched the new-expression scan.
+                self.warnings.append('%s: declares pure virtual functions, so abstract; ignoring %s' % (name, ', '.join(evidence)))
+                instantiated = False
+                evidence = []
+            header, header_where, header_problem = self.rewrite_header(d)
+            if header_problem:
+                problems.append('header: ' + header_problem)
+            idl, how = self.js_class(name)
+            if idl is None:
+                # Only the impl macro of an instantiated class names the JS class.
+                if instantiated:
+                    problems.append('JS class: ' + how)
+                idl_text = ''
+            else:
+                idl_text = idl
+            impl, impl_where, impl_problem = (None, '', None)
+            if idl is not None or not instantiated:
+                impl, impl_where, impl_problem = self.rewrite_impl(d, idl, instantiated)
+                if impl_problem:
+                    problems.append('impl: ' + impl_problem)
+            size = sizes.get(name)
+            self.rows.append([
+                name, header_where,
+                header[1] if header else '', header[2] if header else '',
+                impl_where, impl[1] if impl else '',
+                idl_text, how if idl is not None else '',
+                ('yes (%s)' % evidence[0]) if instantiated else 'no',
+                str(size[0]) if size else '', str(size[1]) if size else '',
+                'ok' if not problems else 'ERROR: ' + '; '.join(problems),
+            ])
+            if problems:
+                unclassified.append((name, problems))
+        self.unclassified = unclassified
+        self.added_node_include = added_node_include
+
+    def apply(self):
+        diffs = []
+        for r in sorted(self.edits):
+            text = self.texts[r]
+            edits = sorted(set(self.edits[r]), key=lambda e: (e[0], e[1], e[2]))
+            out, last = [], 0
+            for start, end, replacement in edits:
+                if start < last:
+                    self.errors.append('%s: overlapping edits at offset %d' % (r, start))
+                    continue
+                out.append(text[last:start])
+                out.append(replacement)
+                last = end
+            out.append(text[last:])
+            new_text = ''.join(out)
+            if new_text == text:
+                continue
+            label = os.path.relpath(self.abspaths[r], self.root)
+            diffs.append(''.join(difflib.unified_diff(text.splitlines(True), new_text.splitlines(True), 'a/' + label, 'b/' + label)))
+            if not self.args.dry_run:
+                with open(self.abspaths[r], 'w', encoding='utf-8', errors='surrogateescape') as fh:
+                    fh.write(new_text)
+        return diffs
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
+    parser.add_argument('--root', default=os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..')), help='checkout root (default: this script\'s checkout)')
+    parser.add_argument('--derived-sources', help='WebCore DerivedSources of a build (default: WebKitBuild/cmake-mac/{Release,Debug}/WebCore/DerivedSources)')
+    parser.add_argument('--extra-source-dir', action='append', default=[], help='more source trees to scan and rewrite, e.g. WebKitAdditions')
+    parser.add_argument('--sizes', help='JSON {class: [sizeof, alignof]} to copy into the report')
+    parser.add_argument('--report', default='gc-dom-swap-report.tsv', help='report path (default: %(default)s)')
+    parser.add_argument('--dry-run', action='store_true', help='print the unified diff instead of writing files')
+    parser.add_argument('--diff-output', help='with --dry-run, write the diff here instead of stdout')
+    parser.add_argument('--allow-missing-macro-header', action='store_true', help='rewrite even though %s does not exist' % NODE_MACRO_HEADER)
+    args = parser.parse_args()
+
+    swapper = Swapper(args)
+    swapper.run()
+    if not args.dry_run and not args.allow_missing_macro_header and not os.path.exists(os.path.join(swapper.webcore, NODE_MACRO_HEADER)):
+        print('error: %s does not exist; land it first (spec section 2.1) or pass --allow-missing-macro-header' % NODE_MACRO_HEADER, file=sys.stderr)
+        return 2
+    diffs = swapper.apply()
+
+    with open(args.report, 'w') as fh:
+        fh.write('\t'.join(['class', 'header', 'old header macro', 'new header macro', 'impl', 'new impl macro',
+                            'IDL class', 'IDL class found by', 'instantiated', 'sizeof', 'alignof', 'status']) + '\n')
+        for row in swapper.rows:
+            fh.write('\t'.join(row) + '\n')
+    if args.dry_run:
+        if args.diff_output:
+            with open(args.diff_output, 'w') as fh:
+                fh.write(''.join(diffs))
+        else:
+            sys.stdout.write(''.join(diffs))
+
+    rows = swapper.rows
+    counts = collections.Counter()
+    for row in rows:
+        if row[-1] != 'ok':
+            counts['error'] += 1
+        else:
+            counts['instantiated' if row[8].startswith('yes') else 'abstract'] += 1
+            if row[3].startswith('WEBCORE') and row[2] == row[3]:
+                counts['already'] += 1
+    how = collections.Counter(row[7].split(':')[0] for row in rows if row[-1] == 'ok' and row[7])
+    print('node classes: %d (instantiated %d, abstract %d, errors %d, already converted %d)' % (
+        len(rows), counts['instantiated'], counts['abstract'], counts['error'], counts['already']), file=sys.stderr)
+    print('IDL class found by: ' + ', '.join('%s %d' % kv for kv in sorted(how.items())), file=sys.stderr)
+    print('files changed: %d%s' % (len(diffs), ' (dry run)' if args.dry_run else ''), file=sys.stderr)
+    if swapper.added_node_include:
+        print('dom/Node.h: added the GCNodeAllocation.h include', file=sys.stderr)
+    for w in swapper.warnings:
+        print('warning: ' + w, file=sys.stderr)
+    for e in swapper.errors:
+        print('error: ' + e, file=sys.stderr)
+    for name, problems in swapper.unclassified:
+        print('error: %s: %s' % (name, '; '.join(problems)), file=sys.stderr)
+    return 1 if (swapper.unclassified or swapper.errors) else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

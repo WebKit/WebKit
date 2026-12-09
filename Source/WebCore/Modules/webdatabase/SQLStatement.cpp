@@ -82,8 +82,8 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(SQLStatement);
 SQLStatement::SQLStatement(Database& database, const String& statement, Vector<SQLValue>&& arguments, RefPtr<SQLStatementCallback>&& callback, RefPtr<SQLStatementErrorCallback>&& errorCallback, int permissions)
     : m_statement(statement.isolatedCopy())
     , m_arguments(WTF::move(arguments))
-    , m_statementCallbackWrapper(WTF::move(callback), &database.document())
-    , m_statementErrorCallbackWrapper(WTF::move(errorCallback), &database.document())
+    , m_statementCallbackWrapper(WTF::move(callback), database.document())
+    , m_statementErrorCallbackWrapper(WTF::move(errorCallback), database.document())
     , m_permissions(permissions)
 {
 }

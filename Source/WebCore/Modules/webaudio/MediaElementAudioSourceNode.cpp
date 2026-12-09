@@ -68,8 +68,13 @@ ExceptionOr<Ref<MediaElementAudioSourceNode>> MediaElementAudioSourceNode::creat
 
 MediaElementAudioSourceNode::MediaElementAudioSourceNode(BaseAudioContext& context, Ref<HTMLMediaElement>&& mediaElement)
     : AudioNode(context, NodeTypeMediaElementAudioSource)
-    , m_mediaElement(WTF::move(mediaElement))
+    , m_mediaElement(mediaElement.get())
 {
+    {
+        Locker locker { m_processLock };
+        m_mediaElementWhileReferencedByContext = WTF::move(mediaElement);
+    }
+
     // Default to stereo. This could change depending on what the media element .src is set to.
     addOutput(2);
 
@@ -78,8 +83,20 @@ MediaElementAudioSourceNode::MediaElementAudioSourceNode(BaseAudioContext& conte
 
 MediaElementAudioSourceNode::~MediaElementAudioSourceNode()
 {
-    m_mediaElement->setAudioSourceNode(nullptr);
+    if (RefPtr mediaElement = m_mediaElement.get())
+        mediaElement->setAudioSourceNode(nullptr);
     uninitialize();
+}
+
+void MediaElementAudioSourceNode::didLoseContextReference()
+{
+    ASSERT(isMainThread());
+    RefPtr<HTMLMediaElement> mediaElement;
+    {
+        Locker locker { m_processLock };
+        mediaElement = std::exchange(m_mediaElementWhileReferencedByContext, nullptr);
+    }
+    // The element's last reference may go here, outside the lock.
 }
 
 void MediaElementAudioSourceNode::setFormat(size_t numberOfChannels, float sourceSampleRate)
@@ -130,7 +147,11 @@ void MediaElementAudioSourceNode::updateResamplerIfNeeded()
 
 void MediaElementAudioSourceNode::provideInput(AudioBus& bus, size_t framesToProcess)
 {
-    if (auto* provider = mediaElement().audioSourceProvider())
+    // Audio thread, under m_processLock (process()). The context references this node while it can
+    // be processed, so the element is pinned.
+    assertIsHeld(m_processLock);
+    SUPPRESS_UNCOUNTED_LOCAL auto* mediaElement = m_mediaElementWhileReferencedByContext.get();
+    if (auto* provider = mediaElement ? mediaElement->audioSourceProvider() : nullptr)
         provider->provideInput(bus, framesToProcess);
     else {
         // Either this port doesn't yet support HTMLMediaElement audio stream access,
@@ -141,8 +162,11 @@ void MediaElementAudioSourceNode::provideInput(AudioBus& bus, size_t framesToPro
 
 bool MediaElementAudioSourceNode::wouldTaintOrigin()
 {
+    RefPtr mediaElement = m_mediaElement.get();
+    if (!mediaElement)
+        return true;
     if (RefPtr origin = protect(context())->origin())
-        return m_mediaElement->taintsOrigin(*origin);
+        return mediaElement->taintsOrigin(*origin);
 
     return true;
 }

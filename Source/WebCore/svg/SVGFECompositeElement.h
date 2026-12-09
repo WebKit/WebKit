@@ -74,10 +74,9 @@ struct SVGPropertyTraits<CompositeOperationType> {
 };
 
 class SVGFECompositeElement final : public SVGFilterPrimitiveStandardAttributes {
-    WTF_MAKE_TZONE_ALLOCATED(SVGFECompositeElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGFECompositeElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGFECompositeElement);
 public:
-    static Ref<SVGFECompositeElement> create(const QualifiedName&, Document&);
+    static SVGFECompositeElement& create(const QualifiedName&, Document&);
 
     String in1() const { return m_in1->currentValue(); }
     String in2() const { return m_in2->currentValue(); }

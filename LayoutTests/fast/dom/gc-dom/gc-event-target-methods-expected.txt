@@ -1,0 +1,14 @@
+GC-allocated DOM objects: EventTarget methods accept a GC-allocated EventTarget, whose JS class does not inherit JSEventTarget.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS EventTarget.prototype.addEventListener.call(target, 'test', listener) did not throw exception.
+PASS EventTarget.prototype.removeEventListener.call(target, 'test', listener) did not throw exception.
+PASS EventTarget.prototype.dispatchEvent.call(target, new Event('test')) did not throw exception.
+PASS EventTarget.prototype.addEventListener.call(internals.createGCTestObject('not a target'), 'test', listener) threw exception TypeError: Can only call EventTarget.addEventListener on instances of EventTarget.
+PASS EventTarget.prototype.addEventListener.call({}, 'test', listener) threw exception TypeError: Can only call EventTarget.addEventListener on instances of EventTarget.
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

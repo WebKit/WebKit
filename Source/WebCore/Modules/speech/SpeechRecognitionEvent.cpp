@@ -26,12 +26,13 @@
 #include "config.h"
 #include "SpeechRecognitionEvent.h"
 
+#include "JSSpeechRecognitionEvent.h"
 #include "SpeechRecognitionResultList.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SpeechRecognitionEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(SpeechRecognitionEvent);
 
 Ref<SpeechRecognitionEvent> SpeechRecognitionEvent::create(const AtomString& type, Init&& init, IsTrusted isTrusted)
 {

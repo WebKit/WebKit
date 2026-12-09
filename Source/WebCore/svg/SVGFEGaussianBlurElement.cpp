@@ -23,6 +23,7 @@
 #include "SVGFEGaussianBlurElement.h"
 
 #include "FEGaussianBlur.h"
+#include "JSSVGFEGaussianBlurElement.h"
 #include "NodeDocument.h"
 #include "NodeName.h"
 #include "SVGDocumentExtensions.h"
@@ -36,7 +37,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGFEGaussianBlurElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(SVGFEGaussianBlurElement);
 
 inline SVGFEGaussianBlurElement::SVGFEGaussianBlurElement(const QualifiedName& tagName, Document& document)
     : SVGFilterPrimitiveStandardAttributes(tagName, document, PropertyRegistry::singleton())
@@ -52,9 +53,9 @@ inline SVGFEGaussianBlurElement::SVGFEGaussianBlurElement(const QualifiedName& t
     }
 }
 
-Ref<SVGFEGaussianBlurElement> SVGFEGaussianBlurElement::create(const QualifiedName& tagName, Document& document)
+SVGFEGaussianBlurElement& SVGFEGaussianBlurElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new SVGFEGaussianBlurElement(tagName, document));
+    return *new SVGFEGaussianBlurElement(tagName, document);
 }
 
 void SVGFEGaussianBlurElement::setStdDeviation(float x, float y)
@@ -81,7 +82,7 @@ void SVGFEGaussianBlurElement::attributeChanged(const QualifiedName& name, const
         break;
     case AttributeNames::edgeModeAttr:
         if (!protect(m_edgeMode)->parseBaseVal<EdgeModeType>(*this, newValue) && !newValue.isNull())
-            protect(protect(document())->svgExtensions())->reportWarning(makeString("feGaussianBlur: problem parsing edgeMode=\""_s, newValue, "\". Filtered element will not be displayed."_s));
+            protect(keepAlive(document())->svgExtensions())->reportWarning(makeString("feGaussianBlur: problem parsing edgeMode=\""_s, newValue, "\". Filtered element will not be displayed."_s));
         break;
     default:
         break;

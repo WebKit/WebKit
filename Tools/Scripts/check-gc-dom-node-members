@@ -1,0 +1,74 @@
+#!/usr/bin/env python3
+#
+# Copyright (C) 2026 Apple Inc. All rights reserved.
+#
+# Redistribution and use in source and binary forms, with or without
+# modification, are permitted provided that the following conditions
+# are met:
+# 1.  Redistributions of source code must retain the above copyright
+#     notice, this list of conditions and the following disclaimer.
+# 2.  Redistributions in binary form must reproduce the above copyright
+#     notice, this list of conditions and the following disclaimer in the
+#     documentation and/or other materials provided with the distribution.
+#
+# THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+# "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+# LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+# A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+# OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+# SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+# LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+# DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+# THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+# (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+# OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+"""Reports strong node references in node-owned memory that are not expressed as NodeLink, GCMember,
+GCOwnedRef or a weak pointer, and are not in Source/WebCore/dom/gc-dom-node-members-allowlist.txt
+(GC DOM phase3-spec section 8). check-webkit-style runs the same check on the changed lines of a patch."""
+
+import argparse
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+from webkitpy.style.checkers import gc_dom_node_members  # noqa: E402
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--webcore', default=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'Source', 'WebCore'), help='Path to Source/WebCore')
+    parser.add_argument('--all', action='store_true', help='List every strong node member found, allowlisted or not')
+    parser.add_argument('--print-allowlist', action='store_true', help='Print allowlist lines for the unexpected members (form "unclassified")')
+    parser.add_argument('--strict', action='store_true', help='Also fail on allowlist entries that match no member')
+    options = parser.parse_args()
+
+    root = os.path.abspath(options.webcore)
+    model = gc_dom_node_members.build_model(root)
+    allowlist = gc_dom_node_members.load_allowlist(root)
+
+    if options.all:
+        for hit in model.hits():
+            key = '{}::{}'.format(hit.class_name, hit.member)
+            print('{}\t{}:{}\t{}\t{}'.format(allowlist.get(key, '-'), hit.path, hit.line, key, hit.declaration))
+        return 0
+
+    unexpected = gc_dom_node_members.unexpected_hits(model, allowlist)
+    stale = gc_dom_node_members.stale_allowlist_entries(model, allowlist)
+    if options.print_allowlist:
+        for hit in unexpected:
+            print('{}::{} unclassified {}:{}'.format(hit.class_name, hit.member, hit.path, hit.line))
+        return 0
+
+    for hit in unexpected:
+        print('{}:{}: {}'.format(os.path.join('Source', 'WebCore', hit.path), hit.line, gc_dom_node_members.message_for_hit(hit)))
+    for key in stale:
+        print('{}: allowlist entry {} matches no member'.format(os.path.join('Source', 'WebCore', gc_dom_node_members.ALLOWLIST_RELATIVE_PATH), key))
+    print('{} node classes, {} node-owned classes, {} strong node members, {} allowlisted, {} unexpected, {} stale allowlist entries'.format(
+        len(model.node_classes), len(model.owned), len(model.hits()), len(model.hits()) - len(unexpected), len(unexpected), len(stale)), file=sys.stderr)
+    return 1 if unexpected or (options.strict and stale) else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

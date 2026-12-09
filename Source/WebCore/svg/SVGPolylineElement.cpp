@@ -21,12 +21,13 @@
 #include "config.h"
 #include "SVGPolylineElement.h"
 
+#include "JSSVGPolylineElement.h"
 #include "SVGNames.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGPolylineElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(SVGPolylineElement);
 
 inline SVGPolylineElement::SVGPolylineElement(const QualifiedName& tagName, Document& document)
     : SVGPolyElement(tagName, document)
@@ -34,9 +35,9 @@ inline SVGPolylineElement::SVGPolylineElement(const QualifiedName& tagName, Docu
     ASSERT(hasTagName(SVGNames::polylineTag));
 }
 
-Ref<SVGPolylineElement> SVGPolylineElement::create(const QualifiedName& tagName, Document& document)
+SVGPolylineElement& SVGPolylineElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new SVGPolylineElement(tagName, document));
+    return *new SVGPolylineElement(tagName, document);
 }
 
 }

@@ -24,6 +24,7 @@
  */
 
 [
+    JSCustomMarkFunction,
     ConstantsScope=SVGPreserveAspectRatioValue,
     Exposed=Window
 ] interface SVGPreserveAspectRatio {

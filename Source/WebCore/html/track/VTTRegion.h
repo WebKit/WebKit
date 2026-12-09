@@ -35,35 +35,54 @@
 
 #include <WebCore/ContextDestructionObserver.h>
 #include <WebCore/FloatPoint.h>
+#include <WebCore/GCAllocation.h>
+#include <WebCore/GCMember.h>
+#include <WebCore/GCObject.h>
+#include <WebCore/HTMLDivElement.h>
 #include <WebCore/TextTrack.h>
 #include <WebCore/Timer.h>
 #include <wtf/LoggerHelper.h>
-#include <wtf/RefCountedAndCanMakeWeakPtr.h>
 
 namespace WebCore {
 
-class HTMLDivElement;
 class VTTCueBox;
 class VTTScanner;
 
+// GC allocated (GC DOM Phase 3, with the cue family): it lives in its main-world JS wrapper cell, and
+// Ref<VTTRegion> is a pin (VTTRegionList, the WebVTT parser). VTTCue::m_region traces it.
 class WEBCORE_EXPORT VTTRegion final
-    : public RefCounted<VTTRegion>
-    , public ContextDestructionObserver
+    : public ContextDestructionObserver
+    , public GCObject
 #if !RELEASE_LOG_DISABLED
     , private LoggerHelper
 #endif
 {
+    WEBCORE_MAKE_GC_ALLOCATED(VTTRegion);
 public:
+    using GCRootType = VTTRegion;
+    // The context's destruction observers and the scroll timer (WeakPtr) use ContextDestructionObserver's
+    // factory, created while that base is constructed.
+    using GCWeakPtrBases = GCWeakPtrBaseList<ContextDestructionObserver>;
+
     static Ref<VTTRegion> create(ScriptExecutionContext& context)
     {
         return adoptRef(*new VTTRegion(context));
     }
 
-    virtual ~VTTRegion();
+    virtual ~VTTRegion(); // Runs at sweep (destroyGCObject).
 
-    // ContextDestructionObserver.
-    void ref() const final { RefCounted::ref(); }
-    void deref() const final { RefCounted::deref(); }
+    // ContextDestructionObserver. Pin/unpin.
+    void ref() const final { GCObject::ref(); }
+    void deref() const final { GCObject::deref(); }
+
+    // GC thread (bound into s_gcTypeInfo).
+    template<typename Visitor> void visitGCMembers(Visitor& visitor) const
+    {
+        // m_cueContainer and m_regionDisplayTree are the region's private DOM, traced edges for the reason
+        // TextTrackCue::visitGCMembers() gives.
+        m_cueContainer.visit(visitor, *this);
+        m_regionDisplayTree.visit(visitor, *this);
+    }
 
     const String& id() const LIFETIME_BOUND { return m_id; }
     void setId(const String&);
@@ -151,8 +170,9 @@ private:
 
     // The cue container is the container that is scrolled up to obtain the
     // effect of scrolling cues when this is enabled for the regions.
-    const RefPtr<HTMLDivElement> m_cueContainer;
-    const RefPtr<HTMLDivElement> m_regionDisplayTree;
+    // Traced (see visitGCMembers()).
+    GCMember<HTMLDivElement> m_cueContainer;
+    GCMember<HTMLDivElement> m_regionDisplayTree;
 
     // Keep track of the current numeric value of the css "top" property.
     double m_currentTop { 0 };

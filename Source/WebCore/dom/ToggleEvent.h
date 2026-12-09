@@ -33,7 +33,7 @@ namespace WebCore {
 class Element;
 
 class ToggleEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(ToggleEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(ToggleEvent);
 public:
     struct Init : EventInit {
         String oldState;
@@ -49,6 +49,10 @@ public:
     String newState() const { return m_newState; }
     RefPtr<Element> source() const;
 
+    ~ToggleEvent();
+
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
+
 private:
     ToggleEvent();
     ToggleEvent(const AtomString&, const Init&, Event::IsCancelable);
@@ -56,8 +60,15 @@ private:
 
     String m_oldState;
     String m_newState;
-    const RefPtr<Element> m_source;
+    GCMember<Element> m_source;
 };
+
+template<typename Visitor>
+void ToggleEvent::visitGCMembers(Visitor& visitor) const
+{
+    Event::visitGCMembers(visitor);
+    m_source.visit(visitor, *this);
+}
 
 } // namespace WebCore
 

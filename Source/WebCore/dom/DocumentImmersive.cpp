@@ -457,7 +457,7 @@ void DocumentImmersive::dispatchPendingEvents()
 
 void DocumentImmersive::queueImmersiveEventForElement(EventType eventType, Element& target)
 {
-    m_pendingEvents.append({ eventType, GCReachableRef(target) });
+    m_pendingEvents.append({ eventType, Ref { target } });
 }
 
 void DocumentImmersive::clear()

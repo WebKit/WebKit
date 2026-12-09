@@ -26,6 +26,7 @@
 #pragma once
 
 #include "ElementAndTextDescendantIterator.h"
+#include "GCOwnedRef.h"
 #include "HTMLSlotElement.h"
 #include "ShadowRoot.h"
 #include "SlotAssignment.h"
@@ -163,7 +164,9 @@ public:
     ComposedTreeIterator<ContextInlineCapacity> at(const Node& child) { return ComposedTreeIterator(m_parent, const_cast<Node&>(child)); }
 
 private:
-    const CheckedRef<ContainerNode> m_parent;
+    // A plain reference, as in ComposedTreeAncestorAdapter: the adapter lives on the stack while it is iterated, and the
+    // caller holds the root.
+    const GCOwnedRef<ContainerNode> m_parent;
 };
 
 template <size_t ContextInlineCapacity = defaultInlineCapacity>
@@ -200,7 +203,7 @@ public:
     Iterator at(const Node& child) { return Iterator(m_parent, const_cast<Node&>(child)); }
 
 private:
-    const CheckedRef<ContainerNode> m_parent;
+    const GCOwnedRef<ContainerNode> m_parent; // See ComposedTreeDescendantAdapter.
 };
 
 // FIXME: We should have const versions too.
@@ -278,7 +281,7 @@ inline Node* nextSkippingChildrenInComposedTreeIgnoringUserAgentShadow(Node& nod
 {
     if (auto* sibling = nextSiblingInComposedTreeIgnoringUserAgentShadow(node))
         return sibling;
-    for (RefPtr ancestor = parentInComposedTreeIgnoringUserAgentShadow(node); ancestor; ancestor = parentInComposedTreeIgnoringUserAgentShadow(*ancestor)) {
+    for (auto* ancestor = parentInComposedTreeIgnoringUserAgentShadow(node); ancestor; ancestor = parentInComposedTreeIgnoringUserAgentShadow(*ancestor)) {
         if (auto* sibling = nextSiblingInComposedTreeIgnoringUserAgentShadow(*ancestor))
             return sibling;
     }

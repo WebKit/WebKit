@@ -32,10 +32,9 @@
 namespace WebCore {
 
 class MathMLRowElement : public MathMLPresentationElement {
-    WTF_MAKE_TZONE_ALLOCATED(MathMLRowElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(MathMLRowElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(MathMLRowElement);
 public:
-    static Ref<MathMLRowElement> create(const QualifiedName& tagName, Document&);
+    static MathMLRowElement& create(const QualifiedName& tagName, Document&);
 
 protected:
     MathMLRowElement(const QualifiedName& tagName, Document&, OptionSet<TypeFlag> = { });

@@ -41,6 +41,29 @@ SVGElement* SVGAnimatedPropertyBase::contextElement() const
     return m_contextElement.get();
 }
 
+Lock& svgPropertyOwnerLock()
+{
+    static Lock lock;
+    return lock;
+}
+
+const SVGElement* SVGAnimatedPropertyBase::contextElementConcurrently() const
+{
+    // The GC clears weak pointers to a dead element before it destroys the element.
+    Locker locker { svgPropertyOwnerLock() };
+    return m_contextElement.get();
+}
+
+const SVGElement* SVGProperty::contextElementConcurrently() const
+{
+    // Walks m_owner up to the element (a list, an SVGTransform, an SVGAnimatedPropertyBase or the element itself).
+    // Each owner detaches its properties, under the lock, before it is freed.
+    Locker locker { svgPropertyOwnerLock() };
+    if (!m_owner)
+        return nullptr;
+    return m_owner->attributeContextElement();
+}
+
 SVGPropertyOwner* SVGAnimatedPropertyBase::owner() const
 {
     return m_contextElement.get();
@@ -50,7 +73,7 @@ void SVGAnimatedPropertyBase::resetBaseValToInitialValue()
 {
     if (!m_contextElement)
         return;
-    RefPtr protectedContextElement = m_contextElement.get();
+    auto* protectedContextElement = m_contextElement.get();
     protectedContextElement->propertyRegistry().resetAnimatedPropertyBaseVal(*protectedContextElement, *this);
 }
 
@@ -58,7 +81,7 @@ void SVGAnimatedPropertyBase::commitPropertyChange(SVGProperty*)
 {
     if (!m_contextElement)
         return;
-    RefPtr protectedContextElement = m_contextElement.get();
+    auto* protectedContextElement = m_contextElement.get();
     protectedContextElement->commitPropertyChange(*this);
 }
 

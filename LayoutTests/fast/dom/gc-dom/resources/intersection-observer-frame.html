@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html>
+<body>
+<video></video>
+<div id="target" style="width: 10px; height: 10px;"></div>
+<script>
+// Both observers have the main frame's document as their implicit root, so they register with it, not with
+// this document: the <video>'s (LazyLoadElementObserver, one for this document) and a script's.
+window.observed = new Promise(resolve => {
+    window.observer = new IntersectionObserver(resolve);
+    window.observer.observe(document.getElementById("target"));
+});
+</script>
+</body>
+</html>

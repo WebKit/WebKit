@@ -26,11 +26,12 @@
 #include "Document.h"
 #include "ElementChildIteratorInlines.h"
 #include "HTMLNames.h"
+#include "JSHTMLMenuElement.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLMenuElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLMenuElement);
 
 using namespace HTMLNames;
 
@@ -40,9 +41,9 @@ inline HTMLMenuElement::HTMLMenuElement(const QualifiedName& tagName, Document& 
     ASSERT(hasTagName(menuTag));
 }
 
-Ref<HTMLMenuElement> HTMLMenuElement::create(const QualifiedName& tagName, Document& document)
+HTMLMenuElement& HTMLMenuElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new HTMLMenuElement(tagName, document));
+    return *new HTMLMenuElement(tagName, document);
 }
 
 HTMLMenuElement::~HTMLMenuElement() = default;

@@ -124,7 +124,9 @@ inline void HTMLCollection::setNamedItemCache(std::unique_ptr<CollectionNamedEle
         ASSERT(!m_namedElementCache);
         m_namedElementCache = WTF::move(cache);
     }
-    document().collectionCachedIdNameMap(*this);
+    auto& document = this->document();
+    document.collectionCachedIdNameMap(*this);
+    m_documentOfValidCache = &document;
 }
 
 inline const CollectionNamedElementCache& HTMLCollection::namedItemCaches() const LIFETIME_BOUND

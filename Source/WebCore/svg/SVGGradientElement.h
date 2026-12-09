@@ -73,8 +73,7 @@ struct SVGPropertyTraits<SVGSpreadMethodType> {
 };
 
 class SVGGradientElement : public SVGElement, public SVGURIReference {
-    WTF_MAKE_TZONE_ALLOCATED(SVGGradientElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGGradientElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGGradientElement);
 public:
     enum {
         SVG_SPREADMETHOD_UNKNOWN = SVGSpreadMethodUnknown,

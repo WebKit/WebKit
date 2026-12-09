@@ -27,15 +27,16 @@
 #include "HTMLBDIElement.h"
 
 #include "Document.h"
+#include "JSHTMLElement.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLBDIElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(HTMLBDIElement, HTMLElement);
 
-Ref<HTMLBDIElement> HTMLBDIElement::create(const QualifiedName& name, Document& document)
+HTMLBDIElement& HTMLBDIElement::create(const QualifiedName& name, Document& document)
 {
-    return adoptRef(*new HTMLBDIElement(name, document));
+    return *new HTMLBDIElement(name, document);
 }
 
 HTMLBDIElement::~HTMLBDIElement() = default;

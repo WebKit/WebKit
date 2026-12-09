@@ -28,13 +28,14 @@
 
 #include "Document.h"
 #include "Element.h"
+#include "JSToggleEvent.h"
 #include "TreeScope.h"
 
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(ToggleEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(ToggleEvent);
 
 ToggleEvent::ToggleEvent()
     : Event(EventInterfaceType::ToggleEvent)
@@ -45,7 +46,7 @@ ToggleEvent::ToggleEvent(const AtomString& type, const ToggleEvent::Init& initia
     : Event(EventInterfaceType::ToggleEvent, type, Event::CanBubble::No, cancelable, Event::IsComposed::No)
     , m_oldState(initializer.oldState)
     , m_newState(initializer.newState)
-    , m_source(initializer.source)
+    , m_source(*this, initializer.source.get())
 {
 }
 
@@ -53,7 +54,7 @@ ToggleEvent::ToggleEvent(const AtomString& type, const ToggleEvent::Init& initia
     : Event(EventInterfaceType::ToggleEvent, type, initializer, IsTrusted::No)
     , m_oldState(initializer.oldState)
     , m_newState(initializer.newState)
-    , m_source(initializer.source)
+    , m_source(*this, initializer.source.get())
 {
 }
 
@@ -72,15 +73,18 @@ Ref<ToggleEvent> ToggleEvent::createForBindings()
     return adoptRef(*new ToggleEvent);
 }
 
+ToggleEvent::~ToggleEvent() = default;
+
 RefPtr<Element> ToggleEvent::source() const
 {
-    if (!m_source)
+    auto* source = m_source.get();
+    if (!source)
         return nullptr;
 
-    if (RefPtr target = dynamicDowncast<Node>(currentTarget()))
-        return downcast<Element>(target->treeScope().retargetToScope(*m_source));
+    if (GCKeepAlivePtr target = dynamicDowncast<Node>(currentTarget()))
+        return downcast<Element>(target->treeScope().retargetToScope(*source));
 
-    return downcast<Element>(m_source->treeScope().documentScope().retargetToScope(*m_source));
+    return downcast<Element>(source->treeScope().documentScope().retargetToScope(*source));
 }
 
 } // namespace WebCore

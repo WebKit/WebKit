@@ -24,6 +24,7 @@
 #include "CommonAtomStrings.h"
 #include "FEConvolveMatrix.h"
 #include "FEOffset.h"
+#include "JSSVGFEConvolveMatrixElement.h"
 #include "NodeDocument.h"
 #include "NodeName.h"
 #include "SVGDocumentExtensions.h"
@@ -37,7 +38,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGFEConvolveMatrixElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(SVGFEConvolveMatrixElement);
 
 inline SVGFEConvolveMatrixElement::SVGFEConvolveMatrixElement(const QualifiedName& tagName, Document& document)
     : SVGFilterPrimitiveStandardAttributes(tagName, document, PropertyRegistry::singleton())
@@ -60,9 +61,9 @@ inline SVGFEConvolveMatrixElement::SVGFEConvolveMatrixElement(const QualifiedNam
     }
 }
 
-Ref<SVGFEConvolveMatrixElement> SVGFEConvolveMatrixElement::create(const QualifiedName& tagName, Document& document)
+SVGFEConvolveMatrixElement& SVGFEConvolveMatrixElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new SVGFEConvolveMatrixElement(tagName, document));
+    return *new SVGFEConvolveMatrixElement(tagName, document);
 }
 
 void SVGFEConvolveMatrixElement::attributeChanged(const QualifiedName& name, const AtomString& oldValue, const AtomString& newValue, AttributeModificationReason attributeModificationReason)
@@ -84,7 +85,7 @@ void SVGFEConvolveMatrixElement::attributeChanged(const QualifiedName& name, con
         if (!result || result->first < 1 || result->second < 1) {
             m_orderX->setBaseValInternal(std::nullopt);
             m_orderY->setBaseValInternal(std::nullopt);
-            protect(protect(document())->svgExtensions())->reportWarning(makeString("feConvolveMatrix: problem parsing order=\""_s, newValue, "\". Using the initial value 3."_s));
+            protect(keepAlive(document())->svgExtensions())->reportWarning(makeString("feConvolveMatrix: problem parsing order=\""_s, newValue, "\". Using the initial value 3."_s));
             break;
         }
         m_orderX->setBaseValInternal(result->first);
@@ -93,17 +94,17 @@ void SVGFEConvolveMatrixElement::attributeChanged(const QualifiedName& name, con
     }
     case AttributeNames::edgeModeAttr:
         if (!protect(m_edgeMode)->parseBaseVal<EdgeModeType>(*this, newValue) && !newValue.isNull())
-            protect(protect(document())->svgExtensions())->reportWarning(makeString("feConvolveMatrix: problem parsing edgeMode=\""_s, newValue, "\". Using the initial value duplicate."_s));
+            protect(keepAlive(document())->svgExtensions())->reportWarning(makeString("feConvolveMatrix: problem parsing edgeMode=\""_s, newValue, "\". Using the initial value duplicate."_s));
         break;
     case AttributeNames::kernelMatrixAttr:
         if (!protect(protect(m_kernelMatrix)->baseVal())->parse(newValue))
-            protect(protect(document())->svgExtensions())->reportWarning(makeString("feConvolveMatrix: problem parsing kernelMatrix=\""_s, newValue, "\". The filter primitive acts as a pass through filter."_s));
+            protect(keepAlive(document())->svgExtensions())->reportWarning(makeString("feConvolveMatrix: problem parsing kernelMatrix=\""_s, newValue, "\". The filter primitive acts as a pass through filter."_s));
         break;
     case AttributeNames::divisorAttr: {
         auto result = parseNumber(newValue);
         m_divisor->setBaseValInternal(result);
         if (!newValue.isEmpty() && (!result || !*result))
-            protect(protect(document())->svgExtensions())->reportWarning(makeString("feConvolveMatrix: problem parsing divisor=\""_s, newValue, "\". Using the default value."_s));
+            protect(keepAlive(document())->svgExtensions())->reportWarning(makeString("feConvolveMatrix: problem parsing divisor=\""_s, newValue, "\". Using the default value."_s));
         break;
     }
     case AttributeNames::biasAttr:
@@ -117,7 +118,7 @@ void SVGFEConvolveMatrixElement::attributeChanged(const QualifiedName& name, con
         Ref target = name == SVGNames::targetXAttr ? m_targetX : m_targetY;
         target->setBaseValInternal(result);
         if (!newValue.isEmpty() && (!result || *result < 0))
-            protect(protect(document())->svgExtensions())->reportWarning(makeString("feConvolveMatrix: problem parsing "_s, name.localName(), "=\""_s, newValue, "\". Using the default value."_s));
+            protect(keepAlive(document())->svgExtensions())->reportWarning(makeString("feConvolveMatrix: problem parsing "_s, name.localName(), "=\""_s, newValue, "\". Using the default value."_s));
         break;
     }
     case AttributeNames::kernelUnitLengthAttr: {
@@ -126,20 +127,20 @@ void SVGFEConvolveMatrixElement::attributeChanged(const QualifiedName& name, con
             m_kernelUnitLengthX->setBaseValInternal(std::nullopt);
             m_kernelUnitLengthY->setBaseValInternal(std::nullopt);
             if (!newValue.isEmpty())
-                protect(protect(document())->svgExtensions())->reportWarning(makeString("feConvolveMatrix: problem parsing kernelUnitLength=\""_s, newValue, "\". Using the default value."_s));
+                protect(keepAlive(document())->svgExtensions())->reportWarning(makeString("feConvolveMatrix: problem parsing kernelUnitLength=\""_s, newValue, "\". Using the default value."_s));
             break;
         }
         m_kernelUnitLengthX->setBaseValInternal(result->first);
         m_kernelUnitLengthY->setBaseValInternal(result->second);
         if (result->first <= 0 || result->second <= 0)
-            protect(protect(document())->svgExtensions())->reportWarning(makeString("feConvolveMatrix: problem parsing kernelUnitLength=\""_s, newValue, "\". Using the default value."_s));
+            protect(keepAlive(document())->svgExtensions())->reportWarning(makeString("feConvolveMatrix: problem parsing kernelUnitLength=\""_s, newValue, "\". Using the default value."_s));
         break;
     }
     case AttributeNames::preserveAlphaAttr:
         // Any value other than "true", including an absent attribute, is the initial value false.
         m_preserveAlpha->setBaseValInternal(newValue == trueAtom());
         if (!newValue.isNull() && newValue != trueAtom() && newValue != falseAtom())
-            protect(protect(document())->svgExtensions())->reportWarning(makeString("feConvolveMatrix: problem parsing preserveAlpha=\""_s, newValue, "\". Using the initial value false."_s));
+            protect(keepAlive(document())->svgExtensions())->reportWarning(makeString("feConvolveMatrix: problem parsing preserveAlpha=\""_s, newValue, "\". Using the initial value false."_s));
         break;
     default:
         break;

@@ -24,6 +24,7 @@
 #include "SVGTextPathElement.h"
 
 #include "ContainerNodeInlines.h"
+#include "JSSVGTextPathElement.h"
 #include "NodeName.h"
 #include "RenderSVGTextPath.h"
 #include "SVGDocumentExtensions.h"
@@ -37,7 +38,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGTextPathElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(SVGTextPathElement);
 
 inline SVGTextPathElement::SVGTextPathElement(const QualifiedName& tagName, Document& document)
     : SVGTextContentElement(tagName, document, PropertyRegistry::singleton())
@@ -56,15 +57,13 @@ inline SVGTextPathElement::SVGTextPathElement(const QualifiedName& tagName, Docu
     }
 }
 
-Ref<SVGTextPathElement> SVGTextPathElement::create(const QualifiedName& tagName, Document& document)
+SVGTextPathElement& SVGTextPathElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new SVGTextPathElement(tagName, document));
+    return *new SVGTextPathElement(tagName, document);
 }
 
-SVGTextPathElement::~SVGTextPathElement()
-{
-    clearResourceReferences();
-}
+// At sweep (phase3-spec §7.2 W): the referenced element's set of referencing elements is weak.
+SVGTextPathElement::~SVGTextPathElement() = default;
 
 void SVGTextPathElement::clearResourceReferences()
 {
@@ -177,7 +176,7 @@ void SVGTextPathElement::buildPendingResource()
             treeScope->addPendingSVGResource(target.identifier, *this);
             ASSERT(hasPendingResources());
         }
-    } else if (RefPtr pathElement = dynamicDowncast<SVGPathElement>(*target.element))
+    } else if (auto* pathElement = dynamicDowncast<SVGPathElement>(*target.element))
         pathElement->addReferencingElement(*this);
 
     updateSVGRendererForElementChange();

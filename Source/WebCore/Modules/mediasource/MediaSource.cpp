@@ -229,6 +229,10 @@ MediaSource::~MediaSource()
 #endif
 
     m_detachable = false;
+    // No events from here on: no one can observe them, and this destructor can run where GC objects must not be
+    // allocated (Events are GC allocated): from a wrapper's destructor at sweep, also in the collection epilogue's
+    // eager sweep, or from the deferred GC work that a worker's VM drains while its heap shuts down.
+    m_isBeingDestroyed = true;
 
 #if ENABLE(MEDIA_SOURCE_IN_WORKERS)
     if (!isMainThread()) {
@@ -249,7 +253,7 @@ MediaSource::~MediaSource()
 
 Ref<Logger> MediaSource::logger(ScriptExecutionContext& context)
 {
-    if (RefPtr document = dynamicDowncast<Document>(context))
+    if (auto* document = dynamicDowncast<Document>(context))
         return document->logger();
 
     Ref logger = Logger::create(this);
@@ -711,7 +715,7 @@ ExceptionOr<Ref<SourceBuffer>> MediaSource::addSourceBuffer(const String& type)
     // 2. If type contains a MIME type that is not supported ..., then throw a
     // NotSupportedError exception and abort these steps.
     Vector<MIMEType> mediaContentTypesRequiringHardwareSupport;
-    RefPtr document = dynamicDowncast<Document>(*context);
+    GCKeepAlivePtr document = dynamicDowncast<Document>(*context);
     if (document)
         mediaContentTypesRequiringHardwareSupport.appendVector(document->settings().mediaContentTypesRequiringHardwareSupport());
 
@@ -965,7 +969,7 @@ void MediaSource::removeSourceBufferWithOptionalDestruction(SourceBuffer& buffer
 bool MediaSource::isTypeSupported(ScriptExecutionContext& context, const String& type)
 {
     Vector<MIMEType> mediaContentTypesRequiringHardwareSupport;
-    if (RefPtr document = dynamicDowncast<Document>(context))
+    if (auto* document = dynamicDowncast<Document>(context))
         mediaContentTypesRequiringHardwareSupport.appendVector(document->settings().mediaContentTypesRequiringHardwareSupport());
 
     return isTypeSupported(context, type, WTF::move(mediaContentTypesRequiringHardwareSupport));
@@ -1083,8 +1087,8 @@ void MediaSource::detachFromElement()
 
     // 3. Remove all the SourceBuffer objects from activeSourceBuffers.
     // 4. Queue a task to fire a simple event named removesourcebuffer at activeSourceBuffers.
-    // can be called from the destructor, where we may no longer have a scriptExecutionContext.
-    if (scriptExecutionContext()) {
+    // can be called from the destructor, where we may no longer have a scriptExecutionContext, and must not queue events.
+    if (scriptExecutionContext() && !m_isBeingDestroyed) {
         while (m_activeSourceBuffers->length()) {
             Ref buffer = m_activeSourceBuffers->item(0).releaseNonNull();
             if (detachable()) {
@@ -1094,7 +1098,7 @@ void MediaSource::detachFromElement()
                 removeSourceBuffer(buffer);
         }
     } else
-        m_activeSourceBuffers->replaceWith({ });
+        m_activeSourceBuffers->clearWithoutEvents(); // Without a context, events are never dispatched.
 
     if (detachable()) {
         for (Ref sourceBuffer : m_sourceBuffers.get())
@@ -1116,15 +1120,16 @@ void MediaSource::removeAllSourceBuffersAndShutdownPrivate()
 {
     // 5. Remove all the SourceBuffer objects from sourceBuffers.
     // 6. Queue a task to fire a simple event named removesourcebuffer at sourceBuffers.
-    // can be called from the destructor, where we may no longer have a scriptExecutionContext.
-    if (scriptExecutionContext()) {
+    // can be called from the destructor, where we may no longer have a scriptExecutionContext, and must not queue events.
+    if (scriptExecutionContext() && !m_isBeingDestroyed) {
         while (m_sourceBuffers->length())
             removeSourceBuffer(*m_sourceBuffers->item(0));
     } else {
-        m_activeSourceBuffers->replaceWith({ });
+        // Without a context, events are never dispatched.
+        m_activeSourceBuffers->clearWithoutEvents();
         for (Ref sourceBuffer : m_sourceBuffers.get())
             sourceBuffer->removedFromMediaSource();
-        m_sourceBuffers->replaceWith({ });
+        m_sourceBuffers->clearWithoutEvents();
     }
 
     if (RefPtr msp = m_private) {
@@ -1265,7 +1270,7 @@ ExceptionOr<Ref<SourceBufferPrivate>> MediaSource::createSourceBufferPrivate(con
     Ref msp = *m_private;
 
 #if ENABLE(MEDIA_RECORDER_WEBM)
-    RefPtr document = dynamicDowncast<Document>(scriptExecutionContext());
+    GCKeepAlivePtr document = dynamicDowncast<Document>(scriptExecutionContext());
 #endif
 
     RefPtr<SourceBufferPrivate> sourceBufferPrivate;
@@ -1299,6 +1304,9 @@ ExceptionOr<Ref<SourceBufferPrivate>> MediaSource::createSourceBufferPrivate(con
 
 void MediaSource::scheduleEvent(const AtomString& eventName)
 {
+    if (m_isBeingDestroyed)
+        return;
+
     DEBUG_LOG(LOGIDENTIFIER, "scheduling '", eventName, "'");
 
     queueTaskToDispatchEvent(*this, TaskSource::MediaElement, Event::create(eventName, Event::CanBubble::No, Event::IsCancelable::No));

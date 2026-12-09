@@ -25,24 +25,24 @@
 #pragma once
 
 #include <WebCore/Element.h>
-#include <WebCore/ScriptWrappable.h>
-#include <wtf/WeakRef.h>
+#include <WebCore/GCAllocation.h>
+#include <WebCore/GCMember.h>
+#include <WebCore/GCObject.h>
 
 namespace WebCore {
 
 class Attr;
 template<typename> class ExceptionOr;
 
-class NamedNodeMap final : public ScriptWrappable {
-    WTF_MAKE_TZONE_ALLOCATED(NamedNodeMap);
+// element.attributes. A GC object (like DOMTokenList, INTERFACE-CHANGES P4-H67 H6): its main-world JS wrapper is
+// its cell. The element traces it (ElementRareData::m_attributeMap) and it traces the element, so the map keeps
+// its identity and expandos while the element lives, the element lives while script holds the map, and
+// el.x = el.attributes is collectible. Ref<NamedNodeMap> is a pin of the map (GCObject::ref()).
+class NamedNodeMap final : public GCObject {
+    WEBCORE_MAKE_GC_ALLOCATED(NamedNodeMap);
 public:
-    explicit NamedNodeMap(Element& element)
-        : m_element(element)
-    {
-    }
-
-    NODELETE WEBCORE_EXPORT void ref();
-    WEBCORE_EXPORT void deref();
+    using GCRootType = NamedNodeMap;
+    static Ref<NamedNodeMap> create(Element&);
 
     bool isSupportedPropertyIndex(unsigned index) const { return index < length(); }
     WEBCORE_EXPORT unsigned length() const;
@@ -56,10 +56,15 @@ public:
 
     Vector<String> supportedPropertyNames() const;
 
-    NODELETE Element& element() const;
+    Element& element() const { return *m_element; }
+
+    // GC thread, possibly on a zeroed body.
+    template<typename Visitor> void visitGCMembers(Visitor& visitor) const { m_element.visit(visitor, *this); }
 
 private:
-    WeakRef<Element, WeakPtrImplWithEventTargetData> m_element;
+    explicit NamedNodeMap(Element&);
+
+    GCMember<Element> m_element; // Set once, by the constructor. Never null.
 };
 
 } // namespace WebCore

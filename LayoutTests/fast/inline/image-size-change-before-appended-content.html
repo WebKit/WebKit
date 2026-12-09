@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html>
+<body>
+<div id="container"></div>
+<script src="../../resources/js-test.js"></script>
+<script>
+description("An image whose intrinsic size changes on an earlier line than content appended after the last layout is laid out at its new size. Inline layout is partial from the line the appended content damaged, so the image must invalidate it. Debug builds asserted 'post-layout: dirty renderer(s)'.");
+jsTestIsAsync = true;
+
+var preload = new Image();
+preload.onload = () => {
+    window.image = document.createElement("img");
+    container.append(image, document.createElement("br"), "line 1", document.createElement("br"), "line 2");
+    container.offsetWidth;
+
+    // Renderers created by a style update without layout: the inline content gets a partial ("append") damage.
+    var canvas = container.appendChild(document.createElement("canvas"));
+    getComputedStyle(canvas).color;
+
+    // The image is in the memory cache, so this changes the image's intrinsic size synchronously.
+    image.src = preload.src;
+    shouldBe("image.offsetWidth", "100");
+    shouldBe("image.offsetHeight", "100");
+    container.remove();
+    finishJSTest();
+};
+preload.src = "../images/resources/animated-10color.gif";
+</script>
+</body>
+</html>

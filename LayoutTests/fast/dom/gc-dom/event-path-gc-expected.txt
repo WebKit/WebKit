@@ -1,0 +1,16 @@
+An event path keeps the nodes of its contexts alive across a GC while it is their only holder, both when its contexts are in its inline buffer (16 contexts) and when they went out of line (80 contexts).
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS liveShallowAncestorsAfterGC is 15
+PASS rootedDuringShallowDispatch is 0
+PASS shallowCounter.count is 15
+PASS liveCutOffAncestorsAfterGC is 39
+PASS rootedDuringDeepDispatch is 1
+PASS deepCounter.count is 79
+PASS internals.gcDOMRootedStackObjectCount is 0
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

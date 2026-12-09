@@ -27,7 +27,10 @@
 
 [
     Conditional=TOUCH_EVENTS,
-    Exposed=Window
+    Exposed=Window,
+#if !(defined(ENABLE_IOS_TOUCH_EVENTS) && ENABLE_IOS_TOUCH_EVENTS)
+    GCAllocated,
+#endif
 ] interface TouchList {
     readonly attribute unsigned long length;
     getter Touch? item(unsigned long index);

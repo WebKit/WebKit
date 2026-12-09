@@ -27,14 +27,18 @@
 #include "JSNavigationPrecommitController.h"
 
 #include "NavigateEvent.h"
-#include "WebCoreOpaqueRootInlines.h"
+#include <JavaScriptCore/SlotVisitorInlines.h>
 
 namespace WebCore {
 
 template<typename Visitor>
 void JSNavigationPrecommitController::visitAdditionalChildrenInGCThread(Visitor& visitor)
 {
-    addWebCoreOpaqueRoot(visitor, &wrapped().event());
+    // The event is garbage collected: the wrapper keeps it alive by marking its cell. The WeakPtr is
+    // cleared only at the end of a GC whose marking found the cell dead, so it is valid here.
+    // Cannot ref the event on a GC thread.
+    SUPPRESS_UNCOUNTED_ARG if (auto* event = wrapped().event())
+        visitor.appendUnbarriered(gcCell(*event));
 }
 
 DEFINE_VISIT_ADDITIONAL_CHILDREN_IN_GC_THREAD(JSNavigationPrecommitController);

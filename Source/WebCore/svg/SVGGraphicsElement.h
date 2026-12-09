@@ -42,8 +42,7 @@ enum class CTMScope : bool {
 enum class StyleUpdateStrategy : bool { Disallow, Allow };
 
 class SVGGraphicsElement : public SVGElement, public SVGTests {
-    WTF_MAKE_TZONE_ALLOCATED(SVGGraphicsElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGGraphicsElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGGraphicsElement);
 public:
     virtual ~SVGGraphicsElement();
 

@@ -43,7 +43,7 @@ namespace WebCore {
 class SourceBuffer;
 class WebCoreOpaqueRoot;
 
-class SourceBufferList final : public RefCounted<SourceBufferList>, public EventTarget, public ActiveDOMObject {
+class SourceBufferList final : public RefCounted<SourceBufferList>, public ScriptWrappableEventTarget, public ActiveDOMObject {
     WTF_MAKE_TZONE_ALLOCATED(SourceBufferList);
 public:
     static Ref<SourceBufferList> create(ScriptExecutionContext*);
@@ -63,6 +63,8 @@ public:
     void remove(SourceBuffer&);
     bool contains(SourceBuffer&) const;
     void clear();
+    // For a MediaSource being destroyed: its destructor can run where GC objects (events) must not be allocated.
+    void clearWithoutEvents();
     void replaceWith(Vector<Ref<SourceBuffer>>&&);
 
     auto begin() LIFETIME_BOUND { return m_list.begin(); }

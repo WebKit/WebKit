@@ -25,8 +25,9 @@
 #include "ContextDestructionObserverInlines.h"
 #include "DOMPromiseProxy.h"
 #include "DOMWrapperWorld.h"
-#include "ExtendedDOMClientIsoSubspaces.h"
-#include "ExtendedDOMIsoSubspaces.h"
+#include "GCAllocation.h"
+#include "GCDOMHeap.h"
+#include "GCObject.h"
 #include "JSDOMAttribute.h"
 #include "JSDOMBinding.h"
 #include "JSDOMBindingFacade.h"
@@ -37,16 +38,18 @@
 #include "JSDOMConvertPromise.h"
 #include "JSDOMConvertStrings.h"
 #include "JSDOMExceptionHandling.h"
+#include "JSDOMGCWrapper.h"
 #include "JSDOMGlobalObject.h"
 #include "JSDOMGlobalObjectInlines.h"
 #include "JSDOMWrapperCache.h"
 #include "ScriptExecutionContext.h"
 #include "WebCoreJSClientData.h"
 #include <JavaScriptCore/HeapAnalyzer.h>
-#include <JavaScriptCore/JSDestructibleObjectHeapCellType.h>
+#include <JavaScriptCore/IsoSubspaceInlines.h>
 #include <JavaScriptCore/SlotVisitorMacros.h>
 #include <JavaScriptCore/StructureCreateInlines.h>
 #include <JavaScriptCore/SubspaceInlines.h>
+#include <JavaScriptCore/WeakInlines.h>
 #include <type_traits>
 #include <wtf/GetPtr.h>
 #include <wtf/IsIncreasing.h>
@@ -213,16 +216,41 @@ template<> EncodedJSValue JSC_HOST_CALL_ATTRIBUTES JSTestPromiseRejectionEventDO
     auto eventInitDictConversionResult = convert<IDLDictionary<TestPromiseRejectionEvent::Init>>(*lexicalGlobalObject, argument1.value());
     if (eventInitDictConversionResult.hasException(throwScope)) [[unlikely]]
        return encodedJSValue();
-    auto object = TestPromiseRejectionEvent::create(*castedThis->realm(), typeConversionResult.releaseReturnValue(), eventInitDictConversionResult.releaseReturnValue());
-    if constexpr (IsExceptionOr<decltype(object)>)
+    auto& globalObject = *castedThis->realm();
+    if (!globalObject.world().isNormal()) [[unlikely]] {
+        // Objects constructed in an isolated world stay unexposed in the normal world. This world gets an out-of-line wrapper.
+        decltype(auto) object = TestPromiseRejectionEvent::create(*castedThis->realm(), typeConversionResult.releaseReturnValue(), eventInitDictConversionResult.releaseReturnValue());
+        if constexpr (IsExceptionOr<decltype(object)>)
+            RETURN_IF_EXCEPTION(throwScope, { });
+        auto jsValue = toJSNewlyCreated<IDLInterface<TestPromiseRejectionEvent>>(*lexicalGlobalObject, globalObject, throwScope, std::forward<decltype(object)>(object));
+        if constexpr (IsExceptionOr<decltype(object)>)
+            RETURN_IF_EXCEPTION(throwScope, { });
+        setSubclassStructureIfNeeded<TestPromiseRejectionEvent>(lexicalGlobalObject, callFrame, asObject(jsValue));
         RETURN_IF_EXCEPTION(throwScope, { });
-    static_assert(TypeOrExceptionOrUnderlyingType<decltype(object)>::isRef);
-    auto jsValue = toJSNewlyCreated<IDLInterface<TestPromiseRejectionEvent>>(*lexicalGlobalObject, *castedThis->realm(), throwScope, WTF::move(object));
-    if constexpr (IsExceptionOr<decltype(object)>)
-        RETURN_IF_EXCEPTION(throwScope, { });
-    setSubclassStructureIfNeeded<TestPromiseRejectionEvent>(lexicalGlobalObject, callFrame, asObject(jsValue));
+        return JSValue::encode(jsValue);
+    }
+    auto* structure = getGCConstructionStructure<TestPromiseRejectionEvent>(lexicalGlobalObject, callFrame, globalObject);
     RETURN_IF_EXCEPTION(throwScope, { });
-    return JSValue::encode(jsValue);
+    GCExposureScope exposureScope(vm, *structure);
+    decltype(auto) object = TestPromiseRejectionEvent::create(*castedThis->realm(), typeConversionResult.releaseReturnValue(), eventInitDictConversionResult.releaseReturnValue());
+    if constexpr (IsExceptionOr<decltype(object)>)
+        RETURN_IF_EXCEPTION(throwScope, { });
+    auto* impl = [&](auto& result) -> TestPromiseRejectionEvent* {
+        if constexpr (IsExceptionOr<decltype(result)>) {
+            if (result.hasException()) [[unlikely]] {
+                propagateException(*lexicalGlobalObject, throwScope, result.releaseException());
+                return nullptr;
+            }
+            return &const_cast<TestPromiseRejectionEvent&>(static_cast<const TestPromiseRejectionEvent&>(result.returnValue()));
+        } else
+            return &static_cast<TestPromiseRejectionEvent&>(result);
+    }(object);
+    if (!impl) [[unlikely]]
+        return { };
+    // create() may have allocated another object of this class first, which consumed the scope.
+    if (!exposureScope.wasConsumed() || !impl->isGCExposed())
+        exposeGCObjectWithStructure(gcCell(*impl), *structure);
+    return JSValue::encode(gcCell(*impl));
 }
 JSC_ANNOTATE_HOST_FUNCTION(JSTestPromiseRejectionEventDOMConstructorConstruct, JSTestPromiseRejectionEventDOMConstructor::construct);
 
@@ -266,24 +294,46 @@ void JSTestPromiseRejectionEventPrototype::finishCreation(VM& vm)
 
 const ClassInfo JSTestPromiseRejectionEvent::s_info = { "TestPromiseRejectionEvent"_s, &Base::s_info, nullptr, nullptr, CREATE_METHOD_TABLE(JSTestPromiseRejectionEvent) };
 
-JSTestPromiseRejectionEvent::JSTestPromiseRejectionEvent(Structure* structure, JSDOMGlobalObject& globalObject, Ref<TestPromiseRejectionEvent>&& impl)
-    : JSEvent(structure, globalObject, WTF::move(impl))
-{
-}
-
 static_assert(!std::is_base_of<ActiveDOMObject, TestPromiseRejectionEvent>::value, "Interface is not marked as [ActiveDOMObject] even though implementation class subclasses ActiveDOMObject.");
 
-JSTestPromiseRejectionEvent* JSTestPromiseRejectionEvent::create(JSC::Structure* structure, JSDOMGlobalObject* globalObject, Ref<TestPromiseRejectionEvent>&& impl)
+static_assert(IsGCAllocated<TestPromiseRejectionEvent>, "Interface is marked as [GCAllocated] but implementation class is not GC allocated (WEBCORE_MAKE_GC_ALLOCATED).");
+
+void JSTestPromiseRejectionEvent::constructCell(JSC::JSCell* cell, JSC::VM& vm, JSC::Structure* structure)
 {
-    auto& vm = globalObject->vm();
-    JSTestPromiseRejectionEvent* ptr = new (NotNull, JSC::allocateCell<JSTestPromiseRejectionEvent>(vm)) JSTestPromiseRejectionEvent(structure, *globalObject, WTF::move(impl));
-    ptr->finishCreation(vm);
-    return ptr;
+    // Called by allocateGCObjectImpl right after the allocation, with no safepoint in between, and
+    // before the TestPromiseRejectionEvent constructor runs. structure is the inert or the born-exposed Structure.
+    auto* wrapper = new (NotNull, cell) JSTestPromiseRejectionEvent(vm, structure);
+    wrapper->finishCreation(vm);
+}
+
+JSTestPromiseRejectionEvent* JSTestPromiseRejectionEvent::createOutOfLine(JSC::Structure* structure, JSDOMGlobalObject& globalObject, TestPromiseRejectionEvent& impl)
+{
+    auto& vm = globalObject.vm();
+    auto& world = globalObject.world();
+    ASSERT(!world.isNormal());
+    // Out-of-line layout: header, butterfly, then the TestPromiseRejectionEvent* at +16, flagged by the cell's perCellBit.
+    static_assert(sizeof(JSTestPromiseRejectionEvent) == inlineObjectOffset);
+    constexpr size_t cellSize = WTF::roundUpToMultipleOf<16>(sizeof(JSTestPromiseRejectionEvent) + sizeof(void*));
+    void* cell = gcDOMHeap(vm).outOfLineWrapperSpace().allocate(vm, cellSize, nullptr, JSC::AllocationFailureMode::Assert);
+#if ENABLE(GC_VALIDATION)
+    vm.setInitializingObjectClass(info());
+#endif
+    auto* wrapper = new (NotNull, cell) JSTestPromiseRejectionEvent(vm, structure);
+    *std::bit_cast<TestPromiseRejectionEvent::GCRootType**>(std::bit_cast<uintptr_t>(wrapper) + inlineObjectOffset) = &impl;
+    wrapper->setPerCellBit(true);
+    wrapper->finishCreation(vm);
+    SUPPRESS_UNCOUNTED_ARG weakAdd(world.wrappers(), wrapperKey(&impl), JSC::Weak<JSC::JSObject>(wrapper, wrapperOwner(world, &impl), &world));
+    return wrapper;
 }
 
 JSC::Structure* JSTestPromiseRejectionEvent::createStructure(JSC::VM& vm, JSC::JSGlobalObject* globalObject, JSC::JSValue prototype)
 {
     return JSC::Structure::create(vm, globalObject, prototype, JSC::TypeInfo(JSC::JSType(JSEventType), StructureFlags), info(), JSC::NonArray);
+}
+
+JSC::Structure* JSTestPromiseRejectionEvent::createInertStructure(JSC::VM& vm)
+{
+    return JSC::Structure::create(vm, nullptr, JSC::jsNull(), JSC::TypeInfo(JSC::JSType(JSEventType), StructureFlags), info(), JSC::NonArray);
 }
 
 JSObject* JSTestPromiseRejectionEvent::createPrototype(VM& vm, JSDOMGlobalObject& globalObject)
@@ -339,64 +389,15 @@ JSC_DEFINE_CUSTOM_GETTER(jsTestPromiseRejectionEvent_reason, (JSGlobalObject* le
     return IDLAttribute<JSTestPromiseRejectionEvent>::get<jsTestPromiseRejectionEvent_reasonGetter, CastedThisErrorBehavior::Assert>(*lexicalGlobalObject, thisValue, attributeName);
 }
 
-JSC::GCClient::IsoSubspace* JSTestPromiseRejectionEvent::subspaceForImpl(JSC::VM& vm)
-{
-    return WebCore::subspaceForImpl<JSTestPromiseRejectionEvent, UseCustomHeapCellType::No>(vm, "JSTestPromiseRejectionEvent"_s,
-        [] (auto& spaces) { return spaces.m_clientSubspaceForTestPromiseRejectionEvent.get(); },
-        [] (auto& spaces, auto&& space) { spaces.m_clientSubspaceForTestPromiseRejectionEvent = std::forward<decltype(space)>(space); },
-        [] (auto& spaces) { return spaces.m_subspaceForTestPromiseRejectionEvent.get(); },
-        [] (auto& spaces, auto&& space) { spaces.m_subspaceForTestPromiseRejectionEvent = std::forward<decltype(space)>(space); }
-    );
-}
-
 void JSTestPromiseRejectionEvent::analyzeHeap(JSCell* cell, HeapAnalyzer& analyzer)
 {
     auto* thisObject = uncheckedDowncast<JSTestPromiseRejectionEvent>(cell);
     analyzer.setWrappedObjectForCell(cell, &thisObject->wrapped());
-    if (RefPtr context = thisObject->scriptExecutionContext())
-        analyzer.setLabelForCell(cell, makeString("url "_s, context->url().string()));
-    Base::analyzeHeap(cell, analyzer);
-}
-
-#if ENABLE(BINDING_INTEGRITY)
-#if PLATFORM(WIN)
-#pragma warning(disable: 4483)
-extern "C" { extern void (*const __identifier("??_7TestPromiseRejectionEvent@WebCore@@6B@")[])(); }
-#else
-extern "C" { extern void* _ZTVN7WebCore25TestPromiseRejectionEventE[]; }
-#endif
-template<std::same_as<TestPromiseRejectionEvent> T>
-static inline void verifyVTable(TestPromiseRejectionEvent* ptr)
-{
-    if constexpr (std::is_polymorphic_v<T>) {
-        const void* actualVTablePointer = getVTablePointer<T>(ptr);
-#if PLATFORM(WIN)
-        void* expectedVTablePointer = __identifier("??_7TestPromiseRejectionEvent@WebCore@@6B@");
-#else
-        const void* expectedVTablePointer = itaniumVTableAddressPoint<2>(_ZTVN7WebCore25TestPromiseRejectionEventE);
-#endif
-
-        // If you hit this assertion you either have a use after free bug, or
-        // TestPromiseRejectionEvent has subclasses. If TestPromiseRejectionEvent has subclasses that get passed
-        // to toJS() we currently require TestPromiseRejectionEvent you to opt out of binding hardening
-        // by adding the SkipVTableValidation attribute to the interface IDL definition
-        RELEASE_ASSERT(actualVTablePointer == expectedVTablePointer);
+    if (auto* realm = thisObject->realmIfExposed()) {
+        if (RefPtr context = realm->scriptExecutionContext())
+            analyzer.setLabelForCell(cell, makeString("url "_s, context->url().string()));
     }
-}
-#endif
-
-JSC::JSValue toJSNewlyCreated(JSC::JSGlobalObject* lexicalGlobalObject, JSDOMGlobalObject* globalObject, Ref<TestPromiseRejectionEvent>&& impl)
-{
-    UNUSED_PARAM(lexicalGlobalObject);
-#if ENABLE(BINDING_INTEGRITY)
-    verifyVTable<TestPromiseRejectionEvent>(impl.ptr());
-#endif
-    return createWrapper<TestPromiseRejectionEvent>(globalObject, WTF::move(impl));
-}
-
-JSC::JSValue toJS(JSC::JSGlobalObject* lexicalGlobalObject, JSDOMGlobalObject* globalObject, TestPromiseRejectionEvent& impl)
-{
-    return wrap(lexicalGlobalObject, globalObject, impl);
+    Base::analyzeHeap(cell, analyzer);
 }
 
 

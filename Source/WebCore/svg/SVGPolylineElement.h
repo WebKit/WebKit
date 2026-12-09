@@ -25,10 +25,9 @@
 namespace WebCore {
 
 class SVGPolylineElement final : public SVGPolyElement {
-    WTF_MAKE_TZONE_ALLOCATED(SVGPolylineElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGPolylineElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGPolylineElement);
 public:
-    static Ref<SVGPolylineElement> create(const QualifiedName&, Document&);
+    static SVGPolylineElement& create(const QualifiedName&, Document&);
 
 private:
     SVGPolylineElement(const QualifiedName&, Document&);

@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script src="../../../resources/js-test.js"></script>
+<script>
+description("XMLHttpRequest holds its response document weakly; its JS wrapper keeps the document alive, with its identity and expandos.");
+
+function load(responseType) {
+    var xhr = new XMLHttpRequest();
+    xhr.open("GET", "data:text/xml,<root name='response'><child/></root>", false);
+    if (responseType)
+        xhr.responseType = responseType;
+    xhr.onload = function(event) { xhr.loadEvent = event; };
+    xhr.send();
+    return xhr;
+}
+
+var holder = { };
+holder.xhr = load();
+holder.xhr.responseXML.expando = "document expando";
+gc();
+gc();
+shouldBeEqualToString("holder.xhr.responseXML.expando", "document expando");
+shouldBe("holder.xhr.responseXML", "holder.xhr.responseXML");
+shouldBeEqualToString("holder.xhr.responseXML.documentElement.getAttribute('name')", "response");
+
+// The document stays alive with the request's wrapper even when JS holds nothing else.
+(function() {
+    holder.counted = load();
+    holder.counted.responseXML.documentElement.setAttribute("touched", "yes");
+})();
+gc();
+gc();
+shouldBeEqualToString("holder.counted.responseXML.documentElement.getAttribute('touched')", "yes");
+
+// responseType "document": response and responseXML are the same document.
+holder.documentXHR = load("document");
+shouldBe("holder.documentXHR.response", "holder.documentXHR.responseXML");
+holder.documentXHR.response.expando = "response expando";
+gc();
+gc();
+shouldBeEqualToString("holder.documentXHR.responseXML.expando", "response expando");
+shouldBe("holder.documentXHR.response", "holder.documentXHR.responseXML");
+
+// Reaching the request again through its load event, after dropping its wrapper, gives a
+// document with the same contents. If JS still holds one of its nodes, it is the same document.
+(function() {
+    var xhr = load();
+    holder.loadEvent = xhr.loadEvent;
+    holder.node = xhr.responseXML.documentElement.firstChild;
+    var other = load();
+    other.responseXML;
+    holder.otherLoadEvent = other.loadEvent;
+})();
+gc();
+gc();
+shouldBe("holder.loadEvent.target.responseXML", "holder.node.ownerDocument");
+shouldBeEqualToString("holder.otherLoadEvent.target.responseXML.documentElement.getAttribute('name')", "response");
+
+// Reopening clears the response document.
+holder.xhr.open("GET", "data:text/plain,text", false);
+holder.xhr.send();
+shouldBeNull("holder.xhr.responseXML");
+
+// Many short-lived requests.
+(function() {
+    for (var i = 0; i < 100; ++i)
+        load().responseXML;
+})();
+gc();
+gc();
+shouldBeEqualToString("holder.counted.responseXML.documentElement.getAttribute('touched')", "yes");
+</script>
+</body>
+</html>

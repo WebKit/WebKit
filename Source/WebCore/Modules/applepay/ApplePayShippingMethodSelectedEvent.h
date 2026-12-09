@@ -29,11 +29,12 @@
 
 #include "ApplePayShippingMethod.h"
 #include "Event.h"
+#include "JSValueInWrappedObject.h"
 
 namespace WebCore {
 
 class ApplePayShippingMethodSelectedEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(ApplePayShippingMethodSelectedEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(ApplePayShippingMethodSelectedEvent);
 public:
     static Ref<ApplePayShippingMethodSelectedEvent> create(const AtomString& type, const ApplePayShippingMethod& shippingMethod)
     {
@@ -44,10 +45,15 @@ public:
 
     const ApplePayShippingMethod& shippingMethod() const LIFETIME_BOUND { return m_shippingMethod; }
 
+    // [CachedAttribute] slots: a GC-allocated event caches in the C++ object, which its cell traces.
+    JSValueInWrappedObject& cachedShippingMethod() LIFETIME_BOUND { return m_cachedShippingMethod; }
+
 private:
     ApplePayShippingMethodSelectedEvent(const AtomString& type, const ApplePayShippingMethod&);
 
     const ApplePayShippingMethod m_shippingMethod;
+
+    JSValueInWrappedObject m_cachedShippingMethod;
 };
 
 }

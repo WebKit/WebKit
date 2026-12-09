@@ -29,10 +29,13 @@
 #if ENABLE(VIDEO)
 
 #include "AudioTrack.h"
+#include "JSAudioTrackList.h"
 #include "ContextDestructionObserverInlines.h"
 #include "EventTargetInterfaces.h"
 
 namespace WebCore {
+
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(AudioTrackList);
 
 AudioTrackList::AudioTrackList(ScriptExecutionContext* context)
     : TrackListBase(context)
@@ -51,7 +54,7 @@ void AudioTrackList::append(Ref<AudioTrack>&& track)
         if (otherTrack->inbandTrackIndex() > index)
             break;
     }
-    m_inbandTracks.insert(insertionIndex, track.copyRef());
+    m_inbandTracks.insert(*this, insertionIndex, track.get());
 
     if (!track->trackList())
         track->setTrackList(*this);
@@ -70,7 +73,7 @@ void AudioTrackList::remove(TrackBase& track, bool scheduleEvent)
 
 AudioTrack& AudioTrackList::item(unsigned index) const
 {
-    return downcast<AudioTrack>(m_inbandTracks[index].get());
+    return downcast<AudioTrack>(m_inbandTracks[index]);
 }
 
 AudioTrack* AudioTrackList::itemForBindings(unsigned index) const
@@ -83,8 +86,8 @@ AudioTrack* AudioTrackList::itemForBindings(unsigned index) const
 AudioTrack* AudioTrackList::firstEnabled() const
 {
     for (auto& item : m_inbandTracks) {
-        if (item->enabled())
-            return downcast<AudioTrack>(item.ptr());
+        if (item.enabled())
+            return &downcast<AudioTrack>(item);
     }
     return nullptr;
 }

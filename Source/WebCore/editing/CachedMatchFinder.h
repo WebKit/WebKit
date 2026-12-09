@@ -26,6 +26,7 @@
 #pragma once
 
 #include <WebCore/FindOptions.h>
+#include <WebCore/GCOwnedRef.h>
 #include <WebCore/SimpleRange.h>
 #include <WebCore/TextIterator.h>
 #include <wtf/Function.h>
@@ -88,7 +89,7 @@ private:
     enum class BoundaryEdge : bool { Start, End };
     static BoundaryPoint boundaryForOffset(const Vector<TextRun>&, unsigned position, BoundaryEdge);
 
-    WeakRef<Document, WeakPtrImplWithEventTargetData> m_document;
+    GCOwnedRef<Document> m_document; // The owner.
     TextRunCache m_flatTreeBuffer;
     TextRunCache m_docBuffer;
     std::optional<Vector<SimpleRange>> m_matchCache;

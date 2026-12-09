@@ -1,0 +1,27 @@
+GC-allocated Highlight: identity and expandos survive GC, a highlight keeps its ranges, and unreferenced highlights and their ranges are collected.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS CSS.highlights.get('registered').expando is "highlight expando"
+PASS CSS.highlights.get('registered').priority is 3
+PASS CSS.highlights.get('registered').size is 2
+PASS CSS.highlights.get('registered') === CSS.highlights.get('registered') is true
+PASS ranges[0].expando is "range expando"
+PASS ranges[0].toString() is "first"
+PASS ranges[1].endOffset is 3
+PASS ranges[1] instanceof StaticRange is true
+PASS highlight.delete(first) is true
+PASS highlight.size is 1
+PASS highlight.size is 2
+PASS Array.from(highlight)[1].expando is "range expando"
+PASS highlight.size is 0
+PASS weakHighlight.deref() is undefined.
+PASS weakRange.deref() is undefined.
+PASS weakNode.deref() is undefined.
+PASS successfullyParsed is true
+
+TEST COMPLETE
+first
+
+second

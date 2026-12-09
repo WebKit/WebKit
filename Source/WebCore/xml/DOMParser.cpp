@@ -43,8 +43,8 @@ Ref<DOMParser> DOMParser::create(Document& contextDocument)
 
 ExceptionOr<Ref<Document>> DOMParser::parseFromString(Variant<Ref<TrustedHTML>, String>&& string, const AtomString& contentType)
 {
-    Ref contextDocument = *m_contextDocument;
-    auto stringValueHolder = trustedTypeCompliantString(protect(contextDocument->contextDocument()), WTF::move(string), "DOMParser parseFromString"_s);
+    GCKeepAliveRef contextDocument = *m_contextDocument;
+    auto stringValueHolder = trustedTypeCompliantString(contextDocument->contextDocument(), WTF::move(string), "DOMParser parseFromString"_s);
 
     if (stringValueHolder.hasException())
         return stringValueHolder.releaseException();

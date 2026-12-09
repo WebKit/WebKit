@@ -35,6 +35,7 @@
 #include "JSDOMConvertJSON.h"
 #include "JSDOMConvertNullable.h"
 #include "JSDOMConvertStrings.h"
+#include "JSDOMExceptionHandling.h"
 #include "JSDocument.h"
 #include "WebCoreOpaqueRootInlines.h"
 #include "XMLHttpRequestUpload.h"
@@ -50,6 +51,28 @@ void JSXMLHttpRequest::visitAdditionalChildrenInGCThread(Visitor& visitor)
 }
 
 DEFINE_VISIT_ADDITIONAL_CHILDREN_IN_GC_THREAD(JSXMLHttpRequest);
+
+// The request holds its response document weakly; this wrapper (and every other wrapper of the
+// request) keeps it alive through the document wrapper the request caches (GC DOM Phase 2).
+static JSValue toJSResponseDocument(JSGlobalObject& lexicalGlobalObject, const JSXMLHttpRequest& wrapper, RefPtr<Document>&& document)
+{
+    if (!document)
+        return jsNull();
+    JSValue value = toJS<IDLInterface<Document>>(lexicalGlobalObject, *wrapper.realm(), *document);
+    protect(wrapper.wrapped())->keepResponseDocumentAlive(lexicalGlobalObject, wrapper, value);
+    return value;
+}
+
+JSValue JSXMLHttpRequest::responseXML(JSGlobalObject& lexicalGlobalObject) const
+{
+    auto throwScope = DECLARE_THROW_SCOPE(lexicalGlobalObject.vm());
+    auto document = protect(wrapped())->responseXML();
+    if (document.hasException()) [[unlikely]] {
+        propagateException(lexicalGlobalObject, throwScope, document.releaseException());
+        return { };
+    }
+    RELEASE_AND_RETURN(throwScope, toJSResponseDocument(lexicalGlobalObject, *this, document.releaseReturnValue()));
+}
 
 JSValue JSXMLHttpRequest::response(JSGlobalObject& lexicalGlobalObject) const
 {
@@ -93,7 +116,7 @@ JSValue JSXMLHttpRequest::response(JSGlobalObject& lexicalGlobalObject) const
     case XMLHttpRequest::ResponseType::Document: {
         auto document = protect(wrapped())->responseXML();
         ASSERT(!document.hasException());
-        value = toJS<IDLNullable<IDLInterface<Document>>>(lexicalGlobalObject, *realm(), document.releaseReturnValue());
+        value = toJSResponseDocument(lexicalGlobalObject, *this, document.releaseReturnValue());
         break;
     }
 

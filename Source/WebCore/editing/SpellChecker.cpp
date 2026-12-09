@@ -165,15 +165,15 @@ bool SpellChecker::canCheckAsynchronously(const SimpleRange& range) const
 bool SpellChecker::isCheckable(const SimpleRange& range) const
 {
     bool foundRenderer = false;
-    for (Ref node : intersectingNodes(range)) {
-        if (node->renderer()) {
+    for (auto& node : intersectingNodes(range)) {
+        if (node.renderer()) {
             foundRenderer = true;
             break;
         }
     }
     if (!foundRenderer)
         return false;
-    RefPtr element = dynamicDowncast<Element>(range.start.container.get());
+    auto* element = dynamicDowncast<Element>(range.start.container.get());
     return !element || element->isSpellCheckingEnabled();
 }
 
@@ -260,7 +260,7 @@ static bool containsAdditionalGrammarResults(const Vector<TextCheckingResult>& r
 void SpellChecker::didCheck(TextCheckingRequestIdentifier identifier, const Vector<TextCheckingResult>& results, const Vector<TextCheckingResult>& existingResults, const std::optional<SimpleRange>& range)
 {
     RefPtr processingRequest = m_processingRequest;
-    Ref editor = protect(document())->editor();
+    Ref editor = document().editor();
     if (!processingRequest || processingRequest->data().identifier() != identifier) {
         // This is the extended checking case
         if (!range || !containsAdditionalGrammarResults(results, existingResults))

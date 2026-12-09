@@ -64,7 +64,7 @@ Vector<Ref<HTMLInputElement>> RadioButtonGroup::members() const
 
 void RadioButtonGroup::setCheckedButton(HTMLInputElement* button)
 {
-    RefPtr oldCheckedButton = m_checkedButton.get();
+    auto* oldCheckedButton = m_checkedButton.get();
     if (oldCheckedButton == button)
         return;
 

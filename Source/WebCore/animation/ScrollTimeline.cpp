@@ -76,7 +76,7 @@ Ref<ScrollTimeline> ScrollTimeline::create(Document& document, ScrollTimelineOpt
     timeline->setAxis(options.axis);
 
     if (auto source = timeline->m_source.element()) {
-        protect(source->document())->updateLayoutIgnorePendingStylesheets();
+        source->document().updateLayoutIgnorePendingStylesheets();
         timeline->cacheCurrentTime();
     }
 
@@ -143,22 +143,22 @@ RefPtr<Element> ScrollTimeline::source() const
             auto nearest = nearestScrollContainer(*subjectRenderer);
             if (CheckedPtr nearestScrollableContainer = nearest ? nearest->renderer : nullptr) {
                 if (RefPtr nearestSource = nearestScrollableContainer->element()) {
-                    Ref document = nearestSource->document();
-                    RefPtr documentElement = document->documentElement();
+                    auto& document = nearestSource->document();
+                    GCKeepAlivePtr documentElement = document.documentElement();
                     if (nearestSource != documentElement)
                         return nearestSource;
                     // RenderObject::enclosingScrollableContainer() will return the document element even in
                     // quirks mode, but the scrolling element in that case is the <body> element, so we must
                     // make sure to return Document::scrollingElement() in case the document element is
                     // returned by enclosingScrollableContainer() but it was not explicitly set as the source.
-                    return source->element.ptr() == documentElement ? nearestSource : document->scrollingElement();
+                    return source->element.ptr() == documentElement ? nearestSource : document.scrollingElement();
                 }
             }
         }
         return nullptr;
     }
     case Scroller::Root:
-        return protect(source->element->document())->scrollingElement();
+        return source->element->document().scrollingElement();
     case Scroller::Self:
         return source->element.ptr();
     }
@@ -202,7 +202,7 @@ void ScrollTimeline::setSource(const Styleable& styleable)
 
     removeTimelineFromDocument(protect(previousSource.get()));
 
-    protect(protect(styleable.element->document())->ensureTimelinesController())->addTimeline(*this);
+    protect(keepAlive(styleable.element->document())->ensureTimelinesController())->addTimeline(*this);
 }
 
 void ScrollTimeline::removeTimelineFromDocument(Element* element)
@@ -216,7 +216,7 @@ void ScrollTimeline::removeTimelineFromDocument(Element* element)
 AnimationTimelinesController* ScrollTimeline::controller() const
 {
     if (auto stylable = m_source.styleable())
-        return &protect(stylable->element->document())->ensureTimelinesController();
+        return &stylable->element->document().ensureTimelinesController();
     return nullptr;
 }
 
@@ -309,7 +309,7 @@ auto ScrollTimeline::computeCurrentTimeData() const -> CurrentTimeData
     CheckedPtr renderer = sourceRenderer();
     if (!renderer)
         return { };
-    CheckedPtr sourceScrollableArea = scrollableAreaForSourceRenderer(renderer, protect(renderer->document()));
+    CheckedPtr sourceScrollableArea = scrollableAreaForSourceRenderer(renderer, renderer->document());
     if (!sourceScrollableArea)
         return { };
     auto scrollDirection = resolvedScrollDirection();
@@ -332,7 +332,7 @@ void ScrollTimeline::cacheCurrentTime()
 
 void ScrollTimeline::sourceMetricsDidChange()
 {
-    for (auto& animation : m_animations)
+    for (Ref animation : copyOfRelevantAnimations())
         animation->progressBasedTimelineSourceDidChangeMetrics();
 #if ENABLE(THREADED_ANIMATIONS)
     if (m_acceleratedRepresentation)
@@ -358,7 +358,7 @@ void ScrollTimeline::updateCurrentTimeIfStale()
     // and resize observers have been run.
     // See https://github.com/w3c/csswg-drafts/issues/12120 about clarifying this.
     auto source = m_source.styleable();
-    if (!source || m_animations.isEmpty())
+    if (!source || !hasRelevantAnimations())
         return;
 
     auto previousMaxScrollOffset = m_cachedCurrentTimeData.maxScrollOffset;
@@ -368,14 +368,14 @@ void ScrollTimeline::updateCurrentTimeIfStale()
 
     bool needsStyleUpdate = false;
     for (auto& animation : m_animations) {
-        if (RefPtr effect = animation->keyframeEffect()) {
+        if (RefPtr effect = animation.keyframeEffect()) {
             effect->invalidate();
             needsStyleUpdate = true;
         }
     }
 
     if (needsStyleUpdate)
-        protect(source->element->document())->updateStyleIfNeeded();
+        source->element->document().updateStyleIfNeeded();
 }
 
 void ScrollTimeline::setScopeElement(const Element& element)
@@ -483,7 +483,7 @@ bool ScrollTimeline::canBeAccelerated() const
 
     ASSERT(renderer->document().settings().threadedScrollDrivenAnimationsEnabled());
 
-    CheckedPtr sourceScrollableArea = scrollableAreaForSourceRenderer(renderer, protect(renderer->document()));
+    CheckedPtr sourceScrollableArea = scrollableAreaForSourceRenderer(renderer, renderer->document());
     return sourceScrollableArea && !!sourceScrollableArea->scrollingNodeID();
 }
 
@@ -502,7 +502,7 @@ ProgressResolutionData ScrollTimeline::computeProgressResolutionData() const
     CheckedPtr renderer = sourceRenderer();
     ASSERT(renderer);
     ASSERT(renderer->document().settings().threadedScrollDrivenAnimationsEnabled());
-    CheckedPtr sourceScrollableArea = scrollableAreaForSourceRenderer(renderer, protect(renderer->document()));
+    CheckedPtr sourceScrollableArea = scrollableAreaForSourceRenderer(renderer, renderer->document());
     ASSERT(sourceScrollableArea);
     ASSERT(sourceScrollableArea->scrollingNodeID());
 
@@ -545,7 +545,7 @@ std::optional<ScrollingNodeID> ScrollTimeline::scrollingNodeIDForTesting() const
 ScrollableArea* ScrollTimeline::sourceScrollableArea() const
 {
     if (CheckedPtr renderer = sourceRenderer())
-        return scrollableAreaForSourceRenderer(renderer.get(), protect(renderer->document()));
+        return scrollableAreaForSourceRenderer(renderer.get(), renderer->document());
     return nullptr;
 }
 

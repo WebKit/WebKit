@@ -32,7 +32,7 @@
 namespace WebCore {
 
 class RTCRtpSFrameTransformErrorEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(RTCRtpSFrameTransformErrorEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(RTCRtpSFrameTransformErrorEvent);
 public:
     virtual ~RTCRtpSFrameTransformErrorEvent();
 

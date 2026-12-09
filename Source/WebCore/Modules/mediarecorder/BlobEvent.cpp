@@ -29,11 +29,12 @@
 #if ENABLE(MEDIA_RECORDER)
 
 #include "Blob.h"
+#include "JSBlobEvent.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(BlobEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(BlobEvent);
 
 Ref<BlobEvent> BlobEvent::create(const AtomString& type, Init&& init, IsTrusted isTrusted)
 {

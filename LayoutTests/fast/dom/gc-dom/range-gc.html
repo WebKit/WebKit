@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html>
+<body>
+<div id="container"><p id="a">first</p><p id="b">second</p><p id="c">third</p></div>
+<script src="../../../resources/js-test.js"></script>
+<script>
+description("GC-allocated Range and StaticRange: identity, expandos, traced boundary points and mutation updates survive GC.");
+
+var container = document.getElementById("container");
+var a = document.getElementById("a");
+var b = document.getElementById("b");
+var c = document.getElementById("c");
+
+var holder = { range: document.createRange() };
+holder.range.setStart(a.firstChild, 2);
+holder.range.setEnd(c.firstChild, 3);
+holder.range.expando = "range expando";
+gc();
+gc();
+shouldBeEqualToString("holder.range.expando", "range expando");
+shouldBeEqualToString("holder.range.toString()", "rstsecondthi");
+
+// The document keeps updating live ranges across GC.
+container.removeChild(b);
+shouldBeEqualToString("holder.range.toString()", "rstthi");
+a.firstChild.insertData(0, "XX");
+shouldBe("holder.range.startOffset", "4");
+c.firstChild.splitText(1);
+shouldBe("holder.range.endContainer", "c.lastChild");
+shouldBe("holder.range.endOffset", "2");
+
+// Dead ranges drop out of the document's set: mutations after GC must not touch them.
+(function() {
+    for (var i = 0; i < 200; ++i) {
+        var r = document.createRange();
+        r.selectNodeContents(a);
+    }
+})();
+gc();
+gc();
+a.firstChild.data = "first";
+container.insertBefore(document.createElement("hr"), c);
+shouldBeEqualToString("holder.range.startContainer.nodeName", "#text");
+
+// Boundary points keep their (detached) tree's wrappers alive.
+var detached = document.createElement("div");
+detached.innerHTML = "<span>one</span><span>two</span>";
+detached.firstChild.expando = "detached expando";
+holder.detachedRange = document.createRange();
+holder.detachedRange.setStart(detached.firstChild, 0);
+holder.detachedRange.setEnd(detached.lastChild, 1);
+detached = null;
+gc();
+gc();
+shouldBeEqualToString("holder.detachedRange.startContainer.expando", "detached expando");
+shouldBeEqualToString("holder.detachedRange.toString()", "onetwo");
+
+// Selection ranges are the same object across GC.
+getSelection().removeAllRanges();
+var selectionRange = document.createRange();
+selectionRange.selectNodeContents(c);
+getSelection().addRange(selectionRange);
+selectionRange.expando = "selection expando";
+selectionRange = null;
+gc();
+gc();
+shouldBeEqualToString("getSelection().getRangeAt(0).expando", "selection expando");
+shouldBeTrue("getSelection().getRangeAt(0) === getSelection().getRangeAt(0)");
+getSelection().removeAllRanges();
+
+// StaticRange.
+var staticHolder = { range: new StaticRange({ startContainer: a, startOffset: 0, endContainer: container, endOffset: 1 }) };
+staticHolder.range.expando = 7;
+var staticDetached = document.createElement("div");
+staticDetached.appendChild(document.createTextNode("text"));
+staticDetached.firstChild.expando = "static detached expando";
+staticHolder.detached = new StaticRange({ startContainer: staticDetached.firstChild, startOffset: 1, endContainer: staticDetached.firstChild, endOffset: 3 });
+staticDetached = null;
+gc();
+gc();
+shouldBe("staticHolder.range.expando", "7");
+shouldBe("staticHolder.range.startContainer", "a");
+shouldBeFalse("staticHolder.range.collapsed");
+shouldBeEqualToString("staticHolder.detached.startContainer.expando", "static detached expando");
+shouldBe("staticHolder.detached.endOffset", "3");
+shouldBeTrue("staticHolder.range instanceof AbstractRange");
+shouldBeTrue("holder.range instanceof AbstractRange");
+</script>
+</body>
+</html>

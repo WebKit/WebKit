@@ -83,7 +83,7 @@ void CachedFrameBase::initializeWithLocalFrame(LocalFrame& frame)
 {
     m_document = frame.document();
     m_documentLoader = frame.loader().documentLoader();
-    m_url = protect(frame.document())->url();
+    m_url = keepAlive(frame.document())->url();
 }
 
 CachedFrameBase::~CachedFrameBase()
@@ -123,7 +123,7 @@ void CachedFrameBase::restore()
 
     if (m_document) {
         ASSERT(m_document->view() == view);
-        Ref document = *m_document;
+        GCKeepAliveRef document = *m_document;
         Style::PostResolutionCallbackDisabler disabler(document);
         WidgetHierarchyUpdatesSuspensionScope suspendWidgetHierarchyUpdates;
         NavigationDisabler disableNavigation { nullptr }; // Disable navigation globally.
@@ -403,7 +403,7 @@ UsedLegacyTLS CachedFrame::usedLegacyTLS() const
 // FIXME: Remove all uses of HasInsecureContent across the codebase since we no longer allow insecure content.
 HasInsecureContent CachedFrame::hasInsecureContent() const
 {
-    if (RefPtr document = this->document()) {
+    if (auto* document = this->document()) {
         if (!document->isSecureContext())
             return HasInsecureContent::Yes;
     }

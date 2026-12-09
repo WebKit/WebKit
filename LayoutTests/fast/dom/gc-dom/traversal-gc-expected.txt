@@ -1,0 +1,26 @@
+GC-allocated TreeWalker and NodeIterator: identity, expandos, traced node pointers and node-removal updates survive GC.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS walkerHolder.walker.expando is "walker expando"
+PASS walkerHolder.walker.currentNode.id is "b"
+PASS walkerHolder.walker.root is container
+PASS walkerHolder.detachedWalker.currentNode.expando is "detached expando"
+PASS walkerHolder.detachedWalker.root.firstChild.firstChild.expando is "detached expando"
+PASS walkerHolder.filtered.nextNode().id is "d"
+PASS iterator.nextNode().id is "container"
+PASS iterator.nextNode().id is "a"
+PASS iterator.nextNode().id is "b"
+PASS iterator.expando is 1
+PASS iterator.referenceNode is document.getElementById('a').firstChild
+PASS iterator.nextNode().id is "d"
+PASS iterator.referenceNode.id is "d"
+PASS iterator.nextNode().tagName is 'I'
+PASS movedIterator.referenceNode is movedRoot
+PASS successfullyParsed is true
+
+TEST COMPLETE
+d
+
+

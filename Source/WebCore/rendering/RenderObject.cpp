@@ -104,7 +104,9 @@
 #include "VisibleRectContext.h"
 #include <algorithm>
 #include <stdio.h>
+#include <wtf/HashSet.h>
 #include <wtf/HexNumber.h>
+#include <wtf/NeverDestroyed.h>
 #include <wtf/ScopedLambda.h>
 #include <wtf/Seconds.h>
 #include <wtf/TZoneMallocInlines.h>
@@ -148,7 +150,7 @@ struct SameSizeAsRenderObject : public CanMakeSingleThreadWeakPtr<SameSizeAsRend
     unsigned m_debugBitfields : 2;
 #endif
     unsigned m_stateBitfields;
-    WeakRef<Node, WeakPtrImplWithEventTargetData> node;
+    void* node;
     SingleThreadWeakPtr<RenderObject> pointers;
     SingleThreadPackedWeakPtr<RenderObject> m_previous;
     uint16_t m_typeFlags;
@@ -167,12 +169,33 @@ void RenderObjectDeleter::operator() (RenderObject* renderer) const
     renderer->destroy();
 }
 
+// GC DOM verification (RenderObject.h). Changed on the main thread, and read at the end of a collection with the world
+// stopped, like GCDOMHeap's pin list.
+static bool s_tracksNodesForGCVerification;
+
+static HashSet<const RenderObject*>& liveRenderersForGCVerification()
+{
+    static NeverDestroyed<HashSet<const RenderObject*>> renderers;
+    return renderers;
+}
+
+void RenderObject::enableNodeTrackingForGCVerification()
+{
+    s_tracksNodesForGCVerification = true;
+}
+
+void RenderObject::forEachNodeOfLiveRendererForGCVerification(const ScopedLambda<void(const Node&)>& function)
+{
+    for (auto* renderer : liveRenderersForGCVerification())
+        function(*renderer->m_node);
+}
+
 RenderObject::RenderObject(Type type, Node& node, OptionSet<TypeFlag> typeFlags, TypeSpecificFlags typeSpecificFlags)
     : CanMakeSingleThreadWeakPtr<RenderObject>()
 #if ASSERT_ENABLED
     , m_setNeedsLayoutForbidden(false)
 #endif
-    , m_node(node)
+    , m_node(&node)
     , m_typeFlags(node.isDocumentNode() ? (typeFlags | TypeFlag::IsAnonymous) : typeFlags)
     , m_type(type)
     , m_typeSpecificFlags(typeSpecificFlags)
@@ -180,11 +203,16 @@ RenderObject::RenderObject(Type type, Node& node, OptionSet<TypeFlag> typeFlags,
     ASSERT(!typeFlags.contains(TypeFlag::IsAnonymous));
     if (auto* renderView = node.document().renderView())
         renderView->didCreateRenderer();
+    if (s_tracksNodesForGCVerification) [[unlikely]]
+        liveRenderersForGCVerification().add(this);
 }
 
 RenderObject::~RenderObject()
 {
     ASSERT(!hasRareData());
+    // A renderer deleted without destroy().
+    if (s_tracksNodesForGCVerification) [[unlikely]]
+        liveRenderersForGCVerification().remove(this);
 }
 
 RenderTheme& RenderObject::theme() const
@@ -821,7 +849,7 @@ void RenderObject::collectSelectionGeometries(Vector<SelectionGeometry>& geometr
         // quads for them. We don't need selection geometries for those anyway though, since they 
         // are just empty containers. See <https://bugs.webkit.org/show_bug.cgi?id=49358>.
         CheckedPtr previous = previousSibling();
-        RefPtr node = this->node();
+        GCKeepAlivePtr node = this->node();
         if (!previous || !previous->isBR() || !node || !node->isContainerNode() || !isInline()) {
             // For inline elements we don't use absoluteQuads, since it takes into account continuations and leads to wrong results.
             absoluteQuadsForSelection(quads);
@@ -2021,6 +2049,22 @@ void RenderObject::willBeDestroyed()
     removeRareData();
 }
 
+void RenderObject::willBeDestroyedAndForgetNode()
+{
+    ASSERT(m_node);
+    willBeDestroyed();
+    if (s_tracksNodesForGCVerification) [[unlikely]]
+        liveRenderersForGCVerification().remove(this);
+    // GC DOM (m_node): from here on the renderer can outlive its node's place in the tree. It may wait on the detached
+    // renderer list for the idle-time drain, and a RenderWidget may be kept by a caller's Ref. Its node may then be
+    // collected, so forget it: a later node(), document() or nodeForNonAnonymous() hits a RELEASE_ASSERT instead of
+    // reading a swept cell. The RenderView keeps its Document: ~RenderView still reaches document(), since
+    // ~RenderLayerCompositor's GraphicsLayers ask for a rendering update as they are unparented
+    // (RenderLayerCompositor::page()). Document::destroyRenderTree() deletes the RenderView right away, with the Document alive.
+    if (!isRenderView())
+        m_node = nullptr;
+}
+
 void RenderObject::insertedIntoTree()
 {
 #if ENABLE(ADAPTIVE_DARK_MODE)
@@ -2048,7 +2092,7 @@ void RenderObject::destroy()
 
     setIsBeingDestroyed();
 
-    willBeDestroyed();
+    willBeDestroyedAndForgetNode();
 
     if (auto* widgetRenderer = dynamicDowncast<RenderWidget>(*this)) {
         widgetRenderer->deref();
@@ -2096,7 +2140,7 @@ void RenderObject::updateHitTestResult(HitTestResult& result, const LayoutPoint&
     if (result.innerNode())
         return;
 
-    if (RefPtr node = nodeForHitTest()) {
+    if (GCKeepAlivePtr node = nodeForHitTest()) {
         result.setInnerNode(node.get());
         if (!result.innerNonSharedNode())
             result.setInnerNonSharedNode(node.get());
@@ -2138,15 +2182,15 @@ int RenderObject::nextOffset(int current) const
 PositionWithAffinity RenderObject::createPositionWithAffinity(int offset, Affinity affinity) const
 {
     // If this is a non-anonymous renderer in an editable area, then it's simple.
-    if (RefPtr node = nonPseudoNode()) {
+    if (GCKeepAlivePtr node = nonPseudoNode()) {
         if (!node->hasEditableStyle()) {
             // If it can be found, we prefer a visually equivalent position that is editable. 
             Position position = makeDeprecatedLegacyPosition(node.get(), convertOffsetInTextFragmentToNodeOffset(*this, offset));
             Position candidate = position.downstream(EditingBoundaryCrossingRule::CanCross);
-            if (protect(candidate.deprecatedNode())->hasEditableStyle())
+            if (candidate.deprecatedNode()->hasEditableStyle())
                 return PositionWithAffinity(candidate, affinity);
             candidate = position.upstream(EditingBoundaryCrossingRule::CanCross);
-            if (protect(candidate.deprecatedNode())->hasEditableStyle())
+            if (candidate.deprecatedNode()->hasEditableStyle())
                 return PositionWithAffinity(candidate, affinity);
         }
         // FIXME: Eliminate legacy editing positions
@@ -2164,8 +2208,8 @@ PositionWithAffinity RenderObject::createPositionWithAffinity(int offset, Affini
         // Find non-anonymous content after.
         CheckedPtr renderer = child;
         while ((renderer = renderer->nextInPreOrder(parent.get()))) {
-            if (RefPtr node = renderer->nonPseudoNode())
-                return PositionWithAffinity(firstPositionInOrBeforeNode(node.get()));
+            if (auto* node = renderer->nonPseudoNode())
+                return PositionWithAffinity(firstPositionInOrBeforeNode(node));
         }
 
         // Find non-anonymous content before.
@@ -2173,13 +2217,13 @@ PositionWithAffinity RenderObject::createPositionWithAffinity(int offset, Affini
         while ((renderer = renderer->previousInPreOrder())) {
             if (renderer == parent)
                 break;
-            if (RefPtr node = renderer->nonPseudoNode())
-                return PositionWithAffinity(lastPositionInOrAfterNode(node.get()));
+            if (auto* node = renderer->nonPseudoNode())
+                return PositionWithAffinity(lastPositionInOrAfterNode(node));
         }
 
         // Use the parent itself unless it too is anonymous.
-        if (RefPtr element = parent->nonPseudoElement())
-            return PositionWithAffinity(firstPositionInOrBeforeNode(element.get()));
+        if (auto* element = parent->nonPseudoElement())
+            return PositionWithAffinity(firstPositionInOrBeforeNode(element));
 
         // Repeat at the next level up.
         child = WTF::move(parent);
@@ -2205,12 +2249,12 @@ CursorDirective RenderObject::getCursor(const LayoutPoint&, Cursor&) const
 
 bool RenderObject::useDarkAppearance() const
 {
-    return protect(document())->useDarkAppearance(&style());
+    return document().useDarkAppearance(&style());
 }
 
 OptionSet<StyleColorOptions> RenderObject::styleColorOptions(StyleColorOptionsPurpose purpose) const
 {
-    return protect(document())->styleColorOptions(&style(), purpose);
+    return document().styleColorOptions(&style(), purpose);
 }
 
 void RenderObject::setSelectionState(HighlightState state)
@@ -2371,7 +2415,7 @@ bool RenderObject::hasEmptyVisibleRectRespectingParentFrames() const
 Vector<FloatQuad> RenderObject::absoluteTextQuads(const SimpleRange& range, OptionSet<RenderObject::BoundingRectBehavior> behavior)
 {
     Vector<FloatQuad> quads;
-    for (Ref node : intersectingNodes(range)) {
+    for (GCKeepAliveRef node : intersectingNodes(range)) {
         CheckedPtr renderer = node->renderer();
         if (!renderer)
             continue;
@@ -2476,7 +2520,7 @@ static Vector<FloatRect> borderAndTextRects(const SimpleRange& range, Coordinate
 {
     Vector<FloatRect> rects;
 
-    protect(range.start.document())->updateLayoutIgnorePendingStylesheets();
+    range.start.document().updateLayoutIgnorePendingStylesheets();
 
     bool useVisibleBounds = behavior.contains(RenderObject::BoundingRectBehavior::UseVisibleBounds);
 
@@ -2494,7 +2538,7 @@ static Vector<FloatRect> borderAndTextRects(const SimpleRange& range, Coordinate
     }
 
     for (Ref node : intersectingNodesWithDeprecatedZeroOffsetStartQuirk(range)) {
-        RefPtr element = dynamicDowncast<Element>(node);
+        GCKeepAlivePtr element = dynamicDowncast<Element>(node);
         if (textOnly == TextOnly::No && element && selectedElementsSet.contains(element.get()) && (useVisibleBounds || !node->parentElement() || !selectedElementsSet.contains(node->parentElement()))) {
             if (CheckedPtr renderer = element->renderBoxModelObject()) {
                 if (useVisibleBounds) {
@@ -2503,7 +2547,7 @@ static Vector<FloatRect> borderAndTextRects(const SimpleRange& range, Coordinate
                         continue;
                     auto snappedBounds = snapRectToDevicePixels(*rootClippedBounds, node->document().deviceScaleFactor());
                     if (space == CoordinateSpace::Client)
-                        protect(node->document())->convertAbsoluteToClientRect(snappedBounds, protect(renderer->style()));
+                        node->document().convertAbsoluteToClientRect(snappedBounds, protect(renderer->style()));
                     rects.append(snappedBounds);
                     continue;
                 }
@@ -2511,14 +2555,14 @@ static Vector<FloatRect> borderAndTextRects(const SimpleRange& range, Coordinate
                 Vector<FloatQuad> elementQuads;
                 renderer->absoluteQuads(elementQuads);
                 if (space == CoordinateSpace::Client)
-                    protect(node->document())->convertAbsoluteToClientQuads(elementQuads, protect(renderer->style()));
+                    node->document().convertAbsoluteToClientQuads(elementQuads, protect(renderer->style()));
                 rects.appendVector(boundingBoxes(elementQuads));
             }
-        } else if (RefPtr textNode = dynamicDowncast<Text>(node)) {
+        } else if (GCKeepAlivePtr textNode = dynamicDowncast<Text>(node)) {
             if (CheckedPtr renderer = textNode->renderer()) {
                 auto clippedRects = absoluteRectsForRangeInText(range, *textNode, behavior);
                 if (space == CoordinateSpace::Client)
-                    protect(node->document())->convertAbsoluteToClientRects(clippedRects, protect(renderer->style()));
+                    node->document().convertAbsoluteToClientRects(clippedRects, protect(renderer->style()));
                 rects.appendVector(clippedRects);
             }
         }
@@ -2589,7 +2633,7 @@ bool RenderObject::effectiveCapturedInViewTransition() const
     if (isDocumentElementRenderer())
         return false;
     if (isRenderView())
-        return protect(document())->activeViewTransitionCapturedDocumentElement();
+        return document().activeViewTransitionCapturedDocumentElement();
     return capturedInViewTransition();
 }
 
@@ -2898,7 +2942,7 @@ auto RenderObject::collectSelectionGeometriesInternal(const SimpleRange& range) 
     bool hasRightToLeftText = false;
     bool separateFromPreviousLine = false;
     SingleThreadWeakPtr<RenderObject> previousRenderer;
-    for (Ref node : intersectingNodesWithDeprecatedZeroOffsetStartQuirk(range)) {
+    for (GCKeepAliveRef node : intersectingNodesWithDeprecatedZeroOffsetStartQuirk(range)) {
         CheckedPtr renderer = node->renderer();
         if (!renderer)
             continue;
@@ -3207,7 +3251,7 @@ String RenderObject::description() const
 
     builder.append(renderName(), ' ');
     if (node())
-        builder.append(' ', protect(node())->description());
+        builder.append(' ', keepAlive(node())->description());
     
     return builder.toString();
 }
@@ -3218,7 +3262,7 @@ String RenderObject::debugDescription() const
 
     builder.append(renderName(), " 0x"_s, hex(reinterpret_cast<uintptr_t>(this), Lowercase));
     if (node())
-        builder.append(' ', protect(node())->debugDescription());
+        builder.append(' ', keepAlive(node())->debugDescription());
     
     return builder.toString();
 }

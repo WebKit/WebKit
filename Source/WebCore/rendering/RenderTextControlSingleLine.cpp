@@ -71,7 +71,7 @@ RenderTextControlSingleLine::~RenderTextControlSingleLine() = default;
 
 inline HTMLElement* RenderTextControlSingleLine::innerSpinButtonElement() const
 {
-    return protect(inputElement())->innerSpinButtonElement();
+    return inputElement().innerSpinButtonElement();
 }
 
 static void resetOverriddenHeight(RenderBox* box, const RenderObject* ancestor)
@@ -108,7 +108,7 @@ void RenderTextControlSingleLine::layout()
 
     CheckedPtr innerTextRenderer = this->innerTextRenderer();
     CheckedPtr innerBlockRenderer = innerBlockElement() ? innerBlockElement()->renderBox() : nullptr;
-    RefPtr container = containerElement();
+    GCKeepAlivePtr container = containerElement();
     CheckedPtr containerRenderer = container ? container->renderBox() : nullptr;
 
     // To ensure consistency between layouts, we need to reset any conditionally overridden height.
@@ -226,7 +226,7 @@ void RenderTextControlSingleLine::layout()
 
     bool innerTextSizeChanged = innerTextRenderer && innerTextRenderer->borderBoxSize() != oldInnerTextSize;
 
-    RefPtr placeholderElement = protect(inputElement())->placeholderElement();
+    GCKeepAlivePtr placeholderElement = inputElement().placeholderElement();
     if (CheckedPtr placeholderBox = placeholderElement ? placeholderElement->renderBox() : nullptr) {
         auto innerTextWidth = LayoutUnit { };
         auto usedZoomForLength = placeholderBox->style().usedZoomForLength().value;
@@ -282,13 +282,13 @@ void RenderTextControlSingleLine::styleDidChange(Style::Difference diff, const S
 
     // We may have set the width and the height in the old style in layout().
     // Reset them now to avoid getting a spurious layout hint.
-    RefPtr innerBlock = innerBlockElement();
+    GCKeepAlivePtr innerBlock = innerBlockElement();
     if (CheckedPtr innerBlockRenderer = innerBlock ? innerBlock->renderer() : nullptr) {
         CheckedRef innerBlockStyle = innerBlockRenderer->mutableStyle();
         innerBlockStyle->setHeight(CSS::Keyword::Auto { });
         innerBlockStyle->setWidth(CSS::Keyword::Auto { });
     }
-    RefPtr container = containerElement();
+    GCKeepAlivePtr container = containerElement();
     if (CheckedPtr containerRenderer = container ? container->renderer() : nullptr) {
         CheckedRef containerStyle = containerRenderer->mutableStyle();
         containerStyle->setHeight(CSS::Keyword::Auto { });
@@ -297,7 +297,7 @@ void RenderTextControlSingleLine::styleDidChange(Style::Difference diff, const S
     if (diff == Style::DifferenceResult::Layout) {
         if (CheckedPtr innerTextRenderer = this->innerTextRenderer())
             innerTextRenderer->setNeedsLayout(MarkingBehavior::ContainingBlockChain);
-        if (RefPtr placeholder = protect(inputElement())->placeholderElement()) {
+        if (GCKeepAlivePtr placeholder = inputElement().placeholderElement()) {
             if (CheckedPtr placeholderRenderer = placeholder->renderer())
                 placeholderRenderer->setNeedsLayout(MarkingBehavior::ContainingBlockChain);
         }
@@ -358,7 +358,7 @@ float RenderTextControlSingleLine::getAverageCharWidth()
 LayoutUnit RenderTextControlSingleLine::preferredContentLogicalWidth(float charWidth) const
 {
     int factor = 0;
-    bool includesDecoration = protect(inputElement())->sizeShouldIncludeDecoration(factor);
+    bool includesDecoration = inputElement().sizeShouldIncludeDecoration(factor);
     if (factor <= 0)
         factor = 20;
 
@@ -384,7 +384,7 @@ LayoutUnit RenderTextControlSingleLine::preferredContentLogicalWidth(float charW
         result += maxCharWidth - charWidth;
 
     if (includesDecoration)
-        result += protect(inputElement())->decorationWidth(result);
+        result += keepAlive(inputElement())->decorationWidth(result);
 
     if (CheckedPtr innerTextRenderer = this->innerTextRenderer())
         result += innerTextRenderer->endPaddingWidthForCaret();
@@ -501,13 +501,13 @@ RenderTextControlInnerBlock::~RenderTextControlInnerBlock() = default;
 
 bool RenderTextControlInnerBlock::requiresLayerForScreenCaptureProtection() const
 {
-    RefPtr input = dynamicDowncast<HTMLInputElement>(element()->shadowHost());
+    auto* input = dynamicDowncast<HTMLInputElement>(element()->shadowHost());
     return input && input->requiresLayerForScreenCaptureProtection();
 }
 
 bool RenderTextControlInnerBlock::shouldHideFromScreenCapture() const
 {
-    RefPtr input = dynamicDowncast<HTMLInputElement>(element()->shadowHost());
+    auto* input = dynamicDowncast<HTMLInputElement>(element()->shadowHost());
     return input && input->shouldHideFromScreenCapture();
 }
 

@@ -36,7 +36,7 @@ namespace WebCore {
 
 class RTCDtlsTransport;
 
-class RTCSctpTransport final : public RefCounted<RTCSctpTransport>, public ActiveDOMObject, public EventTarget, public RTCSctpTransportBackendClient {
+class RTCSctpTransport final : public RefCounted<RTCSctpTransport>, public ActiveDOMObject, public ScriptWrappableEventTarget, public RTCSctpTransportBackendClient {
     WTF_MAKE_TZONE_ALLOCATED(RTCSctpTransport);
 public:
     static Ref<RTCSctpTransport> create(ScriptExecutionContext&, UniqueRef<RTCSctpTransportBackend>&&, Ref<RTCDtlsTransport>&&);

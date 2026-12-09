@@ -35,7 +35,7 @@
 namespace WebCore {
 
 class GPUUncapturedErrorEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(GPUUncapturedErrorEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(GPUUncapturedErrorEvent);
 public:
     virtual ~GPUUncapturedErrorEvent() = default;
 

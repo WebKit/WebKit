@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script src="../../../resources/js-test.js"></script>
+<script src="resources/removed-frames.js"></script>
+<script>
+description("NamedNodeMap (element.attributes), DOMStringMap (element.dataset) and ElementInternals (attachInternals()) are GC objects that their element traces and that trace their element: each keeps its identity and expandos across GC while the element lives, holding only the part keeps the element alive and usable, and element/part expando cycles (el.x = el.attributes) are collected, also in removed frames and frameless documents.");
+jsTestIsAsync = true;
+
+class PartsTestElement extends HTMLElement {
+    static formAssociated = true;
+    constructor()
+    {
+        super();
+        this.attachShadow({ mode: "closed" });
+    }
+}
+customElements.define("parts-test-element", PartsTestElement);
+
+// Attaches internals and returns them; the element itself keeps no JS reference to them.
+function attachInternalsOf(element)
+{
+    return element.attachInternals();
+}
+
+function scrubStack(depth) { const a = new Array(32).fill(depth); return depth ? scrubStack(depth - 1) + a.length : 0; }
+
+function gcTwice()
+{
+    scrubStack(50);
+    gc();
+    gc();
+}
+
+function nextTask() { return new Promise(resolve => setTimeout(resolve, 0)); }
+
+// Identity and expandos of maps reached only through their elements (connected, and detached but referenced by script).
+const count = 20;
+const container = document.body.appendChild(document.createElement("div"));
+const connected = [];
+const detached = [];
+const savedAttributes = [];
+const savedDatasets = [];
+(function() {
+    for (let i = 0; i < count; ++i) {
+        connected[i] = container.appendChild(document.createElement("div"));
+        connected[i].setAttribute("title", "connected " + i);
+        connected[i].attributes.expando = "connected attributes " + i;
+        connected[i].dataset.index = i;
+        connected[i].dataset[Symbol.for("expando")] = "connected dataset " + i;
+        savedAttributes[i] = connected[i].attributes;
+        savedDatasets[i] = connected[i].dataset;
+
+        detached[i] = document.createElement("div");
+        detached[i].setAttribute("title", "detached " + i);
+        detached[i].attributes.expando = "detached attributes " + i;
+        detached[i].dataset.index = i;
+        detached[i].dataset[Symbol.for("expando")] = "detached dataset " + i;
+    }
+})();
+gcTwice();
+
+let failures = [];
+for (let i = 0; i < count; ++i) {
+    if (!(connected[i].attributes instanceof NamedNodeMap))
+        failures.push("attributes " + i + " is not a NamedNodeMap");
+    if (connected[i].attributes !== savedAttributes[i])
+        failures.push("attributes " + i + " changed identity");
+    if (connected[i].attributes.expando !== "connected attributes " + i)
+        failures.push("attributes " + i + " of a connected element lost its expando");
+    if (!(connected[i].dataset instanceof DOMStringMap))
+        failures.push("dataset " + i + " is not a DOMStringMap");
+    if (connected[i].dataset !== savedDatasets[i])
+        failures.push("dataset " + i + " changed identity");
+    if (connected[i].dataset[Symbol.for("expando")] !== "connected dataset " + i)
+        failures.push("dataset " + i + " of a connected element lost its expando");
+    if (detached[i].attributes.expando !== "detached attributes " + i)
+        failures.push("attributes " + i + " of a detached element lost its expando");
+    if (detached[i].attributes.getNamedItem("title").value !== "detached " + i)
+        failures.push("attributes " + i + " of a detached element lost its attribute");
+    if (detached[i].dataset[Symbol.for("expando")] !== "detached dataset " + i)
+        failures.push("dataset " + i + " of a detached element lost its expando");
+    if (detached[i].dataset.index !== String(i))
+        failures.push("dataset " + i + " of a detached element lost its value");
+}
+window.identityFailures = failures.join(", ");
+shouldBeEqualToString("identityFailures", "");
+
+// A map keeps its element alive and usable when script references only the map.
+const lonelyAttributes = [];
+const lonelyDatasets = [];
+const lonelyInternals = [];
+(function() {
+    for (let i = 0; i < count; ++i) {
+        const element = document.createElement("div");
+        element.setAttribute("data-index", i);
+        element.appendChild(document.createElement("span")).id = "child" + i;
+        lonelyAttributes[i] = element.attributes;
+        const other = document.createElement("div");
+        other.dataset.index = i;
+        other.appendChild(document.createElement("span")).id = "child" + i;
+        lonelyDatasets[i] = other.dataset;
+        const custom = document.createElement("parts-test-element");
+        custom.setAttribute("data-index", i);
+        lonelyInternals[i] = attachInternalsOf(custom);
+        lonelyInternals[i].shadowRoot;
+    }
+})();
+gcTwice();
+failures = [];
+for (let i = 0; i < count; ++i) {
+    const attributes = lonelyAttributes[i];
+    if (attributes.length !== 1 || attributes.item(0).value !== String(i) || attributes.item(0).ownerElement.firstChild.id !== "child" + i)
+        failures.push("attributes " + i);
+    attributes.setNamedItem(document.createAttribute("title"));
+    if (attributes.length !== 2)
+        failures.push("attributes " + i + " after setNamedItem");
+
+    const dataset = lonelyDatasets[i];
+    if (dataset.index !== String(i))
+        failures.push("dataset " + i);
+    dataset.other = "x";
+    if (dataset.other !== "x")
+        failures.push("dataset " + i + " after set");
+
+    const elementInternals = lonelyInternals[i];
+    // The shadow root is closed: only the internals reach it (and only script reaches the internals).
+    if (!elementInternals.shadowRoot || elementInternals.shadowRoot.host.getAttribute("data-index") !== String(i))
+        failures.push("internals " + i + " lost its element");
+    elementInternals.setValidity({ customError: true }, "message " + i);
+    if (elementInternals.validationMessage !== "message " + i || elementInternals.willValidate !== true)
+        failures.push("internals " + i + " lost its form-associated element");
+    elementInternals.ariaLabel = "label " + i;
+    if (elementInternals.shadowRoot.host.getAttribute("aria-label") !== null || elementInternals.ariaLabel !== "label " + i)
+        failures.push("internals " + i + " lost its default ARIA");
+}
+window.ownerFailures = failures.join(", ");
+shouldBeEqualToString("ownerFailures", "");
+
+// Element/part cycles of detached elements are collected.
+const cycleCount = 100;
+const slack = 10; // Conservative stack scanning may keep a few alive.
+const cycleMakers = [
+    ["attributes", () => {
+        const element = document.createElement("div");
+        element.setAttribute("title", "cycle");
+        element.x = element.attributes;
+        element.attributes.owner = element;
+    }],
+    ["dataset", () => {
+        const element = document.createElement("div");
+        element.dataset.value = "cycle";
+        element.x = element.dataset;
+        element.dataset.owner = "string";
+        element.dataset[Symbol.for("owner")] = element;
+    }],
+    ["internals", () => {
+        const element = document.createElement("parts-test-element");
+        const elementInternals = attachInternalsOf(element);
+        element.x = elementInternals;
+        elementInternals.owner = element;
+    }],
+    ["internals.states", () => {
+        const element = document.createElement("parts-test-element");
+        const states = attachInternalsOf(element).states;
+        element.x = states;
+        states.owner = element;
+        states.add("--cycle");
+    }],
+    ["internals not referenced by script", () => {
+        const element = document.createElement("parts-test-element");
+        attachInternalsOf(element).owner = element;
+    }],
+];
+
+async function runAsyncTests()
+{
+    if (!window.internals) {
+        testFailed("This test needs window.internals.");
+        finishJSTest();
+        return;
+    }
+
+    debug("");
+    debug("ElementInternals that only their element references keep their expandos while the element lives:");
+    const internalsElements = [];
+    const weakInternals = [];
+    (function() {
+        for (let i = 0; i < count; ++i) {
+            const element = container.appendChild(document.createElement("parts-test-element"));
+            internalsElements[i] = element;
+            const elementInternals = attachInternalsOf(element);
+            elementInternals.expando = "internals " + i;
+            weakInternals[i] = new WeakRef(elementInternals);
+        }
+    })();
+    await nextTask(); // WeakRef targets are kept until the end of the task that created or dereferenced them.
+    gcTwice();
+    await nextTask();
+    gcTwice();
+    failures = [];
+    for (let i = 0; i < count; ++i) {
+        const elementInternals = weakInternals[i].deref();
+        if (!elementInternals)
+            failures.push(i + " collected");
+        else if (elementInternals.expando !== "internals " + i || elementInternals.shadowRoot.host !== internalsElements[i])
+            failures.push(i + " lost its expando or element");
+    }
+    window.internalsFailures = failures.join(", ");
+    shouldBeEqualToString("internalsFailures", "");
+
+    debug("");
+    debug("internals.states ([SameObject], setlike) keeps its identity, expandos and contents while the element lives:");
+    const stateElements = [];
+    const weakStates = [];
+    (function() {
+        for (let i = 0; i < count; ++i) {
+            const element = container.appendChild(document.createElement("parts-test-element"));
+            element.internalsForTest = attachInternalsOf(element);
+            element.internalsForTest.states.add("--state" + i);
+            element.internalsForTest.states.expando = "states " + i;
+            weakStates[i] = new WeakRef(element.internalsForTest.states);
+            stateElements[i] = element;
+        }
+    })();
+    await nextTask();
+    gcTwice();
+    await nextTask();
+    gcTwice();
+    failures = [];
+    for (let i = 0; i < count; ++i) {
+        const states = stateElements[i].internalsForTest.states;
+        if (states !== weakStates[i].deref())
+            failures.push(i + " changed identity");
+        if (states.expando !== "states " + i)
+            failures.push(i + " lost its expando");
+        if (!states.has("--state" + i) || states.size !== 1 || !stateElements[i].matches(":state(--state" + i + ")"))
+            failures.push(i + " lost its contents");
+        if (!states.delete("--state" + i) || stateElements[i].matches(":state(--state" + i + ")"))
+            failures.push(i + " delete failed");
+    }
+    window.statesFailures = failures.join(", ");
+    shouldBeEqualToString("statesFailures", "");
+
+    debug("");
+    debug("Detached elements with element/part expando cycles are collected:");
+    failures = [];
+    for (const [name, make] of cycleMakers) {
+        gcTwice();
+        const before = internals.numberOfLiveNodes();
+        for (let i = 0; i < cycleCount; ++i)
+            make();
+        gcTwice();
+        const leaked = internals.numberOfLiveNodes() - before;
+        if (leaked > slack)
+            failures.push(name + ": " + leaked + " nodes");
+    }
+    window.cycleFailures = failures.join(", ");
+    shouldBeEqualToString("cycleFailures", "");
+
+    debug("");
+    debug("Removed frames with element/part cycles are collected:");
+    window.identifiers = await loadAndRemoveFrames("resources/element-parts-frame.html");
+    await collectRemovedFrameDocuments(identifiers);
+    shouldBeTrue("aliveDocumentCount(identifiers) <= removedFramesAllowedToSurvive");
+
+    debug("");
+    debug("Frameless documents with element/part cycles are collected:");
+    window.identifiers = [];
+    for (let k = 0; k < removedFramesCount; ++k) {
+        (function() {
+            const framelessDocument = document.implementation.createHTMLDocument("");
+            const element = framelessDocument.body.appendChild(framelessDocument.createElement("div"));
+            element.setAttribute("title", "frameless");
+            element.x = element.attributes;
+            element.attributes.doc = framelessDocument;
+            element.y = element.dataset;
+            element.dataset[Symbol.for("doc")] = framelessDocument;
+            // A custom element with internals, adopted into the frameless document.
+            const custom = framelessDocument.body.appendChild(document.createElement("parts-test-element"));
+            const elementInternals = attachInternalsOf(custom);
+            custom.x = elementInternals;
+            elementInternals.doc = framelessDocument;
+            identifiers.push(internals.documentIdentifier(framelessDocument));
+        })();
+    }
+    await collectRemovedFrameDocuments(identifiers);
+    shouldBeTrue("aliveDocumentCount(identifiers) <= removedFramesAllowedToSurvive");
+
+    finishJSTest();
+}
+
+runAsyncTests();
+</script>
+</body>
+</html>

@@ -30,6 +30,7 @@
 #include "ElementInlines.h"
 #include "ExtendedDOMClientIsoSubspaces.h"
 #include "ExtendedDOMIsoSubspaces.h"
+#include "GCDOMHeap.h"
 #include "JSAudioWorkletGlobalScope.h"
 #include "JSDOMBinding.h"
 #include "JSDOMBuiltinConstructorBase.h"
@@ -131,11 +132,16 @@ JSHeapData::JSHeapData(Heap& heap)
     , m_windowProxySpace ISO_SUBSPACE_INIT(heap, m_windowProxyHeapCellType, JSWindowProxy)
     , m_idbSerializationSpace ISO_SUBSPACE_INIT(heap, m_heapCellTypeForJSIDBSerializationGlobalObject, JSIDBSerializationGlobalObject)
     , m_subspaces(makeUniqueRef<ExtendedDOMIsoSubspaces>())
+    , m_gcDOMHeap(makeUniqueRef<GCDOMHeap>(heap.vm()))
 {
 }
 
+JSHeapData::~JSHeapData() = default;
+
 void JSHeapData::reconcileWeakReferencesAtGCEnd(VM& vm, CollectionScope collectionScope)
 {
+    m_gcDOMHeap->reconcileAtGCEnd(collectionScope);
+
     for (auto& [space, reconcileCell] : m_weakReconciliationSpaces) {
         space->forEachMarkedCell(
             [&] (HeapCell* cell, HeapCell::Kind kind) {
@@ -195,6 +201,13 @@ JSVMClientData::JSVMClientData(VM& vm)
 
 JSVMClientData::~JSVMClientData()
 {
+    // GC DOM objects destroyed by the heap's shutdown may have deferred derefs (D11), and the last
+    // collections may have found objects with death callbacks dead (runAfterDeath).
+    m_heapData->gcDOMHeap().moveDeathCallbacksOfDeadObjectsToDeferredWork();
+    auto& vm = m_heapData->gcDOMHeap().vm();
+    drainDeferredGCWork(vm);
+    didDestroyVMForDeferredGCWork(vm);
+
     m_clients.forEach([](auto& client) {
         Ref { client }->willDestroyVM();
     });
@@ -246,6 +259,7 @@ void JSVMClientData::initNormalWorld(VM* vm, WorkerThreadType type)
     vm->clientData = clientData; // ~VM deletes this pointer.
 
     vm->heap.addMarkingConstraint(makeUnique<DOMGCOutputConstraint>(*vm, clientData->heapData()));
+    clientData->heapData().gcDOMHeap().registerConstraints();
 
     clientData->m_normalWorld = DOMWrapperWorld::create(*vm, DOMWrapperWorld::Type::Normal);
     vm->m_typedArrayController = adoptRef(new WebCoreTypedArrayController(type == WorkerThreadType::DedicatedWorker || type == WorkerThreadType::Worklet));
@@ -277,7 +291,7 @@ String JSVMClientData::overrideSourceURL(const JSC::StackFrame& frame, const Str
     if (!globalObject->inherits<JSDOMWindowBase>())
         return nullString();
 
-    RefPtr document = downcast<JSDOMWindowBase>(globalObject)->wrapped().documentIfLocal();
+    GCKeepAlivePtr document = downcast<JSDOMWindowBase>(globalObject)->wrapped().documentIfLocal();
     if (!document)
         return nullString();
 

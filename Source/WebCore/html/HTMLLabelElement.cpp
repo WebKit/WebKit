@@ -32,6 +32,7 @@
 #include "FormListedElement.h"
 #include "HTMLFormControlElement.h"
 #include "HTMLNames.h"
+#include "JSHTMLLabelElement.h"
 #include "MouseEvent.h"
 #include "SelectionRestorationMode.h"
 #include "Settings.h"
@@ -41,7 +42,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLLabelElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLLabelElement);
 
 using namespace HTMLNames;
 
@@ -62,30 +63,30 @@ inline HTMLLabelElement::HTMLLabelElement(const QualifiedName& tagName, Document
     ASSERT(hasTagName(labelTag));
 }
 
-Ref<HTMLLabelElement> HTMLLabelElement::create(const QualifiedName& tagName, Document& document)
+HTMLLabelElement& HTMLLabelElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new HTMLLabelElement(tagName, document));
+    return *new HTMLLabelElement(tagName, document);
 }
 
-Ref<HTMLLabelElement> HTMLLabelElement::create(Document& document)
+HTMLLabelElement& HTMLLabelElement::create(Document& document)
 {
-    return adoptRef(*new HTMLLabelElement(labelTag, document));
+    return *new HTMLLabelElement(labelTag, document);
 }
 
 RefPtr<HTMLElement> HTMLLabelElement::control() const
 {
     if (!hasAttributeWithoutSynchronization(forAttr)) {
         // https://html.spec.whatwg.org/multipage/forms.html#labeled-control
-        for (Ref descendant : descendantsOfType<HTMLElement>(*this)) {
+        for (auto& descendant : descendantsOfType<HTMLElement>(*this)) {
             if (document().settings().shadowRootReferenceTargetEnabled()) {
-                RefPtr referenceTarget = dynamicDowncast<HTMLElement>(descendant->resolveReferenceTarget());
+                RefPtr referenceTarget = dynamicDowncast<HTMLElement>(descendant.resolveReferenceTarget());
                 if (referenceTarget && referenceTarget->isLabelable())
                     return referenceTarget.get();
                 continue;
             }
 
-            if (descendant->isLabelable()) {
-                return const_cast<HTMLElement*>(descendant.ptr());
+            if (descendant.isLabelable()) {
+                return const_cast<HTMLElement*>(&descendant);
             }
         }
         return nullptr;
@@ -141,7 +142,7 @@ void HTMLLabelElement::setHovered(bool over, Style::InvalidationScope invalidati
 
 bool HTMLLabelElement::isEventTargetedAtInteractiveDescendants(Event& event) const
 {
-    RefPtr node = dynamicDowncast<Node>(*event.target());
+    auto* node = dynamicDowncast<Node>(*event.target());
     if (!node)
         return false;
 
@@ -150,11 +151,11 @@ bool HTMLLabelElement::isEventTargetedAtInteractiveDescendants(Event& event) con
     // The event path was computed before that mutation, so the label still
     // default-handles the click and must do nothing. Only bail when the target
     // is still connected but outside the label.
-    if (node->isConnected() && !isShadowIncludingInclusiveAncestorOf(node.get()))
+    if (node->isConnected() && !isShadowIncludingInclusiveAncestorOf(node))
         return false;
 
-    for (RefPtr it = node; it && it != this; it = it->parentElementInComposedTree()) {
-        RefPtr element = dynamicDowncast<HTMLElement>(*it);
+    for (auto* it = node; it && it != this; it = it->parentElementInComposedTree()) {
+        auto* element = dynamicDowncast<HTMLElement>(*it);
         if (element && element->isInteractiveContent())
             return true;
     }
@@ -168,7 +169,7 @@ void HTMLLabelElement::defaultEventHandler(Event& event)
 
         // If we can't find a control or if the control received the click
         // event, then there's no need for us to do anything.
-        RefPtr eventTarget = dynamicDowncast<Node>(event.target());
+        GCKeepAlivePtr eventTarget = dynamicDowncast<Node>(event.target());
         if (!control || (eventTarget && control->isShadowIncludingInclusiveAncestorOf(eventTarget.get()))) {
             HTMLElement::defaultEventHandler(event);
             return;
@@ -187,7 +188,7 @@ void HTMLLabelElement::defaultEventHandler(Event& event)
 
         control->dispatchSimulatedClick(&event);
 
-        protect(document())->updateLayoutIgnorePendingStylesheets();
+        document().updateLayoutIgnorePendingStylesheets();
         if (control->isMouseFocusable())
             control->focus({ { }, { }, { }, { }, { }, FocusTrigger::Click, { } });
 
@@ -210,8 +211,8 @@ bool HTMLLabelElement::hasActivationBehavior() const
 
 void HTMLLabelElement::focus(const FocusOptions& options)
 {
-    Ref protectedThis(*this);
-    Ref document = this->document();
+    GCKeepAliveRef protectedThis(*this);
+    GCKeepAliveRef document = this->document();
     if (document->haveStylesheetsLoaded()) {
         document->updateLayout();
         if (isFocusable()) {

@@ -63,7 +63,7 @@ DocumentMediaElement::DocumentMediaElement(Document& document)
 
 Document& DocumentMediaElement::document() const
 {
-    return m_document;
+    return m_document.get();
 }
 
 ASCIILiteral DocumentMediaElement::supplementName()
@@ -112,7 +112,7 @@ bool DocumentMediaElement::ensureMediaControlsScript()
     if (m_haveParsedMediaControlsScript)
         return true;
 
-    Ref document = this->document();
+    GCKeepAliveRef document = this->document();
     auto mediaControlsScripts = RenderTheme::singleton().mediaControlsScripts();
     if (mediaControlsScripts.isEmpty() || document->activeDOMObjectsAreSuspended() || document->activeDOMObjectsAreStopped())
         return false;
@@ -139,7 +139,7 @@ bool DocumentMediaElement::ensureYouTubeQuirkScript()
     if (m_haveParsedYouTubeQuirkScript)
         return true;
 
-    Ref document = this->document();
+    GCKeepAliveRef document = this->document();
     auto youTubeQuirkScript = RenderTheme::singleton().youTubeQuirkScript();
     if (youTubeQuirkScript.isEmpty() || document->activeDOMObjectsAreSuspended() || document->activeDOMObjectsAreStopped())
         return false;
@@ -162,7 +162,7 @@ bool DocumentMediaElement::ensureCNNQuirkScript()
     if (m_haveParsedCNNQuirkScript)
         return true;
 
-    Ref document = this->document();
+    GCKeepAliveRef document = this->document();
     auto cnnQuirkScript = RenderTheme::singleton().cnnQuirkScript();
     if (cnnQuirkScript.isEmpty() || document->activeDOMObjectsAreSuspended() || document->activeDOMObjectsAreStopped())
         return false;
@@ -182,7 +182,7 @@ bool DocumentMediaElement::ensureCNNQuirkScript()
 
 bool DocumentMediaElement::setupAndCallJS(NOESCAPE const JSSetupFunction& task, DOMWrapperWorld& world)
 {
-    Ref protectedDocument = this->document();
+    GCKeepAliveRef protectedDocument = this->document();
     RefPtr protectedFrame = protectedDocument->frame();
     if (!protectedFrame)
         return false;

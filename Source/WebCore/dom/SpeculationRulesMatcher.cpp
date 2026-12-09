@@ -56,8 +56,8 @@ NODELETE static bool isUnslottedElement(Element& element)
 
 static bool hasRenderedDescendants(Element& element)
 {
-    for (CheckedRef descendant : composedTreeDescendants(element)) {
-        if (descendant->renderer())
+    for (auto& descendant : composedTreeDescendants(element)) {
+        if (descendant.renderer())
             return true;
     }
     return false;
@@ -83,7 +83,7 @@ static bool matches(const SpeculationRules::URLPatternPredicate& predicate, HTML
 static bool matches(const SpeculationRules::CSSSelectorPredicate& predicate, Element& element)
 {
     for (const auto& selectorString : predicate.selectors) {
-        auto query = protect(element.document())->selectorQueryForString(selectorString);
+        auto query = element.document().selectorQueryForString(selectorString);
         if (query.hasException())
             continue;
         if (query.returnValue().matches(element))

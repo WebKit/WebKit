@@ -77,6 +77,10 @@ public:
     void some(ScriptExecutionContext&, Ref<PredicateCallback>&&, SubscribeOptions&&, Ref<DeferredPromise>&&);
     void reduce(ScriptExecutionContext&, Ref<ReducerCallback>&&, JSC::JSValue, SubscribeOptions&&, Ref<DeferredPromise>&&);
 
+    // JSCustomMarkFunction; for JSObservableCustom. Also called by the SubscriberCallbacks of
+    // Observables returned by operators, which keep this Observable alive without its wrapper.
+    template<typename Visitor> void visitAdditionalChildrenInGCThread(Visitor&);
+
 private:
     const Ref<SubscriberCallback> m_subscriberCallback;
 };

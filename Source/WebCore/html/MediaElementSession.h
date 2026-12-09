@@ -82,6 +82,9 @@ public:
 
     void registerWithDocument(Document&);
     void unregisterWithDocument(Document&);
+    // After the sweep that destroyed the client (~HTMLMediaElement), with the document it was registered with if
+    // that is alive. The client is invalid, so the session manager is found through the document.
+    void unregisterAfterClientDied(Document*);
 
     void clientWillBeginAutoplaying() final;
     Ref<GenericPromise> clientWillBeginPlayback() final;

@@ -860,6 +860,8 @@ if ($runTestAPI) {
     runTest("testapi", "allApiTestsPassedWithSystemMalloc", "Malloc=1");
     # The global Collector cannot yet collect several heaps at once, so run only the test that never collects.
     runTest("testapi", "allApiTestsPassedWithGlobalGC", "JSC_useGlobalGC=1", "heapMembershipChanges");
+    # A full collection from every slow-path allocation made with heap access but without the API lock.
+    runTest("testapi", "allApiTestsPassedWithSlowPathAllocsBetweenGCs", "JSC_slowPathAllocsBetweenGCs=1", "allocateWithHeapAccessWithoutAPILock");
 }
 if ($runTestWasmDebugger) { runTest("testwasmdebugger", "allWasmDebuggerTestsPassed") }
 if ($runTestLibJSCTools) { runTest("testLibJSCTools", "allLibJSCToolsTestsPassed") }

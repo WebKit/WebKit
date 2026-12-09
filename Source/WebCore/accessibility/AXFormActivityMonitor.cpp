@@ -237,7 +237,7 @@ static bool isEmptyOrInvalid(AccessibilityObject& field)
 {
     if (field.isTextControl() && field.stringValue().isEmpty())
         return true;
-    if (RefPtr select = dynamicDowncast<HTMLSelectElement>(field.element()); select && select->value().isEmpty())
+    if (auto* select = dynamicDowncast<HTMLSelectElement>(field.element()); select && select->value().isEmpty())
         return true;
     return field.invalidStatusIncludingInferred() != "false"_s;
 }
@@ -270,7 +270,7 @@ static IntRect boundsForMessage(Element& element)
     if (!rect.isEmpty())
         return rect;
 
-    for (Ref descendant : descendantsOfType<Element>(element)) {
+    for (GCKeepAliveRef descendant : descendantsOfType<Element>(element)) {
         auto descendantRect = descendant->boundsInRootViewSpace();
         if (!descendantRect.isEmpty())
             rect.unite(descendantRect);
@@ -377,8 +377,8 @@ void AXFormActivityMonitor::didAttemptSubmissionWithoutNavigation(Element& conta
 
 void AXFormActivityMonitor::captureRenderedFields(Element& container)
 {
-    for (Ref field : CheckedRef { m_cache }->fieldsForErrorPairing(container)) {
-        if (field->renderer())
+    for (Element& field : CheckedRef { m_cache }->fieldsForErrorPairing(container)) {
+        if (field.renderer())
             m_fieldsRenderedAtAttempt.add(field);
     }
 }
@@ -394,7 +394,7 @@ void AXFormActivityMonitor::startWatchWindow()
 
 void AXFormActivityMonitor::didStartLoading(LocalFrame* frame)
 {
-    RefPtr container = m_container.get();
+    GCKeepAlivePtr container = m_container.get();
     if (!container)
         return;
 
@@ -414,7 +414,7 @@ void AXFormActivityMonitor::cancel()
 
     // A load that follows a submission means it went through, so the errors it had are resolved. A load that follows
     // anything else, like a click that starts a download, may leave the page and its errors exactly where they were.
-    if (RefPtr container = m_container.get(); container && m_attempt == Attempt::Submission)
+    if (auto* container = m_container.get(); container && m_attempt == Attempt::Submission)
         CheckedRef { m_cache }->clearDetectedErrorsForContainer(*container);
 
     m_settleTimer.stop();
@@ -453,8 +453,8 @@ static bool isErrorColor(const Color& color)
 static std::optional<Color> renderedTextColor(Element& message)
 {
     std::optional<Color> firstColor;
-    for (Ref node : composedTreeDescendants(message)) {
-        RefPtr text = dynamicDowncast<Text>(node.get());
+    for (GCKeepAliveRef node : composedTreeDescendants(message)) {
+        GCKeepAlivePtr text = dynamicDowncast<Text>(node.get());
         if (!text || text->data().containsOnly<isASCIIWhitespace>())
             continue;
 
@@ -515,9 +515,9 @@ void AXFormActivityMonitor::onChangedContent(AccessibilityObject& object)
         return;
 
     // Text nodes have no element of their own, so record the element holding the text, or the host of the shadow root holding it.
-    RefPtr element = object.element();
+    auto* element = object.element();
     if (!element) {
-        RefPtr node = object.node();
+        auto* node = object.node();
         element = node ? node->parentOrShadowHostElement() : nullptr;
     }
     if (element)
@@ -550,7 +550,7 @@ void AXFormActivityMonitor::collectErrorMessagesFrom(AccessibilityObject& object
         return;
     }
 
-    if (RefPtr element = object.element()) {
+    if (GCKeepAlivePtr element = object.element()) {
         // If there's already a browser-provided validation message, there's nothing more to gather.
         if (RefPtr listedElement = element->asValidatedFormListedElement(); listedElement && listedElement->isShowingValidationMessage())
             return;
@@ -564,7 +564,7 @@ void AXFormActivityMonitor::collectErrorMessagesFrom(AccessibilityObject& object
     // tree order and so it can act as the implicit aria-errormessage-like target.
     RefPtr element = object.element();
     if (!element) {
-        RefPtr node = object.node();
+        GCKeepAlivePtr node = object.node();
         element = node ? node->parentOrShadowHostElement() : nullptr;
     }
 
@@ -572,7 +572,7 @@ void AXFormActivityMonitor::collectErrorMessagesFrom(AccessibilityObject& object
     // root. Keep the outermost, which is the whole message, so a field does not end up with the same message attached twice.
     if (element) {
         for (auto& candidate : m_candidateErrorMessages) {
-            RefPtr existing = candidate.element.get();
+            GCKeepAlivePtr existing = candidate.element.get();
             if (!existing || !existing->isShadowIncludingInclusiveAncestorOf(*element))
                 continue;
             // The same element arriving whole, after text inside it arrived on its own, is the whole message.
@@ -620,7 +620,7 @@ void AXFormActivityMonitor::collectErrorMessagesFromChangedElements()
     // Everything below asks repeatedly whether an object is ignored, so start the cache.
     AXAttributeCacheScope attributeCacheScope(m_cache.ptr());
 
-    for (Ref element : changedElements) {
+    for (GCKeepAliveRef element : changedElements) {
         if (!element->isConnected())
             continue;
         RefPtr object = CheckedRef { m_cache }->getOrCreate(element.get());
@@ -763,7 +763,7 @@ void AXFormActivityMonitor::report()
     Vector<MessageInfo> messageInfo(ReserveCapacityTag { }, candidates.size());
     for (size_t candidateIndex = 0; candidateIndex < candidates.size(); ++candidateIndex) {
         auto& candidate = candidates[candidateIndex];
-        RefPtr errorElement = candidate.element.get();
+        GCKeepAlivePtr errorElement = candidate.element.get();
         if (!errorElement || !errorElement->isConnected())
             continue;
 
@@ -934,7 +934,7 @@ void AXFormActivityMonitor::report()
         return;
 
     // Pressing Enter in a text field is an attempt too, but that field is not a button to come back to.
-    RefPtr submitterInput = dynamicDowncast<HTMLInputElement>(submitter.get());
+    GCKeepAlivePtr submitterInput = dynamicDowncast<HTMLInputElement>(submitter.get());
     bool targetIsSubmitter = submitter && submitter == target->element() && !(submitterInput && submitterInput->isTextField());
 
     AXFORMLOG("Posting PossibleFormValidationError with errorFieldCount "_s, errorFieldCount, targetIsSubmitter ? ", on the button the user pressed."_s : "."_s);

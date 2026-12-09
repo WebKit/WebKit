@@ -383,7 +383,7 @@ DecodingMode RenderBoxModelObject::decodingModeForImageDraw(const Image& image, 
         return isVisibleInViewport() ? DecodingMode::Synchronous : DecodingMode::Asynchronous;
     };
 
-    if (RefPtr imgElement = dynamicDowncast<HTMLImageElement>(element())) {
+    if (GCKeepAlivePtr imgElement = dynamicDowncast<HTMLImageElement>(element())) {
         // <img decoding="sync"> forces synchronous decoding.
         if (imgElement->decodingMode() == DecodingMode::Synchronous)
             return DecodingMode::Synchronous;
@@ -794,7 +794,7 @@ void RenderBoxModelObject::imageChanged(const Style::Image& image, const IntRect
     RefPtr styleImage = Style::findLayerUsedImage(style().backgroundLayers(), image, isNonEmpty);
     if (styleImage && isNonEmpty) {
         if (auto styleable = Styleable::fromRenderer(*this))
-            protect(document())->didLoadImage(styleable->element, protect(styleImage->cachedImage()));
+            document().didLoadImage(styleable->element, protect(styleImage->cachedImage()));
     }
     // FIXME: We can do better.
     repaint();

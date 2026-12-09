@@ -27,6 +27,7 @@
 
 #include "ContainerNodeInlines.h"
 #include "FloatPoint.h"
+#include "JSSVGRadialGradientElement.h"
 #include "LegacyRenderSVGResourceRadialGradient.h"
 #include "NodeName.h"
 #include "RadialGradientAttributes.h"
@@ -42,7 +43,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGRadialGradientElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(SVGRadialGradientElement);
 
 inline SVGRadialGradientElement::SVGRadialGradientElement(const QualifiedName& tagName, Document& document)
     : SVGGradientElement(tagName, document, PropertyRegistry::singleton())
@@ -62,9 +63,9 @@ inline SVGRadialGradientElement::SVGRadialGradientElement(const QualifiedName& t
     }
 }
 
-Ref<SVGRadialGradientElement> SVGRadialGradientElement::create(const QualifiedName& tagName, Document& document)
+SVGRadialGradientElement& SVGRadialGradientElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new SVGRadialGradientElement(tagName, document));
+    return *new SVGRadialGradientElement(tagName, document);
 }
 
 void SVGRadialGradientElement::attributeChanged(const QualifiedName& name, const AtomString& oldValue, const AtomString& newValue, AttributeModificationReason attributeModificationReason)

@@ -1,0 +1,23 @@
+GC-allocated WebAnimation, CSSAnimation and CSSTransition: identity and expandos, pending activity, timelines that do not keep animations alive, animation events that trace their animation, and no document leaks through exposed animations.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS target.getAnimations()[0].expando is "script animation"
+PASS target.getAnimations()[0].constructor.name is "Animation"
+PASS styled.getAnimations()[0].constructor.name is "CSSAnimation"
+PASS styled.getAnimations()[0].expando is "css animation"
+PASS styled.getAnimations()[0].animationName is "fade"
+PASS animation.dispatchEvent(new Event('cancel')) is true
+PASS listenerCalls is 2
+PASS finishedId is "target-less"
+PASS eventCycleRef.deref() is undefined.
+PASS finishedAnimation ? finishedAnimation.playState : 'collected' is "finished"
+PASS finishedRef.deref() is undefined.
+PASS aliveDocumentCount(frameDocumentIdentifiers) <= removedFramesAllowedToSurvive is true
+PASS target.getAnimations()[0].expando is "script animation"
+PASS styled.getAnimations()[0].expando is "css animation"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

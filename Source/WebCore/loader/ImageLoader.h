@@ -26,6 +26,7 @@
 #include <WebCore/CachedImageClient.h>
 #include <WebCore/CachedResourceHandle.h>
 #include <WebCore/Element.h>
+#include <WebCore/GCOwnedRef.h>
 #include <WebCore/LoaderMalloc.h>
 #include <WebCore/NodeDocument.h>
 #include <WebCore/Timer.h>
@@ -69,6 +70,11 @@ public:
     void updateFromElementIgnoringPreviousErrorToSameValue();
 
     void elementDidMoveToNewDocument(Document&);
+
+    // Called when the GC finds the element dead (the element's gcClearWeakPointersOfOwnedObjects(), at GC end, world stopped):
+    // the image's client set and WeakPtrs in queued work stop reaching this loader, whose ref() would pin the dead element
+    // and whose callbacks read its document. The sweep destroys it with the element (GCObject.h, INTERFACE-CHANGES P4-XC).
+    void gcClearWeakPointersBecauseElementDied() const { gcClearWeakPtrFactories<CachedResourceClient>(*this); }
 
     Element& element() { return m_element; }
     const Element& element() const { return m_element; }
@@ -137,7 +143,7 @@ private:
     VisibleInViewportState imageVisibleInViewport(const Document&) const override;
     void scheduleRenderingUpdateForImage(CachedImage&) final;
 
-    WeakRef<Element, WeakPtrImplWithEventTargetData> m_element;
+    GCOwnedRef<Element> m_element; // The owner: owned by its element (unique_ptr/UniqueRef).
     CachedResourceHandle<CachedImage> m_image;
     Timer m_derefElementTimer;
     RefPtr<Element> m_protectedElement;

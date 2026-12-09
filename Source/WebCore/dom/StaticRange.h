@@ -26,20 +26,18 @@
 #pragma once
 
 #include <WebCore/AbstractRange.h>
+#include <WebCore/GCMember.h>
+#include <WebCore/Node.h>
 #include <WebCore/SimpleRange.h>
-
-namespace JSC {
-
-class AbstractSlotVisitor;
-
-}
 
 namespace WebCore {
 
 template<typename> class ExceptionOr;
 
-class StaticRange final : public AbstractRange, public SimpleRange {
-    WTF_MAKE_TZONE_ALLOCATED(StaticRange);
+// GC allocated (GC DOM Phase 2). Holds its boundary points as GCMembers instead of being a
+// SimpleRange; use makeSimpleRange() to get one.
+class StaticRange final : public AbstractRange {
+    WEBCORE_MAKE_GC_ALLOCATED(StaticRange);
 public:
     struct Init {
         Ref<Node> startContainer;
@@ -49,25 +47,39 @@ public:
     };
 
     static ExceptionOr<Ref<StaticRange>> create(Init&&);
-    NODELETE WEBCORE_EXPORT static Ref<StaticRange> create(const SimpleRange&);
-    NODELETE WEBCORE_EXPORT static Ref<StaticRange> create(SimpleRange&&);
+    WEBCORE_EXPORT static Ref<StaticRange> create(const SimpleRange&);
+    WEBCORE_EXPORT static Ref<StaticRange> create(SimpleRange&&);
 
-    Node& startContainer() const final { return SimpleRange::startContainer(); }
-    unsigned startOffset() const final { return SimpleRange::startOffset(); }
-    Node& endContainer() const final { return SimpleRange::endContainer(); }
-    unsigned endOffset() const final { return SimpleRange::endOffset(); }
-    bool collapsed() const final { return SimpleRange::collapsed(); }
+    Node& startContainer() const final { return *m_startContainer; }
+    unsigned startOffset() const final { return m_startOffset; }
+    Node& endContainer() const final { return *m_endContainer; }
+    unsigned endOffset() const final { return m_endOffset; }
+    bool collapsed() const final { return m_startContainer.get() == m_endContainer.get() && m_startOffset == m_endOffset; }
 
     // https://dom.spec.whatwg.org/#staticrange-valid
     WEBCORE_EXPORT bool computeValidity() const;
 
-    void visitNodesInGCThread(JSC::AbstractSlotVisitor&) const;
+    // GC thread (bound into s_gcTypeInfo).
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
 
 private:
-    explicit StaticRange(SimpleRange&&);
+    explicit StaticRange(const SimpleRange&);
 
     bool isLiveRange() const final { return false; }
+
+    // Never null after construction; set once, in the constructor.
+    GCMember<Node> m_startContainer;
+    GCMember<Node> m_endContainer;
+    unsigned m_startOffset { 0 };
+    unsigned m_endOffset { 0 };
 };
+
+template<typename Visitor>
+void StaticRange::visitGCMembers(Visitor& visitor) const
+{
+    m_startContainer.visit(visitor, *this);
+    m_endContainer.visit(visitor, *this);
+}
 
 } // namespace WebCore
 

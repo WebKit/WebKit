@@ -64,7 +64,7 @@ NODELETE HTMLTextFormControlElement& RenderTextControl::textFormControlElement()
 
 RefPtr<TextControlInnerTextElement> RenderTextControl::innerTextElement() const
 {
-    return protect(textFormControlElement())->innerTextElement();
+    return textFormControlElement().innerTextElement();
 }
 
 void RenderTextControl::styleDidChange(Style::Difference diff, const Style::ComputedStyle* oldStyle)
@@ -73,7 +73,7 @@ void RenderTextControl::styleDidChange(Style::Difference diff, const Style::Comp
     auto innerText = innerTextElement();
     if (!innerText)
         return;
-    Ref formControlElement = textFormControlElement();
+    GCKeepAliveRef formControlElement = textFormControlElement();
     CheckedPtr innerTextRenderer = innerText->renderer();
     if (innerTextRenderer && oldStyle) {
         // FIXME: The height property of the inner text block style may be mutated by RenderTextControlSingleLine::layout.
@@ -184,9 +184,9 @@ std::pair<LayoutUnit, LayoutUnit> RenderTextControl::computeIntrinsicLogicalWidt
     if (style().fieldSizing() == FieldSizing::Content) {
         auto [minLogicalWidth, maxLogicalWidth] = RenderBlockFlow::computeIntrinsicLogicalWidths();
         Ref formControlElement = textFormControlElement();
-        RefPtr placeholder = formControlElement->placeholderElement();
+        GCKeepAlivePtr placeholder = formControlElement->placeholderElement();
         CheckedPtr placeholderBox = placeholder ? placeholder->renderBox() : nullptr;
-        if (RefPtr input = placeholderBox ? dynamicDowncast<HTMLInputElement>(formControlElement) : nullptr) {
+        if (GCKeepAlivePtr input = placeholderBox ? dynamicDowncast<HTMLInputElement>(formControlElement) : nullptr) {
             auto decoration = LayoutUnit::fromFloatCeil(input->decorationWidth(maxLogicalWidth));
             minLogicalWidth = std::max(minLogicalWidth, placeholderBox->minContentLogicalWidthContribution() + decoration);
             maxLogicalWidth = std::max(maxLogicalWidth, placeholderBox->maxContentLogicalWidthContribution() + decoration);
@@ -202,7 +202,7 @@ std::pair<LayoutUnit, LayoutUnit> RenderTextControl::computeIntrinsicLogicalWidt
     // Use average character width. Matches IE.
     auto minLogicalWidth = LayoutUnit { };
     auto maxLogicalWidth = preferredContentLogicalWidth(const_cast<RenderTextControl*>(this)->getAverageCharWidth());
-    maxLogicalWidth = RenderTheme::singleton().adjustedMaximumLogicalWidthForControl(protect(style()), protect(textFormControlElement()), maxLogicalWidth);
+    maxLogicalWidth = RenderTheme::singleton().adjustedMaximumLogicalWidthForControl(protect(style()), keepAlive(textFormControlElement()), maxLogicalWidth);
 
     auto& logicalWidth = style().logicalWidth();
     if (logicalWidth.isCalculated())
@@ -230,7 +230,7 @@ void RenderTextControl::layoutExcludedChildren(RelayoutChildren relayoutChildren
 {
     RenderBlockFlow::layoutExcludedChildren(relayoutChildren);
 
-    RefPtr placeholder = protect(textFormControlElement())->placeholderElement();
+    GCKeepAlivePtr placeholder = textFormControlElement().placeholderElement();
     if (!placeholder)
         return;
 

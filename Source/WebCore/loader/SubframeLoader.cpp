@@ -75,7 +75,7 @@ using namespace HTMLNames;
 static bool canLoadJavaScriptURL(HTMLFrameOwnerElement& ownerElement, const URL& url)
 {
     ASSERT(url.protocolIsJavaScript());
-    if (!protect(protect(ownerElement.document())->contentSecurityPolicy())->allowJavaScriptURLs(aboutBlankURL().string(), { }, url.string(), &ownerElement))
+    if (!protect(keepAlive(ownerElement.document())->contentSecurityPolicy())->allowJavaScriptURLs(aboutBlankURL().string(), { }, url.string(), &ownerElement))
         return false;
     if (!ownerElement.canLoadScriptURL(url))
         return false;
@@ -114,7 +114,7 @@ void FrameLoader::SubframeLoader::createFrameIfNecessary(HTMLFrameOwnerElement& 
     if (!ownerElement.contentFrame())
         return;
 
-    if (RefPtr contentDocument = downcast<LocalFrame>(*ownerElement.contentFrame()).document())
+    if (GCKeepAlivePtr contentDocument = downcast<LocalFrame>(*ownerElement.contentFrame()).document())
         contentDocument->setReferrerPolicy(ownerElement.referrerPolicy());
 }
 
@@ -145,7 +145,7 @@ bool FrameLoader::SubframeLoader::resourceWillUsePlugin(const String& url, const
 
 bool FrameLoader::SubframeLoader::pluginIsLoadable(const URL& url, const HTMLPlugInElement& ownerElement, const String& mimeType) const
 {
-    if (RefPtr document = m_frame->document()) {
+    if (GCKeepAlivePtr document = m_frame->document()) {
         bool isFullMainFramePlugin = m_frame->isMainFrame() && is<PluginDocument>(m_frame->document());
         if (document->isSandboxed(SandboxFlag::Plugins) && !(isFullMainFramePlugin && ownerElement.shouldBypassCSPForPDFPlugin(mimeType)))
             return false;
@@ -231,7 +231,7 @@ bool FrameLoader::SubframeLoader::requestObject(HTMLPlugInElement& ownerElement,
     if (url.isEmpty() && mimeType.isEmpty())
         return false;
 
-    Ref document = ownerElement.document();
+    GCKeepAliveRef document = ownerElement.document();
 
     URL completedURL;
     if (!url.isEmpty())
@@ -263,7 +263,7 @@ bool FrameLoader::SubframeLoader::requestObject(HTMLPlugInElement& ownerElement,
 
 LocalFrame* FrameLoader::SubframeLoader::loadOrRedirectSubframe(HTMLFrameOwnerElement& ownerElement, const URL& requestURL, const AtomString& frameName, LockHistory lockHistory, LockBackForwardList lockBackForwardList)
 {
-    Ref initiatingDocument = ownerElement.document();
+    GCKeepAliveRef initiatingDocument = ownerElement.document();
 
     URL upgradedRequestURL = requestURL;
     protect(initiatingDocument->contentSecurityPolicy())->upgradeInsecureRequestIfNeeded(upgradedRequestURL, ContentSecurityPolicy::InsecureRequestType::Load);
@@ -298,7 +298,7 @@ LocalFrame* FrameLoader::SubframeLoader::loadOrRedirectSubframe(HTMLFrameOwnerEl
 RefPtr<LocalFrame> FrameLoader::SubframeLoader::loadSubframe(HTMLFrameOwnerElement& ownerElement, const URL& url, const AtomString& name, const URL& referrer)
 {
     Ref frame = m_frame;
-    Ref document = ownerElement.document();
+    GCKeepAliveRef document = ownerElement.document();
 
     if (!protect(document->securityOrigin())->canDisplay(url, OriginAccessPatternsForWebProcess::singleton())) {
         FrameLoader::reportLocalLoadFailed(frame.ptr(), url.string());
@@ -417,7 +417,7 @@ bool FrameLoader::SubframeLoader::loadPlugin(HTMLPlugInElement& pluginElement, c
     if (!renderer)
         return false;
 
-    RefPtr pluginDocument = dynamicDowncast<PluginDocument>(document);
+    GCKeepAlivePtr pluginDocument = dynamicDowncast<PluginDocument>(document);
     bool loadManually = pluginDocument && !m_containsPlugins && pluginDocument->shouldLoadPluginManually();
 
     if (document->ownerElement() && document->settings().useImageDocumentForSubframePDF())
@@ -443,7 +443,7 @@ bool FrameLoader::SubframeLoader::loadPlugin(HTMLPlugInElement& pluginElement, c
 URL FrameLoader::SubframeLoader::completeURL(const String& url) const
 {
     ASSERT(m_frame->document());
-    return protect(m_frame->document())->encodingParseURL(url);
+    return m_frame->document()->encodingParseURL(url);
 }
 
 bool FrameLoader::SubframeLoader::shouldConvertInvalidURLsToBlank() const

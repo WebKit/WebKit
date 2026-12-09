@@ -65,7 +65,7 @@ void ResizeObservation::resetObservationSize()
 
 auto ResizeObservation::computeObservedSizes() const -> std::optional<BoxSizes>
 {
-    if (RefPtr svg = dynamicDowncast<SVGElement>(target())) {
+    if (GCKeepAlivePtr svg = dynamicDowncast<SVGElement>(target())) {
         if (svg->hasAssociatedSVGLayoutBox()) {
             LayoutSize size;
             if (auto svgRect = svg->getBoundingBox()) {

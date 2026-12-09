@@ -29,6 +29,7 @@
 #include "HTTPParsers.h"
 #include "JSDOMPromise.h"
 #include "JSDOMPromiseDeferred.h"
+#include "JSInstallEvent.h"
 #include "ScriptExecutionContextInlines.h"
 #include "ServiceWorkerGlobalScope.h"
 #include "ServiceWorkerRoute.h"
@@ -38,7 +39,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(InstallEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(InstallEvent);
 
 InstallEvent::InstallEvent(const AtomString& type, ExtendableEventInit&& initializer, IsTrusted isTrusted)
     : ExtendableEvent(EventInterfaceType::InstallEvent, type, initializer, isTrusted)

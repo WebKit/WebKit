@@ -287,6 +287,10 @@ void PreciseAllocation::destroy()
 {
     AlignedMemoryAllocator* allocator = m_subspace->alignedMemoryAllocator();
     void* basePointer = this->basePointer();
+    // Clients may poison dead cells for ASan (WebCore's GC DOM objects); the memory may go to an allocator ASan does not know.
+#if ASAN_ENABLED
+    __asan_unpoison_memory_region(cell(), m_cellSize);
+#endif
     this->~PreciseAllocation();
     allocator->freeMemory(basePointer);
 }

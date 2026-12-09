@@ -30,12 +30,13 @@
 #include "HTMLFieldSetElement.h"
 #include "HTMLNames.h"
 #include "HTMLOptGroupElement.h"
+#include "JSHTMLLegendElement.h"
 #include "SelectionRestorationMode.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLLegendElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLLegendElement);
 
 inline HTMLLegendElement::HTMLLegendElement(const QualifiedName& tagName, Document& document)
     : HTMLElement(tagName, document)
@@ -43,9 +44,9 @@ inline HTMLLegendElement::HTMLLegendElement(const QualifiedName& tagName, Docume
     ASSERT(hasTagName(HTMLNames::legendTag));
 }
 
-Ref<HTMLLegendElement> HTMLLegendElement::create(const QualifiedName& tagName, Document& document)
+HTMLLegendElement& HTMLLegendElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new HTMLLegendElement(tagName, document));
+    return *new HTMLLegendElement(tagName, document);
 }
 
 HTMLFormElement* HTMLLegendElement::form() const
@@ -65,7 +66,7 @@ RefPtr<HTMLFormElement> HTMLLegendElement::formForBindings() const
 
 void HTMLLegendElement::descendantsChanged()
 {
-    if (RefPtr optGroup = HTMLOptGroupElement::optGroupForLabel(*this))
+    if (auto* optGroup = HTMLOptGroupElement::optGroupForLabel(*this))
         optGroup->legendElementChanged();
 }
 

@@ -28,10 +28,9 @@
 namespace WebCore {
 
 class SVGSymbolElement final : public SVGGraphicsElement, public SVGFitToViewBox {
-    WTF_MAKE_TZONE_ALLOCATED(SVGSymbolElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGSymbolElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGSymbolElement);
 public:
-    static Ref<SVGSymbolElement> create(const QualifiedName&, Document&);
+    static SVGSymbolElement& create(const QualifiedName&, Document&);
 
     using PropertyRegistry = SVGPropertyOwnerRegistry<SVGSymbolElement, SVGGraphicsElement, SVGFitToViewBox>;
 

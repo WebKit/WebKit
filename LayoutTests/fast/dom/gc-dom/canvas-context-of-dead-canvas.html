@@ -1,0 +1,96 @@
+<!DOCTYPE html><!-- webkit-test-runner [ jscOptions=--useDollarVM=true dumpJSConsoleLogInStdErr=true ] -->
+<html>
+<body>
+<script src="../../../resources/js-test.js"></script>
+<script src="resources/removed-frames.js"></script>
+<script>
+description("A canvas's rendering context is destroyed when the sweep reaches the canvas, but its canvas is dead, and the context's back-pointer to it null, from the end of the GC that found the canvas dead. Nothing may reach the context in between: a document's destruction observers when a removed frame's document and canvases die in the same collection, the frame document's active DOM objects when the frame is removed, the WebGL active-context limit, the document's list of canvases to prepare for display. $vm.edenGC() does not sweep, so cases 2 to 4 run between the GC and the sweep. It passes if it does not crash.");
+jsTestIsAsync = true;
+
+const deadCanvasCount = 24;
+
+function scrubStack(depth) { const a = new Array(64).fill(0); return depth ? scrubStack(depth - 1) + a.length : 0; }
+
+// Canvases (and contexts) that nothing references. Young until the next GC, so $vm.edenGC() finds them dead.
+function makeDeadCanvases(frameWindow, types)
+{
+    const frameDocument = frameWindow.document;
+    for (let i = 0; i < deadCanvasCount; ++i) {
+        const canvas = frameDocument.createElement("canvas");
+        canvas.width = canvas.height = 1;
+        canvas.getContext(types[i % types.length]);
+    }
+}
+
+async function loadFrame()
+{
+    const frame = document.createElement("iframe");
+    await new Promise(resolve => {
+        frame.onload = resolve;
+        document.body.appendChild(frame);
+    });
+    return frame;
+}
+
+(async function() {
+    // 1. A removed frame's document and its canvases die in the same collection, and the sweep may destroy the
+    // document first: ~ScriptExecutionContext tells its destruction observers, among them the WebGL contexts.
+    window.identifiers = await loadAndRemoveFrames("resources/gc-part-of-frame.html");
+    await collectRemovedFrameDocuments(identifiers);
+    shouldBeTrue("aliveDocumentCount(identifiers) <= removedFramesAllowedToSurvive");
+
+    // 2. Removing a frame stops its document's active DOM objects. Before, a WebGL context of a dead,
+    // unswept canvas was one of them, and stopping it ref()'d it, which forwards to the dead canvas.
+    for (let round = 0; round < 3; ++round) {
+        let frame = await loadFrame();
+        makeDeadCanvases(frame.contentWindow, ["webgl", "webgl2", "2d", "bitmaprenderer"]);
+        scrubStack(50);
+        $vm.edenGC();
+        frame.remove();
+        frame = null;
+    }
+    testPassed("Removed frames whose documents had contexts of dead canvases.");
+
+    // 3. The 17th WebGL context recycles the oldest one. Before, that could be a context of a dead canvas.
+    makeDeadCanvases(window, ["webgl"]);
+    scrubStack(50);
+    $vm.edenGC();
+    const liveContexts = [];
+    for (let i = 0; i < 20; ++i) {
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = 1;
+        liveContexts.push(canvas.getContext("webgl"));
+    }
+    window.newestContext = liveContexts[liveContexts.length - 1];
+    shouldBeFalse("newestContext.isContextLost()");
+    newestContext = null;
+
+    // 4. A drawn-into canvas's context waits in its document's list of contexts to prepare for display (the next rendering
+    // update). Before, a context of a canvas that died in between was ref()'d there.
+    for (let round = 0; round < 3; ++round) {
+        for (let i = 0; i < deadCanvasCount; ++i) {
+            const canvas = document.createElement("canvas");
+            canvas.width = canvas.height = 10;
+            const type = ["2d", "webgl"][i % 2];
+            const context = canvas.getContext(type);
+            if (type == "2d")
+                context.fillRect(0, 0, 5, 5);
+            else {
+                context.clearColor(0, 1, 0, 1);
+                context.clear(context.COLOR_BUFFER_BIT);
+            }
+        }
+        scrubStack(50);
+        $vm.edenGC();
+        await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
+    }
+    testPassed("Rendering updates ran with dead drawn-into canvases.");
+
+
+    gc();
+    testPassed("No crash.");
+    finishJSTest();
+})();
+</script>
+</body>
+</html>

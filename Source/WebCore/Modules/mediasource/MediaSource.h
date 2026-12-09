@@ -69,7 +69,7 @@ template<typename> class ExceptionOr;
 class MediaSource
     : public RefCounted<MediaSource>
     , public ActiveDOMObject
-    , public EventTarget
+    , public ScriptWrappableEventTarget
     , public URLRegistrable
 #if !RELEASE_LOG_DISABLED
     , private LoggerHelper
@@ -133,6 +133,8 @@ public:
     void registerTransferredHandle(MediaSourceHandle&);
 #endif
     bool detachable() const { return m_detachable; }
+    // In ~MediaSource. It queues no events then (see ~MediaSource()).
+    bool isBeingDestroyed() const { return m_isBeingDestroyed; }
 
     NODELETE ScriptExecutionContext* scriptExecutionContext() const final;
 
@@ -229,6 +231,7 @@ private:
     bool m_openDeferred { false };
     bool m_sourceopenPending { false };
     bool m_isAttached { false };
+    bool m_isBeingDestroyed { false };
     std::optional<ReadyState> m_readyStateBeforeDetached;
 #if ENABLE(MEDIA_SOURCE_IN_WORKERS)
     const RefPtr<MediaSourceHandle> m_handle;

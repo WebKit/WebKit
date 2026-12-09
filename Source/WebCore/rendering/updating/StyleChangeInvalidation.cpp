@@ -78,7 +78,7 @@ void StyleChangeInvalidation::invalidateRenderingDependentRegions()
     CheckedRef newStyle = renderer->style();
     if (Style::effectiveVisibility(*oldStyle) == Style::effectiveVisibility(newStyle) && oldStyle->usedZIndex() == newStyle->usedZIndex())
         return;
-    protect(renderer->document())->invalidateRenderingDependentRegions();
+    renderer->document().invalidateRenderingDependentRegions();
 }
 
 #if !PLATFORM(IOS_FAMILY)

@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script src="../../../resources/js-test.js"></script>
+<script>
+description("Nodes and documents are destroyed while the GC sweeps: when a JS wrapper is finalized, or when a dead event releases a refcounted member (a target, a DataTransfer's drag image, a related target). Their teardown must not allocate GC cells (create events) during the sweep, where JSC cannot allocate: such work is deferred until after the sweep. This test creates many such graphs and lets lazy, incremental and synchronous sweeps destroy them; in Debug and under --gc-stress any allocation at sweep time crashes deterministically. It passes if it does not crash.");
+
+jsTestIsAsync = true;
+
+function makeGarbage(round)
+{
+    for (let i = 0; i < 15; ++i) {
+        // Detached subtrees whose only reference is their wrapper.
+        const subtree = document.createElement("div");
+        subtree.innerHTML = '<video src="does-not-exist.mp4" preload="auto"></video><audio src="does-not-exist.mp3"></audio><form><input autofocus><select><option>a</option></select></form><details open><summary>s</summary></details><dialog open></dialog><img src="does-not-exist.png">';
+        subtree.querySelector("video").load();
+
+        // Frameless documents, destroyed by their last deref (removedLastRef stops their active DOM objects).
+        const frameless = document.implementation.createHTMLDocument("frameless " + round + " " + i);
+        frameless.body.innerHTML = '<video src="does-not-exist.mp4"></video><form><input></form>';
+        frameless.body.appendChild(document.createElement("div"));
+
+        // Events that hold the only references to nodes and documents.
+        const dataTransfer = new DataTransfer();
+        const dragImage = frameless.createElement("img");
+        dataTransfer.setDragImage(dragImage, 0, 0);
+        new DragEvent("dragstart", { dataTransfer });
+        new FocusEvent("focus", { relatedTarget: frameless.body.firstChild });
+        new MouseEvent("mouseover", { relatedTarget: subtree.querySelector("input") });
+        const event = new Event("custom");
+        frameless.body.dispatchEvent(event);
+        subtree.dispatchEvent(new Event("custom"));
+    }
+}
+
+function allocate()
+{
+    // Lazy sweeping happens inside allocation slow paths.
+    let array = [];
+    for (let i = 0; i < 10000; ++i)
+        array.push({ i, s: "x" + i });
+    return array.length;
+}
+
+let round = 0;
+function step()
+{
+    makeGarbage(round);
+    allocate();
+    if (round % 3 == 0)
+        gc();
+    if (++round < 8) {
+        setTimeout(step, 0);
+        return;
+    }
+    gc();
+    setTimeout(() => {
+        gc();
+        testPassed("No crash.");
+        finishJSTest();
+    }, 0);
+}
+step();
+</script>
+</body>
+</html>

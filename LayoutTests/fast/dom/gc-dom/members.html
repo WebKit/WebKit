@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html>
+<body>
+<div id="target"></div>
+<script src="../../../resources/js-test.js"></script>
+<script>
+description("GC-allocated DOM objects: GCMember of a refcounted node, Dynamic GCMember<EventTarget> and WeakPtr members.");
+
+if (!window.internals)
+    testFailed("This test requires internals.");
+
+jsTestIsAsync = true;
+
+var holder = internals.createGCTestObject("holder");
+var div = document.getElementById("target");
+
+// GCMember<Node> (RefCounted kind): keeps a detached node and its wrapper alive.
+(function() {
+    var detached = document.createElement("span");
+    detached.expando = "node expando";
+    holder.node = detached;
+})();
+
+// GCMember<EventTarget> (Dynamic kind) with a GC referent.
+(function() {
+    var target = internals.createGCTestEventTarget("gc target");
+    target.expando = "target expando";
+    holder.gcEventTarget = target;
+})();
+
+// WeakPtr<GCTestObject> member.
+var weakTargets = [];
+(function() {
+    for (var i = 0; i < 20; ++i) {
+        var weakHolder = internals.createGCTestObject("weak holder");
+        weakHolder.weakTarget = internals.createGCTestObject("weak target");
+        weakTargets.push(weakHolder);
+    }
+})();
+
+var pinnedWeakTarget = internals.createGCTestObject("strongly held");
+var weakHolderOfPinned = internals.createGCTestObject("weak holder of pinned");
+weakHolderOfPinned.weakTarget = pinnedWeakTarget;
+
+function clearedWeakTargets() {
+    return weakTargets.filter((weakHolder) => weakHolder.weakTarget === null).length;
+}
+
+setTimeout(() => {
+    gc();
+    gc();
+    shouldBeEqualToString("holder.node.tagName", "SPAN");
+    shouldBeEqualToString("holder.node.expando", "node expando");
+    shouldBeEqualToString("holder.gcEventTarget.name", "gc target");
+    shouldBeEqualToString("holder.gcEventTarget.expando", "target expando");
+    shouldBe("holder.eventTargetNode", "null");
+
+    // Same member, refcounted referent now.
+    holder.eventTargetNode = div;
+    shouldBe("holder.gcEventTarget", "null");
+    shouldBe("holder.eventTargetNode", "div");
+
+    shouldBeTrue("clearedWeakTargets() > weakTargets.length / 2");
+    shouldBe("weakHolderOfPinned.weakTarget", "pinnedWeakTarget");
+
+    holder.node = null;
+    holder.eventTargetNode = null;
+    shouldBe("holder.node", "null");
+    shouldBe("holder.eventTargetNode", "null");
+    shouldBe("holder.gcEventTarget", "null");
+
+    shouldThrowErrorName("holder.node = holder", "TypeError");
+    shouldThrowErrorName("holder.appendChild(div)", "TypeError");
+    finishJSTest();
+}, 0);
+</script>
+</body>
+</html>

@@ -718,7 +718,7 @@ void JSDOMGlobalObject::instantiateStreaming(JSC::JSGlobalObject* globalObject, 
 static ScriptModuleLoader* scriptModuleLoader(JSDOMGlobalObject* globalObject)
 {
     if (auto* window = dynamicDowncast<JSDOMWindowBase>(*globalObject)) {
-        if (RefPtr document = window->wrapped().documentIfLocal())
+        if (auto* document = window->wrapped().documentIfLocal())
             return &document->moduleLoader();
         return nullptr;
     }

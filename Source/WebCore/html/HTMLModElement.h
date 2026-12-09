@@ -28,10 +28,9 @@
 namespace WebCore {
 
 class HTMLModElement final : public HTMLElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLModElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLModElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLModElement);
 public:
-    static Ref<HTMLModElement> create(const QualifiedName&, Document&);
+    static HTMLModElement& create(const QualifiedName&, Document&);
 
 private:
     HTMLModElement(const QualifiedName&, Document&);

@@ -65,8 +65,8 @@ SVGElement& SVGURIReference::contextElement() const
 void SVGURIReference::parseAttribute(const QualifiedName& name, const AtomString& value)
 {
     if (name.matches(SVGNames::hrefAttr))
-        m_href->setBaseValInternal(value.isNull() ? protect(contextElement())->getAttribute(XLinkNames::hrefAttr) : value);
-    else if (name.matches(XLinkNames::hrefAttr) && !protect(contextElement())->hasAttribute(SVGNames::hrefAttr))
+        m_href->setBaseValInternal(value.isNull() ? keepAlive(contextElement())->getAttribute(XLinkNames::hrefAttr) : value);
+    else if (name.matches(XLinkNames::hrefAttr) && !contextElement().hasAttribute(SVGNames::hrefAttr))
         m_href->setBaseValInternal(value);
 }
 
@@ -117,7 +117,7 @@ auto SVGURIReference::targetElementFromIRIString(const String& iri, const TreeSc
     if (id.isEmpty())
         return { };
 
-    Ref document = treeScope.documentScope();
+    GCKeepAliveRef document = treeScope.documentScope();
     auto url = document->encodingParseURL(iri);
     if (externalDocument) {
         // Enforce that the referenced url matches the url of the document that we've loaded for it!
@@ -135,7 +135,7 @@ auto SVGURIReference::targetElementFromIRIString(const String& iri, const TreeSc
     if (isExternalURIReference(iri, document))
         return { nullptr, WTF::move(id) };
 
-    RefPtr shadowHost = treeScope.rootNode().shadowHost();
+    GCKeepAlivePtr shadowHost = treeScope.rootNode().shadowHost();
     if (is<SVGUseElement>(shadowHost))
         return { protect(shadowHost->treeScope())->getElementById(id), WTF::move(id) };
 
@@ -151,9 +151,9 @@ bool SVGURIReference::haveLoadedRequiredResources() const
 {
     if (href().isEmpty())
         return true;
-    if (protect(contextElement().document())->encodingParseURL(href()).protocolIsData())
+    if (keepAlive(contextElement().document())->encodingParseURL(href()).protocolIsData())
         return true;
-    if (!isExternalURIReference(href(), protect(contextElement().document())))
+    if (!isExternalURIReference(href(), contextElement().document()))
         return true;
     return errorOccurred() || haveFiredLoadEvent();
 }
@@ -167,7 +167,7 @@ void SVGURIReference::dispatchLoadEvent()
     setHaveFiredLoadEvent(true);
     ASSERT(contextElement().haveLoadedRequiredResources());
 
-    protect(contextElement())->dispatchEvent(Event::create(eventNames().loadEvent, Event::CanBubble::No, Event::IsCancelable::No));
+    contextElement().dispatchEvent(Event::create(eventNames().loadEvent, Event::CanBubble::No, Event::IsCancelable::No));
 }
 
 }

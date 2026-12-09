@@ -26,13 +26,14 @@
 #include "CSSPropertyNames.h"
 #include "CSSValueKeywords.h"
 #include "HTMLNames.h"
+#include "JSHTMLBRElement.h"
 #include "RenderLineBreak.h"
 #include "StyleComputedStyle+GettersInlines.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLBRElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLBRElement);
 
 using namespace HTMLNames;
 
@@ -42,14 +43,14 @@ HTMLBRElement::HTMLBRElement(const QualifiedName& tagName, Document& document)
     ASSERT(hasTagName(brTag));
 }
 
-Ref<HTMLBRElement> HTMLBRElement::create(Document& document)
+HTMLBRElement& HTMLBRElement::create(Document& document)
 {
-    return adoptRef(*new HTMLBRElement(brTag, document));
+    return *new HTMLBRElement(brTag, document);
 }
 
-Ref<HTMLBRElement> HTMLBRElement::create(const QualifiedName& tagName, Document& document)
+HTMLBRElement& HTMLBRElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new HTMLBRElement(tagName, document));
+    return *new HTMLBRElement(tagName, document);
 }
 
 bool HTMLBRElement::hasPresentationalHintsForAttribute(const QualifiedName& name) const

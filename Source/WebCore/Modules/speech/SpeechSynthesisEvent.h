@@ -34,7 +34,7 @@
 namespace WebCore {
 
 class SpeechSynthesisEvent : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(SpeechSynthesisEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(SpeechSynthesisEvent);
 public:
     using Init = SpeechSynthesisEventInit;
 

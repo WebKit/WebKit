@@ -205,7 +205,7 @@ NODELETE static inline RenderSVGResourceMarker* markerForType(SVGMarkerType type
 
 bool RenderSVGPath::shouldGenerateMarkerPositions() const
 {
-    if (style().hasMarkers() && protect(graphicsElement())->supportsMarkers())
+    if (style().hasMarkers() && graphicsElement().supportsMarkers())
         return svgMarkerStartResourceFromStyle() || svgMarkerMidResourceFromStyle() || svgMarkerEndResourceFromStyle();
     return false;
 }
@@ -297,7 +297,7 @@ bool RenderSVGPath::isRenderingDisabled() const
 
 void RenderSVGPath::styleDidChange(Style::Difference diff, const Style::ComputedStyle* oldStyle)
 {
-    if (RefPtr pathElement = dynamicDowncast<SVGPathElement>(graphicsElement())) {
+    if (auto* pathElement = dynamicDowncast<SVGPathElement>(graphicsElement())) {
         if (!oldStyle || style().d() != oldStyle->d())
             pathElement->pathDidChange();
     }

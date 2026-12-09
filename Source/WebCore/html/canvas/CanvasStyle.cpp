@@ -73,7 +73,7 @@ public:
 
 Color CanvasStyleColorResolutionDelegate::accentColor() const
 {
-    protect(m_canvasElement->document())->updateStyleIfNeeded();
+    m_canvasElement->document().updateStyleIfNeeded();
 
     if (CheckedPtr computedStyle = m_canvasElement->computedStyle())
         return computedStyle->accentColorResolvingCurrentColor();
@@ -83,7 +83,7 @@ Color CanvasStyleColorResolutionDelegate::accentColor() const
 
 Color CanvasStyleColorResolutionDelegate::currentColor() const
 {
-    protect(m_canvasElement->document())->updateStyleIfNeeded();
+    m_canvasElement->document().updateStyleIfNeeded();
 
     if (CheckedPtr computedStyle = m_canvasElement->computedStyle())
         return computedStyle->color();

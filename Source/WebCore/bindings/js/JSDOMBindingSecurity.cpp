@@ -77,7 +77,7 @@ static inline bool canAccessTargetOrigin(JSC::JSGlobalObject* lexicalGlobalObjec
 {
     Ref active = activeDOMWindow(*lexicalGlobalObject);
 
-    Ref activeDocument = *active->document();
+    GCKeepAliveRef activeDocument = *active->document();
     if (isPlatformObjectSameOrigin(protect(activeDocument->securityOrigin()), activeDocument->agentClusterIdentifier(), targetSecurityOrigin, targetAgentClusterIdentifier))
         return true;
 

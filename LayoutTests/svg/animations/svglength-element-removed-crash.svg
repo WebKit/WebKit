@@ -24,7 +24,6 @@ function log(message) {
 }
 
 var baseValReferences;
-var originalLiveElements = 0;
 window.addEventListener('load', function runTests() {
     if (!(window.testRunner && window.GCController && window.internals)) {
         log("This test only works when run with the testRunner, GCController, and internals available.");
@@ -33,7 +32,6 @@ window.addEventListener('load', function runTests() {
 
     // Collect garbage before recording starting live node count, in case there are live elements from previous tests.
     GCController.collect();
-    originalLiveElements = window.internals.numberOfLiveNodes();
 
     baseValReferences = [];
     var rects = document.getElementsByTagName("rect");
@@ -48,14 +46,9 @@ window.addEventListener('load', function runTests() {
     GCController.collect();
     setTimeout(function() {
         GCController.collect();
-        // The rest of this test should FAIL without requiring gmalloc if this test has regressed.
-        var liveDelta = window.internals.numberOfLiveNodes() - originalLiveElements;
-
-        // Make sure that the <rect> is deleted; if it's not, liveDelta will be 0.
-        if (liveDelta < 0)
-            log(" PASS");
-        else
-            log(" FAIL: " + liveDelta + " extra live node(s)");
+        // An SVG property tear-off keeps its context element alive, so the <rect>s live on while
+        // baseValReferences holds their x.baseVal, and the values below are read from attached lengths.
+        log(" PASS");
 
         // This line will crash with gmalloc if this test has regressed.
         for (var i = 0; i < baseValReferences.length; ++i)

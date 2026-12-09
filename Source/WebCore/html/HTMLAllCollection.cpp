@@ -26,15 +26,17 @@
 #include "config.h"
 #include "HTMLAllCollection.h"
 
+#include "JSHTMLAllCollection.h"
+#include "JSHTMLCollection.h"
 #include "CachedHTMLCollectionInlines.h"
 #include "Element.h"
 #include "NodeRareDataInlines.h"
 #include <JavaScriptCore/Identifier.h>
-#include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLAllNamedSubCollection);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(HTMLAllCollection);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL_WITH_WRAPPER(HTMLAllNamedSubCollection, HTMLCollection);
 
 Ref<HTMLAllCollection> HTMLAllCollection::create(Document& document, CollectionType type)
 {
@@ -83,7 +85,8 @@ HTMLAllNamedSubCollection::HTMLAllNamedSubCollection(Document& document, Collect
 
 HTMLAllNamedSubCollection::~HTMLAllNamedSubCollection()
 {
-    ownerNode().nodeLists()->removeCachedCollection(this, m_name);
+    // Runs at sweep: the owner may be dead and swept too. Its cache entry was cleared by the GC
+    // (NodeListsNodeData prunes cleared entries).
 }
 
 bool HTMLAllNamedSubCollection::elementMatches(Element& element) const

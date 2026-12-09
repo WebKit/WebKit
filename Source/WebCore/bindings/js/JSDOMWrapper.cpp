@@ -49,7 +49,7 @@ void JSDOMObject::finishCreation(JSC::VM& vm)
     Base::finishCreation(vm);
 }
 
-JSC::JSValue cloneAcrossWorlds(JSC::JSGlobalObject& lexicalGlobalObject, const JSDOMObject& owner, JSC::JSValue value)
+JSC::JSValue cloneAcrossWorlds(JSC::JSGlobalObject& lexicalGlobalObject, const JSC::JSObject& owner, JSC::JSValue value)
 {
     if (!value.isObject())
         return value;

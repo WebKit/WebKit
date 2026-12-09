@@ -43,7 +43,7 @@ struct CollectionClassTraits<AllDescendantsCollection> {
 namespace WebCore {
 
 class AllDescendantsCollection : public CachedHTMLCollection<AllDescendantsCollection> {
-    WTF_MAKE_TZONE_ALLOCATED(AllDescendantsCollection);
+    WEBCORE_MAKE_GC_ALLOCATED(AllDescendantsCollection);
 public:
     static Ref<AllDescendantsCollection> create(ContainerNode& rootNode, CollectionType type)
     {

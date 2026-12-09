@@ -26,6 +26,7 @@
 #pragma once
 
 #include <WebCore/FrameRateAligner.h>
+#include <WebCore/GCOwnedRef.h>
 #include <WebCore/GraphicsLayer.h>
 #include <WebCore/Timer.h>
 #include <WebCore/WebAnimationTypes.h>
@@ -101,7 +102,7 @@ private:
     WeakHashSet<AnimationTimeline> m_timelines;
     WeakHashSet<WebAnimation, WeakPtrImplWithEventTargetData> m_pendingAnimations;
     TaskCancellationGroup m_pendingAnimationsProcessingTaskCancellationGroup;
-    WeakRef<Document, WeakPtrImplWithEventTargetData> m_document;
+    GCOwnedRef<Document> m_document; // The owner.
     FrameRateAligner m_frameRateAligner;
     Markable<ReducedResolutionSeconds> m_cachedCurrentTime;
     bool m_isSuspended { false };

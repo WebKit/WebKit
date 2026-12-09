@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html>
+<body>
+<div id="container" hidden></div>
+<script src="../../../resources/js-test.js"></script>
+<script>
+description("Collection traversals, removing all children, adopting a subtree with shadow roots and Attr nodes, and the id map updates of shadow tree insertions and removals do not pin the nodes they walk. The nodes stay alive through the tree, also when only a collection holds the tree's root.");
+
+function markup(count) {
+    let result = "";
+    for (let i = 0; i < count; ++i)
+        result += i % 2 ? `<span id="s${i}">${i}</span>` : `<p id="p${i}">${i}</p>`;
+    return result;
+}
+
+function checkSpans(spans, children, label) {
+    let ok = spans.length == 100 && children.length == 200;
+    for (let i = 0; i < 100 && ok; ++i)
+        ok = spans[i].tagName == "SPAN" && spans[i].id == `s${2 * i + 1}`;
+    for (let i = 99; i >= 0 && ok; --i)
+        ok = spans[i].textContent == `${2 * i + 1}`;
+    for (let i = 0; i < 200 && ok; i += 7)
+        ok = children[i].tagName == (i % 2 ? "SPAN" : "P");
+    for (let i = 199; i >= 0 && ok; i -= 7)
+        ok = children[i].id == (i % 2 ? `s${i}` : `p${i}`);
+    if (!ok)
+        testFailed(`${label}: wrong traversal`);
+    return ok;
+}
+
+debug("1. HTMLCollection traversal, forward, backward and with a stride, with GCs in between.");
+var container = document.getElementById("container");
+container.innerHTML = markup(200);
+var spans = container.getElementsByTagName("span");
+var children = container.children;
+var traversalsOK = true;
+for (let round = 0; round < 5; ++round) {
+    traversalsOK = checkSpans(spans, children, `round ${round}`) && traversalsOK;
+    gc();
+}
+shouldBeTrue("traversalsOK");
+
+debug("2. The collection's root is a detached element that only the collections hold.");
+var detachedSpans;
+var detachedChildren;
+(function () {
+    let detached = document.createElement("div");
+    detached.innerHTML = markup(200);
+    detachedSpans = detached.getElementsByTagName("span");
+    detachedChildren = detached.children;
+})();
+var detachedTraversalsOK = true;
+for (let round = 0; round < 5; ++round) {
+    gc();
+    detachedTraversalsOK = checkSpans(detachedSpans, detachedChildren, `detached round ${round}`) && detachedTraversalsOK;
+}
+shouldBeTrue("detachedTraversalsOK");
+
+debug("3. Replacing all children.");
+container.innerHTML = "<span>a</span><span>b</span>";
+gc();
+shouldBe("spans.length", "2");
+shouldBeEqualToString("spans[1].textContent", "b");
+container.textContent = "";
+gc();
+shouldBe("spans.length", "0");
+shouldBe("children.length", "0");
+container.innerHTML = markup(200);
+container.innerHTML = markup(20);
+gc();
+shouldBe("spans.length", "10");
+shouldBeEqualToString("spans[9].id", "s19");
+
+debug("4. Adopting a subtree with shadow roots and an Attr node into another document.");
+var otherDocument = document.implementation.createHTMLDocument("");
+function makeHost(ownerDocument) {
+    let host = ownerDocument.createElement("div");
+    host.setAttribute("title", "host");
+    host.getAttributeNode("title");
+    let shadowRoot = host.attachShadow({ mode: "open" });
+    shadowRoot.innerHTML = `<p id="x">in shadow</p><div id="inner"></div>`;
+    shadowRoot.getElementById("inner").attachShadow({ mode: "open" }).innerHTML = `<b id="z">in inner shadow</b>`;
+    host.innerHTML = markup(40);
+    return host;
+}
+// From a document with no ranges, iterators or listeners (the fast adoption), and from this one with a range (the slow one).
+var fastHost = makeHost(document.implementation.createHTMLDocument(""));
+var range = document.createRange();
+range.selectNodeContents(container);
+var slowHost = makeHost(document);
+otherDocument.body.appendChild(fastHost);
+otherDocument.body.appendChild(slowHost);
+fastHost = null;
+slowHost = null;
+gc();
+var hosts = otherDocument.body.children;
+shouldBe("hosts.length", "2");
+for (var i = 0; i < 2; ++i) {
+    shouldBeTrue("hosts[i].ownerDocument === otherDocument");
+    shouldBeEqualToString("hosts[i].shadowRoot.getElementById('x').textContent", "in shadow");
+    shouldBeTrue("hosts[i].shadowRoot.getElementById('x').ownerDocument === otherDocument");
+    shouldBeEqualToString("hosts[i].shadowRoot.getElementById('inner').shadowRoot.getElementById('z').textContent", "in inner shadow");
+    shouldBeTrue("hosts[i].getAttributeNode('title').ownerDocument === otherDocument");
+    shouldBe("hosts[i].getElementsByTagName('span').length", "20");
+    shouldBeTrue("hosts[i].lastElementChild.ownerDocument === otherDocument");
+}
+
+debug("5. Inserting and removing an element with an id in a shadow tree.");
+var shadowHost = document.createElement("div");
+container.appendChild(shadowHost);
+var shadow = shadowHost.attachShadow({ mode: "open" });
+var idMapOK = true;
+for (let round = 0; round < 10; ++round) {
+    let element = document.createElement("span");
+    element.id = "y";
+    element.textContent = `y${round}`;
+    shadow.appendChild(element);
+    element = null;
+    gc();
+    if (shadow.getElementById("y")?.textContent != `y${round}`) {
+        idMapOK = false;
+        testFailed(`round ${round}: the inserted element is not in the shadow root's id map`);
+    }
+    shadow.getElementById("y").remove();
+    gc();
+    if (shadow.getElementById("y") !== null) {
+        idMapOK = false;
+        testFailed(`round ${round}: the removed element is still in the shadow root's id map`);
+    }
+}
+shouldBeTrue("idMapOK");
+container.innerHTML = "";
+</script>
+</body>
+</html>

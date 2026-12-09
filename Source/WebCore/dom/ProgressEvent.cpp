@@ -26,11 +26,12 @@
 #include "config.h"
 #include "ProgressEvent.h"
 
+#include "JSProgressEvent.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(ProgressEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(ProgressEvent);
 
 ProgressEvent::ProgressEvent(enum EventInterfaceType eventInterface, const AtomString& type, const Init& initializer, IsTrusted isTrusted)
     : Event(eventInterface, type, initializer, isTrusted)

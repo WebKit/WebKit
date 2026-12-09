@@ -45,7 +45,7 @@ static double performanceNow(ScriptExecutionContext& scriptExecutionContext)
     // FIXME: We should consider moving the Performance object to be owned by the
     // the ScriptExecutionContext to avoid this.
 
-    if (RefPtr document = dynamicDowncast<Document>(scriptExecutionContext)) {
+    if (GCKeepAlivePtr document = dynamicDowncast<Document>(scriptExecutionContext)) {
         if (RefPtr window = document->window())
             return protect(window->performance())->now();
     } else if (RefPtr workerGlobal = dynamicDowncast<WorkerGlobalScope>(scriptExecutionContext))

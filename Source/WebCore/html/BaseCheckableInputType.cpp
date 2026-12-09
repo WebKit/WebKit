@@ -56,16 +56,16 @@ FormControlState BaseCheckableInputType::saveFormControlState() const
 void BaseCheckableInputType::restoreFormControlState(const FormControlState& state)
 {
     ASSERT(element());
-    protect(element())->setChecked(state[0] == onAtom());
+    element()->setChecked(state[0] == onAtom());
 }
 
 bool BaseCheckableInputType::appendFormData(DOMFormData& formData) const
 {
     ASSERT(element());
-    Ref element = *this->element();
-    if (!element->checked())
+    auto& element = *this->element();
+    if (!element.checked())
         return false;
-    formData.append(element->name(), element->value());
+    formData.append(element.name(), element.value());
     return true;
 }
 
@@ -74,7 +74,7 @@ auto BaseCheckableInputType::handleKeydownEvent(KeyboardEvent& event) -> ShouldC
     const String& key = event.keyIdentifier();
     if (key == "U+0020"_s) {
         ASSERT(element());
-        protect(element())->setActive(true);
+        element()->setActive(true);
         // No setDefaultHandled(), because IE dispatches a keypress in this case
         // and the caller will only dispatch a keypress if we don't call setDefaultHandled().
         return ShouldCallBaseEventHandler::No;
@@ -99,7 +99,7 @@ bool BaseCheckableInputType::canSetStringValue() const
 bool BaseCheckableInputType::accessKeyAction(bool sendMouseEvents)
 {
     ASSERT(element());
-    return InputType::accessKeyAction(sendMouseEvents) || protect(element())->dispatchSimulatedClick(0, sendMouseEvents ? SendMouseUpDownEvents : SendNoEvents);
+    return InputType::accessKeyAction(sendMouseEvents) || element()->dispatchSimulatedClick(0, sendMouseEvents ? SendMouseUpDownEvents : SendNoEvents);
 }
 
 ValueOrReference<String> BaseCheckableInputType::fallbackValue() const
@@ -115,7 +115,7 @@ bool BaseCheckableInputType::storesValueSeparateFromAttribute()
 void BaseCheckableInputType::setValue(const String& sanitizedValue, bool, TextFieldEventBehavior, TextControlSetValueSelection)
 {
     ASSERT(element());
-    protect(element())->setAttributeWithoutSynchronization(valueAttr, AtomString { sanitizedValue });
+    element()->setAttributeWithoutSynchronization(valueAttr, AtomString { sanitizedValue });
 }
 
 void BaseCheckableInputType::fireInputAndChangeEvents()
@@ -130,7 +130,7 @@ void BaseCheckableInputType::fireInputAndChangeEvents()
     Ref protectedThis { *this };
     element->setTextAsOfLastFormControlChangeEvent(String());
     element->dispatchInputEvent();
-    if (RefPtr element = this->element())
+    if (auto* element = this->element())
         element->dispatchFormControlChangeEvent();
 }
 

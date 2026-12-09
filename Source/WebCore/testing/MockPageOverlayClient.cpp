@@ -127,7 +127,7 @@ bool MockPageOverlayClient::mouseEvent(PageOverlay& overlay, const PlatformMouse
 {
     if (RefPtr mainFrame = overlay.page()->mainFrame()) {
         if (RefPtr localMainFrame = dynamicDowncast<LocalFrame>(mainFrame)) {
-            if (RefPtr document = localMainFrame->document())
+            if (GCKeepAlivePtr document = localMainFrame->document())
                 document->addConsoleMessage(MessageSource::Other, MessageLevel::Debug, makeString("MockPageOverlayClient::mouseEvent location ("_s, flooredIntPoint(event.position()).x(), ", "_s, flooredIntPoint(event.position()).y(), ')'));
         }
     }

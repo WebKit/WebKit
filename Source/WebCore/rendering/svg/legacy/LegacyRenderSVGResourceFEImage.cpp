@@ -52,7 +52,7 @@ void LegacyRenderSVGResourceFEImage::willBeDestroyed()
 
 void LegacyRenderSVGResourceFEImage::imageChanged(const Style::Image&, const IntRect*)
 {
-    protect(filterPrimitiveElement())->markFilterEffectForRebuild();
+    filterPrimitiveElement().markFilterEffectForRebuild();
 }
 
 } // namespace WebCore

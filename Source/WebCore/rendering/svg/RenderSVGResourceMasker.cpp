@@ -167,7 +167,7 @@ void RenderSVGResourceMasker::applyMask(PaintInfo& paintInfo, const RenderLayerM
 
 FloatRect RenderSVGResourceMasker::maskBoundsInLocalCoordinates(const FloatRect& targetBoundingBox, RepaintRectCalculation repaintRectCalculation)
 {
-    Ref maskElement = this->maskElement();
+    GCKeepAliveRef maskElement = this->maskElement();
     auto maskRect = maskElement->calculateMaskContentRepaintRect(repaintRectCalculation);
     if (maskElement->maskContentUnits() == SVGUnitTypes::SVG_UNIT_TYPE_OBJECTBOUNDINGBOX) {
         AffineTransform contentTransform;
@@ -214,7 +214,7 @@ bool RenderSVGResourceMasker::drawContentIntoContext(GraphicsContext& context, c
     // Eventually adjust the mask image context according to the target objectBoundingBox.
     AffineTransform maskContentTransform;
 
-    if (protect(maskElement())->maskContentUnits() == SVGUnitTypes::SVG_UNIT_TYPE_OBJECTBOUNDINGBOX) {
+    if (maskElement().maskContentUnits() == SVGUnitTypes::SVG_UNIT_TYPE_OBJECTBOUNDINGBOX) {
         maskContentTransform.translate(objectBoundingBox.location());
         maskContentTransform.scale(objectBoundingBox.size());
     }

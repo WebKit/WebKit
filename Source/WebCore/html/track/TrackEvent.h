@@ -35,7 +35,7 @@
 namespace WebCore {
 
 class TrackEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(TrackEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(TrackEvent);
 public:
     virtual ~TrackEvent();
 
@@ -55,13 +55,21 @@ public:
         return adoptRef(*new TrackEvent(type, WTF::move(initializer), isTrusted));
     }
 
-    std::optional<TrackEventTrack> track() const { return m_track; }
+    std::optional<TrackEventTrack> track() const;
+
+    // GC thread.
+    template<typename Visitor> void visitGCMembers(Visitor& visitor) const
+    {
+        Event::visitGCMembers(visitor);
+        m_track.visit(visitor, *this);
+    }
 
 private:
     TrackEvent(const AtomString& type, CanBubble, IsCancelable, Ref<TrackBase>&&);
     TrackEvent(const AtomString& type, Init&& initializer, IsTrusted);
 
-    std::optional<TrackEventTrack> m_track;
+    // Traced (was a pin: `event.track.cues[0].x = event` could never be collected).
+    GCMember<TrackBase> m_track;
 };
 
 } // namespace WebCore

@@ -34,6 +34,7 @@
 #include "MediaControllerInterface.h"
 #include "Timer.h"
 #include <wtf/Vector.h>
+#include <wtf/WeakPtr.h>
 
 namespace PAL {
 class Clock;
@@ -47,7 +48,7 @@ class MediaController final
     : public RefCounted<MediaController>
     , public MediaControllerInterface
     , public ContextDestructionObserver
-    , public EventTarget {
+    , public ScriptWrappableEventTarget {
     WTF_MAKE_TZONE_ALLOCATED(MediaController);
 public:
     NODELETE static Ref<MediaController> create(ScriptExecutionContext&);
@@ -107,6 +108,8 @@ private:
 
     void addMediaElement(HTMLMediaElement&);
     void removeMediaElement(HTMLMediaElement&);
+    // A media element the GC found dead cannot remove itself; its entry is null (~HTMLMediaElement).
+    void removeMediaElementsClearedByGC();
 
     bool supportsFullscreen(HTMLMediaElementEnums::VideoFullscreenMode) const final { return false; }
     bool isFullscreen() const final { return false; }
@@ -142,7 +145,9 @@ private:
     friend class HTMLMediaElement;
     friend class MediaControllerEventListener;
 
-    Vector<CheckedPtr<HTMLMediaElement>> m_mediaElements;
+    // Weak so that the controller, whose lifetime its JS wrapper can control, does not keep its
+    // media elements alive. An element removes itself through removeMediaElement() before it dies.
+    Vector<WeakPtr<HTMLMediaElement>> m_mediaElements;
     bool m_paused;
     double m_defaultPlaybackRate;
     double m_volume;

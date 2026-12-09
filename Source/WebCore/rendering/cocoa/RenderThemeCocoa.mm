@@ -261,7 +261,7 @@ static Color switchTrackColor(const RenderObject& renderer)
 {
     CheckedRef style = renderer.style();
     auto styleColorOptions = renderer.styleColorOptions(StyleColorOptionsPurpose::Rendering) | StyleColorOptions::UseSystemAppearance;
-    Ref element = switchElement(renderer);
+    GCKeepAliveRef element = switchElement(renderer);
 
     auto isOn = element->isSwitchVisuallyOn();
     auto isHighContrast = Theme::singleton().userPreferredContrast() == InterfaceContrastPreference::MoreContrast;
@@ -350,7 +350,7 @@ static void setLogicalWidthForSwitchWithZoomAdjustments(Style::ComputedStyle& st
 
 static void paintSwitchTrackOnOffLabels(OptionSet<ControlStyle::State> states, const RenderObject& renderer, const PaintInfo& paintInfo, const float trackScale, const FloatRect& trackRect)
 {
-    Ref element = switchElement(renderer);
+    GCKeepAliveRef element = switchElement(renderer);
 
     auto isOn = element->isSwitchVisuallyOn();
     auto isHighContrast = Theme::singleton().userPreferredContrast() == InterfaceContrastPreference::MoreContrast;
@@ -496,7 +496,7 @@ static Color liquidGlassSwitchThumbColor(const RenderObject& renderer)
 
 static void paintLiquidGlassSwitchTrackOnOffLabels(OptionSet<ControlStyle::State> states, const RenderObject& renderer, const PaintInfo& paintInfo, const FloatRect& trackRect)
 {
-    Ref element = switchElement(renderer);
+    GCKeepAliveRef element = switchElement(renderer);
 
     CheckedRef style = renderer.style();
     const auto zoomScale = style->usedZoom();
@@ -582,7 +582,7 @@ static void paintLiquidGlassSwitchTrackOnOffLabels(OptionSet<ControlStyle::State
 
 static bool renderThemePaintLiquidGlassSwitchThumb(OptionSet<ControlStyle::State> states, const RenderElement& renderer, const PaintInfo& paintInfo, const FloatRect& rect, float switchCornerRadiusFraction)
 {
-    Ref element = switchElement(renderer);
+    GCKeepAliveRef element = switchElement(renderer);
 
     // Values chosen for consistency with UIKit.
     static auto thumbMoveSpring = SpringSolver(1.0, 438.64908449286042, 31.415926535897931, 0.0);
@@ -743,7 +743,7 @@ static bool renderThemePaintSwitchThumb(OptionSet<ControlStyle::State> states, c
         return renderThemePaintLiquidGlassSwitchThumb(states, renderer, paintInfo, rect, switchCornerRadiusFraction);
 #endif
 
-    Ref element = switchElement(renderer);
+    GCKeepAliveRef element = switchElement(renderer);
 
     // Values chosen for consistency with UIKit.
     static auto thumbMoveSpring = SpringSolver(1.0, 438.64908449286042, 31.415926535897931, 0.0);
@@ -805,7 +805,7 @@ static bool renderThemePaintSwitchTrack(OptionSet<ControlStyle::State> states, c
         return renderThemePaintLiquidGlassSwitchTrack(states, renderer, paintInfo, rect, switchCornerRadiusFraction);
 #endif
 
-    Ref element = switchElement(renderer);
+    GCKeepAliveRef element = switchElement(renderer);
 
     auto isEnabled = states.contains(ControlStyle::State::Enabled);
     auto isHeld = element->isSwitchHeld();
@@ -1919,7 +1919,7 @@ static RoundedShape shapeForSearchField(const RenderElement& box, const FloatRec
 
     auto supportsResults = false;
 #if PLATFORM(MAC)
-    if (RefPtr input = dynamicDowncast<HTMLInputElement>(box.element()))
+    if (auto* input = dynamicDowncast<HTMLInputElement>(box.element()))
         supportsResults = input->maxResults() > 0;
 #endif
 
@@ -2173,7 +2173,7 @@ bool RenderThemeCocoa::paintButtonForVectorBasedControls(const RenderElement& bo
         return false;
 
     CheckedRef style = box.style();
-    const auto deviceScaleFactor = protect(box.document())->deviceScaleFactor();
+    const auto deviceScaleFactor = box.document().deviceScaleFactor();
     const auto styleColorOptions = box.styleColorOptions(StyleColorOptionsPurpose::Rendering);
 
     const auto zoomScale = style->usedZoom();
@@ -2303,7 +2303,7 @@ bool RenderThemeCocoa::paintColorWellSwatchForVectorBasedControls(const RenderEl
     const auto borderWidth = box.style().usedZoom() * 0.5f;
     Color borderOverlayColor = SRGBA<uint8_t> { 0, 0, 0, 26 }; // alpha 0.1f
 
-    if (RefPtr input = dynamicDowncast<HTMLInputElement>(box.element()->shadowHost())) {
+    if (GCKeepAlivePtr input = dynamicDowncast<HTMLInputElement>(box.element()->shadowHost())) {
         if (input->alpha() && !input->valueAsColor().isOpaque()) {
             inputValueIsOpaque = false;
             primarySwatchColor = input->valueAsColor();
@@ -2455,7 +2455,7 @@ bool RenderThemeCocoa::adjustInnerSpinButtonStyleForVectorBasedControls(Style::C
     // change according to the height of the inner container.
 
     const auto logicalWidthEm = style.writingMode().isVertical() ? 1.5f : 1.f;
-    const auto pixelsPerEm = Style::emToPx<float>(logicalWidthEm, style, protect(element->document()));
+    const auto pixelsPerEm = Style::emToPx<float>(logicalWidthEm, style, element->document());
 
     style.setLogicalWidth(Style::PreferredSize::Fixed { pixelsPerEm });
     style.setLogicalHeight(CSS::Keyword::Auto { });
@@ -2850,7 +2850,7 @@ bool RenderThemeCocoa::adjustTextFieldStyleForVectorBasedControls(Style::Compute
     // This is done to ensure a correct default height and to ensure concentricity by default.
     // Number inputs with datalists will have their list button at the inline-end, which means
     // concentricity will be determined by the list button rather than the spin button.
-    if (RefPtr input = dynamicDowncast<HTMLInputElement>(*element); input && !input->hasDataList()) {
+    if (GCKeepAlivePtr input = dynamicDowncast<HTMLInputElement>(*element); input && !input->hasDataList()) {
         if (input->isNumberField())
             applyEmPaddingForNumberField(style);
         else
@@ -3064,7 +3064,7 @@ static bool paintTextAreaOrTextField(const RenderElement& box, const PaintInfo& 
 
     CheckedRef style = box.style();
     const auto usedZoom = style->usedZoom();
-    RefPtr input = dynamicDowncast<HTMLInputElement>(box.element());
+    GCKeepAlivePtr input = dynamicDowncast<HTMLInputElement>(box.element());
 
 #if PLATFORM(MAC)
     const auto hasInnerButton = input && (input->hasDataList() || input->isNumberField());
@@ -3234,7 +3234,7 @@ bool RenderThemeCocoa::adjustMenuListStyleForVectorBasedControls(Style::Computed
     RenderTheme::adjustMenuListStyle(style, element);
 
     if (!style.hasExplicitlySetColor()) {
-        const auto styleColorOptionsForComputedStyle = protect(element->document())->styleColorOptions(&style, StyleColorOptionsPurpose::ComputedStyle);
+        const auto styleColorOptionsForComputedStyle = element->document().styleColorOptions(&style, StyleColorOptionsPurpose::ComputedStyle);
         style.setColor(buttonTextColor(styleColorOptionsForComputedStyle, !element->isDisabledFormControl()));
 
 #if ENABLE(ADAPTIVE_DARK_MODE)
@@ -3391,7 +3391,7 @@ bool RenderThemeCocoa::adjustMenuListButtonStyleForVectorBasedControls(Style::Co
         return false;
 
     if (!style.hasExplicitlySetColor()) {
-        const auto styleColorOptionsForComputedStyle = protect(element->document())->styleColorOptions(&style, StyleColorOptionsPurpose::ComputedStyle);
+        const auto styleColorOptionsForComputedStyle = element->document().styleColorOptions(&style, StyleColorOptionsPurpose::ComputedStyle);
         style.setColor(buttonTextColor(styleColorOptionsForComputedStyle, !element->isDisabledFormControl()));
 
 #if ENABLE(ADAPTIVE_DARK_MODE)
@@ -3557,7 +3557,7 @@ bool RenderThemeCocoa::paintMeterForVectorBasedControls(const RenderElement& ren
     if (!renderMeter)
         return true;
 
-    RefPtr element = renderMeter->meterElement();
+    GCKeepAlivePtr element = renderMeter->meterElement();
 
     auto& context = paintInfo.context();
     GraphicsContextStateSaver stateSaver(context);
@@ -3907,7 +3907,7 @@ static void paintSliderTicksForVectorBasedControls(const RenderElement& box, con
 {
     // FIXME: RenderTheme{Mac,IOS}::sliderTickSize() and RenderThemeIOS{Mac,IOS}::sliderTickOffsetFromTrackCenter() need to be updated.
 
-    RefPtr input = dynamicDowncast<HTMLInputElement>(box.element());
+    GCKeepAlivePtr input = dynamicDowncast<HTMLInputElement>(box.element());
     if (!input || !input->isRangeControl())
         return;
 
@@ -3955,7 +3955,7 @@ static void paintSliderTicksForVectorBasedControls(const RenderElement& box, con
 
     float alpha = RenderTheme::singleton().isEnabled(box) ? 1.0f : kDisabledControlAlpha;
 
-    for (Ref optionElement : dataList->suggestions()) {
+    for (GCKeepAliveRef optionElement : dataList->suggestions()) {
         if (auto optionValue = input->listOptionValueAsDouble(optionElement)) {
             auto tickFraction = (*optionValue - min) / (max - min);
             auto tickRatio = isInlineFlipped ? 1.0 - tickFraction : tickFraction;
@@ -4086,7 +4086,7 @@ bool RenderThemeCocoa::paintSliderTrackForVectorBasedControls(const RenderElemen
     double valueRatio = renderSlider->valueRatio();
 
     auto hasTicks = false;
-    if (RefPtr input = dynamicDowncast<HTMLInputElement>(box.element()); input
+    if (auto* input = dynamicDowncast<HTMLInputElement>(box.element()); input
         && input->isRangeControl()
         && input->dataList()
         && input->minimum() < input->maximum())
@@ -4305,7 +4305,7 @@ bool RenderThemeCocoa::adjustSearchFieldCancelButtonStyleForVectorBasedControls(
     if (!formControlRefreshEnabled(element))
         return false;
 
-    auto pixelsPerEm = Style::emToPx<float>(1, style, protect(element->document()));
+    auto pixelsPerEm = Style::emToPx<float>(1, style, element->document());
     style.setWidth(Style::PreferredSize::Fixed { searchFieldDecorationEmSize * pixelsPerEm });
     style.setHeight(Style::PreferredSize::Fixed { searchFieldDecorationEmSize * pixelsPerEm });
     return true;
@@ -4366,7 +4366,7 @@ bool RenderThemeCocoa::paintSearchFieldCancelButtonForVectorBasedControls(const 
     glyphPath.transform(transform);
 
     auto isEnabled = true;
-    if (RefPtr input = dynamicDowncast<HTMLInputElement>(box.element()->shadowHost()))
+    if (auto* input = dynamicDowncast<HTMLInputElement>(box.element()->shadowHost()))
         isEnabled = !input->isDisabledFormControl();
 
     const auto styleColorOptions = box.styleColorOptions(StyleColorOptionsPurpose::Rendering);
@@ -4398,10 +4398,10 @@ bool RenderThemeCocoa::adjustSearchFieldDecorationPartStyleForVectorBasedControl
     if (!formControlRefreshEnabled(element))
         return false;
 
-    auto pixelsPerEm = Style::emToPx<float>(1, style, protect(element->document()));
+    auto pixelsPerEm = Style::emToPx<float>(1, style, element->document());
 
 #if PLATFORM(MAC)
-    RefPtr input = dynamicDowncast<HTMLInputElement>(element->shadowHost());
+    GCKeepAlivePtr input = dynamicDowncast<HTMLInputElement>(element->shadowHost());
     auto hasSearchResults = input && input->maxResults() > 0;
 
     const auto isInlineFlipped = style.writingMode().isInlineFlipped();
@@ -4426,7 +4426,7 @@ bool RenderThemeCocoa::paintSearchFieldDecorationPartForVectorBasedControls(cons
     auto styleColorOptions = box.styleColorOptions(StyleColorOptionsPurpose::Rendering);
     auto isDarkMode = styleColorOptions.contains(StyleColorOptions::UseDarkAppearance);
 
-    RefPtr input = dynamicDowncast<HTMLInputElement>(box.element()->shadowHost());
+    GCKeepAlivePtr input = dynamicDowncast<HTMLInputElement>(box.element()->shadowHost());
     auto isEnabled = input && !input->isDisabledFormControl();
 
     static constexpr auto colorForDarkMode = Color::white;
@@ -4645,7 +4645,7 @@ bool RenderThemeCocoa::supportsFocusRingForVectorBasedControls(const RenderEleme
 
 static inline bool shouldAdjustTextControlInnerElementStyles(const Style::ComputedStyle& shadowHostStyle, const Element* shadowHost)
 {
-    RefPtr input = dynamicDowncast<HTMLInputElement>(shadowHost);
+    GCKeepAlivePtr input = dynamicDowncast<HTMLInputElement>(shadowHost);
     return input && input->hasDataList() && !shadowHostStyle.nativeAppearanceDisabled();
 }
 
@@ -4811,7 +4811,7 @@ float RenderThemeCocoa::adjustedMaximumLogicalWidthForControl([[maybe_unused]] c
         return isInlineFlipped ? style.hasExplicitlySetPaddingTop() : style.hasExplicitlySetPaddingBottom();
     };
 
-    if (RefPtr input = dynamicDowncast<HTMLInputElement>(element); input && input->isNumberField() && !inlineEndPaddingExplicitlySet()) {
+    if (GCKeepAlivePtr input = dynamicDowncast<HTMLInputElement>(element); input && input->isNumberField() && !inlineEndPaddingExplicitlySet()) {
         const auto paddingBox = paddingBoxForNumberField(style);
         const auto paddingEdgeInlineStart = paddingBox.start(writingMode);
         const auto paddingEdgeInlineEnd = paddingBox.end(writingMode);
@@ -5417,10 +5417,10 @@ void RenderThemeCocoa::adjustTextControlInnerTextStyle(Style::ComputedStyle& sty
 
 bool RenderThemeCocoa::isSubmitStyleButton(const Node* node) const
 {
-    if (RefPtr input = dynamicDowncast<HTMLInputElement>(node))
+    if (auto* input = dynamicDowncast<HTMLInputElement>(node))
         return input->isSubmitButton();
 
-    if (RefPtr button = dynamicDowncast<HTMLButtonElement>(node))
+    if (auto* button = dynamicDowncast<HTMLButtonElement>(node))
         return button->isExplicitlySetSubmitButton();
 
     return false;

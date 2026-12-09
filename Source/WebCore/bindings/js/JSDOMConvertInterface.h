@@ -68,13 +68,23 @@ template<typename T> struct Converter<IDLInterface<T>> : DefaultConverter<IDLInt
         auto& vm = JSC::getVM(&lexicalGlobalObject);
         auto scope = DECLARE_THROW_SCOPE(vm);
 
-        RefPtr object = JSToWrappedOverloader<T>::toWrapped(lexicalGlobalObject, value);
-        if (!object) [[unlikely]] {
-            exceptionThrower(lexicalGlobalObject, scope);
-            return Result::exception();
-        }
+        if constexpr (IDLTypesDetail::isGCAllocatedIfComplete<T>()) {
+            // Not ref'd (see IDLInterface): value keeps the object's cell alive.
+            SUPPRESS_UNCOUNTED_LOCAL auto* object = JSToWrappedOverloader<T>::toWrapped(lexicalGlobalObject, value);
+            if (!object) [[unlikely]] {
+                exceptionThrower(lexicalGlobalObject, scope);
+                return Result::exception();
+            }
+            return Result { *object };
+        } else {
+            RefPtr object = JSToWrappedOverloader<T>::toWrapped(lexicalGlobalObject, value);
+            if (!object) [[unlikely]] {
+                exceptionThrower(lexicalGlobalObject, scope);
+                return Result::exception();
+            }
 
-        return Result { object.releaseNonNull() };
+            return Result { object.releaseNonNull() };
+        }
     }
 };
 
@@ -85,19 +95,22 @@ template<typename T> struct JSConverter<IDLInterface<T>> {
     template<std::derived_from<T> U>
     static JSC::JSValue convert(JSC::JSGlobalObject& lexicalGlobalObject, JSDOMGlobalObject& globalObject, U& value)
     {
-        return toJS(&lexicalGlobalObject, &globalObject, Ref<T>(value));
+        if constexpr (IDLTypesDetail::isGCAllocatedIfComplete<T>())
+            return toJS(&lexicalGlobalObject, &globalObject, static_cast<T&>(value)); // No pin: the caller holds value.
+        else
+            return toJS(&lexicalGlobalObject, &globalObject, Ref<T>(value));
     }
 
     template<std::derived_from<T> U>
     static JSC::JSValue convert(JSC::JSGlobalObject& lexicalGlobalObject, JSDOMGlobalObject& globalObject, const U& value)
     {
-        return toJS(&lexicalGlobalObject, &globalObject, Ref<T>(const_cast<U&>(value)));
+        return convert(lexicalGlobalObject, globalObject, const_cast<U&>(value));
     }
 
     template<std::derived_from<T> U>
     static JSC::JSValue convert(JSC::JSGlobalObject& lexicalGlobalObject, JSDOMGlobalObject& globalObject, std::reference_wrapper<U> value)
     {
-        return toJS(&lexicalGlobalObject, &globalObject, Ref<T>(value.get()));
+        return convert(lexicalGlobalObject, globalObject, value.get());
     }
 
     template<std::derived_from<T> U>
@@ -121,19 +134,22 @@ template<typename T> struct JSConverter<IDLInterface<T>> {
     template<std::derived_from<T> U>
     static JSC::JSValue convertNewlyCreated(JSC::JSGlobalObject& lexicalGlobalObject, JSDOMGlobalObject& globalObject, U& value)
     {
-        return toJSNewlyCreated(&lexicalGlobalObject, &globalObject, Ref<T>(value));
+        if constexpr (IDLTypesDetail::isGCAllocatedIfComplete<T>())
+            return toJSNewlyCreated(&lexicalGlobalObject, &globalObject, static_cast<T&>(value)); // No pin: the caller holds value.
+        else
+            return toJSNewlyCreated(&lexicalGlobalObject, &globalObject, Ref<T>(value));
     }
 
     template<std::derived_from<T> U>
     static JSC::JSValue convertNewlyCreated(JSC::JSGlobalObject& lexicalGlobalObject, JSDOMGlobalObject& globalObject, const U& value)
     {
-        return toJSNewlyCreated(&lexicalGlobalObject, &globalObject, Ref<T>(const_cast<U&>(value)));
+        return convertNewlyCreated(lexicalGlobalObject, globalObject, const_cast<U&>(value));
     }
 
     template<std::derived_from<T> U>
     static JSC::JSValue convertNewlyCreated(JSC::JSGlobalObject& lexicalGlobalObject, JSDOMGlobalObject& globalObject, std::reference_wrapper<U> value)
     {
-        return toJSNewlyCreated(&lexicalGlobalObject, &globalObject, Ref<T>(value.get()));
+        return convertNewlyCreated(lexicalGlobalObject, globalObject, value.get());
     }
 
     template<std::derived_from<T> U>

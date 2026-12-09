@@ -22,6 +22,7 @@
 #include "config.h"
 #include "SVGSymbolElement.h"
 
+#include "JSSVGSymbolElement.h"
 #include "LegacyRenderSVGHiddenContainer.h"
 #include "NodeDocument.h"
 #include "RenderSVGHiddenContainer.h"
@@ -33,7 +34,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGSymbolElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(SVGSymbolElement);
 
 inline SVGSymbolElement::SVGSymbolElement(const QualifiedName& tagName, Document& document)
     : SVGGraphicsElement(tagName, document, PropertyRegistry::singleton())
@@ -42,9 +43,9 @@ inline SVGSymbolElement::SVGSymbolElement(const QualifiedName& tagName, Document
     ASSERT(hasTagName(SVGNames::symbolTag));
 }
 
-Ref<SVGSymbolElement> SVGSymbolElement::create(const QualifiedName& tagName, Document& document)
+SVGSymbolElement& SVGSymbolElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new SVGSymbolElement(tagName, document));
+    return *new SVGSymbolElement(tagName, document);
 }
 
 void SVGSymbolElement::attributeChanged(const QualifiedName& name, const AtomString& oldValue, const AtomString& newValue, AttributeModificationReason attributeModificationReason)

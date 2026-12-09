@@ -90,7 +90,7 @@ static bool hasSameOriginAsAllAncestors(const Document& document)
         return true;
 
     Ref securityOrigin = document.securityOrigin();
-    for (RefPtr parentDocument = document.parentDocument(); parentDocument; parentDocument = parentDocument->parentDocument()) {
+    for (auto* parentDocument = document.parentDocument(); parentDocument; parentDocument = parentDocument->parentDocument()) {
         if (!securityOrigin->equal(protect(parentDocument->securityOrigin())))
             break;
         if (parentDocument->isTopDocument())
@@ -101,7 +101,7 @@ static bool hasSameOriginAsAllAncestors(const Document& document)
 
 std::optional<bool> DocumentStorageAccess::hasStorageAccessQuickCheck()
 {
-    Ref document = m_document.get();
+    GCKeepAliveRef document = m_document.get();
     if (!document->isSecureContext())
         return false;
 
@@ -123,7 +123,7 @@ std::optional<bool> DocumentStorageAccess::hasStorageAccessQuickCheck()
 
 void DocumentStorageAccess::hasStorageAccess(Ref<DeferredPromise>&& promise)
 {
-    Ref document = m_document.get();
+    GCKeepAliveRef document = m_document.get();
     if (!document->isFullyActive()) {
         promise->reject(ExceptionCode::InvalidStateError);
         return;
@@ -181,7 +181,7 @@ void DocumentStorageAccess::requestStorageAccess(Document& document, Ref<Deferre
 
 std::optional<StorageAccessQuickResult> DocumentStorageAccess::requestStorageAccessQuickCheck()
 {
-    Ref document = m_document.get();
+    GCKeepAliveRef document = m_document.get();
     if (!document->isSecureContext())
         return StorageAccessQuickResult::Reject;
 
@@ -318,7 +318,7 @@ void DocumentStorageAccess::requestStorageAccessForDocumentQuirk(CompletionHandl
         *quickCheckResult == StorageAccessQuickResult::Grant ? completionHandler(StorageAccessWasGranted::Yes) : completionHandler(StorageAccessWasGranted::No);
         return;
     }
-    requestStorageAccessQuirk(RegistrableDomain::uncheckedCreateFromHost(protect(protect(m_document)->securityOrigin())->host()), WTF::move(completionHandler));
+    requestStorageAccessQuirk(RegistrableDomain::uncheckedCreateFromHost(protect(keepAlive(m_document.get())->securityOrigin())->host()), WTF::move(completionHandler));
 }
 
 void DocumentStorageAccess::requestStorageAccessForNonDocumentQuirk(Document& hostingDocument, RegistrableDomain&& requestingDomain, CompletionHandler<void(StorageAccessWasGranted)>&& completionHandler)
@@ -354,7 +354,7 @@ void DocumentStorageAccess::requestStorageAccessQuirk(RegistrableDomain&& reques
         if (!protectedThis)
             return;
 
-        Ref document = protectedThis->m_document;
+        Ref document = protectedThis->m_document.get();
 
         // Consume the user gesture only if the user explicitly denied access.
         bool shouldPreserveUserGesture = result.wasGranted == StorageAccessWasGranted::Yes || result.promptWasShown == StorageAccessPromptWasShown::No;
@@ -388,7 +388,7 @@ void DocumentStorageAccess::requestStorageAccessQuirk(RegistrableDomain&& reques
 
 void DocumentStorageAccess::enableTemporaryTimeUserGesture()
 {
-    m_temporaryUserGesture = makeUnique<UserGestureIndicator>(IsProcessingUserGesture::Yes, protect(m_document).ptr(), UserGestureType::ActivationTriggering, UserGestureIndicator::ProcessInteractionStyle::Never);
+    m_temporaryUserGesture = makeUnique<UserGestureIndicator>(IsProcessingUserGesture::Yes, protect(m_document.get()).ptr(), UserGestureType::ActivationTriggering, UserGestureIndicator::ProcessInteractionStyle::Never);
 }
 
 void DocumentStorageAccess::consumeTemporaryTimeUserGesture()

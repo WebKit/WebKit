@@ -30,7 +30,7 @@
 namespace WebCore {
 
 class UIEventWithKeyState : public UIEvent {
-    WTF_MAKE_TZONE_ALLOCATED(UIEventWithKeyState);
+    WEBCORE_MAKE_GC_ALLOCATED(UIEventWithKeyState);
 public:
     using Modifier = PlatformEvent::Modifier;
 

@@ -55,6 +55,7 @@
 #include "ImageRequestState.h"
 #include "ImageSizingContext.h"
 #include "ImageTypes.h"
+#include "JSHTMLImageElement.h"
 #include "JSRequestPriority.h"
 #include "LazyLoadElementObserver.h"
 #include "LazyLoading.h"
@@ -100,7 +101,9 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLImageElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLImageElement);
+
+static_assert(gcWeakPtrBasesAreValid<HTMLImageElement>());
 
 using namespace HTMLNames;
 
@@ -113,28 +116,40 @@ HTMLImageElement::HTMLImageElement(const QualifiedName& tagName, Document& docum
     ASSERT(hasTagName(imgTag));
 }
 
-Ref<HTMLImageElement> HTMLImageElement::create(Document& document)
+HTMLImageElement& HTMLImageElement::create(Document& document)
 {
-    Ref image = adoptRef(*new HTMLImageElement(imgTag, document));
+    GCKeepAliveRef image = *new HTMLImageElement(imgTag, document);
     image->suspendIfNeeded();
     return image;
 }
 
-Ref<HTMLImageElement> HTMLImageElement::create(const QualifiedName& tagName, Document& document)
+HTMLImageElement& HTMLImageElement::create(const QualifiedName& tagName, Document& document)
 {
-    Ref image = adoptRef(*new HTMLImageElement(tagName, document));
+    GCKeepAliveRef image = *new HTMLImageElement(tagName, document);
     image->suspendIfNeeded();
     return image;
 }
 
 HTMLImageElement::~HTMLImageElement()
 {
-    disconnectFromIntersectionObservers();
-    Ref document = this->document();
-    document->removeDynamicMediaQueryDependentImage(*this);
-    setForm(nullptr);
-    if (RefPtr page = document->page())
-        page->removeIndividuallyPlayingAnimationElement(*this);
+    // At sweep (phase3-spec §7.2). As in ~Element, observers that used this image as their root are told after
+    // the sweep. The document's media-query-dependent images, the page's individually playing animations and
+    // the form's image list are weak, and a dead image's form is dead too (see ~HTMLFormControlElement).
+    if (m_intersectionObserverData && !m_intersectionObserverData->observers.isEmpty()) {
+        deferUntilAfterSweep([observers = WTF::move(m_intersectionObserverData->observers)] {
+            for (auto& weakObserver : observers) {
+                if (RefPtr observer = weakObserver.get())
+                    observer->rootDestroyed();
+            }
+        });
+    }
+}
+
+void HTMLImageElement::gcClearWeakPointersOfOwnedObjects() const
+{
+    // GC end, world stopped (GCObject.h). The loader is destroyed with this element, at sweep.
+    if (auto* imageLoader = m_imageLoader.get())
+        imageLoader->gcClearWeakPointersBecauseElementDied();
 }
 
 void HTMLImageElement::resetFormOwner()
@@ -144,7 +159,7 @@ void HTMLImageElement::resetFormOwner()
 
 void HTMLImageElement::setFormInternal(RefPtr<HTMLFormElement>&& newForm)
 {
-    if (RefPtr form = FormAssociatedElement::form())
+    if (auto* form = FormAssociatedElement::form())
         form->unregisterImgElement(*this);
     FormAssociatedElement::setFormInternal(newForm.copyRef());
     if (newForm)
@@ -153,14 +168,14 @@ void HTMLImageElement::setFormInternal(RefPtr<HTMLFormElement>&& newForm)
 
 void HTMLImageElement::formOwnerRemovedFromTree(const Node& formRoot)
 {
-    Ref rootNode = traverseToRootNode(); // Do not rely on rootNode() because our IsInTreeScope can be outdated.
+    GCKeepAliveRef rootNode = traverseToRootNode(); // Do not rely on rootNode() because our IsInTreeScope can be outdated.
     if (rootNode.ptr() != &formRoot)
         setForm(nullptr);
 }
 
-Ref<HTMLImageElement> HTMLImageElement::createForLegacyFactoryFunction(Document& document, std::optional<unsigned> width, std::optional<unsigned> height)
+HTMLImageElement& HTMLImageElement::createForLegacyFactoryFunction(Document& document, std::optional<unsigned> width, std::optional<unsigned> height)
 {
-    auto image = adoptRef(*new HTMLImageElement(imgTag, document));
+    GCKeepAliveRef image = *new HTMLImageElement(imgTag, document);
     if (width)
         image->setUnsignedIntegralAttribute(widthAttr, width.value());
     if (height)
@@ -221,7 +236,7 @@ void HTMLImageElement::collectPresentationalHintsForAttribute(const QualifiedNam
 
 void HTMLImageElement::collectExtraStyleForPresentationalHints(MutableStyleProperties& style)
 {
-    RefPtr sourceElement = this->sourceElement();
+    GCKeepAlivePtr sourceElement = this->sourceElement();
     if (!sourceElement)
         return;
     auto& widthAttrFromSource = sourceElement->attributeWithoutSynchronization(widthAttr);
@@ -268,7 +283,7 @@ void HTMLImageElement::setBestFitURLAndDPRFromImageCandidate(const ImageCandidat
 
     auto sourceURL = imageSourceURL();
     // Only complete the URL if it's non-empty to avoid resolving "" to the document base URL.
-    m_currentURL = sourceURL.isEmpty() ? URL() : protect(document())->encodingParseURL(sourceURL);
+    m_currentURL = sourceURL.isEmpty() ? URL() : keepAlive(document())->encodingParseURL(sourceURL);
 
     m_currentSrc = { };
     if (candidate.density >= 0)
@@ -294,13 +309,13 @@ bool HTMLImageElement::isSupportedImageSourceType(const String& typeAttribute)
 
 ImageCandidate HTMLImageElement::bestFitSourceFromPictureElement()
 {
-    RefPtr picture = pictureElement();
+    GCKeepAlivePtr picture = pictureElement();
     if (!picture)
         return { };
 
     ImageCandidate candidate;
 
-    for (RefPtr<Node> child = picture->firstChild(); child && child != this; child = child->nextSibling()) {
+    for (GCKeepAlivePtr<Node> child = picture->firstChild(); child && child != this; child = child->nextSibling()) {
         auto* source = dynamicDowncast<HTMLSourceElement>(*child);
         if (!source)
             continue;
@@ -315,7 +330,7 @@ ImageCandidate HTMLImageElement::bestFitSourceFromPictureElement()
                 continue;
         }
 
-        Ref document = this->document();
+        GCKeepAliveRef document = this->document();
         MQ::MediaQueryEvaluator evaluator { document->printing() ? printAtom() : screenAtom(), document };
         auto& queries = source->parsedMediaAttribute(document.get());
         LOG(MediaQueries, "HTMLImageElement %p bestFitSourceFromPictureElement evaluating media queries", this);
@@ -361,7 +376,7 @@ void HTMLImageElement::setIsUserAgentShadowRootResource()
 
 void HTMLImageElement::evaluateDynamicMediaQueryDependencies()
 {
-    Ref document = this->document();
+    GCKeepAliveRef document = this->document();
     MQ::MediaQueryEvaluator evaluator { document->printing() ? printAtom() : screenAtom(), document };
 
     auto hasChanges = [&] {
@@ -381,7 +396,7 @@ void HTMLImageElement::evaluateDynamicMediaQueryDependencies()
 void HTMLImageElement::selectImageSource(RelevantMutation relevantMutation)
 {
     m_dynamicMediaQueryResults = { };
-    Ref document = this->document();
+    GCKeepAliveRef document = this->document();
     document->removeDynamicMediaQueryDependentImage(*this);
 
     // If sizes=auto is active with loading=lazy but the layout width is not
@@ -437,7 +452,7 @@ void HTMLImageElement::scheduleAutoSizesResolution()
 {
     ASSERT(hasAutoSizes());
     // Defer source selection to avoid mutating the render tree during layout.
-    protect(protect(document())->eventLoop())->queueTask(TaskSource::DOMManipulation, [weakThis = WeakPtr { *this }] {
+    protect(keepAlive(document())->eventLoop())->queueTask(TaskSource::DOMManipulation, [weakThis = WeakPtr { *this }] {
         RefPtr protectedThis = weakThis.get();
         if (!protectedThis)
             return;
@@ -453,7 +468,7 @@ void HTMLImageElement::attributeChanged(const QualifiedName& name, const AtomStr
     case AttributeNames::altAttr:
         invalidateRendererState();
         if (isInSelectOrDataListSubtree()) {
-            if (RefPtr parent = parentElement())
+            if (auto* parent = parentElement())
                 parent->notifyDescendantsChanged();
         }
         break;
@@ -496,7 +511,7 @@ void HTMLImageElement::attributeChanged(const QualifiedName& name, const AtomStr
         break;
     case AttributeNames::nameAttr: {
         bool willHaveName = !newValue.isEmpty();
-        if (RefPtr document = dynamicDowncast<HTMLDocument>(this->document()); document && m_hadNameBeforeAttributeChanged != willHaveName && isConnected() && !isInShadowTree()) {
+        if (auto* document = dynamicDowncast<HTMLDocument>(this->document()); document && m_hadNameBeforeAttributeChanged != willHaveName && isConnected() && !isInShadowTree()) {
             const AtomString& id = getIdAttribute();
             if (!id.isEmpty() && id != getNameAttribute()) {
                 if (willHaveName)
@@ -543,7 +558,7 @@ void HTMLImageElement::lazyLoadIntersectionCallbackInvoked(bool isIntersecting)
     if (!isIntersecting)
         return;
     loadDeferredImage();
-    LazyLoadElementObserver::unobserve(*this, protect(document()));
+    LazyLoadElementObserver::unobserve(*this, document());
 }
 
 const AtomString& HTMLImageElement::altText() const
@@ -675,7 +690,7 @@ void HTMLImageElement::movingSteps(MovingType movingType, ContainerNode& oldPare
     if (!movingType.isSubtreeRoot)
         return;
 
-    if (RefPtr parentPicture = dynamicDowncast<HTMLPictureElement>(parentElement())) {
+    if (GCKeepAlivePtr parentPicture = dynamicDowncast<HTMLPictureElement>(parentElement())) {
         setPictureElement(parentPicture.get());
         selectImageSource(RelevantMutation::Yes);
     } else if (RefPtr oldParentPicture = dynamicDowncast<HTMLPictureElement>(oldParent)) {
@@ -709,7 +724,7 @@ LayoutSize HTMLImageElement::densityCorrectedNaturalSize() const
 unsigned HTMLImageElement::width()
 {
     if (inRenderedDocument())
-        protect(document())->updateLayoutIgnorePendingStylesheets({ LayoutOptions::TreatContentVisibilityHiddenAsVisible, LayoutOptions::TreatContentVisibilityAutoAsVisible }, this);
+        document().updateLayoutIgnorePendingStylesheets({ LayoutOptions::TreatContentVisibilityHiddenAsVisible, LayoutOptions::TreatContentVisibilityAutoAsVisible }, this);
 
     if (!renderer()) {
         // check the attribute first for an explicit pixel value
@@ -730,7 +745,7 @@ unsigned HTMLImageElement::width()
 unsigned HTMLImageElement::height()
 {
     if (inRenderedDocument())
-        protect(document())->updateLayoutIgnorePendingStylesheets({ LayoutOptions::TreatContentVisibilityHiddenAsVisible, LayoutOptions::TreatContentVisibilityAutoAsVisible }, this);
+        document().updateLayoutIgnorePendingStylesheets({ LayoutOptions::TreatContentVisibilityHiddenAsVisible, LayoutOptions::TreatContentVisibilityAutoAsVisible }, this);
 
     if (!renderer()) {
         // check the attribute first for an explicit pixel value
@@ -785,7 +800,7 @@ String HTMLImageElement::completeURLsInAttributeValue(const URL& base, const Att
             bool needsToResolveURLs = false;
             for (const auto& candidate : imageCandidates) {
                 auto urlString = candidate.string.toString();
-                Ref document = this->document();
+                GCKeepAliveRef document = this->document();
                 auto completeURL = base.isNull() ? document->encodingParseURL(urlString) : URL(base, urlString);
                 if (document->shouldMaskURLForBindings(completeURL)) {
                     needsToResolveURLs = true;
@@ -837,7 +852,7 @@ RefPtr<HTMLMapElement> HTMLImageElement::associatedMapElement() const
 
 int HTMLImageElement::x() const
 {
-    protect(document())->updateLayoutIgnorePendingStylesheets({ LayoutOptions::TreatContentVisibilityHiddenAsVisible, LayoutOptions::TreatContentVisibilityAutoAsVisible }, this);
+    document().updateLayoutIgnorePendingStylesheets({ LayoutOptions::TreatContentVisibilityHiddenAsVisible, LayoutOptions::TreatContentVisibilityAutoAsVisible }, this);
     CheckedPtr renderer = this->renderer();
     if (!renderer)
         return 0;
@@ -848,7 +863,7 @@ int HTMLImageElement::x() const
 
 int HTMLImageElement::y() const
 {
-    protect(document())->updateLayoutIgnorePendingStylesheets({ LayoutOptions::TreatContentVisibilityHiddenAsVisible, LayoutOptions::TreatContentVisibilityAutoAsVisible }, this);
+    document().updateLayoutIgnorePendingStylesheets({ LayoutOptions::TreatContentVisibilityHiddenAsVisible, LayoutOptions::TreatContentVisibilityAutoAsVisible }, this);
     CheckedPtr renderer = this->renderer();
     if (!renderer)
         return 0;
@@ -894,7 +909,7 @@ void HTMLImageElement::addSubresourceAttributeURLs(OrderedHashSet<URL>& urls) co
 {
     HTMLElement::addSubresourceAttributeURLs(urls);
 
-    Ref document = this->document();
+    GCKeepAliveRef document = this->document();
     addSubresourceURL(urls, document->encodingParseURL(imageSourceURL()));
     // FIXME: What about when the usemap attribute begins with "#"?
     addSubresourceURL(urls, document->encodingParseURL(attributeWithoutSynchronization(usemapAttr)));
@@ -920,7 +935,7 @@ void HTMLImageElement::didMoveToNewDocument(Document& oldDocument, Document& new
     m_imageLoader->elementDidMoveToNewDocument(oldDocument);
     selectImageSource(RelevantMutation::No);
     HTMLElement::didMoveToNewDocument(oldDocument, newDocument);
-    if (RefPtr element = pictureElement())
+    if (auto* element = pictureElement())
         element->sourcesChanged();
 }
 
@@ -1211,9 +1226,9 @@ void HTMLImageElement::invalidateAttributeMapping()
     invalidatePresentationalHintStyle();
 }
 
-Ref<Element> HTMLImageElement::cloneElementWithoutAttributesAndChildren(Document& document, CustomElementRegistry*) const
+Element& HTMLImageElement::cloneElementWithoutAttributesAndChildren(Document& document, CustomElementRegistry*) const
 {
-    auto clone = create(document);
+    GCKeepAliveRef clone = create(document);
 #if ENABLE(ATTACHMENT_ELEMENT)
     cloneAttachmentAssociatedElementWithoutAttributesAndChildren(clone, document);
 #endif

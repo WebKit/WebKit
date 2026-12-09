@@ -26,12 +26,11 @@
 #include "config.h"
 #include "JSDeprecatedCSSOMValue.h"
 
-#include "JSCSSStyleDeclarationCustom.h"
+#include "CSSStyleDeclaration.h"
 #include "JSDOMWrapperCache.h"
 #include "JSDeprecatedCSSOMPrimitiveValue.h"
 #include "JSDeprecatedCSSOMValueList.h"
 #include "JSNode.h"
-#include "WebCoreOpaqueRootInlines.h"
 #include <JavaScriptCore/HeapCellInlines.h>
 #include <JavaScriptCore/JSGlobalObjectInlines.h>
 #include <JavaScriptCore/StructureInlines.h>
@@ -45,13 +44,28 @@ bool JSDeprecatedCSSOMValueOwner::isReachableFromOpaqueRoots(JSC::Handle<JSC::Un
     if (!jsCSSValue->hasCustomProperties())
         return false;
 
-    if (reason) [[unlikely]]
-        *reason = "CSSStyleDeclaration is opaque root"_s;
+    // Expandos survive while the declaration that created the value is alive (it is a GC object; this wrapper traces it).
+    // Cannot ref on the GC thread.
+    SUPPRESS_UNCOUNTED_LOCAL auto* owner = jsCSSValue->wrapped().ownerForGCThread();
+    if (!owner || !visitor.isMarked(gcCell(*owner)))
+        return false;
 
-    return containsWebCoreOpaqueRoot(visitor, jsCSSValue->wrapped().owner());
+    if (reason) [[unlikely]]
+        *reason = "CSSStyleDeclaration is alive"_s;
+    return true;
 }
 
-JSValue toJSNewlyCreated(JSGlobalObject*, JSDOMGlobalObject* globalObject, Ref<DeprecatedCSSOMValue>&& value)
+template<typename Visitor>
+void JSDeprecatedCSSOMValue::visitAdditionalChildrenInGCThread(Visitor& visitor)
+{
+    // The value keeps its declaration alive, as its Ref did (DeprecatedCSSOMValue::owner()). Cannot ref on the GC thread.
+    if (SUPPRESS_UNCOUNTED_LOCAL auto* owner = wrapped().ownerForGCThread())
+        visitor.appendUnbarriered(gcCell(*owner));
+}
+
+DEFINE_VISIT_ADDITIONAL_CHILDREN_IN_GC_THREAD(JSDeprecatedCSSOMValue);
+
+static JSValue createDeprecatedCSSOMValueWrapper(JSDOMGlobalObject* globalObject, Ref<DeprecatedCSSOMValue>&& value)
 {
     if (value->isValueList())
         return createWrapper<DeprecatedCSSOMValueList>(globalObject, WTF::move(value));
@@ -59,6 +73,14 @@ JSValue toJSNewlyCreated(JSGlobalObject*, JSDOMGlobalObject* globalObject, Ref<D
     if (RefPtr primitiveValue = dynamicDowncast<DeprecatedCSSOMPrimitiveValue>(value); primitiveValue && !primitiveValue->isCSSWideKeyword())
         return createWrapper<DeprecatedCSSOMPrimitiveValue>(globalObject, WTF::move(value));
     return createWrapper<DeprecatedCSSOMValue>(globalObject, WTF::move(value));
+}
+
+JSValue toJSNewlyCreated(JSGlobalObject*, JSDOMGlobalObject* globalObject, Ref<DeprecatedCSSOMValue>&& value)
+{
+    JSValue wrapper = createDeprecatedCSSOMValueWrapper(globalObject, WTF::move(value));
+    // The new wrapper has an edge to its owner declaration that no JS store made (visitAdditionalChildrenInGCThread).
+    globalObject->vm().writeBarrier(wrapper.asCell());
+    return wrapper;
 }
 
 JSValue toJS(JSGlobalObject* lexicalGlobalObject, JSDOMGlobalObject* globalObject, DeprecatedCSSOMValue& value)

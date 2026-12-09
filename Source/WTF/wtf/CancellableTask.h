@@ -27,6 +27,7 @@
 
 #include <wtf/Function.h>
 #include <wtf/RefCountedAndCanMakeWeakPtr.h>
+#include <wtf/TZoneMallocInlines.h>
 #include <wtf/UniqueRef.h>
 #include <wtf/WeakPtr.h>
 
@@ -61,6 +62,7 @@ private:
 };
 
 class TaskCancellationGroup {
+    WTF_MAKE_TZONE_ALLOCATED_INLINE(TaskCancellationGroup); // A member made on first use (HTMLInputElement).
 public:
     TaskCancellationGroup()
         : m_impl(TaskCancellationGroupImpl::create())

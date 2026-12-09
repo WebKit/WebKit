@@ -187,7 +187,7 @@ void HTMLElementStack::popAll()
     m_bodyElement = nullptr;
     m_stackDepth = 0;
     while (m_top) {
-        RefPtr element = dynamicDowncast<Element>(topNode());
+        auto* element = dynamicDowncast<Element>(topNode());
         m_top = m_top->releaseNext();
         if (element)
             element->finishParsingChildren();
@@ -270,7 +270,7 @@ bool HTMLElementStack::isHTMLIntegrationPoint(HTMLStackItem& item)
 {
     if (item.elementName() == MathML::annotation_xml) {
         // Read encoding off the element directly: m_attributes is unset for fragment-context items.
-        RefPtr element = item.elementOrNull();
+        GCKeepAlivePtr element = item.elementOrNull();
         if (!element)
             return false;
         auto& encoding = element->attributeWithoutSynchronization(MathMLNames::encodingAttr);
@@ -531,7 +531,7 @@ void HTMLElementStack::popCommon()
     ASSERT(topStackItem().elementName() != HTML::head || !m_headElement);
     ASSERT(topStackItem().elementName() != HTML::body || !m_bodyElement);
 
-    Ref oldTop = top();
+    auto& oldTop = top();
     m_top = m_top->releaseNext();
 
     if (is<HTMLTemplateElement>(oldTop)) [[unlikely]] {
@@ -539,7 +539,7 @@ void HTMLElementStack::popCommon()
         --m_templateElementCount;
     }
 
-    oldTop->finishParsingChildren();
+    oldTop.finishParsingChildren();
 
     --m_stackDepth;
 }

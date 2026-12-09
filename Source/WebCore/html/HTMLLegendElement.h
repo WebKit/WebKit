@@ -29,10 +29,9 @@
 namespace WebCore {
 
 class HTMLLegendElement final : public HTMLElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLLegendElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLLegendElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLLegendElement);
 public:
-    static Ref<HTMLLegendElement> create(const QualifiedName&, Document&);
+    static HTMLLegendElement& create(const QualifiedName&, Document&);
 
     NODELETE WEBCORE_EXPORT HTMLFormElement* form() const;
     RefPtr<HTMLFormElement> formForBindings() const;

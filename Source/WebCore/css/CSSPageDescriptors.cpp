@@ -27,11 +27,11 @@
 
 #include "CSSPageRule.h"
 #include "ExceptionOr.h"
-#include <wtf/TZoneMallocInlines.h>
+#include "JSCSSPageDescriptors.h"
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(CSSPageDescriptors);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(CSSPageDescriptors);
 
 CSSPageDescriptors::CSSPageDescriptors(MutableStyleProperties& propertySet, CSSPageRule& parentRule)
     : PropertySetCSSDescriptors(propertySet, parentRule)

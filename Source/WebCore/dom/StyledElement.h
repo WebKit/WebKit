@@ -34,6 +34,8 @@ class Attribute;
 class CSSStyleProperties;
 class CSSValue;
 class ImmutableStyleProperties;
+class InlineCSSStyleProperties;
+class JSValueInWrappedObject;
 class MutableStyleProperties;
 class StyleProperties;
 class StylePropertyMap;
@@ -43,8 +45,7 @@ enum class CSSValueID : uint16_t;
 enum class CSSUnitType : uint8_t;
 
 class StyledElement : public Element {
-    WTF_MAKE_TZONE_ALLOCATED(StyledElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(StyledElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(StyledElement);
 public:
     virtual ~StyledElement();
 
@@ -67,6 +68,12 @@ public:
     
     WEBCORE_EXPORT CSSStyleProperties& cssomStyle();
     StylePropertyMap& ensureAttributeStyleMap();
+
+    // [CachedAttribute=OutOfCell] attributeStyleMap (phase3-spec §3.5, G4): the cache slot is in element rare
+    // data, so elements that never use Typed OM do not pay for it.
+    JSValueInWrappedObject& cachedAttributeStyleMap();
+    // GC thread. Zero-valid: returns if there is no rare data, never creates it.
+    template<typename Visitor> void visitCachedAttributeStyleMapInGCThread(Visitor&) const;
 
     // https://html.spec.whatwg.org/#presentational-hints
     const StyleProperties* presentationalHintStyle() const;
@@ -112,6 +119,7 @@ private:
 
     void inlineStyleChanged();
     CSSStyleProperties* inlineStyleCSSOMWrapper();
+    InlineCSSStyleProperties* inlineStyleCSSOMWrapperIfExists() const;
     void setInlineStyleFromString(const AtomString&);
     Ref<MutableStyleProperties> ensureMutableInlineStyle();
 

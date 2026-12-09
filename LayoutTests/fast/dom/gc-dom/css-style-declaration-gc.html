@@ -1,0 +1,259 @@
+<!DOCTYPE html><!-- webkit-test-runner [ jscOptions=--useDollarVM=true ] -->
+<html>
+<head>
+<style id="sheet">
+.a { color: red; }
+@keyframes k { from { opacity: 0; } to { opacity: 1; } }
+@font-face { font-family: f; src: local(Helvetica); }
+@page { margin: 1in; }
+</style>
+</head>
+<body>
+<script src="../../../resources/js-test.js"></script>
+<script src="resources/removed-frames.js"></script>
+<script>
+description("CSSStyleDeclaration is a GC object. element.style is traced by its element and traces it: it keeps its identity and expandos while the element lives, keeps the element alive, and el.style.x = el is collected. A rule's style or descriptors keep their identity and expandos while the rule's style sheet is reachable, and rule.style.x = rule is collected. getComputedStyle() objects are collected with their last reference. A young declaration of an old element survives Eden collections.");
+jsTestIsAsync = true;
+
+const svgNS = "http://www.w3.org/2000/svg";
+const mathMLNS = "http://www.w3.org/1998/Math/MathML";
+
+function scrubStack(depth) { const a = new Array(32).fill(depth); return depth ? scrubStack(depth - 1) + a.length : 0; }
+
+function gcTwice()
+{
+    scrubStack(50);
+    gc();
+    gc();
+}
+
+const factories = [
+    ["div", doc => doc.createElement("div")],
+    ["svg:rect", doc => doc.createElementNS(svgNS, "rect")],
+    ["math:mi", doc => doc.createElementNS(mathMLNS, "mi")],
+];
+
+// element.style identity and expandos, connected and detached elements.
+const container = document.body.appendChild(document.createElement("div"));
+const connected = [];
+const detached = [];
+const savedStyles = [];
+(function() {
+    for (let i = 0; i < factories.length; ++i) {
+        const create = factories[i][1];
+        connected[i] = container.appendChild(create(document));
+        connected[i].style.expando = "connected " + i;
+        connected[i].style.color = "green";
+        detached[i] = create(document);
+        detached[i].style.expando = "detached " + i;
+        detached[i].style.width = "7px";
+        savedStyles[i] = connected[i].style;
+    }
+})();
+gcTwice();
+let failures = [];
+for (let i = 0; i < factories.length; ++i) {
+    const name = factories[i][0];
+    if (connected[i].style !== savedStyles[i])
+        failures.push(name + ".style changed identity");
+    if (connected[i].style.expando !== "connected " + i)
+        failures.push(name + ".style of a connected element lost its expando");
+    if (connected[i].style.color !== "green")
+        failures.push(name + ".style lost its color");
+    if (detached[i].style.expando !== "detached " + i)
+        failures.push(name + ".style of a detached element lost its expando");
+    if (detached[i].style.width !== "7px")
+        failures.push(name + ".style of a detached element lost its width");
+}
+window.identityFailures = failures.join(", ");
+shouldBeEqualToString("identityFailures", "");
+
+// element.style keeps working after the style attribute changes.
+connected[0].setAttribute("style", "color: blue");
+gcTwice();
+shouldBe("connected[0].style", "savedStyles[0]");
+shouldBeEqualToString("connected[0].style.color", "blue");
+shouldBeEqualToString("connected[0].style.expando", "connected 0");
+
+// A clone gets its own declaration of its own copy of the inline style.
+window.clone = connected[0].cloneNode();
+shouldBeFalse("clone.style === connected[0].style");
+shouldBeEqualToString("clone.style.color", "blue");
+clone.style.color = "red";
+shouldBeEqualToString("connected[0].style.color", "blue");
+gcTwice();
+shouldBeEqualToString("clone.style.color", "red");
+shouldBeUndefined("clone.style.expando");
+
+// A declaration keeps its element alive, and the element dies with it. (No test output in between: it adds nodes.)
+gcTwice();
+window.baseNodeCount = internals.numberOfLiveNodes();
+window.lonelyStyles = [];
+(function() {
+    for (let i = 0; i < 20; ++i)
+        lonelyStyles.push(document.createElement("span").style);
+})();
+gcTwice();
+window.nodeCountWithStyles = internals.numberOfLiveNodes();
+lonelyStyles = null;
+gcTwice();
+window.nodeCountWithoutStyles = internals.numberOfLiveNodes();
+shouldBeTrue("nodeCountWithStyles >= baseNodeCount + 20");
+shouldBeTrue("nodeCountWithoutStyles <= baseNodeCount + 5");
+
+// Setting a property through it still updates its element.
+window.heldStyle = (function() {
+    const element = document.createElement("p");
+    element.id = "held";
+    return element.style;
+})();
+gcTwice();
+heldStyle.color = "red";
+shouldBeEqualToString("heldStyle.cssText", "color: red;");
+
+// Rule declarations: identity and expandos while the sheet is reachable.
+const sheet = document.getElementById("sheet").sheet;
+(function() {
+    sheet.cssRules[0].style.expando = "style rule";
+    sheet.cssRules[1].cssRules[0].style.expando = "keyframe rule";
+    sheet.cssRules[2].style.expando = "font-face rule";
+    sheet.cssRules[3].style.expando = "page rule";
+})();
+const constructed = new CSSStyleSheet();
+constructed.replaceSync(".b { color: blue; }");
+document.adoptedStyleSheets = [constructed];
+constructed.cssRules[0].style.expando = "constructed sheet rule";
+gcTwice();
+shouldBeEqualToString("sheet.cssRules[0].style.expando", "style rule");
+shouldBeEqualToString("sheet.cssRules[1].cssRules[0].style.expando", "keyframe rule");
+shouldBeEqualToString("sheet.cssRules[2].style.expando", "font-face rule");
+shouldBeEqualToString("sheet.cssRules[3].style.expando", "page rule");
+shouldBeEqualToString("constructed.cssRules[0].style.expando", "constructed sheet rule");
+shouldBe("sheet.cssRules[0].style", "sheet.cssRules[0].style");
+
+// A rule's style that script holds keeps working after the rule is removed.
+window.removedRuleStyle = sheet.cssRules[0].style;
+sheet.deleteRule(0);
+gcTwice();
+shouldBeEqualToString("removedRuleStyle.color", "red");
+shouldBeEqualToString("removedRuleStyle.expando", "style rule");
+
+// getPropertyCSSValue(): a value keeps its declaration alive, and keeps its identity and expandos while the declaration lives.
+window.valueStyle = connected[1].style;
+valueStyle.getPropertyCSSValue("color").expando = "value";
+window.lonelyValue = getComputedStyle(connected[0]).getPropertyCSSValue("color");
+gcTwice();
+shouldBeEqualToString("valueStyle.getPropertyCSSValue('color').expando", "value");
+shouldBe("lonelyValue.getRGBColorValue().blue.getFloatValue(CSSPrimitiveValue.CSS_NUMBER)", "255");
+
+// A young declaration of an old element survives Eden collections: the element's store of it is barriered.
+window.oldElement = document.createElement("div");
+gcTwice();
+(function() {
+    oldElement.style.expando = "young";
+    oldElement.style.height = "3px";
+})();
+for (let i = 0; i < 5; ++i)
+    $vm.edenGC();
+shouldBeEqualToString("oldElement.style.expando", "young");
+shouldBeEqualToString("oldElement.style.height", "3px");
+window.oldRuleSheet = new CSSStyleSheet();
+oldRuleSheet.replaceSync(".c { color: blue; }");
+document.adoptedStyleSheets = [constructed, oldRuleSheet];
+gcTwice();
+(function() { oldRuleSheet.cssRules[0].style.expando = "young rule style"; })();
+for (let i = 0; i < 5; ++i)
+    $vm.edenGC();
+shouldBeEqualToString("oldRuleSheet.cssRules[0].style.expando", "young rule style");
+gcTwice();
+shouldBeEqualToString("oldRuleSheet.cssRules[0].style.expando", "young rule style");
+
+const cycleCount = 100;
+const slack = 10; // Conservative stack scanning may keep a few alive.
+function leakedNodes(makeCycles)
+{
+    gcTwice();
+    const before = internals.numberOfLiveNodes();
+    makeCycles();
+    gcTwice();
+    return internals.numberOfLiveNodes() - before;
+}
+
+async function runAsyncTests()
+{
+    debug("");
+    debug("Detached elements with el.style.x = el, el.x = el.style are collected:");
+    failures = [];
+    for (const [name, create] of factories) {
+        const leaked = leakedNodes(() => {
+            for (let i = 0; i < cycleCount; ++i) {
+                const element = create(document);
+                element.style.color = "green";
+                element.style.owner = element;
+                element.x = element.style;
+            }
+        });
+        if (leaked > slack)
+            failures.push(name + ": " + leaked + " nodes");
+    }
+    window.cycleFailures = failures.join(", ");
+    shouldBeEqualToString("cycleFailures", "");
+
+    debug("");
+    debug("getComputedStyle() objects are collected with their elements:");
+    window.computedLeak = leakedNodes(() => {
+        for (let i = 0; i < cycleCount; ++i) {
+            const element = document.createElement("span");
+            const computed = getComputedStyle(element);
+            computed.owner = element;
+            element.computed = computed;
+        }
+    });
+    shouldBeTrue("computedLeak <= slack");
+
+    debug("");
+    debug("Deprecated CSSOM values in cycles with their declarations are collected:");
+    window.valueLeak = leakedNodes(() => {
+        for (let i = 0; i < cycleCount; ++i) {
+            const element = document.createElement("span");
+            element.style.color = "green";
+            const value = element.style.getPropertyCSSValue("color");
+            value.owner = element;
+            element.style.value = value;
+        }
+    });
+    shouldBeTrue("valueLeak <= slack");
+
+    debug("");
+    debug("Removed frames with declaration/owner cycles (element.style, rule.style, getComputedStyle()) are collected:");
+    window.identifiers = await loadAndRemoveFrames("resources/css-style-declaration-frame.html");
+    await collectRemovedFrameDocuments(identifiers);
+    shouldBeTrue("aliveDocumentCount(identifiers) <= removedFramesAllowedToSurvive");
+
+    debug("");
+    debug("Frameless documents with declaration/owner cycles are collected:");
+    window.identifiers = [];
+    for (let k = 0; k < removedFramesCount; ++k) {
+        (function() {
+            const framelessDocument = document.implementation.createHTMLDocument("");
+            const style = framelessDocument.createElement("style");
+            style.textContent = ".a { color: red; }";
+            framelessDocument.head.appendChild(style);
+            style.sheet.cssRules[0].style.doc = framelessDocument;
+            style.sheet.cssRules[0].style.rule = style.sheet.cssRules[0];
+            const element = framelessDocument.body.appendChild(framelessDocument.createElement("div"));
+            element.style.doc = framelessDocument;
+            element.x = element.style;
+            identifiers.push(internals.documentIdentifier(framelessDocument));
+        })();
+    }
+    await collectRemovedFrameDocuments(identifiers);
+    shouldBeTrue("aliveDocumentCount(identifiers) <= removedFramesAllowedToSurvive");
+
+    finishJSTest();
+}
+
+runAsyncTests();
+</script>
+</body>
+</html>

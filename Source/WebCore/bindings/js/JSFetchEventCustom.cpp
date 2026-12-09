@@ -35,7 +35,7 @@ template<typename Visitor>
 void JSFetchEvent::visitAdditionalChildrenInGCThread(Visitor& visitor)
 {
     // This function may get called on a GC thread so we cannot ref the object.
-    SUPPRESS_UNCOUNTED_ARG addWebCoreOpaqueRoot(visitor, wrapped().request());
+    SUPPRESS_UNCOUNTED_ARG addWebCoreOpaqueRoot(visitor, wrapped().requestForGCThread());
 }
 
 DEFINE_VISIT_ADDITIONAL_CHILDREN_IN_GC_THREAD(JSFetchEvent);

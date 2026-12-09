@@ -28,16 +28,17 @@
 
 #include "HTMLDocument.h"
 #include "HTMLNames.h"
+#include "JSHTMLElement.h"
 #include "NodeDocument.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLArticleElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(HTMLArticleElement, HTMLElement);
 
-Ref<HTMLArticleElement> HTMLArticleElement::create(const QualifiedName& tagName, Document& document)
+HTMLArticleElement& HTMLArticleElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new HTMLArticleElement(tagName, document));
+    return *new HTMLArticleElement(tagName, document);
 }
 
 HTMLArticleElement::HTMLArticleElement(const QualifiedName& tagName, Document& document)
@@ -51,7 +52,7 @@ auto HTMLArticleElement::insertionSteps(InsertionType insertionType, ContainerNo
     auto result = HTMLElement::insertionSteps(insertionType, parentOfInsertedTree);
 
     if (insertionType.connectedToDocument) {
-        if (RefPtr newDocument = dynamicDowncast<HTMLDocument>(parentOfInsertedTree.document()))
+        if (auto* newDocument = dynamicDowncast<HTMLDocument>(parentOfInsertedTree.document()))
             newDocument->registerArticleElement(*this);
     }
 
@@ -61,7 +62,7 @@ auto HTMLArticleElement::insertionSteps(InsertionType insertionType, ContainerNo
 void HTMLArticleElement::removingSteps(RemovalType removalType, ContainerNode& oldParentOfRemovedTree)
 {
     if (removalType.disconnectedFromDocument)
-        protect(oldParentOfRemovedTree.document())->unregisterArticleElement(*this);
+        oldParentOfRemovedTree.document().unregisterArticleElement(*this);
 
     HTMLElement::removingSteps(removalType, oldParentOfRemovedTree);
 }

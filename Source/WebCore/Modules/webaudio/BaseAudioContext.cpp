@@ -599,7 +599,9 @@ void BaseAudioContext::derefFinishedSourceNodes()
 void BaseAudioContext::derefUnfinishedSourceNodes()
 {
     RELEASE_ASSERT(isMainThread() && isAudioThreadFinished());
-    m_referencedSourceNodes.clear();
+    auto nodes = std::exchange(m_referencedSourceNodes, { });
+    for (auto& node : nodes)
+        protect(node.get())->didLoseContextReference();
 }
 
 void BaseAudioContext::addDeferredDecrementConnectionCount(AudioNode* node)

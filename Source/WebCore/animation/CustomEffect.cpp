@@ -27,14 +27,14 @@
 #include "CustomEffect.h"
 
 #include "CustomEffectCallback.h"
+#include "JSCustomEffect.h"
 #include "ScriptExecutionContext.h"
 #include <JavaScriptCore/Exception.h>
-#include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 using namespace JSC;
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(CustomEffect);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(CustomEffect);
 
 ExceptionOr<Ref<CustomEffect>> CustomEffect::create(Document& document, Ref<CustomEffectCallback>&& callback, Variant<double, EffectTiming>&& options)
 {

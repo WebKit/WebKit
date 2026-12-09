@@ -49,7 +49,7 @@ enum class PaymentComplete;
 
 template<typename IDLType> class DOMPromiseDeferred;
 
-class PaymentResponse final : public ActiveDOMObject, public EventTarget, public RefCounted<PaymentResponse> {
+class PaymentResponse final : public ActiveDOMObject, public ScriptWrappableEventTarget, public RefCounted<PaymentResponse> {
     WTF_MAKE_TZONE_ALLOCATED(PaymentResponse);
 public:
     using DetailsFunction = Function<JSC::Strong<JSC::JSObject>(JSC::JSGlobalObject&)>;

@@ -319,7 +319,7 @@ NODELETE static JSC::JSObject* objectArgumentAt(ScriptArguments& arguments, unsi
 
 static RefPtr<CanvasRenderingContext> canvasRenderingContext(JSC::VM& vm, JSC::JSValue target)
 {
-    if (RefPtr canvas = JSHTMLCanvasElement::toWrapped(vm, target))
+    if (auto* canvas = JSHTMLCanvasElement::toWrapped(vm, target))
         return canvas->renderingContext();
 #if ENABLE(OFFSCREEN_CANVAS)
     if (RefPtr canvas = JSOffscreenCanvas::toWrapped(vm, target))
@@ -404,21 +404,21 @@ void FrameConsoleClient::screenshot(JSC::JSGlobalObject* lexicalGlobalObject, Re
                         protect(drawableImage->image)->draw(snapshot->context(), drawableImage->descriptor);
                     };
 
-                    if (RefPtr imgElement = dynamicDowncast<HTMLImageElement>(node))
+                    if (auto* imgElement = dynamicDowncast<HTMLImageElement>(node))
                         snapshotImageElement(*imgElement);
-                    else if (RefPtr pictureElement = dynamicDowncast<HTMLPictureElement>(node)) {
-                        if (RefPtr firstImage = childrenOfType<HTMLImageElement>(*pictureElement).first())
+                    else if (auto* pictureElement = dynamicDowncast<HTMLPictureElement>(node)) {
+                        if (auto* firstImage = childrenOfType<HTMLImageElement>(*pictureElement).first())
                             snapshotImageElement(*firstImage);
                     }
 #if ENABLE(VIDEO)
-                    else if (RefPtr videoElement = dynamicDowncast<HTMLVideoElement>(node)) {
+                    else if (auto* videoElement = dynamicDowncast<HTMLVideoElement>(node)) {
                         unsigned videoWidth = videoElement->videoWidth();
                         unsigned videoHeight = videoElement->videoHeight();
                         snapshot = ImageBuffer::create(FloatSize(videoWidth, videoHeight), RenderingMode::Unaccelerated, RenderingPurpose::Unspecified, /* scale */ 1, ColorSpace::SRGB(), PixelFormat::BGRA8);
                         videoElement->paintCurrentFrameInContext(snapshot->context(), FloatRect(0, 0, videoWidth, videoHeight));
                     }
 #endif
-                    else if (RefPtr canvasElement = dynamicDowncast<HTMLCanvasElement>(node)) {
+                    else if (auto* canvasElement = dynamicDowncast<HTMLCanvasElement>(node)) {
                         if (RefPtr canvasRenderingContext = canvasElement->renderingContext()) {
                             if (auto result = InspectorCanvas::getContentAsDataURL(*canvasRenderingContext))
                                 dataURL = result.value();

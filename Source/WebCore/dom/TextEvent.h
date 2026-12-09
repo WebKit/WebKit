@@ -37,7 +37,7 @@ namespace WebCore {
     enum class MailBlockquoteHandling : bool;
 
     class TextEvent final : public UIEvent {
-        WTF_MAKE_TZONE_ALLOCATED(TextEvent);
+        WEBCORE_MAKE_GC_ALLOCATED(TextEvent);
     public:
         NODELETE static Ref<TextEvent> create(RefPtr<WindowProxy>&&, const String& data, TextEventInputType = TextEventInputKeyboard);
         NODELETE static Ref<TextEvent> createForBindings();
@@ -65,7 +65,9 @@ namespace WebCore {
         bool shouldSmartReplace() const { return m_shouldSmartReplace; }
         bool shouldMatchStyle() const { return m_shouldMatchStyle; }
         MailBlockquoteHandling mailBlockquoteHandling() const { return m_mailBlockquoteHandling; }
-        DocumentFragment* pastingFragment() const LIFETIME_BOUND { return m_pastingFragment.get(); }
+        WEBCORE_EXPORT DocumentFragment* pastingFragment() const;
+
+        template<typename Visitor> void visitGCMembers(Visitor&) const;
         const Vector<DictationAlternative>& dictationAlternatives() const LIFETIME_BOUND { return m_dictationAlternatives; }
 
     private:
@@ -78,12 +80,19 @@ namespace WebCore {
         TextEventInputType m_inputType;
         String m_data;
 
-        RefPtr<DocumentFragment> m_pastingFragment;
+        GCMember<DocumentFragment> m_pastingFragment;
         bool m_shouldSmartReplace;
         bool m_shouldMatchStyle;
         MailBlockquoteHandling m_mailBlockquoteHandling;
         Vector<DictationAlternative> m_dictationAlternatives;
     };
+
+    template<typename Visitor>
+    void TextEvent::visitGCMembers(Visitor& visitor) const
+    {
+        UIEvent::visitGCMembers(visitor);
+        m_pastingFragment.visit(visitor, *this);
+    }
 
 } // namespace WebCore
 

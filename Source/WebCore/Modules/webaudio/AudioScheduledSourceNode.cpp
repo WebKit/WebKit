@@ -190,14 +190,25 @@ void AudioScheduledSourceNode::eventListenersDidChange()
 void AudioScheduledSourceNode::finish()
 {
     ASSERT(!hasFinished());
-    // Let the context dereference this AudioNode.
-    context().sourceNodeDidFinishPlayback(*this);
-    m_playbackState = FINISHED_STATE;
 
     // Heap allocations are forbidden on the audio thread for performance reasons so we need to
     // explicitly allow the following allocation(s).
     DisableMallocRestrictionsForCurrentThreadScope disableMallocRestrictions;
-    callOnMainThread([this, protectedThis = Ref { *this }, pendingActivity = makePendingActivity(*this)] {
+
+    // This runs on the audio thread, which a collection does not stop, so it must never turn hasPendingActivity()
+    // from false to true: a collection that has already found this node's wrapper unreachable would be
+    // contradicted (the GC verifier reports the wrapper as reachable but not marked). Keep the pending activity
+    // that an "ended" listener gives (virtualHasPendingActivity()) across the change to FINISHED_STATE, and add
+    // none otherwise.
+    RefPtr<PendingActivity<AudioScheduledSourceNode>> pendingActivity;
+    if (hasPendingActivity())
+        pendingActivity = makePendingActivity(*this);
+
+    // Let the context dereference this AudioNode.
+    context().sourceNodeDidFinishPlayback(*this);
+    m_playbackState = FINISHED_STATE;
+
+    callOnMainThread([this, protectedThis = Ref { *this }, pendingActivity = WTF::move(pendingActivity)] {
         if (context().isStopped())
             return;
         this->dispatchEvent(Event::create(eventNames().endedEvent, Event::CanBubble::No, Event::IsCancelable::No));

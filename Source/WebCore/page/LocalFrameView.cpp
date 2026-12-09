@@ -319,7 +319,7 @@ void LocalFrameView::resetLayoutMilestones()
 void LocalFrameView::removeFromAXObjectCache()
 {
     if (CheckedPtr cache = axObjectCache()) {
-        RefPtr owner = m_frame->ownerElement();
+        GCKeepAlivePtr owner = m_frame->ownerElement();
         if (CheckedPtr renderer = owner ? owner->renderer() : nullptr)
             cache->childrenChanged(*renderer);
         cache->remove(*this);
@@ -468,7 +468,7 @@ void LocalFrameView::setFrameRect(const IntRect& newRect)
         if (m_frame->isMainFrame() && m_frame->page())
             m_frame->page()->pageOverlayController().didChangeViewSize();
 
-        if (RefPtr document = m_frame->document())
+        if (auto* document = m_frame->document())
             document->didChangeViewSize();
     }
 
@@ -505,7 +505,7 @@ void LocalFrameView::updateCanHaveScrollbars()
 RefPtr<Element> LocalFrameView::rootElementForCustomScrollbarPartStyle() const
 {
     // FIXME: We need to update the scrollbar dynamically as documents change (or as doc elements and bodies get discovered that have custom styles).
-    RefPtr document = m_frame->document();
+    GCKeepAlivePtr document = m_frame->document();
     if (!document)
         return nullptr;
 
@@ -612,7 +612,7 @@ void LocalFrameView::adjustViewSize()
 
     const IntRect rect = renderView->documentRect();
     const IntSize& size = rect.size();
-    ScrollView::setScrollOrigin(IntPoint(-rect.x(), -rect.y()), !protect(m_frame->document())->printing(), size == contentsSize());
+    ScrollView::setScrollOrigin(IntPoint(-rect.x(), -rect.y()), !keepAlive(m_frame->document())->printing(), size == contentsSize());
 
     LOG_WITH_STREAM(Layout, stream << "LocalFrameView " << this << " adjustViewSize: unscaled document rect changed to " << renderView->unscaledDocumentRect() << " (scaled to " << size << ")");
 
@@ -702,8 +702,8 @@ void LocalFrameView::applyOverflowToViewport(const RenderElement& renderer, Scro
 
 void LocalFrameView::applyPaginationToViewport()
 {
-    RefPtr document = m_frame->document();
-    RefPtr documentElement = document ? document->documentElement() : nullptr;
+    GCKeepAlivePtr document = m_frame->document();
+    GCKeepAlivePtr documentElement = document ? document->documentElement() : nullptr;
     if (!documentElement || !documentElement->renderer()) {
         setPagination(Pagination());
         return;
@@ -712,7 +712,7 @@ void LocalFrameView::applyPaginationToViewport()
     CheckedRef documentRenderer = *documentElement->renderer();
     CheckedPtr documentOrBodyRenderer = documentRenderer.ptr();
 
-    RefPtr body = document->body();
+    GCKeepAlivePtr body = document->body();
     if (body && body->renderer()) {
         documentOrBodyRenderer = documentRenderer->effectiveOverflowX() == Overflow::Visible && is<HTMLHtmlElement>(*documentElement) ?
             body->renderer() : documentRenderer.ptr();
@@ -754,15 +754,15 @@ void LocalFrameView::calculateScrollbarModesForLayout(ScrollbarMode& hMode, Scro
     if (layoutContext().subtreeLayoutRoot())
         return;
 
-    RefPtr document = m_frame->document();
+    GCKeepAlivePtr document = m_frame->document();
     if (!document)
         return;
 
-    RefPtr documentElement = document->documentElement();
+    GCKeepAlivePtr documentElement = document->documentElement();
     if (!documentElement)
         return;
 
-    RefPtr bodyOrFrameset = document->bodyOrFrameset();
+    GCKeepAlivePtr bodyOrFrameset = document->bodyOrFrameset();
     CheckedPtr rootRenderer = documentElement->renderer();
     if (!bodyOrFrameset || !bodyOrFrameset->renderer()) {
         if (rootRenderer) {
@@ -928,7 +928,7 @@ void LocalFrameView::updateSnapOffsets()
     if (!m_frame->document())
         return;
 
-    RefPtr documentElement = m_frame->document()->documentElement();
+    GCKeepAlivePtr documentElement = m_frame->document()->documentElement();
     CheckedPtr rootRenderer = documentElement ? documentElement->renderBox() : nullptr;
 
     const Style::ComputedStyle* styleToUse = nullptr;
@@ -1148,7 +1148,7 @@ void LocalFrameView::obscuredContentInsetsDidChange(const FloatBoxExtent& newObs
     if (platformWidget())
         platformSetContentInsets(newObscuredContentInsets);
 
-    if (RefPtr document = m_frame->document())
+    if (auto* document = m_frame->document())
         document->updateViewportUnitsOnResize();
     
     renderView->setNeedsLayout();
@@ -1278,9 +1278,9 @@ void LocalFrameView::forceLayoutParentViewIfNeeded()
 
 void LocalFrameView::markRootOrBodyRendererDirty() const
 {
-    Ref document = *m_frame->document();
+    GCKeepAliveRef document = *m_frame->document();
     CheckedPtr rootRenderer = document->documentElement() ? document->documentElement()->renderBox() : nullptr;
-    RefPtr body = document->bodyOrFrameset();
+    GCKeepAlivePtr body = document->bodyOrFrameset();
     CheckedPtr bodyRenderer = rootRenderer && body ? body->renderBox() : nullptr;
     if (bodyRenderer && bodyRenderer->stretchesToViewport())
         bodyRenderer->setChildNeedsLayout();
@@ -1322,7 +1322,7 @@ void LocalFrameView::willDoLayout(SingleThreadWeakPtr<RenderElement> layoutRoot)
     if (subtreeLayout)
         return;
 
-    if (RefPtr body = m_frame->document()->bodyOrFrameset()) {
+    if (GCKeepAlivePtr body = m_frame->document()->bodyOrFrameset()) {
         if (CheckedPtr renderer = body->renderer(); renderer && is<HTMLFrameSetElement>(*body))
             renderer->setChildNeedsLayout();
     }
@@ -1356,7 +1356,7 @@ void LocalFrameView::didLayout(SingleThreadWeakPtr<RenderElement> layoutRoot, bo
 
     protect(layoutContext())->didLayout(canDeferUpdateLayerPositions);
 
-    Ref document = *m_frame->document();
+    GCKeepAliveRef document = *m_frame->document();
 
 #if PLATFORM(COCOA) || PLATFORM(WIN) || PLATFORM(GTK)
     if (CheckedPtr cache = document->existingAXObjectCache())
@@ -1390,7 +1390,7 @@ void LocalFrameView::updateScrollGeometryContentSize()
     if (!page || !page->chrome().client().needsScrollGeometryUpdates())
         return;
 
-    RefPtr document = m_frame->document();
+    GCKeepAlivePtr document = m_frame->document();
     if (!document)
         return;
 
@@ -1579,7 +1579,7 @@ void LocalFrameView::addEmbeddedObjectToUpdate(RenderEmbeddedObject& embeddedObj
     if (!m_embeddedObjectsToUpdate)
         lazyInitialize(m_embeddedObjectsToUpdate, makeUnique<ListHashSet<SingleThreadWeakRef<RenderEmbeddedObject>>>());
 
-    Ref element = embeddedObject.frameOwnerElement();
+    GCKeepAliveRef element = embeddedObject.frameOwnerElement();
     if (auto* embedOrObject = dynamicDowncast<HTMLPlugInElement>(element.ptr()))
         embedOrObject->setNeedsWidgetUpdate(true);
 
@@ -1685,7 +1685,7 @@ bool LocalFrameView::mockScrollbarsControllerEnabled() const
 
 void LocalFrameView::logMockScrollbarsControllerMessage(const String& message) const
 {
-    RefPtr document = m_frame->document();
+    GCKeepAlivePtr document = m_frame->document();
     if (!document)
         return;
     document->addConsoleMessage(MessageSource::Other, MessageLevel::Debug,
@@ -1994,7 +1994,7 @@ void LocalFrameView::setLayoutViewportOverrideRect(std::optional<LayoutRect> rec
             setViewportConstrainedObjectsNeedLayout();
 
         if (oldRect.size() != newRect.size()) {
-            if (RefPtr document = m_frame->document())
+            if (auto* document = m_frame->document())
                 document->updateViewportUnitsOnResize();
         }
     }
@@ -3149,7 +3149,7 @@ bool LocalFrameView::useDarkAppearance() const
     if (CheckedPtr renderer = rendererForColorScheme())
         return renderer->useDarkAppearance();
 #endif
-    if (RefPtr document = m_frame->document())
+    if (auto* document = m_frame->document())
         return document->useDarkAppearance(nullptr);
     return false;
 }
@@ -3160,7 +3160,7 @@ OptionSet<StyleColorOptions> LocalFrameView::styleColorOptions(StyleColorOptions
     if (CheckedPtr renderer = rendererForColorScheme())
         return renderer->styleColorOptions(purpose);
 #endif
-    if (RefPtr document = m_frame->document())
+    if (auto* document = m_frame->document())
         return document->styleColorOptions(nullptr, purpose);
     return { };
 }
@@ -3306,8 +3306,8 @@ static bool checkTextFragmentSecurity(LocalFrame& frame)
     if (!localOpener)
         return false;
 
-    RefPtr openerDocument = localOpener->document();
-    RefPtr currentDocument = frame.document();
+    GCKeepAlivePtr openerDocument = localOpener->document();
+    GCKeepAlivePtr currentDocument = frame.document();
     if (!openerDocument || !currentDocument)
         return true;
 
@@ -3327,7 +3327,7 @@ bool LocalFrameView::scrollToTextFragment(IsRetry isRetry)
     static constexpr auto scrollToTextFragmentRetryTimeout = 3_s;
 
     ASSERT(m_frame->document());
-    Ref document = *m_frame->document();
+    GCKeepAliveRef document = *m_frame->document();
 
     if (!document->settings().scrollToTextFragmentEnabled())
         return false;
@@ -3380,7 +3380,7 @@ bool LocalFrameView::scrollToTextFragment(IsRetry isRetry)
     m_scrollToTextFragmentRetryTimer.stop();
 
     auto range = highlightRanges.first();
-    RefPtr commonAncestor = commonInclusiveAncestor<ComposedTree>(range);
+    GCKeepAlivePtr commonAncestor = commonInclusiveAncestor<ComposedTree>(range);
     if (commonAncestor && !is<Element>(commonAncestor))
         commonAncestor = commonAncestor->parentElement();
     if (commonAncestor) {
@@ -3412,20 +3412,20 @@ bool LocalFrameView::scrollToAnchorFragment(StringView fragmentIdentifier)
     LOG_WITH_STREAM(Scrolling, stream << *this << " scrollToAnchorFragment " << fragmentIdentifier);
 
     ASSERT(m_frame->document());
-    Ref document = *m_frame->document();
-    RELEASE_ASSERT(document->haveStylesheetsLoaded());
+    auto& document = *m_frame->document();
+    RELEASE_ASSERT(document.haveStylesheetsLoaded());
 
-    RefPtr anchorElement = document->findAnchor(fragmentIdentifier);
+    RefPtr anchorElement = document.findAnchor(fragmentIdentifier);
 
     LOG(Scrolling, " anchorElement is %p", anchorElement.get());
 
     // Setting to null will clear the current target.
-    document->setCSSTarget(anchorElement.get());
+    document.setCSSTarget(anchorElement.get());
 
-    if (is<SVGDocument>(document.get())) {
+    if (is<SVGDocument>(document)) {
         if (fragmentIdentifier.isEmpty())
             return false;
-        if (auto rootElement = DocumentSVG::rootElement(document.get())) {
+        if (auto rootElement = DocumentSVG::rootElement(document)) {
             if (rootElement->setViewForFragment(fragmentIdentifier))
                 return true;
             // If the fragment addressed no SVG view and anchorElement is null, no other scrolling will be possible.
@@ -3444,18 +3444,18 @@ bool LocalFrameView::scrollToAnchorFragment(StringView fragmentIdentifier)
     if (anchorElement)
         revealClosedDetailsAndHiddenUntilFoundAncestors(*anchorElement);
 
-    RefPtr<ContainerNode> scrollPositionAnchor = anchorElement;
+    ContainerNode* scrollPositionAnchor = anchorElement.get();
     if (!scrollPositionAnchor)
         scrollPositionAnchor = m_frame->document();
-    maintainScrollPositionAtAnchor(scrollPositionAnchor.get());
+    maintainScrollPositionAtAnchor(scrollPositionAnchor);
 
     if (anchorElement) {
         // If the anchor accepts keyboard focus, move focus there to aid users relying on keyboard navigation.
         if (anchorElement->isFocusable())
-            document->setFocusedElement(anchorElement.get(), { { }, { }, { }, { }, { }, { }, FocusVisibility::Visible });
+            document.setFocusedElement(anchorElement.get(), { { }, { }, { }, { }, { }, { }, FocusVisibility::Visible });
         else {
-            document->setFocusedElement(nullptr);
-            document->setFocusNavigationStartingNode(anchorElement.get());
+            document.setFocusedElement(nullptr);
+            document.setFocusNavigationStartingNode(anchorElement.get());
         }
     }
     
@@ -3472,12 +3472,12 @@ void LocalFrameView::maintainScrollPositionAtAnchor(ContainerNode* anchorNode)
 
     cancelScheduledScrolls();
 
-    if (RefPtr element = dynamicDowncast<Element>(anchorNode))
-        protect(m_frame->document())->updateContentRelevancyForScrollIfNeeded(*element);
+    if (auto* element = dynamicDowncast<Element>(anchorNode))
+        m_frame->document()->updateContentRelevancyForScrollIfNeeded(*element);
 
     // We need to update the layout before scrolling, otherwise we could
     // really mess things up if an anchor scroll comes at a bad moment.
-    protect(m_frame->document())->updateStyleIfNeeded();
+    m_frame->document()->updateStyleIfNeeded();
     // Only do a layout if changes have occurred that make it necessary.
     CheckedPtr renderView = this->renderView();
     if (renderView && renderView->needsLayout())
@@ -3500,7 +3500,7 @@ void LocalFrameView::maintainScrollPositionAtScrollToTextFragmentRange(SimpleRan
 
 void LocalFrameView::scrollElementToRect(const Element& element, const IntRect& rect)
 {
-    protect(m_frame->document())->updateLayoutIgnorePendingStylesheets();
+    m_frame->document()->updateLayoutIgnorePendingStylesheets();
 
     LayoutRect bounds;
     if (CheckedPtr renderer = element.renderer())
@@ -3604,7 +3604,7 @@ void LocalFrameView::setScrollPosition(const ScrollPosition& scrollPosition, con
 void LocalFrameView::resetScrollAnchor()
 {
     ASSERT(m_frame->document());
-    Ref document = *m_frame->document();
+    GCKeepAliveRef document = *m_frame->document();
 
     // If CSS target was set previously, we want to set it to 0, recalc
     // and possibly repaint because :target pseudo class may have been
@@ -3664,7 +3664,7 @@ void LocalFrameView::scrollToFocusedElementTimerFired()
 void LocalFrameView::scrollToFocusedElementInternal()
 {
     RELEASE_ASSERT(m_shouldScrollToFocusedElement);
-    RefPtr document = m_frame->document();
+    GCKeepAlivePtr document = m_frame->document();
     if (!document)
         return;
 
@@ -3674,7 +3674,7 @@ void LocalFrameView::scrollToFocusedElementInternal()
 
     m_shouldScrollToFocusedElement = false;
 
-    RefPtr focusedElement = document->focusedElement();
+    GCKeepAlivePtr focusedElement = document->focusedElement();
     if (!focusedElement)
         return;
     auto updateTarget = focusedElement->focusAppearanceUpdateTarget();
@@ -3792,7 +3792,7 @@ bool LocalFrameView::scrollRectToVisible(const LayoutRect& absoluteRect, const R
     }
 
     CheckedRef frameView = renderer.view().frameView();
-    RefPtr ownerElement = frameView->m_frame->document() ? frameView->m_frame->document()->ownerElement() : nullptr;
+    GCKeepAlivePtr ownerElement = frameView->m_frame->document() ? frameView->m_frame->document()->ownerElement() : nullptr;
     if (ownerElement && ownerElement->renderer())
         frameView->scrollRectToVisibleInChildView(adjustedRect, isFixed, adjustedOptions, ownerElement.get());
     else if (is<RemoteFrame>(frameView->m_frame->tree().parent()))
@@ -3810,7 +3810,7 @@ TemporarySelectionChange LocalFrameView::revealRangeWithTemporarySelection(const
         TemporarySelectionOption::UserTriggered,
         TemporarySelectionOption::ForceCenterScroll
     };
-    return { protect(range.startContainer().document()), { range }, defaultOptions | extraOptions };
+    return { range.startContainer().document(), { range }, defaultOptions | extraOptions };
 }
 
 static ScrollPositionChangeOptions scrollPositionChangeOptionsForElement(const LocalFrameView& frameView, Element* element, const ScrollRectToVisibleOptions& options)
@@ -3843,7 +3843,7 @@ void LocalFrameView::scrollRectToVisibleInChildView(const LayoutRect& absoluteRe
     // simulate padding the scroll container. This rectangle is passed up the tree of scrolling elements to
     // ensure that the padding on this scroll container is maintained.
     auto targetRect = absoluteRect;
-    RefPtr element = m_frame->document() ? m_frame->document()->documentElement() : nullptr;
+    GCKeepAlivePtr element = m_frame->document() ? m_frame->document()->documentElement() : nullptr;
     if (CheckedPtr renderer = element ? element->renderBox() : nullptr)
         targetRect.expand(renderer->scrollPaddingForViewportRect(viewRect));
 
@@ -3887,7 +3887,7 @@ void LocalFrameView::scrollRectToVisibleContinuingFromChildFrame(Frame& childFra
     if (childFrame.tree().parent() != m_frame.ptr())
         return;
 
-    RefPtr ownerElement = childFrame.ownerElement();
+    GCKeepAlivePtr ownerElement = childFrame.ownerElement();
     RefPtr childView = childFrame.virtualView();
     if (!ownerElement || !childView)
         return;
@@ -3948,7 +3948,7 @@ void LocalFrameView::scrollRectToVisibleInTopLevelView(const LayoutRect& absolut
     // scroll-padding applies to the scroll container, but expand the rectangle that we want to expose in order
     // simulate padding the scroll container. This rectangle is passed up the tree of scrolling elements to
     // ensure that the padding on this scroll container is maintained.
-    RefPtr element = m_frame->document() ? m_frame->document()->documentElement() : nullptr;
+    GCKeepAlivePtr element = m_frame->document() ? m_frame->document()->documentElement() : nullptr;
     if (CheckedPtr renderBox = element ? element->renderBox() : nullptr)
         targetRect.expand(renderBox->scrollPaddingForViewportRect(viewRect));
 
@@ -4105,7 +4105,7 @@ void LocalFrameView::updateScriptedAnimationsAndTimersThrottlingState(const IntR
     if (m_frame->isMainFrame())
         return;
 
-    RefPtr document = m_frame->document();
+    GCKeepAlivePtr document = m_frame->document();
     if (!document)
         return;
 
@@ -4353,7 +4353,7 @@ bool LocalFrameView::renderedCharactersExceed(unsigned threshold)
 
 void LocalFrameView::availableContentSizeChanged(AvailableSizeChangeReason reason)
 {
-    if (RefPtr document = m_frame->document()) {
+    if (auto* document = m_frame->document()) {
         if (document->quirks().shouldDeferIntersectionObserversDuringResize()) {
             if (RefPtr page = m_frame->page())
                 page->recordResizeForIntersectionObserverQuirk();
@@ -4662,7 +4662,7 @@ void LocalFrameView::invalidateForFrameOwnerColorSchemeChange()
 {
     invalidateForBaseBackgroundChange();
 
-    if (RefPtr document = frame().document())
+    if (auto* document = frame().document())
         document->appearanceDidChange();
 }
 
@@ -4764,7 +4764,7 @@ LocalFrameView::ExtendedBackgroundMode LocalFrameView::calculateExtendedBackgrou
     if (!m_frame->isMainFrame())
         return { };
 
-    RefPtr document = m_frame->document();
+    GCKeepAlivePtr document = m_frame->document();
     if (!document)
         return { };
 
@@ -4870,7 +4870,7 @@ bool LocalFrameView::shouldUpdate() const
 
 bool LocalFrameView::safeToPropagateScrollToParent() const
 {
-    RefPtr document = m_frame->document();
+    GCKeepAlivePtr document = m_frame->document();
     if (!document)
         return false;
 
@@ -4882,7 +4882,7 @@ bool LocalFrameView::safeToPropagateScrollToParent() const
     if (!localParent)
         return false;
 
-    RefPtr parentDocument = localParent->document();
+    GCKeepAlivePtr parentDocument = localParent->document();
     if (!parentDocument)
         return false;
 
@@ -4891,7 +4891,7 @@ bool LocalFrameView::safeToPropagateScrollToParent() const
 
 void LocalFrameView::scheduleScrollToAnchorAndTextFragment()
 {
-    RefPtr<ContainerNode> anchorNode = m_maintainScrollPositionAnchor;
+    RefPtr<ContainerNode> anchorNode = m_maintainScrollPositionAnchor.get();
     if (!anchorNode && !(m_pendingTextFragmentIndicatorRange && !m_delayedTextFragmentIndicatorTimer.isActive()))
         return;
 
@@ -4929,7 +4929,7 @@ void LocalFrameView::scrollToAnchorAndTextFragmentNowIfNeeded()
 
 void LocalFrameView::scrollToAnchor()
 {
-    RefPtr<ContainerNode> anchorNode = m_maintainScrollPositionAnchor;
+    RefPtr<ContainerNode> anchorNode = m_maintainScrollPositionAnchor.get();
     if (!anchorNode)
         return;
 
@@ -4968,7 +4968,7 @@ void LocalFrameView::scrollToAnchor()
 
     scrollRectToVisible(rect, renderer, insideFixed, { SelectionRevealMode::Reveal, alignX, alignY, ShouldAllowCrossOriginScrolling::No });
 
-    if (AXObjectCache* cache = protect(m_frame->document())->existingAXObjectCache())
+    if (AXObjectCache* cache = m_frame->document()->existingAXObjectCache())
         cache->handleScrolledToAnchor(*anchorNode);
 
     // scrollRectToVisible can call into setScrollPosition(), which resets m_maintainScrollPositionAnchor.
@@ -4999,7 +4999,7 @@ void LocalFrameView::scrollToPendingTextFragmentRange()
         return;
 
     ASSERT(m_frame->document());
-    Ref document = *m_frame->document();
+    GCKeepAliveRef document = *m_frame->document();
 
     SetForScope skipScrollResetOfScrollToTextFragmentRange(m_skipScrollResetOfScrollToTextFragmentRange, true);
 
@@ -5065,7 +5065,7 @@ void LocalFrameView::updateEmbeddedObject(const SingleThreadWeakPtr<RenderEmbedd
     if (embeddedObject->isPluginUnavailable())
         return;
 
-    if (RefPtr embedOrObject = dynamicDowncast<HTMLPlugInElement>(embeddedObject->frameOwnerElement())) {
+    if (auto* embedOrObject = dynamicDowncast<HTMLPlugInElement>(embeddedObject->frameOwnerElement())) {
         if (embedOrObject->needsWidgetUpdate())
             embedOrObject->updateWidget(CreatePlugins::Yes);
     } else
@@ -5173,9 +5173,9 @@ void LocalFrameView::performPostLayoutTasks()
 
     resnapAfterLayout();
 
-    protect(m_frame->document())->scheduleDeferredAXObjectCacheUpdate();
+    m_frame->document()->scheduleDeferredAXObjectCacheUpdate();
 
-    RefPtr document = m_frame->document();
+    GCKeepAlivePtr document = m_frame->document();
     if (document && !document->quirks().needsSuppressPostLayoutBoundaryEventsQuirk())
         m_frame->eventHandler().scheduleMouseEventTargetUpdateAfterLayout();
 }
@@ -5337,7 +5337,7 @@ void LocalFrameView::autoSizeIfEnabled()
     if (m_inAutoSize)
         return;
 
-    RefPtr document = m_frame->document();
+    GCKeepAlivePtr document = m_frame->document();
     if (!document)
         return;
 
@@ -5372,7 +5372,7 @@ void LocalFrameView::performFixedWidthAutoSize()
 {
     LOG(Layout, "LocalFrameView %p performFixedWidthAutoSize", this);
 
-    RefPtr document = m_frame->document();
+    GCKeepAlivePtr document = m_frame->document();
     CheckedPtr renderView = document->renderView();
     CheckedPtr firstChild = renderView->firstChild();
 
@@ -5601,7 +5601,7 @@ IntRect LocalFrameView::windowClipRect() const
     }
 
     // Take our owner element and get its clip rect.
-    RefPtr ownerElement = m_frame->ownerElement();
+    GCKeepAlivePtr ownerElement = m_frame->ownerElement();
     if (RefPtr parentView = ownerElement->document().view())
         clipRect.intersect(parentView->windowClipRectForFrameOwner(ownerElement.get(), true));
     return clipRect;
@@ -5718,7 +5718,7 @@ bool LocalFrameView::isScrollable(Scrollability definitionOfScrollable)
     }
 
     // Covers #2.
-    RefPtr owner = m_frame->ownerElement();
+    GCKeepAlivePtr owner = m_frame->ownerElement();
     if (owner) {
         CheckedPtr ownerRenderer = owner->renderer();
         if (!ownerRenderer || !ownerRenderer->visibleToHitTesting())
@@ -5922,8 +5922,8 @@ Color LocalFrameView::documentBackgroundColor() const
     if (!backgroundDocument)
         return Color();
 
-    RefPtr htmlElement = backgroundDocument->documentElement();
-    RefPtr bodyElement = backgroundDocument->bodyOrFrameset();
+    GCKeepAlivePtr htmlElement = backgroundDocument->documentElement();
+    GCKeepAlivePtr bodyElement = backgroundDocument->bodyOrFrameset();
 
     // Start with invalid colors.
     Color htmlBackgroundColor;
@@ -6018,7 +6018,7 @@ void LocalFrameView::updateControlTints()
     // to define when controls get the tint and to call this function when that changes.
     
     // Optimize the common case where we bring a window to the front while it's still empty.
-    if (protect(m_frame->document())->url().isEmpty())
+    if (m_frame->document()->url().isEmpty())
         return;
 
     // As noted above, this is a "fake" paint, so we should pause counting relevant repainted objects.
@@ -6080,7 +6080,7 @@ void LocalFrameView::setLastUserScrollType(std::optional<UserScrollType> userScr
     if (currentScrollType() == ScrollType::Programmatic)
         return;
 
-    RefPtr document = m_frame->document();
+    GCKeepAlivePtr document = m_frame->document();
     if (userScrollType && document)
         document->setGotoAnchorNeededAfterStylesheetsLoad(false);
 
@@ -6099,7 +6099,7 @@ void LocalFrameView::setLastUserScrollType(std::optional<UserScrollType> userScr
 
 void LocalFrameView::willPaintContents(GraphicsContext& context, const IntRect&, PaintingState& paintingState, RegionContext* regionContext)
 {
-    RefPtr document = m_frame->document();
+    GCKeepAlivePtr document = m_frame->document();
 
     if (!context.paintingDisabled())
         InspectorInstrumentation::willPaint(protect(*renderView()));
@@ -6300,7 +6300,7 @@ void LocalFrameView::paintOverhangAreas(GraphicsContext& context, const IntRect&
     if (context.paintingDisabled())
         return;
 
-    if (protect(m_frame->document())->printing())
+    if (m_frame->document()->printing())
         return;
 
     ScrollView::paintOverhangAreas(context, horizontalOverhangArea, verticalOverhangArea, dirtyRect);
@@ -6347,7 +6347,7 @@ void LocalFrameView::updateLayoutAndStyleIfNeededRecursive(OptionSet<LayoutOptio
         bool didWork = false;
         DescendantsDeque deque;
         while (auto view = nextRenderedDescendant(deque)) {
-            if (protect(view->m_frame->document())->updateLayout(layoutOptions | LayoutOptions::DoNotLayoutAncestorDocuments) == Document::UpdateLayoutResult::ChangesDone)
+            if (view->m_frame->document()->updateLayout(layoutOptions | LayoutOptions::DoNotLayoutAncestorDocuments) == Document::UpdateLayoutResult::ChangesDone)
                 didWork = true;
         }
         if (!didWork)
@@ -6403,7 +6403,7 @@ void LocalFrameView::updateHasReachedSignificantRenderedTextThreshold()
     if (!page || !page->requestedLayoutMilestones().contains(LayoutMilestone::DidRenderSignificantAmountOfText))
         return;
 
-    RefPtr document = m_frame->document();
+    auto* document = m_frame->document();
     if (!document)
         return;
 
@@ -6423,7 +6423,7 @@ void LocalFrameView::updateHasReachedSignificantRenderedTextThreshold()
 bool LocalFrameView::qualifiesAsSignificantRenderedText() const
 {
     ASSERT(!m_renderedSignificantAmountOfText);
-    RefPtr document = m_frame->document();
+    GCKeepAlivePtr document = m_frame->document();
     if (!document || document->styleScope().hasPendingSheetsBeforeBody())
         return false;
     return m_hasReachedSignificantRenderedTextThreshold;
@@ -6688,7 +6688,7 @@ FloatRect LocalFrameView::absoluteToClientRect(FloatRect rect, std::optional<flo
 FloatSize LocalFrameView::documentToClientOffset() const
 {
     FloatSize clientOrigin;
-    RefPtr document = m_frame->document();
+    GCKeepAlivePtr document = m_frame->document();
     if (document && document->quirks().shouldUseLayoutViewportForClientRects())
         clientOrigin = -toFloatSize(layoutViewportRect().location());
     else
@@ -6748,7 +6748,7 @@ void LocalFrameView::setTracksRepaints(bool trackRepaints)
 
     // Force layout to flush out any pending repaints.
     if (trackRepaints) {
-        if (RefPtr document = m_frame->document())
+        if (auto* document = m_frame->document())
             document->updateLayout(LayoutOptions::UpdateCompositingLayers);
     }
 
@@ -6776,7 +6776,7 @@ String LocalFrameView::trackedRepaintRectsAsText() const
     auto& frame = this->m_frame.get();
     Ref protectedFrame { frame };
 
-    if (RefPtr document = frame.document())
+    if (auto* document = frame.document())
         document->updateLayout();
 
     TextStream ts;
@@ -6863,7 +6863,7 @@ void LocalFrameView::scrollDidEnd()
     setIsAwaitingScrollend(false);
     if (!m_frame->view())
         return;
-    if (RefPtr document = m_frame->document())
+    if (auto* document = m_frame->document())
         document->addPendingScrollEventTarget(*document, ScrollEventType::Scrollend);
 }
 
@@ -6968,14 +6968,14 @@ AXObjectCache* LocalFrameView::axObjectCache() const
 {
     SUPPRESS_UNCHECKED_LOCAL AXObjectCache* cache = nullptr;
     if (m_frame->document())
-        cache = protect(m_frame->document())->existingAXObjectCache();
+        cache = m_frame->document()->existingAXObjectCache();
 
     // FIXME: We should generally always be using the main-frame cache rather than
     // using it as a fallback as we do here.
     if (!cache && !m_frame->isMainFrame()) {
         RefPtr localMainFrame = dynamicDowncast<LocalFrame>(m_frame->mainFrame());
         if (localMainFrame) {
-            if (RefPtr mainFrameDocument = localMainFrame->document())
+            if (auto* mainFrameDocument = localMainFrame->document())
                 cache = mainFrameDocument->existingAXObjectCache();
         }
     }
@@ -7273,7 +7273,7 @@ void LocalFrameView::clearSizeOverrideForCSSDefaultViewportUnits()
         return;
 
     m_defaultViewportSizeOverride = std::nullopt;
-    if (RefPtr document = m_frame->document())
+    if (GCKeepAlivePtr document = m_frame->document())
         document->styleScope().didChangeStyleSheetEnvironment();
 }
 
@@ -7299,7 +7299,7 @@ void LocalFrameView::setOverrideSizeForCSSDefaultViewportUnits(OverrideViewportS
 
     m_defaultViewportSizeOverride = size;
 
-    if (RefPtr document = m_frame->document())
+    if (GCKeepAlivePtr document = m_frame->document())
         document->styleScope().didChangeStyleSheetEnvironment();
 }
 
@@ -7317,7 +7317,7 @@ void LocalFrameView::clearSizeOverrideForCSSSmallViewportUnits()
         return;
 
     m_smallViewportSizeOverride = std::nullopt;
-    if (RefPtr document = m_frame->document())
+    if (auto* document = m_frame->document())
         document->updateViewportUnitsOnResize();
 }
 
@@ -7343,7 +7343,7 @@ void LocalFrameView::setOverrideSizeForCSSSmallViewportUnits(OverrideViewportSiz
 
     m_smallViewportSizeOverride = size;
 
-    if (RefPtr document = m_frame->document())
+    if (auto* document = m_frame->document())
         document->updateViewportUnitsOnResize();
 }
 
@@ -7358,7 +7358,7 @@ void LocalFrameView::clearSizeOverrideForCSSLargeViewportUnits()
         return;
 
     m_largeViewportSizeOverride = std::nullopt;
-    if (RefPtr document = m_frame->document())
+    if (auto* document = m_frame->document())
         document->updateViewportUnitsOnResize();
 }
 
@@ -7384,7 +7384,7 @@ void LocalFrameView::setOverrideSizeForCSSLargeViewportUnits(OverrideViewportSiz
 
     m_largeViewportSizeOverride = size;
 
-    if (RefPtr document = m_frame->document())
+    if (auto* document = m_frame->document())
         document->updateViewportUnitsOnResize();
 }
 
@@ -7494,7 +7494,7 @@ TextStream& operator<<(TextStream& ts, const LocalFrameView& view)
 
 void LocalFrameView::didFinishProhibitingScrollingWhenChangingContentSize()
 {
-    if (RefPtr document = m_frame->document()) {
+    if (GCKeepAlivePtr document = m_frame->document()) {
         if (!document->needsStyleRecalc() && !needsLayout() && !layoutContext().isInLayout())
             updateScrollbars(scrollPosition());
         else
@@ -7524,7 +7524,7 @@ void LocalFrameView::didStartScrollAnimation()
 
 void LocalFrameView::updateScrollbarSteps()
 {
-    RefPtr documentElement = m_frame->document() ? m_frame->document()->documentElement() : nullptr;
+    GCKeepAlivePtr documentElement = m_frame->document() ? m_frame->document()->documentElement() : nullptr;
     CheckedPtr renderer = documentElement ? documentElement->renderBox() : nullptr;
     if (!renderer) {
         ScrollView::updateScrollbarSteps();
@@ -7565,7 +7565,7 @@ OverscrollBehavior LocalFrameView::verticalOverscrollBehavior()  const
 
 Color LocalFrameView::scrollbarThumbColorStyle() const
 {
-    RefPtr document = m_frame->document();
+    GCKeepAlivePtr document = m_frame->document();
     CheckedPtr scrollingObject = document && document->documentElement() ? document->documentElement()->renderer() : nullptr;
     if (scrollingObject)
         return protect(scrollingObject->style())->usedScrollbarThumbColor();
@@ -7574,7 +7574,7 @@ Color LocalFrameView::scrollbarThumbColorStyle() const
 
 Color LocalFrameView::scrollbarTrackColorStyle() const
 {
-    RefPtr document = m_frame->document();
+    GCKeepAlivePtr document = m_frame->document();
     CheckedPtr scrollingObject = document && document->documentElement() ? document->documentElement()->renderer() : nullptr;
     if (scrollingObject)
         return protect(scrollingObject->style())->usedScrollbarTrackColor();
@@ -7608,7 +7608,7 @@ ScrollbarWidth LocalFrameView::scrollbarWidthStyle()  const
 
 std::optional<ScrollbarColor> LocalFrameView::scrollbarColorStyle() const
 {
-    RefPtr document = m_frame->document();
+    GCKeepAlivePtr document = m_frame->document();
     CheckedPtr scrollingObject = document && document->documentElement() ? document->documentElement()->renderer() : nullptr;
     if (scrollingObject && renderView()) {
         if (auto value = scrollingObject->style().scrollbarColor().tryValue()) {
@@ -7625,7 +7625,7 @@ std::optional<ScrollbarColor> LocalFrameView::scrollbarColorStyle() const
 bool LocalFrameView::isVisibleToHitTesting() const
 {
     bool isVisibleToHitTest = true;
-    if (RefPtr owner = m_frame->ownerElement()) {
+    if (GCKeepAlivePtr owner = m_frame->ownerElement()) {
         CheckedPtr ownerRenderer = owner->renderer();
         isVisibleToHitTest = ownerRenderer && ownerRenderer->visibleToHitTesting();
     }

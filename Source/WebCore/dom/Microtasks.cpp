@@ -103,7 +103,13 @@ void MicrotaskQueue::performMicrotaskCheckpoint(JSC::VM& vm)
         }
     }
 
-    // https://html.spec.whatwg.org/multipage/webappapis.html#perform-a-microtask-checkpoint (step 4).
+    // https://html.spec.whatwg.org/multipage/webappapis.html#perform-a-microtask-checkpoint (step 4). Only when a context
+    // has rejected promises to notify about: visiting every associated context makes a checkpoint O(contexts), and with
+    // GC DOM a script's frameless documents (DOMParser, createHTMLDocument()) stay associated until a GC collects them,
+    // so a task or a parse per document made a script that creates many of them quadratic.
+    if (!m_hasRejectedPromisesToNotify || vm.executionForbidden())
+        return;
+    m_hasRejectedPromisesToNotify = false;
     Ref { *m_eventLoop }->forEachAssociatedContext([&vm](auto& context) {
         if (vm.executionForbidden()) [[unlikely]]
             return;

@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html>
+<body>
+<div id="target" style="position: absolute; left: 10px; top: 10px; font: 20px/20px monospace;">abcdef</div>
+<script src="../../../resources/js-test.js"></script>
+<script>
+description("Setting innerHTML to plain text replaces a single Text child, even when only a live range (not a JS wrapper) refers to that Text node. A range whose boundary was in the removed node moves to the parent.");
+
+var target = document.getElementById("target");
+
+// caretRangeFromPoint() returns a range into the Text child without ever creating a wrapper for the Text node.
+var range = document.caretRangeFromPoint(10 + 20 * 3 / 2, 20);
+gc();
+target.innerHTML = "xyz";
+shouldBe("range.startContainer", "target");
+shouldBe("range.startOffset", "0");
+shouldBeEqualToString("target.firstChild.data", "xyz");
+
+// Without any range, the result is the same text.
+target.innerHTML = "plain";
+shouldBeEqualToString("target.innerHTML", "plain");
+</script>
+</body>
+</html>

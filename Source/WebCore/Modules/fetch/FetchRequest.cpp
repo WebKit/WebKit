@@ -187,7 +187,7 @@ static inline std::optional<Exception> processInvalidSignal(ScriptExecutionConte
     ASCIILiteral message { "FetchRequestInit.signal should be undefined, null or an AbortSignal object. This will throw in a future release."_s };
     context.addConsoleMessage(MessageSource::JS, MessageLevel::Warning, message);
 
-    RefPtr document = dynamicDowncast<Document>(context);
+    GCKeepAlivePtr document = dynamicDowncast<Document>(context);
     if (document && document->quirks().shouldIgnoreInvalidSignal())
         return { };
 
@@ -210,7 +210,7 @@ ExceptionOr<void> FetchRequest::initializeWith(const String& url, Init&& init)
     m_requestURL = { m_request.url(), context->topOrigin().data() };
     m_request.setInitiatorIdentifier(context->resourceRequestIdentifier());
 
-    if (RefPtr document = dynamicDowncast<Document>(scriptExecutionContext()); document && document->settings().localNetworkAccessEnabled())
+    if (GCKeepAlivePtr document = dynamicDowncast<Document>(scriptExecutionContext()); document && document->settings().localNetworkAccessEnabled())
         m_targetAddressSpace = updateTargetAddressSpaceIfNeeded(init.targetAddressSpace.value_or(m_targetAddressSpace), m_request.url());
 
     auto optionsResult = initializeOptions(init);
@@ -278,7 +278,7 @@ ExceptionOr<void> FetchRequest::initializeWith(FetchRequest& input, Init&& init)
         m_navigationPreloadIdentifier = input.m_navigationPreloadIdentifier;
     }
 
-    if (RefPtr document = dynamicDowncast<Document>(context); document && document->settings().localNetworkAccessEnabled())
+    if (GCKeepAlivePtr document = dynamicDowncast<Document>(context); document && document->settings().localNetworkAccessEnabled())
         m_targetAddressSpace = updateTargetAddressSpaceIfNeeded(init.targetAddressSpace.value_or(input.m_targetAddressSpace), m_request.url());
 
     auto setBodyResult = init.body && init.body.value() ? setBody(WTF::move(*init.body.value())) : setBody(input);

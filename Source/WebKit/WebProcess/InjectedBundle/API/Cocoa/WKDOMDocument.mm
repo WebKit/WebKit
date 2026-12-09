@@ -59,12 +59,12 @@
     auto result = protect(downcast<WebCore::Document>(*_impl))->createElementForBindings(tagName);
     if (result.hasException())
         return nil;
-    return WebKit::toWKDOMElement(result.releaseReturnValue().ptr());
+    return WebKit::toWKDOMElement(&result.releaseReturnValue());
 }
 
 - (WKDOMText *)createTextNode:(NSString *)data
 {
-    return WebKit::toWKDOMText(protect(downcast<WebCore::Document>(*_impl))->createTextNode(data).ptr());
+    return WebKit::toWKDOMText(&protect(downcast<WebCore::Document>(*_impl))->createTextNode(data));
 }
 
 - (WKDOMElement *)body

@@ -26,6 +26,7 @@
 #include "ElementRareData.h"
 #include "EventListener.h"
 #include "EventNames.h"
+#include "JSSVGElement.h"
 #include "LegacyRenderSVGResource.h"
 #include "MutationEvent.h"
 #include "RenderSVGInline.h"
@@ -40,11 +41,11 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGTRefElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(SVGTRefElement, SVGElement);
 
-Ref<SVGTRefElement> SVGTRefElement::create(const QualifiedName& tagName, Document& document)
+SVGTRefElement& SVGTRefElement::create(const QualifiedName& tagName, Document& document)
 {
-    Ref element = adoptRef(*new SVGTRefElement(tagName, document));
+    GCKeepAliveRef element = *new SVGTRefElement(tagName, document);
     element->ensureUserAgentShadowRoot();
     return element;
 }
@@ -67,7 +68,8 @@ private:
     bool operator==(const EventListener&) const final;
 
     WeakRef<SVGTRefElement, WeakPtrImplWithEventTargetData> m_trefElement;
-    RefPtr<Element> m_target;
+    // The referenced element, in the document (weak: the tref element owns this listener).
+    WeakPtr<Element, WeakPtrImplWithEventTargetData> m_target;
 };
 
 SVGTRefTargetEventListener::SVGTRefTargetEventListener(SVGTRefElement& trefElement)
@@ -92,7 +94,7 @@ void SVGTRefTargetEventListener::detach()
     if (!isAttached())
         return;
 
-    RefPtr target = m_target;
+    GCKeepAlivePtr target = m_target.get();
     target->removeEventListener(eventNames().DOMSubtreeModifiedEvent, *this, { .capture = false });
     target->removeEventListener(eventNames().DOMNodeRemovedFromDocumentEvent, *this, { .capture = false });
     m_target = nullptr;
@@ -126,7 +128,9 @@ inline SVGTRefElement::SVGTRefElement(const QualifiedName& tagName, Document& do
 
 SVGTRefElement::~SVGTRefElement()
 {
-    protect(m_targetListener)->detach();
+    // At sweep (phase3-spec §7.2 R): the target listener is attached only while this element is connected, and
+    // removingSteps() detached it. A connected dying element's whole document (and so its target) died with it.
+    ASSERT(isConnected() || !m_targetListener->isAttached());
 }
 
 void SVGTRefElement::updateReferencedText(Element* target)
@@ -139,10 +143,10 @@ void SVGTRefElement::updateReferencedText(Element* target)
     ASSERT(root);
     ScriptDisallowedScope::EventAllowedScope allowedScope(*root);
     if (!root->firstChild())
-        root->appendChild(Text::create(protect(document()), WTF::move(textContent)));
+        root->appendChild(Text::create(keepAlive(document()), WTF::move(textContent)));
     else {
         ASSERT(root->firstChild()->isTextNode());
-        protect(root->firstChild())->setTextContent(WTF::move(textContent));
+        root->firstChild()->setTextContent(WTF::move(textContent));
     }
 }
 
@@ -152,7 +156,7 @@ void SVGTRefElement::detachTarget()
     protect(m_targetListener)->detach();
 
     ASSERT(shadowRoot());
-    RefPtr container = shadowRoot()->firstChild();
+    GCKeepAlivePtr container = shadowRoot()->firstChild();
     if (container)
         container->setTextContent(String { });
 
@@ -160,9 +164,9 @@ void SVGTRefElement::detachTarget()
         return;
 
     // Mark the referenced ID as pending.
-    auto target = SVGURIReference::targetElementFromIRIString(href(), protect(document()));
+    auto target = SVGURIReference::targetElementFromIRIString(href(), document());
     if (!target.identifier.isEmpty())
-        protect(treeScopeForSVGReferences())->addPendingSVGResource(target.identifier, protect(*this));
+        protect(treeScopeForSVGReferences())->addPendingSVGResource(target.identifier, *this);
 }
 
 void SVGTRefElement::attributeChanged(const QualifiedName& name, const AtomString& oldValue, const AtomString& newValue, AttributeModificationReason attributeModificationReason)
@@ -223,7 +227,7 @@ void SVGTRefElement::buildPendingResource()
         if (target.identifier.isEmpty())
             return;
 
-        protect(treeScopeForSVGReferences())->addPendingSVGResource(target.identifier, protect(*this));
+        protect(treeScopeForSVGReferences())->addPendingSVGResource(target.identifier, *this);
         ASSERT(hasPendingResources());
         return;
     }

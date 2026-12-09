@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include <WebCore/GCOwnedRef.h>
 #if ENABLE(VIDEO)
 
 #include <WebCore/Supplementable.h>
@@ -71,7 +72,7 @@ private:
     bool ensureYouTubeQuirkScript();
     bool ensureCNNQuirkScript();
 
-    CheckedRef<Document> m_document;
+    GCOwnedRef<Document> m_document; // The owner.
     const RefPtr<DOMWrapperWorld> m_isolatedWorld;
     bool m_haveParsedMediaControlsScript { false };
     bool m_haveParsedYouTubeQuirkScript { false };

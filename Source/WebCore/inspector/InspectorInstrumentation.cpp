@@ -242,22 +242,6 @@ void InspectorInstrumentation::didRemoveDOMNodeImpl(InstrumentingAgents& instrum
         cssAgent->didRemoveDOMNode(node);
 }
 
-void InspectorInstrumentation::willDestroyDOMNodeImpl(InstrumentingAgents& instrumentingAgents, Node& node)
-{
-    if (RefPtr frame = node.document().frame()) {
-        if (CheckedPtr frameDOMAgent = frame->inspectorController().instrumentingAgents().persistentFrameDOMAgent())
-            frameDOMAgent->willDestroyDOMNode(node);
-        if (CheckedPtr frameCSSAgent = frame->inspectorController().instrumentingAgents().enabledFrameCSSAgent())
-            frameCSSAgent->willDestroyDOMNode(node);
-    }
-    if (CheckedPtr pageDOMDebuggerAgent = instrumentingAgents.enabledPageDOMDebuggerAgent())
-        pageDOMDebuggerAgent->willDestroyDOMNode(node);
-    if (CheckedPtr domAgent = instrumentingAgents.persistentDOMAgent())
-        domAgent->willDestroyDOMNode(node);
-    if (CheckedPtr cssAgent = instrumentingAgents.enabledCSSAgent())
-        cssAgent->willDestroyDOMNode(node);
-}
-
 void InspectorInstrumentation::didChangeRendererForDOMNodeImpl(InstrumentingAgents& instrumentingAgents, Node& node)
 {
     if (CheckedPtr cssAgent = instrumentingAgents.enabledCSSAgent())
@@ -275,10 +259,10 @@ void InspectorInstrumentation::didAddOrRemoveScrollbarsImpl(InstrumentingAgents&
     CheckedPtr frameCSSAgent = instrumentingAgents.enabledFrameCSSAgent();
     if (!cssAgent && !frameCSSAgent)
         return;
-    RefPtr document = frameView.frame().document();
+    GCKeepAlivePtr document = frameView.frame().document();
     if (!document)
         return;
-    RefPtr documentElement = document->documentElement();
+    auto* documentElement = document->documentElement();
     if (!documentElement)
         return;
     if (cssAgent)
@@ -289,7 +273,7 @@ void InspectorInstrumentation::didAddOrRemoveScrollbarsImpl(InstrumentingAgents&
 
 void InspectorInstrumentation::didAddOrRemoveScrollbarsImpl(InstrumentingAgents& instrumentingAgents, RenderObject& renderer)
 {
-    RefPtr node = renderer.node();
+    GCKeepAlivePtr node = renderer.node();
     if (!node)
         return;
     if (CheckedPtr cssAgent = instrumentingAgents.enabledCSSAgent())
@@ -1203,8 +1187,8 @@ void InspectorInstrumentation::didCommitLoadImpl(InstrumentingAgents& instrument
     if (CheckedPtr domAgent = instrumentingAgents.persistentDOMAgent())
         domAgent->didCommitLoad(protect(frame.document()));
 
-    if (RefPtr document = frame.document()) {
-        if (RefPtr frameOwner = document->ownerElement()) {
+    if (GCKeepAlivePtr document = frame.document()) {
+        if (GCKeepAlivePtr frameOwner = document->ownerElement()) {
             if (RefPtr parentFrame = frameOwner->document().frame()) {
                 if (CheckedPtr frameDOMAgent = parentFrame->inspectorController().instrumentingAgents().persistentFrameDOMAgent())
                     frameDOMAgent->frameOwnerContentFrameChanged(*frameOwner);

@@ -33,6 +33,7 @@
 #include "ElementInlines.h"
 #include "Event.h"
 #include "EventNames.h"
+#include "JSMathMLAnchorElement.h"
 #include "KeyboardEvent.h"
 #include "MathMLNames.h"
 #include "MouseEvent.h"
@@ -41,7 +42,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(MathMLAnchorElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(MathMLAnchorElement);
 
 MathMLAnchorElement::MathMLAnchorElement(const QualifiedName& tagName, Document& document)
     : MathMLRowElement(tagName, document)
@@ -51,9 +52,9 @@ MathMLAnchorElement::MathMLAnchorElement(const QualifiedName& tagName, Document&
 
 MathMLAnchorElement::~MathMLAnchorElement() = default;
 
-Ref<MathMLAnchorElement> MathMLAnchorElement::create(const QualifiedName& tagName, Document& document)
+MathMLAnchorElement& MathMLAnchorElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new MathMLAnchorElement(tagName, document));
+    return *new MathMLAnchorElement(tagName, document);
 }
 
 RenderPtr<RenderElement> MathMLAnchorElement::createElementRenderer(UniqueRef<Style::ComputedStyle>&& style, const RenderTreePosition&)
@@ -63,7 +64,7 @@ RenderPtr<RenderElement> MathMLAnchorElement::createElementRenderer(UniqueRef<St
 
 URL MathMLAnchorElement::href() const
 {
-    return protect(document())->encodingParseURL(attributeWithoutSynchronization(MathMLNames::hrefAttr));
+    return document().encodingParseURL(attributeWithoutSynchronization(MathMLNames::hrefAttr));
 }
 
 URL MathMLAnchorElement::hrefURL() const
@@ -137,7 +138,7 @@ AtomString MathMLAnchorElement::effectiveTarget() const
 DOMTokenList& MathMLAnchorElement::relList()
 {
     if (!m_relList)
-        lazyInitialize(m_relList, makeUniqueWithoutRefCountedCheck<DOMTokenList>(*this, MathMLNames::relAttr, isSupportedRelToken));
+        m_relList.set(*this, DOMTokenList::create(*this, MathMLNames::relAttr, isSupportedRelToken));
 
     return *m_relList;
 }
@@ -151,6 +152,16 @@ ReferrerPolicy MathMLAnchorElement::referrerPolicy() const
 {
     return parseReferrerPolicy(attributeWithoutSynchronization(MathMLNames::referrerpolicyAttr), ReferrerPolicySource::ReferrerPolicyAttribute).value_or(ReferrerPolicy::EmptyString);
 }
+
+template<typename Visitor>
+void MathMLAnchorElement::visitGCMembers(Visitor& visitor) const
+{
+    MathMLRowElement::visitGCMembers(visitor);
+    m_relList.visit(visitor, *this);
+}
+
+template void MathMLAnchorElement::visitGCMembers(JSC::AbstractSlotVisitor&) const;
+template void MathMLAnchorElement::visitGCMembers(JSC::SlotVisitor&) const;
 
 } // namespace WebCore
 

@@ -27,6 +27,7 @@
 
 [
     Conditional=VIDEO,
+    GCAllocated,
     Exposed=Window
 ] interface TextTrackCueList {
     readonly attribute unsigned long length;

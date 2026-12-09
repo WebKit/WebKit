@@ -32,7 +32,7 @@
 namespace WebCore {
 
 class CSSTransitionEvent final : public StyleOriginatedAnimationEvent {
-    WTF_MAKE_TZONE_ALLOCATED(CSSTransitionEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(CSSTransitionEvent);
 public:
     static Ref<CSSTransitionEvent> create(const AtomString& type, WebAnimation* animation, std::optional<Seconds> scheduledTime,  double elapsedTime, const std::optional<Style::PseudoElementIdentifier>& pseudoElementIdentifier, const String propertyName)
     {

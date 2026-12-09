@@ -46,16 +46,16 @@ NODELETE static inline bool isAutofillableElement(Element& node)
 
 static inline RefPtr<HTMLInputElement> nextAutofillableElement(Node* startNode, FocusController& focusController)
 {
-    RefPtr nextElement = dynamicDowncast<Element>(startNode);
+    auto* nextElement = dynamicDowncast<Element>(startNode);
     if (!nextElement)
         return nullptr;
 
     do {
-        auto result = focusController.nextFocusableElement(*nextElement.get());
+        auto result = focusController.nextFocusableElement(*nextElement);
         if (!result.element && result.continuedSearchInRemoteFrame == ContinuedSearchInRemoteFrame::Yes)
             LOG(SiteIsolation, "Crossing site isolation process barrier searching for `nextAutofillableElement` is not yet supported");
-        nextElement = result.element;
-    } while (nextElement && !isAutofillableElement(*nextElement.get()));
+        nextElement = result.element.get();
+    } while (nextElement && !isAutofillableElement(*nextElement));
 
     if (!nextElement)
         return nullptr;
@@ -65,16 +65,16 @@ static inline RefPtr<HTMLInputElement> nextAutofillableElement(Node* startNode, 
 
 static inline RefPtr<HTMLInputElement> previousAutofillableElement(Node* startNode, FocusController& focusController)
 {
-    RefPtr previousElement = dynamicDowncast<Element>(startNode);
+    auto* previousElement = dynamicDowncast<Element>(startNode);
     if (!previousElement)
         return nullptr;
 
     do {
-        auto result = focusController.previousFocusableElement(*previousElement.get());
+        auto result = focusController.previousFocusableElement(*previousElement);
         if (!result.element && result.continuedSearchInRemoteFrame == ContinuedSearchInRemoteFrame::Yes)
             LOG(SiteIsolation, "Crossing site isolation process barrier searching for `previousAutofillableElement` is not yet supported");
-        previousElement = result.element;
-    } while (previousElement && !isAutofillableElement(*previousElement.get()));
+        previousElement = result.element.get();
+    } while (previousElement && !isAutofillableElement(*previousElement));
 
     if (!previousElement)
         return nullptr;

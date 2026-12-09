@@ -30,12 +30,11 @@
 namespace WebCore {
 
 class HTMLSlotElement final : public HTMLElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLSlotElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLSlotElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLSlotElement);
 public:
     using ElementOrText = Variant<Ref<Element>, Ref<Text>>;
 
-    NODELETE static Ref<HTMLSlotElement> create(const QualifiedName&, Document&);
+    NODELETE static HTMLSlotElement& create(const QualifiedName&, Document&);
 
     const Vector<WeakPtr<Node, WeakPtrImplWithEventTargetData>>* assignedNodes() const;
     struct AssignedNodesOptions {

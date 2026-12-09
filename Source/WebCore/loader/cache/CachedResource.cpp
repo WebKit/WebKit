@@ -38,6 +38,7 @@
 #include "DocumentPage.h"
 #include "FrameInlines.h"
 #include "FrameLoader.h"
+#include "GCAllocation.h"
 #include "HTTPHeaderNames.h"
 #include "HTTPHeaderValues.h"
 #include "InspectorInstrumentation.h"
@@ -168,7 +169,7 @@ void CachedResource::load(CachedResourceLoader& cachedResourceLoader)
     // and their backForwardCacheState will not reflect the fact that they are about to enter page
     // cache.
     if (RefPtr localFrame = frame->localMainFrame()) {
-        if (RefPtr topDocument = localFrame->document()) {
+        if (GCKeepAlivePtr topDocument = localFrame->document()) {
             switch (topDocument->backForwardCacheState()) {
             case Document::NotInBackForwardCache:
                 break;
@@ -187,7 +188,7 @@ void CachedResource::load(CachedResourceLoader& cachedResourceLoader)
         }
     }
 
-    if (RefPtr document = cachedResourceLoader.document(); document && document->backForwardCacheState() == Document::InBackForwardCache) {
+    if (GCKeepAlivePtr document = cachedResourceLoader.document(); document && document->backForwardCacheState() == Document::InBackForwardCache) {
         CACHEDRESOURCE_RELEASE_LOG_WITH_FRAME("load: Document already in back/forward cache", frame.get());
         failBeforeStarting();
         return;
@@ -537,8 +538,9 @@ bool CachedResource::addClientToSet(CachedResourceClient& client)
         else
             m_preloadResult = PreloadResult::PreloadReferenced;
     }
-    if (allowsCaching() && !hasClients() && inCache())
+    if (allowsCaching() && !countsAsLiveInMemoryCache() && inCache())
         MemoryCache::singleton().addToLiveResourcesSize(*this);
+    m_countsAsLiveInMemoryCache = true;
 
     if ((m_type == Type::RawResource || m_type == Type::MainResource) && !response().isNull() && !m_proxyResource && m_options.cachingPolicy != CachingPolicy::AllowCachingMainResourcePrefetch) {
         // Certain resources (especially XHRs and main resources) do crazy things if an asynchronous load returns
@@ -577,6 +579,25 @@ void CachedResource::removeClient(CachedResourceClient& client)
     if (hasClients())
         return;
 
+    didRemoveLastClient();
+}
+
+void CachedResource::removeClientsDestroyedByGCAfterSweep(CachedResource* resource)
+{
+    if (!resource)
+        return;
+    deferUntilAfterSweep([resource = CachedResourceHandle<CachedResource> { resource }] {
+        if (!resource->hasClients())
+            resource->didRemoveLastClient();
+    });
+}
+
+void CachedResource::didRemoveLastClient()
+{
+    // Once per transition: removeClient() and the after-sweep task of removeClientsDestroyedByGCAfterSweep() can both get here.
+    if (!m_countsAsLiveInMemoryCache)
+        return;
+    m_countsAsLiveInMemoryCache = false;
     Ref memoryCache = MemoryCache::singleton();
     if (allowsCaching() && inCache()) {
         memoryCache->removeFromLiveResourcesSize(*this);
@@ -651,13 +672,13 @@ void CachedResource::setDecodedSize(unsigned size)
         // by access time. The weakening of the invariant does not pose
         // a problem. For more details please see: https://bugs.webkit.org/show_bug.cgi?id=30209
         bool inLiveDecodedResourcesList = memoryCache->inLiveDecodedResourcesList(*this);
-        if (decodedSize() && !inLiveDecodedResourcesList && hasClients())
+        if (decodedSize() && !inLiveDecodedResourcesList && countsAsLiveInMemoryCache())
             memoryCache->insertInLiveDecodedResourcesList(*this);
         else if (!decodedSize() && inLiveDecodedResourcesList)
             memoryCache->removeFromLiveDecodedResourcesList(*this);
 
         // Update the cache's size totals.
-        memoryCache->adjustSize(hasClients(), delta);
+        memoryCache->adjustSize(countsAsLiveInMemoryCache(), delta);
     }
 }
 
@@ -678,7 +699,7 @@ void CachedResource::setEncodedSize(unsigned size)
     if (allowsCaching() && inCache()) {
         Ref memoryCache = MemoryCache::singleton();
         memoryCache->insertInLRUList(*this);
-        memoryCache->adjustSize(hasClients(), delta);
+        memoryCache->adjustSize(countsAsLiveInMemoryCache(), delta);
     }
 }
 

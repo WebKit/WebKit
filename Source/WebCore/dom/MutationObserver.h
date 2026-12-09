@@ -31,8 +31,8 @@
 
 #pragma once
 
-#include "GCReachableRef.h"
 #include "MutationObserverOptions.h"
+#include "Node.h"
 #include <wtf/Forward.h>
 #include <wtf/HashSet.h>
 #include <wtf/TZoneMalloc.h>
@@ -75,7 +75,7 @@ public:
     
     struct TakenRecords {
         Vector<Ref<MutationRecord>> records;
-        HashSet<GCReachableRef<Node>> pendingTargets;
+        HashSet<Ref<Node>> pendingTargets;
     };
     TakenRecords takeRecords();
     void disconnect();
@@ -107,7 +107,7 @@ private:
 
     const Ref<MutationCallback> m_callback;
     Vector<Ref<MutationRecord>> m_records;
-    HashSet<GCReachableRef<Node>> m_pendingTargets;
+    HashSet<Ref<Node>> m_pendingTargets;
     WeakHashSet<MutationObserverRegistration> m_registrations;
     unsigned m_priority : 30;
     unsigned m_isInNonNormalWorld : 1;

@@ -30,6 +30,7 @@
 #if ENABLE(MATHML)
 
 #include "ContainerNodeInlines.h"
+#include "JSMathMLElement.h"
 #include "RenderMathMLRoot.h"
 #include "RenderObjectInlines.h"
 #include "StyleComputedStyle.h"
@@ -37,7 +38,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(MathMLRootElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(MathMLRootElement, MathMLElement);
 
 using namespace MathMLNames;
 
@@ -55,9 +56,9 @@ inline MathMLRootElement::MathMLRootElement(const QualifiedName& tagName, Docume
 {
 }
 
-Ref<MathMLRootElement> MathMLRootElement::create(const QualifiedName& tagName, Document& document)
+MathMLRootElement& MathMLRootElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new MathMLRootElement(tagName, document));
+    return *new MathMLRootElement(tagName, document);
 }
 
 RenderPtr<RenderElement> MathMLRootElement::createElementRenderer(UniqueRef<Style::ComputedStyle>&& style, const RenderTreePosition&)

@@ -48,7 +48,7 @@ private:
     void reattach(StyleRuleBase&) final;
 
     Ref<StyleRulePage> m_pageRule;
-    const RefPtr<CSSPageDescriptors> m_propertiesCSSOMWrapper;
+    WeakPtr<CSSPageDescriptors> m_propertiesCSSOMWrapper; // A GC object: the rule holds it weakly (CSSStyleDeclaration.h).
 };
 
 } // namespace WebCore

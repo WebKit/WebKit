@@ -53,7 +53,7 @@ void RenderSVGResourcePattern::collectPatternAttributesIfNeeded()
     if (m_attributes.has_value())
         return;
 
-    Ref patternElement = this->patternElement();
+    GCKeepAliveRef patternElement = this->patternElement();
 
     auto attributes = PatternAttributes { };
     if (patternElement->collectPatternAttributes(attributes))

@@ -76,7 +76,7 @@ struct PerformanceMarkOptions;
 struct PerformanceMeasureOptions;
 template<typename> class ExceptionOr;
 
-class Performance final : public RefCounted<Performance>, public ContextDestructionObserver, public EventTarget {
+class Performance final : public RefCounted<Performance>, public ContextDestructionObserver, public ScriptWrappableEventTarget {
     WTF_MAKE_TZONE_ALLOCATED(Performance);
 public:
     static Ref<Performance> create(ScriptExecutionContext* context, MonotonicTime timeOrigin) { return adoptRef(*new Performance(context, timeOrigin)); }

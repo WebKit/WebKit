@@ -110,8 +110,9 @@ private:
     float decorationWidth(float inputWidth) const final;
     void setValue(const String&, bool valueChanged, TextFieldEventBehavior, TextControlSetValueSelection) final;
 
-    RefPtr<SearchFieldResultsButtonElement> m_resultsButton;
-    RefPtr<HTMLElement> m_cancelButton;
+    // Parts of the host's user agent shadow tree; weak with GC nodes (TextFieldInputType's members say why).
+    WeakPtr<SearchFieldResultsButtonElement, WeakPtrImplWithEventTargetData> m_resultsButton;
+    WeakPtr<HTMLElement, WeakPtrImplWithEventTargetData> m_cancelButton;
 
     Vector<RecentSearch> m_recentSearches;
     RefPtr<SearchPopupMenu> m_searchPopup;

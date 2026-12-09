@@ -45,13 +45,16 @@ public:
     }
 
     enum class IsCallbackRegistered : bool { No, Yes };
-    IsCallbackRegistered whenSettled(Function<void()>&& callback)
+    // protectedWrapper, if not null, is traced by the reaction for as long as the callback can run.
+    // A GC DOM object passes its wrapper and captures itself raw: a Ref would be a pin, held by memory
+    // in the JS heap, and so a GC root that a never-settling promise keeps until its VM dies.
+    IsCallbackRegistered whenSettled(Function<void()>&& callback, JSC::JSObject* protectedWrapper = nullptr)
     {
         return whenSettledWithResult([callback = WTF::move(callback)](JSDOMGlobalObject*, bool, JSC::JSValue) {
             callback();
-        });
+        }, protectedWrapper);
     }
-    WEBCORE_EXPORT IsCallbackRegistered whenSettledWithResult(Function<void(JSDOMGlobalObject*, bool, JSC::JSValue)>&&);
+    WEBCORE_EXPORT IsCallbackRegistered whenSettledWithResult(Function<void(JSDOMGlobalObject*, bool, JSC::JSValue)>&&, JSC::JSObject* protectedWrapper = nullptr);
     NODELETE JSC::JSValue result() const;
 
     NODELETE void markAsHandled();

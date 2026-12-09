@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "GCOwnedRef.h"
 #include "HTMLSlotElement.h"
 #include "PseudoElement.h"
 #include "ShadowRoot.h"
@@ -57,7 +58,10 @@ public:
 private:
     NODELETE static ElementType* traverseParent(const Node*);
 
-    CheckedPtr<ElementType> m_current;
+    // A plain pointer, as in ElementIterator (dom/ElementIterator.h): a CheckedPtr is a pin, and style invalidation
+    // walks the ancestors of every new node (INTERFACE-CHANGES P4-H2). On the stack, the conservative scan keeps
+    // the current ancestor alive.
+    GCOwnedPtr<ElementType> m_current;
 };
 
 template<typename ElementType>
@@ -135,7 +139,8 @@ public:
     }
 
 private:
-    const Ref<NodeType> m_node;
+    // Plain references (see m_current above): the adapter lives on the stack while it is iterated.
+    const GCOwnedRef<NodeType> m_node;
 };
 
 inline ComposedTreeAncestorAdapter<Element> composedTreeAncestors(Node& node)
@@ -161,7 +166,7 @@ public:
     iterator end() { return iterator(); }
 
 private:
-    const Ref<ElementType> m_element;
+    const GCOwnedRef<ElementType> m_element;
 };
 
 inline ComposedTreeLineageAdapter<Element> composedTreeLineage(Element& element)

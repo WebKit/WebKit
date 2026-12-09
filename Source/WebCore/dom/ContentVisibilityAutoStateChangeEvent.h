@@ -30,7 +30,7 @@
 namespace WebCore {
 
 class ContentVisibilityAutoStateChangeEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(ContentVisibilityAutoStateChangeEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(ContentVisibilityAutoStateChangeEvent);
 public:
     struct Init : EventInit {
         bool skipped = false;

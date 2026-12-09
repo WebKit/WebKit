@@ -165,7 +165,7 @@ bool Internals::userPrefersReducedMotion() const
 
 ExceptionOr<RefPtr<Range>> Internals::rangeForDictionaryLookupAtLocation(int x, int y)
 {
-    RefPtr document = contextDocument();
+    GCKeepAlivePtr document = contextDocument();
     if (!document || !document->frame())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -200,7 +200,7 @@ void Internals::setUsesOverlayScrollbars(bool enabled)
     NSScrollerStyle style = enabled ? NSScrollerStyleOverlay : NSScrollerStyleLegacy;
     [NSScrollerImpPair _updateAllScrollerImpPairsForNewRecommendedScrollerStyle:style];
 
-    RefPtr document = contextDocument();
+    GCKeepAlivePtr document = contextDocument();
     if (!document || !document->frame())
         return;
 

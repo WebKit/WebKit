@@ -25,10 +25,9 @@
 namespace WebCore {
 
 class SVGFEDistantLightElement final : public SVGFELightElement {
-    WTF_MAKE_TZONE_ALLOCATED(SVGFEDistantLightElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGFEDistantLightElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGFEDistantLightElement);
 public:
-    static Ref<SVGFEDistantLightElement> create(const QualifiedName&, Document&);
+    static SVGFEDistantLightElement& create(const QualifiedName&, Document&);
 
 private:
     SVGFEDistantLightElement(const QualifiedName&, Document&);

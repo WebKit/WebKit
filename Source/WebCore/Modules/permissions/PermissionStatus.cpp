@@ -95,7 +95,7 @@ void PermissionStatus::stateChanged(PermissionState newState)
     if (!context)
         return;
 
-    RefPtr document = dynamicDowncast<Document>(context.get());
+    GCKeepAlivePtr document = dynamicDowncast<Document>(context.get());
     if (document && !document->isFullyActive())
         return;
 

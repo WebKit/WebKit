@@ -47,12 +47,14 @@ template<typename T, typename Counter> class EventSender;
 using LinkEventSender = EventSender<HTMLLinkElement, WeakPtrImplWithEventTargetData>;
 
 class HTMLLinkElement final : public HTMLElement, public CachedStyleSheetClient, public LinkLoaderClient {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLLinkElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLLinkElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLLinkElement);
 public:
+    template<typename Visitor> void visitGCMembers(Visitor&) const; // + its GCMembers (phase3-spec §8.2)
+    // Weak pointer factories besides EventTarget's, cleared when a GC finds the node dead (phase3-spec §7.4).
+    using GCWeakPtrBases = GCWeakPtrBaseList<CachedResourceClient, LinkLoaderClient>;
     USING_CAN_MAKE_WEAKPTR(HTMLElement);
 
-    static Ref<HTMLLinkElement> create(const QualifiedName&, Document&, bool createdByParser);
+    static HTMLLinkElement& create(const QualifiedName&, Document&, bool createdByParser);
     virtual ~HTMLLinkElement();
 
     // CachedResourceClient.
@@ -150,7 +152,9 @@ private:
     void removePendingSheet();
 
     const Ref<LinkLoader> m_linkLoader;
-    CheckedPtr<Style::Scope> m_styleScope;
+    // Raw: this element and its tree scope's Style::Scope die together when the whole tree dies, and are destroyed in
+    // either order; releasing a CheckedPtr to an already destroyed (zeroed) scope crashes. Set only while connected.
+    Style::Scope* m_styleScope { nullptr };
     CachedResourceHandle<CachedCSSStyleSheet> m_cachedSheet;
     RefPtr<CSSStyleSheet> m_sheet;
     enum DisabledState : uint8_t {
@@ -162,9 +166,9 @@ private:
     String m_type;
     String m_media;
     URL m_url;
-    const std::unique_ptr<DOMTokenList> m_sizes;
-    const std::unique_ptr<DOMTokenList> m_relList;
-    const std::unique_ptr<DOMTokenList> m_blockingList;
+    GCMember<DOMTokenList> m_sizes; // Traced (visitGCMembers).
+    GCMember<DOMTokenList> m_relList; // Traced (visitGCMembers).
+    GCMember<DOMTokenList> m_blockingList; // Traced (visitGCMembers).
     std::unique_ptr<ExpectIdTargetObserver> m_expectIdTargetObserver;
     DisabledState m_disabledState;
     LinkRelAttribute m_relAttribute;

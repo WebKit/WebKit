@@ -76,7 +76,7 @@ private:
 
     Ref<StyleRule> m_styleRule;
     const Ref<DeclaredStylePropertyMap> m_styleMap;
-    const RefPtr<StyleRuleCSSStyleProperties> m_propertiesCSSOMWrapper;
+    WeakPtr<StyleRuleCSSStyleProperties> m_propertiesCSSOMWrapper; // A GC object: the rule holds it weakly (CSSStyleDeclaration.h).
 
     mutable Vector<RefPtr<CSSRule>> m_childRuleCSSOMWrappers;
     const std::unique_ptr<CSSRuleList> m_ruleListCSSOMWrapper;

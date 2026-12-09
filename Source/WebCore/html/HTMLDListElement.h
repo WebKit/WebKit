@@ -27,10 +27,9 @@
 namespace WebCore {
 
 class HTMLDListElement final : public HTMLElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLDListElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLDListElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLDListElement);
 public:
-    static Ref<HTMLDListElement> create(const QualifiedName&, Document&);
+    static HTMLDListElement& create(const QualifiedName&, Document&);
 
     ~HTMLDListElement();
 

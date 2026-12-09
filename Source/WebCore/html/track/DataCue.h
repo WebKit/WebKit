@@ -28,9 +28,9 @@
 
 #if ENABLE(VIDEO)
 
+#include "JSValueInWrappedObject.h"
 #include "SerializedPlatformDataCue.h"
 #include "TextTrackCue.h"
-#include <JavaScriptCore/Strong.h>
 #include <wtf/MediaTime.h>
 #include <wtf/TypeCasts.h>
 
@@ -44,11 +44,10 @@ namespace WebCore {
 class ScriptExecutionContext;
 
 class DataCue final : public TextTrackCue {
-    WTF_MAKE_TZONE_ALLOCATED(DataCue);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(DataCue);
+    WEBCORE_MAKE_GC_ALLOCATED(DataCue);
 public:
     static Ref<DataCue> create(Document&, double start, double end, ArrayBuffer& data);
-    static Ref<DataCue> create(Document&, double start, double end, JSC::JSValue, const String& type);
+    static Ref<DataCue> create(JSC::JSGlobalObject&, Document&, double start, double end, JSC::JSValue, const String& type);
     static Ref<DataCue> create(Document&, const MediaTime& start, const MediaTime& end, std::span<const uint8_t> data);
     static Ref<DataCue> create(Document&, const MediaTime& start, const MediaTime& end, Ref<SerializedPlatformDataCue>&&, const String& type);
 
@@ -65,11 +64,14 @@ public:
     String type() const { return m_type; }
     void setType(const String& type) { m_type = type; }
 
+    // GC thread (bound into s_gcTypeInfo). Reads only zero-valid fields.
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
+
 private:
     DataCue(Document&, const MediaTime& start, const MediaTime& end, ArrayBuffer&, const String&);
     DataCue(Document&, const MediaTime& start, const MediaTime& end, std::span<const uint8_t>);
     DataCue(Document&, const MediaTime& start, const MediaTime& end, Ref<SerializedPlatformDataCue>&&, const String&);
-    DataCue(Document&, const MediaTime& start, const MediaTime& end, JSC::JSValue, const String&);
+    DataCue(JSC::JSGlobalObject&, Document&, const MediaTime& start, const MediaTime& end, JSC::JSValue, const String&);
 
     NODELETE JSC::JSValue valueOrNull() const;
     CueType cueType() const final { return Data; }
@@ -79,10 +81,9 @@ private:
     RefPtr<ArrayBuffer> m_data;
     String m_type;
     RefPtr<SerializedPlatformDataCue> m_platformValue;
-    // FIXME: The following use of JSC::Strong is incorrect and can lead to storage leaks
-    // due to reference cycles; we should use JSValueInWrappedObject instead.
-    // https://bugs.webkit.org/show_bug.cgi?id=201173
-    JSC::Strong<JSC::Unknown> m_value;
+    // Traced from this cue's cell (visitGCMembers()), so a value that references the cue, its track or its
+    // document is collected with them. A JSC::Strong here was a root: `cue.value = cue` was never collected.
+    JSValueInWrappedObject m_value;
 };
 
 } // namespace WebCore

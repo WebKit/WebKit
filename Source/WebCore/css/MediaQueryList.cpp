@@ -101,7 +101,7 @@ void MediaQueryList::evaluate(MQ::MediaQueryEvaluator& evaluator, MediaQueryMatc
         return;
     ASSERT(eventMode == MediaQueryMatcher::EventMode::DispatchNow);
 
-    RefPtr document = dynamicDowncast<Document>(scriptExecutionContext());
+    GCKeepAlivePtr document = dynamicDowncast<Document>(scriptExecutionContext());
     if (document && document->quirks().shouldSilenceMediaQueryListChangeEvents())
         return;
 
@@ -127,9 +127,9 @@ bool MediaQueryList::matches()
         return m_matches;
 
     if (m_dynamicDependencies.contains(MQ::MediaQueryDynamicDependency::Viewport))  {
-        if (RefPtr document = dynamicDowncast<Document>(scriptExecutionContext())) {
-            if (RefPtr ownerElement = document->ownerElement()) {
-                protect(ownerElement->document())->updateLayout();
+        if (GCKeepAlivePtr document = dynamicDowncast<Document>(scriptExecutionContext())) {
+            if (GCKeepAlivePtr ownerElement = document->ownerElement()) {
+                ownerElement->document().updateLayout();
                 protect(m_matcher)->evaluateAll(MediaQueryMatcher::EventMode::Schedule);
             }
         }

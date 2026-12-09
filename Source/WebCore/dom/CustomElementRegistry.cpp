@@ -77,14 +77,14 @@ void CustomElementRegistry::didAssociateWithDocument(Document& document)
 static bool enqueueUpgradeInShadowIncludingTreeOrder(ContainerNode& node, JSCustomElementInterface& elementInterface, CustomElementRegistry& registry)
 {
     bool hasRemainingCandidate = false;
-    for (RefPtr element = ElementTraversal::firstWithin(node); element; element = ElementTraversal::next(*element)) {
+    for (auto* element = ElementTraversal::firstWithin(node); element; element = ElementTraversal::next(*element)) {
         if (element->isCustomElementUpgradeCandidate() && element->localName() == elementInterface.name().localName()) {
             if (CustomElementRegistry::registryForElement(*element) == &registry && element->tagQName().matches(elementInterface.name()))
                 element->enqueueToUpgrade(elementInterface);
             else
                 hasRemainingCandidate = true;
         }
-        if (RefPtr shadowRoot = element->shadowRoot()) {
+        if (auto* shadowRoot = element->shadowRoot()) {
             if (shadowRoot->mode() != ShadowRootMode::UserAgent)
                 hasRemainingCandidate |= enqueueUpgradeInShadowIncludingTreeOrder(*shadowRoot, elementInterface, registry);
         }
@@ -116,15 +116,15 @@ RefPtr<DeferredPromise> CustomElementRegistry::addElementDefinition(Ref<JSCustom
     if (elementInterface->isShadowDisabled())
         m_disabledShadowSet.add(localName);
 
-    if (RefPtr document = this->document()) { // Global custom element registry
+    if (auto* document = this->document()) { // Global custom element registry
         // ungap/@custom-elements detection for quirk (rdar://problem/111008826).
         if (localName == extendsLi.get())
             document->quirks().setNeedsConfigurableIndexedPropertiesQuirk();
         enqueueUpgradeInDocument(*document, elementInterface.get(), *this);
     }
 
-    for (Ref document : m_associatedDocuments) {
-        if (document->hasBrowsingContext())
+    for (auto& document : m_associatedDocuments) {
+        if (document.hasBrowsingContext())
             enqueueUpgradeInDocument(document, elementInterface.get(), *this);
     }
 
@@ -179,10 +179,10 @@ ExceptionOr<const AtomString&> CustomElementRegistry::getName(JSC::JSValue const
 
 static void upgradeElementsInShadowIncludingDescendants(CustomElementRegistry& registry, ContainerNode& root)
 {
-    for (Ref element : descendantsOfType<Element>(root)) {
+    for (GCKeepAliveRef element : descendantsOfType<Element>(root)) {
         if (element->isCustomElementUpgradeCandidate() && CustomElementRegistry::registryForElement(element) == &registry)
             CustomElementReactionQueue::tryToUpgradeElement(element);
-        if (RefPtr shadowRoot = element->shadowRoot())
+        if (auto* shadowRoot = element->shadowRoot())
             upgradeElementsInShadowIncludingDescendants(registry, *shadowRoot);
     }
 }
@@ -193,7 +193,7 @@ void CustomElementRegistry::upgrade(Node& root)
     if (!containerNode)
         return;
 
-    RefPtr element = dynamicDowncast<Element>(*containerNode);
+    auto* element = dynamicDowncast<Element>(*containerNode);
     if (element && element->isCustomElementUpgradeCandidate() && CustomElementRegistry::registryForElement(*element) == this)
         CustomElementReactionQueue::tryToUpgradeElement(*element);
 
@@ -211,10 +211,10 @@ ExceptionOr<void> CustomElementRegistry::initialize(Node& root)
         return { };
     }
 
-    if (RefPtr document = dynamicDowncast<Document>(*containerRoot); document && document->usesNullCustomElementRegistry()) {
+    if (auto* document = dynamicDowncast<Document>(*containerRoot); document && document->usesNullCustomElementRegistry()) {
         document->resetCustomElementRegistryType();
         document->setCustomElementRegistry(*this);
-    } else if (RefPtr shadowRoot = dynamicDowncast<ShadowRoot>(*containerRoot); shadowRoot && shadowRoot->usesNullCustomElementRegistry()) {
+    } else if (auto* shadowRoot = dynamicDowncast<ShadowRoot>(*containerRoot); shadowRoot && shadowRoot->usesNullCustomElementRegistry()) {
         shadowRoot->resetCustomElementRegistryType();
         shadowRoot->setCustomElementRegistry(*this);
         if (shadowRoot->isConnected())
@@ -240,11 +240,11 @@ ExceptionOr<void> CustomElementRegistry::initialize(Node& root)
             CustomElementReactionQueue::tryToUpgradeElement(element);
     };
 
-    if (RefPtr element = dynamicDowncast<Element>(*containerRoot)) {
+    if (auto* element = dynamicDowncast<Element>(*containerRoot)) {
         updateRegistryIfNeeded(*element);
         upgradeElementIfPossible(*element);
     }
-    for (Ref element : descendantsOfType<Element>(*containerRoot)) {
+    for (auto& element : descendantsOfType<Element>(*containerRoot)) {
         updateRegistryIfNeeded(element);
         upgradeElementIfPossible(element);
     }

@@ -31,6 +31,8 @@
 #include "Document.h"
 #include "Element.h"
 #include "EventNames.h"
+#include "JSMouseEvent.h"
+#include "JSPointerEvent.h"
 #include "MouseEvent.h"
 #include "NodeDocument.h"
 #include "PointerEvent.h"
@@ -45,7 +47,7 @@ namespace WebCore {
 enum class SimulatedPointingDevice : bool { None, Mouse };
 
 class SimulatedMouseEvent : public MouseEvent {
-    WTF_MAKE_TZONE_ALLOCATED(SimulatedMouseEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(SimulatedMouseEvent);
 public:
     static Ref<SimulatedMouseEvent> create(const AtomString& eventType, RefPtr<WindowProxy>&& view, RefPtr<Event>&& underlyingEvent, Element& target, SimulatedClickSource source, SimulatedPointingDevice device)
     {
@@ -128,11 +130,11 @@ private:
     }
 };
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SimulatedMouseEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL_WITH_WRAPPER(SimulatedMouseEvent, MouseEvent);
 
 // https://www.w3.org/TR/pointerevents3/#pointerevent-interface
 class SimulatedPointerEvent final : public PointerEvent {
-    WTF_MAKE_TZONE_ALLOCATED(SimulatedPointerEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(SimulatedPointerEvent);
 public:
     static Ref<SimulatedPointerEvent> create(const AtomString& type, const SimulatedMouseEvent& event, RefPtr<Event>&& underlyingEvent, Element& target, SimulatedClickSource source, SimulatedPointingDevice device)
     {
@@ -174,7 +176,7 @@ private:
     }
 };
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SimulatedPointerEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL_WITH_WRAPPER(SimulatedPointerEvent, PointerEvent);
 
 static void simulateMouseEvent(const AtomString& eventType, Element& element, Event* underlyingEvent, SimulatedClickSource source, SimulatedPointingDevice device)
 {

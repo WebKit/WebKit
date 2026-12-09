@@ -120,7 +120,7 @@ CheckedRef<RenderElement> RenderTreeBuilder::Table::findOrCreateParentForChild(R
     if (auto* tableRow = dynamicDowncast<RenderTableRow>(parentCandidate); tableRow && tableRow->isAnonymous() && !tableRow->isBeforeOrAfterContent())
         return *tableRow;
 
-    auto newRow = createAnonymousTableRowWithStyle(protect(parent.document()), protect(parent.style()));
+    auto newRow = createAnonymousTableRowWithStyle(parent.document(), protect(parent.style()));
     CheckedRef row = *newRow;
     m_builder.attach(parent, WTF::move(newRow), beforeChild);
     beforeChild = nullptr;
@@ -186,7 +186,7 @@ CheckedRef<RenderElement> RenderTreeBuilder::Table::findOrCreateParentForChild(R
         && beforeChild->style().display() != Style::DisplayType::TableColumnGroup)
         beforeChild = nullptr;
 
-    auto newSection = createAnonymousTableSectionWithStyle(protect(parent.document()), protect(parent.style()));
+    auto newSection = createAnonymousTableSectionWithStyle(parent.document(), protect(parent.style()));
     CheckedRef section = *newSection;
     m_builder.attach(parent, WTF::move(newSection), beforeChild);
     beforeChild = nullptr;

@@ -692,7 +692,9 @@ private:
     void resetCapturingMouseEventsElement();
 
     WeakRef<LocalFrame> m_frame;
-    RefPtr<Node> m_mousePressNode;
+    // The node members of this class are interaction state pointing into frame documents, cleared on navigation
+    // and detach; weak with GC nodes (phase3-spec §8.2).
+    WeakPtr<Node, WeakPtrImplWithEventTargetData> m_mousePressNode;
     Timer m_hoverTimer;
 #if ENABLE(IMAGE_ANALYSIS)
     DeferrableOneShotTimer m_textRecognitionHoverTimer;
@@ -727,9 +729,9 @@ private:
     ImmediateActionStage m_immediateActionStage { ImmediateActionStage::None };
 
     bool m_isCapturingRootElementForMouseEvents { false };
-    RefPtr<Element> m_capturingMouseEventsElement;
-    RefPtr<Element> m_elementUnderMouse;
-    RefPtr<Element> m_lastElementUnderMouse;
+    WeakPtr<Element, WeakPtrImplWithEventTargetData> m_capturingMouseEventsElement;
+    WeakPtr<Element, WeakPtrImplWithEventTargetData> m_elementUnderMouse;
+    WeakPtr<Element, WeakPtrImplWithEventTargetData> m_lastElementUnderMouse;
     WeakPtr<Element, WeakPtrImplWithEventTargetData> m_mouseMoveTargetOverride;
     Vector<WeakPtr<Element, WeakPtrImplWithEventTargetData>, 31> m_ancestorsOfLastElementUnderMouse;
     WeakPtr<Element, WeakPtrImplWithEventTargetData> m_connectedAncestorOfRemovedLastElementUnderMouse;
@@ -741,10 +743,10 @@ private:
     SingleThreadWeakPtr<Scrollbar> m_lastScrollbarUnderMouse;
     Cursor m_currentMouseCursor;
 
-    RefPtr<Node> m_lastTouchedNode;
-    RefPtr<Node> m_clickNode;
-    RefPtr<Element> m_clickCaptureElement;
-    RefPtr<HTMLFrameSetElement> m_frameSetBeingResized;
+    WeakPtr<Node, WeakPtrImplWithEventTargetData> m_lastTouchedNode;
+    WeakPtr<Node, WeakPtrImplWithEventTargetData> m_clickNode;
+    WeakPtr<Element, WeakPtrImplWithEventTargetData> m_clickCaptureElement;
+    WeakPtr<HTMLFrameSetElement, WeakPtrImplWithEventTargetData> m_frameSetBeingResized;
 
     LayoutSize m_offsetFromResizeCorner; // In the coords of m_resizeLayer.
     
@@ -799,7 +801,7 @@ private:
 
     LayoutPoint m_dragStartPosition;
     std::optional<WeakSimpleRange> m_dragStartSelection;
-    RefPtr<Element> m_dragTarget;
+    WeakPtr<Element, WeakPtrImplWithEventTargetData> m_dragTarget;
     bool m_mouseDownMayStartDrag { false };
     bool m_dragMayStartSelectionInstead { false };
     bool m_shouldOnlyFireDragOverEvent { false };
@@ -816,10 +818,10 @@ private:
 #if ENABLE(TOUCH_EVENTS) && !ENABLE(IOS_TOUCH_EVENTS)
     using TouchTargetMap = HashMap<int, RefPtr<EventTarget>>;
     TouchTargetMap m_originatingTouchPointTargets;
-    RefPtr<Document> m_originatingTouchPointDocument;
+    WeakPtr<Document, WeakPtrImplWithEventTargetData> m_originatingTouchPointDocument;
     unsigned m_originatingTouchPointTargetKey { 0 };
     bool m_touchPressed { false };
-    RefPtr<Element> m_touchPressElement;
+    WeakPtr<Element, WeakPtrImplWithEventTargetData> m_touchPressElement;
     bool m_touchPressElementWasRemoved { false };
 #endif
 

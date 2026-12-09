@@ -26,10 +26,11 @@
 #include "config.h"
 #include "SecurityPolicyViolationEvent.h"
 
+#include "JSSecurityPolicyViolationEvent.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SecurityPolicyViolationEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(SecurityPolicyViolationEvent);
 
 }

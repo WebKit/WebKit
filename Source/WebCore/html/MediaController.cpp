@@ -123,6 +123,13 @@ void MediaController::removeMediaElement(HTMLMediaElement& element)
     m_mediaElements.removeFirst(&element);
 }
 
+void MediaController::removeMediaElementsClearedByGC()
+{
+    m_mediaElements.removeAllMatching([](auto& element) {
+        return !element;
+    });
+}
+
 Ref<TimeRanges> MediaController::buffered() const
 {
     if (m_mediaElements.isEmpty())

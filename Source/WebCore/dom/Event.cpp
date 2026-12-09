@@ -30,23 +30,20 @@
 #include "EventTarget.h"
 #include "InspectorInstrumentation.h"
 #include "JSDOMGlobalObject.h"
-#include "JSNodeCustomInlines.h"
+#include "JSEvent.h"
 #include "LocalDOMWindow.h"
+#include "Node.h"
 #include "Performance.h"
-#include "ScriptWrappableInlines.h"
 #include "UserGestureIndicator.h"
-#include "WebCoreOpaqueRootInlines.h"
 #include "WorkerGlobalScope.h"
-#include <wtf/CheckedPtr.h>
 #include <wtf/HexNumber.h>
-#include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/MakeString.h>
 #include <wtf/text/StringBuilder.h>
 #include <wtf/text/TextStream.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(Event);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(Event);
 
 ALWAYS_INLINE Event::Event(MonotonicTime createTime, enum EventInterfaceType eventInterface, const AtomString& type, IsTrusted isTrusted, CanBubble canBubble, IsCancelable cancelable, IsComposed composed)
     : m_isInitialized { !type.isNull() }
@@ -69,6 +66,14 @@ ALWAYS_INLINE Event::Event(MonotonicTime createTime, enum EventInterfaceType eve
     , m_createTime { createTime }
 {
     ASSERT_WITH_SECURITY_IMPLICATION(m_eventInterface == std::to_underlying(eventInterface));
+
+    // Event is the GC root of every event class: it must be at offset 0 of the object that operator new
+    // placed at cell + 16, so that gcCell() and JSEvent::wrapped() are constant offsets. The cell's
+    // header was installed by allocateGCObjectImpl, so reading it from the wrong address fails here.
+    ASSERT(gcCell(*this)->inherits<JSEvent>());
+
+    // Pin count 1, the reference that adoptRef() adopts.
+    didConstructGCRoot(this);
 }
 
 Event::Event(enum EventInterfaceType eventInterface, IsTrusted isTrusted)
@@ -100,6 +105,11 @@ Event::Event(enum EventInterfaceType eventInterface, const AtomString& eventType
 
 Event::~Event() = default;
 
+EventAllocationScope::EventAllocationScope(JSC::JSGlobalObject& globalObject)
+    : GCDOMVMScope(globalObject.vm())
+{
+}
+
 Ref<Event> Event::create(const AtomString& type, CanBubble canBubble, IsCancelable isCancelable, IsComposed isComposed)
 {
     return adoptRef(*new Event(EventInterfaceType::Event, type, canBubble, isCancelable, isComposed));
@@ -125,54 +135,53 @@ void Event::initEvent(const AtomString& eventTypeArg, bool canBubbleArg, bool ca
     m_immediatePropagationStopped = false;
     m_wasCanceled = false;
     m_isTrusted = false;
-    {
-        Locker targetLocker { m_targetLock };
-        m_target = nullptr;
-    }
+    m_target.clear(*this);
     m_type = eventTypeArg;
     m_canBubble = canBubbleArg;
     m_cancelable = cancelableArg;
 
-    m_underlyingEvent = nullptr;
+    m_underlyingEvent.clear(*this);
 }
 
-void Event::setTarget(RefPtr<EventTarget>&& target)
+void Event::setTarget(EventTarget* target)
 {
-    if (m_target == target)
+    if (m_target.get() == target)
         return;
 
-    {
-        Locker targetLocker { m_targetLock };
-        m_target = WTF::move(target);
-    }
-    if (m_target)
+    m_target.set(*this, target);
+    if (target)
         receivedTarget();
 }
 
-void Event::setCurrentTarget(RefPtr<EventTarget>&& currentTarget, std::optional<bool> isInShadowTree)
+// Out of line, so that Event.h does not instantiate Ref<EventTarget>.
+void Event::setTarget(Ref<EventTarget>&& target)
 {
-    m_currentTarget = WTF::move(currentTarget);
+    setTarget(target.ptr());
+}
+
+void Event::setCurrentTarget(EventTarget* currentTarget, std::optional<bool> isInShadowTree)
+{
+    m_currentTarget.set(*this, currentTarget);
     if (isInShadowTree)
         m_currentTargetIsInShadowTree = *isInShadowTree;
     else {
-        auto* targetNode = dynamicDowncast<Node>(m_currentTarget.get());
+        auto* targetNode = dynamicDowncast<Node>(currentTarget);
         m_currentTargetIsInShadowTree = targetNode && targetNode->isInShadowTree();
     }
 }
 
 void Event::setEventPath(const EventPath& path)
 {
-    m_eventPath = path;
+    m_eventPath = &path;
 }
 
 Vector<Ref<EventTarget>> Event::composedPath(JSC::JSGlobalObject& lexicalGlobalObject) const
 {
-    CheckedPtr eventPath = m_eventPath;
-    if (!eventPath)
+    if (!m_eventPath)
         return Vector<Ref<EventTarget>>();
     if (downcast<JSDOMGlobalObject>(&lexicalGlobalObject)->world().shadowRootIsAlwaysOpen())
-        return eventPath->computePathTreatingAllShadowRootsAsOpen();
-    return eventPath->computePathUnclosedToTarget(*protect(currentTarget()));
+        return m_eventPath->computePathTreatingAllShadowRootsAsOpen();
+    return m_eventPath->computePathUnclosedToTarget(*protect(currentTarget()));
 }
 
 void Event::setUnderlyingEvent(Event* underlyingEvent)
@@ -182,7 +191,7 @@ void Event::setUnderlyingEvent(Event* underlyingEvent)
         if (event == this)
             return;
     }
-    m_underlyingEvent = underlyingEvent;
+    m_underlyingEvent.set(*this, underlyingEvent);
 }
 
 DOMHighResTimeStamp Event::timeStampForBindings(ScriptExecutionContext& context) const
@@ -190,7 +199,7 @@ DOMHighResTimeStamp Event::timeStampForBindings(ScriptExecutionContext& context)
     RefPtr<Performance> performance;
     if (auto* globalScope = dynamicDowncast<WorkerGlobalScope>(context))
         performance = globalScope->performance();
-    else if (RefPtr document = dynamicDowncast<Document>(context)) {
+    else if (GCKeepAlivePtr document = dynamicDowncast<Document>(context)) {
         if (RefPtr window = document->window())
             performance = window->performance();
     }
@@ -216,16 +225,6 @@ void Event::resetAfterDispatch()
 
     InspectorInstrumentation::eventDidResetAfterDispatch(*this);
 }
-
-template<typename Visitor>
-void Event::visitInGCThread(Visitor& visitor)
-{
-    Locker targetLocker { m_targetLock };
-    addWebCoreOpaqueRoot(visitor, dynamicDowncast<Node>(m_target.get()));
-}
-
-template void Event::visitInGCThread(JSC::AbstractSlotVisitor&);
-template void Event::visitInGCThread(JSC::SlotVisitor&);
 
 String Event::debugDescription() const
 {

@@ -95,6 +95,11 @@ void SourceBufferList::clear()
     scheduleEvent(eventNames().removesourcebufferEvent);
 }
 
+void SourceBufferList::clearWithoutEvents()
+{
+    m_list.clear();
+}
+
 void SourceBufferList::replaceWith(Vector<Ref<SourceBuffer>>&& other)
 {
     int changeInSize = other.size() - m_list.size();

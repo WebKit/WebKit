@@ -23,6 +23,7 @@
 #include "SVGFECompositeElement.h"
 
 #include "FEComposite.h"
+#include "JSSVGFECompositeElement.h"
 #include "NodeName.h"
 #include "SVGElementTypeHelpers.h"
 #include "SVGNames.h"
@@ -32,7 +33,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGFECompositeElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(SVGFECompositeElement);
 
 inline SVGFECompositeElement::SVGFECompositeElement(const QualifiedName& tagName, Document& document)
     : SVGFilterPrimitiveStandardAttributes(tagName, document, PropertyRegistry::singleton())
@@ -52,9 +53,9 @@ inline SVGFECompositeElement::SVGFECompositeElement(const QualifiedName& tagName
     }
 }
 
-Ref<SVGFECompositeElement> SVGFECompositeElement::create(const QualifiedName& tagName, Document& document)
+SVGFECompositeElement& SVGFECompositeElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new SVGFECompositeElement(tagName, document));
+    return *new SVGFECompositeElement(tagName, document);
 }
 
 void SVGFECompositeElement::attributeChanged(const QualifiedName& name, const AtomString& oldValue, const AtomString& newValue, AttributeModificationReason attributeModificationReason)

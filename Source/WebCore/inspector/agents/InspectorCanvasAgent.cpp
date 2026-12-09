@@ -155,6 +155,9 @@ void InspectorCanvasAgent::internalEnable()
         for (SUPPRESS_UNCOUNTED_ARG auto* context : CanvasRenderingContext::instances()) {
             if (context->owningThreadUID() != currentThreadUID)
                 continue;
+            // Its canvas is dead and not swept yet (INTERFACE-CHANGES P4-XC).
+            if (context->canvasWasFoundDeadByGC())
+                continue;
             if (!is<CanvasRenderingContext2D>(context)
                 && !is<ImageBitmapRenderingContext>(context)
 #if ENABLE(OFFSCREEN_CANVAS)
@@ -500,6 +503,20 @@ void InspectorCanvasAgent::canvasContentsWillChange(CanvasBase& canvasBase, cons
 
 void InspectorCanvasAgent::canvasDestroyed(CanvasBase& canvasBase)
 {
+    // A canvas element that the GC collected tells its observers from its destructor, at sweep. Its context must not be
+    // ref()'d (that forwards to the dying canvas), and the InspectorCanvases' weak pointers to it, like those of every other
+    // context whose canvas died in the same collection, are already null: unbind them all (INTERFACE-CHANGES P4-XC).
+    if (SUPPRESS_UNCOUNTED_LOCAL auto* context = canvasBase.renderingContext(); context && context->canvasWasFoundDeadByGC()) {
+        Vector<Ref<InspectorCanvas>> collectedCanvases;
+        for (auto& inspectorCanvas : m_identifierToInspectorCanvas.values()) {
+            if (inspectorCanvas->canvasContextWasCollected())
+                collectedCanvases.append(inspectorCanvas);
+        }
+        for (auto& inspectorCanvas : collectedCanvases)
+            unbindCanvas(inspectorCanvas);
+        return;
+    }
+
     RefPtr context = canvasBase.renderingContext();
     if (!context)
         return;

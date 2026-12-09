@@ -97,7 +97,7 @@ void NavigationHistoryEntry::eventListenersDidChange()
 
 const String& NavigationHistoryEntry::url() const
 {
-    RefPtr document = dynamicDowncast<Document>(scriptExecutionContext());
+    GCKeepAlivePtr document = dynamicDowncast<Document>(scriptExecutionContext());
     // https://html.spec.whatwg.org/#dom-navigationhistoryentry-url (Step 2)
     if (!document || !document->isFullyActive())
         return emptyString();
@@ -110,7 +110,7 @@ const String& NavigationHistoryEntry::url() const
 // https://html.spec.whatwg.org/#concept-navigationhistoryentry-key
 String NavigationHistoryEntry::key() const
 {
-    RefPtr document = dynamicDowncast<Document>(scriptExecutionContext());
+    GCKeepAlivePtr document = dynamicDowncast<Document>(scriptExecutionContext());
     if (!document || !document->isFullyActive())
         return emptyString();
     return m_associatedHistoryItem->navigationAPIKey().toString();
@@ -119,7 +119,7 @@ String NavigationHistoryEntry::key() const
 // https://html.spec.whatwg.org/#concept-navigationhistoryentry-id
 String NavigationHistoryEntry::id() const
 {
-    RefPtr document = dynamicDowncast<Document>(scriptExecutionContext());
+    GCKeepAlivePtr document = dynamicDowncast<Document>(scriptExecutionContext());
     if (!document || !document->isFullyActive())
         return emptyString();
     return m_id.toString();
@@ -139,7 +139,7 @@ uint64_t NavigationHistoryEntry::index() const
 // https://html.spec.whatwg.org/multipage/nav-history-apis.html#dom-navigationhistoryentry-samedocument
 bool NavigationHistoryEntry::sameDocument() const
 {
-    RefPtr document = dynamicDowncast<Document>(scriptExecutionContext());
+    GCKeepAlivePtr document = dynamicDowncast<Document>(scriptExecutionContext());
     if (!document || !document->isFullyActive())
         return false;
     RefPtr currentItem = document->frame() ? document->frame()->loader().history().currentItem() : nullptr;
@@ -150,7 +150,7 @@ bool NavigationHistoryEntry::sameDocument() const
 
 JSC::JSValue NavigationHistoryEntry::getState(JSDOMGlobalObject& globalObject) const
 {
-    RefPtr document = dynamicDowncast<Document>(scriptExecutionContext());
+    GCKeepAlivePtr document = dynamicDowncast<Document>(scriptExecutionContext());
     if (!document || !document->isFullyActive())
         return JSC::jsUndefined();
 

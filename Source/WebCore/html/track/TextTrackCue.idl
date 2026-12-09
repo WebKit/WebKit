@@ -27,9 +27,9 @@
  // https://html.spec.whatwg.org/#texttrackcue
 
 [
+    ActiveDOMObject,
     Conditional=VIDEO,
-    CustomIsReachable,
-    JSCustomMarkFunction,
+    GCAllocated,
     SkipVTableValidation,
     LegacyFactoryFunctionEnabledBySetting=GenericCueAPIEnabled,
     Exposed=Window

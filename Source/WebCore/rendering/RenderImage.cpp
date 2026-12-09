@@ -340,7 +340,7 @@ void RenderImage::imageChanged(const Style::Image& image, const IntRect* rect)
     if (imageResource().errorOccurred()) {
         if (element() && !altText().isEmpty() && document().hasPendingStyleRecalc()) {
             m_needsToSetSizeForAltText = true;
-            protect(element())->invalidateStyle();
+            element()->invalidateStyle();
             return;
         }
         imageSizeChange = setImageSizeForAltText(protect(cachedImage()));
@@ -351,7 +351,7 @@ void RenderImage::imageChanged(const Style::Image& image, const IntRect* rect)
 
     if (RefPtr cachedImage = this->cachedImage(); cachedImage && cachedImage->currentFrameIsComplete()) {
         if (auto styleable = Styleable::fromRenderer(*this))
-            protect(document())->didLoadImage(styleable->element, cachedImage);
+            document().didLoadImage(styleable->element, cachedImage);
     }
 }
 
@@ -623,7 +623,7 @@ void RenderImage::imageFinishedLoading(const Style::Image& image)
         contentChanged(ContentChangeType::Image);
     }
 
-    if (RefPtr imageElement = dynamicDowncast<HTMLImageElement>(element()))
+    if (auto* imageElement = dynamicDowncast<HTMLImageElement>(element()))
         protect(page())->didFinishLoadingImageForElement(*imageElement);
 
     RenderReplaced::imageFinishedLoading(image);
@@ -760,7 +760,7 @@ void RenderImage::paintMissingImageState(PaintInfo& paintInfo, const LayoutPoint
     auto& fontCascade = style->fontCascade();
     auto& fontMetrics = fontCascade.metricsOfPrimaryFont();
     auto isHorizontal = writingMode().isHorizontal();
-    auto encodedDisplayString = protect(document())->displayStringModifiedByEncoding(altText);
+    auto encodedDisplayString = document().displayStringModifiedByEncoding(altText);
     auto textRun = RenderBlock::constructTextRun(encodedDisplayString, style, ExpansionBehavior::defaultBehavior(), RespectDirection | RespectDirectionOverride);
     auto textWidth = LayoutUnit { fontCascade.width(textRun) };
 
@@ -889,7 +889,7 @@ void RenderImage::paintReplaced(PaintInfo& paintInfo, const LayoutPoint& paintOf
             if (auto styleable = Styleable::fromRenderer(*this)) {
                 auto localVisibleRect = visibleRect;
                 localVisibleRect.moveBy(-paintOffset);
-                protect(document())->didPaintImage(styleable->element, protect(cachedImage()), localVisibleRect);
+                document().didPaintImage(styleable->element, protect(cachedImage()), localVisibleRect);
             }
         }
     }
@@ -897,7 +897,7 @@ void RenderImage::paintReplaced(PaintInfo& paintInfo, const LayoutPoint& paintOf
 
 void RenderImage::paintAreaElementFocusRing(PaintInfo& paintInfo, const LayoutPoint& paintOffset) const
 {
-    RefPtr areaElement = dynamicDowncast<HTMLAreaElement>(document().focusedElement());
+    GCKeepAlivePtr areaElement = dynamicDowncast<HTMLAreaElement>(document().focusedElement());
     if (!areaElement || areaElement->imageElement() != element())
         return;
 
@@ -987,7 +987,7 @@ ImageDrawResult RenderImage::paintIntoRect(PaintInfo& paintInfo, const FloatRect
         return ImageDrawResult::DidNothing;
 
     RefPtr cachedImage = this->cachedImage();
-    Ref documentOrigin = protect(document())->securityOrigin();
+    Ref documentOrigin = document().securityOrigin();
 
     if (paintInfo.paintBehavior.contains(PaintBehavior::RecordCanvasDrawable) && !cachedImage->isOriginClean(documentOrigin.ptr()))
         return ImageDrawResult::DidNothing;
@@ -1043,7 +1043,7 @@ ImageDrawResult RenderImage::paintIntoRect(PaintInfo& paintInfo, const FloatRect
 #endif
 
     if (drawResult != ImageDrawResult::DidNothing && element() && !paintInfo.context().paintingDisabled())
-        protect(element())->setHasEverPaintedImages(true);
+        element()->setHasEverPaintedImages(true);
 
     return drawResult;
 }
@@ -1098,7 +1098,7 @@ LayoutUnit RenderImage::minimumReplacedHeight() const
 
 RefPtr<HTMLMapElement> RenderImage::imageMap() const
 {
-    RefPtr imageElement = dynamicDowncast<HTMLImageElement>(element());
+    auto* imageElement = dynamicDowncast<HTMLImageElement>(element());
     return imageElement ? imageElement->associatedMapElement() : nullptr;
 }
 
@@ -1161,7 +1161,7 @@ void RenderImage::layout()
 
     // https://html.spec.whatwg.org/multipage/images.html#relevant-mutations
     // "If the element allows auto-sizes: ... its concrete object size width changes"
-    if (RefPtr imageElement = dynamicDowncast<HTMLImageElement>(element())) {
+    if (auto* imageElement = dynamicDowncast<HTMLImageElement>(element())) {
         if (imageElement->allowsAutoSizes())
             imageElement->scheduleAutoSizesResolution();
     }

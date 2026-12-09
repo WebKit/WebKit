@@ -219,7 +219,7 @@ void removeSubresourceURLAttributes(Ref<DocumentFragment>&& fragment, Function<b
         }
     }
     for (auto& [element, attribute] : borrow(attributesToRemove))
-        protect(element)->removeAttribute(attribute);
+        element->removeAttribute(attribute);
 }
 
 Ref<Page> createPageForSanitizingWebContent(Document* destinationDocument, std::optional<PageConfiguration>&& overrideConfiguration)
@@ -285,7 +285,7 @@ Ref<Page> createPageForSanitizingWebContent(Document* destinationDocument, std::
 String sanitizeMarkup(const String& rawHTML, Document* destinationDocument, MSOListQuirks msoListQuirks, NOESCAPE const Function<void(DocumentFragment&)>& fragmentSanitizer, NOESCAPE const Function<void(Element&)>& postLayoutSanitizer)
 {
     Ref page = createPageForSanitizingWebContent(destinationDocument);
-    RefPtr stagingDocument = page->localTopDocument();
+    auto* stagingDocument = page->localTopDocument();
     if (!stagingDocument)
         return String();
 
@@ -409,7 +409,7 @@ auto UserSelectNoneStateCache::computeState(Node& targetNode) -> State
         else if (RefPtr sibling = nextSibling(*currentNode); sibling && !foundMixed)
             currentNode = WTF::move(sibling);
         else {
-            RefPtr<Node> ancestor;
+            GCKeepAlivePtr<Node> ancestor;
             for (ancestor = parentNode(*currentNode); ancestor; ancestor = parentNode(*ancestor)) {
                 m_cache.set(*ancestor, state);
                 if (ancestor == &targetNode) {
@@ -659,7 +659,7 @@ inline StyledMarkupAccumulator::StyledMarkupAccumulator(const Position& start, c
 void StyledMarkupAccumulator::wrapWithNode(Node& node, bool convertBlocksToInlines, RangeFullySelectsNode rangeFullySelectsNode)
 {
     StringBuilder markup;
-    if (RefPtr element = dynamicDowncast<Element>(node))
+    if (auto* element = dynamicDowncast<Element>(node))
         appendStartTag(markup, *element, convertBlocksToInlines && isBlock(node), rangeFullySelectsNode);
     else
         appendNonElementNode(markup, node, nullptr);
@@ -816,11 +816,11 @@ void StyledMarkupAccumulator::appendCustomAttributes(StringBuilder& out, const E
             appendAttribute(out, element, { webkitattachmentpathAttr, AtomString { file->path() } }, namespaces);
             appendAttribute(out, element, { webkitattachmentbloburlAttr, AtomString { file->url().string() } }, namespaces);
         }
-    } else if (RefPtr imgElement = dynamicDowncast<HTMLImageElement>(element)) {
-        if (RefPtr attachment = imgElement->attachmentElement())
+    } else if (GCKeepAlivePtr imgElement = dynamicDowncast<HTMLImageElement>(element)) {
+        if (GCKeepAlivePtr attachment = imgElement->attachmentElement())
             appendAttribute(out, element, { webkitattachmentidAttr, AtomString { attachment->uniqueIdentifier() } }, namespaces);
-    } else if (RefPtr sourceElement = dynamicDowncast<HTMLSourceElement>(element)) {
-        if (RefPtr attachment = sourceElement->attachmentElement())
+    } else if (GCKeepAlivePtr sourceElement = dynamicDowncast<HTMLSourceElement>(element)) {
+        if (GCKeepAlivePtr attachment = sourceElement->attachmentElement())
             appendAttribute(out, element, { webkitattachmentidAttr, AtomString { attachment->uniqueIdentifier() } }, namespaces);
     }
 #else
@@ -894,7 +894,7 @@ void StyledMarkupAccumulator::appendStartTag(StringBuilder& out, const Element& 
         if (replacementType == SpanReplacementType::Slot)
             newInlineStyle->addDisplayContents();
 
-        if (RefPtr styledElement = dynamicDowncast<StyledElement>(element); styledElement && styledElement->inlineStyle())
+        if (auto* styledElement = dynamicDowncast<StyledElement>(element); styledElement && styledElement->inlineStyle())
             newInlineStyle->overrideWithStyle(protect(*styledElement->inlineStyle()));
 
 #if ENABLE(DATA_DETECTION)
@@ -944,17 +944,17 @@ RefPtr<Node> StyledMarkupAccumulator::serializeNodes(const Position& start, cons
     RefPtr startNode = start.firstNode();
     if (!startNode)
         return nullptr;
-    RefPtr pastEnd = end.computeNodeAfterPosition();
+    auto* pastEnd = end.computeNodeAfterPosition();
     if (!pastEnd && end.containerNode())
         pastEnd = nextSkippingChildren(*protect(end.containerNode()));
 
     if (!m_highestNodeToBeSerialized)
-        m_highestNodeToBeSerialized = traverseNodesForSerialization(*startNode, pastEnd.get(), NodeTraversalMode::DoNotEmitString);
+        m_highestNodeToBeSerialized = traverseNodesForSerialization(*startNode, pastEnd, NodeTraversalMode::DoNotEmitString);
 
     if (m_highestNodeToBeSerialized && m_highestNodeToBeSerialized->parentNode())
         lazyInitialize(m_wrappingStyle, EditingStyle::wrappingStyleForSerialization(*protect(m_highestNodeToBeSerialized->parentNode()), shouldAnnotate(), m_standardFontFamilySerializationMode));
 
-    return traverseNodesForSerialization(*startNode, pastEnd.get(), NodeTraversalMode::EmitString);
+    return traverseNodesForSerialization(*startNode, pastEnd, NodeTraversalMode::EmitString);
 }
 
 RefPtr<Node> StyledMarkupAccumulator::traverseNodesForSerialization(Node& startNode, Node* pastEnd, NodeTraversalMode traversalMode)
@@ -1071,7 +1071,7 @@ RefPtr<Node> StyledMarkupAccumulator::traverseNodesForSerialization(Node& startN
     
     ASSERT(lastNode || !depth);
     if (depth) {
-        for (RefPtr ancestor = parentNode(pastEnd ? *pastEnd : *lastNode); ancestor && depth; ancestor = parentNode(*ancestor))
+        for (auto* ancestor = parentNode(pastEnd ? *pastEnd : *lastNode); ancestor && depth; ancestor = parentNode(*ancestor))
             exitNode(*ancestor);
     }
 
@@ -1080,7 +1080,7 @@ RefPtr<Node> StyledMarkupAccumulator::traverseNodesForSerialization(Node& startN
 
 bool StyledMarkupAccumulator::appendNodeToPreserveMSOList(Node& node)
 {
-    if (RefPtr commentNode = dynamicDowncast<Comment>(node)) {
+    if (auto* commentNode = dynamicDowncast<Comment>(node)) {
         if (!m_inMSOList && commentNode->data() == "[if !supportLists]"_s)
             m_inMSOList = true;
         else if (m_inMSOList && commentNode->data() == "[endif]"_s)
@@ -1091,7 +1091,7 @@ bool StyledMarkupAccumulator::appendNodeToPreserveMSOList(Node& node)
         return true;
     }
     if (is<HTMLStyleElement>(node)) {
-        RefPtr textChild = dynamicDowncast<Text>(node.firstChild());
+        GCKeepAlivePtr textChild = dynamicDowncast<Text>(node.firstChild());
         if (!textChild)
             return false;
 
@@ -1151,15 +1151,15 @@ static bool propertyMissingOrEqualToNone(const StyleProperties* style, CSSProper
 static bool needInterchangeNewlineAfter(const VisiblePosition& v)
 {
     VisiblePosition next = v.next();
-    RefPtr upstreamNode = next.deepEquivalent().upstream().deprecatedNode();
-    RefPtr downstreamNode = v.deepEquivalent().downstream().deprecatedNode();
+    auto* upstreamNode = next.deepEquivalent().upstream().deprecatedNode();
+    auto* downstreamNode = v.deepEquivalent().downstream().deprecatedNode();
     // Add an interchange newline if a paragraph break is selected and a br won't already be added to the markup to represent it.
     return isEndOfParagraph(v) && isStartOfParagraph(next) && !(upstreamNode->hasTagName(brTag) && upstreamNode == downstreamNode);
 }
 
 static RefPtr<EditingStyle> styleFromMatchedRulesAndInlineDecl(Node& node)
 {
-    RefPtr element = dynamicDowncast<HTMLElement>(node);
+    GCKeepAlivePtr element = dynamicDowncast<HTMLElement>(node);
     if (!element)
         return nullptr;
 
@@ -1228,21 +1228,21 @@ static String serializePreservingVisualAppearanceInternal(const Position& start,
     if (!(start < end))
         return emptyString();
 
-    RefPtr commonAncestor = commonInclusiveAncestor(start, end);
+    GCKeepAlivePtr commonAncestor = commonInclusiveAncestor(start, end);
     if (!commonAncestor)
         return emptyString();
 
-    Ref document = *start.document();
+    GCKeepAliveRef document = *start.document();
     document->updateLayoutIgnorePendingStylesheets();
 
     VisiblePosition visibleStart { start };
     VisiblePosition visibleEnd { end };
 
     RefPtr body = enclosingElementWithTag(firstPositionInNode(*commonAncestor), bodyTag);
-    RefPtr<Element> fullySelectedRoot;
+    GCKeepAlivePtr<Element> fullySelectedRoot;
     // FIXME: Do this for all fully selected blocks, not just the body.
     if (body && VisiblePosition(firstPositionInNode(*body)) == visibleStart && VisiblePosition(lastPositionInNode(*body)) == visibleEnd)
-        fullySelectedRoot = body;
+        fullySelectedRoot = body.get();
     bool needsPositionStyleConversion = body && fullySelectedRoot == body && document->settings().shouldConvertPositionStyleOnCopy();
 
     RefPtr specialCommonAncestor = highestAncestorToWrapMarkup(start, end, *commonAncestor, annotate);
@@ -1269,7 +1269,7 @@ static String serializePreservingVisualAppearanceInternal(const Position& start,
 
     if (specialCommonAncestor && lastClosed) {
         // Also include all of the ancestors of lastClosed up to this special ancestor.
-        for (RefPtr ancestor = accumulator.parentNode(*lastClosed); ancestor; ancestor = accumulator.parentNode(*ancestor)) {
+        for (auto* ancestor = accumulator.parentNode(*lastClosed); ancestor; ancestor = accumulator.parentNode(*ancestor)) {
             if (ancestor == fullySelectedRoot && convertBlocksToInlines == ConvertBlocksToInlines::No) {
                 RefPtr<EditingStyle> fullySelectedRootStyle = styleFromMatchedRulesAndInlineDecl(*fullySelectedRoot);
 
@@ -1323,7 +1323,7 @@ static String serializePreservingVisualAppearanceInternal(const Position& start,
     if (preserveDirectionForInlineText == PreserveDirectionForInlineText::Yes)
         accumulator.wrapInBodyTagWithDirectionAttributeIfNecessary(visibleStart, visibleEnd);
 
-    RefPtr baseElement = preserveBaseElement == PreserveBaseElement::Yes ? document->firstBaseElement() : nullptr;
+    GCKeepAlivePtr baseElement = preserveBaseElement == PreserveBaseElement::Yes ? document->firstBaseElement() : nullptr;
     accumulator.prependHeadIfNecessary(baseElement.get());
 
     return accumulator.takeResults();
@@ -1390,13 +1390,13 @@ static void restoreAttachmentElementsInFragment(DocumentFragment& fragment)
     if (!DeprecatedGlobalSettings::attachmentElementEnabled())
         return;
 
-    RefPtr ownerDocument = fragment.ownerDocument();
+    GCKeepAlivePtr ownerDocument = fragment.ownerDocument();
     // When creating a fragment we must strip the webkit-attachment-path attribute after restoring the File object.
     Vector<Ref<HTMLAttachmentElement>> attachments;
     for (Ref attachment : descendantsOfType<HTMLAttachmentElement>(fragment))
         attachments.append(WTF::move(attachment));
 
-    for (Ref attachment : attachments) {
+    for (GCKeepAliveRef attachment : attachments) {
         attachment->setUniqueIdentifier(attachment->attributeWithoutSynchronization(webkitattachmentidAttr));
 
         auto attachmentPath = attachment->attachmentPath();
@@ -1421,7 +1421,7 @@ static void restoreAttachmentElementsInFragment(DocumentFragment& fragment)
         attachmentAssociatedElements.append(WTF::move(source));
 
     for (Ref attachmentAssociatedElement : attachmentAssociatedElements) {
-        Ref element = attachmentAssociatedElement->asHTMLElement();
+        GCKeepAliveRef element = attachmentAssociatedElement->asHTMLElement();
 
         auto attachmentIdentifier = element->attributeWithoutSynchronization(webkitattachmentidAttr);
         if (attachmentIdentifier.isEmpty())
@@ -1440,8 +1440,8 @@ static void restoreAttachmentElementsInFragment(DocumentFragment& fragment)
 Ref<DocumentFragment> createFragmentFromMarkup(Document& document, const String& markup, const String& baseURL, OptionSet<ParserContentPolicy> parserContentPolicy)
 {
     // We use a fake body element here to trick the HTML parser into using the InBody insertion mode.
-    auto fakeBody = HTMLBodyElement::create(document);
-    auto fragment = DocumentFragment::create(document);
+    GCKeepAliveRef fakeBody = HTMLBodyElement::create(document);
+    Ref fragment = DocumentFragment::create(document);
 
     fragment->parseHTML(markup, fakeBody, parserContentPolicy);
     restoreAttachmentElementsInFragment(fragment);
@@ -1472,7 +1472,7 @@ String serializeFragmentWithURLReplacement(const Node& node, SerializedNodes roo
 
 static void fillContainerFromString(ContainerNode& paragraph, const String& string)
 {
-    Ref document = paragraph.document();
+    GCKeepAliveRef document = paragraph.document();
 
     if (string.isEmpty()) {
         paragraph.appendChild(createBlockPlaceholderElement(document));
@@ -1495,7 +1495,7 @@ static void fillContainerFromString(ContainerNode& paragraph, const String& stri
                 paragraph.appendChild(createTabSpanElement(document, String { tabText.toString() }));
                 tabText.clear();
             }
-            Ref textNode = document->createTextNode(stringWithRebalancedWhitespace(s, first, i + 1 == numEntries));
+            GCKeepAliveRef textNode = document->createTextNode(stringWithRebalancedWhitespace(s, first, i + 1 == numEntries));
             paragraph.appendChild(textNode);
         }
 
@@ -1513,15 +1513,15 @@ static void fillContainerFromString(ContainerNode& paragraph, const String& stri
 bool isPlainTextMarkup(Node* node)
 {
     ASSERT(node);
-    RefPtr element = dynamicDowncast<HTMLDivElement>(*node);
+    GCKeepAlivePtr element = dynamicDowncast<HTMLDivElement>(*node);
     if (!element || element->hasAttributes())
         return false;
 
-    RefPtr firstChild = element->firstChild();
+    GCKeepAlivePtr firstChild = element->firstChild();
     if (!firstChild)
         return false;
 
-    RefPtr secondChild = firstChild->nextSibling();
+    auto* secondChild = firstChild->nextSibling();
     if (!secondChild)
         return firstChild->isTextNode() || firstChild->firstChild();
     
@@ -1533,14 +1533,14 @@ bool isPlainTextMarkup(Node* node)
 
 static bool contextPreservesNewline(const SimpleRange& context)
 {
-    RefPtr container = VisiblePosition(makeDeprecatedLegacyPosition(context.start)).deepEquivalent().containerNode();
+    GCKeepAlivePtr container = VisiblePosition(makeDeprecatedLegacyPosition(context.start)).deepEquivalent().containerNode();
     return container && container->renderer() && container->renderer()->style().preserveNewline();
 }
 
 Ref<DocumentFragment> createFragmentFromText(const SimpleRange& context, const String& text)
 {
     Ref document = context.start.document();
-    auto fragment = document->createDocumentFragment();
+    Ref fragment = document->createDocumentFragment();
     
     if (text.isEmpty())
         return fragment;
@@ -1548,7 +1548,7 @@ Ref<DocumentFragment> createFragmentFromText(const SimpleRange& context, const S
     String string = makeStringBySimplifyingNewLines(text);
 
     auto createHTMLBRElement = [document]() {
-        auto element = HTMLBRElement::create(document);
+        Ref element = HTMLBRElement::create(document);
         element->setAttributeWithoutSynchronization(classAttr, AppleInterchangeNewline);
         return element;
     };
@@ -1612,7 +1612,7 @@ Ref<DocumentFragment> createFragmentFromText(const SimpleRange& context, const S
 
 String documentTypeString(const Document& document)
 {
-    RefPtr documentType = document.doctype();
+    auto* documentType = document.doctype();
     if (!documentType)
         return emptyString();
     return serializeFragment(*documentType, SerializedNodes::SubtreeIncludingNode);
@@ -1630,8 +1630,8 @@ String urlToMarkup(const URL& url, const String& title)
 enum class DocumentFragmentMode : bool { New, ReuseForInnerOuterHTML };
 static ALWAYS_INLINE ExceptionOr<Ref<DocumentFragment>> createFragmentForMarkup(Element& contextElement, const String& markup, DocumentFragmentMode mode, OptionSet<ParserContentPolicy> parserContentPolicy, CustomElementRegistry* registry = nullptr, Element::CustomElementRegistryKind registryKind = Element::CustomElementRegistryKind::Window)
 {
-    Ref document = contextElement.hasTagName(templateTag) ? protect(contextElement.document())->ensureTemplateDocument() : contextElement.document();
-    auto fragment = mode == DocumentFragmentMode::New ? DocumentFragment::create(document.get()) : document->documentFragmentForInnerOuterHTML();
+    GCKeepAliveRef document = contextElement.hasTagName(templateTag) ? keepAlive(contextElement.document())->ensureTemplateDocument() : contextElement.document();
+    Ref fragment = mode == DocumentFragmentMode::New ? Ref { DocumentFragment::create(document.get()) } : document->documentFragmentForInnerOuterHTML();
     ASSERT(!fragment->hasChildNodes());
 
     if (registryKind == Element::CustomElementRegistryKind::Null)
@@ -1664,7 +1664,7 @@ RefPtr<DocumentFragment> createFragmentForTransformToFragment(Document& outputDo
         // Based on the documentation I can find, it looks like we want to start parsing the fragment in the InBody insertion mode.
         // Unfortunately, that's an implementation detail of the parser.
         // We achieve that effect here by passing in a fake body element as context for the fragment.
-        auto fakeBody = HTMLBodyElement::create(outputDoc);
+        GCKeepAliveRef fakeBody = HTMLBodyElement::create(outputDoc);
         fragment->parseHTML(WTF::move(sourceString), fakeBody, { ParserContentPolicy::AllowScriptingContent, ParserContentPolicy::DoNotMarkAlreadyStarted });
     } else if (sourceMIMEType == textPlainContentTypeAtom())
         fragment->parserAppendChild(Text::create(outputDoc, WTF::move(sourceString)));
@@ -1681,13 +1681,13 @@ RefPtr<DocumentFragment> createFragmentForTransformToFragment(Document& outputDo
 
 Ref<DocumentFragment> createFragmentForImageAndURL(Document& document, const String& url, PresentationSize preferredSize)
 {
-    auto imageElement = HTMLImageElement::create(document);
+    GCKeepAliveRef imageElement = HTMLImageElement::create(document);
     imageElement->setAttributeWithoutSynchronization(HTMLNames::srcAttr, AtomString { url });
     if (preferredSize.width)
         imageElement->setAttributeWithoutSynchronization(HTMLNames::widthAttr, AtomString::number(*preferredSize.width));
     if (preferredSize.height)
         imageElement->setAttributeWithoutSynchronization(HTMLNames::heightAttr, AtomString::number(*preferredSize.height));
-    auto fragment = document.createDocumentFragment();
+    Ref fragment = document.createDocumentFragment();
     fragment->appendChild(imageElement);
 
     return fragment;
@@ -1710,8 +1710,8 @@ static Vector<Ref<HTMLElement>> collectElementsToRemoveFromFragment(ContainerNod
 
 static void removeElementFromFragmentPreservingChildren(DocumentFragment& fragment, HTMLElement& element)
 {
-    RefPtr<Node> nextChild;
-    for (RefPtr child = element.firstChild(); child; child = nextChild) {
+    GCKeepAlivePtr<Node> nextChild;
+    for (auto* child = element.firstChild(); child; child = nextChild.get()) {
         nextChild = child->nextSibling();
         element.removeChild(*child);
         fragment.insertBefore(*child, &element);
@@ -1743,27 +1743,9 @@ ExceptionOr<Ref<DocumentFragment>> createContextualFragment(Element& element, co
     return fragment;
 }
 
-NODELETE static inline RefPtr<Text> singleTextChild(ContainerNode& node)
-{
-    return node.hasOneChild() ? dynamicDowncast<Text>(node.firstChild()) : nullptr;
-}
-
-static inline bool hasMutationEventListeners(const Document& document)
-{
-    return document.hasAnyListenerOfType({ Document::ListenerType::DOMSubtreeModified, Document::ListenerType::DOMNodeInserted,
-        Document::ListenerType::DOMNodeRemoved, Document::ListenerType::DOMNodeRemovedFromDocument, Document::ListenerType::DOMCharacterDataModified });
-}
-
-// We can use setData instead of replacing Text node as long as script can't observe the difference.
-static inline bool canUseSetDataOptimization(const Text& containerChild, const ChildListMutationScope& mutationScope)
-{
-    bool authorScriptMayHaveReference = containerChild.refCount();
-    return !authorScriptMayHaveReference && !mutationScope.canObserve() && !hasMutationEventListeners(protect(containerChild.document()));
-}
-
 ExceptionOr<void> replaceChildrenWithFragment(ContainerNode& container, Ref<DocumentFragment>&& fragment)
 {
-    Ref containerNode(container);
+    GCKeepAliveRef containerNode(container);
     ChildListMutationScope mutation(containerNode);
 
     if (!fragment->firstChild()) {
@@ -1771,21 +1753,16 @@ ExceptionOr<void> replaceChildrenWithFragment(ContainerNode& container, Ref<Docu
         return { };
     }
 
-    // We don't Use RefPtr here because canUseSetDataOptimization() below relies on the
-    // containerChild's ref count.
-    SUPPRESS_UNCOUNTED_LOCAL auto* containerChild = dynamicDowncast<Text>(containerNode->firstChild());
-    if (containerChild && !containerChild->nextSibling()) {
-        if (RefPtr fragmentChild = singleTextChild(fragment); fragmentChild && canUseSetDataOptimization(*containerChild, mutation)) {
-            protect(*containerChild)->setData(fragmentChild->data());
-            return { };
-        }
-        return containerNode->replaceChild(fragment, protect(*containerChild));
-    }
+    // The Text child is always replaced, never updated in place with setData(): with GC nodes nothing tells us
+    // whether script can reach it. A JS wrapper sets isGCExposed(), but a live Range (caretRangeFromPoint()),
+    // a CaretPosition or another GC object can hold it through a traced GCMember without a wrapper or a pin.
+    if (auto* containerChild = dynamicDowncast<Text>(containerNode->firstChild()); containerChild && !containerChild->nextSibling())
+        return containerNode->replaceChild(fragment, *containerChild);
 
     containerNode->removeChildren();
     auto result = containerNode->appendChild(fragment);
     ASSERT(!fragment->hasChildNodes());
-    ASSERT(!fragment->wrapper());
+    ASSERT(!fragment->hasMainWorldWrapper());
     return result;
 }
 

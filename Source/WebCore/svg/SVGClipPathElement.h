@@ -32,10 +32,9 @@ class RenderObject;
 enum class RepaintRectCalculation : bool;
 
 class SVGClipPathElement final : public SVGGraphicsElement {
-    WTF_MAKE_TZONE_ALLOCATED(SVGClipPathElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGClipPathElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGClipPathElement);
 public:
-    static Ref<SVGClipPathElement> create(const QualifiedName&, Document&);
+    static SVGClipPathElement& create(const QualifiedName&, Document&);
 
     SVGUnitTypes::SVGUnitType clipPathUnits() const { return m_clipPathUnits->currentValue<SVGUnitTypes::SVGUnitType>(); }
     SVGAnimatedEnumeration& clipPathUnitsAnimated() LIFETIME_BOUND { return m_clipPathUnits; }

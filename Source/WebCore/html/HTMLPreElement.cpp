@@ -26,12 +26,13 @@
 #include "CSSPropertyNames.h"
 #include "CSSValueKeywords.h"
 #include "HTMLNames.h"
+#include "JSHTMLPreElement.h"
 #include "MutableStyleProperties.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLPreElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLPreElement);
 
 using namespace HTMLNames;
 
@@ -40,9 +41,9 @@ inline HTMLPreElement::HTMLPreElement(const QualifiedName& tagName, Document& do
 {
 }
 
-Ref<HTMLPreElement> HTMLPreElement::create(const QualifiedName& tagName, Document& document)
+HTMLPreElement& HTMLPreElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new HTMLPreElement(tagName, document));
+    return *new HTMLPreElement(tagName, document);
 }
 
 bool HTMLPreElement::hasPresentationalHintsForAttribute(const QualifiedName& name) const

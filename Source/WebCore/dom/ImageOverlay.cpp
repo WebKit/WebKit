@@ -115,7 +115,7 @@ static const AtomString& imageOverlayBlockClass()
 
 bool hasOverlay(const HTMLElement& element)
 {
-    RefPtr shadowRoot = element.shadowRoot();
+    GCKeepAlivePtr shadowRoot = element.shadowRoot();
     if (!shadowRoot || shadowRoot->mode() != ShadowRootMode::UserAgent) [[likely]]
         return false;
 
@@ -146,7 +146,7 @@ std::optional<CharacterRange> characterRange(const VisibleSelection& selection)
         return std::nullopt;
 
     std::optional<SimpleRange> imageOverlayRange;
-    for (Ref ancestor : ancestorsOfType<HTMLDivElement>(protect(*selection.start().containerNode()))) {
+    for (GCKeepAliveRef ancestor : ancestorsOfType<HTMLDivElement>(*selection.start().containerNode())) {
         if (ancestor->getIdAttribute() == imageOverlayElementIdentifier()) {
             imageOverlayRange = makeRangeSelectingNodeContents(ancestor);
             break;
@@ -167,7 +167,7 @@ bool isInsideOverlay(const VisibleSelection& selection)
 
 bool isInsideOverlay(const SimpleRange& range)
 {
-    RefPtr commonAncestor = commonInclusiveAncestor<ComposedTree>(range);
+    auto* commonAncestor = commonInclusiveAncestor<ComposedTree>(range);
     if (!commonAncestor)
         return false;
 
@@ -191,7 +191,7 @@ bool isOverlayText(const Node& node)
     if (!host)
         return false;
 
-    if (RefPtr overlay = protect(host->userAgentShadowRoot())->getElementById(imageOverlayElementIdentifier()))
+    if (RefPtr overlay = host->userAgentShadowRoot()->getElementById(imageOverlayElementIdentifier()))
         return node.isDescendantOf(*overlay);
 
     return false;
@@ -202,7 +202,7 @@ void removeOverlaySoonIfNeeded(HTMLElement& element)
     if (!hasOverlay(element))
         return;
 
-    protect(protect(element.document())->eventLoop())->queueTask(TaskSource::InternalAsyncTask, [weakElement = WeakPtr { element }] {
+    protect(keepAlive(element.document())->eventLoop())->queueTask(TaskSource::InternalAsyncTask, [weakElement = WeakPtr { element }] {
         RefPtr element = weakElement.get();
         if (!element)
             return;
@@ -238,7 +238,7 @@ IntRect containerRect(HTMLElement& element)
 static void installImageOverlayStyleSheet(ShadowRoot& shadowRoot)
 {
     static MainThreadNeverDestroyed<const String> shadowStyle(StringImpl::createWithoutCopying(imageOverlayUserAgentStyleSheet));
-    Ref style = HTMLStyleElement::create(HTMLNames::styleTag, protect(shadowRoot.document()), false);
+    Ref style = HTMLStyleElement::create(HTMLNames::styleTag, shadowRoot.document(), false);
     style->setTextContent(String { shadowStyle });
     shadowRoot.appendChild(WTF::move(style));
 }
@@ -282,19 +282,19 @@ static Elements updateSubtree(HTMLElement& element, const TextRecognitionResult&
         return nullptr;
     })();
 
-    if (RefPtr shadowRoot = element.shadowRoot()) {
+    if (GCKeepAlivePtr shadowRoot = element.shadowRoot()) {
         if (auto* renderer = dynamicDowncast<RenderImage>(element.renderer()))
             renderer->setHasImageOverlay();
 
         if (hasOverlay(element)) {
-            RefPtr<ContainerNode> containerForImageOverlay;
+            GCKeepAlivePtr<ContainerNode> containerForImageOverlay;
             if (mediaControlsContainer)
-                containerForImageOverlay = mediaControlsContainer;
+                containerForImageOverlay = mediaControlsContainer.get();
             else
-                containerForImageOverlay = shadowRoot;
-            for (Ref child : childrenOfType<HTMLDivElement>(*containerForImageOverlay)) {
-                if (child->getIdAttribute() == imageOverlayElementIdentifier()) {
-                    elements.root = &child.get();
+                containerForImageOverlay = shadowRoot.get();
+            for (auto& child : childrenOfType<HTMLDivElement>(*containerForImageOverlay)) {
+                if (child.getIdAttribute() == imageOverlayElementIdentifier()) {
+                    elements.root = &child;
                     hadExistingElements = true;
                     continue;
                 }
@@ -320,8 +320,8 @@ static Elements updateSubtree(HTMLElement& element, const TextRecognitionResult&
 
             ASSERT(childElement->hasClassName(imageOverlayLineClass()));
             Vector<Ref<HTMLElement>> lineChildren;
-            for (Ref text : childrenOfType<HTMLDivElement>(childElement.get()))
-                lineChildren.append(text.get());
+            for (auto& text : childrenOfType<HTMLDivElement>(childElement.get()))
+                lineChildren.append(text);
             elements.lines.append({ childElement.get(), WTF::move(lineChildren), childrenOfType<HTMLBRElement>(childElement.get()).first() });
         }
 
@@ -369,7 +369,7 @@ static Elements updateSubtree(HTMLElement& element, const TextRecognitionResult&
         })();
 
         if (!canUseExistingElements) {
-            protect(elements.root)->removeChildren();
+            elements.root->removeChildren();
             elements = { elements.root, { }, { }, { } };
         }
     }
@@ -377,8 +377,8 @@ static Elements updateSubtree(HTMLElement& element, const TextRecognitionResult&
     if (result.isEmpty())
         return { };
 
-    Ref document = element.document();
-    Ref shadowRoot = element.ensureUserAgentShadowRoot();
+    GCKeepAliveRef document = element.document();
+    auto& shadowRoot = element.ensureUserAgentShadowRoot();
     if (!canUseExistingElements) {
         if (!elements.root) {
             Ref rootContainer = HTMLDivElement::create(document.get());
@@ -390,21 +390,21 @@ static Elements updateSubtree(HTMLElement& element, const TextRecognitionResult&
             if (mediaControlsContainer)
                 mediaControlsContainer->appendChild(rootContainer);
             else
-                shadowRoot->appendChild(rootContainer);
+                shadowRoot.appendChild(rootContainer);
             elements.root = rootContainer.copyRef();
         }
         elements.lines.reserveInitialCapacity(result.lines.size());
         for (auto& line : result.lines) {
             Ref lineContainer = HTMLDivElement::create(document.get());
             protect(lineContainer->classList())->add(imageOverlayLineClass());
-            protect(elements.root)->appendChild(lineContainer);
+            elements.root->appendChild(lineContainer);
             LineElements lineElements { lineContainer, { }, { } };
             lineElements.children.reserveInitialCapacity(line.children.size());
             for (size_t childIndex = 0; childIndex < line.children.size(); ++childIndex) {
                 auto& child = line.children[childIndex];
                 Ref textContainer = HTMLDivElement::create(document.get());
                 protect(textContainer->classList())->add(imageOverlayTextClass());
-                protect(textContainer)->setUserAgentPart(UserAgentParts::internalImageOverlayText());
+                textContainer->setUserAgentPart(UserAgentParts::internalImageOverlayText());
                 lineContainer->appendChild(textContainer);
                 textContainer->appendChild(Text::create(document.get(), child.hasLeadingWhitespace ? makeString('\n', child.text) : String { child.text }));
                 lineElements.children.append(WTF::move(textContainer));
@@ -424,7 +424,7 @@ static Elements updateSubtree(HTMLElement& element, const TextRecognitionResult&
         for (auto& dataDetector : result.dataDetectors) {
             auto dataDetectorContainer = DataDetection::createElementForImageOverlay(document.get(), dataDetector);
             protect(dataDetectorContainer->classList())->add(imageOverlayDataDetectorClass());
-            protect(elements.root)->appendChild(dataDetectorContainer);
+            elements.root->appendChild(dataDetectorContainer);
             elements.dataDetectors.append(WTF::move(dataDetectorContainer));
         }
 #endif // ENABLE(DATA_DETECTION)
@@ -444,13 +444,13 @@ static Elements updateSubtree(HTMLElement& element, const TextRecognitionResult&
             if (lines.size() > maxLineCountForCenterAlignedText)
                 blockContainer->setInlineStyleProperty(CSSPropertyID::TextAlign, CSSValueID::Start);
 
-            protect(elements.root)->appendChild(blockContainer);
+            elements.root->appendChild(blockContainer);
             elements.blocks.append(WTF::move(blockContainer));
         }
     }
 
     if (!hadExistingElements)
-        installImageOverlayStyleSheet(shadowRoot.get());
+        installImageOverlayStyleSheet(shadowRoot);
 
     return elements;
 }

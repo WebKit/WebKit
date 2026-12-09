@@ -42,11 +42,11 @@ enum class Relation : uint8_t;
 // TODO(tannal): We need to move all code for links from MathMLElement to MathMLAnchorElement
 // Once the legacy href attribute on all MathML elements is removed.
 class MathMLAnchorElement final : public MathMLRowElement, public URLDecomposition {
-    WTF_MAKE_TZONE_ALLOCATED(MathMLAnchorElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(MathMLAnchorElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(MathMLAnchorElement);
 
 public:
-    static Ref<MathMLAnchorElement> create(const QualifiedName&, Document&);
+    template<typename Visitor> void visitGCMembers(Visitor&) const; // + its GCMembers (phase3-spec §8.2)
+    static MathMLAnchorElement& create(const QualifiedName&, Document&);
     virtual ~MathMLAnchorElement();
 
     WEBCORE_EXPORT URL href() const;
@@ -74,7 +74,7 @@ private:
     void attributeChanged(const QualifiedName&, const AtomString& oldValue, const AtomString& newValue, AttributeModificationReason) final;
 
     OptionSet<Relation> m_linkRelations;
-    const std::unique_ptr<DOMTokenList> m_relList;
+    GCMember<DOMTokenList> m_relList; // Traced (visitGCMembers).
 };
 
 } // namespace WebCore

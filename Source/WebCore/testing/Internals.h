@@ -105,6 +105,8 @@ class HTMLVideoElement;
 class ImageData;
 class InspectorStubFrontend;
 class EventTargetForTesting;
+class GCTestEventTarget;
+class GCTestObject;
 class InternalSettings;
 class InternalsMapLike;
 class InternalsSetLike;
@@ -839,6 +841,22 @@ public:
 
     bool isFromCurrentWorld(JSC::JSValue) const;
     JSC::JSValue evaluateInWorldIgnoringException(const String& name, const String& source);
+
+    Ref<GCTestObject> createGCTestObject(const String& name);
+    Ref<GCTestEventTarget> createGCTestEventTarget(const String& name);
+    unsigned gcTestObjectLiveCount() const;
+    unsigned gcTestEventTargetLiveCount() const;
+    void pinGCTestObject(GCTestObject&);
+    void unpinGCTestObjects();
+    Vector<String> gcDOMPinnedObjects() const;
+    // Leak debugging: a GCDebugging heap snapshot (JSON) of the main VM, the GC DOM pinned cells as
+    // "<cell address> <type> <pin count>", and the address of a live document's GC cell (as the snapshot prints it).
+    String gcDebuggingHeapSnapshot() const;
+    Vector<String> gcDOMPinnedCells() const;
+    ExceptionOr<String> gcCellAddressOfDocument(const String& documentIdentifier) const;
+    unsigned gcDOMReleasePinsBeforeVMDestructionCount() const;
+    unsigned gcDOMRootedStackObjectCount() const;
+    ExceptionOr<String> evaluateInIsolatedWorldWithGCTestObject(const String& worldName, GCTestObject&, const String& source);
 
     void setUsesOverlayScrollbars(bool);
 
@@ -1928,6 +1946,7 @@ private:
     RefPtr<MockMediaDeviceRouteController> m_mockMediaDeviceRouteController;
 #endif
     WeakHashSet<ReadableStream> m_observedLiveReadableStreams;
+    Vector<Ref<GCTestObject>> m_pinnedGCTestObjects;
 };
 
 } // namespace WebCore

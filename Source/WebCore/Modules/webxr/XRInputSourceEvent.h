@@ -36,7 +36,7 @@ class WebXRFrame;
 class WebXRInputSource;
 
 class XRInputSourceEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(XRInputSourceEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(XRInputSourceEvent);
 public:
     struct Init : EventInit {
         Ref<WebXRFrame> frame;

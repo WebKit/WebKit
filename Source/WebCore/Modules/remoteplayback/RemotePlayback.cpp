@@ -69,8 +69,10 @@ RemotePlayback::~RemotePlayback() = default;
 
 WebCoreOpaqueRoot RemotePlayback::opaqueRoot() const
 {
-    // Cannot ref m_mediaElement here since this may get called on a GC thread.
-    SUPPRESS_UNCOUNTED_ARG return root(m_mediaElement.get());
+    // The node form (INTERFACE-CHANGES P5-L2): the wrapper's visit (GenerateAddOpaqueRoot) marks the media element, and so
+    // its tree. Cannot ref m_mediaElement here since this may get called on a GC thread.
+    SUPPRESS_UNCOUNTED_LOCAL auto* mediaElement = m_mediaElement.get();
+    return mediaElement ? WebCoreOpaqueRoot::forNode(*mediaElement) : WebCoreOpaqueRoot { nullptr };
 }
 
 Node* RemotePlayback::ownerNode() const
@@ -295,7 +297,7 @@ void RemotePlayback::shouldPlayToRemoteTargetChanged(bool shouldPlayToRemoteTarg
     else
         disconnect();
 
-    if (RefPtr mediaElement = m_mediaElement.get())
+    if (auto* mediaElement = m_mediaElement.get())
         mediaElement->remoteHasAvailabilityCallbacksChanged();
 }
 
@@ -392,7 +394,7 @@ void RemotePlayback::playbackTargetPickerWasDismissed()
     for (auto& promise : std::exchange(m_promptPromises, { }))
         promise->reject(ExceptionCode::NotAllowedError);
 
-    if (RefPtr mediaElement = m_mediaElement.get())
+    if (auto* mediaElement = m_mediaElement.get())
         mediaElement->remoteHasAvailabilityCallbacksChanged();
 }
 

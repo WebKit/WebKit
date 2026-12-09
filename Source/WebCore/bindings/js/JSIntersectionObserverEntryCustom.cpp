@@ -35,7 +35,7 @@ namespace WebCore {
 template<typename Visitor>
 void JSIntersectionObserverEntry::visitAdditionalChildrenInGCThread(Visitor& visitor)
 {
-    addWebCoreOpaqueRoot(visitor, wrapped().target());
+    // The target is a GCMember, traced by the C++ object's visitGCMembers().
     addWebCoreOpaqueRoot(visitor, wrapped().boundingClientRect());
     addWebCoreOpaqueRoot(visitor, wrapped().intersectionRect());
     addWebCoreOpaqueRoot(visitor, wrapped().rootBounds());

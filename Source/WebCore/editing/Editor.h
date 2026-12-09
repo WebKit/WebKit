@@ -33,6 +33,8 @@
 #include <WebCore/EditorInternalCommand.h>
 #include <WebCore/FindOptions.h>
 #include <WebCore/FrameSelection.h>
+#include <WebCore/GCMember.h>
+#include <WebCore/GCOwnedRef.h>
 #include <WebCore/LocalFrame.h>
 #include <WebCore/PasteboardWriterData.h>
 #include <WebCore/ScrollView.h>
@@ -432,7 +434,7 @@ public:
     WEBCORE_EXPORT bool hasBidiSelection() const;
 
     // international text input composition
-    bool hasComposition() const { return m_compositionNode; }
+    bool hasComposition() const { return !!m_compositionNode; }
     WEBCORE_EXPORT void setComposition(const String&, const Vector<CompositionUnderline>&, const Vector<CompositionHighlight>&, const HashMap<String, Vector<CharacterRange>>&, unsigned selectionStart, unsigned selectionEnd);
 #if PLATFORM(COCOA)
     WEBCORE_EXPORT void setWritingSuggestion(const String&, const CharacterRange& selection);
@@ -449,6 +451,8 @@ public:
 
     // getting international text input composition state (for use by text painting)
     Text* compositionNode() const LIFETIME_BOUND { return m_compositionNode.get(); }
+    // GC thread, from Document::visitGCMembers: m_compositionNode is owned by the document.
+    template<typename Visitor> void visitGCMembers(Visitor& visitor, const Document& owner) const { m_compositionNode.visit(visitor, owner); }
     unsigned compositionStart() const { return m_compositionStart; }
     unsigned compositionEnd() const { return m_compositionEnd; }
     bool compositionUsesCustomUnderlines() const { return !m_customCompositionUnderlines.isEmpty(); }
@@ -744,9 +748,9 @@ private:
     Vector<SimpleRange> findAllMatches(const String& searchText, const std::optional<SimpleRange>&, FindOptions searchOptions, std::optional<unsigned> limit);
 
     WeakPtr<EditorClient> m_client;
-    WeakRef<Document, WeakPtrImplWithEventTargetData> m_document;
+    GCOwnedRef<Document> m_document; // The owner.
     RefPtr<CompositeEditCommand> m_lastEditCommand;
-    RefPtr<Text> m_compositionNode;
+    GCMember<Text> m_compositionNode; // Owned by the document.
     unsigned m_compositionStart;
     unsigned m_compositionEnd;
     Vector<CompositionUnderline> m_customCompositionUnderlines;

@@ -115,7 +115,7 @@ static IPAddressSpace effectiveTargetAddressSpace(const Frame& frame, const URL&
 
 bool MixedContentChecker::shouldUpgradeInsecureContent(LocalFrame& frame, IsUpgradable isUpgradable, const URL& url, FetchOptions::Destination destination, Initiator initiator, IPAddressSpace targetAddressSpace)
 {
-    RefPtr document = frame.document();
+    GCKeepAlivePtr document = frame.document();
     if (!document || isUpgradable != IsUpgradable::Yes)
         return false;
 
@@ -155,7 +155,7 @@ bool MixedContentChecker::canModifyRequest(const URL& url, FetchOptions::Destina
 
 static bool shouldAllowConnectionWithPotentiallyInsecureProtocol(Frame& frame, const URL& url, MixedContentChecker::IsUpgradable isUpgradable)
 {
-    if (RefPtr localFrame = dynamicDowncast<const LocalFrame>(frame); localFrame && protect(localFrame->document())->quirks().shouldAllowMixedContentConnectionToLoopback(url))
+    if (RefPtr localFrame = dynamicDowncast<const LocalFrame>(frame); localFrame && keepAlive(localFrame->document())->quirks().shouldAllowMixedContentConnectionToLoopback(url))
         return true;
     return shouldTreatAsPotentiallyTrustworthy(url) && isUpgradable == MixedContentChecker::IsUpgradable::Yes;
 }

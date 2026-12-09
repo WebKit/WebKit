@@ -37,6 +37,7 @@
 #include "Document.h"
 #include "ExceptionOr.h"
 #include "HTMLNames.h"
+#include "JSHTMLDivElement.h"
 #include "KeyboardEvent.h"
 #include "NodeDocument.h"
 #include "PlatformLocale.h"
@@ -51,7 +52,9 @@ namespace WebCore {
 
 using namespace HTMLNames;
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(DateTimeEditElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(DateTimeEditElement, HTMLDivElement);
+
+static_assert(gcWeakPtrBasesAreValid<DateTimeEditElement>());
 
 DateTimeEditElement::LayoutParameters::LayoutParameters(Locale& locale)
     : locale(locale)
@@ -91,7 +94,7 @@ bool DateTimeEditBuilder::build(const String& formatString)
 
 void DateTimeEditBuilder::visitField(DateTimeFormat::FieldType fieldType, int count)
 {
-    Ref document = m_editElement->document();
+    GCKeepAliveRef document = m_editElement->document();
 
     switch (fieldType) {
     case DateTimeFormat::FieldTypeDayOfMonth: {
@@ -182,8 +185,8 @@ void DateTimeEditBuilder::visitLiteral(const String& text)
 {
     ASSERT(text.length());
 
-    Ref document = m_editElement->document();
-    Ref element = HTMLDivElement::create(document.get());
+    GCKeepAliveRef document = m_editElement->document();
+    GCKeepAliveRef element = HTMLDivElement::create(document.get());
     ScriptDisallowedScope::EventAllowedScope eventAllowedScope { element };
     element->setUserAgentPart(UserAgentParts::webkitDatetimeEditText());
 
@@ -198,7 +201,7 @@ void DateTimeEditBuilder::visitLiteral(const String& text)
         element->setInlineStyleProperty(CSSPropertyID::MarginInlineEnd, -1, CSSUnitType::Px);
 
     element->appendChild(Text::create(document.get(), String { text }));
-    protect(m_editElement->fieldsWrapperElement())->appendChild(element);
+    m_editElement->fieldsWrapperElement().appendChild(element);
 }
 
 DateTimeEditElementEditControlOwner::~DateTimeEditElementEditControlOwner() = default;
@@ -223,13 +226,13 @@ void DateTimeEditElement::addField(Ref<DateTimeFieldElement> field)
     if (m_fields.size() == m_fields.capacity())
         return;
     m_fields.append(field);
-    protect(fieldsWrapperElement())->appendChild(field);
+    fieldsWrapperElement().appendChild(field);
 }
 
 size_t DateTimeEditElement::fieldIndexOf(const DateTimeFieldElement& fieldToFind) const
 {
     return m_fields.findIf([&] (auto& field) {
-        return field.ptr() == &fieldToFind;
+        return WTF::getPtr(field) == &fieldToFind;
     });
 }
 
@@ -253,18 +256,18 @@ DateTimeFieldElement* DateTimeEditElement::focusedFieldElement() const
 {
     RefPtr focusedElement = document().focusedElement();
     auto fieldIndex = m_fields.findIf([&] (auto& field) {
-        return field.ptr() == focusedElement.get();
+        return WTF::getPtr(field) == focusedElement.get();
     });
 
     if (fieldIndex == notFound)
         return nullptr;
 
-    return m_fields[fieldIndex].ptr();
+    return WTF::getPtr(m_fields[fieldIndex]);
 }
 
-Ref<DateTimeEditElement> DateTimeEditElement::create(Document& document, DateTimeEditElementEditControlOwner& editControlOwner)
+DateTimeEditElement& DateTimeEditElement::create(Document& document, DateTimeEditElementEditControlOwner& editControlOwner)
 {
-    Ref element = adoptRef(*new DateTimeEditElement(document, editControlOwner));
+    GCKeepAliveRef element = *new DateTimeEditElement(document, editControlOwner);
     ScriptDisallowedScope::EventAllowedScope eventAllowedScope { element };
     element->setUserAgentPart(UserAgentParts::webkitDatetimeEdit());
     return element;
@@ -273,16 +276,16 @@ Ref<DateTimeEditElement> DateTimeEditElement::create(Document& document, DateTim
 void DateTimeEditElement::layout(const LayoutParameters& layoutParameters)
 {
     if (!firstChild()) {
-        Ref element = HTMLDivElement::create(protect(document()).get());
+        GCKeepAliveRef element = HTMLDivElement::create(protect(document()).get());
         appendChild(element);
         element->setUserAgentPart(UserAgentParts::webkitDatetimeEditFieldsWrapper());
     }
 
-    Ref fieldsWrapper = fieldsWrapperElement();
-    RefPtr focusedField = focusedFieldElement();
+    GCKeepAliveRef fieldsWrapper = fieldsWrapperElement();
+    GCKeepAlivePtr focusedField = focusedFieldElement();
 
     DateTimeEditBuilder builder(*this, layoutParameters);
-    RefPtr lastChildToBeRemoved = fieldsWrapper->lastChild();
+    auto* lastChildToBeRemoved = fieldsWrapper->lastChild();
     if (!builder.build(layoutParameters.dateTimeFormat) || m_fields.isEmpty()) {
         lastChildToBeRemoved = fieldsWrapper->lastChild();
         builder.build(layoutParameters.fallbackDateTimeFormat);
@@ -305,7 +308,7 @@ void DateTimeEditElement::layout(const LayoutParameters& layoutParameters)
     }
 
     if (lastChildToBeRemoved) {
-        while (RefPtr childNode = fieldsWrapper->firstChild()) {
+        while (auto* childNode = fieldsWrapper->firstChild()) {
             fieldsWrapper->removeChild(*childNode);
             if (childNode == lastChildToBeRemoved)
                 break;
@@ -321,7 +324,7 @@ void DateTimeEditElement::didBlurFromField(Event& event)
 
     if (RefPtr newFocusedElement = event.relatedTarget()) {
         bool didFocusSiblingField = notFound != m_fields.findIf([&] (auto& field) {
-            return field.ptr() == newFocusedElement.get();
+            return WTF::getPtr(field) == newFocusedElement.get();
         });
 
         if (didFocusSiblingField)
@@ -340,9 +343,9 @@ void DateTimeEditElement::fieldValueChanged()
 bool DateTimeEditElement::focusOnNextFocusableField(size_t startIndex)
 {
     for (size_t i = startIndex; i < m_fields.size(); ++i) {
-        Ref field = m_fields[i];
-        if (field->isFocusable()) {
-            field->focus();
+        auto& field = *WTF::getPtr(m_fields[i]);
+        if (field.isFocusable()) {
+            field.focus();
             return true;
         }
     }
@@ -372,9 +375,9 @@ bool DateTimeEditElement::focusOnPreviousField(const DateTimeFieldElement& field
     auto fieldIndex = startFieldIndex;
     while (fieldIndex > 0) {
         --fieldIndex;
-        Ref field = m_fields[fieldIndex];
-        if (field->isFocusable()) {
-            field->focus();
+        auto& field = *WTF::getPtr(m_fields[fieldIndex]);
+        if (field.isFocusable()) {
+            field.focus();
             return true;
         }
     }

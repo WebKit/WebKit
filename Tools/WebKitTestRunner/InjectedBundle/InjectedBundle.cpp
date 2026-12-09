@@ -223,6 +223,14 @@ void InjectedBundle::reportLiveDocuments(WKBundlePageRef page)
     // Release memory again, after the GC and timer fire. This is necessary to clear entries from CachedResourceLoader's m_documentResources in some scenarios.
     WKBundleReleaseMemory(m_bundle.get());
 
+    // The GC DOM objects still pinned after the GC, for the --world-leaks report. Posted before
+    // "LiveDocuments", which completes the UI process's leak check.
+    auto pinnedObjects = adoptWK(WKMutableArrayCreate());
+    for (auto& entry : WebCoreTestSupport::gcDOMPinnedObjects())
+        WKArrayAppendItem(pinnedObjects.get(), toWK(entry).get());
+    WKBundlePagePostMessage(page, toWK("GCDOMPinnedObjects").get(), pinnedObjects.get());
+    WebCoreTestSupport::dumpGCDOMRetainingPathsOfFramelessDocumentsIfRequested("world leak check"_s);
+
     const bool excludeDocumentsInPageGroup = true;
     WKBundlePagePostMessage(page, toWK("LiveDocuments").get(), adoptWK(WKBundleGetLiveDocumentURLsForTesting(m_bundle.get(), excludeDocumentsInPageGroup)).get());
 }
@@ -251,6 +259,11 @@ void InjectedBundle::didReceiveMessageToPage(WKBundlePageRef page, WKStringRef m
 
         if (auto options = stringValue(messageBodyDictionary, "JSCOptions"))
             JSC::Options::setOptions(makeUTF8CString(toWTFString(options)).legacyCStringPointer());
+
+        // Release the JS callbacks the finished test registered but that never ran, before the GC and the
+        // world leak check: they are protected, so they would keep the test's global object and document alive.
+        EventSendingController::clearScrollCompletionCallbacks();
+        TestRunner::clearTestRunnerCallbacks();
 
         if (booleanValue(messageBodyDictionary, "ShouldGC"))
             WKBundleGarbageCollectJavaScriptObjects(m_bundle.get());
@@ -405,7 +418,7 @@ void InjectedBundle::beginTesting(WKDictionaryRef settings, BegingTestingMode te
 
     m_testRunner->setAcceptsEditing(true);
     m_testRunner->setTabKeyCyclesThroughElements(true);
-    m_testRunner->clearTestRunnerCallbacks();
+    TestRunner::clearTestRunnerCallbacks();
 
     if (m_timeout > 0_s)
         m_testRunner->setCustomTimeout(m_timeout);

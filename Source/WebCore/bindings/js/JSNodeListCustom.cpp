@@ -39,49 +39,42 @@
 namespace WebCore {
 using namespace JSC;
 
-bool JSNodeListOwner::isReachableFromOpaqueRoots(JSC::Handle<JSC::Unknown> handle, void*, AbstractSlotVisitor& visitor, ASCIILiteral* reason)
+// GC DOM: the same predicate as the JSNodeListOwner of non-GC wrappers. A list with custom
+// properties stays alive (keeping its JS identity) while its owner node's tree is alive, i.e. while
+// the owner node's cell is marked (INTERFACE-CHANGES P5-L2).
+// The main-world wrapper is the list's own cell (registered as a conditional root on exposure);
+// an isolated-world wrapper is checked through its out-of-line owner.
+bool JSNodeList::isWrapperReachableFromOpaqueRoots(JSObject& wrapper, NodeList& nodeList, AbstractSlotVisitor& visitor, ASCIILiteral* reason)
 {
-    JSNodeList* jsNodeList = downcast<JSNodeList>(handle.slot()->asCell());
-    if (!jsNodeList->hasCustomProperties())
+    if (!wrapper.hasCustomProperties())
         return false;
 
-    // Cannot ref the node list as this gets called from a GC thread.
-    SUPPRESS_UNCOUNTED_LOCAL if (auto* liveNodeList = dynamicDowncast<LiveNodeList>(jsNodeList->wrapped())) {
+    // Cannot ref the node list as this gets called from a GC thread. The type checks are virtual
+    // calls, which is safe: only exposed cells and live out-of-line wrappers get here, and both
+    // wrap a fully constructed list.
+    SUPPRESS_UNCOUNTED_LOCAL if (auto* liveNodeList = dynamicDowncast<LiveNodeList>(nodeList)) {
         if (reason) [[unlikely]]
-            *reason = "LiveNodeList owner is opaque root"_s;
+            *reason = "LiveNodeList owner is marked"_s;
 
-        return containsWebCoreOpaqueRoot(visitor, liveNodeList->ownerNode());
+        return isGCNodeMarked(visitor, liveNodeList->ownerNode());
     }
 
     // Cannot ref the node list as this gets called from a GC thread.
-    SUPPRESS_UNCOUNTED_LOCAL if (auto* childNodeList = dynamicDowncast<ChildNodeList>(jsNodeList->wrapped())) {
+    SUPPRESS_UNCOUNTED_LOCAL if (auto* childNodeList = dynamicDowncast<ChildNodeList>(nodeList)) {
         if (reason) [[unlikely]]
-            *reason = "ChildNodeList owner is opaque root"_s;
+            *reason = "ChildNodeList owner is marked"_s;
 
-        return containsWebCoreOpaqueRoot(visitor, childNodeList->ownerNode());
+        return isGCNodeMarked(visitor, childNodeList->ownerNode());
     }
 
     // Cannot ref the node list as this gets called from a GC thread.
-    SUPPRESS_UNCOUNTED_LOCAL if (auto* emptyNodeList = dynamicDowncast<EmptyNodeList>(jsNodeList->wrapped())) {
+    SUPPRESS_UNCOUNTED_LOCAL if (auto* emptyNodeList = dynamicDowncast<EmptyNodeList>(nodeList)) {
         if (reason) [[unlikely]]
-            *reason = "EmptyNodeList owner is opaque root"_s;
+            *reason = "EmptyNodeList owner is marked"_s;
 
-        return containsWebCoreOpaqueRoot(visitor, emptyNodeList->ownerNode());
+        return isGCNodeMarked(visitor, emptyNodeList->ownerNode());
     }
     return false;
-}
-
-JSC::JSValue createWrapper(JSDOMGlobalObject& globalObject, Ref<NodeList>&& nodeList)
-{
-    // FIXME: Adopt reportExtraMemoryVisited, and switch to reportExtraMemoryAllocated.
-    // https://bugs.webkit.org/show_bug.cgi?id=142595
-    globalObject.vm().heap.deprecatedReportExtraMemory(nodeList->memoryCost());
-    return createWrapper<NodeList>(&globalObject, WTF::move(nodeList));
-}
-
-JSC::JSValue toJSNewlyCreated(JSGlobalObject*, JSDOMGlobalObject* globalObject, Ref<NodeList>&& nodeList)
-{
-    return createWrapper(*globalObject, WTF::move(nodeList));
 }
 
 } // namespace WebCore

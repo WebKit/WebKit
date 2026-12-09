@@ -1,0 +1,17 @@
+DataCue.value is traced from the cue: a value that references its own cue is collected with the cue, a removed frame's cues whose values reference the frame's document do not keep that document alive, and the value of a live cue is kept, also when it is stored into an old cue and only Eden collections run.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS oldCue.value.expando is "young value of an old cue"
+PASS metadataTrack.cues[0].value.expando is "constructor value"
+PASS metadataTrack.cues[1].value.expando is "setter value"
+PASS oldCue.value.expando is "young value of an old cue"
+PASS selfCueRef.deref() is undefined.
+PASS indirectCueRef.deref() is undefined.
+PASS valueOfIndirectCueRef.deref() is undefined.
+PASS aliveDocumentCount(frameDocumentIdentifiers) <= removedFramesAllowedToSurvive is true
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

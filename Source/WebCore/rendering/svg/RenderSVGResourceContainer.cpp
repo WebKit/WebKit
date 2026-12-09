@@ -114,8 +114,8 @@ void RenderSVGResourceContainer::registerResource()
     for (auto& element : elements) {
         ASSERT(element->hasPendingResources());
         if (CheckedPtr clientRenderer = element->renderer()) {
-            Ref svgElement = this->element();
-            needsRepaintAllClients |= clientRenderer->addReferencedSVGResourceIfNeeded(svgElement.get(), m_id);
+            auto& svgElement = this->element();
+            needsRepaintAllClients |= clientRenderer->addReferencedSVGResourceIfNeeded(svgElement, m_id);
         }
         treeScope->clearHasPendingSVGResourcesIfPossible(element);
         notifyResourceChanged(element.get());
@@ -127,8 +127,8 @@ void RenderSVGResourceContainer::registerResource()
 
 void RenderSVGResourceContainer::repaintAllClients() const
 {
-    Ref svgElement = element();
-    notifyResourceChanged(svgElement.get());
+    auto& svgElement = element();
+    notifyResourceChanged(svgElement);
 }
 
 }

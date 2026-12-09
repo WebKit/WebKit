@@ -390,7 +390,7 @@ bool OutlinePainter::collectFocusRingRectsForListBox(const RenderListBox& render
     if (!renderer.selectElement().allowsNonContiguousSelection())
         return false;
 
-    CheckedRef selectElement = renderer.selectElement();
+    GCKeepAliveRef selectElement = renderer.selectElement();
 
     // Focus the last selected item.
     int selectedItem = selectElement->activeSelectionEndListIndex();
@@ -753,7 +753,7 @@ void OutlinePainter::addPDFURLAnnotationForLink(const RenderElement& renderer, c
             return;
         }
     }
-    m_paintInfo.context().setURLForRect(protect(element->document())->encodingParseURL(href), urlRect);
+    m_paintInfo.context().setURLForRect(keepAlive(element->document())->encodingParseURL(href), urlRect);
 }
 
 } // namespace Paint

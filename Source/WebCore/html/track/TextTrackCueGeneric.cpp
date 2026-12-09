@@ -37,6 +37,9 @@
 #include "ExceptionOr.h"
 #include "HTMLSpanElement.h"
 #include "InbandTextTrackPrivateClient.h"
+#include "JSHTMLDivElement.h"
+#include "JSHTMLElement.h"
+#include "JSTextTrackCueGeneric.h"
 #include "Logging.h"
 #include "RenderObject.h"
 #include "ScriptExecutionContext.h"
@@ -46,13 +49,13 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(TextTrackCueGeneric);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(TextTrackCueGeneric);
+static_assert(GCMemberTraits<VTTRegion>::kind == GCMemberKind::GC, "VTTCue::visitGCMembers() must trace the region");
 
 class TextTrackCueGenericBoxElement final : public VTTCueBox {
-    WTF_MAKE_TZONE_ALLOCATED(TextTrackCueGenericBoxElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(TextTrackCueGenericBoxElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(TextTrackCueGenericBoxElement);
 public:
-    static Ref<TextTrackCueGenericBoxElement> create(Document&, TextTrackCueGeneric&);
+    static TextTrackCueGenericBoxElement& create(Document&, TextTrackCueGeneric&);
     
     void applyCSSProperties() override;
     
@@ -60,11 +63,12 @@ private:
     TextTrackCueGenericBoxElement(Document&, VTTCue&);
 };
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(TextTrackCueGenericBoxElement);
+// An HTMLDivElement (TextTrackCueBox): wrapped as one in both modes.
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(TextTrackCueGenericBoxElement, HTMLDivElement);
 
-Ref<TextTrackCueGenericBoxElement> TextTrackCueGenericBoxElement::create(Document& document, TextTrackCueGeneric& cue)
+TextTrackCueGenericBoxElement& TextTrackCueGenericBoxElement::create(Document& document, TextTrackCueGeneric& cue)
 {
-    Ref box = adoptRef(*new TextTrackCueGenericBoxElement(document, cue));
+    GCKeepAliveRef box = *new TextTrackCueGenericBoxElement(document, cue);
     box->initialize();
     return box;
 }
@@ -82,7 +86,7 @@ void TextTrackCueGenericBoxElement::applyCSSProperties()
     if (!cue)
         return;
 
-    Ref cueElement = cue->element();
+    GCKeepAliveRef cueElement = cue->element();
     if (cue->foregroundColor().isValid())
         cueElement->setInlineStyleProperty(CSSPropertyID::Color, serializationForHTML(cue->foregroundColor()));
     if (cue->highlightColor().isValid())
@@ -107,7 +111,7 @@ TextTrackCueGeneric::~TextTrackCueGeneric() = default;
 
 RefPtr<VTTCueBox> TextTrackCueGeneric::createDisplayTree()
 {
-    if (RefPtr document = this->document())
+    if (auto* document = this->document())
         return TextTrackCueGenericBoxElement::create(*document, *this);
     return nullptr;
 }

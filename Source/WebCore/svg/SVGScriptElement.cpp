@@ -27,6 +27,7 @@
 #include "Event.h"
 #include "EventNames.h"
 #include "HTMLParserIdioms.h"
+#include "JSSVGScriptElement.h"
 #include "ReferrerPolicy.h"
 #include "SVGElementTypeHelpers.h"
 #include "SVGNames.h"
@@ -35,7 +36,9 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGScriptElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(SVGScriptElement);
+
+static_assert(gcWeakPtrBasesAreValid<SVGScriptElement>());
 
 inline SVGScriptElement::SVGScriptElement(const QualifiedName& tagName, Document& document, bool wasInsertedByParser, bool alreadyStarted)
     : SVGElement(tagName, document, PropertyRegistry::singleton(), TypeFlag::HasDidMoveToNewDocument)
@@ -45,9 +48,9 @@ inline SVGScriptElement::SVGScriptElement(const QualifiedName& tagName, Document
     ASSERT(hasTagName(SVGNames::scriptTag));
 }
 
-Ref<SVGScriptElement> SVGScriptElement::create(const QualifiedName& tagName, Document& document, bool wasInsertedByParser, bool alreadyStarted)
+SVGScriptElement& SVGScriptElement::create(const QualifiedName& tagName, Document& document, bool wasInsertedByParser, bool alreadyStarted)
 {
-    Ref scriptElement = adoptRef(*new SVGScriptElement(tagName, document, wasInsertedByParser, alreadyStarted));
+    GCKeepAliveRef scriptElement = *new SVGScriptElement(tagName, document, wasInsertedByParser, alreadyStarted);
     scriptElement->suspendIfNeeded();
     return scriptElement;
 }
@@ -117,9 +120,9 @@ void SVGScriptElement::addSubresourceAttributeURLs(OrderedHashSet<URL>& urls) co
 {
     SVGElement::addSubresourceAttributeURLs(urls);
 
-    addSubresourceURL(urls, protect(document())->encodingParseURL(href()));
+    addSubresourceURL(urls, keepAlive(document())->encodingParseURL(href()));
 }
-Ref<Element> SVGScriptElement::cloneElementWithoutAttributesAndChildren(Document& document, CustomElementRegistry*) const
+Element& SVGScriptElement::cloneElementWithoutAttributesAndChildren(Document& document, CustomElementRegistry*) const
 {
     return SVGScriptElement::create(tagQName(), document, false, alreadyStarted());
 }

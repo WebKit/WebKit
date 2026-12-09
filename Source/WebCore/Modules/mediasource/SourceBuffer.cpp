@@ -61,7 +61,6 @@
 #include "SourceBufferPrivate.h"
 #include "TextTrackList.h"
 #include "TimeRanges.h"
-#include "TrackOpaqueRoot.h"
 #include "VideoTrack.h"
 #include "VideoTrackList.h"
 #include "VideoTrackPrivate.h"
@@ -183,7 +182,6 @@ SourceBuffer::SourceBuffer(Ref<SourceBufferPrivate>&& sourceBufferPrivate, Media
     , m_private(WTF::move(sourceBufferPrivate))
     , m_client(SourceBufferClientImpl::create(*this))
     , m_source(&source)
-    , m_trackOpaqueRoot(TrackOpaqueRoot::create(opaqueRoot()))
     , m_appendWindowStart(MediaTime::zeroTime())
     , m_appendWindowEnd(MediaTime::positiveInfiniteTime())
     , m_appendState(WaitingForSegment)
@@ -203,7 +201,6 @@ SourceBuffer::~SourceBuffer()
 {
     ASSERT(isRemoved());
     ALWAYS_LOG(LOGIDENTIFIER);
-    m_trackOpaqueRoot->clear();
 }
 
 ExceptionOr<Ref<TimeRanges>> SourceBuffer::buffered()
@@ -490,7 +487,7 @@ ExceptionOr<void> SourceBuffer::changeType(const String& type)
     if (!mimeType)
         return Exception { ExceptionCode::NotSupportedError };
 
-    if (RefPtr document = dynamicDowncast<Document>(scriptExecutionContext())) {
+    if (GCKeepAlivePtr document = dynamicDowncast<Document>(scriptExecutionContext())) {
         if (!mimeTypeMeetsContainerAndCodecTypeRequirements(*mimeType, document->settings().allowedMediaContainerTypes(), document->settings().allowedMediaCodecTypes()))
             return Exception { ExceptionCode::NotSupportedError };
     }
@@ -573,6 +570,17 @@ void SourceBuffer::removedFromMediaSource()
     m_extraMemoryCost = 0;
 }
 
+void SourceBuffer::stop()
+{
+    // GC DOM: the track lists are GC objects of this context's VM, pinned by this refcounted object, which can outlive the
+    // VM: a worker's MediaSource (and so its source buffers) is reachable from the main thread through its handle, and a
+    // pin at the VM's destruction is fatal (GCDOMHeap::releasePinsBeforeVMDestruction()). Release them when the context
+    // stops; nothing creates them again (script is stopped, and the initialization segment handlers return early).
+    m_videoTracks = nullptr;
+    m_audioTracks = nullptr;
+    m_textTracks = nullptr;
+}
+
 bool SourceBuffer::virtualHasPendingActivity() const
 {
     return !!m_source;
@@ -585,6 +593,9 @@ bool SourceBuffer::isRemoved() const
 
 void SourceBuffer::scheduleEvent(const AtomString& eventName)
 {
+    // removedFromMediaSource() from ~MediaSource (abortIfUpdating()): see ~MediaSource().
+    if (m_source && m_source->isBeingDestroyed())
+        return;
     queueTaskToDispatchEvent(*this, TaskSource::MediaElement, Event::create(eventName, Event::CanBubble::No, Event::IsCancelable::No));
 }
 
@@ -738,8 +749,7 @@ VideoTrackList& SourceBuffer::videoTracks()
 {
     if (!m_videoTracks) {
         Ref videoTracks = VideoTrackList::create(protect(scriptExecutionContext()).get());
-        lazyInitialize(m_videoTracks, videoTracks.copyRef());
-        videoTracks->setOpaqueRoot(m_trackOpaqueRoot);
+        m_videoTracks = videoTracks.copyRef();
     }
     return *m_videoTracks;
 }
@@ -748,8 +758,7 @@ AudioTrackList& SourceBuffer::audioTracks()
 {
     if (!m_audioTracks) {
         Ref audioTracks = AudioTrackList::create(protect(scriptExecutionContext()).get());
-        lazyInitialize(m_audioTracks, audioTracks.copyRef());
-        audioTracks->setOpaqueRoot(m_trackOpaqueRoot);
+        m_audioTracks = audioTracks.copyRef();
     }
     return *m_audioTracks;
 }
@@ -758,8 +767,7 @@ TextTrackList& SourceBuffer::textTracks()
 {
     if (!m_textTracks) {
         Ref textTracks = TextTrackList::create(protect(scriptExecutionContext()).get());
-        lazyInitialize(m_textTracks, textTracks.copyRef());
-        textTracks->setOpaqueRoot(m_trackOpaqueRoot);
+        m_textTracks = textTracks.copyRef();
     }
     return *m_textTracks;
 }
@@ -779,7 +787,8 @@ Ref<MediaPromise> SourceBuffer::sourceBufferPrivateDidReceiveInitializationSegme
 {
     ALWAYS_LOG(LOGIDENTIFIER);
 
-    if (isRemoved())
+    // After stop(), the track lists are gone and must not be created again (they would pin GC objects of a dying VM).
+    if (isRemoved() || isContextStopped())
         return MediaPromise::createAndReject(PlatformMediaError::NotReady);
 
     // 3.5.8 Initialization Segment Received (ctd)
@@ -1499,7 +1508,7 @@ Ref<MediaPromise> SourceBuffer::sourceBufferPrivateDidAttach(SourceBufferPrivate
 
     ASSERT(m_receivedFirstInitializationSegment);
 
-    if (isRemoved())
+    if (isRemoved() || isContextStopped())
         return MediaPromise::createAndReject(PlatformMediaError::NotReady);
 
     RefPtr source = m_source.get();

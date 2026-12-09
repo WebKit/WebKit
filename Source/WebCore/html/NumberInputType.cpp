@@ -108,7 +108,7 @@ const AtomString& NumberInputType::formControlType() const
 void NumberInputType::setValue(const String& sanitizedValue, bool valueChanged, TextFieldEventBehavior eventBehavior, TextControlSetValueSelection selection)
 {
     ASSERT(element());
-    if (!valueChanged && sanitizedValue.isEmpty() && !protect(element())->innerTextValue().isEmpty())
+    if (!valueChanged && sanitizedValue.isEmpty() && !element()->innerTextValue().isEmpty())
         updateInnerTextValue();
     TextFieldInputType::setValue(sanitizedValue, valueChanged, eventBehavior, selection);
 }
@@ -116,20 +116,20 @@ void NumberInputType::setValue(const String& sanitizedValue, bool valueChanged, 
 double NumberInputType::valueAsDouble() const
 {
     ASSERT(element());
-    return parseToDoubleForNumberType(protect(element())->value().get());
+    return parseToDoubleForNumberType(element()->value().get());
 }
 
 ExceptionOr<void> NumberInputType::setValueAsDouble(double newValue, TextFieldEventBehavior eventBehavior) const
 {
     ASSERT(element());
-    protect(element())->setValue(serializeForNumberType(newValue), eventBehavior);
+    element()->setValue(serializeForNumberType(newValue), eventBehavior);
     return { };
 }
 
 ExceptionOr<void> NumberInputType::setValueAsDecimal(const Decimal& newValue, TextFieldEventBehavior eventBehavior) const
 {
     ASSERT(element());
-    protect(element())->setValue(serializeForNumberType(newValue), eventBehavior);
+    element()->setValue(serializeForNumberType(newValue), eventBehavior);
     return { };
 }
 
@@ -250,7 +250,7 @@ StepRange NumberInputType::createStepRange(AnyStepHandling anyStepHandling) cons
     const Decimal stepBase = findStepBase(numberDefaultStepBase);
 
     const Decimal doubleMax = Decimal::doubleMax();
-    Ref element = *this->element();
+    GCKeepAliveRef element = *this->element();
 
     RangeLimitations rangeLimitations = RangeLimitations::Invalid;
     Decimal minimum = extractStepRangeBound(minAttr, -doubleMax, rangeLimitations);
@@ -265,7 +265,7 @@ bool NumberInputType::sizeShouldIncludeDecoration(int defaultSize, int& preferre
     preferredSize = defaultSize;
 
     ASSERT(element());
-    Ref element = *this->element();
+    GCKeepAliveRef element = *this->element();
     auto& stepString = element->attributeWithoutSynchronization(stepAttr);
     if (equalLettersIgnoringASCIICase(stepString, "any"_s))
         return false;
@@ -293,7 +293,7 @@ float NumberInputType::decorationWidth(float inputWidth) const
     ASSERT(element());
 
     float width = 0;
-    RefPtr spinButton = protect(element())->innerSpinButtonElement();
+    GCKeepAlivePtr spinButton = element()->innerSpinButtonElement();
     if (CheckedPtr spinRenderer = spinButton ? spinButton->renderBox() : nullptr) {
         width += spinRenderer->borderAndPaddingLogicalWidth();
 
@@ -392,7 +392,7 @@ void NumberInputType::handleBeforeTextInsertedEvent(BeforeTextInsertedEvent& eve
     LOG_WITH_STREAM(Editing, stream << "normalizeFullWidthNumberChars() -> ["_s << normalizedText << "]"_s);
 
     ASSERT(element());
-    Ref element = *this->element();
+    GCKeepAliveRef element = *this->element();
     CheckedRef locale = element->locale();
     auto& localizedSeparator = locale->localizedDecimalSeparator();
 
@@ -565,13 +565,13 @@ String NumberInputType::localizeValue(const String& proposedValue) const
     if (proposedValue.find(isE) != notFound)
         return proposedValue;
     ASSERT(element());
-    return protect(protect(element())->locale())->convertToLocalizedNumber(proposedValue);
+    return protect(keepAlive(element())->locale())->convertToLocalizedNumber(proposedValue);
 }
 
 String NumberInputType::visibleValue() const
 {
     ASSERT(element());
-    return localizeValue(protect(element())->value());
+    return localizeValue(element()->value());
 }
 
 String NumberInputType::convertFromVisibleValue(const String& visibleValue) const
@@ -582,7 +582,7 @@ String NumberInputType::convertFromVisibleValue(const String& visibleValue) cons
     if (visibleValue.find(isE) != notFound)
         return visibleValue;
     ASSERT(element());
-    return protect(protect(element())->locale())->convertFromLocalizedNumber(visibleValue);
+    return protect(keepAlive(element())->locale())->convertFromLocalizedNumber(visibleValue);
 }
 
 ValueOrReference<String> NumberInputType::sanitizeValue(const String& proposedValue LIFETIME_BOUND) const
@@ -597,7 +597,7 @@ ValueOrReference<String> NumberInputType::sanitizeValue(const String& proposedVa
 bool NumberInputType::hasBadInput() const
 {
     ASSERT(element());
-    String standardValue = convertFromVisibleValue(protect(element())->innerTextValue());
+    String standardValue = convertFromVisibleValue(keepAlive(element())->innerTextValue());
     return !standardValue.isEmpty() && !std::isfinite(parseToDoubleForNumberType(standardValue));
 }
 
@@ -617,7 +617,7 @@ void NumberInputType::attributeChanged(const QualifiedName& name)
     switch (name.nodeName()) {
     case AttributeNames::maxAttr:
     case AttributeNames::minAttr:
-        if (RefPtr element = this->element()) {
+        if (GCKeepAlivePtr element = this->element()) {
             element->invalidateStyleForSubtree();
             if (CheckedPtr renderer = element->renderer())
                 renderer->setNeedsLayoutAndInvalidateContentLogicalWidths();
@@ -625,7 +625,7 @@ void NumberInputType::attributeChanged(const QualifiedName& name)
         break;
     case AttributeNames::classAttr:
     case AttributeNames::stepAttr:
-        if (RefPtr element = this->element()) {
+        if (GCKeepAlivePtr element = this->element()) {
             if (CheckedPtr renderer = element->renderer())
                 renderer->setNeedsLayoutAndInvalidateContentLogicalWidths();
         }

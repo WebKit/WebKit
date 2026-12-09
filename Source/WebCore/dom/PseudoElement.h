@@ -32,10 +32,9 @@
 namespace WebCore {
 
 class PseudoElement final : public Element {
-    WTF_MAKE_TZONE_ALLOCATED(PseudoElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(PseudoElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(PseudoElement);
 public:
-    static Ref<PseudoElement> create(Element& host, PseudoElementType);
+    static PseudoElement& create(Element& host, PseudoElementType);
     virtual ~PseudoElement();
 
     Element* hostElement() const { return m_hostElement.get(); }

@@ -26,12 +26,13 @@
 #include "config.h"
 #include "PushSubscriptionChangeEvent.h"
 
+#include "JSPushSubscriptionChangeEvent.h"
 #include "PushSubscription.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(PushSubscriptionChangeEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(PushSubscriptionChangeEvent);
 
 Ref<PushSubscriptionChangeEvent> PushSubscriptionChangeEvent::create(const AtomString& type, PushSubscriptionChangeEventInit&& initializer, IsTrusted isTrusted)
 {

@@ -2350,6 +2350,8 @@ endif ()
 set(WebCoreTestSupport_FRAMEWORKS ${WebCore_FRAMEWORKS})
 set(WebCoreTestSupport_DEPENDENCIES WebCoreTestSupportBindings)
 set(WebCoreTestSupport_PRIVATE_HEADERS
+    testing/GCTestEventTarget.h
+    testing/GCTestObject.h
     testing/TestPage.h
 
     testing/js/WebCoreTestSupport.h
@@ -2657,6 +2659,8 @@ set(WebCoreTestSupport_IDL_INCLUDES
 )
 
 set(WebCoreTestSupport_IDL_FILES
+    testing/GCTestEventTarget.idl
+    testing/GCTestObject.idl
     testing/InternalSettings.idl
     testing/Internals.idl
     testing/InternalsMapLike.idl
@@ -2682,6 +2686,8 @@ set(WebCoreTestSupport_IDL_FILES
 list(APPEND WebCoreTestSupport_SOURCES
     bindings/js/JSMallocStatisticsCustom.cpp
     testing/EventTargetForTesting.cpp
+    testing/GCTestEventTarget.cpp
+    testing/GCTestObject.cpp
     testing/InternalSettings.cpp
     testing/Internals.cpp
     testing/InternalsMapLike.cpp
@@ -2695,6 +2701,7 @@ list(APPEND WebCoreTestSupport_SOURCES
     testing/MockPageOverlayClient.cpp
     testing/ServiceWorkerInternals.cpp
     testing/TestPage.cpp
+    testing/TypeConversions.cpp
     testing/WorkerInternals.cpp
     testing/js/WebCoreTestSupport.cpp
 )

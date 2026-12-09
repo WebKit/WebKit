@@ -29,6 +29,7 @@
 #include "AXObjectCache.h"
 #include "Document.h"
 #include "HTMLSelectElement.h"
+#include "JSHTMLDivElement.h"
 #include "NodeDocument.h"
 #include "PopoverData.h"
 #include "PseudoClassChangeInvalidation.h"
@@ -39,11 +40,11 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SelectPopoverElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(SelectPopoverElement, HTMLDivElement);
 
-Ref<SelectPopoverElement> SelectPopoverElement::create(Document& document)
+SelectPopoverElement& SelectPopoverElement::create(Document& document)
 {
-    return adoptRef(*new SelectPopoverElement(document));
+    return *new SelectPopoverElement(document);
 }
 
 SelectPopoverElement::SelectPopoverElement(Document& document)
@@ -68,7 +69,7 @@ void SelectPopoverElement::didAttachRenderers()
 {
     HTMLDivElement::didAttachRenderers();
 
-    if (RefPtr select = selectElement())
+    if (auto* select = selectElement())
         select->closePickerIfNoLongerBaseAppearance();
 }
 
@@ -78,22 +79,22 @@ void SelectPopoverElement::didRecalcStyle(OptionSet<Style::Change> styleChange)
 
     if (!styleChange.contains(Style::Change::Renderer))
         return;
-    RefPtr select = selectElement();
-    if (CheckedPtr cache = protect(document())->existingAXObjectCache(); cache && select)
+    GCKeepAlivePtr select = selectElement();
+    if (CheckedPtr cache = document().existingAXObjectCache(); cache && select)
         cache->onSelectPickerStyleChange(*select);
 }
 
 void SelectPopoverElement::setPopoverVisibilityState(PopoverVisibilityState visibilityState)
 {
     std::optional<Style::PseudoClassChangeInvalidation> styleInvalidation;
-    if (RefPtr select = selectElement())
+    if (auto* select = selectElement())
         styleInvalidation.emplace(*select, CSSSelector::PseudoClass::Open, visibilityState == PopoverVisibilityState::Showing);
     HTMLDivElement::setPopoverVisibilityState(visibilityState);
 }
 
 void SelectPopoverElement::popoverWasHidden()
 {
-    if (RefPtr select = selectElement()) {
+    if (auto* select = selectElement()) {
         select->clearPickerOpeningMouseLocation();
         select->focus();
     }

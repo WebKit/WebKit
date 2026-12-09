@@ -32,12 +32,17 @@
 #include "UserGestureIndicator.h"
 #include <wtf/URL.h>
 #include "XMLHttpRequestEventTarget.h"
+#include <WebCore/JSValueInWrappedObject.h>
 #include <wtf/CancellableTask.h>
+#include <wtf/WeakPtr.h>
 #include <wtf/text/StringBuilder.h>
 
 namespace JSC {
 class ArrayBuffer;
 class ArrayBufferView;
+class JSCell;
+class JSGlobalObject;
+class JSValue;
 }
 
 namespace WebCore {
@@ -49,6 +54,7 @@ class SecurityOrigin;
 class TextResourceDecoder;
 class ThreadableLoader;
 class URLSearchParams;
+class WeakPtrImplWithEventTargetData;
 class XMLHttpRequestProgressEventThrottle;
 class XMLHttpRequestUpload;
 enum class ExceptionCode : uint8_t;
@@ -104,7 +110,12 @@ public:
     enum class FinalMIMEType : bool { No, Yes };
     String responseMIMEType(FinalMIMEType = FinalMIMEType::No) const;
 
-    ExceptionOr<Document*> responseXML();
+    // Bindings only: the caller wraps the result and passes the wrapper to keepResponseDocumentAlive().
+    ExceptionOr<RefPtr<Document>> responseXML();
+    // The JS wrappers of this request keep the response document's wrapper (and so the document)
+    // alive by visiting it; this object holds the document only weakly (GC DOM Phase 2). `owner` is
+    // the calling wrapper (for the write barrier).
+    void keepResponseDocumentAlive(JSC::JSGlobalObject&, const JSC::JSCell& owner, JSC::JSValue documentWrapper);
 
     Ref<Blob> createResponseBlob();
     RefPtr<JSC::ArrayBuffer> createResponseArrayBuffer();
@@ -214,6 +225,7 @@ private:
     bool m_includeCredentials : 1 { false };
     bool m_sendFlag : 1 { false };
     bool m_createdDocument : 1 { false };
+    bool m_hasResponseDocument : 1 { false }; // m_createdDocument, and the document was not null.
     bool m_error : 1 { false };
     bool m_uploadListenerFlag : 1 { false };
     bool m_uploadComplete : 1 { false };
@@ -242,7 +254,13 @@ private:
 
     RefPtr<TextResourceDecoder> m_decoder;
 
-    RefPtr<Document> m_responseDocument WTF_GUARDED_BY_LOCK(m_gcLock);
+    // GC DOM Phase 2 (must-convert #36): the response document is not owned by this refcounted
+    // object, whose lifetime JS controls (an owning reference would become a pin on the document
+    // once nodes are GC allocated). It is kept alive by m_responseDocumentWrapper, which every JS
+    // wrapper of this request visits (visitAdditionalChildrenInGCThread()), as the document's opaque
+    // root used to be. Both are main-thread only; the GC thread only visits the JS value.
+    WeakPtr<Document, WeakPtrImplWithEventTargetData> m_responseDocument;
+    JSValueInWrappedObject m_responseDocumentWrapper;
 
     SharedBufferBuilder m_binaryResponseBuilder;
 

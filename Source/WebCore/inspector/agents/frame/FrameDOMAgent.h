@@ -70,7 +70,7 @@ class FrameDOMAgent final : public InspectorAgentBase, public Inspector::DOMBack
 #if ENABLE(VIDEO)
     , public InspectorMediaEventTracker::Client
 #endif
-    , public CanMakeCheckedPtr<FrameDOMAgent> {
+    , public CanMakeWeakPtr<FrameDOMAgent>, public CanMakeCheckedPtr<FrameDOMAgent> {
     WTF_MAKE_NONCOPYABLE(FrameDOMAgent);
     WTF_MAKE_TZONE_ALLOCATED(FrameDOMAgent);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(FrameDOMAgent);
@@ -146,7 +146,6 @@ public:
     void didInsertDOMNode(Node&);
     void didRemoveDOMNode(Node&);
     void frameOwnerContentFrameChanged(HTMLFrameOwnerElement&);
-    void willDestroyDOMNode(Node&);
     NODELETE void willModifyDOMAttr(Element&, const AtomString& oldValue, const AtomString& newValue);
     void didModifyDOMAttr(Element&, const AtomString& name, const AtomString& value);
     void didRemoveDOMAttr(Element&, const AtomString& name);
@@ -194,6 +193,7 @@ private:
 
     Inspector::Protocol::DOM::NodeId bind(Node&);
     void unbind(Node&);
+    void boundNodeDied(Inspector::Protocol::DOM::NodeId);
     void discardBindings();
 
     RefPtr<Element> assertElement(Inspector::Protocol::ErrorString&, Inspector::Protocol::DOM::NodeId);

@@ -27,6 +27,7 @@
 
 #if ENABLE(VIDEO)
 
+#include <WebCore/GCObject.h>
 #include <wtf/AbstractRefCountedAndCanMakeWeakPtr.h>
 
 namespace WebCore {
@@ -35,6 +36,9 @@ class VideoTrack;
 
 class VideoTrackClient : public AbstractRefCountedAndCanMakeWeakPtr<VideoTrackClient> {
 public:
+    // WTF/WeakPtrFactory.h hook. In a GC-allocated object this is one of its GCWeakPtrBases (GCObject.h);
+    // the verifier checks that the object lists it.
+    void weakPtrFactoryDidCreateImpl() const { gcWeakPtrBaseDidCreateImpl(*this); }
     virtual ~VideoTrackClient() = default;
     virtual void videoTrackIdChanged(VideoTrack&) { }
     virtual void videoTrackKindChanged(VideoTrack&) { }

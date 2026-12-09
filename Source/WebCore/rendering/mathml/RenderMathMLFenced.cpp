@@ -59,7 +59,7 @@ RenderMathMLFenced::~RenderMathMLFenced() = default;
 
 void RenderMathMLFenced::updateFromElement()
 {
-    const Ref fenced = element();
+    const GCKeepAliveRef fenced = element();
 
     // The open operator defaults to a left parenthesis.
     auto& open = fenced->attributeWithoutSynchronization(MathMLNames::openAttr);

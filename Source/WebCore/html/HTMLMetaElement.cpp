@@ -35,6 +35,7 @@
 #include "HTMLHeadElement.h"
 #include "HTMLNames.h"
 #include "HTMLParserIdioms.h"
+#include "JSHTMLMetaElement.h"
 #include "LocalFrame.h"
 #include "LocalFrameView.h"
 #include "MediaQueryEvaluator.h"
@@ -48,7 +49,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLMetaElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLMetaElement);
 
 using namespace HTMLNames;
 
@@ -58,14 +59,14 @@ inline HTMLMetaElement::HTMLMetaElement(const QualifiedName& tagName, Document& 
     ASSERT(hasTagName(metaTag));
 }
 
-Ref<HTMLMetaElement> HTMLMetaElement::create(Document& document)
+HTMLMetaElement& HTMLMetaElement::create(Document& document)
 {
-    return adoptRef(*new HTMLMetaElement(metaTag, document));
+    return *new HTMLMetaElement(metaTag, document);
 }
 
-Ref<HTMLMetaElement> HTMLMetaElement::create(const QualifiedName& tagName, Document& document)
+HTMLMetaElement& HTMLMetaElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new HTMLMetaElement(tagName, document));
+    return *new HTMLMetaElement(tagName, document);
 }
 
 #if ENABLE(DARK_MODE_CSS)
@@ -82,7 +83,7 @@ static bool isNameTextScale(const AtomString& nameValue)
 
 bool HTMLMetaElement::mediaAttributeMatches()
 {
-    Ref document = this->document();
+    GCKeepAliveRef document = this->document();
 
     if (!m_mediaQueryList) {
         auto mediaText = attributeWithoutSynchronization(mediaAttr).convertToASCIILowercase();
@@ -115,7 +116,7 @@ void HTMLMetaElement::attributeChanged(const QualifiedName& name, const AtomStri
         process(oldValue);
         if (isInDocumentTree()) {
             if (equalLettersIgnoringASCIICase(oldValue, "theme-color"_s) && !equalLettersIgnoringASCIICase(newValue, "theme-color"_s))
-                protect(document())->metaElementThemeColorChanged(*this);
+                document().metaElementThemeColorChanged(*this);
         }
         break;
     case AttributeNames::contentAttr:
@@ -152,13 +153,13 @@ void HTMLMetaElement::removingSteps(RemovalType removalType, ContainerNode& oldP
     HTMLElement::removingSteps(removalType, oldParentOfRemovedTree);
 
     if (removalType.disconnectedFromDocument && equalLettersIgnoringASCIICase(name(), "theme-color"_s))
-        protect(oldParentOfRemovedTree.document())->metaElementThemeColorChanged(*this);
+        oldParentOfRemovedTree.document().metaElementThemeColorChanged(*this);
 #if ENABLE(DARK_MODE_CSS)
     else if (removalType.disconnectedFromDocument && isNameColorScheme(name()))
-        protect(oldParentOfRemovedTree.document())->metaElementColorSchemeChanged();
+        oldParentOfRemovedTree.document().metaElementColorSchemeChanged();
 #endif
     else if (removalType.disconnectedFromDocument && isNameTextScale(name()))
-        protect(oldParentOfRemovedTree.document())->metaElementTextScaleChanged();
+        oldParentOfRemovedTree.document().metaElementTextScaleChanged();
 }
 
 void HTMLMetaElement::process(const AtomString& oldValue)

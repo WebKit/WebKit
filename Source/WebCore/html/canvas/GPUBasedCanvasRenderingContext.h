@@ -43,6 +43,14 @@ public:
 
     bool delegatesDisplay() const final { return true; }
 
+    // A context of a dead canvas leaves its ScriptExecutionContext's destruction observers and active DOM objects
+    // (~ScriptExecutionContext, suspension and stop would ref() it) when the canvas's own weak pointers are cleared.
+    void gcClearWeakPointersBecauseCanvasDied() const final
+    {
+        CanvasRenderingContext::gcClearWeakPointersBecauseCanvasDied();
+        gcClearWeakPtrFactories<ContextDestructionObserver>(*this);
+    }
+
 protected:
     explicit GPUBasedCanvasRenderingContext(CanvasBase&, CanvasRenderingContext::Type);
 

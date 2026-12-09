@@ -59,7 +59,7 @@ static void sortBlock(unsigned from, unsigned to, Vector<Vector<Ref<Node>>>& par
     
     // Find the common ancestor.
     unsigned commonAncestorDepth = minDepth;
-    RefPtr<Node> commonAncestor;
+    GCKeepAlivePtr<Node> commonAncestor;
     while (true) {
         commonAncestor = parentWithDepth(commonAncestorDepth, parentMatrix[from]);
         if (commonAncestorDepth == 0)
@@ -171,7 +171,7 @@ void NodeSet::sortOneTree() const
     for (unsigned i = 0; i < nodeCount; ++i) {
         Borrow borrowedParentMatrix = parentMatrix;
         auto& parentsVector = borrowedParentMatrix[i];
-        RefPtr node = m_nodes[i].ptr();
+        auto* node = m_nodes[i].ptr();
         parentsVector.append(*node);
         if (RefPtr attr = dynamicDowncast<Attr>(*node)) {
             ASSERT(attr->ownerElement());
@@ -245,14 +245,14 @@ void NodeSet::traversalSort() const
 
     Vector<Ref<Node>> sortedNodes(ReserveCapacityTag { }, nodeCount);
 
-    for (RefPtr node = &treeRoot(m_nodes.first()); node; node = NodeTraversal::next(*node)) {
+    for (auto* node = &treeRoot(m_nodes.first()); node; node = NodeTraversal::next(*node)) {
         if (nodes.contains(*node))
             sortedNodes.append(*node);
 
         if (!containsAttributeNodes)
             continue;
 
-        RefPtr element = dynamicDowncast<Element>(*node);
+        GCKeepAlivePtr element = dynamicDowncast<Element>(*node);
         if (!element || !element->hasAttributes())
             continue;
 

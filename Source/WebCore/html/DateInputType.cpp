@@ -71,7 +71,7 @@ DateComponentsType DateInputType::dateType() const
 StepRange DateInputType::createStepRange(AnyStepHandling anyStepHandling) const
 {
     ASSERT(element());
-    Ref element = *this->element();
+    GCKeepAliveRef element = *this->element();
     const Decimal stepBase = findStepBase(dateDefaultStepBase);
 
     RangeLimitations rangeLimitations = RangeLimitations::Invalid;

@@ -26,6 +26,7 @@
 #include "config.h"
 #include "PushEvent.h"
 
+#include "JSPushEvent.h"
 #include "PushMessageData.h"
 #include <JavaScriptCore/JSArrayBuffer.h>
 #include <JavaScriptCore/JSArrayBufferView.h>
@@ -34,7 +35,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(PushEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(PushEvent);
 
 static Vector<uint8_t> dataFromPushMessageDataInit(PushMessageDataInit& data)
 {

@@ -37,7 +37,7 @@ class WebXRReferenceSpace;
 class WebXRRigidTransform;
 
 class XRReferenceSpaceEvent : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(XRReferenceSpaceEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(XRReferenceSpaceEvent);
 public:
     struct Init : EventInit {
         Ref<WebXRReferenceSpace> referenceSpace;

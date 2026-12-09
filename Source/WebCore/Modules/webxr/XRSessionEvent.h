@@ -33,7 +33,7 @@
 namespace WebCore {
 
 class XRSessionEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(XRSessionEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(XRSessionEvent);
 public:
     struct Init : EventInit {
         Ref<WebXRSession> session;

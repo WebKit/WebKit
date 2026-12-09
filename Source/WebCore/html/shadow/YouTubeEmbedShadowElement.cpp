@@ -26,16 +26,17 @@
 #include "config.h"
 #include "YouTubeEmbedShadowElement.h"
 
+#include "JSHTMLDivElement.h"
 #include "RenderBlockFlow.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(YouTubeEmbedShadowElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(YouTubeEmbedShadowElement, HTMLDivElement);
 
-Ref<YouTubeEmbedShadowElement> YouTubeEmbedShadowElement::create(Document& document)
+YouTubeEmbedShadowElement& YouTubeEmbedShadowElement::create(Document& document)
 {
-    auto element = adoptRef(*new YouTubeEmbedShadowElement(document));
+    GCKeepAliveRef element = *new YouTubeEmbedShadowElement(document);
     element->setInlineStyleProperty(CSSPropertyID::All, CSSValueID::Initial);
     return element;
 }

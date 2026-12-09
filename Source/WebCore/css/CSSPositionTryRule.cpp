@@ -69,7 +69,6 @@ Ref<CSSPositionTryRule> CSSPositionTryRule::create(StyleRulePositionTry& rule, C
 CSSPositionTryRule::CSSPositionTryRule(StyleRulePositionTry& rule, CSSStyleSheet* parent)
     : CSSRule(parent)
     , m_positionTryRule(rule)
-    , m_propertiesCSSOMWrapper(nullptr)
 {
 }
 
@@ -110,9 +109,10 @@ CSSPositionTryDescriptors& CSSPositionTryRule::style()
 {
     Ref mutableProperties = protect(positionTryRule())->mutableProperties();
 
-    if (!m_propertiesCSSOMWrapper)
-        lazyInitialize(m_propertiesCSSOMWrapper, CSSPositionTryDescriptors::create(mutableProperties.get(), *this));
-
+    if (m_propertiesCSSOMWrapper)
+        return *m_propertiesCSSOMWrapper;
+    Ref wrapper = CSSPositionTryDescriptors::create(mutableProperties.get(), *this); // A GC allocation.
+    m_propertiesCSSOMWrapper = wrapper.get();
     return *m_propertiesCSSOMWrapper;
 }
 

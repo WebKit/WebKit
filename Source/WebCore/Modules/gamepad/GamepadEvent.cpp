@@ -27,11 +27,12 @@
 
 #if ENABLE(GAMEPAD)
 
+#include "JSGamepadEvent.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(GamepadEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(GamepadEvent);
 
 GamepadEvent::GamepadEvent(const AtomString& eventType, Ref<Gamepad>&& gamepad)
     : Event(EventInterfaceType::GamepadEvent, eventType, CanBubble::No, IsCancelable::No)

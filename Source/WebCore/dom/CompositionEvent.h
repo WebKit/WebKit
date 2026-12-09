@@ -31,7 +31,7 @@
 namespace WebCore {
 
 class CompositionEvent final : public UIEvent {
-    WTF_MAKE_TZONE_ALLOCATED(CompositionEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(CompositionEvent);
 public:
     static Ref<CompositionEvent> create(const AtomString& type, RefPtr<WindowProxy>&& view, const String& data)
     {

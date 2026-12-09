@@ -224,7 +224,7 @@ static void appendAccessibilityObject(Ref<AXCoreObject> object, AccessibilityObj
         RefPtr frameView = dynamicDowncast<LocalFrameView>(widget);
         if (!frameView)
             return;
-        RefPtr document = frameView->frame().document();
+        GCKeepAlivePtr document = frameView->frame().document();
         if (!document || document->renderTreeState() != Document::RenderTreeState::Built)
             return;
 

@@ -23,14 +23,13 @@
 
 #pragma once
 
+#include "DataTransfer.h"
 #include "Event.h"
 
 namespace WebCore {
 
-class DataTransfer;
-
 class ClipboardEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(ClipboardEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(ClipboardEvent);
 public:
     virtual ~ClipboardEvent();
 
@@ -50,11 +49,17 @@ public:
 
     DataTransfer* clipboardData() const LIFETIME_BOUND { return m_clipboardData.get(); }
 
+    template<typename Visitor> void visitGCMembers(Visitor& visitor) const
+    {
+        Event::visitGCMembers(visitor);
+        m_clipboardData.visit(visitor, *this);
+    }
+
 private:
     ClipboardEvent(const AtomString& type, Ref<DataTransfer>&&);
     ClipboardEvent(const AtomString& type, Init&&);
 
-    const RefPtr<DataTransfer> m_clipboardData;
+    GCMember<DataTransfer> m_clipboardData; // DataTransfer is GC-allocated: a traced GC-to-GC edge. Set once, in the constructor.
 };
 
 } // namespace WebCore

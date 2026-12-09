@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include <wtf/ForbidHeapAllocation.h>
 #include <wtf/Forward.h>
 
 namespace WebCore {
@@ -37,7 +38,11 @@ class ComputedStyle;
 
 // https://drafts.csswg.org/css-contain/#containment
 
+// A short-lived helper on the stack (usually a temporary). It only reads the element's state, so it holds the element
+// as a plain reference, which the caller keeps alive (a renderer's element, the element being styled); a GC DOM pin
+// here was a measurable share of style and layout (INTERFACE-CHANGES P5-PIN).
 class ContainmentChecker {
+    WTF_FORBID_HEAP_ALLOCATION;
 public:
     inline ContainmentChecker(const Style::ComputedStyle&, const Element&);
     inline ~ContainmentChecker();
@@ -52,7 +57,7 @@ public:
 
 private:
     const CheckedRef<const Style::ComputedStyle> m_style;
-    const Ref<const Element> m_element;
+    const Element& m_element;
 };
 
 } // namespace Style

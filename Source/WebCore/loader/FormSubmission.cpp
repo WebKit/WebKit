@@ -188,7 +188,7 @@ RefPtr<FormSubmission> FormSubmission::create(HTMLFormElement& form, HTMLFormCon
             copiedAttributes.setTarget(attributeValue);
     }
 
-    Ref document = form.document();
+    GCKeepAliveRef document = form.document();
     auto encodingType = copiedAttributes.encodingType();
     auto actionURL = document->encodingParseURL(copiedAttributes.action().isEmpty() ? document->url().string() : copiedAttributes.action());
 

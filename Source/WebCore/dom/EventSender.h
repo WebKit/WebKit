@@ -60,6 +60,8 @@ private:
     void timerFired() { dispatchPendingEvents(nullptr); }
 
     Timer m_timer;
+    // Senders are weak, and dispatchPendingEvents() skips cleared ones, so a dying sender need not cancel its
+    // events (phase3-spec §7.2, C7).
     struct DispatchTask {
         WeakPtr<T, WeakPtrImpl> sender;
         AtomString eventType;

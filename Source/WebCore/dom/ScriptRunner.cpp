@@ -45,20 +45,21 @@ ScriptRunner::ScriptRunner(Document& document)
 
 ScriptRunner::~ScriptRunner()
 {
-    Ref document = m_document.get();
+    // Destroyed by ~Document, at sweep: a Ref would pin the dying document.
+    auto& document = m_document.get();
     for (auto& pendingScript : m_scriptsToExecuteSoon) {
         UNUSED_PARAM(pendingScript);
-        document->decrementLoadEventDelayCount();
+        document.decrementLoadEventDelayCount();
     }
     for (auto& pendingScript : m_scriptsToExecuteInOrder) {
         if (pendingScript->watchingForLoad())
             pendingScript->clearClient();
-        document->decrementLoadEventDelayCount();
+        document.decrementLoadEventDelayCount();
     }
     for (auto& pendingScript : m_pendingAsyncScripts) {
         if (pendingScript->watchingForLoad())
             pendingScript->clearClient();
-        document->decrementLoadEventDelayCount();
+        document.decrementLoadEventDelayCount();
     }
 }
 

@@ -130,7 +130,7 @@ void FileInputType::restoreFormControlState(const FormControlState& state)
 bool FileInputType::appendFormData(DOMFormData& formData) const
 {
     ASSERT(element());
-    Ref element = *this->element();
+    GCKeepAliveRef element = *this->element();
     Ref fileList = m_fileList;
 
     auto name = element->name();
@@ -138,7 +138,7 @@ bool FileInputType::appendFormData(DOMFormData& formData) const
     // If no filename at all is entered, return successful but empty.
     // Null would be more logical, but Netscape posts an empty file. Argh.
     if (fileList->isEmpty()) {
-        Ref document = element->document();
+        GCKeepAliveRef document = element->document();
         auto file = File::create(document.ptr(), Blob::create(document.ptr(), { }, defaultMIMEType()), emptyString());
         formData.append(name, file);
         return true;
@@ -170,7 +170,7 @@ void FileInputType::handleDOMActivateEvent(Event& event)
 
     RefPtr window = element()->document().window();
     if (!window || !window->consumeTransientActivation()) {
-        protect(element()->document())->addConsoleMessage(MessageSource::Security, MessageLevel::Warning, "File chooser dialog can only be shown with a user activation."_s);
+        element()->document().addConsoleMessage(MessageSource::Security, MessageLevel::Warning, "File chooser dialog can only be shown with a user activation."_s);
         return;
     }
 
@@ -183,7 +183,7 @@ void FileInputType::showPicker()
     ASSERT(element());
 
     // The settings read the element's box, which a style change may have dirtied.
-    protect(element()->document())->updateLayoutIgnorePendingStylesheets();
+    element()->document().updateLayoutIgnorePendingStylesheets();
 
     if (auto* chrome = this->chrome()) {
         applyFileChooserSettings();
@@ -230,9 +230,9 @@ void FileInputType::setValue(const String&, bool valueChanged, TextFieldEventBeh
     protect(files())->clear();
     m_icon = nullptr;
     ASSERT(element());
-    Ref element = *this->element();
-    element->invalidateStyleForSubtree();
-    element->updateValidity();
+    auto& element = *this->element();
+    element.invalidateStyleForSubtree();
+    element.updateValidity();
 }
 
 void FileInputType::createShadowSubtree()
@@ -241,15 +241,15 @@ void FileInputType::createShadowSubtree()
     ASSERT(element());
     ASSERT(element()->shadowRoot());
 
-    Ref element = *this->element();
-    Ref button = HTMLInputElement::create(inputTag, protect(element->document()), false);
+    GCKeepAliveRef element = *this->element();
+    GCKeepAliveRef button = HTMLInputElement::create(inputTag, element->document(), false);
     {
         ScriptDisallowedScope::EventAllowedScope eventAllowedScopeBeforeAppend { button };
         button->setAttributeWithoutSynchronization(typeAttr, InputTypeNames::button());
         button->setUserAgentPart(UserAgentParts::fileSelectorButton());
         button->setValue(element->multiple() ? fileButtonChooseMultipleFilesLabel() : fileButtonChooseFileLabel());
     }
-    Ref shadowRoot = *element->userAgentShadowRoot();
+    GCKeepAliveRef shadowRoot = *element->userAgentShadowRoot();
     ScriptDisallowedScope::EventAllowedScope eventAllowedScope { shadowRoot };
     shadowRoot->appendChild(ContainerNode::ChildChange::Source::Parser, button);
     disabledStateChanged();
@@ -265,7 +265,7 @@ void FileInputType::disabledStateChanged()
 {
     ASSERT(element());
 
-    Ref element = *this->element();
+    GCKeepAliveRef element = *this->element();
     if (RefPtr button = fileSelectorButton(element))
         button->setBooleanAttribute(disabledAttr, element->isDisabledFormControl());
 }
@@ -273,7 +273,7 @@ void FileInputType::disabledStateChanged()
 void FileInputType::attributeChanged(const QualifiedName& name)
 {
     if (name == multipleAttr) {
-        if (RefPtr element = this->element()) {
+        if (GCKeepAlivePtr element = this->element()) {
             if (RefPtr button = fileSelectorButton(*element))
                 button->setValue(element->multiple() ? fileButtonChooseMultipleFilesLabel() : fileButtonChooseFileLabel());
         }
@@ -355,7 +355,7 @@ void FileInputType::setFiles(RefPtr<FileList>&& files, RequestIcon shouldRequest
         return;
 
     ASSERT(element());
-    Ref element = *this->element();
+    auto& element = *this->element();
 
     unsigned length = files->length();
 
@@ -374,13 +374,13 @@ void FileInputType::setFiles(RefPtr<FileList>&& files, RequestIcon shouldRequest
 
     m_fileList = files.releaseNonNull();
 
-    element->setFormControlValueMatchesRenderer(true);
-    element->updateValidity();
+    element.setFormControlValueMatchesRenderer(true);
+    element.updateValidity();
 
     if (shouldRequestIcon == RequestIcon::Yes)
         requestIcon(protect(this->files())->paths());
 
-    if (CheckedPtr renderer = element->renderer())
+    if (CheckedPtr renderer = element.renderer())
         renderer->repaint();
 
     if (wasSetByJavaScript == WasSetByJavaScript::Yes)
@@ -389,13 +389,13 @@ void FileInputType::setFiles(RefPtr<FileList>&& files, RequestIcon shouldRequest
     if (pathsChanged) {
         // This call may cause destruction of this instance.
         // input instance is safe since it is ref-counted.
-        element->dispatchInputEvent();
-        element->dispatchChangeEvent();
+        element.dispatchInputEvent();
+        element.dispatchChangeEvent();
     } else
-        element->dispatchCancelEvent();
+        element.dispatchCancelEvent();
 
-    element->setChangedSinceLastFormControlChangeEvent(false);
-    element->setInteractedWithSinceLastFormSubmitEvent(true);
+    element.setChangedSinceLastFormControlChangeEvent(false);
+    element.setInteractedWithSinceLastFormSubmitEvent(true);
 }
 
 void FileInputType::filesChosen(const Vector<FileChooserFileInfo>& paths, const String& displayString, Icon* icon)
@@ -446,7 +446,7 @@ void FileInputType::filesChosen(const Vector<String>& paths, const Vector<String
 void FileInputType::fileChoosingCancelled()
 {
     ASSERT(element());
-    protect(element())->dispatchCancelEvent();
+    element()->dispatchCancelEvent();
 }
 
 void FileInputType::didCreateFileList(Ref<FileList>&& fileList, RefPtr<Icon>&& icon)

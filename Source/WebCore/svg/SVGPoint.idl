@@ -23,6 +23,7 @@
 // https://www.w3.org/TR/SVG11/coords.html#InterfaceSVGPoint
 
 [
+    JSCustomMarkFunction,
     SkipVTableValidation,
     Exposed=Window
 ] interface SVGPoint {

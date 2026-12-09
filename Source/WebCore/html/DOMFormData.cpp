@@ -54,7 +54,7 @@ ExceptionOr<Ref<DOMFormData>> DOMFormData::create(ScriptExecutionContext& contex
     if (!form)
         return formData;
 
-    RefPtr<HTMLFormControlElement> control;
+    GCKeepAlivePtr<HTMLFormControlElement> control;
     if (submitter) {
         control = dynamicDowncast<HTMLFormControlElement>(*submitter);
         if (!control || !control->isSubmitButton())

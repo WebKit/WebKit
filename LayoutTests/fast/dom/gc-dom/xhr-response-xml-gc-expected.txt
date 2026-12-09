@@ -1,0 +1,20 @@
+XMLHttpRequest holds its response document weakly; its JS wrapper keeps the document alive, with its identity and expandos.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS holder.xhr.responseXML.expando is "document expando"
+PASS holder.xhr.responseXML is holder.xhr.responseXML
+PASS holder.xhr.responseXML.documentElement.getAttribute('name') is "response"
+PASS holder.counted.responseXML.documentElement.getAttribute('touched') is "yes"
+PASS holder.documentXHR.response is holder.documentXHR.responseXML
+PASS holder.documentXHR.responseXML.expando is "response expando"
+PASS holder.documentXHR.response is holder.documentXHR.responseXML
+PASS holder.loadEvent.target.responseXML is holder.node.ownerDocument
+PASS holder.otherLoadEvent.target.responseXML.documentElement.getAttribute('name') is "response"
+PASS holder.xhr.responseXML is null
+PASS holder.counted.responseXML.documentElement.getAttribute('touched') is "yes"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

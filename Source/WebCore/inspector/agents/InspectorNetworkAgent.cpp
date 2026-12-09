@@ -263,7 +263,7 @@ void InspectorNetworkAgent::willSendRequest(ResourceLoaderIdentifier identifier,
 
     auto protocolResourceType = ResourceUtilities::resourceTypeToProtocol(type);
 
-    RefPtr document = loader && loader->frame() ? loader->frame()->document() : nullptr;
+    GCKeepAlivePtr document = loader && loader->frame() ? loader->frame()->document() : nullptr;
     auto initiatorObject = buildInitiatorObject(document, &request);
 
     auto& url = loader ? loader->url().string() : request.url().string();
@@ -470,7 +470,7 @@ void InspectorNetworkAgent::didFailLoading(ResourceLoaderIdentifier identifier, 
         if (frame && frame->loader().documentLoader() && frame->document()) {
             m_resourcesData->addResourceSharedBuffer(requestId.impl(),
                 protect(frame->loader().documentLoader())->mainResourceData(),
-                StringImpl::createOrNull(protect(frame->document())->encoding()));
+                StringImpl::createOrNull(keepAlive(frame->document())->encoding()));
         }
     }
 
@@ -854,7 +854,7 @@ void InspectorNetworkAgent::resolveWebSocket(const Inspector::Protocol::Network:
     }
 
     // FIXME: <https://webkit.org/b/168475> Web Inspector: Correctly display iframe's and worker's WebSockets
-    RefPtr document = dynamicDowncast<Document>(webSocket->scriptExecutionContext());
+    GCKeepAlivePtr document = dynamicDowncast<Document>(webSocket->scriptExecutionContext());
     if (!document) {
         callback->sendFailure("Not supported"_s);
         return;

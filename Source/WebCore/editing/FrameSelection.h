@@ -380,7 +380,7 @@ private:
     VisiblePosition m_originalBase; // Used to store base before the adjustment at bidi boundary.
     TextGranularity m_granularity { TextGranularity::CharacterGranularity };
 
-    RefPtr<Node> m_previousCaretNode; // The last node which painted the caret. Retained for clearing the old caret when it moves.
+    WeakPtr<Node, WeakPtrImplWithEventTargetData> m_previousCaretNode; // The last node which painted the caret. Retained for clearing the old caret when it moves.
 
     RefPtr<EditingStyle> m_typingStyle;
     // The painted bounds of the caret in absolute coordinates

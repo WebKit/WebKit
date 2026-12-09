@@ -80,7 +80,7 @@ bool EmailInputType::typeMismatchFor(StringView value) const
 bool EmailInputType::typeMismatch() const
 {
     ASSERT(element());
-    return typeMismatchFor(protect(element())->value());
+    return typeMismatchFor(element()->value());
 }
 
 String EmailInputType::typeMismatchText() const
@@ -97,7 +97,7 @@ bool EmailInputType::supportsSelectionAPI() const
 void EmailInputType::attributeChanged(const QualifiedName& name)
 {
     if (name == multipleAttr) {
-        Ref element = *this->element();
+        GCKeepAliveRef element = *this->element();
         element->setValueInternal(sanitizeValue(element->value()), TextFieldEventBehavior::DispatchNoEvent);
     }
 

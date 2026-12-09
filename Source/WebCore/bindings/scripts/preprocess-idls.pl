@@ -164,6 +164,12 @@ my $paintWorkletGlobalScopeConstructorsCode = "";
 my $audioWorkletGlobalScopeConstructorsCode = "";
 my $testGlobalScopeConstructorsCode = "";
 
+# Interfaces that may need per-JS-class IsoSubspace slots, in IDL file order: [interface name, needs an iterator subspace].
+# The slots are written once every IDL file has been read, because [GCAllocated] is inherited (see isGCAllocatedInterface).
+my @subspaceInterfaces;
+my %interfaceNameToParentInterfaceName;
+my %interfaceDeclaresGCAllocated;
+
 my $isoSubspacesHeaderCode = <<END;
 #include <wtf/FastMalloc.h>
 #include <wtf/Noncopyable.h>
@@ -260,13 +266,13 @@ foreach my $idlFileName (sort keys %idlFileNameHash) {
     next if isMixinInterfaceFromIDL($idlFile);
 
     my $isCallbackInterface = isCallbackInterfaceFromIDL($idlFile);
+    my $extendedAttributes = getInterfaceExtendedAttributesFromIDL($idlFile);
     if (!$isCallbackInterface) {
-        $isoSubspacesHeaderCode .= "    std::unique_ptr<IsoSubspace> m_subspaceFor${interfaceName};\n";
-        $clientISOSubspacesHeaderCode .= "    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceFor${interfaceName};\n";
-        if (containsIterableInterfaceFromIDL($idlFile)) {
-            $isoSubspacesHeaderCode .= "    std::unique_ptr<IsoSubspace> m_subspaceFor${interfaceName}Iterator;\n";
-            $clientISOSubspacesHeaderCode .= "    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceFor${interfaceName}Iterator;\n";
-        }
+        $interfaceNameToParentInterfaceName{$interfaceName} = getParentInterfaceNameFromIDL($idlFile);
+        $interfaceDeclaresGCAllocated{$interfaceName} = 1 if $extendedAttributes->{"GCAllocated"};
+        # A value iterator over an indexed getter uses %Array.prototype.values%, so it has no iterator class (CodeGeneratorJS.pm's IsKeyValueIterableInterface).
+        my $needsIteratorSubspace = containsIterableInterfaceFromIDL($idlFile) && !containsValueIterableWithIndexedGetterFromIDL($idlFile);
+        push(@subspaceInterfaces, [$interfaceName, $needsIteratorSubspace]);
     }
 
     # For every interface that is exposed in a given ECMAScript global environment and:
@@ -274,7 +280,6 @@ foreach my $idlFileName (sort keys %idlFileNameHash) {
     # - is a non-callback interface that is not declared with the [LegacyNoInterfaceObject] extended attribute, a corresponding
     #   property must exist on the ECMAScript environment's global object.
     # See https://webidl.spec.whatwg.org/#es-interfaces
-    my $extendedAttributes = getInterfaceExtendedAttributesFromIDL($idlFile);
     if (!$extendedAttributes->{"LegacyNoInterfaceObject"} && (!$isCallbackInterface || containsInterfaceWithConstantsFromIDL($idlFile))) {
         my $exposedAttribute = $extendedAttributes->{"Exposed"};
         if (!$exposedAttribute) {
@@ -330,6 +335,20 @@ foreach my $idlFileName (sort keys %idlFileNameHash) {
     if ($extendedAttributes->{LegacyFactoryFunction}) {
         $constructorsHeaderCode .= "    ${interfaceName}LegacyFactory,\n";
         push(@constructors, "${interfaceName}LegacyFactory");
+    }
+}
+
+# [GCAllocated] cells live in GCDOMHeap's per-C++-class subspaces, so a [GCAllocated] interface has no
+# per-JS-class subspace (CodeGeneratorJS.pm generates no subspaceForImpl for it). Its iterator still has one.
+foreach my $subspaceInterface (@subspaceInterfaces) {
+    my ($interfaceName, $needsIteratorSubspace) = @{$subspaceInterface};
+    if (!isGCAllocatedInterface($interfaceName)) {
+        $isoSubspacesHeaderCode .= "    std::unique_ptr<IsoSubspace> m_subspaceFor${interfaceName};\n";
+        $clientISOSubspacesHeaderCode .= "    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceFor${interfaceName};\n";
+    }
+    if ($needsIteratorSubspace) {
+        $isoSubspacesHeaderCode .= "    std::unique_ptr<IsoSubspace> m_subspaceFor${interfaceName}Iterator;\n";
+        $clientISOSubspacesHeaderCode .= "    std::unique_ptr<GCClient::IsoSubspace> m_clientSubspaceFor${interfaceName}Iterator;\n";
     }
 }
 
@@ -764,6 +783,109 @@ sub containsIterableInterfaceFromIDL
     }
 
     return $containsIterableInterface;
+}
+
+# Mirrors CodeGeneratorJS.pm's IsGCAllocated: [GCAllocated] is inherited from any ancestor interface.
+sub isGCAllocatedInterface
+{
+    my $interfaceName = shift;
+
+    my %visited;
+    while (defined($interfaceName) && !$visited{$interfaceName}++) {
+        return 1 if $interfaceDeclaresGCAllocated{$interfaceName};
+        $interfaceName = $interfaceNameToParentInterfaceName{$interfaceName};
+    }
+    return 0;
+}
+
+sub getPrimaryInterfaceFromParsedDocument
+{
+    my $idlFile = shift;
+
+    foreach my $interface (@{$idlFile->parsedDocument->interfaces}) {
+        return $interface if $interface->type->name eq $idlFile->primaryDeclarationName;
+    }
+    return undef;
+}
+
+# interface identifier : inherited-identifier { ... };
+# https://webidl.spec.whatwg.org/#dfn-inherited-interface
+sub getParentInterfaceNameFromIDL
+{
+    my $idlFile = shift;
+
+    my $fileContents = $idlFile->fileContents;
+    my $primaryDeclarationName = $idlFile->primaryDeclarationName;
+
+    my $parentInterfaceName;
+    $parentInterfaceName = $1 if $fileContents =~ /\binterface\s+\Q$primaryDeclarationName\E\s*:\s*(\w+)/s;
+
+    if ($validateAgainstParser) {
+        print "Validating getParentInterfaceNameFromIDL for " . $idlFile->fileName . " against validation parser.\n" if $verbose;
+
+        my $primaryInterface = getPrimaryInterfaceFromParsedDocument($idlFile);
+        my $parentInterfaceNameFromParsedDocument = ($primaryInterface && $primaryInterface->parentType) ? $primaryInterface->parentType->name : undef;
+        my $parentDescription = $parentInterfaceName // "(none)";
+        my $parentDescriptionFromParsedDocument = $parentInterfaceNameFromParsedDocument // "(none)";
+
+        unless ($parentDescription eq $parentDescriptionFromParsedDocument) {
+            die "FAILURE: Parent interface from regular expression based parser ($parentDescription) doesn't match the parent interface from validation parser ($parentDescriptionFromParsedDocument) [" . $idlFile->fileName . "].";
+        }
+        print "SUCCESS! Parent interface from regular expression based parser ($parentDescription) matches the parent interface from validation parser ($parentDescriptionFromParsedDocument).\n" if $verbose;
+    }
+
+    return $parentInterfaceName;
+}
+
+# A value iterable (one type argument) on an interface with an indexed getter: https://webidl.spec.whatwg.org/#dfn-value-iterator
+# The interface's iterator methods are the %Array.prototype% ones, so the bindings generate no iterator class for it.
+sub containsValueIterableWithIndexedGetterFromIDL
+{
+    my $idlFile = shift;
+
+    my $fileContents = $idlFile->fileContents;
+
+    my $containsValueIterable = 0;
+    if ($fileContents =~ /iterable\s*<(.*)$/s) {
+        # Look for a comma at the top level of the iterable's type arguments.
+        my $depth = 1;
+        my $hasKeyType = 0;
+        foreach my $character (split(//, $1)) {
+            $depth++ if $character eq "<";
+            $depth-- if $character eq ">";
+            last if $depth == 0;
+            $hasKeyType = 1 if $character eq "," && $depth == 1;
+        }
+        $containsValueIterable = !$hasKeyType;
+    }
+    my $containsIndexedGetter = ($fileContents =~ /\bgetter\s+[^;(]*\(\s*unsigned\s+long\s+\w*\s*\)/s);
+    my $result = ($containsValueIterable && $containsIndexedGetter) ? 1 : 0;
+
+    if ($validateAgainstParser) {
+        print "Validating containsValueIterableWithIndexedGetterFromIDL for " . $idlFile->fileName . " against validation parser.\n" if $verbose;
+
+        my $resultFromParsedDocument = 0;
+        my $primaryInterface = getPrimaryInterfaceFromParsedDocument($idlFile);
+        if ($primaryInterface) {
+            my $iterable = $primaryInterface->iterable // $primaryInterface->asyncIterable;
+            if ($iterable && !length($iterable->keyType)) {
+                foreach my $operation (@{$primaryInterface->operations}, @{$primaryInterface->anonymousOperations}) {
+                    my $arguments = $operation->arguments;
+                    if ((grep { $_ eq "getter" } @{$operation->specials}) && scalar(@$arguments) == 1 && $arguments->[0]->type->name eq "unsigned long") {
+                        $resultFromParsedDocument = 1;
+                        last;
+                    }
+                }
+            }
+        }
+
+        unless ($result == $resultFromParsedDocument) {
+            die "FAILURE: Determination of whether there is a value iterable with an indexed getter from regular expression based parser (" . ($result ? "YES" : "NO") . ") doesn't match the determination from validation parser (" . ($resultFromParsedDocument ? "YES" : "NO") . ") [" . $idlFile->fileName . "].";
+        }
+        print "SUCCESS! Determination of whether there is a value iterable with an indexed getter from regular expression based parser (" . ($result ? "YES" : "NO") . ") does match the determination from validation parser (" . ($resultFromParsedDocument ? "YES" : "NO") . ").\n" if $verbose;
+    }
+
+    return $result;
 }
 
 sub containsInterfaceOrCallbackInterfaceFromIDL

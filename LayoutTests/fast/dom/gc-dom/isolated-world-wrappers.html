@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script src="../../../resources/js-test.js"></script>
+<script>
+description("GC-allocated DOM objects in isolated worlds use out-of-line wrappers: per-world identity and expandos.");
+
+if (!window.internals)
+    testFailed("This test requires internals.");
+
+function evaluateInWorld(object, source) {
+    return internals.evaluateInIsolatedWorldWithGCTestObject("gc-dom-isolated-world", object, source);
+}
+
+var object = internals.createGCTestObject("shared");
+object.expando = "main world";
+
+shouldBeEqualToString("evaluateInWorld(object, 'gcTestObject.name')", "shared");
+shouldBeEqualToString("evaluateInWorld(object, 'String(gcTestObject.expando)')", "undefined");
+shouldBeEqualToString("evaluateInWorld(object, 'gcTestObject.expando = \"isolated world\"; globalThis.saved = gcTestObject; \"ok\"')", "ok");
+shouldBeEqualToString("evaluateInWorld(object, 'String(saved === gcTestObject)')", "true");
+shouldBeEqualToString("evaluateInWorld(object, 'gcTestObject.expando')", "isolated world");
+shouldBeEqualToString("object.expando", "main world");
+shouldBeEqualToString("evaluateInWorld(object, 'Object.prototype.toString.call(gcTestObject)')", "[object GCTestObject]");
+
+// Members read in the isolated world return that world's wrappers.
+object.strongTarget = internals.createGCTestObject("member");
+object.strongTarget.expando = "main member";
+shouldBeEqualToString("evaluateInWorld(object, 'gcTestObject.strongTarget.name')", "member");
+shouldBeEqualToString("evaluateInWorld(object, 'String(gcTestObject.strongTarget.expando)')", "undefined");
+shouldBeEqualToString("evaluateInWorld(object, 'String(gcTestObject.strongTarget === gcTestObject.strongTarget)')", "true");
+
+// An isolated-world wrapper keeps the object alive after the main world drops it.
+(function() {
+    evaluateInWorld(internals.createGCTestObject("isolated only"), "globalThis.keep = gcTestObject; 'ok'");
+})();
+gc();
+gc();
+shouldBeEqualToString("evaluateInWorld(object, 'keep.name')", "isolated only");
+
+// Many isolated-world wrappers that nothing references are collectable along with their objects.
+var liveBefore = internals.gcTestObjectLiveCount();
+(function() {
+    for (var i = 0; i < 50; ++i)
+        evaluateInWorld(internals.createGCTestObject("garbage"), "gcTestObject.expando = 1; globalThis.gcTestObject = null; 'ok'");
+})();
+gc();
+gc();
+shouldBeTrue("internals.gcTestObjectLiveCount() < liveBefore + 50");
+</script>
+</body>
+</html>

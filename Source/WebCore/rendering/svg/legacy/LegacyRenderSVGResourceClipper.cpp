@@ -191,7 +191,7 @@ auto LegacyRenderSVGResourceClipper::applyClippingToContext(GraphicsContext& con
 {
     LOG_WITH_STREAM(SVG, stream << "LegacyRenderSVGResourceClipper " << this << " applyClippingToContext: renderer " << &renderer << " objectBoundingBox " << objectBoundingBox << " clippedContentBounds " << clippedContentBounds);
 
-    AffineTransform animatedLocalTransform = protect(clipPathElement())->animatedLocalTransform();
+    AffineTransform animatedLocalTransform = clipPathElement().animatedLocalTransform();
 
     auto clipResult = pathOnlyClipping(context, renderer, animatedLocalTransform, objectBoundingBox, usedZoom);
     if (resourceWasApplied(clipResult)) {
@@ -248,7 +248,7 @@ bool LegacyRenderSVGResourceClipper::drawContentIntoMaskImage(ImageBuffer& maskI
     GraphicsContext& maskContext = maskImageBuffer.context();
 
     AffineTransform maskContentTransformation;
-    if (protect(clipPathElement())->clipPathUnits() == SVGUnitTypes::SVG_UNIT_TYPE_OBJECTBOUNDINGBOX) {
+    if (clipPathElement().clipPathUnits() == SVGUnitTypes::SVG_UNIT_TYPE_OBJECTBOUNDINGBOX) {
         maskContentTransformation.translate(objectBoundingBox.location());
         maskContentTransformation.scale(objectBoundingBox.size());
         maskContext.concatCTM(maskContentTransformation);
@@ -279,7 +279,7 @@ bool LegacyRenderSVGResourceClipper::drawContentIntoMaskImage(ImageBuffer& maskI
             continue;
 
         WindRule newClipRule = style->clipRule();
-        RefPtr useElement = dynamicDowncast<SVGUseElement>(child);
+        GCKeepAlivePtr useElement = dynamicDowncast<SVGUseElement>(child);
         if (useElement) {
             renderer = useElement->rendererClipChild();
             if (!renderer)
@@ -318,7 +318,7 @@ void LegacyRenderSVGResourceClipper::calculateClipContentRepaintRect(RepaintRect
             continue;
 
         // For <use> elements, check if the clipping target is visible.
-        if (RefPtr useElement = dynamicDowncast<SVGUseElement>(childNode)) {
+        if (auto* useElement = dynamicDowncast<SVGUseElement>(childNode)) {
             if (!useElement->visibleTargetGraphicsElement())
                 continue;
         }
@@ -348,16 +348,16 @@ bool LegacyRenderSVGResourceClipper::hitTestClipContent(const FloatRect& objectB
 
     // The forward transform order is: OBB first, then local transform.
     // So the inverse order is: inverse local first, then inverse OBB.
-    point = valueOrDefault(protect(clipPathElement())->animatedLocalTransform().inverse()).mapPoint(point);
+    point = valueOrDefault(keepAlive(clipPathElement())->animatedLocalTransform().inverse()).mapPoint(point);
 
-    if (protect(clipPathElement())->clipPathUnits() == SVGUnitTypes::SVG_UNIT_TYPE_OBJECTBOUNDINGBOX) {
+    if (clipPathElement().clipPathUnits() == SVGUnitTypes::SVG_UNIT_TYPE_OBJECTBOUNDINGBOX) {
         AffineTransform transform;
         transform.translate(objectBoundingBox.location());
         transform.scale(objectBoundingBox.size());
         point = valueOrDefault(transform.inverse()).mapPoint(point);
     }
 
-    for (RefPtr childNode = clipPathElement().firstChild(); childNode; childNode = childNode->nextSibling()) {
+    for (auto* childNode = clipPathElement().firstChild(); childNode; childNode = childNode->nextSibling()) {
         CheckedPtr renderer = childNode->renderer();
         if (!childNode->isSVGElement() || !renderer)
             continue;
@@ -389,7 +389,7 @@ FloatRect LegacyRenderSVGResourceClipper::resourceBoundingBox(const RenderObject
 
     auto clipBoundaries = m_clipBoundaries[repaintRectCalculation];
 
-    if (protect(clipPathElement())->clipPathUnits() == SVGUnitTypes::SVG_UNIT_TYPE_OBJECTBOUNDINGBOX) {
+    if (clipPathElement().clipPathUnits() == SVGUnitTypes::SVG_UNIT_TYPE_OBJECTBOUNDINGBOX) {
         FloatRect objectBoundingBox = object.objectBoundingBox();
         AffineTransform transform;
         transform.translate(objectBoundingBox.location());
@@ -397,7 +397,7 @@ FloatRect LegacyRenderSVGResourceClipper::resourceBoundingBox(const RenderObject
         clipBoundaries = transform.mapRect(clipBoundaries);
     }
 
-    return protect(clipPathElement())->animatedLocalTransform().mapRect(clipBoundaries);
+    return keepAlive(clipPathElement())->animatedLocalTransform().mapRect(clipBoundaries);
 }
 
 }

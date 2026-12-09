@@ -32,10 +32,9 @@ namespace WebCore {
 class RenderLineBreak;
 
 class HTMLWBRElement final : public HTMLElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLWBRElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLWBRElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLWBRElement);
 public:
-    NODELETE static Ref<HTMLWBRElement> create(const QualifiedName&, Document&);
+    NODELETE static HTMLWBRElement& create(const QualifiedName&, Document&);
 
     RenderLineBreak* renderer() const;
 

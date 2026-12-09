@@ -63,8 +63,7 @@ template<> struct SVGPropertyTraits<SVGLengthAdjustType> {
 };
 
 class SVGTextContentElement : public SVGGraphicsElement {
-    WTF_MAKE_TZONE_ALLOCATED(SVGTextContentElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGTextContentElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGTextContentElement);
 public:
     enum {
         LENGTHADJUST_UNKNOWN = SVGLengthAdjustUnknown,

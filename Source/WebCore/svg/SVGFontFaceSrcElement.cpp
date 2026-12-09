@@ -23,6 +23,7 @@
 #include "CSSFontFaceSrcValue.h"
 #include "CSSValueList.h"
 #include "ElementChildIteratorInlines.h"
+#include "JSSVGElement.h"
 #include "SVGElementTypeHelpers.h"
 #include "SVGFontFaceElement.h"
 #include "SVGFontFaceNameElement.h"
@@ -33,7 +34,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGFontFaceSrcElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(SVGFontFaceSrcElement, SVGElement);
 
 using namespace SVGNames;
     
@@ -43,19 +44,19 @@ inline SVGFontFaceSrcElement::SVGFontFaceSrcElement(const QualifiedName& tagName
     ASSERT(hasTagName(font_face_srcTag));
 }
 
-Ref<SVGFontFaceSrcElement> SVGFontFaceSrcElement::create(const QualifiedName& tagName, Document& document)
+SVGFontFaceSrcElement& SVGFontFaceSrcElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new SVGFontFaceSrcElement(tagName, document));
+    return *new SVGFontFaceSrcElement(tagName, document);
 }
 
 Ref<CSSValueList> SVGFontFaceSrcElement::createSrcValue() const
 {
     CSSValueListBuilder list;
-    for (Ref child : childrenOfType<SVGElement>(*this)) {
+    for (GCKeepAliveRef child : childrenOfType<SVGElement>(*this)) {
         if (RefPtr element = dynamicDowncast<SVGFontFaceUriElement>(child.get())) {
             if (auto srcValue = element->createSrcValue(); !srcValue->isEmpty())
                 list.append(WTF::move(srcValue));
-        } else if (RefPtr element = dynamicDowncast<SVGFontFaceNameElement>(child.get())) {
+        } else if (GCKeepAlivePtr element = dynamicDowncast<SVGFontFaceNameElement>(child.get())) {
             if (auto srcValue = element->createSrcValue(); !srcValue->isEmpty())
                 list.append(WTF::move(srcValue));
         }
@@ -66,7 +67,7 @@ Ref<CSSValueList> SVGFontFaceSrcElement::createSrcValue() const
 void SVGFontFaceSrcElement::childrenChanged(const ChildChange& change)
 {
     SVGElement::childrenChanged(change);
-    if (RefPtr parent = dynamicDowncast<SVGFontFaceElement>(parentNode()))
+    if (auto* parent = dynamicDowncast<SVGFontFaceElement>(parentNode()))
         parent->rebuildFontFace();
 }
 

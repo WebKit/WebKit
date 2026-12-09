@@ -42,12 +42,8 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(CharacterData);
-
-CharacterData::~CharacterData()
-{
-    willBeDeletedFrom(Ref<Document> { document() });
-}
+// At sweep: the document's handler sets and the AX cache hold nodes weakly (phase3-spec §7.2).
+CharacterData::~CharacterData() = default;
 
 NODELETE static bool canUseSetDataOptimization(const CharacterData& node)
 {
@@ -62,14 +58,13 @@ void CharacterData::setData(const String& data)
     unsigned oldLength = length();
 
     if (m_data == nonNullData && canUseSetDataOptimization(*this)) {
-        Ref document = this->document();
+        GCKeepAliveRef document = this->document();
         document->textRemoved(*this, 0, oldLength);
         if (RefPtr frame = document->frame())
             protect(frame->selection())->textWasReplaced(*this, 0, oldLength, oldLength);
         return;
     }
 
-    Ref protectedThis { *this };
     setDataAndUpdate(nonNullData, 0, oldLength, nonNullData.length());
 }
 
@@ -105,7 +100,7 @@ void CharacterData::parserAppendData(StringView string, StringBuilder& buffer)
 {
     auto childChange = makeChildChange(*this, false, ContainerNode::ChildChange::Source::Parser);
     std::optional<Style::ChildChangeInvalidation> styleInvalidation;
-    if (RefPtr parent = parentNode())
+    if (auto* parent = parentNode())
         styleInvalidation.emplace(*parent, childChange);
 
     unsigned oldLength = length();
@@ -197,7 +192,7 @@ void CharacterData::setDataAndUpdate(const String& newData, unsigned offsetOfRep
     String oldData;
     {
         std::optional<Style::ChildChangeInvalidation> styleInvalidation;
-        if (RefPtr parent = parentNode())
+        if (auto* parent = parentNode())
             styleInvalidation.emplace(*parent, childChange);
 
         oldData = WTF::move(m_data);
@@ -206,7 +201,7 @@ void CharacterData::setDataAndUpdate(const String& newData, unsigned offsetOfRep
 
     clearStateFlag(StateFlag::ContainsOnlyASCIIWhitespaceIsValid);
 
-    Ref document = this->document();
+    GCKeepAliveRef document = this->document();
     if (oldLength && shouldUpdateLiveRanges != UpdateLiveRanges::No)
         document->textRemoved(*this, offsetOfReplacedData, oldLength);
     if (newLength && shouldUpdateLiveRanges != UpdateLiveRanges::No)
@@ -230,7 +225,7 @@ void CharacterData::notifyParentAfterChange(const ContainerNode::ChildChange& ch
 {
     document().incDOMTreeVersion();
 
-    RefPtr parentNode = this->parentNode();
+    auto* parentNode = this->parentNode();
     if (!parentNode)
         return;
 
@@ -248,7 +243,7 @@ void CharacterData::dispatchModifiedEvent(const String& oldData)
         dispatchSubtreeModifiedEvent();
     }
 
-    InspectorInstrumentation::characterDataModified(protect(document()), *this);
+    InspectorInstrumentation::characterDataModified(document(), *this);
 }
 
 bool CharacterData::containsOnlyASCIIWhitespace() const

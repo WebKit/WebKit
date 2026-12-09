@@ -34,10 +34,11 @@
 namespace WebCore {
 
 class HTMLFormControlElement : public HTMLElement, public ValidatedFormListedElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLFormControlElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLFormControlElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLFormControlElement);
 public:
     USING_CAN_MAKE_WEAKPTR(HTMLElement);
+    // Weak pointer factories besides EventTarget's, cleared when a GC finds the node dead (phase3-spec §7.4).
+    using GCWeakPtrBases = GCWeakPtrBaseList<FormListedElement>;
 
     virtual ~HTMLFormControlElement();
 

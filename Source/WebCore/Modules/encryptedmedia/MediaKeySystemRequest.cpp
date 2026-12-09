@@ -114,7 +114,7 @@ void MediaKeySystemRequest::deny(const String& message)
 
 void MediaKeySystemRequest::stop()
 {
-    Ref document = *this->document();
+    GCKeepAliveRef document = *this->document();
     if (auto* controller = MediaKeySystemController::from(protect(document->page()).get()))
         controller->cancelMediaKeySystemRequest(*this);
 }

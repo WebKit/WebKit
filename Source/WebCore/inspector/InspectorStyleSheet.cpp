@@ -720,8 +720,8 @@ static String sourceURLForCSSRule(CSSRule& rule)
         if (auto sourceURL = parentStyleSheet->contents().baseURL().string(); !sourceURL.isEmpty())
             return sourceURL;
 
-        if (RefPtr ownerDocument = parentStyleSheet->ownerDocument())
-            return InspectorDOMAgent::documentURLString(ownerDocument.get());
+        if (auto* ownerDocument = parentStyleSheet->ownerDocument())
+            return InspectorDOMAgent::documentURLString(ownerDocument);
     }
 
     return nullString();
@@ -810,7 +810,7 @@ Ref<JSON::ArrayOf<Inspector::Protocol::CSS::Grouping>> InspectorStyleSheet::buil
                 sheetGroupingPayload->setText(media->mediaText());
 
                 String sourceURL;
-                if (RefPtr ownerDocument = styleSheet->ownerDocument())
+                if (GCKeepAlivePtr ownerDocument = styleSheet->ownerDocument())
                     sourceURL = ownerDocument->url().string();
                 else if (!styleSheet->contents().baseURL().isEmpty())
                     sourceURL = styleSheet->contents().baseURL().string();
@@ -1394,7 +1394,7 @@ RefPtr<Inspector::Protocol::CSS::CSSStyleSheetHeader> InspectorStyleSheet::build
     if (!styleSheet)
         return nullptr;
 
-    RefPtr document = styleSheet->ownerDocument();
+    GCKeepAlivePtr document = styleSheet->ownerDocument();
     RefPtr frame = document ? document->frame() : nullptr;
     return Inspector::Protocol::CSS::CSSStyleSheetHeader::create()
         .setStyleSheetId(id())
@@ -1889,7 +1889,7 @@ bool InspectorStyleSheet::originalStyleSheetText(String* result) const
 
 bool InspectorStyleSheet::resourceStyleSheetText(String* result) const
 {
-    RefPtr ownerDocument = this->ownerDocument();
+    GCKeepAlivePtr ownerDocument = this->ownerDocument();
     if (!ownerDocument || !ownerDocument->frame())
         return false;
 
@@ -1901,11 +1901,11 @@ bool InspectorStyleSheet::resourceStyleSheetText(String* result) const
 
 bool InspectorStyleSheet::inlineStyleSheetText(String* result) const
 {
-    RefPtr ownerNode = m_pageStyleSheet->ownerNode();
+    GCKeepAlivePtr ownerNode = m_pageStyleSheet->ownerNode();
     if (!is<Element>(ownerNode.get()))
         return false;
 
-    Ref ownerElement = downcast<Element>(*ownerNode);
+    GCKeepAliveRef ownerElement = downcast<Element>(*ownerNode);
     if (!is<HTMLStyleElement>(ownerElement.ptr()) && !is<SVGStyleElement>(ownerElement.ptr()))
         return false;
 
@@ -1918,7 +1918,7 @@ bool InspectorStyleSheet::extensionStyleSheetText(String* result) const
     if (!ownerDocument())
         return false;
 
-    auto content = protect(ownerDocument())->extensionStyleSheets().contentForInjectedStyleSheet(*m_pageStyleSheet);
+    auto content = keepAlive(ownerDocument())->extensionStyleSheets().contentForInjectedStyleSheet(*m_pageStyleSheet);
     if (content.isEmpty())
         return false;
 

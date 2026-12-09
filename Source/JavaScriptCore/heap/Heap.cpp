@@ -533,6 +533,11 @@ bool Heap::currentThreadAcquiredAccess() const
     }
     return m_accessHolderThreadUID.loadRelaxed() == Thread::currentSingleton().uid();
 }
+
+bool Heap::currentThreadMayAllocate() const
+{
+    return vm().currentThreadIsHoldingAPILock() || currentThreadAcquiredAccess();
+}
 #endif
 
 void Heap::releaseDelayedReleasedObjects()
@@ -1393,7 +1398,7 @@ void Heap::collect(Synchronousness synchronousness, GCRequest request)
     if (!m_isSafeToCollect)
         return;
 
-    ASSERT(vm().currentThreadIsHoldingAPILock());
+    ASSERT(currentThreadMayAllocate());
     assertIsAccessHolder();
 
     // A synchronous request needs a collection that starts after it; an asynchronous one doesn't.

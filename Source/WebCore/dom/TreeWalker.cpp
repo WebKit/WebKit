@@ -26,44 +26,34 @@
 #include "TreeWalker.h"
 
 #include "ContainerNode.h"
+#include "JSTreeWalker.h"
 #include "NodeTraversal.h"
-#include "ScriptWrappableInlines.h"
-#include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(TreeWalker);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(TreeWalker);
 
 TreeWalker::TreeWalker(Node& rootNode, unsigned long whatToShow, RefPtr<NodeFilter>&& filter)
-    : NodeIteratorBase(rootNode, whatToShow, WTF::move(filter))
-    , m_current(root())
+    : NodeIteratorBase(*this, rootNode, whatToShow, WTF::move(filter))
+    , m_current(*this, &rootNode)
 {
-}
-
-WebCoreOpaqueRoot TreeWalker::opaqueRootForCurrentNodeInGCThread() const
-{
-    Locker locker { m_currentLock };
-    // Cannot ref in a GC thread.
-    SUPPRESS_UNCOUNTED_LOCAL return m_current->opaqueRoot();
+    didConstructGCRoot(this);
 }
 
 void TreeWalker::setCurrentNode(Node& node)
 {
-    Locker locker { m_currentLock };
-    m_current = node;
+    m_current.set(*this, &node);
 }
 
 inline Node* TreeWalker::setCurrent(Ref<Node>&& node)
 {
-    Locker locker { m_currentLock };
-    m_current = WTF::move(node);
-    return m_current.ptr();
+    m_current.set(*this, WTF::move(node));
+    return m_current.get();
 }
 
 ExceptionOr<Node*> TreeWalker::parentNode()
 {
-    assertIsOwnerThread();
-    RefPtr node = m_current.ptr();
+    RefPtr node = m_current.get();
     while (node != &root()) {
         node = node->parentNode();
         if (!node)
@@ -81,7 +71,6 @@ ExceptionOr<Node*> TreeWalker::parentNode()
 
 ExceptionOr<Node*> TreeWalker::firstChild()
 {
-    assertIsOwnerThread();
     for (RefPtr node = m_current->firstChild(); node; ) {
         auto filterResult = acceptNode(*node);
         if (filterResult.hasException())
@@ -105,7 +94,7 @@ ExceptionOr<Node*> TreeWalker::firstChild()
                 break;
             }
             RefPtr parent = node->parentNode();
-            if (!parent || parent == &root() || parent == m_current.ptr())
+            if (!parent || parent == &root() || parent == m_current.get())
                 return nullptr;
             node = WTF::move(parent);
         } while (node);
@@ -115,7 +104,6 @@ ExceptionOr<Node*> TreeWalker::firstChild()
 
 ExceptionOr<Node*> TreeWalker::lastChild()
 {
-    assertIsOwnerThread();
     for (RefPtr node = m_current->lastChild(); node; ) {
         auto filterResult = acceptNode(*node);
         if (filterResult.hasException())
@@ -139,7 +127,7 @@ ExceptionOr<Node*> TreeWalker::lastChild()
                 break;
             }
             RefPtr parent = node->parentNode();
-            if (!parent || parent == &root() || parent == m_current.ptr())
+            if (!parent || parent == &root() || parent == m_current.get())
                 return nullptr;
             node = WTF::move(parent);
         } while (node);
@@ -149,8 +137,7 @@ ExceptionOr<Node*> TreeWalker::lastChild()
 
 template<TreeWalker::SiblingTraversalType type> ExceptionOr<Node*> TreeWalker::traverseSiblings()
 {
-    assertIsOwnerThread();
-    RefPtr node = m_current.ptr();
+    RefPtr node = m_current.get();
     if (node == &root())
         return nullptr;
 
@@ -193,11 +180,10 @@ ExceptionOr<Node*> TreeWalker::nextSibling()
 
 ExceptionOr<Node*> TreeWalker::previousNode()
 {
-    assertIsOwnerThread();
     if (!filter()) {
-        if (m_current.ptr() == &root())
+        if (m_current.get() == &root())
             return nullptr;
-        for (RefPtr node = NodeTraversal::previous(m_current); node; node = NodeTraversal::previous(*node)) {
+        for (RefPtr node = NodeTraversal::previous(*m_current); node; node = NodeTraversal::previous(*node)) {
             if (matchesWhatToShow(*node))
                 return setCurrent(node.releaseNonNull());
             if (node == &root())
@@ -205,7 +191,7 @@ ExceptionOr<Node*> TreeWalker::previousNode()
         }
         return nullptr;
     }
-    RefPtr node = m_current.ptr();
+    RefPtr node = m_current.get();
     while (node != &root()) {
         while (RefPtr previousSibling = node->previousSibling()) {
             node = WTF::move(previousSibling);
@@ -250,15 +236,14 @@ ExceptionOr<Node*> TreeWalker::previousNode()
 
 ExceptionOr<Node*> TreeWalker::nextNode()
 {
-    assertIsOwnerThread();
     if (!filter()) {
-        for (RefPtr node = NodeTraversal::next(m_current, &root()); node; node = NodeTraversal::next(*node, &root())) {
+        for (RefPtr node = NodeTraversal::next(*m_current, &root()); node; node = NodeTraversal::next(*node, &root())) {
             if (matchesWhatToShow(*node))
                 return setCurrent(node.releaseNonNull());
         }
         return nullptr;
     }
-    RefPtr node = m_current.ptr();
+    RefPtr node = m_current.get();
 Children:
     while (RefPtr firstChild = node->firstChild()) {
         node = WTF::move(firstChild);

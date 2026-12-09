@@ -1,0 +1,16 @@
+GC-allocated CaretPosition: identity, expandos and the traced offset node survive GC.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS holder.position.expando is "caret expando"
+PASS holder.position.offsetNode is document.getElementById('text').firstChild
+PASS holder.position.offset > 0 is true
+PASS holder.position.getClientRect() instanceof DOMRect is true
+PASS holder.position.offsetNode.parentNode.expando is "span expando"
+PASS holder.position.getClientRect() instanceof DOMRect is true
+PASS holder.position.expando is "caret expando"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+more text

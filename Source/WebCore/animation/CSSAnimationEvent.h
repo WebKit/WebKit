@@ -31,7 +31,7 @@
 namespace WebCore {
 
 class CSSAnimationEvent final : public StyleOriginatedAnimationEvent {
-    WTF_MAKE_TZONE_ALLOCATED(CSSAnimationEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(CSSAnimationEvent);
 public:
     static Ref<CSSAnimationEvent> create(const AtomString& type, WebAnimation* animation, std::optional<Seconds> scheduledTime, double elapsedTime, const std::optional<Style::PseudoElementIdentifier>& pseudoElementIdentifier, const String& animationName)
     {

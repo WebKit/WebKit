@@ -26,7 +26,9 @@
 #include "config.h"
 #include "WorkerOrWorkletGlobalScope.h"
 
+#include "CommonVM.h"
 #include "ContentSecurityPolicy.h"
+#include "GCDOMHeap.h"
 #include "NoiseInjectionPolicy.h"
 #include "ScriptModuleLoader.h"
 #include "ServiceWorkerGlobalScope.h"
@@ -37,7 +39,9 @@
 #include "WorkerRunLoop.h"
 #include "WorkletGlobalScope.h"
 #include <JavaScriptCore/JSGlobalObject.h>
+#include <JavaScriptCore/JSLock.h>
 #include <JavaScriptCore/WeakInlines.h>
+#include <wtf/RunLoop.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
@@ -89,7 +93,41 @@ void WorkerOrWorkletGlobalScope::prepareForDestruction()
 
 void WorkerOrWorkletGlobalScope::clearScript()
 {
+    RefPtr thread = workerOrWorkletThread();
+
+    // A worklet without a thread of its own (a paint worklet) has a VM of its own on the main thread,
+    // which the script controller holds the last reference to.
+    RefPtr<JSC::VM> workletVM;
+    if (!thread && m_script && &m_script->vm() != commonVMOrNull())
+        workletVM = &m_script->vm();
+
     m_script = nullptr;
+
+    // The thread holds the last reference to the VM. Releasing it here keeps the VM's
+    // destruction at the point where the script controller used to destroy it.
+    if (thread) {
+        thread->releaseVM();
+        return;
+    }
+
+    if (!workletVM)
+        return;
+
+    // As in WorkerOrWorkletThread::releaseVM(): no GC DOM object may be pinned when the VM is destroyed.
+    // The collections that release the pins scan this thread's stack conservatively, and this can be
+    // deep in document teardown, where stale pointers into the worklet's heap may sit in old frames. So
+    // the VM is destroyed from a run loop task of its own. Nothing runs in it meanwhile: the script
+    // controller is gone, and main-thread GC DOM objects are allocated in the main VM.
+    RunLoop::mainSingleton().dispatch([workletVM = WTF::move(workletVM)]() mutable {
+        JSC::JSLockHolder lock(*workletVM);
+        // Our reference and the lock's.
+        if (workletVM->refCount() == 2 && !gcDOMHeap(*workletVM).releasePinsBeforeVMDestruction()) {
+            // useGC=false: destroying the VM would free pinned cells.
+            SUPPRESS_UNCOUNTED_LOCAL auto* leakedVM = workletVM.leakRef();
+            UNUSED_VARIABLE(leakedVM);
+        }
+        workletVM = nullptr;
+    });
 }
 
 JSC::VM& WorkerOrWorkletGlobalScope::vm()

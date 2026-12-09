@@ -53,17 +53,18 @@ class PopupMenu;
 #endif
 
 class HTMLSelectElement final : public HTMLFormControlElement, public PopupMenuClient, private TypeAheadDataSource {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLSelectElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLSelectElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLSelectElement);
 public:
     USING_CAN_MAKE_WEAKPTR(HTMLElement);
+    // Weak pointer factories besides EventTarget's, cleared when a GC finds the node dead (phase3-spec §7.4).
+    using GCWeakPtrBases = GCWeakPtrBaseList<HTMLFormControlElement::GCWeakPtrBases, PopupMenuClient>;
 
     // PopupMenuClient ref-counting (disambiguate from FormAssociatedElement)
     void ref() const final { HTMLFormControlElement::ref(); }
     void deref() const final { HTMLFormControlElement::deref(); }
 
-    static Ref<HTMLSelectElement> create(const QualifiedName&, Document&);
-    static Ref<HTMLSelectElement> create(Document&);
+    static HTMLSelectElement& create(const QualifiedName&, Document&);
+    static HTMLSelectElement& create(Document&);
     ~HTMLSelectElement();
 
     void finishParsingChildren() final;

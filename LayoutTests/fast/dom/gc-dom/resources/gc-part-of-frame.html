@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script>
+// Expando cycles between owners and their ref-forwarding parts, each also referencing this document.
+var datasetKey = Symbol("dataset");
+var div = document.body.appendChild(document.createElement("div"));
+div.className = "a";
+div.setAttribute("data-key", "value");
+div.x = div.attributes;
+div.attributes.back = div;
+div.cl = div.classList;
+div.classList.doc = document;
+div.ds = div.dataset;
+div.dataset[datasetKey] = document;
+var anchor = document.body.appendChild(document.createElement("a"));
+anchor.rl = anchor.relList;
+anchor.relList.doc = document;
+var input = document.body.appendChild(document.createElement("input"));
+input.v = input.validity;
+input.validity.doc = document;
+document.impl = document.implementation;
+document.implementation.doc = document;
+for (var type of ["2d", "webgl", "webgl2", "bitmaprenderer"]) {
+    var canvas = document.body.appendChild(document.createElement("canvas"));
+    var context = canvas.getContext(type);
+    canvas.context = context;
+    context.doc = document;
+}
+var dataTransfer = new DataTransfer();
+div.items = dataTransfer.items;
+dataTransfer.items.doc = document;
+dataTransfer.items.add("frame", "text/plain");
+
+// Parts of an element that is not in the document.
+var detached = document.createElement("div");
+detached.x = detached.attributes;
+detached.attributes.doc = document;
+detached.cl = detached.classList;
+detached.classList.back = detached;
+</script>
+</body>
+</html>

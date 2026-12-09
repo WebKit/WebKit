@@ -42,7 +42,7 @@ PerformanceObserver::PerformanceObserver(ScriptExecutionContext& scriptExecution
     : m_callback(WTF::move(callback))
     , m_durationThreshold(PerformanceEventTiming::defaultDurationThreshold)
 {
-    if (RefPtr document = dynamicDowncast<Document>(scriptExecutionContext)) {
+    if (GCKeepAlivePtr document = dynamicDowncast<Document>(scriptExecutionContext)) {
         if (RefPtr window = document->window())
             m_performance = window->performance();
     } else if (RefPtr workerGlobalScope = dynamicDowncast<WorkerGlobalScope>(scriptExecutionContext))
@@ -154,7 +154,7 @@ void PerformanceObserver::deliver()
 
 Vector<String> PerformanceObserver::supportedEntryTypes(ScriptExecutionContext& context)
 {
-    RefPtr document = dynamicDowncast<Document>(context);
+    GCKeepAlivePtr document = dynamicDowncast<Document>(context);
     Vector<String> entryTypes;
 
     if (document && document->settings().eventTimingEnabled()) {

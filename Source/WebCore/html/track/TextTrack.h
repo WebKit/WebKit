@@ -28,11 +28,14 @@
 
 #if ENABLE(VIDEO)
 
+#include <WebCore/ActiveDOMObject.h>
+#include <WebCore/EventTarget.h>
 #include <WebCore/EventTargetInterfaces.h>
+#include <WebCore/GCAllocation.h>
+#include <WebCore/GCMember.h>
 #include <WebCore/PlatformTimeRanges.h>
 #include <WebCore/TextTrackCue.h>
 #include <WebCore/TrackBase.h>
-#include <wtf/CheckedRef.h>
 #include <wtf/WeakHashSet.h>
 
 namespace WebCore {
@@ -49,21 +52,33 @@ namespace Style {
 class RuleSet;
 }
 
-class TextTrack : public TrackBase, public EventTarget, public ActiveDOMObject, public CanMakeCheckedPtr<TextTrack> {
-    WTF_MAKE_TZONE_ALLOCATED(TextTrack);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(TextTrack);
+// GC allocated (GC DOM Phase 5, INTERFACE-CHANGES P5-L1T): the GC root of LoadableTextTrack and the in-band
+// tracks, an EventTarget at offset 0 of its cell body (as TextTrackCue). Ref<TextTrack> is a pin. A track
+// traces its cue list (which traces its cues and its active-cue list) and its region list; its cues trace it
+// back. So a track and its cues live exactly as long as one of them is reachable, and the cues of a reachable
+// track never change because of a GC. The track is kept by what traces it (TrackBase.h).
+class TextTrack : public EventTarget, public TrackBase, public ActiveDOMObject {
+    WEBCORE_MAKE_GC_ALLOCATED(TextTrack);
 public:
+    using GCRootType = TextTrack;
+    // WeakPtr<TextTrack, WeakPtrImplWithEventTargetData> uses EventTarget's factory; ActiveDOMObject's is
+    // created while the ActiveDOMObject base is constructed.
+    using GCPrimaryWeakPtrBase = EventTarget;
+    using GCWeakPtrBases = GCWeakPtrBaseList<ContextDestructionObserver>;
+
     static Ref<TextTrack> create(ScriptExecutionContext*, const AtomString& kind, TrackID, const AtomString& label, const AtomString& language);
     static Ref<TextTrack> create(ScriptExecutionContext*, const AtomString& kind, const AtomString& id, const AtomString& label, const AtomString& language);
-    virtual ~TextTrack();
+    virtual ~TextTrack(); // Runs at sweep (destroyGCObject).
 
-    // ContextDestructionObserver.
+    // ContextDestructionObserver. Pin/unpin.
     void ref() const override { TrackBase::ref(); }
     void deref() const override { TrackBase::deref(); }
     USING_CAN_MAKE_WEAKPTR(EventTarget);
-    WebCoreOpaqueRoot opaqueRoot() const final { return TrackBase::opaqueRoot(); }
 
     void didMoveToNewDocument(Document& newDocument) final;
+
+    // GC thread (bound into s_gcTypeInfo of every class of the family). Reads only zero-valid fields.
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
 
     static TextTrack& captionMenuOffItemSingleton();
     static TextTrack& captionMenuOnItemSingleton();
@@ -98,6 +113,7 @@ public:
     TextTrackCueList* activeCues() const LIFETIME_BOUND;
 
     TextTrackCueList* cuesInternal() const LIFETIME_BOUND { return m_cues.get(); }
+    VTTRegionList* regionsInternal() const LIFETIME_BOUND { return m_regions.get(); }
 
     void addClient(TextTrackClient&);
     void clearClient(TextTrackClient&);
@@ -167,7 +183,10 @@ protected:
     void newCuesAvailable(const TextTrackCueList&);
     void addStyleSheets(Vector<Ref<StyleSheetContents>>&&);
 
-    const RefPtr<TextTrackCueList> m_cues;
+    TextTrackCueList& ensureTextTrackCueList();
+
+    // Traced (visitGCMembers()).
+    GCMember<TextTrackCueList> m_cues;
     Vector<Ref<StyleSheetContents>> m_styleSheets;
     RefPtr<Style::RuleSet> m_embeddedStyleRuleSet;
     WeakHashSet<TextTrackClient> m_clients;
@@ -179,15 +198,17 @@ private:
 
     void refEventTarget() final { ref(); }
     void derefEventTarget() final { deref(); }
+    void gcAllocatedEventTargetDidCreateWeakPtrImpl() const final { GCObject::weakPtrFactoryDidCreateImpl(); }
 
 #if !RELEASE_LOG_DISABLED
     ASCIILiteral logClassName() const override { return "TextTrack"_s; }
 #endif
 
-    VTTRegionList& ensureVTTRegionList();
-    const RefPtr<VTTRegionList> m_regions;
+    void didConstructTextTrackGCRoot();
 
-    TextTrackCueList& ensureTextTrackCueList();
+    VTTRegionList& ensureVTTRegionList();
+    GCMember<VTTRegionList> m_regions; // Traced.
+
     Kind convertKind(const AtomString&);
 
     Mode m_mode { Mode::Disabled };

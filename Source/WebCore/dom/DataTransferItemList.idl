@@ -33,6 +33,7 @@
 
 [
     EnabledBySetting=DataTransferItemsEnabled,
+    GCPartOf=dataTransfer,
     JSGenerateToNativeObject,
     Exposed=Window
 ] interface DataTransferItemList {

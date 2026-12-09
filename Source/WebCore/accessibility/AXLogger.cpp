@@ -1344,7 +1344,7 @@ TextStream& operator<<(TextStream& stream, AXObjectCache& axObjectCache)
     TextStream::GroupScope groupScope(stream);
     stream << "AXObjectCache " << &axObjectCache;
 
-    RefPtr document = axObjectCache.document();
+    GCKeepAlivePtr document = axObjectCache.document();
     if (!document)
         stream << "No document!";
     else if (RefPtr root = axObjectCache.get(protect(document->view()).get())) {

@@ -30,8 +30,7 @@
 namespace WebCore {
 
 class SVGFELightElement : public SVGElement {
-    WTF_MAKE_TZONE_ALLOCATED(SVGFELightElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGFELightElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGFELightElement);
 public:
     virtual Ref<LightSource> lightSource() const = 0;
     NODELETE static SVGFELightElement* findLightElement(const SVGElement*);

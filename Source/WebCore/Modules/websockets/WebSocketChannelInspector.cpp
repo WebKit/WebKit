@@ -48,7 +48,7 @@ static std::optional<ScriptExecutionContextIdentifier> documentIdentifierForCont
         return std::nullopt;
     }
 
-    if (RefPtr document = dynamicDowncast<Document>(context))
+    if (auto* document = dynamicDowncast<Document>(context))
         return document->identifier();
 
     return std::nullopt;

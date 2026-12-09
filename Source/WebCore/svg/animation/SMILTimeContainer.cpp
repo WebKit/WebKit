@@ -228,6 +228,12 @@ void SMILTimeContainer::startTimer(SMILTime elapsed, SMILTime fireTime, SMILTime
 
 void SMILTimeContainer::timerFired()
 {
+    // The owner can be dead and not yet swept: the GC has cleared this weak reference, and the owner's destructor,
+    // which would stop the timer, has not run (phase3-spec §7.3). Its animations are dead too.
+    if (!m_ownerSVGElement.ptrAllowingHashTableEmptyValue()) {
+        m_timer.stop();
+        return;
+    }
     ASSERT(!!m_beginTime);
     ASSERT(!m_pauseTime);
     updateAnimations(elapsed());

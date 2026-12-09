@@ -29,6 +29,7 @@
 
 #include "CachedResourceClient.h"
 #include "CachedResourceHandle.h"
+#include "GCWeakPtrFactoryVerifier.h"
 #include "LoaderMalloc.h"
 #include "Timer.h"
 #include "WebVTTParser.h"
@@ -47,6 +48,8 @@ class VTTCue;
 
 class TextTrackLoaderClient : public AbstractRefCountedAndCanMakeWeakPtr<TextTrackLoaderClient> {
 public:
+    // WTF/WeakPtrFactory.h hook: a GC weak pointer base of LoadableTextTrack (GCWeakPtrFactoryVerifier.h).
+    void weakPtrFactoryDidCreateImpl() const { gcWeakPtrFactoryDidCreateImpl(&weakPtrFactory()); }
     virtual ~TextTrackLoaderClient() = default;
     
     virtual void newCuesAvailable(TextTrackLoader&) = 0;

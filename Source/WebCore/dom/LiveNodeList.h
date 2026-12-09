@@ -25,10 +25,10 @@
 
 #include <WebCore/CollectionIndexCache.h>
 #include <WebCore/CollectionTraversal.h>
+#include <WebCore/ContainerNode.h>
 #include <WebCore/DocumentEnums.h>
 #include <WebCore/NodeList.h>
 #include <wtf/Forward.h>
-#include <wtf/TZoneMalloc.h>
 
 namespace WebCore {
 
@@ -38,6 +38,11 @@ class QualifiedName;
 
 inline bool shouldInvalidateTypeOnAttributeChange(NodeListInvalidationType, const QualifiedName&);
 
+// For list and collection destructors, which run at sweep, when their owner node and its document may be
+// dead too: undoes the document's count for a cache of `type` after the sweep, if `document` survived. The
+// document's weak-set entry for the list was cleared by the GC that found the list dead.
+void releaseNodeListInvalidationCountAfterSweep(const WeakPtr<Document, WeakPtrImplWithEventTargetData>&, NodeListInvalidationType);
+
 enum class LiveNodeListType : uint8_t {
     NameNodeList = 0,
     RadioNodeList = 1,
@@ -45,7 +50,6 @@ enum class LiveNodeListType : uint8_t {
 };
 
 class LiveNodeList : public NodeList {
-    WTF_MAKE_TZONE_NON_HEAP_ALLOCATABLE(LiveNodeList);
 public:
     virtual ~LiveNodeList();
 
@@ -55,7 +59,7 @@ public:
     LiveNodeListType type() const { return m_type; }
 
     NodeListInvalidationType invalidationType() const { return m_invalidationType; }
-    ContainerNode& ownerNode() const LIFETIME_BOUND { return m_ownerNode; }
+    ContainerNode& ownerNode() const LIFETIME_BOUND { return *m_ownerNode; }
     ContainerNode& rootNode() const;
     void invalidateCacheForAttribute(const QualifiedName& attributeName) const;
     virtual void invalidateCacheForDocument(Document&) const = 0;
@@ -64,15 +68,24 @@ public:
     bool isRegisteredForInvalidationAtDocument() const { return m_isRegisteredForInvalidationAtDocument; }
     void setRegisteredForInvalidationAtDocument(bool isRegistered) { m_isRegisteredForInvalidationAtDocument = isRegistered; }
 
+    template<typename Visitor> void visitGCMembers(Visitor& visitor) const
+    {
+        NodeList::visitGCMembers(visitor);
+        m_ownerNode.visit(visitor, *this);
+    }
+
 protected:
     LiveNodeList(ContainerNode& ownerNode, LiveNodeListType, NodeListInvalidationType);
 
     inline Document& document() const;
 
+    // The document the index cache is registered with (see releaseNodeListInvalidationCountAfterSweep()).
+    mutable WeakPtr<Document, WeakPtrImplWithEventTargetData> m_documentOfValidCache;
+
 private:
     bool isLiveNodeList() const final { return true; }
 
-    const Ref<ContainerNode> m_ownerNode;
+    GCMember<ContainerNode> m_ownerNode;
 
     const LiveNodeListType m_type;
     const NodeListInvalidationType m_invalidationType;
@@ -81,7 +94,6 @@ private:
 
 template <class NodeListType, CollectionTraversalType traversalType = CollectionTraversalType::Descendants>
 class CachedLiveNodeList : public LiveNodeList {
-    WTF_MAKE_TZONE_NON_HEAP_ALLOCATABLE(CachedLiveNodeList);
 public:
     inline virtual ~CachedLiveNodeList();
 
@@ -105,6 +117,12 @@ public:
         // about what data we access here and how. Accessing m_indexCache is safe because
         // because it doesn't involve any pointer chasing.
         return m_indexCache.memoryCost();
+    }
+
+    template<typename Visitor> void visitGCMembers(Visitor& visitor) const
+    {
+        LiveNodeList::visitGCMembers(visitor);
+        visitor.reportExtraMemoryVisited(CachedLiveNodeList::memoryCost());
     }
 
 protected:

@@ -251,8 +251,8 @@ Inspector::Protocol::DOM::NodeId FrameTimelineAgent::nodeIdForRenderer(const Ren
 
     if (renderer.isAnonymous()) {
         for (CheckedPtr ancestor = renderer.parent(); ancestor; ancestor = ancestor->parent()) {
-            if (RefPtr element = ancestor->element())
-                return nodeIdForNode(element.get());
+            if (auto* element = ancestor->element())
+                return nodeIdForNode(element);
         }
         ASSERT_NOT_REACHED();
         return 0;
@@ -260,16 +260,16 @@ Inspector::Protocol::DOM::NodeId FrameTimelineAgent::nodeIdForRenderer(const Ren
 
     if (CheckedPtr renderElement = dynamicDowncast<RenderElement>(renderer)) {
         if (renderElement->isPseudoElement()) {
-            RefPtr generatingElement = renderElement->generatingElement();
-            return nodeIdForNode(generatingElement.get());
+            auto* generatingElement = renderElement->generatingElement();
+            return nodeIdForNode(generatingElement);
         }
 
-        RefPtr element = renderElement->element();
-        return nodeIdForNode(element.get());
+        auto* element = renderElement->element();
+        return nodeIdForNode(element);
     }
 
-    RefPtr node = renderer.node();
-    return nodeIdForNode(node.get());
+    auto* node = renderer.node();
+    return nodeIdForNode(node);
 }
 
 } // namespace WebCore

@@ -43,9 +43,9 @@ class SVGViewElement;
 class SVGViewSpec;
 
 class SVGSVGElement final : public SVGGraphicsElement, public SVGFitToViewBox, public SVGZoomAndPan {
-    WTF_MAKE_TZONE_ALLOCATED(SVGSVGElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGSVGElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGSVGElement);
 public: // DOM
+    template<typename Visitor> void visitGCMembers(Visitor&) const; // + m_currentViewElement
     float currentScale() const;
     void setCurrentScale(float);
 
@@ -86,8 +86,8 @@ public: // DOM
     void forceRedraw() { }
 
 public:
-    static Ref<SVGSVGElement> create(const QualifiedName&, Document&);
-    static Ref<SVGSVGElement> create(Document&);
+    static SVGSVGElement& create(const QualifiedName&, Document&);
+    static SVGSVGElement& create(Document&);
     bool setViewForFragment(StringView fragmentIdentifier);
     void resetViewToDefault();
 
@@ -177,7 +177,7 @@ private:
 
     const Ref<SMILTimeContainer> m_timeContainer;
     const RefPtr<SVGViewSpec> m_viewSpec;
-    RefPtr<SVGViewElement> m_currentViewElement;
+    GCMember<SVGViewElement> m_currentViewElement;
     String m_currentViewFragmentIdentifier;
 
     const Ref<SVGPoint> m_currentTranslate { SVGPoint::create() };

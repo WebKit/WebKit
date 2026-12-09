@@ -68,7 +68,7 @@ public:
 
     void addMarkersToTextNode(Text& textNode, unsigned offsetOfInsertion, const String& textToBeInserted) override
     {
-        Ref document = textNode.document();
+        GCKeepAliveRef document = textNode.document();
         CheckedRef markerController = document->markers();
         for (auto& alternative : borrow(m_alternatives)) {
             DocumentMarker::DictationData data { alternative.context, textToBeInserted.substring(alternative.range.location, alternative.range.length) };

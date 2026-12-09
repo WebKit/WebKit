@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script src="../../../resources/js-test.js"></script>
+<script src="resources/removed-frames.js"></script>
+<script>
+description("An AbortSignal that script can observe only through its abort event stays alive until the event fired: a dependent signal whose source's abort listener collects garbage, and AbortSignal.timeout() signals. A timeout signal of a removed frame does not keep the frame's document alive.");
+jsTestIsAsync = true;
+
+var dependentCount = 10;
+
+// The source's listener runs before the dependents' abort steps, which fire their abort events. The dependents are
+// aborted at that point and referenced only by the source's abort algorithm list (C++) and their listeners.
+var dependentsFired = 0;
+(function() {
+    var controller = new AbortController();
+    for (var i = 0; i < dependentCount; ++i)
+        AbortSignal.any([controller.signal]).onabort = () => { ++dependentsFired; };
+    controller.signal.onabort = () => { gc(); gc(); };
+    gc();
+    controller.abort();
+})();
+shouldBe("dependentsFired", "dependentCount");
+
+// The default reason of AbortSignal.abort() is referenced only through the signal's wrapper, which is created after it.
+var abortedSignals = [];
+for (var i = 0; i < 100; ++i)
+    abortedSignals.push(i % 2 ? AbortSignal.abort() : iframeAbortSignal().abort());
+gc();
+shouldBeTrue("abortedSignals.every(signal => signal.reason && signal.reason.name == 'AbortError')");
+
+function iframeAbortSignal()
+{
+    if (!window.abortSignalFrame)
+        window.abortSignalFrame = document.body.appendChild(document.createElement("iframe"));
+    return abortSignalFrame.contentWindow.AbortSignal;
+}
+
+// Timeout signals referenced only by their timers fire their abort events in order, with collections in between.
+var timeoutOrder = "";
+var expectedTimeoutOrder = "";
+var removedFrameTimeoutFired = false;
+var frameDocumentIdentifiers;
+
+async function testTimeouts()
+{
+    var lastTimeoutFired;
+    var allFired = new Promise(resolve => { lastTimeoutFired = resolve; });
+    (function() {
+        for (var i = 0; i < dependentCount; ++i) {
+            expectedTimeoutOrder += i;
+            let value = i;
+            AbortSignal.timeout(5).onabort = (event) => {
+                timeoutOrder += value;
+                if (!(event.target.reason instanceof DOMException) || event.target.reason.name != "TimeoutError")
+                    testFailed("reason of timeout " + value + " is " + event.target.reason);
+                gc();
+            };
+        }
+        AbortSignal.timeout(5).addEventListener("abort", () => lastTimeoutFired());
+    })();
+    gc();
+    await allFired;
+    shouldBeEqualToString("timeoutOrder", expectedTimeoutOrder);
+}
+
+(async function() {
+    await testTimeouts();
+
+    frameDocumentIdentifiers = await loadAndRemoveFrames("resources/abort-signal-timeout-frame.html");
+    await collectRemovedFrameDocuments(frameDocumentIdentifiers, () => !aliveDocumentCount(frameDocumentIdentifiers));
+    shouldBeTrue("aliveDocumentCount(frameDocumentIdentifiers) <= removedFramesAllowedToSurvive");
+    shouldBeFalse("removedFrameTimeoutFired");
+    finishJSTest();
+})();
+</script>
+</body>
+</html>

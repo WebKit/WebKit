@@ -79,6 +79,8 @@ async function runTest(test) {
     divX = null;
     divY = null;
     divZ = null;
+    // The shadow root keeps its host and its tree alive (it does with GC-allocated nodes).
+    shadowRoot = null;
     perfomMicrotaskCheckpoint()
     gc();
     if (window.internals) {
@@ -113,7 +115,8 @@ async function checkParentAndChildAlive(div, name) {
 
 function setUpShadowTree(rootDiv, hostNode, testHtml) {
     hostNode = document.createElement("div");
-    shadowRoot = hostNode.attachShadow({mode: 'closed'});
+    // A local: a global would keep the latest shadow tree, and its host, alive.
+    const shadowRoot = hostNode.attachShadow({mode: 'closed'});
     shadowRoot.innerHTML = testHtml;
     rootDiv.appendChild(hostNode);
     return shadowRoot;

@@ -30,6 +30,7 @@
 #include "CSSAnimationEvent.h"
 #include "DocumentTimeline.h"
 #include "InspectorInstrumentation.h"
+#include "JSCSSAnimation.h"
 #include "KeyframeEffect.h"
 #include "StyleComputedStyle.h"
 #include "StyleOriginatedTimelinesController.h"
@@ -38,7 +39,8 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(CSSAnimation);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(CSSAnimation);
+static_assert(GCMemberTraits<AnimationEffect>::kind == GCMemberKind::GC, "WebAnimation::visitGCMembers() must trace the effect");
 
 CSSAnimation::~CSSAnimation() = default;
 

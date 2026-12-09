@@ -48,7 +48,9 @@
             }
         },
         "CachedAttribute": {
-            "contextsAllowed": ["attribute"]
+            "contextsAllowed": ["attribute"],
+            "values": ["", "OutOfCell"],
+            "note": "OutOfCell: on a [GCAllocated] interface, the cache slot is not a member of the object (it lives in rare data, say), and the generated visitChildren calls impl.visitCached<Name>InGCThread(visitor). Ignored for non-GC interfaces."
         },
         "CallTracer": {
             "contextsAllowed": ["interface", "attribute", "operation"],
@@ -267,6 +269,15 @@
             "contextsAllowed": ["interface"],
             "values": ["*"],
             "note": "Gates exposure in a specific context behind a runtime setting. Value is Context|SettingName, e.g., ExposedEnabledBySetting=SharedWorker|WorkerInSharedWorkerEnabled"
+        },
+        "GCPartOf": {
+            "contextsAllowed": ["interface"],
+            "values": ["*"],
+            "note": "The implementation object is part of a GC DOM object (or of a refcounted EventTarget) and forwards ref() to it, like NamedNodeMap and its element. Value: the implementation's accessor for that owner, returning a reference to an EventTarget or to a GC-allocated object (a complete type where the wrapper header is included). The wrapper holds a raw pointer to the object and a GCMember to the owner: GCMember<EventTarget> for an EventTarget, else GCMember<Owner>."
+        },
+        "GCAllocated": {
+            "contextsAllowed": ["interface"],
+            "note": "The implementation object is allocated in the JS heap, embedded in its own wrapper cell (JSDOMGCWrapper). Inherited by derived interfaces."
         },
         "GenerateAddOpaqueRoot": {
             "contextsAllowed": ["interface"],

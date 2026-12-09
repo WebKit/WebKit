@@ -41,11 +41,11 @@ namespace WebCore {
 
 static CSSParserContext parserContextForElement(const Element& element)
 {
-    RefPtr shadowRoot = element.containingShadowRoot();
+    GCKeepAlivePtr shadowRoot = element.containingShadowRoot();
     // User agent shadow trees can't contain document-relative URLs. Use blank URL as base allowing cross-document sharing.
     auto& baseURL = shadowRoot && shadowRoot->mode() == ShadowRootMode::UserAgent ? aboutBlankURL() : element.document().baseURL();
 
-    Ref document = element.document();
+    GCKeepAliveRef document = element.document();
     CSSParserContext result = CSSParserContext { document, baseURL, document->characterSetWithUTF8Fallback() };
     if (shadowRoot && shadowRoot->mode() == ShadowRootMode::UserAgent)
         result.setUASheetMode();
@@ -88,15 +88,6 @@ void InlineStyleSheetOwner::removedFromDocument(Element& element)
     }
     if (m_sheet)
         clearSheet();
-}
-
-void InlineStyleSheetOwner::clearDocumentData(Element& element)
-{
-    if (RefPtr sheet = m_sheet)
-        sheet->clearOwnerNode();
-
-    if (CheckedPtr scope = m_styleScope.get())
-        scope->removeStyleSheetCandidateNode(element);
 }
 
 void InlineStyleSheetOwner::childrenChanged(Element& element)

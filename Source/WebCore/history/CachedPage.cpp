@@ -94,7 +94,7 @@ static void firePageShowEvent(Page& page)
     for (auto& child : borrow(childFrames)) {
         if (!child->tree().isDescendantOf(mainFrame.ptr()))
             continue;
-        RefPtr document = child->document();
+        auto* document = child->document();
         if (!document)
             continue;
 
@@ -137,8 +137,8 @@ void CachedPage::restore(Page& page)
 
     // Restore the focus appearance for the focused element.
     if (RefPtr focusedOrMainFrame = page.focusController().focusedOrMainFrame()) {
-        RefPtr focusedDocument = focusedOrMainFrame->document();
-        if (RefPtr element = focusedDocument->focusedElement()) {
+        GCKeepAlivePtr focusedDocument = focusedOrMainFrame->document();
+        if (auto* element = focusedDocument->focusedElement()) {
 #if PLATFORM(IOS_FAMILY)
             // We don't want focused nodes changing scroll position when restoring from the cache
             // as it can cause ugly jumps before we manage to restore the cached position.
@@ -153,7 +153,7 @@ void CachedPage::restore(Page& page)
             }
 #endif
             element->updateFocusAppearance(SelectionRestorationMode::RestoreOrSelectAll);
-            page.editorClient().setInputMethodState(element.get());
+            page.editorClient().setInputMethodState(element);
 #if PLATFORM(IOS_FAMILY)
             if (frameView)
                 frameView->setProhibitsScrolling(hadProhibitsScrolling);

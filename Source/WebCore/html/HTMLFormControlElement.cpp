@@ -57,7 +57,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLFormControlElement);
+static_assert(gcWeakPtrBasesAreValid<HTMLFormControlElement>());
 
 using namespace HTMLNames;
 
@@ -70,10 +70,10 @@ HTMLFormControlElement::HTMLFormControlElement(const QualifiedName& tagName, Doc
 {
 }
 
-HTMLFormControlElement::~HTMLFormControlElement()
-{
-    clearForm();
-}
+// At sweep (phase3-spec §7.2 W) the form may be dead, and its lists hold their elements
+// weakly. A live form keeps every element associated with it alive (they are in its tree, or connected
+// with a form attribute, and removal resets the form owner), so a dead element's form is dead too.
+HTMLFormControlElement::~HTMLFormControlElement() = default;
 
 String HTMLFormControlElement::formEnctype() const
 {
@@ -99,7 +99,7 @@ bool HTMLFormControlElement::formNoValidate() const
 String HTMLFormControlElement::formAction() const
 {
     const AtomString& value = attributeWithoutSynchronization(formactionAttr);
-    Ref document = this->document();
+    GCKeepAliveRef document = this->document();
     if (value.isEmpty())
         return document->url().string();
     return document->encodingParseURL(value).string();
@@ -233,7 +233,7 @@ bool HTMLFormControlElement::isMouseFocusable() const
 #else
     // FIXME: We can remove needsFormControlToBeMouseFocusable if there are no more quirks
     // or if we decide to change the default behavior and make form control elements focusable
-    if (!!tabIndexSetExplicitly() || protect(document())->quirks().needsFormControlToBeMouseFocusable())
+    if (!!tabIndexSetExplicitly() || keepAlive(document())->quirks().needsFormControlToBeMouseFocusable())
         return HTMLElement::isMouseFocusable();
     return false;
 #endif
@@ -261,7 +261,7 @@ bool HTMLFormControlElement::shouldAutocorrect() const
     const AtomString& autocorrectValue = attributeWithoutSynchronization(autocorrectAttr);
     if (!autocorrectValue.isNull())
         return !equalLettersIgnoringASCIICase(autocorrectValue, "off"_s);
-    if (RefPtr<HTMLFormElement> form = this->form())
+    if (HTMLFormElement* form = this->form())
         return form->shouldAutocorrect();
     return true;
 }

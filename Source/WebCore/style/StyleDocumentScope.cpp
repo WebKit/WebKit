@@ -125,7 +125,7 @@ void DocumentScope::addViewTransitionKeyframes(Ref<StyleRuleKeyframes>&& rule)
 void DocumentScope::releaseMemory()
 {
     ScriptDisallowedScope::InMainThread scriptDisallowedScope;
-    for (Ref descendantShadowRoot : m_document->inDocumentShadowRoots()) {
+    for (GCKeepAliveRef descendantShadowRoot : m_document->inDocumentShadowRoots()) {
         protect(const_cast<ShadowRoot&>(descendantShadowRoot.get()).styleScope())->releaseMemory();
     }
 
@@ -185,7 +185,7 @@ auto DocumentScope::collectResolverScopes() -> ResolverScopes
         resolverScopes.add(*resolver, Vector<WeakPtr<Scope>> { this });
 
     ScriptDisallowedScope::InMainThread scriptDisallowedScope;
-    for (Ref shadowRoot : m_document->inDocumentShadowRoots()) {
+    for (GCKeepAliveRef shadowRoot : m_document->inDocumentShadowRoots()) {
         CheckedRef scope = const_cast<ShadowRoot&>(shadowRoot.get()).styleScope();
 
         if (RefPtr resolver = scope->resolverIfExists())
@@ -232,7 +232,7 @@ void DocumentScope::didChangeStyleSheetEnvironment()
     m_sharedShadowTreeResolvers.clear();
 
     ScriptDisallowedScope::InMainThread scriptDisallowedScope;
-    for (Ref descendantShadowRoot : m_document->inDocumentShadowRoots()) {
+    for (GCKeepAliveRef descendantShadowRoot : m_document->inDocumentShadowRoots()) {
         protect(const_cast<ShadowRoot&>(descendantShadowRoot.get()).styleScope())->scheduleUpdate(UpdateType::ContentsOrInterpretation);
     }
 
@@ -248,7 +248,7 @@ void DocumentScope::didChangeExtensionStyleSheets()
     // content extension processing. In this case we schedule an asyncronous full stylesheet update.
     // FIXME: We should defer all resource loading after style resolution completes.
     ScriptDisallowedScope::InMainThread scriptDisallowedScope;
-    for (Ref descendantShadowRoot : m_document->inDocumentShadowRoots()) {
+    for (GCKeepAliveRef descendantShadowRoot : m_document->inDocumentShadowRoots()) {
         protect(const_cast<ShadowRoot&>(descendantShadowRoot.get()).styleScope())->scheduleUpdate(UpdateType::FullForExtensionStyleSheets);
     }
 
@@ -465,8 +465,8 @@ bool DocumentScope::invalidateForPositionTryFallbacks(LayoutDependencyUpdateCont
         if (!AnchorPositionEvaluator::overflowsInsetModifiedContainingBlock(box))
             continue;
 
-        CheckedPtr element = box->element();
-        if (auto* pseudoElement = dynamicDowncast<PseudoElement>(element.get()))
+        auto* element = box->element();
+        if (auto* pseudoElement = dynamicDowncast<PseudoElement>(element))
             element = pseudoElement->hostElement();
 
         if (element) {

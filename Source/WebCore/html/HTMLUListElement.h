@@ -27,11 +27,10 @@
 namespace WebCore {
 
 class HTMLUListElement final : public HTMLElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLUListElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLUListElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLUListElement);
 public:
-    static Ref<HTMLUListElement> create(Document&);
-    static Ref<HTMLUListElement> create(const QualifiedName&, Document&);
+    static HTMLUListElement& create(Document&);
+    static HTMLUListElement& create(const QualifiedName&, Document&);
 
 private:
     HTMLUListElement(const QualifiedName&, Document&);

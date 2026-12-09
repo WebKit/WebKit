@@ -31,22 +31,21 @@ class JSTestEventConstructor : public JSEvent {
 public:
     using Base = JSEvent;
     using DOMWrapped = TestEventConstructor;
-    static JSTestEventConstructor* create(JSC::Structure*, JSDOMGlobalObject*, Ref<TestEventConstructor>&&);
-
     static JSC::JSObject* createPrototype(JSC::VM&, JSDOMGlobalObject&);
     static JSC::JSObject* prototype(JSC::VM&, JSDOMGlobalObject&);
 
     DECLARE_INFO;
 
     static JSC::Structure* createStructure(JSC::VM&, JSC::JSGlobalObject*, JSC::JSValue);
+    // [GCAllocated]: the realm-less Structure of unexposed cells, the in-place construction of the cell
+    // (called by allocateGCObjectImpl), and the out-of-line (isolated-world) wrapper.
+    static JSC::Structure* createInertStructure(JSC::VM&);
+    static void constructCell(JSC::JSCell*, JSC::VM&, JSC::Structure*);
+    // constructCell is the default (the constructor below and JSCell::finishCreation()), so allocateGCObject()
+    // may write the header of an inert cell itself (GCTypeInfo::hasTrivialConstructCell).
+    using GCTrivialConstructCellClass = JSTestEventConstructor;
+    static JSTestEventConstructor* createOutOfLine(JSC::Structure*, JSDOMGlobalObject&, TestEventConstructor&);
     static JSC::JSValue getConstructor(JSC::VM&, const JSC::JSGlobalObject*);
-    template<typename, JSC::SubspaceAccess mode> static JSC::GCClient::IsoSubspace* subspaceFor(JSC::VM& vm)
-    {
-        if constexpr (mode == JSC::SubspaceAccess::Concurrently)
-            return nullptr;
-        return subspaceForImpl(vm);
-    }
-    static JSC::GCClient::IsoSubspace* subspaceForImpl(JSC::VM& vm);
     static void analyzeHeap(JSCell*, JSC::HeapAnalyzer&);
     TestEventConstructor& wrapped() const
     {
@@ -55,14 +54,17 @@ public:
     }
 
 protected:
-    JSTestEventConstructor(JSC::Structure*, JSDOMGlobalObject&, Ref<TestEventConstructor>&&);
+    JSTestEventConstructor(JSC::VM& vm, JSC::Structure* structure)
+        : Base(vm, structure)
+    {
+    }
 
     DECLARE_DEFAULT_FINISH_CREATION;
 };
 
-JSC::JSValue toJS(JSC::JSGlobalObject*, JSDOMGlobalObject*, TestEventConstructor&);
-JSC::JSValue toJSNewlyCreated(JSC::JSGlobalObject*, JSDOMGlobalObject*, Ref<TestEventConstructor>&&);
-ALWAYS_INLINE JSC::JSValue toJSNewlyCreated(JSC::JSGlobalObject* lexicalGlobalObject, JSDOMGlobalObject* globalObject, TestEventConstructor& impl) { return toJSNewlyCreated(lexicalGlobalObject, globalObject, Ref { impl }); }
+ALWAYS_INLINE JSC::JSValue toJS(JSC::JSGlobalObject*, JSDOMGlobalObject* globalObject, TestEventConstructor& impl) { return toJSGCObject(*globalObject, impl); }
+ALWAYS_INLINE JSC::JSValue toJSNewlyCreated(JSC::JSGlobalObject*, JSDOMGlobalObject* globalObject, Ref<TestEventConstructor>&& impl) { return toJSGCObject(*globalObject, impl.get()); }
+ALWAYS_INLINE JSC::JSValue toJSNewlyCreated(JSC::JSGlobalObject*, JSDOMGlobalObject* globalObject, TestEventConstructor& impl) { return toJSGCObject(*globalObject, impl); }
 
 template<> struct JSDOMWrapperConverterTraits<TestEventConstructor> {
     using WrapperClass = JSTestEventConstructor;

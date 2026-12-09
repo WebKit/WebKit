@@ -197,7 +197,7 @@ bool AXCoreObject::isGroup() const
 // should not use element()s (those aren't available off the main-thread for AXIsolatedObject).
 bool AXCoreObject::isImageMapLink() const
 {
-    RefPtr element = this->element();
+    auto* element = this->element();
     return element && is<HTMLAreaElement>(*element);
 }
 

@@ -31,6 +31,7 @@
 #include "HTMLImageLoader.h"
 #include "HTMLNames.h"
 #include "HTMLObjectElement.h"
+#include "JSHTMLEmbedElement.h"
 #include "LocalFrame.h"
 #include "LocalFrameView.h"
 #include "NodeName.h"
@@ -44,7 +45,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLEmbedElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLEmbedElement);
 
 using namespace HTMLNames;
 
@@ -54,12 +55,12 @@ inline HTMLEmbedElement::HTMLEmbedElement(const QualifiedName& tagName, Document
     ASSERT(hasTagName(embedTag));
 }
 
-Ref<HTMLEmbedElement> HTMLEmbedElement::create(const QualifiedName& tagName, Document& document)
+HTMLEmbedElement& HTMLEmbedElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new HTMLEmbedElement(tagName, document));
+    return *new HTMLEmbedElement(tagName, document);
 }
 
-Ref<HTMLEmbedElement> HTMLEmbedElement::create(Document& document)
+HTMLEmbedElement& HTMLEmbedElement::create(Document& document)
 {
     return create(embedTag, document);
 }
@@ -169,7 +170,6 @@ void HTMLEmbedElement::updateWidget(CreatePlugins createPlugins)
     Vector<AtomString> paramValues;
     parametersForPlugin(paramNames, paramValues);
 
-    Ref<HTMLEmbedElement> protectedThis(*this); // Loading the plugin might remove us from the document.
     if (!renderer()) // Do not load the plugin if beforeload removed this element or its renderer.
         return;
 
@@ -218,7 +218,7 @@ void HTMLEmbedElement::addSubresourceAttributeURLs(OrderedHashSet<URL>& urls) co
 {
     HTMLPlugInElement::addSubresourceAttributeURLs(urls);
 
-    addSubresourceURL(urls, protect(document())->encodingParseURL(attributeWithoutSynchronization(srcAttr)));
+    addSubresourceURL(urls, keepAlive(document())->encodingParseURL(attributeWithoutSynchronization(srcAttr)));
 }
 
 }

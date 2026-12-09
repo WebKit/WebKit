@@ -26,6 +26,7 @@
 #include <WebCore/ActiveDOMObject.h>
 #include <WebCore/ContainerNode.h>
 #include <WebCore/ContentSecurityPolicy.h>
+#include <WebCore/GCOwnedRef.h>
 #include <WebCore/LoadableScript.h>
 #include <WebCore/ReferrerPolicy.h>
 #include <WebCore/RequestPriority.h>
@@ -143,7 +144,7 @@ private:
 
     virtual bool isScriptPreventedByAttributes() const { return false; }
 
-    WeakRef<Element, WeakPtrImplWithEventTargetData> m_element;
+    GCOwnedRef<Element> m_element; // The owner: a base of the script element itself.
     TextPosition m_startPosition { TextPosition::belowRangePosition() };
     JSC::SourceTaintedness m_taintedOrigin;
     ParserInserted m_parserInserted : bitWidthOfParserInserted;

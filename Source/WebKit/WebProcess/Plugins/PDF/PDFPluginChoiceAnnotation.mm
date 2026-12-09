@@ -82,7 +82,7 @@ Ref<Element> PDFPluginChoiceAnnotation::createAnnotationElement()
     RetainPtr<NSString> selectedChoice = [choiceAnnotation widgetStringValue];
 
     for (NSString *choice in choices.get()) {
-        auto choiceOption = document->createElement(optionTag, false);
+        Ref choiceOption = document->createElement(optionTag, false);
         choiceOption->setAttributeWithoutSynchronization(valueAttr, choice);
         choiceOption->setTextContent(choice);
 

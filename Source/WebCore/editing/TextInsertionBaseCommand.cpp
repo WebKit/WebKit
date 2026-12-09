@@ -60,11 +60,11 @@ String dispatchBeforeTextInsertedEvent(const String& text, const VisibleSelectio
         return text;
 
     String newText = text;
-    if (RefPtr startNode = selectionForInsertion.start().containerNode()) {
+    if (GCKeepAlivePtr startNode = selectionForInsertion.start().containerNode()) {
         if (startNode->rootEditableElement()) {
             // Send BeforeTextInsertedEvent. The event handler will update text if necessary.
             Ref event = BeforeTextInsertedEvent::create(text);
-            protect(startNode->rootEditableElement())->dispatchEvent(event);
+            startNode->rootEditableElement()->dispatchEvent(event);
             newText = event->text();
         }
     }
@@ -73,7 +73,7 @@ String dispatchBeforeTextInsertedEvent(const String& text, const VisibleSelectio
 
 bool canAppendNewLineFeedToSelection(const VisibleSelection& selection)
 {
-    RefPtr node = selection.rootEditableElement();
+    GCKeepAlivePtr node = selection.rootEditableElement();
     if (!node)
         return false;
     

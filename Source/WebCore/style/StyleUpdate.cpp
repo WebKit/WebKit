@@ -127,7 +127,7 @@ void Update::addText(Text& text, TextUpdate&& textUpdate)
 
 void Update::addRendererStateUpdate(Element& element)
 {
-    RefPtr parent = composedTreeAncestors(element).first();
+    GCKeepAlivePtr parent = composedTreeAncestors(element).first();
     m_roots.remove(element);
     addPossibleRoot(parent.get());
     element.setNeedsRendererStateUpdate(true);

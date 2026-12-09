@@ -64,10 +64,9 @@ struct SVGPropertyTraits<ChannelSelectorType> {
 };
 
 class SVGFEDisplacementMapElement final : public SVGFilterPrimitiveStandardAttributes {
-    WTF_MAKE_TZONE_ALLOCATED(SVGFEDisplacementMapElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGFEDisplacementMapElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGFEDisplacementMapElement);
 public:
-    static Ref<SVGFEDisplacementMapElement> create(const QualifiedName&, Document&);
+    static SVGFEDisplacementMapElement& create(const QualifiedName&, Document&);
 
     String in1() const { return m_in1->currentValue(); }
     String in2() const { return m_in2->currentValue(); }

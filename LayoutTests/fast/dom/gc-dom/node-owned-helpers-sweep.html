@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script src="../../../resources/js-test.js"></script>
+<script src="resources/removed-frames.js"></script>
+<script>
+description("Helpers that a node owns are destroyed with it while the GC sweeps, after the GC cleared the node's weak pointers. Their destructors must not reach their node through those pointers: SVG elements with conditional processing attributes (SVGTests), form controls with a validation message, style sheet links (whose style scope can be swept first), and elements with other owned helpers, in detached trees and in the documents of removed frames. It passes if it does not crash.");
+jsTestIsAsync = true;
+
+const svgNS = "http://www.w3.org/2000/svg";
+
+function makeDetachedGarbage()
+{
+    for (let i = 0; i < 100; ++i) {
+        const svg = document.createElementNS(svgNS, "svg");
+        const circle = document.createElementNS(svgNS, "circle");
+        circle.setAttribute("systemLanguage", "en");
+        circle.requiredExtensions.appendItem("http://example.com/extension");
+        svg.appendChild(circle);
+        svg.appendChild(document.createElementNS(svgNS, "rect"));
+        const g = document.createElementNS(svgNS, "g");
+        g.systemLanguage.numberOfItems;
+        svg.appendChild(g);
+        svg.appendChild(document.createElementNS(svgNS, "animate"));
+        svg.appendChild(document.createElementNS(svgNS, "mask"));
+
+        const div = document.createElement("div");
+        div.innerHTML = '<form><input required><select required><option value="">a</option></select><textarea required></textarea></form><a href="#" rel="noopener"></a><output for="a b"></output>';
+        div.classList.add("x");
+        div.dataset.foo = "bar";
+        div.querySelector("input").checkValidity();
+    }
+}
+
+async function prepareFrame(frame)
+{
+    const frameDocument = frame.contentDocument;
+    frameDocument.body.innerHTML = '<form><input required id="input"><select required><option value="">a</option></select></form>'
+        + '<svg xmlns="' + svgNS + '"><circle systemLanguage="en" r="5"></circle><g requiredExtensions="http://example.com/extension"><rect width="5" height="5"></rect></g></svg>';
+    const link = frameDocument.createElement("link");
+    link.rel = "stylesheet";
+    link.href = "data:text/css,p { color: green }";
+    frameDocument.head.appendChild(link);
+    const host = frameDocument.createElement("div");
+    frameDocument.body.appendChild(host);
+    host.attachShadow({ mode: "open" }).innerHTML = '<link rel="stylesheet" href="data:text/css,span { color: green }"><span>s</span>';
+    frameDocument.getElementById("input").reportValidity();
+    frameDocument.querySelector("select").reportValidity();
+    frameDocument.querySelector("circle").systemLanguage.numberOfItems;
+    await new Promise(resolve => setTimeout(resolve, 0));
+}
+
+(async function() {
+    for (let round = 0; round < 4; ++round) {
+        makeDetachedGarbage();
+        gc();
+    }
+    const identifiers = await loadAndRemoveFrames("about:blank", prepareFrame);
+    await collectRemovedFrameDocuments(identifiers);
+    gc();
+    testPassed("No crash.");
+    finishJSTest();
+})();
+</script>
+</body>
+</html>

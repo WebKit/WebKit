@@ -55,38 +55,6 @@ using namespace JSC;
 
 using namespace HTMLNames;
 
-static JSValue createNewElementWrapper(JSDOMGlobalObject* globalObject, Ref<Element>&& element)
-{
-    if (is<HTMLElement>(element))
-        return createJSHTMLWrapper(globalObject, uncheckedDowncast<HTMLElement>(WTF::move(element)));
-    if (is<SVGElement>(element))
-        return createJSSVGWrapper(globalObject, uncheckedDowncast<SVGElement>(WTF::move(element)));
-#if ENABLE(MATHML)
-    if (is<MathMLElement>(element))
-        return createJSMathMLWrapper(globalObject, uncheckedDowncast<MathMLElement>(WTF::move(element)));
-#endif
-    return createWrapper<Element>(globalObject, WTF::move(element));
-}
-
-JSValue toJS(JSGlobalObject*, JSDOMGlobalObject* globalObject, Element& element)
-{
-    if (auto* wrapper = getCachedWrapper(globalObject->world(), element))
-        return wrapper;
-    return createNewElementWrapper(globalObjectForNode(element, globalObject), element);
-}
-
-JSValue toJSNewlyCreated(JSGlobalObject*, JSDOMGlobalObject* globalObject, Ref<Element>&& element)
-{
-    if (element->isDefinedCustomElement()) {
-        JSValue result = getCachedWrapper(globalObject->world(), element);
-        if (result)
-            return result;
-        ASSERT(!globalObject->vm().exceptionForInspection());
-    }
-    ASSERT(!getCachedWrapper(globalObject->world(), element));
-    return createNewElementWrapper(globalObjectForNode(element, globalObject), WTF::move(element));
-}
-
 static JSValue getElementsArrayAttribute(JSGlobalObject& lexicalGlobalObject, const JSElement& thisObject, const QualifiedName& attributeName)
 {
     auto& vm = JSC::getVM(&lexicalGlobalObject);
@@ -101,7 +69,7 @@ static JSValue getElementsArrayAttribute(JSGlobalObject& lexicalGlobalObject, co
         const_cast<JSElement&>(thisObject).putDirect(vm, builtinNames(vm).cachedAttrAssociatedElementsPrivateName(), cachedObject);
     }
 
-    std::optional<Vector<Ref<Element>>> elements = protect(thisObject.wrapped())->getElementsArrayAttributeForBindings(attributeName);
+    std::optional<Vector<Ref<Element>>> elements = thisObject.wrapped().getElementsArrayAttributeForBindings(attributeName);
     auto propertyName = PropertyName(Identifier::fromString(vm, attributeName.toString()));
     JSValue cachedValue = cachedObject->getDirect(vm, propertyName);
     if (!cachedValue.isEmpty()) {
@@ -158,7 +126,7 @@ JSValue JSElement::ariaOwnsElements(JSGlobalObject& lexicalGlobalObject) const
 bool JSElement::shouldEnableWebkitRequestFullScreen(ScriptExecutionContext* context)
 {
 #if ENABLE(FULLSCREEN_API)
-    RefPtr document = dynamicDowncast<Document>(context);
+    GCKeepAlivePtr document = dynamicDowncast<Document>(context);
     if (!document)
         return false;
 

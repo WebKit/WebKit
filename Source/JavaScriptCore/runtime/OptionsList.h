@@ -472,6 +472,7 @@ bool hasCapacityToUseLargeGigacage();
     v(Double, randomIntegrityAuditRate, 0.05, Normal, "Probability of random integrity audits [0.0 - 1.0]"_s) \
     v(Bool, verifyGC, false, Normal, nullptr) \
     v(Bool, verboseVerifyGC, false, Normal, nullptr) \
+    v(Bool, verifyEmbedderTracing, false, Normal, "debug: embedder re-scans the bodies of marked embedder cells at GC end and asserts every embedded cell pointer is marked"_s) \
     v(Bool, verifyHeap, false, Normal, nullptr) \
     v(Unsigned, numberOfGCCyclesToRecordForVerification, 3, Normal, nullptr) \
     \

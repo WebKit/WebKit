@@ -30,10 +30,9 @@ namespace WebCore {
 class AffineTransform;
 
 class SVGAnimateTransformElement final : public SVGAnimateElementBase {
-    WTF_MAKE_TZONE_ALLOCATED(SVGAnimateTransformElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGAnimateTransformElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGAnimateTransformElement);
 public:
-    NODELETE static Ref<SVGAnimateTransformElement> create(const QualifiedName&, Document&);
+    NODELETE static SVGAnimateTransformElement& create(const QualifiedName&, Document&);
 
     SVGTransformValue::SVGTransformType transformType() const { return m_type; }
 

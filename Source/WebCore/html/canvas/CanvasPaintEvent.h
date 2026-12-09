@@ -34,7 +34,7 @@ namespace WebCore {
 class Element;
 
 class CanvasPaintEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(CanvasPaintEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(CanvasPaintEvent);
 public:
     struct Init : EventInit {
         Vector<Ref<Element>> changedElements;
@@ -42,12 +42,21 @@ public:
     NODELETE static Ref<CanvasPaintEvent> create(const AtomString& type, Init&&, IsTrusted = IsTrusted::No);
     ~CanvasPaintEvent();
 
-    const Vector<Ref<Element>>& changedElements() const LIFETIME_BOUND { return m_changedElements; }
+    Vector<Ref<Element>> changedElements() const;
+
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
 
 private:
     CanvasPaintEvent(const AtomString& type, Init&&, IsTrusted);
 
-    Vector<Ref<Element>> m_changedElements;
+    GCMemberVector<Element> m_changedElements;
 };
+
+template<typename Visitor>
+void CanvasPaintEvent::visitGCMembers(Visitor& visitor) const
+{
+    Event::visitGCMembers(visitor);
+    m_changedElements.visit(visitor, *this);
+}
 
 } // namespace WebCore

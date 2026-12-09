@@ -70,23 +70,13 @@ unsigned CollectionIndexCache<Collection, Iterator>::computeNodeCountUpdatingLis
 template <class Collection, class Iterator>
 inline void CollectionIndexCache<Collection, Iterator>::traverseCurrentForward(const Collection& collection, unsigned count, unsigned& traversedCount)
 {
-    if constexpr (iteratorIsRawPointer) {
-        SUPPRESS_UNCOUNTED_LOCAL Iterator current = m_current.get();
-        collection.collectionTraverseForward(current, count, traversedCount);
-        m_current = current;
-    } else
-        collection.collectionTraverseForward(m_current, count, traversedCount);
+    collection.collectionTraverseForward(m_current, count, traversedCount);
 }
 
 template <class Collection, class Iterator>
 inline void CollectionIndexCache<Collection, Iterator>::traverseCurrentBackward(const Collection& collection, unsigned count)
 {
-    if constexpr (iteratorIsRawPointer) {
-        SUPPRESS_UNCOUNTED_LOCAL Iterator current = m_current.get();
-        collection.collectionTraverseBackward(current, count);
-        m_current = current;
-    } else
-        collection.collectionTraverseBackward(m_current, count);
+    collection.collectionTraverseBackward(m_current, count);
 }
 
 template <class Collection, class Iterator>
@@ -203,7 +193,7 @@ inline typename CollectionIndexCache<Collection, Iterator>::NodeType* Collection
 template <class Collection, class Iterator>
 void CollectionIndexCache<Collection, Iterator>::invalidate()
 {
-    m_current = StoredIterator { };
+    m_current = Iterator { };
     m_hasValidCache = false;
     m_nodeCountValid = false;
     m_listValid = false;

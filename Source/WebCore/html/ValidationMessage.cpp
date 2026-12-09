@@ -73,8 +73,12 @@ ValidationMessage::ValidationMessage(HTMLElement& element)
 
 ValidationMessage::~ValidationMessage()
 {
+    // The element died (the GC cleared m_element): its user-agent shadow tree, and the bubble in it, died with it,
+    // and protect(*m_element) would pin a dying cell.
+    if (!m_element)
+        return;
     if (ValidationMessageClient* client = validationMessageClient()) {
-        client->hideValidationMessage(protect(*m_element));
+        client->hideValidationMessage(*m_element);
         return;
     }
 
@@ -122,7 +126,7 @@ void ValidationMessage::updateValidationMessage(HTMLElement& element, const Stri
 void ValidationMessage::setMessage(String&& message)
 {
     if (ValidationMessageClient* client = validationMessageClient()) {
-        client->showValidationMessage(protect(*m_element), WTF::move(message));
+        client->showValidationMessage(*m_element, WTF::move(message));
         return;
     }
 
@@ -145,7 +149,7 @@ void ValidationMessage::setMessageDOMAndStartTimer()
     protect(m_messageHeading)->removeChildren();
     protect(m_messageBody)->removeChildren();
 
-    Ref document = m_messageHeading->document();
+    GCKeepAliveRef document = m_messageHeading->document();
     auto lines = StringView(m_message).split('\n');
     auto it = lines.begin();
     if (it != lines.end()) {
@@ -202,52 +206,57 @@ void ValidationMessage::buildBubbleTree()
     if (!m_element->renderer())
         return;
 
-    Ref shadowRoot = protect(m_element)->ensureUserAgentShadowRoot();
+    GCKeepAliveRef shadowRoot = protect(m_element)->ensureUserAgentShadowRoot();
 
     ScriptDisallowedScope::InMainThread scriptDisallowedScope;
     ScriptDisallowedScope::EventAllowedScope allowedScope(shadowRoot);
 
-    Ref document = m_element->document();
-    m_bubble = HTMLDivElement::create(document.get());
-    shadowRoot->appendChild(protect(*m_bubble));
+    auto& document = m_element->document();
+    // The bubble and its parts are held by local Refs until they are in the host's shadow tree, which then
+    // keeps them (the members are weak).
+    GCKeepAliveRef bubble = HTMLDivElement::create(document);
+    m_bubble = bubble.ptr();
+    shadowRoot->appendChild(bubble);
     protect(m_bubble)->setUserAgentPart(UserAgentParts::webkitValidationBubble());
     // Need to force position:absolute because RenderMenuList doesn't assume it
     // contains non-absolute or non-fixed renderers as children.
     protect(m_bubble)->setInlineStyleProperty(CSSPropertyID::Position, CSSValueID::Absolute);
 
-    Ref clipper = HTMLDivElement::create(document.get());
+    GCKeepAliveRef clipper = HTMLDivElement::create(document);
     protect(m_bubble)->appendChild(clipper);
     clipper->setUserAgentPart(UserAgentParts::webkitValidationBubbleArrowClipper());
-    Ref bubbleArrow = HTMLDivElement::create(document.get());
+    GCKeepAliveRef bubbleArrow = HTMLDivElement::create(document);
     clipper->appendChild(bubbleArrow);
     bubbleArrow->setUserAgentPart(UserAgentParts::webkitValidationBubbleArrow());
 
-    Ref message = HTMLDivElement::create(document.get());
+    GCKeepAliveRef message = HTMLDivElement::create(document);
     protect(m_bubble)->appendChild(message);
     message->setUserAgentPart(UserAgentParts::webkitValidationBubbleMessage());
-    Ref icon = HTMLDivElement::create(document.get());
+    GCKeepAliveRef icon = HTMLDivElement::create(document);
     message->appendChild(icon);
     icon->setUserAgentPart(UserAgentParts::webkitValidationBubbleIcon());
-    Ref textBlock = HTMLDivElement::create(document.get());
+    GCKeepAliveRef textBlock = HTMLDivElement::create(document);
     message->appendChild(textBlock);
     textBlock->setUserAgentPart(UserAgentParts::webkitValidationBubbleTextBlock());
-    m_messageHeading = HTMLDivElement::create(document.get());
-    textBlock->appendChild(protect(*m_messageHeading));
+    GCKeepAliveRef messageHeading = HTMLDivElement::create(document);
+    m_messageHeading = messageHeading.ptr();
+    textBlock->appendChild(messageHeading);
     protect(m_messageHeading)->setUserAgentPart(UserAgentParts::webkitValidationBubbleHeading());
-    m_messageBody = HTMLDivElement::create(document.get());
-    textBlock->appendChild(protect(*m_messageBody));
+    GCKeepAliveRef messageBody = HTMLDivElement::create(document);
+    m_messageBody = messageBody.ptr();
+    textBlock->appendChild(messageBody);
     protect(m_messageBody)->setUserAgentPart(UserAgentParts::webkitValidationBubbleBody());
 
     setMessageDOMAndStartTimer();
 
     // FIXME: Use transition to show the bubble.
-    document->scheduleToAdjustValidationMessagePosition(*this);
+    document.scheduleToAdjustValidationMessagePosition(*this);
 }
 
 void ValidationMessage::requestToHideMessage()
 {
     if (ValidationMessageClient* client = validationMessageClient()) {
-        client->hideValidationMessage(protect(*m_element));
+        client->hideValidationMessage(*m_element);
         return;
     }
 
@@ -267,7 +276,7 @@ void ValidationMessage::deleteBubbleTree()
 {
     ASSERT(!validationMessageClient());
     if (RefPtr bubble = m_bubble) {
-        Ref shadowRoot = *m_element->userAgentShadowRoot();
+        GCKeepAliveRef shadowRoot = *m_element->userAgentShadowRoot();
         ScriptDisallowedScope::EventAllowedScope allowedScope(shadowRoot);
         m_messageHeading = nullptr;
         m_messageBody = nullptr;
@@ -280,7 +289,7 @@ void ValidationMessage::deleteBubbleTree()
 bool ValidationMessage::isVisible() const
 {
     if (ValidationMessageClient* client = validationMessageClient())
-        return client->isValidationMessageVisible(protect(*m_element));
+        return client->isValidationMessageVisible(*m_element);
     return !m_message.isEmpty();
 }
 

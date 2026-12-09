@@ -39,11 +39,12 @@ class HTMLSourceElement final
     , public AttachmentAssociatedElement
 #endif
     , public ActiveDOMObject {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLSourceElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLSourceElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLSourceElement);
 public:
-    static Ref<HTMLSourceElement> create(Document&);
-    static Ref<HTMLSourceElement> create(const QualifiedName&, Document&);
+    // Weak pointer factories besides EventTarget's, cleared when a GC finds the node dead (phase3-spec §7.4).
+    using GCWeakPtrBases = GCWeakPtrBaseList<ContextDestructionObserver>;
+    static HTMLSourceElement& create(Document&);
+    static HTMLSourceElement& create(const QualifiedName&, Document&);
 
     // ActiveDOMObject.
     void ref() const final { HTMLElement::ref(); }
@@ -83,7 +84,7 @@ private:
     AttachmentAssociatedElementType attachmentAssociatedElementType() const final { return AttachmentAssociatedElementType::Source; }
 #endif
 
-    Ref<Element> cloneElementWithoutAttributesAndChildren(Document&, CustomElementRegistry*) const final;
+    Element& cloneElementWithoutAttributesAndChildren(Document&, CustomElementRegistry*) const final;
     void copyNonAttributePropertiesFromElement(const Element&) final;
 
     void attributeChanged(const QualifiedName&, const AtomString& oldValue, const AtomString& newValue, AttributeModificationReason) final;

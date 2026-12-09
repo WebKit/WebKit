@@ -150,7 +150,7 @@ CheckedPtr<LegacyRenderSVGResourceContainer> CachedImage::uncheckedRenderSVGReso
     }
 
     if (!m_cachedImage) {
-        auto fragmentIdentifier = SVGURIReference::fragmentIdentifierFromIRIString(m_url, protect(renderer->document()));
+        auto fragmentIdentifier = SVGURIReference::fragmentIdentifierFromIRIString(m_url, renderer->document());
         return uncheckedRenderSVGResource(protect(renderer->treeScopeForSVGReferences()), fragmentIdentifier);
     }
 
@@ -277,10 +277,10 @@ WebCore::ImageOrientation CachedImage::usedOrientation(WebCore::ImageOrientation
 
 ImageRenditionOptions CachedImage::renditionOptionsForRenderer(const RenderElement& renderer) const
 {
-    auto rendition = ImageRenditionOptions::forDocument(protect(renderer.document()));
+    auto rendition = ImageRenditionOptions::forDocument(keepAlive(renderer.document()));
     rendition.deviceScaleFactor = renderer.document().deviceScaleFactor();
 
-    rendition.setImageURL(protect(renderer.document()), m_url.resolved, borrow(m_url.modifiers.linkParameters.value)->span(), renderer.style().linkParameters());
+    rendition.setImageURL(keepAlive(renderer.document()), m_url.resolved, borrow(m_url.modifiers.linkParameters.value)->span(), renderer.style().linkParameters());
     return rendition;
 }
 

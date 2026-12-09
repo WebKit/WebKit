@@ -27,23 +27,32 @@
 #include "DOMTokenList.h"
 
 #include "ExceptionOr.h"
+#include "JSDOMTokenList.h"
 #include "NodeDocument.h"
 #include "SpaceSplitString.h"
 #include <wtf/HashSet.h>
 #include <wtf/SetForScope.h>
-#include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/AtomStringHash.h>
 #include <wtf/text/StringBuilder.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(DOMTokenList);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(DOMTokenList);
+
+// Its owners hold it in a GCMember, which must be the traced kind (P3R-11).
+static_assert(GCMemberTraits<DOMTokenList>::kind == GCMemberKind::GC);
+
+Ref<DOMTokenList> DOMTokenList::create(Element& element, const QualifiedName& attributeName, IsSupportedTokenFunction&& isSupportedToken)
+{
+    return adoptRef(*new DOMTokenList(element, attributeName, WTF::move(isSupportedToken)));
+}
 
 DOMTokenList::DOMTokenList(Element& element, const QualifiedName& attributeName, IsSupportedTokenFunction&& isSupportedToken)
-    : m_element(element)
-    , m_attributeName(attributeName)
+    : m_attributeName(attributeName)
     , m_isSupportedToken(WTF::move(isSupportedToken))
 {
+    didConstructGCRoot(this);
+    m_element.set(*this, &element);
 }
 
 static inline bool tokenContainsHTMLSpace(StringView token)
@@ -209,7 +218,7 @@ ExceptionOr<bool> DOMTokenList::supports(StringView token)
 {
     if (!m_isSupportedToken)
         return Exception { ExceptionCode::TypeError };
-    return m_isSupportedToken(protect(m_element->document()), token);
+    return m_isSupportedToken(m_element->document(), token);
 }
 
 // https://dom.spec.whatwg.org/#dom-domtokenlist-value
@@ -263,7 +272,7 @@ void DOMTokenList::updateAssociatedAttributeFromTokens()
 {
     ASSERT(!m_tokensNeedUpdating);
 
-    Ref element = m_element.get();
+    GCKeepAliveRef element = *m_element;
     if (m_tokens.isEmpty() && !element->hasAttribute(m_attributeName))
         return;
 

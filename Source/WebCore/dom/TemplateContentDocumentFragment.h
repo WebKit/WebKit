@@ -34,12 +34,11 @@ namespace WebCore {
 class HTMLTemplateElement;
 
 class TemplateContentDocumentFragment final : public DocumentFragment {
-    WTF_MAKE_TZONE_ALLOCATED(TemplateContentDocumentFragment);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(TemplateContentDocumentFragment);
+    WEBCORE_MAKE_NODE_ALLOCATED(TemplateContentDocumentFragment);
 public:
-    static Ref<TemplateContentDocumentFragment> create(Document& document, const HTMLTemplateElement& host)
+    static TemplateContentDocumentFragment& create(Document& document, const HTMLTemplateElement& host)
     {
-        return adoptRef(*new TemplateContentDocumentFragment(document, host));
+        return *new TemplateContentDocumentFragment(document, host);
     }
 
     NODELETE const HTMLTemplateElement* host() const;

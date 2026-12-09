@@ -129,7 +129,7 @@ static void contentsQuadToCoordinateSystem(const FrameView* mainView, const Loca
 
 static Element* effectiveElementForNode(Node& node)
 {
-    if (!is<Element>(node) || !protect(node.document())->frame())
+    if (!is<Element>(node) || !node.document().frame())
         return nullptr;
 
     Element* element = nullptr;
@@ -144,7 +144,7 @@ static Element* effectiveElementForNode(Node& node)
 
 static void buildRendererHighlight(RenderObject* renderer, const InspectorOverlay::Highlight::Config& highlightConfig, InspectorOverlay::Highlight& highlight, InspectorOverlay::CoordinateSystem coordinateSystem)
 {
-    RefPtr containingFrame = protect(renderer->document())->frame();
+    RefPtr containingFrame = renderer->document().frame();
     if (!containingFrame)
         return;
 
@@ -323,7 +323,7 @@ static void drawShapeHighlight(GraphicsContext& context, Node& node, InspectorOv
     if (!shapeOutsideInfo)
         return;
 
-    RefPtr containingFrame = protect(node.document())->frame();
+    RefPtr containingFrame = node.document().frame();
     if (!containingFrame)
         return;
 
@@ -483,7 +483,7 @@ void InspectorOverlay::paint(GraphicsContext& context)
 
     if (RefPtr highlightNodeList = m_highlightNodeList) {
         for (unsigned i = 0; i < highlightNodeList->length(); ++i) {
-            if (RefPtr node = highlightNodeList->item(i)) {
+            if (GCKeepAlivePtr node = highlightNodeList->item(i)) {
                 auto nodeRulerExclusion = drawNodeHighlight(context, *node);
                 rulerExclusion.bounds.unite(nodeRulerExclusion.bounds);
 
@@ -501,7 +501,7 @@ void InspectorOverlay::paint(GraphicsContext& context)
     }
 
     if (m_highlightNode) {
-        auto nodeRulerExclusion = drawNodeHighlight(context, protect(*m_highlightNode));
+        auto nodeRulerExclusion = drawNodeHighlight(context, *m_highlightNode);
         rulerExclusion.bounds.unite(nodeRulerExclusion.bounds);
         rulerExclusion.titlePath = nodeRulerExclusion.titlePath;
 
@@ -518,7 +518,7 @@ void InspectorOverlay::paint(GraphicsContext& context)
 
     for (const InspectorOverlay::Grid& gridOverlay : m_activeGridOverlays) {
         if (m_nodeGridOverlayConfig && gridOverlay.gridNode) {
-            if (highlightNodeList && isInNodeList(protect(*gridOverlay.gridNode), *highlightNodeList))
+            if (highlightNodeList && isInNodeList(*gridOverlay.gridNode, *highlightNodeList))
                 continue;
             if (gridOverlay.gridNode == m_highlightNode.get())
                 continue;
@@ -530,7 +530,7 @@ void InspectorOverlay::paint(GraphicsContext& context)
 
     for (const InspectorOverlay::Flex& flexOverlay : m_activeFlexOverlays) {
         if (m_nodeFlexOverlayConfig && flexOverlay.flexNode) {
-            if (highlightNodeList && isInNodeList(protect(*flexOverlay.flexNode), *highlightNodeList))
+            if (highlightNodeList && isInNodeList(*flexOverlay.flexNode, *highlightNodeList))
                 continue;
             if (flexOverlay.flexNode == m_highlightNode.get())
                 continue;
@@ -558,7 +558,7 @@ void InspectorOverlay::getHighlight(InspectorOverlay::Highlight& highlight, Insp
 
     highlight.type = InspectorOverlay::Highlight::Type::None;
     if (m_highlightNode) {
-        buildNodeHighlight(protect(*m_highlightNode), m_nodeHighlightConfig, highlight, coordinateSystem);
+        buildNodeHighlight(*m_highlightNode, m_nodeHighlightConfig, highlight, coordinateSystem);
 
         if (m_nodeGridOverlayConfig) {
             if (auto gridHighlightOverlay = buildGridOverlay({ *m_highlightNode, *m_nodeGridOverlayConfig }, offsetBoundsByScroll))
@@ -572,7 +572,7 @@ void InspectorOverlay::getHighlight(InspectorOverlay::Highlight& highlight, Insp
     } else if (RefPtr highlightNodeList = m_highlightNodeList) {
         highlight.setDataFromConfig(m_nodeHighlightConfig);
         for (unsigned i = 0; i < highlightNodeList->length(); ++i) {
-            RefPtr node = highlightNodeList->item(i);
+            GCKeepAlivePtr node = highlightNodeList->item(i);
 
             InspectorOverlay::Highlight nodeHighlight;
             buildNodeHighlight(*node, m_nodeHighlightConfig, nodeHighlight, coordinateSystem);
@@ -597,7 +597,7 @@ void InspectorOverlay::getHighlight(InspectorOverlay::Highlight& highlight, Insp
 
     for (const InspectorOverlay::Grid& gridOverlay : m_activeGridOverlays) {
         if (m_nodeGridOverlayConfig && gridOverlay.gridNode) {
-            if (highlightNodeList && isInNodeList(protect(*gridOverlay.gridNode), *highlightNodeList))
+            if (highlightNodeList && isInNodeList(*gridOverlay.gridNode, *highlightNodeList))
                 continue;
             if (gridOverlay.gridNode == m_highlightNode.get())
                 continue;
@@ -609,7 +609,7 @@ void InspectorOverlay::getHighlight(InspectorOverlay::Highlight& highlight, Insp
 
     for (const InspectorOverlay::Flex& flexOverlay : m_activeFlexOverlays) {
         if (m_nodeFlexOverlayConfig && flexOverlay.flexNode) {
-            if (highlightNodeList && isInNodeList(protect(*flexOverlay.flexNode), *highlightNodeList))
+            if (highlightNodeList && isInNodeList(*flexOverlay.flexNode, *highlightNodeList))
                 continue;
             if (flexOverlay.flexNode == m_highlightNode.get())
                 continue;
@@ -1307,11 +1307,11 @@ Path InspectorOverlay::drawElementTitle(GraphicsContext& context, Node& node, co
     if (bounds.isEmpty())
         return { };
 
-    RefPtr element = effectiveElementForNode(node);
+    GCKeepAlivePtr element = effectiveElementForNode(node);
     if (!element)
         return { };
 
-    Ref document = node.document();
+    GCKeepAliveRef document = node.document();
 
     CheckedPtr renderer = node.renderer();
     if (!renderer || renderer->isSkippedContent())
@@ -1714,7 +1714,7 @@ std::optional<InspectorOverlay::Highlight::GridHighlightOverlay> InspectorOverla
 
     // Always re-check because the node's renderer may have changed since being added.
     // If renderer is no longer a grid, then remove the grid overlay for the node.
-    RefPtr node = gridOverlay.gridNode.get();
+    GCKeepAlivePtr node = gridOverlay.gridNode.get();
     CheckedPtr renderer = node->renderer();
     if (!is<RenderGrid>(renderer)) {
         removeGridOverlayForNode(*node);
@@ -1760,7 +1760,7 @@ std::optional<InspectorOverlay::Highlight::GridHighlightOverlay> InspectorOverla
     float gridStartY = rowPositions[0];
     float gridEndY = rowPositions[rowPositions.size() - 1];
 
-    RefPtr containingFrame = protect(node->document())->frame();
+    RefPtr containingFrame = node->document().frame();
     if (!containingFrame)
         return { };
     RefPtr containingView = containingFrame->view();
@@ -2165,7 +2165,7 @@ std::optional<InspectorOverlay::Highlight::GridHighlightOverlay> InspectorOverla
         for (CheckedRef gridItem : orderIterator.gridItems())
             gridItemSet.add(gridItem.get());
 
-        for (RefPtr child = node->firstChild(); child; child = child->nextSibling()) {
+        for (auto* child = node->firstChild(); child; child = child->nextSibling()) {
             if (CheckedPtr renderer = dynamicDowncast<RenderBox>(child->renderer())) {
                 if (!gridItemSet.contains(*renderer))
                     continue;

@@ -70,8 +70,7 @@ struct SVGPropertyTraits<ComponentTransferType> {
 };
 
 class SVGComponentTransferFunctionElement : public SVGElement {
-    WTF_MAKE_TZONE_ALLOCATED(SVGComponentTransferFunctionElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGComponentTransferFunctionElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGComponentTransferFunctionElement);
 public:
     virtual ComponentTransferChannel channel() const = 0;
     ComponentTransferFunction transferFunction() const;

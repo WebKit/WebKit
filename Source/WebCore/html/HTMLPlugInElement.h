@@ -43,9 +43,10 @@ class VoidCallback;
 enum class CreatePlugins : bool { No, Yes };
 
 class HTMLPlugInElement : public HTMLFrameOwnerElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLPlugInElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLPlugInElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLPlugInElement);
 public:
+    // Weak pointers to the image loader die with this element (GCObject.h, INTERFACE-CHANGES P4-XC).
+    void gcClearWeakPointersOfOwnedObjects() const;
     virtual ~HTMLPlugInElement();
 
     void resetInstance();

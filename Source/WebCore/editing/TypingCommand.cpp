@@ -95,7 +95,7 @@ class ScrollAnchoringSuppressionForTyping {
 public:
     explicit ScrollAnchoringSuppressionForTyping(const VisibleSelection& selection)
     {
-        RefPtr node = selection.anchor().containerNode();
+        GCKeepAlivePtr node = selection.anchor().containerNode();
         RefPtr frame = node ? node->document().frame() : nullptr;
         if (CheckedPtr scrollableArea = frame ? protect(frame->eventHandler())->enclosingScrollableArea(node.get()) : nullptr)
             m_suppressionScope.emplace(*scrollableArea);
@@ -484,7 +484,7 @@ void TypingCommand::didApplyCommand()
 
 void TypingCommand::markMisspellingsAfterTyping(Type commandType)
 {
-    Ref editor = protect(document())->editor();
+    Ref editor = document().editor();
 #if PLATFORM(MAC)
     if (!editor->isContinuousSpellCheckingEnabled()
         && !editor->isAutomaticQuoteSubstitutionEnabled()
@@ -546,7 +546,7 @@ bool TypingCommand::willAddTypingToOpenCommand(Type commandType, TextGranularity
     if (!shouldDeferWillApplyCommandUntilAddingTypingCommand())
         return true;
 
-    Ref editor = protect(document())->editor();
+    Ref editor = document().editor();
     if (!range || isEditingTextAreaOrTextInput())
         return editor->willApplyEditing(*this, CompositeEditCommand::targetRangesForBindings());
 
@@ -678,7 +678,7 @@ void TypingCommand::insertParagraphSeparatorInQuotedContentAndNotifyAccessibilit
 
 bool TypingCommand::makeEditableRootEmpty()
 {
-    RefPtr root = endingSelection().rootEditableElement();
+    GCKeepAlivePtr root = endingSelection().rootEditableElement();
     if (!root || !root->firstChild())
         return false;
 
@@ -688,7 +688,7 @@ bool TypingCommand::makeEditableRootEmpty()
             return false;
     }
 
-    while (RefPtr child = root->firstChild())
+    while (auto* child = root->firstChild())
         removeNode(*child);
 
     addBlockPlaceholderIfNeeded(root.get());
@@ -829,7 +829,7 @@ bool TypingCommand::performSmartListUndo(TextGranularity granularity)
     if (!undoData)
         return false;
 
-    RefPtr listElement = undoData->listElement;
+    GCKeepAlivePtr listElement = undoData->listElement.get();
     if (!listElement || !listElement->isConnected())
         return false;
 
@@ -846,7 +846,7 @@ bool TypingCommand::performSmartListUndo(TextGranularity granularity)
     if (!willAddTypingToOpenCommand(Type::DeleteKey, granularity, { }, { }))
         return true;
 
-    Ref document = this->document();
+    GCKeepAliveRef document = this->document();
     auto firstParagraph = createDefaultParagraphElement(document);
     auto secondParagraph = createDefaultParagraphElement(document);
 

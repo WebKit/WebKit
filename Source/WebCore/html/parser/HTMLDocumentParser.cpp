@@ -150,7 +150,7 @@ void HTMLDocumentParser::prepareToStopParsing()
 
     // We will not have a scriptRunner when parsing a DocumentFragment.
     if (m_scriptRunner) {
-        RefPtr document = this->document();
+        auto* document = this->document();
         document->setReadyState(Document::ReadyState::Interactive);
 
         if (!isDetached())
@@ -240,7 +240,7 @@ void HTMLDocumentParser::runScriptsForPausedTreeBuilder()
         // https://html.spec.whatwg.org/#create-an-element-for-the-token
         {
             // Prevent document.open/write during reactions by allocating the incrementer before the reactions stack.
-            RefPtr document = this->document();
+            GCKeepAlivePtr document = this->document();
             ThrowOnDynamicMarkupInsertionCountIncrementer incrementer(*document);
 
             protect(document->eventLoop())->performMicrotaskCheckpoint(document->vm());
@@ -339,7 +339,7 @@ void HTMLDocumentParser::pumpTokenizer(SynchronousMode mode)
     if (shouldResume)
         Ref { *m_parserScheduler }->scheduleForResume();
 
-    RefPtr document = this->document();
+    auto* document = this->document();
     if (isWaitingForScripts() && !isDetached()) {
         ASSERT(m_tokenizer.isInDataState());
         if (!m_preloadScanner) {
@@ -399,7 +399,7 @@ void HTMLDocumentParser::insert(SegmentedString&& source)
     pumpTokenizerIfPossible(SynchronousMode::ForceSynchronous);
 
     if (isWaitingForScripts() && !isDetached()) {
-        RefPtr document = this->document();
+        auto* document = this->document();
         // Check the document.write() output with a separate preload scanner as
         // the main scanner can't deal with insertions.
         if (!m_insertionPreloadScanner)
@@ -615,7 +615,7 @@ void HTMLDocumentParser::notifyFinished(PendingScript& pendingScript)
         if (canChangeModuleScriptsExecutionTiming()) [[likely]] {
             // If we're currently in a microtask checkpoint, schedule end() as a regular task.
             // This ensures it runs after ALL microtasks (including any created during execution) complete.
-            RefPtr document = this->document();
+            GCKeepAlivePtr document = this->document();
             CheckedRef eventLoop = document->eventLoop();
             if (eventLoop->microtaskQueue().isPerformingCheckpoint()) {
                 eventLoop->queueTask(TaskSource::InternalAsyncTask, [protectedThis = Ref { *this }] {

@@ -130,7 +130,6 @@ public:
     // InspectorInstrumentation
     void didInsertDOMNode(Node&);
     void didRemoveDOMNode(Node&);
-    void willDestroyDOMNode(Node&);
     void didModifyDOMAttr(Element&);
     void didRemoveDOMAttr(Element&);
     void didInvalidateStyleAttr(Element&);
@@ -148,6 +147,7 @@ public:
 
     // InspectorDOMAgent hooks
     void didRemoveDOMNode(Node&, Inspector::Protocol::DOM::NodeId);
+    void didDestroyDOMNode(Inspector::Protocol::DOM::NodeId);
 
     enum class LayoutFlag : uint16_t {
         Rendered = 1 << 0,

@@ -20,7 +20,7 @@
 
 [
     ExportToWrappedFunction,
-    GenerateIsReachable=ImplDocument,
+    GCAllocated,
     Exposed=Window
 ] interface DOMImplementation {
     [NewObject] DocumentType createDocumentType([AtomString] DOMString qualifiedName, DOMString publicId, DOMString systemId);

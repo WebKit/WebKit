@@ -78,8 +78,8 @@ void IsolatedSVGDocumentContext::imageChanged(CachedImage*, const IntRect*)
     // The isolated document just finished loading and laying out. Force referencing renderers to
     // rebuild their SVGResources so paint servers re-resolve.
     // FIXME: Track referencing elements and invalidate only those (as RenderLayerFilters does).
-    RefPtr owningDocument = m_owningDocument.get();
-    if (RefPtr documentElement = owningDocument ? owningDocument->documentElement() : nullptr)
+    GCKeepAlivePtr owningDocument = m_owningDocument.get();
+    if (auto* documentElement = owningDocument ? owningDocument->documentElement() : nullptr)
         documentElement->invalidateStyleAndRenderersForSubtree();
 }
 

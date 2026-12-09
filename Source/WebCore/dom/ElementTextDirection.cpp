@@ -72,8 +72,8 @@ static void updateHasDirAutoFlagForSubtree(Node& firstNode, TextDirectionState t
     bool dirIsAuto = textDirectionState == TextDirectionState::Auto;
     firstNode.setSelfOrPrecedingNodesAffectDirAuto(dirIsAuto);
 
-    for (RefPtr node = firstNode.firstChild(); node; ) {
-        RefPtr element = dynamicDowncast<Element>(*node);
+    for (auto* node = firstNode.firstChild(); node; ) {
+        auto* element = dynamicDowncast<Element>(*node);
 
         if (element && (is<HTMLBDIElement>(*element) || elementHasValidTextDirectionState(*element))) {
             node = NodeTraversal::nextSkippingChildren(*node, &firstNode);
@@ -87,7 +87,7 @@ static void updateHasDirAutoFlagForSubtree(Node& firstNode, TextDirectionState t
 
 static void updateElementHasDirAutoFlag(Element& element, TextDirectionState textDirectionState)
 {
-    RefPtr parent = element.parentOrShadowHostElement();
+    GCKeepAlivePtr parent = element.parentOrShadowHostElement();
     element.document().setIsDirAttributeDirty();
 
     switch (textDirectionState) {
@@ -143,7 +143,7 @@ static std::optional<TextDirection> computeTextDirection(const Element& element,
 
         // Specs: If the parent is a shadow root, then return the directionality of parent's host.
         // Specs: If the parent is an element, then return the directionality of parent.
-        if (RefPtr parent = element.parentOrShadowHostElement())
+        if (GCKeepAlivePtr parent = element.parentOrShadowHostElement())
             return computeTextDirection(*parent, elementTextDirectionState(*parent));
 
         return std::nullopt;
@@ -155,14 +155,14 @@ static std::optional<TextDirection> computeTextDirection(const Element& element,
 // Specs: https://html.spec.whatwg.org/multipage/dom.html#contained-text-auto-directionality
 static std::optional<TextDirection> computeContainedTextAutoDirection(const Element& element)
 {
-    for (RefPtr child = element.firstChild(); child; ) {
+    for (auto* child = element.firstChild(); child; ) {
         // Specs: Skip bdi, script, style nodes.
         if (child->hasTagName(HTMLNames::bdiTag) || child->hasTagName(HTMLNames::scriptTag) || child->hasTagName(HTMLNames::styleTag)) {
             child = NodeTraversal::nextSkippingChildren(*child, &element);
             continue;
         }
 
-        if (RefPtr childElement = dynamicDowncast<Element>(*child)) {
+        if (auto* childElement = dynamicDowncast<Element>(*child)) {
             // Specs: Skip text form controls
             // Specs: Skip the element whose dir attribute is not in the undefined state
             if (childElement->isTextField() || elementHasValidTextDirectionState(*childElement)) {
@@ -173,8 +173,8 @@ static std::optional<TextDirection> computeContainedTextAutoDirection(const Elem
 
         // Specs: If child is a slot element whose root is a shadow root,
         // then return the directionality of that shadow root's host.
-        if (RefPtr childSlotElement = dynamicDowncast<HTMLSlotElement>(*child)) {
-            if (RefPtr childHost = childSlotElement->shadowHost())
+        if (auto* childSlotElement = dynamicDowncast<HTMLSlotElement>(*child)) {
+            if (GCKeepAlivePtr childHost = childSlotElement->shadowHost())
                 return computeTextDirection(*childHost, elementTextDirectionState(*childHost));
         }
 
@@ -212,7 +212,7 @@ static std::optional<TextDirection> computeTextDirectionOfSlotElement(const HTML
                 return direction;
         }
 
-        if (RefPtr element = dynamicDowncast<Element>(child.get())) {
+        if (GCKeepAlivePtr element = dynamicDowncast<Element>(child.get())) {
             // Specs: If child direction is not null, then return child direction.
             if (auto direction = computeAutoDirectionality(*element))
                 return direction;
@@ -259,9 +259,9 @@ static void updateEffectiveTextDirectionOfElementAndShadowTree(Element& element,
     element.setUsesEffectiveTextDirection(usesEffectiveTextDirection);
     element.setEffectiveTextDirection(effectiveDirection);
 
-    if (RefPtr shadowRoot = element.shadowRoot()) {
-        for (Ref child : childrenOfType<Element>(*shadowRoot)) {
-            if (child.ptr() == initiator)
+    if (GCKeepAlivePtr shadowRoot = element.shadowRoot()) {
+        for (auto& child : childrenOfType<Element>(*shadowRoot)) {
+            if (&child == initiator)
                 continue;
 
             updateEffectiveTextDirectionOfElementAndShadowTree(child, direction);
@@ -289,7 +289,7 @@ void textDirectionStateChanged(Element& element, TextDirectionState textDirectio
 {
     updateEffectiveTextDirectionOfElementAndDescendants(element, textDirectionState);
 
-    RefPtr parent = element.parentOrShadowHostElement();
+    auto* parent = element.parentOrShadowHostElement();
     if (!parent)
         return;
 
@@ -301,7 +301,7 @@ void updateEffectiveTextDirectionState(Element& element, TextDirectionState text
 {
     auto direction = updateEffectiveTextDirectionOfElementAndDescendants(element, textDirectionState, initiator);
 
-    RefPtr parent = element.parentOrShadowHostElement();
+    auto* parent = element.parentOrShadowHostElement();
     if (!parent)
         return;
 
@@ -317,9 +317,9 @@ void updateEffectiveTextDirectionState(Element& element, TextDirectionState text
 void updateEffectiveTextDirectionOfDescendants(Element& element, std::optional<TextDirection> direction, Element* initiator)
 {
     for (auto it = descendantsOfType<Element>(element).begin(); it; ) {
-        Ref child = *it;
+        auto& child = *it;
 
-        if (child.ptr() == initiator) {
+        if (&child == initiator) {
             it.traverseNextSkippingChildren();
             continue;
         }
@@ -327,7 +327,7 @@ void updateEffectiveTextDirectionOfDescendants(Element& element, std::optional<T
         if (elementHasValidTextDirectionState(child)) {
             // Slot elements with dir=auto depend on slotted light DOM content,
             // so recompute their direction when propagating changes through the shadow tree.
-            if (RefPtr slotElement = dynamicDowncast<HTMLSlotElement>(child.get()); slotElement && slotElement->isInShadowTree() && elementHasAutoTextDirectionState(child))
+            if (auto* slotElement = dynamicDowncast<HTMLSlotElement>(child); slotElement && slotElement->isInShadowTree() && elementHasAutoTextDirectionState(child))
                 updateEffectiveTextDirectionOfElementAndDescendants(child, TextDirectionState::Auto);
             it.traverseNextSkippingChildren();
             continue;
@@ -346,7 +346,7 @@ void updateEffectiveTextDirectionOfDescendants(Element& element, std::optional<T
 void updateEffectiveTextDirectionOfAncestors(Element& element, Element* initiator)
 {
     ASSERT(element.selfOrPrecedingNodesAffectDirAuto());
-    for (Ref ancestor : lineageOfType<Element>(element)) {
+    for (auto& ancestor : lineageOfType<Element>(element)) {
         if (!elementHasAutoTextDirectionState(ancestor))
             continue;
         updateEffectiveTextDirectionState(ancestor, TextDirectionState::Auto, initiator);

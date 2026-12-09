@@ -47,7 +47,7 @@ class ServiceWorkerClient;
 using ExtendableMessageEventSource = Variant<Ref<ServiceWorkerClient>, Ref<ServiceWorker>, Ref<MessagePort>>;
 
 class ExtendableMessageEvent final : public ExtendableEvent {
-    WTF_MAKE_TZONE_ALLOCATED(ExtendableMessageEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(ExtendableMessageEvent);
 public:
     struct Init : ExtendableEventInit {
         JSC::JSValue data;

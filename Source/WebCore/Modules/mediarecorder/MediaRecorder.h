@@ -45,7 +45,7 @@ template<typename> class ExceptionOr;
 class MediaRecorder final
     : public ActiveDOMObject
     , public RefCounted<MediaRecorder>
-    , public EventTarget
+    , public ScriptWrappableEventTarget
     , private MediaStreamPrivateObserver
     , private MediaStreamTrackPrivateObserver {
     WTF_MAKE_TZONE_ALLOCATED(MediaRecorder);

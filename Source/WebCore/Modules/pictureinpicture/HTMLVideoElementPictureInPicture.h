@@ -33,6 +33,7 @@
 #include <wtf/LoggerHelper.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/WeakRef.h>
+#include <WebCore/GCOwnedRef.h>
 
 namespace WebCore {
 
@@ -77,7 +78,9 @@ private:
     static ASCIILiteral supplementName() { return "HTMLVideoElementPictureInPicture"_s; }
     bool isHTMLVideoElementPictureInPicture() const final { return true; }
 
-    WeakRef<HTMLVideoElement> m_videoElement;
+    // A supplement of the element: a raw back-pointer to its owner, whose weak pointers the GC clears before
+    // the element (and so this) is destroyed (GCOwnedRef, GCOwnedRef.h).
+    GCOwnedRef<HTMLVideoElement> m_videoElement;
     const Ref<PictureInPictureWindow> m_pictureInPictureWindow;
     RefPtr<DeferredPromise> m_enterPictureInPicturePromise;
     RefPtr<DeferredPromise> m_exitPictureInPicturePromise;

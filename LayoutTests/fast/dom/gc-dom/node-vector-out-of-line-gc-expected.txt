@@ -1,0 +1,21 @@
+A NodeVector that grows past its inline capacity (11) keeps its nodes alive across a GC, also when script ran and the vector is their only holder.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS subtreeModifiedRuns is 1
+PASS liveChildrenAfterGC is count
+PASS fragment.childNodes.length is 0
+PASS document.getElementById('container').children.length is count
+PASS inOrder is true
+PASS executed is 1
+PASS liveScriptsAfterGC is count
+PASS document.getElementById('scripts').childNodes.length is 0
+PASS nodeRemovedRuns is 1
+PASS document.getElementById('appended').childNodes.length is count + 1
+PASS document.getElementById('appended').textContent is "0123456789012345678901234567890123456789012345678901234567890123moved"
+PASS document.getElementById('container').children.length is count
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

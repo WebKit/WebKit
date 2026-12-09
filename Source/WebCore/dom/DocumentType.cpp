@@ -25,6 +25,7 @@
 
 #include "Document.h"
 #include "Element.h"
+#include "JSDocumentType.h"
 #include "NamedNodeMap.h"
 #include "NodeInlines.h"
 #include "SerializedNode.h"
@@ -32,7 +33,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(DocumentType);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(DocumentType);
 
 DocumentType::DocumentType(Document& document, const String& name, const String& publicId, const String& systemId)
     : Node(document, NodeType::DocumentType, { })
@@ -47,7 +48,7 @@ String DocumentType::nodeName() const
     return name();
 }
 
-Ref<Node> DocumentType::cloneNodeInternal(Document& document, CloningOperation, CustomElementRegistry*) const
+Node& DocumentType::cloneNodeInternal(Document& document, CloningOperation, CustomElementRegistry*) const
 {
     return create(document, m_name, m_publicId, m_systemId);
 }

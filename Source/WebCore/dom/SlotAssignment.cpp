@@ -135,7 +135,7 @@ void NamedSlotAssignment::addSlotElementByName(const AtomString& name, HTMLSlotE
 
     // FIXME: We should be able to do a targeted reconstruction.
     ASSERT(shadowRoot.host());
-    Ref shadowRootHost = *shadowRoot.host();
+    GCKeepAliveRef shadowRootHost = *shadowRoot.host();
     shadowRootHost->invalidateStyleAndRenderersForSubtree();
 
     if (!m_slotElementCount)
@@ -173,7 +173,7 @@ void NamedSlotAssignment::removeSlotElementByName(const AtomString& name, HTMLSl
     ASSERT(m_slotElementCount > 0);
     m_slotElementCount--;
 
-    if (RefPtr host = shadowRoot.host()) {
+    if (auto* host = shadowRoot.host()) {
         // FIXME: We should be able to do a targeted reconstruction.
         host->invalidateStyleAndRenderersForSubtree();
         if (!m_slotElementCount)
@@ -223,7 +223,7 @@ void NamedSlotAssignment::resolveSlotsAfterSlotMutation(ShadowRoot& shadowRoot, 
         slot->seenFirstElement = false;
 
     unsigned slotCount = 0;
-    RefPtr currentElement = nextSlotElementSkippingSubtree(shadowRoot, subtreeToSkip);
+    GCKeepAlivePtr currentElement = nextSlotElementSkippingSubtree(shadowRoot, subtreeToSkip);
     for (; currentElement; currentElement = nextSlotElementSkippingSubtree(*currentElement, subtreeToSkip)) {
         auto& currentSlotName = slotNameFromAttributeValue(currentElement->attributeWithoutSynchronization(nameAttr));
         auto* currentSlot = m_slots.get(currentSlotName);
@@ -313,15 +313,15 @@ void NamedSlotAssignment::didChangeSlot(const AtomString& slotAttrValue, ShadowR
 
     ASSERT(shadowRoot.host());
     if (renderTreeUpdate == RenderTreeUpdate::TearDownHost) {
-        Ref shadowRootHost = *shadowRoot.host();
+        auto& shadowRootHost = *shadowRoot.host();
         RenderTreeUpdater::tearDownRenderersAfterSlotChange(shadowRootHost);
-        shadowRootHost->invalidateStyleForSubtree();
+        shadowRootHost.invalidateStyleForSubtree();
     }
 
     auto assignedNodes = std::exchange(slot->assignedNodes, { });
     m_slotAssignmentsIsValid = false;
 
-    if (RefPtr slotElement = findFirstSlotElement(*slot)) {
+    if (auto* slotElement = findFirstSlotElement(*slot)) {
         if (shadowRoot.shouldFireSlotchangeEvent())
             slotElement->enqueueSlotChangeEvent();
 
@@ -333,7 +333,7 @@ void NamedSlotAssignment::didChangeSlot(const AtomString& slotAttrValue, ShadowR
 
     if (InspectorInstrumentation::hasFrontends()) [[unlikely]] {
         for (auto& weakAssignedNode : assignedNodes) {
-            if (RefPtr assignedNode = weakAssignedNode.get())
+            if (auto* assignedNode = weakAssignedNode.get())
                 InspectorInstrumentation::didChangeAssignedSlot(*assignedNode);
         }
     }
@@ -344,15 +344,15 @@ void NamedSlotAssignment::didInsertSlottable(const AtomString& slotName, ShadowR
     auto* slot = m_slots.get(slotName);
     if (!slot)
         return;
-    RefPtr slotElement = findFirstSlotElement(*slot);
+    auto* slotElement = findFirstSlotElement(*slot);
     if (!slotElement)
         return;
 
     // The slot now has assigned nodes so its fallback content is no longer in the composed tree.
-    for (RefPtr child = slotElement->firstChild(); child; child = child->nextSibling()) {
-        if (RefPtr element = dynamicDowncast<Element>(*child))
+    for (auto* child = slotElement->firstChild(); child; child = child->nextSibling()) {
+        if (auto* element = dynamicDowncast<Element>(*child))
             RenderTreeUpdater::tearDownRenderers(*element);
-        else if (RefPtr text = dynamicDowncast<Text>(*child))
+        else if (auto* text = dynamicDowncast<Text>(*child))
             RenderTreeUpdater::tearDownRenderer(*text);
     }
 }
@@ -363,17 +363,17 @@ void NamedSlotAssignment::didRemoveSlottable(const AtomString& slotName, ShadowR
     if (!slot)
         return;
     // Only the first slot element of the name gets assigned nodes. Without fallback content there is nothing to render.
-    RefPtr slotElement = findFirstSlotElement(*slot);
+    auto* slotElement = findFirstSlotElement(*slot);
     if (!slotElement || !slotElement->hasChildNodes())
         return;
 
     // Without a rendered host the fallback content gets its renderers when the host does.
-    RefPtr host = shadowRoot.host();
+    GCKeepAlivePtr host = shadowRoot.host();
     if (!host->renderer() && !host->hasDisplayContents())
         return;
 
     // The fallback content stays hidden while any host child is still assigned to the slot.
-    for (RefPtr child = host->firstChild(); child; child = child->nextSibling()) {
+    for (auto* child = host->firstChild(); child; child = child->nextSibling()) {
         if ((is<Text>(*child) || is<Element>(*child)) && slotNameForHostChild(*child) == slotName)
             return;
     }
@@ -406,18 +406,18 @@ std::optional<RefPtr<Node>> NamedSlotAssignment::firstAssignedNodeBeforeChange(c
 
 void NamedSlotAssignment::updateWhitespaceRendererAfterSlottable(const Node& slottable, const AtomString& slotName, ShadowRoot& shadowRoot)
 {
-    RefPtr host = shadowRoot.host();
+    GCKeepAlivePtr host = shadowRoot.host();
     if (!host->renderer() && !host->hasDisplayContents())
         return;
 
     // Whether a whitespace-only text node gets a renderer depends on the preceding renderer in the slot.
-    for (RefPtr sibling = slottable.nextSibling(); sibling; sibling = sibling->nextSibling()) {
+    for (auto* sibling = slottable.nextSibling(); sibling; sibling = sibling->nextSibling()) {
         if (!is<Text>(*sibling) && !is<Element>(*sibling))
             continue;
         if (slotNameForHostChild(*sibling) != slotName)
             continue;
-        if (RefPtr text = dynamicDowncast<Text>(*sibling); text && text->containsOnlyASCIIWhitespace())
-            protect(text->document())->updateTextRenderer(*text, 0, 0);
+        if (auto* text = dynamicDowncast<Text>(*sibling); text && text->containsOnlyASCIIWhitespace())
+            text->document().updateTextRenderer(*text, 0, 0);
         return;
     }
 }
@@ -539,14 +539,14 @@ void NamedSlotAssignment::assignSlots(ShadowRoot& shadowRoot)
 
         if (InspectorInstrumentation::hasFrontends()) [[unlikely]] {
             for (auto& weakAssignedNode : assignedNodes) {
-                if (RefPtr assignedNode = weakAssignedNode.get())
+                if (auto* assignedNode = weakAssignedNode.get())
                     InspectorInstrumentation::didChangeAssignedSlot(*assignedNode);
             }
         }
     }
 
-    if (RefPtr host = shadowRoot.host()) {
-        for (RefPtr child = host->firstChild(); child; child = child->nextSibling()) {
+    if (auto* host = shadowRoot.host()) {
+        for (auto* child = host->firstChild(); child; child = child->nextSibling()) {
             if (!is<Text>(*child) && !is<Element>(*child))
                 continue;
             auto slotName = slotNameForHostChild(*child);
@@ -651,10 +651,10 @@ void ManualSlotAssignment::slotManualAssignmentDidChange(HTMLSlotElement& slot, 
     auto effectivePrevious = effectiveAssignedNodes(shadowRoot, previous);
     HashSet<Ref<HTMLSlotElement>> affectedSlots;
     for (auto& node : current) {
-        RefPtr protectedNode = node.get();
-        if (RefPtr previousSlot = protectedNode->manuallyAssignedSlot()) {
+        auto* protectedNode = node.get();
+        if (auto* previousSlot = protectedNode->manuallyAssignedSlot()) {
             previousSlot->removeManuallyAssignedNode(*protectedNode);
-            RefPtr shadowRootOfPreviousSlot = previousSlot->containingShadowRoot();
+            auto* shadowRootOfPreviousSlot = previousSlot->containingShadowRoot();
             // FIXME: It's odd that slotchange event is enqueued in the tree order for other slots in the same shadow tree.
             if (shadowRootOfPreviousSlot == &shadowRoot && protectedNode->parentNode() == shadowRoot.host())
                 affectedSlots.add(*previousSlot);
@@ -684,7 +684,7 @@ void ManualSlotAssignment::slotManualAssignmentDidChange(HTMLSlotElement& slot, 
         }
     };
 
-    RefPtr shadowRootHost = shadowRoot.host();
+    GCKeepAlivePtr shadowRootHost = shadowRoot.host();
     RenderTreeUpdater::tearDownRenderersAfterSlotChange(*shadowRootHost);
     shadowRootHost->invalidateStyleForSubtree();
 
@@ -732,7 +732,7 @@ void ManualSlotAssignment::hostChildElementDidChangeSlotAttribute(Element&, cons
 void ManualSlotAssignment::willRemoveAssignedNode(Node& node, ShadowRoot& shadowRoot)
 {
     ++m_slottableVersion;
-    if (RefPtr slot = node.assignedSlot(); slot && slot->containingShadowRoot() == &shadowRoot && shadowRoot.shouldFireSlotchangeEvent())
+    if (auto* slot = node.assignedSlot(); slot && slot->containingShadowRoot() == &shadowRoot && shadowRoot.shouldFireSlotchangeEvent())
         slot->enqueueSlotChangeEvent();
 }
 

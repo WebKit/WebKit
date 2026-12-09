@@ -90,7 +90,7 @@ RefPtr<SVGGraphicsElement> RenderSVGResourceClipper::shouldApplyPathClipping() c
     // caching it would run per shape per frame in animations (in scenes like MotionMark and Suits
     // about half the shapes are clip-pathed, thousands per frame).
     if (!m_cachedShouldApplyPathClippingResult)
-        m_cachedShouldApplyPathClippingResult = WeakPtr { protect(clipPathElement())->shouldApplyPathClipping() };
+        m_cachedShouldApplyPathClippingResult = WeakPtr { keepAlive(clipPathElement())->shouldApplyPathClipping() };
     return m_cachedShouldApplyPathClippingResult->get();
 }
 
@@ -305,7 +305,7 @@ FloatRect RenderSVGResourceClipper::resourceBoundingBox(const RenderObject& obje
 
     SVGVisitedRendererTracking::Scope recursionScope(recursionTracking, *this);
 
-    auto clipContentRepaintRect = protect(clipPathElement())->calculateClipContentRepaintRect(repaintRectCalculation);
+    auto clipContentRepaintRect = clipPathElement().calculateClipContentRepaintRect(repaintRectCalculation);
     return computeClipContentTransform(targetBoundingBox).mapRect(clipContentRepaintRect);
 }
 
@@ -317,12 +317,12 @@ void RenderSVGResourceClipper::updateFromStyle()
 void RenderSVGResourceClipper::applyTransform(TransformationMatrix& transform, const Style::ComputedStyle& style, const FloatRect& boundingBox, OptionSet<Style::TransformResolverOption> options) const
 {
     ASSERT(document().settings().layerBasedSVGEngineEnabled());
-    applySVGTransform(transform, protect(clipPathElement()), style, boundingBox, std::nullopt, std::nullopt, options);
+    applySVGTransform(transform, clipPathElement(), style, boundingBox, std::nullopt, std::nullopt, options);
 }
 
 bool RenderSVGResourceClipper::needsHasSVGTransformFlags() const
 {
-    return protect(clipPathElement())->hasTransformRelatedAttributes();
+    return clipPathElement().hasTransformRelatedAttributes();
 }
 
 void RenderSVGResourceClipper::styleDidChange(Style::Difference diff, const Style::ComputedStyle* oldStyle)

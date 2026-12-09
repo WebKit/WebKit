@@ -403,7 +403,7 @@ Value FunLocalName::evaluate() const
         if (!a.isNodeSet())
             return emptyString();
 
-        RefPtr node = a.toNodeSet().firstNode();
+        GCKeepAlivePtr node = a.toNodeSet().firstNode();
         return node ? expandedNameLocalPart(*node) : emptyString();
     }
 
@@ -417,7 +417,7 @@ Value FunNamespaceURI::evaluate() const
         if (!a.isNodeSet())
             return emptyString();
 
-        RefPtr node = a.toNodeSet().firstNode();
+        GCKeepAlivePtr node = a.toNodeSet().firstNode();
         return node ? node->namespaceURI().string() : emptyString();
     }
 
@@ -431,7 +431,7 @@ Value FunName::evaluate() const
         if (!a.isNodeSet())
             return emptyString();
 
-        RefPtr node = a.toNodeSet().firstNode();
+        GCKeepAlivePtr node = a.toNodeSet().firstNode();
         return node ? expandedName(*node) : emptyString();
     }
 
@@ -667,9 +667,9 @@ Value FunLang::evaluate() const
     String lang = argument(0).evaluate().toString();
 
     const Attribute* languageAttribute = nullptr;
-    RefPtr node = evaluationContext().node.get();
+    GCKeepAlivePtr node = evaluationContext().node.get();
     while (node) {
-        if (RefPtr element = dynamicDowncast<Element>(*node)) {
+        if (auto* element = dynamicDowncast<Element>(*node)) {
             if (element->hasAttributes())
                 languageAttribute = element->findAttributeByName(XMLNames::langAttr);
         }

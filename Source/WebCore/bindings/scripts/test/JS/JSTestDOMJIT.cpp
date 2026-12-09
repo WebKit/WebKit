@@ -27,8 +27,9 @@
 #include "DOMJITIDLConvert.h"
 #include "DOMJITIDLType.h"
 #include "DOMJITIDLTypeFilter.h"
-#include "ExtendedDOMClientIsoSubspaces.h"
-#include "ExtendedDOMIsoSubspaces.h"
+#include "GCAllocation.h"
+#include "GCDOMHeap.h"
+#include "GCObject.h"
 #include "JSDOMAttribute.h"
 #include "JSDOMBinding.h"
 #include "JSDOMBindingFacade.h"
@@ -45,16 +46,16 @@
 #include "JSDOMOperation.h"
 #include "JSDOMWrapperCache.h"
 #include "JSElement.h"
-#include "JSNodeCustom.h"
 #include "JSNodeList.h"
 #include "ScriptExecutionContext.h"
 #include "WebCoreJSClientData.h"
 #include <JavaScriptCore/DOMJITGetterSetter.h>
 #include <JavaScriptCore/FrameTracers.h>
 #include <JavaScriptCore/HeapAnalyzer.h>
-#include <JavaScriptCore/JSDestructibleObjectHeapCellType.h>
+#include <JavaScriptCore/IsoSubspaceInlines.h>
 #include <JavaScriptCore/SlotVisitorMacros.h>
 #include <JavaScriptCore/SubspaceInlines.h>
+#include <JavaScriptCore/WeakInlines.h>
 #include <wtf/GetPtr.h>
 #include <wtf/PointerPreparations.h>
 #include <wtf/URL.h>
@@ -579,22 +580,46 @@ void JSTestDOMJITPrototype::finishCreation(VM& vm)
 
 const ClassInfo JSTestDOMJIT::s_info = { "TestDOMJIT"_s, &Base::s_info, nullptr, nullptr, CREATE_METHOD_TABLE(JSTestDOMJIT) };
 
-JSTestDOMJIT::JSTestDOMJIT(Structure* structure, JSDOMGlobalObject& globalObject, Ref<TestDOMJIT>&& impl)
-    : JSNode(structure, globalObject, WTF::move(impl))
+static_assert(!std::is_base_of<ActiveDOMObject, TestDOMJIT>::value, "Interface is not marked as [ActiveDOMObject] even though implementation class subclasses ActiveDOMObject.");
+
+static_assert(IsGCAllocated<TestDOMJIT>, "Interface is marked as [GCAllocated] but implementation class is not GC allocated (WEBCORE_MAKE_GC_ALLOCATED).");
+
+void JSTestDOMJIT::constructCell(JSC::JSCell* cell, JSC::VM& vm, JSC::Structure* structure)
 {
+    // Called by allocateGCObjectImpl right after the allocation, with no safepoint in between, and
+    // before the TestDOMJIT constructor runs. structure is the inert or the born-exposed Structure.
+    auto* wrapper = new (NotNull, cell) JSTestDOMJIT(vm, structure);
+    wrapper->finishCreation(vm);
 }
 
-JSTestDOMJIT* JSTestDOMJIT::create(JSC::Structure* structure, JSDOMGlobalObject* globalObject, Ref<TestDOMJIT>&& impl)
+JSTestDOMJIT* JSTestDOMJIT::createOutOfLine(JSC::Structure* structure, JSDOMGlobalObject& globalObject, TestDOMJIT& impl)
 {
-    auto& vm = globalObject->vm();
-    JSTestDOMJIT* ptr = new (NotNull, JSC::allocateCell<JSTestDOMJIT>(vm)) JSTestDOMJIT(structure, *globalObject, WTF::move(impl));
-    ptr->finishCreation(vm);
-    return ptr;
+    auto& vm = globalObject.vm();
+    auto& world = globalObject.world();
+    ASSERT(!world.isNormal());
+    // Out-of-line layout: header, butterfly, then the TestDOMJIT* at +16, flagged by the cell's perCellBit.
+    static_assert(sizeof(JSTestDOMJIT) == inlineObjectOffset);
+    constexpr size_t cellSize = WTF::roundUpToMultipleOf<16>(sizeof(JSTestDOMJIT) + sizeof(void*));
+    void* cell = gcDOMHeap(vm).outOfLineWrapperSpace().allocate(vm, cellSize, nullptr, JSC::AllocationFailureMode::Assert);
+#if ENABLE(GC_VALIDATION)
+    vm.setInitializingObjectClass(info());
+#endif
+    auto* wrapper = new (NotNull, cell) JSTestDOMJIT(vm, structure);
+    *std::bit_cast<TestDOMJIT::GCRootType**>(std::bit_cast<uintptr_t>(wrapper) + inlineObjectOffset) = &impl;
+    wrapper->setPerCellBit(true);
+    wrapper->finishCreation(vm);
+    SUPPRESS_UNCOUNTED_ARG weakAdd(world.wrappers(), wrapperKey(&impl), JSC::Weak<JSC::JSObject>(wrapper, wrapperOwner(world, &impl), &world));
+    return wrapper;
 }
 
 JSC::Structure* JSTestDOMJIT::createStructure(JSC::VM& vm, JSC::JSGlobalObject* globalObject, JSC::JSValue prototype)
 {
     return JSC::Structure::create(vm, globalObject, prototype, JSC::TypeInfo(JSC::JSType(JSNodeType), StructureFlags), info(), JSC::NonArray);
+}
+
+JSC::Structure* JSTestDOMJIT::createInertStructure(JSC::VM& vm)
+{
+    return JSC::Structure::create(vm, nullptr, JSC::jsNull(), JSC::TypeInfo(JSC::JSType(JSNodeType), StructureFlags), info(), JSC::NonArray);
 }
 
 JSObject* JSTestDOMJIT::createPrototype(VM& vm, JSDOMGlobalObject& globalObject)
@@ -1262,65 +1287,15 @@ JSC_DEFINE_JIT_OPERATION(jsTestDOMJITPrototypeFunction_getElementsByNameWithoutT
     OPERATION_RETURN(throwScope, JSValue::encode(toJS<IDLInterface<NodeList>>(*lexicalGlobalObject, *castedThis->realm(), throwScope, [&] -> decltype(auto) { return impl.getElementsByName(WTF::move(elementName)); })));
 }
 
-JSC::GCClient::IsoSubspace* JSTestDOMJIT::subspaceForImpl(JSC::VM& vm)
-{
-    return WebCore::subspaceForImpl<JSTestDOMJIT, UseCustomHeapCellType::No>(vm, "JSTestDOMJIT"_s,
-        [] (auto& spaces) { return spaces.m_clientSubspaceForTestDOMJIT.get(); },
-        [] (auto& spaces, auto&& space) { spaces.m_clientSubspaceForTestDOMJIT = std::forward<decltype(space)>(space); },
-        [] (auto& spaces) { return spaces.m_subspaceForTestDOMJIT.get(); },
-        [] (auto& spaces, auto&& space) { spaces.m_subspaceForTestDOMJIT = std::forward<decltype(space)>(space); }
-    );
-}
-
 void JSTestDOMJIT::analyzeHeap(JSCell* cell, HeapAnalyzer& analyzer)
 {
     auto* thisObject = uncheckedDowncast<JSTestDOMJIT>(cell);
     analyzer.setWrappedObjectForCell(cell, &thisObject->wrapped());
-    if (RefPtr context = thisObject->scriptExecutionContext())
-        analyzer.setLabelForCell(cell, makeString("url "_s, context->url().string()));
-    Base::analyzeHeap(cell, analyzer);
-}
-
-#if ENABLE(BINDING_INTEGRITY)
-#if PLATFORM(WIN)
-#pragma warning(disable: 4483)
-extern "C" { extern void (*const __identifier("??_7TestDOMJIT@WebCore@@6B@")[])(); }
-#else
-extern "C" { extern void* _ZTVN7WebCore10TestDOMJITE[]; }
-#endif
-template<std::same_as<TestDOMJIT> T>
-static inline void verifyVTable(TestDOMJIT* ptr)
-{
-    if constexpr (std::is_polymorphic_v<T>) {
-        const void* actualVTablePointer = getVTablePointer<T>(ptr);
-#if PLATFORM(WIN)
-        void* expectedVTablePointer = __identifier("??_7TestDOMJIT@WebCore@@6B@");
-#else
-        const void* expectedVTablePointer = itaniumVTableAddressPoint<2>(_ZTVN7WebCore10TestDOMJITE);
-#endif
-
-        // If you hit this assertion you either have a use after free bug, or
-        // TestDOMJIT has subclasses. If TestDOMJIT has subclasses that get passed
-        // to toJS() we currently require TestDOMJIT you to opt out of binding hardening
-        // by adding the SkipVTableValidation attribute to the interface IDL definition
-        RELEASE_ASSERT(actualVTablePointer == expectedVTablePointer);
+    if (auto* realm = thisObject->realmIfExposed()) {
+        if (RefPtr context = realm->scriptExecutionContext())
+            analyzer.setLabelForCell(cell, makeString("url "_s, context->url().string()));
     }
-}
-#endif
-
-JSC::JSValue toJSNewlyCreated(JSC::JSGlobalObject* lexicalGlobalObject, JSDOMGlobalObject* globalObject, Ref<TestDOMJIT>&& impl)
-{
-    UNUSED_PARAM(lexicalGlobalObject);
-#if ENABLE(BINDING_INTEGRITY)
-    verifyVTable<TestDOMJIT>(impl.ptr());
-#endif
-    globalObject = globalObjectForNode(impl.get(), globalObject);
-    return createWrapper<TestDOMJIT>(globalObject, WTF::move(impl));
-}
-
-JSC::JSValue toJS(JSC::JSGlobalObject* lexicalGlobalObject, JSDOMGlobalObject* globalObject, TestDOMJIT& impl)
-{
-    return wrap(lexicalGlobalObject, globalObject, impl);
+    Base::analyzeHeap(cell, analyzer);
 }
 
 

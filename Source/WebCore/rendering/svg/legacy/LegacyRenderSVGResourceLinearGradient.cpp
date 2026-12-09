@@ -39,7 +39,7 @@ LegacyRenderSVGResourceLinearGradient::~LegacyRenderSVGResourceLinearGradient() 
 bool LegacyRenderSVGResourceLinearGradient::collectGradientAttributes()
 {
     m_attributes = LinearGradientAttributes();
-    return protect(linearGradientElement())->collectGradientAttributes(m_attributes);
+    return linearGradientElement().collectGradientAttributes(m_attributes);
 }
 
 FloatPoint LegacyRenderSVGResourceLinearGradient::startPoint(const LinearGradientAttributes& attributes) const

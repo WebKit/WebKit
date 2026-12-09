@@ -118,7 +118,7 @@ enum class ShouldCopyStateObjectFromCurrentEntry : bool { No, Yes };
 // https://html.spec.whatwg.org/multipage/nav-history-apis.html#notify-about-the-committed-to-entry
 enum class ShouldNotifyCommitted : bool { No, Yes };
 
-class Navigation final : public RefCounted<Navigation>, public EventTarget, public LocalDOMWindowProperty {
+class Navigation final : public RefCounted<Navigation>, public ScriptWrappableEventTarget, public LocalDOMWindowProperty {
     WTF_MAKE_TZONE_ALLOCATED(Navigation);
 public:
     ~Navigation();

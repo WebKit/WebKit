@@ -46,7 +46,7 @@ private:
     void reattach(StyleRuleBase&) final;
 
     Ref<StyleRuleFontFace> m_fontFaceRule;
-    const RefPtr<CSSFontFaceDescriptors> m_propertiesCSSOMWrapper;
+    WeakPtr<CSSFontFaceDescriptors> m_propertiesCSSOMWrapper; // A GC object: the rule holds it weakly (CSSStyleDeclaration.h).
 };
 
 } // namespace WebCore

@@ -337,7 +337,7 @@ bool PlaceholderRenderingContextSource::commitFrameFromAnotherProcess(Placeholde
     RefPtr placeholder = PlaceholderRenderingContext::fromIdentifier(identifier);
     if (!placeholder)
         return false;
-    RefPtr imageBuffer = ImageBuffer::createFromTransferHandle(transferHandle, protect(placeholder->canvas().document())->graphicsClient());
+    RefPtr imageBuffer = ImageBuffer::createFromTransferHandle(transferHandle, keepAlive(placeholder->canvas().document())->graphicsClient());
     if (!imageBuffer)
         return false;
     placeholder->setPlaceholderBufferFromAnotherProcess(imageBuffer.releaseNonNull(), frame, originClean, opaque);
@@ -356,7 +356,7 @@ void PlaceholderRenderingContext::setPlaceholderBuffer(Ref<ImageBuffer>&& newBuf
         return;
     m_frame = frame;
     IntSize newSize = newBuffer->truncatedLogicalSize();
-    protect(canvas())->willUpdateContents(FloatRect { { }, newSize }, ShouldApplyPostProcessingToDirtyRect::No);
+    canvas().willUpdateContents(FloatRect { { }, newSize }, ShouldApplyPostProcessingToDirtyRect::No);
     m_opaque = opaque;
     updateMemoryCost(newBuffer->memoryCost());
     m_buffer = WTF::move(newBuffer);
@@ -370,7 +370,7 @@ void PlaceholderRenderingContext::setPlaceholderFrameWithoutBuffer(const IntSize
     if (frame <= m_frame)
         return;
     m_frame = frame;
-    protect(canvas())->willUpdateContents(FloatRect { { }, size }, ShouldApplyPostProcessingToDirtyRect::No);
+    canvas().willUpdateContents(FloatRect { { }, size }, ShouldApplyPostProcessingToDirtyRect::No);
     m_opaque = opaque;
     m_bufferIsStale = true;
     updateCanvasForFrame(size, originClean);
@@ -378,12 +378,12 @@ void PlaceholderRenderingContext::setPlaceholderFrameWithoutBuffer(const IntSize
 
 void PlaceholderRenderingContext::updateCanvasForFrame(const IntSize& size, bool originClean)
 {
-    Ref canvas = this->canvas();
-    canvas->setSizeForControllingContext(size);
+    auto& canvas = this->canvas();
+    canvas.setSizeForControllingContext(size);
     if (originClean)
-        canvas->setOriginClean();
+        canvas.setOriginClean();
     else
-        canvas->setOriginTainted();
+        canvas.setOriginTainted();
 }
 
 void PlaceholderRenderingContext::requestFrameBuffersIfStale()
@@ -404,7 +404,7 @@ RefPtr<ImageBuffer> PlaceholderRenderingContext::surfaceBufferToImageBuffer(Surf
     requestFrameBuffersIfStale();
     if (!m_buffer) {
         // Transparent black bitmaps are not cached.
-        return protect(canvas())->createTransparentBlackImageBuffer();
+        return canvas().createTransparentBlackImageBuffer();
     }
     return m_buffer;
 }
@@ -417,7 +417,7 @@ RefPtr<NativeImage> PlaceholderRenderingContext::surfaceBufferToNativeImage(Surf
     RefPtr buffer = m_buffer;
     if (!buffer) {
         // No frame has been committed yet, so the placeholder reads as transparent black.
-        return ImageBuffer::sinkIntoNativeImage(protect(canvas())->createTransparentBlackImageBuffer());
+        return ImageBuffer::sinkIntoNativeImage(keepAlive(canvas())->createTransparentBlackImageBuffer());
     }
     m_bufferNativeImage = buffer->copyNativeImage();
     return m_bufferNativeImage;

@@ -93,9 +93,23 @@ void languageDidChange()
         cachedUserPreferredChineseLocale() = String();
     }
 
-    Locker locker { observerMapLock };
-    for (auto& observer : copyToVector(observerMap()))
-        observer.value(observer.key);
+    // Do not hold observerMapLock while calling out: an observer can add or remove observers, also indirectly
+    // (a LocalDOMWindow's observer creates an Event, which can run a garbage collection that destroys another
+    // LocalDOMWindow). Skip the observers an earlier one removed.
+    Vector<void*> contexts;
+    {
+        Locker locker { observerMapLock };
+        contexts = copyToVector(observerMap().keys());
+    }
+    for (auto* context : contexts) {
+        LanguageChangeObserverFunction observer;
+        {
+            Locker locker { observerMapLock };
+            observer = observerMap().get(context);
+        }
+        if (observer)
+            observer(context);
+    }
 }
 
 String defaultLanguage(ShouldMinimizeLanguages shouldMinimizeLanguages)

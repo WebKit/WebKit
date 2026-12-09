@@ -75,7 +75,7 @@ RenderSVGRoot::RenderSVGRoot(SVGSVGElement& element, UniqueRef<Style::ComputedSt
 {
     ASSERT(isRenderSVGRoot());
     LayoutSize intrinsicSize(computeIntrinsicSize());
-    Ref svgElement = svgSVGElement();
+    GCKeepAliveRef svgElement = svgSVGElement();
     if (!svgElement->hasIntrinsicWidth())
         intrinsicSize.setWidth(defaultWidth);
     if (!svgElement->hasIntrinsicHeight())
@@ -111,7 +111,7 @@ FloatSize RenderSVGRoot::computeIntrinsicSize() const
     if (shouldApplySizeOrInlineSizeContainment())
         return { intrinsicLogicalWidth(), intrinsicLogicalHeight() };
     // https://www.w3.org/TR/SVG/coords.html#IntrinsicSizing
-    Ref element = svgSVGElement();
+    GCKeepAliveRef element = svgSVGElement();
     FloatSize intrinsicSize = { element->intrinsicWidth(), element->intrinsicHeight() };
     // Transpose for vertical writing mode
     if (!isHorizontalWritingMode())
@@ -135,7 +135,7 @@ FloatSize RenderSVGRoot::preferredAspectRatioAsSize() const
     if (!intrinsicSize.isEmpty())
         intrinsicRatioValue = { intrinsicSize.width(), intrinsicSize.height() }; 
     else {
-        FloatSize viewBoxSize = protect(svgSVGElement())->currentViewBoxRect().size();
+        FloatSize viewBoxSize = svgSVGElement().currentViewBoxRect().size();
         if (!viewBoxSize.isEmpty()) {
             // The viewBox can only yield an intrinsic ratio, not an intrinsic size.
             if (isHorizontalWritingMode())
@@ -179,7 +179,7 @@ LayoutUnit RenderSVGRoot::computeReplacedLogicalWidth(IsComputingIntrinsicSize i
     // but has an intrinsic ratio (from viewBox), compute the width using the default height
     // and the aspect ratio.
     if (style().logicalWidth().isIntrinsic()) {
-        Ref element = svgSVGElement();
+        GCKeepAliveRef element = svgSVGElement();
         if (!element->hasIntrinsicWidth()) {
             FloatSize viewBoxSize = element->currentViewBoxRect().size();
             if (!viewBoxSize.isEmpty()) {
@@ -192,7 +192,7 @@ LayoutUnit RenderSVGRoot::computeReplacedLogicalWidth(IsComputingIntrinsicSize i
 
     // Standalone SVG / SVG embedded via SVGImage (background-image/border-image/etc) / Inline SVG.
     auto result = RenderReplaced::computeReplacedLogicalWidth(isComputingIntrinsicSize);
-    if (protect(svgSVGElement())->hasIntrinsicWidth())
+    if (svgSVGElement().hasIntrinsicWidth())
         return result;
 
     // Percentage units are not scaled, Length(100, %) resolves to 100% of the unzoomed RenderView content size.
@@ -215,7 +215,7 @@ LayoutUnit RenderSVGRoot::computeReplacedLogicalHeight(std::optional<LayoutUnit>
     // but has an intrinsic ratio (from viewBox), compute the height from the used width and the
     // aspect ratio.
     if (style().logicalHeight().isIntrinsic()) {
-        Ref element = svgSVGElement();
+        GCKeepAliveRef element = svgSVGElement();
         if (!element->hasIntrinsicHeight()) {
             FloatSize viewBoxSize = element->currentViewBoxRect().size();
             if (!viewBoxSize.isEmpty()) {
@@ -228,7 +228,7 @@ LayoutUnit RenderSVGRoot::computeReplacedLogicalHeight(std::optional<LayoutUnit>
 
     // Standalone SVG / SVG embedded via SVGImage (background-image/border-image/etc) / Inline SVG.
     auto result = RenderReplaced::computeReplacedLogicalHeight(estimatedUsedWidth);
-    if (protect(svgSVGElement())->hasIntrinsicHeight())
+    if (svgSVGElement().hasIntrinsicHeight())
         return result;
 
     // Percentage units are not scaled, Length(100, %) resolves to 100% of the unzoomed RenderView content size.
@@ -498,7 +498,7 @@ bool RenderSVGRoot::needsHasSVGTransformFlags() const
     // of the SVG subtree doesn't know anything about subpixel offsets, we'll have to stop use/set
     // 'adjustedSubpixelOffset' starting at the RenderSVGRoot boundary. This mostly affects inline
     // SVG documents and SVGs embedded via <object> / <embed>.
-    return protect(svgSVGElement())->hasTransformRelatedAttributes() || paintingAffectedByExternalOffset();
+    return keepAlive(svgSVGElement())->hasTransformRelatedAttributes() || paintingAffectedByExternalOffset();
 }
 
 void RenderSVGRoot::updateFromStyle()
@@ -523,7 +523,7 @@ void RenderSVGRoot::updateLayerTransform()
         return;
 
     // An empty viewBox disables the rendering -- dirty the visible descendant status!
-    Ref svgElement = svgSVGElement();
+    GCKeepAliveRef svgElement = svgSVGElement();
     if (svgElement->hasAttribute(SVGNames::viewBoxAttr) && svgElement->hasEmptyViewBox())
         layer()->dirtyVisibleContentStatus();
 }
@@ -676,7 +676,7 @@ void RenderSVGRoot::absoluteQuads(Vector<FloatQuad>& quads, bool* wasFixed) cons
 
 NaturalDimensions RenderSVGRoot::zoomedNaturalDimensions() const
 {
-    return protect(svgSVGElement())->naturalDimensions().zoomed(style().usedZoom());
+    return keepAlive(svgSVGElement())->naturalDimensions().zoomed(style().usedZoom());
 }
 
 } // namespace WebCore

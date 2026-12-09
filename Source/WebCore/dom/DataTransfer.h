@@ -26,9 +26,11 @@
 #include <WebCore/CachedResourceHandle.h>
 #include <WebCore/DragActions.h>
 #include <WebCore/DragImage.h>
+#include <WebCore/GCAllocation.h>
+#include <WebCore/GCMember.h>
+#include <WebCore/GCObject.h>
 #include <WebCore/ImageRenditionOptions.h>
 #include <wtf/CheckedRef.h>
-#include <wtf/RefCountedAndCanMakeWeakPtr.h>
 #include <wtf/text/WTFString.h>
 
 namespace WebCore {
@@ -45,8 +47,15 @@ class Pasteboard;
 class ScriptExecutionContext;
 enum class WebContentReadingPolicy : bool;
 
-class DataTransfer : public RefCountedAndCanMakeWeakPtr<DataTransfer> {
+// GC allocated (GC DOM Phase 2): the object lives in its main-world JS wrapper cell, and
+// Ref<DataTransfer> is a pin (drag state, editing commands, the clipboard). Drag, clipboard and
+// input events hold it through a traced GCMember. DataTransferItemList forwards its ref()/deref() to this object; its JS wrapper
+// ([GCPartOf=dataTransfer]) traces this object instead of pinning it.
+class DataTransfer final : public GCObjectAndCanMakeWeakPtr<DataTransfer> {
+    WEBCORE_MAKE_GC_ALLOCATED(DataTransfer);
 public:
+    using GCRootType = DataTransfer;
+
     // https://html.spec.whatwg.org/multipage/dnd.html#drag-data-store-mode
     enum class StoreMode { Invalid, ReadWrite, Readonly, Protected };
 
@@ -54,7 +63,12 @@ public:
     static Ref<DataTransfer> createForCopyAndPaste(const Document&, StoreMode, std::unique_ptr<Pasteboard>&&);
     static Ref<DataTransfer> createForInputEvent(const String& plainText, const String& htmlText);
 
-    WEBCORE_EXPORT ~DataTransfer();
+    WEBCORE_EXPORT ~DataTransfer(); // Runs at sweep (destroyGCObject).
+
+    // GC thread (bound into s_gcTypeInfo).
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
+    // The item list's weak pointers (DataTransferItem::m_list) die with this object (GCObject.h, INTERFACE-CHANGES P4-XC).
+    void gcClearWeakPointersOfOwnedObjects() const;
 
     String dropEffect() const;
     void setDropEffect(const String&);
@@ -152,12 +166,26 @@ private:
     CachedResourceHandle<CachedImage> m_dragImage;
     float m_dragImageDensity { 1 };
     ImageRenditionOptions m_dragImageRendition;
-    RefPtr<Element> m_dragImageElement;
+    GCMember<Element> m_dragImageElement; // Traced (flip item X4, phase3-spec §12.2).
     RefPtr<DragImageLoader> m_dragImageLoader;
     IntPoint m_dragLocation;
     Type m_type;
     bool m_shouldUpdateDragImage;
 #endif
 };
+
+template<typename Visitor>
+void DataTransfer::visitGCMembers(Visitor& visitor) const
+{
+    // The dataTransfer.items wrapper traces this object instead of pinning it ([GCPartOf], F5), and events
+    // hold it through traced GCMembers, so the drag image element is an edge, not part of a pinned cycle
+    // (flip item X4, phase3-spec §12.2). The remaining Ref<DataTransfer> holders are queue-style (drag
+    // state, editing commands, the pasteboard).
+#if ENABLE(DRAG_SUPPORT)
+    m_dragImageElement.visit(visitor, *this);
+#else
+    UNUSED_PARAM(visitor);
+#endif
+}
 
 } // namespace WebCore

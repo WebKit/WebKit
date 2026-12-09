@@ -27,6 +27,7 @@
 #include "config.h"
 #include "HTMLTrackElement.h"
 
+#include "JSHTMLTrackElement.h"
 #include <wtf/text/TextStream.h>
 
 #if ENABLE(VIDEO)
@@ -47,7 +48,9 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLTrackElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLTrackElement);
+
+static_assert(gcWeakPtrBasesAreValid<HTMLTrackElement>());
 
 using namespace HTMLNames;
 
@@ -67,21 +70,33 @@ static String urlForLoggingTrack(const URL& url)
 inline HTMLTrackElement::HTMLTrackElement(const QualifiedName& tagName, Document& document)
     : HTMLElement(tagName, document, TypeFlag::HasDidMoveToNewDocument)
     , ActiveDOMObject(document)
-    , m_track(LoadableTextTrack::create(*this, nullAtom(), nullAtom(), nullAtom()))
 {
+    // A GC allocation while this element is being constructed: m_track is null (zero) until it is set.
+    m_track.set(*this, LoadableTextTrack::create(*this, nullAtom(), nullAtom(), nullAtom()));
     m_track->addClient(*this);
     LOG(Media, "HTMLTrackElement::HTMLTrackElement - %p", this);
     ASSERT(hasTagName(trackTag));
 }
 
-HTMLTrackElement::~HTMLTrackElement()
+// At sweep (phase3-spec §7.2 W): the track's client set is weak (TextTrackClient is a GCWeakPtrBase), so
+// the GC has already removed this element from it.
+HTMLTrackElement::~HTMLTrackElement() = default;
+
+static_assert(GCMemberTraits<LoadableTextTrack>::kind == GCMemberKind::GC, "HTMLTrackElement::visitGCMembers() must trace its track");
+
+template<typename Visitor>
+void HTMLTrackElement::visitGCMembers(Visitor& visitor) const
 {
-    m_track->clearClient(*this);
+    HTMLElement::visitGCMembers(visitor);
+    m_track.visit(visitor, *this);
 }
 
-Ref<HTMLTrackElement> HTMLTrackElement::create(const QualifiedName& tagName, Document& document)
+template void HTMLTrackElement::visitGCMembers(JSC::AbstractSlotVisitor&) const;
+template void HTMLTrackElement::visitGCMembers(JSC::SlotVisitor&) const;
+
+HTMLTrackElement& HTMLTrackElement::create(const QualifiedName& tagName, Document& document)
 {
-    auto trackElement = adoptRef(*new HTMLTrackElement(tagName, document));
+    GCKeepAliveRef trackElement = *new HTMLTrackElement(tagName, document);
     trackElement->suspendIfNeeded();
     return trackElement;
 }
@@ -152,7 +167,7 @@ bool HTMLTrackElement::isDefault() const
 
 TextTrack& HTMLTrackElement::track()
 {
-    return m_track.get();
+    return *m_track;
 }
 
 bool HTMLTrackElement::isURLAttribute(const Attribute& attribute) const
@@ -275,7 +290,7 @@ void HTMLTrackElement::setReadyState(ReadyState state)
 {
     track().setReadinessState(static_cast<TextTrack::ReadinessState>(state));
     if (auto parent = mediaElement())
-        parent->textTrackReadyStateChanged(m_track.ptr());
+        parent->textTrackReadyStateChanged(m_track.get());
 }
 
 HTMLTrackElement::ReadyState HTMLTrackElement::readyState() const

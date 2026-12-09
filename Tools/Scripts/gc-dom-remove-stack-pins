@@ -1,0 +1,2384 @@
+#!/usr/bin/env python3
+#
+# Copyright (C) 2026 Apple Inc. All rights reserved.
+#
+# Redistribution and use in source and binary forms, with or without
+# modification, are permitted provided that the following conditions
+# are met:
+# 1.  Redistributions of source code must retain the above copyright
+#     notice, this list of conditions and the following disclaimer.
+# 2.  Redistributions in binary form must reproduce the above copyright
+#     notice, this list of conditions and the following disclaimer in the
+#     documentation and/or other materials provided with the distribution.
+#
+# THIS SOFTWARE IS PROVIDED BY APPLE INC. AND ITS CONTRIBUTORS ``AS IS'' AND
+# ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+# WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+# DISCLAIMED. IN NO EVENT SHALL APPLE INC. OR ITS CONTRIBUTORS BE LIABLE FOR
+# ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+# DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+# SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+# CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+# OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+# OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+"""Remove stack pins (Ref/RefPtr/CheckedRef/CheckedPtr protectors) of DOM node types (GC DOM Phase 4, H1a).
+
+In GC mode DOM nodes are JSC cells and the GC scans the stack and registers conservatively, so a raw local
+pointer or reference to a node keeps it alive. A stack Ref/RefPtr/CheckedPtr of a node type only costs a pin
+and an unpin. This tool removes the ones it can prove are pure lifetime protectors.
+
+Run from the checkout root:
+    python3 -I Tools/Scripts/gc-dom-remove-stack-pins --dir Source/WebCore/dom --dry-run --report /tmp/dom.txt
+
+How it works:
+  1. Reads compile_commands.json (default: WebKitBuild/cmake-mac/Release/compile_commands.json) and picks the
+     translation units (unified sources are expanded to their #include members) that compile a file under one
+     of the --dir directories.
+  2. Runs `clang -fsyntax-only -Xclang -ast-dump=json -Xclang -ast-dump-filter=WebCore::` on each TU (nice 15,
+     --jobs in parallel), without the PCH and with a VFS overlay that rewrites, at the same byte length,
+     compound requirements (`{ e } -> C;` → `e;`) in `if constexpr (requires ...)` expressions: clang's AST
+     dumper crashes on unsatisfied ones in template instantiations (GCAllocation.h).
+  3. Streams the dump: records' bases from every chunk (to find the node types: records with WebCore::Node
+     as a base), and writes the chunks that touch a target file to a temporary file, which is deleted after
+     the TU is analyzed. Nothing else is kept on disk.
+  4. Analyzes function bodies in target files and produces source edits by byte offset. Results are keyed
+     by source location and merged across TUs (headers appear in many TUs): a site is rewritten only if every
+     TU that saw it agrees on the same edits.
+  5. With --dry-run, writes a report (counts per rule and directory, skip reasons, hazards, samples);
+     otherwise applies the edits.
+
+Rules (see phase45-spec.md §B.1):
+  R1  Ref/RefPtr locals of node type → T& / T* (explicit type) or auto& / auto* (CTAD). Fixes `->`, `.get()`,
+      `.ptr()`, `protect()` in the initializer, and adds `.get()`/`.ptr()` to smart-pointer initializers.
+  R2  protect(e) of node type, used as `protect(e)->f()` or converted to T& → e.
+  R3  Unused protectors (`Ref protectedThis { *this }`, `Ref protector(node)`) with a side-effect-free
+      initializer → deleted.
+  R4  CheckedRef/CheckedPtr locals of node type → T& / T* (as R1).
+  R5  `const Ref<T>&` / `Ref<T>` parameters of node type, on functions with internal linkage → T&.
+  R6  Range-for variables `for (Ref x : range)` of node type → `for (T& x : range)` / `auto&`.
+  R7  (H1c) A protector of the kinds above that fails only because the object must stay alive past its last use
+      (live-past-last-use, owned-memory) becomes a scope keep-alive (bindings/js/GCKeepAlive.h) instead of a pin:
+      `Ref`/`CheckedRef` → `GCKeepAliveRef`, `RefPtr`/`CheckedPtr` → `GCKeepAlivePtr` (same template arguments,
+      uses unchanged; initializers and assigned values lose protect() and get `.get()`/`.ptr()` as for R1), and
+      `protect(e)` (R2) → `keepAlive(e)`. No escape, capture, move or other hazard is accepted.
+  R8  (H2) A Ref/RefPtr local initialized from a call to a create*() function that returns a node T& (a node's
+      create() returns T& since H2: `Ref x = T::create(...)`, `RefPtr x = document.createElement(...)`) becomes a
+      keep-alive whenever R1 or R7 would convert it: `GCKeepAliveRef x = T::create(...)`. The node keeps a Ref's
+      lifetime (to the end of the scope) without the pin, and the declaration does not read like a reference to
+      a temporary. The same checks as R1/R7 apply; a site that escapes, is captured or moved stays a Ref, which
+      pins at that point.
+
+Never rewritten (reported as skips): lambda captures and anything used inside a lambda or block, containers,
+members, statics, values that escape (returned, stored, copied into a parameter, moved, address taken,
+non-const reference), coroutine frames, functions that may run off the main thread, templates, and sites
+whose tokens come from a macro body or that have uses the AST cannot see (#if branches, Release-elided
+ASSERTs). Hazards that need a person are listed in the report: refCount()/hasOneRef()/
+mayBeObservedOutsideTree() dependencies, memory owned by the node used after the node's last use
+("owned memory"), escapes, captures, moves, address taken, off-main-thread code and coroutines.
+
+Designed for: parallel directory batches (--dir, several --dir for one batch; each run is independent),
+and WebKitAdditions (--dir may be absolute, --scan-dir adds directories to the VFS-patch scan, --all-tus
+analyzes every TU in compile_commands.json, for directories whose files are #included rather than compiled), and
+broad runs (--dir Source/WebCore --tu-local: each TU only rewrites files in its own members' directories).
+"""
+
+import argparse
+import collections
+import json
+import multiprocessing
+import os
+import re
+import shlex
+import subprocess
+import sys
+import tempfile
+import time
+
+ALL_RULES = ('R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8')
+# Skip reasons that R7 turns into a keep-alive: the object must outlive its last use.
+KEEP_ALIVE_REASONS = ('live-past-last-use', 'owned-memory')
+KEEP_ALIVE_TYPES = {'Ref': 'GCKeepAliveRef', 'CheckedRef': 'GCKeepAliveRef', 'RefPtr': 'GCKeepAlivePtr', 'CheckedPtr': 'GCKeepAlivePtr'}
+
+REF_LIKE = {'Ref', 'CheckedRef'}
+PTR_LIKE = {'RefPtr', 'CheckedPtr'}
+CANDIDATE_SMART = REF_LIKE | PTR_LIKE
+# Classes whose .get() yields T& (ref-like) or T* (ptr-like); used for initializers.
+SOURCE_REF_LIKE = {'Ref', 'CheckedRef', 'WeakRef'}
+SOURCE_PTR_LIKE = {'RefPtr', 'CheckedPtr', 'WeakPtr'}
+
+SMART_TYPE_RE = re.compile(r'^(?:const\s+)?(?:(?:WTF|::WTF)::)?(Ref|RefPtr|CheckedRef|CheckedPtr|WeakPtr|WeakRef)<(.*)>(\s*const)?$', re.S)
+FUNCTION_KINDS = {'FunctionDecl', 'CXXMethodDecl', 'CXXConstructorDecl', 'CXXDestructorDecl', 'CXXConversionDecl'}
+TEMPLATE_KINDS = {'FunctionTemplateDecl', 'ClassTemplateDecl', 'ClassTemplateSpecializationDecl',
+                  'ClassTemplatePartialSpecializationDecl', 'VarTemplateDecl', 'TypeAliasTemplateDecl',
+                  'VarTemplateSpecializationDecl'}
+DEPENDENT_KINDS = {'CXXDependentScopeMemberExpr', 'DependentScopeDeclRefExpr', 'UnresolvedLookupExpr',
+                   'UnresolvedMemberExpr', 'CXXUnresolvedConstructExpr', 'ParenListExpr', 'CXXFoldExpr',
+                   'PackExpansionExpr', 'SizeOfPackExpr', 'DependentCoawaitExpr', 'RecoveryExpr'}
+COROUTINE_KINDS = {'CoroutineBodyStmt', 'CoawaitExpr', 'CoyieldExpr', 'CoreturnStmt'}
+CLOSURE_KINDS = {'LambdaExpr', 'BlockExpr'}
+MOVE_FUNCTIONS = {'move', 'forward', 'exchange', 'swap', 'move_if_noexcept'}
+OWNERSHIP_TRANSFER_MEMBERS = {'leakRef', 'releaseNonNull', 'releaseImpl', 'releaseConstNonNull', 'swap', 'replace'}
+REFCOUNT_OBSERVERS = {'refCount', 'hasOneRef', 'hasAtLeastOneRef', 'mayBeObservedOutsideTree', 'pinCount'}
+THREAD_FUNCTIONS = {'callOnMainThread', 'ensureOnMainThread', 'callOnMainRunLoop', 'ensureOnMainRunLoop',
+                    'callOnMainThreadAndWait', 'callOnMainRunLoopAndWait', 'isMainThread', 'isMainRunLoop',
+                    'dispatch_async', 'dispatch_sync', 'dispatch_after', 'postTaskTo', 'postTaskToWorkerGlobalScope'}
+MAIN_THREAD_ASSERT_MACROS = (b'RELEASE_ASSERT', b'ASSERT')
+DEFAULT_THREAD_PATHS = ('/workers/', '/worklets/', '/Modules/webaudio/', '/platform/audio/', '/Modules/mediastream/',
+                        '/Modules/webcodecs/', '/Modules/webgpu/', '/platform/graphics/', '/platform/network/')
+CALL_KINDS = {'CallExpr', 'CXXMemberCallExpr', 'CXXOperatorCallExpr', 'CXXNewExpr', 'CXXDeleteExpr'}
+LOOP_KINDS = {'ForStmt', 'WhileStmt', 'DoStmt', 'CXXForRangeStmt'}
+# Calls that cannot run other code (accessors, casts, smart-pointer operators): they do not end a protector's job.
+TRIVIAL_CALLS = {'get', 'ptr', 'unsafeGet', 'operator->', 'operator*', 'operator!', 'operator==', 'operator!=', 'operator bool',
+                 'is', 'dynamicDowncast', 'downcast', 'uncheckedDowncast', 'move', 'forward', 'protect', 'releaseNonNull',
+                 'isNull', 'isEmpty', 'size', 'length', 'value', 'has_value', 'operator[]'}
+LIFETIMEBOUND_CASTS = {'downcast', 'dynamicDowncast', 'uncheckedDowncast'}
+LIFETIMEBOUND_ACCESSORS = {'get', 'ptr', 'unsafeGet', 'operator->', 'operator*'}
+POSTFIX_KINDS = {'DeclRefExpr', 'MemberExpr', 'CallExpr', 'CXXMemberCallExpr', 'ParenExpr', 'ArraySubscriptExpr',
+                 'CXXThisExpr'}
+VIEW_TYPE_RE = re.compile(r'std::(?:__1::)?span<|StringView|basic_string_view|(?:^|::)Span<|[Ii]terator\b|IteratorRange|ArrayRef')
+
+HAZARD_CLASS = {
+    'refcount-observer': 'refcount', 'calls-refcount-observer': 'refcount',
+    'owned-memory': 'owned-memory',
+    'returned': 'escape', 'stored': 'escape', 'copied-into-param': 'escape', 'passed-as-smart-pointer': 'escape',
+    'non-const-reference': 'escape', 'alias': 'escape',
+    'captured': 'capture',
+    'move': 'move',
+    'address-taken': 'address-taken',
+    'thread': 'off-main-thread',
+    'coroutine': 'coroutine',
+}
+
+
+def log(message):
+    sys.stderr.write(message + '\n')
+    sys.stderr.flush()
+
+
+# ---------------------------------------------------------------------------------------------------------
+# Same-length patch of compound requirements (works around a clang AST dumper crash).
+
+def _match_close(text, index, open_char, close_char):
+    depth = 0
+    while index < len(text):
+        char = text[index]
+        if char == open_char:
+            depth += 1
+        elif char == close_char:
+            depth -= 1
+            if not depth:
+                return index
+        index += 1
+    return -1
+
+
+_REQUIRES_CONTEXT_RE = re.compile(r'(if\s+constexpr\s*\(\s*!?\s*|constexpr\s+(?:bool|auto)\s+\w+\s*=\s*|return\s+|&&\s*|\|\|\s*|!\s*)$')
+
+
+def patch_compound_requirements(text):
+    """Returns `text` with `{ e } -> C;` turned into `  e        ;` inside requires-expressions that are
+    evaluated in function bodies (not concept definitions or requires-clauses), or None if nothing changed.
+    The result has the same length and the same newlines, so offsets, lines and columns are unchanged."""
+    if 'requires' not in text:
+        return None
+    out = list(text)
+    changed = False
+    for match in re.finditer(r'\brequires\b', text):
+        before = text[max(0, match.start() - 120):match.start()]
+        if not _REQUIRES_CONTEXT_RE.search(before):
+            continue
+        boundary = max(text.rfind(';', 0, match.start()), text.rfind('{', 0, match.start()), text.rfind('}', 0, match.start()))
+        if re.search(r'\bconcept\b', text[boundary + 1:match.start()]) or re.search(r'\brequires\s*$', text[boundary + 1:match.start()]):
+            continue
+        index = match.end()
+        while index < len(text) and text[index].isspace():
+            index += 1
+        if index < len(text) and text[index] == '(':
+            index = _match_close(text, index, '(', ')')
+            if index < 0:
+                continue
+            index += 1
+            while index < len(text) and text[index].isspace():
+                index += 1
+        if index >= len(text) or text[index] != '{':
+            continue
+        end = _match_close(text, index, '{', '}')
+        if end < 0:
+            continue
+        cursor = index + 1
+        while cursor < end:
+            if text[cursor] == '{':
+                close = _match_close(text, cursor, '{', '}')
+                arrow = re.compile(r'\s*(?:noexcept\s*)?->').match(text, close + 1)
+                if arrow:
+                    semicolon = text.find(';', arrow.end())
+                    if 0 < semicolon < end:
+                        out[cursor] = ' '
+                        out[close] = ' '
+                        for position in range(close + 1, semicolon):
+                            if out[position] != '\n':
+                                out[position] = ' '
+                        changed = True
+                cursor = close + 1
+            else:
+                cursor += 1
+    if not changed:
+        return None
+    result = ''.join(out)
+    assert len(result) == len(text)
+    return result
+
+
+def build_vfs_overlay(scan_dirs, work_dir):
+    roots = []
+    for scan_dir in scan_dirs:
+        for root, dirs, files in os.walk(scan_dir):
+            dirs[:] = [d for d in dirs if d not in ('ThirdParty', '.git')]
+            for name in files:
+                if not name.endswith(('.h', '.cpp', '.mm', '.hpp')):
+                    continue
+                path = os.path.join(root, name)
+                try:
+                    with open(path, encoding='utf-8', errors='surrogateescape') as file:
+                        text = file.read()
+                except OSError:
+                    continue
+                patched = patch_compound_requirements(text)
+                if patched is None:
+                    continue
+                copy = os.path.join(work_dir, 'vfs-%d-%s' % (len(roots), name))
+                with open(copy, 'w', encoding='utf-8', errors='surrogateescape') as file:
+                    file.write(patched)
+                roots.append({'type': 'file', 'name': os.path.realpath(path), 'external-contents': copy})
+                if os.path.realpath(path) != os.path.abspath(path):
+                    roots.append({'type': 'file', 'name': os.path.abspath(path), 'external-contents': copy})
+    overlay = os.path.join(work_dir, 'overlay.json')
+    with open(overlay, 'w') as file:
+        json.dump({'version': 0, 'case-sensitive': 'false', 'use-external-names': False, 'roots': roots}, file)
+    return overlay, [root['name'] for root in roots]
+
+
+# ---------------------------------------------------------------------------------------------------------
+# Translation units.
+
+class TranslationUnit(object):
+    def __init__(self, entry):
+        self.directory = entry['directory']
+        self.file = os.path.realpath(os.path.join(self.directory, entry['file']))
+        self.arguments = entry['arguments'] if 'arguments' in entry else shlex.split(entry['command'])
+        self.members = [self.file]
+
+    def include_dirs(self):
+        dirs = []
+        args = self.arguments
+        for index, arg in enumerate(args):
+            if arg == '-I' and index + 1 < len(args):
+                dirs.append(args[index + 1])
+            elif arg.startswith('-I') and not arg.endswith('.hmap'):
+                dirs.append(arg[2:])
+        return [os.path.join(self.directory, d) for d in dirs]
+
+    def expand_unified(self):
+        if '/unified-sources/' not in self.file:
+            return
+        try:
+            with open(self.file) as file:
+                text = file.read()
+        except OSError:
+            return
+        includes = re.findall(r'^#\s*(?:include|import)\s+"([^"]+)"', text, re.M)
+        dirs = self.include_dirs()
+        members = []
+        for include in includes:
+            for d in dirs:
+                candidate = os.path.join(d, include)
+                if os.path.exists(candidate):
+                    members.append(os.path.realpath(candidate))
+                    break
+        if members:
+            self.members = members
+
+    def clang_command(self, ast_filter, overlay):
+        args = list(self.arguments)
+        out = []
+        index = 0
+        while index < len(args):
+            arg = args[index]
+            if arg in ('-o', '-MF', '-MT', '-MQ'):
+                index += 2
+                continue
+            if arg in ('-c', '-MD', '-MMD', '-fcolor-diagnostics', '-fdiagnostics-color=always', '-Winvalid-pch'):
+                index += 1
+                continue
+            if arg == '-Xclang' and index + 1 < len(args) and args[index + 1] == '-include-pch':
+                index += 4
+                continue
+            if arg == '-include-pch':
+                index += 2
+                continue
+            out.append(arg)
+            index += 1
+        if self.file not in out and os.path.relpath(self.file, self.directory) not in out:
+            out.append(self.file)
+        out += ['-fsyntax-only', '-w', '-Wno-error', '-Xclang', '-ast-dump=json']
+        if ast_filter:
+            out += ['-Xclang', '-ast-dump-filter=' + ast_filter]
+        if overlay:
+            out += ['-ivfsoverlay', overlay]
+        return out
+
+
+def load_translation_units(compile_commands):
+    with open(compile_commands) as file:
+        entries = json.load(file)
+    units = []
+    seen = set()
+    for entry in entries:
+        unit = TranslationUnit(entry)
+        if unit.file in seen or not unit.file.endswith(('.cpp', '.mm', '.cc')):
+            continue
+        seen.add(unit.file)
+        unit.expand_unified()
+        units.append(unit)
+    return units
+
+
+# ---------------------------------------------------------------------------------------------------------
+# Streaming the dump.
+
+_CHUNK_KIND_RE = re.compile(rb'^  "kind": "([A-Za-z]+)"', re.M)
+_CHUNK_NAME_RE = re.compile(rb'^  "name": "([^"]*)"', re.M)
+
+
+class RecordBases(object):
+    """Collects `bases` of record definitions from the dump, by qualified name."""
+
+    def __init__(self):
+        self.bases = {}
+
+    def scan_chunk(self, chunk):
+        if b'"bases": [' not in chunk:
+            return
+        top_kind = _CHUNK_KIND_RE.search(chunk)
+        top_name = _CHUNK_NAME_RE.search(chunk)
+        top_kind = top_kind.group(1).decode() if top_kind else ''
+        top_name = top_name.group(1).decode() if top_name else ''
+        for match in re.finditer(rb'\n( +)"bases": \[\n', chunk):
+            indent = match.group(1)
+            close = chunk.find(b'\n' + indent + b']', match.end() - 1)
+            if close < 0:
+                continue
+            try:
+                bases = json.loads(chunk[match.end() - 2:close + len(indent) + 2])
+            except ValueError:
+                continue
+            name_start = chunk.rfind(b'\n' + indent + b'"name": "', 0, match.start())
+            if name_start < 0:
+                continue
+            name_end = chunk.find(b'"', name_start + len(indent) + 10)
+            name = chunk[name_start + len(indent) + 10:name_end].decode()
+            depth = len(indent)
+            if depth == 2:
+                qualified = 'WebCore::' + name
+                scope = 'WebCore'
+            elif depth == 6 and top_kind == 'NamespaceDecl' and top_name:
+                scope = 'WebCore::' + top_name
+                qualified = scope + '::' + name
+            else:
+                continue
+            names = []
+            for base in bases:
+                type_info = base.get('type', {})
+                names.append((type_info.get('desugaredQualType') or type_info.get('qualType') or '', scope))
+            self.bases.setdefault(qualified, []).extend(names)
+
+    def node_types(self):
+        known = set(self.bases)
+        derived = collections.defaultdict(set)
+        for record, bases in self.bases.items():
+            for base, scope in bases:
+                base = re.sub(r'^(class|struct)\s+', '', base).strip()
+                base = re.sub(r'<.*$', '', base)
+                options = [base] if base.startswith('WebCore::') else [scope + '::' + base, 'WebCore::' + base, base]
+                for option in options:
+                    if option in known or option == 'WebCore::Node':
+                        derived[option].add(record)
+                        break
+        result = {'WebCore::Node'}
+        work = ['WebCore::Node']
+        while work:
+            for child in derived.get(work.pop(), ()):
+                if child not in result:
+                    result.add(child)
+                    work.append(child)
+        return result
+
+
+def stream_dump(command, cwd, target_prefixes, chunk_file, records, stderr_file):
+    """Runs clang, writes kept chunks to `chunk_file` and returns (returncode, number of chunks, kept offsets)."""
+    file_re = re.compile(rb'("includedFrom": \{\s*)?"file": "(' + b'|'.join(re.escape(p.encode()) for p in target_prefixes) + rb')')
+    process = subprocess.Popen(['nice', '-n', '15'] + command, cwd=cwd, stdout=subprocess.PIPE, stderr=stderr_file, bufsize=1 << 20)
+    kept = []
+    chunks = 0
+    pending = b''
+    while True:
+        block = process.stdout.read(1 << 24)
+        if not block:
+            break
+        pending += block
+        start = 0
+        while True:
+            end = pending.find(b'\n}\n', start)
+            if end < 0:
+                break
+            chunk = pending[start:end + 3]
+            start = end + 3
+            chunks += 1
+            records.scan_chunk(chunk)
+            if any(not match.group(1) for match in file_re.finditer(chunk)):
+                offset = chunk_file.tell()
+                chunk_file.write(chunk)
+                kept.append((offset, len(chunk)))
+        pending = pending[start:]
+    process.stdout.close()
+    returncode = process.wait()
+    return returncode, chunks, kept
+
+
+# ---------------------------------------------------------------------------------------------------------
+# AST helpers.
+
+def normalize(root):
+    """Fills in the `file` and `line` fields that the JSON dumper omits when unchanged, and sets `_p` (parent)
+    on every node reachable through `inner`."""
+    last_file = None
+    last_line = None
+    stack = [iter([root])]
+    while stack:
+        try:
+            value = next(stack[-1])
+        except StopIteration:
+            stack.pop()
+            continue
+        if isinstance(value, dict):
+            if 'offset' in value and 'kind' not in value:
+                if 'file' in value:
+                    last_file = value['file']
+                else:
+                    value['file'] = last_file
+                if 'line' in value:
+                    last_line = value['line']
+                else:
+                    value['line'] = last_line
+                continue
+            children = value.get('inner')
+            if children:
+                for child in children:
+                    if isinstance(child, dict):
+                        child['_p'] = value
+            stack.append(iter([v for k, v in value.items() if k not in ('_p', 'includedFrom') and isinstance(v, (dict, list))]))
+        elif isinstance(value, list):
+            stack.append(iter(value))
+
+
+def walk(node, skip_closures=False):
+    stack = [node]
+    while stack:
+        current = stack.pop()
+        yield current
+        if skip_closures and current is not node and current.get('kind') in CLOSURE_KINDS:
+            continue
+        children = current.get('inner')
+        if children:
+            stack.extend(child for child in reversed(children) if isinstance(child, dict) and child)
+
+
+def kind(node):
+    return node.get('kind') if node else None
+
+
+def children(node):
+    return [child for child in node.get('inner', ()) if isinstance(child, dict)]
+
+
+def type_string(node):
+    type_info = node.get('type') or {}
+    return type_info.get('desugaredQualType') or type_info.get('qualType') or ''
+
+
+def written_type_string(node):
+    return (node.get('type') or {}).get('qualType') or ''
+
+
+def split_template_arguments(text):
+    args = []
+    depth = 0
+    current = ''
+    for char in text:
+        if char in '<([':
+            depth += 1
+        elif char in '>)]':
+            depth -= 1
+        if char == ',' and not depth:
+            args.append(current.strip())
+            current = ''
+        else:
+            current += char
+    if current.strip():
+        args.append(current.strip())
+    return args
+
+
+def smart_type(type_text):
+    """('Ref', 'WebCore::Element', pointee_is_const, smart_is_const) for Ref<...>/RefPtr<...>/..., else None."""
+    type_text = re.sub(r'\s*\[\[clang::[^\]]*\]\]', '', type_text).strip()
+    match = SMART_TYPE_RE.match(type_text)
+    if not match:
+        return None
+    args = split_template_arguments(match.group(2))
+    if not args:
+        return None
+    if len(args) > 1 and not all(re.match(r'^(WTF::)?(RawPtrTraits|DefaultRefDerefTraits|DefaultWeakPtrImpl|SingleThreadWeakPtrImpl)<', a) for a in args[1:]):
+        return None
+    pointee = args[0]
+    pointee_const = False
+    if pointee.startswith('const '):
+        pointee_const = True
+        pointee = pointee[6:].strip()
+    return (match.group(1), pointee, pointee_const, type_text.startswith('const ') or bool(match.group(3)))
+
+
+def record_name(type_text):
+    text = re.sub(r'^(const\s+|volatile\s+|class\s+|struct\s+)+', '', type_text.strip())
+    return re.sub(r'\s+const$', '', text)
+
+
+def is_pointer_type(type_text):
+    return bool(re.search(r'\*\s*(const\s*)?$', type_text)) or type_text in ('std::nullptr_t', 'nullptr_t')
+
+
+def strip_node(node, kinds=('ExprWithCleanups', 'MaterializeTemporaryExpr', 'CXXBindTemporaryExpr', 'ParenExpr'),
+               casts=('NoOp',)):
+    while node:
+        current_kind = node.get('kind')
+        if current_kind in kinds or (current_kind == 'ImplicitCastExpr' and node.get('castKind') in casts):
+            inner = children(node)
+            if not inner:
+                break
+            node = inner[0]
+            continue
+        break
+    return node
+
+
+def callee_name(call):
+    inner = children(call)
+    if not inner:
+        return None
+    callee = inner[0]
+    while callee and callee.get('kind') in ('ImplicitCastExpr', 'ParenExpr'):
+        sub = children(callee)
+        callee = sub[0] if sub else None
+    if not callee:
+        return None
+    if callee.get('kind') == 'DeclRefExpr':
+        return (callee.get('referencedDecl') or {}).get('name')
+    if callee.get('kind') == 'MemberExpr':
+        return callee.get('name')
+    return None
+
+
+def operator_name(call):
+    inner = children(call)
+    if not inner:
+        return None
+    callee = inner[0]
+    while callee and callee.get('kind') == 'ImplicitCastExpr':
+        sub = children(callee)
+        callee = sub[0] if sub else None
+    if callee and callee.get('kind') == 'DeclRefExpr':
+        return (callee.get('referencedDecl') or {}).get('name')
+    return None
+
+
+def call_arguments(call):
+    inner = children(call)
+    if call.get('kind') in ('CallExpr', 'CXXMemberCallExpr', 'CXXOperatorCallExpr'):
+        return inner[1:]
+    return inner
+
+
+def ancestors(node):
+    node = node.get('_p')
+    while node is not None:
+        yield node
+        node = node.get('_p')
+
+
+def climb(node, casts=('NoOp',)):
+    """Climbs through no-op casts and parentheses. Returns (top, parent, saw_parenthesis)."""
+    current = node
+    paren = False
+    while True:
+        parent = current.get('_p')
+        if parent is None:
+            return current, None, paren
+        parent_kind = parent.get('kind')
+        if parent_kind == 'ImplicitCastExpr' and parent.get('castKind') in casts:
+            current = parent
+            continue
+        if parent_kind == 'ParenExpr':
+            current = parent
+            paren = True
+            continue
+        return current, parent, paren
+
+
+# ---------------------------------------------------------------------------------------------------------
+# Source text and locations.
+
+class Sources(object):
+    def __init__(self):
+        self.cache = {}
+
+    def get(self, path):
+        if path not in self.cache:
+            try:
+                with open(path, 'rb') as file:
+                    self.cache[path] = file.read()
+            except OSError:
+                self.cache[path] = None
+        return self.cache[path]
+
+    def line_of(self, path, offset):
+        data = self.get(path)
+        return data.count(b'\n', 0, offset) + 1 if data is not None else 0
+
+
+def token(loc):
+    """(file, offset, length) of the characters of a token, or None when the token is not spelled in a file at
+    the place it is used (macro body, scratch space)."""
+    if not loc:
+        return None
+    if 'spellingLoc' in loc:
+        spelling = loc['spellingLoc']
+        expansion = loc.get('expansionLoc') or {}
+        if not expansion.get('isMacroArgExpansion'):
+            return None
+        if not spelling.get('file') or spelling.get('file') != expansion.get('file'):
+            return None
+        return (spelling['file'], spelling['offset'], spelling.get('tokLen', 0), expansion.get('offset'))
+    if 'offset' not in loc or not loc.get('file'):
+        return None
+    return (loc['file'], loc['offset'], loc.get('tokLen', 0), None)
+
+
+def source_range(node):
+    """(file, begin, end) byte range of a node, or None if it is not editable text."""
+    range_info = node.get('range') or {}
+    begin = token(range_info.get('begin'))
+    end = token(range_info.get('end'))
+    if not begin or not end or begin[0] != end[0] or begin[3] != end[3]:
+        return None
+    if end[1] + end[2] < begin[1]:
+        return None
+    return (begin[0], begin[1], end[1] + end[2])
+
+
+def expansion_file(loc):
+    if not loc:
+        return None
+    if 'expansionLoc' in loc:
+        return loc['expansionLoc'].get('file')
+    return loc.get('file')
+
+
+def expansion_offset(loc):
+    if not loc:
+        return None
+    if 'expansionLoc' in loc:
+        return loc['expansionLoc'].get('offset')
+    return loc.get('offset')
+
+
+_SKIP_SPACE_RE = re.compile(rb'(?:\s+|//[^\n]*\n|/\*.*?\*/)*', re.S)
+
+
+def skip_space(data, offset):
+    return _SKIP_SPACE_RE.match(data, offset).end()
+
+
+def strip_comments_and_strings(data):
+    """Replaces comments, string and character literals with spaces (same length)."""
+    out = bytearray(data)
+    for match in re.finditer(rb'//[^\n]*|/\*.*?\*/|R"([^(\s]*)\(.*?\)\1"|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'', data, re.S):
+        for index in range(match.start(), match.end()):
+            if out[index] != 10:
+                out[index] = 32
+    return bytes(out)
+
+
+# ---------------------------------------------------------------------------------------------------------
+# Analysis of one TU.
+
+class Edit(object):
+    __slots__ = ('start', 'end', 'expect', 'text', 'dep', 'text_if_dep')
+
+    def __init__(self, start, end, expect, text, dep=None, text_if_dep=None):
+        self.start = start
+        self.end = end
+        self.expect = expect
+        self.text = text
+        self.dep = dep
+        self.text_if_dep = text_if_dep
+
+    def to_json(self):
+        return [self.start, self.end, self.expect.decode('latin-1'), self.text, self.dep, self.text_if_dep]
+
+
+class Skip(Exception):
+    def __init__(self, reason, hazard=None):
+        Exception.__init__(self, reason)
+        self.reason = reason
+
+
+class FunctionInfo(object):
+    def __init__(self, decl, body, analyzer):
+        self.decl = decl
+        self.body = body
+        self.name = decl.get('name', '?')
+        self.hazards = []
+        self.callees = set()
+        self.observes_refcount = False
+        self.this_uses = []
+        self.locals = []
+        self.decl_refs = collections.defaultdict(list)
+        self.protect_calls = []
+        self.dependent = False
+        for node in walk(body):
+            node_kind = node.get('kind')
+            if node_kind in DEPENDENT_KINDS or 'type-parameter-' in written_type_string(node):
+                self.dependent = True
+            if node_kind in COROUTINE_KINDS:
+                self.hazards.append('coroutine')
+            elif node_kind == 'DeclRefExpr':
+                ref = node.get('referencedDecl') or {}
+                self.decl_refs[ref.get('id')].append(node)
+            elif node_kind == 'VarDecl':
+                self.locals.append(node)
+            elif node_kind == 'CXXThisExpr':
+                self.this_uses.append(node)
+            elif node_kind in ('CallExpr', 'CXXMemberCallExpr', 'CXXOperatorCallExpr'):
+                name = callee_name(node)
+                if name:
+                    self.callees.add(name)
+                    if name == 'protect' and node_kind == 'CallExpr':
+                        self.protect_calls.append(node)
+                    if name in THREAD_FUNCTIONS and not analyzer.is_main_thread_assertion(node):
+                        self.hazards.append('thread')
+                    if name in REFCOUNT_OBSERVERS and node_kind == 'CXXMemberCallExpr':
+                        base = children(children(node)[0]) if children(node) else []
+                        base_node = strip_node(base[0], kinds=('ParenExpr',), casts=('NoOp', 'DerivedToBase', 'UncheckedDerivedToBase', 'LValueToRValue')) if base else None
+                        base_type = record_name(type_string(base_node).rstrip('*').strip()) if base_node else ''
+                        if analyzer.is_node_type(base_type):
+                            self.observes_refcount = True
+                            analyzer.observer_sites.append({
+                                'file': analyzer.loc_file(node), 'line': analyzer.loc_line(node),
+                                'function': self.name, 'call': name})
+        if self.observes_refcount:
+            self.hazards.append('refcount-observer')
+        for path in analyzer.thread_paths:
+            if path in (analyzer.loc_file(decl) or ''):
+                self.hazards.append('thread')
+                break
+        self.last_use = {}
+        for decl_id, uses in self.decl_refs.items():
+            offsets = [expansion_offset((use.get('range') or {}).get('begin')) or 0 for use in uses]
+            self.last_use[decl_id] = max(offsets) if offsets else 0
+        self.last_this_use = max([expansion_offset((use.get('range') or {}).get('begin')) or 0 for use in self.this_uses] or [0])
+
+
+class Analyzer(object):
+    def __init__(self, node_types, target_prefixes, excludes, rules, sources, thread_paths):
+        self.node_types = node_types
+        self.target_prefixes = target_prefixes
+        self.excludes = excludes
+        self.rules = rules
+        self.sources = sources
+        self.thread_paths = thread_paths
+        self.results = []
+        self.observer_sites = []
+        self.observer_functions = set()
+        self.skipped_functions = collections.Counter()
+
+    # -- helpers
+
+    def is_target(self, path):
+        if not path:
+            return False
+        path = os.path.realpath(path)
+        if not any(path.startswith(prefix) for prefix in self.target_prefixes):
+            return False
+        return not any(path.startswith(prefix) for prefix in self.excludes)
+
+    def is_node_type(self, name):
+        name = record_name(name)
+        if name.startswith('::'):
+            name = name[2:]
+        # Types under a reference or pointer are printed as written (no desugaredQualType), often without
+        # the WebCore:: qualifier.
+        return name in self.node_types or ('WebCore::' + name) in self.node_types
+
+    def loc_file(self, node):
+        return expansion_file(node.get('loc')) or expansion_file((node.get('range') or {}).get('begin'))
+
+    def loc_line(self, node):
+        loc = node.get('loc') or (node.get('range') or {}).get('begin') or {}
+        if 'expansionLoc' in loc:
+            loc = loc['expansionLoc']
+        return loc.get('line', 0)
+
+    def text(self, path, start, end):
+        data = self.sources.get(path)
+        return data[start:end] if data is not None else b''
+
+    def is_main_thread_assertion(self, call):
+        loc = (call.get('range') or {}).get('begin') or {}
+        if 'expansionLoc' not in loc:
+            return False
+        expansion = loc['expansionLoc']
+        data = self.sources.get(expansion.get('file'))
+        if data is None:
+            return False
+        return data[expansion['offset']:expansion['offset'] + 40].startswith(MAIN_THREAD_ASSERT_MACROS) and callee_name(call) in ('isMainThread', 'isMainRunLoop')
+
+    # -- entry point
+
+    def analyze_chunk(self, chunk):
+        for node in walk(chunk):
+            if node.get('kind') not in FUNCTION_KINDS or node.get('isImplicit'):
+                continue
+            bodies = [child for child in children(node) if child.get('kind') in ('CompoundStmt', 'CoroutineBodyStmt')]
+            if not bodies:
+                continue
+            if not self.is_target(self.loc_file(node)):
+                continue
+            if any(kind(a) in TEMPLATE_KINDS for a in ancestors(node)) or any(kind(a) in CLOSURE_KINDS or kind(a) in FUNCTION_KINDS for a in ancestors(node)):
+                # Templates, and lambda call operators / local class methods (handled as closures).
+                if any(kind(a) in TEMPLATE_KINDS for a in ancestors(node)):
+                    self.skipped_functions['template'] += 1
+                continue
+            self.analyze_function(node, bodies[0])
+
+    def analyze_function(self, decl, body):
+        info = FunctionInfo(decl, body, self)
+        if info.observes_refcount:
+            self.observer_functions.add(info.name)
+        if info.dependent:
+            self.skipped_functions['dependent'] += 1
+            return
+        candidates = {}
+        for var in info.locals:
+            candidate = self.make_candidate(var, info)
+            if candidate:
+                candidates[var.get('id')] = candidate
+        for candidate in candidates.values():
+            self.analyze_candidate(candidate, info, candidates)
+        if 'R5' in self.rules:
+            self.analyze_parameters(decl, body, info, candidates)
+        if 'R2' in self.rules or 'R7' in self.rules:
+            for call in info.protect_calls:
+                self.analyze_protect(call, info, candidates)
+
+    # -- candidates (R1, R3, R4, R6)
+
+    def make_candidate(self, var, info):
+        if var.get('isImplicit') or var.get('storageClass') in ('static', 'extern') or var.get('tls'):
+            return None
+        smart = smart_type(type_string(var))
+        if not smart or smart[0] not in CANDIDATE_SMART:
+            return None
+        if not self.is_node_type(smart[1]):
+            return None
+        name_token = token(var.get('loc'))
+        if not name_token or not self.is_target(name_token[0]):
+            return None
+        parent = var.get('_p')
+        is_loop_variable = kind(parent) == 'CXXForRangeStmt'
+        if not is_loop_variable and kind(parent) == 'DeclStmt':
+            is_loop_variable = kind(parent.get('_p')) == 'CXXForRangeStmt' and children(parent.get('_p')).index(parent) == len(children(parent.get('_p'))) - 2
+        rule = 'R6' if is_loop_variable else ('R4' if smart[0] in ('CheckedRef', 'CheckedPtr') else 'R1')
+        return {
+            'var': var, 'id': var.get('id'), 'name': var.get('name'), 'smart': smart, 'rule': rule,
+            'file': name_token[0], 'offset': name_token[1], 'key': '%s:%d:var' % (name_token[0], name_token[1]),
+            'ref_like': smart[0] in REF_LIKE, 'loop': is_loop_variable,
+        }
+
+    def record(self, rule, key, path, offset, function, what, ok, reasons, edits, extra=None):
+        result = {
+            'rule': rule, 'key': key, 'file': path, 'line': self.sources.line_of(path, offset), 'offset': offset,
+            'function': function.name, 'callees': sorted(function.callees), 'what': what, 'ok': ok,
+            'reasons': sorted(set(reasons)), 'edits': [edit.to_json() for edit in edits],
+        }
+        if extra:
+            result.update(extra)
+        self.results.append(result)
+
+    def analyze_candidate(self, candidate, info, candidates):
+        var = candidate['var']
+        path = candidate['file']
+        what = '%s %s' % (written_type_string(var), candidate['name'])
+        rule = candidate['rule']
+        try:
+            if info.hazards:
+                raise Skip(info.hazards[0])
+            if any(kind(a) in CLOSURE_KINDS for a in ancestors(var)):
+                raise Skip('in-closure')
+            statement = var.get('_p')
+            if kind(statement) == 'DeclStmt' and len([d for d in children(statement) if kind(d) == 'VarDecl']) > 1:
+                # `RefPtr<Node> a = x, b;`: the declarators share the type written once.
+                raise Skip('multiple-declarators')
+            edits = []
+            uses = info.decl_refs.get(candidate['id'], [])
+            self.check_textual_uses(candidate, uses)
+            kept_uses = 0
+            for use in uses:
+                kept_uses += self.classify_use(use, candidate, candidates, edits)
+            if uses and all(self.is_assignment_target(use) for use in uses):
+                # `RefPtr<Element> protector; if (...) protector = e;`: a protector that is never read. As a raw
+                # pointer clang reports -Wunused-but-set-variable.
+                raise Skip('assigned-only')
+            if self.is_condition_only(candidate, uses):
+                # `if (RefPtr x = f())` with no other use of x: as `if (auto* x = f())` clang reports
+                # -Wunused-but-set-variable (the condition's pointer-to-bool read does not count).
+                raise Skip('condition-only')
+            init_edits, init_source = self.rewrite_declaration(candidate, candidates, kept_uses)
+            if init_edits == 'delete':
+                rule = 'R3'
+                edits = self.delete_declaration(candidate)
+            else:
+                edits = init_edits + edits
+            extra = None
+            fresh = 'R8' in self.rules and rule in ('R1', 'R4') and self.is_create_call(init_source)
+            try:
+                self.check_owned_memory(candidate, info, init_source)
+                self.check_live_past_last_use(candidate, info, init_source, uses)
+                if fresh:
+                    rule, edits, extra = 'R8', self.keep_alive_edits(candidate, candidates), {'r8_from': 'create'}
+            except Skip as skip:
+                if skip.reason not in KEEP_ALIVE_REASONS or ('R7' not in self.rules and not fresh):
+                    raise
+                if fresh:
+                    rule, edits, extra = 'R8', self.keep_alive_edits(candidate, candidates), {'r8_from': 'create+' + skip.reason}
+                else:
+                    rule, edits, extra = 'R7', self.keep_alive_edits(candidate, candidates), {'r7_from': skip.reason}
+            if rule not in self.rules:
+                raise Skip('rule-disabled')
+            edits = self.check_edits(path, edits)
+            if extra is not None and candidate.get('copied_to'):
+                extra['needs_converted'] = sorted(set(candidate['copied_to']))
+            self.record(rule, candidate['key'], path, candidate['offset'], info, what, True, [], edits, extra)
+        except Skip as skip:
+            self.record(rule, candidate['key'], path, candidate['offset'], info, what, False, [skip.reason], [])
+
+    def is_create_call(self, source):
+        """R8: `source` (the classified initializer) is a call to a create*() function that returns a node lvalue."""
+        source = strip_node(source, kinds=('ParenExpr',), casts=('NoOp', 'DerivedToBase', 'UncheckedDerivedToBase'))
+        if source is None or kind(source) not in ('CallExpr', 'CXXMemberCallExpr'):
+            return False
+        if source.get('valueCategory') != 'lvalue' or not self.is_node_type(type_string(source)):
+            return False
+        return (callee_name(source) or '').startswith('create')
+
+    def keep_alive_edits(self, candidate, candidates):
+        """R7: the declared smart-pointer class becomes GCKeepAliveRef/GCKeepAlivePtr; the initializer and assigned
+        values get R1's source edits (no protect(), `.get()`/`.ptr()` on smart pointers); other uses are unchanged."""
+        if candidate.get('uses_unsafe_get'):
+            # The keep-alives have no unsafeGet() (it is being removed from WTF's smart pointers).
+            raise Skip('r7:unsafe-get')
+        for key in candidate.get('copied_to', ()):
+            if key is None:
+                # `Ref copy = x;` into a local that is not a candidate: a Ref cannot be copy-initialized from a
+                # keep-alive (two user-defined conversions).
+                raise Skip('r7:copied-to-local')
+        var = candidate['var']
+        path = candidate['file']
+        data = self.sources.get(path)
+        range_begin = token((var.get('range') or {}).get('begin'))
+        if not range_begin or range_begin[0] != path or range_begin[3] is not None:
+            raise Skip('macro')
+        type_text = data[range_begin[1]:candidate['offset']]
+        match = re.match(rb'^(const\s+)?((?:WTF::)?(Ref|RefPtr|CheckedRef|CheckedPtr))\b', type_text)
+        if not match:
+            raise Skip('type-text')
+        start = range_begin[1] + match.start(2)
+        edits = [Edit(start, start + len(match.group(2)), match.group(2), KEEP_ALIVE_TYPES[match.group(3).decode()])]
+        return edits + candidate.get('source_edits', []) + candidate.get('assign_edits', [])
+
+    def check_textual_uses(self, candidate, uses):
+        var = candidate['var']
+        scope = var.get('_p')
+        while scope is not None and kind(scope) not in ('CompoundStmt', 'IfStmt', 'ForStmt', 'WhileStmt', 'CXXForRangeStmt', 'SwitchStmt'):
+            scope = scope.get('_p')
+        if scope is None:
+            raise Skip('no-scope')
+        scope_range = (scope.get('range') or {}).get('end')
+        scope_end = expansion_offset(scope_range)
+        name_end = candidate['offset'] + len(candidate['name'])
+        if scope_end is None or expansion_file(scope_range) != candidate['file']:
+            raise Skip('macro')
+        data = self.sources.get(candidate['file'])
+        if data is None:
+            raise Skip('no-source')
+        region = strip_comments_and_strings(data[name_end:scope_end + 1])
+        known = set()
+        for use in uses:
+            use_token = token((use.get('range') or {}).get('begin'))
+            if use_token is None:
+                raise Skip('macro')
+            known.add(use_token[1])
+        name = candidate['name'].encode()
+        for match in re.finditer(rb'(?<![\w$])' + re.escape(name) + rb'(?![\w$])', region):
+            position = name_end + match.start()
+            before = region[:match.start()].rstrip()
+            if before.endswith((b'.', b'->', b'::')):
+                continue
+            if position not in known:
+                raise Skip('unseen-use')
+
+    def use_token_range(self, node):
+        found = source_range(node)
+        if not found:
+            raise Skip('macro')
+        return found
+
+    def classify_use(self, use, candidate, candidates, edits):
+        """Appends the edits needed for one use. Returns 1 if the use keeps the variable (it is not just a
+        lifetime protector), 0 for uses that disappear with the declaration (none today)."""
+        for ancestor in ancestors(use):
+            if ancestor is candidate['var'].get('_p'):
+                break
+            if kind(ancestor) in CLOSURE_KINDS:
+                raise Skip('captured')
+        ref_like = candidate['ref_like']
+        top, parent, paren = climb(use)
+        parent_kind = kind(parent)
+        path, top_start, top_end = self.use_token_range(top)
+        data = self.sources.get(path)
+        if parent_kind == 'MemberExpr' and not parent.get('isArrow') and children(parent) and children(parent)[0] is top:
+            name = parent.get('name', '')
+            call = parent.get('_p')
+            if name in ('get', 'unsafeGet') and kind(call) == 'CXXMemberCallExpr':
+                if name == 'unsafeGet':
+                    candidate['uses_unsafe_get'] = True
+                call_range = self.use_token_range(call)
+                expect = data[top_end:call_range[2]]
+                if not re.match(rb'^\s*\.\s*(get|unsafeGet)\s*\(\s*\)$', expect):
+                    raise Skip('text-mismatch')
+                edits.append(Edit(top_end, call_range[2], expect, ''))
+                return 1
+            if name == 'ptr' and ref_like and kind(call) == 'CXXMemberCallExpr':
+                call_range = self.use_token_range(call)
+                call_top, call_parent, _ = climb(call, casts=('NoOp', 'DerivedToBase', 'UncheckedDerivedToBase'))
+                if kind(call_parent) == 'MemberExpr' and call_parent.get('isArrow') and children(call_parent)[0] is call_top:
+                    arrow = skip_space(data, call_range[2])
+                    expect = data[top_end:arrow + 2]
+                    if not re.match(rb'^\s*\.\s*ptr\s*\(\s*\)\s*->$', expect):
+                        raise Skip('text-mismatch')
+                    edits.append(Edit(top_end, arrow + 2, expect, '.'))
+                    return 1
+                expect = data[top_end:call_range[2]]
+                if not re.match(rb'^\s*\.\s*ptr\s*\(\s*\)$', expect):
+                    raise Skip('text-mismatch')
+                edits.append(Edit(top_start, top_start, b'', '&'))
+                edits.append(Edit(top_end, call_range[2], expect, ''))
+                return 1
+            if name.startswith('operator '):
+                target = name[len('operator '):]
+                if target == 'bool':
+                    if ref_like:
+                        raise Skip('unsupported-use:bool')
+                    return 1
+                if target.endswith('&') or target.endswith('*'):
+                    return 1
+                raise Skip('unsupported-use:' + name)
+            if name in OWNERSHIP_TRANSFER_MEMBERS:
+                raise Skip('move')
+            if name == 'copyRef':
+                raise Skip('unsupported-use:copyRef')
+            raise Skip('unsupported-use:.' + name)
+        if parent_kind == 'CXXOperatorCallExpr':
+            operator = operator_name(parent)
+            args = call_arguments(parent)
+            if operator == 'operator->' and args and args[0] is top:
+                if ref_like:
+                    arrow = skip_space(data, top_end)
+                    if data[arrow:arrow + 2] != b'->':
+                        raise Skip('text-mismatch')
+                    edits.append(Edit(arrow, arrow + 2, b'->', '.'))
+                return 1
+            if operator in ('operator*', 'operator!') and len(args) == 1:
+                if ref_like:
+                    raise Skip('unsupported-use:' + operator)
+                return 1
+            if operator in ('operator==', 'operator!=') and len(args) == 2:
+                if ref_like:
+                    raise Skip('unsupported-use:compare-ref')
+                other = strip_node(args[1] if args[0] is top else args[0], casts=('NoOp', 'LValueToRValue', 'NullToPointer', 'DerivedToBase', 'UncheckedDerivedToBase', 'BitCast'))
+                other_type = type_string(other)
+                other_smart = smart_type(other_type)
+                if is_pointer_type(other_type) or kind(other) == 'CXXNullPtrLiteralExpr' or (other_smart and other_smart[0] in ('RefPtr', 'CheckedPtr')):
+                    return 1
+                raise Skip('unsupported-use:compare')
+            if operator == 'operator=' and len(args) == 2:
+                if args[0] is top:
+                    if ref_like:
+                        raise Skip('unsupported-use:rebind')
+                    assigned = self.rewrite_source(args[1], candidate, candidates, assignment=True)
+                    candidate.setdefault('assign_edits', []).extend(assigned)
+                    edits.extend(assigned)
+                    return 1
+                lhs = strip_node(args[0])
+                if kind(lhs) == 'DeclRefExpr' and self.is_local_variable(lhs):
+                    return 1
+                raise Skip('stored')
+            raise Skip('unsupported-use:' + str(operator))
+        if parent_kind in ('CallExpr', 'CXXMemberCallExpr') and top is not children(parent)[0]:
+            name = callee_name(parent)
+            if name in MOVE_FUNCTIONS:
+                raise Skip('move')
+            if name == 'protect':
+                if candidate['smart'][0] not in ('Ref', 'RefPtr'):
+                    raise Skip('unsupported-use:protect-of-checked')
+                return 1
+            if name == 'is':
+                return 1
+            raise Skip('passed-as-smart-pointer')
+        if parent_kind == 'CXXConstructExpr':
+            context = parent
+            while True:
+                up = context.get('_p')
+                if up is not None and (kind(up) in ('ExprWithCleanups', 'MaterializeTemporaryExpr', 'CXXBindTemporaryExpr', 'ParenExpr') or (kind(up) == 'ImplicitCastExpr' and up.get('castKind') in ('NoOp', 'ConstructorConversion'))):
+                    context = up
+                    continue
+                break
+            up = context.get('_p')
+            if kind(up) == 'VarDecl' and self.is_local_variable_decl(up) and not smart_type(type_string(up)) is None:
+                if self.declared_with_auto(up):
+                    # `auto copy = x;` would deduce T& / T* once x is rewritten.
+                    raise Skip('unsupported-use:auto-copy')
+                copy = candidates.get(up.get('id'))
+                candidate.setdefault('copied_to', []).append(copy['key'] if copy else None)
+                return 1
+            if kind(up) == 'ReturnStmt':
+                raise Skip('returned')
+            if kind(up) in ('CallExpr', 'CXXMemberCallExpr', 'CXXOperatorCallExpr', 'CXXConstructExpr', 'CXXTemporaryObjectExpr'):
+                raise Skip('copied-into-param')
+            if kind(up) in CLOSURE_KINDS:
+                raise Skip('captured')
+            raise Skip('stored')
+        if parent_kind == 'ReturnStmt':
+            raise Skip('returned')
+        if parent_kind == 'UnaryOperator':
+            if parent.get('opcode') == '&':
+                raise Skip('address-taken')
+            raise Skip('unsupported-use:unary')
+        if parent_kind == 'ConditionalOperator':
+            raise Skip('unsupported-use:ternary')
+        if parent_kind == 'CStyleCastExpr' and type_string(parent) == 'void':
+            return 1
+        if parent_kind == 'VarDecl':
+            raise Skip('alias')
+        if parent_kind in CLOSURE_KINDS:
+            raise Skip('captured')
+        raise Skip('unsupported-use:' + str(parent_kind))
+
+    def is_assignment_target(self, use):
+        top, parent, _ = climb(use)
+        if kind(parent) != 'CXXOperatorCallExpr' or operator_name(parent) != 'operator=':
+            return False
+        args = call_arguments(parent)
+        return bool(args) and args[0] is top
+
+    def is_condition_variable(self, var):
+        statement = var.get('_p')
+        if kind(statement) != 'DeclStmt':
+            return False
+        owner = statement.get('_p')
+        if kind(owner) not in ('IfStmt', 'WhileStmt', 'SwitchStmt', 'ForStmt'):
+            return False
+        inner = children(owner)
+        if kind(owner) == 'ForStmt':
+            return len(inner) > 1 and inner[1] is statement
+        if not owner.get('hasVar'):
+            return False
+        index = 1 if owner.get('hasInit') else 0
+        return len(inner) > index and inner[index] is statement
+
+    def is_condition_only(self, candidate, uses):
+        if candidate['ref_like'] or candidate['loop'] or len(uses) != 1 or not self.is_condition_variable(candidate['var']):
+            return False
+        top, parent, _ = climb(uses[0])
+        return kind(parent) == 'MemberExpr' and parent.get('name') == 'operator bool'
+
+    def declared_with_auto(self, var):
+        begin = token((var.get('range') or {}).get('begin'))
+        name = token(var.get('loc'))
+        if not begin or not name or begin[0] != name[0]:
+            return True
+        return bool(re.search(rb'\b(auto|decltype)\b', self.text(begin[0], begin[1], name[1])))
+
+    def is_local_variable(self, decl_ref):
+        ref = decl_ref.get('referencedDecl') or {}
+        return ref.get('kind') == 'VarDecl' and ref.get('id') in self.local_ids
+
+    def is_local_variable_decl(self, var):
+        return var.get('storageClass') not in ('static', 'extern') and not var.get('tls') and any(kind(a) == 'CompoundStmt' for a in ancestors(var))
+
+    # -- initializers
+
+    def classify_source(self, expression):
+        """Classifies the expression a smart pointer is built from. Returns (category, node, smart_kind)."""
+        node = expression
+        while node:
+            node_kind = node.get('kind')
+            if node_kind in ('ExprWithCleanups', 'MaterializeTemporaryExpr', 'CXXBindTemporaryExpr', 'ParenExpr', 'CXXFunctionalCastExpr') and children(node):
+                if node_kind == 'CXXFunctionalCastExpr' and node.get('castKind') != 'NoOp':
+                    break
+                node = children(node)[0]
+                continue
+            if node_kind == 'ImplicitCastExpr':
+                cast = node.get('castKind')
+                if cast == 'UserDefinedConversion':
+                    call = children(node)[0]
+                    member = children(call)[0] if children(call) else None
+                    if kind(member) == 'MemberExpr' and children(member):
+                        node = children(member)[0]
+                        while kind(node) == 'ImplicitCastExpr' and node.get('castKind') == 'NoOp':
+                            node = children(node)[0]
+                        break
+                if cast in ('NoOp', 'DerivedToBase', 'UncheckedDerivedToBase', 'LValueToRValue', 'NullToPointer', 'BitCast', 'ConstructorConversion') and children(node):
+                    node = children(node)[0]
+                    continue
+            break
+        if node is None:
+            return ('other', None, None)
+        node_kind = node.get('kind')
+        if node_kind in ('CXXNullPtrLiteralExpr', 'GNUNullExpr'):
+            return ('null', node, None)
+        type_text = type_string(node)
+        smart = smart_type(type_text)
+        if smart:
+            category = node.get('valueCategory')
+            if node_kind == 'CallExpr' and callee_name(node) == 'protect':
+                return ('protect', node, smart[0])
+            if category == 'lvalue':
+                return ('smart-lvalue', node, smart[0])
+            if category == 'xvalue':
+                return ('smart-xvalue', node, smart[0])
+            return ('smart-prvalue', node, smart[0])
+        if self.is_lifetimebound_on_temporary(node):
+            return ('dangling', node, None)
+        if is_pointer_type(type_text):
+            return ('pointer', node, None)
+        if node.get('valueCategory') == 'lvalue' and self.is_node_type(type_text):
+            return ('record', node, None)
+        return ('other', node, None)
+
+    def is_lifetimebound_on_temporary(self, node):
+        node_kind = node.get('kind')
+        if node_kind == 'CallExpr' and callee_name(node) in LIFETIMEBOUND_CASTS and len(call_arguments(node)) == 1:
+            # downcast<T>(e) / dynamicDowncast<T>(e) take e LIFETIME_BOUND: dangling if e is.
+            argument = strip_node(call_arguments(node)[0], kinds=('ParenExpr',), casts=('NoOp', 'DerivedToBase', 'UncheckedDerivedToBase', 'LValueToRValue', 'BitCast'))
+            return argument is not None and self.is_lifetimebound_on_temporary(argument)
+        if node_kind == 'CXXMemberCallExpr':
+            name = callee_name(node)
+            member = children(node)[0] if children(node) else None
+            target = children(member)[0] if member and children(member) else None
+        elif node_kind == 'CXXOperatorCallExpr':
+            name = operator_name(node)
+            args = call_arguments(node)
+            target = args[0] if args else None
+        elif node_kind == 'UnaryOperator' and node.get('opcode') == '*':
+            name = 'operator*'
+            target = children(node)[0] if children(node) else None
+        else:
+            return False
+        if name not in LIFETIMEBOUND_ACCESSORS and not (name or '').startswith('operator '):
+            return False
+        target = strip_node(target, kinds=('ParenExpr',), casts=('NoOp',))
+        # A smart pointer that is a member of a temporary (`it.range().start.container.ptr()`) dies with it.
+        while kind(target) == 'MemberExpr' and not target.get('isArrow') and children(target):
+            target = strip_node(children(target)[0], kinds=('ParenExpr',), casts=('NoOp',))
+        if target is None:
+            return False
+        if kind(target) in ('MaterializeTemporaryExpr', 'CXXBindTemporaryExpr'):
+            return True
+        return target.get('valueCategory') == 'prvalue' and bool(smart_type(type_string(target)))
+
+    def smart_source_suffix(self, source, source_kind, target_ref_like, candidates):
+        """Edits that turn a smart-pointer lvalue `source` into a T& (target_ref_like) or a T*."""
+        path, start, end = self.use_token_range(source)
+        if source_kind in SOURCE_REF_LIKE:
+            suffix = '.get()' if target_ref_like else '.ptr()'
+        elif source_kind in SOURCE_PTR_LIKE:
+            if target_ref_like:
+                raise Skip('init:pointer-to-reference')
+            suffix = '.get()'
+        else:
+            raise Skip('init:other-class')
+        if kind(source) == 'DeclRefExpr':
+            ref = source.get('referencedDecl') or {}
+            dependency = candidates.get(ref.get('id'))
+            if dependency:
+                dependency_ref_like = dependency['ref_like']
+                if dependency_ref_like == target_ref_like:
+                    return [Edit(end, end, b'', suffix, dependency['key'], '')]
+                if dependency_ref_like and not target_ref_like:
+                    return [Edit(start, start, b'', '', dependency['key'], '&'), Edit(end, end, b'', suffix, dependency['key'], '')]
+                raise Skip('init:pointer-to-reference')
+        if kind(source) in POSTFIX_KINDS or (kind(source) == 'CXXOperatorCallExpr' and operator_name(source) in ('operator()', 'operator[]')):
+            return [Edit(end, end, b'', suffix)]
+        return [Edit(start, start, b'', '('), Edit(end, end, b'', ')' + suffix)]
+
+    def rewrite_source(self, expression, candidate, candidates, assignment=False):
+        category, node, source_kind = self.classify_source(expression)
+        ref_like = candidate['ref_like']
+        edits = []
+        if category == 'protect':
+            args = call_arguments(node)
+            if len(args) != 1:
+                raise Skip('init:protect')
+            path, call_start, call_end = self.use_token_range(node)
+            argument = args[0]
+            path, arg_start, arg_end = self.use_token_range(argument)
+            data = self.sources.get(path)
+            prefix = data[call_start:arg_start]
+            suffix = data[arg_end:call_end]
+            if not re.match(rb'^protect\s*\(\s*$', prefix) or not re.match(rb'^\s*\)$', suffix):
+                raise Skip('text-mismatch')
+            edits += [Edit(call_start, arg_start, prefix, ''), Edit(arg_end, call_end, suffix, '')]
+            inner_category, inner_node, inner_kind = self.classify_source(argument)
+            if inner_category == 'smart-lvalue':
+                edits += self.smart_source_suffix(inner_node, inner_kind, ref_like, candidates)
+            elif inner_category == 'record' and ref_like:
+                pass
+            elif inner_category == 'pointer' and not ref_like:
+                pass
+            else:
+                raise Skip('init:protect-' + inner_category)
+            return edits
+        if category == 'record':
+            if not ref_like:
+                raise Skip('init:reference-to-pointer')
+            return edits
+        if category in ('pointer', 'null'):
+            if ref_like:
+                raise Skip('init:pointer-to-reference')
+            return edits
+        if category == 'smart-lvalue':
+            return self.smart_source_suffix(node, source_kind, ref_like, candidates)
+        if category == 'smart-xvalue':
+            raise Skip('move')
+        if category == 'smart-prvalue':
+            raise Skip('init:owning-temporary')
+        if category == 'dangling':
+            raise Skip('init:dangling-temporary')
+        raise Skip('init:' + category)
+
+    def initializer(self, var):
+        if 'init' not in var:
+            return None
+        inner = children(var)
+        return inner[-1] if inner else None
+
+    def rewrite_declaration(self, candidate, candidates, kept_uses):
+        """Returns (edits, source_node) for the declaration, or ('delete', source) for a lifetime-only protector."""
+        var = candidate['var']
+        smart_kind, pointee, pointee_const, smart_const = candidate['smart']
+        ref_like = candidate['ref_like']
+        path = candidate['file']
+        data = self.sources.get(path)
+        init = self.initializer(var)
+        construct = strip_node(init, casts=('NoOp', 'ConstructorConversion')) if init else None
+        source = None
+        source_edits = []
+        default_init = False
+        if candidate['loop']:
+            if construct is not None and kind(construct) == 'CXXConstructExpr' and len(call_arguments(construct)) == 1:
+                category, source, source_kind = self.classify_source(call_arguments(construct)[0])
+            else:
+                category, source, source_kind = self.classify_source(init) if init else ('other', None, None)
+            if category == 'record' and ref_like:
+                pass
+            elif category == 'pointer' and not ref_like:
+                pass
+            elif category == 'smart-lvalue' and ref_like and source_kind in SOURCE_REF_LIKE:
+                pass
+            else:
+                raise Skip('init:loop-' + category)
+        elif init is None:
+            if ref_like:
+                raise Skip('init:none')
+            default_init = True
+        else:
+            if kind(construct) == 'CXXConstructExpr' and type_string(construct) and smart_type(type_string(construct)):
+                args = [a for a in call_arguments(construct) if kind(a) != 'CXXDefaultArgExpr']
+                if not args:
+                    if ref_like:
+                        raise Skip('init:none')
+                    default_init = True
+                elif len(args) == 1:
+                    source = args[0]
+                else:
+                    raise Skip('init:multiple-arguments')
+            else:
+                source = init
+            if source is not None:
+                source_edits = self.rewrite_source(source, candidate, candidates)
+        candidate['source_edits'] = source_edits
+
+        if not kept_uses and not candidate['loop']:
+            if source is not None and self.is_side_effect_free(source):
+                return 'delete', source
+            raise Skip('unused-with-side-effects')
+
+        # The type.
+        range_begin = token((var.get('range') or {}).get('begin'))
+        if not range_begin or range_begin[0] != path or range_begin[3] is not None:
+            raise Skip('macro')
+        type_text = data[range_begin[1]:candidate['offset']]
+        match = re.match(rb'^(const\s+)?((?:WTF::)?(Ref|RefPtr|CheckedRef|CheckedPtr))\s*(?:<(.*)>)?(\s*const)?\s*$', type_text, re.S)
+        if not match:
+            raise Skip('type-text')
+        explicit = match.group(4)
+        if explicit is not None:
+            explicit_text = explicit.decode().strip()
+            if len(split_template_arguments(explicit_text)) != 1:
+                raise Skip('type-text')
+            base = explicit_text
+        elif candidate['loop'] and category == 'smart-lvalue':
+            base = self.spell_type(pointee, pointee_const, var)
+        else:
+            base = 'auto'
+        if ref_like:
+            new_type = base + '& '
+        else:
+            new_type = base + ('* const ' if (match.group(1) or match.group(5)) else '* ')
+        edits = [Edit(range_begin[1], candidate['offset'], type_text, new_type)]
+        if var.get('init') in ('list', 'call') and source is not None and not candidate['loop']:
+            edits += self.copy_initialization(candidate, source)
+        if default_init:
+            name_end = candidate['offset'] + len(candidate['name'])
+            if data[name_end:name_end + 1] not in (b';', b' ', b')'):
+                raise Skip('type-text')
+            edits.append(Edit(name_end, name_end, b'', ' = nullptr'))
+        return edits + source_edits, source
+
+    def copy_initialization(self, candidate, source):
+        """`T& x { e };` / `T& x(e);` → `T& x = e;`."""
+        var = candidate['var']
+        data = self.sources.get(candidate['file'])
+        name_end = candidate['offset'] + len(candidate['name'])
+        end = token((var.get('range') or {}).get('end'))
+        found = source_range(source)
+        if not end or not found or end[0] != candidate['file'] or found[0] != candidate['file']:
+            return []
+        source_start, source_end = found[1], found[2]
+        close = end[1] + end[2]
+        opening = data[name_end:source_start]
+        closing = data[source_end:close]
+        if re.match(rb'^\s*\{\s*$', opening) and re.match(rb'^\s*\}$', closing) or re.match(rb'^\s*\(\s*$', opening) and re.match(rb'^\s*\)$', closing):
+            return [Edit(name_end, source_start, opening, ' = '), Edit(source_end, close, closing, '')]
+        return []
+
+    def spell_type(self, pointee, pointee_const, var):
+        name = pointee
+        if name.startswith('WebCore::') and '::' not in name[len('WebCore::'):] and self.in_webcore_namespace(var):
+            name = name[len('WebCore::'):]
+        return ('const ' if pointee_const else '') + name
+
+    def in_webcore_namespace(self, var):
+        namespaces = [a.get('name') for a in ancestors(var) if kind(a) == 'NamespaceDecl']
+        # The chunk's root is a direct child of namespace WebCore (ast-dump-filter=WebCore::).
+        return all(not name for name in namespaces)
+
+    def is_side_effect_free(self, node):
+        for sub in walk(node):
+            sub_kind = sub.get('kind')
+            if sub_kind in ('CallExpr', 'CXXMemberCallExpr') and callee_name(sub) != 'protect':
+                return False
+            if sub_kind == 'CXXOperatorCallExpr' and operator_name(sub) not in ('operator*', 'operator->'):
+                return False
+            if sub_kind in ('UnaryOperator',) and sub.get('opcode') not in ('*', '&'):
+                return False
+            if sub_kind in ('BinaryOperator', 'CompoundAssignOperator', 'CXXNewExpr', 'ConditionalOperator'):
+                return False
+        return True
+
+    def delete_declaration(self, candidate):
+        statement = candidate['var'].get('_p')
+        if kind(statement) != 'DeclStmt' or len(children(statement)) != 1 or kind(statement.get('_p')) != 'CompoundStmt':
+            raise Skip('delete:not-a-statement')
+        path, start, end = self.use_token_range(statement)
+        data = self.sources.get(path)
+        if data[end - 1:end] != b';':
+            raise Skip('text-mismatch')
+        line_start = data.rfind(b'\n', 0, start) + 1
+        line_end = data.find(b'\n', end)
+        if line_end < 0:
+            line_end = len(data)
+        trailing = data[end:line_end].strip()
+        if data[line_start:start].strip() or (trailing and not trailing.startswith(b'//')):
+            return [Edit(start, end, data[start:end], '')]
+        delete_start = line_start
+        # Drop a comment that only explains the protector (directly above, no blank line).
+        cursor = line_start
+        while cursor > 0:
+            previous_start = data.rfind(b'\n', 0, cursor - 1) + 1
+            previous = data[previous_start:cursor].strip()
+            if previous.startswith(b'//') and re.search(rb'(?i)protect|alive|destroy|delet|deref|lifetime|\bref\b|keep', previous):
+                delete_start = previous_start
+                cursor = previous_start
+                continue
+            break
+        return [Edit(delete_start, line_end + 1, data[delete_start:line_end + 1], '')]
+
+    # -- hazards
+
+    # -- liveness
+
+    def variable_scope(self, var):
+        scope = var.get('_p')
+        while scope is not None and kind(scope) not in ('CompoundStmt', 'IfStmt', 'ForStmt', 'WhileStmt', 'CXXForRangeStmt', 'SwitchStmt'):
+            scope = scope.get('_p')
+        return scope
+
+    def end_offset(self, node):
+        return expansion_offset((node.get('range') or {}).get('end')) or 0
+
+    def begin_offset(self, node):
+        return expansion_offset((node.get('range') or {}).get('begin')) or 0
+
+    def effective_last_use(self, uses, scope, var=None):
+        """The last point at which the protected object is still used: the last use, or the end of a loop that
+        contains a use (the next iteration uses it again)."""
+        last = 0
+        for use in uses:
+            point = self.begin_offset(use)
+            for ancestor in ancestors(use):
+                if ancestor is scope:
+                    if kind(scope) in ('ForStmt', 'WhileStmt') and var is not None:
+                        # Declared in the loop's init or condition: alive across iterations.
+                        point = max(point, self.end_offset(scope))
+                    break
+                if kind(ancestor) in LOOP_KINDS:
+                    point = max(point, self.end_offset(ancestor))
+            last = max(last, point)
+        return last
+
+    def is_trivial_call(self, node):
+        name = operator_name(node) if kind(node) == 'CXXOperatorCallExpr' else callee_name(node)
+        return name in TRIVIAL_CALLS or (name or '').startswith('operator ')
+
+    def nontrivial_destructor(self, var):
+        type_text = type_string(var).strip()
+        if not type_text or type_text.endswith(('&', '*')) or is_pointer_type(type_text):
+            return False
+        if re.match(r'^(const\s+)?(bool|char|int|unsigned|float|double|long|short|size_t|uint\w*|int\w*|auto)\b', type_text):
+            return False
+        smart = smart_type(type_text)
+        if smart and self.is_node_type(smart[1]):
+            return False
+        return var.get('kind') == 'VarDecl' and bool(re.search(r'[A-Za-z_]\w*(<|::|$)', type_text)) and not re.match(r'^(const\s+)?(enum\s+)?WebCore::\w+(Type|Kind|State|Mode|Options?|Flags?)$', type_text)
+
+    def code_runs_after(self, scope, last, start, last_node=None):
+        """True if, in scope, a call that can run other code is made after offset `last`, or a local declared after
+        offset `start` has a destructor that runs at the end of the scope."""
+        consumer = None
+        if last_node is not None:
+            for ancestor in ancestors(last_node):
+                if ancestor is scope:
+                    break
+                if kind(ancestor) in CALL_KINDS and not self.is_trivial_call(ancestor):
+                    consumer = ancestor
+                    break
+        last_ancestors = set(id(a) for a in ancestors(last_node)) if last_node is not None else set()
+        for node in walk(scope):
+            node_kind = kind(node)
+            if node_kind in CALL_KINDS:
+                if node is consumer or self.is_trivial_call(node):
+                    continue
+                if id(node) in last_ancestors:
+                    # An enclosing call made after the consumer returns: `g(x->f())`.
+                    if consumer is not None and id(node) in set(id(a) for a in ancestors(consumer)):
+                        return True
+                    continue
+                if self.begin_offset(node) > last:
+                    return True
+            elif node_kind == 'VarDecl' and not node.get('isImplicit') and self.begin_offset(node) > start:
+                inner_scope = self.variable_scope(node)
+                if inner_scope is not None and self.end_offset(inner_scope) > last and self.nontrivial_destructor(node):
+                    return True
+        return False
+
+    def check_live_past_last_use(self, candidate, info, init_source, uses):
+        """A Ref keeps its object alive until the end of its scope; a raw pointer keeps it alive for the conservative
+        scan only until its last use. Between the two, a GC can collect the object and clear weak pointers to it
+        (DocumentWriter::begin's existingDocument kept the old document alive for FrameLoader::didBeginDocument()).
+        Rewrite only if no other code runs in between."""
+        var = candidate['var']
+        scope = self.variable_scope(var)
+        if scope is None:
+            raise Skip('no-scope')
+        all_uses = self.alias_uses(candidate, info, init_source)
+        last = self.effective_last_use(all_uses, scope, var)
+        last_node = max(all_uses, key=self.begin_offset) if all_uses else None
+        if last_node is not None and self.begin_offset(last_node) != last:
+            last_node = None
+        if self.source_of(init_source) == 'this' and info.last_this_use > last:
+            last, last_node = info.last_this_use, None
+        if last_node is None and last == 0:
+            last = candidate['offset']
+        if self.code_runs_after(scope, last, candidate['offset'], last_node):
+            raise Skip('live-past-last-use')
+
+    def source_of(self, expression):
+        """'this', the id of the variable an initializer reads (`x`, `*x`, `x.get()`, `&x`, `protect(x)`), or None."""
+        node = expression
+        for _ in range(8):
+            node = strip_node(node, kinds=('ParenExpr', 'ExprWithCleanups', 'MaterializeTemporaryExpr', 'CXXBindTemporaryExpr', 'CXXFunctionalCastExpr'),
+                              casts=('NoOp', 'LValueToRValue', 'DerivedToBase', 'UncheckedDerivedToBase', 'ConstructorConversion', 'UserDefinedConversion'))
+            if node is None:
+                return None
+            node_kind = kind(node)
+            if node_kind == 'CXXThisExpr':
+                return 'this'
+            if node_kind == 'DeclRefExpr':
+                return (node.get('referencedDecl') or {}).get('id')
+            if node_kind == 'UnaryOperator' and node.get('opcode') in ('*', '&'):
+                node = children(node)[0]
+            elif node_kind in ('CXXMemberCallExpr', 'CXXOperatorCallExpr') and (callee_name(node) in ('get', 'ptr') or operator_name(node) in ('operator*', 'operator->')):
+                inner = children(node)
+                node = children(inner[0])[0] if node_kind == 'CXXMemberCallExpr' and inner and children(inner[0]) else (inner[1] if len(inner) > 1 else None)
+            elif node_kind == 'CallExpr' and callee_name(node) in ('protect',) + tuple(LIFETIMEBOUND_CASTS) and len(call_arguments(node)) == 1:
+                node = call_arguments(node)[0]
+            elif node_kind == 'CXXConstructExpr' and len(call_arguments(node)) == 1:
+                node = call_arguments(node)[0]
+            else:
+                return None
+        return None
+
+    def alias_uses(self, candidate, info, init_source):
+        """Uses, after the declaration, of the candidate and of the variables known to hold the same object: the
+        variable it is initialized from and locals initialized from either."""
+        ids = {candidate['id']}
+        source = self.source_of(init_source)
+        if source is not None and source != 'this':
+            ids.add(source)
+        changed = True
+        while changed:
+            changed = False
+            for local in info.locals:
+                if local.get('id') in ids:
+                    continue
+                init = self.initializer(local)
+                if init is not None and self.source_of(init) in ids:
+                    ids.add(local.get('id'))
+                    changed = True
+        uses = []
+        for decl_id in ids:
+            uses += [use for use in info.decl_refs.get(decl_id, []) if self.begin_offset(use) > candidate['offset']]
+        return uses
+
+    def check_protect_full_expression(self, call):
+        """protect(e) keeps e alive until the end of the full-expression; e itself only while it is used."""
+        full = call
+        while True:
+            parent = full.get('_p')
+            if parent is None or kind(parent) == 'VarDecl' or not (kind(parent).endswith(('Expr', 'Operator', 'Cast')) or kind(parent) == 'ExprWithCleanups'):
+                break
+            full = parent
+        consumer = None
+        for ancestor in ancestors(call):
+            if kind(ancestor) in CALL_KINDS and not self.is_trivial_call(ancestor):
+                consumer = ancestor
+                break
+            if ancestor is full:
+                break
+        if consumer is None:
+            return
+        consumer_end = self.end_offset(consumer)
+        consumer_ancestors = set(id(a) for a in ancestors(consumer))
+        for node in walk(full):
+            if kind(node) in CALL_KINDS and node is not consumer and not self.is_trivial_call(node):
+                if id(node) in consumer_ancestors or self.begin_offset(node) > consumer_end:
+                    raise Skip('live-past-last-use')
+
+    def check_owned_memory(self, candidate, info, init_source):
+        """A local pointer/reference/view derived from the node (or from `this` for a deleted protectedThis)
+        and used after the node's last use: the GC may free memory the node owns."""
+        var = candidate['var']
+        derived_from_this = False
+        if init_source is not None:
+            stripped = strip_node(init_source, kinds=('ParenExpr',), casts=('NoOp',))
+            if kind(stripped) == 'UnaryOperator' and stripped.get('opcode') == '*':
+                stripped = strip_node(children(stripped)[0], kinds=('ParenExpr',), casts=('NoOp',))
+            derived_from_this = kind(stripped) == 'CXXThisExpr'
+        sources = {candidate['id']}
+        last_use = info.last_use.get(candidate['id'], candidate['offset'])
+        if derived_from_this:
+            last_use = max(last_use, info.last_this_use)
+        hazards = []
+        changed = True
+        derived_ids = set()
+        while changed:
+            changed = False
+            for local in info.locals:
+                if local.get('id') in sources or local is var:
+                    continue
+                init = self.initializer(local)
+                if init is None:
+                    continue
+                uses_source = False
+                for sub in walk(init):
+                    if kind(sub) == 'DeclRefExpr' and (sub.get('referencedDecl') or {}).get('id') in sources:
+                        uses_source = True
+                        break
+                    if derived_from_this and kind(sub) == 'CXXThisExpr':
+                        uses_source = True
+                        break
+                if not uses_source:
+                    continue
+                local_type = type_string(local)
+                if not self.is_view_type(local_type):
+                    continue
+                sources.add(local.get('id'))
+                derived_ids.add(local.get('id'))
+                changed = True
+                local_last = info.last_use.get(local.get('id'), 0)
+                if local.get('isImplicit'):
+                    # Range-for __range: used for the whole loop.
+                    loop = local.get('_p')
+                    while loop is not None and kind(loop) != 'CXXForRangeStmt':
+                        loop = loop.get('_p')
+                    if loop is not None:
+                        local_last = expansion_offset((loop.get('range') or {}).get('end')) or local_last
+                if local_last > last_use:
+                    hazards.append(local.get('name') or '?')
+        if hazards:
+            raise Skip('owned-memory')
+
+    def is_view_type(self, type_text):
+        text = type_text.strip()
+        if text.endswith('&') or is_pointer_type(text):
+            pointee = record_name(re.sub(r'(\s*[&*]\s*(const)?\s*)+$', '', text))
+            if self.is_node_type(pointee):
+                return False
+            if re.match(r'^(bool|char|int|unsigned|float|double|long|short|size_t|uint\w*|int\w*)\b', pointee):
+                return False
+            return True
+        return bool(VIEW_TYPE_RE.search(text))
+
+    def check_edits(self, path, edits):
+        """Checks the edits against the source and returns them without duplicates. A macro that expands an
+        argument twice (`WTFEmitSignpost(x.get(), ...)`) gives two uses with the same spelling and identical edits;
+        edits of one site that overlap otherwise cannot be applied together."""
+        data = self.sources.get(path)
+        unique = []
+        seen = set()
+        for edit in edits:
+            if data[edit.start:edit.end] != edit.expect:
+                raise Skip('text-mismatch')
+            identity = (edit.start, edit.end, edit.expect, edit.text, edit.dep, edit.text_if_dep)
+            if identity in seen:
+                continue
+            seen.add(identity)
+            unique.append(edit)
+        spans = sorted((edit.start, edit.end) for edit in unique)
+        for previous, current in zip(spans, spans[1:]):
+            if current[0] < previous[1] or current == previous:
+                raise Skip('overlapping-edits')
+        return unique
+
+    # -- R2
+
+    def analyze_protect(self, call, info, candidates):
+        result_smart = smart_type(type_string(call))
+        if not result_smart or result_smart[0] not in ('Ref', 'RefPtr') or not self.is_node_type(result_smart[1]):
+            return
+        call_token = token((call.get('range') or {}).get('begin'))
+        if not call_token or not self.is_target(call_token[0]):
+            return
+        path = call_token[0]
+        key = '%s:%d:protect' % (path, call_token[1])
+        what = 'protect(%s)' % result_smart[1].replace('WebCore::', '')
+        top, parent, _ = climb(call, casts=('NoOp',))
+        while kind(parent) in ('CXXBindTemporaryExpr', 'MaterializeTemporaryExpr', 'ParenExpr') or (kind(parent) == 'ImplicitCastExpr' and parent.get('castKind') == 'NoOp'):
+            top = parent
+            parent = parent.get('_p')
+        # Initializers of candidates are handled with the candidate.
+        context = parent
+        while kind(context) in ('ImplicitCastExpr', 'CXXConstructExpr', 'ExprWithCleanups'):
+            context = context.get('_p')
+        if kind(context) == 'VarDecl' and context.get('id') in candidates:
+            return
+        try:
+            if info.hazards:
+                raise Skip(info.hazards[0])
+            if any(kind(a) in CLOSURE_KINDS for a in ancestors(call)):
+                raise Skip('in-closure')
+            args = call_arguments(call)
+            if len(args) != 1:
+                raise Skip('unsupported-protect')
+            argument = args[0]
+            path, call_start, call_end = self.use_token_range(call)
+            data = self.sources.get(path)
+            path_a, arg_start, arg_end = self.use_token_range(argument)
+            prefix = data[call_start:arg_start]
+            suffix = data[arg_end:call_end]
+            if not re.match(rb'^protect\s*\(\s*$', prefix) or not re.match(rb'^\s*\)$', suffix):
+                raise Skip('text-mismatch')
+            category, source, source_kind = self.classify_source(argument)
+            edits = []
+            if kind(parent) == 'CXXOperatorCallExpr' and operator_name(parent) == 'operator->' and call_arguments(parent)[0] is top:
+                arrow = skip_space(data, self.use_token_range(top)[2])
+                if data[arrow:arrow + 2] != b'->':
+                    raise Skip('text-mismatch')
+                if category == 'record':
+                    deref = strip_node(source, kinds=('ParenExpr',), casts=('NoOp',))
+                    pointer = None
+                    if kind(deref) == 'UnaryOperator' and deref.get('opcode') == '*':
+                        pointer = children(deref)[0]
+                    elif kind(deref) == 'CXXOperatorCallExpr' and operator_name(deref) == 'operator*' and len(call_arguments(deref)) == 1:
+                        pointer = call_arguments(deref)[0]
+                    if pointer is not None:
+                        pointer_path, pointer_start, pointer_end = self.use_token_range(strip_node(pointer, kinds=(), casts=('NoOp', 'LValueToRValue')))
+                        pointer_text = data[pointer_start:pointer_end].decode('latin-1')
+                        edits.append(Edit(call_start, arrow + 2, data[call_start:arrow + 2], self.parenthesize(pointer, pointer_text) + '->'))
+                    else:
+                        edits += [Edit(call_start, arg_start, prefix, self.open_paren(argument)), Edit(arg_end, call_end, suffix, self.close_paren(argument))]
+                        edits.append(Edit(arrow, arrow + 2, b'->', '.'))
+                elif category == 'pointer':
+                    edits += [Edit(call_start, arg_start, prefix, self.open_paren(argument)), Edit(arg_end, call_end, suffix, self.close_paren(argument))]
+                elif category == 'smart-lvalue':
+                    edits += [Edit(call_start, arg_start, prefix, ''), Edit(arg_end, call_end, suffix, '')]
+                    dependency = None
+                    if kind(source) == 'DeclRefExpr':
+                        dependency = candidates.get((source.get('referencedDecl') or {}).get('id'))
+                    if dependency and dependency['ref_like']:
+                        edits.append(Edit(arrow, arrow + 2, b'->', '->', dependency['key'], '.'))
+                else:
+                    raise Skip('protect-argument:' + category)
+            elif kind(parent) == 'MemberExpr' and (parent.get('name') or '').startswith('operator ') and (parent.get('name') or '').endswith('&'):
+                if category == 'record' or (category == 'smart-lvalue' and source_kind in SOURCE_REF_LIKE and source_kind != 'WeakRef'):
+                    edits += [Edit(call_start, arg_start, prefix, ''), Edit(arg_end, call_end, suffix, '')]
+                else:
+                    raise Skip('protect-argument:' + category)
+            else:
+                context_kind = kind(parent)
+                if context_kind in ('CallExpr', 'CXXMemberCallExpr', 'CXXConstructExpr', 'CXXOperatorCallExpr', 'InitListExpr', 'ReturnStmt'):
+                    raise Skip('protect-into-sink')
+                raise Skip('protect-in:' + str(context_kind))
+            rule = 'R2'
+            try:
+                self.check_protect_full_expression(call)
+            except Skip as skip:
+                if skip.reason not in KEEP_ALIVE_REASONS or 'R7' not in self.rules:
+                    raise
+                # keepAlive(e) keeps e alive to the end of the full-expression, as protect(e) did, without a pin.
+                rule, edits = 'R7', [Edit(call_start, call_start + len(b'protect'), b'protect', 'keepAlive')]
+            if rule not in self.rules:
+                raise Skip('rule-disabled')
+            edits = self.check_edits(path, edits)
+            self.record(rule, key, path, call_token[1], info, what, True, [], edits, {'r7_from': 'protect'} if rule == 'R7' else None)
+        except Skip as skip:
+            self.record('R2', key, path, call_token[1], info, what, False, [skip.reason], [])
+
+    def open_paren(self, node):
+        return '' if kind(strip_node(node, kinds=(), casts=('NoOp', 'LValueToRValue'))) in POSTFIX_KINDS else '('
+
+    def close_paren(self, node):
+        return '' if kind(strip_node(node, kinds=(), casts=('NoOp', 'LValueToRValue'))) in POSTFIX_KINDS else ')'
+
+    def parenthesize(self, node, text):
+        return text if kind(strip_node(node, kinds=(), casts=('NoOp', 'LValueToRValue'))) in POSTFIX_KINDS else '(' + text + ')'
+
+    # -- R5
+
+    def analyze_parameters(self, decl, body, info, candidates):
+        internal = decl.get('storageClass') == 'static' or any(kind(a) == 'NamespaceDecl' and not a.get('name') for a in ancestors(decl))
+        if decl.get('kind') != 'FunctionDecl':
+            return
+        for param in children(decl):
+            if kind(param) != 'ParmVarDecl':
+                continue
+            type_text = type_string(param)
+            match = re.match(r'^(const\s+)?((?:WTF::)?Ref<.*>)\s*(&?)$', type_text)
+            if not match:
+                continue
+            smart = smart_type(match.group(2))
+            if not smart or smart[0] != 'Ref' or not self.is_node_type(smart[1]):
+                continue
+            if match.group(3) and not match.group(1):
+                continue
+            name_token = token(param.get('loc'))
+            if not name_token or not self.is_target(name_token[0]):
+                continue
+            key = '%s:%d:param' % (name_token[0], name_token[1])
+            what = '%s %s' % (written_type_string(param), param.get('name'))
+            try:
+                if not internal:
+                    raise Skip('param:external-linkage')
+                if info.hazards:
+                    raise Skip(info.hazards[0])
+                if 'previousDecl' in decl:
+                    raise Skip('param:redeclared')
+                if info.name in self.address_taken_functions:
+                    raise Skip('param:function-address-taken')
+                candidate = {'var': param, 'id': param.get('id'), 'name': param.get('name'), 'smart': smart,
+                             'rule': 'R5', 'file': name_token[0], 'offset': name_token[1], 'key': key,
+                             'ref_like': True, 'loop': False}
+                uses = info.decl_refs.get(param.get('id'), [])
+                if not uses:
+                    raise Skip('param:unused')
+                self.check_parameter_textual_uses(candidate, uses, body)
+                edits = []
+                for use in uses:
+                    self.classify_use(use, candidate, candidates, edits)
+                range_begin = token((param.get('range') or {}).get('begin'))
+                if not range_begin or range_begin[0] != name_token[0]:
+                    raise Skip('macro')
+                data = self.sources.get(name_token[0])
+                type_source = data[range_begin[1]:name_token[1]]
+                text_match = re.match(rb'^(const\s+)?(?:WTF::)?Ref\s*<(.*)>\s*(&\s*)?$', type_source, re.S)
+                if not text_match or len(split_template_arguments(text_match.group(2).decode())) != 1:
+                    raise Skip('type-text')
+                edits.insert(0, Edit(range_begin[1], name_token[1], type_source, text_match.group(2).decode().strip() + '& '))
+                self.check_owned_memory(candidate, info, None)
+                if not match.group(3):
+                    # A by-value Ref parameter pins until the function returns.
+                    last = self.effective_last_use(self.alias_uses(candidate, info, None), body)
+                    if self.code_runs_after(body, last, name_token[1], max(uses, key=self.begin_offset)):
+                        raise Skip('live-past-last-use')
+                edits = self.check_edits(name_token[0], edits)
+                self.record('R5', key, name_token[0], name_token[1], info, what, True, [], edits)
+            except Skip as skip:
+                self.record('R5', key, name_token[0], name_token[1], info, what, False, [skip.reason], [])
+
+    def check_parameter_textual_uses(self, candidate, uses, body):
+        body_range = source_range(body)
+        if not body_range:
+            raise Skip('macro')
+        data = self.sources.get(body_range[0])
+        region = strip_comments_and_strings(data[body_range[1]:body_range[2]])
+        known = set()
+        for use in uses:
+            use_token = token((use.get('range') or {}).get('begin'))
+            if use_token is None:
+                raise Skip('macro')
+            known.add(use_token[1])
+        for match in re.finditer(rb'(?<![\w$])' + re.escape(candidate['name'].encode()) + rb'(?![\w$])', region):
+            if region[:match.start()].rstrip().endswith((b'.', b'->', b'::')):
+                continue
+            if body_range[1] + match.start() not in known:
+                raise Skip('unseen-use')
+
+
+def collect_address_taken_functions(chunk):
+    names = set()
+    for node in walk(chunk):
+        if kind(node) == 'DeclRefExpr' and (node.get('referencedDecl') or {}).get('kind') == 'FunctionDecl':
+            parent = node.get('_p')
+            if kind(parent) == 'ImplicitCastExpr' and parent.get('castKind') == 'FunctionToPointerDecay':
+                grand = parent.get('_p')
+                if kind(grand) in ('CallExpr',) and children(grand)[0] is parent:
+                    continue
+            names.add(node['referencedDecl'].get('name'))
+    return names
+
+
+# ---------------------------------------------------------------------------------------------------------
+# Worker.
+
+def analyze_translation_unit(job):
+    unit, options = job
+    started = time.time()
+    if options['pause_file']:
+        while os.path.exists(options['pause_file']):
+            time.sleep(30)
+    records = RecordBases()
+    work_dir = options['work_dir']
+    with tempfile.NamedTemporaryFile(dir=work_dir, prefix='chunks-', suffix='.json', delete=False) as chunk_file, \
+            tempfile.NamedTemporaryFile(dir=work_dir, prefix='stderr-', suffix='.txt', delete=False) as stderr_file:
+        chunk_path = chunk_file.name
+        stderr_path = stderr_file.name
+        command = unit.clang_command(options['ast_filter'], options['overlay'])
+        targets = options['targets']
+        if options['tu_local']:
+            # Only the directories of this TU's own files; headers are analyzed by their directory's TUs.
+            targets = sorted(set(os.path.join(os.path.dirname(m), '') for m in unit.members if any(m.startswith(t) for t in targets)))
+        returncode, chunks, kept = stream_dump(command, unit.directory, targets, chunk_file, records, stderr_file)
+    result = {'tu': unit.file, 'returncode': returncode, 'chunks': chunks, 'kept': len(kept), 'results': [],
+              'observer_sites': [], 'observer_functions': [], 'skipped_functions': {}, 'error': None}
+    try:
+        with open(stderr_path, errors='replace') as file:
+            errors = file.read()
+        if returncode != 0:
+            result['error'] = errors[-4000:] or 'clang exited with %d' % returncode
+            return result
+        node_types = records.node_types()
+        result['node_types'] = len(node_types)
+        sources = Sources()
+        analyzer = Analyzer(node_types, targets, options['excludes'], set(options['rules']), sources, options['thread_paths'])
+        def chunks():
+            with open(chunk_path, 'rb') as file:
+                for offset, length in kept:
+                    file.seek(offset)
+                    chunk = json.loads(file.read(length))
+                    normalize(chunk)
+                    yield chunk
+
+        # Two passes, one chunk in memory at a time: R5 needs every function whose address is taken.
+        analyzer.address_taken_functions = set()
+        for chunk in chunks():
+            analyzer.address_taken_functions |= collect_address_taken_functions(chunk)
+        for chunk in chunks():
+            analyzer.local_ids = set(node.get('id') for node in walk(chunk) if kind(node) == 'VarDecl' and analyzer.is_local_variable_decl(node))
+            analyzer.analyze_chunk(chunk)
+        result['results'] = analyzer.results
+        result['observer_sites'] = analyzer.observer_sites
+        result['observer_functions'] = sorted(analyzer.observer_functions)
+        result['skipped_functions'] = dict(analyzer.skipped_functions)
+    except Exception as error:
+        import traceback
+        result['error'] = 'analysis failed: %s\n%s' % (error, traceback.format_exc()[-3000:])
+    finally:
+        for path in (chunk_path, stderr_path):
+            try:
+                os.unlink(path)
+            except OSError:
+                pass
+        result['seconds'] = round(time.time() - started, 1)
+    return result
+
+
+# ---------------------------------------------------------------------------------------------------------
+# Merging and applying.
+
+def merge_results(tu_results):
+    by_key = {}
+    observer_functions = set()
+    observer_sites = {}
+    for tu in tu_results:
+        observer_functions.update(tu['observer_functions'])
+        for site in tu['observer_sites']:
+            observer_sites[(site['file'], site['line'], site['call'])] = site
+        for item in tu['results']:
+            existing = by_key.get(item['key'])
+            if existing is None:
+                item = dict(item)
+                item['seen'] = 1
+                by_key[item['key']] = item
+                continue
+            existing['seen'] += 1
+            if existing['ok'] and item['ok'] and existing['edits'] != item['edits']:
+                existing['ok'] = False
+                existing['reasons'] = ['inconsistent-across-tus']
+                existing['edits'] = []
+            elif existing['ok'] and not item['ok']:
+                existing['ok'] = False
+                existing['reasons'] = item['reasons']
+                existing['edits'] = []
+            elif not existing['ok'] and not item['ok']:
+                existing['reasons'] = sorted(set(existing['reasons']) | set(item['reasons']))
+    # Callees are matched by name. Calls of refCount()/hasOneRef()/... themselves are checked by the type of
+    # their object where they are made (FunctionInfo), so Node::hasOneRef() being an observer must not make
+    # every caller of some other class's hasOneRef() (LocalFrame, LocalFrameView) one.
+    propagating = observer_functions - REFCOUNT_OBSERVERS
+    for item in by_key.values():
+        if item['ok'] and propagating & set(item['callees']):
+            item['ok'] = False
+            item['reasons'] = ['calls-refcount-observer']
+            item['observers'] = sorted(propagating & set(item['callees']))
+            item['edits'] = []
+    return by_key, sorted(observer_functions), sorted(observer_sites.values(), key=lambda s: (s['file'] or '', s['line']))
+
+
+def resolve_conflicts(by_key):
+    """Drops groups whose edits overlap another group's, and R7 sites copied into a local that stays a smart
+    pointer. Returns the set of converted keys."""
+    converted = set(key for key, item in by_key.items() if item['ok'])
+    per_file = collections.defaultdict(list)
+    for key in converted:
+        item = by_key[key]
+        for edit in item['edits']:
+            per_file[item['file']].append((edit[0], edit[1], key))
+    dropped = set()
+    for path, spans in per_file.items():
+        spans.sort()
+        for index in range(1, len(spans)):
+            previous = spans[index - 1]
+            current = spans[index]
+            if previous[2] == current[2]:
+                continue
+            overlap = current[0] < previous[1] or (current[0] == previous[0] and current[1] == previous[1] == current[0])
+            if overlap:
+                dropped.add(previous[2])
+                dropped.add(current[2])
+    for key in dropped:
+        by_key[key]['ok'] = False
+        by_key[key]['reasons'] = ['overlapping-edits']
+    converted -= dropped
+    changed = True
+    while changed:
+        changed = False
+        for key in sorted(converted):
+            needed = by_key[key].get('needs_converted') or ()
+            if any(other not in converted for other in needed):
+                by_key[key]['ok'] = False
+                by_key[key]['reasons'] = ['r7:copied-to-local']
+                by_key[key]['edits'] = []
+                converted.discard(key)
+                changed = True
+    return converted
+
+
+def raw_keys(by_key, converted):
+    """Converted sites whose variable became a raw T& / T* (R7 and R8 sites keep the smart-pointer surface)."""
+    return set(key for key in converted if by_key[key]['rule'] not in ('R7', 'R8'))
+
+
+def final_edits(item, converted):
+    """`converted`: the sites whose variables are raw (raw_keys())."""
+    out = []
+    for start, end, expect, text, dep, text_if_dep in item['edits']:
+        if dep is not None and dep in converted:
+            text = text_if_dep
+        out.append((start, end, expect.encode('latin-1'), text.encode()))
+    return out
+
+
+def apply_edits(by_key, converted):
+    per_file = collections.defaultdict(list)
+    raw = raw_keys(by_key, converted)
+    for key in converted:
+        item = by_key[key]
+        for edit in final_edits(item, raw):
+            per_file[item['file']].append(edit + (key,))
+    # Every file is rewritten in memory first, so a failure leaves the tree untouched.
+    rewritten = []
+    for path, edits in sorted(per_file.items()):
+        with open(path, 'rb') as file:
+            data = file.read()
+        edits.sort(key=lambda edit: (edit[0], edit[1]), reverse=True)
+        for start, end, expect, text, key in edits:
+            if data[start:end] != expect:
+                raise RuntimeError('%s: the edit of %s at offset %d does not match the source (changed since it was analyzed, or overlapping edits); nothing was written' % (path, key, start))
+            data = data[:start] + text + data[end:]
+        rewritten.append((path, data))
+    for path, data in rewritten:
+        with open(path, 'wb') as file:
+            file.write(data)
+    return [path for path, data in rewritten]
+
+
+def preview(item, converted, sources, context=0):
+    data = sources.get(item['file'])
+    if data is None:
+        return '', ''
+    edits = final_edits(item, converted)
+    if not edits:
+        return '', ''
+    start = min(edit[0] for edit in edits)
+    end = max(edit[1] for edit in edits)
+    line_start = data.rfind(b'\n', 0, start) + 1
+    line_end = data.find(b'\n', end)
+    if line_end < 0:
+        line_end = len(data)
+    before = data[line_start:line_end]
+    after = before
+    for edit_start, edit_end, expect, text in sorted(edits, key=lambda edit: (edit[0], edit[1]), reverse=True):
+        after = after[:edit_start - line_start] + text + after[edit_end - line_start:]
+    return before.decode('utf-8', 'replace'), after.decode('utf-8', 'replace')
+
+
+def directory_of(path, root):
+    try:
+        relative = os.path.relpath(path, root)
+    except ValueError:
+        relative = path
+    return os.path.dirname(relative) if not relative.startswith('..') else os.path.dirname(path)
+
+
+def write_report(stream, by_key, converted, observer_functions, observer_sites, tu_results, root, samples, sources, dry_run):
+    counts = collections.defaultdict(collections.Counter)
+    skips = collections.defaultdict(collections.Counter)
+    hazards = collections.defaultdict(list)
+    for key, item in by_key.items():
+        directory = directory_of(item['file'], root)
+        if key in converted:
+            counts[directory][item['rule']] += 1
+        else:
+            for reason in item['reasons']:
+                skips[item['rule']][reason] += 1
+                hazard = HAZARD_CLASS.get(reason)
+                if hazard:
+                    hazards[hazard].append(item)
+    write = stream.write
+    write('gc-dom-remove-stack-pins %s\n\n' % ('dry run' if dry_run else 'applied'))
+    failed = [tu for tu in tu_results if tu['error']]
+    write('Translation units: %d analyzed, %d failed\n' % (len(tu_results) - len(failed), len(failed)))
+    for tu in tu_results:
+        write('  %s: %s chunks, %s kept, %s node types, %ss%s\n' % (os.path.basename(tu['tu']), tu['chunks'], tu['kept'], tu.get('node_types', '?'), tu.get('seconds'), ', FAILED' if tu['error'] else ''))
+    for tu in failed:
+        write('\nFAILED %s:\n%s\n' % (tu['tu'], tu['error']))
+    write('\nRewrites per directory (%s):\n' % ('would apply' if dry_run else 'applied'))
+    total = collections.Counter()
+    for directory in sorted(counts):
+        line = ', '.join('%s %d' % (rule, counts[directory][rule]) for rule in ALL_RULES if counts[directory][rule])
+        total.update(counts[directory])
+        write('  %-50s %s\n' % (directory, line))
+    write('  %-50s %s\n' % ('TOTAL', ', '.join('%s %d' % (rule, total[rule]) for rule in ALL_RULES if total[rule])))
+    sites = collections.Counter(item['rule'] for item in by_key.values())
+    r7_from = collections.Counter(by_key[key].get('r7_from') for key in converted if by_key[key]['rule'] == 'R7')
+    if r7_from:
+        write('  %-50s %s\n' % ('R7 keep-alives, from', ', '.join('%s %d' % (reason, count) for reason, count in r7_from.most_common())))
+    r8_from = collections.Counter(by_key[key].get('r8_from') for key in converted if by_key[key]['rule'] == 'R8')
+    if r8_from:
+        write('  %-50s %s\n' % ('R8 keep-alives (create calls), from', ', '.join('%s %d' % (reason, count) for reason, count in r8_from.most_common())))
+    write('\nSites considered per rule: %s\n' % ', '.join('%s %d' % (rule, sites[rule]) for rule in ALL_RULES if sites[rule]))
+    write('\nNot rewritten, by rule and reason:\n')
+    for rule in ALL_RULES:
+        if skips[rule]:
+            write('  %s: %s\n' % (rule, ', '.join('%s %d' % (reason, count) for reason, count in skips[rule].most_common())))
+    write('\nHazards (not rewritten; need a person):\n')
+    for hazard in sorted(hazards):
+        write('  %s: %d sites\n' % (hazard, len(hazards[hazard])))
+    write('\nFunctions that observe a node\'s refCount()/hasOneRef()/mayBeObservedOutsideTree() (their callers are not rewritten):\n')
+    for site in observer_sites:
+        write('  %s:%s %s() calls %s\n' % (os.path.relpath(site['file'] or '?', root), site['line'], site['function'], site['call']))
+    for hazard in sorted(hazards):
+        write('\nHazard %s (first %d):\n' % (hazard, samples))
+        for item in sorted(hazards[hazard], key=lambda i: (i['file'], i['line']))[:samples]:
+            write('  %s:%d %s() %s [%s]%s\n' % (os.path.relpath(item['file'], root), item['line'], item['function'], item['what'], ', '.join(item['reasons']),
+                                                (' via ' + ', '.join(item['observers'])) if item.get('observers') else ''))
+    for rule in ALL_RULES:
+        items = sorted((by_key[key] for key in converted if by_key[key]['rule'] == rule), key=lambda i: (i['file'], i['line']))
+        if not items:
+            continue
+        step = max(1, len(items) // samples)
+        chosen = items[::step][:samples]
+        write('\nSample rewrites %s (%d of %d):\n' % (rule, len(chosen), len(items)))
+        for item in chosen:
+            before, after = preview(item, raw_keys(by_key, converted), sources)
+            write('  %s:%d %s() %s\n' % (os.path.relpath(item['file'], root), item['line'], item['function'], item['what']))
+            for line in before.splitlines():
+                write('    - %s\n' % line.strip())
+            for line in after.splitlines() or ['(line deleted)']:
+                write('    + %s\n' % line.strip())
+
+
+# ---------------------------------------------------------------------------------------------------------
+
+def main(argv):
+    parser = argparse.ArgumentParser(description='Remove stack pins of DOM node types (GC DOM H1a).', formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__)
+    parser.add_argument('--compile-commands', default='WebKitBuild/cmake-mac/Release/compile_commands.json')
+    parser.add_argument('--root', default='.', help='checkout root (paths in the report are relative to it)')
+    parser.add_argument('--dir', action='append', default=[], help='directory whose files are rewritten (repeatable)')
+    parser.add_argument('--exclude', action='append', default=[], help='file or directory not to rewrite (repeatable)')
+    parser.add_argument('--rules', default=','.join(ALL_RULES), help='comma-separated rules (default: all)')
+    parser.add_argument('--dry-run', action='store_true', help='report only')
+    parser.add_argument('--report', help='write the report here (default: stdout)')
+    parser.add_argument('--json', help='write the merged per-site results here')
+    parser.add_argument('--samples', type=int, default=30, help='samples per rule in the report')
+    parser.add_argument('--jobs', type=int, default=4)
+    parser.add_argument('--tu', action='append', default=[], help='only TUs whose path contains this (repeatable)')
+    parser.add_argument('--all-tus', action='store_true', help='analyze every TU (for #included directories such as WebKitAdditions)')
+    parser.add_argument('--tu-local', action='store_true', help='each TU rewrites only files in the directories of its own members (fast; for a broad --dir such as Source/WebCore)')
+    parser.add_argument('--ast-filter', default='WebCore::', help='clang -ast-dump-filter (default WebCore::)')
+    parser.add_argument('--scan-dir', action='append', default=[], help='extra directory to scan for the VFS patch')
+    parser.add_argument('--thread-path', action='append', default=None, help='path fragment of code that may run off the main thread')
+    parser.add_argument('--pause-file', help='do not start a TU while this file exists')
+    parser.add_argument('--work-dir', help='temporary directory (default: a new one under $TMPDIR)')
+    args = parser.parse_args(argv)
+
+    root = os.path.realpath(args.root)
+    rules = [rule.strip().upper() for rule in args.rules.split(',') if rule.strip()]
+    for rule in rules:
+        if rule not in ALL_RULES:
+            parser.error('unknown rule %s' % rule)
+    if not args.dir:
+        parser.error('--dir is required')
+    targets = [os.path.join(os.path.realpath(os.path.join(root, d)), '') for d in args.dir]
+    targets = [t[:-1] if os.path.isfile(t[:-1]) else t for t in targets]
+    excludes = [os.path.realpath(os.path.join(root, e)) for e in args.exclude]
+
+    units = load_translation_units(os.path.join(root, args.compile_commands))
+    if args.all_tus:
+        selected = units
+    else:
+        selected = [u for u in units if any(any(m.startswith(t) for t in targets) for m in u.members)]
+    if args.tu:
+        selected = [u for u in selected if any(fragment in u.file for fragment in args.tu)]
+    if not selected:
+        log('No translation unit compiles a file under %s' % ', '.join(args.dir))
+        return 1
+
+    work_dir = os.path.abspath(args.work_dir or tempfile.mkdtemp(prefix='gc-dom-remove-stack-pins-'))
+    os.makedirs(work_dir, exist_ok=True)
+    scan_dirs = [os.path.join(root, 'Source', 'WebCore')] + [os.path.realpath(os.path.join(root, d)) for d in args.scan_dir]
+    overlay, patched = build_vfs_overlay([d for d in scan_dirs if os.path.isdir(d)], work_dir)
+    log('VFS overlay patches %d files; analyzing %d TUs with %d jobs' % (len(patched), len(selected), args.jobs))
+
+    options = {
+        'ast_filter': args.ast_filter, 'overlay': overlay, 'targets': targets, 'excludes': excludes, 'rules': rules,
+        'work_dir': work_dir, 'pause_file': args.pause_file, 'tu_local': args.tu_local,
+        'thread_paths': tuple(args.thread_path) if args.thread_path is not None else DEFAULT_THREAD_PATHS,
+    }
+    jobs = [(unit, options) for unit in selected]
+    tu_results = []
+    if args.jobs > 1 and len(jobs) > 1:
+        with multiprocessing.Pool(min(args.jobs, len(jobs))) as pool:
+            for result in pool.imap_unordered(analyze_translation_unit, jobs):
+                log('  %s: %d sites%s (%ss)' % (os.path.basename(result['tu']), len(result['results']), ', FAILED' if result['error'] else '', result.get('seconds')))
+                tu_results.append(result)
+    else:
+        for job in jobs:
+            result = analyze_translation_unit(job)
+            log('  %s: %d sites%s (%ss)' % (os.path.basename(result['tu']), len(result['results']), ', FAILED' if result['error'] else '', result.get('seconds')))
+            tu_results.append(result)
+    tu_results.sort(key=lambda r: r['tu'])
+
+    by_key, observer_functions, observer_sites = merge_results(tu_results)
+    converted = resolve_conflicts(by_key)
+    sources = Sources()
+
+    if args.json:
+        with open(args.json, 'w') as file:
+            json.dump({'converted': sorted(converted), 'sites': by_key, 'observer_functions': observer_functions,
+                       'observer_sites': observer_sites, 'tus': [{k: v for k, v in tu.items() if k != 'results'} for tu in tu_results]}, file, indent=1)
+
+    report = open(args.report, 'w') if args.report else sys.stdout
+    try:
+        write_report(report, by_key, converted, observer_functions, observer_sites, tu_results, root, args.samples, sources, args.dry_run)
+    finally:
+        if args.report:
+            report.close()
+
+    if not args.dry_run:
+        changed = apply_edits(by_key, converted)
+        log('Rewrote %d sites in %d files' % (len(converted), len(changed)))
+    try:
+        for name in os.listdir(work_dir):
+            os.unlink(os.path.join(work_dir, name))
+        if not args.work_dir:
+            os.rmdir(work_dir)
+    except OSError:
+        pass
+    return 1 if any(tu['error'] for tu in tu_results) else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

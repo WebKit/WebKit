@@ -167,7 +167,7 @@ static inline String targetReferenceFromResource(SVGElement& element)
     else
         ASSERT_NOT_REACHED();
 
-    return SVGURIReference::fragmentIdentifierFromIRIString(target, protect(element.document()));
+    return SVGURIReference::fragmentIdentifierFromIRIString(target, element.document());
 }
 
 NODELETE static inline bool isChainableResource(const SVGElement& element, const SVGElement& linkedResource)
@@ -207,11 +207,11 @@ static inline CheckedPtr<LegacyRenderSVGResourceContainer> paintingResourceFromS
     if (!paintURL)
         return nullptr;
 
-    Ref document = treeScope.documentScope();
+    GCKeepAliveRef document = treeScope.documentScope();
 
     if (auto externalDocument = protect(document->svgExtensions())->externalResourceDocument(*paintURL)) {
         id = paintURL->resolved.fragmentIdentifier().toAtomString();
-        RefPtr resolvedDocument = *externalDocument;
+        auto* resolvedDocument = (*externalDocument).get();
         if (id.isEmpty() || !resolvedDocument)
             return nullptr;
 
@@ -393,7 +393,7 @@ bool SVGResources::markerReverseStart() const
 {
     return m_markerData
         && m_markerData->markerStart
-        && protect(m_markerData->markerStart->markerElement())->orientType() == SVGMarkerOrientAutoStartReverse;
+        && m_markerData->markerStart->markerElement().orientType() == SVGMarkerOrientAutoStartReverse;
 }
 
 void SVGResources::removeClientFromCacheAndMarkForInvalidation(RenderElement& renderer, bool markForInvalidation) const

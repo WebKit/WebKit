@@ -97,15 +97,21 @@ class HTMLModelElement final : public HTMLElement, private CachedRawResourceClie
     , public ImmersiveElement
 #endif
 {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLModelElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLModelElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLModelElement);
 #if ENABLE(CONNECTED_VOLUMETRIC_SCENE)
     friend class ElementVolumetricScene;
 #endif
 public:
+    // Weak pointer factories besides EventTarget's, cleared when a GC finds the node dead (phase3-spec §7.4).
+#if ENABLE(MODEL_ELEMENT_IMMERSIVE)
+    using GCWeakPtrBases = GCWeakPtrBaseList<CachedResourceClient, ModelPlayerClient, ContextDestructionObserver, VisibilityChangeClient, ImmersiveElement>;
+#else
+    using GCWeakPtrBases = GCWeakPtrBaseList<CachedResourceClient, ModelPlayerClient, ContextDestructionObserver, VisibilityChangeClient>;
+#endif
+    friend struct GCWeakPtrBaseAccess; // CachedRawResourceClient is a private base.
     USING_CAN_MAKE_WEAKPTR(HTMLElement);
 
-    static Ref<HTMLModelElement> create(const QualifiedName&, Document&);
+    static HTMLModelElement& create(const QualifiedName&, Document&);
     virtual ~HTMLModelElement();
 
     // ActiveDOMObject.

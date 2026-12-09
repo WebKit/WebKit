@@ -21,12 +21,11 @@
 typedef double DOMHighResTimeStamp;
 
 [
-    CustomToJSObject,
     DOMJIT,
     ExportToWrappedFunction,
     Exposed=*,
+    GCAllocated,
     JSCustomHeader,
-    JSCustomMarkFunction,
 ] interface Event {
     constructor([AtomString] DOMString type, optional EventInit eventInitDict = {});
 

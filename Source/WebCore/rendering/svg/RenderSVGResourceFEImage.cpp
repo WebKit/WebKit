@@ -60,7 +60,7 @@ void RenderSVGResourceFEImage::forEachStyleImage(NOESCAPE const ScopedLambda<voi
 
 void RenderSVGResourceFEImage::imageChanged(const Style::Image&, const IntRect*)
 {
-    protect(filterPrimitiveElement())->markFilterEffectForRebuild();
+    filterPrimitiveElement().markFilterEffectForRebuild();
 }
 
 } // namespace WebCore

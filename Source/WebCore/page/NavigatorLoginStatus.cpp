@@ -67,12 +67,12 @@ void NavigatorLoginStatus::isLoggedIn(Navigator& navigator, Ref<DeferredPromise>
 
 bool NavigatorLoginStatus::hasSameOrigin() const
 {
-    RefPtr document = m_navigator->document();
+    GCKeepAlivePtr document = m_navigator->document();
     if (!document)
         return false;
     Ref origin = document->securityOrigin();
     bool isSameSite = true;
-    for (RefPtr parentDocument = document->parentDocument(); parentDocument; parentDocument = parentDocument->parentDocument()) {
+    for (auto* parentDocument = document->parentDocument(); parentDocument; parentDocument = parentDocument->parentDocument()) {
         if (!origin->isSameOriginAs(protect(parentDocument->securityOrigin()))) {
             isSameSite = false;
             break;
@@ -83,7 +83,7 @@ bool NavigatorLoginStatus::hasSameOrigin() const
 
 void NavigatorLoginStatus::setStatus(IsLoggedIn isLoggedIn, Ref<DeferredPromise>&& promise)
 {
-    RefPtr document = m_navigator->document();
+    GCKeepAlivePtr document = m_navigator->document();
     if (!document || !hasSameOrigin()) {
         promise->reject();
         return;
@@ -102,7 +102,7 @@ void NavigatorLoginStatus::setStatus(IsLoggedIn isLoggedIn, Ref<DeferredPromise>
 
 void NavigatorLoginStatus::isLoggedIn(Ref<DeferredPromise>&& promise)
 {
-    RefPtr document = m_navigator->document();
+    GCKeepAlivePtr document = m_navigator->document();
     if (!document) {
         promise->reject();
         return;

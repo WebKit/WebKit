@@ -51,8 +51,6 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLFrameElementBase);
-
 using namespace HTMLNames;
 
 HTMLFrameElementBase::HTMLFrameElementBase(const QualifiedName& tagName, Document& document)
@@ -74,14 +72,14 @@ bool HTMLFrameElementBase::canLoad() const
 
 bool HTMLFrameElementBase::canLoadURL(const String& relativeURL) const
 {
-    return canLoadURL(protect(document())->encodingParseURL(relativeURL));
+    return canLoadURL(keepAlive(document())->encodingParseURL(relativeURL));
 }
 
 // Note that unlike HTMLPlugInElement::canLoadURL this uses ScriptController::canAccessFromCurrentOrigin.
 bool HTMLFrameElementBase::canLoadURL(const URL& completeURL) const
 {
     if (completeURL.protocolIsJavaScript()) {
-        RefPtr contentDocument = this->contentDocument();
+        GCKeepAlivePtr contentDocument = this->contentDocument();
         if (contentDocument && !ScriptController::canAccessFromCurrentOrigin(protect(contentDocument->frame()).get(), protect(document()).get()))
             return false;
         else if (RefPtr contentFrame = this->contentFrame(); contentFrame && !ScriptController::canAccessFromCurrentOrigin(contentFrame, protect(document()).get()))
@@ -99,7 +97,7 @@ void HTMLFrameElementBase::openURL(LockHistory lockHistory, LockBackForwardList 
     if (m_frameURL.isEmpty())
         m_frameURL = AtomString { aboutBlankURL().string() };
 
-    Ref document = this->document();
+    GCKeepAliveRef document = this->document();
     RefPtr parentFrame { document->frame() };
     if (!parentFrame)
         return;
@@ -140,8 +138,8 @@ void HTMLFrameElementBase::attributeChanged(const QualifiedName& name, const Ato
     else if (name == scrollingAttr && contentFrame())
         protect(contentFrame())->updateScrollingMode();
     else if (name == marginwidthAttr || name == marginheightAttr) {
-        if (RefPtr contentDocument = this->contentDocument()) {
-            if (RefPtr body = contentDocument->body()) {
+        if (GCKeepAlivePtr contentDocument = this->contentDocument()) {
+            if (auto* body = contentDocument->body()) {
                 if (newValue.isNull())
                     body->removeAttribute(name);
                 else
@@ -166,7 +164,7 @@ void HTMLFrameElementBase::postConnectionSteps()
         return;
 
     // DocumentFragments don't kick off any loads.
-    Ref document = this->document();
+    GCKeepAliveRef document = this->document();
     if (!document->frame())
         return;
 

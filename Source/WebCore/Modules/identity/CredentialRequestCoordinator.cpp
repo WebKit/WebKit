@@ -262,7 +262,7 @@ ExceptionOr<JSC::JSObject*> CredentialRequestCoordinator::parseDigitalCredential
     if (!page)
         return Exception { ExceptionCode::AbortError, "Page was destroyed."_s };
 
-    RefPtr document = page->localTopDocument();
+    GCKeepAlivePtr document = page->localTopDocument();
     if (!document)
         return Exception { ExceptionCode::AbortError, "No Document."_s };
 

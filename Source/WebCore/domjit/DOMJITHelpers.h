@@ -59,13 +59,42 @@ JSC::EncodedJSValue toWrapperSlowImpl(JSC::JSGlobalObject* globalObject, void* r
     return JSC::JSValue::encode(toJS(globalObject, uncheckedDowncast<JSDOMGlobalObject>(globalObject), *static_cast<WrappedNode*>(result)));
 }
 
+// Loads the C++ object of a wrapper that CheckDOM has type checked.
+template<typename JSClass>
+void loadWrapped(CCallHelpers& jit, GPRReg wrapper, GPRReg output)
+{
+    if constexpr (requires { typename JSClass::GCWrapperRoot; }) {
+        // A GC wrapper (JSDOMGCWrapper, phase3-spec §3.4): the object is at cell + 16 (the inline cell), or an
+        // isolated-world wrapper (perCellBit set) holds a pointer to it there.
+        auto isOutOfLineWrapper = jit.branchTest8(CCallHelpers::NonZero, CCallHelpers::Address(wrapper, JSC::JSCell::typeInfoFlagsOffset()), CCallHelpers::TrustedImm32(JSC::TypeInfoPerCellBit));
+        jit.addPtr(CCallHelpers::TrustedImm32(JSClass::inlineObjectOffset), wrapper, output);
+        auto done = jit.jump();
+        isOutOfLineWrapper.link(&jit);
+        jit.loadPtr(CCallHelpers::Address(wrapper, JSClass::inlineObjectOffset), output);
+        done.link(&jit);
+    } else {
+        jit.loadPtr(CCallHelpers::Address(wrapper, JSClass::offsetOfWrapped()), output);
+        static_assert(!JSClass::hasCustomPtrTraits(), "Optimized wrapper access should not be using RawPtrTraits");
+    }
+}
+
 template<typename WrappedType>
 void tryLookUpWrapperCache(CCallHelpers& jit, CCallHelpers::JumpList& failureCases, GPRReg wrapped, GPRReg resultGPR)
 {
-    jit.loadPtr(CCallHelpers::Address(wrapped, ScriptWrappable::offsetOfWrapper<WrappedType>()), resultGPR);
-    failureCases.append(jit.branchTestPtr(CCallHelpers::Zero, resultGPR));
-    failureCases.append(branchIfNotWeakIsLive(jit, resultGPR));
-    jit.loadPtr(CCallHelpers::Address(resultGPR, JSC::WeakImpl::offsetOfJSValue()), resultGPR);
+    if constexpr (IsGCAllocated<WrappedType>) {
+        // An exposed GC object is its own main-world wrapper, at object - 16 (phase3-spec §3.4). The caller has
+        // checked that the world is normal.
+        SUPPRESS_MEMORY_UNSAFE_CAST ptrdiff_t gcFlagsOffset = CAST_OFFSET(WrappedType*, GCObject*) + GCObject::gcFlagsByteOffset();
+        failureCases.append(jit.branchTest8(CCallHelpers::Zero, CCallHelpers::Address(wrapped, gcFlagsOffset), CCallHelpers::TrustedImm32(std::to_underlying(GCObjectFlag::Exposed))));
+        RELEASE_ASSERT_NOT_CAST_OFFSET(WrappedType*, typename WrappedType::GCRootType*);
+        jit.addPtr(CCallHelpers::TrustedImm32(-16), wrapped, resultGPR);
+    } else
+    {
+        jit.loadPtr(CCallHelpers::Address(wrapped, ScriptWrappable::offsetOfWrapper<WrappedType>()), resultGPR);
+        failureCases.append(jit.branchTestPtr(CCallHelpers::Zero, resultGPR));
+        failureCases.append(branchIfNotWeakIsLive(jit, resultGPR));
+        jit.loadPtr(CCallHelpers::Address(resultGPR, JSC::WeakImpl::offsetOfJSValue()), resultGPR);
+    }
 }
 
 template<typename WrappedType, typename ToJSFunction>

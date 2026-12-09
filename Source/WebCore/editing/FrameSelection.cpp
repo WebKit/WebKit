@@ -52,7 +52,6 @@
 #include "FocusController.h"
 #include "FrameDestructionObserverInlines.h"
 #include "FrameTree.h"
-#include "GCReachableRef.h"
 #include "GraphicsContext.h"
 #include "HTMLBodyElement.h"
 #include "HTMLFormElement.h"
@@ -147,7 +146,7 @@ IntRect DragCaretController::caretRectInRootViewCoordinates() const
     if (!hasCaret())
         return { };
 
-    if (RefPtr document = m_position.deepEquivalent().document()) {
+    if (GCKeepAlivePtr document = m_position.deepEquivalent().document()) {
         if (RefPtr documentView = document->view())
             return documentView->contentsToRootView(m_position.absoluteCaretBounds());
     }
@@ -160,7 +159,7 @@ IntRect DragCaretController::caretRectInMainFrameViewCoordinates() const
     if (!hasCaret())
         return { };
 
-    if (RefPtr document = m_position.deepEquivalent().document()) {
+    if (GCKeepAlivePtr document = m_position.deepEquivalent().document()) {
         if (RefPtr documentView = document->view())
             return documentView->contentsToMainFrameView(m_position.absoluteCaretBounds());
     }
@@ -297,12 +296,12 @@ void FrameSelection::moveWithoutValidationTo(const Position& base, const Positio
 
 void DragCaretController::setCaretPosition(const VisiblePosition& position)
 {
-    if (RefPtr node = m_position.deepEquivalent().deprecatedNode())
-        invalidateCaretRect(node.get());
+    if (auto* node = m_position.deepEquivalent().deprecatedNode())
+        invalidateCaretRect(node);
     m_position = position;
     setCaretRectNeedsUpdate();
     RefPtr<Document> document;
-    if (RefPtr node = m_position.deepEquivalent().deprecatedNode()) {
+    if (GCKeepAlivePtr node = m_position.deepEquivalent().deprecatedNode()) {
         invalidateCaretRect(node.get());
         document = node->document();
     }
@@ -398,7 +397,7 @@ bool FrameSelection::setSelectionWithoutUpdatingAppearance(const VisibleSelectio
 
     // <http://bugs.webkit.org/show_bug.cgi?id=23464>: Infinite recursion at FrameSelection::setSelection
     // if document->frame() == m_document->frame() we can get into an infinite loop
-    if (RefPtr newSelectionDocument = newSelection.base().document()) {
+    if (GCKeepAlivePtr newSelectionDocument = newSelection.base().document()) {
         if (RefPtr newSelectionFrame = newSelectionDocument->frame()) {
             if (document && newSelectionFrame != document->frame() && newSelectionDocument != document) {
                 newSelectionDocument->selection().setSelection(newSelection, options, AXTextStateChangeIntent(), align, granularity);
@@ -457,7 +456,7 @@ bool FrameSelection::setSelectionWithoutUpdatingAppearance(const VisibleSelectio
 
     // Selection offsets should increase when LF is inserted before the caret in InsertLineBreakCommand. See <https://webkit.org/b/56061>.
     // https://www.w3.org/TR/selection-api/#selectionchange-event
-    RefPtr textControl = enclosingTextFormControl(newSelection.start());
+    GCKeepAlivePtr textControl = enclosingTextFormControl(newSelection.start());
     bool shouldScheduleSelectionChangeEvent = willMutateSelection;
     if (textControl)
         shouldScheduleSelectionChangeEvent = textControl->selectionChanged(options.contains(SetSelectionOption::FireSelectEvent));
@@ -468,7 +467,7 @@ bool FrameSelection::setSelectionWithoutUpdatingAppearance(const VisibleSelectio
     setCaretRectNeedsUpdate();
 
     if (!newSelection.isNone() && !(options & SetSelectionOption::DoNotSetFocus)) {
-        RefPtr oldFocusedElement = document->focusedElement();
+        GCKeepAlivePtr oldFocusedElement = document->focusedElement();
         setFocusedElementIfNeeded(options);
         if (!document->frame())
             return false;
@@ -508,7 +507,7 @@ void FrameSelection::setSelection(const VisibleSelection& selection, OptionSet<S
 {
     LOG_WITH_STREAM(Selection, stream << "FrameSelection::setSelection " << selection);
 
-    RefPtr document = m_document.get();
+    GCKeepAlivePtr document = m_document.get();
     if (!setSelectionWithoutUpdatingAppearance(selection, options, align, granularity))
         return;
 
@@ -585,7 +584,7 @@ void FrameSelection::updateAndRevealSelection(const AXTextStateChangeIntent& int
     if (m_selectionRevealMode != SelectionRevealMode::DoNotReveal) {
         ScrollAlignment alignment;
 
-        if (protect(document())->editor().behavior().shouldCenterAlignWhenSelectionIsRevealed())
+        if (keepAlive(document())->editor().behavior().shouldCenterAlignWhenSelectionIsRevealed())
             alignment = m_alwaysAlignCursorOnScrollWhenRevealingSelection ? ScrollAlignment::alignCenterAlways : ScrollAlignment::alignCenterIfNeeded;
         else
             alignment = m_alwaysAlignCursorOnScrollWhenRevealingSelection ? ScrollAlignment::alignTopAlways : ScrollAlignment::alignToEdgeIfNeeded;
@@ -595,7 +594,7 @@ void FrameSelection::updateAndRevealSelection(const AXTextStateChangeIntent& int
 
         revealSelection({ m_selectionRevealMode, alignment, revealExtent, scrollBehavior, onlyAllowForwardScrolling });
     }
-    if (!protect(document())->editor().ignoreSelectionChanges())
+    if (!keepAlive(document())->editor().ignoreSelectionChanges())
         notifyAccessibilityForSelectionChange(intent);
 }
 
@@ -635,8 +634,8 @@ void DragCaretController::nodeWillBeRemoved(Node& node)
 
 void DragCaretController::clearCaretPositionWithoutUpdatingStyle()
 {
-    if (RefPtr node = m_position.deepEquivalent().anchorNode())
-        invalidateCaretRect(node.get(), true);
+    if (auto* node = m_position.deepEquivalent().anchorNode())
+        invalidateCaretRect(node, true);
 
     m_position = { };
     clearCaretRect();
@@ -946,7 +945,7 @@ VisiblePosition FrameSelection::nextWordPositionForPlatform(const VisiblePositio
 {
     VisiblePosition positionAfterCurrentWord = nextWordPosition(originalPosition);
 
-    if (m_document && protect(document())->editor().behavior().shouldSkipSpaceWhenMovingRight()) {
+    if (m_document && keepAlive(document())->editor().behavior().shouldSkipSpaceWhenMovingRight()) {
         // In order to skip spaces when moving right, we advance one
         // word further and then move one word back. Given the
         // semantics of previousWordPosition() this will put us at the
@@ -1081,7 +1080,7 @@ VisiblePosition FrameSelection::modifyMovingRight(TextGranularity granularity, b
             pos = VisiblePosition(m_selection.extent(), m_selection.affinity()).right(true, reachedBoundary);
         break;
     case TextGranularity::WordGranularity: {
-        bool skipsSpaceWhenMovingRight = m_document && protect(document())->editor().behavior().shouldSkipSpaceWhenMovingRight();
+        bool skipsSpaceWhenMovingRight = m_document && keepAlive(document())->editor().behavior().shouldSkipSpaceWhenMovingRight();
         VisiblePosition currentPosition(m_selection.extent(), m_selection.affinity());
         pos = rightWordPosition(currentPosition, skipsSpaceWhenMovingRight);
         if (reachedBoundary)
@@ -1298,7 +1297,7 @@ VisiblePosition FrameSelection::modifyMovingLeft(TextGranularity granularity, bo
             pos = VisiblePosition(m_selection.extent(), m_selection.affinity()).left(true, reachedBoundary);
         break;
     case TextGranularity::WordGranularity: {
-        bool skipsSpaceWhenMovingRight = m_document && protect(document())->editor().behavior().shouldSkipSpaceWhenMovingRight();
+        bool skipsSpaceWhenMovingRight = m_document && keepAlive(document())->editor().behavior().shouldSkipSpaceWhenMovingRight();
         VisiblePosition currentPosition(m_selection.extent(), m_selection.affinity());
         pos = leftWordPosition(currentPosition, skipsSpaceWhenMovingRight);
         if (reachedBoundary)
@@ -1626,7 +1625,7 @@ bool FrameSelection::modify(Alteration alter, SelectionDirection direction, Text
     case Alteration::Extend:
         if (!m_selection.isCaret()
             && (granularity == TextGranularity::WordGranularity || granularity == TextGranularity::ParagraphGranularity || granularity == TextGranularity::LineGranularity)
-            && m_document && !protect(document())->editor().behavior().shouldExtendSelectionByWordOrLineAcrossCaret()) {
+            && m_document && !keepAlive(document())->editor().behavior().shouldExtendSelectionByWordOrLineAcrossCaret()) {
             // Don't let the selection go across the base position directly. Needed to match mac
             // behavior when, for instance, word-selecting backwards starting with the caret in
             // the middle of a word and then word-selecting forward, leaving the caret in the
@@ -1639,7 +1638,7 @@ bool FrameSelection::modify(Alteration alter, SelectionDirection direction, Text
 
         // Standard Mac behavior when extending to a boundary is grow the selection rather than leaving the
         // base in place and moving the extent. Matches NSTextView.
-        if (!m_document || !protect(document())->editor().behavior().shouldAlwaysGrowSelectionWhenExtendingToBoundary() || m_selection.isCaret() || !isBoundary(granularity))
+        if (!m_document || !keepAlive(document())->editor().behavior().shouldAlwaysGrowSelectionWhenExtendingToBoundary() || m_selection.isCaret() || !isBoundary(granularity))
             setExtent(position, userTriggered);
         else {
             TextDirection textDirection = directionOfEnclosingBlock();
@@ -1919,7 +1918,7 @@ bool FrameSelection::recomputeCaretRect()
     if (!shouldUpdateCaretRect())
         return false;
 
-    RefPtr document = m_document.get();
+    GCKeepAlivePtr document = m_document.get();
     if (!document)
         return false;
 
@@ -1942,7 +1941,7 @@ bool FrameSelection::recomputeCaretRect()
     }
     LayoutRect newRect = localCaretRectWithoutUpdate();
 
-    if (caretNode == m_previousCaretNode && oldRect == newRect && !m_absCaretBoundsDirty)
+    if (caretNode == m_previousCaretNode.get() && oldRect == newRect && !m_absCaretBoundsDirty)
         return false;
 
     IntRect oldAbsCaretBounds = m_absCaretBounds;
@@ -1955,7 +1954,7 @@ bool FrameSelection::recomputeCaretRect()
 
     m_absCaretBoundsDirty = false;
 
-    if (caretNode == m_previousCaretNode && oldAbsCaretBounds == m_absCaretBounds)
+    if (caretNode == m_previousCaretNode.get() && oldAbsCaretBounds == m_absCaretBounds)
         return false;
 
 #if ENABLE(TEXT_CARET)
@@ -1964,7 +1963,7 @@ bool FrameSelection::recomputeCaretRect()
         if (shouldRepaintCaret(view.get(), previousOrNewCaretNodeIsContentEditable)) {
             if (m_previousCaretNode)
                 repaintCaretForLocalRect(m_previousCaretNode.get(), oldRect, protect(m_caretAnimator).ptr());
-            m_previousCaretNode = caretNode;
+            m_previousCaretNode = caretNode.get();
             repaintCaretForLocalRect(caretNode.get(), newRect, protect(m_caretAnimator).ptr());
         }
     }
@@ -2014,7 +2013,7 @@ void CaretBase::invalidateCaretRect(Node* node, bool caretRectChanged, CaretAnim
 void FrameSelection::paintCaret(GraphicsContext& context, const LayoutPoint& paintOffset)
 {
     if (m_selection.isCaret() && m_selection.start().deprecatedNode())
-        CaretBase::paintCaret(protect(*m_selection.start().deprecatedNode()), context, paintOffset, protect(m_caretAnimator).ptr());
+        CaretBase::paintCaret(*m_selection.start().deprecatedNode(), context, paintOffset, protect(m_caretAnimator).ptr());
 }
 
 #if !(PLATFORM(IOS_FAMILY) && !PLATFORM(MACCATALYST)) && HAVE(REDESIGNED_TEXT_CURSOR)
@@ -2150,7 +2149,7 @@ Color CaretBase::computeCaretColor(const Style::ComputedStyle& elementStyle, con
 
 static Color caretColorForNode(const Node& node, const LayoutRect& caretRectInPainterSpace)
 {
-    RefPtr element = dynamicDowncast<Element>(node);
+    GCKeepAlivePtr element = dynamicDowncast<Element>(node);
     if (!element)
         element = node.parentElement();
     if (!element || !element->renderer())
@@ -2165,7 +2164,7 @@ static Color caretColorForNode(const Node& node, const LayoutRect& caretRectInPa
 
 Color FrameSelection::paintedCaretColor()
 {
-    RefPtr node = m_selection.start().deprecatedNode();
+    GCKeepAlivePtr node = m_selection.start().deprecatedNode();
     if (!node)
         return { };
 
@@ -2260,13 +2259,13 @@ bool FrameSelection::contains(const LayoutPoint& point) const
     if (!range)
         return false;
 
-    RefPtr document = m_document.get();
+    GCKeepAlivePtr document = m_document.get();
     if (!document)
         return false;
 
     HitTestResult result(point);
     document->hitTest(HitTestRequest(), result);
-    RefPtr innerNode = result.innerNode();
+    GCKeepAlivePtr innerNode = result.innerNode();
     if (!innerNode || !innerNode->renderer())
         return false;
 
@@ -2289,7 +2288,7 @@ bool FrameSelection::contains(const LayoutPoint& point) const
 void FrameSelection::selectFrameElementInParentIfFullySelected()
 {
     // Find the parent frame; if there is none, then we have nothing to do.
-    RefPtr document = m_document.get();
+    GCKeepAlivePtr document = m_document.get();
     if (!document)
         return;
     RefPtr frame { document->frame() };
@@ -2311,10 +2310,10 @@ void FrameSelection::selectFrameElementInParentIfFullySelected()
         return;
 
     // Get to the <iframe> or <frame> (or even <object>) element in the parent frame.
-    RefPtr ownerElement { document->ownerElement() };
+    GCKeepAlivePtr ownerElement { document->ownerElement() };
     if (!ownerElement)
         return;
-    RefPtr ownerElementParent { ownerElement->parentNode() };
+    GCKeepAlivePtr ownerElementParent { ownerElement->parentNode() };
     if (!ownerElementParent)
         return;
         
@@ -2342,7 +2341,7 @@ void FrameSelection::selectFrameElementInParentIfFullySelected()
 void FrameSelection::selectAll()
 {
     RefPtr focusedElement = m_document->focusedElement();
-    if (RefPtr selectElement = dynamicDowncast<HTMLSelectElement>(focusedElement)) {
+    if (auto* selectElement = dynamicDowncast<HTMLSelectElement>(focusedElement)) {
         if (selectElement->canSelectAll()) {
             selectElement->selectAll();
             return;
@@ -2350,10 +2349,10 @@ void FrameSelection::selectAll()
     }
 
     RefPtr<Node> root;
-    RefPtr<Node> selectStartTarget;
+    GCKeepAlivePtr<Node> selectStartTarget;
     if (m_selection.isContentEditable()) {
         root = highestEditableRoot(m_selection.start());
-        if (RefPtr shadowRoot = m_selection.nonBoundaryShadowTreeRootNode())
+        if (GCKeepAlivePtr shadowRoot = m_selection.nonBoundaryShadowTreeRootNode())
             selectStartTarget = shadowRoot->shadowHost();
         else
             selectStartTarget = root.get();
@@ -2436,7 +2435,7 @@ void FrameSelection::focusedOrActiveStateChanged()
 {
     bool activeAndFocused = isFocusedAndActive();
 
-    RefPtr document = m_document.get();
+    GCKeepAlivePtr document = m_document.get();
     document->updateStyleIfNeeded();
 
 #if USE(UIKIT_EDITING)
@@ -2468,9 +2467,9 @@ void FrameSelection::focusedOrActiveStateChanged()
 static Vector<Style::PseudoClassChangeInvalidation> invalidateFocusedElementAndShadowIncludingAncestors(Element* focusedElement, bool activeAndFocused)
 {
     Vector<Style::PseudoClassChangeInvalidation> invalidations;
-    for (RefPtr element = focusedElement; element; element = element->shadowHost()) {
+    for (GCKeepAlivePtr element = focusedElement; element; element = element->shadowHost()) {
         invalidations.append({ *element, { { CSSSelector::PseudoClass::Focus, activeAndFocused }, { CSSSelector::PseudoClass::FocusVisible, activeAndFocused } } });
-        for (Ref lineage : lineageOfType<Element>(*element))
+        for (auto& lineage : lineageOfType<Element>(*element))
             invalidations.append({ lineage, CSSSelector::PseudoClass::FocusWithin, activeAndFocused });
     }
     return invalidations;
@@ -2479,7 +2478,7 @@ static Vector<Style::PseudoClassChangeInvalidation> invalidateFocusedElementAndS
 void FrameSelection::pageActivationChanged()
 {
     bool isActive = isPageActive(m_document.get());
-    RefPtr focusedElement = m_document->focusedElement();
+    GCKeepAlivePtr focusedElement = m_document->focusedElement();
     {
         auto invalidations = invalidateFocusedElementAndShadowIncludingAncestors(focusedElement.get(), m_focused && isActive);
         m_isActive = isActive;
@@ -2494,7 +2493,7 @@ void FrameSelection::setFocused(bool isFocused)
         return;
 
     bool isActive = isPageActive(m_document.get());
-    RefPtr focusedElement = m_document->focusedElement();
+    GCKeepAlivePtr focusedElement = m_document->focusedElement();
     {
         auto invalidations = invalidateFocusedElementAndShadowIncludingAncestors(focusedElement.get(), isFocused && isActive);
         m_focused = isFocused;
@@ -2512,7 +2511,7 @@ bool FrameSelection::isFocusedAndActive() const
 #if ENABLE(TEXT_CARET)
 inline static bool shouldStopBlinkingDueToTypingCommand(Document* document)
 {
-    Ref editor = protect(document)->editor();
+    Ref editor = document->editor();
     RefPtr lastEditCommand = editor->lastEditCommand();
     return lastEditCommand && lastEditCommand->shouldStopCaretBlinking();
 }
@@ -2529,7 +2528,7 @@ void FrameSelection::updateAppearance()
     // the FrameSelection will paint a blinking caret as usual).
     VisibleSelection oldSelection = selection();
 
-    RefPtr document = m_document.get();
+    GCKeepAlivePtr document = m_document.get();
 #if ENABLE(TEXT_CARET)
     bool paintBlockCursor = m_shouldShowBlockCursor && m_selection.isCaret() && !isLogicalEndOfLine(m_selection.visibleEnd());
     bool caretRectChangedOrCleared = recomputeCaretRect();
@@ -2642,7 +2641,7 @@ void FrameSelection::setFocusedElementIfNeeded(OptionSet<SetSelectionOption> opt
     if (isNone() || !isFocused())
         return;
 
-    RefPtr document = m_document.get();
+    GCKeepAlivePtr document = m_document.get();
     bool caretBrowsing = document->settings().caretBrowsingEnabled();
     if (caretBrowsing) {
         if (RefPtr anchor = enclosingAnchorElement(m_selection.base())) {
@@ -2652,7 +2651,7 @@ void FrameSelection::setFocusedElementIfNeeded(OptionSet<SetSelectionOption> opt
         }
     }
 
-    if (RefPtr target = m_selection.rootEditableElement()) {
+    if (GCKeepAlivePtr target = m_selection.rootEditableElement()) {
         // Walk up the DOM tree to search for an element to focus.
         while (target) {
             // We don't want to set focus on a subframe when selecting in a parent frame,
@@ -2678,7 +2677,7 @@ void DragCaretController::paintDragCaret(LocalFrame* frame, GraphicsContext& p, 
 {
 #if ENABLE(TEXT_CARET)
     if (m_position.deepEquivalent().deprecatedNode() && m_position.deepEquivalent().deprecatedNode()->document().frame() == frame)
-        paintCaret(protect(*m_position.deepEquivalent().deprecatedNode()), p, paintOffset, nullptr);
+        paintCaret(*m_position.deepEquivalent().deprecatedNode(), p, paintOffset, nullptr);
 #else
     UNUSED_PARAM(frame);
     UNUSED_PARAM(p);
@@ -2780,8 +2779,8 @@ static RefPtr<HTMLFormElement> scanForForm(Element* start)
             return form;
         if (element->isFormListedElement())
             return element->asFormListedElement()->form();
-        if (RefPtr frameElement = dynamicDowncast<HTMLFrameElementBase>(element)) {
-            if (RefPtr contentDocument = frameElement->contentDocument()) {
+        if (GCKeepAlivePtr frameElement = dynamicDowncast<HTMLFrameElementBase>(element)) {
+            if (GCKeepAlivePtr contentDocument = frameElement->contentDocument()) {
                 if (RefPtr frameResult = scanForForm(protect(contentDocument->documentElement())))
                     return frameResult;
             }
@@ -2850,7 +2849,7 @@ void FrameSelection::revealSelection(const RevealSelectionOptions& revealSelecti
     // FIXME: This code only handles scrolling the startContainer's layer, but
     // the selection rect could intersect more than just that.
     // See <rdar://problem/4799899>.
-    protect(protect(protect(document())->frame())->view())->setLastUserScrollType(LocalFrameView::UserScrollType::Implicit);
+    protect(protect(keepAlive(document())->frame())->view())->setLastUserScrollType(LocalFrameView::UserScrollType::Implicit);
     LocalFrameView::scrollRectToVisible(rect, protect(*start.deprecatedNode()->renderer()), insideFixed, { revealSelectionOptions.selectionRevealMode, revealSelectionOptions.scrollAlignment, revealSelectionOptions.scrollAlignment, ShouldAllowCrossOriginScrolling::Yes, revealSelectionOptions.scrollBehavior, revealSelectionOptions.onlyAllowForwardScrolling });
     updateAppearance();
 
@@ -2869,7 +2868,7 @@ void FrameSelection::setSelectionFromNone()
     if (!m_document || !isNone() || !(protect(m_document)->hasEditableStyle() || caretBrowsing))
         return;
 
-    if (RefPtr body = m_document->body())
+    if (GCKeepAlivePtr body = m_document->body())
         setSelection(VisibleSelection(firstPositionInOrBeforeNode(body.get())));
 }
 
@@ -2887,7 +2886,7 @@ bool FrameSelection::shouldChangeSelection(const VisibleSelection& newSelection)
 
 bool FrameSelection::dispatchSelectStart()
 {
-    RefPtr selectStartTarget = m_selection.extent().containerNode();
+    GCKeepAlivePtr selectStartTarget = m_selection.extent().containerNode();
     if (!selectStartTarget)
         return true;
 
@@ -2900,14 +2899,14 @@ void FrameSelection::setShouldShowBlockCursor(bool shouldShowBlockCursor)
 {
     m_shouldShowBlockCursor = shouldShowBlockCursor;
 
-    protect(document())->updateLayoutIgnorePendingStylesheets();
+    document()->updateLayoutIgnorePendingStylesheets();
 
     updateAppearance();
 }
 
 void FrameSelection::updateAppearanceAfterUpdatingRendering()
 {
-    if (CheckedPtr client = protect(document())->editor().client())
+    if (CheckedPtr client = keepAlive(document())->editor().client())
         client->updateEditorStateAfterLayoutIfEditabilityChanged();
 
     setCaretRectNeedsUpdate();
@@ -3275,7 +3274,7 @@ void FrameSelection::updateFromAssociatedLiveRange(OptionSet<SetSelectionOption>
 
 void FrameSelection::updateOrDisassociateLiveRange(bool shouldMaintainLiveRange)
 {
-    if (RefPtr associatedDocument = document()) {
+    if (GCKeepAlivePtr associatedDocument = document()) {
         if (associatedDocument->quirks().shouldReuseLiveRangeForSelectionUpdate()) {
             auto range = m_selection.range();
             if (!containsEndpoints(m_document, range)) {

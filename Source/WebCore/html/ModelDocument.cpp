@@ -41,6 +41,7 @@
 #include "HTMLNames.h"
 #include "HTMLSourceElement.h"
 #include "HTMLStyleElement.h"
+#include "JSHTMLDocument.h"
 #include "LocalFrame.h"
 #include "LocalFrameLoaderClient.h"
 #include "RawDataDocumentParser.h"
@@ -50,7 +51,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(ModelDocument);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(ModelDocument, HTMLDocument);
 
 using namespace HTMLNames;
 
@@ -79,38 +80,38 @@ private:
 
 void ModelDocumentParser::createDocumentStructure()
 {
-    Ref document = *this->document();
+    GCKeepAliveRef document = *this->document();
 
-    auto rootElement = HTMLHtmlElement::create(document);
+    GCKeepAliveRef rootElement = HTMLHtmlElement::create(document);
     document->appendChild(rootElement);
     document->setCSSTarget(rootElement.ptr());
 
     if (document->frame())
         protect(document->frame())->injectUserScripts(UserScriptInjectionTime::DocumentStart);
 
-    auto headElement = HTMLHeadElement::create(document);
+    GCKeepAliveRef headElement = HTMLHeadElement::create(document);
     rootElement->appendChild(headElement);
 
-    auto metaElement = HTMLMetaElement::create(document);
+    GCKeepAliveRef metaElement = HTMLMetaElement::create(document);
     metaElement->setAttributeWithoutSynchronization(nameAttr, "viewport"_s);
     metaElement->setAttributeWithoutSynchronization(contentAttr, "width=device-width,initial-scale=1"_s);
     headElement->appendChild(metaElement);
 
-    auto styleElement = HTMLStyleElement::create(document);
+    GCKeepAliveRef styleElement = HTMLStyleElement::create(document);
     auto styleContent = "body { background-color: white; text-align: center; }\n"
         "@media (prefers-color-scheme: dark) { body { background-color: rgb(32, 32, 37); } }\n"
         "model { width: 80vw; height: 80vh; }\n"_s;
     styleElement->setTextContent(styleContent);
     headElement->appendChild(styleElement);
 
-    auto body = HTMLBodyElement::create(document);
+    GCKeepAliveRef body = HTMLBodyElement::create(document);
     rootElement->appendChild(body);
 
-    auto modelElement = HTMLModelElement::create(HTMLNames::modelTag, document);
+    GCKeepAliveRef modelElement = HTMLModelElement::create(HTMLNames::modelTag, document);
     m_modelElement = modelElement.get();
     modelElement->setAttributeWithoutSynchronization(interactiveAttr, emptyAtom());
 
-    auto sourceElement = HTMLSourceElement::create(HTMLNames::sourceTag, document);
+    GCKeepAliveRef sourceElement = HTMLSourceElement::create(HTMLNames::sourceTag, document);
     sourceElement->setAttributeWithoutSynchronization(srcAttr, AtomString { document->url().string() });
     if (RefPtr loader = document->loader())
         sourceElement->setAttributeWithoutSynchronization(typeAttr, AtomString { loader->responseMIMEType() });
@@ -136,7 +137,7 @@ void ModelDocumentParser::appendBytes(DocumentWriter&, std::span<const uint8_t>)
 
 void ModelDocumentParser::finish()
 {
-    protect(document())->finishedParsing();
+    document()->finishedParsing();
 }
 
 ModelDocument::ModelDocument(LocalFrame* frame, const Settings& settings, const URL& url)

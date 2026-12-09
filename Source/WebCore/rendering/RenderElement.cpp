@@ -197,7 +197,7 @@ RenderPtr<RenderElement> RenderElement::createFor(Element& element, UniqueRef<St
 {
     if (!rendererTypeOverride) {
         if (RefPtr styleImage = minimallySupportedContentDataImage(style->content()); styleImage && !element.isPseudoElement()) {
-            Style::loadPendingResources(style, protect(element.document()), &element);
+            Style::loadPendingResources(style, element.document(), &element);
             auto image = createRenderer<RenderImage>(RenderObject::Type::Image, element, WTF::move(style), styleImage.get());
             image->setIsGeneratedContent();
             return image;
@@ -555,7 +555,7 @@ bool RenderElement::repaintBeforeStyleChange(Style::Difference diff, const Style
 
 void RenderElement::initializeStyle()
 {
-    Style::loadPendingResources(protect(style()), protect(document()), protect(element()).get());
+    Style::loadPendingResources(protect(style()), document(), protect(element()).get());
 
     styleWillChange(Style::DifferenceResult::NewStyle, protect(style()));
     m_hasInitializedStyle = true;
@@ -605,7 +605,7 @@ UniqueRef<Style::ComputedStyle> RenderElement::setStyle(UniqueRef<Style::Compute
     diff.result = std::max(diff.result, minimalStyleDifference);
     diff = adjustStyleDifference(diff);
 
-    Style::loadPendingResources(style, protect(document()), protect(element()).get());
+    Style::loadPendingResources(style, document(), protect(element()).get());
 
     auto didRepaint = repaintBeforeStyleChange(diff, protect(this->style()), style);
     styleWillChange(diff, style);
@@ -962,7 +962,7 @@ void RenderElement::styleWillChange(Style::Difference diff, const Style::Compute
         bool inertChanged = style().effectiveInert() != newStyle.effectiveInert();
 
         if (visibilityChanged || inertChanged) {
-            Ref document = this->document();
+            GCKeepAliveRef document = this->document();
             if (CheckedPtr cache = document->existingAXObjectCache())
                 cache->onInertOrVisibilityChange(*this);
         }
@@ -1815,7 +1815,7 @@ bool RenderElement::isVisibleInViewport() const
 
 void RenderElement::imageFrameAvailable(const Style::Image& image)
 {
-    if (RefPtr element = this->element()) {
+    if (auto* element = this->element()) {
         if (RefPtr cachedImage = image.cachedImage(); cachedImage && protect(cachedImage->image())->isBitmapImage())
             element->dispatchWebKitImageReadyEventForTesting();
     }
@@ -1838,14 +1838,14 @@ void RenderElement::imageFinishedLoading(const Style::Image& image)
 
 bool RenderElement::allowsAnimation() const
 {
-    if (RefPtr imageElement = dynamicDowncast<HTMLImageElement>(element()))
+    if (auto* imageElement = dynamicDowncast<HTMLImageElement>(element()))
         return imageElement->allowsAnimation();
     return page().imageAnimationEnabled();
 }
 
 Ref<ImageAnimationTimeline> RenderElement::imageAnimationTimeline() const
 {
-    if (RefPtr imageElement = dynamicDowncast<HTMLImageElement>(element()))
+    if (auto* imageElement = dynamicDowncast<HTMLImageElement>(element()))
         return imageElement->imageAnimationTimeline();
     return page().imageAnimationTimeline();
 }
@@ -1857,12 +1857,12 @@ void RenderElement::imageContentChanged(const Style::Image& image)
 
     if (!document().hasHDRContent()) {
         if (hasHDRContent)
-            protect(document())->setHasHDRContent();
+            document().setHasHDRContent();
     }
 
     if (document().hasHDRContent()) {
         if (hasHDRContent) {
-            RefPtr element = this->element();
+            auto* element = this->element();
             if (element)
                 element->invalidateStyleAndLayerComposition();
         }
@@ -1880,7 +1880,7 @@ void RenderElement::imageContentChanged(const Style::Image& image)
 void RenderElement::scheduleRenderingUpdateForImage(const Style::Image& image)
 {
     if (RefPtr cachedImage = image.cachedImage())
-        protect(protect(document())->cachedResourceLoader())->scheduleRenderingUpdateForImage(*cachedImage);
+        protect(keepAlive(document())->cachedResourceLoader())->scheduleRenderingUpdateForImage(*cachedImage);
 }
 
 bool RenderElement::repaintForPausedImageAnimationsIfNeeded(const IntRect& visibleRect)
@@ -1942,14 +1942,14 @@ std::unique_ptr<Style::ComputedStyle> RenderElement::resolvePseudoElementStyle(c
     if (isAnonymous())
         return nullptr;
 
-    Ref element = *this->element();
+    GCKeepAliveRef element = *this->element();
     Ref styleResolver = element->styleResolver();
 
     auto resolvedStyle = styleResolver->styleForPseudoElement(element, pseudoElementRequest, { parentStyle });
     if (!resolvedStyle)
         return nullptr;
 
-    Style::loadPendingResources(protect(*resolvedStyle->style), protect(document()), element.ptr());
+    Style::loadPendingResources(protect(*resolvedStyle->style), document(), element.ptr());
 
     return WTF::move(resolvedStyle->style);
 }
@@ -2542,7 +2542,7 @@ void RenderElement::clearReferencedSVGResources()
 // This needs to run when the entire render tree has been constructed, so can't be called from styleDidChange.
 void RenderElement::updateReferencedSVGResources()
 {
-    auto referencedElementIDs = ReferencedSVGResources::referencedSVGResourceIDs(protect(style()), protect(document()));
+    auto referencedElementIDs = ReferencedSVGResources::referencedSVGResourceIDs(protect(style()), document());
     if (!referencedElementIDs.isEmpty())
         ensureReferencedSVGResources().updateReferencedResources(protect(treeScopeForSVGReferences()), referencedElementIDs);
     else
@@ -2624,7 +2624,7 @@ static RenderObject::BlockContentHeightType includeNonFixedHeight(const RenderOb
 
 void RenderElement::adjustFontSizesOnBlocks(float size, float visibleWidth)
 {
-    RefPtr document = view().frameView().frame().document();
+    GCKeepAlivePtr document = view().frameView().frame().document();
     if (!document)
         return;
 
@@ -2654,7 +2654,7 @@ void RenderElement::adjustFontSizesOnBlocks(float size, float visibleWidth)
 
 void RenderElement::resetTextAutosizing()
 {
-    RefPtr document = view().frameView().frame().document();
+    GCKeepAlivePtr document = view().frameView().frame().document();
     if (!document)
         return;
 

@@ -39,6 +39,7 @@
 #include "DataCue.h"
 #include "Event.h"
 #include "ExceptionOr.h"
+#include "JSTextTrack.h"
 #include "MediaQueryEvaluator.h"
 #include "RuleSet.h"
 #include "RuleSetBuilder.h"
@@ -51,11 +52,13 @@
 #include "VTTRegionList.h"
 #include <numeric>
 #include <wtf/NeverDestroyed.h>
-#include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(TextTrack);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(TextTrack);
+
+static_assert(GCMemberTraits<TextTrackCueList>::kind == GCMemberKind::GC, "TextTrack::visitGCMembers() must trace its cue list");
+static_assert(GCMemberTraits<VTTRegionList>::kind == GCMemberKind::GC, "TextTrack::visitGCMembers() must trace its region list");
 
 static const AtomString& descriptionsKeyword()
 {
@@ -81,6 +84,9 @@ static const AtomString& forcedKeyword()
     return forced;
 }
 
+// The caption menu items are never in a track list. They are pinned forever and must never be exposed to script:
+// an exposed cell keeps its realm's global object (and so its document) alive, and so does an isolated world's
+// wrapper of a marked cell. MediaControlsHost gives script per-element stand-ins (MediaControlsHost::exposedMenuItem()).
 TextTrack& TextTrack::captionMenuOffItemSingleton()
 {
     static NeverDestroyed<Ref<TextTrack>> off = TextTrack::create(nullptr, "off menu item"_s, emptyAtom(), emptyAtom(), emptyAtom());
@@ -115,19 +121,21 @@ TextTrack::Kind TextTrack::convertKind(const AtomString& kind)
 }
 
 TextTrack::TextTrack(ScriptExecutionContext* context, const AtomString& kind, TrackID id, const AtomString& label, const AtomString& language, TextTrackType type)
-    : TrackBase(context, TrackBase::TextTrack, std::nullopt, id, label, language)
+    : TrackBase(TrackBase::TextTrack, std::nullopt, id, label, language)
     , ActiveDOMObject(context)
     , m_kind(convertKind(kind))
     , m_trackType(type)
 {
+    didConstructTextTrackGCRoot();
 }
 
 TextTrack::TextTrack(ScriptExecutionContext* context, const AtomString& kind, const AtomString& id, const AtomString& label, const AtomString& language, TextTrackType type)
-    : TrackBase(context, TrackBase::TextTrack, id, 0, label, language)
+    : TrackBase(TrackBase::TextTrack, id, 0, label, language)
     , ActiveDOMObject(context)
     , m_kind(convertKind(kind))
     , m_trackType(type)
 {
+    didConstructTextTrackGCRoot();
 }
 
 Ref<TextTrack> TextTrack::create(ScriptExecutionContext* context, const AtomString& kind, TrackID id, const AtomString& label, const AtomString& language)
@@ -144,20 +152,31 @@ Ref<TextTrack> TextTrack::create(ScriptExecutionContext* context, const AtomStri
     return textTrack;
 }
 
-TextTrack::~TextTrack()
+void TextTrack::didConstructTextTrackGCRoot()
 {
-    if (m_cues) {
-        m_clients.forEach([this](auto& client) {
-            client.textTrackRemoveCues(*this, *m_cues);
-        });
-        for (size_t i = 0; i < m_cues->length(); ++i)
-            protect(m_cues->item(i))->setTrack(nullptr);
-    }
+    // GCMemberTraits<EventTarget> finds the cell at (EventTarget*) - 16.
+    RELEASE_ASSERT(std::bit_cast<uintptr_t>(static_cast<EventTarget*>(this)) == std::bit_cast<uintptr_t>(this));
+    setEventTargetFlag(EventTargetFlag::IsGCAllocatedNonNode);
+    didConstructTrackGCRoot(this);
 }
+
+// At sweep. A track dies only with its cues (they trace it, and it traces them), and its clients either trace it
+// (the media element's list, a <track> element) or have already removed its cues (HTMLMediaElement::removeTextTrack()),
+// so there is nothing to tell them; its client set is weak.
+TextTrack::~TextTrack() = default;
+
+template<typename Visitor>
+void TextTrack::visitGCMembers(Visitor& visitor) const
+{
+    m_cues.visit(visitor, *this);
+    m_regions.visit(visitor, *this);
+}
+
+template void TextTrack::visitGCMembers(JSC::AbstractSlotVisitor&) const;
+template void TextTrack::visitGCMembers(JSC::SlotVisitor&) const;
 
 void TextTrack::didMoveToNewDocument(Document& newDocument)
 {
-    TrackBase::didMoveToNewDocument(newDocument);
     ActiveDOMObject::didMoveToNewDocument(newDocument);
     if (m_cues)
         m_cues->didMoveToNewDocument(newDocument);
@@ -468,7 +487,7 @@ void TextTrack::removeCuesNotInTimeRanges(const PlatformTimeRanges& buffered)
 VTTRegionList& TextTrack::ensureVTTRegionList()
 {
     if (!m_regions)
-        lazyInitialize(m_regions, VTTRegionList::create());
+        m_regions.set(*this, VTTRegionList::create());
 
     return *m_regions;
 }
@@ -533,7 +552,7 @@ bool TextTrack::isSpoken()
 TextTrackCueList& TextTrack::ensureTextTrackCueList()
 {
     if (!m_cues)
-        lazyInitialize(m_cues, TextTrackCueList::create());
+        m_cues.set(*this, TextTrackCueList::create());
     return *m_cues;
 }
 

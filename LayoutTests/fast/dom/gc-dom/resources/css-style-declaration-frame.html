@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html>
+<head>
+<style id="sheet">
+.a { color: red; }
+@keyframes k { from { opacity: 0; } to { opacity: 1; } }
+@font-face { font-family: f; src: local(Helvetica); }
+@page { margin: 1in; }
+</style>
+</head>
+<body>
+<script>
+// Expando cycles between CSS declarations and their owners, each also referencing this document.
+var styleElement = document.getElementById("sheet");
+var rules = styleElement.sheet.cssRules;
+rules[0].style.rule = rules[0];
+rules[0].style.owner = styleElement;
+rules[0].style.doc = document;
+rules[1].cssRules[0].style.rule = rules[1];
+rules[1].cssRules[0].style.doc = document;
+rules[2].style.rule = rules[2];
+rules[2].style.doc = document;
+rules[3].style.rule = rules[3];
+rules[3].style.doc = document;
+
+var constructed = new CSSStyleSheet();
+constructed.replaceSync(".b { color: blue; }");
+document.adoptedStyleSheets = [constructed];
+constructed.cssRules[0].style.sheet = constructed;
+constructed.cssRules[0].style.doc = document;
+
+for (var i = 0; i < 10; ++i) {
+    var element = document.body.appendChild(document.createElement("div"));
+    element.style.color = "green";
+    element.x = element.style;
+    element.style.owner = element;
+    element.style.doc = document;
+    element.style.value = element.style.getPropertyCSSValue("color");
+    element.style.value.owner = element;
+
+    var computed = getComputedStyle(element);
+    computed.owner = element;
+    computed.doc = document;
+    element.computed = computed;
+}
+document.body.computed = getComputedStyle(document.body);
+document.body.computed.doc = document;
+</script>
+</body>
+</html>

@@ -32,6 +32,7 @@
 #include "MultiChannelResampler.h"
 #include <memory>
 #include <wtf/Lock.h>
+#include <wtf/WeakPtr.h>
 
 namespace WebCore {
 
@@ -49,7 +50,12 @@ public:
 
     USING_CAN_MAKE_WEAKPTR(AudioNode);
 
-    HTMLMediaElement& mediaElement() LIFETIME_BOUND { return m_mediaElement; }
+    // Main thread. JS reaches the node only through its own wrapper, which keeps the element alive.
+    HTMLMediaElement& mediaElement() LIFETIME_BOUND { return *m_mediaElement; }
+    // GC thread: the element whose opaque root the JS wrapper adds. Only read while the wrapper is
+    // being visited; the element is then held by its own wrapper, which this wrapper has kept alive
+    // since the node was created (the element came from JS), or by the context reference pin.
+    HTMLMediaElement* mediaElementForGCMarkingInGCThread() const { return m_mediaElement.get(); }
 
     // AudioNode
     void process(size_t framesToProcess) final;
@@ -58,6 +64,9 @@ public:
     void setFormat(size_t numberOfChannels, float sampleRate) final;
     void ref() const final { AudioNode::ref(); }
     void deref() const final { AudioNode::deref(); }
+
+    // AudioNode. The context no longer references this node (its audio thread has finished).
+    void didLoseContextReference() final;
 
     Lock& processLock() LIFETIME_BOUND WTF_RETURNS_LOCK(m_processLock) { return m_processLock; }
 
@@ -75,8 +84,18 @@ private:
 
     bool wouldTaintOrigin();
 
-    const Ref<HTMLMediaElement> m_mediaElement;
+    // GC DOM Phase 2 (must-convert #40, fix 2T): this refcounted node, whose lifetime JS controls,
+    // holds its element weakly, and its JS wrapper keeps the element alive
+    // (JSMediaElementAudioSourceNode::visitAdditionalChildrenInGCThread()). JS gets the node only from
+    // createMediaElementSource() and the constructor, which take the element from JS, and no API
+    // returns an existing node, so the wrapper lives from the node's creation on and keeps the
+    // element's wrapper (which holds the element) alive for as long as JS can reach the node.
+    WeakPtr<HTMLMediaElement> m_mediaElement;
     Lock m_processLock;
+    // A pin while the context references this node (from creation until the context's audio thread
+    // has finished, see BaseAudioContext::sourceNodeWillBeginPlayback()), whether or not JS does: the
+    // node renders the element's audio, on the audio thread, which uses this pointer.
+    RefPtr<HTMLMediaElement> m_mediaElementWhileReferencedByContext WTF_GUARDED_BY_LOCK(m_processLock);
 
     unsigned m_sourceNumberOfChannels WTF_GUARDED_BY_LOCK(m_processLock) { 0 };
     double m_sourceSampleRate WTF_GUARDED_BY_LOCK(m_processLock) { 0 };

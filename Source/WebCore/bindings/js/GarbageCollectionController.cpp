@@ -27,6 +27,9 @@
 #include "GarbageCollectionController.h"
 
 #include "CommonVM.h"
+#include "DOMWindow.h"
+#include "GCAllocation.h"
+#include "GCDOMHeap.h"
 #include "JSHTMLDocument.h"
 #include "Location.h"
 #include "WorkerGlobalScope.h"
@@ -84,13 +87,32 @@ void GarbageCollectionController::gcTimerFired()
     commonVM().heap.collectNow(Async, CollectionScope::Full);
 }
 
-void GarbageCollectionController::garbageCollectNow()
+NEVER_INLINE static void collectNowAndRunDeferredWork()
 {
     JSLockHolder lock(commonVM());
     if (!commonVM().heap.currentThreadIsDoingGCWork()) {
         commonVM().heap.collectNow(Sync, CollectionScope::Full);
+        // A synchronous collection also sweeps. GC DOM destructors that ran in that sweep
+        // deferred their refcounted releases; run them now, as a refcounted wrapper's
+        // destructor would have, so that callers (tests) see the released objects gone.
+        auto& domHeap = gcDOMHeap(commonVM());
+        domHeap.moveDeathCallbacksOfDeadObjectsToDeferredWork();
+        drainDeferredGCWork(commonVM());
+        // The sweep and the deferred work released pins; drop their entries and give back the lists' unused
+        // capacity before the free memory goes back to the system.
+        domHeap.runListUpkeep(GCDOMHeap::ListUpkeep::All);
         WTF::releaseFastMallocFreeMemory();
     }
+}
+
+void GarbageCollectionController::garbageCollectNow()
+{
+    // The collection scans this thread's stack conservatively, and its frames land on the dead stack below this
+    // one. Clear it first: what the caller's earlier calls left there (their loops over nodes, documents and media
+    // elements) must not be a root of a collection that is meant to free everything unreachable (tests, the
+    // --world-leaks check, releaseMemory()). Callers must not keep such pointers in their own frame either.
+    clearDeadStackBelowCaller();
+    collectNowAndRunDeferredWork();
 }
 
 void GarbageCollectionController::garbageCollectNowIfNotDoneRecently()

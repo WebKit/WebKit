@@ -34,7 +34,7 @@ class AudioBuffer;
 struct AudioProcessingEventInit;
     
 class AudioProcessingEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(AudioProcessingEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(AudioProcessingEvent);
 public:
     static Ref<AudioProcessingEvent> create(RefPtr<AudioBuffer>&& inputBuffer, RefPtr<AudioBuffer>&& outputBuffer, double playbackTime)
     {

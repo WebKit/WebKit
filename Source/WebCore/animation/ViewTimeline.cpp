@@ -61,7 +61,7 @@ ExceptionOr<Ref<ViewTimeline>> ViewTimeline::create(Document& document, ViewTime
     auto viewTimeline = ViewTimeline::create({ nullAtom() }, options.axis, WTF::move(*insets), Style::ZoomFactor::none());
 
     viewTimeline->setSubject(options.subject.ptr());
-    protect(options.subject->document())->updateLayoutIgnorePendingStylesheets();
+    options.subject->document().updateLayoutIgnorePendingStylesheets();
     viewTimeline->cacheCurrentTime();
 
     return viewTimeline;
@@ -108,13 +108,13 @@ void ViewTimeline::setSubject(const Styleable& styleable)
 
     removeTimelineFromDocument(protect(previousSubject.get()));
 
-    protect(protect(styleable.element->document())->ensureTimelinesController())->addTimeline(*this);
+    protect(keepAlive(styleable.element->document())->ensureTimelinesController())->addTimeline(*this);
 }
 
 AnimationTimelinesController* ViewTimeline::controller() const
 {
     if (auto subject = m_subject.styleable())
-        return &protect(subject->element->document())->ensureTimelinesController();
+        return &subject->element->document().ensureTimelinesController();
     return nullptr;
 }
 
@@ -344,7 +344,7 @@ Style::SingleAnimationRange ViewTimeline::defaultRange() const
 RefPtr<Element> ViewTimeline::bindingsSource() const
 {
     if (auto subject = m_subject.styleable())
-        protect(subject->element->document())->updateStyleIfNeeded();
+        subject->element->document().updateStyleIfNeeded();
     return ScrollTimeline::bindingsSource();
 }
 

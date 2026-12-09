@@ -147,7 +147,7 @@ void HTMLVideoElementCaptionDisplaySettings::showCaptionDisplaySettings(HTMLVide
 
     ResolvedCaptionDisplaySettingsOptions resolvedOptions;
     if (options) {
-        if (RefPtr anchorElement = dynamicDowncast<Element>(options->anchorNode.get()))
+        if (GCKeepAlivePtr anchorElement = dynamicDowncast<Element>(options->anchorNode.get()))
             resolvedOptions.anchorBounds = anchorElement->boundingBoxInMainFrameViewCoordinates();
         if (!options->positionArea.isEmpty())
             parsePositionAreaString(options->positionArea, resolvedOptions);

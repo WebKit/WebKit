@@ -89,7 +89,7 @@ void AccessibilitySpinButton::addChildren()
 void AccessibilitySpinButton::step(int amount)
 {
     AX_ASSERT(m_spinButtonElement);
-    if (RefPtr element = m_spinButtonElement.get())
+    if (auto* element = m_spinButtonElement.get())
         element->step(amount);
 }
 

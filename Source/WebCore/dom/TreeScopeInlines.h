@@ -92,7 +92,7 @@ inline bool TreeScope::containsMultipleElementsWithName(const AtomString& name) 
 inline void TreeScope::setDocumentScope(Document& document)
 {
     Locker locker { treeScopeMutationLock() };
-    m_documentScope = document;
+    m_documentScope.set(m_rootNode.get(), &document);
 }
 
 ALWAYS_INLINE Lock& TreeScope::treeScopeMutationLock()

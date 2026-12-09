@@ -42,7 +42,7 @@ class JSDOMGlobalObject;
 class ScriptExecutionContext;
 class WebCoreOpaqueRoot;
 
-class AbortSignal final : public RefCounted<AbortSignal>, public EventTarget, private ContextDestructionObserver {
+class AbortSignal final : public RefCounted<AbortSignal>, public ScriptWrappableEventTarget, private ContextDestructionObserver {
     WTF_MAKE_TZONE_ALLOCATED_EXPORT(AbortSignal, WEBCORE_EXPORT);
 public:
     NODELETE static Ref<AbortSignal> create(ScriptExecutionContext*);
@@ -64,6 +64,9 @@ public:
     void signalFollow(AbortSignal&);
 
     bool aborted() const { return m_aborted; }
+    // Between being marked aborted and the end of its abort steps, which fire its abort event. A dependent signal's
+    // abort steps run after its source signal's, i.e. after script ran.
+    bool hasPendingAbortSteps() const { return m_hasPendingAbortSteps; }
     const JSValueInWrappedObject& reason() const LIFETIME_BOUND { return m_reason; }
 
     bool hasActiveTimeoutTimer() const { return m_hasActiveTimeoutTimer; }
@@ -87,7 +90,6 @@ public:
 private:
     enum class Aborted : bool { No, Yes };
     AbortSignal(ScriptExecutionContext*, Aborted = Aborted::No);
-    AbortSignal(JSC::JSGlobalObject&, ScriptExecutionContext*, Aborted, JSC::JSValue reason);
 
     void setHasActiveTimeoutTimer(bool hasActiveTimeoutTimer) { m_hasActiveTimeoutTimer = hasActiveTimeoutTimer; }
 
@@ -113,6 +115,7 @@ private:
     uint32_t m_algorithmIdentifier { 0 };
     uint32_t m_removedAlgorithmCount { 0 };
     bool m_aborted { false };
+    bool m_hasPendingAbortSteps { false };
     bool m_hasActiveTimeoutTimer { false };
     bool m_hasAbortEventListener { false };
     bool m_isDependent { false };

@@ -98,7 +98,7 @@ Vector<Ref<WebSocket>> PageNetworkAgent::activeWebSockets()
         if (!channel->hasCreatedHandshake())
             continue;
 
-        RefPtr document = dynamicDowncast<Document>(webSocket->scriptExecutionContext());
+        GCKeepAlivePtr document = dynamicDowncast<Document>(webSocket->scriptExecutionContext());
         if (!document)
             continue;
 

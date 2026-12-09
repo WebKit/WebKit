@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html>
+<body>
+<div id="container"><p id="a">a</p><p id="b">b<span id="c">c</span></p><p id="d">d</p></div>
+<script src="../../../resources/js-test.js"></script>
+<script>
+description("GC-allocated TreeWalker and NodeIterator: identity, expandos, traced node pointers and node-removal updates survive GC.");
+
+var container = document.getElementById("container");
+
+// TreeWalker: the wrapper is the object; expandos and identity survive GC.
+var walkerHolder = { walker: document.createTreeWalker(container, NodeFilter.SHOW_ELEMENT) };
+walkerHolder.walker.expando = "walker expando";
+walkerHolder.walker.nextNode();
+walkerHolder.walker.nextNode();
+gc();
+gc();
+shouldBeEqualToString("walkerHolder.walker.expando", "walker expando");
+shouldBeEqualToString("walkerHolder.walker.currentNode.id", "b");
+shouldBe("walkerHolder.walker.root", "container");
+
+// The current node of a TreeWalker keeps its (detached) tree's wrappers alive.
+var detachedRoot = document.createElement("div");
+detachedRoot.innerHTML = "<span><b>x</b></span>";
+detachedRoot.firstChild.firstChild.expando = "detached expando";
+walkerHolder.detachedWalker = document.createTreeWalker(detachedRoot);
+walkerHolder.detachedWalker.currentNode = detachedRoot.firstChild.firstChild;
+detachedRoot = null;
+gc();
+gc();
+shouldBeEqualToString("walkerHolder.detachedWalker.currentNode.expando", "detached expando");
+shouldBeEqualToString("walkerHolder.detachedWalker.root.firstChild.firstChild.expando", "detached expando");
+
+// A filter callback stays alive while its walker is alive.
+walkerHolder.filtered = document.createTreeWalker(container, NodeFilter.SHOW_ELEMENT, { acceptNode: function(node) { return node.id == "d" ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP; } });
+gc();
+gc();
+shouldBeEqualToString("walkerHolder.filtered.nextNode().id", "d");
+
+// NodeIterator: the document keeps updating live iterators across GC.
+var iterator = document.createNodeIterator(container, NodeFilter.SHOW_ELEMENT);
+iterator.expando = 1;
+shouldBeEqualToString("iterator.nextNode().id", "container");
+shouldBeEqualToString("iterator.nextNode().id", "a");
+shouldBeEqualToString("iterator.nextNode().id", "b");
+gc();
+gc();
+shouldBe("iterator.expando", "1");
+container.removeChild(document.getElementById("b"));
+shouldBe("iterator.referenceNode", "document.getElementById('a').firstChild");
+shouldBeEqualToString("iterator.nextNode().id", "d");
+
+// Dead iterators drop out of the document's set: removals after GC must not touch them.
+(function() {
+    for (var i = 0; i < 200; ++i) {
+        var it = document.createNodeIterator(container);
+        it.nextNode();
+        it.nextNode();
+    }
+})();
+gc();
+gc();
+container.removeChild(document.getElementById("a"));
+container.appendChild(document.createElement("i"));
+shouldBeEqualToString("iterator.referenceNode.id", "d");
+shouldBe("iterator.nextNode().tagName", "'I'");
+
+// Moving the root to another document moves the iterator with it.
+var otherDocument = document.implementation.createHTMLDocument("");
+var movedRoot = document.createElement("div");
+movedRoot.innerHTML = "<em>1</em><em>2</em>";
+var movedIterator = document.createNodeIterator(movedRoot);
+movedIterator.nextNode();
+movedIterator.nextNode();
+otherDocument.body.appendChild(movedRoot);
+gc();
+movedRoot.removeChild(movedRoot.firstChild);
+shouldBe("movedIterator.referenceNode", "movedRoot");
+</script>
+</body>
+</html>

@@ -788,6 +788,10 @@ static void _WebThreadLock()
             CRASH();
         }
     }
+
+    // Holding the web lock makes this thread the main thread, which allocates GC-allocated DOM objects in
+    // commonVM() without the JSLock. The heap has to scan this thread's stack for them.
+    WebCore::registerCurrentThreadWithCommonVMHeapIfNeeded();
 }
 
 void WebThreadLock(void)

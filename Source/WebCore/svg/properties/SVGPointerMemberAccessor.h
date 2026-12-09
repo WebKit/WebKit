@@ -44,6 +44,11 @@ public:
 
     void detach(const OwnerType& owner) const override
     {
+        // Only the owner's GC destruction detaches (SVGElement::willBeDestroyedByGC()). A property that only the
+        // owner refs is destroyed with it right after, and nothing reaches it in between, so it needs no detach: that
+        // saves a ref, the owner lock and a deref per property at sweep (H5).
+        if (property(owner)->hasOneRef())
+            return;
         protect(property(owner))->detach();
     }
 

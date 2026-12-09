@@ -52,7 +52,7 @@ WakeLockSentinel::~WakeLockSentinel() = default;
 void WakeLockSentinel::release(Ref<DeferredPromise>&& promise)
 {
     if (!m_wasReleased) {
-        if (RefPtr document = downcast<Document>(scriptExecutionContext())) {
+        if (GCKeepAlivePtr document = downcast<Document>(scriptExecutionContext())) {
             Ref wakeLockManagerRef { document->wakeLockManager() };
             Ref { *this }->release(wakeLockManagerRef.get());
         }

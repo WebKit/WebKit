@@ -32,12 +32,12 @@ class HTMLPlugInElement;
 class PluginViewBase;
 
 class PluginDocument final : public HTMLDocument {
-    WTF_MAKE_TZONE_ALLOCATED(PluginDocument);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(PluginDocument);
+    WEBCORE_MAKE_NODE_ALLOCATED(PluginDocument);
 public:
-    static Ref<PluginDocument> create(LocalFrame& frame, const URL& url)
+    template<typename Visitor> void visitGCMembers(Visitor&) const; // + its GCMembers (phase3-spec §8.2)
+    static PluginDocument& create(LocalFrame& frame, const URL& url)
     {
-        auto document = adoptRef(*new PluginDocument(frame, url));
+        GCKeepAliveRef document = *new PluginDocument(frame, url);
         document->addToContextsMap();
         return document;
     }
@@ -58,7 +58,7 @@ private:
 
     Ref<DocumentParser> createParser() final;
 
-    RefPtr<HTMLPlugInElement> m_pluginElement;
+    GCMember<HTMLPlugInElement> m_pluginElement;
     bool m_shouldLoadPluginManually { true };
 };
 

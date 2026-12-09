@@ -1,0 +1,11 @@
+A renderer points to its node with a plain pointer that it forgets when it is destroyed. Renderers that wait on the detached renderer list do not keep their nodes alive, and deleting them after their nodes are collected does not touch the nodes.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS extraLiveNodes <= 20 is true
+PASS No crash.
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

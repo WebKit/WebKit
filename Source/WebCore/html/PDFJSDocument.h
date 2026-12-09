@@ -35,12 +35,12 @@ class HTMLIFrameElement;
 class PDFJSDocumentEventListener;
 
 class PDFJSDocument final : public HTMLDocument {
-    WTF_MAKE_TZONE_ALLOCATED(PDFJSDocument);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(PDFJSDocument);
+    WEBCORE_MAKE_NODE_ALLOCATED(PDFJSDocument);
 public:
-    static Ref<PDFJSDocument> create(LocalFrame& frame, const URL& url)
+    template<typename Visitor> void visitGCMembers(Visitor&) const; // + its GCMembers (phase3-spec §8.2)
+    static PDFJSDocument& create(LocalFrame& frame, const URL& url)
     {
-        Ref document = adoptRef(*new PDFJSDocument(frame, url));
+        GCKeepAliveRef document = *new PDFJSDocument(frame, url);
         document->addToContextsMap();
         return document;
     }
@@ -67,8 +67,8 @@ private:
     bool m_injectedStyleAndScript { false };
     bool m_isFinishedParsing { false };
     bool m_isContentScriptLoaded { false };
-    const RefPtr<HTMLIFrameElement> m_iframe;
-    RefPtr<HTMLScriptElement> m_script;
+    GCMember<HTMLIFrameElement> m_iframe;
+    GCMember<HTMLScriptElement> m_script;
     RefPtr<PDFJSDocumentEventListener> m_listener;
 };
 

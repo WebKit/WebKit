@@ -1,0 +1,9 @@
+settings set target.process.stop-on-exec false
+breakpoint set -F 'WebCore::GCDOMHeap::reconcileAtGCEnd(JSC::CollectionScope)'
+breakpoint command add 1
+frame variable scope this->m_pins.m_size this->m_youngPinsBegin this->m_weak.m_size this->m_conditional.m_size this->m_pendingActivity.m_size this->m_deathCallbacks.m_size this->m_pinListCompactionCount
+# The g_gcDOM* counters count only in a build with -DGC_DOM_MEASUREMENT_COUNTERS=1 (GCDOMHeap.cpp).
+script [lldb.debugger.HandleCommand('target variable WebCore::g_gcDOM' + n) for n in ('PinListAppendCount', 'PinnedConstructionCount', 'RootedNodeVectorRegistrationCount')]
+continue
+DONE
+continue

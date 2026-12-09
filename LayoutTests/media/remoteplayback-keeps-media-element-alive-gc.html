@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script src="../resources/js-test.js"></script>
+<script>
+description("A held media element's RemotePlayback object (video.remote) keeps its media element and the element's tree alive, and the element is collected once the RemotePlayback object is dropped.");
+
+jsTestIsAsync = true;
+
+const count = 20;
+const maxTasks = 200;
+var remotes = [];
+var videoIdentifiers = [];
+var parentIdentifiers = [];
+var controlIdentifiers = [];
+
+function liveCount(identifiers) {
+    return identifiers.filter((identifier) => internals.isElementAlive(identifier)).length;
+}
+
+(() => {
+    for (let i = 0; i < count; ++i) {
+        const video = document.createElement("video");
+        const parent = document.createElement("div");
+        parent.appendChild(video);
+        videoIdentifiers.push(internals.elementIdentifier(video));
+        parentIdentifiers.push(internals.elementIdentifier(parent));
+        remotes.push(video.remote);
+
+        // Nothing holds these. A new media element stays alive for a short while after it becomes unreachable, so the
+        // test waits until these are collected before it checks that the held ones are not.
+        controlIdentifiers.push(internals.elementIdentifier(document.createElement("video")));
+    }
+})();
+
+async function collectUntil(predicate) {
+    for (let task = 0; task < maxTasks && !predicate(); ++task) {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        gc();
+    }
+}
+
+var aliveVideos;
+var aliveParents;
+
+async function runTest() {
+    await collectUntil(() => liveCount(controlIdentifiers) < count / 2);
+    shouldBeTrue("liveCount(controlIdentifiers) < count / 2");
+
+    aliveVideos = liveCount(videoIdentifiers);
+    aliveParents = liveCount(parentIdentifiers);
+    shouldBe("aliveVideos", "count");
+    shouldBe("aliveParents", "count");
+    shouldBe("remotes.filter((remote) => remote instanceof RemotePlayback).length", "count");
+
+    remotes = null;
+    await collectUntil(() => liveCount(videoIdentifiers) < count / 2);
+    aliveVideos = liveCount(videoIdentifiers);
+    shouldBeTrue("aliveVideos < count / 2");
+    finishJSTest();
+}
+
+runTest();
+</script>
+</body>
+</html>

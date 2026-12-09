@@ -48,7 +48,7 @@ public:
 
         ~Scope()
         {
-            if (RefPtr element = m_element.get())
+            if (auto* element = m_element.get())
                 m_tracking.removeUnique(*element);
         }
 

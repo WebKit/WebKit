@@ -26,6 +26,7 @@
 #pragma once
 
 #include "SVGAttributeAnimator.h"
+#include "SVGProperty.h"
 #include "SVGPropertyOwner.h"
 #include <wtf/ThreadSafeRefCounted.h>
 #include <wtf/WeakHashSet.h>
@@ -46,8 +47,15 @@ public:
 
     // Manage the relationship with the owner.
     bool isAttached() const { return !!m_contextElement; }
-    void detach() { m_contextElement = nullptr; }
+    void detach()
+    {
+        Locker locker { svgPropertyOwnerLock() };
+        m_contextElement = nullptr;
+    }
     NODELETE SVGElement* contextElement() const;
+
+    // GC threads: the context element, read under svgPropertyOwnerLock() (see SVGProperty.h). Does not ref anything.
+    WEBCORE_EXPORT const SVGElement* contextElementConcurrently() const;
 
     virtual String baseValAsString() const { return emptyString(); }
     virtual String animValAsString() const { return emptyString(); }

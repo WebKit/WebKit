@@ -166,7 +166,7 @@ void AXGeometryManager::scheduleRenderingUpdate()
     if (!cache)
         return;
 
-    RefPtr document = cache->document();
+    GCKeepAlivePtr document = cache->document();
     if (!document)
         return;
 

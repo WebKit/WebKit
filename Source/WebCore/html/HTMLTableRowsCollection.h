@@ -49,7 +49,7 @@ namespace WebCore {
 class HTMLTableRowElement;
 
 class HTMLTableRowsCollection final : public CachedHTMLCollection<HTMLTableRowsCollection> {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLTableRowsCollection);
+    WEBCORE_MAKE_GC_ALLOCATED(HTMLTableRowsCollection);
 public:
     static Ref<HTMLTableRowsCollection> create(HTMLTableElement&, CollectionType);
 

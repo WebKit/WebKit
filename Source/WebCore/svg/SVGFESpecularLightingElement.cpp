@@ -25,6 +25,7 @@
 
 #include "ContainerNodeInlines.h"
 #include "FESpecularLighting.h"
+#include "JSSVGFESpecularLightingElement.h"
 #include "NodeName.h"
 #include "RenderElement.h"
 #include "SVGElementTypeHelpers.h"
@@ -37,7 +38,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGFESpecularLightingElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(SVGFESpecularLightingElement);
 
 inline SVGFESpecularLightingElement::SVGFESpecularLightingElement(const QualifiedName& tagName, Document& document)
     : SVGFilterPrimitiveStandardAttributes(tagName, document, PropertyRegistry::singleton())
@@ -55,9 +56,9 @@ inline SVGFESpecularLightingElement::SVGFESpecularLightingElement(const Qualifie
     }
 }
 
-Ref<SVGFESpecularLightingElement> SVGFESpecularLightingElement::create(const QualifiedName& tagName, Document& document)
+SVGFESpecularLightingElement& SVGFESpecularLightingElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new SVGFESpecularLightingElement(tagName, document));
+    return *new SVGFESpecularLightingElement(tagName, document);
 }
 
 void SVGFESpecularLightingElement::attributeChanged(const QualifiedName& name, const AtomString& oldValue, const AtomString& newValue, AttributeModificationReason attributeModificationReason)
@@ -159,7 +160,7 @@ void SVGFESpecularLightingElement::lightElementAttributeChanged(const SVGFELight
 
 RefPtr<FilterEffect> SVGFESpecularLightingElement::createFilterEffect(const FilterEffectVector&, const GraphicsContext&) const
 {
-    RefPtr lightElement = SVGFELightElement::findLightElement(this);
+    GCKeepAlivePtr lightElement = SVGFELightElement::findLightElement(this);
     if (!lightElement)
         return nullptr;
 

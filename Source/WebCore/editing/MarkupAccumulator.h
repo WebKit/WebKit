@@ -138,7 +138,7 @@ private:
 
 inline void MarkupAccumulator::endAppendingNode(const Node& node)
 {
-    if (RefPtr element = dynamicDowncast<Element>(node))
+    if (GCKeepAlivePtr element = dynamicDowncast<Element>(node))
         appendEndTag(m_markup, *element);
     else if (suitableShadowRoot(node))
         m_markup.append("</template>"_s);

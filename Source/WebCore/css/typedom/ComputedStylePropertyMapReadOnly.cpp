@@ -71,7 +71,7 @@ RefPtr<CSSValue> ComputedStylePropertyMapReadOnly::customPropertyValue(const Ato
 unsigned ComputedStylePropertyMapReadOnly::size() const
 {
     // https://drafts.css-houdini.org/css-typed-om-1/#dom-stylepropertymapreadonly-size
-    RefPtr element = m_element.get();
+    GCKeepAlivePtr element = m_element.get();
     if (!element)
         return 0;
 
@@ -81,7 +81,7 @@ unsigned ComputedStylePropertyMapReadOnly::size() const
     if (!style)
         return 0;
 
-    return protect(element->document())->exposedComputedCSSPropertyIDs().size() + style->inheritedCustomProperties().size() + style->nonInheritedCustomProperties().size();
+    return keepAlive(element->document())->exposedComputedCSSPropertyIDs().size() + style->inheritedCustomProperties().size() + style->nonInheritedCustomProperties().size();
 }
 
 Vector<StylePropertyMapReadOnly::StylePropertyMapEntry> ComputedStylePropertyMapReadOnly::entries(ScriptExecutionContext*) const

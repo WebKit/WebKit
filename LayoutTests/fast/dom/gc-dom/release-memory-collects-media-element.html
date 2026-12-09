@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script src="../../../resources/js-test.js"></script>
+<script src="resources/removed-frames.js"></script>
+<script>
+description("internals.releaseMemoryNow() (WebCore::releaseMemory(), which the --world-leaks check runs) ends with a synchronous collection. That collection frees a media element of a removed frame, and the frame's document. Its loop over all media elements used to leave the last one in a callee-saved register that the collection scanned.");
+jsTestIsAsync = true;
+
+var documentIdentifier;
+
+function loadFrame()
+{
+    return new Promise(resolve => {
+        var frame = document.createElement("iframe");
+        frame.onload = () => {
+            frame.contentDocument.body.appendChild(frame.contentDocument.createElement("video"));
+            documentIdentifier = internals.documentIdentifier(frame.contentDocument);
+            frame.remove();
+            resolve();
+        };
+        frame.srcdoc = "<body></body>";
+        document.body.appendChild(frame);
+    });
+}
+
+// Whether the loop ends with the element in that register depends on where the element is in the set of media
+// elements, so this runs several rounds, each with a new frame. (Without the fix, some round kept its document in
+// most runs.)
+var rounds = 6;
+var documentsKeptByReleaseMemory = 0;
+var documentsKeptElsewhere = [];
+
+async function runRound()
+{
+    await loadFrame();
+    // Only releaseMemoryNow() collects here: gc() would not run releaseMemory()'s loop over media elements, and
+    // between the calls of one task nothing else can. A few tasks, each from a fresh stack, absorb a stale stack slot
+    // that the harness may have left.
+    for (var task = 0; task < 5 && internals.isDocumentAlive(documentIdentifier); ++task) {
+        await new Promise(resolve => setTimeout(resolve, 0));
+        for (var i = 0; i < 3; ++i)
+            internals.releaseMemoryNow();
+    }
+    if (!internals.isDocumentAlive(documentIdentifier))
+        return;
+    // Still alive. If one plain collection from this same frame frees it, releaseMemory()'s own frames kept it: the
+    // bug this test is for. If it survives that too, something outside releaseMemory() keeps it, which this test does
+    // not check: in Debug under --gc-stress a removed frame's document sometimes stays alive like that for a few
+    // seconds, with no pin, conditional root, pending activity or strong handle (INTERFACE-CHANGES, P5-XF2). Those
+    // documents only have to go away eventually, as in the removed-frame tests.
+    gc();
+    if (!internals.isDocumentAlive(documentIdentifier))
+        ++documentsKeptByReleaseMemory;
+    else
+        documentsKeptElsewhere.push(documentIdentifier);
+}
+
+async function runTest()
+{
+    for (var round = 0; round < rounds; ++round)
+        await runRound();
+    shouldBe("documentsKeptByReleaseMemory", "0");
+    await collectRemovedFrameDocuments(documentsKeptElsewhere);
+    shouldBeTrue("aliveDocumentCount(documentsKeptElsewhere) <= removedFramesAllowedToSurvive");
+    finishJSTest();
+}
+
+if (window.internals)
+    runTest();
+else {
+    testFailed("This test requires window.internals.");
+    finishJSTest();
+}
+</script>
+</body>
+</html>

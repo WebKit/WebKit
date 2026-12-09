@@ -74,9 +74,11 @@ private:
     WeakPtr<HTMLElement, WeakPtrImplWithEventTargetData> m_element;
     String m_message;
     std::unique_ptr<Timer> m_timer;
-    RefPtr<HTMLElement> m_bubble;
-    RefPtr<HTMLElement> m_messageHeading;
-    RefPtr<HTMLElement> m_messageBody;
+    // Parts of the host's user agent shadow tree; weak with GC nodes (this object is owned by the host, so a pin
+    // here would keep the host alive forever; phase3-spec §8.1).
+    WeakPtr<HTMLElement, WeakPtrImplWithEventTargetData> m_bubble;
+    WeakPtr<HTMLElement, WeakPtrImplWithEventTargetData> m_messageHeading;
+    WeakPtr<HTMLElement, WeakPtrImplWithEventTargetData> m_messageBody;
 };
 
 } // namespace WebCore

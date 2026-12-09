@@ -57,22 +57,22 @@ void RenderMedia::layout()
     LayoutSize oldSize = borderBoxSize();
     RenderImage::layout();
     if (oldSize != borderBoxSize())
-        protect(mediaElement())->layoutSizeChanged();
+        mediaElement().layoutSizeChanged();
 }
 
 void RenderMedia::styleDidChange(Style::Difference difference, const Style::ComputedStyle* oldStyle)
 {
     RenderImage::styleDidChange(difference, oldStyle);
 
-    Ref mediaElement = this->mediaElement();
+    auto& mediaElement = this->mediaElement();
     if (!oldStyle || (style().visibility() != oldStyle->visibility() || style().isForceHidden() != oldStyle->isForceHidden()))
-        mediaElement->visibilityDidChange();
+        mediaElement.visibilityDidChange();
 
     if (!oldStyle || style().dynamicRangeLimit() != oldStyle->dynamicRangeLimit())
-        mediaElement->dynamicRangeLimitDidChange(style().dynamicRangeLimit().toPlatformDynamicRangeLimit());
+        mediaElement.dynamicRangeLimitDidChange(style().dynamicRangeLimit().toPlatformDynamicRangeLimit());
 
     if (oldStyle && style().transform() != oldStyle->transform())
-        mediaElement->layoutSizeChanged();
+        mediaElement.layoutSizeChanged();
 }
 
 } // namespace WebCore

@@ -30,6 +30,7 @@
 #include <JavaScriptCore/SlotVisitorInlines.h>
 #include <JavaScriptCore/WeakInlines.h>
 #include <WebCore/DOMWrapperWorld.h>
+#include <WebCore/JSDOMGCWrapper.h>
 #include <WebCore/JSDOMWrapper.h>
 #include <WebCore/JSValueInWrappedObject.h>
 
@@ -141,7 +142,7 @@ inline bool JSValueInWrappedObject::isWorldCompatible(JSC::JSGlobalObject& lexic
     return false;
 }
 
-inline JSC::JSValue cachedPropertyValue(JSC::ThrowScope& throwScope, JSC::JSGlobalObject& lexicalGlobalObject, const JSDOMObject& owner, JSValueInWrappedObject& cachedValue, NOESCAPE const auto& function)
+inline JSC::JSValue cachedPropertyValue(JSC::ThrowScope& throwScope, JSC::JSGlobalObject& lexicalGlobalObject, const JSC::JSObject& wrapper, JSValueInWrappedObject& cachedValue, NOESCAPE const auto& function)
 {
     if (cachedValue && cachedValue.isWorldCompatible(lexicalGlobalObject))
         return cachedValue.getValue();
@@ -149,7 +150,7 @@ inline JSC::JSValue cachedPropertyValue(JSC::ThrowScope& throwScope, JSC::JSGlob
     auto value = function(throwScope);
     RETURN_IF_EXCEPTION(throwScope, { });
 
-    cachedValue.set(lexicalGlobalObject, &owner, cloneAcrossWorlds(lexicalGlobalObject, owner, value));
+    cachedValue.set(lexicalGlobalObject, &gcWrapperOwnerCell(wrapper), cloneAcrossWorlds(lexicalGlobalObject, wrapper, value));
     ASSERT(cachedValue.isWorldCompatible(lexicalGlobalObject));
     return cachedValue.getValue();
 }

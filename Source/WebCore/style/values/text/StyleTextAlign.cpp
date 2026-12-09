@@ -53,7 +53,7 @@ auto CSSValueConversion<TextAlign>::operator()(BuilderState& state, const CSSVal
     }
 
     if (keywordValue->valueID() == CSSValueID::WebkitMatchParent || keywordValue->valueID() == CSSValueID::MatchParent) {
-        RefPtr element = state.element();
+        GCKeepAlivePtr element = state.element();
 
         if (element && element == state.document().documentElement())
             return TextAlign::Start;

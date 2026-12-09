@@ -35,6 +35,7 @@
 #include "DocumentInlines.h"
 #include "DocumentResourceLoader.h"
 #include "Element.h"
+#include "GCAllocation.h"
 #include "ElementInlines.h"
 #include "HTMLNames.h"
 #include "HTMLParserIdioms.h"
@@ -113,6 +114,12 @@ static CachedResourceRequest createEnvironmentMapResourceRequest(Element& elemen
 
 EnvironmentMapLoader::~EnvironmentMapLoader()
 {
+    // Owned by its model element, so this can run at sweep, where removeClient() must wait until after the sweep
+    // (phase3-spec §7.2 W + F, as ImageLoader). The client entry becomes null when this loader's weak factory goes.
+    if (isInGCDestructor()) {
+        CachedResource::removeClientsDestroyedByGCAfterSweep(m_resource.get());
+        return;
+    }
     clearResource();
 }
 

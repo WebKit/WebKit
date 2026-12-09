@@ -21,13 +21,13 @@
 #include "config.h"
 #include "HTMLOptionsCollection.h"
 
+#include "JSHTMLOptionsCollection.h"
 #include "CachedHTMLCollectionInlines.h"
 #include "HTMLOptionsCollectionInlines.h"
-#include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLOptionsCollection);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL_WITH_WRAPPER(HTMLOptionsCollection, HTMLOptionsCollection);
 
 HTMLOptionsCollection::HTMLOptionsCollection(HTMLSelectElement& select)
     : CachedHTMLCollection(select, CollectionType::SelectOptions)
@@ -41,22 +41,22 @@ Ref<HTMLOptionsCollection> HTMLOptionsCollection::create(HTMLSelectElement& sele
 
 ExceptionOr<void> HTMLOptionsCollection::add(const OptionOrOptGroupElement& element, const std::optional<HTMLElementOrInt>& before)
 {
-    return protect(selectElement())->add(element, before);
+    return selectElement().add(element, before);
 }
 
 void HTMLOptionsCollection::remove(int index)
 {
-    protect(selectElement())->remove(index);
+    selectElement().remove(index);
 }
 
 int HTMLOptionsCollection::selectedIndex() const
 {
-    return protect(selectElement())->selectedIndex();
+    return selectElement().selectedIndex();
 }
 
 void HTMLOptionsCollection::setSelectedIndex(int index)
 {
-    protect(selectElement())->setSelectedIndexForBindings(index);
+    selectElement().setSelectedIndexForBindings(index);
 }
 
 unsigned HTMLOptionsCollection::length() const
@@ -66,7 +66,7 @@ unsigned HTMLOptionsCollection::length() const
 
 ExceptionOr<void> HTMLOptionsCollection::setLength(unsigned length)
 {
-    return protect(selectElement())->setLength(length);
+    return selectElement().setLength(length);
 }
 
 HTMLOptionElement* HTMLOptionsCollection::item(unsigned offset) const
@@ -81,7 +81,7 @@ HTMLOptionElement* HTMLOptionsCollection::namedItem(const AtomString& name) cons
 
 ExceptionOr<void> HTMLOptionsCollection::setItem(unsigned index, HTMLOptionElement* optionElement)
 {
-    return protect(selectElement())->setItem(index, optionElement);
+    return selectElement().setItem(index, optionElement);
 }
 
 } //namespace

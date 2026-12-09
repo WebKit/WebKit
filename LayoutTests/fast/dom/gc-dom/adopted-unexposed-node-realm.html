@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html>
+<body>
+<iframe id="frame" srcdoc="<body><p>a</p><span>b</span></body>"></iframe>
+<script src="../../../resources/js-test.js"></script>
+<script>
+description("Nodes that JS never touched, adopted from a frame's document into this one, are exposed in the frame's realm when they move (as the reference-counted DOM created their wrappers), keep their identity and keep expandos across GC.");
+jsTestIsAsync = true;
+
+window.onload = function() {
+    window.frameWindow = document.getElementById("frame").contentWindow;
+    // Only the frame's body is touched; its descendants are unexposed when they move.
+    window.moved = frameWindow.document.body;
+    document.body.appendChild(moved);
+
+    shouldBeTrue("moved.ownerDocument === document");
+    shouldBeTrue("Object.getPrototypeOf(moved) === frameWindow.HTMLBodyElement.prototype");
+    shouldBeTrue("Object.getPrototypeOf(moved.firstChild) === frameWindow.HTMLParagraphElement.prototype");
+    shouldBeTrue("Object.getPrototypeOf(moved.lastChild) === frameWindow.HTMLSpanElement.prototype");
+    shouldBeTrue("Object.getPrototypeOf(moved.firstChild.firstChild) === frameWindow.Text.prototype");
+    shouldBeTrue("moved.firstChild === moved.firstChild");
+    shouldBeTrue("moved.firstChild.nextSibling === moved.lastChild");
+    shouldBeTrue("moved.firstChild.firstChild.parentNode === moved.firstChild");
+
+    moved.firstChild.expando = "paragraph expando";
+    moved.lastChild.firstChild.expando = "text expando";
+    gc();
+    gc();
+    shouldBeEqualToString("moved.firstChild.expando", "paragraph expando");
+    shouldBeEqualToString("moved.lastChild.firstChild.expando", "text expando");
+    shouldBeEqualToString("moved.textContent", "ab");
+
+    // A node created in this document, never touched, keeps this realm.
+    document.body.insertAdjacentHTML("beforeend", "<div id='local'><em>c</em></div>");
+    shouldBeTrue("Object.getPrototypeOf(document.getElementById('local').firstChild) === HTMLElement.prototype");
+    finishJSTest();
+};
+</script>
+</body>
+</html>

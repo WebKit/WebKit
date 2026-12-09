@@ -241,7 +241,7 @@ auto ScrollAnchoringController::computeScrollerRelativeRects(RenderObject& candi
         // This is not affected by page scale.
         auto scrollViewport = frameView->visualViewportRect();
 
-        RefPtr documentElement = frameView->frame().document() ? frameView->frame().document()->documentElement() : nullptr;
+        GCKeepAlivePtr documentElement = frameView->frame().document() ? frameView->frame().document()->documentElement() : nullptr;
         if (!documentElement)
             return { };
 
@@ -320,7 +320,7 @@ bool ScrollAnchoringController::findPriorityCandidate(Document& document)
     if (!scrollerBox)
         return false;
 
-    RefPtr focusedElement = document.focusedElement();
+    GCKeepAlivePtr focusedElement = document.focusedElement();
     if (focusedElement && isEditableNode(*focusedElement)) {
         if (CheckedPtr candidate = priorityCandidateForElement(focusedElement)) {
             auto status = examinePriorityCandidate(*candidate);
@@ -580,7 +580,7 @@ void ScrollAnchoringController::updateBeforeLayout()
     LOG_WITH_STREAM(ScrollAnchoring, stream << "ScrollAnchoringController " << this << " on " << *scrollableAreaBox() << " updateBeforeLayout() - scroll position " << m_owningScrollableArea->scrollPosition() << " queued " << m_isQueuedForScrollPositionUpdate);
 
     CheckedPtr scrollerBox = scrollableAreaBox();
-    if (protect(scrollerBox->document())->quirks().shouldDisableScrollAnchoringQuirk()) [[unlikely]] {
+    if (keepAlive(scrollerBox->document())->quirks().shouldDisableScrollAnchoringQuirk()) [[unlikely]] {
         invalidate();
         return;
     }
@@ -602,7 +602,7 @@ void ScrollAnchoringController::updateBeforeLayout()
     }
 
     if (!m_anchorObject) {
-        RefPtr document = frameView().frame().document();
+        auto* document = frameView().frame().document();
         if (!document)
             return;
 

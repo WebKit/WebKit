@@ -50,13 +50,13 @@ void SplitElementCommand::executeApply()
     
     Ref element2 = m_element2;
     Vector<Ref<Node>> children;
-    for (RefPtr node = element2->firstChild(); node != m_atChild.ptr(); node = node->nextSibling())
+    for (auto* node = element2->firstChild(); node != m_atChild.ptr(); node = node->nextSibling())
         children.append(*node);
 
-    RefPtr parent = element2->parentNode();
+    GCKeepAlivePtr parent = element2->parentNode();
     if (!parent || !parent->hasEditableStyle())
         return;
-    RefPtr element1 = m_element1;
+    auto* element1 = m_element1.get();
     if (parent->insertBefore(*element1, element2.copyRef()).hasException())
         return;
 
@@ -69,20 +69,20 @@ void SplitElementCommand::executeApply()
     
 void SplitElementCommand::doApply()
 {
-    lazyInitialize(m_element1, m_element2->cloneElementWithoutChildren(document(), nullptr));
+    lazyInitialize(m_element1, Ref { m_element2->cloneElementWithoutChildren(document(), nullptr) });
     
     executeApply();
 }
 
 void SplitElementCommand::doUnapply()
 {
-    RefPtr element1 = m_element1;
-    Ref element2 = m_element2;
+    GCKeepAlivePtr element1 = m_element1.get();
+    GCKeepAliveRef element2 = m_element2.get();
     if (!element1 || !element1->hasEditableStyle() || !element2->hasEditableStyle())
         return;
 
     Vector<Ref<Node>> children;
-    for (RefPtr node = element1->firstChild(); node; node = node->nextSibling())
+    for (auto* node = element1->firstChild(); node; node = node->nextSibling())
         children.append(*node);
 
     RefPtr<Node> refChild = element2->firstChild();

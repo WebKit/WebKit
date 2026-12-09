@@ -1005,7 +1005,7 @@ void RenderBlock::markForPaginationRelayoutIfNeeded()
 
 bool RenderBlock::establishesIndependentFormattingContextIgnoringDisplayType(const RenderBlock& block, const Style::ComputedStyle& style)
 {
-    RefPtr element = block.element();
+    GCKeepAlivePtr element = block.element();
     if (!element) {
         ASSERT(block.isAnonymous());
         return false;
@@ -1116,7 +1116,7 @@ bool RenderBlock::isSelectionRoot() const
         return true;
     
     if (view().selection().start()) {
-        RefPtr startElement = view().selection().start()->node();
+        GCKeepAlivePtr startElement = view().selection().start()->node();
         if (startElement && startElement->rootEditableElement() == element())
             return true;
     }
@@ -1658,7 +1658,7 @@ static inline bool isEditingBoundary(RenderElement* ancestor, RenderBox& child)
     ASSERT(!ancestor || ancestor->nonPseudoElement());
     ASSERT(child.nonPseudoElement());
     return !ancestor || !ancestor->parent() || (ancestor->hasLayer() && ancestor->parent()->isRenderView())
-        || protect(ancestor->nonPseudoElement())->hasEditableStyle() == protect(child.nonPseudoElement())->hasEditableStyle();
+        || keepAlive(ancestor->nonPseudoElement())->hasEditableStyle() == child.nonPseudoElement()->hasEditableStyle();
 }
 
 // FIXME: This function should go on RenderObject as an instance method. Then
@@ -1674,7 +1674,7 @@ PositionWithAffinity positionForPointRespectingEditingBoundaries(RenderBlock& pa
     LayoutPoint pointInChildCoordinates(toLayoutPoint(pointInParentCoordinates - childLocation));
 
     // If this is an anonymous renderer, we just recur normally
-    RefPtr childElement= child.nonPseudoElement();
+    GCKeepAlivePtr childElement= child.nonPseudoElement();
     if (!childElement)
         return child.positionForPoint(pointInChildCoordinates, source, nullptr);
 
@@ -2033,7 +2033,7 @@ std::pair<LayoutUnit, LayoutUnit> RenderBlock::computeChildIntrinsicLogicalWidth
 
 bool RenderBlock::hasLineIfEmpty() const
 {
-    RefPtr element = this->element();
+    auto* element = this->element();
     return element && element->isRootEditableElement();
 }
 

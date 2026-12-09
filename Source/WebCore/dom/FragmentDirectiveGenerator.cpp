@@ -66,7 +66,7 @@ static bool positionsHaveSameBlockAncestor(const VisiblePosition& a, const Visib
 static VisiblePosition beforeStartOfCurrentBlock(const VisiblePosition& visiblePosition)
 {
     auto position = visiblePosition.deepEquivalent();
-    Ref blockContainer = nearestBlockAncestor(*position.containerNode());
+    GCKeepAliveRef blockContainer = nearestBlockAncestor(*position.containerNode());
     VisiblePosition firstPositionInBlock = firstPositionInNode(blockContainer);
     if (firstPositionInBlock == visiblePosition)
         return visiblePosition.previous();
@@ -76,7 +76,7 @@ static VisiblePosition beforeStartOfCurrentBlock(const VisiblePosition& visibleP
 static VisiblePosition afterEndOfCurrentBlock(const VisiblePosition& visiblePosition)
 {
     auto position = visiblePosition.deepEquivalent();
-    Ref blockContainer = nearestBlockAncestor(*position.containerNode());
+    GCKeepAliveRef blockContainer = nearestBlockAncestor(*position.containerNode());
     VisiblePosition lastPositionInBlock = lastPositionInNode(blockContainer);
     if (lastPositionInBlock == visiblePosition)
         return visiblePosition.next();
@@ -113,7 +113,7 @@ static String previousWordsFromPositionInSameBlock(unsigned numberOfWords, Visib
         previousPosition = potentialPreviousPosition;
     }
 
-    RefPtr document = startPosition.deepEquivalent().document();
+    GCKeepAlivePtr document = startPosition.deepEquivalent().document();
     if (!document)
         return { };
 
@@ -136,7 +136,7 @@ static String nextWordsFromPositionInSameBlock(unsigned numberOfWords, VisiblePo
         nextPosition = potentialNextPosition;
     }
 
-    RefPtr document = nextPosition.deepEquivalent().document();
+    GCKeepAlivePtr document = nextPosition.deepEquivalent().document();
     if (!document)
         return { };
 

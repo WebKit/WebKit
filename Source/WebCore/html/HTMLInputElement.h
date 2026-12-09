@@ -40,6 +40,7 @@ class HTMLImageLoader;
 class HTMLOptionElement;
 class Icon;
 class InputType;
+class JSValueInWrappedObject;
 class ListAttributeTargetObserver;
 class RadioButtonGroups;
 class StepRange;
@@ -62,12 +63,13 @@ struct InputElementClickState {
 enum class WasSetByJavaScript : bool { No, Yes };
 
 class HTMLInputElement final : public HTMLTextFormControlElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLInputElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLInputElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLInputElement);
 public:
+    // Weak pointers to the image loader die with this element (GCObject.h, INTERFACE-CHANGES P4-XC).
+    void gcClearWeakPointersOfOwnedObjects() const;
     USING_CAN_MAKE_WEAKPTR(HTMLElement);
 
-    static Ref<HTMLInputElement> create(const QualifiedName&, Document&, bool createdByParser);
+    static HTMLInputElement& create(const QualifiedName&, Document&, bool createdByParser);
     virtual ~HTMLInputElement();
 
     NODELETE WEBCORE_EXPORT bool alpha();
@@ -368,13 +370,19 @@ public:
     void updateTouchEventHandler();
 #endif
 
+    // [CachedAttribute=OutOfCell] webkitEntries: the slot the JSHTMLInputElement wrapper had (phase3-spec §3.5).
+    // It is created on first use, so an input that never uses it pays one pointer.
+    JSValueInWrappedObject& cachedWebkitEntries();
+    // GC thread. Zero-valid: returns if the slot does not exist, never creates it.
+    template<typename Visitor> void visitCachedWebkitEntriesInGCThread(Visitor&) const;
+
 private:
     enum class CreationType : uint8_t { Normal, ByParser, ByCloning };
     HTMLInputElement(const QualifiedName&, Document&, CreationType);
 
     void defaultEventHandler(Event&) final;
 
-    Ref<Element> cloneElementWithoutAttributesAndChildren(Document&, CustomElementRegistry*) const override;
+    Element& cloneElementWithoutAttributesAndChildren(Document&, CustomElementRegistry*) const override;
 
     enum AutoCompleteSetting : uint8_t { Uninitialized, On, Off };
     static constexpr int defaultSize = 20;
@@ -518,12 +526,15 @@ private:
     bool m_hasEverBeenPasswordField : 1 { false };
     bool m_isHiddenFromScreenCapture : 1 { false };
     RefPtr<InputType> m_inputType;
-    TaskCancellationGroup m_dataListMayHaveChangedTaskCancellationGroup;
+    // Made on first use: only inputs with a datalist use it, and every input would otherwise allocate (and, at sweep,
+    // free) a TaskCancellationGroupImpl (H5).
+    std::unique_ptr<TaskCancellationGroup> m_dataListMayHaveChangedTaskCancellationGroup;
     // The ImageLoader must be owned by this element because the loader code assumes
     // that it lives as long as its owning element lives. If we move the loader into
     // the ImageInput object we may delete the loader while this element lives on.
     const std::unique_ptr<HTMLImageLoader> m_imageLoader;
     std::unique_ptr<ListAttributeTargetObserver> m_listAttributeTargetObserver;
+    std::unique_ptr<JSValueInWrappedObject> m_cachedWebkitEntries; // Published after a store-store fence, never reset.
 };
 
 }

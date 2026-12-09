@@ -130,7 +130,7 @@ static Ref<JSON::ArrayOf<Inspector::Protocol::Animation::Keyframe>> buildObjectF
     const auto& parsedKeyframes = keyframeEffect.parsedKeyframes();
 
     if (RefPtr styleOriginatedAnimation = dynamicDowncast<StyleOriginatedAnimation>(keyframeEffect.animation())) {
-        RefPtr target = keyframeEffect.target();
+        GCKeepAlivePtr target = keyframeEffect.target();
         CheckedPtr renderer = keyframeEffect.renderer();
 
         // Synthesize CSS style declarations for each keyframe so the frontend can display them.
@@ -289,7 +289,7 @@ Inspector::Protocol::ErrorStringOr<void> InspectorAnimationAgent::enable()
     agents->setEnabledAnimationAgent(this);
 
     for (auto& animation : WebAnimation::instances()) {
-        if (matchesCurrentContext(protect(animation->scriptExecutionContext())))
+        if (matchesCurrentContext(protect(animation.scriptExecutionContext())))
             bindAnimation(animation, nullptr);
     }
 
@@ -620,7 +620,7 @@ void InspectorAnimationAgent::frameNavigated(LocalFrame& frame)
             // FIXME <https://webkit.org/b/303593>: Animation should not be destroyed before notifying this agent to unbind it.
             continue;
         }
-        if (RefPtr document = dynamicDowncast<Document>(animation->scriptExecutionContext()); document && document->frame() == &frame)
+        if (GCKeepAlivePtr document = dynamicDowncast<Document>(animation->scriptExecutionContext()); document && document->frame() == &frame)
             animationIdsToRemove.append(animationId);
     }
     for (const auto& animationId : animationIdsToRemove)

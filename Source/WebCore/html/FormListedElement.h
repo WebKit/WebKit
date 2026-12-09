@@ -24,6 +24,7 @@
 #pragma once
 
 #include <WebCore/FormAssociatedElement.h>
+#include <WebCore/GCObject.h>
 #include <WebCore/Node.h>
 #include <wtf/CanMakeWeakPtr.h>
 #include <wtf/TZoneMalloc.h>
@@ -45,6 +46,9 @@ class FormListedElement : public FormAssociatedElement, public CanMakeWeakPtr<Fo
     WTF_MAKE_NONCOPYABLE(FormListedElement);
 public:
     virtual ~FormListedElement();
+    // WTF/WeakPtrFactory.h hook. In a GC-allocated object this is one of its GCWeakPtrBases (GCObject.h);
+    // the verifier checks that the object lists it.
+    void weakPtrFactoryDidCreateImpl() const { gcWeakPtrBaseDidCreateImpl(*this); }
 
     ValidityState& validity();
 

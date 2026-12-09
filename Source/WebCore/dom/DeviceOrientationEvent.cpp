@@ -31,6 +31,7 @@
 #include "Document.h"
 #include "DocumentPage.h"
 #include "JSDOMPromiseDeferred.h"
+#include "JSDeviceOrientationEvent.h"
 #include "LocalDOMWindow.h"
 #include <wtf/TZoneMallocInlines.h>
 #include "JSDOMConvertEnumeration.h"
@@ -39,7 +40,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(DeviceOrientationEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(DeviceOrientationEvent);
 
 DeviceOrientationEvent::~DeviceOrientationEvent() = default;
 
@@ -137,7 +138,7 @@ void DeviceOrientationEvent::requestPermission(Document& document, PermissionPro
         return promise.resolve(PermissionState::Denied);
     }
 
-    protect(page->deviceOrientationAndMotionAccessController())->shouldAllowAccess(protect(document), [promise = WTF::move(promise)](PermissionState permissionState) mutable {
+    protect(page->deviceOrientationAndMotionAccessController())->shouldAllowAccess(document, [promise = WTF::move(promise)](PermissionState permissionState) mutable {
         if (permissionState == PermissionState::Prompt)
             return promise.reject(Exception { ExceptionCode::NotAllowedError, "Requesting device orientation access requires a user gesture to prompt"_s });
         promise.resolve(permissionState);

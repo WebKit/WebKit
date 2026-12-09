@@ -26,6 +26,7 @@
 
 #include <WebCore/StyleProperties.h>
 #include <wtf/CheckedRef.h>
+#include <wtf/WeakPtr.h>
 
 namespace WebCore {
 
@@ -59,7 +60,6 @@ public:
     Iterator<MutableStyleProperties> end() const LIFETIME_BOUND { return { *this, propertyCount() }; }
     unsigned size() const { return propertyCount(); }
 
-    NODELETE CSSStyleProperties* cssStyleProperties();
 
     bool addParsedProperties(const ParsedPropertyVector&);
     bool addParsedProperty(const CSSProperty&);
@@ -81,8 +81,11 @@ public:
     void clear();
     bool parseDeclaration(const String& styleDeclaration, CSSParserContext);
 
+    // A standalone declaration (no element, no rule). This property set holds it weakly.
     WEBCORE_EXPORT CSSStyleProperties& ensureCSSStyleProperties();
-    CSSStyleProperties& ensureInlineCSSStyleProperties(StyledElement& parentElement);
+    // InlineCSSStyleProperties's constructor and destructor. Its element finds and traces it (StyledElement::cssomStyle()):
+    // this property set has no pointer to it, so it is never on the GC's weak list.
+    void setHasInlineCSSOMWrapper(bool value) { m_hasInlineCSSOMWrapper = value; }
 
     NODELETE int findPropertyIndex(CSSPropertyID) const;
     NODELETE int findCustomPropertyIndex(StringView propertyName) const;
@@ -105,7 +108,9 @@ private:
 
     friend class StyleProperties;
 
-    const std::unique_ptr<CSSStyleProperties> m_cssomWrapper;
+    // The standalone declaration (ensureCSSStyleProperties()), a GC object that keeps this property set alive. Weak: the
+    // GC clears it when the declaration dies.
+    WeakPtr<CSSStyleProperties> m_cssomWrapper;
     Vector<CSSProperty, 4> m_propertyVector;
 };
 

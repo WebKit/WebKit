@@ -29,13 +29,31 @@
 
 #if ENABLE(VIDEO)
 
+#include "JSVTTRegionList.h"
+
 namespace WebCore {
+
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(VTTRegionList);
+
+static_assert(GCMemberTraits<VTTRegion>::kind == GCMemberKind::GC, "VTTRegionList::visitGCMembers() must trace its regions");
+
+VTTRegionList::VTTRegionList()
+{
+    didConstructGCRoot(this);
+}
+
+VTTRegionList::~VTTRegionList() = default;
+
+Ref<VTTRegionList> VTTRegionList::create()
+{
+    return adoptRef(*new VTTRegionList);
+}
 
 VTTRegion* VTTRegionList::item(unsigned index) const
 {
     if (index >= m_vector.size())
         return nullptr;
-    return const_cast<VTTRegion*>(m_vector[index].ptr());
+    return m_vector.at(index);
 }
 
 VTTRegion* VTTRegionList::getRegionById(const String& id) const
@@ -43,27 +61,28 @@ VTTRegion* VTTRegionList::getRegionById(const String& id) const
     // FIXME: Why is this special case needed?
     if (id.isEmpty())
         return nullptr;
+
     for (auto& region : m_vector) {
-        if (region->id() == id)
-            return const_cast<VTTRegion*>(region.ptr());
+        if (region.id() == id)
+            return &region;
     }
     return nullptr;
 }
 
 void VTTRegionList::add(Ref<VTTRegion>&& region)
 {
-    m_vector.append(WTF::move(region));
+    m_vector.append(*this, region);
 }
 
 void VTTRegionList::remove(VTTRegion& region)
 {
-    for (unsigned i = 0, size = m_vector.size(); i < size; ++i) {
-        if (m_vector[i].ptr() == &region) {
-            m_vector.removeAt(i);
-            return;
-        }
-    }
-    ASSERT_NOT_REACHED();
+    bool removed = m_vector.removeFirst(*this, region);
+    ASSERT_UNUSED(removed, removed);
+}
+
+void VTTRegionList::clear()
+{
+    m_vector.clear(*this);
 }
 
 } // namespace WebCore

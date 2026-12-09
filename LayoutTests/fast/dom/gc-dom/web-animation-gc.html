@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html>
+<body>
+<style>
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+#styled { animation: fade 100s linear; }
+</style>
+<div id="target"></div>
+<div id="styled"></div>
+<script src="../../../resources/js-test.js"></script>
+<script src="resources/removed-frames.js"></script>
+<script>
+description("GC-allocated WebAnimation, CSSAnimation and CSSTransition: identity and expandos, pending activity, timelines that do not keep animations alive, animation events that trace their animation, and no document leaks through exposed animations.");
+jsTestIsAsync = true;
+
+var target = document.getElementById("target");
+var styled = document.getElementById("styled");
+
+// A running script animation is kept by its target element: its identity and expandos survive.
+target.animate([{ opacity: 0 }, { opacity: 1 }], 100000).expando = "script animation";
+gc();
+gc();
+shouldBeEqualToString("target.getAnimations()[0].expando", "script animation");
+shouldBeEqualToString("target.getAnimations()[0].constructor.name", "Animation");
+
+// A CSS animation has no wrapper until script asks for it; then the element keeps it.
+styled.getAnimations()[0].expando = "css animation";
+gc();
+gc();
+shouldBeEqualToString("styled.getAnimations()[0].constructor.name", "CSSAnimation");
+shouldBeEqualToString("styled.getAnimations()[0].expando", "css animation");
+shouldBeEqualToString("styled.getAnimations()[0].animationName", "fade");
+
+// EventTarget methods and event handler attributes work on a GC-allocated animation.
+var animation = new Animation(new KeyframeEffect(target, [{ opacity: 0 }, { opacity: 1 }], 1000), document.timeline);
+var listenerCalls = 0;
+animation.addEventListener("cancel", () => ++listenerCalls);
+animation.oncancel = () => ++listenerCalls;
+shouldBeTrue("animation.dispatchEvent(new Event('cancel'))");
+shouldBe("listenerCalls", "2");
+animation = null;
+
+// A target-less animation that only its timeline knows about stays alive while it has pending
+// activity: the timeline holds it weakly, and its finish event still fires.
+var finishedRef;
+var finishedPromise = new Promise(resolve => {
+    var animation = new Animation(new KeyframeEffect(null, [], 50), document.timeline);
+    animation.onfinish = (event) => resolve(event.target.id);
+    animation.id = "target-less";
+    animation.play();
+    finishedRef = new WeakRef(animation);
+});
+
+// An animation and its event referencing each other are collected: the event traces its animation
+// (AnimationEventBase::m_animation is not a pin).
+var eventCycleRef = (function() {
+    var animation = target.animate([{ opacity: 0 }, { opacity: 1 }], 100000);
+    animation.oncancel = (event) => { event.target.lastEvent = event; };
+    animation.cancel();
+    return new WeakRef(animation);
+})();
+
+// isDone() must not call WeakRef.deref(): a deref keeps its target alive past the next GCs.
+async function collect(isDone)
+{
+    for (var i = 0; i < 40; ++i) {
+        gc();
+        await new Promise(resolve => setTimeout(resolve, 10));
+        if (i >= 20 && isDone())
+            return;
+    }
+}
+
+var frameDocumentIdentifiers;
+async function runAsyncTests()
+{
+    window.finishedId = await finishedPromise;
+    shouldBeEqualToString("finishedId", "target-less");
+
+    await collect(() => true);
+    shouldBeUndefined("eventCycleRef.deref()");
+
+    // A finished animation on a monotonic timeline keeps pending activity (it is not idle), as before the
+    // conversion, so it is still alive.
+    await collect(() => false);
+    window.finishedAnimation = finishedRef.deref();
+    shouldBeEqualToString("finishedAnimation ? finishedAnimation.playState : 'collected'", "finished");
+    // Once canceled it is idle, and nothing keeps it.
+    finishedAnimation.cancel();
+    window.finishedAnimation = null;
+    await collect(() => true);
+    shouldBeUndefined("finishedRef.deref()");
+
+    frameDocumentIdentifiers = await loadAndRemoveFrames("resources/web-animation-frame.html", async frame => {
+        while (frame.contentDocument.body.dataset.done != "yes")
+            await new Promise(resolve => setTimeout(resolve, 10));
+    });
+    await collectRemovedFrameDocuments(frameDocumentIdentifiers);
+    shouldBeTrue("aliveDocumentCount(frameDocumentIdentifiers) <= removedFramesAllowedToSurvive");
+
+    shouldBeEqualToString("target.getAnimations()[0].expando", "script animation");
+    shouldBeEqualToString("styled.getAnimations()[0].expando", "css animation");
+    finishJSTest();
+}
+
+runAsyncTests();
+</script>
+</body>
+</html>

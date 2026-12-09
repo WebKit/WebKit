@@ -77,7 +77,7 @@ bool BlobURL::isSecureBlobURL(const URL& url)
 
     // As per https://github.com/w3c/webappsec-mixed-content/issues/41, Blob URL is secure if the document that created it is secure.
     if (auto origin = ThreadableBlobRegistry::getCachedOrigin(url)) {
-        if (RefPtr document = blobOwner(*origin))
+        if (auto* document = blobOwner(*origin))
             return document->isSecureContext();
     }
     return SecurityOrigin::isSecure(getOriginURL(url));

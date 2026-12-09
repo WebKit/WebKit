@@ -217,14 +217,14 @@ void ChildChangeInvalidation::invalidateForHasSiblings(MatchingHasSelectors& mat
         invalidateForChangedElement(changedElement, matchingHasSelectors, ChangedElementRelation::Sibling);
     };
     if (affectedByBackwardSibling || affectedByAdjacentSibling) {
-        for (RefPtr child = m_childChange.previousSiblingElement; child; child = child->previousElementSibling()) {
+        for (auto* child = m_childChange.previousSiblingElement; child; child = child->previousElementSibling()) {
             invalidateSibling(*child);
             if (!affectedByBackwardSibling)
                 break;
         }
     }
     if (affectedByForwardSibling || affectedByAdjacentSibling) {
-        for (RefPtr child = m_childChange.nextSiblingElement; child; child = child->nextElementSibling()) {
+        for (auto* child = m_childChange.nextSiblingElement; child; child = child->nextElementSibling()) {
             invalidateSibling(*child);
             if (!affectedByForwardSibling)
                 break;
@@ -237,10 +237,10 @@ void ChildChangeInvalidation::invalidateForHasSiblings(MatchingHasSelectors& mat
     if (!checkNow)
         return;
 
-    if (RefPtr next = m_childChange.nextSiblingElement; next && parentElement().childrenAffectedByFirstChildRules() && !next->previousElementSibling())
+    if (auto* next = m_childChange.nextSiblingElement; next && parentElement().childrenAffectedByFirstChildRules() && !next->previousElementSibling())
         invalidateForChangedElement(*next, matchingHasSelectors, ChangedElementRelation::FirstOrLastChild);
 
-    if (RefPtr previous = m_childChange.previousSiblingElement; previous && parentElement().childrenAffectedByLastChildRules() && !previous->nextElementSibling())
+    if (auto* previous = m_childChange.previousSiblingElement; previous && parentElement().childrenAffectedByLastChildRules() && !previous->nextElementSibling())
         invalidateForChangedElement(*previous, matchingHasSelectors, ChangedElementRelation::FirstOrLastChild);
 }
 
@@ -322,8 +322,8 @@ void ChildChangeInvalidation::traverseAddedElements(NOESCAPE const Function& fun
     if (RefPtr newElement = m_childChange.siblingChanged)
         callFunctionOnInclusiveDescendants(*newElement);
     else if (auto* children = m_childChange.insertedChildren) {
-        for (Ref node : *children) {
-            if (auto* element = dynamicDowncast<Element>(node.get()))
+        for (auto& node : *children) {
+            if (auto* element = dynamicDowncast<Element>(node))
                 callFunctionOnInclusiveDescendants(*element);
         }
     }
@@ -331,11 +331,11 @@ void ChildChangeInvalidation::traverseAddedElements(NOESCAPE const Function& fun
 
 static void invalidateForSiblingCombinators(Element* sibling)
 {
-    for (RefPtr element = sibling; element; element = element->nextElementSibling()) {
+    for (auto* element = sibling; element; element = element->nextElementSibling()) {
         if (element->styleIsAffectedByPreviousSibling())
             element->invalidateStyle();
         if (element->descendantsAffectedByPreviousSibling()) {
-            for (RefPtr siblingChild = element->firstElementChild(); siblingChild; siblingChild = siblingChild->nextElementSibling())
+            for (auto* siblingChild = element->firstElementChild(); siblingChild; siblingChild = siblingChild->nextElementSibling())
                 siblingChild->invalidateStyleForSubtree();
         }
         if (!element->affectsNextSiblingElementStyle())
@@ -351,11 +351,11 @@ static void invalidateForForwardPositionalRules(Element& parent, Element* elemen
     if (!childrenAffected && !descendantsAffected)
         return;
 
-    for (RefPtr sibling = elementAfterChange; sibling; sibling = sibling->nextElementSibling()) {
+    for (auto* sibling = elementAfterChange; sibling; sibling = sibling->nextElementSibling()) {
         if (childrenAffected)
             sibling->invalidateStyle();
         if (descendantsAffected) {
-            for (RefPtr siblingChild = sibling->firstElementChild(); siblingChild; siblingChild = siblingChild->nextElementSibling())
+            for (auto* siblingChild = sibling->firstElementChild(); siblingChild; siblingChild = siblingChild->nextElementSibling())
                 siblingChild->invalidateStyleForSubtree();
         }
     }
@@ -369,11 +369,11 @@ static void invalidateForBackwardPositionalRules(Element& parent, Element* eleme
     if (!childrenAffected && !descendantsAffected)
         return;
 
-    for (RefPtr sibling = elementBeforeChange; sibling; sibling = sibling->previousElementSibling()) {
+    for (auto* sibling = elementBeforeChange; sibling; sibling = sibling->previousElementSibling()) {
         if (childrenAffected)
             sibling->invalidateStyle();
         if (descendantsAffected) {
-            for (RefPtr siblingChild = sibling->firstElementChild(); siblingChild; siblingChild = siblingChild->nextElementSibling())
+            for (auto* siblingChild = sibling->firstElementChild(); siblingChild; siblingChild = siblingChild->nextElementSibling())
                 siblingChild->invalidateStyleForSubtree();
         }
     }
@@ -414,28 +414,28 @@ void ChildChangeInvalidation::invalidateAfterFinishedParsingChildren(Element& pa
     if (!parent.needsStyleInvalidation())
         return;
 
-    RefPtr lastChildElement = ElementTraversal::lastChild(parent);
+    auto* lastChildElement = ElementTraversal::lastChild(parent);
     if (!lastChildElement)
         return;
 
     if (parent.childrenAffectedByLastChildRules())
         invalidateForLastChildState(*lastChildElement, false);
 
-    invalidateForBackwardPositionalRules(parent, lastChildElement.get());
+    invalidateForBackwardPositionalRules(parent, lastChildElement);
 }
 
 void ChildChangeInvalidation::checkForSiblingStyleChanges()
 {
-    Ref parent = parentElement();
-    RefPtr elementBeforeChange = m_childChange.previousSiblingElement;
-    RefPtr elementAfterChange = m_childChange.nextSiblingElement;
+    auto& parent = parentElement();
+    auto* elementBeforeChange = m_childChange.previousSiblingElement;
+    GCKeepAlivePtr elementAfterChange = m_childChange.nextSiblingElement;
 
     // :first-child. In the parser callback case, we don't have to check anything, since we were right the first time.
     // In the DOM case, we only need to do something if |afterChange| is not 0.
     // |afterChange| is 0 in the parser case, so it works out that we'll skip this block.
-    if (parent->childrenAffectedByFirstChildRules() && elementAfterChange) {
+    if (parent.childrenAffectedByFirstChildRules() && elementAfterChange) {
         // Find our new first child.
-        RefPtr<Element> newFirstElement = ElementTraversal::firstChild(parent.get());
+        Element* newFirstElement = ElementTraversal::firstChild(parent);
 
         // This is the insert/append case.
         if (newFirstElement != elementAfterChange)
@@ -448,9 +448,9 @@ void ChildChangeInvalidation::checkForSiblingStyleChanges()
 
     // :last-child. In the parser callback case, we don't have to check anything, since we were right the first time.
     // In the DOM case, we only need to do something if |afterChange| is not 0.
-    if (parent->childrenAffectedByLastChildRules() && elementBeforeChange) {
+    if (parent.childrenAffectedByLastChildRules() && elementBeforeChange) {
         // Find our new last child.
-        RefPtr<Element> newLastElement = ElementTraversal::lastChild(parent.get());
+        Element* newLastElement = ElementTraversal::lastChild(parent);
 
         if (newLastElement != elementBeforeChange)
             invalidateForLastChildState(*elementBeforeChange, true);
@@ -463,7 +463,7 @@ void ChildChangeInvalidation::checkForSiblingStyleChanges()
     invalidateForSiblingCombinators(elementAfterChange.get());
 
     invalidateForForwardPositionalRules(parent, elementAfterChange.get());
-    invalidateForBackwardPositionalRules(parent, elementBeforeChange.get());
+    invalidateForBackwardPositionalRules(parent, elementBeforeChange);
 }
 
 }

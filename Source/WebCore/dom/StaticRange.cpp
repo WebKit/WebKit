@@ -27,28 +27,29 @@
 #include "StaticRange.h"
 
 #include "ContainerNodeInlines.h"
-#include "JSNode.h"
-#include "WebCoreOpaqueRootInlines.h"
-#include <JavaScriptCore/AbstractSlotVisitorInlines.h>
-#include <wtf/TZoneMallocInlines.h>
+#include "JSStaticRange.h"
+#include "SimpleRange.h"
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(StaticRange);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(StaticRange);
 
-StaticRange::StaticRange(SimpleRange&& range)
-    : SimpleRange(WTF::move(range))
+StaticRange::StaticRange(const SimpleRange& range)
+    : m_startContainer(*this, range.start.container.ptr())
+    , m_endContainer(*this, range.end.container.ptr())
+    , m_startOffset(range.start.offset)
+    , m_endOffset(range.end.offset)
 {
 }
 
 Ref<StaticRange> StaticRange::create(SimpleRange&& range)
 {
-    return adoptRef(*new StaticRange(WTF::move(range)));
+    return create(range);
 }
 
 Ref<StaticRange> StaticRange::create(const SimpleRange& range)
 {
-    return create(SimpleRange { range });
+    return adoptRef(*new StaticRange(range));
 }
 
 NODELETE static bool isDocumentTypeOrAttr(Node& node)
@@ -69,16 +70,10 @@ ExceptionOr<Ref<StaticRange>> StaticRange::create(Init&& init)
     return create({ { WTF::move(init.startContainer), init.startOffset }, { WTF::move(init.endContainer), init.endOffset } });
 }
 
-void StaticRange::visitNodesInGCThread(JSC::AbstractSlotVisitor& visitor) const
-{
-    addWebCoreOpaqueRoot(visitor, start.container.get());
-    addWebCoreOpaqueRoot(visitor, end.container.get());
-}
-
 bool StaticRange::computeValidity() const
 {
-    Ref startContainer = this->startContainer();
-    Ref endContainer = this->endContainer();
+    GCKeepAliveRef startContainer = this->startContainer();
+    GCKeepAliveRef endContainer = this->endContainer();
 
     if (startOffset() > startContainer->length())
         return false;

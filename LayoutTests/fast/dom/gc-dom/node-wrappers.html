@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html>
+<body>
+<iframe id="frame" srcdoc="<body><p id=p>frame</p></body>"></iframe>
+<script src="../../../resources/js-test.js"></script>
+<script>
+description("Node wrappers: identity and expandos across GC, the document's realm, custom element construction, DOMJIT getters and isolated worlds. A node is its own wrapper.");
+jsTestIsAsync = true;
+
+var holder = { };
+
+function runMainWorldTests() {
+    // A connected node keeps its expandos without a JS reference.
+    (function() {
+        var div = document.createElement("div");
+        div.id = "connected";
+        div.expando = "connected expando";
+        document.body.appendChild(div);
+    })();
+    gc();
+    gc();
+    shouldBeEqualToString("document.getElementById('connected').expando", "connected expando");
+
+    // A node in a detached tree keeps its expandos while JS reaches any node of the tree.
+    (function() {
+        holder.root = document.createElement("section");
+        var child = holder.root.appendChild(document.createElement("span"));
+        child.appendChild(document.createTextNode("text")).expando = "text expando";
+        child.expando = "detached expando";
+    })();
+    gc();
+    gc();
+    shouldBeEqualToString("holder.root.firstChild.expando", "detached expando");
+    shouldBeEqualToString("holder.root.firstChild.firstChild.expando", "text expando");
+    shouldBeTrue("holder.root.firstChild === holder.root.firstChild");
+    shouldBeTrue("holder.root.firstChild.parentNode === holder.root");
+
+    // A removed subtree survives through its leaf.
+    (function() {
+        var outer = document.body.appendChild(document.createElement("div"));
+        var inner = outer.appendChild(document.createElement("b"));
+        holder.leaf = inner.appendChild(document.createElement("i"));
+        outer.expando = "removed root expando";
+        outer.remove();
+    })();
+    gc();
+    gc();
+    shouldBeEqualToString("holder.leaf.parentNode.parentNode.expando", "removed root expando");
+    shouldBeNull("holder.leaf.parentNode.parentNode.parentNode");
+
+    // Element classes get their interface's wrapper.
+    shouldBeEqualToString("Object.prototype.toString.call(document.createElement('div'))", "[object HTMLDivElement]");
+    shouldBeEqualToString("Object.prototype.toString.call(document.createElement('h3'))", "[object HTMLHeadingElement]");
+    shouldBeEqualToString("Object.prototype.toString.call(document.createElement('unknown-tag'))", "[object HTMLElement]");
+    shouldBeEqualToString("Object.prototype.toString.call(document.createElement('applet'))", "[object HTMLUnknownElement]");
+    shouldBeEqualToString("Object.prototype.toString.call(document.createElementNS('http://www.w3.org/2000/svg', 'rect'))", "[object SVGRectElement]");
+    shouldBeEqualToString("Object.prototype.toString.call(document.createElementNS('http://www.w3.org/2000/svg', 'unknown'))", "[object SVGElement]");
+    shouldBeEqualToString("Object.prototype.toString.call(document.createElementNS('http://www.w3.org/1998/Math/MathML', 'math'))", "[object MathMLMathElement]");
+    shouldBeEqualToString("Object.prototype.toString.call(document.createElementNS('http://example.com/', 'x'))", "[object Element]");
+    shouldBeEqualToString("Object.prototype.toString.call(document.createComment('c'))", "[object Comment]");
+    shouldBeEqualToString("Object.prototype.toString.call(document.implementation.createDocument(null, 'x'))", "[object XMLDocument]");
+    shouldBeEqualToString("Object.prototype.toString.call(document.implementation.createHTMLDocument('x'))", "[object HTMLDocument]");
+    shouldBeEqualToString("Object.prototype.toString.call(document.createElement('div').attachShadow({ mode: 'open' }))", "[object ShadowRoot]");
+
+    // A node's wrapper is in its document's realm, not the caller's.
+    window.frameWindow = document.getElementById("frame").contentWindow;
+    window.frameDocument = frameWindow.document;
+    shouldBeTrue("frameDocument === frameWindow.document");
+    shouldBeTrue("Object.getPrototypeOf(frameDocument.getElementById('p')) === frameWindow.HTMLParagraphElement.prototype");
+    shouldBeTrue("Object.getPrototypeOf(frameDocument.createElement('div')) === frameWindow.HTMLDivElement.prototype");
+    shouldBeTrue("Object.getPrototypeOf(frameDocument.body.firstChild.firstChild) === frameWindow.Text.prototype");
+    shouldBeTrue("Object.getPrototypeOf(frameDocument) === frameWindow.HTMLDocument.prototype");
+
+    // An adopted node keeps the realm of the document it was created in.
+    holder.adopted = document.adoptNode(frameDocument.createElement("em"));
+    shouldBeTrue("Object.getPrototypeOf(holder.adopted) === frameWindow.HTMLElement.prototype");
+
+    // Custom elements are created with the subclass's prototype, also across GC.
+    class CustomElement extends HTMLElement {
+        constructor() { super(); this.constructed = true; }
+    }
+    customElements.define("custom-element", CustomElement);
+    window.CustomElement = CustomElement;
+    holder.custom = new CustomElement;
+    shouldBeTrue("holder.custom instanceof CustomElement");
+    shouldBeTrue("Object.getPrototypeOf(holder.custom) === CustomElement.prototype");
+    shouldBeTrue("holder.custom.constructed");
+    (function() {
+        document.body.appendChild(new CustomElement).id = "connected-custom";
+        var parsed = document.createElement("div");
+        parsed.innerHTML = "<custom-element id=parsed-custom></custom-element>";
+        document.body.appendChild(parsed);
+    })();
+    gc();
+    gc();
+    shouldBeTrue("document.getElementById('connected-custom') instanceof CustomElement");
+    shouldBeTrue("document.getElementById('parsed-custom') instanceof CustomElement");
+    shouldBeTrue("document.createElement('custom-element') instanceof CustomElement");
+
+    // Upgrade keeps the element's wrapper and sets its prototype.
+    holder.toUpgrade = document.createElement("late-element");
+    holder.toUpgrade.expando = "before upgrade";
+    class LateElement extends HTMLElement { };
+    window.LateElement = LateElement;
+    document.body.appendChild(holder.toUpgrade);
+    customElements.define("late-element", LateElement);
+    shouldBeTrue("holder.toUpgrade instanceof LateElement");
+    shouldBeEqualToString("holder.toUpgrade.expando", "before upgrade");
+
+    // DOMJIT getters return the same wrappers as the generic path once they tier up.
+    holder.list = document.createElement("ul");
+    for (var i = 0; i < 3; ++i)
+        holder.list.appendChild(document.createElement("li")).index = i;
+    var ok = true;
+    function readLinks(list) {
+        var first = list.firstChild;
+        return first.nextSibling.previousSibling === first && first.parentNode === list && list.lastChild.index === 2 && first.ownerDocument === document && first.nodeType === 1;
+    }
+    for (var i = 0; i < 100000; ++i)
+        ok = ok && readLinks(holder.list);
+    window.domJITResult = ok;
+    shouldBeTrue("domJITResult");
+    shouldBeTrue("holder.list.firstChild.index === 0");
+}
+
+function runIsolatedWorldTests() {
+    if (!window.testRunner || !testRunner.evaluateScriptInIsolatedWorld) {
+        finishJSTest();
+        return;
+    }
+    var results = [];
+    window.addEventListener("message", function(event) {
+        results.push(event.data);
+        if (results.length == 1) {
+            // Only the isolated world references its wrapper now; it lives as long as the node.
+            gc();
+            gc();
+            testRunner.evaluateScriptInIsolatedWorld(1, `
+                var target = document.getElementById("isolated-target");
+                window.postMessage("own:" + target.expando + " identity:" + (target === document.body.lastChild)
+                    + " parent:" + (target.parentNode === document.body) + " realm:" + (Object.getPrototypeOf(target) === HTMLDivElement.prototype), "*");
+            `);
+            return;
+        }
+        window.isolatedResults = results.join(" | ");
+        shouldBeEqualToString("isolatedResults", "expando:undefined identity:true | own:isolated identity:true parent:true realm:true");
+        shouldBeEqualToString("document.getElementById('isolated-target').expando", "main");
+        finishJSTest();
+    });
+    var target = document.body.appendChild(document.createElement("div"));
+    target.id = "isolated-target";
+    target.expando = "main";
+    testRunner.evaluateScriptInIsolatedWorld(1, `
+        var target = document.getElementById("isolated-target");
+        var result = "expando:" + target.expando + " identity:" + (target === document.body.lastChild);
+        target.expando = "isolated";
+        window.postMessage(result, "*");
+    `);
+}
+
+window.onload = function() {
+    runMainWorldTests();
+    runIsolatedWorldTests();
+};
+</script>
+</body>
+</html>

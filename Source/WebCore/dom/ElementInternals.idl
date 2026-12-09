@@ -25,8 +25,7 @@
 
 // https://html.spec.whatwg.org/multipage/custom-elements.html#elementinternals
 [
-    GenerateIsReachable=ImplElementRoot,
-    GenerateAddOpaqueRoot=element,
+    GCAllocated,
     Exposed=Window
 ] interface ElementInternals {
     readonly attribute ShadowRoot? shadowRoot;

@@ -49,7 +49,7 @@ bool VideoPictureInPicture::pictureInPictureEnabled(Document&)
 
 void VideoPictureInPicture::exitPictureInPicture(Document& document, Ref<DeferredPromise>&& promise)
 {
-    RefPtr element = document.pictureInPictureElement();
+    GCKeepAlivePtr element = document.pictureInPictureElement();
 
     if (!element) {
         promise->reject(ExceptionCode::InvalidStateError);

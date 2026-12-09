@@ -32,8 +32,6 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGAnimateElementBase);
-
 SVGAnimateElementBase::SVGAnimateElementBase(const QualifiedName& tagName, Document& document)
     : SVGAnimationElement(tagName, document)
 {
@@ -48,7 +46,7 @@ SVGAttributeAnimator* SVGAnimateElementBase::animator() const
     ASSERT(!hasInvalidCSSAttributeType());
 
     if (!m_animator)
-        m_animator = protect(targetElement())->createAnimator(attributeName(), animationMode(), calcMode(), isAccumulated(), isAdditive());
+        m_animator = keepAlive(targetElement())->createAnimator(attributeName(), animationMode(), calcMode(), isAccumulated(), isAdditive());
 
     return m_animator;
 }
@@ -58,7 +56,7 @@ bool SVGAnimateElementBase::hasValidAttributeType() const
     if (!targetElement() || hasInvalidCSSAttributeType())
         return false;
 
-    return protect(targetElement())->isAnimatedAttribute(attributeName());
+    return targetElement()->isAnimatedAttribute(attributeName());
 }
 
 bool SVGAnimateElementBase::hasInvalidCSSAttributeType() const
@@ -102,7 +100,7 @@ void SVGAnimateElementBase::resetAnimation()
 
 bool SVGAnimateElementBase::setFromAndToValues(const String& fromString, const String& toString)
 {
-    RefPtr target = targetElement();
+    GCKeepAlivePtr target = targetElement();
     if (!target)
         return false;
 
@@ -113,7 +111,7 @@ bool SVGAnimateElementBase::setFromAndToValues(const String& fromString, const S
 
 bool SVGAnimateElementBase::setFromAndByValues(const String& fromString, const String& byString)
 {
-    RefPtr target = targetElement();
+    GCKeepAlivePtr target = targetElement();
     if (!target)
         return false;
 
@@ -131,7 +129,7 @@ bool SVGAnimateElementBase::setFromAndByValues(const String& fromString, const S
 
 bool SVGAnimateElementBase::setToAtEndOfDurationValue(const String& toAtEndOfDurationString)
 {
-    RefPtr target = targetElement();
+    GCKeepAlivePtr target = targetElement();
     if (!target || toAtEndOfDurationString.isEmpty())
         return false;
 
@@ -146,7 +144,7 @@ bool SVGAnimateElementBase::setToAtEndOfDurationValue(const String& toAtEndOfDur
 
 void SVGAnimateElementBase::startAnimation()
 {
-    RefPtr target = targetElement();
+    GCKeepAlivePtr target = targetElement();
     if (!target)
         return;
 
@@ -156,7 +154,7 @@ void SVGAnimateElementBase::startAnimation()
 
 void SVGAnimateElementBase::calculateAnimatedValue(float progress, unsigned repeatCount)
 {
-    RefPtr target = targetElement();
+    GCKeepAlivePtr target = targetElement();
     if (!target)
         return;
 
@@ -173,7 +171,7 @@ void SVGAnimateElementBase::calculateAnimatedValue(float progress, unsigned repe
 
 void SVGAnimateElementBase::applyResultsToTarget()
 {
-    RefPtr target = targetElement();
+    GCKeepAlivePtr target = targetElement();
     if (!target)
         return;
 
@@ -183,7 +181,7 @@ void SVGAnimateElementBase::applyResultsToTarget()
 
 void SVGAnimateElementBase::stopAnimation(SVGElement* targetElement)
 {
-    RefPtr target = targetElement;
+    GCKeepAlivePtr target = targetElement;
     if (!target)
         return;
 
@@ -194,7 +192,7 @@ void SVGAnimateElementBase::stopAnimation(SVGElement* targetElement)
 std::optional<float> SVGAnimateElementBase::calculateDistance(const String& fromString, const String& toString)
 {
     // FIXME: A return value of float is not enough to support paced animations on lists.
-    RefPtr target = targetElement();
+    GCKeepAlivePtr target = targetElement();
     if (!target)
         return { };
 

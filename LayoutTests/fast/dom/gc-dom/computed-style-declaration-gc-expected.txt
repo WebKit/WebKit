@@ -1,0 +1,18 @@
+A computed style declaration is a GC object that traces its element: it keeps the element alive.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS holder.style.color is "rgb(0, 128, 0)"
+PASS holder.style.width is "10px"
+PASS holder.style.length > 100 is true
+PASS holder.partStyle.display is partDisplay
+PASS internals.numberOfLiveNodes() >= baseNodeCount + 20 is true
+PASS holder.detachedStyles[0].color is ""
+PASS holder.detachedStyles[0].length is 0
+PASS internals.numberOfLiveNodes() < baseNodeCount + 20 is true
+PASS holder.reattachedStyle.width is "5px"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

@@ -502,7 +502,7 @@ void updateSnapOffsetsForScrollableArea(ScrollableArea& scrollableArea, const Re
         // focused/targeted if it is the focused/fragment-targeted element or has it as a descendant.
         auto isFocused = child->element() ? child->element()->contains(focusedElement) : false;
         auto isTarget = child->element() ? child->element()->contains(targetElement) : false;
-        auto identifier = protect(child->element())->nodeIdentifier();
+        auto identifier = child->element()->nodeIdentifier();
         snapAreasIDs.append(identifier);
         snapBoxesByAreaIndex.append(child);
 

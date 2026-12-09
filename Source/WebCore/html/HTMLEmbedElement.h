@@ -27,11 +27,10 @@
 namespace WebCore {
 
 class HTMLEmbedElement final : public HTMLPlugInElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLEmbedElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLEmbedElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLEmbedElement);
 public:
-    static Ref<HTMLEmbedElement> create(Document&);
-    static Ref<HTMLEmbedElement> create(const QualifiedName&, Document&);
+    static HTMLEmbedElement& create(Document&);
+    static HTMLEmbedElement& create(const QualifiedName&, Document&);
 
 private:
     HTMLEmbedElement(const QualifiedName&, Document&);
