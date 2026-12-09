@@ -2872,9 +2872,12 @@ bool Texture::doesSubImageNeedInit(const Context *context,
     }
 
     ASSERT(mState.mInitState == InitState::MayNeedInit);
-    // A write of all of a pbuffer's image may not write all of the pbuffer, such as the alpha of
-    // an RGB format on an RGBA buffer (see SurfaceImpl::getBindTexImageInitState()).
-    return mBoundSurface != nullptr || !area.coversSameExtent(desc.size);
+    // A write of all of the image of a pbuffer or of an external buffer may not write all of the
+    // buffer, such as the alpha of an RGB format on an RGBA buffer (see
+    // SurfaceImpl::getBindTexImageInitState() and ExternalImageSiblingImpl::getInitState()).
+    const bool isTargetOfExternalBuffer = isEGLImageTarget() && !isEGLImageTargetOfGLObject();
+    return mBoundSurface != nullptr || isTargetOfExternalBuffer ||
+           !area.coversSameExtent(desc.size);
 }
 
 angle::Result Texture::ensureSubImageInitialized(const Context *context,

@@ -333,7 +333,7 @@ GLuint ExternalImageSibling::getId() const
 gl::InitState ExternalImageSibling::initState(GLenum binding,
                                               const gl::ImageIndex &imageIndex) const
 {
-    return gl::InitState::Initialized;
+    return mImplementation->getInitState();
 }
 
 void ExternalImageSibling::setInitState(GLenum binding,

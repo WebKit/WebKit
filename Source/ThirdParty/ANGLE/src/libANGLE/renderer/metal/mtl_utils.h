@@ -173,6 +173,9 @@ MTLColorWriteMask GetEmulatedColorWriteMask(const mtl::Format &mtlFormat,
                                             bool *emulatedChannelsOut);
 MTLColorWriteMask GetEmulatedColorWriteMask(const mtl::Format &mtlFormat);
 bool IsFormatEmulated(const mtl::Format &mtlFormat);
+// Whether an uncompressed format is stored with an alpha channel that the intended format doesn't
+// have, such as RGB8 or RGBX8 stored as RGBA8. The alpha of such a texture must always be 1.
+bool HasEmulatedAlpha(const mtl::Format &mtlFormat);
 size_t EstimateTextureSizeInBytes(const mtl::Format &mtlFormat,
                                   size_t width,
                                   size_t height,

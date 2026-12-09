@@ -22,7 +22,7 @@ Status
     Draft
 
 Version
-    Version 3, Feb 20, 2024
+    Version 4, Dec 7, 2026
 
 Number
 
@@ -113,11 +113,35 @@ Additions to Chapter 2 of the EGL 1.2 Specification (EGL Operation)
     If the EGL_ANGLE_device_metal extension is present, the provided Metal texture
     object must have been created by the same Metal device queried from the
     display. If these requirements are not met, an EGL_BAD_PARAMETER error is
-    generated."
+    generated.
+
+    The usage of <buffer> must include MTLTextureUsageRenderTarget, whatever
+    the internal format of the image, even if the application only samples
+    the image. Otherwise, an EGL_BAD_PARAMETER error is generated. The
+    implementation may render to <buffer> for any client API command that
+    writes the image, and it chooses how to perform the command by the format
+    of the image, not by the usage of <buffer>. Besides clears of and draws to
+    a framebuffer that the image is attached to, such commands include blits
+    into the image, copies into it from a framebuffer or from another
+    texture, uploads from a pixel unpack buffer, the initialization of its
+    contents with EGL_ANGLE_robust_resource_initialization, and setting its
+    alpha channel as described below.
+
+    If the internal format of the image has no alpha component but the
+    MTLPixelFormat in which the implementation stores it has one, such as for
+    EGL_TEXTURE_INTERNAL_FORMAT_ANGLE GL_RGB with a MTLPixelFormatRGBA8Unorm
+    texture, reading and sampling the image return an alpha of 1, and the
+    implementation sets the alpha channel of <buffer> to 1 no later than the
+    first use of the image through a target. Rendering to the image doesn't
+    write the alpha channel of <buffer>. The other components of <buffer> are
+    not modified until the image is written."
 
 Revision History
 
     Version 1, 2020-07-19 - First draft
     Version 2, 2024-02-12 - Add EGL_METAL_TEXTURE_ARRAY_SLICE_ANGLE
     Version 3, 2024-02-20 - Add EGL_TEXTURE_INTERNAL_FORMAT_ANGLE
+    Version 4, 2026-12-07 - Require MTLTextureUsageRenderTarget, and describe the
+                            alpha channel of images whose internal format has
+                            no alpha
 

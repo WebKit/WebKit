@@ -23,6 +23,7 @@
 #include "libANGLE/renderer/renderer_utils.h"
 namespace rx
 {
+class TextureImageSiblingMtl;
 
 // structure represents one image definition of a texture created by glTexImage* call.
 struct ImageDefinitionMtl
@@ -148,8 +149,8 @@ class TextureMtl : public TextureImpl
 
     angle::Result bindTexImage(const gl::Context *context, egl::Surface *surface) override;
     angle::Result releaseTexImage(const gl::Context *context) override;
-    // Called when the texture is invalidated as a framebuffer color attachment.
-    void onColorAttachmentInvalidated();
+    // Called when an image of the texture is invalidated as a framebuffer color attachment.
+    void onColorAttachmentInvalidated(const gl::ImageIndex &index);
 
     angle::Result getAttachmentRenderTarget(const gl::Context *context,
                                             GLenum binding,
@@ -368,6 +369,12 @@ class TextureMtl : public TextureImpl
     bool isImmutableOrPBuffer() const;
 
     egl::Surface *mBoundSurface = nullptr;
+    // The source of the EGLImage of a Metal texture that the texture is a target of, if the
+    // texture initializes the image's emulated alpha channel at its first use
+    // (ImageMtl::onBindAsTarget()). mEmulatedAlphaInitFaces has the faces whose init state is
+    // still the one the texture got at the bind: their initialization only initializes the alpha.
+    TextureImageSiblingMtl *mEmulatedAlphaImageSource = nullptr;
+    angle::BitSet8<gl::kCubeFaceCount> mEmulatedAlphaInitFaces;
     // Set when bound to a multiplanar YUV IOSurface: chroma plane, YCbCr->RGB matrix and
     // EGL_IOSURFACE_ORIENTATION_ANGLE bits captured from the surface, consumed by
     // copySubTextureWithDrawYUV.

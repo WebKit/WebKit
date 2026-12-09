@@ -1357,6 +1357,13 @@ bool IsFormatEmulated(const mtl::Format &mtlFormat)
     return isFormatEmulated;
 }
 
+bool HasEmulatedAlpha(const mtl::Format &mtlFormat)
+{
+    return !mtlFormat.intendedAngleFormat().isBlock &&
+           mtlFormat.intendedAngleFormat().alphaBits == 0 &&
+           mtlFormat.actualAngleFormat().alphaBits > 0;
+}
+
 size_t EstimateTextureSizeInBytes(const mtl::Format &mtlFormat,
                                   size_t width,
                                   size_t height,

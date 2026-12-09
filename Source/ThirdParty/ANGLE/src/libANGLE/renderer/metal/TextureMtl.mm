@@ -891,6 +891,8 @@ void TextureMtl::deallocateNativeStorage(bool keepImages)
     {
         mTexImageDefs.clear();
         mShaderImageViews.clear();
+        mEmulatedAlphaImageSource = nullptr;
+        mEmulatedAlphaInitFaces.reset();
     }
     else if (mNativeTextureStorage)
     {
@@ -1669,6 +1671,7 @@ angle::Result TextureMtl::setEGLImageTarget(const gl::Context *context,
     {
         return angle::Result::Stop;
     }
+    ANGLE_TRY(imageMtl->onBindAsTarget(context, &mEmulatedAlphaImageSource));
 
     const angle::FormatID angleFormatId =
         angle::Format::InternalFormatToID(image->getFormat().info->sizedInternalFormat);
@@ -1678,6 +1681,13 @@ angle::Result TextureMtl::setEGLImageTarget(const gl::Context *context,
         imageMtl->getTexture(), /*baseGLLevel=*/0, imageFormat);
 
     mSlices = mNativeTextureStorage->cubeFacesOrArrayLength();
+    if (mEmulatedAlphaImageSource)
+    {
+        for (size_t face = 0; face < mNativeTextureStorage->cubeFaces(); ++face)
+        {
+            mEmulatedAlphaInitFaces.set(face);
+        }
+    }
 
     ANGLE_TRY(ensureSamplerStateCreated(context));
     ANGLE_TRY(createViewFromBaseToMaxLevel());
@@ -1921,13 +1931,19 @@ angle::Result TextureMtl::releaseTexImage(const gl::Context *context)
     return angle::Result::Continue;
 }
 
-void TextureMtl::onColorAttachmentInvalidated()
+void TextureMtl::onColorAttachmentInvalidated(const gl::ImageIndex &index)
 {
-    // The contents of a pbuffer whose emulated alpha channel is not initialized yet are no longer
-    // the client's, so the next initialization initializes all channels.
+    // The contents of a pbuffer or of an EGLImage of a Metal texture whose emulated alpha channel
+    // is not initialized yet are no longer the client's, so the next initialization initializes
+    // all channels.
     if (mBoundSurface)
     {
         GetImplAs<OffscreenSurfaceMtl>(mBoundSurface)->onColorContentsInvalidated();
+    }
+    if (mEmulatedAlphaImageSource)
+    {
+        mEmulatedAlphaInitFaces.reset(
+            index.getType() == gl::TextureType::CubeMap ? index.cubeMapFaceIndex() : 0);
     }
 }
 
@@ -2366,7 +2382,12 @@ angle::Result TextureMtl::setPerSliceSubImage(const gl::Context *context,
     ContextMtl *contextMtl  = mtl::GetImpl(context);
     mtl::Format imageFormat = contextMtl->getPixelFormat(imageDef.formatID);
 
-    if (imageFormat.needConversion(pixelsAngleFormat.id))
+    // Data with alpha in the layout of the stored format needs conversion too if the stored
+    // format has an alpha channel that the intended format doesn't have, such as RGBA data for
+    // RGBX8 stored as RGBA8: the conversion keeps the stored alpha 1 instead of writing the data's
+    // alpha.
+    if (imageFormat.needConversion(pixelsAngleFormat.id) ||
+        (mtl::HasEmulatedAlpha(imageFormat) && pixelsAngleFormat.alphaBits > 0))
     {
         return convertAndSetPerSliceSubImage(context, slice, mtlArea, internalFormat, type,
                                              pixelsAngleFormat, pixelsRowPitch, pixelsDepthPitch,
@@ -2565,8 +2586,16 @@ angle::Result TextureMtl::convertAndSetPerSliceSubImage(const gl::Context *conte
         // channels the intended format doesn't have, such as the alpha of RGB, as 1. Images
         // stored in their intended format use the pixel conversion below. For them, some data
         // formats have no load functions, or only ones for other stored formats.
+        //
+        // OpenGL ES 3.0 section 3.8.3, table 3.11: a texture keeps the components of its base
+        // internal format. Data with alpha for an intended format without alpha, such as GL_RGBA
+        // data for GL_RGBX8_ANGLE stored as RGBA8, has the sized internal format and the stored
+        // format of an RGBA8 texture, whose load function copies the alpha. The pixel conversion
+        // keeps R, G and B of such data, and writes the emulated alpha as 1.
+        const bool dropsDataAlpha =
+            mtl::HasEmulatedAlpha(imageFormat) && internalFormat.alphaBits > 0;
         LoadImageFunctionInfo loadFunctionInfo;
-        if (imageFormat.intendedFormatId != imageFormat.actualFormatId)
+        if (imageFormat.intendedFormatId != imageFormat.actualFormatId && !dropsDataAlpha)
         {
             LoadFunctionMap loadFunctions = angle::GetLoadFunctionsMap(
                 internalFormat.sizedInternalFormat, imageFormat.actualFormatId);
@@ -2575,7 +2604,8 @@ angle::Result TextureMtl::convertAndSetPerSliceSubImage(const gl::Context *conte
                 loadFunctionInfo = loadFunctions(type);
             }
         }
-        const angle::Format &dstFormat         = angle::Format::Get(imageFormat.actualFormatId);
+        const angle::Format &dstFormat = angle::Format::Get(imageFormat.actualFormatId);
+        const GLenum dstUnsizedFormat  = dropsDataAlpha ? GL_RGB : internalFormat.format;
         size_t dstRowPitch;
         size_t dstDepthPitch;
         if (dstFormat.isBlock)
@@ -2673,12 +2703,11 @@ angle::Result TextureMtl::convertAndSetPerSliceSubImage(const gl::Context *conte
                     }
                     else
                     {
-                        CopyImageCHROMIUM(psrc, pixelsRowPitch, pixelsAngleFormat.pixelBytes, 0,
-                                          pixelsAngleFormat.pixelReadFunction, conversionRow.data(),
-                                          dstRowPitch, dstFormat.pixelBytes, 0,
-                                          dstFormat.pixelWriteFunction, internalFormat.format,
-                                          dstFormat.componentType, mtlRow.size.width, 1, 1, false,
-                                          false, false);
+                        CopyImageCHROMIUM(
+                            psrc, pixelsRowPitch, pixelsAngleFormat.pixelBytes, 0,
+                            pixelsAngleFormat.pixelReadFunction, conversionRow.data(), dstRowPitch,
+                            dstFormat.pixelBytes, 0, dstFormat.pixelWriteFunction, dstUnsizedFormat,
+                            dstFormat.componentType, mtlRow.size.width, 1, 1, false, false, false);
                     }
 
                     // Upload to texture
@@ -2773,6 +2802,29 @@ angle::Result TextureMtl::initializeContents(const gl::Context *context,
     }
 
     ASSERT(index.getLayerCount() == 1 && !index.isLayered());
+    if (mEmulatedAlphaImageSource)
+    {
+        // The face of an EGLImage of a Metal texture has the init state of the bind: only the
+        // emulated alpha of the image needs initialization, which another target, or another face,
+        // may have done. The other channels hold the contents of the Metal texture.
+        const size_t face =
+            index.getType() == gl::TextureType::CubeMap ? index.cubeMapFaceIndex() : 0;
+        if (mEmulatedAlphaInitFaces.test(face))
+        {
+            mEmulatedAlphaInitFaces.reset(face);
+            if (mEmulatedAlphaImageSource->emulatedAlphaNeedsInit())
+            {
+                return mEmulatedAlphaImageSource->initializeEmulatedAlpha(context);
+            }
+            return angle::Result::Continue;
+        }
+        if (mNativeTextureStorage->cubeFaces() == 1)
+        {
+            // The initialization below writes the emulated alpha of all of the image.
+            mEmulatedAlphaImageSource->onEmulatedAlphaInitialized();
+        }
+    }
+
     ContextMtl *contextMtl       = mtl::GetImpl(context);
     ImageDefinitionMtl &imageDef = getImageDefinition(index);
     ANGLE_CHECK_ASSERT(contextMtl, imageDef.image && imageDef.image->valid());

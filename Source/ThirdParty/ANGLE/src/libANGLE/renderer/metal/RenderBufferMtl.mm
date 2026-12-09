@@ -29,8 +29,10 @@ void RenderbufferMtl::onDestroy(const gl::Context *context)
 
 void RenderbufferMtl::releaseTexture()
 {
-    mTexture           = nullptr;
-    mImplicitMSTexture = nullptr;
+    mTexture                  = nullptr;
+    mImplicitMSTexture        = nullptr;
+    mEmulatedAlphaImageSource = nullptr;
+    mEmulatedAlphaInitPending = false;
 }
 
 angle::Result RenderbufferMtl::setStorageImpl(const gl::Context *context,
@@ -160,7 +162,9 @@ angle::Result RenderbufferMtl::setStorageEGLImageTarget(const gl::Context *conte
     ContextMtl *contextMtl = mtl::GetImpl(context);
 
     ImageMtl *imageMtl = mtl::GetImpl(image);
-    mTexture           = imageMtl->getTexture();
+    ANGLE_TRY(imageMtl->onBindAsTarget(context, &mEmulatedAlphaImageSource));
+    mEmulatedAlphaInitPending = mEmulatedAlphaImageSource != nullptr;
+    mTexture                  = imageMtl->getTexture();
 
     const angle::FormatID angleFormatId =
         angle::Format::InternalFormatToID(image->getFormat().info->sizedInternalFormat);
@@ -192,6 +196,23 @@ angle::Result RenderbufferMtl::initializeContents(const gl::Context *context,
     ANGLE_CHECK_ASSERT(mtl::GetImpl(context),
                        mTexture && mTexture->valid() && mFormat.valid() &&
                            mFormat.getCaps().isRenderable());
+    if (mEmulatedAlphaImageSource)
+    {
+        if (mEmulatedAlphaInitPending)
+        {
+            // The init state is the one of the bind: only the emulated alpha of the EGLImage of a
+            // Metal texture needs initialization, which another target may have done. The other
+            // channels hold the contents of the Metal texture.
+            mEmulatedAlphaInitPending = false;
+            if (mEmulatedAlphaImageSource->emulatedAlphaNeedsInit())
+            {
+                return mEmulatedAlphaImageSource->initializeEmulatedAlpha(context);
+            }
+            return angle::Result::Continue;
+        }
+        // The initialization below writes the emulated alpha of all of the image.
+        mEmulatedAlphaImageSource->onEmulatedAlphaInitialized();
+    }
     auto nativeIndex = mtl::ImageNativeIndex::FromBaseZeroGLIndex(
         imageIndex.valid() ? imageIndex : gl::ImageIndex::Make2D(0));
     return mtl::InitializeTextureContentsGPU(context, mTexture, mFormat, nativeIndex,

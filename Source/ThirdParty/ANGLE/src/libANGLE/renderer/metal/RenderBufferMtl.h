@@ -16,6 +16,7 @@
 
 namespace rx
 {
+class TextureImageSiblingMtl;
 
 class RenderbufferMtl : public RenderbufferImpl
 {
@@ -47,6 +48,9 @@ class RenderbufferMtl : public RenderbufferImpl
                                      GLenum binding,
                                      const gl::ImageIndex &imageIndex) override;
 
+    // Called when the renderbuffer is invalidated as a framebuffer color attachment.
+    void onColorAttachmentInvalidated() { mEmulatedAlphaInitPending = false; }
+
   private:
     angle::Result setStorageImpl(const gl::Context *context,
                                  GLsizei samples,
@@ -61,6 +65,13 @@ class RenderbufferMtl : public RenderbufferImpl
     mtl::TextureRef mTexture;
     mtl::TextureRef mImplicitMSTexture;
     RenderTargetMtl mRenderTarget;
+    // The source of the EGLImage of a Metal texture that the renderbuffer is a target of, if the
+    // renderbuffer initializes the image's emulated alpha channel at its first use
+    // (ImageMtl::onBindAsTarget()). mEmulatedAlphaInitPending is set while the init state of the
+    // renderbuffer is still the one it got at the bind: its initialization only initializes the
+    // alpha.
+    TextureImageSiblingMtl *mEmulatedAlphaImageSource = nullptr;
+    bool mEmulatedAlphaInitPending                    = false;
 };
 
 }  // namespace rx

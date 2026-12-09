@@ -26,6 +26,11 @@ uint32_t ExternalImageSiblingImpl::getLevelCount() const
     return 1;
 }
 
+gl::InitState ExternalImageSiblingImpl::getInitState() const
+{
+    return gl::InitState::Initialized;
+}
+
 egl::Error ImageImpl::exportVkImage(void *vkImage, void *vkImageCreateInfo)
 {
     UNIMPLEMENTED();

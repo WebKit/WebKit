@@ -46,6 +46,15 @@ class ExternalImageSiblingImpl : public FramebufferAttachmentObjectImpl
     virtual gl::Extents getSize() const      = 0;
     virtual size_t getSamples() const        = 0;
     virtual uint32_t getLevelCount() const;
+
+    // The init state that an EGLImage target gets when it is bound to an image of the buffer, with
+    // robust resource initialization (Texture::setEGLImageTarget(),
+    // Renderbuffer::setStorageEGLImageTarget()). MayNeedInit if the backend leaves part of the
+    // buffer that the image's format doesn't have, such as the alpha of an RGB format on an RGBA
+    // buffer, to be initialized at the target's first use, see
+    // FramebufferAttachmentObjectImpl::initializeContents(). The target's other contents are those
+    // of the buffer.
+    virtual gl::InitState getInitState() const;
 };
 
 class ImageImpl : angle::NonCopyable
