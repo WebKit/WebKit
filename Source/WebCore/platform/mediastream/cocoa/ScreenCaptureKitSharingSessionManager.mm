@@ -350,7 +350,7 @@ void ScreenCaptureKitSharingSessionManager::promptForGetDisplayMedia(DisplayCapt
     ASSERT(isAvailable());
     ASSERT(!m_completionHandler);
 
-    RELEASE_LOG(WebRTC, "ScreenCaptureKitSharingSessionManager::promptForGetDisplayMedia - %s", promptType == DisplayCapturePromptType::Window ? "Window" : "Screen");
+    RELEASE_LOG(WebRTC, "ScreenCaptureKitSharingSessionManager::promptForGetDisplayMedia - promptType %u", static_cast<unsigned>(promptType));
 
     if (!isAvailable()) {
         completionHandler(std::nullopt);
@@ -397,7 +397,7 @@ bool ScreenCaptureKitSharingSessionManager::promptWithSCContentSharingPicker(Dis
         [configuration setAllowedPickerModes:SCContentSharingPickerModeSingleDisplay];
         shareableContentStyle = SCShareableContentStyleDisplay;
         break;
-    case DisplayCapturePromptType::UserChoose:
+    case DisplayCapturePromptType::WindowOrScreen:
         [configuration setAllowedPickerModes:SCContentSharingPickerModeSingleWindow | SCContentSharingPickerModeSingleDisplay];
         shareableContentStyle = SCShareableContentStyleNone;
         break;

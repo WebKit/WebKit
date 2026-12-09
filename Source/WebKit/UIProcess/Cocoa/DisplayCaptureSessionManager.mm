@@ -204,13 +204,13 @@ void DisplayCaptureSessionManager::showWindowOrScreenPicker(WebPageProxy& reques
     }
 
     if (!protect(requestingPage.preferences())->useGPUProcessForDisplayCapture()) {
-        WebCore::ScreenCaptureKitSharingSessionManager::singleton().promptForGetDisplayMedia(WebCore::DisplayCapturePromptType::UserChoose, WTF::move(completionHandler));
+        WebCore::ScreenCaptureKitSharingSessionManager::singleton().promptForGetDisplayMedia(WebCore::DisplayCapturePromptType::WindowOrScreen, WTF::move(completionHandler));
         return;
     }
 
     Ref gpuProcess = protect(requestingPage.configuration().processPool())->ensureGPUProcess();
     gpuProcess->updateSandboxAccess(CaptureSandboxAccess::Display);
-    gpuProcess->promptForGetDisplayMedia(WebCore::DisplayCapturePromptType::UserChoose, WTF::move(completionHandler));
+    gpuProcess->promptForGetDisplayMedia(WebCore::DisplayCapturePromptType::WindowOrScreen, WTF::move(completionHandler));
 }
 
 #endif // HAVE(SCREEN_CAPTURE_KIT)
@@ -319,7 +319,7 @@ NODELETE static WebCore::DisplayCapturePromptType toScreenCaptureKitPromptType(U
     if (promptType == UserMediaPermissionRequestProxy::UserMediaDisplayCapturePromptType::Window)
         return WebCore::DisplayCapturePromptType::Window;
     if (promptType == UserMediaPermissionRequestProxy::UserMediaDisplayCapturePromptType::UserChoose)
-        return WebCore::DisplayCapturePromptType::UserChoose;
+        return WebCore::DisplayCapturePromptType::WindowOrScreen;
 
     ASSERT_NOT_REACHED();
     return WebCore::DisplayCapturePromptType::Screen;

@@ -32,7 +32,7 @@ namespace WebCore {
 enum class DisplayCapturePromptType : uint8_t {
     Window,
     Screen,
-    UserChoose
+    WindowOrScreen
 };
 
 } // namespace WebCore

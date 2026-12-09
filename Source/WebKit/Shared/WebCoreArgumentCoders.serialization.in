@@ -4495,7 +4495,7 @@ header: <WebCore/DisplayCapturePromptType.h>
 enum class WebCore::DisplayCapturePromptType : uint8_t {
     Window,
     Screen,
-    UserChoose
+    WindowOrScreen
 };
 #endif
 
