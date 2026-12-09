@@ -51,6 +51,7 @@ public:
     fido::ProtocolVersion protocol() const { return m_protocol; }
     bool isCtap2Protocol() const { return fido::isCtap2Protocol(m_protocol); }
     void setMaxMsgSize(std::optional<uint32_t> maxMsgSize) { m_maxMsgSize = maxMsgSize; }
+    std::optional<uint32_t> maxMsgSize() const { return m_maxMsgSize; }
     bool isValidSize(size_t msgSize) { return !m_maxMsgSize || msgSize <= static_cast<size_t>(*m_maxMsgSize); }
 
     virtual void transact(Vector<uint8_t>&& data, ResponseCallback&&) = 0;

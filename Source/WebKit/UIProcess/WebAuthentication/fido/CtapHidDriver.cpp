@@ -229,8 +229,15 @@ void CtapHidDriver::continueAfterChannelAllocated(std::optional<FidoHidMessage>&
     m_channelId |= static_cast<uint32_t>(payload[index++]) << 8;
     m_channelId |= static_cast<uint32_t>(payload[index]);
     // FIXME(191534): Check the rest of the payload.
-    auto cmd = FidoHidMessage::create(m_channelId, isCtap2Protocol() ?  FidoHidDeviceCommand::kCbor : FidoHidDeviceCommand::kMsg, m_requestData);
-    ASSERT(cmd);
+    size_t maxMessageSize = kHidMaxMessageSize;
+    if (auto authenticatorMaxMsgSize = maxMsgSize(); authenticatorMaxMsgSize && *authenticatorMaxMsgSize > kHidMaxMessageSize)
+        maxMessageSize = std::min<size_t>(*authenticatorMaxMsgSize, kHidMaxExtendedMessageSize);
+    auto cmd = FidoHidMessage::create(m_channelId, isCtap2Protocol() ?  FidoHidDeviceCommand::kCbor : FidoHidDeviceCommand::kMsg, m_requestData, maxMessageSize);
+    if (!cmd) {
+        RELEASE_LOG_ERROR(WebAuthn, "CtapHidDriver::continueAfterChannelAllocated Request of size %zu exceeds the maximum message size %zu", m_requestData.size(), maxMessageSize);
+        returnResponse({ });
+        return;
+    }
     m_worker->transact(WTF::move(*cmd), [weakThis = WeakPtr { *this }](std::optional<FidoHidMessage>&& response) mutable {
         RELEASE_ASSERT(RunLoop::isMain());
         if (RefPtr protectedThis = weakThis)

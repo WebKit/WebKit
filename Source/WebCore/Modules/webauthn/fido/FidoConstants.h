@@ -188,8 +188,12 @@ constexpr size_t kPINMaxSizeInBytes = 63;
 constexpr std::array<uint8_t, 14> kHKDFInfoHMACKey { 'C', 'T', 'A', 'P', '2', ' ', 'H', 'M', 'A', 'C', ' ', 'k', 'e', 'y' };
 constexpr std::array<uint8_t, 13> kHKDFInfoAESKey { 'C', 'T', 'A', 'P', '2', ' ', 'A', 'E', 'S', ' ', 'k', 'e', 'y' };
 
-// Messages are limited to an initiation packet and 128 continuation packets.
+// Without sequence number wraparound, messages are limited to an initiation packet and 128 continuation packets.
 constexpr size_t kHidMaxMessageSize = 7609;
+// Authenticators that report a maxMsgSize above kHidMaxMessageSize support sequence number wraparound,
+// which leaves messages limited only by the 16-bit payload length.
+constexpr size_t kHidMaxExtendedMessageSize = 65535;
+constexpr uint8_t kHidMaxSequenceNumber = 0x7f;
 
 // CTAP/U2F devices only provide a single report so specify a report ID of 0 here.
 constexpr uint8_t kHidReportId = 0x00;

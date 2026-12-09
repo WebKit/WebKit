@@ -201,6 +201,61 @@ TEST(FidoHidMessageTest, TestMaxSize)
     EXPECT_FALSE(oversizeMessage);
 }
 
+TEST(FidoHidMessageTest, TestExtendedMaxSize)
+{
+    uint32_t channelId = 0x00010203;
+    Vector<uint8_t> data(kHidMaxMessageSize + 1);
+    EXPECT_TRUE(FidoHidMessage::create(channelId, FidoHidDeviceCommand::kCbor, data, kHidMaxMessageSize + 1));
+    EXPECT_FALSE(FidoHidMessage::create(channelId, FidoHidDeviceCommand::kCbor, data, kHidMaxMessageSize));
+
+    data.resize(kHidMaxExtendedMessageSize);
+    EXPECT_TRUE(FidoHidMessage::create(channelId, FidoHidDeviceCommand::kCbor, data, kHidMaxExtendedMessageSize));
+
+    data.resize(kHidMaxExtendedMessageSize + 1);
+    EXPECT_FALSE(FidoHidMessage::create(channelId, FidoHidDeviceCommand::kCbor, data, std::numeric_limits<size_t>::max()));
+}
+
+TEST(FidoHidMessageTest, TestSequenceWraparound)
+{
+    uint32_t channelId = 0x0A0B0C0D;
+    Vector<uint8_t> data;
+    for (size_t i = 0; i < kHidMaxExtendedMessageSize; ++i)
+        data.append(static_cast<uint8_t>(i % 0xfb));
+
+    auto origMessage = FidoHidMessage::create(channelId, FidoHidDeviceCommand::kCbor, data, kHidMaxExtendedMessageSize);
+    ASSERT_TRUE(origMessage);
+    // 1 init packet plus enough continuation packets to wrap the 7-bit sequence number several times.
+    EXPECT_EQ(1 + (kHidMaxExtendedMessageSize - kHidInitPacketDataSize + kHidContinuationPacketDataSize - 1) / kHidContinuationPacketDataSize, origMessage->numPackets());
+
+    auto newMessage = FidoHidMessage::createFromSerializedData(origMessage->popNextPacket());
+    ASSERT_TRUE(newMessage);
+    size_t continuationPacketIndex = 0;
+    while (!newMessage->messageComplete()) {
+        auto buf = origMessage->popNextPacket();
+        ASSERT_FALSE(buf.isEmpty());
+        // Byte 4 of a continuation packet is SEQ, which must keep its high bit clear.
+        EXPECT_EQ(continuationPacketIndex & kHidMaxSequenceNumber, buf[4]);
+        EXPECT_TRUE(newMessage->addContinuationPacket(buf));
+        ++continuationPacketIndex;
+    }
+    EXPECT_GT(continuationPacketIndex, 2u * (kHidMaxSequenceNumber + 1));
+    EXPECT_EQ(data, newMessage->getMessagePayload());
+}
+
+TEST(FidoHidMessageTest, TestOutOfSequenceContinuationPacket)
+{
+    uint32_t channelId = 0x0A0B0C0D;
+    Vector<uint8_t> data(kHidInitPacketDataSize + 2 * kHidContinuationPacketDataSize);
+    auto origMessage = FidoHidMessage::create(channelId, FidoHidDeviceCommand::kCbor, data);
+    ASSERT_TRUE(origMessage);
+    ASSERT_EQ(3u, origMessage->numPackets());
+
+    auto newMessage = FidoHidMessage::createFromSerializedData(origMessage->popNextPacket());
+    ASSERT_TRUE(newMessage);
+    origMessage->popNextPacket();
+    EXPECT_FALSE(newMessage->addContinuationPacket(origMessage->popNextPacket()));
+}
+
 TEST(FidoHidMessageTest, TestDeconstruct)
 {
     uint32_t channelId = 0x0A0B0C0D;

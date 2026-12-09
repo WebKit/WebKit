@@ -38,9 +38,9 @@
 namespace fido {
 
 // static
-std::optional<FidoHidMessage> FidoHidMessage::create(uint32_t channelId, FidoHidDeviceCommand type, const Vector<uint8_t>& data)
+std::optional<FidoHidMessage> FidoHidMessage::create(uint32_t channelId, FidoHidDeviceCommand type, const Vector<uint8_t>& data, size_t maxMessageSize)
 {
-    if (data.size() > kHidMaxMessageSize)
+    if (data.size() > std::min(maxMessageSize, kHidMaxExtendedMessageSize))
         return std::nullopt;
 
     switch (type) {
@@ -128,10 +128,11 @@ bool FidoHidMessage::addContinuationPacket(const Vector<uint8_t>& buf)
     size_t remainingSize = m_remainingSize;
     auto contPacket = FidoHidContinuationPacket::createFromSerializedData(buf, &remainingSize);
 
-    // Reject packets with a different channel id.
-    if (!contPacket || m_channelId != contPacket->channelId())
+    // Reject packets with a different channel id or out of sequence.
+    if (!contPacket || m_channelId != contPacket->channelId() || contPacket->sequence() != m_nextSequence)
         return false;
 
+    m_nextSequence = (m_nextSequence + 1) & kHidMaxSequenceNumber;
     m_remainingSize = remainingSize;
     m_packets.append(WTF::move(contPacket));
     return true;
@@ -150,8 +151,10 @@ FidoHidMessage::FidoHidMessage(uint32_t channelId, FidoHidDeviceCommand type, co
 
     size_t pos = data.size() > kHidInitPacketDataSize ? kHidInitPacketDataSize : data.size();
     m_packets.append(makeUnique<FidoHidInitPacket>(channelId, type, getInitPacketData(data), data.size()));
-    for (; pos < data.size(); pos += kHidContinuationPacketDataSize)
-        m_packets.append(makeUnique<FidoHidContinuationPacket>(channelId, sequence++, getContinuationPacketData(data, pos)));
+    for (; pos < data.size(); pos += kHidContinuationPacketDataSize) {
+        m_packets.append(makeUnique<FidoHidContinuationPacket>(channelId, sequence, getContinuationPacketData(data, pos)));
+        sequence = (sequence + 1) & kHidMaxSequenceNumber;
+    }
 }
 
 FidoHidMessage::FidoHidMessage(std::unique_ptr<FidoHidInitPacket> initPacket, size_t remainingSize)
