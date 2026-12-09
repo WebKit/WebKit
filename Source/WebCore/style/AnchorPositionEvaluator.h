@@ -211,8 +211,10 @@ public:
 
     static AnchorToAnchorPositionedMap makeAnchorPositionedForAnchorMap(AnchorPositionedToAnchorMap&);
 
-    NODELETE static bool isAnchorPositioned(const Style::ComputedStyle&);
-    NODELETE static bool isStyleTimeAnchorPositioned(const Style::ComputedStyle&);
+    static bool usesAnchorFunctions(const Styleable&);
+
+    NODELETE static bool isAnchorPositioned(const RenderElement&);
+    NODELETE static bool isAnchorPositioned(const Style::ComputedStyle&, bool usesAnchorFunctions);
     NODELETE static bool isLayoutTimeAnchorPositioned(const Style::ComputedStyle&);
 
     static CSSPropertyID resolvePositionTryFallbackProperty(CSSPropertyID, WritingMode, const BuilderPositionTryFallback&);
@@ -226,17 +228,18 @@ public:
     // Otherwise, it doesn't have a default anchor, and returns std::nullopt.
     static std::optional<ScopedName> defaultAnchorName(const Style::ComputedStyle&);
 
-    static bool isAnchor(const Style::ComputedStyle&);
-    static bool isImplicitAnchor(const Style::ComputedStyle&);
+    static bool isAnchor(const Style::ComputedStyle&, const RenderElement&);
 
     static CheckedPtr<RenderBoxModelObject> defaultAnchorForBox(const RenderBox&);
 
     static HashMap<WeakStyleable, size_t> recordLastSuccessfulPositionOptions(const SingleThreadWeakHashSet<const RenderBox>& positionTryBoxes);
 
 private:
+    NODELETE static bool isStyleTimeAnchorPositioned(const Style::ComputedStyle&, bool usesAnchorFunctions);
+    static bool isImplicitAnchor(const Style::ComputedStyle&, const RenderElement&);
     static CheckedPtr<RenderBoxModelObject> findAnchorForAnchorFunctionAndAttemptResolution(BuilderState&, std::optional<ScopedName> elementName);
     static RefPtr<const Element> anchorPositionedElementOrPseudoElement(BuilderState&);
-    static void addAnchorFunctionScrollCompensatedAxis(Style::ComputedStyle&, const RenderBox& anchored, const RenderBoxModelObject& anchor, BoxAxis);
+    static void addAnchorFunctionScrollCompensatedAxis(BuilderState&, const RenderBox& anchored, const RenderBoxModelObject& anchor, BoxAxis);
     static LayoutSize scrollOffsetFromAnchor(const RenderBoxModelObject& anchor, const RenderBox& anchored);
 };
 

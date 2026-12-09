@@ -156,9 +156,9 @@ void RenderBoxModelObject::styleWillChange(Style::Difference diff, const Style::
 {
     CheckedPtr oldStyle = hasInitializedStyle() ? &style() : nullptr;
 
-    if (Style::AnchorPositionEvaluator::isAnchor(newStyle))
+    if (Style::AnchorPositionEvaluator::isAnchor(newStyle, *this))
         protect(view())->registerAnchor(*this);
-    else if (oldStyle && Style::AnchorPositionEvaluator::isAnchor(*oldStyle))
+    else if (oldStyle && Style::AnchorPositionEvaluator::isAnchor(*oldStyle, *this))
         protect(view())->unregisterAnchor(*this);
 
     RenderLayerModelObject::styleWillChange(diff, newStyle);

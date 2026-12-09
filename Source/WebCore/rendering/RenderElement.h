@@ -55,6 +55,7 @@ struct MarginRect {
 namespace Style {
 class ComputedStyle;
 class Image;
+struct AnchorFunctionResolution;
 struct Content;
 }
 
@@ -285,6 +286,11 @@ public:
     void setScrollAnchoringSuppressionStyleChanged(bool b) { m_scrollAnchoringSuppressionStyleChanged = b; }
 
     // An invisible box of a line-clamp container (css-overflow-4). Its used visibility is hidden.
+    bool usesAnchorFunctions() const { return m_usesAnchorFunctions; }
+    EnumSet<BoxAxis> anchorFunctionScrollCompensatedAxes() const { return EnumSet<BoxAxis>::fromRaw(m_anchorFunctionScrollCompensatedAxes); }
+    bool pseudoElementUsesAnchorFunctions(PseudoElementType) const;
+    void setAnchorFunctionResolution(const Style::AnchorFunctionResolution&, EnumSet<PseudoElementType> pseudoElementsUsingAnchorFunctions);
+
     bool isForceHiddenByLineClamp() const { return lineClampState() == LineClampState::ForceHidden; }
     void setIsForceHiddenByLineClamp(bool isHidden) { setLineClampState(isHidden ? LineClampState::ForceHidden : LineClampState::None); }
     // A float of a line-clamp container (css-overflow-4), clipped to the container's block-end content edge.
@@ -532,9 +538,13 @@ private:
     unsigned m_mayHaveNonScalingStrokeInSubtree : 1 { false };
     unsigned m_lineClampState : 2 { static_cast<unsigned>(LineClampState::None) };
     PREFERRED_TYPE(ElementName) unsigned m_elementName : 10 { 0 };
+    unsigned m_usesAnchorFunctions : 1 { false };
+    unsigned m_anchorFunctionScrollCompensatedAxes : 2 { 0 };
+    unsigned m_beforeUsesAnchorFunctions : 1 { false };
+    unsigned m_afterUsesAnchorFunctions : 1 { false };
 
     const RefPtr<RenderObject::StyleImageClient> m_styleImageClient;
-    // 8 bits free.
+    // 3 bits free.
 };
 
 NODELETE WEBCORE_EXPORT float opacity(const RenderElement&);

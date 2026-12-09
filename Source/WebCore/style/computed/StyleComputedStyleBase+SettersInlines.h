@@ -118,16 +118,6 @@ inline void ComputedStyleBase::setTransformStyleForcedToFlat(bool b)
     SET_NESTED(m_nonInheritedData, rareData, transformStyleForcedToFlat, static_cast<unsigned>(b));
 }
 
-inline void ComputedStyleBase::setUsesAnchorFunctions()
-{
-    SET_NESTED(m_nonInheritedData, rareData, usesAnchorFunctions, true);
-}
-
-inline void ComputedStyleBase::setAnchorFunctionScrollCompensatedAxes(EnumSet<BoxAxis> axes)
-{
-    SET_NESTED(m_nonInheritedData, rareData, anchorFunctionScrollCompensatedAxes, axes.toRaw());
-}
-
 inline void ComputedStyleBase::setIsPopoverInvoker()
 {
     SET_NESTED(m_nonInheritedData, rareData, isPopoverInvoker, true);
@@ -166,11 +156,6 @@ inline void ComputedStyleBase::setInsideSubmitButton(bool value)
 inline void ComputedStyleBase::setInBaseAppearanceSubtree(bool value)
 {
     SET(m_inheritedRareData, inBaseAppearanceSubtree, value);
-}
-
-inline void ComputedStyleBase::setUsedPositionOptionIndex(std::optional<size_t> index)
-{
-    SET_NESTED(m_nonInheritedData, rareData, usedPositionOptionIndex, index);
 }
 
 inline void ComputedStyleBase::setOverrideBlendMode(std::optional<BlendMode> mode)

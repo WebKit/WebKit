@@ -153,6 +153,9 @@ public:
 
     NODELETE CheckedPtr<TreeResolutionState> treeResolutionState() { return m_treeResolutionState; }
 
+    void addAnchorFunctionResolution(const AnchorFunctionResolution& resolution) { m_anchorFunctionResolution.add(resolution); }
+    const AnchorFunctionResolution& anchorFunctionResolution() const { return m_anchorFunctionResolution; }
+
 private:
     const Element* m_element { };
     std::unique_ptr<Style::ComputedStyle> m_style;
@@ -162,6 +165,7 @@ private:
     const Style::ComputedStyle* m_rootElementStyle { };
 
     CheckedPtr<TreeResolutionState> m_treeResolutionState;
+    AnchorFunctionResolution m_anchorFunctionResolution;
 };
 
 Ref<Resolver> Resolver::create(Document& document, ScopeType scopeType)
@@ -325,7 +329,8 @@ UnadjustedStyle Resolver::unadjustedStyleForElement(Element& element, const Reso
     return {
         .style = state.takeStyle(),
         .relations = collector.styleRelations().isEmpty() ? nullptr : makeUnique<Relations>(collector.styleRelations()),
-        .matchResult = WTF::move(matchResult)
+        .matchResult = WTF::move(matchResult),
+        .anchorFunctionResolution = state.anchorFunctionResolution()
     };
 }
 
@@ -342,7 +347,8 @@ ResolvedStyle Resolver::styleForElement(Element& element, const ResolutionContex
     return {
         .style = WTF::move(style),
         .relations = WTF::move(unadjustedStyle.relations),
-        .matchResult = WTF::move(unadjustedStyle.matchResult)
+        .matchResult = WTF::move(unadjustedStyle.matchResult),
+        .anchorFunctionResolution = unadjustedStyle.anchorFunctionResolution
     };
 }
 
@@ -358,9 +364,10 @@ UnadjustedStyle Resolver::unadjustedStyleForCachedMatchResult(Element& element, 
     bool applyPartially = !cachedResult.changedProperties.ids.isEmpty();
 
     auto state = initializeStateAndStyle(element, context, applyPartially ? WTF::move(unadjustedStyle.style) : nullptr);
-    if (applyPartially)
+    if (applyPartially) {
+        state.addAnchorFunctionResolution(unadjustedStyle.anchorFunctionResolution);
         applyMatchedPropertiesPartially(state, protect(*unadjustedStyle.matchResult), WTF::move(cachedResult.changedProperties.ids));
-    else {
+    } else {
         ASSERT(cachedResult.changedProperties.types == PropertyCascade::normalPropertyTypes());
         state.style()->copyPseudoElementBitsFrom(*unadjustedStyle.style);
         applyMatchedProperties(state, protect(*unadjustedStyle.matchResult));
@@ -369,7 +376,8 @@ UnadjustedStyle Resolver::unadjustedStyleForCachedMatchResult(Element& element, 
     return {
         .style = state.takeStyle(),
         .relations = WTF::move(unadjustedStyle.relations),
-        .matchResult = unadjustedStyle.matchResult
+        .matchResult = unadjustedStyle.matchResult,
+        .anchorFunctionResolution = state.anchorFunctionResolution()
     };
 }
 
@@ -685,7 +693,7 @@ std::optional<ResolvedStyle> Resolver::styleForPseudoElement(Element& element, c
 
     Adjuster::adjustVisibilityForPseudoElement(style, element);
 
-    return ResolvedStyle { state.takeStyle(), nullptr, collector.releaseMatchResult() };
+    return ResolvedStyle { state.takeStyle(), nullptr, collector.releaseMatchResult(), state.anchorFunctionResolution() };
 }
 
 std::unique_ptr<Style::ComputedStyle> Resolver::styleForPage(int pageIndex)
@@ -848,6 +856,7 @@ void Resolver::applyMatchedProperties(State& state, const MatchResult& matchResu
     builder.adjustAfterApplying();
 
     setGlobalStateAfterApplyingProperties(builder.state());
+    state.addAnchorFunctionResolution(builder.state().anchorFunctionResolution());
 
     if (((cacheHash && !cacheResult) || (cacheResult && !cacheResult->inheritedEqual)) && MatchedDeclarationsCache::isCacheable(element, style, parentStyle)
         && MatchedDeclarationsCache::isCacheable(builder.state())) {
@@ -873,6 +882,7 @@ void Resolver::applyMatchedPropertiesPartially(State& state, const MatchResult& 
     builder.adjustAfterApplying();
 
     setGlobalStateAfterApplyingProperties(builder.state());
+    state.addAnchorFunctionResolution(builder.state().anchorFunctionResolution());
 }
 
 void Resolver::setGlobalStateAfterApplyingProperties(const BuilderState& builderState)

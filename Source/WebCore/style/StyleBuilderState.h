@@ -207,6 +207,10 @@ public:
     void setUsesAttrFunction() { m_usesAttrFunction = true; }
     bool usesAttrFunction() const { return m_usesAttrFunction; }
 
+    void setUsesAnchorFunctions() { m_anchorFunctionResolution.usesAnchorFunctions = true; }
+    void addAnchorFunctionScrollCompensatedAxis(BoxAxis axis) { m_anchorFunctionResolution.scrollCompensatedAxes.add(axis); }
+    const AnchorFunctionResolution& anchorFunctionResolution() const { return m_anchorFunctionResolution; }
+
     double lookupCSSRandomBaseValue(const CSSCalc::RandomCachingKey&, std::optional<CSS::Keyword::ElementScoped>) const;
 
     // Accessors for sibling information used by the sibling-count() and sibling-index() CSS functions.
@@ -313,6 +317,7 @@ private:
     bool m_isBuildingKeyframeStyle { false };
     bool m_hasRevertRuleOrLayerInKeyframeStyle { false };
     OptionSet<ElementResolutionFlag> m_elementResolutionFlags;
+    AnchorFunctionResolution m_anchorFunctionResolution;
     bool m_usesTreeCountingFunctions { false };
     bool m_dependsOnContainer { false };
     bool m_usesAttrFunction { false };

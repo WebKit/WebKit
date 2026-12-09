@@ -187,16 +187,6 @@ inline bool ComputedStyleBase::transformStyleForcedToFlat() const
     return static_cast<bool>(m_nonInheritedData->rareData->transformStyleForcedToFlat);
 }
 
-inline bool ComputedStyleBase::usesAnchorFunctions() const
-{
-    return m_nonInheritedData->rareData->usesAnchorFunctions;
-}
-
-inline EnumSet<BoxAxis> ComputedStyleBase::anchorFunctionScrollCompensatedAxes() const
-{
-    return EnumSet<BoxAxis>::fromRaw(m_nonInheritedData->rareData->anchorFunctionScrollCompensatedAxes);
-}
-
 inline bool ComputedStyleBase::isPopoverInvoker() const
 {
     return m_nonInheritedData->rareData->isPopoverInvoker;
@@ -215,11 +205,6 @@ inline bool ComputedStyleBase::nativeAppearanceDisabled() const
 inline OptionSet<EventListenerRegionType> ComputedStyleBase::eventListenerRegionTypes() const
 {
     return m_inheritedRareData->eventListenerRegionTypes;
-}
-
-inline std::optional<size_t> ComputedStyleBase::usedPositionOptionIndex() const
-{
-    return m_nonInheritedData->rareData->usedPositionOptionIndex;
 }
 
 inline constexpr Display ComputedStyleBase::originalDisplay() const

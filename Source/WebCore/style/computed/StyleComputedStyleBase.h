@@ -496,12 +496,6 @@ public:
     inline bool transformStyleForcedToFlat() const;
     inline void setTransformStyleForcedToFlat(bool);
 
-    inline void setUsesAnchorFunctions();
-    inline bool usesAnchorFunctions() const;
-
-    inline void setAnchorFunctionScrollCompensatedAxes(EnumSet<BoxAxis>);
-    inline EnumSet<BoxAxis> anchorFunctionScrollCompensatedAxes() const;
-
     inline void setIsPopoverInvoker();
     inline bool isPopoverInvoker() const;
 
@@ -533,9 +527,6 @@ public:
 
     inline bool autoRevealsWhenFound() const;
     inline void setAutoRevealsWhenFound();
-
-    inline std::optional<size_t> usedPositionOptionIndex() const;
-    inline void setUsedPositionOptionIndex(std::optional<size_t>);
 
     inline void setOverrideBlendMode(std::optional<BlendMode>);
 

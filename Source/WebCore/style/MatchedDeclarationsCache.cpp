@@ -91,8 +91,6 @@ bool MatchedDeclarationsCache::isCacheable(const Element& element, const Style::
     if (style.writingMode().computedWritingMode() != Style::ComputedStyle::initialWritingMode()
         || style.writingMode().computedTextDirection() != Style::ComputedStyle::initialDirection())
         return false;
-    if (style.usesAnchorFunctions())
-        return false;
 
     // Getting computed style after a font environment change but before full style resolution may involve styles with non-current fonts.
     // Avoid caching them.
@@ -121,6 +119,8 @@ bool MatchedDeclarationsCache::isCacheable(const BuilderState& builderState)
     if (builderState.dependsOnContainer())
         return false;
     if (builderState.usesTreeCountingFunctions())
+        return false;
+    if (builderState.anchorFunctionResolution().usesAnchorFunctions)
         return false;
     return true;
 }

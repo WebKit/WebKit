@@ -41,7 +41,6 @@ namespace Style {
 struct CachedMatchResult {
     UnadjustedStyle unadjustedStyle;
     PropertyCascade::IncludedProperties changedProperties;
-    CheckedRef<Style::ComputedStyle> styleToUpdate;
 };
 
 class MatchResultCache {
@@ -52,7 +51,7 @@ public:
 
     // Returns the cached result updated for the element's current inline and presentational hint style.
     const std::optional<CachedMatchResult> resultWithCurrentDeclarations(const Element&);
-    static void update(CachedMatchResult&, const Style::ComputedStyle&);
+    void update(const Element&, const UnadjustedStyle&);
     void updateForFastPathInherit(const Element&, const Style::ComputedStyle& parentStyle);
     void set(const Element&, const UnadjustedStyle&);
 

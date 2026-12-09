@@ -25,6 +25,8 @@
 
 #pragma once
 
+#include "BoxSides.h"
+#include <wtf/EnumSet.h>
 #include <wtf/Forward.h>
 #include <wtf/OptionSet.h>
 
@@ -78,6 +80,19 @@ enum class ElementResolutionFlag : uint8_t {
 
 void commitRelations(std::unique_ptr<Relations>);
 void commitElementResolutionFlags(const Element&, const ComputedStyle&, OptionSet<ElementResolutionFlag>);
+
+// How anchor() and anchor-size() resolved while building a style. The computed values keep only the resulting lengths.
+struct AnchorFunctionResolution {
+    bool usesAnchorFunctions { false };
+    // Axes in which anchor() resolved against an anchor in the default anchor's scroll container.
+    EnumSet<BoxAxis> scrollCompensatedAxes { };
+
+    void add(const AnchorFunctionResolution& other)
+    {
+        usesAnchorFunctions |= other.usesAnchorFunctions;
+        scrollCompensatedAxes.add(other.scrollCompensatedAxes);
+    }
+};
 
 }
 }

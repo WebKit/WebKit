@@ -114,6 +114,7 @@
 #include "StyleDifference.h"
 #include "StylePendingResources.h"
 #include "StylePrimitiveNumericTypes+Evaluation.h"
+#include "StyleRelations.h"
 #include "StyleResolver.h"
 #include "StyleScope.h"
 #include "Styleable.h"
@@ -2811,6 +2812,53 @@ void RenderElement::clearNeedsLayoutForSkippedContent()
     clearNeedsLayout(HadSkippedLayout::Yes);
 }
 
+bool RenderElement::pseudoElementUsesAnchorFunctions(PseudoElementType type) const
+{
+    switch (type) {
+    case PseudoElementType::Before:
+        return m_beforeUsesAnchorFunctions;
+    case PseudoElementType::After:
+        return m_afterUsesAnchorFunctions;
+    default:
+        return false;
+    }
+}
+
+void RenderElement::setAnchorFunctionResolution(const Style::AnchorFunctionResolution& resolution, EnumSet<PseudoElementType> pseudoElementsUsingAnchorFunctions)
+{
+    bool beforeUsesAnchorFunctions = pseudoElementsUsingAnchorFunctions.contains(PseudoElementType::Before);
+    bool afterUsesAnchorFunctions = pseudoElementsUsingAnchorFunctions.contains(PseudoElementType::After);
+    if (m_usesAnchorFunctions == resolution.usesAnchorFunctions
+        && anchorFunctionScrollCompensatedAxes() == resolution.scrollCompensatedAxes
+        && m_beforeUsesAnchorFunctions == beforeUsesAnchorFunctions
+        && m_afterUsesAnchorFunctions == afterUsesAnchorFunctions)
+        return;
+
+    bool wasAnchorPositioned = Style::AnchorPositionEvaluator::isAnchorPositioned(*this);
+    bool wasAnchor = Style::AnchorPositionEvaluator::isAnchor(style(), *this);
+
+    m_usesAnchorFunctions = resolution.usesAnchorFunctions;
+    m_anchorFunctionScrollCompensatedAxes = resolution.scrollCompensatedAxes.toRaw();
+    m_beforeUsesAnchorFunctions = beforeUsesAnchorFunctions;
+    m_afterUsesAnchorFunctions = afterUsesAnchorFunctions;
+
+    // The style diff can't see these changes, so do what style changes do when a box starts or stops being anchor-positioned or an anchor.
+    if (bool isAnchorPositioned = Style::AnchorPositionEvaluator::isAnchorPositioned(*this); isAnchorPositioned != wasAnchorPositioned) {
+        protect(view().frameView())->clearCachedHasAnchorPositionedViewportConstrainedObjects();
+        if (CheckedPtr box = dynamicDowncast<RenderBox>(*this); box && !isAnchorPositioned)
+            protect(layoutContext())->unregisterAnchorScrollAdjusterFor(*box);
+        setNeedsLayout();
+    }
+    if (CheckedPtr modelObject = dynamicDowncast<RenderBoxModelObject>(*this)) {
+        if (bool isAnchor = Style::AnchorPositionEvaluator::isAnchor(style(), *this); isAnchor != wasAnchor) {
+            if (isAnchor)
+                protect(view())->registerAnchor(*modelObject);
+            else
+                protect(view())->unregisterAnchor(*modelObject);
+        }
+    }
+}
+
 void RenderElement::layoutIfNeeded()
 {
     if (!needsLayout())
@@ -2821,7 +2869,7 @@ void RenderElement::layoutIfNeeded()
         return;
     }
     layout();
-    if (Style::AnchorPositionEvaluator::isAnchorPositioned(style()))
+    if (Style::AnchorPositionEvaluator::isAnchorPositioned(*this))
         Style::AnchorPositionEvaluator::captureScrollSnapshots(downcast<RenderBox>(*this));
 }
 
