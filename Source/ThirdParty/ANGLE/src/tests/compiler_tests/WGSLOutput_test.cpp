@@ -1081,6 +1081,87 @@ fn wgslMain() -> ANGLE_Output_Annotated
     EXPECT_TRUE(foundInCode(outputString.c_str()));
 }
 
+// Test that the shift amounts are converted into u32 or vecN<u32>, as WGSL requires, when they are
+// signed, or scalars that shift vectors. The constant amounts are masked to 5 bits, as WGSL rejects
+// the constant amounts that are not less than 32.
+TEST_F(WGSLOutputTest, ShiftAmounts)
+{
+    const std::string &shaderString =
+        R"(#version 300 es
+        precision highp float;
+        precision highp int;
+
+        uniform int i;
+        uniform uint u;
+        uniform ivec2 iv;
+        uniform uvec2 uv;
+
+        out vec4 color;
+
+        void main()
+        {
+            int a = i << i;
+            uint b = u >> i;
+            int c = i << u;
+            ivec2 d = iv << i;
+            uvec2 e = uv >> iv;
+            ivec2 f = iv << u;
+            ivec2 g = iv >> uv;
+            a <<= i;
+            b >>= u;
+            d >>= i;
+            e <<= iv;
+            f <<= u;
+            int h = (a >>= i) + 1;
+            int k = i << 3;
+            int l = i >> 33;
+            uint m = u << -1;
+            ivec2 n = iv >> ivec2(1, -1);
+            uvec2 o = uv << 2;
+            uvec2 p = uv >> 34u;
+            color = vec4(float(a + c + h + k + l + d.x + f.x + g.x + n.x),
+                         float(b + e.x + m + o.x + p.x), 0.0, 0.0);
+        })";
+    const std::string &assignFunctionString =
+        R"(fn ANGLE_assignPriv_0(dest : ptr<private, i32>, src : u32) -> i32  {
+  *dest >>= src;
+  return *dest;
+}
+fn ANGLE_assignFunc_0(dest : ptr<function, i32>, src : u32) -> i32  {
+  *dest >>= src;
+  return *dest;
+}
+)";
+    const std::string &mainString =
+        R"(fn _umain()
+{
+  var _ua : i32 = (((ANGLE_defaultUniformBlock)._ui) << (u32((ANGLE_defaultUniformBlock)._ui)));
+  var _ub : u32 = (((ANGLE_defaultUniformBlock)._uu) >> (u32((ANGLE_defaultUniformBlock)._ui)));
+  var _uc : i32 = (((ANGLE_defaultUniformBlock)._ui) << ((ANGLE_defaultUniformBlock)._uu));
+  var _ud : vec2<i32> = (((ANGLE_defaultUniformBlock)._uiv) << (vec2<u32>(u32((ANGLE_defaultUniformBlock)._ui))));
+  var _ue : vec2<u32> = (((ANGLE_defaultUniformBlock)._uuv) >> (vec2<u32>((ANGLE_defaultUniformBlock)._uiv)));
+  var _uf : vec2<i32> = (((ANGLE_defaultUniformBlock)._uiv) << (vec2<u32>((ANGLE_defaultUniformBlock)._uu)));
+  var _ug : vec2<i32> = (((ANGLE_defaultUniformBlock)._uiv) >> ((ANGLE_defaultUniformBlock)._uuv));
+  (_ua) <<= (u32((ANGLE_defaultUniformBlock)._ui));
+  (_ub) >>= ((ANGLE_defaultUniformBlock)._uu);
+  (_ud) >>= (vec2<u32>(u32((ANGLE_defaultUniformBlock)._ui)));
+  (_ue) <<= (vec2<u32>((ANGLE_defaultUniformBlock)._uiv));
+  (_uf) <<= (vec2<u32>((ANGLE_defaultUniformBlock)._uu));
+  var _uh : i32 = ((ANGLE_assignFunc_0(&_ua, u32((ANGLE_defaultUniformBlock)._ui))) + (1i));
+  var _uk : i32 = (((ANGLE_defaultUniformBlock)._ui) << (3u));
+  var _ul : i32 = (((ANGLE_defaultUniformBlock)._ui) >> (1u));
+  var _um : u32 = (((ANGLE_defaultUniformBlock)._uu) << (31u));
+  var _un : vec2<i32> = (((ANGLE_defaultUniformBlock)._uiv) >> (vec2<u32>(1u, 31u)));
+  var _uo : vec2<u32> = (((ANGLE_defaultUniformBlock)._uuv) << (vec2<u32>(2u, 2u)));
+  var _up : vec2<u32> = (((ANGLE_defaultUniformBlock)._uuv) >> (vec2<u32>(2u, 2u)));
+  (ANGLE_output_global._ucolor) = (vec4<f32>(f32(((((((((_ua) + (_uc)) + (_uh)) + (_uk)) + (_ul)) + ((_ud).x)) + ((_uf).x)) + ((_ug).x)) + ((_un).x)), f32(((((_ub) + ((_ue).x)) + (_um)) + ((_uo).x)) + ((_up).x)), 0.0f, 0.0f));
+}
+)";
+    compile(shaderString);
+    EXPECT_TRUE(foundInCode(assignFunctionString.c_str())) << outputCode(SH_WGSL_OUTPUT);
+    EXPECT_TRUE(foundInCode(mainString.c_str())) << outputCode(SH_WGSL_OUTPUT);
+}
+
 TEST_F(WGSLOutputTest, GLFragColorWithUniform)
 {
     const std::string &shaderString =

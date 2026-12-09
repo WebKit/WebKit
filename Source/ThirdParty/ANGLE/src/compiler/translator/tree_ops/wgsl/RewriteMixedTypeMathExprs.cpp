@@ -104,8 +104,63 @@ class MixedTypeMathExprTraverser : public TIntermTraverser
         }
     }
 
+    void rewriteShiftAmount(TIntermBinary *shiftNode);
+
     TIntermSequence mFunctionsToAdd;
 };
+
+// GLSL ES 3.00 section 5.9 allows the shift amount to be signed or unsigned, whatever the
+// signedness of the shifted value, and to be a scalar when the shifted value is a vector. WGSL
+// requires the shift amount to be u32, or vecN<u32> when the shifted value is a vecN. So convert
+// the amount into the unsigned type of the size of the shifted value.
+void MixedTypeMathExprTraverser::rewriteShiftAmount(TIntermBinary *shiftNode)
+{
+    TIntermTyped *amount   = shiftNode->getRight();
+    const TType &valueType = shiftNode->getLeft()->getType();
+    ASSERT(amount->isScalar() || amount->getNominalSize() == valueType.getNominalSize());
+    const TType amountType(EbtUInt, amount->getPrecision(), EvqTemporary,
+                           valueType.getNominalSize());
+
+    if (TIntermConstantUnion *constantAmount = amount->getAsConstantUnion())
+    {
+        // GLSL ES 3.00 section 5.9 leaves the result undefined if the amount is negative or not
+        // less than the number of bits of the shifted value, but WGSL rejects the shader if a
+        // constant amount is not less than the number of bits. WGSL uses the amount modulo the
+        // number of bits when it isn't constant, so do the same for the constant amounts.
+        const TConstantUnion *values = constantAmount->getConstantValue();
+        const size_t count           = valueType.getNominalSize();
+        TConstantUnion *maskedValues = new TConstantUnion[count];
+        for (size_t i = 0; i < count; ++i)
+        {
+            const TConstantUnion &value = values[amount->isScalar() ? 0 : i];
+            const uint32_t bits         = value.getType() == EbtInt
+                                              ? static_cast<uint32_t>(value.getIConst())
+                                              : value.getUConst();
+            maskedValues[i].setUConst(bits & 31u);
+        }
+        TType constantType(amountType);
+        constantType.setQualifier(EvqConst);
+        queueReplacementWithParent(shiftNode, amount,
+                                   new TIntermConstantUnion(maskedValues, constantType),
+                                   OriginalNode::IS_DROPPED);
+        return;
+    }
+
+    if (amount->getBasicType() == EbtUInt && amount->getNominalSize() == valueType.getNominalSize())
+    {
+        return;
+    }
+
+    TIntermTyped *convertedAmount = amount;
+    if (!valueType.isScalar() && amount->isScalar() && amount->getBasicType() != EbtUInt)
+    {
+        // WGSL vecN<u32>(e) fills the vector with e only if e is a u32.
+        convertedAmount = TIntermAggregate::CreateConstructor(
+            TType(EbtUInt, amount->getPrecision(), EvqTemporary, 1), {convertedAmount});
+    }
+    convertedAmount = TIntermAggregate::CreateConstructor(amountType, {convertedAmount});
+    queueReplacementWithParent(shiftNode, amount, convertedAmount, OriginalNode::BECOMES_CHILD);
+}
 
 bool IsMixedTypeOkayInWgsl(const TType &nonScalarType, TOperator op)
 {
@@ -151,8 +206,6 @@ bool MixedTypeMathExprTraverser::visitBinary(Visit visit, TIntermBinary *binNode
         case EOpDiv:
         case EOpIMod:
         case EOpVectorTimesScalar:
-        case EOpBitShiftLeft:
-        case EOpBitShiftRight:
         case EOpBitwiseAnd:
         case EOpBitwiseXor:
         case EOpBitwiseOr:
@@ -163,8 +216,6 @@ bool MixedTypeMathExprTraverser::visitBinary(Visit visit, TIntermBinary *binNode
         case EOpDivAssign:
         case EOpIModAssign:
         case EOpVectorTimesScalarAssign:
-        case EOpBitShiftLeftAssign:
-        case EOpBitShiftRightAssign:
         case EOpBitwiseAndAssign:
         case EOpBitwiseXorAssign:
         case EOpBitwiseOrAssign:
@@ -198,6 +249,13 @@ bool MixedTypeMathExprTraverser::visitBinary(Visit visit, TIntermBinary *binNode
 
             break;
         }
+
+        case EOpBitShiftLeft:
+        case EOpBitShiftRight:
+        case EOpBitShiftLeftAssign:
+        case EOpBitShiftRightAssign:
+            rewriteShiftAmount(binNode);
+            break;
 
         // All legal in WGSL:
         case EOpVectorTimesMatrix:
