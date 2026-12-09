@@ -83,6 +83,7 @@ public:
     // and then remove these methods after doing so.
     std::optional<SimpleRange> activeSessionRange() const;
     void intelligenceTextAnimationsDidComplete();
+    NODELETE RefPtr<Document> document() const;
 
 
     struct State : CanMakeCheckedPtr<State> {
@@ -225,7 +226,6 @@ private:
     void commitComposition(CompositionState&, Document&);
 
     NODELETE RefPtr<Document> focusedDocument() const;
-    NODELETE RefPtr<Document> document() const;
 
     WeakPtr<Page> m_page;
     std::unique_ptr<State> m_state;
