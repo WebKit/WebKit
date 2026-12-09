@@ -77,6 +77,7 @@ public:
     }
 
     bool hasLineTerminatorBeforeToken() const { return m_hasLineTerminatorBeforeToken; }
+    bool nextCharacterIsCloseParen() const { return m_current == ')'; }
     bool nextCharacterIsCommaOrCloseBracket() const { return m_current == ',' || m_current == ']'; }
     ALWAYS_INLINE T nextCharacter() const { return m_current; }
     ALWAYS_INLINE JSTokenType scanSimpleArrayElementFollowedByComma(double& value);
