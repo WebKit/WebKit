@@ -1,4 +1,4 @@
-<!DOCTYPE html> <!-- webkit-test-runner [ ModelElementEnabled=true ModelProcessEnabled=true ModelElementImmersiveEnabled=true shouldAcceptImmersiveEnvironmentRequests=true ] -->
+<!DOCTYPE html> <!-- webkit-test-runner [ ModelElementEnabled=true ModelProcessEnabled=true UnifiedModelRenderingEnabled=false ModelElementImmersiveEnabled=true shouldAcceptImmersiveEnvironmentRequests=true ] -->
 <meta charset="utf-8">
 <title>&lt;model> immersive state consistency</title>
 <script src="../../imported/w3c/web-platform-tests/resources/testdriver.js"></script>
@@ -8,11 +8,9 @@
 <script src="../resources/model-element-test-utils.js"></script>
 <body>
 <script>
-
 promise_test(async t => {
     const [model1, source1] = createModelAndSource(t, "../resources/cube.usdz");
     const [model2, source2] = createModelAndSource(t, "../resources/cube.usdz");
-
 
     let promise1, promise2;
     internals.withUserGesture(() => { promise1 = model1.requestImmersive(); });

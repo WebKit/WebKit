@@ -34,6 +34,11 @@
 
 namespace WebCore {
 
+enum class ModelRenderingStrategy : uint8_t {
+    Composited,
+    Hosted,
+};
+
 enum class ModelContextDisablePortal : bool { No, Yes };
 
 class ModelContext final : public RefCounted<ModelContext> {

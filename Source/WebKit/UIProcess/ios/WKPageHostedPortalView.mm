@@ -26,9 +26,10 @@
 #import "config.h"
 #import "WKPageHostedPortalView.h"
 
-#if PLATFORM(IOS_FAMILY) && ENABLE(MODEL_PROCESS) && HAVE(CORE_RE)
+#if PLATFORM(IOS_FAMILY) && ENABLE(MODEL_CONTEXT) && HAVE(CORE_RE)
 
 #import "Logging.h"
+#import "UIKitSPI.h"
 #import "WKRKEntity.h"
 #import <CoreRE/CoreRE.h>
 #import <UIKit/UIKit.h>
@@ -43,7 +44,9 @@
 #import "WebKitSwiftSoftLink.h"
 
 @implementation WKPageHostedPortalView {
-    RetainPtr<UIView> _remoteModelView;
+    BOOL _useCompositedContents;
+    RetainPtr<CALayer> _remoteModelLayer;
+    RetainPtr<_UIRemoteView> _remoteModelView;
     RetainPtr<UIView> _containerView;
     REPtr<REEntityRef> _rootEntity;
     REPtr<REEntityRef> _containerEntity;
@@ -72,10 +75,18 @@
 }
 #endif
 
-- (instancetype)init
+- (instancetype)initWithCompositedContents:(BOOL)useCompositedContents
 {
     if (!(self = [super init]))
         return nil;
+
+    _useCompositedContents = useCompositedContents;
+
+    // FIXME: https://bugs.webkit.org/show_bug.cgi?id=326862
+    if (useCompositedContents) {
+        self.layer.name = @"WebKit:PageHostedModelLayer";
+        return self;
+    }
 
     CALayer *portalLayer = self.layer;
     portalLayer.name = @"WebKit:PortalLayer";
@@ -198,23 +209,58 @@
     [super dealloc];
 }
 
-- (UIView *)remoteModelView
+- (void)setPlatformModelLayer:(CALayer *)platformModelLayer
 {
-    return _remoteModelView.get();
+    if (_remoteModelLayer.get() == platformModelLayer)
+        return;
+
+    [_remoteModelLayer removeFromSuperlayer];
+    _remoteModelLayer = platformModelLayer;
+
+    if (!platformModelLayer)
+        return;
+
+    [platformModelLayer setFrame:[[_containerView layer] bounds]];
+    [[_containerView layer] addSublayer:platformModelLayer];
 }
 
-- (void)setRemoteModelView:(UIView *)remoteModelView
+- (void)hostModelWithContextID:(uint32_t)contextID processIdentifier:(pid_t)processIdentifier
 {
-    if (_remoteModelView.get() == remoteModelView)
+    // FIXME: https://bugs.webkit.org/show_bug.cgi?id=326862
+    if (_useCompositedContents)
         return;
 
     [_remoteModelView removeFromSuperview];
 
-    _remoteModelView = remoteModelView;
+    _remoteModelView = adoptNS([[_UIRemoteView alloc] initWithFrame:CGRectZero pid:processIdentifier contextID:contextID]);
     CGRect bounds = [_containerView bounds];
     [_remoteModelView setFrame:bounds];
     [_remoteModelView setAutoresizingMask:(UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight)];
     [_containerView addSubview:_remoteModelView.get()];
+}
+
+- (void)updatePageScale:(CGFloat)pageScale
+{
+    if (!_remoteModelView)
+        return;
+
+    CATransform3D newTransform = [_remoteModelView transform3D];
+    newTransform.m33 = pageScale;
+    [_remoteModelView setTransform3D:newTransform];
+}
+
+- (UIView *)prepareForDragPreview
+{
+    if (!_remoteModelView)
+        return nil;
+
+#if PLATFORM(VISION)
+    CGRect frame = [_remoteModelView frame];
+    [_remoteModelView _setAssumedNoncoplanarHostedContentSize:SPSize3DMake(CGRectGetWidth(frame), CGRectGetHeight(frame), 100)];
+    [self setPortalCrossing:YES];
+#endif
+
+    return _remoteModelView.get();
 }
 
 - (void)setShouldDisablePortal:(BOOL)shouldDisablePortal
@@ -223,6 +269,9 @@
         return;
 
     _shouldDisablePortal = shouldDisablePortal;
+
+    if (_useCompositedContents)
+        return;
 
 #if HAVE(RE_STEREO_CONTENT_SUPPORT)
     if ([WKPageHostedPortalView _usesStereoContent]) {
@@ -255,6 +304,9 @@
 
 - (void)applyBackgroundColor:(std::optional<WebCore::Color>)backgroundColor
 {
+    if (_useCompositedContents)
+        return;
+
 #if HAVE(RE_STEREO_CONTENT_SUPPORT)
     if ([WKPageHostedPortalView _usesStereoContent]) {
         ASSERT(_stereoContentEntity);
@@ -294,6 +346,7 @@
     [super layoutSubviews];
 
     [_containerView setFrame:self.bounds];
+    [_remoteModelLayer setFrame:[[_containerView layer] bounds]];
 
 #if HAVE(RE_STEREO_CONTENT_SUPPORT)
     [_stereoContentLayer setFrame:self.bounds];
@@ -302,6 +355,9 @@
 
 - (void)setPortalCrossing:(BOOL)enabled
 {
+    if (_useCompositedContents)
+        return;
+
 #if HAVE(RE_STEREO_CONTENT_SUPPORT)
     if (REPtr<REComponentRef> portalCrossingComponent = REEntityGetOrAddComponentByClass(_stereoContentEntity.get(), REPortalCrossingFlagsComponentGetComponentType())) {
         REPortalCrossingFlagsComponentSetEnabled(portalCrossingComponent.get(), enabled);
@@ -313,4 +369,4 @@
 
 @end
 
-#endif // PLATFORM(IOS_FAMILY) && ENABLE(MODEL_PROCESS)
+#endif // PLATFORM(IOS_FAMILY) && ENABLE(MODEL_CONTEXT)

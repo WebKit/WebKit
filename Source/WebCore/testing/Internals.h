@@ -1810,6 +1810,8 @@ public:
 #if ENABLE(MODEL_ELEMENT)
     void disableModelLoadDelaysForTesting();
     String modelElementState(HTMLModelElement&);
+    String modelPlayerKindForTesting(HTMLModelElement&);
+    bool unifiedModelRenderingEnabledForTesting();
     NODELETE bool isModelElementIntersectingViewport(HTMLModelElement&);
 #endif
 

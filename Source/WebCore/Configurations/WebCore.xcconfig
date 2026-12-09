@@ -204,7 +204,18 @@ SECTORDER_FLAGS = $(WK_ORDER_FILE_LDFLAGS);
 
 EXCLUDED_SOURCE_FILE_NAMES = pdfjs*/*;
 EXCLUDED_SOURCE_FILE_NAMES[sdk=iphone*] = $(inherited) *.tiff *Cursor.png npapi.h npfunctions.h npruntime.h npruntime_internal.h;
-EXCLUDED_SOURCE_FILE_NAMES[sdk=xr*] = $(inherited) *.tiff *Cursor.png npapi.h npfunctions.h npruntime.h npruntime_internal.h modelDefaultDiffuseData modelDefaultSpecularData;
+EXCLUDED_SOURCE_FILE_NAMES[sdk=xr*] = $(inherited) *.tiff *Cursor.png npapi.h npfunctions.h npruntime.h npruntime_internal.h $(WK_MODEL_LIGHTMAP_EXCLUSIONS_$(WK_UNIFIED_MODEL_RENDERING));
+
+WK_MODEL_LIGHTMAP_EXCLUSIONS_ = modelDefaultDiffuseData modelDefaultSpecularData;
+WK_MODEL_LIGHTMAP_EXCLUSIONS_NO = $(WK_MODEL_LIGHTMAP_EXCLUSIONS_);
+WK_MODEL_LIGHTMAP_EXCLUSIONS_YES = ;
+
+WK_UNIFIED_MODEL_RENDERING = NO;
+WK_UNIFIED_MODEL_RENDERING[sdk=xros*] = $(WK_UNIFIED_MODEL_RENDERING_INTERNAL_SDK_$(HAVE_INTERNAL_SDK));
+WK_UNIFIED_MODEL_RENDERING[sdk=xros26*] = NO;
+WK_UNIFIED_MODEL_RENDERING[sdk=xros27*] = NO;
+WK_UNIFIED_MODEL_RENDERING_INTERNAL_SDK_ = NO;
+WK_UNIFIED_MODEL_RENDERING_INTERNAL_SDK_YES = YES;
 
 INCLUDED_SOURCE_FILE_NAMES = $(INCLUDED_SOURCE_FILE_NAMES_$(ENABLE_PDFJS));
 INCLUDED_SOURCE_FILE_NAMES_ENABLE_PDFJS = pdfjs*/*;

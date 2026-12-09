@@ -1,0 +1,4 @@
+
+PASS Unified model rendering keeps the player kind of a <model> across immersive presentation
+PASS A replaced <model> presents immersively with the same player kind with unified model rendering on
+

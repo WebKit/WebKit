@@ -5569,7 +5569,14 @@ class WebCore::ModelPlayerAnimationState {
     std::optional<MonotonicTime> lastCachedClockTimestamp()
 }
 
-#if ENABLE(MODEL_PROCESS)
+#if ENABLE(MODEL_CONTEXT)
+webkit_platform_headers: <WebCore/ModelContext.h>
+
+[WebKitPlatform] enum class WebCore::ModelRenderingStrategy : uint8_t {
+    Composited,
+    Hosted
+};
+
 enum class WebCore::ModelContextDisablePortal : bool
 
 [RefCounted] class WebCore::ModelContext {

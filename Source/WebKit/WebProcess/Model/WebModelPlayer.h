@@ -30,6 +30,7 @@
 
 #include "ModelTypes.h"
 #include <WebCore/Color.h>
+#include <WebCore/LayerHostingContextIdentifier.h>
 #include <WebCore/Model.h>
 #include <WebCore/ModelPlayer.h>
 #include <WebCore/ModelPlayerAnimationState.h>
@@ -237,6 +238,17 @@ private:
     bool hasPromotedDOMContent() const { return false; }
 #endif
 
+#if ENABLE(MODEL_ELEMENT_IMMERSIVE)
+    void ensureImmersivePresentation(CompletionHandler<void(std::optional<WebCore::LayerHostingContextIdentifier>)>&&) final;
+    void exitImmersivePresentation(CompletionHandler<void()>&&) final;
+#endif
+
+#if ENABLE(CONNECTED_VOLUMETRIC_SCENE)
+    void enterVolumetricPresentation(CompletionHandler<void(std::optional<WebCore::LayerHostingContextIdentifier>)>&&) final;
+    void exitVolumetricPresentation() final;
+    void updateVolumetricPresentationSize(const WebCore::FloatSize&) final;
+#endif
+
 #if HAVE(SUPPORT_HDR_DISPLAY) && ENABLE(PIXEL_FORMAT_RGBA16F)
     void setDynamicRangeLimit(WebCore::PlatformDynamicRangeLimit, float currentEDRHeadroom, bool suppressEDR) final;
     std::optional<double> getEffectiveDynamicRangeLimitValue() const final;
@@ -255,6 +267,9 @@ private:
     WeakPtr<WebCore::Page> m_page;
     mutable RefPtr<ModelDisplayBufferDisplayDelegate> m_contentsDisplayDelegate;
     WeakPtr<WebCore::GraphicsLayer> m_graphicsLayer;
+#if ENABLE(UNIFIED_MODEL_RENDERING)
+    WebCore::LayerHostingContextIdentifier m_layerHostingContextIdentifier { WebCore::LayerHostingContextIdentifier::generate() };
+#endif
     uint32_t m_renderTextureIndex { 0 };
     uint32_t m_displayTextureIndex { 0 };
     bool m_hasRenderedFrame { false };

@@ -251,6 +251,7 @@ public:
 #endif
 
     WEBCORE_EXPORT String modelElementStateForTesting() const;
+    WEBCORE_EXPORT String modelPlayerKindForTesting() const;
 
 #if ENABLE(MODEL_PROCESS)
     WEBCORE_EXPORT void sceneGraphAsTextForTesting(const ModelSceneGraphAsTextOptions&, CompletionHandler<void(String&&)>&&) const;

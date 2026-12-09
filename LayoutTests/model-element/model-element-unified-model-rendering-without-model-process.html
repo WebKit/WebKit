@@ -1,0 +1,49 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ ModelElementEnabled=true ModelProcessEnabled=false UnifiedModelRenderingEnabled=true allowTestOnlyIPC=true ] -->
+<meta charset="utf-8">
+<title>&lt;model> with unified model rendering on and the Model process off</title>
+<script src="../resources/testharness.js"></script>
+<script src="../resources/testharnessreport.js"></script>
+<script src="resources/model-element-test-utils.js"></script>
+<body>
+<script>
+'use strict';
+
+internals.disableModelLoadDelaysForTesting();
+
+async function settle(model) {
+    try {
+        await model.ready;
+        return "loaded";
+    } catch (error) {
+        assert_equals(error.name, "AbortError", "The load fails with AbortError");
+        return "failed";
+    }
+}
+
+function assertOutcome(model, outcome) {
+    const kind = internals.modelPlayerKindForTesting(model);
+    assert_not_equals(kind, "model-process", "The Model process is off");
+    if (outcome == "loaded")
+        assert_equals(kind, "gpu", "A model that loads has a GPU process player");
+    else
+        assert_equals(kind, "none", "A model whose load failed has no player");
+}
+
+promise_test(async t => {
+    const [model] = createModelAndSource(t, "resources/cube.usdz");
+    assertOutcome(model, await settle(model));
+}, "A <model> either loads or fails its load with the Model process off");
+
+promise_test(async t => {
+    const [model, source] = createModelAndSource(t, "resources/cube.usdz");
+    const first = await settle(model);
+    assertOutcome(model, first);
+
+    source.src = "resources/heart.usdz";
+    const second = await settle(model);
+    assertOutcome(model, second);
+    assert_equals(second, first, "Changing the source gives the same outcome");
+}, "Changing the source gives the same outcome");
+
+</script>
+</body>

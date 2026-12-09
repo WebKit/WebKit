@@ -48,6 +48,7 @@
 #import <WebCore/GraphicsLayerContentsDisplayDelegate.h>
 #import <WebCore/HTMLModelElement.h>
 #import <WebCore/ImageBuffer.h>
+#import <WebCore/ModelContext.h>
 #import <WebCore/ModelPlayerAnimationState.h>
 #import <WebCore/ModelPlayerGraphicsLayerConfiguration.h>
 #import <WebCore/ModelPlayerTransformState.h>
@@ -729,7 +730,25 @@ bool WebModelPlayer::isPlaceholder() const
 void WebModelPlayer::configureGraphicsLayer(WebCore::GraphicsLayer& graphicsLayer, WebCore::ModelPlayerGraphicsLayerConfiguration&& configuration)
 {
     m_graphicsLayer = graphicsLayer;
+#if ENABLE(MODEL_ELEMENT_IMMERSIVE) || ENABLE(CONNECTED_VOLUMETRIC_SCENE)
+    if (configuration.presentationMode != WebCore::ModelPresentationMode::Inline)
+        return graphicsLayer.removeModelContents();
+#endif
     graphicsLayer.setContentsDisplayDelegate(contentsDisplayDelegate(), WebCore::GraphicsLayer::ContentsLayerPurpose::Canvas);
+#if ENABLE(UNIFIED_MODEL_RENDERING)
+    // FIXME: https://bugs.webkit.org/show_bug.cgi?id=326862
+    if (auto modelLayerIdentifier = graphicsLayer.primaryLayerID()) {
+        graphicsLayer.setContentsToModelContext(
+            WebCore::ModelContext::create(
+                *modelLayerIdentifier,
+                m_layerHostingContextIdentifier,
+                configuration.contentSize,
+                configuration.contentOrigin,
+                configuration.hasPortal ? WebCore::ModelContextDisablePortal::No : WebCore::ModelContextDisablePortal::Yes,
+                configuration.backgroundColor),
+            WebCore::GraphicsLayer::ContentsLayerPurpose::HostedModel);
+    }
+#endif
 }
 
 void WebModelPlayer::adoptContentsDisplayDelegateFrom(WebCore::ModelPlayer& previousPlayer)
@@ -744,6 +763,10 @@ void WebModelPlayer::adoptContentsDisplayDelegateFrom(WebCore::ModelPlayer& prev
 
     delegate->setModelPlayer(*this);
     m_contentsDisplayDelegate = WTF::move(delegate);
+
+#if ENABLE(UNIFIED_MODEL_RENDERING)
+    m_layerHostingContextIdentifier = webPrevious->m_layerHostingContextIdentifier;
+#endif
 }
 
 const MachSendRight* WebModelPlayer::displayBuffer() const
@@ -1959,6 +1982,33 @@ void WebModelPlayer::dynamicRangeLimitDidChange()
 
     for (auto& pending : pendingReloads)
         reload(pending.nodeID, *pending.modelSource, m_lastLayoutSize, pending.animationState, WTF::move(pending.transformState));
+}
+#endif
+
+#if ENABLE(MODEL_ELEMENT_IMMERSIVE)
+void WebModelPlayer::ensureImmersivePresentation(CompletionHandler<void(std::optional<WebCore::LayerHostingContextIdentifier>)>&& completion)
+{
+    completion(std::nullopt);
+}
+
+void WebModelPlayer::exitImmersivePresentation(CompletionHandler<void()>&& completion)
+{
+    completion();
+}
+#endif
+
+#if ENABLE(CONNECTED_VOLUMETRIC_SCENE)
+void WebModelPlayer::enterVolumetricPresentation(CompletionHandler<void(std::optional<WebCore::LayerHostingContextIdentifier>)>&& completion)
+{
+    completion(std::nullopt);
+}
+
+void WebModelPlayer::exitVolumetricPresentation()
+{
+}
+
+void WebModelPlayer::updateVolumetricPresentationSize(const WebCore::FloatSize&)
+{
 }
 #endif
 

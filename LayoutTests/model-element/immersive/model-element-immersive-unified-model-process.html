@@ -1,0 +1,62 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ ModelElementEnabled=true ModelProcessEnabled=true UnifiedModelRenderingEnabled=true ModelElementImmersiveEnabled=true shouldAcceptImmersiveEnvironmentRequests=true ] -->
+<meta charset="utf-8">
+<title>&lt;model> immersive with unified model rendering on</title>
+<script src="../../imported/w3c/web-platform-tests/resources/testdriver.js"></script>
+<script src="../../resources/testdriver-vendor.js"></script>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<script src="../resources/model-element-test-utils.js"></script>
+<script src="../resources/model-utils.js"></script>
+<body>
+<script>
+const settingTakesEffect = internals.unifiedModelRenderingEnabledForTesting();
+
+function kindOf(model) {
+    const kind = internals.modelPlayerKindForTesting(model);
+    if (settingTakesEffect)
+        assert_equals(kind, "gpu", "A loaded model has a GPU process player");
+    else
+        assert_not_equals(kind, "none", "A loaded model has a player");
+    return kind;
+}
+
+async function enterImmersive(model) {
+    await test_driver.bless("immersive");
+    await model.requestImmersive();
+    assert_equals(document.immersiveElement, model, "Model should be immersive");
+}
+
+async function leaveImmersive() {
+    await document.exitImmersive();
+    assert_equals(document.immersiveElement, null, "No immersive element after exit");
+}
+
+promise_test(async t => {
+    const [model, source] = createModelAndSource(t, "../resources/cube.usdz");
+    await model.ready;
+    const kind = kindOf(model);
+
+    await enterImmersive(model);
+    assert_equals(kindOf(model), kind, "An immersive model should keep its player kind");
+
+    await leaveImmersive();
+    assert_equals(kindOf(model), kind, "A model should keep its player kind after exiting");
+}, "Unified model rendering keeps the player kind of a <model> across immersive presentation");
+
+promise_test(async t => {
+    const [model, source] = createModelAndSource(t, "../resources/cube.usdz");
+    await model.ready;
+    const kind = kindOf(model);
+
+    source.src = "../resources/heart.usdz";
+    await model.ready;
+    assert_equals(kindOf(model), kind, "The replacement player should have the same kind");
+
+    await enterImmersive(model);
+    assert_equals(kindOf(model), kind, "An immersive replacement should keep the player kind");
+
+    await leaveImmersive();
+}, "A replaced <model> presents immersively with the same player kind with unified model rendering on");
+
+</script>
+</body>

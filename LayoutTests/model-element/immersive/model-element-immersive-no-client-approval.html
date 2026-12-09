@@ -1,4 +1,4 @@
-<!DOCTYPE html> <!-- webkit-test-runner [ ModelElementEnabled=true ModelProcessEnabled=true ModelElementImmersiveEnabled=true shouldAcceptImmersiveEnvironmentRequests=false ] -->
+<!DOCTYPE html> <!-- webkit-test-runner [ ModelElementEnabled=true ModelProcessEnabled=true UnifiedModelRenderingEnabled=false ModelElementImmersiveEnabled=true shouldAcceptImmersiveEnvironmentRequests=false ] -->
 <meta charset="utf-8">
 <title>&lt;model> immersive</title>
 <script src="../../imported/w3c/web-platform-tests/resources/testdriver.js"></script>
@@ -9,7 +9,6 @@
 <script src="../resources/model-utils.js"></script>
 <body>
 <script>
-
 promise_test(async t => {
     const [model, source] = createModelAndSource(t, "../resources/cube.usdz");
 
@@ -25,5 +24,4 @@ promise_test(async t => {
 
 </script>
 </body>
-
 
