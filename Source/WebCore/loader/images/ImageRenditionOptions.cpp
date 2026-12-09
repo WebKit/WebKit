@@ -27,7 +27,10 @@
 #include "ImageRenditionOptions.h"
 
 #include "CSSPropertyParserConsumer+LinkParameters.h"
+#include "Document.h"
 #include "DocumentPage.h"
+#include "Page.h"
+#include "StyleComputedStyle.h"
 
 namespace WebCore {
 
@@ -38,6 +41,24 @@ ImageRenditionOptions ImageRenditionOptions::forDocument(const Document& documen
         options.useElevatedUserInterfaceLevel = page->useElevatedUserInterfaceLevel() ? UseElevatedUserInterfaceLevel::Yes : UseElevatedUserInterfaceLevel::No;
     }
     options.contentSettings = ImageContentSettings { document.settings() };
+    return options;
+}
+
+static UseDarkAppearance resolveUseDarkAppearance(const Document& document, [[maybe_unused]] const Style::ComputedStyle* style)
+{
+#if ENABLE(DARK_MODE_CSS)
+    // When the element or the document (via <meta name="color-scheme">) has a used color-scheme, SVG images follow it. Otherwise keep following the page appearance.
+    if (!document.resolvedColorScheme(style).isEmpty())
+        return document.useDarkAppearance(style) ? UseDarkAppearance::Yes : UseDarkAppearance::No;
+#endif
+    RefPtr page = document.page();
+    return page && page->useDarkAppearance() ? UseDarkAppearance::Yes : UseDarkAppearance::No;
+}
+
+ImageRenditionOptions ImageRenditionOptions::forStyle(const Document& document, const Style::ComputedStyle* style)
+{
+    auto options = forDocument(document);
+    options.useDarkAppearance = resolveUseDarkAppearance(document, style);
     return options;
 }
 

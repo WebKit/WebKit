@@ -101,8 +101,9 @@ ImageOrientation SVGImageElement::orientationForSourceImage()
 ImageRenditionOptions SVGImageElement::renditionOptionsForSourceImage()
 {
     Ref document = this->document();
-    auto rendition = ImageRenditionOptions::forDocument(document);
-    if (CheckedPtr style = renderStyle() ? renderStyle() : computedStyle())
+    CheckedPtr style = renderStyle() ? renderStyle() : computedStyle();
+    auto rendition = ImageRenditionOptions::forStyle(document, style.get());
+    if (style)
         rendition.setImageURL(document, document->encodingParseURL(imageSourceURL()), { }, style->linkParametersOutOfLine());
     else
         rendition.setImageURL(document, document->encodingParseURL(imageSourceURL()));

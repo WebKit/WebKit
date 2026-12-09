@@ -961,8 +961,9 @@ ImageOrientation HTMLImageElement::orientationForSourceImage()
 ImageRenditionOptions HTMLImageElement::renditionOptionsForSourceImage()
 {
     Ref document = this->document();
-    auto rendition = ImageRenditionOptions::forDocument(document);
-    if (CheckedPtr style = renderStyle() ? renderStyle() : computedStyle())
+    CheckedPtr style = renderStyle() ? renderStyle() : computedStyle();
+    auto rendition = ImageRenditionOptions::forStyle(document, style.get());
+    if (style)
         rendition.setImageURL(document, currentURL(), { }, style->linkParametersOutOfLine());
     else
         rendition.setImageURL(document, currentURL());

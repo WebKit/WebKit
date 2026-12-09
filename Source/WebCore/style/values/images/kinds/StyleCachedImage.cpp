@@ -277,10 +277,12 @@ WebCore::ImageOrientation CachedImage::usedOrientation(WebCore::ImageOrientation
 
 ImageRenditionOptions CachedImage::renditionOptionsForRenderer(const RenderElement& renderer) const
 {
-    auto rendition = ImageRenditionOptions::forDocument(protect(renderer.document()));
-    rendition.deviceScaleFactor = renderer.document().deviceScaleFactor();
+    Ref document = renderer.document();
+    CheckedRef style = renderer.style();
+    auto rendition = ImageRenditionOptions::forStyle(document, style.ptr());
+    rendition.deviceScaleFactor = document->deviceScaleFactor();
 
-    rendition.setImageURL(protect(renderer.document()), m_url.resolved, borrow(m_url.modifiers.linkParameters.value)->span(), renderer.style().linkParameters());
+    rendition.setImageURL(document, m_url.resolved, borrow(m_url.modifiers.linkParameters.value)->span(), style->linkParametersOutOfLine());
     return rendition;
 }
 
