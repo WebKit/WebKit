@@ -91,8 +91,6 @@ selectors = [
     { name = "willStartScrollingOverflow", class = "?" },
 ]
 symbols = [
-    "CGDataProviderCreateMultiRangeDirectAccess",
-    "CGDataProviderSetProperty",
 ]
 
 [[legacy]]
@@ -417,7 +415,6 @@ selectors = [
 symbols = [
     "BKSHIDEventSetDigitizerInfo",
     "CABackingStoreCollectBlocking",
-    "CGEnterLockdownModeForPDF",
     "CGImageSourceDisableHardwareDecoding",
     "CGImageSourceEnableRestrictedDecoding",
     "CGPDFDocumentIsTaggedPDF",

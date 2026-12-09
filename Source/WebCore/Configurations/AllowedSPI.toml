@@ -950,7 +950,9 @@ symbols = [
     "MGGetSInt32Answer",
 ]
 
-# Use of CoreGraphics and CoreAnimation for WebKit's rendering and compositing.
+# Use of CoreGraphics and CoreAnimation for WebKit's rendering and compositing:
+# recording text drawing into display lists, IOSurface-backed contexts, graphics
+# state bookkeeping, partial repaints, drawing-style fast paths and native look.
 # Other browser engines can provide their own renderer and compositor
 # implementations.
 [[not-web-essential]]
@@ -962,7 +964,60 @@ selectors = [
 ]
 symbols = [
     "CAIOSurfaceCreate",
+    "CGContextCreateWithDelegate",
+    "CGContextDelegateCreate",
+    "CGContextDelegateGetInfo",
+    "CGContextDelegateSetCallback",
+    "CGContextGetBaseCTM",
+    "CGContextGetFillColorAsColor",
+    "CGContextGetFontAntialiasingStyle",
+    "CGContextGetShouldAntialias",
+    "CGContextGetStrokeColorAsColor",
+    "CGContextGetType",
+    "CGContextSetBaseCTM",
+    "CGContextSetFontAntialiasingStyle",
     "CGContextSetOwnerIdentity",
+    "CGContextSetShouldAntialiasFonts",
+    "CGContextSetStyle",
+    "CGGStateGetAlpha",
+    "CGGStateGetCTM",
+    "CGGStateGetFillColor",
+    "CGGStateGetFont",
+    "CGGStateGetFontSize",
+    "CGGStateGetStrokeColor",
+    "CGGStateGetStyle",
     "CGIOSurfaceContextCreateWithOptions",
+    "CGIOSurfaceContextGetBitmapInfo",
+    "CGIOSurfaceContextGetColorSpace",
     "CGIOSurfaceContextInvalidateSurface",
+    "CGImageSetProperty",
+    "CGPatternCreateWithImage2",
+    "CGSNextRect",
+    "CGSRegionEnumerator",
+    "CGSReleaseRegionEnumerator",
+    "CGStyleCreateColorMatrix",
+    "CGStyleCreateFocusRingWithColor",
+    "CGStyleCreateGaussianBlur",
+    "CGStyleGetColor",
+    "CGStyleGetData",
+    "CGStyleGetType",
 ]
+
+# Used for CSS gradients with premultiplied-alpha interpolation. Other browsers
+# can use public CGGradientCreateWithColorComponents with pre-sampled stops.
+[[equivalent-api]]
+request = "rdar://194669571"
+symbols = ["CGGradientCreateWithColorComponentsAndOptions"]
+
+# Used for HDR tone mapping under dynamic-range-limit. Other browsers can use
+# public CGImageGetContentAverageLightLevel (normalized to reference white rather
+# than in nits).
+[[equivalent-api]]
+request = "rdar://194669704"
+symbols = ["CGImageGetContentAverageLightLevelNits"]
+requires = ["HAVE_SUPPORT_HDR_DISPLAY_APIS"]
+
+# Only used to log color space names; no web-visible effect.
+[[not-web-essential]]
+request = "rdar://194669591"
+symbols = ["CGColorSpaceCopyICCProfileDescription"]

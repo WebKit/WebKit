@@ -1241,3 +1241,20 @@ request = "rdar://194647690"
 selectors = [
     { name = "_purgeDevice", class = "_MTLDevice" },
 ]
+
+# Used by WebKit's PDF viewer to load linearized PDFs incrementally. Other
+# browsers can implement equivalent optimizations with a public direct-access
+# data provider (CGDataProviderCreateDirect).
+[[equivalent-api]]
+request = "rdar://194680206"
+symbols = [
+    "CGDataProviderCreateMultiRangeDirectAccess",
+    "CGDataProviderSetProperty",
+]
+
+# Used to harden CoreGraphics' PDF code under Lockdown Mode in WebKit's PDF
+# viewer. Other browsers' PDF viewers apply their own hardening, and can check
+# Lockdown Mode with public os_lockdown_mode_enabled().
+[[not-web-essential]]
+request = "rdar://194669932"
+symbols = ["CGEnterLockdownModeForPDF"]
