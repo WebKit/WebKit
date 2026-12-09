@@ -288,6 +288,84 @@ static void videoEncoderSetBitrate(WebKitVideoEncoder* self, guint bitrate)
     }
 }
 
+static void adjustH264EncodedSizeForLevel(WebKitVideoEncoder* self, const GRefPtr<GstCaps>& caps)
+{
+    auto encodedStructure = gst_caps_get_structure(self->priv->encodedCaps.get(), 0);
+    auto level = gstStructureGetString(encodedStructure, "level"_s);
+    if (!level) {
+        GST_TRACE_OBJECT(self, "Missing level field in %" GST_PTR_FORMAT, encodedStructure);
+        return;
+    }
+
+    auto profile = gstStructureGetString(encodedStructure, "profile"_s);
+    if (!profile) {
+        GST_TRACE_OBJECT(self, "Missing profile field in %" GST_PTR_FORMAT, encodedStructure);
+        return;
+    }
+
+    auto structure = gst_caps_get_structure(caps.get(), 0);
+    auto width = gstStructureGet<int>(structure, "width"_s);
+    if (!width) {
+        GST_TRACE_OBJECT(self, "Missing width field in %" GST_PTR_FORMAT, structure);
+        return;
+    }
+
+    auto height = gstStructureGet<int>(structure, "height"_s);
+    if (!height) {
+        GST_TRACE_OBJECT(self, "Missing height field in %" GST_PTR_FORMAT, structure);
+        return;
+    }
+
+    int numerator = 0;
+    int denominator = 0;
+    if (!gst_structure_get_fraction(structure, "framerate", &numerator, &denominator) || !denominator) {
+        GST_TRACE_OBJECT(self, "Unable to determine framerate from %" GST_PTR_FORMAT, structure);
+        return;
+    }
+
+    double frameRate = 0;
+    gst_util_fraction_to_double(numerator, denominator, &frameRate);
+    if (!frameRate) {
+        GST_TRACE_OBJECT(self, "Invalid framerate computed from %" GST_PTR_FORMAT, structure);
+        return;
+    }
+
+    GStreamerCodecUtilities::H264LevelRequirements requirements;
+    auto adjustedSize = GStreamerCodecUtilities::adjustToH264ProfileAndLevelConstraints(profile, level, static_cast<unsigned>(*width), static_cast<unsigned>(*height), frameRate, requirements);
+
+    if (!adjustedSize) {
+        GST_WARNING_OBJECT(self, "Video stream %dx%d @ %.2f fps exceeds H.264 level %s requirements. Max frame size: %u MBs, Max MB/s: %u, Max bitrate: %u kbps",
+            *width, *height, frameRate, level.utf8(), requirements.maxFrameSizeInMacroblocks, requirements.maxMacroblocksPerSecond, requirements.maxBitrate);
+        return;
+    }
+
+    auto adjustedWidth = adjustedSize->width();
+    auto adjustedHeight = adjustedSize->height();
+    if (adjustedWidth != *width || adjustedHeight != *height) {
+        GST_DEBUG_OBJECT(self, "Updating capsfilters to %dx%d for H.264 level %s", adjustedWidth, adjustedHeight, level.utf8());
+        if (GRefPtr inputCapsFilter = adoptGRef(gst_bin_get_by_name(GST_BIN_CAST(self), "input-capsfilter"))) {
+            GRefPtr newCaps = adoptGRef(gst_caps_new_simple("video/x-raw", "width", G_TYPE_INT, adjustedWidth, "height", G_TYPE_INT, adjustedHeight, nullptr));
+            g_object_set(inputCapsFilter.get(), "caps", newCaps.get(), nullptr);
+        }
+        if (self->priv->outputCapsFilter) {
+            GRefPtr<GstCaps> currentCaps, writableCaps;
+            g_object_get(self->priv->outputCapsFilter.get(), "caps", &currentCaps.outPtr(), nullptr);
+            writableCaps = adoptGRef(gst_caps_make_writable(currentCaps.leakRef()));
+            gst_caps_set_simple(writableCaps.get(), "width", G_TYPE_INT, adjustedWidth, "height", G_TYPE_INT, adjustedHeight, "level", G_TYPE_STRING, level.utf8(), nullptr);
+            if (auto profile = gstStructureGetString(encodedStructure, "profile"_s))
+                gst_caps_set_simple(writableCaps.get(), "profile", G_TYPE_STRING, profile.utf8(), nullptr);
+            g_object_set(self->priv->outputCapsFilter.get(), "caps", writableCaps.get(), nullptr);
+        }
+    }
+
+    if (self->priv->bitrate <= requirements.maxBitrate)
+        return;
+
+    GST_WARNING_OBJECT(self, "Bitrate %u kbps exceeds H.264 level %s maximum of %u kbps. Encoder may choose a higher level automatically.",
+        self->priv->bitrate, level.utf8(), requirements.maxBitrate);
+}
+
+
 static bool videoEncoderSetEncoder(WebKitVideoEncoder* self, EncoderId encoderId, GRefPtr<GstCaps>&& inputCaps, GRefPtr<GstCaps>&& encodedCaps, bool useAnnexB)
 {
     ASSERT(encoderId != EncoderId::None);
@@ -319,7 +397,9 @@ static bool videoEncoderSetEncoder(WebKitVideoEncoder* self, EncoderId encoderId
     priv->encoderId = encoderId;
     auto inputCapsFilter = gst_element_factory_make("capsfilter", "input-capsfilter");
     g_object_set(inputCapsFilter, "caps", inputCaps.get(), nullptr);
-    gst_bin_add_many(bin, priv->encoder.get(), inputCapsFilter, nullptr);
+
+    auto preEncodeConvert = createVideoConvertScaleElement();
+    gst_bin_add_many(bin, priv->encoder.get(), inputCapsFilter, preEncodeConvert.get(), nullptr);
 
     GRefPtr<GstElement> videoConvert;
     if (priv->enableVideoFlip) {
@@ -338,6 +418,25 @@ static bool videoEncoderSetEncoder(WebKitVideoEncoder* self, EncoderId encoderId
 
         gst_bin_add(bin, videoConvert.get());
     }
+
+    GRefPtr videoConvertSrcPad = adoptGRef(gst_element_get_static_pad(videoConvert.get(), "src"));
+    g_signal_connect(videoConvertSrcPad.get(), "notify::caps", G_CALLBACK(+[](GObject* object, GParamSpec*, gpointer userData) {
+        auto self = WEBKIT_VIDEO_ENCODER(userData);
+
+        if (!self->priv->encodedCaps || gst_caps_is_empty(self->priv->encodedCaps.get()))
+            return;
+
+        auto encodedStructure = gst_caps_get_structure(self->priv->encodedCaps.get(), 0);
+        if (!gst_structure_has_name(encodedStructure, "video/x-h264"))
+            return;
+
+        GRefPtr<GstCaps> caps;
+        g_object_get(object, "caps", &caps.outPtr(), nullptr);
+        if (!caps || gst_caps_is_empty(caps.get()))
+            return;
+
+        adjustH264EncodedSizeForLevel(self, caps);
+    }), self);
 
     GRefPtr sinkPadTarget = adoptGRef(gst_element_get_static_pad(videoConvert.get(), "sink"));
     GRefPtr sinkPad = adoptGRef(gst_element_get_static_pad(GST_ELEMENT_CAST(self), "sink"));
@@ -365,7 +464,7 @@ static bool videoEncoderSetEncoder(WebKitVideoEncoder* self, EncoderId encoderId
         return false;
     }
 
-    if (!gst_element_link(inputCapsFilter, priv->encoder.get())) {
+    if (!gst_element_link_many(inputCapsFilter, preEncodeConvert.get(), priv->encoder.get(), nullptr)) {
         GST_WARNING_OBJECT(self, "Failed to link input capsfilter to encoder, retrying with un-constrained caps");
 
         GRefPtr unconstrainedCaps = adoptGRef(gst_caps_copy(inputCaps.get()));
@@ -409,6 +508,50 @@ static bool videoEncoderSetEncoder(WebKitVideoEncoder* self, EncoderId encoderId
     gst_bin_sync_children_states(bin);
     dumpBinToDotFile(bin, "configured-encoder"_s);
     videoEncoderSetBitrate(self, priv->bitrate);
+
+#ifndef GST_DISABLE_GST_DEBUG
+    GRefPtr encoderSrcPad = adoptGRef(gst_element_get_static_pad(priv->encoder.get(), "src"));
+    if (!encoderSrcPad) [[unlikely]]
+        return true;
+
+    // Add a probe to check actual encoder output caps.
+    gst_pad_add_probe(encoderSrcPad.get(), GST_PAD_PROBE_TYPE_EVENT_DOWNSTREAM, [](GstPad*, GstPadProbeInfo* info, gpointer userData) -> GstPadProbeReturn {
+        if (GST_EVENT_TYPE(GST_PAD_PROBE_INFO_EVENT(info)) != GST_EVENT_CAPS)
+            return GST_PAD_PROBE_OK;
+
+        GstCaps* caps;
+        gst_event_parse_caps(GST_PAD_PROBE_INFO_EVENT(info), &caps);
+
+        if (!caps) [[unlikely]]
+            return GST_PAD_PROBE_OK;
+
+        auto structure = gst_caps_get_structure(caps, 0);
+        if (!gst_structure_has_name(structure, "video/x-h264"))
+            return GST_PAD_PROBE_OK;
+
+        auto self = WEBKIT_VIDEO_ENCODER(userData);
+        auto actualProfile = gstStructureGetString(structure, "profile"_s);
+        auto actualLevel = gstStructureGetString(structure, "level"_s);
+        GST_INFO_OBJECT(self, "Encoder actual output - profile: %s, level: %s", actualProfile ? actualProfile.utf8() : "none",
+            actualLevel ? actualLevel.utf8() : "none");
+
+        if (!self->priv->encodedCaps) [[unlikely]]
+            return GST_PAD_PROBE_OK;
+
+        auto requestedStructure = gst_caps_get_structure(self->priv->encodedCaps.get(), 0);
+        auto requestedProfile = gstStructureGetString(requestedStructure, "profile"_s);
+        auto requestedLevel = gstStructureGetString(requestedStructure, "level"_s);
+
+        if (requestedLevel != actualLevel)
+            GST_WARNING_OBJECT(self, "Level mismatch! Requested: %s, Actual: %s", requestedLevel.utf8(), actualLevel.utf8());
+
+        if (requestedProfile != actualProfile)
+            GST_WARNING_OBJECT(self, "Profile mismatch! Requested: %s, Actual: %s", requestedProfile.utf8(), actualProfile.utf8());
+
+        return GST_PAD_PROBE_OK;
+    }, self, nullptr);
+#endif
+
     return true;
 }
 
@@ -590,6 +733,7 @@ static void videoEncoderConstructed(GObject* encoder)
             }
         }
 
+
         return gst_pad_event_default(pad, parent, event);
     }));
     gst_element_add_pad(GST_ELEMENT_CAST(self), sinkPad);
@@ -658,6 +802,7 @@ static void webkit_video_encoder_class_init(WebKitVideoEncoderClass* klass)
         [](WebKitVideoEncoder* self) {
             g_object_set(self->priv->encoder.get(), "key-int-max", 15, "threads", NUMBER_OF_THREADS, "b-adapt", FALSE, "vbv-buf-capacity", 120, nullptr);
             g_object_set(self->priv->parser.get(), "config-interval", 1, nullptr);
+            g_object_set(self->priv->outputCapsFilter.get(), "caps", self->priv->encodedCaps.get(), nullptr);
 
             const auto& encodedCaps = self->priv->encodedCaps;
             if (!gst_caps_is_any(encodedCaps.get()) && !gst_caps_is_empty(encodedCaps.get())) [[likely]] {

@@ -2963,10 +2963,6 @@ imported/w3c/web-platform-tests/webrtc/protocol/ [ Pass ]
 imported/w3c/web-platform-tests/webrtc/protocol/bundle.https.html [ Failure ]
 imported/w3c/web-platform-tests/webrtc/protocol/rtp-payloadtypes.html [ Failure ]
 
-# Our video encoder is not enforcing video resolution capping based on the configured H.264 level.
-# See also: https://en.wikipedia.org/wiki/Advanced_Video_Coding#Levels
-webkit.org/b/301687 imported/w3c/web-platform-tests/webrtc/protocol/h264-profile-levels.https.html [ Failure ]
-
 imported/w3c/web-platform-tests/webrtc/RTCRtpParameters-codecs.html [ Failure ]
 
 # Simulcast support is not complete yet.
@@ -5357,8 +5353,11 @@ webkit.org/b/329970 [ Debug ] media/video-orientation.html [ Failure Pass ]
 webkit.org/b/333729 webaudio/audioworklet-bad-array-type.html [ Pass Crash ]
 webkit.org/b/334135 [ x86_64 ] webaudio/crashtest/audioworklet-register-processor-after-gc-crash.html [ Crash Pass ]
 webkit.org/b/334136 webrtc/h264-baseline.html [ Failure Pass Slow ]
-webkit.org/b/334136 webrtc/h264-high.html [ Failure Pass Slow ]
 webkit.org/b/334137 webrtc/disable-encryption.html [ Pass Timeout ]
+
+# This test isn't spec compliant, it should re-negotiate H.264 levels, something similar is done
+# already in the h264-profile-levels WPT test which is passing
+webkit.org/b/334136 webrtc/h264-high.html [ Skip ]
 
 # End: Common failures between GTK and WPE.
 
