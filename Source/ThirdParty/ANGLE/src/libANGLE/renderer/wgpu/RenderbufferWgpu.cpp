@@ -137,8 +137,10 @@ void RenderbufferWgpu::releaseOwnershipOfImage(const gl::Context *context)
     {
         (void)mImage->flushStagedUpdates(webgpu::GetImpl(context));
     }
+    // The image now belongs to the EGLImage. The renderbuffer gets a new image, which the
+    // respecification that orphaned the EGLImage defines.
     mOwnsImage = false;
-    setImageHelper(nullptr, true);
+    setImageHelper(new webgpu::ImageHelper(), true);
 }
 
 angle::Result RenderbufferWgpu::recordSharedImageUpdates(const gl::Context *context)
@@ -162,19 +164,15 @@ void RenderbufferWgpu::onSubjectStateChange(angle::SubjectIndex index,
 
 void RenderbufferWgpu::setImageHelper(webgpu::ImageHelper *imageHelper, bool ownsImageHelper)
 {
-    if (mOwnsImage && mImage)
+    // Stop observing the current image also when the renderbuffer does not own it.
+    mImageObserverBinding.bind(imageHelper);
+    if (mOwnsImage)
     {
-        mImageObserverBinding.bind(nullptr);
         SafeDelete(mImage);
     }
 
     mImage     = imageHelper;
     mOwnsImage = ownsImageHelper;
-
-    if (mImage)
-    {
-        mImageObserverBinding.bind(mImage);
-    }
 
     onStateChange(angle::SubjectMessage::SubjectChanged);
 }
