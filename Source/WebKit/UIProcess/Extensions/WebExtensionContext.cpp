@@ -633,7 +633,7 @@ bool WebExtensionContext::removeGrantedPermissionMatchPatterns(MatchPatternSet& 
             continue;
 
         for (auto& pattern : matchPatternsToRemove) {
-            if (temporaryPattern->matchesPattern(pattern)) {
+            if (pattern->matchesPattern(*temporaryPattern, WebExtensionMatchPattern::Options::IgnorePaths)) {
                 tab->setTemporaryPermissionMatchPattern(nullptr);
                 removeInjectedContent(tab);
                 temporaryPermissionMatchPatternsDidChange(PermissionNotification::GrantedPermissionMatchPatternsWereRemoved, MatchPatternSet { *temporaryPattern }, tab);

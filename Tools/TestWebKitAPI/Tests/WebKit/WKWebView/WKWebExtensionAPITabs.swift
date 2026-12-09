@@ -5070,6 +5070,24 @@ struct WKWebExtensionAPITabsTests {
             expectFalse(context.hasPermission(.tabs, in: defaultTab))
             expectFalse(context.hasAccess(to: localhostURL))
             expectFalse(context.hasAccess(to: localhostURL, in: defaultTab))
+
+            // Denying a whole domain must also remove the grant of a tab on one of its subdomains. The grant covers only
+            // the exact host, www.example.com, while the denial covers example.com and its subdomains.
+            context.setPermissionStatus(.unknown, for: localhostURL)
+
+            let subdomainURL = try requireNonNil(URL(string: "https://www.example.com/page.html"))
+            defaultTab.overrideURL = subdomainURL
+
+            context.userGesturePerformed(in: defaultTab)
+            expectEqual(context.permissionStatus(for: subdomainURL, in: defaultTab), .grantedExplicitly)
+            expectTrue(context.hasAccess(to: subdomainURL, in: defaultTab))
+
+            let domainPattern = try requireNonNil(WKWebExtension.MatchPattern.cachedPattern(string: "*://*.example.com/*"))
+            context.setPermissionStatus(.deniedExplicitly, for: domainPattern)
+
+            expectEqual(context.permissionStatus(for: subdomainURL, in: defaultTab), .deniedExplicitly)
+            expectFalse(context.hasPermission(.tabs, in: defaultTab))
+            expectFalse(context.hasAccess(to: subdomainURL, in: defaultTab))
         }
     }
 
