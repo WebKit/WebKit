@@ -91,34 +91,11 @@ templates:
   playstation:
     worker:
       platform: playstation
-  igalia-gtk-big:
+  linux-x86_64-hetzner:
     worker:
-      platform: gtk
-      cpus: 32
-  igalia-gtk-medium:
-    worker:
-      platform: gtk
-      cpus: 16
-  igalia-gtk-tiny:
-    worker:
-      platform: gtk
-      cpus: 4
-  igalia-wpe-big:
-    worker:
-      platform: wpe
-      cpus: 32
-  igalia-wpe-medium:
-    worker:
-      platform: wpe
-      cpus: 16
-  igalia-wpe-small:
-    worker:
-      platform: wpe
-      cpus: 8
-  igalia-wpe-tiny:
-    worker:
-      platform: wpe
-      cpus: 4
+      os: Linux
+      architecture: x86_64
+      fleet: hetzner
   win-build:
     worker:
       platform: win
@@ -133,50 +110,15 @@ templates:
 workers:
   $flatten:
     $map:
-      - {name: igalia1-gtk-wk2-ews, template: igalia-gtk-medium, tag: gtk-clang}
-      - {name: igalia2-gtk-wk2-ews, template: igalia-gtk-medium, tag: gtk-clang}
-      - {name: igalia3-gtk-wk2-ews, template: igalia-gtk-tiny}
-      - {name: igalia4-gtk-wk2-ews, template: igalia-gtk-tiny}
-      - {name: igalia5-gtk-wk2-ews, template: igalia-gtk-big}
-      - {name: igalia6-gtk-wk2-ews, template: igalia-gtk-big}
-      - {name: igalia7-gtk-wk2-ews, template: igalia-gtk-big}
-      - {name: igalia8-gtk-wk2-ews, template: igalia-gtk-big}
-      - {name: igalia9-gtk-wk2-ews, template: igalia-gtk-big}
-      - {name: igalia10-gtk-wk2-ews, template: igalia-gtk-big}
-      - {name: igalia11-gtk-wk2-ews, template: igalia-gtk-big}
-      - {name: igalia12-gtk-wk2-ews, template: igalia-gtk-big}
-      - {name: igalia13-gtk-wk2-ews, template: igalia-gtk-medium, tag: gtk-clang}
-      - {name: igalia14-gtk-wk2-ews, template: igalia-gtk-tiny}
-      - {name: igalia15-gtk-wk2-ews, template: igalia-gtk-tiny}
-      - {name: aperez-gtk-ews, template: igalia-gtk-medium, tag: gtk-clang}
-      - {name: csaavedra-gtk-ews, template: igalia-gtk-medium, tag: gtk-clang}
-      - {name: igalia-wpe-ews, template: igalia-wpe-medium}
-      - {name: igalia2-wpe-ews, template: igalia-wpe-medium}
-      - {name: igalia3-wpe-ews, template: igalia-wpe-medium}
-      - {name: igalia4-wpe-ews, template: igalia-wpe-big}
-      - {name: igalia5-wpe-ews, template: igalia-wpe-big}
-      - {name: igalia6-wpe-ews, template: igalia-wpe-big}
-      - {name: igalia7-wpe-ews, template: igalia-wpe-big}
-      - {name: igalia8-wpe-ews, template: igalia-wpe-big}
-      - {name: igalia9-wpe-ews, template: igalia-wpe-big}
-      - {name: igalia10-wpe-ews, template: igalia-wpe-big}
-      - {name: igalia11-wpe-ews, template: igalia-wpe-big}
-      - {name: igalia12-wpe-ews, template: igalia-wpe-tiny}
-      - {name: igalia13-wpe-ews, template: igalia-wpe-tiny}
-      - {name: igalia14-wpe-ews, template: igalia-wpe-tiny}
-      - {name: igalia15-wpe-ews, template: igalia-wpe-tiny}
-      - {name: igalia16-wpe-ews, template: igalia-gtk-medium, tag: gtk-gcc}
-      - {name: igalia17-wpe-ews, template: igalia-gtk-medium, tag: gtk-gcc}
-      - {name: igalia18-wpe-ews, template: igalia-gtk-medium, tag: gtk-gcc}
-      - {name: igalia19-wpe-ews, template: igalia-gtk-medium, tag: gtk-gcc}
-      - {name: igalia20-wpe-ews, template: igalia-wpe-medium}
-      - {name: igalia21-wpe-ews, template: igalia-wpe-medium}
-      - {name: igalia22-wpe-ews, template: igalia-wpe-medium}
-      - {name: igalia23-wpe-ews, template: igalia-wpe-small}
-      - {name: igalia24-wpe-ews, template: igalia-wpe-small}
-      - {name: igalia25-wpe-ews, template: igalia-wpe-small}
-      - {name: igalia26-wpe-ews, template: igalia-wpe-small}
-      - {name: aperez-wpe-ews, template: igalia-wpe-medium}
+      - {template: linux-x86_64-hetzner, prefix: igalia-ews, first: 101, count: 9, tag: gtk-build-ews, platform: gtk}
+      - {template: linux-x86_64-hetzner, prefix: igalia-ews, first: 121, count: 4, tag: gtk-gtk3-gcc-build-ews, platform: gtk}
+      - {template: linux-x86_64-hetzner, prefix: igalia-ews, first: 141, count: 10, tag: gtk-wk2-tests-ews, platform: gtk}
+      - {template: linux-x86_64-hetzner, prefix: igalia-ews, first: 161, count: 5, tag: api-tests-gtk-ews, platform: gtk}
+      - {template: linux-x86_64-hetzner, prefix: igalia-ews, first: 201, count: 9, tag: wpe-build-ews, platform: wpe}
+      - {template: linux-x86_64-hetzner, prefix: igalia-ews, first: 221, count: 10, tag: wpe-wk2-tests-ews, platform: wpe}
+      - {template: linux-x86_64-hetzner, prefix: igalia-ews, first: 241, count: 5, tag: api-tests-wpe-ews, platform: wpe}
+      - {template: linux-x86_64-hetzner, prefix: igalia-ews, first: 261, count: 8, tag: jsc-tests-wpe-ews, platform: wpe}
+
       - {template: playstation, prefix: playstation-ews-00, first: 1, count: 9}
       - {name: win-bot-001, template: win-build}
       - {name: win-bot-002, template: win-build}
@@ -368,15 +310,16 @@ workers:
       then:
         $let:
           tag: {$if: "'tag' in w", then: {$eval: w.tag}, else: {$eval: w.template}}
+          override: {$if: "'platform' in w", then: {platform: {$eval: w.platform}}, else: {}}
         in:
           $if: "'name' in w"
-          then: [{$merge: [{name: {$eval: w.name}, tag: {$eval: tag}}, {$eval: "templates[w.template].worker"}, {$if: "'max_builds' in w", then: {max_builds: {$eval: w.max_builds}}, else: {}}]}]
+          then: [{$merge: [{name: {$eval: w.name}, tag: {$eval: tag}}, {$eval: "templates[w.template].worker"}, {$eval: override}, {$if: "'max_builds' in w", then: {max_builds: {$eval: w.max_builds}}, else: {}}]}]
           else:
             $map: {$eval: "range(0, w.count)"}
             each(i):
               $let:
                 suffix: {$if: "'suffix' in w", then: {$eval: w.suffix}, else: ''}
-              in: {$merge: [{name: "${w.prefix}${w.first + i}${suffix}", tag: {$eval: tag}}, {$if: "'platform' in w", then: {platform: {$eval: w.platform}}, else: {}}, {$eval: "templates[w.template].worker"}]}
+              in: {$merge: [{name: "${w.prefix}${w.first + i}${suffix}", tag: {$eval: tag}}, {$eval: "templates[w.template].worker"}, {$eval: override}]}
       else: [{$merge: [{name: {$eval: w.name}, tag: null}, {$eval: w}]}]
 
 builders:
@@ -421,7 +364,7 @@ builders:
     configuration: release
     architectures: [x86_64]
     triggers: [api-tests-gtk-ews, gtk-wk2-tests-ews]
-    workernames: {$map: {$eval: "range(0, 5)"}, each(i): {$eval: "pop(workers, \"tag == 'gtk-clang'\").name"}}
+    workernames: {$map: {$eval: "range(0, 9)"}, each(i): {$eval: "pop(workers, \"tag == 'gtk-build-ews'\").name"}}
   - name: GTK-WK2-Tests-EWS
     shortname: gtk-wk2
     icon: testOnly
@@ -429,7 +372,7 @@ builders:
     platform: gtk
     configuration: release
     triggered_by: [gtk-build-ews]
-    workernames: {$map: {$eval: "range(0, 8)"}, each(i): {$eval: "pop(workers, \"tag == 'igalia-gtk-big'\").name"}}
+    workernames: {$map: {$eval: "range(0, 10)"}, each(i): {$eval: "pop(workers, \"tag == 'gtk-wk2-tests-ews'\").name"}}
   - name: iOS-26-Build-EWS
     shortname: ios
     icon: buildOnly
@@ -688,7 +631,7 @@ builders:
     configuration: release
     architectures: [x86_64]
     triggers: [wpe-wk2-tests-ews, api-tests-wpe-ews, jsc-tests-wpe-ews]
-    workernames: {$map: {$eval: "range(0, 7)"}, each(i): {$eval: "pop(workers, \"tag == 'igalia-wpe-medium'\").name"}}
+    workernames: {$map: {$eval: "range(0, 9)"}, each(i): {$eval: "pop(workers, \"tag == 'wpe-build-ews'\").name"}}
   - name: WPE-WK2-Tests-EWS
     shortname: wpe-wk2
     icon: testOnly
@@ -697,7 +640,7 @@ builders:
     configuration: release
     architectures: [x86_64]
     triggered_by: [wpe-build-ews]
-    workernames: {$map: {$eval: "range(0, 8)"}, each(i): {$eval: "pop(workers, \"tag == 'igalia-wpe-big'\").name"}}
+    workernames: {$map: {$eval: "range(0, 10)"}, each(i): {$eval: "pop(workers, \"tag == 'wpe-wk2-tests-ews'\").name"}}
   - name: JSC-Tests-WPE-EWS
     shortname: jsc-wpe
     icon: testOnly
@@ -706,7 +649,7 @@ builders:
     configuration: release
     architectures: [x86_64]
     triggered_by: [wpe-build-ews]
-    workernames: {$map: {$eval: "range(0, 4)"}, each(i): {$eval: "pop(workers, \"tag == 'igalia-wpe-small'\").name"}}
+    workernames: {$map: {$eval: "range(0, 8)"}, each(i): {$eval: "pop(workers, \"tag == 'jsc-tests-wpe-ews'\").name"}}
   - name: GTK-GTK3-GCC-Build-EWS
     shortname: gtk3-gcc
     icon: buildOnly
@@ -714,7 +657,7 @@ builders:
     platform: gtk
     configuration: release
     architectures: [x86_64]
-    workernames: {$map: {$eval: "range(0, 4)"}, each(i): {$eval: "pop(workers, \"tag == 'gtk-gcc'\").name"}}
+    workernames: {$map: {$eval: "range(0, 4)"}, each(i): {$eval: "pop(workers, \"tag == 'gtk-gtk3-gcc-build-ews'\").name"}}
   - name: JSC-Tests-x86-64-EWS
     shortname: jsc-x86-64
     icon: testOnly
@@ -757,7 +700,7 @@ builders:
     platform: gtk
     configuration: release
     triggered_by: [gtk-build-ews]
-    workernames: {$map: {$eval: "range(0, 4)"}, each(i): {$eval: "pop(workers, \"tag == 'igalia-gtk-tiny'\").name"}}
+    workernames: {$map: {$eval: "range(0, 5)"}, each(i): {$eval: "pop(workers, \"tag == 'api-tests-gtk-ews'\").name"}}
   - name: API-Tests-WPE-EWS
     shortname: api-wpe
     icon: testOnly
@@ -766,7 +709,7 @@ builders:
     configuration: release
     architectures: [x86_64]
     triggered_by: [wpe-build-ews]
-    workernames: {$map: {$eval: "range(0, 4)"}, each(i): {$eval: "pop(workers, \"tag == 'igalia-wpe-tiny'\").name"}}
+    workernames: {$map: {$eval: "range(0, 5)"}, each(i): {$eval: "pop(workers, \"tag == 'api-tests-wpe-ews'\").name"}}
   - name: Unsafe-Merge-Queue
     shortname: unsafe-merge
     icon: buildAndTest

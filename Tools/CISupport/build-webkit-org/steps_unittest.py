@@ -2254,7 +2254,7 @@ class TestRunWebDriverTests(BuildStepMixinAdditions, unittest.TestCase):
         self.setup_step(RunWebDriverTests())
         self.setProperty('buildername', 'GTK-Linux-64-bit-Release-WebDriver-Tests')
         self.setProperty('buildnumber', '101')
-        self.setProperty('workername', 'gtk-linux-bot-14')
+        self.setProperty('workername', 'igalia-bot109')
 
     def test_success(self):
         self.configureStep()
@@ -2265,7 +2265,7 @@ class TestRunWebDriverTests(BuildStepMixinAdditions, unittest.TestCase):
                 workdir='wkdir',
                 log_environ=False,
                 logfiles={'json': self.jsonFileName},
-                command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', f'python3 Tools/Scripts/run-webdriver-tests --verbose --json-output=webdriver_tests.json --release --buildbot-master {CURRENT_HOSTNAME} --builder-name GTK-Linux-64-bit-Release-WebDriver-Tests --build-number 101 --buildbot-worker gtk-linux-bot-14 --report {RESULTS_WEBKIT_URL} 2>&1 | python3 Tools/Scripts/filter-test-logs webdriver'],
+                command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', f'python3 Tools/Scripts/run-webdriver-tests --verbose --json-output=webdriver_tests.json --release --buildbot-master {CURRENT_HOSTNAME} --builder-name GTK-Linux-64-bit-Release-WebDriver-Tests --build-number 101 --buildbot-worker igalia-bot109 --report {RESULTS_WEBKIT_URL} 2>&1 | python3 Tools/Scripts/filter-test-logs webdriver'],
                 timeout=5400,
                 max_time=10800,
                 env={'RESULTS_SERVER_API_KEY': 'test-api-key'}
@@ -2285,7 +2285,7 @@ class TestRunWebDriverTests(BuildStepMixinAdditions, unittest.TestCase):
                 workdir='wkdir',
                 log_environ=False,
                 logfiles={'json': self.jsonFileName},
-                command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', f'python3 Tools/Scripts/run-webdriver-tests --verbose --json-output=webdriver_tests.json --release --buildbot-master {CURRENT_HOSTNAME} --builder-name GTK-Linux-64-bit-Release-WebDriver-Tests --build-number 101 --buildbot-worker gtk-linux-bot-14 --report {RESULTS_WEBKIT_URL} 2>&1 | python3 Tools/Scripts/filter-test-logs webdriver'],
+                command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', f'python3 Tools/Scripts/run-webdriver-tests --verbose --json-output=webdriver_tests.json --release --buildbot-master {CURRENT_HOSTNAME} --builder-name GTK-Linux-64-bit-Release-WebDriver-Tests --build-number 101 --buildbot-worker igalia-bot109 --report {RESULTS_WEBKIT_URL} 2>&1 | python3 Tools/Scripts/filter-test-logs webdriver'],
                 timeout=5400,
                 max_time=10800,
                 env={'RESULTS_SERVER_API_KEY': 'test-api-key'}
@@ -2313,7 +2313,7 @@ class TestRunWebDriverTests(BuildStepMixinAdditions, unittest.TestCase):
                 workdir='wkdir',
                 log_environ=False,
                 logfiles={'json': self.jsonFileName},
-                command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', f'python3 Tools/Scripts/run-webdriver-tests --verbose --json-output=webdriver_tests.json --release --buildbot-master {CURRENT_HOSTNAME} --builder-name GTK-Linux-64-bit-Release-WebDriver-Tests --build-number 101 --buildbot-worker gtk-linux-bot-14 --report {RESULTS_WEBKIT_URL} 2>&1 | python3 Tools/Scripts/filter-test-logs webdriver'],
+                command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', f'python3 Tools/Scripts/run-webdriver-tests --verbose --json-output=webdriver_tests.json --release --buildbot-master {CURRENT_HOSTNAME} --builder-name GTK-Linux-64-bit-Release-WebDriver-Tests --build-number 101 --buildbot-worker igalia-bot109 --report {RESULTS_WEBKIT_URL} 2>&1 | python3 Tools/Scripts/filter-test-logs webdriver'],
                 timeout=5400,
                 max_time=10800,
                 env={'RESULTS_SERVER_API_KEY': 'test-api-key'}
@@ -2341,7 +2341,7 @@ class TestRunWebDriverTests(BuildStepMixinAdditions, unittest.TestCase):
                 workdir='wkdir',
                 log_environ=False,
                 logfiles={'json': self.jsonFileName},
-                command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', f'python3 Tools/Scripts/run-webdriver-tests --verbose --json-output=webdriver_tests.json --release --buildbot-master {CURRENT_HOSTNAME} --builder-name GTK-Linux-64-bit-Release-WebDriver-Tests --build-number 101 --buildbot-worker gtk-linux-bot-14 --report {RESULTS_WEBKIT_URL} 2>&1 | python3 Tools/Scripts/filter-test-logs webdriver'],
+                command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', f'python3 Tools/Scripts/run-webdriver-tests --verbose --json-output=webdriver_tests.json --release --buildbot-master {CURRENT_HOSTNAME} --builder-name GTK-Linux-64-bit-Release-WebDriver-Tests --build-number 101 --buildbot-worker igalia-bot109 --report {RESULTS_WEBKIT_URL} 2>&1 | python3 Tools/Scripts/filter-test-logs webdriver'],
                 timeout=5400,
                 max_time=10800,
                 env={'RESULTS_SERVER_API_KEY': 'test-api-key'}
@@ -2369,7 +2369,7 @@ class TestRunWebDriverTests(BuildStepMixinAdditions, unittest.TestCase):
                 workdir='wkdir',
                 log_environ=False,
                 logfiles={'json': self.jsonFileName},
-                command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', f'python3 Tools/Scripts/run-webdriver-tests --verbose --json-output=webdriver_tests.json --release --buildbot-master {CURRENT_HOSTNAME} --builder-name GTK-Linux-64-bit-Release-WebDriver-Tests --build-number 101 --buildbot-worker gtk-linux-bot-14 --report {RESULTS_WEBKIT_URL} 2>&1 | python3 Tools/Scripts/filter-test-logs webdriver'],
+                command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', f'python3 Tools/Scripts/run-webdriver-tests --verbose --json-output=webdriver_tests.json --release --buildbot-master {CURRENT_HOSTNAME} --builder-name GTK-Linux-64-bit-Release-WebDriver-Tests --build-number 101 --buildbot-worker igalia-bot109 --report {RESULTS_WEBKIT_URL} 2>&1 | python3 Tools/Scripts/filter-test-logs webdriver'],
                 timeout=5400,
                 max_time=10800,
                 env={'RESULTS_SERVER_API_KEY': 'test-api-key'}

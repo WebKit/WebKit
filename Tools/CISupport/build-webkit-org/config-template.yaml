@@ -75,66 +75,39 @@ templates:
       device: 'Mac16,11'
       xcode: Xcode 27.0-27A266a
       fleet: air-cloud
-  gtk-linux-x86_64:
+  linux-x86_64:
     worker:
-      platform: '*'
       os: Linux
       architecture: x86_64
-  gtk-linux-perf:
+  linux-x86_64-hetzner:
     worker:
-      platform: '*'
       os: Linux
       architecture: x86_64
-  gtk-linux-debian-stable:
+      fleet: hetzner
+  linux-arm64:
     worker:
-      platform: '*'
-      os: Debian Stable
-      architecture: x86_64
-  gtk-linux-ubuntu-2204:
-    worker:
-      platform: '*'
-      os: Ubuntu 22.04
-      architecture: x86_64
-  gtk-linux-ubuntu-lts:
-    worker:
-      platform: '*'
-      os: Ubuntu LTS
-      architecture: x86_64
-  wpe-linux-x86_64:
-    worker:
-      platform: '*'
-      os: Linux
-      architecture: x86_64
-  wpe-linux-ubuntu-2204:
-    worker:
-      platform: '*'
-      os: Ubuntu 22.04
-      architecture: x86_64
-  wpe-linux-ubuntu-lts:
-    worker:
-      platform: '*'
-      os: Ubuntu LTS
-      architecture: x86_64
-  wpe-linux-arm64:
-    worker:
-      platform: '*'
       os: Linux
       architecture: arm64
-  wpe-rpi4-cross-build:
+  ubuntu-2204-x86_64:
     worker:
-      platform: '*'
-      os: Linux
-  wpe-rpi4:
+      os: Ubuntu 22.04
+      architecture: x86_64
+  ubuntu-lts-x86_64:
     worker:
-      platform: '*'
+      os: Ubuntu LTS
+      architecture: x86_64
+  debian-stable-x86_64:
+    worker:
+      os: Debian Stable
+      architecture: x86_64
+  rpi4:
+    worker:
       os: Linux
       architecture: arm64
       device: Raspberry Pi 4
-  wpe-android-cross-build:
+  rpi4-cross-build:
     worker:
-      platform: '*'
       os: Linux
-      architecture: x86_64
   playstation:
     worker:
       platform: '*'
@@ -263,67 +236,56 @@ workers:
       - {name: playstation-release-build-01, template: playstation}
       - {name: playstation-debug-build-01, template: playstation}
 
-      - {name: gtk-linux-bot-1, template: disconnected}
-      - {name: gtk-linux-bot-2, template: gtk-linux-x86_64, tag: gtk-linux-64-bit-release-build}
-      - {name: gtk-linux-bot-3, template: gtk-linux-x86_64, tag: gtk-linux-64-bit-release-perf-build}
-      - {name: gtk-linux-bot-5, template: disconnected}
-      - {name: gtk-linux-bot-6, template: gtk-linux-x86_64, tag: gtk-linux-64-bit-release-tests}
-      - {name: gtk-linux-bot-7, template: gtk-linux-x86_64, tag: gtk-linux-64-bit-release-js-tests}
-      - {name: gtk-linux-bot-8, template: gtk-linux-perf, tag: gtk-linux-64-bit-release-perf}
-      - {name: gtk-linux-bot-9, template: disconnected}
-      - {name: gtk-linux-bot-10, template: disconnected}
-      - {name: gtk-linux-bot-11, template: gtk-linux-ubuntu-2204, tag: gtk-linux-64-bit-release-ubuntu-2204-build}
-      - {name: gtk-linux-bot-12, template: gtk-linux-x86_64, tag: gtk-linux-64-bit-release-webdriver-tests}
-      - {name: gtk-linux-bot-14, template: gtk-linux-x86_64, tag: gtk-linux-64-bit-debug-tests}
-      - {name: gtk-linux-bot-17, template: gtk-linux-x86_64, tag: gtk-linux-64bit-release-packaging-nightly}
-      - {name: gtk-linux-bot-18, template: gtk-linux-x86_64, tag: gtk-linux-64-bit-release-gtk3-build}
-      - {name: gtk-linux-bot-19, template: disconnected}
-      - {name: gtk-linux-bot-20, template: gtk-linux-x86_64, tag: gtk-linux-64-bit-release-gcc-build}
-      - {name: gtk-linux-bot-21, template: gtk-linux-ubuntu-lts, tag: gtk-linux-64-bit-release-ubuntu-lts-build}
-      - {name: gtk-linux-bot-22, template: gtk-linux-debian-stable, tag: gtk-linux-64-bit-release-debian-stable-build}
-      - {name: gtk-linux-bot-23, template: disconnected}
-      - {name: gtk-linux-bot-25, template: gtk-linux-x86_64, tag: gtk-linux-64-bit-release-mvt-tests}
+      - {name: igalia-bot101, template: linux-x86_64-hetzner, tag: gtk-linux-64-bit-release-build, platform: gtk}
+      - {name: igalia-bot102, template: linux-x86_64-hetzner, tag: gtk-linux-64-bit-release-perf-build, platform: gtk-perf}
+      - {name: igalia-bot103, template: linux-x86_64-hetzner, tag: gtk-linux-64-bit-release-gtk3-build, platform: gtk-3}
+      - {name: igalia-bot104, template: linux-x86_64-hetzner, tag: gtk-linux-64-bit-release-gcc-build, platform: gtk}
+      - {name: igalia-bot105, template: linux-x86_64-hetzner, tag: gtk-linux-64bit-release-packaging-nightly, platform: gtk}
+      - {name: igalia-bot106, template: linux-x86_64-hetzner, tag: gtk-linux-64-bit-release-tests, platform: gtk}
+      - {name: igalia-bot107, template: linux-x86_64-hetzner, tag: gtk-linux-64-bit-debug-tests, platform: gtk}
+      - {name: igalia-bot108, template: linux-x86_64-hetzner, tag: gtk-linux-64-bit-release-js-tests, platform: gtk}
+      - {name: igalia-bot109, template: linux-x86_64-hetzner, tag: gtk-linux-64-bit-release-webdriver-tests, platform: gtk}
+      - {name: igalia-bot110, template: linux-x86_64-hetzner, tag: gtk-linux-64-bit-release-mvt-tests, platform: gtk}
 
-      - {name: wpe-linux-bot-1, template: wpe-linux-x86_64, tag: wpe-linux-64-bit-release-build}
-      - {name: wpe-linux-bot-2, template: wpe-linux-x86_64, tag: wpe-linux-64-bit-release-tests}
-      - {name: wpe-linux-bot-3, template: wpe-linux-arm64, tag: wpe-linux-arm64-bit-release-build}
-      - {name: wpe-linux-bot-4, template: wpe-linux-x86_64, tag: wpe-linux-64-bit-release-js-tests}
-      - {name: wpe-linux-bot-5, template: wpe-linux-x86_64, tag: wpe-linux-64-bit-debug-tests}
-      - {name: wpe-linux-bot-7, template: disconnected}
-      - {name: wpe-linux-bot-8, template: wpe-linux-x86_64, tag: wpe-linux-64bit-release-packaging-nightly}
-      - {name: wpe-linux-bot-9, template: wpe-linux-x86_64, tag: wpe-linux-64-bit-release-non-unified-build}
-      - {name: wpe-linux-bot-10, template: wpe-linux-ubuntu-2204, tag: wpe-linux-64-bit-release-ubuntu-2204-build}
-      - {name: wpe-linux-bot-11, template: wpe-linux-ubuntu-lts, tag: wpe-linux-64-bit-release-ubuntu-lts-build}
-      - {name: wpe-linux-bot-12, template: wpe-linux-x86_64, tag: wpe-linux-64-bit-release-gcc-build}
-      - {name: wpe-linux-bot-13, template: wpe-linux-x86_64, tag: wpe-linux-64-bit-release-webdriver-tests}
-      - {name: wpe-linux-bot-17, template: wpe-rpi4-cross-build, tag: wpe-linux-rpi4-64bits-mesa-release-v252-perf-build}
-      - {name: wpe-linux-bot-18, template: wpe-rpi4-cross-build, tag: wpe-linux-rpi4-64bits-mesa-release-perf-build}
-      - {name: wpe-linux-bot-19, template: wpe-rpi4, tag: wpe-linux-rpi4-64bits-mesa-release-v252-perf-tests}
-      - {name: wpe-linux-bot-20, template: wpe-rpi4, tag: wpe-linux-rpi4-64bits-mesa-release-v254-perf-tests}
-      - {name: wpe-linux-bot-21, template: wpe-rpi4, tag: wpe-linux-rpi4-64bits-mesa-release-perf-tests}
-      - {name: wpe-linux-bot-22, template: wpe-rpi4, tag: wpe-linux-rpi4-64bits-mesa-release-perf-tests}
-      - {name: wpe-linux-bot-23, template: wpe-rpi4, tag: wpe-linux-rpi4-64bits-mesa-release-perf-tests}
-      - {name: wpe-linux-bot-24, template: wpe-rpi4, tag: wpe-linux-rpi4-64bits-mesa-release-perf-tests}
-      - {name: wpe-linux-bot-25, template: wpe-rpi4, tag: wpe-linux-rpi4-64bits-mesa-release-perf-tests}
-      - {name: wpe-linux-bot-26, template: wpe-rpi4, tag: wpe-linux-rpi4-64bits-mesa-release-perf-tests}
-      - {name: wpe-linux-bot-27, template: wpe-rpi4, tag: wpe-linux-rpi4-64bits-mesa-release-perf-tests}
-      - {name: wpe-linux-bot-28, template: wpe-rpi4, tag: wpe-linux-rpi4-64bits-mesa-release-perf-tests}
-      - {name: wpe-linux-bot-29, template: wpe-rpi4, tag: wpe-linux-rpi4-64bits-mesa-release-perf-tests}
-      - {name: wpe-linux-bot-30, template: wpe-rpi4, tag: wpe-linux-rpi4-64bits-mesa-release-perf-tests}
-      - {name: wpe-linux-bot-31, template: wpe-rpi4, tag: wpe-linux-rpi4-64bits-mesa-release-perf-tests}
-      - {name: wpe-linux-bot-32, template: wpe-rpi4, tag: wpe-linux-rpi4-64bits-mesa-release-perf-tests}
-      - {name: wpe-linux-bot-33, template: wpe-rpi4, tag: wpe-linux-rpi4-64bits-mesa-release-perf-tests}
-      - {name: wpe-linux-bot-34, template: wpe-rpi4, tag: wpe-linux-rpi4-64bits-mesa-release-perf-tests}
-      - {name: wpe-linux-bot-36, template: wpe-linux-x86_64, tag: wpe-linux-64-bit-release-mvt-tests}
-      - {name: wpe-linux-bot-37, template: wpe-linux-x86_64, tag: wpe-linux-64-bit-release-legacy-api-tests}
-      - {name: wpe-linux-bot-38, template: wpe-linux-arm64, tag: wpe-linux-arm64-bit-release-tests}
-      - {name: wpe-linux-bot-39, template: wpe-linux-arm64, tag: wpe-linux-arm64-bit-release-js-tests}
-      - {name: wpe-linux-bot-40, template: wpe-linux-arm64, tag: wpe-linux-arm64-bit-release-v252-buildandtest}
-      - {name: wpe-linux-bot-41, template: wpe-linux-arm64, tag: wpe-linux-arm64-bit-release-v254-buildandtest}
-      - {name: wpe-linux-bot-42, template: wpe-rpi4-cross-build, tag: wpe-linux-rpi4-64bits-mesa-release-v254-perf-build}
-      - {name: wpe-linux-bot-gpu-1, template: wpe-linux-x86_64, tag: wpe-linux-64-bit-release-tests-gpu}
-      - {name: wpe-android-bot-1, template: wpe-android-cross-build, tag: wpe-android-arm64-bit-release-build}
-      - {name: wpe-linux-bot-gpu-2, template: wpe-linux-x86_64, tag: wpe-linux-64-bit-release-tests-skia-gpu}
+      - {name: igalia-bot201, template: linux-x86_64-hetzner, tag: wpe-linux-64-bit-release-build, platform: wpe}
+      - {name: igalia-bot202, template: linux-x86_64-hetzner, tag: wpe-linux-64-bit-release-gcc-build, platform: wpe}
+      - {name: igalia-bot203, template: linux-x86_64-hetzner, tag: wpe-linux-64-bit-release-non-unified-build, platform: wpe}
+      - {name: igalia-bot204, template: linux-x86_64-hetzner, tag: wpe-linux-64bit-release-packaging-nightly, platform: wpe}
+      - {name: igalia-bot205, template: linux-x86_64-hetzner, tag: wpe-linux-64-bit-release-tests, platform: wpe}
+      - {name: igalia-bot206, template: linux-x86_64-hetzner, tag: wpe-linux-64-bit-release-tests-gpu, platform: wpe}
+      - {name: igalia-bot207, template: linux-x86_64-hetzner, tag: wpe-linux-64-bit-release-tests-skia-gpu, platform: wpe}
+      - {name: igalia-bot208, template: linux-x86_64-hetzner, tag: wpe-linux-64-bit-debug-tests, platform: wpe}
+      - {name: igalia-bot209, template: linux-x86_64-hetzner, tag: wpe-linux-64-bit-release-js-tests, platform: wpe}
+      - {name: igalia-bot210, template: linux-x86_64-hetzner, tag: wpe-linux-64-bit-release-webdriver-tests, platform: wpe}
+      - {name: igalia-bot211, template: linux-x86_64-hetzner, tag: wpe-linux-64-bit-release-mvt-tests, platform: wpe}
+      - {name: igalia-bot212, template: linux-x86_64-hetzner, tag: wpe-linux-64-bit-release-legacy-api-tests, platform: wpe}
+
+      - {name: igalia-bot301, template: linux-x86_64-hetzner, tag: wpe-android-arm64-bit-release-build, platform: wpe-android}
+
+      # FIXME: Rename these workers in a follow-up step.
+      - {name: gtk-linux-bot-8, template: linux-x86_64, tag: gtk-linux-64-bit-release-perf, platform: gtk-perf}
+      - {name: gtk-linux-bot-11, template: ubuntu-2204-x86_64, tag: gtk-linux-64-bit-release-ubuntu-2204-build, platform: gtk}
+      - {name: gtk-linux-bot-21, template: ubuntu-lts-x86_64, tag: gtk-linux-64-bit-release-ubuntu-lts-build, platform: gtk}
+      - {name: gtk-linux-bot-22, template: debian-stable-x86_64, tag: gtk-linux-64-bit-release-debian-stable-build, platform: gtk}
+
+      # FIXME: Rename these workers in a follow-up step.
+      - {name: wpe-linux-bot-10, template: ubuntu-2204-x86_64, tag: wpe-linux-64-bit-release-ubuntu-2204-build, platform: wpe}
+      - {name: wpe-linux-bot-11, template: ubuntu-lts-x86_64, tag: wpe-linux-64-bit-release-ubuntu-lts-build, platform: wpe}
+
+      # FIXME: Rename these workers in a follow-up step.
+      - {name: wpe-linux-bot-3, template: linux-arm64, tag: wpe-linux-arm64-bit-release-build, platform: wpe}
+      - {name: wpe-linux-bot-38, template: linux-arm64, tag: wpe-linux-arm64-bit-release-tests, platform: wpe}
+      - {name: wpe-linux-bot-39, template: linux-arm64, tag: wpe-linux-arm64-bit-release-js-tests, platform: wpe}
+      - {name: wpe-linux-bot-40, template: linux-arm64, tag: wpe-linux-arm64-bit-release-v252-buildandtest, platform: wpe}
+      - {name: wpe-linux-bot-41, template: linux-arm64, tag: wpe-linux-arm64-bit-release-v254-buildandtest, platform: wpe}
+
+      # FIXME: Rename these workers in a follow-up step.
+      - {name: wpe-linux-bot-17, template: rpi4-cross-build, tag: wpe-linux-rpi4-64bits-mesa-release-v252-perf-build, platform: wpe-rpi4-64bits-mesa-v252}
+      - {name: wpe-linux-bot-18, template: rpi4-cross-build, tag: wpe-linux-rpi4-64bits-mesa-release-perf-build, platform: wpe-rpi4-64bits-mesa}
+      - {name: wpe-linux-bot-42, template: rpi4-cross-build, tag: wpe-linux-rpi4-64bits-mesa-release-v254-perf-build, platform: wpe-rpi4-64bits-mesa-v254}
+      - {name: wpe-linux-bot-19, template: rpi4, tag: wpe-linux-rpi4-64bits-mesa-release-v252-perf-tests, platform: wpe-rpi4-64bits-mesa-v252}
+      - {name: wpe-linux-bot-20, template: rpi4, tag: wpe-linux-rpi4-64bits-mesa-release-v254-perf-tests, platform: wpe-rpi4-64bits-mesa-v254}
+      - {template: rpi4, prefix: wpe-linux-bot-, first: 21, count: 14, tag: wpe-linux-rpi4-64bits-mesa-release-perf-tests, platform: wpe-rpi4-64bits-mesa}
     each(w):
       $if: "'template' in w"
       then:

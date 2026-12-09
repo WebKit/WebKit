@@ -55,8 +55,8 @@ STEP_NAME_LENGTH_LIMIT = 50
 # Build requests default to priority 0, and a builder starts its highest priority request first.
 FAST_SKIP_SCHEDULER_PRIORITY = 1
 
-# Where a worker runs, if it is managed: on EC2, or in Air-Cloud.
-WORKER_FLEETS = ('aws', 'air-cloud')
+# Where a worker runs, if it is managed: on EC2, in Air-Cloud, or in Igalia's Kubernetes cluster at Hetzner.
+WORKER_FLEETS = ('aws', 'air-cloud', 'hetzner')
 
 
 def render_config(template=None, output=None):

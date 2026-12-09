@@ -10190,7 +10190,7 @@ Testing completed, Exit status: 3
         self.setProperty('configuration', 'debug')
         self.setProperty('buildername', 'API-Tests-GTK-EWS')
         self.setProperty('buildnumber', '13529')
-        self.setProperty('workername', 'igalia4-gtk-wk2-ews')
+        self.setProperty('workername', 'igalia-ews161')
 
         self.expectRemoteCommands(
             ExpectShell(workdir='wkdir',
@@ -10232,7 +10232,7 @@ Ran 1296 tests of 1298 with 1293 successful
         self.setProperty('configuration', 'debug')
         self.setProperty('buildername', 'API-Tests-WPE-EWS')
         self.setProperty('buildnumber', '11529')
-        self.setProperty('workername', 'igalia14-wpe-ews')
+        self.setProperty('workername', 'igalia-ews241')
 
         self.expectRemoteCommands(
             ExpectShell(workdir='wkdir',
@@ -10274,7 +10274,7 @@ Ran 1296 tests of 1298 with 1293 successful
         self.setProperty('configuration', 'release')
         self.setProperty('buildername', 'API-Tests-GTK-EWS')
         self.setProperty('buildnumber', '164882')
-        self.setProperty('workername', 'igalia14-gtk-wk2-ews')
+        self.setProperty('workername', 'igalia-ews162')
         self.setProperty('api_first_run_failures', ['TestWebsiteData:/webkit/WebKitWebsiteData/compression-dictionary', 'TestWTF.WTF_DateMath.calculateLocalTimeOffset'])
         self.setProperty('api_second_run_failures', ['TestWebsiteData:/webkit/WebKitWebsiteData/compression-dictionary', 'TestWebsiteData:/webkit/WebKitWebsiteData/sizes'])
 

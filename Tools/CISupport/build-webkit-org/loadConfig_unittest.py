@@ -137,10 +137,10 @@ class TestcheckValidWorker(unittest.TestCase):
         for fleet in ['AWS', 'aircloud', '']:
             with self.assertRaises(Exception) as context:
                 loadConfig.checkValidWorker({'name': 'bot10000', 'platform': 'mac-tahoe', 'os': 'macOS Tahoe 26.5-25F71', 'fleet': fleet})
-            self.assertEqual(context.exception.args, (f'Worker bot10000 has fleet "{fleet}", which must be one of aws, air-cloud.',))
+            self.assertEqual(context.exception.args, (f'Worker bot10000 has fleet "{fleet}", which must be one of aws, air-cloud, hetzner.',))
 
     def test_valid_worker_with_machine_and_fleet(self):
-        for fleet in ['aws', 'air-cloud']:
+        for fleet in ['aws', 'air-cloud', 'hetzner']:
             loadConfig.checkValidWorker({'name': 'bot10000', 'platform': 'mac-tahoe', 'os': 'macOS Tahoe 26.5-25F71', 'device': 'Mac16,11', 'xcode': 'Xcode 26.5-17F42', 'fleet': fleet})
 
 

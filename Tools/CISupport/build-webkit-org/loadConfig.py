@@ -47,8 +47,8 @@ webkitglib_v254_filter = ChangeFilter(branch=["webkitglib/2.54"])
 BUILDER_NAME_LENGTH_LIMIT = 70
 STEP_NAME_LENGTH_LIMIT = 50
 
-# Where a worker runs, if it is managed: on EC2, or in Air-Cloud.
-WORKER_FLEETS = ('aws', 'air-cloud')
+# Where a worker runs, if it is managed: on EC2, in Air-Cloud, or in Igalia's Kubernetes cluster at Hetzner.
+WORKER_FLEETS = ('aws', 'air-cloud', 'hetzner')
 
 
 def pickLatestBuild(builder, requests):
