@@ -264,12 +264,9 @@ bool RenderSVGResourceClipper::hitTestClipContent(const FloatRect& objectBoundin
         return false;
     auto point = inverseContentTransform->mapPoint(nodeAtPoint);
 
-    // Iterate children directly and call nodeAtPoint() on each, rather than using
-    // layer()->hitTest(). The layer hit test infrastructure does not work for children
-    // inside <clipPath> because they are inside a RenderSVGHiddenContainer, where
-    // fragment collection and ancestor offset computation produce incorrect results.
-    // For transformed children (with or without layers), inverse-map the point through
-    // the child's SVG transform before testing.
+    // Layer hit testing would never reach children without a layer: it tests them through
+    // RenderSVGHiddenContainer::nodeAtPoint(), which returns false. Test each child directly,
+    // in the user space of the child.
     constexpr OptionSet<HitTestRequest::Type> hitType { HitTestRequest::Type::SVGClipContent, HitTestRequest::Type::DisallowUserAgentShadowContent };
     for (CheckedPtr child = lastChild(); child; child = child->previousSibling()) {
         CheckedPtr svgChild = dynamicDowncast<RenderSVGModelObject>(*child);
@@ -278,8 +275,7 @@ bool RenderSVGResourceClipper::hitTestClipContent(const FloatRect& objectBoundin
 
         auto testPoint = point;
         if (svgChild->isTransformed()) {
-            auto childTransform = svgChild->nominalTransform();
-            auto inverseTransform = childTransform.inverse();
+            auto inverseTransform = svgChild->computeUserSpaceTransform().inverse();
             if (!inverseTransform)
                 continue;
             testPoint = inverseTransform->mapPoint(point);

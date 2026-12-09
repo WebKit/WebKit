@@ -1,0 +1,14 @@
+
+PASS origin: point inside the rotated clip hits the clipped element
+PASS origin: point outside the rotated clip does not hit the clipped element
+PASS fillbox: point inside the rotated clip hits the clipped element
+PASS fillbox: point outside the rotated clip does not hit the clipped element
+PASS origin-multi: point inside the rotated clip hits the clipped element
+PASS origin-multi: point outside the rotated clip does not hit the clipped element
+PASS fillbox-multi: point inside the rotated clip hits the clipped element
+PASS fillbox-multi: point outside the rotated clip does not hit the clipped element
+PASS attribute: point inside the rotated clip hits the clipped element
+PASS attribute: point outside the rotated clip does not hit the clipped element
+PASS attribute-multi: point inside the rotated clip hits the clipped element
+PASS attribute-multi: point outside the rotated clip does not hit the clipped element
+
