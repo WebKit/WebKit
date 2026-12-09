@@ -1411,6 +1411,8 @@ nothing to commit, working tree clean
         return mocks.ProcessCompletion(returncode=0)
 
     def show_ref_verify(self, ref):
+        if ref.startswith('refs/remotes/'):
+            return mocks.ProcessCompletion(returncode=0 if ref[len('refs/remotes/'):] in self.remotes else 1)
         branch = ref.replace('refs/heads/', '')
         if branch in self.commits:
             return mocks.ProcessCompletion(returncode=0)

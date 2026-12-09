@@ -71,6 +71,21 @@ class TestBranch(testing.PathTestCase):
         self.assertEqual(captured.root.log.getvalue(), "Creating the local development branch 'eng/1234'...\n")
         self.assertEqual(captured.stdout.getvalue(), "Created the local development branch 'eng/1234'\n")
 
+    def test_records_target_branch(self):
+        with OutputCapture(), mocks.local.Git(self.path) as repo, mocks.local.Svn(), patch('webkitbugspy.Tracker._trackers', []), MockTime:
+            repo.head = repo.commits['branch-a'][-1]
+            self.assertEqual(0, program.main(args=('branch', '-i', '1234'), path=self.path))
+            self.assertEqual(local.Git(self.path).config().get('branch.eng/1234.into'), 'branch-a')
+
+            self.assertEqual(0, program.main(args=('branch', '-i', '5678'), path=self.path))
+            self.assertEqual(local.Git(self.path).config().get('branch.eng/5678.into'), 'branch-a')
+
+    def test_does_not_record_default_branch(self):
+        with OutputCapture(), mocks.local.Git(self.path) as repo, mocks.local.Svn(), patch('webkitbugspy.Tracker._trackers', []), MockTime:
+            repo.edit_config('branch.eng/1234.into', 'branch-a')
+            self.assertEqual(0, program.main(args=('branch', '-i', '1234'), path=self.path))
+            self.assertIsNone(local.Git(self.path).config().get('branch.eng/1234.into'))
+
     def test_prompt_git(self):
         with MockTerminal.input('eng/example'), OutputCapture(level=logging.INFO) as captured, mocks.local.Git(self.path), \
             mocks.local.Svn(), MockTime, patch('webkitbugspy.Tracker._trackers', []):

@@ -120,6 +120,11 @@ class PullRequest(Command):
             help='Make a pull request against a specific remote',
         )
         parser.add_argument(
+            '--into', dest='into', type=str, default=None,
+            help='Make a pull request against a specific branch, such as a feature branch. '
+                 'Defaults to the branch the current branch was created from, and is remembered for later updates',
+        )
+        parser.add_argument(
             '--checks', '--no-checks',
             dest='checks', default=None,
             help='Explicitly enable or disable automatic pre-flight checks',
@@ -262,6 +267,55 @@ class PullRequest(Command):
         return True
 
     @classmethod
+    def merge_base_hash(cls, repository, ref_a, ref_b):
+        result = run(
+            [repository.executable(), 'merge-base', ref_a, ref_b],
+            cwd=repository.root_path, capture_output=True, encoding='utf-8',
+        )
+        return None if result.returncode else result.stdout.strip()
+
+    @classmethod
+    def is_ancestor(cls, repository, ancestor, descendant):
+        return not run(
+            [repository.executable(), 'merge-base', '--is-ancestor', ancestor, descendant],
+            cwd=repository.root_path, capture_output=True,
+        ).returncode
+
+    @classmethod
+    def remotes_for_target(cls, repository, args, into):
+        remotes = [args.remote] if args.remote else repository.source_remotes()
+        if args.redact:
+            remotes = [remote for remote in remotes if remote != repository.source_remotes()[0]]
+        return Branch.remotes_with_branch(repository, into, remotes=remotes)
+
+    @classmethod
+    def branch_point_for_target(cls, repository, args, into, remotes):
+        source_remote = None
+        target_base = None
+        for remote in remotes:
+            base = cls.merge_base_hash(repository, 'HEAD', f'remotes/{remote}/{into}')
+            if base and (not target_base or (base != target_base and cls.is_ancestor(repository, target_base, base))):
+                source_remote, target_base = remote, base
+        if not source_remote:
+            sys.stderr.write(f"Failed to find intersection with '{into}'\n")
+            return None
+        if source_remote != repository.default_remote:
+            args.remote = source_remote
+
+        default_base = cls.merge_base_hash(repository, 'HEAD', f'remotes/{source_remote}/{repository.default_branch}')
+        if not default_base:
+            sys.stderr.write(f"Failed to find intersection with '{repository.default_branch}'\n")
+            return None
+        if target_base != default_base and cls.is_ancestor(repository, target_base, default_base):
+            sys.stderr.write(f"'{repository.branch}' is based on a newer '{repository.default_branch}' than '{into}', rebase it onto '{into}' first\n")
+            return None
+
+        branch_point = repository.commit(hash=target_base, include_log=False, include_identifier=False)
+        # A commit on both branches resolves to the default branch
+        branch_point.branch = into
+        return branch_point
+
+    @classmethod
     def pull_request_branch_point(cls, repository, args, name_prefix=None, **kwargs):
         if args.redact and len(repository.source_remotes()) <= 1:
             sys.stderr.write('No secure remotes found in the current checkout\n')
@@ -271,12 +325,34 @@ class PullRequest(Command):
             sys.stderr.write("'--remote={}' is incompatible with '--redacted'\n".format(args.remote))
             return None
 
-        branch_point = repository.branch_point()
-        if not branch_point:
-            sys.stderr.write('Failed to determine where pull-request diverged from production branch\n')
+        requested_into = getattr(args, 'into', None)
+        into = requested_into or Branch.target_branch_for(repository, repository.branch)
+        if into and repository.dev_branches.match(into):
+            sys.stderr.write(f"'{into}' is a development branch, cannot make a pull request into it\n")
             return None
+        remotes = cls.remotes_for_target(repository, args, into) if into else []
+        dropped_target = False
+        if into and not remotes:
+            if requested_into:
+                where = f"'{args.remote}'" if args.remote else 'any secure remote' if args.redact else 'any source remote'
+                sys.stderr.write(f"'{into}' does not exist on {where}\n")
+                return None
+            sys.stderr.write(f"'{repository.branch}' targeted '{into}', which no longer exists on any source remote\n")
+            into = None
+            dropped_target = True
+        args._into = None if not into or into in repository.DEFAULT_BRANCHES or into == repository.default_branch else into
+
+        if into:
+            branch_point = cls.branch_point_for_target(repository, args, into, remotes)
+            if not branch_point:
+                return None
+        else:
+            branch_point = repository.branch_point()
+            if not branch_point:
+                sys.stderr.write('Failed to determine where pull-request diverged from production branch\n')
+                return None
         source_remote = args.remote
-        if not source_remote:
+        if not source_remote and not into:
             bp_remotes = set(repository.branches_for(hash=branch_point.hash, remote=None).keys())
             if len(bp_remotes) == 1:
                 # If there is only one remote, that means the branch point doesn't exist on any remote
@@ -374,6 +450,9 @@ class PullRequest(Command):
         ], cwd=repository.root_path).returncode:
             sys.stderr.write("Failed to match '{}' to it's remote '{}'\n".format(branch_point.branch, source_remote))
             return None
+
+        if into or dropped_target:
+            Branch.record_target_branch(repository, repository.branch, args._into)
         return branch_point
 
     @classmethod
@@ -531,7 +610,9 @@ class PullRequest(Command):
                 sys.stderr.write("Failed to rebase '{}' on '{},' please resolve conflicts\n".format(repository.branch, branch_point.branch))
                 return 1
             log.info("Rebased '{}' on '{}!'".format(repository.branch, branch_point.branch))
-            branch_point = repository.commit(branch='{}/{}'.format(source_remote, branch_point.branch))
+            target = branch_point.branch
+            branch_point = repository.commit(branch=f'{source_remote}/{target}')
+            branch_point.branch = target
 
         if args.checks is None:
             args.checks = repository.config().get('webkitscmpy.auto-check', 'false') == 'true'
