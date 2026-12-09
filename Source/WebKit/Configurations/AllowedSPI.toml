@@ -969,3 +969,16 @@ selectors = [
     { name = "setCapabilityDisclosureEnabled:", class = "PKPaymentReferenceSession" },
 ]
 requires = ["ENABLE_APPLE_PAY_REFERENCE_SESSION", "HAVE_PASSKIT_PAYMENT_REFERENCE_SESSION"]
+
+# Used to attribute the network process's traffic to the host app for
+# NetworkExtension content filter providers. There is no public API for browser
+# engines to integrate with these providers yet.
+[[temporary-usage]]
+request = "rdar://194634878"
+cleanup = "rdar://194634695"
+classes = [
+    "NEFilterSource",
+]
+selectors = [
+    { name = "setDelegation:", class = "?" },
+]

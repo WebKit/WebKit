@@ -152,7 +152,6 @@ classes = [
     "CALayerHost",
     "LSAppLink",
     "LSBundleProxy",
-    "NEFilterSource",
     "UITextEffectsWindow",
     "_LSOpenConfiguration",
     ]
@@ -389,7 +388,6 @@ selectors = [
     { name = "setCurrentAttributionStringWithFormat:auditToken:", class = "?" },
     { name = "setCurrentAttributionWebsiteString:auditToken:", class = "?" },
     { name = "setDelay:", class = "?" },
-    { name = "setDelegation:", class = "?" },
     { name = "setDidDismissHandler:", class = "?" },
     { name = "setDiscoveryMode:", class = "?" },
     { name = "setFirstRect:", class = "?" },

@@ -770,3 +770,24 @@ selectors = [
     { name = "widthForLayer:edge:", class = "?" },
 ]
 requires-sdk = ["iOS < 27.0"]
+
+# Used to integrate with NetworkExtension content filter providers that filter
+# browser traffic (e.g. enterprise web content filters). There is no public API
+# for browser engines to report their loads to these providers yet.
+[[temporary-usage]]
+request = "rdar://194634878"
+cleanup = "rdar://194634695"
+classes = [
+    "NEFilterSource",
+]
+selectors = [
+    { name = "filterRequired", class = "?" },
+    { name = "finishedLoadingWithDecisionHandler:", class = "?" },
+    { name = "initWithDecisionQueue:", class = "?" },
+    { name = "receivedData:decisionHandler:", class = "?" },
+    { name = "receivedResponse:decisionHandler:", class = "?" },
+    { name = "remediateWithDecisionHandler:", class = "?" },
+    { name = "setSourceAppIdentifier:", class = "?" },
+    { name = "setSourceAppPid:", class = "?" },
+    { name = "willSendRequest:decisionHandler:", class = "?" },
+]
