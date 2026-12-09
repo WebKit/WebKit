@@ -366,6 +366,34 @@ static bool hasAutomaticSizeInGridArea(const PlacedGridItem& gridItem, LogicalBo
     return axisSizes.preferredSize.isAuto() && !hasDefiniteStretchedSize();
 }
 
+// https://drafts.csswg.org/css-sizing-4/#aspect-ratio-automatic
+// "When a box has a preferred aspect ratio, its automatic sizes are calculated the same as for a replaced element with a
+// natural aspect ratio and no natural size in that axis, see e.g. CSS2 § 10 and CSS Flexible Box Model Level 1 § 9.2."
+static LogicalBoxAxis ratioDeterminingAxis(const PlacedGridItem& gridItem, const GridAreaSize& gridAreaSize)
+{
+    // When both axes are automatic, the inline size is resolved first and the block size is transferred from it.
+    return hasAutomaticSizeInGridArea(gridItem, LogicalBoxAxis::Block, gridAreaSize) ? LogicalBoxAxis::Inline : LogicalBoxAxis::Block;
+}
+
+// https://drafts.csswg.org/css-sizing-4/#aspect-ratio-automatic
+// "The axis in which the preferred size calculation depends on this aspect ratio is called the ratio-dependent axis,
+// and the resulting size is definite if its input sizes are also definite."
+static bool isRatioDependentAxis(const PlacedGridItem& gridItem, LogicalBoxAxis axis, const GridAreaSize& gridAreaSize)
+{
+    if (!preferredAspectRatio(gridItem.layoutBox()))
+        return false;
+
+    // "A preferred aspect ratio only ever has an effect if at least one of the box’s sizes is automatic."
+    auto hasAutomaticSize = [&] {
+        return hasAutomaticSizeInGridArea(gridItem, LogicalBoxAxis::Inline, gridAreaSize) || hasAutomaticSizeInGridArea(gridItem, LogicalBoxAxis::Block, gridAreaSize);
+    };
+    if (!hasAutomaticSize())
+        return false;
+
+    // "The opposite axis (on which the ratio-dependent axis size depends) is the ratio-determining axis."
+    return ratioDeterminingAxis(gridItem, gridAreaSize) != axis;
+}
+
 bool inlineContributionMayDependOnBlockAxisAvailableSpace(const ElementBox& gridItem, WritingMode containerWritingMode)
 {
     CheckedRef itemStyle = gridItem.style();
@@ -804,22 +832,32 @@ static bool usesContentBasedMinimumSize(const PlacedGridItem& gridItem, LogicalB
     return true;
 }
 
-// https://drafts.csswg.org/css-grid-1/#min-size-auto
-// "Otherwise, the automatic minimum size is zero, as usual."
-static BorderBoxSize automaticMinimumInlineSizeFromAspectRatio(const PlacedGridItem& gridItem, LayoutUnit borderAndPadding)
+// https://drafts.csswg.org/css-sizing-4/#aspect-ratio-minimum
+// "In order to avoid unintentional overflow, the automatic minimum size in the ratio-dependent axis of a box with a
+// preferred aspect ratio that is neither a replaced element, nor a scroll container in that axis, is its min-content size
+// capped by its maximum size."
+static bool usesAutomaticMinimumSizeFromAspectRatio(const PlacedGridItem& gridItem, LogicalBoxAxis axis, const GridAreaSize& gridAreaSize)
 {
-    // FIXME: Use the min-content size, capped by the maximum size, in the ratio-dependent axis of a grid item with a preferred aspect ratio
-    // that is neither a replaced element, nor a scroll container in that axis.
-    return borderBoxSizeForSpecifiedSize(gridItem.boxSizing(), 0_lu, borderAndPadding);
+    auto isScrollContainerInAxis = [&] {
+        return axis == LogicalBoxAxis::Inline ? hasScrollableInlineComputedOverflowValue(gridItem) : hasScrollableBlockComputedOverflowValue(gridItem);
+    };
+    return isRatioDependentAxis(gridItem, axis, gridAreaSize) && !gridItem.isReplacedElement() && !isScrollContainerInAxis();
 }
 
-// https://drafts.csswg.org/css-grid-1/#min-size-auto
-// "Otherwise, the automatic minimum size is zero, as usual."
-static BorderBoxSize automaticMinimumBlockSizeFromAspectRatio(const PlacedGridItem& gridItem, LayoutUnit borderAndPadding)
+// https://drafts.csswg.org/css-sizing-4/#aspect-ratio-minimum
+// "is its min-content size capped by its maximum size."
+static BorderBoxSize automaticMinimumInlineSizeFromAspectRatio(const PlacedGridItem& gridItem, LayoutUnit borderAndPadding, const GridAreaSize& gridAreaSize, const IntegrationUtils& integrationUtils)
 {
-    // FIXME: Use the min-content size, capped by the maximum size, in the ratio-dependent axis of a grid item with a preferred aspect ratio
-    // that is neither a replaced element, nor a scroll container in that axis.
-    return borderBoxSizeForSpecifiedSize(gridItem.boxSizing(), 0_lu, borderAndPadding);
+    ASSERT(usesAutomaticMinimumSizeFromAspectRatio(gridItem, LogicalBoxAxis::Inline, gridAreaSize));
+    return std::min(minContentSize(gridItem, LogicalBoxAxis::Inline, gridAreaSize.inlineSize, integrationUtils), maximumSize(gridItem, LogicalBoxAxis::Inline, borderAndPadding));
+}
+
+// https://drafts.csswg.org/css-sizing-4/#aspect-ratio-minimum
+// "is its min-content size capped by its maximum size."
+static BorderBoxSize automaticMinimumBlockSizeFromAspectRatio(const PlacedGridItem& gridItem, LayoutUnit borderAndPadding, const GridAreaSize& gridAreaSize, const IntegrationUtils& integrationUtils)
+{
+    ASSERT(usesAutomaticMinimumSizeFromAspectRatio(gridItem, LogicalBoxAxis::Block, gridAreaSize));
+    return std::min(minContentSize(gridItem, LogicalBoxAxis::Block, gridAreaSize.inlineSize, integrationUtils), maximumSize(gridItem, LogicalBoxAxis::Block, borderAndPadding));
 }
 
 // https://drafts.csswg.org/css-grid-1/#min-size-auto
@@ -830,9 +868,14 @@ BorderBoxSize automaticMinimumInlineSize(const PlacedGridItem& gridItem, LayoutU
     auto& inlineAxisSizes = gridItem.inlineAxisSizes();
     ASSERT(inlineAxisSizes.minimumSize.isAuto());
 
-    // Otherwise, the automatic minimum size is zero, as usual.
-    if (!usesContentBasedMinimumSize(gridItem, LogicalBoxAxis::Inline, trackSizingFunctions))
-        return automaticMinimumInlineSizeFromAspectRatio(gridItem, borderAndPadding);
+    if (!usesContentBasedMinimumSize(gridItem, LogicalBoxAxis::Inline, trackSizingFunctions)) {
+        auto gridAreaSize = GridAreaSize { gridAreaInlineSize, gridAreaBlockSize };
+        if (usesAutomaticMinimumSizeFromAspectRatio(gridItem, LogicalBoxAxis::Inline, gridAreaSize))
+            return automaticMinimumInlineSizeFromAspectRatio(gridItem, borderAndPadding, gridAreaSize, integrationUtils);
+
+        // Otherwise, the automatic minimum size is zero, as usual.
+        return borderBoxSizeForSpecifiedSize(gridItem.boxSizing(), 0_lu, borderAndPadding);
+    }
 
     // However, if in a given dimension the grid item spans only grid tracks that have a fixed max
     // track sizing function, then its specified size suggestion and content size suggestion in that
@@ -881,9 +924,14 @@ BorderBoxSize automaticMinimumBlockSize(const PlacedGridItem& gridItem, LayoutUn
     auto& blockAxisSizes = gridItem.blockAxisSizes();
     ASSERT(blockAxisSizes.minimumSize.isAuto());
 
-    // Otherwise, the automatic minimum size is zero, as usual.
-    if (!usesContentBasedMinimumSize(gridItem, LogicalBoxAxis::Block, trackSizingFunctions))
-        return automaticMinimumBlockSizeFromAspectRatio(gridItem, borderAndPadding);
+    if (!usesContentBasedMinimumSize(gridItem, LogicalBoxAxis::Block, trackSizingFunctions)) {
+        auto gridAreaSize = GridAreaSize { gridAreaInlineSize, gridAreaBlockSize };
+        if (usesAutomaticMinimumSizeFromAspectRatio(gridItem, LogicalBoxAxis::Block, gridAreaSize))
+            return automaticMinimumBlockSizeFromAspectRatio(gridItem, borderAndPadding, gridAreaSize, formattingContext.integrationUtils());
+
+        // Otherwise, the automatic minimum size is zero, as usual.
+        return borderBoxSizeForSpecifiedSize(gridItem.boxSizing(), 0_lu, borderAndPadding);
+    }
 
     // However, if in a given dimension the grid item spans only grid tracks that have a fixed max
     // track sizing function, then its specified size suggestion and content size suggestion in that
@@ -1165,15 +1213,6 @@ static LayoutUnit inlineMaximumSizeForAspectRatio(const PlacedGridItem& gridItem
     if (!needsTransferredInlineMaximumSize(gridItem))
         return inlineMaximum;
     return std::min(inlineMaximum, transferredInlineMaximumSize(gridItem, aspectRatio, blockMaximum, inlineBorderAndPadding, blockBorderAndPadding));
-}
-
-// https://drafts.csswg.org/css-sizing-4/#aspect-ratio-automatic
-// "When a box has a preferred aspect ratio, its automatic sizes are calculated the same as for a replaced element with a
-// natural aspect ratio and no natural size in that axis, see e.g. CSS2 § 10 and CSS Flexible Box Model Level 1 § 9.2."
-static LogicalBoxAxis ratioDeterminingAxis(const PlacedGridItem& gridItem, const GridAreaSize& gridAreaSize)
-{
-    // When both axes are automatic, the inline size is resolved first and the block size is transferred from it.
-    return hasAutomaticSizeInGridArea(gridItem, LogicalBoxAxis::Block, gridAreaSize) ? LogicalBoxAxis::Inline : LogicalBoxAxis::Block;
 }
 
 // The preferred inline and block sizes, before applying min/max. The resolved preferred size in the
