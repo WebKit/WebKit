@@ -3911,6 +3911,9 @@ private:
 #endif
 
     void clearStateForTerminatedProcess(WebProcessProxy&);
+#if ENABLE(WRITING_TOOLS)
+    void removeTextAnimationsForProcess(const WebProcessProxy&);
+#endif
     void coalesceSubframeProcessTerminationEvent(ProcessTerminationReason);
     void notifyClientOfCoalescedSubframeTerminationEvent(unsigned terminationEventIdentifier);
     void notifyClientOfMainFrameProcessTerminationEvent(ProcessTerminationReason);
