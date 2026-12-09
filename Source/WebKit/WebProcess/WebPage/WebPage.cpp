@@ -3056,13 +3056,9 @@ void WebPage::stopLoadingInRootFrames(AbortOngoingNavigation abortOngoingNavigat
 
 void WebPage::stopLoadingDueToProcessSwap(WebCore::NavigationIdentifier navigationID)
 {
-    RefPtr localMainFrame = m_page->localMainFrame();
-    RefPtr documentLoader = localMainFrame ? localMainFrame->loader().provisionalDocumentLoader() : nullptr;
-    if (!documentLoader || documentLoader->navigationID() != navigationID)
-        return;
-
     SetForScope isStoppingLoadingDueToProcessSwap(m_isStoppingLoadingDueToProcessSwap, true);
-    stopLoadingInRootFrames(AbortOngoingNavigation::No);
+    if (m_mainFrame->cancelProvisionalLoadDueToProcessSwap(navigationID))
+        stopLoadingInRootFrames(AbortOngoingNavigation::No);
 }
 
 void WebPage::keepBlobURLAliveForNewWindowNavigation(URL&& blobURL, std::optional<SecurityOriginData>&& topOrigin)

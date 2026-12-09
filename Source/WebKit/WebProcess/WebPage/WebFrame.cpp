@@ -577,10 +577,17 @@ void WebFrame::destroyProvisionalFrame()
 // there, so the frame keeps its document and only drops the provisional load, without reporting it as failed.
 void WebFrame::stopLoadingDueToProcessSwap(WebCore::NavigationIdentifier navigationID)
 {
+    cancelProvisionalLoadDueToProcessSwap(navigationID);
+}
+
+bool WebFrame::cancelProvisionalLoadDueToProcessSwap(WebCore::NavigationIdentifier navigationID)
+{
     RefPtr localFrame = coreLocalFrame() ? coreLocalFrame() : m_provisionalFrame.get();
     RefPtr documentLoader = localFrame ? localFrame->loader().provisionalDocumentLoader() : nullptr;
-    if (documentLoader && documentLoader->navigationID() == navigationID)
-        documentLoader->cancelMainResourceLoad({ }, LoadWillContinueInAnotherProcess::Yes);
+    if (!documentLoader || documentLoader->navigationID() != navigationID)
+        return false;
+    documentLoader->cancelMainResourceLoad({ }, LoadWillContinueInAnotherProcess::Yes);
+    return true;
 }
 
 void WebFrame::updateSandboxFlags(SandboxFlags sandboxFlags)

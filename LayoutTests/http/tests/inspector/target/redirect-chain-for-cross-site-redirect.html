@@ -75,7 +75,7 @@ function test()
 
             InspectorTest.expectEqual(provisionalTargetCount, 1, "Should continue the navigation in one provisional target.");
             InspectorTest.expectEqual(initialRequestURL, isolatedURL, "Should send the initial request from the page target.");
-            InspectorTest.expectThat(initialResource.failed, "Should report that the request in the first process failed.");
+            InspectorTest.expectFalse(initialResource.failed, "Should not report that the request failed when it continues in another process.");
             InspectorTest.expectThat(mainResource.requestIdentifier, "Should have a request identifier in the main resource.");
             InspectorTest.expectNotEqual(mainResource.requestIdentifier, initialResource.requestIdentifier, "Should not keep the request identifier in the other process.");
             InspectorTest.expectEqual(mainResource.redirects.length, 0, "Should not have a redirect in the main resource.");

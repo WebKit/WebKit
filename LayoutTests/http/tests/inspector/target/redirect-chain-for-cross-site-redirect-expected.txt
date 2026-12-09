@@ -24,7 +24,7 @@ PASS: Should have the content of the main resource.
 -- Running test case: ProcessSwapAfterResponse
 PASS: Should continue the navigation in one provisional target.
 PASS: Should send the initial request from the page target.
-PASS: Should report that the request in the first process failed.
+PASS: Should not report that the request failed when it continues in another process.
 PASS: Should have a request identifier in the main resource.
 PASS: Should not keep the request identifier in the other process.
 PASS: Should not have a redirect in the main resource.
