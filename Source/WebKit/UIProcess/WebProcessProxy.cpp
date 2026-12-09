@@ -3239,7 +3239,8 @@ void WebProcessProxy::sharedPreferencesDidChange()
                 if (RefPtr process = weakThis.get())
                     process->didSyncSharedPreferencesForWebProcessWithNetworkProcess(syncedVersion);
             });
-        }
+        } else
+            m_sharedPreferencesVersionInNetworkProcess = currentVersion;
     }
 
 #if ENABLE(GPU_PROCESS)
@@ -3250,7 +3251,8 @@ void WebProcessProxy::sharedPreferencesDidChange()
                 if (RefPtr process = weakThis.get())
                     process->didSyncSharedPreferencesForWebProcessWithGPUProcess(syncedVersion);
             });
-        }
+        } else
+            m_sharedPreferencesVersionInGPUProcess = currentVersion;
     }
 #endif
 
@@ -3262,9 +3264,12 @@ void WebProcessProxy::sharedPreferencesDidChange()
                 if (RefPtr process = weakThis.get())
                     process->didSyncSharedPreferencesForWebProcessWithModelProcess(syncedVersion);
             });
-        }
+        } else
+            m_sharedPreferencesVersionInModelProcess = currentVersion;
     }
 #endif
+
+    completeSharedPreferencesSyncIfPossible();
 }
 
 std::optional<SharedPreferencesForWebProcess> WebProcessProxy::updateSharedPreferences(const WebPreferencesStore& preferencesStore)
@@ -3278,59 +3283,48 @@ std::optional<SharedPreferencesForWebProcess> WebProcessProxy::updateSharedPrefe
     return std::nullopt;
 }
 
-void WebProcessProxy::didSyncSharedPreferencesForWebProcessWithNetworkProcess(uint64_t syncedSharedPreferencesVersion)
+bool WebProcessProxy::hasSyncedSharedPreferences(uint64_t sharedPreferencesVersion) const
 {
-    m_sharedPreferencesVersionInNetworkProcess = syncedSharedPreferencesVersion;
-    if (m_sharedPreferencesVersionInNetworkProcess < m_awaitedSharedPreferencesVersion
+    if (m_sharedPreferencesVersionInNetworkProcess < sharedPreferencesVersion)
+        return false;
 #if ENABLE(GPU_PROCESS)
-        || m_sharedPreferencesVersionInGPUProcess < m_awaitedSharedPreferencesVersion
+    if (m_sharedPreferencesVersionInGPUProcess < sharedPreferencesVersion)
+        return false;
 #endif
 #if ENABLE(MODEL_PROCESS)
-        || m_sharedPreferencesVersionInModelProcess < m_awaitedSharedPreferencesVersion
+    if (m_sharedPreferencesVersionInModelProcess < sharedPreferencesVersion)
+        return false;
 #endif
-        )
+    return true;
+}
+
+void WebProcessProxy::completeSharedPreferencesSyncIfPossible()
+{
+    if (!m_sharedPreferencesForWebProcessCompletionHandler || !hasSyncedSharedPreferences(m_awaitedSharedPreferencesVersion))
         return;
-    auto completionHandler = std::exchange(m_sharedPreferencesForWebProcessCompletionHandler, { });
-    if (!completionHandler)
-        return;
-    completionHandler(true);
     m_awaitedSharedPreferencesVersion = 0;
+    std::exchange(m_sharedPreferencesForWebProcessCompletionHandler, { })(true);
+}
+
+void WebProcessProxy::didSyncSharedPreferencesForWebProcessWithNetworkProcess(uint64_t syncedSharedPreferencesVersion)
+{
+    m_sharedPreferencesVersionInNetworkProcess = std::max(m_sharedPreferencesVersionInNetworkProcess, syncedSharedPreferencesVersion);
+    completeSharedPreferencesSyncIfPossible();
 }
 
 #if ENABLE(GPU_PROCESS)
 void WebProcessProxy::didSyncSharedPreferencesForWebProcessWithGPUProcess(uint64_t syncedSharedPreferencesVersion)
 {
-    m_sharedPreferencesVersionInGPUProcess = syncedSharedPreferencesVersion;
-    if (m_sharedPreferencesVersionInNetworkProcess < m_awaitedSharedPreferencesVersion
-        || m_sharedPreferencesVersionInGPUProcess < m_awaitedSharedPreferencesVersion
-#if ENABLE(MODEL_PROCESS)
-        || m_sharedPreferencesVersionInModelProcess < m_awaitedSharedPreferencesVersion
-#endif
-        )
-        return;
-    auto completionHandler = std::exchange(m_sharedPreferencesForWebProcessCompletionHandler, { });
-    if (!completionHandler)
-        return;
-    completionHandler(true);
-    m_awaitedSharedPreferencesVersion = 0;
+    m_sharedPreferencesVersionInGPUProcess = std::max(m_sharedPreferencesVersionInGPUProcess, syncedSharedPreferencesVersion);
+    completeSharedPreferencesSyncIfPossible();
 }
 #endif
 
 #if ENABLE(MODEL_PROCESS)
 void WebProcessProxy::didSyncSharedPreferencesForWebProcessWithModelProcess(uint64_t syncedSharedPreferencesVersion)
 {
-    m_sharedPreferencesVersionInModelProcess = syncedSharedPreferencesVersion;
-    if (m_sharedPreferencesVersionInNetworkProcess < m_awaitedSharedPreferencesVersion
-#if ENABLE(GPU_PROCESS)
-        || m_sharedPreferencesVersionInGPUProcess < m_awaitedSharedPreferencesVersion
-#endif
-        || m_sharedPreferencesVersionInModelProcess < m_awaitedSharedPreferencesVersion)
-        return;
-    auto completionHandler = std::exchange(m_sharedPreferencesForWebProcessCompletionHandler, { });
-    if (!completionHandler)
-        return;
-    completionHandler(true);
-    m_awaitedSharedPreferencesVersion = 0;
+    m_sharedPreferencesVersionInModelProcess = std::max(m_sharedPreferencesVersionInModelProcess, syncedSharedPreferencesVersion);
+    completeSharedPreferencesSyncIfPossible();
 }
 #endif
 
@@ -3338,11 +3332,7 @@ void WebProcessProxy::waitForSharedPreferencesForWebProcessToSync(uint64_t share
 {
     ASSERT(!m_sharedPreferencesForWebProcessCompletionHandler);
     ASSERT(!m_awaitedSharedPreferencesVersion);
-    if (m_sharedPreferencesVersionInNetworkProcess >= sharedPreferencesVersion
-#if ENABLE(GPU_PROCESS)
-        || m_sharedPreferencesVersionInGPUProcess >= m_awaitedSharedPreferencesVersion
-#endif
-        )
+    if (hasSyncedSharedPreferences(sharedPreferencesVersion))
         return completionHandler(true);
     m_awaitedSharedPreferencesVersion = sharedPreferencesVersion;
     m_sharedPreferencesForWebProcessCompletionHandler = WTF::move(completionHandler);

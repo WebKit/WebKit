@@ -31,6 +31,7 @@
 #import "Helpers/cocoa/TestNavigationDelegate.h"
 #import "Helpers/cocoa/TestUIDelegate.h"
 #import "Helpers/cocoa/TestWKWebView.h"
+#import <WebKit/WKPreferencesPrivate.h>
 #import <WebKit/WKProcessPoolPrivate.h>
 #import <WebKit/WKUserContentControllerPrivate.h>
 #import <WebKit/WKWebViewConfigurationPrivate.h>
@@ -38,6 +39,7 @@
 #import <WebKit/WKWebsiteDataStorePrivate.h>
 #import <WebKit/WKWebsiteDataStoreRef.h>
 #import <WebKit/WebKit.h>
+#import <WebKit/_WKFeature.h>
 #import <WebKit/_WKProcessPoolConfiguration.h>
 #import <WebKit/_WKUserStyleSheet.h>
 #import <WebKit/_WKWebsiteDataStoreConfiguration.h>
@@ -530,6 +532,50 @@ TEST(WKWebView, LocalStorageNoSizeOverflow)
         receivedScriptMessage = true;
     }];
     TestWebKitAPI::Util::run(&receivedScriptMessage);
+}
+
+TEST(WKWebView, EnablingLocalStorageDoesNotTerminateWebProcess)
+{
+    RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
+    RetainPtr<_WKFeature> localStorageFeature;
+    for (_WKFeature *feature in [WKPreferences _features]) {
+        if ([feature.key isEqualToString:@"LocalStorageEnabled"])
+            localStorageFeature = feature;
+    }
+    ASSERT_TRUE(localStorageFeature);
+    [[configuration preferences] _setEnabled:NO forFeature:localStorageFeature.get()];
+
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:configuration.get()]);
+    RetainPtr navigationDelegate = adoptNS([TestNavigationDelegate new]);
+    __block bool webProcessTerminated = false;
+    navigationDelegate.get().webContentProcessDidTerminate = ^(WKWebView *, _WKProcessTerminationReason) {
+        webProcessTerminated = true;
+    };
+    [webView setNavigationDelegate:navigationDelegate.get()];
+
+    [webView synchronouslyLoadHTMLString:@"<p>localStorage disabled</p>" baseURL:[NSURL URLWithString:@"https://webkit.org/"]];
+    EXPECT_WK_STREQ("undefined", [webView stringByEvaluatingJavaScript:@"typeof window.localStorage"]);
+
+    // A new document connects to local storage as soon as it commits. Stopping the network process makes
+    // it receive that connection request together with the update telling it that local storage is enabled.
+    pid_t networkProcessIdentifier = [[configuration websiteDataStore] _networkProcessIdentifier];
+    ASSERT_NE(networkProcessIdentifier, 0);
+    kill(networkProcessIdentifier, SIGSTOP);
+    [[webView configuration].preferences _setEnabled:YES forFeature:localStorageFeature.get()];
+    __block bool addedFrame = false;
+    [webView evaluateJavaScript:@"let frame = document.createElement('iframe'); frame.srcdoc = 'frame'; document.body.appendChild(frame); true" completionHandler:^(id, NSError *) {
+        addedFrame = true;
+    }];
+    TestWebKitAPI::Util::runFor(500_ms);
+    kill(networkProcessIdentifier, SIGCONT);
+    while (!addedFrame && !webProcessTerminated)
+        TestWebKitAPI::Util::spinRunLoop();
+    TestWebKitAPI::Util::runFor(100_ms);
+    ASSERT_FALSE(webProcessTerminated);
+
+    [webView synchronouslyLoadHTMLString:@"<p>localStorage enabled</p>" baseURL:[NSURL URLWithString:@"https://webkit.org/"]];
+    EXPECT_WK_STREQ("value", [webView stringByEvaluatingJavaScript:@"localStorage.setItem('key', 'value'); localStorage.getItem('key')"]);
+    EXPECT_FALSE(webProcessTerminated);
 }
 
 TEST(WebKit, LocalStorageCorruptedDatabase)
