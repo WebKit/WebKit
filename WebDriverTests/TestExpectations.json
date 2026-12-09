@@ -463,7 +463,7 @@
             "test_click_should_timeout": {
                 "expected": {
                         "gtk": {"status": ["SKIP"], "bug": "webkit.org/b/188118"},
-                        "wpe": {"status": ["FAIL"], "bug": "webkit.org/b/188118"}
+                        "wpe": {"status": ["PASS", "FAIL"], "bug": "webkit.org/b/188118"}
                 }
             }
         }
@@ -3482,6 +3482,18 @@
             },
             "test_background[True-window]": {
                 "expected": { "wpe": { "status": ["FAIL"], "bug": "webkit.org/b/328000"} }
+            },
+            "test_background[False-tab]": {
+                "expected": { "wpe": { "status": ["PASS"]} }
+            },
+            "test_background[False-window]": {
+                "expected": { "wpe": { "status": ["PASS"]} }
+            },
+            "test_background_default_false[tab]": {
+                "expected": { "wpe": { "status": ["PASS"]} }
+            },
+            "test_background_default_false[window]": {
+                "expected": { "wpe": { "status": ["PASS"]} }
             }
         },
         "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/286790"}}
