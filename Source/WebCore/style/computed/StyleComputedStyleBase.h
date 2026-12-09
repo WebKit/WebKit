@@ -493,12 +493,6 @@ public:
     inline bool isLink() const;
     inline void setIsLink(bool);
 
-    inline bool firstChildState() const;
-    inline void setFirstChildState();
-
-    inline bool lastChildState() const;
-    inline void setLastChildState();
-
     inline bool transformStyleForcedToFlat() const;
     inline void setTransformStyleForcedToFlat(bool);
 
@@ -808,8 +802,6 @@ public:
         PREFERRED_TYPE(BorderRadiusPercentageBasis) unsigned borderRadiusPercentageBasis : 1;
 
         // Non-property related state bits. These do not get copied by copyNonInheritedFrom().
-        PREFERRED_TYPE(bool) unsigned firstChildState : 1;
-        PREFERRED_TYPE(bool) unsigned lastChildState : 1;
         PREFERRED_TYPE(bool) unsigned isLink : 1;
         PREFERRED_TYPE(PseudoElementType) unsigned pseudoElementType : PseudoElementTypeBits;
         unsigned pseudoBits : PublicPseudoIDBits;

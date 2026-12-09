@@ -319,14 +319,12 @@ UnadjustedStyle Resolver::unadjustedStyleForElement(Element& element, const Reso
     if (matchedPseudoElements)
         style.setHasPseudoStyles(matchedPseudoElements, collector.pseudoElementBoxGeneration());
 
-    auto elementStyleRelations = commitRelationsToRenderStyle(style, element, collector.styleRelations());
-
     Ref matchResult = collector.releaseMatchResult();
     applyMatchedProperties(state, matchResult);
 
     return {
         .style = state.takeStyle(),
-        .relations = WTF::move(elementStyleRelations),
+        .relations = collector.styleRelations().isEmpty() ? nullptr : makeUnique<Relations>(collector.styleRelations()),
         .matchResult = WTF::move(matchResult)
     };
 }
@@ -365,7 +363,6 @@ UnadjustedStyle Resolver::unadjustedStyleForCachedMatchResult(Element& element, 
     else {
         ASSERT(cachedResult.changedProperties.types == PropertyCascade::normalPropertyTypes());
         state.style()->copyPseudoElementBitsFrom(*unadjustedStyle.style);
-        copyRelations(*state.style(), *unadjustedStyle.style);
         applyMatchedProperties(state, protect(*unadjustedStyle.matchResult));
     }
 

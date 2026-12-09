@@ -3885,17 +3885,9 @@ void SelectorCodeGenerator::generateElementIsFirstChild(Assembler::JumpList& fai
     Assembler::Jump notElementCase = DOMJIT::branchTestIsElementFlagOnNode(m_assembler, Assembler::Zero, parentNode);
     generateAddStyleRelation(checkingContext, parentNode, Style::Relation::ChildrenAffectedByFirstChildRules);
     notElementCase.link(&m_assembler);
-
-    // The parent marking is unconditional. If the matching is not a success, we can now fail.
-    // Otherwise we need to apply setFirstChildState() on the StyleComputedStyle.
-    failureCases.append(m_assembler.branchTest32(Assembler::NonZero, isFirstChildRegister));
-    generateAddStyleRelation(checkingContext, elementAddressRegister, Style::Relation::FirstChild);
-    Assembler::Jump successCase = m_assembler.jump();
-
     notResolvingStyle.link(&m_assembler);
-    failureCases.append(m_assembler.branchTest32(Assembler::NonZero, isFirstChildRegister));
 
-    successCase.link(&m_assembler);
+    failureCases.append(m_assembler.branchTest32(Assembler::NonZero, isFirstChildRegister));
 }
 
 JSC_DEFINE_NOEXCEPT_JIT_OPERATION(operationElementIsHovered, bool, (const Element* element))
@@ -4028,17 +4020,9 @@ void SelectorCodeGenerator::generateElementIsLastChild(Assembler::JumpList& fail
     Assembler::Jump notElement = DOMJIT::branchTestIsElementFlagOnNode(m_assembler, Assembler::Zero, parentNode);
     generateAddStyleRelation(checkingContext, parentNode, Style::Relation::ChildrenAffectedByLastChildRules);
     notElement.link(&m_assembler);
-
-    // The parent marking is unconditional. If the matching is not a success, we can now fail.
-    // Otherwise we need to apply setLastChildState() on the StyleComputedStyle.
-    failureCases.append(m_assembler.branchTest32(Assembler::NonZero, isLastChildRegister));
-    generateAddStyleRelation(checkingContext, elementAddressRegister, Style::Relation::LastChild);
-    Assembler::Jump successCase = m_assembler.jump();
-
     notResolvingStyle.link(&m_assembler);
-    failureCases.append(m_assembler.branchTest32(Assembler::NonZero, isLastChildRegister));
 
-    successCase.link(&m_assembler);
+    failureCases.append(m_assembler.branchTest32(Assembler::NonZero, isLastChildRegister));
 }
 
 void SelectorCodeGenerator::generateElementIsOnlyChild(Assembler::JumpList& failureCases)
@@ -4086,18 +4070,9 @@ void SelectorCodeGenerator::generateElementIsOnlyChild(Assembler::JumpList& fail
     generateAddStyleRelation(checkingContext, parentNode, Style::Relation::ChildrenAffectedByFirstChildRules);
     generateAddStyleRelation(checkingContext, parentNode, Style::Relation::ChildrenAffectedByLastChildRules);
     notElement.link(&m_assembler);
-
-    // The parent marking is unconditional. If the matching is not a success, we can now fail.
-    // Otherwise we need to apply setLastChildState() on the StyleComputedStyle.
-    failureCases.append(m_assembler.branchTest32(Assembler::NonZero, isOnlyChildRegister));
-    generateAddStyleRelation(checkingContext, elementAddressRegister, Style::Relation::FirstChild);
-    generateAddStyleRelation(checkingContext, elementAddressRegister, Style::Relation::LastChild);
-    Assembler::Jump successCase = m_assembler.jump();
-
     notResolvingStyle.link(&m_assembler);
-    failureCases.append(m_assembler.branchTest32(Assembler::NonZero, isOnlyChildRegister));
 
-    successCase.link(&m_assembler);
+    failureCases.append(m_assembler.branchTest32(Assembler::NonZero, isOnlyChildRegister));
 }
 
 JSC_DEFINE_NOEXCEPT_JIT_OPERATION(operationIsPlaceholderShown, bool, (const Element* element))

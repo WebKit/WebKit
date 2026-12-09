@@ -3196,7 +3196,7 @@ std::unique_ptr<Style::ComputedStyle> Document::styleForElementIgnoringPendingSt
     }
 
     if (elementStyle.relations)
-        Style::commitRelations(WTF::move(elementStyle.relations), nullptr);
+        Style::commitRelations(WTF::move(elementStyle.relations));
 
     return WTF::move(elementStyle.style);
 }
