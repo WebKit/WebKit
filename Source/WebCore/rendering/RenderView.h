@@ -37,6 +37,7 @@ class ImageQualityController;
 class RenderImage;
 class RenderLayerCompositor;
 class RenderLayoutState;
+class RenderTreeUpdater;
 class RenderCounter;
 
 namespace Layout {
@@ -47,6 +48,7 @@ class LayoutState;
 class RenderView final : public RenderBlockFlow {
     WTF_MAKE_TZONE_ALLOCATED(RenderView);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RenderView);
+    friend class RenderTreeUpdater;
 public:
     RenderView(Document&, UniqueRef<Style::ComputedStyle>&&);
     virtual ~RenderView();
@@ -78,7 +80,11 @@ public:
     Layout::InitialContainingBlock& initialContainingBlock() LIFETIME_BOUND { return m_initialContainingBlock.get(); }
     const Layout::InitialContainingBlock& initialContainingBlock() const LIFETIME_BOUND { return m_initialContainingBlock.get(); }
     Layout::LayoutState& layoutState() LIFETIME_BOUND { return m_layoutState; }
-    void updateQuirksMode();
+
+    // The document's compatibility mode, so layout doesn't need to read it from the Document.
+    bool inQuirksMode() const { return m_compatibilityMode == DocumentCompatibilityMode::QuirksMode; }
+    bool inLimitedQuirksMode() const { return m_compatibilityMode == DocumentCompatibilityMode::LimitedQuirksMode; }
+    bool inNoQuirksMode() const { return m_compatibilityMode == DocumentCompatibilityMode::NoQuirksMode; }
 
     bool needsRepaintHackAfterCompositingLayerUpdateForDebugOverlaysOnly() const { return m_needsRepaintHackAfterCompositingLayerUpdateForDebugOverlaysOnly; };
     void setNeedsRepaintHackAfterCompositingLayerUpdateForDebugOverlaysOnly(bool value = true) { m_needsRepaintHackAfterCompositingLayerUpdateForDebugOverlaysOnly = value; }
@@ -241,6 +247,8 @@ protected:
     void willBeDestroyed() override;
 
 private:
+    void setCompatibilityMode(DocumentCompatibilityMode);
+
     void styleDidChange(Style::Difference, const Style::ComputedStyle* oldStyle) override;
 
     void mapLocalToContainer(const RenderLayerModelObject* repaintContainer, TransformState&, OptionSet<MapCoordinatesMode>, bool* wasFixed) const override;
@@ -292,6 +300,7 @@ private:
     unsigned m_renderersWithPixelMovingFilterCount { 0 };
     unsigned m_renderersWithCounterNodesCount { 0 };
     bool m_needsRepaintHackAfterCompositingLayerUpdateForDebugOverlaysOnly { false };
+    DocumentCompatibilityMode m_compatibilityMode;
     bool m_needsEventRegionUpdateForNonCompositedFrame { false };
 
     TextAutosizingState m_textAutosizingState { TextAutosizingState::Normal };

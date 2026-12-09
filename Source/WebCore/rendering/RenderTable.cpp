@@ -651,7 +651,7 @@ void RenderTable::layout()
         for (CheckedPtr section = topSection(); section; section = sectionBelow(section))
             section->layoutRows();
 
-        if (!topSection() && computedLogicalHeight > totalSectionLogicalHeight && !document().inQuirksMode()) {
+        if (!topSection() && computedLogicalHeight > totalSectionLogicalHeight && !view().inQuirksMode()) {
             // Completely empty tables (with no sections or anything) should at least honor their
             // overriding or specified height in strict mode, but this value will not be cached.
             shouldCacheContentLogicalHeightForFlexItem = false;

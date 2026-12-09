@@ -203,7 +203,7 @@ void RenderTableCell::constrainIntrinsicLogicalWidthContributionsByMinMax(Layout
 {
     RenderBlockFlow::constrainIntrinsicLogicalWidthContributionsByMinMax(minContentLogicalWidthContribution, maxContentLogicalWidthContribution);
 
-    if (!m_hasNowrapAttribute || !document().inQuirksMode())
+    if (!m_hasNowrapAttribute || !view().inQuirksMode())
         return;
 
     auto [ logicalWidth, usedZoom ] = styleOrColLogicalWidth();
@@ -340,7 +340,7 @@ LayoutUnit RenderTableCell::logicalHeightForRowSizing() const
     auto computedLogicalSize = Style::evaluate<LayoutUnit>(specifiedSize, 0_lu, style().usedZoomForLength());
     // In strict mode, box-sizing: content-box do the right thing and actually add in the border and padding.
     // Call computedCSSPadding* directly to avoid including implicitPadding.
-    if (!document().inQuirksMode() && style().boxSizing() != BoxSizing::BorderBox)
+    if (!view().inQuirksMode() && style().boxSizing() != BoxSizing::BorderBox)
         computedLogicalSize += computedCSSPaddingBefore() + computedCSSPaddingAfter() + borderBefore() + borderAfter();
     return std::max(computedLogicalSize, usedLogicalSize);
 }

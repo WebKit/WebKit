@@ -56,18 +56,23 @@ LayoutState::LayoutState(const Document& document, const ElementBox& rootContain
     // It makes absolutely no sense to construct a dedicated layout state for a non-formatting context root (layout would be a no-op).
     ASSERT(root().establishesFormattingContext());
 
-    updateQuirksMode(document);
+    setCompatibilityMode(document.compatibilityMode());
 }
 
 LayoutState::~LayoutState() = default;
 
-void LayoutState::updateQuirksMode(const Document& document)
+void LayoutState::setCompatibilityMode(DocumentCompatibilityMode compatibilityMode)
 {
     auto quirksMode = [&] {
-        if (document.inLimitedQuirksMode())
+        switch (compatibilityMode) {
+        case DocumentCompatibilityMode::LimitedQuirksMode:
             return LayoutState::QuirksMode::Limited;
-        if (document.inQuirksMode())
+        case DocumentCompatibilityMode::QuirksMode:
             return LayoutState::QuirksMode::Yes;
+        case DocumentCompatibilityMode::NoQuirksMode:
+            return LayoutState::QuirksMode::No;
+        }
+        ASSERT_NOT_REACHED();
         return LayoutState::QuirksMode::No;
     };
     setQuirksMode(quirksMode());

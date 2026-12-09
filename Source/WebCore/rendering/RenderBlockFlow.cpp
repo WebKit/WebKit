@@ -859,7 +859,7 @@ void RenderBlockFlow::dirtyForLayoutFromPercentageHeightDescendantsIfBasisChange
     bool percentageBasisIsUnchanged = !isRenderTableCell() && !isRenderView() && rareData.m_hasPercentageBasisForDescendants && rareData.m_percentageBasisForDescendants == percentageBasis;
     rareData.m_percentageBasisForDescendants = percentageBasis;
     rareData.m_hasPercentageBasisForDescendants = true;
-    bool inQuirksMode = document().inQuirksMode();
+    bool inQuirksMode = view().inQuirksMode();
 
     auto resolvesOnlyAgainstPercentageBasis = [&](const RenderBox& descendant) {
         // See RenderBox::computePercentageLogicalHeightGeneric().
@@ -1791,7 +1791,7 @@ LayoutUnit RenderBlockFlow::collapseMarginsWithChildInfo(RenderBox* child, Margi
         // This child is collapsing with the top of the
         // block. If it has larger margin values, then we need to update
         // our own maximal values.
-        if (!document().inQuirksMode() || !marginInfo.quirkContainer() || !beforeQuirk)
+        if (!view().inQuirksMode() || !marginInfo.quirkContainer() || !beforeQuirk)
             setMaxMarginBeforeValues(std::max(posTop, maxPositiveMarginBefore()), std::max(negTop, maxNegativeMarginBefore()));
 
         // The minute any of the margins involved isn't a quirk, don't
@@ -1848,7 +1848,7 @@ LayoutUnit RenderBlockFlow::collapseMarginsWithChildInfo(RenderBox* child, Margi
         }
     } else {
         if (!marginInfo.atBeforeSideOfBlock() || (!marginInfo.canCollapseMarginBeforeWithChildren()
-            && (!document().inQuirksMode() || !marginInfo.quirkContainer() || !marginInfo.hasMarginBeforeQuirk()))) {
+            && (!view().inQuirksMode() || !marginInfo.quirkContainer() || !marginInfo.hasMarginBeforeQuirk()))) {
             // We're collapsing with a previous sibling's margins and not
             // with the top of the block.
             setLogicalHeight(logicalHeight() + std::max(marginInfo.positiveMargin(), posTop) - std::max(marginInfo.negativeMargin(), negTop));
@@ -1950,7 +1950,7 @@ void RenderBlockFlow::marginBeforeEstimateForChild(RenderBox& child, LayoutUnit&
 {
     // Give up if in quirks mode and we're a body/table cell and the top margin of the child box is quirky.
     // Give up if the child specified -webkit-margin-collapse: separate that prevents collapsing.
-    if (document().inQuirksMode() && hasMarginBeforeQuirk(child) && (isRenderTableCell() || isBody()))
+    if (view().inQuirksMode() && hasMarginBeforeQuirk(child) && (isRenderTableCell() || isBody()))
         return;
 
     // If we are trimming the block start margins then that means
@@ -2088,7 +2088,7 @@ LayoutUnit RenderBlockFlow::handleAfterSideOfBlock(MarginInfo& marginInfo, Layou
 
     // If we can't collapse with children then add in the bottom margin.
     if (!marginInfo.canCollapseWithMarginAfter() && !marginInfo.canCollapseWithMarginBefore()
-        && (!document().inQuirksMode() || !marginInfo.quirkContainer() || !marginInfo.hasMarginAfterQuirk())) {
+        && (!view().inQuirksMode() || !marginInfo.quirkContainer() || !marginInfo.hasMarginAfterQuirk())) {
         borderBoxLogicalHeight += marginInfo.margin();
     }
 

@@ -1546,8 +1546,9 @@ void Document::setCompatibilityMode(DocumentCompatibilityMode mode)
         styleScope().didChangeStyleSheetEnvironment();
     }
 
-    if (CheckedPtr view = renderView())
-        view->updateQuirksMode();
+    // RenderTreeUpdater transfers the mode to RenderView.
+    if (renderTreeState() == RenderTreeState::Built)
+        protect(ensurePendingRenderTreeUpdate())->addRenderViewStateUpdate();
 
     invalidateCachedCSSParserContext();
 }

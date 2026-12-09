@@ -2373,7 +2373,7 @@ LayoutUnit RenderBox::perpendicularContainingBlockLogicalHeight() const
         if (!containingBlockStyle->logicalMaxHeight().isNone() && !containingBlockStyle->logicalMaxHeight().isMaxContent())
             return false;
         // Quirks mode percentage walk can make auto-height blocks effectively definite.
-        if (document().inQuirksMode())
+        if (view().inQuirksMode())
             return false;
         // Multicol flow threads get their height from the column.
         if (containingBlock->isRenderMultiColumnFlow())
@@ -3739,7 +3739,7 @@ bool RenderBox::skipContainingBlockForPercentHeightCalculation(const RenderBox& 
 
     // For quirks mode, we skip most auto-height containing blocks when computing percentages.
     auto shouldSkipContainingBlockInQuirksMode = [&] {
-        ASSERT(document().inQuirksMode());
+        ASSERT(view().inQuirksMode());
         if (containingBlock.isRenderTableCell())
             return false;
         if (containingBlock.isOutOfFlowPositioned())
@@ -3758,7 +3758,7 @@ bool RenderBox::skipContainingBlockForPercentHeightCalculation(const RenderBox& 
             return false;
         return true;
     };
-    return document().inQuirksMode() && shouldSkipContainingBlockInQuirksMode();
+    return view().inQuirksMode() && shouldSkipContainingBlockInQuirksMode();
 }
 
 NODELETE static bool tableCellShouldHaveZeroInitialSize(const RenderTableCell& tableCell, const RenderBox& child, bool scrollsOverflowY)
@@ -4926,6 +4926,11 @@ bool RenderBox::hasUnsplittableScrollingOverflow() const
         || (style().logicalMinHeight().isSpecified() && style().logicalMinHeight().isPossiblyPositive() && (!style().logicalMinHeight().isPercentOrCalculated() || percentageLogicalHeightIsResolvable()));
 }
 
+bool RenderBox::stretchesToViewport() const
+{
+    return view().inQuirksMode() && style().logicalHeight().isAuto() && !style().logicalHeight().isCalcSize() && !isFloatingOrOutOfFlowPositioned() && (isDocumentElementRenderer() || isBody()) && !shouldComputeLogicalHeightFromAspectRatio() && !isInline();
+}
+
 bool RenderBox::isUnsplittableForPagination() const
 {
     return isBlockLevelReplacedOrAtomicInline()
@@ -5595,7 +5600,7 @@ bool RenderBox::hasAutoHeightOrContainingBlockWithAutoHeight(UpdatePercentageHei
 
     // We need the containing block to have a definite block-size in order to resolve the block-size of the descendant,
     // except when in quirks mode. Flexboxes follow strict behavior even in quirks mode, though.
-    if (!containingBlock || (document().inQuirksMode() && !containingBlock->isFlexibleBoxIncludingDeprecated()))
+    if (!containingBlock || (view().inQuirksMode() && !containingBlock->isFlexibleBoxIncludingDeprecated()))
         return false;
 
     return !containingBlock->hasDefiniteLogicalHeight();

@@ -305,7 +305,7 @@ bool RenderImage::imageRepresentsNothing() const
         return false;
     if (!imageResource().errorOccurred() || !altText().isEmpty())
         return false;
-    return document().inNoQuirksMode() || (style().logicalWidth().isAuto() && style().logicalHeight().isAuto());
+    return view().inNoQuirksMode() || (style().logicalWidth().isAuto() && style().logicalHeight().isAuto());
 }
 
 void RenderImage::forEachStyleImage(NOESCAPE const ScopedLambda<void(Style::Image&)>& function)

@@ -468,7 +468,7 @@ public:
     virtual std::optional<double> preferredAspectRatio() const;
     virtual FloatSize preferredAspectRatioAsSize() const;
 
-    inline bool stretchesToViewport() const;
+    bool stretchesToViewport() const;
 
     virtual bool shouldInvalidateContentWidths() const;
 

@@ -90,6 +90,7 @@ public:
     void addText(Text&, Element* parent, TextUpdate&&);
     void addText(Text&, TextUpdate&&);
     void addRendererStateUpdate(Element&);
+    void addRenderViewStateUpdate();
     void addInitialContainingBlockUpdate(std::unique_ptr<Style::ComputedStyle>);
 
 private:

@@ -89,6 +89,7 @@ RenderView::RenderView(Document& document, UniqueRef<Style::ComputedStyle>&& sty
     , m_initialContainingBlock(makeUniqueRef<Layout::InitialContainingBlock>(*this, Style::ComputedStyle::clone(this->style())))
     , m_layoutState(makeUniqueRef<Layout::LayoutState>(document, m_initialContainingBlock, Layout::LayoutState::Type::Primary, LayoutIntegration::layoutWithFormattingContextForBox, LayoutIntegration::formattingContextRootLogicalWidthForType, LayoutIntegration::formattingContextRootLogicalHeightForType, LayoutIntegration::layoutWithFormattingContextForBlockInInline))
     , m_selection(*this)
+    , m_compatibilityMode(document.compatibilityMode())
 {
     // FIXME: We should find a way to enforce this at compile time.
     ASSERT(document.view());
@@ -218,9 +219,12 @@ void RenderView::layout()
 #endif
 }
 
-void RenderView::updateQuirksMode()
+void RenderView::setCompatibilityMode(DocumentCompatibilityMode compatibilityMode)
 {
-    m_layoutState->updateQuirksMode(protect(document()));
+    if (m_compatibilityMode == compatibilityMode)
+        return;
+    m_compatibilityMode = compatibilityMode;
+    m_layoutState->setCompatibilityMode(compatibilityMode);
 }
 
 void RenderView::updateInitialContainingBlockSize()

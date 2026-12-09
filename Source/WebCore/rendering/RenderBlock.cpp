@@ -331,7 +331,7 @@ bool RenderBlock::isSelfCollapsingBlock() const
         auto handleNonZeroPercentageOrCalc = [&] {
             // While in quirks mode there's always a fixed height ancestor to resolve percent value against (ICB),
             // in standards mode we can only use the containing block.
-            if (document().inQuirksMode())
+            if (view().inQuirksMode())
                 return false;
             CheckedPtr containingBlock = this->containingBlock();
             if (!containingBlock) {
@@ -2605,7 +2605,7 @@ bool RenderBlock::hasDefiniteLogicalHeightForPercentageResolutionFromStyle() con
 
     auto& logicalHeight = style().logicalHeight();
     if (logicalHeight.isPercentOrCalculated()) {
-        if (document().inQuirksMode()) {
+        if (view().inQuirksMode()) {
             // In quirks mode, percentage heights resolve freely unless inside a flex container (does not apply to stretch).
             CheckedPtr ancestor = containingBlock();
             return !ancestor || !ancestor->isFlexibleBoxIncludingDeprecated();

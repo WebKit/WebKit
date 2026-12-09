@@ -728,9 +728,12 @@ void RenderTreeUpdater::storePreviousRenderer(Node& node)
 
 void RenderTreeUpdater::updateRenderViewStyle()
 {
+    CheckedRef renderView = *m_document->renderView();
+    renderView->setCompatibilityMode(m_document->compatibilityMode());
+
     if (m_styleUpdate->initialContainingBlockUpdate()) {
         auto style = Style::ComputedStyle::clone(protect(*m_styleUpdate->initialContainingBlockUpdate()));
-        protect(m_document->renderView())->setStyle(WTF::move(style));
+        renderView->setStyle(WTF::move(style));
     }
 }
 

@@ -33,6 +33,8 @@
 
 namespace WebCore {
 
+enum class DocumentCompatibilityMode : uint8_t;
+
 class Document;
 
 namespace LayoutIntegration {
@@ -64,7 +66,7 @@ public:
 
     Type type() const { return m_type; }
 
-    void updateQuirksMode(const Document&);
+    void setCompatibilityMode(DocumentCompatibilityMode);
 
     InlineContentCache& inlineContentCache(const ElementBox& formattingContextRoot);
 
