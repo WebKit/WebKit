@@ -447,7 +447,7 @@ String RenderCounter::originalText() const
     RefPtr counterNode = m_counterNode.get();
     int value = counterNode->actsAsReset() ? counterNode->value() : counterNode->countInParent();
 
-    auto counterText = [&](int value) {
+    auto counterText = [&](int value) -> String {
         return counterStyle()->text(value, writingMode());
     };
     auto text = counterText(value);
