@@ -2027,9 +2027,15 @@ void WebPageProxy::removeTextAnimationForAnimationID(IPC::Connection& connection
 {
     MESSAGE_CHECK(uuid.isValid(), connection);
 
-    internals().processForTextAnimationID.remove(uuid);
+    // Only the process that registered this animation may remove it.
+    auto& processForTextAnimationID = internals().processForTextAnimationID;
+    if (processForTextAnimationID.get(uuid).get() != WebProcessProxy::fromConnection(connection).ptr())
+        return;
+
+    processForTextAnimationID.remove(uuid);
+
     if (auto unanimatedRangeUUID = internals().unanimatedRangeIDForTextAnimationID.takeOptional(uuid))
-        internals().processForTextAnimationID.remove(*unanimatedRangeUUID);
+        processForTextAnimationID.remove(*unanimatedRangeUUID);
 
     if (RefPtr pageClient = this->pageClient())
         pageClient->removeTextAnimationForAnimationID(uuid);
