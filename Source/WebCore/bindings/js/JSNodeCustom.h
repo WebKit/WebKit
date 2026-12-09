@@ -76,6 +76,8 @@ inline JSC::JSValue toJS(JSC::JSGlobalObject* lexicalGlobalObject, JSDOMGlobalOb
 // globalObjectForNode() remap: the caller has already determined the correct
 // document (e.g., the node's tree scope may have moved on during adoption).
 void createNodeWrapperInDocumentRealmSlowCase(Node&, Document&);
+void createAttrWrapperInElementRealmSlowCase(Attr&, Element&);
+NODELETE bool isNodeInDocumentRealm(Node&, Document&);
 
 inline void willCreatePossiblyOrphanedTreeByRemoval(Node& root)
 {
