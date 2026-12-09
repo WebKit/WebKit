@@ -10,10 +10,6 @@ if [[ "${SKIP_INSTALL}" = "YES" ]]; then
     exit 0
 fi
 
-if [[ "${WK_PLATFORM_NAME}" == macosx ]]; then
-    exit 0
-fi
-
 # Convert eg. `/System/Library/PrivateFrameworks` to `../../..`
 RELATIVE_PATH_FROM_SYMLINK_TO_ROOT=$(echo "${CRYPTEX_SYMLINK_PATH}" | sed -E -e "s/\/[a-zA-Z0-9_]+/..\//g" -e "s/\/$//")
 SYMLINK_VALUE="${RELATIVE_PATH_FROM_SYMLINK_TO_ROOT}${INSTALL_PATH}/${FULL_PRODUCT_NAME}"
