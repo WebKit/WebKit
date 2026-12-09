@@ -1699,6 +1699,14 @@ bool FrameLoader::isNavigationAllowed() const
     return m_pageDismissalEventBeingDispatched == PageDismissalType::None && !m_frame->script().willReplaceWithResultOfExecutingJavascriptURL() && NavigationDisabler::isNavigationAllowed(m_frame.get());
 }
 
+bool FrameLoader::didAlreadyDispatchBeforeUnloadEventForCurrentDocument(const DocumentLoader& loader) const
+{
+    RefPtr document = m_frame->document();
+    if (!document || !m_lastNavigationThatDispatchedBeforeUnloadEvent)
+        return false;
+    return m_lastNavigationThatDispatchedBeforeUnloadEvent->navigationID == loader.navigationID() && m_lastNavigationThatDispatchedBeforeUnloadEvent->documentID == document->identifier();
+}
+
 bool FrameLoader::isStopLoadingAllowed() const
 {
     return m_pageDismissalEventBeingDispatched == PageDismissalType::None;
@@ -2188,6 +2196,8 @@ void FrameLoader::loadWithDocumentLoader(DocumentLoader* loader, FrameLoadType t
     protect(frame->navigationScheduler())->cancel(NewLoadInProgress::Yes);
 
     if (shouldTreatCurrentLoadAsContinuingLoad()) {
+        if (didAlreadyDispatchBeforeUnloadEventForCurrentDocument(*loader))
+            loader->triggeringAction().setDispatchedEventsBeforeNavigationPolicy({ });
         continueLoadAfterNavigationPolicy(loader->request(), formSubmission.get(), NavigationPolicyDecision::ContinueLoad, allowNavigationToInvalidURL, shouldRestoreFromBackForwardCache);
         return;
     }
@@ -4486,6 +4496,12 @@ void FrameLoader::continueLoadAfterNavigationPolicy(const ResourceRequest& reque
     } else {
         // For non-Navigation API traversals, use original behavior with short-circuit evaluation
         shouldCloseResult = (navigationPolicyDecision == NavigationPolicyDecision::ContinueLoad && !urlIsDisallowed) ? (dispatchedEventsBeforeNavigationPolicy || shouldClose()) : false;
+    }
+
+    if (dispatchedEventsBeforeNavigationPolicy || shouldCloseResult) {
+        RefPtr document = frame->document();
+        if (auto navigationID = policyDocumentLoader ? policyDocumentLoader->navigationID() : std::nullopt; navigationID && document)
+            m_lastNavigationThatDispatchedBeforeUnloadEvent = NavigationThatDispatchedBeforeUnloadEvent { *navigationID, document->identifier() };
     }
 
     bool canContinue = navigationPolicyDecision == NavigationPolicyDecision::ContinueLoad && shouldCloseResult && !navigateEventAborted && !urlIsDisallowed;
