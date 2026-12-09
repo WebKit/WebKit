@@ -341,16 +341,20 @@ static Vector<uint8_t> encryptForProtocol(PINUVAuthProtocol protocol, const Cryp
     return result.releaseReturnValue();
 }
 
-std::optional<TokenRequest> TokenRequest::tryCreate(PINUVAuthProtocol protocol, const UTF8CString& pin, const CryptoKeyEC& peerKey)
+struct SharedSecret {
+    CBORValue::MapValue platformKeyAgreementKey;
+    Ref<CryptoKeyAES> aesKey;
+    Ref<CryptoKeyHMAC> hmacKey;
+};
+
+// https://fidoalliance.org/specs/fido-v2.0-ps-20190130/fido-client-to-authenticator-protocol-v2.0-ps-20190130.html#gettingSharedSecret
+static std::optional<SharedSecret> encapsulate(PINUVAuthProtocol protocol, const CryptoKeyEC& peerKey)
 {
-    // The following implements Section 5.5.4 Getting sharedSecret from Authenticator.
-    // https://fidoalliance.org/specs/fido-v2.0-ps-20190130/fido-client-to-authenticator-protocol-v2.0-ps-20190130.html#gettingSharedSecret
-    // 1. Generate a P256 key pair.
     auto keyPairResult = CryptoKeyEC::generatePair(CryptoAlgorithmIdentifier::ECDH, "P-256"_s, true, CryptoKeyUsageDeriveBits);
-    ASSERT(!keyPairResult.hasException());
+    if (keyPairResult.hasException())
+        return std::nullopt;
     auto keyPair = keyPairResult.releaseReturnValue();
 
-    // 2. Use ECDH to compute the shared secret, then apply protocol-specific KDF.
     auto sharedKeyResult = CryptoAlgorithmECDH::platformDeriveBits(downcast<CryptoKeyEC>(*keyPair.privateKey), peerKey);
     if (!sharedKeyResult)
         return std::nullopt;
@@ -359,20 +363,35 @@ std::optional<TokenRequest> TokenRequest::tryCreate(PINUVAuthProtocol protocol, 
     if (sharedSecret.isEmpty())
         return std::nullopt;
 
-    Vector<uint8_t> aesKeyMaterial;
+    Vector<uint8_t> hmacKeyMaterial, aesKeyMaterial;
     if (protocol == PINUVAuthProtocol::kPinProtocol2) {
         ASSERT(sharedSecret.size() == 64);
+        hmacKeyMaterial = Vector<uint8_t>(borrow(sharedSecret)->span().first(32));
         aesKeyMaterial = Vector<uint8_t>(borrow(sharedSecret)->span().last(32));
-    } else
+    } else {
+        hmacKeyMaterial = sharedSecret;
         aesKeyMaterial = sharedSecret;
+    }
 
-    auto sharedKey = CryptoKeyAES::importRaw(CryptoAlgorithmIdentifier::AES_CBC, WTF::move(aesKeyMaterial), true, CryptoKeyUsageEncrypt | CryptoKeyUsageDecrypt);
-    ASSERT(sharedKey);
+    auto aesKey = CryptoKeyAES::importRaw(CryptoAlgorithmIdentifier::AES_CBC, WTF::move(aesKeyMaterial), true, CryptoKeyUsageEncrypt | CryptoKeyUsageDecrypt);
+    if (!aesKey)
+        return std::nullopt;
+    auto hmacKey = CryptoKeyHMAC::importRaw(hmacKeyMaterial.size() * 8, CryptoAlgorithmIdentifier::SHA_256, WTF::move(hmacKeyMaterial), true, CryptoKeyUsageSign);
+    if (!hmacKey)
+        return std::nullopt;
 
-    // The following encodes the public key of the above key pair into COSE format.
     auto rawPublicKeyResult = downcast<CryptoKeyEC>(*keyPair.publicKey).exportRaw();
-    ASSERT(!rawPublicKeyResult.hasException());
-    auto coseKey = encodeCOSEPublicKey(rawPublicKeyResult.returnValue());
+    if (rawPublicKeyResult.hasException())
+        return std::nullopt;
+
+    return SharedSecret { encodeCOSEPublicKey(rawPublicKeyResult.returnValue()), aesKey.releaseNonNull(), hmacKey.releaseNonNull() };
+}
+
+std::optional<TokenRequest> TokenRequest::tryCreate(PINUVAuthProtocol protocol, const UTF8CString& pin, const CryptoKeyEC& peerKey)
+{
+    auto sharedSecret = encapsulate(protocol, peerKey);
+    if (!sharedSecret)
+        return std::nullopt;
 
     // The following calculates a SHA-256 digest of the PIN, and shrink to the left 16 bytes.
     auto crypto = PAL::Crypto::CryptoDigest::create(PAL::Crypto::CryptoDigest::Algorithm::SHA_256);
@@ -380,7 +399,7 @@ std::optional<TokenRequest> TokenRequest::tryCreate(PINUVAuthProtocol protocol, 
     auto pinHash = crypto->computeHash();
     pinHash.shrink(16);
 
-    return TokenRequest(sharedKey.releaseNonNull(), WTF::move(coseKey), WTF::move(pinHash), protocol);
+    return TokenRequest(WTF::move(sharedSecret->aesKey), WTF::move(sharedSecret->platformKeyAgreementKey), WTF::move(pinHash), protocol);
 }
 
 TokenRequest::TokenRequest(Ref<WebCore::CryptoKeyAES>&& sharedKey, cbor::CBORValue::MapValue&& coseKey, Vector<uint8_t>&& pinHash, PINUVAuthProtocol protocol)
@@ -411,38 +430,9 @@ std::optional<SetPinRequest> SetPinRequest::tryCreate(PINUVAuthProtocol protocol
     if (!newPin)
         return std::nullopt;
 
-    // The following implements Section 5.5.4 Getting sharedSecret from Authenticator.
-    // https://fidoalliance.org/specs/fido-v2.0-ps-20190130/fido-client-to-authenticator-protocol-v2.0-ps-20190130.html#gettingSharedSecret
-    // 1. Generate a P256 key pair.
-    auto keyPairResult = CryptoKeyEC::generatePair(CryptoAlgorithmIdentifier::ECDH, "P-256"_s, true, CryptoKeyUsageDeriveBits);
-    ASSERT(!keyPairResult.hasException());
-    auto keyPair = keyPairResult.releaseReturnValue();
-
-    auto sharedKeyResult = CryptoAlgorithmECDH::platformDeriveBits(downcast<CryptoKeyEC>(*keyPair.privateKey), peerKey);
-    if (!sharedKeyResult)
+    auto sharedSecret = encapsulate(protocol, peerKey);
+    if (!sharedSecret)
         return std::nullopt;
-
-    auto sharedSecret = deriveProtocolSharedSecret(protocol, WTF::move(*sharedKeyResult));
-    if (sharedSecret.isEmpty())
-        return std::nullopt;
-
-    Vector<uint8_t> hmacKeyMaterial, aesKeyMaterial;
-    if (protocol == PINUVAuthProtocol::kPinProtocol2) {
-        ASSERT(sharedSecret.size() == 64);
-        hmacKeyMaterial = Vector<uint8_t>(borrow(sharedSecret)->span().first(32));
-        aesKeyMaterial = Vector<uint8_t>(borrow(sharedSecret)->span().last(32));
-    } else {
-        hmacKeyMaterial = sharedSecret;
-        aesKeyMaterial = sharedSecret;
-    }
-
-    auto sharedKey = CryptoKeyAES::importRaw(CryptoAlgorithmIdentifier::AES_CBC, WTF::move(aesKeyMaterial), true, CryptoKeyUsageEncrypt | CryptoKeyUsageDecrypt);
-    ASSERT(sharedKey);
-
-    // The following encodes the public key of the above key pair into COSE format.
-    auto rawPublicKeyResult = downcast<CryptoKeyEC>(*keyPair.publicKey).exportRaw();
-    ASSERT(!rawPublicKeyResult.hasException());
-    auto coseKey = encodeCOSEPublicKey(rawPublicKeyResult.returnValue());
 
     const size_t minPaddedPinLength = 64;
     Vector<uint8_t> paddedPin(ReserveCapacityTag { }, minPaddedPinLength);
@@ -450,13 +440,11 @@ std::optional<SetPinRequest> SetPinRequest::tryCreate(PINUVAuthProtocol protocol
     for (int i = paddedPin.size(); i < 64; i++)
         paddedPin.append('\0');
 
-    auto hmacKey = CryptoKeyHMAC::importRaw(hmacKeyMaterial.size() * 8 /* lengthInBits */, CryptoAlgorithmIdentifier::SHA_256, WTF::move(hmacKeyMaterial), true, CryptoKeyUsageSign);
+    auto newPinEnc = encryptForProtocol(protocol, sharedSecret->aesKey, paddedPin);
 
-    auto newPinEnc = encryptForProtocol(protocol, *sharedKey, paddedPin);
+    auto pinUvAuthParam = authenticateForProtocol(protocol, sharedSecret->hmacKey, newPinEnc);
 
-    auto pinUvAuthParam = authenticateForProtocol(protocol, *hmacKey, newPinEnc);
-
-    return SetPinRequest(sharedKey.releaseNonNull(), WTF::move(coseKey), WTF::move(newPinEnc), WTF::move(pinUvAuthParam), protocol);
+    return SetPinRequest(WTF::move(sharedSecret->aesKey), WTF::move(sharedSecret->platformKeyAgreementKey), WTF::move(newPinEnc), WTF::move(pinUvAuthParam), protocol);
 }
 
 Vector<uint8_t> encodeAsCBOR(const TokenRequest& request)
@@ -495,52 +483,19 @@ std::optional<HmacSecretRequest> HmacSecretRequest::create(PINUVAuthProtocol pro
     if (salt2 && salt2->size() != 32)
         return std::nullopt;
 
-    // The following implements Section 5.5.4 Getting sharedSecret from Authenticator
-    auto keyPairResult = CryptoKeyEC::generatePair(CryptoAlgorithmIdentifier::ECDH, "P-256"_s, true, CryptoKeyUsageDeriveBits);
-    if (keyPairResult.hasException())
+    auto sharedSecret = encapsulate(protocol, *peerKey);
+    if (!sharedSecret)
         return std::nullopt;
-    auto keyPair = keyPairResult.releaseReturnValue();
-
-    auto sharedKeyResult = CryptoAlgorithmECDH::platformDeriveBits(downcast<CryptoKeyEC>(*keyPair.privateKey), *peerKey);
-    if (!sharedKeyResult)
-        return std::nullopt;
-
-    auto sharedSecret = deriveProtocolSharedSecret(protocol, WTF::move(*sharedKeyResult));
-    if (sharedSecret.isEmpty())
-        return std::nullopt;
-
-    Vector<uint8_t> hmacKeyMaterial, aesKeyMaterial;
-    if (protocol == PINUVAuthProtocol::kPinProtocol2) {
-        ASSERT(sharedSecret.size() == 64);
-        hmacKeyMaterial = Vector<uint8_t>(borrow(sharedSecret)->span().first(32));
-        aesKeyMaterial = Vector<uint8_t>(borrow(sharedSecret)->span().last(32));
-    } else {
-        hmacKeyMaterial = sharedSecret;
-        aesKeyMaterial = sharedSecret;
-    }
-
-    auto sharedKey = CryptoKeyAES::importRaw(CryptoAlgorithmIdentifier::AES_CBC, WTF::move(aesKeyMaterial), true, CryptoKeyUsageEncrypt | CryptoKeyUsageDecrypt);
-    if (!sharedKey)
-        return std::nullopt;
-
-    auto rawPublicKeyResult = downcast<CryptoKeyEC>(*keyPair.publicKey).exportRaw();
-    if (rawPublicKeyResult.hasException())
-        return std::nullopt;
-    auto coseKey = encodeCOSEPublicKey(rawPublicKeyResult.returnValue());
 
     Vector<uint8_t> saltsBuffer = salt1;
     if (salt2)
         saltsBuffer.appendVector(*salt2);
 
-    auto saltEnc = encryptForProtocol(protocol, *sharedKey, saltsBuffer);
+    auto saltEnc = encryptForProtocol(protocol, sharedSecret->aesKey, saltsBuffer);
 
-    auto hmacKey = CryptoKeyHMAC::importRaw(hmacKeyMaterial.size() * 8, CryptoAlgorithmIdentifier::SHA_256, WTF::move(hmacKeyMaterial), true, CryptoKeyUsageSign);
-    if (!hmacKey)
-        return std::nullopt;
+    auto saltAuth = authenticateForProtocol(protocol, sharedSecret->hmacKey, saltEnc);
 
-    auto saltAuth = authenticateForProtocol(protocol, *hmacKey, saltEnc);
-
-    return HmacSecretRequest(sharedKey.releaseNonNull(), WTF::move(coseKey), WTF::move(saltEnc), WTF::move(saltAuth), protocol);
+    return HmacSecretRequest(WTF::move(sharedSecret->aesKey), WTF::move(sharedSecret->platformKeyAgreementKey), WTF::move(saltEnc), WTF::move(saltAuth), protocol);
 }
 
 // HmacSecretResponse implementation
