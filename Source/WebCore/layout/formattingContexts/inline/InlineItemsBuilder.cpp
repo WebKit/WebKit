@@ -187,8 +187,8 @@ void InlineItemsBuilder::build(InlineItemPosition startPosition)
 NODELETE static bool isNonReplacedInlineBlock(const Box& layoutBox)
 {
     // inline-block (InlineFlowRoot) is the inline-level block container 'white-space-trim' applies to; it already
-    // implies isAtomicInlineBox(). A replaced box or iframe may carry InlineFlowRoot display but is not a block container.
-    return layoutBox.isInlineBlockBox() && !layoutBox.isReplacedBox() && !layoutBox.isIFrame();
+    // implies isAtomicInlineBox(). A replaced box may carry InlineFlowRoot display but is not a block container.
+    return layoutBox.isInlineBlockBox() && !layoutBox.isReplacedBox();
 }
 
 NODELETE static bool isDocumentWhiteSpace(const InlineItem& item)

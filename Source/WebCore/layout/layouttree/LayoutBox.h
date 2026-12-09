@@ -56,12 +56,8 @@ public:
         GenericElement,
         InlineBox,
         ReplacedElement,
-        DocumentElement,
-        Body,
-        TableWrapperBox, // The table generates a principal block container box called the table wrapper box that contains the table box and any caption boxes.
         TableBox, // The table box is a block-level box that contains the table's internal table boxes.
         Image,
-        IFrame,
         LineBreak,
         WordBreakOpportunity,
         ImplicitFlexBox // These boxes are implicit flex boxes with no flex display type and they should probably turned into proper flex boxes.
@@ -138,12 +134,8 @@ public:
     NODELETE bool isRubyAnnotationBox() const;
     NODELETE bool isInterlinearRubyAnnotationBox() const;
 
-    bool isDocumentBox() const { return m_nodeType == NodeType::DocumentElement; }
-    bool isTableWrapperBox() const { return m_nodeType == NodeType::TableWrapperBox; }
     bool isTableBox() const { return m_nodeType == NodeType::TableBox; }
-    bool isBodyBox() const { return m_nodeType == NodeType::Body; }
     bool isLineBreakBox() const { return m_nodeType == NodeType::LineBreak || m_nodeType == NodeType::WordBreakOpportunity; }
-    bool isIFrame() const { return m_nodeType == NodeType::IFrame; }
     bool isImage() const { return m_nodeType == NodeType::Image; }
     bool isReplacedBox() const { return m_nodeType == NodeType::ReplacedElement || m_nodeType == NodeType::Image; }
     bool isWordBreakOpportunity() const { return m_nodeType == NodeType::WordBreakOpportunity; }

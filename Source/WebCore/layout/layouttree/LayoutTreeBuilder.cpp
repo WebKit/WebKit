@@ -124,12 +124,6 @@ static void outputLayoutBox(TextStream& stream, const Box& layoutBox, const BoxG
 
     if (is<InitialContainingBlock>(layoutBox))
         stream << "Initial containing block";
-    else if (layoutBox.isDocumentBox())
-        stream << "HTML";
-    else if (layoutBox.isBodyBox())
-        stream << "BODY";
-    else if (layoutBox.isTableWrapperBox())
-        stream << "TABLE wrapper box";
     else if (layoutBox.isTableBox())
         stream << "TABLE";
     else if (layoutBox.isTableCaption())
