@@ -18,6 +18,11 @@ function containerClasses()
     return Array.from(container.classList).filter(name => name !== "attachment-has-selection" && !name.startsWith("attachment-selection-")).sort().join(" ");
 }
 
+function saveAreaWidth()
+{
+    return internals.shadowRoot(attachment).getElementById("attachment-save-area").getBoundingClientRect().width;
+}
+
 function progressValue()
 {
     return progress.style.getPropertyValue("--progress");
@@ -42,6 +47,7 @@ else {
     shouldBeEqualToString("containerClasses()", "attachment-idle");
     shouldBeEqualToString("progressValue()", "0");
     shouldBeNull("attachment.saveButtonClientRect");
+    shouldBe("saveAreaWidth()", "0");
 
     debug("");
     debug("progress=\"indeterminate\"");
@@ -67,12 +73,14 @@ else {
     shouldBeEqualToString("containerClasses()", "attachment-can-save attachment-complete attachment-was-indeterminate");
     shouldBeEqualToString("progressValue()", "1");
     shouldNotBe("attachment.saveButtonClientRect", "null");
+    shouldBeGreaterThan("saveAreaWidth()", "0");
 
     debug("");
     debug("save removed");
     attachment.removeAttribute("save");
     shouldBeEqualToString("containerClasses()", "attachment-complete attachment-was-indeterminate");
     shouldBeNull("attachment.saveButtonClientRect");
+    shouldBe("saveAreaWidth()", "0");
 
     debug("");
     debug("progress=\"0\", then progress=\"0.25\"");
