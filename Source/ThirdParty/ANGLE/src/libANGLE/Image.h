@@ -92,6 +92,19 @@ class ImageSibling : public gl::FramebufferAttachmentObject
     angle::Result orphanImages(const gl::Context *context,
                                RefCountObjectReleaser<Image> *outReleaseImage);
 
+    // Called before the sibling stops sharing memory with an EGLImage of an external buffer that it
+    // is a target of, or with a pbuffer bound to it, such as when it is bound to another image,
+    // respecified or deleted. With robust resource initialization, initializes the contents that
+    // the sibling would initialize at its next use, such as after an invalidate, as nothing
+    // initializes them afterwards and the memory may be read outside of GL. The initialization is
+    // recorded and not submitted. Does nothing when the context is lost.
+    virtual angle::Result resolveDeferredInitForRelease(const gl::Context *context);
+
+    // True if the sibling is a target of an EGLImage of a GL object, such as a texture or a
+    // renderbuffer, whose source tracks the init state of the memory. Images of external buffers,
+    // such as Metal textures, keep no init state.
+    bool isEGLImageTargetOfGLObject() const;
+
     void notifySiblings(angle::SubjectMessage message);
 
   private:
@@ -227,6 +240,8 @@ class Image final : public ThreadSafeRefCountObject, public LabeledObject
     rx::ImageImpl *getImplementation() const;
 
     bool orphaned() const;
+    // True if the source is an external buffer, such as a Metal texture, and not a GL object.
+    bool hasExternalSource() const;
     gl::InitState sourceInitState() const;
     void setInitState(gl::InitState initState);
 

@@ -375,11 +375,13 @@ bool Renderbuffer::isEGLImageSource() const
 
 InitState Renderbuffer::initState(GLenum /*binding*/, const gl::ImageIndex & /*imageIndex*/) const
 {
-    if (isEGLImageTarget())
+    if (isEGLImageTargetOfGLObject())
     {
         return sourceEGLImageInitState();
     }
 
+    // Like a texture target, a target of an image of an external buffer keeps its own init state,
+    // which starts as the image's (see setStorageEGLImageTarget()).
     return mState.mInitState;
 }
 
@@ -387,7 +389,7 @@ void Renderbuffer::setInitState(GLenum /*binding*/,
                                 const gl::ImageIndex & /*imageIndex*/,
                                 InitState initState)
 {
-    if (isEGLImageTarget())
+    if (isEGLImageTargetOfGLObject())
     {
         setSourceEGLImageInitState(initState);
     }
@@ -395,6 +397,19 @@ void Renderbuffer::setInitState(GLenum /*binding*/,
     {
         mState.mInitState = initState;
     }
+}
+
+angle::Result Renderbuffer::resolveDeferredInitForRelease(const Context *context)
+{
+    // The init state of a target of a GL object's image is the image's, and stays with it.
+    if (context == nullptr || !context->isRobustResourceInitEnabled() || context->isContextLost() ||
+        isEGLImageTargetOfGLObject() || mState.mInitState != InitState::MayNeedInit)
+    {
+        return angle::Result::Continue;
+    }
+    ANGLE_TRY(initializeContents(context, GL_NONE, ImageIndex()));
+    mState.mInitState = InitState::Initialized;
+    return angle::Result::Continue;
 }
 
 rx::FramebufferAttachmentObjectImpl *Renderbuffer::getAttachmentImpl() const
