@@ -298,14 +298,24 @@ void PageAgentProxy::didPaint(RenderObject& renderer, const LayoutRect& rect)
 
 void PageAgentProxy::didLayout()
 {
+    setFrameHighlightsNeedDisplay();
 }
 
 void PageAgentProxy::didScroll()
 {
+    setFrameHighlightsNeedDisplay();
 }
 
 void PageAgentProxy::didRecalculateStyle()
 {
+    setFrameHighlightsNeedDisplay();
+}
+
+void PageAgentProxy::setFrameHighlightsNeedDisplay()
+{
+    Ref inspectedPage = m_inspectedPage;
+    if (auto* client = inspectedPage->inspectorController().inspectorBackendClient())
+        client->setFrameHighlightsNeedDisplay();
 }
 
 } // namespace WebKit
