@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../http/tests/inspector/resources/inspector-test.js"></script>
+<script>
+function test()
+{
+    let suite = InspectorTest.createSyncSuite("ExecutionContextList");
+
+    let counter = 0;
+
+    function createFrameTarget()
+    {
+        let connection = {
+            _sendCommandToBackendWithCallback() { },
+            close() { },
+        };
+        let target = new WI.FrameTarget(null, `unit-test-frame-target-${++counter}`, "Frame", connection);
+        WI.targetManager.addTarget(target);
+        return target;
+    }
+
+    function navigateFrame(frameId, origin)
+    {
+        WI.networkManager.frameDidNavigate({
+            id: frameId,
+            parentId: WI.networkManager.mainFrame.id,
+            loaderId: `${frameId}-loader`,
+            url: `${origin}/`,
+            mimeType: "text/html",
+            securityOrigin: origin,
+            name: "",
+        });
+    }
+
+    // InspectorTest.expectShallowEqual compares objects by their properties, so it cannot tell two copies of a context apart.
+    function expectSameContexts(actual, expected, message)
+    {
+        InspectorTest.expectThat(actual.length === expected.length && actual.every((context, index) => context === expected[index]), message);
+    }
+
+    suite.addTestCase({
+        name: "ExecutionContextList.DeduplicatesByTargetAndId",
+        description: "ExecutionContextList should deduplicate contexts by (target, id) across Normal, User, and Internal types, while allowing identical ids from different targets.",
+        test() {
+            let list = new WI.ExecutionContextList;
+            let targetA = createFrameTarget();
+            let targetB = createFrameTarget();
+
+            try {
+                let normalA = new WI.ExecutionContext(targetA, 1, WI.ExecutionContext.Type.Normal, "", "frame-1");
+                let userA = new WI.ExecutionContext(targetA, 2, WI.ExecutionContext.Type.User, "UserWorld", "frame-1");
+                let internalA = new WI.ExecutionContext(targetA, 3, WI.ExecutionContext.Type.Internal, "InternalWorld", "frame-1");
+
+                InspectorTest.expectTrue(list.add(normalA), "Adding initial Normal context should succeed.");
+                InspectorTest.expectTrue(list.add(userA), "Adding initial User context should succeed.");
+                InspectorTest.expectTrue(list.add(internalA), "Adding initial Internal context should succeed.");
+                InspectorTest.expectEqual(list.contexts.length, 3, "List should contain all three contexts.");
+
+                let duplicateUserA = new WI.ExecutionContext(targetA, 2, WI.ExecutionContext.Type.User, "UserWorld", "frame-1");
+                let duplicateInternalA = new WI.ExecutionContext(targetA, 3, WI.ExecutionContext.Type.Internal, "InternalWorld", "frame-1");
+                InspectorTest.expectFalse(list.add(duplicateUserA), "Adding duplicate User context for same (target, id) should be rejected.");
+                InspectorTest.expectFalse(list.add(duplicateInternalA), "Adding duplicate Internal context for same (target, id) should be rejected.");
+                InspectorTest.expectEqual(list.contexts.length, 3, "Duplicate contexts should not be added to the list.");
+
+                let userB = new WI.ExecutionContext(targetB, 2, WI.ExecutionContext.Type.User, "UserWorld", "frame-1");
+                InspectorTest.expectTrue(list.add(userB), "Adding User context with same id on a different target should succeed.");
+                InspectorTest.expectEqual(list.contexts.length, 4, "List should contain the distinct target's context.");
+            } finally {
+                WI.targetManager.removeTarget(targetA);
+                WI.targetManager.removeTarget(targetB);
+            }
+        },
+    });
+
+    suite.addTestCase({
+        name: "ExecutionContextList.Remove",
+        description: "ExecutionContextList.remove should remove a context and clear pageExecutionContext when removing the Normal context.",
+        test() {
+            let list = new WI.ExecutionContextList;
+            let target = createFrameTarget();
+
+            try {
+                let normalContext = new WI.ExecutionContext(target, 1, WI.ExecutionContext.Type.Normal, "", "frame-1");
+                let userContext = new WI.ExecutionContext(target, 2, WI.ExecutionContext.Type.User, "UserWorld", "frame-1");
+
+                list.add(normalContext);
+                list.add(userContext);
+                InspectorTest.expectEqual(list.pageExecutionContext, normalContext, "pageExecutionContext should be set to the Normal context.");
+
+                InspectorTest.expectTrue(list.remove(userContext), "Removing an existing User context should return true.");
+                InspectorTest.expectFalse(list.remove(userContext), "Removing an already-removed context should return false.");
+                InspectorTest.expectEqual(list.contexts.length, 1, "Only the Normal context should remain.");
+                InspectorTest.expectEqual(list.pageExecutionContext, normalContext, "Removing a User context should keep pageExecutionContext intact.");
+
+                InspectorTest.expectTrue(list.remove(normalContext), "Removing the Normal context should return true.");
+                InspectorTest.expectEqual(list.contexts.length, 0, "List should be empty after removing the Normal context.");
+                InspectorTest.expectNull(list.pageExecutionContext, "Removing the Normal context should clear pageExecutionContext.");
+            } finally {
+                WI.targetManager.removeTarget(target);
+            }
+        },
+    });
+
+    suite.addTestCase({
+        name: "NetworkManager.ExecutionContextDestroyed.RemovesFromFrameAndFrameTarget",
+        description: "NetworkManager.executionContextDestroyed should remove the matching context from both its WI.FrameTarget and its WI.Frame.",
+        test() {
+            let id = ++counter;
+            let frameId = `unit-test-frame-${id}`;
+            let target = createFrameTarget();
+
+            try {
+                navigateFrame(frameId, `http://destroy-test-${id}.test`);
+                let frame = WI.networkManager.frameForIdentifier(frameId);
+                InspectorTest.expectNotNull(frame, "Frame should exist.");
+
+                WI.networkManager.executionContextCreated(target, {id: 1, type: "normal", name: "", frameId});
+                WI.networkManager.executionContextCreated(target, {id: 2, type: "user", name: "IsolatedWorld", frameId});
+
+                InspectorTest.expectEqual(target.executionContextList.contexts.length, 2, "FrameTarget should have 2 contexts.");
+                InspectorTest.expectEqual(frame.executionContextList.contexts.length, 2, "Frame should have 2 contexts.");
+
+                let removedFromTarget = null;
+                let removedFromFrame = null;
+                let targetListener = target.addEventListener(WI.FrameTarget.Event.ExecutionContextRemoved, (event) => {
+                    removedFromTarget = event.data.context;
+                });
+                let frameListener = frame.addEventListener(WI.Frame.Event.ExecutionContextRemoved, (event) => {
+                    removedFromFrame = event.data.context;
+                });
+
+                WI.networkManager.executionContextDestroyed(target, 2);
+
+                target.removeEventListener(WI.FrameTarget.Event.ExecutionContextRemoved, targetListener);
+                frame.removeEventListener(WI.Frame.Event.ExecutionContextRemoved, frameListener);
+
+                InspectorTest.expectEqual(removedFromTarget?.id, 2, "FrameTarget.Event.ExecutionContextRemoved should fire with context id 2.");
+                InspectorTest.expectEqual(removedFromFrame?.id, 2, "Frame.Event.ExecutionContextRemoved should fire with context id 2.");
+                InspectorTest.expectEqual(removedFromTarget, removedFromFrame, "Both events should reference the same WI.ExecutionContext instance.");
+                InspectorTest.expectEqual(target.executionContextList.contexts.length, 1, "FrameTarget should have 1 remaining context.");
+                InspectorTest.expectEqual(frame.executionContextList.contexts.length, 1, "Frame should have 1 remaining context.");
+                InspectorTest.expectEqual(frame.pageExecutionContext?.id, 1, "Frame's pageExecutionContext should remain intact.");
+            } finally {
+                WI.networkManager.frameDidDetach(frameId);
+                WI.targetManager.removeTarget(target);
+            }
+        },
+    });
+
+    suite.addTestCase({
+        name: "NetworkManager.ExecutionContextDestroyed.BeforeFrameKnown",
+        description: "A context destroyed on a FrameTarget before its WI.Frame exists should not be adopted when the frame later appears.",
+        test() {
+            let id = ++counter;
+            let frameId = `unit-test-frame-${id}`;
+            let target = createFrameTarget();
+
+            try {
+                WI.networkManager.executionContextCreated(target, {id: 1, type: "normal", name: "", frameId});
+                WI.networkManager.executionContextCreated(target, {id: 2, type: "user", name: "TransientWorld", frameId});
+                WI.networkManager.executionContextDestroyed(target, 2);
+
+                InspectorTest.expectEqual(target.executionContextList.contexts.length, 1, "Destroyed context should be removed from FrameTarget before frame exists.");
+
+                navigateFrame(frameId, `http://destroy-before-frame-${id}.test`);
+                let frame = WI.networkManager.frameForIdentifier(frameId);
+                InspectorTest.expectEqual(frame.executionContextList.contexts.length, 1, "Frame should adopt only the surviving context.");
+                InspectorTest.expectEqual(frame.executionContextList.contexts[0].id, 1, "Only the Normal context should be present on the frame.");
+            } finally {
+                WI.networkManager.frameDidDetach(frameId);
+                WI.targetManager.removeTarget(target);
+            }
+        },
+    });
+
+    suite.addTestCase({
+        name: "NetworkManager.ExecutionContextDestroyed.PageTarget",
+        description: "Without Site Isolation, NetworkManager.executionContextDestroyed should remove the page target's context from its WI.Frame.",
+        test() {
+            let id = ++counter;
+            let frameId = `unit-test-frame-${id}`;
+
+            // The page's own contexts share this target, so use identifiers far above theirs.
+            let normalId = 900000 + (id * 10);
+            let userId = normalId + 1;
+
+            try {
+                navigateFrame(frameId, `http://destroy-page-target-${id}.test`);
+                let frame = WI.networkManager.frameForIdentifier(frameId);
+
+                WI.networkManager.executionContextCreated(WI.pageTarget, {id: normalId, type: "normal", name: "", frameId});
+                WI.networkManager.executionContextCreated(WI.pageTarget, {id: userId, type: "user", name: "IsolatedWorld", frameId});
+                InspectorTest.expectEqual(frame.executionContextList.contexts.length, 2, "Frame should have 2 contexts.");
+
+                let removedContexts = [];
+                let listener = frame.addEventListener(WI.Frame.Event.ExecutionContextRemoved, (event) => {
+                    removedContexts.push(event.data.context);
+                });
+
+                WI.networkManager.executionContextDestroyed(WI.pageTarget, userId);
+                WI.networkManager.executionContextDestroyed(WI.pageTarget, userId);
+
+                frame.removeEventListener(WI.Frame.Event.ExecutionContextRemoved, listener);
+
+                InspectorTest.expectEqual(removedContexts.length, 1, "Frame.Event.ExecutionContextRemoved should fire once, even if the context is destroyed again.");
+                InspectorTest.expectEqual(removedContexts[0]?.id, userId, "Frame.Event.ExecutionContextRemoved should fire for the destroyed context.");
+                InspectorTest.expectEqual(frame.executionContextList.contexts.length, 1, "Frame should have 1 remaining context.");
+                InspectorTest.expectEqual(frame.pageExecutionContext?.id, normalId, "Frame's pageExecutionContext should remain intact.");
+            } finally {
+                WI.networkManager.frameDidDetach(frameId);
+            }
+        },
+    });
+
+    suite.addTestCase({
+        name: "NetworkManager.ExecutionContextDestroyed.AfterRuntimeReenable",
+        description: "Contexts announced again by Runtime.enable should not replace the ones a WI.FrameTarget and its WI.Frame share, so a later executionContextDestroyed removes the context from both.",
+        test() {
+            let id = ++counter;
+            let frameId = `unit-test-frame-${id}`;
+            let target = createFrameTarget();
+
+            try {
+                navigateFrame(frameId, `http://reenable-test-${id}.test`);
+                let frame = WI.networkManager.frameForIdentifier(frameId);
+
+                let normalPayload = {id: 1, type: "normal", name: "", frameId};
+                let userPayload = {id: 2, type: "user", name: "IsolatedWorld", frameId};
+                WI.networkManager.executionContextCreated(target, normalPayload);
+                WI.networkManager.executionContextCreated(target, userPayload);
+                let [normalContext, userContext] = target.executionContextList.contexts;
+
+                // Runtime.disable followed by Runtime.enable announces the same contexts again.
+                WI.networkManager.executionContextCreated(target, normalPayload);
+                WI.networkManager.executionContextCreated(target, userPayload);
+
+                InspectorTest.expectEqual(target.executionContext, normalContext, "FrameTarget should keep its Normal context.");
+                expectSameContexts(target.executionContextList.contexts, [normalContext, userContext], "FrameTarget should keep its original contexts.");
+                expectSameContexts(frame.executionContextList.contexts, [normalContext, userContext], "Frame should keep the contexts it shares with the FrameTarget.");
+
+                WI.networkManager.executionContextDestroyed(target, 2);
+
+                expectSameContexts(target.executionContextList.contexts, [normalContext], "FrameTarget should remove the destroyed context.");
+                expectSameContexts(frame.executionContextList.contexts, [normalContext], "Frame should remove the destroyed context.");
+            } finally {
+                WI.networkManager.frameDidDetach(frameId);
+                WI.targetManager.removeTarget(target);
+            }
+        },
+    });
+
+    suite.addTestCase({
+        name: "NetworkManager.ExecutionContextDestroyed.NormalContext",
+        description: "Destroying a Normal context should clear it from its WI.FrameTarget and WI.Frame, and the next Normal context should replace the contexts that outlived it.",
+        test() {
+            let id = ++counter;
+            let frameId = `unit-test-frame-${id}`;
+            let target = createFrameTarget();
+
+            try {
+                navigateFrame(frameId, `http://destroy-normal-test-${id}.test`);
+                let frame = WI.networkManager.frameForIdentifier(frameId);
+
+                WI.networkManager.executionContextCreated(target, {id: 1, type: "normal", name: "", frameId});
+                WI.networkManager.executionContextCreated(target, {id: 2, type: "user", name: "IsolatedWorld", frameId});
+                let userContext = target.executionContextList.contexts[1];
+
+                let nameChangeCount = 0;
+                let nameChangedListener = target.addEventListener(WI.Target.Event.NameChanged, (event) => {
+                    ++nameChangeCount;
+                });
+
+                WI.networkManager.executionContextDestroyed(target, 1);
+
+                target.removeEventListener(WI.Target.Event.NameChanged, nameChangedListener);
+
+                InspectorTest.expectNull(target.executionContext, "FrameTarget should no longer have a Normal context.");
+                InspectorTest.expectEqual(nameChangeCount, 1, "FrameTarget should dispatch NameChanged once.");
+                InspectorTest.expectNull(frame.pageExecutionContext, "Frame should no longer have a page execution context.");
+                expectSameContexts(target.executionContextList.contexts, [userContext], "FrameTarget should keep the User context.");
+                expectSameContexts(frame.executionContextList.contexts, [userContext], "Frame should keep the User context.");
+
+                WI.networkManager.executionContextCreated(target, {id: 3, type: "normal", name: "", frameId});
+                let newNormalContext = target.executionContext;
+
+                InspectorTest.expectEqual(newNormalContext?.id, 3, "FrameTarget should adopt the new Normal context.");
+                InspectorTest.expectEqual(frame.pageExecutionContext, newNormalContext, "Frame should adopt the new Normal context.");
+                expectSameContexts(target.executionContextList.contexts, [newNormalContext], "FrameTarget should drop the context that outlived the destroyed Normal context.");
+                expectSameContexts(frame.executionContextList.contexts, [newNormalContext], "Frame should drop the context that outlived the destroyed Normal context.");
+            } finally {
+                WI.networkManager.frameDidDetach(frameId);
+                WI.targetManager.removeTarget(target);
+            }
+        },
+    });
+
+    suite.addTestCase({
+        name: "NetworkManager.ExecutionContextCreated.ContextsBeforeFirstNormalContext",
+        description: "A first Normal context should not replace contexts announced before it.",
+        test() {
+            let id = ++counter;
+            let frameId = `unit-test-frame-${id}`;
+            let target = createFrameTarget();
+
+            try {
+                navigateFrame(frameId, `http://first-normal-test-${id}.test`);
+                let frame = WI.networkManager.frameForIdentifier(frameId);
+
+                WI.networkManager.executionContextCreated(target, {id: 1, type: "user", name: "IsolatedWorld", frameId});
+                WI.networkManager.executionContextCreated(target, {id: 2, type: "normal", name: "", frameId});
+                let [userContext, normalContext] = target.executionContextList.contexts;
+
+                InspectorTest.expectEqual(normalContext?.id, 2, "FrameTarget should list the Normal context.");
+                expectSameContexts(target.executionContextList.contexts, [userContext, normalContext], "FrameTarget should keep the User context.");
+                expectSameContexts(frame.executionContextList.contexts, [userContext, normalContext], "Frame should keep the User context.");
+            } finally {
+                WI.networkManager.frameDidDetach(frameId);
+                WI.targetManager.removeTarget(target);
+            }
+        },
+    });
+
+    suite.addTestCase({
+        name: "NetworkManager.ExecutionContextDestroyed.RemovesFromFrameFirst",
+        description: "NetworkManager.executionContextDestroyed should remove a context from its WI.Frame before its WI.FrameTarget, so a listener that picks a replacement from the frames, like the Quick Console, cannot pick the destroyed context.",
+        test() {
+            let id = ++counter;
+            let frameId = `unit-test-frame-${id}`;
+            let target = createFrameTarget();
+
+            try {
+                navigateFrame(frameId, `http://destroy-order-test-${id}.test`);
+                let frame = WI.networkManager.frameForIdentifier(frameId);
+
+                WI.networkManager.executionContextCreated(target, {id: 1, type: "normal", name: "", frameId});
+                WI.networkManager.executionContextCreated(target, {id: 2, type: "user", name: "IsolatedWorld", frameId});
+
+                let removals = [];
+                let frameListener = WI.Frame.addEventListener(WI.Frame.Event.ExecutionContextRemoved, (event) => {
+                    if (event.target === frame)
+                        removals.push({source: "frame", pageExecutionContext: frame.pageExecutionContext});
+                });
+                let targetListener = WI.FrameTarget.addEventListener(WI.FrameTarget.Event.ExecutionContextRemoved, (event) => {
+                    if (event.target === target)
+                        removals.push({source: "frame-target", pageExecutionContext: frame.pageExecutionContext});
+                });
+
+                WI.networkManager.executionContextDestroyed(target, 1);
+
+                WI.Frame.removeEventListener(WI.Frame.Event.ExecutionContextRemoved, frameListener);
+                WI.FrameTarget.removeEventListener(WI.FrameTarget.Event.ExecutionContextRemoved, targetListener);
+
+                InspectorTest.expectShallowEqual(removals.map((removal) => removal.source), ["frame", "frame-target"], "Frame should announce the removal before the FrameTarget.");
+                InspectorTest.expectThat(removals.every((removal) => !removal.pageExecutionContext), "Frame should no longer have the destroyed context as its page execution context when either removal is announced.");
+            } finally {
+                WI.networkManager.frameDidDetach(frameId);
+                WI.targetManager.removeTarget(target);
+            }
+        },
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+</head>
+<body onload="runTest()">
+<p>Tests ExecutionContextList deduplication and removal, and NetworkManager.executionContextDestroyed propagation.</p>
+</body>
+</html>

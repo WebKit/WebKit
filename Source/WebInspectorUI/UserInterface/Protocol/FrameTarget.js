@@ -30,6 +30,7 @@ WI.FrameTarget = class FrameTarget extends WI.Target
         super(parentTarget, targetId, name, WI.TargetType.Frame, connection, options);
 
         this._executionContextList = new WI.ExecutionContextList;
+        this._executionContextWasRemoved = false;
 
         WI.networkManager.addEventListener(WI.NetworkManager.Event.FrameWasAdded, this._handleFrameWasAdded, this);
     }
@@ -55,10 +56,12 @@ WI.FrameTarget = class FrameTarget extends WI.Target
 
     addExecutionContext(context)
     {
-        // On navigation, a new Normal context replaces all prior contexts.
-        if (context.type === WI.ExecutionContext.Type.Normal && this._executionContext) {
+        // On navigation, a new Normal context replaces all prior contexts, including any that outlived a
+        // destroyed Normal context. Re-enabling Runtime announces the current Normal context again.
+        if (context.type === WI.ExecutionContext.Type.Normal && (this._executionContext ? this._executionContext.id !== context.id : this._executionContextWasRemoved)) {
             this._executionContextList.clear();
             this._executionContext = null;
+            this._executionContextWasRemoved = false;
         }
 
         if (!this._executionContextList.add(context))
@@ -73,6 +76,33 @@ WI.FrameTarget = class FrameTarget extends WI.Target
         this.dispatchEventToListeners(WI.FrameTarget.Event.ExecutionContextAdded, {context});
     }
 
+    removeExecutionContext(context)
+    {
+        if (!this._executionContextList.remove(context))
+            return false;
+
+        if (this._executionContext === context) {
+            this._executionContext = null;
+            this._executionContextWasRemoved = true;
+            this._targetExecutionContextPromise = null;
+            this._setNameSourceFrame(null);
+            this.dispatchEventToListeners(WI.Target.Event.NameChanged);
+        }
+
+        this.dispatchEventToListeners(WI.FrameTarget.Event.ExecutionContextRemoved, {context});
+        return true;
+    }
+
+    removeExecutionContextWithIdentifier(executionContextId)
+    {
+        let context = this._executionContextList.contexts.find((existing) => existing.target === this && existing.id === executionContextId);
+        if (!context)
+            return null;
+
+        this.removeExecutionContext(context);
+        return context;
+    }
+
     ensureTargetExecutionContext()
     {
         this._targetExecutionContextPromise ||= this.executionContext
@@ -85,6 +115,7 @@ WI.FrameTarget = class FrameTarget extends WI.Target
     {
         this._executionContextList.clear();
         this._executionContext = null;
+        this._executionContextWasRemoved = false;
         this._targetExecutionContextPromise = null;
         this._setNameSourceFrame(null);
     }
@@ -146,4 +177,5 @@ WI.FrameTarget = class FrameTarget extends WI.Target
 
 WI.FrameTarget.Event = {
     ExecutionContextAdded: "frame-target-execution-context-added",
+    ExecutionContextRemoved: "frame-target-execution-context-removed",
 };

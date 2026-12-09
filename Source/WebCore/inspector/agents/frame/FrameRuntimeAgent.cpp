@@ -241,4 +241,10 @@ void FrameRuntimeAgent::didClearWindowObjectInWorld(DOMWrapperWorld& world)
     notifyContextCreated(globalObject, world);
 }
 
+void FrameRuntimeAgent::willDestroyJSWindowProxy(JSC::JSGlobalObject& globalObject)
+{
+    if (auto contextId = injectedScriptManager().discardInjectedScriptFor(globalObject))
+        m_frontendDispatcher->executionContextDestroyed(*contextId);
+}
+
 } // namespace WebCore

@@ -1,0 +1,27 @@
+Test that Runtime.executionContextDestroyed removes cleared isolated worlds from FrameTargets and Frames under site isolation.
+
+
+
+== Running test suite: SiteIsolation.Runtime.ExecutionContextDestroyed
+-- Running test case: SiteIsolation.Runtime.ExecutionContextDestroyed.MainFrameTarget
+PASS: FrameTarget and Frame should receive the same ExecutionContext instance.
+PASS: Main FrameTarget should contain the isolated world context.
+PASS: Main Frame should contain the isolated world context.
+PASS: Main FrameTarget should remove the isolated world context.
+PASS: Main Frame should remove the isolated world context.
+PASS: Main FrameTarget should no longer contain the destroyed context.
+PASS: Main Frame should no longer contain the destroyed context.
+PASS: Destroyed isolated world should not be re-reported when Runtime is re-enabled on main FrameTarget.
+PASS: Main FrameTarget and Frame should still share the main world context after Runtime is re-enabled.
+
+-- Running test case: SiteIsolation.Runtime.ExecutionContextDestroyed.CrossOriginIframeTarget
+PASS: Should have a cross-origin FrameTarget.
+PASS: Cross-origin FrameTarget should contain the isolated world context.
+PASS: Cross-origin Frame should be known.
+PASS: Cross-origin Frame should contain the isolated world context.
+PASS: Cross-origin FrameTarget should remove the isolated world context.
+PASS: Cross-origin Frame should remove the isolated world context.
+PASS: Cross-origin FrameTarget should no longer contain the destroyed context.
+PASS: Cross-origin Frame should no longer contain the destroyed context.
+PASS: Destroyed isolated world should not be re-reported when Runtime is re-enabled on cross-origin FrameTarget.
+

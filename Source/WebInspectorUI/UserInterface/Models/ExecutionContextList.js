@@ -54,6 +54,9 @@ WI.ExecutionContextList = class ExecutionContextList
             return false;
         }
 
+        if (this._contexts.some((existing) => existing.target === context.target && existing.id === context.id))
+            return false;
+
         this._contexts.push(context);
 
         // Under Site Isolation a frame's main-world context comes from its frame target.
@@ -61,6 +64,20 @@ WI.ExecutionContextList = class ExecutionContextList
             console.assert(!this._pageExecutionContext);
             this._pageExecutionContext = context;
         }
+
+        return true;
+    }
+
+    remove(context)
+    {
+        let index = this._contexts.indexOf(context);
+        if (index === -1)
+            return false;
+
+        this._contexts.splice(index, 1);
+
+        if (this._pageExecutionContext === context)
+            this._pageExecutionContext = null;
 
         return true;
     }

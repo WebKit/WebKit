@@ -155,6 +155,7 @@
 #include "JSFile.h"
 #include "JSInternals.h"
 #include "JSNode.h"
+#include "JSWindowProxy.h"
 #include "LayoutIntegrationLineLayout.h"
 #include "LegacySchemeRegistry.h"
 #include "LoaderStrategy.h"
@@ -5195,6 +5196,24 @@ JSC::JSValue Internals::evaluateInWorldIgnoringException(const String& name, con
     CheckedRef scriptController = document->frame()->script();
     auto world = ScriptController::createWorld(name);
     return scriptController->executeScriptInWorldIgnoringException(world, source, JSC::SourceTaintedOrigin::Untainted);
+}
+
+void Internals::clearWorldWrappers(const String& name)
+{
+    RefPtr document = contextDocument();
+    RefPtr frame = document ? document->frame() : nullptr;
+    if (!frame)
+        return;
+
+    Vector<Ref<DOMWrapperWorld>> worldsToClear;
+    for (auto& windowProxy : protect(frame->windowProxy())->jsWindowProxiesAsVector()) {
+        Ref world = windowProxy->world();
+        if (world->isNonNormal() && world->name() == name)
+            worldsToClear.append(WTF::move(world));
+    }
+
+    for (auto& world : borrow(worldsToClear))
+        world->clearWrappers();
 }
 
 #if !PLATFORM(MAC)

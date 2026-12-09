@@ -30,6 +30,7 @@
 #include <JavaScriptCore/ArrayBufferView.h>
 #include <JavaScriptCore/HeapCellInlines.h>
 #include <JavaScriptCore/JSArrayBufferView.h>
+#include <JavaScriptCore/JSLock.h>
 #include <JavaScriptCore/SlotVisitorInlines.h>
 #include <JavaScriptCore/WeakInlines.h>
 #include <wtf/MainThread.h>
@@ -55,9 +56,7 @@ DOMWrapperWorld::~DOMWrapperWorld()
     ASSERT(clientData);
     downcast<JSVMClientData>(clientData)->forgetWorld(*this);
 
-    // These items are created lazily.
-    while (!m_jsWindowProxies.isEmpty())
-        protect(*m_jsWindowProxies.begin())->destroyJSWindowProxy(*this);
+    ASSERT(m_jsWindowProxies.isEmpty());
 }
 
 WTF_MAKE_STRUCT_TZONE_ALLOCATED_IMPL(DOMWrapperWorld::ArrayBufferViewWrapper);
@@ -107,6 +106,8 @@ void DOMWrapperWorld::cacheArrayBufferViewWrapper(JSC::ArrayBufferView& view, JS
 
 void DOMWrapperWorld::clearWrappers()
 {
+    JSLockHolder lock(m_vm);
+
     if (!m_eventListeners.computeIsEmpty()) {
         RELEASE_LOG_ERROR(Bindings, "DOMWrapperWorld::clearWrappers() called when there were still registered event listeners");
         auto eventListeners = std::exchange(m_eventListeners, { });
@@ -120,6 +121,17 @@ void DOMWrapperWorld::clearWrappers()
     // These items are created lazily.
     while (!m_jsWindowProxies.isEmpty())
         protect(*m_jsWindowProxies.begin())->destroyJSWindowProxy(*this);
+}
+
+void DOMWrapperWorld::retire()
+{
+    ASSERT(isNonNormal());
+    m_isRetired = true;
+
+    // Clearing wrappers would stop the event listeners this world registered, so a world that still has
+    // listeners keeps its JSWindowProxies until each frame navigates; see WindowProxy::setDOMWindow().
+    if (m_eventListeners.computeIsEmpty())
+        clearWrappers();
 }
 
 void DOMWrapperWorld::addEventListener(JSEventListener& listener)

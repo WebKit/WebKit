@@ -1098,6 +1098,7 @@ enum LayerType {
 
     boolean isFromCurrentWorld(any obj);
     any evaluateInWorldIgnoringException(DOMString name, DOMString source);
+    undefined clearWorldWrappers(DOMString name);
 
     undefined setUsesOverlayScrollbars(boolean enabled);
 

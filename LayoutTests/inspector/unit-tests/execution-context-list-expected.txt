@@ -1,0 +1,75 @@
+Tests ExecutionContextList deduplication and removal, and NetworkManager.executionContextDestroyed propagation.
+
+
+== Running test suite: ExecutionContextList
+-- Running test case: ExecutionContextList.DeduplicatesByTargetAndId
+PASS: Adding initial Normal context should succeed.
+PASS: Adding initial User context should succeed.
+PASS: Adding initial Internal context should succeed.
+PASS: List should contain all three contexts.
+PASS: Adding duplicate User context for same (target, id) should be rejected.
+PASS: Adding duplicate Internal context for same (target, id) should be rejected.
+PASS: Duplicate contexts should not be added to the list.
+PASS: Adding User context with same id on a different target should succeed.
+PASS: List should contain the distinct target's context.
+
+-- Running test case: ExecutionContextList.Remove
+PASS: pageExecutionContext should be set to the Normal context.
+PASS: Removing an existing User context should return true.
+PASS: Removing an already-removed context should return false.
+PASS: Only the Normal context should remain.
+PASS: Removing a User context should keep pageExecutionContext intact.
+PASS: Removing the Normal context should return true.
+PASS: List should be empty after removing the Normal context.
+PASS: Removing the Normal context should clear pageExecutionContext.
+
+-- Running test case: NetworkManager.ExecutionContextDestroyed.RemovesFromFrameAndFrameTarget
+PASS: Frame should exist.
+PASS: FrameTarget should have 2 contexts.
+PASS: Frame should have 2 contexts.
+PASS: FrameTarget.Event.ExecutionContextRemoved should fire with context id 2.
+PASS: Frame.Event.ExecutionContextRemoved should fire with context id 2.
+PASS: Both events should reference the same WI.ExecutionContext instance.
+PASS: FrameTarget should have 1 remaining context.
+PASS: Frame should have 1 remaining context.
+PASS: Frame's pageExecutionContext should remain intact.
+
+-- Running test case: NetworkManager.ExecutionContextDestroyed.BeforeFrameKnown
+PASS: Destroyed context should be removed from FrameTarget before frame exists.
+PASS: Frame should adopt only the surviving context.
+PASS: Only the Normal context should be present on the frame.
+
+-- Running test case: NetworkManager.ExecutionContextDestroyed.PageTarget
+PASS: Frame should have 2 contexts.
+PASS: Frame.Event.ExecutionContextRemoved should fire once, even if the context is destroyed again.
+PASS: Frame.Event.ExecutionContextRemoved should fire for the destroyed context.
+PASS: Frame should have 1 remaining context.
+PASS: Frame's pageExecutionContext should remain intact.
+
+-- Running test case: NetworkManager.ExecutionContextDestroyed.AfterRuntimeReenable
+PASS: FrameTarget should keep its Normal context.
+PASS: FrameTarget should keep its original contexts.
+PASS: Frame should keep the contexts it shares with the FrameTarget.
+PASS: FrameTarget should remove the destroyed context.
+PASS: Frame should remove the destroyed context.
+
+-- Running test case: NetworkManager.ExecutionContextDestroyed.NormalContext
+PASS: FrameTarget should no longer have a Normal context.
+PASS: FrameTarget should dispatch NameChanged once.
+PASS: Frame should no longer have a page execution context.
+PASS: FrameTarget should keep the User context.
+PASS: Frame should keep the User context.
+PASS: FrameTarget should adopt the new Normal context.
+PASS: Frame should adopt the new Normal context.
+PASS: FrameTarget should drop the context that outlived the destroyed Normal context.
+PASS: Frame should drop the context that outlived the destroyed Normal context.
+
+-- Running test case: NetworkManager.ExecutionContextCreated.ContextsBeforeFirstNormalContext
+PASS: FrameTarget should list the Normal context.
+PASS: FrameTarget should keep the User context.
+PASS: Frame should keep the User context.
+
+-- Running test case: NetworkManager.ExecutionContextDestroyed.RemovesFromFrameFirst
+PASS: Frame should announce the removal before the FrameTarget.
+PASS: Frame should no longer have the destroyed context as its page execution context when either removal is announced.
+

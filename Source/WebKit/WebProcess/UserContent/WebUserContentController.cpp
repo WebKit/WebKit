@@ -191,7 +191,10 @@ void WebUserContentController::addContentWorldIfNecessary(const ContentWorldData
 
 void WebUserContentController::removeContentWorld(ContentWorldIdentifier worldIdentifier)
 {
-    ASSERT(worldIdentifier != pageContentWorldIdentifier());
+    if (worldIdentifier == pageContentWorldIdentifier()) {
+        ASSERT_NOT_REACHED();
+        return;
+    }
 
     for (auto weakController : userContentControllers().values()) {
         if (RefPtr controller = weakController.get())
@@ -204,7 +207,13 @@ void WebUserContentController::removeContentWorld(ContentWorldIdentifier worldId
         return;
     }
 
+    Ref world = it->value;
     worldMap().remove(it);
+
+    // Only retire worlds created for this identifier; on GTK/WPE, addContentWorldIfNecessary
+    // may map a UI-process identifier to an existing web-extension-created world.
+    if (world->identifier() == worldIdentifier)
+        protect(world->coreWorld())->retire();
 }
 
 void WebUserContentController::addUserScripts(Vector<WebUserScriptData>&& userScripts, InjectUserScriptImmediately immediately)

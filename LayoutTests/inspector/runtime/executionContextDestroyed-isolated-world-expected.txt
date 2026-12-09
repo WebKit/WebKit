@@ -1,0 +1,19 @@
+
+Test that Runtime.executionContextDestroyed is dispatched when an isolated world is cleared and that it is neither re-reported on Runtime.enable nor resurrected on navigation.
+
+
+== Running test suite: Runtime.executionContextDestroyed.IsolatedWorld
+-- Running test case: Runtime.executionContextDestroyed.IsolatedWorld.ClearWrappers
+PASS: Received Runtime.executionContextCreated for isolated world.
+PASS: Execution context should be internal.
+PASS: Received Runtime.executionContextDestroyed for the isolated world's executionContextId.
+
+-- Running test case: Runtime.executionContextDestroyed.IsolatedWorld.NotReportedAfterReenable
+PASS: Destroyed isolated world should not be re-reported after Runtime.disable and Runtime.enable.
+
+-- Running test case: Runtime.executionContextDestroyed.IsolatedWorld.NotResurrectedAfterNavigation
+PASS: Received Runtime.executionContextCreated for subframe isolated world.
+PASS: Received Runtime.executionContextDestroyed for the subframe isolated world's executionContextId.
+PASS: Navigation should not fire Runtime.executionContextCreated for the destroyed isolated world.
+PASS: Destroyed isolated world should not be present after navigation.
+

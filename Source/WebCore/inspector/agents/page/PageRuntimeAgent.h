@@ -39,6 +39,7 @@
 
 namespace JSC {
 class CallFrame;
+class JSGlobalObject;
 }
 
 namespace WebCore {
@@ -67,6 +68,7 @@ public:
     // InspectorInstrumentation
     void frameNavigated(LocalFrame&);
     void didClearWindowObjectInWorld(LocalFrame&, DOMWrapperWorld&);
+    void willDestroyJSWindowProxy(JSC::JSGlobalObject&);
     void didReceiveMainResourceError(LocalFrame&);
 
     bool ignoreDidClearWindowObject() const { return m_ignoreDidClearWindowObject; }

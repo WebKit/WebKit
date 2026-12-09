@@ -29,6 +29,7 @@
 #include "FrameConsoleClient.h"
 #include "FrameLoader.h"
 #include "GarbageCollectionController.h"
+#include "InspectorInstrumentation.h"
 #include "JSDOMWindowBase.h"
 #include "JSWindowProxy.h"
 #include "LocalFrame.h"
@@ -118,25 +119,34 @@ void WindowProxy::replaceFrame(Frame& frame)
 void WindowProxy::destroyJSWindowProxy(DOMWrapperWorld& world, Frame* frameForNotification)
 {
     ASSERT(m_jsWindowProxies.contains(&world));
-#if ENABLE(WEBDRIVER_BIDI)
-    RefPtr<DOMWindow> window;
-    if (auto iterator = m_jsWindowProxies.find(&world); iterator != m_jsWindowProxies.end())
-        window = &iterator->value->wrapped();
-#endif
-    m_jsWindowProxies.remove(&world);
-
-#if ENABLE(WEBDRIVER_BIDI)
-    // Notify about realm destruction for automation.
-    // Use frameForNotification if provided (during detachment), otherwise use m_frame.
-    RefPtr frame = frameForNotification ? frameForNotification : m_frame.get();
-    if (frame && window) {
-        if (RefPtr localFrame = dynamicDowncast<LocalFrame>(*frame))
-            AutomationInstrumentation::scriptRealmDestroyed(*localFrame, *window, world);
+    JSLockHolder lock(world.vm());
+    Ref protectedWorld { world };
+    Strong<JSWindowProxy> jsWindowProxy;
+    if (auto iterator = m_jsWindowProxies.find(&world); iterator != m_jsWindowProxies.end()) {
+        jsWindowProxy.swap(iterator->value);
+        m_jsWindowProxies.remove(iterator);
     }
-#else
-    UNUSED_PARAM(frameForNotification);
-#endif
+
     world.didDestroyWindowProxy(this);
+
+    if (jsWindowProxy) {
+        // Only notify Inspector while m_frame is still attached; during Frame::~Frame() -> detachFromFrame(),
+        // LocalFrame and its FrameInspectorController have already been destroyed.
+        if (RefPtr localFrame = dynamicDowncast<LocalFrame>(m_frame)) {
+            if (auto* globalObject = jsWindowProxy->window())
+                InspectorInstrumentation::willDestroyJSWindowProxy(*localFrame, *globalObject);
+        }
+#if ENABLE(WEBDRIVER_BIDI)
+        // Notify about realm destruction for automation.
+        // Use frameForNotification if provided (during detachment), otherwise use m_frame.
+        if (RefPtr frame = frameForNotification ? frameForNotification : m_frame.get()) {
+            if (RefPtr localFrame = dynamicDowncast<LocalFrame>(*frame))
+                AutomationInstrumentation::scriptRealmDestroyed(*localFrame, protect(jsWindowProxy->wrapped()), world);
+        }
+#else
+        UNUSED_PARAM(frameForNotification);
+#endif
+    }
 }
 
 JSWindowProxy& WindowProxy::createJSWindowProxy(DOMWrapperWorld& world)
@@ -223,6 +233,12 @@ void WindowProxy::setDOMWindow(DOMWindow* newDOMWindow)
         if (&windowProxy->wrapped() == newDOMWindow)
             continue;
 
+        // A retired world only kept its JSWindowProxy for the event listeners it registered on the previous document.
+        if (windowProxy->world().isRetired()) {
+            destroyJSWindowProxy(protect(windowProxy->world()));
+            continue;
+        }
+
 #if ENABLE(WEBDRIVER_BIDI)
         Ref oldWindow = windowProxy->wrapped();
 #endif
@@ -285,6 +301,10 @@ JSWindowProxy* WindowProxy::jsWindowProxy(DOMWrapperWorld& world)
 
     if (auto* existingProxy = existingJSWindowProxy(world))
         return existingProxy;
+
+    // Creating a JSWindowProxy for a retired world would bring its execution context back.
+    if (world.isRetired())
+        return nullptr;
 
     return &createJSWindowProxyWithInitializedScript(world);
 }

@@ -74,4 +74,15 @@
     [_remoteObject didObserveWorldWithName:scriptWorld.name];
 }
 
+// Unlike globalObjectIsAvailableForFrame, this is only sent for worlds that have a JSWindowProxy on the frame.
+- (void)webProcessPlugInBrowserContextController:(WKWebProcessPlugInBrowserContextController *)controller didClearWindowObjectForFrame:(WKWebProcessPlugInFrame *)frame inScriptWorld:(WKWebProcessPlugInScriptWorld *)scriptWorld
+{
+    if (scriptWorld == [WKWebProcessPlugInScriptWorld normalWorld]) {
+        [_remoteObject didClearWindowObjectForNormalWorld];
+        return;
+    }
+
+    [_remoteObject didClearWindowObjectForWorldWithName:scriptWorld.name];
+}
+
 @end

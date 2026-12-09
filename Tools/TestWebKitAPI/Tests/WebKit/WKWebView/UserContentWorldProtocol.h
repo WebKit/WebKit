@@ -31,5 +31,7 @@
 - (void)didObserveWorldWithName:(NSString *)name;
 - (void)didObserveMainFrame;
 - (void)didObserveSubframe;
+- (void)didClearWindowObjectForNormalWorld;
+- (void)didClearWindowObjectForWorldWithName:(NSString *)name;
 
 @end

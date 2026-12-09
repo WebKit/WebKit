@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../http/tests/inspector/resources/protocol-test.js"></script>
+<script>
+const testWorldName = "InspectorTestDestroyedIsolatedWorld";
+
+function createIsolatedWorld() {
+    if (window.internals)
+        window.internals.evaluateInWorldIgnoringException(testWorldName, "42");
+}
+
+function clearIsolatedWorld() {
+    if (window.internals)
+        window.internals.clearWorldWrappers(testWorldName);
+}
+
+function createSubframeIsolatedWorld() {
+    let subframe = document.getElementById("subframe");
+    if (subframe.contentWindow.internals)
+        subframe.contentWindow.internals.evaluateInWorldIgnoringException(testWorldName, "42");
+}
+
+function clearSubframeIsolatedWorld() {
+    let subframe = document.getElementById("subframe");
+    if (subframe.contentWindow.internals)
+        subframe.contentWindow.internals.clearWorldWrappers(testWorldName);
+}
+
+function navigateSubframe() {
+    document.getElementById("subframe").src = "resources/frame-execution-context.html?after-clear";
+}
+
+function test()
+{
+    const testWorldName = "InspectorTestDestroyedIsolatedWorld";
+    let suite = ProtocolTest.createAsyncSuite("Runtime.executionContextDestroyed.IsolatedWorld");
+
+    let createdContextId = null;
+
+    function awaitIsolatedWorldContextCreated() {
+        return new Promise((resolve) => {
+            let listener = InspectorProtocol.addEventListener("Runtime.executionContextCreated", (messageObject) => {
+                let {context} = messageObject.params;
+                if (context.name !== testWorldName)
+                    return;
+
+                InspectorProtocol.removeEventListener("Runtime.executionContextCreated", listener);
+                resolve(context);
+            });
+        });
+    }
+
+    function awaitExecutionContextDestroyed(executionContextId) {
+        return new Promise((resolve) => {
+            let listener = InspectorProtocol.addEventListener("Runtime.executionContextDestroyed", (messageObject) => {
+                if (messageObject.params.executionContextId !== executionContextId)
+                    return;
+
+                InspectorProtocol.removeEventListener("Runtime.executionContextDestroyed", listener);
+                resolve();
+            });
+        });
+    }
+
+    suite.addTestCase({
+        name: "Runtime.executionContextDestroyed.IsolatedWorld.ClearWrappers",
+        description: "Test that clearing an isolated world's wrappers dispatches Runtime.executionContextDestroyed with the matching id.",
+        async test() {
+            await Promise.all([
+                InspectorProtocol.awaitCommand({method: "Page.enable"}),
+                InspectorProtocol.awaitCommand({method: "Runtime.enable"}),
+            ]);
+
+            let createdPromise = awaitIsolatedWorldContextCreated();
+
+            await InspectorProtocol.awaitCommand({
+                method: "Runtime.evaluate",
+                params: {
+                    expression: `createIsolatedWorld()`,
+                },
+            });
+
+            let createdContext = await createdPromise;
+            createdContextId = createdContext.id;
+            ProtocolTest.pass("Received Runtime.executionContextCreated for isolated world.");
+            ProtocolTest.expectEqual(createdContext.type, "internal", "Execution context should be internal.");
+
+            let destroyedPromise = awaitExecutionContextDestroyed(createdContextId);
+
+            await InspectorProtocol.awaitCommand({
+                method: "Runtime.evaluate",
+                params: {
+                    expression: `clearIsolatedWorld()`,
+                },
+            });
+
+            await destroyedPromise;
+            ProtocolTest.pass("Received Runtime.executionContextDestroyed for the isolated world's executionContextId.");
+        },
+    });
+
+    suite.addTestCase({
+        name: "Runtime.executionContextDestroyed.IsolatedWorld.NotReportedAfterReenable",
+        description: "Test that disabling and re-enabling Runtime does not re-report a destroyed isolated world.",
+        async test() {
+            await InspectorProtocol.awaitCommand({method: "Runtime.disable"});
+
+            let reportedContexts = [];
+            let listener = InspectorProtocol.addEventListener("Runtime.executionContextCreated", (messageObject) => {
+                reportedContexts.push(messageObject.params.context);
+            });
+
+            await InspectorProtocol.awaitCommand({method: "Runtime.enable"});
+            InspectorProtocol.removeEventListener("Runtime.executionContextCreated", listener);
+
+            let reReported = reportedContexts.some((context) => context.name === testWorldName || context.id === createdContextId);
+            ProtocolTest.expectFalse(reReported, "Destroyed isolated world should not be re-reported after Runtime.disable and Runtime.enable.");
+        },
+    });
+
+    suite.addTestCase({
+        name: "Runtime.executionContextDestroyed.IsolatedWorld.NotResurrectedAfterNavigation",
+        description: "Test that navigating a frame does not resurrect a previously destroyed isolated world.",
+        async test() {
+            let createdPromise = awaitIsolatedWorldContextCreated();
+
+            await InspectorProtocol.awaitCommand({
+                method: "Runtime.evaluate",
+                params: {
+                    expression: `createSubframeIsolatedWorld()`,
+                },
+            });
+
+            let subframeIsolatedContext = await createdPromise;
+            ProtocolTest.pass("Received Runtime.executionContextCreated for subframe isolated world.");
+
+            let destroyedPromise = awaitExecutionContextDestroyed(subframeIsolatedContext.id);
+
+            await InspectorProtocol.awaitCommand({
+                method: "Runtime.evaluate",
+                params: {
+                    expression: `clearSubframeIsolatedWorld()`,
+                },
+            });
+
+            await destroyedPromise;
+            ProtocolTest.pass("Received Runtime.executionContextDestroyed for the subframe isolated world's executionContextId.");
+
+            // Watch for the destroyed world for the whole navigation, not just until the new main world appears.
+            let recreatedIsolatedWorld = false;
+            let recreatedListener = InspectorProtocol.addEventListener("Runtime.executionContextCreated", (messageObject) => {
+                if (messageObject.params.context.name === testWorldName)
+                    recreatedIsolatedWorld = true;
+            });
+
+            let subframeNavigatedContextPromise = new Promise((resolve) => {
+                let listener = InspectorProtocol.addEventListener("Runtime.executionContextCreated", (messageObject) => {
+                    let {context} = messageObject.params;
+                    if (context.frameId !== subframeIsolatedContext.frameId || context.type !== "normal")
+                        return;
+
+                    InspectorProtocol.removeEventListener("Runtime.executionContextCreated", listener);
+                    resolve();
+                });
+            });
+
+            let frameNavigatedPromise = new Promise((resolve) => {
+                let listener = InspectorProtocol.addEventListener("Page.frameNavigated", (messageObject) => {
+                    if (messageObject.params.frame.id !== subframeIsolatedContext.frameId)
+                        return;
+
+                    InspectorProtocol.removeEventListener("Page.frameNavigated", listener);
+                    resolve();
+                });
+            });
+
+            await InspectorProtocol.awaitCommand({
+                method: "Runtime.evaluate",
+                params: {
+                    expression: `navigateSubframe()`,
+                },
+            });
+
+            await Promise.all([frameNavigatedPromise, subframeNavigatedContextPromise]);
+            InspectorProtocol.removeEventListener("Runtime.executionContextCreated", recreatedListener);
+
+            await InspectorProtocol.awaitCommand({method: "Runtime.disable"});
+            let contextsAfterNavigation = [];
+            let reenableListener = InspectorProtocol.addEventListener("Runtime.executionContextCreated", (messageObject) => {
+                contextsAfterNavigation.push(messageObject.params.context);
+            });
+            await InspectorProtocol.awaitCommand({method: "Runtime.enable"});
+            InspectorProtocol.removeEventListener("Runtime.executionContextCreated", reenableListener);
+
+            ProtocolTest.expectFalse(recreatedIsolatedWorld, "Navigation should not fire Runtime.executionContextCreated for the destroyed isolated world.");
+            ProtocolTest.expectFalse(contextsAfterNavigation.some((context) => context.name === testWorldName), "Destroyed isolated world should not be present after navigation.");
+        },
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+</head>
+<body onload="runTest()">
+<iframe id="subframe" src="resources/frame-execution-context.html"></iframe>
+<p>Test that Runtime.executionContextDestroyed is dispatched when an isolated world is cleared and that it is neither re-reported on Runtime.enable nor resurrected on navigation.</p>
+</body>
+</html>

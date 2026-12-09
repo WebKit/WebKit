@@ -61,6 +61,7 @@ public:
 
     // InspectorInstrumentation
     void didClearWindowObjectInWorld(DOMWrapperWorld&);
+    void willDestroyJSWindowProxy(JSC::JSGlobalObject&);
 
 private:
     Inspector::InjectedScript injectedScriptForEval(Inspector::Protocol::ErrorString&, std::optional<Inspector::Protocol::Runtime::ExecutionContextId>&&) override;

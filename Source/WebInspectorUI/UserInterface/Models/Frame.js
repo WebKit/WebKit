@@ -50,6 +50,7 @@ WI.Frame = class Frame extends WI.Object
         this._loadEventTimestamp = NaN;
 
         this._executionContextList = new WI.ExecutionContextList;
+        this._pageExecutionContextWasRemoved = false;
 
         this.initialize(name, securityOrigin, loaderIdentifier, mainResource);
     }
@@ -295,6 +296,7 @@ WI.Frame = class Frame extends WI.Object
             this.dispatchEventToListeners(WI.Frame.Event.ExecutionContextsCleared, {committingProvisionalLoad: !!committingProvisionalLoad, contexts});
         }
         this._executionContextPromise = null;
+        this._pageExecutionContextWasRemoved = false;
     }
 
     addExecutionContext(context)
@@ -323,8 +325,9 @@ WI.Frame = class Frame extends WI.Object
 
         let pageExecutionContext = this._executionContextList.pageExecutionContext;
         // The target is part of a context's identity: every target numbers its realms from 1, so
-        // comparing ids alone would mistake a replacement target's realm for the existing one.
-        if (context.type === WI.ExecutionContext.Type.Normal && pageExecutionContext && (pageExecutionContext.target !== context.target || pageExecutionContext.id !== context.id))
+        // comparing ids alone would mistake a replacement target's realm for the existing one. A new
+        // main-world context also replaces the contexts that outlived a destroyed one.
+        if (context.type === WI.ExecutionContext.Type.Normal && (pageExecutionContext ? (pageExecutionContext.target !== context.target || pageExecutionContext.id !== context.id) : this._pageExecutionContextWasRemoved))
             this.clearExecutionContexts();
 
         if (!this._executionContextList.add(context))
@@ -334,6 +337,32 @@ WI.Frame = class Frame extends WI.Object
 
         if (this._executionContextList.pageExecutionContext === context)
             this.dispatchEventToListeners(WI.Frame.Event.PageExecutionContextChanged);
+    }
+
+    // Returns whether the context was in the frame.
+    removeExecutionContext(context)
+    {
+        let wasPageExecutionContext = this._executionContextList.pageExecutionContext === context;
+        if (!this._executionContextList.remove(context))
+            return false;
+
+        if (wasPageExecutionContext) {
+            this._executionContextPromise = null;
+            this._pageExecutionContextWasRemoved = true;
+        }
+
+        this.dispatchEventToListeners(WI.Frame.Event.ExecutionContextRemoved, {context});
+        return true;
+    }
+
+    removeExecutionContextWithIdentifier(target, executionContextId)
+    {
+        let context = this._executionContextList.contexts.find((existing) => existing.target === target && existing.id === executionContextId);
+        if (!context)
+            return null;
+
+        this.removeExecutionContext(context);
+        return context;
     }
 
     ensurePageExecutionContext()
@@ -641,6 +670,7 @@ WI.Frame.Event = {
     AllChildFramesRemoved: "frame-all-child-frames-removed",
     PageExecutionContextChanged: "frame-page-execution-context-changed",
     ExecutionContextAdded: "frame-execution-context-added",
+    ExecutionContextRemoved: "frame-execution-context-removed",
     ExecutionContextsCleared: "frame-execution-contexts-cleared"
 };
 

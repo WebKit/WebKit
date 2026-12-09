@@ -95,7 +95,8 @@ public:
 
     JSDOMGlobalObject* globalObject(DOMWrapperWorld& world)
     {
-        return jsWindowProxy(world).window();
+        auto* proxy = jsWindowProxy(world);
+        return proxy ? proxy->window() : nullptr;
     }
 
     static void getAllWorlds(Vector<Ref<DOMWrapperWorld>>&);
@@ -188,7 +189,7 @@ private:
     void disconnectPlatformScriptObjects();
 
     NODELETE WEBCORE_EXPORT WindowProxy& windowProxy();
-    WEBCORE_EXPORT JSWindowProxy& jsWindowProxy(DOMWrapperWorld&);
+    WEBCORE_EXPORT JSWindowProxy* jsWindowProxy(DOMWrapperWorld&);
 
     WeakRef<LocalFrame> m_frame;
     const URL* m_sourceURL { nullptr };

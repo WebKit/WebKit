@@ -93,7 +93,9 @@ WK_OBJECT_DEALLOC_ON_MAIN_THREAD(WKWebProcessPlugInFrame);
 
 - (JSContext *)jsContextForWorld:(WKWebProcessPlugInScriptWorld *)world
 {
-    return [JSContext contextWithJSGlobalContextRef:protect(*_frame)->jsContextForWorld(Ref { [world _scriptWorld] }.ptr())];
+    if (auto context = protect(*_frame)->jsContextForWorld(Ref { [world _scriptWorld] }.ptr()))
+        return [JSContext contextWithJSGlobalContextRef:context];
+    return nil;
 }
 
 - (JSContext *)jsContextForServiceWorkerWorld:(WKWebProcessPlugInScriptWorld *)world

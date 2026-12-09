@@ -31,4 +31,9 @@ WI.RuntimeObserver = class RuntimeObserver extends InspectorBackend.Dispatcher
     {
         WI.networkManager.executionContextCreated(this._target, contextPayload);
     }
+
+    executionContextDestroyed(executionContextId)
+    {
+        WI.networkManager.executionContextDestroyed(this._target, executionContextId);
+    }
 };

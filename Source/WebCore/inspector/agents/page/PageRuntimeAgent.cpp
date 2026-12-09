@@ -116,6 +116,12 @@ void PageRuntimeAgent::didClearWindowObjectInWorld(LocalFrame& frame, DOMWrapper
     notifyContextCreated(frameId, protect(frame.script())->globalObject(world), world);
 }
 
+void PageRuntimeAgent::willDestroyJSWindowProxy(JSC::JSGlobalObject& globalObject)
+{
+    if (auto contextId = injectedScriptManager().discardInjectedScriptFor(globalObject))
+        m_frontendDispatcher->executionContextDestroyed(*contextId);
+}
+
 void PageRuntimeAgent::didReceiveMainResourceError(LocalFrame& frame)
 {
     if (frame.loader().stateMachine().isDisplayingInitialEmptyDocument())

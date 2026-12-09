@@ -377,6 +377,8 @@ void WebExtensionContextProxy::enumerateFramesAndNamespaceObjects(NOESCAPE const
             return;
 
         auto context = page->isServiceWorkerPage() ? frame.jsContextForServiceWorkerWorld(world) : frame.jsContextForWorld(world);
+        if (!context)
+            return;
         auto globalObject = JSContextGetGlobalObject(context);
 
         RefPtr<WebExtensionAPINamespace> namespaceObjectImpl;
@@ -401,6 +403,8 @@ void WebExtensionContextProxy::enumerateFramesAndWebPageNamespaceObjects(NOESCAP
 {
     m_extensionContentFrames.forEach([&](auto& frame) {
         auto context = frame.jsContextForWorld(mainWorldSingleton());
+        if (!context)
+            return;
         auto globalObject = JSContextGetGlobalObject(context);
 
         RefPtr<WebExtensionAPIWebPageNamespace> namespaceObjectImpl;

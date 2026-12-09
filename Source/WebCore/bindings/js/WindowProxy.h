@@ -49,7 +49,7 @@ public:
 
     void destroyJSWindowProxy(DOMWrapperWorld&, Frame* frameForNotification = nullptr);
 
-    Vector<JSC::Strong<JSWindowProxy>> jsWindowProxiesAsVector() const;
+    WEBCORE_EXPORT Vector<JSC::Strong<JSWindowProxy>> jsWindowProxiesAsVector() const;
 
     WEBCORE_EXPORT JSWindowProxy* jsWindowProxy(DOMWrapperWorld&);
     WEBCORE_EXPORT JSWindowProxy* existingJSWindowProxy(DOMWrapperWorld&) const;

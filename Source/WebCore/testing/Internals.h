@@ -841,6 +841,7 @@ public:
 
     bool isFromCurrentWorld(JSC::JSValue) const;
     JSC::JSValue evaluateInWorldIgnoringException(const String& name, const String& source);
+    void clearWorldWrappers(const String& name);
 
     void setUsesOverlayScrollbars(bool);
 

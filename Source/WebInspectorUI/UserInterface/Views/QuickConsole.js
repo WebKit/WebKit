@@ -70,8 +70,10 @@ WI.QuickConsole = class QuickConsole extends WI.View
         WI.Frame.addEventListener(WI.Frame.Event.PageExecutionContextChanged, this._handleFramePageExecutionContextChanged, this);
         WI.Frame.addEventListener(WI.Frame.Event.ExecutionContextsCleared, this._handleFrameExecutionContextsCleared, this);
         WI.Frame.addEventListener(WI.Frame.Event.ExecutionContextAdded, this._handleFrameExecutionContextAdded, this);
+        WI.Frame.addEventListener(WI.Frame.Event.ExecutionContextRemoved, this._handleExecutionContextRemoved, this);
 
         WI.FrameTarget.addEventListener(WI.FrameTarget.Event.ExecutionContextAdded, this._handleFrameTargetExecutionContextAdded, this);
+        WI.FrameTarget.addEventListener(WI.FrameTarget.Event.ExecutionContextRemoved, this._handleExecutionContextRemoved, this);
 
         WI.debuggerManager.addEventListener(WI.DebuggerManager.Event.ActiveCallFrameDidChange, this._handleDebuggerActiveCallFrameDidChange, this);
 
@@ -107,8 +109,11 @@ WI.QuickConsole = class QuickConsole extends WI.View
 
         WI.Frame.removeEventListener(WI.Frame.Event.PageExecutionContextChanged, this._handleFramePageExecutionContextChanged, this);
         WI.Frame.removeEventListener(WI.Frame.Event.ExecutionContextsCleared, this._handleFrameExecutionContextsCleared, this);
+        WI.Frame.removeEventListener(WI.Frame.Event.ExecutionContextAdded, this._handleFrameExecutionContextAdded, this);
+        WI.Frame.removeEventListener(WI.Frame.Event.ExecutionContextRemoved, this._handleExecutionContextRemoved, this);
 
         WI.FrameTarget.removeEventListener(WI.FrameTarget.Event.ExecutionContextAdded, this._handleFrameTargetExecutionContextAdded, this);
+        WI.FrameTarget.removeEventListener(WI.FrameTarget.Event.ExecutionContextRemoved, this._handleExecutionContextRemoved, this);
 
         WI.debuggerManager.removeEventListener(WI.DebuggerManager.Event.ActiveCallFrameDidChange, this._handleDebuggerActiveCallFrameDidChange, this);
 
@@ -197,7 +202,11 @@ WI.QuickConsole = class QuickConsole extends WI.View
         if (!executionContext && WI.networkManager.mainFrame)
             executionContext = WI.networkManager.mainFrame.pageExecutionContext;
 
-        return executionContext || WI.mainTarget.executionContext;
+        // A multiplexing backend target has no execution context of its own.
+        if (!executionContext && !(WI.mainTarget instanceof WI.MultiplexingBackendTarget))
+            executionContext = WI.mainTarget?.executionContext || null;
+
+        return executionContext;
     }
 
     _setActiveExecutionContext(context)
@@ -301,7 +310,7 @@ WI.QuickConsole = class QuickConsole extends WI.View
         let addExecutionContextsForFrame = (frame, indent) => {
             let pageExecutionContext = frame.executionContextList.pageExecutionContext;
 
-            let contexts = frame.executionContextList.contexts.sort((a, b) => {
+            let contexts = frame.executionContextList.contexts.slice().sort((a, b) => {
                 if (a === pageExecutionContext)
                     return -1;
                 if (b === pageExecutionContext)
@@ -356,7 +365,7 @@ WI.QuickConsole = class QuickConsole extends WI.View
             for (let frameTarget of frameTargets) {
                 let mainExecutionContext = frameTarget.executionContext;
 
-                let contexts = frameTarget.executionContextList.contexts.sort((a, b) => {
+                let contexts = frameTarget.executionContextList.contexts.slice().sort((a, b) => {
                     if (a === mainExecutionContext)
                         return -1;
                     if (b === mainExecutionContext)
@@ -421,7 +430,7 @@ WI.QuickConsole = class QuickConsole extends WI.View
     {
         this._updateActiveExecutionContextDisplay();
 
-        if (WI.runtimeManager.activeExecutionContext.type !== WI.ExecutionContext.Type.Internal)
+        if (WI.runtimeManager.activeExecutionContext?.type !== WI.ExecutionContext.Type.Internal)
             return;
 
         this._automaticallyPickExecutionContext = true;
@@ -444,6 +453,21 @@ WI.QuickConsole = class QuickConsole extends WI.View
     _handleFrameExecutionContextAdded(event)
     {
         this._updateActiveExecutionContextDisplay();
+    }
+
+    _handleExecutionContextRemoved(event)
+    {
+        // A context is identified by its target and identifier, not by the object that announced it.
+        let {context} = event.data;
+        let activeExecutionContext = WI.runtimeManager.activeExecutionContext;
+        if (context.target !== activeExecutionContext?.target || context.id !== activeExecutionContext.id) {
+            this._updateActiveExecutionContextDisplay();
+            return;
+        }
+
+        this._restoreSelectedExecutionContextForFrame = null;
+        this._automaticallyPickExecutionContext = true;
+        this._setActiveExecutionContext(this._resolveDesiredActiveExecutionContext());
     }
 
     _handleFrameExecutionContextsCleared(event)

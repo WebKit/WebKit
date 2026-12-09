@@ -1,0 +1,143 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<script src="../../../inspector/resources/inspector-test.js"></script>
+<script src="../debugger/resources/site-isolation-debugger-test-utilities.js"></script>
+<script>
+const testWorldName = "SiteIsolationTestDestroyedIsolatedWorld";
+
+function createIsolatedWorld() {
+    if (window.internals)
+        window.internals.evaluateInWorldIgnoringException(testWorldName, "42");
+}
+
+function clearIsolatedWorld() {
+    if (window.internals)
+        window.internals.clearWorldWrappers(testWorldName);
+}
+
+function test() {
+    const testWorldName = "SiteIsolationTestDestroyedIsolatedWorld";
+    let suite = InspectorTest.createAsyncSuite("SiteIsolation.Runtime.ExecutionContextDestroyed");
+
+    function awaitContextEvent(emitter, eventType, predicate) {
+        return new Promise((resolve) => {
+            let listener = emitter.addEventListener(eventType, (event) => {
+                let {context} = event.data;
+                if (!predicate(context))
+                    return;
+                emitter.removeEventListener(eventType, listener);
+                resolve(context);
+            });
+        });
+    }
+
+    // A cross-origin frame's WI.Frame appears once Page.frameNavigated reaches the frontend from the
+    // page's process, which can trail the frame target's own Runtime events.
+    async function awaitFrameForContext(context) {
+        for (let attempt = 0; attempt < 250 && !context.frame; ++attempt)
+            await new Promise((resolve) => setTimeout(resolve, 20));
+        return context.frame;
+    }
+
+    suite.addTestCase({
+        name: "SiteIsolation.Runtime.ExecutionContextDestroyed.MainFrameTarget",
+        description: "Clearing an isolated world in the main frame should remove its execution context from both the main FrameTarget and WI.Frame.",
+        async test() {
+            let mainFrameTarget = InspectorTest.mainFrameTarget;
+            let mainFrame = WI.networkManager.mainFrame;
+
+            let targetAddedPromise = awaitContextEvent(mainFrameTarget, WI.FrameTarget.Event.ExecutionContextAdded, (context) => context.name === testWorldName);
+            let frameAddedPromise = awaitContextEvent(mainFrame, WI.Frame.Event.ExecutionContextAdded, (context) => context.name === testWorldName);
+
+            await InspectorTest.evaluateInPage("createIsolatedWorld()");
+
+            let [targetContext, frameContext] = await Promise.all([targetAddedPromise, frameAddedPromise]);
+            InspectorTest.expectEqual(targetContext, frameContext, "FrameTarget and Frame should receive the same ExecutionContext instance.");
+            InspectorTest.expectTrue(mainFrameTarget.executionContextList.contexts.includes(targetContext), "Main FrameTarget should contain the isolated world context.");
+            InspectorTest.expectTrue(mainFrame.executionContextList.contexts.includes(frameContext), "Main Frame should contain the isolated world context.");
+
+            let targetRemovedPromise = awaitContextEvent(mainFrameTarget, WI.FrameTarget.Event.ExecutionContextRemoved, (context) => context === targetContext);
+            let frameRemovedPromise = awaitContextEvent(mainFrame, WI.Frame.Event.ExecutionContextRemoved, (context) => context === frameContext);
+
+            await InspectorTest.evaluateInPage("clearIsolatedWorld()");
+
+            let [removedTargetContext, removedFrameContext] = await Promise.all([targetRemovedPromise, frameRemovedPromise]);
+            InspectorTest.expectEqual(removedTargetContext, targetContext, "Main FrameTarget should remove the isolated world context.");
+            InspectorTest.expectEqual(removedFrameContext, frameContext, "Main Frame should remove the isolated world context.");
+            InspectorTest.expectFalse(mainFrameTarget.executionContextList.contexts.includes(targetContext), "Main FrameTarget should no longer contain the destroyed context.");
+            InspectorTest.expectFalse(mainFrame.executionContextList.contexts.includes(frameContext), "Main Frame should no longer contain the destroyed context.");
+
+            await mainFrameTarget.RuntimeAgent.disable();
+            let reReported = false;
+            let listener = mainFrameTarget.addEventListener(WI.FrameTarget.Event.ExecutionContextAdded, (event) => {
+                if (event.data.context.name === testWorldName)
+                    reReported = true;
+            });
+            await mainFrameTarget.RuntimeAgent.enable();
+            mainFrameTarget.removeEventListener(WI.FrameTarget.Event.ExecutionContextAdded, listener);
+
+            InspectorTest.expectFalse(reReported, "Destroyed isolated world should not be re-reported when Runtime is re-enabled on main FrameTarget.");
+            InspectorTest.expectEqual(mainFrameTarget.executionContext, mainFrame.pageExecutionContext, "Main FrameTarget and Frame should still share the main world context after Runtime is re-enabled.");
+        },
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Runtime.ExecutionContextDestroyed.CrossOriginIframeTarget",
+        description: "Clearing an isolated world in a cross-origin iframe should remove its execution context from its FrameTarget and WI.Frame.",
+        async test() {
+            let crossOriginTarget = await waitForFrameTargetForURLContaining("frame-with-passphrase.html");
+            InspectorTest.expectNotNull(crossOriginTarget, "Should have a cross-origin FrameTarget.");
+            if (!crossOriginTarget)
+                return;
+
+            let targetAddedPromise = awaitContextEvent(crossOriginTarget, WI.FrameTarget.Event.ExecutionContextAdded, (context) => context.name === testWorldName);
+
+            await crossOriginTarget.RuntimeAgent.evaluate.invoke({
+                expression: `window.internals.evaluateInWorldIgnoringException(${JSON.stringify(testWorldName)}, "42")`,
+                objectGroup: "test",
+            });
+
+            let isolatedContext = await targetAddedPromise;
+            InspectorTest.expectTrue(crossOriginTarget.executionContextList.contexts.includes(isolatedContext), "Cross-origin FrameTarget should contain the isolated world context.");
+
+            let isolatedFrame = await awaitFrameForContext(isolatedContext);
+            InspectorTest.expectNotNull(isolatedFrame, "Cross-origin Frame should be known.");
+            if (!isolatedFrame)
+                return;
+
+            InspectorTest.expectTrue(isolatedFrame.executionContextList.contexts.includes(isolatedContext), "Cross-origin Frame should contain the isolated world context.");
+
+            let targetRemovedPromise = awaitContextEvent(crossOriginTarget, WI.FrameTarget.Event.ExecutionContextRemoved, (context) => context === isolatedContext);
+            let frameRemovedPromise = awaitContextEvent(isolatedFrame, WI.Frame.Event.ExecutionContextRemoved, (context) => context === isolatedContext);
+
+            await crossOriginTarget.RuntimeAgent.evaluate.invoke({
+                expression: `window.internals.clearWorldWrappers(${JSON.stringify(testWorldName)})`,
+                objectGroup: "test",
+            });
+
+            let [removedTargetContext, removedFrameContext] = await Promise.all([targetRemovedPromise, frameRemovedPromise]);
+            InspectorTest.expectEqual(removedTargetContext, isolatedContext, "Cross-origin FrameTarget should remove the isolated world context.");
+            InspectorTest.expectEqual(removedFrameContext, isolatedContext, "Cross-origin Frame should remove the isolated world context.");
+            InspectorTest.expectFalse(crossOriginTarget.executionContextList.contexts.includes(isolatedContext), "Cross-origin FrameTarget should no longer contain the destroyed context.");
+            InspectorTest.expectFalse(isolatedFrame.executionContextList.contexts.includes(isolatedContext), "Cross-origin Frame should no longer contain the destroyed context.");
+
+            await crossOriginTarget.RuntimeAgent.disable();
+            let reReported = false;
+            let listener = crossOriginTarget.addEventListener(WI.FrameTarget.Event.ExecutionContextAdded, (event) => {
+                if (event.data.context.name === testWorldName)
+                    reReported = true;
+            });
+            await crossOriginTarget.RuntimeAgent.enable();
+            crossOriginTarget.removeEventListener(WI.FrameTarget.Event.ExecutionContextAdded, listener);
+
+            InspectorTest.expectFalse(reReported, "Destroyed isolated world should not be re-reported when Runtime is re-enabled on cross-origin FrameTarget.");
+        },
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+
+<body onload="runTest()">
+<p>Test that Runtime.executionContextDestroyed removes cleared isolated worlds from FrameTargets and Frames under site isolation.</p>
+<iframe src="http://localhost:8000/site-isolation/inspector/runtime/resources/frame-with-passphrase.html"></iframe>
+</body>

@@ -97,6 +97,14 @@ void WebInjectedScriptManager::discardInjectedScripts()
         protect(m_commandLineAPIHost)->clearAllWrappers();
 }
 
+std::optional<Inspector::Protocol::Runtime::ExecutionContextId> WebInjectedScriptManager::discardInjectedScriptFor(JSC::JSGlobalObject& globalObject)
+{
+    auto id = InjectedScriptManager::discardInjectedScriptFor(globalObject);
+    if (id && m_commandLineAPIHost)
+        protect(m_commandLineAPIHost)->removeWrapper(&globalObject);
+    return id;
+}
+
 void WebInjectedScriptManager::didCreateInjectedScript(const Inspector::InjectedScript& injectedScript)
 {
     // A manager that was never connected to a frontend has no CommandLineAPIHost.

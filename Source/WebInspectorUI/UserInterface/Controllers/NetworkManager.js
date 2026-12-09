@@ -1300,6 +1300,20 @@ WI.NetworkManager = class NetworkManager extends WI.Object
             frame.addExecutionContext(executionContext);
     }
 
+    executionContextDestroyed(target, executionContextId)
+    {
+        // Match by target and identifier, not by object: re-enabling Runtime announces each context again
+        // as a new object. Remove it from its frame first, so a listener of either removal that picks a
+        // replacement context cannot pick this one.
+        for (let frame of this._frameIdentifierMap.values()) {
+            if (frame.removeExecutionContextWithIdentifier(target, executionContextId))
+                break;
+        }
+
+        if (target instanceof WI.FrameTarget)
+            target.removeExecutionContextWithIdentifier(executionContextId);
+    }
+
     // Private
 
     _handleResourceCachingDisabledSettingChanged(event)

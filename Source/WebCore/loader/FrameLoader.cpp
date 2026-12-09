@@ -5325,8 +5325,12 @@ void FrameLoader::dispatchGlobalObjectAvailableInAllWorlds()
 {
     Vector<Ref<DOMWrapperWorld>> worlds;
     ScriptController::getAllWorlds(worlds);
-    for (auto& world : borrow(worlds))
+    for (auto& world : borrow(worlds)) {
+        // A retired world stays alive until garbage collection, but it can no longer get a global object.
+        if (world->isRetired())
+            continue;
         m_client->dispatchGlobalObjectAvailable(world);
+    }
 }
 
 void FrameLoader::didChangeTitle(DocumentLoader* loader)

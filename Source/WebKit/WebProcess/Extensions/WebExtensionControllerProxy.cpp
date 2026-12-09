@@ -178,6 +178,8 @@ void WebExtensionControllerProxy::globalObjectIsAvailableForFrame(WebPage& page,
         return;
 
     auto context = frame.jsContextForWorld(world);
+    if (!context)
+        return;
     auto globalObject = JSContextGetGlobalObject(context);
 
     RefPtr browserString = toJSString("browser"_s);
@@ -257,6 +259,8 @@ void WebExtensionControllerProxy::serviceWorkerGlobalObjectIsAvailableForFrame(W
 void WebExtensionControllerProxy::addBindingsToWebPageFrameIfNecessary(WebFrame& frame, DOMWrapperWorld& world)
 {
     auto context = frame.jsContextForWorld(world);
+    if (!context)
+        return;
     auto globalObject = JSContextGetGlobalObject(context);
 
     RefPtr browserString = toJSString("browser"_s);

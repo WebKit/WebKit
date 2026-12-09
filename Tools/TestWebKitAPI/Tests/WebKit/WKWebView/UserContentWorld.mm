@@ -118,6 +118,20 @@ static bool didObserveNormalWorld;
 static bool didObserveWorldWithName;
 static bool didObserveMainFrame;
 static bool didObserveSubframe;
+static Vector<String> observedWorldNames;
+static bool didClearWindowObjectForNormalWorld;
+static Vector<String> worldNamesWithClearedWindowObject;
+
+static void resetUserContentWorldObservations()
+{
+    didObserveNormalWorld = false;
+    didObserveWorldWithName = false;
+    didObserveMainFrame = false;
+    didObserveSubframe = false;
+    observedWorldNames.clear();
+    didClearWindowObjectForNormalWorld = false;
+    worldNamesWithClearedWindowObject.clear();
+}
 
 @interface UserContentWorldRemoteObject : NSObject <UserContentWorldProtocol>
 @end
@@ -141,14 +155,26 @@ static bool didObserveSubframe;
 
 - (void)didObserveWorldWithName:(NSString *)name
 {
-    EXPECT_WK_STREQ(@"TestWorld", name);
+    observedWorldNames.append(name);
     didObserveWorldWithName = true;
+}
+
+- (void)didClearWindowObjectForNormalWorld
+{
+    didClearWindowObjectForNormalWorld = true;
+}
+
+- (void)didClearWindowObjectForWorldWithName:(NSString *)name
+{
+    worldNamesWithClearedWindowObject.append(name);
 }
 
 @end
 
 TEST(UserContentWorld, IsolatedWorldPlugIn)
 {
+    resetUserContentWorldObservations();
+
     NSString * const testPlugInClassName = @"UserContentWorldPlugIn";
 
     RetainPtr<WKWebViewConfiguration> configuration = retainPtr([WKWebViewConfiguration _test_configurationWithTestPlugInClassName:testPlugInClassName]);
@@ -184,6 +210,10 @@ TEST(UserContentWorld, IsolatedWorldPlugIn)
     TestWebKitAPI::Util::run(&didObserveWorldWithName);
     TestWebKitAPI::Util::run(&didObserveMainFrame);
     TestWebKitAPI::Util::run(&didObserveSubframe);
+
+    EXPECT_FALSE(observedWorldNames.isEmpty());
+    for (const auto& name : observedWorldNames)
+        EXPECT_WK_STREQ(@"TestWorld", name);
 }
 
 static Vector<String> userContentWorldReceivedMessages;
@@ -218,4 +248,141 @@ TEST(UserContentWorld, DefaultClientWorldMessageEvent)
     EXPECT_WK_STREQ(@"ArrayBuffer: ArrayBuffer", userContentWorldReceivedMessages[1]);
     EXPECT_WK_STREQ(@"OffscreenCanvas: OffscreenCanvas", userContentWorldReceivedMessages[2]);
     EXPECT_WK_STREQ(@"MessagePort: MessagePort", userContentWorldReceivedMessages[3]);
+}
+
+static RetainPtr<TestWKWebView> createWebViewObservingContentWorlds(UserContentWorldRemoteObject *observer)
+{
+    RetainPtr configuration = retainPtr([WKWebViewConfiguration _test_configurationWithTestPlugInClassName:@"UserContentWorldPlugIn"]);
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 800, 600) configuration:configuration.get() addToWindow:NO]);
+    [[webView _remoteObjectRegistry] registerExportedObject:observer interface:[_WKRemoteObjectInterface remoteObjectInterfaceWithProtocol:@protocol(UserContentWorldProtocol)]];
+    return webView;
+}
+
+// Evaluates in a world that nothing retains, then waits until the web process has handled the world's deallocation.
+static void evaluateInUnretainedWorld(TestWKWebView *webView, NSString *worldName, NSString *script, NSString *expectedResult)
+{
+    __block bool done = false;
+    @autoreleasepool {
+        [webView evaluateJavaScript:script inFrame:nil inContentWorld:[WKContentWorld worldWithName:worldName] completionHandler:^(id result, NSError *error) {
+            EXPECT_NULL(error);
+            EXPECT_WK_STREQ(expectedResult, [result description]);
+            done = true;
+        }];
+    }
+    TestWebKitAPI::Util::run(&done);
+
+    // The ContentWorldDestroyed message was sent before this one.
+    [webView objectByEvaluatingJavaScript:@"0"];
+}
+
+TEST(UserContentWorld, UnretainedWorldDoesNotAccumulateOnNavigation)
+{
+    resetUserContentWorldObservations();
+
+    RetainPtr observer = adoptNS([[UserContentWorldRemoteObject alloc] init]);
+    RetainPtr webView = createWebViewObservingContentWorlds(observer.get());
+
+    [webView synchronouslyLoadHTMLString:@"<body>page 1</body>"];
+    [webView objectByEvaluatingJavaScript:@"1"];
+
+    // Each evaluation gets a new world, since the previous one was deallocated.
+    for (int i = 0; i < 3; ++i)
+        evaluateInUnretainedWorld(webView.get(), @"TransientWorld", @"window.transientState = (window.transientState || 0) + 1; window.transientState;", @"1");
+
+    resetUserContentWorldObservations();
+    [webView synchronouslyLoadHTMLString:@"<body>page 2</body>"];
+    [webView objectByEvaluatingJavaScript:@"2"];
+
+    // didClearWindowObjectForFrame is only sent for worlds that still have a JSWindowProxy on the frame,
+    // so this does not depend on when the deallocated worlds are garbage collected.
+    TestWebKitAPI::Util::run(&didClearWindowObjectForNormalWorld);
+    EXPECT_TRUE(worldNamesWithClearedWindowObject.isEmpty());
+
+    // A deallocated world is no longer announced, even before it is garbage collected.
+    EXPECT_FALSE(didObserveWorldWithName);
+}
+
+TEST(UserContentWorld, UnretainedWorldKeepsEventListenersUntilNavigation)
+{
+    resetUserContentWorldObservations();
+
+    RetainPtr observer = adoptNS([[UserContentWorldRemoteObject alloc] init]);
+    RetainPtr webView = createWebViewObservingContentWorlds(observer.get());
+
+    [webView synchronouslyLoadHTMLString:@"<body>page 1</body>"];
+    [webView objectByEvaluatingJavaScript:@"1"];
+
+    evaluateInUnretainedWorld(webView.get(), @"ListenerWorld", @"window.marker = true; document.addEventListener('ping', () => { document.body.dataset.pings = Number(document.body.dataset.pings || 0) + 1; }); 'registered'", @"registered");
+
+    // A world with the same name is a new world, so the first one was deallocated.
+    evaluateInUnretainedWorld(webView.get(), @"ListenerWorld", @"typeof window.marker", @"undefined");
+
+    // The deallocated world's listener keeps working on the document it was added to.
+    EXPECT_WK_STREQ(@"1", [webView stringByEvaluatingJavaScript:@"document.dispatchEvent(new Event('ping')); String(document.body.dataset.pings)"]);
+    EXPECT_WK_STREQ(@"2", [webView stringByEvaluatingJavaScript:@"document.dispatchEvent(new Event('ping')); String(document.body.dataset.pings)"]);
+
+    resetUserContentWorldObservations();
+    [webView synchronouslyLoadHTMLString:@"<body>page 2</body>"];
+    [webView objectByEvaluatingJavaScript:@"2"];
+
+    // Navigating destroys the deallocated world's JSWindowProxy instead of moving it to the new document.
+    TestWebKitAPI::Util::run(&didClearWindowObjectForNormalWorld);
+    EXPECT_TRUE(worldNamesWithClearedWindowObject.isEmpty());
+    EXPECT_FALSE(didObserveWorldWithName);
+}
+
+TEST(UserContentWorld, UnretainedWorldTimerDoesNotRecreateWorld)
+{
+    resetUserContentWorldObservations();
+
+    RetainPtr observer = adoptNS([[UserContentWorldRemoteObject alloc] init]);
+    RetainPtr webView = createWebViewObservingContentWorlds(observer.get());
+
+    [webView synchronouslyLoadHTMLString:@"<body></body>"];
+
+    evaluateInUnretainedWorld(webView.get(), @"TimerWorld", @"setInterval(() => { document.body.dataset.ticks = Number(document.body.dataset.ticks || 0) + 1; }, 10); 'scheduled'", @"scheduled");
+    resetUserContentWorldObservations();
+
+    // The world was deallocated, so its interval stops running instead of giving the world a new JSWindowProxy.
+    RetainPtr<NSString> ticks = [webView stringByEvaluatingJavaScript:@"String(document.body.dataset.ticks)"];
+    __block bool done = false;
+    [webView callAsyncJavaScript:@"await new Promise(resolve => setTimeout(resolve, 100)); return String(document.body.dataset.ticks);" arguments:nil inFrame:nil inContentWorld:WKContentWorld.pageWorld completionHandler:^(id result, NSError *error) {
+        EXPECT_NULL(error);
+        EXPECT_WK_STREQ(ticks.get(), result);
+        done = true;
+    }];
+    TestWebKitAPI::Util::run(&done);
+
+    EXPECT_TRUE(worldNamesWithClearedWindowObject.isEmpty());
+}
+
+TEST(UserContentWorld, UnretainedWorldSurvivesAsyncEvaluation)
+{
+    RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 800, 600) configuration:configuration.get() addToWindow:NO]);
+    [webView synchronouslyLoadHTMLString:@"<body></body>"];
+
+    __block bool done = false;
+    @autoreleasepool {
+        [webView callAsyncJavaScript:@"window.asyncMarker = 'alive'; await new Promise(resolve => setTimeout(resolve, 50)); return window.asyncMarker;" arguments:nil inFrame:nil inContentWorld:[WKContentWorld worldWithName:@"TransientAsyncWorld"] completionHandler:^(id result, NSError *error) {
+            EXPECT_NULL(error);
+            EXPECT_TRUE([result isKindOfClass:[NSString class]]);
+            EXPECT_WK_STREQ(result, @"alive");
+            done = true;
+        }];
+    }
+    TestWebKitAPI::Util::run(&done);
+
+    // Once the async evaluation has completed and the unretained world has been deallocated,
+    // a new lookup with the same name creates a fresh world without the previous state.
+    done = false;
+    @autoreleasepool {
+        [webView evaluateJavaScript:@"typeof window.asyncMarker" inFrame:nil inContentWorld:[WKContentWorld worldWithName:@"TransientAsyncWorld"] completionHandler:^(id result, NSError *error) {
+            EXPECT_NULL(error);
+            EXPECT_TRUE([result isKindOfClass:[NSString class]]);
+            EXPECT_WK_STREQ(result, @"undefined");
+            done = true;
+        }];
+    }
+    TestWebKitAPI::Util::run(&done);
 }

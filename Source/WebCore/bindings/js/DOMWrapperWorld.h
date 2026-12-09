@@ -54,6 +54,10 @@ public:
     // Free as much memory held onto by this world as possible.
     WEBCORE_EXPORT void clearWrappers();
 
+    // Called once the world's owner no longer uses it. A retired world never gets a new JSWindowProxy.
+    WEBCORE_EXPORT void retire();
+    bool isRetired() const { return m_isRetired; }
+
     void didCreateWindowProxy(WindowProxy* controller) { m_jsWindowProxies.add(controller); }
     void didDestroyWindowProxy(WindowProxy* controller) { m_jsWindowProxies.remove(controller); }
 
@@ -132,6 +136,7 @@ private:
     bool m_allowNodeSnapshotCreation : 1 { false };
     bool m_allowPostLegacySynchronousMessage : 1 { false };
     bool m_isMediaControls : 1 { false };
+    bool m_isRetired : 1 { false };
 };
 
 // The wrapper is not what keeps the view alive, so the view's address, which is its key, could be reused

@@ -1374,6 +1374,8 @@ JSValueRef WebFrame::jsWrapperForWorld(InjectedBundleCSSStyleDeclarationHandle* 
         return nullptr;
 
     auto* globalObject = protect(localFrame->script())->globalObject(protect(world->coreWorld()));
+    if (!globalObject)
+        return nullptr;
 
     JSC::JSLockHolder lock(globalObject);
     return toRef(globalObject, toJS(globalObject, globalObject, cssStyleDeclarationHandle->coreCSSStyleDeclaration()));
@@ -1386,6 +1388,8 @@ JSValueRef WebFrame::jsWrapperForWorld(InjectedBundleNodeHandle* nodeHandle, Inj
         return nullptr;
 
     auto* globalObject = protect(localFrame->script())->globalObject(protect(world->coreWorld()));
+    if (!globalObject)
+        return nullptr;
 
     JSC::JSLockHolder lock(globalObject);
     RefPtr coreNode = nodeHandle->coreNode();
@@ -1399,6 +1403,8 @@ JSValueRef WebFrame::jsWrapperForWorld(InjectedBundleRangeHandle* rangeHandle, I
         return nullptr;
 
     auto* globalObject = protect(localFrame->script())->globalObject(protect(world->coreWorld()));
+    if (!globalObject)
+        return nullptr;
 
     JSC::JSLockHolder lock(globalObject);
     return toRef(globalObject, toJS(globalObject, globalObject, Ref { rangeHandle->coreRange() }.get()));

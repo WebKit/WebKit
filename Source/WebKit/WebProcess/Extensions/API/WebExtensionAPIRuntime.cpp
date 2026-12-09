@@ -755,6 +755,10 @@ void WebExtensionContextProxy::internalDispatchRuntimeConnectEvent(WebExtensionC
         if (listeners.isEmpty())
             return;
 
+        auto globalContext = frame.jsContextForWorld(toDOMWrapperWorld(contentWorldType));
+        if (!globalContext)
+            return;
+
         firedEventCounts.add(frame.page()->webPageProxyIdentifier(), listeners.size());
 
         std::optional<WebCore::UserGestureIndicator> gestureIndicator;
@@ -763,7 +767,6 @@ void WebExtensionContextProxy::internalDispatchRuntimeConnectEvent(WebExtensionC
             gestureIndicator.emplace(WebCore::IsProcessingUserGesture::Yes, protect(coreFrame ? coreFrame->document() : nullptr));
         }
 
-        auto globalContext = frame.jsContextForWorld(toDOMWrapperWorld(contentWorldType));
         for (auto& listener : listeners) {
             Ref port = WebExtensionAPIPort::create(namespaceObject, frame.page()->webPageProxyIdentifier(), sourceContentWorldType, channelIdentifier, name, senderParameters);
             listener->call(toJS(globalContext, port.ptr()));

@@ -52,6 +52,7 @@ public:
     void connect() final;
     void disconnect() final;
     void discardInjectedScripts() final;
+    std::optional<Inspector::Protocol::Runtime::ExecutionContextId> discardInjectedScriptFor(JSC::JSGlobalObject&) final;
 
     void discardInjectedScriptsFor(LocalDOMWindow&);
 

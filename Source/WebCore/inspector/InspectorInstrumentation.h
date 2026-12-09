@@ -131,6 +131,7 @@ struct WebSocketFrame;
 class InspectorInstrumentation {
 public:
     static void didClearWindowObjectInWorld(LocalFrame&, DOMWrapperWorld&);
+    static void willDestroyJSWindowProxy(LocalFrame&, JSC::JSGlobalObject&);
     static bool isDebuggerPaused(LocalFrame*);
 
     static int identifierForNode(Node&);
@@ -387,6 +388,7 @@ public:
 
 private:
     static void didClearWindowObjectInWorldImpl(InstrumentingAgents&, LocalFrame&, DOMWrapperWorld&);
+    static void willDestroyJSWindowProxyImpl(InstrumentingAgents&, LocalFrame&, JSC::JSGlobalObject&);
     static bool isDebuggerPausedImpl(InstrumentingAgents&);
 
     static int identifierForNodeImpl(InstrumentingAgents&, Node&);
@@ -618,6 +620,12 @@ inline void InspectorInstrumentation::didClearWindowObjectInWorld(LocalFrame& fr
 {
     FAST_RETURN_IF_NO_FRONTENDS(void());
     didClearWindowObjectInWorldImpl(protect(instrumentingAgents(frame)), frame, world);
+}
+
+inline void InspectorInstrumentation::willDestroyJSWindowProxy(LocalFrame& frame, JSC::JSGlobalObject& globalObject)
+{
+    FAST_RETURN_IF_NO_FRONTENDS(void());
+    willDestroyJSWindowProxyImpl(protect(instrumentingAgents(frame)), frame, globalObject);
 }
 
 inline bool InspectorInstrumentation::isDebuggerPaused(LocalFrame* frame)
