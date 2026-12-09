@@ -2413,13 +2413,15 @@ void RenderElement::repaintRendererOrClientsOfReferencedSVGResources() const
     enclosingResourceContainer->repaintAllClients();
 }
 
-void RenderElement::repaintClientsOfReferencedSVGResources() const
+void RenderElement::repaintClientsOfReferencedSVGResources()
 {
     if (!documentState().layerBasedSVGEngineEnabled)
         return;
 
-    if (auto* enclosingResourceContainer = lineageOfType<RenderSVGResourceContainer>(*this).first())
+    if (CheckedPtr enclosingResourceContainer = lineageOfType<RenderSVGResourceContainer>(*this).first()) {
+        enclosingResourceContainer->invalidateCache();
         enclosingResourceContainer->repaintAllClients();
+    }
 }
 
 void RenderElement::repaintOldAndNewPositionsForSVGRenderer() const

@@ -50,18 +50,13 @@ svg/filters/svg-gaussianblur-edgeMode-duplicate.svg                             
 svg/custom/pattern-content-inheritance-cycle.svg             [ ImageOnlyFailure ]
 svg/transforms/transformed-text-decoration-fill-pattern.html [ ImageOnlyFailure ]
 
-# drawElementImage() draws no SVG pattern, mask or feImage content, not even same-origin content
+# body.innerText misses the text of <text> inside <pattern> or <mask>
 imported/w3c/web-platform-tests/html/canvas/element/manual/draw-element-image/privacy/svg/svg-mask-filter.tentative.https.sub.html                             [ Failure ]
-imported/w3c/web-platform-tests/html/canvas/element/manual/draw-element-image/privacy/svg/svg-mask-nested-filter.tentative.https.sub.html                      [ Failure ]
-imported/w3c/web-platform-tests/html/canvas/element/manual/draw-element-image/privacy/svg/svg-pattern-cross-origin-image.tentative.https.sub.html              [ Failure ]
 imported/w3c/web-platform-tests/html/canvas/element/manual/draw-element-image/privacy/svg/svg-pattern-filter-transformed-text.tentative.https.sub.html         [ Failure ]
-imported/w3c/web-platform-tests/html/canvas/element/manual/draw-element-image/privacy/svg/svg-pattern-with-feImage-cross-origin-image.tentative.https.sub.html [ Failure ]
-imported/w3c/web-platform-tests/html/canvas/element/manual/draw-element-image/privacy/svg/svg-pattern-with-feImage-transformed-text.tentative.https.sub.html   [ Failure ]
 
 # Failing WPT reftests
 imported/w3c/web-platform-tests/svg/painting/marker-009.svg                                            [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/svg/painting/scripted/marker-element-added.html                        [ ImageOnlyFailure ]
-imported/w3c/web-platform-tests/svg/pservers/reftests/pattern-inheritance-template-pattern-removed.svg [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/svg/text/reftests/dominant-baseline-hanging-small-font-size.svg        [ ImageOnlyFailure ]
 
 # Animation problems
@@ -95,7 +90,6 @@ imported/mozilla/svg/filters-and-group-opacity-01.svg                           
 imported/mozilla/svg/marker-effects-01.svg                                                                                                                     [ ImageOnlyFailure ]
 imported/mozilla/svg/objectBoundingBox-and-clipPath.svg                                                                                                        [ ImageOnlyFailure ]
 imported/mozilla/svg/paint-order-02.svg                                                                                                                        [ ImageOnlyFailure ]
-imported/mozilla/svg/pattern-live-01b.svg                                                                                                                      [ ImageOnlyFailure ]
 imported/mozilla/svg/rect-04.svg                                                                                                                               [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/content-security-policy/svg/object-in-svg-foreignobject.sub.html                                                               [ Failure ]
 imported/w3c/web-platform-tests/css/css-conditional/container-queries/style-query-attr-change-svg.html                                                         [ Failure ]
@@ -171,6 +165,7 @@ imported/w3c/web-platform-tests/css/css-transforms/perspective-svg-child-002.htm
 imported/w3c/web-platform-tests/css/filter-effects/backdrop-filter-svg-foreignObject.html                         [ Pass ]
 imported/w3c/web-platform-tests/css/filter-effects/svg-empty-hidden-foreignobject-with-filter-001.html            [ Pass ]
 imported/w3c/web-platform-tests/css/filter-effects/svg-multiple-filter-functions.html                             [ Pass ]
+imported/w3c/web-platform-tests/css/filter-effects/svg-mutation-filter-used-by-mask.html                          [ Pass ]
 imported/w3c/web-platform-tests/css/filter-effects/svg-mutation-url-to-function.html                              [ Pass ]
 imported/w3c/web-platform-tests/css/filter-effects/svg-shorthand-hue-rotate-001.html                              [ Pass ]
 imported/w3c/web-platform-tests/css/filter-effects/svg-visibility-hidden-element-with-filter-001.html             [ Pass ]

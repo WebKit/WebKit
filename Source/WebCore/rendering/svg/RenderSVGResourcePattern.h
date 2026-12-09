@@ -51,6 +51,8 @@ public:
             repaintAllClients();
     }
 
+    void invalidateCache() final { invalidatePattern(SuppressRepaint::Yes); }
+
 private:
     bool requiresLayer() const final { return true; }
 

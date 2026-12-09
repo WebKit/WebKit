@@ -38,10 +38,10 @@ public:
     virtual void addReferencingCSSClient(const RenderElement&) { }
     virtual void removeReferencingCSSClient(const RenderElement&) { }
 
+    virtual void invalidateCache() { }
+
 protected:
     RenderSVGResourceContainer(Type, SVGElement&, UniqueRef<Style::ComputedStyle>&&);
-
-    virtual void clearCacheBeforeLayout() { }
 
 private:
     void layout() override;
