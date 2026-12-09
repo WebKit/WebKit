@@ -207,12 +207,18 @@ testing t: force
 
 analyze:
 	@$(call set_webkit_configuration,)
-	@$(call invoke_xcode,analyze,$(ANALYZER_XCODE_SETTINGS))
-	@for dir in $$(ls -d $(ANALYZER_OUTPUT)/StaticAnalyzer/*); do \
-		mkdir -p $$dir/StaticAnalyzerReports; \
-		find $$dir -name 'report-*.html' -exec sh -c 'mv "$$@" "$$0"' $$dir/StaticAnalyzerReports/ {} +; \
-		$(PATH_TO_SCAN_BUILD) --generate-index-only $$dir; \
-	done
+	@$(call invoke_xcode,analyze,$(ANALYZER_XCODE_SETTINGS)); exit_status=$$?; \
+	if [ $$exit_status -eq 0 ] || [ "$(KEEP_PARTIAL_RESULTS)" = YES ]; then \
+		for dir in $(ANALYZER_OUTPUT)/StaticAnalyzer/*; do \
+			[ -d "$$dir" ] || continue; \
+			mkdir -p "$$dir/StaticAnalyzerReports"; \
+			find "$$dir" -name 'report-*.html' -exec sh -c 'mv "$$@" "$$0"' "$$dir/StaticAnalyzerReports/" {} +; \
+			$(PATH_TO_SCAN_BUILD) --generate-index-only "$$dir"; \
+		done; \
+		index_status=$$?; \
+		[ $$exit_status -ne 0 ] || exit_status=$$index_status; \
+	fi; \
+	exit $$exit_status
 
 clean:
 ifndef XCODE_TARGET

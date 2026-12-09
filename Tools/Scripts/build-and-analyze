@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Copyright (C) 2023-2025 Apple Inc. All rights reserved.
+# Copyright (C) 2023-2026 Apple Inc. All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
 # modification, are permitted provided that the following conditions
@@ -148,6 +148,8 @@ def main(args):
         make_command.extend(['GCC_PREPROCESSOR_ADDITIONS={}'.format(args.preprocessor_additions)])
     if args.scheme:
         make_command.extend(['SCHEME={}'.format(args.scheme)])
+    if args.keep_partial_results:
+        make_command.append('KEEP_PARTIAL_RESULTS=YES')
     xcodebuild_args = {}
     if args.toolchains:
         xcodebuild_args['TOOLCHAINS'] = args.toolchains
@@ -171,10 +173,11 @@ def main(args):
         make_command.append('OTHER_CFLAGS=-fexperimental-late-parse-attributes -fexperimental-bounds-safety-attributes -Wno-error=unsafe-buffer-usage')
         make_command.append('OTHER_SWIFT_FLAGS=-Xcc -fexperimental-late-parse-attributes -Xcc -fexperimental-bounds-safety-attributes -Xcc -Wno-error=unsafe-buffer-usage')
 
+    archive_command = [generate_static_analysis_archive_path, '--count', '--output-root', output_dir, '--id-string', 'WebKit Build']
     commands = [
         [set_webkit_config_path, '--{}'.format(args.configuration)],
         make_command,
-        [generate_static_analysis_archive_path, '--count', '--output-root', output_dir, '--id-string', 'WebKit Build'],
+        archive_command,
     ]
 
     if args.dry_run:
@@ -182,6 +185,9 @@ def main(args):
         print('\n'.join(f'{key}="{value}"' for key, value in os.environ.items() if key in env_vars_to_show))
         for command in commands:
             print('\n' + ' '.join(command))
+        if args.keep_partial_results:
+            print('\nIf `make analyze` fails:')
+            print('\n' + ' '.join(archive_command))
         return 0
 
     # FIXME: Handle Ctrl-C interrupts gracefully so subprocess jobs actually stop.
@@ -189,6 +195,12 @@ def main(args):
         print('\n+ ' + ' '.join(command))
         result = subprocess.run(command)
         if result.returncode:
+            if command is make_command and args.keep_partial_results:
+                if os.path.isdir(os.path.join(output_dir, 'StaticAnalyzer')):
+                    print('\n+ ' + ' '.join(archive_command))
+                    subprocess.run(archive_command)
+                else:
+                    print('\n`make analyze` produced no StaticAnalyzer directory; no partial results to count.')
             return result.returncode
 
     return 0
@@ -234,6 +246,9 @@ def parse_args():
                         help='Additional Swift active compilation conditions.')
     parser.add_argument('--dry-run', default=False,
                         action='store_true', help='Output the command instead of executing it.')
+    parser.add_argument('--keep-partial-results', dest='keep_partial_results',
+                        action='store_true', default=False,
+                        help='If `make analyze` fails, still index and count the reports it produced (passes KEEP_PARTIAL_RESULTS=YES to make), then exit with its failure status.')
     parser.add_argument('--configuration', default='debug', choices=['debug', 'release'], dest='configuration', help='Set the build configuration (default: debug).')
     compile_cache_group = parser.add_mutually_exclusive_group()
     compile_cache_group.add_argument('--enable-compile-cache', dest='enable_compile_cache',
