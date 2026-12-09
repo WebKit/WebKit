@@ -68,6 +68,7 @@ private:
 
     // DrawingAreaProxy
     void sizeDidChange() override;
+    bool isWaitingForSizeUpdate() const override { return m_isWaitingForDidUpdateGeometry; }
     void deviceScaleFactorDidChange(CompletionHandler<void()>&&) override;
     void setBackingStoreIsDiscardable(bool) override;
 
