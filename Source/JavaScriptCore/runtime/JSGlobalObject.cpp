@@ -900,6 +900,9 @@ JSGlobalObject::JSGlobalObject(VM& vm, Structure* structure, const GlobalObjectM
 
 JSGlobalObject::~JSGlobalObject()
 {
+#if JSC_OBJC_API_ENABLED
+    invalidateWrapperMap(m_wrapperMap.get());
+#endif
     clearWeakTickets();
 #if ENABLE(REMOTE_INSPECTOR)
     protect(inspectorController())->globalObjectDestroyed();
