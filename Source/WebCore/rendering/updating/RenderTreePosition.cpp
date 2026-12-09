@@ -147,7 +147,7 @@ RenderObject* RenderTreePosition::nextSiblingRenderer(const Node& node) const
         if (auto* renderer = it->renderer())
             return renderer;
 
-        if (RefPtr element = dynamicDowncast<Element>(*it)) {
+        if (GCKeepAlivePtr element = dynamicDowncast<Element>(*it)) {
             if (element->hasDisplayContents()) {
                 if (auto* renderer = pushCheckingForAfterPseudoElementRenderer(*element))
                     return renderer;

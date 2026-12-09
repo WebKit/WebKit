@@ -27,12 +27,12 @@
 
 #include "Document.h"
 #include "FloatRect.h"
-#include "GCReachableRef.h"
 #include "IntersectionObserverCallback.h"
 #include "IntersectionObserverMarginBox.h"
 #include <wtf/Lock.h>
 #include <wtf/ReducedResolutionSeconds.h>
 #include <wtf/RefCountedAndCanMakeWeakPtr.h>
+#include <wtf/WeakHashSet.h>
 #include <wtf/WeakListHashSet.h>
 #include <wtf/WeakPtr.h>
 #include <wtf/text/WTFString.h>
@@ -92,6 +92,9 @@ public:
     Type type() const { return m_type; }
 
     NODELETE Document* trackingDocument() const;
+    // The document whose observer list holds this observer: trackingDocument() when the first target was
+    // observed. GC DOM: held weakly, so it is null from the end of the GC that finds that document dead.
+    Document* registeredDocument() const { return m_registeredDocument.get(); }
 
     ContainerNode* root() const { return m_root.get(); }
     String rootMargin() const;
@@ -115,12 +118,12 @@ public:
 
     struct TakenRecords {
         Vector<Ref<IntersectionObserverEntry>> records;
-        Vector<GCReachableRef<Element>> pendingTargets;
+        Vector<Ref<Element>> pendingTargets;
     };
     TakenRecords takeRecords();
 
-    void targetDestroyed(Element&);
     void rootDestroyed();
+    void rootDidMoveToNewDocument(Document&);
 
     enum class NeedNotify : bool { No, Yes };
     NeedNotify updateObservations(const Frame&);
@@ -138,8 +141,10 @@ private:
 
     bool removeTargetRegistration(Element&);
     void removeAllTargets();
+    void unregisterFromDocument();
+    bool canBeObserved(const Element& target) const;
 
-    Vector<GCReachableRef<Element>> takeTargetsWaitingForFirstObservation();
+    Vector<Ref<Element>> takeTargetsWaitingForFirstObservation();
     Vector<Ref<Element>> takeAllTargets();
 
     bool hasPendingTargets() const
@@ -173,6 +178,9 @@ private:
     Type m_type { Type::Local };
 
     WeakPtr<Document, WeakPtrImplWithEventTargetData> m_implicitRootDocument;
+    WeakPtr<Document, WeakPtrImplWithEventTargetData> m_registeredDocument;
+    void targetDied();
+
     WeakPtr<ContainerNode, WeakPtrImplWithEventTargetData> m_root;
     IntersectionObserverMarginBox m_rootMargin;
     IntersectionObserverMarginBox m_scrollMargin;
@@ -181,8 +189,14 @@ private:
 
     mutable Lock m_observationTargetsLock;
     WeakListHashSet<Element, WeakPtrImplWithEventTargetData> m_observationTargets WTF_GUARDED_BY_LOCK(m_observationTargetsLock);
-    Vector<GCReachableRef<Element>> m_pendingTargets WTF_GUARDED_BY_LOCK(m_observationTargetsLock);
-    Vector<GCReachableRef<Element>> m_targetsWaitingForFirstObservation WTF_GUARDED_BY_LOCK(m_observationTargetsLock);
+    Vector<Ref<Element>> m_pendingTargets WTF_GUARDED_BY_LOCK(m_observationTargetsLock);
+    Vector<Ref<Element>> m_targetsWaitingForFirstObservation WTF_GUARDED_BY_LOCK(m_observationTargetsLock);
+    // Entries of m_observationTargets, dead ones included, and death callbacks since the last removal of the dead
+    // ones (targetDied()). Main thread.
+    unsigned m_observationTargetEntryCount { 0 };
+    unsigned m_targetDeathsSinceCleanup { 0 };
+    // Targets that have a death callback that calls targetDied() (one per target).
+    WeakHashSet<Element, WeakPtrImplWithEventTargetData> m_targetsWithDeathCallbacks;
 
     Vector<Ref<IntersectionObserverEntry>> m_queuedEntries;
     IncludeObscuredInsets m_includeObscuredInsets { IncludeObscuredInsets::No };

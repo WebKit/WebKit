@@ -40,6 +40,7 @@
 #include "Element.h"
 #include "FrameDestructionObserverInlines.h"
 #include "FrameView.h"
+#include "GCFinalization.h"
 #include "InspectorInstrumentation.h"
 #include "IntersectionObserverCallback.h"
 #include "IntersectionObserverEntry.h"
@@ -181,7 +182,7 @@ IntersectionObserver::IntersectionObserver(Document& document, Ref<IntersectionO
     , m_callback(WTF::move(callback))
     , m_includeObscuredInsets(includeObscuredInsets)
 {
-    if (RefPtr rootDocument = dynamicDowncast<Document>(root)) {
+    if (GCKeepAlivePtr rootDocument = dynamicDowncast<Document>(root)) {
         auto& observerData = rootDocument->ensureIntersectionObserverData();
         observerData.observers.append(*this);
     } else if (root) {
@@ -206,7 +207,7 @@ IntersectionObserver::IntersectionObserver(Document& document, Ref<IntersectionO
 IntersectionObserver::~IntersectionObserver()
 {
     RefPtr root = m_root.get();
-    if (RefPtr document = dynamicDowncast<Document>(root))
+    if (GCKeepAlivePtr document = dynamicDowncast<Document>(root))
         document->intersectionObserverDataIfExists()->observers.removeFirst(this);
     else if (root)
         downcast<Element>(*root).intersectionObserverDataIfExists()->observers.removeFirst(this);
@@ -269,11 +270,13 @@ Vector<Ref<Element>> IntersectionObserver::takeAllTargets()
     Locker locker { m_observationTargetsLock };
     auto targets = copyToVectorOf<Ref<Element>>(m_observationTargets);
     m_observationTargets.clear();
+    m_observationTargetEntryCount = 0;
+    m_targetDeathsSinceCleanup = 0;
     m_targetsWaitingForFirstObservation.clear();
     return targets;
 }
 
-Vector<GCReachableRef<Element>> IntersectionObserver::takeTargetsWaitingForFirstObservation()
+Vector<Ref<Element>> IntersectionObserver::takeTargetsWaitingForFirstObservation()
 {
     Locker locker { m_observationTargetsLock };
     return std::exchange(m_targetsWaitingForFirstObservation, { });
@@ -284,22 +287,47 @@ void IntersectionObserver::observe(Element& target)
     if (!trackingDocument() || isObserving(target))
         return;
 
+    // The observer forgets a dead target from a death callback, not from the target's destructor
+    // (phase3-spec §7.2).
+    if (m_targetsWithDeathCallbacks.add(target).isNewEntry) {
+        runAfterDeath(target, [weakThis = WeakPtr { *this }] {
+            if (RefPtr observer = weakThis.get())
+                observer->targetDied();
+        });
+    }
+
+    auto* document = trackingDocument();
+    bool holdUntilFirstObservation = canBeObserved(target);
     target.ensureIntersectionObserverData().registrations.append({ *this, std::nullopt });
-    bool hadObservationTargets = hasObservationTargets();
     {
         Locker locker { m_observationTargetsLock };
         m_observationTargets.add(target);
+        ++m_observationTargetEntryCount;
 
         // Per the specification, we should dispatch at least one observation for the target. For this reason, we make sure to keep the
         // target alive until this first observation. This, in turn, will keep the IntersectionObserver's JS wrapper alive via
         // isReachableFromOpaqueRoots(), so the callback stays alive.
-        m_targetsWaitingForFirstObservation.append(target);
+        // GC DOM: only if the observation can happen. It runs in a document with a frame (Document::updateIntersectionObservers()),
+        // and without an explicit root only for targets in a fully active document (updateObservations()). The hold is a pin, and
+        // the pinned target keeps this observer's wrapper reachable: a target that is never observed (in a frameless document) would
+        // keep the observer, and the observer the target and its document, forever.
+        if (holdUntilFirstObservation)
+            m_targetsWaitingForFirstObservation.append(target);
     }
 
-    RefPtr document = trackingDocument();
-    if (!hadObservationTargets)
+    // Registered for as long as there are targets. Not "if this is the first target": targets that died in a GC
+    // whose death callbacks have not run yet no longer count as targets, but the registration is still there.
+    if (!m_registeredDocument) {
         document->addIntersectionObserver(*this);
+        m_registeredDocument = *document;
+    }
     document->scheduleInitialIntersectionObservationUpdate();
+}
+
+bool IntersectionObserver::canBeObserved(const Element& target) const
+{
+    auto* document = trackingDocument();
+    return document && document->frame() && (root() || target.document().frame());
 }
 
 void IntersectionObserver::unobserve(Element& target)
@@ -311,25 +339,32 @@ void IntersectionObserver::unobserve(Element& target)
         Locker locker { m_observationTargetsLock };
         bool removed = m_observationTargets.remove(&target);
         ASSERT_UNUSED(removed, removed);
+        --m_observationTargetEntryCount;
         m_targetsWaitingForFirstObservation.removeFirstMatching([&](auto& pendingTarget) { return pendingTarget.ptr() == &target; });
     }
 
-    if (!hasObservationTargets()) {
-        if (RefPtr document = trackingDocument())
-            document->removeIntersectionObserver(*this);
-    }
+    if (!hasObservationTargets())
+        unregisterFromDocument();
 }
 
 void IntersectionObserver::disconnect()
 {
-    if (!hasObservationTargets()) {
-        ASSERT(!hasTargetsWaitingForFirstObservation());
-        return;
-    }
+    // Targets waiting for their first observation are held, so they are alive.
+    ASSERT(hasObservationTargets() || !hasTargetsWaitingForFirstObservation());
 
+    // Also without live targets: they may have died in a GC whose death callbacks have not run yet (and may never
+    // run for this observer, when it is destroyed first), and the registration must not outlive the observer.
     removeAllTargets();
-    if (RefPtr document = trackingDocument())
+    unregisterFromDocument();
+}
+
+void IntersectionObserver::unregisterFromDocument()
+{
+    // Also at sweep (~IntersectionObserver, rootDestroyed()): a raw pointer, no ref. Null when the document died: its list
+    // dies with it (~Document drops the registrations the GC cut).
+    if (auto* document = m_registeredDocument.get())
         document->removeIntersectionObserver(*this);
+    m_registeredDocument = nullptr;
 }
 
 auto IntersectionObserver::takeRecords() -> TakenRecords
@@ -338,18 +373,26 @@ auto IntersectionObserver::takeRecords() -> TakenRecords
     return { WTF::move(m_queuedEntries), WTF::move(m_pendingTargets) };
 }
 
-void IntersectionObserver::targetDestroyed(Element& target)
+void IntersectionObserver::targetDied()
 {
+    // Weak pointers to a dead target are already null. The target cannot be waiting for its first
+    // observation, which holds it.
+    // A collection that frees n targets runs n of these callbacks: remove the null entries (O(size)) only once at
+    // least half of the entries may be dead, not in every callback. When every target has died, the deaths reach
+    // the entry count (a target unobserved before it died only makes the count of deaths too high).
+    if (2 * ++m_targetDeathsSinceCleanup < m_observationTargetEntryCount)
+        return;
     {
         Locker locker { m_observationTargetsLock };
-        m_observationTargets.remove(target);
-        ASSERT(!m_targetsWaitingForFirstObservation.containsIf([&](auto& pendingTarget) { return pendingTarget.ptr() == &target; }));
+        m_observationTargets.removeNullReferences();
+        m_observationTargetEntryCount = m_observationTargets.computeSize();
     }
+    m_targetDeathsSinceCleanup = 0;
 
-    if (!hasObservationTargets()) {
-        if (RefPtr document = trackingDocument())
-            document->removeIntersectionObserver(*this);
-    }
+    // The target may have been unobserved earlier, in which case the observer left the document's list
+    // when it lost its last target, if it did.
+    if (!m_observationTargetEntryCount)
+        unregisterFromDocument();
 }
 
 bool IntersectionObserver::removeTargetRegistration(Element& target)
@@ -366,7 +409,7 @@ bool IntersectionObserver::removeTargetRegistration(Element& target)
 
 void IntersectionObserver::removeAllTargets()
 {
-    for (Ref target : takeAllTargets()) {
+    for (Element& target : takeAllTargets()) {
         bool removed = removeTargetRegistration(target);
         ASSERT_UNUSED(removed, removed);
     }
@@ -374,9 +417,19 @@ void IntersectionObserver::removeAllTargets()
 
 void IntersectionObserver::rootDestroyed()
 {
-    ASSERT(m_root);
     disconnect();
     m_root = nullptr;
+}
+
+void IntersectionObserver::rootDidMoveToNewDocument(Document& newDocument)
+{
+    // The registration follows the explicit root's document (trackingDocument()).
+    auto* registeredDocument = m_registeredDocument.get();
+    if (!registeredDocument || registeredDocument == &newDocument)
+        return;
+    registeredDocument->removeIntersectionObserver(*this);
+    newDocument.addIntersectionObserver(*this);
+    m_registeredDocument = newDocument;
 }
 
 static void expandRootBoundsWithRootMargin(FloatRect& rootBounds, const IntersectionObserverMarginBox& rootMargin, Style::ZoomFactor zoomFactor)
@@ -626,8 +679,14 @@ auto IntersectionObserver::updateObservations(const Frame& hostFrame) -> NeedNot
         // Per HTML spec, "update the rendering" step (which includes "run the update intersection
         // observations") only occurs for fully active documents. Hence skip updating the target if
         // its document is not fully active.
-        if (!root() && !isDocumentFullyActive(protect(target->document())))
+        if (!root() && !isDocumentFullyActive(protect(target->document()))) {
+            // A target whose document lost its frame (a removed frame) is never observed: release its hold (see observe()).
+            if (!canBeObserved(target.get())) {
+                Locker locker { m_observationTargetsLock };
+                m_targetsWaitingForFirstObservation.removeFirstMatching([&](auto& waitingTarget) { return waitingTarget.ptr() == target.ptr(); });
+            }
             continue;
+        }
 
         auto& targetRegistrations = target->intersectionObserverDataIfExists()->registrations;
         auto index = targetRegistrations.findIf([&](auto& registration) {
@@ -710,7 +769,7 @@ std::optional<ReducedResolutionSeconds> IntersectionObserver::nowTimestamp() con
         RefPtr context = m_callback->scriptExecutionContext();
         if (!context)
             return std::nullopt;
-        Ref document = downcast<Document>(*context);
+        GCKeepAliveRef document = downcast<Document>(*context);
         window = document->window();
         if (!window)
             return std::nullopt;
@@ -735,7 +794,7 @@ void IntersectionObserver::notify()
     }
 
     if (RefPtr context = m_callback->scriptExecutionContext()) {
-        if (RefPtr document = dynamicDowncast<Document>(context.get())) {
+        if (GCKeepAlivePtr document = dynamicDowncast<Document>(context.get())) {
             if (RefPtr page = document->page()) {
                 if (document->quirks().shouldDeferIntersectionObserversDuringResize() && page->isWithinResizeDebounceWindow())
                     return;
@@ -774,19 +833,19 @@ bool IntersectionObserver::isReachableFromOpaqueRoots(JSC::AbstractSlotVisitor& 
 
     // Cannot ref on the GC thread.
     for (SUPPRESS_UNCOUNTED_LOCAL auto& target : m_observationTargets) {
-        if (containsWebCoreOpaqueRoot(visitor, target))
+        if (isGCNodeMarked(visitor, target))
             return true;
     }
 
     // Cannot borrow on the GC thread.
     for (SUPPRESS_UNBORROWED_LOCAL auto& target : m_pendingTargets) {
-        SUPPRESS_UNCOUNTED_ARG SUPPRESS_UNCHECKED_ARG if (containsWebCoreOpaqueRoot(visitor, target.get()))
+        SUPPRESS_UNCOUNTED_ARG SUPPRESS_UNCHECKED_ARG if (isGCNodeMarked(visitor, target.get()))
             return true;
     }
 
     // Cannot borrow on the GC thread.
     for (SUPPRESS_UNBORROWED_LOCAL auto& target : m_targetsWaitingForFirstObservation) {
-        SUPPRESS_UNCOUNTED_ARG SUPPRESS_UNCHECKED_ARG if (containsWebCoreOpaqueRoot(visitor, target.get()))
+        SUPPRESS_UNCOUNTED_ARG SUPPRESS_UNCHECKED_ARG if (isGCNodeMarked(visitor, target.get()))
             return true;
     }
 

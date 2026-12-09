@@ -70,7 +70,7 @@ using namespace HTMLNames;
 static std::optional<Color> parseColorValue(StringView string, HTMLInputElement& context)
 {
     using namespace CSSPropertyParserHelpers;
-    Ref document = context.document();
+    GCKeepAliveRef document = context.document();
     auto parserContext = document->cssParserContext();
     parserContext.mode = HTMLStandardMode;
     auto color = parseColorRawSimple(string, parserContext);
@@ -119,7 +119,7 @@ ColorInputType::~ColorInputType()
 bool ColorInputType::isMouseFocusable() const
 {
     ASSERT(element());
-    return protect(element())->isTextFormControlFocusable();
+    return element()->isTextFormControlFocusable();
 }
 
 bool ColorInputType::isKeyboardFocusable(const FocusEventData&) const
@@ -154,7 +154,7 @@ ValueOrReference<String> ColorInputType::fallbackValue() const
 ValueOrReference<String> ColorInputType::sanitizeValue(const String& proposedValue LIFETIME_BOUND) const
 {
     ASSERT(element());
-    Ref input = *element();
+    GCKeepAliveRef input = *element();
     auto color = parseColorValue(proposedValue, input);
 
     if (!color)
@@ -166,7 +166,7 @@ ValueOrReference<String> ColorInputType::sanitizeValue(const String& proposedVal
 Color ColorInputType::valueAsColor() const
 {
     ASSERT(element());
-    Ref input = *element();
+    GCKeepAliveRef input = *element();
     auto color = parseColorValue(input->value().get(), input);
     ASSERT(!!color);
     // FIXME: This is a speculative fix for rdar://144872437.
@@ -181,11 +181,11 @@ void ColorInputType::createShadowSubtree()
     ASSERT(element());
     ASSERT(element()->shadowRoot());
 
-    Ref document = element()->document();
-    Ref wrapperElement = HTMLDivElement::create(document);
-    Ref colorSwatch = HTMLDivElement::create(document);
+    GCKeepAliveRef document = element()->document();
+    GCKeepAliveRef wrapperElement = HTMLDivElement::create(document);
+    GCKeepAliveRef colorSwatch = HTMLDivElement::create(document);
 
-    Ref shadowRoot = *element()->userAgentShadowRoot();
+    GCKeepAliveRef shadowRoot = *element()->userAgentShadowRoot();
     ScriptDisallowedScope::EventAllowedScope eventAllowedScope { shadowRoot };
     shadowRoot->appendChild(ContainerNode::ChildChange::Source::Parser, wrapperElement);
 
@@ -215,8 +215,8 @@ void ColorInputType::attributeChanged(const QualifiedName& name)
     if (name == valueAttr) {
         updateColorSwatch();
 
-        Ref input = *element();
-        if (CheckedPtr cache = protect(input->document())->existingAXObjectCache())
+        GCKeepAliveRef input = *element();
+        if (CheckedPtr cache = input->document().existingAXObjectCache())
             cache->valueChanged(input);
     }
 
@@ -267,7 +267,7 @@ void ColorInputType::didChooseColor(const Color& color)
 {
     ASSERT(element());
 
-    Ref input = *element();
+    GCKeepAliveRef input = *element();
     if (input->isDisabledFormControl())
         return;
 
@@ -280,7 +280,7 @@ void ColorInputType::didChooseColor(const Color& color)
     updateColorSwatch();
     input->dispatchFormControlChangeEvent();
 
-    if (CheckedPtr cache = protect(input->document())->existingAXObjectCache())
+    if (CheckedPtr cache = input->document().existingAXObjectCache())
         cache->valueChanged(input);
 }
 
@@ -301,7 +301,7 @@ void ColorInputType::endColorChooser()
 
 void ColorInputType::updateColorSwatch()
 {
-    RefPtr colorSwatch = shadowColorSwatch();
+    GCKeepAlivePtr colorSwatch = shadowColorSwatch();
     if (!colorSwatch)
         return;
 
@@ -322,7 +322,7 @@ HTMLElement* ColorInputType::shadowColorSwatch() const
 IntRect ColorInputType::elementRectRelativeToMainFrameView() const
 {
     ASSERT(element());
-    return protect(element())->boundingBoxInMainFrameViewCoordinates();
+    return element()->boundingBoxInMainFrameViewCoordinates();
 }
 
 std::optional<FrameIdentifier> ColorInputType::rootFrameID() const
@@ -340,9 +340,9 @@ Vector<Color> ColorInputType::suggestedColors() const
 {
     Vector<Color> suggestions;
     ASSERT(element());
-    Ref input = *element();
-    if (auto dataList = input->dataList()) {
-        for (Ref option : dataList->suggestions()) {
+    auto& input = *element();
+    if (auto dataList = input.dataList()) {
+        for (GCKeepAliveRef option : dataList->suggestions()) {
             if (auto color = parseColorValue(option->value(), input))
                 suggestions.append(*color);
         }

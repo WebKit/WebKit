@@ -29,6 +29,7 @@
 #include "CSSTransitionEvent.h"
 #include "DocumentTimeline.h"
 #include "InspectorInstrumentation.h"
+#include "JSCSSTransition.h"
 #include "KeyframeEffect.h"
 #include "StyleResolver.h"
 #include <wtf/TZoneMallocInlines.h>
@@ -39,7 +40,8 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(CSSTransition);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(CSSTransition);
+static_assert(GCMemberTraits<AnimationEffect>::kind == GCMemberKind::GC, "WebAnimation::visitGCMembers() must trace the effect");
 
 Ref<CSSTransition> CSSTransition::create(const Styleable& owningElement, const AnimatableCSSProperty& property, MonotonicTime generationTime, const Style::Transition& backingStyleTransition, const Style::ComputedStyle& oldStyle, const Style::ComputedStyle& newStyle, Seconds delay, Seconds duration, const Style::ComputedStyle& reversingAdjustedStartStyle, double reversingShorteningFactor)
 {

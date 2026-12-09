@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script src="../../../resources/js-test.js"></script>
+<script>
+description("The opaque root of a media element's tracks, track lists and cues: their wrappers keep identity and expandos while the element lives, and a detached media element whose tracks have cues is collected (a cue in a track is pinned, and its wrapper adds the track root on every collection, so the root must not keep the element alive).");
+jsTestIsAsync = true;
+
+function makeVideoWithCues(label)
+{
+    var video = document.createElement("video");
+    var track = video.addTextTrack("subtitles", label, "en");
+    track.mode = "hidden";
+    var cue = new VTTCue(0, 100, label);
+    cue.expando = label + " cue";
+    track.addCue(cue);
+    var metadataTrack = video.addTextTrack("metadata", label + " data", "en");
+    metadataTrack.addCue(new DataCue(0, 100, label + " value", "org.webkit.test"));
+    return video;
+}
+
+// A detached media element held by script: its tracks' and lists' wrappers live while it does.
+var heldVideo = makeVideoWithCues("held");
+heldVideo.textTracks.expando = "text track list";
+heldVideo.textTracks[0].expando = "text track";
+heldVideo.audioTracks.expando = "audio track list";
+heldVideo.videoTracks.expando = "video track list";
+var heldTrack = heldVideo.textTracks[0];
+gc();
+gc();
+shouldBeEqualToString("heldVideo.textTracks.expando", "text track list");
+shouldBeEqualToString("heldVideo.textTracks[0].expando", "text track");
+shouldBeEqualToString("heldVideo.audioTracks.expando", "audio track list");
+shouldBeEqualToString("heldVideo.videoTracks.expando", "video track list");
+shouldBe("heldVideo.textTracks[0]", "heldTrack");
+shouldBeEqualToString("heldVideo.textTracks[0].cues[0].expando", "held cue");
+shouldBe("heldVideo.textTracks[0].cues[0].track", "heldTrack");
+
+// Detached media elements with cues, referenced by nothing: collected. The conservative stack scan may keep a
+// few (removed-frames.js), a leak keeps all of them.
+var videoCount = 6;
+var videosAllowedToSurvive = 2;
+var videoRefs = [];
+(function() {
+    for (var i = 0; i < videoCount; ++i)
+        videoRefs.push(new WeakRef(makeVideoWithCues("dropped " + i)));
+})();
+
+// A track held without its element stays usable.
+var lonelyTrack;
+(function() {
+    var video = makeVideoWithCues("lonely");
+    lonelyTrack = video.textTracks[0];
+    lonelyTrack.expando = "lonely track";
+})();
+
+async function collect()
+{
+    for (var i = 0; i < 30; ++i) {
+        gc();
+        await new Promise(resolve => setTimeout(resolve, 10));
+    }
+}
+
+var aliveVideoCount;
+async function runAsyncTests()
+{
+    await collect();
+    aliveVideoCount = videoRefs.filter(ref => ref.deref()).length;
+    shouldBeTrue("aliveVideoCount <= videosAllowedToSurvive");
+    if (aliveVideoCount > videosAllowedToSurvive)
+        debug("alive: " + aliveVideoCount + " of " + videoCount);
+
+    shouldBeEqualToString("lonelyTrack.expando", "lonely track");
+    shouldBeEqualToString("lonelyTrack.cues[0].text", "lonely");
+    shouldBeEqualToString("lonelyTrack.cues[0].expando", "lonely cue");
+    shouldBe("lonelyTrack.cues[0].track", "lonelyTrack");
+
+    shouldBeEqualToString("heldVideo.textTracks[0].expando", "text track");
+    shouldBeEqualToString("heldVideo.textTracks[0].cues[0].expando", "held cue");
+    finishJSTest();
+}
+
+runAsyncTests();
+</script>
+</body>
+</html>

@@ -124,6 +124,36 @@ class LayoutTestRunnerTests(unittest.TestCase):
         runner._options.exit_after_n_failures = 10
         self.assertRaises(TestRunInterruptedException, runner._interrupt_if_at_failure_limits, run_results)
 
+    def _annotate_leak(self, unexpected_pins):
+        from webkitpy.layout_tests.models.gc_dom_pins import PinnedType
+        runner = self._runner()
+        runner._options.world_leaks = True
+        test = 'failures/expected/leak.html'
+        expectations = TestExpectations(runner._port, tests=[test])
+        expectations.parse_all_expectations()
+        runner._expectations = expectations
+        runner._current_run_results = TestRunResults(expectations, 1)
+        result = TestResult(test, failures=[])
+        result.test_number = 0
+        runner.update_summary_with_result(result)
+        # With --world-leaks, a [ Leak ] test is unexpected until its leak is reported.
+        self.assertEqual(1, runner._current_run_results.unexpected)
+        leak = TestResult(test, failures=[test_failures.FailureDocumentLeak(
+            ['file:///leak.html'], [PinnedType('MouseEvent', 1, 1)], [PinnedType(name, 1, 1) for name in unexpected_pins])])
+        runner._annotate_results_with_additional_failures([leak])
+        return runner._current_run_results
+
+    def test_leak_with_only_allowed_gc_dom_pins_stays_expected(self):
+        # failures/expected/leak.html is [ Leak ].
+        results = self._annotate_leak(unexpected_pins=[])
+        self.assertEqual(results.results_by_name['failures/expected/leak.html'].type, test_expectations.LEAK)
+        self.assertEqual(0, results.unexpected)
+
+    def test_leak_with_unexpected_gc_dom_pin_is_unexpected(self):
+        results = self._annotate_leak(unexpected_pins=['StaticNodeList'])
+        self.assertEqual(results.results_by_name['failures/expected/leak.html'].type, test_expectations.LEAK)
+        self.assertEqual(1, results.unexpected)
+
     def test_update_summary_with_result(self):
         # Reftests expected to be image mismatch should be respected when pixel_tests=False.
         runner = self._runner()

@@ -33,11 +33,15 @@
 namespace WebCore {
 
 class InbandTextTrack : public TextTrack, private InbandTextTrackPrivateClient {
-    WTF_MAKE_TZONE_ALLOCATED(InbandTextTrack);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(InbandTextTrack);
 public:
+    // Its track private holds it weakly (TrackPrivateBase::addClient()).
+    using GCWeakPtrBases = GCWeakPtrBaseList<TextTrack::GCWeakPtrBases, TrackPrivateBaseClient>;
+    friend struct GCWeakPtrBaseAccess;
+    // TextTrack's (GC allocated), not InbandTextTrackPrivateClient's (TZone): the concrete subclasses declare their own.
+    using TextTrack::operator delete;
+
     static Ref<InbandTextTrack> create(ScriptExecutionContext&, InbandTextTrackPrivate&);
-    virtual ~InbandTextTrack();
+    virtual ~InbandTextTrack(); // Runs at sweep.
 
     // InbandTextTrackPrivateClient.
     void ref() const final { TextTrack::ref(); }

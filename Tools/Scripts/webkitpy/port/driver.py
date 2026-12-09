@@ -40,6 +40,7 @@ from webkitcorepy import string_utils
 
 from webkitpy.common.system import path
 from webkitpy.common.system.profiler import ProfilerFactory
+from webkitpy.layout_tests.models import gc_dom_pins as gc_dom_pins_module
 
 
 _log = logging.getLogger(__name__)
@@ -147,8 +148,10 @@ class DriverOutput(object):
 class DriverPostTestOutput(object):
     """Groups data collected for a set of tests, collected after all those testse have run
     (for example, data about leaked objects)"""
-    def __init__(self, world_leaks_dict):
+    def __init__(self, world_leaks_dict, gc_dom_pins=None):
         self.world_leaks_dict = world_leaks_dict
+        # [(type, pin count)], one entry per GC DOM object still pinned at the world-leak check.
+        self.gc_dom_pins = gc_dom_pins or []
 
 
 class Driver(object):
@@ -328,6 +331,7 @@ class Driver(object):
 
     def _parse_world_leaks_output(self, output):
         tests_with_world_leaks = defaultdict(list)
+        gc_dom_pins = []
 
         last_test = None
         for line in output.splitlines():
@@ -339,8 +343,11 @@ class Driver(object):
                 leaked_document_url = m.group(1)
                 if last_test:
                     tests_with_world_leaks[last_test].append(leaked_document_url)
+            pin = gc_dom_pins_module.parse_pin_line(line)
+            if pin:
+                gc_dom_pins.append(pin)
 
-        return DriverPostTestOutput(tests_with_world_leaks)
+        return DriverPostTestOutput(tests_with_world_leaks, gc_dom_pins)
 
     def _get_crash_log(self, stdout, stderr, newer_than):
         return self._port._get_crash_log(self._crashed_process_name, self._crashed_pid, stdout, stderr, newer_than, target_host=self._target_host)
@@ -547,8 +554,24 @@ class Driver(object):
         # Remote drivers will override this method to return the pid on the device.
         return self._server_process.pid()
 
+    def _save_gc_dom_leak_paths(self):
+        # With --additional-env-var=__XPC_WEBKIT_GC_DOM_LEAK_PATHS=temporary, each web process appends the retaining paths
+        # of the documents its world-leak checks find to a GCDOMLeakPaths* file in its temporary directory, which is this
+        # driver's temporary directory. Keep them before the directory goes away.
+        fs = self._target_host.filesystem
+        try:
+            paths = fs.glob(fs.join(str(self._driver_tempdir), 'GCDOMLeakPaths*')) + fs.glob(fs.join(str(self._driver_tempdir), '*', 'GCDOMLeakPaths*'))
+            if not paths:
+                return
+            with open(fs.join(self._port.results_directory(), 'gc-dom-leak-paths.txt'), 'ab') as output:
+                for path in paths:
+                    output.write(fs.read_binary_file(path))
+        except Exception as e:
+            _log.debug('Could not save the GC DOM leak paths: %s' % e)
+
     def _delete_temporal_directories(self):
         if self._driver_tempdir:
+            self._save_gc_dom_leak_paths()
             self._target_host.filesystem.rmtree(str(self._driver_tempdir))
             self._driver_tempdir = None
         if self._driver_user_cache_directory:

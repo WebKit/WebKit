@@ -62,9 +62,9 @@ Ref<SQLTransaction> SQLTransaction::create(Ref<Database>&& database, RefPtr<SQLT
 
 SQLTransaction::SQLTransaction(Ref<Database>&& database, RefPtr<SQLTransactionCallback>&& callback, RefPtr<VoidCallback>&& successCallback, RefPtr<SQLTransactionErrorCallback>&& errorCallback, RefPtr<SQLTransactionWrapper>&& wrapper, bool readOnly)
     : m_database(WTF::move(database))
-    , m_callbackWrapper(WTF::move(callback), &m_database->document())
-    , m_successCallbackWrapper(WTF::move(successCallback), &m_database->document())
-    , m_errorCallbackWrapper(WTF::move(errorCallback), &m_database->document())
+    , m_callbackWrapper(WTF::move(callback), m_database->document())
+    , m_successCallbackWrapper(WTF::move(successCallback), m_database->document())
+    , m_errorCallbackWrapper(WTF::move(errorCallback), m_database->document())
     , m_wrapper(WTF::move(wrapper))
     , m_nextStep(&SQLTransaction::acquireLock)
     , m_readOnly(readOnly)
@@ -138,7 +138,10 @@ void SQLTransaction::callErrorCallbackDueToInterruption()
     if (!errorCallback)
         return;
 
-    protect(protect(protect(m_database)->document())->eventLoop())->queueTask(TaskSource::Networking, [errorCallback = WTF::move(errorCallback)]() mutable {
+    GCKeepAlivePtr document = protect(m_database)->document();
+    if (!document)
+        return;
+    protect(document->eventLoop())->queueTask(TaskSource::Networking, [errorCallback = WTF::move(errorCallback)]() mutable {
         errorCallback->invoke(SQLError::create(SQLError::DATABASE_ERR, "the database was closed"_s));
     });
 }
@@ -411,8 +414,8 @@ void SQLTransaction::deliverTransactionErrorCallback()
     // Spec 4.3.2.10: If exists, invoke error callback with the last
     // error to have occurred in this transaction.
     RefPtr<SQLTransactionErrorCallback> errorCallback = m_errorCallbackWrapper.unwrap();
-    if (errorCallback) {
-        protect(protect(protect(m_database)->document())->eventLoop())->queueTask(TaskSource::Networking, [errorCallback = WTF::move(errorCallback), transactionError = m_transactionError]() mutable {
+    if (GCKeepAlivePtr document = protect(m_database)->document(); document && errorCallback) {
+        protect(document->eventLoop())->queueTask(TaskSource::Networking, [errorCallback = WTF::move(errorCallback), transactionError = m_transactionError]() mutable {
             errorCallback->invoke(*transactionError);
         });
     }
@@ -462,8 +465,8 @@ void SQLTransaction::deliverSuccessCallback()
 {
     // Spec 4.3.2.8: Deliver success callback.
     RefPtr<VoidCallback> successCallback = m_successCallbackWrapper.unwrap();
-    if (successCallback) {
-        protect(protect(protect(m_database)->document())->eventLoop())->queueTask(TaskSource::Networking, [successCallback = WTF::move(successCallback)]() mutable {
+    if (GCKeepAlivePtr document = protect(m_database)->document(); document && successCallback) {
+        protect(document->eventLoop())->queueTask(TaskSource::Networking, [successCallback = WTF::move(successCallback)]() mutable {
             successCallback->invoke();
         });
     }

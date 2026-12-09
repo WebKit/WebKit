@@ -67,7 +67,7 @@ auto CSSValueConversion<LineWidth>::operator()(BuilderState& state, const CSSVal
 auto Blending<LineWidth>::blend(const LineWidth& a, const LineWidth& b, const Style::ComputedStyle& aStyle, const Style::ComputedStyle& bStyle, const Interpolation::Context& context) -> LineWidth
 {
     auto blendedValue = Style::blend(a.value, b.value, aStyle, bStyle, context);
-    if (RefPtr document = context.client.document())
+    if (GCKeepAlivePtr document = context.client.document())
         return snapLengthAsBorderWidth(blendedValue, document->deviceScaleFactor());
     return blendedValue;
 }

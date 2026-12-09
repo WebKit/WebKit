@@ -31,13 +31,14 @@
 #include "FrameDestructionObserverInlines.h"
 #include "FrameLoader.h"
 #include "HTMLNames.h"
+#include "JSHTMLHtmlElement.h"
 #include "LocalFrame.h"
 #include "Logging.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLHtmlElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLHtmlElement);
 
 using namespace HTMLNames;
 
@@ -47,14 +48,14 @@ HTMLHtmlElement::HTMLHtmlElement(const QualifiedName& tagName, Document& documen
     ASSERT(hasTagName(htmlTag));
 }
 
-Ref<HTMLHtmlElement> HTMLHtmlElement::create(Document& document)
+HTMLHtmlElement& HTMLHtmlElement::create(Document& document)
 {
-    return adoptRef(*new HTMLHtmlElement(htmlTag, document));
+    return *new HTMLHtmlElement(htmlTag, document);
 }
 
-Ref<HTMLHtmlElement> HTMLHtmlElement::create(const QualifiedName& tagName, Document& document)
+HTMLHtmlElement& HTMLHtmlElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new HTMLHtmlElement(tagName, document));
+    return *new HTMLHtmlElement(tagName, document);
 }
 
 HTMLHtmlElement::~HTMLHtmlElement() = default;

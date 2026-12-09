@@ -47,8 +47,10 @@ CSSFontFaceRule::~CSSFontFaceRule()
 
 CSSFontFaceDescriptors& CSSFontFaceRule::style()
 {
-    if (!m_propertiesCSSOMWrapper)
-        lazyInitialize(m_propertiesCSSOMWrapper, CSSFontFaceDescriptors::create(protect(protect(m_fontFaceRule)->mutableProperties()), *this));
+    if (m_propertiesCSSOMWrapper)
+        return *m_propertiesCSSOMWrapper;
+    Ref wrapper = CSSFontFaceDescriptors::create(protect(protect(m_fontFaceRule)->mutableProperties()), *this); // A GC allocation.
+    m_propertiesCSSOMWrapper = wrapper.get();
     return *m_propertiesCSSOMWrapper;
 }
 

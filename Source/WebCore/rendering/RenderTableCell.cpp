@@ -1369,7 +1369,7 @@ void RenderTableCell::scrollbarsChanged(bool horizontalScrollbarChanged, bool ve
 
 bool RenderTableCell::hasLineIfEmpty() const
 {
-    if (element() && protect(element())->hasEditableStyle())
+    if (element() && element()->hasEditableStyle())
         return true;
 
     return RenderBlock::hasLineIfEmpty();

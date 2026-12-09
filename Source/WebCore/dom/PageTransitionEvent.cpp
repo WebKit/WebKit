@@ -26,11 +26,12 @@
 #include "config.h"
 #include "PageTransitionEvent.h"
 
+#include "JSPageTransitionEvent.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(PageTransitionEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(PageTransitionEvent);
 
 PageTransitionEvent::PageTransitionEvent(const AtomString& type, bool persisted)
     : Event(EventInterfaceType::PageTransitionEvent, type, CanBubble::Yes, IsCancelable::Yes)

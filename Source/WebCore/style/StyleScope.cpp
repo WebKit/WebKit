@@ -401,7 +401,7 @@ Vector<Ref<ProcessingInstruction>> Scope::collectXSLTransforms()
 {
     Vector<Ref<ProcessingInstruction>> processingInstructions;
     for (Ref node : m_styleSheetCandidateNodes) {
-        if (RefPtr processingInstruction = dynamicDowncast<ProcessingInstruction>(node); processingInstruction && processingInstruction->isXSL())
+        if (auto* processingInstruction = dynamicDowncast<ProcessingInstruction>(node); processingInstruction && processingInstruction->isXSL())
             processingInstructions.append(*processingInstruction);
     }
     return processingInstructions;
@@ -588,7 +588,7 @@ void Scope::updateActiveStyleSheets(UpdateType updateType)
 
     filterEnabledNonemptyCSSStyleSheets(activeCSSStyleSheets, collection.activeStyleSheets);
 
-    LOG_WITH_STREAM(StyleSheets, stream << "Scope::updateActiveStyleSheets for document " << m_document << " sheets " << activeCSSStyleSheets);
+    LOG_WITH_STREAM(StyleSheets, stream << "Scope::updateActiveStyleSheets for document " << m_document.get() << " sheets " << activeCSSStyleSheets);
 
     auto styleSheetChange = StyleSheetChange { ResolverUpdateType::Reconstruct };
     if (updateType == UpdateType::ActiveSet)
@@ -600,7 +600,7 @@ void Scope::updateActiveStyleSheets(UpdateType updateType)
     m_activeStyleSheets.swap(activeCSSStyleSheets);
     m_styleSheetsForStyleSheetList.swap(collection.styleSheetsForStyleSheetList);
 
-    InspectorInstrumentation::activeStyleSheetsUpdated(m_document);
+    InspectorInstrumentation::activeStyleSheetsUpdated(m_document.get());
 
     for (const auto& sheet : m_activeStyleSheets) {
         if (sheet->contents().usesStyleBasedEditability())
@@ -729,7 +729,7 @@ TreeScope& Scope::treeScope()
 {
     if (m_shadowRoot)
         return *m_shadowRoot;
-    return m_document;
+    return m_document.get();
 }
 
 void Scope::scheduleUpdate(UpdateType update)
@@ -737,7 +737,7 @@ void Scope::scheduleUpdate(UpdateType update)
     if (update == UpdateType::ContentsOrInterpretation) {
         // :host and ::slotted rules might go away.
         if (m_shadowRoot) {
-            Invalidator::invalidateHostAndSlottedStyleIfNeeded(protect(*m_shadowRoot));
+            Invalidator::invalidateHostAndSlottedStyleIfNeeded(*m_shadowRoot);
             unshareShadowTreeResolverBeforeMutation();
         }
 
@@ -770,7 +770,7 @@ void Scope::didChangeStyleSheetContents()
 
 void Scope::didChangeViewportSize()
 {
-    Ref<ContainerNode> rootNode = m_document;
+    Ref<ContainerNode> rootNode = *m_document;
     if (m_shadowRoot)
         rootNode = *m_shadowRoot;
     else {
@@ -778,7 +778,7 @@ void Scope::didChangeViewportSize()
             return;
 
         ScriptDisallowedScope::InMainThread scriptDisallowedScope;
-        for (Ref descendantShadowRoot : m_document->inDocumentShadowRoots()) {
+        for (GCKeepAliveRef descendantShadowRoot : m_document->inDocumentShadowRoots()) {
             if (descendantShadowRoot->mode() == ShadowRootMode::UserAgent)
                 continue;
             protect(const_cast<ShadowRoot&>(descendantShadowRoot.get()).styleScope())->didChangeViewportSize();
@@ -792,7 +792,7 @@ void Scope::didChangeViewportSize()
 
     if (customPropertyRegistry().invalidatePropertiesWithViewportUnits(m_document)) {
         if (!m_shadowRoot) {
-            if (RefPtr element = m_document->documentElement())
+            if (auto* element = m_document->documentElement())
                 element->invalidateStyleForSubtree();
         }
         return;
@@ -811,7 +811,7 @@ void Scope::didChangeViewportSize()
     };
 
     // FIXME: Ideally, we should save the list of elements that have viewport units and only iterate over those.
-    for (RefPtr element = ElementTraversal::firstWithin(rootNode); element; element = ElementTraversal::nextIncludingPseudo(*element)) {
+    for (auto* element = ElementTraversal::firstWithin(rootNode); element; element = ElementTraversal::nextIncludingPseudo(*element)) {
         bool styleableHasViewportUnitAnimation = Styleable::fromElement(*element).viewportSizeDidChange();
         CheckedPtr renderer = element->renderer();
         if (styleableHasViewportUnitAnimation || (renderer && usesViewportUnits(renderer->style())))

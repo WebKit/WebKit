@@ -23,6 +23,7 @@
 // https://svgwg.org/svg2-draft/types.html#InterfaceSVGNumber
 
 [
+    JSCustomMarkFunction,
     Exposed=Window
 ] interface SVGNumber {
     [ImplementedAs=valueForBindings] attribute float value;

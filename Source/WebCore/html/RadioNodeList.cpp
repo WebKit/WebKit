@@ -27,18 +27,18 @@
 #include "config.h"
 #include "RadioNodeList.h"
 
+#include "JSRadioNodeList.h"
 #include "HTMLFormElement.h"
 #include "HTMLInputElement.h"
 #include "HTMLObjectElement.h"
 #include "LiveNodeListInlines.h"
 #include "NodeRareData.h"
-#include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
 using namespace HTMLNames;
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(RadioNodeList);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL_WITH_WRAPPER(RadioNodeList, RadioNodeList);
 
 RadioNodeList::RadioNodeList(ContainerNode& rootNode, const AtomString& name)
     : CachedLiveNodeList(rootNode, LiveNodeListType::RadioNodeList, NodeListInvalidationType::InvalidateForFormControls)
@@ -54,7 +54,8 @@ Ref<RadioNodeList> RadioNodeList::create(ContainerNode& rootNode, const AtomStri
 
 RadioNodeList::~RadioNodeList()
 {
-    ownerNode().nodeLists()->removeCacheWithAtomName(*this, m_name);
+    // Runs at sweep: the owner may be dead and swept too. Its cache entry was cleared by the GC
+    // (NodeListsNodeData prunes cleared entries).
 }
 
 static RefPtr<HTMLInputElement> nonEmptyRadioButton(Node& node)
@@ -72,7 +73,7 @@ String RadioNodeList::value() const
 {
     auto length = this->length();
     for (unsigned i = 0; i < length; ++i) {
-        Ref node = *item(i);
+        GCKeepAliveRef node = *item(i);
         if (RefPtr button = nonEmptyRadioButton(node)) {
             if (button->checked())
                 return button->value();
@@ -85,7 +86,7 @@ void RadioNodeList::setValue(const String& value)
 {
     auto length = this->length();
     for (unsigned i = 0; i < length; ++i) {
-        Ref node = *item(i);
+        GCKeepAliveRef node = *item(i);
         if (RefPtr button = nonEmptyRadioButton(node)) {
             if (button->value() == value) {
                 button->setChecked(true);

@@ -252,7 +252,7 @@ int Position::offsetForPositionAfterAnchor() const
 // fixed up before handing them off to the Range object.
 Position Position::parentAnchoredEquivalent() const
 {
-    RefPtr anchorNode = this->anchorNode();
+    GCKeepAlivePtr anchorNode = this->anchorNode();
     if (!anchorNode)
         return { };
     
@@ -369,8 +369,8 @@ Position Position::previous(PositionMoveType moveType) const
     }
 
     if (offset > 0) {
-        if (RefPtr child = node->traverseToChildAt(offset - 1))
-            return lastPositionInOrAfterNode(child.get());
+        if (auto* child = node->traverseToChildAt(offset - 1))
+            return lastPositionInOrAfterNode(child);
 
         // There are two reasons child might be 0:
         //   1) The node is node like a text node that is not an element, and therefore has no children.
@@ -397,7 +397,7 @@ Position Position::previous(PositionMoveType moveType) const
     if (positionBeforeOrAfterNodeIsCandidate(*node))
         return positionBeforeNode(*node);
 
-    RefPtr previousSibling = node->previousSibling();
+    GCKeepAlivePtr previousSibling = node->previousSibling();
     if (previousSibling && positionBeforeOrAfterNodeIsCandidate(*previousSibling))
         return positionAfterNode(*previousSibling);
 
@@ -425,7 +425,7 @@ Position Position::next(PositionMoveType moveType) const
         offset = computeOffsetInContainerNode();
     }
 
-    RefPtr child = node->traverseToChildAt(offset);
+    GCKeepAlivePtr child = node->traverseToChildAt(offset);
     if (child || (!node->hasChildNodes() && offset < static_cast<unsigned>(lastOffsetForEditing(*node)))) {
         if (child)
             return firstPositionInOrBeforeNode(child.get());
@@ -446,7 +446,7 @@ Position Position::next(PositionMoveType moveType) const
     if (isRenderedTable(node.get()) || editingIgnoresContent(*node))
         return positionAfterNode(*node);
 
-    RefPtr nextSibling = node->nextSibling();
+    GCKeepAlivePtr nextSibling = node->nextSibling();
     if (nextSibling && positionBeforeOrAfterNodeIsCandidate(*nextSibling))
         return positionBeforeNode(*nextSibling);
 
@@ -512,15 +512,15 @@ bool Position::atLastEditingPositionForNode() const
 bool Position::atEditingBoundary() const
 {
     Position nextPosition = downstream(EditingBoundaryCrossingRule::CanCross);
-    if (atFirstEditingPositionForNode() && nextPosition.isNotNull() && !protect(nextPosition.deprecatedNode())->hasEditableStyle())
+    if (atFirstEditingPositionForNode() && nextPosition.isNotNull() && !nextPosition.deprecatedNode()->hasEditableStyle())
         return true;
 
     Position prevPosition = upstream(EditingBoundaryCrossingRule::CanCross);
-    if (atLastEditingPositionForNode() && prevPosition.isNotNull() && !protect(prevPosition.deprecatedNode())->hasEditableStyle())
+    if (atLastEditingPositionForNode() && prevPosition.isNotNull() && !prevPosition.deprecatedNode()->hasEditableStyle())
         return true;
 
-    return nextPosition.isNotNull() && !protect(nextPosition.deprecatedNode())->hasEditableStyle()
-        && prevPosition.isNotNull() && !protect(prevPosition.deprecatedNode())->hasEditableStyle();
+    return nextPosition.isNotNull() && !keepAlive(nextPosition.deprecatedNode())->hasEditableStyle()
+        && prevPosition.isNotNull() && !prevPosition.deprecatedNode()->hasEditableStyle();
 }
 
 RefPtr<Node> Position::parentEditingBoundary() const
@@ -528,13 +528,13 @@ RefPtr<Node> Position::parentEditingBoundary() const
     if (!m_anchorNode)
         return nullptr;
 
-    RefPtr documentElement = m_anchorNode->document().documentElement();
+    auto* documentElement = m_anchorNode->document().documentElement();
     if (!documentElement)
         return nullptr;
 
-    bool anchorHasEditableStyle = protect(m_anchorNode)->hasEditableStyle();
+    bool anchorHasEditableStyle = m_anchorNode->hasEditableStyle();
     RefPtr boundary = m_anchorNode;
-    while (boundary != documentElement && boundary->nonShadowBoundaryParentNode() && anchorHasEditableStyle == protect(boundary->parentNode())->hasEditableStyle())
+    while (boundary != documentElement && boundary->nonShadowBoundaryParentNode() && anchorHasEditableStyle == boundary->parentNode()->hasEditableStyle())
         boundary = boundary->nonShadowBoundaryParentNode();
     
     return boundary;
@@ -546,7 +546,7 @@ bool Position::atStartOfTree() const
     if (isNull())
         return true;
 
-    RefPtr container = containerNode();
+    GCKeepAlivePtr container = containerNode();
     if (container && container->parentNode())
         return false;
 
@@ -571,7 +571,7 @@ bool Position::atEndOfTree() const
     if (isNull())
         return true;
 
-    RefPtr container = containerNode();
+    GCKeepAlivePtr container = containerNode();
     if (container && container->parentNode())
         return false;
 
@@ -597,7 +597,7 @@ Position Position::previousCharacterPosition(Affinity affinity) const
     if (isNull())
         return { };
 
-    RefPtr fromRootEditableElement = protect(deprecatedNode())->rootEditableElement();
+    GCKeepAlivePtr fromRootEditableElement = deprecatedNode()->rootEditableElement();
 
     bool atStartOfLine = isStartOfLine(VisiblePosition(*this, affinity));
     bool rendered = isCandidate();
@@ -606,7 +606,7 @@ Position Position::previousCharacterPosition(Affinity affinity) const
     while (!currentPosition.atStartOfTree()) {
         currentPosition = currentPosition.previous();
 
-        if (protect(currentPosition.deprecatedNode())->rootEditableElement() != fromRootEditableElement)
+        if (currentPosition.deprecatedNode()->rootEditableElement() != fromRootEditableElement)
             return *this;
 
         if (atStartOfLine || !rendered) {
@@ -678,7 +678,7 @@ NODELETE static bool crossesFirstLetterBoundary(const RenderObject& renderer, co
 // text node or at just before a non-text node.  This method checks for that.
 static bool isStreamer(const PositionIterator& pos)
 {
-    RefPtr node = pos.node();
+    GCKeepAlivePtr node = pos.node();
     if (!node)
         return true;
 
@@ -696,21 +696,21 @@ static bool isStreamer(const PositionIterator& pos)
 // in boundary, where endsOfNodeAreVisuallyDistinctPositions(boundary) is true.
 Position Position::upstream(EditingBoundaryCrossingRule rule) const
 {
-    RefPtr startNode = deprecatedNode();
+    GCKeepAlivePtr startNode = deprecatedNode();
     if (!startNode)
         return { };
 
     // iterate backward from there, looking for a qualified position
     RefPtr boundary = enclosingVisualBoundary(startNode.get());
     // FIXME: PositionIterator should respect Before and After positions.
-    RefPtr anchorNode = m_anchorNode;
+    GCKeepAlivePtr anchorNode = m_anchorNode.get();
     PositionIterator lastVisible = m_anchorType == PositionIsAfterAnchor ? makeDeprecatedLegacyPosition(anchorNode.get(), caretMaxOffset(*anchorNode)) : *this;
     PositionIterator currentPosition = lastVisible;
     bool startEditable = startNode->hasEditableStyle();
-    RefPtr lastNode = startNode;
+    auto* lastNode = startNode.get();
     bool boundaryCrossed = false;
     for (; !currentPosition.atStart(); currentPosition.decrement()) {
-        Ref currentNode = *currentPosition.node();
+        GCKeepAliveRef currentNode = *currentPosition.node();
         
         // Don't check for an editability change if we haven't moved to a different node,
         // to avoid the expense of computing hasEditableStyle().
@@ -811,14 +811,14 @@ Position Position::downstream(EditingBoundaryCrossingRule rule) const
     // iterate forward from there, looking for a qualified position
     RefPtr boundary = enclosingVisualBoundary(startNode.get());
     // FIXME: PositionIterator should respect Before and After positions.
-    RefPtr anchorNode = m_anchorNode;
+    GCKeepAlivePtr anchorNode = m_anchorNode.get();
     PositionIterator lastVisible = m_anchorType == PositionIsAfterAnchor ? makeDeprecatedLegacyPosition(anchorNode.get(), caretMaxOffset(*anchorNode)) : *this;
     PositionIterator currentPosition = lastVisible;
     bool startEditable = startNode->hasEditableStyle();
     auto lastNode = startNode;
     bool boundaryCrossed = false;
     for (; !currentPosition.atEnd(); currentPosition.increment()) {
-        Ref currentNode = *currentPosition.node();
+        GCKeepAliveRef currentNode = *currentPosition.node();
 
         // Don't check for an editability change if we haven't moved to a different node,
         // to avoid the expense of computing hasEditableStyle().
@@ -1017,7 +1017,7 @@ bool Position::isCandidate(AllowUserSelectNone allowUserSelectNone) const
     if (isNull())
         return false;
 
-    RefPtr node = deprecatedNode();
+    GCKeepAlivePtr node = deprecatedNode();
     CheckedPtr renderer = node->renderer();
     if (!renderer)
         return false;
@@ -1046,16 +1046,16 @@ bool Position::isCandidate(AllowUserSelectNone allowUserSelectNone) const
 
     if (CheckedPtr block = dynamicDowncast<RenderBlock>(*renderer)) {
         if (isAnyOf<RenderBlockFlow, RenderGrid, RenderFlexibleBox>(*block)) {
-            if (block->logicalHeight() || is<HTMLBodyElement>(*m_anchorNode) || protect(m_anchorNode)->isRootEditableElement()) {
+            if (block->logicalHeight() || is<HTMLBodyElement>(*m_anchorNode) || m_anchorNode->isRootEditableElement()) {
                 if (!Position::hasRenderedNonAnonymousDescendantsWithHeight(*block))
                     return atFirstEditingPositionForNode() && (allowUserSelectNone == AllowUserSelectNone::Yes  || !Position::nodeIsUserSelectNone(node.get()));
-                return protect(m_anchorNode)->hasEditableStyle() && (allowUserSelectNone == AllowUserSelectNone::Yes || !Position::nodeIsUserSelectNone(node.get())) && atEditingBoundary();
+                return keepAlive(m_anchorNode)->hasEditableStyle() && (allowUserSelectNone == AllowUserSelectNone::Yes || !Position::nodeIsUserSelectNone(node.get())) && atEditingBoundary();
             }
             return false;
         }
     }
 
-    return protect(m_anchorNode)->hasEditableStyle() && (allowUserSelectNone == AllowUserSelectNone::Yes || !Position::nodeIsUserSelectNone(node.get())) && atEditingBoundary();
+    return keepAlive(m_anchorNode)->hasEditableStyle() && (allowUserSelectNone == AllowUserSelectNone::Yes || !Position::nodeIsUserSelectNone(node.get())) && atEditingBoundary();
 }
 
 bool Position::isRenderedCharacter() const
@@ -1160,8 +1160,8 @@ Position Position::leadingWhitespacePosition(Affinity affinity, bool considerNon
         return { };
 
     Position prev = previousCharacterPosition(affinity);
-    RefPtr node = deprecatedNode();
-    RefPtr previousNode = prev.deprecatedNode();
+    GCKeepAlivePtr node = deprecatedNode();
+    GCKeepAlivePtr previousNode = prev.deprecatedNode();
     if (prev != *this && inSameEnclosingBlockFlowElement(node.get(), previousNode.get())) {
         if (auto* previousText = dynamicDowncast<Text>(*previousNode)) {
             char16_t c = previousText->data()[prev.deprecatedEditingOffset()];
@@ -1250,7 +1250,7 @@ static Position upstreamIgnoringEditingBoundaries(Position position)
 
 std::pair<CheckedPtr<RenderObject>, unsigned> Position::rendererAndOffset() const
 {
-    RefPtr node = anchorNode();
+    GCKeepAlivePtr node = anchorNode();
     if (!node)
         return { nullptr, 0 };
     CheckedPtr renderer = node->renderer();
@@ -1337,7 +1337,7 @@ InlineBoxAndOffset Position::inlineBoxAndOffset(Affinity affinity, TextDirection
 
         box = textBox ? textBox : candidate;
     } else {
-        RefPtr node = deprecatedNode();
+        GCKeepAlivePtr node = deprecatedNode();
         if (canHaveChildrenForEditing(*node)) {
             CheckedPtr renderBlockFlow = dynamicDowncast<RenderBlockFlow>(*renderer);
             if (renderBlockFlow && hasRenderedNonAnonymousDescendantsWithHeight(*renderBlockFlow)) {

@@ -836,7 +836,7 @@ void BorderPainter::paintOneBorderSide(const BorderShapePainter& borderShape, co
             mitreAdjacentSide1 = false;
             mitreAdjacentSide2 = false;
         }
-        drawLineForBoxSide(graphicsContext, protect(document()), sideRect, side, colorToPaint, edgeToRender.style(), mitreAdjacentSide1 ? adjacentEdge1.widthForPainting() : 0, mitreAdjacentSide2 ? adjacentEdge2.widthForPainting() : 0, antialias);
+        drawLineForBoxSide(graphicsContext, document(), sideRect, side, colorToPaint, edgeToRender.style(), mitreAdjacentSide1 ? adjacentEdge1.widthForPainting() : 0, mitreAdjacentSide2 ? adjacentEdge2.widthForPainting() : 0, antialias);
     }
 }
 

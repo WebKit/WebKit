@@ -181,11 +181,14 @@ private:
     String type() const final { return cssContentTypeAtom(); }
     RefPtr<CSSRuleList> cssRulesSkippingAccessCheck();
 
+    friend class StyleSheetContents;
+
     Ref<StyleSheetContents> m_contents;
     bool m_isInlineStylesheet { false };
     bool m_isDisabled { false };
     bool m_wasMutated { false };
     bool m_wasConstructedByJS { false }; // constructed flag in the spec.
+    unsigned m_indexInContentsClients { 0 }; // StyleSheetContents::m_clients
     std::optional<bool> m_isOriginClean;
     String m_title;
     Box<const MQ::MediaQueryList> m_mediaQueries;
@@ -196,7 +199,11 @@ private:
     mutable Lock m_opaqueRootLockForGC;
     // Only mutated on the main thread while holding m_opaqueRootLockForGC, so main-thread reads
     // use assertIsOwnerThread() instead of locking; the GC thread must lock even to read.
-    CheckedPtr<Node> m_ownerNode WTF_GUARDED_BY_LOCK(m_opaqueRootLockForGC);
+    // Weak so that the sheet, whose lifetime its JS wrapper can control, does not keep its owner
+    // node alive. The owner node still calls clearOwnerNode() before it goes away, so a GC thread
+    // holding the lock never observes this pointer while the node is being destroyed. WeakPtr::get()
+    // is allowed on GC threads (see WeakPtr::canSafelyBeUsed()).
+    WeakPtr<Node, WeakPtrImplWithEventTargetData> m_ownerNode WTF_GUARDED_BY_LOCK(m_opaqueRootLockForGC);
     WTF_DECLARE_OWNER_THREAD_ASSERTIONS(m_opaqueRootLockForGC, mainThreadLike);
     CheckedPtr<CSSImportRule> m_ownerRule;
 

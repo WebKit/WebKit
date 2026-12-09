@@ -466,7 +466,7 @@ Path& RenderSVGShape::ensurePath()
 
 std::unique_ptr<Path> RenderSVGShape::createPath() const
 {
-    return makeUnique<Path>(pathFromGraphicsElement(protect(graphicsElement())));
+    return makeUnique<Path>(pathFromGraphicsElement(keepAlive(graphicsElement())));
 }
 
 void RenderSVGShape::styleDidChange(Style::Difference diff, const Style::ComputedStyle* oldStyle)
@@ -479,12 +479,12 @@ void RenderSVGShape::styleDidChange(Style::Difference diff, const Style::Compute
 
 bool RenderSVGShape::needsHasSVGTransformFlags() const
 {
-    return protect(graphicsElement())->hasTransformRelatedAttributes();
+    return graphicsElement().hasTransformRelatedAttributes();
 }
 
 void RenderSVGShape::applyTransform(TransformationMatrix& transform, const Style::ComputedStyle& style, const FloatRect& boundingBox, OptionSet<Style::TransformResolverOption> options) const
 {
-    applySVGTransform(transform, protect(graphicsElement()), style, boundingBox, std::nullopt, std::nullopt, options);
+    applySVGTransform(transform, graphicsElement(), style, boundingBox, std::nullopt, std::nullopt, options);
 }
 
 }

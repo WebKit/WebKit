@@ -30,10 +30,9 @@ namespace WebCore {
 struct RadialGradientAttributes;
 
 class SVGRadialGradientElement final : public SVGGradientElement {
-    WTF_MAKE_TZONE_ALLOCATED(SVGRadialGradientElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGRadialGradientElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGRadialGradientElement);
 public:
-    static Ref<SVGRadialGradientElement> create(const QualifiedName&, Document&);
+    static SVGRadialGradientElement& create(const QualifiedName&, Document&);
 
     bool collectGradientAttributes(RadialGradientAttributes&);
 

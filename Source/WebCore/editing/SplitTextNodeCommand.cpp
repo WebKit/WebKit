@@ -51,7 +51,7 @@ SplitTextNodeCommand::SplitTextNodeCommand(Ref<Text>&& text, int offset)
 
 void SplitTextNodeCommand::doApply()
 {
-    RefPtr parent = m_text2->parentNode();
+    GCKeepAlivePtr parent = m_text2->parentNode();
     if (!parent || !parent->hasEditableStyle())
         return;
 
@@ -62,7 +62,7 @@ void SplitTextNodeCommand::doApply()
     if (prefixText.isEmpty())
         return;
 
-    lazyInitialize(m_text1, Text::create(document(), WTF::move(prefixText)));
+    lazyInitialize(m_text1, Ref { Text::create(document(), WTF::move(prefixText)) });
     ASSERT(m_text1);
     if (CheckedPtr markers = document().markersIfExists())
         markers->copyMarkers(m_text2, { 0, m_offset }, *m_text1);
@@ -80,7 +80,7 @@ void SplitTextNodeCommand::doUnapply()
 
     String prefixText = text1->data();
 
-    Ref text2 = m_text2;
+    GCKeepAliveRef text2 = m_text2.get();
     text2->insertData(0, prefixText);
 
     if (CheckedPtr markers = document().markersIfExists())
@@ -93,7 +93,7 @@ void SplitTextNodeCommand::doReapply()
     if (!m_text1)
         return;
 
-    RefPtr parent = m_text2->parentNode();
+    GCKeepAlivePtr parent = m_text2->parentNode();
     if (!parent || !parent->hasEditableStyle())
         return;
 
@@ -103,7 +103,7 @@ void SplitTextNodeCommand::doReapply()
 void SplitTextNodeCommand::insertText1AndTrimText2()
 {
     Ref text2 = m_text2;
-    if (protect(text2->parentNode())->insertBefore(*m_text1, text2.copyRef()).hasException())
+    if (keepAlive(text2->parentNode())->insertBefore(*m_text1, text2.copyRef()).hasException())
         return;
     text2->deleteData(0, m_offset);
 }

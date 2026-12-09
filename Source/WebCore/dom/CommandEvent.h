@@ -35,7 +35,7 @@ class Element;
 class HTMLElement;
 
 class CommandEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(CommandEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(CommandEvent);
 
 public:
     struct Init : EventInit {
@@ -50,13 +50,24 @@ public:
 
     String command() const { return m_command; }
 
+    ~CommandEvent();
+
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
+
 private:
     CommandEvent();
     CommandEvent(const AtomString& type, Init&&, IsTrusted = IsTrusted::No);
 
-    const RefPtr<Element> m_source;
+    GCMember<Element> m_source;
     String m_command;
 };
+
+template<typename Visitor>
+void CommandEvent::visitGCMembers(Visitor& visitor) const
+{
+    Event::visitGCMembers(visitor);
+    m_source.visit(visitor, *this);
+}
 
 } // namespace WebCore
 

@@ -86,7 +86,7 @@ NODELETE inline bool hasRel(OptionSet<Relation> linkRelations, Relation relation
 
 AtomString parseDownloadAttribute(const Element& element, const URL& completedURL, const QualifiedName& downloadAttr)
 {
-    Ref document = element.document();
+    GCKeepAliveRef document = element.document();
     if (!document->settings().downloadAttributeEnabled())
         return nullAtom();
 
@@ -106,7 +106,7 @@ void sendPings(const Element& element, const QualifiedName& pingAttr, const URL&
     if (pingValue.isNull())
         return;
 
-    Ref document = element.document();
+    GCKeepAliveRef document = element.document();
     RefPtr frame = document->frame();
     if (!frame)
         return;
@@ -133,7 +133,7 @@ void navigateHyperlink(
     const AtomString& downloadAttribute,
     std::optional<PrivateClickMeasurement>&& privateClickMeasurement)
 {
-    Ref document = sourceElement.document();
+    GCKeepAliveRef document = sourceElement.document();
     RefPtr frame = document->frame();
     if (!frame)
         return;

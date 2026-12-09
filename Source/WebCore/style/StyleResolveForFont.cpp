@@ -371,10 +371,10 @@ static ResolvedFontFamily fontFamilyFromUnresolvedFontFamily(const CSSPropertyPa
 
 const FontCascade* rootFontCascadeForRootFontUnits(ScriptExecutionContext& context)
 {
-    RefPtr document = dynamicDowncast<Document>(context);
+    GCKeepAlivePtr document = dynamicDowncast<Document>(context);
     if (!document)
         return nullptr;
-    RefPtr documentElement = document->documentElement();
+    GCKeepAlivePtr documentElement = document->documentElement();
     if (!documentElement)
         return nullptr;
 

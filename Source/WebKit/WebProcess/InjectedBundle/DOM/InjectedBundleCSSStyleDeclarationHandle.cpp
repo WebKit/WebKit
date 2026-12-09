@@ -37,7 +37,9 @@
 namespace WebKit {
 using namespace WebCore;
 
-using DOMStyleDeclarationHandleCache = HashMap<SingleThreadWeakRef<CSSStyleDeclaration>, WeakRef<InjectedBundleCSSStyleDeclarationHandle>>;
+// A handle pins its declaration (a GC object, whose weak pointers are not single-thread), and removes its entry
+// when it is destroyed, so the declaration outlives its key.
+using DOMStyleDeclarationHandleCache = HashMap<CSSStyleDeclaration*, WeakRef<InjectedBundleCSSStyleDeclarationHandle>>;
 
 NODELETE static DOMStyleDeclarationHandleCache& domStyleDeclarationHandleCache()
 {
@@ -57,7 +59,7 @@ RefPtr<InjectedBundleCSSStyleDeclarationHandle> InjectedBundleCSSStyleDeclaratio
         return nullptr;
 
     RefPtr<InjectedBundleCSSStyleDeclarationHandle> newHandle;
-    auto result = domStyleDeclarationHandleCache().ensure(*styleDeclaration, [&] {
+    auto result = domStyleDeclarationHandleCache().ensure(styleDeclaration, [&] {
         newHandle = adoptRef(*new InjectedBundleCSSStyleDeclarationHandle(*styleDeclaration));
         return WeakRef { *newHandle };
     });
@@ -71,7 +73,7 @@ InjectedBundleCSSStyleDeclarationHandle::InjectedBundleCSSStyleDeclarationHandle
 
 InjectedBundleCSSStyleDeclarationHandle::~InjectedBundleCSSStyleDeclarationHandle()
 {
-    domStyleDeclarationHandleCache().remove(m_styleDeclaration.get());
+    domStyleDeclarationHandleCache().remove(m_styleDeclaration.ptr());
 }
 
 } // namespace WebKit

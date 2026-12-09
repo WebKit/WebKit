@@ -354,6 +354,7 @@ def parse_args(args):
         optparse.make_option("--no-timeout", action="store_true", default=False, help="Disable test timeouts"),
         optparse.make_option('--enable-core-dumps-nolimit', action='store_true', default=False, help='Enable core dumps for the test run (runs the equivalent of "ulimit -c unlimited" before starting the tests).'),
         optparse.make_option("--world-leaks", action="store_true", default=False, help="Check for world leaks (currently, only documents). Differs from --leaks in that this uses internal instrumentation, rather than external tools."),
+        optparse.make_option("--gc-stress", action="store_true", default=False, help="Run the tests under JSC garbage collection stress: a full GC every few slow-path allocations, synchronous sweeping with scribbled free cells, and GC verification (Debug builds also verify embedder tracing). Values passed with --additional-env-var take precedence."),
         optparse.make_option("--accessibility-isolated-tree", action="store_true", default=False, help="Runs tests in accessibility isolated tree mode."),
         optparse.make_option("--allowed-host", type="string", action="append", default=[], help="If specified, tests are allowed to make requests to the specified hostname."),
         optparse.make_option("--disabled-keys", type="string", action="append", default=[], help="Skip tests whose webkit-test-runner header lists one of these keys in skipIfDisabled= (comma-separated; may be repeated)"),
@@ -546,6 +547,35 @@ def set_up_flavor_options(port, options, checkout_root=None):
         options.additional_platform_directory.insert(0, port.host.filesystem.join(checkout_root, 'LayoutTests', directory))
 
 
+GC_STRESS_JSC_OPTIONS = [
+    ('slowPathAllocsBetweenGCs', '97'),
+    ('sweepSynchronously', '1'),
+    ('forceGCSlowPaths', '1'),
+    ('scribbleFreeCells', '1'),
+    ('verifyGC', '1'),
+]
+GC_STRESS_DEBUG_JSC_OPTIONS = [
+    ('verifyEmbedderTracing', '1'),
+]
+
+
+def gc_stress_env_vars(configuration):
+    """Returns the NAME=VALUE environment variables that --gc-stress passes to the tests, for both the test
+    driver (JSC_) and its XPC services (__XPC_JSC_)."""
+    jsc_options = list(GC_STRESS_JSC_OPTIONS)
+    if configuration == 'Debug':
+        jsc_options += GC_STRESS_DEBUG_JSC_OPTIONS
+    return ['{}JSC_{}={}'.format(prefix, name, value) for name, value in jsc_options for prefix in ('', '__XPC_')]
+
+
+def _set_up_gc_stress_options(options):
+    # Variables the user passed with --additional-env-var win, and running this twice adds nothing.
+    passed_variables = set(each.split('=', 1)[0] for each in options.additional_env_var)
+    for variable in gc_stress_env_vars(options.configuration):
+        if variable.split('=', 1)[0] not in passed_variables:
+            options.additional_env_var.append(variable)
+
+
 def _set_up_derived_options(port, options):
     """Sets the options values that depend on other options values."""
     if not options.driver_names:
@@ -570,6 +600,9 @@ def _set_up_derived_options(port, options):
 
     if options.load_in_cross_origin_iframe:
         options.additional_header = 'runInCrossOriginFrame=true'
+
+    if options.gc_stress:
+        _set_up_gc_stress_options(options)
 
     set_up_flavor_options(port, options)
 

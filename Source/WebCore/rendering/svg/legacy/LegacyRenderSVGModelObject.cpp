@@ -168,9 +168,9 @@ static void getElementCTM(SVGElement* element, AffineTransform& transform)
     ASSERT(stopAtElement);
 
     AffineTransform localTransform;
-    RefPtr<Node> current = element;
+    Node* current = element;
 
-    while (RefPtr currentElement = dynamicDowncast<SVGElement>(current.get())) {
+    while (auto* currentElement = dynamicDowncast<SVGElement>(current)) {
         // Elements with display:contents have no renderer (children are hoisted); skip them in the CTM walk.
         if (CheckedPtr renderer = currentElement->renderer()) {
             localTransform = renderer->localToParentTransform();

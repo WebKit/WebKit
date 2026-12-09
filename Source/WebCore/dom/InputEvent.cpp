@@ -27,6 +27,7 @@
 #include "InputEvent.h"
 
 #include "DataTransfer.h"
+#include "JSInputEvent.h"
 #include "Node.h"
 #include "WindowProxy.h"
 #include <wtf/TZoneMallocInlines.h>
@@ -34,7 +35,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(InputEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(InputEvent);
 
 Ref<InputEvent> InputEvent::create(const AtomString& eventType, const String& inputType, IsCancelable cancelable, RefPtr<WindowProxy>&& view,
     const String& data, RefPtr<DataTransfer>&& dataTransfer, const Vector<Ref<StaticRange>>& targetRanges, int detail, IsInputMethodComposing isInputMethodComposing)
@@ -47,19 +48,19 @@ InputEvent::InputEvent(const AtomString& eventType, const String& inputType, IsC
     : UIEvent(EventInterfaceType::InputEvent, eventType, CanBubble::Yes, cancelable, IsComposed::Yes, WTF::move(view), detail)
     , m_inputType(inputType)
     , m_data(data)
-    , m_dataTransfer(WTF::move(dataTransfer))
-    , m_targetRanges(targetRanges)
     , m_isInputMethodComposing(isInputMethodComposing == IsInputMethodComposing::Yes)
 {
+    m_dataTransfer.set(*this, WTF::move(dataTransfer));
+    m_targetRanges.set(*this, targetRanges);
 }
 
 InputEvent::InputEvent(const AtomString& eventType, const Init& initializer)
     : UIEvent(EventInterfaceType::InputEvent, eventType, initializer)
     , m_inputType(initializer.inputType)
     , m_data(initializer.data)
-    , m_targetRanges(initializer.targetRanges)
     , m_isInputMethodComposing(initializer.isComposing)
 {
+    m_targetRanges.set(*this, initializer.targetRanges);
 }
 
 InputEvent::~InputEvent() = default;

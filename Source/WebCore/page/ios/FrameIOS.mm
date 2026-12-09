@@ -93,14 +93,14 @@ void LocalFrame::initWithSimpleHTMLDocument(const AtomString& style, const URL& 
 {
     m_loader->initForSynthesizedDocument(url);
 
-    auto document = HTMLDocument::createSynthesizedDocument(*this, url);
+    Ref document = HTMLDocument::createSynthesizedDocument(*this, url);
     document->setCompatibilityMode(DocumentCompatibilityMode::LimitedQuirksMode);
     document->createDOMWindow();
     setDocument(document.copyRef());
 
-    auto rootElement = HTMLHtmlElement::create(document);
+    Ref rootElement = HTMLHtmlElement::create(document);
 
-    auto body = HTMLBodyElement::create(document);
+    Ref body = HTMLBodyElement::create(document);
     if (!style.isEmpty())
         body->setAttribute(HTMLNames::styleAttr, style);
 

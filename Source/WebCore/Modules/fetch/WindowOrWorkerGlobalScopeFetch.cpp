@@ -99,7 +99,7 @@ static void doFetch(ScriptExecutionContext& scope, FetchRequest::Info&& input, F
 
 void WindowOrWorkerGlobalScopeFetch::fetch(DOMWindow& window, FetchRequest::Info&& input, FetchRequest::Init&& init, Ref<DeferredPromise>&& promise)
 {
-    if (RefPtr document = window.documentIfLocal(); document && document->quirks().shouldBlockFetchWithNewlineAndLessThan()) {
+    if (GCKeepAlivePtr document = window.documentIfLocal(); document && document->quirks().shouldBlockFetchWithNewlineAndLessThan()) {
         if (auto* string = std::get_if<String>(&input); string && string->contains('\n') && string->contains('<'))
             return promise->reject(ExceptionCode::InvalidStateError);
     }
@@ -109,7 +109,7 @@ void WindowOrWorkerGlobalScopeFetch::fetch(DOMWindow& window, FetchRequest::Info
         promise->reject(ExceptionCode::InvalidStateError);
         return;
     }
-    RefPtr document = localWindow->document();
+    auto* document = localWindow->document();
     if (!document) {
         promise->reject(ExceptionCode::InvalidStateError);
         return;
@@ -133,7 +133,7 @@ ExceptionOr<Ref<FetchLaterResult>> WindowOrWorkerGlobalScopeFetch::fetchLater(DO
     if (!localWindow)
         return Exception { ExceptionCode::InvalidStateError, "fetchLater() called on a non-local window"_s };
 
-    RefPtr document = localWindow->document();
+    GCKeepAlivePtr document = localWindow->document();
     if (!document || !document->isFullyActive())
         return Exception { ExceptionCode::InvalidStateError, "fetchLater() requires a fully active Document"_s };
     Ref<ScriptExecutionContext> context = *document;

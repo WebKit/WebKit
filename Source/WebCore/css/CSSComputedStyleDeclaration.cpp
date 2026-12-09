@@ -31,6 +31,7 @@
 #include "CSSValuePool.h"
 #include "ComposedTreeAncestorIterator.h"
 #include "DeprecatedCSSOMValue.h"
+#include "JSCSSStyleProperties.h"
 #include "NodeDocument.h"
 #include "RenderBox.h"
 #include "RenderBoxModelObject.h"
@@ -40,28 +41,33 @@
 #include "StylePropertiesInlines.h"
 #include "StylePropertyShorthand.h"
 #include "StyleScope.h"
-#include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(CSSComputedStyleDeclaration);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL_WITH_WRAPPER(CSSComputedStyleDeclaration, CSSStyleProperties);
 
 CSSComputedStyleDeclaration::CSSComputedStyleDeclaration(Element& element, AllowVisited allowVisited)
-    : m_element(element)
-    , m_allowVisitedStyle(allowVisited == AllowVisited::Yes)
+    : m_allowVisitedStyle(allowVisited == AllowVisited::Yes)
 {
+    m_element.set(*this, element);
 }
 
 CSSComputedStyleDeclaration::CSSComputedStyleDeclaration(Element& element, IsEmpty isEmpty)
-    : m_element(element)
-    , m_isEmpty(isEmpty == IsEmpty::Yes)
+    : m_isEmpty(isEmpty == IsEmpty::Yes)
 {
+    m_element.set(*this, element);
 }
 
 CSSComputedStyleDeclaration::CSSComputedStyleDeclaration(Element& element, const std::optional<Style::PseudoElementIdentifier>& pseudoElementIdentifier)
-    : m_element(element)
-    , m_pseudoElementIdentifier(pseudoElementIdentifier)
+    : m_pseudoElementIdentifier(pseudoElementIdentifier)
 {
+    m_element.set(*this, element);
+}
+
+CSSComputedStyleDeclaration::CSSComputedStyleDeclaration(Element& backingElement, Element& host)
+{
+    m_element.set(*this, backingElement);
+    m_host.set(*this, host);
 }
 
 CSSComputedStyleDeclaration::~CSSComputedStyleDeclaration() = default;
@@ -76,6 +82,13 @@ Ref<CSSComputedStyleDeclaration> CSSComputedStyleDeclaration::create(Element& el
     return adoptRef(*new CSSComputedStyleDeclaration(element, pseudoElementIdentifier));
 }
 
+Ref<CSSComputedStyleDeclaration> CSSComputedStyleDeclaration::createForUserAgentPart(Element& backingElement, Element& host)
+{
+    if (&backingElement == &host)
+        return create(host, std::nullopt);
+    return adoptRef(*new CSSComputedStyleDeclaration(backingElement, host));
+}
+
 Ref<CSSComputedStyleDeclaration> CSSComputedStyleDeclaration::createEmpty(Element& element)
 {
     return adoptRef(*new CSSComputedStyleDeclaration(element, IsEmpty::Yes));
@@ -83,7 +96,8 @@ Ref<CSSComputedStyleDeclaration> CSSComputedStyleDeclaration::createEmpty(Elemen
 
 Style::Extractor CSSComputedStyleDeclaration::extractor() const
 {
-    return Style::Extractor(m_element.ptr(), m_allowVisitedStyle, m_pseudoElementIdentifier);
+    // A null element (it died) extracts like a disconnected one: no style, empty values.
+    return Style::Extractor(m_element.get(), m_allowVisitedStyle, m_pseudoElementIdentifier);
 }
 
 String CSSComputedStyleDeclaration::cssText() const
@@ -105,12 +119,14 @@ Ref<MutableStyleProperties> CSSComputedStyleDeclaration::copyProperties() const
 
 const Settings* CSSComputedStyleDeclaration::settings() const
 {
-    return &m_element->document().settings();
+    GCKeepAlivePtr element = m_element.get();
+    return element ? &element->document().settings() : nullptr;
 }
 
 const FixedVector<CSSPropertyID>& CSSComputedStyleDeclaration::exposedComputedCSSPropertyIDs() const
 {
-    return protect(element().document())->exposedComputedCSSPropertyIDs();
+    // Only called while the element is connected (it has a computed style).
+    return element()->document().exposedComputedCSSPropertyIDs();
 }
 
 String CSSComputedStyleDeclaration::getPropertyValue(CSSPropertyID propertyID) const
@@ -126,9 +142,13 @@ unsigned CSSComputedStyleDeclaration::length() const
     if (m_isEmpty)
         return 0;
 
-    Style::Extractor::updateStyleIfNeededForProperty(m_element.get(), m_pseudoElementIdentifier, CSSPropertyID::Custom);
+    RefPtr element = this->element();
+    if (!element)
+        return 0;
 
-    CheckedPtr style = protect(element())->computedStyle(m_pseudoElementIdentifier);
+    Style::Extractor::updateStyleIfNeededForProperty(*element, m_pseudoElementIdentifier, CSSPropertyID::Custom);
+
+    CheckedPtr style = element->computedStyle(m_pseudoElementIdentifier);
     if (!style)
         return 0;
 
@@ -146,7 +166,11 @@ String CSSComputedStyleDeclaration::item(unsigned i) const
     if (i < exposedComputedCSSPropertyIDs().size())
         return nameString(exposedComputedCSSPropertyIDs().at(i));
 
-    CheckedPtr style = protect(element())->computedStyle(m_pseudoElementIdentifier);
+    RefPtr element = this->element();
+    if (!element)
+        return String();
+
+    CheckedPtr style = element->computedStyle(m_pseudoElementIdentifier);
     if (!style)
         return String();
 

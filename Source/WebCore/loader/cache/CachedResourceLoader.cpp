@@ -289,7 +289,7 @@ ResourceErrorOr<RefPtr<CachedImage>> CachedResourceLoader::requestImage(CachedRe
     if (RefPtr frame = this->frame()) {
         if (frame->loader().pageDismissalEventBeingDispatched() != FrameLoader::PageDismissalType::None) {
             bool isRequestUpgradable { false };
-            if (RefPtr document = frame->document()) {
+            if (auto* document = frame->document()) {
                 isRequestUpgradable = MixedContentChecker::shouldUpgradeInsecureContent(*frame, MixedContentChecker::IsUpgradable::Yes, request.resourceRequest().url(), request.options().destination, request.options().initiator, request.resourceRequest().targetAddressSpace());
                 request.upgradeInsecureRequestIfNeeded(*document, isRequestUpgradable ? ContentSecurityPolicy::AlwaysUpgradeRequest::Yes : ContentSecurityPolicy::AlwaysUpgradeRequest::No);
             }
@@ -332,7 +332,7 @@ CachedResourceHandle<CachedCSSStyleSheet> CachedResourceLoader::requestUserCSSSt
     request.setDestinationIfNotSet(FetchOptions::Destination::Style);
 
     ASSERT(document());
-    if (RefPtr document = this->document())
+    if (GCKeepAlivePtr document = this->document())
         request.resourceRequest().setShouldBlockThirdPartyStorage(document->shouldBlockThirdPartyStorage());
 
     Ref memoryCache = MemoryCache::singleton();
@@ -638,7 +638,7 @@ bool CachedResourceLoader::canRequest(CachedResource::Type type, const URL& url,
         if (options.mode == FetchOptions::Mode::NoCors && !protect(document->securityOrigin())->canRequest(url, OriginAccessPatternsForWebProcess::singleton()) && options.redirect != FetchOptions::Redirect::Follow && type != CachedResource::Type::Ping) {
             ASSERT(type != CachedResource::Type::MainResource);
             if (RefPtr frame = this->frame()) {
-                if (RefPtr frameDocument = frame->document())
+                if (auto* frameDocument = frame->document())
                     frameDocument->addConsoleMessage(MessageSource::Security, MessageLevel::Error, "No-Cors mode requires follow redirect mode"_s);
             }
             return false;
@@ -760,7 +760,7 @@ static FetchMetadataSite computeFetchMetadataSiteInternal(const ResourceRequest&
     if (mode == FetchOptions::Mode::Navigate && type == CachedResource::Type::MainResource && isDirectlyUserInitiatedRequest)
         return FetchMetadataSite::None;
 
-    Ref contextOrigin = originalOrigin ? *originalOrigin : protect(frame->document())->securityOrigin();
+    Ref contextOrigin = originalOrigin ? *originalOrigin : frame->document()->securityOrigin();
     if (type == CachedResource::Type::MainResource && frame && frame->loader().activeDocumentLoader()) {
         if (auto& request = frame->loader().activeDocumentLoader()->triggeringAction().requester())
             contextOrigin = request->securityOrigin;
@@ -811,7 +811,7 @@ static bool shouldPerformHTTPSUpgrade(const URL& originalURL, const URL& newURL,
         isSameSiteNavigation
         && (advancedPrivacyProtections.contains(AdvancedPrivacyProtections::HTTPSOnlyExplicitlyBypassedForDomain) || frame.loader().shouldNavigateWithHTTP(isSameSiteNavigation) || originalURL.protocolIs("http"_s));
 
-    if (RefPtr document = frame.document(); document && document->quirks().shouldNotAutoUpgradeToHTTPSNavigation(newURL))
+    if (GCKeepAlivePtr document = frame.document(); document && document->quirks().shouldNotAutoUpgradeToHTTPSNavigation(newURL))
         return false;
 
     return (isHTTPSByDefaultEnabled || httpsByDefaultMode != HTTPSByDefaultMode::Disabled)
@@ -826,7 +826,7 @@ bool CachedResourceLoader::updateRequestAfterRedirection(CachedResource::Type ty
     if (!m_documentLoader)
         return true;
 
-    if (RefPtr document = m_documentLoader->cachedResourceLoader().document()) {
+    if (auto* document = m_documentLoader->cachedResourceLoader().document()) {
         bool alwaysUpgradeMixedContent = document->frame() ? MixedContentChecker::shouldUpgradeInsecureContent(Ref { *document->frame() }, isUpgradableTypeFromResourceType(type), request.url(), options.destination, options.initiator, request.targetAddressSpace()) : false;
         upgradeInsecureResourceRequestIfNeeded(request, *document, alwaysUpgradeMixedContent ? ContentSecurityPolicy::AlwaysUpgradeRequest::Yes : ContentSecurityPolicy::AlwaysUpgradeRequest::No);
     }
@@ -853,7 +853,7 @@ bool CachedResourceLoader::updateRequestAfterRedirection(CachedResource::Type ty
         request.setIsSameSite(false);
 
     if (frame) {
-        RefPtr frameDocument = frame->document();
+        GCKeepAlivePtr frameDocument = frame->document();
         if (!frameDocument || !frameDocument->quirks().shouldDisableFetchMetadata()) {
             // In the case of a protocol downgrade we strip all FetchMetadata headers.
             // Otherwise we add or update FetchMetadata.
@@ -876,7 +876,7 @@ bool CachedResourceLoader::canRequestInContentDispositionAttachmentSandbox(Cache
     // FIXME: Do we want to expand this to all resource types that the mixed content checker would consider active content?
     switch (type) {
     case CachedResource::Type::MainResource:
-        if (RefPtr ownerElement = frame() ? frame()->ownerElement() : nullptr) {
+        if (GCKeepAlivePtr ownerElement = frame() ? frame()->ownerElement() : nullptr) {
             document = ownerElement->document();
             break;
         }
@@ -1050,7 +1050,7 @@ Ref<CachedResource> CachedResourceLoader::updateCachedResourceWithCurrentRequest
 void CachedResourceLoader::prepareFetch(CachedResource::Type type, CachedResourceRequest& request)
 {
     // Implementing step 1.1 to 1.6 of https://fetch.spec.whatwg.org/#concept-fetch.
-    if (RefPtr document = this->document()) {
+    if (GCKeepAlivePtr document = this->document()) {
         if (!request.origin())
             request.setOrigin(document->securityOrigin());
         request.setClientIdentifierIfNeeded(document->identifier());
@@ -1094,7 +1094,7 @@ static bool shouldReuseExistingFetchMetadata(const LocalFrame& frame, const Reso
 static bool shouldUpdateFetchMetadata(const LocalFrame& frame, const ResourceRequest& request, CachedResource::Type type, FetchOptions::Mode mode)
 {
     return frame.document()
-        && !protect(frame.document())->quirks().shouldDisableFetchMetadata()
+        && !keepAlive(frame.document())->quirks().shouldDisableFetchMetadata()
         && !shouldReuseExistingFetchMetadata(frame, request, type, mode);
 }
 
@@ -1144,7 +1144,7 @@ void CachedResourceLoader::prepareHTTPNetworkOrCacheFetch(FrameLoader& frameLoad
 
     // The network process decides step 8.4 again for each redirect. Deciding here too keeps the memory cache from using
     // a response to a request with credentials.
-    if (RefPtr document = this->document(); document && !crossOriginEmbedderPolicyAllowsCredentials(*document, request))
+    if (GCKeepAlivePtr document = this->document(); document && !crossOriginEmbedderPolicyAllowsCredentials(*document, request))
         request.resourceRequest().setAllowCookies(false);
 
     // 8.5. Let contentLength be httpRequest's body's length, if httpRequest's body is non-null; otherwise null.
@@ -1342,7 +1342,7 @@ ResourceErrorOr<Ref<CachedResource>> CachedResourceLoader::requestResource(Cache
         url = request.resourceRequest().url();
     }
 
-    URL committedDocumentURL { frame->document() ? protect(frame->document())->url() : URL { } };
+    URL committedDocumentURL { frame->document() ? frame->document()->url() : URL { } };
     if (RefPtr documentLoader = m_documentLoader) {
         if (shouldPerformHTTPSUpgrade(committedDocumentURL, request.resourceRequest().url(), frame, type, page->settings().httpsByDefault(), documentLoader->advancedPrivacyProtections(), documentLoader->httpsByDefaultMode())) {
             auto portsForUpgradingInsecureScheme = page->portsForUpgradingInsecureSchemeForTesting();
@@ -1437,7 +1437,7 @@ ResourceErrorOr<Ref<CachedResource>> CachedResourceLoader::requestResource(Cache
             if (type == CachedResource::Type::MainResource) {
                 if (frame->isMainFrame())
                     sameOriginRequest = true;
-                else if (RefPtr topDocument = page->localTopDocument())
+                else if (GCKeepAlivePtr topDocument = page->localTopDocument())
                     sameOriginRequest = protect(topDocument->securityOrigin())->isSameSchemeHostPort(requestedOrigin.get());
             } else if (document) {
                 sameOriginRequest = protect(document->topOrigin())->isSameSchemeHostPort(requestedOrigin.get())
@@ -1726,7 +1726,7 @@ CachedResourceLoader::RevalidationPolicy CachedResourceLoader::determineRevalida
     // A navigation served from a prefetch stays in this process, so a document with a Document-Isolation-Policy can only use a
     // prefetch once its response shows the same policy (see DocumentPrefetcher::canServeNavigations()).
     if (type == CachedResource::Type::MainResource && existingResource->options().cachingPolicy == CachingPolicy::AllowCachingMainResourcePrefetch && existingResource->response().isNull()) {
-        if (RefPtr document = frame() ? frame()->document() : nullptr; document && document->documentIsolationPolicy().value != DocumentIsolationPolicyValue::None)
+        if (auto* document = frame() ? frame()->document() : nullptr; document && document->documentIsolationPolicy().value != DocumentIsolationPolicyValue::None)
             return Reload;
     }
 
@@ -1918,7 +1918,7 @@ void CachedResourceLoader::printAccessDeniedMessage(const URL& url) const
     else
         message = makeString("Unsafe attempt to load URL "_s, url.stringCenterEllipsizedToLength(), " from origin "_s, protect(document->securityOrigin())->toString(), ". Domains, protocols and ports must match.\n"_s);
 
-    if (RefPtr frameDocument = frame->document())
+    if (auto* frameDocument = frame->document())
         frameDocument->addConsoleMessage(MessageSource::Security, MessageLevel::Error, message);
 }
 
@@ -2115,7 +2115,7 @@ void CachedResourceLoader::warnUnusedPreloads()
     if (m_preloads.isEmpty())
         return;
 
-    RefPtr document = this->document();
+    auto* document = this->document();
     if (!document)
         return;
 

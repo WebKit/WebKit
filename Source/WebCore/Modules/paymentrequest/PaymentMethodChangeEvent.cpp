@@ -28,18 +28,20 @@
 
 #if ENABLE(PAYMENT_REQUEST)
 
+#include "JSPaymentMethodChangeEvent.h"
 #include "JSValueInWrappedObjectInlines.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(PaymentMethodChangeEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(PaymentMethodChangeEvent);
 
 PaymentMethodChangeEvent::PaymentMethodChangeEvent(JSC::JSGlobalObject& globalObject, const AtomString& type, Init&& eventInit)
     : PaymentRequestUpdateEvent { EventInterfaceType::PaymentMethodChangeEvent, type, eventInit }
     , m_methodName { WTF::move(eventInit.methodName) }
-    , m_methodDetails { WTF::InPlaceTypeT<JSValueInWrappedObject>(), globalObject, eventInit.methodDetails.get() }
+    , m_methodDetails { WTF::InPlaceTypeT<JSValueInWrappedObject>() }
 {
+    std::get<JSValueInWrappedObject>(m_methodDetails).set(globalObject, gcCell(*this), eventInit.methodDetails.get());
 }
 
 PaymentMethodChangeEvent::PaymentMethodChangeEvent(const AtomString& type, const String& methodName, MethodDetailsFunction&& methodDetailsFunction)

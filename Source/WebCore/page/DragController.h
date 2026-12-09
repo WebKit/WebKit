@@ -78,7 +78,7 @@ public:
     WEBCORE_EXPORT DragEventTargetData performDragOperation(DragData&&, LocalFrame&);
     WEBCORE_EXPORT void dragCancelled();
 
-    bool mouseIsOverFileInput() const { return m_fileInputElementUnderMouse; }
+    bool mouseIsOverFileInput() const { return !!m_fileInputElementUnderMouse; }
     unsigned numberOfItemsToBeAccepted() const { return m_numberOfItemsToBeAccepted; }
 
     // FIXME: It should be possible to remove a number of these accessors once all
@@ -101,7 +101,7 @@ public:
 
     WEBCORE_EXPORT void placeDragCaret(const IntPoint&);
 
-    const Vector<Ref<HTMLImageElement>>& droppedImagePlaceholders() const LIFETIME_BOUND { return m_droppedImagePlaceholders; }
+    WEBCORE_EXPORT Vector<Ref<HTMLImageElement>> droppedImagePlaceholders() const; // The ones still alive.
     const std::optional<SimpleRange>& droppedImagePlaceholderRange() const LIFETIME_BOUND { return m_droppedImagePlaceholderRange; }
 
     WEBCORE_EXPORT void finalizeDroppedImagePlaceholder(HTMLImageElement&, CompletionHandler<void()>&&);
@@ -166,9 +166,10 @@ private:
     WeakRef<Page> m_page;
     const std::unique_ptr<DragClient> m_client;
 
-    RefPtr<Document> m_documentUnderMouse; // The document the mouse was last dragged over.
-    RefPtr<Document> m_dragInitiator; // The Document (if any) that initiated the drag.
-    RefPtr<HTMLInputElement> m_fileInputElementUnderMouse;
+    // Interaction state pointing into frame documents; weak (phase3-spec §8.2).
+    WeakPtr<Document, WeakPtrImplWithEventTargetData> m_documentUnderMouse; // The document the mouse was last dragged over.
+    WeakPtr<Document, WeakPtrImplWithEventTargetData> m_dragInitiator; // The Document (if any) that initiated the drag.
+    WeakPtr<HTMLInputElement, WeakPtrImplWithEventTargetData> m_fileInputElementUnderMouse;
     unsigned m_numberOfItemsToBeAccepted { 0 };
     DragHandlingMethod m_dragHandlingMethod { DragHandlingMethod::None };
 
@@ -179,7 +180,7 @@ private:
     IntPoint m_dragOffset;
     URL m_draggingImageURL;
     bool m_isPerformingDrop { false };
-    Vector<Ref<HTMLImageElement>> m_droppedImagePlaceholders;
+    Vector<WeakPtr<HTMLImageElement, WeakPtrImplWithEventTargetData>> m_droppedImagePlaceholders;
     std::optional<SimpleRange> m_droppedImagePlaceholderRange;
 };
 

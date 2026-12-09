@@ -31,7 +31,6 @@
 #include "JSCSSStyleSheet.h"
 #include "JSDOMConvertInterface.h"
 #include "JSDOMPromiseDeferred.h"
-#include "JSNodeCustomInlines.h"
 #include "Logging.h"
 #include "MediaList.h"
 #include "MediaQueryParser.h"
@@ -297,8 +296,11 @@ void CSSStyleSheet::clearOwnerNode()
 WebCoreOpaqueRoot CSSStyleSheet::opaqueRootForGCThread()
 {
     Locker locker { m_opaqueRootLockForGC };
-    if (m_ownerNode)
-        return root(m_ownerNode.get());
+    // Cannot ref on the GC thread. The owner node calls clearOwnerNode(), which takes the lock, before it goes away.
+    // The node form: adding it marks the owner node (a held sheet, rule, rule list, media list or rule declaration keeps
+    // its owner node and its tree alive), and testing it is "is the owner node marked" (INTERFACE-CHANGES P5-L2C5).
+    if (SUPPRESS_UNCOUNTED_LOCAL SUPPRESS_UNCHECKED_LOCAL Node* ownerNode = m_ownerNode.get())
+        return WebCoreOpaqueRoot::forNode(*ownerNode);
     if (SUPPRESS_UNCOUNTED_LOCAL SUPPRESS_UNCHECKED_LOCAL CSSImportRule* ownerRule = m_ownerRule.get()) {
         Locker ruleLocker { ownerRule->opaqueRootLockForGC() };
         // Cannot ref on the GC thread, same as ownerRule above.
@@ -376,7 +378,7 @@ bool CSSStyleSheet::canAccessRules() const
     if (baseURL.isEmpty())
         return true;
 
-    RefPtr document = ownerDocument();
+    GCKeepAlivePtr document = ownerDocument();
     if (!document)
         return false;
 

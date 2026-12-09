@@ -149,6 +149,8 @@ function(GENERATE_BINDINGS target)
 
     set(common_generator_dependencies
         ${WEBCORE_DIR}/bindings/scripts/generate-bindings.pl
+        # generate-bindings-all.pl reruns preprocess-idls.pl when it changes (DOMIsoSubspaces.h and the other preprocess outputs).
+        ${WEBCORE_DIR}/bindings/scripts/preprocess-idls.pl
         ${SCRIPTS_BINDINGS}
         # Changing enabled features should trigger recompiling all IDL files
         # because some of them use #if.

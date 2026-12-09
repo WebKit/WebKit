@@ -110,8 +110,8 @@ void RenderImageResource::setCachedImage(CachedImage* newImage)
         m_styleImage = nullptr;
     else {
         WTF::URL authoredURL;
-        if (RefPtr element = m_renderer->element())
-            authoredURL = protect(m_renderer->document())->encodingParseURL(element->imageSourceURL());
+        if (GCKeepAlivePtr element = m_renderer->element())
+            authoredURL = keepAlive(m_renderer->document())->encodingParseURL(element->imageSourceURL());
         m_styleImage = Style::CachedImage::create(*newImage, WTF::move(authoredURL), { Style::SVGReferencingMode::AnimatedImageDocument });
 
         RefPtr styleImage = m_styleImage;

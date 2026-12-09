@@ -88,7 +88,6 @@
 		00C60E3F13D76D7E0092A275 /* MarkupTokenizerInlines.h in Headers */ = {isa = PBXBuildFile; fileRef = 00C60E3E13D76D7E0092A275 /* MarkupTokenizerInlines.h */; };
 		010060DCE1D52BCB61388C11 /* PlayCircle.pdf in Copy Modern Media Controls Images */ = {isa = PBXBuildFile; fileRef = 71D474A22462E834002F0106 /* PlayCircle.pdf */; platformFilters = (watchos, ); };
 		016F380E29AA36A800167F2E /* ApplePayLaterAvailability.h in Headers */ = {isa = PBXBuildFile; fileRef = 016F380D29AA36A200167F2E /* ApplePayLaterAvailability.h */; settings = {ATTRIBUTES = (Private, ); }; };
-		01D22A1F2CFD826C002DC857 /* AsyncNodeDeletionQueue.h in Headers */ = {isa = PBXBuildFile; fileRef = 01D22A1C2CFD73C7002DC857 /* AsyncNodeDeletionQueue.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		0208E1832D213D9900BECD3D /* BackForwardFrameItemIdentifier.h in Headers */ = {isa = PBXBuildFile; fileRef = 0208E1822D213D9100BECD3D /* BackForwardFrameItemIdentifier.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		021D763629C2A24F00063684 /* ScrollbarsControllerMac.h in Headers */ = {isa = PBXBuildFile; fileRef = 0F02245426F15D75000265C3 /* ScrollbarsControllerMac.h */; };
 		021D763929C2A43B00063684 /* ScrollbarsController.h in Headers */ = {isa = PBXBuildFile; fileRef = 0F02245226F15D5F000265C3 /* ScrollbarsController.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -582,6 +581,7 @@
 		1477E7770BF4134A00152872 /* BackForwardCache.h in Headers */ = {isa = PBXBuildFile; fileRef = 1477E7750BF4134A00152872 /* BackForwardCache.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		14947FFE12F80CD200A0F631 /* TreeScopeOrderedMap.h in Headers */ = {isa = PBXBuildFile; fileRef = 14947FFC12F80CD200A0F631 /* TreeScopeOrderedMap.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		14993BE60B2F2B1C0050497F /* FocusController.h in Headers */ = {isa = PBXBuildFile; fileRef = 14993BE40B2F2B1C0050497F /* FocusController.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		14C5801E8A6700EBA64C12BD /* GCDOMHeap.h in Headers */ = {isa = PBXBuildFile; fileRef = 69A39964FAD00D48CAE448C7 /* GCDOMHeap.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		14CF7B3409F6ECD700EB3665 /* JSCSSRule.h in Headers */ = {isa = PBXBuildFile; fileRef = 14CF7B3209F6ECD700EB3665 /* JSCSSRule.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		14D64B5D134A5B6B00E58FDA /* TreeScope.h in Headers */ = {isa = PBXBuildFile; fileRef = 14D64B5B134A5B6B00E58FDA /* TreeScope.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		14D823520AF92A790004F057 /* Chrome.h in Headers */ = {isa = PBXBuildFile; fileRef = 14D823500AF92A790004F057 /* Chrome.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -1257,6 +1257,7 @@
 		34B3726E71963DE8E6D0A99B /* OpenID4VPSignedRequest.h in Headers */ = {isa = PBXBuildFile; fileRef = 24318795E4EEC2337746A550 /* OpenID4VPSignedRequest.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		F4B200222E02001200B20012 /* OpenID4VPUnsignedRequest.h in Headers */ = {isa = PBXBuildFile; fileRef = F4B200122E02000200B20002 /* OpenID4VPUnsignedRequest.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		357B581D27F7909A00B93E4E /* CSSBorderImageWidthValue.h in Headers */ = {isa = PBXBuildFile; fileRef = 357B581C27F7909A00B93E4E /* CSSBorderImageWidthValue.h */; };
+		35C74551BD8DADEE930C6A24 /* JSGCTestObject.h in Headers */ = {isa = PBXBuildFile; fileRef = 1354E2F27334290E870ED400 /* JSGCTestObject.h */; };
 		3717D7E817ECC591003C276D /* extract-localizable-strings.pl in Copy Scripts */ = {isa = PBXBuildFile; fileRef = 3717D7E517ECC3A6003C276D /* extract-localizable-strings.pl */; };
 		371E65CC13661EDC00BEEDB0 /* PageSerializer.h in Headers */ = {isa = PBXBuildFile; fileRef = 371E65CB13661EDC00BEEDB0 /* PageSerializer.h */; };
 		371F4FFC0D25E7F300ECE0D5 /* FontRanges.h in Headers */ = {isa = PBXBuildFile; fileRef = 371F4FFA0D25E7F300ECE0D5 /* FontRanges.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -1291,6 +1292,10 @@
 		37F818FD0D657606005E1F05 /* WebCoreURLResponse.h in Headers */ = {isa = PBXBuildFile; fileRef = 37F818FB0D657606005E1F05 /* WebCoreURLResponse.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		385737B57301EEAC14B22C0A /* UnifiedSource72-header-RenderStyleGetters.cpp in Sources */ = {isa = PBXBuildFile; fileRef = F3E295464B8B3B72FA425243 /* UnifiedSource72-header-RenderStyleGetters.cpp */; };
 		3909A604EDE89C842C9DE6FE /* UnifiedSource47-header-RenderStyleGetters.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A599F54EADD15733ED9178AE /* UnifiedSource47-header-RenderStyleGetters.cpp */; };
+		39376C5F6A03456C6CCE8FD1 /* GCFinalization.h in Headers */ = {isa = PBXBuildFile; fileRef = 170A8CE083E42BA013C8B9B3 /* GCFinalization.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		CF0D8E25015EF795B7166507 /* GCKeepAlive.h in Headers */ = {isa = PBXBuildFile; fileRef = 8E38A59080C5344C298549D4 /* GCKeepAlive.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		4EF0A36D6F49AFC14F1472EC /* GCRootedNodeVector.h in Headers */ = {isa = PBXBuildFile; fileRef = F87F505A11C2E5168F9C8A84 /* GCRootedNodeVector.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		0DF9DDED016762ECABDE68BE /* GCVisitInlines.h in Headers */ = {isa = PBXBuildFile; fileRef = 40A92F47C692953675CB0E61 /* GCVisitInlines.h */; };
 		39BA63C17652D5AA02D90D4D /* SVGComponentTransferFunctionElementInlines.h in Headers */ = {isa = PBXBuildFile; fileRef = 62370F94D69D08CA29D088BE /* SVGComponentTransferFunctionElementInlines.h */; };
 		3A0BAA3E2D0B6B2B00DE30E4 /* FileSystemWriteCloseReason.h in Headers */ = {isa = PBXBuildFile; fileRef = 3A0BAA3D2D0B6B2B00DE30E4 /* FileSystemWriteCloseReason.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		3A18A2ED2AFEAA7C00DB976C /* MarkupExclusionRule.h in Headers */ = {isa = PBXBuildFile; fileRef = 3A18A2EC2AFEAA7C00DB976C /* MarkupExclusionRule.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -1362,6 +1367,7 @@
 		411945A92D3E3D4F00C40F6B /* InstallEvent.h in Headers */ = {isa = PBXBuildFile; fileRef = 411945A62D3E3D4F00C40F6B /* InstallEvent.h */; };
 		4119C191305A8F3500C31DB7 /* GPUVideoEncoder.h in Headers */ = {isa = PBXBuildFile; fileRef = 977EC3421309091E4646C65B /* GPUVideoEncoder.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		41201F3727F2F74900D56CC2 /* NotificationEventType.h in Headers */ = {isa = PBXBuildFile; fileRef = 41201F3627F2F74600D56CC2 /* NotificationEventType.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		4120A3FADBFC3BDC6AE80620 /* TypeConversions.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 152A0FEEE7203FC42C681D95 /* TypeConversions.cpp */; };
 		4123081B138C429700BCCFCA /* WebCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 93F19B1A08245E5A001E9ABC /* WebCore.framework */; };
 		41230913138C42FF00BCCFCA /* JavaScriptCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F8216299029F4FB501000131 /* JavaScriptCore.framework */; };
 		412752D2294C7F2B00387637 /* DOMAudioSession.h in Headers */ = {isa = PBXBuildFile; fileRef = 41621A8D293E00A7006E9442 /* DOMAudioSession.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -1673,6 +1679,7 @@
 		4496E39E1398136C003EE32A /* JSSVGAnimateMotionElement.h in Headers */ = {isa = PBXBuildFile; fileRef = 4496E39C1398136C003EE32A /* JSSVGAnimateMotionElement.h */; };
 		4496E3A0139813A5003EE32A /* JSSVGMPathElement.h in Headers */ = {isa = PBXBuildFile; fileRef = 4496E39F139813A5003EE32A /* JSSVGMPathElement.h */; };
 		449D864F2640C9C5000122DE /* HighlightVisibility.h in Headers */ = {isa = PBXBuildFile; fileRef = 449D864D2640C9B9000122DE /* HighlightVisibility.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		44A017EE859436D4EF055C60 /* GCWeakPtrFactoryVerifier.h in Headers */ = {isa = PBXBuildFile; fileRef = BFD5871696485B1C9409BE5B /* GCWeakPtrFactoryVerifier.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		44A20DB90F84166C00B3E1FE /* WebCoreURLResponseIOS.h in Headers */ = {isa = PBXBuildFile; fileRef = 44A20DB80F84166C00B3E1FE /* WebCoreURLResponseIOS.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		44A28AAC12DFB8AC00AE923B /* MathMLElementFactory.h in Headers */ = {isa = PBXBuildFile; fileRef = 44A28AAB12DFB8AC00AE923B /* MathMLElementFactory.h */; };
 		44A28AAF12DFB8BF00AE923B /* MathMLNames.h in Headers */ = {isa = PBXBuildFile; fileRef = 44A28AAE12DFB8BF00AE923B /* MathMLNames.h */; };
@@ -1707,6 +1714,7 @@
 		44FA8DA52B0B787B007C99D8 /* LegacyRenderSVGResourceRadialGradientInlines.h in Headers */ = {isa = PBXBuildFile; fileRef = 44FA8D9B2B0B787A007C99D8 /* LegacyRenderSVGResourceRadialGradientInlines.h */; };
 		4512502315DCE37D002F84E2 /* SpinButtonElement.h in Headers */ = {isa = PBXBuildFile; fileRef = 4512502115DCE37D002F84E2 /* SpinButtonElement.h */; };
 		453EB637159C570400001BB7 /* DateTimeFormat.h in Headers */ = {isa = PBXBuildFile; fileRef = 453EB635159C570400001BB7 /* DateTimeFormat.h */; };
+		4576FCF66CE50B7326EFFFFA /* GCTestEventTarget.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4EC78D1B858248E0770346CA /* GCTestEventTarget.cpp */; };
 		45830D4E1679B4F800ACF8C3 /* AutoscrollController.h in Headers */ = {isa = PBXBuildFile; fileRef = 45830D4C1679B4F800ACF8C3 /* AutoscrollController.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		458FE40A1589DF0B005609E6 /* RenderSearchField.h in Headers */ = {isa = PBXBuildFile; fileRef = 458FE4081589DF0B005609E6 /* RenderSearchField.h */; };
 		45B5D8612A968620004C85A0 /* LoaderMalloc.h in Headers */ = {isa = PBXBuildFile; fileRef = 45B5D85F2A968620004C85A0 /* LoaderMalloc.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -1867,6 +1875,7 @@
 		4828C31D2F35643E009D206E /* DigitalCredentialsSecurityOriginData.h in Headers */ = {isa = PBXBuildFile; fileRef = 4828C31C2F35643E009D206E /* DigitalCredentialsSecurityOriginData.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		4869472D2E54CE1800C708D8 /* PerformanceEventTimingCandidate.h in Headers */ = {isa = PBXBuildFile; fileRef = 4869472C2E54CE1800C708D8 /* PerformanceEventTimingCandidate.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		486B8DC72A043C0600E00E73 /* AXGeometryManager.h in Headers */ = {isa = PBXBuildFile; fileRef = 486B8DC62A043C0600E00E73 /* AXGeometryManager.h */; };
+		4876FB4B75FC9B7D5E4391FF /* GCLink.h in Headers */ = {isa = PBXBuildFile; fileRef = D22CC20C1C28C3F81445BC10 /* GCLink.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		489DE3272F3B9C30008530FF /* AXCrossProcessSearch.h in Headers */ = {isa = PBXBuildFile; fileRef = 489DE3242F3B9C1C008530FF /* AXCrossProcessSearch.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		489DE32B2F3BA429008530FF /* AXAnnouncementTypes.h in Headers */ = {isa = PBXBuildFile; fileRef = 489DE32A2F3BA417008530FF /* AXAnnouncementTypes.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		489DE32C2F3BA429008530FF /* AccessibilityRemoteToken.h in Headers */ = {isa = PBXBuildFile; fileRef = 489DE3282F3BA417008530FF /* AccessibilityRemoteToken.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -2439,6 +2448,7 @@
 		538EC9331F99B9F7004D22A8 /* JSMockCDMFactory.h in Headers */ = {isa = PBXBuildFile; fileRef = CDF4B72E1E03CA4A00E235A2 /* JSMockCDMFactory.h */; };
 		538EC9341F99B9F7004D22A8 /* JSMockPageOverlay.h in Headers */ = {isa = PBXBuildFile; fileRef = 2D6F3E931C1F85550061DBD4 /* JSMockPageOverlay.h */; };
 		53B895AF19DC7ED9009CAA93 /* Microtasks.h in Headers */ = {isa = PBXBuildFile; fileRef = 53B895AD19DC7C37009CAA93 /* Microtasks.h */; };
+		53B9721F1CD7087F65CF9456 /* GCTestObject.h in Headers */ = {isa = PBXBuildFile; fileRef = 08349792A174C2CD59BCBE6A /* GCTestObject.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		53C8298E13D8D92700DE2DEB /* RenderFlexibleBox.h in Headers */ = {isa = PBXBuildFile; fileRef = 53C8298C13D8D92700DE2DEB /* RenderFlexibleBox.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		53E29E5F167A8A1900586D3D /* InternalSettingsGenerated.h in Headers */ = {isa = PBXBuildFile; fileRef = 53E29E5D167A8A1900586D3D /* InternalSettingsGenerated.h */; };
 		53ED3FDE167A88E7006762E6 /* JSInternalSettingsGenerated.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 53ED3FDC167A88E7006762E6 /* JSInternalSettingsGenerated.cpp */; };
@@ -2462,6 +2472,7 @@
 		55F1F4A427BC993300132A6B /* WebAssemblyCachedScriptSourceProvider.h in Headers */ = {isa = PBXBuildFile; fileRef = 55F1F4A227BC993200132A6B /* WebAssemblyCachedScriptSourceProvider.h */; };
 		55FA7FFB2110ECD7005AEFE7 /* SVGZoomAndPanType.h in Headers */ = {isa = PBXBuildFile; fileRef = 55FA7FFA2110ECD7005AEFE7 /* SVGZoomAndPanType.h */; };
 		55FD9FC127B20D520045DA1F /* WebAssemblyScriptSourceCode.h in Headers */ = {isa = PBXBuildFile; fileRef = 55FD9FBF27B20D520045DA1F /* WebAssemblyScriptSourceCode.h */; };
+		563911A88A0E8D45EDEBA6A2 /* JSGCTestEventTarget.h in Headers */ = {isa = PBXBuildFile; fileRef = C3427568510B5B1D3542235A /* JSGCTestEventTarget.h */; };
 		564EF2812FA167E3008E9EC3 /* NavigatorGlobalPrivacyControl.h in Headers */ = {isa = PBXBuildFile; fileRef = 564EF27D2FA05074008E9EC3 /* NavigatorGlobalPrivacyControl.h */; };
 		568AF20E2FEB4DE600AF8D54 /* IsInitiatedByWorker.h in Headers */ = {isa = PBXBuildFile; fileRef = 568AF20D2FEB4DE600AF8D54 /* IsInitiatedByWorker.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		5704405A1E53936200356601 /* JSAesCbcCfbParams.h in Headers */ = {isa = PBXBuildFile; fileRef = 570440591E53936200356601 /* JSAesCbcCfbParams.h */; };
@@ -2968,6 +2979,7 @@
 		726516E62C9CB75600647895 /* ContentsFormat.h in Headers */ = {isa = PBXBuildFile; fileRef = 726516E42C9BB70E00647895 /* ContentsFormat.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		726516E62C9CB75600647896 /* PlatformDynamicRangeLimit.h in Headers */ = {isa = PBXBuildFile; fileRef = 726516E42C9BB70E00647896 /* PlatformDynamicRangeLimit.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		726516F72CA4B4A300647895 /* ContentsFormatCocoa.h in Headers */ = {isa = PBXBuildFile; fileRef = 726516F52CA4AEDC00647895 /* ContentsFormatCocoa.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		72691F57C3DA8EC63FBC990A /* JSGCTestObject.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 0D956DFF42895DA5418880F7 /* JSGCTestObject.cpp */; };
 		726CDE202759735000A445B2 /* FilterEffectGeometry.h in Headers */ = {isa = PBXBuildFile; fileRef = 729661A2275960A500E7DF9B /* FilterEffectGeometry.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		726D56E2253AE28D0002EF90 /* PlatformImage.h in Headers */ = {isa = PBXBuildFile; fileRef = 726D56E1253AE0430002EF90 /* PlatformImage.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		726D56E3253AE3660002EF90 /* NativeImage.h in Headers */ = {isa = PBXBuildFile; fileRef = 55A336F61D8209F40022C4C7 /* NativeImage.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -4084,12 +4096,14 @@
 		985BB96E13A94058007A0B69 /* LinkRelAttribute.h in Headers */ = {isa = PBXBuildFile; fileRef = 985BB96C13A94058007A0B69 /* LinkRelAttribute.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		98CBC8052618F68C001593C8 /* SelectionRestorationMode.h in Headers */ = {isa = PBXBuildFile; fileRef = 98CBC8032618F68B001593C8 /* SelectionRestorationMode.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		98CE432A129E00E5005821DC /* LinkLoader.h in Headers */ = {isa = PBXBuildFile; fileRef = 98CE4329129E00E5005821DC /* LinkLoader.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		98DC1EB7472CD1947BBA9DA2 /* JSGCTestEventTarget.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 64374FF1005040AB8BF13BE6 /* JSGCTestEventTarget.cpp */; };
 		98EB1F951313FE0500D0E1EA /* NotImplemented.h in Headers */ = {isa = PBXBuildFile; fileRef = 98EB1F941313FE0500D0E1EA /* NotImplemented.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		98F9D66925FDE02200BD842D /* CSSCounterStyleRule.h in Headers */ = {isa = PBXBuildFile; fileRef = 98F9D66825FDDFE800BD842D /* CSSCounterStyleRule.h */; };
 		9910B40A2F556998008E8CD9 /* UncachedLoadType.h in Headers */ = {isa = PBXBuildFile; fileRef = 9910B4092F556998008E8CD9 /* UncachedLoadType.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		9940EAFB2E8DBD6E007F64DD /* InspectorResourceType.h in Headers */ = {isa = PBXBuildFile; fileRef = 9940EAFA2E8DBD6E007F64DD /* InspectorResourceType.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		99AA17022F1A00010001AAAA /* NetworkInterception.h in Headers */ = {isa = PBXBuildFile; fileRef = 99AA17012F1A00010001AAAA /* NetworkInterception.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		994C603A253A277300BDF060 /* InspectorFrontendAPIDispatcher.h in Headers */ = {isa = PBXBuildFile; fileRef = 994C6037253A277200BDF060 /* InspectorFrontendAPIDispatcher.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		9962C356A1186272F0222A17 /* JSDOMGCWrapper.h in Headers */ = {isa = PBXBuildFile; fileRef = C029DD2104A0FE970DD0A8DE /* JSDOMGCWrapper.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		996E59DF1DF0128D006612B9 /* NavigatorWebDriver.h in Headers */ = {isa = PBXBuildFile; fileRef = 996E59DC1DF00D90006612B9 /* NavigatorWebDriver.h */; };
 		996E59E01DF0128D006612B9 /* NavigatorWebDriverActivePolicy.h in Headers */ = {isa = PBXBuildFile; fileRef = 996E59DE1DF00D90006612B9 /* NavigatorWebDriverActivePolicy.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		997C7BD0D5FF097D76C4E1F5 /* UnifiedSource69-header-RenderStyleGetters.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 0DB768C810AA85BE70BB2E08 /* UnifiedSource69-header-RenderStyleGetters.cpp */; };
@@ -4152,7 +4166,6 @@
 		9B864F06234C0893006D10EB /* IdleCallbackController.h in Headers */ = {isa = PBXBuildFile; fileRef = 9B864F05234C0893006D10EB /* IdleCallbackController.h */; };
 		9B91672F2B47FDD4002EDF2F /* EventNames.h in Headers */ = {isa = PBXBuildFile; fileRef = 9B91672D2B47FDD4002EDF2F /* EventNames.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		9BA273F4172206BB0097CE47 /* LogicalSelectionOffsetCaches.h in Headers */ = {isa = PBXBuildFile; fileRef = 9BA273F3172206BB0097CE47 /* LogicalSelectionOffsetCaches.h */; };
-		9BAAC45C21520128003D4A98 /* GCReachableRef.h in Headers */ = {isa = PBXBuildFile; fileRef = 9BAAC4562151E39E003D4A98 /* GCReachableRef.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		9BAB6C6C12550631001626D4 /* EditingStyle.h in Headers */ = {isa = PBXBuildFile; fileRef = 9BAB6C6A12550631001626D4 /* EditingStyle.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		9BAEE92C22388A7D004157A9 /* Quirks.h in Headers */ = {isa = PBXBuildFile; fileRef = CD9A87FB215D6CF3006F17B5 /* Quirks.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		9BAF3B2412C1A39800014BF1 /* WritingDirection.h in Headers */ = {isa = PBXBuildFile; fileRef = 9BAF3B2312C1A39800014BF1 /* WritingDirection.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -4163,7 +4176,6 @@
 		9BD4E9171C462872005065BC /* JSCustomElementInterface.h in Headers */ = {isa = PBXBuildFile; fileRef = 9BD4E9151C462872005065BC /* JSCustomElementInterface.h */; };
 		9BD4E91B1C462CFC005065BC /* CustomElementRegistry.h in Headers */ = {isa = PBXBuildFile; fileRef = 9BD4E9191C462CFC005065BC /* CustomElementRegistry.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		9BD90BB12DD574CC00937E3D /* SystemPreviewInfo.h in Headers */ = {isa = PBXBuildFile; fileRef = 9BD90BB02DD5743000937E3D /* SystemPreviewInfo.h */; settings = {ATTRIBUTES = (Private, ); }; };
-		9BD90BC92DDC515800937E3D /* AsyncNodeDeletionQueueInlines.h in Headers */ = {isa = PBXBuildFile; fileRef = 9BD90BC82DDC515800937E3D /* AsyncNodeDeletionQueueInlines.h */; };
 		9BDA64D81B975CF2009C4387 /* JSShadowRoot.h in Headers */ = {isa = PBXBuildFile; fileRef = 9B6BC9611B975966005AE1F0 /* JSShadowRoot.h */; };
 		9BDF285C2DC0AC8B0096B893 /* EventTargetInlines.h in Headers */ = {isa = PBXBuildFile; fileRef = 9BDF285B2DC0AC2F0096B893 /* EventTargetInlines.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		9BE6710C1D5AEB2500345514 /* JSCustomElementRegistry.h in Headers */ = {isa = PBXBuildFile; fileRef = 9BE6710A1D5AEB0400345514 /* JSCustomElementRegistry.h */; };
@@ -4761,17 +4773,16 @@
 		ABC128770B33AA6D00C693D5 /* PopupMenuClient.h in Headers */ = {isa = PBXBuildFile; fileRef = ABC128760B33AA6D00C693D5 /* PopupMenuClient.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		ABDDFE7A0A5C6E7000A3E11D /* RenderMenuList.h in Headers */ = {isa = PBXBuildFile; fileRef = ABDDFE740A5C6E7000A3E11D /* RenderMenuList.h */; };
 		AC70233498D951EF103BFC93 /* UnifiedSource53-header-RenderStyleGetters.cpp in Sources */ = {isa = PBXBuildFile; fileRef = EBD345B9F06BCC0152D3057C /* UnifiedSource53-header-RenderStyleGetters.cpp */; };
-		AD20B18D18E9D237005A8083 /* JSNodeListCustom.h in Headers */ = {isa = PBXBuildFile; fileRef = AD20B18C18E9D216005A8083 /* JSNodeListCustom.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		AD4495F4141FC08900541EDF /* EventListenerMap.h in Headers */ = {isa = PBXBuildFile; fileRef = AD4495F2141FC08900541EDF /* EventListenerMap.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		AD49914318F0815100BF0092 /* HTMLUnknownElement.h in Headers */ = {isa = PBXBuildFile; fileRef = AD49914118F0815100BF0092 /* HTMLUnknownElement.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		AD5A0C251DECACCC00707054 /* PerformanceLogging.h in Headers */ = {isa = PBXBuildFile; fileRef = AD5A0C201DECA0B500707054 /* PerformanceLogging.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		AD6E71AD1668899D00320C13 /* DocumentSharedObjectPool.h in Headers */ = {isa = PBXBuildFile; fileRef = AD6E71AB1668899D00320C13 /* DocumentSharedObjectPool.h */; };
-		AD726FED16DA1171003A4E6D /* JSCSSStyleDeclarationCustom.h in Headers */ = {isa = PBXBuildFile; fileRef = AD726FEA16D9F40B003A4E6D /* JSCSSStyleDeclarationCustom.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		AD726FEE16DA11BC003A4E6D /* JSStyleSheetCustom.h in Headers */ = {isa = PBXBuildFile; fileRef = AD726FEC16D9F4B9003A4E6D /* JSStyleSheetCustom.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		AD726FEF16DA11F5003A4E6D /* JSCSSRuleCustom.h in Headers */ = {isa = PBXBuildFile; fileRef = AD726FE916D9F40A003A4E6D /* JSCSSRuleCustom.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		AD7DA56EADCC268C3A3815D3 /* UnifiedSource37-header-RenderStyleGetters.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 978CE10C711D6B12D9FBC9C9 /* UnifiedSource37-header-RenderStyleGetters.cpp */; };
 		ADBAD6EF1BCDD95700381325 /* ResourceUsageOverlay.h in Headers */ = {isa = PBXBuildFile; fileRef = ADBAD6ED1BCDD95000381325 /* ResourceUsageOverlay.h */; };
 		ADC0EC39614A71986AA229F3 /* UnifiedSource65-header-RenderStyleGetters.cpp in Sources */ = {isa = PBXBuildFile; fileRef = E3BD27846EEC386B691B9101 /* UnifiedSource65-header-RenderStyleGetters.cpp */; };
+		ADD35BB3A47A425F59EBE2A4 /* NodeLink.h in Headers */ = {isa = PBXBuildFile; fileRef = B6CDBB555A67FD042EDC619F /* NodeLink.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		ADDA94C219687AA500453029 /* JSDocumentCustom.h in Headers */ = {isa = PBXBuildFile; fileRef = ADDA94BF19686F8000453029 /* JSDocumentCustom.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		ADDF1AD71257CC1A1133B644 /* RenderSVGPath.h in Headers */ = {isa = PBXBuildFile; fileRef = ADDF1AD51257CC1A1133B644 /* RenderSVGPath.h */; };
 		ADDF1AD71257CD9A0003A759 /* LegacyRenderSVGPath.h in Headers */ = {isa = PBXBuildFile; fileRef = ADDF1AD51257CD9A0003A759 /* LegacyRenderSVGPath.h */; };
@@ -5047,6 +5058,7 @@
 		B65F48F93089162D00E24595 /* PortalInteractionGesture.h in Headers */ = {isa = PBXBuildFile; fileRef = B65F48F73089162D00E24595 /* PortalInteractionGesture.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		B6621299300A6EA900330D60 /* SpatialPortalController.h in Headers */ = {isa = PBXBuildFile; fileRef = B6621297300A6EA900330D60 /* SpatialPortalController.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		B6885C5F0B6BD0CFDBE1DB17 /* StyleFlexLineCount.h in Headers */ = {isa = PBXBuildFile; fileRef = 17E2804C741600AE026FD7D4 /* StyleFlexLineCount.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		B6C80B4AA61F0F4178A09BED /* GCObject.h in Headers */ = {isa = PBXBuildFile; fileRef = 5F1734E7048447F4A10AC6E3 /* GCObject.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		B6D814722EE0C6D400397547 /* SpatialImageTypes.h in Headers */ = {isa = PBXBuildFile; fileRef = B6D8146E2EE0C39C00397547 /* SpatialImageTypes.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		B6D9D23514EABD260090D75E /* FocusEvent.h in Headers */ = {isa = PBXBuildFile; fileRef = B6D9D23314EABD260090D75E /* FocusEvent.h */; };
 		B6D9D27B14EAC0860090D75E /* JSFocusEvent.h in Headers */ = {isa = PBXBuildFile; fileRef = B6D9D27914EAC0860090D75E /* JSFocusEvent.h */; };
@@ -6084,7 +6096,6 @@
 		CD9DE17D17AAC75B00EA386D /* JSSourceBufferList.h in Headers */ = {isa = PBXBuildFile; fileRef = CD9DE17917AAC75B00EA386D /* JSSourceBufferList.h */; };
 		CD9DE18217AAD6A400EA386D /* DOMURLMediaSource.h in Headers */ = {isa = PBXBuildFile; fileRef = CD9DE17F17AAD64E00EA386D /* DOMURLMediaSource.h */; };
 		CD9E01772E860CD6002B5029 /* LogicalSelectionOffsetCachesInlines.h in Headers */ = {isa = PBXBuildFile; fileRef = CD9E01762E860CCA002B5029 /* LogicalSelectionOffsetCachesInlines.h */; };
-		CDA00F532998D0C800A6829A /* JSNodeCustomInlines.h in Headers */ = {isa = PBXBuildFile; fileRef = CDA00F522998D0C800A6829A /* JSNodeCustomInlines.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		CDA00F552998D4AB00A6829A /* WebCoreOpaqueRootInlines.h in Headers */ = {isa = PBXBuildFile; fileRef = CDA00F542998D4AB00A6829A /* WebCoreOpaqueRootInlines.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		CDA079172F7C6F2000A6CD99 /* PitchShiftAudioUnit.h in Headers */ = {isa = PBXBuildFile; fileRef = CDFCFC582F7C54CB003C3B03 /* PitchShiftAudioUnit.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		CDA1ED16294138640047D69A /* SourceBufferParserAVFObjC.h in Headers */ = {isa = PBXBuildFile; fileRef = CDF994FA24C12A6A002EA062 /* SourceBufferParserAVFObjC.h */; };
@@ -6216,6 +6227,7 @@
 		CE1A501F22D5350900CBC927 /* DOMTimerHoldingTank.h in Headers */ = {isa = PBXBuildFile; fileRef = CE1A501D22D5350900CBC927 /* DOMTimerHoldingTank.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		CE212158240DBEB9006ED443 /* TextPlaceholderElement.h in Headers */ = {isa = PBXBuildFile; fileRef = CE212153240DBD30006ED443 /* TextPlaceholderElement.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		CE2849871CA360DF00B4A57F /* ContentSecurityPolicyDirectiveNames.h in Headers */ = {isa = PBXBuildFile; fileRef = CE2849861CA360DF00B4A57F /* ContentSecurityPolicyDirectiveNames.h */; };
+		CE3D29A5BCFAC316ACA1B7AD /* GCNodeAllocation.h in Headers */ = {isa = PBXBuildFile; fileRef = B52C7EC1AEAC02EA8BD4AE3D /* GCNodeAllocation.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		CE45946F24123C960078019F /* AlternativeTextContextController.h in Headers */ = {isa = PBXBuildFile; fileRef = CE45946424121A050078019F /* AlternativeTextContextController.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		CE5FA255209E48C50051D700 /* ContentSecurityPolicyClient.h in Headers */ = {isa = PBXBuildFile; fileRef = CE5FA253209E48C50051D700 /* ContentSecurityPolicyClient.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		CE6DADFA1C591E6A003F6A88 /* ContentSecurityPolicyResponseHeaders.h in Headers */ = {isa = PBXBuildFile; fileRef = CE6DADF81C591E6A003F6A88 /* ContentSecurityPolicyResponseHeaders.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -6298,6 +6310,7 @@
 		D6489D26166FFCF1007C031B /* JSHTMLTemplateElement.h in Headers */ = {isa = PBXBuildFile; fileRef = D6489D24166FFCF1007C031B /* JSHTMLTemplateElement.h */; };
 		D66817FB166FE6D700FA07B4 /* HTMLTemplateElement.h in Headers */ = {isa = PBXBuildFile; fileRef = D6EFC0BC1666DF7A003D291E /* HTMLTemplateElement.h */; };
 		D669F992A34B36EDA5435687 /* UnifiedSource19-header-RenderStyleGetters.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5250A569CD8198C008B831C9 /* UnifiedSource19-header-RenderStyleGetters.cpp */; };
+		D69CC07EB638AF328FA92F55 /* GCOwnedRef.h in Headers */ = {isa = PBXBuildFile; fileRef = B971065C6E6C789AF2160728 /* GCOwnedRef.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		D6E082672F5A3AED009B51B0 /* CachedMatchFinder.h in Headers */ = {isa = PBXBuildFile; fileRef = D6E082652F5A3AD7009B51B0 /* CachedMatchFinder.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		D6E276B014637455001D280A /* MutationObserverRegistration.h in Headers */ = {isa = PBXBuildFile; fileRef = D6E276AE14637455001D280A /* MutationObserverRegistration.h */; };
 		D6E528A4149A926D00EFE1F3 /* MutationObserverInterestGroup.h in Headers */ = {isa = PBXBuildFile; fileRef = D6E528A2149A926D00EFE1F3 /* MutationObserverInterestGroup.h */; };
@@ -6347,6 +6360,7 @@
 		DDEA91BA29946E43007E9FDA /* InlineLineTypes.h in Headers */ = {isa = PBXBuildFile; fileRef = DDEA91B929946E43007E9FDA /* InlineLineTypes.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DDECCC1F2BABA8490041CD3C /* RangeBasedLineBuilder.h in Headers */ = {isa = PBXBuildFile; fileRef = DDECCC1E2BABA8480041CD3C /* RangeBasedLineBuilder.h */; };
 		DDFCB4812917014600C799C6 /* InlineFormattingConstraints.h in Headers */ = {isa = PBXBuildFile; fileRef = DDFCB4802917014500C799C6 /* InlineFormattingConstraints.h */; };
+		DE02C06B7D6E7CB50FCF6CCC /* GCTestObject.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 91FDE0A62587909DC5615FC8 /* GCTestObject.cpp */; };
 		DE5F84161FA186E9006DB63A /* UnifiedSource301.cpp in Sources */ = {isa = PBXBuildFile; fileRef = DE5F83B21FA18676006DB63A /* UnifiedSource301.cpp */; };
 		DE5F84171FA186E9006DB63A /* UnifiedSource302.cpp in Sources */ = {isa = PBXBuildFile; fileRef = DE5F83EB1FA186AD006DB63A /* UnifiedSource302.cpp */; };
 		DE5F84181FA186E9006DB63A /* UnifiedSource303.cpp in Sources */ = {isa = PBXBuildFile; fileRef = DE5F83E91FA186AA006DB63A /* UnifiedSource303.cpp */; };
@@ -6831,6 +6845,7 @@
 		E1C94AF9191303F000D5A893 /* BlobPart.h in Headers */ = {isa = PBXBuildFile; fileRef = E1C94AF7191303F000D5A893 /* BlobPart.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		E1CAA5C60E8BD23600A73ECA /* JSWorker.h in Headers */ = {isa = PBXBuildFile; fileRef = E1CAA5C50E8BD23600A73ECA /* JSWorker.h */; };
 		E1CDE9221501916900862CC5 /* AsyncFileStream.h in Headers */ = {isa = PBXBuildFile; fileRef = E1CDE9211501916900862CC5 /* AsyncFileStream.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		E1CFA373B98DA14F7ADFA4C2 /* GCTestEventTarget.h in Headers */ = {isa = PBXBuildFile; fileRef = 34BD877812C28B4D189AC8E0 /* GCTestEventTarget.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		E1D31CDD19196020001005A3 /* BlobDataFileReference.h in Headers */ = {isa = PBXBuildFile; fileRef = E1D31CDB19196020001005A3 /* BlobDataFileReference.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		E1E1BF00115FF6FB006F52CA /* WindowsKeyboardCodes.h in Headers */ = {isa = PBXBuildFile; fileRef = E1E1BEFF115FF6FB006F52CA /* WindowsKeyboardCodes.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		E1E6EEA80B628DB3005F2F70 /* JSHTMLSelectElement.h in Headers */ = {isa = PBXBuildFile; fileRef = E1E6EEA70B628DB3005F2F70 /* JSHTMLSelectElement.h */; };
@@ -7426,6 +7441,7 @@
 		FBD6AF8815EF25C9008B7110 /* CSSBasicShapeValue.h in Headers */ = {isa = PBXBuildFile; fileRef = FBD6AF8715EF21D4008B7110 /* CSSBasicShapeValue.h */; };
 		FBDB619F16D6036500BB3394 /* ElementRuleCollector.h in Headers */ = {isa = PBXBuildFile; fileRef = FBDB619E16D6036500BB3394 /* ElementRuleCollector.h */; };
 		FBDB61A116D6037E00BB3394 /* PageRuleCollector.h in Headers */ = {isa = PBXBuildFile; fileRef = FBDB61A016D6037E00BB3394 /* PageRuleCollector.h */; };
+		FBE4DA67D246ED9FB1709C0F /* GCAllocation.h in Headers */ = {isa = PBXBuildFile; fileRef = 4E4ABA5DC864D96E8D81C33D /* GCAllocation.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		FC2600000000000C00000003 /* OTPCredentialRequestOptions.h in Headers */ = {isa = PBXBuildFile; fileRef = FC2600000000000C00000001 /* OTPCredentialRequestOptions.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		FC260000000000DC00000003 /* IdentityCredentialRequestOptions.h in Headers */ = {isa = PBXBuildFile; fileRef = FC260000000000DC00000001 /* IdentityCredentialRequestOptions.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		FC260000000000FC00000003 /* FederatedCredentialRequestOptions.h in Headers */ = {isa = PBXBuildFile; fileRef = FC260000000000FC00000001 /* FederatedCredentialRequestOptions.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -7587,6 +7603,7 @@
 		78A65BD34B9DD5A88EE00085 /* PhoneNumberPossessionRequest.h in Headers */ = {isa = PBXBuildFile; fileRef = 79387C77602AF736321E16F6 /* PhoneNumberPossessionRequest.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		86721D4F7D1D46A6B80B9F9A /* DebuggerSuspensionController.h in Headers */ = {isa = PBXBuildFile; fileRef = E1DEC3457E95468589B6727B /* DebuggerSuspensionController.h */; };
 		68CE9AC93F8595E11D22A3A7 /* PhoneNumberPossessionCoordinatorClient.h in Headers */ = {isa = PBXBuildFile; fileRef = 9B5E23EE1515E7CBFCAF1C81 /* PhoneNumberPossessionCoordinatorClient.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		6980D96B5A616A97D3A8794B /* GCMember.h in Headers */ = {isa = PBXBuildFile; fileRef = 0404093A9A4DE508B04DE6A3 /* GCMember.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		7B361F603AFEAC82C3843733 /* PhoneNumberPossessionCoordinator.h in Headers */ = {isa = PBXBuildFile; fileRef = F0112C63F1D28E3E5CB8AE34 /* PhoneNumberPossessionCoordinator.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		99F2014F9C7443B33E5557BE /* MockPhoneNumberPossessionConfiguration.h in Headers */ = {isa = PBXBuildFile; fileRef = 18AD59F8849B6BFD04BDFD4E /* MockPhoneNumberPossessionConfiguration.h */; };
 		B1250E41A798D1BEA1E1825C /* MockPhoneNumberPossessionConfiguration.h in Headers */ = {isa = PBXBuildFile; fileRef = 18AD59F8849B6BFD04BDFD4E /* MockPhoneNumberPossessionConfiguration.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -7838,6 +7855,7 @@
 		007F5A3B4970492C6D055ADA /* WebGLTexImageSourceSizing.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WebGLTexImageSourceSizing.h; sourceTree = "<group>"; };
 		18DD01D77EDCD9D4813A430A /* HTMLNames.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HTMLNames.swift; sourceTree = "<group>"; };
 		666BF828E7FF1F26C532E90A /* SpatialMediaFragment.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = SpatialMediaFragment.cpp; sourceTree = "<group>"; };
+		AB0A519A214DF64F1FAF0CB2 /* JSSVGPropertyTearOffCustom.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = JSSVGPropertyTearOffCustom.cpp; sourceTree = "<group>"; };
 		86CFA5D131AA05AA716D0512 /* DOMWindow+DocumentPictureInPicture.idl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = "DOMWindow+DocumentPictureInPicture.idl"; sourceTree = "<group>"; };
 		995B9A9688FE73824BE0085A /* DocumentPictureInPictureEvent.idl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = DocumentPictureInPictureEvent.idl; sourceTree = "<group>"; };
 		A72BABAD95B13D76675E99DB /* DocumentPictureInPictureEvent.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = DocumentPictureInPictureEvent.cpp; sourceTree = "<group>"; };
@@ -7886,6 +7904,7 @@
 		91D6913BD9FF3BC2FCD35260 /* StyleListStyleImageSizing.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = StyleListStyleImageSizing.h; sourceTree = "<group>"; };
 		A3C1D4E50B72F8916A2D3E47 /* StyleMaskBorderSizing.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = StyleMaskBorderSizing.h; sourceTree = "<group>"; };
 		F1AB991DB1E01227111F183C /* StyleMaskImageSizing.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = StyleMaskImageSizing.cpp; sourceTree = "<group>"; };
+		F1CE50D3327641A3F4328CA2 /* JSDOMGCWrapper.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = JSDOMGCWrapper.cpp; sourceTree = "<group>"; };
 		B1E5840A61107601333C0D54 /* StyleMaskImageSizing.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = StyleMaskImageSizing.h; sourceTree = "<group>"; };
 		792DB332B904EF4FF64FCED9 /* StyleShapeOutsideSizing.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = StyleShapeOutsideSizing.h; sourceTree = "<group>"; };
 		00146288103CD1DE000B20DB /* OriginAccessEntry.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = OriginAccessEntry.cpp; sourceTree = "<group>"; };
@@ -7900,7 +7919,6 @@
 		00C60E3E13D76D7E0092A275 /* MarkupTokenizerInlines.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = MarkupTokenizerInlines.h; sourceTree = "<group>"; };
 		016F380929AA33E300167F2E /* ApplePayLaterAvailability.idl */ = {isa = PBXFileReference; lastKnownFileType = text; path = ApplePayLaterAvailability.idl; sourceTree = "<group>"; };
 		016F380D29AA36A200167F2E /* ApplePayLaterAvailability.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ApplePayLaterAvailability.h; sourceTree = "<group>"; };
-		01D22A1C2CFD73C7002DC857 /* AsyncNodeDeletionQueue.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = AsyncNodeDeletionQueue.h; sourceTree = "<group>"; };
 		01FA511EE07ED821FC38C8C0 /* UnifiedSource15-header-RenderStyleGetters.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = "UnifiedSource15-header-RenderStyleGetters.cpp"; sourceTree = "<group>"; };
 		0208E1822D213D9100BECD3D /* BackForwardFrameItemIdentifier.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = BackForwardFrameItemIdentifier.h; sourceTree = "<group>"; };
 		0223E06C2AAEBBCF00AF30FB /* HandleUserInputEventResult.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = HandleUserInputEventResult.h; sourceTree = "<group>"; };
@@ -7917,6 +7935,7 @@
 		0318396A0000000000000001 /* PathArcLengthMapper.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = PathArcLengthMapper.h; sourceTree = "<group>"; };
 		0318396A0000000000000002 /* PathArcLengthMapper.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = PathArcLengthMapper.cpp; sourceTree = "<group>"; };
 		0318396A0000000000000003 /* PathCurveSubdivision.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = PathCurveSubdivision.h; sourceTree = "<group>"; };
+		0404093A9A4DE508B04DE6A3 /* GCMember.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GCMember.h; sourceTree = "<group>"; };
 		04A1ED5A2F56606E009A61E2 /* LazyLoadElementObserver.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = LazyLoadElementObserver.h; sourceTree = "<group>"; };
 		04A1ED5B2F56606E009A61E2 /* LazyLoadElementObserver.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = LazyLoadElementObserver.cpp; sourceTree = "<group>"; };
 		04A1ED5C2F56606E009A61E2 /* LazyLoading.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = LazyLoading.h; sourceTree = "<group>"; };
@@ -8283,7 +8302,6 @@
 		07E047C2305A9DB000DFCC4B /* SwiftStub.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftStub.swift; sourceTree = "<group>"; };
 		07E047C4305A9DB000DFCC4B /* SwiftStubInterop.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = SwiftStubInterop.cpp; sourceTree = "<group>"; };
 		07E047C6305A9DB000DFCC4B /* WebCore-Swift.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "WebCore-Swift.h"; sourceTree = "<group>"; };
-		07E117061489EBEB00EC5ACE /* JSTextTrackCueCustom.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = JSTextTrackCueCustom.cpp; sourceTree = "<group>"; };
 		07E223CA2A784D1A00C9EDF3 /* vision-volume-container.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "vision-volume-container.js"; sourceTree = "<group>"; };
 		07E2C0722C1396F600BE6743 /* WritingToolsTypes.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WritingToolsTypes.h; sourceTree = "<group>"; };
 		07E2C0742C13A9D100BE6743 /* WritingToolsController.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WritingToolsController.h; sourceTree = "<group>"; };
@@ -8314,6 +8332,7 @@
 		080E49241255F3BD00EFCA27 /* SVGTextLayoutEngineSpacing.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = SVGTextLayoutEngineSpacing.h; sourceTree = "<group>"; };
 		081AA8D91111237E002AB06E /* SVGElementRareData.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = SVGElementRareData.h; sourceTree = "<group>"; };
 		081AA8D91111237E003BA15F /* SVGVisitedElementTracking.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = SVGVisitedElementTracking.h; sourceTree = "<group>"; };
+		08349792A174C2CD59BCBE6A /* GCTestObject.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GCTestObject.h; sourceTree = "<group>"; };
 		0834B00C1244E4E600B9CDD0 /* SVGBoundingBoxComputation.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = SVGBoundingBoxComputation.cpp; sourceTree = "<group>"; };
 		0834B00C1244E5A610B8AFD1 /* SVGContainerLayout.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = SVGContainerLayout.cpp; sourceTree = "<group>"; };
 		083DAEA20F01A7FB00342754 /* RenderTextControlMultiLine.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = RenderTextControlMultiLine.cpp; sourceTree = "<group>"; };
@@ -8355,6 +8374,7 @@
 		097892D45E6F50F9B2F119BB /* UnifiedSource5-header-RenderStyleGetters.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = "UnifiedSource5-header-RenderStyleGetters.cpp"; sourceTree = "<group>"; };
 		0A11FACE2F6A00A1009B51B0 /* TestPage.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TestPage.h; sourceTree = "<group>"; };
 		0A11FACE2F6A00A2009B51B0 /* TestPage.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = TestPage.cpp; sourceTree = "<group>"; };
+		0A3C7FB569783C47885F38C4 /* GCTestEventTarget.idl */ = {isa = PBXFileReference; lastKnownFileType = text; path = GCTestEventTarget.idl; sourceTree = "<group>"; };
 		0AB951FD42B2EBB60ABA110D /* Volume0-RTL.svg */ = {isa = PBXFileReference; lastKnownFileType = text; path = "Volume0-RTL.svg"; sourceTree = "<group>"; };
 		0A5ECC0C0000000000000001 /* IsSecureContext.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = IsSecureContext.h; sourceTree = "<group>"; };
 		0AC0AC10260AC10260AC1011 /* OriginKeyed.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = OriginKeyed.h; sourceTree = "<group>"; };
@@ -8415,6 +8435,7 @@
 		0D767CC42E450AFE00D323F7 /* XRCanvasConfiguration.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = XRCanvasConfiguration.h; sourceTree = "<group>"; };
 		0D84C2F328E6935C0059F63D /* NavigatorUserActivation.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = NavigatorUserActivation.h; sourceTree = "<group>"; };
 		0D84C2F528E69F250059F63D /* NavigatorUserActivation.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = NavigatorUserActivation.cpp; sourceTree = "<group>"; };
+		0D956DFF42895DA5418880F7 /* JSGCTestObject.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = JSGCTestObject.cpp; sourceTree = "<group>"; };
 		0DA55D9528E678F6004A6758 /* UserActivation.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = UserActivation.cpp; sourceTree = "<group>"; };
 		0DA55D9628E678F6004A6758 /* UserActivation.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = UserActivation.h; sourceTree = "<group>"; };
 		0DA55D9928E6797E004A6758 /* Navigator+UserActivation.idl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = "Navigator+UserActivation.idl"; sourceTree = "<group>"; };
@@ -8852,6 +8873,7 @@
 		12BB61202B6426090048B442 /* ScrollingNodeID.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ScrollingNodeID.h; sourceTree = "<group>"; };
 		12E04D155C7D3877A20F3E79 /* CSSSymbolsFunctionValue.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CSSSymbolsFunctionValue.h; sourceTree = "<group>"; };
 		12F75A9A86EA03DAF24B7971 /* ISOProtectionSystemSpecificHeaderBox.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ISOProtectionSystemSpecificHeaderBox.h; sourceTree = "<group>"; };
+		1354E2F27334290E870ED400 /* JSGCTestObject.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = JSGCTestObject.h; sourceTree = "<group>"; };
 		1400D7A717136EA70077CE05 /* ScriptWrappableInlines.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ScriptWrappableInlines.h; sourceTree = "<group>"; };
 		1402645D0AFDC19B005919E2 /* LoggingCocoa.mm */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.objcpp; path = LoggingCocoa.mm; sourceTree = "<group>"; };
 		14115AF909F847D600CA4FC1 /* NodeFilter.idl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = NodeFilter.idl; sourceTree = "<group>"; };
@@ -8913,6 +8935,7 @@
 		150524F11B712FF000696AA9 /* MediaPlayerPrivateMediaStreamAVFObjC.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = MediaPlayerPrivateMediaStreamAVFObjC.mm; sourceTree = "<group>"; };
 		15145B8F1B3A1B3E00662BF7 /* MediaDeviceInfo.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = MediaDeviceInfo.h; sourceTree = "<group>"; };
 		15145B911B3A1D4C00662BF7 /* MediaDeviceInfo.idl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = MediaDeviceInfo.idl; sourceTree = "<group>"; };
+		152A0FEEE7203FC42C681D95 /* TypeConversions.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = TypeConversions.cpp; sourceTree = "<group>"; };
 		155A010017D62F390E0A91B3 /* Volume3.svg */ = {isa = PBXFileReference; lastKnownFileType = text; path = Volume3.svg; sourceTree = "<group>"; };
 		15739BB81B42012200D258C1 /* JSMediaDevices.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = JSMediaDevices.cpp; sourceTree = "<group>"; };
 		15739BB91B42012200D258C1 /* JSMediaDevices.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = JSMediaDevices.h; sourceTree = "<group>"; };
@@ -10845,6 +10868,7 @@
 		33839EFC2C5CB3B600F1E4FA /* InternalObserverDrop.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = InternalObserverDrop.h; sourceTree = "<group>"; };
 		33883888308047B7007ECDC2 /* CocoaBezierPath.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CocoaBezierPath.h; sourceTree = "<group>"; };
 		33E5A6A92C6E023400F2CD04 /* ImmediateActionStage.h */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.h; path = ImmediateActionStage.h; sourceTree = "<group>"; };
+		34BD877812C28B4D189AC8E0 /* GCTestEventTarget.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GCTestEventTarget.h; sourceTree = "<group>"; };
 		357B581C27F7909A00B93E4E /* CSSBorderImageWidthValue.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = CSSBorderImageWidthValue.h; sourceTree = "<group>"; };
 		357B581E27F790BD00B93E4E /* CSSBorderImageWidthValue.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = CSSBorderImageWidthValue.cpp; sourceTree = "<group>"; };
 		3653CBF3613085D9F79B80A3 /* Volume0-RTL.svg */ = {isa = PBXFileReference; lastKnownFileType = text; path = "Volume0-RTL.svg"; sourceTree = "<group>"; };
@@ -11785,6 +11809,7 @@
 		43E47B642ABB7B7E0155527C /* RenderSVGResourcePaintServer.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = RenderSVGResourcePaintServer.cpp; sourceTree = "<group>"; };
 		43E632862AC43FB61174B113 /* RenderSVGResourceRadialGradient.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = RenderSVGResourceRadialGradient.cpp; sourceTree = "<group>"; };
 		43E632872AC43FB71174B113 /* RenderSVGResourceRadialGradient.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = RenderSVGResourceRadialGradient.h; sourceTree = "<group>"; };
+		43E7611DC85E980833E747B2 /* GCTestObject.idl */ = {isa = PBXFileReference; lastKnownFileType = text; path = GCTestObject.idl; sourceTree = "<group>"; };
 		43EDD67C1B485DBF00640E75 /* CombinedFiltersAlphabet.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = CombinedFiltersAlphabet.cpp; sourceTree = "<group>"; };
 		43EDD67D1B485DBF00640E75 /* CombinedFiltersAlphabet.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = CombinedFiltersAlphabet.h; sourceTree = "<group>"; };
 		43F48A552BAC7C6E0033527C /* RenderSVGResourcePaintServer.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = RenderSVGResourcePaintServer.h; sourceTree = "<group>"; };
@@ -11825,7 +11850,6 @@
 		445612AB270F6F3800758C97 /* FragmentDirectiveParser.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = FragmentDirectiveParser.h; sourceTree = "<group>"; };
 		445775E420472F73008DCE5D /* LocalDefaultSystemAppearance.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = LocalDefaultSystemAppearance.h; sourceTree = "<group>"; };
 		445775E92047303B008DCE5D /* LocalDefaultSystemAppearance.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = LocalDefaultSystemAppearance.mm; sourceTree = "<group>"; };
-		4469587A276B3A9000449C2D /* JSRangeCustom.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = JSRangeCustom.cpp; sourceTree = "<group>"; };
 		446DC64624A29D9B0061F390 /* PlaybackTargetClientContextIdentifier.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = PlaybackTargetClientContextIdentifier.h; sourceTree = "<group>"; };
 		446EE4E8255E0D9200454463 /* LocalizableAdditions.strings.out */ = {isa = PBXFileReference; explicitFileType = text.plist.strings; fileEncoding = 4; path = LocalizableAdditions.strings.out; sourceTree = "<group>"; };
 		447958021643B47B001E0A7F /* MIMEType.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = MIMEType.cpp; sourceTree = "<group>"; };
@@ -12545,6 +12569,8 @@
 		4DB7130A216EC2BC0096A4DD /* MediaRecorderErrorEvent.idl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = MediaRecorderErrorEvent.idl; sourceTree = "<group>"; };
 		4DB7130C216EC2BD0096A4DD /* MediaRecorderErrorEvent.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = MediaRecorderErrorEvent.h; sourceTree = "<group>"; };
 		4DB7130E216EEBAE0096A4DD /* MediaRecorderErrorEvent.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = MediaRecorderErrorEvent.cpp; sourceTree = "<group>"; };
+		4E4ABA5DC864D96E8D81C33D /* GCAllocation.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GCAllocation.h; sourceTree = "<group>"; };
+		4EC78D1B858248E0770346CA /* GCTestEventTarget.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = GCTestEventTarget.cpp; sourceTree = "<group>"; };
 		4F1534DD11B532EC0021FD86 /* EditingBehavior.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = EditingBehavior.h; sourceTree = "<group>"; };
 		4F1534DF11B533020021FD86 /* EditingBehaviorType.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = EditingBehaviorType.h; sourceTree = "<group>"; };
 		4FA65A691108ABED002615E0 /* MathMLSpaceElement.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = MathMLSpaceElement.cpp; sourceTree = "<group>"; };
@@ -12742,6 +12768,7 @@
 		5154F6EB2B01FC7000B857D9 /* PlatformMediaError.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = PlatformMediaError.h; sourceTree = "<group>"; };
 		5A1CBCF7AFC3206E9B4CEB78 /* PlatformResource.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = PlatformResource.h; sourceTree = "<group>"; };
 		5F145CC4FAC732077EB99F4E /* PlatformResource.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = PlatformResource.cpp; sourceTree = "<group>"; };
+		5F1734E7048447F4A10AC6E3 /* GCObject.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GCObject.h; sourceTree = "<group>"; };
 		5154F6EE2B02340900B857D9 /* MediaPromiseTypes.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = MediaPromiseTypes.h; sourceTree = "<group>"; };
 		515BE1881D54F5F600DD7C68 /* EmptyGamepadProvider.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = EmptyGamepadProvider.cpp; sourceTree = "<group>"; };
 		515BE1891D54F5F600DD7C68 /* EmptyGamepadProvider.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = EmptyGamepadProvider.h; sourceTree = "<group>"; };
@@ -13897,6 +13924,7 @@
 		63D7B32C0E78CD3F00F7617C /* NodeRenderStyle.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = NodeRenderStyle.h; sourceTree = "<group>"; };
 		63E71ABA2A8AED6C002DCDD9 /* InlineContentConstrainer.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = InlineContentConstrainer.cpp; sourceTree = "<group>"; };
 		63E71ABB2A8AED6D002DCDD9 /* InlineContentConstrainer.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = InlineContentConstrainer.h; sourceTree = "<group>"; };
+		64374FF1005040AB8BF13BE6 /* JSGCTestEventTarget.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = JSGCTestEventTarget.cpp; sourceTree = "<group>"; };
 		650FBF270D9AF046008FC292 /* SVGHKernElement.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = SVGHKernElement.cpp; sourceTree = "<group>"; };
 		650FBF280D9AF047008FC292 /* SVGHKernElement.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = SVGHKernElement.h; sourceTree = "<group>"; };
 		652FBBBB0DE27CB60001D386 /* JSDOMWindowCustom.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = JSDOMWindowCustom.h; sourceTree = "<group>"; };
@@ -13984,6 +14012,7 @@
 		68B717F54E784EC04BF1DA29 /* CanvasImageSource+OriginClean.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = "CanvasImageSource+OriginClean.cpp"; sourceTree = "<group>"; };
 		697101071C6BE1550018C7F1 /* AccessibilitySVGObject.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = AccessibilitySVGObject.cpp; sourceTree = "<group>"; };
 		697101081C6BE1550018C7F1 /* AccessibilitySVGObject.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = AccessibilitySVGObject.h; sourceTree = "<group>"; };
+		69A39964FAD00D48CAE448C7 /* GCDOMHeap.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GCDOMHeap.h; sourceTree = "<group>"; };
 		6A22E86F1F10418600F546C3 /* InspectorCanvas.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = InspectorCanvas.h; sourceTree = "<group>"; };
 		6A22E8721F1042C400F546C3 /* InspectorCanvas.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = InspectorCanvas.cpp; sourceTree = "<group>"; };
 		6A5A653EE2BD51501F778B98 /* UnifiedSource14-header-RenderStyleGetters.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = "UnifiedSource14-header-RenderStyleGetters.cpp"; sourceTree = "<group>"; };
@@ -14058,7 +14087,6 @@
 		6E5388DF2458AE1C0076AE03 /* EXTColorBufferHalfFloat.idl */ = {isa = PBXFileReference; lastKnownFileType = text; path = EXTColorBufferHalfFloat.idl; sourceTree = "<group>"; };
 		6E5388E02458AE1D0076AE03 /* WebGLColorBufferFloat.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = WebGLColorBufferFloat.cpp; sourceTree = "<group>"; };
 		6E5388E12458AE1D0076AE03 /* WebGLColorBufferFloat.idl */ = {isa = PBXFileReference; lastKnownFileType = text; path = WebGLColorBufferFloat.idl; sourceTree = "<group>"; };
-		6E576BC324EB509C0094D4AA /* JSHTMLCanvasElementCustom.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = JSHTMLCanvasElementCustom.cpp; sourceTree = "<group>"; };
 		6E7CA30A25B4D28A004A913E /* JSWebGLMultiDraw.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = JSWebGLMultiDraw.h; sourceTree = "<group>"; };
 		6E7CA30B25B4D328004A913E /* JSWebGLMultiDraw.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = JSWebGLMultiDraw.cpp; sourceTree = "<group>"; };
 		6E84E9DE17668BAD00815B68 /* RasterLayoutShape.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = RasterLayoutShape.cpp; sourceTree = "<group>"; };
@@ -16098,6 +16126,7 @@
 		886246164BC21FF991E1CACF /* UnifiedSource67-header-RenderStyleGetters.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = "UnifiedSource67-header-RenderStyleGetters.cpp"; sourceTree = "<group>"; };
 		888CF1844D9C26F073F5E8D5 /* Volume1.svg */ = {isa = PBXFileReference; lastKnownFileType = text; path = Volume1.svg; sourceTree = "<group>"; };
 		88C95BD3B0DF51F628589FE9 /* Play.svg */ = {isa = PBXFileReference; lastKnownFileType = text; path = Play.svg; sourceTree = "<group>"; };
+		88EE367D359B9D3E98967817 /* GCAllocation.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = GCAllocation.cpp; sourceTree = "<group>"; };
 		89321A9857B6158E963247AF /* CrossOriginEmbedderPolicyValue.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CrossOriginEmbedderPolicyValue.h; sourceTree = "<group>"; };
 		898785F2122E1EAC003AABDA /* JSFileReaderSync.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = JSFileReaderSync.cpp; sourceTree = "<group>"; };
 		898785F3122E1EAC003AABDA /* JSFileReaderSync.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = JSFileReaderSync.h; sourceTree = "<group>"; };
@@ -16113,6 +16142,10 @@
 		8A054532283CF13F00F498E7 /* EXTTextureNorm16.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = EXTTextureNorm16.h; sourceTree = "<group>"; };
 		8871529BE9A3AE70F9C49748 /* DocumentIsolationPolicy.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = DocumentIsolationPolicy.cpp; sourceTree = "<group>"; };
 		16E98E14E40D8CBC19A8FAA2 /* DocumentIsolationPolicy.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = DocumentIsolationPolicy.h; sourceTree = "<group>"; };
+		170A8CE083E42BA013C8B9B3 /* GCFinalization.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GCFinalization.h; sourceTree = "<group>"; };
+		8E38A59080C5344C298549D4 /* GCKeepAlive.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GCKeepAlive.h; sourceTree = "<group>"; };
+		F87F505A11C2E5168F9C8A84 /* GCRootedNodeVector.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GCRootedNodeVector.h; sourceTree = "<group>"; };
+		40A92F47C692953675CB0E61 /* GCVisitInlines.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GCVisitInlines.h; sourceTree = "<group>"; };
 		8A12E35C11FA33280025836A /* DocumentLoadTiming.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = DocumentLoadTiming.h; sourceTree = "<group>"; };
 		8A1330ED2981C5E100A47DCB /* WebGLClipCullDistance.idl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = WebGLClipCullDistance.idl; sourceTree = "<group>"; };
 		8A1330EE2981C5E200A47DCB /* WebGLClipCullDistance.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = WebGLClipCullDistance.cpp; sourceTree = "<group>"; };
@@ -16287,6 +16320,7 @@
 		91E0DDBF230B41E50019E1E3 /* PageDOMDebuggerAgent.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = PageDOMDebuggerAgent.h; sourceTree = "<group>"; };
 		91E0DDC2230B41F00019E1E3 /* WorkerDOMDebuggerAgent.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = WorkerDOMDebuggerAgent.h; sourceTree = "<group>"; };
 		91E0DDC3230B41F00019E1E3 /* WorkerDOMDebuggerAgent.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = WorkerDOMDebuggerAgent.cpp; sourceTree = "<group>"; };
+		91FDE0A62587909DC5615FC8 /* GCTestObject.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = GCTestObject.cpp; sourceTree = "<group>"; };
 		9302B0BC0D79F82900C7EE83 /* PageGroup.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = PageGroup.cpp; sourceTree = "<group>"; };
 		9302B0BE0D79F82C00C7EE83 /* PageGroup.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = PageGroup.h; sourceTree = "<group>"; };
 		9305B24C098F1B6B00C28855 /* Timer.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = Timer.h; sourceTree = "<group>"; };
@@ -17175,8 +17209,6 @@
 		9B56C9A81C89312800C456DF /* CustomElementReactionQueue.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CustomElementReactionQueue.h; sourceTree = "<group>"; };
 		9B56C9A91C89329A00C456DF /* CustomElementReactionQueue.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = CustomElementReactionQueue.cpp; sourceTree = "<group>"; };
 		9B6116491F6A593300E923B8 /* WebContentReader.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = WebContentReader.cpp; sourceTree = "<group>"; };
-		9B672EC52FDC971500D9F683 /* JSHTMLMediaElementCustom.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = JSHTMLMediaElementCustom.cpp; sourceTree = "<group>"; };
-		9B672EC62FDC98BF00D9F683 /* TrackOpaqueRoot.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TrackOpaqueRoot.h; sourceTree = "<group>"; };
 		9B69D3B11B98FF0A00E3512B /* HTMLSlotElement.idl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = HTMLSlotElement.idl; sourceTree = "<group>"; };
 		9B69D3B21B98FFE900E3512B /* HTMLSlotElement.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = HTMLSlotElement.cpp; sourceTree = "<group>"; };
 		9B69D3B31B98FFE900E3512B /* HTMLSlotElement.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = HTMLSlotElement.h; sourceTree = "<group>"; };
@@ -17201,13 +17233,10 @@
 		9B91672D2B47FDD4002EDF2F /* EventNames.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = EventNames.h; sourceTree = "<group>"; };
 		9B91DCCC2383792D000EEE0F /* EventLoop.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = EventLoop.cpp; sourceTree = "<group>"; };
 		9B9299B01F6796A4006723C2 /* WebContentReaderCocoa.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = WebContentReaderCocoa.mm; sourceTree = "<group>"; };
-		9B9CADA72165DC7600E8D858 /* JSMutationRecordCustom.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = JSMutationRecordCustom.cpp; sourceTree = "<group>"; };
 		9B9DA7092BB5393000B8D6DB /* StyleAttributeMutationScope.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = StyleAttributeMutationScope.h; sourceTree = "<group>"; };
 		9B9DA70A2BB53D6600B8D6DB /* StyleAttributeMutationScope.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = StyleAttributeMutationScope.cpp; sourceTree = "<group>"; };
 		9BA273F3172206BB0097CE47 /* LogicalSelectionOffsetCaches.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = LogicalSelectionOffsetCaches.h; sourceTree = "<group>"; };
 		9BA827781F06156500F71E75 /* NavigationDisabler.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = NavigationDisabler.h; sourceTree = "<group>"; };
-		9BAAC4562151E39E003D4A98 /* GCReachableRef.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GCReachableRef.h; sourceTree = "<group>"; };
-		9BAAC4582151E77A003D4A98 /* GCReachableRef.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = GCReachableRef.cpp; sourceTree = "<group>"; };
 		9BAB6C6A12550631001626D4 /* EditingStyle.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = EditingStyle.h; sourceTree = "<group>"; };
 		9BAB6C6B12550631001626D4 /* EditingStyle.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = EditingStyle.cpp; sourceTree = "<group>"; };
 		9BAF3B2312C1A39800014BF1 /* WritingDirection.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = WritingDirection.h; sourceTree = "<group>"; };
@@ -17228,14 +17257,12 @@
 		9BD4E9191C462CFC005065BC /* CustomElementRegistry.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = CustomElementRegistry.h; sourceTree = "<group>"; };
 		9BD8A95918BEFC7600987E9A /* CollectionIndexCache.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = CollectionIndexCache.cpp; sourceTree = "<group>"; };
 		9BD90BB02DD5743000937E3D /* SystemPreviewInfo.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = SystemPreviewInfo.h; sourceTree = "<group>"; };
-		9BD90BC82DDC515800937E3D /* AsyncNodeDeletionQueueInlines.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = AsyncNodeDeletionQueueInlines.h; sourceTree = "<group>"; };
 		9BDD18251F7E059900E8E577 /* WebCorePasteboardFileReader.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WebCorePasteboardFileReader.h; sourceTree = "<group>"; };
 		9BDD18261F7E05F400E8E577 /* WebCorePasteboardFileReader.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = WebCorePasteboardFileReader.cpp; sourceTree = "<group>"; };
 		9BDF285B2DC0AC2F0096B893 /* EventTargetInlines.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = EventTargetInlines.h; sourceTree = "<group>"; };
 		9BE5468E2880D72200F635A4 /* LinkStyle.idl */ = {isa = PBXFileReference; lastKnownFileType = text; path = LinkStyle.idl; sourceTree = "<group>"; };
 		9BE671091D5AEB0400345514 /* JSCustomElementRegistry.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = JSCustomElementRegistry.cpp; sourceTree = "<group>"; };
 		9BE6710A1D5AEB0400345514 /* JSCustomElementRegistry.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = JSCustomElementRegistry.h; sourceTree = "<group>"; };
-		9BE84EDC25C5112E00665E93 /* JSStaticRangeCustom.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = JSStaticRangeCustom.cpp; sourceTree = "<group>"; };
 		9BEA6CD72DC3E7A20024B515 /* RenderWidgetInlines.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = RenderWidgetInlines.h; sourceTree = "<group>"; };
 		9BEA6CED2DD307EC0024B515 /* ScriptExecutionContextInlines.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ScriptExecutionContextInlines.h; sourceTree = "<group>"; };
 		9BED2CAF1F7CC06200666018 /* PasteboardCocoa.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = PasteboardCocoa.mm; sourceTree = "<group>"; };
@@ -17249,6 +17276,7 @@
 		9DAC7C561AF2CB6400437C44 /* StyleContentAlignmentData.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = StyleContentAlignmentData.h; sourceTree = "<group>"; };
 		9E114EAF2FF41ACE007BD399 /* IsolatedSVGDocumentContext.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = IsolatedSVGDocumentContext.h; sourceTree = "<group>"; };
 		9E114EB02FF41AF3007BD399 /* IsolatedSVGDocumentContext.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = IsolatedSVGDocumentContext.cpp; sourceTree = "<group>"; };
+		9E1ECFA3C1156AD095F71514 /* JSObservableCustom.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = JSObservableCustom.cpp; sourceTree = "<group>"; };
 		FEEDFACE000000000000A001 /* UsedStyle.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = UsedStyle.h; sourceTree = "<group>"; };
 		FEEDFACE000000000000A007 /* UsedStyleReferenceSize.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = UsedStyleReferenceSize.h; sourceTree = "<group>"; };
 		FEEDFACE000000000000A008 /* UsedInsetEdge.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = UsedInsetEdge.h; sourceTree = "<group>"; };
@@ -17497,7 +17525,6 @@
 		A1C6A1862B9A857E0098956C /* CDMFairPlayStreamingAVFObjC.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = CDMFairPlayStreamingAVFObjC.mm; sourceTree = "<group>"; };
 		A1C6C2092BC3AFE7002CDE6F /* NowPlayingMetadataObserver.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = NowPlayingMetadataObserver.h; sourceTree = "<group>"; };
 		A1C7D7C12AB7AD010055AD62 /* ContentKeyGroupDataSource.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ContentKeyGroupDataSource.h; sourceTree = "<group>"; };
-		A1C7FAA1133A5D3500D6732D /* JSXPathResultCustom.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = JSXPathResultCustom.cpp; sourceTree = "<group>"; };
 		A1C9F8632F281CD500F53830 /* JSMockMediaDeviceRouteURLCallback.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = JSMockMediaDeviceRouteURLCallback.h; sourceTree = "<group>"; };
 		A1CBEF631F9F11290028DE7C /* MockPaymentMethod.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = MockPaymentMethod.h; sourceTree = "<group>"; };
 		A1CC564C1F46145000A4555B /* JSPaymentMethodData.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = JSPaymentMethodData.h; sourceTree = "<group>"; };
@@ -18471,7 +18498,6 @@
 		ABDDFE730A5C6E6F00A3E11D /* RenderMenuList.cpp */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.cpp; path = RenderMenuList.cpp; sourceTree = "<group>"; };
 		ABDDFE740A5C6E7000A3E11D /* RenderMenuList.h */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.c.h; path = RenderMenuList.h; sourceTree = "<group>"; };
 		AD03AAF81468453900A39B5B /* CSSValue.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = CSSValue.cpp; sourceTree = "<group>"; };
-		AD20B18C18E9D216005A8083 /* JSNodeListCustom.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = JSNodeListCustom.h; sourceTree = "<group>"; };
 		AD4495F1141FC08900541EDF /* EventListenerMap.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = EventListenerMap.cpp; sourceTree = "<group>"; };
 		AD4495F2141FC08900541EDF /* EventListenerMap.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = EventListenerMap.h; sourceTree = "<group>"; };
 		AD49914118F0815100BF0092 /* HTMLUnknownElement.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = HTMLUnknownElement.h; sourceTree = "<group>"; };
@@ -18481,9 +18507,9 @@
 		AD5A0C221DECA37E00707054 /* PerformanceLoggingCocoa.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = PerformanceLoggingCocoa.mm; sourceTree = "<group>"; };
 		AD6E71AA1668899D00320C13 /* DocumentSharedObjectPool.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = DocumentSharedObjectPool.cpp; sourceTree = "<group>"; };
 		AD6E71AB1668899D00320C13 /* DocumentSharedObjectPool.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = DocumentSharedObjectPool.h; sourceTree = "<group>"; };
+		CD18678E5D3D468CBCAA28ED /* JSMediaListCustom.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = JSMediaListCustom.cpp; sourceTree = "<group>"; };
 		AD726FE716D9F204003A4E6D /* JSMediaListCustom.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = JSMediaListCustom.h; sourceTree = "<group>"; };
 		AD726FE916D9F40A003A4E6D /* JSCSSRuleCustom.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = JSCSSRuleCustom.h; sourceTree = "<group>"; };
-		AD726FEA16D9F40B003A4E6D /* JSCSSStyleDeclarationCustom.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = JSCSSStyleDeclarationCustom.h; sourceTree = "<group>"; };
 		AD726FEC16D9F4B9003A4E6D /* JSStyleSheetCustom.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = JSStyleSheetCustom.h; sourceTree = "<group>"; };
 		ADBAD6EC1BCDD95000381325 /* ResourceUsageOverlay.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = ResourceUsageOverlay.cpp; sourceTree = "<group>"; };
 		ADBAD6ED1BCDD95000381325 /* ResourceUsageOverlay.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ResourceUsageOverlay.h; sourceTree = "<group>"; };
@@ -19101,6 +19127,7 @@
 		B50F5B800E96CD9900AD71A6 /* WebCoreObjCExtras.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = WebCoreObjCExtras.mm; sourceTree = "<group>"; };
 		B51A2F3E17D7D3A40072517A /* ImageQualityController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ImageQualityController.h; sourceTree = "<group>"; };
 		B51A2F4017D7D5DA0072517A /* ImageQualityController.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = ImageQualityController.cpp; sourceTree = "<group>"; };
+		B52C7EC1AEAC02EA8BD4AE3D /* GCNodeAllocation.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GCNodeAllocation.h; sourceTree = "<group>"; };
 		B5320D69122A24E9002D1440 /* FontPlatformData.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = FontPlatformData.h; sourceTree = "<group>"; };
 		B5320D6A122A24E9002D1440 /* FontPlatformDataCocoa.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = FontPlatformDataCocoa.mm; sourceTree = "<group>"; };
 		B562DB5E17D3CD560010AF96 /* HTMLElementTypeHelpers.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = HTMLElementTypeHelpers.h; sourceTree = "<group>"; };
@@ -19147,6 +19174,7 @@
 		B65F48F83089162D00E24595 /* PortalInteractionGesture.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = PortalInteractionGesture.cpp; sourceTree = "<group>"; };
 		B6621297300A6EA900330D60 /* SpatialPortalController.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = SpatialPortalController.h; sourceTree = "<group>"; };
 		B6621298300A6EA900330D60 /* SpatialPortalController.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = SpatialPortalController.cpp; sourceTree = "<group>"; };
+		B6CDBB555A67FD042EDC619F /* NodeLink.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = NodeLink.h; sourceTree = "<group>"; };
 		B6D8146E2EE0C39C00397547 /* SpatialImageTypes.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = SpatialImageTypes.h; sourceTree = "<group>"; };
 		B6D9D23314EABD260090D75E /* FocusEvent.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = FocusEvent.h; sourceTree = "<group>"; };
 		B6D9D23414EABD260090D75E /* FocusEvent.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = FocusEvent.cpp; sourceTree = "<group>"; };
@@ -19163,6 +19191,7 @@
 		B8DBDB49130B0F8A00F5CDB1 /* SpellingCorrectionCommand.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = SpellingCorrectionCommand.cpp; sourceTree = "<group>"; };
 		B8DBDB4A130B0F8A00F5CDB1 /* SpellingCorrectionCommand.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = SpellingCorrectionCommand.h; sourceTree = "<group>"; };
 		B933F55A2C5873C10046BA88 /* PhotosFormatSoftLink.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = PhotosFormatSoftLink.mm; sourceTree = "<group>"; };
+		B971065C6E6C789AF2160728 /* GCOwnedRef.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GCOwnedRef.h; sourceTree = "<group>"; };
 		B974ED7A2C584D5500F3CCEB /* PhotosFormatSoftLink.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = PhotosFormatSoftLink.h; sourceTree = "<group>"; };
 		B9CA3B3E2CAB1D3E00B2607C /* SpatialImageControls.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = SpatialImageControls.h; sourceTree = "<group>"; };
 		B9CA3B3F2CAB1D3E00B2607C /* SpatialImageControls.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = SpatialImageControls.cpp; sourceTree = "<group>"; };
@@ -19564,7 +19593,6 @@
 		BC2E5C9A2E47C17F0083FFF5 /* StyleRepeatStyle.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = StyleRepeatStyle.cpp; sourceTree = "<group>"; };
 		BC2E5C9B2E47C1860083FFF5 /* StyleBackgroundSize.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = StyleBackgroundSize.cpp; sourceTree = "<group>"; };
 		BC2ED5540C6B9BD300920BFF /* JSElementCustom.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = JSElementCustom.cpp; sourceTree = "<group>"; };
-		BC2ED6BB0C6BD2F000920BFF /* JSAttrCustom.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = JSAttrCustom.cpp; sourceTree = "<group>"; };
 		BC2EE8E82765942A0077768B /* ColorInterpolationMethod.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ColorInterpolationMethod.h; sourceTree = "<group>"; };
 		BC305C770C076BB300CD20F0 /* JSHTMLObjectElement.cpp */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.cpp; path = JSHTMLObjectElement.cpp; sourceTree = "<group>"; };
 		BC305C780C076BB300CD20F0 /* JSHTMLObjectElement.h */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.c.h; path = JSHTMLObjectElement.h; sourceTree = "<group>"; };
@@ -19872,7 +19900,6 @@
 		BC53DA2D1143121E000D817E /* DOMWrapperWorld.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = DOMWrapperWorld.h; sourceTree = "<group>"; };
 		BC53DA471143134D000D817E /* DOMWrapperWorld.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = DOMWrapperWorld.cpp; sourceTree = "<group>"; };
 		BC5823F40C0A98DF0053F1B5 /* JSHTMLElementCustom.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = JSHTMLElementCustom.cpp; sourceTree = "<group>"; };
-		BC5825F20C0B89380053F1B5 /* JSCSSStyleDeclarationCustom.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = JSCSSStyleDeclarationCustom.cpp; sourceTree = "<group>"; };
 		BC5A86810C33676000EEA649 /* DOMSelection.cpp */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.cpp; path = DOMSelection.cpp; sourceTree = "<group>"; };
 		BC5A86820C33676000EEA649 /* DOMSelection.h */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.c.h; path = DOMSelection.h; sourceTree = "<group>"; };
 		BC5A86830C33676000EEA649 /* DOMSelection.idl */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = text; path = DOMSelection.idl; sourceTree = "<group>"; };
@@ -21028,7 +21055,6 @@
 		BCEF45F40E687B5C001C1287 /* JSTextMetrics.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = JSTextMetrics.h; sourceTree = "<group>"; };
 		BCEF60A53066CFEB001AE01A /* AspectRatioFit.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = AspectRatioFit.h; sourceTree = "<group>"; };
 		BCEF869E0E844E9D00A85CD5 /* ScrollbarThemeMac.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = ScrollbarThemeMac.mm; sourceTree = "<group>"; };
-		BCEFAF4D0C317E6900FA81F6 /* JSEventCustom.cpp */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.cpp; path = JSEventCustom.cpp; sourceTree = "<group>"; };
 		BCEFE1DC0DCA5CFD00739219 /* XSLTProcessor.idl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = XSLTProcessor.idl; sourceTree = "<group>"; };
 		BCEFE1E80DCA5F6400739219 /* JSXSLTProcessor.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = JSXSLTProcessor.cpp; sourceTree = "<group>"; };
 		BCEFE1E90DCA5F6400739219 /* JSXSLTProcessor.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = JSXSLTProcessor.h; sourceTree = "<group>"; };
@@ -21124,7 +21150,9 @@
 		BEF29EE91715DD0900C4B4C9 /* AudioTrackPrivate.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = AudioTrackPrivate.h; sourceTree = "<group>"; };
 		BEF29EEA1715DD0900C4B4C9 /* VideoTrackPrivate.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = VideoTrackPrivate.h; sourceTree = "<group>"; };
 		BFD548E1DACEDB63C7EA23AF /* UnifiedSource30-header-RenderStyleGetters.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = "UnifiedSource30-header-RenderStyleGetters.cpp"; sourceTree = "<group>"; };
+		BFD5871696485B1C9409BE5B /* GCWeakPtrFactoryVerifier.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GCWeakPtrFactoryVerifier.h; sourceTree = "<group>"; };
 		C029AAD880833E8D745FD969 /* Overflow.svg */ = {isa = PBXFileReference; lastKnownFileType = text; path = Overflow.svg; sourceTree = "<group>"; };
+		C029DD2104A0FE970DD0A8DE /* JSDOMGCWrapper.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = JSDOMGCWrapper.h; sourceTree = "<group>"; };
 		C046E1AB1208A9FE00BA2CF7 /* LocalizedStrings.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = LocalizedStrings.cpp; sourceTree = "<group>"; };
 		C0493EB7244699E4009AAC80 /* AXLogger.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = AXLogger.h; sourceTree = "<group>"; };
 		C05F94852AB8E1A70028AA39 /* AXCoreObject.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = AXCoreObject.cpp; sourceTree = "<group>"; };
@@ -21179,6 +21207,7 @@
 		C330BEA189D73D0667F53763 /* UnifiedSource4-header-RenderStyleGetters.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = "UnifiedSource4-header-RenderStyleGetters.cpp"; sourceTree = "<group>"; };
 		C33EE5C214FB49610002095A /* BaseClickableWithKeyInputType.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = BaseClickableWithKeyInputType.cpp; sourceTree = "<group>"; };
 		C33EE5C314FB49610002095A /* BaseClickableWithKeyInputType.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = BaseClickableWithKeyInputType.h; sourceTree = "<group>"; };
+		C3427568510B5B1D3542235A /* JSGCTestEventTarget.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = JSGCTestEventTarget.h; sourceTree = "<group>"; };
 		C348612115FDE21E007A1CC9 /* InputTypeNames.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = InputTypeNames.cpp; sourceTree = "<group>"; };
 		C348612215FDE21E007A1CC9 /* InputTypeNames.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = InputTypeNames.h; sourceTree = "<group>"; };
 		C375D7FB16639519006184AB /* TypeAhead.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = TypeAhead.cpp; sourceTree = "<group>"; };
@@ -21601,7 +21630,6 @@
 		CD9DE17F17AAD64E00EA386D /* DOMURLMediaSource.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = DOMURLMediaSource.h; sourceTree = "<group>"; };
 		CD9DE18017AAD64E00EA386D /* DOMURL+MediaSource.idl */ = {isa = PBXFileReference; lastKnownFileType = text; path = "DOMURL+MediaSource.idl"; sourceTree = "<group>"; };
 		CD9E01762E860CCA002B5029 /* LogicalSelectionOffsetCachesInlines.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = LogicalSelectionOffsetCachesInlines.h; sourceTree = "<group>"; };
-		CDA00F522998D0C800A6829A /* JSNodeCustomInlines.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = JSNodeCustomInlines.h; sourceTree = "<group>"; };
 		CDA00F542998D4AB00A6829A /* WebCoreOpaqueRootInlines.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WebCoreOpaqueRootInlines.h; sourceTree = "<group>"; };
 		CDA130BB1FEB332C00F53254 /* NavigatorMediaCapabilities.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = NavigatorMediaCapabilities.cpp; sourceTree = "<group>"; };
 		CDA130BD1FEB332D00F53254 /* MediaCapabilities.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = MediaCapabilities.cpp; sourceTree = "<group>"; };
@@ -21990,6 +22018,7 @@
 		D22B85902EB4EF6D000D2DC3 /* HTMLSelectedContentElement.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = HTMLSelectedContentElement.cpp; sourceTree = "<group>"; };
 		D22B85912EB4EF6D000D2DC3 /* HTMLSelectedContentElement.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = HTMLSelectedContentElement.h; sourceTree = "<group>"; };
 		D22B85922EB4EF6D000D2DC3 /* HTMLSelectedContentElement.idl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = HTMLSelectedContentElement.idl; sourceTree = "<group>"; };
+		D22CC20C1C28C3F81445BC10 /* GCLink.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GCLink.h; sourceTree = "<group>"; };
 		D245B6D02B6791BA009AA00E /* HTTPStatusCodes.h */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.h; path = HTTPStatusCodes.h; sourceTree = "<group>"; };
 		D26049262EFD23550067D2DA /* GraphicsLayerKeyframeValueList.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = GraphicsLayerKeyframeValueList.cpp; sourceTree = "<group>"; };
 		D267D41C2EE1B21E00C5E212 /* Origin.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = Origin.cpp; sourceTree = "<group>"; };
@@ -22079,7 +22108,6 @@
 		D6EFC0BC1666DF7A003D291E /* HTMLTemplateElement.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = HTMLTemplateElement.h; sourceTree = "<group>"; };
 		D6EFC0BD1666DF7A003D291E /* HTMLTemplateElement.idl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = HTMLTemplateElement.idl; sourceTree = "<group>"; };
 		D6F1F4B32E42AAA200FAB161 /* UserAgentStringData.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UserAgentStringData.h; sourceTree = "<group>"; };
-		D6F7960C166FFECE0076DD18 /* JSHTMLTemplateElementCustom.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = JSHTMLTemplateElementCustom.cpp; sourceTree = "<group>"; };
 		D70AD65513E1342B005B50B4 /* RenderFragmentContainer.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = RenderFragmentContainer.cpp; sourceTree = "<group>"; };
 		D70AD65613E1342B005B50B4 /* RenderFragmentContainer.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = RenderFragmentContainer.h; sourceTree = "<group>"; };
 		D7E7E02D100D3C3969DAEB93 /* SkipForward10.svg */ = {isa = PBXFileReference; lastKnownFileType = text; path = SkipForward10.svg; sourceTree = "<group>"; };
@@ -23488,6 +23516,7 @@
 		E8E7BDE22D94D2020000A163 /* DigitalCredentialsProtocols.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = DigitalCredentialsProtocols.h; sourceTree = "<group>"; };
 		E8FC9219285BFD5A004904B2 /* JSWindowEventHandlers+Gamepad.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = "JSWindowEventHandlers+Gamepad.h"; sourceTree = "<group>"; };
 		E8FC921A285BFD5B004904B2 /* JSWindowEventHandlers+Gamepad.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = "JSWindowEventHandlers+Gamepad.cpp"; sourceTree = "<group>"; };
+		E9A34EF04BE7D7625193EF0B /* JSMediaElementAudioSourceNodeCustom.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = JSMediaElementAudioSourceNodeCustom.cpp; sourceTree = "<group>"; };
 		E9EC157B2C2330FD06371FAF /* PipIn.svg */ = {isa = PBXFileReference; lastKnownFileType = text; path = PipIn.svg; sourceTree = "<group>"; };
 		EA57D22ABF6F5246B50D8208 /* Volume1-RTL.svg */ = {isa = PBXFileReference; lastKnownFileType = text; path = "Volume1-RTL.svg"; sourceTree = "<group>"; };
 		EA9928B2D3DE85B6F7D270CB /* ImageSizingContext.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = ImageSizingContext.cpp; sourceTree = "<group>"; };
@@ -23853,6 +23882,7 @@
 		F916C48C0DB510F80076CD83 /* JSXMLHttpRequestProgressEvent.h */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.c.h; path = JSXMLHttpRequestProgressEvent.h; sourceTree = "<group>"; };
 		F9F0ED770DB50CA200D16DB9 /* XMLHttpRequestProgressEvent.h */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.c.h; path = XMLHttpRequestProgressEvent.h; sourceTree = "<group>"; };
 		F9F0ED780DB50CA200D16DB9 /* XMLHttpRequestProgressEvent.idl */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = text; path = XMLHttpRequestProgressEvent.idl; sourceTree = "<group>"; };
+		FA0301C8598DDBD5551608B6 /* JSCanvasCaptureMediaStreamTrackCustom.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = JSCanvasCaptureMediaStreamTrackCustom.cpp; sourceTree = "<group>"; };
 		FA0394113009AAF9007EE051 /* WebTransportReceiveStreamByteSource.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WebTransportReceiveStreamByteSource.h; sourceTree = "<group>"; };
 		FA0394123009AAF9007EE051 /* WebTransportReceiveStreamByteSource.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = WebTransportReceiveStreamByteSource.cpp; sourceTree = "<group>"; };
 		FA0B46CB2E8C5E330073E9B3 /* WebTransportConnectionStats.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WebTransportConnectionStats.h; sourceTree = "<group>"; };
@@ -24380,6 +24410,7 @@
 		8673CA88C6A741C6B689B59A /* DebuggerPauseSessionIdentifier.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = DebuggerPauseSessionIdentifier.h; sourceTree = "<group>"; };
 		0266086DEAF2F2D10EC0FF0F /* NativeImageCocoa.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = NativeImageCocoa.h; sourceTree = "<group>"; };
 		AFA81AFC192B3B83C4D127ED /* NativeImageCocoa.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = NativeImageCocoa.mm; sourceTree = "<group>"; };
+		B05F5FFD41E7CBB5F269746C /* GCDOMHeap.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = GCDOMHeap.cpp; sourceTree = "<group>"; };
 		A908DB0F4779B15E42E79BE0 /* PDFKitDocument.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = PDFKitDocument.h; sourceTree = "<group>"; };
 		0A5425302CF53C258BFE8991 /* PDFKitDocument.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = PDFKitDocument.mm; sourceTree = "<group>"; };
 		920A67A63082764F62086B03 /* ImageDrawDescriptorTypes.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ImageDrawDescriptorTypes.h; sourceTree = "<group>"; };
@@ -27703,6 +27734,12 @@
 				E18D83E6243F71D1009247D6 /* FakeXRRigidTransformInit.idl */,
 				E18D83DF243F71CD009247D6 /* FakeXRViewInit.h */,
 				E18D83E2243F71CF009247D6 /* FakeXRViewInit.idl */,
+				4EC78D1B858248E0770346CA /* GCTestEventTarget.cpp */,
+				34BD877812C28B4D189AC8E0 /* GCTestEventTarget.h */,
+				0A3C7FB569783C47885F38C4 /* GCTestEventTarget.idl */,
+				91FDE0A62587909DC5615FC8 /* GCTestObject.cpp */,
+				08349792A174C2CD59BCBE6A /* GCTestObject.h */,
+				43E7611DC85E980833E747B2 /* GCTestObject.idl */,
 				417DA4CF13734326007C57FB /* Internals.cpp */,
 				417DA4CE13734326007C57FB /* Internals.h */,
 				41813F9113818AD60057AAA4 /* Internals.idl */,
@@ -27789,6 +27826,7 @@
 				48F8C5F4D6B01624D5759ABD /* SimulatedWebGLContextEvent.idl */,
 				0A11FACE2F6A00A2009B51B0 /* TestPage.cpp */,
 				0A11FACE2F6A00A1009B51B0 /* TestPage.h */,
+				152A0FEEE7203FC42C681D95 /* TypeConversions.cpp */,
 				EB081CD81696084400553730 /* TypeConversions.h */,
 				EB081CD91696084400553730 /* TypeConversions.idl */,
 				E18D83E9243F71D3009247D6 /* WebFakeXRDevice.cpp */,
@@ -27818,6 +27856,10 @@
 				52A0BE6527C227E00046611E /* JSFakeXRJointStateInit.cpp */,
 				5273CCAE2564576D00850007 /* JSFakeXRRigidTransformInit.cpp */,
 				5273CCAF2564576E00850007 /* JSFakeXRViewInit.cpp */,
+				64374FF1005040AB8BF13BE6 /* JSGCTestEventTarget.cpp */,
+				C3427568510B5B1D3542235A /* JSGCTestEventTarget.h */,
+				0D956DFF42895DA5418880F7 /* JSGCTestObject.cpp */,
+				1354E2F27334290E870ED400 /* JSGCTestObject.h */,
 				417DA71B13735DFA007C57FB /* JSInternals.cpp */,
 				417DA71C13735DFA007C57FB /* JSInternals.h */,
 				A7B4EA7814C9348400C8F5BF /* JSInternalSettings.cpp */,
@@ -32849,16 +32891,14 @@
 			isa = PBXGroup;
 			children = (
 				4109382C2347850E009428BA /* JSAbortSignalCustom.cpp */,
-				BC2ED6BB0C6BD2F000920BFF /* JSAttrCustom.cpp */,
 				46C3A8D32548D4B700C8C53A /* JSAudioBufferCustom.cpp */,
 				46838DFB27A1B8B9005DB9FB /* JSAudioWorkletGlobalScopeCustom.cpp */,
 				46273C2127A1CBC7006A15B9 /* JSAudioWorkletProcessorCustom.cpp */,
+				FA0301C8598DDBD5551608B6 /* JSCanvasCaptureMediaStreamTrackCustom.cpp */,
 				49EED14B1051971900099FAB /* JSCanvasRenderingContext2DCustom.cpp */,
 				BC46C1ED0C0DDBDF0020CFC3 /* JSCSSRuleCustom.cpp */,
 				AD726FE916D9F40A003A4E6D /* JSCSSRuleCustom.h */,
 				9392262E10321084006E7D5D /* JSCSSRuleListCustom.cpp */,
-				BC5825F20C0B89380053F1B5 /* JSCSSStyleDeclarationCustom.cpp */,
-				AD726FEA16D9F40B003A4E6D /* JSCSSStyleDeclarationCustom.h */,
 				BC20FB7E0C0E8E6C00D1447F /* JSDeprecatedCSSOMValueCustom.cpp */,
 				49C7BA8C1042F5B10009D447 /* JSDocumentCustom.cpp */,
 				ADDA94BF19686F8000453029 /* JSDocumentCustom.h */,
@@ -32866,50 +32906,44 @@
 				BC2ED5540C6B9BD300920BFF /* JSElementCustom.cpp */,
 				ADEC78F718EE5308001315C2 /* JSElementCustom.h */,
 				D2CDB5ED638F43AF86F07AA2 /* JSErrorEventCustom.cpp */,
-				BCEFAF4D0C317E6900FA81F6 /* JSEventCustom.cpp */,
 				E34EE49F1DC2D57500EAA9D3 /* JSEventCustom.h */,
 				BC60901E0E91B8EC000C68B5 /* JSEventTargetCustom.cpp */,
 				46B63F6B1C6E8CDF002E914B /* JSEventTargetCustom.h */,
 				4131F3B11F9552810059995A /* JSFetchEventCustom.cpp */,
 				84BBE5482597E7F100AA8F28 /* JSHTMLAllCollectionCustom.cpp */,
-				6E576BC324EB509C0094D4AA /* JSHTMLCanvasElementCustom.cpp */,
-				9B672EC52FDC971500D9F683 /* JSHTMLMediaElementCustom.cpp */,
-				D6F7960C166FFECE0076DD18 /* JSHTMLTemplateElementCustom.cpp */,
 				511EF2CE17F0FDF100E4FA16 /* JSIDBObjectStoreCustom.cpp */,
 				51E269321DD3BC43006B6A58 /* JSIDBTransactionCustom.cpp */,
 				5868C7D52546E0B300BF9DF3 /* JSIntersectionObserverCustom.cpp */,
 				77C13F042165658A002D9C5F /* JSIntersectionObserverEntryCustom.cpp */,
 				71601718279F2D7E005A25AE /* JSKeyframeEffectCustom.cpp */,
+				E9A34EF04BE7D7625193EF0B /* JSMediaElementAudioSourceNodeCustom.cpp */,
+				CD18678E5D3D468CBCAA28ED /* JSMediaListCustom.cpp */,
 				AD726FE716D9F204003A4E6D /* JSMediaListCustom.h */,
 				45160A892A09FA22009E39A2 /* JSMediaSessionCustom.cpp */,
 				E1A5F99A0E7EAA2500AF85EA /* JSMessageChannelCustom.cpp */,
 				E1ADED460E76B8DD004A1A5E /* JSMessagePortCustom.cpp */,
 				C6F0917E143A2BB900685849 /* JSMutationObserverCustom.cpp */,
-				9B9CADA72165DC7600E8D858 /* JSMutationRecordCustom.cpp */,
 				460A3C5D2CA4EF7900D043CA /* JSNavigateEventCustom.cpp */,
 				46199AAA2EB9B994006C50D9 /* JSNavigationCustom.cpp */,
 				AE01B20C0D0E0F1011121306 /* JSNavigationPrecommitControllerCustom.cpp */,
 				83B5DA451FA9079300B59DF4 /* JSNavigatorCustom.cpp */,
 				BCD9C2600C17AA67005C90A2 /* JSNodeCustom.cpp */,
 				BC9439C2116CF4940048C750 /* JSNodeCustom.h */,
-				CDA00F522998D0C800A6829A /* JSNodeCustomInlines.h */,
 				1A750DD30A90E729000FF215 /* JSNodeIteratorCustom.cpp */,
 				BCD9C2610C17AA67005C90A2 /* JSNodeListCustom.cpp */,
-				AD20B18C18E9D216005A8083 /* JSNodeListCustom.h */,
+				9E1ECFA3C1156AD095F71514 /* JSObservableCustom.cpp */,
 				3140C52B1FE06B4900D2A873 /* JSOffscreenCanvasRenderingContext2DCustom.cpp */,
 				4B1E13EE217941320042CF98 /* JSPaintRenderingContext2DCustom.cpp */,
 				833CF70F20DB3F5F00141BCC /* JSPerformanceObserverCustom.cpp */,
 				A4A69B8BB91B49D0A804C31D /* JSPromiseRejectionEventCustom.cpp */,
-				4469587A276B3A9000449C2D /* JSRangeCustom.cpp */,
 				45245AF12C322ADE0003D1FF /* JSReportingObserverCustom.cpp */,
 				5868C7C42539DA3300BF9DF3 /* JSResizeObserverCustom.cpp */,
 				5884FE5622813E2D0040AFF6 /* JSResizeObserverEntryCustom.cpp */,
 				460D19441FCE21DD00C3DB85 /* JSServiceWorkerGlobalScopeCustom.cpp */,
-				9BE84EDC25C5112E00665E93 /* JSStaticRangeCustom.cpp */,
 				45D021E32C8B91F40089F09A /* JSStylePropertyMapReadOnlyCustom.cpp */,
 				BC98A27C0C0C9950004BEBF7 /* JSStyleSheetCustom.cpp */,
 				AD726FEC16D9F4B9003A4E6D /* JSStyleSheetCustom.h */,
-				07E117061489EBEB00EC5ACE /* JSTextTrackCueCustom.cpp */,
+				AB0A519A214DF64F1FAF0CB2 /* JSSVGPropertyTearOffCustom.cpp */,
 				516BB7920CE91E6800512F79 /* JSTreeWalkerCustom.cpp */,
 				A32E83232B7248DF0055FE75 /* JSTrustedTypePolicyCustom.cpp */,
 				A38ADF712B8E386D00579A4F /* JSTrustedTypePolicyFactoryCustom.cpp */,
@@ -32924,7 +32958,6 @@
 				49EED14C1051971A00099FAB /* JSWebGLRenderingContextCustom.cpp */,
 				E18258AB0EF3CD7000933242 /* JSWorkerGlobalScopeCustom.cpp */,
 				46F91BC91FCDD0FE001599C3 /* JSWorkerNavigatorCustom.cpp */,
-				A1C7FAA1133A5D3500D6732D /* JSXPathResultCustom.cpp */,
 			);
 			name = "GC / Wrapping Only";
 			sourceTree = "<group>";
@@ -36549,7 +36582,6 @@
 				070334D21459FFAC008D8D45 /* TrackEvent.idl */,
 				BE88E0BF1715CE2600658D98 /* TrackListBase.cpp */,
 				BE88E0C01715CE2600658D98 /* TrackListBase.h */,
-				9B672EC62FDC98BF00D9F683 /* TrackOpaqueRoot.h */,
 				BE88E0D21715D2A200658D98 /* VideoTrack.cpp */,
 				BE88E0D31715D2A200658D98 /* VideoTrack.h */,
 				BE88E0D41715D2A200658D98 /* VideoTrack.idl */,
@@ -37979,6 +38011,19 @@
 				FE0BCF3127C0660F00BFB2DB /* ExtendedDOMIsoSubspaces.h */,
 				1432E8480C51493F00B1500F /* GarbageCollectionController.cpp */,
 				1432E8460C51493800B1500F /* GarbageCollectionController.h */,
+				88EE367D359B9D3E98967817 /* GCAllocation.cpp */,
+				4E4ABA5DC864D96E8D81C33D /* GCAllocation.h */,
+				B05F5FFD41E7CBB5F269746C /* GCDOMHeap.cpp */,
+				69A39964FAD00D48CAE448C7 /* GCDOMHeap.h */,
+				170A8CE083E42BA013C8B9B3 /* GCFinalization.h */,
+				8E38A59080C5344C298549D4 /* GCKeepAlive.h */,
+				D22CC20C1C28C3F81445BC10 /* GCLink.h */,
+				0404093A9A4DE508B04DE6A3 /* GCMember.h */,
+				B52C7EC1AEAC02EA8BD4AE3D /* GCNodeAllocation.h */,
+				5F1734E7048447F4A10AC6E3 /* GCObject.h */,
+				B971065C6E6C789AF2160728 /* GCOwnedRef.h */,
+				F87F505A11C2E5168F9C8A84 /* GCRootedNodeVector.h */,
+				40A92F47C692953675CB0E61 /* GCVisitInlines.h */,
 				C585A66011D4FAC5004C3E4B /* IDBBindingUtilities.cpp */,
 				C585A66111D4FAC5004C3E4B /* IDBBindingUtilities.h */,
 				410B3939292F70D50003E515 /* InternalReadableStream.cpp */,
@@ -38004,6 +38049,8 @@
 				841C4414260C38BA00FF6673 /* JSDOMCastThisValue.h */,
 				7C45C9CC1E3E8F0800AAB558 /* JSDOMExceptionHandling.cpp */,
 				7C45C9C71E3E8AFF00AAB558 /* JSDOMExceptionHandling.h */,
+				F1CE50D3327641A3F4328CA2 /* JSDOMGCWrapper.cpp */,
+				C029DD2104A0FE970DD0A8DE /* JSDOMGCWrapper.h */,
 				E1C36CBC0EB08062007410BC /* JSDOMGlobalObject.cpp */,
 				E1C36C020EB076D6007410BC /* JSDOMGlobalObject.h */,
 				E33D0CBC2672E1B30074E183 /* JSDOMGlobalObjectInlines.h */,
@@ -40152,6 +40199,7 @@
 				BBF58114651D5C792A7CFBD4 /* FlowMode.h */,
 				4190F3A1249D152700531C57 /* FrameRateMonitor.cpp */,
 				4190F3A3249D152800531C57 /* FrameRateMonitor.h */,
+				BFD5871696485B1C9409BE5B /* GCWeakPtrFactoryVerifier.h */,
 				A7D8E64928C80F2A0019F92F /* GraphicsClient.h */,
 				A8748BDF12CBF2DC001FBA41 /* HashTools.h */,
 				BC3BC29B0E91AB0F00835588 /* HostWindow.h */,
@@ -43123,8 +43171,6 @@
 				83BB5C871D5D6F3A005A71F4 /* AllDescendantsCollection.h */,
 				42DBC44B2EB97E1B001D7310 /* AriaNotifyOptions.h */,
 				42DBC44A2EB97C76001D7310 /* AriaNotifyOptions.idl */,
-				01D22A1C2CFD73C7002DC857 /* AsyncNodeDeletionQueue.h */,
-				9BD90BC82DDC515800937E3D /* AsyncNodeDeletionQueueInlines.h */,
 				A8C4A7FC09D563270003AC8D /* Attr.cpp */,
 				A8C4A7FB09D563270003AC8D /* Attr.h */,
 				93EEC1E509C2877700C515D1 /* Attr.idl */,
@@ -43449,8 +43495,6 @@
 				2D933F602C8ACADA0075943E /* FragmentDirectiveUtilities.h */,
 				46781A1428EFCF780095AD63 /* FullscreenOptions.h */,
 				46781A1328EFCF780095AD63 /* FullscreenOptions.idl */,
-				9BAAC4582151E77A003D4A98 /* GCReachableRef.cpp */,
-				9BAAC4562151E39E003D4A98 /* GCReachableRef.h */,
 				054E3A33256C3BD90072C5BF /* GetHTMLOptions.h */,
 				054E3A35256C3BD90072C5BF /* GetHTMLOptions.idl */,
 				7C2D722E25083A3400539662 /* GlobalEventHandlers+PointerEvents.idl */,
@@ -43596,6 +43640,7 @@
 				854FE72A0A2297BE0058D7AD /* NodeIterator.cpp */,
 				854FE72B0A2297BE0058D7AD /* NodeIterator.h */,
 				1A750D870A90E394000FF215 /* NodeIterator.idl */,
+				B6CDBB555A67FD042EDC619F /* NodeLink.h */,
 				E3BC827322530221005276DE /* NodeList.cpp */,
 				A81872100977D3C0005826D9 /* NodeList.h */,
 				85ACA9FA0A9B631000671E90 /* NodeList.idl */,
@@ -44661,10 +44706,14 @@
 			buildActionMask = 2147483647;
 			files = (
 				F44423D529FAC55000124DB5 /* CocoaColorSerialization.h in Headers */,
+				E1CFA373B98DA14F7ADFA4C2 /* GCTestEventTarget.h in Headers */,
+				53B9721F1CD7087F65CF9456 /* GCTestObject.h in Headers */,
 				417DA6DA13734E6E007C57FB /* Internals.h in Headers */,
 				A7BF7EE014C9175A0014489D /* InternalSettings.h in Headers */,
 				53E29E5F167A8A1900586D3D /* InternalSettingsGenerated.h in Headers */,
 				4136EC0D23838A47000ADBCE /* InternalsSetLike.h in Headers */,
+				563911A88A0E8D45EDEBA6A2 /* JSGCTestEventTarget.h in Headers */,
+				35C74551BD8DADEE930C6A24 /* JSGCTestObject.h in Headers */,
 				417DA71E13735DFA007C57FB /* JSInternals.h in Headers */,
 				A740B5A514C935AB00A77FA4 /* JSInternalSettings.h in Headers */,
 				53ED3FDF167A88E7006762E6 /* JSInternalSettingsGenerated.h in Headers */,
@@ -44903,8 +44952,6 @@
 				BCEF60A63066CFEB001AE01A /* AspectRatioFit.h in Headers */,
 				FD5686CA13AC180200B69C68 /* AsyncAudioDecoder.h in Headers */,
 				E1CDE9221501916900862CC5 /* AsyncFileStream.h in Headers */,
-				01D22A1F2CFD826C002DC857 /* AsyncNodeDeletionQueue.h in Headers */,
-				9BD90BC92DDC515800937E3D /* AsyncNodeDeletionQueueInlines.h in Headers */,
 				0FFD4D6118651FA300512F6E /* AsyncScrollingCoordinator.h in Headers */,
 				E5F67D962B65CDBE00CC30DE /* AttachmentAssociatedElement.h in Headers */,
 				E36D701F27B7200C006531B7 /* AttachmentElementClient.h in Headers */,
@@ -46498,9 +46545,20 @@
 				515BE1931D54F5FB00DD7C68 /* GamepadProviderClient.h in Headers */,
 				935C477509AC4D8E00A6AAB4 /* GapRects.h in Headers */,
 				1432E8470C51493800B1500F /* GarbageCollectionController.h in Headers */,
+				FBE4DA67D246ED9FB1709C0F /* GCAllocation.h in Headers */,
+				14C5801E8A6700EBA64C12BD /* GCDOMHeap.h in Headers */,
+				39376C5F6A03456C6CCE8FD1 /* GCFinalization.h in Headers */,
 				7B7363A72EA761A700770085 /* GCGLExtension.h in Headers */,
 				3A2FE8CF2978CC7800BA1D92 /* GCGLSpan.h in Headers */,
-				9BAAC45C21520128003D4A98 /* GCReachableRef.h in Headers */,
+				CF0D8E25015EF795B7166507 /* GCKeepAlive.h in Headers */,
+				4876FB4B75FC9B7D5E4391FF /* GCLink.h in Headers */,
+				6980D96B5A616A97D3A8794B /* GCMember.h in Headers */,
+				CE3D29A5BCFAC316ACA1B7AD /* GCNodeAllocation.h in Headers */,
+				B6C80B4AA61F0F4178A09BED /* GCObject.h in Headers */,
+				D69CC07EB638AF328FA92F55 /* GCOwnedRef.h in Headers */,
+				4EF0A36D6F49AFC14F1472EC /* GCRootedNodeVector.h in Headers */,
+				0DF9DDED016762ECABDE68BE /* GCVisitInlines.h in Headers */,
+				44A017EE859436D4EF055C60 /* GCWeakPtrFactoryVerifier.h in Headers */,
 				C0C054CC1118C8E400CE2636 /* generate-bindings.pl in Headers */,
 				E350B8B12CDFF28F00CB9B51 /* generate-log-declarations.py in Headers */,
 				830030F61B7D33B500ED3AAC /* GenericCachedHTMLCollection.h in Headers */,
@@ -47231,7 +47289,6 @@
 				AD726FEF16DA11F5003A4E6D /* JSCSSRuleCustom.h in Headers */,
 				A8D05FA80A23B301005E7203 /* JSCSSRuleList.h in Headers */,
 				142011B70A003133008303F9 /* JSCSSStyleDeclaration.h in Headers */,
-				AD726FED16DA1171003A4E6D /* JSCSSStyleDeclarationCustom.h in Headers */,
 				BC46C2070C0DDCA10020CFC3 /* JSCSSStyleRule.h in Headers */,
 				BCC5BE010C0E93110011C2DB /* JSCSSStyleSheet.h in Headers */,
 				FC54D05816A7676E00575E4D /* JSCSSSupportsRule.h in Headers */,
@@ -47308,6 +47365,7 @@
 				7C45C9D61E3FCBF800AAB558 /* JSDOMExceptionHandling.h in Headers */,
 				839947101F50B6FA00E9D86B /* JSDOMFileSystem.h in Headers */,
 				2E0888D51148848A00AF4265 /* JSDOMFormData.h in Headers */,
+				9962C356A1186272F0222A17 /* JSDOMGCWrapper.h in Headers */,
 				E1C36C030EB076D6007410BC /* JSDOMGlobalObject.h in Headers */,
 				E33D0CBE2672E1B60074E183 /* JSDOMGlobalObjectInlines.h in Headers */,
 				41A1B01C1E54239B007F3769 /* JSDOMGuardedObject.h in Headers */,
@@ -47571,11 +47629,9 @@
 				51F886C01F32923100C193EF /* JSNavigatorServiceWorker.h in Headers */,
 				14DC0D3809FED073007B0235 /* JSNode.h in Headers */,
 				BC9439C3116CF4940048C750 /* JSNodeCustom.h in Headers */,
-				CDA00F532998D0C800A6829A /* JSNodeCustomInlines.h in Headers */,
 				14115B7309F84CD600CA4FC1 /* JSNodeFilter.h in Headers */,
 				1A750D8E0A90E521000FF215 /* JSNodeIterator.h in Headers */,
 				BCD9C2C30C17B69E005C90A2 /* JSNodeList.h in Headers */,
-				AD20B18D18E9D237005A8083 /* JSNodeListCustom.h in Headers */,
 				33503CA410179AD7003B47E1 /* JSNotification.h in Headers */,
 				510E2F33276BF68500809333 /* JSNotificationDirection.h in Headers */,
 				510E2F2B276BCFE800809333 /* JSNotificationEvent.h in Headers */,
@@ -48471,6 +48527,7 @@
 				27E7CA932D7572DE00554A77 /* NodeInlines.h in Headers */,
 				E9AC84FF91F6D0B76AF7AEBF /* NodeInlinesLight.h in Headers */,
 				854FE7350A2297BE0058D7AD /* NodeIterator.h in Headers */,
+				ADD35BB3A47A425F59EBE2A4 /* NodeLink.h in Headers */,
 				A818721B0977D3C0005826D9 /* NodeList.h in Headers */,
 				3227A93028BD744C00BC2697 /* NodeName.h in Headers */,
 				63189AE30E83A33300012E41 /* NodeRareData.h in Headers */,
@@ -51629,6 +51686,8 @@
 			files = (
 				F44423D929FACF3B00124DB5 /* CocoaColorSerialization.mm in Sources */,
 				CDFD83462DC04BC600CE19C4 /* EventTargetForTesting.cpp in Sources */,
+				4576FCF66CE50B7326EFFFFA /* GCTestEventTarget.cpp in Sources */,
+				DE02C06B7D6E7CB50FCF6CCC /* GCTestObject.cpp in Sources */,
 				417DA6D913734E6E007C57FB /* Internals.cpp in Sources */,
 				E179F0DA1B9774FE00ED0A27 /* Internals.mm in Sources */,
 				A7BF7EDF14C9175A0014489D /* InternalSettings.cpp in Sources */,
@@ -51641,6 +51700,8 @@
 				52A0BE6627C227E10046611E /* JSFakeXRJointStateInit.cpp in Sources */,
 				5273CCB32564576F00850007 /* JSFakeXRRigidTransformInit.cpp in Sources */,
 				5273CCB42564576F00850007 /* JSFakeXRViewInit.cpp in Sources */,
+				98DC1EB7472CD1947BBA9DA2 /* JSGCTestEventTarget.cpp in Sources */,
+				72691F57C3DA8EC63FBC990A /* JSGCTestObject.cpp in Sources */,
 				417DA71D13735DFA007C57FB /* JSInternals.cpp in Sources */,
 				A740B5A714C935AF00A77FA4 /* JSInternalSettings.cpp in Sources */,
 				53ED3FDE167A88E7006762E6 /* JSInternalSettingsGenerated.cpp in Sources */,
@@ -51688,6 +51749,7 @@
 				417F0D821FFEE979008EF303 /* ServiceWorkerInternals.cpp in Sources */,
 				41D41C672256874F00697942 /* ServiceWorkerInternals.mm in Sources */,
 				0A11FACE2F6A00A4009B51B0 /* TestPage.cpp in Sources */,
+				4120A3FADBFC3BDC6AE80620 /* TypeConversions.cpp in Sources */,
 				DE7710861FA2F0D600460016 /* WebArchiveDumpSupport.mm in Sources */,
 				41815C1E138319830057AAA4 /* WebCoreTestSupport.cpp in Sources */,
 				5273CC9025637F6700850007 /* WebFakeXRDevice.cpp in Sources */,

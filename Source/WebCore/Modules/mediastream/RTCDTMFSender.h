@@ -40,7 +40,7 @@ class RTCDTMFSenderBackend;
 class RTCRtpSender;
 template<typename> class ExceptionOr;
 
-class RTCDTMFSender final : public RefCounted<RTCDTMFSender>, public EventTarget, public ActiveDOMObject {
+class RTCDTMFSender final : public RefCounted<RTCDTMFSender>, public ScriptWrappableEventTarget, public ActiveDOMObject {
     WTF_MAKE_TZONE_ALLOCATED(RTCDTMFSender);
 public:
     static Ref<RTCDTMFSender> create(ScriptExecutionContext&, RTCRtpSender&, std::unique_ptr<RTCDTMFSenderBackend>&&);

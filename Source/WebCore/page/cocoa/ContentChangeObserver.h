@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include <WebCore/GCOwnedRef.h>
 #if ENABLE(CONTENT_CHANGE_OBSERVER)
 
 #include <WebCore/CSSPropertyNames.h>
@@ -247,7 +248,7 @@ private:
 
     enum class ElementVisibility : bool { Hidden, Visible };
 
-    const CheckedRef<Document> m_document;
+    const GCOwnedRef<Document> m_document; // The owner.
     Timer m_contentObservationTimer;
     WeakHashSet<const DOMTimer> m_DOMTimerList;
     WeakHashSet<const CSSTransition, WeakPtrImplWithEventTargetData> m_observedTransitions;

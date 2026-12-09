@@ -31,7 +31,7 @@
 namespace WebCore {
 
 class IDBVersionChangeEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(IDBVersionChangeEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(IDBVersionChangeEvent);
 public:
     static Ref<IDBVersionChangeEvent> create(uint64_t oldVersion, uint64_t newVersion, const AtomString& eventType)
     {

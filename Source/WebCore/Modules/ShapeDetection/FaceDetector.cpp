@@ -46,7 +46,7 @@ namespace WebCore {
 
 ExceptionOr<Ref<FaceDetector>> FaceDetector::create(ScriptExecutionContext& scriptExecutionContext, const FaceDetectorOptions& faceDetectorOptions)
 {
-    if (RefPtr document = dynamicDowncast<Document>(scriptExecutionContext)) {
+    if (auto* document = dynamicDowncast<Document>(scriptExecutionContext)) {
         RefPtr page = document->page();
         if (!page)
             return Exception { ExceptionCode::AbortError };

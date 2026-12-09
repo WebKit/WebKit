@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html>
+<body>
+<style>
+#transitioned { opacity: 1; transition: opacity 10ms linear; }
+#transitioned.faded { opacity: 0.5; }
+</style>
+<div id="transitioned"></div>
+<div id="scripted"></div>
+<script>
+// Leaves a completed CSS transition (kept by the element) and a running script animation
+// (kept by the timeline and the element), each pinning its GC-allocated KeyframeEffect.
+var transitioned = document.getElementById("transitioned");
+var scripted = document.getElementById("scripted");
+scripted.animate([{ opacity: 0 }, { opacity: 1 }], 100000).effect.expando = "frame effect";
+transitioned.addEventListener("transitionend", () => { document.body.dataset.done = "yes"; }, { once: true });
+transitioned.offsetTop;
+transitioned.classList.add("faded");
+</script>
+</body>
+</html>

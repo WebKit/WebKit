@@ -1,0 +1,30 @@
+GC-allocated KeyframeEffect: identity, expandos, the animation's pin on its effect, CSS transitions, and no document leaks through animated elements.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS holder.effect.expando is "effect expando"
+PASS holder.effect.target is target
+PASS holder.effect.getTiming().duration is 1000
+PASS holder.effect.getKeyframes().length is 2
+PASS holder.copy.target is target
+PASS holder.copy === holder.effect is false
+PASS holder.subclassed instanceof MyEffect is true
+PASS holder.subclassed.mine() is "mine"
+PASS holder.subclassed.target is null
+PASS holder.animation.effect.expando is "animation effect expando"
+PASS holder.animation.effect.target is target
+PASS holder.animation.effect is holder.effect
+PASS holder.transition.constructor.name is "CSSTransition"
+PASS holder.transition.effect instanceof KeyframeEffect is true
+PASS holder.transition.effect.target is transitioned
+PASS transitioned.getAnimations()[0].effect.expando is "transition effect expando"
+PASS holder.effect.expando is "effect expando"
+PASS frameTransitionedAnimationCounts.length is removedFramesCount
+PASS frameTransitionedAnimationCounts.every(count => !count) is true
+PASS aliveDocumentCount(frameDocumentIdentifiers) <= removedFramesAllowedToSurvive is true
+PASS internals.isDocumentAlive(detachedDocumentIdentifier) is false
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

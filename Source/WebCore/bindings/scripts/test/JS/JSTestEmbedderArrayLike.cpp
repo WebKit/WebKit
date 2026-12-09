@@ -23,8 +23,10 @@
 
 #include "ActiveDOMObject.h"
 #include "ContextDestructionObserverInlines.h"
-#include "ExtendedDOMClientIsoSubspaces.h"
-#include "ExtendedDOMIsoSubspaces.h"
+#include "GCAllocation.h"
+#include "GCDOMHeap.h"
+#include "GCObject.h"
+#include "GCVisitInlines.h"
 #include "JSDOMBinding.h"
 #include "JSDOMBindingFacade.h"
 #include "JSDOMConstructorNotConstructable.h"
@@ -35,9 +37,10 @@
 #include "WebCoreJSClientData.h"
 #include <JavaScriptCore/FunctionPrototype.h>
 #include <JavaScriptCore/HeapAnalyzer.h>
-#include <JavaScriptCore/JSDestructibleObjectHeapCellType.h>
+#include <JavaScriptCore/IsoSubspaceInlines.h>
 #include <JavaScriptCore/SlotVisitorMacros.h>
 #include <JavaScriptCore/SubspaceInlines.h>
+#include <JavaScriptCore/WeakInlines.h>
 #include <wtf/GetPtr.h>
 #include <wtf/PointerPreparations.h>
 #include <wtf/URL.h>
@@ -120,24 +123,44 @@ void JSTestEmbedderArrayLikePrototype::finishCreation(VM& vm)
 
 const ClassInfo JSTestEmbedderArrayLike::s_info = { "TestEmbedderArrayLike"_s, &Base::s_info, nullptr, nullptr, CREATE_METHOD_TABLE(JSTestEmbedderArrayLike) };
 
-JSTestEmbedderArrayLike::JSTestEmbedderArrayLike(Structure* structure, JSDOMGlobalObject& globalObject, Ref<TestEmbedderArrayLike>&& impl)
-    : JSDOMEmbedderArrayLikeWrapper<TestEmbedderArrayLike>(structure, globalObject, WTF::move(impl))
+static_assert(IsGCAllocated<TestEmbedderArrayLike>, "Interface is marked as [GCAllocated] but implementation class is not GC allocated (WEBCORE_MAKE_GC_ALLOCATED).");
+
+void JSTestEmbedderArrayLike::constructCell(JSC::JSCell* cell, JSC::VM& vm, JSC::Structure* structure)
 {
+    // Called by allocateGCObjectImpl right after the allocation, with no safepoint in between, and
+    // before the TestEmbedderArrayLike constructor runs. structure is the inert or the born-exposed Structure.
+    auto* wrapper = new (NotNull, cell) JSTestEmbedderArrayLike(vm, structure);
+    wrapper->finishCreation(vm);
 }
 
-static_assert(!std::is_base_of<ActiveDOMObject, TestEmbedderArrayLike>::value, "Interface is not marked as [ActiveDOMObject] even though implementation class subclasses ActiveDOMObject.");
-
-JSTestEmbedderArrayLike* JSTestEmbedderArrayLike::create(JSC::Structure* structure, JSDOMGlobalObject* globalObject, Ref<TestEmbedderArrayLike>&& impl)
+JSTestEmbedderArrayLike* JSTestEmbedderArrayLike::createOutOfLine(JSC::Structure* structure, JSDOMGlobalObject& globalObject, TestEmbedderArrayLike& impl)
 {
-    auto& vm = globalObject->vm();
-    JSTestEmbedderArrayLike* ptr = new (NotNull, JSC::allocateCell<JSTestEmbedderArrayLike>(vm)) JSTestEmbedderArrayLike(structure, *globalObject, WTF::move(impl));
-    ptr->finishCreation(vm);
-    return ptr;
+    auto& vm = globalObject.vm();
+    auto& world = globalObject.world();
+    ASSERT(!world.isNormal());
+    // Out-of-line layout: header, butterfly, then the TestEmbedderArrayLike* at +16, flagged by the cell's perCellBit.
+    static_assert(sizeof(JSTestEmbedderArrayLike) == inlineObjectOffset);
+    constexpr size_t cellSize = WTF::roundUpToMultipleOf<16>(sizeof(JSTestEmbedderArrayLike) + sizeof(void*));
+    void* cell = gcDOMHeap(vm).outOfLineWrapperSpace().allocate(vm, cellSize, nullptr, JSC::AllocationFailureMode::Assert);
+#if ENABLE(GC_VALIDATION)
+    vm.setInitializingObjectClass(info());
+#endif
+    auto* wrapper = new (NotNull, cell) JSTestEmbedderArrayLike(vm, structure);
+    *std::bit_cast<TestEmbedderArrayLike::GCRootType**>(std::bit_cast<uintptr_t>(wrapper) + inlineObjectOffset) = &impl;
+    wrapper->setPerCellBit(true);
+    wrapper->finishCreation(vm);
+    SUPPRESS_UNCOUNTED_ARG weakAdd(world.wrappers(), wrapperKey(&impl), JSC::Weak<JSC::JSObject>(wrapper, wrapperOwner(world, &impl), &world));
+    return wrapper;
 }
 
 JSC::Structure* JSTestEmbedderArrayLike::createStructure(JSC::VM& vm, JSC::JSGlobalObject* globalObject, JSC::JSValue prototype)
 {
     return JSC::Structure::create(vm, globalObject, prototype, JSC::TypeInfo(JSC::JSType(JSEmbedderArrayLikeType), StructureFlags), info(), JSC::NonArray);
+}
+
+JSC::Structure* JSTestEmbedderArrayLike::createInertStructure(JSC::VM& vm)
+{
+    return JSC::Structure::create(vm, nullptr, JSC::jsNull(), JSC::TypeInfo(JSC::JSType(JSEmbedderArrayLikeType), StructureFlags), info(), JSC::NonArray);
 }
 
 JSObject* JSTestEmbedderArrayLike::createPrototype(VM& vm, JSDOMGlobalObject& globalObject)
@@ -157,12 +180,6 @@ JSValue JSTestEmbedderArrayLike::getConstructor(VM& vm, const JSGlobalObject* gl
     return getDOMConstructor<JSTestEmbedderArrayLikeDOMConstructor, DOMConstructorID::TestEmbedderArrayLike>(vm, *uncheckedDowncast<JSDOMGlobalObject>(globalObject));
 }
 
-void JSTestEmbedderArrayLike::destroy(JSC::JSCell* cell)
-{
-    SUPPRESS_MEMORY_UNSAFE_CAST JSTestEmbedderArrayLike* thisObject = static_cast<JSTestEmbedderArrayLike*>(cell);
-    thisObject->JSTestEmbedderArrayLike::~JSTestEmbedderArrayLike();
-}
-
 JSC_DEFINE_CUSTOM_GETTER(jsTestEmbedderArrayLikeConstructor, (JSGlobalObject* lexicalGlobalObject, EncodedJSValue thisValue, PropertyName))
 {
     auto& vm = JSC::getVM(lexicalGlobalObject);
@@ -173,82 +190,66 @@ JSC_DEFINE_CUSTOM_GETTER(jsTestEmbedderArrayLikeConstructor, (JSGlobalObject* le
     return JSValue::encode(JSTestEmbedderArrayLike::getConstructor(vm, prototype->realm()));
 }
 
-JSC::GCClient::IsoSubspace* JSTestEmbedderArrayLike::subspaceForImpl(JSC::VM& vm)
+template<typename Visitor>
+void JSTestEmbedderArrayLike::visitChildrenImpl(JSCell* cell, Visitor& visitor)
 {
-    return WebCore::subspaceForImpl<JSTestEmbedderArrayLike, UseCustomHeapCellType::No>(vm, "JSTestEmbedderArrayLike"_s,
-        [] (auto& spaces) { return spaces.m_clientSubspaceForTestEmbedderArrayLike.get(); },
-        [] (auto& spaces, auto&& space) { spaces.m_clientSubspaceForTestEmbedderArrayLike = std::forward<decltype(space)>(space); },
-        [] (auto& spaces) { return spaces.m_subspaceForTestEmbedderArrayLike.get(); },
-        [] (auto& spaces, auto&& space) { spaces.m_subspaceForTestEmbedderArrayLike = std::forward<decltype(space)>(space); }
-    );
+    auto* thisObject = uncheckedDowncast<JSTestEmbedderArrayLike>(cell);
+    ASSERT_GC_OBJECT_INHERITS(thisObject, info());
+    if (thisObject->isOutOfLineWrapper()) [[unlikely]] {
+        Base::visitChildren(thisObject, visitor);
+        // An isolated-world wrapper keeps the object, and so its inline cell, alive.
+        visitor.appendUnbarriered(gcCell(thisObject->wrapped()));
+    } else {
+        // The C++ trace function of the cell's C++ class (which may be a subclass of the JS class's
+        // class), found through the cell's subspace. It reads only zero-valid fields, never the vptr.
+        auto& typeInfo = gcTypeInfoForInlineCell(thisObject);
+        // An unexposed cell's JSObject part is its class's inert Structure and no butterfly (GCVisitInlines.h).
+        if (!canSkipJSObjectPartOfInlineGCCell(thisObject, typeInfo, visitor))
+            Base::visitChildren(thisObject, visitor);
+        void* object = std::bit_cast<void*>(std::bit_cast<uintptr_t>(thisObject) + inlineObjectOffset);
+        if constexpr (std::is_same_v<Visitor, JSC::SlotVisitor>)
+            typeInfo.visitSlot(object, visitor);
+        else
+            typeInfo.visitAbstract(object, visitor);
+    }
 }
+
+DEFINE_VISIT_CHILDREN(JSTestEmbedderArrayLike);
 
 void JSTestEmbedderArrayLike::analyzeHeap(JSCell* cell, HeapAnalyzer& analyzer)
 {
     auto* thisObject = uncheckedDowncast<JSTestEmbedderArrayLike>(cell);
     analyzer.setWrappedObjectForCell(cell, &thisObject->wrapped());
-    if (RefPtr context = thisObject->scriptExecutionContext())
-        analyzer.setLabelForCell(cell, makeString("url "_s, context->url().string()));
+    if (auto* realm = thisObject->realmIfExposed()) {
+        if (RefPtr context = realm->scriptExecutionContext())
+            analyzer.setLabelForCell(cell, makeString("url "_s, context->url().string()));
+    }
     Base::analyzeHeap(cell, analyzer);
 }
 
-JSTestEmbedderArrayLikeOwner::JSTestEmbedderArrayLikeOwner(ClangVTableWorkaroundTag) { }
-
-bool JSTestEmbedderArrayLikeOwner::isReachableFromOpaqueRoots(JSC::Handle<JSC::Unknown> handle, void*, AbstractSlotVisitor& visitor, ASCIILiteral* reason)
+bool JSTestEmbedderArrayLike::isReachableFromOpaqueRoots(void* object, AbstractSlotVisitor& visitor)
 {
-    UNUSED_PARAM(handle);
-    UNUSED_PARAM(visitor);
-    UNUSED_PARAM(reason);
-    return false;
+    // object is the TestEmbedderArrayLike at cell + 16, and the cell is its main-world wrapper.
+    SUPPRESS_UNCOUNTED_LOCAL auto& impl = *static_cast<TestEmbedderArrayLike*>(object);
+    return isWrapperReachableFromOpaqueRoots(*JSC::asObject(gcCell(impl)), impl, visitor, nullptr);
 }
 
-JSC::WeakHandleOwner::FinalizeResult JSTestEmbedderArrayLikeOwner::finalize(JSC::Handle<JSC::Unknown> handle, void* context)
+JSTestEmbedderArrayLikeOutOfLineOwner::JSTestEmbedderArrayLikeOutOfLineOwner(ClangVTableWorkaroundTag) { }
+
+bool JSTestEmbedderArrayLikeOutOfLineOwner::isReachableFromOpaqueRoots(JSC::Handle<JSC::Unknown> handle, void*, AbstractSlotVisitor& visitor, ASCIILiteral* reason)
+{
+    auto* jsTestEmbedderArrayLike = uncheckedDowncast<JSTestEmbedderArrayLike>(handle.slot()->asCell());
+    // Cannot ref on the GC thread.
+    SUPPRESS_UNCOUNTED_ARG return JSTestEmbedderArrayLike::isWrapperReachableFromOpaqueRoots(*jsTestEmbedderArrayLike, jsTestEmbedderArrayLike->wrapped(), visitor, reason);
+}
+
+JSC::WeakHandleOwner::FinalizeResult JSTestEmbedderArrayLikeOutOfLineOwner::finalize(JSC::Handle<JSC::Unknown> handle, void* context)
 {
     SUPPRESS_MEMORY_UNSAFE_CAST auto* jsTestEmbedderArrayLike = static_cast<JSTestEmbedderArrayLike*>(handle.slot()->asCell());
+    ASSERT(jsTestEmbedderArrayLike->isOutOfLineWrapper());
     auto& world = *static_cast<DOMWrapperWorld*>(context);
-    SUPPRESS_UNCOUNTED_ARG uncacheWrapper(world, &jsTestEmbedderArrayLike->wrapped(), jsTestEmbedderArrayLike);
+    SUPPRESS_UNCOUNTED_ARG weakRemove(world.wrappers(), wrapperKey(&jsTestEmbedderArrayLike->wrapped()), jsTestEmbedderArrayLike);
     return FinalizeResult::KeepImpl;
-}
-
-#if ENABLE(BINDING_INTEGRITY)
-#if PLATFORM(WIN)
-#pragma warning(disable: 4483)
-extern "C" { extern void (*const __identifier("??_7TestEmbedderArrayLike@WebCore@@6B@")[])(); }
-#else
-extern "C" { extern void* _ZTVN7WebCore21TestEmbedderArrayLikeE[]; }
-#endif
-template<std::same_as<TestEmbedderArrayLike> T>
-static inline void verifyVTable(TestEmbedderArrayLike* ptr)
-{
-    if constexpr (std::is_polymorphic_v<T>) {
-        const void* actualVTablePointer = getVTablePointer<T>(ptr);
-#if PLATFORM(WIN)
-        void* expectedVTablePointer = __identifier("??_7TestEmbedderArrayLike@WebCore@@6B@");
-#else
-        const void* expectedVTablePointer = itaniumVTableAddressPoint<2>(_ZTVN7WebCore21TestEmbedderArrayLikeE);
-#endif
-
-        // If you hit this assertion you either have a use after free bug, or
-        // TestEmbedderArrayLike has subclasses. If TestEmbedderArrayLike has subclasses that get passed
-        // to toJS() we currently require TestEmbedderArrayLike you to opt out of binding hardening
-        // by adding the SkipVTableValidation attribute to the interface IDL definition
-        RELEASE_ASSERT(actualVTablePointer == expectedVTablePointer);
-    }
-}
-#endif
-
-JSC::JSValue toJSNewlyCreated(JSC::JSGlobalObject* lexicalGlobalObject, JSDOMGlobalObject* globalObject, Ref<TestEmbedderArrayLike>&& impl)
-{
-    UNUSED_PARAM(lexicalGlobalObject);
-#if ENABLE(BINDING_INTEGRITY)
-    verifyVTable<TestEmbedderArrayLike>(impl.ptr());
-#endif
-    return createWrapper<TestEmbedderArrayLike>(globalObject, WTF::move(impl));
-}
-
-JSC::JSValue toJS(JSC::JSGlobalObject* lexicalGlobalObject, JSDOMGlobalObject* globalObject, TestEmbedderArrayLike& impl)
-{
-    return wrap(lexicalGlobalObject, globalObject, impl);
 }
 
 TestEmbedderArrayLike* JSTestEmbedderArrayLike::toWrapped(JSC::VM&, JSC::JSValue value)

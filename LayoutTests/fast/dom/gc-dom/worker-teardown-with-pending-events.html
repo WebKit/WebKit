@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script src="../../../resources/js-test.js"></script>
+<script>
+description("Terminating workers that hold queued, pending and referenced garbage-collected events must not leave pins to freed cells. A pin left when the worker's VM is destroyed is a RELEASE_ASSERT (GC DOM, worker teardown).");
+jsTestIsAsync = true;
+
+var iterations = 12;
+var completed = 0;
+// Each worker VM releases its pins (collecting until none is left) right before it is destroyed.
+var releaseCountAtStart = window.internals ? internals.gcDOMReleasePinsBeforeVMDestructionCount : 0;
+
+function runOne(index)
+{
+    var worker = new Worker("resources/worker-with-pending-events.js");
+    var mode = index % 3 == 2 ? "close" : "terminate";
+    worker.onmessage = function(event) {
+        if (mode == "terminate") {
+            // Terminate mid-flight: the worker is busy queueing more events.
+            setTimeout(function() { worker.terminate(); next(); }, index % 2 ? 0 : 10);
+            return;
+        }
+        // The worker closed itself.
+        setTimeout(next, 10);
+    };
+    worker.postMessage(mode);
+}
+
+function next()
+{
+    if (window.GCController)
+        GCController.collect();
+    if (++completed == iterations) {
+        waitForWorkerThreadsToExit();
+        return;
+    }
+    runOne(completed);
+}
+
+function waitForWorkerThreadsToExit()
+{
+    // The worker threads destroy their VMs when they exit.
+    if (window.internals && internals.workerThreadCount) {
+        if (window.GCController)
+            GCController.collect();
+        setTimeout(waitForWorkerThreadsToExit, 10);
+        return;
+    }
+    testPassed("All workers were torn down.");
+    if (window.internals) {
+        window.workerVMsThatReleasedPins = internals.gcDOMReleasePinsBeforeVMDestructionCount - releaseCountAtStart;
+        shouldBe("workerVMsThatReleasedPins", "iterations");
+    }
+    finishJSTest();
+}
+
+runOne(0);
+</script>
+</body>
+</html>

@@ -130,7 +130,7 @@ void LocalAllocator::stopAllocatingForGood()
 void* LocalAllocator::allocateSlowCase(JSC::Heap& heap, size_t cellSize, GCDeferralContext* deferralContext, AllocationFailureMode failureMode)
 {
     SuperSamplerScope superSamplerScope(false);
-    ASSERT(heap.vm().currentThreadIsHoldingAPILock());
+    ASSERT(heap.currentThreadMayAllocate());
     doTestCollectionsIfNeeded(heap, deferralContext);
 
     ASSERT(!m_directory->markedSpace().isIterating());

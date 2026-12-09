@@ -30,11 +30,12 @@
 #include "DocumentFragment.h"
 #include "Editor.h"
 #include "EventNames.h"
+#include "JSTextEvent.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(TextEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(TextEvent);
 
 Ref<TextEvent> TextEvent::createForBindings()
 {
@@ -88,7 +89,7 @@ TextEvent::TextEvent(RefPtr<WindowProxy>&& view, const String& data, RefPtr<Docu
     : UIEvent(EventInterfaceType::TextEvent, eventNames().textInputEvent, CanBubble::Yes, IsCancelable::Yes, IsComposed::Yes, WTF::move(view), 0)
     , m_inputType(inputType)
     , m_data(data)
-    , m_pastingFragment(WTF::move(pastingFragment))
+    , m_pastingFragment(*this, pastingFragment.get())
     , m_shouldSmartReplace(shouldSmartReplace)
     , m_shouldMatchStyle(shouldMatchStyle)
     , m_mailBlockquoteHandling(mailBlockquoteHandling)
@@ -108,6 +109,11 @@ TextEvent::TextEvent(RefPtr<WindowProxy>&& view, const String& data, const Vecto
 
 TextEvent::~TextEvent() = default;
 
+DocumentFragment* TextEvent::pastingFragment() const
+{
+    return m_pastingFragment.get();
+}
+
 void TextEvent::initTextEvent(const AtomString& type, bool canBubble, bool cancelable, RefPtr<WindowProxy>&& view, const String& data)
 {
     if (isBeingDispatched())
@@ -119,7 +125,7 @@ void TextEvent::initTextEvent(const AtomString& type, bool canBubble, bool cance
 
     m_data = data;
 
-    m_pastingFragment = nullptr;
+    m_pastingFragment.clear(*this);
     m_shouldSmartReplace = false;
     m_shouldMatchStyle = false;
     m_mailBlockquoteHandling = MailBlockquoteHandling::RespectBlockquote;

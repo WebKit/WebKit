@@ -331,7 +331,7 @@ StringBuilder StyleProperties::asTextInternal(const CSS::SerializationContext& c
 bool StyleProperties::hasCSSOMWrapper() const
 {
     auto* mutableProperties = dynamicDowncast<MutableStyleProperties>(*this);
-    return mutableProperties && mutableProperties->m_cssomWrapper;
+    return mutableProperties && (mutableProperties->m_hasInlineCSSOMWrapper || mutableProperties->m_cssomWrapper);
 }
 
 bool StyleProperties::traverseSubresources(NOESCAPE const Function<bool(const CachedResource&)>& handler) const
@@ -384,19 +384,18 @@ Ref<MutableStyleProperties> StyleProperties::copyProperties(std::span<const CSSP
     return MutableStyleProperties::create(WTF::move(vector));
 }
 
-CSSStyleProperties* MutableStyleProperties::cssStyleProperties()
-{
-    return m_cssomWrapper.get();
-}
-
 CSSStyleProperties& MutableStyleProperties::ensureCSSStyleProperties()
 {
-    if (m_cssomWrapper) {
-        ASSERT(!static_cast<CSSStyleProperties*>(m_cssomWrapper.get())->parentRule());
-        ASSERT(!m_cssomWrapper->parentElement());
-        return *m_cssomWrapper;
+    ASSERT(!m_hasInlineCSSOMWrapper);
+    if (SUPPRESS_UNCOUNTED_LOCAL auto* wrapper = m_cssomWrapper.get()) {
+        ASSERT(!static_cast<CSSStyleDeclaration&>(*wrapper).parentRule());
+        ASSERT(!wrapper->parentElement());
+        return *wrapper;
     }
-    lazyInitialize(m_cssomWrapper, makeUniqueWithoutRefCountedCheck<PropertySetCSSStyleProperties>(*this));
+    // A GC allocation. Nothing traces a standalone declaration: the caller pins it (or exposes it) before the
+    // next allocation; the conservative stack scan keeps it alive until then.
+    Ref wrapper = PropertySetCSSStyleProperties::create(*this);
+    m_cssomWrapper = wrapper.get();
     return *m_cssomWrapper;
 }
 

@@ -35,10 +35,12 @@ class TrustedScriptURL;
 enum class RequestPriority : uint8_t;
 
 class HTMLScriptElement final : public HTMLElement, public ScriptElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLScriptElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLScriptElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLScriptElement);
 public:
-    static Ref<HTMLScriptElement> create(const QualifiedName&, Document&, bool wasInsertedByParser, bool alreadyStarted = false);
+    template<typename Visitor> void visitGCMembers(Visitor&) const; // + its GCMembers (phase3-spec §8.2)
+    // Weak pointer factories besides EventTarget's, cleared when a GC finds the node dead (phase3-spec §7.4).
+    using GCWeakPtrBases = GCWeakPtrBaseList<ContextDestructionObserver>;
+    static HTMLScriptElement& create(const QualifiedName&, Document&, bool wasInsertedByParser, bool alreadyStarted = false);
 
     String text() const { return scriptContent(); }
     WEBCORE_EXPORT void setText(String&&);
@@ -106,14 +108,14 @@ private:
 
     bool isScriptPreventedByAttributes() const final;
 
-    Ref<Element> cloneElementWithoutAttributesAndChildren(Document&, CustomElementRegistry*) const final;
+    Element& cloneElementWithoutAttributesAndChildren(Document&, CustomElementRegistry*) const final;
 
     // EventTarget
     void eventListenersDidChange() final;
 
     using HTMLElement::scriptExecutionContext;
 
-    const std::unique_ptr<DOMTokenList> m_blockingList;
+    GCMember<DOMTokenList> m_blockingList; // Traced (visitGCMembers).
     bool m_isRenderBlocking { false };
 };
 

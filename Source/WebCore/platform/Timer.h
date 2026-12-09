@@ -27,6 +27,7 @@
 
 #include <WebCore/ThreadTimers.h>
 #include <wtf/AbstractCanMakeCheckedPtr.h>
+#include <WebCore/GCWeakPtrFactoryVerifier.h>
 #include <wtf/CurrentThread.h>
 #include <wtf/Function.h>
 #include <wtf/MonotonicTime.h>
@@ -47,6 +48,8 @@ namespace WebCore {
 class TimerAlignment : public CanMakeWeakPtr<TimerAlignment>, public AbstractCanMakeCheckedPtr {
 public:
     virtual ~TimerAlignment() = default;
+    // WTF/WeakPtrFactory.h hook: a GC weak pointer base (GCWeakPtrFactoryVerifier.h).
+    void weakPtrFactoryDidCreateImpl() const { gcWeakPtrFactoryDidCreateImpl(&weakPtrFactory()); }
     virtual MonotonicTime alignedFireTime(bool hasReachedMaxNestingLevel, MonotonicTime) const = 0;
 };
 

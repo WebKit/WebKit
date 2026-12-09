@@ -75,7 +75,7 @@ static bool isTableRowEmpty(const Node& row)
     if (!isTableRow(row))
         return false;
 
-    for (RefPtr child = row.firstChild(); child; child = child->nextSibling()) {
+    for (auto* child = row.firstChild(); child; child = child->nextSibling()) {
         if (isTableCell(*child) && !isTableCellEmpty(*child))
             return false;
     }
@@ -112,7 +112,7 @@ NODELETE static bool isSpecialHTMLElement(const Node& node)
 
 static RefPtr<HTMLElement> firstInSpecialElement(const Position& position)
 {
-    RefPtr rootEditableElement { position.rootEditableElement() };
+    auto* rootEditableElement = position.rootEditableElement();
     for (RefPtr node = position.deprecatedNode(); node && node->rootEditableElement() == rootEditableElement; node = node->parentNode()) {
         if (!isSpecialHTMLElement(*node))
             continue;
@@ -126,7 +126,7 @@ static RefPtr<HTMLElement> firstInSpecialElement(const Position& position)
 
 static RefPtr<HTMLElement> lastInSpecialElement(const Position& position)
 {
-    RefPtr rootEditableElement { position.rootEditableElement() };
+    auto* rootEditableElement = position.rootEditableElement();
     for (RefPtr node = position.deprecatedNode(); node && node->rootEditableElement() == rootEditableElement; node = node->parentNode()) {
         if (!isSpecialHTMLElement(*node))
             continue;
@@ -144,7 +144,7 @@ static std::pair<Position, RefPtr<HTMLElement>> positionBeforeContainingSpecialE
     if (!element)
         return { position, nullptr };
     auto result = positionInParentBeforeNode(*element);
-    if (result.isNull() || protect(result.containerNode())->rootEditableElement() != protect(position.containerNode())->rootEditableElement())
+    if (result.isNull() || keepAlive(result.containerNode())->rootEditableElement() != position.containerNode()->rootEditableElement())
         return { position, nullptr };
     return { result, WTF::move(element) };
 }
@@ -155,7 +155,7 @@ static std::pair<Position, RefPtr<HTMLElement>> positionAfterContainingSpecialEl
     if (!element)
         return { position, nullptr };
     auto result = positionInParentAfterNode(*element);
-    if (result.isNull() || protect(result.deprecatedNode())->rootEditableElement() != protect(position.containerNode())->rootEditableElement())
+    if (result.isNull() || keepAlive(result.deprecatedNode())->rootEditableElement() != position.containerNode()->rootEditableElement())
         return { position, nullptr };
     return { result, WTF::move(element) };
 }
@@ -425,7 +425,7 @@ void DeleteSelectionCommand::saveTypingStyleState()
         return;
     }
 
-    RefPtr startNode = m_selectionToDelete.start().deprecatedNode();
+    GCKeepAlivePtr startNode = m_selectionToDelete.start().deprecatedNode();
     if (!startNode->isTextNode() && !startNode->hasTagName(imgTag) && !startNode->hasTagName(brTag))
         return;
 
@@ -443,10 +443,10 @@ void DeleteSelectionCommand::saveTypingStyleState()
 
 bool DeleteSelectionCommand::handleSpecialCaseBRDelete()
 {
-    RefPtr nodeAfterUpstreamStart { m_upstreamStart.computeNodeAfterPosition() };
-    RefPtr nodeAfterDownstreamStart { m_downstreamStart.computeNodeAfterPosition() };
+    GCKeepAlivePtr nodeAfterUpstreamStart { m_upstreamStart.computeNodeAfterPosition() };
+    GCKeepAlivePtr nodeAfterDownstreamStart { m_downstreamStart.computeNodeAfterPosition() };
     // Upstream end will appear before BR due to canonicalization
-    RefPtr nodeAfterUpstreamEnd { m_upstreamEnd.computeNodeAfterPosition() };
+    GCKeepAlivePtr nodeAfterUpstreamEnd { m_upstreamEnd.computeNodeAfterPosition() };
 
     if (!nodeAfterUpstreamStart || !nodeAfterDownstreamStart)
         return false;
@@ -478,10 +478,10 @@ bool DeleteSelectionCommand::handleSpecialCaseBRDelete()
 static Position firstEditablePositionInNode(Node* node)
 {
     ASSERT(node);
-    RefPtr next { node };
+    auto* next = node;
     while (next && !next->hasEditableStyle())
         next = NodeTraversal::next(*next, node);
-    return next ? firstPositionInOrBeforeNode(next.get()) : Position();
+    return next ? firstPositionInOrBeforeNode(next) : Position();
 }
 
 void DeleteSelectionCommand::insertBlockPlaceholderForTableCellIfNeeded(Element& element)
@@ -499,11 +499,11 @@ void DeleteSelectionCommand::insertBlockPlaceholderForTableCellIfNeeded(Element&
 void DeleteSelectionCommand::removeNodeUpdatingStates(Node& node, ShouldAssumeContentIsAlwaysEditable shouldAssumeContentIsAlwaysEditable)
 {
     if (&node == m_startBlock) {
-        auto prev = VisiblePosition(firstPositionInNode(protect(*m_startBlock))).previous();
+        auto prev = VisiblePosition(firstPositionInNode(keepAlive(*m_startBlock))).previous();
         if (!prev.isNull() && !isEndOfBlock(prev))
             m_needPlaceholder = true;
     } else if (&node == m_endBlock) {
-        auto next = VisiblePosition(lastPositionInNode(protect(*m_endBlock))).next();
+        auto next = VisiblePosition(lastPositionInNode(keepAlive(*m_endBlock))).next();
         if (!next.isNull() && !isStartOfBlock(next))
             m_needPlaceholder = true;
     }
@@ -529,7 +529,7 @@ void DeleteSelectionCommand::removeNode(Node& node, ShouldAssumeContentIsAlwaysE
     Ref protectedNode { node };
     if (m_startRoot != m_endRoot && !(node.isDescendantOf(m_startRoot.get()) && node.isDescendantOf(m_endRoot.get()))) {
         // If a node is not in both the start and end editable roots, remove it only if its inside an editable region.
-        if (!protect(node.parentNode())->hasEditableStyle()) {
+        if (!node.parentNode()->hasEditableStyle()) {
             // Don't remove non-editable atomic nodes.
             if (!node.firstChild())
                 return;
@@ -565,7 +565,7 @@ void DeleteSelectionCommand::removeNode(Node& node, ShouldAssumeContentIsAlwaysE
         
         ASSERT(is<Element>(node));
         auto element = downcast<Element>(WTF::move(protectedNode));
-        protect(document())->updateLayoutIgnorePendingStylesheets();
+        document().updateLayoutIgnorePendingStylesheets();
         // Check if we need to insert a placeholder for descendant table cells.
         RefPtr descendant { ElementTraversal::next(element, element.ptr()) };
         while (descendant) {
@@ -618,7 +618,7 @@ void DeleteSelectionCommand::makeStylingElementsDirectChildrenOfEditableRootToPr
             nodes.advance();
     }
     for (auto& stylingElement : borrow(stylingElements)) {
-        RefPtr rootEditableElement = stylingElement->rootEditableElement();
+        auto* rootEditableElement = stylingElement->rootEditableElement();
         if (!rootEditableElement)
             continue;
         removeNode(stylingElement.get());
@@ -646,7 +646,7 @@ void DeleteSelectionCommand::handleGeneralDelete()
 
     int startNodeCaretMaxOffset = caretMaxOffset(*startNode);
     if (startOffset >= startNodeCaretMaxOffset) {
-        if (RefPtr text = dynamicDowncast<Text>(*startNode)) {
+        if (auto* text = dynamicDowncast<Text>(*startNode)) {
             if (text->length() > static_cast<unsigned>(startNodeCaretMaxOffset))
                 deleteTextFromNode(*text, startNodeCaretMaxOffset, text->length() - startNodeCaretMaxOffset);
         }
@@ -663,7 +663,7 @@ void DeleteSelectionCommand::handleGeneralDelete()
 
     if (startNode == m_downstreamEnd.deprecatedNode()) {
         if (m_downstreamEnd.deprecatedEditingOffset() - startOffset > 0) {
-            if (RefPtr text = dynamicDowncast<Text>(*startNode)) {
+            if (auto* text = dynamicDowncast<Text>(*startNode)) {
                 // in a text node that needs to be trimmed
                 deleteTextFromNode(*text, startOffset, m_downstreamEnd.deprecatedEditingOffset() - startOffset);
             } else {
@@ -682,7 +682,7 @@ void DeleteSelectionCommand::handleGeneralDelete()
         auto node = startNode.copyRef();
         
         if (startOffset > 0) {
-            if (RefPtr text = dynamicDowncast<Text>(*startNode)) {
+            if (auto* text = dynamicDowncast<Text>(*startNode)) {
                 // in a text node that needs to be trimmed
                 deleteTextFromNode(*text, startOffset, text->length() - startOffset);
                 node = NodeTraversal::next(*startNode);
@@ -690,7 +690,7 @@ void DeleteSelectionCommand::handleGeneralDelete()
                 node = startNode->traverseToChildAt(startOffset);
             }
         } else if (startNode == m_upstreamEnd.deprecatedNode()) {
-            if (RefPtr text = dynamicDowncast<Text>(*startNode))
+            if (auto* text = dynamicDowncast<Text>(*startNode))
                 deleteTextFromNode(*text, 0, m_upstreamEnd.deprecatedEditingOffset());
         }
         
@@ -703,19 +703,19 @@ void DeleteSelectionCommand::handleGeneralDelete()
             }
 
             if (!m_downstreamEnd.deprecatedNode()->isDescendantOf(*node)) {
-                RefPtr parentNode = node->parentNode();
+                GCKeepAlivePtr parentNode = node->parentNode();
                 if (!parentNode || canHaveChildrenForEditing(*parentNode)) {
-                    RefPtr nextNode = NodeTraversal::nextSkippingChildren(*node);
+                    auto* nextNode = NodeTraversal::nextSkippingChildren(*node);
                     // if we just removed a node from the end container, update end position so the
                     // check above will work
                     updatePositionForNodeRemoval(m_downstreamEnd, *node);
                     removeNode(*node);
-                    node = nextNode.get();
+                    node = nextNode;
                     continue;
                 }
             }
 
-            RefPtr lastDescendant { node->lastDescendant() };
+            GCKeepAlivePtr lastDescendant { node->lastDescendant() };
             if (m_downstreamEnd.deprecatedNode() == lastDescendant && m_downstreamEnd.deprecatedEditingOffset() >= caretMaxOffset(*lastDescendant)) {
                 removeNode(*node);
                 node = nullptr;
@@ -730,7 +730,7 @@ void DeleteSelectionCommand::handleGeneralDelete()
                 // The node itself is fully selected, not just its contents.  Delete it.
                 removeNode(*protect(m_downstreamEnd.deprecatedNode()));
             } else {
-                if (RefPtr text = dynamicDowncast<Text>(*m_downstreamEnd.deprecatedNode())) {
+                if (GCKeepAlivePtr text = dynamicDowncast<Text>(*m_downstreamEnd.deprecatedNode())) {
                     // in a text node that needs to be trimmed
                     if (m_downstreamEnd.deprecatedEditingOffset() > 0)
                         deleteTextFromNode(*text, 0, m_downstreamEnd.deprecatedEditingOffset());
@@ -759,7 +759,7 @@ void DeleteSelectionCommand::handleGeneralDelete()
 
 void DeleteSelectionCommand::fixupWhitespace()
 {
-    protect(document())->updateLayoutIgnorePendingStylesheets();
+    document().updateLayoutIgnorePendingStylesheets();
     // FIXME: isRenderedCharacter should be removed, and we should use VisiblePosition::characterAfter and VisiblePosition::characterBefore
     if (m_leadingWhitespace.isNotNull() && !m_leadingWhitespace.isRenderedCharacter()) {
         if (RefPtr textNode = dynamicDowncast<Text>(*m_leadingWhitespace.deprecatedNode())) {
@@ -833,7 +833,7 @@ void DeleteSelectionCommand::mergeParagraphs()
     // FIXME: Consider RTL.
     if (!m_startsAtEmptyLine && isStartOfParagraph(mergeDestination) && startOfParagraphToMove.absoluteCaretBounds().x() > mergeDestination.absoluteCaretBounds().x()) {
         if (mergeDestination.deepEquivalent().downstream().deprecatedNode()->hasTagName(brTag)) {
-            RefPtr nodeToRemove = mergeDestination.deepEquivalent().downstream().deprecatedNode();
+            GCKeepAlivePtr nodeToRemove = mergeDestination.deepEquivalent().downstream().deprecatedNode();
             removeNodeAndPruneAncestors(*nodeToRemove);
             m_endingPosition = startOfParagraphToMove.deepEquivalent();
             return;
@@ -866,7 +866,7 @@ void DeleteSelectionCommand::mergeParagraphs()
     // The endingPosition was likely clobbered by the move, so recompute it (moveParagraph selects the moved paragraph).
 
     // FIXME (Bug 211793): endingSelection() becomes disconnected in moveParagraph
-    if (RefPtr anchorNode = endingSelection().start().anchorNode(); anchorNode && anchorNode->isConnected())
+    if (GCKeepAlivePtr anchorNode = endingSelection().start().anchorNode(); anchorNode && anchorNode->isConnected())
         m_endingPosition = endingSelection().start();
 }
 
@@ -895,7 +895,7 @@ void DeleteSelectionCommand::removePreviouslySelectedEmptyTableRows()
         }
     }
 
-    RefPtr endTableRow = m_endTableRow;
+    auto* endTableRow = m_endTableRow.get();
     if (endTableRow && endTableRow->isConnected() && endTableRow != m_startTableRow) {
         if (isTableRowEmpty(*endTableRow)) {
             // Don't remove m_endTableRow if it's where we're putting the ending selection.
@@ -972,13 +972,13 @@ String DeleteSelectionCommand::originalStringForAutocorrectionAtBeginningOfSelec
 // This method removes div elements with no attributes that have only one child or no children at all.
 void DeleteSelectionCommand::removeRedundantBlocks()
 {
-    RefPtr node { m_endingPosition.containerNode() };
+    auto* node = m_endingPosition.containerNode();
     if (!node)
         return;
-    RefPtr rootNode { node->rootEditableElement() };
+    auto* rootNode = node->rootEditableElement();
    
     while (node && node != rootNode) {
-        if (isRemovableBlock(node.get())) {
+        if (isRemovableBlock(node)) {
             if (node == m_endingPosition.anchorNode())
                 updatePositionForNodeRemovalPreservingChildren(m_endingPosition, *node);
             
@@ -999,12 +999,12 @@ void DeleteSelectionCommand::doApply()
     if (!m_selectionToDelete.isNonOrphanedRange() || !m_selectionToDelete.isContentEditable())
         return;
 
-    Ref editor = protect(document())->editor();
+    Ref editor = document().editor();
     String originalString = originalStringForAutocorrectionAtBeginningOfSelection();
 
     // If the deletion is occurring in a text field, and we're not deleting to replace the selection, then let the frame call across the bridge to notify the form delegate. 
     if (!m_replace) {
-        if (RefPtr textControl = enclosingTextFormControl(m_selectionToDelete.start()); textControl && textControl->focused())
+        if (auto* textControl = enclosingTextFormControl(m_selectionToDelete.start()); textControl && textControl->focused())
             editor->textWillBeDeletedInTextField(*textControl);
     }
 

@@ -31,10 +31,9 @@ class SVGFontElement;
 class StyleRuleFontFace;
 
 class SVGFontFaceElement final : public SVGElement {
-    WTF_MAKE_TZONE_ALLOCATED(SVGFontFaceElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGFontFaceElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGFontFaceElement);
 public:
-    static Ref<SVGFontFaceElement> create(const QualifiedName&, Document&);
+    static SVGFontFaceElement& create(const QualifiedName&, Document&);
 
     unsigned unitsPerEm() const;
     int xHeight() const;

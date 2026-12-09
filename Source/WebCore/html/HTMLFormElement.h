@@ -42,11 +42,11 @@ class HTMLImageElement;
 class ValidatedFormListedElement;
 
 class HTMLFormElement final : public HTMLElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLFormElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLFormElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLFormElement);
 public:
-    static Ref<HTMLFormElement> create(Document&);
-    static Ref<HTMLFormElement> create(const QualifiedName&, Document&);
+    template<typename Visitor> void visitGCMembers(Visitor&) const; // + its GCMembers (phase3-spec §8.2)
+    static HTMLFormElement& create(Document&);
+    static HTMLFormElement& create(const QualifiedName&, Document&);
     virtual ~HTMLFormElement();
 
     Ref<HTMLFormControlsCollection> elements();
@@ -177,8 +177,7 @@ private:
     Vector<WeakPtr<HTMLImageElement, WeakPtrImplWithEventTargetData>> m_imageElements;
     WeakHashSet<HTMLElement, WeakPtrImplWithEventTargetData> m_invalidFormControls;
     WeakPtr<FormSubmission> m_plannedFormSubmission;
-    const std::unique_ptr<DOMTokenList> m_relList;
-    RefPtr<HTMLFormControlsCollection> m_controlsCollection;
+    GCMember<DOMTokenList> m_relList; // Traced (visitGCMembers).
 
     unsigned m_listedElementsBeforeIndex { 0 };
     unsigned m_listedElementsAfterIndex { 0 };

@@ -108,7 +108,7 @@ JSLazyEventListener::~JSLazyEventListener() = default;
 
 JSObject* JSLazyEventListener::initializeJSFunction(ScriptExecutionContext& executionContext) const
 {
-    Ref executionContextDocument = downcast<Document>(executionContext);
+    GCKeepAliveRef executionContextDocument = downcast<Document>(executionContext);
 
     // As per the HTML specification [1], if this is an element's event handler, then document should be the
     // element's document. The script execution context may be different from the node's document if the
@@ -118,7 +118,7 @@ JSObject* JSLazyEventListener::initializeJSFunction(ScriptExecutionContext& exec
     if (!document->frame())
         return nullptr;
 
-    RefPtr element = dynamicDowncast<Element>(m_originalNode.get());
+    GCKeepAlivePtr element = dynamicDowncast<Element>(m_originalNode.get());
     if (!protect(document->contentSecurityPolicy())->allowInlineEventHandlers(m_sourceURL.string(), m_sourcePosition.m_line, m_code, element.get()))
         return nullptr;
 
@@ -172,7 +172,7 @@ JSObject* JSLazyEventListener::initializeJSFunction(ScriptExecutionContext& exec
         if (!wrapper()) {
             // Ensure that 'node' has a JavaScript wrapper to mark the event listener we're creating.
             // FIXME: Should pass the global object associated with the node
-            setWrapperWhenInitializingJSFunction(vm, asObject(toJS(lexicalGlobalObject, globalObject, protect(*m_originalNode))));
+            setWrapperWhenInitializingJSFunction(vm, asObject(toJS(lexicalGlobalObject, globalObject, keepAlive(*m_originalNode))));
         }
 
         if (listenerHasEventHandlerScope) {
@@ -201,7 +201,7 @@ RefPtr<JSLazyEventListener> JSLazyEventListener::create(CreationArguments&& argu
         sourceURL = arguments.document->url();
     }
 
-    JSLockHolder locker(protect(arguments.document)->vm());
+    JSLockHolder locker(arguments.document->vm());
     return adoptRef(*new JSLazyEventListener(WTF::move(arguments), sourceURL, position));
 }
 

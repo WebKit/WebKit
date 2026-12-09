@@ -26,6 +26,7 @@
 
 #include "DataTransfer.h"
 #include "EventNames.h"
+#include "JSWheelEvent.h"
 #include "MouseEventTypes.h"
 #include "Node.h"
 #include <wtf/MathExtras.h>
@@ -33,7 +34,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(WheelEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(WheelEvent);
 
 NODELETE inline static unsigned determineDeltaMode(const PlatformWheelEvent& event)
 {
@@ -93,7 +94,7 @@ inline WheelEvent::WheelEvent(const PlatformWheelEvent& event, RefPtr<WindowProx
     , m_deltaX(-event.deltaX())
     , m_deltaY(-event.deltaY())
     , m_deltaMode(determineDeltaMode(event))
-    , m_underlyingPlatformEvent(event)
+    , m_underlyingPlatformEvent(makeUniqueWithoutFastMallocCheck<PlatformWheelEvent>(event))
 {
 }
 

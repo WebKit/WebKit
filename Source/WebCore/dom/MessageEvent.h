@@ -42,7 +42,7 @@ class SecurityOrigin;
 using MessageEventSource = Variant<Ref<WindowProxy>, Ref<MessagePort>, Ref<ServiceWorker>>;
 
 class MessageEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(MessageEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(MessageEvent);
 public:
     struct JSValueTag { };
     using DataType = Variant<JSValueTag, String, Ref<Blob>, Ref<ArrayBuffer>>;
@@ -90,6 +90,8 @@ public:
     size_t memoryCost() const;
 
 private:
+    void reportExtraMemoryCost();
+
     MessageEvent();
     MessageEvent(JSC::JSGlobalObject&, const AtomString& type, Init&&, IsTrusted);
     MessageEvent(const AtomString& type, DataType&&, RefPtr<SecurityOrigin>&& origin, const String& lastEventId = { }, std::optional<MessageEventSource>&& = std::nullopt, Vector<Ref<MessagePort>>&& = { });

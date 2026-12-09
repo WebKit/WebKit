@@ -50,7 +50,7 @@ class Document;
 class MediaSessionManagerInterface;
 
 class MediaStream final
-    : public EventTarget
+    : public ScriptWrappableEventTarget
     , public ActiveDOMObject
     , public MediaStreamPrivateObserver
     , private MediaCanStartListener

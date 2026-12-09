@@ -27,13 +27,14 @@
 
 #include "CookieChangeEventInit.h"
 #include "Event.h"
+#include "JSValueInWrappedObject.h"
 #include <wtf/Ref.h>
 #include <wtf/TZoneMalloc.h>
 
 namespace WebCore {
 
 class CookieChangeEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(CookieChangeEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(CookieChangeEvent);
 public:
     using Init = CookieChangeEventInit;
 
@@ -43,11 +44,18 @@ public:
     const Vector<CookieListItem>& changed() const LIFETIME_BOUND { return m_changed; }
     const Vector<CookieListItem>& deleted() const LIFETIME_BOUND { return m_deleted; }
 
+    // [CachedAttribute] slots: a GC-allocated event caches in the C++ object, which its cell traces.
+    JSValueInWrappedObject& cachedChanged() LIFETIME_BOUND { return m_cachedChanged; }
+    JSValueInWrappedObject& cachedDeleted() LIFETIME_BOUND { return m_cachedDeleted; }
+
 private:
     CookieChangeEvent(const AtomString& type, Init&&, IsTrusted);
 
     Vector<CookieListItem> m_changed;
     Vector<CookieListItem> m_deleted;
+
+    JSValueInWrappedObject m_cachedChanged;
+    JSValueInWrappedObject m_cachedDeleted;
 };
 
 } // namespace WebCore

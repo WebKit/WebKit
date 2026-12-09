@@ -33,7 +33,7 @@
 namespace WebCore {
 
 class XRLayerEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(XRLayerEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(XRLayerEvent);
 public:
     struct Init : EventInit {
         Ref<WebXRLayer> layer;

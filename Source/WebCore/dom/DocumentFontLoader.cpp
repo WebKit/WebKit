@@ -67,7 +67,7 @@ void DocumentFontLoader::deref() const
 
 RefPtr<CachedFont> DocumentFontLoader::cachedFont(const CSS::URL& location, bool isSVG, bool isInitiatingElementInUserAgentShadowTree)
 {
-    Ref document = m_document;
+    GCKeepAliveRef document = m_document.get();
     auto url = document->encodingParseURL(location.resolved.string());
     auto options = CSS::styleResourceLoaderOptions(isInitiatingElementInUserAgentShadowTree);
 
@@ -86,7 +86,7 @@ void DocumentFontLoader::beginLoadingFontSoon(CachedFont& font)
     // Increment the request count now, in order to prevent didFinishLoad from being dispatched
     // after this font has been requested but before it began loading. Balanced by
     // decrementRequestCount() in fontLoadingTimerFired() and in stopLoadingAndClearFonts().
-    protect(m_document)->cachedResourceLoader().incrementRequestCount(font);
+    keepAlive(m_document.get())->cachedResourceLoader().incrementRequestCount(font);
 
     if (!m_isFontLoadingSuspended && !m_fontLoadingTimer.isActive())
         m_fontLoadingTimer.startOneShot(0_s);
@@ -102,7 +102,7 @@ void DocumentFontLoader::loadPendingFonts()
     });
     m_fontsToBeginLoading.clear();
 
-    Ref cachedResourceLoader = protect(m_document)->cachedResourceLoader();
+    Ref cachedResourceLoader = protect(m_document.get())->cachedResourceLoader();
     for (auto& fontHandle : fontsToBeginLoading) {
         fontHandle->beginLoadIfNeeded(cachedResourceLoader);
         // Balances incrementRequestCount() in beginLoadingFontSoon().
@@ -117,7 +117,7 @@ void DocumentFontLoader::fontLoadingTimerFired()
 
     // FIXME: Use SubresourceLoader instead.
     // Call FrameLoader::loadDone before FrameLoader::subresourceLoadDone to match the order in SubresourceLoader::notifyDone.
-    Ref document = m_document.get();
+    GCKeepAliveRef document = m_document.get();
     protect(document->cachedResourceLoader())->loadDone(LoadCompletionType::Finish);
     // Ensure that if the request count reaches zero, the frame loader will know about it.
     // New font loads may be triggered by layout after the document load is complete but before we have dispatched
@@ -132,14 +132,16 @@ void DocumentFontLoader::stopLoadingAndClearFonts()
         return;
 
     m_fontLoadingTimer.stop();
-    Ref document = m_document.get();
-    Ref cachedResourceLoader = document->cachedResourceLoader();
+    // Also runs from ~Document (and from this loader's destructor, which ~Document runs) at sweep, where a Ref would
+    // pin the dying document. Stack references keep a live document alive (conservative scan).
+    auto& document = m_document.get();
+    Ref cachedResourceLoader = document.cachedResourceLoader();
     for (CachedResourceHandle fontHandle : borrow(m_fontsToBeginLoading).get()) {
         // Balances incrementRequestCount() in beginLoadingFontSoon().
         cachedResourceLoader->decrementRequestCount(*fontHandle);
     }
     m_fontsToBeginLoading.clear();
-    if (RefPtr fontSelector = document->fontSelectorIfExists())
+    if (RefPtr fontSelector = document.fontSelectorIfExists())
         fontSelector->clearFonts();
 
     m_isFontLoadingSuspended = true;

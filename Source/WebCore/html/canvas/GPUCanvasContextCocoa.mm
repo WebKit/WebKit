@@ -854,7 +854,7 @@ void GPUCanvasContextCocoa::prepareForDisplay()
 
 Page* GPUCanvasContextCocoa::page() const
 {
-    RefPtr document = dynamicDowncast<Document>(protect(canvasBase())->scriptExecutionContext());
+    auto* document = dynamicDowncast<Document>(protect(canvasBase())->scriptExecutionContext());
     return document ? document->page() : nullptr;
 }
 

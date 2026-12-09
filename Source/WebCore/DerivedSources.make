@@ -1834,6 +1834,8 @@ JS_BINDING_IDLS := \
     $(WebCore)/svg/SVGViewElement.idl \
     $(WebCore)/svg/SVGViewSpec.idl \
     $(WebCore)/svg/SVGZoomAndPan.idl \
+    $(WebCore)/testing/GCTestEventTarget.idl \
+    $(WebCore)/testing/GCTestObject.idl \
     $(WebCore)/testing/InternalSettings.idl \
     $(WebCore)/testing/Internals.idl \
     $(WebCore)/testing/InternalsMapLike.idl \

@@ -68,7 +68,7 @@ void SVGContainerLayout::layoutChildren(bool containerNeedsLayout)
             if (child->isAnonymous()) {
                 ASSERT(is<RenderSVGViewportContainer>(child));
                 needsLayout = true;
-            } else if (RefPtr element = dynamicDowncast<SVGElement>(child->node())) {
+            } else if (GCKeepAlivePtr element = dynamicDowncast<SVGElement>(child->node())) {
                 if (element->hasRelativeLengths()) {
                     // When containerNeedsLayout is false and the layout size changed, we have to check whether this child uses relative lengths
 

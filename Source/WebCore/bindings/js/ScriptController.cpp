@@ -175,7 +175,7 @@ ValueOrException ScriptController::evaluateInWorld(const ScriptSourceCode& sourc
     Ref protector { m_frame.get() };
     SetForScope sourceURLScope(m_sourceURL, &sourceURL);
 
-    if (RefPtr document = m_frame->document()) {
+    if (GCKeepAlivePtr document = m_frame->document()) {
         for (auto& script : document->quirks().scriptsToEvaluateBeforeRunningScriptFromURL(sourceURL))
             evaluateIgnoringException({ WTF::move(script), JSC::SourceTaintedOrigin::Untainted });
     }
@@ -346,7 +346,7 @@ void ScriptController::initScriptForWindowProxy(JSWindowProxy& windowProxy)
 
     windowProxy.window()->setConsoleClient(m_frame->console());
 
-    if (RefPtr document = m_frame->document()) {
+    if (GCKeepAlivePtr document = m_frame->document()) {
         protect(document->contentSecurityPolicy())->didCreateWindowProxy(windowProxy);
         document->addMicrotaskGlobalObject(windowProxy.window());
     }
@@ -475,7 +475,7 @@ TextPosition ScriptController::eventHandlerPosition() const
 
     // FIXME: This location maps to the end of the HTML tag, and not to the
     // exact column number belonging to the event handler attribute.
-    if (RefPtr parser = protect(m_frame->document())->scriptableDocumentParser())
+    if (RefPtr parser = m_frame->document()->scriptableDocumentParser())
         return parser->textPosition();
     return TextPosition();
 }
@@ -518,7 +518,7 @@ bool ScriptController::canAccessFromCurrentOrigin(Frame* frame, Document& access
 
 void ScriptController::updateDocument()
 {
-    RefPtr document = m_frame->document();
+    auto* document = m_frame->document();
     for (auto& jsWindowProxy : protect(windowProxy())->jsWindowProxiesAsVector()) {
         JSLockHolder lock(jsWindowProxy->world().vm());
         downcast<JSDOMWindow>(jsWindowProxy->window())->updateDocument();
@@ -587,7 +587,7 @@ void ScriptController::collectIsolatedContexts(Vector<std::pair<JSC::JSGlobalObj
 {
     for (auto& jsWindowProxy : protect(windowProxy())->jsWindowProxiesAsVector()) {
         auto* lexicalGlobalObject = jsWindowProxy->window();
-        RefPtr origin = protect(protect(downcast<LocalDOMWindow>(jsWindowProxy->wrapped()))->document())->securityOrigin();
+        RefPtr origin = protect(downcast<LocalDOMWindow>(jsWindowProxy->wrapped()))->document()->securityOrigin();
         result.append(std::make_pair(lexicalGlobalObject, WTF::move(origin)));
     }
 }
@@ -686,12 +686,12 @@ ValueOrException ScriptController::executeScriptInWorld(DOMWrapperWorld& world, 
     auto sourceURL = parameters.sourceURL;
     if (!sourceURL.isValid()) {
         // FIXME: This is gross, but when setTimeout() and setInterval() are passed JS strings, the thrown errors should use the frame document URL (according to WPT).
-        sourceURL = protect(m_frame->document())->url();
+        sourceURL = keepAlive(m_frame->document())->url();
     }
 
     switch (parameters.runAsAsyncFunction) {
     case RunAsAsyncFunction::No:
-        return evaluateInWorld(ScriptSourceCode { parameters.source, parameters.taintedness, WTF::move(sourceURL), TextPosition(), JSC::SourceProviderSourceType::Program, CachedScriptFetcher::create(protect(m_frame->document())->charset()) }, world);
+        return evaluateInWorld(ScriptSourceCode { parameters.source, parameters.taintedness, WTF::move(sourceURL), TextPosition(), JSC::SourceProviderSourceType::Program, CachedScriptFetcher::create(keepAlive(m_frame->document())->charset()) }, world);
     case RunAsAsyncFunction::Yes:
         return callInWorld(WTF::move(parameters), world);
     default:
@@ -735,7 +735,7 @@ ValueOrException ScriptController::callInWorld(RunJavaScriptParameters&& paramet
 
     functionStringBuilder.append("){"_s, parameters.source, "})"_s);
 
-    auto sourceCode = ScriptSourceCode { functionStringBuilder.toString(), parameters.taintedness, WTF::move(parameters.sourceURL), TextPosition(), JSC::SourceProviderSourceType::Program, CachedScriptFetcher::create(protect(m_frame->document())->charset()) };
+    auto sourceCode = ScriptSourceCode { functionStringBuilder.toString(), parameters.taintedness, WTF::move(parameters.sourceURL), TextPosition(), JSC::SourceProviderSourceType::Program, CachedScriptFetcher::create(keepAlive(m_frame->document())->charset()) };
     const auto& jsSourceCode = sourceCode.jsSourceCode();
 
     const URL& sourceURL = jsSourceCode.provider()->sourceOrigin().url();
@@ -875,7 +875,7 @@ bool ScriptController::canExecuteScripts(ReasonForCallingCanExecuteScripts reaso
     if (m_frame->document() && m_frame->document()->isSandboxed(SandboxFlag::Scripts)) {
         // FIXME: This message should be moved off the console once a solution to https://bugs.webkit.org/show_bug.cgi?id=103274 exists.
         if (reason == ReasonForCallingCanExecuteScripts::AboutToExecuteScript || reason == ReasonForCallingCanExecuteScripts::AboutToCreateEventListener)
-            protect(m_frame->document())->addConsoleMessage(MessageSource::Security, MessageLevel::Error, makeString("Blocked script execution in '"_s, protect(m_frame->document())->url().stringCenterEllipsizedToLength(), "' because the document's frame is sandboxed and the 'allow-scripts' permission is not set."_s));
+            m_frame->document()->addConsoleMessage(MessageSource::Security, MessageLevel::Error, makeString("Blocked script execution in '"_s, keepAlive(m_frame->document())->url().stringCenterEllipsizedToLength(), "' because the document's frame is sandboxed and the 'allow-scripts' permission is not set."_s));
         return false;
     }
 
@@ -892,7 +892,7 @@ void ScriptController::executeJavaScriptURL(const URL& url, const NavigationActi
     // We need to hold onto the Frame here because executing script can
     // destroy the frame.
     Ref frame = m_frame.get();
-    RefPtr ownerDocument = m_frame->document();
+    GCKeepAlivePtr ownerDocument = m_frame->document();
 
     RefPtr requesterSecurityOrigin = action.requester() ? action.requester()->securityOrigin.ptr() : nullptr;
     if (requesterSecurityOrigin && !isPlatformObjectSameOrigin(*requesterSecurityOrigin, action.requester()->agentClusterIdentifier, protect(ownerDocument->securityOrigin()), ownerDocument->agentClusterIdentifier()))
@@ -1026,7 +1026,7 @@ void ScriptController::registerImportMap(const ScriptSourceCode& sourceCode, con
 
 bool ScriptController::registerSpeculationRules(Node& sourceNode, const ScriptSourceCode& sourceCode, const URL& baseURL)
 {
-    RefPtr document = m_frame->document();
+    GCKeepAlivePtr document = m_frame->document();
     if (!document || !document->settings().speculationRulesPrefetchEnabled())
         return false;
 

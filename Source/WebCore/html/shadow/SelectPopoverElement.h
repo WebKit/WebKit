@@ -32,10 +32,9 @@ namespace WebCore {
 class HTMLSelectElement;
 
 class SelectPopoverElement final : public HTMLDivElement {
-    WTF_MAKE_TZONE_ALLOCATED(SelectPopoverElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SelectPopoverElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SelectPopoverElement);
 public:
-    NODELETE static Ref<SelectPopoverElement> create(Document&);
+    NODELETE static SelectPopoverElement& create(Document&);
 
     NODELETE HTMLSelectElement* selectElement() const;
 

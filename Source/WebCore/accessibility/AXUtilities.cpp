@@ -169,7 +169,7 @@ CheckedPtr<RenderImage> toSimpleImage(RenderObject& renderer)
     if (renderImage->imageMap())
         return nullptr;
 
-    if (RefPtr imgElement = dynamicDowncast<HTMLImageElement>(node); imgElement && imgElement->hasAttributeWithoutSynchronization(usemapAttr))
+    if (auto* imgElement = dynamicDowncast<HTMLImageElement>(node); imgElement && imgElement->hasAttributeWithoutSynchronization(usemapAttr))
         return nullptr;
 
 #if ENABLE(VIDEO)

@@ -78,5 +78,5 @@ enum XMLHttpRequestResponseType {
     attribute XMLHttpRequestResponseType responseType;
     [CachedAttribute, CustomGetter] readonly attribute any response;
     readonly attribute USVString responseText;
-    [Exposed=Window] readonly attribute Document? responseXML;
+    [Exposed=Window, CustomGetter] readonly attribute Document? responseXML;
 };

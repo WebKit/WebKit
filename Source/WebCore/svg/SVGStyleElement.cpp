@@ -26,6 +26,7 @@
 #include "CSSStyleSheet.h"
 #include "CommonAtomStrings.h"
 #include "Document.h"
+#include "JSSVGStyleElement.h"
 #include "MediaQueryParser.h"
 #include "NodeName.h"
 #include "SVGElementInlines.h"
@@ -36,7 +37,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGStyleElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(SVGStyleElement);
 
 inline SVGStyleElement::SVGStyleElement(const QualifiedName& tagName, Document& document, bool createdByParser)
     : SVGElement(tagName, document, PropertyRegistry::singleton())
@@ -47,12 +48,13 @@ inline SVGStyleElement::SVGStyleElement(const QualifiedName& tagName, Document& 
 
 SVGStyleElement::~SVGStyleElement()
 {
-    m_styleSheetOwner.clearDocumentData(*this);
+    // As in ~HTMLStyleElement.
+    ASSERT(isConnected() || !m_styleSheetOwner.sheet());
 }
 
-Ref<SVGStyleElement> SVGStyleElement::create(const QualifiedName& tagName, Document& document, bool createdByParser)
+SVGStyleElement& SVGStyleElement::create(const QualifiedName& tagName, Document& document, bool createdByParser)
 {
-    return adoptRef(*new SVGStyleElement(tagName, document, createdByParser));
+    return *new SVGStyleElement(tagName, document, createdByParser);
 }
 
 bool SVGStyleElement::disabled() const
@@ -87,7 +89,7 @@ void SVGStyleElement::attributeChanged(const QualifiedName& name, const AtomStri
     case AttributeNames::mediaAttr:
         m_styleSheetOwner.setMedia(newValue);
         if (RefPtr sheet = this->sheet()) {
-            sheet->setMediaQueries(MQ::MediaQueryParser::parse(newValue, protect(document())->cssParserContext()));
+            sheet->setMediaQueries(MQ::MediaQueryParser::parse(newValue, keepAlive(document())->cssParserContext()));
             if (CheckedPtr scope = m_styleSheetOwner.styleScope())
                 scope->didChangeStyleSheetContents();
         } else

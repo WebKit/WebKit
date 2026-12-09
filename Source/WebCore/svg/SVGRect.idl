@@ -23,6 +23,7 @@
 // https://www.w3.org/TR/SVG11/types.html#InterfaceSVGRect
 
 [
+    JSCustomMarkFunction,
     Exposed=Window
 ] interface SVGRect {
     attribute float x;

@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html>
+<body>
+<div id="container"></div>
+<script src="../../../resources/js-test.js"></script>
+<script>
+description("Nodes the parser created unexposed get exposed, with expandos and out-of-line properties, while allocation-driven collections run. The collector skips the Structure and butterfly of a cell only while it is unexposed; exposure re-greys a visited cell, so nothing is lost.");
+
+const container = document.getElementById("container");
+const rounds = 4;
+const count = 3000;
+var failures = 0;
+var checked = 0;
+var retained = [];
+
+function makeGarbage()
+{
+    let array = [];
+    for (let i = 0; i < 400; ++i)
+        array.push({ index: i, text: "garbage" + i, list: [i, i + 1] });
+    return array.length;
+}
+
+for (let round = 0; round < rounds; ++round) {
+    container.innerHTML = "<span>text</span><b><i>nested</i></b>".repeat(count);
+    let index = 0;
+    for (let node = container.firstChild; node; node = node.nextSibling, ++index) {
+        node.expando = { round, index };
+        for (let k = 0; k < 6; ++k)
+            node["property" + k] = { value: k * index };
+        if (node.firstChild)
+            node.firstChild.childExpando = "child" + index;
+        if (!(index % 32))
+            makeGarbage();
+    }
+    gc();
+    index = 0;
+    for (let node = container.firstChild; node; node = node.nextSibling, ++index) {
+        ++checked;
+        if (!node.expando || node.expando.round !== round || node.expando.index !== index
+            || node.property5.value !== 5 * index || node.firstChild.childExpando !== "child" + index
+            || Object.getPrototypeOf(node) !== (node.localName == "span" ? HTMLSpanElement.prototype : HTMLElement.prototype))
+            ++failures;
+    }
+    // Keep some exposed nodes of every round alive after their tree is replaced.
+    retained.push(container.childNodes[7]);
+}
+gc();
+for (let round = 0; round < rounds; ++round) {
+    if (retained[round].expando.round !== round || retained[round].property5.value !== 35 || retained[round].firstChild.childExpando !== "child7")
+        ++failures;
+}
+
+container.remove();
+shouldBe("checked", String(rounds * count * 2));
+shouldBe("failures", "0");
+</script>
+</body>
+</html>

@@ -33,6 +33,7 @@
 #include "EventLoop.h"
 #include "EventTargetInlines.h"
 #include "ScriptExecutionContextInlines.h"
+#include "GCAllocation.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
@@ -76,6 +77,11 @@ ActiveDOMObject::~ActiveDOMObject()
 {
     ASSERT(canCurrentThreadIDAccessThreadLocalData(m_creationThreadID));
 
+    // As in ~ContextDestructionObserver: the context's set of active DOM objects is weak, and a sweep must
+    // neither touch a context that may be dead nor pin a live one (phase3-spec §7.1, W).
+    if (isInGCDestructor())
+        return;
+
     // ActiveDOMObject may be inherited by a sub-class whose life-cycle
     // exceeds that of the associated ScriptExecutionContext. In those cases,
     // m_scriptExecutionContext would/should have been nullified by
@@ -115,9 +121,9 @@ void ActiveDOMObject::didMoveToNewDocument(Document& newDocument)
 {
     if (RefPtr context = scriptExecutionContext())
         context->willDestroyActiveDOMObject(*this);
-    Ref newScriptExecutionContext = newDocument.contextDocument();
-    observeContext(newScriptExecutionContext.ptr());
-    newScriptExecutionContext->didCreateActiveDOMObject(*this);
+    auto& newScriptExecutionContext = newDocument.contextDocument();
+    observeContext(&newScriptExecutionContext);
+    newScriptExecutionContext.didCreateActiveDOMObject(*this);
 }
 
 void ActiveDOMObject::suspend(ReasonForSuspension)

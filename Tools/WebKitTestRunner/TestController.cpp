@@ -2024,6 +2024,20 @@ void TestController::checkForWorldLeaks()
     if (!m_checkForWorldLeaks || !TestController::singleton().mainWebView())
         return;
 
+    // The layer tree of the page that was navigated away from stays in the web process until its next rendering
+    // update, and a video layer's hosting context there (VideoPresentationManager, PlaybackSessionManager) holds
+    // its video element, and so the element's document, until the layer leaves the tree. Let that update happen,
+    // so that the check sees only documents that nothing will release.
+    // The callback may come after the timeout: it names its request instead of pointing at this frame.
+    static uintptr_t lastRequest;
+    static bool gotPresentationUpdate;
+    gotPresentationUpdate = false;
+    WKPageCallAfterNextPresentationUpdate(mainWebView()->page(), reinterpret_cast<void*>(++lastRequest), [](WKErrorRef, void* context) {
+        if (reinterpret_cast<uintptr_t>(context) == lastRequest)
+            gotPresentationUpdate = true;
+    });
+    runUntil(gotPresentationUpdate, defaultShortTimeout);
+
     AsyncTask([]() {
         // This runs at the end of a series of tests. It clears caches, runs a GC and then fetches the list of documents.
         WKPagePostMessageToInjectedBundle(TestController::singleton().mainWebView()->page(), toWK("CheckForWorldLeaks").get(), nullptr);
@@ -2088,6 +2102,11 @@ void TestController::findAndDumpWorldLeaks()
     }
     if (!reportedAnyLeaks)
         builder.append("no abandoned documents\n"_s);
+
+    // GC DOM objects still pinned at the last leak check, one per line in Internals::gcDOMPinnedObjects()'s
+    // "<type> <pin count>" format. webkitpy checks them against LayoutTests/gc-dom-allowed-pins.txt.
+    for (auto& entry : m_gcDOMPinnedObjects)
+        builder.append("GC DOM PIN: "_s, entry, '\n');
 
     dumpResponse(builder.toString());
 }
@@ -3625,6 +3644,15 @@ void TestController::didReceiveMessageFromInjectedBundle(WKStringRef messageName
         return;
     }
 #endif
+
+    if (WKStringIsEqualToUTF8CString(messageName, "GCDOMPinnedObjects")) {
+        m_gcDOMPinnedObjects.clear();
+        if (auto array = dynamic_wk_cast<WKArrayRef>(messageBody)) {
+            for (size_t i = 0; i < WKArrayGetSize(array); ++i)
+                m_gcDOMPinnedObjects.append(toWTFString(dynamic_wk_cast<WKStringRef>(WKArrayGetItemAtIndex(array, i))));
+        }
+        return;
+    }
 
     if (WKStringIsEqualToUTF8CString(messageName, "LiveDocuments")) {
         didReceiveLiveDocumentsList(dynamic_wk_cast<WKArrayRef>(messageBody));

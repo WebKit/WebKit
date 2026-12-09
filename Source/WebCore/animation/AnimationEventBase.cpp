@@ -33,19 +33,17 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(AnimationEventBase);
-
 AnimationEventBase::AnimationEventBase(enum EventInterfaceType eventInterface, const AtomString& type, WebAnimation* animation, std::optional<Seconds> scheduledTime)
     : Event(eventInterface, type, CanBubble::Yes, IsCancelable::No)
-    , m_animation(animation)
     , m_scheduledTime(scheduledTime)
 {
+    m_animation.set(*this, animation);
 }
 
 AnimationEventBase::AnimationEventBase(enum EventInterfaceType eventInterface, const AtomString& type, EventInit&& initializer, IsTrusted isTrusted, RefPtr<WebAnimation>&& animation)
     : Event(eventInterface, type, WTF::move(initializer), isTrusted)
-    , m_animation(WTF::move(animation))
 {
+    m_animation.set(*this, WTF::move(animation));
 }
 
 AnimationEventBase::~AnimationEventBase() = default;

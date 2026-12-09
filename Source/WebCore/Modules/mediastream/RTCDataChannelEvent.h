@@ -34,7 +34,7 @@
 namespace WebCore {
 
 class RTCDataChannelEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(RTCDataChannelEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(RTCDataChannelEvent);
 public:
     struct Init : EventInit {
         Ref<RTCDataChannel> channel;

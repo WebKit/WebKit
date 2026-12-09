@@ -75,7 +75,7 @@ SpeechSynthesis* LocalDOMWindowSpeechSynthesis::speechSynthesis(DOMWindow& windo
 SpeechSynthesis* LocalDOMWindowSpeechSynthesis::speechSynthesis()
 {
     if (!m_speechSynthesis && frame()) {
-        if (RefPtr document = frame()->document())
+        if (GCKeepAlivePtr document = frame()->document())
             lazyInitialize(m_speechSynthesis, SpeechSynthesis::create(*document));
     }
     return m_speechSynthesis.get();

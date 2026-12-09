@@ -800,7 +800,7 @@ bool RenderTreeUpdater::GeneratedContent::needsPseudoElement(const Style::Comput
 
 void RenderTreeUpdater::GeneratedContent::removeBeforePseudoElement(Element& element, RenderTreeBuilder& builder)
 {
-    RefPtr pseudoElement = element.beforePseudoElement();
+    GCKeepAlivePtr pseudoElement = element.beforePseudoElement();
     if (!pseudoElement)
         return;
     tearDownRenderers(*pseudoElement, TeardownType::Full, builder);
@@ -809,7 +809,7 @@ void RenderTreeUpdater::GeneratedContent::removeBeforePseudoElement(Element& ele
 
 void RenderTreeUpdater::GeneratedContent::removeAfterPseudoElement(Element& element, RenderTreeBuilder& builder)
 {
-    RefPtr pseudoElement = element.afterPseudoElement();
+    GCKeepAlivePtr pseudoElement = element.afterPseudoElement();
     if (!pseudoElement)
         return;
     tearDownRenderers(*pseudoElement, TeardownType::Full, builder);
@@ -836,7 +836,7 @@ void RenderTreeUpdater::GeneratedContent::updateWritingSuggestionsRenderer(Rende
         return;
 
     Ref editor = m_updater.m_document->editor();
-    RefPtr nodeBeforeWritingSuggestions = editor->nodeBeforeWritingSuggestions();
+    GCKeepAlivePtr nodeBeforeWritingSuggestions = editor->nodeBeforeWritingSuggestions();
     if (!nodeBeforeWritingSuggestions)
         return;
 
@@ -926,7 +926,7 @@ void RenderTreeUpdater::GeneratedContent::updateWritingSuggestionsRenderer(Rende
             return;
         }
 
-        RefPtr prefixNode = nodeBeforeWritingSuggestionsTextRenderer->textNode();
+        GCKeepAlivePtr prefixNode = nodeBeforeWritingSuggestionsTextRenderer->textNode();
         if (!prefixNode) {
             ASSERT_NOT_REACHED();
             destroyWritingSuggestionsIfNeeded();

@@ -28,17 +28,18 @@
 
 #include "Event.h"
 #include "EventNames.h"
+#include "JSHTMLDivElement.h"
 #include "MouseEvent.h"
 #include "TextFieldInputType.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(AutoFillButtonElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(AutoFillButtonElement, HTMLDivElement);
 
-Ref<AutoFillButtonElement> AutoFillButtonElement::create(Document& document, AutoFillButtonOwner& owner)
+AutoFillButtonElement& AutoFillButtonElement::create(Document& document, AutoFillButtonOwner& owner)
 {
-    return adoptRef(*new AutoFillButtonElement(document, owner));
+    return *new AutoFillButtonElement(document, owner);
 }
 
 AutoFillButtonElement::AutoFillButtonElement(Document& document, AutoFillButtonOwner& owner)

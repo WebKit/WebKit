@@ -95,7 +95,7 @@ void MediaResourceLoader::sendH2Ping(const URL& url, CompletionHandler<void(std:
 {
     assertIsMainThread();
 
-    RefPtr document = this->document();
+    GCKeepAlivePtr document = this->document();
     if (!document)
         return completionHandler(makeUnexpected(internalError(url)));
 
@@ -121,7 +121,7 @@ RefPtr<PlatformMediaResource> MediaResourceLoader::requestResource(ResourceReque
 {
     assertIsMainThread();
 
-    RefPtr document = this->document();
+    GCKeepAlivePtr document = this->document();
     if (!document)
         return nullptr;
 
@@ -133,7 +133,7 @@ RefPtr<PlatformMediaResource> MediaResourceLoader::requestResource(ResourceReque
 
     request.setRequester(ResourceRequestRequester::Media);
 
-    if (RefPtr element = m_element.get())
+    if (GCKeepAlivePtr element = m_element.get())
         request.setInspectorInitiatorNodeIdentifier(InspectorInstrumentation::identifierForNode(*element));
 
 #if PLATFORM(MAC)
@@ -163,7 +163,7 @@ RefPtr<PlatformMediaResource> MediaResourceLoader::requestResource(ResourceReque
     loaderOptions.destination = m_destination;
     loaderOptions.loadedFromOpaqueSource = computeLoadedFromOpaqueSource(*document, m_nonOpaqueLoadURLs, request.url(), m_loadedFromOpaqueSource);
     auto cachedRequest = createPotentialAccessControlRequest(WTF::move(request), WTF::move(loaderOptions), *document, m_crossOriginMode);
-    if (RefPtr element = m_element.get())
+    if (auto* element = m_element.get())
         cachedRequest.setInitiator(*element);
 
     RefPtr<CachedRawResource> resource;

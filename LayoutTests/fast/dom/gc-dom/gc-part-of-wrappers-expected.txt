@@ -1,0 +1,48 @@
+Ref-forwarding parts ([GCPartOf]: classList, relList, attributes, dataset, validity, implementation, canvas contexts, DataTransfer items): identity and expandos survive GC, and a part keeps its owner alive and usable.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS div.classList.expando is "classList"
+PASS anchor.relList.expando is "relList"
+PASS div.attributes.expando is "attributes"
+PASS div.dataset[datasetKey] is "dataset"
+PASS div.dataset.key is "value"
+PASS input.validity.expando is "validity"
+PASS document.implementation.expando is "implementation"
+PASS canvas2d.getContext('2d').expando is "2d"
+PASS canvasWebGL.getContext('webgl').expando is "webgl"
+PASS canvasWebGL2.getContext('webgl2').expando is "webgl2"
+PASS div.classList === savedClassList is true
+PASS div.attributes === savedAttributes is true
+PASS div.dataset === savedDataset is true
+PASS input.validity === savedValidity is true
+PASS canvas2d.getContext('2d') === saved2d is true
+PASS canvasBitmap.getContext('bitmaprenderer') === savedBitmap is true
+PASS canvasBitmap.getContext('bitmaprenderer').expando is "bitmaprenderer"
+PASS dataTransfer.items === savedItems is true
+PASS dataTransfer.items.expando is "items"
+PASS held.classList.value is "x y z"
+PASS held.attributes.getNamedItem('title').value is "detached title"
+PASS held.attributes.getNamedItem('class').ownerElement.className is "x y z"
+PASS held.dataset.key is "detached value"
+PASS held.validity.valueMissing is true
+PASS held.implementation.createDocumentType('html', '', '').ownerDocument.title is "detached document"
+PASS held.context2d.canvas.width is 7
+PASS held.webgl.canvas.width is 7
+PASS held.webgl2.canvas.width is 7
+PASS held.bitmaprenderer.canvas.width is 7
+PASS held.offscreen2d.canvas.width is 9
+PASS held.offscreenWebGL.canvas.width is 9
+PASS held.offscreenWebGL2.canvas.width is 9
+PASS held.offscreenBitmaprenderer.canvas.width is 9
+PASS held.items.length is 1
+PASS held.items[0].type is "text/plain"
+PASS held.attributes.getNamedItem('class').ownerElement.ownerExpando is "owner"
+PASS div.classList.expando is "classList"
+PASS held.classList.value is "x y z"
+PASS workerResult is "2d: 11 2d, webgl: 11 webgl, webgl2: 11 webgl2, bitmaprenderer: 11 bitmaprenderer"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

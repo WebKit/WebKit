@@ -55,11 +55,12 @@ private:
 
     AtomString youTubeURL(const AtomString& rawURL);
 
-    bool willCreateRenderer() final { return m_embedShadowElement; }
+    bool willCreateRenderer() final;
     RenderPtr<RenderElement> createElementRenderer(HTMLPlugInElement&, UniqueRef<Style::ComputedStyle>&&, const RenderTreePosition&) final;
 
     WeakPtr<HTMLPlugInElement, WeakPtrImplWithEventTargetData> m_parentElement;
-    const RefPtr<YouTubeEmbedShadowElement> m_embedShadowElement;
+    // In the plugin element's user agent shadow tree, which keeps it; weak with GC nodes (phase3-spec §8.1).
+    WeakPtr<YouTubeEmbedShadowElement, WeakPtrImplWithEventTargetData> m_embedShadowElement;
     HashMap<AtomString, AtomString> m_attributes;
 };
 

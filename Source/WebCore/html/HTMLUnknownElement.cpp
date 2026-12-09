@@ -26,11 +26,12 @@
 #include "config.h"
 #include "HTMLUnknownElement.h"
 
+#include "JSHTMLUnknownElement.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLUnknownElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLUnknownElement);
 
 HTMLUnknownElement::~HTMLUnknownElement() = default;
 

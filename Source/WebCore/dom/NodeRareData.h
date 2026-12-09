@@ -45,6 +45,20 @@ class RadioNodeList;
 template<typename ListType> struct NodeListTypeIdentifier;
 
 DECLARE_ALLOCATOR_WITH_HEAP_IDENTIFIER(NodeListsNodeData);
+
+// GC DOM: the lists and collections are GC objects, cached here weakly. When a list dies, the GC
+// clears its WeakPtrs at the end of the collection, before the list is swept, so a dead list is
+// never handed out again. Its destructor (which runs later, at sweep) then removes its entry. By
+// that time the entry may be null (cleared) or may hold a newer list for the same key, which must
+// stay. Never hold a Ref to a cached list here: that would pin it, and through its owner node the
+// whole tree.
+//
+// The owner node can die in the same collection as the list, so a dead list's destructor removes
+// nothing: the add functions drop cleared entries instead, when a map has doubled since.
+//
+// Creating a list allocates a GC cell, which can lazily sweep dead lists, whose destructors remove
+// their entries and can delete this object. So the add/ensure functions never touch `this` (or hold
+// an iterator) across the allocation; they re-fetch the cache from the owner node afterwards.
 class NodeListsNodeData {
     WTF_MAKE_NONCOPYABLE(NodeListsNodeData);
     WTF_DEPRECATED_MAKE_STRUCT_FAST_ALLOCATED_WITH_HEAP_IDENTIFIER(NodeListsNodeData, NodeListsNodeData);
@@ -60,18 +74,20 @@ public:
     Ref<ChildNodeList> ensureChildNodeList(ContainerNode& node)
     {
         ASSERT(!m_emptyChildNodeList);
-        if (m_childNodeList)
-            return *m_childNodeList;
-        Ref list = ChildNodeList::create(node);
-        m_childNodeList = list.ptr();
+        if (RefPtr childNodeList = m_childNodeList.get())
+            return childNodeList.releaseNonNull();
+        Ref list = ChildNodeList::create(node); // May delete this.
+        node.ensureNodeLists().m_childNodeList = list.ptr();
         return list;
     }
 
-    void removeChildNodeList(ChildNodeList* list)
+    void removeChildNodeList(ChildNodeList& list)
     {
-        ASSERT(m_childNodeList == list);
-        Ref ownerNode = list->ownerNode();
-        if (deleteThisAndUpdateNodeRareDataIfAboutToRemoveLastList(ownerNode))
+        auto* current = m_childNodeList.get();
+        if (current && current != &list)
+            return; // Replaced by a newer list after this one died.
+        GCKeepAliveRef ownerNode = list.ownerNode();
+        if (deleteThisAndUpdateNodeRareDataIfRemovingLastList(ownerNode, current ? 1 : 0))
             return;
         m_childNodeList = nullptr;
     }
@@ -79,18 +95,20 @@ public:
     Ref<EmptyNodeList> ensureEmptyChildNodeList(Node& node)
     {
         ASSERT(!m_childNodeList);
-        if (m_emptyChildNodeList)
-            return *m_emptyChildNodeList;
-        Ref list = EmptyNodeList::create(node);
-        m_emptyChildNodeList = list.ptr();
+        if (RefPtr emptyChildNodeList = m_emptyChildNodeList.get())
+            return emptyChildNodeList.releaseNonNull();
+        Ref list = EmptyNodeList::create(node); // May delete this.
+        node.ensureNodeLists().m_emptyChildNodeList = list.ptr();
         return list;
     }
 
-    void removeEmptyChildNodeList(EmptyNodeList* list)
+    void removeEmptyChildNodeList(EmptyNodeList& list)
     {
-        ASSERT(m_emptyChildNodeList == list);
-        Ref ownerNode = list->ownerNode();
-        if (deleteThisAndUpdateNodeRareDataIfAboutToRemoveLastList(ownerNode))
+        auto* current = m_emptyChildNodeList.get();
+        if (current && current != &list)
+            return; // Replaced by a newer list after this one died.
+        GCKeepAliveRef ownerNode = list.ownerNode();
+        if (deleteThisAndUpdateNodeRareDataIfRemovingLastList(ownerNode, current ? 1 : 0))
             return;
         m_emptyChildNodeList = nullptr;
     }
@@ -104,82 +122,104 @@ public:
         static const bool safeToCompareToEmptyOrDeleted = DefaultHash<AtomString>::safeToCompareToEmptyOrDeleted;
     };
 
-    using NodeListCacheMap = HashMap<std::pair<unsigned char, AtomString>, LiveNodeList*, NodeListCacheMapEntryHash>;
-    using CollectionCacheMap = HashMap<std::pair<std::underlying_type_t<CollectionType>, AtomString>, HTMLCollection*, NodeListCacheMapEntryHash>;
-    using TagCollectionNSCache = HashMap<QualifiedName, TagCollectionNS*>;
+    using NodeListCacheMap = HashMap<std::pair<unsigned char, AtomString>, WeakPtr<LiveNodeList>, NodeListCacheMapEntryHash>;
+    using CollectionCacheMap = HashMap<std::pair<std::underlying_type_t<CollectionType>, AtomString>, WeakPtr<HTMLCollection>, NodeListCacheMapEntryHash>;
+    using TagCollectionNSCache = HashMap<QualifiedName, WeakPtr<TagCollectionNS>>;
 
     template<typename T, typename ContainerType>
     ALWAYS_INLINE Ref<T> addCacheWithAtomName(ContainerType& container, const AtomString& name)
     {
-        auto result = m_atomNameCaches.fastAdd(namedNodeListKey<T>(name), nullptr);
-        if (!result.isNewEntry)
-            return downcast<T>(*result.iterator->value);
-        Ref list = T::create(container, name);
-        result.iterator->value = list.ptr();
+        auto key = namedNodeListKey<T>(name);
+        if (auto iterator = m_atomNameCaches.find(key); iterator != m_atomNameCaches.end()) {
+            if (RefPtr list = iterator->value.get())
+                return downcast<T>(list.releaseNonNull());
+        }
+        Ref list = T::create(container, name); // May delete this.
+        auto& lists = container.ensureNodeLists();
+        removeClearedEntriesIfNeeded(lists.m_atomNameCaches);
+        lists.m_atomNameCaches.set(WTF::move(key), list.ptr());
         return list;
     }
 
     ALWAYS_INLINE Ref<TagCollectionNS> addCachedTagCollectionNS(ContainerNode& node, const AtomString& namespaceURI, const AtomString& localName)
     {
-        auto result = m_tagCollectionNSCache.fastAdd(QualifiedName { nullAtom(), localName, namespaceURI }, nullptr);
-        if (!result.isNewEntry)
-            return *result.iterator->value;
+        QualifiedName key { nullAtom(), localName, namespaceURI };
+        if (auto iterator = m_tagCollectionNSCache.find(key); iterator != m_tagCollectionNSCache.end()) {
+            if (RefPtr list = iterator->value.get())
+                return list.releaseNonNull();
+        }
 
-        Ref list = TagCollectionNS::create(node, namespaceURI, localName);
-        result.iterator->value = list.ptr();
+        Ref list = TagCollectionNS::create(node, namespaceURI, localName); // May delete this.
+        auto& lists = node.ensureNodeLists();
+        removeClearedEntriesIfNeeded(lists.m_tagCollectionNSCache);
+        lists.m_tagCollectionNSCache.set(WTF::move(key), list.ptr());
         return list;
     }
 
     template<typename T, typename ContainerType>
     ALWAYS_INLINE Ref<T> addCachedCollection(ContainerType& container, const AtomString& name)
     {
-        auto result = m_cachedCollections.fastAdd(namedCollectionKey(CollectionClassTraits<T>::collectionType, name), nullptr);
-        if (!result.isNewEntry)
-            return downcast<T>(*result.iterator->value);
+        auto key = namedCollectionKey(CollectionClassTraits<T>::collectionType, name);
+        if (auto iterator = m_cachedCollections.find(key); iterator != m_cachedCollections.end()) {
+            if (RefPtr collection = iterator->value.get())
+                return downcast<T>(collection.releaseNonNull());
+        }
 
-        Ref list = T::create(container, CollectionClassTraits<T>::collectionType, name);
-        result.iterator->value = list.ptr();
+        Ref list = T::create(container, CollectionClassTraits<T>::collectionType, name); // May delete this.
+        auto& lists = container.ensureNodeLists();
+        removeClearedEntriesIfNeeded(lists.m_cachedCollections);
+        lists.m_cachedCollections.set(WTF::move(key), list.ptr());
         return list;
     }
 
     template<typename T, typename ContainerType>
     ALWAYS_INLINE Ref<T> addCachedCollection(ContainerType& container)
     {
-        auto result = m_cachedCollections.fastAdd(namedCollectionKey(CollectionClassTraits<T>::collectionType, starAtom()), nullptr);
-        if (!result.isNewEntry)
-            return downcast<T>(*result.iterator->value);
+        auto key = namedCollectionKey(CollectionClassTraits<T>::collectionType, starAtom());
+        if (auto iterator = m_cachedCollections.find(key); iterator != m_cachedCollections.end()) {
+            if (RefPtr collection = iterator->value.get())
+                return downcast<T>(collection.releaseNonNull());
+        }
 
-        Ref list = T::create(container, CollectionClassTraits<T>::collectionType);
-        result.iterator->value = list.ptr();
+        Ref list = T::create(container, CollectionClassTraits<T>::collectionType); // May delete this.
+        auto& lists = container.ensureNodeLists();
+        removeClearedEntriesIfNeeded(lists.m_cachedCollections);
+        lists.m_cachedCollections.set(WTF::move(key), list.ptr());
         return list;
     }
 
     template<typename T>
     T* cachedCollection(CollectionType collectionType)
     {
+        auto iterator = m_cachedCollections.find(namedCollectionKey(collectionType, starAtom()));
+        if (iterator == m_cachedCollections.end())
+            return nullptr;
         if constexpr (std::same_as<T, HTMLCollection>)
-            return m_cachedCollections.get(namedCollectionKey(collectionType, starAtom()));
+            return iterator->value.get();
         else
-            return downcast<T>(m_cachedCollections.get(namedCollectionKey(collectionType, starAtom())));
+            return downcast<T>(iterator->value.get());
     }
 
     template<typename NodeListType>
     void removeCacheWithAtomName(NodeListType& list, const AtomString& name)
     {
-        ASSERT(&list == m_atomNameCaches.get(namedNodeListKey<NodeListType>(name)));
-        Ref<Node> ownerNode = list.ownerNode();
-        if (deleteThisAndUpdateNodeRareDataIfAboutToRemoveLastList(ownerNode))
+        auto iterator = m_atomNameCaches.find(namedNodeListKey<NodeListType>(name));
+        if (iterator == m_atomNameCaches.end() || !isEntryOf(iterator->value, list))
             return;
-        m_atomNameCaches.remove(namedNodeListKey<NodeListType>(name));
+        Ref<Node> ownerNode = list.ownerNode();
+        if (deleteThisAndUpdateNodeRareDataIfRemovingLastList(ownerNode, 1))
+            return;
+        m_atomNameCaches.remove(iterator);
     }
 
     void removeCachedTagCollectionNS(HTMLCollection& collection, const AtomString& namespaceURI, const AtomString& localName)
     {
-        QualifiedName name(nullAtom(), localName, namespaceURI);
-        ASSERT(&collection == m_tagCollectionNSCache.get(name));
-        if (deleteThisAndUpdateNodeRareDataIfAboutToRemoveLastList(collection.ownerNode()))
+        auto iterator = m_tagCollectionNSCache.find(QualifiedName { nullAtom(), localName, namespaceURI });
+        if (iterator == m_tagCollectionNSCache.end() || !isEntryOf(iterator->value, collection))
             return;
-        m_tagCollectionNSCache.remove(name);
+        if (deleteThisAndUpdateNodeRareDataIfRemovingLastList(collection.ownerNode(), 1))
+            return;
+        m_tagCollectionNSCache.remove(iterator);
     }
 
     inline void removeCachedCollection(HTMLCollection*, const AtomString& = starAtom());
@@ -206,11 +246,27 @@ private:
         return std::pair<unsigned char, AtomString>(NodeListTypeIdentifier<NodeListType>::value(), name);
     }
 
-    bool deleteThisAndUpdateNodeRareDataIfAboutToRemoveLastList(Node&);
+    // A dying list's entry: cleared by the GC, or (when no GC ran, e.g. at VM teardown) still the list.
+    template<typename EntryType> static bool isEntryOf(const WeakPtr<EntryType>& entry, const NodeList& list)
+    {
+        auto* current = entry.get();
+        return !current || static_cast<const NodeList*>(current) == &list;
+    }
+
+    // GC nodes: the entries of dead lists stay (cleared) until here. Amortized O(1) per add.
+    template<typename Map> static void removeClearedEntriesIfNeeded(Map& map)
+    {
+        auto size = map.size();
+        if (size >= 8 && !(size & (size - 1)))
+            map.removeIf([](auto& entry) { return !entry.value; });
+    }
+
+    // occupiedSlotsOfRemovedList is how many of the slots this counts belong to the list being removed.
+    bool deleteThisAndUpdateNodeRareDataIfRemovingLastList(Node&, size_t occupiedSlotsOfRemovedList);
 
     // These two are currently mutually exclusive and could be unioned. Not very important as this class is large anyway.
-    SingleThreadWeakPtr<ChildNodeList> m_childNodeList;
-    SingleThreadWeakPtr<EmptyNodeList> m_emptyChildNodeList;
+    WeakPtr<ChildNodeList> m_childNodeList;
+    WeakPtr<EmptyNodeList> m_emptyChildNodeList;
 
     NodeListCacheMap m_atomNameCaches;
     TagCollectionNSCache m_tagCollectionNSCache;
@@ -337,15 +393,17 @@ template<> struct NodeListTypeIdentifier<LabelsNodeList> {
     static constexpr unsigned char value() { return 2; }
 };
 
-inline bool NodeListsNodeData::deleteThisAndUpdateNodeRareDataIfAboutToRemoveLastList(Node& ownerNode)
+inline bool NodeListsNodeData::deleteThisAndUpdateNodeRareDataIfRemovingLastList(Node& ownerNode, size_t occupiedSlotsOfRemovedList)
 {
     ASSERT(ownerNode.nodeLists() == this);
-    size_t listsCount = (m_childNodeList ? 1 : 0)
+    // Map entries count until their list's destructor removes them, even once the GC cleared them.
+    size_t occupiedSlots = (m_childNodeList ? 1 : 0)
         + (m_emptyChildNodeList ? 1 : 0)
         + m_atomNameCaches.size()
         + m_tagCollectionNSCache.size()
         + m_cachedCollections.size();
-    if (listsCount != 1)
+    ASSERT(occupiedSlots >= occupiedSlotsOfRemovedList);
+    if (occupiedSlots != occupiedSlotsOfRemovedList)
         return false;
     ownerNode.clearNodeLists();
     return true;

@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include <WebCore/GCWeakPtrFactoryVerifier.h>
 #include <wtf/AbstractRefCountedAndCanMakeWeakPtr.h>
 
 namespace WebCore {
@@ -33,6 +34,8 @@ class MessageClientForTesting;
 
 class MessageTargetForTesting : public AbstractRefCountedAndCanMakeWeakPtr<MessageTargetForTesting> {
 public:
+    // WTF/WeakPtrFactory.h hook: a GC weak pointer base (GCWeakPtrFactoryVerifier.h).
+    void weakPtrFactoryDidCreateImpl() const { gcWeakPtrFactoryDidCreateImpl(&weakPtrFactory()); }
     virtual void addMessageClientForTesting(MessageClientForTesting&) = 0;
     virtual void removeMessageClientForTesting(const MessageClientForTesting&) = 0;
 };

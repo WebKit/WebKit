@@ -46,7 +46,7 @@ enum class AdvancedPrivacyProtections : uint16_t;
 enum class NoiseInjectionPolicy : uint8_t;
 
 // This needs to be thread-safe because IDBActiveDOMObject can access it from the main thread (see IDBActiveDOMObject::performCallbackOnOriginThread).
-class WorkerOrWorkletGlobalScope : public RefCounted<WorkerOrWorkletGlobalScope>, public ScriptExecutionContext, public EventTarget, public CanMakeThreadSafeCheckedPtr<WorkerOrWorkletGlobalScope> {
+class WorkerOrWorkletGlobalScope : public RefCounted<WorkerOrWorkletGlobalScope>, public ScriptExecutionContext, public ScriptWrappableEventTarget, public CanMakeThreadSafeCheckedPtr<WorkerOrWorkletGlobalScope> {
     WTF_MAKE_TZONE_ALLOCATED(WorkerOrWorkletGlobalScope);
     WTF_MAKE_NONCOPYABLE(WorkerOrWorkletGlobalScope);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(WorkerOrWorkletGlobalScope);

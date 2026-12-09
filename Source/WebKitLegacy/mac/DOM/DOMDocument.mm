@@ -452,7 +452,7 @@
 - (DOMElement *)createElement:(NSString *)tagName
 {
     WebCore::JSMainThreadNullState state;
-    return kit(raiseOnDOMError(IMPL->createElementForBindings(tagName)).ptr());
+    return kit(&raiseOnDOMError(IMPL->createElementForBindings(tagName)));
 }
 
 - (DOMDocumentFragment *)createDocumentFragment
@@ -476,13 +476,13 @@
 - (DOMCDATASection *)createCDATASection:(NSString *)data
 {
     WebCore::JSMainThreadNullState state;
-    return kit(raiseOnDOMError(IMPL->createCDATASection(data)).ptr());
+    return kit(&raiseOnDOMError(IMPL->createCDATASection(data)));
 }
 
 - (DOMProcessingInstruction *)createProcessingInstruction:(NSString *)target data:(NSString *)data
 {
     WebCore::JSMainThreadNullState state;
-    return kit(raiseOnDOMError(IMPL->createProcessingInstruction(target, data)).ptr());
+    return kit(&raiseOnDOMError(IMPL->createProcessingInstruction(target, data)));
 }
 
 - (DOMAttr *)createAttribute:(NSString *)name
@@ -517,7 +517,7 @@
 - (DOMElement *)createElementNS:(NSString *)namespaceURI qualifiedName:(NSString *)qualifiedName
 {
     WebCore::JSMainThreadNullState state;
-    return kit(raiseOnDOMError(IMPL->createElementNS(namespaceURI, qualifiedName)).ptr());
+    return kit(&raiseOnDOMError(IMPL->createElementNS(namespaceURI, qualifiedName)));
 }
 
 - (DOMAttr *)createAttributeNS:(NSString *)namespaceURI qualifiedName:(NSString *)qualifiedName

@@ -221,7 +221,7 @@ ExceptionOr<void> DOMSelection::setBaseAndExtent(Node& anchorNode, unsigned anch
         return result.releaseException();
     if (auto result = Range::checkNodeOffsetPair(focusNode, focusOffset); result.hasException())
         return result.releaseException();
-    Ref document = *frame->document();
+    GCKeepAliveRef document = *frame->document();
     if (!document->isShadowIncludingInclusiveAncestorOf(&anchorNode) || !document->isShadowIncludingInclusiveAncestorOf(&focusNode))
         return { };
     CheckedRef selection = frame->selection();
@@ -306,7 +306,7 @@ ExceptionOr<void> DOMSelection::extend(Node& node, unsigned offset)
 
 static RefPtr<Range> createLiveRangeBeforeShadowHostWithSelection(LocalFrame& frame)
 {
-    if (RefPtr shadowAncestor = selectionShadowAncestor(frame))
+    if (GCKeepAlivePtr shadowAncestor = selectionShadowAncestor(frame))
         return createLiveRange(makeSimpleRange(*makeBoundaryPointBeforeNode(*shadowAncestor)));
 
     return nullptr;
@@ -434,7 +434,7 @@ String DOMSelection::toString() const
         return String();
 
     OptionSet<TextIteratorBehavior> options;
-    if (!protect(frame->document())->quirks().needsToCopyUserSelectNoneQuirk())
+    if (!keepAlive(frame->document())->quirks().needsToCopyUserSelectNoneQuirk())
         options.add(TextIteratorBehavior::IgnoresUserSelectNone);
 
     auto range = frame->selection().selection().range();
@@ -462,8 +462,8 @@ unsigned DOMSelection::shadowAdjustedOffset(const Position& position) const
     if (position.isNull())
         return 0;
 
-    RefPtr containerNode = position.containerNode();
-    RefPtr adjustedNode = frame()->document()->ancestorNodeInThisScope(containerNode);
+    GCKeepAlivePtr containerNode = position.containerNode();
+    auto* adjustedNode = frame()->document()->ancestorNodeInThisScope(containerNode);
     if (!adjustedNode)
         return 0;
 

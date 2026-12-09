@@ -26,7 +26,6 @@
 #include "config.h"
 #include "ContainerNodeAlgorithms.h"
 
-#include "AsyncNodeDeletionQueueInlines.h"
 #include "ElementChildIteratorInlines.h"
 #include "ElementRareData.h"
 #include "HTMLFrameOwnerElement.h"
@@ -49,11 +48,11 @@ static void notifyNodeInsertedIntoDocument(ContainerNode& parentOfInsertedTree, 
     ASSERT(parentOfInsertedTree.isConnected());
     ASSERT(!node.isConnected());
 
-    for (RefPtr currentNode = node; currentNode; currentNode = NodeTraversal::next(*currentNode, &node)) {
+    for (GCKeepAlivePtr currentNode = &node; currentNode; currentNode = NodeTraversal::next(*currentNode, &node)) {
         auto result = currentNode->insertionSteps(Node::InsertionType { /* connectedToDocument */ true, treeScopeChange == TreeScopeChange::Changed }, parentOfInsertedTree);
         if (result == Node::NeedsPostConnectionSteps::Yes)
             postInsertionNotificationTargets.append(*currentNode);
-        if (RefPtr root = currentNode->shadowRoot())
+        if (auto* root = currentNode->shadowRoot())
             notifyNodeInsertedIntoDocument(parentOfInsertedTree, *root, TreeScopeChange::DidNotChange, postInsertionNotificationTargets);
     }
 }
@@ -63,10 +62,10 @@ static void notifyNodeInsertedIntoTree(ContainerNode& parentOfInsertedTree, Node
     ASSERT(!parentOfInsertedTree.isConnected());
     ASSERT(!node.isConnected());
 
-    for (RefPtr currentNode = node; currentNode; currentNode = NodeTraversal::next(*currentNode, &node)) {
+    for (GCKeepAlivePtr currentNode = &node; currentNode; currentNode = NodeTraversal::next(*currentNode, &node)) {
         auto result = currentNode->insertionSteps(Node::InsertionType { /* connectedToDocument */ false, treeScopeChange == TreeScopeChange::Changed }, parentOfInsertedTree);
         UNUSED_PARAM(result);
-        if (RefPtr root = currentNode->shadowRoot())
+        if (auto* root = currentNode->shadowRoot())
             notifyNodeInsertedIntoTree(parentOfInsertedTree, *root, TreeScopeChange::DidNotChange);
     }
 }
@@ -77,8 +76,8 @@ void notifyChildNodeInserted(ContainerNode& parentOfInsertedTree, Node& node, No
 {
     ASSERT_WITH_SECURITY_IMPLICATION(ScriptDisallowedScope::InMainThread::hasDisallowedScope());
 
-    Ref document { node.document() };
-    Ref protectNode { node };
+    GCKeepAliveRef document { node.document() };
+    GCKeepAliveRef protectNode { node };
 
     InspectorInstrumentation::didInsertDOMNode(document, node);
 
@@ -90,75 +89,37 @@ void notifyChildNodeInserted(ContainerNode& parentOfInsertedTree, Node& node, No
         notifyNodeInsertedIntoTree(parentOfInsertedTree, node, treeScopeChange);
 }
 
-NODELETE inline RemovedSubtreeObservability observabilityOfRemovedNode(Node& node)
-{
-    bool isRootOfRemovedTree = !node.parentNode();
-    return node.refCount() > 1 && !isRootOfRemovedTree ? RemovedSubtreeObservability::MaybeObservableByRefPtr : RemovedSubtreeObservability::NotObservable;
-}
-
-NODELETE inline RemovedSubtreeObservability observabilityOfRemovedShadowRoot(ShadowRoot& shadowRoot)
-{
-    constexpr unsigned referenceCountHeldByThisRemoval = 2;
-    ASSERT(!shadowRoot.parentNode());
-    ASSERT_WITH_SECURITY_IMPLICATION(shadowRoot.refCount() >= referenceCountHeldByThisRemoval);
-    return shadowRoot.refCount() > referenceCountHeldByThisRemoval ? RemovedSubtreeObservability::MaybeObservableByRefPtr : RemovedSubtreeObservability::NotObservable;
-}
-
-NODELETE inline void updateObservability(RemovedSubtreeObservability& currentObservability, RemovedSubtreeObservability newStatus)
-{
-    if (newStatus == RemovedSubtreeObservability::MaybeObservableByRefPtr)
-        currentObservability = newStatus;
-}
-
-static RemovedSubtreeResult notifyNodeRemovedFromDocument(ContainerNode& oldParentOfRemovedTree, TreeScopeChange treeScopeChange, Node& node)
+static unsigned notifyNodeRemovedFromDocument(ContainerNode& oldParentOfRemovedTree, TreeScopeChange treeScopeChange, Node& node)
 {
     ASSERT(!node.parentNode());
     ASSERT(oldParentOfRemovedTree.isConnected());
     ASSERT(node.isConnected());
 
-    RemovedSubtreeObservability observability = RemovedSubtreeObservability::NotObservable;
-    auto canDelayNodeDeletion = ContainerNode::CanDelayNodeDeletion::Yes;
     unsigned subTreeSize = 0;
-    for (RefPtr currentNode = node; currentNode; currentNode = NodeTraversal::next(*currentNode)) {
+    for (GCKeepAlivePtr currentNode = &node; currentNode; currentNode = NodeTraversal::next(*currentNode)) {
         ++subTreeSize;
         currentNode->removingSteps(Node::RemovalType { /* disconnectedFromDocument */ true, treeScopeChange == TreeScopeChange::Changed }, oldParentOfRemovedTree);
-        updateCanDelayNodeDeletion(canDelayNodeDeletion, AsyncNodeDeletionQueue::canNodeBeDeletedAsync(*currentNode));
-        updateObservability(observability, observabilityOfRemovedNode(*currentNode));
-        if (RefPtr root = currentNode->shadowRoot()) {
-            updateObservability(observability, observabilityOfRemovedShadowRoot(*root));
-            auto [shadowTreeSize, newObservability, canBeDelayed] = notifyNodeRemovedFromDocument(oldParentOfRemovedTree, TreeScopeChange::DidNotChange, *root);
-            subTreeSize += shadowTreeSize;
-            updateCanDelayNodeDeletion(canDelayNodeDeletion, canBeDelayed);
-            updateObservability(observability, newObservability);
-        }
+        if (auto* root = currentNode->shadowRoot())
+            subTreeSize += notifyNodeRemovedFromDocument(oldParentOfRemovedTree, TreeScopeChange::DidNotChange, *root);
     }
-    return { subTreeSize, observability, canDelayNodeDeletion };
+    return subTreeSize;
 }
 
-static RemovedSubtreeResult notifyNodeRemovedFromTree(ContainerNode& oldParentOfRemovedTree, TreeScopeChange treeScopeChange, Node& node)
+static unsigned notifyNodeRemovedFromTree(ContainerNode& oldParentOfRemovedTree, TreeScopeChange treeScopeChange, Node& node)
 {
     ASSERT(!node.parentNode());
     ASSERT(!oldParentOfRemovedTree.isConnected());
     unsigned subTreeSize = 0;
-    auto canDelayNodeDeletion = ContainerNode::CanDelayNodeDeletion::Yes;
-    RemovedSubtreeObservability observability = RemovedSubtreeObservability::NotObservable;
-    for (RefPtr currentNode = node; currentNode; currentNode = NodeTraversal::next(*currentNode)) {
+    for (GCKeepAlivePtr currentNode = &node; currentNode; currentNode = NodeTraversal::next(*currentNode)) {
         ++subTreeSize;
         currentNode->removingSteps(Node::RemovalType { /* disconnectedFromDocument */ false, treeScopeChange == TreeScopeChange::Changed }, oldParentOfRemovedTree);
-        updateCanDelayNodeDeletion(canDelayNodeDeletion, AsyncNodeDeletionQueue::canNodeBeDeletedAsync(*currentNode));
-        updateObservability(observability, observabilityOfRemovedNode(*currentNode));
-        if (RefPtr root = currentNode->shadowRoot()) {
-            updateObservability(observability, observabilityOfRemovedShadowRoot(*root));
-            auto [shadowTreeSize, newObservability, canBeDelayed] = notifyNodeRemovedFromTree(oldParentOfRemovedTree, TreeScopeChange::DidNotChange, *root);
-            subTreeSize += shadowTreeSize;
-            updateCanDelayNodeDeletion(canDelayNodeDeletion, canBeDelayed);
-            updateObservability(observability, newObservability);
-        }
+        if (auto* root = currentNode->shadowRoot())
+            subTreeSize += notifyNodeRemovedFromTree(oldParentOfRemovedTree, TreeScopeChange::DidNotChange, *root);
     }
-    return { subTreeSize, observability, canDelayNodeDeletion };
+    return subTreeSize;
 }
 
-RemovedSubtreeResult notifyChildNodeRemoved(ContainerNode& oldParentOfRemovedTree, Node& child)
+unsigned notifyChildNodeRemoved(ContainerNode& oldParentOfRemovedTree, Node& child)
 {
     // Assert that the caller of this function has an instance of ScriptDisallowedScope.
     ASSERT_WITH_SECURITY_IMPLICATION(!isMainThread() || ScriptDisallowedScope::InMainThread::hasDisallowedScope());
@@ -169,33 +130,6 @@ RemovedSubtreeResult notifyChildNodeRemoved(ContainerNode& oldParentOfRemovedTre
     if (child.isConnected())
         return notifyNodeRemovedFromDocument(oldParentOfRemovedTree, treeScopeChange, child);
     return notifyNodeRemovedFromTree(oldParentOfRemovedTree, treeScopeChange, child);
-}
-
-void removeDetachedChildrenInContainer(ContainerNode& container)
-{
-    container.setLastChild(nullptr);
-
-    RefPtr<Node> next;
-    for (RefPtr node = container.firstChild(); node; node = WTF::move(next)) {
-        ASSERT_WITH_SECURITY_IMPLICATION(!node->deletionHasBegun());
-
-        next = node->nextSibling();
-        node->setNextSibling(nullptr);
-        node->setParentNode(nullptr);
-        node->resetShadowIncludingRoot();
-        container.setFirstChild(next.get());
-        if (next)
-            next->setPreviousSibling(nullptr);
-
-        node->setTreeScopeRecursively(Ref<Document> { container.document() });
-        if (node->isInTreeScope())
-            notifyChildNodeRemoved(container, *node);
-        else if (node->refCount() > 1)
-            node->updateShadowIncludingRootForSubtree();
-        else
-            node->resetShadowIncludingRoot();
-        ASSERT_WITH_SECURITY_IMPLICATION(!node->isInTreeScope());
-    }
 }
 
 #ifndef NDEBUG
@@ -234,16 +168,16 @@ static void collectFrameOwners(Vector<Ref<HTMLFrameOwnerElement>>& frameOwners, 
     auto it = elementDescendants.begin();
     auto end = elementDescendants.end();
     while (it != end) {
-        Ref element = *it;
-        if (!element->connectedSubframeCount()) {
+        auto& element = *it;
+        if (!element.connectedSubframeCount()) {
             it.traverseNextSkippingChildren();
             continue;
         }
 
-        if (RefPtr frameOwnerElement = dynamicDowncast<HTMLFrameOwnerElement>(element.get()))
+        if (RefPtr frameOwnerElement = dynamicDowncast<HTMLFrameOwnerElement>(element))
             frameOwners.append(frameOwnerElement.releaseNonNull());
 
-        if (RefPtr shadowRoot = element->shadowRoot())
+        if (auto* shadowRoot = element.shadowRoot())
             collectFrameOwners(frameOwners, *shadowRoot);
         ++it;
     }
@@ -265,7 +199,7 @@ void disconnectSubframes(ContainerNode& root, SubframeDisconnectPolicy policy)
 
     collectFrameOwners(frameOwners, root);
 
-    if (RefPtr shadowRoot = root.shadowRoot())
+    if (auto* shadowRoot = root.shadowRoot())
         collectFrameOwners(frameOwners, *shadowRoot);
 
     // Must disable frame loading in the subtree so an unload handler cannot

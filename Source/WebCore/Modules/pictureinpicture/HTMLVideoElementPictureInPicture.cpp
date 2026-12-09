@@ -116,7 +116,7 @@ void HTMLVideoElementPictureInPicture::requestPictureInPicture(HTMLVideoElement&
         return;
     }
 
-    Ref document = protect(videoElement)->document();
+    GCKeepAliveRef document = videoElement.document();
     bool userActivationRequired = !document->pictureInPictureElement();
     if (userActivationRequired && !window->hasTransientActivation()) {
         promise->reject(ExceptionCode::NotAllowedError, "The request is not triggered by a user activation."_s);
@@ -150,7 +150,7 @@ void HTMLVideoElementPictureInPicture::requestPictureInPicture(HTMLVideoElement&
 void HTMLVideoElementPictureInPicture::exitPictureInPicture(Ref<DeferredPromise>&& promise)
 {
     INFO_LOG(LOGIDENTIFIER);
-    RefPtr videoElement = m_videoElement.ptr();
+    auto* videoElement = m_videoElement.ptr();
     if (m_enterPictureInPicturePromise || m_exitPictureInPicturePromise || !videoElement) {
         promise->reject(ExceptionCode::NotAllowedError);
         return;

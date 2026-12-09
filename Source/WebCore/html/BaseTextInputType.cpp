@@ -43,7 +43,7 @@ using namespace HTMLNames;
 bool BaseTextInputType::patternMismatch(StringView value) const
 {
     ASSERT(element());
-    Ref element = *this->element();
+    GCKeepAliveRef element = *this->element();
     const AtomString& rawPattern = element->attributeWithoutSynchronization(patternAttr);
     if (rawPattern.isNull() || value.isEmpty())
         return false;

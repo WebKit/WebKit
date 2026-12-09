@@ -56,7 +56,7 @@ const AtomString& SubmitInputType::formControlType() const
 bool SubmitInputType::appendFormData(DOMFormData& formData) const
 {
     ASSERT(element());
-    Ref element = *this->element();
+    GCKeepAliveRef element = *this->element();
     if (!element->isActivatedSubmit())
         return false;
     formData.append(element->name(), element->valueWithDefault());
@@ -73,7 +73,7 @@ bool SubmitInputType::supportsRequired() const
 void SubmitInputType::handleDOMActivateEvent(Event& event)
 {
     ASSERT(element());
-    Ref element = *this->element();
+    GCKeepAliveRef element = *this->element();
     if (element->isDisabledFormControl() || !element->form())
         return;
 
@@ -81,9 +81,9 @@ void SubmitInputType::handleDOMActivateEvent(Event& event)
 
     // Update layout before processing form actions in case the style changes
     // the Form or button relationships.
-    protect(element->document())->updateLayoutIgnorePendingStylesheets();
+    element->document().updateLayoutIgnorePendingStylesheets();
 
-    if (RefPtr currentForm = element->form())
+    if (auto* currentForm = element->form())
         currentForm->submitIfPossible(&event, element.ptr()); // Event handlers can run.
     event.setDefaultHandled();
 }

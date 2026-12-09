@@ -26,12 +26,20 @@
 #pragma once
 
 #include "Node.h"
+#include <wtf/Lock.h>
 #include <wtf/RefCounted.h>
 #include <wtf/Vector.h>
+#include <wtf/WeakPtr.h>
 #include <wtf/text/WTFString.h>
 
 namespace WebCore {
 
+// GC DOM Phase 2 (must-convert #44, fix 2T): this testing object, whose lifetime its JS wrapper
+// controls, holds the nodes JS stores in it weakly, and its wrapper keeps them alive by adding their
+// opaque roots (JSTypeConversions::visitAdditionalChildrenInGCThread()). JS gets a TypeConversions
+// only from internals.typeConversions(), which creates a new one, and the nodes come from JS, so the
+// wrapper lives as long as JS can reach the object and keeps the nodes' wrappers (which hold the
+// nodes) alive.
 class TypeConversions : public RefCounted<TypeConversions> {
 public:
     static Ref<TypeConversions> create() { return adoptRef(*new TypeConversions()); }
@@ -119,17 +127,20 @@ public:
 
     const Vector<KeyValuePair<String, int>>& testLongRecord() const LIFETIME_BOUND { return m_longRecord; }
     void setTestLongRecord(const Vector<KeyValuePair<String, int>>& value) { m_longRecord = value; }
-    const Vector<KeyValuePair<String, Ref<Node>>>& testNodeRecord() const LIFETIME_BOUND { return m_nodeRecord; }
-    void setTestNodeRecord(const Vector<KeyValuePair<String, Ref<Node>>>& value) { m_nodeRecord = value; }
+    Vector<KeyValuePair<String, Ref<Node>>> testNodeRecord() const;
+    void setTestNodeRecord(const Vector<KeyValuePair<String, Ref<Node>>>&);
     const Vector<KeyValuePair<String, Vector<String>>>& testSequenceRecord() const LIFETIME_BOUND { return m_sequenceRecord; }
     void setTestSequenceRecord(const Vector<KeyValuePair<String, Vector<String>>>& value) { m_sequenceRecord = value; }
 
     using TestUnion = Variant<String, int, bool, Ref<Node>, Vector<int>>;
-    const TestUnion& testUnion() const LIFETIME_BOUND { return m_union; }
-    void setTestUnion(TestUnion&& value) { m_union = value; }
+    TestUnion testUnion() const;
+    void setTestUnion(TestUnion&&);
 
-    const Dictionary& testDictionary() const LIFETIME_BOUND { return m_testDictionary; }
-    void setTestDictionary(Dictionary&& dictionary) { m_testDictionary = dictionary; }
+    Dictionary testDictionary() const;
+    void setTestDictionary(Dictionary&&);
+
+    // GC thread.
+    template<typename Visitor> void visitAdditionalChildrenInGCThread(Visitor&);
     
 
     using TestClampUnion = Variant<String, int, Vector<int>>;
@@ -167,12 +178,16 @@ private:
     String m_byteString;
     String m_treatNullAsEmptyString;
     Vector<KeyValuePair<String, int>> m_longRecord;
-    Vector<KeyValuePair<String, Ref<Node>>> m_nodeRecord;
     Vector<KeyValuePair<String, Vector<String>>> m_sequenceRecord;
 
-    Dictionary m_testDictionary;
-
-    TestUnion m_union;
+    using WeakNode = WeakPtr<Node, WeakPtrImplWithEventTargetData>;
+    // The node members are read on the GC thread, under m_nodesLock.
+    mutable Lock m_nodesLock;
+    Vector<KeyValuePair<String, WeakNode>> m_nodeRecord WTF_GUARDED_BY_LOCK(m_nodesLock);
+    Dictionary m_testDictionary; // Its unionValue never holds a node: see m_testDictionaryUnionNode.
+    WeakNode m_testDictionaryUnionNode WTF_GUARDED_BY_LOCK(m_nodesLock);
+    TestUnion m_union; // Never holds a node: see m_unionNode.
+    WeakNode m_unionNode WTF_GUARDED_BY_LOCK(m_nodesLock);
     TestClampUnion m_clampUnion;
     TestEnforceRangeUnion m_enforceRangeUnion;
     TestTreatNullAsEmptyStringUnion m_treatNullAsEmptyStringUnion;

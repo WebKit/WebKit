@@ -59,8 +59,6 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGSMILElement);
-
 static SMILEventSender& smilEventSenderSingleton()
 {
     static NeverDestroyed<SMILEventSender> sender;
@@ -110,12 +108,12 @@ bool ConditionEventListener::operator==(const EventListener& listener) const
 
 void ConditionEventListener::handleEvent(ScriptExecutionContext&, Event& event)
 {
-    RefPtr animation = m_animation.get();
+    GCKeepAlivePtr animation = m_animation.get();
     if (!animation)
         return;
 
     if (m_condition->m_repeats >= 0) {
-        RefPtr sourceElement = dynamicDowncast<SVGSMILElement>(event.target());
+        auto* sourceElement = dynamicDowncast<SVGSMILElement>(event.target());
         if (!sourceElement || sourceElement->lastDispatchedRepeatIteration() != static_cast<unsigned>(m_condition->m_repeats))
             return;
     }
@@ -141,11 +139,12 @@ SVGSMILElement::SVGSMILElement(const QualifiedName& tagName, Document& doc, cons
 
 SVGSMILElement::~SVGSMILElement()
 {
-    clearResourceReferences();
-    smilEventSenderSingleton().cancelEvent(*this);
-    disconnectConditions();
-    if (RefPtr timeContainer = m_timeContainer; timeContainer && m_targetElement && hasValidAttributeName())
-        timeContainer->unschedule(this, protect(targetElement()).get(), m_attributeName);
+    // At sweep (phase3-spec §7.2 R + W): removingSteps() disconnected the conditions and dropped the time
+    // container when this element left the document, and conditions and scheduling exist only while connected.
+    // A connected dying element's whole document died with it: its event bases, syncbases, target and the
+    // SVG root that owns the time container are dead too. The referenced element's set of referencing elements
+    // is weak.
+    ASSERT(isConnected() || (!m_conditionsConnected && !m_timeContainer));
 }
 
 void SVGSMILElement::clearResourceReferences()
@@ -179,10 +178,10 @@ void SVGSMILElement::buildPendingResource()
         target = WTF::move(result.element);
         id = WTF::move(result.identifier);
     }
-    RefPtr svgTarget = target && target->isConnected() ? dynamicDowncast<SVGElement>(*target) : nullptr;
+    auto* svgTarget = target && target->isConnected() ? dynamicDowncast<SVGElement>(*target) : nullptr;
 
     if (svgTarget != targetElement())
-        setTargetElement(svgTarget.get());
+        setTargetElement(svgTarget);
 
     if (!svgTarget) {
         // Do not register as pending if we are already pending this resource.
@@ -277,7 +276,7 @@ Node::NeedsPostConnectionSteps SVGSMILElement::insertionSteps(InsertionType inse
 
     updateAttributeName();
 
-    RefPtr owner = ownerSVGElement();
+    GCKeepAlivePtr owner = ownerSVGElement();
     if (!owner)
         return NeedsPostConnectionSteps::No;
 
@@ -625,7 +624,7 @@ void SVGSMILElement::connectConditions()
             condition.m_syncbase = protect(treeScope())->getElementById(condition.m_baseID);
             if (!condition.m_syncbase)
                 continue;
-            RefPtr svgSMILElement = dynamicDowncast<SVGSMILElement>(*condition.m_syncbase);
+            auto* svgSMILElement = dynamicDowncast<SVGSMILElement>(*condition.m_syncbase);
             if (!svgSMILElement) {
                 condition.m_syncbase = nullptr;
                 continue;
@@ -675,20 +674,20 @@ void SVGSMILElement::setAttributeName(const QualifiedName& attributeName)
         m_attributeName = attributeName;
 
     // Only clear the animated type, if we had a target before.
-    if (RefPtr targetElement = m_targetElement.get())
-        stopAnimation(targetElement.get());
+    if (auto* targetElement = m_targetElement.get())
+        stopAnimation(targetElement);
 }
 
 void SVGSMILElement::setTargetElement(SVGElement* target)
 {
     if (RefPtr timeContainer = m_timeContainer; timeContainer && hasValidAttributeName()) {
-        if (RefPtr targetElement = m_targetElement.get())
-            timeContainer->unschedule(this, targetElement.get(), m_attributeName);
+        if (auto* targetElement = m_targetElement.get())
+            timeContainer->unschedule(this, targetElement, m_attributeName);
         if (target)
             timeContainer->schedule(this, target, m_attributeName);
     }
 
-    if (RefPtr targetElement = m_targetElement.get()) {
+    if (GCKeepAlivePtr targetElement = m_targetElement.get()) {
         // Clear values that may depend on the previous target.
         stopAnimation(targetElement.get());
         disconnectConditions();
@@ -1318,8 +1317,8 @@ void SVGSMILElement::notifyDependentsIntervalChanged()
 
     SVGVisitedElementTracking::Scope recursionScope(recursionTracking, *this);
 
-    for (Ref dependent : m_timeDependents)
-        dependent->createInstanceTimesFromSyncbase(this);
+    for (auto& dependent : m_timeDependents)
+        dependent.createInstanceTimesFromSyncbase(this);
 }
     
 void SVGSMILElement::createInstanceTimesFromSyncbase(SVGSMILElement* syncbase)

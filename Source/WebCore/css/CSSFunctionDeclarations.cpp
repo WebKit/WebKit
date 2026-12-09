@@ -44,11 +44,12 @@ CSSFunctionDeclarations::~CSSFunctionDeclarations() = default;
 
 CSSFunctionDescriptors& CSSFunctionDeclarations::style()
 {
-    if (!m_descriptorsCSSOMWrapper) {
-        Ref styleRule = m_styleRule;
-        Ref properties = styleRule->mutableProperties();
-        lazyInitialize(m_descriptorsCSSOMWrapper, CSSFunctionDescriptors::create(properties, *this));
-    }
+    if (m_descriptorsCSSOMWrapper)
+        return *m_descriptorsCSSOMWrapper;
+    Ref styleRule = m_styleRule;
+    Ref properties = styleRule->mutableProperties();
+    Ref wrapper = CSSFunctionDescriptors::create(properties, *this); // A GC allocation.
+    m_descriptorsCSSOMWrapper = wrapper.get();
     return *m_descriptorsCSSOMWrapper;
 }
 

@@ -171,7 +171,7 @@ RefPtr<MediaPlayer> WebKitMediaKeys::cdmMediaPlayer(const LegacyCDM*) const
 
 void WebKitMediaKeys::keyAdded()
 {
-    if (RefPtr mediaElement = m_mediaElement.get())
+    if (auto* mediaElement = m_mediaElement.get())
         mediaElement->keyAdded();
 }
 

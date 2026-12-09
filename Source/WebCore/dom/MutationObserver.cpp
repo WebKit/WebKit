@@ -36,7 +36,6 @@
 #include "ContextDestructionObserverInlines.h"
 #include "DOMWrapperWorld.h"
 #include "Document.h"
-#include "GCReachableRef.h"
 #include "HTMLSlotElement.h"
 #include "InspectorInstrumentation.h"
 #include "JSDOMGlobalObject.h"
@@ -82,7 +81,6 @@ MutationObserver::MutationObserver(Ref<MutationCallback>&& callback)
 
 MutationObserver::~MutationObserver()
 {
-    ASSERT(m_registrations.computeIsEmpty());
 }
 
 bool MutationObserver::validateOptions(MutationObserverOptions options)
@@ -138,7 +136,7 @@ void MutationObserver::disconnect()
     m_records.clear();
     WeakHashSet registrations { m_registrations };
     for (Ref registration : registrations)
-        protect(registration->node())->unregisterMutationObserver(registration.get());
+        registration->node().unregisterMutationObserver(registration.get());
 }
 
 void MutationObserver::observationStarted(MutationObserverRegistration& registration)
@@ -156,7 +154,7 @@ void MutationObserver::observationEnded(MutationObserverRegistration& registrati
 void MutationObserver::enqueueMutationRecord(Ref<MutationRecord>&& mutation)
 {
     ASSERT_WITH_SECURITY_IMPLICATION(isMainThread());
-    Ref document = mutation->target().document();
+    GCKeepAliveRef document = mutation->target().document();
 
     m_pendingTargets.add(protect(mutation->target()));
     m_records.append(WTF::move(mutation));
@@ -169,7 +167,7 @@ void MutationObserver::enqueueMutationRecord(Ref<MutationRecord>&& mutation)
 void MutationObserver::enqueueSlotChangeEvent(HTMLSlotElement& slot)
 {
     ASSERT_WITH_SECURITY_IMPLICATION(isMainThread());
-    Ref eventLoop = protect(slot.document())->windowEventLoop();
+    Ref eventLoop = slot.document().windowEventLoop();
     auto& list = eventLoop->signalSlotList();
     ASSERT(list.findIf([&slot](auto& entry) { return entry.ptr() == &slot; }) == notFound);
     list.append(slot);
@@ -205,14 +203,13 @@ void MutationObserver::deliver()
 
     // takeTransientRegistrations() below drops each registration's only strong reference to its
     // observed node. Keep those nodes alive, declared first so they outlive the registrations.
-    // GCReachableRef keeps their JS wrappers alive too.
-    Vector<GCReachableRef<Node>, 1> observedNodesToKeepAlive;
+    Vector<Ref<Node>, 1> observedNodesToKeepAlive;
 
     // Calling takeTransientRegistrations() can modify m_registrations, so it's necessary
     // to make a copy of the transient registrations before operating on them.
     Vector<Ref<MutationObserverRegistration>, 1> transientRegistrations;
-    Vector<HashSet<GCReachableRef<Node>>, 1> nodesToKeepAlive;
-    HashSet<GCReachableRef<Node>> pendingTargets;
+    Vector<HashSet<Ref<Node>>, 1> nodesToKeepAlive;
+    HashSet<Ref<Node>> pendingTargets;
     pendingTargets.swap(m_pendingTargets);
     for (Ref registration : m_registrations) {
         if (registration->hasTransientRegistrations())
@@ -271,7 +268,7 @@ void MutationObserver::notifyMutationObservers(WindowEventLoop& eventLoop)
 
         // 3. Let signalList be a copy of unit of related similar-origin browsing contexts' signal slot list.
         // 4. Empty unit of related similar-origin browsing contexts' signal slot list.
-        Vector<GCReachableRef<HTMLSlotElement>> slotList;
+        Vector<Ref<HTMLSlotElement>> slotList;
         if (!eventLoop.signalSlotList().isEmpty()) {
             slotList.swap(eventLoop.signalSlotList());
             for (auto& slot : slotList)

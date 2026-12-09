@@ -33,6 +33,7 @@
 
 #if ENABLE(WEB_RTC)
 
+#include "JSRTCTrackEvent.h"
 #include "MediaStream.h"
 #include "MediaStreamTrack.h"
 #include "RTCRtpTransceiver.h"
@@ -40,7 +41,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(RTCTrackEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(RTCTrackEvent);
 
 Ref<RTCTrackEvent> RTCTrackEvent::create(const AtomString& type, CanBubble canBubble, IsCancelable cancelable, Ref<RTCRtpReceiver>&& receiver, Ref<MediaStreamTrack>&& track, Vector<Ref<MediaStream>>&& streams, Ref<RTCRtpTransceiver>&& transceiver)
 {

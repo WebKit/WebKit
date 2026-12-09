@@ -111,7 +111,7 @@ bool TextFieldInputType::isKeyboardFocusable(const FocusEventData&) const
 bool TextFieldInputType::isMouseFocusable() const
 {
     ASSERT(element());
-    return protect(element())->isTextFormControlFocusable();
+    return element()->isTextFormControlFocusable();
 }
 
 bool TextFieldInputType::isEmptyValue() const
@@ -133,8 +133,8 @@ bool TextFieldInputType::isEmptyValue() const
 bool TextFieldInputType::valueMissing(StringView value) const
 {
     ASSERT(element());
-    Ref element = *this->element();
-    return element->isMutable() && element->isRequired() && value.isEmpty();
+    auto& element = *this->element();
+    return element.isMutable() && element.isRequired() && value.isEmpty();
 }
 
 void TextFieldInputType::setValue(const String& sanitizedValue, bool valueChanged, TextFieldEventBehavior eventBehavior, TextControlSetValueSelection selection)
@@ -143,7 +143,7 @@ void TextFieldInputType::setValue(const String& sanitizedValue, bool valueChange
 
     // Grab this input element to keep reference even if JS event handler
     // changes input type.
-    Ref input = *element();
+    GCKeepAliveRef input = *element();
 
     // We don't ask InputType::setValue to dispatch events because
     // TextFieldInputType dispatches events different way from InputType.
@@ -194,7 +194,7 @@ void TextFieldInputType::setValue(const String& sanitizedValue, bool valueChange
 
 void TextFieldInputType::handleClickEvent(MouseEvent&)
 {
-    Ref element = *this->element();
+    GCKeepAliveRef element = *this->element();
     if (element->focused() && element->hasDataList())
         displaySuggestions(DataListSuggestionActivationType::ControlClicked);
 }
@@ -202,7 +202,7 @@ void TextFieldInputType::handleClickEvent(MouseEvent&)
 void TextFieldInputType::showPicker()
 {
 #if !PLATFORM(IOS_FAMILY)
-    if (protect(element())->hasDataList())
+    if (element()->hasDataList())
         displaySuggestions(DataListSuggestionActivationType::ControlClicked);
 #endif
 }
@@ -210,7 +210,7 @@ void TextFieldInputType::showPicker()
 auto TextFieldInputType::handleKeydownEvent(KeyboardEvent& event) -> ShouldCallBaseEventHandler
 {
     ASSERT(element());
-    Ref element = *this->element();
+    GCKeepAliveRef element = *this->element();
     if (!element->focused())
         return ShouldCallBaseEventHandler::Yes;
     const String& key = event.keyIdentifier();
@@ -227,7 +227,7 @@ auto TextFieldInputType::handleKeydownEvent(KeyboardEvent& event) -> ShouldCallB
 void TextFieldInputType::handleKeydownEventForSpinButton(KeyboardEvent& event)
 {
     ASSERT(element());
-    if (!protect(element())->isMutable())
+    if (!element()->isMutable())
         return;
     if (m_suggestionPicker)
         return;
@@ -251,7 +251,7 @@ void TextFieldInputType::forwardEvent(Event& event)
     if (isFocusEvent || isBlurEvent)
         capsLockStateMayHaveChanged();
     if (event.isMouseEvent() || isFocusEvent || isBlurEvent)
-        protect(element())->forwardEvent(event);
+        element()->forwardEvent(event);
 }
 
 void TextFieldInputType::elementDidBlur()
@@ -289,7 +289,7 @@ void TextFieldInputType::handleFocusEvent(Node* oldFocusedNode, FocusDirection)
 {
     ASSERT(element());
     ASSERT_UNUSED(oldFocusedNode, oldFocusedNode != element());
-    Ref element = *this->element();
+    GCKeepAliveRef element = *this->element();
     if (RefPtr frame = element->document().frame())
         protect(frame->editor())->textFieldDidBeginEditing(element.get());
 }
@@ -298,7 +298,7 @@ void TextFieldInputType::handleBlurEvent()
 {
     InputType::handleBlurEvent();
     ASSERT(element());
-    protect(element())->endEditing();
+    element()->endEditing();
 }
 
 bool TextFieldInputType::shouldSubmitImplicitly(Event& event)
@@ -339,18 +339,18 @@ void TextFieldInputType::createShadowSubtree()
     ASSERT(!m_capsLockIndicator);
     ASSERT(!m_autoFillButton);
 
-    Ref element = *this->element();
-    Ref document = element->document();
+    GCKeepAliveRef element = *this->element();
+    GCKeepAliveRef document = element->document();
     bool shouldHaveSpinButton = this->shouldHaveSpinButton();
     bool shouldHaveCapsLockIndicator = this->shouldHaveCapsLockIndicator();
     bool shouldDrawAutoFillButton = this->shouldDrawAutoFillButton();
     bool hasDataList = element->hasDataList();
     bool createsContainer = shouldHaveSpinButton || shouldHaveCapsLockIndicator || shouldDrawAutoFillButton || hasDataList || needsContainer();
 
-    Ref innerText = TextControlInnerTextElement::create(document, element->isInnerTextElementEditable());
-    m_innerText = innerText.copyRef();
+    GCKeepAliveRef innerText = TextControlInnerTextElement::create(document, element->isInnerTextElementEditable());
+    m_innerText = innerText.ptr();
 
-    Ref shadowRoot = *element->userAgentShadowRoot();
+    GCKeepAliveRef shadowRoot = *element->userAgentShadowRoot();
     ScriptDisallowedScope::EventAllowedScope eventAllowedScope { shadowRoot };
     if (!createsContainer) {
         shadowRoot->appendChild(ContainerNode::ChildChange::Source::Parser, innerText);
@@ -364,14 +364,14 @@ void TextFieldInputType::createShadowSubtree()
     updateInnerTextValue();
 
     if (shouldHaveSpinButton) {
-        Ref innerSpinButton = SpinButtonElement::create(document, *this);
-        m_innerSpinButton = innerSpinButton.copyRef();
+        GCKeepAliveRef innerSpinButton = SpinButtonElement::create(document, *this);
+        m_innerSpinButton = innerSpinButton.ptr();
         RefPtr { m_container }->appendChild(ContainerNode::ChildChange::Source::Parser, innerSpinButton);
     }
 
     if (shouldHaveCapsLockIndicator) {
-        Ref capsLockIndicator = HTMLDivElement::create(document);
-        m_capsLockIndicator = capsLockIndicator.copyRef();
+        GCKeepAliveRef capsLockIndicator = HTMLDivElement::create(document);
+        m_capsLockIndicator = capsLockIndicator.ptr();
         RefPtr { m_container }->appendChild(ContainerNode::ChildChange::Source::Parser, capsLockIndicator);
 
         capsLockIndicator->setUserAgentPart(UserAgentParts::webkitCapsLockIndicator());
@@ -425,7 +425,7 @@ void TextFieldInputType::removeShadowSubtree()
         innerSpinButton->removeSpinButtonOwner();
     m_innerSpinButton = nullptr;
     m_capsLockIndicator = nullptr;
-    if (RefPtr autoFillButton = m_autoFillButton.get())
+    if (auto* autoFillButton = m_autoFillButton.get())
         autoFillButton->removeOwner();
     m_autoFillButton = nullptr;
     if (RefPtr dataListDropdownIndicator = m_dataListDropdownIndicator)
@@ -474,8 +474,8 @@ void TextFieldInputType::createDataListDropdownIndicator()
         return;
     
     ScriptDisallowedScope::EventAllowedScope allowedScope(*m_container);
-    Ref dataListDropdownIndicator = DataListButtonElement::create(protect(element()->document()).get(), *this);
-    m_dataListDropdownIndicator = dataListDropdownIndicator.copyRef();
+    GCKeepAliveRef dataListDropdownIndicator = DataListButtonElement::create(protect(element()->document()).get(), *this);
+    m_dataListDropdownIndicator = dataListDropdownIndicator.ptr();
     RefPtr { m_container }->appendChild(dataListDropdownIndicator);
     dataListDropdownIndicator->setUserAgentPart(UserAgentParts::webkitListButton());
     dataListDropdownIndicator->setInlineStyleProperty(CSSPropertyID::Display, CSSValueID::None, IsImportant::Yes);
@@ -637,7 +637,7 @@ void TextFieldInputType::updatePlaceholderText()
     if (!supportsPlaceholder())
         return;
 
-    Ref element = *this->element();
+    GCKeepAliveRef element = *this->element();
     if (!element->hasAttributeWithoutSynchronization(placeholderAttr)) {
         if (RefPtr placeholder = std::exchange(m_placeholder, nullptr))
             placeholder->remove();
@@ -645,12 +645,12 @@ void TextFieldInputType::updatePlaceholderText()
     }
     auto placeholderText = element->placeholder();
     if (!m_placeholder) {
-        Ref placeholder = TextControlPlaceholderElement::create(protect(element->document()));
-        m_placeholder = placeholder.copyRef();
+        GCKeepAliveRef placeholder = TextControlPlaceholderElement::create(element->document());
+        m_placeholder = placeholder.ptr();
         if (RefPtr container = m_container)
-            protect(element->userAgentShadowRoot())->insertBefore(placeholder, container);
+            element->userAgentShadowRoot()->insertBefore(placeholder, container);
         else
-            protect(element->userAgentShadowRoot())->insertBefore(placeholder, innerTextElement());
+            element->userAgentShadowRoot()->insertBefore(placeholder, innerTextElement());
     }
     RefPtr { m_placeholder }->setInnerText(WTF::move(placeholderText));
 }
@@ -659,7 +659,7 @@ bool TextFieldInputType::appendFormData(DOMFormData& formData) const
 {
     InputType::appendFormData(formData);
     ASSERT(element());
-    Ref element = *this->element();
+    GCKeepAliveRef element = *this->element();
     // FIXME: should type=number be TextFieldInputType to begin with?
     if (element->isNumberField())
         return true;
@@ -676,7 +676,7 @@ String TextFieldInputType::convertFromVisibleValue(const String& visibleValue) c
 void TextFieldInputType::subtreeHasChanged()
 {
     ASSERT(element());
-    Ref element = *this->element();
+    GCKeepAliveRef element = *this->element();
     element->setChangedSinceLastFormControlChangeEvent(true);
 
     // We don't need to call sanitizeUserInputValue() function here because
@@ -703,7 +703,7 @@ void TextFieldInputType::subtreeHasChanged()
 void TextFieldInputType::didSetValueByUserEdit()
 {
     ASSERT(element());
-    Ref element = *this->element();
+    GCKeepAliveRef element = *this->element();
     if (!element->focused())
         return;
     if (RefPtr frame = element->document().frame())
@@ -725,33 +725,33 @@ void TextFieldInputType::spinButtonStepUp()
 void TextFieldInputType::updateInnerTextValue()
 {
     ASSERT(element());
-    Ref element = *this->element();
-    if (!element->formControlValueMatchesRenderer()) {
+    auto& element = *this->element();
+    if (!element.formControlValueMatchesRenderer()) {
         // Update the renderer value if the formControlValueMatchesRenderer() flag is false.
         // It protects an unacceptable renderer value from being overwritten with the DOM value.
-        element->setInnerTextValue(visibleValue());
-        element->updatePlaceholderVisibility();
+        element.setInnerTextValue(visibleValue());
+        element.updatePlaceholderVisibility();
     }
 }
 
 void TextFieldInputType::focusAndSelectSpinButtonOwner()
 {
     ASSERT(element());
-    Ref<HTMLInputElement> input(*element());
-    input->focus();
-    input->select();
+    HTMLInputElement& input = *element();
+    input.focus();
+    input.select();
 }
 
 bool TextFieldInputType::shouldSpinButtonRespondToMouseEvents() const
 {
     ASSERT(element());
-    return protect(element())->isMutable();
+    return element()->isMutable();
 }
 
 bool TextFieldInputType::shouldDrawCapsLockIndicator() const
 {
     ASSERT(element());
-    Ref element = *this->element();
+    GCKeepAliveRef element = *this->element();
     if (element->document().focusedElement() != element.ptr())
         return false;
 
@@ -797,8 +797,8 @@ void TextFieldInputType::capsLockStateMayHaveChanged()
 bool TextFieldInputType::shouldDrawAutoFillButton() const
 {
     ASSERT(element());
-    Ref element = *this->element();
-    return element->isMutable() && element->autofillButtonType() != AutoFillButtonType::None;
+    auto& element = *this->element();
+    return element.isMutable() && element.autofillButtonType() != AutoFillButtonType::None;
 }
 
 void TextFieldInputType::autoFillButtonElementWasClicked()
@@ -822,22 +822,22 @@ void TextFieldInputType::createContainer(PreserveSelectionRange preserveSelectio
     ASSERT(element());
 
     Ref element = *this->element();
-    Ref shadowRoot = *element->userAgentShadowRoot();
+    GCKeepAliveRef shadowRoot = *element->userAgentShadowRoot();
     ScriptDisallowedScope::EventAllowedScope allowedScope(shadowRoot);
 
-    Ref document = element->document();
+    GCKeepAliveRef document = element->document();
     // FIXME: <https://webkit.org/b/245977> Suppress selectionchange events during subtree modification.
     std::optional<std::tuple<unsigned, unsigned, TextFieldSelectionDirection>> selectionState;
     if (preserveSelection == PreserveSelectionRange::Yes && enclosingTextFormControl(document->selection().selection().start()) == element.ptr())
         selectionState = { element->selectionStart(), element->selectionEnd(), element->computeSelectionDirection() };
 
-    Ref container = TextControlInnerContainer::create(document);
-    m_container = container.copyRef();
+    GCKeepAliveRef container = TextControlInnerContainer::create(document);
+    m_container = container.ptr();
     shadowRoot->appendChild(container);
     container->setUserAgentPart(UserAgentParts::webkitTextfieldDecorationContainer());
 
-    Ref innerBlock = TextControlInnerElement::create(document);
-    m_innerBlock = innerBlock.copyRef();
+    GCKeepAliveRef innerBlock = TextControlInnerElement::create(document);
+    m_innerBlock = innerBlock.ptr();
     RefPtr { m_container }->appendChild(innerBlock);
     innerBlock->appendChild(Ref { *m_innerText });
 
@@ -865,8 +865,8 @@ void TextFieldInputType::createAutoFillButton(AutoFillButtonType autoFillButtonT
         return;
 
     ASSERT(element());
-    Ref autoFillButton = AutoFillButtonElement::create(protect(element()->document()).get(), *this);
-    m_autoFillButton = autoFillButton.copyRef();
+    GCKeepAliveRef autoFillButton = AutoFillButtonElement::create(protect(element()->document()).get(), *this);
+    m_autoFillButton = autoFillButton.ptr();
     RefPtr { m_container }->appendChild(autoFillButton);
 
     autoFillButton->setUserAgentPart(autoFillButtonTypeToAutoFillButtonPseudoClassName(autoFillButtonType));
@@ -891,7 +891,7 @@ void TextFieldInputType::updateAutoFillButton()
         auto autoFillButtonType = element()->autofillButtonType();
         if (!m_autoFillButton)
             createAutoFillButton(autoFillButtonType);
-        Ref autoFillButton = *m_autoFillButton;
+        GCKeepAliveRef autoFillButton = *m_autoFillButton;
 
         auto part = autoFillButton->userAgentPart();
         bool shouldUpdateAutoFillButtonType = isAutoFillButtonTypeChanged(part, autoFillButtonType);
@@ -917,7 +917,7 @@ void TextFieldInputType::dataListMayHaveChanged()
 
     if (!m_dataListDropdownIndicator)
         createDataListDropdownIndicator();
-    RefPtr element = this->element();
+    GCKeepAlivePtr element = this->element();
     if (!element)
         return;
     RefPtr { m_dataListDropdownIndicator }->setInlineStyleProperty(CSSPropertyID::Display, element->list() ? CSSValueID::Block : CSSValueID::None, IsImportant::Yes);
@@ -932,7 +932,7 @@ HTMLElement* TextFieldInputType::dataListButtonElement() const
 
 void TextFieldInputType::dataListButtonElementWasClicked()
 {
-    Ref<HTMLInputElement> input(*element());
+    GCKeepAliveRef<HTMLInputElement> input(*element());
     if (input->hasDataList()) {
         m_isFocusingWithDataListDropdown = true;
         unsigned max = visibleValue().length();
@@ -947,13 +947,13 @@ IntRect TextFieldInputType::elementRectInMainFrameViewCoordinates() const
 {
     if (!element()->renderer())
         return IntRect();
-    Ref element = *this->element();
+    GCKeepAliveRef element = *this->element();
     return protect(element->document().view())->contentsToMainFrameView(protect(element->renderer())->absoluteBoundingBoxRect());
 }
 
 std::optional<FrameIdentifier> TextFieldInputType::rootFrameID() const
 {
-    RefPtr element = this->element();
+    GCKeepAlivePtr element = this->element();
     if (!element)
         return std::nullopt;
     RefPtr view = element->document().view();
@@ -969,7 +969,7 @@ Vector<DataListSuggestion> TextFieldInputType::suggestions()
     Vector<DataListSuggestion> suggestions;
     Vector<DataListSuggestion> matchesContainingValue;
 
-    Ref element = *this->element();
+    GCKeepAliveRef element = *this->element();
     String elementValue = element->value();
 
     if (!m_cachedSuggestions.first.isNull() && equalIgnoringASCIICase(m_cachedSuggestions.first, elementValue))
@@ -978,7 +978,7 @@ Vector<DataListSuggestion> TextFieldInputType::suggestions()
     RefPtr page = element->document().page();
     bool canShowLabels = page && page->chrome().client().canShowDataListSuggestionLabels();
     if (RefPtr dataList = element->dataList()) {
-        for (Ref option : dataList->suggestions()) {
+        for (GCKeepAliveRef option : dataList->suggestions()) {
             DataListSuggestion suggestion;
             suggestion.value = option->value();
             if (!element->isValidValue(suggestion.value))
@@ -1003,7 +1003,7 @@ Vector<DataListSuggestion> TextFieldInputType::suggestions()
 
 void TextFieldInputType::didSelectDataListOption(const String& selectedOption)
 {
-    protect(element())->setValue(selectedOption, DispatchInputAndChangeEvent);
+    element()->setValue(selectedOption, DispatchInputAndChangeEvent);
 }
 
 void TextFieldInputType::didCloseSuggestions()
@@ -1018,7 +1018,7 @@ void TextFieldInputType::didCloseSuggestions()
 
 void TextFieldInputType::displaySuggestions(DataListSuggestionActivationType type)
 {
-    Ref element = *this->element();
+    GCKeepAliveRef element = *this->element();
     if (element->isDisabledFormControl() || !element->renderer())
         return;
 

@@ -104,6 +104,27 @@ public:
             , m_inspector(WTF::move(inspector))
         { }
 
+        // Called by the wrapper of the Observable that owns this callback. The source Observable can
+        // outlive its own wrapper, so its callbacks are visited from here.
+        void visitJSFunctionInGCThread(JSC::AbstractSlotVisitor& visitor) final { visitInGCThread(visitor); }
+        void visitJSFunctionInGCThread(JSC::SlotVisitor& visitor) final { visitInGCThread(visitor); }
+
+        template<typename Visitor> void visitInGCThread(Visitor& visitor)
+        {
+            // Do not ref anything in this function, which runs in a GC thread concurrently to the main thread.
+            SUPPRESS_UNRETAINED_ARG m_sourceObservable->visitAdditionalChildrenInGCThread(visitor);
+            if (m_inspector.next)
+                SUPPRESS_UNCOUNTED_ARG m_inspector.next->visitJSFunctionInGCThread(visitor);
+            if (m_inspector.error)
+                SUPPRESS_UNCOUNTED_ARG m_inspector.error->visitJSFunctionInGCThread(visitor);
+            if (m_inspector.complete)
+                SUPPRESS_UNCOUNTED_ARG m_inspector.complete->visitJSFunctionInGCThread(visitor);
+            if (m_inspector.subscribe)
+                SUPPRESS_UNCOUNTED_ARG m_inspector.subscribe->visitJSFunctionInGCThread(visitor);
+            if (m_inspector.abort)
+                SUPPRESS_UNCOUNTED_ARG m_inspector.abort->visitJSFunctionInGCThread(visitor);
+        }
+
         const Ref<Observable> m_sourceObservable;
         const ObservableInspector m_inspector;
     };

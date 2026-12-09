@@ -31,7 +31,10 @@
 #include "GraphicsContext.h"
 #include "HTMLCanvasElement.h"
 #include "VideoFrame.h"
+#include "WebCoreOpaqueRootInlines.h"
 #include "WebGLRenderingContextBase.h"
+#include <JavaScriptCore/SlotVisitorMacros.h>
+#include <wtf/Locker.h>
 #include <wtf/TZoneMallocInlines.h>
 
 #if USE(GSTREAMER)
@@ -53,15 +56,47 @@ Ref<CanvasCaptureMediaStreamTrack> CanvasCaptureMediaStreamTrack::create(Documen
 
 CanvasCaptureMediaStreamTrack::CanvasCaptureMediaStreamTrack(Document& document, Ref<HTMLCanvasElement>&& canvas, Ref<CanvasCaptureMediaStreamTrack::Source>&& source)
     : MediaStreamTrack(document, MediaStreamTrackPrivate::create(document.logger(), source.copyRef()))
-    , m_canvas(WTF::move(canvas))
+    , m_canvas(canvas.get())
+    , m_canvasUntilStopped(canvas.copyRef())
 {
+    Locker locker { m_canvasLockForGC };
+    m_canvasForGC = canvas.ptr();
 }
 
 CanvasCaptureMediaStreamTrack::CanvasCaptureMediaStreamTrack(Document& document, Ref<HTMLCanvasElement>&& canvas, Ref<MediaStreamTrackPrivate>&& privateTrack)
     : MediaStreamTrack(document, WTF::move(privateTrack))
-    , m_canvas(WTF::move(canvas))
+    , m_canvas(canvas.get())
+    , m_canvasUntilStopped(canvas.copyRef())
 {
+    Locker locker { m_canvasLockForGC };
+    m_canvasForGC = canvas.ptr();
 }
+
+void CanvasCaptureMediaStreamTrack::stop()
+{
+    stopTrack();
+    releaseCanvas();
+}
+
+void CanvasCaptureMediaStreamTrack::releaseCanvas()
+{
+    {
+        // The GC thread no longer reads the canvas once the pin goes.
+        Locker locker { m_canvasLockForGC };
+        m_canvasForGC = nullptr;
+    }
+    m_canvasUntilStopped = nullptr;
+}
+
+template<typename Visitor>
+void CanvasCaptureMediaStreamTrack::visitAdditionalChildrenInGCThread(Visitor& visitor)
+{
+    Locker locker { m_canvasLockForGC };
+    if (m_canvasForGC)
+        SUPPRESS_UNCOUNTED_ARG visitGCNode(visitor, *m_canvasForGC);
+}
+
+DEFINE_VISIT_ADDITIONAL_CHILDREN_IN_GC_THREAD(CanvasCaptureMediaStreamTrack);
 
 void CanvasCaptureMediaStreamTrack::requestFrame()
 {
@@ -132,7 +167,8 @@ void CanvasCaptureMediaStreamTrack::Source::requestFrameTimerFired()
 
 void CanvasCaptureMediaStreamTrack::Source::canvasDestroyed(CanvasBase& canvas)
 {
-    ASSERT_UNUSED(canvas, m_canvas == &canvas);
+    // A canvas the GC found dead tells its observers from its destructor, after its weak pointers were cleared.
+    ASSERT_UNUSED(canvas, !m_canvas || m_canvas == &canvas);
 
     stop();
     m_canvas = { };
@@ -264,8 +300,12 @@ RefPtr<MediaStreamTrack> CanvasCaptureMediaStreamTrack::clone()
 {
     if (!scriptExecutionContext())
         return nullptr;
-    
-    Ref track = adoptRef(*new CanvasCaptureMediaStreamTrack(protect(downcast<Document>(*scriptExecutionContext())), m_canvas.copyRef(), privateTrack().clone()));
+
+    RefPtr canvas = m_canvas.get();
+    if (!canvas)
+        return nullptr;
+
+    Ref track = adoptRef(*new CanvasCaptureMediaStreamTrack(protect(downcast<Document>(*scriptExecutionContext())), canvas.releaseNonNull(), privateTrack().clone()));
     track->suspendIfNeeded();
     return track;
 }

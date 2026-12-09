@@ -459,7 +459,7 @@ StyleAppearance RenderTheme::autoAppearanceForElement(Style::ComputedStyle& styl
         return StyleAppearance::Button;
     }
 
-    if (RefPtr select = dynamicDowncast<HTMLSelectElement>(element)) {
+    if (auto* select = dynamicDowncast<HTMLSelectElement>(element)) {
 #if PLATFORM(IOS_FAMILY)
         return StyleAppearance::MenulistButton;
 #else
@@ -494,7 +494,7 @@ StyleAppearance RenderTheme::autoAppearanceForElement(Style::ComputedStyle& styl
         if (part == UserAgentParts::webkitSearchCancelButton())
             return StyleAppearance::SearchFieldCancelButton;
 
-        if (RefPtr button = dynamicDowncast<SearchFieldResultsButtonElement>(element)) {
+        if (GCKeepAlivePtr button = dynamicDowncast<SearchFieldResultsButtonElement>(element)) {
             if (!button->canAdjustStyleForAppearance())
                 return StyleAppearance::None;
 
@@ -547,7 +547,7 @@ static void updateApplePayButtonPartForRenderer(ApplePayButtonPart& applePayButt
 
 static void updateMeterPartForRenderer(MeterPart& meterPart, const RenderMeter& renderMeter)
 {
-    Ref element = *renderMeter.meterElement();
+    GCKeepAliveRef element = *renderMeter.meterElement();
     MeterPart::GaugeRegion gaugeRegion;
 
     switch (element->gaugeRegion()) {
@@ -612,7 +612,7 @@ static void updateSliderTrackPartForRenderer(SliderTrackPart& sliderTrackPart, c
     Vector<double> tickRatios;
     if (maximum > minimum) {
         if (auto dataList = input->dataList()) {
-            for (Ref optionElement : dataList->suggestions()) {
+            for (GCKeepAliveRef optionElement : dataList->suggestions()) {
                 auto optionValue = input->listOptionValueAsDouble(optionElement.get());
                 if (!optionValue)
                     continue;
@@ -1242,13 +1242,13 @@ bool RenderTheme::isIndeterminate(const RenderElement& renderer) const
 {
     // This does not currently support multiple elements and therefore radio buttons are excluded.
     // FIXME: However, what about <progress>?
-    RefPtr input = dynamicDowncast<HTMLInputElement>(renderer.element());
+    auto* input = dynamicDowncast<HTMLInputElement>(renderer.element());
     return input && input->isCheckbox() && input->matchesIndeterminatePseudoClass();
 }
 
 bool RenderTheme::isEnabled(const RenderElement& renderer) const
 {
-    RefPtr element = renderer.element();
+    auto* element = renderer.element();
     return element && !element->isDisabledFormControl();
 }
 
@@ -1260,17 +1260,17 @@ bool RenderTheme::isFocused(const RenderElement& renderer) const
 
     // FIXME: This should be part of RenderTheme::extractControlStyleForRenderer().
     RefPtr delegate = element;
-    if (RefPtr sliderThumb = dynamicDowncast<SliderThumbElement>(element))
+    if (auto* sliderThumb = dynamicDowncast<SliderThumbElement>(element))
         delegate = sliderThumb->hostInput();
 
-    Ref document = delegate->document();
+    GCKeepAliveRef document = delegate->document();
     RefPtr frame = document->frame();
     return delegate == document->focusedElement() && frame && frame->selection().isFocusedAndActive();
 }
 
 bool RenderTheme::isPressed(const RenderElement& renderer) const
 {
-    RefPtr element = renderer.element();
+    auto* element = renderer.element();
     return element && element->active();
 }
 
@@ -1283,7 +1283,7 @@ bool RenderTheme::isSpinUpButtonPartPressed(const RenderElement& renderer) const
 
 bool RenderTheme::isReadOnlyControl(const RenderElement& renderer) const
 {
-    if (RefPtr element = renderer.element())
+    if (auto* element = renderer.element())
         return is<HTMLFormControlElement>(*element) && !element->matchesReadWritePseudoClass();
     return false;
 }
@@ -1321,17 +1321,17 @@ bool RenderTheme::isDefault(const RenderElement& renderer) const
 
 bool RenderTheme::hasListButton(const RenderElement& renderer) const
 {
-    RefPtr input = dynamicDowncast<HTMLInputElement>(renderer.generatingElement());
+    auto* input = dynamicDowncast<HTMLInputElement>(renderer.generatingElement());
     return input && input->hasDataList();
 }
 
 bool RenderTheme::hasListButtonPressed(const RenderElement& renderer) const
 {
-    RefPtr input = dynamicDowncast<HTMLInputElement>(renderer.generatingElement());
+    GCKeepAlivePtr input = dynamicDowncast<HTMLInputElement>(renderer.generatingElement());
     if (!input)
         return false;
 
-    RefPtr dataListButton = input->dataListButtonElement();
+    auto* dataListButton = input->dataListButtonElement();
     return dataListButton && dataListButton->active();
 }
 
@@ -1584,7 +1584,7 @@ String RenderTheme::attachmentStyleSheet() const
 
 void RenderTheme::paintSliderTicks(const RenderElement& renderer, const PaintInfo& paintInfo, const FloatRect& rect)
 {
-    RefPtr input = dynamicDowncast<HTMLInputElement>(renderer.element());
+    GCKeepAlivePtr input = dynamicDowncast<HTMLInputElement>(renderer.element());
     if (!input || !input->isRangeControl())
         return;
 
@@ -1649,7 +1649,7 @@ void RenderTheme::paintSliderTicks(const RenderElement& renderer, const PaintInf
     GraphicsContextStateSaver stateSaver(paintInfo.context());
     paintInfo.context().setFillColor(style->visitedDependentColorApplyingColorFilter());
     bool isInlineFlipped = (!isHorizontal && renderer.writingMode().isHorizontal()) || renderer.writingMode().isInlineFlipped();
-    for (Ref optionElement : dataList->suggestions()) {
+    for (GCKeepAliveRef optionElement : dataList->suggestions()) {
         if (auto optionValue = input->listOptionValueAsDouble(optionElement.get())) {
             double tickFraction = (*optionValue - min) / (max - min);
             double tickRatio = isInlineFlipped ? 1.0 - tickFraction : tickFraction;

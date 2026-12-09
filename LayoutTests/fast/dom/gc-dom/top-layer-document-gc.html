@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script src="../../../resources/js-test.js"></script>
+<script src="resources/removed-frames.js"></script>
+<script>
+description("A document's top layer, popover list and open dialog list do not keep the document alive: the documents of removed frames with an open popover, an open modal dialog or an open non-modal dialog are collected, and so is a frameless document with an open dialog.");
+jsTestIsAsync = true;
+
+var identifiers;
+var state;
+
+async function testFrames(what)
+{
+    debug("");
+    debug("Removed frames with an open " + what + ":");
+    identifiers = await loadAndRemoveFrames("resources/top-layer-frame.html#" + what, frame => { state = frame.contentDocument.body.dataset.state; });
+    shouldBeEqualToString("state", "open");
+    await collectRemovedFrameDocuments(identifiers);
+    shouldBeTrue("aliveDocumentCount(identifiers) <= removedFramesAllowedToSurvive");
+}
+
+function makeFramelessDocumentWithOpenDialog()
+{
+    var newDocument = document.implementation.createHTMLDocument("");
+    var dialog = newDocument.createElement("dialog");
+    newDocument.body.appendChild(dialog);
+    dialog.show();
+    state = dialog.open ? "open" : "closed";
+    return internals.documentIdentifier(newDocument);
+}
+
+async function runTests()
+{
+    if (!window.internals) {
+        testFailed("This test needs window.internals.");
+        finishJSTest();
+        return;
+    }
+
+    await testFrames("popover");
+    await testFrames("modal");
+    await testFrames("nonmodal");
+
+    debug("");
+    debug("Frameless documents with an open dialog:");
+    identifiers = [];
+    for (var i = 0; i < removedFramesCount; ++i)
+        identifiers.push(makeFramelessDocumentWithOpenDialog());
+    shouldBeEqualToString("state", "open");
+    await collectRemovedFrameDocuments(identifiers);
+    shouldBeTrue("aliveDocumentCount(identifiers) <= removedFramesAllowedToSurvive");
+
+    finishJSTest();
+}
+
+runTests();
+</script>
+</body>
+</html>

@@ -33,10 +33,9 @@ class HitTestResult;
 class Path;
 
 class HTMLAreaElement final : public HTMLAnchorElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLAreaElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLAreaElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLAreaElement);
 public:
-    static Ref<HTMLAreaElement> create(const QualifiedName&, Document&);
+    static HTMLAreaElement& create(const QualifiedName&, Document&);
     ~HTMLAreaElement();
 
     bool isDefault() const { return m_shape == Shape::Default; }

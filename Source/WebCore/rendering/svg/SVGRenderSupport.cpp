@@ -320,7 +320,7 @@ void SVGRenderSupport::layoutChildren(RenderElement& start, bool selfNeedsLayout
 
         if (layoutSizeChanged) {
             // When selfNeedsLayout is false and the layout size changed, we have to check whether this child uses relative lengths
-            if (RefPtr element = dynamicDowncast<SVGElement>(child->node()); element && element->hasRelativeLengths()) {
+            if (GCKeepAlivePtr element = dynamicDowncast<SVGElement>(child->node()); element && element->hasRelativeLengths()) {
                 // When the layout size changed and when using relative values tell the LegacyRenderSVGShape to update its shape object
                 if (auto* shape = dynamicDowncast<LegacyRenderSVGShape>(child))
                     shape->setNeedsShapeUpdate();
@@ -544,8 +544,8 @@ AffineTransform SVGRenderSupport::legacyNonScalingStrokeTransform(const SVGEleme
     // correctly discards the rotation/scale components of HTML ancestor CSS transforms.
     AffineTransform ctm;
     RefPtr<const SVGSVGElement> outermostSVG;
-    for (RefPtr<const Element> current = &element; current; current = current->parentOrShadowHostElement()) {
-        RefPtr svgElement = dynamicDowncast<SVGElement>(*current);
+    for (const Element* current = &element; current; current = current->parentOrShadowHostElement()) {
+        auto* svgElement = dynamicDowncast<SVGElement>(*current);
         if (!svgElement)
             break;
         ctm = svgElement->localCoordinateSpaceTransform(CTMScope::NearestViewportScope).multiply(ctm);
@@ -683,7 +683,7 @@ void SVGRenderSupport::updateMaskedAncestorShouldIsolateBlending(const RenderEle
     RefPtr element = renderer.element();
     ASSERT(element);
     ASSERT(element->isSVGElement());
-    for (Ref ancestor : ancestorsOfType<SVGGraphicsElement>(*element)) {
+    for (GCKeepAliveRef ancestor : ancestorsOfType<SVGGraphicsElement>(*element)) {
         CheckedPtr style = ancestor->computedStyle();
         if (!style || !isolatesBlending(*style))
             continue;

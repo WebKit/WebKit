@@ -50,7 +50,7 @@ namespace WebCore {
 class Blob;
 template<typename> class ExceptionOr;
 
-class FileReader final : public RefCounted<FileReader>, public ActiveDOMObject, public EventTarget, private FileReaderLoaderClient {
+class FileReader final : public RefCounted<FileReader>, public ActiveDOMObject, public ScriptWrappableEventTarget, private FileReaderLoaderClient {
     WTF_MAKE_TZONE_ALLOCATED(FileReader);
 public:
     static Ref<FileReader> create(ScriptExecutionContext&);

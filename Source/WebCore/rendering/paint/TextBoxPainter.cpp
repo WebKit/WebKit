@@ -944,7 +944,7 @@ static inline bool isAlwaysDecoratingBoxForBackground(const InlineIterator::Inli
 {
     // <font> and <a> are always considered decorating boxes, so a propagated under/overline is drawn at their
     // position, not only at the root inline box.
-    RefPtr element = inlineBox.renderer().element();
+    auto* element = inlineBox.renderer().element();
     return element && (is<HTMLAnchorElement>(*element) || element->hasTagName(HTMLNames::fontTag));
 }
 

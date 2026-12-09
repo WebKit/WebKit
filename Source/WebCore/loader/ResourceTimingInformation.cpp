@@ -71,7 +71,7 @@ void ResourceTimingInformation::addResourceTiming(CachedResource& resource, Docu
     if (info.added == Added)
         return;
 
-    RefPtr initiatorDocument = &document;
+    GCKeepAlivePtr initiatorDocument = &document;
     if (resource.type() == CachedResource::Type::MainResource && document.frame() && protect(document.frame()->loader())->shouldReportResourceTimingToParentFrame()) {
         RefPtr parentFrame = dynamicDowncast<LocalFrame>(protect(document.frame()->loader())->parentFrameForResourceTiming());
         initiatorDocument = parentFrame ? parentFrame->document() : nullptr;
@@ -102,7 +102,7 @@ void ResourceTimingInformation::storeResourceTimingInitiatorInformation(CachedRe
     if (resource.type() == CachedResource::Type::MainResource) {
         ASSERT(frame);
         // A provisional frame is not attached to its owner element yet, so use the one of the frame it will replace.
-        RefPtr ownerElement = frame->ownerElement();
+        GCKeepAlivePtr ownerElement = frame->ownerElement();
         if (!ownerElement) {
             if (RefPtr frameBeingReplaced = frame->frameBeingReplaced())
                 ownerElement = frameBeingReplaced->ownerElement();

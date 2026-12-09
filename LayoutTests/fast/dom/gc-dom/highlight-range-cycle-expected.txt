@@ -1,0 +1,15 @@
+A Highlight traces its ranges instead of pinning them. A pinned range is a GC root that reports its nodes' opaque roots, so an element whose expando references a Highlight over that element would never be collected.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS staticRangeCyclesAlive is 0
+PASS liveRangeCyclesAlive is 0
+PASS noCyclesAlive is 0
+PASS registeredRange.expando is "range expando"
+PASS registeredRange.startContainer.expando is "registered expando"
+PASS CSS.highlights.get('gc-dom-test') is CSS.highlights.get('gc-dom-test')
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html>
+<body>
+<div id="container"><p id="a">a</p><p id="b">b</p><p id="c">c</p></div>
+<script src="../../../resources/js-test.js"></script>
+<script>
+description("GC-allocated MutationRecord objects keep today's identity and lifetime rules: a record stays alive while JS or an observer's pending queue references it, keeps its nodes and node lists (and their wrappers) alive, and nothing else keeps it alive.");
+
+jsTestIsAsync = true;
+
+var container = document.getElementById("container");
+var held = { };
+
+// 1. Records pending in an observer's queue survive GC before delivery (the queue is a pin).
+var pendingObserver = new MutationObserver(() => { });
+pendingObserver.observe(container, { childList: true, attributes: true, attributeOldValue: true, characterData: true, characterDataOldValue: true, subtree: true });
+(function() {
+    var removed = document.getElementById("b");
+    removed.expando = "removed expando";
+    container.removeChild(removed);
+    container.appendChild(document.createElement("i"));
+    container.setAttribute("data-x", "1");
+    container.setAttribute("data-x", "2");
+    document.getElementById("a").firstChild.data = "a2";
+})();
+gc();
+gc();
+held.pending = pendingObserver.takeRecords();
+shouldBe("held.pending.length", "5");
+shouldBeEqualToString("held.pending[0].type", "childList");
+shouldBe("held.pending[0].target", "container");
+shouldBe("held.pending[0].removedNodes.length", "1");
+shouldBeEqualToString("held.pending[0].removedNodes[0].expando", "removed expando");
+shouldBe("held.pending[0].previousSibling", "document.getElementById('a')");
+shouldBe("held.pending[0].nextSibling", "document.getElementById('c')");
+shouldBeEqualToString("held.pending[1].addedNodes[0].tagName", "I");
+shouldBeEqualToString("held.pending[2].type", "attributes");
+shouldBeEqualToString("held.pending[2].attributeName", "data-x");
+shouldBe("held.pending[2].oldValue", "null");
+shouldBeEqualToString("held.pending[3].oldValue", "1");
+shouldBeEqualToString("held.pending[4].type", "characterData");
+shouldBeEqualToString("held.pending[4].oldValue", "a");
+shouldBe("held.pending[4].target", "document.getElementById('a').firstChild");
+pendingObserver.disconnect();
+
+// 2. Identity and expandos of records and of their [SameObject] lists survive GC, including the
+// lazily created empty lists of attribute and character data records.
+held.pending.forEach((record, i) => {
+    record.expando = "record" + i;
+    record.addedNodes.expando = "added" + i;
+    record.removedNodes.expando = "removed" + i;
+});
+gc();
+gc();
+shouldBeTrue("held.pending.every((record, i) => record.expando === 'record' + i)");
+shouldBeTrue("held.pending.every((record, i) => record.addedNodes.expando === 'added' + i && record.removedNodes.expando === 'removed' + i)");
+shouldBeTrue("held.pending.every((record) => record.addedNodes === record.addedNodes && record.removedNodes === record.removedNodes && record.target === record.target)");
+shouldBe("held.pending[2].addedNodes.length", "0");
+shouldBe("held.pending[2].removedNodes.length", "0");
+
+// 3. A record keeps the wrappers of its detached nodes alive (their opaque roots), as the old
+// custom mark function did.
+(function() {
+    var detached = document.createElement("div");
+    var observer = new MutationObserver(() => { });
+    observer.observe(detached, { childList: true });
+    var child = document.createElement("span");
+    child.innerHTML = "<em></em>";
+    child.firstChild.expando = "grandchild expando";
+    detached.appendChild(child);
+    detached.removeChild(child);
+    held.detachedRecords = observer.takeRecords();
+    observer.disconnect();
+})();
+gc();
+gc();
+shouldBe("held.detachedRecords.length", "2");
+shouldBeEqualToString("held.detachedRecords[0].addedNodes[0].firstChild.expando", "grandchild expando");
+shouldBe("held.detachedRecords[0].addedNodes[0]", "held.detachedRecords[1].removedNodes[0]");
+shouldBeEqualToString("held.detachedRecords[1].target.tagName", "DIV");
+
+// 4. A record delivered without the old value (MutationRecordWithNullOldValue) traces the
+// record it wraps, which JS never sees.
+(function() {
+    var withOldValue = new MutationObserver(() => { });
+    var withoutOldValue = new MutationObserver(() => { });
+    withOldValue.observe(container, { attributes: true, attributeOldValue: true });
+    withoutOldValue.observe(container, { attributes: true });
+    container.setAttribute("data-y", "old");
+    container.setAttribute("data-y", "new");
+    withOldValue.takeRecords();
+    held.nullOldValueRecords = withoutOldValue.takeRecords();
+    withOldValue.disconnect();
+    withoutOldValue.disconnect();
+})();
+gc();
+gc();
+shouldBe("held.nullOldValueRecords.length", "2");
+shouldBeEqualToString("held.nullOldValueRecords[1].type", "attributes");
+shouldBeEqualToString("held.nullOldValueRecords[1].attributeName", "data-y");
+shouldBe("held.nullOldValueRecords[1].oldValue", "null");
+shouldBe("held.nullOldValueRecords[1].target", "container");
+shouldBe("held.nullOldValueRecords[1].addedNodes.length", "0");
+
+// 5. Records delivered to a callback behave the same, and unreferenced records die.
+var weakRecords = [];
+var keptRecord;
+var callbackObserver = new MutationObserver((records) => {
+    records.forEach((record) => weakRecords.push(new WeakRef(record)));
+    keptRecord = records[0];
+    keptRecord.expando = "kept";
+});
+callbackObserver.observe(container, { childList: true, attributes: true });
+for (var i = 0; i < 50; ++i) {
+    container.appendChild(document.createElement("u"));
+    container.setAttribute("data-z", i);
+}
+
+setTimeout(() => {
+    callbackObserver.disconnect();
+    shouldBe("weakRecords.length", "100");
+    gc();
+    gc();
+    setTimeout(() => {
+        gc();
+        shouldBeTrue("weakRecords.filter((weak) => weak.deref() !== undefined).length < 10");
+        shouldBe("weakRecords[0].deref()", "keptRecord");
+        shouldBeEqualToString("keptRecord.expando", "kept");
+        shouldBeEqualToString("keptRecord.addedNodes[0].tagName", "U");
+        finishJSTest();
+    }, 0);
+}, 0);
+</script>
+</body>
+</html>

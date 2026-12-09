@@ -33,7 +33,7 @@
 namespace WebCore {
 
 class ExtendableCookieChangeEvent final : public ExtendableEvent {
-    WTF_MAKE_TZONE_ALLOCATED(ExtendableCookieChangeEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(ExtendableCookieChangeEvent);
 public:
     using Init = ExtendableCookieChangeEventInit;
 

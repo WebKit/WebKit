@@ -58,10 +58,10 @@ static Ref<Document> createDocument()
     ProcessWarming::initializeNames();
 
     auto settings = Settings::create(nullptr);
-    auto document = Document::create(settings.get(), aboutBlankURL());
-    auto documentElement = HTMLHtmlElement::create(document);
+    Ref document = Document::create(settings.get(), aboutBlankURL());
+    Ref documentElement = HTMLHtmlElement::create(document);
     document->appendChild(documentElement);
-    auto body = HTMLBodyElement::create(document);
+    Ref body = HTMLBodyElement::create(document);
     documentElement->appendChild(body);
     return document;
 }
@@ -220,18 +220,18 @@ TEST(DocumentOrder, Positions)
     TEST_ALL_POSITION_TYPES(document, 0, body, 0, less);
     TEST_ALL_POSITION_TYPES(body, 0, document, 1, less);
 
-    auto a = HTMLDivElement::create(document);
+    Ref a = HTMLDivElement::create(document);
     body.appendChild(a);
     TEST_ALL_POSITION_TYPES(body, 0, a, 0, less);
     TEST_ALL_POSITION_TYPES(a, 0, body, 1, less);
 
-    auto b = HTMLDivElement::create(document);
+    Ref b = HTMLDivElement::create(document);
     body.appendChild(b);
     TEST_ALL_POSITION_TYPES(body, 0, b, 0, less);
     TEST_ALL_POSITION_TYPES(body, 1, b, 0, less);
     TEST_ALL_POSITION_TYPES(b, 0, body, 2, less);
 
-    auto c = HTMLDivElement::create(document);
+    Ref c = HTMLDivElement::create(document);
     b->appendChild(c);
     TEST_ALL_POSITION_TYPES(body, 0, c, 0, less);
     TEST_ALL_POSITION_TYPES(body, 1, c, 0, less);
@@ -241,7 +241,7 @@ TEST(DocumentOrder, Positions)
     TEST_ALL_POSITION_TYPES(b, 0, c, 0, less);
     TEST_ALL_POSITION_TYPES(c, 0, b, 1, less);
 
-    auto d = HTMLDivElement::create(document);
+    Ref d = HTMLDivElement::create(document);
     a->appendChild(d);
     TEST_ALL_POSITION_TYPES(body, 0, d, 0, less);
     TEST_ALL_POSITION_TYPES(d, 0, body, 1, less);
@@ -252,17 +252,17 @@ TEST(DocumentOrder, Positions)
     TEST_ALL_POSITION_TYPES(d, 0, c, 0, less);
     TEST_ALL_POSITION_TYPES(d, 0, c, 1, less);
 
-    auto e = HTMLDivElement::create(document);
+    Ref e = HTMLDivElement::create(document);
     EXPECT_UNORDERED(makePositionBefore(document), makePositionBefore(e));
     EXPECT_UNORDERED(makePositionBefore(document), makePositionAfter(e));
     EXPECT_UNORDERED(makePositionAfter(document), makePositionBefore(e));
     EXPECT_UNORDERED(makePositionAfter(document), makePositionAfter(e));
 
-    auto f = HTMLDivElement::create(document);
+    Ref f = HTMLDivElement::create(document);
     e->appendChild(f);
     TEST_ALL_POSITION_TYPES(body, 1, f, 0, unordered);
 
-    auto g = HTMLTextAreaElement::create(document);
+    Ref g = HTMLTextAreaElement::create(document);
     c->appendChild(g);
     TEST_ALL_POSITION_TYPES(body, 1, g, 0, less);
     TEST_ALL_POSITION_TYPES(c, 0, c, 1, less);

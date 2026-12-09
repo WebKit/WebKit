@@ -50,6 +50,10 @@ FormAssociatedCustomElement::FormAssociatedCustomElement(HTMLMaybeFormAssociated
 
 FormAssociatedCustomElement::~FormAssociatedCustomElement()
 {
+    // Owned by its element's rare data, so this can run at sweep: as in ~HTMLFormControlElement (phase3-spec
+    // §7.2 W). Outside a sweep (the element stopped being form-associated) the form is told.
+    if (isInGCDestructor())
+        return;
     clearForm();
 }
 
@@ -185,7 +189,7 @@ void FormAssociatedCustomElement::didUpgrade()
 {
     ASSERT(!form());
 
-    Ref element = asHTMLElement();
+    GCKeepAliveRef element = asHTMLElement();
 
     parseFormAttribute(element->attributeWithoutSynchronization(formAttr));
     parseDisabledAttribute(element->attributeWithoutSynchronization(disabledAttr));
@@ -214,11 +218,11 @@ void FormAssociatedCustomElement::invalidateElementsCollectionCachesInAncestors(
         }
     };
 
-    if (RefPtr form = this->form())
+    if (auto* form = this->form())
         invalidateElementsCache(*form);
 
-    for (Ref ancestor : lineageOfType<HTMLFieldSetElement>(protect(*m_element)))
-        invalidateElementsCache(ancestor.get());
+    for (auto& ancestor : lineageOfType<HTMLFieldSetElement>(*m_element))
+        invalidateElementsCache(ancestor);
 }
 
 const AtomString& FormAssociatedCustomElement::formControlType() const
@@ -288,17 +292,17 @@ void FormAssociatedCustomElement::restoreFormControlState(const FormControlState
 
     CustomElementFormValue restoredState;
 
-    Ref element = asHTMLElement();
+    auto& element = asHTMLElement();
     if (savedState.size() == 1)
         restoredState.emplace<String>(savedState[0]);
     else {
-        auto formData = DOMFormData::create(&protect(element->document()).get(), PAL::UTF8Encoding());
+        auto formData = DOMFormData::create(&protect(element.document()).get(), PAL::UTF8Encoding());
         for (size_t i = 0; i < savedState.size(); i += 2)
             formData->append(savedState[i], savedState[i + 1]);
         restoredState.emplace<Ref<DOMFormData>>(WTF::move(formData));
     }
 
-    CustomElementReactionQueue::enqueueFormStateRestoreCallbackIfNeeded(element.get(), WTF::move(restoredState));
+    CustomElementReactionQueue::enqueueFormStateRestoreCallbackIfNeeded(element, WTF::move(restoredState));
 }
 
 } // namespace Webcore

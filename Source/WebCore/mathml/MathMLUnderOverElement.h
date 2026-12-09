@@ -32,10 +32,9 @@
 namespace WebCore {
 
 class MathMLUnderOverElement final : public MathMLScriptsElement {
-    WTF_MAKE_TZONE_ALLOCATED(MathMLUnderOverElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(MathMLUnderOverElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(MathMLUnderOverElement);
 public:
-    static Ref<MathMLUnderOverElement> create(const QualifiedName& tagName, Document&);
+    static MathMLUnderOverElement& create(const QualifiedName& tagName, Document&);
     
     BooleanValue accent() const;
     BooleanValue accentUnder() const;

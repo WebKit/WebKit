@@ -27,6 +27,7 @@
 
 #if USE(AUDIO_SESSION)
 
+#include <WebCore/GCWeakPtrFactoryVerifier.h>
 #include <WebCore/PlatformMediaSessionTypes.h>
 #include <memory>
 #include <wtf/AbstractRefCountedAndCanMakeWeakPtr.h>
@@ -64,6 +65,8 @@ class AudioSessionInterruptionObserver;
 
 class AudioSessionConfigurationChangeObserver : public AbstractRefCountedAndCanMakeWeakPtr<AudioSessionConfigurationChangeObserver> {
 public:
+    // WTF/WeakPtrFactory.h hook: a GC weak pointer base (GCWeakPtrFactoryVerifier.h).
+    void weakPtrFactoryDidCreateImpl() const { gcWeakPtrFactoryDidCreateImpl(&weakPtrFactory()); }
     virtual ~AudioSessionConfigurationChangeObserver() = default;
 
     virtual void hardwareMutedStateDidChange(const AudioSession&) { }

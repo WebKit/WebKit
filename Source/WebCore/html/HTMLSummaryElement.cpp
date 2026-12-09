@@ -26,6 +26,7 @@
 #include "HTMLDetailsElement.h"
 #include "HTMLFormControlElement.h"
 #include "HTMLSlotElement.h"
+#include "JSHTMLElement.h"
 #include "KeyboardEvent.h"
 #include "MouseEvent.h"
 #include "PlatformMouseEvent.h"
@@ -37,13 +38,13 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLSummaryElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(HTMLSummaryElement, HTMLElement);
 
 using namespace HTMLNames;
 
-Ref<HTMLSummaryElement> HTMLSummaryElement::create(const QualifiedName& tagName, Document& document)
+HTMLSummaryElement& HTMLSummaryElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new HTMLSummaryElement(tagName, document));
+    return *new HTMLSummaryElement(tagName, document);
 }
 
 HTMLSummaryElement::HTMLSummaryElement(const QualifiedName& tagName, Document& document)
@@ -72,8 +73,8 @@ bool HTMLSummaryElement::isActiveSummary() const
 
 static bool isInSummaryInteractiveContent(EventTarget* target)
 {
-    for (RefPtr element = dynamicDowncast<Element>(target); element && !is<HTMLSummaryElement>(element); element = element->parentOrShadowHostElement()) {
-        RefPtr htmlElement = dynamicDowncast<HTMLElement>(*element);
+    for (auto* element = dynamicDowncast<Element>(target); element && !is<HTMLSummaryElement>(element); element = element->parentOrShadowHostElement()) {
+        auto* htmlElement = dynamicDowncast<HTMLElement>(*element);
         if ((htmlElement && htmlElement->isInteractiveContent()) || is<SVGAElement>(element))
             return true;
     }

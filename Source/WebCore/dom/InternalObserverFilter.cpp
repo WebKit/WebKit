@@ -85,6 +85,18 @@ public:
 
         bool hasCallback() const final { return true; }
 
+        // Called by the wrapper of the Observable that owns this callback. The source Observable can
+        // outlive its own wrapper, so its callbacks are visited from here.
+        void visitJSFunctionInGCThread(JSC::AbstractSlotVisitor& visitor) final { visitInGCThread(visitor); }
+        void visitJSFunctionInGCThread(JSC::SlotVisitor& visitor) final { visitInGCThread(visitor); }
+
+        template<typename Visitor> void visitInGCThread(Visitor& visitor)
+        {
+            // Do not ref anything in this function, which runs in a GC thread concurrently to the main thread.
+            SUPPRESS_UNRETAINED_ARG m_sourceObservable->visitAdditionalChildrenInGCThread(visitor);
+            SUPPRESS_UNRETAINED_ARG m_predicate->visitJSFunctionInGCThread(visitor);
+        }
+
         const Ref<Observable> m_sourceObservable;
         const Ref<PredicateCallback> m_predicate;
     };

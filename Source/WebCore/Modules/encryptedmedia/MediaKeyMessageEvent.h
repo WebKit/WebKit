@@ -39,7 +39,7 @@ namespace WebCore {
 struct MediaKeyMessageEventInit;
 
 class MediaKeyMessageEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(MediaKeyMessageEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(MediaKeyMessageEvent);
 public:
     using Type = MediaKeyMessageType;
     using Init = MediaKeyMessageEventInit;

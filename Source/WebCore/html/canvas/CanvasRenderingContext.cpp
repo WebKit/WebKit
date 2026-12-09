@@ -38,6 +38,7 @@
 #include "Image.h"
 #include "ImageBitmap.h"
 #include "InspectorInstrumentation.h"
+#include "OffscreenCanvas.h"
 #include <JavaScriptCore/HeapInlines.h>
 #include "OriginAccessPatterns.h"
 #include "PixelFormat.h"
@@ -91,6 +92,17 @@ void CanvasRenderingContext::ref() const
 void CanvasRenderingContext::deref() const
 {
     m_canvas->deref();
+}
+
+EventTarget& CanvasRenderingContext::canvasEventTarget() const
+{
+    if (auto* element = dynamicDowncast<HTMLCanvasElement>(m_canvas.get()))
+        return *element;
+#if ENABLE(OFFSCREEN_CANVAS)
+    if (auto* offscreenCanvas = dynamicDowncast<OffscreenCanvas>(m_canvas.get()))
+        return *offscreenCanvas;
+#endif
+    RELEASE_ASSERT_NOT_REACHED();
 }
 
 RefPtr<GraphicsLayerContentsDisplayDelegate> CanvasRenderingContext::layerContentsDisplayDelegate()
@@ -184,6 +196,11 @@ void CanvasRenderingContext::updateMemoryCost(size_t newMemoryCost) const
 {
     size_t oldMemoryCost = m_memoryCost.load(std::memory_order_relaxed);
     m_memoryCost.store(newMemoryCost, std::memory_order_relaxed);
+    // A context's destructor resets its cost (GPUCanvasContextCocoa, ImageBitmapRenderingContext). When the canvas's GC
+    // destructor destroys it, at sweep, the GC has cleared m_canvas (P4-XC): reaching the canvas would crash, and
+    // ref()ing it would pin a dying cell. Nothing is left to report to the heap or the inspector.
+    if (canvasWasFoundDeadByGC())
+        return;
     if (newMemoryCost > oldMemoryCost) {
         if (RefPtr scriptExecutionContext = protect(canvasBase())->scriptExecutionContext()) {
             JSC::JSLockHolder lock(scriptExecutionContext->vm());

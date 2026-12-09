@@ -26,24 +26,78 @@
 
 #pragma once
 
+#include <bit>
+#include <concepts>
+#include <cstdint>
+#include <type_traits>
+#include <wtf/Assertions.h>
+
 namespace WebCore {
 
+class Document;
+class HTMLCanvasElement;
+class Node;
+
+// Either a pointer added to the GC's opaque-root set, or (forNode) a node, which is a GC object: adding a node form marks
+// the node's cell (visitGCNode), and checking one tests that mark (isGCNodeMarked). A node's cell mark stands for its
+// whole shadow-including tree (INTERFACE-CHANGES P5-L2). The node form is a tagged pointer (bit 0); opaque-root pointers
+// are object addresses, so their bit 0 is clear.
 class WebCoreOpaqueRoot {
 public:
     template<typename T>
         requires (!std::same_as<T, void>)
     explicit WebCoreOpaqueRoot(T* pointer)
-        : m_pointer(static_cast<void*>(pointer))
+        : m_bits(std::bit_cast<uintptr_t>(static_cast<void*>(pointer)))
     {
+        // A node is not an opaque root: use forNode(), visitGCNode() or isGCNodeMarked() (INTERFACE-CHANGES P5-L2C6).
+        static_assert(!std::is_base_of_v<Node, std::remove_cv_t<T>>, "A node has no opaque root; use WebCoreOpaqueRoot::forNode()");
+        ASSERT(!(m_bits & nodeTag));
     }
 
     WebCoreOpaqueRoot(std::nullptr_t) { }
 
-    void* pointer() const { return m_pointer; }
+    static WebCoreOpaqueRoot forNode(const Node& node)
+    {
+        auto bits = std::bit_cast<uintptr_t>(&node);
+        ASSERT(!(bits & nodeTag));
+        return WebCoreOpaqueRoot { NodeBits, bits | nodeTag };
+    }
+
+    bool isNull() const { return !m_bits; }
+    bool isNode() const { return m_bits & nodeTag; }
+
+    Node* node() const
+    {
+        ASSERT(isNode());
+        return std::bit_cast<Node*>(m_bits & ~nodeTag);
+    }
+
+    // The opaque-root pointer. Not for a node form (use isNull() to test for null).
+    void* pointer() const
+    {
+        ASSERT(!isNode());
+        return std::bit_cast<void*>(m_bits);
+    }
 
 private:
-    void* m_pointer { nullptr };
+    static constexpr uintptr_t nodeTag = 1;
+
+    enum NodeBitsTag { NodeBits };
+    WebCoreOpaqueRoot(NodeBitsTag, uintptr_t bits)
+        : m_bits(bits)
+    {
+    }
+
+    uintptr_t m_bits { 0 };
 };
+
+// A node has no opaque root (INTERFACE-CHANGES P5-L2C6): "keep node N alive" is visitGCNode(), "alive while node N's tree
+// lives" is isGCNodeMarked(), and a root that is only sometimes a node is WebCoreOpaqueRoot::forNode(). These are deleted
+// rather than removed so that a node argument is a compile error instead of silently binding to another overload:
+// root(ScriptExecutionContext*) for a Document, root(CanvasBase*) for an HTMLCanvasElement.
+WebCoreOpaqueRoot root(const Node*) = delete;
+WebCoreOpaqueRoot root(const Document*) = delete;
+WebCoreOpaqueRoot root(const HTMLCanvasElement*) = delete;
 
 template<typename Visitor>
 inline void addWebCoreOpaqueRoot(Visitor&, WebCoreOpaqueRoot);

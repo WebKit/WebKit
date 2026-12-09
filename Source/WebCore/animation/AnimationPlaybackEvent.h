@@ -33,7 +33,7 @@
 namespace WebCore {
 
 class AnimationPlaybackEvent final : public AnimationEventBase {
-    WTF_MAKE_TZONE_ALLOCATED(AnimationPlaybackEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(AnimationPlaybackEvent);
 public:
     using Init = AnimationPlaybackEventInit;
 

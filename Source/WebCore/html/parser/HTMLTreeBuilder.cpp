@@ -694,8 +694,8 @@ void HTMLTreeBuilder::processStartTagForInBody(AtomHTMLToken&& token)
         }
         if (!m_framesetOk)
             return;
-        protect(m_tree.openElements().bodyElement())->remove();
-        m_tree.openElements().popUntil(protect(m_tree.openElements().bodyElement()));
+        m_tree.openElements().bodyElement().remove();
+        m_tree.openElements().popUntil(m_tree.openElements().bodyElement());
         m_tree.openElements().popHTMLBodyElement();
         // Note: in the fragment case the root is a DocumentFragment instead of a proper html element which is a quirk / optimization in WebKit.
         ASSERT(!isParsingFragment() || is<DocumentFragment>(m_tree.openElements().topNode()));
@@ -783,7 +783,7 @@ void HTMLTreeBuilder::processStartTagForInBody(AtomHTMLToken&& token)
         m_framesetOk = false;
         return;
     case TagName::a: {
-        RefPtr<Element> activeATag = m_tree.activeFormattingElements().closestElementInScopeWithName(HTML::a);
+        GCKeepAlivePtr<Element> activeATag = m_tree.activeFormattingElements().closestElementInScopeWithName(HTML::a);
         if (activeATag) {
             parseError(token);
             processFakeEndTag(TagName::a);
@@ -1223,7 +1223,7 @@ void HTMLTreeBuilder::processStartTag(AtomHTMLToken&& token)
             ASSERT(!m_tree.headStackItem().isNull());
             m_tree.openElements().pushHTMLHeadElement(HTMLStackItem(m_tree.headStackItem()));
             processStartTagForInHead(WTF::move(token));
-            m_tree.openElements().removeHTMLHeadElement(protect(m_tree.head()));
+            m_tree.openElements().removeHTMLHeadElement(m_tree.head());
             return;
         case TagName::head:
             parseError(token);
@@ -1571,7 +1571,7 @@ void HTMLTreeBuilder::callTheAdoptionAgency(AtomHTMLToken& token)
     // then pop the current node off the stack of open elements and return.
     if (!m_tree.isEmpty() && m_tree.currentStackItem().isElement()
         && m_tree.currentElement().elementName() == elementNameForTag(Namespace::HTML, token.tagName())
-        && !m_tree.activeFormattingElements().contains(protect(m_tree.currentElement()))) {
+        && !m_tree.activeFormattingElements().contains(m_tree.currentElement())) {
         m_tree.openElements().pop();
         return;
     }
@@ -1579,7 +1579,7 @@ void HTMLTreeBuilder::callTheAdoptionAgency(AtomHTMLToken& token)
     // 4 is covered by the for() loop.
     for (int i = 0; i < outerIterationLimit; ++i) {
         // 4.3.
-        RefPtr<Element> formattingElement = m_tree.activeFormattingElements().closestElementInScopeWithName(elementNameForTag(Namespace::HTML, token.tagName()));
+        GCKeepAlivePtr<Element> formattingElement = m_tree.activeFormattingElements().closestElementInScopeWithName(elementNameForTag(Namespace::HTML, token.tagName()));
         if (!formattingElement)
             return processAnyOtherEndTagForInBody(WTF::move(token));
         // 4.5.
@@ -1627,13 +1627,13 @@ void HTMLTreeBuilder::callTheAdoptionAgency(AtomHTMLToken& token)
             if (node == formattingElementRecord)
                 break;
             // 4.13.4.
-            bool nodeIsInListOfActiveFormattingElements = m_tree.activeFormattingElements().contains(protect(node->element()));
+            bool nodeIsInListOfActiveFormattingElements = m_tree.activeFormattingElements().contains(node->element());
             if (innerLoopCounter > innerIterationLimit && nodeIsInListOfActiveFormattingElements)
-                m_tree.activeFormattingElements().removeUpdatingBookmark(protect(node->element()), bookmark);
+                m_tree.activeFormattingElements().removeUpdatingBookmark(node->element(), bookmark);
             // 4.13.5.
-            auto* nodeEntry = m_tree.activeFormattingElements().find(protect(node->element()));
+            auto* nodeEntry = m_tree.activeFormattingElements().find(node->element());
             if (!nodeEntry) {
-                m_tree.openElements().remove(protect(node->element()));
+                m_tree.openElements().remove(node->element());
                 node = nullptr;
                 continue;
             }
@@ -3044,7 +3044,7 @@ void HTMLTreeBuilder::processTokenInForeignContent(AtomHTMLToken&& token)
                 parseError(token);
             while (1) {
                 if (nodeRecord->stackItem().localName() == token.name()) {
-                    m_tree.openElements().popUntilPopped(protect(nodeRecord->element()));
+                    m_tree.openElements().popUntilPopped(nodeRecord->element());
                     return;
                 }
                 nodeRecord = nodeRecord->next();

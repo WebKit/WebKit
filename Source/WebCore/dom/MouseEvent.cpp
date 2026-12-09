@@ -30,6 +30,7 @@
 #include "JSDOMConvertNullable.h"
 #include "JSEventTarget.h"
 #include "JSEventTargetCustom.h"
+#include "JSMouseEvent.h"
 #include "LocalFrame.h"
 #include "LocalFrameView.h"
 #include "PlatformMouseEvent.h"
@@ -40,7 +41,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(MouseEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(MouseEvent);
 
 static bool hasNoButton(std::expected<MouseButton, MouseButtonState> button)
 {
@@ -273,12 +274,12 @@ MouseEvent::MouseEvent(
     , m_buttons(buttons)
     , m_syntheticClickType(hasNoButton(button) ? SyntheticClickType::NoTap : syntheticClickType)
     , m_buttonDown(!hasNoButton(button))
-    , m_relatedTarget(WTF::move(relatedTarget))
+    , m_relatedTarget(*this, relatedTarget.get())
     , m_force(force)
-    , m_coalescedEvents(coalescedEvents)
-    , m_predictedEvents(predictedEvents)
     , m_inputSource(inputSource)
 {
+    m_coalescedEvents.set(*this, coalescedEvents);
+    m_predictedEvents.set(*this, predictedEvents);
 }
 
 MouseEvent::MouseEvent(
@@ -320,7 +321,7 @@ MouseEvent::MouseEvent(
     , m_buttons(buttons)
     , m_syntheticClickType(hasNoButton(button) ? SyntheticClickType::NoTap : syntheticClickType)
     , m_buttonDown(!hasNoButton(button))
-    , m_relatedTarget(WTF::move(relatedTarget))
+    , m_relatedTarget(*this, relatedTarget.get())
 {
     initCoordinates(clientLocation);
 }
@@ -335,7 +336,7 @@ MouseEvent::MouseEvent(
     , m_button(initializer.button)
     , m_buttons(initializer.buttons)
     , m_buttonDown(true)
-    , m_relatedTarget(initializer.relatedTarget)
+    , m_relatedTarget(*this, initializer.relatedTarget.get())
 {
     initCoordinates({ initializer.clientX, initializer.clientY });
 }
@@ -379,7 +380,7 @@ void MouseEvent::initMouseEvent(
     m_button = button;
     m_syntheticClickType = SyntheticClickType::NoTap;
     m_buttonDown = true;
-    m_relatedTarget = WTF::move(relatedTarget);
+    m_relatedTarget.set(*this, WTF::move(relatedTarget));
 
     initCoordinates({ clientX, clientY });
 
@@ -435,9 +436,9 @@ RefPtr<Node> MouseEvent::fromElement() const
     return dynamicDowncast<Node>(WTF::move(target));
 }
 
-void MouseEvent::setRelatedTarget(RefPtr<EventTarget>&& relatedTarget)
+void MouseEvent::setRelatedTarget(EventTarget* relatedTarget)
 {
-    m_relatedTarget = WTF::move(relatedTarget);
+    m_relatedTarget.set(*this, relatedTarget);
 }
 
 } // namespace WebCore

@@ -22,6 +22,7 @@
 #include "config.h"
 #include "SVGViewElement.h"
 
+#include "JSSVGViewElement.h"
 #include "LegacyRenderSVGResource.h"
 #include "RenderElement.h"
 #include "SVGElementTypeHelpers.h"
@@ -32,7 +33,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGViewElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(SVGViewElement);
 
 inline SVGViewElement::SVGViewElement(const QualifiedName& tagName, Document& document)
     : SVGElement(tagName, document, PropertyRegistry::singleton())
@@ -41,9 +42,9 @@ inline SVGViewElement::SVGViewElement(const QualifiedName& tagName, Document& do
     ASSERT(hasTagName(SVGNames::viewTag));
 }
 
-Ref<SVGViewElement> SVGViewElement::create(const QualifiedName& tagName, Document& document)
+SVGViewElement& SVGViewElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new SVGViewElement(tagName, document));
+    return *new SVGViewElement(tagName, document);
 }
 
 void SVGViewElement::attributeChanged(const QualifiedName& name, const AtomString& oldValue, const AtomString& newValue, AttributeModificationReason attributeModificationReason)
@@ -60,7 +61,7 @@ void SVGViewElement::svgAttributeChanged(const QualifiedName& attrName)
         return;
 
     if (SVGFitToViewBox::isKnownAttribute(attrName)) {
-        RefPtr targetElement = m_targetElement.get();
+        auto* targetElement = m_targetElement.get();
         if (!targetElement)
             return;
         targetElement->inheritViewAttributes(*this);

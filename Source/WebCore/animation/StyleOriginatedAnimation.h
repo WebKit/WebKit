@@ -42,9 +42,9 @@ namespace Style {
 class ComputedStyle;
 }
 
+// GC allocated, like every WebAnimation. Abstract: it has no GC type info of its own.
 class StyleOriginatedAnimation : public WebAnimation {
-    WTF_MAKE_TZONE_ALLOCATED(StyleOriginatedAnimation);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(StyleOriginatedAnimation);
+    WEBCORE_MAKE_GC_ALLOCATED(StyleOriginatedAnimation);
 public:
     ~StyleOriginatedAnimation();
 

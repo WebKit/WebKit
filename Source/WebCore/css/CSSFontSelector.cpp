@@ -327,7 +327,7 @@ void CSSFontSelector::fontModified()
 
 void CSSFontSelector::updateStyleIfNeeded()
 {
-    if (RefPtr document = dynamicDowncast<Document>(m_context.get()))
+    if (auto* document = dynamicDowncast<Document>(m_context.get()))
         document->updateStyleIfNeeded();
 }
 
@@ -483,7 +483,7 @@ FontRanges CSSFontSelector::fontRangesForFamily(const FontDescription& fontDescr
 
     if (resolveGenericFamilyFirst)
         resolveAndAssignGenericFamily();
-    RefPtr document = dynamicDowncast<Document>(m_context.get());
+    GCKeepAlivePtr document = dynamicDowncast<Document>(m_context.get());
     if (RefPtr face = m_cssFontFaceSet->fontFace(fontDescriptionForLookup->fontSelectionRequest(), fontDescriptionForLookup->variantCaps(), familyForLookup)) {
         if (document && document->settings().webAPIStatisticsEnabled())
             ResourceLoadObserver::singleton().logFontLoad(*document, familyForLookup.string(), true);
@@ -526,7 +526,7 @@ RefPtr<Font> CSSFontSelector::fallbackFontAt(const FontDescription& fontDescript
         return nullptr;
     auto& pictographFontFamily = context->settingsValues().fontGenericFamilies.pictographFontFamily();
     RefPtr font = protect(FontCache::forCurrentThread())->fontForFamily(fontDescription, pictographFontFamily);
-    if (RefPtr document = dynamicDowncast<Document>(context.get()); document && document->settingsValues().webAPIStatisticsEnabled)
+    if (auto* document = dynamicDowncast<Document>(context.get()); document && document->settingsValues().webAPIStatisticsEnabled)
         ResourceLoadObserver::singleton().logFontLoad(*document, pictographFontFamily, !!font);
 
     return font;

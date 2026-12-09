@@ -21,12 +21,11 @@
 #pragma once
 
 #include "EventContext.h"
+#include "GCDOMHeap.h"
 #include "PseudoElement.h"
 #include "SVGElement.h"
 #include "SVGUseElement.h"
-#include <wtf/CheckedRef.h>
 #include <wtf/Forward.h>
-#include <wtf/TZoneMalloc.h>
 #include <wtf/Vector.h>
 #include <wtf/WeakPtr.h>
 
@@ -34,13 +33,22 @@ namespace WebCore {
 
 class Touch;
 
-class EventPath final : public CanMakeSingleThreadWeakPtr<EventPath>, public CanMakeCheckedPtr<EventPath> {
-    WTF_MAKE_TZONE_ALLOCATED(EventPath);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(EventPath);
+// GC DOM: an EventPath is a local, and it roots the nodes and GC targets its contexts point to (EventContext.h), without
+// pins:
+//  - While the contexts are in m_path's inline buffer (in this object, on the stack), the conservative scan finds them.
+//  - The append that goes past the inline capacity moves them to a heap buffer, and registers the path with the node
+//    heap before anything can collect (append()).
+//  - From then until ~EventPath(), visitContexts() marks them at every GC (GCRootedStackObjectBase, GCDOMHeap.h).
+// It cannot be CanMakeCheckedPtr (upstream 328528@main heap-allocated it with makeUniqueRef() for that), because
+// CheckedPtr requires TZone heap allocation, and WeakPtr now requires RefPtr or CheckedPtr; so Event::m_eventPath
+// is a raw pointer, cleared by Event::resetAfterDispatch() before the path goes out of scope.
+class EventPath : private GCRootedStackObjectBase {
+    WTF_FORBID_HEAP_ALLOCATION;
 public:
     EventPath(Node& origin, Event&);
     explicit EventPath(std::span<EventTarget* const>);
     explicit EventPath(EventTarget&);
+    ~EventPath();
 
     bool isEmpty() const { return m_path.isEmpty(); }
     size_t size() const { return m_path.size(); }
@@ -57,6 +65,11 @@ public:
     static Node* eventTargetRespectingTargetRules(Node&);
 
 private:
+    static constexpr size_t inlineCapacity = 32;
+
+    void append(EventContext&&);
+    static void visitContexts(const GCRootedStackObjectBase&, JSC::AbstractSlotVisitor&);
+
     void buildPath(Node& origin, Event&);
     void setRelatedTarget(Node& origin, Node&);
 
@@ -66,8 +79,13 @@ private:
     void retargetTouchLists(const TouchEvent&);
 #endif
 
-    Vector<EventContext, 32> m_path;
+    Vector<EventContext, inlineCapacity> m_path;
 };
+
+inline EventPath::~EventPath()
+{
+    unregisterIfRegistered(); // Before m_path's buffer is freed.
+}
 
 inline Node* EventPath::eventTargetRespectingTargetRules(Node& referenceNode)
 {

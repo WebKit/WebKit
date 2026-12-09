@@ -36,7 +36,15 @@
 #include "LocalFrameInlines.h"
 #include "LocalFrameView.h"
 
+#if !ENABLE(IOS_TOUCH_EVENTS)
+#include "JSTouch.h"
+#endif
+
 namespace WebCore {
+
+#if !ENABLE(IOS_TOUCH_EVENTS)
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(Touch);
+#endif
 
 static IntPoint contentsOffset(LocalFrame* frame)
 {
@@ -58,8 +66,12 @@ static DoublePoint scaledLocation(LocalFrame* frame, const DoublePoint& pagePosi
 }
 
 Touch::Touch(LocalFrame* frame, EventTarget* target, int identifier, const DoublePoint& screenPosition, const DoublePoint& pagePosition, const DoubleSize& radius, float rotationAngle, double twist, float force)
+#if ENABLE(IOS_TOUCH_EVENTS)
     : m_target(target)
     , m_identifier(identifier)
+#else
+    : m_identifier(identifier)
+#endif
     , m_clientPosition(DoublePoint(pagePosition - contentsOffset(frame)))
     , m_screenPosition(screenPosition)
     , m_pagePosition(pagePosition)
@@ -69,11 +81,19 @@ Touch::Touch(LocalFrame* frame, EventTarget* target, int identifier, const Doubl
     , m_force(force)
     , m_absoluteLocation(scaledLocation(frame, pagePosition))
 {
+#if !ENABLE(IOS_TOUCH_EVENTS)
+    didConstructGCRoot(this);
+    m_target.set(*this, target);
+#endif
 }
 
 Touch::Touch(EventTarget* target, int identifier, const DoublePoint& clientPosition, const DoublePoint& screenPosition, const DoublePoint& pagePosition, const DoubleSize& radius, float rotationAngle, double twist, float force, DoublePoint absoluteLocation)
+#if ENABLE(IOS_TOUCH_EVENTS)
     : m_target(target)
     , m_identifier(identifier)
+#else
+    : m_identifier(identifier)
+#endif
     , m_clientPosition(clientPosition)
     , m_screenPosition(screenPosition)
     , m_pagePosition(pagePosition)
@@ -83,6 +103,10 @@ Touch::Touch(EventTarget* target, int identifier, const DoublePoint& clientPosit
     , m_force(force)
     , m_absoluteLocation(absoluteLocation)
 {
+#if !ENABLE(IOS_TOUCH_EVENTS)
+    didConstructGCRoot(this);
+    m_target.set(*this, target);
+#endif
 }
 
 Touch::~Touch() = default;

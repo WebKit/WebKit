@@ -133,7 +133,7 @@ RuleSet* ScopeRuleSets::styleForDeclarationOrigin(DeclarationOrigin origin)
 void ScopeRuleSets::initializeUserStyle()
 {
     Ref styleResolver = m_styleResolver;
-    CheckedRef extensionStyleSheets = protect(styleResolver->document())->extensionStyleSheets();
+    CheckedRef extensionStyleSheets = styleResolver->document().extensionStyleSheets();
     auto& mediaQueryEvaluator = styleResolver->mediaQueryEvaluator();
 
     auto userStyle = RuleSet::create();

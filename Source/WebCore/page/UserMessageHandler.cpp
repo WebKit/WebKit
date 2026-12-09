@@ -50,7 +50,7 @@ static bool passesSameOriginCheck(JSC::JSGlobalObject& globalObject, RefPtr<Loca
 {
     if (!frame)
         return false;
-    RefPtr document = frame->document();
+    GCKeepAlivePtr document = frame->document();
     if (!document)
         return false;
     Ref frameSecurityOrigin = document->securityOrigin();

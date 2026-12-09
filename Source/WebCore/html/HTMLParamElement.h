@@ -27,10 +27,9 @@
 namespace WebCore {
 
 class HTMLParamElement final : public HTMLElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLParamElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLParamElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLParamElement);
 public:
-    static Ref<HTMLParamElement> create(const QualifiedName&, Document&);
+    static HTMLParamElement& create(const QualifiedName&, Document&);
 
     ~HTMLParamElement();
 

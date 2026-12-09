@@ -41,6 +41,7 @@
 #include "HTMLNames.h"
 #include "HTMLParserIdioms.h"
 #include "HTMLTableCellElement.h"
+#include "JSMathMLElement.h"
 #include "KeyboardEvent.h"
 #include "LocalFrame.h"
 #include "MathMLNames.h"
@@ -54,7 +55,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(MathMLElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(MathMLElement);
 
 using namespace MathMLNames;
 
@@ -63,9 +64,9 @@ MathMLElement::MathMLElement(const QualifiedName& tagName, Document& document, O
 {
 }
 
-Ref<MathMLElement> MathMLElement::create(const QualifiedName& tagName, Document& document)
+MathMLElement& MathMLElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new MathMLElement(tagName, document));
+    return *new MathMLElement(tagName, document);
 }
 
 unsigned MathMLElement::colSpan() const
@@ -307,7 +308,7 @@ void MathMLElement::defaultEventHandler(Event& event)
             const auto& href = attributeWithoutSynchronization(MathMLNames::hrefAttr);
             event.setDefaultHandled();
             if (RefPtr frame = document().frame())
-                frame->loader().changeLocation(protect(document())->encodingParseURL(href), selfTargetFrameName(), &event, ReferrerPolicy::EmptyString, protect(document())->shouldOpenExternalURLsPolicyToPropagate());
+                frame->loader().changeLocation(keepAlive(document())->encodingParseURL(href), selfTargetFrameName(), &event, ReferrerPolicy::EmptyString, keepAlive(document())->shouldOpenExternalURLsPolicyToPropagate());
             return;
         }
     }

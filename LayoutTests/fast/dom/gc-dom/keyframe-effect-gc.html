@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html>
+<body>
+<style>
+#transitioned { opacity: 1; transition: opacity 100s linear; }
+#transitioned.faded { opacity: 0; }
+</style>
+<div id="target"></div>
+<div id="transitioned"></div>
+<script src="../../../resources/js-test.js"></script>
+<script src="resources/removed-frames.js"></script>
+<script>
+description("GC-allocated KeyframeEffect: identity, expandos, the animation's pin on its effect, CSS transitions, and no document leaks through animated elements.");
+jsTestIsAsync = true;
+
+var target = document.getElementById("target");
+var holder = { };
+
+// A script-created effect: the wrapper is the object.
+holder.effect = new KeyframeEffect(target, [{ opacity: 0 }, { opacity: 1 }], 1000);
+holder.effect.expando = "effect expando";
+gc();
+gc();
+shouldBeEqualToString("holder.effect.expando", "effect expando");
+shouldBe("holder.effect.target", "target");
+shouldBe("holder.effect.getTiming().duration", "1000");
+shouldBe("holder.effect.getKeyframes().length", "2");
+
+// The copy constructor and subclassing (new.target's prototype).
+holder.copy = new KeyframeEffect(holder.effect);
+shouldBe("holder.copy.target", "target");
+shouldBeFalse("holder.copy === holder.effect");
+class MyEffect extends KeyframeEffect { mine() { return "mine"; } }
+holder.subclassed = new MyEffect(null, null);
+gc();
+shouldBeTrue("holder.subclassed instanceof MyEffect");
+shouldBeEqualToString("holder.subclassed.mine()", "mine");
+shouldBeNull("holder.subclassed.target");
+
+// An animation pins its effect: the effect keeps its identity while only the animation references it.
+holder.animation = target.animate([{ opacity: 0 }, { opacity: 1 }], 100000);
+holder.animation.effect.expando = "animation effect expando";
+gc();
+gc();
+shouldBeEqualToString("holder.animation.effect.expando", "animation effect expando");
+shouldBe("holder.animation.effect.target", "target");
+holder.animation.effect = holder.effect;
+shouldBe("holder.animation.effect", "holder.effect");
+holder.animation.cancel();
+
+// Effects created by style have no wrapper until script asks for them.
+var transitioned = document.getElementById("transitioned");
+transitioned.offsetTop;
+transitioned.classList.add("faded");
+gc();
+holder.transition = transitioned.getAnimations()[0];
+shouldBeEqualToString("holder.transition.constructor.name", "CSSTransition");
+shouldBeTrue("holder.transition.effect instanceof KeyframeEffect");
+shouldBe("holder.transition.effect.target", "transitioned");
+holder.transition.effect.expando = "transition effect expando";
+gc();
+gc();
+shouldBeEqualToString("transitioned.getAnimations()[0].effect.expando", "transition effect expando");
+
+// Many short-lived effects, with and without wrappers.
+(function() {
+    for (var i = 0; i < 500; ++i) {
+        var effect = new KeyframeEffect(document.createElement("span"), [{ opacity: 0 }, { opacity: 1 }], 1000);
+        if (i % 2)
+            new Animation(effect, document.timeline).play();
+    }
+})();
+gc();
+gc();
+shouldBeEqualToString("holder.effect.expando", "effect expando");
+
+// Documents whose elements are animated are not kept alive by the effects' pins.
+var frameDocumentIdentifiers;
+var frameTransitionedAnimationCounts = [];
+async function waitForFrameTransition(frame)
+{
+    while (frame.contentDocument.body.dataset.done != "yes")
+        await new Promise(resolve => setTimeout(resolve, 10));
+    frameTransitionedAnimationCounts.push(frame.contentDocument.getElementById("transitioned").getAnimations().length);
+}
+
+var detachedDocumentIdentifier = (function() {
+    var detachedDocument = document.implementation.createHTMLDocument("");
+    var element = detachedDocument.body.appendChild(detachedDocument.createElement("div"));
+    element.animate([{ opacity: 0 }, { opacity: 1 }], 100000);
+    new KeyframeEffect(element, [{ opacity: 0 }, { opacity: 1 }], 1000).expando = 1;
+    return internals.documentIdentifier(detachedDocument);
+})();
+
+(async function() {
+    frameDocumentIdentifiers = await loadAndRemoveFrames("resources/keyframe-effect-frame.html", waitForFrameTransition);
+    shouldBe("frameTransitionedAnimationCounts.length", "removedFramesCount");
+    shouldBeTrue("frameTransitionedAnimationCounts.every(count => !count)");
+    await collectRemovedFrameDocuments(frameDocumentIdentifiers, () => !internals.isDocumentAlive(detachedDocumentIdentifier));
+    shouldBeTrue("aliveDocumentCount(frameDocumentIdentifiers) <= removedFramesAllowedToSurvive");
+    shouldBeFalse("internals.isDocumentAlive(detachedDocumentIdentifier)");
+    finishJSTest();
+})();
+</script>
+</body>
+</html>

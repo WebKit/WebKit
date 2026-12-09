@@ -127,7 +127,7 @@ PageSerializer::SerializerMarkupAccumulator::SerializerMarkupAccumulator(PageSer
 
 void PageSerializer::SerializerMarkupAccumulator::appendText(StringBuilder& out, const Text& text)
 {
-    RefPtr parent = text.parentElement();
+    GCKeepAlivePtr parent = text.parentElement();
     if (parent && !shouldIgnoreElement(*parent))
         MarkupAccumulator::appendText(out, text);
 }
@@ -145,7 +145,7 @@ void PageSerializer::SerializerMarkupAccumulator::appendStartTag(StringBuilder& 
 
 void PageSerializer::SerializerMarkupAccumulator::appendCustomAttributes(StringBuilder& out, const Element& element, Namespaces* namespaces)
 {
-    RefPtr frameOwner = dynamicDowncast<HTMLFrameOwnerElement>(element);
+    GCKeepAlivePtr frameOwner = dynamicDowncast<HTMLFrameOwnerElement>(element);
     if (!frameOwner)
         return;
 
@@ -153,7 +153,7 @@ void PageSerializer::SerializerMarkupAccumulator::appendCustomAttributes(StringB
     if (!frame)
         return;
 
-    auto url = protect(frame->document())->url();
+    auto url = frame->document()->url();
     if (url.isValid() && !url.protocolIsAbout())
         return;
 
@@ -181,7 +181,7 @@ void PageSerializer::serialize(Page& page)
 
 void PageSerializer::serializeFrame(LocalFrame* frame)
 {
-    RefPtr document = frame->document();
+    GCKeepAlivePtr document = frame->document();
     URL url = document->url();
     if (!url.isValid() || url.protocolIsAbout()) {
         // For blank frames we generate a fake URL so they can be referenced by their containing frame.
@@ -212,20 +212,20 @@ void PageSerializer::serializeFrame(LocalFrame* frame)
         if (!element)
             continue;
         // We have to process in-line style as it might contain some resources (typically background images).
-        if (RefPtr styledElement = dynamicDowncast<StyledElement>(*element))
+        if (auto* styledElement = dynamicDowncast<StyledElement>(*element))
             retrieveResourcesForProperties(protect(styledElement->inlineStyle()).get(), document.get());
 
-        if (RefPtr imageElement = dynamicDowncast<HTMLImageElement>(*element)) {
+        if (GCKeepAlivePtr imageElement = dynamicDowncast<HTMLImageElement>(*element)) {
             auto url = document->encodingParseURL(imageElement->attributeWithoutSynchronization(HTMLNames::srcAttr));
             RefPtr cachedImage = imageElement->cachedImage();
             addImageToResources(cachedImage, protect(imageElement->renderer()), url);
-        } else if (RefPtr linkElement = dynamicDowncast<HTMLLinkElement>(*element)) {
+        } else if (GCKeepAlivePtr linkElement = dynamicDowncast<HTMLLinkElement>(*element)) {
             if (RefPtr sheet = linkElement->sheet()) {
                 auto url = document->encodingParseURL(linkElement->attributeWithoutSynchronization(HTMLNames::hrefAttr));
                 serializeCSSStyleSheet(sheet.get(), url);
                 ASSERT(m_resourceURLs.contains(url));
             }
-        } else if (RefPtr styleElement = dynamicDowncast<HTMLStyleElement>(*element)) {
+        } else if (GCKeepAlivePtr styleElement = dynamicDowncast<HTMLStyleElement>(*element)) {
             if (RefPtr sheet = styleElement->sheet())
                 serializeCSSStyleSheet(sheet.get(), URL());
         }
@@ -250,7 +250,7 @@ void PageSerializer::serializeCSSStyleSheet(CSSStyleSheet* styleSheet, const URL
             if (i < styleSheet->length() - 1)
                 cssText.append("\n\n"_s);
         }
-        RefPtr document = styleSheet->ownerDocument();
+        GCKeepAlivePtr document = styleSheet->ownerDocument();
         // Some rules have resources associated with them that we need to retrieve.
         if (RefPtr importRule = dynamicDowncast<CSSImportRule>(*rule)) {
             auto importURL = document->encodingParseURL(importRule->href());

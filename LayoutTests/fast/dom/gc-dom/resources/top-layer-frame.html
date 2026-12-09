@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html>
+<body>
+<div id="popover" popover>Popover</div>
+<dialog id="modal">Modal dialog</dialog>
+<dialog id="nonmodal">Non-modal dialog</dialog>
+<script>
+// Leaves this document with an element in its top layer and its popover or open dialog list (location.hash names which).
+var what = location.hash.substring(1);
+if (what == "popover")
+    document.getElementById("popover").showPopover();
+else if (what == "modal")
+    document.getElementById("modal").showModal();
+else if (what == "nonmodal")
+    document.getElementById("nonmodal").show();
+document.body.dataset.state = document.querySelector(":popover-open, :modal, dialog[open]") ? "open" : "closed";
+</script>
+</body>
+</html>

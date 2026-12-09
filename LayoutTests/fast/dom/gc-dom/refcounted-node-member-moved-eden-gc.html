@@ -1,0 +1,73 @@
+<!DOCTYPE html><!-- webkit-test-runner [ jscOptions=--useDollarVM=true ] -->
+<html>
+<body>
+<script src="../../../resources/js-test.js"></script>
+<script>
+description("A GC object that holds a refcounted node (an event's target, a querySelectorAll() result) must report the node's current opaque root in every collection, Eden ones included. The nodes below have no JS wrapper while the holders become old. Each one is then moved to a new tree whose root has an expando, and only Eden collections run: no store to the holder happens, so only the revisit of its refcounted members keeps the new tree's wrappers alive.");
+
+jsTestIsAsync = true;
+
+const count = 10;
+const events = [];
+const lists = [];
+
+function scrubStack(depth) { const a = new Array(64).fill(0); return depth ? scrubStack(depth - 1) + a.length : 0; }
+
+function moveToNewTree(node, label)
+{
+    const newRoot = document.createElement("section");
+    newRoot.expando = label;
+    newRoot.appendChild(node); // Creates the node's wrapper. Its opaque root changes to newRoot.
+}
+
+function countLost(holders, getNode, prefix)
+{
+    let lost = 0;
+    for (let i = 0; i < count; ++i) {
+        const parent = getNode(holders[i]).parentNode;
+        if (!parent || parent.expando !== prefix + i)
+            ++lost;
+    }
+    return lost;
+}
+
+function step2()
+{
+    // The holders become old; their nodes still have no wrapper (or none that is alive).
+    gc();
+    gc();
+
+    for (let i = 0; i < count; ++i) {
+        moveToNewTree(events[i].target, "event" + i);
+        moveToNewTree(lists[i][0], "list" + i);
+    }
+    scrubStack(50);
+    for (let k = 0; k < 5; ++k)
+        $vm.edenGC();
+
+    window.lostEventTargetTrees = countLost(events, event => event.target, "event");
+    window.lostNodeListTrees = countLost(lists, list => list[0], "list");
+    shouldBe("lostEventTargetTrees", "0");
+    shouldBe("lostNodeListTrees", "0");
+    finishJSTest();
+}
+
+let pendingErrors = count;
+for (let i = 0; i < count; ++i) {
+    // Event: the target is an <img> created by innerHTML, so it has no wrapper.
+    const holder = document.createElement("div");
+    holder.addEventListener("error", event => {
+        events[i] = event;
+        if (!--pendingErrors)
+            setTimeout(step2, 0);
+    }, true);
+    holder.innerHTML = '<img src="does-not-exist-' + i + '.png">';
+
+    // StaticNodeList: querySelectorAll() returns nodes that have no wrapper.
+    const listHolder = document.createElement("div");
+    listHolder.innerHTML = "<b>bold</b>";
+    lists[i] = listHolder.querySelectorAll("b");
+}
+</script>
+</body>
+</html>

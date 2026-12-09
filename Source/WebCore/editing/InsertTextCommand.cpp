@@ -70,7 +70,7 @@ Position InsertTextCommand::positionInsideTextNode(const Position& p)
 {
     Position pos = p;
     if (parentTabSpanNode(pos.anchorNode())) {
-        auto textNode = document().createEditingTextNode(String { emptyString() });
+        Ref textNode = document().createEditingTextNode(String { emptyString() });
         insertNodeAtTabSpanPosition(textNode.copyRef(), pos);
         return firstPositionInNode(textNode);
     }
@@ -78,7 +78,7 @@ Position InsertTextCommand::positionInsideTextNode(const Position& p)
     // Prepare for text input by looking at the specified position.
     // It may be necessary to insert a text node to receive characters.
     if (!pos.containerNode()->isTextNode()) {
-        auto textNode = document().createEditingTextNode(String { emptyString() });
+        Ref textNode = document().createEditingTextNode(String { emptyString() });
         insertNodeAt(textNode.copyRef(), pos);
         return firstPositionInNode(textNode);
     }
@@ -122,7 +122,7 @@ bool InsertTextCommand::performTrivialReplace(const String& text, bool selectIns
 bool InsertTextCommand::performOverwrite(const String& text, bool selectInsertedText)
 {
     Position start = endingSelection().start();
-    RefPtr<Text> textNode = start.containerText();
+    GCKeepAlivePtr<Text> textNode = start.containerText();
     if (!textNode)
         return false;
 
@@ -232,7 +232,7 @@ bool InsertTextCommand::applySmartListsIfNeeded()
     // And delete the marker from that line.
 
     if (RefPtr prevListChild = enclosingListChild(protect(endingSelection().base().anchorNode()))) {
-        if (RefPtr textNode = dynamicDowncast<Text>(prevListChild->firstDescendant())) {
+        if (auto* textNode = dynamicDowncast<Text>(prevListChild->firstDescendant())) {
             auto spaceIndex = previousLineText.find(' ');
             if (spaceIndex != WTF::notFound && spaceIndex + 1 <= textNode->length())
                 deleteTextFromNode(*textNode, 0, spaceIndex + 1);
@@ -431,7 +431,7 @@ Position InsertTextCommand::insertTab(const Position& pos)
     auto spanNode = createTabSpanElement(document());
     
     // place it
-    if (RefPtr textNode = dynamicDowncast<Text>(*node)) {
+    if (GCKeepAlivePtr textNode = dynamicDowncast<Text>(*node)) {
         if (offset >= textNode->length())
             insertNodeAfter(spanNode.copyRef(), *textNode);
         else {

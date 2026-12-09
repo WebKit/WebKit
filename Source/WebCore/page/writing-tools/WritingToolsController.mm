@@ -192,7 +192,7 @@ static RetainPtr<NSAttributedString> attributedStringApplyingBodyTextColorIfNece
     if (attributedStringHasSpecifiedTextColor)
         return attributedString;
 
-    RefPtr body = document.body();
+    GCKeepAlivePtr body = document.body();
     if (!body)
         return attributedString;
 
@@ -525,7 +525,7 @@ void WritingToolsController::proofreadingSessionDidUpdateStateForSuggestion(cons
 
         // Ensure that the details popover is moved down a tiny bit so that it does not overlap the suggestion underline.
 
-        auto rect = protect(protect(document)->view())->contentsToMainFrameView(unionRect(RenderObject::absoluteTextRects(rangeToReplace)));
+        auto rect = protect(keepAlive(document)->view())->contentsToMainFrameView(unionRect(RenderObject::absoluteTextRects(rangeToReplace)));
 
         if (CheckedPtr renderStyle = node.renderStyle()) {
             auto& font = renderStyle->fontCascadeOutOfLine();
@@ -1522,7 +1522,7 @@ void WritingToolsController::replaceContentsOfRangeInSession(ProofreadingState& 
 
     {
         EditingScope editingScope { *document };
-        protect(protect(document)->editor())->replaceSelectionWithText(replacementText, Editor::SelectReplacement::Yes, Editor::SmartReplace::No, EditAction::InsertReplacement);
+        protect(keepAlive(document)->editor())->replaceSelectionWithText(replacementText, Editor::SelectReplacement::Yes, Editor::SmartReplace::No, EditAction::InsertReplacement);
     }
 
     auto selection = document->selection().selection();

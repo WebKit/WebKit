@@ -120,7 +120,7 @@ static xmlDocPtr docLoaderFunc(const xmlChar* uri,
         RefPtr<SharedBuffer> data;
         RefPtr cachedResourceLoader = globalCachedResourceLoader().get();
 
-        RefPtr cachedResourceLoaderDocument = cachedResourceLoader->document();
+        GCKeepAlivePtr cachedResourceLoaderDocument = cachedResourceLoader->document();
         bool requestAllowed = cachedResourceLoader && cachedResourceLoader->frame() && protect(cachedResourceLoaderDocument->securityOrigin())->canRequest(url, OriginAccessPatternsForWebProcess::singleton());
         if (requestAllowed) {
             FetchOptions options;
@@ -144,7 +144,7 @@ static xmlDocPtr docLoaderFunc(const xmlChar* uri,
             return nullptr;
 
         FrameConsoleClient* console = nullptr;
-        if (RefPtr frame = protect(protect(globalProcessor->xslStylesheet())->ownerDocument())->frame())
+        if (RefPtr frame = protect(globalProcessor->xslStylesheet())->ownerDocument()->frame())
             console = &frame->console();
         XMLDocumentParserScope scope(cachedResourceLoader.get(), XSLTProcessor::genericErrorFunc, XSLTProcessor::parseErrorFunc, console);
 
@@ -243,8 +243,8 @@ static void freeXsltParamsInArray(std::span<const char*> params)
 static xsltStylesheetPtr xsltStylesheetPointer(RefPtr<XSLStyleSheet>& cachedStylesheet, Node* stylesheetRootNode)
 {
     if (!cachedStylesheet && stylesheetRootNode) {
-        RefPtr parentNode = stylesheetRootNode->parentNode() ? stylesheetRootNode->parentNode() : stylesheetRootNode;
-        Ref doc = stylesheetRootNode->document();
+        GCKeepAlivePtr parentNode = stylesheetRootNode->parentNode() ? stylesheetRootNode->parentNode() : stylesheetRootNode;
+        GCKeepAliveRef doc = stylesheetRootNode->document();
         cachedStylesheet = XSLStyleSheet::createForXSLTProcessor(parentNode.get(),
             doc->url().string(),
             doc->url()); // FIXME: Should we use baseURL here?
@@ -262,7 +262,7 @@ static xsltStylesheetPtr xsltStylesheetPointer(RefPtr<XSLStyleSheet>& cachedStyl
 
 static inline xmlDocPtr xmlDocPtrFromNode(Node& sourceNode, bool& shouldDelete)
 {
-    Ref<Document> ownerDocument(sourceNode.document());
+    GCKeepAliveRef<Document> ownerDocument(sourceNode.document());
     bool sourceIsDocument = (&sourceNode == &ownerDocument.get());
 
     xmlDocPtr sourceDoc = nullptr;
@@ -297,7 +297,7 @@ static inline String resultMIMEType(xmlDocPtr resultDoc, xsltStylesheetPtr sheet
 
 bool XSLTProcessor::transformToString(Node& sourceNode, String& mimeType, String& resultString, String& resultEncoding)
 {
-    Ref<Document> ownerDocument(sourceNode.document());
+    GCKeepAliveRef<Document> ownerDocument(sourceNode.document());
 
     setXSLTLoadCallBack(docLoaderFunc, this, &protect(ownerDocument->cachedResourceLoader()).get());
     xsltStylesheetPtr sheet = xsltStylesheetPointer(m_stylesheet, m_stylesheetRootNode.get());

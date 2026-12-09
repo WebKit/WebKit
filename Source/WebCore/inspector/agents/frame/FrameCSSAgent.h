@@ -104,7 +104,6 @@ public:
     // InspectorInstrumentation
     void didInsertDOMNode(Node&);
     void didRemoveDOMNode(Node&);
-    void willDestroyDOMNode(Node&);
     void didModifyDOMAttr(Element&);
     void didRemoveDOMAttr(Element&);
     void didInvalidateStyleAttr(Element&);

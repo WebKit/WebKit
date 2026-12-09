@@ -26,11 +26,15 @@
 #include "config.h"
 #include "WorkerOrWorkletThread.h"
 
+#include "GCAllocation.h"
+#include "GCDOMHeap.h"
 #include "ThreadGlobalData.h"
 #include "WorkerEventLoop.h"
 #include "WorkerLoaderProxy.h"
 #include "WorkerOrWorkletGlobalScope.h"
 #include "WorkerOrWorkletScriptController.h"
+#include <JavaScriptCore/JSLock.h>
+#include <JavaScriptCore/VM.h>
 
 #if ENABLE(WEBDRIVER_BIDI)
 #include "SecurityOrigin.h"
@@ -172,6 +176,10 @@ void WorkerOrWorkletThread::workerOrWorkletThread()
 
         CheckedPtr scriptController = m_globalScope->script();
 
+        // The thread holds the last reference to the VM, so that the VM's lifetime is decided here
+        // rather than by the script controller. See releaseVM().
+        m_vm = &scriptController->vm();
+
         if (m_runLoop->terminated()) {
             // The worker was terminated before the thread had a chance to run. Since the context didn't exist yet,
             // forbidExecution() couldn't be called from stop().
@@ -224,6 +232,11 @@ void WorkerOrWorkletThread::destroyWorkerGlobalScope(Ref<WorkerOrWorkletThread>&
 
     ASSERT(m_globalScope->hasOneRef());
 
+    // If clearScript() never ran, the script controller still references the VM and destroys it
+    // along with the global scope. Drop our reference so that this keeps happening there.
+    if (m_globalScope->script())
+        m_vm = nullptr;
+
     RefPtr<WorkerOrWorkletGlobalScope> workerGlobalScopeToDelete;
     Function<void()> stoppedCallback;
     {
@@ -242,6 +255,9 @@ void WorkerOrWorkletThread::destroyWorkerGlobalScope(Ref<WorkerOrWorkletThread>&
     // The below assignment will destroy the context, which will in turn notify messaging proxy.
     // We cannot let any objects survive past thread exit, because no other thread will run GC or otherwise destroy them.
     workerGlobalScopeToDelete = nullptr;
+
+    ASSERT(!m_vm);
+    releaseVM();
 
     // Make sure we don't call the stoppedCallback before the WorkerGlobalScope has been destroyed.
     if (stoppedCallback)
@@ -364,6 +380,41 @@ void WorkerOrWorkletThread::resume()
         return;
 
     m_suspensionSemaphore.signal();
+}
+
+void WorkerOrWorkletThread::releaseVM()
+{
+    // The VM is destroyed here, when the script is cleared, before destroyWorkerGlobalScope() destroys
+    // the global scope. It cannot outlive the scope: the JS global object, the events that target the
+    // scope and AudioWorkletProcessor wrappers are cells that hold references to the scope, which only
+    // VM destruction releases.
+    //
+    // Destroying the VM destroys every GC DOM object (events) in it, so none may be pinned by memory
+    // that outlives the VM (the scope and what it owns, or tasks), or that pin would dangle. By now
+    // prepareForDestruction() has stopped the scope's event loop task group (which discards the queued
+    // tasks that hold events), stopped its active DOM objects and cleared the service worker's pending
+    // events. releasePinsBeforeVMDestruction() collects the remaining garbage, which releases the pins
+    // held by dead wrappers, and RELEASE_ASSERTs that no pin is left (INTERFACE-CHANGES.md, "D2: worker
+    // teardown").
+    RefPtr vm = std::exchange(m_vm, nullptr);
+    if (vm) {
+        // Destroy the VM with its API lock held, as ~WorkerOrWorkletScriptController used to.
+        JSC::JSLockHolder lock(*vm);
+        // Our reference and the lock's: the VM dies when the lock is released. This runs from a
+        // cleanup task of the worker's run loop, a shallow frame, as releasePinsBeforeVMDestruction() needs.
+        if (vm->refCount() == 2 && !isMainThread()) {
+            if (!gcDOMHeap(*vm).releasePinsBeforeVMDestruction()) {
+                // useGC=false: destroying the VM would free pinned cells.
+                SUPPRESS_UNCOUNTED_LOCAL auto* leakedVM = vm.leakRef();
+                UNUSED_VARIABLE(leakedVM);
+            }
+        }
+        vm = nullptr;
+    }
+
+    // Events can no longer be allocated on this thread.
+    if (!isMainThread())
+        setThreadDefaultDOMVM(nullptr);
 }
 
 void WorkerOrWorkletThread::releaseFastMallocFreeMemoryInAllThreads()

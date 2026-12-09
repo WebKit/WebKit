@@ -34,7 +34,7 @@
 namespace WebCore {
 
 class GamepadEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(GamepadEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(GamepadEvent);
 public:
     static Ref<GamepadEvent> create(const AtomString& eventType, Ref<Gamepad>&& gamepad)
     {

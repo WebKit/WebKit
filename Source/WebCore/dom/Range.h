@@ -26,10 +26,6 @@
 
 #include <WebCore/AbstractRange.h>
 #include <WebCore/RangeBoundaryPoint.h>
-#include <wtf/CheckedRef.h>
-#include <wtf/Lock.h>
-#include <wtf/Locker.h>
-#include <wtf/ThreadAssertions.h>
 #include <wtf/WeakPtr.h>
 
 namespace WebCore {
@@ -44,18 +40,21 @@ class TrustedHTML;
 
 struct SimpleRange;
 
+// GC allocated (GC DOM Phase 2): the object lives in its main-world JS wrapper cell, and
+// Ref<Range> is a pin. Its document tracks it through a SingleThreadWeakHashSet, which the GC
+// clears when the range dies (before it is swept).
 class Range final : public AbstractRange, public CanMakeSingleThreadWeakPtr<Range> {
-    WTF_MAKE_TZONE_ALLOCATED_EXPORT(Range, WEBCORE_EXPORT);
+    WEBCORE_MAKE_GC_ALLOCATED(Range);
     WTF_MAKE_NONCOPYABLE(Range);
 public:
     WEBCORE_EXPORT static Ref<Range> create(Document&);
     WEBCORE_EXPORT ~Range();
 
-    Node& startContainer() const final { assertIsOwnerThread(); return m_start.container(); }
-    unsigned startOffset() const final { assertIsOwnerThread(); return m_start.offset(); }
-    Node& endContainer() const final { assertIsOwnerThread(); return m_end.container(); }
-    unsigned endOffset() const final { assertIsOwnerThread(); return m_end.offset(); }
-    bool collapsed() const final { assertIsOwnerThread(); return m_start == m_end; }
+    Node& startContainer() const final { return m_start.container(); }
+    unsigned startOffset() const final { return m_start.offset(); }
+    Node& endContainer() const final { return m_end.container(); }
+    unsigned endOffset() const final { return m_end.offset(); }
+    bool collapsed() const final { return m_start == m_end; }
     WEBCORE_EXPORT Node* commonAncestorContainer() const;
 
     void resetDidChangeForHighlight() { m_didChangeForHighlight = false; }
@@ -132,7 +131,10 @@ public:
     String debugDescription() const;
 #endif
 
-    void visitNodesInGCThread(JSC::AbstractSlotVisitor&) const;
+    // GC thread (bound into s_gcTypeInfo).
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
+    // Cleared at GC end (GCTypeInfo::clearAllWeakPointers), which also clears the document's weak set entry.
+    using GCPrimaryWeakPtrBase = CanMakeSingleThreadWeakPtr<Range>;
 
     enum ActionType : uint8_t { Delete, Extract, Clone };
 
@@ -146,13 +148,11 @@ private:
     void updateAssociatedHighlight();
     ExceptionOr<RefPtr<DocumentFragment>> processContents(ActionType);
 
-    Ref<Document> m_ownerDocument;
-    // Only mutated on the main thread while holding m_boundaryPointLock, so main-thread reads use
-    // assertIsOwnerThread() instead of locking; the GC thread must lock even to read.
-    RangeBoundaryPoint m_start WTF_GUARDED_BY_LOCK(m_boundaryPointLock);
-    RangeBoundaryPoint m_end WTF_GUARDED_BY_LOCK(m_boundaryPointLock);
-    mutable Lock m_boundaryPointLock;
-    WTF_DECLARE_OWNER_THREAD_ASSERTIONS(m_boundaryPointLock, mainThreadLike);
+    // Never null after construction. GCMember stores take the cell lock that visitGCMembers()
+    // reads under, which replaces the old m_boundaryPointLock.
+    GCMember<Document> m_ownerDocument;
+    RangeBoundaryPoint m_start;
+    RangeBoundaryPoint m_end;
     bool m_isAssociatedWithSelection { false };
     bool m_didChangeForHighlight { false };
     bool m_isAssociatedWithHighlight { false };
@@ -172,6 +172,18 @@ WEBCORE_EXPORT RefPtr<Range> createLiveRange(const std::optional<SimpleRange>&);
 // Outside the WebCore namespace for ease of invocation from the debugger.
 void showTree(const WebCore::Range*);
 #endif
+
+namespace WebCore {
+
+template<typename Visitor>
+void Range::visitGCMembers(Visitor& visitor) const
+{
+    m_ownerDocument.visit(visitor, *this);
+    m_start.visit(visitor, *this);
+    m_end.visit(visitor, *this);
+}
+
+} // namespace WebCore
 
 SPECIALIZE_TYPE_TRAITS_BEGIN(WebCore::Range)
     static bool isType(const WebCore::AbstractRange& range) { return range.isLiveRange(); }

@@ -81,7 +81,10 @@ private:
     EventTargetData m_eventTargetData;
 };
 
-class WEBCORE_EXPORT EventTarget : public ScriptWrappable, public CanMakeWeakPtrWithBitField<EventTarget, WeakPtrFactoryInitialization::Lazy, WeakPtrImplWithEventTargetData> {
+// EventTarget is not a ScriptWrappable (GC DOM Phase 3, spec §2.8), so that GC-allocated targets, nodes among
+// them, carry no main-world wrapper slot: their wrapper is their own cell. Every other EventTarget derives from
+// ScriptWrappableEventTarget below.
+class WEBCORE_EXPORT EventTarget : public CanMakeWeakPtrWithBitField<EventTarget, WeakPtrFactoryInitialization::Lazy, WeakPtrImplWithEventTargetData> {
     WTF_MAKE_TZONE_ALLOCATED(EventTarget);
 public:
     NODELETE static Ref<EventTarget> create(ScriptExecutionContext&);
@@ -91,8 +94,6 @@ public:
 
     NODELETE virtual enum EventTargetInterfaceType eventTargetInterface() const = 0;
     virtual ScriptExecutionContext* scriptExecutionContext() const = 0;
-
-    NODELETE virtual WebCoreOpaqueRoot opaqueRoot() const;
 
     NODELETE virtual bool isPaymentRequest() const;
 
@@ -147,14 +148,38 @@ public:
     bool hasEventTargetData() const { return hasEventTargetFlag(EventTargetFlag::HasEventTargetData); }
     bool isNode() const { return hasEventTargetFlag(EventTargetFlag::IsNode); }
 
-    bool isInGCReacheableRefMap() const { return hasEventTargetFlag(EventTargetFlag::IsInGCReachableRefMap); }
-    void setIsInGCReacheableRefMap(bool flag) { setEventTargetFlag(EventTargetFlag::IsInGCReachableRefMap, flag); }
-
     bool hasValidQuerySelectorResults() const { return hasEventTargetFlag(EventTargetFlag::HasValidQuerySelectorResults); }
     void setHasValidQuerySelectorResults(bool flag) { setEventTargetFlag(EventTargetFlag::HasValidQuerySelectorResults, flag); }
 
     bool hasInternalTouchEventHandling() const { return hasEventTargetFlag(EventTargetFlag::HasInternalTouchEventHandling); }
     void setHasInternalTouchEventHandling(bool flag) { setEventTargetFlag(EventTargetFlag::HasInternalTouchEventHandling, flag); }
+
+    // GC DOM (bindings/js/GCMember.h): true for GC-allocated EventTargets: every node, and the non-node
+    // GC subclasses that set IsGCAllocatedNonNode. Both have their EventTarget subobject at offset 0 of
+    // their GC root (phase3-spec §2.9).
+    bool isGCAllocatedEventTarget() const
+    {
+        auto bits = weakPtrFactory().bitfield();
+        return (bits & std::to_underlying(EventTargetFlag::IsNode)) || (bits & std::to_underlying(EventTargetFlag::IsGCAllocatedNonNode));
+    }
+
+    // The ScriptWrappable that holds this target's main-world wrapper: the Node, or the ScriptWrappableEventTarget.
+    // Null for GC-allocated targets, which are their own main-world wrapper. For bindings code that has only an
+    // EventTarget (bindings/js/JSDOMWrapperCache.h); code that knows the concrete type converts statically.
+    ScriptWrappable* scriptWrappable();
+
+    // WTF/WeakPtrFactory.h hook: GC-allocated targets register for weak clearing at GC end.
+    void weakPtrFactoryDidCreateImpl() const
+    {
+        // Nodes: non-virtually (phase3-spec §2.9); a node's factory can create its impl from a subclass
+        // constructor, and every rendered node has one (RenderObject's WeakRef).
+        if (isNode()) {
+            nodeDidCreateWeakPtrImpl();
+            return;
+        }
+        if (isGCAllocatedEventTarget()) [[unlikely]]
+            gcAllocatedEventTargetDidCreateWeakPtrImpl();
+    }
 
 protected:
     enum ConstructNodeTag { ConstructNode };
@@ -166,11 +191,18 @@ protected:
 
     virtual ~EventTarget();
 
+    // GC-allocated EventTarget subclasses forward to GCObject::weakPtrFactoryDidCreateImpl().
+    virtual void gcAllocatedEventTargetDidCreateWeakPtrImpl() const { }
+    // GCObject::weakPtrFactoryDidCreateImpl() of the node; defined in Node.cpp.
+    void nodeDidCreateWeakPtrImpl() const;
+
     // Flags for ownership & relationship.
     enum class EventTargetFlag : uint16_t {
         HasEventTargetData = 1 << 0,
         IsNode = 1 << 1,
-        IsInGCReachableRefMap = 1 << 2,
+        // 1 << 2 is free.
+        // Non-node bits (only meaningful when !IsNode; they share bits with the node bits below)
+        IsGCAllocatedNonNode = 1 << 3,
         // Node bits
         IsConnected = 1 << 3,
         IsInShadowTree = 1 << 4,
@@ -202,6 +234,7 @@ private:
     virtual void derefEventTarget() = 0;
 
     void innerInvokeEventListeners(Event&, EventListenerVector, EventInvokePhase);
+    void writeBarrierAfterListenerStoreIfGCAllocated();
 };
 
 inline void EventTarget::setEventTargetFlag(EventTargetFlag flag, bool value)
@@ -210,6 +243,16 @@ inline void EventTarget::setEventTargetFlag(EventTargetFlag flag, bool value)
     flags.set(flag, value);
     weakPtrFactory().setBitfield(flags.toRaw());
 }
+
+// The base of every refcounted EventTarget (GC DOM Phase 3, spec §2.8). EventTarget stays at
+// offset 0, and the size and alignment are those of EventTarget when it was a ScriptWrappable, so the layout of
+// every subclass after this base is unchanged (asserted in EventTarget.cpp).
+class WEBCORE_EXPORT ScriptWrappableEventTarget : public EventTarget, public ScriptWrappable {
+    WTF_MAKE_TZONE_ALLOCATED(ScriptWrappableEventTarget);
+protected:
+    ScriptWrappableEventTarget() = default;
+    virtual ~ScriptWrappableEventTarget();
+};
 
 } // namespace WebCore
 

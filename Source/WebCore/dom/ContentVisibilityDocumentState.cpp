@@ -74,7 +74,7 @@ private:
 
         for (auto& entry : entries) {
             if (RefPtr element = entry->target())
-                protect(element->document())->contentVisibilityDocumentState().updateViewportProximity(*element, entry->isIntersecting() ? ViewportProximity::Near : ViewportProximity::Far);
+                keepAlive(element->document())->contentVisibilityDocumentState().updateViewportProximity(*element, entry->isIntersecting() ? ViewportProximity::Near : ViewportProximity::Far);
         }
         return { };
     }
@@ -87,7 +87,7 @@ private:
 
 void ContentVisibilityDocumentState::observe(Element& element)
 {
-    Ref document = element.document();
+    GCKeepAliveRef document = element.document();
     auto& state = document->contentVisibilityDocumentState();
     state.m_elementsWithRetainedRelevancy.remove(element);
     if (RefPtr intersectionObserver = state.intersectionObserver(document))
@@ -96,7 +96,7 @@ void ContentVisibilityDocumentState::observe(Element& element)
 
 void ContentVisibilityDocumentState::unobserve(Element& element)
 {
-    Ref document = element.document();
+    GCKeepAliveRef document = element.document();
     auto& state = document->contentVisibilityDocumentState();
     if (RefPtr intersectionObserver = state.m_observer) {
         intersectionObserver->unobserve(element);
@@ -245,7 +245,7 @@ bool ContentVisibilityDocumentState::checkRelevancyOfContentVisibilityElement(El
 DidUpdateAnyContentRelevancy ContentVisibilityDocumentState::updateRelevancyOfContentVisibilityElements(OptionSet<ContentRelevancy> relevancyToCheck) const
 {
     auto didUpdateAnyContentRelevancy = DidUpdateAnyContentRelevancy::No;
-    for (Ref target : m_observer->observationTargets()) {
+    for (Element& target : m_observer->observationTargets()) {
         if (checkRelevancyOfContentVisibilityElement(target, relevancyToCheck))
             didUpdateAnyContentRelevancy = DidUpdateAnyContentRelevancy::Yes;
     }
@@ -264,7 +264,7 @@ HadInitialVisibleContentVisibilityDetermination ContentVisibilityDocumentState::
     }
     auto hadInitialVisibleContentVisibilityDetermination = HadInitialVisibleContentVisibilityDetermination::No;
     if (!elementsToCheck.isEmpty()) {
-        Ref document = elementsToCheck.first()->document();
+        GCKeepAliveRef document = elementsToCheck.first()->document();
         if (m_observer->updateObservations(*protect(document->frame())) == IntersectionObserver::NeedNotify::Yes)
             m_observer->notify();
 
@@ -301,8 +301,8 @@ void ContentVisibilityDocumentState::updateContentRelevancyForScrollIfNeeded(con
         if (auto* observer = m_observer.get())
             observer->resetPreviousThresholdIndexForTarget(*scrollAnchorRoot);
         // Since we may not have determined initial visibility yet, force scheduling the content relevancy update.
-        protect(scrollAnchorRoot->document())->scheduleContentRelevancyUpdate(ContentRelevancy::OnScreen);
-        protect(scrollAnchorRoot->document())->updateRelevancyOfContentVisibilityElements();
+        scrollAnchorRoot->document().scheduleContentRelevancyUpdate(ContentRelevancy::OnScreen);
+        scrollAnchorRoot->document().updateRelevancyOfContentVisibilityElements();
     }
 }
 
@@ -314,7 +314,7 @@ void ContentVisibilityDocumentState::updateViewportProximity(const Element& elem
     // No need to schedule content relevancy update for first time call, since
     // that will be handled by determineInitialVisibleContentVisibility.
     if (!result.isNewEntry)
-        protect(element.document())->scheduleContentRelevancyUpdate(ContentRelevancy::OnScreen);
+        element.document().scheduleContentRelevancyUpdate(ContentRelevancy::OnScreen);
     result.iterator->value = viewportProximity;
 }
 
@@ -328,7 +328,7 @@ void ContentVisibilityDocumentState::updateAnimations(const Element& element, Is
     if (wasSkipped == IsSkippedContent::No || becomesSkipped == IsSkippedContent::Yes)
         return;
     for (auto& animation : WebAnimation::instances()) {
-        RefPtr styleOriginatedAnimation = dynamicDowncast<StyleOriginatedAnimation>(animation.get());
+        RefPtr styleOriginatedAnimation = dynamicDowncast<StyleOriginatedAnimation>(animation);
         if (!styleOriginatedAnimation)
             continue;
         auto owningElement = styleOriginatedAnimation->owningElement();

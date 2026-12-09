@@ -36,10 +36,11 @@ struct SerializedNode;
 enum class CollectionType : uint8_t;
 
 class ContainerNode : public Node {
-    WTF_MAKE_TZONE_ALLOCATED(ContainerNode);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(ContainerNode);
+    WEBCORE_MAKE_NODE_ALLOCATED(ContainerNode);
 public:
     WEBCORE_EXPORT virtual ~ContainerNode();
+
+    template<typename Visitor> void visitGCMembers(Visitor&) const; // + m_firstChild (phase3-spec §4.2)
 
     Node* firstChild() const { return m_firstChild; }
     static constexpr ptrdiff_t firstChildMemoryOffset() { return OBJECT_OFFSETOF(ContainerNode, m_firstChild); }
@@ -82,7 +83,6 @@ public:
     void cloneSubtreeForFastParser(Document&, CustomElementRegistry*, ContainerNode& clone, size_t currentDepth = 0) const;
     Vector<SerializedNode> serializeChildNodes(size_t currentDepth = 0) const;
 
-    enum class CanDelayNodeDeletion : uint8_t { No, Yes, Unknown };
     struct ChildChange {
         enum class Type : uint8_t { ElementInserted, ElementRemoved, ElementMovedInto, ElementMovedFrom, ElementAndTextInserted, TextInserted, TextRemoved, TextChanged, TextMovedFrom, TextMovedInto, AllChildrenRemoved, NonContentsChildRemoved, NonContentsChildInserted, NonContentsChildMovedInto, NonContentsChildMovedFrom, AllChildrenReplaced };
         enum class Source : uint8_t { Parser, API, Clone };
@@ -164,11 +164,8 @@ public:
 protected:
     explicit inline ContainerNode(Document&, NodeType, OptionSet<TypeFlag> = { });
 
-    friend void removeDetachedChildrenInContainer(ContainerNode&);
-
-    void removeDetachedChildren();
-    void setFirstChild(Node* child) { m_firstChild = child; }
-    void setLastChild(Node* child) { m_lastChild = child; }
+    void setFirstChild(Node* child) { m_firstChild.set(*this, child); }
+    void setLastChild(Node* child) { m_lastChild.set(*this, child); }
 
     HTMLCollection* cachedHTMLCollection(CollectionType);
 
@@ -178,13 +175,7 @@ private:
     void executePreparedChildrenRemoval();
     enum class DeferChildrenChanged : bool { No, Yes };
     enum class DidRemoveElements : bool { No, Yes };
-    struct RemoveAllChildrenResult {
-        unsigned subTreeSize;
-        DidRemoveElements didRemoveElements;
-        CanDelayNodeDeletion canBeDelayed;
-    };
-    RemoveAllChildrenResult removeAllChildrenWithScriptAssertionMaybeAsync(ChildChange::Source, NodeVector& children, DeferChildrenChanged = DeferChildrenChanged::No);
-    RemoveAllChildrenResult removeAllChildrenWithScriptAssertion(ChildChange::Source, NodeVector& children, DeferChildrenChanged = DeferChildrenChanged::No);
+    DidRemoveElements removeAllChildrenWithScriptAssertion(ChildChange::Source, NodeVector& children, DeferChildrenChanged = DeferChildrenChanged::No);
     bool removeNodeWithScriptAssertion(Node&, ChildChange::Source);
     ExceptionOr<void> removeSelfOrChildNodesForInsertion(Node&, NodeVector&);
 
@@ -200,8 +191,8 @@ private:
 
     bool isContainerNode() const = delete;
 
-    CheckedPtr<Node> m_firstChild;
-    CheckedPtr<Node> m_lastChild;
+    NodeLink<Node> m_firstChild;
+    NodeLink<Node, GCLinkPolicy::Untraced> m_lastChild; // phase3-spec §4.3
 };
 
 NODELETE bool containsIncludingHostElements(const Node& possibleAncestor, const Node&);

@@ -1,0 +1,50 @@
+<!DOCTYPE html><!-- webkit-test-runner [ jscOptions=--useDollarVM=true ] -->
+<html>
+<body>
+<script src="../../../resources/js-test.js"></script>
+<script src="resources/removed-frames.js"></script>
+<script>
+description("Helpers that an object owns (a canvas's rendering context, a media element's controls host, an element's image loader, a DataTransfer's item list) are destroyed when the sweep reaches the owner, but they leave the weak registries that reach them (active DOM objects and destruction observers, image clients, media session observers, WeakPtrs) when the GC finds the owner dead, as the owner's own weak pointers do. The documents of removed frames with such helpers are collected; a DataTransferItem whose DataTransfer is dead (not swept yet: $vm.edenGC() does not sweep) is disabled. It passes if it does not crash.");
+jsTestIsAsync = true;
+
+function scrubStack(depth) { const a = new Array(64).fill(0); return depth ? scrubStack(depth - 1) + a.length : 0; }
+
+function makeItemsOfDeadDataTransfers()
+{
+    const items = [];
+    for (let i = 0; i < 20; ++i) {
+        const dataTransfer = new DataTransfer();
+        dataTransfer.items.add("text " + i, "text/plain");
+        items.push(dataTransfer.items[0]);
+    }
+    return items;
+}
+
+(async function() {
+    window.items = makeItemsOfDeadDataTransfers();
+    scrubStack(50);
+    $vm.edenGC();
+    // Each item either still has its DataTransfer (a conservative root) or is disabled, which makes kind empty.
+    window.itemKinds = items.map(item => item.kind);
+    shouldBeTrue("itemKinds.every(kind => kind === 'string' || kind === '')");
+    items.forEach(item => item.getAsString(() => { }));
+    items = null;
+
+    window.identifiers = await loadAndRemoveFrames("resources/owned-parts-frame.html", async frame => {
+        await new Promise(resolve => setTimeout(resolve, 50));
+    });
+    await collectRemovedFrameDocuments(identifiers);
+    shouldBeTrue("aliveDocumentCount(identifiers) <= removedFramesAllowedToSurvive");
+
+    // Let the images animate while documents of removed frames are dead and not swept.
+    for (let round = 0; round < 5; ++round) {
+        $vm.edenGC();
+        await new Promise(resolve => setTimeout(resolve, 20));
+    }
+    gc();
+    testPassed("No crash.");
+    finishJSTest();
+})();
+</script>
+</body>
+</html>

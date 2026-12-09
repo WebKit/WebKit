@@ -571,7 +571,7 @@ void Adjuster::adjust(Style::ComputedStyle& style) const
     if (style.display() == DisplayType::Contents)
         adjustDisplayContentsStyle(style);
     else if (style.display() != DisplayType::None) {
-        if (RefPtr element = m_element) {
+        if (GCKeepAlivePtr element = m_element.get()) {
             // Tables never support the -webkit-* values for text-align and will reset back to the default.
             if (is<HTMLTableElement>(*element) && (style.textAlign() == TextAlign::WebKitLeft || style.textAlign() == TextAlign::WebKitCenter || style.textAlign() == TextAlign::WebKitRight))
                 style.setTextAlign(TextAlign::Start);
@@ -752,7 +752,7 @@ void Adjuster::adjust(Style::ComputedStyle& style) const
             style.setOverflowY(style.overflowY() == Overflow::Visible ? Overflow::Auto : style.overflowY());
         }
 
-        if (RefPtr input = dynamicDowncast<HTMLInputElement>(*element); input && input->isPasswordField())
+        if (auto* input = dynamicDowncast<HTMLInputElement>(*element); input && input->isPasswordField())
             style.setTextSecurity(style.inputSecurity() == InputSecurity::Auto ? TextSecurity::Disc : TextSecurity::None);
 
         // Disallow -webkit-user-modify on ::pseudo elements, except if that pseudo-element targets a slot,
@@ -782,7 +782,7 @@ void Adjuster::adjust(Style::ComputedStyle& style) const
         if (m_element->isInUserAgentShadowTree() && m_element->userAgentPart() == UserAgentParts::detailsContent())
             style.setAutoRevealsWhenFound();
 
-        if (RefPtr htmlElement = dynamicDowncast<HTMLElement>(element); htmlElement && htmlElement->isHiddenUntilFound())
+        if (GCKeepAlivePtr htmlElement = dynamicDowncast<HTMLElement>(element); htmlElement && htmlElement->isHiddenUntilFound())
             style.setAutoRevealsWhenFound();
     }
 
@@ -847,7 +847,7 @@ void Adjuster::adjust(Style::ComputedStyle& style) const
         if (is<HTMLFormControlElement>(m_element) && style.usedFontSize() >= 11) {
             // Don't apply intrinsic margins to image buttons. The designer knows how big the images are,
             // so we have to treat all image buttons as though they were explicitly sized.
-            if (RefPtr input = dynamicDowncast<HTMLInputElement>(*m_element); !input || !input->isImageButton())
+            if (GCKeepAlivePtr input = dynamicDowncast<HTMLInputElement>(*m_element); !input || !input->isImageButton())
                 addIntrinsicMargins(style);
         }
     }
@@ -895,7 +895,7 @@ void Adjuster::adjust(Style::ComputedStyle& style) const
     bool isInlineBox = style.display() == DisplayType::InlineFlow || style.display() == DisplayType::InlineRuby || style.display() == DisplayType::RubyBase;
     style.setEffectiveWrapInsideAvoid(style.wrapInside() == WrapInside::Avoid || (isInlineBox && m_parentStyle.effectiveWrapInsideAvoid()));
 
-    if (RefPtr element = dynamicDowncast<SVGElement>(m_element))
+    if (auto* element = dynamicDowncast<SVGElement>(m_element))
         adjustSVGElementStyle(style, *element);
 
     // If the inherited value of justify-items includes the 'legacy' keyword (plus 'left', 'right' or
@@ -928,7 +928,7 @@ void Adjuster::adjust(Style::ComputedStyle& style) const
     if (isInertSubtreeRoot(m_element.get()))
         style.setEffectiveInert(true);
 
-    if (RefPtr element = m_element) {
+    if (GCKeepAlivePtr element = m_element.get()) {
         // Make sure the active dialog is interactable when the whole document is blocked by the modal dialog
         SUPPRESS_UNCOUNTED_ARG if (element == m_document->activeModalDialog() && !hasInertAttribute(element.get()))
             style.setEffectiveInert(false);
@@ -938,7 +938,7 @@ void Adjuster::adjust(Style::ComputedStyle& style) const
             style.setEffectiveInert(false);
 #endif
 
-        style.setEventListenerRegionTypes(computeEventListenerRegionTypes(m_document, style, protect(*m_element), m_parentStyle.eventListenerRegionTypes()));
+        style.setEventListenerRegionTypes(computeEventListenerRegionTypes(m_document, style, keepAlive(*m_element), m_parentStyle.eventListenerRegionTypes()));
 
 #if ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)
         // Every element will automatically get an interaction region which is not useful, ignoring the `cursor: pointer;` on the body.
@@ -947,7 +947,7 @@ void Adjuster::adjust(Style::ComputedStyle& style) const
 #endif
 
         if (m_document->settings().textAutosizingUsesIdempotentMode())
-            adjustForTextAutosizing(style, protect(*m_element));
+            adjustForTextAutosizing(style, *m_element);
     }
 
     if (m_parentStyle.contentVisibility() != ContentVisibility::Hidden && m_element && ContainmentChecker { style, *m_element }.isSkippedContentRoot())
@@ -1152,7 +1152,7 @@ void Adjuster::adjustSVGElementStyle(Style::ComputedStyle& style, const SVGEleme
         // children inherit the correct (unzoomed) computed size. The SVG root transform handles
         // the zoom scaling, consistent with other SVG content.
         auto fontDescription = style.fontDescription();
-        auto usedFontSize = usedFontSizeFromComputedSize(fontDescription.computedSize(), fontDescription.isAbsoluteSize(), /*useSVGZoomRules=*/true, style, protect(svgElement.document()));
+        auto usedFontSize = usedFontSizeFromComputedSize(fontDescription.computedSize(), fontDescription.isAbsoluteSize(), /*useSVGZoomRules=*/true, style, svgElement.document());
         fontDescription.setUsedSize(usedFontSize.size, usedFontSize.zoomFactor);
         style.setFontDescription(WTF::move(fontDescription));
     }
@@ -1213,7 +1213,7 @@ void Adjuster::adjustForSiteSpecificQuirks(Style::ComputedStyle& style) const
     if (!m_element)
         return;
 
-    Ref document = m_document.get();
+    GCKeepAliveRef document = m_document.get();
     const auto& documentQuirks = document->quirks();
 
     if (!documentQuirks.hasRelevantQuirks())
@@ -1251,7 +1251,7 @@ void Adjuster::adjustForSiteSpecificQuirks(Style::ComputedStyle& style) const
         style.setDisplayMaintainingOriginalDisplay(DisplayType::BlockFlex);
 #endif // PLATFORM(IOS_FAMILY)
 
-    if (auto tikTokOverflowingContentQuery = documentQuirks.needsTikTokOverflowingContentQuirk(protect(*m_element), parentStyle)) {
+    if (auto tikTokOverflowingContentQuery = documentQuirks.needsTikTokOverflowingContentQuirk(*m_element, parentStyle)) {
         if (*tikTokOverflowingContentQuery == Quirks::TikTokOverflowingContentQuirkType::CommentsSectionQuirk)  {
             style.setFlexShrink({ 1 });
             style.setMinWidth(0_css_px);
@@ -1301,7 +1301,7 @@ void Adjuster::adjustForSiteSpecificQuirks(Style::ComputedStyle& style) const
     for (auto& [propertyID, value] : documentQuirks.computedStyleOverrides(*m_element, style))
         Builder::applyQuirkOverride(style, { .document = m_document, .parentStyle = &m_parentStyle, .element = m_element }, propertyID, value);
 
-    if (documentQuirks.needsInstagramResizingReelsQuirk(protect(*m_element), style, parentStyle))
+    if (documentQuirks.needsInstagramResizingReelsQuirk(*m_element, style, parentStyle))
         style.setFlexGrow(1);
 }
 
@@ -1351,7 +1351,7 @@ void Adjuster::adjustColumnStylesForPaginationMode(Style::ComputedStyle& style, 
 
 void Adjuster::propagateToDocumentElementAndInitialContainingBlock(Update& update, const Document& document)
 {
-    RefPtr body = document.body();
+    GCKeepAlivePtr body = document.body();
     CheckedPtr bodyStyle = body ? update.elementStyle(*body) : nullptr;
     CheckedPtr documentElementStyle = update.elementStyle(*document.documentElement());
 
@@ -1397,7 +1397,7 @@ void Adjuster::propagateToDocumentElementAndInitialContainingBlock(Update& updat
     if (writingMode != documentElementStyle->writingMode().computedWritingMode() || direction != documentElementStyle->writingMode().computedTextDirection()) {
         auto* documentElementUpdate = update.elementUpdate(*document.documentElement());
         if (!documentElementUpdate) {
-            update.addElement(protect(*document.documentElement()), nullptr, { Style::ComputedStyle::clonePtr(*documentElementStyle) });
+            update.addElement(*document.documentElement(), nullptr, { Style::ComputedStyle::clonePtr(*documentElementStyle) });
             documentElementUpdate = update.elementUpdate(*document.documentElement());
         }
         documentElementUpdate->style->setWritingMode(writingMode);

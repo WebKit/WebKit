@@ -302,9 +302,9 @@ void BoxDecorationPainter::paintViewBackground(const RenderView& view)
     // layers with reflections, or transformed layers.
     // FIXME: This needs to be dynamic. We should be able to go back to blitting if we ever stop being inside
     // a transform, transparency layer, etc.
-    Ref document = view.document();
+    GCKeepAliveRef document = view.document();
     Ref frameView = view.frameView();
-    for (RefPtr element = document->ownerElement(); element && element->renderer(); element = element->document().ownerElement()) {
+    for (auto* element = document->ownerElement(); element && element->renderer(); element = element->document().ownerElement()) {
         CheckedPtr layer = element->renderer()->enclosingLayer();
         if (layer->cannotBlitToWindow()) {
             frameView->setCannotBlitToWindow();
@@ -328,7 +328,7 @@ void BoxDecorationPainter::paintViewBackground(const RenderView& view)
     bool rootFillsViewport = false;
     bool rootObscuresBackground = false;
     auto shouldPropagateBackgroundPaintingToInitialContainingBlock = true;
-    RefPtr documentElement = document->documentElement();
+    GCKeepAlivePtr documentElement = document->documentElement();
     if (CheckedPtr rootRenderer = documentElement ? documentElement->renderer() : nullptr) {
         // The document element's renderer is currently forced to be a block, but may not always be.
         CheckedPtr rootBox = dynamicDowncast<RenderBox>(*rootRenderer);

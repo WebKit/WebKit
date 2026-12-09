@@ -43,6 +43,7 @@ struct CollectionClassTraits<EmptyHTMLCollection> {
 namespace WebCore {
 
 class EmptyHTMLCollection final : public HTMLCollection {
+    WEBCORE_MAKE_GC_ALLOCATED(EmptyHTMLCollection);
 public:
     static Ref<EmptyHTMLCollection> create(Document& document, CollectionType type)
     {
@@ -52,6 +53,12 @@ public:
     Element* item(unsigned) const final { return nullptr; };
     Element* namedItem(const AtomString&) const final { return nullptr; };
     unsigned length() const final { return 0; }
+
+    template<typename Visitor> void visitGCMembers(Visitor& visitor) const
+    {
+        HTMLCollection::visitGCMembers(visitor);
+        visitor.reportExtraMemoryVisited(HTMLCollection::memoryCost());
+    }
 
 private:
     EmptyHTMLCollection(Document& document, CollectionType type)

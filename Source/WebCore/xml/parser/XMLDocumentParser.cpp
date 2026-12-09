@@ -150,8 +150,8 @@ void XMLDocumentParser::createLeafTextNode()
 
     ASSERT(m_bufferedText.size() == 0);
     ASSERT(!m_leafTextNode);
-    m_leafTextNode = Text::create(protect(m_currentNode->document()), String { emptyString() });
-    if (RefPtr currentNode = m_currentNode.get())
+    m_leafTextNode = Text::create(keepAlive(m_currentNode->document()), String { emptyString() });
+    if (auto* currentNode = m_currentNode.get())
         currentNode->parserAppendChild(*protect(m_leafTextNode));
 }
 
@@ -166,10 +166,10 @@ bool XMLDocumentParser::updateLeafTextNode()
     auto text = String::fromUTF8(borrow(m_bufferedText)->span());
     if (isXHTMLDocument()) {
         StringBuilder buffer;
-        protect(m_leafTextNode)->parserAppendData(text, buffer);
+        m_leafTextNode->parserAppendData(text, buffer);
     } else {
         // This operation might fire mutation event, see below.
-        protect(m_leafTextNode)->appendData(text);
+        m_leafTextNode->appendData(text);
     }
     m_bufferedText = { };
 
@@ -220,15 +220,15 @@ void XMLDocumentParser::end()
     if (isParsing())
         prepareToStopParsing();
 
-    Ref document = *this->document();
-    document->setReadyState(Document::ReadyState::Interactive);
+    auto& document = *this->document();
+    document.setReadyState(Document::ReadyState::Interactive);
 
     // Setting the ready state above dispatches readystatechange, which can run arbitrary scripts.
     if (isDetached())
         return;
 
     clearCurrentNodeStack();
-    document->finishedParsing();
+    document.finishedParsing();
 }
 
 void XMLDocumentParser::finish()
@@ -276,7 +276,7 @@ void XMLDocumentParser::executeScriptsWaitingForStylesheets()
 {
     ASSERT(!isDetached());
 
-    RefPtr document = this->document();
+    GCKeepAlivePtr document = this->document();
     if (document->styleScope().hasPendingSheets())
         return;
 
@@ -316,7 +316,7 @@ static XMLParsingNamespaces findXMLParsingNamespaces(Element* contextElement)
 
     result.defaultNamespace = contextElement->lookupNamespaceURI(nullAtom());
 
-    for (Ref element : lineageOfType<Element>(*contextElement)) {
+    for (GCKeepAliveRef element : lineageOfType<Element>(*contextElement)) {
         if (!element->hasAttributes())
             continue;
         for (auto& attribute : element->attributes()) {
@@ -337,7 +337,7 @@ bool XMLDocumentParser::parseDocumentFragment(const String& chunk, DocumentFragm
     // http://www.whatwg.org/specs/web-apps/current-work/multipage/the-xhtml-syntax.html#xml-fragment-parsing-algorithm
     // For now we have a hack for script/style innerHTML support:
     if (contextElement && (contextElement->hasLocalName(HTMLNames::scriptTag->localName()) || contextElement->hasLocalName(HTMLNames::styleTag->localName()))) {
-        fragment.parserAppendChild(protect(fragment.document())->createTextNode(String { chunk }));
+        fragment.parserAppendChild(keepAlive(fragment.document())->createTextNode(String { chunk }));
         return true;
     }
 

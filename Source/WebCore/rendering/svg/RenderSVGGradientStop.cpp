@@ -55,7 +55,7 @@ void RenderSVGGradientStop::styleDidChange(Style::Difference diff, const Style::
 
     // <stop> elements should only be allowed to make renderers under gradient elements
     // but I can imagine a few cases we might not be catching, so let's not crash if our parent isn't a gradient.
-    RefPtr gradient = gradientElement();
+    GCKeepAlivePtr gradient = gradientElement();
     if (!gradient)
         return;
 

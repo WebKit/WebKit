@@ -28,6 +28,7 @@
 #include "Editor.h"
 #include "EventHandler.h"
 #include "EventNames.h"
+#include "JSKeyboardEvent.h"
 #include "LocalDOMWindow.h"
 #include "LocalFrameInlines.h"
 #include "PlatformKeyboardEvent.h"
@@ -36,7 +37,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(KeyboardEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(KeyboardEvent);
 
 static inline const AtomString& eventTypeForKeyboardEventType(PlatformEvent::Type type)
 {

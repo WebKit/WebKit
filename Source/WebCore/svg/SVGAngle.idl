@@ -23,6 +23,7 @@
 // https://svgwg.org/svg2-draft/types.html#InterfaceSVGAngle
 
 [
+    JSCustomMarkFunction,
     ConstantsScope=SVGAngleValue,
     Exposed=Window
 ] interface SVGAngle {

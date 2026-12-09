@@ -22,7 +22,9 @@
 #pragma once
 
 #include "AffineTransform.h"
+#include "Attr.h"
 #include "CSSCalcRandomCachingKeyMap.h"
+#include "CSSStyleDeclaration.h"
 #include "CustomElementDefaultARIA.h"
 #include "CustomElementReactionQueue.h"
 #include "CustomStateSet.h"
@@ -30,6 +32,7 @@
 #include "DatasetDOMStringMap.h"
 #include "Element.h"
 #include "ElementAnimationRareData.h"
+#include "ElementInternals.h"
 #include "EventTarget.h"
 #include "FormAssociatedCustomElement.h"
 #include "IntersectionObserver.h"
@@ -47,6 +50,7 @@
 #include "StylePropertyMapReadOnly.h"
 #include "TransformationMatrix.h"
 #include "VisibilityAdjustment.h"
+#include "JSValueInWrappedObject.h"
 #include <wtf/HashMap.h>
 #include <wtf/Markable.h>
 
@@ -61,8 +65,9 @@ public:
     explicit ElementRareData();
     ~ElementRareData();
 
-    void setBeforePseudoElement(RefPtr<PseudoElement>&&);
-    void setAfterPseudoElement(RefPtr<PseudoElement>&&);
+    // `owner` is the element this rare data belongs to (the GCOwner of its GCMembers, phase3-spec §11).
+    void setBeforePseudoElement(const Element& owner, RefPtr<PseudoElement>&&);
+    void setAfterPseudoElement(const Element& owner, RefPtr<PseudoElement>&&);
 
     PseudoElement* beforePseudoElement() const { return m_beforePseudoElement.get(); }
     PseudoElement* afterPseudoElement() const { return m_afterPseudoElement.get(); }
@@ -86,7 +91,34 @@ public:
     void initializeFormAssociatedCustomElement(const std::unique_ptr<FormAssociatedCustomElement>&& element) { lazyInitialize(m_formAssociatedCustomElement, std::move(element)); }
 
     NamedNodeMap* attributeMap() const LIFETIME_BOUND { return m_attributeMap.get(); }
-    void setAttributeMap(const std::unique_ptr<NamedNodeMap>&& attributeMap) { lazyInitialize(m_attributeMap, std::move(attributeMap)); }
+
+    // The element's Attr nodes (Element::hasSyntheticAttrChildNodes()), traced by the element (plan §3.7).
+    GCMemberVector<Attr>& attrNodeList() LIFETIME_BOUND { return m_attrNodeList; }
+    const GCMemberVector<Attr>& attrNodeList() const LIFETIME_BOUND { return m_attrNodeList; }
+
+    // GC thread, from Element::visitGCMembers (phase3-spec §11). `owner` is the element.
+    template<typename Visitor> void visitGCMembers(Visitor& visitor, const Element& owner) const
+    {
+        m_beforePseudoElement.visit(visitor, owner);
+        m_afterPseudoElement.visit(visitor, owner);
+        m_attrNodeList.visit(visitor, owner);
+        m_classList.visit(visitor, owner);
+        m_partList.visit(visitor, owner);
+        m_inlineStyleCSSOMWrapper.visit(visitor, owner);
+        m_attributeMap.visit(visitor, owner);
+        m_dataset.visit(visitor, owner);
+        m_elementInternals.visit(visitor, owner);
+        // The element traces its animations (ElementAnimationRareData). The map and the collections are
+        // mutated under the same lock.
+        Locker locker { nodeGCOwner(owner).lock() };
+        for (auto& animationRareData : m_animationRareData.values())
+            animationRareData->visitAnimationsInGCThread(visitor);
+    }
+
+    // [CachedAttribute=OutOfCell] attributeStyleMap: the slot the wrapper had (phase3-spec §3.5).
+    JSValueInWrappedObject& cachedAttributeStyleMap() LIFETIME_BOUND { return m_cachedAttributeStyleMap; }
+    const JSValueInWrappedObject& cachedAttributeStyleMap() const LIFETIME_BOUND { return m_cachedAttributeStyleMap; }
+    void setAttributeMap(const Element& owner, Ref<NamedNodeMap>&& attributeMap) { ASSERT(!m_attributeMap); m_attributeMap.set(owner, WTF::move(attributeMap)); }
 
     String userInfo() const { return m_userInfo; }
     void setUserInfo(String&& userInfo) { m_userInfo = WTF::move(userInfo); }
@@ -101,23 +133,32 @@ public:
     void setEffectiveLang(const AtomString& lang) { m_effectiveLang = lang; }
 
     DOMTokenList* classList() const LIFETIME_BOUND { return m_classList.get(); }
-    void setClassList(const std::unique_ptr<DOMTokenList>&& classList) { lazyInitialize(m_classList, std::move(classList)); }
+
+    // element.style (StyledElement::cssomStyle()): an InlineCSSStyleProperties, which the element traces.
+    CSSStyleDeclaration* inlineStyleCSSOMWrapper() const LIFETIME_BOUND { return m_inlineStyleCSSOMWrapper.get(); }
+    void setInlineStyleCSSOMWrapper(const Element& owner, CSSStyleDeclaration& wrapper) { m_inlineStyleCSSOMWrapper.set(owner, wrapper); }
+    void setClassList(const Element& owner, Ref<DOMTokenList>&& classList) { ASSERT(!m_classList); m_classList.set(owner, WTF::move(classList)); }
 
     DatasetDOMStringMap* dataset() const LIFETIME_BOUND { return m_dataset.get(); }
-    void setDataset(const std::unique_ptr<DatasetDOMStringMap>&& dataset) { lazyInitialize(m_dataset, std::move(dataset)); }
+    void setDataset(const Element& owner, Ref<DatasetDOMStringMap>&& dataset) { ASSERT(!m_dataset); m_dataset.set(owner, WTF::move(dataset)); }
+
+    // HTMLElement::attachInternals(): the spec's "attached internals". Only traced: it keeps the internals (and
+    // their expandos) alive while the element lives.
+    ElementInternals* elementInternals() const LIFETIME_BOUND { return m_elementInternals.get(); }
+    void setElementInternals(const Element& owner, Ref<ElementInternals>&& internals) { ASSERT(!m_elementInternals); m_elementInternals.set(owner, WTF::move(internals)); }
 
     ScrollPosition savedLayerScrollPosition() const { return m_savedLayerScrollPosition; }
     void setSavedLayerScrollPosition(ScrollPosition position) { m_savedLayerScrollPosition = position; }
 
     bool hasAnimationRareData() const { return !m_animationRareData.isEmpty(); }
     ElementAnimationRareData* animationRareData(const std::optional<Style::PseudoElementIdentifier>&) const LIFETIME_BOUND;
-    ElementAnimationRareData& ensureAnimationRareData(const std::optional<Style::PseudoElementIdentifier>&) LIFETIME_BOUND;
+    ElementAnimationRareData& ensureAnimationRareData(const Element& owner, const std::optional<Style::PseudoElementIdentifier>&) LIFETIME_BOUND;
 
     AtomString viewTransitionCapturedName(const std::optional<Style::PseudoElementIdentifier>&) const;
     void setViewTransitionCapturedName(const std::optional<Style::PseudoElementIdentifier>&, const AtomString&);
 
     DOMTokenList* partList() const LIFETIME_BOUND { return m_partList.get(); }
-    void setPartList(const std::unique_ptr<DOMTokenList>&& partList) { lazyInitialize(m_partList, std::move(partList)); }
+    void setPartList(const Element& owner, Ref<DOMTokenList>&& partList) { ASSERT(!m_partList); m_partList.set(owner, WTF::move(partList)); }
 
     const SpaceSplitString& partNames() const LIFETIME_BOUND { return m_partNames; }
     void setPartNames(SpaceSplitString&& partNames) { m_partNames = WTF::move(partNames); }
@@ -264,12 +305,13 @@ private:
     std::unique_ptr<Style::ComputedStyle> m_displayContentsOrNoneStyle;
 
     AtomString m_effectiveLang;
-    const std::unique_ptr<DatasetDOMStringMap> m_dataset;
-    const std::unique_ptr<DOMTokenList> m_classList;
+    GCMember<DatasetDOMStringMap> m_dataset; // Traced (visitGCMembers).
+    GCMember<DOMTokenList> m_classList; // Traced (visitGCMembers).
     const std::unique_ptr<CustomElementReactionQueue> m_customElementReactionQueue;
     const std::unique_ptr<CustomElementDefaultARIA> m_customElementDefaultARIA;
     const std::unique_ptr<FormAssociatedCustomElement> m_formAssociatedCustomElement;
-    const std::unique_ptr<NamedNodeMap> m_attributeMap;
+    GCMember<NamedNodeMap> m_attributeMap; // Traced (visitGCMembers).
+    GCMember<ElementInternals> m_elementInternals; // Traced (visitGCMembers).
 
     const std::unique_ptr<IntersectionObserverData> m_intersectionObserverData;
     const std::unique_ptr<ResizeObserverData> m_resizeObserverData;
@@ -282,13 +324,19 @@ private:
 
     HashMap<std::optional<Style::PseudoElementIdentifier>, AtomString> m_viewTransitionCapturedName;
 
-    RefPtr<PseudoElement> m_beforePseudoElement;
-    RefPtr<PseudoElement> m_afterPseudoElement;
+    // Pseudo-elements are not tree children; this is their only edge.
+    GCMember<PseudoElement> m_beforePseudoElement;
+    GCMember<PseudoElement> m_afterPseudoElement;
+
+    GCMemberVector<Attr> m_attrNodeList;
+
+    JSValueInWrappedObject m_cachedAttributeStyleMap;
 
     const RefPtr<StylePropertyMap> m_attributeStyleMap;
     const RefPtr<StylePropertyMapReadOnly> m_computedStyleMap;
 
-    const std::unique_ptr<DOMTokenList> m_partList;
+    GCMember<DOMTokenList> m_partList; // Traced (visitGCMembers).
+    GCMember<CSSStyleDeclaration> m_inlineStyleCSSOMWrapper; // Traced (visitGCMembers).
     SpaceSplitString m_partNames;
 
     AtomString m_nonce;
@@ -319,20 +367,18 @@ inline ElementRareData::ElementRareData()
 
 inline ElementRareData::~ElementRareData()
 {
-    ASSERT(!m_beforePseudoElement);
-    ASSERT(!m_afterPseudoElement);
 }
 
-inline void ElementRareData::setBeforePseudoElement(RefPtr<PseudoElement>&& pseudoElement)
+inline void ElementRareData::setBeforePseudoElement(const Element& owner, RefPtr<PseudoElement>&& pseudoElement)
 {
     ASSERT(!m_beforePseudoElement || !pseudoElement);
-    m_beforePseudoElement = WTF::move(pseudoElement);
+    m_beforePseudoElement.set(owner, WTF::move(pseudoElement));
 }
 
-inline void ElementRareData::setAfterPseudoElement(RefPtr<PseudoElement>&& pseudoElement)
+inline void ElementRareData::setAfterPseudoElement(const Element& owner, RefPtr<PseudoElement>&& pseudoElement)
 {
     ASSERT(!m_afterPseudoElement || !pseudoElement);
-    m_afterPseudoElement = WTF::move(pseudoElement);
+    m_afterPseudoElement.set(owner, WTF::move(pseudoElement));
 }
 
 inline void ElementRareData::resetComputedStyle()
@@ -357,12 +403,15 @@ inline ElementAnimationRareData* ElementRareData::animationRareData(const std::o
     return m_animationRareData.get(pseudoElementIdentifier);
 }
 
-inline ElementAnimationRareData& ElementRareData::ensureAnimationRareData(const std::optional<Style::PseudoElementIdentifier>& pseudoElementIdentifier)
+inline ElementAnimationRareData& ElementRareData::ensureAnimationRareData(const Element& owner, const std::optional<Style::PseudoElementIdentifier>& pseudoElementIdentifier)
 {
     if (auto* animationRareData = this->animationRareData(pseudoElementIdentifier))
         return *animationRareData;
 
-    auto result = m_animationRareData.add(pseudoElementIdentifier, makeUnique<ElementAnimationRareData>());
+    auto animationRareData = makeUnique<ElementAnimationRareData>(owner);
+    // The GC thread visits the map (visitGCMembers). The new entry holds no animation yet, so no barrier.
+    Locker locker { nodeGCOwner(owner).lock() };
+    auto result = m_animationRareData.add(pseudoElementIdentifier, WTF::move(animationRareData));
     ASSERT(result.isNewEntry);
     return *result.iterator->value.get();
 }

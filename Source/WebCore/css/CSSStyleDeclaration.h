@@ -22,8 +22,8 @@
 
 #include <WebCore/CSSProperty.h>
 #include <WebCore/CSSPropertyNames.h>
-#include <WebCore/ScriptWrappable.h>
-#include <wtf/AbstractRefCountedAndCanMakeWeakPtr.h>
+#include <WebCore/GCAllocation.h>
+#include <WebCore/GCObject.h>
 #include <wtf/CheckedRef.h>
 
 namespace WebCore {
@@ -33,7 +33,9 @@ class CSSRuleList;
 class CSSStyleSheet;
 class CSSValue;
 class DeprecatedCSSOMValue;
+class Element;
 class MutableStyleProperties;
+class Settings;
 class StyleProperties;
 class StyledElement;
 
@@ -47,10 +49,22 @@ enum class StyleDeclarationType : uint8_t {
     Function
 };
 
-class CSSStyleDeclaration : public ScriptWrappable, public AbstractRefCountedAndCanMakeSingleThreadWeakPtr<CSSStyleDeclaration> {
+// A GC object (GC DOM Phase 5, INTERFACE-CHANGES P5-L1S): every declaration lives in its own JS cell, which is
+// its main-world wrapper. Ref<CSSStyleDeclaration> is a pin (GCObject::ref()). Who keeps a declaration alive:
+// - an element's inline style (InlineCSSStyleProperties): the element traces it (ElementRareData), and it
+//   traces the element, so element.style keeps its identity and expandos while the element lives;
+// - getComputedStyle() (CSSComputedStyleDeclaration): only JS; it traces its element;
+// - a CSS rule's style or descriptors (StyleRuleCSSStyleProperties, PropertySetCSSDescriptors): the rule holds
+//   it weakly, and once exposed it is a conditional root, alive while the rule's opaque root is (as its JS
+//   wrapper was), so rule.style.x = rule (or = a node) stays collectable;
+// - a standalone declaration (MutableStyleProperties::ensureCSSStyleProperties()): JS and pins only.
+// A property set holds its declaration weakly (the GC clears the pointer when the declaration dies).
+class CSSStyleDeclaration : public GCObjectAndCanMakeWeakPtr<CSSStyleDeclaration> {
     WTF_MAKE_NONCOPYABLE(CSSStyleDeclaration);
-    WTF_MAKE_TZONE_ALLOCATED(CSSStyleDeclaration);
+    WEBCORE_MAKE_GC_ALLOCATED(CSSStyleDeclaration);
 public:
+    using GCRootType = CSSStyleDeclaration;
+
     virtual ~CSSStyleDeclaration();
 
     virtual StyleDeclarationType styleDeclarationType() const = 0;
@@ -75,8 +89,11 @@ public:
 
     virtual const Settings* settings() const;
 
+    // GC thread, possibly on a zeroed body. Each class's visitGCMembers() calls its base class's.
+    template<typename Visitor> void visitGCMembers(Visitor&) const { }
+
 protected:
-    CSSStyleDeclaration() = default;
+    CSSStyleDeclaration();
 };
 
 } // namespace WebCore

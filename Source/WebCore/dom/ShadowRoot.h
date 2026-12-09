@@ -54,8 +54,7 @@ class Scope;
 }
 
 class ShadowRoot final : public DocumentFragment, public TreeScope {
-    WTF_MAKE_TZONE_ALLOCATED(ShadowRoot);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(ShadowRoot);
+    WEBCORE_MAKE_NODE_ALLOCATED(ShadowRoot);
 public:
     using DocumentFragment::checkedPtrCount;
     using DocumentFragment::checkedPtrCountWithoutThreadCheck;
@@ -65,19 +64,22 @@ public:
 
     enum class Clonable : bool { No, Yes };
 
-    static Ref<ShadowRoot> create(Document& document, ShadowRootMode type, SlotAssignmentMode assignmentMode = SlotAssignmentMode::Named,
+    static ShadowRoot& create(Document& document, ShadowRootMode type, SlotAssignmentMode assignmentMode = SlotAssignmentMode::Named,
         ShadowRootDelegatesFocus delegatesFocus = ShadowRootDelegatesFocus::No, Clonable clonable = Clonable::No, ShadowRootSerializable serializable = ShadowRootSerializable::No, ShadowRootAvailableToElementInternals availableToElementInternals = ShadowRootAvailableToElementInternals::No,
         RefPtr<CustomElementRegistry>&& registry = nullptr, ShadowRootKeepsCustomElementRegistryNull keepsRegistryNull = ShadowRootKeepsCustomElementRegistryNull::No, const AtomString& referenceTarget = nullAtom())
     {
-        return adoptRef(*new ShadowRoot(document, type, assignmentMode, delegatesFocus, clonable, serializable, availableToElementInternals, WTF::move(registry), keepsRegistryNull, referenceTarget));
+        return *new ShadowRoot(document, type, assignmentMode, delegatesFocus, clonable, serializable, availableToElementInternals, WTF::move(registry), keepsRegistryNull, referenceTarget);
     }
 
-    static Ref<ShadowRoot> create(Document& document, std::unique_ptr<SlotAssignment>&& assignment)
+    static ShadowRoot& create(Document& document, std::unique_ptr<SlotAssignment>&& assignment)
     {
-        return adoptRef(*new ShadowRoot(document, WTF::move(assignment)));
+        return *new ShadowRoot(document, WTF::move(assignment));
     }
 
     virtual ~ShadowRoot();
+
+    // + m_host, the document scope and the parent tree scope (phase3-spec §4.2).
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
 
     using DocumentFragment::ref;
     using DocumentFragment::deref;
@@ -102,7 +104,7 @@ public:
 
     Element* host() const { return m_host; }
     Element& hostForBindings() const { return *m_host; }
-    void setHost(WeakPtr<Element, WeakPtrImplWithEventTargetData>&& host) { m_host = WTF::move(host); }
+    void setHost(Element* host) { m_host.set(*this, host); }
 
     bool keepsCustomElementRegistryNull() const { return m_keepsCustomElementRegistryNull; }
 
@@ -112,7 +114,7 @@ public:
     String innerHTML() const;
     ExceptionOr<void> setInnerHTML(Variant<Ref<TrustedHTML>, String>&&);
 
-    Ref<Node> cloneNodeInternal(Document&, CloningOperation, CustomElementRegistry*) const override;
+    Node& cloneNodeInternal(Document&, CloningOperation, CustomElementRegistry*) const override;
     SerializedNode serializeNode(CloningOperation) const override;
 
     Element* activeElement() const;
@@ -182,8 +184,9 @@ private:
     ShadowRootMode m_mode { ShadowRootMode::UserAgent };
     SlotAssignmentMode m_slotAssignmentMode { SlotAssignmentMode::Named };
 
-    WeakPtr<Element, WeakPtrImplWithEventTargetData> m_host;
-    const RefPtr<StyleSheetList> m_styleSheetList;
+    // A traced edge: a shadow tree keeps its host (phase3-spec §4.1).
+    NodeLink<Element> m_host;
+    GCMember<StyleSheetList> m_styleSheetList; // Traced (visitGCMembers); it traces this shadow root.
 
     std::unique_ptr<Style::Scope> m_styleScope;
     const std::unique_ptr<SlotAssignment> m_slotAssignment;

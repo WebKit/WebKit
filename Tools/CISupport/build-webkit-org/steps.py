@@ -1123,6 +1123,20 @@ class RunWorldLeaksTests(RunWebKitTests):
         return super().run()
 
 
+class RunGCDOMNodesTests(RunWorldLeaksTests):
+    # Layout tests of the GC DOM queue: --world-leaks (pinned-object report checked against
+    # LayoutTests/gc-dom-allowed-pins.txt) and --gc-stress (frequent full GCs, synchronous sweeping with
+    # scribbled free cells, GC verification; embedder-tracing verification in Debug).
+    name = "gc-dom-nodes-layout-tests"
+    description = ["gc-dom-nodes-layout-tests running"]
+    descriptionDone = ["gc-dom-nodes-layout-tests"]
+    resultDirectory = os.path.join(RunWebKitTests.resultDirectory, "gc-dom-nodes-layout-test-results")
+
+    def run(self):
+        self.command += ["--gc-stress"]
+        return super().run()
+
+
 class RunAPITests(TestWithFailureCount, CustomFlagsMixin, ShellMixin):
     name = "run-api-tests"
     VALID_ADDITIONAL_ARGUMENTS_LIST = ["--remote-layer-tree", "--use-gpu-process", "--child-processes", "--site-isolation-enabled-by-default", "--wpe-legacy-api"]
@@ -1232,6 +1246,11 @@ class RunAPITests(TestWithFailureCount, CustomFlagsMixin, ShellMixin):
         if self.cancelled_due_to_huge_logs:
             return {'step': MSG_FOR_EXCESSIVE_LOGS, 'build': MSG_FOR_EXCESSIVE_LOGS}
         return super().getResultSummary()
+
+
+class RunGCDOMNodesAPITests(RunAPITests):
+    # The GC DOM queue builds and tests in its CMake tree, so run-api-tests needs --cmake.
+    VALID_ADDITIONAL_ARGUMENTS_LIST = RunAPITests.VALID_ADDITIONAL_ARGUMENTS_LIST + ["--cmake"]
 
 
 class RunPythonTests(TestWithFailureCount):

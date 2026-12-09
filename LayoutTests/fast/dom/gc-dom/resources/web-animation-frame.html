@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html>
+<body>
+<style>
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+#styled { animation: fade 100s linear; }
+#transitioned { opacity: 1; transition: opacity 100s linear; }
+#transitioned.faded { opacity: 0; }
+</style>
+<div id="styled"></div>
+<div id="transitioned"></div>
+<div id="scripted"></div>
+<script>
+// Exposed animations that this frame's elements keep (a CSS animation, a running CSS transition and a
+// script animation without a timeline), each with an expando that references the frame's document.
+var styled = document.getElementById("styled");
+var transitioned = document.getElementById("transitioned");
+var scripted = document.getElementById("scripted");
+styled.getAnimations()[0].expando = document;
+transitioned.offsetTop;
+transitioned.classList.add("faded");
+transitioned.getAnimations()[0].expando = document;
+var idle = new Animation(new KeyframeEffect(scripted, [{ opacity: 0 }, { opacity: 1 }], 1000), null);
+idle.expando = document;
+requestAnimationFrame(() => requestAnimationFrame(() => { document.body.dataset.done = "yes"; }));
+</script>
+</body>
+</html>

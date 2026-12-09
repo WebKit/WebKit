@@ -72,6 +72,11 @@ YouTubePluginReplacement::YouTubePluginReplacement(HTMLPlugInElement& plugin, co
 
 YouTubePluginReplacement::~YouTubePluginReplacement() = default;
 
+bool YouTubePluginReplacement::willCreateRenderer()
+{
+    return !!m_embedShadowElement;
+}
+
 RenderPtr<RenderElement> YouTubePluginReplacement::createElementRenderer(HTMLPlugInElement& plugin, UniqueRef<Style::ComputedStyle>&& style, const RenderTreePosition&)
 {
     ASSERT(m_parentElement == &plugin);
@@ -85,14 +90,15 @@ RenderPtr<RenderElement> YouTubePluginReplacement::createElementRenderer(HTMLPlu
 
 void YouTubePluginReplacement::installReplacement(ShadowRoot& root)
 {
-    Ref document = m_parentElement->document();
-    Ref embedShadowElement = YouTubeEmbedShadowElement::create(document);
+    GCKeepAliveRef document = m_parentElement->document();
+    GCKeepAliveRef embedShadowElement = YouTubeEmbedShadowElement::create(document);
 
-    lazyInitialize(m_embedShadowElement, embedShadowElement.copyRef());
+    ASSERT(!m_embedShadowElement);
+    m_embedShadowElement = embedShadowElement.ptr();
 
     root.appendChild(embedShadowElement);
 
-    Ref iframeElement = HTMLIFrameElement::create(HTMLNames::iframeTag, document);
+    GCKeepAliveRef iframeElement = HTMLIFrameElement::create(HTMLNames::iframeTag, document);
     if (m_attributes.contains<HashTranslatorASCIILiteral>("width"_s))
         iframeElement->setAttributeWithoutSynchronization(HTMLNames::widthAttr, "100%"_s);
 
@@ -286,7 +292,7 @@ static URL processAndCreateYouTubeURL(const URL& url, bool& isYouTubeShortenedUR
 
 AtomString YouTubePluginReplacement::youTubeURL(const AtomString& srcString)
 {
-    URL srcURL = protect(m_parentElement->document())->encodingParseURL(srcString);
+    URL srcURL = m_parentElement->document().encodingParseURL(srcString);
     return youTubeURLFromAbsoluteURL(srcURL, srcString);
 }
 

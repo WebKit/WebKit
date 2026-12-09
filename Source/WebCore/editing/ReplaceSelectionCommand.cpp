@@ -167,7 +167,7 @@ static Position positionAvoidingPrecedingNodes(Position position)
             break;
 
         if (position.containerNode()->nonShadowBoundaryParentNode())
-            nextPosition = positionInParentAfterNode(protect(*position.containerNode()));
+            nextPosition = positionInParentAfterNode(keepAlive(*position.containerNode()));
 
         if (nextPosition == position)
             break;
@@ -184,7 +184,7 @@ ReplacementFragment::ReplacementFragment(RefPtr<DocumentFragment>&& inputFragmen
     , m_hasInterchangeNewlineAtStart(false)
     , m_hasInterchangeNewlineAtEnd(false)
 {
-    RefPtr fragment = m_fragment;
+    GCKeepAlivePtr fragment = m_fragment.get();
     if (!fragment)
         return;
     if (!fragment->firstChild())
@@ -197,7 +197,7 @@ ReplacementFragment::ReplacementFragment(RefPtr<DocumentFragment>&& inputFragmen
     if (!editableRoot)
         return;
 
-    RefPtr shadowHost { editableRoot->shadowHost() };
+    GCKeepAlivePtr shadowHost { editableRoot->shadowHost() };
     if (!editableRoot->attributeEventListener(eventNames().webkitBeforeTextInsertedEvent, mainThreadNormalWorldSingleton())
         && !(shadowHost && shadowHost->renderer() && shadowHost->renderer()->isRenderTextControl())
         && editableRoot->hasRichlyEditableStyle()) {
@@ -213,7 +213,7 @@ ReplacementFragment::ReplacementFragment(RefPtr<DocumentFragment>&& inputFragmen
     ASSERT(stagingDocument->body());
 
     Style::Extractor computedStyleOfEditableRoot(editableRoot.get());
-    protect(stagingDocument->body())->setAttributeWithoutSynchronization(styleAttr, computedStyleOfEditableRoot.copyProperties()->asTextAtom(CSS::defaultSerializationContext()));
+    stagingDocument->body()->setAttributeWithoutSynchronization(styleAttr, computedStyleOfEditableRoot.copyProperties()->asTextAtom(CSS::defaultSerializationContext()));
 
     RefPtr holder = insertFragmentForTestRendering(protect(stagingDocument->body()).get());
     if (!holder) {
@@ -279,7 +279,7 @@ void ReplacementFragment::removeContentsWithSideEffects()
         removeNode(WTF::move(element));
 
     for (auto& item : borrow(attributesToRemove))
-        protect(item.first)->removeAttribute(item.second);
+        item.first->removeAttribute(item.second);
 }
 
 bool ReplacementFragment::isEmpty() const
@@ -299,8 +299,7 @@ NODELETE Node *ReplacementFragment::lastChild() const
 
 void ReplacementFragment::removeNodePreservingChildren(Node& node)
 {
-    Ref protectedNode = node;
-    while (RefPtr n = node.firstChild()) {
+    while (auto* n = node.firstChild()) {
         removeNode(*n);
         insertNodeBefore(*n, node);
     }
@@ -309,24 +308,24 @@ void ReplacementFragment::removeNodePreservingChildren(Node& node)
 
 void ReplacementFragment::removeNode(Node& node)
 {
-    if (RefPtr parent = node.nonShadowBoundaryParentNode())
+    if (auto* parent = node.nonShadowBoundaryParentNode())
         parent->removeChild(node);
 }
 
 void ReplacementFragment::insertNodeBefore(Node& node, Node& refNode)
 {
-    if (RefPtr parent = refNode.nonShadowBoundaryParentNode())
+    if (auto* parent = refNode.nonShadowBoundaryParentNode())
         parent->insertBefore(node, &refNode);
 }
 
 Ref<HTMLElement> ReplacementFragment::insertFragmentForTestRendering(Node* rootNode)
 {
-    Ref document = rootNode->document();
-    auto holder = createDefaultParagraphElement(document.get());
+    auto& document = rootNode->document();
+    auto holder = createDefaultParagraphElement(document);
 
     holder->appendChild(protect(fragment()).releaseNonNull());
     rootNode->appendChild(holder);
-    document->updateLayoutIgnorePendingStylesheets();
+    document.updateLayoutIgnorePendingStylesheets();
 
     return holder;
 }
@@ -336,9 +335,9 @@ void ReplacementFragment::restoreAndRemoveTestRenderingNodesToFragment(StyledEle
     if (!holder)
         return;
     
-    while (RefPtr<Node> node = holder->firstChild()) {
+    while (Node* node = holder->firstChild()) {
         holder->removeChild(*node);
-        protect(fragment())->appendChild(*node);
+        fragment()->appendChild(*node);
     }
 
     removeNode(*holder);
@@ -426,7 +425,7 @@ inline void ReplaceSelectionCommand::InsertedNodes::willRemoveNodePreservingChil
             // document position of the last inserted node is not behind the first inserted node.
             RefPtr previousNode = NodeTraversal::previousSkippingChildren(*node);
             ASSERT(previousNode);
-            m_lastNodeInserted = protect(m_firstNodeInserted)->compareDocumentPosition(*previousNode) & Node::DOCUMENT_POSITION_FOLLOWING ? previousNode : m_firstNodeInserted;
+            m_lastNodeInserted = keepAlive(m_firstNodeInserted)->compareDocumentPosition(*previousNode) & Node::DOCUMENT_POSITION_FOLLOWING ? previousNode : m_firstNodeInserted;
         }
     }
 }
@@ -546,10 +545,10 @@ NODELETE static bool isMailPasteAsQuotationNode(const Node& node)
 
 static bool haveSameTagName(Node& a, Node* b)
 {
-    RefPtr elementA = dynamicDowncast<Element>(a);
+    GCKeepAlivePtr elementA = dynamicDowncast<Element>(a);
     if (!elementA)
         return false;
-    RefPtr elementB = dynamicDowncast<Element>(b);
+    auto* elementB = dynamicDowncast<Element>(b);
     return elementB && elementA->tagName() == elementB->tagName();
 }
 
@@ -558,14 +557,14 @@ bool ReplaceSelectionCommand::shouldMerge(const VisiblePosition& source, const V
     if (source.isNull() || destination.isNull())
         return false;
 
-    RefPtr sourceNode { source.deepEquivalent().deprecatedNode() };
-    RefPtr destinationNode { destination.deepEquivalent().deprecatedNode() };
+    GCKeepAlivePtr sourceNode { source.deepEquivalent().deprecatedNode() };
+    auto* destinationNode = destination.deepEquivalent().deprecatedNode();
     RefPtr sourceBlock { enclosingBlock(sourceNode.get()) };
-    RefPtr destinationBlock { enclosingBlock(destinationNode.get()) };
+    RefPtr destinationBlock { enclosingBlock(destinationNode) };
     return !enclosingNodeOfType(source.deepEquivalent(), &isMailPasteAsQuotationNode)
         && sourceBlock
         && (!sourceBlock->hasTagName(blockquoteTag) || isMailBlockquote(*sourceBlock))
-        && enclosingListChild(sourceBlock.get()) == enclosingListChild(destinationNode.get())
+        && enclosingListChild(sourceBlock.get()) == enclosingListChild(destinationNode)
         && enclosingTableCell(source.deepEquivalent()) == enclosingTableCell(destination.deepEquivalent())
         && (!is<HTMLHeadingElement>(*sourceBlock) || haveSameTagName(*sourceBlock, destinationBlock.get()))
         // Don't merge to or from a position before or after a block because it would
@@ -613,7 +612,7 @@ static bool nodeTreeHasInlineStyleWithLegibleColorForInvertLightness(const Node&
     std::optional<double> currentTextLightness;
     std::optional<double> currentBackgroundLightness;
 
-    if (RefPtr element = dynamicDowncast<StyledElement>(node)) {
+    if (auto* element = dynamicDowncast<StyledElement>(node)) {
         if (RefPtr inlineStyle = element->inlineStyle()) {
             currentTextLightness = lightnessIgnoringSemanticColors(inlineStyle->propertyAsColor(CSSPropertyID::Color));
             currentBackgroundLightness = lightnessIgnoringSemanticColors(inlineStyle->propertyAsColor(CSSPropertyID::BackgroundColor));
@@ -626,7 +625,7 @@ static bool nodeTreeHasInlineStyleWithLegibleColorForInvertLightness(const Node&
     if (!currentBackgroundLightness)
         currentBackgroundLightness = backgroundLightness;
 
-    for (RefPtr child = node.firstChild(); child; child = child->nextSibling()) {
+    for (auto* child = node.firstChild(); child; child = child->nextSibling()) {
         if (nodeTreeHasInlineStyleWithLegibleColorForInvertLightness(*child, currentTextLightness, currentBackgroundLightness))
             return true;
     }
@@ -640,7 +639,7 @@ static bool fragmentNeedsColorTransformed(ReplacementFragment& fragment, const P
     // transformed by the color filter to match the color filtered document contents.
     // This applies to Mail and Notes when pasting from Xcode. <rdar://problem/40529867>
 
-    RefPtr editableRoot = insertionPos.rootEditableElement();
+    GCKeepAlivePtr editableRoot = insertionPos.rootEditableElement();
     if (!editableRoot)
         return false;
 
@@ -657,7 +656,7 @@ static bool fragmentNeedsColorTransformed(ReplacementFragment& fragment, const P
         }
     }
 
-    for (RefPtr node = fragment.firstChild(); node; node = node->nextSibling()) {
+    for (auto* node = fragment.firstChild(); node; node = node->nextSibling()) {
         if (nodeTreeHasInlineStyleWithLegibleColorForInvertLightness(*node, std::nullopt, std::nullopt))
             return false;
     }
@@ -667,9 +666,9 @@ static bool fragmentNeedsColorTransformed(ReplacementFragment& fragment, const P
 
 void ReplaceSelectionCommand::inverseTransformColor(InsertedNodes& insertedNodes)
 {
-    RefPtr pastEndNode = insertedNodes.pastLastLeaf();
-    for (RefPtr node = insertedNodes.firstNodeInserted(); node && node != pastEndNode; node = NodeTraversal::next(*node)) {
-        RefPtr element = dynamicDowncast<StyledElement>(*node);
+    auto* pastEndNode = insertedNodes.pastLastLeaf();
+    for (auto* node = insertedNodes.firstNodeInserted(); node && node != pastEndNode; node = NodeTraversal::next(*node)) {
+        GCKeepAlivePtr element = dynamicDowncast<StyledElement>(*node);
         if (!element)
             continue;
 
@@ -690,27 +689,27 @@ void ReplaceSelectionCommand::inverseTransformColor(InsertedNodes& insertedNodes
 // a div inserted into a document with div { display:inline; }.
 void ReplaceSelectionCommand::removeRedundantStylesAndKeepStyleSpanInline(InsertedNodes& insertedNodes)
 {
-    RefPtr pastEndNode = insertedNodes.pastLastLeaf();
-    RefPtr<Node> next;
+    auto* pastEndNode = insertedNodes.pastLastLeaf();
+    Node* next = nullptr;
     for (RefPtr node = insertedNodes.firstNodeInserted(); node && node != pastEndNode; node = next) {
         // FIXME: <rdar://problem/5371536> Style rules that match pasted content can change it's appearance
 
         next = NodeTraversal::next(*node);
-        RefPtr element = dynamicDowncast<StyledElement>(*node);
+        GCKeepAlivePtr element = dynamicDowncast<StyledElement>(*node);
         if (!element)
             continue;
 
         RefPtr inlineStyle { element->inlineStyle() };
         auto newInlineStyle = EditingStyle::create(inlineStyle.get());
         if (inlineStyle) {
-            if (RefPtr htmlElement = dynamicDowncast<HTMLElement>(*element)) {
+            if (auto* htmlElement = dynamicDowncast<HTMLElement>(*element)) {
                 Vector<QualifiedName> attributes;
 
                 if (newInlineStyle->conflictsWithImplicitStyleOfElement(*htmlElement)) {
                     // e.g. <b style="font-weight: normal;"> is converted to <span style="font-weight: normal;">
                     node = replaceElementWithSpanPreservingChildrenAndAttributes(*htmlElement);
                     element = downcast<StyledElement>(node.get());
-                    insertedNodes.didReplaceNode(htmlElement.get(), node.get());
+                    insertedNodes.didReplaceNode(htmlElement, node.get());
                 } else if (newInlineStyle->extractConflictingImplicitStyleOfAttributes(*htmlElement, EditingStyle::ShouldPreserveWritingDirection::Yes, nullptr, attributes, EditingStyle::ShouldExtractMatchingStyle::No)) {
                     // e.g. <font size="3" style="font-size: 20px;"> is converted to <font style="font-size: 20px;">
                     for (auto& attribute : borrow(attributes))
@@ -754,7 +753,7 @@ void ReplaceSelectionCommand::removeRedundantStylesAndKeepStyleSpanInline(Insert
             continue;
         }
 
-        if (element->parentNode() && protect(element->parentNode())->hasRichlyEditableStyle())
+        if (element->parentNode() && element->parentNode()->hasRichlyEditableStyle())
             removeNodeAttribute(*element, contenteditableAttr);
 
         // WebKit used to not add display: inline and float: none on copy.
@@ -889,9 +888,9 @@ static inline bool hasRenderedText(const Text& text)
 void ReplaceSelectionCommand::moveNodeOutOfAncestor(Node& node, Node& ancestor, InsertedNodes& insertedNodes)
 {
     Ref protectedNode = node;
-    Ref protectedAncestor = ancestor;
+    GCKeepAliveRef protectedAncestor = ancestor;
 
-    if (!protect(protectedAncestor->parentNode())->hasEditableStyle())
+    if (!protectedAncestor->parentNode()->hasEditableStyle())
         return;
 
     VisiblePosition positionAtEndOfNode = lastPositionInOrAfterNode(&node);
@@ -911,11 +910,11 @@ void ReplaceSelectionCommand::moveNodeOutOfAncestor(Node& node, Node& ancestor, 
             insertNodeBefore(WTF::move(protectedNode), *nodeToSplitTo);
     }
 
-    protect(document())->updateLayoutIgnorePendingStylesheets();
+    document().updateLayoutIgnorePendingStylesheets();
 
     bool safeToRemoveAncestor = true;
     for (RefPtr child = ancestor.firstChild(); child; child = child->nextSibling()) {
-        if (RefPtr text = dynamicDowncast<Text>(child); text && hasRenderedText(*text)) {
+        if (auto* text = dynamicDowncast<Text>(child); text && hasRenderedText(*text)) {
             safeToRemoveAncestor = false;
             break;
         }
@@ -934,22 +933,22 @@ void ReplaceSelectionCommand::moveNodeOutOfAncestor(Node& node, Node& ancestor, 
 
 void ReplaceSelectionCommand::removeUnrenderedTextNodesAtEnds(InsertedNodes& insertedNodes)
 {
-    protect(document())->updateLayoutIgnorePendingStylesheets();
+    document().updateLayoutIgnorePendingStylesheets();
 
     RefPtr lastLeafInserted { insertedNodes.lastLeafInserted() };
-    if (RefPtr text = dynamicDowncast<Text>(lastLeafInserted); text && !hasRenderedText(*text)
+    if (auto* text = dynamicDowncast<Text>(lastLeafInserted); text && !hasRenderedText(*text)
         && !enclosingElementWithTag(firstPositionInOrBeforeNode(lastLeafInserted.get()), selectTag)
         && !enclosingElementWithTag(firstPositionInOrBeforeNode(lastLeafInserted.get()), scriptTag)) {
         insertedNodes.willRemoveNode(lastLeafInserted.get());
         removeNode(*lastLeafInserted);
     }
 
-    protect(document())->updateLayoutIgnorePendingStylesheets();
+    document().updateLayoutIgnorePendingStylesheets();
 
     // We don't have to make sure that firstNodeInserted isn't inside a select or script element
     // because it is a top level node in the fragment and the user can't insert into those elements.
     RefPtr firstNodeInserted { insertedNodes.firstNodeInserted() };
-    if (RefPtr text = dynamicDowncast<Text>(firstNodeInserted); text && !hasRenderedText(*text)) {
+    if (auto* text = dynamicDowncast<Text>(firstNodeInserted); text && !hasRenderedText(*text)) {
         insertedNodes.willRemoveNode(firstNodeInserted.get());
         removeNode(*firstNodeInserted);
     }
@@ -1025,7 +1024,7 @@ void ReplaceSelectionCommand::handleStyleSpans(InsertedNodes& insertedNodes)
         return;
 
     auto style = EditingStyle::create(protect(wrappingStyleSpan->inlineStyle()).get());
-    RefPtr context { wrappingStyleSpan->parentNode() };
+    GCKeepAlivePtr context { wrappingStyleSpan->parentNode() };
 
     // If Mail wraps the fragment with a Paste as Quotation blockquote, or if you're pasting into a quoted region,
     // styles from blockquoteNode are allowed to override those from the source document, see <rdar://problem/4930986> and <rdar://problem/5089327>.
@@ -1085,7 +1084,7 @@ void ReplaceSelectionCommand::mergeEndIfNeeded()
     // Merging forward could result in deleting the destination anchor node.
     // To avoid this, we add a placeholder node before the start of the paragraph.
     if (endOfParagraph(startOfParagraphToMove) == destination) {
-        auto placeholder = HTMLBRElement::create(document());
+        Ref placeholder = HTMLBRElement::create(document());
         insertNodeBefore(placeholder, *protect(startOfParagraphToMove.deepEquivalent().deprecatedNode()));
         destination = VisiblePosition(positionBeforeNode(placeholder));
     }
@@ -1106,11 +1105,11 @@ void ReplaceSelectionCommand::mergeEndIfNeeded()
 static RefPtr<Node> enclosingInline(Node* node)
 {
     RefPtr currentNode { node };
-    while (RefPtr parent = currentNode->parentNode()) {
+    while (auto* parent = currentNode->parentNode()) {
         if (isBlockFlowElement(*parent) || parent->hasTagName(bodyTag))
             return currentNode;
         // Stop if any previous sibling is a block.
-        for (RefPtr sibling = currentNode->previousSibling(); sibling; sibling = sibling->previousSibling()) {
+        for (auto* sibling = currentNode->previousSibling(); sibling; sibling = sibling->previousSibling()) {
             if (isBlockFlowElement(*sibling))
                 return currentNode;
         }
@@ -1125,7 +1124,7 @@ static bool isInlineNodeWithStyle(const Node& node)
     if (isBlock(node))
         return false;
 
-    RefPtr element = dynamicDowncast<HTMLElement>(node);
+    auto* element = dynamicDowncast<HTMLElement>(node);
     if (!element)
         return false;
 
@@ -1148,7 +1147,7 @@ inline RefPtr<Node> nodeToSplitToAvoidPastingIntoInlineNodesWithStyle(const Posi
 
 bool ReplaceSelectionCommand::willApplyCommand()
 {
-    Ref documentFragment = *m_documentFragment;
+    GCKeepAliveRef documentFragment = *m_documentFragment;
     m_documentFragmentPlainText = documentFragment->textContent();
     m_documentFragmentHTMLMarkup = serializeFragment(documentFragment, SerializedNodes::SubtreeIncludingNode);
     ensureReplacementFragment();
@@ -1205,7 +1204,7 @@ void ReplaceSelectionCommand::doApply()
     Position insertionPos = selection.start();
     bool shouldHandleMailBlockquote = enclosingNodeOfType(insertionPos, isMailBlockquote, EditingBoundaryCrossingRule::CanCross) && !m_ignoreMailBlockquote;
     bool selectionIsPlainText = !selection.isContentRichlyEditable();
-    RefPtr currentRoot { selection.rootEditableElement() };
+    GCKeepAlivePtr currentRoot { selection.rootEditableElement() };
 
     if ((selectionStartWasStartOfParagraph && selectionEndWasEndOfParagraph && !shouldHandleMailBlockquote)
         || startBlock == currentRoot || (startBlock && isListItem(*startBlock)) || selectionIsPlainText)
@@ -1278,7 +1277,7 @@ void ReplaceSelectionCommand::doApply()
     // NOTE: This would be an incorrect usage of downstream() if downstream() were changed to mean the last position after 
     // p that maps to the same visible position as p (since in the case where a br is at the end of a block and collapsed 
     // away, there are positions after the br which map to the same visible position as [br, 0]).  
-    RefPtr endBR = insertionPos.downstream().deprecatedNode()->hasTagName(brTag) ? insertionPos.downstream().deprecatedNode() : nullptr;
+    GCKeepAlivePtr endBR = insertionPos.downstream().deprecatedNode()->hasTagName(brTag) ? insertionPos.downstream().deprecatedNode() : nullptr;
     VisiblePosition originalVisPosBeforeEndBR;
     if (endBR)
         originalVisPosBeforeEndBR = VisiblePosition(positionBeforeNode(*endBR)).previous();
@@ -1325,7 +1324,7 @@ void ReplaceSelectionCommand::doApply()
     // our style spans and for positions inside list items
     // since insertAsListItems already does the right thing.
     if (!m_matchStyle && !enclosingList(protect(insertionPos.containerNode()).get())) {
-        if (RefPtr containerNode = insertionPos.containerNode()) {
+        if (GCKeepAlivePtr containerNode = insertionPos.containerNode()) {
             if (containerNode->isTextNode() && insertionPos.offsetInContainerNode() && !insertionPos.atLastEditingPositionForNode()) {
                 splitTextNode(*protect(insertionPos.containerText()), insertionPos.offsetInContainerNode());
                 insertionPos = firstPositionInNode(*protect(insertionPos.containerNode()));
@@ -1333,7 +1332,7 @@ void ReplaceSelectionCommand::doApply()
         }
 
         if (RefPtr<Node> nodeToSplitTo = nodeToSplitToAvoidPastingIntoInlineNodesWithStyle(insertionPos)) {
-            RefPtr parentNode = nodeToSplitTo->parentNode();
+            GCKeepAlivePtr parentNode = nodeToSplitTo->parentNode();
             if (parentNode && insertionPos.containerNode() != parentNode) {
                 RefPtr splitStart { insertionPos.computeNodeAfterPosition() };
                 if (!splitStart)
@@ -1369,7 +1368,7 @@ void ReplaceSelectionCommand::doApply()
     RefPtr blockStart { enclosingBlock(protect(insertionPos.deprecatedNode())) };
 
     bool isListOrLegacyAppleStyleSpanWrappingListElement = isListHTMLElement(refNode.get()) || (isLegacyAppleStyleSpan(refNode.get()) && isListHTMLElement(refNode->firstChild()));
-    bool isBlockStartInEditableList = blockStart && blockStart->renderer()->isRenderListItem() && protect(blockStart->parentNode())->hasEditableStyle();
+    bool isBlockStartInEditableList = blockStart && blockStart->renderer()->isRenderListItem() && blockStart->parentNode()->hasEditableStyle();
     bool isInsertingIntoList = isListOrLegacyAppleStyleSpanWrappingListElement && isBlockStartInEditableList;
     bool isInsertingIntoListItem = refNode && refNode->hasTagName(liTag) && isStartOfBlock(VisiblePosition(insertionPos));
 
@@ -1403,7 +1402,7 @@ void ReplaceSelectionCommand::doApply()
     bool plainTextFragment = isPlainTextMarkup(refNode.get());
 
     while (node) {
-        RefPtr next = node->nextSibling();
+        auto* next = node->nextSibling();
         fragment.removeNode(*node);
         insertNodeAfter(*node, *refNode);
         insertedNodes.respondToNodeInsertion(node.get());
@@ -1448,10 +1447,10 @@ void ReplaceSelectionCommand::doApply()
         insertNodeAt(HTMLBRElement::create(document()), startOfInsertedContent.deepEquivalent());
 
     if (endBR && (plainTextFragment || (shouldRemoveEndBR(endBR.get(), originalVisPosBeforeEndBR) && !(fragment.hasInterchangeNewlineAtEnd() && selectionIsPlainText)))) {
-        RefPtr parent { endBR->parentNode() };
+        GCKeepAlivePtr parent { endBR->parentNode() };
         insertedNodes.willRemoveNode(endBR.get());
         removeNode(*endBR);
-        protect(document())->updateLayoutIgnorePendingStylesheets();
+        document().updateLayoutIgnorePendingStylesheets();
         if (RefPtr nodeToRemove = highestNodeToRemoveInPruning(parent.get())) {
             insertedNodes.willRemovePossibleAncestorNode(nodeToRemove.get());
             removeNode(*nodeToRemove);
@@ -1496,7 +1495,7 @@ void ReplaceSelectionCommand::doApply()
         // We need to handle the case where we need to merge the end
         // but our destination node is inside an inline that is the last in the block.
         // We insert a placeholder before the newly inserted content to avoid being merged into the inline.
-        RefPtr destinationNode = destination.deepEquivalent().deprecatedNode();
+        GCKeepAlivePtr destinationNode = destination.deepEquivalent().deprecatedNode();
         if (m_shouldMergeEnd && destinationNode != enclosingInline(destinationNode.get()) && enclosingInline(destinationNode.get())->nextSibling())
             insertNodeBefore(HTMLBRElement::create(document()), *refNode);
         
@@ -1533,7 +1532,7 @@ void ReplaceSelectionCommand::doApply()
                 setEndingSelection(endOfInsertedContent);
                 RefPtr enclosingNode = enclosingBlock(protect(endOfInsertedContent.deepEquivalent().deprecatedNode()));
                 if (enclosingNode && isListItem(*enclosingNode)) {
-                    auto newListItem = HTMLLIElement::create(document());
+                    Ref newListItem = HTMLLIElement::create(document());
                     insertNodeAfter(newListItem.copyRef(), *enclosingNode);
                     setEndingSelection(VisiblePosition(firstPositionInNode(newListItem)));
                 } else {
@@ -1617,7 +1616,7 @@ bool ReplaceSelectionCommand::shouldPerformSmartReplace() const
         return false;
 
     RefPtr textControl = enclosingTextFormControl(positionAtStartOfInsertedContent().deepEquivalent());
-    if (RefPtr input = dynamicDowncast<HTMLInputElement>(textControl); input && input->isPasswordField())
+    if (auto* input = dynamicDowncast<HTMLInputElement>(textControl); input && input->isPasswordField())
         return false; // Disable smart replace for password fields.
 
     return true;
@@ -1686,7 +1685,7 @@ void ReplaceSelectionCommand::addSpacesForSmartReplace()
 
     Position endUpstream = endOfInsertedContent.deepEquivalent().upstream();
     RefPtr endNode { endUpstream.computeNodeBeforePosition() };
-    RefPtr endTextNode = dynamicDowncast<Text>(endNode);
+    GCKeepAlivePtr endTextNode = dynamicDowncast<Text>(endNode);
     int endOffset = endTextNode ? endTextNode->length() : 0;
     if (endUpstream.anchorType() == Position::PositionIsOffsetInAnchor) {
         endNode = endUpstream.containerNode();
@@ -1696,12 +1695,12 @@ void ReplaceSelectionCommand::addSpacesForSmartReplace()
     bool needsTrailingSpace = !isEndOfParagraph(endOfInsertedContent) && !isStartOfParagraph(endOfInsertedContent) && !isCharacterSmartReplaceExemptConsideringNonBreakingSpace(endOfInsertedContent.characterAfter(), false);
     if (needsTrailingSpace && endNode) {
         bool collapseWhiteSpace = !endNode->renderer() || endNode->renderer()->style().collapseWhiteSpace();
-        if (RefPtr text = dynamicDowncast<Text>(*endNode)) {
+        if (GCKeepAlivePtr text = dynamicDowncast<Text>(*endNode)) {
             insertTextIntoNode(*text, endOffset, collapseWhiteSpace ? nonBreakingSpaceString() : " "_s);
             if (m_endOfInsertedContent.containerNode() == endNode)
                 m_endOfInsertedContent.moveToOffset(m_endOfInsertedContent.offsetInContainerNode() + 1);
         } else {
-            auto node = document().createEditingTextNode(collapseWhiteSpace ? String { nonBreakingSpaceString() } : " "_s);
+            Ref node = document().createEditingTextNode(collapseWhiteSpace ? String { nonBreakingSpaceString() } : " "_s);
             insertNodeAfter(node.copyRef(), *endNode);
             updateNodesInserted(node.ptr());
         }
@@ -1710,7 +1709,7 @@ void ReplaceSelectionCommand::addSpacesForSmartReplace()
     document().updateLayout();
 
     Position startDownstream = startOfInsertedContent.deepEquivalent().downstream();
-    RefPtr startNode { startDownstream.computeNodeAfterPosition() };
+    GCKeepAlivePtr startNode { startDownstream.computeNodeAfterPosition() };
     unsigned startOffset = 0;
     if (startDownstream.anchorType() == Position::PositionIsOffsetInAnchor) {
         startNode = startDownstream.containerNode();
@@ -1720,12 +1719,12 @@ void ReplaceSelectionCommand::addSpacesForSmartReplace()
     bool needsLeadingSpace = !isStartOfParagraph(startOfInsertedContent) && !isEndOfParagraph(startOfInsertedContent) && !isCharacterSmartReplaceExemptConsideringNonBreakingSpace(startOfInsertedContent.previous().characterAfter(), true);
     if (needsLeadingSpace && startNode) {
         bool collapseWhiteSpace = !startNode->renderer() || startNode->renderer()->style().collapseWhiteSpace();
-        if (RefPtr text = dynamicDowncast<Text>(*startNode)) {
+        if (GCKeepAlivePtr text = dynamicDowncast<Text>(*startNode)) {
             insertTextIntoNode(*text, startOffset, collapseWhiteSpace ? nonBreakingSpaceString() : " "_s);
             if (m_endOfInsertedContent.containerNode() == startNode && m_endOfInsertedContent.offsetInContainerNode())
                 m_endOfInsertedContent.moveToOffset(m_endOfInsertedContent.offsetInContainerNode() + 1);
         } else {
-            auto node = document().createEditingTextNode(collapseWhiteSpace ? String { nonBreakingSpaceString() } : " "_s);
+            Ref node = document().createEditingTextNode(collapseWhiteSpace ? String { nonBreakingSpaceString() } : " "_s);
             // Don't updateNodesInserted. Doing so would set m_endOfInsertedContent to be the node containing the leading space,
             // but m_endOfInsertedContent is supposed to mark the end of pasted content.
             insertNodeBefore(node, *startNode);
@@ -1780,19 +1779,19 @@ void ReplaceSelectionCommand::mergeTextNodesAroundPosition(Position& position, P
 {
     bool positionIsOffsetInAnchor = position.anchorType() == Position::PositionIsOffsetInAnchor;
     bool positionOnlyToBeUpdatedIsOffsetInAnchor = positionOnlyToBeUpdated.anchorType() == Position::PositionIsOffsetInAnchor;
-    RefPtr<Text> text;
-    if (RefPtr container = dynamicDowncast<Text>(position.containerNode()); positionIsOffsetInAnchor && container)
-        text = container;
+    GCKeepAlivePtr<Text> text;
+    if (GCKeepAlivePtr container = dynamicDowncast<Text>(position.containerNode()); positionIsOffsetInAnchor && container)
+        text = container.get();
     else {
-        if (RefPtr before = dynamicDowncast<Text>(position.computeNodeBeforePosition()))
-            text = before;
-        else if (RefPtr after = dynamicDowncast<Text>(position.computeNodeAfterPosition()))
+        if (GCKeepAlivePtr before = dynamicDowncast<Text>(position.computeNodeBeforePosition()))
+            text = before.get();
+        else if (auto* after = dynamicDowncast<Text>(position.computeNodeAfterPosition()))
             text = after;
     }
     if (!text)
         return;
 
-    if (RefPtr previous = dynamicDowncast<Text>(text->previousSibling())) {
+    if (auto* previous = dynamicDowncast<Text>(text->previousSibling())) {
         insertTextIntoNode(*text, 0, previous->data());
 
         if (positionIsOffsetInAnchor)
@@ -1810,7 +1809,7 @@ void ReplaceSelectionCommand::mergeTextNodesAroundPosition(Position& position, P
 
         removeNode(*previous);
     }
-    if (RefPtr next = dynamicDowncast<Text>(text->nextSibling())) {
+    if (auto* next = dynamicDowncast<Text>(text->nextSibling())) {
         unsigned originalLength = text->length();
         insertTextIntoNode(*text, originalLength, next->data());
 
@@ -1858,20 +1857,20 @@ RefPtr<Node> ReplaceSelectionCommand::insertAsListItems(HTMLElement& passedListE
     // list items and insert these nodes between them.
     if (isMiddle) {
         int textNodeOffset = insertPos.offsetInContainerNode();
-        if (RefPtr text = dynamicDowncast<Text>(*insertPos.deprecatedNode()); text && textNodeOffset > 0)
+        if (auto* text = dynamicDowncast<Text>(*insertPos.deprecatedNode()); text && textNodeOffset > 0)
             splitTextNode(*text, textNodeOffset);
         splitTreeToNode(*protect(insertPos.deprecatedNode()), *lastNode, true);
     }
 
-    while (RefPtr<Node> listItem = listElement->firstChild()) {
+    while (Node* listItem = listElement->firstChild()) {
         listElement->removeChild(*listItem);
         if (isStart || isMiddle) {
             insertNodeBefore(*listItem, *lastNode);
-            insertedNodes.respondToNodeInsertion(listItem.get());
+            insertedNodes.respondToNodeInsertion(listItem);
         } else if (isEnd) {
             insertNodeAfter(*listItem, *lastNode);
-            insertedNodes.respondToNodeInsertion(listItem.get());
-            lastNode = listItem.get();
+            insertedNodes.respondToNodeInsertion(listItem);
+            lastNode = listItem;
         } else
             ASSERT_NOT_REACHED();
     }
@@ -1902,11 +1901,11 @@ static bool fullySelectsEnclosingLink(const VisibleSelection& selection)
 {
     auto start = selection.start();
     auto end = selection.end();
-    RefPtr ancestor = commonInclusiveAncestor(start, end);
+    GCKeepAlivePtr ancestor = commonInclusiveAncestor(start, end);
     if (!ancestor)
         return false;
 
-    RefPtr link = ancestor->enclosingLinkEventParentOrSelf();
+    GCKeepAlivePtr link = ancestor->enclosingLinkEventParentOrSelf();
     if (!link)
         return false;
 
@@ -1920,7 +1919,7 @@ static bool fullySelectsEnclosingLink(const VisibleSelection& selection)
 // split text nodes.
 bool ReplaceSelectionCommand::performTrivialReplace(const ReplacementFragment& fragment)
 {
-    RefPtr textNode = dynamicDowncast<Text>(fragment.firstChild());
+    GCKeepAlivePtr textNode = dynamicDowncast<Text>(fragment.firstChild());
     if (!textNode || fragment.firstChild() != fragment.lastChild())
         return false;
 
@@ -1935,7 +1934,7 @@ bool ReplaceSelectionCommand::performTrivialReplace(const ReplacementFragment& f
     if (fullySelectsEnclosingLink(endingSelection()))
         return false;
 
-    RefPtr<Node> nodeAfterInsertionPos = endingSelection().end().downstream().anchorNode();
+    GCKeepAlivePtr<Node> nodeAfterInsertionPos = endingSelection().end().downstream().anchorNode();
     // Our fragment creation code handles tabs, spaces, and newlines, so we don't have to worry about those here.
 
     Position start = endingSelection().start();
@@ -1987,7 +1986,7 @@ void ReplaceSelectionCommand::updateDirectionForStartOfInsertedContentIfNeeded(c
         auto paragraphStart = visibleStartOfParagraph.deepEquivalent();
         auto paragraphEnd = visibleEndOfParagraph.deepEquivalent();
 
-        RefPtr startContainer = paragraphStart.containerNode();
+        GCKeepAlivePtr startContainer = paragraphStart.containerNode();
         RefPtr blockContainer = enclosingBlock(startContainer.get());
         if (!blockContainer)
             break;
@@ -2078,12 +2077,12 @@ using ElementToStyleProperties = HashMap<Ref<StyledElement>, Vector<CSSPropertyI
         stylesToRemove.add(element, WTF::move(propertiesToRemove));
     };
 
-    if (RefPtr element = dynamicDowncast<StyledElement>(node))
+    if (auto* element = dynamicDowncast<StyledElement>(node))
         addStylesToRemove(*element);
 
-    if (RefPtr container = dynamicDowncast<ContainerNode>(node)) {
+    if (GCKeepAlivePtr container = dynamicDowncast<ContainerNode>(node)) {
         static constexpr auto inlineCapacityToAvoidExceedingStackLimit = 0;
-        for (Ref child : composedTreeChildren<inlineCapacityToAvoidExceedingStackLimit>(*container)) {
+        for (auto& child : composedTreeChildren<inlineCapacityToAvoidExceedingStackLimit>(*container)) {
             if (collectStylesToRemove(child, lastLeaf, backgroundLuminance, stylesToRemove) == IterationStatus::Done)
                 break;
         }
@@ -2094,7 +2093,7 @@ using ElementToStyleProperties = HashMap<Ref<StyledElement>, Vector<CSSPropertyI
 
 void ReplaceSelectionCommand::removeForegroundColorsInDarkModeIfNeeded(const InsertedNodes& nodes)
 {
-    Ref document = this->document();
+    GCKeepAliveRef document = this->document();
     RefPtr page = document->page();
     if (!page)
         return;
@@ -2110,12 +2109,12 @@ void ReplaceSelectionCommand::removeForegroundColorsInDarkModeIfNeeded(const Ins
 
     ElementToStyleProperties stylesToRemove;
     auto documentLuminance = view->documentBackgroundColor().luminance();
-    RefPtr lastLeafInserted = nodes.lastLeafInserted();
+    GCKeepAlivePtr lastLeafInserted = nodes.lastLeafInserted();
 
     {
         ScriptDisallowedScope::InMainThread scriptDisallowedScope;
 
-        for (RefPtr node = nodes.firstNodeInserted(); node; node = nextSiblingInComposedTreeIgnoringUserAgentShadow(*node)) {
+        for (auto* node = nodes.firstNodeInserted(); node; node = nextSiblingInComposedTreeIgnoringUserAgentShadow(*node)) {
             if (collectStylesToRemove(*node, *lastLeafInserted, documentLuminance, stylesToRemove) == IterationStatus::Done)
                 break;
         }

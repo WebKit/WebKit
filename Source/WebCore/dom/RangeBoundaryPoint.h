@@ -27,44 +27,53 @@
 
 #include <WebCore/BoundaryPoint.h>
 #include <WebCore/CharacterData.h>
+#include <WebCore/GCMember.h>
 
 namespace WebCore {
 
+// A boundary point of a live Range, stored inside the (GC-allocated) Range. Its node pointers
+// are GCMembers owned by the Range, so every mutation takes the owning Range as its GCOwner.
+// Use BoundaryPoint for copies.
 class RangeBoundaryPoint {
+    WTF_MAKE_NONCOPYABLE(RangeBoundaryPoint);
 public:
-    explicit RangeBoundaryPoint(Node& container);
+    RangeBoundaryPoint(GCOwner, Node& container);
 
     Node& container() const;
     unsigned offset() const;
     Node* childBefore() const;
 
-    inline void set(Ref<Node>&& container, unsigned offset, RefPtr<Node>&& childBefore);
+    inline void set(GCOwner, Ref<Node>&& container, unsigned offset, RefPtr<Node>&& childBefore);
+    void set(GCOwner, const RangeBoundaryPoint&);
     void setOffset(unsigned);
 
-    void setToBeforeNode(Node&);
-    void setToAfterNode(Ref<Node>&&);
-    void setToBeforeContents(Ref<Node>&&);
-    inline void setToAfterContents(Ref<Node>&&);
+    void setToBeforeNode(GCOwner, Node&);
+    void setToAfterNode(GCOwner, Ref<Node>&&);
+    void setToBeforeContents(GCOwner, Ref<Node>&&);
+    inline void setToAfterContents(GCOwner, Ref<Node>&&);
 
-    void childBeforeWillBeRemoved();
+    void childBeforeWillBeRemoved(GCOwner);
     void invalidateOffset();
 
+    // GC thread.
+    template<typename Visitor> void visit(Visitor&, GCOwner) const;
+
 private:
-    Ref<Node> m_container;
+    GCMember<Node> m_container; // Never null after construction.
     unsigned m_offset { 0 };
-    RefPtr<Node> m_childBefore;
+    GCMember<Node> m_childBefore;
 };
 
 BoundaryPoint makeBoundaryPoint(const RangeBoundaryPoint&);
 
-inline RangeBoundaryPoint::RangeBoundaryPoint(Node& container)
-    : m_container(container)
+inline RangeBoundaryPoint::RangeBoundaryPoint(GCOwner owner, Node& container)
+    : m_container(owner, &container)
 {
 }
 
 inline Node& RangeBoundaryPoint::container() const
 {
-    return m_container;
+    return *m_container;
 }
 
 inline Node* RangeBoundaryPoint::childBefore() const
@@ -77,6 +86,13 @@ inline unsigned RangeBoundaryPoint::offset() const
     return m_offset;
 }
 
+inline void RangeBoundaryPoint::set(GCOwner owner, const RangeBoundaryPoint& other)
+{
+    m_container.set(owner, other.m_container.get());
+    m_offset = other.m_offset;
+    m_childBefore.set(owner, other.m_childBefore.get());
+}
+
 inline void RangeBoundaryPoint::setOffset(unsigned offset)
 {
     ASSERT(m_container->isCharacterDataNode());
@@ -85,40 +101,47 @@ inline void RangeBoundaryPoint::setOffset(unsigned offset)
     m_offset = offset;
 }
 
-inline void RangeBoundaryPoint::setToBeforeNode(Node& child)
+inline void RangeBoundaryPoint::setToBeforeNode(GCOwner owner, Node& child)
 {
     ASSERT(child.parentNode());
-    m_container = *child.parentNode();
+    m_container.set(owner, child.parentNode());
     m_offset = child.computeNodeIndex();
-    m_childBefore = child.previousSibling();
+    m_childBefore.set(owner, child.previousSibling());
 }
 
-inline void RangeBoundaryPoint::setToAfterNode(Ref<Node>&& child)
+inline void RangeBoundaryPoint::setToAfterNode(GCOwner owner, Ref<Node>&& child)
 {
     ASSERT(child->parentNode());
-    m_container = *child->parentNode();
+    m_container.set(owner, child->parentNode());
     m_offset = child->computeNodeIndex() + 1;
-    m_childBefore = WTF::move(child);
+    m_childBefore.set(owner, WTF::move(child));
 }
 
-inline void RangeBoundaryPoint::setToBeforeContents(Ref<Node>&& container)
+inline void RangeBoundaryPoint::setToBeforeContents(GCOwner owner, Ref<Node>&& container)
 {
-    m_container = WTF::move(container);
+    m_container.set(owner, WTF::move(container));
     m_offset = 0;
-    m_childBefore = nullptr;
+    m_childBefore.clear(owner);
 }
 
-inline void RangeBoundaryPoint::childBeforeWillBeRemoved()
+inline void RangeBoundaryPoint::childBeforeWillBeRemoved(GCOwner owner)
 {
     ASSERT(m_offset);
     ASSERT(m_childBefore);
     --m_offset;
-    m_childBefore = m_childBefore->previousSibling();
+    m_childBefore.set(owner, m_childBefore->previousSibling());
 }
 
 inline void RangeBoundaryPoint::invalidateOffset()
 {
     m_offset = m_childBefore ? m_childBefore->computeNodeIndex() + 1 : 0;
+}
+
+template<typename Visitor>
+inline void RangeBoundaryPoint::visit(Visitor& visitor, GCOwner owner) const
+{
+    m_container.visit(visitor, owner);
+    m_childBefore.visit(visitor, owner);
 }
 
 inline bool operator==(const RangeBoundaryPoint& a, const RangeBoundaryPoint& b)

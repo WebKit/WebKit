@@ -80,7 +80,7 @@ static std::pair<RefPtr<Node>, size_t> findNodeStartingAtPathComponentIndex(cons
         if (!nextNode)
             return { nullptr, currentPathIndex };
 
-        RefPtr chararacterData = dynamicDowncast<CharacterData>(*nextNode);
+        auto* chararacterData = dynamicDowncast<CharacterData>(*nextNode);
         if (chararacterData && chararacterData->data() != component.textData)
             return { nullptr, currentPathIndex };
 
@@ -94,7 +94,7 @@ static RefPtr<Node> findNode(const AppHighlightRangeData::NodePath& path, Docume
     if (path.isEmpty())
         return nullptr;
 
-    RefPtr body = document.body();
+    GCKeepAlivePtr body = document.body();
     if (!body)
         return nullptr;
 
@@ -180,7 +180,7 @@ static unsigned computePathIndex(const Node& node)
 {
     String nodeName = node.nodeName();
     unsigned index = 0;
-    for (RefPtr previousSibling = node.previousSibling(); previousSibling; previousSibling = previousSibling->previousSibling()) {
+    for (auto* previousSibling = node.previousSibling(); previousSibling; previousSibling = previousSibling->previousSibling()) {
         if (previousSibling->nodeName() == nodeName)
             index++;
     }
@@ -202,8 +202,8 @@ static AppHighlightRangeData::NodePathComponent createNodePathComponent(const No
 static AppHighlightRangeData::NodePath makeNodePath(RefPtr<Node>&& node)
 {
     AppHighlightRangeData::NodePath components;
-    RefPtr body = node->document().body();
-    for (RefPtr ancestor = node; ancestor && ancestor != body; ancestor = ancestor->parentNode())
+    GCKeepAlivePtr body = node->document().body();
+    for (auto* ancestor = node.get(); ancestor && ancestor != body; ancestor = ancestor->parentNode())
         components.append(createNodePathComponent(*ancestor));
     components.reverse();
     return { components };
@@ -211,7 +211,7 @@ static AppHighlightRangeData::NodePath makeNodePath(RefPtr<Node>&& node)
 
 static AppHighlightRangeData createAppHighlightRangeData(const StaticRange& range)
 {
-    auto text = plainText(range).left(textPreviewLength);
+    auto text = plainText(makeSimpleRange(range)).left(textPreviewLength);
     auto identifier = createVersion4UUIDString();
 
     return {
@@ -273,7 +273,7 @@ void AppHighlightStorage::restoreAndScrollToAppHighlight(Ref<SharedBuffer>&& buf
 
 bool AppHighlightStorage::attemptToRestoreHighlightAndScroll(AppHighlightRangeData& highlight, ScrollToHighlight scroll)
 {
-    RefPtr document = m_document.get();
+    GCKeepAlivePtr document = m_document.get();
     if (!document)
         return false;
     

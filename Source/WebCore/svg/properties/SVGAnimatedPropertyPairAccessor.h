@@ -82,8 +82,11 @@ protected:
 
     void detach(const OwnerType& owner) const override
     {
-        property1(owner)->detach();
-        property2(owner)->detach();
+        // As SVGPointerMemberAccessor::detach(), a property only the owner refs needs no detach.
+        if (!property1(owner)->hasOneRef())
+            property1(owner)->detach();
+        if (!property2(owner)->hasOneRef())
+            property2(owner)->detach();
     }
 
     bool matches(const OwnerType& owner, const SVGAnimatedPropertyBase& animatedProperty) const override

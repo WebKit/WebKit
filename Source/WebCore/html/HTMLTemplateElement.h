@@ -39,10 +39,10 @@ class DocumentFragment;
 class TemplateContentDocumentFragment;
 
 class HTMLTemplateElement final : public HTMLElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLTemplateElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLTemplateElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLTemplateElement);
 public:
-    static Ref<HTMLTemplateElement> create(const QualifiedName&, Document&);
+    template<typename Visitor> void visitGCMembers(Visitor&) const; // + m_content (replaces JSHTMLTemplateElement's custom mark)
+    static HTMLTemplateElement& create(const QualifiedName&, Document&);
     virtual ~HTMLTemplateElement();
 
     DocumentFragment& fragmentForInsertion() const;
@@ -59,11 +59,11 @@ public:
 private:
     HTMLTemplateElement(const QualifiedName&, Document&);
 
-    Ref<Node> cloneNodeInternal(Document&, CloningOperation, CustomElementRegistry*) const final;
+    Node& cloneNodeInternal(Document&, CloningOperation, CustomElementRegistry*) const final;
     SerializedNode serializeNode(CloningOperation) const final;
     void didMoveToNewDocument(Document& oldDocument, Document& newDocument) final;
 
-    const RefPtr<TemplateContentDocumentFragment> m_content;
+    mutable GCMember<TemplateContentDocumentFragment> m_content; // Created lazily by content() const.
     WeakPtr<ShadowRoot, WeakPtrImplWithEventTargetData> m_declarativeShadowRoot;
 };
 

@@ -269,7 +269,7 @@ Position VisiblePosition::leftVisuallyDistinctCandidate() const
         }
 
         CheckedPtr remainingFragment = remainingTextFragmentForFirstLetter(*renderer);
-        RefPtr node = remainingFragment ? remainingFragment->textNode() : renderer->node();
+        GCKeepAlivePtr node = remainingFragment ? remainingFragment->textNode() : renderer->node();
         p = makeDeprecatedLegacyPosition(protect(node).get(), convertOffsetInTextFragmentToNodeOffset(*renderer, offset));
 
         if ((p.isCandidate() && p.downstream() != downstreamStart) || p.atStartOfTree() || p.atEndOfTree())
@@ -440,7 +440,7 @@ Position VisiblePosition::rightVisuallyDistinctCandidate() const
         }
 
         CheckedPtr remainingFragment = remainingTextFragmentForFirstLetter(*renderer);
-        RefPtr node = remainingFragment ? remainingFragment->textNode() : renderer->node();
+        GCKeepAlivePtr node = remainingFragment ? remainingFragment->textNode() : renderer->node();
         p = makeDeprecatedLegacyPosition(protect(node).get(), convertOffsetInTextFragmentToNodeOffset(*renderer, offset));
 
         if ((p.isCandidate() && p.downstream() != downstreamStart) || p.atStartOfTree() || p.atEndOfTree())
@@ -572,9 +572,9 @@ Position VisiblePosition::canonicalPosition(const Position& passedPosition, Allo
         return Position();
 
     ASSERT(position.document());
-    protect(position.document())->updateLayoutIgnorePendingStylesheets();
+    position.document()->updateLayoutIgnorePendingStylesheets();
 
-    RefPtr node = position.containerNode();
+    GCKeepAlivePtr node = position.containerNode();
 
     Position candidate = position.upstream();
     if (candidate.isCandidate(allowUserSelectNone))
@@ -587,13 +587,13 @@ Position VisiblePosition::canonicalPosition(const Position& passedPosition, Allo
     // blocks or enter new ones), we search forward and backward until we find one.
     Position next = canonicalizeCandidate(nextCandidate(position, allowUserSelectNone), allowUserSelectNone);
     Position prev = canonicalizeCandidate(previousCandidate(position, allowUserSelectNone), allowUserSelectNone);
-    RefPtr nextNode = next.deprecatedNode();
-    RefPtr prevNode = prev.deprecatedNode();
+    GCKeepAlivePtr nextNode = next.deprecatedNode();
+    auto* prevNode = prev.deprecatedNode();
 
     // The new position must be in the same editable element. Enforce that first.
     // Unless the descent is from a non-editable html element to an editable body.
     if (is<HTMLHtmlElement>(node) && !node->hasEditableStyle()) {
-        RefPtr body = node->document().bodyOrFrameset();
+        GCKeepAlivePtr body = node->document().bodyOrFrameset();
         if (body && body->hasEditableStyle())
             return next.isNotNull() ? next : prev;
     }
@@ -617,9 +617,9 @@ Position VisiblePosition::canonicalPosition(const Position& passedPosition, Allo
         return Position();
 
     // The new position should be in the same block flow element. Favor that.
-    RefPtr originalBlock = deprecatedEnclosingBlockFlowElement(node.get());
-    bool nextIsOutsideOriginalBlock = !nextNode->isDescendantOf(originalBlock.get()) && nextNode != originalBlock;
-    bool prevIsOutsideOriginalBlock = !prevNode->isDescendantOf(originalBlock.get()) && prevNode != originalBlock;
+    auto* originalBlock = deprecatedEnclosingBlockFlowElement(node.get());
+    bool nextIsOutsideOriginalBlock = !nextNode->isDescendantOf(originalBlock) && nextNode != originalBlock;
+    bool prevIsOutsideOriginalBlock = !prevNode->isDescendantOf(originalBlock) && prevNode != originalBlock;
     if (nextIsOutsideOriginalBlock && !prevIsOutsideOriginalBlock)
         return prev;
         
@@ -643,7 +643,7 @@ char32_t VisiblePosition::characterAfter() const
         break;
     }
     unsigned offset = static_cast<unsigned>(pos.offsetInContainerNode());
-    RefPtr textNode = pos.containerText();
+    GCKeepAlivePtr textNode = pos.containerText();
     unsigned length = textNode->length();
     if (offset >= length)
         return 0;
@@ -665,7 +665,7 @@ InlineBoxAndOffset VisiblePosition::inlineBoxAndOffset(TextDirection primaryDire
 
 auto VisiblePosition::localCaretRect() const -> LocalCaretRect
 {
-    RefPtr node = m_deepPosition.anchorNode();
+    GCKeepAlivePtr node = m_deepPosition.anchorNode();
     if (!node)
         return { };
 
@@ -860,7 +860,7 @@ VisiblePosition midpoint(const VisiblePositionRange& range)
     RefPtr rootNode = commonInclusiveAncestor(range);
     if (!rootNode)
         return { };
-    RefPtr rootContainerNode = dynamicDowncast<ContainerNode>(rootNode);
+    GCKeepAlivePtr rootContainerNode = dynamicDowncast<ContainerNode>(rootNode);
     if (!rootContainerNode)
         rootContainerNode = rootNode->parentNode();
     if (!rootContainerNode)

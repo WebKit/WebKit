@@ -1,0 +1,23 @@
+The opaque root of a media element's tracks, track lists and cues: their wrappers keep identity and expandos while the element lives, and a detached media element whose tracks have cues is collected (a cue in a track is pinned, and its wrapper adds the track root on every collection, so the root must not keep the element alive).
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS heldVideo.textTracks.expando is "text track list"
+PASS heldVideo.textTracks[0].expando is "text track"
+PASS heldVideo.audioTracks.expando is "audio track list"
+PASS heldVideo.videoTracks.expando is "video track list"
+PASS heldVideo.textTracks[0] is heldTrack
+PASS heldVideo.textTracks[0].cues[0].expando is "held cue"
+PASS heldVideo.textTracks[0].cues[0].track is heldTrack
+PASS aliveVideoCount <= videosAllowedToSurvive is true
+PASS lonelyTrack.expando is "lonely track"
+PASS lonelyTrack.cues[0].text is "lonely"
+PASS lonelyTrack.cues[0].expando is "lonely cue"
+PASS lonelyTrack.cues[0].track is lonelyTrack
+PASS heldVideo.textTracks[0].expando is "text track"
+PASS heldVideo.textTracks[0].cues[0].expando is "held cue"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

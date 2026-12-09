@@ -1,0 +1,38 @@
+GC-allocated XPathResult: identity, expandos, node sets in every result type, and the traced nodes survive GC.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS holder.snapshot.expando is "snapshot expando"
+PASS holder.snapshot.snapshotLength is 3
+PASS holder.snapshot.snapshotItem(0).id is "a"
+PASS holder.snapshot.snapshotItem(1).id is "b"
+PASS holder.snapshot.snapshotItem(2).id is "c"
+PASS holder.snapshot.snapshotItem(3) is null
+PASS orderedIds is "a,c"
+PASS unorderedCount is 3
+PASS holder.unordered.resultType is XPathResult.UNORDERED_NODE_ITERATOR_TYPE
+PASS holder.first.singleNodeValue.id is "b"
+PASS holder.any.singleNodeValue.id is "b"
+PASS holder.number.resultType is XPathResult.NUMBER_TYPE
+PASS holder.number.numberValue is 3
+PASS holder.stringFromNodes.stringValue is "first"
+PASS isNaN(holder.numberFromNodes.numberValue) is true
+PASS holder.booleanFromNodes.booleanValue is true
+PASS holder.snapshot.iterateNext() threw exception TypeError: Type error.
+PASS holder.number.snapshotLength threw exception TypeError: Type error.
+PASS holder.invalidated.invalidIteratorState is true
+PASS holder.invalidated.iterateNext() threw exception InvalidStateError: The object is in an invalid state..
+PASS holder.detachedSnapshot.snapshotItem(1).id is "y"
+PASS holder.detachedSnapshot.snapshotItem(1).parentNode.expando is "section expando"
+PASS holder.snapshot.expando is "snapshot expando"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+first
+
+second
+
+third
+
+

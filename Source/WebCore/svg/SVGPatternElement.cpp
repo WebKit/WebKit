@@ -29,6 +29,7 @@
 #include "Document.h"
 #include "GraphicsContext.h"
 #include "ImageBuffer.h"
+#include "JSSVGPatternElement.h"
 #include "LegacyRenderSVGResourcePattern.h"
 #include "NodeName.h"
 #include "PatternAttributes.h"
@@ -48,7 +49,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGPatternElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(SVGPatternElement);
 
 inline SVGPatternElement::SVGPatternElement(const QualifiedName& tagName, Document& document)
     : SVGElement(tagName, document, PropertyRegistry::singleton())
@@ -71,9 +72,9 @@ inline SVGPatternElement::SVGPatternElement(const QualifiedName& tagName, Docume
     }
 }
 
-Ref<SVGPatternElement> SVGPatternElement::create(const QualifiedName& tagName, Document& document)
+SVGPatternElement& SVGPatternElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new SVGPatternElement(tagName, document));
+    return *new SVGPatternElement(tagName, document);
 }
 
 void SVGPatternElement::attributeChanged(const QualifiedName& name, const AtomString& oldValue, const AtomString& newValue, AttributeModificationReason attributeModificationReason)

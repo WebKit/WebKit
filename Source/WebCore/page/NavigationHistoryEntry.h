@@ -43,7 +43,7 @@ class JSDOMGlobalObject;
 class Navigation;
 class SerializedScriptValue;
 
-class NavigationHistoryEntry final : public RefCounted<NavigationHistoryEntry>, public EventTarget, public ActiveDOMObject {
+class NavigationHistoryEntry final : public RefCounted<NavigationHistoryEntry>, public ScriptWrappableEventTarget, public ActiveDOMObject {
     WTF_MAKE_TZONE_ALLOCATED(NavigationHistoryEntry);
 public:
     static Ref<NavigationHistoryEntry> create(Navigation&, Ref<HistoryItem>&&);

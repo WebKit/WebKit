@@ -34,10 +34,9 @@
 namespace WebCore {
 
 class MathMLPresentationElement : public MathMLElement {
-    WTF_MAKE_TZONE_ALLOCATED(MathMLPresentationElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(MathMLPresentationElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(MathMLPresentationElement);
 public:
-    static Ref<MathMLPresentationElement> create(const QualifiedName& tagName, Document&);
+    static MathMLPresentationElement& create(const QualifiedName& tagName, Document&);
 
 protected:
     MathMLPresentationElement(const QualifiedName& tagName, Document&, OptionSet<TypeFlag> = { });

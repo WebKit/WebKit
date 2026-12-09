@@ -33,7 +33,7 @@
 namespace WebCore {
 
 class ApplePayCouponCodeChangedEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(ApplePayCouponCodeChangedEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(ApplePayCouponCodeChangedEvent);
 public:
     static Ref<ApplePayCouponCodeChangedEvent> create(const AtomString& type, String&& couponCode)
     {

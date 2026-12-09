@@ -143,18 +143,20 @@ private:
     void dataListButtonElementWasClicked() final;
     bool m_isFocusingWithDataListDropdown { false };
     bool m_popupIsVisible { false };
-    RefPtr<DataListButtonElement> m_dataListDropdownIndicator;
+    // Parts of the host's user agent shadow tree, which the host keeps alive; weak with GC nodes (an InputType is
+    // owned by its element, so a pin here would keep the element alive forever; phase3-spec §8.1).
+    WeakPtr<DataListButtonElement, WeakPtrImplWithEventTargetData> m_dataListDropdownIndicator;
 
     std::pair<String, Vector<DataListSuggestion>> m_cachedSuggestions;
     RefPtr<DataListSuggestionPicker> m_suggestionPicker;
 
-    RefPtr<HTMLElement> m_container;
-    RefPtr<HTMLElement> m_innerBlock;
-    RefPtr<TextControlInnerTextElement> m_innerText;
-    RefPtr<HTMLElement> m_placeholder;
-    RefPtr<SpinButtonElement> m_innerSpinButton;
-    RefPtr<HTMLElement> m_capsLockIndicator;
-    RefPtr<AutoFillButtonElement> m_autoFillButton;
+    WeakPtr<HTMLElement, WeakPtrImplWithEventTargetData> m_container;
+    WeakPtr<HTMLElement, WeakPtrImplWithEventTargetData> m_innerBlock;
+    WeakPtr<TextControlInnerTextElement, WeakPtrImplWithEventTargetData> m_innerText;
+    WeakPtr<HTMLElement, WeakPtrImplWithEventTargetData> m_placeholder;
+    WeakPtr<SpinButtonElement, WeakPtrImplWithEventTargetData> m_innerSpinButton;
+    WeakPtr<HTMLElement, WeakPtrImplWithEventTargetData> m_capsLockIndicator;
+    WeakPtr<AutoFillButtonElement, WeakPtrImplWithEventTargetData> m_autoFillButton;
 };
 
 } // namespace WebCore

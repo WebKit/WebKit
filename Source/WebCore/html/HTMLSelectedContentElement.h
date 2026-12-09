@@ -33,10 +33,9 @@ class HTMLOptionElement;
 class HTMLSelectElement;
 
 class HTMLSelectedContentElement final : public HTMLElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLSelectedContentElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLSelectedContentElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLSelectedContentElement);
 public:
-    static Ref<HTMLSelectedContentElement> create(const QualifiedName&, Document&);
+    static HTMLSelectedContentElement& create(const QualifiedName&, Document&);
 
     bool isDisabled() const { return m_isDisabled; }
     void updateFromOption(HTMLOptionElement*);

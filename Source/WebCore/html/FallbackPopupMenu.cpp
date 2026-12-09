@@ -160,7 +160,7 @@ public:
             }
             return;
         }
-        RefPtr target = dynamicDowncast<Node>(event.target());
+        auto* target = dynamicDowncast<Node>(event.target());
         if (!target)
             return;
         menu->maybeClose(*target, event);
@@ -197,7 +197,7 @@ void FallbackPopupMenu::show(const IntRect& rect, LocalFrameView& frameView, int
 void FallbackPopupMenu::hide()
 {
     deletePopupTree();
-    if (RefPtr element = m_element.get()) {
+    if (auto* element = m_element.get()) {
         element->setActive(false);
         element->popupDidHide();
     }
@@ -207,7 +207,7 @@ void FallbackPopupMenu::updateFromElement()
 {
     if (!m_container)
         return;
-    RefPtr element = m_element.get();
+    GCKeepAlivePtr element = m_element.get();
     if (!element || !element->renderer())
         return;
     if (element->document().inStyleRecalc()) {
@@ -235,17 +235,17 @@ void FallbackPopupMenu::disconnectClient()
 
 void FallbackPopupMenu::itemClicked(int listIndex)
 {
-    RefPtr element = m_element.get();
+    GCKeepAlivePtr element = m_element.get();
     if (!element || element->itemIsLabel(listIndex))
         return;
-    Ref protectedElement = *element;
+    GCKeepAliveRef protectedElement = *element;
     element->valueChanged(listIndex);
     hide();
 }
 
 void FallbackPopupMenu::maybeClose(Node& target, Event& event)
 {
-    if (RefPtr element = m_element.get()) {
+    if (GCKeepAlivePtr element = m_element.get()) {
         if (element.get() == &target || element->contains(&target)) {
             // Shadow DOM retargets clicks on popup items so they appear with target == SELECT at the document level.
             // Use coordinates to distinguish when a popup item click lands outside the SELECT's bounding rect.
@@ -264,7 +264,7 @@ void FallbackPopupMenu::maybeClose(Node& target, Event& event)
 
 void FallbackPopupMenu::buildPopupTree(const IntRect& elementRect, LocalFrameView& frameView)
 {
-    RefPtr element = m_element.get();
+    GCKeepAlivePtr element = m_element.get();
     if (!element)
         return;
 
@@ -272,14 +272,14 @@ void FallbackPopupMenu::buildPopupTree(const IntRect& elementRect, LocalFrameVie
     auto scrollY = frameView.scrollY();
     auto viewportHeight = frameView.visibleContentRect().height();
 
-    Ref shadowRoot = element->ensureUserAgentShadowRoot();
+    GCKeepAliveRef shadowRoot = element->ensureUserAgentShadowRoot();
 
     ScriptDisallowedScope::InMainThread scriptDisallowedScope;
     ScriptDisallowedScope::EventAllowedScope allowedScope(shadowRoot);
 
-    Ref document = element->document();
+    GCKeepAliveRef document = element->document();
 
-    Ref container = HTMLDivElement::create(document.get());
+    GCKeepAliveRef container = HTMLDivElement::create(document.get());
     shadowRoot->appendChild(container);
     container->setUserAgentPart(UserAgentParts::internalFallbackPopupMenu());
     applyMenuStyle(container, element->menuStyle());
@@ -313,7 +313,7 @@ void FallbackPopupMenu::buildPopupTree(const IntRect& elementRect, LocalFrameVie
     int size = element->listSize();
     for (int i = 0; i < size; ++i) {
         if (element->itemIsSeparator(i)) {
-            Ref item = HTMLDivElement::create(document.get());
+            GCKeepAliveRef item = HTMLDivElement::create(document.get());
             container->appendChild(item);
             item->setUserAgentPart(UserAgentParts::internalFallbackPopupMenuSeparator());
             continue;
@@ -323,7 +323,7 @@ void FallbackPopupMenu::buildPopupTree(const IntRect& elementRect, LocalFrameVie
         if (style.isDisplayNone() || !style.isVisible())
             continue;
 
-        Ref item = HTMLDivElement::create(document.get());
+        GCKeepAliveRef item = HTMLDivElement::create(document.get());
         container->appendChild(item);
 
         if (element->itemIsLabel(i))
@@ -345,7 +345,7 @@ void FallbackPopupMenu::buildPopupTree(const IntRect& elementRect, LocalFrameVie
 
         item->appendChild(Text::create(document.get(), element->itemText(i)));
     }
-    m_container = WTF::move(container);
+    m_container = container.ptr();
 
     Ref dismissListener = FallbackPopupMenuDismissListener::create(*this);
     AddEventListenerOptions captureOptions;
@@ -362,8 +362,8 @@ void FallbackPopupMenu::deletePopupTree()
 {
     if (m_dismissListener) {
         Ref dismissListener = m_dismissListener.releaseNonNull();
-        if (RefPtr element = m_element.get()) {
-            Ref document = element->document();
+        if (GCKeepAlivePtr element = m_element.get()) {
+            GCKeepAliveRef document = element->document();
             EventListenerOptions captureOptions;
             captureOptions.capture = true;
             document->removeEventListener(eventNames().mousedownEvent, dismissListener, captureOptions);
@@ -374,12 +374,12 @@ void FallbackPopupMenu::deletePopupTree()
         }
     }
 
-    if (m_container) {
-        Ref container = m_container.releaseNonNull();
-        if (RefPtr element = m_element.get()) {
-            if (RefPtr shadowRoot = element->userAgentShadowRoot()) {
+    if (GCKeepAlivePtr container = m_container.get()) {
+        m_container = nullptr;
+        if (GCKeepAlivePtr element = m_element.get()) {
+            if (GCKeepAlivePtr shadowRoot = element->userAgentShadowRoot()) {
                 ScriptDisallowedScope::EventAllowedScope allowedScope(*shadowRoot);
-                shadowRoot->removeChild(container);
+                shadowRoot->removeChild(*container);
             }
         }
     }

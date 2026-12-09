@@ -39,7 +39,7 @@ Color toStyleColor(const CSS::LightDarkColor& unresolved, ColorResolutionState& 
 {
     ColorResolutionStateNester nester { state };
 
-    Ref<const Document> document = state.document;
+    GCKeepAliveRef<const Document> document = state.document.get();
     if (document->useDarkAppearance(state.style.ptr()))
         return toStyleColor(unresolved.darkColor, state);
     return toStyleColor(unresolved.lightColor, state);

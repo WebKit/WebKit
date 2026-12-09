@@ -254,7 +254,7 @@ void EditCommandComposition::unapply(AddToUndoStack addToUndoStack)
     // Low level operations, like RemoveNodeCommand, don't require a layout because the high level operations that use them perform one
     // if one is necessary (like for the creation of VisiblePositions).
     m_document->updateLayoutIgnorePendingStylesheets();
-    Ref document = m_document.get();
+    GCKeepAliveRef document = m_document.get();
     Ref editor = document->editor();
 #if PLATFORM(IOS_FAMILY)
     // FIXME: Where should iPhone code deal with the composition?
@@ -305,7 +305,7 @@ void EditCommandComposition::reapply()
     // if one is necessary (like for the creation of VisiblePositions).
     m_document->updateLayoutIgnorePendingStylesheets();
 
-    Ref document = m_document.get();
+    GCKeepAliveRef document = m_document.get();
     Ref editor = document->editor();
     auto prohibitScrollingForScope = document->view() ? protect(document->view())->prohibitScrollingWhenChangingContentSizeForScope() : nullptr;
     if (!editor->willReapplyEditing(*this))
@@ -371,7 +371,7 @@ CompositeEditCommand::~CompositeEditCommand()
 
 bool CompositeEditCommand::willApplyCommand()
 {
-    return protect(protect(document())->editor())->willApplyEditing(*this, targetRangesForBindings());
+    return protect(keepAlive(document())->editor())->willApplyEditing(*this, targetRangesForBindings());
 }
 
 void CompositeEditCommand::apply()
@@ -414,7 +414,7 @@ void CompositeEditCommand::apply()
     // Changes to the document may have been made since the last editing operation that require a layout, as in <rdar://problem/5658603>.
     // Low level operations, like RemoveNodeCommand, don't require a layout because the high level operations that use them perform one
     // if one is necessary (like for the creation of VisiblePositions).
-    Ref document = this->document();
+    GCKeepAliveRef document = this->document();
     document->updateLayoutIgnorePendingStylesheets();
 
     auto prohibitScrollingForScope = document->view() ? protect(document->view())->prohibitScrollingWhenChangingContentSizeForScope() : nullptr;
@@ -432,7 +432,7 @@ void CompositeEditCommand::apply()
 
 void CompositeEditCommand::didApplyCommand()
 {
-    protect(protect(document())->editor())->appliedEditing(*this);
+    protect(keepAlive(document())->editor())->appliedEditing(*this);
 }
 
 Vector<Ref<StaticRange>> CompositeEditCommand::targetRanges() const
@@ -567,11 +567,11 @@ bool CompositeEditCommand::isRemovableBlock(const Node* node)
 {
     ASSERT(node);
     // FIXME: We should support other elements that can be removed.
-    RefPtr divElement = dynamicDowncast<HTMLDivElement>(*node);
+    auto* divElement = dynamicDowncast<HTMLDivElement>(*node);
     if (!divElement)
         return false;
 
-    RefPtr parentNode = node->parentNode();
+    GCKeepAlivePtr parentNode = node->parentNode();
     if (!parentNode || !parentNode->hasOneChild())
         return false;
 
@@ -583,7 +583,7 @@ bool CompositeEditCommand::isRemovableBlock(const Node* node)
 
 bool CompositeEditCommand::insertNodeBefore(Ref<Node>&& insertChild, Node& refChild, ShouldAssumeContentIsAlwaysEditable shouldAssumeContentIsAlwaysEditable)
 {
-    RefPtr parent { refChild.parentNode() };
+    GCKeepAlivePtr parent { refChild.parentNode() };
     if (!parent || (!parent->hasEditableStyle() && parent->renderer()))
         return false;
     applyCommandToComposite(InsertNodeBeforeCommand::create(WTF::move(insertChild), refChild, shouldAssumeContentIsAlwaysEditable, editingAction()));
@@ -601,7 +601,7 @@ void CompositeEditCommand::insertNodeAfter(Ref<Node>&& insertChild, Node& refChi
         appendNode(WTF::move(insertChild), *parent);
     else {
         ASSERT(refChild.nextSibling());
-        insertNodeBefore(WTF::move(insertChild), protect(*refChild.nextSibling()));
+        insertNodeBefore(WTF::move(insertChild), *refChild.nextSibling());
     }
 }
 
@@ -611,11 +611,11 @@ void CompositeEditCommand::insertNodeAt(Ref<Node>&& insertChild, const Position&
     // For editing positions like [table, 0], insert before the table,
     // likewise for replaced elements, brs, etc.
     Position p = editingPosition.parentAnchoredEquivalent();
-    RefPtr refChild = p.deprecatedNode();
+    auto* refChild = p.deprecatedNode();
     int offset = p.deprecatedEditingOffset();
     
     if (canHaveChildrenForEditing(*refChild)) {
-        RefPtr child { refChild->firstChild() };
+        GCKeepAlivePtr child { refChild->firstChild() };
         for (int i = 0; child && i < offset; i++)
             child = child->nextSibling();
         if (child)
@@ -624,7 +624,7 @@ void CompositeEditCommand::insertNodeAt(Ref<Node>&& insertChild, const Position&
             appendNode(WTF::move(insertChild), downcast<ContainerNode>(*refChild));
     } else if (caretMinOffset(*refChild) >= offset)
         insertNodeBefore(WTF::move(insertChild), *refChild);
-    else if (RefPtr text = dynamicDowncast<Text>(*refChild); text && caretMaxOffset(*refChild) > offset) {
+    else if (auto* text = dynamicDowncast<Text>(*refChild); text && caretMaxOffset(*refChild) > offset) {
         splitTextNode(*text, offset);
 
         // Mutation events (bug 22634) from the text node insertion may have removed the refChild
@@ -665,22 +665,21 @@ void CompositeEditCommand::removeNodePreservingChildren(Node& node, ShouldAssume
 
 void CompositeEditCommand::removeNodeAndPruneAncestors(Node& node)
 {
-    RefPtr parent { node.parentNode() };
+    auto* parent = node.parentNode();
     removeNode(node);
-    prune(parent.get());
+    prune(parent);
 }
 
 void CompositeEditCommand::moveRemainingSiblingsToNewParent(Node* node, Node* pastLastNodeToMove, Element& newParent)
 {
     NodeVector nodesToRemove;
-    Ref<Element> protectedNewParent = newParent;
 
-    for (RefPtr currentNode = node; currentNode && currentNode != pastLastNodeToMove; currentNode = currentNode->nextSibling())
+    for (auto* currentNode = node; currentNode && currentNode != pastLastNodeToMove; currentNode = currentNode->nextSibling())
         nodesToRemove.append(*currentNode);
 
-    for (auto& nodeToRemove : borrow(nodesToRemove)) {
+    for (auto& nodeToRemove : nodesToRemove) {
         removeNode(nodeToRemove);
-        appendNode(WTF::move(nodeToRemove), newParent);
+        appendNode(nodeToRemove.get(), newParent);
     }
 }
 
@@ -731,8 +730,8 @@ void CompositeEditCommand::splitListElement(Element& listNode, Node& listChild)
 
 void CompositeEditCommand::mergeIdenticalElements(Element& first, Element& second)
 {
-    Ref<Element> protectedFirst = first;
-    Ref<Element> protectedSecond = second;
+    GCKeepAliveRef<Element> protectedFirst = first;
+    GCKeepAliveRef<Element> protectedSecond = second;
     ASSERT(!first.isDescendantOf(&second) && &second != &first);
     if (first.nextSibling() != &second) {
         removeNode(second);
@@ -816,7 +815,7 @@ Position CompositeEditCommand::replaceSelectedTextInNode(const String& text)
     if (start.containerNode() != end.containerNode() || !is<Text>(start.containerNode()) || parentTabSpanNode(start.containerNode()))
         return Position();
 
-    RefPtr<Text> textNode = start.containerText();
+    GCKeepAlivePtr<Text> textNode = start.containerText();
     if (end.offsetInContainerNode() < start.offsetInContainerNode() || start.offsetInContainerNode() > static_cast<int>(textNode->length()) || end.offsetInContainerNode() > static_cast<int>(textNode->length()))
         return Position();
     replaceTextInNode(*textNode, start.offsetInContainerNode(), end.offsetInContainerNode() - start.offsetInContainerNode(), text);
@@ -854,20 +853,20 @@ Position CompositeEditCommand::positionOutsideTabSpan(const Position& position)
     case Position::PositionIsOffsetInAnchor:
         break;
     case Position::PositionIsBeforeAnchor:
-        return positionInParentBeforeNode(protect(*position.anchorNode()));
+        return positionInParentBeforeNode(*position.anchorNode());
     case Position::PositionIsAfterAnchor:
-        return positionInParentAfterNode(protect(*position.anchorNode()));
+        return positionInParentAfterNode(*position.anchorNode());
     }
 
-    RefPtr tabSpan { parentTabSpanNode(position.containerNode()) };
+    auto* tabSpan = parentTabSpanNode(position.containerNode());
 
-    if (position.offsetInContainerNode() <= caretMinOffset(protect(*position.containerNode())))
+    if (position.offsetInContainerNode() <= caretMinOffset(*position.containerNode()))
         return positionInParentBeforeNode(*tabSpan);
 
-    if (position.offsetInContainerNode() >= caretMaxOffset(protect(*position.containerNode())))
+    if (position.offsetInContainerNode() >= caretMaxOffset(*position.containerNode()))
         return positionInParentAfterNode(*tabSpan);
 
-    splitTextNodeContainingElement(protect(downcast<Text>(*position.containerNode())), position.offsetInContainerNode());
+    splitTextNodeContainingElement(downcast<Text>(*position.containerNode()), position.offsetInContainerNode());
     return positionInParentBeforeNode(*tabSpan);
 }
 
@@ -932,7 +931,7 @@ RefPtr<Text> CompositeEditCommand::textNodeForRebalance(const Position& position
     if (!textNode || !textNode->length())
         return nullptr;
 
-    protect(textNode->document())->updateStyleIfNeeded();
+    textNode->document().updateStyleIfNeeded();
 
     ScriptDisallowedScope::InMainThread scriptDisallowedScope;
 
@@ -991,7 +990,7 @@ void CompositeEditCommand::rebalanceWhitespaceOnTextSubstring(Text& textNode, in
     String string = text.substring(upstream, length);
     // FIXME: Because of the problem mentioned at the top of this function, we must also use nbsps at the start/end of the string because
     // this function doesn't get all surrounding whitespace, just the whitespace in the current text node.
-    RefPtr nextSiblingTextNode = dynamicDowncast<Text>(textNode.nextSibling());
+    GCKeepAlivePtr nextSiblingTextNode = dynamicDowncast<Text>(textNode.nextSibling());
     const bool nextSiblingIsTextNodeWithoutLeadingSpace = nextSiblingTextNode
         && nextSiblingTextNode->data().length()
         && !deprecatedIsEditingWhitespace(nextSiblingTextNode->data()[0]);
@@ -1056,7 +1055,7 @@ void CompositeEditCommand::deleteInsignificantText(Text& textNode, unsigned star
     if (start >= end)
         return;
 
-    protect(document())->updateLayout();
+    document().updateLayout();
 
     bool wholeTextNodeIsEmpty = false;
     String string;
@@ -1139,8 +1138,8 @@ void CompositeEditCommand::deleteInsignificantText(const Position& start, const 
         return;
 
     Vector<Ref<Text>> nodes;
-    for (RefPtr node = start.deprecatedNode(); node; node = NodeTraversal::next(*node)) {
-        if (RefPtr textNode = dynamicDowncast<Text>(*node))
+    for (auto* node = start.deprecatedNode(); node; node = NodeTraversal::next(*node)) {
+        if (auto* textNode = dynamicDowncast<Text>(*node))
             nodes.append(*textNode);
         if (node == end.deprecatedNode())
             break;
@@ -1153,7 +1152,7 @@ void CompositeEditCommand::deleteInsignificantText(const Position& start, const 
     }
     if (!nodes.isEmpty()) {
         // Callers expect render tree to be in sync.
-        protect(document())->updateLayoutIgnorePendingStylesheets();
+        document().updateLayoutIgnorePendingStylesheets();
     }
 }
 
@@ -1164,7 +1163,7 @@ void CompositeEditCommand::deleteInsignificantTextDownstream(const Position& pos
 
 RefPtr<Element> CompositeEditCommand::appendBlockPlaceholder(Ref<Element>&& container)
 {
-    Ref document = this->document();
+    GCKeepAliveRef document = this->document();
     document->updateLayoutIgnorePendingStylesheets();
     
     // Should check isBlockFlow || isInlineFlow when deletion improves. See 4244964.
@@ -1194,7 +1193,7 @@ RefPtr<Node> CompositeEditCommand::addBlockPlaceholderIfNeeded(Element* containe
     if (!container)
         return nullptr;
 
-    protect(document())->updateLayoutIgnorePendingStylesheets();
+    document().updateLayoutIgnorePendingStylesheets();
 
     {
         ScriptDisallowedScope::InMainThread scriptDisallowedScope;
@@ -1217,7 +1216,7 @@ void CompositeEditCommand::removePlaceholderAt(const Position& p)
     ASSERT(lineBreakExistsAtPosition(p));
     
     // We are certain that the position is at a line break, but it may be a br or a preserved newline.
-    RefPtr anchorNode = p.anchorNode();
+    GCKeepAlivePtr anchorNode = p.anchorNode();
     if (is<HTMLBRElement>(*anchorNode)) {
         removeNode(*anchorNode);
         return;
@@ -1228,7 +1227,7 @@ void CompositeEditCommand::removePlaceholderAt(const Position& p)
 
 Ref<HTMLElement> CompositeEditCommand::insertNewDefaultParagraphElementAt(const Position& position)
 {
-    Ref document = this->document();
+    GCKeepAliveRef document = this->document();
     auto paragraphElement = createDefaultParagraphElement(document);
     paragraphElement->appendChild(HTMLBRElement::create(document));
     insertNodeAt(paragraphElement.copyRef(), position);
@@ -1242,7 +1241,7 @@ RefPtr<Node> CompositeEditCommand::moveParagraphContentsToNewBlockIfNecessary(co
     if (pos.isNull())
         return nullptr;
     
-    protect(document())->updateLayoutIgnorePendingStylesheets();
+    document().updateLayoutIgnorePendingStylesheets();
     
     // It's strange that this function is responsible for verifying that pos has not been invalidated
     // by an earlier call to this function.  The caller, applyBlockStyle, should do this.
@@ -1299,7 +1298,7 @@ RefPtr<Node> CompositeEditCommand::moveParagraphContentsToNewBlockIfNecessary(co
     moveParagraphs(visibleParagraphStart, visibleParagraphEnd, VisiblePosition(firstPositionInNode(newBlock)));
 
     if (newBlock->lastChild() && newBlock->lastChild()->hasTagName(brTag) && !endWasBr)
-        removeNode(protect(*newBlock->lastChild()));
+        removeNode(*newBlock->lastChild());
 
     return newBlock;
 }
@@ -1324,16 +1323,16 @@ void CompositeEditCommand::cloneParagraphUnderNewElement(const Position& start, 
 
     // First we clone the outerNode
     RefPtr<Node> lastNode;
-    RefPtr<Node> outerNode = passedOuterNode;
+    Node* outerNode = passedOuterNode;
 
     if (outerNode->isRootEditableElement()) {
         lastNode = blockElement;
     } else {
-        lastNode = outerNode->cloneNode(isRenderedTable(outerNode.get()) ? CloneSubtree::Yes : CloneSubtree::No);
+        lastNode = outerNode->cloneNode(isRenderedTable(outerNode) ? CloneSubtree::Yes : CloneSubtree::No);
         appendNode(*lastNode, *blockElement);
     }
 
-    if (start.deprecatedNode() != outerNode && is<Element>(*lastNode) && start.anchorNode()->isDescendantOf(outerNode.get())) {
+    if (start.deprecatedNode() != outerNode && is<Element>(*lastNode) && start.anchorNode()->isDescendantOf(outerNode)) {
         Vector<RefPtr<Node>> ancestors;
         
         // Insert each node from innerNode to outerNode (excluded) in a list.
@@ -1360,11 +1359,11 @@ void CompositeEditCommand::cloneParagraphUnderNewElement(const Position& start, 
         // If end is not a descendant of outerNode we need to
         // find the first common ancestor to increase the scope
         // of our nextSibling traversal.
-        while (!end.deprecatedNode()->isDescendantOf(outerNode.get()) && outerNode->parentNode())
+        while (!end.deprecatedNode()->isDescendantOf(outerNode) && outerNode->parentNode())
             outerNode = outerNode->parentNode();
 
-        RefPtr startNode = start.deprecatedNode();
-        for (RefPtr<Node> node = NodeTraversal::nextSkippingChildren(*startNode, outerNode.get()); node; node = NodeTraversal::nextSkippingChildren(*node, outerNode.get())) {
+        auto* startNode = start.deprecatedNode();
+        for (Node* node = NodeTraversal::nextSkippingChildren(*startNode, outerNode); node; node = NodeTraversal::nextSkippingChildren(*node, outerNode)) {
             // Move lastNode up in the tree as much as node was moved up in the
             // tree by NodeTraversal::nextSkippingChildren, so that the relative depth between
             // node and the original start node is maintained in the clone.
@@ -1582,7 +1581,7 @@ void CompositeEditCommand::moveParagraphs(const VisiblePosition& startOfParagrap
         document->updateLayoutIgnorePendingStylesheets();
     }
 
-    RefPtr<ContainerNode> editableRoot = destination.rootEditableElement();
+    GCKeepAlivePtr<ContainerNode> editableRoot = destination.rootEditableElement();
     if (!editableRoot)
         editableRoot = document.ptr();
 
@@ -1620,7 +1619,7 @@ VisibleSelection CompositeEditCommand::shouldBreakOutOfEmptyListItem() const
     if (!emptyListItem)
         return { };
 
-    RefPtr listNode = emptyListItem->parentNode();
+    GCKeepAlivePtr listNode = emptyListItem->parentNode();
     // FIXME: Can't we do something better when the immediate parent wasn't a list node?
     if (!listNode
         || (!listNode->hasTagName(ulTag) && !listNode->hasTagName(olTag))
@@ -1666,8 +1665,8 @@ bool CompositeEditCommand::breakOutOfEmptyListItem()
         return createDefaultParagraphElement(document);
     }();
 
-    RefPtr<Node> previousListNode = emptyListItem->isElementNode() ? ElementTraversal::previousSibling(*emptyListItem): emptyListItem->previousSibling();
-    RefPtr<Node> nextListNode = emptyListItem->isElementNode() ? ElementTraversal::nextSibling(*emptyListItem): emptyListItem->nextSibling();
+    GCKeepAlivePtr<Node> previousListNode = emptyListItem->isElementNode() ? ElementTraversal::previousSibling(*emptyListItem): emptyListItem->previousSibling();
+    GCKeepAlivePtr<Node> nextListNode = emptyListItem->isElementNode() ? ElementTraversal::nextSibling(*emptyListItem): emptyListItem->nextSibling();
     if ((nextListNode && isListItem(*nextListNode)) || isListHTMLElement(nextListNode.get())) {
         // If emptyListItem follows another list item or nested list, split the list node.
         if (previousListNode && (isListItem(*previousListNode) || isListHTMLElement(previousListNode.get())))
@@ -1715,8 +1714,8 @@ bool CompositeEditCommand::breakOutOfEmptyMailBlockquotedParagraph()
     if (enclosingNodeOfType(previous.deepEquivalent(), &isMailBlockquote))
         return false;
     
-    Ref document = this->document();
-    auto br = HTMLBRElement::create(document);
+    GCKeepAliveRef document = this->document();
+    Ref br = HTMLBRElement::create(document);
     // We want to replace this quoted paragraph with an unquoted one, so insert a br
     // to hold the caret before the highest blockquote.
     insertNodeBefore(br, *highestBlockquote);
@@ -1737,13 +1736,13 @@ bool CompositeEditCommand::breakOutOfEmptyMailBlockquotedParagraph()
     
     if (caretPos.deprecatedNode()->hasTagName(brTag))
         removeNodeAndPruneAncestors(*protect(caretPos.deprecatedNode()));
-    else if (RefPtr textNode = dynamicDowncast<Text>(*caretPos.deprecatedNode())) {
+    else if (GCKeepAlivePtr textNode = dynamicDowncast<Text>(*caretPos.deprecatedNode())) {
         ASSERT(caretPos.deprecatedEditingOffset() == 0);
-        RefPtr parentNode { textNode->parentNode() };
+        auto* parentNode = textNode->parentNode();
         // The preserved newline must be the first thing in the node, since otherwise the previous
         // paragraph would be quoted, and we verified that it wasn't above.
         deleteTextFromNode(*textNode, 0, 1);
-        prune(parentNode.get());
+        prune(parentNode);
     }
 
     return true;
@@ -1824,7 +1823,7 @@ RefPtr<Node> CompositeEditCommand::splitTreeToNode(Node& start, Node& end, bool 
     RefPtr<Node> node;
     for (node = start; node && node->parentNode() != adjustedEnd;) {
         RefPtr parentNode = node->parentNode();
-        RefPtr parentElement = dynamicDowncast<Element>(parentNode);
+        GCKeepAlivePtr parentElement = dynamicDowncast<Element>(parentNode);
         if (!parentElement || editingIgnoresContent(*parentNode))
             break;
         // Do not split a node when doing so introduces an empty node.

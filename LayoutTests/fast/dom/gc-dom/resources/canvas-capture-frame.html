@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html>
+<body>
+<canvas id="canvas" width="10" height="10"></canvas>
+<video id="video"></video>
+<script>
+// A live capture track that a media element in the same document plays, and a detached canvas
+// whose capture track only this frame's script references.
+var canvas = document.getElementById("canvas");
+canvas.getContext("2d").fillRect(0, 0, 10, 10);
+document.getElementById("video").srcObject = canvas.captureStream();
+window.detachedTrack = document.createElement("canvas").captureStream().getVideoTracks()[0];
+window.detachedTrack.canvas.track = window.detachedTrack;
+</script>
+</body>
+</html>

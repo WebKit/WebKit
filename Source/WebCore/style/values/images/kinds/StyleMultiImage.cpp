@@ -72,7 +72,7 @@ void MultiImage::load(CachedResourceLoader& loader, const ResourceLoaderOptions&
 
     m_isPending = false;
 
-    auto bestFitImage = selectBestFitImage(protect(*loader.document()));
+    auto bestFitImage = selectBestFitImage(*loader.document());
 
     ASSERT(is<CachedImage>(bestFitImage.image) || is<GeneratedImage>(bestFitImage.image));
 

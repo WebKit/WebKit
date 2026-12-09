@@ -77,7 +77,7 @@ SearchInputType::~SearchInputType() = default;
 void SearchInputType::valueChanged(unsigned listIndex, bool fireEvents)
 {
     ASSERT(static_cast<int>(listIndex) < listSize());
-    RefPtr inputElement = element();
+    auto* inputElement = element();
     if (static_cast<int>(listIndex) == (listSize() - 1)) {
         if (fireEvents) {
             m_recentSearches.clear();
@@ -219,7 +219,7 @@ void SearchInputType::setTextFromItem(unsigned listIndex)
 void SearchInputType::addSearchResult()
 {
 #if !PLATFORM(IOS_FAMILY)
-    RefPtr inputElement = element();
+    GCKeepAlivePtr inputElement = element();
     if (inputElement->maxResults() <= 0)
         return;
 
@@ -247,7 +247,7 @@ void SearchInputType::addSearchResult()
 SearchPopupMenu* SearchInputType::searchPopup()
 {
     if (!m_searchPopup) {
-        RefPtr element = this->element();
+        GCKeepAlivePtr element = this->element();
         RefPtr page = element ? element->document().page() : nullptr;
         if (!page)
             return nullptr;
@@ -259,13 +259,13 @@ SearchPopupMenu* SearchInputType::searchPopup()
 void SearchInputType::saveRecentSearches()
 {
     if (RefPtr popup = searchPopup())
-        popup->saveRecentSearches(protect(element())->attributeWithoutSynchronization(nameAttr), m_recentSearches);
+        popup->saveRecentSearches(keepAlive(element())->attributeWithoutSynchronization(nameAttr), m_recentSearches);
 }
 
 std::span<const RecentSearch> SearchInputType::recentSearches()
 {
     if (RefPtr popup = searchPopup())
-        popup->loadRecentSearches(protect(element())->attributeWithoutSynchronization(nameAttr), m_recentSearches);
+        popup->loadRecentSearches(keepAlive(element())->attributeWithoutSynchronization(nameAttr), m_recentSearches);
     return m_recentSearches.span();
 }
 
@@ -274,7 +274,7 @@ void SearchInputType::showPopup()
     if (m_searchPopupIsVisible)
         return;
 
-    RefPtr element = this->element();
+    GCKeepAlivePtr element = this->element();
     CheckedPtr renderer = element ? element->renderer() : nullptr;
     RefPtr frameView = element ? element->document().view() : nullptr;
     RefPtr popup = searchPopup();
@@ -334,7 +334,7 @@ void SearchInputType::attributeChanged(const QualifiedName& name)
 {
     if (name == resultsAttr) {
         if (RefPtr resultsButton = m_resultsButton) {
-            if (RefPtr input = element())
+            if (GCKeepAlivePtr input = element())
                 updateResultButtonPseudoType(*resultsButton, input->maxResults());
         }
     }
@@ -365,7 +365,7 @@ void SearchInputType::createShadowSubtree()
     ASSERT(element());
 
     TextFieldInputType::createShadowSubtree();
-    Ref document = element()->document();
+    GCKeepAliveRef document = element()->document();
     RefPtr container = containerElement();
     RefPtr textWrapper = innerBlockElement();
     ScriptDisallowedScope::EventAllowedScope eventAllowedScope { *container };
@@ -373,14 +373,14 @@ void SearchInputType::createShadowSubtree()
     ASSERT(textWrapper);
 
     // Always created, since it is also the ::-webkit-search-decoration element when there is no results attribute.
-    Ref resultsButton = SearchFieldResultsButtonElement::create(document);
+    GCKeepAliveRef resultsButton = SearchFieldResultsButtonElement::create(document);
     container->insertBefore(resultsButton, textWrapper.copyRef());
     updateResultButtonPseudoType(resultsButton, element()->maxResults());
-    m_resultsButton = WTF::move(resultsButton);
+    m_resultsButton = resultsButton.ptr();
 
-    Ref cancelButton = SearchFieldCancelButtonElement::create(document);
+    GCKeepAliveRef cancelButton = SearchFieldCancelButtonElement::create(document);
     container->insertBefore(cancelButton, protect(textWrapper->nextSibling()));
-    m_cancelButton = WTF::move(cancelButton);
+    m_cancelButton = cancelButton.ptr();
 }
 
 HTMLElement* SearchInputType::resultsButtonElement() const
@@ -396,7 +396,7 @@ HTMLElement* SearchInputType::cancelButtonElement() const
 auto SearchInputType::handleKeydownEvent(KeyboardEvent& event) -> ShouldCallBaseEventHandler
 {
     ASSERT(element());
-    Ref element = *this->element();
+    GCKeepAliveRef element = *this->element();
     if (!element->isMutable())
         return TextFieldInputType::handleKeydownEvent(event);
 
@@ -430,7 +430,7 @@ void SearchInputType::didSetValueByUserEdit()
 bool SearchInputType::sizeShouldIncludeDecoration(int, int& preferredSize) const
 {
     ASSERT(element());
-    Ref element = *this->element();
+    GCKeepAliveRef element = *this->element();
     preferredSize = element->size();
     // https://html.spec.whatwg.org/multipage/input.html#the-size-attribute
     // If the attribute is present, then its value must be parsed using the rules for parsing non-negative integers, and if the
@@ -462,7 +462,7 @@ float SearchInputType::decorationWidth(float) const
 
 void SearchInputType::setValue(const String& sanitizedValue, bool valueChanged, TextFieldEventBehavior eventBehavior, TextControlSetValueSelection selection)
 {
-    bool emptinessChanged = valueChanged && sanitizedValue.isEmpty() != protect(element())->value()->isEmpty();
+    bool emptinessChanged = valueChanged && sanitizedValue.isEmpty() != element()->value()->isEmpty();
 
     BaseTextInputType::setValue(sanitizedValue, valueChanged, eventBehavior, selection);
 

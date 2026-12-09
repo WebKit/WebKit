@@ -34,6 +34,7 @@
 #include <WebCore/Document.h>
 #include <WebCore/EffectTiming.h>
 #include <WebCore/Element.h>
+#include <WebCore/GCMember.h>
 #include <WebCore/IterationCompositeOperation.h>
 #include <WebCore/KeyframeEffectOptions.h>
 #include <WebCore/KeyframeInterpolation.h>
@@ -62,12 +63,16 @@ class ComputedStyle;
 struct ResolutionContext;
 }
 
+// GC allocated (GC DOM Phase 2), with AnimationEffect as its GC root. CSS animations and
+// transitions create these without a JS wrapper; the cell is the wrapper once JS sees it.
 class KeyframeEffect final : public AnimationEffect, public Style::Interpolation::Client, public KeyframeInterpolation {
-    WTF_MAKE_TZONE_ALLOCATED(KeyframeEffect);
+    WEBCORE_MAKE_GC_ALLOCATED(KeyframeEffect);
 public:
     static ExceptionOr<Ref<KeyframeEffect>> create(JSC::JSGlobalObject&, Document&, Element*, JSC::Strong<JSC::JSObject>&&, Variant<double, KeyframeEffectOptions>&&);
     static Ref<KeyframeEffect> create(Ref<KeyframeEffect>&&);
     NODELETE static Ref<KeyframeEffect> create(const Element&, const std::optional<Style::PseudoElementIdentifier>&);
+
+    ~KeyframeEffect(); // Runs at sweep (destroyGCObject).
 
     using KeyframeOffset = Variant<std::nullptr_t, double, TimelineRangeOffset, String>;
 
@@ -115,6 +120,9 @@ public:
 
     Element* target() const LIFETIME_BOUND { return m_target.get(); }
     void setTarget(RefPtr<Element>&&);
+
+    // GC thread (bound into s_gcTypeInfo).
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
 
     NODELETE bool targetsPseudoElement() const;
     const String pseudoElement() const;
@@ -204,7 +212,6 @@ public:
 
 private:
     KeyframeEffect(Element*, const std::optional<Style::PseudoElementIdentifier>&);
-    ~KeyframeEffect();
 
     enum class AcceleratedAction : uint8_t { Play, Pause, UpdateProperties, TransformChange, Stop };
     enum class AcceleratedProperties : uint8_t { None, Some, All };
@@ -312,8 +319,10 @@ private:
     HashSet<AnimatableCSSProperty> m_acceleratedPropertiesWithImplicitKeyframe;
     Vector<ParsedKeyframe> m_parsedKeyframes;
     Vector<AcceleratedAction> m_pendingAcceleratedActions;
-    RefPtr<Element> m_target;
+    GCMember<Element> m_target; // Traced (flip item X4, phase3-spec §12.1; see visitGCMembers()).
     std::optional<Style::PseudoElementIdentifier> m_pseudoElementIdentifier { };
+    // The element whose effect stack holds this effect, for ~KeyframeEffect, which runs at sweep.
+    WeakPtr<Element, WeakPtrImplWithEventTargetData> m_targetOfEffectStack;
 
 #if ENABLE(THREADED_ANIMATIONS)
     WeakPtr<AcceleratedEffect> m_acceleratedRepresentation;
@@ -349,6 +358,16 @@ private:
     // of an anchor or its layout containers.
     bool m_animationIsAcceleratedAndAffectsAnchorGeometry : 1 { false };
 };
+
+template<typename Visitor>
+void KeyframeEffect::visitGCMembers(Visitor& visitor) const
+{
+    AnimationEffect::visitGCMembers(visitor);
+    // An effect can outlive every other reference to its target (new KeyframeEffect(element, ...)), so the
+    // target must be traced. The target traces its animations (ElementAnimationRareData), so
+    // element -> animation -> effect -> element is a traced cycle (phase3-spec §12.1).
+    m_target.visit(visitor, *this);
+}
 
 } // namespace WebCore
 

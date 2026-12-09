@@ -57,7 +57,7 @@ bool isInLazyState(const Element& element)
 
 bool isLazyLoadingEnabled(const Element& element)
 {
-    Ref document = element.document();
+    GCKeepAliveRef document = element.document();
 
     if (is<HTMLImageElement>(element))
         return document->settings().lazyImageLoadingEnabled();

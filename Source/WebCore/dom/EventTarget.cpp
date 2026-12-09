@@ -57,7 +57,6 @@
 #include <wtf/SetForScope.h>
 #include <wtf/StdLibExtras.h>
 #include <wtf/TZoneMallocInlines.h>
-#include <wtf/UniqueRef.h>
 
 template class mpark::variant<WebCore::AddEventListenerOptions, bool>;
 template class mpark::variant<WebCore::EventListenerOptions, bool>;
@@ -66,12 +65,38 @@ namespace WebCore {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(EventTargetData);
 WTF_MAKE_TZONE_ALLOCATED_IMPL(EventTarget);
+WTF_MAKE_TZONE_ALLOCATED_IMPL(ScriptWrappableEventTarget);
 
-struct SameSizeAsEventTarget : ScriptWrappable, CanMakeWeakPtrWithBitField<EventTarget, WeakPtrFactoryInitialization::Lazy, WeakPtrImplWithEventTargetData> {
+struct SameSizeAsEventTarget : CanMakeWeakPtrWithBitField<EventTarget, WeakPtrFactoryInitialization::Lazy, WeakPtrImplWithEventTargetData> {
     virtual ~SameSizeAsEventTarget() = default; // Allocate vtable pointer.
 };
 
 static_assert(sizeof(EventTarget) == sizeof(SameSizeAsEventTarget), "EventTarget should stay small");
+
+// GC DOM Phase 3 (spec §2.8): EventTarget lost its ScriptWrappable base. ScriptWrappableEventTarget must be exactly
+// what EventTarget was (vtable pointer, ScriptWrappable and weak-pointer factory, in some order), so that every
+// subclass keeps its layout after this base.
+struct SameSizeAsEventTargetWithScriptWrappable : ScriptWrappable, CanMakeWeakPtrWithBitField<EventTarget, WeakPtrFactoryInitialization::Lazy, WeakPtrImplWithEventTargetData> {
+    virtual ~SameSizeAsEventTargetWithScriptWrappable() = default; // Allocate vtable pointer.
+};
+
+static_assert(sizeof(ScriptWrappableEventTarget) == sizeof(SameSizeAsEventTargetWithScriptWrappable), "ScriptWrappableEventTarget must have the size EventTarget had as a ScriptWrappable");
+static_assert(alignof(ScriptWrappableEventTarget) == alignof(SameSizeAsEventTargetWithScriptWrappable), "ScriptWrappableEventTarget must have the alignment EventTarget had as a ScriptWrappable");
+static_assert(sizeof(ScriptWrappableEventTarget) == sizeof(EventTarget) + sizeof(ScriptWrappable), "ScriptWrappableEventTarget should have no padding");
+// Debug and ASan builds add state (security-assertion members), so the exact sizes hold in release builds only.
+#if CPU(ADDRESS64) && !ASSERT_ENABLED && ASSERT_WITH_SECURITY_IMPLICATION_DISABLED
+static_assert(sizeof(EventTarget) == 16 && sizeof(ScriptWrappableEventTarget) == 24);
+#endif
+
+ScriptWrappableEventTarget::~ScriptWrappableEventTarget() = default;
+
+ScriptWrappable* EventTarget::scriptWrappable()
+{
+    // A GC node has no ScriptWrappable: it is its own main-world wrapper (W1).
+    if (isGCAllocatedEventTarget())
+        return nullptr;
+    return static_cast<ScriptWrappableEventTarget*>(this);
+}
 
 Ref<EventTarget> EventTarget::create(ScriptExecutionContext& context)
 {
@@ -83,11 +108,6 @@ EventTarget::~EventTarget()
     // Explicitly tearing down since WeakPtrImpl can be alive longer than EventTarget.
     if (auto* eventTargetData = this->eventTargetData())
         eventTargetData->clear(*this);
-}
-
-WebCoreOpaqueRoot EventTarget::opaqueRoot() const
-{
-    return WebCoreOpaqueRoot { const_cast<EventTarget*>(this) };
 }
 
 bool EventTarget::isPaymentRequest() const
@@ -125,6 +145,7 @@ bool EventTarget::addEventListener(const AtomString& eventType, Ref<EventListene
     RefPtr registeredListener = ensureEventTargetData().eventListenerMap.add(eventType, listener.copyRef(), { options.capture, passive.value_or(false), options.once, trustedOnly });
     if (!registeredListener)
         return false;
+    writeBarrierAfterListenerStoreIfGCAllocated();
 
     if (RefPtr signal = options.signal) {
         auto abortAlgorithmIdentifier = signal->addAlgorithm([weakThis = WeakPtr { *this }, eventType, registeredListener = Ref { *registeredListener }](JSC::JSValue) {
@@ -141,6 +162,20 @@ bool EventTarget::addEventListener(const AtomString& eventType, Ref<EventListene
 
     eventListenersDidChange();
     return true;
+}
+
+// GC DOM: a GC-allocated target's listeners are visited from its own cell (the generated visitChildren of the inline cell,
+// e.g. JSNode's). The bindings barrier the wrapper they were called on, which in an isolated world is an out-of-line
+// wrapper: it only appends the inline cell, so a black inline cell was never visited again and a listener added through
+// it could be missed (GC verifier: media controls' listeners, media/track tests under --gc-stress); C++ callers barrier
+// nothing. So every listener store barriers the target's cell (INTERFACE-CHANGES P4-H5).
+void EventTarget::writeBarrierAfterListenerStoreIfGCAllocated()
+{
+    if (!isGCAllocatedEventTarget())
+        return;
+    // A GC EventTarget is at offset 0 of its GC root, at cell + 16 (GCMemberTraits<EventTarget>).
+    auto* cell = std::bit_cast<JSC::JSCell*>(std::bit_cast<uintptr_t>(this) - 16);
+    static_cast<JSC::HeapCell*>(cell)->vm().writeBarrier(cell);
 }
 
 bool EventTarget::addEventListener(const AtomString& eventType, Ref<EventListener>&& listener)
@@ -208,6 +243,7 @@ void EventTarget::setAttributeEventListener(const AtomString& eventType, JSC::JS
 
         InspectorInstrumentation::willRemoveEventListener(*this, eventType, *existingListener, capture);
         existingListener->replaceJSFunctionForAttributeListener(asObject(listener), &jsEventTarget);
+        writeBarrierAfterListenerStoreIfGCAllocated();
         InspectorInstrumentation::didAddEventListener(*this, eventType, *existingListener, capture);
     } else
         addEventListener(eventType, JSMaybeErrorEventListener::create(*asObject(listener), jsEventTarget, true, isolatedWorld), { });
@@ -232,6 +268,7 @@ bool EventTarget::setAttributeEventListener(const AtomString& eventType, RefPtr<
 #endif
 
         eventTargetData()->eventListenerMap.replacePreservingOptions(eventType, *existingListener, *listener);
+        writeBarrierAfterListenerStoreIfGCAllocated();
 
         InspectorInstrumentation::didAddEventListener(*this, eventType, *listener, false);
 
@@ -277,7 +314,7 @@ void EventTarget::dispatchEvent(Event& event)
     ASSERT(event.isInitialized());
     ASSERT(!event.isBeingDispatched());
 
-    auto eventPath = makeUniqueRef<EventPath>(*this);
+    EventPath eventPath { *this };
     event.setTarget(this);
     event.setCurrentTarget(this);
     event.setEventPhase(Event::AT_TARGET);

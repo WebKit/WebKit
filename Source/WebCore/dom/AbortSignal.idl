@@ -30,7 +30,8 @@
     PrivateIdentifier,
     PublicIdentifier
 ] interface AbortSignal : EventTarget {
-    [NewObject, CallWith=CurrentScriptExecutionContext&CurrentGlobalObject] static AbortSignal abort(optional any reason);
+    // Not [NewObject]: AbortSignal::abort() creates the wrapper, which must exist to keep the reason alive.
+    [CallWith=CurrentScriptExecutionContext&CurrentGlobalObject] static AbortSignal abort(optional any reason);
     [Exposed=(Window, Worker), NewObject, CallWith=CurrentScriptExecutionContext] static AbortSignal timeout([EnforceRange] unsigned long long milliseconds);
     [NewObject, CallWith=CurrentScriptExecutionContext] static AbortSignal _any(sequence<AbortSignal> signals);
 

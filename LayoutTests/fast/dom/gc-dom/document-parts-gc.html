@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html>
+<head>
+<style id="mainStyle">p { color: green; }</style>
+</head>
+<body>
+<script src="../../../resources/js-test.js"></script>
+<script src="resources/removed-frames.js"></script>
+<script>
+description("DOMImplementation and StyleSheetList are GC objects that their owner (a document, or a shadow root for styleSheets) traces and that trace their owner: document.implementation, document.styleSheets and shadowRoot.styleSheets keep their identity and expandos across GC, holding only the part keeps the owner alive and usable, and owner/part expando cycles are collected, also in removed frames and frameless documents.");
+jsTestIsAsync = true;
+
+function scrubStack(depth) { const a = new Array(32).fill(depth); return depth ? scrubStack(depth - 1) + a.length : 0; }
+
+function gcTwice()
+{
+    scrubStack(50);
+    gc();
+    gc();
+}
+
+function addStyle(parent, ownerDocument, text, id)
+{
+    const style = parent.appendChild(ownerDocument.createElement("style"));
+    if (id)
+        style.id = id;
+    style.textContent = text;
+    return style;
+}
+
+// Identity and expandos of parts reached only through their owners.
+const connectedHost = document.body.appendChild(document.createElement("div"));
+const connectedShadowRoot = connectedHost.attachShadow({ mode: "open" });
+addStyle(connectedShadowRoot, document, "p { color: blue; }");
+const detachedHost = document.createElement("div");
+const detachedShadowRoot = detachedHost.attachShadow({ mode: "open" });
+addStyle(detachedShadowRoot, document, "p { color: red; }");
+const framelessDocument = document.implementation.createHTMLDocument("frameless");
+addStyle(framelessDocument.head, framelessDocument, "p { color: blue; }");
+const savedImplementation = document.implementation;
+const savedStyleSheets = document.styleSheets;
+(function() {
+    document.implementation.expando = "implementation";
+    document.styleSheets.expando = "styleSheets";
+    connectedShadowRoot.styleSheets.expando = "connected shadow root";
+    detachedShadowRoot.styleSheets.expando = "detached shadow root";
+    framelessDocument.implementation.expando = "frameless implementation";
+    framelessDocument.styleSheets.expando = "frameless styleSheets";
+})();
+gcTwice();
+shouldBeEqualToString("document.implementation.expando", "implementation");
+shouldBeTrue("document.implementation === savedImplementation");
+shouldBeEqualToString("document.styleSheets.expando", "styleSheets");
+shouldBeTrue("document.styleSheets === savedStyleSheets");
+shouldBeEqualToString("connectedShadowRoot.styleSheets.expando", "connected shadow root");
+shouldBeTrue("connectedShadowRoot.styleSheets === connectedShadowRoot.styleSheets");
+shouldBeEqualToString("detachedShadowRoot.styleSheets.expando", "detached shadow root");
+shouldBeEqualToString("framelessDocument.implementation.expando", "frameless implementation");
+shouldBeEqualToString("framelessDocument.styleSheets.expando", "frameless styleSheets");
+shouldBe("framelessDocument.styleSheets.length", "1");
+
+// A part keeps its owner alive and usable when script references only the part (no expandos anywhere).
+const held = { };
+const heldIdentifiers = { };
+function makeHeldParts()
+{
+    const ownerDocument = document.implementation.createHTMLDocument("held document");
+    addStyle(ownerDocument.head, ownerDocument, "p { color: green; }", "heldStyle");
+    held.styleSheets = ownerDocument.styleSheets;
+    // A document that cannot render collects its sheets only when the list is read with an update pending (Style::Scope).
+    held.styleSheets.length;
+    heldIdentifiers.styleSheets = internals.documentIdentifier(ownerDocument);
+
+    const implementationDocument = document.implementation.createHTMLDocument("held implementation document");
+    held.implementation = implementationDocument.implementation;
+    heldIdentifiers.implementation = internals.documentIdentifier(implementationDocument);
+
+    const shadowDocument = document.implementation.createHTMLDocument("held shadow document");
+    const host = shadowDocument.body.appendChild(shadowDocument.createElement("div"));
+    host.id = "held host";
+    const shadowRoot = host.attachShadow({ mode: "closed" });
+    addStyle(shadowRoot, shadowDocument, "p { color: green; }");
+    addStyle(shadowRoot, shadowDocument, "p { color: blue; }");
+    held.shadowStyleSheets = shadowRoot.styleSheets;
+    held.shadowStyleSheets.length;
+    heldIdentifiers.shadowStyleSheets = internals.documentIdentifier(shadowDocument);
+}
+
+async function collectALot()
+{
+    for (let i = 0; i < 10; ++i) {
+        gcTwice();
+        await new Promise(resolve => setTimeout(resolve, 10));
+    }
+}
+
+async function testHeldParts()
+{
+    debug("");
+    debug("A part keeps its owner alive and usable when script references only the part:");
+    makeHeldParts();
+    await collectALot();
+    shouldBeTrue("internals.isDocumentAlive(heldIdentifiers.implementation)");
+    shouldBeEqualToString("held.implementation.createDocumentType('html', '', '').ownerDocument.title", "held implementation document");
+    shouldBeTrue("internals.isDocumentAlive(heldIdentifiers.styleSheets)");
+    shouldBe("held.styleSheets.length", "1");
+    shouldBeEqualToString("held.styleSheets[0].ownerNode.ownerDocument.title", "held document");
+    shouldBeEqualToString("held.styleSheets.heldStyle.ownerNode.id", "heldStyle");
+    shouldBeTrue("held.styleSheets[0].ownerNode.ownerDocument.styleSheets === held.styleSheets");
+    shouldBeTrue("internals.isDocumentAlive(heldIdentifiers.shadowStyleSheets)");
+    shouldBe("held.shadowStyleSheets.length", "2");
+    shouldBeEqualToString("held.shadowStyleSheets[1].ownerNode.getRootNode().host.id", "held host");
+    shouldBeEqualToString("held.shadowStyleSheets[1].ownerNode.getRootNode().host.ownerDocument.title", "held shadow document");
+
+    // The list always reflects its owner's sheets.
+    addStyle(held.styleSheets[0].ownerNode.parentNode, held.styleSheets[0].ownerNode.ownerDocument, "p { color: red; }");
+    shouldBe("held.styleSheets.length", "2");
+
+    debug("");
+    debug("A removed frame's styleSheets keeps its document and the sheets' owner nodes:");
+    await new Promise(resolve => {
+        const frame = document.createElement("iframe");
+        frame.onload = () => {
+            held.frameStyleSheets = frame.contentDocument.styleSheets;
+            heldIdentifiers.frameStyleSheets = internals.documentIdentifier(frame.contentDocument);
+            frame.remove();
+            resolve();
+        };
+        frame.src = "resources/document-parts-frame.html?plain";
+        document.body.appendChild(frame);
+    });
+    await new Promise(resolve => {
+        const frame = document.createElement("iframe");
+        frame.onload = () => {
+            held.frameImplementation = frame.contentDocument.implementation;
+            heldIdentifiers.frameImplementation = internals.documentIdentifier(frame.contentDocument);
+            frame.remove();
+            resolve();
+        };
+        frame.src = "resources/document-parts-frame.html?plain";
+        document.body.appendChild(frame);
+    });
+    await collectALot();
+    shouldBeTrue("internals.isDocumentAlive(heldIdentifiers.frameStyleSheets)");
+    shouldBe("held.frameStyleSheets.length", "1");
+    shouldBeEqualToString("held.frameStyleSheets[0].ownerNode.id", "documentStyle");
+    shouldBeTrue("internals.isDocumentAlive(heldIdentifiers.frameImplementation)");
+    shouldBeEqualToString("held.frameImplementation.createHTMLDocument('x').title", "x");
+    for (const key in held)
+        held[key] = null;
+}
+
+// Cycles between detached shadow hosts and their roots' style sheet lists are collected.
+const cycleCount = 100;
+const slack = 10; // Conservative stack scanning may keep a few alive.
+function makeShadowCycles()
+{
+    for (let i = 0; i < cycleCount; ++i) {
+        const host = document.createElement("div");
+        const shadowRoot = host.attachShadow({ mode: "closed" });
+        addStyle(shadowRoot, document, "p { color: green; }");
+        host.x = shadowRoot.styleSheets;
+        shadowRoot.styleSheets.host = host;
+    }
+}
+
+async function runAsyncTests()
+{
+    if (!window.internals) {
+        testFailed("This test needs window.internals.");
+        finishJSTest();
+        return;
+    }
+
+    await testHeldParts();
+
+    debug("");
+    debug("Detached hosts with host.x = shadowRoot.styleSheets and styleSheets.host = host are collected:");
+    gcTwice();
+    const before = internals.numberOfLiveNodes();
+    makeShadowCycles();
+    gcTwice();
+    window.leakedNodes = internals.numberOfLiveNodes() - before;
+    shouldBeTrue("leakedNodes <= slack * 3");
+
+    debug("");
+    debug("Removed frames with document/part and shadow root/part cycles are collected:");
+    window.identifiers = await loadAndRemoveFrames("resources/document-parts-frame.html");
+    await collectRemovedFrameDocuments(identifiers);
+    shouldBeTrue("aliveDocumentCount(identifiers) <= removedFramesAllowedToSurvive");
+
+    debug("");
+    debug("Frameless documents with document/part cycles are collected:");
+    window.identifiers = [];
+    for (let k = 0; k < removedFramesCount; ++k) {
+        (function() {
+            const ownerDocument = document.implementation.createHTMLDocument("");
+            addStyle(ownerDocument.head, ownerDocument, "p { color: green; }");
+            ownerDocument.body.x = ownerDocument.styleSheets;
+            ownerDocument.styleSheets.doc = ownerDocument;
+            ownerDocument.styleSheets.sheet = ownerDocument.styleSheets[0];
+            ownerDocument.body.y = ownerDocument.implementation;
+            ownerDocument.implementation.doc = ownerDocument;
+            const host = ownerDocument.body.appendChild(ownerDocument.createElement("div"));
+            const shadowRoot = host.attachShadow({ mode: "open" });
+            addStyle(shadowRoot, ownerDocument, "p { color: blue; }");
+            host.sheets = shadowRoot.styleSheets;
+            shadowRoot.styleSheets.doc = ownerDocument;
+            identifiers.push(internals.documentIdentifier(ownerDocument));
+        })();
+    }
+    await collectRemovedFrameDocuments(identifiers);
+    shouldBeTrue("aliveDocumentCount(identifiers) <= removedFramesAllowedToSurvive");
+
+    finishJSTest();
+}
+
+runAsyncTests();
+</script>
+</body>
+</html>

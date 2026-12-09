@@ -152,7 +152,7 @@ MarkedBlock::Handle* BlockDirectory::tryAllocateBlock(JSC::Heap& heap)
 
 void BlockDirectory::addBlock(MarkedBlock::Handle* block)
 {
-    ASSERT(markedSpace().heap().vm().currentThreadIsHoldingAPILock());
+    ASSERT(markedSpace().heap().currentThreadMayAllocate());
     markedSpace().heap().assertIsAccessHolder();
 
     Locker locker { m_bitvectorLock.grow() };

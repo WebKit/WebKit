@@ -50,7 +50,7 @@ public:
     inline ElementType& operator*() const;
     inline ElementType* operator->() const;
 
-    constexpr operator bool() const { return m_current.get(); }
+    constexpr operator bool() const { return m_current; }
     constexpr bool operator!() const { return !m_current; }
     constexpr bool operator==(std::nullptr_t) const { return !m_current; }
     constexpr bool operator==(const ElementIterator&) const;
@@ -68,8 +68,13 @@ protected:
     ElementIterator(const ContainerNode* root, ElementType* current);
 
 private:
-    CheckedPtr<const ContainerNode> m_root;
-    CheckedPtr<ElementType> m_current;
+    // GC DOM: an iterator's node pointers are plain pointers. A CheckedPtr to a GC node is a pin, and iterators are
+    // stored in GC cells (the index caches of HTMLCollection and LiveNodeList), where a pin would keep the collection's
+    // root, and so its document, alive through the collection itself. On a stack, the conservative scan keeps the nodes
+    // alive; in an index cache, the nodes are the collection root's descendants (the cache is invalidated when they
+    // leave its subtree), and the collection traces its root.
+    const ContainerNode* m_root { nullptr };
+    ElementType* m_current { nullptr };
 
 #if ASSERT_ENABLED
     ElementIteratorAssertions m_assertions;
@@ -110,7 +115,7 @@ inline ElementType* ElementIterator<ElementType>::operator->() const
 {
     ASSERT(m_current);
     ASSERT(!m_assertions.domTreeHasMutated());
-    return m_current.get();
+    return m_current;
 }
 
 template <typename ElementType>

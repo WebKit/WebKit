@@ -154,21 +154,26 @@ private:
     unsigned m_delayedUpdateValidityCount { 0 };
 };
 
+// A stack scope. The element stays alive to the end of the scope through the keep-alive, without a pin
+// (INTERFACE-CHANGES P4-H2: the parser and cloning run this on every new input element).
 class DelayedUpdateValidityScope {
+    WTF_FORBID_HEAP_ALLOCATION;
 public:
     explicit DelayedUpdateValidityScope(ValidatedFormListedElement& element)
         : m_element { element }
+        , m_keepAlive { element.asHTMLElement() }
     {
-        m_element->startDelayingUpdateValidity();
+        m_element.startDelayingUpdateValidity();
     }
-    
+
     ~DelayedUpdateValidityScope()
     {
-        m_element->endDelayingUpdateValidity();
+        m_element.endDelayingUpdateValidity();
     }
 
 private:
-    const Ref<ValidatedFormListedElement> m_element;
+    ValidatedFormListedElement& m_element;
+    GCKeepAliveRef<HTMLElement> m_keepAlive;
 };
 
 } // namespace WebCore

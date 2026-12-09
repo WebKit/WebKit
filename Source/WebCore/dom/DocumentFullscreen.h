@@ -29,7 +29,7 @@
 
 #include <WebCore/Document.h>
 #include <WebCore/FullscreenOptions.h>
-#include <WebCore/GCReachableRef.h>
+#include <WebCore/GCOwnedRef.h>
 #include <WebCore/HTMLMediaElementEnums.h>
 #include <WebCore/LayoutRect.h>
 #include <WebCore/Page.h>
@@ -110,29 +110,30 @@ private:
     using CompletionHandlerScope = Document::CompletionHandlerScope;
 
 #if !RELEASE_LOG_DISABLED
-    const Logger& logger() const { return protect(document())->logger(); }
+    const Logger& logger() const { return document().logger(); }
     uint64_t logIdentifier() const { return m_logIdentifier; }
     ASCIILiteral logClassName() const { return "DocumentFullscreen"_s; }
     NODELETE WTFLogChannel& logChannel() const;
 #endif
 
     NODELETE Page* page() const;
-    Document* mainFrameDocument() { return protect(document())->mainFrameDocument(); }
+    Document* mainFrameDocument() { return document().mainFrameDocument(); }
 
-    RefPtr<Element> fullscreenOrPendingElement() const { return m_fullscreenElement ? m_fullscreenElement : m_pendingFullscreenElement; }
+    RefPtr<Element> fullscreenOrPendingElement() const { return m_fullscreenElement ? m_fullscreenElement.get() : m_pendingFullscreenElement.get(); }
 
     bool didEnterFullscreen();
 
     enum class EventType : bool { Change, Error };
     static void queueFullscreenChangeEventForDocument(Document&);
-    void queueFullscreenChangeEventForElement(Element& target) { m_pendingEvents.append({ EventType::Change, GCReachableRef(target) }); }
+    void queueFullscreenChangeEventForElement(Element& target) { m_pendingEvents.append({ EventType::Change, Ref { target } }); }
 
-    WeakRef<Document, WeakPtrImplWithEventTargetData> m_document;
+    GCOwnedRef<Document> m_document; // The owner.
 
-    RefPtr<Element> m_fullscreenElement;
-    RefPtr<Element> m_pendingFullscreenElement;
+    // Elements of the document, which keeps them while they matter (weak with GC nodes, phase3-spec §8.2).
+    WeakPtr<Element, WeakPtrImplWithEventTargetData> m_fullscreenElement;
+    WeakPtr<Element, WeakPtrImplWithEventTargetData> m_pendingFullscreenElement;
 
-    Deque<std::pair<EventType, GCReachableRef<Element>>> m_pendingEvents;
+    Deque<std::pair<EventType, Ref<Element>>> m_pendingEvents;
 
     bool m_areKeysEnabledInFullscreen { false };
     bool m_isAnimatingFullscreen { false };

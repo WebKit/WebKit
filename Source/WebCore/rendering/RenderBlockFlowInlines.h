@@ -34,7 +34,7 @@ inline bool RenderBlockFlow::shouldTrimChildMargin(Style::MarginTrimSide marginT
 
 inline LayoutUnit RenderBlockFlow::endPaddingWidthForCaret() const
 {
-    RefPtr protectedElement = element();
+    GCKeepAlivePtr protectedElement = element();
     if (protectedElement && protectedElement->isRootEditableElement() && hasNonVisibleOverflow() && style().writingMode().deprecatedIsLeftToRightDirection() && !paddingEnd())
         return caretWidth();
     return { };

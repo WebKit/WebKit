@@ -190,7 +190,7 @@ void FrameRuntimeAgent::reportExecutionContextCreation()
         if (globalObject == &mainGlobalObject)
             continue;
 
-        RefPtr domDocument = downcast<LocalDOMWindow>(jsWindowProxy->wrapped()).document();
+        GCKeepAlivePtr domDocument = downcast<LocalDOMWindow>(jsWindowProxy->wrapped()).document();
         if (!domDocument)
             continue;
 
@@ -209,7 +209,7 @@ void FrameRuntimeAgent::notifyContextCreated(JSC::JSGlobalObject* globalObject, 
     if (name.isEmpty()) {
         if (securityOrigin)
             name = securityOrigin->toRawString();
-        else if (RefPtr document = protect(m_inspectedFrame)->document())
+        else if (GCKeepAlivePtr document = protect(m_inspectedFrame)->document())
             name = document->url().string();
     }
 

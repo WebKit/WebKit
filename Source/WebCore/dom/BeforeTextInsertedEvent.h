@@ -30,7 +30,7 @@
 namespace WebCore {
 
 class BeforeTextInsertedEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(BeforeTextInsertedEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(BeforeTextInsertedEvent);
 public:
     virtual ~BeforeTextInsertedEvent();
 

@@ -37,6 +37,7 @@
 #include "HTMLButtonElement.h"
 #include "HTMLElement.h"
 #include "HTMLNames.h"
+#include "JSHTMLDialogElement.h"
 #include "Logging.h"
 #include "PopoverData.h"
 #include "PseudoClassChangeInvalidation.h"
@@ -51,7 +52,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLDialogElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLDialogElement);
 
 using namespace HTMLNames;
 
@@ -63,7 +64,7 @@ HTMLDialogElement::DialogCloseWatcherEventListener::DialogCloseWatcherEventListe
 
 void HTMLDialogElement::DialogCloseWatcherEventListener::handleEvent(ScriptExecutionContext&, Event& event)
 {
-    RefPtr dialog = m_dialog.get();
+    GCKeepAlivePtr dialog = m_dialog.get();
     if (!dialog)
         return;
 
@@ -151,7 +152,7 @@ ExceptionOr<void> HTMLDialogElement::show()
     // Invalidate style for correct focusability computation in the focusing steps after showing the dialog.
     invalidateStyle();
 
-    Ref document = this->document();
+    GCKeepAliveRef document = this->document();
     m_previouslyFocusedElement = document->focusedElement();
 
     document->hidePopoversForTopLayerElement(*this, FireEvents::No);
@@ -176,7 +177,7 @@ ExceptionOr<void> HTMLDialogElement::showModal(Element* source)
     if (isPopoverShowing())
         return Exception { ExceptionCode::InvalidStateError, "Element is already an open popover."_s };
 
-    Ref document = this->document();
+    GCKeepAliveRef document = this->document();
     if (!document->isFullyActive())
         return Exception { ExceptionCode::InvalidStateError, "Invalid for dialogs within documents that are not fully active."_s };
 
@@ -263,7 +264,7 @@ void HTMLDialogElement::close(const String& result, Element* source)
         m_returnValue = result;
 
     if (RefPtr element = std::exchange(m_previouslyFocusedElement, nullptr).get()) {
-        RefPtr focusedElement = document().focusedElement();
+        GCKeepAlivePtr focusedElement = document().focusedElement();
         bool focusIsInsideDialog = focusedElement && focusedElement->isComposedTreeInclusiveDescendantOf(*this);
         if (wasModal || focusIsInsideDialog) {
             FocusOptions options;
@@ -284,7 +285,7 @@ void HTMLDialogElement::requestClose(const String& returnValue, Element* source)
     if (!isConnected())
         return;
 
-    if (!protect(this->document())->isFullyActive())
+    if (!this->document().isFullyActive())
         return;
 
     if (m_isRequestingToClose)
@@ -357,7 +358,7 @@ void HTMLDialogElement::runFocusingSteps()
     if (!control)
         control = this;
 
-    Ref controlDocument = control->document();
+    GCKeepAliveRef controlDocument = control->document();
     RefPtr page = controlDocument->page();
     if (!page)
         return;
@@ -365,7 +366,7 @@ void HTMLDialogElement::runFocusingSteps()
     if (control->isFocusable())
         control->runFocusingStepsForAutofocus();
     else if (m_isModal)
-        protect(document())->setFocusedElement(nullptr); // Focus fixup rule
+        document().setFocusedElement(nullptr); // Focus fixup rule
 
     RefPtr topDocument = controlDocument->sameOriginTopLevelTraversable();
     if (!topDocument)
@@ -385,7 +386,7 @@ Node::NeedsPostConnectionSteps HTMLDialogElement::insertionSteps(InsertionType i
     HTMLElement::insertionSteps(insertionType, parentOfInsertedTree);
     if (!insertionType.connectedToDocument)
         return NeedsPostConnectionSteps::No;
-    Ref document = this->document();
+    GCKeepAliveRef document = this->document();
     if (document->settings().closeWatcherEnabled())
         return NeedsPostConnectionSteps::Yes;
 
@@ -414,7 +415,7 @@ void HTMLDialogElement::removingSteps(RemovalType removalType, ContainerNode& ol
 void HTMLDialogElement::attributeChanged(const QualifiedName& name, const AtomString& oldValue, const AtomString& newValue, AttributeModificationReason attributeModificationReason)
 {
     HTMLElement::attributeChanged(name, oldValue, newValue, attributeModificationReason);
-    Ref document = this->document();
+    GCKeepAliveRef document = this->document();
     if (name == openAttr) {
         auto isOpen = !newValue.isNull();
         Style::PseudoClassChangeInvalidation styleInvalidation(*this, CSSSelector::PseudoClass::Open, isOpen);
@@ -443,11 +444,11 @@ void HTMLDialogElement::setupSteps()
     ASSERT(isOpen());
     ASSERT(isConnected());
     Ref document = this->document();
-    ASSERT(!document->openDialogsList().contains(this));
+    ASSERT(!document->openDialogsList().contains(*this));
 #if ENABLE(IOS_TOUCH_EVENTS)
     bool neededEventHandling = document->needsPointerEventHandlingForPopoverOrDialog();
 #endif
-    document->openDialogsList().add(*this);
+    document->addOpenDialog(*this);
 #if ENABLE(IOS_TOUCH_EVENTS)
     if (!neededEventHandling) {
         document->invalidateRenderingDependentRegions();
@@ -462,7 +463,7 @@ void HTMLDialogElement::setupSteps()
 void HTMLDialogElement::cleanupSteps()
 {
     Ref document = this->document();
-    document->openDialogsList().remove(*this);
+    document->removeOpenDialog(*this);
 #if ENABLE(IOS_TOUCH_EVENTS)
     if (!document->needsPointerEventHandlingForPopoverOrDialog()) {
         document->invalidateRenderingDependentRegions();

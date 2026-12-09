@@ -27,7 +27,7 @@
 
 [
     CustomIsReachable,
-    JSCustomMarkFunction,
+    GCPartOf=canvas,
     CallTracer=InspectorCanvasCallTracer,
     ReportExtraMemoryCost,
     ReportExternalMemoryCost,

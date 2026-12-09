@@ -236,10 +236,10 @@ void ApplyBlockPresentationIntentCommand::wrapContentsInCode(HTMLElement& preEle
 {
     RefPtr codeElement = codeElementOfCodeBlock(preElement);
     if (!codeElement) {
-        codeElement = HTMLElement::create(codeTag, protect(document()));
-        RefPtr firstChild = preElement.firstChild();
+        codeElement = HTMLElement::create(codeTag, keepAlive(document()));
+        auto* firstChild = preElement.firstChild();
         appendNode(Ref { *codeElement }, preElement);
-        moveRemainingSiblingsToNewParent(firstChild.get(), codeElement.get(), *codeElement);
+        moveRemainingSiblingsToNewParent(firstChild, codeElement.get(), *codeElement);
     }
 
     // The CommonMark form of a language hint.
@@ -250,7 +250,7 @@ void ApplyBlockPresentationIntentCommand::wrapContentsInCode(HTMLElement& preEle
 bool ApplyBlockPresentationIntentCommand::removeCodeElementsPreservingChildren()
 {
     bool hadCodeBlock = false;
-    for (Ref preElement : blocksInSelectionWithTag(preTag)) {
+    for (GCKeepAliveRef preElement : blocksInSelectionWithTag(preTag)) {
         if (RefPtr codeElement = codeElementOfCodeBlock(preElement)) {
             removeElementPreservingChildren(*codeElement);
             hadCodeBlock = true;
@@ -302,7 +302,7 @@ void ApplyBlockPresentationIntentCommand::removeListElementsPreservingChildren()
 // Mail's quotes of other messages stay, and a quote can only be removed if there is somewhere for its contents to go.
 static bool canRemoveBlockquote(const HTMLElement& blockquote)
 {
-    RefPtr parent = blockquote.parentNode();
+    auto* parent = blockquote.parentNode();
     return !isMailBlockquote(blockquote) && parent && parent->hasEditableStyle();
 }
 
@@ -334,9 +334,9 @@ void ApplyBlockPresentationIntentCommand::removeBlockquotesPreservingChildren()
 {
     // Outdenting leaves one level of quoting, so no more passes are needed than the quotes are deep.
     unsigned depth = 0;
-    for (Ref blockquote : blockquotesToRemove()) {
+    for (GCKeepAliveRef blockquote : blockquotesToRemove()) {
         unsigned blockquoteDepth = 0;
-        for (RefPtr<Element> element = blockquote.ptr(); element; element = element->parentElement()) {
+        for (Element* element = blockquote.ptr(); element; element = element->parentElement()) {
             if (element->hasTagName(blockquoteTag))
                 ++blockquoteDepth;
         }
@@ -354,7 +354,7 @@ static bool canHoldBlockquote(Node& node)
 
     if (isTableCell(node))
         return true;
-    RefPtr element = dynamicDowncast<HTMLElement>(node);
+    auto* element = dynamicDowncast<HTMLElement>(node);
     if (!element || !isBlock(*element))
         return false;
     switch (element->elementName()) {
@@ -414,13 +414,13 @@ static Position positionAnchoredToNode(const Position& position)
 
 static bool containsBlockquote(const Node& node)
 {
-    RefPtr element = dynamicDowncast<Element>(node);
+    GCKeepAlivePtr element = dynamicDowncast<Element>(node);
     if (!element)
         return false;
     if (element->hasTagName(blockquoteTag))
         return true;
-    for (Ref descendant : descendantsOfType<HTMLElement>(*element)) {
-        if (descendant->hasTagName(blockquoteTag))
+    for (auto& descendant : descendantsOfType<HTMLElement>(*element)) {
+        if (descendant.hasTagName(blockquoteTag))
             return true;
     }
     return false;
@@ -544,7 +544,7 @@ void ApplyBlockPresentationIntentCommand::insertThematicBreakAfterSelectedParagr
     Ref document = this->document();
     setEndingSelection(VisibleSelection { endOfParagraph(endingSelection().visibleEnd()), endingSelection().directionality() });
     Ref fragment = DocumentFragment::create(document);
-    Ref rule = HTMLHRElement::create(document);
+    GCKeepAliveRef rule = HTMLHRElement::create(document);
     if (fragment->appendChild(rule).hasException())
         return;
     applyCommandToComposite(ReplaceSelectionCommand::create(WTF::move(document), WTF::move(fragment), ReplaceSelectionCommand::PreventNesting, EditAction::Insert));
@@ -581,15 +581,15 @@ void ApplyBlockPresentationIntentCommand::removePresentationOverridingStyleSheet
             descendants.append(WTF::move(descendant));
     }
 
-    for (Ref element : descendants) {
+    for (HTMLElement& element : descendants) {
         removeInlineStyleProperties(element, inlinePresentationProperties);
-        if (!element->hasTagName(fontTag))
+        if (!element.hasTagName(fontTag))
             continue;
-        if (element->hasAttributeWithoutSynchronization(faceAttr))
+        if (element.hasAttributeWithoutSynchronization(faceAttr))
             removeNodeAttribute(element, faceAttr);
-        if (element->hasAttributeWithoutSynchronization(sizeAttr))
+        if (element.hasAttributeWithoutSynchronization(sizeAttr))
             removeNodeAttribute(element, sizeAttr);
-        if (!element->hasAttributes())
+        if (!element.hasAttributes())
             removeElementPreservingChildren(element);
     }
 }

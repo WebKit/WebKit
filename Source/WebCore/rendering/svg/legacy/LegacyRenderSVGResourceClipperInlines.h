@@ -37,7 +37,7 @@ inline SVGClipPathElement& LegacyRenderSVGResourceClipper::clipPathElement() con
 
 inline SVGUnitTypes::SVGUnitType LegacyRenderSVGResourceClipper::clipPathUnits() const
 {
-    return protect(clipPathElement())->clipPathUnits();
+    return clipPathElement().clipPathUnits();
 }
 
 } // namespace WebCore

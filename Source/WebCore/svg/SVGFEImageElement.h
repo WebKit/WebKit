@@ -32,10 +32,12 @@ namespace WebCore {
 class RenderImageResource;
 
 class SVGFEImageElement final : public SVGFilterPrimitiveStandardAttributes, public SVGURIReference, private CachedImageClient {
-    WTF_MAKE_TZONE_ALLOCATED(SVGFEImageElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGFEImageElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGFEImageElement);
 public:
-    static Ref<SVGFEImageElement> create(const QualifiedName&, Document&);
+    // Weak pointer factories besides EventTarget's, cleared when a GC finds the node dead (phase3-spec §7.4).
+    using GCWeakPtrBases = GCWeakPtrBaseList<CachedResourceClient>;
+    friend struct GCWeakPtrBaseAccess; // CachedImageClient is a private base.
+    static SVGFEImageElement& create(const QualifiedName&, Document&);
 
     virtual ~SVGFEImageElement();
 

@@ -1,0 +1,91 @@
+<!DOCTYPE html><!-- webkit-test-runner [ jscOptions=--useDollarVM=true ] -->
+<html>
+<body>
+<script src="../../../resources/js-test.js"></script>
+<script>
+description("An event's target and relatedTarget are GCMembers of EventTarget (the Dynamic kind), which hold a refcounted EventTarget (new EventTarget()) by a ref and an element by a traced edge. The events below become old while they point at refcounted targets; each is then pointed at a new element that only the event references, and only Eden collections run. The store of a GC referent must be followed by a write barrier even when the member held a refcounted referent before (no barrier and no lock are used for refcounted referents). Then the events are pointed back at refcounted targets.");
+
+jsTestIsAsync = true;
+
+const count = 10;
+const events = [];
+const mouseEvents = [];
+
+function scrubStack(depth) { const a = new Array(64).fill(0); return depth ? scrubStack(depth - 1) + a.length : 0; }
+
+function pointAtNewElement(i)
+{
+    const target = document.createElement("span");
+    target.expando = "target" + i;
+    target.dispatchEvent(events[i]);
+
+    const relatedTarget = document.createElement("b");
+    relatedTarget.expando = "related" + i;
+    mouseEvents[i].initMouseEvent("custom", false, false, null, 0, 0, 0, 0, 0, false, false, false, false, 0, relatedTarget);
+}
+
+function countLost(getElement, prefix)
+{
+    let lost = 0;
+    for (let i = 0; i < count; ++i) {
+        const element = getElement(i);
+        if (!(element instanceof Element) || element.expando !== prefix + i)
+            ++lost;
+    }
+    return lost;
+}
+
+function countRefCountedTargets(getTarget)
+{
+    let result = 0;
+    for (let i = 0; i < count; ++i) {
+        const target = getTarget(i);
+        if (target instanceof EventTarget && !(target instanceof Node))
+            ++result;
+    }
+    return result;
+}
+
+for (let i = 0; i < count; ++i) {
+    events[i] = new Event("custom");
+    new EventTarget().dispatchEvent(events[i]);
+    mouseEvents[i] = new MouseEvent("custom", { relatedTarget: new EventTarget() });
+}
+window.refCountedTargets = countRefCountedTargets(i => events[i].target);
+window.refCountedRelatedTargets = countRefCountedTargets(i => mouseEvents[i].relatedTarget);
+shouldBe("refCountedTargets", "count");
+shouldBe("refCountedRelatedTargets", "count");
+
+// The events become old.
+gc();
+gc();
+
+for (let i = 0; i < count; ++i)
+    pointAtNewElement(i);
+scrubStack(50);
+for (let k = 0; k < 5; ++k)
+    $vm.edenGC();
+
+window.lostTargets = countLost(i => events[i].target, "target");
+window.lostRelatedTargets = countLost(i => mouseEvents[i].relatedTarget, "related");
+shouldBe("lostTargets", "0");
+shouldBe("lostRelatedTargets", "0");
+
+// Back to refcounted targets: the elements are released, the targets stay usable.
+for (let i = 0; i < count; ++i) {
+    new EventTarget().dispatchEvent(events[i]);
+    mouseEvents[i].initMouseEvent("custom", false, false, null, 0, 0, 0, 0, 0, false, false, false, false, 0, new EventTarget());
+}
+scrubStack(50);
+$vm.edenGC();
+gc();
+window.refCountedTargets = countRefCountedTargets(i => events[i].target);
+window.refCountedRelatedTargets = countRefCountedTargets(i => mouseEvents[i].relatedTarget);
+shouldBe("refCountedTargets", "count");
+shouldBe("refCountedRelatedTargets", "count");
+shouldBeNull("events[0].currentTarget");
+
+finishJSTest();
+</script>
+</body>
+</html>

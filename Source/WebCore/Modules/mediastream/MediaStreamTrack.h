@@ -57,7 +57,7 @@ struct MediaTrackConstraints;
 class MediaStreamTrack
     : public RefCounted<MediaStreamTrack>
     , public ActiveDOMObject
-    , public EventTarget
+    , public ScriptWrappableEventTarget
     , private MediaStreamTrackPrivateObserver
     , private AudioCaptureSource
 #if !RELEASE_LOG_DISABLED
@@ -219,7 +219,7 @@ private:
     void configureTrackRendering();
 
     // ActiveDOMObject.
-    void stop() final { stopTrack(); }
+    void stop() override { stopTrack(); }
     void suspend(ReasonForSuspension) final;
     bool virtualHasPendingActivity() const final;
 

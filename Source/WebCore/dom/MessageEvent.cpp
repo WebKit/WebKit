@@ -43,7 +43,7 @@ namespace WebCore {
 
 using namespace JSC;
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(MessageEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(MessageEvent);
 
 static Variant<String, Ref<SecurityOrigin>> toOriginVariant(RefPtr<SecurityOrigin>&& origin)
 {
@@ -64,8 +64,8 @@ inline MessageEvent::MessageEvent(JSC::JSGlobalObject& globalObject, const AtomS
     , m_lastEventId(initializer.lastEventId)
     , m_source(WTF::move(initializer.source))
     , m_ports(WTF::move(initializer.ports))
-    , m_jsData(globalObject, initializer.data)
 {
+    m_jsData.set(globalObject, gcCell(*this), initializer.data);
 }
 
 inline MessageEvent::MessageEvent(const AtomString& type, DataType&& data, RefPtr<SecurityOrigin>&& origin, const String& lastEventId, std::optional<MessageEventSource>&& source, Vector<Ref<MessagePort>>&& ports)
@@ -76,6 +76,7 @@ inline MessageEvent::MessageEvent(const AtomString& type, DataType&& data, RefPt
     , m_source(WTF::move(source))
     , m_ports(WTF::move(ports))
 {
+    reportExtraMemoryCost();
 }
 
 auto MessageEvent::create(JSC::JSGlobalObject& globalObject, Ref<SerializedScriptValue>&& data, RefPtr<SecurityOrigin>&& origin, const String& lastEventId, std::optional<MessageEventSource>&& source, Vector<Ref<MessagePort>>&& ports) -> MessageEventWithStrongData
@@ -92,9 +93,10 @@ auto MessageEvent::create(JSC::JSGlobalObject& globalObject, Ref<SerializedScrip
     JSC::Strong<JSC::Unknown> strongData(vm, deserialized);
 
     auto& eventType = didFail ? eventNames().messageerrorEvent : eventNames().messageEvent;
+    EventAllocationScope allocationScope(globalObject);
     Ref event = adoptRef(*new MessageEvent(eventType, MessageEvent::JSValueTag { }, WTF::move(origin), lastEventId, WTF::move(source), WTF::move(ports)));
     JSC::Strong<JSC::JSObject> strongWrapper(vm, downcast<JSC::JSObject>(toJS(&globalObject, downcast<JSDOMGlobalObject>(&globalObject), event.get())));
-    event->jsData().set(globalObject, strongWrapper.get(), deserialized);
+    event->jsData().set(globalObject, gcCell(event.get()), deserialized);
 
     return MessageEventWithStrongData { event, WTF::move(strongWrapper) };
 }
@@ -116,10 +118,22 @@ Ref<MessageEvent> MessageEvent::createForBindings()
 
 Ref<MessageEvent> MessageEvent::create(JSC::JSGlobalObject& globalObject, const AtomString& type, Init&& initializer, IsTrusted isTrusted)
 {
+    EventAllocationScope allocationScope(globalObject);
     return adoptRef(*new MessageEvent(globalObject, type, WTF::move(initializer), isTrusted));
 }
 
 MessageEvent::~MessageEvent() = default;
+
+// [ReportExtraMemoryCost]: the cell exists before the C++ object is constructed, so the bindings
+// cannot report the cost at wrapper creation as they used to. The cell's visitChildren reports it
+// as visited.
+void MessageEvent::reportExtraMemoryCost()
+{
+    if (size_t cost = memoryCost()) {
+        auto* cell = gcCell(*this);
+        cell->vm().heap.reportExtraMemoryAllocated(cell, cost);
+    }
+}
 
 String MessageEvent::origin() const
 {
@@ -156,9 +170,7 @@ void MessageEvent::initMessageEvent(JSC::JSGlobalObject& globalObject, const Ato
         Locker locker { m_concurrentDataAccessLock };
         m_data = JSValueTag { };
     }
-    auto* domGlobalObject = downcast<JSDOMGlobalObject>(&globalObject);
-    auto* wrapper = toJS(&globalObject, domGlobalObject, *this).getObject();
-    m_jsData.set(globalObject, wrapper, data);
+    m_jsData.set(globalObject, gcCell(*this), data);
     m_cachedData.clear();
     m_origin = origin;
     m_lastEventId = lastEventId;

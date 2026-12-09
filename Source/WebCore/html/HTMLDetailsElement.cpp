@@ -32,6 +32,7 @@
 #include "HTMLSlotElement.h"
 #include "HTMLStyleElement.h"
 #include "HTMLSummaryElement.h"
+#include "JSHTMLDetailsElement.h"
 #include "LocalizedStrings.h"
 #include "MouseEvent.h"
 #include "PseudoClassChangeInvalidation.h"
@@ -49,9 +50,12 @@
 #include <wtf/NeverDestroyed.h>
 #include <wtf/TZoneMallocInlines.h>
 
+#include <JavaScriptCore/AbstractSlotVisitorInlines.h>
+#include <JavaScriptCore/SlotVisitorInlines.h>
+
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLDetailsElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLDetailsElement);
 
 using namespace HTMLNames;
 
@@ -115,13 +119,13 @@ void DetailsSlotAssignment::hostChildElementDidChange(const Element& childElemen
             reassign(Traversal<HTMLSummaryElement>::nextSibling(*firstSummary), summarySlotName());
     }
 
-    if (CheckedPtr cache = protect(details->document())->existingAXObjectCache())
+    if (CheckedPtr cache = details->document().existingAXObjectCache())
         cache->onDetailsSummarySlotChange(details);
 }
 
 NODELETE SUPPRESS_NODELETE const AtomString& DetailsSlotAssignment::slotNameForHostChild(const Node& child) const
 {
-    Ref details = downcast<HTMLDetailsElement>(*child.parentNode());
+    GCKeepAliveRef details = downcast<HTMLDetailsElement>(*child.parentNode());
 
     // The first summary child gets assigned to the summary slot.
     if (is<HTMLSummaryElement>(child)) {
@@ -131,9 +135,9 @@ NODELETE SUPPRESS_NODELETE const AtomString& DetailsSlotAssignment::slotNameForH
     return NamedSlotAssignment::defaultSlotName();
 }
 
-Ref<HTMLDetailsElement> HTMLDetailsElement::create(const QualifiedName& tagName, Document& document)
+HTMLDetailsElement& HTMLDetailsElement::create(const QualifiedName& tagName, Document& document)
 {
-    auto details = adoptRef(*new HTMLDetailsElement(tagName, document));
+    GCKeepAliveRef details = *new HTMLDetailsElement(tagName, document);
     details->addShadowRoot(ShadowRoot::create(document, makeUnique<DetailsSlotAssignment>()));
     return details;
 }
@@ -148,12 +152,12 @@ HTMLDetailsElement::~HTMLDetailsElement() = default;
 
 void HTMLDetailsElement::didAddUserAgentShadowRoot(ShadowRoot& root)
 {
-    Ref document = this->document();
+    GCKeepAliveRef document = this->document();
     Ref summarySlot = HTMLSlotElement::create(slotTag, document);
     ScriptDisallowedScope::EventAllowedScope summarySlotScope { summarySlot };
     summarySlot->setAttributeWithoutSynchronization(nameAttr, summarySlotName());
 
-    Ref defaultSummary = HTMLSummaryElement::create(summaryTag, document);
+    GCKeepAliveRef defaultSummary = HTMLSummaryElement::create(summaryTag, document);
     ScriptDisallowedScope::EventAllowedScope defaultSummaryScope { defaultSummary };
     defaultSummary->appendChild(Text::create(document, defaultDetailsSummaryText()));
     m_defaultSummary = defaultSummary.get();
@@ -170,7 +174,7 @@ void HTMLDetailsElement::didAddUserAgentShadowRoot(ShadowRoot& root)
     defaultSlot->setInlineStyleProperty(CSSPropertyID::ContentVisibility, CSSValueID::Hidden);
     defaultSlot->setInlineStyleProperty(CSSPropertyID::Display, CSSValueID::Block);
     root.appendChild(defaultSlot);
-    lazyInitialize(m_defaultSlot, WTF::move(defaultSlot));
+    m_defaultSlot.set(*this, WTF::move(defaultSlot));
 
     static MainThreadNeverDestroyed<const String> stylesheet(StringImpl::createWithoutCopying(detailsElementShadowUserAgentStyleSheet));
     Ref style = HTMLStyleElement::create(document);
@@ -181,15 +185,15 @@ void HTMLDetailsElement::didAddUserAgentShadowRoot(ShadowRoot& root)
 
 bool HTMLDetailsElement::isActiveSummary(const HTMLSummaryElement& summary) const
 {
-    RefPtr summarySlot = m_summarySlot.get();
+    auto* summarySlot = m_summarySlot.get();
     if (!summarySlot->assignedNodes())
         return &summary == m_defaultSummary;
 
     if (summary.parentNode() != this)
         return false;
 
-    RefPtr slot = shadowRoot()->findAssignedSlot(summary);
-    return slot && slot == summarySlot.get();
+    auto* slot = shadowRoot()->findAssignedSlot(summary);
+    return slot && slot == summarySlot;
 }
 
 void HTMLDetailsElement::queueDetailsToggleEventTask(ToggleState oldState, ToggleState newState)
@@ -206,7 +210,7 @@ void HTMLDetailsElement::attributeChanged(const QualifiedName& name, const AtomS
     if (name == openAttr) {
         if (oldValue != newValue) {
             RefPtr root = shadowRoot();
-            RefPtr defaultSlot = m_defaultSlot;
+            RefPtr defaultSlot = m_defaultSlot.copyRef();
             ASSERT(root);
             auto isOpen = !newValue.isNull();
             Style::PseudoClassChangeInvalidation styleInvalidation(*this, CSSSelector::PseudoClass::Open, isOpen);
@@ -290,5 +294,15 @@ bool HTMLDetailsElement::isOpen() const
 {
     return m_isOpen;
 }
+
+template<typename Visitor>
+void HTMLDetailsElement::visitGCMembers(Visitor& visitor) const
+{
+    HTMLElement::visitGCMembers(visitor);
+    m_defaultSlot.visit(visitor, *this);
+}
+
+template void HTMLDetailsElement::visitGCMembers(JSC::AbstractSlotVisitor&) const;
+template void HTMLDetailsElement::visitGCMembers(JSC::SlotVisitor&) const;
 
 } // namespace WebCore

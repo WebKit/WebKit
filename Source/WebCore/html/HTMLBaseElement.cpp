@@ -26,12 +26,13 @@
 #include "Document.h"
 #include "ElementInlines.h"
 #include "HTMLNames.h"
+#include "JSHTMLBaseElement.h"
 #include "TextResourceDecoder.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLBaseElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLBaseElement);
 
 using namespace HTMLNames;
 
@@ -41,16 +42,16 @@ inline HTMLBaseElement::HTMLBaseElement(const QualifiedName& tagName, Document& 
     ASSERT(hasTagName(baseTag));
 }
 
-Ref<HTMLBaseElement> HTMLBaseElement::create(const QualifiedName& tagName, Document& document)
+HTMLBaseElement& HTMLBaseElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new HTMLBaseElement(tagName, document));
+    return *new HTMLBaseElement(tagName, document);
 }
 
 void HTMLBaseElement::attributeChanged(const QualifiedName& name, const AtomString& oldValue, const AtomString& newValue, AttributeModificationReason attributeModificationReason)
 {
     if (name == hrefAttr || name == targetAttr) {
         if (isConnected())
-            protect(document())->processBaseElement();
+            document().processBaseElement();
     } else
         HTMLElement::attributeChanged(name, oldValue, newValue, attributeModificationReason);
 }
@@ -59,7 +60,7 @@ Node::NeedsPostConnectionSteps HTMLBaseElement::insertionSteps(InsertionType ins
 {
     HTMLElement::insertionSteps(insertionType, parentOfInsertedTree);
     if (insertionType.connectedToDocument)
-        protect(document())->processBaseElement();
+        document().processBaseElement();
     return NeedsPostConnectionSteps::No;
 }
 
@@ -67,7 +68,7 @@ void HTMLBaseElement::removingSteps(RemovalType removalType, ContainerNode& oldP
 {
     HTMLElement::removingSteps(removalType, oldParentOfRemovedTree);
     if (removalType.disconnectedFromDocument)
-        protect(document())->processBaseElement();
+        document().processBaseElement();
 }
 
 bool HTMLBaseElement::isURLAttribute(const Attribute& attribute) const
@@ -88,7 +89,7 @@ String HTMLBaseElement::href() const
     if (url.isNull())
         url = emptyAtom();
 
-    Ref document = this->document();
+    GCKeepAliveRef document = this->document();
     auto urlRecord = document->encodingParseURL(url, document->fallbackBaseURL());
     if (!urlRecord.isValid())
         return url;

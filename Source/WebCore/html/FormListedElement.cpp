@@ -66,7 +66,7 @@ FormListedElement::~FormListedElement() = default;
 
 void FormListedElement::didMoveToNewDocument()
 {
-    Ref element = asHTMLElement();
+    GCKeepAliveRef element = asHTMLElement();
     if (element->hasAttributeWithoutSynchronization(formAttr) && element->isConnected())
         resetFormAttributeTargetObserver();
 }
@@ -148,7 +148,7 @@ void FormListedElement::formOwnerRemovedFromTree(const Node& formRoot)
 void FormListedElement::setFormInternal(RefPtr<HTMLFormElement>&& newForm)
 {
     willChangeForm();
-    if (RefPtr oldForm = form())
+    if (auto* oldForm = form())
         oldForm->unregisterFormListedElement(*this);
     FormAssociatedElement::setFormInternal(newForm.copyRef());
     if (newForm)
@@ -176,12 +176,12 @@ void FormListedElement::formWillBeDestroyed()
 
 void FormListedElement::resetFormOwner()
 {
-    RefPtr originalForm = form();
-    Ref element = asHTMLElement();
-    setForm(findAssociatedForm(element.get(), originalForm.get()));
-    RefPtr newForm = form();
+    GCKeepAlivePtr originalForm = form();
+    auto& element = asHTMLElement();
+    setForm(findAssociatedForm(element, originalForm.get()));
+    GCKeepAlivePtr newForm = form();
     if (newForm && newForm != originalForm && newForm->isConnected())
-        protect(element->document())->didAssociateFormControl(element.get());
+        element.document().didAssociateFormControl(element);
 }
 
 void FormListedElement::parseAttribute(const QualifiedName& name, const AtomString& value)
@@ -192,17 +192,17 @@ void FormListedElement::parseAttribute(const QualifiedName& name, const AtomStri
 
 void FormListedElement::parseFormAttribute(const AtomString& value)
 {
-    Ref element = asHTMLElement();
+    GCKeepAliveRef element = asHTMLElement();
     if (value.isNull()) {
         // The form attribute removed. We need to reset form owner here.
-        RefPtr originalForm = form();
+        GCKeepAlivePtr originalForm = form();
         // Instead of calling setForm(findAssociatedForm(&element, originalForm.get())) here,
         // we effectively perform setForm(findAssociatedForm(&element, nullptr)) because
         // it's known that originalForm is obsolete and can't be used as a fallback.
         setForm(HTMLFormElement::findClosestFormAncestor(element.get()));
-        RefPtr newForm = form();
+        GCKeepAlivePtr newForm = form();
         if (newForm && newForm != originalForm && newForm->isConnected())
-            protect(element->document())->didAssociateFormControl(element.get());
+            element->document().didAssociateFormControl(element.get());
         m_formAttributeTargetObserver = nullptr;
     } else {
         resetFormOwner();

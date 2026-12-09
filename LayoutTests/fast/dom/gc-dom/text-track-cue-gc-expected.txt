@@ -1,0 +1,25 @@
+GC-allocated TextTrackCue, VTTCue, DataCue and VTTRegion: identity and expandos of cues in a track and of a cue's region, collection of cues and regions that only reference each other, and no document leaks through exposed cues.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS track.cues[0].expando is "vtt cue"
+PASS track.cues[0].constructor.name is "VTTCue"
+PASS track.cues[0].track is track
+PASS track.cues[0].region.id is "region"
+PASS track.cues[0].region.expando is "region expando"
+PASS metadataTrack.cues[0].expando is "data cue"
+PASS metadataTrack.cues[0].value is "data value"
+PASS metadataTrack.cues[0].constructor.name is "DataCue"
+PASS track.cues[0].dispatchEvent(new Event('enter')) is true
+PASS listenerCalls is 2
+PASS cycleCueRef.deref() is undefined.
+PASS cycleRegionRef.deref() is undefined.
+PASS removedCueRef.deref() is undefined.
+PASS aliveDocumentCount(frameDocumentIdentifiers) <= removedFramesAllowedToSurvive is true
+PASS track.cues[0].expando is "vtt cue"
+PASS track.cues[0].region.expando is "region expando"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

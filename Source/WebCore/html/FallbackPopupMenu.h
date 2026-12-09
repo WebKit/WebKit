@@ -61,7 +61,8 @@ private:
     void updateFromElementTimerFired();
 
     WeakPtr<HTMLSelectElement, WeakPtrImplWithEventTargetData> m_element;
-    RefPtr<HTMLElement> m_container;
+    // In the select element's user agent shadow tree, which keeps it; weak with GC nodes (phase3-spec §8.1).
+    WeakPtr<HTMLElement, WeakPtrImplWithEventTargetData> m_container;
     RefPtr<EventListener> m_dismissListener;
     RunLoop::Timer m_updateTimer;
 };

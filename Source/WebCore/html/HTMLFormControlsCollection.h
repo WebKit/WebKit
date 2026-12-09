@@ -48,7 +48,7 @@ class HTMLImageElement;
 // The famous <table><tr><form><td> problem.
 
 class HTMLFormControlsCollection final : public CachedHTMLCollection<HTMLFormControlsCollection> {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLFormControlsCollection);
+    WEBCORE_MAKE_GC_ALLOCATED(HTMLFormControlsCollection);
 public:
     static Ref<HTMLFormControlsCollection> create(ContainerNode&, CollectionType);
     virtual ~HTMLFormControlsCollection();
@@ -61,13 +61,21 @@ public:
     // For CachedHTMLCollection.
     NODELETE HTMLElement* customElementAfter(Element*) const;
 
+    template<typename Visitor> void visitGCMembers(Visitor& visitor) const
+    {
+        CachedHTMLCollection::visitGCMembers(visitor);
+        m_cachedElement.visit(visitor, *this);
+    }
+
 private:
     explicit HTMLFormControlsCollection(ContainerNode&);
 
     void invalidateCacheForDocument(Document&) override;
     void updateNamedElementCache() const override;
 
-    mutable CheckedPtr<Element> m_cachedElement;
+    // Only compared, never dereferenced; reset by invalidation. A traced edge after the Node flip,
+    // never a pin (the collection is reachable from its form, so a pin would root the form's tree).
+    mutable GCMember<Element> m_cachedElement;
     mutable unsigned m_cachedElementOffsetInArray { 0 };
 };
 

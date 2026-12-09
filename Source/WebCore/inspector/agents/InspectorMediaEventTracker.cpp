@@ -154,30 +154,30 @@ void InspectorMediaEventTracker::reset(RemoveEventListeners removeEventListeners
 
 void InspectorMediaEventTracker::eventDidResetAfterDispatch(const Event& event)
 {
-    m_dispatchedEvents.remove(&event);
+    m_dispatchedEvents.remove(event);
 }
 
 void InspectorMediaEventTracker::handleEvent(Event& event)
 {
-    RefPtr currentTarget = dynamicDowncast<Node>(event.currentTarget());
+    GCKeepAlivePtr currentTarget = dynamicDowncast<Node>(event.currentTarget());
     if (!currentTarget || !m_instrumentedNodes.contains(*currentTarget))
         return;
 
-    RefPtr node = dynamicDowncast<Node>(event.target());
-    if (!node || m_dispatchedEvents.contains(&event))
+    GCKeepAlivePtr node = dynamicDowncast<Node>(event.target());
+    if (!node || m_dispatchedEvents.contains(event))
         return;
 
     auto nodeId = m_client->pushNodePathForMediaEvent(*node);
     if (!nodeId)
         return;
 
-    m_dispatchedEvents.add(&event);
+    m_dispatchedEvents.add(event);
 
     RefPtr<JSON::Object> data = JSON::Object::create();
 
 #if ENABLE(FULLSCREEN_API)
     if (event.type() == eventNames().webkitfullscreenchangeEvent || event.type() == eventNames().fullscreenchangeEvent)
-        data->setBoolean("enabled"_s, !!protect(protect(node->document())->fullscreen())->fullscreenElement());
+        data->setBoolean("enabled"_s, !!protect(keepAlive(node->document())->fullscreen())->fullscreenElement());
 #endif // ENABLE(FULLSCREEN_API)
 
     m_client->mediaEventDidFire(nodeId, event.type(), data->size() ? WTF::move(data) : nullptr);

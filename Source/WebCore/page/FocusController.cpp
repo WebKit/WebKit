@@ -183,19 +183,19 @@ static void clearSelectionIfNeeded(LocalFrame* oldFocusedFrame, LocalFrame* newF
         return;
 
     if (newFocusedNode) {
-        RefPtr selectionStartNode = selection.start().deprecatedNode();
+        auto* selectionStartNode = selection.start().deprecatedNode();
         if (newFocusedNode->contains(selectionStartNode) || selectionStartNode->shadowHost() == newFocusedNode)
             return;
     }
 
-    if (RefPtr mousePressNode = newFocusedFrame ? newFocusedFrame->eventHandler().mousePressNode() : nullptr) {
+    if (auto* mousePressNode = newFocusedFrame ? newFocusedFrame->eventHandler().mousePressNode() : nullptr) {
         RefPtr root = selection.rootEditableElement();
         if (root) {
             // Don't clear the selection for contentEditable elements, but do clear it for input and textarea. See bug 38696.
 
             RefPtr host = root->shadowHost();
             // FIXME: Seems likely we can just do the check on "host" here instead of "rootOrHost".
-            RefPtr rootOrHost = host ? host : root;
+            auto* rootOrHost = (host ? host : root).get();
             if (!is<HTMLInputElement>(*rootOrHost) && !is<HTMLTextAreaElement>(*rootOrHost))
                 return;
         } else if (!mousePressNode->canStartSelection()) {
@@ -397,7 +397,7 @@ Variant<RefPtr<Element>, RefPtr<Frame>> FocusNavigationScope::owner() const
         return m_slotElement.get();
 
     ASSERT(m_treeScopeRootNode);
-    if (RefPtr shadowRoot = dynamicDowncast<ShadowRoot>(*m_treeScopeRootNode))
+    if (auto* shadowRoot = dynamicDowncast<ShadowRoot>(*m_treeScopeRootNode))
         return shadowRoot->host();
     if (invokerForOpenPopover(m_treeScopeRootNode.get()))
         return downcast<Element>(m_treeScopeRootNode.get());
@@ -420,14 +420,14 @@ FocusNavigationScope FocusNavigationScope::scopeOf(Node& startingNode)
             if (isFocusScopeOwner(*slot))
                 return FocusNavigationScope(*slot, SlotKind::Assigned);
         }
-        if (RefPtr shadowRoot = dynamicDowncast<ShadowRoot>(currentNode))
+        if (auto* shadowRoot = dynamicDowncast<ShadowRoot>(currentNode))
             return FocusNavigationScope(*shadowRoot);
         if (invokerForOpenPopover(currentNode.get()))
             return FocusNavigationScope(downcast<Element>(*currentNode));
         parentNode = currentNode->parentNode();
         // The scope of a fallback content of a HTMLSlotElement is the slot element
         // but the scope of a HTMLSlotElement is its parent scope.
-        if (RefPtr slot = dynamicDowncast<HTMLSlotElement>(parentNode); slot && !slot->assignedNodes())
+        if (auto* slot = dynamicDowncast<HTMLSlotElement>(parentNode); slot && !slot->assignedNodes())
             return FocusNavigationScope(*slot, SlotKind::Fallback);
     }
     ASSERT(root);
@@ -437,7 +437,7 @@ FocusNavigationScope FocusNavigationScope::scopeOf(Node& startingNode)
 FocusNavigationScope FocusNavigationScope::scopeOwnedByScopeOwner(Element& element)
 {
     ASSERT(element.shadowRoot() || is<HTMLSlotElement>(element) || invokerForOpenPopover(&element) || openPopoverForInvoker(&element));
-    if (RefPtr slot = dynamicDowncast<HTMLSlotElement>(element))
+    if (auto* slot = dynamicDowncast<HTMLSlotElement>(element))
         return FocusNavigationScope(*slot, slot->assignedNodes() ? SlotKind::Assigned : SlotKind::Fallback);
     if (element.shadowRoot())
         return FocusNavigationScope(*element.shadowRoot());
@@ -465,7 +465,7 @@ static inline void dispatchEventsOnWindowAndFocusedElement(Document* document, b
             return;
     }
 
-    if (RefPtr focusedElement = document->focusedElement(); !focused && focusedElement) {
+    if (auto* focusedElement = document->focusedElement(); !focused && focusedElement) {
         if (focusedElement->transferredFocusToPicker()) {
             // The webpage lost focus because the focused element transferred focus to
             // a non-web-content picker when it was activated. We don't want to post any
@@ -474,7 +474,7 @@ static inline void dispatchEventsOnWindowAndFocusedElement(Document* document, b
             return;
         }
 
-        if (RefPtr formControlElement = dynamicDowncast<HTMLFormControlElement>(*focusedElement)) {
+        if (auto* formControlElement = dynamicDowncast<HTMLFormControlElement>(*focusedElement)) {
             if (formControlElement->wasChangedSinceLastFormControlChangeEvent())
                 formControlElement->dispatchFormControlChangeEvent();
         }
@@ -484,7 +484,7 @@ static inline void dispatchEventsOnWindowAndFocusedElement(Document* document, b
     }
 
     document->dispatchWindowEvent(Event::create(focused ? eventNames().focusEvent : eventNames().blurEvent, Event::CanBubble::No, Event::IsCancelable::No));
-    if (RefPtr focusedElement = document->focusedElement(); focused && focusedElement) {
+    if (auto* focusedElement = document->focusedElement(); focused && focusedElement) {
         focusedElement->dispatchFocusEvent(nullptr, { });
         focusedElement->dispatchFocusInEventIfNeeded(nullptr);
     }
@@ -543,9 +543,9 @@ void FocusController::setFocusedFrame(Frame* frame, BroadcastFocusedFrame broadc
     if (RefPtr oldFrameView = oldFrame ? oldFrame->view() : nullptr) {
         oldFrameView->stopKeyboardScrollAnimation();
         protect(oldFrame->selection())->setFocused(false);
-        protect(oldFrame->document())->dispatchWindowEvent(Event::create(eventNames().blurEvent, Event::CanBubble::No, Event::IsCancelable::No));
+        oldFrame->document()->dispatchWindowEvent(Event::create(eventNames().blurEvent, Event::CanBubble::No, Event::IsCancelable::No));
         for (Ref localFrame : inclusiveAncestorFrames<LocalFrame>(*oldFrame))
-            protect(localFrame->document())->updateServiceWorkerClientData();
+            localFrame->document()->updateServiceWorkerClientData();
     }
 
 #if PLATFORM(COCOA)
@@ -555,9 +555,9 @@ void FocusController::setFocusedFrame(Frame* frame, BroadcastFocusedFrame broadc
 
     if (newFrame && newFrame->view() && isFocused()) {
         protect(newFrame->selection())->setFocused(true);
-        protect(newFrame->document())->dispatchWindowEvent(Event::create(eventNames().focusEvent, Event::CanBubble::No, Event::IsCancelable::No));
+        newFrame->document()->dispatchWindowEvent(Event::create(eventNames().focusEvent, Event::CanBubble::No, Event::IsCancelable::No));
         for (Ref localFrame : inclusiveAncestorFrames<LocalFrame>(*newFrame))
-            protect(localFrame->document())->updateServiceWorkerClientData();
+            localFrame->document()->updateServiceWorkerClientData();
     } else if (RefPtr remoteFrame = dynamicDowncast<RemoteFrame>(frame))
         remoteFrameWillGainFocus(*remoteFrame);
 
@@ -575,7 +575,7 @@ void FocusController::setFocusedFrame(Frame* frame, BroadcastFocusedFrame broadc
 void FocusController::remoteFrameWillGainFocus(RemoteFrame& remoteFrame)
 {
     RefPtr localMainFrame = m_page->localMainFrame();
-    if (CheckedPtr cache = localMainFrame ? protect(localMainFrame->document())->existingAXObjectCache() : nullptr)
+    if (CheckedPtr cache = localMainFrame ? localMainFrame->document()->existingAXObjectCache() : nullptr)
         cache->onRemoteFrameGainedFocus(remoteFrame);
 }
 
@@ -611,7 +611,7 @@ void FocusController::setFocusedInternal()
 
 FocusableElementSearchResult FocusController::findFocusableElementStartingWithLocalFrame(FocusDirection direction, const FocusEventData& focusEventData, LocalFrame& frame, ShouldFocusElement shouldFocusElement)
 {
-    RefPtr document = frame.document();
+    GCKeepAlivePtr document = frame.document();
     if (!document)
         return { nullptr };
 
@@ -627,7 +627,7 @@ FocusableElementSearchResult FocusController::findFocusableElementStartingWithLo
 
 FocusableElementSearchResult FocusController::findFocusableElementContinuingFromFrame(FocusDirection direction, WebCore::FrameIdentifier frameID, const FocusEventData& focusEventData, LocalFrame& localFrame, ShouldFocusElement shouldFocusElement)
 {
-    RefPtr ownerElement = localFrame.page()->chrome().client().frameOwnerElementForFrameID(frameID);
+    auto* ownerElement = localFrame.page()->chrome().client().frameOwnerElementForFrameID(frameID);
 
     if (!ownerElement)
         return { nullptr };
@@ -652,7 +652,7 @@ FocusableElementSearchResult FocusController::findFocusableElementContinuingFrom
         }
 
         // Chrome doesn't want focus, so we should wrap focus.
-        RefPtr localTopDocument = protect(m_page)->localTopDocument();
+        GCKeepAlivePtr localTopDocument = protect(m_page)->localTopDocument();
         if (!localTopDocument)
             return findResult;
 
@@ -663,8 +663,8 @@ FocusableElementSearchResult FocusController::findFocusableElementContinuingFrom
     }
 
     if (shouldFocusElement == ShouldFocusElement::Yes) {
-        RefPtr element = findResult.element;
-        setFocusedFrame(protect(protect(element->document())->frame()));
+        auto* element = findResult.element.get();
+        setFocusedFrame(protect(keepAlive(element->document())->frame()));
         element->focus({ { }, { }, SelectionRestorationMode::SelectAll, direction, { }, { }, FocusVisibility::Visible });
     }
 
@@ -708,7 +708,7 @@ FocusableElementSearchResult FocusController::findFocusableElementDescendingInto
         RefPtr localContentFrame = dynamicDowncast<LocalFrame>(owner->contentFrame());
         if (!localContentFrame || !localContentFrame->document())
             break;
-        protect(localContentFrame->document())->updateLayoutIgnorePendingStylesheets();
+        localContentFrame->document()->updateLayoutIgnorePendingStylesheets();
         auto findResult = findFocusableElementWithinScope(direction, FocusNavigationScope::scopeOwnedByIFrame(*owner), nullptr, focusEventData, shouldFocusElement);
         if (!findResult.element)
             break;
@@ -726,8 +726,8 @@ bool FocusController::setInitialFocus(FocusDirection direction, KeyboardEvent* p
     // into the web area again, even if focus did not change within WebCore. PostNotification is called instead
     // of handleFocusedUIElementChanged, because this will send the notification even if the element is the same.
     RefPtr focusedOrMainFrame = this->focusedOrMainFrame();
-    if (CheckedPtr cache = focusedOrMainFrame ? protect(focusedOrMainFrame->document())->existingAXObjectCache() : nullptr)
-        cache->onDocumentInitialFocus(protect(*focusedOrMainFrame->document()));
+    if (CheckedPtr cache = focusedOrMainFrame ? focusedOrMainFrame->document()->existingAXObjectCache() : nullptr)
+        cache->onDocumentInitialFocus(*focusedOrMainFrame->document());
 
     return didAdvanceFocus;
 }
@@ -758,7 +758,7 @@ bool FocusController::relinquishFocusToChrome(FocusDirection direction)
     if (!frame)
         return false;
 
-    RefPtr document = frame->document();
+    GCKeepAlivePtr document = frame->document();
     if (!document)
         return false;
 
@@ -779,7 +779,7 @@ bool FocusController::advanceFocusInDocumentOrder(FocusDirection direction, cons
     if (!frame)
         return false;
 
-    RefPtr document = frame->document();
+    GCKeepAlivePtr document = frame->document();
     if (!document)
         return false;
 
@@ -824,7 +824,7 @@ FocusableElementSearchResult FocusController::findFocusableElementInDocumentOrde
         }
 
         // Chrome doesn't want focus, so we should wrap focus.
-        RefPtr localTopDocument = protect(m_page)->localTopDocument();
+        GCKeepAlivePtr localTopDocument = protect(m_page)->localTopDocument();
         if (!localTopDocument)
             return findResult;
         findResult = findFocusableElementAcrossFocusScope(direction, FocusNavigationScope::scopeOf(*localTopDocument), nullptr, focusEventData, shouldFocusElement);
@@ -845,7 +845,7 @@ FocusableElementSearchResult FocusController::findFocusableElementInDocumentOrde
         return findResult;
     }
 
-    if (RefPtr owner = dynamicDowncast<HTMLFrameOwnerElement>(*element); owner && (!is<HTMLPlugInElement>(*element) || !element->isKeyboardFocusable(focusEventData))) {
+    if (auto* owner = dynamicDowncast<HTMLFrameOwnerElement>(*element); owner && (!is<HTMLPlugInElement>(*element) || !element->isKeyboardFocusable(focusEventData))) {
         // We focus frames rather than frame owners.
         // FIXME: We should not focus frames that have no scrollbars, as focusing them isn't useful to the user.
         if (!owner->contentFrame())
@@ -862,7 +862,7 @@ FocusableElementSearchResult FocusController::findFocusableElementInDocumentOrde
     // that because some elements (e.g. HTMLInputElement and HTMLTextAreaElement) do extra work in
     // their focus() methods.
 
-    Ref newDocument = element->document();
+    GCKeepAliveRef newDocument = element->document();
 
     if (newDocument.ptr() != document && shouldFocusElement == ShouldFocusElement::Yes)
         document->setFocusedElement(nullptr);
@@ -997,9 +997,9 @@ FocusableElementSearchResult FocusController::findFocusableElementWithinScope(Fo
 
 FocusableElementSearchResult FocusController::nextFocusableElementWithinScope(const FocusNavigationScope& scope, Node* start, const FocusEventData& focusEventData)
 {
-    RefPtr<Node> current = start;
+    Node* current = start;
     while (true) {
-        RefPtr found = nextFocusableElementOrScopeOwner(scope, current.get(), focusEventData);
+        RefPtr found = nextFocusableElementOrScopeOwner(scope, current, focusEventData);
         if (!found)
             return { nullptr };
         if (isNonFocusableScopeOwner(*found, focusEventData)) {
@@ -1008,7 +1008,7 @@ FocusableElementSearchResult FocusController::nextFocusableElementWithinScope(co
             auto foundInInnerFocusScope = nextFocusableElementWithinScope(FocusNavigationScope::scopeOwnedByScopeOwner(*found), 0, focusEventData);
             if (foundInInnerFocusScope.element)
                 return foundInInnerFocusScope;
-            current = found;
+            current = found.get();
             continue;
         }
         return { found };
@@ -1017,9 +1017,9 @@ FocusableElementSearchResult FocusController::nextFocusableElementWithinScope(co
 
 FocusableElementSearchResult FocusController::previousFocusableElementWithinScope(const FocusNavigationScope& scope, Node* start, const FocusEventData& focusEventData)
 {
-    RefPtr<Node> current = start;
+    Node* current = start;
     while (true) {
-        RefPtr found = previousFocusableElementOrScopeOwner(scope, current.get(), focusEventData);
+        RefPtr found = previousFocusableElementOrScopeOwner(scope, current, focusEventData);
         if (!found)
             return { nullptr };
         if (isFocusableScopeOwner(*found, focusEventData)) {
@@ -1035,7 +1035,7 @@ FocusableElementSearchResult FocusController::previousFocusableElementWithinScop
                 return foundInInnerFocusScope;
             if (RefPtr popover = openPopoverForInvoker(found.get()); popover && !isFocusScopeOwner(*found) && popover->isKeyboardFocusable(focusEventData))
                 return { WTF::move(popover) };
-            current = found;
+            current = found.get();
             continue;
         }
         return { found };
@@ -1052,8 +1052,8 @@ RefPtr<Element> FocusController::findFocusableElementOrScopeOwner(FocusDirection
 RefPtr<Element> FocusController::findElementWithExactTabIndex(const FocusNavigationScope& scope, Node* start, int tabIndex, const FocusEventData& focusEventData, FocusDirection direction)
 {
     // Search is inclusive of start
-    for (RefPtr node = start; node; node = direction == FocusDirection::Forward ? scope.nextInScope(node.get()) : scope.previousInScope(node.get())) {
-        RefPtr element = dynamicDowncast<Element>(*node);
+    for (auto* node = start; node; node = direction == FocusDirection::Forward ? scope.nextInScope(node) : scope.previousInScope(node)) {
+        auto* element = dynamicDowncast<Element>(*node);
         if (!element)
             continue;
         if (isFocusableElementOrScopeOwner(*element, focusEventData) && shadowAdjustedTabIndex(*element, focusEventData) == tabIndex)
@@ -1067,13 +1067,13 @@ static Element* nextElementWithGreaterTabIndex(const FocusNavigationScope& scope
     // Search is inclusive of start
     int winningTabIndex = std::numeric_limits<int>::max();
     Element* winner = nullptr;
-    for (RefPtr node = scope.firstNodeInScope(); node; node = scope.nextInScope(node.get())) {
-        RefPtr candidate = dynamicDowncast<Element>(*node);
+    for (auto* node = scope.firstNodeInScope(); node; node = scope.nextInScope(node)) {
+        auto* candidate = dynamicDowncast<Element>(*node);
         if (!candidate)
             continue;
         int candidateTabIndex = shadowAdjustedTabIndex(*candidate, focusEventData);
         if (isFocusableElementOrScopeOwner(*candidate, focusEventData) && candidateTabIndex > tabIndex && (!winner || candidateTabIndex < winningTabIndex)) {
-            winner = candidate.get();
+            winner = candidate;
             winningTabIndex = candidateTabIndex;
         }
     }
@@ -1086,13 +1086,13 @@ static Element* previousElementWithLowerTabIndex(const FocusNavigationScope& sco
     // Search is inclusive of start
     int winningTabIndex = 0;
     Element* winner = nullptr;
-    for (RefPtr node = start; node; node = scope.previousInScope(node.get())) {
-        RefPtr element = dynamicDowncast<Element>(*node);
+    for (auto* node = start; node; node = scope.previousInScope(node)) {
+        auto* element = dynamicDowncast<Element>(*node);
         if (!element)
             continue;
         int currentTabIndex = shadowAdjustedTabIndex(*element, focusEventData);
         if (isFocusableElementOrScopeOwner(*element, focusEventData) && currentTabIndex < tabIndex && currentTabIndex > winningTabIndex) {
-            winner = element.get();
+            winner = element;
             winningTabIndex = currentTabIndex;
         }
     }
@@ -1116,14 +1116,14 @@ FocusableElementSearchResult FocusController::previousFocusableElement(Node& sta
 RefPtr<Element> FocusController::nextFocusableElementOrScopeOwner(const FocusNavigationScope& scope, Node* start, const FocusEventData& focusEventData)
 {
     int startTabIndex = 0;
-    if (RefPtr element = dynamicDowncast<Element>(start))
+    if (auto* element = dynamicDowncast<Element>(start))
         startTabIndex = shadowAdjustedTabIndex(*element, focusEventData);
 
     if (start) {
         // If a node is excluded from the normal tabbing cycle, the next focusable node is determined by tree order
         if (startTabIndex < 0) {
-            for (RefPtr node = scope.nextInScope(start); node; node = scope.nextInScope(node.get())) {
-                RefPtr element = dynamicDowncast<Element>(*node);
+            for (auto* node = scope.nextInScope(start); node; node = scope.nextInScope(node)) {
+                auto* element = dynamicDowncast<Element>(*node);
                 if (!element)
                     continue;
                 if (isFocusableElementOrScopeOwner(*element, focusEventData) && shadowAdjustedTabIndex(*element, focusEventData) >= 0)
@@ -1152,27 +1152,27 @@ RefPtr<Element> FocusController::nextFocusableElementOrScopeOwner(const FocusNav
 
 RefPtr<Element> FocusController::previousFocusableElementOrScopeOwner(const FocusNavigationScope& scope, Node* start, const FocusEventData& focusEventData)
 {
-    RefPtr<Node> last = nullptr;
-    for (RefPtr node = scope.lastNodeInScope(); node; node = scope.lastChildInScope(*node))
+    Node* last = nullptr;
+    for (auto* node = scope.lastNodeInScope(); node; node = scope.lastChildInScope(*node))
         last = node;
     if (!last)
         return nullptr;
 
     // First try to find the last node in the scope that comes before start and has the same tabindex as start.
     // If start is null, find the last node in the scope with a tabindex of 0.
-    RefPtr<Node> startingNode;
+    GCKeepAlivePtr<Node> startingNode;
     int startingTabIndex = 0;
     if (start) {
         startingNode = scope.previousInScope(start);
-        if (RefPtr element = dynamicDowncast<Element>(*start))
+        if (auto* element = dynamicDowncast<Element>(*start))
             startingTabIndex = shadowAdjustedTabIndex(*element, focusEventData);
     } else
         startingNode = last;
 
     // However, if a node is excluded from the normal tabbing cycle, the previous focusable node is determined by tree order
     if (startingTabIndex < 0) {
-        for (RefPtr node = startingNode; node; node = scope.previousInScope(node.get())) {
-            RefPtr element = dynamicDowncast<Element>(*node);
+        for (auto* node = startingNode.get(); node; node = scope.previousInScope(node)) {
+            auto* element = dynamicDowncast<Element>(*node);
             if (!element)
                 continue;
             if (isFocusableElementOrScopeOwner(*element, focusEventData) && shadowAdjustedTabIndex(*element, focusEventData) >= 0)
@@ -1190,14 +1190,14 @@ RefPtr<Element> FocusController::previousFocusableElementOrScopeOwner(const Focu
     // 1) has the highest non-zero tabindex (that is less than start's tabindex), and
     // 2) comes last in the scope, if there's a tie.
     startingTabIndex = (start && startingTabIndex) ? startingTabIndex : std::numeric_limits<int>::max();
-    return previousElementWithLowerTabIndex(scope, last.get(), startingTabIndex, focusEventData);
+    return previousElementWithLowerTabIndex(scope, last, startingTabIndex, focusEventData);
 }
 
 static bool relinquishesEditingFocus(Element& element)
 {
     ASSERT(element.hasEditableStyle());
 
-    RefPtr root = element.rootEditableElement();
+    GCKeepAlivePtr root = element.rootEditableElement();
     RefPtr frame = element.document().frame();
     if (!frame || !root)
         return false;
@@ -1238,7 +1238,7 @@ bool FocusController::setFocusedElement(Element* element, Frame* newFocusedFrame
 {
     RefPtr newLocalFocusedFrame { dynamicDowncast<LocalFrame>(newFocusedFrame) };
     RefPtr oldFocusedFrame = localFocusedFrame();
-    RefPtr oldDocument = oldFocusedFrame ? oldFocusedFrame->document() : nullptr;
+    GCKeepAlivePtr oldDocument = oldFocusedFrame ? oldFocusedFrame->document() : nullptr;
     
     RefPtr oldFocusedElement = oldDocument ? oldDocument->focusedElement() : nullptr;
     Ref page = m_page.get();
@@ -1250,7 +1250,7 @@ bool FocusController::setFocusedElement(Element* element, Frame* newFocusedFrame
             return true;
         }
         if (newLocalFocusedFrame) {
-            RefPtr newFocusedDocument = newLocalFocusedFrame->document();
+            auto* newFocusedDocument = newLocalFocusedFrame->document();
             if (newFocusedDocument && newFocusedDocument != oldDocument)
                 newFocusedDocument->setFocusedElement(nullptr);
         }
@@ -1268,7 +1268,7 @@ bool FocusController::setFocusedElement(Element* element, Frame* newFocusedFrame
         if (oldDocument)
             oldDocument->setFocusedElement(nullptr);
         if (newLocalFocusedFrame) {
-            RefPtr newFocusedDocument = newLocalFocusedFrame->document();
+            auto* newFocusedDocument = newLocalFocusedFrame->document();
             if (newFocusedDocument && newFocusedDocument != oldDocument)
                 newFocusedDocument->setFocusedElement(nullptr);
         }
@@ -1276,7 +1276,7 @@ bool FocusController::setFocusedElement(Element* element, Frame* newFocusedFrame
         return true;
     }
 
-    Ref newDocument(element->document());
+    GCKeepAliveRef newDocument(element->document());
 
     if (newDocument->focusedElement() == element) {
         page->editorClient().setInputMethodState(element);
@@ -1438,7 +1438,7 @@ void FocusController::findFocusCandidateInContainer(const ContainerNode& contain
 {
     RefPtr focusedNode = (localFocusedFrame() && localFocusedFrame()->document()) ? localFocusedFrame()->document()->focusedElement() : nullptr;
 
-    RefPtr element = ElementTraversal::firstWithin(container);
+    GCKeepAlivePtr element = ElementTraversal::firstWithin(container);
     FocusCandidate current;
     current.rect = startingRect;
     current.focusableNode = focusedNode;
@@ -1498,25 +1498,25 @@ bool FocusController::advanceFocusDirectionallyInContainer(const ContainerNode& 
         ASSERT(is<LocalFrame>(frameElement->contentFrame()));
 
         if (focusCandidate.isOffscreenAfterScrolling) {
-            scrollInDirection(protect(focusCandidate.visibleNode->document()), direction);
+            scrollInDirection(focusCandidate.visibleNode->document(), direction);
             return true;
         }
         // Navigate into a new frame.
         LayoutRect rect;
         RefPtr focusedOrMainFrame = this->focusedOrMainFrame();
-        RefPtr focusedElement = focusedOrMainFrame ? focusedOrMainFrame->document()->focusedElement() : nullptr;
+        GCKeepAlivePtr focusedElement = focusedOrMainFrame ? focusedOrMainFrame->document()->focusedElement() : nullptr;
         if (focusedElement && !hasOffscreenRect(*focusedElement))
             rect = nodeRectInAbsoluteCoordinates(*focusedElement, true /* ignore border */);
-        protect(dynamicDowncast<LocalFrame>(frameElement->contentFrame())->document())->updateLayoutIgnorePendingStylesheets();
-        if (!advanceFocusDirectionallyInContainer(protect(*dynamicDowncast<LocalFrame>(frameElement->contentFrame())->document()), rect, direction, focusEventData)) {
+        dynamicDowncast<LocalFrame>(frameElement->contentFrame())->document()->updateLayoutIgnorePendingStylesheets();
+        if (!advanceFocusDirectionallyInContainer(*dynamicDowncast<LocalFrame>(frameElement->contentFrame())->document(), rect, direction, focusEventData)) {
             // The new frame had nothing interesting, need to find another candidate.
-            RefPtr visibleNode = focusCandidate.visibleNode.get();
+            GCKeepAlivePtr visibleNode = focusCandidate.visibleNode.get();
             return advanceFocusDirectionallyInContainer(container, nodeRectInAbsoluteCoordinates(*visibleNode, true), direction, focusEventData);
         }
         return true;
     }
 
-    if (RefPtr visibleNode = focusCandidate.visibleNode.get(); visibleNode && canScrollInDirection(*visibleNode, direction)) {
+    if (GCKeepAlivePtr visibleNode = focusCandidate.visibleNode.get(); visibleNode && canScrollInDirection(*visibleNode, direction)) {
         if (focusCandidate.isOffscreenAfterScrolling) {
             scrollInDirection(*visibleNode, direction);
             return true;
@@ -1524,19 +1524,19 @@ bool FocusController::advanceFocusDirectionallyInContainer(const ContainerNode& 
         // Navigate into a new scrollable container.
         LayoutRect startingRect;
         RefPtr focusedOrMainFrame = this->focusedOrMainFrame();
-        RefPtr focusedElement = focusedOrMainFrame ? focusedOrMainFrame->document()->focusedElement() : nullptr;
+        GCKeepAlivePtr focusedElement = focusedOrMainFrame ? focusedOrMainFrame->document()->focusedElement() : nullptr;
         if (focusedElement && !hasOffscreenRect(*focusedElement))
             startingRect = nodeRectInAbsoluteCoordinates(*focusedElement, true);
         return advanceFocusDirectionallyInContainer(*visibleNode, startingRect, direction, focusEventData);
     }
     if (focusCandidate.isOffscreenAfterScrolling) {
-        RefPtr container = focusCandidate.enclosingScrollableBox.get();
+        auto* container = focusCandidate.enclosingScrollableBox.get();
         scrollInDirection(*container, direction);
         return true;
     }
 
     // We found a new focus node, navigate to it.
-    RefPtr element = focusCandidate.focusableNode.get();
+    auto* element = focusCandidate.focusableNode.get();
     element->focus({ { }, { }, SelectionRestorationMode::SelectAll, direction });
     return true;
 }
@@ -1547,7 +1547,7 @@ bool FocusController::advanceFocusDirectionally(FocusDirection direction, const 
     if (!focusedOrMainFrame)
         return false;
 
-    RefPtr focusedDocument = focusedOrMainFrame->document();
+    GCKeepAlivePtr focusedDocument = focusedOrMainFrame->document();
     if (!focusedDocument)
         return false;
 
@@ -1556,11 +1556,11 @@ bool FocusController::advanceFocusDirectionally(FocusDirection direction, const 
     // Figure out the starting rect.
     RefPtr<ContainerNode> container = focusedDocument.get();
     LayoutRect startingRect;
-    if (RefPtr focusedElement = focusedDocument->focusedElement()) {
+    if (GCKeepAlivePtr focusedElement = focusedDocument->focusedElement()) {
         if (!hasOffscreenRect(*focusedElement)) {
             container = scrollableEnclosingBoxOrParentFrameForNodeInDirection(direction, *focusedElement);
             startingRect = nodeRectInAbsoluteCoordinates(*focusedElement, true /* ignore border */);
-        } else if (RefPtr area = dynamicDowncast<HTMLAreaElement>(*focusedElement); area && area->imageElement()) {
+        } else if (GCKeepAlivePtr area = dynamicDowncast<HTMLAreaElement>(*focusedElement); area && area->imageElement()) {
             container = scrollableEnclosingBoxOrParentFrameForNodeInDirection(direction, *area->imageElement());
             startingRect = virtualRectForAreaElementAndDirection(area.get(), direction);
         }
@@ -1593,11 +1593,11 @@ void FocusController::focusRepaintTimerFired()
     if (!focusedOrMainFrame)
         return;
 
-    RefPtr focusedDocument = focusedOrMainFrame->document();
+    GCKeepAlivePtr focusedDocument = focusedOrMainFrame->document();
     if (!focusedDocument)
         return;
 
-    RefPtr focusedElement = focusedDocument->focusedElement();
+    GCKeepAlivePtr focusedElement = focusedDocument->focusedElement();
     if (!focusedElement)
         return;
 

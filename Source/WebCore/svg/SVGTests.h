@@ -21,6 +21,7 @@
 
 #pragma once
 
+#include <WebCore/GCOwnedRef.h>
 #include <wtf/RobinHoodHashSet.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/WeakRef.h>
@@ -75,7 +76,10 @@ protected:
     SVGTests(SVGElement* contextElement);
 
 private:
-    WeakRef<SVGElement, WeakPtrImplWithEventTargetData> m_contextElement;
+    // This object itself: SVGTests is a base class of the element. The element's weak pointers are cleared
+    // before it is destroyed, and SVGElement::willBeDestroyedByGC() detaches the conditional processing
+    // properties through here (GCOwnedRef, GCOwnedRef.h).
+    GCOwnedRef<SVGElement> m_contextElement;
 };
 
 } // namespace WebCore

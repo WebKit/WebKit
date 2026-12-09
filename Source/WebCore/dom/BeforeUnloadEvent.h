@@ -29,7 +29,7 @@
 namespace WebCore {
 
 class BeforeUnloadEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(BeforeUnloadEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(BeforeUnloadEvent);
 public:
     static Ref<BeforeUnloadEvent> create()
     {

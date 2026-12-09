@@ -46,9 +46,15 @@ public:
     bool addToSetLike(const AtomString& state);
     bool removeFromSetLike(const AtomString& state);
     void clearFromSetLike();
-    void initializeSetLike(DOMSetAdapter&) { };
+    // A new wrapper (the first one, one in another world, or one created after the GC collected an unreachable
+    // one) starts with the C++ states: the wrapper's backing set must agree with m_states.
+    void initializeSetLike(DOMSetAdapter&) const;
 
     NODELETE bool has(const AtomString&) const;
+
+    // GenerateIsReachable=ImplElementRoot: the wrapper (its backing set and expandos) lives while the element does.
+    // GC thread (world stopped).
+    Element* element() const { return m_element.get(); }
 
 private:
     explicit CustomStateSet(Element& element)

@@ -28,7 +28,7 @@
 #if ENABLE(MODEL_ELEMENT_IMMERSIVE)
 
 #include <WebCore/Document.h>
-#include <WebCore/GCReachableRef.h>
+#include <WebCore/GCOwnedRef.h>
 #include <WebCore/ImmersiveElement.h>
 #include <wtf/Deque.h>
 #include <wtf/TZoneMalloc.h>
@@ -75,7 +75,7 @@ protected:
 private:
     using CompletionHandlerScope = Document::CompletionHandlerScope;
 
-    WeakRef<Document, WeakPtrImplWithEventTargetData> m_document;
+    GCOwnedRef<Document> m_document; // The owner.
     WeakPtr<ImmersiveElement> m_immersiveElement;
     void updateElementIsImmersive(ImmersiveElement*, bool);
 
@@ -101,7 +101,7 @@ private:
     enum class EmitErrorEvent : bool { No, Yes };
     void handleImmersiveError(ImmersiveElement*, const String& message, EmitErrorEvent, ExceptionCode, CompletionHandler<void(ExceptionOr<void>)>&&);
 
-    Deque<std::pair<EventType, GCReachableRef<Element>>> m_pendingEvents;
+    Deque<std::pair<EventType, Ref<Element>>> m_pendingEvents;
 };
 
 }

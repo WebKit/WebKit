@@ -32,12 +32,15 @@
 #include <JavaScriptCore/WeakInlines.h>
 #include <WebCore/DOMWrapperWorld.h>
 #include <WebCore/JSDOMBindingFacade.h>
+#include <WebCore/JSDOMGCWrapper.h>
 #include <WebCore/JSDOMGlobalObject.h>
 #include <WebCore/JSDOMWrapper.h>
 #include <WebCore/ScriptWrappableInlines.h>
 #include <WebCore/WebCoreTypedArrayController.h>
 
 namespace WebCore {
+
+class EventTarget;
 
 WEBCORE_EXPORT JSC::Structure* getCachedDOMStructure(const JSDOMGlobalObject&, const JSC::ClassInfo*);
 WEBCORE_EXPORT JSC::Structure* cacheDOMStructure(JSDOMGlobalObject&, JSC::Structure*, const JSC::ClassInfo*);
@@ -60,6 +63,15 @@ bool setInlineCachedWrapper(DOMWrapperWorld&, JSC::ArrayBuffer*, JSC::JSArrayBuf
 bool clearInlineCachedWrapper(DOMWrapperWorld&, void*, JSC::JSObject*);
 bool clearInlineCachedWrapper(DOMWrapperWorld&, ScriptWrappable*, JSC::JSObject* wrapper);
 bool clearInlineCachedWrapper(DOMWrapperWorld&, JSC::ArrayBuffer*, JSC::JSArrayBuffer* wrapper);
+
+// GC DOM Phase 3 (spec §2.8): EventTarget is not a ScriptWrappable, but every refcounted EventTarget is one, through
+// ScriptWrappableEventTarget or Node. These find it dynamically for code that has only an EventTarget (or a class
+// that is not statically a ScriptWrappable). Without them, an EventTarget* would silently pick the void* overloads
+// and keep main-world wrappers in the world's map instead of the object.
+template<typename T> concept EventTargetWithoutStaticScriptWrappable = std::derived_from<T, EventTarget> && !std::derived_from<T, ScriptWrappable>;
+template<EventTargetWithoutStaticScriptWrappable T> std::optional<JSC::JSObject*> getInlineCachedWrapper(DOMWrapperWorld&, T*);
+template<EventTargetWithoutStaticScriptWrappable T> bool setInlineCachedWrapper(DOMWrapperWorld&, T*, JSC::JSObject* wrapper, JSC::WeakHandleOwner* wrapperOwner);
+template<EventTargetWithoutStaticScriptWrappable T> bool clearInlineCachedWrapper(DOMWrapperWorld&, T*, JSC::JSObject* wrapper);
 
 template<typename DOMClass> JSC::JSObject* getCachedWrapper(DOMWrapperWorld&, DOMClass&);
 template<typename DOMClass> inline JSC::JSObject* getCachedWrapper(DOMWrapperWorld& world, Ref<DOMClass>& object) { return getCachedWrapper(world, object.get()); }
@@ -159,8 +171,34 @@ inline bool clearInlineCachedWrapper(DOMWrapperWorld& world, JSC::ArrayBuffer* d
     return true;
 }
 
+template<EventTargetWithoutStaticScriptWrappable T> inline std::optional<JSC::JSObject*> getInlineCachedWrapper(DOMWrapperWorld& world, T* domObject)
+{
+    if (auto* scriptWrappable = domObject->scriptWrappable())
+        return getInlineCachedWrapper(world, scriptWrappable);
+    return std::nullopt;
+}
+
+template<EventTargetWithoutStaticScriptWrappable T> inline bool setInlineCachedWrapper(DOMWrapperWorld& world, T* domObject, JSC::JSObject* wrapper, JSC::WeakHandleOwner* wrapperOwner)
+{
+    if (auto* scriptWrappable = domObject->scriptWrappable())
+        return setInlineCachedWrapper(world, scriptWrappable, wrapper, wrapperOwner);
+    return false;
+}
+
+template<EventTargetWithoutStaticScriptWrappable T> inline bool clearInlineCachedWrapper(DOMWrapperWorld& world, T* domObject, JSC::JSObject* wrapper)
+{
+    if (auto* scriptWrappable = domObject->scriptWrappable())
+        return clearInlineCachedWrapper(world, scriptWrappable, wrapper);
+    return false;
+}
+
 template<typename DOMClass> inline JSC::JSObject* getCachedWrapper(DOMWrapperWorld& world, DOMClass& domObject)
 {
+    if constexpr (IsGCAllocated<DOMClass>) {
+        if (world.isNormal())
+            return domObject.isGCExposed() ? JSC::asObject(gcCell(domObject)) : nullptr;
+        return getCachedGCWrapper(world, gcCell(domObject));
+    }
     if (auto wrapper = getInlineCachedWrapper(world, &domObject))
         return *wrapper;
     return world.wrappers().get(wrapperKey(&domObject));
@@ -168,6 +206,7 @@ template<typename DOMClass> inline JSC::JSObject* getCachedWrapper(DOMWrapperWor
 
 template<typename DOMClass, typename WrapperClass> inline void cacheWrapper(DOMWrapperWorld& world, DOMClass* domObject, WrapperClass* wrapper)
 {
+    static_assert(!IsGCAllocated<DOMClass>, "GC objects are their own main-world wrapper; isolated worlds use cacheOutOfLineGCWrapper");
     JSC::WeakHandleOwner* owner = wrapperOwner(world, domObject);
     if (setInlineCachedWrapper(world, domObject, wrapper, owner))
         return;
@@ -176,6 +215,7 @@ template<typename DOMClass, typename WrapperClass> inline void cacheWrapper(DOMW
 
 template<typename DOMClass, typename WrapperClass> inline void uncacheWrapper(DOMWrapperWorld& world, DOMClass* domObject, WrapperClass* wrapper)
 {
+    static_assert(!IsGCAllocated<DOMClass>, "GC objects are their own main-world wrapper; isolated worlds use uncacheOutOfLineGCWrapper");
     if (clearInlineCachedWrapper(world, domObject, wrapper))
         return;
     weakRemove(world.wrappers(), wrapperKey(domObject), wrapper);
@@ -183,6 +223,7 @@ template<typename DOMClass, typename WrapperClass> inline void uncacheWrapper(DO
 
 template<typename DOMClass, typename T> inline auto createWrapper(JSDOMGlobalObject* globalObject, Ref<T>&& domObject) -> typename JSDOMWrapperConverterTraits<DOMClass>::WrapperClass*
 {
+    static_assert(!IsGCAllocated<DOMClass>, "GC objects are their own wrapper: use toJSGCObject");
     if constexpr (std::is_same_v<DOMClass, T>) {
         using WrapperClass = typename JSDOMWrapperConverterTraits<DOMClass>::WrapperClass;
 
@@ -200,6 +241,8 @@ template<typename DOMClass, typename T> inline auto createWrapper(JSDOMGlobalObj
 
 template<typename DOMClass> inline JSC::JSValue wrap(JSC::JSGlobalObject* lexicalGlobalObject, JSDOMGlobalObject* globalObject, DOMClass& domObject)
 {
+    if constexpr (IsGCAllocated<DOMClass>)
+        return toJSGCObject(*globalObject, domObject);
     if (auto* wrapper = getCachedWrapper(globalObject->world(), domObject))
         return wrapper;
     return toJSNewlyCreated(lexicalGlobalObject, globalObject, Ref<DOMClass>(domObject));
@@ -224,6 +267,27 @@ template<typename DOMClass> inline void setSubclassStructureIfNeeded(JSC::JSGlob
     auto* subclassStructure = JSC::InternalFunction::createSubclassStructure(lexicalGlobalObject, newTarget, baseStructure);
     RETURN_IF_EXCEPTION(scope, void());
     jsObject->setStructure(vm, subclassStructure);
+}
+
+// GC interfaces (spec §4.3): the Structure for a bindings-constructed object, computed before
+// Impl::create so the object is born exposed. Today's setSubclassStructureIfNeeded logic,
+// returning the Structure (base, or new.target subclass) instead of setting it.
+template<typename DOMClass> inline JSC::Structure* getGCConstructionStructure(JSC::JSGlobalObject* lexicalGlobalObject, JSC::CallFrame* callFrame, JSDOMGlobalObject& realm)
+{
+    using WrapperClass = typename JSDOMWrapperConverterTraits<DOMClass>::WrapperClass;
+
+    JSC::VM& vm = lexicalGlobalObject->vm();
+    JSC::JSObject* newTarget = callFrame->newTarget().getObject();
+    JSC::JSObject* constructor = callFrame->jsCallee();
+    if (!newTarget || newTarget == constructor)
+        return getDOMStructure<WrapperClass>(vm, realm);
+
+    auto scope = DECLARE_THROW_SCOPE(vm);
+    auto* functionGlobalObject = JSC::getFunctionRealm(lexicalGlobalObject, newTarget);
+    RETURN_IF_EXCEPTION(scope, nullptr);
+    auto* newTargetGlobalObject = uncheckedDowncast<JSDOMGlobalObject>(functionGlobalObject);
+    auto* baseStructure = getDOMStructure<WrapperClass>(vm, *newTargetGlobalObject);
+    RELEASE_AND_RETURN(scope, JSC::InternalFunction::createSubclassStructure(lexicalGlobalObject, newTarget, baseStructure));
 }
 
 } // namespace WebCore

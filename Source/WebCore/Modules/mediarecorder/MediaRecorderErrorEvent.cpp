@@ -29,11 +29,12 @@
 #if ENABLE(MEDIA_RECORDER)
 
 #include "DOMException.h"
+#include "JSMediaRecorderErrorEvent.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(MediaRecorderErrorEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(MediaRecorderErrorEvent);
 
 Ref<MediaRecorderErrorEvent> MediaRecorderErrorEvent::create(const AtomString& type, Exception&& exception)
 {

@@ -26,13 +26,14 @@
 #include "config.h"
 #include "AnimationPlaybackEvent.h"
 
+#include "JSAnimationPlaybackEvent.h"
 #include "WebAnimation.h"
 #include "WebAnimationUtilities.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(AnimationPlaybackEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(AnimationPlaybackEvent);
 
 AnimationPlaybackEvent::AnimationPlaybackEvent(const AtomString& type, Init&& initializer, IsTrusted isTrusted)
     : AnimationEventBase(EventInterfaceType::AnimationPlaybackEvent, type, WTF::move(initializer), isTrusted, nullptr)

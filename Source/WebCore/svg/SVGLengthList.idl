@@ -25,6 +25,7 @@
  */
 
 [
+    JSCustomMarkFunction,
     SkipVTableValidation,
     Exposed=Window
 ] interface SVGLengthList {

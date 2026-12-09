@@ -36,10 +36,10 @@ enum class ReferrerPolicy : uint8_t;
 enum class Relation : uint8_t;
 
 class SVGAElement final : public SVGGraphicsElement, public SVGURIReference, public URLDecomposition {
-    WTF_MAKE_TZONE_ALLOCATED(SVGAElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGAElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGAElement);
 public:
-    static Ref<SVGAElement> create(const QualifiedName&, Document&);
+    template<typename Visitor> void visitGCMembers(Visitor&) const; // + its GCMembers (phase3-spec §8.2)
+    static SVGAElement& create(const QualifiedName&, Document&);
     ~SVGAElement();
 
     AtomString target() const final { return AtomString { m_target->currentValue() }; }
@@ -86,7 +86,7 @@ private:
     // This is computed only once and must not be affected by subsequent URL changes.
     mutable std::optional<SharedStringHash> m_storedVisitedLinkHash;
 
-    const std::unique_ptr<DOMTokenList> m_relList;
+    GCMember<DOMTokenList> m_relList; // Traced (visitGCMembers).
 };
 
 } // namespace WebCore

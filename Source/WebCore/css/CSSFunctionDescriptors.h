@@ -34,7 +34,7 @@ class CSSPositionTryRule;
 struct CSSParserContext;
 
 class CSSFunctionDescriptors final : public PropertySetCSSDescriptors {
-    WTF_MAKE_TZONE_ALLOCATED(CSSFunctionDescriptors);
+    WEBCORE_MAKE_GC_ALLOCATED(CSSFunctionDescriptors);
 public:
     static Ref<CSSFunctionDescriptors> create(MutableStyleProperties& propertySet, CSSFunctionDeclarations& parentRule)
     {

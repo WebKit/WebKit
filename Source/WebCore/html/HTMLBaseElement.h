@@ -27,10 +27,9 @@
 namespace WebCore {
 
 class HTMLBaseElement final : public HTMLElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLBaseElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLBaseElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLBaseElement);
 public:
-    static Ref<HTMLBaseElement> create(const QualifiedName&, Document&);
+    static HTMLBaseElement& create(const QualifiedName&, Document&);
 
     WEBCORE_EXPORT String href() const;
 

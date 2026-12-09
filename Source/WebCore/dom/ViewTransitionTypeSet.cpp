@@ -53,7 +53,7 @@ void ViewTransitionTypeSet::clearFromSetLike()
     std::optional<Style::PseudoClassChangeInvalidation> styleInvalidation;
     if (!m_document)
         return;
-    if (RefPtr documentElement = m_document->documentElement()) {
+    if (auto* documentElement = m_document->documentElement()) {
         styleInvalidation.emplace(
             *documentElement,
             CSSSelector::PseudoClass::ActiveViewTransitionType,
@@ -69,7 +69,7 @@ void ViewTransitionTypeSet::addToSetLike(const AtomString& type)
     std::optional<Style::PseudoClassChangeInvalidation> styleInvalidation;
     if (!m_document)
         return;
-    if (RefPtr documentElement = m_document->documentElement()) {
+    if (auto* documentElement = m_document->documentElement()) {
         styleInvalidation.emplace(
             *documentElement,
             CSSSelector::PseudoClass::ActiveViewTransitionType,
@@ -85,7 +85,7 @@ bool ViewTransitionTypeSet::removeFromSetLike(const AtomString& type)
     std::optional<Style::PseudoClassChangeInvalidation> styleInvalidation;
     if (!m_document)
         return false;
-    if (RefPtr documentElement = m_document->documentElement()) {
+    if (auto* documentElement = m_document->documentElement()) {
         styleInvalidation.emplace(
             *documentElement,
             CSSSelector::PseudoClass::ActiveViewTransitionType,

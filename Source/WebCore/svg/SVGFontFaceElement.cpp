@@ -33,6 +33,7 @@
 #include "DocumentInlines.h"
 #include "ElementChildIteratorInlines.h"
 #include "FontCascade.h"
+#include "JSSVGElement.h"
 #include "Logging.h"
 #include "MutableStyleProperties.h"
 #include "SVGDocumentExtensions.h"
@@ -50,7 +51,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGFontFaceElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(SVGFontFaceElement, SVGElement);
 
 using namespace SVGNames;
 
@@ -62,14 +63,11 @@ inline SVGFontFaceElement::SVGFontFaceElement(const QualifiedName& tagName, Docu
     ASSERT(hasTagName(font_faceTag));
 }
 
-SVGFontFaceElement::~SVGFontFaceElement()
-{
-    LOG(Fonts, "SVGFontFaceElement %p dtor", this);
-}
+SVGFontFaceElement::~SVGFontFaceElement() = default;
 
-Ref<SVGFontFaceElement> SVGFontFaceElement::create(const QualifiedName& tagName, Document& document)
+SVGFontFaceElement& SVGFontFaceElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new SVGFontFaceElement(tagName, document));
+    return *new SVGFontFaceElement(tagName, document);
 }
 
 void SVGFontFaceElement::attributeChanged(const QualifiedName& name, const AtomString& oldValue, const AtomString& newValue, AttributeModificationReason attributeModificationReason)
@@ -116,7 +114,7 @@ int SVGFontFaceElement::capHeight() const
 
 float SVGFontFaceElement::horizontalOriginX() const
 {
-    RefPtr fontElement = m_fontElement.get();
+    GCKeepAlivePtr fontElement = m_fontElement.get();
     if (!fontElement)
         return 0.0f;
 
@@ -128,7 +126,7 @@ float SVGFontFaceElement::horizontalOriginX() const
 
 float SVGFontFaceElement::horizontalOriginY() const
 {
-    RefPtr fontElement = m_fontElement.get();
+    GCKeepAlivePtr fontElement = m_fontElement.get();
     if (!fontElement)
         return 0.0f;
 
@@ -140,7 +138,7 @@ float SVGFontFaceElement::horizontalOriginY() const
 
 float SVGFontFaceElement::horizontalAdvanceX() const
 {
-    RefPtr fontElement = m_fontElement.get();
+    GCKeepAlivePtr fontElement = m_fontElement.get();
     if (!fontElement)
         return 0.0f;
 
@@ -152,7 +150,7 @@ float SVGFontFaceElement::horizontalAdvanceX() const
 
 float SVGFontFaceElement::verticalOriginX() const
 {
-    RefPtr fontElement = m_fontElement.get();
+    GCKeepAlivePtr fontElement = m_fontElement.get();
     if (!fontElement)
         return 0.0f;
 
@@ -168,7 +166,7 @@ float SVGFontFaceElement::verticalOriginX() const
 
 float SVGFontFaceElement::verticalOriginY() const
 {
-    RefPtr fontElement = m_fontElement.get();
+    GCKeepAlivePtr fontElement = m_fontElement.get();
     if (!fontElement)
         return 0.0f;
 
@@ -184,7 +182,7 @@ float SVGFontFaceElement::verticalOriginY() const
 
 float SVGFontFaceElement::verticalAdvanceY() const
 {
-    RefPtr fontElement = m_fontElement.get();
+    GCKeepAlivePtr fontElement = m_fontElement.get();
     if (!fontElement)
         return 0.0f;
 
@@ -207,7 +205,7 @@ int SVGFontFaceElement::ascent() const
     if (!ascentValue.isEmpty())
         return static_cast<int>(ceilf(ascentValue.toFloat()));
 
-    if (RefPtr fontElement = m_fontElement.get()) {
+    if (GCKeepAlivePtr fontElement = m_fontElement.get()) {
         const AtomString& vertOriginY = fontElement->attributeWithoutSynchronization(vert_origin_yAttr);
         if (!vertOriginY.isEmpty())
             return static_cast<int>(unitsPerEm()) - static_cast<int>(ceilf(vertOriginY.toFloat()));
@@ -231,7 +229,7 @@ int SVGFontFaceElement::descent() const
         return descent < 0 ? -descent : descent;
     }
 
-    if (RefPtr fontElement = m_fontElement.get()) {
+    if (GCKeepAlivePtr fontElement = m_fontElement.get()) {
         const AtomString& vertOriginY = fontElement->attributeWithoutSynchronization(vert_origin_yAttr);
         if (!vertOriginY.isEmpty())
             return static_cast<int>(ceilf(vertOriginY.toFloat()));
@@ -278,7 +276,7 @@ void SVGFontFaceElement::rebuildFontFace()
     }
 
     // we currently ignore all but the first src element, alternatively we could concat them
-    RefPtr srcElement = childrenOfType<SVGFontFaceSrcElement>(*this).first();
+    GCKeepAlivePtr srcElement = childrenOfType<SVGFontFaceSrcElement>(*this).first();
 
     m_fontElement = dynamicDowncast<SVGFontElement>(*parentNode());
     bool describesParentFont = !!m_fontElement;
@@ -315,7 +313,7 @@ Node::NeedsPostConnectionSteps SVGFontFaceElement::insertionSteps(InsertionType 
         ASSERT(!m_fontElement);
         return NeedsPostConnectionSteps::No;
     }
-    protect(protect(document())->svgExtensions())->registerSVGFontFaceElement(*this);
+    protect(keepAlive(document())->svgExtensions())->registerSVGFontFaceElement(*this);
 
     rebuildFontFace();
     return result;
@@ -327,8 +325,8 @@ void SVGFontFaceElement::removingSteps(RemovalType removalType, ContainerNode& o
 
     if (removalType.disconnectedFromDocument) {
         m_fontElement = nullptr;
-        Ref<Document> document = this->document();
-        protect(document->svgExtensions())->unregisterSVGFontFaceElement(protect(*this));
+        GCKeepAliveRef<Document> document = this->document();
+        protect(document->svgExtensions())->unregisterSVGFontFaceElement(*this);
         Ref fontFaceSet = document->fontSelector().cssFontFaceSet();
         Ref fontFaceRule = m_fontFaceRule;
         if (RefPtr fontFace = fontFaceSet->lookUpByCSSConnection(fontFaceRule))

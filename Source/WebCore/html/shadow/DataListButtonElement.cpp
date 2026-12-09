@@ -28,6 +28,7 @@
 
 #include "Event.h"
 #include "EventNames.h"
+#include "JSHTMLDivElement.h"
 #include "MouseEvent.h"
 #include "ResolvedStyle.h"
 #include "StyleAppearance.h"
@@ -36,11 +37,11 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(DataListButtonElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(DataListButtonElement, HTMLDivElement);
 
-Ref<DataListButtonElement> DataListButtonElement::create(Document& document, DataListButtonOwner& owner)
+DataListButtonElement& DataListButtonElement::create(Document& document, DataListButtonOwner& owner)
 {
-    return adoptRef(*new DataListButtonElement(document, owner));
+    return *new DataListButtonElement(document, owner);
 }
 
 DataListButtonElement::DataListButtonElement(Document& document, DataListButtonOwner& owner)
@@ -72,7 +73,7 @@ void DataListButtonElement::defaultEventHandler(Event& event)
 
 bool DataListButtonElement::isDisabledFormControl() const
 {
-    RefPtr host = shadowHost();
+    auto* host = shadowHost();
     return host && host->isDisabledFormControl();
 }
 

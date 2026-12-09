@@ -26,6 +26,7 @@
 #pragma once
 
 #include <WebCore/Element.h>
+#include <WebCore/GCOwnedRef.h>
 #include <WebCore/PseudoElement.h>
 #include <WebCore/PseudoElementIdentifier.h>
 #include <WebCore/RenderStyleConstants.h>
@@ -49,8 +50,11 @@ using Animations = CoordinatedValueList<Animation>;
 enum class IsInDisplayNoneTree : bool;
 }
 
+// A value on the stack, usually short-lived. The element is a plain reference (no GC DOM pin; INTERFACE-CHANGES P5-PIN):
+// the caller keeps it alive (it has the element, or the effect or timeline that traces it), and the stack slot keeps it
+// alive up to its last use. Memory that outlives the call stores a WeakStyleable, or a Ref or a GCMember of the element.
 struct Styleable {
-    const CheckedRef<Element> element;
+    const GCOwnedRef<Element> element;
     std::optional<Style::PseudoElementIdentifier> pseudoElementIdentifier;
 
     Styleable(Element& element, const std::optional<Style::PseudoElementIdentifier>& pseudoElementIdentifier)
@@ -144,7 +148,7 @@ struct Styleable {
         return element->ensureRunningTransitionsByProperty(pseudoElementIdentifier);
     }
 
-    CSSAnimationCollection& animationsCreatedByMarkup() const
+    ElementCSSAnimationCollection& animationsCreatedByMarkup() const
     {
         return element->animationsCreatedByMarkup(pseudoElementIdentifier);
     }

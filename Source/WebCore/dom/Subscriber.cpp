@@ -34,6 +34,7 @@
 #include "ScriptWrappableInlines.h"
 #include "SubscriberCallback.h"
 #include "SubscriptionObserverCallback.h"
+#include "WebCoreOpaqueRootInlines.h"
 #include <JavaScriptCore/Exception.h>
 #include <wtf/TZoneMallocInlines.h>
 
@@ -123,12 +124,18 @@ void Subscriber::close(JSC::JSValue reason)
 
     m_signal->signalAbort(reason);
 
+    // The teardowns run script, which can collect garbage, and the GC visits m_teardowns under m_teardownsLock
+    // (visitAdditionalChildrenInGCThread), so they must not run with the lock held: the collection would wait for
+    // the lock forever. They stay in m_teardowns while they run, so the ones that have not run yet stay visited.
+    // addTeardown() does not append once the subscriber is inactive.
+    Vector<Ref<VoidCallback>> teardowns;
     {
         Locker locker { m_teardownsLock };
-        for (Ref teardown : m_teardowns | std::views::reverse) {
-            if (!isInactiveDocument())
-                teardown->invoke();
-        }
+        teardowns = m_teardowns;
+    }
+    for (Ref teardown : teardowns | std::views::reverse) {
+        if (!isInactiveDocument())
+            teardown->invoke();
     }
 
     stop();
@@ -136,7 +143,7 @@ void Subscriber::close(JSC::JSValue reason)
 
 bool Subscriber::isInactiveDocument() const
 {
-    RefPtr document = dynamicDowncast<Document>(scriptExecutionContext());
+    auto* document = dynamicDowncast<Document>(scriptExecutionContext());
     return (document && !document->isFullyActive());
 }
 
@@ -167,6 +174,9 @@ void Subscriber::visitAdditionalChildrenInGCThread(Visitor& visitor)
     }
 
     SUPPRESS_UNRETAINED_ARG m_observer->visitAdditionalChildrenInGCThread(visitor);
+
+    // Keeps the wrapper of `signal` (and so its abort event listeners) alive while this Subscriber is.
+    SUPPRESS_UNRETAINED_ARG addWebCoreOpaqueRoot(visitor, m_signal.get());
 }
 
 DEFINE_VISIT_ADDITIONAL_CHILDREN_IN_GC_THREAD(Subscriber);

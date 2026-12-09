@@ -34,10 +34,9 @@ namespace WebCore {
 class WindowProxy;
 
 class HTMLFrameSetElement final : public HTMLElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLFrameSetElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLFrameSetElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLFrameSetElement);
 public:
-    static Ref<HTMLFrameSetElement> create(const QualifiedName&, Document&);
+    static HTMLFrameSetElement& create(const QualifiedName&, Document&);
 
     bool hasFrameBorder() const { return m_frameborder; }
     bool noResize() const { return m_noresize; }

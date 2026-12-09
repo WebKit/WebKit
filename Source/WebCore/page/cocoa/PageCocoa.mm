@@ -90,7 +90,7 @@ void Page::platformInitialize()
                 SAFE_WTFLOGALWAYS("Page %p with main document %p %s", &page, localTopDocument.get(), localTopDocument ? makeUTF8CString(localTopDocument->url().string()) : ""_s);
             });
 
-            WTFLogAlways("%u live documents:", Document::allDocuments().size());
+            WTFLogAlways("%u live documents:", Document::allDocuments().computeSize());
             for (auto& document : Document::allDocuments()) {
                 auto documentType = is<SVGDocument>(document.get()) ? "SVGDocument"_s : "Document"_s;
                 SAFE_WTFLOGALWAYS("%s %p %" PRIu64 "-%s (refCount %d, referencingNodeCount %d) %s", documentType, document.ptr(), document->identifier().processIdentifier().toUInt64(), makeUTF8CString(document->identifier().toString()), document->refCount(), document->referencingNodeCount(), makeUTF8CString(document->url().string()));

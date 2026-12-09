@@ -33,7 +33,7 @@ class DOMException;
 class Exception;
 
 class MediaRecorderErrorEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(MediaRecorderErrorEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(MediaRecorderErrorEvent);
 public:
     struct Init : EventInit {
         Ref<DOMException> error;

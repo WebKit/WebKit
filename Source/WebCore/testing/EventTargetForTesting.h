@@ -37,7 +37,7 @@ class MessageTargetForTesting;
 
 class EventTargetForTesting final
     : public ActiveDOMObject
-    , public EventTarget
+    , public ScriptWrappableEventTarget
     , public RefCounted<EventTargetForTesting>
     , private MessageClientForTesting {
     WTF_MAKE_TZONE_ALLOCATED(EventTargetForTesting);

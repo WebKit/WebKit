@@ -72,6 +72,7 @@ public:
     const String& identifier() const LIFETIME_BOUND { return m_identifier; }
 
     NODELETE CanvasRenderingContext* canvasContext() const;
+    bool canvasContextWasCollected() const; // Its canvas was found dead by the GC and is not swept yet.
     NODELETE GPUDevice* deviceContext() const;
 
     HashSet<HTMLCanvasElement*> canvasElements() const;

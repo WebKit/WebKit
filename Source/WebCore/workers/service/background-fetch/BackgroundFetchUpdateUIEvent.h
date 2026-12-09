@@ -33,7 +33,7 @@ namespace WebCore {
 struct BackgroundFetchUIOptions;
 
 class BackgroundFetchUpdateUIEvent final : public BackgroundFetchEvent {
-    WTF_MAKE_TZONE_ALLOCATED(BackgroundFetchUpdateUIEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(BackgroundFetchUpdateUIEvent);
 public:
     using Init = BackgroundFetchEventInit;
     static Ref<BackgroundFetchUpdateUIEvent> create(const AtomString&, Init&&, IsTrusted = IsTrusted::No);

@@ -23,7 +23,7 @@
 [
     ExportToWrappedFunction,
     Exposed=Window,
-    GenerateIsReachable=ImplOwnerNodeRoot,
+    GCAllocated,
 ] interface StyleSheetList {
     // FIXME: `getter` should be `CSSStyleSheet` instead of `StyleSheet`.
     getter StyleSheet? item(unsigned long index);

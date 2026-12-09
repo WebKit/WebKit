@@ -31,6 +31,7 @@
 #include "DocumentPage.h"
 #include "JSDOMConvertEnumeration.h"
 #include "JSDOMPromiseDeferred.h"
+#include "JSDeviceMotionEvent.h"
 #include "LocalDOMWindow.h"
 #include <JavaScriptCore/ConsoleTypes.h>
 #include <wtf/TZoneMallocInlines.h>
@@ -38,7 +39,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(DeviceMotionEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(DeviceMotionEvent);
 
 DeviceMotionEvent::~DeviceMotionEvent() = default;
 

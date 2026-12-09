@@ -82,7 +82,7 @@ RefPtr<ImageBuffer> snapshotFrameRectWithClip(LocalFrame& frame, const IntRect& 
     if (!frame.page())
         return nullptr;
 
-    Ref document = *frame.document();
+    GCKeepAliveRef document = *frame.document();
     document->updateLayout();
 
     LocalFrameView::SelectionInSnapshot shouldIncludeSelection = LocalFrameView::IncludeSelection;
@@ -202,7 +202,7 @@ Color estimatedBackgroundColorForRange(const SimpleRange& range, const LocalFram
     auto estimatedBackgroundColor = frame.view() ? protect(frame.view())->documentBackgroundColor() : Color::transparentBlack;
 
     RenderElement* renderer = nullptr;
-    RefPtr commonAncestor = commonInclusiveAncestor<ComposedTree>(range);
+    GCKeepAlivePtr commonAncestor = commonInclusiveAncestor<ComposedTree>(range);
     while (commonAncestor) {
         if (auto* renderElement = dynamicDowncast<RenderElement>(commonAncestor->renderer())) {
             renderer = renderElement;

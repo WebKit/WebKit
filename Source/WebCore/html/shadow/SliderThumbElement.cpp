@@ -41,6 +41,7 @@
 #include "EventNames.h"
 #include "HTMLInputElement.h"
 #include "HTMLParserIdioms.h"
+#include "JSHTMLDivElement.h"
 #include "LocalFrame.h"
 #include "MouseEvent.h"
 #include "RenderBoxInlines.h"
@@ -68,8 +69,8 @@ namespace WebCore {
 
 using namespace HTMLNames;
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SliderThumbElement);
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SliderContainerElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(SliderThumbElement, HTMLDivElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(SliderContainerElement, HTMLDivElement);
 
 inline static Decimal sliderPosition(HTMLInputElement& element)
 {
@@ -110,7 +111,7 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(RenderSliderContainer);
 RenderBox::LogicalExtentComputedValues RenderSliderContainer::computeLogicalHeight(LayoutUnit logicalHeight, LayoutUnit logicalTop) const
 {
     ASSERT(element()->shadowHost());
-    Ref input = downcast<HTMLInputElement>(*element()->shadowHost());
+    GCKeepAliveRef input = downcast<HTMLInputElement>(*element()->shadowHost());
     bool isVertical = hasVerticalAppearance(input);
 
     if (input->renderer()->isRenderSlider() && !isVertical && input->hasDataList()) {
@@ -136,7 +137,7 @@ RenderBox::LogicalExtentComputedValues RenderSliderContainer::computeLogicalHeig
 void RenderSliderContainer::layout()
 {
     ASSERT(element()->shadowHost());
-    Ref input = downcast<HTMLInputElement>(*element()->shadowHost());
+    GCKeepAliveRef input = downcast<HTMLInputElement>(*element()->shadowHost());
     bool isVertical = hasVerticalAppearance(input);
     CheckedRef mutableStyle = this->mutableStyle();
     mutableStyle->setFlexDirection(isVertical && writingMode().isHorizontal() ? FlexDirection::Column : FlexDirection::Row);
@@ -190,9 +191,9 @@ void RenderSliderContainer::layout()
 
 // --------------------------------
 
-Ref<SliderThumbElement> SliderThumbElement::create(Document& document)
+SliderThumbElement& SliderThumbElement::create(Document& document)
 {
-    auto element = adoptRef(*new SliderThumbElement(document));
+    GCKeepAliveRef element = *new SliderThumbElement(document);
     ScriptDisallowedScope::EventAllowedScope eventAllowedScope { element };
     element->setUserAgentPart(UserAgentParts::webkitSliderThumb());
     return element;
@@ -226,7 +227,6 @@ bool SliderThumbElement::matchesReadWritePseudoClass() const
 
 void SliderThumbElement::dragFrom(const LayoutPoint& point)
 {
-    Ref<SliderThumbElement> protectedThis(*this);
     setPositionFromPoint(point);
     startDragging();
 }
@@ -601,7 +601,7 @@ std::optional<Style::UnadjustedStyle> SliderThumbElement::resolveCustomStyle(con
     return elementStyle;
 }
 
-Ref<Element> SliderThumbElement::cloneElementWithoutAttributesAndChildren(Document& document, CustomElementRegistry*) const
+Element& SliderThumbElement::cloneElementWithoutAttributesAndChildren(Document& document, CustomElementRegistry*) const
 {
     return create(document);
 }
@@ -613,9 +613,9 @@ inline SliderContainerElement::SliderContainerElement(Document& document)
 {
 }
 
-Ref<SliderContainerElement> SliderContainerElement::create(Document& document)
+SliderContainerElement& SliderContainerElement::create(Document& document)
 {
-    auto element = adoptRef(*new SliderContainerElement(document));
+    GCKeepAliveRef element = *new SliderContainerElement(document);
     ScriptDisallowedScope::EventAllowedScope eventAllowedScope { element };
     element->setUserAgentPart(UserAgentParts::webkitSliderContainer());
     return element;

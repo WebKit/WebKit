@@ -27,8 +27,8 @@
 
 [
     Conditional=VIDEO,
+    GCAllocated,
     ExportMacro=WEBCORE_EXPORT,
-    GenerateIsReachable,
     Exposed=Window
 ] interface AudioTrack {
     readonly attribute DOMString id;

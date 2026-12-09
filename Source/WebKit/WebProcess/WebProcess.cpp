@@ -1488,7 +1488,7 @@ NetworkProcessConnection& WebProcess::ensureNetworkProcessConnection() LIFETIME_
 #endif
         protect(m_networkProcessConnection->connection())->send(Messages::NetworkConnectionToWebProcess::RegisterURLSchemesAsCORSEnabled(WebCore::LegacySchemeRegistry::allURLSchemesRegisteredAsCORSEnabled()), 0);
 
-        if (!Document::allDocuments().isEmpty() || SharedWorkerThreadProxy::hasInstances())
+        if (!Document::allDocuments().computeIsEmpty() || SharedWorkerThreadProxy::hasInstances())
             protect(protect(m_networkProcessConnection.get())->serviceWorkerConnection())->registerServiceWorkerClients();
 
 #if HAVE(LSDATABASECONTEXT)
@@ -2478,10 +2478,10 @@ NODELETE static inline void checkDocumentsCaptureStateConsistency(const Vector<S
 {
 #if ASSERT_ENABLED
     bool isCapturingAudio = std::ranges::any_of(Document::allDocumentsMap().values(), [](auto& document) {
-        return static_cast<bool>(document->mediaState() & MediaProducer::MicrophoneCaptureMask);
+        return document && static_cast<bool>(document->mediaState() & MediaProducer::MicrophoneCaptureMask);
     });
     bool isCapturingVideo = std::ranges::any_of(Document::allDocumentsMap().values(), [](auto& document) {
-        return static_cast<bool>(document->mediaState() & MediaProducer::VideoCaptureMask);
+        return document && static_cast<bool>(document->mediaState() & MediaProducer::VideoCaptureMask);
     });
 
     if (isCapturingAudio)

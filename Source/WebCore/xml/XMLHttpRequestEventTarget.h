@@ -29,8 +29,8 @@
 
 namespace WebCore {
 
-class XMLHttpRequestEventTarget : public EventTarget {
+class XMLHttpRequestEventTarget : public ScriptWrappableEventTarget {
 };
-static_assert(sizeof(XMLHttpRequestEventTarget) == sizeof(EventTarget));
+static_assert(sizeof(XMLHttpRequestEventTarget) == sizeof(ScriptWrappableEventTarget));
 
 } // namespace WebCore

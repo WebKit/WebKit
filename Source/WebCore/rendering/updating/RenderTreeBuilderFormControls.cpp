@@ -85,18 +85,18 @@ CheckedRef<RenderBlock> RenderTreeBuilder::FormControls::findOrCreateParentForCh
 
 void RenderTreeBuilder::FormControls::updateAfterDescendants(RenderElement& renderer)
 {
-    if (RefPtr inputElement = dynamicDowncast<HTMLInputElement>(renderer.element())) {
+    if (GCKeepAlivePtr inputElement = dynamicDowncast<HTMLInputElement>(renderer.element())) {
         if (inputElement->isCheckable())
             updatePseudoElement(PseudoElementType::Checkmark, renderer, renderer.style().usedAppearance());
         return;
     }
 
-    if (RefPtr optionElement = dynamicDowncast<HTMLOptionElement>(renderer.element())) {
-        RefPtr selectElement = optionElement->ownerSelectElement();
+    if (GCKeepAlivePtr optionElement = dynamicDowncast<HTMLOptionElement>(renderer.element())) {
+        GCKeepAlivePtr selectElement = optionElement->ownerSelectElement();
         if (!selectElement)
             return;
 
-        RefPtr container = selectElement->optionContainer();
+        GCKeepAlivePtr container = selectElement->optionContainer();
         CheckedPtr containerRenderer = container ? container->renderer() : nullptr;
         if (containerRenderer)
             updatePseudoElement(PseudoElementType::Checkmark, renderer, containerRenderer->style().usedAppearance(), PseudoElementPosition::FirstChild);
@@ -104,7 +104,7 @@ void RenderTreeBuilder::FormControls::updateAfterDescendants(RenderElement& rend
         return;
     }
 
-    if (RefPtr select = dynamicDowncast<HTMLSelectElement>(renderer.element()); select && select->isDropdownBox(&renderer.style())) {
+    if (GCKeepAlivePtr select = dynamicDowncast<HTMLSelectElement>(renderer.element()); select && select->isDropdownBox(&renderer.style())) {
         updatePseudoElement(PseudoElementType::PickerIcon, renderer, renderer.style().usedAppearance());
         return;
     }

@@ -22,6 +22,7 @@
 #include "config.h"
 #include "SVGFEMergeNodeElement.h"
 
+#include "JSSVGFEMergeNodeElement.h"
 #include "LegacyRenderSVGResource.h"
 #include "SVGElementTypeHelpers.h"
 #include "SVGFilterElement.h"
@@ -31,7 +32,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGFEMergeNodeElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(SVGFEMergeNodeElement);
 
 inline SVGFEMergeNodeElement::SVGFEMergeNodeElement(const QualifiedName& tagName, Document& document)
     : SVGElement(tagName, document, PropertyRegistry::singleton())
@@ -45,9 +46,9 @@ inline SVGFEMergeNodeElement::SVGFEMergeNodeElement(const QualifiedName& tagName
     }
 }
 
-Ref<SVGFEMergeNodeElement> SVGFEMergeNodeElement::create(const QualifiedName& tagName, Document& document)
+SVGFEMergeNodeElement& SVGFEMergeNodeElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new SVGFEMergeNodeElement(tagName, document));
+    return *new SVGFEMergeNodeElement(tagName, document);
 }
 
 void SVGFEMergeNodeElement::attributeChanged(const QualifiedName& name, const AtomString& oldValue, const AtomString& newValue, AttributeModificationReason attributeModificationReason)

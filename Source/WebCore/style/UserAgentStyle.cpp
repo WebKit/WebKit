@@ -174,7 +174,7 @@ void UserAgentStyle::ensureDefaultStyleSheetsForElement(const Element& element)
 {
     auto& sheets = UserAgentStyle::sheets();
     if (is<HTMLElement>(element)) {
-        if (RefPtr input = dynamicDowncast<HTMLInputElement>(element)) {
+        if (auto* input = dynamicDowncast<HTMLInputElement>(element)) {
             if (!sheets.htmlSwitchControlStyleSheet && input->isSwitch()) {
                 lazyInitialize(sheets.htmlSwitchControlStyleSheet, parseUASheet(StringImpl::createWithoutCopying(htmlSwitchControlUserAgentStyleSheet)));
                 addToDefaultStyle(*sheets.htmlSwitchControlStyleSheet);

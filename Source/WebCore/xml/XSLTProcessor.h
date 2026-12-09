@@ -26,6 +26,9 @@
 
 #include "Node.h"
 #include "XSLStyleSheet.h"
+#include <WebCore/GCAllocation.h>
+#include <WebCore/GCMember.h>
+#include <WebCore/GCObject.h>
 #include <libxml/parserInternals.h>
 #include <libxslt/documents.h>
 #include <wtf/HashMap.h>
@@ -37,8 +40,14 @@ class Document;
 class DocumentFragment;
 class LocalFrame;
 
-class XSLTProcessor : public RefCounted<XSLTProcessor> {
+// GC allocated (GC DOM Phase 2): the object lives in its main-world JS wrapper cell, and
+// Ref<XSLTProcessor> is a pin (Document::applyXSLTransform() holds one on the stack). The imported
+// stylesheet node is a traced GCMember.
+class XSLTProcessor final : public GCObject {
+    WEBCORE_MAKE_GC_ALLOCATED(XSLTProcessor);
 public:
+    using GCRootType = XSLTProcessor;
+
     static Ref<XSLTProcessor> create() { return adoptRef(*new XSLTProcessor); }
     ~XSLTProcessor();
 
@@ -47,10 +56,7 @@ public:
     Ref<Document> createDocumentFromSource(const String& source, const String& sourceEncoding, const String& sourceMIMEType, Node* sourceNode, LocalFrame*);
     
     // DOM methods
-    void importStylesheet(Ref<Node>&& style)
-    {
-        m_stylesheetRootNode = WTF::move(style);
-    }
+    void importStylesheet(Node& style) { m_stylesheetRootNode.set(*this, &style); }
     RefPtr<DocumentFragment> transformToFragment(Document& callerDocument, Node& source, Document& ouputDocument);
     RefPtr<Document> transformToDocument(Document& callerDocument, Node& source);
     
@@ -73,11 +79,16 @@ public:
 
     using ParameterMap = HashMap<String, String>;
 
-private:
-    XSLTProcessor() = default;
+    // GC thread (bound into s_gcTypeInfo).
+    template<typename Visitor> void visitGCMembers(Visitor& visitor) const { m_stylesheetRootNode.visit(visitor, *this); }
 
+private:
+    XSLTProcessor();
+
+    // Not a node: XSLStyleSheet holds its owner node weakly. Set only for the duration of a
+    // transform (transformToString() clears it), so it is not traced.
     RefPtr<XSLStyleSheet> m_stylesheet;
-    RefPtr<Node> m_stylesheetRootNode;
+    GCMember<Node> m_stylesheetRootNode;
     ParameterMap m_parameters;
 };
 

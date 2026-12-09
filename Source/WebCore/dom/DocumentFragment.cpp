@@ -30,6 +30,7 @@
 #include "ElementIterator.h"
 #include "HTMLDocumentParser.h"
 #include "HTMLDocumentParserFastPath.h"
+#include "JSDocumentFragment.h"
 #include "Page.h"
 #include "SerializedNode.h"
 #include "TypedElementDescendantIteratorInlines.h"
@@ -39,21 +40,21 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(DocumentFragment);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(DocumentFragment);
 
 DocumentFragment::DocumentFragment(Document& document, OptionSet<TypeFlag> typeFlags)
     : ContainerNode(document, NodeType::DocumentFragment, typeFlags)
 {
 }
 
-Ref<DocumentFragment> DocumentFragment::create(Document& document)
+DocumentFragment& DocumentFragment::create(Document& document)
 {
-    return adoptRef(*new DocumentFragment(document));
+    return *new DocumentFragment(document);
 }
 
-Ref<DocumentFragment> DocumentFragment::createForInnerOuterHTML(Document& document)
+DocumentFragment& DocumentFragment::createForInnerOuterHTML(Document& document)
 {
-    auto node = adoptRef(*new DocumentFragment(document, { TypeFlag::IsPseudoElementOrSpecialInternalNode }));
+    GCKeepAliveRef node = *new DocumentFragment(document, { TypeFlag::IsPseudoElementOrSpecialInternalNode });
     ASSERT(node->isDocumentFragmentForInnerOuterHTML());
     return node;
 }
@@ -77,9 +78,9 @@ bool DocumentFragment::childTypeAllowed(NodeType type) const
     }
 }
 
-Ref<Node> DocumentFragment::cloneNodeInternal(Document& document, CloningOperation type, CustomElementRegistry* registry) const
+Node& DocumentFragment::cloneNodeInternal(Document& document, CloningOperation type, CustomElementRegistry* registry) const
 {
-    Ref clone = create(document);
+    GCKeepAliveRef clone = create(document);
     switch (type) {
     case CloningOperation::SelfWithShadowTree:
     case CloningOperation::SelfWithTemplateContent:
@@ -98,7 +99,7 @@ void DocumentFragment::parseHTML(const String& source, Element& contextElement, 
         setWasParsedWithFastPath();
 #if ASSERT_ENABLED
         // As a sanity check for the fast-path, create another fragment using the full parser and compare the results.
-        auto referenceFragment = DocumentFragment::create(document);
+        Ref referenceFragment = DocumentFragment::create(document);
         HTMLDocumentParser::parseDocumentFragment(source, referenceFragment, contextElement, parserContentPolicy);
         ASSERT(serializeFragment(*this, SerializedNodes::SubtreesOfChildren) == serializeFragment(referenceFragment, SerializedNodes::SubtreesOfChildren));
 #endif

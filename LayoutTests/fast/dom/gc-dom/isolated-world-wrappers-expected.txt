@@ -1,0 +1,21 @@
+GC-allocated DOM objects in isolated worlds use out-of-line wrappers: per-world identity and expandos.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS evaluateInWorld(object, 'gcTestObject.name') is "shared"
+PASS evaluateInWorld(object, 'String(gcTestObject.expando)') is "undefined"
+PASS evaluateInWorld(object, 'gcTestObject.expando = "isolated world"; globalThis.saved = gcTestObject; "ok"') is "ok"
+PASS evaluateInWorld(object, 'String(saved === gcTestObject)') is "true"
+PASS evaluateInWorld(object, 'gcTestObject.expando') is "isolated world"
+PASS object.expando is "main world"
+PASS evaluateInWorld(object, 'Object.prototype.toString.call(gcTestObject)') is "[object GCTestObject]"
+PASS evaluateInWorld(object, 'gcTestObject.strongTarget.name') is "member"
+PASS evaluateInWorld(object, 'String(gcTestObject.strongTarget.expando)') is "undefined"
+PASS evaluateInWorld(object, 'String(gcTestObject.strongTarget === gcTestObject.strongTarget)') is "true"
+PASS evaluateInWorld(object, 'keep.name') is "isolated only"
+PASS internals.gcTestObjectLiveCount() < liveBefore + 50 is true
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

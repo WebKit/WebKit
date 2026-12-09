@@ -90,9 +90,9 @@ PointerEvent::PointerEvent(const AtomString& type, const PlatformTouchEvent& eve
     , m_pressure(event.touchPoints().at(index).force())
     , m_pointerType(touchPointerEventType())
     , m_isPrimary(isPrimary)
-    , m_coalescedEvents(coalescedEvents)
-    , m_predictedEvents(predictedEvents)
 {
+    m_coalescedEvents.set(*this, coalescedEvents);
+    m_predictedEvents.set(*this, predictedEvents);
 }
 
 } // namespace WebCore

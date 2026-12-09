@@ -1,0 +1,8 @@
+{
+    "TestGCNode": {
+        "prototype": {
+            "appendChild": "child",
+            "replaceChild": "child, oldChild"
+        }
+    }
+}

@@ -30,13 +30,14 @@
 #include "ExceptionOr.h"
 #include "JSDOMGlobalObject.h"
 #include "JSDOMPromise.h"
+#include "JSExtendableEvent.h"
 #include "ScriptExecutionContextInlines.h"
 #include <JavaScriptCore/Microtask.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(ExtendableEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(ExtendableEvent);
 
 ExtendableEvent::ExtendableEvent(enum EventInterfaceType eventInterface, const AtomString& type, const ExtendableEventInit& initializer, IsTrusted isTrusted)
     : Event(eventInterface, type, initializer, isTrusted)
@@ -64,13 +65,27 @@ ExceptionOr<void> ExtendableEvent::waitUntil(Ref<DOMPromise>&& promise)
     return { };
 }
 
+JSC::JSObject* ExtendableEvent::wrapperForPromiseReaction(DOMPromise& promise)
+{
+    auto* globalObject = promise.globalObject();
+    if (!globalObject)
+        return nullptr;
+    JSC::JSLockHolder lock(globalObject->vm());
+    return toJS(globalObject, globalObject, *this).getObject();
+}
+
 void ExtendableEvent::addExtendLifetimePromise(Ref<DOMPromise>&& promise)
 {
-    promise->whenSettledWithResult([this, protectedThis = Ref { *this }](auto* globalObject, auto, auto) mutable {
+    // The reaction lives in the JS heap. It traces this event's wrapper, which keeps this event alive
+    // while the callback can still run, so the callback captures `this` raw. A Ref here would be a pin
+    // held by a JS closure: a never-settling promise reachable from the global object would keep it
+    // (and the global object, through the event's Structure) until the worker's VM is destroyed.
+    // The microtask and the task below are C++ memory, discarded at teardown; they may pin.
+    promise->whenSettledWithResult([this](auto* globalObject, auto, auto) mutable {
         RefPtr context = globalObject ? globalObject->scriptExecutionContext() : nullptr;
         if (!context)
             return;
-        protect(context->eventLoop())->queueMicrotask(context->vm(), [this, protectedThis = WTF::move(protectedThis), weakContext = WeakPtr { *context }]() mutable {
+        protect(context->eventLoop())->queueMicrotask(context->vm(), [this, protectedThis = Ref { *this }, weakContext = WeakPtr { *context }]() mutable {
             --m_pendingPromiseCount;
 
             // FIXME: Let registration be the context object's relevant global object's associated service worker's containing service worker registration.
@@ -90,7 +105,7 @@ void ExtendableEvent::addExtendLifetimePromise(Ref<DOMPromise>&& promise)
                     handler(WTF::move(settledPromises));
             });
         });
-    });
+    }, wrapperForPromiseReaction(promise));
 
     m_extendLifetimePromises.add(WTF::move(promise));
     ++m_pendingPromiseCount;

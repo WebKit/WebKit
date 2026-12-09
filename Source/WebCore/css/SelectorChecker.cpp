@@ -413,14 +413,14 @@ SelectorChecker::MatchResult SelectorChecker::matchRecursively(CheckingContext& 
                 matchType = MatchType::VirtualPseudoElementOnly;
                 break;
             }
-            CheckedPtr root = context.element->containingShadowRoot();
+            GCKeepAlivePtr root = context.element->containingShadowRoot();
             if (!root || root->mode() != ShadowRootMode::UserAgent)
                 return MatchResult::fails(Match::SelectorFailsLocally);
 
             if (context.element->userAgentPart() != part)
                 return MatchResult::fails(Match::SelectorFailsLocally);
 
-            if (RefPtr select = dynamicDowncast<HTMLSelectElement>(root->host()); select && !select->supportsPickerPseudoElement())
+            if (GCKeepAlivePtr select = dynamicDowncast<HTMLSelectElement>(root->host()); select && !select->supportsPickerPseudoElement())
                 return MatchResult::fails(Match::SelectorFailsLocally);
 
             break;
@@ -512,9 +512,9 @@ SelectorChecker::MatchResult SelectorChecker::matchRecursively(CheckingContext& 
     case CSSSelector::Relation::DirectAdjacent:
         {
             auto relation = context.isMatchElement ? Style::Relation::AffectedByPreviousSibling : Style::Relation::DescendantsAffectedByPreviousSibling;
-            addStyleRelation(checkingContext, protect(*context.element), relation);
+            addStyleRelation(checkingContext, *context.element, relation);
 
-            CheckedPtr previousElement = context.element->previousElementSibling();
+            GCKeepAlivePtr previousElement = context.element->previousElementSibling();
             if (!previousElement)
                 return MatchResult::fails(Match::SelectorFailsAllSiblings);
 
@@ -530,12 +530,12 @@ SelectorChecker::MatchResult SelectorChecker::matchRecursively(CheckingContext& 
         }
     case CSSSelector::Relation::IndirectAdjacent: {
         auto relation = context.isMatchElement ? Style::Relation::AffectedByPreviousSibling : Style::Relation::DescendantsAffectedByPreviousSibling;
-        addStyleRelation(checkingContext, protect(*context.element), relation);
+        addStyleRelation(checkingContext, *context.element, relation);
 
         nextContext.element = context.element->previousElementSibling();
         nextContext.firstSelectorOfTheFragment = nextContext.selector;
         for (; nextContext.element; nextContext.element = nextContext.element->previousElementSibling()) {
-            addStyleRelation(checkingContext, protect(*nextContext.element), Style::Relation::AffectsNextSibling);
+            addStyleRelation(checkingContext, *nextContext.element, Style::Relation::AffectsNextSibling);
 
             EnumSet<PseudoElementType> ignoredPseudoElements;
             MatchResult result = matchRecursively(checkingContext, nextContext, ignoredPseudoElements);
@@ -585,7 +585,7 @@ SelectorChecker::MatchResult SelectorChecker::matchRecursively(CheckingContext& 
         // Continue matching in the scope where this rule came from.
         RefPtr host = checkingContext.styleScopeOrdinal == Style::ScopeOrdinal::Element
             ? protect(context.element->shadowHost())
-            : Style::hostForScopeOrdinal(protect(*context.element), checkingContext.styleScopeOrdinal);
+            : Style::hostForScopeOrdinal(*context.element, checkingContext.styleScopeOrdinal);
         if (!host)
             return MatchResult::fails(Match::SelectorFailsCompletely);
 
@@ -603,7 +603,7 @@ SelectorChecker::MatchResult SelectorChecker::matchRecursively(CheckingContext& 
         // We continue matching in the scope where this rule came from.
         if (checkingContext.styleScopeOrdinal < Style::ScopeOrdinal::FirstSlot)
             return MatchResult::fails(Match::SelectorFailsCompletely);
-        auto slot = Style::assignedSlotForScopeOrdinal(protect(*context.element), checkingContext.styleScopeOrdinal);
+        auto slot = Style::assignedSlotForScopeOrdinal(*context.element, checkingContext.styleScopeOrdinal);
         if (!slot)
             return MatchResult::fails(Match::SelectorFailsCompletely);
 

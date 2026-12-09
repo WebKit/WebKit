@@ -35,6 +35,7 @@ namespace WebCore {
 class AudioTrack;
 
 class AudioTrackList final : public TrackListBase {
+    WEBCORE_MAKE_GC_ALLOCATED(AudioTrackList);
 public:
     static Ref<AudioTrackList> create(ScriptExecutionContext* context)
     {
@@ -42,7 +43,7 @@ public:
         list->suspendIfNeeded();
         return list;
     }
-    virtual ~AudioTrackList();
+    virtual ~AudioTrackList(); // Runs at sweep.
 
     RefPtr<AudioTrack> getTrackById(const AtomString&) const;
     RefPtr<AudioTrack> getTrackById(TrackID) const;
@@ -62,6 +63,9 @@ private:
     explicit AudioTrackList(ScriptExecutionContext*);
 };
 static_assert(sizeof(AudioTrackList) == sizeof(TrackListBase));
+
+// GCMemberTraits<AudioTrackList> (TrackBase.h) finds the cell at (TrackListBase*) - 16.
+static_assert(std::is_base_of_v<TrackListBase, AudioTrackList> && std::is_same_v<AudioTrackList::GCRootType, TrackListBase>);
 
 } // namespace WebCore
 

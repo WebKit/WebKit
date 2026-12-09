@@ -23,20 +23,28 @@
 
 #pragma once
 
+#include <WebCore/GCAllocation.h>
+#include <WebCore/GCMember.h>
+#include <WebCore/GCObject.h>
 #include <WebCore/ScriptExecutionContextIdentifier.h>
 #include <WebCore/XMLDocument.h>
-#include <wtf/WeakRef.h>
 
 namespace WebCore {
 
-class DOMImplementation final : public ScriptWrappable {
-    WTF_MAKE_TZONE_ALLOCATED(DOMImplementation);
+// A GC object (L2 C3): its main-world JS wrapper is its cell. The document traces it (Document::m_implementation)
+// and it traces the document, so document.implementation keeps its identity and expandos while the document
+// lives, script holding only the implementation keeps the document alive, and doc.implementation.x = doc is
+// collectible. Ref<DOMImplementation> is a pin of the implementation (GCObject::ref()), which traces the document.
+class DOMImplementation final : public GCObject {
+    WEBCORE_MAKE_GC_ALLOCATED(DOMImplementation);
 public:
-    explicit DOMImplementation(Document&);
+    using GCRootType = DOMImplementation;
+    static Ref<DOMImplementation> create(Document&);
 
-    void ref() { m_document->ref(); }
-    void deref() { m_document->deref(); }
-    Document& document() { return m_document; }
+    Document& document() { return *m_document; }
+
+    // GC thread, possibly on a zeroed body.
+    template<typename Visitor> void visitGCMembers(Visitor& visitor) const { m_document.visit(visitor, *this); }
 
     WEBCORE_EXPORT ExceptionOr<Ref<DocumentType>> createDocumentType(const AtomString& qualifiedName, const String& publicId, const String& systemId);
     WEBCORE_EXPORT ExceptionOr<Ref<XMLDocument>> createDocument(const AtomString& namespaceURI, const AtomString& qualifiedName, DocumentType*);
@@ -46,7 +54,9 @@ public:
     static Ref<Document> createDocument(const String& contentType, LocalFrame*, const Settings&, const URL&, std::optional<ScriptExecutionContextIdentifier> = std::nullopt);
 
 private:
-    WeakRef<Document, WeakPtrImplWithEventTargetData> m_document;
+    explicit DOMImplementation(Document&);
+
+    GCMember<Document> m_document; // The owner. Set once, by the constructor. Never null.
 };
 
 } // namespace WebCore

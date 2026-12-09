@@ -32,10 +32,9 @@ class HTMLLegendElement;
 class HTMLSelectElement;
 
 class HTMLOptGroupElement final : public HTMLElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLOptGroupElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLOptGroupElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLOptGroupElement);
 public:
-    static Ref<HTMLOptGroupElement> create(const QualifiedName&, Document&);
+    static HTMLOptGroupElement& create(const QualifiedName&, Document&);
 
     bool isDisabledFormControl() const final;
     bool isActuallyDisabled() const final;

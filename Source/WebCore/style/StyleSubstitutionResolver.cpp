@@ -708,7 +708,7 @@ bool SubstitutionResolver::substituteAttrFunction(CSSParserTokenRange argumentsR
         return false;
     range.consumeWhitespace();
 
-    CheckedPtr element = m_styleBuilder.state().element();
+    GCKeepAlivePtr element = m_styleBuilder.state().element();
     if (!element)
         return false;
 

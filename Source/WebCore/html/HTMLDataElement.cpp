@@ -27,17 +27,18 @@
 #include "HTMLDataElement.h"
 
 #include "HTMLNames.h"
+#include "JSHTMLDataElement.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLDataElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLDataElement);
 
 using namespace HTMLNames;
 
-Ref<HTMLDataElement> HTMLDataElement::create(const QualifiedName& tagName, Document& document)
+HTMLDataElement& HTMLDataElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new HTMLDataElement(tagName, document));
+    return *new HTMLDataElement(tagName, document);
 }
 
 inline HTMLDataElement::HTMLDataElement(const QualifiedName& tagName, Document& document)

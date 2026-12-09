@@ -1,0 +1,4 @@
+PASS: The message event's waitUntil() promise is pending
+PASS: The fetch event's respondWith() promise is pending
+PASS: The service worker's VM released its pins and was destroyed
+

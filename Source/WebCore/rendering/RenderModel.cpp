@@ -79,7 +79,7 @@ void RenderModel::styleDidChange(Style::Difference difference, const Style::Comp
 
 #if HAVE(SUPPORT_HDR_DISPLAY) && ENABLE(PIXEL_FORMAT_RGBA16F)
     if (!oldStyle || style().dynamicRangeLimit() != oldStyle->dynamicRangeLimit())
-        protect(modelElement())->dynamicRangeLimitDidChange(style().dynamicRangeLimit().toPlatformDynamicRangeLimit());
+        modelElement().dynamicRangeLimitDidChange(style().dynamicRangeLimit().toPlatformDynamicRangeLimit());
 #endif
 
 #if ENABLE(SPATIAL_PORTAL) && ENABLE(MODEL_ELEMENT_ENVIRONMENT_MAP)
@@ -107,7 +107,7 @@ void RenderModel::paintReplaced(PaintInfo& paintInfo, const LayoutPoint& paintOf
     if (paintInfo.paintBehavior.contains(PaintBehavior::Snapshotting)) {
         LayoutRect snapshotRect { replacedContentRect() };
         snapshotRect.moveBy(paintOffset);
-        protect(modelElement())->paintCurrentFrameInContext(paintInfo.context(), snapRectToDevicePixels(snapshotRect, document().deviceScaleFactor()));
+        modelElement().paintCurrentFrameInContext(paintInfo.context(), snapRectToDevicePixels(snapshotRect, document().deviceScaleFactor()));
     }
 
 #if USE(SYSTEM_PREVIEW)

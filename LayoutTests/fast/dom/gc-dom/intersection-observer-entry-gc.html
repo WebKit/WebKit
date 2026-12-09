@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html>
+<body>
+<div id="target" style="width: 100px; height: 50px;"></div>
+<script src="../../../resources/js-test.js"></script>
+<script>
+description("GC-allocated IntersectionObserverEntry: identity, expandos and the traced target survive GC.");
+jsTestIsAsync = true;
+
+var holder = { };
+
+function makeDetachedTarget()
+{
+    var root = document.createElement("div");
+    root.expando = "root expando";
+    var child = document.createElement("span");
+    root.appendChild(child);
+    child.expando = "target expando";
+    return child;
+}
+
+// A constructed (born exposed) entry.
+holder.constructed = new IntersectionObserverEntry({
+    time: 1,
+    rootBounds: null,
+    boundingClientRect: { x: 0, y: 0, width: 10, height: 10 },
+    intersectionRect: { x: 0, y: 0, width: 5, height: 5 },
+    isIntersecting: true,
+    intersectionRatio: 0.25,
+    target: makeDetachedTarget()
+});
+holder.constructed.expando = "constructed expando";
+gc();
+gc();
+shouldBeEqualToString("holder.constructed.expando", "constructed expando");
+shouldBeEqualToString("holder.constructed.target.expando", "target expando");
+shouldBeEqualToString("holder.constructed.target.parentNode.expando", "root expando");
+shouldBe("holder.constructed.intersectionRatio", "0.25");
+shouldBe("holder.constructed.boundingClientRect.width", "10");
+shouldBe("holder.constructed.rootBounds", "null");
+shouldBeTrue("holder.constructed instanceof IntersectionObserverEntry");
+
+class DerivedEntry extends IntersectionObserverEntry { };
+holder.derived = new DerivedEntry({ time: 2, rootBounds: null, boundingClientRect: { }, intersectionRect: { }, isIntersecting: false, intersectionRatio: 0, target: makeDetachedTarget() });
+gc();
+shouldBeTrue("holder.derived instanceof DerivedEntry");
+shouldBe("holder.derived.time", "2");
+
+var target = document.getElementById("target");
+var intersectionObserver = new IntersectionObserver(function(entries) {
+    holder.entry = entries[0];
+    holder.entry.expando = "intersection expando";
+    intersectionObserver.disconnect();
+    setTimeout(checkEntry, 0);
+});
+intersectionObserver.observe(target);
+
+function checkEntry()
+{
+    gc();
+    gc();
+    shouldBeEqualToString("holder.entry.expando", "intersection expando");
+    shouldBe("holder.entry.target", "target");
+    shouldBeTrue("holder.entry.isIntersecting");
+    shouldBeTrue("holder.entry.boundingClientRect === holder.entry.boundingClientRect");
+    finishJSTest();
+}
+</script>
+</body>
+</html>

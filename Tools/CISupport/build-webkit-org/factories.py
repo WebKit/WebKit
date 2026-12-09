@@ -141,6 +141,24 @@ class BuildAndTestFactory(TestFactory):
             self.addStep(trigger.Trigger(schedulerNames=triggers))
 
 
+class BuildAndTestGCDOMNodesFactory(Factory):
+    # GC DOM stress queue: builds the default (GC-allocated nodes) in its CMake tree and runs the layout
+    # tests under --gc-stress and --world-leaks on the same worker.
+    def __init__(self, platform, configuration, architectures, triggers=None, additionalArguments=None, device_model=None, **kwargs):
+        Factory.__init__(self, platform, configuration, architectures, False, additionalArguments, device_model, **kwargs)
+        self.addStep(CompileWebKit())
+        if platform.startswith('mac'):
+            self.addStep(WaitForCrashCollection())
+        self.addStep(RunGCDOMNodesTests())
+        self.addStep(ArchiveTestResults())
+        self.addStep(UploadTestResults())
+        self.addStep(ExtractTestResults())
+        self.addStep(SetPermissions())
+        self.addStep(RunGCDOMNodesAPITests())
+        if platform.startswith('mac'):
+            self.addStep(TriggerCrashLogSubmission())
+
+
 class BuildAndTestLLINTCLoopFactory(Factory):
     def __init__(self, platform, configuration, architectures, triggers=None, additionalArguments=None, device_model=None, **kwargs):
         Factory.__init__(self, platform, configuration, architectures, False, additionalArguments, device_model, **kwargs)

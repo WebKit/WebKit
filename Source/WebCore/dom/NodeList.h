@@ -24,17 +24,34 @@
 #pragma once
 
 #include <JavaScriptCore/EmbedderArrayLike.h>
-#include <WebCore/ScriptWrappable.h>
-#include <wtf/TZoneMalloc.h>
+#include <WebCore/GCAllocation.h>
+#include <WebCore/GCMember.h>
+#include <WebCore/GCObject.h>
 
 namespace WebCore {
 
 class Node;
 class ScriptExecutionContext;
 
-class NodeList : public ScriptWrappable, public JSC::EmbedderArrayLike {
-    WTF_MAKE_TZONE_ALLOCATED_EXPORT(NodeList, WEBCORE_EXPORT);
+// GC DOM: NodeList (and so HTMLCollection) objects live inside their own JS cell, which is also
+// their main-world wrapper (see GCAllocation.h). NodeList is the GC root of the family: every
+// subclass has it at offset 0, and it has the EmbedderArrayLike at offset 0, so that JSC finds the
+// EmbedderArrayLike at cell + 16 (JSEmbedderArrayLike.h).
+//
+// Rules for subclasses:
+// - Each concrete class uses WEBCORE_MAKE_GC_ALLOCATED(Class) and WEBCORE_MAKE_GC_ALLOCATED_IMPL*.
+// - Node references are GCMember / GCMemberVector (refcounted until the Node flip, then traced),
+//   visited from visitGCMembers(), which must call the base class's.
+// - visitGCMembers() runs on GC threads, possibly before the constructor has run (zeroed body).
+//   It must not make virtual calls. The class that defines the final memoryCost() reports it there,
+//   with a qualified (non-virtual) call.
+// - Caches of lists (NodeListsNodeData, the Document's invalidation sets) hold them weakly: the GC
+//   clears weak pointers to dead lists before they are swept.
+class NodeList : public JSC::EmbedderArrayLike, public GCObjectAndCanMakeWeakPtr<NodeList> {
+    WEBCORE_MAKE_GC_ALLOCATED(NodeList);
 public:
+    using GCRootType = NodeList;
+
     virtual ~NodeList();
 
     // DOM methods & attributes for NodeList
@@ -60,6 +77,14 @@ public:
     virtual size_t memoryCost() const { return 0; }
 
     int64_t fastIndexOf(JSC::JSGlobalObject*, JSC::JSValue searchElement, uint64_t startIndex, uint64_t length) override;
+
+    template<typename Visitor> void visitGCMembers(Visitor&) const { }
+
+protected:
+    WEBCORE_EXPORT NodeList();
+
+    // For constructors of subclasses whose memoryCost() is not zero at construction.
+    WEBCORE_EXPORT void reportExtraMemoryAllocated(size_t) const;
 };
 
 } // namespace WebCore

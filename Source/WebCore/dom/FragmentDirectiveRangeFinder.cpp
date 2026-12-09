@@ -215,7 +215,7 @@ static std::optional<SimpleRange> rangeOfStringInRange(const String& query, Simp
         RefPtr currentNode = searchRange.startContainer();
         
         if (isNonSearchableSubtree(*currentNode)) {
-            if (RefPtr newStart = NodeTraversal::nextSkippingChildren(*currentNode))
+            if (auto* newStart = NodeTraversal::nextSkippingChildren(*currentNode))
                 searchRange.start = { *newStart, 0 };
             else
                 return std::nullopt;
@@ -224,7 +224,7 @@ static std::optional<SimpleRange> rangeOfStringInRange(const String& query, Simp
         
         if (!isVisibleTextNode(*currentNode)) {
             do {
-                if (RefPtr newStart = NodeTraversal::next(*currentNode)) {
+                if (auto* newStart = NodeTraversal::next(*currentNode)) {
                     searchRange.start = { *newStart, 0 };
                     currentNode = newStart;
                 } else
@@ -233,7 +233,7 @@ static std::optional<SimpleRange> rangeOfStringInRange(const String& query, Simp
             continue;
         }
 
-        Ref blockAncestor = nearestBlockAncestor(*currentNode);
+        GCKeepAliveRef blockAncestor = nearestBlockAncestor(*currentNode);
         Vector<Ref<Text>> textNodeList;
         // FIXME: this is O^2 since treeOrder will also do traversal, optimize.
         while (currentNode && currentNode->isDescendantOf(blockAncestor) && is_lteq(treeOrder(BoundaryPoint(*currentNode, 0), searchRange.end))) {
@@ -244,7 +244,7 @@ static std::optional<SimpleRange> rangeOfStringInRange(const String& query, Simp
                 currentNode = NodeTraversal::nextSkippingChildren(*currentNode);
                 continue;
             }
-            RefPtr textNode = dynamicDowncast<Text>(*currentNode);
+            auto* textNode = dynamicDowncast<Text>(*currentNode);
             if (textNode && isVisibleTextNode(*textNode))
                 textNodeList.append(*textNode);
             currentNode = NodeTraversal::next(*currentNode);
@@ -271,14 +271,14 @@ static std::optional<SimpleRange> advanceRangeStartToNextNonWhitespace(SimpleRan
 {
     auto newRange = range;
     while (!newRange.collapsed()) {
-        Ref node = newRange.startContainer();
+        GCKeepAliveRef node = newRange.startContainer();
         auto offset = newRange.startOffset();
         
         // This check is not in the spec.
         // I believe there is an error in the spec which I have filed an issue for
         // https://github.com/WICG/scroll-to-text-fragment/issues/189
         if (offset == node->length()) {
-            if (RefPtr newStart = NodeTraversal::next(node)) {
+            if (auto* newStart = NodeTraversal::next(node)) {
                 newRange.start = { *newStart, 0 };
                 continue;
             }
@@ -286,7 +286,7 @@ static std::optional<SimpleRange> advanceRangeStartToNextNonWhitespace(SimpleRan
         }
         
         if (isNonSearchableSubtree(node)) {
-            if (RefPtr newStart = NodeTraversal::next(node))
+            if (auto* newStart = NodeTraversal::next(node))
                 newRange.start = { *newStart, 0 };
             else
                 return newRange;
@@ -294,7 +294,7 @@ static std::optional<SimpleRange> advanceRangeStartToNextNonWhitespace(SimpleRan
         }
 
         if (!isVisibleTextNode(node)) {
-            if (RefPtr newStart = NodeTraversal::next(node))
+            if (auto* newStart = NodeTraversal::next(node))
                 newRange.start = { *newStart, 0 };
             else
                 return newRange;
@@ -308,7 +308,7 @@ static std::optional<SimpleRange> advanceRangeStartToNextNonWhitespace(SimpleRan
         offset++;
 
         if (offset >= node->length()) {
-            if (RefPtr newStart = NodeTraversal::next(node))
+            if (auto* newStart = NodeTraversal::next(node))
                 newRange.start = { *newStart, 0 };
             else
                 return newRange;

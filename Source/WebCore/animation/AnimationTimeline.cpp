@@ -50,6 +50,16 @@ AnimationTimeline::AnimationTimeline(std::optional<WebAnimationTime> duration)
 
 AnimationTimeline::~AnimationTimeline() = default;
 
+Vector<Ref<WebAnimation>> AnimationTimeline::copyOfRelevantAnimations() const
+{
+    return copyToVectorOf<Ref<WebAnimation>>(m_animations);
+}
+
+bool AnimationTimeline::hasRelevantAnimations() const
+{
+    return !m_animations.computeIsEmpty();
+}
+
 void AnimationTimeline::animationTimingDidChange(WebAnimation& animation)
 {
     updateGlobalPosition(animation);
@@ -98,20 +108,20 @@ void AnimationTimeline::detachFromDocument()
         controller->removeTimeline(*this);
 
     auto animationsToRemove = std::exchange(m_animations, { });
-    for (auto& animation : animationsToRemove)
-        Ref { animation }->remove();
-    ASSERT(m_animations.isEmpty());
+    for (Ref animation : copyToVectorOf<Ref<WebAnimation>>(animationsToRemove))
+        animation->remove();
+    ASSERT(!hasRelevantAnimations());
 }
 
 void AnimationTimeline::suspendAnimations()
 {
-    for (const auto& animation : m_animations)
+    for (Ref animation : copyOfRelevantAnimations())
         animation->setSuspended(true);
 }
 
 void AnimationTimeline::resumeAnimations()
 {
-    for (const auto& animation : m_animations)
+    for (Ref animation : copyOfRelevantAnimations())
         animation->setSuspended(false);
 }
 
@@ -153,8 +163,8 @@ void AnimationTimeline::runPostRenderingUpdateTasks()
     if (m_couldBeAcceleratedDuringLastRenderingUpdate == previousCanBeAccelerated)
         return;
 
-    for (const auto& animation : m_animations) {
-        if (RefPtr keyframeEffect = animation->keyframeEffect())
+    for (auto& animation : m_animations) {
+        if (RefPtr keyframeEffect = animation.keyframeEffect())
             keyframeEffect->timelineAccelerationAbilityDidChange();
     }
 }

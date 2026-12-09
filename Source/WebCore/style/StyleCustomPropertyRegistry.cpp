@@ -181,8 +181,8 @@ void CustomPropertyRegistry::notifyAnimationsOfCustomPropertyRegistration(const 
 {
     auto& document = m_scope->document();
     for (auto& animation : WebAnimation::instances()) {
-        if (RefPtr keyframeEffect = animation->keyframeEffect()) {
-            if (RefPtr target = keyframeEffect->target()) {
+        if (RefPtr keyframeEffect = animation.keyframeEffect()) {
+            if (GCKeepAlivePtr target = keyframeEffect->target()) {
                 if (&target->document() == &document)
                     keyframeEffect->customPropertyRegistrationDidChange(customProperty);
             }

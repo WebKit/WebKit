@@ -82,7 +82,7 @@ void loadHTMLIntoTestPage(LocalFrame& frame, const String& html)
     writer.insertDataSynchronously(html);
     writer.end();
 
-    if (RefPtr document = frame.document())
+    if (auto* document = frame.document())
         document->updateLayoutIgnorePendingStylesheets();
 }
 

@@ -614,7 +614,7 @@ ExceptionOr<void> ApplePaySession::completeMerchantValidation(JSC::JSGlobalObjec
     if (!merchantSessionValue.isObject())
         return Exception { ExceptionCode::TypeError };
 
-    Ref document = *downcast<Document>(scriptExecutionContext());
+    GCKeepAliveRef document = *downcast<Document>(scriptExecutionContext());
     Ref window = *document->window();
 
     String errorMessage;

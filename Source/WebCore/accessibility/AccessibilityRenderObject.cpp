@@ -281,7 +281,7 @@ AccessibilityObject* AccessibilityRenderObject::parentObject() const
 
 #if !USE(ATSPI)
     // FIXME: This compiler directive can be removed after https://bugs.webkit.org/show_bug.cgi?id=282117 is fixed.
-    RefPtr node = this->node();
+    GCKeepAlivePtr node = this->node();
     if (RefPtr parentNode = composedParentIgnoringDocumentFragments(node.get())) {
         if (auto* parent = cache->getOrCreate(*parentNode))
             return parent;
@@ -381,13 +381,13 @@ RefPtr<Element> AccessibilityRenderObject::anchorElement() const
 
     // Search up the DOM tree for an anchor element.
     // NOTE: this assumes that any non-image with an anchor is an HTMLAnchorElement.
-    for (RefPtr node = currentRenderer->node(); node; node = node->parentNode()) {
-        if (RefPtr anchor = dynamicDowncast<HTMLAnchorElement>(*node))
+    for (auto* node = currentRenderer->node(); node; node = node->parentNode()) {
+        if (auto* anchor = dynamicDowncast<HTMLAnchorElement>(node))
             return anchor;
 
         RefPtr object = cache ? cache->getOrCreate(*node) : nullptr;
         if (object && object->isLink())
-            return dynamicDowncast<Element>(WTF::move(node));
+            return dynamicDowncast<Element>(node);
     }
 
     return nullptr;
@@ -439,7 +439,7 @@ String AccessibilityRenderObject::textUnderElement(TextUnderElementMode mode) co
         // is handled consistently.
         RefPtr<Document> nodeDocument;
         std::optional<SimpleRange> textRange;
-        if (RefPtr node = m_renderer->node()) {
+        if (GCKeepAlivePtr node = m_renderer->node()) {
             nodeDocument = node->document();
             textRange = makeRangeSelectingNodeContents(*node);
         }
@@ -632,7 +632,7 @@ void AccessibilityRenderObject::offsetBoundingBoxForRemoteSVGElement(LayoutRect&
 LayoutRect AccessibilityRenderObject::boundingBoxRect() const
 {
     CheckedPtr renderer = this->renderer();
-    RefPtr node = renderer ? renderer->node() : nullptr;
+    GCKeepAlivePtr node = renderer ? renderer->node() : nullptr;
     if (node)
         renderer = node->renderer();
 
@@ -685,7 +685,7 @@ LayoutRect AccessibilityRenderObject::boundingBoxRect() const
 
     LayoutRect result = boundingBoxForQuads(renderer.get(), quads);
 
-    RefPtr document = this->document();
+    GCKeepAlivePtr document = this->document();
     if (document && document->isSVGDocument())
         offsetBoundingBoxForRemoteSVGElement(result);
 
@@ -717,7 +717,7 @@ static void mapLocalPathToAbsolute(Path& path, const RenderObject& renderer)
 static Path computePathForRenderBox(const RenderBox& renderBox)
 {
     auto borderShape = Paint::BorderShapePainter::shapeForBorderRect(renderBox.usedStyle(), renderBox.borderBoxRect());
-    auto path = borderShape.pathForOuterShape(protect(renderBox.document())->deviceScaleFactor());
+    auto path = borderShape.pathForOuterShape(keepAlive(renderBox.document())->deviceScaleFactor());
     // borderBoxRect() is in local coordinates. Map it to absolute document coordinates
     // to match the coordinate system used by SVG, RenderText, and inline box paths.
     mapLocalPathToAbsolute(path, renderBox);
@@ -754,7 +754,7 @@ static Path computePathForMultiLineInlineBox(const RenderBoxModelObject& inlineB
     if (!rectsSpanMultipleLines(rects, style->writingMode().isHorizontal()))
         return { };
 
-    float deviceScaleFactor = protect(inlineBox.document())->deviceScaleFactor();
+    float deviceScaleFactor = inlineBox.document().deviceScaleFactor();
     Vector<FloatRect> pixelSnappedRects;
     for (auto rect : rects)
         pixelSnappedRects.append(snapRectToDevicePixels(rect, deviceScaleFactor));
@@ -792,7 +792,7 @@ Path AccessibilityRenderObject::elementPath() const
         if (!rectsSpanMultipleLines(rects, style->writingMode().isHorizontal()))
             return { };
 
-        float deviceScaleFactor = protect(renderText->document())->deviceScaleFactor();
+        float deviceScaleFactor = renderText->document().deviceScaleFactor();
         // The rects are inflated like the outline of the parent would be.
         CheckedRef parentStyle = renderText->parent()->style();
         auto outlineOffset = Style::evaluate<float>(Style::effectiveOutlineOffset(parentStyle), parentStyle->usedZoomForLength(), deviceScaleFactor);
@@ -944,7 +944,7 @@ RefPtr<AXCoreObject> AccessibilityRenderObject::titleUIElement() const
         if (!headerCell || headerCell.get() == renderCell.ptr())
             return nullptr;
 
-        RefPtr element = headerCell->element();
+        GCKeepAlivePtr element = headerCell->element();
         if (!element || element->elementName() != ElementName::HTML_th)
             return nullptr;
 
@@ -1006,7 +1006,7 @@ static bool webAreaIsPresentational(RenderObject* renderer)
     if (!renderer || !is<RenderView>(*renderer))
         return false;
 
-    RefPtr ownerElement = renderer->document().ownerElement();
+    auto* ownerElement = renderer->document().ownerElement();
     return ownerElement && hasPresentationRole(*ownerElement);
 }
 
@@ -1016,11 +1016,11 @@ bool AccessibilityRenderObject::computeIsIgnored() const
     AX_ASSERT(m_initialized);
 #endif
 
-    if (RefPtr popover = dynamicDowncast<SelectPopoverElement>(node())) {
+    if (GCKeepAlivePtr popover = dynamicDowncast<SelectPopoverElement>(node())) {
         // The base-appearance picker (Menu) must always be included so that it
         // properly wraps the menu items. Check before the !m_renderer bailout
         // because the popover has display:contents (no renderer) when closed.
-        RefPtr select = popover->selectElement();
+        auto* select = popover->selectElement();
         return !select || !select->usesBaseAppearancePicker();
     }
 
@@ -1052,7 +1052,7 @@ bool AccessibilityRenderObject::computeIsIgnored() const
     if (isTableCell()) {
         // Ignore anonymous table cells as long as they're not in a table (ie. when display:table is used).
         RefPtr parentTable = this->parentTable();
-        RefPtr parentElement = parentTable ? parentTable->element() : nullptr;
+        GCKeepAlivePtr parentElement = parentTable ? parentTable->element() : nullptr;
         bool inTable = parentElement && (parentElement->elementName() == ElementName::HTML_table || hasTableRole(*parentElement));
         if (!inTable && !element())
             return true;
@@ -1093,19 +1093,19 @@ bool AccessibilityRenderObject::computeIsIgnored() const
     if (isExposableTable())
         return false;
 
-    if (RefPtr node = this->node()) {
+    if (GCKeepAlivePtr node = this->node()) {
         if (node->isInUserAgentShadowTree()) {
             // Non-base-appearance selects delegate popup rendering to AppKit and use mock AX
             // objects for their options, so ignore real DOM descendants to avoid duplication.
             // Base-appearance selects render their own popover and expose real elements, so
             // their descendants must not be ignored.
-            RefPtr select = dynamicDowncast<HTMLSelectElement>(node->shadowHost());
+            auto* select = dynamicDowncast<HTMLSelectElement>(node->shadowHost());
             if (select && (!select->usesBaseAppearancePicker() || !is<SelectPopoverElement>(*node)))
                 return true;
         }
 
-        for (Ref ancestor : ancestorsOfType<HTMLSelectElement>(*node)) {
-            if (ancestor->isDropdownBox() && !ancestor->usesBaseAppearancePicker())
+        for (auto& ancestor : ancestorsOfType<HTMLSelectElement>(*node)) {
+            if (ancestor.isDropdownBox() && !ancestor.usesBaseAppearancePicker())
                 return true;
         }
     }
@@ -1163,8 +1163,8 @@ bool AccessibilityRenderObject::computeIsIgnored() const
                     // Presentational wrappers like <span> don't count.
                     if (auto* optionElement = dynamicDowncast<HTMLOptionElement>(ancestor->node()); optionElement && optionElement->isRenderedWithBaseAppearance()) {
                         bool hasInteractiveContent = false;
-                        for (Ref descendant : descendantsOfType<HTMLElement>(*optionElement)) {
-                            if (descendant->isInteractiveContent()) {
+                        for (auto& descendant : descendantsOfType<HTMLElement>(*optionElement)) {
+                            if (descendant.isInteractiveContent()) {
                                 hasInteractiveContent = true;
                                 break;
                             }
@@ -1219,7 +1219,7 @@ bool AccessibilityRenderObject::computeIsIgnored() const
         if (canSetFocusAttribute())
             return false;
 
-        RefPtr node = m_renderer->node();
+        GCKeepAlivePtr node = m_renderer->node();
 
         // First check the RenderImage's altText (which can be set through a style sheet, or come from the Element).
         // However, if this is not a native image, fallback to the attribute on the Element.
@@ -1238,7 +1238,7 @@ bool AccessibilityRenderObject::computeIsIgnored() const
         // before ignoring the image due to empty alt text.
         // Note: we intentionally only check ARIA attributes here and not the title attribute,
         // because per HTML-AAM, title does not override alt="" for images.
-        if (RefPtr imageElement = dynamicDowncast<Element>(node.get()); imageElement && hasARIAAccNameAttribute(*imageElement))
+        if (auto* imageElement = dynamicDowncast<Element>(node.get()); imageElement && hasARIAAccNameAttribute(*imageElement))
             return false;
 
         if (altTextInclusion == AccessibilityObjectInclusion::IgnoreObject)
@@ -1247,7 +1247,7 @@ bool AccessibilityRenderObject::computeIsIgnored() const
         // https://github.com/w3c/aria/pull/2224
         // If the image is a descendant of a <figure>, don't ignore it due to <figure> potentially participating in its accname.
         for (RefPtr ancestor = node ? node->parentNode() : nullptr; ancestor; ancestor = ancestor->parentNode()) {
-            if (RefPtr element = dynamicDowncast<HTMLElement>(ancestor); element && element->hasTagName(figureTag))
+            if (auto* element = dynamicDowncast<HTMLElement>(ancestor); element && element->hasTagName(figureTag))
                 return false;
         }
 
@@ -1287,7 +1287,7 @@ bool AccessibilityRenderObject::computeIsIgnored() const
         return false;
 
     // don't ignore labels, because they serve as TitleUIElements
-    RefPtr node = m_renderer->node();
+    GCKeepAlivePtr node = m_renderer->node();
     if (is<HTMLLabelElement>(node))
         return false;
 
@@ -1430,8 +1430,8 @@ String AccessibilityRenderObject::selectedText() const
         return String(); // need to return something distinct from empty string
 
     if (isNativeTextControl() && m_renderer) {
-        Ref textControl = downcast<RenderTextControl>(*m_renderer).textFormControlElement();
-        return textControl->selectedText();
+        auto& textControl = downcast<RenderTextControl>(*m_renderer).textFormControlElement();
+        return textControl.selectedText();
     }
 
     return doAXStringForRange(documentBasedSelectedTextRange());
@@ -1443,8 +1443,8 @@ CharacterRange AccessibilityRenderObject::selectedTextRange() const
 
     // Use the text control native range if it's a native object.
     if (isNativeTextControl() && m_renderer) {
-        Ref textControl = downcast<RenderTextControl>(*m_renderer).textFormControlElement();
-        return { textControl->selectionStart(), textControl->selectionEnd() - textControl->selectionStart() };
+        auto& textControl = downcast<RenderTextControl>(*m_renderer).textFormControlElement();
+        return { textControl.selectionStart(), textControl.selectionEnd() - textControl.selectionStart() };
     }
 
     return documentBasedSelectedTextRange();
@@ -1504,10 +1504,10 @@ NODELETE static bool shouldExcludeTextRunsForPseudoElement(std::optional<PseudoE
 
 static bool isPlaceholderText(const RenderText& renderText)
 {
-    RefPtr parentElement = renderText.textNode() ? renderText.textNode()->parentElement() : nullptr;
+    auto* parentElement = renderText.textNode() ? renderText.textNode()->parentElement() : nullptr;
     if (!parentElement)
         return false;
-    RefPtr textControl = dynamicDowncast<HTMLTextFormControlElement>(parentElement->shadowHost());
+    auto* textControl = dynamicDowncast<HTMLTextFormControlElement>(parentElement->shadowHost());
     return textControl && textControl->placeholderElement() == parentElement;
 }
 
@@ -1772,7 +1772,7 @@ int AccessibilityRenderObject::insertionPointLineNumber() const
 
     // Use the text control native range if it's a native object.
     if (isNativeTextControl() && m_renderer) {
-        Ref textControl = downcast<RenderTextControl>(*m_renderer).textFormControlElement();
+        GCKeepAliveRef textControl = downcast<RenderTextControl>(*m_renderer).textFormControlElement();
         int start = textControl->selectionStart();
         int end = textControl->selectionEnd();
 
@@ -1817,18 +1817,18 @@ void AccessibilityRenderObject::setSelectedTextRange(CharacterRange&& range)
 {
     setTextSelectionIntent(axObjectCache(), range.length ? AXTextStateChangeType::SelectionExtend : AXTextStateChangeType::SelectionMove);
 
-    CheckedPtr client = m_renderer ? protect(m_renderer->document())->editor().client() : nullptr;
+    CheckedPtr client = m_renderer ? keepAlive(m_renderer->document())->editor().client() : nullptr;
     if (client)
         client->willChangeSelectionForAccessibility();
 
     if (isNativeTextControl() && m_renderer) {
-        Ref textControl = downcast<RenderTextControl>(*m_renderer).textFormControlElement();
+        auto& textControl = downcast<RenderTextControl>(*m_renderer).textFormControlElement();
         FocusOptions focusOptions { .preventScroll = true };
-        textControl->focus(focusOptions);
-        textControl->setSelectionRange(range.location, range.location + range.length);
+        textControl.focus(focusOptions);
+        textControl.setSelectionRange(range.location, range.location + range.length);
     } else if (m_renderer) {
         AX_ASSERT(node());
-        Ref node = *this->node();
+        GCKeepAliveRef node = *this->node();
         auto elementRange = simpleRange();
         auto start = visiblePositionForIndexUsingCharacterIterator(node.get(), range.location);
         if (!contains<ComposedTree>(*elementRange, makeBoundaryPoint(start)))
@@ -1848,7 +1848,7 @@ void AccessibilityRenderObject::setSelectedTextRange(CharacterRange&& range)
 URL AccessibilityRenderObject::url() const
 {
     if (m_renderer && isWebArea())
-        return protect(m_renderer->document())->url();
+        return m_renderer->document().url();
     return AccessibilityNodeObject::url();
 }
 
@@ -1859,13 +1859,13 @@ bool AccessibilityRenderObject::setValue(const String& string)
 
     CheckedRef renderer = *m_renderer;
 
-    RefPtr element = dynamicDowncast<Element>(renderer->node());
+    auto* element = dynamicDowncast<Element>(renderer->node());
     if (!element)
         return false;
 
     // We should use the editor's insertText to mimic typing into the field.
     // Also only do this when the field is in editing mode.
-    if (RefPtr frame = protect(renderer->document())->frame()) {
+    if (RefPtr frame = renderer->document().frame()) {
         Ref editor = frame->editor();
         if (element->shouldUseInputMethod()) {
             editor->clearText();
@@ -1874,11 +1874,11 @@ bool AccessibilityRenderObject::setValue(const String& string)
         }
     }
     // FIXME: Do we want to do anything here for ARIA textboxes?
-    if (RefPtr input = dynamicDowncast<HTMLInputElement>(*element); input && renderer->isRenderTextControlSingleLine()) {
+    if (auto* input = dynamicDowncast<HTMLInputElement>(*element); input && renderer->isRenderTextControlSingleLine()) {
         input->setValue(string);
         return true;
     }
-    if (RefPtr textarea = dynamicDowncast<HTMLTextAreaElement>(*element); element && renderer->isRenderTextControlMultiLine()) {
+    if (auto* textarea = dynamicDowncast<HTMLTextAreaElement>(*element); element && renderer->isRenderTextControlMultiLine()) {
         textarea->setValue(string);
         return true;
     }
@@ -1896,7 +1896,7 @@ bool AccessibilityRenderObject::press()
     }
 #endif
 
-    if (RefPtr selectElement = dynamicDowncast<HTMLSelectElement>(element()); selectElement && selectElement->usesBaseAppearancePicker()) {
+    if (GCKeepAlivePtr selectElement = dynamicDowncast<HTMLSelectElement>(element()); selectElement && selectElement->usesBaseAppearancePicker()) {
         // Base-appearance selects need explicit picker toggling since they no longer use
         // AccessibilityMenuList which had its own press() override.
         if (selectElement->isDisabledFormControl()) {
@@ -1946,13 +1946,13 @@ AXCoreObject::AccessibilityChildrenVector AccessibilityRenderObject::documentLin
         return { };
 
     AccessibilityChildrenVector result;
-    Ref document = m_renderer->document();
+    GCKeepAliveRef document = m_renderer->document();
     Ref<HTMLCollection> links = document->links();
     CheckedPtr cache = document->existingAXObjectCache();
     if (!cache)
         return { };
 
-    for (unsigned i = 0; RefPtr current = links->item(i); ++i) {
+    for (unsigned i = 0; auto* current = links->item(i); ++i) {
         if (current->renderer()) {
             RefPtr axObject = cache->getOrCreate(*current);
             AX_ASSERT(axObject);
@@ -1960,7 +1960,7 @@ AXCoreObject::AccessibilityChildrenVector AccessibilityRenderObject::documentLin
                 result.append(axObject.releaseNonNull());
         } else {
             RefPtr parent = current->parentNode();
-            if (RefPtr parentMap = dynamicDowncast<HTMLMapElement>(parent); parentMap && is<HTMLAreaElement>(*current)) {
+            if (GCKeepAlivePtr parentMap = dynamicDowncast<HTMLMapElement>(parent); parentMap && is<HTMLAreaElement>(*current)) {
                 RefPtr parentImage = parentMap->imageElement();
                 if (RefPtr parentImageAxObject = cache->getOrCreate(parentImage.get())) {
                     for (const auto& child : parentImageAxObject->unignoredChildren()) {
@@ -1995,7 +1995,7 @@ VisiblePosition AccessibilityRenderObject::visiblePositionForIndex(int index) co
 {
     if (m_renderer) {
         if (isNativeTextControl()) {
-            Ref textControl = downcast<RenderTextControl>(*m_renderer).textFormControlElement();
+            GCKeepAliveRef textControl = downcast<RenderTextControl>(*m_renderer).textFormControlElement();
             return textControl->visiblePositionForIndex(std::clamp(index, 0, static_cast<int>(textControl->value()->length())));
         }
 
@@ -2009,7 +2009,7 @@ int AccessibilityRenderObject::indexForVisiblePosition(const VisiblePosition& po
 {
     if (m_renderer) {
         if (isNativeTextControl())
-            return protect(downcast<RenderTextControl>(*m_renderer).textFormControlElement())->indexForVisiblePosition(position);
+            return downcast<RenderTextControl>(*m_renderer).textFormControlElement().indexForVisiblePosition(position);
 
         if (!allowsTextRanges() && !is<RenderText>(*m_renderer))
             return 0;
@@ -2067,7 +2067,7 @@ void AccessibilityRenderObject::setSelectedVisiblePositionRange(const VisiblePos
         && isVisiblePositionRangeInDifferentDocument(range))
         return;
 
-    CheckedPtr client = m_renderer ? protect(m_renderer->document())->editor().client() : nullptr;
+    CheckedPtr client = m_renderer ? keepAlive(m_renderer->document())->editor().client() : nullptr;
     if (client)
         client->willChangeSelectionForAccessibility();
 
@@ -2077,7 +2077,7 @@ void AccessibilityRenderObject::setSelectedVisiblePositionRange(const VisiblePos
     // else branch below would fail because contains<ComposedTree> returns
     // false for cross-document positions, clamping the selection to the web
     // area start.
-    RefPtr textControl = nativeTextControl();
+    GCKeepAlivePtr textControl = nativeTextControl();
     if (!textControl)
         textControl = enclosingTextFormControl(range.start.deepEquivalent());
 
@@ -2283,7 +2283,7 @@ IntRect AccessibilityRenderObject::doAXBoundsForRangeUsingCharacterOffset(const 
 
 AccessibilityObject* AccessibilityRenderObject::accessibilityImageMapHitTest(HTMLAreaElement& area, const IntPoint& point) const
 {
-    RefPtr mapAncestor = ancestorsOfType<HTMLMapElement>(area).first();
+    GCKeepAlivePtr mapAncestor = ancestorsOfType<HTMLMapElement>(area).first();
     RefPtr associatedImage = mapAncestor ? associatedImageObject(*mapAncestor) : nullptr;
     if (!associatedImage)
         return nullptr;
@@ -2342,7 +2342,7 @@ RefPtr<AXCoreObject> AccessibilityRenderObject::accessibilityHitTest(const IntPo
     if (!m_renderer || !m_renderer->hasLayer())
         return nullptr;
 
-    protect(m_renderer->document())->updateLayout();
+    m_renderer->document().updateLayout();
     // Layout may have destroyed this renderer or layer, so re-check their presence.
     if (!m_renderer || !m_renderer->hasLayer())
         return nullptr;
@@ -2357,17 +2357,17 @@ RefPtr<AXCoreObject> AccessibilityRenderObject::accessibilityHitTest(const IntPo
     HitTestResult hitTestResult { adjustedPoint };
 
     protect(protect(dynamicDowncast<RenderLayerModelObject>(*m_renderer))->layer())->hitTest(hitType, hitTestResult);
-    RefPtr node = hitTestResult.innerNode();
+    GCKeepAlivePtr node = hitTestResult.innerNode();
     if (!node)
         return nullptr;
 
-    if (RefPtr area = dynamicDowncast<HTMLAreaElement>(*node))
+    if (auto* area = dynamicDowncast<HTMLAreaElement>(*node))
         return accessibilityImageMapHitTest(*area, point);
 
-    if (RefPtr option = dynamicDowncast<HTMLOptionElement>(*node))
+    if (auto* option = dynamicDowncast<HTMLOptionElement>(*node))
         node = option->ownerSelectElement();
 
-    CheckedPtr cache = node ? protect(node->document())->axObjectCache() : nullptr;
+    CheckedPtr cache = node ? node->document().axObjectCache() : nullptr;
     RefPtr result = cache ? cache->getOrCreate(*node) : nullptr;
     if (!result)
         return nullptr;
@@ -2399,11 +2399,11 @@ bool AccessibilityRenderObject::renderObjectIsObservable(RenderObject& renderer)
         return true;
 
     // AX clients will listen for AXSelectedChildrenChanged on listboxes.
-    RefPtr node = renderer.node();
+    auto* node = renderer.node();
     if (!node)
         return false;
 
-    RefPtr element = dynamicDowncast<Element>(*node);
+    auto* element = dynamicDowncast<Element>(*node);
     if (!element)
         return false;
 
@@ -2496,7 +2496,7 @@ AccessibilityRole AccessibilityRenderObject::determineAccessibilityRole()
 
     // An optgroup with base appearance is represented by its label, as an item of the list box or picker.
     if (RefPtr optGroup = optGroupForLabel())
-        return protect(optGroup->ownerSelectElement())->usesBaseAppearancePicker() ? AccessibilityRole::MenuItem : AccessibilityRole::ListBoxOption;
+        return optGroup->ownerSelectElement()->usesBaseAppearancePicker() ? AccessibilityRole::MenuItem : AccessibilityRole::ListBoxOption;
 
     if (isExposableTable())
         return AccessibilityRole::Table;
@@ -2508,7 +2508,7 @@ AccessibilityRole AccessibilityRenderObject::determineAccessibilityRole()
     if (m_renderer->isRenderListItem()) {
         // The details / summary disclosure triangle is implemented using RenderListItem
         // but we want to return `AccessibilityRole::Summary` there, so skip them here.
-        RefPtr summary = dynamicDowncast<HTMLSummaryElement>(node);
+        auto* summary = dynamicDowncast<HTMLSummaryElement>(node);
         if (!summary || !summary->isActiveSummary())
             return AccessibilityRole::ListItem;
     }
@@ -2517,7 +2517,7 @@ AccessibilityRole AccessibilityRenderObject::determineAccessibilityRole()
         return AccessibilityRole::ListMarker;
     if (m_renderer->isBR())
         return AccessibilityRole::LineBreak;
-    if (RefPtr img = dynamicDowncast<HTMLImageElement>(node); img && img->hasAttributeWithoutSynchronization(usemapAttr))
+    if (auto* img = dynamicDowncast<HTMLImageElement>(node); img && img->hasAttributeWithoutSynchronization(usemapAttr))
         return AccessibilityRole::ImageMap;
     if (protect(m_renderer)->isImage()) {
         if (is<HTMLInputElement>(node))
@@ -2533,18 +2533,18 @@ AccessibilityRole AccessibilityRenderObject::determineAccessibilityRole()
     if (m_renderer->isRenderView())
         return AccessibilityRole::WebArea;
     if (m_renderer->isRenderTextControlSingleLine()) {
-        if (RefPtr input = dynamicDowncast<HTMLInputElement>(node))
+        if (auto* input = dynamicDowncast<HTMLInputElement>(node))
             return roleFromInputElement(*input);
     }
     if (m_renderer->isRenderTextControlMultiLine())
         return AccessibilityRole::TextArea;
     // Element-based check for HTMLSelectElement with any renderer.
-    if (RefPtr selectElement = dynamicDowncast<HTMLSelectElement>(node))
+    if (auto* selectElement = dynamicDowncast<HTMLSelectElement>(node))
         return selectElement->isDropdownBox() ? AccessibilityRole::PopUpButton : AccessibilityRole::ListBox;
 
     // Options inside base-appearance selects are menu items.
-    if (RefPtr option = dynamicDowncast<HTMLOptionElement>(node)) {
-        if (RefPtr select = option->ownerSelectElement(); select && select->usesBaseAppearancePicker())
+    if (auto* option = dynamicDowncast<HTMLOptionElement>(node)) {
+        if (auto* select = option->ownerSelectElement(); select && select->usesBaseAppearancePicker())
             return AccessibilityRole::MenuItem;
     }
 
@@ -2614,7 +2614,7 @@ AccessibilityRole AccessibilityRenderObject::determineAccessibilityRole()
 
 bool AccessibilityRenderObject::isInsideIgnoredImageOverlay() const
 {
-    RefPtr node = this->node();
+    GCKeepAlivePtr node = this->node();
     if (!node || !ImageOverlay::isInsideOverlay(*node))
         return false;
 
@@ -2645,7 +2645,7 @@ std::optional<AXCoreObject::AccessibilityChildrenVector> AccessibilityRenderObje
     if (!page)
         return std::nullopt;
 
-    RefPtr element = this->element();
+    GCKeepAlivePtr element = this->element();
     if (!element)
         return std::nullopt;
 
@@ -2722,7 +2722,7 @@ void AccessibilityRenderObject::addImageMapChildren()
     CheckedPtr cache = axObjectCache();
     if (!cache)
         return;
-    for (Ref area : descendantsOfType<HTMLAreaElement>(*map)) {
+    for (GCKeepAliveRef area : descendantsOfType<HTMLAreaElement>(*map)) {
         // add an <area> element for this child if it has a link
         if (!area->isLink())
             continue;
@@ -2732,11 +2732,11 @@ void AccessibilityRenderObject::addImageMapChildren()
 
 void AccessibilityRenderObject::addTextFieldChildren()
 {
-    RefPtr node = dynamicDowncast<HTMLInputElement>(this->node());
+    GCKeepAlivePtr node = dynamicDowncast<HTMLInputElement>(this->node());
     if (!node)
         return;
 
-    RefPtr spinButtonElement = dynamicDowncast<SpinButtonElement>(node->innerSpinButtonElement());
+    GCKeepAlivePtr spinButtonElement = dynamicDowncast<SpinButtonElement>(node->innerSpinButtonElement());
     if (!spinButtonElement)
         return;
 
@@ -2774,7 +2774,7 @@ RefPtr<AccessibilitySVGObject> AccessibilityRenderObject::remoteSVGRootElement(C
     if (!frameView)
         return nullptr;
 
-    RefPtr document = frameView->frame().document();
+    GCKeepAlivePtr document = frameView->frame().document();
     if (!is<SVGDocument>(document))
         return nullptr;
 
@@ -2986,7 +2986,7 @@ void AccessibilityRenderObject::addChildren()
 
 #if ENABLE(VIDEO)
     // Building the controls runs script, which must not happen while children are being computed.
-    if (RefPtr mediaElement = dynamicDowncast<HTMLMediaElement>(node()))
+    if (auto* mediaElement = dynamicDowncast<HTMLMediaElement>(node()))
         mediaElement->scheduleEnsureDeferredMediaControls();
 #endif
 
@@ -3046,11 +3046,11 @@ void AccessibilityRenderObject::addChildren()
     // Non-ATSPI platforms walk the DOM to build the accessibility tree.
     // Ideally this would be the case for all platforms, but there are GLib tests that rely on anonymous renderers
     // being part of the accessibility tree.
-    RefPtr element = dynamicDowncast<Element>(node);
+    GCKeepAlivePtr element = dynamicDowncast<Element>(node);
 
     // ::before and ::after pseudos should be the first and last children of the element
     // that generates them (rather than being siblings to the generating element).
-    if (RefPtr beforePseudo = element ? element->beforePseudoElement() : nullptr) {
+    if (GCKeepAlivePtr beforePseudo = element ? element->beforePseudoElement() : nullptr) {
         if (RefPtr pseudoObject = cache ? cache->getOrCreate(*beforePseudo) : nullptr)
             addChildIfNeeded(*pseudoObject);
     }
@@ -3069,7 +3069,7 @@ void AccessibilityRenderObject::addChildren()
         // do not want its internal vector to allocate any space on the stack, in turn
         // ensuring its contents go on the heap. We should consider rewriting our algorithm
         // to build the accessibility tree to be iterative rather than recursive.
-        for (Ref child : composedTreeChildren</* InlineContextCapacity */ 0>(*node)) {
+        for (GCKeepAliveRef child : composedTreeChildren</* InlineContextCapacity */ 0>(*node)) {
             if (RefPtr childObject = cache->getOrCreate(child.get()))
                 addChildIfNeeded(*childObject);
         }
@@ -3083,7 +3083,7 @@ void AccessibilityRenderObject::addChildren()
             addChildIfNeeded(WTF::move(object));
     }
 
-    if (RefPtr afterPseudo = element ? element->afterPseudoElement() : nullptr) {
+    if (GCKeepAlivePtr afterPseudo = element ? element->afterPseudoElement() : nullptr) {
         if (RefPtr pseudoObject = cache ? cache->getOrCreate(*afterPseudo) : nullptr)
             addChildIfNeeded(*pseudoObject);
     }
@@ -3144,7 +3144,7 @@ void AccessibilityRenderObject::setAccessibleName(const AtomString& name)
     else
         node = m_renderer->node();
 
-    if (RefPtr element = dynamicDowncast<Element>(node))
+    if (auto* element = dynamicDowncast<Element>(node))
         element->setAttribute(aria_labelAttr, name);
 }
 

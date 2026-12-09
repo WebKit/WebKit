@@ -118,14 +118,14 @@ TextStream& operator<<(TextStream& stream, const BoundaryPoint& boundaryPoint)
 {
     TextStream::GroupScope scope(stream);
     stream << "BoundaryPoint ";
-    stream.dumpProperty("node"_s, protect(boundaryPoint.container)->debugDescription());
+    stream.dumpProperty("node"_s, keepAlive(boundaryPoint.container)->debugDescription());
     stream.dumpProperty("offset"_s, boundaryPoint.offset);
     return stream;
 }
 
 String BoundaryPoint::debugDescription() const
 {
-    return makeString('{', makeUTF8CString(protect(container)->debugDescription()), ", offset: "_s, offset, '}');
+    return makeString('{', makeUTF8CString(keepAlive(container)->debugDescription()), ", offset: "_s, offset, '}');
 }
 
 }

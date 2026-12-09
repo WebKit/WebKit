@@ -42,8 +42,10 @@ CSSNestedDeclarations::~CSSNestedDeclarations() = default;
 
 CSSStyleProperties& CSSNestedDeclarations::style()
 {
-    if (!m_propertiesCSSOMWrapper)
-        lazyInitialize(m_propertiesCSSOMWrapper, StyleRuleCSSStyleProperties::create(protect(protect(m_styleRule)->mutableProperties()), *this));
+    if (m_propertiesCSSOMWrapper)
+        return *m_propertiesCSSOMWrapper;
+    Ref wrapper = StyleRuleCSSStyleProperties::create(protect(protect(m_styleRule)->mutableProperties()), *this); // A GC allocation.
+    m_propertiesCSSOMWrapper = wrapper.get();
     return *m_propertiesCSSOMWrapper;
 }
 

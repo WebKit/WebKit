@@ -28,11 +28,10 @@
 namespace WebCore {
 
 class HTMLHeadElement final : public HTMLElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLHeadElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLHeadElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLHeadElement);
 public:
-    static Ref<HTMLHeadElement> create(Document&);
-    static Ref<HTMLHeadElement> create(const QualifiedName&, Document&);
+    static HTMLHeadElement& create(Document&);
+    static HTMLHeadElement& create(const QualifiedName&, Document&);
 
     ~HTMLHeadElement();
 

@@ -79,10 +79,10 @@ SimplifyMarkupCommand::SimplifyMarkupCommand(Ref<Document>&& document, Node* fir
     
 void SimplifyMarkupCommand::doApply()
 {
-    RefPtr rootNode = m_firstNode->parentNode();
+    GCKeepAlivePtr rootNode = m_firstNode->parentNode();
     Vector<Ref<Node>> nodesToRemove;
     
-    protect(document())->updateLayoutIgnorePendingStylesheets();
+    document().updateLayoutIgnorePendingStylesheets();
 
     // Walk through the inserted nodes, to see if there are elements that could be removed
     // without affecting the style. The goal is to produce leaner markup even when starting
@@ -92,12 +92,12 @@ void SimplifyMarkupCommand::doApply()
         if (node->firstChild() || (node->isTextNode() && node->nextSibling()) || !node->parentNode())
             continue;
         
-        RefPtr startingNode = node->parentNode();
+        GCKeepAlivePtr startingNode = node->parentNode();
         CheckedPtr startingStyle = startingNode->renderStyle();
         if (!startingStyle)
             continue;
-        RefPtr currentNode = startingNode;
-        RefPtr<Node> topNodeWithStartingStyle;
+        auto* currentNode = startingNode.get();
+        Node* topNodeWithStartingStyle = nullptr;
         while (currentNode != rootNode) {
             // FIXME: The simplification algorithm should be rewritten to eliminate redundant
             // parents in cases where the children affect rendered content, as observed with
@@ -105,7 +105,7 @@ void SimplifyMarkupCommand::doApply()
             if (currentNode->hasTagName(HTMLNames::pictureTag))
                 break;
 
-            if (currentNode->parentNode() != rootNode && isRemovableBlock(currentNode.get()))
+            if (currentNode->parentNode() != rootNode && isRemovableBlock(currentNode))
                 nodesToRemove.append(*currentNode);
             
             currentNode = currentNode->parentNode();
@@ -125,7 +125,7 @@ void SimplifyMarkupCommand::doApply()
                 topNodeWithStartingStyle = currentNode;
         }
         if (topNodeWithStartingStyle) {
-            for (RefPtr node = startingNode; node && node != topNodeWithStartingStyle; node = node->parentNode())
+            for (auto* node = startingNode.get(); node && node != topNodeWithStartingStyle; node = node->parentNode())
                 nodesToRemove.append(*node);
         }
     }
@@ -151,8 +151,8 @@ int SimplifyMarkupCommand::pruneSubsequentAncestorsToRemove(Vector<Ref<Node>>& n
             break;
     }
 
-    Ref highestAncestorToRemove = nodesToRemove[pastLastNodeToRemove - 1].get();
-    RefPtr parent = highestAncestorToRemove->parentNode();
+    auto& highestAncestorToRemove = nodesToRemove[pastLastNodeToRemove - 1].get();
+    GCKeepAlivePtr parent = highestAncestorToRemove.parentNode();
     if (!parent) // Parent has already been removed.
         return -1;
     

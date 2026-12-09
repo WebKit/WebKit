@@ -1387,6 +1387,38 @@ class TestRunWorldLeaksTests(BuildStepMixinAdditions, unittest.TestCase):
         return self.run_step()
 
 
+class TestRunGCDOMNodesTests(BuildStepMixinAdditions, unittest.TestCase):
+    def setUp(self):
+        self.longMessage = True
+        os.environ['RESULTS_SERVER_API_KEY'] = 'test-api-key'
+        return self.setup_test_build_step()
+
+    def tearDown(self):
+        del os.environ['RESULTS_SERVER_API_KEY']
+        return self.tear_down_test_build_step()
+
+    def test_success(self):
+        self.setup_step(RunGCDOMNodesTests())
+        self.setProperty('buildername', 'Apple-Golden-Gate-Debug-GC-DOM-Nodes-BuildAndTest')
+        self.setProperty('buildnumber', '101')
+        self.setProperty('workername', 'bot100')
+        self.setProperty('fullPlatform', 'mac-golden-gate')
+        self.setProperty('configuration', 'debug')
+        self.setProperty('additionalArguments', ['--cmake', '--no-retry-failures'])
+        self.expectRemoteCommands(
+            ExpectShell(
+                workdir='wkdir',
+                log_environ=False,
+                timeout=10800,
+                command=['/bin/bash', '--posix', '-o', 'pipefail', '-c',
+                         'python3 Tools/Scripts/run-webkit-tests --no-build --no-show-results --no-new-test-results --clobber-old-results --exit-after-n-crashes-or-timeouts 50 --exit-after-n-failures 500 --debug --gc-stress --world-leaks --results-directory layout-test-results/gc-dom-nodes-layout-test-results --debug-rwt-logging --cmake --no-retry-failures 2>&1 | python3 Tools/Scripts/filter-test-logs layout'],
+                env={'RESULTS_SERVER_API_KEY': 'test-api-key'}
+            ).exit(0),
+        )
+        self.expect_outcome(result=SUCCESS, state_string='gc-dom-nodes-layout-tests')
+        return self.run_step()
+
+
 class TestRunJavaScriptCoreTests(BuildStepMixinAdditions, unittest.TestCase):
     def setUp(self):
         self.longMessage = True

@@ -39,10 +39,11 @@
 namespace WebCore {
 
 class ErrorEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(ErrorEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(ErrorEvent);
 public:
     static Ref<ErrorEvent> create(JSC::JSGlobalObject& globalObject, const String& message, const String& fileName, unsigned lineNumber, unsigned columnNumber, JSC::Strong<JSC::Unknown> error)
     {
+        EventAllocationScope allocationScope(globalObject);
         return adoptRef(*new ErrorEvent(globalObject, message, fileName, lineNumber, columnNumber, error));
     }
 
@@ -58,6 +59,7 @@ public:
 
     static Ref<ErrorEvent> create(JSC::JSGlobalObject& globalObject, const AtomString& type, const String& message, const String& fileName, unsigned lineNumber, unsigned columnNumber, JSC::Strong<JSC::Unknown> error)
     {
+        EventAllocationScope allocationScope(globalObject);
         return adoptRef(*new ErrorEvent(globalObject, type, message, fileName, lineNumber, columnNumber, error));
     }
 
@@ -71,6 +73,7 @@ public:
 
     static Ref<ErrorEvent> create(JSC::JSGlobalObject& globalObject, const AtomString& type, const Init& initializer, IsTrusted isTrusted = IsTrusted::No)
     {
+        EventAllocationScope allocationScope(globalObject);
         return adoptRef(*new ErrorEvent(globalObject, type, initializer, isTrusted));
     }
 

@@ -80,7 +80,6 @@ void ChildListMutationAccumulator::childAdded(Node& child)
 {
     ASSERT(hasObservers());
 
-    Ref protectedChild { child }; // FIXME: The call sites should be refing the child, not us.
 
     if (!isAddedNodeInOrder(child))
         enqueueMutationRecord();
@@ -103,7 +102,6 @@ void ChildListMutationAccumulator::willRemoveChild(Node& child)
 {
     ASSERT(hasObservers());
 
-    Ref protectedChild { child }; // FIXME: The call sites should be refing the child, not us.
 
     if (!m_addedNodes.isEmpty() || !isRemovedNodeInOrder(child))
         enqueueMutationRecord();

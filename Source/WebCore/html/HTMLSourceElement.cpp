@@ -34,6 +34,7 @@
 #include "HTMLNames.h"
 #include "HTMLPictureElement.h"
 #include "HTMLSrcsetParser.h"
+#include "JSHTMLSourceElement.h"
 #include "Logging.h"
 #include "MediaQueryParser.h"
 #include "NodeName.h"
@@ -49,7 +50,9 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLSourceElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLSourceElement);
+
+static_assert(gcWeakPtrBasesAreValid<HTMLSourceElement>());
 
 using namespace HTMLNames;
 
@@ -61,14 +64,14 @@ inline HTMLSourceElement::HTMLSourceElement(const QualifiedName& tagName, Docume
     ASSERT(hasTagName(sourceTag));
 }
 
-Ref<HTMLSourceElement> HTMLSourceElement::create(const QualifiedName& tagName, Document& document)
+HTMLSourceElement& HTMLSourceElement::create(const QualifiedName& tagName, Document& document)
 {
-    auto sourceElement = adoptRef(*new HTMLSourceElement(tagName, document));
+    GCKeepAliveRef sourceElement = *new HTMLSourceElement(tagName, document);
     sourceElement->suspendIfNeeded();
     return sourceElement;
 }
 
-Ref<HTMLSourceElement> HTMLSourceElement::create(Document& document)
+HTMLSourceElement& HTMLSourceElement::create(Document& document)
 {
     return create(sourceTag, document);
 }
@@ -76,19 +79,19 @@ Ref<HTMLSourceElement> HTMLSourceElement::create(Document& document)
 Node::NeedsPostConnectionSteps HTMLSourceElement::insertionSteps(InsertionType insertionType, ContainerNode& parentOfInsertedTree)
 {
     HTMLElement::insertionSteps(insertionType, parentOfInsertedTree);
-    RefPtr<Element> parent = parentElement();
+    Element* parent = parentElement();
     if (parent == &parentOfInsertedTree) {
 #if ENABLE(VIDEO)
-        if (RefPtr mediaElement = dynamicDowncast<HTMLMediaElement>(*parent))
+        if (auto* mediaElement = dynamicDowncast<HTMLMediaElement>(*parent))
             mediaElement->sourceWasAdded(*this);
         else
 #endif
 #if ENABLE(MODEL_ELEMENT)
-        if (RefPtr modelElement = dynamicDowncast<HTMLModelElement>(*parent))
+        if (auto* modelElement = dynamicDowncast<HTMLModelElement>(*parent))
             modelElement->sourcesChanged();
         else
 #endif
-        if (RefPtr pictureElement = dynamicDowncast<HTMLPictureElement>(*parent)) {
+        if (auto* pictureElement = dynamicDowncast<HTMLPictureElement>(*parent)) {
             // The new source element only is a relevant mutation if it precedes any img element.
             m_shouldCallSourcesChanged = true;
             for (const Node* node = previousSibling(); node; node = node->previousSibling()) {
@@ -107,12 +110,12 @@ void HTMLSourceElement::removingSteps(RemovalType removalType, ContainerNode& ol
     HTMLElement::removingSteps(removalType, oldParentOfRemovedTree);
     if (!parentNode() && is<Element>(oldParentOfRemovedTree)) {
 #if ENABLE(VIDEO)
-        if (RefPtr medialElement = dynamicDowncast<HTMLMediaElement>(oldParentOfRemovedTree))
+        if (auto* medialElement = dynamicDowncast<HTMLMediaElement>(oldParentOfRemovedTree))
             medialElement->sourceWasRemoved(*this);
         else
 #endif
 #if ENABLE(MODEL_ELEMENT)
-        if (RefPtr model = dynamicDowncast<HTMLModelElement>(oldParentOfRemovedTree))
+        if (auto* model = dynamicDowncast<HTMLModelElement>(oldParentOfRemovedTree))
             model->sourcesChanged();
         else
 #endif
@@ -133,20 +136,20 @@ void HTMLSourceElement::movingSteps(MovingType movingType, ContainerNode& oldPar
     RefPtr newParent { parentElement() };
 
 #if ENABLE(VIDEO)
-    if (RefPtr newMediaElement = dynamicDowncast<HTMLMediaElement>(newParent))
+    if (auto* newMediaElement = dynamicDowncast<HTMLMediaElement>(newParent))
         newMediaElement->sourceWasAdded(*this);
 #endif
 
 #if ENABLE(MODEL_ELEMENT)
-    if (RefPtr oldModelElement = dynamicDowncast<HTMLModelElement>(oldParent))
+    if (auto* oldModelElement = dynamicDowncast<HTMLModelElement>(oldParent))
         oldModelElement->sourcesChanged();
 
-    if (RefPtr newModelElement = dynamicDowncast<HTMLModelElement>(newParent))
+    if (auto* newModelElement = dynamicDowncast<HTMLModelElement>(newParent))
         newModelElement->sourcesChanged();
 #endif
 
-    RefPtr oldParentPicture = dynamicDowncast<HTMLPictureElement>(oldParent);
-    RefPtr parentPicture = dynamicDowncast<HTMLPictureElement>(newParent);
+    GCKeepAlivePtr oldParentPicture = dynamicDowncast<HTMLPictureElement>(oldParent);
+    auto* parentPicture = dynamicDowncast<HTMLPictureElement>(newParent);
 
     m_shouldCallSourcesChanged = false;
     if (parentPicture) {
@@ -209,11 +212,11 @@ void HTMLSourceElement::attributeChanged(const QualifiedName& name, const AtomSt
 
     switch (name.nodeName()) {
     case AttributeNames::typeAttr: {
-        RefPtr parent = parentElement();
+        auto* parent = parentElement();
         if (m_shouldCallSourcesChanged && parent)
             downcast<HTMLPictureElement>(*parent).sourcesChanged();
 #if ENABLE(MODEL_ELEMENT)
-        if (RefPtr parentModelElement = dynamicDowncast<HTMLModelElement>(parent.get()))
+        if (auto* parentModelElement = dynamicDowncast<HTMLModelElement>(parent))
             parentModelElement->sourcesChanged();
 #endif
         break;
@@ -223,12 +226,12 @@ void HTMLSourceElement::attributeChanged(const QualifiedName& name, const AtomSt
     case AttributeNames::mediaAttr: {
         if (name == mediaAttr)
             m_cachedParsedMediaAttribute = std::nullopt;
-        RefPtr parent = parentElement();
+        auto* parent = parentElement();
         if (m_shouldCallSourcesChanged && parent)
             downcast<HTMLPictureElement>(*parent).sourcesChanged();
 #if ENABLE(MODEL_ELEMENT)
         if (name == mediaAttr) {
-            if (RefPtr parentModelElement = dynamicDowncast<HTMLModelElement>(parent.get()))
+            if (auto* parentModelElement = dynamicDowncast<HTMLModelElement>(parent))
                 parentModelElement->sourcesChanged();
         }
 #endif
@@ -236,12 +239,12 @@ void HTMLSourceElement::attributeChanged(const QualifiedName& name, const AtomSt
     }
     case AttributeNames::widthAttr:
     case AttributeNames::heightAttr:
-        if (RefPtr parent = dynamicDowncast<HTMLPictureElement>(parentElement()))
+        if (auto* parent = dynamicDowncast<HTMLPictureElement>(parentElement()))
             parent->sourceDimensionAttributesChanged(*this);
         break;
 #if ENABLE(MODEL_ELEMENT)
     case AttributeNames::srcAttr:
-        if (RefPtr parent = dynamicDowncast<HTMLModelElement>(parentElement()))
+        if (auto* parent = dynamicDowncast<HTMLModelElement>(parentElement()))
             parent->sourcesChanged();
         break;
 #endif
@@ -275,9 +278,9 @@ void HTMLSourceElement::addCandidateSubresourceURLs(OrderedHashSet<URL>& urls) c
     getURLsFromSrcsetAttribute(*this, attributeWithoutSynchronization(srcsetAttr), urls);
 }
 
-Ref<Element> HTMLSourceElement::cloneElementWithoutAttributesAndChildren(Document& document, CustomElementRegistry*) const
+Element& HTMLSourceElement::cloneElementWithoutAttributesAndChildren(Document& document, CustomElementRegistry*) const
 {
-    Ref clone = create(document);
+    GCKeepAliveRef clone = create(document);
 #if ENABLE(ATTACHMENT_ELEMENT)
     cloneAttachmentAssociatedElementWithoutAttributesAndChildren(clone, document);
 #endif

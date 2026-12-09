@@ -86,7 +86,7 @@ void DOMPatchSupport::patchDocument(const String& markup)
 
     ASSERT(newDocument);
     RefPtr<DocumentParser> parser;
-    if (RefPtr htmlDocument = dynamicDowncast<HTMLDocument>(newDocument))
+    if (auto* htmlDocument = dynamicDowncast<HTMLDocument>(newDocument))
         parser = HTMLDocumentParser::create(*htmlDocument);
     else
         parser = XMLDocumentParser::create(*newDocument, XMLDocumentParser::IsInFrameView::No);
@@ -94,10 +94,10 @@ void DOMPatchSupport::patchDocument(const String& markup)
     parser->finish();
     parser->detach();
 
-    RefPtr documentElement = m_document->documentElement();
+    GCKeepAlivePtr documentElement = m_document->documentElement();
     if (!documentElement)
         return;
-    RefPtr newDocumentElement = newDocument->documentElement();
+    GCKeepAlivePtr newDocumentElement = newDocument->documentElement();
     if (!newDocumentElement)
         return;
 
@@ -105,10 +105,10 @@ void DOMPatchSupport::patchDocument(const String& markup)
     std::unique_ptr<Digest> newInfo = createDigest(*newDocumentElement, &m_unusedNodesMap);
 
     if (innerPatchNode(*oldInfo, *newInfo).hasException()) {
-        Ref document { m_document.get() };
+        auto& document = m_document.get();
         // Fall back to rewrite.
-        document->write(nullptr, markup);
-        document->close();
+        document.write(nullptr, markup);
+        document.close();
     }
 }
 
@@ -120,35 +120,35 @@ ExceptionOr<Node*> DOMPatchSupport::patchNode(Node& node, const String& markup)
         return nullptr;
     }
 
-    RefPtr previousSibling = node.previousSibling();
+    GCKeepAlivePtr previousSibling = node.previousSibling();
     // FIXME: This code should use one of createFragment* in markup.h
-    Ref document = m_document.get();
-    auto fragment = DocumentFragment::create(document);
-    RefPtr parentElement = node.parentElement();
-    RefPtr documentElement = document->documentElement();
+    GCKeepAliveRef document = m_document.get();
+    GCKeepAliveRef fragment = DocumentFragment::create(document);
+    GCKeepAlivePtr parentElement = node.parentElement();
+    GCKeepAlivePtr documentElement = document->documentElement();
     if (document->isHTMLDocument())
         fragment->parseHTML(markup, parentElement ? *parentElement : *documentElement);
     else
         fragment->parseXML(markup, parentElement ? parentElement.get() : documentElement.get());
 
     // Compose the old list.
-    RefPtr parentNode = node.parentNode();
+    GCKeepAlivePtr parentNode = node.parentNode();
     Vector<std::unique_ptr<Digest>> oldList;
-    for (RefPtr child = parentNode->firstChild(); child; child = child->nextSibling())
+    for (auto* child = parentNode->firstChild(); child; child = child->nextSibling())
         oldList.append(createDigest(*child, nullptr));
 
     // Compose the new list.
     Vector<std::unique_ptr<Digest>> newList;
-    for (RefPtr child = parentNode->firstChild(); child != &node; child = child->nextSibling())
+    for (auto* child = parentNode->firstChild(); child != &node; child = child->nextSibling())
         newList.append(createDigest(*child, nullptr));
-    for (RefPtr child = fragment->firstChild(); child; child = child->nextSibling()) {
+    for (auto* child = fragment->firstChild(); child; child = child->nextSibling()) {
         if (child->hasTagName(headTag) && !child->firstChild() && !markup.containsIgnoringASCIICase("</head>"_s))
             continue; // HTML5 parser inserts empty <head> tag whenever it parses <body>
         if (child->hasTagName(bodyTag) && !child->firstChild() && !markup.containsIgnoringASCIICase("</body>"_s))
             continue; // HTML5 parser inserts empty <body> tag whenever it parses </head>
         newList.append(createDigest(*child, &m_unusedNodesMap));
     }
-    for (RefPtr child = node.nextSibling(); child; child = child->nextSibling())
+    for (auto* child = node.nextSibling(); child; child = child->nextSibling())
         newList.append(createDigest(*child, nullptr));
 
     if (innerPatchChildren(*parentNode, oldList, newList).hasException()) {
@@ -177,12 +177,12 @@ ExceptionOr<void> DOMPatchSupport::innerPatchNode(Digest& oldDigest, Digest& new
             return result.releaseException();
     }
 
-    RefPtr oldElement = dynamicDowncast<Element>(oldNode);
+    GCKeepAlivePtr oldElement = dynamicDowncast<Element>(oldNode);
     if (!oldElement)
         return { };
 
     // Patch attributes
-    Ref newElement = downcast<Element>(newNode);
+    GCKeepAliveRef newElement = downcast<Element>(newNode);
     if (oldDigest.attrsSHA1 != newDigest.attrsSHA1) {
         // FIXME: Create a function in Element for removing all properties. Take in account whether did/willModifyAttribute are important.
         if (oldElement->hasAttributesWithoutUpdate()) {
@@ -390,7 +390,7 @@ ExceptionOr<void> DOMPatchSupport::innerPatchChildren(ContainerNode& parentNode,
         if (!oldMap[i].first)
             continue;
         RefPtr node = oldMap[i].first->node.get();
-        RefPtr anchorNode = parentNode.traverseToChildAt(oldMap[i].second);
+        GCKeepAlivePtr anchorNode = parentNode.traverseToChildAt(oldMap[i].second);
         if (node == anchorNode)
             continue;
         if (node->hasTagName(bodyTag) || node->hasTagName(headTag))
@@ -418,7 +418,7 @@ std::unique_ptr<DOMPatchSupport::Digest> DOMPatchSupport::createDigest(Node& nod
     addStringToSHA1(sha1, node.nodeValue());
 
     if (node.nodeType() == NodeType::Element) {
-        RefPtr child = node.firstChild();
+        GCKeepAlivePtr child = node.firstChild();
         while (child) {
             std::unique_ptr<Digest> childInfo = createDigest(*child, unusedNodesMap);
             addStringToSHA1(sha1, childInfo->sha1);
@@ -473,7 +473,7 @@ ExceptionOr<void> DOMPatchSupport::removeChildAndMoveToNew(Digest& oldDigest)
     auto it = m_unusedNodesMap.find(oldDigest.sha1);
     if (it != m_unusedNodesMap.end()) {
         auto& newDigest = *it->value;
-        Ref newNode = *newDigest.node;
+        GCKeepAliveRef newNode = *newDigest.node;
         auto result = m_domEditor.replaceChild(*protect(newNode->parentNode()), oldNode.get(), newNode);
         if (result.hasException())
             return result.releaseException();

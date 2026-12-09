@@ -66,7 +66,7 @@ Color SVGPropertyTraits<Color>::fromString(SVGElement& targetElement, const Stri
 {
     using namespace CSSPropertyParserHelpers;
 
-    Ref document = targetElement.document();
+    GCKeepAliveRef document = targetElement.document();
     auto& cssParserContext = document->cssParserContext();
 
     auto trimmedString = StringView { string }.trim(deprecatedIsSpaceOrNewline);

@@ -62,8 +62,7 @@ static Ref<JSC::DOMJIT::CallDOMGetterSnippet> createCallDOMGetterForOffsetAccess
 
         CCallHelpers::JumpList nullCases;
         // Load a wrapped object. "node" should be already type checked by CheckDOM.
-        jit.loadPtr(CCallHelpers::Address(node, JSNode::offsetOfWrapped()), scratch);
-        static_assert(!JSNode::hasCustomPtrTraits(), "Optimized JSNode wrapper access should not be using RawPtrTraits");
+        DOMJIT::loadWrapped<JSNode>(jit, node, scratch);
 
         if (isContainerGuardRequirement == IsContainerGuardRequirement::Required)
             nullCases.append(jit.branchTest16(CCallHelpers::Zero, CCallHelpers::Address(scratch, Node::typeFlagsMemoryOffset()), CCallHelpers::TrustedImm32(Node::flagIsContainer())));
@@ -149,8 +148,7 @@ Ref<JSC::DOMJIT::CallDOMGetterSnippet> compileNodeOwnerDocumentAttribute()
         GPRReg wrapped = params.gpScratch(0);
         GPRReg document = params.gpScratch(1);
 
-        jit.loadPtr(CCallHelpers::Address(node, JSNode::offsetOfWrapped()), wrapped);
-        static_assert(!JSNode::hasCustomPtrTraits(), "Optimized JSNode wrapper access should not be using RawPtrTraits");
+        DOMJIT::loadWrapped<JSNode>(jit, node, wrapped);
         
         DOMJIT::loadDocument(jit, wrapped, document);
         RELEASE_ASSERT_NOT_CAST_OFFSET(EventTarget*, Node*);

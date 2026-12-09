@@ -36,7 +36,7 @@ class DeviceMotionData;
 template<typename IDLType> class DOMPromiseDeferred;
 
 class DeviceMotionEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(DeviceMotionEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(DeviceMotionEvent);
 public:
     virtual ~DeviceMotionEvent();
 

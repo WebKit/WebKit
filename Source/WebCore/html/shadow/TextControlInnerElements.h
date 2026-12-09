@@ -35,10 +35,9 @@ namespace WebCore {
 class RenderTextControlInnerBlock;
 
 class TextControlInnerContainer final : public HTMLDivElement {
-    WTF_MAKE_TZONE_ALLOCATED(TextControlInnerContainer);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(TextControlInnerContainer);
+    WEBCORE_MAKE_NODE_ALLOCATED(TextControlInnerContainer);
 public:
-    static Ref<TextControlInnerContainer> create(Document&);
+    static TextControlInnerContainer& create(Document&);
 
 private:
     explicit TextControlInnerContainer(Document&);
@@ -47,10 +46,9 @@ private:
 };
 
 class TextControlInnerElement final : public HTMLDivElement {
-    WTF_MAKE_TZONE_ALLOCATED(TextControlInnerElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(TextControlInnerElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(TextControlInnerElement);
 public:
-    static Ref<TextControlInnerElement> create(Document&);
+    static TextControlInnerElement& create(Document&);
 
 private:
     explicit TextControlInnerElement(Document&);
@@ -60,10 +58,9 @@ private:
 };
 
 class TextControlInnerTextElement final : public HTMLDivElement {
-    WTF_MAKE_TZONE_ALLOCATED(TextControlInnerTextElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(TextControlInnerTextElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(TextControlInnerTextElement);
 public:
-    static Ref<TextControlInnerTextElement> create(Document&, bool isEditable);
+    static TextControlInnerTextElement& create(Document&, bool isEditable);
 
     void defaultEventHandler(Event&) final;
 
@@ -86,10 +83,9 @@ private:
 };
 
 class TextControlPlaceholderElement final : public HTMLDivElement {
-    WTF_MAKE_TZONE_ALLOCATED(TextControlPlaceholderElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(TextControlPlaceholderElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(TextControlPlaceholderElement);
 public:
-    static Ref<TextControlPlaceholderElement> create(Document&);
+    static TextControlPlaceholderElement& create(Document&);
 
 private:
     explicit TextControlPlaceholderElement(Document&);
@@ -98,10 +94,9 @@ private:
 };
 
 class SearchFieldResultsButtonElement final : public HTMLDivElement {
-    WTF_MAKE_TZONE_ALLOCATED(SearchFieldResultsButtonElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SearchFieldResultsButtonElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SearchFieldResultsButtonElement);
 public:
-    static Ref<SearchFieldResultsButtonElement> create(Document&);
+    static SearchFieldResultsButtonElement& create(Document&);
 
     void defaultEventHandler(Event&) final;
 #if !PLATFORM(IOS_FAMILY)
@@ -120,10 +115,9 @@ private:
 };
 
 class SearchFieldCancelButtonElement final : public HTMLDivElement {
-    WTF_MAKE_TZONE_ALLOCATED(SearchFieldCancelButtonElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SearchFieldCancelButtonElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SearchFieldCancelButtonElement);
 public:
-    static Ref<SearchFieldCancelButtonElement> create(Document&);
+    static SearchFieldCancelButtonElement& create(Document&);
 
     void defaultEventHandler(Event&) final;
 #if !PLATFORM(IOS_FAMILY)

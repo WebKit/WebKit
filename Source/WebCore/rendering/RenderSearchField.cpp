@@ -45,13 +45,13 @@ RenderSearchField::~RenderSearchField() = default;
 
 LayoutUnit RenderSearchField::computeControlLogicalHeight(LayoutUnit lineHeight, LayoutUnit nonContentHeight) const
 {
-    RefPtr resultsButton = protect(inputElement())->resultsButtonElement();
+    GCKeepAlivePtr resultsButton = inputElement().resultsButtonElement();
     if (CheckedPtr resultsRenderer = resultsButton ? resultsButton->renderBox() : nullptr) {
         resultsRenderer->updateLogicalHeight();
         nonContentHeight = std::max(nonContentHeight, resultsRenderer->borderAndPaddingLogicalHeight() + resultsRenderer->marginLogicalHeight());
         lineHeight = std::max(lineHeight, resultsRenderer->logicalHeight());
     }
-    RefPtr cancelButton = protect(inputElement())->cancelButtonElement();
+    GCKeepAlivePtr cancelButton = inputElement().cancelButtonElement();
     if (CheckedPtr cancelRenderer = cancelButton ? cancelButton->renderBox() : nullptr) {
         cancelRenderer->updateLogicalHeight();
         nonContentHeight = std::max(nonContentHeight, cancelRenderer->borderAndPaddingLogicalHeight() + cancelRenderer->marginLogicalHeight());

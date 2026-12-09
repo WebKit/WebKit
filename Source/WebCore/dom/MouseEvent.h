@@ -54,7 +54,7 @@ bool isAnyClick(const AtomString& eventType);
 bool isAnyClick(const Event&);
 
 class MouseEvent : public MouseRelatedEvent {
-    WTF_MAKE_TZONE_ALLOCATED(MouseEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(MouseEvent);
 public:
     NODELETE WEBCORE_EXPORT static Ref<MouseEvent> create(
         const AtomString& type,
@@ -157,9 +157,11 @@ public:
 
     unsigned which() const final;
 
-    Vector<Ref<MouseEvent>> coalescedEvents() const { return m_coalescedEvents; }
+    Vector<Ref<MouseEvent>> coalescedEvents() const { return m_coalescedEvents.toRefVector(); }
 
-    Vector<Ref<MouseEvent>> predictedEvents() const { return m_predictedEvents; }
+    Vector<Ref<MouseEvent>> predictedEvents() const { return m_predictedEvents.toRefVector(); }
+
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
 
 protected:
     MouseEvent(
@@ -219,18 +221,28 @@ protected:
 private:
     bool isMouseEvent() const final { return true; }
 
-    void setRelatedTarget(RefPtr<EventTarget>&&) final;
+    void setRelatedTarget(EventTarget*) final;
 
     int16_t m_button { std::to_underlying(MouseButton::Left) };
     unsigned short m_buttons { 0 };
     SyntheticClickType m_syntheticClickType { SyntheticClickType::NoTap };
     bool m_buttonDown { false };
-    RefPtr<EventTarget> m_relatedTarget;
+    GCMember<EventTarget> m_relatedTarget;
     double m_force { 0 };
-    Vector<Ref<MouseEvent>> m_coalescedEvents;
-    Vector<Ref<MouseEvent>> m_predictedEvents;
+    GCMemberVector<MouseEvent> m_coalescedEvents;
+    GCMemberVector<MouseEvent> m_predictedEvents;
     std::optional<MouseEventInputSource> m_inputSource;
 };
+
+template<typename Visitor>
+void MouseEvent::visitGCMembers(Visitor& visitor) const
+{
+    static_assert(GCMemberTraits<MouseEvent>::kind == GCMemberKind::GC);
+    MouseRelatedEvent::visitGCMembers(visitor);
+    m_relatedTarget.visit(visitor, *this);
+    m_coalescedEvents.visit(visitor, *this);
+    m_predictedEvents.visit(visitor, *this);
+}
 
 } // namespace WebCore
 

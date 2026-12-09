@@ -33,12 +33,13 @@
 #include "HTMLNames.h"
 #include "HTMLOptionElement.h"
 #include "HTMLSelectElement.h"
+#include "JSHTMLSelectedContentElement.h"
 #include "Settings.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLSelectedContentElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLSelectedContentElement);
 
 using namespace HTMLNames;
 
@@ -48,9 +49,9 @@ HTMLSelectedContentElement::HTMLSelectedContentElement(const QualifiedName& tagN
     ASSERT(hasTagName(selectedcontentTag));
 }
 
-Ref<HTMLSelectedContentElement> HTMLSelectedContentElement::create(const QualifiedName& tagName, Document& document)
+HTMLSelectedContentElement& HTMLSelectedContentElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new HTMLSelectedContentElement(tagName, document));
+    return *new HTMLSelectedContentElement(tagName, document);
 }
 
 auto HTMLSelectedContentElement::insertionSteps(InsertionType insertionType, ContainerNode& parentOfInsertedTree) -> NeedsPostConnectionSteps
@@ -131,8 +132,8 @@ void HTMLSelectedContentElement::updateClonedOptionSelectedStates()
 {
     ASSERT(document().settings().htmlEnhancedSelectMultipleAndListBoxEnabled());
 
-    for (Ref clone : childrenOfType<HTMLOptionElement>(*this)) {
-        if (RefPtr option = clone->selectedContentSource())
+    for (GCKeepAliveRef clone : childrenOfType<HTMLOptionElement>(*this)) {
+        if (GCKeepAlivePtr option = clone->selectedContentSource())
             clone->setSelectedState(option->selected());
     }
 }

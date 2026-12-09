@@ -49,7 +49,7 @@ AccessibilityRegionContext::~AccessibilityRegionContext()
     for (auto renderTextToFrame : m_accumulatedRenderTextRects) {
         if (!cache) {
             // Use this RenderText to get to the "canonical" AXObjectCache (attached to the page).
-            cache = protect(renderTextToFrame.key.document())->axObjectCache();
+            cache = keepAlive(renderTextToFrame.key.document())->axObjectCache();
         }
 
         if (cache) {
@@ -125,7 +125,7 @@ void AccessibilityRegionContext::takeBoundsInternal(const RenderBoxModelObject& 
     }
 #endif
 
-    if (CheckedPtr cache = protect(renderObject.document())->axObjectCache())
+    if (CheckedPtr cache = renderObject.document().axObjectCache())
         cache->onPaint(renderObject, WTF::move(paintRect), localToPaintRect);
 }
 
@@ -149,7 +149,7 @@ void AccessibilityRegionContext::takeBounds(const RenderText& renderText, FloatR
     else
         accumulatedRectIterator->value.unite(mappedPaintRect);
 
-    if (CheckedPtr cache = protect(renderText.document())->axObjectCache()) {
+    if (CheckedPtr cache = renderText.document().axObjectCache()) {
         // Note that the line-index provided here is relative to the containing-block, which could include lines
         // belonging to other RenderTexts. Concretely, this means the first painted line for |renderText| could
         // have a line index greater than zero. We adjust this later in AXObjectCache::onAccessibilityPaintFinished.

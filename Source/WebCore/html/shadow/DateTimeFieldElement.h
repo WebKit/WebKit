@@ -26,6 +26,7 @@
 
 #pragma once
 
+#include "GCObject.h"
 #include "HTMLDivElement.h"
 
 #include <wtf/AbstractRefCountedAndCanMakeWeakPtr.h>
@@ -47,6 +48,9 @@ enum class DateTimePlaceholderIfNoValue : bool { No, Yes };
 
 class DateTimeFieldElementFieldOwner : public AbstractRefCountedAndCanMakeWeakPtr<DateTimeFieldElementFieldOwner> {
 public:
+    // WTF/WeakPtrFactory.h hook. In a GC-allocated object this is one of its GCWeakPtrBases (GCObject.h);
+    // the verifier checks that the object lists it.
+    void weakPtrFactoryDidCreateImpl() const { gcWeakPtrBaseDidCreateImpl(*this); }
     virtual ~DateTimeFieldElementFieldOwner();
     virtual void didBlurFromField(Event&) = 0;
     virtual void fieldValueChanged() = 0;
@@ -62,8 +66,7 @@ public:
 };
 
 class DateTimeFieldElement : public HTMLDivElement {
-    WTF_MAKE_TZONE_ALLOCATED(DateTimeFieldElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(DateTimeFieldElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(DateTimeFieldElement);
 public:
     enum EventBehavior : bool { DispatchNoEvent, DispatchInputAndChangeEvents };
 

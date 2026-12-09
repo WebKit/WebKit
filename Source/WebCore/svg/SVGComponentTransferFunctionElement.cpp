@@ -33,8 +33,6 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGComponentTransferFunctionElement);
-
 SVGComponentTransferFunctionElement::SVGComponentTransferFunctionElement(const QualifiedName& tagName, Document& document)
     : SVGElement(tagName, document, PropertyRegistry::singleton())
 {
@@ -85,7 +83,7 @@ void SVGComponentTransferFunctionElement::attributeChanged(const QualifiedName& 
 void SVGComponentTransferFunctionElement::svgAttributeChanged(const QualifiedName& attrName)
 {
     if (PropertyRegistry::isKnownAttribute(attrName)) {
-        if (RefPtr transferElement = dynamicDowncast<SVGFEComponentTransferElement>(parentElement())) {
+        if (GCKeepAlivePtr transferElement = dynamicDowncast<SVGFEComponentTransferElement>(parentElement())) {
             InstanceInvalidationGuard guard(*this);
             transferElement->transferFunctionAttributeChanged(*this, attrName);
         }

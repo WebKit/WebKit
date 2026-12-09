@@ -32,6 +32,7 @@
 #include "Document.h"
 #include "HTMLOptionElement.h"
 #include "HTMLSelectElement.h"
+#include "JSHTMLDivElement.h"
 #include "PlatformRenderTheme.h"
 #include "RenderTheme.h"
 #include "ResolvedStyle.h"
@@ -48,16 +49,16 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SelectFallbackButtonElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(SelectFallbackButtonElement, HTMLDivElement);
 
 // During style resolution computedStyle() would build on the old styles of the select and its ancestors.
 static std::unique_ptr<Style::ComputedStyle> resolveOptionStyle(HTMLOptionElement& option, const HTMLSelectElement& select, const Style::ComputedStyle& selectStyle)
 {
     Vector<Ref<Element>, 4> lineage;
-    for (RefPtr<Element> element = &option; element && element != &select; element = element->parentElementInComposedTree())
+    for (Element* element = &option; element && element != &select; element = element->parentElementInComposedTree())
         lineage.append(*element);
 
-    Ref document = option.document();
+    GCKeepAliveRef document = option.document();
     std::unique_ptr<Style::ComputedStyle> style;
     CheckedPtr parentStyle = &selectStyle;
     for (auto& element : lineage | std::views::reverse) {
@@ -68,9 +69,9 @@ static std::unique_ptr<Style::ComputedStyle> resolveOptionStyle(HTMLOptionElemen
     return style;
 }
 
-Ref<SelectFallbackButtonElement> SelectFallbackButtonElement::create(Document& document)
+SelectFallbackButtonElement& SelectFallbackButtonElement::create(Document& document)
 {
-    Ref element = adoptRef(*new SelectFallbackButtonElement(document));
+    GCKeepAliveRef element = *new SelectFallbackButtonElement(document);
     ScriptDisallowedScope::EventAllowedScope scope { element };
     element->setUserAgentPart(UserAgentParts::fieldContent());
     element->appendChild(Text::create(document, "\n"_s));
@@ -89,27 +90,27 @@ HTMLSelectElement& SelectFallbackButtonElement::selectElement() const
 
 void SelectFallbackButtonElement::updateText(HTMLOptionElement* selectedOption, int optionIndex)
 {
-    Ref selectElement = this->selectElement();
+    auto& selectElement = this->selectElement();
 
     if (optionIndex < 0)
-        optionIndex = selectElement->selectedIndex();
+        optionIndex = selectElement.selectedIndex();
 
-    setText(selectElement->buttonText(HTMLSelectElement::ForAccessibility::No, selectedOption, optionIndex));
+    setText(selectElement.buttonText(HTMLSelectElement::ForAccessibility::No, selectedOption, optionIndex));
     invalidateStyle();
-    selectElement->didUpdateActiveOption(optionIndex);
+    selectElement.didUpdateActiveOption(optionIndex);
 }
 
 void SelectFallbackButtonElement::setText(const String& text)
 {
     String textToUse = text.isEmpty() ? "\n"_s : text;
-    Ref textNode = downcast<Text>(*firstChild());
+    GCKeepAliveRef textNode = downcast<Text>(*firstChild());
     if (textNode->data() == textToUse)
         return;
     textNode->setData(textToUse);
 
     // The accessibility value of a dropdown box can be the text of its button.
-    Ref selectElement = this->selectElement();
-    if (CheckedPtr cache = protect(document())->existingAXObjectCache(); cache && selectElement->isDropdownBox())
+    GCKeepAliveRef selectElement = this->selectElement();
+    if (CheckedPtr cache = document().existingAXObjectCache(); cache && selectElement->isDropdownBox())
         cache->deferMenuListValueChange(selectElement.ptr());
 }
 
@@ -121,7 +122,7 @@ std::optional<Style::UnadjustedStyle> SelectFallbackButtonElement::resolveCustom
     auto elementStyle = resolveStyle(resolutionContext);
     CheckedRef style = *elementStyle.style;
 
-    Ref selectElement = this->selectElement();
+    GCKeepAliveRef selectElement = this->selectElement();
 
     if (hostStyle->usedAppearance() == StyleAppearance::Base && selectElement->buttonElement()) {
         style->setDisplay(Style::DisplayType::None);
@@ -138,7 +139,7 @@ std::optional<Style::UnadjustedStyle> SelectFallbackButtonElement::resolveCustom
 
     // Apply direction and unicodeBidi from the selected option for proper bidirectional text rendering.
     for (auto& item : selectElement->listItems()) {
-        RefPtr option = dynamicDowncast<HTMLOptionElement>(item.get());
+        GCKeepAlivePtr option = dynamicDowncast<HTMLOptionElement>(item.get());
         if (!option || !option->selected())
             continue;
 

@@ -103,7 +103,7 @@ Inspector::Protocol::ErrorStringOr<Ref<JSON::ArrayOf<Inspector::Protocol::LayerT
     m_suppressLayerChangeEvents = false;
 
     Ref agents = m_instrumentingAgents.get();
-    RefPtr node = CheckedPtr { agents->persistentDOMAgent() }->nodeForId(nodeId);
+    GCKeepAlivePtr node = CheckedPtr { agents->persistentDOMAgent() }->nodeForId(nodeId);
     if (!node)
         return makeUnexpected("Missing node for given nodeId"_s);
 

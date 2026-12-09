@@ -421,6 +421,8 @@ protected:
     bool hasPendingActivity() const;
     WEBCORE_EXPORT void addToContextsMap();
     void removeFromContextsMap();
+    // GC DOM: drops entries whose context the GC found dead (their weak pointer is cleared).
+    static void removeClearedEntriesFromContextsMap();
     void removeRejectedPromiseTracker();
     void regenerateIdentifier();
 

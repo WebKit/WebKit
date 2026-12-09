@@ -98,7 +98,7 @@ bool RenderHTMLCanvas::canHaveChildren() const
 
 bool RenderHTMLCanvas::hasDrawableContent() const
 {
-    return protect(canvasElement())->hasDrawableContent();
+    return canvasElement().hasDrawableContent();
 }
 
 void RenderHTMLCanvas::layout()
@@ -110,8 +110,8 @@ void RenderHTMLCanvas::layout()
         for (CheckedRef renderer : descendantsOfType<RenderBox>(*innerRenderer)) {
             if (renderer->everHadLayout() || !renderer->isCanvasDrawableIntoCanvas(*this))
                 continue;
-            if (RefPtr drawableElement = renderer->element())
-                protect(canvasElement())->drawableElementDidChange(*drawableElement);
+            if (auto* drawableElement = renderer->element())
+                canvasElement().drawableElementDidChange(*drawableElement);
         }
 
         innerRenderer->layoutIfNeeded();
@@ -161,10 +161,10 @@ void RenderHTMLCanvas::paintReplaced(PaintInfo& paintInfo, const LayoutPoint& pa
 
     InterpolationQualityMaintainer interpolationMaintainer(context, ImageQualityController::interpolationQualityFromStyle(style()));
 
-    Ref canvasEl = canvasElement();
-    canvasEl->setIsSnapshotting(paintInfo.paintBehavior.contains(PaintBehavior::Snapshotting));
-    canvasEl->paint(context, paintRect);
-    canvasEl->setIsSnapshotting(false);
+    auto& canvasEl = canvasElement();
+    canvasEl.setIsSnapshotting(paintInfo.paintBehavior.contains(PaintBehavior::Snapshotting));
+    canvasEl.paint(context, paintRect);
+    canvasEl.setIsSnapshotting(false);
 }
 
 DisplayList::RecorderImpl* RenderHTMLCanvas::canvasDrawableRecorder(RenderBox& renderBox, GraphicsContext& context, const FloatSize& snapshotSize) const
@@ -209,8 +209,8 @@ void RenderHTMLCanvas::requestPaintEventIfNeeded(const RenderElement& repaintedR
         if (!renderBox->isCanvasDrawable())
             continue;
 
-        if (RefPtr drawableElement = renderBox->element())
-            protect(canvasElement())->drawableElementDidChange(*drawableElement);
+        if (auto* drawableElement = renderBox->element())
+            canvasElement().drawableElementDidChange(*drawableElement);
         return;
     }
 }
@@ -271,7 +271,7 @@ void RenderHTMLCanvas::styleDidChange(Style::Difference difference, const Style:
     // Update the context first: whether it is HDR depends on the dynamic range limit, and that decides
     // whether this canvas needs its own layer, which the base class updates.
     if (!oldStyle || style().dynamicRangeLimit() != oldStyle->dynamicRangeLimit())
-        protect(canvasElement())->dynamicRangeLimitDidChange(style().dynamicRangeLimit().toPlatformDynamicRangeLimit());
+        canvasElement().dynamicRangeLimitDidChange(style().dynamicRangeLimit().toPlatformDynamicRangeLimit());
 
     RenderReplaced::styleDidChange(difference, oldStyle);
 }

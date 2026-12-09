@@ -36,12 +36,10 @@
 #include "SlotAssignment.h"
 #include "TouchEvent.h"
 #include "TreeScopeInlines.h"
+#include <JavaScriptCore/DeferGC.h>
 #include <wtf/CheckedPtr.h>
-#include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
-
-WTF_MAKE_TZONE_ALLOCATED_IMPL(EventPath);
 
 NODELETE static inline bool shouldEventCrossShadowBoundary(Event& event, ShadowRoot& shadowRoot, EventTarget& target)
 {
@@ -76,11 +74,30 @@ private:
     bool m_hasDifferentTreeRoot { false };
 };
 
+ALWAYS_INLINE void EventPath::append(EventContext&& context)
+{
+    // The append past the inline capacity moves every context to a heap buffer, which the conservative scan does not
+    // see, so the path registers with the node heap before anything can collect. The caller constructs the context
+    // before this, because a touch context allocates its TouchLists, which can collect. Never construct it in place
+    // (constructAndAppend): that could collect after the move.
+    JSC::AssertNoGC assertNoGC;
+    m_path.append(WTF::move(context));
+    registerIfOutOfLine(m_path.capacity() > inlineCapacity);
+}
+
+void EventPath::visitContexts(const GCRootedStackObjectBase& base, JSC::AbstractSlotVisitor& visitor)
+{
+    // From GCDOMHeap::visitRoots(), with the world stopped: m_path's buffer and size are stable.
+    for (auto& context : static_cast<const EventPath&>(base).m_path)
+        context.visitGCReferences(visitor);
+}
+
 EventPath::EventPath(Node& originalTarget, Event& event)
+    : GCRootedStackObjectBase(&visitContexts)
 {
     buildPath(originalTarget, event);
 
-    if (RefPtr relatedTarget = dynamicDowncast<Node>(event.relatedTarget()); relatedTarget && !m_path.isEmpty())
+    if (auto* relatedTarget = dynamicDowncast<Node>(event.relatedTarget()); relatedTarget && !m_path.isEmpty())
         setRelatedTarget(originalTarget, *relatedTarget);
 
 #if ENABLE(TOUCH_EVENTS)
@@ -101,43 +118,46 @@ void EventPath::buildPath(Node& originalTarget, Event& event)
         return EventContext::Type::Normal;
     }();
 
-    RefPtr node = nodeOrHostIfPseudoElement(&originalTarget);
-    RefPtr target = node ? eventTargetRespectingTargetRules(*node) : nullptr;
+    // GC DOM: no pins. Every node reached here is appended to the path, which roots it (EventPath.h). Until then it is in a
+    // live local, which the conservative scan sees. `target` is in the contexts appended since it was set, and
+    // `shadowRoot` is a node of the path. Nothing here runs script.
+    Node* node = nodeOrHostIfPseudoElement(&originalTarget);
+    Node* target = node ? eventTargetRespectingTargetRules(*node) : nullptr;
     int closedShadowDepth = 0;
     // Depths are used to decided which nodes are excluded in event.composedPath when the tree is mutated during event dispatching.
     // They could be negative for nodes outside the shadow tree of the target node.
-    RefPtr<ShadowRoot> shadowRoot;
+    ShadowRoot* shadowRoot = nullptr;
     while (node) {
         while (node) {
-            m_path.append(EventContext { contextType, *node, protect(eventTargetRespectingTargetRules(*node)), target.get(), closedShadowDepth });
+            append(EventContext { contextType, *node, eventTargetRespectingTargetRules(*node), target, closedShadowDepth });
 
-            if (RefPtr maybeShadowRoot = dynamicDowncast<ShadowRoot>(*node)) {
-                shadowRoot = WTF::move(maybeShadowRoot);
+            if (auto* maybeShadowRoot = dynamicDowncast<ShadowRoot>(*node)) {
+                shadowRoot = maybeShadowRoot;
                 break;
             }
 
-            RefPtr parent = node->parentNode();
+            ContainerNode* parent = node->parentNode();
             if (!parent) [[unlikely]] {
                 // https://dom.spec.whatwg.org/#interface-document
                 if (auto* document = dynamicDowncast<Document>(*node); document && event.type() != eventNames().loadEvent) {
                     ASSERT(target);
                     if (target) {
                         if (RefPtr window = document->window())
-                            m_path.append(EventContext { EventContext::Type::Window, node.get(), window.get(), target.get(), closedShadowDepth });
+                            append(EventContext { EventContext::Type::Window, node, window.get(), target, closedShadowDepth });
                     }
                 }
                 return;
             }
 
-            if (RefPtr shadowRootOfParent = parent->shadowRoot(); shadowRootOfParent) [[unlikely]] {
-                if (RefPtr assignedSlot = shadowRootOfParent->findAssignedSlot(*node)) {
+            if (GCKeepAlivePtr shadowRootOfParent = parent->shadowRoot(); shadowRootOfParent) [[unlikely]] {
+                if (auto* assignedSlot = shadowRootOfParent->findAssignedSlot(*node)) {
                     if (shadowRootOfParent->mode() != ShadowRootMode::Open)
                         closedShadowDepth++;
                     // node is assigned to a slot. Continue dispatching the event at this slot.
-                    parent = WTF::move(assignedSlot);
+                    parent = assignedSlot;
                 }
             }
-            node = WTF::move(parent);
+            node = parent;
         }
 
         bool exitingShadowTreeOfTarget = &target->treeScope() == &node->treeScope();
@@ -156,10 +176,10 @@ void EventPath::buildPath(Node& originalTarget, Event& event)
 
 void EventPath::setRelatedTarget(Node& origin, Node& relatedNode)
 {
-    RelatedNodeRetargeter retargeter(relatedNode, Ref { *m_path[0].node() });
+    RelatedNodeRetargeter retargeter(relatedNode, *m_path[0].node());
 
     bool originIsRelatedTarget = &origin == &relatedNode;
-    Ref rootNodeInOriginTreeScope = origin.treeScope().rootNode();
+    GCKeepAliveRef rootNodeInOriginTreeScope = origin.treeScope().rootNode();
     RefPtr<TreeScope> previousTreeScope;
     size_t originalEventPathSize = m_path.size();
     for (unsigned contextIndex = 0; contextIndex < originalEventPathSize; contextIndex++) {
@@ -169,18 +189,19 @@ void EventPath::setRelatedTarget(Node& origin, Node& relatedNode)
             continue;
         }
 
-        Ref currentTarget = *context.node();
+        GCKeepAliveRef currentTarget = *context.node();
         Ref currentTreeScope = currentTarget->treeScope();
         if (previousTreeScope && currentTreeScope.ptr() != previousTreeScope) [[unlikely]]
             retargeter.moveToNewTreeScope(previousTreeScope.get(), currentTreeScope);
 
-        RefPtr currentRelatedNode = retargeter.currentNode(currentTarget);
+        // The retargeter holds the node until the context does.
+        auto* currentRelatedNode = retargeter.currentNode(currentTarget);
         if (!originIsRelatedTarget && context.target() == currentRelatedNode) [[unlikely]] {
             m_path.shrink(contextIndex);
             break;
         }
 
-        context.setRelatedTarget(WTF::move(currentRelatedNode));
+        context.setRelatedTarget(currentRelatedNode);
 
         if (originIsRelatedTarget && context.node() == rootNodeInOriginTreeScope.ptr()) [[unlikely]] {
             m_path.shrink(contextIndex + 1);
@@ -194,7 +215,7 @@ void EventPath::setRelatedTarget(Node& origin, Node& relatedNode)
 void EventPath::adjustForDisabledFormControl()
 {
     for (unsigned i = 0; i < m_path.size(); ++i) {
-        RefPtr element = dynamicDowncast<Element>(m_path[i].node());
+        GCKeepAlivePtr element = dynamicDowncast<Element>(m_path[i].node());
         if (element && element->isDisabledFormControl()) {
             m_path.shrink(i);
             return;
@@ -299,17 +320,19 @@ Vector<Ref<EventTarget>> EventPath::computePathTreatingAllShadowRootsAsOpen() co
 }
 
 EventPath::EventPath(std::span<EventTarget* const> targets)
+    : GCRootedStackObjectBase(&visitContexts)
 {
-    m_path = WTF::map(targets, [&](auto* target) {
+    for (auto* target : targets) {
         ASSERT(target);
         ASSERT(!is<Node>(target));
-        return EventContext { EventContext::Type::Normal, nullptr, target, protect(*targets.begin()), 0 };
-    });
+        append(EventContext { EventContext::Type::Normal, nullptr, target, targets.front(), 0 });
+    }
 }
 
 EventPath::EventPath(EventTarget& target)
+    : GCRootedStackObjectBase(&visitContexts)
 {
-    m_path = { EventContext { EventContext::Type::Normal, nullptr, &target, &target, 0 } };
+    append(EventContext { EventContext::Type::Normal, nullptr, &target, &target, 0 });
 }
 
 NODELETE static Node* moveOutOfAllShadowRoots(Node& startingNode)
@@ -361,8 +384,8 @@ RelatedNodeRetargeter::RelatedNodeRetargeter(Ref<Node>&& relatedNode, Node& targ
 
     bool lowestCommonAncestorIsDocumentScope = i + 1 == m_ancestorTreeScopes.size();
     if (lowestCommonAncestorIsDocumentScope && !m_relatedNode->isConnected() && !target.isConnected()) {
-        CheckedRef relatedNodeAncestorInDocumentScope = i ? *downcast<ShadowRoot>(m_ancestorTreeScopes[i - 1]->rootNode()).shadowHost() : m_relatedNode.get();
-        CheckedRef targetAncestorInDocumentScope = j ? *downcast<ShadowRoot>(targetTreeScopeAncestors[j - 1]->rootNode()).shadowHost() : target;
+        GCKeepAliveRef relatedNodeAncestorInDocumentScope = i ? *downcast<ShadowRoot>(m_ancestorTreeScopes[i - 1]->rootNode()).shadowHost() : m_relatedNode.get();
+        GCKeepAliveRef targetAncestorInDocumentScope = j ? *downcast<ShadowRoot>(targetTreeScopeAncestors[j - 1]->rootNode()).shadowHost() : target;
         if (&targetAncestorInDocumentScope->rootNode() != &relatedNodeAncestorInDocumentScope->rootNode()) {
             m_hasDifferentTreeRoot = true;
             m_retargetedRelatedNode = moveOutOfAllShadowRoots(m_relatedNode);

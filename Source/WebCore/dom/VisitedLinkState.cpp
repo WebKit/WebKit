@@ -80,8 +80,8 @@ void VisitedLinkState::invalidateStyleForAllLinks()
 {
     if (m_linksCheckedForVisitedState.isEmpty())
         return;
-    Ref document = m_document.get();
-    invalidateStyleForLinksInShadowIncludingDescendants(document.get(), [](const Element&) {
+    auto& document = m_document.get();
+    invalidateStyleForLinksInShadowIncludingDescendants(document, [](const Element&) {
         return true;
     });
 }
@@ -99,7 +99,7 @@ void VisitedLinkState::invalidateStyleForLink(SharedStringHash linkHash)
 {
     if (!m_linksCheckedForVisitedState.contains(linkHash))
         return;
-    Ref document = m_document.get();
+    GCKeepAliveRef document = m_document.get();
     invalidateStyleForLinksInShadowIncludingDescendants(document.get(), [&](const Element& element) {
         return linkHashForElement(element) == linkHash;
     });

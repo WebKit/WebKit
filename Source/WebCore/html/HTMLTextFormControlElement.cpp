@@ -76,8 +76,6 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLTextFormControlElement);
-
 using namespace HTMLNames;
 
 static Position positionForIndex(TextControlInnerTextElement*, unsigned);
@@ -94,7 +92,7 @@ static void stripTrailingNewline(StringBuilder& result)
 static String innerTextValueFrom(TextControlInnerTextElement& innerText)
 {
     StringBuilder result;
-    for (RefPtr<Node> node = innerText.firstChild(); node; node = NodeTraversal::next(*node, &innerText)) {
+    for (GCKeepAlivePtr<Node> node = innerText.firstChild(); node; node = NodeTraversal::next(*node, &innerText)) {
         if (is<HTMLBRElement>(*node))
             result.append(newlineCharacter);
         else if (auto* textNode = dynamicDowncast<Text>(*node))
@@ -109,7 +107,7 @@ static unsigned innerTextLengthFrom(TextControlInnerTextElement& innerText)
 {
     unsigned length = 0;
     bool endsWithNewline = false;
-    for (RefPtr node = innerText.firstChild(); node; node = NodeTraversal::next(*node, &innerText)) {
+    for (GCKeepAlivePtr node = innerText.firstChild(); node; node = NodeTraversal::next(*node, &innerText)) {
         if (is<HTMLBRElement>(*node)) {
             ++length;
             endsWithNewline = true;
@@ -241,7 +239,7 @@ void HTMLTextFormControlElement::updatePlaceholderVisibility()
     Style::PseudoClassChangeInvalidation styleInvalidation(*this, CSSSelector::PseudoClass::PlaceholderShown, newIsPlaceholderVisible);
     m_isPlaceholderVisible = newIsPlaceholderVisible;
 
-    if (RefPtr placeholder = placeholderElement())
+    if (auto* placeholder = placeholderElement())
         placeholder->invalidateStyle();
 }
 
@@ -390,7 +388,7 @@ bool HTMLTextFormControlElement::setSelectionRange(unsigned start, unsigned end,
             return cacheSelection(start, end, direction);
 
         // FIXME: Removing this synchronous layout requires fixing setSelectionWithoutUpdatingAppearance not needing up-to-date style.
-        protect(document())->updateLayoutIgnorePendingStylesheets();
+        document().updateLayoutIgnorePendingStylesheets();
 
         // Cache selection if renderer is invisible.
         if (auto* renderer = this->renderer()) {
@@ -676,9 +674,9 @@ void HTMLTextFormControlElement::effectiveSpellcheckAttributeChanged(bool isSpel
 
     auto selection = VisibleSelection::selectionFromContentsOfNode(innerTextElement.get());
     if (isSpellcheckEnabled)
-        protect(protect(document())->editor())->markMisspellingsAndBadGrammar(selection);
+        protect(keepAlive(document())->editor())->markMisspellingsAndBadGrammar(selection);
     else
-        protect(protect(document())->editor())->clearMisspellingsAndBadGrammar(selection);
+        protect(keepAlive(document())->editor())->clearMisspellingsAndBadGrammar(selection);
 }
 
 void HTMLTextFormControlElement::disabledStateChanged()
@@ -761,12 +759,12 @@ void HTMLTextFormControlElement::setInnerTextValue(String&& value)
             innerText->setInnerText(WTF::move(value));
 
             if (endsWithNewLine)
-                innerText->appendChild(HTMLBRElement::create(protect(document())));
+                innerText->appendChild(HTMLBRElement::create(keepAlive(document())));
         }
 
 #if PLATFORM(COCOA) || USE(ATSPI)
         if (textIsChanged && renderer()) {
-            if (CheckedPtr cache = protect(document())->existingAXObjectCache())
+            if (CheckedPtr cache = document().existingAXObjectCache())
                 cache->deferTextReplacementNotificationForTextControl(*this, previousValue);
         }
 #endif
@@ -784,8 +782,8 @@ String HTMLTextFormControlElement::innerTextValue() const
 static Position positionForIndex(TextControlInnerTextElement* innerText, unsigned index)
 {
     unsigned remainingCharactersToMoveForward = index;
-    RefPtr<Node> lastBrOrText = innerText;
-    for (RefPtr<Node> node = innerText; node; node = NodeTraversal::next(*node, innerText)) {
+    Node* lastBrOrText = innerText;
+    for (Node* node = innerText; node; node = NodeTraversal::next(*node, innerText)) {
         if (node->hasTagName(brTag)) {
             if (!remainingCharactersToMoveForward)
                 return positionBeforeNode(*node);
@@ -798,7 +796,7 @@ static Position positionForIndex(TextControlInnerTextElement* innerText, unsigne
             lastBrOrText = node;
         }
     }
-    return lastPositionInOrAfterNode(lastBrOrText.get());
+    return lastPositionInOrAfterNode(lastBrOrText);
 }
 
 unsigned HTMLTextFormControlElement::indexForPosition(const Position& passedPosition) const
@@ -817,7 +815,7 @@ unsigned HTMLTextFormControlElement::indexForPosition(const Position& passedPosi
     ASSERT(startNode);
     ASSERT(innerText->contains(startNode.get()));
 
-    for (RefPtr<Node> node = startNode; node; node = NodeTraversal::previous(*node, innerText.get())) {
+    for (Node* node = startNode.get(); node; node = NodeTraversal::previous(*node, innerText.get())) {
         if (auto* text = dynamicDowncast<Text>(*node)) {
             unsigned length = text->length();
             if (node == passedPosition.containerNode())
@@ -884,10 +882,10 @@ String HTMLTextFormControlElement::valueWithHardLineBreaks() const
     skipToNextSoftLineBreakPosition();
 
     StringBuilder result;
-    for (RefPtr<Node> node = innerText->firstChild(); node; node = NodeTraversal::next(*node, innerText.get())) {
+    for (Node* node = innerText->firstChild(); node; node = NodeTraversal::next(*node, innerText.get())) {
         if (is<HTMLBRElement>(*node))
             result.append(newlineCharacter);
-        else if (RefPtr textNode = dynamicDowncast<Text>(*node)) {
+        else if (auto* textNode = dynamicDowncast<Text>(*node)) {
             String data = textNode->data();
             unsigned length = data.length();
             unsigned position = 0;

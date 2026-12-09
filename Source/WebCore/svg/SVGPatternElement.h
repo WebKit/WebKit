@@ -34,10 +34,9 @@ namespace WebCore {
 struct PatternAttributes;
  
 class SVGPatternElement final : public SVGElement, public SVGFitToViewBox, public SVGTests, public SVGURIReference {
-    WTF_MAKE_TZONE_ALLOCATED(SVGPatternElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGPatternElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGPatternElement);
 public:
-    static Ref<SVGPatternElement> create(const QualifiedName&, Document&);
+    static SVGPatternElement& create(const QualifiedName&, Document&);
 
     bool collectPatternAttributes(PatternAttributes&);
     void collectOwnPatternAttributes(PatternAttributes&) const;

@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script src="../../../resources/js-test.js"></script>
+<script>
+description("MediaElementAudioSourceNode holds its media element weakly: the context keeps it while the node is referenced, and the node's JS wrapper keeps it alive.");
+jsTestIsAsync = true;
+
+var holder = { };
+var context = new AudioContext({ sampleRate: 44100 });
+
+(function() {
+    // The element is referenced only by the node.
+    var audio = new Audio();
+    audio.expando = "audio expando";
+    holder.source = context.createMediaElementSource(audio);
+    holder.source.connect(context.destination);
+})();
+gc();
+gc();
+shouldBe("holder.source.mediaElement instanceof HTMLAudioElement", "true");
+shouldBe("holder.source.mediaElement", "holder.source.mediaElement");
+shouldBeEqualToString("holder.source.mediaElement.expando", "audio expando");
+shouldThrowErrorName("context.createMediaElementSource(holder.source.mediaElement)", "InvalidStateError");
+
+// A node whose wrapper is gone keeps rendering its element while the context references it.
+(function() {
+    var video = document.createElement("video");
+    context.createMediaElementSource(video).connect(context.destination);
+    holder.videoWithSourceNode = video;
+})();
+gc();
+gc();
+shouldThrowErrorName("context.createMediaElementSource(holder.videoWithSourceNode)", "InvalidStateError");
+
+// Many short-lived nodes.
+(function() {
+    for (var i = 0; i < 20; ++i)
+        context.createMediaElementSource(new Audio());
+})();
+gc();
+gc();
+
+context.close().then(function() {
+    gc();
+    gc();
+    // After the context has closed, the wrapper keeps the element alive.
+    shouldBe("holder.source.mediaElement instanceof HTMLAudioElement", "true");
+    shouldBeEqualToString("holder.source.mediaElement.expando", "audio expando");
+    holder.source.disconnect();
+    holder = null;
+    gc();
+    gc();
+    testPassed("No crash after dropping the last node.");
+    finishJSTest();
+});
+</script>
+</body>
+</html>

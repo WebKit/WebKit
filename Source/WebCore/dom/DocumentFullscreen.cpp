@@ -124,7 +124,7 @@ bool DocumentFullscreen::enabledByPermissionsPolicy() const
     // browsing context's documents have their fullscreen enabled flag set, or false otherwise.
 
     // Top-level browsing contexts are implied to have their allowFullscreen attribute set.
-    return PermissionsPolicy::isFeatureEnabled(PermissionsPolicy::Feature::Fullscreen, protect(document()));
+    return PermissionsPolicy::isFeatureEnabled(PermissionsPolicy::Feature::Fullscreen, document());
 }
 
 // MARK: - Fullscreen element ready check.
@@ -139,11 +139,11 @@ static ASCIILiteral fullscreenElementReadyCheck(DocumentFullscreen::FullscreenCh
         return "Cannot request fullscreen on an open popover."_s;
 
 #if ENABLE(DOCUMENT_PIP)
-    if (isInDocumentPictureInPictureWindow(protect(element.document())))
+    if (isInDocumentPictureInPictureWindow(element.document()))
         return "Cannot request fullscreen in a Document Picture-in-Picture window."_s;
 #endif
 
-    if (checkType == DocumentFullscreen::FullscreenCheckType::EnforceIFrameAllowFullscreenRequirement && !PermissionsPolicy::isFeatureEnabled(PermissionsPolicy::Feature::Fullscreen, protect(element.document())))
+    if (checkType == DocumentFullscreen::FullscreenCheckType::EnforceIFrameAllowFullscreenRequirement && !PermissionsPolicy::isFeatureEnabled(PermissionsPolicy::Feature::Fullscreen, element.document()))
         return "Fullscreen API is disabled by permissions policy."_s;
 
     return { };
@@ -364,7 +364,7 @@ ExceptionOr<void> DocumentFullscreen::willEnterFullscreen(Element& element, HTML
     ASSERT(page->isDocumentFullscreenEnabled());
 
 #if ENABLE(VIDEO)
-    if (RefPtr mediaElement = dynamicDowncast<HTMLMediaElement>(element))
+    if (auto* mediaElement = dynamicDowncast<HTMLMediaElement>(element))
         mediaElement->willBecomeFullscreenElement(mode);
     else
 #endif
@@ -381,7 +381,7 @@ ExceptionOr<void> DocumentFullscreen::willEnterFullscreen(Element& element, HTML
             ancestors.append(ownerElement.releaseNonNull());
     }
 
-    bool elementWasFullscreen = &element == protect(protect(element.document())->fullscreen())->fullscreenElement();
+    bool elementWasFullscreen = &element == protect(keepAlive(element.document())->fullscreen())->fullscreenElement();
     for (auto ancestor : ancestors | std::views::reverse)
         elementEnterFullscreen(ancestor);
 
@@ -393,7 +393,7 @@ ExceptionOr<void> DocumentFullscreen::willEnterFullscreen(Element& element, HTML
 
 void DocumentFullscreen::elementEnterFullscreen(Element& element)
 {
-    Ref document = element.document();
+    GCKeepAliveRef document = element.document();
     if (&element == protect(document->fullscreen())->fullscreenElement())
         return;
 
@@ -418,7 +418,7 @@ void DocumentFullscreen::elementEnterFullscreen(Element& element)
 
 bool DocumentFullscreen::didEnterFullscreen()
 {
-    RefPtr fullscreenElement = m_fullscreenElement;
+    auto* fullscreenElement = m_fullscreenElement.get();
     if (!fullscreenElement) {
         ERROR_LOG(LOGIDENTIFIER, "No fullscreenElement; bailing");
         return false;
@@ -600,7 +600,7 @@ void DocumentFullscreen::exitFullscreen(CompletionHandler<void(ExceptionOr<void>
 void DocumentFullscreen::finishExitFullscreen(Frame& currentFrame, ExitMode mode)
 {
     RefPtr currentLocalFrame = dynamicDowncast<LocalFrame>(currentFrame);
-    if (currentLocalFrame && currentLocalFrame->document() && !protect(protect(currentLocalFrame->document())->fullscreen())->fullscreenElement())
+    if (currentLocalFrame && currentLocalFrame->document() && !protect(keepAlive(currentLocalFrame->document())->fullscreen())->fullscreenElement())
         return;
 
     // Let descendantDocs be an ordered set consisting of doc’s descendant browsing contexts' active documents whose fullscreen element is non-null, if any, in tree order.
@@ -615,7 +615,8 @@ void DocumentFullscreen::finishExitFullscreen(Frame& currentFrame, ExitMode mode
 
     auto unfullscreenDocument = [](const Ref<Document>& document) {
         Vector<Ref<Element>> toRemove;
-        for (Ref element : document->topLayerElements()) {
+        for (auto& topLayerElement : document->topLayerElements()) {
+            Ref element = topLayerElement.get();
             if (!element->hasFullscreenFlag())
                 continue;
             clearFullscreenFlags(element);
@@ -631,7 +632,7 @@ void DocumentFullscreen::finishExitFullscreen(Frame& currentFrame, ExitMode mode
         if (mode == ExitMode::Resize)
             unfullscreenDocument(exitDocument);
         else {
-            RefPtr fullscreenElement = protect(exitDocument->fullscreen())->fullscreenElement();
+            auto* fullscreenElement = protect(exitDocument->fullscreen())->fullscreenElement();
             clearFullscreenFlags(*fullscreenElement);
             fullscreenElement->removeFromTopLayer();
         }
@@ -723,7 +724,7 @@ void DocumentFullscreen::fullyExitFullscreen()
             rawThis->m_pendingExitFullscreen = false;
     });
 
-    protect(protect(document())->eventLoop())->queueTask(TaskSource::MediaElement, [weakThis = WeakPtr { *this }, resetPendingExitFullscreenScope = WTF::move(resetPendingExitFullscreenScope), rootFrameDocument = WTF::move(rootFrameDocument), identifier = LOGIDENTIFIER] mutable {
+    protect(keepAlive(document())->eventLoop())->queueTask(TaskSource::MediaElement, [weakThis = WeakPtr { *this }, resetPendingExitFullscreenScope = WTF::move(resetPendingExitFullscreenScope), rootFrameDocument = WTF::move(rootFrameDocument), identifier = LOGIDENTIFIER] mutable {
         RefPtr protectedThis = weakThis.get();
         if (!protectedThis)
             return;
@@ -769,18 +770,18 @@ void DocumentFullscreen::dispatchPendingEvents()
         auto [eventType, element] = pendingEvents.takeFirst();
 
         // Gaining or losing fullscreen state may change viewport arguments
-        protect(element->document())->updateViewportArguments();
+        element->document().updateViewportArguments();
         if (&element->document() != &document())
-            protect(document())->updateViewportArguments();
+            document().updateViewportArguments();
 
 #if ENABLE(VIDEO)
         if (eventType == EventType::Change) {
-            if (RefPtr mediaElement = dynamicDowncast<HTMLMediaElement>(element.get()))
+            if (auto* mediaElement = dynamicDowncast<HTMLMediaElement>(element.get()))
                 mediaElement->enteredOrExitedFullscreen();
         }
 #endif
         // Let target be element if element is connected and its node document is document, and otherwise let target be document.
-        Ref target = [&]() -> Node& {
+        GCKeepAliveRef target = [&]() -> Node& {
             if (element->isConnected() && &element->document() == &document())
                 return element;
             return document();
@@ -788,7 +789,7 @@ void DocumentFullscreen::dispatchPendingEvents()
 
         switch (eventType) {
         case EventType::Change: {
-            Ref targetDocument = target->document();
+            GCKeepAliveRef targetDocument = target->document();
             target->dispatchEvent(Event::create(eventNames().fullscreenchangeEvent, Event::CanBubble::Yes, Event::IsCancelable::No, Event::IsComposed::Yes));
             bool shouldEmitUnprefixed = !(hasJSEventListener(target, eventNames().webkitfullscreenchangeEvent) && hasJSEventListener(target, eventNames().fullscreenchangeEvent)) && !(hasJSEventListener(targetDocument, eventNames().webkitfullscreenchangeEvent) && hasJSEventListener(targetDocument, eventNames().fullscreenchangeEvent));
             if (shouldEmitUnprefixed)
@@ -805,7 +806,7 @@ void DocumentFullscreen::dispatchPendingEvents()
 
 void DocumentFullscreen::queueFullscreenChangeEventForDocument(Document& document)
 {
-    RefPtr target = protect(document.fullscreen())->fullscreenElement();
+    GCKeepAlivePtr target = protect(document.fullscreen())->fullscreenElement();
     if (!target) {
         ASSERT_NOT_REACHED();
         return;
@@ -829,7 +830,7 @@ void DocumentFullscreen::setAnimatingFullscreen(bool flag)
     INFO_LOG(LOGIDENTIFIER, flag);
 
     std::optional<Style::PseudoClassChangeInvalidation> styleInvalidation;
-    if (RefPtr fullscreenElement = this->fullscreenElement())
+    if (auto* fullscreenElement = this->fullscreenElement())
         emplace(styleInvalidation, *fullscreenElement, { { CSSSelector::PseudoClass::InternalAnimatingFullscreenTransition, flag } });
     m_isAnimatingFullscreen = flag;
 }

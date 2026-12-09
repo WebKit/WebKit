@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html>
+<body>
+<video id="video"></video>
+<script>
+// Cycles through every edge of the track graph, each through a JS reference to this frame's media element: a showing
+// track (cue interval tree, media controls), a <track> element child, a track event, the track lists.
+var video = document.getElementById("video");
+var track = video.addTextTrack("captions", "label", "en");
+track.mode = "showing";
+var cue = new VTTCue(0, 100, "frame cue");
+cue.video = video;
+track.addCue(cue);
+var trackElement = video.appendChild(document.createElement("track"));
+trackElement.track.mode = "hidden";
+var trackElementCue = new VTTCue(0, 100, "frame track element cue");
+trackElementCue.video = video;
+trackElement.track.addCue(trackElementCue);
+video.textTracks.expando = video;
+video.audioTracks.expando = video;
+video.videoTracks.expando = video;
+video.textTracks.onaddtrack = (event) => { cue.event = event; };
+</script>
+</body>
+</html>

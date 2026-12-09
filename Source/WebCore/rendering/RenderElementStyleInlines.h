@@ -57,7 +57,8 @@ inline bool RenderElement::hasAppleVisualEffectRequiringBackdropFilter() const {
 inline bool RenderElement::mayContainOutOfFlowPositionedObjects(const Style::ComputedStyle* styleToUse) const
 {
     auto shouldApplyLayoutOrPaintContainment = [this](const auto& style) {
-        RefPtr element = this->element();
+        // Reads only; the renderer's element outlives the call.
+        auto* element = this->element();
         if (!element)
             return false;
 
@@ -121,7 +122,7 @@ inline bool RenderElement::createsGroup() const
 
 inline bool RenderElement::shouldApplyAnyContainment() const
 {
-    RefPtr element = this->element();
+    GCKeepAlivePtr element = this->element();
     if (!element)
         return false;
 
@@ -136,7 +137,7 @@ inline bool RenderElement::shouldApplyAnyContainment() const
 
 inline bool RenderElement::shouldApplySizeOrInlineSizeContainment() const
 {
-    RefPtr element = this->element();
+    GCKeepAlivePtr element = this->element();
     if (!element)
         return false;
 

@@ -1,0 +1,74 @@
+A CSSOM object held from a removed iframe or a frameless document (its style sheet, a rule, a rule's style, a media list, an @import-ed sheet) keeps the sheet's owner node and so its document alive across GC: sheet.ownerNode stays non-null. Dropping it lets the document die. Sheets without an owner node (constructed sheets) keep working.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+
+style sheet:
+PASS aliveDocumentCount(controlIdentifiers) <= removedFramesAllowedToSurvive is true
+PASS aliveWhileHeld is removedFramesCount
+PASS checkFailures is 0
+PASS aliveDocumentCount(identifiers) <= removedFramesAllowedToSurvive is true
+
+rule:
+PASS aliveDocumentCount(controlIdentifiers) <= removedFramesAllowedToSurvive is true
+PASS aliveWhileHeld is removedFramesCount
+PASS checkFailures is 0
+PASS aliveDocumentCount(identifiers) <= removedFramesAllowedToSurvive is true
+
+rule.style:
+PASS aliveDocumentCount(controlIdentifiers) <= removedFramesAllowedToSurvive is true
+PASS aliveWhileHeld is removedFramesCount
+PASS checkFailures is 0
+PASS aliveDocumentCount(identifiers) <= removedFramesAllowedToSurvive is true
+
+media list:
+PASS aliveDocumentCount(controlIdentifiers) <= removedFramesAllowedToSurvive is true
+PASS aliveWhileHeld is removedFramesCount
+PASS checkFailures is 0
+PASS aliveDocumentCount(identifiers) <= removedFramesAllowedToSurvive is true
+
+@import-ed sheet:
+PASS aliveDocumentCount(controlIdentifiers) <= removedFramesAllowedToSurvive is true
+PASS aliveWhileHeld is removedFramesCount
+PASS checkFailures is 0
+PASS aliveDocumentCount(identifiers) <= removedFramesAllowedToSurvive is true
+
+style sheet of a frameless document:
+PASS aliveDocumentCount(controlIdentifiers) <= removedFramesAllowedToSurvive is true
+PASS aliveWhileHeld is removedFramesCount
+PASS checkFailures is 0
+PASS aliveDocumentCount(identifiers) <= removedFramesAllowedToSurvive is true
+
+rule of a frameless document:
+PASS aliveDocumentCount(controlIdentifiers) <= removedFramesAllowedToSurvive is true
+PASS aliveWhileHeld is removedFramesCount
+PASS checkFailures is 0
+PASS aliveDocumentCount(identifiers) <= removedFramesAllowedToSurvive is true
+
+rule.style of a frameless document:
+PASS aliveDocumentCount(controlIdentifiers) <= removedFramesAllowedToSurvive is true
+PASS aliveWhileHeld is removedFramesCount
+PASS checkFailures is 0
+PASS aliveDocumentCount(identifiers) <= removedFramesAllowedToSurvive is true
+
+media list of a frameless document:
+PASS aliveDocumentCount(controlIdentifiers) <= removedFramesAllowedToSurvive is true
+PASS aliveWhileHeld is removedFramesCount
+PASS checkFailures is 0
+PASS aliveDocumentCount(identifiers) <= removedFramesAllowedToSurvive is true
+
+@import-ed sheet of a frameless document:
+PASS aliveDocumentCount(controlIdentifiers) <= removedFramesAllowedToSurvive is true
+(not available in a frameless document)
+
+A constructed style sheet (no owner node):
+PASS constructed.ownerNode is null
+PASS constructed.expando is "sheet"
+PASS constructed.cssRules[0].expando is "rule"
+PASS constructed.cssRules[0].style.expando is "style"
+PASS constructed.cssRules[0].style.color is "blue"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

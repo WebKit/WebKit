@@ -54,7 +54,7 @@ enum class NoiseInjectionPolicy : uint8_t;
 // Most processing nodes such as filters will have one input and one output, although multiple inputs and outputs are possible.
 
 class AudioNode
-    : public EventTarget
+    : public ScriptWrappableEventTarget
     , public CanMakeThreadSafeCheckedPtr<AudioNode>
 #if !RELEASE_LOG_DISABLED
     , private LoggerHelper
@@ -121,6 +121,10 @@ public:
     // Processing may not occur until a node is initialized.
     virtual void initialize();
     virtual void uninitialize();
+
+    // Main thread: a source node the context referenced (BaseAudioContext::sourceNodeWillBeginPlayback())
+    // is no longer referenced because the context's audio thread has finished.
+    virtual void didLoseContextReference() { }
 
     bool isInitialized() const { return m_isInitialized; }
 

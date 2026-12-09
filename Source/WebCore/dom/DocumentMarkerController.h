@@ -27,6 +27,7 @@
 #pragma once
 
 #include <WebCore/DocumentMarker.h>
+#include <WebCore/GCOwnedRef.h>
 #include <WebCore/Timer.h>
 #include <memory>
 #include <wtf/HashMap.h>
@@ -142,7 +143,7 @@ private:
     MarkerMap m_markers;
     // Provide a quick way to determine whether a particular marker type is absent without going through the map.
     OptionSet<DocumentMarkerType> m_possiblyExistingMarkerTypes;
-    WeakRef<Document, WeakPtrImplWithEventTargetData> m_document;
+    GCOwnedRef<Document> m_document; // The owner.
 
     Timer m_fadeAnimationTimer;
     Timer m_writingToolsTextSuggestionAnimationTimer;

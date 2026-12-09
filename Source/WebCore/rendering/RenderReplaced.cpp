@@ -40,6 +40,7 @@
 #include "InlineIteratorBox.h"
 #include "InlineIteratorBoxInlines.h"
 #include "InlineIteratorLineBoxInlines.h"
+#include "LayoutIntegrationLineLayout.h"
 #include "LayoutRepainter.h"
 #include "LegacyRenderSVGRoot.h"
 #include "LocalFrame.h"
@@ -209,7 +210,7 @@ Color RenderReplaced::calculateHighlightColor() const
     if (auto appHighlightRegistry = document().appHighlightRegistryIfExists()) {
         if (appHighlightRegistry->highlightsVisibility() == HighlightVisibility::Visible) {
             for (auto& highlight : appHighlightRegistry->map()) {
-                Ref highlightValue = highlight.value;
+                Ref highlightValue = highlightFromMapValue(highlight.value);
                 for (auto& highlightRange : highlightValue->highlightRangesFor(*this)) {
                     if (!renderHighlight.setRenderRange(highlightRange))
                         continue;
@@ -227,7 +228,7 @@ Color RenderReplaced::calculateHighlightColor() const
 #endif
     if (auto highlightRegistry = document().highlightRegistryIfExists()) {
         for (auto& highlight : highlightRegistry->map()) {
-            Ref highlightValue = highlight.value;
+            Ref highlightValue = highlightFromMapValue(highlight.value);
             for (auto& highlightRange : highlightValue->highlightRangesFor(*this)) {
                 if (!renderHighlight.setRenderRange(highlightRange))
                     continue;
@@ -245,7 +246,7 @@ Color RenderReplaced::calculateHighlightColor() const
     if (document().settings().scrollToTextFragmentEnabled()) {
         if (auto highlightRegistry = document().fragmentHighlightRegistryIfExists()) {
             for (auto& highlight : highlightRegistry->map()) {
-                Ref highlightValue = highlight.value;
+                Ref highlightValue = highlightFromMapValue(highlight.value);
                 for (auto& highlightRange : highlightValue->highlightRangesFor(*this)) {
                     if (!renderHighlight.setRenderRange(highlightRange))
                         continue;
@@ -301,6 +302,11 @@ bool RenderReplaced::setNeedsLayoutIfNeededAfterIntrinsicSizeChange()
     // Flex and grid layout use the intrinsic image width/height even if width/height are specified.
     if (!imageSizeIsConstrained || containingBlockNeedsToRecomputePreferredSize || isFlexItem() || isGridItem()) {
         setNeedsLayout();
+        // An inline formatting context lays out only the lines from its damage onward (partial layout), so it must
+        // learn that this box changed size, or it skips the box when an earlier change (content appended after it)
+        // already scheduled a partial layout. RenderVideo does the same for its own intrinsic size changes.
+        if (CheckedPtr inlineLayout = LayoutIntegration::LineLayout::containing(*this))
+            inlineLayout->boxContentWillChange(*this);
         return true;
     }
 

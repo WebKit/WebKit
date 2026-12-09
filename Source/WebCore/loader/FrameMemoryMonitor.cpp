@@ -74,7 +74,7 @@ void FrameMemoryMonitor::checkMemoryPressureAndUnloadFrameIfNeeded()
 void FrameMemoryMonitor::unloadFrameAndShowMemoryMonitorError()
 {
     if (RefPtr frame = m_frame.get()) {
-        if (RefPtr document = m_frame->document()) {
+        if (GCKeepAlivePtr document = m_frame->document()) {
             if (document->quirks().shouldUnloadHeavyFrame()) {
                 // FIXME: Prevent any navigations of an unloaded frame
                 frame->showMemoryMonitorError();

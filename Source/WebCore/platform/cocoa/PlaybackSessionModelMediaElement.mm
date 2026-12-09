@@ -77,7 +77,7 @@ PlaybackSessionModelMediaElement::~PlaybackSessionModelMediaElement() = default;
 
 void PlaybackSessionModelMediaElement::setMediaElement(HTMLMediaElement* mediaElement)
 {
-    RefPtr oldMediaElement = m_mediaElement;
+    GCKeepAlivePtr oldMediaElement = m_mediaElement.get();
     RefPtr newMediaElement = mediaElement;
 
     if (oldMediaElement == newMediaElement) {
@@ -282,7 +282,7 @@ void PlaybackSessionModelMediaElement::removeClient(PlaybackSessionModelClient& 
 
 void PlaybackSessionModelMediaElement::play()
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (auto* mediaElement = m_mediaElement.get())
         mediaElement->play();
 
     // If the media element is already playing, it will not result in a "play"
@@ -293,7 +293,7 @@ void PlaybackSessionModelMediaElement::play()
 
 void PlaybackSessionModelMediaElement::pause()
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (auto* mediaElement = m_mediaElement.get())
         mediaElement->pause();
 
     // If the media element is already paused, it will not result in a "pause"
@@ -304,67 +304,67 @@ void PlaybackSessionModelMediaElement::pause()
 
 void PlaybackSessionModelMediaElement::togglePlayState()
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (auto* mediaElement = m_mediaElement.get())
         mediaElement->togglePlayState();
 }
 
 void PlaybackSessionModelMediaElement::beginScrubbing()
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (auto* mediaElement = m_mediaElement.get())
         mediaElement->beginScrubbing();
 }
 
 void PlaybackSessionModelMediaElement::endScrubbing()
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (auto* mediaElement = m_mediaElement.get())
         mediaElement->endScrubbing();
 }
 
 void PlaybackSessionModelMediaElement::seekToTime(double time, double toleranceBefore, double toleranceAfter)
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (auto* mediaElement = m_mediaElement.get())
         mediaElement->setCurrentTimeWithTolerance(time, toleranceBefore, toleranceAfter);
 }
 
 void PlaybackSessionModelMediaElement::fastSeek(double time)
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (auto* mediaElement = m_mediaElement.get())
         mediaElement->fastSeek(time);
 }
 
 void PlaybackSessionModelMediaElement::beginScanningForward()
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (auto* mediaElement = m_mediaElement.get())
         mediaElement->beginScanning(MediaControllerInterface::Forward);
 }
 
 void PlaybackSessionModelMediaElement::beginScanningBackward()
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (auto* mediaElement = m_mediaElement.get())
         mediaElement->beginScanning(MediaControllerInterface::Backward);
 }
 
 void PlaybackSessionModelMediaElement::endScanning()
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (auto* mediaElement = m_mediaElement.get())
         mediaElement->endScanning();
 }
 
 void PlaybackSessionModelMediaElement::setDefaultPlaybackRate(double defaultPlaybackRate)
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (auto* mediaElement = m_mediaElement.get())
         mediaElement->setDefaultPlaybackRate(defaultPlaybackRate);
 }
 
 void PlaybackSessionModelMediaElement::setPlaybackRate(double playbackRate)
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (auto* mediaElement = m_mediaElement.get())
         mediaElement->setPlaybackRate(playbackRate);
 }
 
 void PlaybackSessionModelMediaElement::selectAudioMediaOption(uint64_t selectedAudioIndex)
 {
-    RefPtr mediaElement = m_mediaElement;
+    GCKeepAlivePtr mediaElement = m_mediaElement.get();
     if (!mediaElement)
         return;
 
@@ -374,7 +374,7 @@ void PlaybackSessionModelMediaElement::selectAudioMediaOption(uint64_t selectedA
 
 void PlaybackSessionModelMediaElement::selectLegibleMediaOption(uint64_t index)
 {
-    RefPtr mediaElement = m_mediaElement;
+    GCKeepAlivePtr mediaElement = m_mediaElement.get();
     if (!mediaElement)
         return;
 
@@ -483,19 +483,19 @@ void PlaybackSessionModelMediaElement::toggleMuted()
 
 void PlaybackSessionModelMediaElement::setMuted(bool muted)
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (auto* mediaElement = m_mediaElement.get())
         mediaElement->setMuted(muted);
 }
 
 void PlaybackSessionModelMediaElement::setVolume(double volume)
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (auto* mediaElement = m_mediaElement.get())
         mediaElement->setVolume(volume);
 }
 
 void PlaybackSessionModelMediaElement::setPlayingOnSecondScreen(bool value)
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (auto* mediaElement = m_mediaElement.get())
         mediaElement->setPlayingOnSecondScreen(value);
 }
 
@@ -516,20 +516,20 @@ void PlaybackSessionModelMediaElement::setSpatialTrackingLabel(const String& spa
 
 void PlaybackSessionModelMediaElement::sendRemoteCommand(PlatformMediaSession::RemoteControlCommandType command, const PlatformMediaSession::RemoteCommandArgument& argument)
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (GCKeepAlivePtr mediaElement = m_mediaElement.get())
         protect(mediaElement->mediaSession())->didReceiveRemoteControlCommand(command, argument);
 }
 
 void PlaybackSessionModelMediaElement::updateMediaSelectionOptions()
 {
-    RefPtr mediaElement = m_mediaElement;
+    GCKeepAlivePtr mediaElement = m_mediaElement.get();
     if (!mediaElement)
         return;
 
     if (!mediaElement->document().page())
         return;
 
-    Ref captionPreferences = protect(protect(protect(mediaElement->document())->page())->group())->ensureCaptionPreferences();
+    Ref captionPreferences = protect(protect(keepAlive(mediaElement->document())->page())->group())->ensureCaptionPreferences();
     auto* textTracks = mediaElement->textTracks();
     if (textTracks && textTracks->length())
         m_legibleTracksForMenu = captionPreferences->sortedTrackListForMenu(textTracks, { TextTrack::Kind::Subtitles, TextTrack::Kind::Captions, TextTrack::Kind::Descriptions });
@@ -557,7 +557,7 @@ void PlaybackSessionModelMediaElement::updateMediaSelectionOptions()
 
 void PlaybackSessionModelMediaElement::maybeUpdateVideoMetadata()
 {
-    RefPtr mediaElement = m_mediaElement;
+    GCKeepAlivePtr mediaElement = m_mediaElement.get();
     if (!mediaElement)
         return;
     RefPtr videoTracks = mediaElement->videoTracks();
@@ -640,21 +640,21 @@ const AtomString&  PlaybackSessionModelMediaElement::eventNameAll()
 
 double PlaybackSessionModelMediaElement::duration() const
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (auto* mediaElement = m_mediaElement.get())
         return mediaElement->duration();
     return 0;
 }
 
 double PlaybackSessionModelMediaElement::currentTime() const
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (auto* mediaElement = m_mediaElement.get())
         return mediaElement->currentTime();
     return 0;
 }
 
 double PlaybackSessionModelMediaElement::bufferedTime() const
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (auto* mediaElement = m_mediaElement.get())
         return mediaElement->maxBufferedTime();
     return 0;
 }
@@ -671,56 +671,56 @@ auto PlaybackSessionModelMediaElement::playbackState() const -> OptionSet<Playba
 
 bool PlaybackSessionModelMediaElement::isPlaying() const
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (auto* mediaElement = m_mediaElement.get())
         return !mediaElement->paused();
     return false;
 }
 
 bool PlaybackSessionModelMediaElement::isStalled() const
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (auto* mediaElement = m_mediaElement.get())
         return mediaElement->readyState() <= HTMLMediaElement::HAVE_CURRENT_DATA;
     return false;
 }
 
 double PlaybackSessionModelMediaElement::defaultPlaybackRate() const
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (auto* mediaElement = m_mediaElement.get())
         return mediaElement->defaultPlaybackRate();
     return 0;
 }
 
 double PlaybackSessionModelMediaElement::playbackRate() const
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (auto* mediaElement = m_mediaElement.get())
         return mediaElement->playbackRate();
     return 0;
 }
 
 PlatformTimeRanges PlaybackSessionModelMediaElement::seekableRanges() const
 {
-    if (RefPtr mediaElement = m_mediaElement; mediaElement && mediaElement->supportsSeeking())
+    if (auto* mediaElement = m_mediaElement.get(); mediaElement && mediaElement->supportsSeeking())
         return mediaElement->platformSeekable();
     return { };
 }
 
 double PlaybackSessionModelMediaElement::seekableTimeRangesLastModifiedTime() const
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (auto* mediaElement = m_mediaElement.get())
         return mediaElement->seekableTimeRangesLastModifiedTime();
     return 0;
 }
 
 double PlaybackSessionModelMediaElement::liveUpdateInterval() const
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (auto* mediaElement = m_mediaElement.get())
         return mediaElement->liveUpdateInterval();
     return 0;
 }
 
 bool PlaybackSessionModelMediaElement::canPlayFastReverse() const
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (auto* mediaElement = m_mediaElement.get())
         return mediaElement->minFastReverseRate() < 0.0;
     return false;
 }
@@ -814,14 +814,14 @@ uint64_t PlaybackSessionModelMediaElement::legibleMediaSelectedIndex() const
 
 bool PlaybackSessionModelMediaElement::externalPlaybackEnabled() const
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (auto* mediaElement = m_mediaElement.get())
         return mediaElement->webkitCurrentPlaybackTargetIsWireless();
     return false;
 }
 
 PlaybackSessionModel::ExternalPlaybackTargetType PlaybackSessionModelMediaElement::externalPlaybackTargetType() const
 {
-    RefPtr mediaElement = m_mediaElement;
+    GCKeepAlivePtr mediaElement = m_mediaElement.get();
     if (!mediaElement || !mediaElement->mediaControlsHost())
         return ExternalPlaybackTargetType::TargetTypeNone;
 
@@ -840,42 +840,42 @@ PlaybackSessionModel::ExternalPlaybackTargetType PlaybackSessionModelMediaElemen
 
 String PlaybackSessionModelMediaElement::externalPlaybackLocalizedDeviceName() const
 {
-    if (RefPtr mediaElement = m_mediaElement; mediaElement && mediaElement->mediaControlsHost())
+    if (GCKeepAlivePtr mediaElement = m_mediaElement.get(); mediaElement && mediaElement->mediaControlsHost())
         return mediaElement->mediaControlsHost()->externalDeviceDisplayName();
     return emptyString();
 }
 
 String PlaybackSessionModelMediaElement::externalPlaybackLocalizedRouteName() const
 {
-    if (RefPtr mediaElement = m_mediaElement; mediaElement && mediaElement->mediaControlsHost())
+    if (GCKeepAlivePtr mediaElement = m_mediaElement.get(); mediaElement && mediaElement->mediaControlsHost())
         return mediaElement->mediaControlsHost()->externalDeviceRouteName();
     return emptyString();
 }
 
 bool PlaybackSessionModelMediaElement::wirelessVideoPlaybackDisabled() const
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (GCKeepAlivePtr mediaElement = m_mediaElement.get())
         return protect(mediaElement->mediaSession())->wirelessVideoPlaybackDisabled();
     return false;
 }
 
 bool PlaybackSessionModelMediaElement::isMuted() const
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (auto* mediaElement = m_mediaElement.get())
         return mediaElement->muted();
     return false;
 }
 
 double PlaybackSessionModelMediaElement::volume() const
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (auto* mediaElement = m_mediaElement.get())
         return mediaElement->volume();
     return 0;
 }
 
 bool PlaybackSessionModelMediaElement::isPictureInPictureSupported() const
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (auto* mediaElement = m_mediaElement.get())
         return mediaElement->isVideo();
     return false;
 }
@@ -941,14 +941,14 @@ void PlaybackSessionModelMediaElement::updateSeekableRanges()
 #if !RELEASE_LOG_DISABLED
 uint64_t PlaybackSessionModelMediaElement::logIdentifier() const
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (auto* mediaElement = m_mediaElement.get())
         return mediaElement->logIdentifier();
     return 0;
 }
 
 const Logger* PlaybackSessionModelMediaElement::loggerPtr() const
 {
-    if (RefPtr mediaElement = m_mediaElement)
+    if (auto* mediaElement = m_mediaElement.get())
         return &mediaElement->logger();
     return nullptr;
 }

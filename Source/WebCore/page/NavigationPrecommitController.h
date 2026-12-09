@@ -29,6 +29,7 @@
 #include <wtf/Forward.h>
 #include <wtf/Ref.h>
 #include <wtf/RefCounted.h>
+#include <wtf/WeakPtr.h>
 
 namespace JSC {
 class JSGlobalObject;
@@ -51,12 +52,16 @@ public:
     ExceptionOr<void> redirect(JSC::JSGlobalObject&, Document&, const String& url, NavigationNavigateOptions&&);
     ExceptionOr<void> addHandler(Document&, Ref<NavigationInterceptHandler>&&);
 
-    NavigateEvent& event() LIFETIME_BOUND { return m_event.get(); }
+    // This may get called on a GC thread.
+    NavigateEvent* event() const { return m_event.get(); }
 
 private:
     explicit NavigationPrecommitController(NavigateEvent&);
 
-    const Ref<NavigateEvent> m_event;
+    // The controller's lifetime is controlled by its JS wrapper, so it holds the (garbage-collected)
+    // event weakly: a strong reference would be a pin, and JS can close a cycle through it.
+    // JSNavigationPrecommitController::visitAdditionalChildrenInGCThread() marks the event's cell.
+    WeakPtr<NavigateEvent> m_event;
 };
 
 } // namespace WebCore

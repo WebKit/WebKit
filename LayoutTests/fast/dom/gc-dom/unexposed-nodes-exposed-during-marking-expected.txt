@@ -1,0 +1,11 @@
+Nodes the parser created unexposed get exposed, with expandos and out-of-line properties, while allocation-driven collections run. The collector skips the Structure and butterfly of a cell only while it is unexposed; exposure re-greys a visited cell, so nothing is lost.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS checked is 24000
+PASS failures is 0
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

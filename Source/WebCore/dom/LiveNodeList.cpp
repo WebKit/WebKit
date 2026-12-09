@@ -25,10 +25,23 @@
 
 #include <WebCore/ContainerNode.h>
 
+#include "Document.h"
+#include "GCAllocation.h"
+
 namespace WebCore {
 
+void releaseNodeListInvalidationCountAfterSweep(const WeakPtr<Document, WeakPtrImplWithEventTargetData>& weakDocument, NodeListInvalidationType type)
+{
+    if (!weakDocument)
+        return;
+    deferUntilAfterSweep([weakDocument, type] {
+        if (RefPtr document = weakDocument.get())
+            document->nodeListOrCollectionWithValidCacheDied(type);
+    });
+}
+
 LiveNodeList::LiveNodeList(ContainerNode& ownerNode, LiveNodeListType type, NodeListInvalidationType invalidationType)
-    : m_ownerNode(ownerNode)
+    : m_ownerNode(*this, &ownerNode)
     , m_type(type)
     , m_invalidationType(invalidationType)
 {

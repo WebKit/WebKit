@@ -29,11 +29,12 @@
 #if ENABLE(WEB_RTC)
 
 #include "EventNames.h"
+#include "JSRTCRtpSFrameTransformErrorEvent.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(RTCRtpSFrameTransformErrorEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(RTCRtpSFrameTransformErrorEvent);
 
 Ref<RTCRtpSFrameTransformErrorEvent> RTCRtpSFrameTransformErrorEvent::create(CanBubble canBubble, IsCancelable isCancelable, Type errorType)
 {

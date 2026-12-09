@@ -107,7 +107,7 @@ enum class ReplaceIfNotCompletelyLoaded : bool;
 
 using IntDegrees = int32_t;
 
-class DOMWindow : public RefCounted<DOMWindow>, public EventTarget {
+class DOMWindow : public RefCounted<DOMWindow>, public ScriptWrappableEventTarget {
     WTF_MAKE_TZONE_ALLOCATED(DOMWindow);
 public:
     virtual ~DOMWindow();

@@ -28,15 +28,25 @@
 
 #if ENABLE(VIDEO)
 
+#include "GCAllocation.h"
+#include "GCMember.h"
+#include "GCObject.h"
 #include "TextTrackCue.h"
 
 namespace WebCore {
 
 class Document;
 
-class TextTrackCueList : public RefCounted<TextTrackCueList> {
+// GC allocated (GC DOM Phase 5, INTERFACE-CHANGES P5-L1T). A track's cue list and its active-cue list. It traces
+// its cues (in text track cue order) and its active-cue list; its owner track traces it. A list held by script
+// after its track died keeps its cues (which keep the track). Ref<TextTrackCueList> is a pin.
+class TextTrackCueList final : public GCObject {
+    WEBCORE_MAKE_GC_ALLOCATED(TextTrackCueList);
 public:
-    NODELETE static Ref<TextTrackCueList> create();
+    using GCRootType = TextTrackCueList;
+
+    static Ref<TextTrackCueList> create();
+    ~TextTrackCueList(); // Runs at sweep.
 
     void didMoveToNewDocument(Document&);
 
@@ -55,11 +65,14 @@ public:
 
     TextTrackCueList& activeCues();
 
-private:
-    TextTrackCueList() = default;
+    // GC thread.
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
 
-    Vector<Ref<TextTrackCue>> m_vector;
-    const RefPtr<TextTrackCueList> m_activeCues;
+private:
+    TextTrackCueList();
+
+    GCMemberVector<TextTrackCue> m_vector; // Traced.
+    GCMember<TextTrackCueList> m_activeCues; // Traced.
 };
 
 inline unsigned TextTrackCueList::length() const

@@ -42,7 +42,7 @@ class LocalFrame;
 class WindowProxy;
 
 // https://wicg.github.io/document-picture-in-picture/
-class DocumentPictureInPicture final : public RefCounted<DocumentPictureInPicture>, public EventTarget, public LocalDOMWindowProperty {
+class DocumentPictureInPicture final : public RefCounted<DocumentPictureInPicture>, public ScriptWrappableEventTarget, public LocalDOMWindowProperty {
     WTF_MAKE_TZONE_ALLOCATED(DocumentPictureInPicture);
 public:
     struct Options {

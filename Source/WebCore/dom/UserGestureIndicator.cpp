@@ -86,7 +86,7 @@ UserGestureToken::UserGestureToken(const UserGestureTokenData& data, Frame* docu
     m_data.frameID = documentFrame->frameID();
 
     for (Ref localAncestor : ancestorFrames<LocalFrame>(*documentFrame)) {
-        if (RefPtr ancestorDocument = localAncestor->document())
+        if (auto* ancestorDocument = localAncestor->document())
             m_documentsImpactedByUserGesture.add(*ancestorDocument);
     }
 
@@ -98,7 +98,7 @@ UserGestureToken::UserGestureToken(const UserGestureTokenData& data, Frame* docu
         RefPtr localFrame = dynamicDowncast<LocalFrame>(frame);
         if (!localFrame)
             continue;
-        RefPtr frameDocument = localFrame->document();
+        GCKeepAlivePtr frameDocument = localFrame->document();
         if (!frameDocument)
             continue;
         Ref frameOrigin = frameDocument->securityOrigin();
@@ -269,7 +269,7 @@ UserGestureIndicator::UserGestureIndicator(std::optional<IsProcessingUserGesture
             for (Ref ancestor : inclusiveAncestorFrames(*frame)) {
                 if (RefPtr localAncestor = dynamicDowncast<LocalFrame>(ancestor.get())) {
                     localAncestor->setHasHadUserInteraction();
-                    if (RefPtr ancestorDocument = localAncestor->document())
+                    if (GCKeepAlivePtr ancestorDocument = localAncestor->document())
                         ancestorDocument->updateLastHandledUserGestureTimestamp(currentToken(vm)->startTime());
                 } else
                     hasRemoteAncestor = true;

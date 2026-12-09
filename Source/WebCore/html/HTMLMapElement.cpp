@@ -30,13 +30,14 @@
 #include "HTMLImageElement.h"
 #include "HitTestResult.h"
 #include "IntSize.h"
+#include "JSHTMLMapElement.h"
 #include "NodeRareData.h"
 #include "TypedElementDescendantIteratorInlines.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLMapElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLMapElement);
 
 using namespace HTMLNames;
 
@@ -46,33 +47,33 @@ HTMLMapElement::HTMLMapElement(const QualifiedName& tagName, Document& document)
     ASSERT(hasTagName(mapTag));
 }
 
-Ref<HTMLMapElement> HTMLMapElement::create(Document& document)
+HTMLMapElement& HTMLMapElement::create(Document& document)
 {
-    return adoptRef(*new HTMLMapElement(mapTag, document));
+    return *new HTMLMapElement(mapTag, document);
 }
 
-Ref<HTMLMapElement> HTMLMapElement::create(const QualifiedName& tagName, Document& document)
+HTMLMapElement& HTMLMapElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new HTMLMapElement(tagName, document));
+    return *new HTMLMapElement(tagName, document);
 }
 
 HTMLMapElement::~HTMLMapElement() = default;
 
 bool HTMLMapElement::mapMouseEvent(LayoutPoint location, const LayoutSize& size, HitTestResult& result)
 {
-    RefPtr<HTMLAreaElement> defaultArea;
+    HTMLAreaElement* defaultArea = nullptr;
 
-    for (Ref area : descendantsOfType<HTMLAreaElement>(*this)) {
-        if (area->isDefault()) {
+    for (auto& area : descendantsOfType<HTMLAreaElement>(*this)) {
+        if (area.isDefault()) {
             if (!defaultArea)
-                defaultArea = area.ptr();
-        } else if (area->mapMouseEvent(location, size, result))
+                defaultArea = &area;
+        } else if (area.mapMouseEvent(location, size, result))
             return true;
     }
     
     if (defaultArea) {
-        result.setInnerNode(defaultArea.get());
-        result.setURLElement(defaultArea.get());
+        result.setInnerNode(defaultArea);
+        result.setURLElement(defaultArea);
     }
     return defaultArea;
 }

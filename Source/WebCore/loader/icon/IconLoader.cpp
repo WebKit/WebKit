@@ -93,7 +93,7 @@ void IconLoader::startLoading()
 
     request.setInitiatorType(cachedResourceRequestInitiatorTypes().icon);
 
-    auto cachedResource = protect(protect(frame->document())->cachedResourceLoader())->requestIcon(WTF::move(request));
+    auto cachedResource = protect(keepAlive(frame->document())->cachedResourceLoader())->requestIcon(WTF::move(request));
     if (cachedResource)
         m_resource = WTF::move(cachedResource.value());
     else

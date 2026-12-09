@@ -34,7 +34,7 @@ namespace WebCore {
 
 Ref<InlineClassicScript> InlineClassicScript::create(ScriptElement& scriptElement)
 {
-    Ref element = scriptElement.element();
+    GCKeepAliveRef element = scriptElement.element();
     return adoptRef(*new InlineClassicScript(
         element->nonce(),
         element->attributeWithoutSynchronization(HTMLNames::crossoriginAttr),

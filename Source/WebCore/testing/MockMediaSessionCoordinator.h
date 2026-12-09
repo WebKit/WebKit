@@ -67,7 +67,11 @@ private:
 
     std::optional<Exception> result() const;
 
-    const Ref<ScriptExecutionContext> m_context;
+    ScriptExecutionContext* context() const;
+
+    // Weak: Internals owns this object and the document's global object owns Internals' wrapper, so a Ref to the
+    // document here would keep the document alive forever.
+    WeakPtr<ScriptExecutionContext> m_context;
     const RefPtr<StringCallback> m_stateChangeListener;
     bool m_failCommands { false };
 };

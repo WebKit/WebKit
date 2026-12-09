@@ -1,0 +1,34 @@
+GC-allocated NodeList and HTMLCollection objects keep today's identity and lifetime rules: a list stays alive while it is reachable from JS; a live list with expandos, and any exposed HTMLCollection, also stays alive while its owner node's opaque root is marked; nothing else keeps a list alive, and a dead list is never handed out again by the owner's cache.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS childNodesAlive is count
+PASS childNodesIdentityKept is count
+PASS childrenAlive is count
+PASS namedAlive is count
+PASS namedExpandosKept is count
+PASS labelsAlive is count
+PASS labelsExpandosKept is count
+PASS detachedAlive < count is true
+PASS staticAlive < count / 2 is true
+PASS Owner caches return working lists after GC.
+PASS Array.prototype.indexOf.call(list, list[3]) is 3
+PASS Array.prototype.indexOf.call(container.childNodes, container.lastChild) is count - 1
+PASS Array.prototype.indexOf.call(container.childNodes, list[0]) is -1
+PASS Array.prototype.indexOf.call(list, document.body) is -1
+PASS radios instanceof RadioNodeList is true
+PASS radios.value is "b"
+PASS document.getElementById('form').elements.namedItem('r') is radios
+PASS typeof all is "undefined"
+PASS all == undefined is true
+PASS document.all is all
+PASS all.length > 0 is true
+PASS childNodesAlive < count / 2 is true
+PASS childrenAlive < count / 2 is true
+PASS labelsAlive < count / 2 is true
+PASS namedAlive is count
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

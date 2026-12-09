@@ -33,6 +33,7 @@
 #include <wtf/Markable.h>
 #include <wtf/OptionSet.h>
 #include <wtf/OrderedHashSet.h>
+#include <wtf/WeakListHashSet.h>
 #include <wtf/WeakPtr.h>
 #include <wtf/text/AtomString.h>
 #include <wtf/text/AtomStringHash.h>
@@ -58,12 +59,19 @@ enum class EndpointInclusiveActiveInterval : bool { No, Yes };
 enum class WebAnimationType : uint8_t { CSSAnimation, CSSTransition, WebAnimation };
 
 using WeakStyleOriginatedAnimations = Vector<WeakPtr<StyleOriginatedAnimation, WeakPtrImplWithEventTargetData>>;
-using AnimationCollection = OrderedHashSet<Ref<WebAnimation>>;
+template<typename> class ElementAnimationSet;
+class ElementTransitionMap;
+// An element's animations (ElementAnimationRareData.h; GC DOM: the element traces them).
+using AnimationCollection = ElementAnimationSet<WebAnimation>;
+// A timeline's animations (GC DOM: animations are GC allocated, and timelines do not keep them alive).
+using WeakAnimationCollection = WeakListHashSet<WebAnimation, WeakPtrImplWithEventTargetData>;
 using AnimationEvents = Vector<Ref<AnimationEventBase>>;
+// CSS animations being created by style resolution (pins), and the ones an element keeps.
 using CSSAnimationCollection = OrderedHashSet<Ref<CSSAnimation>>;
+using ElementCSSAnimationCollection = ElementAnimationSet<CSSAnimation>;
 
 using AnimatableCSSProperty = Variant<CSSPropertyID, AtomString>;
-using AnimatableCSSPropertyToTransitionMap = HashMap<AnimatableCSSProperty, Ref<CSSTransition>>;
+using AnimatableCSSPropertyToTransitionMap = ElementTransitionMap;
 
 enum class AcceleratedEffectProperty : uint16_t {
     Opacity = 1 << 1,

@@ -102,7 +102,7 @@ auto ContainerQueryEvaluator::featureEvaluationContextForCondition(const CQ::Con
     if (condition.containsUnknownFeature == CQ::ContainsUnknownFeature::Yes)
         return { };
 
-    Ref element = m_element;
+    GCKeepAliveRef element = m_element.get();
     RefPtr container = selectContainer(condition.requirements, condition.name, element.get(), m_selectionMode, m_scopeOrdinal, m_evaluationState);
     if (!container)
         return { };
@@ -111,7 +111,7 @@ auto ContainerQueryEvaluator::featureEvaluationContextForCondition(const CQ::Con
     if (!containerStyle)
         return { };
 
-    RefPtr containerParent = container->parentElementInComposedTree();
+    GCKeepAlivePtr containerParent = container->parentElementInComposedTree();
     CheckedPtr containerParentStyle = containerParent ? CheckedPtr { styleForContainer(*containerParent, condition.requirements, m_evaluationState) } : containerStyle;
 
     Ref document = element->document();

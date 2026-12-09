@@ -168,7 +168,6 @@ void CustomElementReactionQueue::enqueueConnectedCallbackIfNeeded(Element& eleme
 {
     ASSERT(CustomElementReactionDisallowedScope::isReactionAllowed());
     ASSERT(element.isDefinedCustomElement());
-    ASSERT(element.document().refCount() > 0);
     ASSERT(element.reactionQueue());
     CheckedRef queue = *element.reactionQueue();
     if (!queue->m_interface->hasConnectedCallback())
@@ -195,7 +194,6 @@ void CustomElementReactionQueue::enqueueConnectedMoveCallbackIfNeeded(Element& e
 {
     ASSERT(CustomElementReactionDisallowedScope::isReactionAllowed());
     ASSERT(element.isDefinedCustomElement());
-    ASSERT(element.document().refCount() > 0);
     ASSERT(element.reactionQueue());
     CheckedRef queue = *element.reactionQueue();
     if (queue->m_interface->hasConnectedMoveCallback()) {
@@ -215,7 +213,6 @@ void CustomElementReactionQueue::enqueueAdoptedCallbackIfNeeded(Element& element
 {
     ASSERT(CustomElementReactionDisallowedScope::isReactionAllowed());
     ASSERT(element.isDefinedCustomElement());
-    ASSERT(element.document().refCount() > 0);
     ASSERT(element.reactionQueue());
     CheckedRef queue = *element.reactionQueue();
     if (!queue->m_interface->hasAdoptedCallback())
@@ -228,7 +225,6 @@ void CustomElementReactionQueue::enqueueAttributeChangedCallbackIfNeeded(Element
 {
     ASSERT(CustomElementReactionDisallowedScope::isReactionAllowed());
     ASSERT(element.isDefinedCustomElement());
-    ASSERT(element.document().refCount() > 0);
     ASSERT(element.reactionQueue());
     CheckedRef queue = *element.reactionQueue();
     if (!queue->m_interface->observesAttribute(attributeName.localName()))
@@ -253,7 +249,6 @@ void CustomElementReactionQueue::enqueueFormAssociatedCallbackIfNeeded(Element& 
 void CustomElementReactionQueue::enqueueFormResetCallbackIfNeeded(Element& element)
 {
     ASSERT(CustomElementReactionDisallowedScope::isReactionAllowed());
-    ASSERT(element.document().refCount() > 0);
     CheckedRef queue = *element.reactionQueue();
     if (!queue->m_interface->hasFormResetCallback())
         return;
@@ -265,7 +260,6 @@ void CustomElementReactionQueue::enqueueFormResetCallbackIfNeeded(Element& eleme
 void CustomElementReactionQueue::enqueueFormDisabledCallbackIfNeeded(Element& element, bool isDisabled)
 {
     ASSERT(CustomElementReactionDisallowedScope::isReactionAllowed());
-    ASSERT(element.document().refCount() > 0);
     CheckedRef queue = *element.reactionQueue();
     if (!queue->m_interface->hasFormDisabledCallback())
         return;
@@ -277,7 +271,6 @@ void CustomElementReactionQueue::enqueueFormDisabledCallbackIfNeeded(Element& el
 void CustomElementReactionQueue::enqueueFormStateRestoreCallbackIfNeeded(Element& element, CustomElementFormValue&& state)
 {
     ASSERT(CustomElementReactionDisallowedScope::isReactionAllowed());
-    ASSERT(element.document().refCount() > 0);
     CheckedRef queue = *element.reactionQueue();
     if (!queue->m_interface->hasFormStateRestoreCallback())
         return;
@@ -356,7 +349,7 @@ inline void CustomElementQueue::invokeAll()
     // It's possible for more elements to be enqueued if some IDL attributes were missing CEReactions.
     // Invoke callbacks slightly later here instead of crashing / ignoring those cases.
     for (unsigned i = 0; i < m_elements.size(); ++i) {
-        Ref element = m_elements[i].get();
+        GCKeepAliveRef element = m_elements[i].get();
         element->clearIsInCustomElementReactionQueue();
         CheckedPtr queue = element->reactionQueue();
         ASSERT(queue);
@@ -410,7 +403,7 @@ void CustomElementReactionQueue::enqueueElementOnAppropriateElementQueue(Element
     ASSERT(element.reactionQueue());
     element.setIsInCustomElementReactionQueue();
     if (!CustomElementReactionStack::s_currentProcessingStack) {
-        protect(protect(element.document())->windowEventLoop())->backupElementQueue().add(element);
+        protect(keepAlive(element.document())->windowEventLoop())->backupElementQueue().add(element);
         return;
     }
 

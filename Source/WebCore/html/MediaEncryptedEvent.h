@@ -40,7 +40,7 @@ class ArrayBuffer;
 namespace WebCore {
 
 class MediaEncryptedEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(MediaEncryptedEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(MediaEncryptedEvent);
 public:
     using Init = MediaEncryptedEventInit;
 

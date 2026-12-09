@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "DataTransfer.h"
 #include "StaticRange.h"
 #include "UIEvent.h"
 
@@ -36,7 +37,7 @@ class WindowProxy;
 enum class IsInputMethodComposing : bool { No, Yes };
 
 class InputEvent final : public UIEvent {
-    WTF_MAKE_TZONE_ALLOCATED(InputEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(InputEvent);
 public:
     struct Init : UIEventInit {
         String data;
@@ -58,8 +59,17 @@ public:
     const String& inputType() const LIFETIME_BOUND { return m_inputType; }
     const String& data() const LIFETIME_BOUND { return m_data; }
     NODELETE DataTransfer* dataTransfer() const;
-    const Vector<Ref<StaticRange>>& getTargetRanges() LIFETIME_BOUND { return m_targetRanges; }
+    Vector<Ref<StaticRange>> getTargetRanges() const { return m_targetRanges.toRefVector(); }
     bool isInputMethodComposing() const { return m_isInputMethodComposing; }
+
+    template<typename Visitor> void visitGCMembers(Visitor& visitor) const
+    {
+        static_assert(GCMemberTraits<StaticRange>::kind == GCMemberKind::GC);
+        static_assert(GCMemberTraits<DataTransfer>::kind == GCMemberKind::GC);
+        UIEvent::visitGCMembers(visitor);
+        m_dataTransfer.visit(visitor, *this);
+        m_targetRanges.visit(visitor, *this);
+    }
 
 private:
     InputEvent(const AtomString& eventType, const String& inputType, IsCancelable, RefPtr<WindowProxy>&&,
@@ -68,8 +78,8 @@ private:
 
     String m_inputType;
     String m_data;
-    const RefPtr<DataTransfer> m_dataTransfer;
-    Vector<Ref<StaticRange>> m_targetRanges;
+    GCMember<DataTransfer> m_dataTransfer; // DataTransfer is GC-allocated: a traced GC-to-GC edge. Set once, in the constructor.
+    GCMemberVector<StaticRange> m_targetRanges; // StaticRange is GC-allocated: a traced GC-to-GC edge.
     bool m_isInputMethodComposing;
 };
 

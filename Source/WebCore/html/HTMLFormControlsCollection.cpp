@@ -23,13 +23,13 @@
 #include "config.h"
 #include "HTMLFormControlsCollection.h"
 
+#include "JSHTMLFormControlsCollection.h"
 #include "CachedHTMLCollectionInlines.h"
 #include "FormListedElement.h"
 #include "HTMLFormElement.h"
 #include "HTMLImageElement.h"
 #include "HTMLNames.h"
 #include "ScriptDisallowedScope.h"
-#include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
@@ -38,7 +38,7 @@ using namespace HTMLNames;
 // Since the collections are to be "live", we have to do the
 // calculation every time if anything has changed.
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLFormControlsCollection);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL_WITH_WRAPPER(HTMLFormControlsCollection, HTMLFormControlsCollection);
 
 HTMLFormControlsCollection::HTMLFormControlsCollection(ContainerNode& ownerNode)
     : CachedHTMLCollection(ownerNode, CollectionType::FormControls)
@@ -62,7 +62,7 @@ std::optional<Variant<Ref<RadioNodeList>, Ref<Element>>> HTMLFormControlsCollect
     if (namedItems.size() == 1)
         return Variant<Ref<RadioNodeList>, Ref<Element>> { WTF::move(namedItems[0]) };
 
-    return Variant<Ref<RadioNodeList>, Ref<Element>> { protect(ownerNode())->radioNodeList(name) };
+    return Variant<Ref<RadioNodeList>, Ref<Element>> { ownerNode().radioNodeList(name) };
 }
 
 NODELETE static unsigned findFormListedElement(const Vector<WeakPtr<HTMLElement, WeakPtrImplWithEventTargetData>>& elements, const Element& element)
@@ -85,7 +85,7 @@ HTMLElement* HTMLFormControlsCollection::customElementAfter(Element* current) co
     unsigned start;
     if (!current)
         start = 0;
-    else if (m_cachedElement == current)
+    else if (m_cachedElement.get() == current)
         start = m_cachedElementOffsetInArray + 1;
     else
         start = findFormListedElement(elements, *current) + 1;
@@ -95,7 +95,7 @@ HTMLElement* HTMLFormControlsCollection::customElementAfter(Element* current) co
         ASSERT(element);
         ASSERT(element->asFormListedElement());
         if (element->asFormListedElement()->isEnumeratable()) {
-            m_cachedElement = element;
+            m_cachedElement.set(*this, element);
             m_cachedElementOffsetInArray = i;
             ASSERT(element == elements[i].get());
             return elements[i].get();
@@ -139,7 +139,7 @@ void HTMLFormControlsCollection::updateNamedElementCache() const
     }
 
     for (auto& weakElement : ownerNode().imageElements()) {
-        RefPtr element = weakElement.get();
+        auto* element = weakElement.get();
         if (!element)
             continue;
         auto& id = element->getIdAttribute();
@@ -156,7 +156,7 @@ void HTMLFormControlsCollection::updateNamedElementCache() const
 void HTMLFormControlsCollection::invalidateCacheForDocument(Document& document)
 {
     CachedHTMLCollection::invalidateCacheForDocument(document);
-    m_cachedElement = nullptr;
+    m_cachedElement.clear(*this);
     m_cachedElementOffsetInArray = 0;
 }
 

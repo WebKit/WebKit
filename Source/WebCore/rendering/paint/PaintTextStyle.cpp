@@ -87,7 +87,7 @@ static Color adjustColorForVisibilityOnBackground(const Color& textColor, const 
 // A punched out background paints as transparent, stranding text that was only legible against it.
 static Color adjustColorForPunchedOutBackground(const Color& textColor, const RenderText& renderer, const Style::ComputedStyle& lineStyle)
 {
-    Ref document = renderer.document();
+    GCKeepAliveRef document = renderer.document();
     if (!document->settings().punchOutWhiteBackgroundsInDarkMode()) [[likely]]
         return textColor;
 

@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script>
+// A database whose JS wrapper the parent document keeps after this frame is removed.
+parent.frameDatabase = openDatabase("GCDOMWebSQLFrame" + Date.now(), "1.0", "", 32768);
+parent.frameDatabase.transaction(function(tx) {
+    tx.executeSql("CREATE TABLE IF NOT EXISTS T (value)", []);
+}, function() { parent.frameDatabaseReady(); }, function() { parent.frameDatabaseReady(); });
+</script>
+</body>
+</html>

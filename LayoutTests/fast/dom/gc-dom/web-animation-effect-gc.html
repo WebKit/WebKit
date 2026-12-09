@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html>
+<body>
+<div id="target"></div>
+<script src="../../../resources/js-test.js"></script>
+<script src="resources/removed-frames.js"></script>
+<script>
+description("An animation keeps its GC-allocated effect alive without pinning it: an animation and its effect referencing each other are collected, and a frame whose animations' effects have wrappers is not kept alive.");
+jsTestIsAsync = true;
+
+var target = document.getElementById("target");
+var holder = { };
+
+// The animation keeps its effect, with its identity and expandos, while JS references only the animation.
+holder.animation = target.animate([{ opacity: 0 }, { opacity: 1 }], 100000);
+holder.animation.effect.expando = "effect expando";
+gc();
+gc();
+shouldBeEqualToString("holder.animation.effect.expando", "effect expando");
+shouldBe("holder.animation.effect.target", "target");
+
+// An idle animation (no timeline), referenced only by JS, keeps its effect.
+holder.idle = new Animation(new KeyframeEffect(target, [{ opacity: 0 }, { opacity: 1 }], 1000), null);
+holder.idle.effect.expando = "idle effect expando";
+gc();
+gc();
+shouldBeEqualToString("holder.idle.effect.expando", "idle effect expando");
+shouldBe("holder.idle.effect.getTiming().duration", "1000");
+
+// Effects created by style, without wrappers, stay with their (wrapper-less) animations.
+holder.cssAnimationsBefore = target.getAnimations().length;
+
+function makeCycle(cancel)
+{
+    var animation = target.animate([{ opacity: 0 }, { opacity: 1 }], 100000);
+    if (cancel)
+        animation.cancel();
+    animation.effect.animation = animation;
+    return new WeakRef(animation);
+}
+
+var cycleRef = makeCycle(true);
+var controlRef = (function() {
+    var animation = target.animate([{ opacity: 0 }, { opacity: 1 }], 100000);
+    animation.cancel();
+    animation.effect;
+    return new WeakRef(animation);
+})();
+
+var frameDocumentIdentifiers;
+(async function() {
+    frameDocumentIdentifiers = await loadAndRemoveFrames("resources/web-animation-effect-frame.html");
+    // WeakRef.deref() keeps its target alive past the next GCs, so poll only the documents, then deref.
+    var collections = 0;
+    await collectRemovedFrameDocuments(frameDocumentIdentifiers, () => ++collections > 20);
+    shouldBeUndefined("controlRef.deref()");
+    shouldBeUndefined("cycleRef.deref()");
+    shouldBeTrue("aliveDocumentCount(frameDocumentIdentifiers) <= removedFramesAllowedToSurvive");
+    shouldBeEqualToString("holder.animation.effect.expando", "effect expando");
+    shouldBeEqualToString("holder.idle.effect.expando", "idle effect expando");
+    finishJSTest();
+})();
+</script>
+</body>
+</html>

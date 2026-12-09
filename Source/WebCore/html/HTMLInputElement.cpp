@@ -59,6 +59,7 @@
 #include "HTMLOptionElement.h"
 #include "HTMLParserIdioms.h"
 #include "IdTargetObserver.h"
+#include "JSHTMLInputElement.h"
 #include "KeyboardEvent.h"
 #include "LocalDOMWindow.h"
 #include "LocalFrame.h"
@@ -86,6 +87,7 @@
 #include "TextInputType.h"
 #include "TreeScopeInlines.h"
 #include "TypedElementDescendantIteratorInlines.h"
+#include "JSValueInWrappedObject.h"
 #include <wtf/Language.h>
 #include <wtf/MathExtras.h>
 #include <wtf/Ref.h>
@@ -98,7 +100,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLInputElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLInputElement);
 
 using namespace CSS::Literals;
 using namespace HTMLNames;
@@ -129,14 +131,14 @@ HTMLInputElement::HTMLInputElement(const QualifiedName& tagName, Document& docum
     ASSERT(hasTagName(inputTag));
 }
 
-Ref<HTMLInputElement> HTMLInputElement::create(const QualifiedName& tagName, Document& document, bool createdByParser)
+HTMLInputElement& HTMLInputElement::create(const QualifiedName& tagName, Document& document, bool createdByParser)
 {
-    return adoptRef(*new HTMLInputElement(tagName, document, createdByParser ? CreationType::ByParser : CreationType::Normal));
+    return *new HTMLInputElement(tagName, document, createdByParser ? CreationType::ByParser : CreationType::Normal);
 }
 
-Ref<Element> HTMLInputElement::cloneElementWithoutAttributesAndChildren(Document& document, CustomElementRegistry*) const
+Element& HTMLInputElement::cloneElementWithoutAttributesAndChildren(Document& document, CustomElementRegistry*) const
 {
-    return adoptRef(*new HTMLInputElement(tagQName(), document, CreationType::ByCloning));
+    return *new HTMLInputElement(tagQName(), document, CreationType::ByCloning);
 }
 
 HTMLImageLoader& HTMLInputElement::ensureImageLoader()
@@ -146,29 +148,38 @@ HTMLImageLoader& HTMLInputElement::ensureImageLoader()
     return *m_imageLoader;
 }
 
-HTMLInputElement::~HTMLInputElement()
+// At sweep (phase3-spec §7.2 W/R): radio groups hold their buttons weakly, and removingSteps() took this
+// input out of its tree scope's groups when it left the tree scope; a dead input's form is dead too (see
+// ~HTMLFormControlElement), and the document's touch event targets are weak.
+HTMLInputElement::~HTMLInputElement() = default;
+
+void HTMLInputElement::gcClearWeakPointersOfOwnedObjects() const
 {
-    // Need to remove form association while this is still an HTMLInputElement
-    // so that virtual functions are called correctly.
-    setForm(nullptr);
-
-    // This is needed for a radio button that was not in a form, and also for
-    // a radio button that was in a form. The call to setForm(nullptr) above
-    // actually adds the button to the document groups in the latter case.
-    // That is inelegant, but harmless since we remove it here.
-    if (m_inputType && isRadioButton())
-        protect(treeScope())->radioButtonGroups().removeButton(*this);
-
-#if ENABLE(TOUCH_EVENTS)
-    if (m_hasTouchEventHandler) {
-#if ENABLE(IOS_TOUCH_EVENTS)
-        document().removeTouchEventHandler(*this);
-#else
-        document().didRemoveEventTargetNode(*this);
-#endif
-    }
-#endif
+    // GC end, world stopped (GCObject.h). The loader is destroyed with this element, at sweep.
+    if (auto* imageLoader = m_imageLoader.get())
+        imageLoader->gcClearWeakPointersBecauseElementDied();
 }
+
+JSValueInWrappedObject& HTMLInputElement::cachedWebkitEntries()
+{
+    if (!m_cachedWebkitEntries) {
+        auto cachedWebkitEntries = makeUniqueWithoutFastMallocCheck<JSValueInWrappedObject>();
+        // The GC thread may read the pointer (visitCachedWebkitEntriesInGCThread).
+        WTF::storeStoreFence();
+        m_cachedWebkitEntries = WTF::move(cachedWebkitEntries);
+    }
+    return *m_cachedWebkitEntries;
+}
+
+template<typename Visitor>
+void HTMLInputElement::visitCachedWebkitEntriesInGCThread(Visitor& visitor) const
+{
+    if (auto* cachedWebkitEntries = m_cachedWebkitEntries.get())
+        cachedWebkitEntries->visitInGCThread(visitor);
+}
+
+template void HTMLInputElement::visitCachedWebkitEntriesInGCThread(JSC::AbstractSlotVisitor&) const;
+template void HTMLInputElement::visitCachedWebkitEntriesInGCThread(JSC::SlotVisitor&) const;
 
 const AtomString& HTMLInputElement::name() const
 {
@@ -640,7 +651,7 @@ void HTMLInputElement::updateType(const AtomString& typeAttributeValue)
             attributeChanged(alignAttr, nullAtom(), align->value());
     }
 
-    if (RefPtr form = this->form(); form && wasSuccessfulSubmitButtonCandidate != m_inputType->canBeSuccessfulSubmitButton())
+    if (auto* form = this->form(); form && wasSuccessfulSubmitButtonCandidate != m_inputType->canBeSuccessfulSubmitButton())
         form->resetDefaultButton();
 
     runPostTypeUpdateTasks();
@@ -843,7 +854,7 @@ void HTMLInputElement::attributeChanged(const QualifiedName& name, const AtomStr
             updateEffectiveTextDirection();
         m_valueAttributeWasUpdatedAfterParsing = !m_parsingInProgress;
 
-        if (CheckedPtr cache = protect(document())->existingAXObjectCache())
+        if (CheckedPtr cache = document().existingAXObjectCache())
             cache->valueChanged(*this);
 
         break;
@@ -858,7 +869,7 @@ void HTMLInputElement::attributeChanged(const QualifiedName& name, const AtomStr
         // restore. We shouldn't call setChecked() even if this has the checked
         // attribute. So, delay the setChecked() call until
         // finishParsingChildren() is called if parsing is in progress.
-        if ((!m_parsingInProgress || !protect(document())->formController().hasFormStateToRestore()) && !m_dirtyCheckednessFlag) {
+        if ((!m_parsingInProgress || !keepAlive(document())->formController().hasFormStateToRestore()) && !m_dirtyCheckednessFlag) {
             setChecked(!newValue.isNull());
             // setChecked() above sets the dirty checkedness flag so we need to reset it.
             m_dirtyCheckednessFlag = false;
@@ -1007,7 +1018,7 @@ void HTMLInputElement::didAttachRenderers()
     protect(m_inputType)->attach();
 
     if (document().focusedElement() == this) {
-        protect(protect(document())->eventLoop())->queueTask(TaskSource::UserInteraction, [weakThis = WeakPtr { *this }]() {
+        protect(keepAlive(document())->eventLoop())->queueTask(TaskSource::UserInteraction, [weakThis = WeakPtr { *this }]() {
             RefPtr protectedThis = weakThis.get();
             if (!protectedThis || protectedThis->document().focusedElement() != protectedThis)
                 return;
@@ -1049,7 +1060,7 @@ bool HTMLInputElement::matchesDefaultPseudoClass() const
 {
     ASSERT(m_inputType);
     if (m_inputType->canBeSuccessfulSubmitButton())
-        return !isDisabledFormControl() && form() && protect(form())->defaultButton() == this;
+        return !isDisabledFormControl() && form() && form()->defaultButton() == this;
     return m_inputType->isCheckable() && m_isDefaultChecked;
 }
 
@@ -1140,7 +1151,7 @@ void HTMLInputElement::setChecked(bool isChecked, WasSetByJavaScript wasCheckedB
     // RenderTextView), but it's not possible to do it at the moment
     // because of the way the code is structured.
     if (CheckedPtr renderer = this->renderer()) {
-        if (CheckedPtr cache = protect(renderer->document())->existingAXObjectCache())
+        if (CheckedPtr cache = renderer->document().existingAXObjectCache())
             cache->checkedStateChanged(*this);
     }
 }
@@ -1156,7 +1167,7 @@ void HTMLInputElement::setIndeterminate(bool newValue)
     if (CheckedPtr renderer = this->renderer(); renderer && renderer->style().hasUsedAppearance())
         renderer->repaint();
 
-    if (CheckedPtr cache = protect(document())->existingAXObjectCache())
+    if (CheckedPtr cache = document().existingAXObjectCache())
         cache->valueChanged(*this);
 }
 
@@ -1226,7 +1237,7 @@ ExceptionOr<void> HTMLInputElement::setValue(const String& value, TextFieldEvent
     if (isFileUpload() && !value.isEmpty())
         return Exception { ExceptionCode::InvalidStateError };
 
-    Ref protectedThis { *this };
+    GCKeepAliveRef protectedThis { *this };
     EventQueueScope scope;
     auto sanitizedValue = sanitizeValue(value);
     bool valueChanged = sanitizedValue != this->value().get();
@@ -1447,7 +1458,7 @@ void HTMLInputElement::defaultEventHandler(Event& event)
             dispatchFormControlChangeEvent();
 
         // Form may never have been present, or may have been destroyed by code responding to the change event.
-        if (RefPtr formElement = form())
+        if (GCKeepAlivePtr formElement = form())
             formElement->submitImplicitly(event, canTriggerImplicitSubmission());
 
         event.setDefaultHandled();
@@ -1494,7 +1505,7 @@ ExceptionOr<void> HTMLInputElement::showPicker()
     // https://github.com/whatwg/html/issues/6909#issuecomment-917138991
     if (!m_inputType->allowsShowPickerAcrossFrames()) {
         RefPtr localTopFrame = dynamicDowncast<LocalFrame>(frame->tree().top());
-        if (!localTopFrame || !protect(protect(frame->document())->securityOrigin())->isSameOriginAs(protect(protect(localTopFrame->document())->securityOrigin())))
+        if (!localTopFrame || !protect(keepAlive(frame->document())->securityOrigin())->isSameOriginAs(protect(keepAlive(localTopFrame->document())->securityOrigin())))
             return Exception { ExceptionCode::SecurityError, "Input showPicker() called from cross-origin iframe."_s };
     }
 
@@ -1581,7 +1592,7 @@ void HTMLInputElement::logUserInteraction()
 {
     if (!document().frame() || !document().frame()->localMainFrame())
         return;
-    if (RefPtr mainFrameDocument = document().frame()->localMainFrame()->document())
+    if (auto* mainFrameDocument = document().frame()->localMainFrame()->document())
         ResourceLoadObserver::singleton().logUserInteractionWithReducedTimeResolution(*mainFrameDocument);
 }
 
@@ -1622,7 +1633,7 @@ void HTMLInputElement::setAutofilledAndObscured(bool autoFilledAndObscured)
     Style::PseudoClassChangeInvalidation styleInvalidation(*this, CSSSelector::PseudoClass::WebKitAutofillAndObscured, autoFilledAndObscured);
     m_isAutoFilledAndObscured = autoFilledAndObscured;
 
-    if (CheckedPtr cache = protect(document())->existingAXObjectCache())
+    if (CheckedPtr cache = document().existingAXObjectCache())
         cache->onTextSecurityChanged(*this);
 }
 
@@ -1637,7 +1648,7 @@ void HTMLInputElement::setAutofillButtonType(AutoFillButtonType autoFillButtonTy
     updateInnerTextElementEditability();
     invalidateStyleForSubtree();
 
-    if (CheckedPtr cache = protect(document())->existingAXObjectCache())
+    if (CheckedPtr cache = document().existingAXObjectCache())
         cache->autofillTypeChanged(*this);
 }
 
@@ -1777,13 +1788,13 @@ bool HTMLInputElement::needsSuspensionCallback()
 void HTMLInputElement::registerForSuspensionCallbackIfNeeded()
 {
     if (needsSuspensionCallback())
-        protect(document())->registerForDocumentSuspensionCallbacks(*this);
+        document().registerForDocumentSuspensionCallbacks(*this);
 }
 
 void HTMLInputElement::unregisterForSuspensionCallbackIfNeeded()
 {
     if (!needsSuspensionCallback())
-        protect(document())->unregisterForDocumentSuspensionCallbacks(*this);
+        document().unregisterForDocumentSuspensionCallbacks(*this);
 }
 
 bool HTMLInputElement::isRequiredFormControl() const
@@ -1809,7 +1820,7 @@ void HTMLInputElement::resumeFromDocumentSuspension()
     // so it should not be reset when being loaded from page cache.
     if (isColorControl())
         return;
-    protect(document())->postTask([inputElement = Ref { *this }] (ScriptExecutionContext&) {
+    document().postTask([inputElement = Ref { *this }] (ScriptExecutionContext&) {
         inputElement->reset();
     });
 }
@@ -1838,7 +1849,7 @@ Node::NeedsPostConnectionSteps HTMLInputElement::insertionSteps(InsertionType in
     if (isRadioButton())
         updateValidity();
     if (insertionType.connectedToDocument && m_inputType->needsShadowSubtree() && !m_inputType->hasCreatedShadowSubtree() && !m_hasPendingUserAgentShadowTreeUpdate) {
-        protect(document())->addElementWithPendingUserAgentShadowTreeUpdate(*this);
+        document().addElementWithPendingUserAgentShadowTreeUpdate(*this);
         m_hasPendingUserAgentShadowTreeUpdate = true;
     }
     if (!insertionType.connectedToDocument) {
@@ -1851,7 +1862,7 @@ Node::NeedsPostConnectionSteps HTMLInputElement::insertionSteps(InsertionType in
 void HTMLInputElement::updateUserAgentShadowTree()
 {
     ASSERT(m_hasPendingUserAgentShadowTreeUpdate);
-    protect(document())->removeElementWithPendingUserAgentShadowTreeUpdate(*this);
+    document().removeElementWithPendingUserAgentShadowTreeUpdate(*this);
     m_hasPendingUserAgentShadowTreeUpdate = false;
     protect(m_inputType)->createShadowSubtreeIfNeeded();
 }
@@ -1871,7 +1882,7 @@ void HTMLInputElement::removingSteps(RemovalType removalType, ContainerNode& old
     if (removalType.disconnectedFromDocument && !form())
         removeFromRadioButtonGroup();
     if (removalType.disconnectedFromDocument && m_hasPendingUserAgentShadowTreeUpdate) {
-        protect(document())->removeElementWithPendingUserAgentShadowTreeUpdate(*this);
+        document().removeElementWithPendingUserAgentShadowTreeUpdate(*this);
         m_hasPendingUserAgentShadowTreeUpdate = false;
     }
     ASSERT(!isConnected());
@@ -1915,7 +1926,8 @@ void HTMLInputElement::didMoveToNewDocument(Document& oldDocument, Document& new
     }
 #endif
 
-    m_dataListMayHaveChangedTaskCancellationGroup.cancel();
+    if (m_dataListMayHaveChangedTaskCancellationGroup)
+        m_dataListMayHaveChangedTaskCancellationGroup->cancel();
 
     HTMLTextFormControlElement::didMoveToNewDocument(oldDocument, newDocument);
 }
@@ -1999,10 +2011,12 @@ void HTMLInputElement::dataListMayHaveChanged()
 
 void HTMLInputElement::scheduleDataListMayHaveChanged()
 {
-    if (m_dataListMayHaveChangedTaskCancellationGroup.hasPendingTask())
+    if (!m_dataListMayHaveChangedTaskCancellationGroup)
+        m_dataListMayHaveChangedTaskCancellationGroup = makeUnique<TaskCancellationGroup>();
+    else if (m_dataListMayHaveChangedTaskCancellationGroup->hasPendingTask())
         return;
 
-    protect(protect(document())->eventLoop())->queueTask(TaskSource::DOMManipulation, CancellableTask(m_dataListMayHaveChangedTaskCancellationGroup, [weakThis = WeakPtr { *this }] {
+    protect(keepAlive(document())->eventLoop())->queueTask(TaskSource::DOMManipulation, CancellableTask(*m_dataListMayHaveChangedTaskCancellationGroup, [weakThis = WeakPtr { *this }] {
         if (RefPtr protectedThis = weakThis)
             protectedThis->dataListMayHaveChanged();
     }));

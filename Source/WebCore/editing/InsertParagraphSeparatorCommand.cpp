@@ -60,7 +60,7 @@ static RefPtr<Element> highestVisuallyEquivalentDivBelowRoot(Element* startBlock
     // We don't want to return a root node (if it happens to be a div, e.g., in a document fragment) because there are no
     // siblings for us to append to.
     while (!currentBlock->nextSibling() && currentBlock->parentElement()->hasTagName(divTag) && currentBlock->parentElement()->parentElement()) {
-        if (protect(currentBlock->parentElement())->hasAttributes())
+        if (currentBlock->parentElement()->hasAttributes())
             break;
         currentBlock = currentBlock->parentElement();
     }
@@ -89,7 +89,7 @@ void InsertParagraphSeparatorCommand::calculateStyleBeforeInsertion(const Positi
         return;
 
     m_style = EditingStyle::create(position, EditingStyle::PropertiesToInclude::EditingPropertiesInEffect);
-    protect(m_style)->mergeTypingStyle(protect(*position.document()));
+    protect(m_style)->mergeTypingStyle(*position.document());
 }
 
 void InsertParagraphSeparatorCommand::applyStyleAfterInsertion(Node* originalEnclosingBlock)
@@ -134,7 +134,7 @@ void InsertParagraphSeparatorCommand::getAncestorsInsideBlock(const Node* insert
 
     // Build up list of ancestors elements between the insertion node and the outer block.
     if (insertionNode != outerBlock) {
-        for (RefPtr element = insertionNode->parentElement(); element && element != outerBlock; element = element->parentElement())
+        for (auto* element = insertionNode->parentElement(); element && element != outerBlock; element = element->parentElement())
             ancestors.append(*element);
     }
 }
@@ -144,7 +144,7 @@ Ref<Element> InsertParagraphSeparatorCommand::cloneHierarchyUnderNewBlock(const 
     // Make clones of ancestors in between the start node and the start block.
     RefPtr<Element> parent = WTF::move(blockToInsert);
     for (size_t i = ancestors.size(); i != 0; --i) {
-        auto child = protect(borrow(ancestors)[i - 1])->cloneElementWithoutChildren(document(), nullptr);
+        Ref child = borrow(ancestors)[i - 1]->cloneElementWithoutChildren(document(), nullptr);
         // It should always be okay to remove id from the cloned elements, since the originals are not deleted.
         child->removeAttribute(idAttr);
         appendNode(child.copyRef(), parent.releaseNonNull());
@@ -401,7 +401,7 @@ void InsertParagraphSeparatorCommand::doApply()
     // it if visiblePos is at the start of a paragraph so that the 
     // content will move down a line.
     if (isStartOfParagraph(visiblePos)) {
-        auto br = HTMLBRElement::create(document);
+        Ref br = HTMLBRElement::create(document);
         insertNodeAt(br.copyRef(), insertionPosition);
         if (!br->parentNode())
             return;
@@ -427,7 +427,7 @@ void InsertParagraphSeparatorCommand::doApply()
 
     // If the returned position lies either at the end or at the start of an element that is ignored by editing
     // we should move to its upstream or downstream position.
-    if (editingIgnoresContent(protect(*insertionPosition.deprecatedNode()))) {
+    if (editingIgnoresContent(*insertionPosition.deprecatedNode())) {
         if (insertionPosition.atLastEditingPositionForNode())
             insertionPosition = insertionPosition.downstream();
         else if (insertionPosition.atFirstEditingPositionForNode())
@@ -446,7 +446,7 @@ void InsertParagraphSeparatorCommand::doApply()
     
     // Split at pos if in the middle of a text node.
     Position positionAfterSplit;
-    if (RefPtr textNode = dynamicDowncast<Text>(*insertionPosition.containerNode()); textNode && insertionPosition.anchorType() == Position::PositionIsOffsetInAnchor) {
+    if (GCKeepAlivePtr textNode = dynamicDowncast<Text>(*insertionPosition.containerNode()); textNode && insertionPosition.anchorType() == Position::PositionIsOffsetInAnchor) {
         bool atEnd = static_cast<unsigned>(insertionPosition.offsetInContainerNode()) >= textNode->length();
         if (insertionPosition.deprecatedEditingOffset() > 0 && !atEnd) {
             splitTextNode(*textNode, insertionPosition.offsetInContainerNode());
@@ -478,11 +478,11 @@ void InsertParagraphSeparatorCommand::doApply()
 
     // Move the start node and the siblings of the start node.
     if (VisiblePosition(insertionPosition) != VisiblePosition(positionBeforeNode(blockToInsert))) {
-        RefPtr<Node> n;
+        Node* n = nullptr;
         if (insertionPosition.containerNode() == startBlock)
             n = insertionPosition.computeNodeAfterPosition();
         else {
-            RefPtr<Node> splitTo = insertionPosition.containerNode();
+            GCKeepAlivePtr<Node> splitTo = insertionPosition.containerNode();
             if (is<Text>(*splitTo) && insertionPosition.offsetInContainerNode() >= caretMaxOffset(*splitTo))
                 splitTo = NodeTraversal::next(*splitTo, startBlock.get());
             if (splitTo) {
@@ -495,7 +495,7 @@ void InsertParagraphSeparatorCommand::doApply()
             }
         }
 
-        moveRemainingSiblingsToNewParent(n.get(), blockToInsert.ptr(), blockToInsert);
+        moveRemainingSiblingsToNewParent(n, blockToInsert.ptr(), blockToInsert);
     }
 
     // Handle whitespace that occurs after the split

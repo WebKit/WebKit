@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html>
+<body>
+<div id="container"><p id="a">first</p><div><p id="b">second</p></div><p id="c">third</p></div>
+<script src="../../../resources/js-test.js"></script>
+<script>
+description("GC-allocated XPathResult: identity, expandos, node sets in every result type, and the traced nodes survive GC.");
+
+var holder = { };
+var container = document.getElementById("container");
+// Queries stay inside the container: the test's own output adds elements to the document.
+function evaluate(expression, type) { return document.evaluate(expression, container, null, type, null); }
+
+holder.snapshot = evaluate(".//p[@id='c'] | .//p[@id='a'] | .//p[@id='b']", XPathResult.ORDERED_NODE_SNAPSHOT_TYPE);
+holder.snapshot.expando = "snapshot expando";
+gc();
+gc();
+shouldBeEqualToString("holder.snapshot.expando", "snapshot expando");
+shouldBe("holder.snapshot.snapshotLength", "3");
+shouldBeEqualToString("holder.snapshot.snapshotItem(0).id", "a");
+shouldBeEqualToString("holder.snapshot.snapshotItem(1).id", "b");
+shouldBeEqualToString("holder.snapshot.snapshotItem(2).id", "c");
+shouldBeNull("holder.snapshot.snapshotItem(3)");
+
+holder.ordered = evaluate(".//p[@id='c'] | .//p[@id='a']", XPathResult.ORDERED_NODE_ITERATOR_TYPE);
+holder.unordered = evaluate(".//p", XPathResult.UNORDERED_NODE_ITERATOR_TYPE);
+holder.first = evaluate(".//p[@id='c'] | .//p[@id='b']", XPathResult.FIRST_ORDERED_NODE_TYPE);
+holder.any = evaluate(".//p[@id='b']", XPathResult.ANY_UNORDERED_NODE_TYPE);
+holder.number = evaluate("count(.//p)", XPathResult.ANY_TYPE);
+holder.stringFromNodes = evaluate(".//p", XPathResult.STRING_TYPE);
+holder.numberFromNodes = evaluate(".//p[@id='z']", XPathResult.NUMBER_TYPE);
+holder.booleanFromNodes = evaluate(".//p", XPathResult.BOOLEAN_TYPE);
+gc();
+gc();
+// Iterate before the test prints anything (printing mutates the document).
+function iterate(result) {
+    var ids = [];
+    for (var node = result.iterateNext(); node; node = result.iterateNext())
+        ids.push(node.id);
+    return ids.join(",");
+}
+var orderedIds = iterate(holder.ordered);
+var unorderedCount = iterate(holder.unordered).split(",").length;
+shouldBeEqualToString("orderedIds", "a,c");
+shouldBe("unorderedCount", "3");
+shouldBe("holder.unordered.resultType", "XPathResult.UNORDERED_NODE_ITERATOR_TYPE");
+shouldBeEqualToString("holder.first.singleNodeValue.id", "b");
+shouldBeEqualToString("holder.any.singleNodeValue.id", "b");
+shouldBe("holder.number.resultType", "XPathResult.NUMBER_TYPE");
+shouldBe("holder.number.numberValue", "3");
+shouldBeEqualToString("holder.stringFromNodes.stringValue", "first");
+shouldBeTrue("isNaN(holder.numberFromNodes.numberValue)");
+shouldBeTrue("holder.booleanFromNodes.booleanValue");
+shouldThrow("holder.snapshot.iterateNext()");
+shouldThrow("holder.number.snapshotLength");
+
+// Iterators are invalidated by DOM mutations, as before.
+holder.invalidated = evaluate(".//p", XPathResult.ORDERED_NODE_ITERATOR_TYPE);
+document.getElementById("container").appendChild(document.createElement("span"));
+gc();
+shouldBeTrue("holder.invalidated.invalidIteratorState");
+shouldThrow("holder.invalidated.iterateNext()");
+
+// A result keeps its nodes, and their trees' wrappers, alive after they leave the document.
+var detached = document.createElement("section");
+detached.innerHTML = "<p id='x'>x</p><p id='y'>y</p>";
+document.body.appendChild(detached);
+holder.detachedSnapshot = document.evaluate("//section/p", document, null, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE, null);
+detached.expando = "section expando";
+detached.remove();
+detached = null;
+gc();
+gc();
+shouldBeEqualToString("holder.detachedSnapshot.snapshotItem(1).id", "y");
+shouldBeEqualToString("holder.detachedSnapshot.snapshotItem(1).parentNode.expando", "section expando");
+
+// Many short-lived results.
+(function() {
+    for (var i = 0; i < 500; ++i)
+        evaluate(i % 2 ? ".//p" : "count(.//p)", XPathResult.ANY_TYPE);
+})();
+gc();
+gc();
+shouldBeEqualToString("holder.snapshot.expando", "snapshot expando");
+</script>
+</body>
+</html>

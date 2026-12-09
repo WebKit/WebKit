@@ -62,7 +62,7 @@ DeviceOrientationOrMotionPermissionState DeviceOrientationAndMotionAccessControl
     if (!page)
         return DeviceOrientationOrMotionPermissionState::Denied;
 
-    RefPtr topDocument = page->localTopDocument();
+    GCKeepAlivePtr topDocument = page->localTopDocument();
     bool topDocumentInAnotherProcess = !topDocument;
     if (topDocumentInAnotherProcess)
         return DeviceOrientationOrMotionPermissionState::Prompt;

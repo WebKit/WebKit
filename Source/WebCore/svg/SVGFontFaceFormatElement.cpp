@@ -20,6 +20,7 @@
 #include "config.h"
 #include "SVGFontFaceFormatElement.h"
 
+#include "JSSVGElement.h"
 #include "SVGElementTypeHelpers.h"
 #include "SVGFontFaceElement.h"
 #include "SVGNames.h"
@@ -28,7 +29,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGFontFaceFormatElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(SVGFontFaceFormatElement, SVGElement);
     
 using namespace SVGNames;
     
@@ -38,9 +39,9 @@ inline SVGFontFaceFormatElement::SVGFontFaceFormatElement(const QualifiedName& t
     ASSERT(hasTagName(font_face_formatTag));
 }
 
-Ref<SVGFontFaceFormatElement> SVGFontFaceFormatElement::create(const QualifiedName& tagName, Document& document)
+SVGFontFaceFormatElement& SVGFontFaceFormatElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new SVGFontFaceFormatElement(tagName, document));
+    return *new SVGFontFaceFormatElement(tagName, document);
 }
 
 void SVGFontFaceFormatElement::childrenChanged(const ChildChange& change)
@@ -55,7 +56,7 @@ void SVGFontFaceFormatElement::childrenChanged(const ChildChange& change)
         return;
     
     ancestor = ancestor->parentNode();
-    if (RefPtr fontFaceElement = dynamicDowncast<SVGFontFaceElement>(ancestor))
+    if (auto* fontFaceElement = dynamicDowncast<SVGFontFaceElement>(ancestor))
         fontFaceElement->rebuildFontFace();
 }
 

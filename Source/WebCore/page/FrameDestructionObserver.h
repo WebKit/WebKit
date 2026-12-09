@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include <WebCore/GCObject.h>
 #include <wtf/AbstractRefCountedAndCanMakeWeakPtr.h>
 #include <wtf/WeakPtr.h>
 
@@ -40,6 +41,10 @@ public:
     WEBCORE_EXPORT virtual void willDetachPage();
 
     bool hasFrame() const { return !!m_frame; }
+
+    // WTF/WeakPtrFactory.h hook. In a GC-allocated object this is one of its GCWeakPtrBases (GCObject.h);
+    // the verifier checks that the object lists it.
+    void weakPtrFactoryDidCreateImpl() const { gcWeakPtrBaseDidCreateImpl(*this); }
 
     inline LocalFrame* frame() const; // Defined in FrameDestructionObserverInlines.h.
 

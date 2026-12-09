@@ -32,8 +32,11 @@
 #include "EventTargetInterfaces.h"
 #include "ScriptExecutionContext.h"
 #include "VideoTrack.h"
+#include "JSVideoTrackList.h"
 
 namespace WebCore {
+
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(VideoTrackList);
 
 VideoTrackList::VideoTrackList(ScriptExecutionContext* context)
     : TrackListBase(context)
@@ -52,7 +55,7 @@ void VideoTrackList::append(Ref<VideoTrack>&& track)
         if (otherTrack->inbandTrackIndex() > index)
             break;
     }
-    m_inbandTracks.insert(insertionIndex, track.copyRef());
+    m_inbandTracks.insert(*this, insertionIndex, track.get());
 
     if (!track->trackList())
         track->setTrackList(*this);
@@ -62,7 +65,7 @@ void VideoTrackList::append(Ref<VideoTrack>&& track)
 
 VideoTrack& VideoTrackList::item(unsigned index) const
 {
-    return downcast<VideoTrack>(m_inbandTracks[index].get());
+    return downcast<VideoTrack>(m_inbandTracks[index]);
 }
 
 VideoTrack* VideoTrackList::itemForBindings(unsigned index) const
@@ -100,7 +103,7 @@ int VideoTrackList::selectedIndex() const
     // currently represent any tracks, or if none of the tracks are selected,
     // it must instead return −1.
     for (unsigned i = 0; i < length(); ++i) {
-        if (downcast<VideoTrack>(m_inbandTracks[i].get()).selected())
+        if (downcast<VideoTrack>(m_inbandTracks[i]).selected())
             return i;
     }
     return -1;

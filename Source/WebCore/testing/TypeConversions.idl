@@ -26,6 +26,7 @@
 [
     LegacyNoInterfaceObject,
     ExportMacro=WEBCORE_TESTSUPPORT_EXPORT,
+    JSCustomMarkFunction,
 ] interface TypeConversions {
     attribute byte testByte;
     attribute [EnforceRange] byte testEnforceRangeByte;

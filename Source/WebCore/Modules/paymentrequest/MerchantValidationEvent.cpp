@@ -29,6 +29,7 @@
 #if ENABLE(PAYMENT_REQUEST)
 
 #include "Document.h"
+#include "JSMerchantValidationEvent.h"
 #include "PaymentRequest.h"
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/MakeString.h>
@@ -36,7 +37,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(MerchantValidationEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(MerchantValidationEvent);
 
 Ref<MerchantValidationEvent> MerchantValidationEvent::create(const AtomString& type, const String& methodName, URL&& validationURL)
 {

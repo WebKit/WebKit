@@ -26,11 +26,12 @@
 #include "config.h"
 #include "IDBRequestCompletionEvent.h"
 
+#include "JSEvent.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(IDBRequestCompletionEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL_WITH_WRAPPER(IDBRequestCompletionEvent, Event);
 
 IDBRequestCompletionEvent::IDBRequestCompletionEvent(const AtomString& type, CanBubble canBubble, IsCancelable cancelable, IDBRequest& request)
     : Event(EventInterfaceType::Event, type, canBubble, cancelable)

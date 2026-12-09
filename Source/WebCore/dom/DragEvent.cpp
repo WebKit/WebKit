@@ -27,12 +27,13 @@
 #include "DragEvent.h"
 
 #include "DataTransfer.h"
+#include "JSDragEvent.h"
 #include "Node.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(DragEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(DragEvent);
 
 Ref<DragEvent> DragEvent::create(const AtomString& eventType, Init&& initializer)
 {
@@ -95,8 +96,8 @@ Ref<DragEvent> DragEvent::create(
 
 DragEvent::DragEvent(const AtomString& eventType, Init&& initializer)
     : MouseEvent(EventInterfaceType::DragEvent, eventType, WTF::move(initializer), IsTrusted::No)
-    , m_dataTransfer(WTF::move(initializer.dataTransfer))
 {
+    m_dataTransfer.set(*this, WTF::move(initializer.dataTransfer));
 }
 
 DragEvent::DragEvent(
@@ -146,8 +147,8 @@ DragEvent::DragEvent(
         isSimulated,
         isTrusted
     )
-    , m_dataTransfer(dataTransfer)
 {
+    m_dataTransfer.set(*this, dataTransfer);
 }
 
 DragEvent::DragEvent()

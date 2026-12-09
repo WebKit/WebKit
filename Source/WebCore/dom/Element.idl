@@ -19,7 +19,6 @@
  */
 
 [
-    CustomToJSObject,
     DOMJIT,
     JSCustomHeader,
     JSGenerateToNativeObject,

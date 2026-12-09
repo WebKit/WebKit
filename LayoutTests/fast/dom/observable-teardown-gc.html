@@ -1,0 +1,28 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ ObservableEnabled=true ] -->
+<html>
+<body>
+<script src="../../resources/js-test.js"></script>
+<script>
+description("Tests that a garbage collection inside a Subscriber's teardown callback completes (the teardowns must not run with the lock the collector takes to visit them), and that the teardowns that have not run yet survive it.");
+
+var results = [];
+var controller = new AbortController();
+
+(function() {
+    new Observable(subscriber => {
+        // Teardowns run in reverse order of registration.
+        subscriber.addTeardown(() => results.push("second teardown " + subscriber.signal.aborted));
+        subscriber.addTeardown(() => {
+            // The closure keeps the subscriber's wrapper alive, so the collection visits the subscriber.
+            gc();
+            results.push("first teardown " + subscriber.active);
+            gc();
+        });
+    }).subscribe({ }, { signal: controller.signal });
+})();
+
+controller.abort();
+shouldBeEqualToString("results.join(', ')", "first teardown false, second teardown true");
+</script>
+</body>
+</html>

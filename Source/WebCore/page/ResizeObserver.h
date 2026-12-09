@@ -25,7 +25,7 @@
 
 #pragma once
 
-#include "GCReachableRef.h"
+#include "Node.h"
 #include "ResizeObservation.h"
 #include "ResizeObserverCallback.h"
 #include <wtf/Lock.h>
@@ -69,7 +69,6 @@ public:
     void observe(Element&, const ResizeObserverOptions&);
     void unobserve(Element&);
     void disconnect();
-    void targetDestroyed(Element&);
 
     static size_t maxElementDepth() { return SIZE_MAX; }
     size_t gatherObservations(size_t depth);
@@ -110,10 +109,14 @@ private:
         static bool equal(const T& a, const PtrType b) { return equal(a.ptr(), b); }
     };
 
+    void targetDied();
+
     WeakPtr<Document, WeakPtrImplWithEventTargetData> m_document;
     const JSOrNativeResizeObserverCallback m_JSOrNativeCallback;
     OrderedHashSet<Ref<ResizeObservation>, ResizeObservationHashFunctions> m_observations;
     WeakHashMap<Element, Ref<ResizeObservation>, WeakPtrImplWithEventTargetData> m_observationMap;
+    // Targets that have a death callback that calls targetDied() (one per target).
+    WeakHashSet<Element, WeakPtrImplWithEventTargetData> m_targetsWithDeathCallbacks;
 
     Vector<Ref<ResizeObservation>> m_activeObservations;
     Vector<WeakPtr<Element, WeakPtrImplWithEventTargetData>> m_activeObservationTargets WTF_GUARDED_BY_LOCK(m_observationTargetsLock);

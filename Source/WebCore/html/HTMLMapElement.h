@@ -32,11 +32,10 @@ class LayoutPoint;
 class LayoutSize;
 
 class HTMLMapElement final : public HTMLElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLMapElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLMapElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLMapElement);
 public:
-    static Ref<HTMLMapElement> create(Document&);
-    static Ref<HTMLMapElement> create(const QualifiedName&, Document&);
+    static HTMLMapElement& create(Document&);
+    static HTMLMapElement& create(const QualifiedName&, Document&);
     virtual ~HTMLMapElement();
 
     const AtomString& getName() const LIFETIME_BOUND { return m_name; }

@@ -67,7 +67,7 @@ auto Blending<OutlineOffset>::blend(const OutlineOffset& a, const OutlineOffset&
     }
 
     auto blendedValue = Style::blend(*a.tryLength(), *b.tryLength(), aStyle, bStyle, context);
-    if (RefPtr document = context.client.document())
+    if (GCKeepAlivePtr document = context.client.document())
         return snapSignedLengthAsBorderWidth(blendedValue, document->deviceScaleFactor());
     return blendedValue;
 }

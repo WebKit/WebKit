@@ -35,7 +35,7 @@ namespace WebCore {
 class PictureInPictureWindow;
 
 class PictureInPictureEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(PictureInPictureEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(PictureInPictureEvent);
 public:
     struct Init : EventInit {
         Ref<PictureInPictureWindow> pictureInPictureWindow;

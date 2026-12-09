@@ -57,7 +57,7 @@ PositionIterator::operator Position() const
         // FIXME: This check is inadaquete because any ancestor could be ignored by editing
         if (positionBeforeOrAfterNodeIsCandidate(*anchorNode))
             return positionBeforeNode(*anchorNode);
-        return positionInParentBeforeNode(protect(*m_nodeAfterPositionInAnchor));
+        return positionInParentBeforeNode(*m_nodeAfterPositionInAnchor);
     }
     if (positionBeforeOrAfterNodeIsCandidate(*anchorNode))
         return atStartOfNode() ? positionBeforeNode(*anchorNode) : positionAfterNode(*anchorNode);
@@ -96,7 +96,7 @@ void PositionIterator::decrement()
 
     if (m_nodeAfterPositionInAnchor) {
         m_anchorNode = m_nodeAfterPositionInAnchor->previousSibling();
-        if (RefPtr anchorNode = node()) {
+        if (GCKeepAlivePtr anchorNode = node()) {
             m_nodeAfterPositionInAnchor = nullptr;
             m_offsetInAnchor = anchorNode->hasChildNodes() ? 0 : lastOffsetForEditing(*anchorNode);
         } else {
@@ -131,7 +131,7 @@ bool PositionIterator::atStart() const
 
 bool PositionIterator::atEnd() const
 {
-    RefPtr anchorNode = node();
+    auto* anchorNode = node();
     if (!anchorNode)
         return true;
     if (m_nodeAfterPositionInAnchor)
@@ -150,7 +150,7 @@ bool PositionIterator::atStartOfNode() const
 
 bool PositionIterator::atEndOfNode() const
 {
-    RefPtr anchorNode = node();
+    auto* anchorNode = node();
     if (!anchorNode)
         return true;
     if (m_nodeAfterPositionInAnchor)
@@ -161,7 +161,7 @@ bool PositionIterator::atEndOfNode() const
 // This function should be kept in sync with Position::isCandidate().
 bool PositionIterator::isCandidate(AllowUserSelectNone allowUserSelectNone) const
 {
-    RefPtr anchorNode = node();
+    GCKeepAlivePtr anchorNode = node();
     if (!anchorNode)
         return false;
 

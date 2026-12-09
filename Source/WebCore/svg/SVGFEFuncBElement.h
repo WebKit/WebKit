@@ -25,10 +25,9 @@
 namespace WebCore {
 
 class SVGFEFuncBElement final : public SVGComponentTransferFunctionElement {
-    WTF_MAKE_TZONE_ALLOCATED(SVGFEFuncBElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGFEFuncBElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGFEFuncBElement);
 public:
-    static Ref<SVGFEFuncBElement> create(const QualifiedName&, Document&);
+    static SVGFEFuncBElement& create(const QualifiedName&, Document&);
 
     ComponentTransferChannel channel() const final { return ComponentTransferChannel::Blue; }
 

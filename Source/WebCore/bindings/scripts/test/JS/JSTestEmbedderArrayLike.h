@@ -21,52 +21,61 @@
 #pragma once
 
 #include "TestEmbedderArrayLike.h"
+#include <WebCore/JSDOMGCWrapper.h>
 #include <WebCore/JSDOMWrapper.h>
 #include <wtf/NeverDestroyed.h>
 
 namespace WebCore {
 
-class JSTestEmbedderArrayLike : public JSDOMEmbedderArrayLikeWrapper<TestEmbedderArrayLike> {
+class JSTestEmbedderArrayLike : public JSDOMGCWrapper<TestEmbedderArrayLike> {
 public:
-    using Base = JSDOMEmbedderArrayLikeWrapper<TestEmbedderArrayLike>;
-    static JSTestEmbedderArrayLike* create(JSC::Structure*, JSDOMGlobalObject*, Ref<TestEmbedderArrayLike>&&);
-
+    using Base = JSDOMGCWrapper<TestEmbedderArrayLike>;
     static JSC::JSObject* createPrototype(JSC::VM&, JSDOMGlobalObject&);
     static JSC::JSObject* prototype(JSC::VM&, JSDOMGlobalObject&);
     static TestEmbedderArrayLike* toWrapped(JSC::VM&, JSC::JSValue);
-    static void destroy(JSC::JSCell*);
 
     DECLARE_INFO;
 
     static JSC::Structure* createStructure(JSC::VM&, JSC::JSGlobalObject*, JSC::JSValue);
+    // [GCAllocated]: the realm-less Structure of unexposed cells, the in-place construction of the cell
+    // (called by allocateGCObjectImpl), and the out-of-line (isolated-world) wrapper.
+    static JSC::Structure* createInertStructure(JSC::VM&);
+    static void constructCell(JSC::JSCell*, JSC::VM&, JSC::Structure*);
+    // constructCell is the default (the constructor below and JSCell::finishCreation()), so allocateGCObject()
+    // may write the header of an inert cell itself (GCTypeInfo::hasTrivialConstructCell).
+    using GCTrivialConstructCellClass = JSTestEmbedderArrayLike;
+    static JSTestEmbedderArrayLike* createOutOfLine(JSC::Structure*, JSDOMGlobalObject&, TestEmbedderArrayLike&);
+    // Bound into GCTypeInfo::isReachableFromOpaqueRoots. The argument is the C++ object (cell + 16).
+    static bool isReachableFromOpaqueRoots(void* object, JSC::AbstractSlotVisitor&);
+    // [CustomIsReachable]: hand-written. wrapper is the inline cell or an out-of-line (isolated-world) wrapper of impl.
+    static bool isWrapperReachableFromOpaqueRoots(JSC::JSObject& wrapper, TestEmbedderArrayLike& impl, JSC::AbstractSlotVisitor&, ASCIILiteral* reason);
     static JSC::JSValue getConstructor(JSC::VM&, const JSC::JSGlobalObject*);
-    template<typename, JSC::SubspaceAccess mode> static JSC::GCClient::IsoSubspace* subspaceFor(JSC::VM& vm)
-    {
-        if constexpr (mode == JSC::SubspaceAccess::Concurrently)
-            return nullptr;
-        return subspaceForImpl(vm);
-    }
-    static JSC::GCClient::IsoSubspace* subspaceForImpl(JSC::VM& vm);
+    DECLARE_VISIT_CHILDREN;
+
     static void analyzeHeap(JSCell*, JSC::HeapAnalyzer&);
 protected:
-    JSTestEmbedderArrayLike(JSC::Structure*, JSDOMGlobalObject&, Ref<TestEmbedderArrayLike>&&);
+    JSTestEmbedderArrayLike(JSC::VM& vm, JSC::Structure* structure)
+        : Base(vm, structure)
+    {
+    }
 
     DECLARE_DEFAULT_FINISH_CREATION;
 };
 
-class JSTestEmbedderArrayLikeOwner final : public JSC::WeakHandleOwner {
+class JSTestEmbedderArrayLikeOutOfLineOwner final : public JSC::WeakHandleOwner {
 public:
-    JSTestEmbedderArrayLikeOwner() = default;
+    JSTestEmbedderArrayLikeOutOfLineOwner() = default;
     bool isReachableFromOpaqueRoots(JSC::Handle<JSC::Unknown>, void* context, JSC::AbstractSlotVisitor&, ASCIILiteral*) final;
     FinalizeResult finalize(JSC::Handle<JSC::Unknown>, void* context) final;
 
 private:
-    explicit JSTestEmbedderArrayLikeOwner(ClangVTableWorkaroundTag);
+    explicit JSTestEmbedderArrayLikeOutOfLineOwner(ClangVTableWorkaroundTag);
 };
 
+// Out-of-line (isolated-world) wrappers only.
 inline JSC::WeakHandleOwner* wrapperOwner(DOMWrapperWorld&, TestEmbedderArrayLike*)
 {
-    static NeverDestroyed<JSTestEmbedderArrayLikeOwner> owner;
+    static NeverDestroyed<JSTestEmbedderArrayLikeOutOfLineOwner> owner;
     return &owner.get();
 }
 
@@ -75,9 +84,9 @@ inline void* wrapperKey(TestEmbedderArrayLike* wrappableObject)
     return wrappableObject;
 }
 
-JSC::JSValue toJS(JSC::JSGlobalObject*, JSDOMGlobalObject*, TestEmbedderArrayLike&);
-JSC::JSValue toJSNewlyCreated(JSC::JSGlobalObject*, JSDOMGlobalObject*, Ref<TestEmbedderArrayLike>&&);
-ALWAYS_INLINE JSC::JSValue toJSNewlyCreated(JSC::JSGlobalObject* lexicalGlobalObject, JSDOMGlobalObject* globalObject, TestEmbedderArrayLike& impl) { return toJSNewlyCreated(lexicalGlobalObject, globalObject, Ref { impl }); }
+ALWAYS_INLINE JSC::JSValue toJS(JSC::JSGlobalObject*, JSDOMGlobalObject* globalObject, TestEmbedderArrayLike& impl) { return toJSGCObject(*globalObject, impl); }
+ALWAYS_INLINE JSC::JSValue toJSNewlyCreated(JSC::JSGlobalObject*, JSDOMGlobalObject* globalObject, Ref<TestEmbedderArrayLike>&& impl) { return toJSGCObject(*globalObject, impl.get()); }
+ALWAYS_INLINE JSC::JSValue toJSNewlyCreated(JSC::JSGlobalObject*, JSDOMGlobalObject* globalObject, TestEmbedderArrayLike& impl) { return toJSGCObject(*globalObject, impl); }
 
 template<> struct JSDOMWrapperConverterTraits<TestEmbedderArrayLike> {
     using WrapperClass = JSTestEmbedderArrayLike;

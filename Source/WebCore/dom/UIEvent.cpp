@@ -24,12 +24,13 @@
 #include "config.h"
 #include "UIEvent.h"
 
+#include "JSUIEvent.h"
 #include "Node.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
     
-WTF_MAKE_TZONE_ALLOCATED_IMPL(UIEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(UIEvent);
 
 UIEvent::UIEvent(enum EventInterfaceType eventInterface)
     : Event(eventInterface)
@@ -39,21 +40,21 @@ UIEvent::UIEvent(enum EventInterfaceType eventInterface)
 
 UIEvent::UIEvent(enum EventInterfaceType eventInterface, const AtomString& eventType, CanBubble canBubble, IsCancelable isCancelable, IsComposed isComposed, RefPtr<WindowProxy>&& viewArg, int detailArg)
     : Event(eventInterface, eventType, canBubble, isCancelable, isComposed)
-    , m_view(WTF::move(viewArg))
+    , m_view(*this, viewArg.get())
     , m_detail(detailArg)
 {
 }
 
 UIEvent::UIEvent(enum EventInterfaceType eventInterface, const AtomString& eventType, CanBubble canBubble, IsCancelable isCancelable, IsComposed isComposed, MonotonicTime timestamp, RefPtr<WindowProxy>&& viewArg, int detailArg, IsTrusted isTrusted)
     : Event(eventInterface, eventType, canBubble, isCancelable, isComposed, timestamp, isTrusted)
-    , m_view(WTF::move(viewArg))
+    , m_view(*this, viewArg.get())
     , m_detail(detailArg)
 {
 }
 
 UIEvent::UIEvent(enum EventInterfaceType eventInterface, const AtomString& eventType, const UIEventInit& initializer, IsTrusted isTrusted)
     : Event(eventInterface, eventType, initializer, isTrusted)
-    , m_view(initializer.view.get())
+    , m_view(*this, initializer.view.get())
     , m_detail(initializer.detail)
 {
 }
@@ -67,7 +68,7 @@ void UIEvent::initUIEvent(const AtomString& typeArg, bool canBubbleArg, bool can
 
     initEvent(typeArg, canBubbleArg, cancelableArg);
 
-    m_view = WTF::move(viewArg);
+    m_view.set(*this, WTF::move(viewArg));
     m_detail = detailArg;
 }
 

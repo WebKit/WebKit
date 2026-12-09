@@ -1,0 +1,14 @@
+An AbortSignal that script can observe only through its abort event stays alive until the event fired: a dependent signal whose source's abort listener collects garbage, and AbortSignal.timeout() signals. A timeout signal of a removed frame does not keep the frame's document alive.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS dependentsFired is dependentCount
+PASS abortedSignals.every(signal => signal.reason && signal.reason.name == 'AbortError') is true
+PASS timeoutOrder is "0123456789"
+PASS aliveDocumentCount(frameDocumentIdentifiers) <= removedFramesAllowedToSurvive is true
+PASS removedFrameTimeoutFired is false
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

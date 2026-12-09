@@ -29,6 +29,7 @@
 #include "HTMLNames.h"
 #include "HTMLParserIdioms.h"
 #include "HTMLStyleElement.h"
+#include "JSHTMLMeterElement.h"
 #include "NodeDocument.h"
 #include "NodeName.h"
 #include "PlatformRenderTheme.h"
@@ -45,7 +46,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLMeterElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLMeterElement);
 
 using namespace HTMLNames;
 
@@ -57,9 +58,9 @@ HTMLMeterElement::HTMLMeterElement(const QualifiedName& tagName, Document& docum
 
 HTMLMeterElement::~HTMLMeterElement() = default;
 
-Ref<HTMLMeterElement> HTMLMeterElement::create(const QualifiedName& tagName, Document& document)
+HTMLMeterElement& HTMLMeterElement::create(const QualifiedName& tagName, Document& document)
 {
-    Ref meter = adoptRef(*new HTMLMeterElement(tagName, document));
+    GCKeepAliveRef meter = *new HTMLMeterElement(tagName, document);
     meter->ensureUserAgentShadowRoot();
     return meter;
 }
@@ -218,7 +219,7 @@ void HTMLMeterElement::appendShadowTreeForAutoAppearance(ShadowRoot& root)
 {
     static MainThreadNeverDestroyed<const String> shadowStyle(StringImpl::createWithoutCopying(meterElementShadowUserAgentStyleSheet));
 
-    Ref document = this->document();
+    GCKeepAliveRef document = this->document();
     Ref styleElement = HTMLStyleElement::create(document);
     ScriptDisallowedScope::EventAllowedScope styleScope { styleElement };
     styleElement->setTextContent(String { shadowStyle });
@@ -226,14 +227,14 @@ void HTMLMeterElement::appendShadowTreeForAutoAppearance(ShadowRoot& root)
     root.appendChild(WTF::move(styleElement));
 
     // Pseudos are set to allow author styling.
-    Ref innerElement = HTMLDivElement::create(document);
+    GCKeepAliveRef innerElement = HTMLDivElement::create(document);
     ScriptDisallowedScope::EventAllowedScope innerScope { innerElement };
     innerElement->setIdAttribute("inner"_s);
     innerElement->setUserAgentPart(UserAgentParts::webkitMeterInnerElement());
     innerElement->setInlineStyleProperty(CSSPropertyID::Display, "-internal-auto-base(inline-block, none)"_s, IsImportant::Yes);
     root.appendChild(innerElement);
 
-    Ref barElement = HTMLDivElement::create(document);
+    GCKeepAliveRef barElement = HTMLDivElement::create(document);
     ScriptDisallowedScope::EventAllowedScope barScope { barElement };
     barElement->setIdAttribute("bar"_s);
     barElement->setUserAgentPart(UserAgentParts::webkitMeterBar());
@@ -248,8 +249,8 @@ void HTMLMeterElement::appendShadowTreeForAutoAppearance(ShadowRoot& root)
 
 void HTMLMeterElement::appendShadowTreeForBaseAppearance(ShadowRoot& root)
 {
-    Ref document = this->document();
-    Ref trackElement = HTMLDivElement::create(document);
+    GCKeepAliveRef document = this->document();
+    GCKeepAliveRef trackElement = HTMLDivElement::create(document);
     ScriptDisallowedScope::EventAllowedScope trackScope { trackElement };
     trackElement->setUserAgentPart(UserAgentParts::sliderTrack());
     trackElement->setInlineStyleProperty(CSSPropertyID::Appearance, "inherit"_s);

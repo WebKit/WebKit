@@ -36,7 +36,7 @@ namespace WebCore {
 class DeferredPromise;
 class WakeLockManager;
 
-class WakeLockSentinel final : public RefCounted<WakeLockSentinel>, public ActiveDOMObject, public EventTarget {
+class WakeLockSentinel final : public RefCounted<WakeLockSentinel>, public ActiveDOMObject, public ScriptWrappableEventTarget {
     WTF_MAKE_TZONE_ALLOCATED(WakeLockSentinel);
 public:
     static Ref<WakeLockSentinel> create(Document& document, WakeLockType type)

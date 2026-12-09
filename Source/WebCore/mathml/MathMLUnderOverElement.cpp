@@ -31,6 +31,7 @@
 #if ENABLE(MATHML)
 
 #include "ContainerNodeInlines.h"
+#include "JSMathMLElement.h"
 #include "MathMLNames.h"
 #include "NodeName.h"
 #include "RenderMathMLUnderOver.h"
@@ -39,7 +40,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(MathMLUnderOverElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(MathMLUnderOverElement, MathMLElement);
 
 using namespace MathMLNames;
 
@@ -48,9 +49,9 @@ inline MathMLUnderOverElement::MathMLUnderOverElement(const QualifiedName& tagNa
 {
 }
 
-Ref<MathMLUnderOverElement> MathMLUnderOverElement::create(const QualifiedName& tagName, Document& document)
+MathMLUnderOverElement& MathMLUnderOverElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new MathMLUnderOverElement(tagName, document));
+    return *new MathMLUnderOverElement(tagName, document);
 }
 
 MathMLElement::BooleanValue MathMLUnderOverElement::accent() const

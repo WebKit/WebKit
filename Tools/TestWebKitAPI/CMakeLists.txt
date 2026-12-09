@@ -102,6 +102,7 @@ set(TestWTF_SOURCES
     Tests/WTF/JSONValue.cpp
     Tests/WTF/LEBDecoder.cpp
     Tests/WTF/LEBEncoder.cpp
+    Tests/WTF/LanguageChangeObservers.cpp
     Tests/WTF/LayeredHashMap.cpp
     Tests/WTF/LazyRef.cpp
     Tests/WTF/LazyUniqueRef.cpp
@@ -311,6 +312,7 @@ if (ENABLE_WEBCORE)
         Tests/WebCore/FlowModeTests.cpp
         Tests/WebCore/FontCascade.cpp
         Tests/WebCore/FontShadowTests.cpp
+        Tests/WebCore/GCDOM.cpp
         Tests/WebCore/GradientColorStopsTests.cpp
         Tests/WebCore/GridPosition.cpp
         Tests/WebCore/H264UtilitiesTests.cpp

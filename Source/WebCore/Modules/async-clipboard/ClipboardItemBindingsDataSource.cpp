@@ -218,7 +218,7 @@ void ClipboardItemBindingsDataSource::invokeCompletionHandler()
     RefPtr clipboard = m_writingDestination.get();
     m_writingDestination = nullptr;
 
-    RefPtr document = documentFromClipboard(clipboard.get());
+    GCKeepAlivePtr document = documentFromClipboard(clipboard.get());
     if (!document) {
         completionHandler(std::nullopt);
         return;
@@ -299,7 +299,7 @@ String ClipboardItemBindingsDataSource::ClipboardItemTypeLoader::dataAsString() 
 void ClipboardItemBindingsDataSource::ClipboardItemTypeLoader::sanitizeDataIfNeeded()
 {
     if (m_type == textPlainContentTypeAtom() || m_type == "text/uri-list"_s) {
-        RefPtr document = documentFromClipboard(m_writingDestination.get());
+        GCKeepAlivePtr document = documentFromClipboard(m_writingDestination.get());
         if (!document)
             return;
 
@@ -319,7 +319,7 @@ void ClipboardItemBindingsDataSource::ClipboardItemTypeLoader::sanitizeDataIfNee
         if (markupToSanitize.isEmpty())
             return;
 
-        RefPtr document = documentFromClipboard(m_writingDestination.get());
+        GCKeepAlivePtr document = documentFromClipboard(m_writingDestination.get());
         m_data = { sanitizeMarkup(markupToSanitize, document.get()) };
     }
 
@@ -328,7 +328,7 @@ void ClipboardItemBindingsDataSource::ClipboardItemTypeLoader::sanitizeDataIfNee
         if (markupToSanitize.isEmpty())
             return;
 
-        RefPtr document = documentFromClipboard(m_writingDestination.get());
+        GCKeepAlivePtr document = documentFromClipboard(m_writingDestination.get());
         m_data = { sanitizeSVG(markupToSanitize, document.get()) };
     }
 

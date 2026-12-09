@@ -27,6 +27,7 @@
 #include "CSSValueKeywords.h"
 #include "HTMLNames.h"
 #include "HTMLParserIdioms.h"
+#include "JSHTMLOListElement.h"
 #include "NodeName.h"
 #include "RenderListItem.h"
 #include <wtf/TZoneMallocInlines.h>
@@ -40,7 +41,7 @@ template<typename T, typename E> inline std::optional<T> optionalValue(std::expe
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLOListElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLOListElement);
 
 using namespace HTMLNames;
 
@@ -50,14 +51,14 @@ inline HTMLOListElement::HTMLOListElement(const QualifiedName& tagName, Document
     ASSERT(hasTagName(olTag));
 }
 
-Ref<HTMLOListElement> HTMLOListElement::create(Document& document)
+HTMLOListElement& HTMLOListElement::create(Document& document)
 {
-    return adoptRef(*new HTMLOListElement(olTag, document));
+    return *new HTMLOListElement(olTag, document);
 }
 
-Ref<HTMLOListElement> HTMLOListElement::create(const QualifiedName& tagName, Document& document)
+HTMLOListElement& HTMLOListElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new HTMLOListElement(tagName, document));
+    return *new HTMLOListElement(tagName, document);
 }
 
 bool HTMLOListElement::hasPresentationalHintsForAttribute(const QualifiedName& name) const

@@ -210,7 +210,7 @@ static inline TextNodesAndText collectText(const SimpleRange& range, IncludeText
         if (iterator.text().isEmpty())
             continue;
 
-        RefPtr node = iterator.node();
+        auto* node = iterator.node();
         if (!node) {
             textForLastTextNode.append(iterator.text());
             continue;
@@ -219,7 +219,7 @@ static inline TextNodesAndText collectText(const SimpleRange& range, IncludeText
         if (includeTextInAutoFilledControls == IncludeTextInAutoFilledControls::No && hasEnclosingAutoFilledInput(*node))
             continue;
 
-        RefPtr textNode = dynamicDowncast<Text>(*node);
+        auto* textNode = dynamicDowncast<Text>(*node);
         if (!textNode) {
             textForLastTextNode.append(iterator.text());
             continue;
@@ -284,11 +284,11 @@ String shortenedURLString(const URL& url)
 
 static void addBoxShadowIfNeeded(Node& node, const String& colorAsString)
 {
-    Ref document = node.document();
+    GCKeepAliveRef document = node.document();
     if (!document->settings().textExtractionDebugUIEnabled())
         return;
 
-    RefPtr element = lineageOfType<HTMLElement>(node).first();
+    GCKeepAlivePtr element = lineageOfType<HTMLElement>(node).first();
     if (!element)
         return;
 
@@ -397,7 +397,7 @@ struct TraversalContext {
 
 static RefPtr<ShadowRoot> authorShadowRoot(Node& node)
 {
-    RefPtr element = dynamicDowncast<Element>(node);
+    GCKeepAlivePtr element = dynamicDowncast<Element>(node);
     if (!element)
         return nullptr;
 
@@ -768,7 +768,7 @@ static inline RefPtr<Node> visualProxyForTransparentControl(const HTMLInputEleme
     static constexpr auto maxProxyContainerAreaRatio = 4;
     static constexpr auto minProxyOverlapRatio = 0.5;
     auto inputArea = inputBounds.area();
-    RefPtr ancestor = input.parentElement();
+    auto* ancestor = input.parentElement();
     for (unsigned hop = 0; ancestor && hop < maxAncestorHopsToFindVisualProxy; ++hop, ancestor = ancestor->parentElement()) {
         CheckedPtr ancestorRenderer = ancestor->renderer();
         if (!ancestorRenderer)
@@ -895,7 +895,7 @@ static String normalizedLabelText(Element& element, IncludeAssociatedLabels incl
     }
 
     if (includeAssociatedLabels == IncludeAssociatedLabels::Yes) {
-        if (RefPtr htmlElement = dynamicDowncast<HTMLElement>(element))
+        if (GCKeepAlivePtr htmlElement = dynamicDowncast<HTMLElement>(element))
             return normalizeText(labelText(associatedLabels(*htmlElement).span()));
     }
 
@@ -907,7 +907,7 @@ static String svgAltText(SVGSVGElement& svg)
     if (auto altText = normalizeText(svg.attributeWithoutSynchronization(HTMLNames::aria_labelAttr)); !altText.isEmpty())
         return altText;
 
-    if (RefPtr title = childrenOfType<SVGTitleElement>(svg).first())
+    if (GCKeepAlivePtr title = childrenOfType<SVGTitleElement>(svg).first())
         return normalizeText(title->textContent());
 
     return { };
@@ -975,7 +975,7 @@ static inline Variant<SkipExtraction, ItemData, URL, Editable> extractItemData(N
     bool isNearlyTransparent = context.skipNearlyTransparentContent && renderer->style().opacity() < minOpacityToConsiderVisible;
     bool isClipped = !context.originalRequest.includeClippedContent && isClippedOutOfView(*renderer);
     if (isNearlyTransparent || isClipped) {
-        RefPtr input = dynamicDowncast<HTMLInputElement>(node);
+        auto* input = dynamicDowncast<HTMLInputElement>(node);
         if (!input) {
             if (element && isNearlyTransparent && !isClipped)
                 context.transparentControlsToExtract = collectTransparentControlsToExtract(*element, context);
@@ -989,7 +989,7 @@ static inline Variant<SkipExtraction, ItemData, URL, Editable> extractItemData(N
     if (renderer->usedStyle().visibility() == UsedVisibility::Hidden)
         return { SkipExtraction::Self };
 
-    if (RefPtr textNode = dynamicDowncast<Text>(node)) {
+    if (auto* textNode = dynamicDowncast<Text>(node)) {
         if (shouldTreatAsPasswordField(textNode->shadowHost()))
             return { SkipExtraction::Self };
 
@@ -1008,7 +1008,7 @@ static inline Variant<SkipExtraction, ItemData, URL, Editable> extractItemData(N
         return { SkipExtraction::Self };
 
     if (element->isInUserAgentShadowTree()) {
-        if (RefPtr input = dynamicDowncast<HTMLInputElement>(element->shadowHost())) {
+        if (auto* input = dynamicDowncast<HTMLInputElement>(element->shadowHost())) {
             if (element == input->autoFillButtonElement())
                 return { SkipExtraction::SelfAndSubtree };
         }
@@ -1016,7 +1016,7 @@ static inline Variant<SkipExtraction, ItemData, URL, Editable> extractItemData(N
 
     if (element->isLink()) {
         if (auto href = element->attributeWithoutSynchronization(HTMLNames::hrefAttr); !href.isEmpty()) {
-            if (auto url = protect(element->document())->encodingParseURL(href); !url.isEmpty()) {
+            if (auto url = element->document().encodingParseURL(href); !url.isEmpty()) {
                 if (context.mergeParagraphs)
                     return { WTF::move(url) };
 
@@ -1043,7 +1043,7 @@ static inline Variant<SkipExtraction, ItemData, URL, Editable> extractItemData(N
                 }
 
                 String target;
-                if (RefPtr anchor = dynamicDowncast<HTMLAnchorElement>(*element))
+                if (auto* anchor = dynamicDowncast<HTMLAnchorElement>(*element))
                     target = anchor->target();
 
                 return { LinkItemData {
@@ -1064,7 +1064,7 @@ static inline Variant<SkipExtraction, ItemData, URL, Editable> extractItemData(N
         return { SkipExtraction::Self };
     }
 
-    bool focused = protect(element->document())->activeElement() == element;
+    bool focused = element->document().activeElement() == element;
 
     if (!element->isInUserAgentShadowTree() && element->isRootEditableElement()) {
         if (context.mergeParagraphs) {
@@ -1082,7 +1082,7 @@ static inline Variant<SkipExtraction, ItemData, URL, Editable> extractItemData(N
         } };
     }
 
-    if (RefPtr image = dynamicDowncast<HTMLImageElement>(element)) {
+    if (auto* image = dynamicDowncast<HTMLImageElement>(element)) {
         auto completedSourceURL = image->getURLAttribute(HTMLNames::srcAttr);
         String mimeType;
         if (RefPtr underlyingImage = image->image())
@@ -1098,7 +1098,7 @@ static inline Variant<SkipExtraction, ItemData, URL, Editable> extractItemData(N
         } };
     }
 
-    if (RefPtr svg = dynamicDowncast<SVGSVGElement>(element)) {
+    if (auto* svg = dynamicDowncast<SVGSVGElement>(element)) {
         return { ImageItemData {
             .completedSource = { },
             .shortenedName = { },
@@ -1106,10 +1106,10 @@ static inline Variant<SkipExtraction, ItemData, URL, Editable> extractItemData(N
         } };
     }
 
-    if (RefPtr iframe = dynamicDowncast<HTMLIFrameElement>(element)) {
+    if (auto* iframe = dynamicDowncast<HTMLIFrameElement>(element)) {
         if (RefPtr contentFrame = iframe->contentFrame()) {
             if (RefPtr frameOrigin = contentFrame->frameDocumentSecurityOrigin()) {
-                bool isSameOriginAsParent = frameOrigin->isSameOriginAs(protect(protect(element->document())->securityOrigin()));
+                bool isSameOriginAsParent = frameOrigin->isSameOriginAs(protect(keepAlive(element->document())->securityOrigin()));
                 auto originString = frameOrigin->toString();
                 String shortenedOrigin;
                 if (!isSameOriginAsParent && !originString.isEmpty())
@@ -1124,7 +1124,7 @@ static inline Variant<SkipExtraction, ItemData, URL, Editable> extractItemData(N
         }
     }
 
-    if (RefPtr form = dynamicDowncast<HTMLFormElement>(element)) {
+    if (auto* form = dynamicDowncast<HTMLFormElement>(element)) {
         return { FormData {
             .autocomplete = form->autocomplete(),
             .name = stringOnlyIfHumanReadable(form->name()),
@@ -1137,7 +1137,7 @@ static inline Variant<SkipExtraction, ItemData, URL, Editable> extractItemData(N
             labelText(context.labelsForControl(*control)),
             input ? input->placeholder() : nullString(),
             shouldTreatAsPasswordField(element.get()),
-            protect(element->document())->activeElement() == control
+            element->document().activeElement() == control
         };
 
         if (context.mergeParagraphs && control->isTextField())
@@ -1149,7 +1149,7 @@ static inline Variant<SkipExtraction, ItemData, URL, Editable> extractItemData(N
                     return std::nullopt;
                 return value;
             };
-            RefPtr input = dynamicDowncast<HTMLInputElement>(*control);
+            auto* input = dynamicDowncast<HTMLInputElement>(*control);
             return { TextFormControlData {
                 .editable = WTF::move(editable),
                 .controlType = control->type(),
@@ -1168,14 +1168,14 @@ static inline Variant<SkipExtraction, ItemData, URL, Editable> extractItemData(N
         }
     }
 
-    if (RefPtr select = dynamicDowncast<HTMLSelectElement>(element)) {
+    if (auto* select = dynamicDowncast<HTMLSelectElement>(element)) {
         SelectData selectData;
         for (WeakPtr weakItem : select->listItems()) {
-            RefPtr item = weakItem.get();
+            GCKeepAlivePtr item = weakItem.get();
             if (!item)
                 continue;
 
-            if (RefPtr option = dynamicDowncast<HTMLOptionElement>(*item)) {
+            if (GCKeepAlivePtr option = dynamicDowncast<HTMLOptionElement>(*item)) {
                 selectData.options.append({
                     .value = option->value(),
                     .label = option->label(),
@@ -1190,7 +1190,7 @@ static inline Variant<SkipExtraction, ItemData, URL, Editable> extractItemData(N
     if (RefPtr button = dynamicDowncast<HTMLButtonElement>(element))
         return { ItemData { ContainerType::Button } };
 
-    if (RefPtr input = dynamicDowncast<HTMLInputElement>(element)) {
+    if (auto* input = dynamicDowncast<HTMLInputElement>(element)) {
         if (input->isTextButton())
             return { ItemData { ContainerType::Button } };
     }
@@ -1199,7 +1199,7 @@ static inline Variant<SkipExtraction, ItemData, URL, Editable> extractItemData(N
         return { ItemData { ContainerType::Canvas } };
 
 #if ENABLE(VIDEO)
-    if (RefPtr media = dynamicDowncast<HTMLMediaElement>(element)) {
+    if (auto* media = dynamicDowncast<HTMLMediaElement>(element)) {
         return { MediaItemData {
             .type = is<HTMLVideoElement>(*media) ? MediaType::Video : MediaType::Audio,
             .hasControls = media->controls(),
@@ -1345,7 +1345,7 @@ static bool isVisuallyDistinctContainer(const Style::ComputedStyle& style, const
 
 static bool containsInteractiveDescendant(const Element& element)
 {
-    for (Ref descendant : descendantsOfType<Element>(element)) {
+    for (GCKeepAliveRef descendant : descendantsOfType<Element>(element)) {
         if (descendant->isLink())
             return true;
 
@@ -1413,11 +1413,11 @@ static bool looksLikeButton(const RenderObject& renderer)
     if (height < minButtonHeight || height > maxButtonHeight)
         return false;
 
-    RefPtr element = dynamicDowncast<Element>(renderer.node());
+    GCKeepAlivePtr element = dynamicDowncast<Element>(renderer.node());
     if (!element)
         return false;
 
-    Ref protectedElement = *element;
+    GCKeepAliveRef protectedElement = *element;
     if (isProbablyNotInteractiveBasedOnTagName(protectedElement))
         return false;
 
@@ -2121,7 +2121,7 @@ static RefPtr<ContainerNode> findContainerNodeForDataDetectorResults(Node& rootN
     if (!largestRange)
         return { };
 
-    RefPtr commonAncestor = commonInclusiveAncestor<ComposedTree>(largestRange->range);
+    auto* commonAncestor = commonInclusiveAncestor<ComposedTree>(largestRange->range);
     if (!commonAncestor)
         return { };
 
@@ -2207,7 +2207,7 @@ Result extractItem(Request&& request, LocalFrame& frame)
         ClientNodeAttributesMap clientNodeAttributes;
         for (auto& [attribute, values] : request.clientNodeAttributes) {
             for (auto& [identifier, value] : values) {
-                RefPtr node = nodeFromJSHandle(identifier);
+                GCKeepAlivePtr node = nodeFromJSHandle(identifier);
                 if (!node)
                     continue;
 
@@ -2230,7 +2230,7 @@ Result extractItem(Request&& request, LocalFrame& frame)
             contextMenuTargetNode = Node::fromIdentifier(*request.contextMenuTargetNodeIdentifier);
 
         HashSet<Ref<Node>> additionalContainersToCollect;
-        RefPtr extractionRoot = dynamicDowncast<ContainerNode>(*extractionRootNode);
+        GCKeepAlivePtr extractionRoot = dynamicDowncast<ContainerNode>(*extractionRootNode);
         if (extractionRoot && request.includeOffscreenPasswordFields && request.collectionRectInRootView) {
             OrderedHashSet<Ref<HTMLElement>> targetedElements;
             for (Ref input : descendantsOfType<HTMLInputElement>(*extractionRoot)) {
@@ -2245,7 +2245,7 @@ Result extractItem(Request&& request, LocalFrame& frame)
                     targetedElements.add(form.releaseNonNull());
             }
 
-            for (Ref element : targetedElements) {
+            for (GCKeepAliveRef element : targetedElements) {
                 static constexpr FloatSize minimumSize { 280, 200 };
                 if (RefPtr container = findLargeContainerAboveNode(element, minimumSize)) {
                     addBoxShadowIfNeeded(*container, "#cb30e0"_s);
@@ -2495,7 +2495,7 @@ bool isLargeReplacedContent(IntSize size, FloatSize elementSizeInDocument)
 
 static Vector<std::pair<String, MainFrameViewFloatRect>> extractAllTextAndRectsRecursive(Document& document)
 {
-    RefPtr bodyElement = document.body();
+    GCKeepAlivePtr bodyElement = document.body();
     if (!bodyElement)
         return { };
 
@@ -2507,7 +2507,7 @@ static Vector<std::pair<String, MainFrameViewFloatRect>> extractAllTextAndRectsR
     Vector<std::pair<String, MainFrameViewFloatRect>> result;
     auto fullRange = makeRangeSelectingNodeContents(*bodyElement);
     for (TextIterator iterator { fullRange, behaviorsForTextExtraction }; !iterator.atEnd(); iterator.advance()) {
-        RefPtr node = iterator.node();
+        GCKeepAlivePtr node = iterator.node();
         if (!node)
             continue;
 
@@ -2539,7 +2539,7 @@ static Vector<std::pair<String, MainFrameViewFloatRect>> extractAllTextAndRectsR
     }
 
     for (auto& frameOwner : frameOwners) {
-        RefPtr contentDocument = frameOwner->contentDocument();
+        GCKeepAlivePtr contentDocument = frameOwner->contentDocument();
         if (!contentDocument)
             continue;
 
@@ -2557,7 +2557,7 @@ Vector<std::pair<String, MainFrameViewFloatRect>> extractAllTextAndRects(Page& p
         if (!localFrame || !localFrame->isRootFrame())
             continue;
 
-        if (RefPtr document = localFrame->document())
+        if (GCKeepAlivePtr document = localFrame->document())
             result.appendVector(extractAllTextAndRectsRecursive(*document));
     }
     return result;
@@ -2598,11 +2598,11 @@ static std::optional<SimpleRange> searchForClickTarget(Node& container, const St
     std::optional<SimpleRange> bestRange;
 
     for (auto& range : borrow(candidateRanges)) {
-        RefPtr ancestor = commonInclusiveAncestor<ComposedTree>(range);
+        GCKeepAlivePtr ancestor = commonInclusiveAncestor<ComposedTree>(range);
         if (!ancestor)
             continue;
 
-        RefPtr target = lineageOfType<Element>(*ancestor).first();
+        GCKeepAlivePtr target = lineageOfType<Element>(*ancestor).first();
         if (!target)
             continue;
 
@@ -2686,7 +2686,7 @@ static std::optional<SimpleRange> searchForInteractionTargetText(Node& target, c
     if (auto range = search(target))
         return range;
 
-    RefPtr element = dynamicDowncast<Element>(target);
+    GCKeepAlivePtr element = dynamicDowncast<Element>(target);
     if (!element)
         return std::nullopt;
 
@@ -2712,14 +2712,14 @@ static String searchTextNotFoundDescription(const String& searchText)
 
 static String alternativeTextForFallbackTextSearch(const Element& element)
 {
-    if (RefPtr image = dynamicDowncast<HTMLImageElement>(element))
+    if (auto* image = dynamicDowncast<HTMLImageElement>(element))
         return image->altText();
 
-    if (RefPtr input = dynamicDowncast<HTMLInputElement>(element)) {
+    if (auto* input = dynamicDowncast<HTMLInputElement>(element)) {
         if (input->isImageButton())
             return input->altText();
 
-        if (shouldTreatAsPasswordField(input.get()))
+        if (shouldTreatAsPasswordField(input))
             return { };
 
         return input->valueWithDefault();
@@ -2752,7 +2752,7 @@ static bool searchTextMatchesElementLabelOrRenderedText(Element& element, const 
     if (withoutWhitespace(plainText(range, behaviorsForTextExtraction)).containsIgnoringASCIICase(strippedSearchText))
         return true;
 
-    RefPtr input = dynamicDowncast<HTMLInputElement>(element);
+    GCKeepAlivePtr input = dynamicDowncast<HTMLInputElement>(element);
     return input && withoutWhitespace(input->placeholder()).containsIgnoringASCIICase(strippedSearchText);
 }
 
@@ -2826,12 +2826,12 @@ static bool isImageCoveredByButtonOrLinkInSameListItem(Node& hitTestedNode, Elem
     if (!is<SVGSVGElement>(target) && !is<HTMLImageElement>(target))
         return false;
 
-    RefPtr listItem = lineageOfType<HTMLLIElement>(target).first();
+    GCKeepAlivePtr listItem = lineageOfType<HTMLLIElement>(target).first();
     if (!listItem || listItem != lineageOfType<HTMLLIElement>(hitTestedNode).first())
         return false;
 
-    for (Ref ancestor : lineageOfType<Element>(hitTestedNode)) {
-        if (ancestor->isLink() || is<HTMLButtonElement>(ancestor))
+    for (auto& ancestor : lineageOfType<Element>(hitTestedNode)) {
+        if (ancestor.isLink() || is<HTMLButtonElement>(ancestor))
             return true;
     }
 
@@ -2868,7 +2868,7 @@ static std::expected<ResolvedMouseTarget, String> resolveMouseTarget(Node& targe
             return makeUnexpected("Target is hidden via CSS visibility"_s);
     }
 
-    Ref document = element->document();
+    GCKeepAliveRef document = element->document();
     RefPtr view = document->view();
     if (!view)
         return makeUnexpected("Document is not visible to the user"_s);
@@ -2893,7 +2893,7 @@ static std::expected<ResolvedMouseTarget, String> resolveMouseTarget(Node& targe
     if (scrollTargetIntoView == ScrollTargetIntoView::Yes) {
         RefPtr scrollTarget = element;
         if (foundRange) {
-            if (RefPtr ancestor = commonInclusiveAncestor<ComposedTree>(*foundRange)) {
+            if (GCKeepAlivePtr ancestor = commonInclusiveAncestor<ComposedTree>(*foundRange)) {
                 if (RefPtr deeperElement = lineageOfType<Element>(*ancestor).first())
                     scrollTarget = WTF::move(deeperElement);
             }
@@ -2925,7 +2925,7 @@ static void dispatchSimulatedClick(Node& targetNode, const String& searchText, C
     if (isInDisabledFormControl(element))
         return completion(false, "Click target is disabled"_s);
 
-    Ref document = element->document();
+    GCKeepAliveRef document = element->document();
     if (RefPtr target = findNodeAtRootViewLocation(view, document, centerInRootView); target && (target == element.ptr() || target->isShadowIncludingDescendantOf(element) || isImageCoveredByButtonOrLinkInSameListItem(*target, element))) {
         // Dispatch mouse events over the center of the element, if possible.
         return dispatchSimulatedClick(frame, centerInRootView, WTF::move(completion));
@@ -2937,7 +2937,7 @@ static void dispatchSimulatedClick(Node& targetNode, const String& searchText, C
     if (RefPtr descendant = frontmostHitTestedElementInSubtree(view, document, centerInRootView, element))
         clickTarget = descendant.releaseNonNull();
 
-    if (protect(clickTarget)->dispatchSimulatedClick(nullptr, SendMouseUpDownEvents))
+    if (clickTarget->dispatchSimulatedClick(nullptr, SendMouseUpDownEvents))
         completion(true, { });
     else
         completion(false, "Failed to click (tried falling back to dispatching programmatic click since target could not be hit-tested)"_s);
@@ -2945,7 +2945,7 @@ static void dispatchSimulatedClick(Node& targetNode, const String& searchText, C
 
 static void dispatchSimulatedClick(NodeIdentifier identifier, const String& searchText, CompletionHandler<void(bool, String&&)>&& completion)
 {
-    RefPtr foundNode = Node::fromIdentifier(identifier);
+    auto* foundNode = Node::fromIdentifier(identifier);
     if (!foundNode)
         return completion(false, invalidNodeIdentifierDescription(identifier));
 
@@ -2963,7 +2963,7 @@ static void dispatchSimulatedHover(Node& targetNode, const String& searchText, C
 
 static void dispatchSimulatedHover(NodeIdentifier identifier, const String& searchText, CompletionHandler<void(bool, String&&)>&& completion)
 {
-    RefPtr foundNode = Node::fromIdentifier(identifier);
+    auto* foundNode = Node::fromIdentifier(identifier);
     if (!foundNode)
         return completion(false, invalidNodeIdentifierDescription(identifier));
 
@@ -3030,11 +3030,11 @@ static RefPtr<HTMLOptionElement> findOptionMatchingText(const HTMLSelectElement&
 
 static SelectOptionResult selectOptionMatchingText(NodeIdentifier identifier, const String& optionText)
 {
-    RefPtr foundNode = Node::fromIdentifier(identifier);
+    auto* foundNode = Node::fromIdentifier(identifier);
     if (!foundNode)
         return { };
 
-    if (RefPtr select = dynamicDowncast<HTMLSelectElement>(*foundNode)) {
+    if (auto* select = dynamicDowncast<HTMLSelectElement>(*foundNode)) {
         if (select->isDisabledFormControl())
             return { true, "Select is disabled"_s };
 
@@ -3092,7 +3092,7 @@ static void selectText(LocalFrame& frame, std::optional<NodeIdentifier>&& identi
     if (!foundNode)
         return completion(false, invalidNodeIdentifierDescription(WTF::move(identifier)));
 
-    if (RefPtr control = dynamicDowncast<HTMLTextFormControlElement>(*foundNode)) {
+    if (auto* control = dynamicDowncast<HTMLTextFormControlElement>(*foundNode)) {
         // FIXME: This should probably honor `searchText`.
         control->select();
         addBoxShadowIfNeeded(*control, "#34c759"_s);
@@ -3103,7 +3103,7 @@ static void selectText(LocalFrame& frame, std::optional<NodeIdentifier>&& identi
     if (!targetRange)
         return completion(false, searchTextNotFoundDescription(searchText));
 
-    Ref document = foundNode->document();
+    GCKeepAliveRef document = foundNode->document();
     if (!document->selection().setSelectedRange(*targetRange, Affinity::Downstream, FrameSelection::ShouldCloseTyping::Yes, UserTriggered::Yes))
         return completion(false, "Failed to set selected range"_s);
 
@@ -3123,7 +3123,7 @@ static void highlightText(LocalFrame& frame, std::optional<NodeIdentifier>&& ide
     if (!range)
         return completion(false, searchTextNotFoundDescription(searchText));
 
-    Ref document = foundNode->document();
+    GCKeepAliveRef document = foundNode->document();
     RefPtr view = document->view();
     if (!view)
         return completion(false, nullFrameDescription);
@@ -3161,7 +3161,7 @@ static RefPtr<Element> closestLinkOrButtonAncestor(const Element& element)
         if (ancestor->isLink() || is<HTMLButtonElement>(*ancestor))
             return ancestor;
 
-        if (RefPtr input = dynamicDowncast<HTMLInputElement>(*ancestor)) {
+        if (auto* input = dynamicDowncast<HTMLInputElement>(*ancestor)) {
             if (input->isSubmitButton() || input->isTextButton())
                 return ancestor;
         }
@@ -3198,8 +3198,8 @@ static String adjacentRenderedTextLabel(const Element& element, AdjacentTextSear
 
     unsigned examinedTextNodes = 0;
     Vector<String> collected;
-    for (RefPtr node = firstNodeToExamine(); node; node = advance(*node)) {
-        RefPtr text = dynamicDowncast<Text>(*node);
+    for (auto* node = firstNodeToExamine(); node; node = advance(*node)) {
+        GCKeepAlivePtr text = dynamicDowncast<Text>(*node);
         if (!text || !text->renderer())
             continue;
 
@@ -3290,10 +3290,10 @@ static bool containsMultipleWords(StringView text)
 
 static String normalizedAltText(const Element& element)
 {
-    if (RefPtr image = dynamicDowncast<HTMLImageElement>(element))
+    if (auto* image = dynamicDowncast<HTMLImageElement>(element))
         return normalizeText(image->attributeWithoutSynchronization(HTMLNames::altAttr));
 
-    if (RefPtr input = dynamicDowncast<HTMLInputElement>(element)) {
+    if (GCKeepAlivePtr input = dynamicDowncast<HTMLInputElement>(element)) {
         if (input->isImageButton())
             return normalizeText(input->attributeWithoutSynchronization(HTMLNames::altAttr));
     }
@@ -3314,7 +3314,7 @@ static bool hasNoRenderedTextOrLabeledChild(Element& element)
     if (containsLetterOrDigit(normalizeText(plainText(makeRangeSelectingNodeContents(element), behaviorsForTextExtraction))))
         return false;
 
-    for (Ref child : descendantsOfType<Element>(element)) {
+    for (auto& child : descendantsOfType<Element>(element)) {
         if (!labelTextForDescription(child).isEmpty())
             return false;
     }
@@ -3325,19 +3325,19 @@ static bool hasNoRenderedTextOrLabeledChild(Element& element)
 static bool hasSingleUnlabeledIconChild(Element& element)
 {
     RefPtr<Element> icon;
-    for (Ref child : childrenOfType<Element>(element)) {
+    for (auto& child : childrenOfType<Element>(element)) {
         if (icon)
             return false;
-        icon = child.ptr();
+        icon = &child;
     }
 
     if (!icon || !icon->attributeWithoutSynchronization(HTMLNames::titleAttr).isEmpty())
         return false;
 
-    if (RefPtr image = dynamicDowncast<HTMLImageElement>(icon))
+    if (auto* image = dynamicDowncast<HTMLImageElement>(icon))
         return normalizeText(image->altText()).isEmpty();
 
-    if (RefPtr svg = dynamicDowncast<SVGSVGElement>(icon))
+    if (auto* svg = dynamicDowncast<SVGSVGElement>(icon))
         return svgAltText(*svg).isEmpty();
 
     return false;
@@ -3536,10 +3536,10 @@ static String textDescription(Node* node, Vector<String>& stringsToValidate)
         return extendedDescription.toString();
     };
 
-    if (RefPtr element = dynamicDowncast<Element>(*node))
+    if (auto* element = dynamicDowncast<Element>(*node))
         return addRenderedTextOrLabeledChild(textDescription(*element, stringsToValidate));
 
-    if (RefPtr parentElement = node->parentElementInComposedTree())
+    if (GCKeepAlivePtr parentElement = node->parentElementInComposedTree())
         return addRenderedTextOrLabeledChild(makeString("child node of "_s, textDescription(*parentElement, stringsToValidate)));
 
     return { };
@@ -3598,7 +3598,7 @@ static String textDescription(LocalFrame& frame, std::optional<NodeIdentifier> i
             stringsToValidate.append(escapedSearchText);
             searchTextPrefix = makeString(wrapWithDoubleQuotes(escapedSearchText), " in "_s);
         } else {
-            RefPtr element = dynamicDowncast<Element>(target.get());
+            auto* element = dynamicDowncast<Element>(target.get());
             if (!identifier || !element)
                 return { };
 
@@ -3614,7 +3614,7 @@ static String textDescription(LocalFrame& frame, std::optional<NodeIdentifier> i
 
 static String textDescription(LocalFrame& frame, FloatPoint locationInRootView, Vector<String>& stringsToValidate)
 {
-    RefPtr document = frame.document();
+    GCKeepAlivePtr document = frame.document();
     if (!document)
         return { };
 
@@ -3626,7 +3626,7 @@ static String textDescription(LocalFrame& frame, FloatPoint locationInRootView, 
     if (!targetNode)
         return { };
 
-    return textDescription(targetNode.get(), stringsToValidate);
+    return textDescription(targetNode, stringsToValidate);
 }
 
 static ScrollableContainer findLargeScrollableContainer(LocalFrame& frame)
@@ -3639,7 +3639,7 @@ static ScrollableContainer findLargeScrollableContainer(LocalFrame& frame)
     if (viewportArea.hasOverflowed() || viewportArea <= 0)
         return { };
 
-    RefPtr document = frame.document();
+    GCKeepAlivePtr document = frame.document();
     CheckedPtr renderView = document ? document->renderView() : nullptr;
     if (!renderView)
         return { };
@@ -3702,7 +3702,7 @@ static std::optional<std::pair<String, ScrollableContainer>> redirectToLargeScro
         return { };
 
     StringBuilder description;
-    auto tagName = protect(element)->tagName().convertToASCIILowercase();
+    auto tagName = keepAlive(element)->tagName().convertToASCIILowercase();
     description.append(tagName);
 
     if (auto label = normalizedLabelText(*protect(element)); !label.isEmpty()) {
@@ -3812,7 +3812,7 @@ static void scrollToReveal(LocalFrame& frame, std::optional<NodeIdentifier>&& id
 
     auto foundRange = searchForText(*searchScope, searchText);
     if (!foundRange && identifier) {
-        if (RefPtr fallbackScope = bodyOrDocumentElement(frame); fallbackScope && fallbackScope != searchScope) {
+        if (GCKeepAlivePtr fallbackScope = bodyOrDocumentElement(frame); fallbackScope && fallbackScope != searchScope) {
             // Fall back to searching the rest of the document (after the start of the target node).
             if (auto expandedRange = makeSimpleRange(positionBeforeNode(*searchScope), positionAfterNode(*fallbackScope)))
                 foundRange = searchForText(WTF::move(*expandedRange), searchText);
@@ -3821,7 +3821,7 @@ static void scrollToReveal(LocalFrame& frame, std::optional<NodeIdentifier>&& id
     if (!foundRange)
         return completion(false, searchTextNotFoundDescription(searchText));
 
-    RefPtr elementToReveal = lineageOfType<Element>(foundRange->startContainer()).first();
+    GCKeepAlivePtr elementToReveal = lineageOfType<Element>(foundRange->startContainer()).first();
     if (!elementToReveal)
         return completion(false, searchTextNotFoundDescription(searchText));
 
@@ -3847,11 +3847,11 @@ static bool simulateKeyPress(LocalFrame& frame, const String& key)
 static void simulateKeyPress(LocalFrame& targetFrame, std::optional<NodeIdentifier>&& identifier, const String& text, CompletionHandler<void(bool, String&&)>&& completion)
 {
     if (identifier) {
-        RefPtr focusTarget = dynamicDowncast<Element>(Node::fromIdentifier(*identifier));
+        auto* focusTarget = dynamicDowncast<Element>(Node::fromIdentifier(*identifier));
         if (!focusTarget)
             return completion(false, makeString(identifier->loggingString()));
 
-        if (focusTarget != protect(focusTarget->document())->activeElement())
+        if (focusTarget != focusTarget->document().activeElement())
             focusTarget->focus();
     }
 
@@ -3882,7 +3882,7 @@ static void simulateKeyPress(LocalFrame& targetFrame, std::optional<NodeIdentifi
 
 static void focusAndInsertText(NodeIdentifier identifier, String&& text, bool replaceAll, CompletionHandler<void(bool, String&&)>&& completion)
 {
-    RefPtr foundNode = Node::fromIdentifier(identifier);
+    GCKeepAlivePtr foundNode = Node::fromIdentifier(identifier);
     if (!foundNode)
         return completion(false, invalidNodeIdentifierDescription(identifier));
 
@@ -3893,7 +3893,7 @@ static void focusAndInsertText(NodeIdentifier identifier, String&& text, bool re
         return completion(false, "Target is readonly"_s);
 
     RefPtr<Element> elementToFocus;
-    if (RefPtr element = dynamicDowncast<Element>(*foundNode); element && element->isTextField())
+    if (auto* element = dynamicDowncast<Element>(*foundNode); element && element->isTextField())
         elementToFocus = element;
     else if (RefPtr host = foundNode->shadowHost(); host && host->isTextField()) {
         if (RefPtr formControl = dynamicDowncast<HTMLTextFormControlElement>(host))
@@ -3940,7 +3940,7 @@ static void dispatchInteraction(Interaction&& interaction, LocalFrame& frame, Ve
         if (auto identifier = interaction.nodeIdentifier)
             return dispatchSimulatedClick(*identifier, WTF::move(interaction.text), WTF::move(completion));
 
-        if (RefPtr body = bodyOrDocumentElement(frame); body && !interaction.text.isEmpty())
+        if (auto* body = bodyOrDocumentElement(frame); body && !interaction.text.isEmpty())
             return dispatchSimulatedClick(*body, WTF::move(interaction.text), WTF::move(completion));
 
         return completion(false, "Missing nodeIdentifier and/or text"_s);
@@ -4003,7 +4003,7 @@ static void dispatchInteraction(Interaction&& interaction, LocalFrame& frame, Ve
         if (auto identifier = interaction.nodeIdentifier)
             return dispatchSimulatedHover(*identifier, WTF::move(interaction.text), WTF::move(completion));
 
-        if (RefPtr body = bodyOrDocumentElement(frame); body && !interaction.text.isEmpty())
+        if (auto* body = bodyOrDocumentElement(frame); body && !interaction.text.isEmpty())
             return dispatchSimulatedHover(*body, WTF::move(interaction.text), WTF::move(completion));
 
         return completion(false, "Missing nodeIdentifier and/or text"_s);
@@ -4020,7 +4020,7 @@ void handleInteraction(Interaction&& interaction, LocalFrame& frame, CompletionH
     RefPtr<Node> targetNode;
     if (auto location = interaction.locationInRootView) {
         if (RefPtr view = frame.view()) {
-            if (RefPtr document = frame.document())
+            if (GCKeepAlivePtr document = frame.document())
                 targetNode = findNodeAtRootViewLocation(*view, *document, *location);
         }
     } else if (auto identifier = interaction.nodeIdentifier)
@@ -4163,7 +4163,7 @@ InteractionDescription interactionDescription(const Interaction& interaction, Lo
 
 std::optional<FrameIdentifier> contentFrameIdentifierForNode(NodeIdentifier identifier)
 {
-    RefPtr frameOwner = dynamicDowncast<HTMLFrameOwnerElement>(Node::fromIdentifier(identifier));
+    GCKeepAlivePtr frameOwner = dynamicDowncast<HTMLFrameOwnerElement>(Node::fromIdentifier(identifier));
     if (!frameOwner)
         return { };
 
@@ -4218,7 +4218,7 @@ RefPtr<Element> containerElementForExtractedText(const LocalFrame& frame, Extrac
 RefPtr<Element> containerElementForSearchTexts(const LocalFrame& frame, Vector<String>&& searchTextsMoveIn, std::optional<NodeIdentifier>&& targetNodeIdentifier)
 {
     const auto searchTexts = WTF::move(searchTextsMoveIn);
-    RefPtr body = bodyOrDocumentElement(frame);
+    GCKeepAlivePtr body = bodyOrDocumentElement(frame);
     if (!body)
         return { };
 
@@ -4247,7 +4247,7 @@ RefPtr<Element> containerElementForSearchTexts(const LocalFrame& frame, Vector<S
     }
 
     if (encompassingMatchRange) {
-        if (RefPtr commonAncestor = commonInclusiveAncestor<ComposedTree>(*encompassingMatchRange)) {
+        if (auto* commonAncestor = commonInclusiveAncestor<ComposedTree>(*encompassingMatchRange)) {
             if (RefPtr largeElement = findLargeElementAboveNode(*commonAncestor))
                 return largeElement;
         }

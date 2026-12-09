@@ -30,6 +30,7 @@
     Exposed=Window,
     GenerateIsReachable,
     JSCustomHeader,
+    JSCustomMarkFunction,
 ] interface MediaList {
     stringifier attribute [LegacyNullToEmptyString] DOMString mediaText;
     readonly attribute unsigned long length;

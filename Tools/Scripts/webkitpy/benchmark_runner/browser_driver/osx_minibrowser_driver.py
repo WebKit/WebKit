@@ -74,6 +74,31 @@ class OSXMiniDriver(OSXBrowserDriver):
             process = subprocess.Popen([binary_path, '--url', url], env=env)
         except Exception as error:
             _log.error('Popen failed: {error}'.format(error=error))
+            return
+        self._activate(process.pid)
+
+    @classmethod
+    def _activate(cls, pid):
+        # A MiniBrowser started with Popen is not always made the active application. WebKit runs opportunistic
+        # GC and sweeping only while the page is visible and active (OpportunisticTaskScheduler), so an inactive
+        # window changes when GC work runs and can move the score by several percent. Activate it, as a
+        # foreground browser would be, and log the outcome.
+        try:
+            from AppKit import NSRunningApplication, NSApplicationActivateIgnoringOtherApps
+        except ImportError:
+            _log.warning('Cannot import AppKit; MiniBrowser may not be the active application')
+            return
+        deadline = time.time() + 15
+        while time.time() < deadline:
+            app = NSRunningApplication.runningApplicationWithProcessIdentifier_(pid)
+            if app and app.isFinishedLaunching():
+                app.activateWithOptions_(NSApplicationActivateIgnoringOtherApps)
+                time.sleep(0.5)
+                if app.isActive():
+                    _log.info('MiniBrowser (pid {}) is the active application'.format(pid))
+                    return
+            time.sleep(0.25)
+        _log.warning('MiniBrowser (pid {}) did not become the active application'.format(pid))
 
     def close_browsers(self):
         super(OSXMiniDriver, self).close_browsers()

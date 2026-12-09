@@ -38,7 +38,7 @@ namespace WebCore {
 class Document;
 class SpeechRecognitionResult;
 
-class SpeechRecognition final : public SpeechRecognitionConnectionClient, public ActiveDOMObject, public RefCounted<SpeechRecognition>, public EventTarget  {
+class SpeechRecognition final : public SpeechRecognitionConnectionClient, public ActiveDOMObject, public RefCounted<SpeechRecognition>, public ScriptWrappableEventTarget  {
     WTF_MAKE_TZONE_ALLOCATED(SpeechRecognition);
 public:
     void ref() const final { RefCounted::ref(); }

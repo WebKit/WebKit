@@ -36,8 +36,9 @@ namespace WebCore {
 template <typename HTMLCollectionClass>
 CachedHTMLCollection<HTMLCollectionClass>::~CachedHTMLCollection()
 {
+    // Runs at sweep, when the owner node may be dead: do not reach the document through it.
     if (m_indexCache.hasValidCache())
-        protect(document())->unregisterCollection(*this);
+        releaseNodeListInvalidationCountAfterSweep(m_documentOfValidCache, invalidationType());
 }
 
 template <typename HTMLCollectionClass>
@@ -130,8 +131,9 @@ Element* CachedHTMLCollection<HTMLCollectionClass>::namedItem(const AtomString& 
         } else
             return nullptr;
 
-        // CRTP: HTMLCollectionClass always derives from CachedHTMLCollection<HTMLCollectionClass>.
-        if (candidate && uncheckedDowncast<HTMLCollectionClass>(*this).elementMatches(protect(*candidate))) {
+        // CRTP: HTMLCollectionClass always derives from CachedHTMLCollection<HTMLCollectionClass>. No pin (GC DOM): the
+        // candidate is in the tree scope's tree, and elementMatches() runs no script.
+        if (candidate && uncheckedDowncast<HTMLCollectionClass>(*this).elementMatches(*candidate)) {
             if (traversalType == CollectionTraversalType::ChildrenOnly ? candidate->parentNode() == root.ptr() : candidate->isDescendantOf(root))
                 return candidate.get();
         }
@@ -143,15 +145,16 @@ Element* CachedHTMLCollection<HTMLCollectionClass>::namedItem(const AtomString& 
 template <typename HTMLCollectionClass>
 auto CachedHTMLCollection<HTMLCollectionClass>::collectionBegin() const -> Iterator
 {
-    // CRTP: HTMLCollectionClass always derives from CachedHTMLCollection<HTMLCollectionClass>.
-    return Traversal::begin(uncheckedDowncast<HTMLCollectionClass>(*this), protect(rootNode()));
+    // CRTP: HTMLCollectionClass always derives from CachedHTMLCollection<HTMLCollectionClass>. No pin (GC DOM): the root
+    // is the collection's traced owner or the root of the owner's tree scope.
+    return Traversal::begin(uncheckedDowncast<HTMLCollectionClass>(*this), rootNode());
 }
 
 template <typename HTMLCollectionClass>
 auto CachedHTMLCollection<HTMLCollectionClass>::collectionLast() const -> Iterator
 {
-    // CRTP: HTMLCollectionClass always derives from CachedHTMLCollection<HTMLCollectionClass>.
-    return Traversal::last(uncheckedDowncast<HTMLCollectionClass>(*this), protect(rootNode()));
+    // CRTP: HTMLCollectionClass always derives from CachedHTMLCollection<HTMLCollectionClass>. No pin, as in collectionBegin().
+    return Traversal::last(uncheckedDowncast<HTMLCollectionClass>(*this), rootNode());
 }
 
 template <typename HTMLCollectionClass>

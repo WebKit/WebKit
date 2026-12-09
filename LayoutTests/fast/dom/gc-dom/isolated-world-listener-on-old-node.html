@@ -1,0 +1,45 @@
+<!DOCTYPE html><!-- webkit-test-runner [ jscOptions=--useDollarVM=true ] -->
+<html>
+<body>
+<div id="target"></div>
+<script src="../../../resources/js-test.js"></script>
+<script>
+description("A node's event listeners are visited from the node's own cell. A listener added through an isolated-world wrapper (an out-of-line wrapper, which only keeps the node's cell alive) must write-barrier the node's cell: here the node is old, the listener functions are young and reachable only through the node's listeners, and only Eden collections run.");
+
+if (!window.internals)
+    testFailed("This test requires internals.");
+
+function evaluateInWorld(source) {
+    return internals.evaluateInIsolatedWorldWithGCTestObject("gc-dom-listener-world", internals.createGCTestObject("unused"), source);
+}
+
+function scrubStack(depth) { const a = new Array(64).fill(0); return depth ? scrubStack(depth - 1) + a.length : 0; }
+
+const count = 20;
+const targets = [];
+for (let i = 0; i < count; ++i) {
+    const target = document.createElement("span");
+    target.id = "target" + i;
+    document.body.appendChild(target);
+    targets.push(target);
+}
+
+// The nodes become old and marked.
+gc();
+gc();
+
+shouldBeEqualToString("evaluateInWorld(`globalThis.calls = 0; globalThis.keep = []; for (let i = 0; i < ${count}; ++i) { const node = document.getElementById('target' + i); keep.push(node); node.addEventListener('custom', function() { ++globalThis.calls; }); node.onclick = function() { ++globalThis.calls; }; } 'ok'`)", "ok");
+
+for (let i = 0; i < 4; ++i) {
+    scrubStack(20);
+    $vm.edenGC();
+}
+
+for (const target of targets) {
+    target.dispatchEvent(new Event("custom"));
+    target.dispatchEvent(new Event("click"));
+}
+shouldBeEqualToString("evaluateInWorld('String(globalThis.calls)')", String(2 * count));
+</script>
+</body>
+</html>

@@ -28,6 +28,7 @@
 #if ENABLE(APPLE_PAY)
 
 #include "Event.h"
+#include "JSValueInWrappedObject.h"
 #include "PaymentSessionError.h"
 
 namespace WebCore {
@@ -35,7 +36,7 @@ namespace WebCore {
 class PaymentSessionError;
 
 class ApplePayCancelEvent : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(ApplePayCancelEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(ApplePayCancelEvent);
 public:
     static Ref<ApplePayCancelEvent> create(const AtomString& type, PaymentSessionError&& sessionError)
     {
@@ -44,10 +45,15 @@ public:
 
     ApplePaySessionError sessionError() const;
 
+    // [CachedAttribute] slots: a GC-allocated event caches in the C++ object, which its cell traces.
+    JSValueInWrappedObject& cachedSessionError() LIFETIME_BOUND { return m_cachedSessionError; }
+
 private:
     explicit ApplePayCancelEvent(const AtomString&, PaymentSessionError&&);
 
     PaymentSessionError m_sessionError;
+
+    JSValueInWrappedObject m_cachedSessionError;
 };
 
 } // namespace WebCore

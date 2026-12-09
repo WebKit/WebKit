@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script src="../../../resources/js-test.js"></script>
+<script>
+description("GC-allocated DOM objects: EventTarget methods accept a GC-allocated EventTarget, whose JS class does not inherit JSEventTarget.");
+
+if (!window.internals)
+    testFailed("This test requires internals.");
+
+var target = internals.createGCTestEventTarget("target");
+var listener = () => { };
+shouldNotThrow("EventTarget.prototype.addEventListener.call(target, 'test', listener)");
+shouldNotThrow("EventTarget.prototype.removeEventListener.call(target, 'test', listener)");
+// GCTestEventTarget has no script execution context, so its listeners do not run; the call must still reach it.
+shouldNotThrow("EventTarget.prototype.dispatchEvent.call(target, new Event('test'))");
+shouldThrow("EventTarget.prototype.addEventListener.call(internals.createGCTestObject('not a target'), 'test', listener)");
+shouldThrow("EventTarget.prototype.addEventListener.call({}, 'test', listener)");
+</script>
+</body>
+</html>

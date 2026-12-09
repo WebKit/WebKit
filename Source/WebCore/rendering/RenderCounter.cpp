@@ -158,8 +158,8 @@ static CounterDirectives listItemCounterDirectives(RenderElement& renderer)
             .setValue = std::nullopt
         };
     }
-    if (RefPtr element = renderer.element()) {
-        if (RefPtr list = dynamicDowncast<HTMLOListElement>(*element)) {
+    if (auto* element = renderer.element()) {
+        if (auto* list = dynamicDowncast<HTMLOListElement>(*element)) {
             auto resetValue = (list->isReversed() && !list->hasExplicitStart()) ? RenderListItem::startForReversedOrderedList(*list) : list->start();
             return {
                 .resetValue = resetValue,
@@ -185,7 +185,7 @@ struct CounterPlan {
 static std::optional<CounterPlan> planCounter(RenderElement& renderer, const AtomString& identifier)
 {
     // We must have a generating node or else we cannot have a counter.
-    RefPtr generatingElement = renderer.generatingElement();
+    GCKeepAlivePtr generatingElement = renderer.generatingElement();
     if (!generatingElement)
         return std::nullopt;
 
@@ -533,7 +533,7 @@ void RenderCounter::destroyCounterNode(RenderElement& owner, const AtomString& i
 
 void RenderCounter::rendererStyleChangedSlowCase(RenderElement& renderer, const Style::ComputedStyle* oldStyle, const Style::ComputedStyle& newStyle)
 {
-    RefPtr element = renderer.generatingElement();
+    GCKeepAlivePtr element = renderer.generatingElement();
     if (!element || !element->renderer())
         return; // cannot have generated content or if it can have, it will be handled during attaching
 

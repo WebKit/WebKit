@@ -29,6 +29,7 @@
 
 #if ENABLE(MATHML)
 
+#include "JSMathMLElement.h"
 #include "NodeDocument.h"
 #include "RenderMathMLScripts.h"
 #include "Settings.h"
@@ -37,7 +38,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(MathMLScriptsElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(MathMLScriptsElement, MathMLElement);
 
 using namespace MathMLNames;
 
@@ -65,9 +66,9 @@ MathMLScriptsElement::MathMLScriptsElement(const QualifiedName& tagName, Documen
 {
 }
 
-Ref<MathMLScriptsElement> MathMLScriptsElement::create(const QualifiedName& tagName, Document& document)
+MathMLScriptsElement& MathMLScriptsElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new MathMLScriptsElement(tagName, document));
+    return *new MathMLScriptsElement(tagName, document);
 }
 
 MathMLElement::Length MathMLScriptsElement::subscriptShift() const

@@ -65,7 +65,7 @@ LargestContentfulPaintData::~LargestContentfulPaintData() = default;
 // https://w3c.github.io/paint-timing/#exposed-for-paint-timing
 bool LargestContentfulPaintData::isExposedForPaintTiming(const Element& element)
 {
-    if (!protect(element.document())->isFullyActive())
+    if (!element.document().isFullyActive())
         return false;
 
     if (!element.isInDocumentTree()) // Also checks isConnected().
@@ -160,7 +160,7 @@ void LargestContentfulPaintData::potentiallyAddLargestContentfulPaintEntry(Eleme
     if (canCompareWithLargestPaintArea(element) && intersectionRect.area() <= m_largestPaintArea)
         return;
 
-    Ref document = element.document();
+    GCKeepAliveRef document = element.document();
     RefPtr window = document->window();
     if (!window)
         return;
@@ -418,7 +418,7 @@ void LargestContentfulPaintData::didPaintText(const RenderBlockFlow& formattingC
     if (!containingBlock)
         return;
 
-    RefPtr element = containingBlock->element();
+    auto* element = containingBlock->element();
     if (!element)
         return;
 

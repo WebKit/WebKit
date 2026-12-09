@@ -27,7 +27,10 @@
 
 [
     Conditional=TOUCH_EVENTS,
-    Exposed=Window
+    Exposed=Window,
+#if !(defined(ENABLE_IOS_TOUCH_EVENTS) && ENABLE_IOS_TOUCH_EVENTS)
+    GCAllocated,
+#endif
 ] interface Touch {
     readonly attribute double              clientX;
     readonly attribute double              clientY;

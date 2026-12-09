@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html>
+<body>
+<div id="target"></div>
+<script src="../../../resources/js-test.js"></script>
+<script>
+description("GC-allocated Touch and TouchList: identity, expandos and the list's traced touches survive GC.");
+
+var holder = { };
+var target = document.getElementById("target");
+holder.touch = document.createTouch(window, target, 1, 10, 20, 30, 40);
+holder.touch.expando = "touch expando";
+holder.list = document.createTouchList(holder.touch, document.createTouch(window, target, 2, 50, 60, 70, 80));
+holder.list.item(1).expando = "second touch expando";
+holder.list.expando = "list expando";
+gc();
+gc();
+shouldBeEqualToString("holder.touch.expando", "touch expando");
+shouldBe("holder.touch.target", "target");
+shouldBe("holder.touch.identifier", "1");
+shouldBe("holder.touch.pageX", "10");
+shouldBeEqualToString("holder.list.expando", "list expando");
+shouldBe("holder.list.length", "2");
+shouldBe("holder.list.item(0)", "holder.touch");
+shouldBe("holder.list[0]", "holder.touch");
+shouldBeEqualToString("holder.list.item(1).expando", "second touch expando");
+shouldBe("holder.list.item(1).identifier", "2");
+shouldBeNull("holder.list.item(2)");
+
+// A list keeps its touches; a touch keeps its target.
+holder.onlyList = document.createTouchList(document.createTouch(window, document.createElement("span"), 3, 1, 2, 3, 4));
+gc();
+gc();
+shouldBe("holder.onlyList.item(0).identifier", "3");
+shouldBeEqualToString("holder.onlyList.item(0).target.tagName", "SPAN");
+
+// Many short-lived ones.
+(function() {
+    for (var i = 0; i < 500; ++i)
+        document.createTouchList(document.createTouch(window, target, i, 0, 0, 0, 0));
+})();
+gc();
+gc();
+shouldBeEqualToString("holder.touch.expando", "touch expando");
+</script>
+</body>
+</html>

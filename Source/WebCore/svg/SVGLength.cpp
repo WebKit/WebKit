@@ -49,16 +49,16 @@ static void updateStyleIfNeeded(const SVGElement* element, SVGLengthType type)
     case SVGLengthType::Picas:
         return; // Absolute units don't need style update.
     default:
-        protect(element->document())->updateStyleIfNeeded(); // Font-relative units need style update.
+        element->document().updateStyleIfNeeded(); // Font-relative units need style update.
     }
 }
 
 ExceptionOr<float> SVGLength::valueForBindings()
 {
-    RefPtr element = contextElement();
-    updateStyleIfNeeded(element.get(), m_value.lengthType());
+    auto* element = contextElement();
+    updateStyleIfNeeded(element, m_value.lengthType());
 
-    return m_value.valueForBindings(SVGLengthContext { element.get() });
+    return m_value.valueForBindings(SVGLengthContext { element });
 }
 
 ExceptionOr<void> SVGLength::setValueForBindings(float value)
@@ -66,7 +66,7 @@ ExceptionOr<void> SVGLength::setValueForBindings(float value)
     if (isReadOnly())
         return Exception { ExceptionCode::NoModificationAllowedError };
 
-    RefPtr element = contextElement();
+    GCKeepAlivePtr element = contextElement();
     updateStyleIfNeeded(element.get(), m_value.lengthType());
 
     auto result = m_value.setValue(SVGLengthContext { element.get() }, value);
@@ -85,12 +85,12 @@ ExceptionOr<void> SVGLength::convertToSpecifiedUnits(unsigned short unitType)
     if (unitType == SVG_LENGTHTYPE_UNKNOWN || unitType > SVG_LENGTHTYPE_PC)
         return Exception { ExceptionCode::NotSupportedError };
 
-    RefPtr element = contextElement();
+    GCKeepAlivePtr element = contextElement();
 
     // Ensure style is up-to-date for font-relative units (em, ex, etc.) and percentages,
     // which depend on computed style or viewport size for resolution.
     if (element)
-        protect(element->document())->updateStyleIfNeeded();
+        element->document().updateStyleIfNeeded();
 
     auto result = m_value.convertToSpecifiedUnits(SVGLengthContext { element.get() }, static_cast<SVGLengthType>(unitType));
     if (result.hasException())

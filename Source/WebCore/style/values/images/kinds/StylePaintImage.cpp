@@ -159,7 +159,7 @@ ImageDrawResult PaintImage::paint(GraphicsContext& context, const RenderElement&
     if (!element)
         return ImageDrawResult::DidNothing;
 
-    RefPtr globalScope = protect(renderer.document())->paintWorkletGlobalScopeForName(m_name.value);
+    RefPtr globalScope = renderer.document().paintWorkletGlobalScopeForName(m_name.value);
     if (!globalScope)
         return ImageDrawResult::DidNothing;
 
@@ -232,7 +232,7 @@ bool PaintImage::knownToBeOpaque(const RenderElement&) const
 
 bool PaintImage::canDraw(const RenderElement& renderer) const
 {
-    RefPtr selectedGlobalScope = protect(renderer.document())->paintWorkletGlobalScopeForName(m_name.value);
+    RefPtr selectedGlobalScope = renderer.document().paintWorkletGlobalScopeForName(m_name.value);
     if (!selectedGlobalScope)
         return false;
 

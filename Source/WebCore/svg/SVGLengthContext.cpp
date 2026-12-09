@@ -324,7 +324,7 @@ NODELETE static inline const Style::ComputedStyle* rootRenderStyleForLengthResol
 
 std::optional<CSSToLengthConversionData> SVGLengthContext::cssConversionData() const
 {
-    RefPtr element = m_context.get();
+    GCKeepAlivePtr element = m_context.get();
     if (!element)
         return std::nullopt;
 
@@ -403,10 +403,10 @@ std::optional<FloatSize> SVGLengthContext::computeViewportSize() const
     // applies zooming/panning for the whole SVG subtree as affine transform. Therefore
     // any length within the SVG subtree needs to exclude the 'zoom' information.
     if (m_context->isOutermostSVGSVGElement())
-        return protect(downcast<SVGSVGElement>(*m_context))->currentViewportSizeExcludingZoom();
+        return downcast<SVGSVGElement>(*m_context).currentViewportSizeExcludingZoom();
 
     // Take size from nearest SVGSVGElement, skipping over <symbol> elements.
-    RefPtr svg = dynamicDowncast<SVGSVGElement>(m_context->viewportElement(ViewportElementType::SVGSVGOnly));
+    auto* svg = dynamicDowncast<SVGSVGElement>(m_context->viewportElement(ViewportElementType::SVGSVGOnly));
     if (!svg)
         return std::nullopt;
 

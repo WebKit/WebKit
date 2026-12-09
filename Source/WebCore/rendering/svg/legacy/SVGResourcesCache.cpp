@@ -95,7 +95,7 @@ static inline SVGResourcesCache& resourcesCacheFromRenderer(const RenderElement&
     if (renderer.document().settings().layerBasedSVGEngineEnabled())
         RELEASE_ASSERT_NOT_REACHED();
 
-    return protect(renderer.document())->svgExtensions().resourcesCache();
+    return keepAlive(renderer.document())->svgExtensions().resourcesCache();
 }
 
 SVGResources* SVGResourcesCache::cachedResourcesForRenderer(const RenderElement& renderer)

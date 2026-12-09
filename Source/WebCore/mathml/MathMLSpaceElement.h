@@ -32,10 +32,9 @@
 namespace WebCore {
 
 class MathMLSpaceElement final : public MathMLPresentationElement {
-    WTF_MAKE_TZONE_ALLOCATED(MathMLSpaceElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(MathMLSpaceElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(MathMLSpaceElement);
 public:
-    static Ref<MathMLSpaceElement> create(const QualifiedName& tagName, Document&);
+    static MathMLSpaceElement& create(const QualifiedName& tagName, Document&);
     Length width() const;
     Length height() const;
     Length depth() const;

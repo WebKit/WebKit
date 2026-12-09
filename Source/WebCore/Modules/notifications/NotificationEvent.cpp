@@ -28,11 +28,12 @@
 
 #if ENABLE(NOTIFICATION_EVENT)
 
+#include "JSNotificationEvent.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(NotificationEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(NotificationEvent);
 
 Ref<NotificationEvent> NotificationEvent::create(const AtomString& type, Init&& init, IsTrusted isTrusted)
 {

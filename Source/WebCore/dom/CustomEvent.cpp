@@ -27,6 +27,7 @@
 #include "config.h"
 #include "CustomEvent.h"
 
+#include "JSCustomEvent.h"
 #include "JSValueInWrappedObjectInlines.h"
 #include "ScriptWrappableInlines.h"
 #include <JavaScriptCore/JSCInlines.h>
@@ -34,7 +35,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(CustomEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(CustomEvent);
 
 inline CustomEvent::CustomEvent(IsTrusted isTrusted)
     : Event(EventInterfaceType::CustomEvent, isTrusted)
@@ -43,8 +44,8 @@ inline CustomEvent::CustomEvent(IsTrusted isTrusted)
 
 inline CustomEvent::CustomEvent(JSC::JSGlobalObject& globalObject, const AtomString& type, Init&& initializer, IsTrusted isTrusted)
     : Event(EventInterfaceType::CustomEvent, type, WTF::move(initializer), isTrusted)
-    , m_detail(globalObject, initializer.detail)
 {
+    m_detail.set(globalObject, gcCell(*this), initializer.detail);
 }
 
 CustomEvent::~CustomEvent() = default;
@@ -56,6 +57,7 @@ Ref<CustomEvent> CustomEvent::create(IsTrusted isTrusted)
 
 Ref<CustomEvent> CustomEvent::create(JSC::JSGlobalObject& globalObject, const AtomString& type, Init&& initializer, IsTrusted isTrusted)
 {
+    EventAllocationScope allocationScope(globalObject);
     return adoptRef(*new CustomEvent(globalObject, type, WTF::move(initializer), isTrusted));
 }
 
@@ -66,7 +68,7 @@ void CustomEvent::initCustomEvent(JSC::JSGlobalObject& globalObject, const AtomS
 
     initEvent(type, canBubble, cancelable);
 
-    m_detail.set(globalObject, wrapper(), detail);
+    m_detail.set(globalObject, gcCell(*this), detail);
     m_cachedDetail.clear();
 }
 

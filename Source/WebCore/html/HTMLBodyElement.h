@@ -28,11 +28,10 @@
 namespace WebCore {
 
 class HTMLBodyElement final : public HTMLElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLBodyElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLBodyElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLBodyElement);
 public:
-    WEBCORE_EXPORT static Ref<HTMLBodyElement> create(Document&);
-    static Ref<HTMLBodyElement> create(const QualifiedName&, Document&);
+    WEBCORE_EXPORT static HTMLBodyElement& create(Document&);
+    static HTMLBodyElement& create(const QualifiedName&, Document&);
     virtual ~HTMLBodyElement();
 
     static const AtomString& eventNameForWindowEventHandlerAttribute(const QualifiedName& attributeName);

@@ -45,6 +45,7 @@
 #include "HTMLNames.h"
 #include "HTMLSourceElement.h"
 #include "HTMLVideoElement.h"
+#include "JSHTMLDocument.h"
 #include "KeyboardEvent.h"
 #include "LocalFrame.h"
 #include "LocalFrameLoaderClient.h"
@@ -61,7 +62,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(MediaDocument);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(MediaDocument, HTMLDocument);
 
 using namespace HTMLNames;
 
@@ -108,10 +109,10 @@ void MediaDocumentParser::createDocumentStructure()
     headElement->appendChild(metaElement);
 #endif
 
-    Ref body = HTMLBodyElement::create(document);
+    GCKeepAliveRef body = HTMLBodyElement::create(document);
     rootElement->appendChild(body);
 
-    Ref videoElement = HTMLVideoElement::create(document);
+    GCKeepAliveRef videoElement = HTMLVideoElement::create(document);
     m_mediaElement = videoElement.get();
     videoElement->setAttributeWithoutSynchronization(controlsAttr, emptyAtom());
     videoElement->setAttributeWithoutSynchronization(autoplayAttr, emptyAtom());
@@ -165,7 +166,7 @@ NODELETE static inline HTMLVideoElement* descendantVideoElement(ContainerNode& n
 
 void MediaDocument::replaceMediaElementTimerFired()
 {
-    RefPtr htmlBody = bodyOrFrameset();
+    GCKeepAlivePtr htmlBody = bodyOrFrameset();
     if (!htmlBody)
         return;
 
@@ -173,8 +174,8 @@ void MediaDocument::replaceMediaElementTimerFired()
     htmlBody->setAttributeWithoutSynchronization(marginwidthAttr, "0"_s);
     htmlBody->setAttributeWithoutSynchronization(marginheightAttr, "0"_s);
 
-    if (RefPtr videoElement = descendantVideoElement(*htmlBody)) {
-        Ref embedElement = HTMLEmbedElement::create(*this);
+    if (auto* videoElement = descendantVideoElement(*htmlBody)) {
+        GCKeepAliveRef embedElement = HTMLEmbedElement::create(*this);
 
         embedElement->setAttributeWithoutSynchronization(widthAttr, "100%"_s);
         embedElement->setAttributeWithoutSynchronization(heightAttr, "100%"_s);
@@ -185,7 +186,7 @@ void MediaDocument::replaceMediaElementTimerFired()
         if (RefPtr loader = this->loader())
             embedElement->setAttributeWithoutSynchronization(typeAttr, AtomString { loader->writer().mimeType() });
 
-        protect(videoElement->parentNode())->replaceChild(embedElement, *videoElement);
+        videoElement->parentNode()->replaceChild(embedElement, *videoElement);
     }
 }
 

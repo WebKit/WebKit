@@ -26,7 +26,6 @@
 #include "DocumentResourceLoader.h"
 #include "FrameConsoleClient.h"
 #include "FrameDestructionObserverInlines.h"
-#include "JSNodeCustomInlines.h"
 #include "LocalFrame.h"
 #include "NodeDocument.h"
 #include "Page.h"
@@ -82,8 +81,10 @@ void XSLStyleSheet::clearOwnerNode()
 WebCoreOpaqueRoot XSLStyleSheet::opaqueRootForGCThread()
 {
     Locker locker { m_opaqueRootLockForGC };
-    if (m_ownerNode)
-        return root(m_ownerNode.get());
+    // Cannot ref on the GC thread. The owner node calls clearOwnerNode(), which takes the lock, before it goes away.
+    // The node form, as CSSStyleSheet::opaqueRootForGCThread() (INTERFACE-CHANGES P5-L2C5).
+    if (SUPPRESS_UNCOUNTED_LOCAL SUPPRESS_UNCHECKED_LOCAL Node* ownerNode = m_ownerNode.get())
+        return WebCoreOpaqueRoot::forNode(*ownerNode);
     return WebCoreOpaqueRoot { this };
 }
 
@@ -102,7 +103,7 @@ void XSLStyleSheet::checkLoaded()
         return;
     if (RefPtr styleSheet = parentStyleSheet())
         styleSheet->checkLoaded();
-    if (RefPtr ownerNode = this->ownerNode())
+    if (auto* ownerNode = this->ownerNode())
         ownerNode->sheetLoaded();
 }
 
@@ -135,7 +136,7 @@ void XSLStyleSheet::clearXSLStylesheetDocument()
 
 CachedResourceLoader* XSLStyleSheet::cachedResourceLoader()
 {
-    RefPtr document = ownerDocument();
+    auto* document = ownerDocument();
     if (!document)
         return nullptr;
     return &document->cachedResourceLoader();
@@ -282,7 +283,7 @@ void XSLStyleSheet::setParentStyleSheet(XSLStyleSheet* parent)
 Document* XSLStyleSheet::ownerDocument()
 {
     for (RefPtr styleSheet = this; styleSheet; styleSheet = styleSheet->parentStyleSheet()) {
-        if (RefPtr node = styleSheet->ownerNode())
+        if (auto* node = styleSheet->ownerNode())
             return &node->document();
     }
     return nullptr;

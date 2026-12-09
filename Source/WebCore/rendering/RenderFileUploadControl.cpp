@@ -73,7 +73,7 @@ void RenderFileUploadControl::updateFromElement()
 {
     ASSERT(inputElement().isFileUpload());
 
-    if (RefPtr button = uploadButton()) {
+    if (auto* button = uploadButton()) {
         bool newCanReceiveDroppedFilesState = inputElement().canReceiveDroppedFiles();
         if (m_canReceiveDroppedFiles != newCanReceiveDroppedFilesState) {
             m_canReceiveDroppedFiles = newCanReceiveDroppedFilesState;
@@ -133,7 +133,7 @@ std::pair<LayoutUnit, LayoutUnit> RenderFileUploadControl::computeIntrinsicLogic
     const String label = theme().fileListDefaultLabel(inputElement().multiple());
     auto labelTextRun = constructTextRun(label, style, ExpansionBehavior::allowRightOnly());
     float defaultLabelWidth = font.width(labelTextRun);
-    if (RefPtr button = uploadButton()) {
+    if (GCKeepAlivePtr button = uploadButton()) {
         if (CheckedPtr buttonRenderer = dynamicDowncast<RenderBox>(button->renderer()))
             defaultLabelWidth += buttonRenderer->maxContentLogicalWidthContribution() + afterButtonSpacing;
     }
@@ -172,7 +172,7 @@ HTMLInputElement* RenderFileUploadControl::uploadButton() const
 
 String RenderFileUploadControl::buttonValue()
 {
-    if (RefPtr button = uploadButton())
+    if (auto* button = uploadButton())
         return button->value();
     
     return String();
@@ -180,7 +180,7 @@ String RenderFileUploadControl::buttonValue()
 
 String RenderFileUploadControl::fileTextValue() const
 {
-    Ref input = inputElement();
+    GCKeepAliveRef input = inputElement();
     if (!input->files())
         return { };
     auto& fontCascade = style().fontCascade();

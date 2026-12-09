@@ -239,7 +239,7 @@ void WebKitMediaKeySession::sendError(MediaKeyErrorCode errorCode, uint32_t syst
 
 String WebKitMediaKeySession::mediaKeysStorageDirectory() const
 {
-    RefPtr document = downcast<Document>(scriptExecutionContext());
+    GCKeepAlivePtr document = downcast<Document>(scriptExecutionContext());
     return document ? document->mediaKeysStorageDirectory() : emptyString();
 }
 

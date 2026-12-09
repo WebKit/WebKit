@@ -62,7 +62,7 @@ bool InsertLineBreakCommand::shouldUseBreakElement(const Position& position)
     // An editing position like [input, 0] actually refers to the position before
     // the input element, and in that case we need to check the input element's
     // parent's renderer.
-    RefPtr node = position.parentAnchoredEquivalent().deprecatedNode();
+    GCKeepAlivePtr node = position.parentAnchoredEquivalent().deprecatedNode();
     return node && node->renderer() && !node->renderer()->style().preserveNewline();
 }
 
@@ -136,7 +136,7 @@ void InsertLineBreakCommand::doApply()
             if (textNode->isConnected())
                 insertTextIntoNode(*textNode, 0, nonBreakingSpaceString());
             else {
-                auto nbspNode = document->createTextNode(String { nonBreakingSpaceString() });
+                Ref nbspNode = document->createTextNode(String { nonBreakingSpaceString() });
                 insertNodeAt(nbspNode.copyRef(), positionBeforeTextNode);
                 endingPosition = firstPositionInNode(nbspNode);
             }

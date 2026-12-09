@@ -90,7 +90,7 @@ bool ApplicationManifestLoader::startLoading()
     options.destination = FetchOptions::Destination::Manifest;
     options.sameOriginDataURLFlag = SameOriginDataURLFlag::Set;
     CachedResourceRequest request(WTF::move(resourceRequest), options);
-    Ref document = *frame->document();
+    GCKeepAliveRef document = *frame->document();
     request.updateForAccessControl(document);
 
     auto cachedResource = protect(document->cachedResourceLoader())->requestApplicationManifest(WTF::move(request));
@@ -121,7 +121,7 @@ std::optional<ApplicationManifest>& ApplicationManifestLoader::processManifest()
             auto manifestURL = m_url;
             auto documentURL = protect(m_documentLoader)->url();
             RefPtr frame = m_documentLoader->frame();
-            RefPtr document = frame ? frame->document() : nullptr;
+            GCKeepAlivePtr document = frame ? frame->document() : nullptr;
             m_processedManifest = resource->process(manifestURL, documentURL, document.get());
         }
     }

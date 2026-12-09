@@ -1,0 +1,11 @@
+A node's event listeners are visited from the node's own cell. A listener added through an isolated-world wrapper (an out-of-line wrapper, which only keeps the node's cell alive) must write-barrier the node's cell: here the node is old, the listener functions are young and reachable only through the node's listeners, and only Eden collections run.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS evaluateInWorld(`globalThis.calls = 0; globalThis.keep = []; for (let i = 0; i < ${count}; ++i) { const node = document.getElementById('target' + i); keep.push(node); node.addEventListener('custom', function() { ++globalThis.calls; }); node.onclick = function() { ++globalThis.calls; }; } 'ok'`) is "ok"
+PASS evaluateInWorld('String(globalThis.calls)') is "40"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

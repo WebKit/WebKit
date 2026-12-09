@@ -703,7 +703,7 @@ void SVGTextLayoutAlgorithm::applyTextLength()
         if (element.isTextPath || element.start == element.end)
             continue;
 
-        auto elementTextLength = textLength(protect(*element.element));
+        auto elementTextLength = textLength(*element.element);
         if (!elementTextLength)
             continue;
 
@@ -894,7 +894,7 @@ void SVGTextLayoutAlgorithm::positionOnPaths()
 
         auto pathSpacing = 0.f;
         auto scaling = 1.f;
-        if (auto elementTextLength = textLength(protect(*m_elements[textPath.elementIndex].element))) {
+        if (auto elementTextLength = textLength(*m_elements[textPath.elementIndex].element)) {
             auto advanceIsAdjusted = false;
             if (elementTextLength->lengthAdjust == SVGLengthAdjustSpacing) {
                 if (auto characterCount = typographicCharacterCount(range); characterCount > 1) {

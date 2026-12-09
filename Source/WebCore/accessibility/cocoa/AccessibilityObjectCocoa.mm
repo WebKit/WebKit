@@ -164,7 +164,7 @@ RetainPtr<NSArray> AccessibilityObject::contentForRange(const SimpleRange& range
             if (auto attrString = attributedStringCreate(node.get(), it.text(), it.range(), spellCheck))
                 [result addObject:attrString.get()];
         } else {
-            if (RefPtr replacedNode = it.node()) {
+            if (GCKeepAlivePtr replacedNode = it.node()) {
                 CheckedPtr cache = axObjectCache();
                 if (RefPtr object = cache ? cache->getOrCreate(*replacedNode) : nullptr)
                     addObjectWrapperToArray(*object, result.get());

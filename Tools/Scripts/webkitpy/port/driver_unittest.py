@@ -137,6 +137,23 @@ class DriverTest(unittest.TestCase):
         self.assertEqual(driver.uri_to_test('https://localhost:9443/WebKit/bar2.https.html'), 'http/wpt/bar2.https.html')
         self.assertEqual(driver.uri_to_test('http://127.0.0.1:8000/root/foo/bar.html'), 'foo/bar.html')
 
+    def test_parse_world_leaks_output_with_gc_dom_pins(self):
+        port = self.make_port()
+        driver = Driver(port, None, pixel_tests=False)
+        output = driver._parse_world_leaks_output(
+            'TEST: file://%s/foo/bar.html\n'
+            'ABANDONED DOCUMENT: file://%s/foo/bar.html\n'
+            'ABANDONED DOCUMENT: about:blank\n'
+            'GC DOM PIN: MouseEvent 1\n'
+            'GC DOM PIN: StaticNodeList 2\n'
+            'GC DOM PIN: MouseEvent 1\n' % (port.layout_tests_dir(), port.layout_tests_dir()))
+        self.assertEqual(dict(output.world_leaks_dict), {'foo/bar.html': ['file://%s/foo/bar.html' % port.layout_tests_dir(), 'about:blank']})
+        self.assertEqual(output.gc_dom_pins, [('MouseEvent', 1), ('StaticNodeList', 2), ('MouseEvent', 1)])
+
+        output = driver._parse_world_leaks_output('no abandoned documents\n')
+        self.assertEqual(dict(output.world_leaks_dict), {})
+        self.assertEqual(output.gc_dom_pins, [])
+
     def test_command_from_driver_input_strips_variant_from_absolute_path(self):
         port = self.make_port()
         driver = Driver(port, None, pixel_tests=False)

@@ -28,43 +28,45 @@
 
 #if ENABLE(VIDEO)
 
+#include "GCAllocation.h"
+#include "GCMember.h"
+#include "GCObject.h"
 #include "VTTRegion.h"
 
 namespace WebCore {
 
-class VTTRegionList : public RefCounted<VTTRegionList> {
+// GC allocated (GC DOM Phase 5, INTERFACE-CHANGES P5-L1T): a text track's list of regions, traced by the track.
+// It traces its regions. Ref<VTTRegionList> is a pin.
+class VTTRegionList final : public GCObject {
+    WEBCORE_MAKE_GC_ALLOCATED(VTTRegionList);
 public:
+    using GCRootType = VTTRegionList;
+
     static Ref<VTTRegionList> create();
+    ~VTTRegionList(); // Runs at sweep.
 
     bool isSupportedPropertyIndex(unsigned index) const { return index < length(); }
     unsigned length() const;
+
     NODELETE VTTRegion* item(unsigned index) const;
     NODELETE VTTRegion* getRegionById(const String&) const;
 
     void add(Ref<VTTRegion>&&);
     void remove(VTTRegion&);
-
-private:
-    VTTRegionList() = default;
-
     void clear();
 
-    Vector<Ref<VTTRegion>> m_vector;
-};
+    // GC thread.
+    template<typename Visitor> void visitGCMembers(Visitor& visitor) const { m_vector.visit(visitor, *this); }
 
-inline Ref<VTTRegionList> VTTRegionList::create()
-{
-    return adoptRef(*new VTTRegionList);
-}
+private:
+    VTTRegionList();
+
+    GCMemberVector<VTTRegion> m_vector; // Traced.
+};
 
 inline unsigned VTTRegionList::length() const
 {
     return m_vector.size();
-}
-
-inline void VTTRegionList::clear()
-{
-    m_vector.clear();
 }
 
 } // namespace WebCore

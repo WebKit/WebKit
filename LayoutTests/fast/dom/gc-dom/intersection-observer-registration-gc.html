@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script src="../../../resources/js-test.js"></script>
+<script src="resources/removed-frames.js"></script>
+<script>
+description("An IntersectionObserver leaves the document it registered with when it loses its last target or is destroyed, also when its targets are already dead (collected before their death callbacks ran). A document may die with observers still registered: they lose it at the end of that collection, and the document drops their entries. An observation that can never run (a frameless document) does not hold its target. In Debug and under --gc-stress, the documents' destructors check their lists.");
+jsTestIsAsync = true;
+
+var holder = { };
+
+// Frameless documents with an explicit-root observer that observes an element. Nothing references them, so the
+// document, its root and target, and the observer die in the same collection: the observer cannot reach the document
+// to leave its list. The observation never runs (no frame), so the target must not be held until it does.
+function makeFramelessDocumentsWithObservers(count, observers)
+{
+    var identifiers = [];
+    for (var i = 0; i < count; ++i) {
+        var frameless = document.implementation.createHTMLDocument("");
+        var target = frameless.body.appendChild(frameless.createElement("div"));
+        var observer = new IntersectionObserver(function() { }, { root: frameless.body });
+        observer.observe(target);
+        if (observers)
+            observers.push(observer);
+        identifiers.push(internals.documentIdentifier(frameless));
+    }
+    return identifiers;
+}
+
+var framelessDocumentIdentifiers;
+var frameDocumentIdentifiers;
+(async function() {
+    framelessDocumentIdentifiers = makeFramelessDocumentsWithObservers(20);
+    await collectRemovedFrameDocuments(framelessDocumentIdentifiers);
+    shouldBeTrue("aliveDocumentCount(framelessDocumentIdentifiers) <= removedFramesAllowedToSurvive");
+
+    // The same with observers that JS keeps (an observer keeps its root): the documents die with them.
+    holder.observers = [];
+    framelessDocumentIdentifiers = makeFramelessDocumentsWithObservers(20, holder.observers);
+    gc();
+    holder.observers[0].disconnect();
+    holder.observers[1].unobserve(holder.observers[1].root.firstChild);
+    holder.observers = null;
+    await collectRemovedFrameDocuments(framelessDocumentIdentifiers);
+    shouldBeTrue("aliveDocumentCount(framelessDocumentIdentifiers) <= removedFramesAllowedToSurvive");
+    shouldBe("internals.numberOfIntersectionObservers(document)", "0");
+
+    // Removed frames whose observers registered with this document. When a frame's document is collected, its
+    // targets die with it, and so do the observers (the <video>'s is owned by that document).
+    frameDocumentIdentifiers = await loadAndRemoveFrames("resources/intersection-observer-frame.html", frame => frame.contentWindow.observed);
+    await collectRemovedFrameDocuments(frameDocumentIdentifiers);
+    shouldBeTrue("aliveDocumentCount(frameDocumentIdentifiers) <= removedFramesAllowedToSurvive");
+    window.registeredObservers = internals.numberOfIntersectionObservers(document);
+    // Each surviving frame registered two observers.
+    window.maximumRegisteredObservers = 2 * aliveDocumentCount(frameDocumentIdentifiers);
+    shouldBeTrue("registeredObservers <= maximumRegisteredObservers");
+    finishJSTest();
+})();
+</script>
+</body>
+</html>

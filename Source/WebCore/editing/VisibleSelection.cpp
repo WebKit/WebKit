@@ -183,7 +183,7 @@ std::optional<SimpleRange> VisibleSelection::toNormalizedRange() const
     // in the course of running edit commands which modify the DOM.
     // Failing to call this can result in equivalentXXXPosition calls returning
     // incorrect results.
-    protect(m_start.anchorNode()->document())->updateLayout();
+    m_start.anchorNode()->document().updateLayout();
 
     // Check again, because updating layout can clear the selection.
     if (isNoneOrOrphaned())
@@ -254,7 +254,7 @@ Position VisibleSelection::endpointToPreserveWhenExtendedTo(const Position& exte
 
 void VisibleSelection::appendTrailingWhitespace()
 {
-    RefPtr scope = deprecatedEnclosingBlockFlowElement(protect(m_end.deprecatedNode()).get());
+    GCKeepAlivePtr scope = deprecatedEnclosingBlockFlowElement(protect(m_end.deprecatedNode()).get());
     if (!scope)
         return;
 
@@ -504,13 +504,13 @@ Position VisibleSelection::adjustPositionForEnd(const Position& currentPosition,
 
     ASSERT(&currentPosition.containerNode()->treeScope() != treeScope.ptr());
 
-    if (RefPtr ancestor = treeScope->ancestorNodeInThisScope(currentPosition.containerNode())) {
+    if (auto* ancestor = treeScope->ancestorNodeInThisScope(currentPosition.containerNode())) {
         if (ancestor->contains(startContainerNode))
             return positionAfterNode(*ancestor);
         return positionBeforeNode(*ancestor);
     }
 
-    if (RefPtr lastChild = treeScope->rootNode().lastChild())
+    if (auto* lastChild = treeScope->rootNode().lastChild())
         return positionAfterNode(*lastChild);
 
     return Position();
@@ -522,13 +522,13 @@ Position VisibleSelection::adjustPositionForStart(const Position& currentPositio
 
     ASSERT(&currentPosition.containerNode()->treeScope() != treeScope.ptr());
     
-    if (RefPtr ancestor = treeScope->ancestorNodeInThisScope(currentPosition.containerNode())) {
+    if (auto* ancestor = treeScope->ancestorNodeInThisScope(currentPosition.containerNode())) {
         if (ancestor->contains(endContainerNode))
             return positionBeforeNode(*ancestor);
         return positionAfterNode(*ancestor);
     }
 
-    if (RefPtr firstChild = treeScope->rootNode().firstChild())
+    if (auto* firstChild = treeScope->rootNode().firstChild())
         return positionBeforeNode(*firstChild);
 
     return Position();
@@ -536,7 +536,7 @@ Position VisibleSelection::adjustPositionForStart(const Position& currentPositio
 
 static bool isInUserAgentShadowRootOrHasEditableShadowAncestor(Node& node)
 {
-    RefPtr shadowRoot = node.containingShadowRoot();
+    GCKeepAlivePtr shadowRoot = node.containingShadowRoot();
     if (!shadowRoot)
         return false;
 
@@ -555,8 +555,8 @@ void VisibleSelection::adjustSelectionToAvoidCrossingShadowBoundaries()
     if (m_start.isNull() || m_end.isNull())
         return;
 
-    Ref startNode = *m_start.anchorNode();
-    Ref endNode = *m_end.anchorNode();
+    GCKeepAliveRef startNode = *m_start.anchorNode();
+    GCKeepAliveRef endNode = *m_end.anchorNode();
     if (&startNode->treeScope() == &endNode->treeScope())
         return;
 
@@ -589,7 +589,7 @@ void VisibleSelection::adjustSelectionToAvoidCrossingEditingBoundaries()
     auto startRoot = highestEditableRoot(m_start);
     auto endRoot = highestEditableRoot(m_end);
     
-    RefPtr baseEditableAncestor = lowestEditableAncestor(protect(m_base.containerNode()).get());
+    GCKeepAlivePtr baseEditableAncestor = lowestEditableAncestor(protect(m_base.containerNode()).get());
     
     // The base, start and end are all in the same region.  No adjustment necessary.
     if (baseRoot == startRoot && baseRoot == endRoot)
@@ -624,17 +624,17 @@ void VisibleSelection::adjustSelectionToAvoidCrossingEditingBoundaries()
     
         // The selection ends in editable content or non-editable content inside a different editable ancestor, 
         // move backward until non-editable content inside the same lowest editable ancestor is reached.
-        RefPtr endEditableAncestor = lowestEditableAncestor(protect(m_end.containerNode()).get());
+        GCKeepAlivePtr endEditableAncestor = lowestEditableAncestor(protect(m_end.containerNode()).get());
         if (endRoot || endEditableAncestor != baseEditableAncestor) {
             
             Position p = previousVisuallyDistinctCandidate(m_end);
-            RefPtr shadowAncestor = endRoot ? endRoot->shadowHost() : nullptr;
+            GCKeepAlivePtr shadowAncestor = endRoot ? endRoot->shadowHost() : nullptr;
             if (p.isNull() && shadowAncestor)
                 p = positionAfterNode(*shadowAncestor);
             while (p.isNotNull() && !(lowestEditableAncestor(protect(p.containerNode()).get()) == baseEditableAncestor && !isEditablePosition(p))) {
                 RefPtr root = editableRootForPosition(p);
                 shadowAncestor = root ? root->shadowHost() : nullptr;
-                p = isAtomicNode(protect(p.containerNode())) ? positionInParentBeforeNode(protect(*p.containerNode())) : previousVisuallyDistinctCandidate(p);
+                p = isAtomicNode(protect(p.containerNode())) ? positionInParentBeforeNode(keepAlive(*p.containerNode())) : previousVisuallyDistinctCandidate(p);
                 if (p.isNull() && shadowAncestor)
                     p = positionAfterNode(*shadowAncestor);
             }
@@ -649,16 +649,16 @@ void VisibleSelection::adjustSelectionToAvoidCrossingEditingBoundaries()
 
         // The selection starts in editable content or non-editable content inside a different editable ancestor, 
         // move forward until non-editable content inside the same lowest editable ancestor is reached.
-        RefPtr startEditableAncestor = lowestEditableAncestor(protect(m_start.containerNode()).get());
+        GCKeepAlivePtr startEditableAncestor = lowestEditableAncestor(protect(m_start.containerNode()).get());
         if (startRoot || startEditableAncestor != baseEditableAncestor) {
             Position p = nextVisuallyDistinctCandidate(m_start);
-            RefPtr shadowAncestor = startRoot ? startRoot->shadowHost() : nullptr;
+            GCKeepAlivePtr shadowAncestor = startRoot ? startRoot->shadowHost() : nullptr;
             if (p.isNull() && shadowAncestor)
                 p = positionBeforeNode(*shadowAncestor);
             while (p.isNotNull() && !(lowestEditableAncestor(protect(p.containerNode()).get()) == baseEditableAncestor && !isEditablePosition(p))) {
                 RefPtr root = editableRootForPosition(p);
                 shadowAncestor = root ? root->shadowHost() : nullptr;
-                p = isAtomicNode(protect(p.containerNode())) ? positionInParentAfterNode(protect(*p.containerNode())) : nextVisuallyDistinctCandidate(p);
+                p = isAtomicNode(protect(p.containerNode())) ? positionInParentAfterNode(keepAlive(*p.containerNode())) : nextVisuallyDistinctCandidate(p);
                 if (p.isNull() && shadowAncestor)
                     p = positionBeforeNode(*shadowAncestor);
             }
@@ -686,7 +686,7 @@ bool VisibleSelection::isContentEditable() const
 
 bool VisibleSelection::hasEditableStyle() const
 {
-    if (RefPtr containerNode = start().containerNode())
+    if (auto* containerNode = start().containerNode())
         return containerNode->hasEditableStyle();
     return false;
 }
@@ -709,23 +709,23 @@ Node* VisibleSelection::nonBoundaryShadowTreeRootNode() const
 
 bool VisibleSelection::isInPasswordField() const
 {
-    RefPtr textControl = dynamicDowncast<HTMLInputElement>(enclosingTextFormControl(start()));
+    auto* textControl = dynamicDowncast<HTMLInputElement>(enclosingTextFormControl(start()));
     return textControl && textControl->isPasswordField();
 }
 
 bool VisibleSelection::canEnableWritingSuggestions() const
 {
-    if (RefPtr formControl = enclosingTextFormControl(start()))
+    if (auto* formControl = enclosingTextFormControl(start()))
         return formControl->isWritingSuggestionsEnabled();
 
-    RefPtr containerNode = start().containerNode();
+    GCKeepAlivePtr containerNode = start().containerNode();
     if (!containerNode)
         return false;
 
-    if (RefPtr element = dynamicDowncast<Element>(containerNode.get()))
+    if (auto* element = dynamicDowncast<Element>(containerNode.get()))
         return element->isWritingSuggestionsEnabled();
 
-    if (RefPtr element = containerNode->parentElement())
+    if (auto* element = containerNode->parentElement())
         return element->isWritingSuggestionsEnabled();
 
     return false;
@@ -733,7 +733,7 @@ bool VisibleSelection::canEnableWritingSuggestions() const
 
 bool VisibleSelection::isInAutoFilledAndViewableField() const
 {
-    if (RefPtr input = dynamicDowncast<HTMLInputElement>(enclosingTextFormControl(start())))
+    if (auto* input = dynamicDowncast<HTMLInputElement>(enclosingTextFormControl(start())))
         return input->autofilledAndViewable();
     return false;
 }

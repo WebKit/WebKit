@@ -38,10 +38,11 @@ class HTMLMediaElement;
 class LoadableTextTrack;
 
 class HTMLTrackElement final : public HTMLElement, public ActiveDOMObject, public TextTrackClient {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLTrackElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLTrackElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLTrackElement);
 public:
-    static Ref<HTMLTrackElement> create(const QualifiedName&, Document&);
+    // Weak pointer factories besides EventTarget's, cleared when a GC finds the node dead (phase3-spec §7.4).
+    using GCWeakPtrBases = GCWeakPtrBaseList<ContextDestructionObserver, TextTrackClient>;
+    static HTMLTrackElement& create(const QualifiedName&, Document&);
 
     // ActiveDOMObject.
     void ref() const final { HTMLElement::ref(); }
@@ -70,6 +71,9 @@ public:
 
     void scheduleTask(Function<void(HTMLTrackElement&)>&&);
 
+    // GC thread.
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
+
 private:
     HTMLTrackElement(const QualifiedName&, Document&);
     virtual ~HTMLTrackElement();
@@ -93,7 +97,8 @@ private:
 
     bool canLoadURL(const URL&);
 
-    const Ref<LoadableTextTrack> m_track;
+    // Traced, set once by the constructor ([SameObject]). The track holds this element weakly.
+    GCMember<LoadableTextTrack> m_track;
     bool m_loadPending { false };
     bool m_hasRelevantLoadEventsListener { false };
 };

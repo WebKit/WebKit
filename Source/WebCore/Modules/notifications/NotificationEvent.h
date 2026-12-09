@@ -40,7 +40,7 @@ struct NotificationEventInit : ExtendableEventInit {
 };
 
 class NotificationEvent final : public ExtendableEvent {
-    WTF_MAKE_TZONE_ALLOCATED(NotificationEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(NotificationEvent);
 public:
     ~NotificationEvent();
 

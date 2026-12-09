@@ -27,8 +27,7 @@
 namespace WebCore {
 
 class SVGTextPositioningElement : public SVGTextContentElement {
-    WTF_MAKE_TZONE_ALLOCATED(SVGTextPositioningElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGTextPositioningElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGTextPositioningElement);
 public:
     static RefPtr<SVGTextPositioningElement> elementFromRenderer(RenderBoxModelObject&);
 

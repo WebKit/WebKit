@@ -54,7 +54,7 @@ using namespace HTMLNames;
 
 bool appendCaptionTextIfNecessary(Element& element, Vector<AccessibilityText>& textOrder)
 {
-    if (RefPtr tableElement = dynamicDowncast<HTMLTableElement>(element)) {
+    if (GCKeepAlivePtr tableElement = dynamicDowncast<HTMLTableElement>(element)) {
         RefPtr caption = tableElement->caption();
         if (String captionText = caption ? caption->innerText() : emptyString(); !captionText.isEmpty()) {
             textOrder.append(AccessibilityText(WTF::move(captionText), AccessibilityTextSource::LabelByElement));
@@ -137,7 +137,7 @@ HTMLTableElement* tableElementIncludingAncestors(Node* node, RenderObject* rende
     if (auto* childTable = dynamicDowncast<HTMLTableElement>(firstChild->node()))
         return childTable;
     // FIXME: This might find an unrelated parent table element.
-    return ancestorsOfType<HTMLTableElement>(protect(*(firstChild->node()))).first();
+    return ancestorsOfType<HTMLTableElement>(keepAlive(*(firstChild->node()))).first();
 }
 
 bool tableElementIndicatesAccessibleTable(HTMLTableElement& tableElement)
@@ -230,7 +230,7 @@ bool isDataTableWithTraversal(HTMLTableElement& tableElement, AXObjectCache& cac
     std::queue<RefPtr<Element>> elementsToVisit;
     elementsToVisit.push(tableElement);
     while (!elementsToVisit.empty()) {
-        RefPtr currentParent = elementsToVisit.front();
+        auto* currentParent = elementsToVisit.front().get();
         elementsToVisit.pop();
         bool rowIsAllTableHeaderCells = true;
         for (RefPtr currentElement = currentParent ? currentParent->firstElementChild() : nullptr; currentElement; currentElement = currentElement->nextElementSibling()) {
@@ -262,13 +262,13 @@ bool isDataTableWithTraversal(HTMLTableElement& tableElement, AXObjectCache& cac
                         alternatingRowColorCount++;
                     }
                 }
-            } else if (RefPtr cell = dynamicDowncast<HTMLTableCellElement>(currentElement)) {
+            } else if (auto* cell = dynamicDowncast<HTMLTableCellElement>(currentElement)) {
                 cellCount++;
 
                 bool isTHCell = cell->elementName() == ElementName::HTML_th;
                 if (!isTHCell && rowIsAllTableHeaderCells)
                     rowIsAllTableHeaderCells = false;
-                if (RefPtr parentNode = cell->parentNode()) {
+                if (GCKeepAlivePtr parentNode = cell->parentNode()) {
                     auto cellCountForRowIterator = cellCountForEachRow.ensure(parentNode.get(), [&] {
                         // If we don't have an entry for this parent yet, it must be the first column.
                         if (!isTHCell && firstColumnHasAllHeaderCells)
@@ -342,7 +342,7 @@ bool isDataTableWithTraversal(HTMLTableElement& tableElement, AXObjectCache& cac
         }
 
         // If the first row of a multi-row table is comprised of all <th> tags, assume it is a data table.
-        if (firstRow && currentParent == firstRow && rowIsAllTableHeaderCells && cellCountForEachRow.get(currentParent.get()) >= 1 && rowCount >= 2)
+        if (firstRow && currentParent == firstRow && rowIsAllTableHeaderCells && cellCountForEachRow.get(currentParent) >= 1 && rowCount >= 2)
             return true;
     }
 

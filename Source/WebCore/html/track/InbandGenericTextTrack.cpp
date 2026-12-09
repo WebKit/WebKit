@@ -38,34 +38,40 @@
 #include "TextTrackList.h"
 #include "VTTRegionList.h"
 #include <math.h>
-#include <wtf/TZoneMallocInlines.h>
+#include "JSTextTrack.h"
 #include <wtf/text/CString.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(InbandGenericTextTrack);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL_WITH_WRAPPER(InbandGenericTextTrack, TextTrack);
 
-void GenericTextTrackCueMap::add(InbandGenericCueIdentifier inbandCueIdentifier, TextTrackCueGeneric& publicCue)
+void GenericTextTrackCueMap::add(GCOwner owner, InbandGenericCueIdentifier inbandCueIdentifier, TextTrackCueGeneric& publicCue)
 {
-    m_dataToCueMap.add(inbandCueIdentifier, publicCue);
+    if (!m_dataToCueMap.add(inbandCueIdentifier, &publicCue).isNewEntry)
+        return;
     m_cueToDataMap.add(&publicCue, inbandCueIdentifier);
+    m_cues.append(owner, publicCue);
+}
+
+void GenericTextTrackCueMap::remove(GCOwner owner, InbandGenericCueIdentifier inbandCueIdentifier)
+{
+    if (auto* publicCue = m_dataToCueMap.take(inbandCueIdentifier)) {
+        m_cueToDataMap.remove(publicCue);
+        m_cues.removeFirst(owner, *publicCue);
+    }
+}
+
+void GenericTextTrackCueMap::remove(GCOwner owner, TextTrackCue& publicCue)
+{
+    if (auto cueIdentifier = m_cueToDataMap.takeOptional(&publicCue)) {
+        if (auto* cue = m_dataToCueMap.take(*cueIdentifier))
+            m_cues.removeFirst(owner, *cue);
+    }
 }
 
 TextTrackCueGeneric* GenericTextTrackCueMap::find(InbandGenericCueIdentifier inbandCueIdentifier)
 {
     return m_dataToCueMap.get(inbandCueIdentifier);
-}
-
-void GenericTextTrackCueMap::remove(InbandGenericCueIdentifier inbandCueIdentifier)
-{
-    if (auto publicCue = m_dataToCueMap.take(inbandCueIdentifier))
-        m_cueToDataMap.remove(publicCue.get());
-}
-
-void GenericTextTrackCueMap::remove(TextTrackCue& publicCue)
-{
-    if (auto cueIdentifier = m_cueToDataMap.takeOptional(&publicCue))
-        m_dataToCueMap.remove(*cueIdentifier);
 }
 
 inline InbandGenericTextTrack::InbandGenericTextTrack(ScriptExecutionContext& context, InbandTextTrackPrivate& trackPrivate)
@@ -81,6 +87,16 @@ Ref<InbandGenericTextTrack> InbandGenericTextTrack::create(ScriptExecutionContex
 }
 
 InbandGenericTextTrack::~InbandGenericTextTrack() = default;
+
+template<typename Visitor>
+void InbandGenericTextTrack::visitGCMembers(Visitor& visitor) const
+{
+    TextTrack::visitGCMembers(visitor);
+    m_cueMap.visit(visitor, *this);
+}
+
+template void InbandGenericTextTrack::visitGCMembers(JSC::AbstractSlotVisitor&) const;
+template void InbandGenericTextTrack::visitGCMembers(JSC::SlotVisitor&) const;
 
 void InbandGenericTextTrack::updateCueFromCueData(TextTrackCueGeneric& cue, InbandGenericCue& inbandCue)
 {
@@ -152,7 +168,7 @@ void InbandGenericTextTrack::addGenericCue(InbandGenericCue& inbandCue)
     INFO_LOG(LOGIDENTIFIER, "added cue: ", cue.get());
 
     if (inbandCue.status() != GenericCueData::Status::Complete)
-        m_cueMap.add(inbandCue.uniqueId(), cue);
+        m_cueMap.add(*this, inbandCue.uniqueId(), cue);
 
     addCue(WTF::move(cue));
 }
@@ -166,7 +182,7 @@ void InbandGenericTextTrack::updateGenericCue(InbandGenericCue& inbandCue)
     updateCueFromCueData(*cue, inbandCue);
 
     if (inbandCue.status() == GenericCueData::Status::Complete)
-        m_cueMap.remove(inbandCue.uniqueId());
+        m_cueMap.remove(*this, inbandCue.uniqueId());
 }
 
 void InbandGenericTextTrack::removeGenericCue(InbandGenericCue& inbandCue)
@@ -184,7 +200,7 @@ ExceptionOr<void> InbandGenericTextTrack::removeCue(TextTrackCue& cue)
 {
     auto result = TextTrack::removeCue(cue);
     if (!result.hasException())
-        m_cueMap.remove(cue);
+        m_cueMap.remove(*this, cue);
     return result;
 }
 
@@ -235,7 +251,7 @@ RefPtr<TextTrackCue> InbandGenericTextTrack::cueToExtend(TextTrackCue& newCue)
 
 void InbandGenericTextTrack::newCuesParsed()
 {
-    RefPtr document = dynamicDowncast<Document>(scriptExecutionContext());
+    auto* document = dynamicDowncast<Document>(scriptExecutionContext());
     if (!document)
         return;
 

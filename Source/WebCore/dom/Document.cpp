@@ -33,7 +33,6 @@
 #include "AnimationTimelinesController.h"
 #include "ApplicationManifest.h"
 #include "AriaNotifyOptions.h"
-#include "AsyncNodeDeletionQueueInlines.h"
 #include "Attr.h"
 #include "BeforeUnloadEvent.h"
 #include "CDATASection.h"
@@ -122,7 +121,7 @@
 #include "FrameInlines.h"
 #include "FrameLoader.h"
 #include "FrameMemoryMonitor.h"
-#include "GCReachableRef.h"
+#include "GarbageCollectionController.h"
 #include "GPUCanvasContext.h"
 #include "GenericCachedHTMLCollection.h"
 #include "GraphicsTypes.h"
@@ -180,6 +179,7 @@
 #include "JSCustomElementInterface.h"
 #include "JSDOMWindowBase.h"
 #include "JSDOMWindowCustom.h"
+#include "JSDocument.h"
 #include "JSLazyEventListener.h"
 #include "JSViewTransitionUpdateCallback.h"
 #include "KeyboardEvent.h"
@@ -387,6 +387,10 @@
 #include <JavaScriptCore/ScriptCallStack.h>
 #include <JavaScriptCore/VM.h>
 #include <JavaScriptCore/WeakInlines.h>
+#include "GCFinalization.h"
+#include "WebCoreOpaqueRootInlines.h"
+#include <JavaScriptCore/AbstractSlotVisitorInlines.h>
+#include <JavaScriptCore/SlotVisitorInlines.h>
 #include <algorithm>
 #include <ctime>
 #include <ranges>
@@ -497,7 +501,9 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(Document);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(Document);
+
+static_assert(gcWeakPtrBasesAreValid<Document>());
 WTF_MAKE_TZONE_ALLOCATED_IMPL(DocumentParserYieldToken);
 
 using namespace HTMLNames;
@@ -507,12 +513,11 @@ static const unsigned cMaxWriteRecursionDepth = 21;
 bool Document::hasEverCreatedAnAXObjectCache = false;
 static const Seconds maxIntervalForUserGestureForwardingAfterMediaFinishesPlaying { 1_s };
 
-// Defined here to avoid including GCReachableRef.h in Document.h
 struct Document::PendingScrollEventTargetList {
     WTF_MAKE_TZONE_ALLOCATED(PendingScrollEventTargetList);
 
 public:
-    Vector<std::pair<GCReachableRef<ContainerNode>, ScrollEventType>> targets;
+    Vector<std::pair<Ref<ContainerNode>, ScrollEventType>> targets;
 };
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(Document::PendingScrollEventTargetList);
@@ -566,7 +571,7 @@ static bool acceptsEditingFocus(const Element& element)
 {
     ASSERT(element.hasEditableStyle());
 
-    RefPtr root = element.rootEditableElement();
+    GCKeepAlivePtr root = element.rootEditableElement();
     RefPtr frame = element.document().frame();
     if (!frame || !root)
         return false;
@@ -641,7 +646,7 @@ void Document::configureSharedLogger()
         return;
 
     bool alwaysOnLoggingAllowed = !allDocumentsMap().isEmpty() && std::ranges::all_of(allDocumentsMap().values(), [](auto& document) {
-        return document->isAlwaysOnLoggingAllowed();
+        return !document || document->isAlwaysOnLoggingAllowed();
     });
     logger->setEnabled(sharedLoggerOwner(), alwaysOnLoggingAllowed);
     bool hasFrontends = InspectorInstrumentationPublic::hasFrontends();
@@ -654,6 +659,14 @@ void Document::addToDocumentsMap()
     ASSERT_UNUSED(addResult, addResult.isNewEntry);
 
     configureSharedLogger();
+
+    // The GC clears both maps' entries when it finds the document dead; drop them afterwards, from the run
+    // loop (phase3-spec §7.2). The identifier can be regenerated, so prune cleared entries instead of a key.
+    runAfterDeath(*this, [] {
+        allDocumentsMap().removeIf([](auto& entry) { return !entry.value; });
+        configureSharedLogger();
+        ScriptExecutionContext::removeClearedEntriesFromContextsMap();
+    });
 }
 
 void Document::removeFromDocumentsMap()
@@ -669,9 +682,9 @@ auto Document::allDocumentsMap() -> DocumentsMap&
     return documents;
 }
 
-auto Document::allDocuments() -> DocumentsMap::ValuesIteratorRange
+auto Document::allDocuments() -> AllDocumentsRange
 {
-    return allDocumentsMap().values();
+    return AllDocumentsRange { allDocumentsMap() };
 }
 
 static inline IntDegrees currentOrientation(LocalFrame* frame)
@@ -829,30 +842,110 @@ void Document::createNewIdentifier()
     addToDocumentsMap();
 }
 
-Ref<Document> Document::create(Document& contextDocument)
+Document& Document::create(Document& contextDocument)
 {
     return create(contextDocument, URL(), contextDocument.securityOriginPolicy());
 }
 
-Ref<Document> Document::create(Document& contextDocument, const URL& url, RefPtr<SecurityOriginPolicy>&& securityOriginPolicy)
+Document& Document::create(Document& contextDocument, const URL& url, RefPtr<SecurityOriginPolicy>&& securityOriginPolicy)
 {
-    Ref document = adoptRef(*new Document(contextDocument, url, WTF::move(securityOriginPolicy)));
+    GCKeepAliveRef document = *new Document(contextDocument, url, WTF::move(securityOriginPolicy));
     document->addToContextsMap();
     return document;
 }
 
-Ref<Document> Document::createNonRenderedPlaceholder(LocalFrame& frame, const URL& url)
+Document& Document::createNonRenderedPlaceholder(LocalFrame& frame, const URL& url)
 {
-    auto document = adoptRef(*new Document(&frame, frame.settings(), url, { }, { ConstructionFlag::NonRenderedPlaceholder }));
+    GCKeepAliveRef document = *new Document(&frame, frame.settings(), url, { }, { ConstructionFlag::NonRenderedPlaceholder });
     document->addToContextsMap();
     return document;
+}
+
+template<typename Visitor>
+void Document::visitGCMembers(Visitor& visitor) const
+{
+    ContainerNode::visitGCMembers(visitor);
+    visitTreeScopeGCMembers(visitor);
+
+    // Owned edges (phase3-spec §8.1, §8.2).
+    m_focusNavigationStartingNode.visit(visitor, *this);
+    m_focusedElement.visit(visitor, *this);
+    m_hoveredElement.visit(visitor, *this);
+    m_activeElement.visit(visitor, *this);
+    m_documentElement.visit(visitor, *this);
+    m_titleElement.visit(visitor, *this);
+    m_transformSourceDocument.visit(visitor, *this);
+    m_templateDocument.visit(visitor, *this);
+    m_documentFragmentForInnerOuterHTML.visit(visitor, *this);
+    m_cssCanvasElements.visit(visitor, *this);
+    m_topLayerElements.visit(visitor, *this);
+    m_autoPopoverList.visit(visitor, *this);
+    m_hintPopoverList.visit(visitor, *this);
+    m_openDialogsList.visit(visitor, *this);
+#if ENABLE(ATTACHMENT_ELEMENT)
+    m_attachmentIdentifierToElementMap.visit(visitor, *this);
+#endif
+    m_implementation.visit(visitor, *this);
+    m_styleSheetList.visit(visitor, *this);
+
+    // Lazily created helpers are published after a store-store fence (ensureEditor(), createHighlightRegistry()).
+    auto visitPublished = [&](const auto& pointer, auto&& visit) {
+        if (auto* object = pointer.get())
+            visit(*Dependency::fence(object).consume(object));
+    };
+    visitPublished(m_editor, [&](const Editor& editor) { editor.visitGCMembers(visitor, *this); });
+    auto visitRegistry = [&](const HighlightRegistry& registry) { registry.visitHighlightsInGCThread(visitor); };
+    visitPublished(m_highlightRegistry, visitRegistry);
+    visitPublished(m_fragmentHighlightRegistry, visitRegistry);
+    visitPublished(m_textExtractionHighlightRegistry, visitRegistry);
+#if ENABLE(APP_HIGHLIGHTS)
+    visitPublished(m_appHighlightRegistry, visitRegistry);
+#endif
+
+    // Wrappers whose liveness is this document as a script execution context (moved from
+    // JSDocument::visitAdditionalChildrenInGCThread).
+    addWebCoreOpaqueRoot(visitor, const_cast<ScriptExecutionContext*>(static_cast<const ScriptExecutionContext*>(this)));
+}
+
+template void Document::visitGCMembers(JSC::SlotVisitor&) const;
+template void Document::visitGCMembers(JSC::AbstractSlotVisitor&) const;
+
+void Document::gcClearWeakPointersOfOwnedObjects() const
+{
+    // GC end, world stopped (GCObject.h). The helpers are destroyed with this document, at sweep. Their ref() forwards to
+    // the document (GCOwnedRef), so a completion handler or task that took a WeakPtr to one in between would pin the
+    // dead document and use it.
+#if ENABLE(FULLSCREEN_API)
+    if (auto* fullscreen = m_fullscreen.get())
+        gcClearWeakPtrFactories<CanMakeWeakPtr<DocumentFullscreen>>(*fullscreen);
+#endif
+#if ENABLE(MODEL_ELEMENT_IMMERSIVE)
+    if (auto* immersive = m_immersive.get())
+        gcClearWeakPtrFactories<CanMakeWeakPtr<DocumentImmersive>>(*immersive);
+#endif
 }
 
 Document::~Document()
 {
-    ASSERT(activeDOMObjectsAreStopped());
+    // At sweep (phase3-spec §7.2). A framed document ran commonTeardown() when it was removed from its frame; a
+    // frameless one cannot run it here: it refs the document's ref-forwarding helpers (DocumentFullscreen,
+    // ScriptRunner, ...), whose ref() goes through the document's weak pointer, which the GC has cleared, and
+    // pinning a dying cell would put it on the pin list. Its active DOM objects learn of the death from
+    // ~ScriptExecutionContext (contextDestroyed()). Everything this document traces may be dead too: the
+    // highlight registries forget their highlights without touching them.
+    m_wasRemovedLastRefCalled = true;
+    for (auto* registry : { m_highlightRegistry.get(), m_fragmentHighlightRegistry.get(), m_textExtractionHighlightRegistry.get() }) {
+        if (registry)
+            registry->clearForDocumentDestruction();
+    }
+#if ENABLE(APP_HIGHLIGHTS)
+    if (m_appHighlightRegistry)
+        m_appHighlightRegistry->clearForDocumentDestruction();
+#endif
+    if (CheckedPtr markers = m_markers.get())
+        markers->detach();
 
-    // RejectedPromiseTracker holds a CheckedRef to us, so it must be destroyed while the CheckedPtr counter is still alive.
+    // RejectedPromiseTracker holds a raw reference to us (GCOwnedRef), so it must be destroyed while this document is still whole.
     removeRejectedPromiseTracker();
 
     if (m_logger)
@@ -868,20 +961,29 @@ Document::~Document()
         ASSERT(m_intersectionObserverData->registrations.isEmpty());
     }
 
+    // GC DOM: this document can die with observers registered: an observer holds the document it registered with
+    // weakly (IntersectionObserver::registeredDocument()) and lost it at the end of the GC that found this document
+    // dead, so it cannot leave the list. Its targets died in that GC too (their death callbacks find no document),
+    // or it was destroyed earlier in this sweep (a null entry). The lists hold observers weakly: drop those entries.
+    // Any other entry would be an observer that thinks it is registered with another document.
+    auto registrationWasCutByGC = [](auto& weakObserver) {
+        RefPtr observer = weakObserver.get();
+        return !observer || !observer->registeredDocument();
+    };
+    m_localIntersectionObservers.removeAllMatching(registrationWasCutByGC);
+    m_remoteIntersectionObservers.removeAllMatching(registrationWasCutByGC);
     ASSERT(m_localIntersectionObservers.isEmpty());
     ASSERT(m_remoteIntersectionObservers.isEmpty());
 
-    removeFromDocumentsMap();
-
-    // We need to remove from the contexts map very early in the destructor so that calling postTask() on this Document from another thread is safe.
-    removeFromContextsMap();
+    // GC DOM: both maps hold this document weakly and their readers null-check, so the document needs no
+    // removal here. Its entries become null at the end of the GC that finds it dead, and the runAfterDeath()
+    // callback registered by addToDocumentsMap() prunes them.
 
     ASSERT(!renderView());
     ASSERT(m_backForwardCacheState != InBackForwardCache);
     ASSERT(!m_parentTreeScope);
-    ASSERT(!m_disabledFieldsetElementsCount);
-    ASSERT(!m_connectedDisabledFieldsetElementsCount);
-    ASSERT(m_ranges.isEmpty());
+    ASSERT(m_disabledFieldsetElements.computeIsEmpty());
+    ASSERT(m_ranges.isEmptyIgnoringNullReferences());
     ASSERT(m_inDocumentShadowRoots.computeIsEmpty());
 
 #if ENABLE(DEVICE_ORIENTATION) && PLATFORM(IOS_FAMILY)
@@ -889,16 +991,19 @@ Document::~Document()
     m_deviceOrientationClient->deviceOrientationControllerDestroyed();
 #endif
 
-    if (m_templateDocument)
-        m_templateDocument->setTemplateDocumentHost(nullptr); // balanced in templateDocument().
-
     // FIXME: Should we reset m_domWindow when we detach from the Frame?
     if (RefPtr window = m_domWindow)
         window->resetUnlessSuspendedForDocumentSuspension();
 
     m_moduleLoader = nullptr;
 
-    removeAllEventListeners();
+    // removeAllEventListeners() walks the children, which are dead too and may be swept, and creates the reporting
+    // scope (a WeakPtr to this dying document) if there is none.
+    EventTarget::removeAllEventListeners();
+    if (RefPtr window = m_domWindow)
+        window->removeAllEventListeners();
+    if (RefPtr reportingScope = m_reportingScope)
+        reportingScope->removeAllObservers();
 
     if (RefPtr eventLoop = std::exchange(m_eventLoop, nullptr))
         eventLoop->removeAssociatedContext(*this);
@@ -917,14 +1022,12 @@ Document::~Document()
 
     m_decoder = nullptr;
 
-    if (m_styleSheetList)
-        m_styleSheetList->detach();
-
     if (CheckedPtr extensionStyleSheets = m_extensionStyleSheets.get())
         extensionStyleSheets->detachFromDocument();
 
     styleScope().clearResolver(); // We need to destroy CSSFontSelector before destroying m_cachedResourceLoader.
-    if (RefPtr fontLoader = m_fontLoader.get())
+    // DocumentFontLoader forwards ref() to this document, which is being swept.
+    if (auto* fontLoader = m_fontLoader.get())
         fontLoader->stopLoadingAndClearFonts();
 
     if (RefPtr fontSelector = m_fontSelector)
@@ -943,89 +1046,11 @@ Document::~Document()
     if (m_whenWindowLoadEventOrDestroyed)
         m_whenWindowLoadEventOrDestroyed();
 
-    RELEASE_ASSERT_WITH_SECURITY_IMPLICATION(m_listsInvalidatedAtDocument.isEmpty());
-    RELEASE_ASSERT_WITH_SECURITY_IMPLICATION(m_collectionsInvalidatedAtDocument.isEmpty());
-
-    for (unsigned count : m_nodeListAndCollectionCounts)
-        ASSERT_UNUSED(count, !count);
+    RELEASE_ASSERT_WITH_SECURITY_IMPLICATION(m_listsInvalidatedAtDocument.isEmptyIgnoringNullReferences());
+    RELEASE_ASSERT_WITH_SECURITY_IMPLICATION(m_collectionsInvalidatedAtDocument.isEmptyIgnoringNullReferences());
 
     // End the loading signpost here in case loadEventEnd never fired.
     WTFEndSignpost(this, NavigationAndPaintTiming);
-
-    RELEASE_ASSERT(!m_referencingNodeCount);
-}
-
-void Document::removedLastRef()
-{
-    RELEASE_ASSERT(m_refCountAndParentBit == s_refCountIncrement);
-
-    ScriptDisallowedScope::InMainThread scriptDisallowedScope;
-    ASSERT_WITH_SECURITY_IMPLICATION(!deletionHasBegun());
-    m_wasRemovedLastRefCalled = true;
-
-    // FIXME: This condition is usually true, and can probably be unconditional.
-    if (m_referencingNodeCount) {
-        RELEASE_ASSERT(renderTreeState() != RenderTreeState::Built);
-        // We must make sure not to be retaining any of our children through
-        // these extra pointers or we will create a reference cycle.
-        m_focusedElement = nullptr;
-        m_hoveredElement = nullptr;
-        m_activeElement = nullptr;
-        m_titleElement = nullptr;
-        m_documentElement = nullptr;
-        m_focusNavigationStartingNode = nullptr;
-        m_userActionElements.clear();
-        m_asyncNodeDeletionQueue.deleteNodesNow();
-#if ENABLE(FULLSCREEN_API)
-        protect(fullscreen())->clear();
-#endif
-#if ENABLE(MODEL_ELEMENT_IMMERSIVE)
-        immersive().clear();
-#endif
-        m_associatedFormControls.clear();
-        m_pendingRenderTreeUpdate = { };
-
-        if (RefPtr fontLoader = m_fontLoader.get())
-            fontLoader->stopLoadingAndClearFonts();
-
-        detachParser();
-
-        RELEASE_ASSERT(m_selection->isNone());
-
-        // removeDetachedChildren() doesn't always unregister IDs,
-        // so tear down scope information up front to avoid having
-        // stale references in the map.
-
-        destroyTreeScopeData();
-        clearQuerySelectorResults();
-        removeDetachedChildren();
-        RELEASE_ASSERT(m_topLayerElements.isEmpty());
-        m_formController = nullptr;
-
-        if (CheckedPtr markers = m_markers.get())
-            markers->detach();
-
-        m_cssCanvasElements.clear();
-    }
-
-    commonTeardown();
-
-    RELEASE_ASSERT_WITH_MESSAGE(m_refCountAndParentBit == s_refCountIncrement,
-        "Please do not escape new references to the Document from inside removedLastRef(). "
-        "Consider using WeakPtr, or enitrely avoiding new work during teardown.");
-
-    if (m_referencingNodeCount) {
-        // Document can be resurrected if m_referencingNodeCount is not 0. When
-        // that happens, release the final overlooking ref that deref()
-        // maintains, so that refCounting can resume from 0.
-        m_refCountAndParentBit -= s_refCountIncrement;
-        return;
-    }
-
-#if ASSERT_ENABLED || ENABLE(SECURITY_ASSERTIONS)
-    m_deletionHasBegun = true;
-#endif
-    delete this;
 }
 
 void Document::commonTeardown()
@@ -1048,7 +1073,7 @@ void Document::commonTeardown()
 
     clearScriptedAnimationController();
 
-    m_documentFragmentForInnerOuterHTML = nullptr;
+    m_documentFragmentForInnerOuterHTML.clear(*this);
     m_frameMemoryMonitor = nullptr;
 
     auto localIntersectionObservers = m_localIntersectionObservers;
@@ -1062,6 +1087,9 @@ void Document::commonTeardown()
         if (RefPtr remoteIntersectionObserver = weakRemoteIntersectionObserver.get())
             remoteIntersectionObserver->disconnect();
     }
+    // A live document: every registered observer is alive (an observer leaves the list when it is destroyed) and has left.
+    ASSERT(m_localIntersectionObservers.isEmpty());
+    ASSERT(m_remoteIntersectionObservers.isEmpty());
 
     auto resizeObservers = m_resizeObservers;
     for (auto& weakResizeObserver : resizeObservers) {
@@ -1102,6 +1130,11 @@ void Document::commonTeardown()
 #endif
 
     m_lazyLoadElementObserver = nullptr;
+
+    // GC DOM: the marker map pins its nodes (HashMap<Ref<Node>, ...>), which are this document's nodes, so a document
+    // with markers would keep itself alive. Detach them here.
+    if (CheckedPtr markers = m_markers.get())
+        markers->detach();
 }
 
 SUPPRESS_NODELETE Quirks& Document::ensureQuirks()
@@ -1202,7 +1235,7 @@ SecurityOrigin& Document::topOrigin() const
     // Keep exact pre-site-isolation behavior to avoid risking changing behavior when site isolation is not enabled.
     if (!settings().siteIsolationEnabled()) {
         ASSERT(mainFrameDocument());
-        return protect(mainFrameDocument())->securityOrigin();
+        return mainFrameDocument()->securityOrigin();
     }
 
     if (isTopDocument())
@@ -1230,7 +1263,7 @@ bool Document::computeHasUnpartitionedStorageAccess(const DocumentLoader* loader
         return false;
 
     if (SecurityPolicy::shouldInheritSecurityOriginFromOwner(m_url)) {
-        RefPtr parentDocument = this->parentDocument();
+        GCKeepAlivePtr parentDocument = this->parentDocument();
         return parentDocument && parentDocument->hasUnpartitionedStorageAccess() && protect(parentDocument->securityOrigin())->isSameOriginAs(*origin);
     }
 
@@ -1290,7 +1323,10 @@ const Editor& Document::editor() const
 Editor& Document::ensureEditor()
 {
     ASSERT(m_constructionDidFinish);
-    lazyInitialize(m_editor, makeUniqueWithoutRefCountedCheck<Editor>(*this));
+    auto editor = makeUniqueWithoutRefCountedCheck<Editor>(*this);
+    // Document::visitGCMembers reads the editor from a GC thread (phase3-spec §11's publication rule).
+    WTF::storeStoreFence();
+    lazyInitialize(m_editor, WTF::move(editor));
     return *m_editor;
 }
 
@@ -1317,13 +1353,13 @@ void Document::setMarkupUnsafe(const String& markup, OptionSet<ParserContentPoli
         // The fast path fails on a DOCTYPE, so it only succeeds in quirks mode.
         // Nothing depends on a new document's mode yet, so skip setCompatibilityMode().
         m_compatibilityMode = DocumentCompatibilityMode::QuirksMode;
-        Ref html = HTMLHtmlElement::create(*this);
-        Ref body = HTMLBodyElement::create(*this);
+        GCKeepAliveRef html = HTMLHtmlElement::create(*this);
+        GCKeepAliveRef body = HTMLBodyElement::create(*this);
         html->appendChild(body);
         body->beginParsingChildren();
         if (tryFastParsingHTMLFragment(StringView { markup }.substring(markup.find(isNotASCIIWhitespace<char16_t>)), *this, body, body, policy)) [[likely]] {
             body->finishParsingChildren();
-            Ref head = HTMLHeadElement::create(*this);
+            GCKeepAliveRef head = HTMLHeadElement::create(*this);
             html->insertBefore(head, body.ptr());
             appendChild(html);
             return;
@@ -1339,11 +1375,11 @@ void Document::setMarkupUnsafe(const String& markup, OptionSet<ParserContentPoli
 
 ExceptionOr<Ref<Document>> Document::parseHTMLUnsafe(Document& context, Variant<Ref<TrustedHTML>, String>&& html)
 {
-    auto stringValueHolder = trustedTypeCompliantString(protect(context.contextDocument()), WTF::move(html), "Document parseHTMLUnsafe"_s);
+    auto stringValueHolder = trustedTypeCompliantString(context.contextDocument(), WTF::move(html), "Document parseHTMLUnsafe"_s);
     if (stringValueHolder.hasException())
         return stringValueHolder.releaseException();
 
-    Ref document = HTMLDocument::create(protect(context.contextDocument()), URL { }, context.securityOriginPolicy());
+    Ref document = HTMLDocument::create(context.contextDocument(), URL { }, context.securityOriginPolicy());
     document->setMarkupUnsafe(stringValueHolder.releaseReturnValue(), { ParserContentPolicy::AllowDeclarativeShadowRoots });
     return { document };
 }
@@ -1418,8 +1454,8 @@ RefPtr<NodeList> Document::resultForSelectorAll(ContainerNode& context, const St
     auto* entry = results->find(selectorString);
     if (!entry)
         return nullptr;
-    if (auto* nodeList = std::get_if<Ref<NodeList>>(&entry->result))
-        return nodeList->copyRef();
+    if (auto* nodeList = std::get_if<WeakPtr<NodeList>>(&entry->result))
+        return nodeList->get();
     return nullptr;
 }
 
@@ -1427,10 +1463,11 @@ void Document::addResultForSelectorAll(ContainerNode& context, const String& sel
 {
     auto& results = ensureQuerySelectorResults(context);
     if (auto* entry = results.find(selectorString)) {
-        entry->result = nodeList;
+        entry->result = WeakPtr<NodeList> { nodeList };
+        entry->hasFirstElement = false;
         return;
     }
-    results.add({ selectorString, nodeList, classNameToMatch });
+    results.add({ selectorString, WeakPtr<NodeList> { nodeList }, false, classNameToMatch });
 }
 
 std::optional<Element*> Document::resultForSelector(ContainerNode& context, const String& selectorString)
@@ -1441,9 +1478,21 @@ std::optional<Element*> Document::resultForSelector(ContainerNode& context, cons
     auto* entry = results->find(selectorString);
     if (!entry)
         return std::nullopt;
-    return WTF::switchOn(entry->result, [](const Ref<NodeList>& nodeList) {
+    bool wasCollected = WTF::switchOn(entry->result, [](const WeakPtr<NodeList>& nodeList) {
+        return !nodeList;
+    }, [&](const WeakPtr<Element, WeakPtrImplWithEventTargetData>& firstElement) {
+        return entry->hasFirstElement && !firstElement;
+    });
+    if (wasCollected) {
+        // The GC collected the list or the element: forget the entry, so that addResultForSelector() can add a new one.
+        results->entries.removeFirstMatching([&](auto& candidate) { return &candidate == entry; });
+        if (results->entries.isEmpty())
+            removeQuerySelectorResults(context);
+        return std::nullopt;
+    }
+    return WTF::switchOn(entry->result, [](const WeakPtr<NodeList>& nodeList) {
         return downcast<Element>(nodeList->item(0));
-    }, [](const RefPtr<Element>& firstElement) {
+    }, [](const WeakPtr<Element, WeakPtrImplWithEventTargetData>& firstElement) {
         return firstElement.get();
     });
 }
@@ -1452,14 +1501,14 @@ void Document::addResultForSelector(ContainerNode& context, const String& select
 {
     auto& results = ensureQuerySelectorResults(context);
     ASSERT(!results.find(selectorString));
-    results.add({ selectorString, firstElement, classNameToMatch });
+    results.add({ selectorString, WeakPtr<Element, WeakPtrImplWithEventTargetData> { firstElement }, !!firstElement, classNameToMatch });
 }
 
 void Document::invalidateQuerySelectorResults(Node& startingNode)
 {
     if (m_querySelectorResults.computeIsEmpty())
         return;
-    for (RefPtr currentNode = startingNode; currentNode; currentNode = currentNode->parentNode()) {
+    for (GCKeepAlivePtr<Node> currentNode = &startingNode; currentNode; currentNode = currentNode->parentNode()) {
         if (!currentNode->hasValidQuerySelectorResults())
             continue;
         m_querySelectorResults.remove(*currentNode);
@@ -1471,7 +1520,7 @@ void Document::invalidateQuerySelectorResultsForClassAttributeChange(Node& start
 {
     if (m_querySelectorResults.computeIsEmpty())
         return;
-    for (RefPtr currentNode = startingNode; currentNode; currentNode = currentNode->parentNode()) {
+    for (GCKeepAlivePtr<Node> currentNode = &startingNode; currentNode; currentNode = currentNode->parentNode()) {
         if (!currentNode->hasValidQuerySelectorResults())
             continue;
         auto it = m_querySelectorResults.find(*currentNode);
@@ -1615,7 +1664,7 @@ void Document::resetActiveLinkColor()
 DOMImplementation& Document::implementation()
 {
     if (!m_implementation)
-        lazyInitialize(m_implementation, makeUniqueWithoutRefCountedCheck<DOMImplementation>(*this));
+        m_implementation.set(*this, DOMImplementation::create(*this));
     return *m_implementation;
 }
 
@@ -1637,11 +1686,11 @@ void Document::childrenChanged(const ChildChange& change)
 #endif
 
     RefPtr newDocumentElement = childrenOfType<Element>(*this).first();
-    if (newDocumentElement == m_documentElement)
+    if (newDocumentElement == m_documentElement.get())
         return;
-    m_documentElement = WTF::move(newDocumentElement);
-    setDocumentElementLanguage(m_documentElement ? protect(m_documentElement)->langFromAttribute() : nullAtom());
-    CheckedPtr htmlDocumentElement = dynamicDowncast<HTMLElement>(m_documentElement.get());
+    m_documentElement.set(*this, WTF::move(newDocumentElement));
+    setDocumentElementLanguage(m_documentElement ? keepAlive(m_documentElement.get())->langFromAttribute() : nullAtom());
+    GCKeepAlivePtr htmlDocumentElement = dynamicDowncast<HTMLElement>(m_documentElement.get());
     setDocumentElementTextDirection(htmlDocumentElement && htmlDocumentElement->usesEffectiveTextDirection()
         ? htmlDocumentElement->effectiveTextDirection() : TextDirection::LTR);
     // The root style used for media query matching depends on the document element.
@@ -1658,7 +1707,7 @@ NODELETE static ALWAYS_INLINE NameValidation::ElementNameKind classifyUnknownEle
     return NameValidation::classifyElementName(name.localName());
 }
 
-static ALWAYS_INLINE Ref<HTMLElement> createUpgradeCandidateElement(Document& document, const QualifiedName& name, NameValidation::ElementNameKind kind)
+static ALWAYS_INLINE HTMLElement& createUpgradeCandidateElement(Document& document, const QualifiedName& name, NameValidation::ElementNameKind kind)
 {
     // HTMLTagNames.in lists builtin SVG/MathML elements with "-" in their names explicitly as HTMLUnknownElement.
     ASSERT(NameValidation::validateCustomElementName(name.localName()) != CustomElementNameValidationStatus::ConflictsWithStandardElementName);
@@ -1666,40 +1715,39 @@ static ALWAYS_INLINE Ref<HTMLElement> createUpgradeCandidateElement(Document& do
     if (kind != NameValidation::ElementNameKind::CustomElementName)
         return HTMLUnknownElement::create(name, document);
 
-    Ref element = HTMLMaybeFormAssociatedCustomElement::create(name, document);
-    element->setIsCustomElementUpgradeCandidate();
+    auto& element = HTMLMaybeFormAssociatedCustomElement::create(name, document);
+    element.setIsCustomElementUpgradeCandidate();
 
     return element;
 }
 
-static ALWAYS_INLINE Ref<HTMLElement> createUpgradeCandidateElement(Document& document, const AtomString& localName, NameValidation::ElementNameKind kind)
+static ALWAYS_INLINE HTMLElement& createUpgradeCandidateElement(Document& document, const AtomString& localName, NameValidation::ElementNameKind kind)
 {
     return createUpgradeCandidateElement(document, QualifiedName { nullAtom(), localName, xhtmlNamespaceURI }, kind);
 }
 
 template<typename NameType>
-static ExceptionOr<Ref<Element>> createHTMLElementWithNameValidation(Document& document, const NameType& name, CustomElementRegistry* registry)
+static ExceptionOr<Element&> createHTMLElementWithNameValidation(Document& document, const NameType& name, CustomElementRegistry* registry)
 {
-    RefPtr element = HTMLElementFactory::createKnownElement(name, document);
-    if (element) [[likely]]
-        return Ref<Element> { element.releaseNonNull() };
+    if (auto* element = HTMLElementFactory::createKnownElement(name, document)) [[likely]]
+        return *element;
 
     if (!registry)
         registry = document.customElementRegistry();
 
     if (registry) {
         if (RefPtr elementInterface = registry->findInterface(name))
-            return elementInterface->constructElementWithFallback(document, *registry, name);
+            return unpinned(elementInterface->constructElementWithFallback(document, *registry, name));
     }
 
     auto kind = classifyUnknownElementName(name);
     if (kind == NameValidation::ElementNameKind::Invalid) [[unlikely]]
         return Exception { ExceptionCode::InvalidCharacterError };
 
-    return Ref<Element> { createUpgradeCandidateElement(document, name, kind) };
+    return createUpgradeCandidateElement(document, name, kind);
 }
 
-ExceptionOr<Ref<Element>> Document::createElementForBindings(const AtomString& name, Variant<String, ElementCreationOptions>&& argument)
+ExceptionOr<Element&> Document::createElementForBindings(const AtomString& name, Variant<String, ElementCreationOptions>&& argument)
 {
     Ref document = *this;
     RefPtr<CustomElementRegistry> registry;
@@ -1714,7 +1762,7 @@ ExceptionOr<Ref<Element>> Document::createElementForBindings(const AtomString& n
         }
     }
 
-    auto result = [&]() -> ExceptionOr<Ref<Element>> {
+    auto result = [&]() -> ExceptionOr<Element&> {
         if (document->isHTMLDocument())
             return createHTMLElementWithNameValidation(document, name.convertToASCIILowercase(), registry.get());
 
@@ -1729,37 +1777,37 @@ ExceptionOr<Ref<Element>> Document::createElementForBindings(const AtomString& n
 
     if (result.hasException())
         return result;
-    Ref element = result.releaseReturnValue();
+    auto& element = result.releaseReturnValue();
     if (registry && registry->isScoped()) [[unlikely]] {
         CustomElementRegistry::addToScopedCustomElementRegistryMap(element, *registry);
         return element;
     }
     if (shouldUseNullRegistry) [[unlikely]]
-        element->setUsesNullCustomElementRegistry();
+        element.setUsesNullCustomElementRegistry();
     return element;
 }
 
-ExceptionOr<Ref<Element>> Document::createElementForBindings(const AtomString& name)
+ExceptionOr<Element&> Document::createElementForBindings(const AtomString& name)
 {
     return createElementForBindings(name, { });
 }
 
-Ref<DocumentFragment> Document::createDocumentFragment()
+DocumentFragment& Document::createDocumentFragment()
 {
     return DocumentFragment::create(*this);
 }
 
-Ref<Text> Document::createTextNode(String&& data)
+Text& Document::createTextNode(String&& data)
 {
     return Text::create(*this, WTF::move(data));
 }
 
-Ref<Comment> Document::createComment(String&& data)
+Comment& Document::createComment(String&& data)
 {
     return Comment::create(*this, WTF::move(data));
 }
 
-ExceptionOr<Ref<CDATASection>> Document::createCDATASection(String&& data)
+ExceptionOr<CDATASection&> Document::createCDATASection(String&& data)
 {
     if (isHTMLDocument())
         return Exception { ExceptionCode::NotSupportedError };
@@ -1770,12 +1818,12 @@ ExceptionOr<Ref<CDATASection>> Document::createCDATASection(String&& data)
     return CDATASection::create(*this, WTF::move(data));
 }
 
-ExceptionOr<Ref<ProcessingInstruction>> Document::createProcessingInstruction(String&& target, String&& data)
+ExceptionOr<ProcessingInstruction&> Document::createProcessingInstruction(String&& target, String&& data)
 {
     return ProcessingInstruction::create(*this, AtomString { WTF::move(target) }, WTF::move(data));
 }
 
-Ref<Text> Document::createEditingTextNode(String&& text)
+Text& Document::createEditingTextNode(String&& text)
 {
     return Text::createEditingText(*this, WTF::move(text));
 }
@@ -1811,11 +1859,11 @@ ExceptionOr<Ref<Node>> Document::importNode(Node& nodeToImport, Variant<bool, Im
     case NodeType::ProcessingInstruction:
     case NodeType::Comment:
     case NodeType::DocumentType:
-        return nodeToImport.cloneNodeInternal(*this, subtree ? Node::CloningOperation::Everything : Node::CloningOperation::SelfWithShadowTree, registry.get());
+        return Ref { nodeToImport.cloneNodeInternal(*this, subtree ? Node::CloningOperation::Everything : Node::CloningOperation::SelfWithShadowTree, registry.get()) };
 
     case NodeType::Attribute: {
         auto& attribute = uncheckedDowncast<Attr>(nodeToImport);
-        return Ref<Node> { Attr::create(protect(documentScope()), attribute.qualifiedName(), attribute.value()) };
+        return Ref<Node> { Attr::create(documentScope(), attribute.qualifiedName(), attribute.value()) };
     }
     case NodeType::Document: // Can't import a document into another document.
         break;
@@ -1832,7 +1880,7 @@ ExceptionOr<Ref<Node>> Document::adoptNode(Node& source)
         return Exception { ExceptionCode::NotSupportedError };
     case NodeType::Attribute: {
         auto& attr = uncheckedDowncast<Attr>(source);
-        if (RefPtr element = attr.ownerElement()) {
+        if (GCKeepAlivePtr element = attr.ownerElement()) {
             auto result = element->removeAttributeNode(attr);
             if (result.hasException())
                 return result.releaseException();
@@ -1860,11 +1908,11 @@ ExceptionOr<Ref<Node>> Document::adoptNode(Node& source)
     return Ref<Node> { source };
 }
 
-static Ref<HTMLElement> createFallbackHTMLElement(Document& document, CustomElementRegistry* registry, const QualifiedName& name)
+static HTMLElement& createFallbackHTMLElement(Document& document, CustomElementRegistry* registry, const QualifiedName& name)
 {
     if (registry) {
         if (RefPtr elementInterface = registry->findInterface(name)) {
-            Ref element = elementInterface->createElement(document);
+            GCKeepAliveRef element = unpinned(elementInterface->createElement(document));
             if (!name.prefix().isEmpty())
                 element->setPrefixForCustomElementUpgrade(name.prefix());
             element->setIsCustomElementUpgradeCandidate();
@@ -1876,26 +1924,26 @@ static Ref<HTMLElement> createFallbackHTMLElement(Document& document, CustomElem
 }
 
 // FIXME: This should really be in a possible ElementFactory class.
-Ref<Element> Document::createElement(const QualifiedName& name, bool createdByParser, CustomElementRegistry* registry)
+Element& Document::createElement(const QualifiedName& name, bool createdByParser, CustomElementRegistry* registry)
 {
-    RefPtr<Element> element;
+    Element* element = nullptr;
 
     // FIXME: Use registered namespaces and look up in a hash to find the right factory.
     if (name.namespaceURI() == xhtmlNamespaceURI) {
         element = HTMLElementFactory::createKnownElement(name, *this, createdByParser);
         if (!element) [[unlikely]]
-            element = createFallbackHTMLElement(*this, registry, name);
+            element = &createFallbackHTMLElement(*this, registry, name);
     } else if (name.namespaceURI() == SVGNames::svgNamespaceURI)
-        element = SVGElementFactory::createElement(name, *this, createdByParser);
+        element = &SVGElementFactory::createElement(name, *this, createdByParser);
 #if ENABLE(MATHML)
     else if (settings().mathMLEnabled() && name.namespaceURI() == MathMLNames::mathmlNamespaceURI)
-        element = MathMLElementFactory::createElement(name, *this, createdByParser);
+        element = &MathMLElementFactory::createElement(name, *this, createdByParser);
 #endif
 
     if (element)
         m_sawElementsInKnownNamespaces = true;
     else
-        element = Element::create(name, *this);
+        element = &Element::create(name, *this);
 
     if (registry && registry->isScoped()) [[unlikely]]
         CustomElementRegistry::addToScopedCustomElementRegistryMap(*element, *registry);
@@ -1903,7 +1951,7 @@ Ref<Element> Document::createElement(const QualifiedName& name, bool createdByPa
     // <image> uses imgTag so we need a special rule.
     ASSERT((name.matches(imageTag) && element->tagQName().matches(imgTag) && element->tagQName().prefix() == name.prefix()) || name == element->tagQName());
 
-    return element.releaseNonNull();
+    return *element;
 }
 
 CustomElementRegistry* Document::effectiveGlobalCustomElementRegistry()
@@ -1913,7 +1961,7 @@ CustomElementRegistry* Document::effectiveGlobalCustomElementRegistry()
     return customElementRegistry();
 }
 
-ExceptionOr<Ref<Element>> Document::createElementNS(const AtomString& namespaceURI, const AtomString& qualifiedName, Variant<String, ElementCreationOptions>&& argument)
+ExceptionOr<Element&> Document::createElementNS(const AtomString& namespaceURI, const AtomString& qualifiedName, Variant<String, ElementCreationOptions>&& argument)
 {
     Ref document = *this;
     RefPtr<CustomElementRegistry> registry;
@@ -1928,7 +1976,7 @@ ExceptionOr<Ref<Element>> Document::createElementNS(const AtomString& namespaceU
         }
     }
 
-    auto opportunisticallyMatchedBuiltinElement = ([&]() -> RefPtr<Element> {
+    auto* opportunisticallyMatchedBuiltinElement = ([&]() -> Element* {
         if (namespaceURI == xhtmlNamespaceURI)
             return HTMLElementFactory::createKnownElement(qualifiedName, document, /* createdByParser */ false);
         if (namespaceURI == SVGNames::svgNamespaceURI)
@@ -1940,9 +1988,9 @@ ExceptionOr<Ref<Element>> Document::createElementNS(const AtomString& namespaceU
         return nullptr;
     })();
 
-    auto result = [&]() -> ExceptionOr<Ref<Element>> {
+    auto result = [&]() -> ExceptionOr<Element&> {
         if (opportunisticallyMatchedBuiltinElement) [[likely]]
-            return opportunisticallyMatchedBuiltinElement.releaseNonNull();
+            return *opportunisticallyMatchedBuiltinElement;
 
         auto parseResult = NameValidation::parseQualifiedElementName(namespaceURI, qualifiedName);
         if (parseResult.hasException())
@@ -1959,17 +2007,17 @@ ExceptionOr<Ref<Element>> Document::createElementNS(const AtomString& namespaceU
 
     if (result.hasException())
         return result;
-    Ref element = result.releaseReturnValue();
+    auto& element = result.releaseReturnValue();
     if (registry && registry->isScoped()) [[unlikely]] {
         CustomElementRegistry::addToScopedCustomElementRegistryMap(element, *registry);
         return element;
     }
     if (shouldUseNullRegistry) [[unlikely]]
-        element->setUsesNullCustomElementRegistry();
+        element.setUsesNullCustomElementRegistry();
     return element;
 }
 
-ExceptionOr<Ref<Element>> Document::createElementNS(const AtomString& namespaceURI, const AtomString& qualifiedName)
+ExceptionOr<Element&> Document::createElementNS(const AtomString& namespaceURI, const AtomString& qualifiedName)
 {
     return createElementNS(namespaceURI, qualifiedName, { });
 }
@@ -2152,8 +2200,8 @@ void Document::setDocumentElementLanguage(const AtomString& language)
     m_documentElementLanguage = language;
 
     if (oldEffectiveDocumentElementLangauge != effectiveDocumentElementLanguage()) {
-        for (Ref element : std::exchange(m_elementsWithLangAttrMatchingDocumentElement, { }))
-            element->updateEffectiveLangStateAndPropagateToDescendants();
+        for (auto& element : std::exchange(m_elementsWithLangAttrMatchingDocumentElement, { }))
+            element.updateEffectiveLangStateAndPropagateToDescendants();
     }
 
     if (m_contentLanguage == language)
@@ -2248,7 +2296,7 @@ std::optional<BoundaryPoint> Document::caretPositionFromPoint(const LayoutPoint&
 
 #if ENABLE(VIDEO)
     // A hit in built media controls is retargeted to the media element at offset 0, so deferred controls must resolve the same way.
-    if (RefPtr mediaElement = dynamicDowncast<HTMLMediaElement>(*node); mediaElement && mediaElement->hasDeferredMediaControls())
+    if (auto* mediaElement = dynamicDowncast<HTMLMediaElement>(*node); mediaElement && mediaElement->hasDeferredMediaControls())
         return { { *node, 0 } };
 #endif
 
@@ -2288,7 +2336,7 @@ RefPtr<CaretPosition> Document::caretPositionFromPoint(double x, double y, Caret
         return nullptr;
 
     RefPtr anchorNode = position.anchorNode();
-    if (CheckedPtr textFormControl = dynamicDowncast<HTMLTextFormControlElement>(anchorNode->shadowHost())) {
+    if (GCKeepAlivePtr textFormControl = dynamicDowncast<HTMLTextFormControlElement>(anchorNode->shadowHost())) {
         anchorNode = textFormControl.get();
         if ((!anchorNode->isInShadowTree() && !options.shadowRoots.size()) || (anchorNode->isInShadowTree() && options.shadowRoots.contains(Ref(anchorNode->treeScope().rootNode()))))
             return CaretPosition::create(WTF::move(anchorNode), position.offsetInContainerNode());
@@ -2297,7 +2345,7 @@ RefPtr<CaretPosition> Document::caretPositionFromPoint(double x, double y, Caret
     bool adjustPosition = false;
 #if ENABLE(VIDEO)
     // A media element with deferred controls has no shadow content to climb out of, but should resolve like one with built controls.
-    if (RefPtr mediaElement = dynamicDowncast<HTMLMediaElement>(anchorNode))
+    if (auto* mediaElement = dynamicDowncast<HTMLMediaElement>(anchorNode))
         adjustPosition = mediaElement->hasDeferredMediaControls();
 #endif
     while (anchorNode->isInShadowTree() && !(options.shadowRoots.size() && options.shadowRoots.contains(Ref(anchorNode->treeScope().rootNode())))) {
@@ -2325,7 +2373,7 @@ bool Document::isBodyPotentiallyScrollable(HTMLBodyElement& body)
     // the used values are currently not correctly updated. See https://webkit.org/b/182292.
     if (!body.renderer())
         return false;
-    RefPtr documentElement = this->documentElement();
+    GCKeepAlivePtr documentElement = this->documentElement();
     return documentElement->computedStyle()
         && !documentElement->computedStyle()->isOverflowVisible()
         && body.computedStyle()
@@ -2397,7 +2445,12 @@ void Document::updateTitle(const StringWithDirection& title)
     m_title.string = canonicalizedTitle(*this, title.string);
     m_title.direction = title.direction;
 
-    if (!m_updateTitleTaskScheduled) {
+    // The task only tells the frame's document loader (loader() is null without a frame). A document without a frame
+    // (DOMImplementation.createHTMLDocument(), DOMParser, XMLHttpRequest's responseXML) queues nothing: the task would
+    // pin the document and associate it with its window event loop until the task runs, and a script that creates
+    // thousands of such documents in one task leaves thousands of tasks, each followed by a microtask checkpoint that
+    // visits every context associated with the event loop.
+    if (!m_updateTitleTaskScheduled && m_frame) {
         eventLoop().queueTask(TaskSource::DOMManipulation, [protectedThis = Ref { *this }, this]() mutable {
             m_updateTitleTaskScheduled = false;
             if (RefPtr documentLoader = loader())
@@ -2417,9 +2470,9 @@ void Document::updateTitleFromTitleElement()
         return;
     }
 
-    if (RefPtr htmlTitle = dynamicDowncast<HTMLTitleElement>(*m_titleElement))
+    if (GCKeepAlivePtr htmlTitle = dynamicDowncast<HTMLTitleElement>(*m_titleElement))
         updateTitle(htmlTitle->textWithDirection());
-    else if (RefPtr svgTitle = dynamicDowncast<SVGTitleElement>(*m_titleElement)) {
+    else if (GCKeepAlivePtr svgTitle = dynamicDowncast<SVGTitleElement>(*m_titleElement)) {
         // FIXME: Does the SVG title element have a text direction?
         updateTitle({ svgTitle->textContent(), TextDirection::LTR });
     }
@@ -2427,33 +2480,33 @@ void Document::updateTitleFromTitleElement()
 
 void Document::setTitle(String&& title)
 {
-    RefPtr element = documentElement();
-    if (RefPtr svgElement = dynamicDowncast<SVGSVGElement>(element.get())) {
+    GCKeepAlivePtr element = documentElement();
+    if (GCKeepAlivePtr svgElement = dynamicDowncast<SVGSVGElement>(element.get())) {
         if (!m_titleElement) {
             Ref titleElement = SVGTitleElement::create(SVGNames::titleTag, *this);
-            m_titleElement = titleElement.copyRef();
+            m_titleElement.set(*this, titleElement.copyRef());
             svgElement->insertBefore(titleElement, protect(svgElement->firstChild()));
         }
         // insertBefore above may have ran scripts which removed m_titleElement.
-        if (RefPtr titleElement = m_titleElement)
+        if (auto* titleElement = m_titleElement.get())
             titleElement->setTextContent(WTF::move(title));
     } else if (is<HTMLElement>(element)) {
         std::optional<String> oldTitle;
         if (!m_titleElement) {
-            RefPtr headElement = head();
+            auto* headElement = head();
             if (!headElement)
                 return;
             Ref titleElement = HTMLTitleElement::create(HTMLNames::titleTag, *this);
-            m_titleElement = titleElement.copyRef();
+            m_titleElement.set(*this, titleElement.copyRef());
             headElement->appendChild(titleElement);
         } else
-            oldTitle = protect(m_titleElement)->textContent();
+            oldTitle = keepAlive(m_titleElement.get())->textContent();
 
         // appendChild above may have run scripts which removed m_titleElement.
         if (!m_titleElement)
             return;
 
-        Ref titleElement = *m_titleElement;
+        GCKeepAliveRef titleElement = *m_titleElement;
         titleElement->setTextContent(String { title });
         CheckedPtr textManipulationController = textManipulationControllerIfExists();
         if (textManipulationController) [[unlikely]] {
@@ -2504,16 +2557,16 @@ void Document::updateTitleElement(Element& changingTitleElement)
     // Documents with SVG document elements use SVG title rules.
     auto selectTitleElement = is<SVGSVGElement>(documentElement())
         ? selectNewTitleElement<SVGTitleElement> : selectNewTitleElement<HTMLTitleElement>;
-    RefPtr newTitleElement = selectTitleElement(*this, protect(m_titleElement).get(), changingTitleElement);
-    if (m_titleElement == newTitleElement)
+    RefPtr newTitleElement = selectTitleElement(*this, protect(m_titleElement.get()).get(), changingTitleElement);
+    if (m_titleElement.get() == newTitleElement)
         return;
-    m_titleElement = WTF::move(newTitleElement);
+    m_titleElement.set(*this, WTF::move(newTitleElement));
     updateTitleFromTitleElement();
 }
 
 void Document::titleElementAdded(Element& titleElement)
 {
-    if (m_titleElement == &titleElement)
+    if (m_titleElement.get() == &titleElement)
         return;
 
     updateTitleElement(titleElement);
@@ -2521,7 +2574,7 @@ void Document::titleElementAdded(Element& titleElement)
 
 void Document::titleElementRemoved(Element& titleElement)
 {
-    if (m_titleElement != &titleElement)
+    if (m_titleElement.get() != &titleElement)
         return;
 
     updateTitleElement(titleElement);
@@ -2529,7 +2582,7 @@ void Document::titleElementRemoved(Element& titleElement)
 
 void Document::titleElementTextChanged(Element& titleElement)
 {
-    if (m_titleElement != &titleElement)
+    if (m_titleElement.get() != &titleElement)
         return;
 
     updateTitleFromTitleElement();
@@ -2621,7 +2674,6 @@ void Document::unregisterMediaElement(HTMLMediaElement& element)
 
 void Document::forEachMediaElement(NOESCAPE const Function<void(HTMLMediaElement&)>& function)
 {
-    ASSERT(!m_mediaElements.hasNullReferences());
     m_mediaElements.forEach([&](auto& element) {
         function(element);
     });
@@ -2820,7 +2872,7 @@ void Document::resolveStyle(ResolveStyleType type)
                 protect(renderView())->setStyle(WTF::move(newStyle));
             }
 
-            if (RefPtr documentElement = this->documentElement())
+            if (auto* documentElement = this->documentElement())
                 documentElement->invalidateStyleForSubtree();
         }
 
@@ -3228,8 +3280,8 @@ bool Document::updateLayoutIfDimensionsOutOfDate(Element& element, OptionSet<Dim
     RenderView::RepaintRegionAccumulator repaintRegionAccumulator(protect(renderView()));
 
     // Mimic the structure of updateLayout(), but at each step, see if we have been forced into doing a full layout.
-    if (RefPtr owner = ownerElement()) {
-        if (protect(owner->document())->updateLayoutIfDimensionsOutOfDate(*owner)) {
+    if (GCKeepAlivePtr owner = ownerElement()) {
+        if (owner->document().updateLayoutIfDimensionsOutOfDate(*owner)) {
             updateLayout(layoutOptions, &element);
             return true;
         }
@@ -3435,7 +3487,6 @@ RectEdges<std::optional<float>> Document::pageMarginInPixels(int pageIndex, Floa
 
 void Document::fontsNeedUpdate(FontSelector&)
 {
-    ASSERT_WITH_SECURITY_IMPLICATION(!deletionHasBegun());
     invalidateMatchedPropertiesCacheAndForceStyleRecalc();
     InspectorInstrumentation::fontDataChanged(*this);
 }
@@ -3547,6 +3598,10 @@ void Document::didBecomeCurrentDocumentInFrame()
 
 void Document::frameDestroyed()
 {
+    // A document that was made for this frame but never became (or stopped being) its current document lives
+    // until a GC finds it dead, and may still observe the frame.
+    if (m_frame && m_frame->document() != this)
+        detachFromFrame();
     // detachFromFrame() must be called before destroying the Frame.
     RELEASE_ASSERT(!m_frame);
 
@@ -3609,7 +3664,7 @@ void Document::destroyRenderTree()
     m_pendingRenderTreeUpdate = { };
     m_initialContainingBlockStyle = { };
 
-    if (RefPtr documentElement = m_documentElement)
+    if (auto* documentElement = m_documentElement.get())
         RenderTreeUpdater::tearDownRenderers(*documentElement);
 
     clearChildNeedsStyleRecalc();
@@ -3653,6 +3708,11 @@ void Document::willBeRemovedFromFrame()
 {
     if (m_hasPreparedForDestruction)
         return;
+
+    // Navigation, iframe removal, back/forward cache eviction: the document's nodes are heap cells, so
+    // ask for a collection soon, as WindowProxy destruction does (phase3-spec §14.2). A document in the
+    // back/forward cache is pinned by its CachedFrame.
+    GarbageCollectionController::singleton().garbageCollectSoon();
 
     // Activate any pending fetchLater() requests before the document goes away.
     // Must happen before we start tearing down subsystems the load path relies on
@@ -3722,7 +3782,7 @@ void Document::willBeRemovedFromFrame()
 #endif
 
     if (!m_wheelEventTargets.computeIsEmpty() && parentDocument())
-        protect(parentDocument())->didRemoveEventTargetNode(*this);
+        parentDocument()->didRemoveEventTargetNode(*this);
 
     if (RefPtr mediaQueryMatcher = m_mediaQueryMatcher)
         mediaQueryMatcher->documentDestroyed();
@@ -3737,7 +3797,7 @@ void Document::willBeRemovedFromFrame()
 #endif
 
 #if ENABLE(PICTURE_IN_PICTURE_API)
-    if (RefPtr pictureInPictureElement = m_pictureInPictureElement)
+    if (GCKeepAlivePtr pictureInPictureElement = m_pictureInPictureElement.get())
         protect(HTMLVideoElementPictureInPicture::from(*pictureInPictureElement))->didExitPictureInPicture();
 #endif
 
@@ -3775,7 +3835,7 @@ void Document::removeAllEventListeners()
     protect(reportingScope())->removeAllObservers();
 
     // FIXME: What about disconnected nodes.
-    for (RefPtr node = firstChild(); node; node = NodeTraversal::next(*node))
+    for (auto* node = firstChild(); node; node = NodeTraversal::next(*node))
         node->removeAllEventListeners();
 }
 
@@ -3962,24 +4022,32 @@ bool Document::hasHighlight() const
     ;
 }
 
+Ref<HighlightRegistry> Document::createHighlightRegistry()
+{
+    Ref registry = HighlightRegistry::create(*this);
+    // Document::visitGCMembers reads the registries from a GC thread.
+    WTF::storeStoreFence();
+    return registry;
+}
+
 HighlightRegistry& Document::highlightRegistry()
 {
     if (!m_highlightRegistry)
-        lazyInitialize(m_highlightRegistry, HighlightRegistry::create());
+        lazyInitialize(m_highlightRegistry, createHighlightRegistry());
     return *m_highlightRegistry;
 }
 
 HighlightRegistry& Document::fragmentHighlightRegistry()
 {
     if (!m_fragmentHighlightRegistry)
-        lazyInitialize(m_fragmentHighlightRegistry, HighlightRegistry::create());
+        lazyInitialize(m_fragmentHighlightRegistry, createHighlightRegistry());
     return *m_fragmentHighlightRegistry;
 }
 
 HighlightRegistry& Document::textExtractionHighlightRegistry()
 {
     if (!m_textExtractionHighlightRegistry)
-        lazyInitialize(m_textExtractionHighlightRegistry, HighlightRegistry::create());
+        lazyInitialize(m_textExtractionHighlightRegistry, createHighlightRegistry());
     return *m_textExtractionHighlightRegistry;
 }
 
@@ -3987,7 +4055,7 @@ HighlightRegistry& Document::textExtractionHighlightRegistry()
 HighlightRegistry& Document::appHighlightRegistry()
 {
     if (!m_appHighlightRegistry) {
-        lazyInitialize(m_appHighlightRegistry, HighlightRegistry::create());
+        lazyInitialize(m_appHighlightRegistry, createHighlightRegistry());
         if (RefPtr currentPage = page())
             m_appHighlightRegistry->setHighlightVisibility(currentPage->chrome().client().appHighlightsVisiblility());
     }
@@ -4071,8 +4139,8 @@ void Document::updateHighlightPositions()
     }
 
     for (auto& highlightRegistry : highlightRegistries) {
-        for (Ref highlight : highlightRegistry->map().values())
-            highlight->updateHighlightRangesForRendererIfNeeded(*this);
+        for (auto& entry : highlightRegistry->map())
+            protect(highlightFromMapValue(entry.value))->updateHighlightRangesForRendererIfNeeded(*this);
     }
 }
 
@@ -4325,7 +4393,7 @@ ExceptionOr<void> Document::setBodyOrFrameset(RefPtr<HTMLElement>&& newBody)
     if (!is<HTMLBodyElement>(newBody) && !is<HTMLFrameSetElement>(newBody))
         return Exception { ExceptionCode::HierarchyRequestError };
 
-    RefPtr currentBody = bodyOrFrameset();
+    GCKeepAlivePtr currentBody = bodyOrFrameset();
     if (newBody == currentBody)
         return { };
 
@@ -4333,8 +4401,8 @@ ExceptionOr<void> Document::setBodyOrFrameset(RefPtr<HTMLElement>&& newBody)
         return Exception { ExceptionCode::HierarchyRequestError };
 
     if (currentBody)
-        return protect(documentElement())->replaceChild(*newBody, *currentBody);
-    return protect(documentElement())->appendChild(*newBody);
+        return documentElement()->replaceChild(*newBody, *currentBody);
+    return documentElement()->appendChild(*newBody);
 }
 
 Location* Document::location() const
@@ -4397,7 +4465,7 @@ void Document::implicitClose()
         return;
 
     // Call to dispatchWindowLoadEvent can blow us from underneath.
-    Ref protectedThis { *this };
+    GCKeepAliveRef protectedThis { *this };
 
     m_processingLoadEvent = true;
 
@@ -4659,7 +4727,7 @@ ExceptionOr<void> Document::write(Document* entryDocument, FixedVector<Variant<R
     }
 
     String textString = text.toString();
-    auto stringValueHolder = trustedTypeCompliantString(TrustedType::TrustedHTML, protect(contextDocument()), textString, lineFeed.isEmpty() ? "Document write"_s : "Document writeln"_s);
+    auto stringValueHolder = trustedTypeCompliantString(TrustedType::TrustedHTML, contextDocument(), textString, lineFeed.isEmpty() ? "Document write"_s : "Document writeln"_s);
     if (stringValueHolder.hasException())
         return stringValueHolder.releaseException();
     SegmentedString trustedText(stringValueHolder.releaseReturnValue());
@@ -5024,8 +5092,8 @@ void Document::processSpeculationRules()
     if (speculationRules().hasNonConservativePrefetchRules()) {
         auto anchors = links();
         auto iterator = anchors->createIterator(this);
-        for (RefPtr element = iterator.next(); element; element = iterator.next()) {
-            if (RefPtr anchorElement = dynamicDowncast<HTMLAnchorElement>(element.get())) {
+        for (auto* element = iterator.next(); element; element = iterator.next()) {
+            if (GCKeepAlivePtr anchorElement = dynamicDowncast<HTMLAnchorElement>(element)) {
                 if (auto prefetchRule = SpeculationRulesMatcher::hasMatchingRule(*this, *anchorElement))
                     anchorElement->setShouldBePrefetched(prefetchRule->eagerness, WTF::move(prefetchRule->tags), WTF::move(prefetchRule->referrerPolicy));
             }
@@ -5109,7 +5177,7 @@ void Document::processBaseElement()
     AtomString target;
     RefPtr<HTMLBaseElement> baseElement;
     auto baseDescendants = descendantsOfType<HTMLBaseElement>(*this);
-    for (CheckedRef base : baseDescendants) {
+    for (GCKeepAliveRef base : baseDescendants) {
         if (!baseElement)
             baseElement = base.get();
 
@@ -5674,9 +5742,9 @@ RefPtr<HTMLMetaElement> Document::determineActiveThemeColorMetaElement()
 {
     if (!m_metaThemeColorElements) {
         Vector<WeakPtr<HTMLMetaElement, WeakPtrImplWithEventTargetData>> metaThemeColorElements;
-        for (CheckedRef metaElement : descendantsOfType<HTMLMetaElement>(*this)) {
-            if (equalLettersIgnoringASCIICase(metaElement->name(), "theme-color"_s) && metaElement->contentColor().isValid())
-                metaThemeColorElements.append(metaElement.get());
+        for (auto& metaElement : descendantsOfType<HTMLMetaElement>(*this)) {
+            if (equalLettersIgnoringASCIICase(metaElement.name(), "theme-color"_s) && metaElement.contentColor().isValid())
+                metaThemeColorElements.append(metaElement);
         }
         m_metaThemeColorElements = WTF::move(metaThemeColorElements);
     }
@@ -5779,7 +5847,7 @@ void Document::metaElementColorSchemeChanged()
 void Document::metaElementTextScaleChanged()
 {
     auto textScaleMeta = TextScaleMeta::Legacy;
-    for (CheckedRef metaElement : descendantsOfType<HTMLMetaElement>(rootNode())) {
+    for (GCKeepAliveRef metaElement : descendantsOfType<HTMLMetaElement>(rootNode())) {
         if (!equalLettersIgnoringASCIICase(metaElement->attributeWithoutSynchronization(nameAttr), "text-scale"_s))
             continue;
         if (equalLettersIgnoringASCIICase(metaElement->attributeWithoutSynchronization(contentAttr), "scale"_s))
@@ -5920,7 +5988,7 @@ MouseEventWithHitTestResults Document::prepareMouseEvent(const HitTestRequest& r
             // Before we dispatch a new mouse event, we must run the Process Pending Capture Element steps as defined
             // in https://w3c.github.io/pointerevents/#process-pending-pointer-capture.
             auto& pointerCaptureController = page->pointerCaptureController();
-            RefPtr previousCaptureElement = pointerCaptureController.pointerCaptureElement(this, event.pointerId());
+            GCKeepAlivePtr previousCaptureElement = pointerCaptureController.pointerCaptureElement(this, event.pointerId());
             pointerCaptureController.processPendingPointerCapture(event.pointerId());
             RefPtr captureElement = pointerCaptureController.pointerCaptureElement(this, event.pointerId());
             // If the capture element has changed while running the Process Pending Capture Element steps then
@@ -6059,9 +6127,9 @@ ClonedDocumentType Document::clonedDocumentType() const
     return ClonedDocumentType::Document;
 }
 
-Ref<Node> Document::cloneNodeInternal(Document&, CloningOperation type, CustomElementRegistry* registry) const
+Node& Document::cloneNodeInternal(Document&, CloningOperation type, CustomElementRegistry* registry) const
 {
-    Ref clone = createCloned(clonedDocumentType(), url(), baseURL(), m_aboutBaseURL, m_documentURI, m_compatibilityMode, m_parserContentPolicy, protect(contextDocument()), protect(securityOriginPolicy()), contentType(), protect(decoder()));
+    GCKeepAliveRef clone = createCloned(clonedDocumentType(), url(), baseURL(), m_aboutBaseURL, m_documentURI, m_compatibilityMode, m_parserContentPolicy, contextDocument(), protect(securityOriginPolicy()), contentType(), protect(decoder()));
     switch (type) {
     case CloningOperation::SelfWithShadowTree:
     case CloningOperation::SelfWithTemplateContent:
@@ -6096,9 +6164,9 @@ SerializedNode Document::serializeNode(CloningOperation type) const
     };
 }
 
-Ref<Document> Document::createCloned(ClonedDocumentType clonedDocumentType, const URL& url, const URL& baseURL, const URL& aboutBaseURL, const Variant<String, URL>& documentURI, DocumentCompatibilityMode compatibilityMode, OptionSet<ParserContentPolicy> parserContentPolicy, Document& contextDocument, SecurityOriginPolicy* securityOriginPolicy, const String& contentType, TextResourceDecoder* decoder)
+Document& Document::createCloned(ClonedDocumentType clonedDocumentType, const URL& url, const URL& baseURL, const URL& aboutBaseURL, const Variant<String, URL>& documentURI, DocumentCompatibilityMode compatibilityMode, OptionSet<ParserContentPolicy> parserContentPolicy, Document& contextDocument, SecurityOriginPolicy* securityOriginPolicy, const String& contentType, TextResourceDecoder* decoder)
 {
-    Ref clone = [&] -> Ref<Document> {
+    GCKeepAliveRef clone = [&] -> Document& {
         switch (clonedDocumentType) {
         case ClonedDocumentType::XMLDocument:
             return XMLDocument::create(contextDocument, url, securityOriginPolicy);
@@ -6129,7 +6197,7 @@ Ref<Document> Document::createCloned(ClonedDocumentType clonedDocumentType, cons
 StyleSheetList& Document::styleSheets()
 {
     if (!m_styleSheetList)
-        lazyInitialize(m_styleSheetList, StyleSheetList::create(*this));
+        m_styleSheetList.set(*this, StyleSheetList::create(*this));
     return *m_styleSheetList;
 }
 
@@ -6416,7 +6484,6 @@ MediaProducerMediaStateFlags Document::computeCaptureState() const
 
 void Document::updateIsPlayingMedia()
 {
-    ASSERT(!m_audioProducers.hasNullReferences());
     MediaProducerMediaStateFlags state;
     for (Ref audioProducer : m_audioProducers)
         state.add(audioProducer->mediaState());
@@ -6673,7 +6740,7 @@ void Document::adjustFocusedNodeOnNodeRemoval(Node& node, NodeRemoval nodeRemova
     if (!m_focusedElement || backForwardCacheState() != NotInBackForwardCache) // If the document is in the back/forward cache, then we don't need to clear out the focused node.
         return;
 
-    RefPtr focusedElement = node.treeScope().focusedElementInScope();
+    GCKeepAlivePtr focusedElement = node.treeScope().focusedElementInScope();
     if (!focusedElement)
         return;
 
@@ -6735,8 +6802,8 @@ void Document::flushAutofocusCandidates()
 
     while (!m_autofocusCandidates.isEmpty()) {
         RefPtr element = m_autofocusCandidates.first().get();
-        RefPtr elementDocument = element ? &element->document() : nullptr;
-        RefPtr<Document> elementMainFrameDocument = elementDocument ? elementDocument->mainFrameDocument() : nullptr;
+        GCKeepAlivePtr elementDocument = element ? &element->document() : nullptr;
+        GCKeepAlivePtr<Document> elementMainFrameDocument = elementDocument ? elementDocument->mainFrameDocument() : nullptr;
 
         if (!element || !elementDocument->isFullyActive() || (elementMainFrameDocument && elementMainFrameDocument != this)) {
             m_autofocusCandidates.removeFirst();
@@ -6760,7 +6827,7 @@ void Document::flushAutofocusCandidates()
         // FIXME: Need to ignore if the inclusive ancestor documents has a target element.
         bool isFocusableArea = element->isFocusable();
         if (!isFocusableArea) {
-            if (RefPtr root = element->shadowRoot(); root && root->delegatesFocus())
+            if (auto* root = element->shadowRoot(); root && root->delegatesFocus())
                 isFocusableArea = !!Element::findFocusDelegateForTarget(*root, FocusTrigger::Other);
         }
         if (isFocusableArea) {
@@ -6774,24 +6841,24 @@ void Document::flushAutofocusCandidates()
 
 void Document::hoveredElementDidDetach(Element& element)
 {
-    if (!m_hoveredElement || &element != m_hoveredElement)
+    if (!m_hoveredElement || &element != m_hoveredElement.get())
         return;
 
-    m_hoveredElement = element.parentElementInComposedTree();
+    m_hoveredElement.set(*this, element.parentElementInComposedTree());
     while (m_hoveredElement && !m_hoveredElement->renderer())
-        m_hoveredElement = m_hoveredElement->parentElementInComposedTree();
+        m_hoveredElement.set(*this, m_hoveredElement->parentElementInComposedTree());
     if (RefPtr frame = this->frame())
         frame->eventHandler().scheduleHoverStateUpdate();
 }
 
 void Document::elementInActiveChainDidDetach(Element& element)
 {
-    if (!m_activeElement || &element != m_activeElement)
+    if (!m_activeElement || &element != m_activeElement.get())
         return;
 
-    m_activeElement = element.parentElementInComposedTree();
+    m_activeElement.set(*this, element.parentElementInComposedTree());
     while (m_activeElement && !m_activeElement->renderer())
-        m_activeElement = m_activeElement->parentElementInComposedTree();
+        m_activeElement.set(*this, m_activeElement->parentElementInComposedTree());
 }
 
 #if ENABLE(ADAPTIVE_DARK_MODE)
@@ -6859,8 +6926,8 @@ void Document::invalidateEventRegionsForFrame(HTMLFrameOwnerElement& element)
         if (layer->invalidateEventRegion(RenderLayer::EventRegionInvalidationReason::NonCompositedFrame))
             return;
     }
-    if (RefPtr ownerElement = this->ownerElement())
-        protect(ownerElement->document())->invalidateEventRegionsForFrame(*ownerElement);
+    if (auto* ownerElement = this->ownerElement())
+        ownerElement->document().invalidateEventRegionsForFrame(*ownerElement);
 }
 
 void Document::invalidateEventListenerRegions()
@@ -6877,7 +6944,7 @@ void Document::invalidateEventListenerRegions()
     if (changed)
         scheduleFullStyleRebuild();
     else
-        protect(documentElement())->invalidateStyle();
+        documentElement()->invalidateStyle();
 }
 
 void Document::invalidateRenderingDependentRegions()
@@ -6911,13 +6978,14 @@ bool Document::setFocusedElement(Element* newFocusedElement, const FocusOptions&
     if (newFocusedElement && (&newFocusedElement->document() != this))
         return true;
 
-    if (m_focusedElement == newFocusedElement)
+    if (m_focusedElement.get() == newFocusedElement)
         return true;
 
     if (backForwardCacheState() != NotInBackForwardCache)
         return false;
 
-    RefPtr oldFocusedElement = std::exchange(m_focusedElement, nullptr);
+    RefPtr oldFocusedElement = m_focusedElement.get();
+    m_focusedElement.clear(*this);
 
     // Remove focus from the existing focus node (if any)
     if (oldFocusedElement) {
@@ -6930,7 +6998,7 @@ bool Document::setFocusedElement(Element* newFocusedElement, const FocusOptions&
 
         if (options.removalEventsMode == FocusRemovalEventsMode::Dispatch) {
             // Dispatch a change event for form control elements that have been edited.
-            if (RefPtr formControlElement = dynamicDowncast<HTMLFormControlElement>(*oldFocusedElement)) {
+            if (auto* formControlElement = dynamicDowncast<HTMLFormControlElement>(*oldFocusedElement)) {
                 if (formControlElement->wasChangedSinceLastFormControlChangeEvent())
                     formControlElement->dispatchFormControlChangeEvent();
             }
@@ -6955,7 +7023,7 @@ bool Document::setFocusedElement(Element* newFocusedElement, const FocusOptions&
             }
         } else {
             // Match the order in HTMLTextFormControlElement::dispatchBlurEvent.
-            if (RefPtr inputElement = dynamicDowncast<HTMLInputElement>(*oldFocusedElement))
+            if (auto* inputElement = dynamicDowncast<HTMLInputElement>(*oldFocusedElement))
                 inputElement->endEditing();
             if (RefPtr page = this->page())
                 page->chrome().client().elementDidBlur(*oldFocusedElement);
@@ -6972,7 +7040,7 @@ bool Document::setFocusedElement(Element* newFocusedElement, const FocusOptions&
                 view->setFocus(false);
         }
 
-        if (RefPtr inputElement = dynamicDowncast<HTMLInputElement>(*oldFocusedElement)) {
+        if (auto* inputElement = dynamicDowncast<HTMLInputElement>(*oldFocusedElement)) {
             // HTMLInputElement::didBlur just scrolls text fields back to the beginning.
             // FIXME: This could be done asynchronusly.
             inputElement->didBlur();
@@ -7002,8 +7070,8 @@ bool Document::setFocusedElement(Element* newFocusedElement, const FocusOptions&
             return false;
         }
         // Set focus on the new node
-        m_focusedElement = newFocusedElement;
-        RefPtr focusedElement = m_focusedElement;
+        m_focusedElement.set(*this, newFocusedElement);
+        GCKeepAlivePtr focusedElement = m_focusedElement.get();
         setFocusNavigationStartingNode(focusedElement.get());
         focusedElement->setFocus(true, options.visibility);
         if (options.trigger != FocusTrigger::Bindings)
@@ -7012,7 +7080,7 @@ bool Document::setFocusedElement(Element* newFocusedElement, const FocusOptions&
         scheduleContentRelevancyUpdate(ContentRelevancy::Focused);
 
         // The setFocus call triggers a blur and a focus event. Event handlers could cause the focused element to be cleared.
-        if (m_focusedElement != focusedElement) {
+        if (m_focusedElement.get() != focusedElement) {
             // handler shifted focus
             return false;
         }
@@ -7021,7 +7089,7 @@ bool Document::setFocusedElement(Element* newFocusedElement, const FocusOptions&
         if (canDispatchFocusOrBlurEvents()) {
             focusedElement->dispatchFocusEvent(oldFocusedElement.copyRef(), options);
 
-            if (m_focusedElement != focusedElement) {
+            if (m_focusedElement.get() != focusedElement) {
                 // handler shifted focus
                 return false;
             }
@@ -7029,7 +7097,7 @@ bool Document::setFocusedElement(Element* newFocusedElement, const FocusOptions&
             focusedElement->dispatchFocusInEventIfNeeded(oldFocusedElement.copyRef()); // DOM level 3 bubbling focus event.
         }
 
-        if (m_focusedElement != focusedElement) {
+        if (m_focusedElement.get() != focusedElement) {
             // handler shifted focus
             return false;
         }
@@ -7089,18 +7157,18 @@ void Document::setFocusNavigationStartingNode(Node* node)
 
     m_focusNavigationStartingNodeIsRemoved = false;
     if (!node || shouldResetFocusNavigationStartingNode(*node)) {
-        m_focusNavigationStartingNode = nullptr;
+        m_focusNavigationStartingNode.clear(*this);
         return;
     }
 
     ASSERT(!node || node != this);
-    m_focusNavigationStartingNode = node;
+    m_focusNavigationStartingNode.set(*this, node);
 }
 
 Element* Document::focusNavigationStartingNode(FocusDirection direction) const
 {
-    if (RefPtr focusedElement = m_focusedElement) {
-        if (!m_focusNavigationStartingNode || !m_focusNavigationStartingNode->isDescendantOf(focusedElement.get()))
+    if (auto* focusedElement = m_focusedElement.get()) {
+        if (!m_focusNavigationStartingNode || !m_focusNavigationStartingNode->isDescendantOf(focusedElement))
             return m_focusedElement.get();
         if (focusedElement->isRootEditableElement() && focusedElement->contains(m_focusNavigationStartingNode.get()))
             return m_focusedElement.get();
@@ -7109,7 +7177,7 @@ Element* Document::focusNavigationStartingNode(FocusDirection direction) const
     if (!m_focusNavigationStartingNode)
         return nullptr;
 
-    RefPtr node = m_focusNavigationStartingNode;
+    auto* node = m_focusNavigationStartingNode.get();
 
     // When the node was removed from the document tree. This case is not specified in the spec:
     // https://html.spec.whatwg.org/multipage/interaction.html#sequential-focus-navigation-starting-point
@@ -7118,7 +7186,7 @@ Element* Document::focusNavigationStartingNode(FocusDirection direction) const
     if (m_focusNavigationStartingNodeIsRemoved) {
         auto* nextNode = NodeTraversal::next(*node);
         if (!nextNode)
-            nextNode = node.get();
+            nextNode = node;
         if (direction == FocusDirection::Forward)
             return ElementTraversal::previous(*nextNode);
         if (auto* nextElement = dynamicDowncast<Element>(*nextNode))
@@ -7155,7 +7223,7 @@ void Document::registerNodeListForInvalidation(LiveNodeList& list)
         return;
     ASSERT(!list.isRegisteredForInvalidationAtDocument());
     list.setRegisteredForInvalidationAtDocument(true);
-    m_listsInvalidatedAtDocument.add(&list);
+    m_listsInvalidatedAtDocument.add(list);
 }
 
 void Document::unregisterNodeListForInvalidation(LiveNodeList& list)
@@ -7165,15 +7233,15 @@ void Document::unregisterNodeListForInvalidation(LiveNodeList& list)
         return;
 
     list.setRegisteredForInvalidationAtDocument(false);
-    ASSERT(m_listsInvalidatedAtDocument.contains(&list));
-    m_listsInvalidatedAtDocument.remove(&list);
+    // A list that the GC found dead has no entry left to remove (see m_listsInvalidatedAtDocument).
+    m_listsInvalidatedAtDocument.remove(list);
 }
 
 void Document::registerCollection(HTMLCollection& collection)
 {
     m_nodeListAndCollectionCounts[static_cast<unsigned>(collection.invalidationType())]++;
     if (collection.isRootedAtTreeScope())
-        m_collectionsInvalidatedAtDocument.add(&collection);
+        m_collectionsInvalidatedAtDocument.add(collection);
 }
 
 void Document::unregisterCollection(HTMLCollection& collection)
@@ -7183,8 +7251,8 @@ void Document::unregisterCollection(HTMLCollection& collection)
     if (!collection.isRootedAtTreeScope())
         return;
 
-    ASSERT(m_collectionsInvalidatedAtDocument.contains(&collection));
-    m_collectionsInvalidatedAtDocument.remove(&collection);
+    // A collection that the GC found dead has no entry left to remove (see m_collectionsInvalidatedAtDocument).
+    m_collectionsInvalidatedAtDocument.remove(collection);
 }
 
 SUPPRESS_NODELETE void Document::collectionCachedIdNameMap(const HTMLCollection& collection)
@@ -7192,7 +7260,7 @@ SUPPRESS_NODELETE void Document::collectionCachedIdNameMap(const HTMLCollection&
     ASSERT(collection.hasNamedElementCache());
     m_nodeListAndCollectionCounts[static_cast<unsigned>(NodeListInvalidationType::InvalidateOnIdNameAttrChange)]++;
     if (collection.isRootedAtTreeScope())
-        m_collectionsInvalidatedAtDocument.add(const_cast<HTMLCollection*>(&collection));
+        m_collectionsInvalidatedAtDocument.add(const_cast<HTMLCollection&>(collection));
 }
 
 SUPPRESS_NODELETE void Document::collectionWillClearIdNameMap(const HTMLCollection& collection)
@@ -7203,8 +7271,7 @@ SUPPRESS_NODELETE void Document::collectionWillClearIdNameMap(const HTMLCollecti
     if (!collection.isRootedAtTreeScope())
         return;
 
-    ASSERT(m_collectionsInvalidatedAtDocument.contains(const_cast<HTMLCollection*>(&collection)));
-    m_collectionsInvalidatedAtDocument.remove(const_cast<HTMLCollection*>(&collection));
+    m_collectionsInvalidatedAtDocument.remove(const_cast<HTMLCollection&>(collection));
 }
 
 void Document::attachNodeIterator(NodeIterator& iterator)
@@ -7232,7 +7299,7 @@ void Document::moveNodeIteratorsToNewDocument(Node& node, Document& newDocument)
 void Document::updateRangesAfterChildrenChanged(ContainerNode& container)
 {
     for (auto& range : m_ranges)
-        range->nodeChildrenChanged(container);
+        range.nodeChildrenChanged(container);
 }
 
 void Document::nodeChildrenWillBeRemoved(ContainerNode& container)
@@ -7246,13 +7313,13 @@ void Document::nodeChildrenWillBeRemoved(ContainerNode& container)
         range->nodeChildrenWillBeRemoved(container);
 
     for (Ref it : m_nodeIterators) {
-        for (RefPtr n = container.firstChild(); n; n = n->nextSibling())
+        for (auto* n = container.firstChild(); n; n = n->nextSibling())
             it->nodeWillBeRemoved(*n);
     }
 
     if (RefPtr frame = this->frame()) {
         CheckedRef selection = frame->selection();
-        for (RefPtr n = container.firstChild(); n; n = n->nextSibling()) {
+        for (auto* n = container.firstChild(); n; n = n->nextSibling()) {
             frame->eventHandler().nodeWillBeRemoved(*n);
             selection->nodeWillBeRemoved(*n);
             frame->page()->dragCaretController().nodeWillBeRemoved(*n);
@@ -7260,7 +7327,7 @@ void Document::nodeChildrenWillBeRemoved(ContainerNode& container)
     }
 
     if (m_markers && m_markers->hasMarkers()) {
-        for (RefPtr textNode = TextNodeTraversal::firstChild(container); textNode; textNode = TextNodeTraversal::nextSibling(*textNode))
+        for (auto* textNode = TextNodeTraversal::firstChild(container); textNode; textNode = TextNodeTraversal::nextSibling(*textNode))
             m_markers->removeMarkers(*textNode);
     }
 }
@@ -7275,8 +7342,8 @@ void Document::nodeWillBeRemoved(Node& node)
     for (Ref nodeIterator : m_nodeIterators)
         nodeIterator->nodeWillBeRemoved(node);
 
-    for (auto& range : m_ranges)
-        Ref { range.get() }->nodeWillBeRemoved(node);
+    for (Ref range : m_ranges)
+        range->nodeWillBeRemoved(node);
 
     if (RefPtr frame = this->frame()) {
         frame->eventHandler().nodeWillBeRemoved(node);
@@ -7300,7 +7367,7 @@ void Document::nodeWillBeMoved(Node& node)
                 if (hoveredElement.ptr() == element)
                     break;
             }
-            m_hoveredElement = element;
+            m_hoveredElement.set(*this, element.get());
             hoveredElementDidDetach(*element);
         }
 
@@ -7311,7 +7378,7 @@ void Document::nodeWillBeMoved(Node& node)
                 if (activeElement.ptr() == element)
                     break;
             }
-            m_activeElement = element;
+            m_activeElement.set(*this, element.get());
             elementInActiveChainDidDetach(*element);
         }
     }
@@ -7331,7 +7398,7 @@ void Document::parentlessNodeMovedToNewDocument(Node& node)
     Vector<Ref<Range>, 5> rangesAffected;
 
     for (auto& weakRange : m_ranges) {
-        Ref range = weakRange.get();
+        Ref range = weakRange;
         if (range->parentlessNodeMovedToNewDocumentAffectsRange(node))
             rangesAffected.append(WTF::move(range));
     }
@@ -7351,8 +7418,8 @@ void Document::adjustFocusNavigationNodeOnNodeRemoval(Node& node, NodeRemoval no
         return;
 
     if (isNodeInSubtree(*m_focusNavigationStartingNode, node, nodeRemoval)) {
-        RefPtr newNode = nodeRemoval == NodeRemoval::ChildrenOfNode ? &node : fallbackFocusNavigationStartingNodeAfterRemoval(node);
-        m_focusNavigationStartingNode = (newNode != this) ? newNode : nullptr;
+        auto* newNode = nodeRemoval == NodeRemoval::ChildrenOfNode ? &node : fallbackFocusNavigationStartingNodeAfterRemoval(node);
+        m_focusNavigationStartingNode.set(*this, (newNode != this) ? newNode : nullptr);
         m_focusNavigationStartingNodeIsRemoved = true;
     }
 }
@@ -7360,7 +7427,7 @@ void Document::adjustFocusNavigationNodeOnNodeRemoval(Node& node, NodeRemoval no
 void Document::textInserted(Node& text, unsigned offset, unsigned length)
 {
     for (auto& range : m_ranges)
-        range->textInserted(text, offset, length);
+        range.textInserted(text, offset, length);
 
     if (!m_markers)
         return;
@@ -7377,7 +7444,7 @@ void Document::textInserted(Node& text, unsigned offset, unsigned length)
 void Document::textRemoved(Node& text, unsigned offset, unsigned length)
 {
     for (auto& range : m_ranges)
-        range->textRemoved(text, offset, length);
+        range.textRemoved(text, offset, length);
 
     if (!m_markers)
         return;
@@ -7389,10 +7456,10 @@ void Document::textRemoved(Node& text, unsigned offset, unsigned length)
 
 void Document::textNodesMerged(Text& oldNode, unsigned offset)
 {
-    if (!m_ranges.isEmpty()) {
+    if (!m_ranges.isEmptyIgnoringNullReferences()) {
         NodeWithIndex oldNodeWithIndex(oldNode);
-        for (auto& range : m_ranges)
-            Ref { range.get() }->textNodesMerged(oldNodeWithIndex, offset);
+        for (Ref range : m_ranges)
+            range->textNodesMerged(oldNodeWithIndex, offset);
     }
 
     // FIXME: This should update markers for spelling and grammar checking.
@@ -7400,8 +7467,8 @@ void Document::textNodesMerged(Text& oldNode, unsigned offset)
 
 void Document::textNodeSplit(Text& oldNode)
 {
-    for (auto& range : m_ranges)
-        Ref { range.get() }->textNodeSplit(oldNode);
+    for (Ref range : m_ranges)
+        range->textNodeSplit(oldNode);
 
     // FIXME: This should update markers for spelling and grammar checking.
 }
@@ -7510,7 +7577,6 @@ void Document::whenWindowLoadEventOrDestroyed(CompletionHandler<void()>&& comple
 
 void Document::queueTaskToDispatchEventOnWindow(LocalDOMWindow& window, TaskSource source, Ref<Event>&& event)
 {
-    // GCReachableRef is not needed here as JSDOMWindow is kept alive as long as the environment exists.
     eventLoop().queueTask(source, [protectedWindow = Ref { window }, event = WTF::move(event)] {
         protectedWindow->dispatchEvent(event);
     });
@@ -8065,8 +8131,8 @@ void Document::suspend(ReasonForSuspension reason)
 
     documentWillBecomeInactive();
 
-    for (Ref element : m_documentSuspensionCallbackElements)
-        element->prepareForDocumentSuspension();
+    for (auto& element : m_documentSuspensionCallbackElements)
+        element.prepareForDocumentSuspension();
 
     if (auto viewTransition = m_activeViewTransition)
         viewTransition->skipTransition();
@@ -8221,7 +8287,6 @@ void Document::unregisterForCaptionPreferencesChangedCallbacks(HTMLMediaElement&
 
 void Document::captionPreferencesChanged()
 {
-    ASSERT(!m_captionPreferencesChangedElements.hasNullReferences());
     m_captionPreferencesChangedElements.forEach([](HTMLMediaElement& element) {
         element.captionPreferencesChanged();
     });
@@ -8239,7 +8304,7 @@ void Document::clearMediaElementShowingTextTrack()
 
 void Document::updateTextTrackRepresentationImageIfNeeded()
 {
-    if (RefPtr mediaElement = m_mediaElementShowingTextTrack.get())
+    if (auto* mediaElement = m_mediaElementShowingTextTrack.get())
         mediaElement->updateTextTrackRepresentationImageIfNeeded();
 }
 
@@ -8261,7 +8326,7 @@ void Document::setShouldCreateRenderers(bool f)
 
 static Editor::Command command(Document* document, const String& commandName, bool userInterface = false)
 {
-    Ref protectedDocument { *document };
+    GCKeepAliveRef protectedDocument { *document };
 
     document->updateStyleIfNeeded();
 
@@ -8431,11 +8496,11 @@ void Document::logXMLExternalEntityDeprecationWarningIfNeeded()
     // Documents created by DOMParser and XMLHttpRequest have no frame, and addConsoleMessage
     // silently drops messages in that case, so report on the context document instead. Throttling
     // on the target document also keeps repeated DOMParser parses from logging more than once.
-    Ref document = contextDocument();
-    if (document->m_hasLoggedXMLExternalEntityDeprecationWarning)
+    auto& document = contextDocument();
+    if (document.m_hasLoggedXMLExternalEntityDeprecationWarning)
         return;
-    document->m_hasLoggedXMLExternalEntityDeprecationWarning = true;
-    document->addConsoleMessage(MessageSource::XML, MessageLevel::Warning, "XML external entities are deprecated and will be removed in a future version of WebKit."_s);
+    document.m_hasLoggedXMLExternalEntityDeprecationWarning = true;
+    document.addConsoleMessage(MessageSource::XML, MessageLevel::Warning, "XML external entities are deprecated and will be removed in a future version of WebKit."_s);
 }
 
 String Document::designMode() const
@@ -8541,7 +8606,7 @@ ExceptionOr<Ref<Attr>> Document::createAttribute(const AtomString& localName)
 {
     if (!NameValidation::isValidAttributeName(localName))
         return Exception { ExceptionCode::InvalidCharacterError, makeString("Invalid attribute name: '"_s, localName, '\'') };
-    return Attr::create(*this, QualifiedName { nullAtom(), isHTMLDocument() ? localName.convertToASCIILowercase() : localName, nullAtom() }, emptyAtom());
+    return Ref { Attr::create(*this, QualifiedName { nullAtom(), isHTMLDocument() ? localName.convertToASCIILowercase() : localName, nullAtom() }, emptyAtom()) };
 }
 
 ExceptionOr<Ref<Attr>> Document::createAttributeNS(const AtomString& namespaceURI, const AtomString& qualifiedName, bool shouldIgnoreNamespaceChecks)
@@ -8552,7 +8617,7 @@ ExceptionOr<Ref<Attr>> Document::createAttributeNS(const AtomString& namespaceUR
     QualifiedName parsedName { parseResult.releaseReturnValue() };
     if (!shouldIgnoreNamespaceChecks && !NameValidation::hasValidNamespaceForAttributes(parsedName))
         return Exception { ExceptionCode::NamespaceError };
-    return Attr::create(*this, parsedName, emptyAtom());
+    return Ref { Attr::create(*this, parsedName, emptyAtom()) };
 }
 
 SVGDocumentExtensions& Document::svgExtensions()
@@ -8576,7 +8641,7 @@ void Document::setHasHDRContent()
 
     m_hasHDRContent = true;
 
-    if (RefPtr ownerElement = this->ownerElement())
+    if (auto* ownerElement = this->ownerElement())
         ownerElement->scheduleInvalidateStyleAndLayerComposition();
 }
 
@@ -8699,7 +8764,7 @@ void Document::finishedParsing()
     ASSERT(!scriptableDocumentParser() || m_readyState != ReadyState::Loading);
     setParsing(false);
 
-    Ref protectedThis { *this };
+    GCKeepAliveRef protectedThis { *this };
 
     // Covers documents that never called processViewport at all, which have therefore not opted in.
     // Runs before deferred scripts and DOMContentLoaded so script does not observe the change.
@@ -8888,7 +8953,7 @@ void Document::initSecurityContext(RefPtr<SecurityOriginPolicy>&& securityOrigin
         }
     }
 
-    RefPtr parentDocument = ownerElement() ? &ownerElement()->document() : nullptr;
+    GCKeepAlivePtr parentDocument = ownerElement() ? &ownerElement()->document() : nullptr;
     if (parentDocument && protect(m_frame->loader())->shouldTreatURLAsSrcdocDocument(url()))
         m_isSrcdocDocument = true;
 
@@ -8911,7 +8976,7 @@ void Document::initSecurityContext(RefPtr<SecurityOriginPolicy>&& securityOrigin
         return;
     }
 
-    RefPtr ownerDocument = ownerFrame->document();
+    GCKeepAlivePtr ownerDocument = ownerFrame->document();
     m_aboutBaseURL = ownerDocument->baseURL();
     updateBaseURL();
 
@@ -8928,7 +8993,7 @@ void Document::initSecurityContext(RefPtr<SecurityOriginPolicy>&& securityOrigin
     // https://html.spec.whatwg.org/multipage/browsers.html#creating-a-new-browsing-context (Step 12)
     // If creator is non-null and creator's origin is same origin with creator's relevant settings object's top-level origin, then set coop
     // to creator's browsing context's top-level browsing context's active document's cross-origin opener policy.
-    RefPtr openerDocument = openerFrame ? openerFrame->document() : nullptr;
+    GCKeepAlivePtr openerDocument = openerFrame ? openerFrame->document() : nullptr;
     if (m_frame->isMainFrame() && openerDocument && openerDocument->isSameOriginAsTopDocument())
         setCrossOriginOpenerPolicy(openerDocument->crossOriginOpenerPolicy());
 
@@ -8969,7 +9034,7 @@ void Document::initContentSecurityPolicy()
     if (!isPluginDocument())
         return;
     RefPtr openerFrame = dynamicDowncast<LocalFrame>(m_frame->opener());
-    RefPtr openerDocument = openerFrame ? openerFrame->document() : nullptr;
+    GCKeepAlivePtr openerDocument = openerFrame ? openerFrame->document() : nullptr;
     bool shouldInhert = parentFrame || (openerDocument && protect(openerDocument->securityOrigin())->isSameOriginDomain(protect(securityOrigin())));
     if (!shouldInhert)
         return;
@@ -9133,7 +9198,7 @@ void Document::detachRange(Range& range)
 
 std::optional<RenderingContext> Document::getCSSCanvasContext(const String& type, const String& name, int width, int height)
 {
-    Ref element = getCSSCanvasElement(name);
+    GCKeepAliveRef element = getCSSCanvasElement(name);
     element->setSizeForControllingContext({ width, height });
     auto context = element->getContext(type);
     if (!context)
@@ -9158,18 +9223,19 @@ std::optional<RenderingContext> Document::getCSSCanvasContext(const String& type
 
 HTMLCanvasElement& Document::getCSSCanvasElement(const String& name)
 {
-    return m_cssCanvasElements.ensure(name, [&] {
+    return m_cssCanvasElements.ensure(*this, name, [&] -> HTMLCanvasElement& {
         return HTMLCanvasElement::create(*this);
-    }).iterator->value;
+    });
 }
 
 String Document::nameForCSSCanvasElement(const HTMLCanvasElement& canvasElement) const
 {
-    for (const auto& entry : m_cssCanvasElements) {
-        if (entry.value.ptr() == &canvasElement)
-            return entry.key;
-    }
-    return String();
+    String name;
+    m_cssCanvasElements.forEach([&](auto& key, auto& element) {
+        if (&element == &canvasElement)
+            name = key;
+    });
+    return name;
 }
 
 TextAutoSizing& Document::textAutoSizing()
@@ -9806,7 +9872,7 @@ void Document::processInternalResourceLinks(Element* element)
 {
     auto copy = copyToVector(m_renderBlockingElements);
     for (auto& blockingElement : copy) {
-        if (RefPtr link = dynamicDowncast<HTMLLinkElement>(blockingElement.get()))
+        if (auto* link = dynamicDowncast<HTMLLinkElement>(blockingElement.get()))
             link->processInternalResourceLink(element);
     }
 }
@@ -9844,7 +9910,7 @@ HttpEquivPolicy Document::httpEquivPolicy() const
 void Document::wheelOrTouchEventHandlersChanged(Node* node)
 {
 #if ENABLE(WHEEL_EVENT_REGIONS) || ENABLE(TOUCH_EVENT_REGIONS)
-    if (RefPtr element = dynamicDowncast<Element>(node)) {
+    if (auto* element = dynamicDowncast<Element>(node)) {
         // Style is affected via eventListenerRegionTypes().
         element->invalidateStyle();
     }
@@ -9982,7 +10048,7 @@ void Document::didRemoveEventTargetNode(Node& handler)
 
     if (m_wheelEventTargets.removeAll(handler)) {
         if ((&handler == this || m_wheelEventTargets.computeIsEmpty()) && parentDocument())
-            protect(parentDocument())->didRemoveEventTargetNode(*this);
+            parentDocument()->didRemoveEventTargetNode(*this);
     }
 }
 
@@ -10034,7 +10100,7 @@ Document::RegionFixedPair Document::absoluteEventRegionForNode(Node& node)
     if (auto* document = dynamicDowncast<Document>(node)) {
         if (document == this)
             rootRelativeBounds = absoluteEventHandlerBounds(insideFixedPosition);
-        else if (RefPtr element = document->ownerElement())
+        else if (GCKeepAlivePtr element = document->ownerElement())
             rootRelativeBounds = element->absoluteEventHandlerBounds(insideFixedPosition);
     } else if (auto* element = dynamicDowncast<Element>(node)) {
         if (is<HTMLBodyElement>(*element)) {
@@ -10059,7 +10125,7 @@ auto Document::absoluteRegionForWheelEventTargets() -> RegionFixedPair
     bool insideFixedPosition = false;
 
     for (auto keyValuePair : m_wheelEventTargets) {
-        Ref node = keyValuePair.key;
+        GCKeepAliveRef node = keyValuePair.key;
         auto targetRegionFixedPair = absoluteEventRegionForNode(node);
         targetRegion.unite(targetRegionFixedPair.first);
         insideFixedPosition |= targetRegionFixedPair.second;
@@ -10085,8 +10151,8 @@ void Document::updateLastHandledUserGestureTimestamp(MonotonicTime time)
             page->setTopDocumentHasHadUserInteraction(static_cast<bool>(time));
     }
 
-    if (RefPtr element = ownerElement())
-        protect(element->document())->updateLastHandledUserGestureTimestamp(time);
+    if (GCKeepAlivePtr element = ownerElement())
+        element->document().updateLastHandledUserGestureTimestamp(time);
 }
 
 bool Document::mainFrameDocumentHasHadUserInteraction() const
@@ -10191,7 +10257,7 @@ RefPtr<Element> eventTargetElementForDocument(Document* document)
     if (RefPtr documentFullscreen = document->fullscreenIfExists(); documentFullscreen && documentFullscreen->isFullscreen() && is<HTMLVideoElement>(documentFullscreen->fullscreenElement()))
         return documentFullscreen->fullscreenElement();
 #endif
-    RefPtr element = document->focusedElement();
+    auto* element = document->focusedElement();
     if (!element) {
         if (auto* pluginDocument = dynamicDowncast<PluginDocument>(*document))
             element = pluginDocument->pluginElement();
@@ -10299,7 +10365,7 @@ DocumentParserYieldToken::~DocumentParserYieldToken()
     if (--m_document->m_parserYieldTokenCount)
         return;
 
-    Ref protectedDocument = *m_document;
+    GCKeepAliveRef protectedDocument = *m_document;
     if (CheckedPtr scriptRunner = protectedDocument->scriptRunnerIfExists())
         scriptRunner->didEndYieldingParser();
     if (RefPtr parser = protectedDocument->parser())
@@ -10354,7 +10420,7 @@ void Document::updateHoverActiveState(const HitTestRequest& request, Element* in
             if (currentElement->isInTopLayer())
                 break;
         }
-        m_activeElement = nullptr;
+        m_activeElement.clear(*this);
     } else {
         RefPtr newActiveElement = innerElementInDocument;
         if (!oldActiveElement && newActiveElement && request.active() && !request.touchMove()) {
@@ -10369,7 +10435,7 @@ void Document::updateHoverActiveState(const HitTestRequest& request, Element* in
                     break;
             }
 
-            m_activeElement = newActiveElement;
+            m_activeElement.set(*this, newActiveElement);
         }
     }
     // If the mouse has just been pressed, set :active on the chain. Those (and only those)
@@ -10381,7 +10447,8 @@ void Document::updateHoverActiveState(const HitTestRequest& request, Element* in
     // at the time the mouse went down, unless the capture element changed.
     bool mustBeInActiveChain = request.active() && request.move() && captureElementChanged == CaptureChange::No;
 
-    RefPtr oldHoveredElement = WTF::move(m_hoveredElement);
+    RefPtr oldHoveredElement = m_hoveredElement.get();
+    m_hoveredElement.clear(*this);
 
     // A touch release does not set a new hover target; clearing the element we're working with
     // will clear the chain of hovered elements all the way to the top of the tree.
@@ -10394,7 +10461,7 @@ void Document::updateHoverActiveState(const HitTestRequest& request, Element* in
     while (newHoveredElement && !newHoveredElement->renderer())
         newHoveredElement = newHoveredElement->parentElementInComposedTree();
 
-    m_hoveredElement = newHoveredElement;
+    m_hoveredElement.set(*this, newHoveredElement);
 
     auto isInForeignTopLayer = [](Element* candidate) {
         for (auto* element = candidate; element; element = element->parentElementInComposedTree()) {
@@ -10509,7 +10576,8 @@ Document& Document::ensureTemplateDocument()
             return HTMLDocument::create(protect(contextDocument()), aboutBlankURL(), nullptr);
         return create(protect(contextDocument()), aboutBlankURL(), nullptr);
     }();
-    lazyInitialize(m_templateDocument, templateDocument.copyRef());
+    ASSERT(!m_templateDocument);
+    m_templateDocument.set(*this, templateDocument.copyRef());
     templateDocument->setTemplateDocumentHost(this); // balanced in dtor.
 
     return *m_templateDocument;
@@ -10518,7 +10586,7 @@ Document& Document::ensureTemplateDocument()
 Ref<DocumentFragment> Document::documentFragmentForInnerOuterHTML()
 {
     if (!m_documentFragmentForInnerOuterHTML) [[unlikely]]
-        m_documentFragmentForInnerOuterHTML = DocumentFragment::createForInnerOuterHTML(*this);
+        m_documentFragmentForInnerOuterHTML.set(*this, DocumentFragment::createForInnerOuterHTML(*this));
     else if (m_documentFragmentForInnerOuterHTML->hasChildNodes()) [[unlikely]]
         Ref { *m_documentFragmentForInnerOuterHTML }->removeChildren();
     return *m_documentFragmentForInnerOuterHTML;
@@ -11236,13 +11304,13 @@ void Document::updateResizeObservations(Page& page)
 
 const AtomString& Document::dir() const
 {
-    CheckedPtr documentElement = dynamicDowncast<HTMLHtmlElement>(this->documentElement());
+    GCKeepAlivePtr documentElement = dynamicDowncast<HTMLHtmlElement>(this->documentElement());
     return documentElement ? documentElement->dir() : nullAtom();
 }
 
 void Document::setDir(const AtomString& value)
 {
-    if (RefPtr documentElement = dynamicDowncast<HTMLHtmlElement>(this->documentElement()))
+    if (auto* documentElement = dynamicDowncast<HTMLHtmlElement>(this->documentElement()))
         documentElement->setAttributeWithoutSynchronization(dirAttr, value);
 }
 
@@ -11357,7 +11425,7 @@ const AtomString& Document::bgColor() const
 
 void Document::setBgColor(const AtomString& value)
 {
-    if (RefPtr bodyElement = body())
+    if (auto* bodyElement = body())
         bodyElement->setAttributeWithoutSynchronization(bgcolorAttr, value);
 }
 
@@ -11369,7 +11437,7 @@ const AtomString& Document::fgColor() const
 
 void Document::setFgColor(const AtomString& value)
 {
-    if (RefPtr bodyElement = body())
+    if (auto* bodyElement = body())
         bodyElement->setAttributeWithoutSynchronization(textAttr, value);
 }
 
@@ -11381,7 +11449,7 @@ const AtomString& Document::alinkColor() const
 
 void Document::setAlinkColor(const AtomString& value)
 {
-    if (RefPtr bodyElement = body())
+    if (auto* bodyElement = body())
         bodyElement->setAttributeWithoutSynchronization(alinkAttr, value);
 }
 
@@ -11393,7 +11461,7 @@ const AtomString& Document::linkColorForBindings() const
 
 void Document::setLinkColorForBindings(const AtomString& value)
 {
-    if (RefPtr bodyElement = body())
+    if (auto* bodyElement = body())
         bodyElement->setAttributeWithoutSynchronization(linkAttr, value);
 }
 
@@ -11405,7 +11473,7 @@ const AtomString& Document::vlinkColor() const
 
 void Document::setVlinkColor(const AtomString& value)
 {
-    if (RefPtr bodyElement = body())
+    if (auto* bodyElement = body())
         bodyElement->setAttributeWithoutSynchronization(vlinkAttr, value);
 }
 
@@ -11462,7 +11530,7 @@ void Document::updateMainArticleElementAfterLayout()
     if (!numberOfArticles || numberOfArticles > maxNumberOfArticlesBeforeIgnoringMainContentArticle)
         return;
 
-    RefPtr<Element> tallestArticle;
+    GCKeepAlivePtr<Element> tallestArticle;
     float tallestArticleHeight = 0;
     float tallestArticleWidth = 0;
     float secondTallestArticleHeight = 0;
@@ -11611,7 +11679,7 @@ Vector<Ref<WebAnimation>> Document::matchingAnimations(NOESCAPE const Function<b
     };
 
     for (auto& animation : WebAnimation::instances()) {
-        if (animation->isRelevant() && effectCanBeListed(protect(animation->effect())))
+        if (animation.isRelevant() && effectCanBeListed(protect(animation.effect())))
             animations.append(animation);
     }
 
@@ -11625,7 +11693,7 @@ Vector<Ref<WebAnimation>> Document::matchingAnimations(NOESCAPE const Function<b
 void Document::keyframesRuleDidChange(const String& name)
 {
     for (auto& animation : WebAnimation::instances()) {
-        CheckedPtr cssAnimation = dynamicDowncast<CSSAnimation>(animation.get());
+        CheckedPtr cssAnimation = dynamicDowncast<CSSAnimation>(animation);
         if (!cssAnimation || !cssAnimation->isRelevant())
             continue;
 
@@ -11646,20 +11714,20 @@ void Document::addPopoverToList(PopoverListType listType, HTMLElement& popover)
 #if ENABLE(IOS_TOUCH_EVENTS)
     bool neededEventHandling = needsPointerEventHandlingForPopoverOrDialog();
 #endif
-    auto result = list.add(popover);
+    bool isNewEntry = list.add(*this, popover);
 #if ENABLE(IOS_TOUCH_EVENTS)
     if (!neededEventHandling) {
         invalidateRenderingDependentRegions();
         invalidateEventListenerRegions();
     }
 #endif
-    RELEASE_ASSERT(result.isNewEntry);
+    RELEASE_ASSERT(isNewEntry);
 }
 
 void Document::removePopoverFromList(PopoverListType listType, HTMLElement& popover)
 {
     auto& list = listType == PopoverListType::Auto ? m_autoPopoverList : m_hintPopoverList;
-    list.remove(popover);
+    list.remove(*this, popover);
 #if ENABLE(IOS_TOUCH_EVENTS)
     if (!needsPointerEventHandlingForPopoverOrDialog()) {
         invalidateRenderingDependentRegions();
@@ -11668,12 +11736,22 @@ void Document::removePopoverFromList(PopoverListType listType, HTMLElement& popo
 #endif
 }
 
+void Document::addOpenDialog(HTMLDialogElement& dialog)
+{
+    m_openDialogsList.add(*this, dialog);
+}
+
+void Document::removeOpenDialog(HTMLDialogElement& dialog)
+{
+    m_openDialogsList.remove(*this, dialog);
+}
+
 void Document::addTopLayerElement(Element& element)
 {
     RELEASE_ASSERT(&element.document() == this && !element.isInTopLayer());
-    auto result = m_topLayerElements.add(element);
-    RELEASE_ASSERT(result.isNewEntry);
-    RefPtr candidatePopover = dynamicDowncast<HTMLElement>(element);
+    bool isNewEntry = m_topLayerElements.add(*this, element);
+    RELEASE_ASSERT(isNewEntry);
+    auto* candidatePopover = dynamicDowncast<HTMLElement>(element);
     if (!candidatePopover)
         return;
 
@@ -11682,7 +11760,7 @@ void Document::addTopLayerElement(Element& element)
         return;
 #endif
 
-    RefPtr dialogElement = dynamicDowncast<HTMLDialogElement>(*candidatePopover);
+    auto* dialogElement = dynamicDowncast<HTMLDialogElement>(*candidatePopover);
     if (dialogElement && dialogElement->isModal())
         return;
 
@@ -11695,9 +11773,9 @@ void Document::addTopLayerElement(Element& element)
 void Document::removeTopLayerElement(Element& element)
 {
     RELEASE_ASSERT(&element.document() == this && element.isInTopLayer());
-    auto didRemove = m_topLayerElements.remove(element);
+    bool didRemove = m_topLayerElements.remove(*this, element);
     RELEASE_ASSERT(didRemove);
-    if (RefPtr candidatePopover = dynamicDowncast<HTMLElement>(element); candidatePopover && candidatePopover->isPopoverShowing()) {
+    if (auto* candidatePopover = dynamicDowncast<HTMLElement>(element); candidatePopover && candidatePopover->isPopoverShowing()) {
         if (candidatePopover->popoverState() == PopoverState::Auto || candidatePopover->popoverState() == PopoverState::Hint) {
             bool asHint = candidatePopover->popoverData() && candidatePopover->popoverData()->showingAsHint();
             removePopoverFromList(asHint ? PopoverListType::Hint : PopoverListType::Auto, *candidatePopover);
@@ -11719,14 +11797,14 @@ HTMLElement* Document::topmostAutoPopover() const
 {
     if (m_autoPopoverList.isEmpty())
         return nullptr;
-    return m_autoPopoverList.last().ptr();
+    return &m_autoPopoverList.last();
 }
 
 HTMLElement* Document::topmostHintPopover() const
 {
     if (m_hintPopoverList.isEmpty())
         return nullptr;
-    return m_hintPopoverList.last().ptr();
+    return &m_hintPopoverList.last();
 }
 
 // Popover ancestor relationships are defined over the flat/composed tree, so a hint popover
@@ -11746,7 +11824,7 @@ HTMLElement* Document::nearestOpenHintAncestor(Element& element) const
 
 void Document::closeAllHintPopovers(FocusPreviousElement focusPreviousElement, FireEvents fireEvents)
 {
-    while (RefPtr popover = topmostHintPopover())
+    while (auto* popover = topmostHintPopover())
         popover->hidePopoverInternal(focusPreviousElement, fireEvents);
     m_popoverHintPointerDownTarget = nullptr;
 }
@@ -11756,7 +11834,7 @@ void Document::closeHintPopoversUntil(const HTMLElement* endpoint, FocusPrevious
     if (!endpoint)
         return closeAllHintPopovers(focusPreviousElement, fireEvents);
 
-    while (RefPtr topHint = topmostHintPopover()) {
+    while (auto* topHint = topmostHintPopover()) {
         if (topHint == endpoint)
             break;
         topHint->hidePopoverInternal(focusPreviousElement, fireEvents);
@@ -11771,9 +11849,9 @@ void Document::closeHintPopoversUntil(const HTMLElement* endpoint, FocusPrevious
 void Document::hidePopoversForTopLayerElement(Element& element, FireEvents fireEvents)
 {
     RefPtr hideUntil = element.topmostPopoverAncestor(Element::TopLayerElementType::Other);
-    RefPtr hintAncestor = nearestOpenHintAncestor(element);
+    auto* hintAncestor = nearestOpenHintAncestor(element);
     hideAutoPopoversUntil(hideUntil.get(), FocusPreviousElement::No, fireEvents);
-    closeHintPopoversUntil(hintAncestor.get(), FocusPreviousElement::No, fireEvents);
+    closeHintPopoversUntil(hintAncestor, FocusPreviousElement::No, fireEvents);
 }
 
 RefPtr<HTMLDialogElement> Document::nearestClickedDialog(const PointerEvent& event, Node& target) const
@@ -11819,7 +11897,7 @@ void Document::hideAutoPopoversUntil(HTMLElement* endpoint, FocusPreviousElement
 
     bool repeatingHide = false;
     do {
-        RefPtr<Element> lastToHide;
+        GCKeepAlivePtr<Element> lastToHide;
         bool foundEndPoint = false;
         for (auto& popover : autoPopoverList()) {
             if (popover.ptr() == endpoint)
@@ -11834,7 +11912,7 @@ void Document::hideAutoPopoversUntil(HTMLElement* endpoint, FocusPreviousElement
             return;
         }
         while (lastToHide && lastToHide->isPopoverShowing()) {
-            RefPtr topmostAutoPopover = this->topmostAutoPopover();
+            auto* topmostAutoPopover = this->topmostAutoPopover();
             if (!topmostAutoPopover)
                 break;
             topmostAutoPopover->hidePopoverInternal(focusPreviousElement, fireEvents);
@@ -11850,8 +11928,8 @@ void Document::handlePopoverLightDismiss(const PointerEvent& event, Node& target
 {
     ASSERT(event.isTrusted());
 
-    RefPtr topmostAutoPopover = this->topmostAutoPopover();
-    RefPtr topmostHintPopover = this->topmostHintPopover();
+    GCKeepAlivePtr topmostAutoPopover = this->topmostAutoPopover();
+    GCKeepAlivePtr topmostHintPopover = this->topmostHintPopover();
     if (!topmostAutoPopover && !topmostHintPopover)
         return;
 
@@ -11920,7 +11998,7 @@ void Document::handlePopoverLightDismiss(const PointerEvent& event, Node& target
     RefPtr<HTMLElement> clickedHintPopover;
     if (auto* targetElement = dynamicDowncast<Element>(target))
         clickedHintPopover = nearestOpenHintAncestor(*targetElement);
-    else if (RefPtr parent = target.parentElementInComposedTree())
+    else if (GCKeepAlivePtr parent = target.parentElementInComposedTree())
         clickedHintPopover = nearestOpenHintAncestor(*parent);
 
     if (event.type() == eventNames().pointerdownEvent) {
@@ -11976,7 +12054,7 @@ void Document::handleDialogLightDismiss(const PointerEvent& event, Node& target)
     if (!sameTarget)
         return;
 
-    RefPtr topMostDialog = m_openDialogsList.last().ptr();
+    GCKeepAlivePtr topMostDialog = &m_openDialogsList.last();
 
     if (ancestor == topMostDialog)
         return;
@@ -12005,7 +12083,7 @@ void Document::didInsertAttachmentElement(HTMLAttachmentElement& attachment)
         attachment.setUniqueIdentifier(identifier);
     }
 
-    m_attachmentIdentifierToElementMap.set(identifier, attachment);
+    m_attachmentIdentifierToElementMap.set(*this, identifier, attachment);
 
     // FIXME: Can this null check for Frame be removed?
     if (frame()) {
@@ -12022,11 +12100,16 @@ void Document::didRemoveAttachmentElement(HTMLAttachmentElement& attachment)
     if (!identifier)
         return;
 
-    m_attachmentIdentifierToElementMap.remove(identifier);
+    m_attachmentIdentifierToElementMap.remove(*this, identifier);
 
     // FIXME: Can this null check for Frame be removed?
     if (frame())
         protect(editor())->didRemoveAttachmentElement(attachment);
+}
+
+Vector<Ref<HTMLAttachmentElement>> Document::attachmentElements() const
+{
+    return m_attachmentIdentifierToElementMap.values();
 }
 
 RefPtr<HTMLAttachmentElement> Document::attachmentForIdentifier(const String& identifier) const
@@ -12258,7 +12341,7 @@ bool Document::hitTest(const HitTestRequest& request, HitTestResult& result)
 
 bool Document::hitTest(const HitTestRequest& request, const HitTestLocation& location, HitTestResult& result)
 {
-    Ref protectedThis { *this };
+    GCKeepAliveRef protectedThis { *this };
 
     if (!renderView())
         return false;
@@ -12390,7 +12473,7 @@ HTMLVideoElement* Document::pictureInPictureElement() const
 
 void Document::setPictureInPictureElement(HTMLVideoElement* element)
 {
-    RefPtr oldElement = m_pictureInPictureElement.get();
+    GCKeepAlivePtr oldElement = m_pictureInPictureElement.get();
     if (oldElement == element)
         return;
 
@@ -12455,7 +12538,7 @@ void Document::prepareCanvasesForDisplayOrFlushIfNeeded()
             context->flushDeferredOperations();
 
         // Some canvases need to do work when rendering has finished but before their content is composited.
-        if (RefPtr htmlCanvas = dynamicDowncast<HTMLCanvasElement>(context->canvasBase())) {
+        if (auto* htmlCanvas = dynamicDowncast<HTMLCanvasElement>(context->canvasBase())) {
             if (htmlCanvas->needsPreparationForDisplay())
                 htmlCanvas->prepareForDisplay();
         }
@@ -12762,7 +12845,7 @@ void Document::setActiveViewTransition(RefPtr<ViewTransition>&& viewTransition)
 {
     std::optional<Style::PseudoClassChangeInvalidation> activeViewTransitionInvalidation;
     std::optional<Style::PseudoClassChangeInvalidation> activeViewTransitionTypeInvalidation;
-    if (RefPtr documentElement = this->documentElement()) {
+    if (auto* documentElement = this->documentElement()) {
         activeViewTransitionInvalidation.emplace(*documentElement, CSSSelector::PseudoClass::ActiveViewTransition, !!viewTransition);
         activeViewTransitionTypeInvalidation.emplace(*documentElement, CSSSelector::PseudoClass::ActiveViewTransitionType, Style::PseudoClassChangeInvalidation::AnyValue);
     }

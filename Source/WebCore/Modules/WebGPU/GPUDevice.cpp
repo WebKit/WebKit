@@ -554,7 +554,7 @@ private:
     CallbackResult<void> invoke(double, const VideoFrameMetadata&) override
     {
         m_externalTexture->setVideoFrameCallbackIdentifier(std::nullopt);
-        RefPtr videoElement { m_videoElement };
+        GCKeepAlivePtr videoElement { m_videoElement.get() };
         if (!videoElement)
             return { };
         RefPtr gpuDevice { m_gpuDevice };

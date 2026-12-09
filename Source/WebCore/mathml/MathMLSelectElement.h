@@ -32,10 +32,10 @@
 namespace WebCore {
 
 class MathMLSelectElement final : public MathMLRowElement {
-    WTF_MAKE_TZONE_ALLOCATED(MathMLSelectElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(MathMLSelectElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(MathMLSelectElement);
 public:
-    static Ref<MathMLSelectElement> create(const QualifiedName& tagName, Document&);
+    template<typename Visitor> void visitGCMembers(Visitor&) const; // + its GCMembers (phase3-spec §8.2)
+    static MathMLSelectElement& create(const QualifiedName& tagName, Document&);
     static bool isMathMLEncoding(const AtomString& value);
     static bool isSVGEncoding(const AtomString& value);
     NODELETE static bool isHTMLEncoding(const AtomString& value);
@@ -58,7 +58,7 @@ private:
     RefPtr<Element> getSelectedSemanticsChild();
 
     void updateSelectedChild() final;
-    RefPtr<Element> m_selectedChild;
+    GCMember<Element> m_selectedChild;
 };
 
 }

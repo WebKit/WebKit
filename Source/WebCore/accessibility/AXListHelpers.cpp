@@ -57,12 +57,12 @@ bool AXListHelpers::isAccessibilityList(Element& element)
 bool AXListHelpers::childHasPseudoVisibleListItemMarkers(const Node& node)
 {
     // Check if the list item has a pseudo-element that should be accessible (e.g. an image or text)
-    RefPtr element = dynamicDowncast<Element>(node);
-    RefPtr beforePseudo = element ? element->beforePseudoElement() : nullptr;
+    GCKeepAlivePtr element = dynamicDowncast<Element>(node);
+    GCKeepAlivePtr beforePseudo = element ? element->beforePseudoElement() : nullptr;
     if (!beforePseudo)
         return false;
 
-    CheckedPtr cache = protect(element->document())->axObjectCache();
+    CheckedPtr cache = element->document().axObjectCache();
     RefPtr axBeforePseudo = cache ? cache->getOrCreate(*beforePseudo) : nullptr;
     if (!axBeforePseudo)
         return false;

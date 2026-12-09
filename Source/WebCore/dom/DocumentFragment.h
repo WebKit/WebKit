@@ -29,11 +29,10 @@
 namespace WebCore {
 
 class DocumentFragment : public ContainerNode {
-    WTF_MAKE_TZONE_ALLOCATED(DocumentFragment);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(DocumentFragment);
+    WEBCORE_MAKE_NODE_ALLOCATED(DocumentFragment);
 public:
-    WEBCORE_EXPORT static Ref<DocumentFragment> create(Document&);
-    static Ref<DocumentFragment> createForInnerOuterHTML(Document&);
+    WEBCORE_EXPORT static DocumentFragment& create(Document&);
+    static DocumentFragment& createForInnerOuterHTML(Document&);
 
     void parseHTML(const String&, Element& contextElement, OptionSet<ParserContentPolicy> = { ParserContentPolicy::AllowScriptingContent }, CustomElementRegistry* = nullptr);
     WEBCORE_EXPORT bool parseXML(const String&, Element* contextElement, OptionSet<ParserContentPolicy> = { ParserContentPolicy::AllowScriptingContent });
@@ -49,7 +48,7 @@ protected:
     String nodeName() const final;
 
 private:
-    Ref<Node> cloneNodeInternal(Document&, CloningOperation, CustomElementRegistry*) const override;
+    Node& cloneNodeInternal(Document&, CloningOperation, CustomElementRegistry*) const override;
     SerializedNode serializeNode(CloningOperation) const override;
     NODELETE bool childTypeAllowed(NodeType) const final;
 };

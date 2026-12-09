@@ -38,7 +38,7 @@ namespace WebCore {
 
 class PictureInPictureWindow final
     : public ActiveDOMObject
-    , public EventTarget
+    , public ScriptWrappableEventTarget
     , public RefCounted<PictureInPictureWindow> {
     WTF_MAKE_TZONE_ALLOCATED(PictureInPictureWindow);
 public:

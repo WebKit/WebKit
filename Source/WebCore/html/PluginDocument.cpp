@@ -38,6 +38,7 @@
 #include "HTMLMetaElement.h"
 #include "HTMLNames.h"
 #include "HTMLStyleElement.h"
+#include "JSHTMLDocument.h"
 #include "LocalFrame.h"
 #include "LocalFrameInlines.h"
 #include "LocalFrameLoaderClient.h"
@@ -52,9 +53,12 @@
 #include <wtf/text/MakeString.h>
 #include <wtf/text/TextStream.h>
 
+#include <JavaScriptCore/AbstractSlotVisitorInlines.h>
+#include <JavaScriptCore/SlotVisitorInlines.h>
+
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(PluginDocument);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(PluginDocument, HTMLDocument);
 
 using namespace HTMLNames;
 
@@ -81,7 +85,7 @@ private:
 
 Ref<HTMLStyleElement> PluginDocumentParser::createStyleElement(Document& document)
 {
-    auto styleElement = HTMLStyleElement::create(document);
+    Ref styleElement = HTMLStyleElement::create(document);
 
     constexpr auto styleSheetContents = R"CONTENTS(
         html, body, embed { width: 100%; height: 100%; }
@@ -103,17 +107,17 @@ void PluginDocumentParser::createDocumentStructure()
 
     LOG_WITH_STREAM(Plugins, stream << "PluginDocumentParser::createDocumentStructure() for document " << document);
 
-    Ref rootElement = HTMLHtmlElement::create(document);
+    GCKeepAliveRef rootElement = HTMLHtmlElement::create(document);
     document->appendChild(rootElement);
 
-    Ref headElement = HTMLHeadElement::create(document);
+    GCKeepAliveRef headElement = HTMLHeadElement::create(document);
     Ref styleElement = createStyleElement(document);
     headElement->appendChild(styleElement);
     rootElement->appendChild(headElement);
 
     RefPtr frame = document->frame();
     if (frame && frame->isMainFrame()) {
-        Ref metaElement = HTMLMetaElement::create(document);
+        GCKeepAliveRef metaElement = HTMLMetaElement::create(document);
         metaElement->setAttributeWithoutSynchronization(nameAttr, "color-scheme"_s);
         metaElement->setAttributeWithoutSynchronization(contentAttr, "light dark"_s);
         headElement->appendChild(metaElement);
@@ -122,10 +126,10 @@ void PluginDocumentParser::createDocumentStructure()
     if (frame)
         frame->injectUserScripts(UserScriptInjectionTime::DocumentStart);
 
-    Ref body = HTMLBodyElement::create(document);
+    GCKeepAliveRef body = HTMLBodyElement::create(document);
     rootElement->appendChild(body);
 
-    Ref embedElement = HTMLEmbedElement::create(document);
+    GCKeepAliveRef embedElement = HTMLEmbedElement::create(document);
     m_embedElement = embedElement.get();
     embedElement->setAttributeWithoutSynchronization(nameAttr, "plugin"_s);
     embedElement->setAttributeWithoutSynchronization(srcAttr, AtomString { document->url().string() });
@@ -147,7 +151,7 @@ void PluginDocumentParser::appendBytes(DocumentWriter&, std::span<const uint8_t>
 
     createDocumentStructure();
 
-    Ref document = *this->document();
+    GCKeepAliveRef document = *this->document();
     RefPtr frame = document->frame();
     if (!frame)
         return;
@@ -201,13 +205,13 @@ PluginViewBase* PluginDocument::pluginWidget()
 
 void PluginDocument::setPluginElement(HTMLPlugInElement& element)
 {
-    m_pluginElement = element;
+    m_pluginElement.set(*this, element);
 }
 
 void PluginDocument::detachFromPluginElement()
 {
     // Release the plugin Element so that we don't have a circular reference.
-    m_pluginElement = nullptr;
+    m_pluginElement.clear(*this);
 }
 
 void PluginDocument::releaseMemory()
@@ -215,5 +219,15 @@ void PluginDocument::releaseMemory()
     if (RefPtr pluginView = pluginWidget())
         pluginView->releaseMemory();
 }
+
+template<typename Visitor>
+void PluginDocument::visitGCMembers(Visitor& visitor) const
+{
+    HTMLDocument::visitGCMembers(visitor);
+    m_pluginElement.visit(visitor, *this);
+}
+
+template void PluginDocument::visitGCMembers(JSC::AbstractSlotVisitor&) const;
+template void PluginDocument::visitGCMembers(JSC::SlotVisitor&) const;
 
 }

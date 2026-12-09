@@ -29,6 +29,7 @@
 #include "HTMLFrameSetElement.h"
 #include "HTMLNames.h"
 #include "HTMLParserIdioms.h"
+#include "JSHTMLFrameElement.h"
 #include "LocalFrame.h"
 #include "RenderFrame.h"
 #include <wtf/CheckedPtr.h>
@@ -36,7 +37,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLFrameElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLFrameElement);
 
 using namespace HTMLNames;
 
@@ -46,9 +47,9 @@ inline HTMLFrameElement::HTMLFrameElement(const QualifiedName& tagName, Document
     ASSERT(hasTagName(frameTag));
 }
 
-Ref<HTMLFrameElement> HTMLFrameElement::create(const QualifiedName& tagName, Document& document)
+HTMLFrameElement& HTMLFrameElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new HTMLFrameElement(tagName, document));
+    return *new HTMLFrameElement(tagName, document);
 }
 
 bool HTMLFrameElement::rendererIsNeeded(const Style::ComputedStyle& style)

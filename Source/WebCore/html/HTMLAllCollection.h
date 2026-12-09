@@ -49,6 +49,7 @@ struct CollectionClassTraits<HTMLAllNamedSubCollection> {
 namespace WebCore {
 
 class HTMLAllCollection final : public AllDescendantsCollection {
+    WEBCORE_MAKE_GC_ALLOCATED(HTMLAllCollection);
 public:
     NODELETE static Ref<HTMLAllCollection> create(Document&, CollectionType);
 
@@ -61,7 +62,7 @@ private:
 static_assert(sizeof(HTMLAllCollection) == sizeof(AllDescendantsCollection));
 
 class HTMLAllNamedSubCollection final : public CachedHTMLCollection<HTMLAllNamedSubCollection> {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLAllNamedSubCollection);
+    WEBCORE_MAKE_GC_ALLOCATED(HTMLAllNamedSubCollection);
 public:
     static Ref<HTMLAllNamedSubCollection> create(Document& document, CollectionType type, const AtomString& name)
     {

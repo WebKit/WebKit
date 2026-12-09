@@ -33,97 +33,101 @@
 #include "MutationRecord.h"
 
 #include "CharacterData.h"
-#include "JSNode.h"
+#include "GCMember.h"
+#include "JSMutationRecord.h"
 #include "StaticNodeList.h"
-#include "WebCoreOpaqueRootInlines.h"
-#include <JavaScriptCore/AbstractSlotVisitorInlines.h>
 #include <wtf/NeverDestroyed.h>
 #include <wtf/StdLibExtras.h>
 
 namespace WebCore {
 
-namespace {
-
-static void visitNodeListInGCThread(JSC::AbstractSlotVisitor& visitor, NodeList& nodeList)
-{
-    ASSERT(!nodeList.isLiveNodeList());
-    unsigned length = nodeList.length();
-    for (unsigned i = 0; i < length; ++i) {
-        // We cannot ref the item here as this function may get called from a GC thread.
-        SUPPRESS_UNRETAINED_ARG addWebCoreOpaqueRoot(visitor, nodeList.item(i));
-    }
-}
+// The concrete records. They are not in an anonymous namespace because each one has an exported
+// s_gcTypeInfo (WEBCORE_MAKE_GC_ALLOCATED). Their destructors run at sweep; the GCMembers'
+// releases of refcounted nodes are deferred until after the sweep.
 
 class ChildListRecord final : public MutationRecord {
+    WEBCORE_MAKE_GC_ALLOCATED(ChildListRecord);
 public:
-    ChildListRecord(ContainerNode& target, Ref<NodeList>&& added, Ref<NodeList>&& removed, RefPtr<Node>&& previousSibling, RefPtr<Node>&& nextSibling)
-        : m_target(target)
-        , m_addedNodes(WTF::move(added))
-        , m_removedNodes(WTF::move(removed))
-        , m_previousSibling(WTF::move(previousSibling))
-        , m_nextSibling(WTF::move(nextSibling))
+    // The siblings are taken by value: the caller (ChildListMutationAccumulator) moves its members in
+    // and expects them to be null afterwards, and the GCMembers below only read the pointers.
+    ChildListRecord(ContainerNode& target, Ref<NodeList>&& added, Ref<NodeList>&& removed, RefPtr<Node> previousSibling, RefPtr<Node> nextSibling)
+        : m_target(*this, &target)
+        , m_addedNodes(*this, added.ptr())
+        , m_removedNodes(*this, removed.ptr())
+        , m_previousSibling(*this, previousSibling.get())
+        , m_nextSibling(*this, nextSibling.get())
     {
+    }
+
+    template<typename Visitor> void visitGCMembers(Visitor& visitor) const
+    {
+        MutationRecord::visitGCMembers(visitor);
+        // The nodes add their opaque roots (refcounted until the Node flip). The node lists are
+        // StaticNodeLists, traced: they add the opaque roots of the nodes they hold.
+        m_target.visit(visitor, *this);
+        m_previousSibling.visit(visitor, *this);
+        m_nextSibling.visit(visitor, *this);
+        m_addedNodes.visit(visitor, *this);
+        m_removedNodes.visit(visitor, *this);
     }
 
 private:
     const AtomString& type() override;
-    Node& target() override { return m_target; }
-    NodeList& addedNodes() override { return m_addedNodes; }
-    NodeList& removedNodes() override { return m_removedNodes; }
+    Node& target() override { return *m_target; }
+    NodeList& addedNodes() override { return *m_addedNodes; }
+    NodeList& removedNodes() override { return *m_removedNodes; }
     Node* previousSibling() override { return m_previousSibling.get(); }
     Node* nextSibling() override { return m_nextSibling.get(); }
 
-    void visitNodesInGCThread(JSC::AbstractSlotVisitor& visitor) const final
-    {
-        addWebCoreOpaqueRoot(visitor, m_target.get());
-        addWebCoreOpaqueRoot(visitor, m_previousSibling.get());
-        addWebCoreOpaqueRoot(visitor, m_nextSibling.get());
-        // We cannot ref m_addedNodes here as this function may get called from a GC thread.
-        SUPPRESS_UNRETAINED_ARG visitNodeListInGCThread(visitor, m_addedNodes.get());
-        // We cannot ref m_removedNodes here as this function may get called from a GC thread.
-        SUPPRESS_UNRETAINED_ARG visitNodeListInGCThread(visitor, m_removedNodes.get());
-    }
-    
-    const Ref<ContainerNode> m_target;
-    const Ref<NodeList> m_addedNodes;
-    const Ref<NodeList> m_removedNodes;
-    const RefPtr<Node> m_previousSibling;
-    const RefPtr<Node> m_nextSibling;
+    GCMember<ContainerNode> m_target;
+    GCMember<NodeList> m_addedNodes;
+    GCMember<NodeList> m_removedNodes;
+    GCMember<Node> m_previousSibling;
+    GCMember<Node> m_nextSibling;
 };
 
 class RecordWithEmptyNodeLists : public MutationRecord {
 public:
+    template<typename Visitor> void visitGCMembers(Visitor& visitor) const
+    {
+        MutationRecord::visitGCMembers(visitor);
+        m_target.visit(visitor, *this);
+        // Empty lists, created on first access; traced so that they keep their JS identity.
+        m_addedNodes.visit(visitor, *this);
+        m_removedNodes.visit(visitor, *this);
+    }
+
+protected:
     RecordWithEmptyNodeLists(Node& target, const String& oldValue)
-        : m_target(target)
+        : m_target(*this, &target)
         , m_oldValue(oldValue)
     {
     }
 
 private:
-    Node& target() override { return m_target; }
+    Node& target() override { return *m_target; }
     String oldValue() override { return m_oldValue; }
     NodeList& addedNodes() override { return lazilyInitializeEmptyNodeList(m_addedNodes); }
     NodeList& removedNodes() override { return lazilyInitializeEmptyNodeList(m_removedNodes); }
 
-    static NodeList& lazilyInitializeEmptyNodeList(const RefPtr<NodeList>& nodeList)
+    NodeList& lazilyInitializeEmptyNodeList(GCMember<NodeList>& nodeList)
     {
-        if (!nodeList)
-            lazyInitialize(nodeList, StaticNodeList::create());
+        if (!nodeList) {
+            // The allocation can run a GC: this record is alive because its wrapper is in use.
+            Ref list = StaticNodeList::create();
+            nodeList.set(*this, list.ptr());
+        }
         return *nodeList;
     }
 
-    void visitNodesInGCThread(JSC::AbstractSlotVisitor& visitor) const final
-    {
-        addWebCoreOpaqueRoot(visitor, m_target.get());
-    }
-
-    const Ref<Node> m_target;
+    GCMember<Node> m_target;
     String m_oldValue;
-    const RefPtr<NodeList> m_addedNodes;
-    const RefPtr<NodeList> m_removedNodes;
+    GCMember<NodeList> m_addedNodes;
+    GCMember<NodeList> m_removedNodes;
 };
 
 class AttributesRecord final : public RecordWithEmptyNodeLists {
+    WEBCORE_MAKE_GC_ALLOCATED(AttributesRecord);
 public:
     AttributesRecord(Element& target, const QualifiedName& name, const AtomString& oldValue)
         : RecordWithEmptyNodeLists(target, oldValue)
@@ -141,7 +145,8 @@ private:
     AtomString m_attributeNamespace;
 };
 
-class CharacterDataRecord : public RecordWithEmptyNodeLists {
+class CharacterDataRecord final : public RecordWithEmptyNodeLists {
+    WEBCORE_MAKE_GC_ALLOCATED(CharacterDataRecord);
 public:
     CharacterDataRecord(CharacterData& target, const String& oldValue)
         : RecordWithEmptyNodeLists(target, oldValue)
@@ -153,10 +158,18 @@ private:
 };
 
 class MutationRecordWithNullOldValue final : public MutationRecord {
+    WEBCORE_MAKE_GC_ALLOCATED(MutationRecordWithNullOldValue);
 public:
     MutationRecordWithNullOldValue(MutationRecord& record)
-        : m_record(record)
+        : m_record(*this, &record)
     {
+    }
+
+    template<typename Visitor> void visitGCMembers(Visitor& visitor) const
+    {
+        MutationRecord::visitGCMembers(visitor);
+        // A traced edge: the wrapped record is a GC object, which traces its own nodes.
+        m_record.visit(visitor, *this);
     }
 
 private:
@@ -171,13 +184,13 @@ private:
 
     String oldValue() override { return String(); }
 
-    void visitNodesInGCThread(JSC::AbstractSlotVisitor& visitor) const final
-    {
-        m_record->visitNodesInGCThread(visitor);
-    }
-
-    const Ref<MutationRecord> m_record;
+    GCMember<MutationRecord> m_record;
 };
+
+WEBCORE_MAKE_GC_ALLOCATED_IMPL_WITH_WRAPPER(ChildListRecord, MutationRecord);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL_WITH_WRAPPER(AttributesRecord, MutationRecord);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL_WITH_WRAPPER(CharacterDataRecord, MutationRecord);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL_WITH_WRAPPER(MutationRecordWithNullOldValue, MutationRecord);
 
 const AtomString& ChildListRecord::type()
 {
@@ -197,10 +210,9 @@ const AtomString& CharacterDataRecord::type()
     return characterData;
 }
 
-} // namespace
-
 Ref<MutationRecord> MutationRecord::createChildList(ContainerNode& target, Ref<NodeList>&& added, Ref<NodeList>&& removed, RefPtr<Node>&& previousSibling, RefPtr<Node>&& nextSibling)
 {
+    // The arguments' references (pins on the lists) keep everything alive across the allocation.
     return adoptRef(static_cast<MutationRecord&>(*new ChildListRecord(target, WTF::move(added), WTF::move(removed), WTF::move(previousSibling), WTF::move(nextSibling))));
 }
 

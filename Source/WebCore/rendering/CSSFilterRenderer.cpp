@@ -131,7 +131,7 @@ static RefPtr<SVGFilterRenderer> createReferenceFilter(const CSSFilterRenderer& 
     if (!filterElement)
         return nullptr;
 
-    RefPtr contextElement = dynamicDowncast<SVGElement>(renderer.element());
+    GCKeepAlivePtr contextElement = dynamicDowncast<SVGElement>(renderer.element());
 
     auto geometry = filter.geometry();
     auto referenceBox = geometry.referenceBox;

@@ -82,12 +82,12 @@ private:
 
 inline HTMLElement* RenderTextControlSingleLine::containerElement() const
 {
-    return protect(inputElement())->containerElement();
+    return inputElement().containerElement();
 }
 
 inline HTMLElement* RenderTextControlSingleLine::innerBlockElement() const
 {
-    return protect(inputElement())->innerBlockElement();
+    return inputElement().innerBlockElement();
 }
 
 // ----------------------------

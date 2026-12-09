@@ -29,11 +29,10 @@
 namespace WebCore {
 
 class HTMLMetaElement final : public HTMLElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLMetaElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLMetaElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLMetaElement);
 public:
-    static Ref<HTMLMetaElement> create(Document&);
-    static Ref<HTMLMetaElement> create(const QualifiedName&, Document&);
+    static HTMLMetaElement& create(Document&);
+    static HTMLMetaElement& create(const QualifiedName&, Document&);
 
     NODELETE const AtomString& content() const;
     NODELETE const AtomString& httpEquiv() const;

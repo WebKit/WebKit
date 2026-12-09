@@ -1022,8 +1022,9 @@ private:
 
     HashMap<ScrollingNodeID, WeakPtr<ScrollableArea>> m_scrollingNodeIDToPluginScrollableAreaMap;
 
-    RefPtr<ContainerNode> m_maintainScrollPositionAnchor;
-    RefPtr<ContainerNode> m_scheduledMaintainScrollPositionAnchor;
+    // Nodes of the frame's document; weak with GC nodes (phase3-spec §8.2).
+    WeakPtr<ContainerNode, WeakPtrImplWithEventTargetData> m_maintainScrollPositionAnchor;
+    WeakPtr<ContainerNode, WeakPtrImplWithEventTargetData> m_scheduledMaintainScrollPositionAnchor;
     std::optional<SimpleRange> m_pendingTextFragmentIndicatorRange;
     bool m_haveCreatedTextIndicator { false };
     String m_pendingTextFragmentIndicatorText;

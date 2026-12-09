@@ -103,7 +103,7 @@ const String& Navigator::userAgent() const
 #endif
 
     if (m_userAgent.isNull())
-        m_userAgent = frame->loader().userAgent(protect(frame->document())->url());
+        m_userAgent = frame->loader().userAgent(keepAlive(frame->document())->url());
     return m_userAgent;
 }
 
@@ -271,10 +271,10 @@ void Navigator::initializePluginAndMimeTypeArrays()
         return;
 
     RefPtr frame = this->frame();
-    bool needsEmptyNavigatorPluginsQuirk = frame && frame->document() && protect(frame->document())->quirks().shouldNavigatorPluginsBeEmpty();
+    bool needsEmptyNavigatorPluginsQuirk = frame && frame->document() && keepAlive(frame->document())->quirks().shouldNavigatorPluginsBeEmpty();
     if (!frame || !frame->page() || needsEmptyNavigatorPluginsQuirk) {
         if (needsEmptyNavigatorPluginsQuirk)
-            protect(frame->document())->addConsoleMessage(MessageSource::Other, MessageLevel::Info, "QUIRK: Navigator plugins / mimeTypes empty on marcus.com. More information at https://bugs.webkit.org/show_bug.cgi?id=248798"_s);
+            frame->document()->addConsoleMessage(MessageSource::Other, MessageLevel::Info, "QUIRK: Navigator plugins / mimeTypes empty on marcus.com. More information at https://bugs.webkit.org/show_bug.cgi?id=248798"_s);
         m_plugins = DOMPluginArray::create(*this);
         m_mimeTypes = DOMMimeTypeArray::create(*this);
         return;
@@ -355,7 +355,7 @@ bool Navigator::cookieEnabled() const
     if (!page->settings().cookieEnabled())
         return false;
 
-    RefPtr document = frame->document();
+    auto* document = frame->document();
     if (!document)
         return false;
 
@@ -440,7 +440,7 @@ void Navigator::setAppBadge(ScriptExecutionContext& callingContext, std::optiona
         return;
     }
 
-    RefPtr document = frame->document();
+    GCKeepAlivePtr document = frame->document();
     if (document && !document->isFullyActive()) {
         promise->reject(ExceptionCode::InvalidStateError);
         return;
@@ -485,7 +485,7 @@ NavigatorUAData& Navigator::userAgentData() const
     RefPtr frame = this->frame();
     if (frame && frame->page()) {
         RefPtr client = frame->loader().client();
-        if (client->hasCustomUserAgent() || (frame->document() && protect(frame->document())->quirks().needsCustomUserAgentData())) {
+        if (client->hasCustomUserAgent() || (frame->document() && keepAlive(frame->document())->quirks().needsCustomUserAgentData())) {
             auto userAgentString = frame->loader().userAgent({ });
             Ref parser = UserAgentStringParser::create(userAgentString);
             std::optional userAgentStringData = parser->parse();

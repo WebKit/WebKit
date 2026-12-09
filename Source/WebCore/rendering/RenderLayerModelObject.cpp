@@ -146,7 +146,7 @@ bool RenderLayerModelObject::hasSelfPaintingLayer() const
 
 bool RenderLayerModelObject::requiresLayerForSVGIntrinsicReasons() const
 {
-    if (RefPtr svgElement = dynamicDowncast<SVGElement>(element()); svgElement && svgElement->isReferencedByFEImage())
+    if (auto* svgElement = dynamicDowncast<SVGElement>(element()); svgElement && svgElement->isReferencedByFEImage())
         return true;
 
     // Plain 2D transforms need no layer, paintRendererByApplyingTransformForSVG() handles them.
@@ -627,15 +627,15 @@ RenderSVGResourceMasker* RenderLayerModelObject::svgMaskerResourceFromStyle() co
     if (!maskImage)
         return nullptr;
 
-    auto resourceID = SVGURIReference::fragmentIdentifierFromIRIString(maskImage->url(), protect(document()));
+    auto resourceID = SVGURIReference::fragmentIdentifierFromIRIString(maskImage->url(), document());
 
     if (RefPtr referencedMaskElement = ReferencedSVGResources::referencedMaskElement(protect(treeScopeForSVGReferences()), *maskImage)) {
         if (auto* referencedMaskerRenderer = dynamicDowncast<RenderSVGResourceMasker>(referencedMaskElement->renderer()))
             return referencedMaskerRenderer;
     }
 
-    if (RefPtr element = this->element())
-        protect(document())->addPendingSVGResource(resourceID, downcast<SVGElement>(*element));
+    if (auto* element = this->element())
+        document().addPendingSVGResource(resourceID, downcast<SVGElement>(*element));
 
     return nullptr;
 }
@@ -669,8 +669,8 @@ RenderSVGResourceMarker* RenderLayerModelObject::svgMarkerResourceFromStyle(cons
             return referencedMarkerRenderer;
     }
 
-    if (RefPtr element = dynamicDowncast<SVGElement>(this->element())) {
-        Ref document = this->document();
+    if (GCKeepAlivePtr element = dynamicDowncast<SVGElement>(this->element())) {
+        GCKeepAliveRef document = this->document();
         auto resourceID = SVGURIReference::fragmentIdentifierFromIRIString(markerResourceURL->resolved.string(), document);
         document->addPendingSVGResource(resourceID, *element);
     }
@@ -699,7 +699,7 @@ RenderSVGResourcePaintServer* RenderLayerModelObject::svgPaintServerResourceFrom
     // URL does not match this document's. Such a reference registers no CSSSVGResourceElementClient,
     // and that client is what drops the cache when the referenced element changes, so it has to
     // resolve fresh every time.
-    auto resourceID = SVGURIReference::fragmentIdentifierFromIRIString(*paintURL, protect(document()));
+    auto resourceID = SVGURIReference::fragmentIdentifierFromIRIString(*paintURL, document());
     if (resourceID.isEmpty())
         cache = nullptr;
 
@@ -712,7 +712,7 @@ RenderSVGResourcePaintServer* RenderLayerModelObject::svgPaintServerResourceFrom
     }
 
     if (!resourceID.isEmpty()) {
-        if (RefPtr element = dynamicDowncast<SVGElement>(this->element()))
+        if (auto* element = dynamicDowncast<SVGElement>(this->element()))
             protect(treeScopeForSVGReferences())->addPendingSVGResource(resourceID, *element);
     }
 

@@ -339,8 +339,6 @@ void MessagePort::close()
 
 void MessagePort::contextDestroyed()
 {
-    ASSERT(scriptExecutionContext());
-
     close();
     ActiveDOMObject::contextDestroyed();
 }

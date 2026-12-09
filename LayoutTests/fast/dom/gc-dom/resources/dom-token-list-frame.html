@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script>
+// Expando cycles between elements and their token lists, each list also referencing this document.
+for (var [create, attribute] of [
+    [() => document.createElement("div"), "classList"],
+    [() => document.createElement("div"), "part"],
+    [() => document.createElement("a"), "relList"],
+    [() => document.createElement("area"), "relList"],
+    [() => document.createElement("form"), "relList"],
+    [() => document.createElement("iframe"), "sandbox"],
+    [() => document.createElement("link"), "relList"],
+    [() => document.createElement("link"), "sizes"],
+    [() => document.createElement("link"), "blocking"],
+    [() => document.createElement("output"), "htmlFor"],
+    [() => document.createElement("script"), "blocking"],
+    [() => document.createElement("style"), "blocking"],
+    [() => document.createElementNS("http://www.w3.org/2000/svg", "a"), "relList"],
+    [() => document.createElementNS("http://www.w3.org/1998/Math/MathML", "a"), "relList"],
+]) {
+    var element = document.body.appendChild(create());
+    element.x = element[attribute];
+    element[attribute].doc = document;
+    element[attribute].add("allow-forms");
+}
+</script>
+</body>
+</html>

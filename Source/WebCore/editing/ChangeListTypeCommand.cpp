@@ -43,8 +43,8 @@ namespace WebCore {
 
 static std::optional<std::pair<ChangeListTypeCommand::Type, Ref<HTMLElement>>> listConversionTypeForSelection(const VisibleSelection& selection)
 {
-    RefPtr startNode = selection.start().containerNode();
-    RefPtr endNode = selection.end().containerNode();
+    GCKeepAlivePtr startNode = selection.start().containerNode();
+    GCKeepAlivePtr endNode = selection.end().containerNode();
     if (!startNode || !endNode)
         return { };
     RefPtr commonAncestor = commonInclusiveAncestor<ComposedTree>(*startNode, *endNode);

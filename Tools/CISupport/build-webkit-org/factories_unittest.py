@@ -181,6 +181,28 @@ class TestExpectedBuildSteps(unittest.TestCase):
             'builtins-generator-tests',
             'trigger-crash-log-submission'
         ],
+        'Apple-Golden-Gate-Debug-GC-DOM-Nodes-BuildAndTest': [
+            'configure-build',
+            'configuration',
+            'clean-and-update-working-directory',
+            'checkout-specific-revision',
+            'show-identifier',
+            'kill-old-processes',
+            'delete-WebKitBuild-directory',
+            'delete-stale-build-files',
+            'prune-coresymbolicationd-cache-if-too-large',
+            'install-cmake',
+            'install-ninja',
+            'compile-webkit',
+            'wait-for-crash-collection',
+            'gc-dom-nodes-layout-tests',
+            'archive-test-results',
+            'upload',
+            'extract-test-results',
+            'set-permissions',
+            'run-api-tests',
+            'trigger-crash-log-submission'
+        ],
         'Apple-Golden-Gate-LLINT-CLoop-BuildAndTest': [
             'configure-build',
             'configuration',

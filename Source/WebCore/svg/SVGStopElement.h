@@ -28,10 +28,9 @@
 namespace WebCore {
 
 class SVGStopElement final : public SVGElement {
-    WTF_MAKE_TZONE_ALLOCATED(SVGStopElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGStopElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGStopElement);
 public:
-    static Ref<SVGStopElement> create(const QualifiedName&, Document&);
+    static SVGStopElement& create(const QualifiedName&, Document&);
 
     Color stopColorIncludingOpacity() const;
 

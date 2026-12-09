@@ -557,8 +557,8 @@ static CSSValueID textAlignResolvingStartAndEnd(T& style)
 
 void EditingStyle::init(Node* initialNode, PropertiesToInclude propertiesToInclude)
 {
-    RefPtr node = initialNode;
-    if (RefPtr tabSpan = parentTabSpanNode(node.get()))
+    GCKeepAlivePtr node = initialNode;
+    if (GCKeepAlivePtr tabSpan = parentTabSpanNode(node.get()))
         node = tabSpan->parentNode();
     else if (tabSpanNode(node.get()))
         node = node->parentNode();
@@ -927,9 +927,9 @@ TriState EditingStyle::triStateOfStyle(const VisibleSelection& selection) const
 
     TriState state = TriState::False;
     bool nodeIsStart = true;
-    for (RefPtr node = selection.start().deprecatedNode(); node; node = NodeTraversal::next(*node)) {
+    for (auto* node = selection.start().deprecatedNode(); node; node = NodeTraversal::next(*node)) {
         if (node->renderer() && node->hasEditableStyle()) {
-            Style::Extractor computedStyle(node.get());
+            Style::Extractor computedStyle(node);
             TriState nodeState = triStateOfStyle(computedStyle, node->isTextNode() ? EditingStyle::ShouldIgnoreTextOnlyProperties::No : EditingStyle::ShouldIgnoreTextOnlyProperties::Yes);
             if (nodeIsStart) {
                 state = nodeState;
@@ -1747,7 +1747,7 @@ RefPtr<EditingStyle> EditingStyle::styleAtSelectionStart(const VisibleSelection&
     // Move it to the next deep equivalent position to avoid removing the style from this node. 
     // e.g. if pos was at Position("hello", 5) in <b>hello<div>world</div></b>, we want Position("world", 0) instead. 
     // We only do this for range because caret at Position("hello", 5) in <b>hello</b>world should give you font-weight: bold. 
-    if (RefPtr text = dynamicDowncast<Text>(position.containerNode()); text && selection.isRange() && static_cast<unsigned>(position.computeOffsetInContainerNode()) == text->length())
+    if (GCKeepAlivePtr text = dynamicDowncast<Text>(position.containerNode()); text && selection.isRange() && static_cast<unsigned>(position.computeOffsetInContainerNode()) == text->length())
         position = nextVisuallyDistinctCandidate(position);
 
     RefPtr element = position.anchorElementAncestor();
@@ -1755,7 +1755,7 @@ RefPtr<EditingStyle> EditingStyle::styleAtSelectionStart(const VisibleSelection&
         return nullptr;
 
     Ref style = EditingStyle::create(element.get(), propertiesToInclude);
-    style->mergeTypingStyle(protect(element->document()));
+    style->mergeTypingStyle(element->document());
 
     // If background color is transparent, traverse parent nodes until we hit a different value or document root
     // Also, if the selection is a range, ignore the background color at the start of selection,
@@ -1779,14 +1779,14 @@ WritingDirection EditingStyle::textDirectionForSelection(const VisibleSelection&
 
     Position position = selection.start().downstream();
 
-    RefPtr node = position.deprecatedNode();
+    GCKeepAlivePtr node = position.deprecatedNode();
     if (!node)
         return WritingDirection::Natural;
 
     Position end;
     if (selection.isRange()) {
         end = selection.end().upstream();
-        for (Ref intersectingNode : intersectingNodes(*makeSimpleRange(position, end))) {
+        for (GCKeepAliveRef intersectingNode : intersectingNodes(*makeSimpleRange(position, end))) {
             if (!intersectingNode->isStyledElement())
                 continue;
             auto value = valueID(Style::Extractor(intersectingNode.ptr()).propertyValue(CSSPropertyID::UnicodeBidi).get());
@@ -1914,11 +1914,11 @@ StyleChange::StyleChange(EditingStyle* style, const Position& position)
     , m_applySubscript(false)
     , m_applySuperscript(false)
 {
-    RefPtr document = position.deprecatedNode() ? &position.deprecatedNode()->document() : 0;
+    GCKeepAlivePtr document = position.deprecatedNode() ? &position.deprecatedNode()->document() : 0;
     if (!style || style->isEmpty() || !document || !document->frame())
         return;
 
-    RefPtr node = position.containerNode();
+    GCKeepAlivePtr node = position.containerNode();
     if (!node)
         return;
 
@@ -1959,7 +1959,7 @@ StyleChange::StyleChange(EditingStyle* style, const Position& position)
     }
 
     // Changing the whitespace style in a tab span would collapse the tab into a space.
-    if (RefPtr positionDeprecatedNode = position.deprecatedNode()) {
+    if (GCKeepAlivePtr positionDeprecatedNode = position.deprecatedNode()) {
         if (parentTabSpanNode(positionDeprecatedNode.get()) || tabSpanNode(positionDeprecatedNode.get())) {
             mutableStyle->removeProperty(CSSPropertyID::WhiteSpaceCollapse);
             mutableStyle->removeProperty(CSSPropertyID::TextWrapMode);
@@ -2162,8 +2162,8 @@ bool hasTransparentBackgroundColor(StyleProperties* style)
 
 RefPtr<CSSValue> backgroundColorInEffect(Node* node)
 {
-    for (RefPtr ancestor = node; ancestor; ancestor = ancestor->parentNode()) {
-        auto value = Style::Extractor(ancestor.get()).propertyValue(CSSPropertyID::BackgroundColor);
+    for (auto* ancestor = node; ancestor; ancestor = ancestor->parentNode()) {
+        auto value = Style::Extractor(ancestor).propertyValue(CSSPropertyID::BackgroundColor);
         if (!isTransparentColorValue(value.get()))
             return value;
     }

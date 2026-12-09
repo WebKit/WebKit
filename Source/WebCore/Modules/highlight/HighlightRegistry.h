@@ -27,7 +27,9 @@
 
 #include <WebCore/Highlight.h>
 #include <WebCore/HighlightVisibility.h>
+#include <wtf/Lock.h>
 #include <wtf/OrderedHashMap.h>
+#include <wtf/WeakPtr.h>
 #include <wtf/RefCounted.h>
 #include <wtf/text/AtomStringHash.h>
 
@@ -38,13 +40,21 @@ class Document;
 class DOMString;
 class Highlight;
 class StaticRange;
+class WeakPtrImplWithEventTargetData;
 
 struct HighlightHitResult;
 struct HighlightsFromPointOptions;
 
+// A value of HighlightRegistry::map().
+inline Highlight& highlightFromMapValue(Highlight* value) { return *value; }
+
+// GC DOM (INTERFACE-CHANGES P3O-9): the map does not pin its highlights. The owner document traces them
+// (Document::visitGCMembers), and so does the JS maplike's backing map in the registry's wrapper, which holds
+// the same highlights; a pin here would keep the document alive through its own ranges.
 class HighlightRegistry : public RefCounted<HighlightRegistry> {
 public:
-    static Ref<HighlightRegistry> create() { return adoptRef(*new HighlightRegistry); }
+    static Ref<HighlightRegistry> create(Document& document) { return adoptRef(*new HighlightRegistry(document)); }
+    using HighlightMap = OrderedHashMap<AtomString, Highlight*>;
 
     void initializeMapLike(DOMMapAdapter&);
     void setFromMapLike(AtomString&&, Ref<Highlight>&&);
@@ -58,13 +68,25 @@ public:
 #endif
     
     WEBCORE_EXPORT void addAnnotationHighlightWithRange(Ref<StaticRange>&&);
-    const OrderedHashMap<AtomString, Ref<Highlight>>& map() const LIFETIME_BOUND { return m_map; }
+    const HighlightMap& map() const LIFETIME_BOUND { return m_map; }
+
+    // GC thread, from the owner document's visitGCMembers.
+    template<typename Visitor> void visitHighlightsInGCThread(Visitor& visitor) const
+    {
+        Locker locker { m_mapLock };
+        for (auto* highlight : m_map.values())
+            visitor.appendUnbarriered(gcCell(*highlight));
+    }
+    // ~Document, at sweep: forgets the highlights without touching them (they may be dead too).
+    void clearForDocumentDestruction();
 
     Vector<HighlightHitResult> highlightsFromPoint(Document&, float x, float y, HighlightsFromPointOptions&&);
     
 private:
-    HighlightRegistry() = default;
-    OrderedHashMap<AtomString, Ref<Highlight>> m_map;
+    explicit HighlightRegistry(Document&);
+    HighlightMap m_map;
+    mutable Lock m_mapLock; // Mutations of m_map, and the GC thread's visit.
+    WeakPtr<Document, WeakPtrImplWithEventTargetData> m_document; // Barriered after a store into m_map.
 
     HighlightVisibility m_highlightVisibility { HighlightVisibility::Hidden };
 };

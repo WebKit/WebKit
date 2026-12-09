@@ -1,0 +1,22 @@
+GC-allocated DataTransfer: identity, expandos, items and files, and events holding it survive GC.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS holder.dataTransfer.expando is "data transfer expando"
+PASS holder.dataTransfer.getData('text/plain') is "hello"
+PASS holder.dataTransfer.items.length is 2
+PASS holder.dataTransfer.items[1].type is "text/html"
+PASS holder.dataTransfer.files.length is 0
+PASS holder.items.length is 1
+PASS holder.items[0].kind is "string"
+PASS holder.subclassed instanceof MyDataTransfer is true
+PASS holder.subclassed.mine() is "mine"
+PASS holder.clipboardEvent.clipboardData is holder.dataTransfer
+PASS holder.dragEvent.dataTransfer.expando is "drag event expando"
+PASS holder.dragEvent.dataTransfer.getData('text/plain') is "drag data"
+PASS holder.dataTransfer.expando is "data transfer expando"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

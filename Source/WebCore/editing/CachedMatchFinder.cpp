@@ -173,7 +173,7 @@ std::optional<SimpleRange> CachedMatchFinder::findNextMatch(StringView buffer, c
 
 std::expected<std::optional<SimpleRange>, CachedMatchFinder::CacheUnusable> CachedMatchFinder::findNextMatchInShadowIncludingAncestorTree(ShadowRoot& startingShadowRoot, const SimpleRange& selectionRange, const String& target, FindOptions options)
 {
-    RefPtr shadowRoot = &startingShadowRoot;
+    GCKeepAlivePtr shadowRoot = &startingShadowRoot;
     String shadowBuffer;
     Vector<TextRun> shadowRuns;
     if (auto built = textForScope(*shadowRoot, options))
@@ -185,14 +185,14 @@ std::expected<std::optional<SimpleRange>, CachedMatchFinder::CacheUnusable> Cach
     if (auto result = findNextMatch(shadowBuffer, shadowRuns, startOffset, target, options, selectionRange))
         return result;
 
-    while (RefPtr host = shadowRoot->shadowHost()) {
+    while (auto* host = shadowRoot->shadowHost()) {
         auto afterHost = options.contains(FindOption::Backwards)
             ? makeBoundaryPointBeforeNode(*host)
             : makeBoundaryPointAfterNode(*host);
         if (!afterHost)
             break;
 
-        RefPtr parentShadow = host->containingShadowRoot();
+        auto* parentShadow = host->containingShadowRoot();
         if (!parentShadow) {
             auto& cached = bufferForOptions(options);
             if (cached.oversized)
@@ -227,7 +227,7 @@ std::expected<std::optional<SimpleRange>, CachedMatchFinder::CacheUnusable> Cach
     if (bufferForOptions(options).oversized)
         return makeUnexpected(CacheUnusable::Oversized);
 
-    RefPtr shadowRoot = selectionRange ? selectionRange->startContainer().containingShadowRoot() : nullptr;
+    GCKeepAlivePtr shadowRoot = selectionRange ? selectionRange->startContainer().containingShadowRoot() : nullptr;
     if (shadowRoot && options.contains(FindOption::DoNotTraverseFlatTree))
         return findNextMatchInShadowIncludingAncestorTree(*shadowRoot, *selectionRange, target, options);
 
@@ -367,13 +367,13 @@ unsigned CachedMatchFinder::startingOffsetForSelection(StringView buffer, const 
 
 bool CachedMatchFinder::isTextBufferCacheValid() const
 {
-    Ref document = m_document;
-    return document->domTreeVersion() == m_textBufferCacheKeys.domTreeVersion && document->styleRecalcCount() == m_textBufferCacheKeys.styleRecalcCount;
+    auto& document = m_document.get();
+    return document.domTreeVersion() == m_textBufferCacheKeys.domTreeVersion && document.styleRecalcCount() == m_textBufferCacheKeys.styleRecalcCount;
 }
 
 void CachedMatchFinder::clearTextBufferCache()
 {
-    Ref document = m_document;
+    GCKeepAliveRef document = m_document.get();
     m_textBufferCacheKeys.domTreeVersion = document->domTreeVersion();
     m_textBufferCacheKeys.styleRecalcCount = document->styleRecalcCount();
     m_searchResultCacheKeys.targetString = std::nullopt;
@@ -390,7 +390,7 @@ CachedMatchFinder::TextRunCache& CachedMatchFinder::bufferForOptions(FindOptions
 {
     auto& cache = options.contains(FindOption::DoNotTraverseFlatTree) ? m_docBuffer : m_flatTreeBuffer;
     if (cache.dirty) {
-        if (auto built = textForScope(protect(m_document), options)) {
+        if (auto built = textForScope(m_document.get(), options)) {
             std::tie(cache.text, cache.runs) = WTF::move(*built);
             cache.oversized = false;
         } else {
@@ -404,7 +404,7 @@ CachedMatchFinder::TextRunCache& CachedMatchFinder::bufferForOptions(FindOptions
 }
 
 auto CachedMatchFinder::textForScope(ContainerNode& scope, FindOptions options) -> std::optional<std::pair<String, Vector<TextRun>>> {
-    protect(scope.document())->updateLayoutIgnorePendingStylesheets({ LayoutOptions::TreatContentVisibilityAutoAsVisible, LayoutOptions::TreatRevealedWhenFoundAsVisible });
+    scope.document().updateLayoutIgnorePendingStylesheets({ LayoutOptions::TreatContentVisibilityAutoAsVisible, LayoutOptions::TreatRevealedWhenFoundAsVisible });
     SimpleRange range = makeRangeSelectingNodeContents(scope);
     TextIterator it(range, findIteratorOptions(options));
 

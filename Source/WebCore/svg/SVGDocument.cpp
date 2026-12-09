@@ -23,13 +23,14 @@
 #include "SVGDocument.h"
 
 #include "DocumentSVG.h"
+#include "JSXMLDocument.h"
 #include "SVGSVGElement.h"
 #include "SVGViewSpec.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGDocument);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(SVGDocument, XMLDocument);
 
 SVGDocument::SVGDocument(LocalFrame* frame, const Settings& settings, const URL& url)
     : XMLDocument(frame, settings, url, { DocumentClass::SVG })

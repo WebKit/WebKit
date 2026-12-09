@@ -28,11 +28,10 @@ namespace WebCore {
 class SVGSVGElement;
 
 class SVGDocument final : public XMLDocument {
-    WTF_MAKE_TZONE_ALLOCATED(SVGDocument);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGDocument);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGDocument);
 public:
-    static Ref<SVGDocument> create(LocalFrame*, const Settings&, const URL&);
-    static Ref<SVGDocument> create(Document& contextDocument, const URL&, RefPtr<SecurityOriginPolicy>&&);
+    static SVGDocument& create(LocalFrame*, const Settings&, const URL&);
+    static SVGDocument& create(Document& contextDocument, const URL&, RefPtr<SecurityOriginPolicy>&&);
 
     ~SVGDocument();
 
@@ -47,16 +46,16 @@ private:
     FloatSize m_panningOffset;
 };
 
-inline Ref<SVGDocument> SVGDocument::create(LocalFrame* frame, const Settings& settings, const URL& url)
+inline SVGDocument& SVGDocument::create(LocalFrame* frame, const Settings& settings, const URL& url)
 {
-    Ref document = adoptRef(*new SVGDocument(frame, settings, url));
+    GCKeepAliveRef document = *new SVGDocument(frame, settings, url);
     document->addToContextsMap();
     return document;
 }
 
-inline Ref<SVGDocument> SVGDocument::create(Document& contextDocument, const URL& url, RefPtr<SecurityOriginPolicy>&& securityOriginPolicy)
+inline SVGDocument& SVGDocument::create(Document& contextDocument, const URL& url, RefPtr<SecurityOriginPolicy>&& securityOriginPolicy)
 {
-    Ref document = adoptRef(*new SVGDocument(contextDocument, url, WTF::move(securityOriginPolicy)));
+    GCKeepAliveRef document = *new SVGDocument(contextDocument, url, WTF::move(securityOriginPolicy));
     document->addToContextsMap();
     return document;
 }

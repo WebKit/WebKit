@@ -134,7 +134,7 @@ std::optional<DetectedItem> DataDetection::detectItemAroundHitTestResult(const H
     if (!PAL::isDataDetectorsFrameworkAvailable())
         return { };
 
-    RefPtr<Node> node = hitTestResult.innerNonSharedNode();
+    GCKeepAlivePtr<Node> node = hitTestResult.innerNonSharedNode();
     if (!node)
         return { };
     CheckedPtr renderer = node->renderer();
@@ -667,7 +667,7 @@ static NSArray * processDataDetectorScannerResults(DDScannerRef scanner, OptionS
 
             // Create the actual anchor node and insert it before the current node.
             textNodeData = currentTextNode->data().substring(range.start.offset, range.end.offset - range.start.offset);
-            auto newTextNode = Text::create(document, WTF::move(textNodeData));
+            Ref newTextNode = Text::create(document, WTF::move(textNodeData));
             parentNode->insertBefore(newTextNode.copyRef(), currentTextNode.get());
 
             Ref anchorElement = HTMLAnchorElement::create(document);
@@ -927,7 +927,7 @@ Vector<SimpleRange> DataDetection::detectRanges(const SimpleRange& contextRange,
 
 Ref<HTMLDivElement> DataDetection::createElementForImageOverlay(Document& document, const TextRecognitionDataDetector& info)
 {
-    auto container = HTMLDivElement::create(document);
+    Ref container = HTMLDivElement::create(document);
     if (RefPtr frame = document.frame()) {
         auto resultIdentifier = frame->dataDetectionResults().addImageOverlayDataDetectionResult(info.result.get());
         container->setAttributeWithoutSynchronization(x_apple_data_detectors_resultAttr, AtomString::number(resultIdentifier.toUInt64()));

@@ -48,6 +48,12 @@ LoadableNonModuleScriptBase::LoadableNonModuleScriptBase(const AtomString& nonce
 
 LoadableNonModuleScriptBase::~LoadableNonModuleScriptBase()
 {
+    // A script element's last reference can be released at sweep (phase3-spec §7.2 W + F): removeClient() then
+    // waits until after the sweep. The client entry becomes null when this object's weak factory goes.
+    if (isInGCDestructor()) {
+        CachedResource::removeClientsDestroyedByGCAfterSweep(m_cachedScript.get());
+        return;
+    }
     if (RefPtr cachedScript = m_cachedScript)
         cachedScript->removeClient(*this);
 }

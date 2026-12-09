@@ -52,6 +52,7 @@
 #include "HTMLNames.h"
 #include "HTMLParserIdioms.h"
 #include "IdTargetObserver.h"
+#include "JSHTMLLinkElement.h"
 #include "JSRequestPriority.h"
 #include "LocalFrame.h"
 #include "LocalFrameLoaderClient.h"
@@ -79,7 +80,9 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLLinkElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLLinkElement);
+
+static_assert(gcWeakPtrBasesAreValid<HTMLLinkElement>());
 
 using namespace HTMLNames;
 
@@ -111,7 +114,7 @@ ExpectIdTargetObserver::ExpectIdTargetObserver(const AtomString& id, HTMLLinkEle
 
 void ExpectIdTargetObserver::idTargetChanged(Element& element)
 {
-    if (RefPtr link = m_element.get())
+    if (auto* link = m_element.get())
         link->processInternalResourceLink(&element);
 }
 
@@ -129,23 +132,22 @@ inline HTMLLinkElement::HTMLLinkElement(const QualifiedName& tagName, Document& 
     ASSERT(hasTagName(linkTag));
 }
 
-Ref<HTMLLinkElement> HTMLLinkElement::create(const QualifiedName& tagName, Document& document, bool createdByParser)
+HTMLLinkElement& HTMLLinkElement::create(const QualifiedName& tagName, Document& document, bool createdByParser)
 {
-    return adoptRef(*new HTMLLinkElement(tagName, document, createdByParser));
+    return *new HTMLLinkElement(tagName, document, createdByParser);
 }
 
 HTMLLinkElement::~HTMLLinkElement()
 {
-    if (m_sheet)
-        protect(m_sheet)->clearOwnerNode();
+    // removingSteps() dropped the sheet and the style sheet candidate when this element was disconnected,
+    // and a sheet is made only while connected (setCSSStyleSheet()). A dying element is connected only when its
+    // whole document died with it (the document traces every connected node, so a dead connected node means a
+    // dead document); then nothing is unhooked, since everything it was hooked into is dead too (phase3-spec §7.2).
+    ASSERT(isConnected() || (!m_sheet && !m_styleScope));
 
-    if (m_cachedSheet)
-        protect(m_cachedSheet)->removeClient(*this);
-
-    if (CheckedPtr styleScope = m_styleScope)
-        styleScope->removeStyleSheetCandidateNode(*this);
-
-    linkLoadEventSenderSingleton().cancelEvent(*this);
+    // At sweep (phase3-spec §7.2 W + F): the resource's client set is weak, and the rest of removeClient()
+    // runs after the sweep.
+    CachedResource::removeClientsDestroyedByGCAfterSweep(m_cachedSheet.get());
 }
 
 void HTMLLinkElement::setDisabledState(bool disabled)
@@ -197,8 +199,8 @@ void HTMLLinkElement::attributeChanged(const QualifiedName& name, const AtomStri
     switch (name.nodeName()) {
     case AttributeNames::relAttr: {
         if (equalLettersIgnoringASCIICase(newValue, "spatial-backdrop"_s))
-            protect(document())->addConsoleMessage(MessageSource::Other, MessageLevel::Error, "The \"spatial-backdrop\" link rel value is no longer supported and was ignored. Use the <model> immersive API instead."_s);
-        auto parsedRel = LinkRelAttribute(protect(document()), newValue);
+            document().addConsoleMessage(MessageSource::Other, MessageLevel::Error, "The \"spatial-backdrop\" link rel value is no longer supported and was ignored. Use the <model> immersive API instead."_s);
+        auto parsedRel = LinkRelAttribute(document(), newValue);
         auto didMutateRel = parsedRel != m_relAttribute;
         m_relAttribute = WTF::move(parsedRel);
         if (m_relList)
@@ -304,7 +306,7 @@ void HTMLLinkElement::process()
     if (m_relAttribute.isInternalResourceLink)
         return;
 
-    Ref document = this->document();
+    GCKeepAliveRef document = this->document();
     LinkLoadParameters params {
         m_relAttribute,
         m_url,
@@ -488,7 +490,7 @@ void HTMLLinkElement::potentiallyBlockRendering()
 {
     bool explicitRenderBlocking = m_blockingList && m_blockingList->contains("render"_s);
     if (explicitRenderBlocking || isImplicitlyPotentiallyRenderBlocking()) {
-        protect(document())->blockRenderingOn(*this, explicitRenderBlocking ? Document::ImplicitRenderBlocking::No : Document::ImplicitRenderBlocking::Yes);
+        document().blockRenderingOn(*this, explicitRenderBlocking ? Document::ImplicitRenderBlocking::No : Document::ImplicitRenderBlocking::Yes);
         m_isRenderBlocking = true;
     }
 }
@@ -496,7 +498,7 @@ void HTMLLinkElement::potentiallyBlockRendering()
 void HTMLLinkElement::unblockRendering()
 {
     if (m_isRenderBlocking) {
-        protect(document())->unblockRenderingOn(*this);
+        document().unblockRenderingOn(*this);
         m_isRenderBlocking = false;
     }
 }
@@ -588,13 +590,13 @@ void HTMLLinkElement::setCSSStyleSheet(const String& href, const URL& baseURL, A
         ASSERT(!m_sheet);
         return;
     }
-    Ref document = this->document();
+    GCKeepAliveRef document = this->document();
     RefPtr frame = document->frame();
     if (!frame)
         return;
 
     // Completing the sheet load may cause scripts to execute.
-    Ref<HTMLLinkElement> protectedThis(*this);
+    GCKeepAliveRef<HTMLLinkElement> protectedThis(*this);
 
     CSSParserContext parserContext(document.get(), baseURL, charset, IsExternalStyleSheet::Yes, cachedStyleSheet.referrerPolicy(), cachedStyleSheet.isCORSSameOrigin() ? LoadedFromOpaqueSource::No : LoadedFromOpaqueSource::Yes);
     auto cachePolicy = frame->loader().subresourceCachePolicy(baseURL);
@@ -642,7 +644,7 @@ bool HTMLLinkElement::styleSheetIsLoading() const
 DOMTokenList& HTMLLinkElement::sizes()
 {
     if (!m_sizes)
-        lazyInitialize(m_sizes, makeUniqueWithoutRefCountedCheck<DOMTokenList>(*this, sizesAttr));
+        m_sizes.set(*this, DOMTokenList::create(*this, sizesAttr));
     return *m_sizes;
 }
 
@@ -651,7 +653,7 @@ bool HTMLLinkElement::mediaAttributeMatches() const
     if (m_media.isEmpty())
         return true;
 
-    Ref document = this->document();
+    GCKeepAliveRef document = this->document();
     auto mediaQueryList = MQ::MediaQueryParser::parse(m_media, document->cssParserContext());
     LOG(MediaQueries, "HTMLLinkElement::mediaAttributeMatches");
 
@@ -695,7 +697,7 @@ void HTMLLinkElement::dispatchPendingEvent(LinkEventSender* eventSender, const A
 DOMTokenList& HTMLLinkElement::relList()
 {
     if (!m_relList) 
-        lazyInitialize(m_relList, makeUniqueWithoutRefCountedCheck<DOMTokenList>(*this, HTMLNames::relAttr, [](Document& document, StringView token) {
+        m_relList.set(*this, DOMTokenList::create(*this, HTMLNames::relAttr, [](Document& document, StringView token) {
             return LinkRelAttribute::isSupported(document, token);
         }));
     return *m_relList;
@@ -705,7 +707,7 @@ DOMTokenList& HTMLLinkElement::relList()
 DOMTokenList& HTMLLinkElement::blocking()
 {
     if (!m_blockingList) {
-        lazyInitialize(m_blockingList, makeUniqueWithoutRefCountedCheck<DOMTokenList>(*this, HTMLNames::blockingAttr, [](Document&, StringView token) {
+        m_blockingList.set(*this, DOMTokenList::create(*this, HTMLNames::blockingAttr, [](Document&, StringView token) {
             if (equalLettersIgnoringASCIICase(token, "render"_s))
                 return true;
             return false;
@@ -736,7 +738,7 @@ bool HTMLLinkElement::isURLAttribute(const Attribute& attribute) const
 
 URL HTMLLinkElement::href() const
 {
-    return protect(document())->encodingParseURL(attributeWithoutSynchronization(hrefAttr));
+    return document().encodingParseURL(attributeWithoutSynchronization(hrefAttr));
 }
 
 const AtomString& HTMLLinkElement::rel() const
@@ -842,5 +844,17 @@ RequestPriority HTMLLinkElement::fetchPriority() const
 {
     return parseEnumerationFromString<RequestPriority>(attributeWithoutSynchronization(fetchpriorityAttr)).value_or(RequestPriority::Auto);
 }
+
+template<typename Visitor>
+void HTMLLinkElement::visitGCMembers(Visitor& visitor) const
+{
+    HTMLElement::visitGCMembers(visitor);
+    m_sizes.visit(visitor, *this);
+    m_relList.visit(visitor, *this);
+    m_blockingList.visit(visitor, *this);
+}
+
+template void HTMLLinkElement::visitGCMembers(JSC::AbstractSlotVisitor&) const;
+template void HTMLLinkElement::visitGCMembers(JSC::SlotVisitor&) const;
 
 } // namespace WebCore

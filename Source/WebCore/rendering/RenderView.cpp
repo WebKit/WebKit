@@ -220,7 +220,7 @@ void RenderView::layout()
 
 void RenderView::updateQuirksMode()
 {
-    m_layoutState->updateQuirksMode(protect(document()));
+    m_layoutState->updateQuirksMode(document());
 }
 
 void RenderView::updateInitialContainingBlockSize()
@@ -355,7 +355,7 @@ RenderElement* RenderView::rendererForRootBackground() const
     if (documentRenderer.shouldApplyAnyContainment())
         return nullptr;
 
-    if (RefPtr body = document().body()) {
+    if (GCKeepAlivePtr body = document().body()) {
         if (auto* renderer = body->renderer()) {
             if (!renderer->shouldApplyAnyContainment())
                 return renderer;
@@ -375,7 +375,7 @@ void RenderView::repaintRootContents()
     // If the root is not composited, repainting this RenderView should repaint it and
     // its background. But if it's composited, then the background doesn't get repainted
     // unless we explicitly repaint its layers.
-    if (RefPtr rootElement = document().documentElement()) {
+    if (GCKeepAlivePtr rootElement = document().documentElement()) {
         if (CheckedPtr rootRenderer = dynamicDowncast<RenderLayerModelObject>(rootElement->renderer())) {
             // Only repaint if its has its own backing. Otherwise, it paints into its
             // ancestor layer (this RenderView), which we're repainting anyway.
@@ -423,8 +423,8 @@ void RenderView::repaintViewRectangle(const LayoutRect& repaintRect)
     auto enclosingRect = enclosingIntRect(repaintRect);
     auto viewRect = this->viewRect();
 
-    Ref document = this->document();
-    if (RefPtr ownerElement = document->ownerElement()) {
+    GCKeepAliveRef document = this->document();
+    if (GCKeepAlivePtr ownerElement = document->ownerElement()) {
         auto* ownerBox = ownerElement->renderBox();
         if (!ownerBox)
             return;
@@ -486,7 +486,7 @@ bool RenderView::accumulateRepaintRect(IntRect rect, IntRect viewRect)
 void RenderView::flushAccumulatedRepaintRegion() const
 {
     CheckedPtr<RenderBox> iframeOwnerRenderer;
-    if (RefPtr ownerElement = document().ownerElement()) {
+    if (GCKeepAlivePtr ownerElement = document().ownerElement()) {
         iframeOwnerRenderer = ownerElement->renderBox();
         if (!iframeOwnerRenderer) {
             m_accumulatedRepaintRegion = nullptr;
@@ -596,7 +596,7 @@ bool RenderView::rootBackgroundIsEntirelyFixed() const
 
 bool RenderView::shouldPaintBaseBackground() const
 {
-    Ref document = this->document();
+    GCKeepAliveRef document = this->document();
     Ref frameView = this->frameView();
 
     // Fill with a base color if we're the root document.
@@ -610,7 +610,7 @@ bool RenderView::shouldPaintBaseBackground() const
     // to crawl around a render tree with potential :before/:after content and
     // anonymous blocks created by inline <body> tags etc. We can locate the <body>
     // render object very easily via the DOM.
-    RefPtr body = document->bodyOrFrameset();
+    GCKeepAlivePtr body = document->bodyOrFrameset();
 
     // SVG documents and XML documents with SVG root nodes are transparent.
     if (!body)
@@ -642,7 +642,7 @@ bool RenderView::shouldPaintBaseBackground() const
 
 bool RenderView::rootElementShouldPaintBaseBackground() const
 {
-    RefPtr documentElement = document().documentElement();
+    GCKeepAlivePtr documentElement = document().documentElement();
     if (RenderElement* rootRenderer = documentElement ? documentElement->renderer() : nullptr) {
         // The document element's renderer is currently forced to be a block, but may not always be.
         auto* rootBox = dynamicDowncast<RenderBox>(*rootRenderer);
@@ -717,7 +717,7 @@ void RenderView::setPageLogicalSize(LayoutSize size)
 
     m_pageLogicalSize = size;
     // Viewport units resolve against the page area while printing.
-    protect(document())->updateViewportUnitsOnResize();
+    document().updateViewportUnitsOnResize();
 }
 
 std::optional<LayoutSize> RenderView::printedPageAreaLogicalSize() const
@@ -762,7 +762,7 @@ void RenderView::updateHitTestResult(HitTestResult& result, const LayoutPoint& p
             return firstMultiColumnSet->updateHitTestResult(result, point);
     }
 
-    if (RefPtr node = nodeForHitTest()) {
+    if (GCKeepAlivePtr node = nodeForHitTest()) {
         result.setInnerNode(node.get());
         if (!result.innerNonSharedNode())
             result.setInnerNonSharedNode(node.get());
@@ -907,7 +907,7 @@ void RenderView::updatePlayStateForAllAnimations(const IntRect& visibleRect)
         if (needsRepaint)
             renderElement->repaint();
 
-        if (RefPtr svgSvgElement = svgSvgElementFrom(renderElement)) {
+        if (auto* svgSvgElement = svgSvgElementFrom(renderElement)) {
             if (shouldAnimate) {
                 svgSvgElement->unpauseAnimations();
                 m_SVGSVGElementsWithPausedImageAnimation.remove(*svgSvgElement);

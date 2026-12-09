@@ -38,6 +38,7 @@
 #include "DocumentQuirks.h"
 #include "DocumentTimeline.h"
 #include "DocumentView.h"
+#include "ElementAnimationRareData.h"
 #include "EventTarget.h"
 #include "HTMLBodyElement.h"
 #include "HTMLInputElement.h"
@@ -106,7 +107,7 @@ TreeResolver::Scope::Scope(Document& document, Update& update)
 
     // Ensure all shadow tree resolvers exist so their construction doesn't depend on traversal.
     ScriptDisallowedScope::InMainThread scriptDisallowedScope;
-    for (Ref shadowRoot : document.inDocumentShadowRoots()) {
+    for (GCKeepAliveRef shadowRoot : document.inDocumentShadowRoots()) {
         protect(const_cast<ShadowRoot&>(shadowRoot.get()).styleScope())->resolver();
     }
 
@@ -196,7 +197,7 @@ ResolvedStyle TreeResolver::styleForStyleable(const Styleable& styleable, Resolu
     if (resolutionType == ResolutionType::AnimationOnly && styleable.lastStyleChangeEventStyle() && !styleable.hasPropertiesOverridenAfterAnimation())
         return { Style::ComputedStyle::clonePtr(protect(*styleable.lastStyleChangeEventStyle())) };
 
-    Ref element = styleable.element;
+    Ref element { styleable.element };
 
     if (auto optionStyle = tryChoosePositionOption(styleable, resolutionContext))
         return WTF::move(*optionStyle);
@@ -721,7 +722,7 @@ std::optional<ResolvedStyle> TreeResolver::resolveAncestorFirstLinePseudoElement
         return nullptr;
     };
 
-    RefPtr firstLineElement = findFirstLineElementForBlock();
+    GCKeepAlivePtr firstLineElement = findFirstLineElementForBlock();
     if (!firstLineElement)
         return { };
 
@@ -763,7 +764,7 @@ std::optional<ResolvedStyle> TreeResolver::resolveAncestorFirstLetterPseudoEleme
         return nullptr;
     };
 
-    RefPtr firstLetterElement = findFirstLetterElement();
+    auto* firstLetterElement = findFirstLetterElement();
     if (!firstLetterElement)
         return { };
 
@@ -882,7 +883,7 @@ static HashMap<AnimatableCSSProperty, EnumSet<PropertyCascade::AnimationSource>>
 
 ElementUpdate TreeResolver::createAnimatedElementUpdate(ResolvedStyle&& resolvedStyle, const Styleable& styleable, OptionSet<Change> parentChanges, const ResolutionContext& resolutionContext, IsInDisplayNoneTree isInDisplayNoneTree)
 {
-    Ref element = styleable.element;
+    Ref element { styleable.element };
     Ref document = element->document();
     auto* currentStyle = element->renderOrDisplayContentsStyle(styleable.pseudoElementIdentifier);
 
@@ -1219,10 +1220,10 @@ void TreeResolver::pushParent(Element& element, const Style::ComputedStyle& styl
     parent.didAXUpdateTextColorSubtree = didAXUpdateTextColorSubtree;
 #endif
 
-    if (RefPtr shadowRoot = element.shadowRoot()) {
+    if (GCKeepAlivePtr shadowRoot = element.shadowRoot()) {
         pushScope(*shadowRoot);
         parent.didPushScope = true;
-    } else if (RefPtr slot = dynamicDowncast<HTMLSlotElement>(element); slot && slot->assignedNodes()) {
+    } else if (auto* slot = dynamicDowncast<HTMLSlotElement>(element); slot && slot->assignedNodes()) {
         pushEnclosingScope();
         parent.didPushEnclosingScope = true;
     }
@@ -1235,7 +1236,7 @@ void TreeResolver::pushParent(Element& element, const Style::ComputedStyle& styl
 
 void TreeResolver::popParent()
 {
-    Ref parentElement = *parent().element;
+    GCKeepAliveRef parentElement = *parent().element;
 
     parentElement->setHasValidStyle();
     parentElement->clearChildNeedsStyleRecalc();
@@ -1624,7 +1625,7 @@ std::unique_ptr<Update> TreeResolver::resolve()
     if (didInterleavedLayout)
         m_didFirstInterleavedLayout = true;
 
-    RefPtr documentElement = m_document->documentElement();
+    GCKeepAlivePtr documentElement = m_document->documentElement();
     if (!documentElement) {
         m_document->styleScope().resolver();
         return nullptr;
@@ -1662,7 +1663,7 @@ std::unique_ptr<Update> TreeResolver::resolve()
     for (auto& [element, state] : m_queryContainerStates) {
         // Ensure that resumed resolution reaches the container.
         if (!state.invalidated) {
-            protect(element)->invalidateForResumingQueryContainerResolution();
+            element->invalidateForResumingQueryContainerResolution();
             state.invalidated = true;
             containersWithUnresolvedDescendants.add(element.get());
 

@@ -76,7 +76,7 @@ private:
                 element->lazyLoadIntersectionCallbackInvoked(entry->isIntersecting());
 #endif
 #if ENABLE(MODEL_ELEMENT)
-            else if (RefPtr element = dynamicDowncast<HTMLModelElement>(entry->target()))
+            else if (GCKeepAlivePtr element = dynamicDowncast<HTMLModelElement>(entry->target()))
                 element->lazyLoadIntersectionCallbackInvoked(entry->isIntersecting());
 #endif
         }
@@ -94,7 +94,7 @@ LazyLoadElementObserver::~LazyLoadElementObserver() = default;
 
 void LazyLoadElementObserver::observe(Element& element)
 {
-    Ref document = element.document();
+    GCKeepAliveRef document = element.document();
     CheckedRef<LazyLoadElementObserver> observer = document->lazyLoadElementObserver();
     RefPtr intersectionObserver = observer->intersectionObserver(document);
     if (!intersectionObserver)
@@ -116,7 +116,7 @@ void LazyLoadElementObserver::unobserveIfLazyLoadOnly(Element& element, Document
 #if ENABLE(VIDEO)
     // A <video> stays observed for its whole lifetime to drive accelerated rendering teardown
     // (311380@main), so a finished poster load must not detach it.
-    if (RefPtr mediaElement = dynamicDowncast<HTMLMediaElement>(element); mediaElement && mediaElement->tracksViewportIntersection())
+    if (auto* mediaElement = dynamicDowncast<HTMLMediaElement>(element); mediaElement && mediaElement->tracksViewportIntersection())
         return;
 #endif
     unobserve(element, document);

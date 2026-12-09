@@ -1,0 +1,11 @@
+Terminating workers that hold queued, pending and referenced garbage-collected events must not leave pins to freed cells. A pin left when the worker's VM is destroyed is a RELEASE_ASSERT (GC DOM, worker teardown).
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS All workers were torn down.
+PASS workerVMsThatReleasedPins is iterations
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

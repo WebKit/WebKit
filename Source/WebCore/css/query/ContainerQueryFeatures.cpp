@@ -208,7 +208,7 @@ static std::optional<StyleRangeValue> evaluateStyleRangeValue(const Vector<CSSPa
     auto& conversionData = context.conversionData;
 
     auto parserState = CSS::PropertyParserState {
-        .context = protect(context.document.get())->cssParserContext(),
+        .context = context.document.get().cssParserContext(),
         .treeCountingFunctionsAllowed = true,
     };
 

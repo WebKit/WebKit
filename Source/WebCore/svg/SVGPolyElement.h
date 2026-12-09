@@ -28,8 +28,7 @@
 namespace WebCore {
 
 class SVGPolyElement : public SVGGeometryElement {
-    WTF_MAKE_TZONE_ALLOCATED(SVGPolyElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGPolyElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGPolyElement);
 public:
     const SVGPointList& points() const LIFETIME_BOUND { return m_points->currentValue(); }
 

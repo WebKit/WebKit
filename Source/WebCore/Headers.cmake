@@ -813,11 +813,20 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     bindings/js/CachedScriptFetcher.h
     bindings/js/CommonVM.h
     bindings/js/DOMWrapperWorld.h
+    bindings/js/GCAllocation.h
+    bindings/js/GCDOMHeap.h
+    bindings/js/GCFinalization.h
+    bindings/js/GCKeepAlive.h
+    bindings/js/GCLink.h
+    bindings/js/GCMember.h
+    bindings/js/GCNodeAllocation.h
+    bindings/js/GCOwnedRef.h
+    bindings/js/GCRootedNodeVector.h
+    bindings/js/GCObject.h
     bindings/js/ExceptionDetails.h
     bindings/js/GarbageCollectionController.h
     bindings/js/IDBBindingUtilities.h
     bindings/js/JSCSSRuleCustom.h
-    bindings/js/JSCSSStyleDeclarationCustom.h
     bindings/js/JSDOMBinding.h
     bindings/js/JSDOMBindingFacade.h
     bindings/js/JSDOMBindingSecurity.h
@@ -848,6 +857,7 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     bindings/js/JSDOMConvertUnion.h
     bindings/js/JSDOMConvertXPathNSResolver.h
     bindings/js/JSDOMExceptionHandling.h
+    bindings/js/JSDOMGCWrapper.h
     bindings/js/JSDOMGlobalObject.h
     bindings/js/JSDOMGuardedObject.h
     bindings/js/JSDOMIterator.h
@@ -866,8 +876,6 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     bindings/js/JSExecState.h
     bindings/js/JSMediaListCustom.h
     bindings/js/JSNodeCustom.h
-    bindings/js/JSNodeCustomInlines.h
-    bindings/js/JSNodeListCustom.h
     bindings/js/JSStyleSheetCustom.h
     bindings/js/JSValueInWrappedObject.h
     bindings/js/JSValueInWrappedObjectInlines.h
@@ -1162,7 +1170,6 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     dom/ActiveDOMCallback.h
     dom/ActiveDOMObject.h
     dom/AddEventListenerOptions.h
-    dom/AsyncNodeDeletionQueue.h
     dom/Attr.h
     dom/Attribute.h
     dom/BoundaryPoint.h
@@ -1260,7 +1267,6 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     dom/FragmentDirectiveRangeFinder.h
     dom/FragmentDirectiveUtilities.h
     dom/FullscreenOptions.h
-    dom/GCReachableRef.h
     dom/ImageOverlay.h
     dom/ImmersiveElement.h
     dom/ImportNodeOptions.h
@@ -1294,6 +1300,7 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     dom/NodeInlines.h
     dom/NodeInlinesLight.h
     dom/NodeIterator.h
+    dom/NodeLink.h
     dom/NodeList.h
     dom/NodeRenderStyle.h
     dom/NodeTraversal.h
@@ -2178,6 +2185,7 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     platform/FloatConversion.h
     platform/FlowMode.h
     platform/FrameRateMonitor.h
+    platform/GCWeakPtrFactoryVerifier.h
     platform/GraphicsClient.h
     platform/HostWindow.h
     platform/KeyboardScroll.h

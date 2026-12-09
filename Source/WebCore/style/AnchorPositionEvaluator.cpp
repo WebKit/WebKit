@@ -252,7 +252,7 @@ bool AnchorScrollAdjuster::invalidateForScroller(const RenderBox& scroller)
     if (anchoredNeedsInvalidation) {
         protect(m_anchored)->setNeedsLayout();
         ASSERT(m_anchored->element());
-        if (CheckedPtr element = m_anchored->element())
+        if (auto* element = m_anchored->element())
             element->invalidateForAnchorRectChange();
     }
     return anchoredNeedsInvalidation;
@@ -348,7 +348,7 @@ void AnchorPositionEvaluator::captureScrollSnapshots(RenderBox& anchored, bool i
     auto captureDiff = protect(anchored.layoutContext())->registerAnchorScrollAdjuster(WTF::move(adjuster));
     if (invalidateStyleForScrollPositionChanges && AnchorScrollAdjuster::SnapshotsDiffer == captureDiff && anchored.style().usesAnchorFunctions()) {
         // Scroll positions changed since the last capture, which means anchor() resolution needs updating.
-        if (CheckedPtr element = anchored.element())
+        if (auto* element = anchored.element())
             element->invalidateForAnchorRectChange();
     }
     protect(anchored.layer())->setAnchorScrollAdjustment({ });
@@ -387,7 +387,7 @@ void AnchorPositionEvaluator::updateScrollAdjustments(RenderView& renderView)
 
         if (needsInvalidation || shouldBeHidden != adjuster.isHidden()) {
             ASSERT(anchored->element());
-            if (CheckedPtr element = anchored->element())
+            if (auto* element = anchored->element())
                 element->invalidateForAnchorRectChange(); // FIXME: Optimize this.
         } else
             needsRecompositing = true;
@@ -851,7 +851,7 @@ CheckedPtr<RenderBoxModelObject> AnchorPositionEvaluator::findAnchorForAnchorFun
 
     // Anchor value may now be resolved using layout information
 
-    RefPtr anchorElement = anchorPositionedState.anchorElements.get(resolvedAnchorName);
+    auto* anchorElement = anchorPositionedState.anchorElements.get(resolvedAnchorName);
     if (!anchorElement) {
         // See: https://drafts.csswg.org/css-anchor-position-1/#valid-anchor-function
         return { };
@@ -1306,7 +1306,7 @@ void AnchorPositionEvaluator::updateAnchorPositioningStatesAfterInterleavedLayou
 
                 Vector<ResolvedAnchor> anchors;
                 for (auto& anchorNameAndElement : state->anchorElements) {
-                    CheckedPtr anchorElement = anchorNameAndElement.value.get();
+                    GCKeepAlivePtr anchorElement = anchorNameAndElement.value.get();
                     anchors.append(ResolvedAnchor {
                         .renderer = anchorElement ? dynamicDowncast<RenderBoxModelObject>(anchorElement->renderer()) : nullptr,
                         .name = anchorNameAndElement.key

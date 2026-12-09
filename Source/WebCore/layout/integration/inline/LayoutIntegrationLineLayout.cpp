@@ -237,7 +237,7 @@ LineLayout::~LineLayout()
     if (shouldPopulateBreakingPositionCache()) {
         auto& inlineItems = m_inlineContentCache->inlineItems();
         auto contentMayAdjustWidths = inlineItems.requiresVisualReordering() || inlineItems.hasTextAutospace();
-        Layout::InlineItemsBuilder::populateBreakingPositionCache(inlineItems.content(), protect(rootRenderer->document()), contentMayAdjustWidths);
+        Layout::InlineItemsBuilder::populateBreakingPositionCache(inlineItems.content(), rootRenderer->document(), contentMayAdjustWidths);
     }
 
     auto prepareAndDetachInlineContent = [&] {

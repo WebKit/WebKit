@@ -28,13 +28,14 @@
 
 #include "Document.h"
 #include "Element.h"
+#include "JSCommandEvent.h"
 #include "TreeScope.h"
 
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(CommandEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(CommandEvent);
 
 CommandEvent::CommandEvent()
     : Event(EventInterfaceType::CommandEvent)
@@ -43,7 +44,7 @@ CommandEvent::CommandEvent()
 
 CommandEvent::CommandEvent(const AtomString& type, Init&& initializer, IsTrusted isTrusted)
     : Event(EventInterfaceType::CommandEvent, type, WTF::move(initializer), isTrusted)
-    , m_source(WTF::move(initializer.source))
+    , m_source(*this, initializer.source.get())
     , m_command(WTF::move(initializer.command))
 {
 }
@@ -58,15 +59,18 @@ Ref<CommandEvent> CommandEvent::createForBindings()
     return adoptRef(*new CommandEvent);
 }
 
+CommandEvent::~CommandEvent() = default;
+
 RefPtr<Element> CommandEvent::source() const
 {
-    if (!m_source)
+    auto* source = m_source.get();
+    if (!source)
         return nullptr;
 
-    if (RefPtr target = dynamicDowncast<Node>(currentTarget()))
-        return downcast<Element>(target->treeScope().retargetToScope(*m_source));
+    if (GCKeepAlivePtr target = dynamicDowncast<Node>(currentTarget()))
+        return downcast<Element>(target->treeScope().retargetToScope(*source));
 
-    return downcast<Element>(m_source->treeScope().documentScope().retargetToScope(*m_source));
+    return downcast<Element>(source->treeScope().documentScope().retargetToScope(*source));
 }
 
 } // namespace WebCore

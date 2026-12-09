@@ -245,7 +245,7 @@ std::optional<BoundaryPoint> RenderedPosition::boundaryPoint() const
     if (!m_box)
         return std::nullopt;
 
-    RefPtr node = m_box->renderer().node();
+    GCKeepAlivePtr node = m_box->renderer().node();
     if (!node)
         return std::nullopt;
 

@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include <WebCore/ElementIterator.h>
 #include <wtf/CheckedPtr.h>
 #include <wtf/Vector.h>
 
@@ -64,12 +65,9 @@ private:
     inline void traverseCurrentForward(const Collection&, unsigned count, unsigned& traversedCount);
     inline void traverseCurrentBackward(const Collection&, unsigned count);
 
-    // Raw pointer iterators are stored as a CheckedPtr but traversal is done on a raw
-    // pointer so that the checked pointer count is updated once per traversal, not per step.
-    static constexpr bool iteratorIsRawPointer = std::is_pointer_v<Iterator>;
-    using StoredIterator = std::conditional_t<iteratorIsRawPointer, CheckedPtr<NodeType>, Iterator>;
-
-    StoredIterator m_current { };
+    // GC DOM: a raw pointer iterator is stored as a plain pointer, as ElementIterator's node pointers are:
+    // this cache lives in a GC cell, where a pin would keep the collection's root alive.
+    Iterator m_current { };
     unsigned m_currentIndex { 0 };
     unsigned m_nodeCount { 0 };
     Vector<WeakPtr<NodeType, WeakPtrImplWithEventTargetData>> m_cachedList;

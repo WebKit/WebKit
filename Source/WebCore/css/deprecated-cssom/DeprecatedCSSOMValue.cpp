@@ -27,8 +27,19 @@
 #include "config.h"
 #include "DeprecatedCSSOMValue.h"
 
+#include "CSSStyleProperties.h"
+#include "MutableStyleProperties.h"
+
 namespace WebCore {
 
 DeprecatedCSSOMValue::~DeprecatedCSSOMValue() = default;
+
+Ref<CSSStyleDeclaration> DeprecatedCSSOMValue::ownerOrStandIn() const
+{
+    if (RefPtr owner = m_owner)
+        return owner.releaseNonNull();
+    // The owner is only the reachability anchor of the values this one creates (getRGBColorValue(), getRectValue()).
+    return MutableStyleProperties::create()->ensureCSSStyleProperties();
+}
 
 } // namespace WebCore

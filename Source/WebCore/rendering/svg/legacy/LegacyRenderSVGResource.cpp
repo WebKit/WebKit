@@ -155,7 +155,7 @@ static void removeFromCacheAndInvalidateDependencies(RenderElement& renderer, bo
             clipper->removeClientFromCacheAndMarkForInvalidation(renderer);
     }
 
-    RefPtr svgElement = dynamicDowncast<SVGElement>(renderer.element());
+    GCKeepAlivePtr svgElement = dynamicDowncast<SVGElement>(renderer.element());
     if (!svgElement)
         return;
 

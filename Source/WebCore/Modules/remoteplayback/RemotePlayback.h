@@ -47,7 +47,7 @@ class RemotePlaybackAvailabilityCallback;
 class RemotePlayback final
     : public RefCounted<RemotePlayback>
     , public ActiveDOMObject
-    , public EventTarget
+    , public ScriptWrappableEventTarget
 {
     WTF_MAKE_TZONE_ALLOCATED(RemotePlayback);
 public:
@@ -78,7 +78,7 @@ public:
 
     NODELETE void invalidate();
 
-    WebCoreOpaqueRoot opaqueRoot() const final;
+    WebCoreOpaqueRoot opaqueRoot() const;
     NODELETE Node* ownerNode() const;
 
 private:

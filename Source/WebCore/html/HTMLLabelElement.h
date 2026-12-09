@@ -29,11 +29,10 @@
 namespace WebCore {
 
 class HTMLLabelElement final : public HTMLElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLLabelElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLLabelElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLLabelElement);
 public:
-    static Ref<HTMLLabelElement> create(const QualifiedName&, Document&);
-    static Ref<HTMLLabelElement> create(Document&);
+    static HTMLLabelElement& create(const QualifiedName&, Document&);
+    static HTMLLabelElement& create(Document&);
 
     WEBCORE_EXPORT RefPtr<HTMLElement> control() const;
     RefPtr<HTMLElement> controlForBindings() const;

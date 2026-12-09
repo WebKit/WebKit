@@ -91,8 +91,8 @@ RefPtr<TextIndicator> TextIndicator::createWithRange(const SimpleRange& range, O
         if (RefPtr commonAncestor = commonInclusiveAncestor<ComposedTree>(range)) {
             Ref indicatorNode = commonAncestor.releaseNonNull();
 
-            for (Ref ancestorElement : ancestorsOfType<Element>(indicatorNode)) {
-                if (CheckedPtr renderer = ancestorElement->renderer(); renderer && renderer->style().usedUserSelect() == UserSelect::All)
+            for (auto& ancestorElement : ancestorsOfType<Element>(indicatorNode)) {
+                if (CheckedPtr renderer = ancestorElement.renderer(); renderer && renderer->style().usedUserSelect() == UserSelect::All)
                     indicatorNode = ancestorElement;
             }
 
@@ -190,7 +190,7 @@ bool TextIndicator::wantsManualAnimation() const
 
 static bool hasNonInlineOrReplacedElements(const SimpleRange& range)
 {
-    for (Ref node : intersectingNodes(range)) {
+    for (GCKeepAliveRef node : intersectingNodes(range)) {
         auto renderer = node->renderer();
         if (renderer && (!renderer->isInline() || renderer->isBlockLevelReplacedOrAtomicInline()))
             return true;
@@ -268,7 +268,7 @@ static HashSet<Color> estimatedTextColorsForRange(const SimpleRange& range)
 {
     HashSet<Color> colors;
     for (TextIterator iterator(range); !iterator.atEnd(); iterator.advance()) {
-        RefPtr node = iterator.node();
+        GCKeepAlivePtr node = iterator.node();
         if (!node)
             continue;
         if (CheckedPtr renderText = dynamicDowncast<RenderText>(node->renderer()))
@@ -312,8 +312,8 @@ static bool hasAnyIllegibleColors(TextIndicatorData& data, const Color& backgrou
 
 static bool containsOnlyWhiteSpaceText(const SimpleRange& range)
 {
-    for (Ref node : intersectingNodes(range)) {
-        if (!is<RenderText>(node->renderer()))
+    for (auto& node : intersectingNodes(range)) {
+        if (!is<RenderText>(node.renderer()))
             return false;
     }
     return plainTextReplacingNoBreakSpace(range).find(deprecatedIsNotSpaceOrNewline) == notFound;

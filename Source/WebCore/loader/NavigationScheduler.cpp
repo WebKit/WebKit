@@ -209,7 +209,7 @@ public:
             return;
 
         if (m_isMetaRefresh == IsMetaRefresh::Yes) {
-            if (RefPtr document = localFrame->document(); document && document->isSandboxed(SandboxFlag::AutomaticFeatures)) {
+            if (auto* document = localFrame->document(); document && document->isSandboxed(SandboxFlag::AutomaticFeatures)) {
                 document->addConsoleMessage(MessageSource::Security, MessageLevel::Error, "Unable to do meta refresh due to sandboxing"_s);
                 return;
             }
@@ -224,7 +224,7 @@ public:
         // <meta http-equiv="refresh"> with no url=) is always a reload, even if the user has since
         // navigated the document to a fragment.
         // https://html.spec.whatwg.org/multipage/browsing-the-web.html#navigate-fragid-step
-        URL currentURL = protect(localFrame->document())->url();
+        URL currentURL = localFrame->document()->url();
         bool isSameDocumentFragmentChange = equalIgnoringFragmentIdentifier(currentURL, url())
             && url().hasFragmentIdentifier()
             && currentURL.fragmentIdentifier() != url().fragmentIdentifier();
@@ -331,7 +331,7 @@ public:
 
         // history.go(0) is a reload, not a back-forward navigation.
         if (!m_steps) {
-            localFrame->loader().changeLocation(protect(localFrame->document())->url(), selfTargetFrameName(), 0, ReferrerPolicy::EmptyString, shouldOpenExternalURLs(), std::nullopt, nullAtom(), std::nullopt, NavigationHistoryBehavior::Reload);
+            localFrame->loader().changeLocation(keepAlive(localFrame->document())->url(), selfTargetFrameName(), 0, ReferrerPolicy::EmptyString, shouldOpenExternalURLs(), std::nullopt, nullAtom(), std::nullopt, NavigationHistoryBehavior::Reload);
             return;
         }
 
@@ -486,7 +486,7 @@ public:
 
         if (RefPtr currentItem = protect(page->backForward())->currentItem(); currentItem && currentItem->itemID() == (*historyItem)->itemID()) {
             if (RefPtr localFrame = dynamicDowncast<LocalFrame>(frame))
-                localFrame->loader().changeLocation(protect(localFrame->document())->url(), selfTargetFrameName(), 0, ReferrerPolicy::EmptyString, shouldOpenExternalURLs(), std::nullopt, nullAtom(), std::nullopt, NavigationHistoryBehavior::Reload);
+                localFrame->loader().changeLocation(keepAlive(localFrame->document())->url(), selfTargetFrameName(), 0, ReferrerPolicy::EmptyString, shouldOpenExternalURLs(), std::nullopt, nullAtom(), std::nullopt, NavigationHistoryBehavior::Reload);
             return;
         }
 
@@ -511,7 +511,7 @@ public:
         if (!entry)
             return false;
         Ref historyItem = entry->associatedHistoryItem();
-        return equalIgnoringFragmentIdentifier(protect(localFrame->document())->url(), historyItem->url());
+        return equalIgnoringFragmentIdentifier(keepAlive(localFrame->document())->url(), historyItem->url());
     }
 
 private:
@@ -525,7 +525,7 @@ public:
         : ScheduledNavigation(0, submission->lockHistory(), lockBackForwardList, duringLoad, true, submission->state()->sourceDocument().shouldOpenExternalURLsPolicyToPropagate())
         , m_submission(WTF::move(submission))
     {
-        Ref requestingDocument = m_submission->state()->sourceDocument();
+        GCKeepAliveRef requestingDocument = m_submission->state()->sourceDocument();
         if (!requestingDocument->loadEventFinished() && !UserGestureIndicator::processingUserGesture())
             m_navigationHistoryBehavior = NavigationHistoryBehavior::Replace;
     }
@@ -693,7 +693,7 @@ void NavigationScheduler::scheduleRedirect(Document& initiatingDocument, double 
     // We want a new back/forward list item if the refresh timeout is > 1 second.
     if (!m_redirect || delay <= m_redirect->delay()) {
         auto lockBackForwardList = delay <= 1 ? LockBackForwardList::Yes : LockBackForwardList::No;
-        schedule(makeUnique<ScheduledRedirect>(initiatingDocument, delay, protect(protect(downcast<LocalFrame>(m_frame.get()).document())->securityOrigin()).ptr(), url, LockHistory::Yes, lockBackForwardList, isMetaRefresh));
+        schedule(makeUnique<ScheduledRedirect>(initiatingDocument, delay, protect(keepAlive(downcast<LocalFrame>(m_frame.get()).document())->securityOrigin()).ptr(), url, LockHistory::Yes, lockBackForwardList, isMetaRefresh));
     }
 }
 
@@ -738,8 +738,8 @@ void NavigationScheduler::scheduleLocationChange(Document& initiatingDocument, S
     // fragment part, we don't need to schedule the location change.
     if (url.hasFragmentIdentifier()
         && localFrame
-        && equalIgnoringFragmentIdentifier(protect(localFrame->document())->url(), url)) {
-        ResourceRequest resourceRequest { protect(localFrame->document())->encodingParseURL(url.string()), referrer, ResourceRequestCachePolicy::UseProtocolCachePolicy };
+        && equalIgnoringFragmentIdentifier(keepAlive(localFrame->document())->url(), url)) {
+        ResourceRequest resourceRequest { localFrame->document()->encodingParseURL(url.string()), referrer, ResourceRequestCachePolicy::UseProtocolCachePolicy };
         RefPtr frame = lexicalFrameFromCommonVM();
         auto initiatedByMainFrame = frame && frame->isMainFrame() ? InitiatedByMainFrame::Yes : InitiatedByMainFrame::Unknown;
         
@@ -759,7 +759,7 @@ void NavigationScheduler::scheduleLocationChange(Document& initiatingDocument, S
     // Only fire for same-origin navigations to avoid cross-origin issues.
     bool hasDispatchedNavigateEvent = false;
     if (localFrame && !url.protocolIsJavaScript()) {
-        RefPtr document = localFrame->document();
+        GCKeepAlivePtr document = localFrame->document();
         if (document && document->settings().navigationAPIEnabled() && protect(document->securityOrigin())->isSameOriginAs(securityOrigin)) {
             if (RefPtr window = document->window()) {
                 if (RefPtr navigation = window->navigation()) {
@@ -834,12 +834,12 @@ void NavigationScheduler::scheduleRefresh(Document& initiatingDocument)
     if (!shouldScheduleNavigation())
         return;
     Ref frame = downcast<LocalFrame>(m_frame.get());
-    RefPtr document = frame->document();
+    GCKeepAlivePtr document = frame->document();
     const URL& url = document->url();
     if (url.isEmpty())
         return;
 
-    schedule(makeUnique<ScheduledRefresh>(initiatingDocument, protect(protect(frame->document())->securityOrigin()).ptr(), url, frame->loader().outgoingReferrer()));
+    schedule(makeUnique<ScheduledRefresh>(initiatingDocument, protect(keepAlive(frame->document())->securityOrigin()).ptr(), url, frame->loader().outgoingReferrer()));
 }
 
 void NavigationScheduler::scheduleHistoryNavigation(int steps)

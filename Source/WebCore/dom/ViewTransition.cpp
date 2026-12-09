@@ -39,6 +39,7 @@
 #include "DocumentEventLoop.h"
 #include "DocumentTimeline.h"
 #include "DocumentView.h"
+#include "ElementAnimationRareData.h"
 #include "ElementInlines.h"
 #include "FrameSnapshotting.h"
 #include "HostWindow.h"
@@ -208,7 +209,7 @@ void ViewTransition::skipViewTransition(ExceptionOr<JSC::JSValue>&& reason)
 
     stopWaitingForPendingCaptures();
 
-    Ref document = *this->document();
+    GCKeepAliveRef document = *this->document();
     if (m_phase < ViewTransitionPhase::UpdateCallbackCalled) {
         scheduleUpdateCallback();
 
@@ -682,7 +683,7 @@ static bool rendererIsFragmented(const RenderLayerModelObject& renderer)
 // https://drafts.csswg.org/css-view-transitions/#capture-old-state-algorithm
 ExceptionOr<void> ViewTransition::captureOldState()
 {
-    RefPtr document = this->document();
+    GCKeepAlivePtr document = this->document();
     if (!document)
         return { };
     HashSet<AtomString> usedTransitionNames;
@@ -737,7 +738,7 @@ ExceptionOr<void> ViewTransition::captureOldState()
 
         auto styleable = Styleable::fromRenderer(renderer);
         ASSERT(styleable);
-        Ref element = styleable->element;
+        GCKeepAliveRef element = styleable->element.get();
         capture.classList = effectiveViewTransitionClassList(renderer, element, styleScope);
 
         auto transitionName = effectiveViewTransitionName(renderer, element, styleScope, isCrossDocument());
@@ -775,7 +776,7 @@ bool ViewTransition::updatePropertiesForGroupPseudo(CapturedElement& capturedEle
 // https://drafts.csswg.org/css-view-transitions/#capture-new-state-algorithm
 ExceptionOr<void> ViewTransition::captureNewState()
 {
-    RefPtr document = this->document();
+    GCKeepAlivePtr document = this->document();
     if (!document)
         return { };
     CheckedRef styleScope = document->styleScope();
@@ -789,7 +790,7 @@ ExceptionOr<void> ViewTransition::captureNewState()
             if (rendererIsFragmented(renderer))
                 return { };
 
-            Ref element = styleable->element;
+            Ref element { styleable->element };
             if (auto name = effectiveViewTransitionName(renderer, element, styleScope, isCrossDocument()); !name.isNull()) {
                 if (auto check = checkDuplicateViewTransitionName(name, usedTransitionNames); check.hasException())
                     return check.releaseException();
@@ -815,7 +816,7 @@ ExceptionOr<void> ViewTransition::captureNewState()
 
 void ViewTransition::setupDynamicStyleSheet(const AtomString& name, const CapturedElement& capturedElement)
 {
-    Ref document = *this->document();
+    GCKeepAliveRef document = *this->document();
     CheckedRef styleScope = document->styleScope();
     Ref resolver = styleScope->resolver();
 
@@ -981,10 +982,10 @@ void ViewTransition::activateViewTransition()
     if (m_phase == ViewTransitionPhase::Done)
         return;
 
-    protect(document())->clearRenderingIsSuppressedForViewTransition();
+    document()->clearRenderingIsSuppressedForViewTransition();
 
     // Ensure style & layout are up-to-date.
-    protect(document())->updateLayoutIgnorePendingStylesheets();
+    document()->updateLayoutIgnorePendingStylesheets();
 
     auto checkSize = checkForViewportSizeChange();
     if (checkSize.hasException()) {
@@ -1005,7 +1006,7 @@ void ViewTransition::activateViewTransition()
             newStyleable->setCapturedInViewTransition(name);
     }
 
-    if (RefPtr documentElement = document()->documentElement())
+    if (auto* documentElement = document()->documentElement())
         documentElement->invalidateStyle();
 
     m_phase = ViewTransitionPhase::Animating;
@@ -1099,14 +1100,14 @@ void ViewTransition::clearViewTransition()
     document->styleScope().clearViewTransitionStyles();
     document->setActiveViewTransition(nullptr);
 
-    if (RefPtr documentElement = document->documentElement())
+    if (auto* documentElement = document->documentElement())
         documentElement->invalidateStyle();
 }
 
 // https://drafts.csswg.org/css-view-transitions-1/#snapshot-containing-block
 LayoutRect ViewTransition::containingBlockRect()
 {
-    RefPtr document = this->document();
+    GCKeepAlivePtr document = this->document();
     if (!document)
         return { };
     RefPtr frameView = document->view();
@@ -1153,7 +1154,7 @@ void ViewTransition::copyElementBaseProperties(RenderLayerModelObject& renderer,
 
     CheckedRef frameView = renderer.view().frameView();
 
-    RefPtr documentElement = renderer.document().documentElement();
+    GCKeepAlivePtr documentElement = renderer.document().documentElement();
     if (!documentElement)
         return;
     CheckedPtr documentElementRenderer = documentElement->renderer();
@@ -1213,7 +1214,7 @@ void ViewTransition::copyElementBaseProperties(RenderLayerModelObject& renderer,
 // Perform all reads required without making any mutations
 ExceptionOr<void> ViewTransition::updatePseudoElementStylesRead()
 {
-    RefPtr document = this->document();
+    GCKeepAlivePtr document = this->document();
     if (!document)
         return { };
 
@@ -1235,7 +1236,7 @@ ExceptionOr<void> ViewTransition::updatePseudoElementStylesRead()
 // Writes all the new styles using the data from the read pass.
 void ViewTransition::updatePseudoElementStylesWrite()
 {
-    RefPtr document = this->document();
+    GCKeepAlivePtr document = this->document();
     if (!document)
         return;
 
@@ -1244,18 +1245,18 @@ void ViewTransition::updatePseudoElementStylesWrite()
         changed |= updatePropertiesForGroupPseudo(capturedElement, name);
 
     if (changed) {
-        if (RefPtr documentElement = document->documentElement())
+        if (auto* documentElement = document->documentElement())
             documentElement->invalidateStyle();
     }
 }
 
 ExceptionOr<void> ViewTransition::updatePseudoElementRenderers()
 {
-    RefPtr document = this->document();
+    auto* document = this->document();
     if (!document)
         return { };
 
-    RefPtr documentElement = document->documentElement();
+    auto* documentElement = document->documentElement();
     if (!documentElement)
         return { };
 
@@ -1331,7 +1332,7 @@ void ViewTransition::stop()
     if (auto outboundPostCaptureSteps = std::exchange(m_outboundPostCaptureSteps, nullptr))
         outboundPostCaptureSteps(nullptr);
 
-    Ref document = *this->document();
+    GCKeepAliveRef document = *this->document();
     document->unregisterForVisibilityStateChangedCallbacks(*this);
 
     if (document->activeViewTransition() == this)

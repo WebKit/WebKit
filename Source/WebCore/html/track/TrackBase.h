@@ -28,40 +28,50 @@
 #if ENABLE(VIDEO)
 
 #include <WebCore/ContextDestructionObserver.h>
-#include <WebCore/WebCoreOpaqueRoot.h>
+#include <WebCore/GCMember.h>
+#include <WebCore/GCObject.h>
 #include <atomic>
 #include <wtf/LoggerHelper.h>
-#include <wtf/TZoneMalloc.h>
 #include <wtf/WeakPtr.h>
 #include <wtf/text/AtomString.h>
 
 namespace WebCore {
 
+class AudioTrackList;
 class Document;
+class ScriptExecutionContext;
+class TextTrackList;
+class VideoTrackList;
 class SourceBuffer;
 class TrackListBase;
 class WeakPtrImplWithEventTargetData;
-class TrackOpaqueRoot;
 class TrackPrivateBase;
 class TrackPrivateBaseClient;
 using TrackID = uint64_t;
 
+// GC allocated (GC DOM Phase 5, INTERFACE-CHANGES P5-L1T): the shared base of TextTrack, AudioTrack and
+// VideoTrack, whose GC roots differ (TextTrack's is the EventTarget at offset 0 of its cell body, AudioTrack's
+// and VideoTrack's is the track itself), so this base records its own offset in its root for
+// GCMemberTraits<TrackBase>. Ref<TrackBase> is a pin. Who keeps a track:
+//  - traced: its track lists (TrackListBase), a TrackEvent, the cues of a text track (TextTrackCue::m_track),
+//    a <track> element (HTMLTrackElement::m_track), the media element's resource-selection snapshot;
+//  - pinned: untraced C++ owners (a SourceBuffer's lists, the menus of the media controls and of the playback
+//    session model, tasks, the caption menu singletons).
 class TrackBase
-    : public RefCounted<TrackBase>
-    , public ContextDestructionObserver
+    : public GCObject
 #if !RELEASE_LOG_DISABLED
     , private LoggerHelper
 #endif
 {
-    WTF_MAKE_TZONE_ALLOCATED(TrackBase);
 public:
-    virtual ~TrackBase();
+    virtual ~TrackBase(); // Runs at sweep.
 
-    // ContextDestructionObserver.
-    void ref() const override { RefCounted::ref(); }
-    void deref() const override { RefCounted::deref(); }
+    // Pin/unpin (GCObject).
+    void ref() const { GCObject::ref(); }
+    void deref() const { GCObject::deref(); }
 
-    virtual void didMoveToNewDocument(Document&);
+    virtual void didMoveToNewDocument(Document&) = 0;
+    virtual ScriptExecutionContext* scriptExecutionContext() const = 0;
 
     enum Type { BaseTrack, TextTrack, AudioTrack, VideoTrack };
     Type type() const { return m_type; }
@@ -84,9 +94,6 @@ public:
 
     NODELETE TrackListBase* trackList() const;
 
-    void setOpaqueRoot(TrackOpaqueRoot&);
-    NODELETE WebCoreOpaqueRoot opaqueRoot() const;
-
     virtual bool enabled() const = 0;
 
 #if !RELEASE_LOG_DISABLED
@@ -96,8 +103,23 @@ public:
     WTFLogChannel& logChannel() const final;
 #endif
 
+    // Any thread (GCMemberTraits<TrackBase>). Valid after didConstructTrackGCRoot().
+    JSC::JSCell* gcCellForTrack() const
+    {
+        return std::bit_cast<JSC::JSCell*>(std::bit_cast<uintptr_t>(this) - m_offsetInGCRoot - 16);
+    }
+
 protected:
-    TrackBase(ScriptExecutionContext*, Type, const std::optional<AtomString>& id, TrackID, const AtomString& label, const AtomString& language);
+    TrackBase(Type, const std::optional<AtomString>& id, TrackID, const AtomString& label, const AtomString& language);
+
+    // Called once, from the body of the GC root class's constructor, with its `this`.
+    void didConstructTrackGCRoot(const void* rootThis)
+    {
+        auto offset = std::bit_cast<uintptr_t>(this) - std::bit_cast<uintptr_t>(rootThis);
+        RELEASE_ASSERT(offset <= std::numeric_limits<uint8_t>::max());
+        m_offsetInGCRoot = offset;
+        didConstructGCRoot(rootThis);
+    }
 
     virtual void setId(TrackID id)
     {
@@ -116,6 +138,7 @@ protected:
 
 private:
     Type m_type;
+    uint8_t m_offsetInGCRoot { 0 };
     int m_uniqueId;
     AtomString m_id;
     TrackID m_trackId { 0 };
@@ -126,16 +149,24 @@ private:
     RefPtr<const Logger> m_logger;
     uint64_t m_logIdentifier { 0 };
 #endif
+    // Weak: a track does not keep its list (a list keeps its tracks).
     WeakPtr<TrackListBase, WeakPtrImplWithEventTargetData> m_trackList;
-    RefPtr<TrackOpaqueRoot> m_trackOpaqueRoot;
     size_t m_clientRegistrationId { 0 };
 };
 
-class MediaTrackBase : public TrackBase {
-    WTF_MAKE_TZONE_ALLOCATED(MediaTrackBase);
+// The shared base of AudioTrack and VideoTrack (TextTrack is an ActiveDOMObject, which observes its context).
+class MediaTrackBase : public TrackBase, public ContextDestructionObserver {
 public:
     const AtomString& kind() const LIFETIME_BOUND { return m_kind; }
     virtual void setKind(const AtomString&);
+
+    // ContextDestructionObserver.
+    void ref() const override { TrackBase::ref(); }
+    void deref() const override { TrackBase::deref(); }
+
+    // TrackBase.
+    ScriptExecutionContext* scriptExecutionContext() const final;
+    void didMoveToNewDocument(Document&) final;
 
 protected:
     MediaTrackBase(ScriptExecutionContext*, Type, const std::optional<String>& id, TrackID, const String& label, const String& language);
@@ -148,10 +179,21 @@ private:
     AtomString m_kind;
 };
 
-inline WebCoreOpaqueRoot root(TrackBase* track)
-{
-    return track->opaqueRoot();
-}
+template<> struct GCMemberTraits<TrackBase> {
+    static constexpr GCMemberKind kind = GCMemberKind::GC;
+    static JSC::JSCell* gcCellForGCObject(const TrackBase& track) { return track.gcCellForTrack(); }
+};
+
+// The track lists (TrackListBase.h) are GC objects whose GC root, TrackListBase, is at offset 0. Declared here, with
+// the lists incomplete, for the media element's members (HTMLMediaElement.h, an exported header that cannot include
+// the lists' headers): a GCMember<T> of an incomplete T would otherwise be taken for a refcounted one.
+template<typename List> struct GCTrackListMemberTraits {
+    static constexpr GCMemberKind kind = GCMemberKind::GC;
+    static JSC::JSCell* gcCellForGCObject(const List& list) { return std::bit_cast<JSC::JSCell*>(std::bit_cast<uintptr_t>(&list) - 16); }
+};
+template<> struct GCMemberTraits<AudioTrackList> : GCTrackListMemberTraits<AudioTrackList> { };
+template<> struct GCMemberTraits<TextTrackList> : GCTrackListMemberTraits<TextTrackList> { };
+template<> struct GCMemberTraits<VideoTrackList> : GCTrackListMemberTraits<VideoTrackList> { };
 
 } // namespace WebCore
 

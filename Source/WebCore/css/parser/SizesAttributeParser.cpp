@@ -243,7 +243,7 @@ bool SizesAttributeParser::mediaConditionMatches(const MQ::MediaQuery& mediaCond
 
 std::optional<CSSToLengthConversionData> SizesAttributeParser::conversionData() const
 {
-    Ref document = this->document();
+    GCKeepAliveRef document = this->document();
     CheckedPtr renderView = document->renderView();
     if (!renderView)
         return std::nullopt;

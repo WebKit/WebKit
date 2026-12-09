@@ -522,13 +522,13 @@ void EventHandler::nodeWillBeRemoved(Node& nodeToBeRemoved)
         m_clickNode = nullptr;
 
     if (nodeToBeRemoved.isShadowIncludingInclusiveAncestorOf(m_elementUnderMouse.get())) {
-        if (RefPtr elementBeingRemoved = dynamicDowncast<Element>(nodeToBeRemoved))
+        if (auto* elementBeingRemoved = dynamicDowncast<Element>(nodeToBeRemoved))
             m_mouseMoveTargetOverride = elementBeingRemoved->parentElementInComposedTree();
     }
 
     if (nodeToBeRemoved.isShadowIncludingInclusiveAncestorOf(m_lastElementUnderMouse.get())) {
         if (&nodeToBeRemoved != m_lastElementUnderMouse.get()) {
-            RefPtr elementBeingRemoved = dynamicDowncast<Element>(nodeToBeRemoved);
+            auto* elementBeingRemoved = dynamicDowncast<Element>(nodeToBeRemoved);
             m_lastElementUnderMouse = elementBeingRemoved ? elementBeingRemoved->parentElementInComposedTree() : nullptr;
         } else {
             if (m_lastElementUnderMouse->isConnected())
@@ -538,7 +538,7 @@ void EventHandler::nodeWillBeRemoved(Node& nodeToBeRemoved)
     }
 
     if (nodeToBeRemoved.isShadowIncludingInclusiveAncestorOf(m_connectedAncestorOfRemovedLastElementUnderMouse)) {
-        RefPtr elementBeingRemoved = dynamicDowncast<Element>(nodeToBeRemoved);
+        auto* elementBeingRemoved = dynamicDowncast<Element>(nodeToBeRemoved);
         m_connectedAncestorOfRemovedLastElementUnderMouse = elementBeingRemoved ? elementBeingRemoved->parentElementInComposedTree() : nullptr;
     }
 
@@ -663,7 +663,7 @@ bool EventHandler::updateSelectionForMouseDownDispatchingSelectStart(Node* targe
 
 void EventHandler::selectClosestWordFromHitTestResult(const HitTestResult& result, AppendTrailingWhitespace appendTrailingWhitespace)
 {
-    RefPtr targetNode = result.targetNode();
+    GCKeepAlivePtr targetNode = result.targetNode();
     VisibleSelection newSelection;
 
     if (targetNode && targetNode->renderer()) {
@@ -694,7 +694,7 @@ VisibleSelection EventHandler::selectClosestWordFromHitTestResultBasedOnLookup(c
     
 void EventHandler::selectClosestContextualWordFromHitTestResult(const HitTestResult& result, AppendTrailingWhitespace appendTrailingWhitespace)
 {
-    RefPtr targetNode = result.targetNode();
+    GCKeepAlivePtr targetNode = result.targetNode();
     VisibleSelection newSelection;
     
     if (targetNode && targetNode->renderer()) {
@@ -725,9 +725,9 @@ void EventHandler::selectClosestContextualWordOrLinkFromHitTestResult(const HitT
     if (!m_frame->settings().textInteractionEnabled())
         return;
 
-    RefPtr urlElement = result.URLElement();
+    GCKeepAlivePtr urlElement = result.URLElement();
     if (!urlElement || !isDraggableLink(*urlElement)) {
-        if (RefPtr targetNode = result.targetNode(); targetNode && isEditableNode(*targetNode)) {
+        if (GCKeepAlivePtr targetNode = result.targetNode(); targetNode && isEditableNode(*targetNode)) {
             selectClosestWordFromHitTestResult(result, appendTrailingWhitespace);
             return;
         }
@@ -735,7 +735,7 @@ void EventHandler::selectClosestContextualWordOrLinkFromHitTestResult(const HitT
         return selectClosestContextualWordFromHitTestResult(result, appendTrailingWhitespace);
     }
 
-    if (RefPtr targetNode = result.targetNode(); targetNode && targetNode->renderer()) {
+    if (GCKeepAlivePtr targetNode = result.targetNode(); targetNode && targetNode->renderer()) {
         VisibleSelection newSelection;
         VisiblePosition pos(protect(targetNode->renderer())->visiblePositionForPoint(result.localPoint(), HitTestSource::User));
         if (pos.isNotNull() && pos.deepEquivalent().deprecatedNode()->isDescendantOf(*urlElement))
@@ -774,7 +774,7 @@ bool EventHandler::handleMousePressEventTripleClick(const MouseEventWithHitTestR
     if (event.event().button() != MouseButton::Left)
         return false;
     
-    RefPtr targetNode = event.targetNode();
+    GCKeepAlivePtr targetNode = event.targetNode();
     if (!(targetNode && targetNode->renderer() && mouseDownMayStartSelect()))
         return false;
 
@@ -791,8 +791,8 @@ bool EventHandler::handleMousePressEventTripleClick(const MouseEventWithHitTestR
 bool EventHandler::handleMousePressEventSingleClick(const MouseEventWithHitTestResults& event)
 {
     Ref frame = m_frame.get();
-    protect(frame->document())->updateLayoutIgnorePendingStylesheets();
-    RefPtr targetNode = event.targetNode();
+    frame->document()->updateLayoutIgnorePendingStylesheets();
+    GCKeepAlivePtr targetNode = event.targetNode();
     if (!targetNode || !targetNode->renderer() || !mouseDownMayStartSelect() || m_mouseDownDelegatedFocus)
         return false;
 
@@ -835,7 +835,7 @@ bool EventHandler::handleMousePressEventSingleClick(const MouseEventWithHitTestR
             newSelection = VisibleSelection(newSelection.endpointToPreserveWhenExtendedTo(pos), pos);
         } else {
             if (newSelection.directionality() == Directionality::Strong) {
-                RefPtr baseNode = newSelection.isBaseFirst() ? newSelection.base().computeNodeAfterPosition() : newSelection.base().computeNodeBeforePosition();
+                GCKeepAlivePtr baseNode = newSelection.isBaseFirst() ? newSelection.base().computeNodeAfterPosition() : newSelection.base().computeNodeBeforePosition();
                 if (!baseNode)
                     baseNode = newSelection.base().containerNode();
                 if (baseNode) {
@@ -870,7 +870,7 @@ bool EventHandler::handleMousePressEventSingleClick(const MouseEventWithHitTestR
 
 bool EventHandler::canMouseDownStartSelect(const MouseEventWithHitTestResults& event)
 {
-    RefPtr node = event.targetNode();
+    auto* node = event.targetNode();
 
     if (RefPtr page = m_frame->page()) {
         if (!page->chrome().client().shouldUseMouseEventForSelection(event.event()))
@@ -880,13 +880,13 @@ bool EventHandler::canMouseDownStartSelect(const MouseEventWithHitTestResults& e
     if (!node || !node->renderer())
         return true;
 
-    if (protect(node->document())->quirks().shouldAvoidStartingSelectionOnMouseDownOverPointerCursor(*node))
+    if (keepAlive(node->document())->quirks().shouldAvoidStartingSelectionOnMouseDownOverPointerCursor(*node))
         return false;
 
     if (ImageOverlay::isOverlayText(*node))
         return node->renderer()->style().usedUserSelect() != UserSelect::None;
 
-    return node->canStartSelection() || Position::nodeIsUserSelectAll(node.get());
+    return node->canStartSelection() || Position::nodeIsUserSelectAll(node);
 }
 
 bool EventHandler::mouseDownMayStartSelect() const
@@ -910,7 +910,7 @@ bool EventHandler::handleMousePressEvent(const MouseEventWithHitTestResults& eve
     cancelFakeMouseMoveEvent();
 #endif
 
-    protect(frame->document())->updateLayoutIgnorePendingStylesheets();
+    frame->document()->updateLayoutIgnorePendingStylesheets();
 
     RefPtr view = frame->view();
     if (view && view->isPointInScrollbarCorner(flooredIntPoint(event.event().position())))
@@ -943,7 +943,7 @@ bool EventHandler::handleMousePressEvent(const MouseEventWithHitTestResults& eve
     if (event.isOverWidget() && passWidgetMouseDownEventToWidget(event))
         return true;
 
-    if (RefPtr svgDocument = dynamicDowncast<SVGDocument>(*frame->document()); svgDocument && svgDocument->zoomAndPanEnabled()) {
+    if (GCKeepAlivePtr svgDocument = dynamicDowncast<SVGDocument>(*frame->document()); svgDocument && svgDocument->zoomAndPanEnabled()) {
         if (event.event().shiftKey() && singleClick) {
             m_svgPan = true;
             svgDocument->startPan(protect(frame->view())->windowToContents(flooredIntPoint(event.event().position())));
@@ -957,7 +957,7 @@ bool EventHandler::handleMousePressEvent(const MouseEventWithHitTestResults& eve
         focusDocumentView();
 
     m_mousePressNode = event.targetNode();
-    protect(frame->document())->setFocusNavigationStartingNode(protect(event.targetNode()).get());
+    frame->document()->setFocusNavigationStartingNode(protect(event.targetNode()).get());
 
 #if ENABLE(DRAG_SUPPORT)
     m_dragStartPosition = flooredIntPoint(event.event().position());
@@ -1005,7 +1005,7 @@ bool EventHandler::handleMousePressEvent(const MouseEventWithHitTestResults& eve
 VisiblePosition EventHandler::selectionExtentRespectingEditingBoundary(const VisibleSelection& selection, const LayoutPoint& localPoint, Node* targetNode)
 {
     FloatPoint selectionEndPoint = localPoint;
-    RefPtr editableElement = selection.rootEditableElement();
+    GCKeepAlivePtr editableElement = selection.rootEditableElement();
 
     if (!targetNode)
         return VisiblePosition();
@@ -1014,7 +1014,7 @@ VisiblePosition EventHandler::selectionExtentRespectingEditingBoundary(const Vis
     if (!targetRenderer)
         return VisiblePosition();
 
-    RefPtr adjustedTarget = targetNode;
+    GCKeepAlivePtr adjustedTarget = targetNode;
     if (editableElement && !editableElement->contains(targetNode)) {
         CheckedPtr editableRenderer = editableElement->renderer();
         if (!editableRenderer)
@@ -1022,7 +1022,7 @@ VisiblePosition EventHandler::selectionExtentRespectingEditingBoundary(const Vis
 
         FloatPoint absolutePoint = targetRenderer->localToAbsolute(FloatPoint(selectionEndPoint), MapCoordinatesMode::UseTransforms);
         selectionEndPoint = editableRenderer->absoluteToLocal(absolutePoint, MapCoordinatesMode::UseTransforms);
-        adjustedTarget = editableElement;
+        adjustedTarget = editableElement.get();
     }
 
     return protect(adjustedTarget->renderer())->visiblePositionForPoint(LayoutPoint(selectionEndPoint), HitTestSource::User);
@@ -1058,20 +1058,20 @@ bool EventHandler::canMouseDownStartDocumentPictureInPictureWindowDrag(const Mou
     if (event.event().button() != MouseButton::Left || event.scrollbar() || event.isOverLink() || event.isOverWidget() || event.hitTestResult().image())
         return false;
 
-    if (RefPtr text = dynamicDowncast<Text>(event.hitTestResult().innerNode()); text && !text->containsOnlyASCIIWhitespace())
+    if (auto* text = dynamicDowncast<Text>(event.hitTestResult().innerNode()); text && !text->containsOnlyASCIIWhitespace())
         return false;
 
-    RefPtr targetNode = event.targetNode();
+    auto* targetNode = event.targetNode();
     if (!targetNode)
         return false;
 
-    RefPtr element = dynamicDowncast<Element>(*targetNode);
+    auto* element = dynamicDowncast<Element>(*targetNode);
     if (!element)
         element = targetNode->parentElementInComposedTree();
     for (; element; element = element->parentElementInComposedTree()) {
         if (element->hasEditableStyle() || element->isLink() || element->isFormControlElement() || element->supportsFocus())
             return false;
-        if (RefPtr htmlElement = dynamicDowncast<HTMLElement>(*element); htmlElement && htmlElement->draggable())
+        if (auto* htmlElement = dynamicDowncast<HTMLElement>(*element); htmlElement && htmlElement->draggable())
             return false;
     }
 
@@ -1112,7 +1112,7 @@ bool EventHandler::handleMouseDraggedEvent(const MouseEventWithHitTestResults& e
     if (event.event().inputSource() == MouseEventInputSource::Touch)
         return false;
 
-    RefPtr targetNode = event.targetNode();
+    GCKeepAlivePtr targetNode = event.targetNode();
     if (event.event().button() != MouseButton::Left || !targetNode)
         return false;
 
@@ -1144,11 +1144,11 @@ bool EventHandler::handleMouseDraggedEvent(const MouseEventWithHitTestResults& e
 
     if (m_selectionInitiationState != ExtendedSelection) {
         HitTestResult result(m_mouseDownContentsPosition);
-        protect(frame->document())->hitTest(HitTestRequest(), result);
+        frame->document()->hitTest(HitTestRequest(), result);
 
         updateSelectionForMouseDrag(result);
     } else
-        protect(event.targetNode()->document())->updateStyleIfNeeded();
+        event.targetNode()->document().updateStyleIfNeeded();
     updateSelectionForMouseDrag(event.hitTestResult());
     return true;
 }
@@ -1159,7 +1159,7 @@ bool EventHandler::eventMayStartDrag(const PlatformMouseEvent& event) const
     // that its logic needs to stay in sync with handleMouseMoveEvent() and the way we setMouseDownMayStartDrag
     // in handleMousePressEvent
     Ref frame = m_frame.get();
-    RefPtr document = frame->document();
+    GCKeepAlivePtr document = frame->document();
     if (!document)
         return false;
 
@@ -1179,7 +1179,7 @@ bool EventHandler::eventMayStartDrag(const PlatformMouseEvent& event) const
     HitTestResult result(view->windowToContents(flooredIntPoint(event.position())));
     document->hitTest(hitType, result);
     DragState state;
-    RefPtr targetElement = result.targetElement();
+    GCKeepAlivePtr targetElement = result.targetElement();
     return targetElement && page->dragController().draggableElement(frame.ptr(), targetElement.get(), result.roundedPointInInnerNodeFrame(), state);
 }
 
@@ -1199,7 +1199,7 @@ void EventHandler::updateSelectionForMouseDrag()
     RefPtr view = m_frame->view();
     if (!view)
         return;
-    RefPtr document = m_frame->document();
+    GCKeepAlivePtr document = m_frame->document();
     if (!document)
         return;
 
@@ -1217,7 +1217,7 @@ void EventHandler::updateSelectionForMouseDrag(const HitTestResult& hitTestResul
     if (!mouseDownMayStartSelect())
         return;
 
-    RefPtr target = hitTestResult.targetNode();
+    GCKeepAlivePtr target = hitTestResult.targetNode();
     if (!target)
         return;
 
@@ -1238,7 +1238,7 @@ void EventHandler::updateSelectionForMouseDrag(const HitTestResult& hitTestResul
 
     // Special case to limit selection to the containing block for SVG text.
     // FIXME: Isn't there a better non-SVG-specific way to do this?
-    if (RefPtr selectionBaseNode = newSelection.base().deprecatedNode()) {
+    if (GCKeepAlivePtr selectionBaseNode = newSelection.base().deprecatedNode()) {
         if (CheckedPtr selectionBaseRenderer = selectionBaseNode->renderer()) {
             if (selectionBaseRenderer->isRenderSVGText()) {
                 if (protect(target->renderer())->containingBlock() != selectionBaseRenderer->containingBlock())
@@ -1377,7 +1377,7 @@ bool EventHandler::handleMouseReleaseEvent(const MouseEventWithHitTestResults& e
             && frame->selection().isRange()
             && event.event().button() != MouseButton::Right) {
         VisibleSelection newSelection;
-        RefPtr node = event.targetNode();
+        GCKeepAlivePtr node = event.targetNode();
         bool caretBrowsing = frame->settings().caretBrowsingEnabled();
         bool allowSelectionChanges = true;
         if (CheckedPtr renderer = node ? node->renderer() : nullptr; renderer && (caretBrowsing || node->hasEditableStyle())) {
@@ -1508,16 +1508,16 @@ HitTestResult EventHandler::hitTestResultAtPoint(const LayoutPoint& pointInConte
         frameView->updateLayoutAndStyleIfNeededRecursive();
 
     auto result = HitTestResult { pointInContentsCoordinateSpace };
-    RefPtr document = frame->document();
+    GCKeepAlivePtr document = frame->document();
     if (!document)
         return result;
 
     HitTestRequest request(hitType);
     document->hitTest(request, result);
     if (!request.readOnly())
-        protect(frame->document())->updateHoverActiveState(request, protect(result.targetElement()).get());
+        frame->document()->updateHoverActiveState(request, protect(result.targetElement()).get());
 
-    RefPtr innerNode = result.innerNode();
+    GCKeepAlivePtr innerNode = result.innerNode();
     if (request.disallowsUserAgentShadowContent()
         || (request.disallowsUserAgentShadowContentExceptForImageOverlays() && innerNode && !ImageOverlay::isInsideOverlay(*innerNode)))
         result.setToNonUserAgentShadowAncestor();
@@ -1532,13 +1532,13 @@ void EventHandler::stopAutoscrollTimer(bool rendererIsBeingDestroyed)
 
 bool EventHandler::scrollOverflow(ScrollDirection direction, ScrollGranularity granularity, Node* startingNode)
 {
-    RefPtr node = startingNode;
+    GCKeepAlivePtr node = startingNode;
 
     if (!node)
         node = m_frame->document()->focusedElement();
 
     if (!node)
-        node = m_mousePressNode;
+        node = m_mousePressNode.get();
     
     if (node) {
         CheckedPtr r = node->renderer();
@@ -1553,13 +1553,13 @@ bool EventHandler::scrollOverflow(ScrollDirection direction, ScrollGranularity g
 
 bool EventHandler::logicalScrollOverflow(ScrollLogicalDirection direction, ScrollGranularity granularity, Node* startingNode)
 {
-    RefPtr node = startingNode;
+    GCKeepAlivePtr node = startingNode;
 
     if (!node)
         node = m_frame->document()->focusedElement();
 
     if (!node)
-        node = m_mousePressNode;
+        node = m_mousePressNode.get();
     
     if (node) {
         CheckedPtr r = node->renderer();
@@ -1577,7 +1577,7 @@ bool EventHandler::scrollRecursively(ScrollDirection direction, ScrollGranularit
     // The layout needs to be up to date to determine if we can scroll. We may be
     // here because of an onLoad event, in which case the final layout hasn't been performed yet.
     Ref frame = m_frame.get();
-    protect(frame->document())->updateLayoutIgnorePendingStylesheets();
+    frame->document()->updateLayoutIgnorePendingStylesheets();
     if (scrollOverflow(direction, granularity, startingNode))
         return true;
 
@@ -1599,7 +1599,7 @@ bool EventHandler::logicalScrollRecursively(ScrollLogicalDirection direction, Sc
 
     // The layout needs to be up to date to determine if we can scroll. We may be
     // here because of an onLoad event, in which case the final layout hasn't been performed yet.
-    protect(frame->document())->updateLayoutIgnorePendingStylesheets();
+    frame->document()->updateLayoutIgnorePendingStylesheets();
     if (logicalScrollOverflow(direction, granularity, startingNode))
         return true;    
 
@@ -1720,7 +1720,7 @@ void EventHandler::updateCursor()
     if (!view)
         return;
 
-    RefPtr document = m_frame->document();
+    GCKeepAlivePtr document = m_frame->document();
     if (!document)
         return;
 
@@ -1776,12 +1776,12 @@ std::optional<Cursor> EventHandler::selectCursor(const HitTestResult& result, bo
         return pointerCursor();
     }
 
-    RefPtr node = result.targetNode();
+    GCKeepAlivePtr node = result.targetNode();
     if (!node)
         return std::nullopt;
 
     CheckedPtr renderer = node->renderer();
-    if (RefPtr element = dynamicDowncast<Element>(*node); element && result.pseudoElementIdentifier()) {
+    if (auto* element = dynamicDowncast<Element>(*node); element && result.pseudoElementIdentifier()) {
         CheckedPtr pseudoElementRenderer = Styleable(*element, result.pseudoElementIdentifier()).renderer();
         renderer = pseudoElementRenderer ? pseudoElementRenderer.get() : renderer;
     }
@@ -1974,7 +1974,7 @@ void EventHandler::autoHideCursorTimerFired()
 void EventHandler::holdEscKeyEventTimerFired()
 {
     Ref frame = m_frame.get();
-    RefPtr document = frame->document();
+    GCKeepAlivePtr document = frame->document();
     if (!document)
         return;
 
@@ -2124,7 +2124,7 @@ HandleUserInputEventResult EventHandler::handleMousePressEvent(const PlatformMou
     // Save the document point we generate in case the window coordinate is invalidated by what happens
     // when we dispatch the event.
     DoublePoint documentPoint = documentPointForWindowPoint(frame, platformMouseEvent.position());
-    MouseEventWithHitTestResults mouseEvent = protect(frame->document())->prepareMouseEvent(hitTypeWithAdditions, documentPoint, platformMouseEvent);
+    MouseEventWithHitTestResults mouseEvent = frame->document()->prepareMouseEvent(hitTypeWithAdditions, documentPoint, platformMouseEvent);
 
     if (!mouseEvent.targetNode()) {
         invalidateClick();
@@ -2132,7 +2132,7 @@ HandleUserInputEventResult EventHandler::handleMousePressEvent(const PlatformMou
     }
 
     m_mousePressNode = mouseEvent.targetNode();
-    protect(frame->document())->setFocusNavigationStartingNode(protect(mouseEvent.targetNode()).get());
+    frame->document()->setFocusNavigationStartingNode(protect(mouseEvent.targetNode()).get());
 
     RefPtr scrollbar = scrollbarForMouseEvent(mouseEvent, protect(frame->view()));
     updateLastScrollbarUnderMouse(scrollbar.get(), SetOrClearLastScrollbar::Set);
@@ -2176,7 +2176,7 @@ HandleUserInputEventResult EventHandler::handleMousePressEvent(const PlatformMou
         }
     }
 
-    if (RefPtr document = frame->document())
+    if (auto* document = frame->document())
         gestureIndicator.notifyActivation(*document);
 
 #if ENABLE(PAN_SCROLLING)
@@ -2233,14 +2233,14 @@ HandleUserInputEventResult EventHandler::handleMousePressEvent(const PlatformMou
     // in case the scrollbar widget was destroyed when the mouse event was handled.
     if (mouseEvent.scrollbar()) {
         const bool wasLastScrollBar = mouseEvent.scrollbar() == m_lastScrollbarUnderMouse;
-        mouseEvent = protect(frame->document())->prepareMouseEvent(HitTestRequest(HitTestRequest::defaultTypes | additionalHitTestTypes), documentPoint, platformMouseEvent);
+        mouseEvent = keepAlive(frame->document())->prepareMouseEvent(HitTestRequest(HitTestRequest::defaultTypes | additionalHitTestTypes), documentPoint, platformMouseEvent);
         if (wasLastScrollBar && mouseEvent.scrollbar() != m_lastScrollbarUnderMouse)
             m_lastScrollbarUnderMouse = nullptr;
     }
 
     if (!swallowEvent) {
         if (shouldRefetchEventTarget(mouseEvent))
-            mouseEvent = protect(frame->document())->prepareMouseEvent(HitTestRequest(HitTestRequest::defaultTypes | additionalHitTestTypes), documentPoint, platformMouseEvent);
+            mouseEvent = keepAlive(frame->document())->prepareMouseEvent(HitTestRequest(HitTestRequest::defaultTypes | additionalHitTestTypes), documentPoint, platformMouseEvent);
     }
 
     if (!swallowEvent) {
@@ -2299,7 +2299,7 @@ bool EventHandler::handleMouseDoubleClickEvent(const PlatformMouseEvent& platfor
 
 ScrollableArea* EventHandler::enclosingScrollableArea(Node* node) const
 {
-    for (RefPtr ancestor = node; ancestor; ancestor = ancestor->parentOrShadowHostNode()) {
+    for (auto* ancestor = node; ancestor; ancestor = ancestor->parentOrShadowHostNode()) {
         if (is<HTMLIFrameElement>(*ancestor))
             return nullptr;
 
@@ -2467,7 +2467,7 @@ HandleUserInputEventResult EventHandler::handleMouseMoveEvent(const PlatformMous
 #endif
 
     if (m_svgPan) {
-        protect(downcast<SVGDocument>(*frame->document()))->updatePan(protect(frame->view())->windowToContents(FloatPoint(valueOrDefault(m_lastKnownMousePosition))));
+        downcast<SVGDocument>(*frame->document()).updatePan(protect(frame->view())->windowToContents(FloatPoint(valueOrDefault(m_lastKnownMousePosition))));
         return true;
     }
 
@@ -2609,10 +2609,10 @@ bool EventHandler::swallowAnyClickEvent(const PlatformMouseEvent& platformMouseE
             if (mouseEvent.targetNode() != m_clickNode)
                 return nullptr;
 
-            return m_clickNode;
+            return m_clickNode.get();
         }
 
-        return targetNodeForClickEvent(RefPtr { m_clickNode }.get(), protect(mouseEvent.targetNode()).get());
+        return targetNodeForClickEvent(m_clickNode.get(), protect(mouseEvent.targetNode()).get());
     }();
 
     if (!nodeToClick && !m_clickCaptureElement)
@@ -2627,7 +2627,7 @@ bool EventHandler::swallowAnyClickEvent(const PlatformMouseEvent& platformMouseE
     auto& eventName = isPrimaryPointerButton ? eventNames().clickEvent : eventNames().auxclickEvent;
 
     bool swallowed = false;
-    RefPtr clickCaptureElement = std::exchange(m_clickCaptureElement, nullptr);
+    RefPtr clickCaptureElement = std::exchange(m_clickCaptureElement, nullptr).get();
     if (clickCaptureElement) {
         updateMouseEventTargetNode(eventName, nodeToClick.get(), platformMouseEvent, FireMouseOverOut::Yes);
         swallowed = !dispatchAnyClickEvent(eventName, clickCaptureElement.get(), m_clickCount, platformMouseEvent);
@@ -2635,9 +2635,9 @@ bool EventHandler::swallowAnyClickEvent(const PlatformMouseEvent& platformMouseE
         swallowed = !dispatchMouseEvent(eventName, nodeToClick.get(), m_clickCount, platformMouseEvent, FireMouseOverOut::No);
 
     // Prefer nodeToClick for didDispatchClickEvent since it represents the actual click location.
-    RefPtr dispatchNode = nodeToClick;
+    GCKeepAlivePtr dispatchNode = nodeToClick.get();
     if (!dispatchNode)
-        dispatchNode = clickCaptureElement;
+        dispatchNode = clickCaptureElement.get();
 
     if (RefPtr page = m_frame->page(); page && dispatchNode)
         page->chrome().client().didDispatchClickEvent(platformMouseEvent, *dispatchNode);
@@ -2698,7 +2698,7 @@ HandleUserInputEventResult EventHandler::handleMouseReleaseEvent(const PlatformM
 
     if (m_svgPan) {
         m_svgPan = false;
-        protect(downcast<SVGDocument>(*frame->document()))->updatePan(protect(frame->view())->windowToContents(FloatPoint(valueOrDefault(m_lastKnownMousePosition))));
+        downcast<SVGDocument>(*frame->document()).updatePan(protect(frame->view())->windowToContents(FloatPoint(valueOrDefault(m_lastKnownMousePosition))));
         return true;
     }
 
@@ -2832,7 +2832,7 @@ bool EventHandler::dispatchDragEvent(const AtomString& eventType, Element& dragT
 
     dragTarget.dispatchEvent(dragEvent);
 
-    if (CheckedPtr cache = protect(frame->document())->existingAXObjectCache()) {
+    if (CheckedPtr cache = frame->document()->existingAXObjectCache()) {
         auto& eventNames = WebCore::eventNames();
         if (eventType == eventNames.dragstartEvent)
             cache->onDraggingStarted(dragTarget);
@@ -2856,7 +2856,7 @@ Element* EventHandler::draggingElement() const
 
 void EventHandler::setDragStateSource(Element* element) const
 {
-    RefPtr document = m_frame->document();
+    GCKeepAlivePtr document = m_frame->document();
     if (CheckedPtr cache = document ? document->existingAXObjectCache() : nullptr)
         cache->onDragElementChanged(dragState().source.get(), element);
 
@@ -2866,7 +2866,7 @@ void EventHandler::setDragStateSource(Element* element) const
 bool EventHandler::canDropCurrentlyDraggedImageAsFile() const
 {
     auto sourceOrigin = dragState().restrictedOriginForImageData;
-    return !sourceOrigin || protect(protect(m_frame->document())->securityOrigin())->canReceiveDragData(*sourceOrigin);
+    return !sourceOrigin || protect(keepAlive(m_frame->document())->securityOrigin())->canReceiveDragData(*sourceOrigin);
 }
 
 NODELETE static std::pair<bool, RefPtr<Frame>> contentFrameForNode(Node* target)
@@ -2917,7 +2917,7 @@ static bool hasDropZoneType(Document& document, DataTransfer& dataTransfer, cons
 
 static bool findDropZone(Node& target, DataTransfer& dataTransfer)
 {
-    RefPtr element = dynamicDowncast<Element>(target);
+    auto* element = dynamicDowncast<Element>(target);
     if (!element)
         element = target.parentElement();
     for (; element; element = element->parentElement()) {
@@ -2929,7 +2929,7 @@ static bool findDropZone(Node& target, DataTransfer& dataTransfer)
                 if (!dragOperation)
                     dragOperation = operationFromKeyword;
             } else
-                matched = matched || hasDropZoneType(protect(target.document()), dataTransfer, keyword.string());
+                matched = matched || hasDropZoneType(target.document(), dataTransfer, keyword.string());
             if (matched && dragOperation)
                 break;
         }
@@ -2943,7 +2943,7 @@ static bool findDropZone(Node& target, DataTransfer& dataTransfer)
 
 EventHandler::DragTargetResponse EventHandler::dispatchDragEnterOrDragOverEvent(const AtomString& eventType, Element& target, RefPtr<Element>&& relatedTarget, const PlatformMouseEvent& event, std::unique_ptr<Pasteboard>&& pasteboard, OptionSet<DragOperation> sourceOperationMask, bool draggingFiles)
 {
-    auto dataTransfer = DataTransfer::createForUpdatingDropTarget(protect(target.document()), WTF::move(pasteboard), sourceOperationMask, draggingFiles);
+    auto dataTransfer = DataTransfer::createForUpdatingDropTarget(target.document(), WTF::move(pasteboard), sourceOperationMask, draggingFiles);
     bool accept = dispatchDragEvent(eventType, target, WTF::move(relatedTarget), event, dataTransfer.get());
     if (!accept)
         accept = findDropZone(target, dataTransfer);
@@ -2974,7 +2974,7 @@ EventHandler::DragTargetResponse EventHandler::updateDragAndDrop(const PlatformM
     m_autoscrollController->updateDragAndDrop(newTarget.get(), flooredIntPoint(event.position()), event.timestamp());
 
     DragTargetResponse response;
-    if (m_dragTarget != newTarget) {
+    if (m_dragTarget != newTarget.get()) {
         // FIXME: this ordering was explicitly chosen to match WinIE. However,
         // it is sometimes incorrect when dragging within subframes, as seen with
         // LayoutTests/fast/events/drag-in-frames.html.
@@ -2986,15 +2986,15 @@ EventHandler::DragTargetResponse EventHandler::updateDragAndDrop(const PlatformM
         } else if (newTarget) {
             // As per section 7.9.4 of the HTML 5 spec., we must always fire a drag event before firing a dragenter, dragleave, or dragover event.
             dispatchEventToDragSourceElement(eventNames().dragEvent, event);
-            response = dispatchDragEnterOrDragOverEvent(eventNames().dragenterEvent, *newTarget, RefPtr { m_dragTarget }, event, makePasteboard(), sourceOperationMask, draggingFiles);
+            response = dispatchDragEnterOrDragOverEvent(eventNames().dragenterEvent, *newTarget, RefPtr { m_dragTarget.get() }, event, makePasteboard(), sourceOperationMask, draggingFiles);
         }
 
-        if (auto [isFrameOwner, targetFrame] = contentFrameForNode(m_dragTarget.copyRef().get()); isFrameOwner) {
+        if (auto [isFrameOwner, targetFrame] = contentFrameForNode(m_dragTarget.get()); isFrameOwner) {
             // FIXME: Recursing again here doesn't make sense if the newTarget and m_dragTarget were in the same frame.
             if (RefPtr localTargetFrame = dynamicDowncast<LocalFrame>(targetFrame))
                 response = localTargetFrame->eventHandler().updateDragAndDrop(event, makePasteboard, sourceOperationMask, draggingFiles);
-        } else if (RefPtr dragTarget = m_dragTarget) {
-            auto dataTransfer = DataTransfer::createForUpdatingDropTarget(protect(dragTarget->document()), makePasteboard(), sourceOperationMask, draggingFiles);
+        } else if (GCKeepAlivePtr dragTarget = m_dragTarget.get()) {
+            auto dataTransfer = DataTransfer::createForUpdatingDropTarget(dragTarget->document(), makePasteboard(), sourceOperationMask, draggingFiles);
             dispatchDragEvent(eventNames().dragleaveEvent, *dragTarget, RefPtr { newTarget }, event, dataTransfer.get());
             dataTransfer->makeInvalidForSecurity();
         }
@@ -3024,13 +3024,13 @@ void EventHandler::cancelDragAndDrop(const PlatformMouseEvent& event, std::uniqu
 {
     Ref frame = m_frame.get();
 
-    if (auto [isFrameOwner, targetFrame] = contentFrameForNode(m_dragTarget.copyRef().get()); isFrameOwner) {
+    if (auto [isFrameOwner, targetFrame] = contentFrameForNode(m_dragTarget.get()); isFrameOwner) {
         if (RefPtr localTargetFrame = dynamicDowncast<LocalFrame>(targetFrame))
             localTargetFrame->eventHandler().cancelDragAndDrop(event, WTF::move(pasteboard), sourceOperationMask, draggingFiles);
-    } else if (RefPtr dragTarget = m_dragTarget) {
+    } else if (GCKeepAlivePtr dragTarget = m_dragTarget.get()) {
         dispatchEventToDragSourceElement(eventNames().dragEvent, event);
 
-        auto dataTransfer = DataTransfer::createForUpdatingDropTarget(protect(dragTarget->document()), WTF::move(pasteboard), sourceOperationMask, draggingFiles);
+        auto dataTransfer = DataTransfer::createForUpdatingDropTarget(dragTarget->document(), WTF::move(pasteboard), sourceOperationMask, draggingFiles);
         dispatchDragEvent(eventNames().dragleaveEvent, *dragTarget, nullptr, event, dataTransfer.get());
         dataTransfer->makeInvalidForSecurity();
     }
@@ -3052,7 +3052,7 @@ DragEventTargetData EventHandler::performDragAndDrop(const PlatformMouseEvent& e
             return *remoteUserInputEventData;
     }
 #endif
-    if (auto [isFrameOwner, targetFrame] = contentFrameForNode(m_dragTarget.copyRef().get()); isFrameOwner) {
+    if (auto [isFrameOwner, targetFrame] = contentFrameForNode(m_dragTarget.get()); isFrameOwner) {
         if (RefPtr localTargetFrame = dynamicDowncast<LocalFrame>(targetFrame)) {
             auto dragEventTargetData = localTargetFrame->eventHandler().performDragAndDrop(event, WTF::move(pasteboard), sourceOperationMask, draggingFiles, result, WTF::move(dragData));
             return dragEventTargetData;
@@ -3063,8 +3063,8 @@ DragEventTargetData EventHandler::performDragAndDrop(const PlatformMouseEvent& e
                 return *remoteUserInputEventData;
         }
 #endif
-    } else if (RefPtr dragTarget = m_dragTarget) {
-        Ref dataTransfer = DataTransfer::createForDrop(protect(dragTarget->document()), WTF::move(pasteboard), sourceOperationMask, draggingFiles);
+    } else if (GCKeepAlivePtr dragTarget = m_dragTarget.get()) {
+        Ref dataTransfer = DataTransfer::createForDrop(dragTarget->document(), WTF::move(pasteboard), sourceOperationMask, draggingFiles);
         preventedDefault = dispatchDragEvent(eventNames().dropEvent, *dragTarget, nullptr, event, dataTransfer);
         dataTransfer->makeInvalidForSecurity();
     }
@@ -3097,8 +3097,8 @@ std::optional<EventHandler::PendingDragState> EventHandler::pendingDragStateToPr
         .mouseDownEvent = m_mouseDownEvent,
         .dragStartPosition = m_dragStartPosition,
         .dragStateSource = dragState().source,
-        .mousePressNode = m_mousePressNode,
-        .capturingMouseEventsElement = m_capturingMouseEventsElement,
+        .mousePressNode = m_mousePressNode.get(),
+        .capturingMouseEventsElement = m_capturingMouseEventsElement.get(),
         .eventHandlerWillResetCapturingMouseEventsElement = m_eventHandlerWillResetCapturingMouseEventsElement,
         .isCapturingRootElementForMouseEvents = m_isCapturingRootElementForMouseEvents,
         .selectionInitiationState = m_selectionInitiationState,
@@ -3122,8 +3122,8 @@ void EventHandler::restorePendingDragState(const PendingDragState& state)
     m_selectionInitiationState = state.selectionInitiationState;
     m_immediateActionStage = state.immediateActionStage;
 
-    if (RefPtr dragStateSource = state.dragStateSource; dragStateSource && dragStateSource->isConnected())
-        setDragStateSource(dragStateSource.get());
+    if (auto* dragStateSource = state.dragStateSource.get(); dragStateSource && dragStateSource->isConnected())
+        setDragStateSource(dragStateSource);
 
     // Assigned directly rather than through setCapturingMouseEventsElement(), which forces the other two
     // back to false; the point here is to put all three back exactly as the press left them.
@@ -3177,7 +3177,7 @@ MouseEventWithHitTestResults EventHandler::prepareMouseEvent(const HitTestReques
     m_lastPlatformMouseEvent = mouseEvent;
     Ref frame = m_frame.get();
     ASSERT(frame->document());
-    return protect(frame->document())->prepareMouseEvent(request, documentPointForWindowPoint(frame, mouseEvent.position()), mouseEvent, HoverFollowsMouseCapture::Yes);
+    return frame->document()->prepareMouseEvent(request, documentPointForWindowPoint(frame, mouseEvent.position()), mouseEvent, HoverFollowsMouseCapture::Yes);
 }
 
 NODELETE static bool hierarchyHasCapturingEventListeners(Element* element, const AtomString& pointerEventName, const AtomString& compatibilityMouseEventName)
@@ -3193,9 +3193,9 @@ NODELETE static bool hierarchyHasCapturingEventListeners(Element* element, const
 
 RefPtr<Element> EventHandler::textRecognitionCandidateElement() const
 {
-    RefPtr candidateElement = m_elementUnderMouse;
+    RefPtr candidateElement = m_elementUnderMouse.get();
     if (candidateElement) {
-        if (RefPtr shadowHost = candidateElement->shadowHost())
+        if (auto* shadowHost = candidateElement->shadowHost())
             candidateElement = shadowHost;
     }
 
@@ -3210,7 +3210,7 @@ RefPtr<Element> EventHandler::textRecognitionCandidateElement() const
         return nullptr;
 
     if (candidateElement->document().settings().textRecognitionInVideosEnabled()) {
-        if (RefPtr video = dynamicDowncast<HTMLVideoElement>(*candidateElement); video && video->paused())
+        if (auto* video = dynamicDowncast<HTMLVideoElement>(*candidateElement); video && video->paused())
             return candidateElement;
     }
 
@@ -3279,7 +3279,7 @@ void EventHandler::updateMouseEventTargetNode(const AtomString& eventType, Node*
         RefPtr connectedAncestorOfRemovedElement = std::exchange(m_connectedAncestorOfRemovedLastElementUnderMouse, nullptr);
         bool elementUnderMouseIsDisconnected = m_elementUnderMouse && !m_elementUnderMouse->isConnected();
         bool useConnectedAncestorForLeaveEvents = connectedAncestorOfRemovedElement && !elementUnderMouseIsDisconnected;
-        RefPtr lastElementForLeaveEvents = useConnectedAncestorForLeaveEvents ? connectedAncestorOfRemovedElement : m_lastElementUnderMouse;
+        GCKeepAlivePtr lastElementForLeaveEvents = useConnectedAncestorForLeaveEvents ? connectedAncestorOfRemovedElement.get() : m_lastElementUnderMouse.get();
 
         if (m_lastElementUnderMouse != m_elementUnderMouse || useConnectedAncestorForLeaveEvents) {
             // mouseenter and mouseleave events are only dispatched if there is a capturing eventhandler on an ancestor
@@ -3290,10 +3290,10 @@ void EventHandler::updateMouseEventTargetNode(const AtomString& eventType, Node*
             bool hasCapturingMouseLeaveListener = hierarchyHasCapturingEventListeners(lastElementForLeaveEvents, eventNames.pointerleaveEvent, eventNames.mouseleaveEvent);
 
             Vector<Ref<Element>, 32> leftElementsChain;
-            for (RefPtr element = lastElementForLeaveEvents; element; element = element->parentElementInComposedTree())
+            for (auto* element = lastElementForLeaveEvents.get(); element; element = element->parentElementInComposedTree())
                 leftElementsChain.append(*element);
             Vector<WeakPtr<Element, WeakPtrImplWithEventTargetData>, 32> elementsUnderMouse;
-            for (RefPtr element = m_elementUnderMouse; element; element = element->parentElementInComposedTree())
+            for (RefPtr element = m_elementUnderMouse.get(); element; element = element->parentElementInComposedTree())
                 elementsUnderMouse.append(element);
 
             Vector enteredElementsChain = elementsUnderMouse;
@@ -3309,7 +3309,7 @@ void EventHandler::updateMouseEventTargetNode(const AtomString& eventType, Node*
                 enteredElementsChain.shrink(enteredElementsChain.size() - i);
             }
 
-            if (auto lastElementUnderMouse = m_lastElementUnderMouse)
+            if (auto* lastElementUnderMouse = m_lastElementUnderMouse.get())
                 lastElementUnderMouse->dispatchMouseEvent(platformMouseEvent, eventNames.mouseoutEvent, 0, m_elementUnderMouse);
 
             for (auto& chain : borrow(leftElementsChain)) {
@@ -3317,7 +3317,7 @@ void EventHandler::updateMouseEventTargetNode(const AtomString& eventType, Node*
                     chain->dispatchMouseEvent(platformMouseEvent, eventNames.mouseleaveEvent, 0, m_elementUnderMouse);
             }
 
-            if (auto elementUnderMouse = m_elementUnderMouse)
+            if (auto* elementUnderMouse = m_elementUnderMouse.get())
                 elementUnderMouse->dispatchMouseEvent(platformMouseEvent, eventNames.mouseoverEvent, 0, m_lastElementUnderMouse);
 
             for (auto& weakChain : borrow(enteredElementsChain).get() | std::views::reverse) {
@@ -3405,7 +3405,7 @@ void EventHandler::updateMouseEventTargetAfterLayoutIfNeeded()
     if (m_lastKnownMousePositionSource == LastKnownMousePositionSource::Touch)
         return;
 
-    RefPtr document = frame->document();
+    GCKeepAlivePtr document = frame->document();
 
     // Clear element tracking if there's a document mismatch.
     if ((&m_elementUnderMouse->document() != document)
@@ -3432,7 +3432,7 @@ void EventHandler::updateMouseEventTargetAfterLayoutIfNeeded()
     } else
         targetElement = m_capturingMouseEventsElement.get();
 
-    if (targetElement && (targetElement != m_elementUnderMouse)) {
+    if (targetElement && (targetElement != m_elementUnderMouse.get())) {
         // Create a synthetic mouse event and update the mouse event target node in order to trigger
         // boundary event processing.
         auto modifiers = PlatformKeyboardEvent::currentStateOfModifierKeys();
@@ -3504,7 +3504,7 @@ void EventHandler::notifyScrollableAreasOfMouseEvents(const AtomString& eventTyp
 bool EventHandler::dispatchAnyClickEvent(const AtomString& eventType, Node* clickNode, int clickCount, const PlatformMouseEvent& platformMouseEvent)
 {
     if (clickNode) {
-        if (RefPtr node = dynamicDowncast<Element>(*clickNode))
+        if (auto* node = dynamicDowncast<Element>(*clickNode))
             return node->dispatchMouseEvent(platformMouseEvent, eventType, clickCount, nullptr, IsSyntheticClick::No).first == Element::EventIsDispatched::Yes;
     }
     return false;
@@ -3523,7 +3523,7 @@ bool EventHandler::dispatchMouseEvent(const AtomString& eventType, Node* targetN
 
     bool isMouseDownEvent = eventType == eventNames().mousedownEvent;
 
-    RefPtr elementUnderMouse = m_elementUnderMouse;
+    GCKeepAlivePtr elementUnderMouse = m_elementUnderMouse.get();
     bool didRetargetToMouseMoveTargetOverride = false;
     if (eventType == eventNames().mousemoveEvent && m_mouseMoveTargetOverride) {
         // If m_mouseMoveTargetOverride is set, targetNode must have been disconnected during the execution of this method.
@@ -3561,7 +3561,7 @@ bool EventHandler::dispatchMouseEvent(const AtomString& eventType, Node* targetN
         return true;
 
     // The layout needs to be up to date to determine if an element is focusable.
-    protect(frame->document())->updateLayoutIgnorePendingStylesheets();
+    frame->document()->updateLayoutIgnorePendingStylesheets();
 
     // Remove focus from the currently focused element when a link or button is clicked.
     // This is expected by some sites that rely on change event handlers running
@@ -3571,7 +3571,7 @@ bool EventHandler::dispatchMouseEvent(const AtomString& eventType, Node* targetN
     // Walk up the DOM tree to search for an element to focus.
     RefPtr<Element> element;
     for (element = m_elementUnderMouse.get(); element; element = element->parentElementInComposedTree()) {
-        if (RefPtr shadowRoot = element->shadowRoot()) {
+        if (GCKeepAlivePtr shadowRoot = element->shadowRoot()) {
             if (shadowRoot->delegatesFocus()) {
                 element = Element::findFocusDelegateForTarget(*shadowRoot, FocusTrigger::Click);
                 m_mouseDownDelegatedFocus = true;
@@ -3604,7 +3604,7 @@ bool EventHandler::dispatchMouseEvent(const AtomString& eventType, Node* targetN
     // because the button is not actually focused so we don't set the latest FocusTrigger.
     if (m_elementUnderMouse) {
         // Stop at element: setFocusedElement records the trigger for it, unless it is already focused.
-        for (RefPtr ancestor = m_elementUnderMouse.get(); ancestor && ancestor != element; ancestor = ancestor->parentElementInComposedTree()) {
+        for (auto* ancestor = m_elementUnderMouse.get(); ancestor && ancestor != element; ancestor = ancestor->parentElementInComposedTree()) {
             if (is<HTMLFormControlElement>(*ancestor) && !ancestor->isMouseFocusable()) {
                 frame->document()->setLatestFocusTrigger(FocusTrigger::Click);
                 break;
@@ -3780,7 +3780,7 @@ std::pair<HandleUserInputEventResult, OptionSet<EventHandling>> EventHandler::ha
 HandleUserInputEventResult EventHandler::handleWheelEventInternal(const PlatformWheelEvent& event, OptionSet<WheelEventProcessingSteps> processingSteps, OptionSet<EventHandling>& handling)
 {
     Ref frame = m_frame.get();
-    RefPtr document = frame->document();
+    GCKeepAlivePtr document = frame->document();
     if (!document)
         return false;
 
@@ -4111,7 +4111,7 @@ bool EventHandler::sendContextMenuEvent(const PlatformMouseEvent& event)
         return false;
 #endif
 
-    RefPtr doc = frame->document();
+    GCKeepAlivePtr doc = frame->document();
     RefPtr view = frame->view();
     if (!view)
         return false;
@@ -4159,7 +4159,7 @@ bool EventHandler::sendContextMenuEventForKey()
     if (!view)
         return false;
 
-    RefPtr doc = frame->document();
+    GCKeepAlivePtr doc = frame->document();
     if (!doc)
         return false;
 
@@ -4175,7 +4175,7 @@ bool EventHandler::sendContextMenuEventForKey()
 #endif
     IntPoint location { rightAligned ? view->contentsWidth() - kContextMenuMargin : kContextMenuMargin, kContextMenuMargin };
 
-    RefPtr focusedElement = doc->focusedElement();
+    GCKeepAlivePtr focusedElement = doc->focusedElement();
     const VisibleSelection& selection = frame->selection().selection();
 
     if (selection.start().deprecatedNode() && (selection.rootEditableElement() || selection.isRange())) {
@@ -4212,9 +4212,9 @@ bool EventHandler::sendContextMenuEventForKey()
     IntPoint position = view->contentsToRootView(location);
     IntPoint globalPosition = view->hostWindow()->rootViewToScreen(IntRect(view->contentsToMainFrameView(location), IntSize())).location();
 
-    RefPtr<Node> targetNode = doc->focusedElement();
+    GCKeepAlivePtr<Node> targetNode = doc->focusedElement();
     if (!targetNode)
-        targetNode = doc;
+        targetNode = doc.get();
 
     // Use the focused node as the target for hover and active.
     HitTestResult result(position);
@@ -4346,7 +4346,7 @@ void EventHandler::hoverTimerFired()
 
     Ref frame = m_frame.get();
 
-    if (RefPtr document = frame->document()) {
+    if (GCKeepAlivePtr document = frame->document()) {
         if (RefPtr view = frame->view()) {
             HitTestResult result(view->windowToContents(flooredIntPoint(valueOrDefault(m_lastKnownMousePosition))));
             document->hitTest(hoverTimerHitType, result);
@@ -4380,7 +4380,7 @@ bool EventHandler::handleAccessKey(const PlatformKeyboardEvent& event)
 
     if ((event.modifiers() - PlatformEvent::Modifier::ShiftKey) != accessKeyModifiers())
         return false;
-    RefPtr element = protect(frame->document())->elementForAccessKey(event.unmodifiedText());
+    auto* element = frame->document()->elementForAccessKey(event.unmodifiedText());
     if (!element)
         return false;
     element->accessKeyAction(false);
@@ -4397,7 +4397,7 @@ bool EventHandler::needsKeyboardEventDisambiguationQuirks() const
 #if ENABLE(FULLSCREEN_API)
 bool EventHandler::isKeyEventAllowedInFullScreen(const PlatformKeyboardEvent& keyEvent) const
 {
-    RefPtr document = m_frame->document();
+    GCKeepAlivePtr document = m_frame->document();
     if (protect(document->fullscreen())->isFullscreenKeyboardInputAllowed())
         return true;
 
@@ -4420,7 +4420,7 @@ bool EventHandler::keyEvent(const PlatformKeyboardEvent& keyEvent)
 {
     Ref frame = m_frame.get();
     RefPtr page = frame->page();
-    RefPtr document = frame->document();
+    GCKeepAlivePtr document = frame->document();
     MonotonicTime savedLastHandledUserGestureTimestamp;
     bool savedUserDidInteractWithPage = page && page->userDidInteractWithPage();
 
@@ -4447,7 +4447,7 @@ bool EventHandler::keyEvent(const PlatformKeyboardEvent& keyEvent)
 
 void EventHandler::capsLockStateMayHaveChanged() const
 {
-    RefPtr input = dynamicDowncast<HTMLInputElement>(m_frame->document()->focusedElement());
+    auto* input = dynamicDowncast<HTMLInputElement>(m_frame->document()->focusedElement());
     if (!input)
         return;
     input->capsLockStateMayHaveChanged();
@@ -4474,7 +4474,7 @@ bool EventHandler::internalKeyEvent(const PlatformKeyboardEvent& initialKeyEvent
     }
 
 #if ENABLE(FULLSCREEN_API)
-    RefPtr document = frame->document();
+    GCKeepAlivePtr document = frame->document();
     if (RefPtr documentFullscreen = document->fullscreenIfExists(); documentFullscreen && documentFullscreen->isFullscreen()) {
         if (initialKeyEvent.type() == PlatformEvent::Type::KeyDown && initialKeyEvent.windowsVirtualKeyCode() == VK_ESCAPE) {
             if (documentFullscreen->isBrowserKeyboardLockEnabled()) {
@@ -4521,7 +4521,7 @@ bool EventHandler::internalKeyEvent(const PlatformKeyboardEvent& initialKeyEvent
 
     UserGestureType gestureType = userGestureTypeForPlatformEvent(initialKeyEvent);
 
-    auto canRequestDOMPaste = protect(frame->document())->quirks().needsDisableDOMPasteAccessQuirk() ? CanRequestDOMPaste::No : CanRequestDOMPaste::Yes;
+    auto canRequestDOMPaste = keepAlive(frame->document())->quirks().needsDisableDOMPasteAccessQuirk() ? CanRequestDOMPaste::No : CanRequestDOMPaste::Yes;
     UserGestureIndicator gestureIndicator(IsProcessingUserGesture::Yes, protect(frame->document()).get(), gestureType, UserGestureIndicator::ProcessInteractionStyle::Delayed, initialKeyEvent.authorizationToken(), canRequestDOMPaste);
     UserTypingGestureIndicator typingGestureIndicator(frame);
 
@@ -4688,7 +4688,7 @@ static FocusDirection focusDirectionForKey(const AtomString& keyIdentifier)
 
 static void setInitialKeyboardSelection(LocalFrame& frame, SelectionDirection direction)
 {
-    RefPtr document = frame.document();
+    GCKeepAlivePtr document = frame.document();
     if (!document)
         return;
 
@@ -4697,7 +4697,7 @@ static void setInitialKeyboardSelection(LocalFrame& frame, SelectionDirection di
     if (!selection->isNone())
         return;
 
-    RefPtr focusedElement = document->focusedElement();
+    GCKeepAlivePtr focusedElement = document->focusedElement();
     VisiblePosition visiblePosition;
 
     switch (direction) {
@@ -4810,11 +4810,11 @@ void EventHandler::defaultKeyboardEventHandler(KeyboardEvent& event)
         if (event.key() == "Escape"_s) {
             if (frame->settings().closeWatcherEnabled()) {
                 if (event.isTrusted())
-                    protect(protect(protect(frame->document())->window())->closeWatcherManager())->processCloseWatchers();
+                    protect(protect(keepAlive(frame->document())->window())->closeWatcherManager())->processCloseWatchers();
             } else {
-                if (RefPtr activeModalDialog = protect(frame->document())->activeModalDialog())
+                if (auto* activeModalDialog = frame->document()->activeModalDialog())
                     activeModalDialog->queueCancelTask();
-                if (RefPtr topmostAutoPopover = frame->document()->topmostAutoPopover())
+                if (auto* topmostAutoPopover = frame->document()->topmostAutoPopover())
                     topmostAutoPopover->hidePopover();
             }
         } else if (event.keyIdentifier() == "U+0009"_s)
@@ -5017,7 +5017,7 @@ bool EventHandler::handleDrag(const MouseEventWithHitTestResults& event, CheckDr
 
         // Try to find an element that wants to be dragged.
         HitTestResult result(m_mouseDownContentsPosition);
-        protect(frame->document())->hitTest(OptionSet<HitTestRequest::Type> { HitTestRequest::Type::ReadOnly, HitTestRequest::Type::DisallowUserAgentShadowContent }, result);
+        frame->document()->hitTest(OptionSet<HitTestRequest::Type> { HitTestRequest::Type::ReadOnly, HitTestRequest::Type::DisallowUserAgentShadowContent }, result);
         if (RefPtr page = frame->page())
             setDragStateSource(page->dragController().draggableElement(frame.ptr(), protect(result.targetElement()).get(), m_mouseDownContentsPosition, dragState()).get());
 
@@ -5092,7 +5092,7 @@ bool EventHandler::handleDrag(const MouseEventWithHitTestResults& event, CheckDr
     // FIXME: Consider doing this earlier in this function as the earliest point we're sure it would be safe to drop an old drag.
     invalidateDataTransfer();
 
-    RefPtr document = frame->document();
+    GCKeepAlivePtr document = frame->document();
     if (!document)
         return false;
 
@@ -5101,7 +5101,7 @@ bool EventHandler::handleDrag(const MouseEventWithHitTestResults& event, CheckDr
     
     if (dragState().shouldDispatchEvents) {
         ASSERT(draggedElement());
-        auto dragStartDataTransfer = DataTransfer::createForDragStartEvent(protect(draggedElement()->document()));
+        auto dragStartDataTransfer = DataTransfer::createForDragStartEvent(draggedElement()->document());
         m_mouseDownMayStartDrag = dispatchDragStartEventOnSourceElement(dragStartDataTransfer);
         if (downcast<StaticPasteboard>(dragStartDataTransfer->pasteboard()).hasNonDefaultData())
             hasNonDefaultPasteboardData = HasNonDefaultPasteboardData::Yes;
@@ -5109,7 +5109,7 @@ bool EventHandler::handleDrag(const MouseEventWithHitTestResults& event, CheckDr
         protect(dragState().dataTransfer)->moveDragState(WTF::move(dragStartDataTransfer));
 
         if (RefPtr draggedElement = this->draggedElement(); draggedElement && dragState().type == DragSourceAction::DHTML && !dragState().dataTransfer->hasDragImage()) {
-            protect(draggedElement->document())->updateStyleIfNeeded();
+            draggedElement->document().updateStyleIfNeeded();
             if (CheckedPtr renderer = draggedElement->renderer()) {
                 auto delta = m_mouseDownContentsPosition - renderer->absoluteBoundingBoxRect().location();
                 protect(dragState().dataTransfer)->setDragImage(draggedElement.releaseNonNull(), delta.width(), delta.height());
@@ -5404,7 +5404,7 @@ bool EventHandler::startKeyboardScrollAnimationOnDocument(ScrollDirection direct
     if (!view)
         return false;
 
-    if (RefPtr pluginDocument = dynamicDowncast<PluginDocument>(m_frame->document())) {
+    if (GCKeepAlivePtr pluginDocument = dynamicDowncast<PluginDocument>(m_frame->document())) {
         if (RefPtr plugin = dynamicDowncast<RenderEmbeddedObject>(pluginDocument->pluginElement()->renderer())) {
             if (startKeyboardScrollAnimationOnPlugin(direction, granularity, *plugin, isKeyRepeat))
                 return true;
@@ -5453,13 +5453,13 @@ bool EventHandler::startKeyboardScrollAnimationOnPlugin(ScrollDirection directio
 
 bool EventHandler::startKeyboardScrollAnimationOnEnclosingScrollableContainer(ScrollDirection direction, ScrollGranularity granularity, Node* startingNode, bool isKeyRepeat)
 {
-    RefPtr node = startingNode;
+    GCKeepAlivePtr node = startingNode;
 
     if (!node)
         node = m_frame->document()->focusedElement();
 
     if (!node)
-        node = m_mousePressNode;
+        node = m_mousePressNode.get();
 
     if (node) {
         CheckedPtr renderer = node->renderer();
@@ -5480,14 +5480,14 @@ bool EventHandler::startKeyboardScrollAnimationOnEnclosingScrollableContainer(Sc
 
 ScrollableArea* EventHandler::focusedScrollableArea() const
 {
-    RefPtr<Node> node = m_frame->document()->focusedElement();
+    Node* node = m_frame->document()->focusedElement();
     if (!node)
-        node = m_mousePressNode;
+        node = m_mousePressNode.get();
 
     if (!node)
         node = lastTouchedNode();
 
-    return enclosingScrollableArea(node.get());
+    return enclosingScrollableArea(node);
 }
 
 bool EventHandler::shouldUseSmoothKeyboardScrollingForFocusedScrollableArea()
@@ -5520,7 +5520,7 @@ bool EventHandler::keyboardScrollRecursively(std::optional<ScrollDirection> dire
 
     Ref frame = m_frame.get();
 
-    protect(frame->document())->updateLayoutIgnorePendingStylesheets();
+    frame->document()->updateLayoutIgnorePendingStylesheets();
 
     if (startKeyboardScrollAnimationOnEnclosingScrollableContainer(*direction, *granularity, startingNode, isKeyRepeat))
         return true;
@@ -5546,7 +5546,7 @@ bool EventHandler::keyboardScroll(std::optional<ScrollDirection> direction, std:
 
     Ref frame = m_frame.get();
 
-    protect(frame->document())->updateLayoutIgnorePendingStylesheets();
+    frame->document()->updateLayoutIgnorePendingStylesheets();
 
     if (startKeyboardScrollAnimationOnEnclosingScrollableContainer(*direction, *granularity, startingNode, isKeyRepeat))
         return true;
@@ -5631,7 +5631,7 @@ void EventHandler::scheduleScrollEvent()
     setFrameWasScrolledByUser();
     if (!frame->view())
         return;
-    if (RefPtr document = frame->document())
+    if (auto* document = frame->document())
         document->addPendingScrollEventTarget(*document, ScrollEventType::Scroll);
 }
 
@@ -5991,7 +5991,7 @@ void EventHandler::mousePointerDidDisappear()
     updateLastScrollbarUnderMouse(nullptr, SetOrClearLastScrollbar::Clear);
 
     Ref frame = m_frame.get();
-    RefPtr document = frame->document();
+    GCKeepAlivePtr document = frame->document();
     if (!document || !frame->view())
         return;
 

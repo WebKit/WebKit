@@ -53,7 +53,7 @@ void SplitTextNodeContainingElementCommand::doApply()
     if (!parent)
         return;
 
-    RefPtr parentParent = parent->parentElement();
+    GCKeepAlivePtr parentParent = parent->parentElement();
     if (!parentParent || !parentParent->hasEditableStyle())
         return;
 

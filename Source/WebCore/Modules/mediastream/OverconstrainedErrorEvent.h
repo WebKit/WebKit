@@ -37,7 +37,7 @@
 namespace WebCore {
 
 class OverconstrainedErrorEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(OverconstrainedErrorEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(OverconstrainedErrorEvent);
 public:
     virtual ~OverconstrainedErrorEvent() = default;
 

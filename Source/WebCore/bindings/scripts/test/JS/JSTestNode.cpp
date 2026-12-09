@@ -25,8 +25,9 @@
 #include "ContextDestructionObserverInlines.h"
 #include "DOMPromiseProxy.h"
 #include "DeprecatedGlobalSettings.h"
-#include "ExtendedDOMClientIsoSubspaces.h"
-#include "ExtendedDOMIsoSubspaces.h"
+#include "GCAllocation.h"
+#include "GCDOMHeap.h"
+#include "GCObject.h"
 #include "IDLTypes.h"
 #include "JSDOMAttribute.h"
 #include "JSDOMBinding.h"
@@ -39,23 +40,24 @@
 #include "JSDOMConvertPromise.h"
 #include "JSDOMConvertStrings.h"
 #include "JSDOMExceptionHandling.h"
+#include "JSDOMGCWrapper.h"
 #include "JSDOMGlobalObject.h"
 #include "JSDOMGlobalObjectInlines.h"
 #include "JSDOMIterator.h"
 #include "JSDOMOperation.h"
 #include "JSDOMOperationReturningPromise.h"
 #include "JSDOMWrapperCache.h"
-#include "JSNodeCustom.h"
 #include "JSTestNode.h"
 #include "ScriptExecutionContext.h"
 #include "WebCoreJSClientData.h"
 #include <JavaScriptCore/BuiltinNames.h>
 #include <JavaScriptCore/HeapAnalyzer.h>
-#include <JavaScriptCore/JSDestructibleObjectHeapCellType.h>
+#include <JavaScriptCore/IsoSubspaceInlines.h>
 #include <JavaScriptCore/ObjectConstructor.h>
 #include <JavaScriptCore/SlotVisitorMacros.h>
 #include <JavaScriptCore/StructureCreateInlines.h>
 #include <JavaScriptCore/SubspaceInlines.h>
+#include <JavaScriptCore/WeakInlines.h>
 #include <wtf/GetPtr.h>
 #include <wtf/PointerPreparations.h>
 #include <wtf/URL.h>
@@ -121,16 +123,41 @@ template<> EncodedJSValue JSC_HOST_CALL_ATTRIBUTES JSTestNodeDOMConstructor::con
     auto throwScope = DECLARE_THROW_SCOPE(vm);
     auto* castedThis = uncheckedDowncast<JSTestNodeDOMConstructor>(callFrame->jsCallee());
     ASSERT(castedThis);
-    auto object = TestNode::create();
-    if constexpr (IsExceptionOr<decltype(object)>)
+    auto& globalObject = *castedThis->realm();
+    if (!globalObject.world().isNormal()) [[unlikely]] {
+        // Objects constructed in an isolated world stay unexposed in the normal world. This world gets an out-of-line wrapper.
+        decltype(auto) object = TestNode::create();
+        if constexpr (IsExceptionOr<decltype(object)>)
+            RETURN_IF_EXCEPTION(throwScope, { });
+        auto jsValue = toJSNewlyCreated<IDLInterface<TestNode>>(*lexicalGlobalObject, globalObject, throwScope, std::forward<decltype(object)>(object));
+        if constexpr (IsExceptionOr<decltype(object)>)
+            RETURN_IF_EXCEPTION(throwScope, { });
+        setSubclassStructureIfNeeded<TestNode>(lexicalGlobalObject, callFrame, asObject(jsValue));
         RETURN_IF_EXCEPTION(throwScope, { });
-    static_assert(TypeOrExceptionOrUnderlyingType<decltype(object)>::isRef);
-    auto jsValue = toJSNewlyCreated<IDLInterface<TestNode>>(*lexicalGlobalObject, *castedThis->realm(), throwScope, WTF::move(object));
-    if constexpr (IsExceptionOr<decltype(object)>)
-        RETURN_IF_EXCEPTION(throwScope, { });
-    setSubclassStructureIfNeeded<TestNode>(lexicalGlobalObject, callFrame, asObject(jsValue));
+        return JSValue::encode(jsValue);
+    }
+    auto* structure = getGCConstructionStructure<TestNode>(lexicalGlobalObject, callFrame, globalObject);
     RETURN_IF_EXCEPTION(throwScope, { });
-    return JSValue::encode(jsValue);
+    GCExposureScope exposureScope(vm, *structure);
+    decltype(auto) object = TestNode::create();
+    if constexpr (IsExceptionOr<decltype(object)>)
+        RETURN_IF_EXCEPTION(throwScope, { });
+    auto* impl = [&](auto& result) -> TestNode* {
+        if constexpr (IsExceptionOr<decltype(result)>) {
+            if (result.hasException()) [[unlikely]] {
+                propagateException(*lexicalGlobalObject, throwScope, result.releaseException());
+                return nullptr;
+            }
+            return &const_cast<TestNode&>(static_cast<const TestNode&>(result.returnValue()));
+        } else
+            return &static_cast<TestNode&>(result);
+    }(object);
+    if (!impl) [[unlikely]]
+        return { };
+    // create() may have allocated another object of this class first, which consumed the scope.
+    if (!exposureScope.wasConsumed() || !impl->isGCExposed())
+        exposeGCObjectWithStructure(gcCell(*impl), *structure);
+    return JSValue::encode(gcCell(*impl));
 }
 JSC_ANNOTATE_HOST_FUNCTION(JSTestNodeDOMConstructorConstruct, JSTestNodeDOMConstructor::construct);
 
@@ -241,22 +268,46 @@ void JSTestNodePrototype::finishCreation(VM& vm)
 
 const ClassInfo JSTestNode::s_info = { "TestNode"_s, &Base::s_info, nullptr, nullptr, CREATE_METHOD_TABLE(JSTestNode) };
 
-JSTestNode::JSTestNode(Structure* structure, JSDOMGlobalObject& globalObject, Ref<TestNode>&& impl)
-    : JSNode(structure, globalObject, WTF::move(impl))
+static_assert(!std::is_base_of<ActiveDOMObject, TestNode>::value, "Interface is not marked as [ActiveDOMObject] even though implementation class subclasses ActiveDOMObject.");
+
+static_assert(IsGCAllocated<TestNode>, "Interface is marked as [GCAllocated] but implementation class is not GC allocated (WEBCORE_MAKE_GC_ALLOCATED).");
+
+void JSTestNode::constructCell(JSC::JSCell* cell, JSC::VM& vm, JSC::Structure* structure)
 {
+    // Called by allocateGCObjectImpl right after the allocation, with no safepoint in between, and
+    // before the TestNode constructor runs. structure is the inert or the born-exposed Structure.
+    auto* wrapper = new (NotNull, cell) JSTestNode(vm, structure);
+    wrapper->finishCreation(vm);
 }
 
-JSTestNode* JSTestNode::create(JSC::Structure* structure, JSDOMGlobalObject* globalObject, Ref<TestNode>&& impl)
+JSTestNode* JSTestNode::createOutOfLine(JSC::Structure* structure, JSDOMGlobalObject& globalObject, TestNode& impl)
 {
-    auto& vm = globalObject->vm();
-    JSTestNode* ptr = new (NotNull, JSC::allocateCell<JSTestNode>(vm)) JSTestNode(structure, *globalObject, WTF::move(impl));
-    ptr->finishCreation(vm);
-    return ptr;
+    auto& vm = globalObject.vm();
+    auto& world = globalObject.world();
+    ASSERT(!world.isNormal());
+    // Out-of-line layout: header, butterfly, then the TestNode* at +16, flagged by the cell's perCellBit.
+    static_assert(sizeof(JSTestNode) == inlineObjectOffset);
+    constexpr size_t cellSize = WTF::roundUpToMultipleOf<16>(sizeof(JSTestNode) + sizeof(void*));
+    void* cell = gcDOMHeap(vm).outOfLineWrapperSpace().allocate(vm, cellSize, nullptr, JSC::AllocationFailureMode::Assert);
+#if ENABLE(GC_VALIDATION)
+    vm.setInitializingObjectClass(info());
+#endif
+    auto* wrapper = new (NotNull, cell) JSTestNode(vm, structure);
+    *std::bit_cast<TestNode::GCRootType**>(std::bit_cast<uintptr_t>(wrapper) + inlineObjectOffset) = &impl;
+    wrapper->setPerCellBit(true);
+    wrapper->finishCreation(vm);
+    SUPPRESS_UNCOUNTED_ARG weakAdd(world.wrappers(), wrapperKey(&impl), JSC::Weak<JSC::JSObject>(wrapper, wrapperOwner(world, &impl), &world));
+    return wrapper;
 }
 
 JSC::Structure* JSTestNode::createStructure(JSC::VM& vm, JSC::JSGlobalObject* globalObject, JSC::JSValue prototype)
 {
     return JSC::Structure::create(vm, globalObject, prototype, JSC::TypeInfo(JSC::JSType(JSNodeType), StructureFlags), info(), JSC::NonArray);
+}
+
+JSC::Structure* JSTestNode::createInertStructure(JSC::VM& vm)
+{
+    return JSC::Structure::create(vm, nullptr, JSC::jsNull(), JSC::TypeInfo(JSC::JSType(JSNodeType), StructureFlags), info(), JSC::NonArray);
 }
 
 JSObject* JSTestNode::createPrototype(VM& vm, JSDOMGlobalObject& globalObject)
@@ -504,65 +555,15 @@ JSC_DEFINE_HOST_FUNCTION(jsTestNodePrototypeFunction_forEach, (JSC::JSGlobalObje
     return IDLOperation<JSTestNode>::call<jsTestNodePrototypeFunction_forEachCaller>(*lexicalGlobalObject, *callFrame, "forEach"_s);
 }
 
-JSC::GCClient::IsoSubspace* JSTestNode::subspaceForImpl(JSC::VM& vm)
-{
-    return WebCore::subspaceForImpl<JSTestNode, UseCustomHeapCellType::No>(vm, "JSTestNode"_s,
-        [] (auto& spaces) { return spaces.m_clientSubspaceForTestNode.get(); },
-        [] (auto& spaces, auto&& space) { spaces.m_clientSubspaceForTestNode = std::forward<decltype(space)>(space); },
-        [] (auto& spaces) { return spaces.m_subspaceForTestNode.get(); },
-        [] (auto& spaces, auto&& space) { spaces.m_subspaceForTestNode = std::forward<decltype(space)>(space); }
-    );
-}
-
 void JSTestNode::analyzeHeap(JSCell* cell, HeapAnalyzer& analyzer)
 {
     auto* thisObject = uncheckedDowncast<JSTestNode>(cell);
     analyzer.setWrappedObjectForCell(cell, &thisObject->wrapped());
-    if (RefPtr context = thisObject->scriptExecutionContext())
-        analyzer.setLabelForCell(cell, makeString("url "_s, context->url().string()));
-    Base::analyzeHeap(cell, analyzer);
-}
-
-#if ENABLE(BINDING_INTEGRITY)
-#if PLATFORM(WIN)
-#pragma warning(disable: 4483)
-extern "C" { extern void (*const __identifier("??_7TestNode@WebCore@@6B@")[])(); }
-#else
-extern "C" { extern void* _ZTVN7WebCore8TestNodeE[]; }
-#endif
-template<std::same_as<TestNode> T>
-static inline void verifyVTable(TestNode* ptr)
-{
-    if constexpr (std::is_polymorphic_v<T>) {
-        const void* actualVTablePointer = getVTablePointer<T>(ptr);
-#if PLATFORM(WIN)
-        void* expectedVTablePointer = __identifier("??_7TestNode@WebCore@@6B@");
-#else
-        const void* expectedVTablePointer = itaniumVTableAddressPoint<2>(_ZTVN7WebCore8TestNodeE);
-#endif
-
-        // If you hit this assertion you either have a use after free bug, or
-        // TestNode has subclasses. If TestNode has subclasses that get passed
-        // to toJS() we currently require TestNode you to opt out of binding hardening
-        // by adding the SkipVTableValidation attribute to the interface IDL definition
-        RELEASE_ASSERT(actualVTablePointer == expectedVTablePointer);
+    if (auto* realm = thisObject->realmIfExposed()) {
+        if (RefPtr context = realm->scriptExecutionContext())
+            analyzer.setLabelForCell(cell, makeString("url "_s, context->url().string()));
     }
-}
-#endif
-
-JSC::JSValue toJSNewlyCreated(JSC::JSGlobalObject* lexicalGlobalObject, JSDOMGlobalObject* globalObject, Ref<TestNode>&& impl)
-{
-    UNUSED_PARAM(lexicalGlobalObject);
-#if ENABLE(BINDING_INTEGRITY)
-    verifyVTable<TestNode>(impl.ptr());
-#endif
-    globalObject = globalObjectForNode(impl.get(), globalObject);
-    return createWrapper<TestNode>(globalObject, WTF::move(impl));
-}
-
-JSC::JSValue toJS(JSC::JSGlobalObject* lexicalGlobalObject, JSDOMGlobalObject* globalObject, TestNode& impl)
-{
-    return wrap(lexicalGlobalObject, globalObject, impl);
+    Base::analyzeHeap(cell, analyzer);
 }
 
 

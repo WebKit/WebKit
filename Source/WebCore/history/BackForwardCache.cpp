@@ -108,7 +108,7 @@ static bool canCacheLocalFrame(LocalFrame& frame, DiagnosticLoggingClient& diagn
         return false;
     }
 
-    RefPtr document = frame.document();
+    GCKeepAlivePtr document = frame.document();
     if (!document) {
         PCLOG("   -Frame has no document"_s);
         return false;
@@ -347,7 +347,7 @@ static bool canCachePage(Page& page, LoadWillContinueInAnotherProcess loadWillCo
     // `Clear-Site-Data: "cache"` HTTP header, then we shouldn't cache the current page.
     if (RefPtr provisionalDocumentLoader = localMainFrame->loader().provisionalDocumentLoader()) {
         if (provisionalDocumentLoader->responseClearSiteDataValues().contains(ClearSiteDataValue::Cache)) {
-            if (RefPtr topDocument = localMainFrame->document()) {
+            if (GCKeepAlivePtr topDocument = localMainFrame->document()) {
                 if (protect(topDocument->securityOrigin())->isSameOriginAs(SecurityOrigin::create(provisionalDocumentLoader->response().url()))) {
                     PCLOG("   -`Clear-Site-Data: cache` HTTP header is present"_s);
                     isCacheable = false;
@@ -380,7 +380,7 @@ void BackForwardCache::dump() const
     WTFLogAlways("Back/Forward Cache:");
     for (auto& item : m_cachedPageMap) {
         if (auto* cachedPage = std::get_if<UniqueRef<CachedPage>>(&item.value)) {
-            RefPtr document = (*cachedPage)->document();
+            GCKeepAlivePtr document = (*cachedPage)->document();
             SAFE_WTFLOGALWAYS("  Page %p, document %p %s", protect((*cachedPage)->page()).ptr(), document.get(), document ? makeUTF8CString(document->url().string()) : ""_s);
         }
     }
@@ -493,7 +493,7 @@ static void firePageHideEventRecursively(Frame& frame)
 {
     std::optional<UnloadCountIncrementer> unloadCountIncrementer;
     if (RefPtr localFrame = dynamicDowncast<LocalFrame>(frame)) {
-        RefPtr document = localFrame->document();
+        GCKeepAlivePtr document = localFrame->document();
         if (!document)
             return;
 

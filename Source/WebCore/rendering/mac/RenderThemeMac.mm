@@ -1311,8 +1311,8 @@ bool RenderThemeMac::supportsMeter(StyleAppearance appearance) const
 
 void RenderThemeMac::createColorWellSwatchSubtree(HTMLElement& swatch)
 {
-    Ref document = swatch.document();
-    Ref div = HTMLDivElement::create(document);
+    GCKeepAliveRef document = swatch.document();
+    GCKeepAliveRef div = HTMLDivElement::create(document);
     swatch.appendChild(ContainerNode::ChildChange::Source::Parser, div);
     div->setUserAgentPart(UserAgentParts::internalColorSwatchOverlay());
     div->setInlineStyleProperty(CSSPropertyID::Height, "100%"_s);
@@ -1322,7 +1322,7 @@ void RenderThemeMac::createColorWellSwatchSubtree(HTMLElement& swatch)
 
 void RenderThemeMac::setColorWellSwatchBackground(HTMLElement& swatch, Color color)
 {
-    Ref swatchChild = *downcast<HTMLElement>(swatch.firstChild());
+    GCKeepAliveRef swatchChild = *downcast<HTMLElement>(swatch.firstChild());
 
     auto backgroundColor = color.isOpaque() ? color : blendSourceOver(Color::white, color);
     auto foregroundColor = color.isOpaque() ? Color::transparentBlack : blendSourceOver(Color::black, color);
@@ -1844,7 +1844,7 @@ static void paintAttachmentIcon(const RenderAttachment& attachment, GraphicsCont
     if (context.paintingDisabled())
         return;
 
-    Ref attachmentElement = attachment.attachmentElement();
+    GCKeepAliveRef attachmentElement = attachment.attachmentElement();
     attachmentElement->requestIconIfNeededWithSize(layout.iconRect.size());
     auto icon = attachmentElement->icon();
     if (!icon)
@@ -1957,7 +1957,7 @@ bool RenderThemeMac::paintAttachment(const RenderElement& renderer, const PaintI
     if (attachment->paintWideLayoutAttachmentOnly(paintInfo, paintRect.location()))
         return true;
 
-    Ref element = attachment->attachmentElement();
+    GCKeepAliveRef element = attachment->attachmentElement();
 
     auto layoutStyle = AttachmentLayoutStyle::NonSelected;
     if (attachment->selectionState() != RenderObject::HighlightState::None && paintInfo.phase != PaintPhase::Selection)

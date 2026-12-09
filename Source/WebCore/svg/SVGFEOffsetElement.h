@@ -27,10 +27,9 @@
 namespace WebCore {
 
 class SVGFEOffsetElement final : public SVGFilterPrimitiveStandardAttributes {
-    WTF_MAKE_TZONE_ALLOCATED(SVGFEOffsetElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGFEOffsetElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGFEOffsetElement);
 public:
-    static Ref<SVGFEOffsetElement> create(const QualifiedName&, Document&);
+    static SVGFEOffsetElement& create(const QualifiedName&, Document&);
 
     String in1() const { return m_in1->currentValue(); }
     float dx() const { return m_dx->currentValue(); }

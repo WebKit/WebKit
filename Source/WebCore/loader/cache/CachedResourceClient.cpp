@@ -27,13 +27,16 @@
 
 #include "CachedResource.h"
 
+#include "GCAllocation.h"
+
 namespace WebCore {
 
 CachedResourceClient::CachedResourceClient() = default;
 
 CachedResourceClient::~CachedResourceClient()
 {
-    ASSERT(m_associatedResources.computeIsEmpty());
+    // A GC-allocated client dies at sweep without removing itself (CachedResource::removeClientsDestroyedByGCAfterSweep()).
+    ASSERT(isInGCDestructor() || m_associatedResources.computeIsEmpty());
 }
 
 #if ASSERT_ENABLED

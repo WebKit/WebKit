@@ -335,12 +335,4 @@ CSSProperty* MutableStyleProperties::findCustomCSSPropertyWithName(const String&
     return &m_propertyVector.at(foundPropertyIndex);
 }
 
-CSSStyleProperties& MutableStyleProperties::ensureInlineCSSStyleProperties(StyledElement& parentElement)
-{
-    if (!m_cssomWrapper)
-        lazyInitialize(m_cssomWrapper, makeUniqueWithoutRefCountedCheck<InlineCSSStyleProperties>(*this, parentElement));
-    ASSERT(m_cssomWrapper->parentElement() == &parentElement);
-    return *m_cssomWrapper;
-}
-
 }

@@ -42,6 +42,8 @@
 #include "HTMLImageElement.h"
 #include "HTMLNames.h"
 #include "Image.h"
+#include "JSHTMLDocument.h"
+#include "JSHTMLImageElement.h"
 #include "LayoutSize.h"
 #include "LocalDOMWindow.h"
 #include "LocalFrame.h"
@@ -63,7 +65,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(ImageDocument);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(ImageDocument, HTMLDocument);
 
 using namespace HTMLNames;
 
@@ -106,10 +108,9 @@ private:
 };
 
 class ImageDocumentElement final : public HTMLImageElement {
-    WTF_MAKE_TZONE_ALLOCATED(ImageDocumentElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(ImageDocumentElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(ImageDocumentElement);
 public:
-    static Ref<ImageDocumentElement> create(ImageDocument&);
+    static ImageDocumentElement& create(ImageDocument&);
 
 private:
     explicit ImageDocumentElement(ImageDocument& document)
@@ -124,11 +125,11 @@ private:
     WeakPtr<ImageDocument, WeakPtrImplWithEventTargetData> m_imageDocument;
 };
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(ImageDocumentElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(ImageDocumentElement, HTMLImageElement);
 
-inline Ref<ImageDocumentElement> ImageDocumentElement::create(ImageDocument& document)
+inline ImageDocumentElement& ImageDocumentElement::create(ImageDocument& document)
 {
-    Ref image = adoptRef(*new ImageDocumentElement(document));
+    GCKeepAliveRef image = *new ImageDocumentElement(document);
     image->suspendIfNeeded();
     return image;
 }
@@ -221,12 +222,12 @@ NODELETE inline ImageDocument& ImageDocumentParser::document() const
 
 void ImageDocumentParser::appendBytes(DocumentWriter&, std::span<const uint8_t>)
 {
-    protect(document())->updateDuringParsing();
+    document().updateDuringParsing();
 }
 
 void ImageDocumentParser::finish()
 {
-    protect(document())->finishedParsing();
+    document().finishedParsing();
 }
 
 ImageDocument::ImageDocument(LocalFrame& frame, const URL& url)
@@ -249,7 +250,7 @@ Ref<DocumentParser> ImageDocument::createParser()
 
 void ImageDocument::createDocumentStructure()
 {
-    Ref rootElement = HTMLHtmlElement::create(*this);
+    GCKeepAliveRef rootElement = HTMLHtmlElement::create(*this);
     rootElement->setAttribute(styleAttr, "color-scheme: light dark; height: 100%"_s);
     appendChild(rootElement);
 
@@ -257,17 +258,17 @@ void ImageDocument::createDocumentStructure()
         localFrame->injectUserScripts(UserScriptInjectionTime::DocumentStart);
 
     // We need a <head> so that the call to setTitle() later on actually has an <head> to append to <title> to.
-    Ref head = HTMLHeadElement::create(*this);
+    GCKeepAliveRef head = HTMLHeadElement::create(*this);
     rootElement->appendChild(head);
 
     RefPtr documentLoader = loader();
-    Ref body = HTMLBodyElement::create(*this);
+    GCKeepAliveRef body = HTMLBodyElement::create(*this);
     body->setAttribute(styleAttr, "margin: 0px; height: 100%"_s);
     if (documentLoader && MIMETypeRegistry::isPDFMIMEType(documentLoader->responseMIMEType()))
         body->setInlineStyleProperty(CSSPropertyID::BackgroundColor, "white"_s);
     rootElement->appendChild(body);
     
-    Ref imageElement = ImageDocumentElement::create(*this);
+    GCKeepAliveRef imageElement = ImageDocumentElement::create(*this);
     if (m_shouldShrinkImage)
         imageElement->setAttribute(styleAttr, "-webkit-user-select:none; display:block; margin:auto; padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);"_s);
     else
@@ -471,11 +472,8 @@ bool ImageEventListener::operator==(const EventListener& other) const
 
 // --------
 
-ImageDocumentElement::~ImageDocumentElement()
-{
-    if (RefPtr imageDocument = m_imageDocument)
-        imageDocument->disconnectImageElement();
-}
+// ImageDocument holds its image element weakly, so it needs no update here (phase3-spec §7.2).
+ImageDocumentElement::~ImageDocumentElement() = default;
 
 void ImageDocumentElement::didMoveToNewDocument(Document& oldDocument, Document& newDocument)
 {

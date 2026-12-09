@@ -61,7 +61,7 @@ CheckedRef<RenderBlock> RenderTreeBuilder::Canvas::findOrCreateParentForChild(Re
     if (innerRenderer)
         return innerRenderer.releaseNonNull();
 
-    auto wrapper = m_builder.blockBuilder().createAnonymousBlockWithStyle(protect(parent.document()), protect(parent.style()));
+    auto wrapper = m_builder.blockBuilder().createAnonymousBlockWithStyle(parent.document(), protect(parent.style()));
     innerRenderer = wrapper.get();
     m_builder.attachToRenderElement(parent, WTF::move(wrapper), nullptr);
     parent.setInnerRenderer(innerRenderer);

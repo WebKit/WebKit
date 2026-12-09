@@ -119,7 +119,7 @@ Inspector::Protocol::ErrorStringOr<Ref<JSON::ArrayOf<Inspector::Protocol::DOM::N
         return makeUnexpected(errorString);
 
     auto nodeIds = JSON::ArrayOf<Inspector::Protocol::DOM::NodeId>::create();
-    for (RefPtr canvasElement : inspectorCanvas->canvasElements()) {
+    for (GCKeepAlivePtr canvasElement : inspectorCanvas->canvasElements()) {
         // FIXME: <https://webkit.org/b/213499> Web Inspector: allow DOM nodes to be instrumented at any point, regardless of whether the main document has also been instrumented
         auto documentNodeId = domAgent->boundNodeId(protect(canvasElement->document()).ptr());
         if (!documentNodeId)
@@ -150,7 +150,7 @@ Inspector::Protocol::ErrorStringOr<Ref<JSON::ArrayOf<Inspector::Protocol::DOM::N
         return makeUnexpected(errorString);
 
     auto nodeIds = JSON::ArrayOf<Inspector::Protocol::DOM::NodeId>::create();
-    for (Ref cssCanvasClientNode : inspectorCanvas->cssCanvasClientNodes()) {
+    for (GCKeepAliveRef cssCanvasClientNode : inspectorCanvas->cssCanvasClientNodes()) {
         // FIXME: <https://webkit.org/b/213499> Web Inspector: allow DOM nodes to be instrumented at any point, regardless of whether the main document has also been instrumented
         if (auto documentNodeId = domAgent->boundNodeId(protect(cssCanvasClientNode->document()).ptr()))
             nodeIds->addItem(domAgent->pushNodeToFrontend(errorString, documentNodeId, cssCanvasClientNode.ptr()));
@@ -172,7 +172,7 @@ void PageCanvasAgent::frameNavigated(LocalFrame& frame)
     for (auto& inspectorCanvas : m_identifierToInspectorCanvas.values()) {
         if (!inspectorCanvas->canvasContext())
             continue;
-        for (RefPtr canvasElement : inspectorCanvas->canvasElements()) {
+        for (GCKeepAlivePtr canvasElement : inspectorCanvas->canvasElements()) {
             if (canvasElement->document().frame() == &frame) {
                 inspectorCanvases.append(inspectorCanvas.ptr());
                 break;

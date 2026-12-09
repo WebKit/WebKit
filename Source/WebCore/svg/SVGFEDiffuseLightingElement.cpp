@@ -23,6 +23,7 @@
 
 #include "ContainerNodeInlines.h"
 #include "FEDiffuseLighting.h"
+#include "JSSVGFEDiffuseLightingElement.h"
 #include "NodeName.h"
 #include "RenderElement.h"
 #include "SVGElementTypeHelpers.h"
@@ -35,7 +36,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGFEDiffuseLightingElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(SVGFEDiffuseLightingElement);
 
 inline SVGFEDiffuseLightingElement::SVGFEDiffuseLightingElement(const QualifiedName& tagName, Document& document)
     : SVGFilterPrimitiveStandardAttributes(tagName, document, PropertyRegistry::singleton())
@@ -52,9 +53,9 @@ inline SVGFEDiffuseLightingElement::SVGFEDiffuseLightingElement(const QualifiedN
     }
 }
 
-Ref<SVGFEDiffuseLightingElement> SVGFEDiffuseLightingElement::create(const QualifiedName& tagName, Document& document)
+SVGFEDiffuseLightingElement& SVGFEDiffuseLightingElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new SVGFEDiffuseLightingElement(tagName, document));
+    return *new SVGFEDiffuseLightingElement(tagName, document);
 }
 
 void SVGFEDiffuseLightingElement::attributeChanged(const QualifiedName& name, const AtomString& oldValue, const AtomString& newValue, AttributeModificationReason attributeModificationReason)
@@ -158,7 +159,7 @@ void SVGFEDiffuseLightingElement::lightElementAttributeChanged(const SVGFELightE
 
 RefPtr<FilterEffect> SVGFEDiffuseLightingElement::createFilterEffect(const FilterEffectVector&, const GraphicsContext&) const
 {
-    RefPtr lightElement = SVGFELightElement::findLightElement(this);
+    GCKeepAlivePtr lightElement = SVGFELightElement::findLightElement(this);
     if (!lightElement)
         return nullptr;
 

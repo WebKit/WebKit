@@ -48,7 +48,7 @@ NODELETE static RefPtr<Element> findElementForUserAgentPart(Element& host, const
 
 ResolvedComputedPseudoElement resolveComputedPseudoElement(Element& element, const WTF::String& pseudoElement)
 {
-    auto identifier = CSSSelectorParser::parsePseudoElement(pseudoElement, CSSSelectorParserContext { protect(element.document()) });
+    auto identifier = CSSSelectorParser::parsePseudoElement(pseudoElement, CSSSelectorParserContext { element.document() });
     if (!identifier)
         return { nullptr, { } };
     if (identifier->type == PseudoElementType::UserAgentPartFallback) {

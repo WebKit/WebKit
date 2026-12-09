@@ -59,7 +59,7 @@ NODELETE HTMLFormControlElement& RenderButton::formControlElement() const
 
 bool RenderButton::canBeSelectionLeaf() const
 {
-    return protect(formControlElement())->hasEditableStyle();
+    return formControlElement().hasEditableStyle();
 }
 
 bool RenderButton::hasLineIfEmpty() const
@@ -94,7 +94,7 @@ void RenderButton::updateAnonymousChildStyle(Style::ComputedStyle& childStyle) c
 void RenderButton::updateFromElement()
 {
     // If we're an input element, we may need to change our button text.
-    if (RefPtr input = dynamicDowncast<HTMLInputElement>(formControlElement())) {
+    if (GCKeepAlivePtr input = dynamicDowncast<HTMLInputElement>(formControlElement())) {
         String value = input->valueWithDefault();
         setText(value);
     }

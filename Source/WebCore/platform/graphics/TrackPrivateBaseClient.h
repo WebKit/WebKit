@@ -27,6 +27,7 @@
 
 #if ENABLE(VIDEO)
 
+#include <WebCore/GCWeakPtrFactoryVerifier.h>
 #include <wtf/AbstractRefCountedAndCanMakeWeakPtr.h>
 #include <wtf/Forward.h>
 
@@ -36,6 +37,8 @@ using TrackID = uint64_t;
 
 class TrackPrivateBaseClient : public AbstractRefCountedAndCanMakeWeakPtr<TrackPrivateBaseClient> {
 public:
+    // WTF/WeakPtrFactory.h hook: a GC weak pointer base of the GC tracks (GCWeakPtrFactoryVerifier.h).
+    void weakPtrFactoryDidCreateImpl() const { gcWeakPtrFactoryDidCreateImpl(&weakPtrFactory()); }
     using Task = Function<void()>;
     using Dispatcher = Function<void(Task&&)>;
 

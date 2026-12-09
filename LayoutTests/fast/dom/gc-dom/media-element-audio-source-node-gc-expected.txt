@@ -1,0 +1,17 @@
+MediaElementAudioSourceNode holds its media element weakly: the context keeps it while the node is referenced, and the node's JS wrapper keeps it alive.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS holder.source.mediaElement instanceof HTMLAudioElement is true
+PASS holder.source.mediaElement is holder.source.mediaElement
+PASS holder.source.mediaElement.expando is "audio expando"
+PASS context.createMediaElementSource(holder.source.mediaElement) threw exception InvalidStateError: Media element is already associated with an audio source node.
+PASS context.createMediaElementSource(holder.videoWithSourceNode) threw exception InvalidStateError: Media element is already associated with an audio source node.
+PASS holder.source.mediaElement instanceof HTMLAudioElement is true
+PASS holder.source.mediaElement.expando is "audio expando"
+PASS No crash after dropping the last node.
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

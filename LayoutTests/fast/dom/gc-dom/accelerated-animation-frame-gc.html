@@ -1,0 +1,53 @@
+<!DOCTYPE html><!-- webkit-test-runner [ ThreadedTimeBasedAnimationsEnabled=false ] -->
+<html>
+<body>
+<script src="../../../resources/js-test.js"></script>
+<script src="resources/removed-frames.js"></script>
+<script>
+description("A removed frame whose animation has a pending accelerated running-state change (DocumentTimeline's set of them pins the animation, and the animation holds a reference to the timeline) does not keep its document alive.");
+jsTestIsAsync = true;
+
+// Loads the frames one after another; each is removed right after its animation's accelerated running state
+// changes (change(window) runs in the same task), before a rendering update can apply the change.
+async function loadAndRemoveFramesAfterChange(change)
+{
+    var identifiers = [];
+    for (var i = 0; i < removedFramesCount; ++i) {
+        var frame = document.createElement("iframe");
+        await new Promise(resolve => {
+            frame.onload = resolve;
+            frame.src = "resources/accelerated-animation-frame.html";
+            document.body.appendChild(frame);
+        });
+        if (!await frame.contentWindow.isRunningAccelerated)
+            testFailed("The frame's animation does not run accelerated.");
+        identifiers.push(internals.documentIdentifier(frame.contentDocument));
+        if (change)
+            change(frame.contentWindow);
+        frame.remove();
+    }
+    return identifiers;
+}
+
+var removedWhileRunning, removedAfterPause, removedAfterCancel;
+async function runAsyncTests()
+{
+    removedWhileRunning = await loadAndRemoveFramesAfterChange(null);
+    await collectRemovedFrameDocuments(removedWhileRunning);
+    shouldBeTrue("aliveDocumentCount(removedWhileRunning) <= removedFramesAllowedToSurvive");
+
+    removedAfterPause = await loadAndRemoveFramesAfterChange(frameWindow => frameWindow.animation.pause());
+    await collectRemovedFrameDocuments(removedAfterPause);
+    shouldBeTrue("aliveDocumentCount(removedAfterPause) <= removedFramesAllowedToSurvive");
+
+    removedAfterCancel = await loadAndRemoveFramesAfterChange(frameWindow => frameWindow.animation.cancel());
+    await collectRemovedFrameDocuments(removedAfterCancel);
+    shouldBeTrue("aliveDocumentCount(removedAfterCancel) <= removedFramesAllowedToSurvive");
+
+    finishJSTest();
+}
+
+runAsyncTests();
+</script>
+</body>
+</html>

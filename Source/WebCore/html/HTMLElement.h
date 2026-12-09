@@ -56,10 +56,9 @@ enum class FireEvents : bool { No, Yes };
 enum class FocusPreviousElement : bool { No, Yes };
 
 class HTMLElement : public StyledElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLElement);
 public:
-    NODELETE static Ref<HTMLElement> create(const QualifiedName& tagName, Document&);
+    NODELETE static HTMLElement& create(const QualifiedName& tagName, Document&);
 
     WEBCORE_EXPORT String title() const final;
 

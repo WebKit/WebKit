@@ -45,7 +45,7 @@ void RenderSVGResourceRadialGradient::collectGradientAttributesIfNeeded()
     if (m_attributes.has_value())
         return;
 
-    Ref radialGradientElement = this->radialGradientElement();
+    GCKeepAliveRef radialGradientElement = this->radialGradientElement();
 
     auto attributes = RadialGradientAttributes { };
     if (radialGradientElement->collectGradientAttributes(attributes))
@@ -57,7 +57,7 @@ RefPtr<const Gradient> RenderSVGResourceRadialGradient::createGradient(const Sty
     if (!m_attributes)
         return nullptr;
 
-    Ref radialGradientElement = this->radialGradientElement();
+    GCKeepAliveRef radialGradientElement = this->radialGradientElement();
     auto centerPoint = SVGLengthContext::resolvePoint(radialGradientElement.ptr(), m_attributes->gradientUnits(), m_attributes->cx(), m_attributes->cy());
     auto radius = SVGLengthContext::resolveLength(radialGradientElement.ptr(), m_attributes->gradientUnits(), m_attributes->r());
 

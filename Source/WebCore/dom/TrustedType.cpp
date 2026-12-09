@@ -117,7 +117,7 @@ ASCIILiteral trustedTypeToCallbackName(TrustedType trustedType)
 Variant<std::monostate, Exception, Ref<TrustedHTML>, Ref<TrustedScript>, Ref<TrustedScriptURL>> processValueWithDefaultPolicy(ScriptExecutionContext& scriptExecutionContext, TrustedType expectedType, const String& input, const String& sink)
 {
     RefPtr<TrustedTypePolicy> protectedPolicy;
-    if (RefPtr document = dynamicDowncast<Document>(scriptExecutionContext)) {
+    if (auto* document = dynamicDowncast<Document>(scriptExecutionContext)) {
         if (RefPtr window = document->window())
             protectedPolicy = WindowOrWorkerGlobalScopeTrustedTypes::trustedTypes(*window)->defaultPolicy();
     } else if (RefPtr workerGlobalScope = dynamicDowncast<WorkerGlobalScope>(scriptExecutionContext))
@@ -163,7 +163,7 @@ ExceptionOr<String> trustedTypeCompliantString(TrustedType expectedType, ScriptE
 
     auto requireTrustedTypes = false;
 
-    if (RefPtr document = dynamicDowncast<Document>(scriptExecutionContext))
+    if (auto* document = dynamicDowncast<Document>(scriptExecutionContext))
         requireTrustedTypes = document->requiresTrustedTypes();
     else {
         CheckedPtr contentSecurityPolicy = scriptExecutionContext.contentSecurityPolicy();

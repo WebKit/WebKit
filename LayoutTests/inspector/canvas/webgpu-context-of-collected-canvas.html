@@ -1,0 +1,71 @@
+<!-- webkit-test-runner [ WebGPUEnabled=true ] -->
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../http/tests/inspector/resources/inspector-test.js"></script>
+<script>
+function load() {
+    if (window.testRunner)
+        testRunner.waitUntilDone();
+    runTest();
+}
+
+// Configured, drawn-into WebGPU canvases in documents that die: removed frames. The GC collects the canvas elements,
+// and their destructors (at sweep) destroy the contexts, which reset their memory cost while an inspector frontend is
+// attached. The context must not reach its canvas then: the GC has cleared the context's weak pointer to it.
+function loadFrameWithConfiguredCanvas() {
+    return new Promise((resolve) => {
+        let frame = document.createElement("iframe");
+        window.addEventListener("message", function listener(event) {
+            if (event.source !== frame.contentWindow)
+                return;
+            window.removeEventListener("message", listener);
+            resolve(frame);
+        });
+        frame.src = "resources/webgpu-canvas-frame.html";
+        document.body.appendChild(frame);
+    });
+}
+
+async function collectDroppedCanvases() {
+    for (let round = 0; round < 4; ++round) {
+        let frames = [];
+        for (let i = 0; i < 3; ++i)
+            frames.push(await loadFrameWithConfiguredCanvas());
+        for (let frame of frames)
+            frame.remove();
+        frames = null;
+        for (let i = 0; i < 3; ++i) {
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            if (window.GCController)
+                GCController.collect();
+            if (window.$vm)
+                $vm.edenGC();
+        }
+    }
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    TestPage.dispatchEventToFrontend("CollectedDroppedCanvases");
+}
+
+function test() {
+    let suite = InspectorTest.createAsyncSuite("Canvas.WebGPUContextOfCollectedCanvas");
+
+    suite.addTestCase({
+        name: "Canvas.WebGPUContextOfCollectedCanvas.CollectWithFrontend",
+        description: "Collecting WebGPU canvases while the inspector is attached must not crash.",
+        async test() {
+            let collected = InspectorTest.awaitEvent("CollectedDroppedCanvases");
+            InspectorTest.evaluateInPage("collectDroppedCanvases()");
+            await collected;
+            InspectorTest.pass("Collected the dropped WebGPU canvases.");
+        },
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+</head>
+<body onload="load()">
+    <p>Test that the WebGPU contexts of canvases collected by the GC do not reach their canvas when the inspector is attached.</p>
+</body>
+</html>

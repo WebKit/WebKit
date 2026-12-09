@@ -26,26 +26,35 @@
 #pragma once
 
 #include <WebCore/Event.h>
+#include <WebCore/GCMember.h>
+#include <WebCore/WebAnimation.h>
 #include <wtf/Markable.h>
 
 namespace WebCore {
 
-class WebAnimation;
-
 class AnimationEventBase : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(AnimationEventBase);
+    WEBCORE_MAKE_GC_ALLOCATED(AnimationEventBase);
 public:
     virtual ~AnimationEventBase();
 
     WebAnimation* animation() const LIFETIME_BOUND { return m_animation.get(); }
     std::optional<Seconds> scheduledTime() const { return m_scheduledTime; }
 
+    template<typename Visitor> void visitGCMembers(Visitor& visitor) const
+    {
+        Event::visitGCMembers(visitor);
+        m_animation.visit(visitor, *this);
+    }
+
 protected:
     AnimationEventBase(enum EventInterfaceType, const AtomString&, WebAnimation*, std::optional<Seconds> scheduledTime);
     AnimationEventBase(enum EventInterfaceType, const AtomString&, EventInit&&, IsTrusted, RefPtr<WebAnimation>&&);
 
 private:
-    const RefPtr<WebAnimation> m_animation;
+    // Traced: WebAnimation is GC allocated. A pin would make an animation that references its event
+    // (animation.lastEvent = event) immortal. A queued event (DocumentTimeline::m_pendingAnimationEvents,
+    // a pin on the event) keeps its animation alive through this edge.
+    GCMember<WebAnimation> m_animation;
     Markable<Seconds> m_scheduledTime;
 };
 

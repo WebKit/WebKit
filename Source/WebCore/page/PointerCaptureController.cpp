@@ -176,7 +176,7 @@ void PointerCaptureController::elementWasRemovedSlow(Element& element)
             auto pointerType = capturingData->pointerType;
             releasePointerCapture(&element, pointerId);
             // FIXME: Spec doesn't specify which task source to use.
-            protect(element.document())->queueTaskToDispatchEvent(TaskSource::UserInteraction, PointerEvent::create(eventNames().lostpointercaptureEvent, pointerId, pointerType));
+            element.document().queueTaskToDispatchEvent(TaskSource::UserInteraction, PointerEvent::create(eventNames().lostpointercaptureEvent, pointerId, pointerType));
             return;
         }
     }
@@ -220,7 +220,7 @@ bool PointerCaptureController::preventsCompatibilityMouseEventsForIdentifier(Poi
 
 bool PointerCaptureController::hierarchyHasCapturingEventListeners(Element* target, const AtomString& eventName)
 {
-    for (RefPtr<ContainerNode> currentNode = target; currentNode; currentNode = currentNode->parentInComposedTree()) {
+    for (ContainerNode* currentNode = target; currentNode; currentNode = currentNode->parentInComposedTree()) {
         if (currentNode->hasCapturingEventListeners(eventName))
             return true;
     }
@@ -237,10 +237,10 @@ void PointerCaptureController::dispatchBoundaryEvents(Element* previousTarget, E
     bool hasCapturingPointerLeaveListener = hierarchyHasCapturingEventListeners(previousTarget, eventNames().pointerleaveEvent);
 
     Vector<Ref<Element>, 32> leftElementsChain;
-    for (RefPtr element = previousTarget; element; element = element->parentElementInComposedTree())
+    for (auto* element = previousTarget; element; element = element->parentElementInComposedTree())
         leftElementsChain.append(*element);
     Vector<Ref<Element>, 32> enteredElementsChain;
-    for (RefPtr element = currentTarget; element; element = element->parentElementInComposedTree())
+    for (auto* element = currentTarget; element; element = element->parentElementInComposedTree())
         enteredElementsChain.append(*element);
 
     if (!leftElementsChain.isEmpty() && !enteredElementsChain.isEmpty() && leftElementsChain.last().ptr() == enteredElementsChain.last().ptr()) {
@@ -446,9 +446,9 @@ void PointerCaptureController::cancelTrackedPointer(PointerID pointerId)
     if (capturingData->trackingState != CapturingData::TrackingState::Pressed)
         return;
 
-    RefPtr target = capturingData->targetOverride;
+    GCKeepAlivePtr target = capturingData->targetOverride.get();
     if (!target)
-        target = capturingData->previousTarget;
+        target = capturingData->previousTarget.get();
 
     capturingData->pendingTargetOverride = nullptr;
     capturingData->previousTarget = nullptr;
@@ -612,7 +612,7 @@ void PointerCaptureController::pointerEventWillBeDispatched(const PointerEvent& 
     if (!isPointerdown && !isPointerup && !isPointermove)
         return;
 
-    Ref element = downcast<Element>(*target);
+    GCKeepAliveRef element = downcast<Element>(*target);
 
     // Let targetDocument be target's node document.
     // If the event is pointerdown, pointermove, or pointerup set active document for the event's pointerId to targetDocument.
@@ -638,9 +638,9 @@ void PointerCaptureController::pointerEventWillBeDispatched(const PointerEvent& 
         // to the target (as normal) indicating that capture is active.
         setPointerCapture(element.ptr(), event.pointerId());
     }
-    protect(element->document())->handlePopoverLightDismiss(event, element);
+    element->document().handlePopoverLightDismiss(event, element);
     if (element->document().settings().closeWatcherEnabled())
-        protect(element->document())->handleDialogLightDismiss(event, element);
+        element->document().handleDialogLightDismiss(event, element);
 }
 
 auto PointerCaptureController::ensureCapturingDataForPointerEvent(const PointerEvent& event) -> Ref<CapturingData>
@@ -772,7 +772,7 @@ void PointerCaptureController::processPendingPointerCapture(PointerID pointerId)
     // then fire a pointer event named lostpointercapture at the pointer capture target override node.
     if (auto targetOverride = capturingData->targetOverride; targetOverride && targetOverride != pendingTargetOverride) {
         if (capturingData->targetOverride->isConnected())
-            protect(capturingData->targetOverride)->dispatchEvent(PointerEvent::createForPointerCapture(eventNames().lostpointercaptureEvent, pointerId, capturingData->isPrimary, capturingData->pointerType));
+            capturingData->targetOverride->dispatchEvent(PointerEvent::createForPointerCapture(eventNames().lostpointercaptureEvent, pointerId, capturingData->isPrimary, capturingData->pointerType));
         if (capturingData->pointerType == mousePointerEventType()) {
             if (RefPtr frame = capturingData->targetOverride->document().frame())
                 frame->eventHandler().pointerCaptureElementDidChange(nullptr);

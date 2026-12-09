@@ -44,9 +44,9 @@ Element* DocumentOrShadowRootPictureInPicture::pictureInPictureElement(TreeScope
 
     // 2. Let candidate be the result of retargeting Picture-in-Picture element against this.
     // 3. If candidate and this are in the same tree, return candidate and abort these steps.
-    Ref document = treeScope.documentScope();
-    if (RefPtr pictureInPictureElement = document->pictureInPictureElement())
-        return treeScope.ancestorElementInThisScope(pictureInPictureElement.get());
+    GCKeepAliveRef document = treeScope.documentScope();
+    if (auto* pictureInPictureElement = document->pictureInPictureElement())
+        return treeScope.ancestorElementInThisScope(pictureInPictureElement);
 
     // 4. Return null.
     return nullptr;

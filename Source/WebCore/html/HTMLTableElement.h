@@ -35,11 +35,10 @@ class HTMLTableRowsCollection;
 class HTMLTableSectionElement;
 
 class HTMLTableElement final : public HTMLElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLTableElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLTableElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLTableElement);
 public:
-    static Ref<HTMLTableElement> create(Document&);
-    static Ref<HTMLTableElement> create(const QualifiedName&, Document&);
+    static HTMLTableElement& create(Document&);
+    static HTMLTableElement& create(const QualifiedName&, Document&);
     ~HTMLTableElement();
 
     NODELETE WEBCORE_EXPORT RefPtr<HTMLTableCaptionElement> caption() const;
@@ -51,12 +50,12 @@ public:
     NODELETE WEBCORE_EXPORT RefPtr<HTMLTableSectionElement> tFoot() const;
     WEBCORE_EXPORT ExceptionOr<void> setTFoot(RefPtr<HTMLTableSectionElement>&&);
 
-    WEBCORE_EXPORT Ref<HTMLTableSectionElement> createTHead();
+    WEBCORE_EXPORT HTMLTableSectionElement& createTHead();
     WEBCORE_EXPORT void deleteTHead();
-    WEBCORE_EXPORT Ref<HTMLTableSectionElement> createTFoot();
+    WEBCORE_EXPORT HTMLTableSectionElement& createTFoot();
     WEBCORE_EXPORT void deleteTFoot();
-    WEBCORE_EXPORT Ref<HTMLTableSectionElement> createTBody();
-    WEBCORE_EXPORT Ref<HTMLTableCaptionElement> createCaption();
+    WEBCORE_EXPORT HTMLTableSectionElement& createTBody();
+    WEBCORE_EXPORT HTMLTableCaptionElement& createCaption();
     WEBCORE_EXPORT void deleteCaption();
     WEBCORE_EXPORT ExceptionOr<Ref<HTMLTableRowElement>> insertRow(int index = -1);
     WEBCORE_EXPORT ExceptionOr<void> deleteRow(int index);

@@ -50,9 +50,11 @@ public:
 };
 
 class DateTimeEditElement final : public HTMLDivElement, public DateTimeFieldElementFieldOwner {
-    WTF_MAKE_TZONE_ALLOCATED(DateTimeEditElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(DateTimeEditElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(DateTimeEditElement);
 public:
+    // Weak pointer factories besides EventTarget's, cleared when a GC finds the node dead (phase3-spec §7.4).
+    using GCWeakPtrBases = GCWeakPtrBaseList<DateTimeFieldElementFieldOwner>;
+    USING_CAN_MAKE_WEAKPTR(HTMLDivElement); // WeakPtr<DateTimeEditElement> uses the node's factory.
     struct LayoutParameters {
         String dateTimeFormat;
         String fallbackDateTimeFormat;
@@ -63,7 +65,7 @@ public:
         ~LayoutParameters();
     };
 
-    static Ref<DateTimeEditElement> create(Document&, DateTimeEditElementEditControlOwner&);
+    static DateTimeEditElement& create(Document&, DateTimeEditElementEditControlOwner&);
 
     virtual ~DateTimeEditElement();
 
@@ -116,7 +118,8 @@ private:
     AtomString localeIdentifier() const final;
     PlainGregorianDateTime placeholderDate() const final;
 
-    Vector<Ref<DateTimeFieldElement>, maximumNumberOfFields> m_fields;
+    // Descendants of this element (in its fields wrapper), which the tree keeps alive (phase3-spec §8.1).
+    Vector<WeakPtr<DateTimeFieldElement, WeakPtrImplWithEventTargetData>, maximumNumberOfFields> m_fields;
     WeakPtr<DateTimeEditElementEditControlOwner> m_editControlOwner;
     PlainGregorianDateTime m_placeholderDate;
 };

@@ -158,7 +158,7 @@ static bool performCommonChecks(const Document& document, const Options& options
 void CredentialsContainer::get(CredentialRequestOptions&& options, CredentialPromise&& promise)
 {
     // https://w3c.github.io/webappsec-credential-management/#algorithm-request
-    RefPtr document = this->document();
+    auto* document = this->document();
     if (!document) {
         promise.reject(Exception { ExceptionCode::NotSupportedError });
         return;
@@ -198,7 +198,7 @@ void CredentialsContainer::store(const BasicCredential&, CredentialPromise&& pro
 
 void CredentialsContainer::isCreate(CredentialCreationOptions&& options, CredentialPromise&& promise)
 {
-    RefPtr document = this->document();
+    GCKeepAlivePtr document = this->document();
     if (!document) {
         promise.reject(Exception { ExceptionCode::NotSupportedError });
         return;
@@ -223,7 +223,7 @@ void CredentialsContainer::isCreate(CredentialCreationOptions&& options, Credent
 
 void CredentialsContainer::preventSilentAccess(DOMPromiseDeferred<void>&& promise) const
 {
-    if (RefPtr document = this->document(); !document || !document->isFullyActive()) {
+    if (GCKeepAlivePtr document = this->document(); !document || !document->isFullyActive()) {
         promise.reject(Exception { ExceptionCode::InvalidStateError, "The document is not fully active."_s });
         return;
     }

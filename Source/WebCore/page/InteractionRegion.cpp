@@ -238,7 +238,7 @@ static Ref<Element> interactiveElementForRegion(Element& element, const RenderOb
         if (!ancestor)
             continue;
         bool matchedButton = is<HTMLButtonElement>(*ancestor);
-        RefPtr label = dynamicDowncast<HTMLLabelElement>(*ancestor);
+        auto* label = dynamicDowncast<HTMLLabelElement>(*ancestor);
         bool matchedLabel = label && (isLabelable || hasInteractiveCursorType(*label) || label->control());
         bool matchedLink = ancestor->isLink();
         if (matchedButton || matchedLabel || matchedLink || (canMatchOnRole && shouldAllowAccessibilityRoleAsButtonOrLinkReplacement(*ancestor)))
@@ -283,7 +283,7 @@ static bool shouldAllowNonInteractiveCursorForElement(const Element& element)
         return true;
 #endif
 
-    if (RefPtr textElement = dynamicDowncast<HTMLTextFormControlElement>(element))
+    if (auto* textElement = dynamicDowncast<HTMLTextFormControlElement>(element))
         return !textElement->focused() || !textElement->lastChangeWasUserEdit() || textElement->value()->isEmpty();
 
     if (is<HTMLFormControlElement>(element))
@@ -442,7 +442,7 @@ static GuardContainer guardContainerStatus(const Element& element, const RenderE
     if (!is<HTMLButtonElement>(element) && !element.isLink())
         return { };
 
-    RefPtr child = element.firstElementChild();
+    GCKeepAlivePtr child = element.firstElementChild();
     if (!child || child != element.lastElementChild())
         return { };
 
@@ -556,7 +556,7 @@ static std::optional<std::pair<Ref<SVGSVGElement>, Ref<SVGGraphicsElement>>> fin
 {
     if (const auto& renderShape = dynamicDowncast<LegacyRenderSVGShape>(renderer)) {
         Ref shapeElement = renderShape->graphicsElement();
-        if (RefPtr owner = shapeElement->ownerSVGElement())
+        if (GCKeepAlivePtr owner = shapeElement->ownerSVGElement())
             return std::make_pair(Ref { *owner }, shapeElement.copyRef());
     }
 

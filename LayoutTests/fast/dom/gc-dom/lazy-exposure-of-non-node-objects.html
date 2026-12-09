@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html>
+<body>
+<div id="container"><p id="p1">one</p><p class="a b">two</p><input id="input"></div>
+<iframe id="frame" srcdoc="<body><p>frame</p><span>frame span</span></body>"></iframe>
+<script src="../../../resources/js-test.js"></script>
+<script>
+description("Natively created GC objects that are not nodes (events, CSSOM, NodeList, DOMTokenList, Range, HTMLCollection) are exposed on first access: the right interface and realm, identity, and expandos that survive GC.");
+jsTestIsAsync = true;
+
+var holder = { };
+
+// x is the first access of a natively created object. It must be an instance of interfaceName in realmWindow, keep its
+// identity on a second access, and keep an expando across GC while JS reaches it only through its owner.
+function checkExposed(label, firstAccess, secondAccess, interfaceName, realmWindow) {
+    holder[label] = firstAccess();
+    window.current = holder[label];
+    window.currentRealm = realmWindow;
+    debug("");
+    debug(label + ":");
+    shouldBeEqualToString("Object.prototype.toString.call(current)", "[object " + interfaceName + "]");
+    shouldBeTrue("Object.getPrototypeOf(current) === currentRealm." + interfaceName + ".prototype");
+    window.secondAccess = secondAccess;
+    shouldBeTrue("secondAccess() === current");
+    current.expando = label + " expando";
+    window.current = null;
+    holder[label] = null;
+    gc();
+    gc();
+    window.current = secondAccess();
+    shouldBeEqualToString("current.expando", label + " expando");
+    window.current = null;
+}
+
+function runEventTests(done) {
+    var container = document.getElementById("container");
+
+    // The event of el.click(), exposed when it is passed to the listener.
+    container.addEventListener("click", function(event) {
+        holder.clickEvent = event;
+        holder.clickEventIsWindowEvent = event === window.event;
+        event.expando = "click event expando";
+    });
+    container.click();
+    debug("");
+    debug("click event:");
+    shouldBeTrue("holder.clickEventIsWindowEvent");
+    shouldBeTrue("Object.getPrototypeOf(holder.clickEvent) === window[Object.prototype.toString.call(holder.clickEvent).slice(8, -1)].prototype");
+    shouldBeTrue("holder.clickEvent instanceof MouseEvent");
+    gc();
+    gc();
+    shouldBeEqualToString("holder.clickEvent.expando", "click event expando");
+    shouldBeTrue("holder.clickEvent.target === container");
+
+    // The input event of an editing command.
+    var input = document.getElementById("input");
+    input.addEventListener("input", function(event) {
+        holder.inputEvent = event;
+        holder.inputEventIsWindowEvent = event === window.event;
+        event.expando = "input event expando";
+    });
+    input.focus();
+    document.execCommand("insertText", false, "x");
+    debug("");
+    debug("input event:");
+    shouldBeTrue("holder.inputEventIsWindowEvent");
+    shouldBeEqualToString("Object.prototype.toString.call(holder.inputEvent)", "[object InputEvent]");
+    shouldBeTrue("Object.getPrototypeOf(holder.inputEvent) === InputEvent.prototype");
+    gc();
+    gc();
+    shouldBeEqualToString("holder.inputEvent.expando", "input event expando");
+    shouldBeEqualToString("holder.inputEvent.data", "x");
+
+    // The load event of an image.
+    var image = new Image;
+    image.addEventListener("load", function(event) {
+        holder.loadEvent = event;
+        holder.loadEventIsWindowEvent = event === window.event;
+        event.expando = "load event expando";
+        setTimeout(function() {
+            debug("");
+            debug("load event:");
+            shouldBeTrue("holder.loadEventIsWindowEvent");
+            shouldBeEqualToString("Object.prototype.toString.call(holder.loadEvent)", "[object Event]");
+            shouldBeTrue("Object.getPrototypeOf(holder.loadEvent) === Event.prototype");
+            gc();
+            gc();
+            shouldBeEqualToString("holder.loadEvent.expando", "load event expando");
+            shouldBeEqualToString("holder.loadEvent.type", "load");
+            done();
+        }, 0);
+    });
+    image.src = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+}
+
+function runObjectTests() {
+    var container = document.getElementById("container");
+    var p1 = document.getElementById("p1");
+    var classed = container.children[1];
+
+    checkExposed("el.style", () => p1.style, () => p1.style, "CSSStyleProperties", window);
+    checkExposed("el.childNodes", () => container.childNodes, () => container.childNodes, "NodeList", window);
+    checkExposed("el.classList", () => classed.classList, () => classed.classList, "DOMTokenList", window);
+    checkExposed("el.attributes", () => classed.attributes, () => classed.attributes, "NamedNodeMap", window);
+    checkExposed("document.getElementsByTagName('p')", () => document.getElementsByTagName("p"), () => document.getElementsByTagName("p"), "HTMLCollection", window);
+
+    // A newly created Range (toJSNewlyCreated), kept by a JS object only.
+    holder.range = document.createRange();
+    holder.range.selectNodeContents(p1);
+    holder.range.expando = "range expando";
+    debug("");
+    debug("document.createRange():");
+    shouldBeEqualToString("Object.prototype.toString.call(holder.range)", "[object Range]");
+    shouldBeTrue("Object.getPrototypeOf(holder.range) === Range.prototype");
+    gc();
+    gc();
+    shouldBeEqualToString("holder.range.expando", "range expando");
+    shouldBeEqualToString("holder.range.toString()", "one");
+
+    // Objects of a frame's nodes, first accessed from this window: the frame's realm.
+    var frameWindow = document.getElementById("frame").contentWindow;
+    var frameBody = frameWindow.document.body;
+    checkExposed("frame body.style", () => frameBody.style, () => frameBody.style, "CSSStyleProperties", frameWindow);
+    checkExposed("frame body.childNodes", () => frameBody.childNodes, () => frameBody.childNodes, "NodeList", frameWindow);
+    checkExposed("frame body.classList", () => frameBody.classList, () => frameBody.classList, "DOMTokenList", frameWindow);
+}
+
+window.onload = function() {
+    runObjectTests();
+    runEventTests(finishJSTest);
+};
+</script>
+</body>
+</html>

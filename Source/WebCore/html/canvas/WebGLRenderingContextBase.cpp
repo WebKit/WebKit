@@ -343,12 +343,22 @@ static void addActiveContext(WebGLRenderingContextBase& newContext)
     auto& contexts = activeContexts();
     auto maxContextsSize = isMainThread() ? maxActiveContexts : maxActiveWorkerContexts;
     if (contexts.size() >= maxContextsSize) {
-        RefPtr earliest = *std::min_element(contexts.begin(), contexts.end(), [] (auto& a, auto& b) {
-            return a->activeOrdinal() < b->activeOrdinal();
-        });
-        earliest->recycleContext();
-        ASSERT(earliest != &newContext); // This assert is here so we can assert isNewEntry below instead of top-level `!contexts.contains(newContext);`.
-        ASSERT(contexts.size() < maxContextsSize);
+        // A context whose canvas the GC found dead neither counts nor can be recycled: ref() would forward to the dead
+        // canvas. The sweep destroys it, and its GraphicsContextGL, with the canvas (INTERFACE-CHANGES P4-XC).
+        SUPPRESS_UNCOUNTED_LOCAL WebGLRenderingContextBase* earliest = nullptr;
+        size_t liveContextCount = 0;
+        for (SUPPRESS_UNCOUNTED_LOCAL auto* context : contexts) {
+            if (context->canvasWasFoundDeadByGC())
+                continue;
+            ++liveContextCount;
+            if (!earliest || context->activeOrdinal() < earliest->activeOrdinal())
+                earliest = context;
+        }
+        if (liveContextCount >= maxContextsSize) {
+            RefPtr protectedEarliest = earliest;
+            protectedEarliest->recycleContext();
+            ASSERT(earliest != &newContext); // This assert is here so we can assert isNewEntry below instead of top-level `!contexts.contains(newContext);`.
+        }
     }
     auto result = contexts.add(&newContext);
     ASSERT_UNUSED(result, result.isNewEntry);
@@ -443,7 +453,7 @@ std::unique_ptr<WebGLRenderingContextBase> WebGLRenderingContextBase::create(Can
         return nullptr;
 
     GraphicsClient* graphicsClient = scriptExecutionContext->graphicsClient();
-    RefPtr canvasElement = dynamicDowncast<HTMLCanvasElement>(canvas);
+    GCKeepAlivePtr canvasElement = dynamicDowncast<HTMLCanvasElement>(canvas);
 
 #if ENABLE(WEBXR)
     if (attributes.xrCompatible)
@@ -5783,7 +5793,7 @@ void WebGLRenderingContextBase::maybeRestoreContext()
             canvas->dispatchEvent(WebGLContextEvent::create(eventNames().webglcontextrestoredEvent, Event::CanBubble::No, Event::IsCancelable::Yes, emptyString()));
             // Notify the render layer to reconfigure the structure of the backing. This causes the backing to
             // start using the new layer contents display delegate from the new context.
-            if (RefPtr htmlCanvas = this->htmlCanvas()) {
+            if (GCKeepAlivePtr htmlCanvas = this->htmlCanvas()) {
                 CheckedPtr renderBox = htmlCanvas->renderBox();
                 if (renderBox && renderBox->hasAcceleratedCompositing())
                     renderBox->contentChanged(ContentChangeType::Canvas);
@@ -6045,6 +6055,9 @@ void WebGLRenderingContextBase::loseExtensions(LostContextMode mode)
 
 void WebGLRenderingContextBase::forceContextLost()
 {
+    // GraphicsContextGL::Client callbacks reach this context without going through its canvas (P4-XC).
+    if (canvasWasFoundDeadByGC())
+        return;
     // The context may already be lost, e.g. when the default framebuffer allocation failed
     // before GraphicsContextGL reported the loss.
     if (isContextLost())
@@ -6094,6 +6107,8 @@ static ASCIILiteral debugMessageSeverityToString(GCGLenum severity)
 
 void WebGLRenderingContextBase::addDebugMessage(GCGLenum type, GCGLenum id, GCGLenum severity, std::span<const char8_t> message)
 {
+    if (canvasWasFoundDeadByGC())
+        return;
     if (!shouldPrintToConsole())
         return;
 
@@ -6120,6 +6135,8 @@ void WebGLRenderingContextBase::addDebugMessage(GCGLenum type, GCGLenum id, GCGL
 
 void WebGLRenderingContextBase::didChangeMemoryCost()
 {
+    if (canvasWasFoundDeadByGC())
+        return;
     scheduleMemoryCostUpdate();
 }
 

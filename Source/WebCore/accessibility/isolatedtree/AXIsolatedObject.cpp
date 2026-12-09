@@ -40,6 +40,7 @@
 #include "AccessibilityObjectInlines.h"
 #include "DateComponents.h"
 #include "Element.h"
+#include "ElementAnimationRareData.h"
 #include "HTMLNames.h"
 #include "Logging.h"
 #include "PathUtilities.h"

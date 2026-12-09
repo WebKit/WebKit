@@ -21,6 +21,7 @@
  */
 
 [
+    JSCustomMarkFunction,
     Exposed=Window
 ] interface SVGLength { 
     // Length Unit Types

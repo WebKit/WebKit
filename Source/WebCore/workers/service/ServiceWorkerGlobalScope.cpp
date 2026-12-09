@@ -175,9 +175,17 @@ Ref<ServiceWorkerThread> ServiceWorkerGlobalScope::thread()
 
 void ServiceWorkerGlobalScope::prepareForDestruction()
 {
-    // Make sure we destroy fetch events objects before the VM goes away, since their
-    // destructor may access the VM.
+    // Make sure we release the events before the VM goes away: they are garbage collected, and the
+    // VM destroys them (GC DOM, spec §3.6). Their handlers can hold references to them.
+    for (Ref event : m_extendedEvents)
+        event->dropExtendLifetimeHandlerForTeardown();
     m_extendedEvents.clear();
+    if (RefPtr pushEvent = std::exchange(m_pushEvent, nullptr))
+        pushEvent->dropExtendLifetimeHandlerForTeardown();
+#if ENABLE(DECLARATIVE_WEB_PUSH)
+    if (RefPtr declarativePushEvent = std::exchange(m_declarativePushEvent, nullptr))
+        declarativePushEvent->dropExtendLifetimeHandlerForTeardown();
+#endif
 
     auto ongoingFetchTasks = std::exchange(m_ongoingFetchTasks, { });
     for (auto& task : ongoingFetchTasks.values())

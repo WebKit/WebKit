@@ -41,6 +41,7 @@
 #include "HTTPParsers.h"
 #include "InspectorInstrumentation.h"
 #include "JSDOMBinding.h"
+#include "JSValueInWrappedObjectInlines.h"
 #include "LocalDOMWindow.h"
 #include "MIMEType.h"
 #include "MIMETypeRegistry.h"
@@ -148,7 +149,7 @@ void XMLHttpRequest::didCacheResponse()
     m_responseBuilder.clear();
 }
 
-ExceptionOr<Document*> XMLHttpRequest::responseXML()
+ExceptionOr<RefPtr<Document>> XMLHttpRequest::responseXML()
 {
     ASSERT(scriptExecutionContext()->isDocument());
 
@@ -158,42 +159,64 @@ ExceptionOr<Document*> XMLHttpRequest::responseXML()
     if (!doneWithoutErrors())
         return nullptr;
 
+    if (m_hasResponseDocument && !m_responseDocument) {
+        // The document died. Its wrapper was kept alive by every JS wrapper of this request, so
+        // they all died too, and nothing in JS referenced the document or any of its nodes (which
+        // would have kept it alive). JS reached this request again through an event's target.
+        // Before GC DOM, this object owned the document; parse it again from the response, which
+        // no JS can tell apart from the old one, except for changes JS had made to it. The response
+        // text is gone once the response attribute cached it, as before.
+        m_hasResponseDocument = false;
+        if (m_responseCacheIsValid)
+            return nullptr;
+        m_createdDocument = false;
+    }
+
     if (!m_createdDocument) {
-        Ref document = downcast<Document>(*scriptExecutionContext());
+        GCKeepAliveRef document = downcast<Document>(*scriptExecutionContext());
 
         auto mimeType = responseMIMEType();
         bool isHTML = mimeType == "text/html"_s;
         bool isXML = MIMETypeRegistry::isXMLMIMEType(mimeType);
 
+        m_createdDocument = true;
+        m_responseDocument = nullptr;
+        m_responseDocumentWrapper.clear();
+
         // The W3C spec requires the final MIME type to be some valid XML type, or text/html.
         // If it is text/html, then the responseType of "document" must have been supplied explicitly.
         if ((m_response.isInHTTPFamily() && !isXML && !isHTML)
-            || (isHTML && responseType() == ResponseType::EmptyString)) {
-            Locker locker { m_gcLock };
-            m_responseDocument = nullptr;
-        } else {
-            RefPtr<Document> responseDocument;
-            if (isHTML)
-                responseDocument = HTMLDocument::create(document, m_response.url(), document->securityOriginPolicy());
-            else
-                responseDocument = XMLDocument::create(document, m_response.url(), document->securityOriginPolicy());
-            responseDocument->overrideLastModified(m_response.lastModified());
-            responseDocument->overrideMIMEType(mimeType);
-            responseDocument->setMarkupUnsafe(m_responseBuilder.toStringPreserveCapacity(), { });
-            if (m_decoder)
-                responseDocument->setDecoder(m_decoder.copyRef());
+            || (isHTML && responseType() == ResponseType::EmptyString))
+            return nullptr;
 
-            Locker locker { m_gcLock };
-            if (!isHTML && !responseDocument->wellFormed())
-                m_responseDocument = nullptr;
-            else
-                m_responseDocument = WTF::move(responseDocument);
-        }
-        m_createdDocument = true;
+        RefPtr<Document> responseDocument;
+        if (isHTML)
+            responseDocument = HTMLDocument::create(document, m_response.url(), document->securityOriginPolicy());
+        else
+            responseDocument = XMLDocument::create(document, m_response.url(), document->securityOriginPolicy());
+        responseDocument->overrideLastModified(m_response.lastModified());
+        responseDocument->overrideMIMEType(mimeType);
+        responseDocument->setMarkupUnsafe(m_responseBuilder.toStringPreserveCapacity(), { });
+        if (m_decoder)
+            responseDocument->setDecoder(m_decoder.copyRef());
+
+        if (!isHTML && !responseDocument->wellFormed())
+            return nullptr;
+
+        m_responseDocument = *responseDocument;
+        m_hasResponseDocument = true;
+        return responseDocument;
     }
 
-    Locker locker { m_gcLock };
-    return m_responseDocument.get();
+    return RefPtr { m_responseDocument.get() };
+}
+
+void XMLHttpRequest::keepResponseDocumentAlive(JSC::JSGlobalObject& lexicalGlobalObject, const JSC::JSCell& owner, JSC::JSValue documentWrapper)
+{
+    // A wrapper from any world will do: marking it adds the document's opaque root, which keeps the
+    // document's wrappers in the other worlds alive too.
+    if (!m_responseDocumentWrapper)
+        m_responseDocumentWrapper.set(lexicalGlobalObject, &owner, documentWrapper);
 }
 
 Ref<Blob> XMLHttpRequest::createResponseBlob()
@@ -333,7 +356,7 @@ ExceptionOr<void> XMLHttpRequest::open(const String& method, const String& url)
 ExceptionOr<void> XMLHttpRequest::open(const String& method, const URL& url, bool async)
 {
     Ref context = *scriptExecutionContext();
-    RefPtr contextDocument = dynamicDowncast<Document>(context);
+    GCKeepAlivePtr contextDocument = dynamicDowncast<Document>(context);
     if (contextDocument && !contextDocument->isFullyActive())
         return Exception { ExceptionCode::InvalidStateError, "Document is not fully active"_s };
 
@@ -666,7 +689,7 @@ ExceptionOr<void> XMLHttpRequest::createRequest()
         // Either loader is null or some error was synchronously sent to us.
         ASSERT(m_loadingActivity || m_errorTaskCancellationGroup.hasPendingTask() || !m_sendFlag);
     } else {
-        if (RefPtr document = dynamicDowncast<Document>(context)) {
+        if (auto* document = dynamicDowncast<Document>(context)) {
             if (!PermissionsPolicy::isFeatureEnabled(PermissionsPolicy::Feature::SyncXHR, *document))
                 return Exception { ExceptionCode::NetworkError };
         }
@@ -744,10 +767,9 @@ void XMLHttpRequest::clearResponseBuffers()
 {
     m_responseBuilder.clear();
     m_createdDocument = false;
-    {
-        Locker locker { m_gcLock };
-        m_responseDocument = nullptr;
-    }
+    m_hasResponseDocument = false;
+    m_responseDocument = nullptr;
+    m_responseDocumentWrapper.clear();
     m_binaryResponseBuilder.reset();
     m_responseCacheIsValid = false;
     m_allResponseHeaders = { };
@@ -1263,8 +1285,7 @@ void XMLHttpRequest::visitAdditionalChildrenInGCThread(Visitor& visitor)
     if (m_upload)
         addWebCoreOpaqueRoot(visitor, *m_upload);
 
-    SUPPRESS_UNCHECKED_LOCAL if (auto* document = m_responseDocument.get())
-        addWebCoreOpaqueRoot(visitor, *document);
+    m_responseDocumentWrapper.visitInGCThread(visitor);
 }
 
 DEFINE_VISIT_ADDITIONAL_CHILDREN_IN_GC_THREAD(XMLHttpRequest);

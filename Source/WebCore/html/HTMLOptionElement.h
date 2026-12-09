@@ -35,11 +35,10 @@ class HTMLSpanElement;
 enum class AllowStyleInvalidation : bool { No, Yes };
 
 class HTMLOptionElement final : public HTMLElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLOptionElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLOptionElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLOptionElement);
 public:
-    static Ref<HTMLOptionElement> create(Document&);
-    static Ref<HTMLOptionElement> create(const QualifiedName&, Document&);
+    static HTMLOptionElement& create(Document&);
+    static HTMLOptionElement& create(const QualifiedName&, Document&);
     static ExceptionOr<Ref<HTMLOptionElement>> createForLegacyFactoryFunction(Document&, String&& text, const AtomString& value, bool defaultSelected, bool selected);
 
     void finishParsingChildren() final;

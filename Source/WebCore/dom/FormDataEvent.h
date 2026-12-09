@@ -33,7 +33,7 @@ namespace WebCore {
 class DOMFormData;
 
 class FormDataEvent : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(FormDataEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(FormDataEvent);
 public:
     struct Init : EventInit {
         Ref<DOMFormData> formData;

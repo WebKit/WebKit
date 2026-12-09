@@ -364,6 +364,10 @@ fast/frames/frame-append-body-child-crash.html [ Slow ]
 # release builds, so it is unavoidably slow to walk in a debug build.
 [ Debug ] accessibility/accessible-name-chain-depth-no-crash.html [ Slow ]
 
+# Six waves of 1,024 observed divs and millions of allocated objects: under --gc-stress (a full collection every
+# 97 slow-path allocations) a Debug run takes about 100 s.
+[ Debug ] intersection-observer/intersection-observer-target-gc-thread-crash.html [ Slow ]
+
 # Looks up 10005 ids, and each lookup checks the whole id map's consistency in debug builds.
 [ Debug ] imported/w3c/web-platform-tests/dom/xpath-evaluation-detached-nodes.html [ Skip ]
 

@@ -40,13 +40,13 @@
 #include "StyleSingleAnimationRange.h"
 #include "WebAnimation.h"
 #include "WebAnimationUtilities.h"
-#include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(AnimationEffect);
-
-AnimationEffect::AnimationEffect() = default;
+AnimationEffect::AnimationEffect()
+{
+    didConstructGCRoot(this);
+}
 
 AnimationEffect::~AnimationEffect() = default;
 

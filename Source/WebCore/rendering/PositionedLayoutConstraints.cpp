@@ -424,7 +424,7 @@ static bool usesInitialContainingBlockAsStaticPositionRectangle(const RenderBox&
 {
     // https://drafts.csswg.org/css-position-3/#staticpos-rect
     // "Boxes in the top layer always use the initial containing block as their static-position rectangle."
-    RefPtr element = renderer.element();
+    auto* element = renderer.element();
     return element && element->isInTopLayer();
 }
 

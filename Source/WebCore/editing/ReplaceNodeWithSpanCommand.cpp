@@ -48,13 +48,13 @@ ReplaceNodeWithSpanCommand::ReplaceNodeWithSpanCommand(Ref<HTMLElement>&& elemen
 static void swapInNodePreservingAttributesAndChildren(Ref<HTMLElement> newNode, HTMLElement& nodeToReplace)
 {
     ASSERT(nodeToReplace.isConnected());
-    RefPtr parentNode = nodeToReplace.parentNode();
+    GCKeepAlivePtr parentNode = nodeToReplace.parentNode();
 
     // FIXME: Fix this to send the proper MutationRecords when MutationObservers are present.
     newNode->cloneDataFromElement(nodeToReplace);
     NodeVector children;
     collectChildNodes(nodeToReplace, children);
-    for (auto& child : borrow(children))
+    for (auto& child : children)
         newNode->appendChild(child);
 
     parentNode->insertBefore(newNode, &nodeToReplace);
@@ -66,13 +66,13 @@ void ReplaceNodeWithSpanCommand::doApply()
     if (!m_elementToReplace->isConnected())
         return;
     if (!m_spanElement)
-        lazyInitialize(m_spanElement, HTMLSpanElement::create(protect(m_elementToReplace->document())));
+        lazyInitialize(m_spanElement, Ref { HTMLSpanElement::create(keepAlive(m_elementToReplace->document())) });
     swapInNodePreservingAttributesAndChildren(protect(spanElement()).releaseNonNull(), m_elementToReplace);
 }
 
 void ReplaceNodeWithSpanCommand::doUnapply()
 {
-    RefPtr spanElement = m_spanElement;
+    auto* spanElement = m_spanElement.get();
     if (!spanElement || !spanElement->isConnected())
         return;
     swapInNodePreservingAttributesAndChildren(m_elementToReplace, *spanElement);

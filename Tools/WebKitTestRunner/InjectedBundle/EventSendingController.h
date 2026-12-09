@@ -69,6 +69,7 @@ public:
 
     void monitorWheelEvents(MonitorWheelEventsOptions*);
     void callAfterScrollingCompletes(JSContextRef, JSValueRef functionCallback);
+    static void clearScrollCompletionCallbacks();
     
     void sentWheelPhaseEndOrCancel() { m_sentWheelPhaseEndOrCancel = true; }
     void sentWheelMomentumPhaseEnd() { m_sentWheelMomentumPhaseEnd = true; }

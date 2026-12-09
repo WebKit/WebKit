@@ -112,7 +112,7 @@ void RenderMathMLToken::updateMathVariantGlyph()
             return;
     }
 
-    const Ref tokenElement = element();
+    const GCKeepAliveRef tokenElement = element();
     auto text = tokenElement->textContent();
     StringView view = text;
     if (auto codePoint = view.trim(isASCIIWhitespaceWithoutFF<char16_t>).convertToSingleCodePoint()) {

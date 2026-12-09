@@ -85,6 +85,10 @@ MarkedBlock::Handle::~Handle()
     }
     m_directory->removeBlock(this, BlockDirectory::WillDeleteBlock::Yes);
     m_block->~MarkedBlock();
+    // Clients may poison dead cells for ASan (WebCore's GC DOM objects); the memory may go to an allocator ASan does not know.
+#if ASAN_ENABLED
+    __asan_unpoison_memory_region(m_block, blockSize);
+#endif
     m_alignedMemoryAllocator->freeAlignedMemory(m_block);
     heap.didFreeBlock(blockSize);
 }
@@ -443,6 +447,12 @@ void MarkedBlock::Handle::didAddToDirectory(BlockDirectory* directory, unsigned 
     m_index = index;
     m_directory = directory;
     blockHeader().m_subspace = directory->subspace();
+
+#if ASAN_ENABLED
+    // An empty block may be stolen by a directory of another cell size or subspace. Its old owner's client may
+    // have poisoned dead cells for ASan (WebCore's GC DOM objects): the new owner's cells start clean.
+    __asan_unpoison_memory_region(&block(), blockSize);
+#endif
     
     size_t cellSize = directory->cellSize();
     m_atomsPerCell = (cellSize + atomSize - 1) / atomSize;

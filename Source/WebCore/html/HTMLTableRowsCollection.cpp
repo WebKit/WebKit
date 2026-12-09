@@ -29,19 +29,19 @@
 #include "config.h"
 #include "HTMLTableRowsCollection.h"
 
+#include "JSHTMLCollection.h"
 #include "CachedHTMLCollectionInlines.h"
 #include "ElementIterator.h"
 #include "ElementTraversal.h"
 #include "HTMLNames.h"
 #include "HTMLTableElement.h"
 #include "HTMLTableRowElement.h"
-#include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
 using namespace HTMLNames;
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLTableRowsCollection);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL_WITH_WRAPPER(HTMLTableRowsCollection, HTMLCollection);
 
 NODELETE static inline void assertRowIsInTable(HTMLTableElement& table, HTMLTableRowElement* row)
 {

@@ -26,11 +26,12 @@
 #include "Document.h"
 #include "ElementInlines.h"
 #include "HTMLNames.h"
+#include "JSHTMLQuoteElement.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLQuoteElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLQuoteElement);
 
 using namespace HTMLNames;
 
@@ -40,9 +41,9 @@ inline HTMLQuoteElement::HTMLQuoteElement(const QualifiedName& tagName, Document
     ASSERT(hasTagName(qTag) || hasTagName(blockquoteTag));
 }
 
-Ref<HTMLQuoteElement> HTMLQuoteElement::create(const QualifiedName& tagName, Document& document)
+HTMLQuoteElement& HTMLQuoteElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new HTMLQuoteElement(tagName, document));
+    return *new HTMLQuoteElement(tagName, document);
 }
 
 bool HTMLQuoteElement::isURLAttribute(const Attribute& attribute) const

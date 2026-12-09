@@ -80,6 +80,7 @@ private:
     SingleThreadWeakPtr<DOMWrapperWorld> m_world;
 };
 
-inline JSC::JSValue cachedPropertyValue(JSC::ThrowScope&, JSC::JSGlobalObject&, const JSDOMObject& owner, JSValueInWrappedObject& cacheSlot, NOESCAPE const auto&);
+// The barrier owner is gcWrapperOwnerCell(wrapper): the inline cell for GC wrappers, whichever world calls it.
+inline JSC::JSValue cachedPropertyValue(JSC::ThrowScope&, JSC::JSGlobalObject&, const JSC::JSObject& wrapper, JSValueInWrappedObject& cacheSlot, NOESCAPE const auto&);
 
 } // namespace WebCore

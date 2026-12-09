@@ -23,6 +23,7 @@
 #include "SVGFEColorMatrixElement.h"
 
 #include "FEColorMatrix.h"
+#include "JSSVGFEColorMatrixElement.h"
 #include "NodeName.h"
 #include "SVGElementTypeHelpers.h"
 #include "SVGNames.h"
@@ -31,7 +32,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGFEColorMatrixElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(SVGFEColorMatrixElement);
 
 inline SVGFEColorMatrixElement::SVGFEColorMatrixElement(const QualifiedName& tagName, Document& document)
     : SVGFilterPrimitiveStandardAttributes(tagName, document, PropertyRegistry::singleton())
@@ -47,9 +48,9 @@ inline SVGFEColorMatrixElement::SVGFEColorMatrixElement(const QualifiedName& tag
     }
 }
 
-Ref<SVGFEColorMatrixElement> SVGFEColorMatrixElement::create(const QualifiedName& tagName, Document& document)
+SVGFEColorMatrixElement& SVGFEColorMatrixElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new SVGFEColorMatrixElement(tagName, document));
+    return *new SVGFEColorMatrixElement(tagName, document);
 }
 
 void SVGFEColorMatrixElement::attributeChanged(const QualifiedName& name, const AtomString& oldValue, const AtomString& newValue, AttributeModificationReason attributeModificationReason)

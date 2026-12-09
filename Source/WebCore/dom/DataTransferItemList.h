@@ -31,7 +31,6 @@
 
 #pragma once
 
-#include "ContextDestructionObserver.h"
 #include "DataTransfer.h"
 #include "ScriptWrappable.h"
 #include <wtf/CheckedRef.h>
@@ -47,17 +46,24 @@ class Document;
 class File;
 template<typename> class ExceptionOr;
 
-class DataTransferItemList final : public ScriptWrappable, public ContextDestructionObserver {
+class DataTransferItemList final : public ScriptWrappable, public CanMakeWeakPtr<DataTransferItemList> {
     WTF_MAKE_NONCOPYABLE(DataTransferItemList);
     WTF_MAKE_TZONE_ALLOCATED(DataTransferItemList);
 public:
     DataTransferItemList(Document&, DataTransfer&);
     ~DataTransferItemList();
 
-    // DataTransfer owns DataTransferItemList, and DataTransfer is kept alive as long as DataTransferItemList is alive.
-    void ref() const final { m_dataTransfer->ref(); }
-    void deref() const final { m_dataTransfer->deref(); }
+    // DataTransfer owns DataTransferItemList, and a Ref<DataTransferItemList> keeps (pins) its DataTransfer.
+    // The JS wrapper ([GCPartOf=dataTransfer]) does not use these: it traces the DataTransfer instead.
+    void ref() const { m_dataTransfer->ref(); }
+    void deref() const { m_dataTransfer->deref(); }
     DataTransfer& dataTransfer() { return m_dataTransfer; }
+    // DataTransfer::gcClearWeakPointersOfOwnedObjects(): GC end, world stopped.
+    void gcClearWeakPointersBecauseDataTransferDied() const { gcClearWeakPtrFactories<CanMakeWeakPtr<DataTransferItemList>>(*this); }
+    // DataTransfer is GC allocated, and this list is destroyed when its DataTransfer is swept.
+    // Between the GC finding the DataTransfer dead (which clears m_dataTransfer) and the sweep,
+    // the list still exists: items reach it through their WeakPtr and must treat it as gone.
+    DataTransfer* dataTransferIfAlive() const { return m_dataTransfer.ptrAllowingHashTableEmptyValue(); }
 
     // DOM API
     unsigned length() const;
@@ -82,6 +88,9 @@ private:
     NODELETE Document* document() const;
 
     WeakRef<DataTransfer> m_dataTransfer;
+    // Not a ContextDestructionObserver: the document's observer set would reach this list (and
+    // ref() it) after its DataTransfer died, before the sweep destroys the list.
+    WeakPtr<Document, WeakPtrImplWithEventTargetData> m_document;
     mutable std::optional<Vector<Ref<DataTransferItem>>> m_items;
 };
 

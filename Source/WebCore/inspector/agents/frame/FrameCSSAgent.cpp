@@ -177,12 +177,12 @@ Inspector::CommandResult<void> FrameCSSAgent::enable()
 
     agents->setEnabledFrameCSSAgent(this);
 
-    if (RefPtr document = m_inspectedFrame->document())
+    if (auto* document = m_inspectedFrame->document())
         activeStyleSheetsUpdated(*document);
 
     // The frontend requests the frame's document before enabling CSS, so report flags for nodes it already has.
     if (CheckedPtr domAgent = agents->persistentFrameDOMAgent()) {
-        for (Ref node : domAgent->boundNodes())
+        for (Node& node : domAgent->boundNodes())
             nodeHasLayoutFlagsChange(node);
     }
 
@@ -219,7 +219,7 @@ Inspector::CommandResultOf<Ref<Inspector::Protocol::CSS::Font>, RefPtr<JSON::Arr
     CheckedPtr domAgent = Ref { m_instrumentingAgents.get() }->persistentFrameDOMAgent();
     if (!domAgent)
         return makeUnexpected("DOM domain must be enabled"_s);
-    RefPtr node = domAgent->nodeForId(nodeId);
+    GCKeepAlivePtr node = domAgent->nodeForId(nodeId);
     if (!node)
         return makeUnexpected("Missing node for given nodeId"_s);
 
@@ -239,7 +239,7 @@ Inspector::CommandResultOf<RefPtr<Inspector::Protocol::CSS::CSSStyle>, RefPtr<In
     if (!element)
         return makeUnexpected(errorString);
 
-    RefPtr styledElement = dynamicDowncast<StyledElement>(*element);
+    GCKeepAlivePtr styledElement = dynamicDowncast<StyledElement>(*element);
     if (!styledElement)
         return { { nullptr, nullptr } };
 
@@ -267,7 +267,7 @@ Inspector::CommandResultOf<RefPtr<JSON::ArrayOf<Inspector::Protocol::CSS::RuleMa
     if (!element->isConnected())
         return makeUnexpected("Element for given nodeId was not connected to DOM tree."_s);
 
-    RefPtr originalElement = element;
+    GCKeepAlivePtr originalElement = element.get();
     auto elementPseudoId = element->pseudoElementIdentifier();
     if (elementPseudoId) {
         element = downcast<PseudoElement>(*element).hostElement();
@@ -312,9 +312,9 @@ Inspector::CommandResultOf<RefPtr<JSON::ArrayOf<Inspector::Protocol::CSS::RuleMa
                 }
             }
 
-            if (RefPtr userAgentShadowRoot = element->userAgentShadowRoot()) {
+            if (GCKeepAlivePtr userAgentShadowRoot = element->userAgentShadowRoot()) {
                 HashSet<AtomString> seenUserAgentParts;
-                for (Ref descendant : descendantsOfType<Element>(*userAgentShadowRoot)) {
+                for (GCKeepAliveRef descendant : descendantsOfType<Element>(*userAgentShadowRoot)) {
                     auto& partName = descendant->userAgentPart();
                     if (partName.isEmpty() || !seenUserAgentParts.add(partName).isNewEntry)
                         continue;
@@ -348,7 +348,7 @@ Inspector::CommandResultOf<RefPtr<JSON::ArrayOf<Inspector::Protocol::CSS::RuleMa
                 auto entry = Inspector::Protocol::CSS::InheritedStyleEntry::create()
                     .setMatchedCSSRules(buildArrayForMatchedRuleList(parentMatchedRules, styleResolver, ancestor))
                     .release();
-                if (RefPtr styledElement = dynamicDowncast<StyledElement>(ancestor); styledElement && protect(styledElement->cssomStyle())->length()) {
+                if (GCKeepAlivePtr styledElement = dynamicDowncast<StyledElement>(ancestor); styledElement && protect(styledElement->cssomStyle())->length()) {
                     Ref inlineStyleSheet = asInspectorStyleSheet(*styledElement);
                     entry->setInlineStyle(inlineStyleSheet->buildObjectForStyle(protect(inlineStyleSheet->styleForId(InspectorCSSId(inlineStyleSheet->id(), 0)))));
                 }
@@ -508,7 +508,7 @@ Inspector::CommandResult<Ref<Inspector::Protocol::CSS::Grouping>> FrameCSSAgent:
 
 Inspector::CommandResult<Inspector::Protocol::CSS::StyleSheetId> FrameCSSAgent::createStyleSheet(const Inspector::Protocol::Network::FrameId&)
 {
-    RefPtr document = m_inspectedFrame->document();
+    GCKeepAlivePtr document = m_inspectedFrame->document();
     if (!document)
         return makeUnexpected("No document for frame"_s);
 
@@ -661,13 +661,13 @@ void FrameCSSAgent::pushLayoutContextNodesToFrontend(FrameDOMAgent& domAgent)
     if (documentIsReportedByPageCSSAgent())
         return;
 
-    RefPtr document = m_inspectedFrame->document();
+    GCKeepAlivePtr document = m_inspectedFrame->document();
     if (!document)
         return;
 
-    for (Ref element : descendantsOfType<Element>(*document)) {
-        if (InspectorCSSAgent::layoutFlagContextType(protect(element->renderer())))
-            domAgent.pushNodePathToFrontend(element.ptr());
+    for (auto& element : descendantsOfType<Element>(*document)) {
+        if (InspectorCSSAgent::layoutFlagContextType(protect(element.renderer())))
+            domAgent.pushNodePathToFrontend(&element);
     }
 }
 
@@ -678,13 +678,13 @@ void FrameCSSAgent::didChangeRendererForDOMNode(Node& node)
 
 void FrameCSSAgent::didAddEventListener(EventTarget& target)
 {
-    if (RefPtr node = dynamicDowncast<Node>(target))
+    if (auto* node = dynamicDowncast<Node>(target))
         nodeHasLayoutFlagsChange(*node);
 }
 
 void FrameCSSAgent::willRemoveEventListener(EventTarget& target)
 {
-    if (RefPtr node = dynamicDowncast<Node>(target))
+    if (auto* node = dynamicDowncast<Node>(target))
         nodeHasLayoutFlagsChange(*node);
 }
 
@@ -742,7 +742,7 @@ void FrameCSSAgent::nodesWithPendingLayoutFlagsChangeDispatchTimerFired()
     if (std::exchange(m_needsLayoutContextNodesPush, false) && m_layoutContextTypeChangedMode == Inspector::Protocol::CSS::LayoutContextTypeChangedMode::All)
         pushLayoutContextNodesToFrontend(*domAgent);
 
-    for (Ref node : std::exchange(m_nodesWithPendingLayoutFlagsChange, { })) {
+    for (GCKeepAliveRef node : std::exchange(m_nodesWithPendingLayoutFlagsChange, { })) {
         auto layoutFlags = InspectorCSSAgent::layoutFlagsForNode(node);
         if (m_lastLayoutFlagsForNode.get(node) == layoutFlags)
             continue;
@@ -772,19 +772,13 @@ void FrameCSSAgent::styleSheetChanged(InspectorStyleSheet* inspectorStyleSheet)
 
 void FrameCSSAgent::didInsertDOMNode(Node& node)
 {
-    if (RefPtr parent = node.parentNode(); parent && parent->isConnected() && (is<Element>(node) || is<Text>(node)))
+    if (GCKeepAlivePtr parent = node.parentNode(); parent && parent->isConnected() && (is<Element>(node) || is<Text>(node)))
         fontDataChanged();
 }
 
 void FrameCSSAgent::didRemoveDOMNode(Node& node)
 {
     if (node.isConnected() && (is<Element>(node) || is<Text>(node)))
-        fontDataChanged();
-}
-
-void FrameCSSAgent::willDestroyDOMNode(Node& node)
-{
-    if (node.isConnected() && is<Text>(node))
         fontDataChanged();
 }
 
@@ -880,7 +874,7 @@ RefPtr<Element> FrameCSSAgent::elementForId(Inspector::Protocol::ErrorString& er
         errorString = "DOM domain must be enabled"_s;
         return nullptr;
     }
-    RefPtr node = domAgent->nodeForId(nodeId);
+    auto* node = domAgent->nodeForId(nodeId);
     if (!node) {
         errorString = "Missing node for given nodeId"_s;
         return nullptr;
@@ -919,18 +913,18 @@ RefPtr<Inspector::Protocol::CSS::CSSRule> FrameCSSAgent::buildObjectForRule(cons
     if (!styleRule)
         return nullptr;
 
-    Ref document = element.document();
+    GCKeepAliveRef document = element.document();
     styleResolver.inspectorCSSOMWrappers().collectDocumentWrappers(protect(document->extensionStyleSheets()));
     styleResolver.inspectorCSSOMWrappers().collectScopeWrappers(document->styleScope());
-    if (RefPtr shadowRoot = element.shadowRoot())
+    if (GCKeepAlivePtr shadowRoot = element.shadowRoot())
         styleResolver.inspectorCSSOMWrappers().collectScopeWrappers(protect(shadowRoot->styleScope()));
 
     // ::slotted() rules that match a slotted element live in the shadow tree it is slotted into.
-    for (RefPtr slot = element.assignedSlot(); slot; slot = slot->assignedSlot())
+    for (auto* slot = element.assignedSlot(); slot; slot = slot->assignedSlot())
         styleResolver.inspectorCSSOMWrappers().collectScopeWrappers(protect(Style::Scope::forNode(*slot)));
 
     // ::part() rules that match an element in a shadow tree live in an ancestor host's scope.
-    for (RefPtr host = element.shadowHost(); host; host = host->shadowHost())
+    for (auto* host = element.shadowHost(); host; host = host->shadowHost())
         styleResolver.inspectorCSSOMWrappers().collectScopeWrappers(protect(Style::Scope::forNode(*host)));
 
     if (RefPtr cssomWrapper = styleResolver.inspectorCSSOMWrappers().getWrapperForStyleRuleInSheets(styleRule))
@@ -1038,7 +1032,7 @@ InspectorStyleSheet* FrameCSSAgent::assertStyleSheetForId(Inspector::Protocol::E
 void FrameCSSAgent::collectAllStyleSheets(Vector<InspectorStyleSheet*>& result)
 {
     Vector<CSSStyleSheet*> cssStyleSheets;
-    if (RefPtr document = m_inspectedFrame->document())
+    if (auto* document = m_inspectedFrame->document())
         collectAllDocumentStyleSheets(*document, cssStyleSheets);
 
     for (RefPtr cssStyleSheet : cssStyleSheets)
@@ -1109,7 +1103,7 @@ InspectorStyleSheet* FrameCSSAgent::createInspectorStyleSheetForDocument(Documen
     if (!document.isHTMLDocument() && !document.isSVGDocument())
         return nullptr;
 
-    auto styleElement = HTMLStyleElement::create(document);
+    GCKeepAliveRef styleElement = HTMLStyleElement::create(document);
     styleElement->setAttributeWithoutSynchronization(HTMLNames::typeAttr, cssContentTypeAtom());
 
     RefPtr<ContainerNode> targetNode;

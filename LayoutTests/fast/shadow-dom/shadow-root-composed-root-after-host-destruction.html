@@ -28,7 +28,12 @@ setTimeout(function () {
             GCController.collect();
         let child = childNodes.item(0);
         let composedRoot = child.getRootNode({ composed: true });
-        document.write(composedRoot.nodeType == Node.DOCUMENT_FRAGMENT_NODE ? 'PASS' : 'FAIL');
+        // With GC-allocated nodes a shadow root keeps its host alive, as the spec says, so the host is not collected and
+        // is the composed root.
+        let shadowRoot = child.getRootNode();
+        let hostWasCollected = composedRoot === shadowRoot && composedRoot.nodeType == Node.DOCUMENT_FRAGMENT_NODE;
+        let hostIsAlive = composedRoot.nodeType == Node.ELEMENT_NODE && composedRoot.shadowRoot === shadowRoot;
+        document.write(hostWasCollected || hostIsAlive ? 'PASS' : 'FAIL');
         if (window.testRunner)
             testRunner.notifyDone();
     }, 0);

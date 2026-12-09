@@ -139,8 +139,10 @@ CSSKeyframeRule::~CSSKeyframeRule()
 
 CSSStyleProperties& CSSKeyframeRule::style()
 {
-    if (!m_propertiesCSSOMWrapper)
-        lazyInitialize(m_propertiesCSSOMWrapper, StyleRuleCSSStyleProperties::create(protect(m_keyframe->mutableProperties()), *this));
+    if (m_propertiesCSSOMWrapper)
+        return *m_propertiesCSSOMWrapper;
+    Ref wrapper = StyleRuleCSSStyleProperties::create(protect(m_keyframe->mutableProperties()), *this); // A GC allocation.
+    m_propertiesCSSOMWrapper = wrapper.get();
     return *m_propertiesCSSOMWrapper;
 }
 

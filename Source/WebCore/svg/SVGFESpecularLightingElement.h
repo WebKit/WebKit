@@ -30,10 +30,9 @@
 namespace WebCore {
 
 class SVGFESpecularLightingElement final : public SVGFilterPrimitiveStandardAttributes {
-    WTF_MAKE_TZONE_ALLOCATED(SVGFESpecularLightingElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGFESpecularLightingElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGFESpecularLightingElement);
 public:
-    static Ref<SVGFESpecularLightingElement> create(const QualifiedName&, Document&);
+    static SVGFESpecularLightingElement& create(const QualifiedName&, Document&);
     void lightElementAttributeChanged(const SVGFELightElement*, const QualifiedName&);
 
     String in1() const { return m_in1->currentValue(); }

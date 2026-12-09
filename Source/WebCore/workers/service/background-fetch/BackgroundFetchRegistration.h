@@ -43,7 +43,7 @@ struct BackgroundFetchInformation;
 struct BackgroundFetchRecordInformation;
 struct CacheQueryOptions;
 
-class BackgroundFetchRegistration final : public RefCounted<BackgroundFetchRegistration>, public EventTarget, public ActiveDOMObject {
+class BackgroundFetchRegistration final : public RefCounted<BackgroundFetchRegistration>, public ScriptWrappableEventTarget, public ActiveDOMObject {
     WTF_MAKE_TZONE_ALLOCATED(BackgroundFetchRegistration);
 public:
     void ref() const final { RefCounted::ref(); }

@@ -95,8 +95,8 @@ CanvasRenderingContext2D::~CanvasRenderingContext2D() = default;
 
 std::optional<Style::Filter> CanvasRenderingContext2D::setFilterStringWithoutUpdatingStyle(const String& filterString)
 {
-    Ref canvas = this->canvas();
-    Ref document = canvas->document();
+    GCKeepAliveRef canvas = this->canvas();
+    GCKeepAliveRef document = canvas->document();
     if (!document->settings().canvasFiltersEnabled())
         return std::nullopt;
 
@@ -167,7 +167,7 @@ void CanvasRenderingContext2D::drawFocusIfNeeded(Path2D& path, Element& element)
 
 void CanvasRenderingContext2D::drawFocusIfNeededInternal(const Path& path, Element& element)
 {
-    Ref canvas = this->canvas();
+    GCKeepAliveRef canvas = this->canvas();
     if (!element.focused() || !hasInvertibleTransform() || path.isEmpty() || !element.isDescendantOf(canvas.get()))
         return;
     auto* context = effectiveDrawingContext();
@@ -176,7 +176,7 @@ void CanvasRenderingContext2D::drawFocusIfNeededInternal(const Path& path, Eleme
     CheckedPtr canvasStyle = canvas->computedStyle();
     auto zoomFactor = canvasStyle ? canvasStyle->usedZoom() : 1.f;
     willUpdateEntireContents();
-    Ref document = element.document();
+    GCKeepAliveRef document = element.document();
     // FIXME: <rdar://190977456> If AXCustomColorMode is forcing a dark appearance due to dark active custom colors,
     // this focus ring will still be light.
     context->drawFocusRing(path, 1, RenderTheme::singleton().focusRingColor(document->styleColorOptions(canvasStyle, StyleColorOptionsPurpose::ComputedStyle)), zoomFactor);
@@ -209,7 +209,7 @@ void CanvasRenderingContext2D::drawFocusIfNeededInternal(const Path& path, Eleme
 
 void CanvasRenderingContext2D::setFont(const String& newFont)
 {
-    Ref document = canvas().document();
+    GCKeepAliveRef document = canvas().document();
     document->updateStyleIfNeeded();
 
     setFontWithoutUpdatingStyle(newFont);
@@ -227,8 +227,8 @@ void CanvasRenderingContext2D::setFontWithoutUpdatingStyle(const String& newFont
     if (newFont.isEmpty())
         return;
 
-    Ref canvas = this->canvas();
-    Ref document = canvas->document();
+    GCKeepAliveRef canvas = this->canvas();
+    GCKeepAliveRef document = canvas->document();
 
     // Relative values in the font shorthand ('%', 'em', 'larger', ...) are resolved against the
     // canvas element's computed style at the time the font is set, so setting the same string again
@@ -288,7 +288,7 @@ void CanvasRenderingContext2D::setFontWithoutUpdatingStyle(const String& newFont
 
 inline TextDirection CanvasRenderingContext2D::toTextDirection(Direction direction, CheckedPtr<const Style::ComputedStyle>* computedStyle) const
 {
-    CheckedPtr style = computedStyle || direction == Direction::Inherit ? protect(canvas())->existingComputedStyle() : nullptr;
+    CheckedPtr style = computedStyle || direction == Direction::Inherit ? canvas().existingComputedStyle() : nullptr;
     if (computedStyle)
         *computedStyle = style;
     switch (direction) {
@@ -305,7 +305,7 @@ inline TextDirection CanvasRenderingContext2D::toTextDirection(Direction directi
 
 AtomString CanvasRenderingContext2D::inheritedLanguage() const
 {
-    return protect(canvas())->effectiveLang();
+    return canvas().effectiveLang();
 }
 
 void CanvasRenderingContext2D::fillText(const String& text, double x, double y, std::optional<double> maxWidth)
@@ -321,7 +321,7 @@ void CanvasRenderingContext2D::strokeText(const String& text, double x, double y
 
 Ref<TextMetrics> CanvasRenderingContext2D::measureText(const String& text)
 {
-    Ref document = canvas().document();
+    GCKeepAliveRef document = canvas().document();
     document->updateStyleIfNeeded();
 
     ScriptDisallowedScope::InMainThread scriptDisallowedScope;
@@ -361,7 +361,7 @@ auto CanvasRenderingContext2D::fontProxy() -> const FontProxy*
 
 void CanvasRenderingContext2D::drawTextInternal(const String& text, double x, double y, bool fill, std::optional<double> maxWidth)
 {
-    Ref document = canvas().document();
+    GCKeepAliveRef document = canvas().document();
     document->updateStyleIfNeeded();
 
     ScriptDisallowedScope::InMainThread scriptDisallowedScope;

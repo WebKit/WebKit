@@ -123,7 +123,7 @@ Vector<MarkedText> MarkedText::collectForHighlights(const RenderText& renderer, 
                 continue;
             if (renderStyle->textDecorationLineInEffect().isNone() && phase == PaintPhase::Decoration)
                 continue;
-            Ref protectedHighlight = highlight;
+            Ref protectedHighlight = highlightFromMapValue(highlight);
             for (auto& highlightRange : protectedHighlight->highlightRangesFor(renderer)) {
                 if (!renderHighlight.setRenderRange(highlightRange))
                     continue;
@@ -163,7 +163,8 @@ Vector<MarkedText> MarkedText::collectForHighlights(const RenderText& renderer, 
     }
 
     auto appendMarkedTextHighlights = [&](const HighlightRegistry& registry, MarkedText::Type markedTextType) {
-        for (Ref highlight : registry.map().values()) {
+        for (auto& entry : registry.map()) {
+            Ref highlight = highlightFromMapValue(entry.value);
             for (Ref highlightRange : highlight->highlightRangesFor(renderer)) {
                 if (!renderHighlight.setRenderRange(highlightRange))
                     continue;

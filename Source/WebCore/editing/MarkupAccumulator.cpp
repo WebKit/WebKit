@@ -231,7 +231,7 @@ bool MarkupAccumulator::appendContentsForNode(StringBuilder& result, const Node&
     if (!m_serializationContext)
         return false;
 
-    RefPtr styleElement = dynamicDowncast<HTMLStyleElement>(targetNode);
+    GCKeepAlivePtr styleElement = dynamicDowncast<HTMLStyleElement>(targetNode);
     if (!styleElement)
         return false;
 
@@ -401,7 +401,7 @@ RefPtr<const ShadowRoot> MarkupAccumulator::suitableShadowRoot(const Node& node)
 
 void MarkupAccumulator::startAppendingNode(const Node& node, Namespaces* namespaces)
 {
-    if (RefPtr element = dynamicDowncast<Element>(node)) {
+    if (auto* element = dynamicDowncast<Element>(node)) {
         appendStartTag(m_markup, *element, namespaces);
 
         // Currently URL Replacement only happens when saving markup to disk and the file uses UTF-8 encoding.
@@ -497,7 +497,7 @@ static bool shouldAppendCustomElementRegistryAttribute(const Element& element)
         return false;
     if (auto* registry = CustomElementRegistry::registryForElement(element); registry && !registry->isScoped()) [[likely]]
         return false;
-    RefPtr parent = element.parentNode();
+    GCKeepAlivePtr parent = element.parentNode();
     if (parent && parent->isDocumentFragment() && !parent->isShadowRoot())
         parent = nullptr;
     if (CustomElementRegistry::registryForElement(element) == (parent ? lookUpCustomElementRegistry(*parent) : element.document().customElementRegistry()))
@@ -582,7 +582,7 @@ OptionSet<EntityMask> MarkupAccumulator::entityMaskForText(const Text& text) con
     if (inXMLFragmentSerialization())
         return EntityMaskInPCDATA;
 
-    if (RefPtr element = text.parentElement()) {
+    if (auto* element = text.parentElement()) {
         switch (element->elementName()) {
         case HTML::noscript:
             if (!isScriptEnabled(*element))

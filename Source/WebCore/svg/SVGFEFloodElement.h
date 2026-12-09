@@ -27,10 +27,9 @@
 namespace WebCore {
 
 class SVGFEFloodElement final : public SVGFilterPrimitiveStandardAttributes {
-    WTF_MAKE_TZONE_ALLOCATED(SVGFEFloodElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGFEFloodElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGFEFloodElement);
 public:
-    static Ref<SVGFEFloodElement> create(const QualifiedName&, Document&);
+    static SVGFEFloodElement& create(const QualifiedName&, Document&);
 
     using PropertyRegistry = SVGPropertyOwnerRegistry<SVGFEFloodElement, SVGFilterPrimitiveStandardAttributes>;
 

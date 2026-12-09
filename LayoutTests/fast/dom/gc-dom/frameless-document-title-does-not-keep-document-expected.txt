@@ -1,0 +1,12 @@
+A frameless document with a title must be collectable as soon as script drops it (GC DOM: its title update task pinned it until the task ran, so a script that creates many such documents in one task kept them all alive through any number of collections).
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS documentsAfterGC <= documentsBefore + 10 is true
+PASS document.title is "frame title"
+PASS documentsLater <= documentsBefore + 10 is true
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

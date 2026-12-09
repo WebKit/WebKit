@@ -1,0 +1,7 @@
+{
+    "TestGCElement": {
+        "prototype": {
+            "closest": "scope"
+        }
+    }
+}

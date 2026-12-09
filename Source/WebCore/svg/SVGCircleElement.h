@@ -28,10 +28,9 @@
 namespace WebCore {
 
 class SVGCircleElement final : public SVGGeometryElement {
-    WTF_MAKE_TZONE_ALLOCATED(SVGCircleElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGCircleElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGCircleElement);
 public:
-    static Ref<SVGCircleElement> create(const QualifiedName&, Document&);
+    static SVGCircleElement& create(const QualifiedName&, Document&);
 
     const SVGLengthValue& cx() const LIFETIME_BOUND { return m_cx->currentValue(); }
     const SVGLengthValue& cy() const LIFETIME_BOUND { return m_cy->currentValue(); }

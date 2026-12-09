@@ -34,7 +34,7 @@ struct MouseEventInit;
 
 // Internal only: Helper class for what's common between mouse and wheel events.
 class MouseRelatedEvent : public UIEventWithKeyState {
-    WTF_MAKE_TZONE_ALLOCATED(MouseRelatedEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(MouseRelatedEvent);
 public:
     enum class IsSimulated : bool { No, Yes };
 

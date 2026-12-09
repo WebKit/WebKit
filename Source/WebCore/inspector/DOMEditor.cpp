@@ -276,7 +276,7 @@ private:
     }
 
     const Ref<Element> m_element;
-    NodeVector m_addedNodes;
+    Vector<Ref<Node>> m_addedNodes; // Heap memory: pins, not a NodeVector.
     String m_position;
     String m_html;
 };

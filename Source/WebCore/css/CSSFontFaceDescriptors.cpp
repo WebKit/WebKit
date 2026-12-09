@@ -27,11 +27,11 @@
 #include "ExceptionOr.h"
 
 #include "CSSFontFaceRule.h"
-#include <wtf/TZoneMallocInlines.h>
+#include "JSCSSFontFaceDescriptors.h"
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(CSSFontFaceDescriptors);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(CSSFontFaceDescriptors);
 
 CSSFontFaceDescriptors::CSSFontFaceDescriptors(MutableStyleProperties& propertySet, CSSFontFaceRule& parentRule)
     : PropertySetCSSDescriptors(propertySet, parentRule)

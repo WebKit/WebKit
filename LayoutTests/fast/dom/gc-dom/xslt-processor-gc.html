@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script src="../../../resources/js-test.js"></script>
+<script>
+description("GC-allocated XSLTProcessor: identity, expandos, parameters and the traced stylesheet node survive GC.");
+
+var stylesheetText = '<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">' +
+    '<xsl:param name="greeting" select="\'hello\'"/>' +
+    '<xsl:template match="/"><result><xsl:value-of select="$greeting"/>, <xsl:value-of select="/root/@name"/></result></xsl:template>' +
+    '</xsl:stylesheet>';
+var source = new DOMParser().parseFromString('<root name="world"/>', "application/xml");
+
+var holder = { };
+holder.processor = new XSLTProcessor();
+holder.processor.expando = "processor expando";
+(function() {
+    // The stylesheet document is referenced only by the processor.
+    var stylesheet = new DOMParser().parseFromString(stylesheetText, "application/xml");
+    holder.processor.importStylesheet(stylesheet);
+})();
+gc();
+gc();
+shouldBeEqualToString("holder.processor.expando", "processor expando");
+shouldBe("holder.processor instanceof XSLTProcessor", "true");
+shouldBeEqualToString("holder.processor.transformToDocument(source).documentElement.textContent", "hello, world");
+
+holder.processor.setParameter(null, "greeting", "goodbye");
+gc();
+gc();
+shouldBeEqualToString("holder.processor.getParameter(null, 'greeting')", "goodbye");
+shouldBeEqualToString("holder.processor.transformToFragment(source, document).textContent", "goodbye, world");
+
+// Importing an element of a document that is otherwise unreferenced keeps working after GC.
+(function() {
+    var stylesheet = new DOMParser().parseFromString(stylesheetText, "application/xml");
+    holder.processor.importStylesheet(stylesheet.documentElement);
+})();
+gc();
+gc();
+shouldBeEqualToString("holder.processor.transformToDocument(source).documentElement.textContent", "goodbye, world");
+
+holder.processor.reset();
+shouldBeNull("holder.processor.getParameter(null, 'greeting')");
+shouldBeNull("holder.processor.transformToDocument(source)");
+
+// Many short-lived processors.
+(function() {
+    var stylesheet = new DOMParser().parseFromString(stylesheetText, "application/xml");
+    for (var i = 0; i < 200; ++i) {
+        var processor = new XSLTProcessor();
+        processor.importStylesheet(stylesheet);
+        if (!(i % 50))
+            processor.transformToDocument(source);
+    }
+})();
+gc();
+gc();
+shouldBeEqualToString("holder.processor.expando", "processor expando");
+</script>
+</body>
+</html>

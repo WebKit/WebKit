@@ -24,8 +24,8 @@
 [
     SkipVTableValidation,
     Exposed=Window,
-    GenerateIsReachable=ImplElementRoot,
-    GenerateAddOpaqueRoot=opaqueRootConcurrently
+    GCPartOf=asHTMLElement,
+    GenerateIsReachable=ImplElementRoot
 ] interface ValidityState {
     readonly attribute boolean         valueMissing;
     readonly attribute boolean         typeMismatch;

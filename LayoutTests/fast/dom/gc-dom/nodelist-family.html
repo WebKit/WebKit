@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html>
+<body>
+<div id="container"></div>
+<form id="form"><input type="radio" name="r" value="a"><input type="radio" name="r" value="b" checked></form>
+<script src="../../../resources/js-test.js"></script>
+<script>
+description("GC-allocated NodeList and HTMLCollection objects keep today's identity and lifetime rules: a list stays alive while it is reachable from JS; a live list with expandos, and any exposed HTMLCollection, also stays alive while its owner node's opaque root is marked; nothing else keeps a list alive, and a dead list is never handed out again by the owner's cache.");
+
+jsTestIsAsync = true;
+
+const count = 20;
+var container = document.getElementById("container");
+
+var childNodesWithExpando = [];
+var childrenCollections = [];
+var namedListsWithExpando = [];
+var labelsWithExpando = [];
+var detachedLists = [];
+var staticLists = [];
+
+(function() {
+    for (var i = 0; i < count; ++i) {
+        var div = document.createElement("div");
+        div.innerHTML = "<span class='c'></span><b name='n" + i + "'></b><input>";
+        container.appendChild(div);
+
+        var childNodes = div.childNodes;
+        childNodes.expando = "childNodes" + i;
+        childNodesWithExpando.push({ owner: div, weak: new WeakRef(childNodes) });
+
+        // HTMLCollection reachability (GenerateIsReachable=ImplOwnerNodeRoot) does not need expandos.
+        childrenCollections.push(new WeakRef(div.children));
+
+        var named = document.getElementsByName("n" + i);
+        named.expando = "named" + i;
+        namedListsWithExpando.push(new WeakRef(named));
+
+        var labels = div.querySelector("input").labels;
+        labels.expando = "labels" + i;
+        labelsWithExpando.push(new WeakRef(labels));
+
+        var detached = document.createElement("div");
+        detached.appendChild(document.createElement("p"));
+        detachedLists.push(new WeakRef(detached.childNodes));
+        detachedLists.push(new WeakRef(detached.getElementsByTagName("p")));
+
+        // Detached context: the Document's querySelectorAll result cache (a pin) does not apply.
+        staticLists.push(new WeakRef(detached.querySelectorAll("p")));
+    }
+})();
+
+function liveCount(weakRefs) {
+    return weakRefs.filter((weak) => weak.deref() !== undefined).length;
+}
+
+var childNodesAlive, childNodesIdentityKept, childrenAlive, namedAlive, namedExpandosKept, labelsAlive, labelsExpandosKept, detachedAlive, staticAlive;
+var list, radios, all;
+
+function checkCachesAfterGC() {
+    // Lists whose wrappers died must not come back from the owner's caches; new ones work.
+    for (var i = 0; i < count; ++i) {
+        var div = container.children[i];
+        if (div.getElementsByClassName("c").length !== 1 || div.getElementsByTagName("b").length !== 1 || div.childNodes.length !== 3) {
+            testFailed("Cached list " + i + " is wrong after GC");
+            return;
+        }
+        var b = div.getElementsByTagName("b")[0];
+        b.remove();
+        if (div.getElementsByTagName("b").length !== 0 || div.childNodes.length !== 2) {
+            testFailed("Cached list " + i + " was not invalidated after GC");
+            return;
+        }
+        div.appendChild(b);
+    }
+    testPassed("Owner caches return working lists after GC.");
+}
+
+setTimeout(() => {
+    gc();
+    gc();
+    setTimeout(() => {
+        gc();
+        childNodesAlive = liveCount(childNodesWithExpando.map((entry) => entry.weak));
+        childNodesIdentityKept = childNodesWithExpando.filter((entry, i) => entry.owner.childNodes === entry.weak.deref() && entry.owner.childNodes.expando === "childNodes" + i).length;
+        childrenAlive = liveCount(childrenCollections);
+        namedAlive = liveCount(namedListsWithExpando);
+        namedExpandosKept = namedListsWithExpando.filter((weak, i) => weak.deref() && document.getElementsByName("n" + i) === weak.deref() && weak.deref().expando === "named" + i).length;
+        labelsAlive = liveCount(labelsWithExpando);
+        labelsExpandosKept = labelsWithExpando.filter((weak, i) => weak.deref() && container.children[i].querySelector("input").labels === weak.deref() && weak.deref().expando === "labels" + i).length;
+        detachedAlive = liveCount(detachedLists);
+        staticAlive = liveCount(staticLists);
+
+        shouldBe("childNodesAlive", "count");
+        shouldBe("childNodesIdentityKept", "count");
+        shouldBe("childrenAlive", "count");
+        shouldBe("namedAlive", "count");
+        shouldBe("namedExpandosKept", "count");
+        shouldBe("labelsAlive", "count");
+        shouldBe("labelsExpandosKept", "count");
+        // Conservative scanning may keep a few alive.
+        shouldBeTrue("detachedAlive < count");
+        shouldBeTrue("staticAlive < count / 2");
+
+        checkCachesAfterGC();
+
+        // NodeList's Array.prototype.indexOf fast path reads the list embedded in its cell.
+        list = container.querySelectorAll("span");
+        shouldBe("Array.prototype.indexOf.call(list, list[3])", "3");
+        shouldBe("Array.prototype.indexOf.call(container.childNodes, container.lastChild)", "count - 1");
+        shouldBe("Array.prototype.indexOf.call(container.childNodes, list[0])", "-1");
+        shouldBe("Array.prototype.indexOf.call(list, document.body)", "-1");
+
+        radios = document.getElementById("form").elements.namedItem("r");
+        shouldBeTrue("radios instanceof RadioNodeList");
+        shouldBeEqualToString("radios.value", "b");
+        shouldBe("document.getElementById('form').elements.namedItem('r')", "radios");
+
+        all = document.all;
+        shouldBeEqualToString("typeof all", "undefined");
+        shouldBeTrue("all == undefined");
+        shouldBe("document.all", "all");
+        shouldBeTrue("all.length > 0");
+
+        // Removing the owners from the document makes the lists collectable. A reachable static list
+        // reports its nodes' opaque roots, so drop it too.
+        list = null;
+        container.remove();
+        container = null;
+        childNodesWithExpando.forEach((entry) => entry.owner = null);
+        setTimeout(() => {
+            gc();
+            gc();
+            setTimeout(() => {
+                gc();
+                childNodesAlive = liveCount(childNodesWithExpando.map((entry) => entry.weak));
+                childrenAlive = liveCount(childrenCollections);
+                labelsAlive = liveCount(labelsWithExpando);
+                shouldBeTrue("childNodesAlive < count / 2");
+                shouldBeTrue("childrenAlive < count / 2");
+                shouldBeTrue("labelsAlive < count / 2");
+                // The document owns these, so they and their expandos stay.
+                namedAlive = liveCount(namedListsWithExpando);
+                shouldBe("namedAlive", "count");
+                finishJSTest();
+            }, 0);
+        }, 0);
+    }, 0);
+}, 0);
+</script>
+</body>
+</html>

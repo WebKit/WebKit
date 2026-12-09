@@ -33,10 +33,12 @@ namespace WebCore {
 class CachedSVGDocument;
 
 class SVGUseElement final : public SVGGraphicsElement, public SVGURIReference, private CachedSVGDocumentClient {
-    WTF_MAKE_TZONE_ALLOCATED(SVGUseElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGUseElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGUseElement);
 public:
-    static Ref<SVGUseElement> create(const QualifiedName&, Document&);
+    // Weak pointer factories besides EventTarget's, cleared when a GC finds the node dead (phase3-spec §7.4).
+    using GCWeakPtrBases = GCWeakPtrBaseList<CachedResourceClient>;
+    friend struct GCWeakPtrBaseAccess; // CachedSVGDocumentClient is a private base.
+    static SVGUseElement& create(const QualifiedName&, Document&);
     virtual ~SVGUseElement();
 
     // CachedResourceClient.

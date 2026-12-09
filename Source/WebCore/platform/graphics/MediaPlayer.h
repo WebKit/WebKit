@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include <WebCore/GCWeakPtrFactoryVerifier.h>
 #include <wtf/Platform.h>
 #if ENABLE(VIDEO)
 
@@ -196,6 +197,8 @@ struct MediaPlayerLoadOptions {
 
 class WEBCORE_EXPORT MediaPlayerClient : public AbstractRefCountedAndCanMakeWeakPtr<MediaPlayerClient> {
 public:
+    // WTF/WeakPtrFactory.h hook: a GC weak pointer base (GCWeakPtrFactoryVerifier.h).
+    void weakPtrFactoryDidCreateImpl() const { gcWeakPtrFactoryDidCreateImpl(&weakPtrFactory()); }
     virtual ~MediaPlayerClient() = default;
 
     // the network state has changed

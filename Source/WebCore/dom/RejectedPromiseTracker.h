@@ -28,6 +28,7 @@
 
 #include <JavaScriptCore/JSPromise.h>
 #include <JavaScriptCore/WeakGCMap.h>
+#include <WebCore/GCOwnedRef.h>
 #include <wtf/CheckedRef.h>
 #include <wtf/Forward.h>
 #include <wtf/Noncopyable.h>
@@ -63,7 +64,9 @@ private:
     void reportUnhandledRejections(Vector<UnhandledPromise>&&);
     void reportRejectionHandled(Ref<DOMPromise>&&);
 
-    const CheckedRef<ScriptExecutionContext> m_context;
+    // The context owns this tracker (ScriptExecutionContext::m_rejectedPromiseTracker). A Document's checked count is its
+    // GC pin (OVERRIDE_ABSTRACT_CAN_MAKE_CHECKEDPTR), so a CheckedRef would keep the document alive forever.
+    const GCOwnedRef<ScriptExecutionContext> m_context;
     Vector<UnhandledPromise> m_aboutToBeNotifiedRejectedPromises;
     JSC::WeakGCMap<JSC::JSPromise*, JSC::JSPromise> m_outstandingRejectedPromises;
 };

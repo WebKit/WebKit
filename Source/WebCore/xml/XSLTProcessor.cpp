@@ -32,6 +32,7 @@
 #include "DocumentFragment.h"
 #include "DocumentView.h"
 #include "FrameLoader.h"
+#include "JSXSLTProcessor.h"
 #include "LocalFrame.h"
 #include "LocalFrameInlines.h"
 #include "LocalFrameView.h"
@@ -46,6 +47,8 @@
 #include <wtf/text/MakeString.h>
 
 namespace WebCore {
+
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(XSLTProcessor);
 
 static inline void transformTextStringToXHTMLDocumentString(String& text)
 {
@@ -62,16 +65,26 @@ static inline void transformTextStringToXHTMLDocumentString(String& text)
         "</html>\n"_s);
 }
 
+XSLTProcessor::XSLTProcessor()
+{
+    didConstructGCRoot(this);
+}
+
+// Runs at sweep.
 XSLTProcessor::~XSLTProcessor()
 {
     // Stylesheet shouldn't outlive its root node.
     ASSERT(!m_stylesheetRootNode || !m_stylesheet || m_stylesheet->hasOneRef());
+    // m_stylesheet is null outside a transform. If it is not, release it after the sweep: a style
+    // sheet's teardown is not GC destructor work.
+    if (m_stylesheet)
+        deferUntilAfterSweep([stylesheet = WTF::move(m_stylesheet)] { });
 }
 
 Ref<Document> XSLTProcessor::createDocumentFromSource(const String& sourceString,
     const String& sourceEncoding, const String& sourceMIMEType, Node* sourceNode, LocalFrame* frame)
 {
-    Ref<Document> ownerDocument(sourceNode->document());
+    GCKeepAliveRef<Document> ownerDocument(sourceNode->document());
     bool sourceIsDocument = (sourceNode == &ownerDocument.get());
     String documentSource = sourceString;
 
@@ -88,7 +101,7 @@ Ref<Document> XSLTProcessor::createDocumentFromSource(const String& sourceString
         if (RefPtr view = frame->view())
             view->clear();
 
-        if (RefPtr oldDocument = frame->document()) {
+        if (GCKeepAlivePtr oldDocument = frame->document()) {
             result->setTransformSourceDocument(oldDocument.get());
             result->takeDOMWindowFrom(*oldDocument);
             result->setSecurityOriginPolicy(oldDocument->securityOriginPolicy());
@@ -177,7 +190,7 @@ void XSLTProcessor::removeParameter(const String& /*namespaceURI*/, const String
 void XSLTProcessor::reset()
 {
     m_stylesheet = nullptr;
-    m_stylesheetRootNode = nullptr;
+    m_stylesheetRootNode.clear(*this);
     m_parameters.clear();
 }
 

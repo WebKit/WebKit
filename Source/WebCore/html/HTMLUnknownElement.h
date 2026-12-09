@@ -34,12 +34,11 @@
 namespace WebCore {
 
 class HTMLUnknownElement final : public HTMLElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLUnknownElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLUnknownElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLUnknownElement);
 public:
-    static Ref<HTMLUnknownElement> create(const QualifiedName& tagName, Document& document)
+    static HTMLUnknownElement& create(const QualifiedName& tagName, Document& document)
     {
-        return adoptRef(*new HTMLUnknownElement(tagName, document));
+        return *new HTMLUnknownElement(tagName, document);
     }
 
     ~HTMLUnknownElement();

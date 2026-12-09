@@ -167,7 +167,7 @@ FloatPoint PortalInteractionGesture::offsetLocation(Event& event)
 
 LayoutPoint PortalInteractionGesture::flippedLocation(Element& element, MouseRelatedEvent& event)
 {
-    Ref document = element.document();
+    GCKeepAliveRef document = element.document();
     document->updateLayoutIgnorePendingStylesheets();
 
     CheckedPtr box = dynamicDowncast<RenderBox>(element.renderer());

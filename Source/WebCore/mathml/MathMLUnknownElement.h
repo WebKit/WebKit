@@ -32,12 +32,11 @@
 namespace WebCore {
 
 class MathMLUnknownElement final : public MathMLRowElement {
-    WTF_MAKE_TZONE_ALLOCATED(MathMLUnknownElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(MathMLUnknownElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(MathMLUnknownElement);
 public:
-    static Ref<MathMLUnknownElement> create(const QualifiedName& tagName, Document& document)
+    static MathMLUnknownElement& create(const QualifiedName& tagName, Document& document)
     {
-        return adoptRef(*new MathMLUnknownElement(tagName, document));
+        return *new MathMLUnknownElement(tagName, document);
     }
 
     ~MathMLUnknownElement();

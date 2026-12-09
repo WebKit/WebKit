@@ -26,12 +26,13 @@
 #include "config.h"
 #include "StorageEvent.h"
 
+#include "JSStorageEvent.h"
 #include "Storage.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(StorageEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(StorageEvent);
 
 Ref<StorageEvent> StorageEvent::createForBindings()
 {

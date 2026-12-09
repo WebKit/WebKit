@@ -95,9 +95,9 @@ static bool getStartEndListChildren(const VisibleSelection& selection, RefPtr<No
 
 void ModifySelectionListLevelCommand::insertSiblingNodeRangeBefore(Node* startNode, Node* endNode, Node* refNode)
 {
-    RefPtr node = startNode;
+    auto* node = startNode;
     while (node) {
-        RefPtr next = node->nextSibling();
+        auto* next = node->nextSibling();
         removeNode(*node);
         insertNodeBefore(*node, *refNode);
 
@@ -111,10 +111,10 @@ void ModifySelectionListLevelCommand::insertSiblingNodeRangeBefore(Node* startNo
 
 void ModifySelectionListLevelCommand::insertSiblingNodeRangeAfter(Node* startNode, Node* endNode, Node* refNode)
 {
-    RefPtr node = startNode;
-    RefPtr refChild = refNode;
+    auto* node = startNode;
+    auto* refChild = refNode;
     while (node) {
-        RefPtr next = node->nextSibling();
+        auto* next = node->nextSibling();
         removeNode(*node);
         insertNodeAfter(*node, *refChild);
 
@@ -129,9 +129,9 @@ void ModifySelectionListLevelCommand::insertSiblingNodeRangeAfter(Node* startNod
 
 void ModifySelectionListLevelCommand::appendSiblingNodeRange(Node* startNode, Node* endNode, Element* newParent)
 {
-    RefPtr node = startNode;
+    auto* node = startNode;
     while (node) {
-        RefPtr next = node->nextSibling();
+        auto* next = node->nextSibling();
         removeNode(*node);
         appendNode(*node, *newParent);
 
@@ -267,23 +267,23 @@ void DecreaseSelectionListLevelCommand::doApply()
     if (!canDecreaseListLevel(endingSelection(), startListChild, endListChild))
         return;
 
-    RefPtr previousItem = startListChild->renderer()->previousSibling() ? startListChild->renderer()->previousSibling()->node() : 0;
-    RefPtr nextItem = endListChild->renderer()->nextSibling() ? endListChild->renderer()->nextSibling()->node() : 0;
-    RefPtr listNode = startListChild->parentElement();
+    GCKeepAlivePtr previousItem = startListChild->renderer()->previousSibling() ? startListChild->renderer()->previousSibling()->node() : 0;
+    GCKeepAlivePtr nextItem = endListChild->renderer()->nextSibling() ? endListChild->renderer()->nextSibling()->node() : 0;
+    auto* listNode = startListChild->parentElement();
 
     if (!previousItem) {
         // at start of sublist, move the child(ren) to before the sublist
-        insertSiblingNodeRangeBefore(startListChild.get(), endListChild.get(), listNode.get());
+        insertSiblingNodeRangeBefore(startListChild.get(), endListChild.get(), listNode);
         // if that was the whole sublist we moved, remove the sublist node
         if (!nextItem && listNode)
             removeNode(*listNode);
     } else if (!nextItem) {
         // at end of list, move the child(ren) to after the sublist
-        insertSiblingNodeRangeAfter(startListChild.get(), endListChild.get(), listNode.get());
+        insertSiblingNodeRangeAfter(startListChild.get(), endListChild.get(), listNode);
     } else if (listNode) {
         // in the middle of list, split the list and move the children to the divide
         splitElement(*listNode, *startListChild);
-        insertSiblingNodeRangeBefore(startListChild.get(), endListChild.get(), listNode.get());
+        insertSiblingNodeRangeBefore(startListChild.get(), endListChild.get(), listNode);
     }
 }
 

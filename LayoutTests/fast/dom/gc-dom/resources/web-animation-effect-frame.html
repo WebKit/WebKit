@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html>
+<body>
+<div id="target"></div>
+<script>
+// An animation with no timeline (so a frame teardown does not remove it) that only this frame's
+// global object references, and whose effect has a JS wrapper. Also an animation and its effect
+// that reference each other through an expando, referenced by nothing else.
+var target = document.getElementById("target");
+window.idleAnimation = new Animation(new KeyframeEffect(target, [{ opacity: 0 }, { opacity: 1 }], 1000), null);
+window.idleAnimation.effect.expando = "frame effect";
+(function() {
+    var animation = target.animate([{ opacity: 0 }, { opacity: 1 }], 1000);
+    animation.cancel();
+    animation.effect.animation = animation;
+})();
+</script>
+</body>
+</html>

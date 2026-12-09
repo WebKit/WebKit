@@ -22,6 +22,7 @@
 // https://svgwg.org/svg2-draft/coords.html#InterfaceSVGTransform
 
 [
+    JSCustomMarkFunction,
     ConstantsScope=SVGTransformValue,
     Exposed=Window
 ] interface SVGTransform { 

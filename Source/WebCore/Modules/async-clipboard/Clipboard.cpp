@@ -178,7 +178,7 @@ void Clipboard::readText(Ref<DeferredPromise>&& promise)
 void Clipboard::writeText(const String& data, Ref<DeferredPromise>&& promise)
 {
     RefPtr frame = this->frame();
-    RefPtr document = frame ? frame->document() : nullptr;
+    GCKeepAlivePtr document = frame ? frame->document() : nullptr;
     if (!document || !shouldProceedWithClipboardWrite(*frame)) {
         promise->reject(ExceptionCode::NotAllowedError);
         return;

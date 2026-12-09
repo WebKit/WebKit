@@ -1,0 +1,249 @@
+<!DOCTYPE html><!-- webkit-test-runner [ jscOptions=--useDollarVM=true ] -->
+<html>
+<body>
+<script src="../../../resources/js-test.js"></script>
+<script src="resources/removed-frames.js"></script>
+<script>
+description("Tracks, track lists, cue lists and cues are GC objects that trace each other (the media element traces its track lists, a list its tracks, a text track its cue lists, a cue its track), so cues whose JS state references their media element, track element or document are collected with them, while everything reachable keeps its contents, identity and expandos.");
+jsTestIsAsync = true;
+
+// isDone() must not call WeakRef.deref(): a deref keeps its target alive past the next GCs.
+async function collect()
+{
+    for (var i = 0; i < 30; ++i) {
+        gc();
+        await new Promise(resolve => setTimeout(resolve, 10));
+    }
+}
+
+function scrubStack(depth) { const a = new Array(64).fill(0); return depth ? scrubStack(depth - 1) + a.length : 0; }
+
+var refs = { };
+
+// Control: a removed media element with a track and no cues.
+(function() {
+    var video = document.body.appendChild(document.createElement("video"));
+    video.addTextTrack("subtitles", "control", "en").mode = "hidden";
+    video.remove();
+    refs.controlVideo = new WeakRef(video);
+})();
+
+// Removed media elements whose cues reference them, in a disabled track (the track's cue list only) and a hidden
+// track (also the media element's cue interval tree). A showing track is tested in frames and frameless documents
+// below: it creates the media controls, whose script keeps a media element as long as its document (whatever
+// its tracks hold; also without any track).
+for (var mode of ["disabled", "hidden"]) {
+    (function(mode) {
+        var video = document.body.appendChild(document.createElement("video"));
+        var track = video.addTextTrack("subtitles", mode, "en");
+        track.mode = mode;
+        var cue = new VTTCue(0, 100, "cue of a removed video");
+        cue.video = video;
+        track.addCue(cue);
+        var listenerCue = new VTTCue(0, 100, "listener");
+        listenerCue.onenter = () => video.pause();
+        track.addCue(listenerCue);
+        track.expando = video.textTracks;
+        video.audioTracks.expando = video;
+        video.videoTracks.expando = video;
+        video.remove();
+        refs[mode + "Video"] = new WeakRef(video);
+        refs[mode + "Track"] = new WeakRef(track);
+        refs[mode + "Cue"] = new WeakRef(cue);
+    })(mode);
+}
+
+// A <track> element outside any media element, whose cue references it.
+(function() {
+    var trackElement = document.createElement("track");
+    trackElement.track.mode = "hidden";
+    var cue = new VTTCue(0, 100, "cue of a track element");
+    cue.trackElement = trackElement;
+    trackElement.track.addCue(cue);
+    refs.trackElement = new WeakRef(trackElement);
+    refs.trackElementCue = new WeakRef(cue);
+})();
+
+// Documents without a browsing context whose media elements have cues that reference them: in a showing track
+// (the cue interval tree) and in a <track> element child, with track lists that reference their media element.
+var framelessDocumentIdentifiers = [];
+for (var i = 0; i < removedFramesCount; ++i) {
+    (function() {
+        var framelessDocument = document.implementation.createHTMLDocument("frameless");
+        var video = framelessDocument.body.appendChild(framelessDocument.createElement("video"));
+        var track = video.addTextTrack("captions", "frameless", "en");
+        track.mode = "showing";
+        var cue = new VTTCue(0, 100, "cue of a frameless document");
+        cue.ownerDocumentExpando = framelessDocument;
+        track.addCue(cue);
+        var trackElement = video.appendChild(framelessDocument.createElement("track"));
+        trackElement.track.mode = "hidden";
+        var trackElementCue = new VTTCue(0, 100, "cue of a track element in a frameless document");
+        trackElementCue.video = video;
+        trackElement.track.addCue(trackElementCue);
+        video.textTracks.expando = video;
+        video.audioTracks.expando = video;
+        video.videoTracks.expando = video;
+        framelessDocumentIdentifiers.push(internals.documentIdentifier(framelessDocument));
+    })();
+}
+
+// A track event that only its track's cue references.
+(function() {
+    var video = document.body.appendChild(document.createElement("video"));
+    video.textTracks.onaddtrack = (event) => {
+        var cue = new VTTCue(0, 100, "cue of an event's track");
+        cue.event = event;
+        event.track.addCue(cue);
+        refs.cycleEvent = new WeakRef(event);
+        video.textTracks.onaddtrack = null;
+        video.remove();
+    };
+    video.addTextTrack("subtitles", "event cycle", "en");
+    refs.eventVideo = new WeakRef(video);
+})();
+
+// Kept: the cues of a track that script references, after its media element was removed and collected,
+// including a cue added after that; the cues of a <track> element that script references; a cue list that
+// script references after its track and media element are otherwise unreferenced; a track event's track.
+var keptTrack, keptTrackElement, keptCueList, keptEvent, keptVideo;
+(function() {
+    var video = document.body.appendChild(document.createElement("video"));
+    keptTrack = video.addTextTrack("subtitles", "kept", "en");
+    keptTrack.mode = "hidden";
+    var cue = new VTTCue(0, 100, "kept");
+    cue.expando = "cue of a referenced track";
+    keptTrack.addCue(cue);
+    keptTrack.cues.expando = "cue list of a referenced track";
+    keptTrack.activeCues.expando = "active cue list of a referenced track";
+    video.remove();
+    refs.keptTrackVideo = new WeakRef(video);
+
+    keptTrackElement = document.createElement("track");
+    keptTrackElement.track.mode = "hidden";
+    keptTrackElement.track.expando = "track of a referenced track element";
+    var trackElementCue = new VTTCue(0, 100, "kept");
+    trackElementCue.expando = "cue of a referenced track element";
+    keptTrackElement.track.addCue(trackElementCue);
+
+    var listVideo = document.body.appendChild(document.createElement("video"));
+    var listTrack = listVideo.addTextTrack("subtitles", "kept list", "en");
+    listTrack.mode = "hidden";
+    listTrack.expando = "track of a referenced cue list";
+    var listCue = new VTTCue(0, 100, "kept");
+    listCue.expando = "cue of a referenced cue list";
+    listTrack.addCue(listCue);
+    keptCueList = listTrack.cues;
+    listVideo.remove();
+    refs.keptCueListVideo = new WeakRef(listVideo);
+
+    keptVideo = document.body.appendChild(document.createElement("video"));
+    keptVideo.textTracks.expando = "text tracks";
+    keptVideo.audioTracks.expando = "audio tracks";
+    keptVideo.videoTracks.expando = "video tracks";
+    var keptVideoTrack = keptVideo.addTextTrack("subtitles", "kept video", "en");
+    keptVideoTrack.expando = "track of a referenced video";
+    keptVideoTrack.mode = "showing";
+    var keptVideoCue = new VTTCue(0, 100, "kept");
+    keptVideoCue.expando = "cue of a referenced video";
+    keptVideoTrack.addCue(keptVideoCue);
+})();
+
+function makeEvent()
+{
+    var video = document.body.appendChild(document.createElement("video"));
+    var track = video.addTextTrack("subtitles", "event", "en");
+    track.mode = "hidden";
+    track.expando = "track of a referenced event";
+    var cue = new VTTCue(0, 100, "kept");
+    cue.expando = "cue of a referenced event's track";
+    track.addCue(cue);
+    return new Promise(resolve => {
+        video.textTracks.onaddtrack = (event) => {
+            video.textTracks.onaddtrack = null;
+            video.remove();
+            refs.keptEventVideo = new WeakRef(video);
+            resolve(event);
+        };
+    });
+}
+
+function addCueToKeptTrack()
+{
+    var cue = new VTTCue(1, 100, "added later");
+    cue.expando = "cue added after the media element died";
+    keptTrack.addCue(cue);
+}
+
+var removedFrameIdentifiers;
+
+async function runAsyncTests()
+{
+    keptEvent = await makeEvent();
+    removedFrameIdentifiers = await loadAndRemoveFrames("resources/text-track-cue-cycle-frame.html");
+
+    await collect();
+    await collectRemovedFrameDocuments(removedFrameIdentifiers.concat(framelessDocumentIdentifiers));
+    shouldBeTrue("aliveDocumentCount(removedFrameIdentifiers) <= removedFramesAllowedToSurvive");
+    shouldBeTrue("aliveDocumentCount(framelessDocumentIdentifiers) <= removedFramesAllowedToSurvive");
+    shouldBeUndefined("refs.controlVideo.deref()");
+    for (var mode of ["disabled", "hidden"]) {
+        shouldBeUndefined("refs." + mode + "Video.deref()");
+        shouldBeUndefined("refs." + mode + "Track.deref()");
+        shouldBeUndefined("refs." + mode + "Cue.deref()");
+    }
+    shouldBeUndefined("refs.trackElement.deref()");
+    shouldBeUndefined("refs.trackElementCue.deref()");
+    shouldBeUndefined("refs.cycleEvent.deref()");
+    shouldBeUndefined("refs.eventVideo.deref()");
+
+    shouldBeUndefined("refs.keptTrackVideo.deref()");
+    shouldBe("keptTrack.cues.length", "1");
+    shouldBeEqualToString("keptTrack.cues[0].expando", "cue of a referenced track");
+    shouldBe("keptTrack.cues[0].track", "keptTrack");
+    shouldBeEqualToString("keptTrack.cues.expando", "cue list of a referenced track");
+    shouldBeEqualToString("keptTrack.activeCues.expando", "active cue list of a referenced track");
+    shouldBe("keptTrackElement.track.cues.length", "1");
+    shouldBeEqualToString("keptTrackElement.track.expando", "track of a referenced track element");
+    shouldBeEqualToString("keptTrackElement.track.cues[0].expando", "cue of a referenced track element");
+
+    shouldBeUndefined("refs.keptCueListVideo.deref()");
+    shouldBe("keptCueList.length", "1");
+    shouldBeEqualToString("keptCueList[0].expando", "cue of a referenced cue list");
+    shouldBeEqualToString("keptCueList[0].track.expando", "track of a referenced cue list");
+    shouldBe("keptCueList[0].track.cues", "keptCueList");
+
+    shouldBeUndefined("refs.keptEventVideo.deref()");
+    shouldBeEqualToString("keptEvent.track.expando", "track of a referenced event");
+    shouldBe("keptEvent.track.cues.length", "1");
+    shouldBeEqualToString("keptEvent.track.cues[0].expando", "cue of a referenced event's track");
+
+    shouldBeEqualToString("keptVideo.textTracks.expando", "text tracks");
+    shouldBeEqualToString("keptVideo.audioTracks.expando", "audio tracks");
+    shouldBeEqualToString("keptVideo.videoTracks.expando", "video tracks");
+    shouldBe("keptVideo.textTracks.length", "1");
+    shouldBeEqualToString("keptVideo.textTracks[0].expando", "track of a referenced video");
+    shouldBe("keptVideo.textTracks[0].cues.length", "1");
+    shouldBeEqualToString("keptVideo.textTracks[0].cues[0].expando", "cue of a referenced video");
+
+    // Only Eden collections: the new cue is young, the track's wrapper is old.
+    addCueToKeptTrack();
+    scrubStack(20);
+    for (var i = 0; i < 5; ++i)
+        $vm.edenGC();
+    shouldBe("keptTrack.cues.length", "2");
+    shouldBeEqualToString("keptTrack.cues[1].expando", "cue added after the media element died");
+
+    await collect();
+    shouldBe("keptTrack.cues.length", "2");
+    shouldBeEqualToString("keptTrack.cues[0].expando", "cue of a referenced track");
+    shouldBeEqualToString("keptTrack.cues[1].expando", "cue added after the media element died");
+    shouldBeEqualToString("keptTrackElement.track.cues[0].expando", "cue of a referenced track element");
+    shouldBeEqualToString("keptEvent.track.cues[0].expando", "cue of a referenced event's track");
+    finishJSTest();
+}
+
+runAsyncTests();
+</script>
+</body>
+</html>

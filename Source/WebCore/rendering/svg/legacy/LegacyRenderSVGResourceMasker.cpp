@@ -130,7 +130,7 @@ bool LegacyRenderSVGResourceMasker::drawContentIntoContext(GraphicsContext& cont
     // Eventually adjust the mask image context according to the target objectBoundingBox.
     AffineTransform maskContentTransformation;
 
-    Ref maskElement = this->maskElement();
+    GCKeepAliveRef maskElement = this->maskElement();
     if (maskElement->maskContentUnits() == SVGUnitTypes::SVG_UNIT_TYPE_OBJECTBOUNDINGBOX) {
         maskContentTransformation.translate(objectBoundingBox.location());
         maskContentTransformation.scale(objectBoundingBox.size());
@@ -138,7 +138,7 @@ bool LegacyRenderSVGResourceMasker::drawContentIntoContext(GraphicsContext& cont
     }
 
     // Draw the content into the ImageBuffer.
-    for (Ref child : childrenOfType<SVGElement>(maskElement)) {
+    for (GCKeepAliveRef child : childrenOfType<SVGElement>(maskElement)) {
         CheckedPtr renderer = child->renderer();
         if (!renderer)
             continue;
@@ -173,7 +173,7 @@ bool LegacyRenderSVGResourceMasker::drawContentIntoContext(GraphicsContext& cont
 
 void LegacyRenderSVGResourceMasker::calculateMaskContentRepaintRect(RepaintRectCalculation repaintRectCalculation)
 {
-    for (RefPtr childNode = maskElement().firstChild(); childNode; childNode = childNode->nextSibling()) {
+    for (auto* childNode = maskElement().firstChild(); childNode; childNode = childNode->nextSibling()) {
         CheckedPtr renderer = dynamicDowncast<RenderElement>(childNode->renderer());
         if (!renderer || !childNode->isSVGElement())
             continue;
@@ -187,7 +187,7 @@ void LegacyRenderSVGResourceMasker::calculateMaskContentRepaintRect(RepaintRectC
 FloatRect LegacyRenderSVGResourceMasker::resourceBoundingBox(const RenderObject& object, RepaintRectCalculation repaintRectCalculation)
 {
     FloatRect objectBoundingBox = object.objectBoundingBox();
-    Ref maskElement = this->maskElement();
+    GCKeepAliveRef maskElement = this->maskElement();
     FloatRect maskBoundaries = SVGLengthContext::resolveRectangle(maskElement.get(), maskElement->maskUnits(), objectBoundingBox);
 
     // Resource was not layouted yet. Give back clipping rect of the mask.

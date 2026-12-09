@@ -84,7 +84,7 @@ void StyleRuleImport::setCSSStyleSheet(const String& href, const URL& baseURL, A
         context.referrerPolicy = cachedStyleSheet.referrerPolicy();
     }
 
-    CheckedPtr<Document> document = m_parentStyleSheet ? m_parentStyleSheet->singleOwnerDocument() : nullptr;
+    GCKeepAlivePtr<Document> document = m_parentStyleSheet ? m_parentStyleSheet->singleOwnerDocument() : nullptr;
     m_styleSheet = StyleSheetContents::create(this, href, context);
     if ((m_parentStyleSheet && m_parentStyleSheet->loadedFromOpaqueSource() == LoadedFromOpaqueSource::Yes) || !cachedStyleSheet.isCORSSameOrigin())
         m_styleSheet->setAsLoadedFromOpaqueSource();
@@ -114,7 +114,7 @@ void StyleRuleImport::requestStyleSheet()
         return;
     if (!supportsMatches())
         return;
-    CheckedPtr document = m_parentStyleSheet->singleOwnerDocument();
+    GCKeepAlivePtr document = m_parentStyleSheet->singleOwnerDocument();
     if (!document)
         return;
     RefPtr page = document->page();
@@ -160,7 +160,7 @@ void StyleRuleImport::requestStyleSheet()
         request.setInitiatorType(cachedResourceRequestInitiatorTypes().css);
         m_cachedSheet = protect(document->cachedResourceLoader())->requestUserCSSStyleSheet(*page, WTF::move(request));
     } else {
-        RefPtr ownerNode = rootSheet->singleOwnerNode();
+        GCKeepAlivePtr ownerNode = rootSheet->singleOwnerNode();
         auto options = CSS::styleResourceLoaderOptions(ownerNode && ownerNode->isInUserAgentShadowTree());
         auto request = CSS::createStyleResourceRequest(*document, absURL, m_url.modifiers, m_parentStyleSheet->parserContext().provenance(), FetchOptions::Mode::NoCors, options);
         request.setCharset(m_parentStyleSheet->charset());

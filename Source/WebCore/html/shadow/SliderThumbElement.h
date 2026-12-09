@@ -42,10 +42,9 @@ class HTMLInputElement;
 class TouchEvent;
 
 class SliderThumbElement final : public HTMLDivElement {
-    WTF_MAKE_TZONE_ALLOCATED(SliderThumbElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SliderThumbElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SliderThumbElement);
 public:
-    static Ref<SliderThumbElement> create(Document&);
+    static SliderThumbElement& create(Document&);
 
     void setPositionFromValue();
     void dragFrom(const LayoutPoint&);
@@ -63,7 +62,7 @@ private:
 
     NODELETE bool isSliderThumbElement() const final { return true; }
 
-    Ref<Element> cloneElementWithoutAttributesAndChildren(Document&, CustomElementRegistry*) const final;
+    Element& cloneElementWithoutAttributesAndChildren(Document&, CustomElementRegistry*) const final;
     bool isDisabledFormControl() const final;
     bool matchesReadWritePseudoClass() const final;
 
@@ -109,10 +108,9 @@ private:
 // --------------------------------
 
 class SliderContainerElement final : public HTMLDivElement {
-    WTF_MAKE_TZONE_ALLOCATED(SliderContainerElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SliderContainerElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SliderContainerElement);
 public:
-    static Ref<SliderContainerElement> create(Document&);
+    static SliderContainerElement& create(Document&);
 
 private:
     explicit SliderContainerElement(Document&);

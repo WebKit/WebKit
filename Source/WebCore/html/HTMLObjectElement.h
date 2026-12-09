@@ -30,12 +30,13 @@ namespace WebCore {
 class HTMLFormElement;
 
 class HTMLObjectElement final : public HTMLPlugInElement, public FormListedElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLObjectElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLObjectElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLObjectElement);
 public:
     USING_CAN_MAKE_WEAKPTR(HTMLPlugInElement);
+    // Weak pointer factories besides EventTarget's, cleared when a GC finds the node dead (phase3-spec §7.4).
+    using GCWeakPtrBases = GCWeakPtrBaseList<FormListedElement>;
 
-    static Ref<HTMLObjectElement> create(const QualifiedName&, Document&);
+    static HTMLObjectElement& create(const QualifiedName&, Document&);
 
     NODELETE bool hasFallbackContent() const;
     bool useFallbackContent() const final { return m_useFallbackContent; }

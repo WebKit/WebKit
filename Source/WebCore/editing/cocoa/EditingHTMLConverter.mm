@@ -94,7 +94,7 @@ using ElementCache = WeakHashMap<Element, Data, WeakPtrImplWithEventTargetData>;
 
 static String preferredFilenameForElement(const HTMLImageElement& element)
 {
-    if (RefPtr attachment = element.attachmentElement()) {
+    if (GCKeepAlivePtr attachment = element.attachmentElement()) {
         if (auto title = attachment->attachmentTitle(); !title.isEmpty())
             return title;
     }
@@ -333,7 +333,7 @@ static void associateElementWithTextLists(Element* element, ElementCache<RefPtr<
     if (CheckedPtr renderer = element->renderer())
         list.styleType = renderer->style().listStyleType();
 
-    if (RefPtr olElement = dynamicDowncast<HTMLOListElement>(element))
+    if (auto* olElement = dynamicDowncast<HTMLOListElement>(element))
         list.startingItemNumber = olElement->start();
 
     RetainPtr nsTextList = list.createTextList();
@@ -472,13 +472,13 @@ static AttributedString editingAttributedStringInternal(const SimpleRange& range
     for (TextIterator it { range, behaviors }; !it.atEnd(); it.advance()) {
         RefPtr node = it.node();
 
-        if (RefPtr imageElement = dynamicDowncast<HTMLImageElement>(node.get()); imageElement && includedElements.contains(IncludedElement::Images)) {
+        if (auto* imageElement = dynamicDowncast<HTMLImageElement>(node.get()); imageElement && includedElements.contains(IncludedElement::Images)) {
             RetainPtr attachmentAttributedString = attributedStringWithAttachmentForElement(*imageElement);
             [string appendAttributedString:attachmentAttributedString.get()];
             stringLength += [attachmentAttributedString length];
         }
 
-        if (RefPtr attachmentElement = dynamicDowncast<HTMLAttachmentElement>(node.get()); attachmentElement && includedElements.contains(IncludedElement::Attachments)) {
+        if (auto* attachmentElement = dynamicDowncast<HTMLAttachmentElement>(node.get()); attachmentElement && includedElements.contains(IncludedElement::Attachments)) {
             RetainPtr attachmentAttributedString = attributedStringWithAttachmentForElement(*attachmentElement);
             [string appendAttributedString:attachmentAttributedString.get()];
             stringLength += [attachmentAttributedString length];

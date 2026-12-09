@@ -30,10 +30,11 @@ namespace WebCore {
 class RenderMarquee;
 
 class HTMLMarqueeElement final : public HTMLElement, public ActiveDOMObject {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLMarqueeElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLMarqueeElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLMarqueeElement);
 public:
-    static Ref<HTMLMarqueeElement> create(const QualifiedName&, Document&);
+    // Weak pointer factories besides EventTarget's, cleared when a GC finds the node dead (phase3-spec §7.4).
+    using GCWeakPtrBases = GCWeakPtrBaseList<ContextDestructionObserver>;
+    static HTMLMarqueeElement& create(const QualifiedName&, Document&);
 
     // ActiveDOMObject.
     void ref() const final { HTMLElement::ref(); }

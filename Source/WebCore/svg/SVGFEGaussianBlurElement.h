@@ -29,10 +29,9 @@
 namespace WebCore {
 
 class SVGFEGaussianBlurElement final : public SVGFilterPrimitiveStandardAttributes {
-    WTF_MAKE_TZONE_ALLOCATED(SVGFEGaussianBlurElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGFEGaussianBlurElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGFEGaussianBlurElement);
 public:
-    static Ref<SVGFEGaussianBlurElement> create(const QualifiedName&, Document&);
+    static SVGFEGaussianBlurElement& create(const QualifiedName&, Document&);
 
     void setStdDeviation(float stdDeviationX, float stdDeviationY);
 

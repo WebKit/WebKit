@@ -38,11 +38,11 @@ namespace WebCore {
 class DOMTokenList;
 
 class HTMLOutputElement final : public HTMLFormControlElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLOutputElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLOutputElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLOutputElement);
 public:
-    static Ref<HTMLOutputElement> create(const QualifiedName&, Document&);
-    static Ref<HTMLOutputElement> create(Document&);
+    template<typename Visitor> void visitGCMembers(Visitor&) const; // + its GCMembers (phase3-spec §8.2)
+    static HTMLOutputElement& create(const QualifiedName&, Document&);
+    static HTMLOutputElement& create(Document&);
     ~HTMLOutputElement();
 
     String value() const;
@@ -65,7 +65,7 @@ private:
     void reset() final;
 
     String m_defaultValueOverride;
-    const std::unique_ptr<DOMTokenList> m_forTokens;
+    GCMember<DOMTokenList> m_forTokens; // Traced (visitGCMembers).
 };
 
 } // namespace WebCore

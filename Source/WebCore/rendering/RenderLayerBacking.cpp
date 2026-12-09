@@ -161,7 +161,7 @@ CanvasCompositingStrategy canvasCompositingStrategy(const RenderObject& renderer
 {
     ASSERT(renderer.isRenderHTMLCanvas());
     CheckedRef canvasRenderer = downcast<RenderHTMLCanvas>(renderer);
-    RefPtr context = protect(canvasRenderer->canvasElement())->renderingContext();
+    RefPtr context = canvasRenderer->canvasElement().renderingContext();
     if (canvasRenderer->hasDrawableContent() && !(context && context->delegatesDisplay()))
         return CanvasPaintedToLayer;
     if (!context)
@@ -707,7 +707,7 @@ void RenderLayerBacking::createPrimaryGraphicsLayer()
 
 #if USE(CA)
     if (!compositor().acceleratedDrawingEnabled() && renderer().isRenderHTMLCanvas()) {
-        const RefPtr canvas = downcast<HTMLCanvasElement>(renderer().element());
+        const GCKeepAlivePtr canvas = downcast<HTMLCanvasElement>(renderer().element());
         if (canvas->shouldAccelerate())
             graphicsLayer->setAcceleratesDrawing(true);
     }
@@ -762,7 +762,7 @@ void RenderLayerBacking::destroyGraphicsLayers()
 {
     if (RefPtr graphicsLayer = m_graphicsLayer) {
         if (graphicsLayer->hasContentsDisplayDelegate()) {
-            if (RefPtr canvas = dynamicDowncast<HTMLCanvasElement>(renderer().element())) {
+            if (GCKeepAlivePtr canvas = dynamicDowncast<HTMLCanvasElement>(renderer().element())) {
                 if (RefPtr context = canvas->renderingContext())
                     context->clearContentsFromLayer();
             }
@@ -1195,7 +1195,7 @@ void RenderLayerBacking::updateAppleVisualEffect(const Style::ComputedStyle& sty
 
     visualEffectData.effect = style.appleVisualEffect();
     visualEffectData.contextEffect = style.usedAppleVisualEffectForSubtree();
-    visualEffectData.colorScheme = protect(renderer().document())->useDarkAppearance(&style) ? AppleVisualEffectData::ColorScheme::Dark : AppleVisualEffectData::ColorScheme::Light;
+    visualEffectData.colorScheme = renderer().document().useDarkAppearance(&style) ? AppleVisualEffectData::ColorScheme::Dark : AppleVisualEffectData::ColorScheme::Light;
 
 #if HAVE(MATERIAL_HOSTING)
     if (appleVisualEffectIsHostedMaterial(style.appleVisualEffect())) {
@@ -1577,7 +1577,7 @@ bool RenderLayerBacking::updateConfiguration(const RenderLayer* compositingAnces
 
 #if ENABLE(VIDEO)
     else if (CheckedPtr renderVideo = dynamicDowncast<RenderVideo>(renderer); renderVideo && renderVideo->shouldDisplayVideo()) {
-        Ref videoElement = downcast<HTMLVideoElement>(*renderer->element());
+        GCKeepAliveRef videoElement = downcast<HTMLVideoElement>(*renderer->element());
         if (graphicsLayer->layerMode() == GraphicsLayer::LayerMode::LayerHostingContextId
 #if ENABLE(GPU_PROCESS)
             && videoElement->document().settings().blockMediaLayerRehostingInWebContentProcess()
@@ -1594,7 +1594,7 @@ bool RenderLayerBacking::updateConfiguration(const RenderLayer* compositingAnces
     else if (RefPtr remoteFrame = is<RenderWidget>(renderer) ? downcast<RenderWidget>(renderer).remoteFrame() : nullptr; remoteFrame && remoteFrame->layerHostingContextIdentifier())
         graphicsLayer->setContentsToPlatformLayerHost(*remoteFrame->layerHostingContextIdentifier());
     else if (shouldSetContentsDisplayDelegate()) {
-        RefPtr canvas = downcast<HTMLCanvasElement>(renderer->element());
+        GCKeepAlivePtr canvas = downcast<HTMLCanvasElement>(renderer->element());
         if (RefPtr context = canvas->renderingContext())
             context->setContentsToLayer(graphicsLayer);
 
@@ -1602,7 +1602,7 @@ bool RenderLayerBacking::updateConfiguration(const RenderLayer* compositingAnces
     }
 #if ENABLE(MODEL_ELEMENT)
     else if (is<RenderModel>(renderer)) {
-        RefPtr element = downcast<HTMLModelElement>(renderer->element());
+        GCKeepAlivePtr element = downcast<HTMLModelElement>(renderer->element());
 
         auto modelBackgroundColor = blendSourceOver(renderer->theme().systemColor(CSSValueID::Canvas, renderer->styleColorOptions(StyleColorOptionsPurpose::Rendering)), rendererBackgroundColor());
         element->configureGraphicsLayer(graphicsLayer, modelBackgroundColor);
@@ -2174,7 +2174,7 @@ void RenderLayerBacking::updateGeometry(const RenderLayer* compositedAncestor)
 
 #if ENABLE(MODEL_ELEMENT)
     if (is<RenderModel>(renderer))
-        protect(downcast<HTMLModelElement>(renderer->element()))->sizeMayHaveChanged();
+        downcast<HTMLModelElement>(renderer->element())->sizeMayHaveChanged();
 #endif
 
 #if ENABLE(SPATIAL_PORTAL)
@@ -2720,7 +2720,7 @@ void RenderLayerBacking::updateDrawsContent(PaintedContentsInfo& contentsInfo)
     }
 
 #if HAVE(SUPPORT_HDR_DISPLAY)
-    if (protect(renderer().document())->drawsHDRContent())
+    if (renderer().document().drawsHDRContent())
         contentsInfo.setDetectsHDRContent();
 #endif
 
@@ -4699,7 +4699,7 @@ GraphicsLayer* RenderLayerBacking::childForSuperlayers() const
     if (m_owningLayer.isRenderViewLayer()) {
         // If the document element is captured, then the RenderView's layer will get attached
         // into the view-transition tree, and we instead want to attach the root of the VT tree to our ancestor.
-        if (protect(m_owningLayer.renderer().document())->activeViewTransitionCapturedDocumentElement()) {
+        if (m_owningLayer.renderer().document().activeViewTransitionCapturedDocumentElement()) {
             if (WeakPtr viewTransitionContainingBlock = m_owningLayer.renderer().view().viewTransitionContainingBlock(); viewTransitionContainingBlock && viewTransitionContainingBlock->hasLayer() && viewTransitionContainingBlock->layer()->backing())
                 return viewTransitionContainingBlock->layer()->backing()->childForSuperlayers();
         }

@@ -24,6 +24,7 @@
 
 #include "CSSPathValue.h"
 #include "ContainerNodeInlines.h"
+#include "JSSVGPathElement.h"
 #include "LegacyRenderSVGPath.h"
 #include "LegacyRenderSVGResource.h"
 #include "MutableStyleProperties.h"
@@ -43,7 +44,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGPathElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(SVGPathElement);
 
 class PathCache {
 public:
@@ -110,9 +111,9 @@ inline SVGPathElement::SVGPathElement(const QualifiedName& tagName, Document& do
     }
 }
 
-Ref<SVGPathElement> SVGPathElement::create(const QualifiedName& tagName, Document& document)
+SVGPathElement& SVGPathElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new SVGPathElement(tagName, document));
+    return *new SVGPathElement(tagName, document);
 }
 
 void SVGPathElement::attributeChanged(const QualifiedName& name, const AtomString& oldValue, const AtomString& newValue, AttributeModificationReason attributeModificationReason)
@@ -127,7 +128,7 @@ void SVGPathElement::attributeChanged(const QualifiedName& name, const AtomStrin
         else if (pathBaseVal->parse(newValue))
             cache.add(newValue, pathBaseVal->existingPathByteStream().data());
         else
-            protect(protect(document())->svgExtensions())->reportError(makeString("Problem parsing d=\""_s, newValue, "\""_s));
+            protect(keepAlive(document())->svgExtensions())->reportError(makeString("Problem parsing d=\""_s, newValue, "\""_s));
     }
 
     SVGGeometryElement::attributeChanged(name, oldValue, newValue, attributeModificationReason);
@@ -167,9 +168,9 @@ void SVGPathElement::invalidatePathDependencies()
     // <mpath> and <textPath> dependencies are not handled in markForLayoutAndParentResourceInvalidation
     // when this <path> has no renderer, so we update them manually.
     for (auto& element : referencingElements()) {
-        if (RefPtr mpathElement = dynamicDowncast<SVGMPathElement>(element.get()))
+        if (auto* mpathElement = dynamicDowncast<SVGMPathElement>(element.get()))
             mpathElement->targetPathChanged();
-        else if (RefPtr textPathElement = dynamicDowncast<SVGTextPathElement>(element.get()))
+        else if (auto* textPathElement = dynamicDowncast<SVGTextPathElement>(element.get()))
             textPathElement->updateSVGRendererForElementChange();
     }
 }
@@ -189,14 +190,14 @@ void SVGPathElement::removingSteps(RemovalType removalType, ContainerNode& oldPa
 
 float SVGPathElement::getTotalLength() const
 {
-    protect(document())->updateLayoutIgnorePendingStylesheets({ LayoutOptions::TreatContentVisibilityHiddenAsVisible, LayoutOptions::TreatContentVisibilityAutoAsVisible }, this);
+    document().updateLayoutIgnorePendingStylesheets({ LayoutOptions::TreatContentVisibilityHiddenAsVisible, LayoutOptions::TreatContentVisibilityAutoAsVisible }, this);
 
     return getTotalLengthOfSVGPathByteStream(pathByteStream());
 }
 
 ExceptionOr<Ref<SVGPoint>> SVGPathElement::getPointAtLength(float distance) const
 {
-    protect(document())->updateLayoutIgnorePendingStylesheets({ LayoutOptions::TreatContentVisibilityHiddenAsVisible, LayoutOptions::TreatContentVisibilityAutoAsVisible }, this);
+    document().updateLayoutIgnorePendingStylesheets({ LayoutOptions::TreatContentVisibilityHiddenAsVisible, LayoutOptions::TreatContentVisibilityAutoAsVisible }, this);
 
     // Spec: If it is not able to compute the total length of path, then throw.
     if (pathByteStream().isEmpty())
@@ -211,7 +212,7 @@ ExceptionOr<Ref<SVGPoint>> SVGPathElement::getPointAtLength(float distance) cons
 
 unsigned SVGPathElement::getPathSegAtLength(float length) const
 {
-    protect(document())->updateLayoutIgnorePendingStylesheets({ LayoutOptions::TreatContentVisibilityHiddenAsVisible, LayoutOptions::TreatContentVisibilityAutoAsVisible }, this);
+    document().updateLayoutIgnorePendingStylesheets({ LayoutOptions::TreatContentVisibilityHiddenAsVisible, LayoutOptions::TreatContentVisibilityAutoAsVisible }, this);
 
     return getSVGPathSegAtLengthFromSVGPathByteStream(pathByteStream(), length);
 }
@@ -219,7 +220,7 @@ unsigned SVGPathElement::getPathSegAtLength(float length) const
 FloatRect SVGPathElement::getBBox(StyleUpdateStrategy styleUpdateStrategy)
 {
     if (styleUpdateStrategy == StyleUpdateStrategy::Allow)
-        protect(document())->updateLayoutIgnorePendingStylesheets({ LayoutOptions::TreatContentVisibilityHiddenAsVisible, LayoutOptions::TreatContentVisibilityAutoAsVisible }, this);
+        document().updateLayoutIgnorePendingStylesheets({ LayoutOptions::TreatContentVisibilityHiddenAsVisible, LayoutOptions::TreatContentVisibilityAutoAsVisible }, this);
 
     // FIXME: Eventually we should support getBBox for detached elements.
     // FIXME: If the path is null it means we're calling getBBox() before laying out this element,

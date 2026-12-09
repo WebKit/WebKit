@@ -35,7 +35,7 @@
 namespace WebCore {
 
 class WebKitMediaKeyMessageEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(WebKitMediaKeyMessageEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(WebKitMediaKeyMessageEvent);
 public:
     virtual ~WebKitMediaKeyMessageEvent();
 
@@ -57,6 +57,9 @@ public:
     Uint8Array* message() const LIFETIME_BOUND { return m_message.get(); }
     WebCoreOpaqueRoot opaqueRoot() const { return WebCoreOpaqueRoot { static_cast<JSC::ArrayBufferView*>(m_message.get()) }; }
     String destinationURL() const { return m_destinationURL; }
+
+    // The typed array view's wrapper is reachable through this opaque root (replaces [GenerateAddOpaqueRoot]).
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
 
 private:
     WebKitMediaKeyMessageEvent(const AtomString& type, Uint8Array* message, const String& destinationURL);

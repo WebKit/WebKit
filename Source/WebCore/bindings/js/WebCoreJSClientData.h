@@ -42,6 +42,7 @@ namespace WebCore {
 
 class ExtendedDOMClientIsoSubspaces;
 class ExtendedDOMIsoSubspaces;
+class GCDOMHeap;
 
 DECLARE_ALLOCATOR_WITH_HEAP_IDENTIFIER(JSHeapData);
 
@@ -51,9 +52,11 @@ class JSHeapData {
     friend class JSVMClientData;
 public:
     JSHeapData(JSC::Heap&);
+    ~JSHeapData();
 
     Lock& lock() LIFETIME_BOUND { return m_lock; }
     ExtendedDOMIsoSubspaces& subspaces() LIFETIME_BOUND { return m_subspaces; }
+    GCDOMHeap& gcDOMHeap() LIFETIME_BOUND { return m_gcDOMHeap; }
 
     Vector<JSC::IsoSubspace*>& outputConstraintSpaces() LIFETIME_BOUND { return m_outputConstraintSpaces; }
 
@@ -126,6 +129,7 @@ private:
     JSC::IsoSubspace m_idbSerializationSpace;
 
     const UniqueRef<ExtendedDOMIsoSubspaces> m_subspaces;
+    const UniqueRef<GCDOMHeap> m_gcDOMHeap;
     Vector<JSC::IsoSubspace*> m_outputConstraintSpaces;
     Vector<std::pair<JSC::IsoSubspace*, ReconcileWeakReferencesAtGCEndFunction>> m_weakReconciliationSpaces;
 };

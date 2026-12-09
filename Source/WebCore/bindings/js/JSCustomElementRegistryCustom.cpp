@@ -143,7 +143,7 @@ JSValue JSCustomElementRegistry::define(JSGlobalObject& lexicalGlobalObject, Cal
         elementInterface->setDisconnectedCallback(disconnectedCallback);
     RETURN_IF_EXCEPTION(scope, { });
 
-    RefPtr document = dynamicDowncast<Document>(registry.scriptExecutionContext());
+    GCKeepAlivePtr document = dynamicDowncast<Document>(registry.scriptExecutionContext());
     bool moveBeforeEnabled = document && document->settings().moveBeforeEnabled();
     if (moveBeforeEnabled) {
         auto* connectedMoveCallback = getCustomElementCallback(lexicalGlobalObject, prototypeObject, JSC::Identifiers::connectedMoveCallbackAtom());

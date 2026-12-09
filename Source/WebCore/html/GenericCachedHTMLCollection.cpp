@@ -29,10 +29,26 @@
 #include "CachedHTMLCollectionInlines.h"
 #include "HTMLNames.h"
 #include "HTMLOptionElement.h"
+#include "JSHTMLCollection.h"
 
 namespace WebCore {
 
 using namespace HTMLNames;
+
+template<> constinit const GCTypeInfo GenericCachedHTMLCollection<CollectionType::NodeChildren>::s_gcTypeInfo = makeGCTypeInfo<GenericCachedHTMLCollection<CollectionType::NodeChildren>, JSHTMLCollection>("GenericCachedHTMLCollection<NodeChildren>"_s);
+template<> constinit const GCTypeInfo GenericCachedHTMLCollection<CollectionType::TRCells>::s_gcTypeInfo = makeGCTypeInfo<GenericCachedHTMLCollection<CollectionType::TRCells>, JSHTMLCollection>("GenericCachedHTMLCollection<TRCells>"_s);
+template<> constinit const GCTypeInfo GenericCachedHTMLCollection<CollectionType::TSectionRows>::s_gcTypeInfo = makeGCTypeInfo<GenericCachedHTMLCollection<CollectionType::TSectionRows>, JSHTMLCollection>("GenericCachedHTMLCollection<TSectionRows>"_s);
+template<> constinit const GCTypeInfo GenericCachedHTMLCollection<CollectionType::TableTBodies>::s_gcTypeInfo = makeGCTypeInfo<GenericCachedHTMLCollection<CollectionType::TableTBodies>, JSHTMLCollection>("GenericCachedHTMLCollection<TableTBodies>"_s);
+template<> constinit const GCTypeInfo GenericCachedHTMLCollection<CollectionType::SelectedOptions>::s_gcTypeInfo = makeGCTypeInfo<GenericCachedHTMLCollection<CollectionType::SelectedOptions>, JSHTMLCollection>("GenericCachedHTMLCollection<SelectedOptions>"_s);
+template<> constinit const GCTypeInfo GenericCachedHTMLCollection<CollectionType::MapAreas>::s_gcTypeInfo = makeGCTypeInfo<GenericCachedHTMLCollection<CollectionType::MapAreas>, JSHTMLCollection>("GenericCachedHTMLCollection<MapAreas>"_s);
+template<> constinit const GCTypeInfo GenericCachedHTMLCollection<CollectionType::DocImages>::s_gcTypeInfo = makeGCTypeInfo<GenericCachedHTMLCollection<CollectionType::DocImages>, JSHTMLCollection>("GenericCachedHTMLCollection<DocImages>"_s);
+template<> constinit const GCTypeInfo GenericCachedHTMLCollection<CollectionType::DocScripts>::s_gcTypeInfo = makeGCTypeInfo<GenericCachedHTMLCollection<CollectionType::DocScripts>, JSHTMLCollection>("GenericCachedHTMLCollection<DocScripts>"_s);
+template<> constinit const GCTypeInfo GenericCachedHTMLCollection<CollectionType::DocForms>::s_gcTypeInfo = makeGCTypeInfo<GenericCachedHTMLCollection<CollectionType::DocForms>, JSHTMLCollection>("GenericCachedHTMLCollection<DocForms>"_s);
+template<> constinit const GCTypeInfo GenericCachedHTMLCollection<CollectionType::DocEmbeds>::s_gcTypeInfo = makeGCTypeInfo<GenericCachedHTMLCollection<CollectionType::DocEmbeds>, JSHTMLCollection>("GenericCachedHTMLCollection<DocEmbeds>"_s);
+template<> constinit const GCTypeInfo GenericCachedHTMLCollection<CollectionType::DocLinks>::s_gcTypeInfo = makeGCTypeInfo<GenericCachedHTMLCollection<CollectionType::DocLinks>, JSHTMLCollection>("GenericCachedHTMLCollection<DocLinks>"_s);
+template<> constinit const GCTypeInfo GenericCachedHTMLCollection<CollectionType::DocAnchors>::s_gcTypeInfo = makeGCTypeInfo<GenericCachedHTMLCollection<CollectionType::DocAnchors>, JSHTMLCollection>("GenericCachedHTMLCollection<DocAnchors>"_s);
+template<> constinit const GCTypeInfo GenericCachedHTMLCollection<CollectionType::DataListOptions>::s_gcTypeInfo = makeGCTypeInfo<GenericCachedHTMLCollection<CollectionType::DataListOptions>, JSHTMLCollection>("GenericCachedHTMLCollection<DataListOptions>"_s);
+template<> constinit const GCTypeInfo GenericCachedHTMLCollection<CollectionType::FieldSetElements>::s_gcTypeInfo = makeGCTypeInfo<GenericCachedHTMLCollection<CollectionType::FieldSetElements>, JSHTMLCollection>("GenericCachedHTMLCollection<FieldSetElements>"_s);
 
 template <CollectionType type>
 GenericCachedHTMLCollection<type>::GenericCachedHTMLCollection(ContainerNode& base, CollectionType collectionType)

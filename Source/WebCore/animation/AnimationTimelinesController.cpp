@@ -131,7 +131,7 @@ void AnimationTimelinesController::updateAnimationsAndSendEvents(ReducedResoluti
 
     m_frameRateAligner.beginUpdate(timestamp, previousTimelineFrameRate);
 
-    Ref document = this->document();
+    GCKeepAliveRef document = this->document();
     auto shouldDispatchProgressEvents = protect(document->settings())->webAnimationsCustomEffectsEnabled() ? WebAnimation::ShouldDispatchProgressEvent::Yes : WebAnimation::ShouldDispatchProgressEvent::No;
 
     // 1. Update the current time of all timelines associated with document passing now as the timestamp.
@@ -151,7 +151,7 @@ void AnimationTimelinesController::updateAnimationsAndSendEvents(ReducedResoluti
         if (RefPtr scrollTimeline = dynamicDowncast<ScrollTimeline>(timeline))
             m_updatedScrollTimelines.append(*scrollTimeline);
 
-        for (auto& animation : copyToVector(timeline->relevantAnimations())) {
+        for (auto& animation : timeline->copyOfRelevantAnimations()) {
             if (animation->isSkippedContentAnimation())
                 continue;
 
@@ -282,7 +282,7 @@ bool AnimationTimelinesController::hasProgressBasedScrollDrivenAnimation() const
         if (!timeline->isProgressBased())
             continue;
         for (auto& animation : timeline->relevantAnimations()) {
-            RefPtr effect = animation->keyframeEffect();
+            RefPtr effect = animation.keyframeEffect();
             if (effect && !effect->isCompletelyAccelerated())
                 return true;
         }
@@ -381,7 +381,7 @@ void AnimationTimelinesController::cacheCurrentTime(ReducedResolutionSeconds new
     // start time.
     if (!m_pendingAnimationsProcessingTaskCancellationGroup.hasPendingTask()) {
         CancellableTask task(m_pendingAnimationsProcessingTaskCancellationGroup, std::bind(&AnimationTimelinesController::processPendingAnimations, this));
-        protect(protect(document())->eventLoop())->queueTask(TaskSource::InternalAsyncTask, WTF::move(task));
+        protect(keepAlive(document())->eventLoop())->queueTask(TaskSource::InternalAsyncTask, WTF::move(task));
     }
 
     if (!m_isSuspended) {

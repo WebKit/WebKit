@@ -56,7 +56,12 @@ public:
     bool isMonotonic() const { return !m_duration; }
     bool isProgressBased() const { return !isMonotonic(); }
 
-    const AnimationCollection& relevantAnimations() const LIFETIME_BOUND { return m_animations; }
+    // Weak (GC DOM): a timeline does not keep its animations alive. A running animation is kept by its
+    // target element, its pending events, or, once JS has seen it, its pending activity; one that none
+    // of these keeps is unobservable (the JS-observable tests are WebAnimation::virtualHasPendingActivity()).
+    const WeakAnimationCollection& relevantAnimations() const LIFETIME_BOUND { return m_animations; }
+    Vector<Ref<WebAnimation>> copyOfRelevantAnimations() const;
+    bool hasRelevantAnimations() const;
 
     virtual void animationTimingDidChange(WebAnimation&);
     virtual void removeAnimation(WebAnimation&);
@@ -94,7 +99,7 @@ protected:
     virtual Ref<AcceleratedTimeline> createAcceleratedRepresentation() const;
 #endif
 
-    AnimationCollection m_animations;
+    WeakAnimationCollection m_animations;
 
 #if ENABLE(THREADED_ANIMATIONS)
     TimelineIdentifier m_acceleratedTimelineIdentifier;

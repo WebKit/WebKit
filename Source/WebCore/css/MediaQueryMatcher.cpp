@@ -88,7 +88,7 @@ RefPtr<MediaQueryList> MediaQueryMatcher::matchMedia(const String& query)
 
     auto queries = MQ::MediaQueryParser::parse(query, protect(m_document)->cssParserContext());
     bool matches = evaluate(queries);
-    return MediaQueryList::create(protect(*m_document), *this, WTF::move(queries), matches);
+    return MediaQueryList::create(*m_document, *this, WTF::move(queries), matches);
 }
 
 void MediaQueryMatcher::evaluateAll(EventMode eventMode)

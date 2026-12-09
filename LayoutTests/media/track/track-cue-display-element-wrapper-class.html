@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>A cue's display box (a div) is wrapped as an HTMLDivElement</title>
+    <script src=../media-file.js></script>
+    <script src=../video-test.js></script>
+    <script>
+    if (window.testRunner)
+        testRunner.dumpAsText();
+
+    function displayBox() {
+        // The VTTCueBox: the [useragentpart="cue"] div that holds the backdrop and the cue's text.
+        return internals.shadowRoot(video).querySelector('[useragentpart="cue"]');
+    }
+
+    function findBox(triesLeft) {
+        window.box = displayBox();
+        if (!box) {
+            if (triesLeft) {
+                setTimeout(() => findBox(triesLeft - 1), 20);
+                return;
+            }
+            consoleWrite('FAIL: Could not find the cue display box in the shadow root.');
+            endTest();
+            return;
+        }
+        testExpected('box.localName', 'div');
+        testExpected('box instanceof HTMLDivElement', true);
+        testExpected('Object.getPrototypeOf(box) === HTMLDivElement.prototype', true);
+        endTest();
+    }
+
+    window.addEventListener('load', () => {
+        findMediaElement();
+        const track = video.addTextTrack('captions', 'test', 'en');
+        track.mode = 'showing';
+        track.addCue(new VTTCue(0, 100, 'cue text'));
+        video.src = findMediaFile('video', '../content/test');
+
+        waitForEvent('canplaythrough', () => { video.currentTime = 0.5; });
+        waitForEvent('seeked', () => findBox(100));
+    });
+    </script>
+</head>
+<body>
+    <video muted></video>
+</body>
+</html>

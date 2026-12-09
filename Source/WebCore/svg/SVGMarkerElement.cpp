@@ -25,6 +25,7 @@
 #include "SVGMarkerElement.h"
 
 #include "ContainerNodeInlines.h"
+#include "JSSVGMarkerElement.h"
 #include "LegacyRenderSVGResourceMarker.h"
 #include "NodeDocument.h"
 #include "NodeName.h"
@@ -37,7 +38,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGMarkerElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(SVGMarkerElement);
 
 inline SVGMarkerElement::SVGMarkerElement(const QualifiedName& tagName, Document& document)
     : SVGElement(tagName, document, PropertyRegistry::singleton())
@@ -58,9 +59,9 @@ inline SVGMarkerElement::SVGMarkerElement(const QualifiedName& tagName, Document
     }
 }
 
-Ref<SVGMarkerElement> SVGMarkerElement::create(const QualifiedName& tagName, Document& document)
+SVGMarkerElement& SVGMarkerElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new SVGMarkerElement(tagName, document));
+    return *new SVGMarkerElement(tagName, document);
 }
 
 AffineTransform SVGMarkerElement::viewBoxToViewTransform(float viewWidth, float viewHeight) const

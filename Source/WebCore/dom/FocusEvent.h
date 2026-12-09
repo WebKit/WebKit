@@ -34,7 +34,7 @@ namespace WebCore {
 class Node;
 
 class FocusEvent final : public UIEvent {
-    WTF_MAKE_TZONE_ALLOCATED(FocusEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(FocusEvent);
 public:
     static Ref<FocusEvent> create(const AtomString& type, CanBubble canBubble, IsCancelable cancelable, RefPtr<WindowProxy>&& view, int detail, RefPtr<EventTarget>&& relatedTarget)
     {
@@ -60,14 +60,20 @@ public:
     EventTarget* relatedTarget() const LIFETIME_BOUND final { return m_relatedTarget.get(); }
     String debugDescription() const final;
 
+    template<typename Visitor> void visitGCMembers(Visitor& visitor) const
+    {
+        UIEvent::visitGCMembers(visitor);
+        m_relatedTarget.visit(visitor, *this);
+    }
+
 private:
     FocusEvent();
     FocusEvent(const AtomString& type, CanBubble, IsCancelable, RefPtr<WindowProxy>&&, int, RefPtr<EventTarget>&&);
     FocusEvent(const AtomString& type, Init&&);
 
-    void setRelatedTarget(RefPtr<EventTarget>&& relatedTarget) final { m_relatedTarget = WTF::move(relatedTarget); }
+    void setRelatedTarget(EventTarget* relatedTarget) final { m_relatedTarget.set(*this, relatedTarget); }
 
-    RefPtr<EventTarget> m_relatedTarget;
+    GCMember<EventTarget> m_relatedTarget;
 };
 
 } // namespace WebCore

@@ -29,11 +29,12 @@
 #if ENABLE(WEB_RTC)
 
 #include "EventNames.h"
+#include "JSRTCDTMFToneChangeEvent.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(RTCDTMFToneChangeEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(RTCDTMFToneChangeEvent);
 
 Ref<RTCDTMFToneChangeEvent> RTCDTMFToneChangeEvent::create(const String& tone)
 {

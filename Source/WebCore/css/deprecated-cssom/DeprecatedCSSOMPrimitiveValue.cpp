@@ -384,14 +384,14 @@ ExceptionOr<Ref<DeprecatedCSSOMCounter>> DeprecatedCSSOMPrimitiveValue::getCount
 ExceptionOr<Ref<DeprecatedCSSOMRect>> DeprecatedCSSOMPrimitiveValue::getRectValue() const
 {
     if (auto* clipRect = std::get_if<CSS::ClipRect>(&m_data->value))
-        return DeprecatedCSSOMRect::create(*clipRect, m_owner);
+        return DeprecatedCSSOMRect::create(*clipRect, ownerOrStandIn());
     return Exception { ExceptionCode::InvalidAccessError };
 }
 
 ExceptionOr<Ref<DeprecatedCSSOMRGBColor>> DeprecatedCSSOMPrimitiveValue::getRGBColorValue() const
 {
     if (auto* color = std::get_if<CSS::Color>(&m_data->value))
-        return DeprecatedCSSOMRGBColor::create(color->absoluteColor(), m_owner);
+        return DeprecatedCSSOMRGBColor::create(color->absoluteColor(), ownerOrStandIn());
     return Exception { ExceptionCode::InvalidAccessError };
 }
 

@@ -28,6 +28,7 @@
 #include <JavaScriptCore/HandleTypes.h>
 #include <JavaScriptCore/Strong.h>
 #include <WebCore/BufferSource.h>
+#include <WebCore/GCObject.h>
 #include <WebCore/JSDOMPromiseDeferredForward.h>
 #include <WebCore/StringAdaptors.h>
 #include <wtf/Brigand.h>
@@ -242,9 +243,26 @@ template<typename T> struct IDLWrapper : IDLType<Ref<T>> {
     static inline U& CLANG_POINTER_CONVERSION extractValueFromNullable(U* value) { return *value; }
 };
 
+// GC DOM: the bindings do not ref GC objects (phase 3 spec §10.1). Converting a JSValue to a GC interface
+// yields T& (T* if nullable), and the JSValue (a call argument, or the value being set) keeps the cell alive
+// for the call. The generator passes these on without .get() (CodeGeneratorJS.pm IsGCAllocatedInterfaceType).
+// T must be complete here to be seen as GC allocated; if it is not, the result is Ref<T>, as for other types.
+// The test must not be the IsGCAllocated concept: a callback header names IDLInterface<T> with T only
+// forward-declared, and clang caches a concept's satisfaction per translation unit, so IsGCAllocated<T>
+// would stay false in that file even where T is complete (gcCell(T&) would then not be callable).
+namespace IDLTypesDetail {
+template<typename T> constexpr bool isGCAllocatedIfComplete()
+{
+    if constexpr (requires { typename T::GCRootType; &T::s_gcTypeInfo; })
+        return true;
+    else
+        return false;
+}
+}
+
 template<typename T> struct IDLInterface : IDLWrapper<T> {
-    using ConversionResultType = Ref<T>;
-    using NullableConversionResultType = RefPtr<T>;
+    using ConversionResultType = std::conditional_t<IDLTypesDetail::isGCAllocatedIfComplete<T>(), T&, Ref<T>>;
+    using NullableConversionResultType = std::conditional_t<IDLTypesDetail::isGCAllocatedIfComplete<T>(), T*, RefPtr<T>>;
 };
 
 template<typename T> struct IDLCallbackInterface : IDLWrapper<T> {

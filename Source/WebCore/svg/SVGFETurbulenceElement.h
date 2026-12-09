@@ -92,10 +92,9 @@ struct SVGPropertyTraits<TurbulenceType> {
 };
 
 class SVGFETurbulenceElement final : public SVGFilterPrimitiveStandardAttributes {
-    WTF_MAKE_TZONE_ALLOCATED(SVGFETurbulenceElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGFETurbulenceElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGFETurbulenceElement);
 public:
-    static Ref<SVGFETurbulenceElement> create(const QualifiedName&, Document&);
+    static SVGFETurbulenceElement& create(const QualifiedName&, Document&);
 
     float baseFrequencyX() const { return m_baseFrequencyX->currentValue(); }
     float baseFrequencyY() const { return m_baseFrequencyY->currentValue(); }

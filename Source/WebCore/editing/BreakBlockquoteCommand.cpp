@@ -78,7 +78,7 @@ void BreakBlockquoteCommand::doApply()
         return;
 
     auto breakNode = [&] -> Ref<HTMLElement> {
-        auto lineBreak = HTMLBRElement::create(document());
+        Ref lineBreak = HTMLBRElement::create(document());
         RefPtr containerNode = pos.containerNode();
         if (!containerNode || !containerNode->renderStyle())
             return lineBreak;
@@ -90,7 +90,7 @@ void BreakBlockquoteCommand::doApply()
         if (parentStyle->writingMode().bidiDirection() == containerNode->renderStyle()->writingMode().bidiDirection())
             return lineBreak;
 
-        auto container = HTMLDivElement::create(document());
+        Ref container = HTMLDivElement::create(document());
         container->setAttributeWithoutSynchronization(dirAttr, autoAtom());
         container->appendChild(lineBreak);
         return container;
@@ -130,7 +130,7 @@ void BreakBlockquoteCommand::doApply()
     RefPtr startNode = pos.deprecatedNode();
     ASSERT(startNode);
     // Split at pos if in the middle of a text node.
-    if (RefPtr textNode = dynamicDowncast<Text>(*startNode)) {
+    if (auto* textNode = dynamicDowncast<Text>(*startNode)) {
         if (static_cast<unsigned>(pos.deprecatedEditingOffset()) >= textNode->length()) {
             if (RefPtr nextNode = NodeTraversal::next(*startNode))
                 startNode = WTF::move(nextNode);
@@ -151,11 +151,11 @@ void BreakBlockquoteCommand::doApply()
     
     // Build up list of ancestors in between the start node and the top blockquote.
     Vector<Ref<Element>> ancestors;
-    for (RefPtr node = startNode->parentElement(); node && node != topBlockquote; node = node->parentElement())
+    for (auto* node = startNode->parentElement(); node && node != topBlockquote; node = node->parentElement())
         ancestors.append(*node);
     
     // Insert a clone of the top blockquote after the break.
-    auto clonedBlockquote = topBlockquote->cloneElementWithoutChildren(document(), nullptr);
+    Ref clonedBlockquote = topBlockquote->cloneElementWithoutChildren(document(), nullptr);
     insertNodeAfter(clonedBlockquote.copyRef(), breakNode);
     
     // Clone startNode's ancestors into the cloned blockquote.
@@ -164,10 +164,10 @@ void BreakBlockquoteCommand::doApply()
     // or clonedBlockquote if ancestors is empty).
     RefPtr<Element> clonedAncestor = clonedBlockquote.copyRef();
     for (size_t i = ancestors.size(); i != 0; --i) {
-        auto clonedChild = protect(borrow(ancestors)[i - 1])->cloneElementWithoutChildren(document(), nullptr);
+        Ref clonedChild = borrow(ancestors)[i - 1]->cloneElementWithoutChildren(document(), nullptr);
         // Preserve list item numbering in cloned lists.
         if (clonedChild->isElementNode() && clonedChild->hasTagName(olTag)) {
-            RefPtr<Node> listChildNode = i > 1 ? ancestors[i - 2].ptr() : startNode.get();
+            GCKeepAlivePtr<Node> listChildNode = i > 1 ? ancestors[i - 2].ptr() : startNode.get();
             // The first child of the cloned list might not be a list item element,
             // find the first one so that we know where to start numbering.
             while (listChildNode && !listChildNode->hasTagName(liTag))
@@ -190,7 +190,7 @@ void BreakBlockquoteCommand::doApply()
         // This is so we can clone ancestor's siblings and place the clones
         // into the clone corresponding to the ancestor's parent.
         RefPtr<Element> ancestor;
-        RefPtr<Element> clonedParent;
+        GCKeepAlivePtr<Element> clonedParent;
         for (ancestor = ancestors.first().get(), clonedParent = clonedAncestor->parentElement();
             ancestor && ancestor != topBlockquote;
             ancestor = ancestor->parentElement(), clonedParent = clonedParent->parentElement()) {
@@ -200,8 +200,8 @@ void BreakBlockquoteCommand::doApply()
         }
 
         // If the startNode's original parent is now empty, remove it
-        Ref originalParent = ancestors.first();
-        if (!originalParent->hasChildNodes())
+        auto& originalParent = ancestors.first().get();
+        if (!originalParent.hasChildNodes())
             removeNode(originalParent);
     }
     

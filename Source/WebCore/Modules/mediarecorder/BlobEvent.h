@@ -33,7 +33,7 @@ namespace WebCore {
 class Blob;
     
 class BlobEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(BlobEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(BlobEvent);
 public:
     struct Init : EventInit {
         Ref<Blob> data;

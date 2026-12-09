@@ -162,7 +162,7 @@ StitchAction stitchActionFor(const RenderObject& renderer, const AccessibilityOb
         if (!ancestor)
             break;
 
-        if (RefPtr ancestorElement = dynamicDowncast<Element>(*ancestor)) {
+        if (auto* ancestorElement = dynamicDowncast<Element>(*ancestor)) {
             if (isStitchBreakingElement(*ancestorElement)) {
                 stitchBreakingAncestor = WTF::move(ancestor);
                 break;

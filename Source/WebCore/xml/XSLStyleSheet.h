@@ -28,7 +28,7 @@
 #include "StyleSheet.h"
 #include <libxml/parser.h>
 #include <libxslt/transform.h>
-#include <wtf/CheckedPtr.h>
+#include <wtf/WeakPtr.h>
 #include <wtf/Lock.h>
 #include <wtf/Ref.h>
 #include <wtf/ThreadAssertions.h>
@@ -113,7 +113,11 @@ private:
     mutable Lock m_opaqueRootLockForGC;
     // Only mutated on the main thread while holding m_opaqueRootLockForGC, so main-thread reads
     // use assertIsOwnerThread() instead of locking; the GC thread must lock even to read.
-    CheckedPtr<Node> m_ownerNode WTF_GUARDED_BY_LOCK(m_opaqueRootLockForGC);
+    // Weak so that the sheet, whose lifetime its JS wrapper can control, does not keep its owner
+    // node alive. The owner node still calls clearOwnerNode() before it goes away, so a GC thread
+    // holding the lock never observes this pointer while the node is being destroyed. WeakPtr::get()
+    // is allowed on GC threads (see WeakPtr::canSafelyBeUsed()).
+    WeakPtr<Node, WeakPtrImplWithEventTargetData> m_ownerNode WTF_GUARDED_BY_LOCK(m_opaqueRootLockForGC);
     WTF_DECLARE_OWNER_THREAD_ASSERTIONS(m_opaqueRootLockForGC, mainThreadLike);
     String m_originalURL;
     URL m_finalURL;

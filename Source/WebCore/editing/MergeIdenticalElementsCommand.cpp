@@ -47,10 +47,10 @@ void MergeIdenticalElementsCommand::doApply()
     m_atChild = m_element2->firstChild();
 
     Vector<Ref<Node>> children;
-    for (RefPtr child = m_element1->firstChild(); child; child = child->nextSibling())
+    for (auto* child = m_element1->firstChild(); child; child = child->nextSibling())
         children.append(*child);
 
-    for (Ref child : children)
+    for (GCKeepAliveRef child : children)
         m_element2->insertBefore(child, m_atChild.copyRef());
 
     m_element1->remove();
@@ -60,7 +60,7 @@ void MergeIdenticalElementsCommand::doUnapply()
 {
     RefPtr<Node> atChild = WTF::move(m_atChild);
 
-    RefPtr parent = m_element2->parentNode();
+    GCKeepAlivePtr parent = m_element2->parentNode();
     if (!parent || !parent->hasEditableStyle())
         return;
 
@@ -68,10 +68,10 @@ void MergeIdenticalElementsCommand::doUnapply()
         return;
 
     Vector<Ref<Node>> children;
-    for (RefPtr child = m_element2->firstChild(); child && child != atChild; child = child->nextSibling())
+    for (auto* child = m_element2->firstChild(); child && child != atChild; child = child->nextSibling())
         children.append(*child);
 
-    for (Ref child : children)
+    for (Node& child : children)
         m_element1->appendChild(child);
 }
 

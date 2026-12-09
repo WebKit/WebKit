@@ -58,7 +58,7 @@ void AttachmentLayout::layOutTitle(const RenderAttachment& attachment)
     baseline = CGRound(attachmentIconBackgroundSize + attachmentIconToTitleMargin + CTFontGetAscent(font.get()));
     wrappingWidth = attachmentTitleMaximumWidth;
     widthPadding = attachmentIconBackgroundSize;
-    String title = protect(attachment.attachmentElement())->attachmentTitleForDisplay();
+    String title = attachment.attachmentElement().attachmentTitleForDisplay();
     if (title.isEmpty())
         return;
     NSDictionary *textAttributes = @{

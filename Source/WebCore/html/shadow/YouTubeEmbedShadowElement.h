@@ -31,10 +31,9 @@
 namespace WebCore {
 
 class YouTubeEmbedShadowElement final : public HTMLDivElement {
-    WTF_MAKE_TZONE_ALLOCATED(YouTubeEmbedShadowElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(YouTubeEmbedShadowElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(YouTubeEmbedShadowElement);
 public:
-    static Ref<YouTubeEmbedShadowElement> create(Document&);
+    static YouTubeEmbedShadowElement& create(Document&);
 
     RenderPtr<RenderElement> createElementRenderer(UniqueRef<Style::ComputedStyle>&&, const RenderTreePosition&) final;
 

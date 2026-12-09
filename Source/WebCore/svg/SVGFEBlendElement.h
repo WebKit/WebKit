@@ -49,10 +49,9 @@ struct SVGPropertyTraits<BlendMode> {
 };
 
 class SVGFEBlendElement final : public SVGFilterPrimitiveStandardAttributes {
-    WTF_MAKE_TZONE_ALLOCATED(SVGFEBlendElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGFEBlendElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGFEBlendElement);
 public:
-    static Ref<SVGFEBlendElement> create(const QualifiedName&, Document&);
+    static SVGFEBlendElement& create(const QualifiedName&, Document&);
 
     String in1() const { return m_in1->currentValue(); }
     String in2() const { return m_in2->currentValue(); }

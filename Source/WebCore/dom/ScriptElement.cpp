@@ -93,7 +93,7 @@ ScriptElement::ScriptElement(Element& element, bool parserInserted, bool already
     Ref vm = commonVM();
     m_taintedOrigin = computeNewSourceTaintednessFromStack(vm, vm->topCallFrame);
     if (parserInserted) {
-        Ref document = element.document();
+        GCKeepAliveRef document = element.document();
         if (RefPtr parser = document->scriptableDocumentParser(); parser && !document->isInDocumentWrite())
             m_startPosition = parser->textPosition();
     }
@@ -138,7 +138,7 @@ void ScriptElement::dispatchErrorEvent()
     // Keep the JS wrapper alive until the end of this method.
     Ref wrapperProtector = makePendingActivity(*this);
 
-    protect(element())->dispatchEvent(Event::create(eventNames().errorEvent, Event::CanBubble::No, Event::IsCancelable::No));
+    element().dispatchEvent(Event::create(eventNames().errorEvent, Event::CanBubble::No, Event::IsCancelable::No));
 }
 
 static void reportSpeculationRulesError(LocalFrame& frame, const String& errorMessage)
@@ -361,7 +361,7 @@ void ScriptElement::updateTaintedOriginFromSourceURL()
     if (m_taintedOrigin[JSC::SourceTaintKind::ScriptTrackingPrivacy] == JSC::SourceTaintedOrigin::KnownTainted)
         return;
 
-    Ref document = element().document();
+    GCKeepAliveRef document = element().document();
     RefPtr page = document->page();
     if (!page)
         return;
@@ -496,7 +496,7 @@ void ScriptElement::executeClassicScript(const ScriptSourceCode& sourceCode)
     if (sourceCode.isEmpty())
         return;
 
-    Ref element = this->element();
+    GCKeepAliveRef element = this->element();
     Ref document = element->document();
     if (!m_isExternalScript) {
         ASSERT(document->contentSecurityPolicy());
@@ -529,7 +529,7 @@ void ScriptElement::registerImportMap(const ScriptSourceCode& sourceCode)
     ASSERT(m_alreadyStarted);
     ASSERT(scriptType() == ScriptType::ImportMap);
 
-    Ref element = this->element();
+    GCKeepAliveRef element = this->element();
     Ref document = element->document();
     RefPtr frame = document->frame();
 
@@ -562,7 +562,7 @@ void ScriptElement::executeModuleScript(LoadableModuleScript& loadableModuleScri
 
     ASSERT(!loadableModuleScript.hasError());
 
-    Ref document = element().document();
+    GCKeepAliveRef document = element().document();
     RefPtr frame = document->frame();
     if (!frame)
         return;
@@ -605,7 +605,7 @@ void ScriptElement::executeScriptAndDispatchEvent(LoadableScript& loadableScript
             // When the script is "null" due to a fetch error, an error event
             // should be dispatched for the script element.
             if (std::optional<LoadableScript::ConsoleMessage> message = error->consoleMessage)
-                protect(element().document())->addConsoleMessage(message->source, message->level, message->message);
+                element().document().addConsoleMessage(message->source, message->level, message->message);
             dispatchErrorEvent();
             break;
         }
@@ -678,7 +678,7 @@ bool ScriptElement::ignoresLoadRequest() const
 
 String ScriptElement::scriptContent() const
 {
-    return TextNodeTraversal::childTextContent(protect(element()));
+    return TextNodeTraversal::childTextContent(element());
 }
 
 void ScriptElement::setTrustedScriptText(const String& text)
@@ -704,8 +704,8 @@ void ScriptElement::registerSpeculationRules(const ScriptSourceCode& sourceCode)
     ASSERT(m_alreadyStarted);
     ASSERT(scriptType() == ScriptType::SpeculationRules);
 
-    Ref element = this->element();
-    Ref document = element->document();
+    GCKeepAliveRef element = this->element();
+    GCKeepAliveRef document = element->document();
 
     if (!document->settings().speculationRulesPrefetchEnabled())
         return;
@@ -748,8 +748,8 @@ void ScriptElement::unregisterSpeculationRules()
     if (scriptType() != ScriptType::SpeculationRules)
         return;
 
-    Ref element = this->element();
-    Ref document = element->document();
+    GCKeepAliveRef element = this->element();
+    GCKeepAliveRef document = element->document();
 
     if (!document->settings().speculationRulesPrefetchEnabled())
         return;

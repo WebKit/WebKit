@@ -23,6 +23,7 @@
 #include "SVGFEOffsetElement.h"
 
 #include "FEOffset.h"
+#include "JSSVGFEOffsetElement.h"
 #include "NodeName.h"
 #include "SVGElementTypeHelpers.h"
 #include "SVGFilterRenderer.h"
@@ -33,7 +34,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGFEOffsetElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(SVGFEOffsetElement);
 
 inline SVGFEOffsetElement::SVGFEOffsetElement(const QualifiedName& tagName, Document& document)
     : SVGFilterPrimitiveStandardAttributes(tagName, document, PropertyRegistry::singleton())
@@ -49,9 +50,9 @@ inline SVGFEOffsetElement::SVGFEOffsetElement(const QualifiedName& tagName, Docu
     }
 }
 
-Ref<SVGFEOffsetElement> SVGFEOffsetElement::create(const QualifiedName& tagName, Document& document)
+SVGFEOffsetElement& SVGFEOffsetElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new SVGFEOffsetElement(tagName, document));
+    return *new SVGFEOffsetElement(tagName, document);
 }
 
 void SVGFEOffsetElement::attributeChanged(const QualifiedName& name, const AtomString& oldValue, const AtomString& newValue, AttributeModificationReason attributeModificationReason)

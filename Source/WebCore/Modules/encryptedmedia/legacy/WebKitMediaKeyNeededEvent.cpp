@@ -28,12 +28,14 @@
 
 #if ENABLE(LEGACY_ENCRYPTED_MEDIA)
 
+#include "JSWebKitMediaKeyNeededEvent.h"
+#include "WebCoreOpaqueRootInlines.h"
 #include <JavaScriptCore/Uint8Array.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(WebKitMediaKeyNeededEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(WebKitMediaKeyNeededEvent);
 
 WebKitMediaKeyNeededEvent::WebKitMediaKeyNeededEvent(const AtomString& type, Uint8Array* initData)
     : Event(EventInterfaceType::WebKitMediaKeyNeededEvent, type, CanBubble::No, IsCancelable::No)
@@ -48,6 +50,17 @@ WebKitMediaKeyNeededEvent::WebKitMediaKeyNeededEvent(const AtomString& type, Ini
 }
 
 WebKitMediaKeyNeededEvent::~WebKitMediaKeyNeededEvent() = default;
+
+template<typename Visitor>
+void WebKitMediaKeyNeededEvent::visitGCMembers(Visitor& visitor) const
+{
+    Event::visitGCMembers(visitor);
+    if (m_initData)
+        addWebCoreOpaqueRoot(visitor, opaqueRoot());
+}
+
+template void WebKitMediaKeyNeededEvent::visitGCMembers(JSC::AbstractSlotVisitor&) const;
+template void WebKitMediaKeyNeededEvent::visitGCMembers(JSC::SlotVisitor&) const;
 
 } // namespace WebCore
 

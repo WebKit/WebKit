@@ -1393,7 +1393,7 @@ SVGToOTFFontConverter::SVGToOTFFontConverter(const SVGFontElement& fontElement)
         m_xHeight = s_outputUnitsPerEm;
         m_capHeight = m_ascent;
     } else {
-        RefPtr fontFaceElement = m_fontFaceElement.get();
+        GCKeepAlivePtr fontFaceElement = m_fontFaceElement.get();
         m_inputUnitsPerEm = fontFaceElement->unitsPerEm();
         m_ascent = scaleUnitsPerEm(fontFaceElement->ascent());
         m_descent = scaleUnitsPerEm(fontFaceElement->descent());
@@ -1417,14 +1417,14 @@ SVGToOTFFontConverter::SVGToOTFFontConverter(const SVGFontElement& fontElement)
     populateEmptyGlyphCharString(m_emptyGlyphCharString, s_outputUnitsPerEm);
 
     std::optional<FloatRect> boundingBox;
-    if (RefPtr missingGlyphElement = m_missingGlyphElement.get())
+    if (GCKeepAlivePtr missingGlyphElement = m_missingGlyphElement.get())
         processGlyphElement(*missingGlyphElement, nullptr, defaultHorizontalAdvance, defaultVerticalAdvance, String(), boundingBox);
     else {
         m_glyphs.append(GlyphData(Vector<char>(m_emptyGlyphCharString), nullptr, s_outputUnitsPerEm, s_outputUnitsPerEm, FloatRect(), String()));
         boundingBox = FloatRect(0, 0, s_outputUnitsPerEm, s_outputUnitsPerEm);
     }
 
-    for (Ref glyphElement : childrenOfType<SVGElement>(m_fontElement)) {
+    for (GCKeepAliveRef glyphElement : childrenOfType<SVGElement>(m_fontElement)) {
         if (!glyphElement->hasTagName(SVGNames::glyphTag))
             continue;
         auto& unicodeAttribute = glyphElement->attributeWithoutSynchronization(SVGNames::unicodeAttr);

@@ -30,7 +30,7 @@
 
 #pragma once
 
-#include "GCReachableRef.h"
+#include "Node.h"
 #include <wtf/Forward.h>
 #include <wtf/Noncopyable.h>
 #include <wtf/Ref.h>
@@ -50,7 +50,7 @@ public:
 
     struct ScopedEvent {
         Ref<Event> event;
-        GCReachableRef<Node> target;
+        Ref<Node> target;
     };
     void enqueueEvent(ScopedEvent&&);
 

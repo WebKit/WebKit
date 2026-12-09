@@ -87,14 +87,14 @@ void RenderSVGResourceFilterPrimitive::styleDidChange(Style::Difference diff, co
     CheckedRef newStyle = style();
     if (isAnyOf<SVGFEFloodElement, SVGFEDropShadowElement>(filterPrimitiveElement())) {
         if (newStyle->floodColor() != oldStyle->floodColor())
-            protect(filterPrimitiveElement())->primitiveAttributeChanged(SVGNames::flood_colorAttr);
+            filterPrimitiveElement().primitiveAttributeChanged(SVGNames::flood_colorAttr);
         if (newStyle->floodOpacity() != oldStyle->floodOpacity())
-            protect(filterPrimitiveElement())->primitiveAttributeChanged(SVGNames::flood_opacityAttr);
+            filterPrimitiveElement().primitiveAttributeChanged(SVGNames::flood_opacityAttr);
         return;
     }
     if (isAnyOf<SVGFEDiffuseLightingElement, SVGFESpecularLightingElement>(filterPrimitiveElement())) {
         if (newStyle->lightingColor() != oldStyle->lightingColor())
-            protect(filterPrimitiveElement())->primitiveAttributeChanged(SVGNames::lighting_colorAttr);
+            filterPrimitiveElement().primitiveAttributeChanged(SVGNames::lighting_colorAttr);
     }
 }
 

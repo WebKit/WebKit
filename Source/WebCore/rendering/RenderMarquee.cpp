@@ -81,7 +81,7 @@ int RenderMarquee::marqueeSpeed() const
 {
     CheckedRef layer = m_layer.get();
     auto result = static_cast<int>(layer->renderer().style().marqueeSpeed().asMilliseconds());
-    if (RefPtr marquee = dynamicDowncast<HTMLMarqueeElement>(layer->renderer().element()))
+    if (GCKeepAlivePtr marquee = dynamicDowncast<HTMLMarqueeElement>(layer->renderer().element()))
         result = std::max(result, marquee->minimumDelay());
     return result;
 }

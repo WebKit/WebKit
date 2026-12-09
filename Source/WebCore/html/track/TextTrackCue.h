@@ -36,11 +36,12 @@
 #include <WebCore/ActiveDOMObject.h>
 #include <WebCore/DocumentFragment.h>
 #include <WebCore/EventTargetInterfaces.h>
-#include <WebCore/HTMLElement.h>
+#include <WebCore/GCAllocation.h>
+#include <WebCore/GCMember.h>
+#include <WebCore/GCObject.h>
+#include <WebCore/HTMLDivElement.h>
 #include <wtf/JSONValues.h>
-#include <wtf/Lock.h>
 #include <wtf/MediaTime.h>
-#include <wtf/ThreadAssertions.h>
 
 namespace JSC {
 
@@ -54,11 +55,11 @@ class SpeechSynthesis;
 class TextTrack;
 class TextTrackCue;
 
-class TextTrackCueBox : public HTMLElement {
-    WTF_MAKE_TZONE_ALLOCATED(TextTrackCueBox);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(TextTrackCueBox);
+// A div (HTMLDivElement, as its JS wrapper has always been: it is exposed with its C++ class's JS class).
+class TextTrackCueBox : public HTMLDivElement {
+    WEBCORE_MAKE_NODE_ALLOCATED(TextTrackCueBox);
 public:
-    static Ref<TextTrackCueBox> create(Document&, TextTrackCue&);
+    static TextTrackCueBox& create(Document&, TextTrackCue&);
 
     NODELETE TextTrackCue* getCue() const;
     virtual void applyCSSProperties() { }
@@ -76,25 +77,42 @@ private:
     WeakPtr<TextTrackCue, WeakPtrImplWithEventTargetData> m_cue;
 };
 
-class TextTrackCue : public RefCounted<TextTrackCue>, public EventTarget, public ActiveDOMObject, public CanMakeCheckedPtr<TextTrackCue> {
-    WTF_MAKE_TZONE_ALLOCATED(TextTrackCue);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(TextTrackCue);
+// GC allocated (GC DOM Phase 3, must-convert #38): the GC root of VTTCue, DataCue and
+// TextTrackCueGeneric, an EventTarget at offset 0 of its cell body (as WebAnimation). The cue lives in its
+// main-world JS wrapper cell; Ref<TextTrackCue> and CheckedPtr<TextTrackCue> are pins. Liveness:
+//  - Traced: the cue lists of its track (TextTrackCueList, also the active-cue list), the in-band tracks' cue maps,
+//    MediaControlTextTrackContainerElement's preview cue. The media element's cue interval tree holds raw pointers:
+//    every cue in it is in the cue list of a track in the element's (traced) text track list
+//    (HTMLMediaElement::textTrackAddCue()).
+//  - Pinned: the parser and loader while a cue is being built, tasks, the media controls' menu data.
+//  - An exposed cue with pending activity is kept by the GC's pending-activity constraint ([ActiveDOMObject]).
+//  - It traces its track (m_track), so a cue held by script keeps its track, and so the track's other cues.
+// The cue's own DOM (m_cueNode, m_displayTree, VTTCue's WebVTT node tree and boxes) is never exposed to
+// script and is traced; see visitGCMembers().
+class TextTrackCue : public EventTarget, public GCObject, public ActiveDOMObject {
+    WEBCORE_MAKE_GC_ALLOCATED(TextTrackCue);
 public:
-    static ExceptionOr<Ref<TextTrackCue>> create(Document&, double start, double end, DocumentFragment&);
-    ~TextTrackCue();
+    using GCRootType = TextTrackCue;
+    // WeakPtr<TextTrackCue, WeakPtrImplWithEventTargetData> (TextTrackCueBox, RenderVTTCue) uses EventTarget's
+    // factory; ActiveDOMObject's is created while the ActiveDOMObject base is constructed.
+    using GCPrimaryWeakPtrBase = EventTarget;
+    using GCWeakPtrBases = GCWeakPtrBaseList<ContextDestructionObserver>;
 
-    // ContextDestructionObserver.
-    void ref() const final { RefCounted::ref(); }
-    void deref() const final { RefCounted::deref(); }
+    static ExceptionOr<Ref<TextTrackCue>> create(Document&, double start, double end, DocumentFragment&);
+    ~TextTrackCue(); // Runs at sweep (destroyGCObject).
+
+    // ContextDestructionObserver. Pin/unpin.
+    void ref() const final { GCObject::ref(); }
+    void deref() const final { GCObject::deref(); }
     USING_CAN_MAKE_WEAKPTR(EventTarget);
 
     void didMoveToNewDocument(Document&);
 
     NODELETE TextTrack* track() const;
-    bool containsTrackAsOpaqueRootInGCThread(JSC::AbstractSlotVisitor&) const;
     NODELETE void setTrack(TextTrack*);
 
-    template<typename Visitor> void visitAdditionalChildrenInGCThread(Visitor&);
+    // GC thread (bound into s_gcTypeInfo of every class of the family). Reads only zero-valid fields.
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
 
     const AtomString& id() const LIFETIME_BOUND { return m_id; }
     void setId(const AtomString&);
@@ -165,8 +183,9 @@ private:
     TextTrackCue(Document&, const MediaTime& start, const MediaTime& end, Ref<DocumentFragment>&&);
 
     // EventTarget
-    void refEventTarget() final { ref(); }
-    void derefEventTarget() final { deref(); }
+    void refEventTarget() final { GCObject::ref(); }
+    void derefEventTarget() final { GCObject::deref(); }
+    void gcAllocatedEventTargetDidCreateWeakPtrImpl() const final { GCObject::weakPtrFactoryDidCreateImpl(); }
     using EventTarget::dispatchEvent;
     enum EventTargetInterfaceType eventTargetInterface() const final { return EventTargetInterfaceType::TextTrackCue; }
     ScriptExecutionContext* scriptExecutionContext() const final;
@@ -178,14 +197,11 @@ private:
     MediaTime m_endTime;
     int m_processingCueChanges { 0 };
 
-    mutable Lock m_trackLockForGC;
-    // Only mutated on the main thread while holding m_trackLockForGC, so main-thread reads use
-    // assertIsOwnerThread() instead of locking; the GC thread must lock even to read.
-    CheckedPtr<TextTrack> m_track WTF_GUARDED_BY_LOCK(m_trackLockForGC);
-    WTF_DECLARE_OWNER_THREAD_ASSERTIONS(m_trackLockForGC, mainThreadLike);
+    GCMember<TextTrack> m_track; // Traced.
 
-    const RefPtr<DocumentFragment> m_cueNode;
-    const RefPtr<TextTrackCueBox> m_displayTree;
+    // The cue's own nodes, traced (see visitGCMembers()).
+    GCMember<DocumentFragment> m_cueNode;
+    GCMember<TextTrackCueBox> m_displayTree;
 
     int m_fontSize { 0 };
     bool m_fontSizeIsImportant { false };

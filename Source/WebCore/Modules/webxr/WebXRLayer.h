@@ -38,7 +38,7 @@ namespace WebCore {
 
 class ScriptExecutionContext;
 
-class WebXRLayer : public RefCounted<WebXRLayer>, public EventTarget, public ContextDestructionObserver {
+class WebXRLayer : public RefCounted<WebXRLayer>, public ScriptWrappableEventTarget, public ContextDestructionObserver {
     WTF_MAKE_TZONE_ALLOCATED(WebXRLayer);
 public:
     virtual ~WebXRLayer();

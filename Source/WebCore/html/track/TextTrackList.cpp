@@ -32,12 +32,12 @@
 #include "EventTargetInterfaces.h"
 #include "InbandTextTrack.h"
 #include "InbandTextTrackPrivate.h"
+#include "JSTextTrackList.h"
 #include "LoadableTextTrack.h"
-#include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(TextTrackList);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(TextTrackList);
 
 TextTrackList::TextTrackList(ScriptExecutionContext* context)
     : TrackListBase(context)
@@ -46,14 +46,16 @@ TextTrackList::TextTrackList(ScriptExecutionContext* context)
 
 TextTrackList::~TextTrackList() = default;
 
-void TextTrackList::setOpaqueRoot(TrackOpaqueRoot& trackOpaqueRoot)
+template<typename Visitor>
+void TextTrackList::visitGCMembers(Visitor& visitor) const
 {
-    TrackListBase::setOpaqueRoot(trackOpaqueRoot);
-    for (Ref track : m_addTrackTracks)
-        track->setOpaqueRoot(trackOpaqueRoot);
-    for (Ref track : m_elementTracks)
-        track->setOpaqueRoot(trackOpaqueRoot);
+    TrackListBase::visitGCMembers(visitor);
+    m_addTrackTracks.visit(visitor, *this);
+    m_elementTracks.visit(visitor, *this);
 }
+
+template void TextTrackList::visitGCMembers(JSC::AbstractSlotVisitor&) const;
+template void TextTrackList::visitGCMembers(JSC::SlotVisitor&) const;
 
 unsigned TextTrackList::length() const
 {
@@ -66,10 +68,10 @@ int TextTrackList::getTrackIndex(TextTrack& textTrack)
         return loadableTextTrack->trackElementIndex();
 
     if (textTrack.trackType() == TextTrack::AddTrack)
-        return m_elementTracks.size() + m_addTrackTracks.find(&textTrack);
+        return m_elementTracks.size() + m_addTrackTracks.find(textTrack);
 
     if (textTrack.trackType() == TextTrack::InBand)
-        return m_elementTracks.size() + m_addTrackTracks.size() + m_inbandTracks.find(&textTrack);
+        return m_elementTracks.size() + m_addTrackTracks.size() + m_inbandTracks.find(textTrack);
 
     ASSERT_NOT_REACHED();
 
@@ -82,25 +84,25 @@ int TextTrackList::getTrackIndexRelativeToRenderedTracks(TextTrack& textTrack)
     int trackIndex = 0;
 
     for (auto& elementTrack : m_elementTracks) {
-        if (!downcast<TextTrack>(elementTrack.get()).isRendered())
+        if (!downcast<TextTrack>(elementTrack).isRendered())
             continue;
-        if (elementTrack.ptr() == &textTrack)
+        if (&elementTrack == &textTrack)
             return trackIndex;
         ++trackIndex;
     }
 
     for (auto& addTrack : m_addTrackTracks) {
-        if (!downcast<TextTrack>(addTrack.get()).isRendered())
+        if (!downcast<TextTrack>(addTrack).isRendered())
             continue;
-        if (addTrack.ptr() == &textTrack)
+        if (&addTrack == &textTrack)
             return trackIndex;
         ++trackIndex;
     }
 
     for (auto& inbandTrack : m_inbandTracks) {
-        if (!downcast<TextTrack>(inbandTrack.get()).isRendered())
+        if (!downcast<TextTrack>(inbandTrack).isRendered())
             continue;
-        if (inbandTrack.ptr() == &textTrack)
+        if (&inbandTrack == &textTrack)
             return trackIndex;
         ++trackIndex;
     }
@@ -118,15 +120,15 @@ TextTrack* TextTrackList::item(unsigned index) const
     // resource), in the order defined by the media resource's format specification.
 
     if (index < m_elementTracks.size())
-        return downcast<TextTrack>(m_elementTracks[index].ptr());
+        return &downcast<TextTrack>(m_elementTracks[index]);
 
     index -= m_elementTracks.size();
     if (index < m_addTrackTracks.size())
-        return downcast<TextTrack>(m_addTrackTracks[index].ptr());
+        return &downcast<TextTrack>(m_addTrackTracks[index]);
 
     index -= m_addTrackTracks.size();
     if (index < m_inbandTracks.size())
-        return downcast<TextTrack>(m_inbandTracks[index].ptr());
+        return &downcast<TextTrack>(m_inbandTracks[index]);
 
     return nullptr;
 }
@@ -165,20 +167,20 @@ RefPtr<TextTrack> TextTrackList::getTrackById(TrackID id) const
 
 void TextTrackList::invalidateTrackIndexesAfterTrack(TextTrack& track)
 {
-    Vector<Ref<TrackBase>>* tracks = nullptr;
+    const GCMemberVector<TrackBase>* tracks = nullptr;
 
     switch (track.trackType()) {
     case TextTrack::TrackElement:
         tracks = &m_elementTracks;
         for (auto& addTrack : m_addTrackTracks)
-            downcast<TextTrack>(addTrack.get()).invalidateTrackIndex();
+            downcast<TextTrack>(addTrack).invalidateTrackIndex();
         for (auto& inbandTrack : m_inbandTracks)
-            downcast<TextTrack>(inbandTrack.get()).invalidateTrackIndex();
+            downcast<TextTrack>(inbandTrack).invalidateTrackIndex();
         break;
     case TextTrack::AddTrack:
         tracks = &m_addTrackTracks;
         for (auto& inbandTrack : m_inbandTracks)
-            downcast<TextTrack>(inbandTrack.get()).invalidateTrackIndex();
+            downcast<TextTrack>(inbandTrack).invalidateTrackIndex();
         break;
     case TextTrack::InBand:
         tracks = &m_inbandTracks;
@@ -187,26 +189,26 @@ void TextTrackList::invalidateTrackIndexesAfterTrack(TextTrack& track)
         ASSERT_NOT_REACHED();
     }
 
-    size_t index = tracks->find(&track);
+    size_t index = tracks->find(track);
     if (index == notFound)
         return;
 
-    for (auto& trackToInvalidate : tracks->subspan(index))
-        downcast<TextTrack>(trackToInvalidate.get()).invalidateTrackIndex();
+    for (size_t i = index; i < tracks->size(); ++i)
+        downcast<TextTrack>((*tracks)[i]).invalidateTrackIndex();
 }
 
 void TextTrackList::append(Ref<TextTrack>&& track)
 {
     if (track->trackType() == TextTrack::AddTrack)
-        m_addTrackTracks.append(track.copyRef());
+        m_addTrackTracks.append(*this, track.get());
     else if (RefPtr textTrack = dynamicDowncast<LoadableTextTrack>(track)) {
         // Insert tracks added for <track> element in tree order.
         size_t index = textTrack->trackElementIndex();
-        m_elementTracks.insert(index, track.copyRef());
+        m_elementTracks.insert(*this, index, track.get());
     } else if (track->trackType() == TextTrack::InBand) {
         // Insert tracks added for in-band in the media file order.
         size_t index = downcast<InbandTextTrack>(track.get()).inbandTrackIndex();
-        m_inbandTracks.insert(index, track.copyRef());
+        m_inbandTracks.insert(*this, index, track.get());
     } else
         ASSERT_NOT_REACHED();
 
@@ -221,7 +223,7 @@ void TextTrackList::append(Ref<TextTrack>&& track)
 void TextTrackList::remove(TrackBase& track, bool scheduleEvent)
 {
     Ref textTrack = downcast<TextTrack>(track);
-    Vector<Ref<TrackBase>>* tracks = nullptr;
+    GCMemberVector<TrackBase>* tracks = nullptr;
     switch (textTrack->trackType()) {
     case TextTrack::TrackElement:
         tracks = &m_elementTracks;
@@ -236,7 +238,7 @@ void TextTrackList::remove(TrackBase& track, bool scheduleEvent)
         ASSERT_NOT_REACHED();
     }
 
-    size_t index = tracks->find(&track);
+    size_t index = tracks->find(track);
     if (index == notFound)
         return;
 
@@ -245,8 +247,8 @@ void TextTrackList::remove(TrackBase& track, bool scheduleEvent)
     if (track.trackList() == this)
         track.clearTrackList();
 
-    Ref trackRef = (*tracks)[index];
-    tracks->removeAt(index);
+    Ref trackRef = track;
+    tracks->removeAt(*this, index);
 
     if (scheduleEvent)
         scheduleRemoveTrackEvent(WTF::move(trackRef));
@@ -254,7 +256,7 @@ void TextTrackList::remove(TrackBase& track, bool scheduleEvent)
 
 bool TextTrackList::contains(TrackBase& track) const
 {
-    const Vector<Ref<TrackBase>>* tracks = nullptr;
+    const GCMemberVector<TrackBase>* tracks = nullptr;
     switch (downcast<TextTrack>(track).trackType()) {
     case TextTrack::TrackElement:
         tracks = &m_elementTracks;
@@ -269,7 +271,7 @@ bool TextTrackList::contains(TrackBase& track) const
         ASSERT_NOT_REACHED();
     }
 
-    return tracks->contains(&track);
+    return tracks->contains(track);
 }
 
 enum EventTargetInterfaceType TextTrackList::eventTargetInterface() const

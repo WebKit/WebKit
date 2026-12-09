@@ -31,7 +31,7 @@
 namespace WebCore {
 
 class SpeechRecognitionErrorEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(SpeechRecognitionErrorEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(SpeechRecognitionErrorEvent);
 public:
     struct Init : EventInit {
         SpeechRecognitionErrorCode error;

@@ -95,7 +95,7 @@ RenderListBox::RenderListBox(HTMLSelectElement& element, UniqueRef<Style::Comput
     : RenderBlockFlow(Type::ListBox, element, WTF::move(style))
 {
     protect(view().frameView())->addScrollableArea(this);
-    protect(document())->setMayHaveListBoxes();
+    document().setMayHaveListBoxes();
 }
 
 // Do not add any code in below destructor. Add it to willBeDestroyed() instead.
@@ -128,19 +128,19 @@ void RenderListBox::updateFromElement()
         float logicalWidth = 0;
         CheckedRef style = this->style();
         std::optional<FontCascade> boldFont;
-        for (auto& element : protect(selectElement())->listItems()) {
+        for (auto& element : selectElement().listItems()) {
             String text;
             bool isGroupLabel = false;
-            if (RefPtr optionElement = dynamicDowncast<HTMLOptionElement>(element.get()))
+            if (GCKeepAlivePtr optionElement = dynamicDowncast<HTMLOptionElement>(element.get()))
                 text = optionElement->textIndentedToRespectGroupLabel();
-            else if (RefPtr optGroupElement = dynamicDowncast<HTMLOptGroupElement>(element.get())) {
+            else if (GCKeepAlivePtr optGroupElement = dynamicDowncast<HTMLOptGroupElement>(element.get())) {
                 text = optGroupElement->groupLabelText();
                 isGroupLabel = true;
             }
             if (text.isEmpty())
                 continue;
             if (isGroupLabel && !boldFont) {
-                FontCascade bolderFont = bolder(protect(document()), style->fontCascade());
+                FontCascade bolderFont = bolder(document(), style->fontCascade());
                 boldFont = WTF::move(bolderFont);
             }
             auto& font = isGroupLabel ? *boldFont : style->fontCascade();
@@ -216,8 +216,8 @@ void RenderListBox::scrollToRevealSelection()
 {    
     m_scrollToRevealSelectionAfterLayout = false;
 
-    int firstIndex = protect(selectElement())->activeSelectionStartListIndex();
-    if (firstIndex >= 0 && !listIndexIsVisible(protect(selectElement())->activeSelectionEndListIndex()))
+    int firstIndex = selectElement().activeSelectionStartListIndex();
+    if (firstIndex >= 0 && !listIndexIsVisible(keepAlive(selectElement())->activeSelectionEndListIndex()))
         scrollToRevealElementAtListIndex(firstIndex);
 }
 
@@ -292,7 +292,7 @@ int RenderListBox::numVisibleItems(ConsiderPadding considerPadding) const
 
 int RenderListBox::numItems() const
 {
-    return protect(selectElement())->listItems().size();
+    return selectElement().listItems().size();
 }
 
 LayoutUnit RenderListBox::listLogicalHeight() const
@@ -337,7 +337,7 @@ std::optional<int> RenderListBox::optionRowIndex(const HTMLOptionElement& option
 {
     // We can't use optionElement.index(), because it doesn't account for optgroup items.
     int rowIndex = 0;
-    for (auto& item : protect(selectElement())->listItems()) {
+    for (auto& item : selectElement().listItems()) {
         if (item == &optionElement)
             return rowIndex;
 
@@ -364,7 +364,7 @@ std::optional<LayoutRect> RenderListBox::localBoundsOfOptGroup(const HTMLOptGrou
     std::optional<LayoutRect> boundingBox;
     int rowIndex = 0;
 
-    for (auto& item : protect(selectElement())->listItems()) {
+    for (auto& item : selectElement().listItems()) {
         if (boundingBox) {
             if (!item->isDescendantOf(optGroupElement))
                 break;
@@ -462,7 +462,7 @@ void RenderListBox::panScroll(const IntPoint& panStartMousePosition)
         return;
 
     m_inAutoscroll = true;
-    protect(selectElement())->updateListBoxSelection(!selectElement().multiple());
+    selectElement().updateListBoxSelection(!selectElement().multiple());
     m_inAutoscroll = false;
 }
 
@@ -503,7 +503,7 @@ void RenderListBox::autoscroll(const IntPoint&)
 
     if (endIndex >= 0) {
         m_inAutoscroll = true;
-        protect(selectElement())->updateListBoxSelectionForDrag(endIndex);
+        selectElement().updateListBoxSelectionForDrag(endIndex);
         m_inAutoscroll = false;
     }
 }
@@ -513,7 +513,7 @@ void RenderListBox::stopAutoscroll()
     if (selectElement().isDisabledFormControl())
         return;
 
-    protect(selectElement())->handleListBoxMouseRelease();
+    selectElement().handleListBoxMouseRelease();
 }
 
 bool RenderListBox::scrollToRevealElementAtListIndex(int index)
@@ -633,7 +633,7 @@ void RenderListBox::scrollTo(const ScrollPosition& position)
     computeFirstIndexesVisibleInPaddingBeforeAfterAreas();
 
     repaint();
-    protect(document())->addPendingScrollEventTarget(protect(selectElement()), ScrollEventType::Scroll);
+    document().addPendingScrollEventTarget(selectElement(), ScrollEventType::Scroll);
 }
 
 LayoutUnit RenderListBox::itemLogicalHeight() const
@@ -918,7 +918,7 @@ bool RenderListBox::mockScrollbarsControllerEnabled() const
 
 void RenderListBox::logMockScrollbarsControllerMessage(const String& message) const
 {
-    protect(document())->addConsoleMessage(MessageSource::Other, MessageLevel::Debug, makeString("RenderListBox: "_s, message));
+    document().addConsoleMessage(MessageSource::Other, MessageLevel::Debug, makeString("RenderListBox: "_s, message));
 }
 
 String RenderListBox::debugDescription() const
@@ -990,7 +990,7 @@ void RenderListBox::scrollDidEnd()
 {
     if (ScrollAnimator* scrollAnimator = existingScrollAnimator(); scrollAnimator && !scrollAnimator->isUserScrollInProgress() && !isAwaitingScrollend()) {
         setIsAwaitingScrollend(false);
-        protect(selectElement().document())->addPendingScrollEventTarget(protect(selectElement()), ScrollEventType::Scrollend);
+        selectElement().document().addPendingScrollEventTarget(selectElement(), ScrollEventType::Scrollend);
     }
 }
 

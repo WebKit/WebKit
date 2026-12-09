@@ -63,7 +63,7 @@ DateComponentsType WeekInputType::dateType() const
 StepRange WeekInputType::createStepRange(AnyStepHandling anyStepHandling) const
 {
     ASSERT(element());
-    Ref element = *this->element();
+    GCKeepAliveRef element = *this->element();
     const Decimal stepBase = findStepBase(weekDefaultStepBase);
 
     RangeLimitations rangeLimitations = RangeLimitations::Invalid;

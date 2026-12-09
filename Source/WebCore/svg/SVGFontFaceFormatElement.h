@@ -24,10 +24,9 @@
 namespace WebCore {
 
 class SVGFontFaceFormatElement final : public SVGElement {
-    WTF_MAKE_TZONE_ALLOCATED(SVGFontFaceFormatElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGFontFaceFormatElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGFontFaceFormatElement);
 public:
-    static Ref<SVGFontFaceFormatElement> create(const QualifiedName&, Document&);
+    static SVGFontFaceFormatElement& create(const QualifiedName&, Document&);
 
 private:
     SVGFontFaceFormatElement(const QualifiedName&, Document&);

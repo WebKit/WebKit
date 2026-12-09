@@ -36,7 +36,8 @@ HTMLNameCollection<HTMLCollectionClass>::~HTMLNameCollection()
 {
     ASSERT(this->type() == CollectionType::WindowNamedItems || this->type() == CollectionType::DocumentNamedItems);
 
-    document().nodeLists()->removeCachedCollection(this, m_name);
+    // Runs at sweep: the owner may be dead and swept too. Its cache entry was cleared by the GC
+    // (NodeListsNodeData prunes cleared entries).
 }
 
 }

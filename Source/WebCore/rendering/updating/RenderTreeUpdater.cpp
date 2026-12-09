@@ -234,7 +234,7 @@ static bool shouldCreateRenderer(const Element& element, const RenderElement& pa
 {
     if (!parentRenderer.canHaveChildren() && !(element.isPseudoElement() && parentRenderer.canHaveGeneratedChildren()))
         return false;
-    if (parentRenderer.element() && !protect(parentRenderer.element())->childShouldCreateRenderer(element))
+    if (parentRenderer.element() && !parentRenderer.element()->childShouldCreateRenderer(element))
         return false;
     return true;
 }
@@ -256,14 +256,14 @@ void RenderTreeUpdater::updateRenderTree(ContainerNode& root)
     while (it != end) {
         popParentsToDepth(it.depth());
 
-        Ref node = *it;
+        auto& node = *it;
 
-        if (auto* renderer = node->renderer())
+        if (auto* renderer = node.renderer())
             renderTreePosition().invalidateNextSibling(*renderer);
-        else if (auto* element = dynamicDowncast<Element>(node.get()); element && element->hasDisplayContents())
+        else if (auto* element = dynamicDowncast<Element>(node); element && element->hasDisplayContents())
             renderTreePosition().invalidateNextSibling();
 
-        if (RefPtr text = dynamicDowncast<Text>(node.get())) {
+        if (auto* text = dynamicDowncast<Text>(node)) {
             auto* textUpdate = m_styleUpdate->textUpdate(*text);
             bool didCreateParent = parent().update && parent().update->changes.contains(Style::Change::Renderer);
             bool mayNeedUpdateWhitespaceOnlyRenderer = renderingParent().didCreateOrDestroyChildRenderer && text->containsOnlyASCIIWhitespace();
@@ -275,7 +275,7 @@ void RenderTreeUpdater::updateRenderTree(ContainerNode& root)
             continue;
         }
 
-        Ref element = Ref { downcast<Element>(node.get()) };
+        Ref element = Ref { downcast<Element>(node) };
 
         bool needsRendererStateUpdate = element->needsRendererStateUpdate();
         if (needsRendererStateUpdate)
@@ -343,7 +343,7 @@ void RenderTreeUpdater::popParent()
 {
     auto& parent = m_parentStack.last();
     if (parent.element)
-        updateAfterDescendants(protect(*parent.element), parent.update);
+        updateAfterDescendants(*parent.element, parent.update);
 
     if (&parent != &renderingParent())
         renderTreePosition().invalidateNextSibling();
@@ -364,7 +364,7 @@ void RenderTreeUpdater::updateBeforeDescendants(Element& element, const Style::E
     if (update)
         generatedContent().updateBeforeOrAfterPseudoElement(element, *update, PseudoElementType::Before);
 
-    if (RefPtr before = element.beforePseudoElement())
+    if (auto* before = element.beforePseudoElement())
         storePreviousRenderer(*before);
 }
 
@@ -585,7 +585,7 @@ bool RenderTreeUpdater::textRendererIsNeeded(const Text& textNode)
     auto& parentRenderer = renderingParent.renderTreePosition->parent();
     if (!parentRenderer.canHaveChildren())
         return false;
-    if (parentRenderer.element() && !protect(parentRenderer.element())->childShouldCreateRenderer(textNode))
+    if (parentRenderer.element() && !parentRenderer.element()->childShouldCreateRenderer(textNode))
         return false;
     if (textNode.isEditingText())
         return true;
@@ -1076,14 +1076,14 @@ void RenderTreeUpdater::tearDownLeftoverPaginationRenderersIfNeeded(Element& roo
 
 void RenderTreeUpdater::tearDownLeftoverChildrenOfComposedTree(Element& element, RenderTreeBuilder& builder)
 {
-    for (RefPtr child = element.firstChild(); child; child = child->nextSibling()) {
+    for (auto* child = element.firstChild(); child; child = child->nextSibling()) {
         if (!child->renderer())
             continue;
-        if (RefPtr text = dynamicDowncast<Text>(*child)) {
+        if (auto* text = dynamicDowncast<Text>(*child)) {
             tearDownTextRenderer(*text, &element, builder, NeedsRepaintAndLayout::No);
             continue;
         }
-        if (RefPtr element = dynamicDowncast<Element>(*child))
+        if (auto* element = dynamicDowncast<Element>(*child))
             tearDownRenderers(*element, TeardownType::Full, builder);
     }
 }

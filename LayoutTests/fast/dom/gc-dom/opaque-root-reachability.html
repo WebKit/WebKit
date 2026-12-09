@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html>
+<body>
+<div id="container"></div>
+<script src="../../../resources/js-test.js"></script>
+<script>
+description("GC-allocated DOM objects with GenerateIsReachable: an exposed object stays alive while its owner node's tree is alive (the node's cell is marked), without a pin.");
+
+if (!window.internals)
+    testFailed("This test requires internals.");
+
+jsTestIsAsync = true;
+
+const count = 20;
+var connected = [];
+var detached = [];
+var unowned = [];
+
+(function() {
+    var container = document.getElementById("container");
+    for (var i = 0; i < count; ++i) {
+        var div = document.createElement("div");
+        container.appendChild(div);
+        var object = internals.createGCTestObject("connected" + i);
+        object.node = div;
+        object.expando = "expando" + i;
+        connected.push(new WeakRef(object));
+
+        var detachedDiv = document.createElement("div");
+        var detachedObject = internals.createGCTestObject("detached" + i);
+        detachedObject.node = detachedDiv;
+        detached.push(new WeakRef(detachedObject));
+
+        unowned.push(new WeakRef(internals.createGCTestObject("unowned" + i)));
+    }
+})();
+
+function liveCount(weakRefs) {
+    return weakRefs.filter((weak) => weak.deref() !== undefined).length;
+}
+
+var connectedAlive, connectedExpandosKept, detachedAlive, unownedAlive;
+
+setTimeout(() => {
+    gc();
+    gc();
+    setTimeout(() => {
+        gc();
+        connectedAlive = liveCount(connected);
+        connectedExpandosKept = connected.filter((weak, i) => weak.deref() && weak.deref().expando === "expando" + i).length;
+        detachedAlive = liveCount(detached);
+        unownedAlive = liveCount(unowned);
+        shouldBe("connectedAlive", "count");
+        shouldBe("connectedExpandosKept", "count");
+        // Conservative scanning may keep a few alive.
+        shouldBeTrue("detachedAlive < count / 2");
+        shouldBeTrue("unownedAlive < count / 2");
+
+        // Removing the nodes from the document makes the objects collectable.
+        document.getElementById("container").remove();
+        setTimeout(() => {
+            gc();
+            gc();
+            setTimeout(() => {
+                gc();
+                connectedAlive = liveCount(connected);
+                shouldBeTrue("connectedAlive < count / 2");
+                finishJSTest();
+            }, 0);
+        }, 0);
+    }, 0);
+}, 0);
+</script>
+</body>
+</html>

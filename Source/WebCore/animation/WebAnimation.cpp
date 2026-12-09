@@ -45,6 +45,7 @@
 #include "DocumentPage.h"
 #include "DocumentTimeline.h"
 #include "Element.h"
+#include "ElementAnimationRareData.h"
 #include "EventLoop.h"
 #include "EventNames.h"
 #include "HTMLNames.h"
@@ -73,11 +74,17 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(WebAnimation);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(WebAnimation);
+static_assert(GCMemberTraits<AnimationEffect>::kind == GCMemberKind::GC, "WebAnimation::visitGCMembers() must trace the effect");
 
-HashSet<CheckedRef<WebAnimation>>& WebAnimation::instances()
+AnimationEffect* WebAnimation::effect() const
 {
-    static NeverDestroyed<HashSet<CheckedRef<WebAnimation>>> instances;
+    return m_effect.get();
+}
+
+WeakHashSet<WebAnimation, WeakPtrImplWithEventTargetData>& WebAnimation::instances()
+{
+    static NeverDestroyed<WeakHashSet<WebAnimation, WeakPtrImplWithEventTargetData>> instances;
     return instances;
 }
 
@@ -125,6 +132,10 @@ WebAnimation::WebAnimation(Document& document)
         .endZoom = Style::ZoomFactor::none(),
     })
 {
+    // GCMemberTraits<EventTarget> finds the cell at (EventTarget*) - 16.
+    RELEASE_ASSERT(std::bit_cast<uintptr_t>(static_cast<EventTarget*>(this)) == std::bit_cast<uintptr_t>(this));
+    setEventTargetFlag(EventTargetFlag::IsGCAllocatedNonNode);
+    didConstructGCRoot(this);
     instances().add(*this);
 }
 
@@ -132,8 +143,14 @@ WebAnimation::~WebAnimation()
 {
     InspectorInstrumentation::willDestroyWebAnimation(*this);
 
-    ASSERT(instances().contains(*this));
-    instances().remove(*this);
+    // Runs at sweep, after the GC cleared this animation's WeakPtrs, so instances() already skips it and
+    // drops the cleared entry lazily. No remove(): its amortized cleanup could rehash the set under a
+    // caller that is iterating it when the sweep happens.
+
+    // The trigger holds its timeline, whose destruction can release nodes: defer the deref past the sweep,
+    // like m_timeline's (a GCMember).
+    if (m_trigger)
+        deferUntilAfterSweep([trigger = WTF::move(m_trigger)] { });
 }
 
 ScriptExecutionContext* WebAnimation::scriptExecutionContext() const
@@ -167,7 +184,7 @@ void WebAnimation::effectTimingDidChange()
     timingDidChange(DidSeek::No, SynchronouslyNotify::Yes);
 
     if (m_effect)
-        protect(m_effect)->animationDidChangeTimingProperties();
+        protect(m_effect.get())->animationDidChangeTimingProperties();
 
     InspectorInstrumentation::didChangeWebAnimationEffectTiming(*this);
 }
@@ -190,7 +207,7 @@ void WebAnimation::setEffect(RefPtr<AnimationEffect>&& newEffect)
     // https://drafts.csswg.org/web-animations-1/#setting-the-target-effect
 
     // 1. Let old effect be the current target effect of animation, if any.
-    auto oldEffect = m_effect;
+    RefPtr oldEffect = m_effect.get();
 
     // 2. If new effect is the same object as old effect, abort this procedure.
     if (newEffect == oldEffect)
@@ -229,14 +246,15 @@ void WebAnimation::setEffect(RefPtr<AnimationEffect>&& newEffect)
 
 void WebAnimation::setEffectInternal(RefPtr<AnimationEffect>&& newEffect, bool doNotRemoveFromTimeline)
 {
-    if (m_effect == newEffect)
+    if (m_effect.get() == newEffect)
         return;
 
-    RefPtr oldEffect = std::exchange(m_effect, WTF::move(newEffect));
+    RefPtr oldEffect = m_effect.get();
+    m_effect.set(*this, WTF::move(newEffect));
 
     RefPtr oldKeyframeEffect = dynamicDowncast<KeyframeEffect>(oldEffect);
     std::optional<const Styleable> previousTarget = oldKeyframeEffect ? oldKeyframeEffect->targetStyleable() : std::nullopt;
-    RefPtr keyframeEffect = dynamicDowncast<KeyframeEffect>(m_effect);
+    RefPtr keyframeEffect = dynamicDowncast<KeyframeEffect>(m_effect.get());
     std::optional<const Styleable> newTarget = keyframeEffect ? keyframeEffect->targetStyleable() : std::nullopt;
 
     // Update the effect-to-animation relationships and the timeline's animation map.
@@ -247,7 +265,7 @@ void WebAnimation::setEffectInternal(RefPtr<AnimationEffect>&& newEffect, bool d
     }
 
     if (m_effect) {
-        protect(m_effect)->setAnimation(this);
+        protect(m_effect.get())->setAnimation(this);
         if (newTarget && previousTarget != newTarget)
             newTarget->animationWasAdded(*this);
     }
@@ -262,7 +280,7 @@ KeyframeEffect* WebAnimation::keyframeEffect() const
 
 AnimationTimeline* WebAnimation::bindingsTimeline() const
 {
-    RefPtr scrollTimeline = dynamicDowncast<ScrollTimeline>(m_timeline);
+    RefPtr scrollTimeline = dynamicDowncast<ScrollTimeline>(m_timeline.get());
     if (scrollTimeline && scrollTimeline->isInactiveStyleOriginatedTimeline())
         return nullptr;
     return m_timeline.get();
@@ -279,7 +297,7 @@ void WebAnimation::setTimeline(RefPtr<AnimationTimeline>&& timeline)
     // https://drafts.csswg.org/web-animations-1/#setting-the-timeline
 
     // 1. Let old timeline be the current timeline of animation, if any.
-    RefPtr oldTimeline = m_timeline;
+    RefPtr oldTimeline = m_timeline.get();
 
     // 2. If new timeline is the same object as old timeline, abort this procedure.
     if (timeline == oldTimeline)
@@ -326,7 +344,7 @@ void WebAnimation::setTimeline(RefPtr<AnimationTimeline>&& timeline)
     Ref protectedThis { *this };
     setTimelineInternal(WTF::move(timeline));
 
-    RefPtr documentTimeline = dynamicDowncast<DocumentTimeline>(m_timeline);
+    RefPtr documentTimeline = dynamicDowncast<DocumentTimeline>(m_timeline.get());
     setSuspended(documentTimeline && documentTimeline->animationsAreSuspended());
 
     // 9. Perform the steps corresponding to the first matching condition from the following, if any:
@@ -385,16 +403,16 @@ void WebAnimation::setTimeline(RefPtr<AnimationTimeline>&& timeline)
 
 void WebAnimation::setTimelineInternal(RefPtr<AnimationTimeline>&& timeline)
 {
-    if (m_timeline == timeline)
+    if (m_timeline.get() == timeline)
         return;
 
     if (m_timeline)
-        protect(m_timeline)->removeAnimation(*this);
+        protect(m_timeline.get())->removeAnimation(*this);
 
-    m_timeline = WTF::move(timeline);
+    m_timeline.set(*this, WTF::move(timeline));
 
     if (m_effect)
-        protect(m_effect)->animationTimelineDidChange();
+        protect(m_effect.get())->animationTimelineDidChange();
 
     m_pendingStartTime = std::nullopt;
 }
@@ -409,7 +427,7 @@ void WebAnimation::effectTargetDidChange(const std::optional<const Styleable>& p
             newTarget->animationWasAdded(*this);
 
         // This could have changed whether we have replaced animations, so we may need to schedule an update.
-        protect(m_timeline)->animationTimingDidChange(*this);
+        protect(m_timeline.get())->animationTimingDidChange(*this);
     }
 
     InspectorInstrumentation::didChangeWebAnimationEffectTarget(*this);
@@ -450,7 +468,7 @@ void WebAnimation::setStartTime(std::optional<WebAnimationTime> newStartTime)
     // 4. Let timeline time be the current time value of the timeline that animation is associated with. If
     //    there is no timeline associated with animation or the associated timeline is inactive, let the timeline
     //    time be unresolved.
-    auto timelineTime = m_timeline ? protect(m_timeline)->currentTime() : std::nullopt;
+    auto timelineTime = m_timeline ? protect(m_timeline.get())->currentTime() : std::nullopt;
 
     // 5. If timeline time is unresolved and new start time is resolved, make animation's hold time unresolved.
     if (!timelineTime && newStartTime)
@@ -518,7 +536,7 @@ std::optional<WebAnimationTime> WebAnimation::currentTime(RespectHoldTime respec
     //     2. the associated timeline is inactive, or
     //     3. the animation's start time is unresolved.
     // The current time is an unresolved time value.
-    RefPtr timeline = m_timeline;
+    RefPtr timeline = m_timeline.get();
     if (!timeline || !timeline->currentTime(useCachedCurrentTime) || !m_startTime)
         return std::nullopt;
 
@@ -570,13 +588,13 @@ ExceptionOr<void> WebAnimation::silentlySetCurrentTime(std::optional<WebAnimatio
     // Set animation's hold time to seek time.
     // Otherwise, set animation's start time to the result of evaluating timeline time - (seek time / playback rate)
     // where timeline time is the current time value of timeline associated with animation.
-    if (m_holdTime || !m_startTime || !m_timeline || !protect(m_timeline)->currentTime() || !m_playbackRate)
+    if (m_holdTime || !m_startTime || !m_timeline || !protect(m_timeline.get())->currentTime() || !m_playbackRate)
         m_holdTime = seekTime;
     else
-        m_startTime = protect(m_timeline)->currentTime().value() - (seekTime.value() / m_playbackRate);
+        m_startTime = protect(m_timeline.get())->currentTime().value() - (seekTime.value() / m_playbackRate);
 
     // 6. If animation has no associated timeline or the associated timeline is inactive, make animation's start time unresolved.
-    if (!m_timeline || !protect(m_timeline)->currentTime())
+    if (!m_timeline || !protect(m_timeline.get())->currentTime())
         m_startTime = std::nullopt;
 
     // 7. Make animation's previous current time unresolved.
@@ -615,7 +633,7 @@ ExceptionOr<void> WebAnimation::setCurrentTime(std::optional<WebAnimationTime> s
     timingDidChange(DidSeek::Yes, SynchronouslyNotify::No);
 
     if (m_effect)
-        protect(m_effect)->animationDidChangeTimingProperties();
+        protect(m_effect.get())->animationDidChangeTimingProperties();
 
     invalidateEffect();
 
@@ -662,8 +680,8 @@ void WebAnimation::setPlaybackRate(double newPlaybackRate)
     }
 
     if (m_effect) {
-        protect(m_effect)->animationDidChangeTimingProperties();
-        protect(m_effect)->animationPlaybackRateDidChange();
+        protect(m_effect.get())->animationDidChangeTimingProperties();
+        protect(m_effect.get())->animationPlaybackRateDidChange();
     }
 }
 
@@ -704,10 +722,10 @@ void WebAnimation::updatePlaybackRate(double newPlaybackRate)
         // If pending playback rate is zero, let animation's start time be timeline time.
         
         // If timeline is inactive abort these steps.
-        if (!protect(m_timeline)->currentTime())
+        if (!protect(m_timeline.get())->currentTime())
             return;
         
-        auto newStartTime = protect(m_timeline)->currentTime().value();
+        auto newStartTime = protect(m_timeline.get())->currentTime().value();
         if (*m_pendingPlaybackRate)
             newStartTime -= (unconstrainedCurrentTime.value() / m_pendingPlaybackRate.value());
         m_startTime = newStartTime;
@@ -724,7 +742,7 @@ void WebAnimation::updatePlaybackRate(double newPlaybackRate)
     }
 
     if (m_effect)
-        protect(m_effect)->animationDidChangeTimingProperties();
+        protect(m_effect.get())->animationDidChangeTimingProperties();
 }
 
 void WebAnimation::applyPendingPlaybackRate()
@@ -742,7 +760,7 @@ void WebAnimation::applyPendingPlaybackRate()
     m_pendingPlaybackRate = std::nullopt;
 
     if (m_effect)
-        protect(m_effect)->animationPlaybackRateDidChange();
+        protect(m_effect.get())->animationPlaybackRateDidChange();
 }
 
 void WebAnimation::setBindingsFrameRate(Variant<FramesPerSecond, AnimationFrameRatePreset>&& frameRate)
@@ -776,7 +794,7 @@ void WebAnimation::setEffectiveFrameRate(std::optional<FramesPerSecond> effectiv
         return;
 
     std::optional<FramesPerSecond> maximumFrameRate;
-    if (RefPtr timeline = dynamicDowncast<DocumentTimeline>(m_timeline))
+    if (RefPtr timeline = dynamicDowncast<DocumentTimeline>(m_timeline.get()))
         maximumFrameRate = timeline->maximumFrameRate();
 
     std::optional<FramesPerSecond> adjustedEffectiveFrameRate;
@@ -839,7 +857,7 @@ WebAnimationTime WebAnimation::effectEndTime() const
 {
     // The target effect end of an animation is equal to the end time of the animation's target effect.
     // If the animation has no target effect, the target effect end is zero.
-    return m_effect ? protect(m_effect)->endTime() : zeroTime();
+    return m_effect ? protect(m_effect.get())->endTime() : zeroTime();
 }
 
 void WebAnimation::cancel(Silently silently)
@@ -881,7 +899,7 @@ void WebAnimation::cancel(Silently silently)
         //    scheduled event time is an unresolved time value.
         // Otherwise, queue a task to dispatch cancelEvent at animation. The task source for this task is the DOM manipulation task source.
         auto scheduledTime = [&]() -> std::optional<WebAnimationTime> {
-            if (RefPtr documentTimeline = dynamicDowncast<DocumentTimeline>(m_timeline)) {
+            if (RefPtr documentTimeline = dynamicDowncast<DocumentTimeline>(m_timeline.get())) {
                 if (auto currentTime = documentTimeline->currentTime())
                     return documentTimeline->convertTimelineTimeToOriginRelativeTime(*currentTime);
             }
@@ -901,7 +919,7 @@ void WebAnimation::cancel(Silently silently)
     invalidateEffect();
 
     if (m_effect)
-        protect(m_effect)->animationWasCanceled();
+        protect(m_effect.get())->animationWasCanceled();
 }
 
 void WebAnimation::willChangeRenderer()
@@ -912,7 +930,7 @@ void WebAnimation::willChangeRenderer()
 
 void WebAnimation::enqueueAnimationPlaybackEvent(const AtomString& type, std::optional<WebAnimationTime> currentTime, std::optional<WebAnimationTime> scheduledTime)
 {
-    auto timelineTime = m_timeline ? protect(m_timeline)->currentTime() : std::nullopt;
+    auto timelineTime = m_timeline ? protect(m_timeline.get())->currentTime() : std::nullopt;
     auto event = AnimationPlaybackEvent::create(type, this, scheduledTime, timelineTime, currentTime);
     event->setTarget(Ref { *this });
     enqueueAnimationEvent(WTF::move(event));
@@ -923,7 +941,7 @@ void WebAnimation::enqueueAnimationEvent(Ref<AnimationEventBase>&& event)
     auto documentTimeline = [&]() -> DocumentTimeline* {
         if (auto* timeline = dynamicDowncast<DocumentTimeline>(m_timeline.get()))
             return timeline;
-        if (RefPtr scrollTimeline = dynamicDowncast<ScrollTimeline>(m_timeline)) {
+        if (RefPtr scrollTimeline = dynamicDowncast<ScrollTimeline>(m_timeline.get())) {
             if (RefPtr source = scrollTimeline->source())
                 return source->document().existingTimeline();
         }
@@ -944,7 +962,7 @@ void WebAnimation::enqueueAnimationEvent(Ref<AnimationEventBase>&& event)
     } else {
         // Otherwise, queue a task to dispatch event at animation. The task source for this task is the DOM manipulation task source.
         if (is<CSSAnimationEvent>(event) || is<CSSTransitionEvent>(event)) {
-            if (RefPtr element = dynamicDowncast<Element>(event->target())) {
+            if (auto* element = dynamicDowncast<Element>(event->target())) {
                 element->queueTaskToDispatchEvent(TaskSource::DOMManipulation, WTF::move(event));
                 return;
             }
@@ -956,7 +974,7 @@ void WebAnimation::enqueueAnimationEvent(Ref<AnimationEventBase>&& event)
 void WebAnimation::animationDidFinish()
 {
     if (m_effect)
-        protect(m_effect)->animationDidFinish();
+        protect(m_effect.get())->animationDidFinish();
 }
 
 void WebAnimation::resetPendingTasks()
@@ -1019,8 +1037,8 @@ ExceptionOr<void> WebAnimation::finish()
 
     // 5. If animation's start time is unresolved and animation has an associated active timeline, let the start time be the result of
     //    evaluating timeline time - (limit / playback rate) where timeline time is the current time value of the associated timeline.
-    if (!m_startTime && m_timeline && protect(m_timeline)->currentTime())
-        m_startTime = protect(m_timeline)->currentTime().value() - (limit / m_playbackRate);
+    if (!m_startTime && m_timeline && protect(m_timeline.get())->currentTime())
+        m_startTime = protect(m_timeline.get())->currentTime().value() - (limit / m_playbackRate);
 
     // 6. If there is a pending pause task and start time is resolved,
     if (hasPendingPauseTask() && m_startTime) {
@@ -1052,7 +1070,7 @@ void WebAnimation::timingDidChange(DidSeek didSeek, SynchronouslyNotify synchron
     updateFinishedState(didSeek, synchronouslyNotify);
 
     if (silently == Silently::No && m_timeline)
-        protect(m_timeline)->animationTimingDidChange(*this);
+        protect(m_timeline.get())->animationTimingDidChange(*this);
 }
 
 void WebAnimation::invalidateEffect()
@@ -1100,13 +1118,13 @@ void WebAnimation::updateFinishedState(DidSeek didSeek, SynchronouslyNotify sync
                 m_holdTime = zeroTime();
             else
                 m_holdTime = std::min(*m_previousCurrentTime, m_previousCurrentTime->matchingZero());
-        } else if (m_playbackRate && m_timeline && protect(m_timeline)->currentTime()) {
+        } else if (m_playbackRate && m_timeline && protect(m_timeline.get())->currentTime()) {
             // If animation playback rate ≠ 0, and animation is associated with an active timeline,
             // Perform the following steps:
             // 1. If did seek is true and the hold time is resolved, let animation's start time be equal to the result of evaluating timeline time - (hold time / playback rate)
             //    where timeline time is the current time value of timeline associated with animation.
             if (didSeek == DidSeek::Yes && m_holdTime)
-                m_startTime = protect(m_timeline)->currentTime().value() - (m_holdTime.value() / m_playbackRate);
+                m_startTime = protect(m_timeline.get())->currentTime().value() - (m_holdTime.value() / m_playbackRate);
             // 2. Let the hold time be unresolved.
             m_holdTime = std::nullopt;
         }
@@ -1172,7 +1190,7 @@ void WebAnimation::finishNotificationSteps()
     //    effect end to an origin-relative time.
     //    Otherwise, queue a task to dispatch finishEvent at animation. The task source for this task is the DOM manipulation task source.
     auto scheduledTime = [&]() -> std::optional<WebAnimationTime> {
-        if (RefPtr documentTimeline = dynamicDowncast<DocumentTimeline>(m_timeline)) {
+        if (RefPtr documentTimeline = dynamicDowncast<DocumentTimeline>(m_timeline.get())) {
             if (auto animationEndTime = convertAnimationTimeToTimelineTime(effectEndTime()))
                 return documentTimeline->convertTimelineTimeToOriginRelativeTime(*animationEndTime);
         }
@@ -1181,7 +1199,7 @@ void WebAnimation::finishNotificationSteps()
     enqueueAnimationPlaybackEvent(eventNames().finishEvent, currentTime(), scheduledTime);
 
     if (RefPtr keyframeEffect = this->keyframeEffect()) {
-        if (RefPtr target = keyframeEffect->target()) {
+        if (GCKeepAlivePtr target = keyframeEffect->target()) {
             if (RefPtr page = target->document().page())
                 page->chrome().client().animationDidFinishForElement(*target);
         }
@@ -1312,7 +1330,7 @@ void WebAnimation::runPendingPlayTask()
     // 2. Let ready time be the time value of the timeline associated with animation at the moment when animation became ready.
     auto readyTime = m_pendingStartTime;
     if (!readyTime)
-        readyTime = protect(m_timeline)->currentTime();
+        readyTime = protect(m_timeline.get())->currentTime();
 
     // 3. Perform the steps corresponding to the first matching condition below, if any:
     if (m_holdTime) {
@@ -1443,7 +1461,7 @@ ExceptionOr<void> WebAnimation::reverse()
 
     // 1. If there is no timeline associated with animation, or the associated timeline is inactive
     //    throw an InvalidStateError and abort these steps.
-    if (!m_timeline || !protect(m_timeline)->currentTime())
+    if (!m_timeline || !protect(m_timeline.get())->currentTime())
         return Exception { ExceptionCode::InvalidStateError };
 
     // 2. Let original pending playback rate be animation's pending playback rate.
@@ -1463,7 +1481,7 @@ ExceptionOr<void> WebAnimation::reverse()
     }
 
     if (m_effect)
-        protect(m_effect)->animationDidChangeTimingProperties();
+        protect(m_effect.get())->animationDidChangeTimingProperties();
 
     return { };
 }
@@ -1481,7 +1499,7 @@ void WebAnimation::runPendingPauseTask()
     //    completed processing necessary to suspend playback of animation's target effect.
     auto readyTime = m_pendingStartTime;
     if (!readyTime)
-        readyTime = protect(m_timeline)->currentTime();
+        readyTime = protect(m_timeline.get())->currentTime();
 
     auto animationStartTime = m_startTime;
 
@@ -1528,7 +1546,7 @@ void WebAnimation::autoAlignStartTime()
         return;
 
     // 2. If the timeline is inactive, abort this procedure.
-    if (!m_timeline || !protect(m_timeline)->currentTime())
+    if (!m_timeline || !protect(m_timeline.get())->currentTime())
         return;
 
     auto playState = this->playState();
@@ -1541,7 +1559,7 @@ void WebAnimation::autoAlignStartTime()
     if (playState == PlayState::Paused && m_holdTime)
         return;
 
-    RefPtr scrollTimeline = dynamicDowncast<ScrollTimeline>(m_timeline);
+    RefPtr scrollTimeline = dynamicDowncast<ScrollTimeline>(m_timeline.get());
     ASSERT(scrollTimeline);
     auto interval = scrollTimeline->intervalForAttachmentRange(range());
 
@@ -1591,14 +1609,14 @@ void WebAnimation::tick(ShouldDispatchProgressEvent shouldDispatchProgressEvent)
     m_shouldSkipUpdatingFinishedStateWhenResolving = true;
 
     if (!isEffectInvalidationSuspended() && m_effect) {
-        protect(m_effect)->animationDidTick();
+        protect(m_effect.get())->animationDidTick();
         if (RefPtr keyframeEffect = this->keyframeEffect()) {
             if (wasPending && !pending())
                 keyframeEffect->animationBecameReady();
         }
 
         if (m_effect && shouldDispatchProgressEvent == ShouldDispatchProgressEvent::Yes && hasEventListeners(eventNames().progressEvent)) {
-            if (protect(m_effect)->getComputedTiming().progress)
+            if (protect(m_effect.get())->getComputedTiming().progress)
                 enqueueAnimationPlaybackEvent(eventNames().progressEvent, currentTime(), std::nullopt);
         }
     }
@@ -1616,7 +1634,7 @@ void WebAnimation::maybeMarkAsReady()
     if (!pending())
         return;
 
-    auto isReady = m_timeline && protect(m_timeline)->currentTime() && (m_holdTime || m_startTime);
+    auto isReady = m_timeline && protect(m_timeline.get())->currentTime() && (m_holdTime || m_startTime);
     if (!isReady)
         return;
 
@@ -1625,7 +1643,7 @@ void WebAnimation::maybeMarkAsReady()
         return;
 
     // The effect can also prevent readines.
-    if (m_effect && protect(m_effect)->preventsAnimationReadiness())
+    if (m_effect && protect(m_effect.get())->preventsAnimationReadiness())
         return;
 
     if (hasPendingPauseTask())
@@ -1640,7 +1658,7 @@ void WebAnimation::setPendingStartTime(WebAnimationTime pendingStartTime)
 {
     m_pendingStartTime = pendingStartTime;
 
-    ASSERT(is<DocumentTimeline>(m_timeline));
+    ASSERT(is<DocumentTimeline>(m_timeline.get()));
     Ref { downcast<DocumentTimeline>(*m_timeline) }->pendingStartTimeWasSetOnAnimation();
 }
 
@@ -1663,12 +1681,12 @@ void WebAnimation::setSuspended(bool isSuspended)
     m_isSuspended = isSuspended;
 
     if (m_effect && playState() == PlayState::Running)
-        protect(m_effect)->animationSuspensionStateDidChange(isSuspended);
+        protect(m_effect.get())->animationSuspensionStateDidChange(isSuspended);
 }
 
 void WebAnimation::acceleratedStateDidChange()
 {
-    if (RefPtr documentTimeline = dynamicDowncast<DocumentTimeline>(m_timeline))
+    if (RefPtr documentTimeline = dynamicDowncast<DocumentTimeline>(m_timeline.get()))
         documentTimeline->animationAcceleratedRunningStateDidChange(*this);
 }
 
@@ -1704,6 +1722,17 @@ void WebAnimation::stop()
 bool WebAnimation::virtualHasPendingActivity() const
 {
     // Keep the JS wrapper alive if the animation is considered relevant or could become relevant again by virtue of having a timeline.
+
+    // GC DOM: pending activity roots the animation, which traces its effect's target, and so the target's document.
+    // The monotonic timeline of a document without a browsing context (createHTMLDocument(), a removed frame's
+    // document) is inactive and never advances, so the animation can neither fire events nor become relevant again:
+    // keeping it would keep such a document alive forever. Its target element still traces it (ElementAnimationRareData).
+    // GC thread, with the mutator stopped (Dact is a Sequential constraint): no refs.
+    if (auto* documentTimeline = dynamicDowncast<DocumentTimeline>(m_timeline.get())) {
+        auto* document = documentTimeline->document();
+        if (!document || (!document->frame() && document->backForwardCacheState() == Document::NotInBackForwardCache))
+            return false;
+    }
 
     if (m_isRelevant)
         return true;
@@ -1745,7 +1774,7 @@ bool WebAnimation::computeRelevance()
     if (m_replaceState == ReplaceState::Removed)
         return false;
 
-    auto timing = protect(m_effect)->getBasicTiming();
+    auto timing = protect(m_effect.get())->getBasicTiming();
 
     // An animation effect is in play if all of the following conditions are met:
     // - the animation effect is in the active phase, and
@@ -1804,7 +1833,7 @@ bool WebAnimation::isReplaceable() const
         return false;
 
     // The target effect associated with the animation is in effect.
-    if (!protect(m_effect)->getBasicTiming().activeTime)
+    if (!protect(m_effect.get())->getBasicTiming().activeTime)
         return false;
 
     // The target effect has an associated target element.
@@ -2077,7 +2106,7 @@ void WebAnimation::setRangeEnd(Style::SingleAnimationRangeEnd&& end, Style::Zoom
 void WebAnimation::progressBasedTimelineSourceDidChangeMetrics()
 {
     ASSERT(m_timeline && m_timeline->isProgressBased());
-    if (RefPtr effect = m_effect)
+    if (RefPtr effect = m_effect.get())
         effect->animationProgressBasedTimelineSourceDidChangeMetrics(range());
 }
 

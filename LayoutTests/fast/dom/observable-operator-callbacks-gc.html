@@ -1,0 +1,65 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ ObservableEnabled=true ] -->
+<html>
+<body>
+<script src="../../resources/js-test.js"></script>
+<script>
+description("Tests that an Observable keeps its subscriber callback alive, and that an Observable returned by an operator keeps the source Observable's subscriber callback and its own operator callbacks alive, after the wrappers that referenced them are collected.");
+
+// Each callback below is referenced only by the Observable it was passed to, and the source
+// Observables are referenced only by the Observables their operators return.
+function makeSource()
+{
+    return new Observable(subscriber => {
+        subscriber.next(1);
+        subscriber.next(2);
+        subscriber.next(3);
+        subscriber.complete();
+    });
+}
+
+let inspected = [];
+const observables = {
+    plain: makeSource(),
+    map: makeSource().map(value => value * 10),
+    filter: makeSource().filter(value => value != 2),
+    take: makeSource().take(2),
+    drop: makeSource().drop(1),
+    inspectFunction: makeSource().inspect(value => inspected.push("next " + value)),
+    inspectDictionary: makeSource().inspect({
+        subscribe: () => inspected.push("subscribe"),
+        next: value => inspected.push("next " + value),
+        error: () => inspected.push("error"),
+        complete: () => inspected.push("complete"),
+        abort: () => inspected.push("abort"),
+    }),
+    chain: makeSource().map(value => value + 1).filter(value => !(value % 2)).drop(1).take(1),
+};
+
+function collect(name)
+{
+    inspected = [];
+    const values = [];
+    observables[name].subscribe({
+        next: value => values.push(value),
+        complete: () => values.push("complete"),
+        error: () => values.push("error"),
+    });
+    return values.join(",");
+}
+
+for (let i = 0; i < 3; ++i)
+    gc();
+
+shouldBeEqualToString("collect('plain')", "1,2,3,complete");
+shouldBeEqualToString("collect('map')", "10,20,30,complete");
+shouldBeEqualToString("collect('filter')", "1,3,complete");
+shouldBeEqualToString("collect('take')", "1,2,complete");
+shouldBeEqualToString("collect('drop')", "2,3,complete");
+shouldBeEqualToString("collect('inspectFunction')", "1,2,3,complete");
+shouldBeEqualToString("inspected.join(',')", "next 1,next 2,next 3");
+shouldBeEqualToString("collect('inspectDictionary')", "1,2,3,complete");
+shouldBeEqualToString("inspected.join(',')", "subscribe,next 1,next 2,next 3,complete");
+shouldBeEqualToString("collect('chain')", "4,complete");
+</script>
+</body>
+</html>

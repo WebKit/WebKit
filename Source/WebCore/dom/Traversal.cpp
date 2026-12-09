@@ -32,8 +32,8 @@
 
 namespace WebCore {
 
-NodeIteratorBase::NodeIteratorBase(Node& rootNode, unsigned whatToShow, RefPtr<NodeFilter>&& nodeFilter)
-    : m_root(rootNode)
+NodeIteratorBase::NodeIteratorBase(GCOwner owner, Node& rootNode, unsigned whatToShow, RefPtr<NodeFilter>&& nodeFilter)
+    : m_root(owner, &rootNode)
     , m_filter(WTF::move(nodeFilter))
     , m_whatToShow(whatToShow)
 {

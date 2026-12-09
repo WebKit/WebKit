@@ -27,11 +27,13 @@
 #include "config.h"
 #include "RejectedPromiseTracker.h"
 
+#include "EventLoop.h"
 #include "EventNames.h"
 #include "EventTarget.h"
 #include "EventTargetInlines.h"
 #include "JSDOMGlobalObject.h"
 #include "JSDOMPromise.h"
+#include "Microtasks.h"
 #include "Node.h"
 #include "PromiseRejectionEvent.h"
 #include "ScriptExecutionContext.h"
@@ -126,6 +128,7 @@ void RejectedPromiseTracker::promiseRejected(JSDOMGlobalObject& globalObject, JS
     }
 
     m_aboutToBeNotifiedRejectedPromises.append(UnhandledPromise { globalObject, promise, createScriptCallStackFromReason(globalObject, reason), WTF::move(unmaskedURL) });
+    m_context->eventLoop().microtaskQueue().didQueueRejectedPromiseNotification();
 }
 
 void RejectedPromiseTracker::promiseHandled(JSDOMGlobalObject& globalObject, JSPromise& promise)

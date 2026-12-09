@@ -77,7 +77,9 @@ template<typename Output> static ALWAYS_INLINE void appendOutputForElement(Outpu
     if constexpr (std::is_same_v<Output, Element*>) {
         ASSERT(!output);
         output = &element;
-    } else
+    } else if constexpr (std::is_same_v<Output, Vector<Element*>>)
+        output.append(&element);
+    else
         output.append(element);
 }
 
@@ -173,7 +175,7 @@ SelectorDataList::SelectorDataList(const CSSSelectorList& selectorList)
 
 inline bool SelectorDataList::selectorMatches(const SelectorData& selectorData, Element& element, const ContainerNode& rootNode, Style::SelectorMatchingState* selectorMatchingState) const
 {
-    SelectorChecker selectorChecker(protect(element.document()));
+    SelectorChecker selectorChecker(element.document());
     SelectorChecker::CheckingContext selectorCheckingContext(SelectorChecker::Mode::QueryingRules);
     selectorCheckingContext.scope = rootNode.isDocumentNode() ? nullptr : &rootNode;
     // Providing SelectorMatchingState allows cross-element optimizations like caching for :has() matches.
@@ -206,9 +208,12 @@ RefPtr<Element> SelectorDataList::closest(Element& targetElement) const
 
 Ref<NodeList> SelectorDataList::queryAll(ContainerNode& rootNode) const
 {
-    Vector<Ref<Element>> result;
+    // Raw pointers, not pins: the matches are descendants of rootNode, which the caller keeps alive and whose
+    // child links the GC traces, and matching runs no script and does not mutate the tree. The list's allocation
+    // may collect, which still reaches them through the tree.
+    Vector<Element*> result;
     execute(rootNode, result);
-    return StaticElementList::create(WTF::move(result));
+    return StaticElementList::createFromUnpinned(result.span());
 }
 
 Element* SelectorDataList::queryFirst(ContainerNode& rootNode) const
@@ -241,7 +246,7 @@ ALWAYS_INLINE void SelectorDataList::executeFastPathForIdSelector(const Containe
 
     const AtomString& idToMatch = idSelector->value();
     if (rootNode.treeScope().containsMultipleElementsWithId(idToMatch)) [[unlikely]] {
-        auto* elements = protect(rootNode.treeScope())->getAllElementsById(idToMatch);
+        auto* elements = rootNode.treeScope().getAllElementsById(idToMatch);
         ASSERT(elements);
         bool rootNodeIsTreeScopeRoot = rootNode.isTreeScope();
         for (auto& element : *elements) {
@@ -254,7 +259,7 @@ ALWAYS_INLINE void SelectorDataList::executeFastPathForIdSelector(const Containe
         return;
     }
 
-    RefPtr element = protect(rootNode.treeScope())->getElementById(idToMatch);
+    RefPtr element = rootNode.treeScope().getElementById(idToMatch);
     if (!element || !(rootNode.isTreeScope() || element->isDescendantOf(rootNode)))
         return;
     if (selectorMatches(selectorData, *element, rootNode))
@@ -320,7 +325,7 @@ static inline void elementsForLocalName(const ContainerNode& rootNode, const Ato
     }
 
     if (localName == lowercaseLocalName) {
-        for (Ref element : descendantsOfType<Element>(const_cast<ContainerNode&>(rootNode))) {
+        for (GCKeepAliveRef element : descendantsOfType<Element>(const_cast<ContainerNode&>(rootNode))) {
             if (element->tagQName().localName() == localName) {
                 appendOutputForElement(output, element);
                 if constexpr (std::is_same_v<OutputType, Element*>)
@@ -328,7 +333,7 @@ static inline void elementsForLocalName(const ContainerNode& rootNode, const Ato
             }
         }
     } else {
-        for (Ref element : descendantsOfType<Element>(const_cast<ContainerNode&>(rootNode))) {
+        for (GCKeepAliveRef element : descendantsOfType<Element>(const_cast<ContainerNode&>(rootNode))) {
             if (localNameMatches(element, localName, lowercaseLocalName)) {
                 appendOutputForElement(output, element);
                 if constexpr (std::is_same_v<OutputType, Element*>)
@@ -341,7 +346,7 @@ static inline void elementsForLocalName(const ContainerNode& rootNode, const Ato
 template<typename OutputType>
 static inline void anyElement(const ContainerNode& rootNode, OutputType& output)
 {
-    for (Ref element : descendantsOfType<Element>(const_cast<ContainerNode&>(rootNode))) {
+    for (GCKeepAliveRef element : descendantsOfType<Element>(const_cast<ContainerNode&>(rootNode))) {
         appendOutputForElement(output, element);
         if constexpr (std::is_same_v<OutputType, Element*>)
             return;
@@ -370,7 +375,7 @@ ALWAYS_INLINE void SelectorDataList::executeSingleTagNameSelectorData(const Cont
         }
     } else {
         // Fallback: NamespaceURI is set, selectorLocalName may be starAtom().
-        for (Ref element : descendantsOfType<Element>(const_cast<ContainerNode&>(rootNode))) {
+        for (GCKeepAliveRef element : descendantsOfType<Element>(const_cast<ContainerNode&>(rootNode))) {
             if (element->namespaceURI() == selectorNamespaceURI && localNameMatches(element, selectorLocalName, selectorLowercaseLocalName)) {
                 appendOutputForElement(output, element);
                 if constexpr (std::is_same_v<OutputType, Element*>)
@@ -387,7 +392,7 @@ ALWAYS_INLINE void SelectorDataList::executeSingleClassNameSelectorData(const Co
     ASSERT(isSingleClassNameSelector(selectorData.selector));
 
     const AtomString& className = selectorData.selector.value();
-    for (Ref element : descendantsOfType<Element>(const_cast<ContainerNode&>(rootNode))) {
+    for (GCKeepAliveRef element : descendantsOfType<Element>(const_cast<ContainerNode&>(rootNode))) {
         if (element->hasClassName(className)) {
             appendOutputForElement(output, element);
             if constexpr (std::is_same_v<OutputType, Element*>)
@@ -420,7 +425,7 @@ ALWAYS_INLINE void SelectorDataList::executeSingleAttributeExactSelectorData(con
     const auto& namespaceURI = selectorAttribute.namespaceURI();
 
     bool foundFirstMatch = false;
-    CheckedPtr<Element> cachedContainer;
+    GCKeepAlivePtr<Element> cachedContainer;
     if (rootNode.isDocumentNode())
         cachedContainer = rootNode.document().cachedFirstElementWithAttribute(selectorAttribute);
 
@@ -428,7 +433,7 @@ ALWAYS_INLINE void SelectorDataList::executeSingleAttributeExactSelectorData(con
 
     auto elementDescendants = descendantsOfType<Element>(const_cast<ContainerNode&>(rootNode));
     for (auto it = cachedContainer ? elementDescendants.beginAt(*cachedContainer) : elementDescendants.begin(); it; ++it) {
-        Ref element = *it;
+        GCKeepAliveRef element = *it;
         if (!element->hasAttributesWithoutUpdate())
             continue;
 
@@ -460,7 +465,7 @@ ALWAYS_INLINE void SelectorDataList::executeSingleSelectorData(const ContainerNo
 
     Style::SelectorMatchingState selectorMatchingState;
 
-    for (Ref element : descendantsOfType<Element>(const_cast<ContainerNode&>(searchRootNode))) {
+    for (GCKeepAliveRef element : descendantsOfType<Element>(const_cast<ContainerNode&>(searchRootNode))) {
         if (selectorMatches(selectorData, element, rootNode, &selectorMatchingState)) {
             appendOutputForElement(output, element);
             if constexpr (std::is_same_v<OutputType, Element*>)
@@ -474,7 +479,7 @@ ALWAYS_INLINE void SelectorDataList::executeSingleMultiSelectorData(const Contai
 {
     Style::SelectorMatchingState selectorMatchingState;
 
-    for (Ref element : descendantsOfType<Element>(const_cast<ContainerNode&>(rootNode))) {
+    for (GCKeepAliveRef element : descendantsOfType<Element>(const_cast<ContainerNode&>(rootNode))) {
         for (auto& selector : m_selectors) {
             if (selectorMatches(selector, element, rootNode, &selectorMatchingState)) {
                 appendOutputForElement(output, element);
@@ -490,7 +495,7 @@ ALWAYS_INLINE void SelectorDataList::executeSingleMultiSelectorData(const Contai
 template<typename Checker, typename OutputType>
 ALWAYS_INLINE void SelectorDataList::executeCompiledSimpleSelectorChecker(const ContainerNode& searchRootNode, Checker selectorChecker, OutputType& output, const SelectorData& selectorData) const
 {
-    for (Ref element : descendantsOfType<Element>(const_cast<ContainerNode&>(searchRootNode))) {
+    for (GCKeepAliveRef element : descendantsOfType<Element>(const_cast<ContainerNode&>(searchRootNode))) {
         selectorData.compiledSelector.wasUsed();
 
         if (selectorChecker(element.ptr())) {
@@ -507,7 +512,7 @@ ALWAYS_INLINE void SelectorDataList::executeCompiledSelectorCheckerWithCheckingC
     SelectorChecker::CheckingContext checkingContext(SelectorChecker::Mode::QueryingRules);
     checkingContext.scope = rootNode.isDocumentNode() ? nullptr : &rootNode;
 
-    for (Ref element : descendantsOfType<Element>(const_cast<ContainerNode&>(searchRootNode))) {
+    for (GCKeepAliveRef element : descendantsOfType<Element>(const_cast<ContainerNode&>(searchRootNode))) {
         selectorData.compiledSelector.wasUsed();
 
         if (selectorChecker(element.ptr(), &checkingContext)) {
@@ -523,7 +528,7 @@ ALWAYS_INLINE void SelectorDataList::executeCompiledSingleMultiSelectorData(cons
 {
     SelectorChecker::CheckingContext checkingContext(SelectorChecker::Mode::QueryingRules);
     checkingContext.scope = rootNode.isDocumentNode() ? nullptr : &rootNode;
-    for (Ref element : descendantsOfType<Element>(const_cast<ContainerNode&>(rootNode))) {
+    for (GCKeepAliveRef element : descendantsOfType<Element>(const_cast<ContainerNode&>(rootNode))) {
         for (auto& selector : m_selectors) {
             selector.compiledSelector.wasUsed();
 

@@ -305,7 +305,7 @@ GeolocationPosition* Geolocation::lastPosition()
 
 void Geolocation::getCurrentPosition(Ref<PositionCallback>&& successCallback, RefPtr<PositionErrorCallback>&& errorCallback, PositionOptions&& options)
 {
-    RefPtr document = this->document();
+    GCKeepAlivePtr document = this->document();
     if (!document || !document->isFullyActive()) {
         if (!errorCallback)
             return;
@@ -324,7 +324,7 @@ void Geolocation::getCurrentPosition(Ref<PositionCallback>&& successCallback, Re
 
 int Geolocation::watchPosition(Ref<PositionCallback>&& successCallback, RefPtr<PositionErrorCallback>&& errorCallback, PositionOptions&& options)
 {
-    RefPtr document = this->document();
+    GCKeepAlivePtr document = this->document();
     if (!document || !document->isFullyActive()) {
         if (!errorCallback)
             return 0;
@@ -348,7 +348,7 @@ int Geolocation::watchPosition(Ref<PositionCallback>&& successCallback, RefPtr<P
 
 bool Geolocation::shouldBlockGeolocationRequests()
 {
-    RefPtr document = this->document();
+    auto* document = this->document();
     if (!PermissionsPolicy::isFeatureEnabled(PermissionsPolicy::Feature::Geolocation, *document))
         return true;
 

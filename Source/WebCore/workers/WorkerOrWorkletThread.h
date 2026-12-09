@@ -38,6 +38,10 @@
 #include <wtf/Threading.h>
 #include <wtf/threads/BinarySemaphore.h>
 
+namespace JSC {
+class VM;
+}
+
 namespace WTF {
 class Thread;
 }
@@ -95,6 +99,10 @@ public:
     virtual bool isSharedWorkerThread() const { return false; }
     virtual bool isAudioWorkletThread() const { return false; }
 
+    // Drops this thread's reference to the global scope's VM, destroying the VM if this was the
+    // last reference. Called on the context thread once the script controller is gone.
+    void releaseVM();
+
 protected:
     explicit WorkerOrWorkletThread(const String& inspectorIdentifier, WorkerThreadMode = WorkerThreadMode::CreateNewThread);
     void workerOrWorkletThread();
@@ -112,6 +120,9 @@ private:
     String m_inspectorIdentifier;
     Lock m_threadCreationAndGlobalScopeLock;
     RefPtr<WorkerOrWorkletGlobalScope> m_globalScope;
+    // The last reference to the global scope's VM when the scope runs on its own thread.
+    // Only accessed on the context thread.
+    RefPtr<JSC::VM> m_vm;
     const RefPtr<Thread> m_thread;
     const UniqueRef<WorkerRunLoop> m_runLoop;
     Function<void(const String&)> m_evaluateCallback;

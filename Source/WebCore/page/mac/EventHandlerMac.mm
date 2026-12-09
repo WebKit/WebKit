@@ -424,7 +424,7 @@ bool EventHandler::passSubframeEventToSubframe(MouseEventWithHitTestResults& eve
         return true;
         
     case NSEventTypeLeftMouseDown: {
-        RefPtr node = event.targetNode();
+        GCKeepAlivePtr node = event.targetNode();
         if (!node)
             return false;
         RefPtr renderer = dynamicDowncast<RenderWidget>(node->renderer());
@@ -853,7 +853,7 @@ void EventHandler::determineWheelEventTarget(const PlatformWheelEvent& wheelEven
     if (eventTargetIsPlatformWidget(wheelEventTarget.get()))
         scrollableArea = scrollableAreaForEventTarget(wheelEventTarget.get());
     else {
-        RefPtr scrollableContainer = findEnclosingScrollableContainer(wheelEventTarget.get(), wheelEvent);
+        GCKeepAlivePtr scrollableContainer = findEnclosingScrollableContainer(wheelEventTarget.get(), wheelEvent);
         if (scrollableContainer)
             scrollableArea = scrollableAreaForContainerNode(*scrollableContainer);
         else
@@ -1181,7 +1181,7 @@ HandleUserInputEventResult EventHandler::dispatchTrackedPointerEvent(const Platf
 {
     Ref frame = m_frame.get();
     RefPtr view = frame->view();
-    RefPtr document = frame->document();
+    GCKeepAlivePtr document = frame->document();
     RefPtr page = frame->page();
     if (!view || !document || !page)
         return false;
@@ -1220,7 +1220,7 @@ HandleUserInputEventResult EventHandler::dispatchTrackedPointerEvent(const Platf
     auto pointerId = platformEvent.pointerId();
     pointerCaptureController.processPendingPointerCapture(pointerId);
 
-    RefPtr target = pointerCaptureController.pointerCaptureElement(document.get(), pointerId);
+    GCKeepAlivePtr target = pointerCaptureController.pointerCaptureElement(document.get(), pointerId);
     if (!target)
         target = hitTestResult.targetElement();
     if (!target)

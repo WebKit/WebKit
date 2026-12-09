@@ -24,7 +24,9 @@
  */
 
 [
+    CustomIsReachable,
     EmbedderArrayLike,
+    GCAllocated,
     Exposed=TestGlobalObject
 ] interface TestEmbedderArrayLike {
 };

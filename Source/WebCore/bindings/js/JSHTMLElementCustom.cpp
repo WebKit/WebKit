@@ -33,6 +33,7 @@
 #include "HTMLFormElement.h"
 #include "JSCustomElementInterface.h"
 #include "JSDOMConstructorBase.h"
+#include "JSDOMGCWrapper.h"
 #include "JSDOMWrapperCache.h"
 #include "JSHTMLElementWrapperFactory.h"
 #include "JSNodeCustom.h"
@@ -70,7 +71,7 @@ EncodedJSValue constructJSHTMLElement(JSGlobalObject* lexicalGlobalObject, CallF
     if (newTarget == htmlElementConstructorValue)
         return throwVMTypeError(lexicalGlobalObject, scope, "new.target is not a valid custom element constructor"_s);
 
-    Ref document = downcast<Document>(*context);
+    GCKeepAliveRef document = downcast<Document>(*context);
 
     RefPtr registry = CustomElementRegistry::activeCustomElementConstructorRegistry(newTarget);
     if (!registry) {
@@ -90,16 +91,31 @@ EncodedJSValue constructJSHTMLElement(JSGlobalObject* lexicalGlobalObject, CallF
         auto* newElementStructure = InternalFunction::createSubclassStructure(lexicalGlobalObject, newTarget, baseStructure);
         RETURN_IF_EXCEPTION(scope, { });
 
+        if (newTargetGlobalObject->world().isNormal()) [[likely]] {
+            // Born exposed with the subclass Structure (phase1-spec D4, phase3-spec §10.1): the element's cell is
+            // allocated with it, so the element never has a plain HTMLElement wrapper.
+            GCExposureScope exposureScope(vm, *newElementStructure);
+            Ref element = elementInterface->createElement(document);
+            if (registry->isScoped())
+                CustomElementRegistry::addToScopedCustomElementRegistryMap(element, *registry);
+            element->setIsDefinedCustomElement(*elementInterface);
+            // createElement() may have allocated another node of this JS class first, which consumed the scope.
+            if (!exposureScope.wasConsumed() || !element->isGCExposed())
+                exposeGCObjectWithStructure(gcCell(element.get()), *newElementStructure);
+            ASSERT(gcCell(element.get())->structure() == newElementStructure);
+            return JSValue::encode(gcCell(element.get()));
+        }
+        // An isolated world: the element stays unexposed in the main world (INTERFACE-CHANGES C #8), and this world
+        // gets an out-of-line wrapper with the subclass Structure.
         Ref element = elementInterface->createElement(document);
         if (registry->isScoped())
             CustomElementRegistry::addToScopedCustomElementRegistryMap(element, *registry);
         element->setIsDefinedCustomElement(*elementInterface);
-        auto* jsElement = JSHTMLElement::create(newElementStructure, newTargetGlobalObject, element.get());
-        cacheWrapper(newTargetGlobalObject->world(), element.ptr(), jsElement);
-        return JSValue::encode(jsElement);
+        ASSERT(!getCachedGCWrapper(newTargetGlobalObject->world(), gcCell(element.get())));
+        return JSValue::encode(JSHTMLElement::createOutOfLine(newElementStructure, *newTargetGlobalObject, element.get()));
     }
 
-    RefPtr elementToUpgrade = elementInterface->lastElementInConstructionStack();
+    GCKeepAlivePtr elementToUpgrade = elementInterface->lastElementInConstructionStack();
     if (!elementToUpgrade) {
         throwTypeError(lexicalGlobalObject, scope, "Cannot instantiate a custom element inside its own constructor during upgrades"_s);
         return JSValue::encode(jsUndefined());
@@ -122,7 +138,7 @@ EncodedJSValue constructJSHTMLElement(JSGlobalObject* lexicalGlobalObject, CallF
 
 JSScope* JSHTMLElement::pushEventHandlerScope(JSGlobalObject* lexicalGlobalObject, JSScope* scope) const
 {
-    CheckedRef element = wrapped();
+    GCKeepAliveRef element = wrapped();
 
     // The document is put on first, fall back to searching it only after the element and form.
     // FIXME: This probably may use the wrong global object. If this is called from a native
@@ -131,35 +147,16 @@ JSScope* JSHTMLElement::pushEventHandlerScope(JSGlobalObject* lexicalGlobalObjec
     // https://bugs.webkit.org/show_bug.cgi?id=134932
     VM& vm = lexicalGlobalObject->vm();
     
-    scope = JSWithScope::create(vm, lexicalGlobalObject, scope, asObject(toJS(lexicalGlobalObject, realm(), protect(element->document()))));
+    scope = JSWithScope::create(vm, lexicalGlobalObject, scope, asObject(toJS(lexicalGlobalObject, realm(), keepAlive(element->document()))));
 
     // The form is next, searched before the document, but after the element itself.
     if (RefPtr formAssociated = element->asFormAssociatedElement()) {
-        if (RefPtr form = formAssociated->form())
+        if (GCKeepAlivePtr form = formAssociated->form())
             scope = JSWithScope::create(vm, lexicalGlobalObject, scope, asObject(toJS(lexicalGlobalObject, realm(), *form)));
     }
 
     // The element is on top, searched first.
     return JSWithScope::create(vm, lexicalGlobalObject, scope, asObject(toJS(lexicalGlobalObject, realm(), element)));
-}
-
-JSValue toJS(JSGlobalObject*, JSDOMGlobalObject* globalObject, HTMLElement& element)
-{
-    if (auto* wrapper = getCachedWrapper(globalObject->world(), element))
-        return wrapper;
-    return createJSHTMLWrapper(globalObjectForNode(element, globalObject), element);
-}
-
-JSValue toJSNewlyCreated(JSGlobalObject*, JSDOMGlobalObject* globalObject, Ref<HTMLElement>&& element)
-{
-    if (element->isDefinedCustomElement()) {
-        JSValue result = getCachedWrapper(globalObject->world(), element);
-        if (result)
-            return result;
-        ASSERT(!globalObject->vm().exceptionForInspection());
-    }
-    ASSERT(!getCachedWrapper(globalObject->world(), element));
-    return createJSHTMLWrapper(globalObjectForNode(element, globalObject), WTF::move(element));
 }
 
 } // namespace WebCore

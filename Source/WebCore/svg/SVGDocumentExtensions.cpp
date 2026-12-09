@@ -93,8 +93,8 @@ void SVGDocumentExtensions::startAnimations()
 
 void SVGDocumentExtensions::pauseAnimations()
 {
-    for (Ref container : m_timeContainers)
-        container->pauseAnimations();
+    for (auto& container : m_timeContainers)
+        container.pauseAnimations();
     m_areAnimationsPaused = true;
 }
 
@@ -104,14 +104,14 @@ void SVGDocumentExtensions::unpauseAnimations()
     if (animationsPausedForDocument(m_document))
         return;
 
-    for (Ref container : m_timeContainers)
-        container->unpauseAnimations();
+    for (auto& container : m_timeContainers)
+        container.unpauseAnimations();
     m_areAnimationsPaused = false;
 }
 
 bool SVGDocumentExtensions::hasActiveSMILAnimations() const
 {
-    for (Ref container : m_timeContainers) {
+    for (GCKeepAliveRef container : m_timeContainers) {
         Ref timeContainer = container->timeContainer();
         if (timeContainer->isActive() && timeContainer->hasAnimations())
             return true;
@@ -137,12 +137,12 @@ static void reportMessage(Document& document, MessageLevel level, const String& 
 
 void SVGDocumentExtensions::reportWarning(const String& message)
 {
-    reportMessage(protect(m_document), MessageLevel::Warning, makeString("Warning: "_s, message));
+    reportMessage(m_document.get(), MessageLevel::Warning, makeString("Warning: "_s, message));
 }
 
 void SVGDocumentExtensions::reportError(const String& message)
 {
-    reportMessage(protect(m_document), MessageLevel::Error, makeString("Error: "_s, message));
+    reportMessage(m_document.get(), MessageLevel::Error, makeString("Error: "_s, message));
 }
 
 void SVGDocumentExtensions::addElementToRebuild(SVGElement& element)
@@ -157,15 +157,18 @@ void SVGDocumentExtensions::removeElementToRebuild(SVGElement& element)
 
 void SVGDocumentExtensions::rebuildElements()
 {
-    auto shadowRebuildElements = std::exchange(m_rebuildElements, { });
+    Vector<Ref<SVGElement>> shadowRebuildElements;
+    for (auto& element : m_rebuildElements)
+        shadowRebuildElements.append(element);
+    m_rebuildElements.clear();
     for (auto& element : shadowRebuildElements)
         element->svgAttributeChanged(SVGNames::hrefAttr);
 }
 
 void SVGDocumentExtensions::rebuildAllElementReferencesForTarget(SVGElement& referencedElement)
 {
-    for (Ref element : referencedElement.referencingElements())
-        element->svgAttributeChanged(SVGNames::hrefAttr);
+    for (SVGElement& element : referencedElement.referencingElements())
+        element.svgAttributeChanged(SVGNames::hrefAttr);
 }
 
 void SVGDocumentExtensions::registerSVGFontFaceElement(SVGFontFaceElement& element)
@@ -204,7 +207,7 @@ IsolatedSVGDocumentContext* SVGDocumentExtensions::isolatedSVGDocumentContext(co
 
 std::optional<RefPtr<SVGDocument>> SVGDocumentExtensions::externalResourceDocument(const Style::URL& location) const
 {
-    Ref document = m_document.get();
+    GCKeepAliveRef document = m_document.get();
     if (!document->settings().svgExternalResourcesEnabled())
         return std::nullopt;
 

@@ -67,8 +67,8 @@ NODELETE inline SVGUseElement* associatedUseElement(SVGGraphicsElement& element)
 
 FloatSize RenderSVGTransformableContainer::additionalContainerTranslation() const
 {
-    Ref graphicsElement = this->graphicsElement();
-    if (RefPtr useElement = associatedUseElement(graphicsElement)) {
+    GCKeepAliveRef graphicsElement = this->graphicsElement();
+    if (GCKeepAlivePtr useElement = associatedUseElement(graphicsElement)) {
         SVGLengthContext lengthContext(graphicsElement.ptr());
         return { useElement->x().value(lengthContext), useElement->y().value(lengthContext) };
     }
@@ -78,8 +78,8 @@ FloatSize RenderSVGTransformableContainer::additionalContainerTranslation() cons
 
 bool RenderSVGTransformableContainer::needsHasSVGTransformFlags() const
 {
-    Ref graphicsElement = this->graphicsElement();
-    return graphicsElement->hasTransformRelatedAttributes() || associatedUseElement(graphicsElement);
+    auto& graphicsElement = this->graphicsElement();
+    return graphicsElement.hasTransformRelatedAttributes() || associatedUseElement(graphicsElement);
 }
 
 void RenderSVGTransformableContainer::updateSupplementalTransform()
@@ -90,7 +90,7 @@ void RenderSVGTransformableContainer::updateSupplementalTransform()
 void RenderSVGTransformableContainer::applyTransform(TransformationMatrix& transform, const Style::ComputedStyle& style, const FloatRect& boundingBox, OptionSet<Style::TransformResolverOption> options) const
 {
     auto postTransform = m_supplementalTransform.isIdentity() ? std::nullopt : std::make_optional(m_supplementalTransform);
-    applySVGTransform(transform, protect(graphicsElement()), style, boundingBox, std::nullopt, postTransform, options);
+    applySVGTransform(transform, graphicsElement(), style, boundingBox, std::nullopt, postTransform, options);
 }
 
 }

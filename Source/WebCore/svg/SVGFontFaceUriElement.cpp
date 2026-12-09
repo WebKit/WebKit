@@ -26,6 +26,7 @@
 #include "CachedFont.h"
 #include "CachedResourceRequest.h"
 #include "DocumentResourceLoader.h"
+#include "JSSVGElement.h"
 #include "SVGElementInlines.h"
 #include "SVGElementTypeHelpers.h"
 #include "SVGFontFaceElement.h"
@@ -36,7 +37,9 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGFontFaceUriElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(SVGFontFaceUriElement, SVGElement);
+
+static_assert(gcWeakPtrBasesAreValid<SVGFontFaceUriElement>());
     
 using namespace SVGNames;
     
@@ -46,20 +49,20 @@ inline SVGFontFaceUriElement::SVGFontFaceUriElement(const QualifiedName& tagName
     ASSERT(hasTagName(font_face_uriTag));
 }
 
-Ref<SVGFontFaceUriElement> SVGFontFaceUriElement::create(const QualifiedName& tagName, Document& document)
+SVGFontFaceUriElement& SVGFontFaceUriElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new SVGFontFaceUriElement(tagName, document));
+    return *new SVGFontFaceUriElement(tagName, document);
 }
 
 SVGFontFaceUriElement::~SVGFontFaceUriElement()
 {
-    if (RefPtr cachedFont = m_cachedFont)
-        cachedFont->removeClient(*this);
+    // At sweep (phase3-spec §7.2 W + F), as in ~ProcessingInstruction.
+    CachedResource::removeClientsDestroyedByGCAfterSweep(m_cachedFont.get());
 }
 
 Ref<CSSFontFaceSrcResourceValue> SVGFontFaceUriElement::createSrcValue() const
 {
-    auto location = CSS::completeURL(getAttribute(SVGNames::hrefAttr, XLinkNames::hrefAttr), protect(document())).value_or(CSS::URL::none());
+    auto location = CSS::completeURL(getAttribute(SVGNames::hrefAttr, XLinkNames::hrefAttr), keepAlive(document())).value_or(CSS::URL::none());
     auto& format = attributeWithoutSynchronization(formatAttr);
     return CSSFontFaceSrcResourceValue::create(WTF::move(location), String { format.isEmpty() ? "svg"_s : format.string() }, { FontTechnology::ColorSvg });
 }
@@ -79,7 +82,7 @@ void SVGFontFaceUriElement::childrenChanged(const ChildChange& change)
     if (!parentNode() || !parentNode()->hasTagName(font_face_srcTag))
         return;
     
-    if (RefPtr grandParent = dynamicDowncast<SVGFontFaceElement>(parentNode()->parentNode()))
+    if (auto* grandParent = dynamicDowncast<SVGFontFaceElement>(parentNode()->parentNode()))
         grandParent->rebuildFontFace();
 }
 
@@ -105,7 +108,7 @@ void SVGFontFaceUriElement::loadFont()
         ResourceLoaderOptions options = CachedResourceLoader::defaultCachedResourceOptions();
         options.contentSecurityPolicyImposition = isInUserAgentShadowTree() ? ContentSecurityPolicyImposition::SkipPolicyCheck : ContentSecurityPolicyImposition::DoPolicyCheck;
 
-        Ref document = this->document();
+        GCKeepAliveRef document = this->document();
         Ref cachedResourceLoader = document->cachedResourceLoader();
         CachedResourceRequest request(ResourceRequest(document->encodingParseURL(href)), options);
         request.setInitiator(*this);

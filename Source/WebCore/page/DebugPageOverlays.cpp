@@ -337,13 +337,13 @@ std::optional<std::pair<RenderLayer&, GraphicsLayer&>> InteractionRegionOverlay:
         HitTestRequest::Type::AllowChildFrameContent
     };
     HitTestResult result(m_mouseLocationInContentCoordinates);
-    RefPtr localTopDocument = page->localTopDocument();
+    GCKeepAlivePtr localTopDocument = page->localTopDocument();
     if (!localTopDocument)
         return std::nullopt;
 
     localTopDocument->hitTest(hitType, result);
 
-    RefPtr hitNode = result.innerNode();
+    GCKeepAlivePtr hitNode = result.innerNode();
     if (!hitNode || !hitNode->renderer())
         return std::nullopt;
 

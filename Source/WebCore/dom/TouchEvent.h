@@ -36,7 +36,7 @@
 namespace WebCore {
 
 class TouchEvent final : public MouseRelatedEvent {
-    WTF_MAKE_TZONE_ALLOCATED(TouchEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(TouchEvent);
 public:
     virtual ~TouchEvent();
 
@@ -66,9 +66,17 @@ public:
     TouchList* targetTouches() const LIFETIME_BOUND { return m_targetTouches.get(); }
     TouchList* changedTouches() const LIFETIME_BOUND { return m_changedTouches.get(); }
 
-    void setTouches(RefPtr<TouchList>&& touches) { m_touches = touches; }
-    void setTargetTouches(RefPtr<TouchList>&& targetTouches) { m_targetTouches = targetTouches; }
-    void setChangedTouches(RefPtr<TouchList>&& changedTouches) { m_changedTouches = changedTouches; }
+    void setTouches(RefPtr<TouchList>&& touches) { m_touches.set(*this, WTF::move(touches)); }
+    void setTargetTouches(RefPtr<TouchList>&& targetTouches) { m_targetTouches.set(*this, WTF::move(targetTouches)); }
+    void setChangedTouches(RefPtr<TouchList>&& changedTouches) { m_changedTouches.set(*this, WTF::move(changedTouches)); }
+
+    template<typename Visitor> void visitGCMembers(Visitor& visitor) const
+    {
+        MouseRelatedEvent::visitGCMembers(visitor);
+        m_touches.visit(visitor, *this);
+        m_targetTouches.visit(visitor, *this);
+        m_changedTouches.visit(visitor, *this);
+    }
 
 private:
     TouchEvent();
@@ -76,9 +84,10 @@ private:
         RefPtr<WindowProxy>&&, const DoublePoint& globalLocation, OptionSet<Modifier>, IsCancelable);
     TouchEvent(const AtomString&, const Init&, IsTrusted);
 
-    RefPtr<TouchList> m_touches;
-    RefPtr<TouchList> m_targetTouches;
-    RefPtr<TouchList> m_changedTouches;
+    // TouchList is GC-allocated: traced GC-to-GC edges.
+    GCMember<TouchList> m_touches;
+    GCMember<TouchList> m_targetTouches;
+    GCMember<TouchList> m_changedTouches;
 };
 
 } // namespace WebCore

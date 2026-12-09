@@ -920,7 +920,7 @@ static RetainPtr<NSURL> createUniqueWebDataURL();
     while ((node = checked_objc_cast<DOMNode>([nodeEnum nextObject])))
         nodesVector.append(core(node));
 
-    auto fragment = document->createDocumentFragment();
+    Ref fragment = document->createDocumentFragment();
 
     for (auto& node : borrow(nodesVector)) {
         auto element = createDefaultParagraphElement(*document);
@@ -933,7 +933,7 @@ static RetainPtr<NSURL> createUniqueWebDataURL();
 
 - (void)_replaceSelectionWithNode:(DOMNode *)node selectReplacement:(BOOL)selectReplacement smartReplace:(BOOL)smartReplace matchStyle:(BOOL)matchStyle
 {
-    RetainPtr fragment = kit(protect(_private->coreFrame->document())->createDocumentFragment().ptr());
+    RetainPtr fragment = kit(&protect(_private->coreFrame->document())->createDocumentFragment());
     [fragment.get() appendChild:node];
     [self _replaceSelectionWithFragment:fragment.get() selectReplacement:selectReplacement smartReplace:smartReplace matchStyle:matchStyle];
 }

@@ -24,7 +24,7 @@
  */
 
 [
-    GenerateIsReachable=ImplElementRoot,
+    GCAllocated,
     SkipVTableValidation,
     Exposed=Window
 ] interface DOMTokenList {

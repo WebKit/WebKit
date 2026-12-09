@@ -157,7 +157,11 @@ protected:
 
     unsigned m_cssParserMode : 3;
     mutable unsigned m_isMutable : 1 { true };
-    unsigned m_arraySize : 28 { 0 };
+    // MutableStyleProperties only: an element's InlineCSSStyleProperties of this property set exists (it sets and clears
+    // this; the element, not the property set, holds it). May stay set from the GC that finds the declaration dead until
+    // it is swept; hasCSSOMWrapper() then errs on the side of not sharing element data, which is harmless.
+    unsigned m_hasInlineCSSOMWrapper : 1 { false };
+    unsigned m_arraySize : 27 { 0 };
 
 private:
     StringBuilder asTextInternal(const CSS::SerializationContext&) const;

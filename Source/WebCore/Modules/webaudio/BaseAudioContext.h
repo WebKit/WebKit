@@ -92,7 +92,7 @@ struct AudioParamDescriptor;
 class BaseAudioContext
     : public ActiveDOMObject
     , public ThreadSafeRefCounted<BaseAudioContext>
-    , public EventTarget
+    , public ScriptWrappableEventTarget
 #if !RELEASE_LOG_DISABLED
     , public LoggerHelper
 #endif

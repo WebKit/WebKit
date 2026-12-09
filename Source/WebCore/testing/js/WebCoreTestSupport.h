@@ -102,6 +102,15 @@ inline void populateJITOperations() { }
 
 TEST_SUPPORT_EXPORT bool testDocumentFragmentParseXML(const String&, OptionSet<WebCore::ParserContentPolicy>);
 
+// GC DOM objects of the main thread's VM that are pinned (a C++ Ref, RefPtr or CheckedPtr from
+// outside the GC heap), one "<type> <pin count>" entry per object. Same as Internals::gcDOMPinnedObjects().
+TEST_SUPPORT_EXPORT Vector<String> gcDOMPinnedObjects();
+
+// Leak debugging (--world-leaks): when the environment variable WEBKIT_GC_DOM_LEAK_PATHS names a file, appends to it
+// the shortest retaining paths (GCDebugging heap snapshot, with root reasons and pins) of every live document without
+// a frame. Does nothing otherwise.
+TEST_SUPPORT_EXPORT void dumpGCDOMRetainingPathsOfFramelessDocumentsIfRequested(const String& label);
+
 #if HAVE(TEXT_SCALE_FACTOR)
 TEST_SUPPORT_EXPORT double textScaleFactorForContentSizeCategory(const String&);
 #endif

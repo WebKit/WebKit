@@ -95,7 +95,7 @@ Inspector::InspectorDebuggerAgent* InspectorDOMDebuggerAgent::pausingDebuggerAge
 
 Inspector::InspectorDebuggerAgent* InspectorDOMDebuggerAgent::pausingDebuggerAgent(ScriptExecutionContext& context) const
 {
-    RefPtr document = dynamicDowncast<Document>(context);
+    GCKeepAlivePtr document = dynamicDowncast<Document>(context);
     RefPtr<LocalFrame> frame = document ? document->frame() : nullptr;
     return pausingDebuggerAgentForFrame(WTF::move(frame));
 }
@@ -104,7 +104,7 @@ Inspector::InspectorDebuggerAgent* InspectorDOMDebuggerAgent::pausingDebuggerAge
 // to that target's manager; FrameInspectorController owns one separate from the page's.
 Inspector::InjectedScriptManager& InspectorDOMDebuggerAgent::injectedScriptManagerForContext(ScriptExecutionContext& context) const
 {
-    if (RefPtr document = dynamicDowncast<Document>(context)) {
+    if (GCKeepAlivePtr document = dynamicDowncast<Document>(context)) {
         if (RefPtr frame = document->frame()) {
             if (frame->inspectorController().instrumentingAgents().enabledFrameDebuggerAgent())
                 return downcast<Document>(context).frame()->inspectorController().injectedScriptManager();

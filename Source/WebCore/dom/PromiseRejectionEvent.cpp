@@ -28,6 +28,7 @@
 
 #include "DOMWrapperWorld.h"
 #include "JSDOMPromise.h"
+#include "JSPromiseRejectionEvent.h"
 #include "JSValueInWrappedObjectInlines.h"
 #include <JavaScriptCore/HeapInlines.h>
 #include <JavaScriptCore/StrongInlines.h>
@@ -36,13 +37,13 @@
 namespace WebCore {
 using namespace JSC;
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(PromiseRejectionEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(PromiseRejectionEvent);
 
 PromiseRejectionEvent::PromiseRejectionEvent(JSC::JSGlobalObject& globalObject, const AtomString& type, Init&& initializer, IsTrusted isTrusted)
     : Event(EventInterfaceType::PromiseRejectionEvent, type, initializer, isTrusted)
     , m_promise(WTF::move(initializer.promise))
-    , m_reason(globalObject, initializer.reason)
 {
+    m_reason.set(globalObject, gcCell(*this), initializer.reason);
 }
 
 PromiseRejectionEvent::~PromiseRejectionEvent() = default;

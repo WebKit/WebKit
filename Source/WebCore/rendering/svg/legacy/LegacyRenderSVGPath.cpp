@@ -228,7 +228,7 @@ bool LegacyRenderSVGPath::shouldGenerateMarkerPositions() const
     if (!style().hasMarkers())
         return false;
 
-    if (!protect(graphicsElement())->supportsMarkers())
+    if (!graphicsElement().supportsMarkers())
         return false;
 
     auto* resources = SVGResourcesCache::cachedResourcesForRenderer(*this);
@@ -312,7 +312,7 @@ bool LegacyRenderSVGPath::isRenderingDisabled() const
 
 void LegacyRenderSVGPath::styleDidChange(Style::Difference diff, const Style::ComputedStyle* oldStyle)
 {
-    if (RefPtr pathElement = dynamicDowncast<SVGPathElement>(graphicsElement())) {
+    if (auto* pathElement = dynamicDowncast<SVGPathElement>(graphicsElement())) {
         if (!oldStyle || style().d() != oldStyle->d())
             pathElement->pathDidChange();
     }

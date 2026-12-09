@@ -1,0 +1,21 @@
+DOMTokenList is a GC object that its element traces and that traces its element: every token list (classList, part, relList, sandbox, sizes, blocking, htmlFor) keeps its identity and expandos across GC, a list keeps its element alive and usable, and element/list expando cycles (el.x = el.classList) are collected, also in removed frames and frameless documents.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS identityFailures is ""
+PASS ownerFailures is ""
+
+Detached elements with el.x = el.list and el.list.owner = el are collected:
+PASS cycleFailures is ""
+
+Removed frames with element/list cycles are collected:
+PASS aliveDocumentCount(identifiers) <= removedFramesAllowedToSurvive is true
+
+Frameless documents with element/list cycles are collected:
+PASS aliveDocumentCount(identifiers) <= removedFramesAllowedToSurvive is true
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
+

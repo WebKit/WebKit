@@ -27,6 +27,7 @@ typedef double DOMHighResTimeStamp;
 
 // https://w3c.github.io/IntersectionObserver/#intersectionobserverentry
 [
+    GCAllocated,
     JSCustomMarkFunction,
     Exposed=Window
 ] interface IntersectionObserverEntry {

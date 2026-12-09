@@ -29,10 +29,9 @@
 namespace WebCore {
 
 class HTMLFieldSetElement final : public HTMLFormControlElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLFieldSetElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLFieldSetElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLFieldSetElement);
 public:
-    static Ref<HTMLFieldSetElement> create(const QualifiedName&, Document&);
+    static HTMLFieldSetElement& create(const QualifiedName&, Document&);
 
     NODELETE HTMLLegendElement* legend() const;
 

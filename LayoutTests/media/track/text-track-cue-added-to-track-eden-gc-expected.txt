@@ -1,0 +1,10 @@
+A cue keeps its track's JS wrapper alive (its custom mark adds the track's opaque root). The cues below become old first; each is then added to a new track whose wrapper only the cue keeps, and only Eden collections run. Adding a cue to a track must re-visit the cue, or the Eden collections never add the new track's root and collect the track's wrapper.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS lostTracks is 0
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

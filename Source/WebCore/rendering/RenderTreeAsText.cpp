@@ -247,7 +247,7 @@ void RenderTreeAsText::writeRenderObject(TextStream& ts, const RenderObject& o, 
         writeSVGPaintingFeatures(ts, *svgModelObject, behavior);
 
         if (CheckedPtr svgShape = dynamicDowncast<RenderSVGShape>(*svgModelObject))
-            writeSVGGraphicsElement(ts, protect(svgShape->graphicsElement()));
+            writeSVGGraphicsElement(ts, svgShape->graphicsElement());
 
         writeDebugInfo(ts, o, behavior);
         return;
@@ -371,7 +371,7 @@ void RenderTreeAsText::writeRenderObject(TextStream& ts, const RenderObject& o, 
 void writeDebugInfo(TextStream& ts, const RenderObject& object, OptionSet<RenderAsTextFlag> behavior)
 {
     if (behavior.contains(RenderAsTextFlag::ShowIDAndClass)) {
-        if (RefPtr element = dynamicDowncast<Element>(object.node())) {
+        if (GCKeepAlivePtr element = dynamicDowncast<Element>(object.node())) {
             if (element->hasID())
                 ts << " id=\"" << element->getIdAttribute() << '"';
 
@@ -739,9 +739,9 @@ static String nodePosition(Node* node)
 {
     StringBuilder result;
 
-    RefPtr body = node->document().bodyOrFrameset();
-    RefPtr<Node> parent;
-    for (RefPtr n = node; n; n = parent) {
+    GCKeepAlivePtr body = node->document().bodyOrFrameset();
+    GCKeepAlivePtr<Node> parent;
+    for (auto* n = node; n; n = parent.get()) {
         parent = n->parentOrShadowHostNode();
         if (n != node)
             result.append(" of "_s);
@@ -796,12 +796,12 @@ static TextStream createTextStream(const Document& document)
 
 TextStream createTextStream(const RenderView& view)
 {
-    return createTextStream(protect(view.document()));
+    return createTextStream(view.document());
 }
 
 static String externalRepresentation(RenderBox& renderer, OptionSet<RenderAsTextFlag> behavior)
 {
-    auto ts = createTextStream(protect(renderer.document()));
+    auto ts = createTextStream(renderer.document());
     if (!renderer.hasLayer())
         return ts.release();
 
@@ -876,15 +876,15 @@ static void writeCounterValuesFromChildren(TextStream& stream, const RenderEleme
 String counterValueForElement(Element* element)
 {
     // Make sure the element is not freed during the layout.
-    RefPtr<Element> elementRef(element);
-    Ref document = elementRef->document();
+    GCKeepAlivePtr<Element> elementRef(element);
+    GCKeepAliveRef document = elementRef->document();
     document->updateLayout();
     auto stream = createTextStream(document);
     bool isFirstCounter = true;
     // The counter renderers should be children of :before or :after pseudo-elements.
-    if (RefPtr before = element->beforePseudoElement())
+    if (GCKeepAlivePtr before = element->beforePseudoElement())
         writeCounterValuesFromChildren(stream, protect(before->renderer()), isFirstCounter);
-    if (RefPtr after = element->afterPseudoElement())
+    if (GCKeepAlivePtr after = element->afterPseudoElement())
         writeCounterValuesFromChildren(stream, protect(after->renderer()), isFirstCounter);
     return stream.release();
 }
@@ -892,8 +892,8 @@ String counterValueForElement(Element* element)
 String markerTextForListItem(Element* element)
 {
     // Make sure the element is not freed during the layout.
-    RefPtr protectedElement { element };
-    protect(element->document())->updateLayout();
+    GCKeepAlivePtr protectedElement { element };
+    element->document().updateLayout();
 
     CheckedPtr renderer = dynamicDowncast<RenderListItem>(element->renderer());
     if (!renderer)

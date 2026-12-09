@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html>
+<body>
+<div id="container"></div>
+<script src="../../../resources/js-test.js"></script>
+<script>
+description("Detached nodes that only garbage GC objects reference (events, mutation records, node lists) are destroyed by the first gc(): the derefs that GC destructors defer are drained before gc() returns.");
+
+jsTestIsAsync = true;
+
+const container = document.getElementById("container");
+const count = 200;
+const slack = 10; // Conservative stack scanning may keep a few alive.
+
+function scrubStack(depth) { const a = new Array(32).fill(depth); return depth ? scrubStack(depth - 1) + a.length : 0; }
+
+const variants = [
+    ["no holder", () => {
+        for (let i = 0; i < count; ++i)
+            document.createElement("div").appendChild(document.createElement("span"));
+    }],
+    ["events", () => {
+        for (let i = 0; i < count; ++i)
+            document.createElement("div").dispatchEvent(new Event("custom"));
+    }],
+    ["node lists", () => {
+        for (let i = 0; i < count; ++i) {
+            const div = document.createElement("div");
+            div.innerHTML = "<b></b>";
+            div.querySelectorAll("b");
+            div.childNodes.length;
+        }
+    }],
+    ["taken mutation records", () => {
+        const observer = new MutationObserver(() => { });
+        observer.observe(container, { childList: true });
+        for (let i = 0; i < count; ++i)
+            container.removeChild(container.appendChild(document.createElement("u")));
+        observer.takeRecords();
+        observer.disconnect();
+    }],
+    ["delivered mutation records", (done) => {
+        const observer = new MutationObserver(() => { });
+        observer.observe(container, { childList: true, subtree: true, attributes: true });
+        for (let i = 0; i < count; ++i) {
+            const element = container.appendChild(document.createElement("u"));
+            element.setAttribute("x", i);
+            container.removeChild(element);
+        }
+        setTimeout(() => { observer.disconnect(); done(); }, 0);
+    }],
+];
+
+function runVariant(index)
+{
+    if (index == variants.length) {
+        finishJSTest();
+        return;
+    }
+    const [name, run] = variants[index];
+    gc();
+    gc();
+    const before = internals.numberOfLiveNodes();
+    const check = () => {
+        scrubStack(40);
+        gc();
+        window.extraLiveNodes = internals.numberOfLiveNodes() - before;
+        debug(name + ":");
+        shouldBeTrue("extraLiveNodes <= " + slack);
+        setTimeout(() => runVariant(index + 1), 0);
+    };
+    if (run.length)
+        run(check);
+    else {
+        run();
+        check();
+    }
+}
+
+if (window.internals)
+    runVariant(0);
+else {
+    testFailed("Needs window.internals.");
+    finishJSTest();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script src="../../../resources/js-test.js"></script>
+<script>
+description("A Highlight traces its ranges instead of pinning them. A pinned range is a GC root that reports its nodes' opaque roots, so an element whose expando references a Highlight over that element would never be collected.");
+
+jsTestIsAsync = true;
+
+const count = 10;
+const staticRangeCycles = [];
+const liveRangeCycles = [];
+const registeredHighlights = [];
+const noCycles = [];
+
+(function () {
+    for (let i = 0; i < count; ++i) {
+        const element = document.createElement("div");
+        element.textContent = "abc";
+        element.highlight = new Highlight(new StaticRange({ startContainer: element, startOffset: 0, endContainer: element, endOffset: 1 }));
+        staticRangeCycles.push(new WeakRef(element));
+
+        const element2 = document.createElement("div");
+        element2.textContent = "abc";
+        const range = document.createRange();
+        range.selectNodeContents(element2);
+        element2.highlight = new Highlight();
+        element2.highlight.add(range);
+        liveRangeCycles.push(new WeakRef(element2));
+
+        const element3 = document.createElement("div");
+        element3.textContent = "abc";
+        new Highlight(new StaticRange({ startContainer: element3, startOffset: 0, endContainer: element3, endOffset: 1 }));
+        noCycles.push(new WeakRef(element3));
+    }
+})();
+
+// A registered highlight keeps its ranges, and their nodes, alive.
+(function () {
+    const element = document.createElement("div");
+    element.textContent = "registered";
+    element.expando = "registered expando";
+    const range = new StaticRange({ startContainer: element, startOffset: 0, endContainer: element, endOffset: 1 });
+    range.expando = "range expando";
+    CSS.highlights.set("gc-dom-test", new Highlight(range));
+})();
+
+function countAlive(weakRefs) { return weakRefs.filter(weakRef => weakRef.deref()).length; }
+
+setTimeout(() => {
+    gc();
+    setTimeout(() => {
+        gc();
+        gc();
+        setTimeout(() => {
+            window.staticRangeCyclesAlive = countAlive(staticRangeCycles);
+            window.liveRangeCyclesAlive = countAlive(liveRangeCycles);
+            window.noCyclesAlive = countAlive(noCycles);
+            shouldBe("staticRangeCyclesAlive", "0");
+            shouldBe("liveRangeCyclesAlive", "0");
+            shouldBe("noCyclesAlive", "0");
+
+            window.registeredRange = CSS.highlights.get("gc-dom-test").values().next().value;
+            shouldBeEqualToString("registeredRange.expando", "range expando");
+            shouldBeEqualToString("registeredRange.startContainer.expando", "registered expando");
+            shouldBe("CSS.highlights.get('gc-dom-test')", "CSS.highlights.get('gc-dom-test')");
+            CSS.highlights.delete("gc-dom-test");
+            finishJSTest();
+        }, 0);
+    }, 0);
+}, 0);
+</script>
+</body>
+</html>

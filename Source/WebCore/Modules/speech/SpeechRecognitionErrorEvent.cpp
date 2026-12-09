@@ -26,12 +26,13 @@
 #include "config.h"
 #include "SpeechRecognitionErrorEvent.h"
 
+#include "JSSpeechRecognitionErrorEvent.h"
 #include "ScriptExecutionContext.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SpeechRecognitionErrorEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(SpeechRecognitionErrorEvent);
 
 Ref<SpeechRecognitionErrorEvent> SpeechRecognitionErrorEvent::create(const AtomString& type, Init&& init, IsTrusted isTrusted)
 {

@@ -47,7 +47,9 @@ class TextTrack;
 class TextTrackCue;
 class VTTCue;
 
-using CueInterval = PODInterval<MediaTime, CheckedPtr<TextTrackCue>>;
+// Raw pointers (GC DOM): the media element's cue interval tree and its active cues hold cues that their tracks
+// keep (HTMLMediaElement::textTrackAddCue()). Code that can collect while it holds a CueList pins its cues.
+using CueInterval = PODInterval<MediaTime, TextTrackCue*>;
 using CueList = Vector<CueInterval>;
 
 class MediaControlTextTrackContainerElement final
@@ -57,10 +59,9 @@ class MediaControlTextTrackContainerElement final
     , private LoggerHelper
 #endif
 {
-    WTF_MAKE_TZONE_ALLOCATED(MediaControlTextTrackContainerElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(MediaControlTextTrackContainerElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(MediaControlTextTrackContainerElement);
 public:
-    static Ref<MediaControlTextTrackContainerElement> create(Document&, HTMLMediaElement&);
+    static MediaControlTextTrackContainerElement& create(Document&, HTMLMediaElement&);
     ~MediaControlTextTrackContainerElement();
 
     void captionPreferencesChanged();
@@ -77,6 +78,9 @@ public:
 
     void showCaptionDisplaySettingsPreview();
     void hideCaptionDisplaySettingsPreview();
+
+    // GC thread.
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
 
 private:
     explicit MediaControlTextTrackContainerElement(Document&, HTMLMediaElement&);
@@ -125,8 +129,10 @@ private:
     bool m_needsToGenerateTextTrackRepresentation { false };
     bool m_shouldShowCaptionPreviewCue { false };
 
-    const RefPtr<TextTrack> m_previewTrack;
-    const RefPtr<VTTCue> m_previewCue;
+    // Traced (they were pins: the cue's display tree is attached under this element, so a pin kept the media
+    // element and its document). Never exposed to script.
+    mutable GCMember<TextTrack> m_previewTrack;
+    mutable GCMember<VTTCue> m_previewCue;
 };
 
 } // namespace WebCore

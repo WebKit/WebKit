@@ -22,6 +22,7 @@
 #include "config.h"
 #include "SVGHKernElement.h"
 
+#include "JSSVGElement.h"
 #include "SVGElementInlines.h"
 #include "SVGFontElement.h"
 #include "SVGFontFaceElement.h"
@@ -31,7 +32,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGHKernElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(SVGHKernElement, SVGElement);
 
 inline SVGHKernElement::SVGHKernElement(const QualifiedName& tagName, Document& document)
     : SVGElement(tagName, document, PropertyRegistry::singleton())
@@ -39,9 +40,9 @@ inline SVGHKernElement::SVGHKernElement(const QualifiedName& tagName, Document& 
     ASSERT(hasTagName(SVGNames::hkernTag));
 }
 
-Ref<SVGHKernElement> SVGHKernElement::create(const QualifiedName& tagName, Document& document)
+SVGHKernElement& SVGHKernElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new SVGHKernElement(tagName, document));
+    return *new SVGHKernElement(tagName, document);
 }
 
 std::optional<SVGKerningPair> SVGHKernElement::buildHorizontalKerningPair() const

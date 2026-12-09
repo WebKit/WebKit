@@ -60,8 +60,6 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGGraphicsElement);
-
 // FIXME: This doesn't match SVGElement::viewportElement() as it has an extra check for
 // foreign object.
 NODELETE static bool isViewportElement(const SVGElement* element)
@@ -91,7 +89,7 @@ FloatRect SVGGraphicsElement::computeBBox(SVGElement* element, StyleUpdateStrate
 {
     ASSERT(element);
     if (styleUpdateStrategy == StyleUpdateStrategy::Allow)
-        protect(element->document())->updateLayoutIgnorePendingStylesheets({ LayoutOptions::TreatContentVisibilityHiddenAsVisible, LayoutOptions::TreatContentVisibilityAutoAsVisible }, element);
+        element->document().updateLayoutIgnorePendingStylesheets({ LayoutOptions::TreatContentVisibilityHiddenAsVisible, LayoutOptions::TreatContentVisibilityAutoAsVisible }, element);
 
     // FIXME: Eventually we should support getBBox for detached elements.
     CheckedPtr renderer = element->renderer();
@@ -105,9 +103,9 @@ AffineTransform SVGGraphicsElement::computeCTM(SVGElement* element, CTMScope mod
 {
     ASSERT(element);
     if (styleUpdateStrategy == StyleUpdateStrategy::Allow)
-        protect(element->document())->updateLayoutIgnorePendingStylesheets({ LayoutOptions::TreatContentVisibilityHiddenAsVisible, LayoutOptions::TreatContentVisibilityAutoAsVisible }, element);
+        element->document().updateLayoutIgnorePendingStylesheets({ LayoutOptions::TreatContentVisibilityHiddenAsVisible, LayoutOptions::TreatContentVisibilityAutoAsVisible }, element);
 
-    RefPtr stopAtElement = mode == CTMScope::NearestViewportScope ? nearestViewportElement(element) : nullptr;
+    GCKeepAlivePtr stopAtElement = mode == CTMScope::NearestViewportScope ? nearestViewportElement(element) : nullptr;
 
     if (element->document().settings().layerBasedSVGEngineEnabled()) {
         // Rudimentary support for operations on "detached" elements.
@@ -135,8 +133,8 @@ AffineTransform SVGGraphicsElement::computeCTM(SVGElement* element, CTMScope mod
 
     AffineTransform ctm;
 
-    for (RefPtr<Element> currentElement = element; currentElement; currentElement = currentElement->parentOrShadowHostElement()) {
-        RefPtr svgElement = dynamicDowncast<SVGElement>(*currentElement);
+    for (Element* currentElement = element; currentElement; currentElement = currentElement->parentOrShadowHostElement()) {
+        auto* svgElement = dynamicDowncast<SVGElement>(*currentElement);
         if (!svgElement)
             break;
 

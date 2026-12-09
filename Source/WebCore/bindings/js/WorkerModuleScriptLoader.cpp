@@ -93,7 +93,7 @@ void WorkerModuleScriptLoader::load(ScriptExecutionContext& context, URL&& sourc
     ContentSecurityPolicyEnforcement contentSecurityPolicyEnforcement = ContentSecurityPolicyEnforcement::DoNotEnforce;
     if (!context.shouldBypassMainWorldContentSecurityPolicy()) {
         std::optional<TextPosition> sourcePosition;
-        if (RefPtr document = dynamicDowncast<Document>(context))
+        if (auto* document = dynamicDowncast<Document>(context))
             sourcePosition = document->currentParserSourcePosition();
 
         CheckedPtr contentSecurityPolicy = context.contentSecurityPolicy();

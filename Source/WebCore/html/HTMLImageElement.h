@@ -76,12 +76,19 @@ class HTMLImageElement
     , public ImmersiveElement
 #endif
     , public ActiveDOMObject {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLImageElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLImageElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLImageElement);
 public:
-    static Ref<HTMLImageElement> create(Document&);
-    static Ref<HTMLImageElement> create(const QualifiedName&, Document&);
-    static Ref<HTMLImageElement> createForLegacyFactoryFunction(Document&, std::optional<unsigned> width, std::optional<unsigned> height);
+    // Weak pointers to the image loader die with this element (GCObject.h, INTERFACE-CHANGES P4-XC).
+    void gcClearWeakPointersOfOwnedObjects() const;
+    // Weak pointer factories besides EventTarget's, cleared when a GC finds the node dead (phase3-spec §7.4).
+#if ENABLE(IMAGE_ELEMENT_IMMERSIVE)
+    using GCWeakPtrBases = GCWeakPtrBaseList<ContextDestructionObserver, ImmersiveElement>;
+#else
+    using GCWeakPtrBases = GCWeakPtrBaseList<ContextDestructionObserver>;
+#endif
+    static HTMLImageElement& create(Document&);
+    static HTMLImageElement& create(const QualifiedName&, Document&);
+    static HTMLImageElement& createForLegacyFactoryFunction(Document&, std::optional<unsigned> width, std::optional<unsigned> height);
 
     virtual ~HTMLImageElement();
 
@@ -230,7 +237,7 @@ private:
     void invalidateAttributeMapping();
     void collectExtraStyleForPresentationalHints(MutableStyleProperties&) override;
 
-    Ref<Element> cloneElementWithoutAttributesAndChildren(Document&, CustomElementRegistry*) const final;
+    Element& cloneElementWithoutAttributesAndChildren(Document&, CustomElementRegistry*) const final;
 
     // ActiveDOMObject.
     bool virtualHasPendingActivity() const final;

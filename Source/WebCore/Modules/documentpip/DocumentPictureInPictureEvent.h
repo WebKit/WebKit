@@ -34,7 +34,7 @@ namespace WebCore {
 class WindowProxy;
 
 class DocumentPictureInPictureEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(DocumentPictureInPictureEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(DocumentPictureInPictureEvent);
 public:
     struct Init : EventInit {
         Ref<WindowProxy> window;
@@ -43,13 +43,22 @@ public:
     static Ref<DocumentPictureInPictureEvent> create(const AtomString&, Init&&, IsTrusted = IsTrusted::No);
     ~DocumentPictureInPictureEvent();
 
-    WindowProxy& window() const LIFETIME_BOUND { return m_window.get(); }
+    WindowProxy& window() const LIFETIME_BOUND { return *m_window; }
+
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
 
 private:
     DocumentPictureInPictureEvent(const AtomString&, Init&&, IsTrusted);
 
-    const Ref<WindowProxy> m_window;
+    GCMember<WindowProxy> m_window; // Deferred deref at sweep (spec §3.9). Never null.
 };
+
+template<typename Visitor>
+void DocumentPictureInPictureEvent::visitGCMembers(Visitor& visitor) const
+{
+    Event::visitGCMembers(visitor);
+    m_window.visit(visitor, *this);
+}
 
 } // namespace WebCore
 

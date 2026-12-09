@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html>
+<head>
+<style>
+.gen::before { content: "before "; }
+.gen::after { content: " " counter(c); counter-increment: c; }
+.fl::first-letter { color: green; font-size: 150%; }
+.float { float: left; width: 10px; height: 10px; }
+.abs { position: absolute; }
+.inside { list-style-position: inside; }
+.multicol { columns: 2; }
+.span-all { column-span: all; }
+.flex { display: flex; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; }
+.sb { overflow: scroll; width: 50px; height: 50px; }
+.sb::-webkit-scrollbar { width: 8px; height: 8px; background-color: green; }
+.sb::-webkit-scrollbar-thumb { background-color: blue; }
+.sb::-webkit-scrollbar-corner { background-color: red; }
+.composited { will-change: transform; }
+</style>
+</head>
+<body>
+<div id="container"></div>
+<script src="../../../resources/js-test.js"></script>
+<script>
+description("A renderer points to its node with a plain pointer that it forgets when it is destroyed. Renderers that wait on the detached renderer list do not keep their nodes alive, and deleting them after their nodes are collected does not touch the nodes.");
+
+jsTestIsAsync = true;
+
+const container = document.getElementById("container");
+
+const plainMarkup = `<div class="gen fl">First <span>inline <b>bold</b></span><div class="float"></div><span class="abs">abs</span></div>
+<ul><li>one</li><li class="inside">two</li></ul>
+<table><caption>caption</caption><tr><td>cell</td><td>cell</td></tr></table>
+<div class="multicol"><p>column text</p><div class="span-all">spanner</div><p>more text</p></div>
+<ruby>base<rt>annotation</rt></ruby>
+<div class="flex"><div>flex item</div><span>text</span></div>
+<div class="grid"><div>a</div><div>b</div></div>
+<svg width="40" height="20"><rect width="10" height="10" fill="green"/><text x="12" y="15">svg</text></svg>`;
+
+const richMarkup = plainMarkup + `<input value="text"><input type="range"><select><option>one</option><option>two</option></select>
+<textarea>text</textarea><progress value="0.5"></progress><button>button</button>
+<details open><summary>summary</summary>details</details>
+<div class="sb"><div style="width: 200px; height: 200px"></div></div>
+<div class="composited">composited</div>
+<iframe srcdoc="<p>frame</p>"></iframe>`;
+
+function scrubStack(depth) { const a = new Array(32).fill(depth); return depth ? scrubStack(depth - 1) + a.length : 0; }
+
+function renderAndRemove(markup, count)
+{
+    for (let i = 0; i < count; ++i) {
+        const subtree = document.createElement("div");
+        subtree.innerHTML = markup;
+        container.appendChild(subtree);
+    }
+    container.offsetHeight;
+    container.textContent = "";
+}
+
+function step1()
+{
+    // Populates the innerHTML fragment cache, which keeps the nodes of its fragment alive.
+    renderAndRemove(plainMarkup, 1);
+    gc();
+    gc();
+    const before = internals.numberOfLiveNodes();
+    // The renderers of the removed subtrees wait on the detached renderer list.
+    renderAndRemove(plainMarkup, 20);
+    scrubStack(40);
+    gc();
+    window.extraLiveNodes = internals.numberOfLiveNodes() - before;
+    shouldBeTrue("extraLiveNodes <= 20");
+    setTimeout(step2, 0);
+}
+
+function step2()
+{
+    renderAndRemove(richMarkup, 10);
+    gc();
+    // Collects first, then deletes the detached renderers, whose nodes are gone.
+    internals.releaseMemoryNow();
+    container.offsetHeight;
+
+    internals.setImmediateRendererDestructionEnabled(true);
+    renderAndRemove(richMarkup, 5);
+    internals.setImmediateRendererDestructionEnabled(false);
+    gc();
+
+    setTimeout(() => {
+        gc();
+        testPassed("No crash.");
+        finishJSTest();
+    }, 0);
+}
+
+if (window.internals)
+    step1();
+else {
+    testFailed("Needs window.internals.");
+    finishJSTest();
+}
+</script>
+</body>
+</html>

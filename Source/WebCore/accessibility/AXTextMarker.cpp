@@ -122,7 +122,7 @@ AXTextMarker::AXTextMarker(const VisiblePosition& visiblePosition, TextMarkerOri
     if (!node)
         return;
 
-    CheckedPtr cache = protect(node->document())->axObjectCache();
+    CheckedPtr cache = node->document().axObjectCache();
     if (!cache)
         return;
 
@@ -137,7 +137,7 @@ AXTextMarker::AXTextMarker(const CharacterOffset& characterOffset, TextMarkerOri
     if (characterOffset.isNull())
         return;
 
-    if (CheckedPtr cache = protect(characterOffset.node->document())->axObjectCache())
+    if (CheckedPtr cache = characterOffset.node->document().axObjectCache())
         m_data = cache->textMarkerDataForCharacterOffset(characterOffset, origin);
 }
 
@@ -197,7 +197,7 @@ std::optional<BoundaryPoint> AXTextMarker::boundaryPoint() const
     if (characterOffset.isNull())
         return std::nullopt;
     // Guaranteed not to be null by checking Character::isNull().
-    RefPtr node = characterOffset.node;
+    auto* node = characterOffset.node.get();
 
     int offset = characterOffset.startIndex + characterOffset.offset;
     if (AccessibilityObject::replacedNodeNeedsCharacter(*node) || WebCore::elementName(*node) == ElementName::HTML_br)
@@ -295,7 +295,7 @@ AXTextMarkerRange::AXTextMarkerRange(const std::optional<SimpleRange>& range)
     }
 #endif // ENABLE(ACCESSIBILITY_ISOLATED_TREE)
 
-    if (CheckedPtr cache = protect(range->start.document())->axObjectCache()) {
+    if (CheckedPtr cache = range->start.document().axObjectCache()) {
         m_start = AXTextMarker(cache->startOrEndCharacterOffsetForRange(*range, true));
         m_end = AXTextMarker(cache->startOrEndCharacterOffsetForRange(*range, false));
     }

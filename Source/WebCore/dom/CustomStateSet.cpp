@@ -28,6 +28,7 @@
 
 #include "CSSSelector.h"
 #include "Element.h"
+#include "JSDOMConvertStrings.h"
 #include "PseudoClassChangeInvalidation.h"
 #include "ScriptWrappableInlines.h"
 #include <wtf/TZoneMallocInlines.h>
@@ -42,7 +43,7 @@ bool CustomStateSet::addToSetLike(const AtomString& state)
         return false;
 
     std::optional<Style::PseudoClassChangeInvalidation> styleInvalidation;
-    if (RefPtr element = m_element.get())
+    if (auto* element = m_element.get())
         styleInvalidation.emplace(*element, singleElementSpan(state), true);
 
     return m_states.add(AtomString(state)).isNewEntry;
@@ -54,7 +55,7 @@ bool CustomStateSet::removeFromSetLike(const AtomString& state)
         return false;
 
     std::optional<Style::PseudoClassChangeInvalidation> styleInvalidation;
-    if (RefPtr element = m_element.get())
+    if (auto* element = m_element.get())
         styleInvalidation.emplace(*element, singleElementSpan(state), false);
 
     return m_states.remove(AtomString(state));
@@ -64,10 +65,16 @@ void CustomStateSet::clearFromSetLike()
 {
     const auto states = copyToVector(m_states);
     std::optional<Style::PseudoClassChangeInvalidation> styleInvalidation;
-    if (RefPtr element = m_element.get())
+    if (auto* element = m_element.get())
         styleInvalidation.emplace(*element, states.span(), false);
 
     m_states.clear();
+}
+
+void CustomStateSet::initializeSetLike(DOMSetAdapter& setAdapter) const
+{
+    for (auto& state : m_states)
+        setAdapter.add<IDLDOMString>(state);
 }
 
 bool CustomStateSet::has(const AtomString& state) const

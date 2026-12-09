@@ -30,6 +30,7 @@
 #include "ElementInlines.h"
 #include "HTMLNames.h"
 #include "HTMLParserIdioms.h"
+#include "JSHTMLMarqueeElement.h"
 #include "NodeName.h"
 #include "RenderLayer.h"
 #include "RenderLayerScrollableArea.h"
@@ -39,7 +40,9 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLMarqueeElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLMarqueeElement);
+
+static_assert(gcWeakPtrBasesAreValid<HTMLMarqueeElement>());
 
 using namespace HTMLNames;
 
@@ -53,9 +56,9 @@ inline HTMLMarqueeElement::HTMLMarqueeElement(const QualifiedName& tagName, Docu
     ASSERT(hasTagName(marqueeTag));
 }
 
-Ref<HTMLMarqueeElement> HTMLMarqueeElement::create(const QualifiedName& tagName, Document& document)
+HTMLMarqueeElement& HTMLMarqueeElement::create(const QualifiedName& tagName, Document& document)
 {
-    auto marqueeElement = adoptRef(*new HTMLMarqueeElement(tagName, document));
+    GCKeepAliveRef marqueeElement = *new HTMLMarqueeElement(tagName, document);
     marqueeElement->suspendIfNeeded();
     return marqueeElement;
 }

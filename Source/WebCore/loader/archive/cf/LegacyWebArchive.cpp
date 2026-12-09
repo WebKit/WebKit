@@ -580,7 +580,7 @@ RefPtr<LegacyWebArchive> LegacyWebArchive::create(const SimpleRange& range)
 
 RefPtr<LegacyWebArchive> LegacyWebArchive::create(const SimpleRange& range, ArchiveOptions&& options)
 {
-    Ref document = range.start.document();
+    GCKeepAliveRef document = range.start.document();
     RefPtr frame = document->frame();
     if (!frame)
         return nullptr;
@@ -600,7 +600,7 @@ static void addSubresourcesForAttachmentElementsIfNecessary(LocalFrame& frame, c
 
     Vector<String> identifiers;
     for (Ref node : nodes) {
-        RefPtr attachment = dynamicDowncast<HTMLAttachmentElement>(node);
+        GCKeepAlivePtr attachment = dynamicDowncast<HTMLAttachmentElement>(node);
         if (!attachment)
             continue;
 
@@ -709,7 +709,7 @@ RefPtr<LegacyWebArchive> LegacyWebArchive::createInternal(Node& node, const Arch
     String markupString = serializeFragment(node, SerializedNodes::SubtreeIncludingNode, &nodeList, ResolveURLs::NoExcludingURLsForPrivacy, std::nullopt, SerializeShadowRoots::AllForInterchange, { }, options.markupExclusionRules);
     auto nodeType = node.nodeType();
     if (nodeType != NodeType::Document && nodeType != NodeType::DocumentType)
-        markupString = makeString(documentTypeString(protect(node.document())), markupString);
+        markupString = makeString(documentTypeString(keepAlive(node.document())), markupString);
 
     return createInternal(markupString, options, *frame, WTF::move(nodeList), frameFilter);
 }
@@ -896,7 +896,7 @@ RefPtr<LegacyWebArchive> LegacyWebArchive::createFromSelection(LocalFrame* frame
     if (!frame)
         return nullptr;
 
-    RefPtr document = frame->document();
+    GCKeepAlivePtr document = frame->document();
     if (!document)
         return nullptr;
 

@@ -31,7 +31,7 @@
 namespace WebCore {
 
 class StyleOriginatedAnimationEvent : public AnimationEventBase {
-    WTF_MAKE_TZONE_ALLOCATED(StyleOriginatedAnimationEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(StyleOriginatedAnimationEvent);
 public:
     virtual ~StyleOriginatedAnimationEvent();
 

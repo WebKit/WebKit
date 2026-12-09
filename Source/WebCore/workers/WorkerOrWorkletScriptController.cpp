@@ -30,6 +30,7 @@
 #include "CommonVM.h"
 #include "DedicatedWorkerGlobalScope.h"
 #include "EventLoop.h"
+#include "GCAllocation.h"
 #include "InspectorInstrumentation.h"
 #include "JSAudioWorkletGlobalScope.h"
 #include "JSDOMBinding.h"
@@ -127,6 +128,12 @@ WorkerOrWorkletScriptController::WorkerOrWorkletScriptController(WorkerThreadTyp
         }
 
         JSVMClientData::initNormalWorld(m_vm.get(), type);
+
+        // GC DOM objects (events) created on a worker or worklet thread are allocated in its VM. Paint
+        // worklets run on the main thread in a VM of their own; their events use the VM of the global
+        // object they are created for (EventAllocationScope, GCExposureScope).
+        if (!isMainThread())
+            setThreadDefaultDOMVM(m_vm.get());
     }
 }
 

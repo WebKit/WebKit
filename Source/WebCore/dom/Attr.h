@@ -36,11 +36,10 @@ class CSSStyleProperties;
 class MutableStyleProperties;
 
 class Attr final : public Node {
-    WTF_MAKE_TZONE_ALLOCATED(Attr);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(Attr);
+    WEBCORE_MAKE_NODE_ALLOCATED(Attr);
 public:
-    static Ref<Attr> create(Element&, const QualifiedName&);
-    static Ref<Attr> create(Document&, const QualifiedName&, const AtomString& value);
+    static Attr& create(Element&, const QualifiedName&);
+    static Attr& create(Document&, const QualifiedName&, const AtomString& value);
     virtual ~Attr();
 
     String name() const { return qualifiedName().toString(); }
@@ -57,7 +56,8 @@ public:
     void attachToElement(Element&);
     void detachFromElementWithValue(const AtomString&);
     
-    template<typename Visitor> void visitOwnerElementInGCThread(Visitor&);
+    // + m_element (replaces JSAttr's custom mark, phase3-spec §4.2).
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
 
     NODELETE const AtomString& namespaceURI() const LIFETIME_BOUND final { return m_name.namespaceURI(); }
     NODELETE const AtomString& localName() const LIFETIME_BOUND final { return m_name.localName(); }
@@ -72,7 +72,7 @@ private:
     String nodeValue() const final { return value(); }
     ExceptionOr<void> setNodeValue(const String&) final;
 
-    Ref<Node> cloneNodeInternal(Document&, CloningOperation, CustomElementRegistry*) const final;
+    Node& cloneNodeInternal(Document&, CloningOperation, CustomElementRegistry*) const final;
     SerializedNode serializeNode(CloningOperation) const final;
 
     void parentOrShadowHostNode() const = delete; // Call parentNode() instead.
@@ -81,7 +81,7 @@ private:
     // Note that m_name is always set, but m_element/m_standaloneValue may be null.
     // m_element is only mutated on the main thread while holding m_elementLockForGC, so main-thread
     // reads use assertIsOwnerThread() instead of locking; the GC thread must lock even to read.
-    CheckedPtr<Element> m_element WTF_GUARDED_BY_LOCK(m_elementLockForGC);
+    NodeLink<Element> m_element WTF_GUARDED_BY_LOCK(m_elementLockForGC);
     WTF_DECLARE_OWNER_THREAD_ASSERTIONS(m_elementLockForGC, mainThreadLike);
     QualifiedName m_name;
     AtomString m_standaloneValue;

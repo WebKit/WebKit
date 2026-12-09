@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script>
+// Timeout signals that are referenced only by their timers and have abort listeners: they stay alive while the
+// timeouts can fire. Removing the frame cancels the timers, so they must no longer keep this document alive.
+AbortSignal.timeout(100000).onabort = () => { parent.removedFrameTimeoutFired = true; };
+AbortSignal.timeout(100000).addEventListener("abort", () => { parent.removedFrameTimeoutFired = true; });
+AbortSignal.any([AbortSignal.timeout(100000)]).onabort = () => { parent.removedFrameTimeoutFired = true; };
+</script>
+</body>
+</html>

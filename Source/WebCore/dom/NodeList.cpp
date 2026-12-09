@@ -26,17 +26,30 @@
 #include "config.h"
 #include "NodeList.h"
 
+#include "JSDOMGCWrapper.h"
 #include "JSNode.h"
-#include "ScriptWrappableInlines.h"
 #include <JavaScriptCore/JSCInlines.h>
-#include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 using namespace JSC;
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(NodeList);
+NodeList::NodeList()
+{
+    didConstructGCRoot(this);
+    // gcCell() and wrapped() are constant offsets, and JSC finds the EmbedderArrayLike at cell + 16.
+    ASSERT(std::bit_cast<uintptr_t>(this) == std::bit_cast<uintptr_t>(gcCell(*this)) + JSDOMGCWrapper<NodeList>::inlineObjectOffset);
+    ASSERT(std::bit_cast<uintptr_t>(static_cast<EmbedderArrayLike*>(this)) == std::bit_cast<uintptr_t>(this));
+}
 
 NodeList::~NodeList() = default;
+
+void NodeList::reportExtraMemoryAllocated(size_t cost) const
+{
+    if (!cost)
+        return;
+    auto* cell = gcCell(*this);
+    cell->vm().heap.reportExtraMemoryAllocated(cell, cost);
+}
 
 int64_t NodeList::fastIndexOf(JSGlobalObject* globalObject, JSValue searchElement, uint64_t startIndex, uint64_t length)
 {

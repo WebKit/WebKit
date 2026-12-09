@@ -35,6 +35,7 @@
 #include "FrameDestructionObserverInlines.h"
 #include "HTMLBodyElement.h"
 #include "HistoryController.h"
+#include "JSNavigateEvent.h"
 #include "JSValueInWrappedObjectInlines.h"
 #include "LocalFrameInlines.h"
 #include "LocalFrameView.h"
@@ -46,7 +47,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(NavigateEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(NavigateEvent);
 
 NavigateEvent::NavigateEvent(JSC::JSGlobalObject& globalObject, const AtomString& type, Init&& init, EventIsTrusted isTrusted, AbortController* abortController)
     : Event(EventInterfaceType::NavigateEvent, type, WTF::move(init), isTrusted)
@@ -55,7 +56,7 @@ NavigateEvent::NavigateEvent(JSC::JSGlobalObject& globalObject, const AtomString
     , m_signal(WTF::move(init.signal))
     , m_formData(WTF::move(init.formData))
     , m_downloadRequest(WTF::move(init.downloadRequest))
-    , m_sourceElement(WTF::move(init.sourceElement))
+    , m_sourceElement(*this, init.sourceElement.get())
     , m_canIntercept(init.canIntercept)
     , m_userInitiated(init.userInitiated)
     , m_hashChange(init.hashChange)
@@ -63,7 +64,7 @@ NavigateEvent::NavigateEvent(JSC::JSGlobalObject& globalObject, const AtomString
     , m_abortController(abortController)
 {
     JSC::JSLockHolder lock(commonVM());
-    m_info.set(globalObject, wrapper(), init.info);
+    m_info.set(globalObject, gcCell(*this), init.info);
 }
 
 NavigateEvent::NavigateEvent(RefPtr<DOMWrapperWorld>&& world, const AtomString& type, Init&& init, EventIsTrusted isTrusted, AbortController* abortController)
@@ -73,7 +74,7 @@ NavigateEvent::NavigateEvent(RefPtr<DOMWrapperWorld>&& world, const AtomString& 
     , m_signal(WTF::move(init.signal))
     , m_formData(WTF::move(init.formData))
     , m_downloadRequest(WTF::move(init.downloadRequest))
-    , m_sourceElement(WTF::move(init.sourceElement))
+    , m_sourceElement(*this, init.sourceElement.get())
     , m_canIntercept(init.canIntercept)
     , m_userInitiated(init.userInitiated)
     , m_hashChange(init.hashChange)
@@ -81,7 +82,7 @@ NavigateEvent::NavigateEvent(RefPtr<DOMWrapperWorld>&& world, const AtomString& 
     , m_abortController(abortController)
 {
     JSC::JSLockHolder lock(commonVM());
-    m_info.setWeakly(WTF::move(world), init.info);
+    m_info.set(WTF::move(world), commonVM(), gcCell(*this), init.info);
 }
 
 Ref<NavigateEvent> NavigateEvent::create(RefPtr<DOMWrapperWorld>&& world, const AtomString& type, Init&& init, AbortController* abortController)
@@ -92,6 +93,7 @@ Ref<NavigateEvent> NavigateEvent::create(RefPtr<DOMWrapperWorld>&& world, const 
 Ref<NavigateEvent> NavigateEvent::create(JSC::JSGlobalObject& globalObject, const AtomString& type, Init&& init)
 {
     // FIXME: AbortController is required but JS bindings need to create it without one.
+    EventAllocationScope allocationScope(globalObject);
     return adoptRef(*new NavigateEvent(globalObject, type, WTF::move(init), EventIsTrusted::No, nullptr));
 }
 
@@ -118,7 +120,7 @@ JSC::JSValue NavigateEvent::info()
 void NavigateEvent::setInfo(JSC::JSGlobalObject& globalObject, JSC::JSValue info)
 {
     JSC::JSLockHolder lock(globalObject.vm());
-    m_info.set(globalObject, wrapper(), info);
+    m_info.set(globalObject, gcCell(*this), info);
 }
 
 // https://html.spec.whatwg.org/multipage/nav-history-apis.html#dom-navigateevent-intercept
@@ -179,7 +181,7 @@ void NavigateEvent::processScrollBehavior(Document& document)
 
         // LocalFrameView::scrollToFragment() only fails when the document's indicated part
         // is null, and it clears the CSS :target element itself in that case.
-        if (protect(protect(document)->frame()->view())->scrollToFragment(document.url()))
+        if (protect(keepAlive(document)->frame()->view())->scrollToFragment(document.url()))
             return;
     }
 
@@ -190,7 +192,7 @@ void NavigateEvent::processScrollBehavior(Document& document)
     if (m_navigationType == NavigationNavigationType::Reload)
         protect(document.frame()->loader().history())->restoreScrollPositionAndViewState();
     else
-        protect(protect(document)->frame()->view())->setScrollPosition({ 0, 0 });
+        protect(keepAlive(document)->frame()->view())->setScrollPosition({ 0, 0 });
 }
 
 // https://html.spec.whatwg.org/multipage/nav-history-apis.html#dom-navigateevent-scroll

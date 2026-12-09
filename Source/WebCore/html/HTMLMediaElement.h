@@ -58,6 +58,7 @@
 #include <wtf/Observer.h>
 #include <wtf/Stopwatch.h>
 #include <wtf/WallTime.h>
+#include <wtf/WeakHashSet.h>
 #include <wtf/WeakPtr.h>
 
 #if ENABLE(ENCRYPTED_MEDIA)
@@ -116,7 +117,6 @@ class SleepDisabler;
 class SourceBuffer;
 class SpeechSynthesis;
 class TextTrackList;
-class TrackOpaqueRoot;
 class TimeRanges;
 class VideoPlaybackQuality;
 class VideoTrackList;
@@ -135,7 +135,9 @@ template<typename, typename> class PODInterval;
 class RemotePlayback;
 #endif
 
-using CueInterval = PODInterval<MediaTime, CheckedPtr<TextTrackCue>>;
+// Raw pointers (GC DOM): every cue in the cue interval tree and in the active cues is in the cue list of a track in
+// this element's (traced) text track list (textTrackAddCue()). Code that can collect while it holds a CueList pins its cues.
+using CueInterval = PODInterval<MediaTime, TextTrackCue*>;
 using CueList = Vector<CueInterval>;
 using PlatformDisplayID = uint32_t;
 
@@ -195,16 +197,34 @@ class HTMLMediaElement
 #endif
     , public CanMakeWeakPtr<HTMLMediaElement, WeakPtrFactoryInitialization::Eager>
 {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLMediaElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLMediaElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLMediaElement);
 public:
+    template<typename Visitor> void visitGCMembers(Visitor&) const; // + its GCMembers: the track lists, the controls host's
+    // Weak pointer factories besides EventTarget's, cleared when a GC finds the node dead (phase3-spec §7.4).
+#if USE(AUDIO_SESSION)
+    using GCWeakPtrAudioSessionBase = GCWeakPtrBaseList<AudioSessionConfigurationChangeObserver>;
+#else
+    using GCWeakPtrAudioSessionBase = GCWeakPtrBaseList<>;
+#endif
+#if ENABLE(ENCRYPTED_MEDIA)
+    using GCWeakPtrCDMClientBase = GCWeakPtrBaseList<CDMClient>;
+#else
+    using GCWeakPtrCDMClientBase = GCWeakPtrBaseList<>;
+#endif
+    using GCWeakPtrBases = GCWeakPtrBaseList<ContextDestructionObserver, MessageTargetForTesting, MediaCanStartListener, MediaPlayerClient,
+        MediaProducer, VisibilityChangeClient, AudioTrackClient, TextTrackClient, VideoTrackClient, GCWeakPtrAudioSessionBase, GCWeakPtrCDMClientBase,
+        CanMakeWeakPtr<HTMLMediaElement, WeakPtrFactoryInitialization::Eager>>;
+    friend struct GCWeakPtrBaseAccess; // Most of the bases above are private.
+    // WTF/WeakPtrFactory.h hook for this class's own factory: the bases' hooks are ambiguous from here.
+    void weakPtrFactoryDidCreateImpl() const { gcWeakPtrBaseDidCreateImpl(static_cast<const CanMakeWeakPtr<HTMLMediaElement, WeakPtrFactoryInitialization::Eager>&>(*this)); }
+
     USING_CAN_MAKE_WEAKPTR(SINGLE_ARG(CanMakeWeakPtr<HTMLMediaElement, WeakPtrFactoryInitialization::Eager>));
+    // And the controls host's (GCObject.h, INTERFACE-CHANGES P4-XC). HTMLVideoElement's calls this one.
+    void gcClearWeakPointersOfOwnedObjects() const;
 
     // ActiveDOMObject, AudioSessionConfigurationChangeObserver.
     void ref() const final { HTMLElement::ref(); }
     void deref() const final { HTMLElement::deref(); }
-
-    TrackOpaqueRoot& trackOpaqueRoot() LIFETIME_BOUND { return m_trackOpaqueRoot; }
 
     MediaPlayer* player() const LIFETIME_BOUND { return m_player.get(); }
     WEBCORE_EXPORT std::optional<MediaPlayerIdentifier> playerIdentifier() const;
@@ -213,7 +233,8 @@ public:
     bool hasVideo() const override { return false; }
     WEBCORE_EXPORT bool hasAudio() const override;
 
-    NODELETE WEBCORE_EXPORT static HashSet<WeakRef<HTMLMediaElement>>& allMediaElements();
+    // Weak: a dead element's entry is skipped and cleaned up by the set (phase3-spec §7.2, C7).
+    NODELETE WEBCORE_EXPORT static WeakHashSet<HTMLMediaElement>& allMediaElements();
 
     WEBCORE_EXPORT void rewind(double timeDelta);
     WEBCORE_EXPORT void returnToRealtime() override;
@@ -776,15 +797,12 @@ public:
 #endif
 
     // CheckedPtr interface
-    uint32_t checkedPtrCount() const { return CanMakeCheckedPtr<Node>::checkedPtrCount(); }
-    uint32_t checkedPtrCountWithoutThreadCheck() const { return CanMakeCheckedPtr<Node>::checkedPtrCountWithoutThreadCheck(); }
-    void incrementCheckedPtrCount() const { CanMakeCheckedPtr<Node>::incrementCheckedPtrCount(); }
-    void decrementCheckedPtrCount() const { CanMakeCheckedPtr<Node>::decrementCheckedPtrCount(); }
-    void setDidBeginCheckedPtrDeletion()
-    {
-        PlatformMediaSessionClient::setDidBeginCheckedPtrDeletion();
-        CanMakeCheckedPtr<Node>::setDidBeginCheckedPtrDeletion();
-    }
+    // A CheckedPtr<PlatformMediaSessionClient> must pin the element (phase3-spec §5.1), so it counts node pins.
+    uint32_t checkedPtrCount() const { return Node::checkedPtrCount(); }
+    uint32_t checkedPtrCountWithoutThreadCheck() const { return Node::checkedPtrCountWithoutThreadCheck(); }
+    void incrementCheckedPtrCount() const { Node::incrementCheckedPtrCount(); }
+    void decrementCheckedPtrCount() const { Node::decrementCheckedPtrCount(); }
+    void setDidBeginCheckedPtrDeletion() { PlatformMediaSessionClient::setDidBeginCheckedPtrDeletion(); }
 
     void forceStereoDecoding() { m_forceStereoDecoding = true; }
 
@@ -1353,8 +1371,8 @@ private:
 
     bool m_isIntersectingViewport { false };
     bool m_hasMediaControlsStyleSheets { false };
-    RefPtr<HTMLSourceElement> m_currentSourceNode;
-    RefPtr<HTMLSourceElement> m_nextChildNodeToConsider;
+    GCMember<HTMLSourceElement> m_currentSourceNode;
+    GCMember<HTMLSourceElement> m_nextChildNodeToConsider;
 
     VideoFullscreenMode m_videoFullscreenMode { VideoFullscreenModeNone };
     bool m_videoFullscreenStandby { false };
@@ -1472,16 +1490,16 @@ private:
 
     std::optional<CaptionUserPreferences::CaptionDisplayMode> m_captionDisplayMode;
 
-    const Ref<TrackOpaqueRoot> m_trackOpaqueRoot;
-    const RefPtr<AudioTrackList> m_audioTracks;
-    const RefPtr<TextTrackList> m_textTracks;
-    const RefPtr<VideoTrackList> m_videoTracks;
-    Vector<Ref<TextTrack>> m_textTracksWhenResourceSelectionBegan;
+    // Traced (GC DOM, INTERFACE-CHANGES P5-L1T): the lists trace their tracks, the text tracks their cues.
+    GCMember<AudioTrackList> m_audioTracks;
+    GCMember<TextTrackList> m_textTracks;
+    GCMember<VideoTrackList> m_videoTracks;
+    GCMemberVector<TextTrack> m_textTracksWhenResourceSelectionBegan;
 
     struct CueData;
     const std::unique_ptr<CueData> m_cueData;
 
-    RefPtr<TextTrack> m_findCaptionTrack;
+    GCMember<TextTrack> m_findCaptionTrack; // Traced.
     std::optional<TextTrack::Mode> m_findCaptionTrackPreviousMode;
 
     int m_ignoreTrackDisplayUpdate { 0 };
@@ -1525,7 +1543,12 @@ private:
     RefPtr<MediaElementSession> m_mediaSession;
     size_t m_reportedExtraMemoryCost { 0 };
 
+    // The document this element is registered with (registerWithDocument()), for the teardown that runs after the
+    // sweep: the destructor may not follow the tree scope link (phase3-spec §7.1).
+    WeakPtr<Document, WeakPtrImplWithEventTargetData> m_documentForGCTeardown;
+
     friend class MediaControlsHost;
+    std::unique_ptr<MediaControlsHost> createMediaControlsHost();
     const std::unique_ptr<MediaControlsHost> m_mediaControlsHost;
 
 #if ENABLE(MEDIA_STREAM)

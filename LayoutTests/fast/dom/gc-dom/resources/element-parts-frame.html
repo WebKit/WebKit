@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script>
+// Expando cycles between elements and their attributes, dataset and ElementInternals, each part also referencing
+// this document.
+customElements.define("frame-parts-element", class extends HTMLElement {
+    static formAssociated = true;
+    constructor()
+    {
+        super();
+        this.internals = this.attachInternals();
+        this.internals.doc = document;
+        this.internals.owner = this;
+        this.internals.setFormValue("value");
+    }
+});
+
+for (var i = 0; i < 4; ++i) {
+    var element = document.body.appendChild(document.createElement("div"));
+    element.setAttribute("title", "frame");
+    element.x = element.attributes;
+    element.attributes.doc = document;
+    element.attributes.owner = element;
+    element.dataset.value = "frame";
+    element.y = element.dataset;
+    element.dataset[Symbol.for("doc")] = document;
+
+    var form = document.body.appendChild(document.createElement("form"));
+    form.appendChild(document.createElement("frame-parts-element"));
+    // Internals that nothing in script references.
+    document.body.appendChild(document.createElement("frame-parts-element")).internals = null;
+}
+</script>
+</body>
+</html>

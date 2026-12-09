@@ -61,7 +61,7 @@ inline bool ContainmentChecker::shouldApplyLayoutContainment() const
         return false;
     if (m_style->display().isInternalTableBox() && m_style->display() != DisplayType::TableCell)
         return false;
-    if (m_style->display().isRubyContainerOrInternalRubyBox() || (m_style->display() == DisplayType::InlineFlow && !m_element->isReplaced(m_style.ptr())))
+    if (m_style->display().isRubyContainerOrInternalRubyBox() || (m_style->display() == DisplayType::InlineFlow && !m_element.isReplaced(m_style.ptr())))
         return false;
     return true;
 }
@@ -72,7 +72,7 @@ inline bool ContainmentChecker::shouldApplySizeContainment() const
 
     auto hasContainment = m_style->usedContain().contains(ContainValue::Size)
         || m_style->contentVisibility() == ContentVisibility::Hidden
-        || (m_style->contentVisibility() == ContentVisibility::Auto && !m_element->isRelevantToUser());
+        || (m_style->contentVisibility() == ContentVisibility::Auto && !m_element.isRelevantToUser());
     if (!hasContainment)
         return false;
 
@@ -88,12 +88,12 @@ inline bool ContainmentChecker::shouldApplySizeContainment() const
         return false;
     if (m_style->display().isInternalTableBox())
         return false;
-    if (m_style->display().isRubyContainerOrInternalRubyBox() || (m_style->display() == DisplayType::InlineFlow && !m_element->isReplaced(m_style.ptr())))
+    if (m_style->display().isRubyContainerOrInternalRubyBox() || (m_style->display() == DisplayType::InlineFlow && !m_element.isReplaced(m_style.ptr())))
         return false;
 
     // https://drafts.csswg.org/css-conditional-5/#size-container
     // SVG foreignObject elements are not eligible to be size query containers.
-    if (m_element->elementName() == ElementNames::SVG::foreignObject)
+    if (m_element.elementName() == ElementNames::SVG::foreignObject)
         return false;
 
     return true;
@@ -118,12 +118,12 @@ inline bool ContainmentChecker::shouldApplyInlineSizeContainment() const
         return false;
     if (m_style->display().isInternalTableBox())
         return false;
-    if (m_style->display().isRubyContainerOrInternalRubyBox() || (m_style->display() == DisplayType::InlineFlow && !m_element->isReplaced(m_style.ptr())))
+    if (m_style->display().isRubyContainerOrInternalRubyBox() || (m_style->display() == DisplayType::InlineFlow && !m_element.isReplaced(m_style.ptr())))
         return false;
 
     // https://drafts.csswg.org/css-conditional-5/#size-container
     // SVG foreignObject elements are not eligible to be size query containers.
-    if (m_element->elementName() == ElementNames::SVG::foreignObject)
+    if (m_element.elementName() == ElementNames::SVG::foreignObject)
         return false;
 
     return true;
@@ -159,7 +159,7 @@ inline bool ContainmentChecker::shouldApplyPaintContainment() const
         return false;
     if (m_style->display().isInternalTableBox() && m_style->display() != DisplayType::TableCell)
         return false;
-    if (m_style->display().isRubyContainerOrInternalRubyBox() || (m_style->display() == DisplayType::InlineFlow && !m_element->isReplaced(m_style.ptr())))
+    if (m_style->display().isRubyContainerOrInternalRubyBox() || (m_style->display() == DisplayType::InlineFlow && !m_element.isReplaced(m_style.ptr())))
         return false;
     return true;
 }
@@ -175,7 +175,7 @@ inline bool ContainmentChecker::isSkippedContentRoot() const
     case ContentVisibility::Hidden:
         return true;
     case ContentVisibility::Auto:
-        return !m_element->isRelevantToUser();
+        return !m_element.isRelevantToUser();
     default:
         ASSERT_NOT_REACHED();
         return false;

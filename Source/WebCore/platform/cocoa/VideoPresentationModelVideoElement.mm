@@ -84,12 +84,12 @@ void VideoPresentationModelVideoElement::cleanVideoListeners()
     if (!m_isListening)
         return;
     m_isListening = false;
-    if (RefPtr videoElement = m_videoElement) {
+    if (auto* videoElement = m_videoElement.get()) {
         videoElement->removeClient(*this);
         for (auto& eventName : observedEventNames())
             videoElement->removeEventListener(eventName, m_videoListener, { .capture = false });
     }
-    if (RefPtr document = m_document.get()) {
+    if (auto* document = m_document.get()) {
         for (auto& eventName : documentObservedEventNames())
             document->removeEventListener(eventName, m_videoListener, { .capture = false });
     }
@@ -100,7 +100,7 @@ void VideoPresentationModelVideoElement::setVideoElement(HTMLVideoElement* video
     if (m_videoElement == videoElement)
         return;
 
-    if (RefPtr videoElement = m_videoElement; videoElement && videoElement->videoFullscreenLayer())
+    if (auto* videoElement = m_videoElement.get(); videoElement && videoElement->videoFullscreenLayer())
         videoElement->setVideoFullscreenLayer(nullptr);
 
     cleanVideoListeners();
@@ -111,14 +111,14 @@ void VideoPresentationModelVideoElement::setVideoElement(HTMLVideoElement* video
     m_videoElement = videoElement;
     ALWAYS_LOG_IF_POSSIBLE(LOGIDENTIFIER);
 
-    if (RefPtr videoElement = m_videoElement) {
+    if (auto* videoElement = m_videoElement.get()) {
         videoElement->addClient(*this);
         m_document = videoElement->document();
         for (auto& eventName : observedEventNames())
             videoElement->addEventListener(eventName, m_videoListener);
         m_isListening = true;
         for (auto& eventName : documentObservedEventNames())
-            protect(videoElement->document())->addEventListener(eventName, m_videoListener);
+            videoElement->document().addEventListener(eventName, m_videoListener);
     }
 
     updateForEventName(eventNameAll());
@@ -178,12 +178,12 @@ void VideoPresentationModelVideoElement::updateForEventName(const WTF::AtomStrin
 
 void VideoPresentationModelVideoElement::documentVisibilityChanged()
 {
-    RefPtr videoElement = m_videoElement;
+    GCKeepAlivePtr videoElement = m_videoElement.get();
 
     if (!videoElement)
         return;
 
-    bool isDocumentVisible = !protect(videoElement->document())->hidden();
+    bool isDocumentVisible = !videoElement->document().hidden();
 
     if (isDocumentVisible == m_documentIsVisible)
         return;
@@ -224,7 +224,7 @@ void VideoPresentationModelVideoElement::documentFullscreenChanged()
 
 void VideoPresentationModelVideoElement::videoInteractedWith()
 {
-    RefPtr videoElement = m_videoElement;
+    GCKeepAlivePtr videoElement = m_videoElement.get();
 
     if (!videoElement)
         return;
@@ -240,14 +240,14 @@ void VideoPresentationModelVideoElement::videoInteractedWith()
 void VideoPresentationModelVideoElement::willExitFullscreen()
 {
     ALWAYS_LOG_IF_POSSIBLE(LOGIDENTIFIER);
-    if (RefPtr videoElement = m_videoElement)
+    if (auto* videoElement = m_videoElement.get())
         videoElement->willExitFullscreen();
 }
 
 RetainPtr<PlatformLayer> VideoPresentationModelVideoElement::createVideoFullscreenLayer()
 {
     ALWAYS_LOG_IF_POSSIBLE(LOGIDENTIFIER);
-    if (RefPtr videoElement = m_videoElement)
+    if (auto* videoElement = m_videoElement.get())
         return videoElement->createVideoFullscreenLayer();
     return nullptr;
 }
@@ -269,7 +269,7 @@ void VideoPresentationModelVideoElement::setVideoFullscreenLayer(PlatformLayer* 
 #endif
     [m_videoFullscreenLayer setFrame:m_videoFrame];
 
-    if (RefPtr videoElement = m_videoElement) {
+    if (auto* videoElement = m_videoElement.get()) {
         videoElement->setVideoFullscreenLayer(m_videoFullscreenLayer.get(), WTF::move(completionHandler));
         return;
     }
@@ -280,7 +280,7 @@ void VideoPresentationModelVideoElement::setVideoFullscreenLayer(PlatformLayer* 
 void VideoPresentationModelVideoElement::waitForPreparedForInlineThen(WTF::Function<void()>&& completionHandler)
 {
     ALWAYS_LOG_IF_POSSIBLE(LOGIDENTIFIER);
-    if (RefPtr videoElement = m_videoElement) {
+    if (auto* videoElement = m_videoElement.get()) {
         videoElement->waitForPreparedForInlineThen(WTF::move(completionHandler));
         return;
     }
@@ -290,7 +290,7 @@ void VideoPresentationModelVideoElement::waitForPreparedForInlineThen(WTF::Funct
 
 void VideoPresentationModelVideoElement::requestFullscreenMode(HTMLMediaElementEnums::VideoFullscreenMode mode, bool finishedWithMedia)
 {
-    RefPtr videoElement = m_videoElement;
+    GCKeepAlivePtr videoElement = m_videoElement.get();
     if (!videoElement)
         return;
 
@@ -305,7 +305,7 @@ void VideoPresentationModelVideoElement::requestFullscreenMode(HTMLMediaElementE
 #endif
         && mode == MediaPlayer::VideoFullscreenModeNone
         && videoElement->document().isMediaDocument()) {
-        if (RefPtr window = protect(videoElement->document())->window())
+        if (RefPtr window = videoElement->document().window())
             protect(window->history())->back();
     }
 }
@@ -315,13 +315,13 @@ void VideoPresentationModelVideoElement::setVideoLayerFrame(FloatRect rect)
     INFO_LOG_IF_POSSIBLE(LOGIDENTIFIER, rect.size());
     m_videoFrame = rect;
     [m_videoFullscreenLayer setFrame:CGRect(rect)];
-    if (RefPtr videoElement = m_videoElement)
+    if (auto* videoElement = m_videoElement.get())
         videoElement->setVideoFullscreenFrame(rect);
 }
 
 void VideoPresentationModelVideoElement::setVideoSizeFenced(const FloatSize& size, WTF::MachSendRightAnnotated&& fence)
 {
-    RefPtr videoElement = m_videoElement;
+    auto* videoElement = m_videoElement.get();
     if (!videoElement)
         return;
 
@@ -333,14 +333,14 @@ void VideoPresentationModelVideoElement::setVideoSizeFenced(const FloatSize& siz
 void VideoPresentationModelVideoElement::setVideoFullscreenFrame(FloatRect rect)
 {
     INFO_LOG_IF_POSSIBLE(LOGIDENTIFIER, rect.size());
-    if (RefPtr videoElement = m_videoElement.get())
+    if (auto* videoElement = m_videoElement.get())
         videoElement->setVideoFullscreenFrame(rect);
 }
 
 void VideoPresentationModelVideoElement::setVideoLayerGravity(MediaPlayer::VideoGravity gravity)
 {
     ALWAYS_LOG_IF_POSSIBLE(LOGIDENTIFIER, gravity);
-    if (RefPtr videoElement = m_videoElement)
+    if (auto* videoElement = m_videoElement.get())
         videoElement->setVideoFullscreenGravity(gravity);
 }
 
@@ -366,7 +366,7 @@ void VideoPresentationModelVideoElement::fullscreenModeChanged(HTMLMediaElementE
 {
     ASSERT_UNUSED(shouldNotifyMediaElement, shouldNotifyMediaElement == ShouldNotifyMediaElement::Yes);
     ALWAYS_LOG_IF_POSSIBLE(LOGIDENTIFIER, videoFullscreenMode);
-    if (RefPtr videoElement = m_videoElement) {
+    if (GCKeepAlivePtr videoElement = m_videoElement.get()) {
         UserGestureIndicator gestureIndicator(IsProcessingUserGesture::Yes, protect(videoElement->document()).ptr());
         videoElement->setPresentationMode(HTMLVideoElement::toPresentationMode(videoFullscreenMode));
     }
@@ -461,7 +461,7 @@ void VideoPresentationModelVideoElement::didExitPictureInPicture()
 
 void VideoPresentationModelVideoElement::setRequiresTextTrackRepresentation(bool requiresTextTrackRepresentation)
 {
-    RefPtr videoElement = m_videoElement;
+    auto* videoElement = m_videoElement.get();
     if (!videoElement)
         return;
 
@@ -471,7 +471,7 @@ void VideoPresentationModelVideoElement::setRequiresTextTrackRepresentation(bool
 
 void VideoPresentationModelVideoElement::setTextTrackRepresentationBounds(const IntRect& bounds)
 {
-    RefPtr videoElement = m_videoElement;
+    auto* videoElement = m_videoElement.get();
     if (!videoElement)
         return;
 
@@ -506,14 +506,14 @@ void VideoPresentationModelVideoElement::hasObjectViewBoxChanged(bool hasObjectV
 #if !RELEASE_LOG_DISABLED
 const Logger* VideoPresentationModelVideoElement::loggerPtr() const
 {
-    if (RefPtr videoElement = m_videoElement)
+    if (auto* videoElement = m_videoElement.get())
         return &videoElement->logger();
     return nullptr;
 }
 
 uint64_t VideoPresentationModelVideoElement::logIdentifier() const
 {
-    if (RefPtr videoElement = m_videoElement)
+    if (auto* videoElement = m_videoElement.get())
         return videoElement->logIdentifier();
     return 0;
 }

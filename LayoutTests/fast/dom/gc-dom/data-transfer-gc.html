@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script src="../../../resources/js-test.js"></script>
+<script>
+description("GC-allocated DataTransfer: identity, expandos, items and files, and events holding it survive GC.");
+
+var holder = { };
+holder.dataTransfer = new DataTransfer();
+holder.dataTransfer.expando = "data transfer expando";
+holder.dataTransfer.setData("text/plain", "hello");
+holder.dataTransfer.items.add("world", "text/html");
+gc();
+gc();
+shouldBeEqualToString("holder.dataTransfer.expando", "data transfer expando");
+shouldBeEqualToString("holder.dataTransfer.getData('text/plain')", "hello");
+shouldBe("holder.dataTransfer.items.length", "2");
+shouldBeEqualToString("holder.dataTransfer.items[1].type", "text/html");
+shouldBe("holder.dataTransfer.files.length", "0");
+
+// The item list forwards its lifetime to the DataTransfer.
+holder.items = new DataTransfer().items;
+holder.items.add("from items", "text/plain");
+gc();
+gc();
+shouldBe("holder.items.length", "1");
+shouldBeEqualToString("holder.items[0].kind", "string");
+
+// Subclassing (new.target's prototype).
+class MyDataTransfer extends DataTransfer { mine() { return "mine"; } }
+holder.subclassed = new MyDataTransfer();
+gc();
+shouldBeTrue("holder.subclassed instanceof MyDataTransfer");
+shouldBeEqualToString("holder.subclassed.mine()", "mine");
+
+// Events keep the DataTransfer they were given.
+holder.clipboardEvent = new ClipboardEvent("paste", { clipboardData: holder.dataTransfer });
+holder.dragEvent = new DragEvent("dragstart", { dataTransfer: new DataTransfer() });
+holder.dragEvent.dataTransfer.setData("text/plain", "drag data");
+holder.dragEvent.dataTransfer.expando = "drag event expando";
+gc();
+gc();
+shouldBe("holder.clipboardEvent.clipboardData", "holder.dataTransfer");
+shouldBeEqualToString("holder.dragEvent.dataTransfer.expando", "drag event expando");
+shouldBeEqualToString("holder.dragEvent.dataTransfer.getData('text/plain')", "drag data");
+
+// Many short-lived ones.
+(function() {
+    for (var i = 0; i < 500; ++i) {
+        var dataTransfer = new DataTransfer();
+        dataTransfer.setData("text/plain", "x" + i);
+        if (i % 2)
+            dataTransfer.items.add("y", "text/html");
+    }
+})();
+gc();
+gc();
+shouldBeEqualToString("holder.dataTransfer.expando", "data transfer expando");
+</script>
+</body>
+</html>

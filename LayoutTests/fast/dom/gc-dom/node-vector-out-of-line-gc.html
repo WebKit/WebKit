@@ -1,0 +1,101 @@
+<!DOCTYPE html><!-- webkit-test-runner [ MutationEventsEnabled=true ] -->
+<html>
+<body>
+<div id="container" hidden></div>
+<div id="scripts" hidden></div>
+<div id="appended" hidden></div>
+<div id="donor" hidden><b id="moved">moved</b></div>
+<script src="../../../resources/js-test.js"></script>
+<script>
+description("A NodeVector that grows past its inline capacity (11) keeps its nodes alive across a GC, also when script ran and the vector is their only holder.");
+
+const count = 64;
+jsTestIsAsync = true;
+
+// The children of a fragment made from markup have no JS references.
+function fragmentFromMarkup(markup) {
+    return document.createRange().createContextualFragment(markup);
+}
+
+// WeakRefs to the children, made in an earlier task than the GCs (a WeakRef keeps its target alive until the end of
+// the task that made it). They observe whether the nodes survive, without keeping them alive.
+function weakRefsToChildren(parent) {
+    const result = [];
+    for (let node = parent.firstChild; node; node = node.nextSibling)
+        result.push(new WeakRef(node));
+    return result;
+}
+
+function liveCount(weakRefs) {
+    return weakRefs.filter((weakRef) => weakRef.deref()).length;
+}
+
+var markup = "";
+for (let i = 0; i < count; ++i)
+    markup += `<span data-index="${i}">${i}</span>`;
+var fragment = fragmentFromMarkup(markup);
+var weakChildren = weakRefsToChildren(fragment);
+
+var scriptMarkup = "";
+for (let i = 0; i < count; ++i)
+    scriptMarkup += `<script>++executed; document.getElementById("scripts").replaceChildren(); gc(); gc(); liveScriptsAfterGC = liveCount(weakScripts);<\/script>`;
+var scriptFragment = fragmentFromMarkup(scriptMarkup);
+var weakScripts = weakRefsToChildren(scriptFragment);
+
+setTimeout(() => {
+    // 1. appendChild(fragment): the children are collected into a NodeVector and removed from the fragment. The
+    // fragment's DOMSubtreeModified listener runs while that vector is their only holder.
+    var container = document.getElementById("container");
+    window.subtreeModifiedRuns = 0;
+    fragment.addEventListener("DOMSubtreeModified", () => {
+        ++subtreeModifiedRuns;
+        gc();
+        gc();
+        window.liveChildrenAfterGC = liveCount(weakChildren);
+    });
+    container.appendChild(fragment);
+    shouldBe("subtreeModifiedRuns", "1");
+    shouldBe("liveChildrenAfterGC", "count");
+    shouldBe("fragment.childNodes.length", "0");
+    shouldBe("document.getElementById('container').children.length", "count");
+    window.inOrder = true;
+    for (let i = 0; i < container.children.length; ++i) {
+        const child = container.children[i];
+        if (child.localName != "span" || child.dataset.index != String(i) || child.textContent != String(i))
+            inOrder = false;
+    }
+    shouldBeTrue("inOrder");
+
+    // 2. Script elements are post-insertion notification targets. The first one removes all of them from the tree and
+    // collects; the others' post-connection steps then run on removed elements that only the NodeVectors hold.
+    window.executed = 0;
+    window.liveScriptsAfterGC = -1;
+    document.getElementById("scripts").appendChild(scriptFragment);
+    shouldBe("executed", "1");
+    shouldBe("liveScriptsAfterGC", "count");
+    shouldBe("document.getElementById('scripts').childNodes.length", "0");
+
+    // 3. append() with more than 11 arguments: the new Text nodes are held only by the NodeVector that
+    // convertNodesOrStringsIntoNodeVector returns (through ExceptionOr), while moving the last argument out of its
+    // old parent runs a DOMNodeRemoved listener that collects.
+    window.nodeRemovedRuns = 0;
+    document.getElementById("donor").addEventListener("DOMNodeRemoved", () => {
+        ++nodeRemovedRuns;
+        gc();
+        gc();
+    });
+    window.strings = [];
+    for (let i = 0; i < count; ++i)
+        strings.push(String(i % 10));
+    document.getElementById("appended").append(...strings, document.getElementById("moved"));
+    shouldBe("nodeRemovedRuns", "1");
+    shouldBe("document.getElementById('appended').childNodes.length", "count + 1");
+    shouldBeEqualToString("document.getElementById('appended').textContent", strings.join("") + "moved");
+
+    gc();
+    shouldBe("document.getElementById('container').children.length", "count");
+    finishJSTest();
+}, 0);
+</script>
+</body>
+</html>

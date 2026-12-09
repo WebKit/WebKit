@@ -28,10 +28,11 @@ namespace WebCore {
 class CSSFontFaceSrcResourceValue;
 
 class SVGFontFaceUriElement final : public SVGElement, public CachedFontClient {
-    WTF_MAKE_TZONE_ALLOCATED(SVGFontFaceUriElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGFontFaceUriElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGFontFaceUriElement);
 public:
-    static Ref<SVGFontFaceUriElement> create(const QualifiedName&, Document&);
+    // Weak pointer factories besides EventTarget's, cleared when a GC finds the node dead (phase3-spec §7.4).
+    using GCWeakPtrBases = GCWeakPtrBaseList<CachedResourceClient>;
+    static SVGFontFaceUriElement& create(const QualifiedName&, Document&);
 
     virtual ~SVGFontFaceUriElement();
 

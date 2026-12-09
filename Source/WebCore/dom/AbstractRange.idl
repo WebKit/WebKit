@@ -29,6 +29,7 @@
 
 [
     ExportMacro=WEBCORE_EXPORT,
+    GCAllocated,
     Exposed=Window,
 ] interface AbstractRange {
     readonly attribute Node startContainer;

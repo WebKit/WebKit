@@ -33,6 +33,7 @@
 #include <wtf/Lock.h>
 #include <wtf/ThreadSafeWeakPtr.h>
 #include <wtf/UniqueRef.h>
+#include <wtf/WeakPtr.h>
 
 namespace WebCore {
 
@@ -107,7 +108,8 @@ public:
 
     DatabaseContext& databaseContext() LIFETIME_BOUND { return m_databaseContext; }
     NODELETE DatabaseThread& databaseThread();
-    Document& document() LIFETIME_BOUND { return m_document; }
+    // Main thread. Null once the document is gone (its databases were closed when it stopped).
+    Document* document() const { return m_document.get(); }
     void logErrorMessage(const String& message);
 
     Vector<String> tableNames();
@@ -149,7 +151,9 @@ private:
     String databaseDebugName() const;
 #endif
 
-    Ref<Document> m_document;
+    // Weak (GC DOM Phase 2, must-convert #43, fix 2): this object's lifetime is controlled by its JS
+    // wrapper and by the database thread, so it does not keep its document alive. Main thread only.
+    WeakPtr<Document, WeakPtrImplWithEventTargetData> m_document;
     const Ref<SecurityOrigin> m_contextThreadSecurityOrigin;
     const Ref<SecurityOrigin> m_databaseThreadSecurityOrigin;
     Ref<DatabaseContext> m_databaseContext;

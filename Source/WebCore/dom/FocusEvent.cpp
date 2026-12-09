@@ -27,6 +27,7 @@
 #include "FocusEvent.h"
 
 #include "EventTargetInlines.h"
+#include "JSFocusEvent.h"
 #include "Node.h"
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/MakeString.h>
@@ -34,7 +35,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(FocusEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(FocusEvent);
 
 FocusEvent::FocusEvent()
     : UIEvent(EventInterfaceType::FocusEvent)
@@ -43,13 +44,13 @@ FocusEvent::FocusEvent()
 
 FocusEvent::FocusEvent(const AtomString& type, CanBubble canBubble, IsCancelable isCancelable, RefPtr<WindowProxy>&& view, int detail, RefPtr<EventTarget>&& relatedTarget)
     : UIEvent(EventInterfaceType::FocusEvent, type, canBubble, isCancelable, IsComposed::Yes, WTF::move(view), detail)
-    , m_relatedTarget(WTF::move(relatedTarget))
+    , m_relatedTarget(*this, relatedTarget.get())
 {
 }
 
 FocusEvent::FocusEvent(const AtomString& type, Init&& initializer)
     : UIEvent(EventInterfaceType::FocusEvent, type, WTF::move(initializer))
-    , m_relatedTarget(WTF::move(initializer.relatedTarget))
+    , m_relatedTarget(*this, initializer.relatedTarget.get())
 {
 }
 
@@ -58,7 +59,7 @@ FocusEvent::~FocusEvent() = default;
 String FocusEvent::debugDescription() const
 {
     String focusTargetDescription = "null"_s;
-    if (RefPtr node = dynamicDowncast<Node>(m_relatedTarget))
+    if (GCKeepAlivePtr node = dynamicDowncast<Node>(m_relatedTarget.get()))
         focusTargetDescription = node->debugDescription();
     else if (m_relatedTarget) {
         TextStream stream;

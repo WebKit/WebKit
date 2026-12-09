@@ -33,8 +33,7 @@ class CallFrame;
 namespace WebCore {
 
 class HTMLFrameElementBase : public HTMLFrameOwnerElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLFrameElementBase);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLFrameElementBase);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLFrameElementBase);
 public:
     ScrollbarMode scrollingMode() const final;
 

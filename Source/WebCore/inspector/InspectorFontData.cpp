@@ -416,7 +416,7 @@ private:
 
 std::optional<FontData> getFontData(Node& node)
 {
-    Ref document = node.document();
+    GCKeepAliveRef document = node.document();
     RefPtr view = document->view();
     if (!view || !view->renderView() || view->isPainting() || view->layoutContext().isInLayout() || document->inStyleRecalc() || document->isResolvingTreeStyle())
         return std::nullopt;

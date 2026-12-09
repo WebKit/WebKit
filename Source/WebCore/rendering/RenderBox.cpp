@@ -720,7 +720,7 @@ bool RenderBox::computeHasNonVisibleOverflow(const RenderBox& box, const Style::
     // (2) We are the primary <body> (can be checked by looking at document.body).
     // (3) The root element has visible overflow.
     // (4) No containment is set either on the body or on the html document element.
-    Ref documentElement = *box.document().documentElement();
+    GCKeepAliveRef documentElement = *box.document().documentElement();
     CheckedRef documentElementRenderer = *documentElement->renderer();
     auto overflowPropagatesToViewport = is<HTMLHtmlElement>(documentElement)
         && box.document().body() == box.element()
@@ -1386,7 +1386,7 @@ bool RenderBox::canBeProgramaticallyScrolled() const
     if (hasScrollableOverflowX() || hasScrollableOverflowY())
         return true;
 
-    return element() && protect(element())->hasEditableStyle();
+    return element() && element()->hasEditableStyle();
 }
 
 bool RenderBox::usesCompositedScrolling() const

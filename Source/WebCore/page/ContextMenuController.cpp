@@ -188,18 +188,18 @@ static void prepareContextForQRCode(ContextMenuContext& context)
 {
     auto& result = context.hitTestResult();
 
-    RefPtr node = result.innerNonSharedNode();
+    GCKeepAlivePtr node = result.innerNonSharedNode();
     if (!node || !node->document().settings().contextMenuQRCodeDetectionEnabled())
         return;
 
     if (result.image() || !result.absoluteLinkURL().isEmpty())
         return;
 
-    RefPtr nodeElement = dynamicDowncast<Element>(*node);
+    GCKeepAlivePtr nodeElement = dynamicDowncast<Element>(*node);
     if (!nodeElement && !(nodeElement = node->parentOrShadowHostElement()))
         return;
 
-    RefPtr<Element> element;
+    GCKeepAlivePtr<Element> element;
     for (Ref lineage : lineageOfType<Element>(*nodeElement)) {
         if (isAnyOf<HTMLTableElement, HTMLCanvasElement, HTMLImageElement, SVGSVGElement>(lineage)) {
             element = lineage.ptr();
@@ -241,7 +241,7 @@ std::unique_ptr<ContextMenu> ContextMenuController::maybeCreateContextMenu(Event
     if (!mouseEvent)
         return nullptr;
 
-    RefPtr node = dynamicDowncast<Node>(mouseEvent->target());
+    GCKeepAlivePtr node = dynamicDowncast<Node>(mouseEvent->target());
     if (!node)
         return nullptr;
     RefPtr frame = node->document().frame();
@@ -284,7 +284,7 @@ static void openNewWindow(const URL& urlToLoad, LocalFrame& frame, Event* event,
     if (!oldPage)
         return;
 
-    FrameLoadRequest frameLoadRequest { protect(frame.document()).releaseNonNull(), protect(protect(frame.document())->securityOrigin()), ResourceRequest(URL { urlToLoad }, frame.loader().outgoingReferrer()), { }, InitiatedByMainFrame::Unknown };
+    FrameLoadRequest frameLoadRequest { protect(frame.document()).releaseNonNull(), protect(keepAlive(frame.document())->securityOrigin()), ResourceRequest(URL { urlToLoad }, frame.loader().outgoingReferrer()), { }, InitiatedByMainFrame::Unknown };
     frameLoadRequest.setShouldOpenExternalURLsPolicy(shouldOpenExternalURLsPolicy);
     frameLoadRequest.setNewFrameOpenerPolicy(NewFrameOpenerPolicy::Suppress);
 
@@ -900,7 +900,7 @@ bool ContextMenuController::createAndAppendTransformationsSubMenu(ContextMenuIte
     auto showConvertToSimplifiedChinese = false;
     auto showConvertToTraditionalChinese = false;
 
-    if (RefPtr node = m_context.hitTestResult().innerNonSharedNode()) {
+    if (GCKeepAlivePtr node = m_context.hitTestResult().innerNonSharedNode()) {
         if (RefPtr frame = node->document().frame()) {
             Ref frameEditor = frame->editor();
             auto selectedText = frameEditor->selectedText();
@@ -998,7 +998,7 @@ static bool contextualClickSkippedWordSelection(const Event* event, const Editor
 
 static Vector<SimpleRange, 2> wordRangesForContextualClick(const HitTestResult& result)
 {
-    RefPtr targetNode = result.targetNode();
+    GCKeepAlivePtr targetNode = result.targetNode();
     if (!targetNode || !targetNode->renderer())
         return { };
 
@@ -1304,7 +1304,7 @@ void ContextMenuController::populate()
                 appendItem(*separatorItem(), m_contextMenu.get());
             
             RefPtr page = frame->page();
-            RefPtr ownerElement = frame->ownerElement();
+            GCKeepAlivePtr ownerElement = frame->ownerElement();
             bool isPDFJSDocument = ownerElement && ownerElement->document().isPDFJSDocument();
             bool isMainFrame = frame->isMainFrame();
 
@@ -1589,7 +1589,7 @@ void ContextMenuController::populate()
 
 void ContextMenuController::addDebuggingItems()
 {
-    RefPtr node = m_context.hitTestResult().innerNonSharedNode();
+    GCKeepAlivePtr node = m_context.hitTestResult().innerNonSharedNode();
     if (!node)
         return;
 
@@ -1623,7 +1623,7 @@ void ContextMenuController::addDebuggingItems()
 
 bool ContextMenuController::shouldEnableCopyLinkWithHighlight() const
 {
-    Ref document = m_context.hitTestResult().innerNonSharedNode()->document();
+    GCKeepAliveRef document = m_context.hitTestResult().innerNonSharedNode()->document();
     RefPtr frame = document->frame();
     if (!frame)
         return false;

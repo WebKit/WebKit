@@ -111,7 +111,7 @@ void MathMLStyle::resolveMathMLStyle(RenderObject* renderer)
     }
 
     // The mathvariant attributes override the default behavior.
-    if (RefPtr element = dynamicDowncast<MathMLElement>(downcast<RenderElement>(renderer)->element())) {
+    if (GCKeepAlivePtr element = dynamicDowncast<MathMLElement>(downcast<RenderElement>(renderer)->element())) {
         auto mathVariant = element->specifiedMathVariant();
         if (mathVariant)
             m_mathVariant = mathVariant.value();

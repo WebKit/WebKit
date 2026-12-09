@@ -26,10 +26,9 @@ namespace WebCore {
 
 // SVGAnimateElement implements superset of the functionality.
 class SVGSetElement final : public SVGAnimateElementBase {
-    WTF_MAKE_TZONE_ALLOCATED(SVGSetElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGSetElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGSetElement);
 public:
-    static Ref<SVGSetElement> create(const QualifiedName&, Document&);
+    static SVGSetElement& create(const QualifiedName&, Document&);
 
 private:
     SVGSetElement(const QualifiedName&, Document&);

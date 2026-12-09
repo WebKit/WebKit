@@ -62,6 +62,11 @@
 #include "JSTestEventTarget.h"
 #include "JSTestException.h"
 #include "JSTestExceptionSubclass.h"
+#include "JSTestGCAllocated.h"
+#include "JSTestGCAllocatedDerived.h"
+#include "JSTestGCElement.h"
+#include "JSTestGCNode.h"
+#include "JSTestGCPartOf.h"
 #include "JSTestGenerateAddOpaqueRoot.h"
 #include "JSTestGenerateIsReachable.h"
 #include "JSTestGlobalObject.h"
@@ -199,6 +204,12 @@ static JSC_DECLARE_CUSTOM_GETTER(jsTestGlobalObject_TestEventConstructorConstruc
 static JSC_DECLARE_CUSTOM_GETTER(jsTestGlobalObject_TestEventTargetConstructor);
 static JSC_DECLARE_CUSTOM_GETTER(jsTestGlobalObject_TestExceptionConstructor);
 static JSC_DECLARE_CUSTOM_GETTER(jsTestGlobalObject_TestExceptionSubclassConstructor);
+static JSC_DECLARE_CUSTOM_GETTER(jsTestGlobalObject_TestGCAllocatedConstructor);
+static JSC_DECLARE_CUSTOM_GETTER(jsTestGlobalObject_TestGCAllocatedDerivedConstructor);
+static JSC_DECLARE_CUSTOM_GETTER(jsTestGlobalObject_TestGCElementConstructor);
+static JSC_DECLARE_CUSTOM_GETTER(jsTestGlobalObject_TestGCNodeConstructor);
+static JSC_DECLARE_CUSTOM_GETTER(jsTestGlobalObject_GCNodeImageConstructor);
+static JSC_DECLARE_CUSTOM_GETTER(jsTestGlobalObject_TestGCPartOfConstructor);
 static JSC_DECLARE_CUSTOM_GETTER(jsTestGlobalObject_TestGenerateAddOpaqueRootConstructor);
 static JSC_DECLARE_CUSTOM_GETTER(jsTestGlobalObject_TestGenerateIsReachableConstructor);
 static JSC_DECLARE_CUSTOM_GETTER(jsTestGlobalObject_TestGlobalObjectConstructor);
@@ -261,10 +272,10 @@ using JSTestGlobalObjectDOMConstructor = JSDOMConstructorNotConstructable<JSTest
 
 /* Hash table */
 
-static const struct CompactHashIndex JSTestGlobalObjectTableIndex[263] = {
-    { 56, -1 },
+static const struct CompactHashIndex JSTestGlobalObjectTableIndex[266] = {
+    { 62, -1 },
     { -1, -1 },
-    { 68, -1 },
+    { 74, -1 },
     { -1, -1 },
     { -1, -1 },
     { -1, -1 },
@@ -277,24 +288,24 @@ static const struct CompactHashIndex JSTestGlobalObjectTableIndex[263] = {
     { -1, -1 },
     { -1, -1 },
     { -1, -1 },
-    { 59, -1 },
-    { 47, -1 },
-    { -1, -1 },
-    { -1, -1 },
     { 65, -1 },
+    { 53, -1 },
+    { -1, -1 },
+    { -1, -1 },
+    { 71, -1 },
     { 7, 256 },
     { -1, -1 },
     { -1, -1 },
     { -1, -1 },
-    { 24, -1 },
+    { 30, -1 },
     { -1, -1 },
     { -1, -1 },
     { -1, -1 },
-    { 32, -1 },
+    { 25, 258 },
+    { 58, -1 },
+    { -1, -1 },
+    { -1, -1 },
     { 52, -1 },
-    { -1, -1 },
-    { -1, -1 },
-    { 46, -1 },
     { -1, -1 },
     { -1, -1 },
     { -1, -1 },
@@ -317,7 +328,7 @@ static const struct CompactHashIndex JSTestGlobalObjectTableIndex[263] = {
     { 2, -1 },
     { -1, -1 },
     { -1, -1 },
-    { 31, -1 },
+    { 37, -1 },
     { -1, -1 },
     { -1, -1 },
     { -1, -1 },
@@ -328,61 +339,61 @@ static const struct CompactHashIndex JSTestGlobalObjectTableIndex[263] = {
     { -1, -1 },
     { -1, -1 },
     { -1, -1 },
-    { 49, -1 },
+    { 55, -1 },
     { -1, -1 },
     { -1, -1 },
-    { 69, -1 },
+    { 75, -1 },
     { -1, -1 },
     { -1, -1 },
-    { 6, 260 },
+    { 6, 261 },
     { -1, -1 },
-    { -1, -1 },
-    { -1, -1 },
-    { -1, -1 },
-    { -1, -1 },
-    { -1, -1 },
-    { 36, 259 },
-    { -1, -1 },
-    { -1, -1 },
-    { 27, -1 },
     { 22, -1 },
     { -1, -1 },
     { -1, -1 },
     { -1, -1 },
     { -1, -1 },
+    { 42, 260 },
     { -1, -1 },
-    { 60, -1 },
+    { -1, -1 },
+    { 33, -1 },
+    { 28, -1 },
+    { -1, -1 },
+    { -1, -1 },
+    { 24, -1 },
+    { -1, -1 },
+    { -1, -1 },
+    { 66, -1 },
     { -1, -1 },
     { -1, -1 },
     { -1, -1 },
     { -1, -1 },
     { -1, -1 },
     { 13, -1 },
+    { 54, -1 },
+    { 77, -1 },
     { 48, -1 },
-    { 71, -1 },
-    { 42, -1 },
     { -1, -1 },
     { -1, -1 },
     { -1, -1 },
     { -1, -1 },
-    { 53, -1 },
+    { 59, -1 },
     { -1, -1 },
     { -1, -1 },
     { -1, -1 },
     { -1, -1 },
     { 11, -1 },
     { -1, -1 },
-    { 4, 258 },
+    { 4, 259 },
     { -1, -1 },
     { -1, -1 },
-    { 40, -1 },
+    { 46, -1 },
     { -1, -1 },
     { -1, -1 },
     { -1, -1 },
-    { 23, -1 },
-    { 58, -1 },
-    { -1, -1 },
+    { 29, -1 },
     { 64, -1 },
+    { -1, -1 },
+    { 70, -1 },
     { -1, -1 },
     { -1, -1 },
     { -1, -1 },
@@ -395,12 +406,12 @@ static const struct CompactHashIndex JSTestGlobalObjectTableIndex[263] = {
     { -1, -1 },
     { -1, -1 },
     { -1, -1 },
-    { 63, -1 },
+    { 26, 264 },
     { -1, -1 },
     { -1, -1 },
     { -1, -1 },
     { -1, -1 },
-    { 43, 261 },
+    { 49, 262 },
     { -1, -1 },
     { 5, -1 },
     { -1, -1 },
@@ -408,20 +419,20 @@ static const struct CompactHashIndex JSTestGlobalObjectTableIndex[263] = {
     { -1, -1 },
     { -1, -1 },
     { -1, -1 },
-    { 38, -1 },
-    { 67, -1 },
-    { 30, 262 },
+    { 44, -1 },
+    { 73, -1 },
+    { 36, 265 },
     { -1, -1 },
     { -1, -1 },
-    { 45, -1 },
-    { 26, -1 },
+    { 51, -1 },
+    { 32, -1 },
     { -1, -1 },
     { -1, -1 },
     { -1, -1 },
     { -1, -1 },
     { -1, -1 },
-    { 72, -1 },
-    { 55, -1 },
+    { 78, -1 },
+    { 61, -1 },
     { -1, -1 },
     { -1, -1 },
     { -1, -1 },
@@ -430,7 +441,7 @@ static const struct CompactHashIndex JSTestGlobalObjectTableIndex[263] = {
     { -1, -1 },
     { 1, -1 },
     { -1, -1 },
-    { 51, -1 },
+    { 57, -1 },
     { -1, -1 },
     { 12, -1 },
     { -1, -1 },
@@ -446,7 +457,7 @@ static const struct CompactHashIndex JSTestGlobalObjectTableIndex[263] = {
     { -1, -1 },
     { -1, -1 },
     { -1, -1 },
-    { 33, -1 },
+    { 39, -1 },
     { -1, -1 },
     { -1, -1 },
     { -1, -1 },
@@ -466,9 +477,9 @@ static const struct CompactHashIndex JSTestGlobalObjectTableIndex[263] = {
     { -1, -1 },
     { 18, -1 },
     { -1, -1 },
-    { 34, -1 },
-    { 25, -1 },
-    { 73, -1 },
+    { 40, -1 },
+    { 31, -1 },
+    { 79, -1 },
     { -1, -1 },
     { -1, -1 },
     { -1, -1 },
@@ -478,7 +489,12 @@ static const struct CompactHashIndex JSTestGlobalObjectTableIndex[263] = {
     { -1, -1 },
     { -1, -1 },
     { -1, -1 },
-    { 44, -1 },
+    { 50, -1 },
+    { -1, -1 },
+    { -1, -1 },
+    { -1, -1 },
+    { -1, -1 },
+    { 27, -1 },
     { -1, -1 },
     { -1, -1 },
     { -1, -1 },
@@ -487,48 +503,46 @@ static const struct CompactHashIndex JSTestGlobalObjectTableIndex[263] = {
     { -1, -1 },
     { -1, -1 },
     { -1, -1 },
+    { 67, -1 },
     { -1, -1 },
     { -1, -1 },
-    { -1, -1 },
-    { -1, -1 },
-    { -1, -1 },
-    { 61, -1 },
-    { -1, -1 },
-    { -1, -1 },
-    { 74, -1 },
-    { -1, -1 },
-    { 29, -1 },
-    { 16, -1 },
+    { 80, -1 },
     { -1, -1 },
     { 35, -1 },
-    { 50, -1 },
-    { 66, -1 },
+    { 16, -1 },
+    { -1, -1 },
+    { 41, -1 },
+    { 56, -1 },
+    { 72, -1 },
     { -1, -1 },
     { -1, -1 },
     { -1, -1 },
     { -1, -1 },
     { 3, -1 },
-    { 62, -1 },
+    { 23, 263 },
     { -1, -1 },
     { -1, -1 },
     { -1, -1 },
     { -1, -1 },
     { -1, -1 },
-    { 37, -1 },
+    { 43, -1 },
     { -1, -1 },
     { -1, -1 },
     { -1, -1 },
     { 9, -1 },
-    { 28, -1 },
-    { 39, -1 },
-    { 41, -1 },
-    { 54, -1 },
-    { 57, -1 },
-    { 70, -1 },
+    { 34, -1 },
+    { 38, -1 },
+    { 45, -1 },
+    { 47, -1 },
+    { 60, -1 },
+    { 63, -1 },
+    { 68, -1 },
+    { 69, -1 },
+    { 76, -1 },
 };
 
 
-static const std::array<HashTableValue, 75> JSTestGlobalObjectTableValues {
+static const std::array<HashTableValue, 81> JSTestGlobalObjectTableValues {
     HashTableValue { "regularAttribute"_s, static_cast<unsigned>(JSC::PropertyAttribute::CustomAccessor), NoIntrinsic, { HashTableValue::GetterSetterType, jsTestGlobalObject_regularAttribute, setJSTestGlobalObject_regularAttribute } },
     HashTableValue { "publicAndPrivateAttribute"_s, static_cast<unsigned>(JSC::PropertyAttribute::CustomAccessor), NoIntrinsic, { HashTableValue::GetterSetterType, jsTestGlobalObject_publicAndPrivateAttribute, setJSTestGlobalObject_publicAndPrivateAttribute } },
 #if ENABLE(TEST_FEATURE)
@@ -559,6 +573,12 @@ static const std::array<HashTableValue, 75> JSTestGlobalObjectTableValues {
     HashTableValue { "TestEventTarget"_s, static_cast<unsigned>(JSC::PropertyAttribute::DontEnum), NoIntrinsic, { HashTableValue::GetterSetterType, jsTestGlobalObject_TestEventTargetConstructor, 0 } },
     HashTableValue { "TestException"_s, static_cast<unsigned>(JSC::PropertyAttribute::DontEnum), NoIntrinsic, { HashTableValue::GetterSetterType, jsTestGlobalObject_TestExceptionConstructor, 0 } },
     HashTableValue { "TestExceptionSubclass"_s, static_cast<unsigned>(JSC::PropertyAttribute::DontEnum), NoIntrinsic, { HashTableValue::GetterSetterType, jsTestGlobalObject_TestExceptionSubclassConstructor, 0 } },
+    HashTableValue { "TestGCAllocated"_s, static_cast<unsigned>(JSC::PropertyAttribute::DontEnum), NoIntrinsic, { HashTableValue::GetterSetterType, jsTestGlobalObject_TestGCAllocatedConstructor, 0 } },
+    HashTableValue { "TestGCAllocatedDerived"_s, static_cast<unsigned>(JSC::PropertyAttribute::DontEnum), NoIntrinsic, { HashTableValue::GetterSetterType, jsTestGlobalObject_TestGCAllocatedDerivedConstructor, 0 } },
+    HashTableValue { "TestGCElement"_s, static_cast<unsigned>(JSC::PropertyAttribute::DontEnum), NoIntrinsic, { HashTableValue::GetterSetterType, jsTestGlobalObject_TestGCElementConstructor, 0 } },
+    HashTableValue { "TestGCNode"_s, static_cast<unsigned>(JSC::PropertyAttribute::DontEnum), NoIntrinsic, { HashTableValue::GetterSetterType, jsTestGlobalObject_TestGCNodeConstructor, 0 } },
+    HashTableValue { "GCNodeImage"_s, static_cast<unsigned>(JSC::PropertyAttribute::DontEnum), NoIntrinsic, { HashTableValue::GetterSetterType, jsTestGlobalObject_GCNodeImageConstructor, 0 } },
+    HashTableValue { "TestGCPartOf"_s, static_cast<unsigned>(JSC::PropertyAttribute::DontEnum), NoIntrinsic, { HashTableValue::GetterSetterType, jsTestGlobalObject_TestGCPartOfConstructor, 0 } },
     HashTableValue { "TestGenerateAddOpaqueRoot"_s, static_cast<unsigned>(JSC::PropertyAttribute::DontEnum), NoIntrinsic, { HashTableValue::GetterSetterType, jsTestGlobalObject_TestGenerateAddOpaqueRootConstructor, 0 } },
     HashTableValue { "TestGenerateIsReachable"_s, static_cast<unsigned>(JSC::PropertyAttribute::DontEnum), NoIntrinsic, { HashTableValue::GetterSetterType, jsTestGlobalObject_TestGenerateIsReachableConstructor, 0 } },
     HashTableValue { "TestGlobalObject"_s, static_cast<unsigned>(JSC::PropertyAttribute::DontEnum), NoIntrinsic, { HashTableValue::GetterSetterType, jsTestGlobalObject_TestGlobalObjectConstructor, 0 } },
@@ -622,7 +642,7 @@ static const std::array<HashTableValue, 75> JSTestGlobalObjectTableValues {
     HashTableValue { "regularOperation"_s, static_cast<unsigned>(JSC::PropertyAttribute::Function), NoIntrinsic, { HashTableValue::NativeFunctionType, jsTestGlobalObjectInstanceFunction_regularOperation, 1 } },
 };
 
-static const HashTable JSTestGlobalObjectTable = { 75, 255, static_cast<uint8_t>(JSC::PropertyAttribute::CustomAccessor | JSC::PropertyAttribute::DontEnum | JSC::PropertyAttribute::Function), JSTestGlobalObject::info(), JSTestGlobalObjectTableValues.data(), JSTestGlobalObjectTableIndex };
+static const HashTable JSTestGlobalObjectTable = { 81, 255, static_cast<uint8_t>(JSC::PropertyAttribute::CustomAccessor | JSC::PropertyAttribute::DontEnum | JSC::PropertyAttribute::Function), JSTestGlobalObject::info(), JSTestGlobalObjectTableValues.data(), JSTestGlobalObjectTableIndex };
 /* Hash table for constructor */
 
 static const std::array<HashTableValue, 1> JSTestGlobalObjectConstructorTableValues {
@@ -1121,6 +1141,72 @@ static inline JSValue jsTestGlobalObject_TestExceptionSubclassConstructorGetter(
 JSC_DEFINE_CUSTOM_GETTER(jsTestGlobalObject_TestExceptionSubclassConstructor, (JSGlobalObject* lexicalGlobalObject, EncodedJSValue thisValue, PropertyName attributeName))
 {
     return IDLAttribute<JSTestGlobalObject>::get<jsTestGlobalObject_TestExceptionSubclassConstructorGetter>(*lexicalGlobalObject, thisValue, attributeName);
+}
+
+static inline JSValue jsTestGlobalObject_TestGCAllocatedConstructorGetter(JSGlobalObject& lexicalGlobalObject, JSTestGlobalObject& thisObject)
+{
+    UNUSED_PARAM(lexicalGlobalObject);
+    return JSTestGCAllocated::getConstructor(JSC::getVM(&lexicalGlobalObject), &thisObject);
+}
+
+JSC_DEFINE_CUSTOM_GETTER(jsTestGlobalObject_TestGCAllocatedConstructor, (JSGlobalObject* lexicalGlobalObject, EncodedJSValue thisValue, PropertyName attributeName))
+{
+    return IDLAttribute<JSTestGlobalObject>::get<jsTestGlobalObject_TestGCAllocatedConstructorGetter>(*lexicalGlobalObject, thisValue, attributeName);
+}
+
+static inline JSValue jsTestGlobalObject_TestGCAllocatedDerivedConstructorGetter(JSGlobalObject& lexicalGlobalObject, JSTestGlobalObject& thisObject)
+{
+    UNUSED_PARAM(lexicalGlobalObject);
+    return JSTestGCAllocatedDerived::getConstructor(JSC::getVM(&lexicalGlobalObject), &thisObject);
+}
+
+JSC_DEFINE_CUSTOM_GETTER(jsTestGlobalObject_TestGCAllocatedDerivedConstructor, (JSGlobalObject* lexicalGlobalObject, EncodedJSValue thisValue, PropertyName attributeName))
+{
+    return IDLAttribute<JSTestGlobalObject>::get<jsTestGlobalObject_TestGCAllocatedDerivedConstructorGetter>(*lexicalGlobalObject, thisValue, attributeName);
+}
+
+static inline JSValue jsTestGlobalObject_TestGCElementConstructorGetter(JSGlobalObject& lexicalGlobalObject, JSTestGlobalObject& thisObject)
+{
+    UNUSED_PARAM(lexicalGlobalObject);
+    return JSTestGCElement::getConstructor(JSC::getVM(&lexicalGlobalObject), &thisObject);
+}
+
+JSC_DEFINE_CUSTOM_GETTER(jsTestGlobalObject_TestGCElementConstructor, (JSGlobalObject* lexicalGlobalObject, EncodedJSValue thisValue, PropertyName attributeName))
+{
+    return IDLAttribute<JSTestGlobalObject>::get<jsTestGlobalObject_TestGCElementConstructorGetter>(*lexicalGlobalObject, thisValue, attributeName);
+}
+
+static inline JSValue jsTestGlobalObject_TestGCNodeConstructorGetter(JSGlobalObject& lexicalGlobalObject, JSTestGlobalObject& thisObject)
+{
+    UNUSED_PARAM(lexicalGlobalObject);
+    return JSTestGCNode::getConstructor(JSC::getVM(&lexicalGlobalObject), &thisObject);
+}
+
+JSC_DEFINE_CUSTOM_GETTER(jsTestGlobalObject_TestGCNodeConstructor, (JSGlobalObject* lexicalGlobalObject, EncodedJSValue thisValue, PropertyName attributeName))
+{
+    return IDLAttribute<JSTestGlobalObject>::get<jsTestGlobalObject_TestGCNodeConstructorGetter>(*lexicalGlobalObject, thisValue, attributeName);
+}
+
+static inline JSValue jsTestGlobalObject_GCNodeImageConstructorGetter(JSGlobalObject& lexicalGlobalObject, JSTestGlobalObject& thisObject)
+{
+    UNUSED_PARAM(lexicalGlobalObject);
+    return JSTestGCNode::getLegacyFactoryFunction(JSC::getVM(&lexicalGlobalObject), &thisObject);
+}
+
+JSC_DEFINE_CUSTOM_GETTER(jsTestGlobalObject_GCNodeImageConstructor, (JSGlobalObject* lexicalGlobalObject, EncodedJSValue thisValue, PropertyName attributeName))
+{
+    return IDLAttribute<JSTestGlobalObject>::get<jsTestGlobalObject_GCNodeImageConstructorGetter>(*lexicalGlobalObject, thisValue, attributeName);
+}
+
+static inline JSValue jsTestGlobalObject_TestGCPartOfConstructorGetter(JSGlobalObject& lexicalGlobalObject, JSTestGlobalObject& thisObject)
+{
+    UNUSED_PARAM(lexicalGlobalObject);
+    return JSTestGCPartOf::getConstructor(JSC::getVM(&lexicalGlobalObject), &thisObject);
+}
+
+JSC_DEFINE_CUSTOM_GETTER(jsTestGlobalObject_TestGCPartOfConstructor, (JSGlobalObject* lexicalGlobalObject, EncodedJSValue thisValue, PropertyName attributeName))
+{
+    return IDLAttribute<JSTestGlobalObject>::get<jsTestGlobalObject_TestGCPartOfConstructorGetter>(*lexicalGlobalObject, thisValue, attributeName);
 }
 
 static inline JSValue jsTestGlobalObject_TestGenerateAddOpaqueRootConstructorGetter(JSGlobalObject& lexicalGlobalObject, JSTestGlobalObject& thisObject)

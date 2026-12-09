@@ -49,6 +49,7 @@
 #include "HTMLObjectElement.h"
 #include "HTMLTableElement.h"
 #include "InputTypeNames.h"
+#include "JSHTMLFormElement.h"
 #include "LocalDOMWindow.h"
 #include "LocalFrame.h"
 #include "LocalFrameLoaderClient.h"
@@ -73,7 +74,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLFormElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLFormElement);
 
 using namespace HTMLNames;
 
@@ -103,41 +104,35 @@ HTMLFormElement::HTMLFormElement(const QualifiedName& tagName, Document& documen
     ASSERT(hasTagName(formTag));
 }
 
-Ref<HTMLFormElement> HTMLFormElement::create(Document& document)
+HTMLFormElement& HTMLFormElement::create(Document& document)
 {
-    return adoptRef(*new HTMLFormElement(formTag, document));
+    return *new HTMLFormElement(formTag, document);
 }
 
-Ref<HTMLFormElement> HTMLFormElement::create(const QualifiedName& tagName, Document& document)
+HTMLFormElement& HTMLFormElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new HTMLFormElement(tagName, document));
+    return *new HTMLFormElement(tagName, document);
 }
 
 HTMLFormElement::~HTMLFormElement()
 {
-    protect(document())->formController().willDeleteForm(*this);
-    if (!shouldAutocomplete())
-        protect(document())->unregisterForDocumentSuspensionCallbacks(*this);
+    // FormController's form keys and the document's suspension callback set are weak, so they need no update
+    // here (phase3-spec §7.2).
 
     // formWillBeDestroyed below will try to update the validity of all radio buttons in a given group.
     m_radioButtonGroups.clear();
 
     m_defaultButton = nullptr;
-    for (auto& weakElement : borrow(m_listedElements)) {
-        ASSERT(weakElement);
-        RefPtr listedElement = weakElement->asFormListedElement();
-        ASSERT(listedElement);
-        listedElement->formWillBeDestroyed();
-    }
-    for (auto& imageElement : borrow(m_imageElements))
-        protect(imageElement)->formWillBeDestroyed();
+    // At sweep (phase3-spec §7.2 W) every element associated with this form is dead too (it is in
+    // the form's tree, or its form attribute association was reset when the form was removed), and the GC has
+    // cleared their weak pointers to the form. They are not touched.
 }
 
 Node::NeedsPostConnectionSteps HTMLFormElement::insertionSteps(InsertionType insertionType, ContainerNode& parentOfInsertedTree)
 {
     HTMLElement::insertionSteps(insertionType, parentOfInsertedTree);
     if (insertionType.connectedToDocument)
-        protect(document())->didAssociateFormControl(*this);
+        document().didAssociateFormControl(*this);
     return NeedsPostConnectionSteps::No;
 }
 
@@ -155,8 +150,6 @@ void HTMLFormElement::removingSteps(RemovalType removalType, ContainerNode& oldP
     });
     for (auto& imageElement : borrow(imageElements))
         imageElement->formOwnerRemovedFromTree(root);
-    if (removalType.disconnectedFromDocument)
-      m_controlsCollection = nullptr; // Avoid leaks since HTMLCollection has a back Ref to this element.
 }
 
 unsigned HTMLFormElement::length()
@@ -192,7 +185,7 @@ void HTMLFormElement::submitImplicitly(Event& event, bool fromImplicitSubmission
 {
     unsigned submissionTriggerCount = 0;
     for (auto& listedElement : borrow(m_listedElements)) {
-        RefPtr formElement = dynamicDowncast<HTMLFormControlElement>(*listedElement);
+        auto* formElement = dynamicDowncast<HTMLFormControlElement>(*listedElement);
         if (!formElement)
             continue;
         if (formElement->isSuccessfulSubmitButton()) {
@@ -228,7 +221,7 @@ bool HTMLFormElement::validateInteractively()
     // has !renderer()->needsLayout() assertion).
     ASSERT(!document().view() || !document().view()->needsLayout());
 
-    Ref<HTMLFormElement> protectedThis(*this);
+    GCKeepAliveRef<HTMLFormElement> protectedThis(*this);
 
     // Focus on the first focusable control and show a validation message.
     bool shouldFocus = true;
@@ -261,13 +254,13 @@ void HTMLFormElement::submitIfPossible(Event* event, HTMLFormControlElement* sub
     // Updating interaction state can run script (via pseudo-class invalidation and
     // style resolver construction), which must not mutate the list we are iterating.
     for (auto& element : borrow(m_listedElements)) {
-        if (RefPtr formControlElement = dynamicDowncast<HTMLFormControlElement>(*element))
+        if (auto* formControlElement = dynamicDowncast<HTMLFormControlElement>(*element))
             formControlElement->setInteractedWithSinceLastFormSubmitEvent(true);
     }
 
     bool shouldValidate = document().page() && document().page()->settings().interactiveFormValidationEnabled() && !noValidate();
     if (shouldValidate) {
-        RefPtr submitElement = submitter ? submitter : findSubmitter(event);
+        auto* submitElement = submitter ? submitter : findSubmitter(event);
         if (submitElement && submitElement->formNoValidate())
             shouldValidate = false;
     }
@@ -283,11 +276,11 @@ void HTMLFormElement::submitIfPossible(Event* event, HTMLFormControlElement* sub
     RefPtr targetFrame = frame->loader().findFrameForNavigation(effectiveTarget(event, submitter), protect(&document()));
     if (!targetFrame)
         targetFrame = frame.get();
-    auto formState = FormState::create(*this, textFieldValues(), protect(document()), NotSubmittedByJavaScript);
+    auto formState = FormState::create(*this, textFieldValues(), document(), NotSubmittedByJavaScript);
     if (RefPtr localTargetFrame = dynamicDowncast<LocalFrame>(targetFrame))
         localTargetFrame->loader().client().dispatchWillSendSubmitEvent(WTF::move(formState));
 
-    Ref protectedThis { *this };
+    GCKeepAliveRef protectedThis { *this };
 
     auto submitEvent = SubmitEvent::create(submitter);
     dispatchEvent(submitEvent);
@@ -316,7 +309,7 @@ void HTMLFormElement::notifyAccessibilityOfSubmissionWithoutNavigation(HTMLFormC
 {
 #if PLATFORM(COCOA)
 
-    Ref document = this->document();
+    GCKeepAliveRef document = this->document();
     if (CheckedPtr cache = document->existingAXObjectCache())
         cache->onFormSubmissionAttemptWithoutNavigation(Ref { *this }, RefPtr { submitter }.get());
 #else
@@ -327,7 +320,7 @@ void HTMLFormElement::notifyAccessibilityOfSubmissionWithoutNavigation(HTMLFormC
 void HTMLFormElement::notifyAccessibilityThatSubmissionWillNavigate()
 {
 #if PLATFORM(COCOA)
-    Ref document = this->document();
+    GCKeepAliveRef document = this->document();
     if (CheckedPtr cache = document->existingAXObjectCache())
         cache->onFormSubmissionWillNavigate(Ref { *this });
 #endif
@@ -347,9 +340,9 @@ ExceptionOr<void> HTMLFormElement::requestSubmit(HTMLElement* submitter)
 {
     // Update layout before processing form actions in case the style changes
     // the form or button relationships.
-    protect(document())->updateLayoutIgnorePendingStylesheets();
+    document().updateLayoutIgnorePendingStylesheets();
 
-    RefPtr<HTMLFormControlElement> control;
+    HTMLFormControlElement* control = nullptr;
     if (submitter) {
         // https://html.spec.whatwg.org/multipage/forms.html#dom-form-requestsubmit
         control = dynamicDowncast<HTMLFormControlElement>(*submitter);
@@ -359,7 +352,7 @@ ExceptionOr<void> HTMLFormElement::requestSubmit(HTMLElement* submitter)
             return Exception { ExceptionCode::NotFoundError, "The specified element is not owned by this form element."_s };
     }
 
-    submitIfPossible(nullptr, control.get(), SubmittedByJavaScript);
+    submitIfPossible(nullptr, control, SubmittedByJavaScript);
     return { };
 }
 
@@ -419,14 +412,14 @@ void HTMLFormElement::submit(Event* event, bool processingUserGesture, FormSubmi
         // In a case of implicit submission without a submit button, 'submit' event handler might add a submit button. We search for a submit button again.
         auto listedElements = copyListedElementsVector();
         for (auto& element : borrow(listedElements)) {
-            if (RefPtr control = dynamicDowncast<HTMLFormControlElement>(element.get()); control && control->isSuccessfulSubmitButton()) {
-                submitter = control.get();
+            if (auto* control = dynamicDowncast<HTMLFormControlElement>(element.get()); control && control->isSuccessfulSubmitButton()) {
+                submitter = control;
                 break;
             }
         }
     }
 
-    Ref protectedThis { *this }; // Form submission can execute arbitary JavaScript.
+    GCKeepAliveRef protectedThis { *this }; // Form submission can execute arbitary JavaScript.
 
     auto shouldLockHistory = processingUserGesture ? LockHistory::No : LockHistory::Yes;
     auto formSubmission = FormSubmission::create(*this, submitter, m_attributes, event, shouldLockHistory, trigger);
@@ -455,7 +448,7 @@ void HTMLFormElement::submit(Event* event, bool processingUserGesture, FormSubmi
 void HTMLFormElement::submitDialog(Ref<FormSubmission>&& formSubmission)
 {
     // Let subject be the nearest ancestor dialog element of form, if any.
-    RefPtr dialog = ancestorsOfType<HTMLDialogElement>(*this).first();
+    GCKeepAlivePtr dialog = ancestorsOfType<HTMLDialogElement>(*this).first();
 
     // If there isn't one, or if it does not have an open attribute, do nothing.
     if (!dialog || !dialog->isOpen())
@@ -474,7 +467,7 @@ void HTMLFormElement::reset()
     if (!protectedFrame)
         return;
 
-    Ref<HTMLFormElement> protectedThis(*this);
+    GCKeepAliveRef<HTMLFormElement> protectedThis(*this);
 
     SetForScope isInResetFunctionRestorer(m_isInResetFunction, true);
 
@@ -513,9 +506,9 @@ void HTMLFormElement::attributeChanged(const QualifiedName& name, const AtomStri
         break;
     case AttributeNames::autocompleteAttr:
         if (!shouldAutocomplete())
-            protect(document())->registerForDocumentSuspensionCallbacks(*this);
+            document().registerForDocumentSuspensionCallbacks(*this);
         else
-            protect(document())->unregisterForDocumentSuspensionCallbacks(*this);
+            document().unregisterForDocumentSuspensionCallbacks(*this);
         break;
     case AttributeNames::relAttr:
         if (m_relList)
@@ -545,7 +538,7 @@ unsigned HTMLFormElement::formElementIndexWithFormAttribute(Element* element, un
     while (left != right) {
         unsigned middle = std::midpoint(left, right);
         ASSERT(middle < m_listedElementsBeforeIndex || middle >= m_listedElementsAfterIndex);
-        position = element->compareDocumentPosition(protect(*m_listedElements[middle]));
+        position = element->compareDocumentPosition(*m_listedElements[middle]);
         if (position & DOCUMENT_POSITION_FOLLOWING)
             right = middle;
         else
@@ -553,7 +546,7 @@ unsigned HTMLFormElement::formElementIndexWithFormAttribute(Element* element, un
     }
     
     ASSERT(left < m_listedElementsBeforeIndex || left >= m_listedElementsAfterIndex);
-    position = element->compareDocumentPosition(protect(*m_listedElements[left]));
+    position = element->compareDocumentPosition(*m_listedElements[left]);
     if (position & DOCUMENT_POSITION_FOLLOWING)
         return left;
     return left + 1;
@@ -561,7 +554,7 @@ unsigned HTMLFormElement::formElementIndexWithFormAttribute(Element* element, un
 
 unsigned HTMLFormElement::formElementIndex(FormListedElement& listedElement)
 {
-    Ref listedHTMLElement = listedElement.asHTMLElement();
+    GCKeepAliveRef listedHTMLElement = listedElement.asHTMLElement();
 
     // Treats separately the case where this element has the form attribute
     // for performance consideration.
@@ -613,7 +606,7 @@ void HTMLFormElement::registerFormListedElement(FormListedElement& element)
 {
     m_listedElements.insert(formElementIndex(element), protect(element.asHTMLElement()));
 
-    RefPtr control = dynamicDowncast<HTMLFormControlElement>(element);
+    GCKeepAlivePtr control = dynamicDowncast<HTMLFormControlElement>(element);
     if (!control || !control->isSuccessfulSubmitButton())
         return;
 
@@ -685,15 +678,10 @@ void HTMLFormElement::unregisterImgElement(HTMLImageElement& element)
 
 Ref<HTMLFormControlsCollection> HTMLFormElement::elements()
 {
-    // Ordinarily JS wrapper keeps the collection alive but this function is used by HTMLFormElement::namedElements internally without creating one.
-    // This cache is cleared whenever this element is disconnected from a document.
-    if (!m_controlsCollection) {
-        Ref controlsCollection = ensureRareData().ensureNodeLists().addCachedCollection<HTMLFormControlsCollection>(*this);
-        if (!isConnected())
-            return controlsCollection;
-        m_controlsCollection = WTF::move(controlsCollection);
-    }
-    return *m_controlsCollection;
+    // GC DOM: the collection is a GC object, cached weakly in rare data; it lives until a GC finds it
+    // unreachable. A strong reference from the form would pin it, and the pinned collection would keep
+    // reporting the form's opaque root, which keeps the document's wrapper (and so the document) alive.
+    return ensureRareData().ensureNodeLists().addCachedCollection<HTMLFormControlsCollection>(*this);
 }
 
 Ref<HTMLCollection> HTMLFormElement::elementsForNativeBindings()
@@ -715,8 +703,8 @@ String HTMLFormElement::action() const
 {
     auto& value = attributeWithoutSynchronization(actionAttr);
     if (value.isEmpty())
-        return protect(document())->url().string();
-    return protect(document())->encodingParseURL(value).string();
+        return keepAlive(document())->url().string();
+    return keepAlive(document())->encodingParseURL(value).string();
 }
 
 String HTMLFormElement::method() const
@@ -727,7 +715,7 @@ String HTMLFormElement::method() const
 DOMTokenList& HTMLFormElement::relList()
 {
     if (!m_relList) {
-        lazyInitialize(m_relList, makeUniqueWithoutRefCountedCheck<DOMTokenList>(*this, HTMLNames::relAttr, [](Document&, StringView token) {
+        m_relList.set(*this, DOMTokenList::create(*this, HTMLNames::relAttr, [](Document&, StringView token) {
             return equalLettersIgnoringASCIICase(token, "noreferrer"_s) || equalLettersIgnoringASCIICase(token, "noopener"_s) || equalLettersIgnoringASCIICase(token, "opener"_s);
         }));
     }
@@ -741,7 +729,7 @@ AtomString HTMLFormElement::target() const
 
 AtomString HTMLFormElement::effectiveTarget(const Event* event, HTMLFormControlElement* overrideSubmitter) const
 {
-    if (RefPtr submitter = overrideSubmitter ? overrideSubmitter : findSubmitter(event)) {
+    if (GCKeepAlivePtr submitter = overrideSubmitter ? overrideSubmitter : findSubmitter(event)) {
         auto& targetValue = submitter->attributeWithoutSynchronization(formtargetAttr);
         if (!targetValue.isNull())
             return makeTargetBlankIfHasDanglingMarkup(targetValue);
@@ -763,10 +751,10 @@ HTMLFormControlElement* HTMLFormElement::findSubmitter(const Event* event) const
 {
     if (!event)
         return nullptr;
-    RefPtr node = dynamicDowncast<Node>(event->target());
+    GCKeepAlivePtr node = dynamicDowncast<Node>(event->target());
     if (!node)
         return nullptr;
-    RefPtr element = dynamicDowncast<Element>(*node);
+    GCKeepAlivePtr element = dynamicDowncast<Element>(*node);
     if (!element)
         element = node->parentElement();
     return element ? lineageOfType<HTMLFormControlElement>(*element).first() : nullptr;
@@ -814,7 +802,7 @@ bool HTMLFormElement::checkValidity()
 
 bool HTMLFormElement::checkInvalidControlsAndCollectUnhandled(Vector<Ref<ValidatedFormListedElement>>& unhandledInvalidControls)
 {
-    Ref<HTMLFormElement> protectedThis(*this);
+    GCKeepAliveRef<HTMLFormElement> protectedThis(*this);
     // Copy m_listedElements because event handlers called from HTMLFormControlElement::checkValidity() might change m_listedElements.
     bool hasInvalidControls = false;
     for (auto& control : copyValidatedListedElementsVector()) {
@@ -827,11 +815,10 @@ bool HTMLFormElement::checkInvalidControlsAndCollectUnhandled(Vector<Ref<Validat
 
 bool HTMLFormElement::reportValidity()
 {
-    Ref<HTMLFormElement> protectedThis(*this);
 
     // Update layout before processing form actions in case the style changes
     // the form or button relationships.
-    protect(document())->updateLayoutIgnorePendingStylesheets();
+    document().updateLayoutIgnorePendingStylesheets();
 
     return validateInteractively();
 }
@@ -906,7 +893,7 @@ Vector<Ref<Element>> HTMLFormElement::namedElements(const AtomString& name)
 
     auto elementFromPast = elementFromPastNamesMap(name);
     if (namedItems.size() == 1 && namedItems.first().ptr() != elementFromPast) {
-        Ref<HTMLElement> element = downcast<HTMLElement>(namedItems.first().get());
+        GCKeepAliveRef<HTMLElement> element = downcast<HTMLElement>(namedItems.first().get());
         if (RefPtr formAssociated = element->asFormAssociatedElement())
             addToPastNamesMap(*formAssociated, name);
     }
@@ -925,7 +912,7 @@ void HTMLFormElement::resumeFromDocumentSuspension()
 {
     ASSERT(!shouldAutocomplete());
 
-    protect(document())->postTask([formElement = Ref { *this }] (ScriptExecutionContext&) {
+    document().postTask([formElement = Ref { *this }] (ScriptExecutionContext&) {
         formElement->resetListedFormControlElements();
     });
 }
@@ -948,7 +935,7 @@ bool HTMLFormElement::shouldAutocomplete() const
 void HTMLFormElement::finishParsingChildren()
 {
     HTMLElement::finishParsingChildren();
-    protect(document())->formController().restoreControlStateIn(*this);
+    keepAlive(document())->formController().restoreControlStateIn(*this);
 }
 
 const Vector<WeakPtr<HTMLElement, WeakPtrImplWithEventTargetData>>& HTMLFormElement::unsafeListedElements() const
@@ -1001,7 +988,7 @@ RefPtr<DOMFormData> HTMLFormElement::constructEntryList(RefPtr<HTMLFormControlEl
         Ref element = control->asHTMLElement();
         if (!element->isDisabledFormControl())
             control->appendFormData(domFormData.get());
-        if (RefPtr input = dynamicDowncast<HTMLInputElement>(element); formValues && input) {
+        if (auto* input = dynamicDowncast<HTMLInputElement>(element); formValues && input) {
             if (input->isTextField()) {
                 formValues->append({ input->name(), input->value() });
                 input->addSearchResult();
@@ -1016,5 +1003,15 @@ RefPtr<DOMFormData> HTMLFormElement::constructEntryList(RefPtr<HTMLFormControlEl
     
     return domFormData->clone();
 }
+
+template<typename Visitor>
+void HTMLFormElement::visitGCMembers(Visitor& visitor) const
+{
+    HTMLElement::visitGCMembers(visitor);
+    m_relList.visit(visitor, *this);
+}
+
+template void HTMLFormElement::visitGCMembers(JSC::AbstractSlotVisitor&) const;
+template void HTMLFormElement::visitGCMembers(JSC::SlotVisitor&) const;
 
 } // namespace

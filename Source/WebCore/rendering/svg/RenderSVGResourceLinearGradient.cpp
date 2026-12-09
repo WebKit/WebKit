@@ -44,7 +44,7 @@ void RenderSVGResourceLinearGradient::collectGradientAttributesIfNeeded()
     if (m_attributes.has_value())
         return;
 
-    Ref linearGradientElement = this->linearGradientElement();
+    GCKeepAliveRef linearGradientElement = this->linearGradientElement();
 
     auto attributes = LinearGradientAttributes { };
     if (linearGradientElement->collectGradientAttributes(attributes))
@@ -56,7 +56,7 @@ RefPtr<const Gradient> RenderSVGResourceLinearGradient::createGradient(const Sty
     if (!m_attributes)
         return nullptr;
 
-    Ref linearGradientElement = this->linearGradientElement();
+    GCKeepAliveRef linearGradientElement = this->linearGradientElement();
     auto startPoint = SVGLengthContext::resolvePoint(linearGradientElement.ptr(), m_attributes->gradientUnits(), m_attributes->x1(), m_attributes->y1());
     auto endPoint = SVGLengthContext::resolvePoint(linearGradientElement.ptr(), m_attributes->gradientUnits(), m_attributes->x2(), m_attributes->y2());
 

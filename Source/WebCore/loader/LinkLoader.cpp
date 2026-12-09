@@ -36,6 +36,7 @@
 #include "CSSStyleSheet.h"
 #include "CachedCSSStyleSheet.h"
 #include "CachedRawResource.h"
+#include "GCAllocation.h"
 #include "CachedResourceLoader.h"
 #include "CachedResourceRequest.h"
 #include "ContainerNode.h"
@@ -84,8 +85,24 @@ LinkLoader::LinkLoader(LinkLoaderClient& client)
 
 LinkLoader::~LinkLoader()
 {
-    if (RefPtr cachedLinkResource = m_cachedLinkResource)
+    // Owned by a node (HTMLLinkElement), so this can run at sweep, where removeClient() must wait until after
+    // the sweep (phase3-spec §7.2 W + F). The client entry becomes null when this loader's weak factory goes.
+    if (isInGCDestructor())
+        CachedResource::removeClientsDestroyedByGCAfterSweep(m_cachedLinkResource.get());
+    else if (RefPtr cachedLinkResource = m_cachedLinkResource)
         cachedLinkResource->removeClient(*this);
+    if (isInGCDestructor()) {
+        // The preload clients are refcounted and hold this loader weakly; they drop their resources after the sweep.
+        if (m_preloadResourceClient || m_compressionDictionaryLoadResourceClient) {
+            deferUntilAfterSweep([preloadClient = WTF::move(m_preloadResourceClient), compressionDictionaryClient = WTF::move(m_compressionDictionaryLoadResourceClient)] {
+                if (preloadClient)
+                    preloadClient->clear();
+                if (compressionDictionaryClient)
+                    compressionDictionaryClient->clear();
+            });
+        }
+        return;
+    }
     if (RefPtr client = m_preloadResourceClient)
         client->clear();
     if (RefPtr client = m_compressionDictionaryLoadResourceClient)

@@ -137,13 +137,13 @@ bool SVGImage::renderingTaintsOrigin() const
     // FIXME: Once foreignObject elements within SVG images are updated to not leak cross-origin data
     // (e.g., visited links, spellcheck) we can remove the SVGForeignObjectElement check here and
     // research if we can remove the Image::renderingTaintsOrigin mechanism entirely.
-    for (Ref element : descendantsOfType<SVGElement>(*rootElement)) {
-        if (is<SVGForeignObjectElement>(element.get()))
+    for (auto& element : descendantsOfType<SVGElement>(*rootElement)) {
+        if (is<SVGForeignObjectElement>(element))
             return true;
-        if (RefPtr svgImage = dynamicDowncast<SVGImageElement>(element.get())) {
+        if (auto* svgImage = dynamicDowncast<SVGImageElement>(element)) {
             if (svgImage->renderingTaintsOrigin())
                 return true;
-        } else if (RefPtr svgFEImage = dynamicDowncast<SVGFEImageElement>(element.get())) {
+        } else if (auto* svgFEImage = dynamicDowncast<SVGFEImageElement>(element)) {
             if (svgFEImage->renderingTaintsOrigin())
                 return true;
         }
@@ -452,7 +452,7 @@ void SVGImage::subresourcesAreFinished(Document* embedderDocument, CompletionHan
     ASSERT(defaultInstanceRootElement());
     if (embedderDocument)
         embedderDocument->incrementLoadEventDelayCount();
-    protect(protect(defaultInstancePage())->localTopDocument())->whenWindowLoadEventOrDestroyed([embedderDocument = WeakPtr { embedderDocument }, completionHandler = WTF::move(completionHandler)] mutable {
+    protect(defaultInstancePage())->localTopDocument()->whenWindowLoadEventOrDestroyed([embedderDocument = WeakPtr { embedderDocument }, completionHandler = WTF::move(completionHandler)] mutable {
         if (RefPtr document = embedderDocument.get())
             document->decrementLoadEventDelayCount();
         completionHandler();
@@ -475,14 +475,14 @@ void SVGImage::tryCreateFromData(std::span<const uint8_t> data, CompletionHandle
 
 bool SVGImage::isDataDecodable(const Settings& settings, std::span<const uint8_t> data)
 {
-    Ref document = Document::create(settings, aboutBlankURL());
+    GCKeepAliveRef document = Document::create(settings, aboutBlankURL());
     Ref domParser = DOMParser::create(document.get());
     auto parseResult = domParser->parseFromString(String::fromUTF8(data), imageSVGContentTypeAtom());
     if (parseResult.hasException())
         return false;
 
-    Ref result = parseResult.returnValue();
-    return result->hasSVGRootNode();
+    auto& result = parseResult.returnValue().get();
+    return result.hasSVGRootNode();
 }
 
 } // namespace WebCore

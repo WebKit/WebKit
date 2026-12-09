@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html>
+<head>
+<style>
+iframe { width: 200px; height: 150px; }
+iframe::-webkit-scrollbar { width: 8px; height: 8px; background-color: green; }
+</style>
+</head>
+<body>
+<script src="../../../resources/js-test.js"></script>
+<script>
+description("Tearing down a composited frame document whose frame view still holds detached renderers. The RenderView keeps its Document while its compositor's layers go away; the other renderers forget their nodes when they are destroyed.");
+
+jsTestIsAsync = true;
+
+const frameStyle = `<style>
+.sb { overflow: scroll; width: 50px; height: 50px; }
+.sb::-webkit-scrollbar { width: 8px; height: 8px; background-color: green; }
+.sb::-webkit-scrollbar-thumb { background-color: blue; }
+.composited { will-change: transform; }
+</style>`;
+
+const frameMarkup = `<div class="composited">composited</div>
+<ul><li>one</li><li>two</li></ul>
+<table><tr><td>cell</td><td>cell</td></tr></table>
+<div class="sb"><div style="width: 200px; height: 200px"></div></div>
+<div style="height: 2000px">tall</div>`;
+
+function leaveDetachedRenderers(iframe)
+{
+    const frameDocument = iframe.contentDocument;
+    const subtree = frameDocument.createElement("div");
+    subtree.innerHTML = frameMarkup;
+    frameDocument.body.appendChild(subtree);
+    frameDocument.body.offsetHeight;
+    subtree.remove();
+}
+
+function loadFrame(callback)
+{
+    const iframe = document.createElement("iframe");
+    iframe.onload = () => {
+        iframe.onload = null;
+        callback(iframe);
+    };
+    iframe.srcdoc = "<!DOCTYPE html>" + frameStyle + "<body>" + frameMarkup + "</body>";
+    document.body.appendChild(iframe);
+}
+
+function removeFrame()
+{
+    loadFrame((iframe) => {
+        leaveDetachedRenderers(iframe);
+        // Document::destroyRenderTree() deletes the detached renderers, then the RenderView and its compositor.
+        iframe.remove();
+        gc();
+        internals.releaseMemoryNow();
+        setTimeout(navigateFrame, 0);
+    });
+}
+
+function navigateFrame()
+{
+    loadFrame((iframe) => {
+        leaveDetachedRenderers(iframe);
+        iframe.onload = () => {
+            iframe.onload = null;
+            gc();
+            internals.releaseMemoryNow();
+            iframe.remove();
+            gc();
+            testPassed("No crash.");
+            finishJSTest();
+        };
+        // A navigation: the frame tears down the old document when the new one commits.
+        iframe.contentWindow.location.href = "about:blank";
+    });
+}
+
+if (window.internals)
+    removeFrame();
+else {
+    testFailed("Needs window.internals.");
+    finishJSTest();
+}
+</script>
+</body>
+</html>

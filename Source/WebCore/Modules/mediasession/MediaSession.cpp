@@ -186,12 +186,12 @@ MediaSession::MediaSession(Navigator& navigator)
     , m_coordinator(MediaSessionCoordinator::create(protect(navigator.scriptExecutionContext()).get()))
 #endif
 {
-    if (RefPtr document = this->document())
+    if (GCKeepAlivePtr document = this->document())
         m_needsYouTubeCaptionsQuirk = document->quirks().needsYouTubeCaptionsQuirk();
 
     m_logIdentifier = nextLogIdentifier();
 #if PLATFORM(COCOA)
-    if (RefPtr document = navigator.document())
+    if (GCKeepAlivePtr document = navigator.document())
         m_shouldSuppressMediaSessionPauseActionOnInterruption = document->quirks().shouldSuppressMediaSessionPauseActionOnInterruption();
 #endif
 
@@ -383,7 +383,7 @@ void MediaSession::callActionHandler(const MediaSessionActionDetails& actionDeta
 {
     ALWAYS_LOG(LOGIDENTIFIER);
 
-    if (RefPtr document = this->document(); document && !document->settings().mediaSessionExtendedActionsEnabled() && (actionDetails.action == MediaSessionAction::Hangup || actionDetails.action == MediaSessionAction::Previousslide || actionDetails.action == MediaSessionAction::Nextslide || actionDetails.action == MediaSessionAction::Enterpictureinpicture)) {
+    if (GCKeepAlivePtr document = this->document(); document && !document->settings().mediaSessionExtendedActionsEnabled() && (actionDetails.action == MediaSessionAction::Hangup || actionDetails.action == MediaSessionAction::Previousslide || actionDetails.action == MediaSessionAction::Nextslide || actionDetails.action == MediaSessionAction::Enterpictureinpicture)) {
         promise.reject(ExceptionCode::TypeError);
         return;
     }
@@ -489,7 +489,7 @@ Document* MediaSession::document() const
 
 RefPtr<MediaSessionManagerInterface> MediaSession::sessionManager() const
 {
-    RefPtr document = this->document();
+    GCKeepAlivePtr document = this->document();
     if (!document)
         return nullptr;
 
@@ -560,7 +560,7 @@ void MediaSession::notifyActionHandlerObservers()
 
 RefPtr<HTMLMediaElement> MediaSession::activeMediaElement() const
 {
-    RefPtr document = this->document();
+    GCKeepAlivePtr document = this->document();
     if (!document)
         return nullptr;
 
@@ -752,7 +752,7 @@ std::optional<MediaSessionGroupIdentifier> MediaSession::mediaSessionGroupIdenti
 
 RefPtr<CaptionUserPreferences> MediaSession::captionPreferences()
 {
-    if (RefPtr document = this->document()) {
+    if (GCKeepAlivePtr document = this->document()) {
         if (RefPtr page = document->page())
             return &protect(page->group())->ensureCaptionPreferences();
     }

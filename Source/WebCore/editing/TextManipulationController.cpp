@@ -91,7 +91,7 @@ public:
         if (!node)
             return false;
 
-        RefPtr startingElement = dynamicDowncast<Element>(*node);
+        GCKeepAlivePtr startingElement = dynamicDowncast<Element>(*node);
         if (!startingElement)
             startingElement = node->parentElement();
 
@@ -143,7 +143,7 @@ TextManipulationController::TextManipulationController(Document& document)
 
 void TextManipulationController::startObservingParagraphs(ManipulationItemCallback&& callback, Vector<ExclusionRule>&& exclusionRules)
 {
-    RefPtr document { m_document.get() };
+    GCKeepAlivePtr document { m_document.get() };
     if (!document)
         return;
 
@@ -221,7 +221,7 @@ private:
         if (m_iterator.atEnd())
             return false;
 
-        RefPtr iteratorNode = m_iterator.node();
+        auto* iteratorNode = m_iterator.node();
         return !iteratorNode || iteratorNode == m_node;
     }
 
@@ -311,8 +311,8 @@ static std::optional<TextManipulationTokenInfo> tokenInfo(Node* node)
         return std::nullopt;
 
     TextManipulationTokenInfo result;
-    result.documentURL = protect(node)->document().url();
-    RefPtr element = dynamicDowncast<Element>(*node);
+    result.documentURL = keepAlive(node)->document().url();
+    GCKeepAlivePtr element = dynamicDowncast<Element>(*node);
     if (!element)
         element = node->parentElement();
     if (element) {
@@ -352,7 +352,7 @@ static bool isEnclosingItemBoundaryElement(const Element& element)
         if (isListItem && (floating == Float::Left || floating == Float::Right))
             return true;
 
-        for (RefPtr parent = element.parentElement(); parent; parent = parent->parentElement()) {
+        for (auto* parent = element.parentElement(); parent; parent = parent->parentElement()) {
             if (parent->hasTagName(HTMLNames::navTag) || role(*parent) == AccessibilityRole::LandmarkNavigation)
                 return true;
         }
@@ -490,7 +490,7 @@ void TextManipulationController::addItemIfPossible(Vector<ManipulationUnit>&& un
     if (auto range = makeSimpleRange(startPosition, endPosition)) {
         auto bounds = absoluteTextBounds(*range);
         proximityInfo = viewportProximityInfoForRange(*range, bounds);
-        mainFrameBoundingRect = boundingRectInMainFrameDocument(protect(range->startContainer().document()), bounds.unclipped);
+        mainFrameBoundingRect = boundingRectInMainFrameDocument(keepAlive(range->startContainer().document()), bounds.unclipped);
     }
 
     addItem(ManipulationItemData { startPosition, endPosition, nullptr, nullQName(), WTF::move(tokens), proximityInfo, mainFrameBoundingRect });
@@ -515,7 +515,7 @@ void TextManipulationController::observeParagraphs(const Position& start, const 
         RefPtr contentNode = content.node;
         ASSERT(contentNode);
 
-        if (RefPtr shadowRoot = contentNode->shadowRoot(); shadowRoot && shadowRoot->mode() != ShadowRootMode::UserAgent)
+        if (GCKeepAlivePtr shadowRoot = contentNode->shadowRoot(); shadowRoot && shadowRoot->mode() != ShadowRootMode::UserAgent)
             observeParagraphs(firstPositionInNode(*shadowRoot), lastPositionInNode(*shadowRoot));
 
         while (!enclosingItemBoundaryElements.isEmpty() && !enclosingItemBoundaryElements.last()->contains(contentNode.get())) {
@@ -546,7 +546,7 @@ void TextManipulationController::observeParagraphs(const Position& start, const 
                 }
             }
 
-            if (RefPtr input = dynamicDowncast<HTMLInputElement>(*currentElement)) {
+            if (auto* input = dynamicDowncast<HTMLInputElement>(*currentElement)) {
                 if (shouldExtractValueForTextManipulation(*input))
                     addItem(ManipulationItemData { { }, { }, *currentElement, HTMLNames::valueAttr, { TextManipulationToken { TextManipulationTokenIdentifier::generate(), input->value(), tokenInfo(currentElement.get()) } }, std::nullopt, elementBoundingRect() });
             }
@@ -601,7 +601,7 @@ void TextManipulationController::didAddOrCreateRendererForNode(Node& node)
     scheduleObservationUpdate();
 
     if (auto* pseudoElement = dynamicDowncast<PseudoElement>(node)) {
-        if (RefPtr host = pseudoElement->hostElement())
+        if (auto* host = pseudoElement->hostElement())
             m_addedOrNewlyRenderedNodes.add(*host);
     } else
         m_addedOrNewlyRenderedNodes.add(node);
@@ -707,7 +707,7 @@ void TextManipulationController::flushPendingItemsForCallback()
     if (m_pendingItemsForCallback.isEmpty())
         return;
 
-    Ref document { *m_document };
+    GCKeepAliveRef document { *m_document };
     m_callback(document, m_pendingItemsForCallback);
     m_pendingItemsForCallback.clear();
 }
@@ -753,11 +753,11 @@ TextManipulationController::ManipulationResult TextManipulationController::compl
     }
 
     if (!containersWithoutVisualOverflowBeforeReplacement.isEmpty()) {
-        if (RefPtr document = m_document.get())
+        if (auto* document = m_document.get())
             document->updateLayoutIgnorePendingStylesheets();
 
         for (auto& container : containersWithoutVisualOverflowBeforeReplacement) {
-            RefPtr element = dynamicDowncast<StyledElement>(container);
+            GCKeepAlivePtr element = dynamicDowncast<StyledElement>(container);
             if (!element)
                 continue;
 
@@ -791,7 +791,7 @@ struct ReplacementData {
 Vector<Ref<Node>> TextManipulationController::getPath(Node* ancestor, Node* node)
 {
     Vector<Ref<Node>> path;
-    RefPtr containerNode = dynamicDowncast<ContainerNode>(*node);
+    GCKeepAlivePtr containerNode = dynamicDowncast<ContainerNode>(*node);
     if (!containerNode)
         containerNode = node->parentNode();
     for (; containerNode && containerNode != ancestor; containerNode = containerNode->parentNode())

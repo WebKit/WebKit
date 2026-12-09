@@ -34,7 +34,7 @@
 
 namespace WebCore {
 
-class EventTargetConcrete final : public RefCounted<EventTargetConcrete>, public EventTarget, private ContextDestructionObserver {
+class EventTargetConcrete final : public RefCounted<EventTargetConcrete>, public ScriptWrappableEventTarget, private ContextDestructionObserver {
     WTF_MAKE_TZONE_ALLOCATED(EventTargetConcrete);
 public:
     NODELETE static Ref<EventTargetConcrete> create(ScriptExecutionContext&);

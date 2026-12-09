@@ -50,7 +50,7 @@ namespace WebCore {
 class Node;
 
 class PointerEvent : public MouseEvent {
-    WTF_MAKE_TZONE_ALLOCATED(PointerEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(PointerEvent);
 public:
     struct Init : MouseEventInit {
         long pointerId { mousePointerID };
@@ -139,6 +139,8 @@ public:
 
     Vector<Ref<PointerEvent>> getPredictedEvents() const;
 
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
+
     void receivedTarget() final;
 
     // https://w3c.github.io/pointerevents/#attributes-and-default-actions
@@ -216,9 +218,18 @@ private:
     String m_pointerType { mousePointerEventType() };
     bool m_isPrimary { false };
     bool m_fractionalCoordinatesAllowed { true };
-    Vector<Ref<PointerEvent>> m_coalescedEvents;
-    Vector<Ref<PointerEvent>> m_predictedEvents;
+    GCMemberVector<PointerEvent> m_coalescedEvents;
+    GCMemberVector<PointerEvent> m_predictedEvents;
 };
+
+template<typename Visitor>
+void PointerEvent::visitGCMembers(Visitor& visitor) const
+{
+    static_assert(GCMemberTraits<PointerEvent>::kind == GCMemberKind::GC);
+    MouseEvent::visitGCMembers(visitor);
+    m_coalescedEvents.visit(visitor, *this);
+    m_predictedEvents.visit(visitor, *this);
+}
 
 inline bool PointerEvent::typeIsEnterOrLeave(const AtomString& type)
 {

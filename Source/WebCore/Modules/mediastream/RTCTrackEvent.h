@@ -33,6 +33,7 @@
 #if ENABLE(WEB_RTC)
 
 #include "Event.h"
+#include "JSValueInWrappedObject.h"
 #include <wtf/text/AtomString.h>
 
 namespace WebCore {
@@ -45,7 +46,7 @@ class RTCRtpTransceiver;
 typedef Vector<Ref<MediaStream>> MediaStreamArray;
 
 class RTCTrackEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(RTCTrackEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(RTCTrackEvent);
 public:
     NODELETE static Ref<RTCTrackEvent> create(const AtomString& type, CanBubble, IsCancelable, Ref<RTCRtpReceiver>&&, Ref<MediaStreamTrack>&&, MediaStreamArray&&, Ref<RTCRtpTransceiver>&&);
 
@@ -62,6 +63,9 @@ public:
     const MediaStreamArray& streams() const LIFETIME_BOUND { return m_streams; }
     RTCRtpTransceiver& transceiver() const LIFETIME_BOUND  { return m_transceiver; }
 
+    // [CachedAttribute] slots: a GC-allocated event caches in the C++ object, which its cell traces.
+    JSValueInWrappedObject& cachedStreams() LIFETIME_BOUND { return m_cachedStreams; }
+
 private:
     RTCTrackEvent(const AtomString& type, CanBubble, IsCancelable, Ref<RTCRtpReceiver>&&, Ref<MediaStreamTrack>&&, MediaStreamArray&&, Ref<RTCRtpTransceiver>&&);
     RTCTrackEvent(const AtomString& type, Init&&, IsTrusted);
@@ -70,6 +74,8 @@ private:
     const Ref<MediaStreamTrack> m_track;
     MediaStreamArray m_streams;
     const Ref<RTCRtpTransceiver> m_transceiver;
+
+    JSValueInWrappedObject m_cachedStreams;
 };
 
 } // namespace WebCore

@@ -30,10 +30,9 @@ namespace WebCore {
 class SVGPathElement;
 
 class SVGMPathElement final : public SVGElement, public SVGURIReference {
-    WTF_MAKE_TZONE_ALLOCATED(SVGMPathElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGMPathElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGMPathElement);
 public:
-    static Ref<SVGMPathElement> create(const QualifiedName&, Document&);
+    static SVGMPathElement& create(const QualifiedName&, Document&);
 
     virtual ~SVGMPathElement();
 

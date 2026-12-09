@@ -30,19 +30,19 @@
 
 namespace WebCore {
 
-void RangeBoundaryPoint::setToAfterContents(Ref<Node>&& container)
+void RangeBoundaryPoint::setToAfterContents(GCOwner owner, Ref<Node>&& container)
 {
-    m_container = container;
     m_offset = container->length();
-    m_childBefore = container->lastChild();
+    m_childBefore.set(owner, container->lastChild());
+    m_container.set(owner, WTF::move(container));
 }
 
-inline void RangeBoundaryPoint::set(Ref<Node>&& container, unsigned offset, RefPtr<Node>&& childBefore)
+inline void RangeBoundaryPoint::set(GCOwner owner, Ref<Node>&& container, unsigned offset, RefPtr<Node>&& childBefore)
 {
     ASSERT(childBefore == (offset ? container->traverseToChildAt(offset - 1) : nullptr));
-    m_container = WTF::move(container);
+    m_container.set(owner, WTF::move(container));
     m_offset = offset;
-    m_childBefore = WTF::move(childBefore);
+    m_childBefore.set(owner, WTF::move(childBefore));
 }
 
 } // namespace WebCore

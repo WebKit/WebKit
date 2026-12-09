@@ -51,8 +51,8 @@ NODELETE HTMLFrameElement& RenderFrame::frameElement() const
 
 FrameEdgeInfo RenderFrame::edgeInfo() const
 {
-    Ref frameElement = this->frameElement();
-    return FrameEdgeInfo(frameElement->noResize(), frameElement->hasFrameBorder());
+    auto& frameElement = this->frameElement();
+    return FrameEdgeInfo(frameElement.noResize(), frameElement.hasFrameBorder());
 }
 
 void RenderFrame::updateFromElement()

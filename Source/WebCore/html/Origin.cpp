@@ -105,21 +105,21 @@ ExceptionOr<Ref<Origin>> Origin::from(ScriptExecutionContext& context, JSC::JSVa
         Ref domURL = jsDOMURL->wrapped();
         return create(SecurityOrigin::create(domURL->href()));
     } else if (auto* jsAElement = dynamicDowncast<JSHTMLAnchorElement>(value)) {
-        Ref aElement = jsAElement->wrapped();
+        GCKeepAliveRef aElement = jsAElement->wrapped();
         if (RefPtr securityOrigin = aElement->extractOrigin())
             return create(securityOrigin.releaseNonNull());
     } else if (auto* jsAreaElement = dynamicDowncast<JSHTMLAreaElement>(value)) {
-        Ref areaElement = jsAreaElement->wrapped();
+        GCKeepAliveRef areaElement = jsAreaElement->wrapped();
         if (RefPtr securityOrigin = areaElement->extractOrigin())
             return create(securityOrigin.releaseNonNull());
     } else if (auto* jsSVGAElement = dynamicDowncast<JSSVGAElement>(value)) {
-        Ref svgAElement = jsSVGAElement->wrapped();
+        GCKeepAliveRef svgAElement = jsSVGAElement->wrapped();
         if (RefPtr securityOrigin = svgAElement->extractOrigin())
             return create(securityOrigin.releaseNonNull());
     }
 #if ENABLE(MATHML)
     else if (auto* jsMathMLAnchorElement = dynamicDowncast<JSMathMLAnchorElement>(value)) {
-        Ref mathMLAnchorElement = jsMathMLAnchorElement->wrapped();
+        GCKeepAliveRef mathMLAnchorElement = jsMathMLAnchorElement->wrapped();
         if (RefPtr securityOrigin = mathMLAnchorElement->extractOrigin())
             return create(securityOrigin.releaseNonNull());
     }

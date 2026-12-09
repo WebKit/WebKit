@@ -52,7 +52,18 @@ inline JSC::VM& commonVM()
     return commonVMSlow();
 }
 
+// Adds the current thread to commonVM()'s conservatively scanned threads, once per thread. Does nothing before
+// commonVM() exists; commonVMSlow() registers the thread that creates it.
+void registerCurrentThreadWithCommonVMHeapIfNeeded();
+
 void addImpureProperty(const AtomString&);
+
+// Zeroes the 16 KB of dead stack below the caller's frame (nothing when less than 64 KB of stack is left).
+// The heap scans a thread's stack conservatively, from its stack pointer up, and the frames of what is called next
+// (a collection, the run loop's next frame) land on that dead stack: each word they do not initialize keeps
+// whatever an earlier call left there, and is a root while they are live. It writes only below the stack
+// pointer, so it cannot remove a root that the program can still read.
+WEBCORE_EXPORT void clearDeadStackBelowCaller();
 
 } // namespace WebCore
 

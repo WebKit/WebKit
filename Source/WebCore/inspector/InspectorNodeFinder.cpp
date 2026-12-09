@@ -81,7 +81,7 @@ void InspectorNodeFinder::performSearch(Node* parentNode)
 void InspectorNodeFinder::searchUsingDOMTreeTraversal(Node& parentNode)
 {
     // Manual plain text search.
-    for (RefPtr node = &parentNode; node; node = NodeTraversal::next(*node, &parentNode)) {
+    for (auto* node = &parentNode; node; node = NodeTraversal::next(*node, &parentNode)) {
         switch (node->nodeType()) {
         case NodeType::Text:
         case NodeType::Comment:
@@ -92,10 +92,10 @@ void InspectorNodeFinder::searchUsingDOMTreeTraversal(Node& parentNode)
         case NodeType::Element:
             if (matchesElement(downcast<Element>(*node)))
                 m_results.add(node);
-            if (RefPtr frameOwner = dynamicDowncast<HTMLFrameOwnerElement>(*node))
+            if (auto* frameOwner = dynamicDowncast<HTMLFrameOwnerElement>(*node))
                 performSearch(protect(frameOwner->contentDocument()).get());
-            if (RefPtr shadowRoot = downcast<Element>(*node).shadowRoot())
-                performSearch(shadowRoot.get());
+            if (auto* shadowRoot = downcast<Element>(*node).shadowRoot())
+                performSearch(shadowRoot);
             break;
         default:
             break;
@@ -165,7 +165,7 @@ bool InspectorNodeFinder::matchesElement(const Element& element)
 
 void InspectorNodeFinder::searchUsingXPath(Node& parentNode)
 {
-    auto evaluateResult = protect(parentNode.document())->evaluate(m_query, parentNode, nullptr, XPathResult::ORDERED_NODE_SNAPSHOT_TYPE, nullptr);
+    auto evaluateResult = parentNode.document().evaluate(m_query, parentNode, nullptr, XPathResult::ORDERED_NODE_SNAPSHOT_TYPE, nullptr);
     if (evaluateResult.hasException())
         return;
     auto result = evaluateResult.releaseReturnValue();
@@ -179,9 +179,9 @@ void InspectorNodeFinder::searchUsingXPath(Node& parentNode)
         auto snapshotItemResult = result->snapshotItem(i);
         if (snapshotItemResult.hasException())
             return;
-        RefPtr node = snapshotItemResult.releaseReturnValue();
+        auto* node = snapshotItemResult.releaseReturnValue();
 
-        if (RefPtr attr = dynamicDowncast<Attr>(*node))
+        if (auto* attr = dynamicDowncast<Attr>(*node))
             node = attr->ownerElement();
 
         // XPath can get out of the context node that we pass as the starting point to evaluate, so we need to filter for just the nodes we care about.
@@ -192,7 +192,7 @@ void InspectorNodeFinder::searchUsingXPath(Node& parentNode)
 
 void InspectorNodeFinder::searchUsingCSSSelectors(Node& parentNode)
 {
-    RefPtr container = dynamicDowncast<ContainerNode>(parentNode);
+    GCKeepAlivePtr container = dynamicDowncast<ContainerNode>(parentNode);
     if (!container)
         return;
 

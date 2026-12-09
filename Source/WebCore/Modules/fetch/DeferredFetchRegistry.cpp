@@ -79,7 +79,7 @@ static uint64_t reservedQuota(const Frame& controlFrame)
     RefPtr controlLocalFrame = dynamicDowncast<LocalFrame>(controlFrame);
     if (!controlLocalFrame)
         return 0;
-    RefPtr controlDocument = controlLocalFrame->document();
+    GCKeepAlivePtr controlDocument = controlLocalFrame->document();
     if (!controlDocument)
         return 0;
 

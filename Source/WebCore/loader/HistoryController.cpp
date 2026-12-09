@@ -235,7 +235,7 @@ void HistoryController::saveDocumentState()
         return;
 
     ASSERT(m_frame->document());
-    Ref document = *m_frame->document();
+    GCKeepAliveRef document = *m_frame->document();
     if (item->isCurrentDocument(document) && document->canEverRender()) {
         if (RefPtr documentLoader = document->loader())
             item->setShouldOpenExternalURLsPolicy(documentLoader->shouldOpenExternalURLsPolicyToPropagate());
@@ -288,7 +288,7 @@ void HistoryController::restoreDocumentState()
     documentLoader->setShouldOpenExternalURLsPolicy(currentItem->shouldOpenExternalURLsPolicy());
 
     LOG(Loading, "WebCoreLoading frame %" PRIu64 ": restoring form state from %p", m_frame->frameID().toUInt64(), currentItem.get());
-    protect(m_frame->document())->setStateForNewFormElements(currentItem->documentState());
+    m_frame->document()->setStateForNewFormElements(currentItem->documentState());
 }
 
 void HistoryController::invalidateCurrentItemCachedPage()
@@ -577,7 +577,7 @@ void HistoryController::updateForStandardLoad(HistoryUpdateType updateType)
                 && m_frame->isMainFrame()
                 && !documentLoader->triggeringAction().processingUserGesture()
                 && !documentLoader->isRequestFromClientOrUserInput()) {
-                RefPtr document = m_frame->document();
+                GCKeepAlivePtr document = m_frame->document();
                 RefPtr window = document ? document->window() : nullptr;
                 if (document && !document->hasRecentUserInteractionForNavigationFromJS() && !(window && window->hasStickyActivation()))
                     wasCreatedByJSWithoutUserInteraction = WasCreatedByJSWithoutUserInteraction::Yes;
@@ -602,7 +602,7 @@ void HistoryController::updateForStandardLoad(HistoryUpdateType updateType)
         if (RefPtr page = m_frame->page())
             addVisitedLink(*page, historyURL);
 
-        if (!documentLoader->didCreateGlobalHistoryEntry() && documentLoader->unreachableURL().isEmpty() && !protect(m_frame->document())->url().isEmpty())
+        if (!documentLoader->didCreateGlobalHistoryEntry() && documentLoader->unreachableURL().isEmpty() && !m_frame->document()->url().isEmpty())
             protect(frameLoader->client())->updateGlobalHistoryRedirectLinks();
     }
 }
@@ -769,7 +769,7 @@ void HistoryController::recursiveUpdateForCommit()
 void HistoryController::updateForSameDocumentNavigation()
 {
     Ref frame = m_frame.get();
-    if (protect(frame->document())->url().isEmpty())
+    if (frame->document()->url().isEmpty())
         return;
 
     RefPtr page = frame->page();
@@ -780,7 +780,7 @@ void HistoryController::updateForSameDocumentNavigation()
 
     bool canRecordHistory = canRecordHistoryForFrame(frame);
     if (canRecordHistory)
-        addVisitedLink(*page, protect(frame->document())->url());
+        addVisitedLink(*page, keepAlive(frame->document())->url());
 
     if (RefPtr localFrame = dynamicDowncast<LocalFrame>(frame->mainFrame()))
         localFrame->loader().history().recursiveUpdateForSameDocumentNavigation();
@@ -1101,7 +1101,7 @@ void HistoryController::pushState(RefPtr<SerializedScriptValue>&& stateObject, c
 
     Ref topItem = frame->loader().history().createItemTree(page->historyItemClient(), frame, false, BackForwardItemIdentifier::generate());
 
-    RefPtr document = frame->document();
+    GCKeepAlivePtr document = frame->document();
     if (document && !document->hasRecentUserInteractionForNavigationFromJS())
         topItem->setWasCreatedByJSWithoutUserInteraction(true);
 
@@ -1157,7 +1157,7 @@ void HistoryController::replaceState(RefPtr<SerializedScriptValue>&& stateObject
     RefPtr page = frame->page();
     ASSERT(page);
 
-    if (RefPtr document = frame->document(); document && document->settings().navigationAPIEnabled()) {
+    if (GCKeepAlivePtr document = frame->document(); document && document->settings().navigationAPIEnabled()) {
         currentItem->setNavigationAPIStateObject(nullptr);
         protect(protect(document->window())->navigation())->updateForNavigation(*currentItem, NavigationNavigationType::Replace);
     }

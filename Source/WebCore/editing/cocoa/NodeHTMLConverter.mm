@@ -2774,7 +2774,7 @@ Vector<BlockPresentationIntent> blockPresentationIntentsAtPosition(const Positio
     if (!presentationIntentHTMLInterchangeEnabled())
         return { };
 
-    RefPtr container = position.containerNode();
+    GCKeepAlivePtr container = position.containerNode();
     if (!container)
         return { };
 
@@ -2784,7 +2784,7 @@ Vector<BlockPresentationIntent> blockPresentationIntentsAtPosition(const Positio
     if (!editableRoot)
         return { };
 
-    RefPtr element = dynamicDowncast<Element>(*container);
+    GCKeepAlivePtr element = dynamicDowncast<Element>(*container);
     if (!element)
         element = container->parentElement();
 

@@ -127,7 +127,7 @@ static bool processContentRuleListsForLoad(const LocalFrame& frame, ResourceRequ
 void PingLoader::loadImage(LocalFrame& frame, URL&& url)
 {
     ASSERT(frame.document());
-    Ref document = *frame.document();
+    GCKeepAliveRef document = *frame.document();
 
     if (!protect(document->securityOrigin())->canDisplay(url, OriginAccessPatternsForWebProcess::singleton())) {
         FrameLoader::reportLocalLoadFailed(&frame, url.string());
@@ -174,7 +174,7 @@ void PingLoader::sendPing(LocalFrame& frame, URL&& sendPingURL, const URL& desti
         return;
 #endif
 
-    Ref document = *frame.document();
+    GCKeepAliveRef document = *frame.document();
     if (!protect(document->contentSecurityPolicy())->allowConnectToSource(pingURL, document->currentParserSourcePosition()))
         return;
     protect(document->contentSecurityPolicy())->upgradeInsecureRequestIfNeeded(request, ContentSecurityPolicy::InsecureRequestType::Load);
@@ -214,7 +214,7 @@ void PingLoader::sendViolationReport(LocalFrame& frame, URL&& violationReportURL
         return;
 #endif
 
-    Ref document = *frame.document();
+    GCKeepAliveRef document = *frame.document();
     protect(document->contentSecurityPolicy())->upgradeInsecureRequestIfNeeded(request, ContentSecurityPolicy::InsecureRequestType::Load);
 
     request.setHTTPMethod("POST"_s);
@@ -285,7 +285,7 @@ void PingLoader::startPingLoad(LocalFrame& frame, ResourceRequest& request, Shou
     CachedResourceRequest cachedResourceRequest { ResourceRequest { request }, options };
     if (request.requester() == ResourceRequestRequester::Ping)
         cachedResourceRequest.setInitiatorType(cachedResourceRequestInitiatorTypes().ping);
-    std::ignore = protect(protect(frame.document())->cachedResourceLoader())->requestPingResource(WTF::move(cachedResourceRequest));
+    std::ignore = protect(keepAlive(frame.document())->cachedResourceLoader())->requestPingResource(WTF::move(cachedResourceRequest));
 }
 
 void PingLoader::startDeferredFetch(LocalFrame& frame, ResourceRequest& request, const ResourceLoaderOptions& options)
@@ -294,7 +294,7 @@ void PingLoader::startDeferredFetch(LocalFrame& frame, ResourceRequest& request,
     // them alive after the document that queued them has gone away.
     ASSERT(options.keepAlive);
 
-    Ref cachedResourceLoader = protect(frame.document())->cachedResourceLoader();
+    Ref cachedResourceLoader = frame.document()->cachedResourceLoader();
     CachedResourceRequest cachedResourceRequest { ResourceRequest { request }, options };
     auto cachedResourceOrError = cachedResourceLoader->requestBeaconResource(WTF::move(cachedResourceRequest));
     if (cachedResourceOrError)

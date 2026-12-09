@@ -24,6 +24,7 @@
 
 #include "ElementChildIteratorInlines.h"
 #include "FEMerge.h"
+#include "JSSVGFEMergeElement.h"
 #include "SVGElementTypeHelpers.h"
 #include "SVGFEMergeNodeElement.h"
 #include "SVGNames.h"
@@ -32,7 +33,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGFEMergeElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(SVGFEMergeElement);
 
 inline SVGFEMergeElement::SVGFEMergeElement(const QualifiedName& tagName, Document& document)
     : SVGFilterPrimitiveStandardAttributes(tagName, document, PropertyRegistry::singleton())
@@ -40,9 +41,9 @@ inline SVGFEMergeElement::SVGFEMergeElement(const QualifiedName& tagName, Docume
     ASSERT(hasTagName(SVGNames::feMergeTag));
 }
 
-Ref<SVGFEMergeElement> SVGFEMergeElement::create(const QualifiedName& tagName, Document& document)
+SVGFEMergeElement& SVGFEMergeElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new SVGFEMergeElement(tagName, document));
+    return *new SVGFEMergeElement(tagName, document);
 }
 
 void SVGFEMergeElement::childrenChanged(const ChildChange& change)
@@ -55,7 +56,7 @@ void SVGFEMergeElement::childrenChanged(const ChildChange& change)
 Vector<AtomString> SVGFEMergeElement::filterEffectInputsNames() const
 {
     Vector<AtomString> inputsNames;
-    for (Ref mergeNode : childrenOfType<SVGFEMergeNodeElement>(*this))
+    for (GCKeepAliveRef mergeNode : childrenOfType<SVGFEMergeNodeElement>(*this))
         inputsNames.append(mergeNode->in1());
     return inputsNames;
 }

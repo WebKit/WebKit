@@ -712,6 +712,9 @@ void ServiceWorkerContainer::stop()
     m_isStopped = true;
     removeAllEventListeners();
     m_readyPromise = nullptr;
+    // They would never be dispatched, and a worker's container outlives the worker's VM, which destroys
+    // the (garbage collected) events.
+    m_deferredMessageEvents.clear();
     auto jobMap = WTF::move(m_jobMap);
     for (auto& ongoingJob : jobMap.values()) {
         if (Ref { *ongoingJob.job }->cancelPendingLoad())

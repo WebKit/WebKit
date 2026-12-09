@@ -74,7 +74,7 @@ void HTMLImageLoader::dispatchLoadEvent()
     bool errorOccurred = image->errorOccurred();
     if (!errorOccurred && image->response().httpStatusCode() >= httpStatus400BadRequest)
         errorOccurred = is<HTMLObjectElement>(element()); // An <object> considers a 404 to be an error and should fire onerror.
-    protect(element())->dispatchEvent(Event::create(errorOccurred ? eventNames().errorEvent : eventNames().loadEvent, Event::CanBubble::No, Event::IsCancelable::No));
+    element().dispatchEvent(Event::create(errorOccurred ? eventNames().errorEvent : eventNames().loadEvent, Event::CanBubble::No, Event::IsCancelable::No));
 }
 
 void HTMLImageLoader::notifyFinished(CachedResource&, const NetworkLoadMetrics& metrics, LoadWillContinueInAnotherProcess loadWillContinueInAnotherProcess)
@@ -97,7 +97,7 @@ void HTMLImageLoader::notifyFinished(CachedResource&, const NetworkLoadMetrics& 
     }
 
     if (loadError) {
-        if (RefPtr objectElement = dynamicDowncast<HTMLObjectElement>(element()))
+        if (auto* objectElement = dynamicDowncast<HTMLObjectElement>(element()))
             objectElement->renderFallbackContent();
     }
 }

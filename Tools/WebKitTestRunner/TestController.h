@@ -936,6 +936,7 @@ private:
         { }
     };
     HashMap<String, AbandonedDocumentInfo> m_abandonedDocumentInfo;
+    Vector<String> m_gcDOMPinnedObjects;
     CompletionHandler<void()> m_finishExitFullscreenHandler;
 
     class Callbacks {

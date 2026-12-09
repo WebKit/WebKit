@@ -43,7 +43,7 @@ void CreateLinkCommand::doApply()
     if (endingSelection().isNoneOrOrphaned())
         return;
 
-    Ref document = this->document();
+    GCKeepAliveRef document = this->document();
     Ref anchorElement = HTMLAnchorElement::create(document);
     anchorElement->setAttributeWithoutSynchronization(HTMLNames::hrefAttr, AtomString { m_url });
 

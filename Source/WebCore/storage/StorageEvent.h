@@ -33,7 +33,7 @@ namespace WebCore {
 class Storage;
 
 class StorageEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(StorageEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(StorageEvent);
 public:
     NODELETE static Ref<StorageEvent> create(const AtomString& type, const String& key, const String& oldValue, const String& newValue, const String& url, Storage* storageArea);
     NODELETE static Ref<StorageEvent> createForBindings();

@@ -33,7 +33,7 @@
 namespace WebCore {
 
 class RTCDTMFToneChangeEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(RTCDTMFToneChangeEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(RTCDTMFToneChangeEvent);
 public:
     virtual ~RTCDTMFToneChangeEvent();
 

@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html>
+<body>
+<div id="target" style="color: rgb(0, 128, 0); width: 10px;"></div>
+<input id="search" type="search" value="text">
+<script src="../../../resources/js-test.js"></script>
+<script>
+description("A computed style declaration is a GC object that traces its element: it keeps the element alive.");
+
+var holder = { };
+holder.style = getComputedStyle(document.getElementById("target"));
+gc();
+gc();
+shouldBeEqualToString("holder.style.color", "rgb(0, 128, 0)");
+shouldBeEqualToString("holder.style.width", "10px");
+shouldBeTrue("holder.style.length > 100");
+
+// A user agent part's declaration (backing element in the UA shadow tree).
+holder.partStyle = getComputedStyle(document.getElementById("search"), "::-webkit-search-cancel-button");
+var partDisplay = holder.partStyle.display;
+gc();
+gc();
+shouldBe("holder.partStyle.display", "partDisplay");
+
+// The declaration's wrapper keeps its (detached, otherwise unreferenced) element alive, and
+// the element dies with the declaration.
+var baseNodeCount = internals.numberOfLiveNodes();
+holder.detachedStyles = [];
+(function() {
+    for (var i = 0; i < 20; ++i) {
+        var element = document.createElement("span");
+        element.style.color = "blue";
+        document.body.appendChild(element);
+        var style = getComputedStyle(element);
+        style.color;
+        element.remove();
+        holder.detachedStyles.push(style);
+    }
+})();
+gc();
+gc();
+shouldBeTrue("internals.numberOfLiveNodes() >= baseNodeCount + 20");
+// Detached: like before, a disconnected element has no computed style.
+shouldBeEqualToString("holder.detachedStyles[0].color", "");
+shouldBe("holder.detachedStyles[0].length", "0");
+holder.detachedStyles = null;
+gc();
+gc();
+shouldBeTrue("internals.numberOfLiveNodes() < baseNodeCount + 20");
+
+// A declaration keeps working when its element is connected again by someone else.
+var reattached = document.createElement("b");
+reattached.style.width = "5px";
+holder.reattachedStyle = getComputedStyle(reattached);
+document.body.appendChild(reattached);
+reattached = null;
+gc();
+gc();
+shouldBeEqualToString("holder.reattachedStyle.width", "5px");
+</script>
+</body>
+</html>

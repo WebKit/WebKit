@@ -30,13 +30,14 @@
 #include "HTMLAnchorElement.h"
 #include "HTMLImageElement.h"
 #include "ImageLoader.h"
+#include "JSHTMLPictureElement.h"
 #include "Logging.h"
 #include "Settings.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLPictureElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLPictureElement);
 
 HTMLPictureElement::HTMLPictureElement(const QualifiedName& tagName, Document& document)
     : HTMLElement(tagName, document)
@@ -45,22 +46,22 @@ HTMLPictureElement::HTMLPictureElement(const QualifiedName& tagName, Document& d
 
 HTMLPictureElement::~HTMLPictureElement() = default;
 
-Ref<HTMLPictureElement> HTMLPictureElement::create(const QualifiedName& tagName, Document& document)
+HTMLPictureElement& HTMLPictureElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new HTMLPictureElement(tagName, document));
+    return *new HTMLPictureElement(tagName, document);
 }
 
 void HTMLPictureElement::sourcesChanged()
 {
-    for (Ref element : childrenOfType<HTMLImageElement>(*this))
-        element->selectImageSource(RelevantMutation::Yes);
+    for (auto& element : childrenOfType<HTMLImageElement>(*this))
+        element.selectImageSource(RelevantMutation::Yes);
 }
 
 void HTMLPictureElement::sourceDimensionAttributesChanged(const HTMLSourceElement& sourceElement)
 {
-    for (Ref element : childrenOfType<HTMLImageElement>(*this)) {
-        if (&sourceElement == element->sourceElement())
-            element->invalidateAttributeMapping();
+    for (auto& element : childrenOfType<HTMLImageElement>(*this)) {
+        if (&sourceElement == element.sourceElement())
+            element.invalidateAttributeMapping();
     }
 }
 

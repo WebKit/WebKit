@@ -28,60 +28,59 @@
 #include "Attr.h"
 #include "ElementInlines.h"
 #include "HTMLElement.h"
-#include "ScriptWrappableInlines.h"
-#include <wtf/TZoneMallocInlines.h>
+#include "JSNamedNodeMap.h"
 
 namespace WebCore {
 
 using namespace HTMLNames;
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(NamedNodeMap);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(NamedNodeMap);
 
-void NamedNodeMap::ref()
+// The element's rare data holds it in a GCMember: GCMember<NamedNodeMap> must be the traced kind (P3R-11).
+static_assert(GCMemberTraits<NamedNodeMap>::kind == GCMemberKind::GC);
+
+Ref<NamedNodeMap> NamedNodeMap::create(Element& element)
 {
-    m_element->ref();
+    return adoptRef(*new NamedNodeMap(element));
 }
 
-void NamedNodeMap::deref()
+NamedNodeMap::NamedNodeMap(Element& element)
 {
-    m_element->deref();
+    didConstructGCRoot(this);
+    m_element.set(*this, element);
 }
 
 RefPtr<Attr> NamedNodeMap::getNamedItem(const AtomString& name) const
 {
-    return protect(element())->getAttributeNode(name);
+    return element().getAttributeNode(name);
 }
 
 bool NamedNodeMap::isSupportedPropertyName(const AtomString& name) const
 {
-    return protect(element())->hasAttribute(name);
+    return element().hasAttribute(name);
 }
 
 RefPtr<Attr> NamedNodeMap::getNamedItemNS(const AtomString& namespaceURI, const AtomString& localName) const
 {
-    return protect(element())->getAttributeNodeNS(namespaceURI, localName);
+    return element().getAttributeNodeNS(namespaceURI, localName);
 }
 
 ExceptionOr<Ref<Attr>> NamedNodeMap::removeNamedItem(const AtomString& name)
 {
-    Ref element = m_element.get();
-    if (!element->hasAttributes())
+    auto& element = *m_element;
+    if (!element.hasAttributes())
         return Exception { ExceptionCode::NotFoundError };
-    auto index = element->findAttributeIndexByName(name, shouldIgnoreAttributeCase(m_element));
+    auto index = element.findAttributeIndexByName(name, shouldIgnoreAttributeCase(element));
     if (index == ElementData::attributeNotFound)
         return Exception { ExceptionCode::NotFoundError };
-    return element->detachAttribute(index);
-}
-
-Element& NamedNodeMap::element() const
-{
-    return m_element.get();
+    return element.detachAttribute(index);
 }
 
 Vector<String> NamedNodeMap::supportedPropertyNames() const
 {
-    Vector<String> names = protect(m_element.get())->getAttributeNames();
-    if (is<HTMLElement>(m_element.get()) && m_element->document().isHTMLDocument()) {
+    auto& element = *m_element;
+    Vector<String> names = element.getAttributeNames();
+    if (is<HTMLElement>(element) && element.document().isHTMLDocument()) {
         names.removeAllMatching([](String& name) {
             for (auto character : StringView { name }.codeUnits()) {
                 if (isASCIIUpper(character))
@@ -95,34 +94,34 @@ Vector<String> NamedNodeMap::supportedPropertyNames() const
 
 ExceptionOr<Ref<Attr>> NamedNodeMap::removeNamedItemNS(const AtomString& namespaceURI, const AtomString& localName)
 {
-    Ref element = m_element.get();
-    if (!element->hasAttributes())
+    auto& element = *m_element;
+    if (!element.hasAttributes())
         return Exception { ExceptionCode::NotFoundError };
-    auto index = element->findAttributeIndexByName(QualifiedName { nullAtom(), localName, namespaceURI });
+    auto index = element.findAttributeIndexByName(QualifiedName { nullAtom(), localName, namespaceURI });
     if (index == ElementData::attributeNotFound)
         return Exception { ExceptionCode::NotFoundError };
-    return element->detachAttribute(index);
+    return element.detachAttribute(index);
 }
 
 ExceptionOr<RefPtr<Attr>> NamedNodeMap::setNamedItem(Attr& attr)
 {
-    return protect(element())->setAttributeNode(attr);
+    return element().setAttributeNode(attr);
 }
 
 RefPtr<Attr> NamedNodeMap::item(unsigned index) const
 {
     if (index >= length())
         return nullptr;
-    Ref element = m_element.get();
+    GCKeepAliveRef element = *m_element;
     return element->ensureAttr(element->attributeAt(index).name());
 }
 
 unsigned NamedNodeMap::length() const
 {
-    Ref element = m_element;
-    if (!element->hasAttributes())
+    auto& element = *m_element;
+    if (!element.hasAttributes())
         return 0;
-    return element->attributeCount();
+    return element.attributeCount();
 }
 
 } // namespace WebCore

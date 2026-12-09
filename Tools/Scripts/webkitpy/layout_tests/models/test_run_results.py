@@ -215,11 +215,16 @@ def _interpret_test_failures(failures):
 
     if test_failures.FailureDocumentLeak in failure_types:
         leaks = []
+        gc_dom_pins = []
         for failure in failures:
             if isinstance(failure, test_failures.FailureDocumentLeak):
                 for url in failure.leaked_document_urls:
                     leaks.append({"document": url})
+                for pinned, allowed in [(p, True) for p in failure.allowed_gc_dom_pins] + [(p, False) for p in failure.unexpected_gc_dom_pins]:
+                    gc_dom_pins.append({"type": pinned.type_name, "objects": pinned.objects, "pins": pinned.pins, "allowed": allowed})
         test_dict['leaks'] = leaks
+        if gc_dom_pins:
+            test_dict['gc_dom_pins'] = sorted(gc_dom_pins, key=lambda p: p["type"])
 
     if 'image_diff_percent' not in test_dict:
         for failure in failures:

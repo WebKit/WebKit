@@ -79,7 +79,7 @@ ExceptionOr<void> DateTimeLocalInputType::setValueAsDate(WallTime value) const
 StepRange DateTimeLocalInputType::createStepRange(AnyStepHandling anyStepHandling) const
 {
     ASSERT(element());
-    Ref element = *this->element();
+    GCKeepAliveRef element = *this->element();
     const Decimal stepBase = findStepBase(dateTimeLocalDefaultStepBase);
 
     RangeLimitations rangeLimitations = RangeLimitations::Invalid;

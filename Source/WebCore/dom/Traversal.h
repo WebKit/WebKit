@@ -25,22 +25,29 @@
 #pragma once
 
 #include <WebCore/ExceptionOr.h>
+#include <WebCore/GCMember.h>
 #include <WebCore/Node.h>
 #include <WebCore/NodeFilter.h>
 #include <wtf/RefPtr.h>
 
 namespace WebCore {
 
+// Base of TreeWalker and NodeIterator, which are GC allocated (GC DOM Phase 2). The owner is
+// the GC object this base is part of; it traces the root through visitGCMembers().
 class NodeIteratorBase {
 public:
-    Node& root() LIFETIME_BOUND { return m_root.get(); }
-    const Node& root() const LIFETIME_BOUND { return m_root.get(); }
+    Node& root() LIFETIME_BOUND { return *m_root; }
+    const Node& root() const LIFETIME_BOUND { return *m_root; }
 
     unsigned whatToShow() const { return m_whatToShow; }
     NodeFilter* filter() const LIFETIME_BOUND { return m_filter.get(); }
 
 protected:
-    NodeIteratorBase(Node&, unsigned whatToShow, RefPtr<NodeFilter>&&);
+    NodeIteratorBase(GCOwner, Node&, unsigned whatToShow, RefPtr<NodeFilter>&&);
+
+    // GC thread. The filter is a JS callback; its opaque root is added by the wrapper's custom
+    // mark function, as before.
+    template<typename Visitor> void visitGCMembers(Visitor& visitor, GCOwner owner) const { m_root.visit(visitor, owner); }
     ExceptionOr<unsigned short> acceptNode(Node& node)
     {
         // https://dom.spec.whatwg.org/#concept-node-filter
@@ -58,7 +65,7 @@ protected:
 private:
     ExceptionOr<unsigned short> acceptNodeSlowCase(Node&);
 
-    const Ref<Node> m_root;
+    GCMember<Node> m_root; // Set once, in the constructor.
     const RefPtr<NodeFilter> m_filter;
     unsigned m_whatToShow;
     bool m_isActive { false };

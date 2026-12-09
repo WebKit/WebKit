@@ -96,7 +96,7 @@ void PointerLockController::requestPointerLock(Element* target, PointerLockOptio
     if (target->document().isSandboxed(SandboxFlag::PointerLock)) {
         auto reason = "Blocked pointer lock on an element because the element's frame is sandboxed and the 'allow-pointer-lock' permission is not set."_s;
         // FIXME: This message should be moved off the console once a solution to https://bugs.webkit.org/show_bug.cgi?id=103274 exists.
-        protect(target->document())->addConsoleMessage(MessageSource::Security, MessageLevel::Error, reason);
+        target->document().addConsoleMessage(MessageSource::Security, MessageLevel::Error, reason);
         enqueueEvent(eventNames().pointerlockerrorEvent, target);
         // If this's node document's active sandboxing flag set has the sandboxed pointer lock browsing context flag set:
         promise->reject(ExceptionCode::SecurityError, reason);
@@ -234,7 +234,7 @@ void PointerLockController::didAcquirePointerLock()
 
     ASSERT(m_element);
 
-    enqueueEvent(eventNames().pointerlockchangeEvent, m_element.copyRef().get());
+    enqueueEvent(eventNames().pointerlockchangeEvent, m_element.get());
     resolvePromises();
     m_lockPending = false;
     m_forceCursorVisibleUponUnlock = false;
@@ -249,7 +249,7 @@ void PointerLockController::didNotAcquirePointerLock()
     // 1. Fire an event named pointerlockerror at this's node document.
     // 2. Reject promise with a "WrongDocumentError" DOMException.
 
-    enqueueEvent(eventNames().pointerlockerrorEvent, m_element.copyRef().get());
+    enqueueEvent(eventNames().pointerlockerrorEvent, m_element.get());
     rejectPromises(ExceptionCode::WrongDocumentError, "Pointer lock requires the window to have focus."_s);
     clearElement();
     m_unlockPending = false;
@@ -276,7 +276,7 @@ void PointerLockController::dispatchLockedMouseEvent(const PlatformMouseEvent& e
     if (!m_element || !m_element->document().frame())
         return;
 
-    Ref protectedElement { *m_element };
+    GCKeepAliveRef protectedElement { *m_element };
     protectedElement->dispatchMouseEvent(m_options.unadjustedMovement ? UnadjustedMovementPlatformMouseEvent(event) : event, eventType, event.clickCount());
 
     // Create click events

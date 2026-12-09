@@ -36,7 +36,6 @@ namespace WebCore {
 
 template <typename HTMLCollectionClass>
 class CachedHTMLCollection : public HTMLCollection {
-    WTF_MAKE_TZONE_NON_HEAP_ALLOCATABLE(CachedHTMLCollection);
 public:
     static constexpr auto traversalType = CollectionTypeTraits<CollectionClassTraits<HTMLCollectionClass>::collectionType>::traversalType;
 
@@ -57,12 +56,24 @@ public:
     inline void collectionTraverseForward(Iterator& current, unsigned count, unsigned& traversedCount) const;
     inline void collectionTraverseBackward(Iterator& current, unsigned count) const;
     inline bool collectionCanTraverseBackward() const;
-    void willValidateIndexCache() const { protect(document())->registerCollection(const_cast<CachedHTMLCollection&>(*this)); }
+    void willValidateIndexCache() const
+    {
+        Ref document = this->document();
+        document->registerCollection(const_cast<CachedHTMLCollection&>(*this));
+        m_documentOfValidCache = document.ptr();
+    }
 
     void invalidateCacheForDocument(Document&) override;
     
     inline bool elementMatches(Element&) const;
-    
+
+    template<typename Visitor> void visitGCMembers(Visitor& visitor) const
+    {
+        HTMLCollection::visitGCMembers(visitor);
+        // Non-virtual: this may run before the constructor (zeroed body).
+        visitor.reportExtraMemoryVisited(CachedHTMLCollection::memoryCost());
+    }
+
 private:
     mutable CollectionIndexCache<HTMLCollectionClass, Iterator> m_indexCache;
 };

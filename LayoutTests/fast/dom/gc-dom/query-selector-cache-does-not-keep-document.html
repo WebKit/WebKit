@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script src="../../../resources/js-test.js"></script>
+<script src="../../../resources/gc.js"></script>
+<script>
+description("A document's querySelector() result cache must not keep the document alive after its frame navigates away (GC DOM: the cached element was a pin, and the element traces its document).");
+jsTestIsAsync = true;
+
+const frame = document.createElement("iframe");
+document.body.append(frame);
+const page = `<!DOCTYPE html><body><input class=new-todo><ul id=list><li><input class=toggle type=checkbox></li></ul><script>
+document.querySelector('.new-todo');
+document.getElementById('list').firstChild.querySelector('.toggle');
+<\/script>`;
+
+function load(count, done) {
+    if (!count) {
+        done();
+        return;
+    }
+    frame.onload = () => {
+        // Cache the first match on the document and on an element context, from the parent's realm too.
+        frame.contentDocument.querySelector(".new-todo");
+        frame.contentDocument.querySelector("li").querySelector(".toggle");
+        load(count - 1, done);
+    };
+    frame.srcdoc = page + "<!-- " + count + " -->";
+}
+
+var documentsAfterFirstLoad;
+var documentsAfterLastLoad;
+load(1, () => {
+    gc();
+    documentsAfterFirstLoad = internals.numberOfLiveDocuments();
+    load(6, () => {
+        setTimeout(() => {
+            gc();
+            setTimeout(() => {
+                gc();
+                documentsAfterLastLoad = internals.numberOfLiveDocuments();
+                shouldBeTrue("documentsAfterLastLoad <= documentsAfterFirstLoad + 1");
+                finishJSTest();
+            }, 0);
+        }, 0);
+    });
+});
+</script>
+</body>
+</html>

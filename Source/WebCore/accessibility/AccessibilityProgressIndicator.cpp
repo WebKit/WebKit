@@ -73,7 +73,7 @@ String AccessibilityProgressIndicator::valueDescription() const
     if (!description.isEmpty())
         return description;
 
-    RefPtr meter = meterElement();
+    GCKeepAlivePtr meter = meterElement();
     if (!meter)
         return description;
 
@@ -98,17 +98,17 @@ String AccessibilityProgressIndicator::valueDescription() const
 
 bool AccessibilityProgressIndicator::isIndeterminate() const
 {
-    if (RefPtr progress = progressElement())
+    if (auto* progress = progressElement())
         return !progress->hasAttribute(valueAttr);
     return false;
 }
 
 float AccessibilityProgressIndicator::valueForRange() const
 {
-    if (RefPtr progress = progressElement(); progress && progress->position() >= 0)
+    if (auto* progress = progressElement(); progress && progress->position() >= 0)
         return narrowPrecisionToFloat(progress->value());
 
-    if (RefPtr meter = meterElement())
+    if (auto* meter = meterElement())
         return narrowPrecisionToFloat(meter->value());
 
     // Indeterminate progress bar should return 0.
@@ -117,10 +117,10 @@ float AccessibilityProgressIndicator::valueForRange() const
 
 float AccessibilityProgressIndicator::maxValueForRange() const
 {
-    if (RefPtr progress = progressElement())
+    if (GCKeepAlivePtr progress = progressElement())
         return narrowPrecisionToFloat(progress->max());
 
-    if (RefPtr meter = meterElement())
+    if (GCKeepAlivePtr meter = meterElement())
         return narrowPrecisionToFloat(meter->max());
 
     return 0.0;
@@ -131,7 +131,7 @@ float AccessibilityProgressIndicator::minValueForRange() const
     if (progressElement())
         return 0.0;
 
-    if (RefPtr meter = meterElement())
+    if (GCKeepAlivePtr meter = meterElement())
         return narrowPrecisionToFloat(meter->min());
 
     return 0.0;
@@ -157,7 +157,7 @@ HTMLMeterElement* AccessibilityProgressIndicator::meterElement() const
 String AccessibilityProgressIndicator::gaugeRegionValueDescription() const
 {
 #if PLATFORM(COCOA)
-    RefPtr meterElement = this->meterElement();
+    GCKeepAlivePtr meterElement = this->meterElement();
     if (!meterElement)
         return String();
 

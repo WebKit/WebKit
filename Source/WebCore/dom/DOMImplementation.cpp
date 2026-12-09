@@ -37,6 +37,7 @@
 #include "HTMLTitleElement.h"
 #include "Image.h"
 #include "ImageDocument.h"
+#include "JSDOMImplementation.h"
 #include "LocalFrame.h"
 #include "LocalFrameLoaderClient.h"
 #include "MIMETypeRegistry.h"
@@ -49,7 +50,6 @@
 #include "PluginDocument.h"
 #include "SVGDocument.h"
 #include "SVGNames.h"
-#include "ScriptWrappableInlines.h"
 #include "SecurityOrigin.h"
 #include "SecurityOriginPolicy.h"
 #include "Settings.h"
@@ -57,7 +57,6 @@
 #include "TextDocument.h"
 #include "XMLDocument.h"
 #include <wtf/StdLibExtras.h>
-#include <wtf/TZoneMallocInlines.h>
 
 #if ENABLE(MODEL_ELEMENT)
 #include "ModelDocument.h"
@@ -67,18 +66,27 @@ namespace WebCore {
 
 using namespace HTMLNames;
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(DOMImplementation);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(DOMImplementation);
+
+// The document holds it in a GCMember: GCMember<DOMImplementation> must be the traced kind (P3R-11).
+static_assert(GCMemberTraits<DOMImplementation>::kind == GCMemberKind::GC);
+
+Ref<DOMImplementation> DOMImplementation::create(Document& document)
+{
+    return adoptRef(*new DOMImplementation(document));
+}
 
 DOMImplementation::DOMImplementation(Document& document)
-    : m_document(document)
 {
+    didConstructGCRoot(this);
+    m_document.set(*this, &document);
 }
 
 ExceptionOr<Ref<DocumentType>> DOMImplementation::createDocumentType(const AtomString& qualifiedName, const String& publicId, const String& systemId)
 {
     if (!NameValidation::isValidDoctypeName(qualifiedName))
         return Exception { ExceptionCode::InvalidCharacterError, makeString("Invalid doctype name: '"_s, qualifiedName, '\'') };
-    return DocumentType::create(protect(document()), qualifiedName, publicId, systemId);
+    return Ref { DocumentType::create(document(), qualifiedName, publicId, systemId) };
 }
 
 static inline Ref<XMLDocument> createXMLDocument(const String& namespaceURI, Document& contextDocument, RefPtr<SecurityOriginPolicy>&& securityOriginPolicy)
@@ -96,8 +104,8 @@ static inline Ref<XMLDocument> createXMLDocument(const String& namespaceURI, Doc
 
 ExceptionOr<Ref<XMLDocument>> DOMImplementation::createDocument(const AtomString& namespaceURI, const AtomString& qualifiedName, DocumentType* documentType)
 {
-    Ref thisDocument = m_document.get();
-    Ref document = createXMLDocument(namespaceURI, protect(thisDocument->contextDocument()), thisDocument->securityOriginPolicy());
+    GCKeepAliveRef thisDocument = *m_document;
+    Ref document = createXMLDocument(namespaceURI, thisDocument->contextDocument(), thisDocument->securityOriginPolicy());
     document->setParserContentPolicy({ ParserContentPolicy::AllowScriptingContent });
 
     RefPtr<Element> documentElement;
@@ -119,16 +127,16 @@ ExceptionOr<Ref<XMLDocument>> DOMImplementation::createDocument(const AtomString
 
 Ref<HTMLDocument> DOMImplementation::createHTMLDocument(String&& title)
 {
-    Ref thisDocument = m_document.get();
-    Ref document = HTMLDocument::create(protect(thisDocument->contextDocument()), URL(), thisDocument->securityOriginPolicy());
+    GCKeepAliveRef thisDocument = *m_document;
+    Ref document = HTMLDocument::create(thisDocument->contextDocument(), URL(), thisDocument->securityOriginPolicy());
     document->setParserContentPolicy({ ParserContentPolicy::AllowScriptingContent });
 
-    Ref htmlElement = HTMLHtmlElement::create(document);
-    Ref headElement = HTMLHeadElement::create(document);
+    GCKeepAliveRef htmlElement = HTMLHtmlElement::create(document);
+    GCKeepAliveRef headElement = HTMLHeadElement::create(document);
     htmlElement->appendChild(headElement);
 
     if (!title.isNull()) {
-        Ref titleElement = HTMLTitleElement::create(titleTag, document);
+        GCKeepAliveRef titleElement = HTMLTitleElement::create(titleTag, document);
         titleElement->appendChild(document->createTextNode(WTF::move(title)));
         headElement->appendChild(titleElement);
     }
@@ -193,7 +201,7 @@ Ref<Document> DOMImplementation::createDocument(const String& contentType, Local
     if (equalLettersIgnoringASCIICase(contentType, "image/svg+xml"_s))
         return SVGDocument::create(frame, settings, url);
     if (MIMETypeRegistry::isXMLMIMEType(contentType)) {
-        auto document = XMLDocument::create(frame, settings, url);
+        Ref document = XMLDocument::create(frame, settings, url);
         document->overrideMIMEType(contentType);
         return document;
     }

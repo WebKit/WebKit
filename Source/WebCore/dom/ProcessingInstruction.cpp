@@ -32,6 +32,7 @@
 #include "DocumentView.h"
 #include "FrameDestructionObserverInlines.h"
 #include "FrameLoader.h"
+#include "JSProcessingInstruction.h"
 #include "LocalFrame.h"
 #include "MediaQueryParser.h"
 #include "NameValidation.h"
@@ -51,7 +52,9 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(ProcessingInstruction);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(ProcessingInstruction);
+
+static_assert(gcWeakPtrBasesAreValid<ProcessingInstruction>());
 
 inline ProcessingInstruction::ProcessingInstruction(Document& document, AtomString&& target, String&& data)
     : CharacterData(document, WTF::move(data), NodeType::ProcessingInstruction)
@@ -59,12 +62,12 @@ inline ProcessingInstruction::ProcessingInstruction(Document& document, AtomStri
 {
 }
 
-Ref<ProcessingInstruction> ProcessingInstruction::createWithoutValidation(Document& document, AtomString&& target, String&& data)
+ProcessingInstruction& ProcessingInstruction::createWithoutValidation(Document& document, AtomString&& target, String&& data)
 {
-    return adoptRef(*new ProcessingInstruction(document, WTF::move(target), WTF::move(data)));
+    return *new ProcessingInstruction(document, WTF::move(target), WTF::move(data));
 }
 
-ExceptionOr<Ref<ProcessingInstruction>> ProcessingInstruction::create(Document& document, AtomString&& target, String&& data)
+ExceptionOr<ProcessingInstruction&> ProcessingInstruction::create(Document& document, AtomString&& target, String&& data)
 {
     if (!NameValidation::isValidXMLName(target))
         return Exception { ExceptionCode::InvalidCharacterError, makeString("Invalid processing instruction target: '"_s, target, '\'') };
@@ -80,11 +83,12 @@ ProcessingInstruction::~ProcessingInstruction()
     if (RefPtr sheet = m_sheet)
         sheet->clearOwnerNode();
 
-    if (RefPtr cachedSheet = m_cachedSheet)
-        cachedSheet->removeClient(*this);
+    // At sweep (phase3-spec §7.2 W + F): the resource's client set is weak, and the rest of removeClient()
+    // runs after the sweep.
+    CachedResource::removeClientsDestroyedByGCAfterSweep(m_cachedSheet.get());
 
-    if (isConnected())
-        protect(document().styleScope())->removeStyleSheetCandidateNode(*this);
+    // removingSteps() removed the style sheet candidate when this node was disconnected.
+    // A dying node can be connected when its whole document died with it; the candidate set is weak.
 }
 
 void ProcessingInstruction::setSheet(RefPtr<StyleSheet>&& sheet)
@@ -100,7 +104,7 @@ String ProcessingInstruction::nodeName() const
     return m_target;
 }
 
-Ref<Node> ProcessingInstruction::cloneNodeInternal(Document& document, CloningOperation, CustomElementRegistry*) const
+Node& ProcessingInstruction::cloneNodeInternal(Document& document, CloningOperation, CustomElementRegistry*) const
 {
     // FIXME: Is it a problem that this does not copy m_localHref?
     // What about other data members?
@@ -407,7 +411,7 @@ bool ProcessingInstruction::hasAttribute(const AtomString& name)
 
 void ProcessingInstruction::checkStyleSheet()
 {
-    Ref document = this->document();
+    GCKeepAliveRef document = this->document();
     if (m_target == "xml-stylesheet"_s && document->frame() && parentNode() == document.ptr()) {
         // see http://www.w3.org/TR/xml-stylesheet/
         // ### support stylesheet included in a fragment of this (or another) document
@@ -505,12 +509,12 @@ bool ProcessingInstruction::isLoading() const
 bool ProcessingInstruction::sheetLoaded()
 {
     if (!isLoading()) {
-        Ref document = this->document();
-        if (CheckedRef styleScope = document->styleScope(); styleScope->hasPendingSheet(*this))
-            styleScope->removePendingSheet(protect(*this));
+        auto& document = this->document();
+        if (CheckedRef styleScope = document.styleScope(); styleScope->hasPendingSheet(*this))
+            styleScope->removePendingSheet(*this);
 #if ENABLE(XSLT)
         if (m_isXSL)
-            document->scheduleToApplyXSLTransforms();
+            document.scheduleToApplyXSLTransforms();
 #endif
         return true;
     }
@@ -524,7 +528,7 @@ void ProcessingInstruction::setCSSStyleSheet(const String& href, const URL& base
         return;
     }
 
-    Ref document = this->document();
+    GCKeepAliveRef document = this->document();
     ASSERT(m_isCSS);
     // FIXME: This should probably pass LoadedFromOpaqueSource::Yes when the sheet is not CORS same-origin like HTMLLinkElement does.
     CSSParserContext parserContext(document, baseURL, charset, IsExternalStyleSheet::Yes, sheet.referrerPolicy());
@@ -603,7 +607,7 @@ void ProcessingInstruction::removingSteps(RemovalType removalType, ContainerNode
     if (!removalType.disconnectedFromDocument)
         return;
     
-    Ref document = this->document();
+    GCKeepAliveRef document = this->document();
     CheckedRef styleScope = document->styleScope();
     styleScope->removeStyleSheetCandidateNode(*this);
 

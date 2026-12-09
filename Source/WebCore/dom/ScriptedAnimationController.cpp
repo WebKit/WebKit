@@ -119,7 +119,7 @@ ScriptedAnimationController::CallbackId ScriptedAnimationController::registerCal
         workScope = page->opportunisticTaskScheduler().makeScheduledWorkScope(ImminentlyScheduledWorkScope::Source::AnimationFrame);
     m_callbackDataList.append({ WTF::move(callback), UserGestureIndicator::currentUserGesture(), WTF::move(workScope) });
 
-    if (RefPtr document = m_document.get())
+    if (auto* document = m_document.get())
         InspectorInstrumentation::didRequestAnimationFrame(*document, callbackId);
 
     if (!m_suspendCount)

@@ -26,12 +26,12 @@
 #include "config.h"
 #include "AllDescendantsCollection.h"
 
+#include "JSHTMLCollection.h"
 #include "CachedHTMLCollectionInlines.h"
-#include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(AllDescendantsCollection);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL_WITH_WRAPPER(AllDescendantsCollection, HTMLCollection);
 
 AllDescendantsCollection::AllDescendantsCollection(ContainerNode& rootNode, CollectionType type)
     : CachedHTMLCollection(rootNode, type)

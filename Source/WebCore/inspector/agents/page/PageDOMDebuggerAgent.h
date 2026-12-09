@@ -31,6 +31,7 @@
 #include <JavaScriptCore/Breakpoint.h>
 #include <JavaScriptCore/InspectorProtocolObjects.h>
 #include <wtf/RefPtr.h>
+#include <wtf/WeakHashMap.h>
 
 namespace WebCore {
 
@@ -57,7 +58,6 @@ public:
     void willInsertDOMNode(Node& parent);
     void willRemoveDOMNode(Node&);
     void didRemoveDOMNode(Node&);
-    void willDestroyDOMNode(Node&);
     void willModifyDOMAttr(Element&);
 
 private:
@@ -66,9 +66,11 @@ private:
 
     Ref<JSON::Object> buildPauseDataForDOMBreakpoint(Inspector::Protocol::DOMDebugger::DOMBreakpointType, Node& breakpointOwner);
 
-    HashMap<Node*, Ref<JSC::Breakpoint>> m_domSubtreeModifiedBreakpoints;
-    HashMap<Node*, Ref<JSC::Breakpoint>> m_domAttributeModifiedBreakpoints;
-    HashMap<Node*, Ref<JSC::Breakpoint>> m_domNodeRemovedBreakpoints;
+    // Weak, so that a dead node's breakpoints disappear with it and a new node at the same address does not
+    // inherit them (phase3-spec §10.3).
+    WeakHashMap<Node, Ref<JSC::Breakpoint>, WeakPtrImplWithEventTargetData> m_domSubtreeModifiedBreakpoints;
+    WeakHashMap<Node, Ref<JSC::Breakpoint>, WeakPtrImplWithEventTargetData> m_domAttributeModifiedBreakpoints;
+    WeakHashMap<Node, Ref<JSC::Breakpoint>, WeakPtrImplWithEventTargetData> m_domNodeRemovedBreakpoints;
 };
 
 } // namespace WebCore

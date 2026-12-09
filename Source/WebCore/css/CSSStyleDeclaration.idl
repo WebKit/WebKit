@@ -24,9 +24,7 @@ typedef USVString CSSOMString;
 
 [
     ExportMacro=WEBCORE_EXPORT,
-    GenerateIsReachable,
-    JSCustomHeader,
-    JSCustomMarkFunction,
+    GCAllocated,
     SkipVTableValidation,
     Exposed=Window,
 ] interface CSSStyleDeclaration {

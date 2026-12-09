@@ -28,6 +28,7 @@
 #include <WebCore/CSSParserContext.h>
 #include <WebCore/CanvasNoiseInjection.h>
 #include <WebCore/FloatRect.h>
+#include <WebCore/GCObject.h>
 #include <WebCore/IntSize.h>
 #include <WebCore/PixelBuffer.h>
 #include <WebCore/TaskSource.h>
@@ -64,6 +65,9 @@ public:
 
 class CanvasBase : public AbstractRefCountedAndCanMakeWeakPtr<CanvasBase> {
 public:
+    // WTF/WeakPtrFactory.h hook. In a GC-allocated object this is one of its GCWeakPtrBases (GCObject.h);
+    // the verifier checks that the object lists it.
+    void weakPtrFactoryDidCreateImpl() const { gcWeakPtrBaseDidCreateImpl(*this); }
     virtual ~CanvasBase();
 
     virtual bool isHTMLCanvasElement() const { return false; }

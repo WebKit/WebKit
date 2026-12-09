@@ -34,7 +34,7 @@ namespace WebCore {
 class RTCIceCandidate;
 
 class RTCPeerConnectionIceErrorEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(RTCPeerConnectionIceErrorEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(RTCPeerConnectionIceErrorEvent);
 public:
     virtual ~RTCPeerConnectionIceErrorEvent();
 

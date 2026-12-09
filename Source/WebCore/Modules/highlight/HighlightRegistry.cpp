@@ -42,11 +42,16 @@
 #include <wtf/Borrow.h>
 
 namespace WebCore {
-    
+
+HighlightRegistry::HighlightRegistry(Document& document)
+    : m_document(document)
+{
+}
+
 void HighlightRegistry::initializeMapLike(DOMMapAdapter& map)
 {
     for (auto& [name, highlight] : m_map) {
-        Ref protectedHighlight = highlight;
+        Ref protectedHighlight = highlightFromMapValue(highlight);
         map.set<IDLDOMString, IDLInterface<Highlight>>(name, protectedHighlight.get());
     }
 }
@@ -77,7 +82,7 @@ Vector<HighlightHitResult> HighlightRegistry::highlightsFromPoint(Document& docu
 
     size_t index = 0;
     for (auto& entry : m_map) {
-        Ref highlight = entry.value;
+        Ref highlight = highlightFromMapValue(entry.value);
         Vector<Ref<AbstractRange>> matchingRanges;
         auto highlightRanges = highlight->highlightRanges();
         for (auto& highlightRange : borrow(highlightRanges)) {
@@ -124,22 +129,42 @@ void HighlightRegistry::setFromMapLike(AtomString&& key, Ref<Highlight>&& value)
     if (RefPtr previousHighlight = m_map.get(key))
         previousHighlight->repaint();
 
-    auto addResult = m_map.set(WTF::move(key), WTF::move(value));
-    Ref<Highlight> highlight = addResult.iterator->value;
+    Ref<Highlight> highlight = WTF::move(value);
+    {
+        Locker locker { m_mapLock };
+        m_map.set(WTF::move(key), highlight.ptr());
+    }
+    // Store, then barrier the cell that traces the map.
+    if (auto* document = m_document.get())
+        nodeWriteBarrier(*document);
     highlight->setAllRangesNeedPositionUpdate();
     highlight->repaint();
 }
 
 void HighlightRegistry::clear()
 {
-    auto map = std::exchange(m_map, { });
-    for (auto& highlight : map.values())
-        highlight->clearFromSetLike();
+    HighlightMap map;
+    {
+        Locker locker { m_mapLock };
+        map = std::exchange(m_map, { });
+    }
+    for (auto* highlight : map.values())
+        protect(*highlight)->clearFromSetLike();
+}
+
+void HighlightRegistry::clearForDocumentDestruction()
+{
+    Locker locker { m_mapLock };
+    m_map.clear();
 }
 
 bool HighlightRegistry::remove(const AtomString& key)
 {
-    auto highlight = m_map.take(key);
+    RefPtr<Highlight> highlight;
+    {
+        Locker locker { m_mapLock };
+        highlight = m_map.take(key);
+    }
     if (!highlight)
         return false;
 

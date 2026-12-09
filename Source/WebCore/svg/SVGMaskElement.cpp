@@ -27,6 +27,7 @@
 #include "SVGMaskElement.h"
 
 #include "ContainerNodeInlines.h"
+#include "JSSVGMaskElement.h"
 #include "LegacyRenderSVGResourceMaskerInlines.h"
 #include "NodeName.h"
 #include "RenderElementInlines.h"
@@ -47,7 +48,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGMaskElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(SVGMaskElement);
 
 inline SVGMaskElement::SVGMaskElement(const QualifiedName& tagName, Document& document)
     : SVGElement(tagName, document, PropertyRegistry::singleton())
@@ -69,9 +70,9 @@ inline SVGMaskElement::SVGMaskElement(const QualifiedName& tagName, Document& do
     }
 }
 
-Ref<SVGMaskElement> SVGMaskElement::create(const QualifiedName& tagName, Document& document)
+SVGMaskElement& SVGMaskElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new SVGMaskElement(tagName, document));
+    return *new SVGMaskElement(tagName, document);
 }
 
 void SVGMaskElement::attributeChanged(const QualifiedName& name, const AtomString& oldValue, const AtomString& newValue, AttributeModificationReason attributeModificationReason)
@@ -170,7 +171,7 @@ FloatRect SVGMaskElement::calculateMaskContentRepaintRect(RepaintRectCalculation
         return transform.isIdentity() ? std::nullopt : std::make_optional(WTF::move(transform));
     };
     FloatRect maskRepaintRect;
-    for (RefPtr childNode = firstChild(); childNode; childNode = childNode->nextSibling()) {
+    for (auto* childNode = firstChild(); childNode; childNode = childNode->nextSibling()) {
         CheckedPtr renderer = dynamicDowncast<RenderElement>(childNode->renderer());
         if (!renderer || !childNode->isSVGElement())
             continue;

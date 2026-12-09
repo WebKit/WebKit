@@ -28,6 +28,7 @@
 #include "HTMLDivElement.h"
 #include "HTMLNames.h"
 #include "HTMLParserIdioms.h"
+#include "JSHTMLProgressElement.h"
 #include "NodeDocument.h"
 #include "PseudoClassChangeInvalidation.h"
 #include "RenderProgress.h"
@@ -41,7 +42,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLProgressElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLProgressElement);
 
 using namespace HTMLNames;
 
@@ -51,9 +52,9 @@ HTMLProgressElement::HTMLProgressElement(const QualifiedName& tagName, Document&
     ASSERT(hasTagName(progressTag));
 }
 
-Ref<HTMLProgressElement> HTMLProgressElement::create(const QualifiedName& tagName, Document& document)
+HTMLProgressElement& HTMLProgressElement::create(const QualifiedName& tagName, Document& document)
 {
-    Ref progress = adoptRef(*new HTMLProgressElement(tagName, document));
+    GCKeepAliveRef progress = *new HTMLProgressElement(tagName, document);
     progress->ensureUserAgentShadowRoot();
     return progress;
 }
@@ -141,7 +142,7 @@ void HTMLProgressElement::didChangeElementValue()
 
     invalidateRendererState();
 
-    if (CheckedPtr cache = protect(document())->existingAXObjectCache())
+    if (CheckedPtr cache = document().existingAXObjectCache())
         cache->valueChanged(*this);
 }
 
@@ -149,9 +150,9 @@ void HTMLProgressElement::appendShadowTreeForAutoAppearance(ShadowRoot& root)
 {
     ASSERT(!m_valueElement);
 
-    Ref document = this->document();
+    GCKeepAliveRef document = this->document();
 
-    Ref innerElement = HTMLDivElement::create(document);
+    GCKeepAliveRef innerElement = HTMLDivElement::create(document);
     ScriptDisallowedScope::EventAllowedScope innerScope { innerElement };
     innerElement->setUserAgentPart(UserAgentParts::webkitProgressInnerElement());
     innerElement->setInlineStyleProperty(CSSPropertyID::Appearance, "inherit"_s);
@@ -159,7 +160,7 @@ void HTMLProgressElement::appendShadowTreeForAutoAppearance(ShadowRoot& root)
     ScriptDisallowedScope::EventAllowedScope rootScope { root };
     root.appendChild(innerElement);
 
-    Ref barElement = HTMLDivElement::create(document);
+    GCKeepAliveRef barElement = HTMLDivElement::create(document);
     ScriptDisallowedScope::EventAllowedScope barScope { barElement };
     barElement->setUserAgentPart(UserAgentParts::webkitProgressBar());
     innerElement->appendChild(barElement);
@@ -175,9 +176,9 @@ void HTMLProgressElement::appendShadowTreeForBaseAppearance(ShadowRoot& root)
 {
     ASSERT(!m_fillElement);
 
-    Ref document = this->document();
+    GCKeepAliveRef document = this->document();
 
-    Ref trackElement = HTMLDivElement::create(document);
+    GCKeepAliveRef trackElement = HTMLDivElement::create(document);
     ScriptDisallowedScope::EventAllowedScope trackScope { trackElement };
     trackElement->setUserAgentPart(UserAgentParts::sliderTrack());
     trackElement->setInlineStyleProperty(CSSPropertyID::Appearance, "inherit"_s);

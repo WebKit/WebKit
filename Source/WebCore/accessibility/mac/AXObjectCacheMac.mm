@@ -642,10 +642,10 @@ void AXObjectCache::postTextSelectionChangePlatformNotification(AccessibilityObj
     // field inside an iframe. Also post the notification on each ancestor frame's web area (up to the
     // main frame's), reusing the same userInfo — its marker range and TextChangeElement carry their own
     // (child) tree identifiers, so the announced selection resolves correctly cross-frame.
-    RefPtr document = this->document();
+    GCKeepAlivePtr document = this->document();
     RefPtr frame = document ? document->frame() : nullptr;
     for (Ref localAncestorFrame : ancestorFrames<LocalFrame>(frame.get())) {
-        RefPtr ancestorDocument = localAncestorFrame->document();
+        GCKeepAlivePtr ancestorDocument = localAncestorFrame->document();
         CheckedPtr ancestorCache = ancestorDocument ? ancestorDocument->existingAXObjectCache() : nullptr;
         if (RefPtr ancestorRoot = ancestorCache ? ancestorCache->rootWebArea() : nullptr)
             AXPostNotificationWithUserInfo(protect(ancestorRoot->wrapper()), NSAccessibilitySelectedTextChangedNotification, userInfo.get());
@@ -769,11 +769,11 @@ void AXObjectCache::frameLoadingEventPlatformNotification(RenderView* renderView
         // It's not always safe to call getOrCreate (e.g. if layout is dirty), so
         // only do so if necessary based on the loading event type.
         RefPtr axWebArea = getOrCreate(*renderView);
-        RefPtr document = axWebArea ? axWebArea->document() : nullptr;
-        if (document.get() == axWebArea->topDocument())
-            postNotification(axWebArea.get(), document.get(), AXNotification::LoadComplete);
+        auto* document = axWebArea ? axWebArea->document() : nullptr;
+        if (document == axWebArea->topDocument())
+            postNotification(axWebArea.get(), document, AXNotification::LoadComplete);
         else
-            postNotification(axWebArea.get(), document.get(), AXNotification::FrameLoadComplete);
+            postNotification(axWebArea.get(), document, AXNotification::FrameLoadComplete);
     }
 }
 

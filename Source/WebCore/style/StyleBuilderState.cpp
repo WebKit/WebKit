@@ -332,7 +332,7 @@ void BuilderState::setIsContainerDependent()
 double BuilderState::lookupCSSRandomBaseValue(const CSSCalc::RandomCachingKey& key, std::optional<CSS::Keyword::ElementScoped> elementScoped) const
 {
     if (elementScoped)
-        return protect(element())->lookupCSSRandomBaseValue(style().pseudoElementIdentifier(), key);
+        return element()->lookupCSSRandomBaseValue(style().pseudoElementIdentifier(), key);
 
     return document().lookupCSSRandomBaseValue(key);
 }

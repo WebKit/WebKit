@@ -33,6 +33,7 @@
 #include "CachedResourceRequest.h"
 #include "CachedTextTrack.h"
 #include "CrossOriginAccessControl.h"
+#include "GCAllocation.h"
 #include "DocumentResourceLoader.h"
 #include "HTMLMediaElement.h"
 #include "HTMLTrackElement.h"
@@ -61,6 +62,13 @@ TextTrackLoader::TextTrackLoader(TextTrackLoaderClient& client, Document& docume
 
 TextTrackLoader::~TextTrackLoader()
 {
+    // A track element's LoadableTextTrack owns this loader, so it can be destroyed with the element at sweep, where
+    // removeClient() must wait until after the sweep (phase3-spec §7.2 W + F, as ImageLoader). The client entry
+    // becomes null when this loader's weak factory goes.
+    if (isInGCDestructor()) {
+        CachedResource::removeClientsDestroyedByGCAfterSweep(m_resource.get());
+        return;
+    }
     if (RefPtr resource = m_resource)
         resource->removeClient(*this);
 }

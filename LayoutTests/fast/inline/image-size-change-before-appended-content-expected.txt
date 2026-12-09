@@ -1,0 +1,11 @@
+An image whose intrinsic size changes on an earlier line than content appended after the last layout is laid out at its new size. Inline layout is partial from the line the appended content damaged, so the image must invalidate it. Debug builds asserted 'post-layout: dirty renderer(s)'.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS image.offsetWidth is 100
+PASS image.offsetHeight is 100
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

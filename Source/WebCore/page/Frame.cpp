@@ -197,7 +197,7 @@ void Frame::detachFromPage()
 
 void Frame::disconnectOwnerElement()
 {
-    if (RefPtr ownerElement = m_ownerElement.get()) {
+    if (GCKeepAlivePtr ownerElement = m_ownerElement.get()) {
         ownerElement->clearContentFrame();
         m_ownerElement = nullptr;
     }
@@ -331,7 +331,7 @@ void Frame::setOwnerElement(HTMLFrameOwnerElement* element)
     if (element) {
         element->clearContentFrame();
         element->setContentFrame(*this);
-        InspectorInstrumentation::frameOwnerContentFrameChanged(protect(element->document()), *element);
+        InspectorInstrumentation::frameOwnerContentFrameChanged(element->document(), *element);
     }
     updateScrollingMode();
 }
@@ -350,10 +350,10 @@ std::optional<OwnerPermissionsPolicyData> Frame::ownerPermissionsPolicy() const
     if (!owner)
         return std::nullopt;
 
-    auto documentOrigin = protect(owner->document())->securityOrigin().data();
-    auto documentPolicy = protect(owner->document())->permissionsPolicy();
+    auto documentOrigin = keepAlive(owner->document())->securityOrigin().data();
+    auto documentPolicy = owner->document().permissionsPolicy();
 
-    RefPtr iframe = dynamicDowncast<HTMLIFrameElement>(owner);
+    GCKeepAlivePtr iframe = dynamicDowncast<HTMLIFrameElement>(owner);
     auto containerPolicy = iframe ? PermissionsPolicy::processPermissionsPolicyAttribute(*iframe) : PermissionsPolicy::PolicyDirective { };
     return OwnerPermissionsPolicyData { WTF::move(documentOrigin), WTF::move(documentPolicy), WTF::move(containerPolicy) };
 }

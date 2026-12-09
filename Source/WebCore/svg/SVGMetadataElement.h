@@ -26,10 +26,9 @@
 namespace WebCore {
 
 class SVGMetadataElement final : public SVGElement {
-    WTF_MAKE_TZONE_ALLOCATED(SVGMetadataElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGMetadataElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGMetadataElement);
 public:
-    static Ref<SVGMetadataElement> create(const QualifiedName&, Document&);
+    static SVGMetadataElement& create(const QualifiedName&, Document&);
 
 private:
     SVGMetadataElement(const QualifiedName&, Document&);

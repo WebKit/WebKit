@@ -31,9 +31,8 @@ enum TextTrackKind { "subtitles", "captions", "descriptions", "chapters", "metad
 [
     ActiveDOMObject,
     Conditional=VIDEO,
+    GCAllocated,
     ExportToWrappedFunction,
-    GenerateIsReachable,
-    GenerateAddOpaqueRoot,
     SkipVTableValidation,
     Exposed=Window
 ] interface TextTrack : EventTarget {

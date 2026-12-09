@@ -51,6 +51,8 @@ public:
 
     bool addEffect(KeyframeEffect&);
     void removeEffect(KeyframeEffect&);
+    // For ~KeyframeEffect, which runs at sweep after the GC cleared the dead effect's WeakPtr.
+    void removeEffectsClearedByGC();
     bool hasEffects() const { return !m_effects.isEmpty(); }
     const Vector<WeakPtr<KeyframeEffect>>& sortedEffects() LIFETIME_BOUND;
     const std::optional<Style::Animations>& cssAnimationList() const LIFETIME_BOUND { return m_cssAnimationList; }

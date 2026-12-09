@@ -34,7 +34,7 @@ namespace WebCore {
 class MediaStreamTrack;
 
 class MediaStreamTrackEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(MediaStreamTrackEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(MediaStreamTrackEvent);
 public:
     virtual ~MediaStreamTrackEvent();
 

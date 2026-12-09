@@ -25,27 +25,31 @@
 
 #include "CollectionIndexCacheInlines.h"
 #include "ElementIterator.h"
+#include "JSNodeList.h"
 #include "NodeRareData.h"
-#include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(EmptyNodeList);
-WTF_MAKE_TZONE_ALLOCATED_IMPL(ChildNodeList);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL_WITH_WRAPPER(EmptyNodeList, NodeList);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL_WITH_WRAPPER(ChildNodeList, NodeList);
 
+// GC DOM: destructors run at sweep, when the owner may be dead too, so they do not update the owner's
+// list cache (see NodeListsNodeData).
 EmptyNodeList::~EmptyNodeList()
 {
-    m_owner.get().nodeLists()->removeEmptyChildNodeList(this);
+    // Runs at sweep: the owner may be dead and swept too. Its cache entry was cleared by the GC
+    // (NodeListsNodeData prunes cleared entries).
 }
 
 ChildNodeList::ChildNodeList(ContainerNode& parent)
-    : m_parent(parent)
+    : m_parent(*this, &parent)
 {
 }
 
 ChildNodeList::~ChildNodeList()
 {
-    m_parent->nodeLists()->removeChildNodeList(this);
+    // Runs at sweep: the owner may be dead and swept too. Its cache entry was cleared by the GC
+    // (NodeListsNodeData prunes cleared entries).
 }
 
 unsigned ChildNodeList::length() const

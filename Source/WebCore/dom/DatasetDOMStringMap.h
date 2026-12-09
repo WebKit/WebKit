@@ -25,27 +25,24 @@
 
 #pragma once
 
-#include "ScriptWrappable.h"
-#include <wtf/WeakRef.h>
+#include "Element.h"
+#include <WebCore/GCAllocation.h>
+#include <WebCore/GCMember.h>
+#include <WebCore/GCObject.h>
 
 namespace WebCore {
 
-class Element;
-class WeakPtrImplWithEventTargetData;
 template<typename> class ExceptionOr;
 
-class DatasetDOMStringMap final : public ScriptWrappable {
-    WTF_MAKE_TZONE_ALLOCATED(DatasetDOMStringMap);
+// element.dataset (the IDL interface DOMStringMap). A GC object (like DOMTokenList, INTERFACE-CHANGES P4-H67 H6):
+// its main-world JS wrapper is its cell. The element traces it (ElementRareData::m_dataset) and it traces the
+// element, so the map keeps its identity and expandos while the element lives, the element lives while script
+// holds the map, and el.x = el.dataset is collectible. Ref<DatasetDOMStringMap> is a pin of the map.
+class DatasetDOMStringMap final : public GCObject {
+    WEBCORE_MAKE_GC_ALLOCATED(DatasetDOMStringMap);
 public:
-    explicit DatasetDOMStringMap(Element& element)
-        : m_element(element)
-    {
-    }
-
-    ~DatasetDOMStringMap();
-
-    NODELETE void ref();
-    void deref();
+    using GCRootType = DatasetDOMStringMap;
+    static Ref<DatasetDOMStringMap> create(Element&);
 
     bool isSupportedPropertyName(const String& name) const;
     Vector<String> supportedPropertyNames() const;
@@ -54,12 +51,17 @@ public:
     ExceptionOr<void> setNamedItem(const String& name, const AtomString& value);
     bool deleteNamedProperty(const String& name);
 
-    Element& element() { return m_element; }
+    Element& element() const { return *m_element; }
+
+    // GC thread, possibly on a zeroed body.
+    template<typename Visitor> void visitGCMembers(Visitor& visitor) const { m_element.visit(visitor, *this); }
 
 private:
+    explicit DatasetDOMStringMap(Element&);
+
     const AtomString* item(const String& name) const;
 
-    WeakRef<Element, WeakPtrImplWithEventTargetData> m_element;
+    GCMember<Element> m_element; // Set once, by the constructor. Never null.
 };
 
 } // namespace WebCore

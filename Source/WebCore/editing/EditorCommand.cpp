@@ -166,7 +166,7 @@ static bool executeInsertFragment(LocalFrame& frame, Ref<DocumentFragment>&& fra
 
 static bool executeInsertNode(LocalFrame& frame, Ref<Node>&& content)
 {
-    auto fragment = DocumentFragment::create(protect(*frame.document()));
+    Ref fragment = DocumentFragment::create(*frame.document());
     if (fragment->appendChild(content).hasException())
         return false;
     return executeInsertFragment(frame, WTF::move(fragment));
@@ -213,7 +213,7 @@ static TriState stateTextWritingDirection(LocalFrame& frame, WritingDirection di
 
 static unsigned verticalScrollDistance(LocalFrame& frame)
 {
-    RefPtr focusedElement = frame.document()->focusedElement();
+    GCKeepAlivePtr focusedElement = frame.document()->focusedElement();
     if (!focusedElement)
         return 0;
     CheckedPtr renderBox = dynamicDowncast<RenderBox>(focusedElement->renderer());
@@ -463,7 +463,7 @@ static bool executeInsertBacktab(LocalFrame& frame, Event* event, EditorCommandS
 
 static bool executeInsertHorizontalRule(LocalFrame& frame, Event*, EditorCommandSource, const String& value)
 {
-    Ref<HTMLHRElement> rule = HTMLHRElement::create(protect(*frame.document()));
+    Ref<HTMLHRElement> rule = HTMLHRElement::create(*frame.document());
     if (!value.isEmpty())
         rule->setIdAttribute(AtomString { value });
     return executeInsertNode(frame, WTF::move(rule));
@@ -471,13 +471,13 @@ static bool executeInsertHorizontalRule(LocalFrame& frame, Event*, EditorCommand
 
 static bool executeInsertHTML(LocalFrame& frame, Event*, EditorCommandSource, const String& value)
 {
-    return executeInsertFragment(frame, createFragmentFromMarkup(protect(*frame.document()), value, emptyString()));
+    return executeInsertFragment(frame, createFragmentFromMarkup(keepAlive(*frame.document()), value, emptyString()));
 }
 
 static bool executeInsertImage(LocalFrame& frame, Event*, EditorCommandSource, const String& value)
 {
     // FIXME: If userInterface is true, we should display a dialog box and let the user choose a local image.
-    Ref image = HTMLImageElement::create(protect(*frame.document()));
+    Ref image = HTMLImageElement::create(*frame.document());
     if (!value.isEmpty())
         image->setAttributeWithoutSynchronization(srcAttr, AtomString { value });
     return executeInsertNode(frame, WTF::move(image));
@@ -546,14 +546,14 @@ static bool executeInsertUnorderedList(LocalFrame& frame, Event*, EditorCommandS
 static bool executeInsertNestedUnorderedList(LocalFrame& frame, Event*, EditorCommandSource, const String&)
 {
     ASSERT(frame.document());
-    InsertNestedListCommand::insertUnorderedList(protect(*frame.document()));
+    InsertNestedListCommand::insertUnorderedList(*frame.document());
     return true;
 }
 
 static bool executeInsertNestedOrderedList(LocalFrame& frame, Event*, EditorCommandSource, const String&)
 {
     ASSERT(frame.document());
-    InsertNestedListCommand::insertOrderedList(protect(*frame.document()));
+    InsertNestedListCommand::insertOrderedList(*frame.document());
     return true;
 }
 
@@ -1916,7 +1916,7 @@ bool Editor::Command::execute(const String& parameter, Event* triggeringEvent) c
     }
 
     RefPtr frameBeforeLayout = this->frame();
-    protect(m_document)->updateLayoutIgnorePendingStylesheets();
+    m_document->updateLayoutIgnorePendingStylesheets();
     RefPtr frame = this->frame();
     if (frame != frameBeforeLayout)
         return false;

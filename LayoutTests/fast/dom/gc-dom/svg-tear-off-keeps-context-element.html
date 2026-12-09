@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script src="../../../resources/js-test.js"></script>
+<script>
+description("The wrapper of an SVG property tear-off (an SVGAnimated* property, a list or a list item) keeps its context element alive, so a garbage collection never detaches the properties of an element that script can still reach through them: changing the tear-off changes the element's attribute, and inserting an attached item into another list inserts a clone.");
+jsTestIsAsync = true;
+
+const svgNS = "http://www.w3.org/2000/svg";
+
+var weakRect, weakText, weakG, weakCircle;
+var length, item, matrix, animatedRadius;
+
+function makeTearOffs()
+{
+    const rect = document.createElementNS(svgNS, "rect");
+    rect.setAttribute("x", "10");
+    weakRect = new WeakRef(rect);
+    length = rect.x.baseVal;
+
+    const text = document.createElementNS(svgNS, "text");
+    text.setAttribute("x", "1 2 3");
+    weakText = new WeakRef(text);
+    item = text.x.baseVal.getItem(1);
+
+    const g = document.createElementNS(svgNS, "g");
+    g.setAttribute("transform", "translate(5 6)");
+    weakG = new WeakRef(g);
+    matrix = g.transform.baseVal.getItem(0).matrix;
+
+    const circle = document.createElementNS(svgNS, "circle");
+    circle.setAttribute("r", "4");
+    weakCircle = new WeakRef(circle);
+    animatedRadius = circle.r;
+}
+
+function check(description, condition)
+{
+    if (condition)
+        testPassed(description);
+    else
+        testFailed(description);
+}
+
+async function test()
+{
+    makeTearOffs();
+    // A WeakRef keeps its target until the end of the job that created it.
+    await new Promise(resolve => setTimeout(resolve, 0));
+    for (let i = 0; i < 3; ++i)
+        gc();
+
+    check("The context elements are alive", weakRect.deref() && weakText.deref() && weakG.deref() && weakCircle.deref());
+
+    length.value = 20;
+    check("Changing an SVGLength changes its element's attribute", weakRect.deref()?.getAttribute("x") == "20");
+
+    item.value = 7;
+    check("Changing a list item changes its element's attribute", weakText.deref()?.getAttribute("x") == "1 7 3");
+
+    matrix.e = 9;
+    const probe = document.createElementNS(svgNS, "g");
+    probe.setAttribute("transform", weakG.deref()?.getAttribute("transform") ?? "");
+    check("Changing the matrix of a transform list item changes its element's attribute", probe.transform.baseVal.numberOfItems == 1 && probe.transform.baseVal.getItem(0).matrix.e == 9);
+
+    animatedRadius.baseVal.value = 8;
+    check("Changing the baseVal of an SVGAnimatedLength changes its element's attribute", weakCircle.deref()?.getAttribute("r") == "8");
+
+    const other = document.createElementNS(svgNS, "text");
+    other.x.baseVal.initialize(length);
+    other.x.baseVal.getItem(0).value = 100;
+    check("Inserting an attached item into another list inserts a clone", length.value == 20 && weakRect.deref()?.getAttribute("x") == "20");
+
+    finishJSTest();
+}
+
+test();
+</script>
+</body>
+</html>

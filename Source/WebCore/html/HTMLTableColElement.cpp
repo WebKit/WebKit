@@ -31,13 +31,14 @@
 #include "HTMLNames.h"
 #include "HTMLParserIdioms.h"
 #include "HTMLTableElement.h"
+#include "JSHTMLTableColElement.h"
 #include "RenderObjectInlines.h"
 #include "Text.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLTableColElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLTableColElement);
 
 const unsigned defaultSpan { 1 };
 const unsigned minSpan { 1 };
@@ -51,9 +52,9 @@ inline HTMLTableColElement::HTMLTableColElement(const QualifiedName& tagName, Do
 {
 }
 
-Ref<HTMLTableColElement> HTMLTableColElement::create(const QualifiedName& tagName, Document& document)
+HTMLTableColElement& HTMLTableColElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new HTMLTableColElement(tagName, document));
+    return *new HTMLTableColElement(tagName, document);
 }
 
 bool HTMLTableColElement::hasPresentationalHintsForAttribute(const QualifiedName& name) const

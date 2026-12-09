@@ -93,7 +93,7 @@ void ApplyBlockElementCommand::doApply()
 
     formatSelection(startOfSelection, endOfSelection);
 
-    protect(document())->updateLayoutIgnorePendingStylesheets();
+    document().updateLayoutIgnorePendingStylesheets();
 
     ASSERT(startScope == endScope);
     ASSERT(startIndex >= 0);
@@ -122,7 +122,7 @@ void ApplyBlockElementCommand::formatSelection(const VisiblePosition& startOfSel
     if (isAtUnsplittableElement(start) && startOfParagraph(start) == endOfParagraph(endOfSelection)) {
         auto blockquote = createBlockElement();
         insertNodeAt(blockquote.copyRef(), start);
-        auto placeholder = HTMLBRElement::create(document());
+        Ref placeholder = HTMLBRElement::create(document());
         appendNode(placeholder.copyRef(), WTF::move(blockquote));
         setEndingSelection(VisibleSelection(positionBeforeNode(placeholder), Affinity::Downstream, endingSelection().directionality()));
         return;
@@ -192,7 +192,7 @@ NODELETE static bool isNewLineAtPosition(const Position& position)
 
 CheckedPtr<const Style::ComputedStyle> ApplyBlockElementCommand::renderStyleOfEnclosingTextNode(const Position& position)
 {
-    RefPtr node = position.containerNode();
+    GCKeepAlivePtr node = position.containerNode();
     if (position.anchorType() != Position::PositionIsOffsetInAnchor || !node || !node->isTextNode())
         return nullptr;
 
@@ -256,7 +256,7 @@ void ApplyBlockElementCommand::rangeForParagraphSplittingTextNodesIfNeeded(const
 
         // If end is in the middle of a text node and the text node is editable, split.
         if (userModify != UserModify::ReadOnly && !collapseWhiteSpace && endOffset && endOffset < end.containerNode()->length()) {
-            RefPtr endContainer = end.containerText();
+            GCKeepAlivePtr endContainer = end.containerText();
             splitTextNode(*endContainer, endOffset);
             if (is<Text>(endContainer) && !endContainer->previousSibling()) {
                 start = { };
@@ -287,7 +287,7 @@ VisiblePosition ApplyBlockElementCommand::endOfNextParagraphSplittingTextNodesIf
     bool preserveNewLine = style->preserveNewline();
     style = nullptr;
 
-    RefPtr text = position.containerText();
+    GCKeepAlivePtr text = position.containerText();
     if (!preserveNewLine || !position.offsetInContainerNode() || !isNewLineAtPosition(firstPositionInNode(*text)))
         return endOfNextParagraph;
 
@@ -295,7 +295,7 @@ VisiblePosition ApplyBlockElementCommand::endOfNextParagraphSplittingTextNodesIf
     // If endOfNextParagraph was pointing at this same text node, endOfNextParagraph will be shifted by one paragraph.
     // Avoid this by splitting "\n"
     splitTextNode(*text, 1);
-    RefPtr previousSiblingOfText { text->previousSibling() };
+    GCKeepAlivePtr previousSiblingOfText { text->previousSibling() };
 
     if (text == start.containerNode() && previousSiblingOfText) {
         if (auto* previousText = dynamicDowncast<Text>(*previousSiblingOfText)) {

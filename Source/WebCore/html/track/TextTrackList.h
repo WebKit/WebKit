@@ -36,7 +36,7 @@ namespace WebCore {
 class TextTrack;
 
 class TextTrackList final : public TrackListBase {
-    WTF_MAKE_TZONE_ALLOCATED(TextTrackList);
+    WEBCORE_MAKE_GC_ALLOCATED(TextTrackList);
 public:
     static Ref<TextTrackList> create(ScriptExecutionContext* context)
     {
@@ -44,9 +44,10 @@ public:
         list->suspendIfNeeded();
         return list;
     }
-    virtual ~TextTrackList();
+    virtual ~TextTrackList(); // Runs at sweep.
 
-    void setOpaqueRoot(TrackOpaqueRoot&) final;
+    // GC thread.
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
 
     bool isSupportedPropertyIndex(unsigned index) const { return index < length(); }
     unsigned length() const final;
@@ -73,10 +74,14 @@ private:
 
     void invalidateTrackIndexesAfterTrack(TextTrack&);
 
-    Vector<Ref<TrackBase>> m_addTrackTracks;
-    Vector<Ref<TrackBase>> m_elementTracks;
+    // Traced, like TrackListBase::m_inbandTracks.
+    GCMemberVector<TrackBase> m_addTrackTracks;
+    GCMemberVector<TrackBase> m_elementTracks;
     MediaTime m_duration;
 };
+
+// GCMemberTraits<TextTrackList> (TrackBase.h) finds the cell at (TrackListBase*) - 16.
+static_assert(std::is_base_of_v<TrackListBase, TextTrackList> && std::is_same_v<TextTrackList::GCRootType, TrackListBase>);
 
 } // namespace WebCore
 

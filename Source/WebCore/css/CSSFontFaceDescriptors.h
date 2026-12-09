@@ -31,7 +31,7 @@ namespace WebCore {
 class CSSFontFaceRule;
 
 class CSSFontFaceDescriptors final : public PropertySetCSSDescriptors {
-    WTF_MAKE_TZONE_ALLOCATED(CSSFontFaceDescriptors);
+    WEBCORE_MAKE_GC_ALLOCATED(CSSFontFaceDescriptors);
 public:
     static Ref<CSSFontFaceDescriptors> create(MutableStyleProperties& propertySet, CSSFontFaceRule& parentRule)
     {

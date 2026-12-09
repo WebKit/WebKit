@@ -622,7 +622,7 @@ BlockPainter::ContentsAction BlockPainter::paintBeforeContents(const RenderBlock
         if (paintInfo.paintBehavior.contains(PaintBehavior::EventRegionIncludeBackground) && block.visibleToHitTesting()) {
             auto borderShape = BorderShapePainter::shapeForBorderRect(block.usedStyle(), borderRect);
             LOG_WITH_STREAM(EventRegions, stream << "RenderBlock " << block << " uniting region " << borderShape.deprecatedRoundedRect() << " event listener types " << block.style().eventListenerRegionTypes());
-            bool overrideUserModifyIsEditable = block.isRenderTextControl() && protect(downcast<RenderTextControl>(block).textFormControlElement())->isInnerTextElementEditable();
+            bool overrideUserModifyIsEditable = block.isRenderTextControl() && downcast<RenderTextControl>(block).textFormControlElement().isInnerTextElementEditable();
             eventRegionContext->unite(borderShape.deprecatedPixelSnappedRoundedRect(document->deviceScaleFactor()), block, protect(block.style()), overrideUserModifyIsEditable);
         }
 

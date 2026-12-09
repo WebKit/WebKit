@@ -192,7 +192,6 @@ public:
     void addEventListenersToNode(Node&);
     void didInsertDOMNode(Node&);
     void didRemoveDOMNode(Node&);
-    void willDestroyDOMNode(Node&);
     NODELETE void willModifyDOMAttr(Element&, const AtomString& oldValue, const AtomString& newValue);
     void didModifyDOMAttr(Element&, const AtomString& name, const AtomString& value);
     void didRemoveDOMAttr(Element&, const AtomString& name);
@@ -262,6 +261,7 @@ private:
     // Node-related methods.
     Inspector::Protocol::DOM::NodeId bind(Node&);
     void unbind(Node&);
+    void boundNodeDied(Inspector::Protocol::DOM::NodeId);
     void resendFrameOwner(HTMLFrameOwnerElement&);
 
     RefPtr<Node> assertEditableNode(Inspector::Protocol::ErrorString&, Inspector::Protocol::DOM::NodeId);

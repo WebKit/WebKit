@@ -34,6 +34,7 @@
 #include "ElementIterator.h"
 #include "EventNames.h"
 #include "FrameSelection.h"
+#include "JSSVGSVGElement.h"
 #include "LegacyRenderSVGResource.h"
 #include "LegacyRenderSVGRoot.h"
 #include "LegacyRenderSVGViewportContainer.h"
@@ -69,9 +70,12 @@
 #include "TypedElementDescendantIteratorInlines.h"
 #include <wtf/TZoneMallocInlines.h>
 
+#include <JavaScriptCore/AbstractSlotVisitorInlines.h>
+#include <JavaScriptCore/SlotVisitorInlines.h>
+
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGSVGElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(SVGSVGElement);
 
 inline SVGSVGElement::SVGSVGElement(const QualifiedName& tagName, Document& document)
     : SVGGraphicsElement(tagName, document, PropertyRegistry::singleton(), TypeFlag::HasDidMoveToNewDocument)
@@ -91,29 +95,29 @@ inline SVGSVGElement::SVGSVGElement(const QualifiedName& tagName, Document& docu
     }
 }
 
-Ref<SVGSVGElement> SVGSVGElement::create(const QualifiedName& tagName, Document& document)
+SVGSVGElement& SVGSVGElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new SVGSVGElement(tagName, document));
+    return *new SVGSVGElement(tagName, document);
 }
 
-Ref<SVGSVGElement> SVGSVGElement::create(Document& document)
+SVGSVGElement& SVGSVGElement::create(Document& document)
 {
     return create(SVGNames::svgTag, document);
 }
 
 SVGSVGElement::~SVGSVGElement()
 {
+    // A GC thread reads the view spec's context element (contextElementConcurrently()), so it is cleared
+    // before this element is half destroyed. The document's suspension callback set and the SVG time
+    // containers are weak, so they need no update here (phase3-spec §7.2).
     if (RefPtr viewSpec = m_viewSpec)
         viewSpec->resetContextElement();
-    Ref<Document> document = this->document();
-    document->unregisterForDocumentSuspensionCallbacks(*this);
-    protect(document->svgExtensions())->removeTimeContainer(*this);
 }
 
 void SVGSVGElement::didMoveToNewDocument(Document& oldDocument, Document& newDocument)
 {
     oldDocument.unregisterForDocumentSuspensionCallbacks(*this);
-    protect(document())->registerForDocumentSuspensionCallbacks(*this);
+    document().registerForDocumentSuspensionCallbacks(*this);
     SVGGraphicsElement::didMoveToNewDocument(oldDocument, newDocument);
 }
 
@@ -191,22 +195,22 @@ void SVGSVGElement::attributeChanged(const QualifiedName& name, const AtomString
         // setting certain event handlers directly on the window object.
         switch (name.nodeName()) {
         case AttributeNames::onunloadAttr:
-            protect(document())->setWindowAttributeEventListener(eventNames().unloadEvent, name, newValue, mainThreadNormalWorldSingleton());
+            document().setWindowAttributeEventListener(eventNames().unloadEvent, name, newValue, mainThreadNormalWorldSingleton());
             return;
         case AttributeNames::onresizeAttr:
-            protect(document())->setWindowAttributeEventListener(eventNames().resizeEvent, name, newValue, mainThreadNormalWorldSingleton());
+            document().setWindowAttributeEventListener(eventNames().resizeEvent, name, newValue, mainThreadNormalWorldSingleton());
             return;
         case AttributeNames::onscrollAttr:
-            protect(document())->setWindowAttributeEventListener(eventNames().scrollEvent, name, newValue, mainThreadNormalWorldSingleton());
+            document().setWindowAttributeEventListener(eventNames().scrollEvent, name, newValue, mainThreadNormalWorldSingleton());
             return;
         case AttributeNames::onzoomAttr:
-            protect(document())->setWindowAttributeEventListener(eventNames().zoomEvent, name, newValue, mainThreadNormalWorldSingleton());
+            document().setWindowAttributeEventListener(eventNames().zoomEvent, name, newValue, mainThreadNormalWorldSingleton());
             return;
         case AttributeNames::onabortAttr:
-            protect(document())->setWindowAttributeEventListener(eventNames().abortEvent, name, newValue, mainThreadNormalWorldSingleton());
+            document().setWindowAttributeEventListener(eventNames().abortEvent, name, newValue, mainThreadNormalWorldSingleton());
             return;
         case AttributeNames::onerrorAttr:
-            protect(document())->setWindowAttributeEventListener(eventNames().errorEvent, name, newValue, mainThreadNormalWorldSingleton());
+            document().setWindowAttributeEventListener(eventNames().errorEvent, name, newValue, mainThreadNormalWorldSingleton());
             return;
         default:
             break;
@@ -400,25 +404,25 @@ static bool checkEnclosureWithoutUpdatingLayout(SVGElement& element, SVGRect& re
 
 Ref<NodeList> SVGSVGElement::getIntersectionList(SVGRect& rect, SVGElement* referenceElement)
 {
-    protect(document())->updateLayoutIgnorePendingStylesheets({ LayoutOptions::TreatContentVisibilityHiddenAsVisible, LayoutOptions::TreatContentVisibilityAutoAsVisible }, this);
+    document().updateLayoutIgnorePendingStylesheets({ LayoutOptions::TreatContentVisibilityHiddenAsVisible, LayoutOptions::TreatContentVisibilityAutoAsVisible }, this);
     return collectIntersectionOrEnclosureList(rect, referenceElement, checkIntersectionWithoutUpdatingLayout);
 }
 
 Ref<NodeList> SVGSVGElement::getEnclosureList(SVGRect& rect, SVGElement* referenceElement)
 {
-    protect(document())->updateLayoutIgnorePendingStylesheets({ LayoutOptions::TreatContentVisibilityHiddenAsVisible, LayoutOptions::TreatContentVisibilityAutoAsVisible }, this);
+    document().updateLayoutIgnorePendingStylesheets({ LayoutOptions::TreatContentVisibilityHiddenAsVisible, LayoutOptions::TreatContentVisibilityAutoAsVisible }, this);
     return collectIntersectionOrEnclosureList(rect, referenceElement, checkEnclosureWithoutUpdatingLayout);
 }
 
 bool SVGSVGElement::checkIntersection(Ref<SVGElement>&& element, SVGRect& rect)
 {
-    protect(element->document())->updateLayoutIgnorePendingStylesheets({ LayoutOptions::TreatContentVisibilityHiddenAsVisible, LayoutOptions::TreatContentVisibilityAutoAsVisible }, element.ptr());
+    element->document().updateLayoutIgnorePendingStylesheets({ LayoutOptions::TreatContentVisibilityHiddenAsVisible, LayoutOptions::TreatContentVisibilityAutoAsVisible }, element.ptr());
     return checkIntersectionWithoutUpdatingLayout(element, rect);
 }
 
 bool SVGSVGElement::checkEnclosure(Ref<SVGElement>&& element, SVGRect& rect)
 {
-    protect(element->document())->updateLayoutIgnorePendingStylesheets({ LayoutOptions::TreatContentVisibilityHiddenAsVisible, LayoutOptions::TreatContentVisibilityAutoAsVisible }, element.ptr());
+    element->document().updateLayoutIgnorePendingStylesheets({ LayoutOptions::TreatContentVisibilityHiddenAsVisible, LayoutOptions::TreatContentVisibilityAutoAsVisible }, element.ptr());
     return checkEnclosureWithoutUpdatingLayout(element, rect);
 }
 
@@ -602,7 +606,7 @@ bool SVGSVGElement::isReplaced(const Style::ComputedStyle*) const
 Node::NeedsPostConnectionSteps SVGSVGElement::insertionSteps(InsertionType insertionType, ContainerNode& parentOfInsertedTree)
 {
     if (insertionType.connectedToDocument) {
-        Ref document = this->document();
+        GCKeepAliveRef document = this->document();
         CheckedRef svgExtensions = document->svgExtensions();
         svgExtensions->addTimeContainer(*this);
         if (!svgExtensions->areAnimationsPaused())
@@ -624,7 +628,7 @@ Node::NeedsPostConnectionSteps SVGSVGElement::insertionSteps(InsertionType inser
 void SVGSVGElement::removingSteps(RemovalType removalType, ContainerNode& oldParentOfRemovedTree)
 {
     if (removalType.disconnectedFromDocument) {
-        Ref<Document> document = this->document();
+        GCKeepAliveRef<Document> document = this->document();
         protect(document->svgExtensions())->removeTimeContainer(*this);
         pauseAnimations();
     }
@@ -889,7 +893,7 @@ AffineTransform SVGSVGElement::viewBoxToViewTransform(float viewWidth, float vie
 
 RefPtr<SVGViewElement> SVGSVGElement::findViewAnchor(StringView fragmentIdentifier) const
 {
-    return dynamicDowncast<SVGViewElement>(protect(document())->findAnchor(fragmentIdentifier));
+    return dynamicDowncast<SVGViewElement>(document().findAnchor(fragmentIdentifier));
 }
 
 SVGSVGElement* SVGSVGElement::findRootAnchor(const SVGViewElement* viewElement) const
@@ -957,13 +961,13 @@ bool SVGSVGElement::setViewForFragment(StringView fragmentIdentifier)
                 ASSERT(rootElement->m_currentViewElement->targetElement() == rootElement);
 
                 // If the viewElement has changed, remove the link from the SVGViewElement to the previously selected SVGSVGElement.
-                if (rootElement->m_currentViewElement != viewElement)
-                    protect(rootElement->m_currentViewElement)->resetTargetElement();
+                if (rootElement->m_currentViewElement.get() != viewElement)
+                    rootElement->m_currentViewElement.get()->resetTargetElement();
             }
 
-            if (rootElement->m_currentViewElement != viewElement) {
-                rootElement->m_currentViewElement = viewElement;
-                protect(rootElement->m_currentViewElement)->setTargetElement(*rootElement);
+            if (rootElement->m_currentViewElement.get() != viewElement) {
+                rootElement->m_currentViewElement.set(*rootElement, viewElement.get());
+                rootElement->m_currentViewElement.get()->setTargetElement(*rootElement);
             }
 
             rootElement->inheritViewAttributes(*viewElement);
@@ -1003,7 +1007,7 @@ void SVGSVGElement::resetViewToDefault()
         viewSpec->reset();
 
     if (!m_currentViewFragmentIdentifier.isEmpty()) {
-        if (RefPtr rootElement = findRootAnchor(m_currentViewFragmentIdentifier)) {
+        if (GCKeepAlivePtr rootElement = findRootAnchor(m_currentViewFragmentIdentifier)) {
             Ref view = rootElement->currentView();
             view->setViewBox(viewBox());
             view->setPreserveAspectRatio(preserveAspectRatio());
@@ -1107,5 +1111,15 @@ bool SVGSVGElement::supportsFocus() const
         return true;
     return SVGGraphicsElement::supportsFocus();
 }
+
+template<typename Visitor>
+void SVGSVGElement::visitGCMembers(Visitor& visitor) const
+{
+    SVGGraphicsElement::visitGCMembers(visitor);
+    m_currentViewElement.visit(visitor, *this);
+}
+
+template void SVGSVGElement::visitGCMembers(JSC::AbstractSlotVisitor&) const;
+template void SVGSVGElement::visitGCMembers(JSC::SlotVisitor&) const;
 
 }

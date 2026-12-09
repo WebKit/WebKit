@@ -117,9 +117,9 @@ PointerEvent::PointerEvent(
     , m_pointerType(event.touchTypeAtIndex(index) == PlatformTouchPoint::TouchType::Stylus ? penPointerEventType() : touchPointerEventType())
     , m_isPrimary(isPrimary)
     , m_fractionalCoordinatesAllowed(fractionalCoordinatesAllowedForType(type))
-    , m_coalescedEvents(coalescedEvents)
-    , m_predictedEvents(predictedEvents)
 {
+    m_coalescedEvents.set(*this, coalescedEvents);
+    m_predictedEvents.set(*this, predictedEvents);
     // The rotation angle is currently in the range
     // [-π, π). Convert it to range [0°, 359°]
     // and flip the direction to clockwise.

@@ -41,6 +41,7 @@
 #include "HTMLBodyElement.h"
 #include "HTMLHtmlElement.h"
 #include "HTMLNames.h"
+#include "JSRange.h"
 #include "LocalFrame.h"
 #include "LocalFrameView.h"
 #include "NodeTraversal.h"
@@ -53,7 +54,6 @@
 #include "TrustedType.h"
 #include "TypedElementDescendantIteratorInlines.h"
 #include "VisibleUnits.h"
-#include "WebCoreOpaqueRootInlines.h"
 #include "markup.h"
 #include <JavaScriptCore/AbstractSlotVisitorInlines.h>
 #include <stdio.h>
@@ -72,14 +72,15 @@ static ExceptionOr<void> processNodes(Range::ActionType, Vector<Ref<Node>>&, Nod
 static ExceptionOr<RefPtr<Node>> processContentsBetweenOffsets(Range::ActionType, RefPtr<DocumentFragment>, RefPtr<Node> container, unsigned startOffset, unsigned endOffset);
 static ExceptionOr<RefPtr<Node>> processAncestorsAndTheirSiblings(Range::ActionType, Node* container, ContentsProcessDirection, ExceptionOr<RefPtr<Node>>&& passedClonedContainer, Node* commonRoot);
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(Range);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(Range);
 
 inline Range::Range(Document& ownerDocument)
-    : m_ownerDocument(ownerDocument)
-    , m_start(ownerDocument)
-    , m_end(ownerDocument)
+    : m_ownerDocument(*this, &ownerDocument)
+    , m_start(*this, ownerDocument)
+    , m_end(*this, ownerDocument)
 {
-    protect(m_ownerDocument)->attachRange(*this);
+    // AbstractRange's constructor made this a GC root, so the document may create a WeakPtr.
+    ownerDocument.attachRange(*this);
 }
 
 Ref<Range> Range::create(Document& ownerDocument)
@@ -89,8 +90,9 @@ Ref<Range> Range::create(Document& ownerDocument)
 
 Range::~Range()
 {
+    // Runs at sweep. Must not touch the document: its weak set entry for this range was cleared
+    // when the GC found the range dead.
     ASSERT(!m_isAssociatedWithSelection);
-    protect(m_ownerDocument)->detachRange(*this);
 }
 
 Node* Range::commonAncestorContainer() const
@@ -113,19 +115,19 @@ void Range::updateAssociatedHighlight()
 {
     if (m_isAssociatedWithHighlight) {
         m_didChangeForHighlight = true;
-        protect(m_ownerDocument)->scheduleRenderingUpdate({ });
+        m_ownerDocument->scheduleRenderingUpdate({ });
     }
 }
 
 void Range::updateDocument()
 {
     Ref document = startContainer().document();
-    if (m_ownerDocument.ptr() == document.ptr())
+    if (m_ownerDocument.get() == document.ptr())
         return;
     ASSERT(!m_isAssociatedWithSelection);
-    protect(m_ownerDocument)->detachRange(*this);
-    m_ownerDocument = WTF::move(document);
-    protect(m_ownerDocument)->attachRange(*this);
+    m_ownerDocument->detachRange(*this);
+    m_ownerDocument.set(*this, WTF::move(document));
+    m_ownerDocument->attachRange(*this);
 }
 
 ExceptionOr<void> Range::setStart(Ref<Node>&& container, unsigned offset)
@@ -134,15 +136,10 @@ ExceptionOr<void> Range::setStart(Ref<Node>&& container, unsigned offset)
     if (childNode.hasException())
         return childNode.releaseException();
 
-    assertIsOwnerThread();
     bool shouldAlsoSetEnd = !is_lteq(treeOrder(BoundaryPoint(container.copyRef(), offset), makeBoundaryPoint(m_end)));
-    releaseOwnerThreadAssertion();
-    {
-        Locker locker { m_boundaryPointLock };
-        m_start.set(WTF::move(container), offset, childNode.releaseReturnValue());
-        if (shouldAlsoSetEnd)
-            m_end = m_start;
-    }
+    m_start.set(*this, WTF::move(container), offset, childNode.releaseReturnValue());
+    if (shouldAlsoSetEnd)
+        m_end.set(*this, m_start);
 
     updateAssociatedSelection();
     updateDocument();
@@ -156,15 +153,10 @@ ExceptionOr<void> Range::setEnd(Ref<Node>&& container, unsigned offset)
     if (childNode.hasException())
         return childNode.releaseException();
 
-    assertIsOwnerThread();
     bool shouldAlsoSetStart = !is_lteq(treeOrder(makeBoundaryPoint(m_start), BoundaryPoint(container.copyRef(), offset)));
-    releaseOwnerThreadAssertion();
-    {
-        Locker locker { m_boundaryPointLock };
-        m_end.set(WTF::move(container), offset, childNode.releaseReturnValue());
-        if (shouldAlsoSetStart)
-            m_start = m_end;
-    }
+    m_end.set(*this, WTF::move(container), offset, childNode.releaseReturnValue());
+    if (shouldAlsoSetStart)
+        m_start.set(*this, m_end);
 
     updateAssociatedSelection();
     updateDocument();
@@ -174,13 +166,10 @@ ExceptionOr<void> Range::setEnd(Ref<Node>&& container, unsigned offset)
 
 void Range::collapse(bool toStart)
 {
-    {
-        Locker locker { m_boundaryPointLock };
-        if (toStart)
-            m_end = m_start;
-        else
-            m_start = m_end;
-    }
+    if (toStart)
+        m_end.set(*this, m_start);
+    else
+        m_start.set(*this, m_end);
     updateAssociatedSelection();
 }
 
@@ -225,7 +214,7 @@ ExceptionOr<Range::CompareResults> Range::compareNode(Node& node) const
     // This method returns 0, 1, 2, or 3 based on if the node is before, after,
     // before and after(surrounds), or inside the range, respectively.
 
-    if (!node.isConnected() || &node.document() != m_ownerDocument.ptr()) {
+    if (!node.isConnected() || &node.document() != m_ownerDocument.get()) {
         // Match historical Firefox behavior.
         return NODE_BEFORE;
     }
@@ -236,7 +225,6 @@ ExceptionOr<Range::CompareResults> Range::compareNode(Node& node) const
         return Exception { ExceptionCode::NotFoundError };
     }
 
-    assertIsOwnerThread();
     auto startOrdering = treeOrder(nodeRange->start, makeBoundaryPoint(m_start));
     auto endOrdering = treeOrder(nodeRange->end, makeBoundaryPoint(m_end));
     if (is_gteq(startOrdering) && is_lteq(endOrdering))
@@ -252,8 +240,6 @@ ExceptionOr<Range::CompareResults> Range::compareNode(Node& node) const
 
 ExceptionOr<short> Range::compareBoundaryPoints(unsigned short how, const Range& sourceRange) const
 {
-    assertIsOwnerThread();
-    sourceRange.assertIsOwnerThread();
     const RangeBoundaryPoint* thisPoint;
     const RangeBoundaryPoint* otherPoint;
     switch (how) {
@@ -334,10 +320,9 @@ NODELETE static inline Node* childOfCommonRootBeforeOffset(Node* container, unsi
 
 ExceptionOr<RefPtr<DocumentFragment>> Range::processContents(ActionType action)
 {
-    assertIsOwnerThread();
     RefPtr<DocumentFragment> fragment;
     if (action == Extract || action == Clone)
-        fragment = DocumentFragment::create(protect(m_ownerDocument));
+        fragment = DocumentFragment::create(keepAlive(*m_ownerDocument));
 
     if (collapsed())
         return fragment;
@@ -346,8 +331,8 @@ ExceptionOr<RefPtr<DocumentFragment>> Range::processContents(ActionType action)
     ASSERT(commonRoot);
     
     if (action == Extract) {
-        Ref commonRootDocument = commonRoot->document();
-        RefPtr doctype = commonRootDocument->doctype();
+        GCKeepAliveRef commonRootDocument = commonRoot->document();
+        auto* doctype = commonRootDocument->doctype();
         if (doctype && contains(makeSimpleRange(*this), { *doctype, 0 }))
             return Exception { ExceptionCode::HierarchyRequestError };
     }
@@ -361,15 +346,15 @@ ExceptionOr<RefPtr<DocumentFragment>> Range::processContents(ActionType action)
 
     Vector<Ref<Element>> elementsToUpgrade;
     {
-        CustomElementReactionStack customElementsReactionHoldingTank(protect(commonRoot->document())->globalObject());
+        CustomElementReactionStack customElementsReactionHoldingTank(commonRoot->document().globalObject());
 
         // Since mutation events can modify the range during the process, the boundary points need to be saved.
-        RangeBoundaryPoint originalStart(m_start);
-        RangeBoundaryPoint originalEnd(m_end);
+        auto originalStart = makeBoundaryPoint(m_start);
+        auto originalEnd = makeBoundaryPoint(m_end);
 
         // what is the highest node that partially selects the start / end of the range?
-        RefPtr partialStart = highestAncestorUnderCommonRoot(&originalStart.container(), commonRoot.get());
-        RefPtr partialEnd = highestAncestorUnderCommonRoot(&originalEnd.container(), commonRoot.get());
+        GCKeepAlivePtr partialStart = highestAncestorUnderCommonRoot(originalStart.container.ptr(), commonRoot.get());
+        GCKeepAlivePtr partialEnd = highestAncestorUnderCommonRoot(originalEnd.container.ptr(), commonRoot.get());
 
         // Start and end containers are different.
         // There are three possibilities here:
@@ -392,28 +377,28 @@ ExceptionOr<RefPtr<DocumentFragment>> Range::processContents(ActionType action)
         // after any DOM mutation event, at various stages below. See webkit bug 60350.
 
         RefPtr<Node> leftContents;
-        if (&originalStart.container() != commonRoot && commonRoot->contains(originalStart.container())) {
-            auto firstResult = processContentsBetweenOffsets(action, nullptr, protect(originalStart.container()).ptr(), originalStart.offset(), originalStart.container().length());
-            auto secondResult = processAncestorsAndTheirSiblings(action, protect(originalStart.container()).ptr(), ProcessContentsForward, WTF::move(firstResult), commonRoot.get());
+        if (originalStart.container.ptr() != commonRoot && commonRoot->contains(originalStart.container.get())) {
+            auto firstResult = processContentsBetweenOffsets(action, nullptr, protect(originalStart.container.get()).ptr(), originalStart.offset, originalStart.container->length());
+            auto secondResult = processAncestorsAndTheirSiblings(action, protect(originalStart.container.get()).ptr(), ProcessContentsForward, WTF::move(firstResult), commonRoot.get());
             // FIXME: A bit peculiar that we silently ignore the exception here, but we do have at least some regression tests that rely on this behavior.
             if (!secondResult.hasException())
                 leftContents = secondResult.releaseReturnValue();
         }
 
         RefPtr<Node> rightContents;
-        if (&originalEnd.container() != commonRoot && commonRoot->contains(originalEnd.container())) {
-            auto firstResult = processContentsBetweenOffsets(action, nullptr, protect(originalEnd.container()).ptr(), 0, originalEnd.offset());
-            auto secondResult = processAncestorsAndTheirSiblings(action, protect(originalEnd.container()).ptr(), ProcessContentsBackward, WTF::move(firstResult), commonRoot.get());
+        if (originalEnd.container.ptr() != commonRoot && commonRoot->contains(originalEnd.container.get())) {
+            auto firstResult = processContentsBetweenOffsets(action, nullptr, protect(originalEnd.container.get()).ptr(), 0, originalEnd.offset);
+            auto secondResult = processAncestorsAndTheirSiblings(action, protect(originalEnd.container.get()).ptr(), ProcessContentsBackward, WTF::move(firstResult), commonRoot.get());
             // FIXME: A bit peculiar that we silently ignore the exception here, but we do have at least some regression tests that rely on this behavior.
             if (!secondResult.hasException())
                 rightContents = secondResult.releaseReturnValue();
         }
 
         // delete all children of commonRoot between the start and end container
-        RefPtr processStart = childOfCommonRootBeforeOffset(&originalStart.container(), originalStart.offset(), commonRoot.get());
-        if (processStart && &originalStart.container() != commonRoot) // processStart contains nodes before m_start.
+        GCKeepAlivePtr processStart = childOfCommonRootBeforeOffset(originalStart.container.ptr(), originalStart.offset, commonRoot.get());
+        if (processStart && originalStart.container.ptr() != commonRoot) // processStart contains nodes before m_start.
             processStart = processStart->nextSibling();
-        RefPtr processEnd = childOfCommonRootBeforeOffset(&originalEnd.container(), originalEnd.offset(), commonRoot.get());
+        GCKeepAlivePtr processEnd = childOfCommonRootBeforeOffset(originalEnd.container.ptr(), originalEnd.offset, commonRoot.get());
 
         // Collapse the range, making sure that the result is not within a node that was partially selected.
         if (action == Extract || action == Delete) {
@@ -441,9 +426,9 @@ ExceptionOr<RefPtr<DocumentFragment>> Range::processContents(ActionType action)
         // If the original end container was disconnected from the common root (e.g. by a mutation
         // event during left contents processing), processEnd will be null and the loop below would
         // extract all remaining siblings, including nodes beyond the original range.
-        if (processStart && (processEnd || commonRoot->contains(originalEnd.container()))) {
+        if (processStart && (processEnd || commonRoot->contains(originalEnd.container.get()))) {
             Vector<Ref<Node>> nodes;
-            for (RefPtr node = processStart.get(); node && node != processEnd; node = node->nextSibling())
+            for (auto* node = processStart.get(); node && node != processEnd; node = node->nextSibling())
                 nodes.append(*node);
             auto result = processNodes(action, nodes, commonRoot.get(), fragment.get());
             if (result.hasException())
@@ -457,12 +442,12 @@ ExceptionOr<RefPtr<DocumentFragment>> Range::processContents(ActionType action)
         }
 
         HashSet<Ref<Element>> elementSet;
-        for (Ref element : customElementsReactionHoldingTank.takeElements())
-            elementSet.add(element.get());
+        for (Element& element : customElementsReactionHoldingTank.takeElements())
+            elementSet.add(element);
         if (!elementSet.isEmpty()) {
-            for (Ref element : descendantsOfType<Element>(*fragment)) {
-                if (elementSet.contains(element.get()))
-                    elementsToUpgrade.append(element.get());
+            for (auto& element : descendantsOfType<Element>(*fragment)) {
+                if (elementSet.contains(element))
+                    elementsToUpgrade.append(element);
             }
         }
     }
@@ -497,11 +482,11 @@ static ExceptionOr<RefPtr<Node>> processContentsBetweenOffsets(Range::ActionType
     case NodeType::Text:
     case NodeType::CDATASection:
     case NodeType::Comment: {
-        Ref dataNode = uncheckedDowncast<CharacterData>(*container);
-        endOffset = std::min(endOffset, dataNode->length());
+        auto& dataNode = uncheckedDowncast<CharacterData>(*container);
+        endOffset = std::min(endOffset, dataNode.length());
         startOffset = std::min(startOffset, endOffset);
         if (action == Range::Extract || action == Range::Clone) {
-            Ref characters = uncheckedDowncast<CharacterData>(dataNode->cloneNode(CloneSubtree::Yes));
+            Ref characters = uncheckedDowncast<CharacterData>(dataNode.cloneNode(CloneSubtree::Yes));
             auto deleteResult = deleteCharacterData(characters, startOffset, endOffset);
             if (deleteResult.hasException())
                 return deleteResult.releaseException();
@@ -514,18 +499,18 @@ static ExceptionOr<RefPtr<Node>> processContentsBetweenOffsets(Range::ActionType
                 result = WTF::move(characters);
         }
         if (action == Range::Extract || action == Range::Delete) {
-            auto deleteResult = dataNode->deleteData(startOffset, endOffset - startOffset);
+            auto deleteResult = dataNode.deleteData(startOffset, endOffset - startOffset);
             if (deleteResult.hasException())
                 return deleteResult.releaseException();
         }
         break;
     }
     case NodeType::ProcessingInstruction: {
-        Ref instruction = uncheckedDowncast<ProcessingInstruction>(*container);
-        endOffset = std::min(endOffset, instruction->data().length());
+        auto& instruction = uncheckedDowncast<ProcessingInstruction>(*container);
+        endOffset = std::min(endOffset, instruction.data().length());
         startOffset = std::min(startOffset, endOffset);
         if (action == Range::Extract || action == Range::Clone) {
-            Ref processingInstruction = uncheckedDowncast<ProcessingInstruction>(instruction->cloneNode(CloneSubtree::Yes));
+            Ref processingInstruction = uncheckedDowncast<ProcessingInstruction>(instruction.cloneNode(CloneSubtree::Yes));
             processingInstruction->setData(processingInstruction->data().substring(startOffset, endOffset - startOffset));
             if (fragment) {
                 result = fragment;
@@ -536,8 +521,8 @@ static ExceptionOr<RefPtr<Node>> processContentsBetweenOffsets(Range::ActionType
                 result = WTF::move(processingInstruction);
         }
         if (action == Range::Extract || action == Range::Delete) {
-            auto data = makeStringByRemoving(instruction->data(), startOffset, endOffset - startOffset);
-            instruction->setData(WTF::move(data));
+            auto data = makeStringByRemoving(instruction.data(), startOffset, endOffset - startOffset);
+            instruction.setData(WTF::move(data));
         }
         break;
     }
@@ -555,7 +540,7 @@ static ExceptionOr<RefPtr<Node>> processContentsBetweenOffsets(Range::ActionType
         }
         Vector<Ref<Node>> nodes;
         {
-            CheckedPtr n = container->firstChild();
+            auto* n = container->firstChild();
             for (unsigned i = startOffset; n && i; i--)
                 n = n->nextSibling();
             for (unsigned i = startOffset; n && i < endOffset; i++, n = n->nextSibling()) {
@@ -608,7 +593,7 @@ ExceptionOr<RefPtr<Node>> processAncestorsAndTheirSiblings(Range::ActionType act
     RefPtr clonedContainer = passedClonedContainer.releaseReturnValue();
 
     Vector<Ref<ContainerNode>> ancestors;
-    for (CheckedPtr<ContainerNode> ancestor = container->parentNode(); ancestor && ancestor != commonRoot; ancestor = ancestor->parentNode())
+    for (ContainerNode* ancestor = container->parentNode(); ancestor && ancestor != commonRoot; ancestor = ancestor->parentNode())
         ancestors.append(*ancestor);
 
     RefPtr firstChildInAncestorToProcess = direction == ProcessContentsForward ? container->nextSibling() : container->previousSibling();
@@ -633,11 +618,11 @@ ExceptionOr<RefPtr<Node>> processAncestorsAndTheirSiblings(Range::ActionType act
         ASSERT(!firstChildInAncestorToProcess || firstChildInAncestorToProcess->parentNode() == ancestor.ptr());
         
         Vector<Ref<Node>> nodes;
-        for (CheckedPtr child = firstChildInAncestorToProcess.get(); child;
+        for (auto* child = firstChildInAncestorToProcess.get(); child;
             child = (direction == ProcessContentsForward) ? child->nextSibling() : child->previousSibling())
             nodes.append(*child);
 
-        for (Ref child : nodes) {
+        for (GCKeepAliveRef child : nodes) {
             switch (action) {
             case Range::Delete: {
                 auto result = ancestor->removeChild(child.get());
@@ -697,7 +682,7 @@ ExceptionOr<void> Range::insertNode(Ref<Node>&& node)
 
     if (startContainerNodeType == NodeType::Comment || startContainerNodeType == NodeType::ProcessingInstruction)
         return Exception { ExceptionCode::HierarchyRequestError };
-    RefPtr startContainerText = dynamicDowncast<Text>(startContainer());
+    GCKeepAlivePtr startContainerText = dynamicDowncast<Text>(startContainer());
     if (startContainerText && !startContainer().parentNode())
         return Exception { ExceptionCode::HierarchyRequestError };
     if (node.ptr() == &startContainer())
@@ -747,8 +732,8 @@ String Range::toString() const
 {
     auto range = makeSimpleRange(*this);
     StringBuilder builder;
-    for (Ref node : intersectingNodes(range)) {
-        if (RefPtr text = dynamicDowncast<Text>(node.get())) {
+    for (GCKeepAliveRef node : intersectingNodes(range)) {
+        if (GCKeepAlivePtr text = dynamicDowncast<Text>(node.get())) {
             auto offsetRange = characterDataOffsetRange(range, node);
             builder.appendSubstring(text->data(), offsetRange.start, offsetRange.end - offsetRange.start);
         }
@@ -760,7 +745,7 @@ String Range::toString() const
 ExceptionOr<Ref<DocumentFragment>> Range::createContextualFragment(Variant<Ref<TrustedHTML>, String>&& markup)
 {
     Ref node = startContainer();
-    auto stringValueHolder = trustedTypeCompliantString(protect(node->document().contextDocument()), WTF::move(markup), "Range createContextualFragment"_s);
+    auto stringValueHolder = trustedTypeCompliantString(node->document().contextDocument(), WTF::move(markup), "Range createContextualFragment"_s);
 
     if (stringValueHolder.hasException())
         return stringValueHolder.releaseException();
@@ -768,12 +753,12 @@ ExceptionOr<Ref<DocumentFragment>> Range::createContextualFragment(Variant<Ref<T
     RefPtr<Element> element;
     if (isAnyOf<Document, DocumentFragment>(node))
         element = nullptr;
-    else if (RefPtr maybeElement = dynamicDowncast<Element>(node.ptr()))
+    else if (auto* maybeElement = dynamicDowncast<Element>(node.ptr()))
         element = maybeElement;
     else
         element = node->parentElement();
     if (!element || (element->document().isHTMLDocument() && is<HTMLHtmlElement>(*element)))
-        element = HTMLBodyElement::create(protect(node->document()));
+        element = HTMLBodyElement::create(keepAlive(node->document()));
     return WebCore::createContextualFragment(*element, stringValueHolder.releaseReturnValue(), { ParserContentPolicy::AllowScriptingContent, ParserContentPolicy::DoNotMarkAlreadyStarted });
 }
 
@@ -806,8 +791,7 @@ ExceptionOr<RefPtr<Node>> Range::checkNodeOffsetPair(Node& node, unsigned offset
 
 Ref<Range> Range::cloneRange() const
 {
-    assertIsOwnerThread();
-    auto result = create(m_ownerDocument);
+    auto result = create(*m_ownerDocument);
     result->setStart(protect(startContainer()), m_start.offset());
     result->setEnd(protect(endContainer()), m_end.offset());
     return result;
@@ -853,11 +837,8 @@ ExceptionOr<void> Range::selectNodeContents(Node& node)
 {
     if (node.isDocumentTypeNode())
         return Exception { ExceptionCode::InvalidNodeTypeError };
-    {
-        Locker locker { m_boundaryPointLock };
-        m_start.setToBeforeContents(node);
-        m_end.setToAfterContents(node);
-    }
+    m_start.setToBeforeContents(*this, node);
+    m_end.setToAfterContents(*this, node);
     updateAssociatedSelection();
     updateDocument();
     return { };
@@ -866,7 +847,7 @@ ExceptionOr<void> Range::selectNodeContents(Node& node)
 // https://dom.spec.whatwg.org/#dom-range-surroundcontents
 ExceptionOr<void> Range::surroundContents(Node& newParent)
 {
-    Ref protectedNewParent = newParent;
+    GCKeepAliveRef protectedNewParent = newParent;
 
     // Step 1: If a non-Text node is partially contained in the context object, then throw an InvalidStateError.
     RefPtr startNonTextContainer = startContainer();
@@ -899,7 +880,7 @@ ExceptionOr<void> Range::surroundContents(Node& newParent)
         return fragment.releaseException();
 
     // Step 4: If newParent has children, replace all with null within newParent.
-    if (RefPtr containerNode = dynamicDowncast<ContainerNode>(newParent); containerNode && containerNode->hasChildNodes())
+    if (auto* containerNode = dynamicDowncast<ContainerNode>(newParent); containerNode && containerNode->hasChildNodes())
         containerNode->replaceAll(nullptr);
 
     // Step 5: Insert newParent into context object.
@@ -927,12 +908,11 @@ ExceptionOr<void> Range::setStartBefore(Node& node)
 #if ENABLE(TREE_DEBUGGING)
 String Range::debugDescription() const
 {
-    assertIsOwnerThread();
     return makeString("from offset "_s, m_start.offset(), " of "_s, startContainer().debugDescription(), " to offset "_s, m_end.offset(), " of "_s, endContainer().debugDescription());
 }
 #endif
 
-NODELETE static inline void boundaryNodeChildrenChanged(Locker<Lock>&, RangeBoundaryPoint& boundary, ContainerNode& container)
+NODELETE static inline void boundaryNodeChildrenChanged(GCOwner, RangeBoundaryPoint& boundary, ContainerNode& container)
 {
     if (boundary.childBefore() && &boundary.container() == &container)
         boundary.invalidateOffset();
@@ -940,62 +920,58 @@ NODELETE static inline void boundaryNodeChildrenChanged(Locker<Lock>&, RangeBoun
 
 void Range::nodeChildrenChanged(ContainerNode& container)
 {
-    ASSERT(&container.document() == m_ownerDocument.ptr());
-    Locker locker { m_boundaryPointLock };
-    boundaryNodeChildrenChanged(locker, m_start, container);
-    boundaryNodeChildrenChanged(locker, m_end, container);
+    ASSERT(&container.document() == m_ownerDocument.get());
+    boundaryNodeChildrenChanged(*this, m_start, container);
+    boundaryNodeChildrenChanged(*this, m_end, container);
     m_didChangeForHighlight = true;
 }
 
-static inline void boundaryNodeChildrenWillBeRemoved(Locker<Lock>&, RangeBoundaryPoint& boundary, ContainerNode& containerOfNodesToBeRemoved)
+static inline void boundaryNodeChildrenWillBeRemoved(GCOwner owner, RangeBoundaryPoint& boundary, ContainerNode& containerOfNodesToBeRemoved)
 {
     if (containerOfNodesToBeRemoved.contains(&boundary.container()))
-        boundary.setToBeforeContents(containerOfNodesToBeRemoved);
+        boundary.setToBeforeContents(owner, containerOfNodesToBeRemoved);
 }
 
 void Range::nodeChildrenWillBeRemoved(ContainerNode& container)
 {
-    ASSERT(&container.document() == m_ownerDocument.ptr());
-    Locker locker { m_boundaryPointLock };
-    boundaryNodeChildrenWillBeRemoved(locker, m_start, container);
-    boundaryNodeChildrenWillBeRemoved(locker, m_end, container);
+    ASSERT(&container.document() == m_ownerDocument.get());
+    boundaryNodeChildrenWillBeRemoved(*this, m_start, container);
+    boundaryNodeChildrenWillBeRemoved(*this, m_end, container);
     m_didChangeForHighlight = true;
 }
 
-static inline void boundaryNodeWillBeRemoved(Locker<Lock>&, RangeBoundaryPoint& boundary, Node& nodeToBeRemoved)
+static inline void boundaryNodeWillBeRemoved(GCOwner owner, RangeBoundaryPoint& boundary, Node& nodeToBeRemoved)
 {
     if (boundary.childBefore() == &nodeToBeRemoved)
-        boundary.childBeforeWillBeRemoved();
+        boundary.childBeforeWillBeRemoved(owner);
     else if (nodeToBeRemoved.contains(&boundary.container()))
-        boundary.setToBeforeNode(nodeToBeRemoved);
+        boundary.setToBeforeNode(owner, nodeToBeRemoved);
 }
 
 void Range::nodeWillBeRemoved(Node& node)
 {
-    ASSERT(&node.document() == m_ownerDocument.ptr());
-    ASSERT(&node != m_ownerDocument.ptr());
+    ASSERT(&node.document() == m_ownerDocument.get());
+    ASSERT(&node != m_ownerDocument.get());
     ASSERT(node.parentNode());
 
-    Locker locker { m_boundaryPointLock };
-    boundaryNodeWillBeRemoved(locker, m_start, node);
-    boundaryNodeWillBeRemoved(locker, m_end, node);
+    boundaryNodeWillBeRemoved(*this, m_start, node);
+    boundaryNodeWillBeRemoved(*this, m_end, node);
     m_didChangeForHighlight = true;
 }
 
 bool Range::parentlessNodeMovedToNewDocumentAffectsRange(Node& node)
 {
-    assertIsOwnerThread();
     return node.isShadowIncludingInclusiveAncestorOf(&m_start.container());
 }
 
 void Range::updateRangeForParentlessNodeMovedToNewDocument(Node& node)
 {
-    protect(m_ownerDocument)->detachRange(*this);
-    m_ownerDocument = node.document();
-    protect(m_ownerDocument)->attachRange(*this);
+    m_ownerDocument->detachRange(*this);
+    m_ownerDocument.set(*this, &node.document());
+    m_ownerDocument->attachRange(*this);
 }
 
-NODELETE static inline void boundaryTextInserted(Locker<Lock>&, RangeBoundaryPoint& boundary, Node& text, unsigned offset, unsigned length)
+NODELETE static inline void boundaryTextInserted(GCOwner, RangeBoundaryPoint& boundary, Node& text, unsigned offset, unsigned length)
 {
     if (&boundary.container() != &text)
         return;
@@ -1007,14 +983,13 @@ NODELETE static inline void boundaryTextInserted(Locker<Lock>&, RangeBoundaryPoi
 
 void Range::textInserted(Node& text, unsigned offset, unsigned length)
 {
-    ASSERT(&text.document() == m_ownerDocument.ptr());
-    Locker locker { m_boundaryPointLock };
-    boundaryTextInserted(locker, m_start, text, offset, length);
-    boundaryTextInserted(locker, m_end, text, offset, length);
+    ASSERT(&text.document() == m_ownerDocument.get());
+    boundaryTextInserted(*this, m_start, text, offset, length);
+    boundaryTextInserted(*this, m_end, text, offset, length);
     m_didChangeForHighlight = true;
 }
 
-NODELETE static inline void boundaryTextRemoved(Locker<Lock>&, RangeBoundaryPoint& boundary, Node& text, unsigned offset, unsigned length)
+NODELETE static inline void boundaryTextRemoved(GCOwner, RangeBoundaryPoint& boundary, Node& text, unsigned offset, unsigned length)
 {
     if (&boundary.container() != &text)
         return;
@@ -1029,44 +1004,42 @@ NODELETE static inline void boundaryTextRemoved(Locker<Lock>&, RangeBoundaryPoin
 
 void Range::textRemoved(Node& text, unsigned offset, unsigned length)
 {
-    ASSERT(&text.document() == m_ownerDocument.ptr());
-    Locker locker { m_boundaryPointLock };
-    boundaryTextRemoved(locker, m_start, text, offset, length);
-    boundaryTextRemoved(locker, m_end, text, offset, length);
+    ASSERT(&text.document() == m_ownerDocument.get());
+    boundaryTextRemoved(*this, m_start, text, offset, length);
+    boundaryTextRemoved(*this, m_end, text, offset, length);
     m_didChangeForHighlight = true;
 }
 
-static inline void boundaryTextNodesMerged(Locker<Lock>&, RangeBoundaryPoint& boundary, NodeWithIndex& oldNode, unsigned offset)
+static inline void boundaryTextNodesMerged(GCOwner owner, RangeBoundaryPoint& boundary, NodeWithIndex& oldNode, unsigned offset)
 {
     if (&boundary.container() == oldNode.node())
-        boundary.set(protect(oldNode.node()->previousSibling()).releaseNonNull(), boundary.offset() + offset, nullptr);
+        boundary.set(owner, protect(oldNode.node()->previousSibling()).releaseNonNull(), boundary.offset() + offset, nullptr);
     else if (&boundary.container() == oldNode.node()->parentNode() && boundary.offset() == static_cast<unsigned>(oldNode.index()))
-        boundary.set(protect(oldNode.node()->previousSibling()).releaseNonNull(), offset, nullptr);
+        boundary.set(owner, protect(oldNode.node()->previousSibling()).releaseNonNull(), offset, nullptr);
 }
 
 void Range::textNodesMerged(NodeWithIndex& oldNode, unsigned offset)
 {
     ASSERT(oldNode.node());
-    ASSERT(&oldNode.node()->document() == m_ownerDocument.ptr());
+    ASSERT(&oldNode.node()->document() == m_ownerDocument.get());
     ASSERT(oldNode.node()->parentNode());
     ASSERT(oldNode.node()->isTextNode());
     ASSERT(oldNode.node()->previousSibling());
     ASSERT(oldNode.node()->previousSibling()->isTextNode());
-    Locker locker { m_boundaryPointLock };
-    boundaryTextNodesMerged(locker, m_start, oldNode, offset);
-    boundaryTextNodesMerged(locker, m_end, oldNode, offset);
+    boundaryTextNodesMerged(*this, m_start, oldNode, offset);
+    boundaryTextNodesMerged(*this, m_end, oldNode, offset);
     m_didChangeForHighlight = true;
 }
 
-static inline void boundaryTextNodesSplit(Locker<Lock>&, RangeBoundaryPoint& boundary, Text& oldNode)
+static inline void boundaryTextNodesSplit(GCOwner owner, RangeBoundaryPoint& boundary, Text& oldNode)
 {
-    RefPtr parent = oldNode.parentNode();
+    GCKeepAlivePtr parent = oldNode.parentNode();
     if (&boundary.container() == &oldNode) {
         unsigned splitOffset = oldNode.length();
         unsigned boundaryOffset = boundary.offset();
         if (boundaryOffset > splitOffset) {
             if (parent)
-                boundary.set(protect(oldNode.nextSibling()).releaseNonNull(), boundaryOffset - splitOffset, nullptr);
+                boundary.set(owner, protect(oldNode.nextSibling()).releaseNonNull(), boundaryOffset - splitOffset, nullptr);
             else
                 boundary.setOffset(splitOffset);
         }
@@ -1077,18 +1050,17 @@ static inline void boundaryTextNodesSplit(Locker<Lock>&, RangeBoundaryPoint& bou
     if (&boundary.container() == parent && boundary.childBefore() == &oldNode) {
         RefPtr newChild = oldNode.nextSibling();
         ASSERT(newChild);
-        boundary.setToAfterNode(newChild.releaseNonNull());
+        boundary.setToAfterNode(owner, newChild.releaseNonNull());
     }
 }
 
 void Range::textNodeSplit(Text& oldNode)
 {
-    ASSERT(&oldNode.document() == m_ownerDocument.ptr());
+    ASSERT(&oldNode.document() == m_ownerDocument.get());
     ASSERT(!oldNode.parentNode() || oldNode.nextSibling());
     ASSERT(!oldNode.parentNode() || oldNode.nextSibling()->isTextNode());
-    Locker locker { m_boundaryPointLock };
-    boundaryTextNodesSplit(locker, m_start, oldNode);
-    boundaryTextNodesSplit(locker, m_end, oldNode);
+    boundaryTextNodesSplit(*this, m_start, oldNode);
+    boundaryTextNodesSplit(*this, m_end, oldNode);
     m_didChangeForHighlight = true;
 }
 
@@ -1126,15 +1098,15 @@ ExceptionOr<void> Range::expand(const String& unit)
 static void updateLayoutForRangeBoundingRect(const SimpleRange& simpleRange)
 {
     OptionSet<LayoutOptions> layoutOptions;
-    RefPtr<const Element> context;
-    if (RefPtr commonAncestor = commonInclusiveAncestor<ComposedTree>(simpleRange)) {
+    const Element* context = nullptr;
+    if (GCKeepAlivePtr commonAncestor = commonInclusiveAncestor<ComposedTree>(simpleRange)) {
         context = dynamicDowncast<Element>(commonAncestor.get());
         if (!context)
             context = commonAncestor->parentElementInComposedTree();
         if (context)
             layoutOptions = { LayoutOptions::TreatContentVisibilityHiddenAsVisible, LayoutOptions::TreatContentVisibilityAutoAsVisible };
     }
-    protect(simpleRange.start.document())->updateLayoutIgnorePendingStylesheets(layoutOptions, context.get());
+    simpleRange.start.document().updateLayoutIgnorePendingStylesheets(layoutOptions, context);
 }
 
 Ref<DOMRectList> Range::getClientRects() const
@@ -1200,7 +1172,7 @@ std::optional<SimpleRange> makeSimpleRange(const RefPtr<Range>& range)
 
 Ref<Range> createLiveRange(const SimpleRange& range)
 {
-    Ref result = Range::create(protect(range.start.document()));
+    Ref result = Range::create(range.start.document());
     setBothEndpoints(result, range);
     return result;
 }
@@ -1210,14 +1182,6 @@ RefPtr<Range> createLiveRange(const std::optional<SimpleRange>& range)
     if (!range)
         return nullptr;
     return createLiveRange(*range);
-}
-
-void Range::visitNodesInGCThread(JSC::AbstractSlotVisitor& visitor) const
-{
-    Locker locker { m_boundaryPointLock };
-    // Cannot ref on the GC thread.
-    SUPPRESS_UNCOUNTED_ARG addWebCoreOpaqueRoot(visitor, m_start.container());
-    SUPPRESS_UNCOUNTED_ARG addWebCoreOpaqueRoot(visitor, m_end.container());
 }
 
 } // namespace WebCore

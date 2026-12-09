@@ -1,0 +1,10 @@
+Tests that a garbage collection inside a Subscriber's teardown callback completes (the teardowns must not run with the lock the collector takes to visit them), and that the teardowns that have not run yet survive it.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS results.join(', ') is "first teardown false, second teardown true"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

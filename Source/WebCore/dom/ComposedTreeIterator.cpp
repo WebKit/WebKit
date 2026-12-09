@@ -44,7 +44,7 @@ String composedTreeAsText(ContainerNode& root, ComposedTreeAsTextMode mode)
             stream << "\n";
             continue;
         }
-        Ref element = downcast<Element>(*it);
+        GCKeepAliveRef element = downcast<Element>(*it);
         stream << element->localName();
         if (element->shadowRoot())
             stream << " (shadow root)";
@@ -66,7 +66,7 @@ String composedTreeAsTextFromNode(ContainerNode& root, Node& startNode)
             stream << "#text\n";
             continue;
         }
-        Ref element = downcast<Element>(*it);
+        GCKeepAliveRef element = downcast<Element>(*it);
         stream << element->localName();
         if (element->shadowRoot())
             stream << " (shadow root)";

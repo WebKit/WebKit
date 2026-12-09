@@ -26,7 +26,10 @@
 
 #pragma once
 
+#include <WebCore/GCOwnedRef.h>
 #include <WebCore/HitTestSource.h>
+#include <WebCore/NodeLink.h>
+#include <WebCore/JSValueInWrappedObject.h>
 #include <wtf/CheckedRef.h>
 #include <wtf/Forward.h>
 #include <wtf/NoVirtualDestructorBase.h>
@@ -104,7 +107,7 @@ public:
     void addElementByName(const AtomString&, Element&);
     void removeElementByName(const AtomString&, Element&);
 
-    NODELETE Document& documentScope() const { return m_documentScope.get(); }
+    NODELETE Document& documentScope() const { return *m_documentScope.get(); }
     static constexpr ptrdiff_t documentScopeMemoryOffset() { return OBJECT_OFFSETOF(TreeScope, m_documentScope); }
 
     // https://dom.spec.whatwg.org/#retarget
@@ -148,6 +151,9 @@ public:
     JSC::JSValue adoptedStyleSheetWrapper(JSDOMGlobalObject&);
     NODELETE std::span<const Ref<CSSStyleSheet>> adoptedStyleSheets() const;
     ExceptionOr<void> setAdoptedStyleSheets(Vector<Ref<CSSStyleSheet>>&&);
+    // The [CachedAttribute] adoptedStyleSheets slot the JSDocument and JSShadowRoot wrappers had (phase3-spec §3.5).
+    JSValueInWrappedObject& cachedAdoptedStyleSheets() LIFETIME_BOUND { return m_cachedAdoptedStyleSheets; }
+    const JSValueInWrappedObject& cachedAdoptedStyleSheets() const LIFETIME_BOUND { return m_cachedAdoptedStyleSheets; }
 
     void addSVGResource(const AtomString& id, LegacyRenderSVGResourceContainer&);
     void removeSVGResource(const AtomString& id, LegacyRenderSVGResourceContainer&);
@@ -173,6 +179,13 @@ protected:
     void destroyTreeScopeData();
     inline void setDocumentScope(Document&);
 
+    // GC thread, from Document/ShadowRoot::visitGCMembers. A document's scope is itself and it has no parent scope.
+    template<typename Visitor> void visitTreeScopeGCMembers(Visitor& visitor) const
+    {
+        m_documentScope.visit(visitor);
+        m_parentTreeScope.visit(visitor);
+    }
+
     RefPtr<Node> nodeFromPoint(const LayoutPoint& clientPoint, LayoutPoint* localPoint, HitTestSource);
 
 private:
@@ -182,9 +195,11 @@ private:
     SVGResourcesMap& svgResourcesMap() const;
     bool isElementWithPendingSVGResources(SVGElement&) const;
 
-    const CheckedRef<ContainerNode> m_rootNode;
-    std::reference_wrapper<Document> m_documentScope;
-    CheckedPtr<TreeScope> m_parentTreeScope;
+    // The Document or ShadowRoot this TreeScope is a base of (phase3-spec §4.1).
+    const GCOwnedRef<ContainerNode> m_rootNode;
+    // Never null. Traced by shadow roots; a Document's points to itself.
+    NodeLink<Document> m_documentScope;
+    NodeLink<TreeScope> m_parentTreeScope;
 
     RefPtr<CustomElementRegistry> m_customElementRegistry;
 
@@ -200,6 +215,8 @@ private:
     const RefPtr<CSSStyleSheetObservableArray> m_adoptedStyleSheets;
 
     const std::unique_ptr<SVGResourcesMap> m_svgResourcesMap;
+
+    JSValueInWrappedObject m_cachedAdoptedStyleSheets;
 };
 
 NODELETE TreeScope* commonTreeScope(Node*, Node*);

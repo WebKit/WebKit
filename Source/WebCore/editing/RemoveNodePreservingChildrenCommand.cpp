@@ -43,14 +43,14 @@ RemoveNodePreservingChildrenCommand::RemoveNodePreservingChildrenCommand(Ref<Nod
 void RemoveNodePreservingChildrenCommand::doApply()
 {
     Vector<Ref<Node>> children;
-    RefPtr parent { m_node->parentNode() };
+    GCKeepAlivePtr parent { m_node->parentNode() };
     if (!parent || (m_shouldAssumeContentIsAlwaysEditable == DoNotAssumeContentIsAlwaysEditable && !isEditableNode(*parent)))
         return;
 
     if (m_shouldAssumeContentIsAlwaysEditable == DoNotAssumeContentIsAlwaysEditable && !isEditableNode(m_node) && m_node->renderer())
         return;
 
-    for (RefPtr child = m_node->firstChild(); child; child = child->nextSibling())
+    for (auto* child = m_node->firstChild(); child; child = child->nextSibling())
         children.append(*child);
 
     size_t size = children.size();

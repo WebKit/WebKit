@@ -37,7 +37,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(ExtendableMessageEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(ExtendableMessageEvent);
 
 static JSC::Strong<JSC::JSObject> createWrapperAndSetData(JSC::JSGlobalObject& globalObject, ExtendableMessageEvent& event, JSC::JSValue value)
 {
@@ -46,13 +46,14 @@ static JSC::Strong<JSC::JSObject> createWrapperAndSetData(JSC::JSGlobalObject& g
 
     JSC::JSLockHolder locker(vm);
     JSC::Strong<JSC::JSObject> strongWrapper(vm, downcast<JSC::JSObject>(toJSNewlyCreated<IDLInterface<ExtendableMessageEvent>>(globalObject,  downcast<JSDOMGlobalObject>(globalObject), Ref { event })));
-    event.data().set(globalObject, strongWrapper.get(), value);
+    event.data().set(globalObject, gcCell(event), value);
 
     return strongWrapper;
 }
 
 auto ExtendableMessageEvent::create(JSC::JSGlobalObject& globalObject, const AtomString& type, const Init& initializer, IsTrusted isTrusted) -> ExtendableMessageEventWithStrongData
 {
+    EventAllocationScope allocationScope(globalObject);
     Ref event = adoptRef(*new ExtendableMessageEvent(type, initializer, isTrusted));
     auto strongWrapper = createWrapperAndSetData(globalObject, event.get(), initializer.data);
 
@@ -68,6 +69,7 @@ auto ExtendableMessageEvent::create(JSC::JSGlobalObject& globalObject, Vector<Re
 
     auto deserialized = data->deserialize(globalObject, &globalObject, ports, SerializationErrorMode::NonThrowing, &didFail);
 
+    EventAllocationScope allocationScope(globalObject);
     Ref event = adoptRef(*new ExtendableMessageEvent(didFail ? eventNames().messageerrorEvent : eventNames().messageEvent, WTF::move(origin), lastEventId, WTF::move(source), WTF::move(ports)));
     auto strongWrapper = createWrapperAndSetData(globalObject, event.get(), deserialized);
 

@@ -751,12 +751,12 @@ bool DocumentThreadableLoader::isAllowedRedirect(const URL& url)
 
 SecurityOrigin& DocumentThreadableLoader::securityOrigin() const
 {
-    return m_origin ? *m_origin : protect(*m_document)->securityOrigin();
+    return m_origin ? *m_origin : m_document->securityOrigin();
 }
 
 Ref<SecurityOrigin> DocumentThreadableLoader::topOrigin() const
 {
-    return protect(*m_document)->topOrigin();
+    return m_document->topOrigin();
 }
 
 const ContentSecurityPolicy& DocumentThreadableLoader::contentSecurityPolicy() const
@@ -764,7 +764,7 @@ const ContentSecurityPolicy& DocumentThreadableLoader::contentSecurityPolicy() c
     if (m_contentSecurityPolicy)
         return *m_contentSecurityPolicy.get();
 
-    return *(protect(*m_document)->contentSecurityPolicy());
+    return *(m_document->contentSecurityPolicy());
 }
 
 const CrossOriginEmbedderPolicy& DocumentThreadableLoader::crossOriginEmbedderPolicy() const

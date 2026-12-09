@@ -50,7 +50,7 @@ private:
     StyleRuleType styleRuleType() const final { return StyleRuleType::FunctionDeclarations; }
 
     Ref<StyleRuleFunctionDeclarations> m_styleRule;
-    const RefPtr<CSSFunctionDescriptors> m_descriptorsCSSOMWrapper;
+    WeakPtr<CSSFunctionDescriptors> m_descriptorsCSSOMWrapper; // A GC object: the rule holds it weakly (CSSStyleDeclaration.h).
 };
 
 } // namespace WebCore

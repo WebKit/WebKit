@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include <WebCore/GCOwnedRef.h>
 #include "ModuleScriptLoader.h"
 #include "ModuleScriptLoaderClient.h"
 #include <JavaScriptCore/JSCJSValue.h>
@@ -80,7 +81,7 @@ private:
     URL responseURLFromRequestURL(const String& requestURL);
     URL baseURLForScriptWithoutURL();
 
-    const CheckedRef<ScriptExecutionContext> m_context;
+    const GCOwnedRef<ScriptExecutionContext> m_context; // The owner (a Document or a worker or worklet global scope).
     MemoryCompactRobinHoodHashMap<String, URL> m_requestURLToResponseURLMap;
     HashSet<Ref<ModuleScriptLoader>> m_loaders;
     OwnerType m_ownerType;

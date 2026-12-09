@@ -58,7 +58,7 @@
 #include "ImageUtilities.h"
 #include "InspectorInstrumentation.h"
 #include "JSDOMConvertDictionary.h"
-#include "JSNodeCustomInlines.h"
+#include "JSHTMLCanvasElement.h"
 #include "LocalFrame.h"
 #include "LocalFrameLoaderClient.h"
 #include "Logging.h"
@@ -109,9 +109,15 @@
 #include <pal/cf/CoreMediaSoftLink.h>
 #endif
 
+#include "WebCoreOpaqueRootInlines.h"
+#include <JavaScriptCore/AbstractSlotVisitorInlines.h>
+#include <JavaScriptCore/SlotVisitorInlines.h>
+
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLCanvasElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLCanvasElement);
+
+static_assert(gcWeakPtrBasesAreValid<HTMLCanvasElement>());
 
 using namespace HTMLNames;
 
@@ -127,16 +133,16 @@ HTMLCanvasElement::HTMLCanvasElement(const QualifiedName& tagName, Document& doc
     ASSERT(hasTagName(canvasTag));
 }
 
-Ref<HTMLCanvasElement> HTMLCanvasElement::create(Document& document)
+HTMLCanvasElement& HTMLCanvasElement::create(Document& document)
 {
-    auto canvas = adoptRef(*new HTMLCanvasElement(canvasTag, document));
+    GCKeepAliveRef canvas = *new HTMLCanvasElement(canvasTag, document);
     canvas->suspendIfNeeded();
     return canvas;
 }
 
-Ref<HTMLCanvasElement> HTMLCanvasElement::create(const QualifiedName& tagName, Document& document)
+HTMLCanvasElement& HTMLCanvasElement::create(const QualifiedName& tagName, Document& document)
 {
-    auto canvas = adoptRef(*new HTMLCanvasElement(tagName, document));
+    GCKeepAliveRef canvas = *new HTMLCanvasElement(tagName, document);
     canvas->suspendIfNeeded();
     return canvas;
 }
@@ -147,8 +153,11 @@ HTMLCanvasElement::~HTMLCanvasElement()
     // downcasts the CanvasBase object to HTMLCanvasElement. That invokes virtual methods, which should be
     // avoided in destructors, but works as long as it's done before HTMLCanvasElement destructs completely.
     notifyObserversCanvasDestroyed();
-    removeCanvasNeedingPreparationForDisplayOrFlush();
-    protect(document())->cancelCanvasPaintEvent(*this);
+    // At sweep the observers are told synchronously: they are not GC objects, they read only the
+    // canvas's own rendering context, and their weak pointers to this canvas are already null. The document's
+    // set of contexts to prepare is weak and the context dies with this canvas, so it needs no update; the
+    // document may be dead (phase3-spec §7.2 W).
+    // The document's set of canvases needing a paint event is weak (phase3-spec §7.2).
 }
 
 bool HTMLCanvasElement::hasPresentationalHintsForAttribute(const QualifiedName& name) const
@@ -240,7 +249,7 @@ bool HTMLCanvasElement::hasDrawableContent() const
 
 void HTMLCanvasElement::requestPaint()
 {
-    protect(document())->requestCanvasPaintEvent(*this);
+    document().requestCanvasPaintEvent(*this);
 }
 
 void HTMLCanvasElement::dispatchPaintEvent()
@@ -259,7 +268,7 @@ void HTMLCanvasElement::dispatchPaintEvent()
 void HTMLCanvasElement::drawableElementDidChange(Element& drawableElement)
 {
     m_changedDrawableElements.add(drawableElement);
-    protect(document())->requestCanvasPaintEvent(*this);
+    document().requestCanvasPaintEvent(*this);
 }
 
 std::optional<CanvasElementSnapshot> HTMLCanvasElement::canvasDrawableSnapshot(Element& element) const
@@ -317,7 +326,7 @@ FloatSize HTMLCanvasElement::paintScaleFactor() const
 
 ExceptionOr<void> HTMLCanvasElement::updateElementCanvasTransform(Element& element, const std::optional<TransformationMatrix>& canvasTransform)
 {
-    Ref protectedElement = element;
+    GCKeepAliveRef protectedElement = element;
 
     if (!canvasTransform) {
         protectedElement->setCanvasTransform(canvasTransform);
@@ -325,8 +334,8 @@ ExceptionOr<void> HTMLCanvasElement::updateElementCanvasTransform(Element& eleme
     }
 
     // Forced layout can make arbitrary DOM mutations.
-    Ref protectedThis { *this };
-    Ref document = protectedElement->document();
+    GCKeepAliveRef protectedThis { *this };
+    GCKeepAliveRef document = protectedElement->document();
     document->updateLayout();
 
     auto effectiveCanvasTransform = [&] -> TransformationMatrix {
@@ -391,7 +400,7 @@ ExceptionOr<void> HTMLCanvasElement::clearElementGeometry(const CanvasElementIma
 
 ExceptionOr<Ref<DOMMatrix>> HTMLCanvasElement::getElementTransform(const Element& element)
 {
-    Ref protectedElement = element;
+    GCKeepAliveRef protectedElement = element;
 
     if (!protectedElement->isDescendantOf(*this) || !protectedElement->isCanvasDrawable())
         return Exception { ExceptionCode::InvalidStateError };
@@ -581,7 +590,7 @@ CanvasRenderingContext2D* HTMLCanvasElement::createContext2d(const String& type,
     context->setDynamicRangeLimit(m_dynamicRangeLimit);
 #if HAVE(SUPPORT_HDR_DISPLAY)
     if (context->isHDR())
-        protect(document())->setHasHDRContent();
+        document().setHasHDRContent();
 #endif
 #endif // ENABLE(PIXEL_FORMAT_RGBA16F)
 
@@ -721,7 +730,7 @@ GPUCanvasContext* HTMLCanvasElement::createContextWebGPU(const String& type, GPU
     if (!document().settings().webGPUEnabled() || !gpu)
         return nullptr;
 
-    Ref document = this->document();
+    GCKeepAliveRef document = this->document();
     m_context = GPUCanvasContext::create(*this, *gpu, document.ptr());
 
     if (m_context) {
@@ -841,7 +850,7 @@ void HTMLCanvasElement::paint(GraphicsContext& context, const LayoutRect& r)
     clearPendingEntireContentsUpdate();
 
     if (!context.paintingDisabled()) {
-        if (!usesContentsAsLayerContents() || protect(document())->printing() || m_isSnapshotting) {
+        if (!usesContentsAsLayerContents() || document().printing() || m_isSnapshotting) {
             if (renderingContext->compositingResultsNeedUpdating())
                 renderingContext->prepareForDisplay();
             if (renderingContext->isSurfaceBufferTransparentBlack(CanvasRenderingContext::SurfaceBuffer::DisplayBuffer)) {
@@ -886,7 +895,7 @@ ExceptionOr<UncachedString> HTMLCanvasElement::toDataURL(const String& mimeType,
 
     if (size().isEmpty())
         return UncachedString { "data:,"_s };
-    Ref document = this->document();
+    GCKeepAliveRef document = this->document();
     if (document->settings().webAPIStatisticsEnabled())
         ResourceLoadObserver::singleton().logCanvasRead(document);
 
@@ -921,7 +930,7 @@ ExceptionOr<void> HTMLCanvasElement::toBlob(Ref<BlobCallback>&& callback, const 
     if (!originClean())
         return Exception { ExceptionCode::SecurityError };
 
-    Ref document = this->document();
+    GCKeepAliveRef document = this->document();
     if (size().isEmpty()) {
         callback->scheduleCallback(document, nullptr);
         return { };
@@ -970,7 +979,7 @@ RefPtr<ImageData> HTMLCanvasElement::getImageData()
     if (!context)
         return nullptr;
 
-    Ref document = this->document();
+    GCKeepAliveRef document = this->document();
     if (document->settings().webAPIStatisticsEnabled())
         ResourceLoadObserver::singleton().logCanvasRead(document.get());
 
@@ -990,7 +999,7 @@ RefPtr<ImageData> HTMLCanvasElement::getImageData()
 RefPtr<VideoFrame> HTMLCanvasElement::toVideoFrame()
 {
 #if PLATFORM(COCOA) || USE(GSTREAMER)
-    Ref document = this->document();
+    GCKeepAliveRef document = this->document();
 
     if (document->settings().webAPIStatisticsEnabled())
         ResourceLoadObserver::singleton().logCanvasRead(document.get());
@@ -1032,7 +1041,7 @@ ExceptionOr<Ref<MediaStream>> HTMLCanvasElement::captureStream(std::optional<dou
 {
     if (!originClean())
         return Exception(ExceptionCode::SecurityError, "Canvas is tainted"_s);
-    Ref document = this->document();
+    GCKeepAliveRef document = this->document();
     if (document->settings().webAPIStatisticsEnabled())
         ResourceLoadObserver::singleton().logCanvasRead(document.get());
 
@@ -1048,7 +1057,7 @@ ExceptionOr<Ref<MediaStream>> HTMLCanvasElement::captureStream(std::optional<dou
 
 SecurityOrigin* HTMLCanvasElement::securityOrigin() const
 {
-    return &protect(document())->securityOrigin();
+    return &document().securityOrigin();
 }
 
 NativeImage* HTMLCanvasElement::copiedImage() const
@@ -1164,9 +1173,22 @@ std::unique_ptr<CSSParserContext> HTMLCanvasElement::createCSSParserContext() co
     return makeUnique<CSSParserContext>(protect(document()).get());
 }
 
-WebCoreOpaqueRoot root(HTMLCanvasElement* canvas)
+template<typename Visitor>
+void HTMLCanvasElement::visitGCMembers(Visitor& visitor) const
 {
-    return root(static_cast<Node*>(canvas));
+    HTMLElement::visitGCMembers(visitor);
+    // Rendering contexts' wrappers are reachable through the canvas (CanvasBase opaque root).
+    SUPPRESS_UNCOUNTED_ARG addWebCoreOpaqueRoot(visitor, const_cast<CanvasBase&>(static_cast<const CanvasBase&>(*this)));
+}
+
+template void HTMLCanvasElement::visitGCMembers(JSC::AbstractSlotVisitor&) const;
+template void HTMLCanvasElement::visitGCMembers(JSC::SlotVisitor&) const;
+
+void HTMLCanvasElement::gcClearWeakPointersOfOwnedObjects() const
+{
+    // GC end, world stopped (GCObject.h). The context is destroyed with this element, at sweep.
+    if (auto* context = m_context.get())
+        context->gcClearWeakPointersBecauseCanvasDied();
 }
 
 }

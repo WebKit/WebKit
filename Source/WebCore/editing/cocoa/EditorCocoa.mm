@@ -106,7 +106,7 @@ void Editor::getPasteboardTypesAndDataForAttachment(Element& element, Vector<std
     auto elementRange = makeRangeSelectingNode(element);
     protect(client())->getClientPasteboardData(elementRange, outTypesAndData);
 
-    outTypesAndData.append(std::make_pair(PasteboardCustomData::cocoaType(), PasteboardCustomData { protect(element.document())->originIdentifierForPasteboard(), { } }.createSharedBuffer()));
+    outTypesAndData.append(std::make_pair(PasteboardCustomData::cocoaType(), PasteboardCustomData { keepAlive(element.document())->originIdentifierForPasteboard(), { } }.createSharedBuffer()));
 
     if (elementRange) {
         if (auto archive = LegacyWebArchive::create(*elementRange)) {
@@ -126,7 +126,7 @@ static RetainPtr<NSAttributedString> selectionInImageOverlayAsAttributedString(c
     if (!page)
         return nil;
 
-    RefPtr hostElement = dynamicDowncast<HTMLElement>(selection.start().containerNode()->shadowHost());
+    GCKeepAlivePtr hostElement = dynamicDowncast<HTMLElement>(selection.start().containerNode()->shadowHost());
     if (!hostElement) {
         ASSERT_NOT_REACHED();
         return nil;
@@ -221,7 +221,7 @@ void populateRichTextDataIfNeeded(PasteboardContent& content, const Document& do
 
 void Editor::writeSelectionToPasteboard(Pasteboard& pasteboard)
 {
-    Ref document = this->document();
+    GCKeepAliveRef document = this->document();
     PasteboardWebContent content;
     content.contentOrigin = document->originIdentifierForPasteboard();
     content.canSmartCopyOrDelete = canSmartCopyOrDelete();
@@ -257,7 +257,7 @@ void Editor::writeSelectionToPasteboard(Pasteboard& pasteboard)
 
 void Editor::writeSelection(PasteboardWriterData& pasteboardWriterData)
 {
-    Ref document = this->document();
+    GCKeepAliveRef document = this->document();
 
     PasteboardWriterData::WebContent webContent;
     webContent.contentOrigin = document->originIdentifierForPasteboard();
@@ -301,7 +301,7 @@ String Editor::stringSelectionForPasteboardWithImageAltText()
 
 void Editor::replaceSelectionWithAttributedString(NSAttributedString *attributedString, MailBlockquoteHandling mailBlockquoteHandling)
 {
-    Ref document = this->document();
+    GCKeepAliveRef document = this->document();
     if (document->selection().isNone())
         return;
 
@@ -395,7 +395,7 @@ String Editor::platformContentTypeForBlobType(const String& type) const
 
 void Editor::readSelectionFromPasteboard(const String& pasteboardName)
 {
-    Ref dataTransfer = DataTransfer::createForCopyAndPaste(protect(document()),
+    Ref dataTransfer = DataTransfer::createForCopyAndPaste(document(),
         DataTransfer::StoreMode::Readonly,
         makeUnique<Pasteboard>(PagePasteboardContext::create(document().pageID()), pasteboardName));
 
@@ -418,11 +418,11 @@ static void maybeCopyNodeAttributesToFragment(const Node& node, DocumentFragment
         return;
 
     // And only supported for HTML elements.
-    RefPtr oldElement = dynamicDowncast<HTMLElement>(node);
+    GCKeepAlivePtr oldElement = dynamicDowncast<HTMLElement>(node);
     if (!oldElement)
         return;
 
-    RefPtr newElement = dynamicDowncast<HTMLElement>(*fragment.firstChild());
+    auto* newElement = dynamicDowncast<HTMLElement>(*fragment.firstChild());
     if (!newElement)
         return;
 
@@ -446,7 +446,7 @@ void Editor::replaceNodeFromPasteboard(Node& node, const String& pasteboardName,
     if (!range)
         return;
 
-    Ref document = this->document();
+    GCKeepAliveRef document = this->document();
     document->selection().setSelection({ *range }, FrameSelection::SetSelectionOption::DoNotSetFocus);
 
     Pasteboard pasteboard(PagePasteboardContext::create(document->pageID()), pasteboardName);
@@ -523,30 +523,30 @@ void Editor::insertMultiRepresentationHEIC(const std::span<const uint8_t>& data,
     auto fallbackData = encodeData(fallbackImageForMultiRepresentationHEIC(data).get(), fallbackType, std::nullopt);
     Ref fallbackBuffer = SharedBuffer::create(WTF::move(fallbackData));
 
-    auto picture = HTMLPictureElement::create(HTMLNames::pictureTag, document);
+    Ref picture = HTMLPictureElement::create(HTMLNames::pictureTag, document);
 
-    auto source = HTMLSourceElement::create(document);
+    Ref source = HTMLSourceElement::create(document);
     source->setAttributeWithoutSynchronization(HTMLNames::srcsetAttr, AtomString { DOMURL::createObjectURL(document, Blob::create(document.ptr(), primaryBuffer->copyData(), primaryType)) });
     source->setAttributeWithoutSynchronization(HTMLNames::typeAttr, AtomString { primaryType });
     picture->appendChild(WTF::move(source));
 
-    auto image = HTMLImageElement::create(document);
+    Ref image = HTMLImageElement::create(document);
     image->setAttributeWithoutSynchronization(HTMLNames::srcAttr, AtomString { DOMURL::createObjectURL(document, Blob::create(document.ptr(), fallbackBuffer->copyData(), fallbackType)) });
     if (!altText.isEmpty())
         image->setAttributeWithoutSynchronization(HTMLNames::altAttr, AtomString { altText });
     picture->appendChild(WTF::move(image));
 
-    auto fragment = document->createDocumentFragment();
+    Ref fragment = document->createDocumentFragment();
     fragment->appendChild(WTF::move(picture));
 
 #if ENABLE(ATTACHMENT_ELEMENT)
     if (DeprecatedGlobalSettings::attachmentElementEnabled()) {
-        auto primaryAttachment = HTMLAttachmentElement::create(HTMLNames::attachmentTag, document.get());
+        Ref primaryAttachment = HTMLAttachmentElement::create(HTMLNames::attachmentTag, document.get());
         auto primaryIdentifier = primaryAttachment->ensureUniqueIdentifier();
         registerAttachmentIdentifier(primaryIdentifier, "image/heic"_s, makeString(primaryIdentifier, ".heic"_s), WTF::move(primaryBuffer));
         source->setAttachmentElement(WTF::move(primaryAttachment));
 
-        auto fallbackAttachment = HTMLAttachmentElement::create(HTMLNames::attachmentTag, document.get());
+        Ref fallbackAttachment = HTMLAttachmentElement::create(HTMLNames::attachmentTag, document.get());
         auto fallbackIdentifier = fallbackAttachment->ensureUniqueIdentifier();
         registerAttachmentIdentifier(fallbackIdentifier, fallbackType, makeString(fallbackIdentifier, ".png"_s), WTF::move(fallbackBuffer));
         image->setAttachmentElement(WTF::move(fallbackAttachment));

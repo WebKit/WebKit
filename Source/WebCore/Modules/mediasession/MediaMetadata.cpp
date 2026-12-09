@@ -73,7 +73,7 @@ void ArtworkImageLoader::requestImageResource()
 {
     ASSERT(!m_cachedImage, "Can only call requestImageResource once");
     ResourceLoaderOptions options = CachedResourceLoader::defaultCachedResourceOptions();
-    RefPtr document = m_document.get();
+    GCKeepAlivePtr document = m_document.get();
     options.contentSecurityPolicyImposition = document->isInUserAgentShadowTree() ? ContentSecurityPolicyImposition::SkipPolicyCheck : ContentSecurityPolicyImposition::DoPolicyCheck;
 
     CachedResourceRequest request(ResourceRequest(document->parseURL(m_src)), options);
@@ -265,7 +265,7 @@ void MediaMetadata::tryNextArtworkImage(uint32_t index, Vector<Pair>&& artworks)
     RefPtr session = m_session.get();
     if (!session)
         return;
-    RefPtr document = session->document();
+    GCKeepAlivePtr document = session->document();
     if (!document)
         return;
 

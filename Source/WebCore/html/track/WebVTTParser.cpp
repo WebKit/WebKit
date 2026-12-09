@@ -531,7 +531,7 @@ Ref<DocumentFragment> WebVTTTreeBuilder::buildFromString(const String& cueText)
     // Cue text processing based on
     // 5.4 WebVTT cue text parsing rules, and
     // 5.5 WebVTT cue text DOM construction rules.
-    auto fragment = DocumentFragment::create(m_document.get());
+    Ref fragment = DocumentFragment::create(m_document.get());
 
     if (cueText.isEmpty()) {
         fragment->parserAppendChild(Text::create(m_document.get(), String { emptyString() }));
@@ -697,7 +697,7 @@ void WebVTTTreeBuilder::constructTreeFromToken(Document& document)
 
     switch (m_token.type()) {
     case WebVTTTokenTypes::Character: {
-        protect(m_currentNode)->parserAppendChild(Text::create(document, String { m_token.characters() }));
+        m_currentNode->parserAppendChild(Text::create(document, String { m_token.characters() }));
         break;
     }
     case WebVTTTokenTypes::StartTag: {
@@ -710,7 +710,7 @@ void WebVTTTreeBuilder::constructTreeFromToken(Document& document)
             break;
 
         auto language = !m_languageStack.isEmpty() ? m_languageStack.last() : emptyAtom();
-        auto child = WebVTTElement::create(nodeType, WTF::move(language), document);
+        Ref child = WebVTTElement::create(nodeType, WTF::move(language), document);
         if (!m_token.classes().isEmpty())
             child->setAttributeWithoutSynchronization(classAttr, m_token.classes());
 
@@ -720,7 +720,7 @@ void WebVTTTreeBuilder::constructTreeFromToken(Document& document)
             m_languageStack.append(m_token.annotation());
             child->setAttributeWithoutSynchronization(WebVTTElement::langAttributeName(), m_languageStack.last());
         }
-        protect(m_currentNode)->parserAppendChild(child);
+        m_currentNode->parserAppendChild(child);
         m_currentNode = WTF::move(child);
         m_typeStack.append(nodeType);
         break;
@@ -757,7 +757,7 @@ void WebVTTTreeBuilder::constructTreeFromToken(Document& document)
     case WebVTTTokenTypes::TimestampTag: {
         MediaTime parsedTimeStamp;
         if (WebVTTParser::collectTimeStamp(m_token.characters(), parsedTimeStamp))
-            protect(m_currentNode)->parserAppendChild(ProcessingInstruction::createWithoutValidation(document, "timestamp"_s, serializeTimestamp(parsedTimeStamp.toDouble())));
+            m_currentNode->parserAppendChild(ProcessingInstruction::createWithoutValidation(document, "timestamp"_s, serializeTimestamp(parsedTimeStamp.toDouble())));
         break;
     }
     default:

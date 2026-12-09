@@ -70,7 +70,7 @@ FloatPoint RenderSVGViewportContainer::computeViewportLocation() const
     if (isOutermostSVGViewportContainer())
         return { };
 
-    Ref useSVGSVGElement = svgSVGElement();
+    GCKeepAliveRef useSVGSVGElement = svgSVGElement();
     SVGLengthContext lengthContext(useSVGSVGElement.ptr());
     return { useSVGSVGElement->x().value(lengthContext), useSVGSVGElement->y().value(lengthContext) };
 }
@@ -80,7 +80,7 @@ FloatSize RenderSVGViewportContainer::computeViewportSize() const
     if (isOutermostSVGViewportContainer())
         return protect(downcast<RenderSVGRoot>(*parent()))->computeViewportSize();
 
-    Ref useSVGSVGElement = svgSVGElement();
+    GCKeepAliveRef useSVGSVGElement = svgSVGElement();
     SVGLengthContext lengthContext(useSVGSVGElement.ptr());
     return { useSVGSVGElement->width().value(lengthContext), useSVGSVGElement->height().value(lengthContext) };
 }
@@ -98,7 +98,7 @@ bool RenderSVGViewportContainer::updateLayoutSizeIfNeeded()
 
 bool RenderSVGViewportContainer::needsHasSVGTransformFlags() const
 {
-    Ref useSVGSVGElement = svgSVGElement();
+    GCKeepAliveRef useSVGSVGElement = svgSVGElement();
     if (useSVGSVGElement->hasTransformRelatedAttributes())
         return true;
 
@@ -140,7 +140,7 @@ inline AffineTransform viewBoxToViewTransform(const SVGSVGElement& svgSVGElement
 
 void RenderSVGViewportContainer::updateSupplementalTransform()
 {
-    Ref useSVGSVGElement = svgSVGElement();
+    GCKeepAliveRef useSVGSVGElement = svgSVGElement();
     auto viewportSize = this->viewportSize();
 
     m_supplementalTransform.makeIdentity();
@@ -187,7 +187,7 @@ void RenderSVGViewportContainer::updateSupplementalTransform()
 void RenderSVGViewportContainer::updateLayerTransform()
 {
     // An empty viewBox disables painting -- dirty the visible descendant status!
-    if (hasLayer() && protect(svgSVGElement())->viewBoxDisablesPainting())
+    if (hasLayer() && svgSVGElement().viewBoxDisablesPainting())
         layer()->dirtyVisibleContentStatus();
 
     RenderSVGContainer::updateLayerTransform();
@@ -207,12 +207,12 @@ void RenderSVGViewportContainer::applyTransform(TransformationMatrix& transform,
 
     // The transform attribute of the outermost <svg> element is mapped to the CSS transform property of RenderSVGRoot.
     if (isOutermostSVGViewportContainer()) {
-        Ref useSVGSVGElement = svgSVGElement();
+        GCKeepAliveRef useSVGSVGElement = svgSVGElement();
         applySVGTransform(transform, identity, useSVGSVGElement->supplementalTransform(), style, boundingBox, supplementalTransform, std::nullopt, options);
         return;
     }
 
-    applySVGTransform(transform, protect(svgSVGElement()), style, boundingBox, supplementalTransform, std::nullopt, options);
+    applySVGTransform(transform, svgSVGElement(), style, boundingBox, supplementalTransform, std::nullopt, options);
 }
 
 LayoutRect RenderSVGViewportContainer::overflowClipRect(const LayoutPoint& location, OverlayScrollbarSizeRelevancy, PaintPhase) const
@@ -222,7 +222,7 @@ LayoutRect RenderSVGViewportContainer::overflowClipRect(const LayoutPoint& locat
     // Return an infinite rect, which clips nothing, in case it is.
     if (isOutermostSVGViewportContainer())
         return LayoutRect::infiniteRect();
-    Ref useSVGSVGElement = svgSVGElement();
+    GCKeepAliveRef useSVGSVGElement = svgSVGElement();
 
     if (useSVGSVGElement->hasEmptyViewBox())
         return { };

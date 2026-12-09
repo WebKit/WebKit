@@ -27,10 +27,9 @@
 namespace WebCore {
 
 class SVGAnimateMotionElement final : public SVGAnimationElement {
-    WTF_MAKE_TZONE_ALLOCATED(SVGAnimateMotionElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGAnimateMotionElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGAnimateMotionElement);
 public:
-    NODELETE static Ref<SVGAnimateMotionElement> create(const QualifiedName&, Document&);
+    NODELETE static SVGAnimateMotionElement& create(const QualifiedName&, Document&);
     void updateAnimationPath();
 
 private:
