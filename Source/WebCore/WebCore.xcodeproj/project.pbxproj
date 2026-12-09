@@ -6118,6 +6118,7 @@
 		CDAC068324C6A95A002F727F /* VP9UtilitiesCocoa.h in Headers */ = {isa = PBXBuildFile; fileRef = CD6FE5B724BCE645009FCDA4 /* VP9UtilitiesCocoa.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		CDAD1A5A27AFC27C00699285 /* MIMETypeUtilities.h in Headers */ = {isa = PBXBuildFile; fileRef = CDAD1A5727AFBF3900699285 /* MIMETypeUtilities.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		CDAD8DF12BEC7EDF00107D24 /* VideoTargetCocoa.mm in Sources */ = {isa = PBXBuildFile; fileRef = CDAD8DEE2BEC7B8000107D24 /* VideoTargetCocoa.mm */; };
+		CF074C34282881FAD9DD1704 /* MediaTargetWrapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = E603C1B32E7CC53B29AE47A7 /* MediaTargetWrapper.swift */; };
 		CDAD8DFB2BED3B0200107D24 /* VideoTarget.h in Headers */ = {isa = PBXBuildFile; fileRef = CDAD8DF42BED37E600107D24 /* VideoTarget.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		CDAD8DFC2BED4D2C00107D24 /* VideoTargetCocoa.h in Headers */ = {isa = PBXBuildFile; fileRef = CDAD8DED2BEC7B8000107D24 /* VideoTargetCocoa.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		CDB6354923F6023A00C0F9DE /* WebAVPlayerController.h in Headers */ = {isa = PBXBuildFile; fileRef = CDA29A2C1CBF73FC00901CCF /* WebAVPlayerController.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -21678,6 +21679,7 @@
 		CDAD1A5827AFBF3900699285 /* MIMETypeUtilities.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = MIMETypeUtilities.cpp; sourceTree = "<group>"; };
 		CDAD8DED2BEC7B8000107D24 /* VideoTargetCocoa.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = VideoTargetCocoa.h; sourceTree = "<group>"; };
 		CDAD8DEE2BEC7B8000107D24 /* VideoTargetCocoa.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = VideoTargetCocoa.mm; sourceTree = "<group>"; };
+		E603C1B32E7CC53B29AE47A7 /* MediaTargetWrapper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaTargetWrapper.swift; sourceTree = "<group>"; };
 		CDAD8DF42BED37E600107D24 /* VideoTarget.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = VideoTarget.h; sourceTree = "<group>"; };
 		CDAE8C071746B95700532D78 /* PlatformMediaSessionManager.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = PlatformMediaSessionManager.cpp; sourceTree = "<group>"; };
 		CDAE8C081746B95700532D78 /* PlatformMediaSessionManager.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = PlatformMediaSessionManager.h; sourceTree = "<group>"; };
@@ -37728,6 +37730,7 @@
 				CD3578AD2A28F5AA0059D97D /* MediaPlayerEnumsCocoa.mm */,
 				5AEBAD8B283583AE0069741F /* MediaPlayerPrivateWebM.h */,
 				5AEBAD8A283583AE0069741F /* MediaPlayerPrivateWebM.mm */,
+				E603C1B32E7CC53B29AE47A7 /* MediaTargetWrapper.swift */,
 				AACD2A2FE1349CC2796D24BE /* MeshGradientRendererMetal.h */,
 				DEB25EC9057671474CE9FBF8 /* MeshGradientRendererMetal.mm */,
 				7B3C1E5B2F0D4A6E9C81D2F4 /* MetalColorConversion.h */,
@@ -51857,6 +51860,7 @@
 				CDA9593524123CB800910EEF /* MediaSessionHelperIOS.mm in Sources */,
 				07638A9A1884487200E15A1B /* MediaSessionManagerIOS.mm in Sources */,
 				4133CB8B20F80E9900E89B11 /* MediaStreamAudioSourceCocoa.cpp in Sources */,
+				CF074C34282881FAD9DD1704 /* MediaTargetWrapper.swift in Sources */,
 				E3952FF327C7CFDD0086F5D9 /* MockContentFilter.cpp in Sources */,
 				E3952FEE27C6DF140086F5D9 /* MockContentFilterManager.cpp in Sources */,
 				E3952FF027C7CDAC0086F5D9 /* MockContentFilterSettings.cpp in Sources */,

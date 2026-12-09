@@ -40,7 +40,7 @@
 #include "RemoteLegacyCDMFactoryProxy.h"
 #include "RemoteLegacyCDMSessionProxy.h"
 #include "RemoteVideoFrameObjectHeap.h"
-#if ENABLE(LINEAR_MEDIA_PLAYER)
+#if ENABLE(VIDEO_TARGET)
 #include "VideoReceiverEndpointManager.h"
 #endif
 #if USE(AVFOUNDATION)
@@ -195,7 +195,7 @@ void RemoteAudioVideoRendererProxyManager::createManager(RemoteAudioVideoRendere
             protectedThis->publishAndSend(identifier, Messages::AudioVideoRendererRemoteMessageReceiver::EffectiveRateChanged(protectedThis->stateFor(identifier)));
     });
 
-#if ENABLE(LINEAR_MEDIA_PLAYER)
+#if ENABLE(VIDEO_TARGET)
     PlatformVideoTarget videoTarget = m_gpuConnectionToWebProcess.get()->videoReceiverEndpointManager().takeVideoTargetForMediaElementIdentifier(mediaElementIdentifier, playerIdentifier);
     context.renderer->setVideoTarget(videoTarget);
 #endif

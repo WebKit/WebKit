@@ -179,7 +179,7 @@
 #include "RemoteVideoFrameObjectHeap.h"
 #endif
 
-#if ENABLE(LINEAR_MEDIA_PLAYER)
+#if ENABLE(VIDEO_TARGET)
 #include "VideoReceiverEndpointManager.h"
 #include <wtf/LazyUniqueRef.h>
 #endif
@@ -322,7 +322,7 @@ GPUConnectionToWebProcess::GPUConnectionToWebProcess(GPUProcess& gpuProcess, Web
 #if ENABLE(VIDEO)
     , m_remoteMediaPlayerManagerProxy(RemoteMediaPlayerManagerProxy::create(*this))
 #endif
-#if ENABLE(LINEAR_MEDIA_PLAYER)
+#if ENABLE(VIDEO_TARGET)
     , m_videoReceiverEndpointManager([](GPUConnectionToWebProcess& connection, auto& ref) {
         ref.set(makeUniqueRef<VideoReceiverEndpointManager>(connection));
     })
@@ -787,7 +787,7 @@ void GPUConnectionToWebProcess::performWithMediaPlayerOnMainThread(MediaPlayerId
 }
 #endif
 
-#if ENABLE(LINEAR_MEDIA_PLAYER)
+#if ENABLE(VIDEO_TARGET)
 VideoReceiverEndpointManager& GPUConnectionToWebProcess::videoReceiverEndpointManager() LIFETIME_BOUND
 {
     return m_videoReceiverEndpointManager.get(*this);

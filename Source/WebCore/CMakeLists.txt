@@ -3421,14 +3421,17 @@ endif ()
 
 if (SWIFT_REQUIRED AND APPLE)
     # FIXME: Remove SwiftStub.swift once WebCore has real Swift sources.
-    target_sources(WebCore PRIVATE ${WEBCORE_DIR}/SwiftStub.swift)
+    target_sources(WebCore PRIVATE
+        ${WEBCORE_DIR}/SwiftStub.swift
+        ${WEBCORE_DIR}/platform/graphics/cocoa/MediaTargetWrapper.swift
+    )
 
     webkit_target_add_swift_options(WebCore
         "-library-level spi"
     )
 
     # C++ sources that include WebCoreSwift-Generated.h.
-    set(WebCore_SWIFT_INTEROP_SOURCES SwiftStubInterop.cpp)
+    set(WebCore_SWIFT_INTEROP_SOURCES SwiftStubInterop.cpp platform/graphics/cocoa/VideoTargetCocoa.mm)
 
     WEBKIT_SETUP_SWIFT_AND_GENERATE_SWIFT_CPP_INTEROP_HEADER(WebCore WebCore
         "${WebCore_PRIVATE_HEADERS_DIR}"

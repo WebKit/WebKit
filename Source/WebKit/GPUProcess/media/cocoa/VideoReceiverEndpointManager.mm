@@ -26,7 +26,7 @@
 #include "config.h"
 #include "VideoReceiverEndpointManager.h"
 
-#if ENABLE(GPU_PROCESS) && ENABLE(LINEAR_MEDIA_PLAYER)
+#if ENABLE(GPU_PROCESS) && ENABLE(VIDEO_TARGET)
 
 #include "Logging.h"
 #include "RemoteAudioVideoRendererProxyManager.h"
