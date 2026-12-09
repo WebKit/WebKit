@@ -85,8 +85,7 @@ void generateToAir(Procedure& procedure)
     
     if (procedure.optLevel() >= 2) {
         reduceDoubleToFloat(procedure);
-        if (Options::useB3SpecializeSelect())
-            specializeSelect(procedure);
+        specializeSelect(procedure);
         reduceStrength(procedure, ReduceStrengthPass::Initial);
         if (Options::useB3HoistLoopInvariantValues())
             hoistLoopInvariantValues(procedure);

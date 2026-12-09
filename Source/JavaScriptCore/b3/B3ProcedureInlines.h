@@ -37,6 +37,10 @@ namespace JSC::B3 {
 template<typename ValueType, typename... Arguments>
 ValueType* Procedure::add(Arguments... arguments)
 {
+    if constexpr (std::is_same_v<ValueType, Value>) {
+        if (Value::opcodeFromConstructor(arguments...) == Select)
+            m_usesSelect = true;
+    }
     return static_cast<ValueType*>(addValueImpl(Value::allocate<ValueType>(arguments...)));
 }
 

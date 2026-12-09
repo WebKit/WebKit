@@ -74,9 +74,16 @@ public:
     
     Value* insertClone(size_t index, Value*);
 
-    void execute(BasicBlock*);
+    void execute(BasicBlock* block)
+    {
+        if (isEmpty())
+            return;
+        executeSlow(block);
+    }
 
 private:
+    void executeSlow(BasicBlock*);
+
     Procedure& m_procedure;
     Vector<Insertion, 8> m_insertions;
 

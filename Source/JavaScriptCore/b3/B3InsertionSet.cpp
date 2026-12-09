@@ -65,7 +65,7 @@ Value* InsertionSet::insertClone(size_t index, Value* value)
     return insertValue(index, m_procedure.clone(value));
 }
 
-void InsertionSet::execute(BasicBlock* block)
+void InsertionSet::executeSlow(BasicBlock* block)
 {
     for (Insertion& insertion : m_insertions)
         insertion.element()->owner = block;

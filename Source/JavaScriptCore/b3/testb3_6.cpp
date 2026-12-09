@@ -1161,6 +1161,217 @@ void testCheckSelectWithUpsilonBeforeCheck()
     CHECK_EQ(invoke<intptr_t>(*code, false), 666);
 }
 
+void testFloatingPointDiamondToSelectDouble()
+{
+    Procedure proc;
+    BasicBlock* root = proc.addBlock();
+    BasicBlock* thenBlock = proc.addBlock();
+    BasicBlock* elseBlock = proc.addBlock();
+    BasicBlock* join = proc.addBlock();
+    Value* arg = cCallArgumentValues<double>(proc, root)[0];
+
+    Value* condition = root->appendNew<Value>(
+        proc, LessThan, Origin(),
+        arg,
+        root->appendNew<ConstDoubleValue>(proc, Origin(), 0.0));
+    root->appendNew<Value>(proc, Branch, Origin(), condition);
+    root->setSuccessors(FrequentedBlock(thenBlock), FrequentedBlock(elseBlock));
+
+    Value* negated = thenBlock->appendNew<Value>(proc, Neg, Origin(), arg);
+    UpsilonValue* thenUpsilon = thenBlock->appendNew<UpsilonValue>(proc, Origin(), negated);
+    thenBlock->appendNew<Value>(proc, Jump, Origin());
+    thenBlock->setSuccessors(FrequentedBlock(join));
+
+    UpsilonValue* elseUpsilon = elseBlock->appendNew<UpsilonValue>(proc, Origin(), arg);
+    elseBlock->appendNew<Value>(proc, Jump, Origin());
+    elseBlock->setSuccessors(FrequentedBlock(join));
+
+    Value* phi = join->appendNew<Value>(proc, Phi, Double, Origin());
+    thenUpsilon->setPhi(phi);
+    elseUpsilon->setPhi(phi);
+    join->appendNew<Value>(proc, Return, Origin(), phi);
+
+    proc.resetReachability();
+    bool changed = specializeSelect(proc);
+    validate(proc);
+    CHECK_EQ(changed, isARM64());
+
+    unsigned selectCount = 0;
+    for (Value* value : *root) {
+        if (value->opcode() == Select) {
+            CHECK(value->type() == Double);
+            ++selectCount;
+        }
+    }
+    if (isARM64()) {
+        CHECK_EQ(selectCount, 1u);
+        CHECK_EQ(root->last()->opcode(), Jump);
+        CHECK_EQ(root->taken().block(), join);
+    } else {
+        CHECK_EQ(selectCount, 0u);
+        CHECK_EQ(root->last()->opcode(), Branch);
+    }
+
+    auto code = compileProc(proc);
+    CHECK_EQ(invoke<double>(*code, -2.5), 2.5);
+    CHECK_EQ(invoke<double>(*code, 2.5), 2.5);
+    double negZero = invoke<double>(*code, -0.0);
+    CHECK_EQ(negZero, 0.0);
+    CHECK(std::signbit(negZero));
+    CHECK(std::isnan(invoke<double>(*code, std::numeric_limits<double>::quiet_NaN())));
+}
+
+void testFloatingPointDiamondToSelectFloat()
+{
+    Procedure proc;
+    BasicBlock* root = proc.addBlock();
+    BasicBlock* thenBlock = proc.addBlock();
+    BasicBlock* elseBlock = proc.addBlock();
+    BasicBlock* join = proc.addBlock();
+    Value* arg = cCallArgumentValues<float>(proc, root)[0];
+
+    Value* condition = root->appendNew<Value>(
+        proc, LessThan, Origin(),
+        arg,
+        root->appendNew<ConstFloatValue>(proc, Origin(), 0.0f));
+    root->appendNew<Value>(proc, Branch, Origin(), condition);
+    root->setSuccessors(FrequentedBlock(thenBlock), FrequentedBlock(elseBlock));
+
+    Value* negated = thenBlock->appendNew<Value>(proc, Neg, Origin(), arg);
+    UpsilonValue* thenUpsilon = thenBlock->appendNew<UpsilonValue>(proc, Origin(), negated);
+    thenBlock->appendNew<Value>(proc, Jump, Origin());
+    thenBlock->setSuccessors(FrequentedBlock(join));
+
+    UpsilonValue* elseUpsilon = elseBlock->appendNew<UpsilonValue>(proc, Origin(), arg);
+    elseBlock->appendNew<Value>(proc, Jump, Origin());
+    elseBlock->setSuccessors(FrequentedBlock(join));
+
+    Value* phi = join->appendNew<Value>(proc, Phi, Float, Origin());
+    thenUpsilon->setPhi(phi);
+    elseUpsilon->setPhi(phi);
+    join->appendNew<Value>(proc, Return, Origin(), phi);
+
+    proc.resetReachability();
+    bool changed = specializeSelect(proc);
+    validate(proc);
+    CHECK_EQ(changed, isARM64());
+
+    unsigned selectCount = 0;
+    for (Value* value : *root) {
+        if (value->opcode() == Select) {
+            CHECK(value->type() == Float);
+            ++selectCount;
+        }
+    }
+    if (isARM64()) {
+        CHECK_EQ(selectCount, 1u);
+        CHECK_EQ(root->last()->opcode(), Jump);
+        CHECK_EQ(root->taken().block(), join);
+    } else {
+        CHECK_EQ(selectCount, 0u);
+        CHECK_EQ(root->last()->opcode(), Branch);
+    }
+
+    auto code = compileProc(proc);
+    CHECK_EQ(invoke<float>(*code, -1.5f), 1.5f);
+    CHECK_EQ(invoke<float>(*code, 2.5f), 2.5f);
+    float negZero = invoke<float>(*code, -0.0f);
+    CHECK_EQ(negZero, 0.0f);
+    CHECK(std::signbit(negZero));
+    CHECK(std::isnan(invoke<float>(*code, std::numeric_limits<float>::quiet_NaN())));
+}
+
+void testFloatingPointDiamondToSelectSameValue()
+{
+    Procedure proc;
+    BasicBlock* root = proc.addBlock();
+    BasicBlock* thenBlock = proc.addBlock();
+    BasicBlock* elseBlock = proc.addBlock();
+    BasicBlock* join = proc.addBlock();
+    auto arguments = cCallArgumentValues<int32_t, double>(proc, root).eager();
+
+    root->appendNew<Value>(proc, Branch, Origin(), arguments[0]);
+    root->setSuccessors(FrequentedBlock(thenBlock), FrequentedBlock(elseBlock));
+
+    UpsilonValue* thenUpsilon = thenBlock->appendNew<UpsilonValue>(proc, Origin(), arguments[1]);
+    thenBlock->appendNew<Value>(proc, Jump, Origin());
+    thenBlock->setSuccessors(FrequentedBlock(join));
+
+    UpsilonValue* elseUpsilon = elseBlock->appendNew<UpsilonValue>(proc, Origin(), arguments[1]);
+    elseBlock->appendNew<Value>(proc, Jump, Origin());
+    elseBlock->setSuccessors(FrequentedBlock(join));
+
+    Value* phi = join->appendNew<Value>(proc, Phi, Double, Origin());
+    thenUpsilon->setPhi(phi);
+    elseUpsilon->setPhi(phi);
+    join->appendNew<Value>(proc, Return, Origin(), phi);
+
+    proc.resetReachability();
+    bool changed = specializeSelect(proc);
+    validate(proc);
+    CHECK_EQ(changed, isARM64());
+
+    for (Value* value : *root)
+        CHECK(value->opcode() != Select);
+    if (isARM64()) {
+        CHECK_EQ(root->last()->opcode(), Jump);
+        CHECK_EQ(root->taken().block(), join);
+    } else
+        CHECK_EQ(root->last()->opcode(), Branch);
+
+    auto code = compileProc(proc);
+    CHECK_EQ(invoke<double>(*code, 1, 3.25), 3.25);
+    CHECK_EQ(invoke<double>(*code, 0, -7.5), -7.5);
+}
+
+void testFloatingPointDiamondToSelectRejected()
+{
+    auto runCase = [](bool rare, bool isWasm, bool extraOp) {
+        Procedure proc;
+        proc.setIsWasm(isWasm);
+        BasicBlock* root = proc.addBlock();
+        BasicBlock* thenBlock = proc.addBlock();
+        BasicBlock* elseBlock = proc.addBlock();
+        BasicBlock* join = proc.addBlock();
+        Value* arg = cCallArgumentValues<double>(proc, root)[0];
+
+        Value* one = extraOp ? root->appendNew<ConstDoubleValue>(proc, Origin(), 1.0) : nullptr;
+        Value* condition = root->appendNew<Value>(
+            proc, LessThan, Origin(),
+            arg,
+            root->appendNew<ConstDoubleValue>(proc, Origin(), 0.0));
+        root->appendNew<Value>(proc, Branch, Origin(), condition);
+        root->setSuccessors(
+            FrequentedBlock(thenBlock, rare ? FrequencyClass::Rare : FrequencyClass::Normal),
+            FrequentedBlock(elseBlock));
+
+        Value* thenValue = thenBlock->appendNew<Value>(proc, Neg, Origin(), arg);
+        if (extraOp)
+            thenValue = thenBlock->appendNew<Value>(proc, Add, Origin(), thenValue, one);
+        UpsilonValue* thenUpsilon = thenBlock->appendNew<UpsilonValue>(proc, Origin(), thenValue);
+        thenBlock->appendNew<Value>(proc, Jump, Origin());
+        thenBlock->setSuccessors(FrequentedBlock(join));
+
+        UpsilonValue* elseUpsilon = elseBlock->appendNew<UpsilonValue>(proc, Origin(), arg);
+        elseBlock->appendNew<Value>(proc, Jump, Origin());
+        elseBlock->setSuccessors(FrequentedBlock(join));
+
+        Value* phi = join->appendNew<Value>(proc, Phi, Double, Origin());
+        thenUpsilon->setPhi(phi);
+        elseUpsilon->setPhi(phi);
+        join->appendNew<Value>(proc, Return, Origin(), phi);
+
+        proc.resetReachability();
+        CHECK(!specializeSelect(proc));
+        validate(proc);
+        CHECK_EQ(root->last()->opcode(), Branch);
+    };
+
+    runCase(true, false, false);
+    runCase(false, true, false);
+    runCase(false, false, true);
+}
+
 NODELETE double b3Pow(double x, int y)
 {
     if (y < 0 || y > 1000)

@@ -53,6 +53,7 @@
 #include "B3Procedure.h"
 #include "B3ReduceStrength.h"
 #include "B3SlotBaseValue.h"
+#include "B3SpecializeSelect.h"
 #include "B3StackmapGenerationParams.h"
 #include "B3SwitchValue.h"
 #include "B3UpsilonValue.h"
@@ -692,6 +693,10 @@ void testCheckSelectAndCSE();
 void testCheckSelectAndDeadCheckCSE();
 void testCheckSelectWithPhiBeforeCheck();
 void testCheckSelectWithUpsilonBeforeCheck();
+void testFloatingPointDiamondToSelectDouble();
+void testFloatingPointDiamondToSelectFloat();
+void testFloatingPointDiamondToSelectSameValue();
+void testFloatingPointDiamondToSelectRejected();
 void testPowDoubleByIntegerLoop(double xOperand, int32_t yOperand);
 double b3Pow(double x, int y);
 void testTruncOrHigh();

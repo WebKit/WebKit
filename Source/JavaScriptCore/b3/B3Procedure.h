@@ -333,6 +333,8 @@ public:
     void setUsesEntrySwitch(bool flag) { m_usesEntrySwitch = flag; }
     bool usesEntrySwitch() const { return m_usesEntrySwitch; }
 
+    bool usesSelect() const { return m_usesSelect; }
+
 private:
     friend class BlockInsertionSet;
 
@@ -372,6 +374,7 @@ private:
     bool m_usesColdCCall : 1 { false };
     bool m_usesShuffle : 1 { false };
     bool m_usesEntrySwitch : 1 { false };
+    bool m_usesSelect : 1 { false };
 };
     
 } } // namespace JSC::B3

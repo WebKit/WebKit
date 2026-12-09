@@ -1041,6 +1041,10 @@ void run(const TestConfig* config)
     RUN(testCheckSelectAndDeadCheckCSE());
     RUN(testCheckSelectWithPhiBeforeCheck());
     RUN(testCheckSelectWithUpsilonBeforeCheck());
+    RUN(testFloatingPointDiamondToSelectDouble());
+    RUN(testFloatingPointDiamondToSelectFloat());
+    RUN(testFloatingPointDiamondToSelectSameValue());
+    RUN(testFloatingPointDiamondToSelectRejected());
     RUN_BINARY(testPowDoubleByIntegerLoop, floatingPointOperands<double>(), int64Operands());
 
     RUN(testTruncOrHigh());
