@@ -26,10 +26,10 @@
 #include "AffineTransform.h"
 #include "FloatRect.h"
 #include "LegacyRenderSVGModelObject.h"
+#include "StyleImage.h"
 
 namespace WebCore {
 
-class RenderImageResource;
 class SVGImageElement;
 
 class LegacyRenderSVGImage final : public LegacyRenderSVGModelObject {
@@ -45,8 +45,10 @@ public:
     void setNeedsBoundariesUpdate() override { m_needsBoundariesUpdate = true; }
     void setNeedsTransformUpdate() override { m_needsTransformUpdate = true; }
 
-    RenderImageResource& imageResource() LIFETIME_BOUND { return m_imageResource; }
-    const RenderImageResource& imageResource() const LIFETIME_BOUND { return m_imageResource; }
+    Style::Image* styleImage() LIFETIME_BOUND { return m_styleImage.get(); }
+    const Style::Image* styleImage() const LIFETIME_BOUND { return m_styleImage.get(); }
+    void setImage(RefPtr<Style::Image>&& image) { setLoadedImage(m_styleImage, WTF::move(image)); }
+    void resetImageAnimation() { resetLoadedImageAnimation(m_styleImage.get()); }
 
     // Note: Assumes the PaintInfo context has had all local transforms applied.
     void paintForeground(PaintInfo&);
@@ -82,6 +84,8 @@ private:
 
     void invalidateBufferedForeground();
 
+    CachedImage* cachedImage() const { return m_styleImage ? m_styleImage->cachedImage() : nullptr; }
+
     bool nodeAtFloatPoint(const HitTestRequest&, HitTestResult&, const FloatPoint& pointInParent, HitTestAction) override;
 
     AffineTransform localTransform() const override { return m_localTransform; }
@@ -91,7 +95,7 @@ private:
     AffineTransform m_localTransform;
     FloatRect m_objectBoundingBox;
     FloatRect m_repaintBoundingBox;
-    const UniqueRef<RenderImageResource> m_imageResource;
+    RefPtr<Style::Image> m_styleImage;
     RefPtr<ImageBuffer> m_bufferedForeground;
 };
 

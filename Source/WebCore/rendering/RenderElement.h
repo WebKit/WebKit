@@ -36,8 +36,9 @@
 
 namespace WebCore {
 
-class ContainerNode;
 class BlendingKeyframes;
+class CachedImage;
+class ContainerNode;
 class GraphicsLayerAnimation;
 class ImageAnimationTimeline;
 class ReferencedSVGResources;
@@ -431,6 +432,11 @@ protected:
     void willBeRemovedFromTree() override;
     void willBeDestroyed() override;
     void imageFinishedLoading(const Style::Image&) override;
+
+    void initializeLoadedImage(Style::Image*);
+    void setLoadedImage(RefPtr<Style::Image>&, RefPtr<Style::Image>&&);
+    void loadedImageWillBeDestroyed(Style::Image*);
+    void resetLoadedImageAnimation(Style::Image*);
 
     void pushOntoGeometryMap(RenderGeometryMap&, const RenderLayerModelObject* repaintContainer, RenderElement* container, bool containerSkipped) const;
 

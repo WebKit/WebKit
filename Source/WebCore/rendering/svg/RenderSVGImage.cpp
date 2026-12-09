@@ -37,7 +37,6 @@
 #include "PointerEventsHitRules.h"
 #include "RenderElementInlines.h"
 #include "RenderElementStyleInlines.h"
-#include "RenderImageResource.h"
 #include "RenderLayer.h"
 #include "RenderObjectInlines.h"
 #include "RenderSVGModelObjectInlines.h"
@@ -57,17 +56,15 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(RenderSVGImage);
 
 RenderSVGImage::RenderSVGImage(SVGImageElement& element, UniqueRef<Style::ComputedStyle>&& style)
     : RenderSVGModelObject(Type::SVGImage, element, WTF::move(style))
-    , m_imageResource(makeUniqueRef<RenderImageResource>())
 {
     ASSERT(isRenderSVGImage());
-    imageResource().initialize(*this);
 }
 
 RenderSVGImage::~RenderSVGImage() = default;
 
 void RenderSVGImage::willBeDestroyed()
 {
-    imageResource().willBeDestroyed();
+    loadedImageWillBeDestroyed(m_styleImage.get());
     RenderSVGModelObject::willBeDestroyed();
 }
 
@@ -78,7 +75,7 @@ SVGImageElement& RenderSVGImage::imageElement() const
 
 FloatRect RenderSVGImage::calculateObjectBoundingBox() const
 {
-    return calculateSVGImageObjectBoundingBox(protect(imageElement()), protect(style()), protect(imageResource().cachedImage()));
+    return calculateSVGImageObjectBoundingBox(protect(imageElement()), protect(style()), protect(cachedImage()));
 }
 
 void RenderSVGImage::layout()
@@ -106,7 +103,7 @@ void RenderSVGImage::paint(PaintInfo& paintInfo, const LayoutPoint& paintOffset)
     }
 
     OptionSet<PaintPhase> relevantPaintPhases { PaintPhase::Foreground, PaintPhase::ClippingMask, PaintPhase::Mask, PaintPhase::Outline, PaintPhase::SelfOutline };
-    if (!shouldPaintSVGLeafRenderer(paintInfo, relevantPaintPhases) || !imageResource().cachedImage())
+    if (!shouldPaintSVGLeafRenderer(paintInfo, relevantPaintPhases) || !cachedImage())
         return;
 
     if (paintInfo.phase == PaintPhase::ClippingMask) {
@@ -146,17 +143,17 @@ void RenderSVGImage::paint(PaintInfo& paintInfo, const LayoutPoint& paintOffset)
 
 ImageDrawResult RenderSVGImage::paintIntoRect(PaintInfo& paintInfo, const FloatRect& rect, const FloatRect& sourceRect, FloatSize imageRenderingSize)
 {
-    if (!imageResource().cachedImage() || rect.width() <= 0 || rect.height() <= 0)
+    if (!cachedImage() || rect.width() <= 0 || rect.height() <= 0)
         return ImageDrawResult::DidNothing;
 
-    RefPtr styleImage = imageResource().styleImage();
+    RefPtr styleImage = m_styleImage;
     if (!styleImage || !styleImage->canDrawAtSize(*this, rect.size()))
         return ImageDrawResult::DidNothing;
 
     auto descriptor = calculateSVGImageDrawDescriptor(*styleImage, *this, paintInfo.context(), imageRenderingSize, rect.size(), paintInfo.paintBehavior);
     auto drawResult = styleImage->draw(paintInfo.context(), *this, descriptor, rect, sourceRect);
     if (drawResult == ImageDrawResult::DidRequestDecoding)
-        protect(imageResource().styleImage())->addClientWaitingForAsyncDecoding(protect(styleImageClient()));
+        protect(m_styleImage)->addClientWaitingForAsyncDecoding(protect(styleImageClient()));
 
     return drawResult;
 }
@@ -165,17 +162,17 @@ void RenderSVGImage::paintForeground(PaintInfo& paintInfo, const LayoutPoint& pa
 {
     GraphicsContext& context = paintInfo.context();
     if (context.invalidatingImagesWithAsyncDecodes()) {
-        if (RefPtr styleImage = imageResource().styleImage(); styleImage && existingStyleImageClient() && styleImage->isClientWaitingForAsyncDecoding(protect(*existingStyleImageClient())))
+        if (RefPtr styleImage = m_styleImage; styleImage && existingStyleImageClient() && styleImage->isClientWaitingForAsyncDecoding(protect(*existingStyleImageClient())))
             styleImage->removeAllClientsWaitingForAsyncDecoding();
         return;
     }
 
-    if (!imageResource().cachedImage()) {
+    if (!cachedImage()) {
         protect(page())->addRelevantUnpaintedObject(*this, visualOverflowRectEquivalent());
         return;
     }
 
-    RefPtr styleImage = imageResource().styleImage();
+    RefPtr styleImage = m_styleImage;
     if (!styleImage || !styleImage->canDraw(*this)) {
         protect(page())->addRelevantUnpaintedObject(*this, visualOverflowRectEquivalent());
         return;
@@ -263,7 +260,7 @@ void RenderSVGImage::repaintOrMarkForLayout(const IntRect* rect)
     m_bufferedForeground = nullptr;
 
     FloatRect repaintRect = borderBoxRectEquivalent();
-    if (RefPtr styleImage = imageResource().styleImage(); styleImage && rect) {
+    if (RefPtr styleImage = m_styleImage; styleImage && rect) {
         auto placement = calculateSVGImagePlacement(*styleImage, *this, imageElement().preserveAspectRatio(), repaintRect);
         auto concreteObjectSize = ConcreteObjectSize::fixed(placement.imageRenderingRectangle.size());
         if (!concreteObjectSize.isEmpty()) {
@@ -286,7 +283,7 @@ void RenderSVGImage::imageFinishedLoading(const Style::Image& image)
 
     invalidateBackgroundObscurationStatus();
 
-    if (&image == imageResource().styleImage()) {
+    if (&image == m_styleImage.get()) {
         // tell any potential compositing layers
         // that the image is done and they can reference it directly.
         if (hasLayer())
@@ -299,7 +296,7 @@ void RenderSVGImage::imageFinishedLoading(const Style::Image& image)
 void RenderSVGImage::forEachStyleImage(NOESCAPE const ScopedLambda<void(Style::Image&)>& function)
 {
     RenderSVGModelObject::forEachStyleImage(function);
-    if (RefPtr image = imageResource().styleImage())
+    if (RefPtr image = m_styleImage)
         function(*image);
 }
 
@@ -313,7 +310,7 @@ void RenderSVGImage::imageChanged(const Style::Image& image, const IntRect* rect
     if (hasVisibleBoxDecorations() || hasMask() || hasShapeOutside())
         RenderSVGModelObject::imageChanged(image, rect);
 
-    if (&image != imageResource().styleImage())
+    if (&image != m_styleImage.get())
         return;
 
     repaintOrMarkForLayout(rect);
@@ -321,7 +318,7 @@ void RenderSVGImage::imageChanged(const Style::Image& image, const IntRect* rect
     if (CheckedPtr cache = document().existingAXObjectCache())
         cache->deferRecomputeIsIgnoredIfNeeded(protect(imageElement()).ptr());
 
-    if (RefPtr image = imageResource().cachedImage(); image && image->currentFrameIsComplete()) {
+    if (RefPtr image = cachedImage(); image && image->currentFrameIsComplete()) {
         if (auto styleable = Styleable::fromRenderer(*this))
             protect(document())->didLoadImage(styleable->element, image);
     }

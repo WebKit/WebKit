@@ -27,7 +27,6 @@
 #include "RenderSVGResourceFEImage.h"
 
 #include "RenderSVGModelObjectInlines.h"
-#include "RenderImageResource.h"
 #include "SVGFEImageElement.h"
 #include <wtf/ScopedLambda.h>
 #include <wtf/TZoneMallocInlines.h>
@@ -38,23 +37,21 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(RenderSVGResourceFEImage);
 
 RenderSVGResourceFEImage::RenderSVGResourceFEImage(SVGFEImageElement& element, UniqueRef<Style::ComputedStyle>&& style)
     : RenderSVGResourceFilterPrimitive(Type::SVGResourceFEImage, element, WTF::move(style))
-    , m_imageResource(makeUniqueRef<RenderImageResource>())
 {
-    m_imageResource->initialize(*this);
 }
 
 RenderSVGResourceFEImage::~RenderSVGResourceFEImage() = default;
 
 void RenderSVGResourceFEImage::willBeDestroyed()
 {
-    m_imageResource->willBeDestroyed();
+    loadedImageWillBeDestroyed(m_styleImage.get());
     RenderSVGResourceFilterPrimitive::willBeDestroyed();
 }
 
 void RenderSVGResourceFEImage::forEachStyleImage(NOESCAPE const ScopedLambda<void(Style::Image&)>& function)
 {
     RenderSVGResourceFilterPrimitive::forEachStyleImage(function);
-    if (RefPtr image = imageResource().styleImage())
+    if (RefPtr image = m_styleImage)
         function(*image);
 }
 

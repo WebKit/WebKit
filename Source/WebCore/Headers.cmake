@@ -3031,7 +3031,6 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     rendering/RenderHighlight.h
     rendering/RenderIFrame.h
     rendering/RenderImage.h
-    rendering/RenderImageResource.h
     rendering/RenderLayer.h
     rendering/ScrollbarUpdateScope.h
     rendering/RenderLayerBacking.h

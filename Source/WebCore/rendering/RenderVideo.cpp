@@ -97,7 +97,7 @@ void RenderVideo::intrinsicSizeChanged()
 {
     if (protect(videoElement())->shouldDisplayPosterImage()) {
         RenderMedia::intrinsicSizeChanged();
-        if (!imageResource().hasStyleImage()) {
+        if (!styleImage()) {
             m_cachedImageSize = intrinsicSize();
             if (updateIntrinsicSize() || selfNeedsLayout())
                 invalidateLineLayout();
@@ -370,7 +370,7 @@ bool RenderVideo::shouldDisplayVideo() const
 
 bool RenderVideo::failedToLoadPosterImage() const
 {
-    return protect(imageResource())->errorOccurred();
+    return imageErrorOccurred();
 }
 
 void RenderVideo::paintReplaced(PaintInfo& paintInfo, const LayoutPoint& paintOffset) const
@@ -589,7 +589,7 @@ bool RenderVideo::hasPosterFrameSize() const
     // so that contain: inline-size could affect the intrinsic size, which should be 0 x block-size.
     if (shouldApplyInlineSizeContainment())
         isEmpty = isHorizontalWritingMode() ? !m_cachedImageSize.height() : !m_cachedImageSize.width();
-    return protect(videoElement())->shouldDisplayPosterImage() && !isEmpty && !protect(imageResource())->errorOccurred();
+    return protect(videoElement())->shouldDisplayPosterImage() && !isEmpty && !imageErrorOccurred();
 }
 
 bool RenderVideo::hasDefaultObjectSize() const

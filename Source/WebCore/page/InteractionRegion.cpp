@@ -64,7 +64,6 @@
 #include "RenderElementInlines.h"
 #include "RenderElementStyleInlines.h"
 #include "RenderImage.h"
-#include "RenderImageResource.h"
 #include "RenderLayer.h"
 #include "RenderLayerBacking.h"
 #include "RenderObjectStyle.h"
@@ -483,7 +482,7 @@ static FloatSize boundingSize(const RenderObject& renderer, const std::optional<
 
 static LayoutRect imagePaintRect(const RenderImage& renderImage)
 {
-    if (!renderImage.imageResource().naturalDimensions().hasUsableAspectRatio())
+    if (!renderImage.imageNaturalDimensions().hasUsableAspectRatio())
         return renderImage.contentBoxRect();
 
     return renderImage.computePaintRectForObjectViewBox(renderImage.replacedContentRect());
@@ -523,7 +522,7 @@ static bool cachedImageIsPhoto(const CachedImage& cachedImage)
 static RefPtr<Image> findIconImage(const RenderObject& renderer)
 {
     if (const auto& renderImage = dynamicDowncast<RenderImage>(renderer)) {
-        if (!renderImage->cachedImage() || renderImage->cachedImage()->errorOccurred() || !renderImage->imageResource().styleImage())
+        if (!renderImage->cachedImage() || renderImage->cachedImage()->errorOccurred() || !renderImage->styleImage())
             return nullptr;
 
         auto paintRect = snappedIntRect(imagePaintRect(*renderImage));
@@ -760,7 +759,7 @@ std::optional<RenderedInteractionRegion> interactionRegionForRenderedRegion(cons
     } else if (iconImage && originalElement) {
         CheckedRef renderImage = downcast<RenderImage>(regionRenderer);
         auto imageRect = snappedIntRect(LayoutRect(iconImageRect(renderImage, transform)));
-        Ref styleImage = *renderImage->imageResource().styleImage();
+        Ref styleImage = *renderImage->styleImage();
         auto orientation = renderImage->imageOrientation();
         auto rendition = styleImage->renditionOptionsForRenderer(renderImage);
         auto generateAndCachePath = [&] {

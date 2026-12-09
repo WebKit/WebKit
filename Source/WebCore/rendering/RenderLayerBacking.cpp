@@ -4436,7 +4436,7 @@ bool RenderLayerBacking::isDirectlyCompositedImage() const
 
 #if ENABLE(ADAPTIVE_DARK_MODE)
     // A directly composited image is never painted, so it could not be inverted.
-    if (RefPtr styleImage = imageRenderer->imageResource().styleImage(); styleImage && AXCustomColorModeController::shouldForceInvertBitmapImage(*imageRenderer, *styleImage))
+    if (RefPtr styleImage = imageRenderer->styleImage(); styleImage && AXCustomColorModeController::shouldForceInvertBitmapImage(*imageRenderer, *styleImage))
         return false;
 #endif
 

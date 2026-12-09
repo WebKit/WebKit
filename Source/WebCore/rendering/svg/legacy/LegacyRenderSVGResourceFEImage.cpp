@@ -27,7 +27,6 @@
 #include "LegacyRenderSVGResourceFEImage.h"
 
 #include "LegacyRenderSVGModelObjectInlines.h"
-#include "RenderImageResource.h"
 #include "SVGFEImageElement.h"
 #include <wtf/TZoneMallocInlines.h>
 
@@ -37,16 +36,14 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(LegacyRenderSVGResourceFEImage);
 
 LegacyRenderSVGResourceFEImage::LegacyRenderSVGResourceFEImage(SVGFEImageElement& element, UniqueRef<Style::ComputedStyle>&& style)
     : LegacyRenderSVGResourceFilterPrimitive(Type::LegacySVGResourceFEImage, element, WTF::move(style))
-    , m_imageResource(makeUniqueRef<RenderImageResource>())
 {
-    m_imageResource->initialize(*this);
 }
 
 LegacyRenderSVGResourceFEImage::~LegacyRenderSVGResourceFEImage() = default;
 
 void LegacyRenderSVGResourceFEImage::willBeDestroyed()
 {
-    m_imageResource->willBeDestroyed();
+    loadedImageWillBeDestroyed(m_styleImage.get());
     LegacyRenderSVGResourceFilterPrimitive::willBeDestroyed();
 }
 

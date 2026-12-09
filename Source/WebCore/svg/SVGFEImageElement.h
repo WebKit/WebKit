@@ -29,7 +29,9 @@
 
 namespace WebCore {
 
-class RenderImageResource;
+namespace Style {
+class Image;
+}
 
 class SVGFEImageElement final : public SVGFilterPrimitiveStandardAttributes, public SVGURIReference, private CachedImageClient {
     WTF_MAKE_TZONE_ALLOCATED(SVGFEImageElement);
@@ -73,8 +75,8 @@ private:
 
     String imageSourceURL() const final;
     RenderPtr<RenderElement> createElementRenderer(UniqueRef<Style::ComputedStyle>&&, const RenderTreePosition&) final;
-    RenderImageResource* imageResource() const;
-    void updateImageResource();
+    RefPtr<Style::Image> rendererStyleImage() const;
+    void updateRendererImage();
     void didAttachRenderers() final;
 
     void buildPendingResource() override;
@@ -83,6 +85,7 @@ private:
 
     const Ref<SVGAnimatedPreserveAspectRatio> m_preserveAspectRatio { SVGAnimatedPreserveAspectRatio::create(this) };
     CachedResourceHandle<CachedImage> m_cachedImage;
+    RefPtr<Style::Image> m_styleImage;
 };
 
 } // namespace WebCore

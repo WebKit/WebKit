@@ -38,7 +38,6 @@
 #include "NodeName.h"
 #include "NodeRenderStyle.h"
 #include "ReferrerPolicy.h"
-#include "RenderImageResource.h"
 #include "RenderSVGImage.h"
 #include "SVGElementInlines.h"
 #include "SVGElementTypeHelpers.h"
@@ -229,13 +228,13 @@ void SVGImageElement::didAttachRenderers()
 {
     SVGGraphicsElement::didAttachRenderers();
 
-    if (CheckedPtr image = dynamicDowncast<RenderSVGImage>(renderer()); image && !image->imageResource().cachedImage()) {
-        image->imageResource().setCachedImage(protect(m_imageLoader->image()));
+    if (CheckedPtr image = dynamicDowncast<RenderSVGImage>(renderer()); image && !image->styleImage()) {
+        image->setImage(m_imageLoader->styleImage());
         return;
     }
 
-    if (CheckedPtr image = dynamicDowncast<LegacyRenderSVGImage>(renderer()); image && !image->imageResource().cachedImage()) {
-        image->imageResource().setCachedImage(protect(m_imageLoader->image()));
+    if (CheckedPtr image = dynamicDowncast<LegacyRenderSVGImage>(renderer()); image && !image->styleImage()) {
+        image->setImage(m_imageLoader->styleImage());
         return;
     }
 }

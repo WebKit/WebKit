@@ -71,7 +71,6 @@
 #include "RenderBoxInlines.h"
 #include "RenderElementStyleInlines.h"
 #include "RenderImage.h"
-#include "RenderImageResource.h"
 #include "RenderView.h"
 #include "RequestPriority.h"
 #include "Settings.h"
@@ -596,14 +595,13 @@ void HTMLImageElement::didAttachRenderers()
     ImageControlsMac::updateImageControls(*this);
 #endif
 
-    CheckedRef renderImageResource = renderImage->imageResource();
-    if (renderImageResource->cachedImage())
+    if (renderImage->cachedImage())
         return;
-    renderImageResource->setCachedImage(protect(m_imageLoader->image()));
+    renderImage->setImage(m_imageLoader->styleImage());
 
     // If we have no image at all because we have no src attribute, set
     // image height and width for the alt text instead.
-    if (!m_imageLoader->image() && !renderImageResource->cachedImage())
+    if (!m_imageLoader->image() && !renderImage->cachedImage())
         renderImage->setImageSizeForAltText();
 
     // https://html.spec.whatwg.org/multipage/images.html#relevant-mutations

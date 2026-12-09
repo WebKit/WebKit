@@ -451,6 +451,55 @@ void RenderElement::didStartShowingImage(const Style::Image& image)
     image.sendInitialNotifications(protect(styleImageClient()), image);
 }
 
+void RenderElement::initializeLoadedImage(Style::Image* image)
+{
+    if (!image)
+        return;
+    image->addClient(protect(styleImageClient()));
+    didStartShowingImage(*image);
+}
+
+void RenderElement::setLoadedImage(RefPtr<Style::Image>& image, RefPtr<Style::Image>&& newImage)
+{
+    if (image == newImage)
+        return;
+
+    RefPtr oldStyleImage = std::exchange(image, WTF::move(newImage));
+    if (RefPtr styleImage = image) {
+        styleImage->addClient(protect(styleImageClient()));
+        didStartShowingImage(*styleImage);
+    }
+    if (oldStyleImage) {
+        if (RefPtr client = existingStyleImageClient())
+            oldStyleImage->removeClient(*client);
+    }
+
+    if (RefPtr styleImage = image; styleImage && styleImage->errorOccurred())
+        imageChanged(*styleImage);
+}
+
+void RenderElement::loadedImageWillBeDestroyed(Style::Image* image)
+{
+    RefPtr styleImage = image;
+    if (!styleImage)
+        return;
+    RefPtr cachedImage = styleImage->cachedImage();
+    if (RefPtr client = existingStyleImageClient())
+        styleImage->removeClient(*client);
+
+    if (styleImage->isAnimated() && cachedImage && !cachedImage->hasClientShowingImage())
+        styleImage->stopAnimation();
+}
+
+void RenderElement::resetLoadedImageAnimation(Style::Image* image)
+{
+    if (!image)
+        return;
+    protect(image)->resetAnimation();
+    if (!needsLayout())
+        repaint();
+}
+
 bool RenderElement::repaintBeforeStyleChange(Style::Difference diff, const Style::ComputedStyle& oldStyle, const Style::ComputedStyle& newStyle)
 {
     auto repaintOverflowIfBoxStartsClipping = [&] {

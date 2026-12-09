@@ -155,7 +155,7 @@ void HTMLVideoElement::didAttachRenderers()
         m_imageLoader->updateFromElement();
         resumePosterLoadIfAlreadyVisible();
         if (CheckedPtr renderer = this->renderer())
-            protect(renderer->imageResource())->setCachedImage(protect(m_imageLoader->image()));
+            renderer->setImage(m_imageLoader->styleImage());
     }
 }
 
@@ -244,7 +244,7 @@ void HTMLVideoElement::attributeChanged(const QualifiedName& name, const AtomStr
             if (m_imageLoader && m_imageLoader->isDeferred() && posterImageURL().isEmpty())
                 m_imageLoader->updateFromElementIgnoringPreviousError();
             if (CheckedPtr renderer = this->renderer()) {
-                protect(renderer->imageResource())->clearCachedImage();
+                renderer->setImage(nullptr);
                 renderer->updateFromElement();
             }
         }

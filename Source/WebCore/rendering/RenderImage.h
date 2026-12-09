@@ -2,7 +2,7 @@
  * Copyright (C) 1999 Lars Knoll (knoll@kde.org)
  *           (C) 1999 Antti Koivisto (koivisto@kde.org)
  *           (C) 2006 Allan Sandfeld Jensen (kde@carewolf.com) 
- *           (C) 2006 Samuel Weinig (sam.weinig@gmail.com)
+ *           (C) 2006-2026 Samuel Weinig (sam.weinig@gmail.com)
  * Copyright (C) 2004, 2005, 2006, 2007, 2009, 2010, 2011 Apple Inc. All rights reserved.
  *
  * This library is free software; you can redistribute it and/or
@@ -24,8 +24,8 @@
 
 #pragma once
 
-#include <WebCore/RenderImageResource.h>
 #include <WebCore/RenderReplaced.h>
+#include <WebCore/StyleImage.h>
 #include <wtf/Platform.h>
 
 namespace WebCore {
@@ -71,9 +71,15 @@ public:
     RenderImage(Type, Document&, UniqueRef<Style::ComputedStyle>&&, Style::Image* = nullptr);
     virtual ~RenderImage();
 
-    RenderImageResource& imageResource() LIFETIME_BOUND { return *m_imageResource; }
-    const RenderImageResource& imageResource() const LIFETIME_BOUND { return *m_imageResource; }
-    CachedImage* cachedImage() const { return imageResource().cachedImage(); }
+    Style::Image* styleImage() const LIFETIME_BOUND { return m_styleImage.get(); }
+    CachedImage* cachedImage() const { return m_styleImage ? m_styleImage->cachedImage() : nullptr; }
+    void setImage(RefPtr<Style::Image>&&);
+    void resetImageAnimation() { resetLoadedImageAnimation(m_styleImage.get()); }
+
+    bool hasDecodedImage() const { return m_styleImage && protect(m_styleImage)->hasDecodedImage(); }
+    bool imageErrorOccurred() const { return m_styleImage && m_styleImage->errorOccurred(); }
+    NaturalDimensions imageNaturalDimensions() const;
+    LayoutSize imageIntrinsicSize(float multiplier) const;
 
     ImageSizeChangeType setImageSizeForAltText(CachedImage* newImage = nullptr);
 
@@ -203,7 +209,7 @@ private:
 
     // The alt text of the element; 'content'-derived alt lives in style data.
     String m_altText;
-    const std::unique_ptr<RenderImageResource> m_imageResource;
+    RefPtr<Style::Image> m_styleImage;
     bool m_needsToSetSizeForAltText { false };
     bool m_isGeneratedContent { false };
     bool m_hasImageElementAltAttribute { false };

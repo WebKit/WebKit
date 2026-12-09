@@ -6592,15 +6592,11 @@ static bool rendererHasHDRContent(const RenderElement& renderer)
     CheckedRef style = renderer.style();
 
     if (CheckedPtr imageRenderer = dynamicDowncast<RenderImage>(renderer)) {
-        if (RefPtr cachedImage = imageRenderer->cachedImage()) {
-            if (cachedImage->hasHDRContent())
-                return true;
-        }
+        if (RefPtr image = imageRenderer->styleImage(); image && image->hasHDRContent())
+            return true;
     } else if (CheckedPtr imageRenderer = dynamicDowncast<LegacyRenderSVGImage>(renderer)) {
-        if (RefPtr cachedImage = imageRenderer->imageResource().cachedImage()) {
-            if (cachedImage->hasHDRContent())
-                return true;
-        }
+        if (RefPtr image = imageRenderer->styleImage(); image && image->hasHDRContent())
+            return true;
 #if ENABLE(PIXEL_FORMAT_RGBA16F)
     } else if (CheckedPtr canvasRenderer = dynamicDowncast<RenderHTMLCanvas>(renderer)) {
         if (RefPtr renderingContext = canvasRenderer->canvasElement().renderingContext()) {

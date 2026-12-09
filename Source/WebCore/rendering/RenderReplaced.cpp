@@ -339,8 +339,8 @@ static FloatSize computeIntrinsicSizeForRenderer(const RenderReplaced& replacedR
 
     if (CheckedPtr renderImage = dynamicDowncast<RenderImage>(replacedRenderer)) {
         auto intrinsicSize = FloatSize { renderImage->intrinsicLogicalWidth(), renderImage->intrinsicLogicalHeight() };
-        if (CheckedRef imageResource = renderImage->imageResource(); intrinsicSize.isEmpty() && imageResource->hasDecodedImage()) {
-            auto naturalDimensions = imageResource->naturalDimensions();
+        if (intrinsicSize.isEmpty() && renderImage->hasDecodedImage()) {
+            auto naturalDimensions = renderImage->imageNaturalDimensions();
             if (!naturalDimensions.width || !naturalDimensions.height) {
                 CheckedPtr containingBlock = renderImage->isOutOfFlowPositioned() ? renderImage->container() : renderImage->containingBlock();
                 if (CheckedPtr renderBox = dynamicDowncast<RenderBox>(containingBlock)) {

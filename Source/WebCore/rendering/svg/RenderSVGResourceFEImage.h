@@ -26,10 +26,10 @@
 #pragma once
 
 #include "RenderSVGResourceFilterPrimitive.h"
+#include "StyleImage.h"
 
 namespace WebCore {
 
-class RenderImageResource;
 class SVGFEImageElement;
 
 class RenderSVGResourceFEImage final : public RenderSVGResourceFilterPrimitive {
@@ -39,14 +39,15 @@ public:
     RenderSVGResourceFEImage(SVGFEImageElement&, UniqueRef<Style::ComputedStyle>&&);
     virtual ~RenderSVGResourceFEImage();
 
-    RenderImageResource& imageResource() const LIFETIME_BOUND { return m_imageResource; }
+    Style::Image* styleImage() const LIFETIME_BOUND { return m_styleImage.get(); }
+    void setImage(RefPtr<Style::Image>&& image) { setLoadedImage(m_styleImage, WTF::move(image)); }
 
 private:
     void willBeDestroyed() final;
     void imageChanged(const Style::Image&, const IntRect* = nullptr) override final;
     void forEachStyleImage(NOESCAPE const ScopedLambda<void(Style::Image&)>&) override final;
 
-    const UniqueRef<RenderImageResource> m_imageResource;
+    RefPtr<Style::Image> m_styleImage;
 };
 
 } // namespace WebCore

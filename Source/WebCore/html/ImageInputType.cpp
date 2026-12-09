@@ -144,12 +144,11 @@ void ImageInputType::attach()
     if (imageLoader->hasPendingBeforeLoadEvent())
         return;
 
-    CheckedRef imageResource = renderer->imageResource();
-    imageResource->setCachedImage(protect(imageLoader->image()));
+    renderer->setImage(imageLoader->styleImage());
 
     // If we have no image at all because we have no src attribute, set
     // image height and width for the alt text instead.
-    if (!imageLoader->image() && !imageResource->cachedImage())
+    if (!imageLoader->image() && !renderer->cachedImage())
         renderer->setImageSizeForAltText();
 }
 

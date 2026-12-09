@@ -38,8 +38,11 @@ class DeferredPromise;
 class Document;
 class ImageLoader;
 class Page;
-class RenderImageResource;
 struct ImageCandidate;
+
+namespace Style {
+class Image;
+}
 
 enum class ImageRequestState : uint8_t;
 
@@ -81,8 +84,10 @@ public:
     ImageRequestState currentRequestState() const;
 
     CachedImage* image() const LIFETIME_BOUND { return m_image.get(); }
+    RefPtr<Style::Image> styleImage();
+
     void clearImage(); // Cancels pending load events, and doesn't dispatch new ones.
-    
+
     size_t pendingDecodePromisesCountForTesting() const { return m_decodingPromises.size(); }
     void decode(Ref<DeferredPromise>&&);
 
@@ -119,7 +124,7 @@ private:
     void dispatchPendingLoadEvent();
     void dispatchPendingErrorEvent();
 
-    NODELETE RenderImageResource* renderImageResource();
+    template<typename Function> void withImageRenderer(NOESCAPE Function&&);
     void updateRenderer();
 
     void clearImageWithoutConsideringPendingLoadEvent();
@@ -139,6 +144,7 @@ private:
 
     WeakRef<Element, WeakPtrImplWithEventTargetData> m_element;
     CachedResourceHandle<CachedImage> m_image;
+    RefPtr<Style::Image> m_styleImage;
     Timer m_derefElementTimer;
     RefPtr<Element> m_protectedElement;
     String m_failedLoadURL;

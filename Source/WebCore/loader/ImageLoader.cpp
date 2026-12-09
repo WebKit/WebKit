@@ -63,16 +63,13 @@
 #include "RenderSVGImage.h"
 #include "SVGElementTypeHelpers.h"
 #include "SVGImageElement.h"
+#include "StyleCachedImage.h"
 #include <JavaScriptCore/HeapCellInlines.h>
 #include <wtf/Borrow.h>
 #include <wtf/NeverDestroyed.h>
 #include <wtf/Scope.h>
 #include <wtf/text/MakeString.h>
 #include <wtf/text/TextStream.h>
-
-#if ENABLE(VIDEO)
-#include "RenderVideo.h"
-#endif
 
 #if ENABLE(SPATIAL_IMAGE_CONTROLS)
 #include "SpatialImageControls.h"
@@ -207,8 +204,9 @@ void ImageLoader::clearImageWithoutConsideringPendingLoadEvent()
             imageElement->clearImageAnimationTimeline();
     }
 
-    if (CheckedPtr imageResource = renderImageResource())
-        imageResource->resetAnimation();
+    withImageRenderer([](auto& renderer) {
+        renderer.resetImageAnimation();
+    });
 }
 
 void ImageLoader::updateFromElement(RelevantMutation relevantMutation)
@@ -417,8 +415,9 @@ void ImageLoader::didUpdateCachedImage(RelevantMutation relevantMutation, RefPtr
         }
     }
 
-    if (CheckedPtr imageResource = renderImageResource())
-        imageResource->resetAnimation();
+    withImageRenderer([](auto& renderer) {
+        renderer.resetImageAnimation();
+    });
 
     // Only consider updating the protection ref-count of the Element immediately before returning
     // from this function as doing so might result in the destruction of this ImageLoader.
@@ -548,29 +547,35 @@ void ImageLoader::notifyFinished(CachedResource& resource, const NetworkLoadMetr
     });
 }
 
-RenderImageResource* ImageLoader::renderImageResource()
+RefPtr<Style::Image> ImageLoader::styleImage()
 {
-    auto* renderer = element().renderer();
-    if (!renderer)
+    RefPtr image = m_image;
+    if (!image) {
+        m_styleImage = nullptr;
         return nullptr;
+    }
+    if (!m_styleImage || m_styleImage->cachedImage() != image) {
+        auto authoredURL = protect(element().document())->encodingParseURL(protect(element())->imageSourceURL());
+        m_styleImage = Style::CachedImage::create(*image, WTF::move(authoredURL), { Style::SVGReferencingMode::AnimatedImageDocument });
+    }
+    return m_styleImage;
+}
 
-    // We don't return style generated image because it doesn't belong to the ImageLoader.
-    // See <https://bugs.webkit.org/show_bug.cgi?id=42840>
-    if (auto* renderImage = dynamicDowncast<RenderImage>(*renderer); renderImage && !renderImage->isGeneratedContent())
-        return &renderImage->imageResource();
+template<typename Function> void ImageLoader::withImageRenderer(NOESCAPE Function&& function)
+{
+    CheckedPtr renderer = element().renderer();
+    if (!renderer)
+        return;
 
-    if (auto* svgImage = dynamicDowncast<LegacyRenderSVGImage>(*renderer))
-        return &svgImage->imageResource();
-
-    if (auto* svgImage = dynamicDowncast<RenderSVGImage>(*renderer))
-        return &svgImage->imageResource();
-
-#if ENABLE(VIDEO)
-    if (auto* renderVideo = dynamicDowncast<RenderVideo>(*renderer))
-        return &renderVideo->imageResource();
-#endif
-
-    return nullptr;
+    if (CheckedPtr renderImage = dynamicDowncast<RenderImage>(*renderer)) {
+        // We don't pass a style generated image because it doesn't belong to the ImageLoader.
+        // See <https://bugs.webkit.org/show_bug.cgi?id=42840>
+        if (!renderImage->isGeneratedContent())
+            function(*renderImage);
+    } else if (CheckedPtr svgImage = dynamicDowncast<LegacyRenderSVGImage>(*renderer))
+        function(*svgImage);
+    else if (CheckedPtr svgImage = dynamicDowncast<RenderSVGImage>(*renderer))
+        function(*svgImage);
 }
 
 ImageRequestState ImageLoader::currentRequestState() const
@@ -590,17 +595,14 @@ ImageRequestState ImageLoader::currentRequestState() const
 
 void ImageLoader::updateRenderer()
 {
-    CheckedPtr imageResource = renderImageResource();
-
-    if (!imageResource)
-        return;
-
-    // Only update the renderer if it doesn't have an image or if what we have
-    // is a complete image. This prevents flickering in the case where a dynamic
-    // change is happening between two images.
-    RefPtr cachedImage = imageResource->cachedImage();
-    if (m_image != cachedImage && (m_imageComplete || !cachedImage))
-        imageResource->setCachedImage(protect(m_image));
+    withImageRenderer([&](auto& renderer) {
+        // Only update the renderer if it doesn't have an image or if what we have
+        // is a complete image. This prevents flickering in the case where a dynamic
+        // change is happening between two images.
+        RefPtr shownImage = renderer.styleImage();
+        if (RefPtr image = styleImage(); image != shownImage && (m_imageComplete || !shownImage))
+            renderer.setImage(WTF::move(image));
+    });
 }
 
 void ImageLoader::setImageCompleteAndMaybeUpdateRenderer()
