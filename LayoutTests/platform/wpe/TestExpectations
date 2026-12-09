@@ -533,8 +533,8 @@ webkit.org/b/330315 http/wpt/webrtc/video-rtpTimestamp-transform.html [ Pass Fai
 webkit.org/b/312138 [ Release ] http/wpt/mediasession/setCaptureState.html [ Pass Failure ]
 webkit.org/b/309377 [ arm64 ] imported/w3c/web-platform-tests/html/canvas/element/manual/imagebitmap/canvas-createImageBitmap-video-resize.html [ Failure Pass ]
 
-webkit.org/b/333791 [ arm64 ] webgl/1.0.x/conformance/reading/read-pixels-test.html [ Pass Timeout ]
-webkit.org/b/333791 [ arm64 ] webgl/2.0.y/conformance/reading/read-pixels-test.html [ Pass Timeout ]
+webkit.org/b/333791 [ arm64 ] webgl/1.0.x/conformance/reading/read-pixels-test.html [ Slow ]
+webkit.org/b/333791 [ arm64 ] webgl/2.0.y/conformance/reading/read-pixels-test.html [ Slow ]
 
 webkit.org/b/119253 fast/workers/dedicated-worker-lifecycle.html [ Pass ]
 
