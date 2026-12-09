@@ -443,6 +443,10 @@ IntSize CoordinatedBackingStoreProxy::computeTileSize(const IntSize& viewportSiz
     IntSize tileSize;
     if (ProcessCapabilities::canUseAcceleratedBuffers() && PlatformDisplay::sharedDisplay().skiaGLContext()) {
         static constexpr int minGPUTileHeight = 256;
+        // GPU drivers round texture allocations up to blocks or pages of their own, so a tile slightly taller
+        // than a multiple of 256 pixels wastes memory. For instance, a 1920x270 tile, a quarter of a 1080
+        // pixels high viewport, can take as much memory as a 1920x512 one.
+        static constexpr int gpuTileHeightAlignment = 256;
 
         auto gpuTileSize = [&](const IntSize& baseSize) -> IntSize {
             int width = baseSize.width();
@@ -452,6 +456,7 @@ IntSize CoordinatedBackingStoreProxy::computeTileSize(const IntSize& viewportSiz
             if (m_contentsRect.width() <= baseSize.width() / 4)
                 divisor = 1;
             int height = roundUpToMultipleOfNonPowerOfTwo(divisor, baseSize.height()) / divisor;
+            height = (height / gpuTileHeightAlignment) * gpuTileHeightAlignment;
             return { width, std::max(height, minGPUTileHeight) };
         };
 
