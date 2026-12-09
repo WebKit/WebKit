@@ -1,3 +1,5 @@
+import asyncio
+
 import pytest
 
 from webdriver.bidi.modules.script import ContextTarget
@@ -57,12 +59,28 @@ async def test_add_preload_script(
     assert result == {"type": "string", "value": "bar"}
 
 
-async def test_add_same_preload_script_twice(add_preload_script):
-    script_1 = await add_preload_script(function_declaration="() => { return 42; }")
-    script_2 = await add_preload_script(function_declaration="() => { return 42; }")
+async def test_add_same_preload_script_twice(
+    bidi_session, add_preload_script, inline, new_tab
+):
+    function_declaration = "() => { window.preloadRuns = (window.preloadRuns ?? 0) + 1; }"
+    script_1 = await add_preload_script(
+        function_declaration=function_declaration, arguments=[]
+    )
+    script_2 = await add_preload_script(function_declaration=function_declaration)
 
     # Make sure that preload scripts have different ids
     assert script_1 != script_2
+
+    context = new_tab["context"]
+    await bidi_session.browsing_context.navigate(
+        context=context, url=inline("<p>Test</p>"), wait="complete"
+    )
+    result = await bidi_session.script.evaluate(
+        expression="window.preloadRuns",
+        target=ContextTarget(context),
+        await_promise=False,
+    )
+    assert result == {"type": "number", "value": 2}
 
 
 async def test_script_order(
@@ -133,28 +151,229 @@ async def test_add_preload_script_in_iframe(
     assert result == {"type": "string", "value": "foo"}
 
 
+@pytest.mark.parametrize(
+    "function_declaration, expected_text",
+    [
+        pytest.param(
+            "() => { throw Error('error in preload script'); }",
+            "Error: error in preload script",
+            id="runtime-error",
+        ),
+        pytest.param("() => {} // trailing comment", None, id="syntax-error"),
+        pytest.param("42", None, id="non-callable"),
+    ],
+)
 async def test_add_preload_script_with_error(
-    bidi_session, add_preload_script, subscribe_events, inline, new_tab, wait_for_event, wait_for_future_safe
+    bidi_session,
+    add_preload_script,
+    subscribe_events,
+    inline,
+    new_tab,
+    wait_for_event,
+    wait_for_future_safe,
+    function_declaration,
+    expected_text,
 ):
+    context = new_tab["context"]
+    await add_preload_script(function_declaration=function_declaration)
     await add_preload_script(
-        function_declaration="() => {{ throw Error('error in preload script') }}"
+        function_declaration="() => { window.laterPreloadRan = true; }"
     )
 
-    await subscribe_events(events=["browsingContext.load", "log.entryAdded"])
+    await subscribe_events(events=["log.entryAdded"], contexts=[context])
 
     on_entry = wait_for_event("log.entryAdded")
-    on_load = wait_for_event("browsingContext.load")
-
-    url = inline("<div>foo</div>")
-    await bidi_session.browsing_context.navigate(context=new_tab["context"], url=url)
+    await bidi_session.browsing_context.navigate(
+        context=context, url=inline("<p>Test</p>"), wait="complete"
+    )
     error_event = await wait_for_future_safe(on_entry)
-
-    # Make sure that page is loaded
-    await wait_for_future_safe(on_load)
-
-    # Make sure that exception from preloaded script was reported
+    assert error_event["type"] == "javascript"
     assert error_event["level"] == "error"
-    assert error_event["text"] == "Error: error in preload script"
+    if expected_text is not None:
+        assert error_event["text"] == expected_text
+
+    result = await bidi_session.script.evaluate(
+        expression="window.laterPreloadRan",
+        target=ContextTarget(context),
+        await_promise=False,
+    )
+    assert result == {"type": "boolean", "value": True}
+
+
+async def test_preload_script_runs_before_parsing(
+    bidi_session, add_preload_script, inline, new_tab
+):
+    await add_preload_script(
+        function_declaration="""() => {
+            window.preloadRanBeforeParser =
+                document.readyState === "loading" && document.documentElement === null;
+            document.addEventListener("DOMContentLoaded", () => {
+                window.preloadSawMarker = !!document.querySelector("#marker");
+            }, { once: true });
+        }"""
+    )
+    context = new_tab["context"]
+    await bidi_session.browsing_context.navigate(
+        context=context,
+        url=inline("<p id='marker'>No author script</p>"),
+        wait="complete",
+    )
+    result = await bidi_session.script.evaluate(
+        expression="[window.preloadRanBeforeParser, window.preloadSawMarker]",
+        target=ContextTarget(context),
+        await_promise=False,
+    )
+    assert result == {
+        "type": "array",
+        "value": [
+            {"type": "boolean", "value": True},
+            {"type": "boolean", "value": True},
+        ],
+    }
+
+
+@pytest.mark.parametrize(
+    "sandboxed", [False, True], ids=["ordinary", "author-scripting-disabled"]
+)
+async def test_preload_script_runs_once_per_iframe_window(
+    bidi_session, add_preload_script, inline, new_tab, sandboxed
+):
+    context = new_tab["context"]
+    await bidi_session.browsing_context.navigate(
+        context=context, url=inline("<p>Parent</p>"), wait="complete"
+    )
+    await add_preload_script(
+        function_declaration="() => { window.preloadRuns = (window.preloadRuns ?? 0) + 1; }"
+    )
+
+    result = await bidi_session.script.call_function(
+        function_declaration="""async (url, sandboxed) => {
+            const iframe = document.createElement("iframe");
+            if (sandboxed)
+                iframe.setAttribute("sandbox", "allow-same-origin");
+            iframe.src = url;
+            const loaded = new Promise(resolve => {
+                iframe.addEventListener("load", resolve, { once: true });
+            });
+            document.body.append(iframe);
+            const windowMarker = {};
+            iframe.contentWindow.preloadWindowMarker = windowMarker;
+            const initialRuns = iframe.contentWindow.preloadRuns;
+            await loaded;
+            return [
+                initialRuns,
+                iframe.contentWindow.preloadRuns,
+                iframe.contentWindow.preloadWindowMarker === windowMarker,
+                iframe.contentWindow.authorScriptRan === true,
+            ];
+        }""",
+        arguments=[
+            {
+                "type": "string",
+                "value": inline("<script>window.authorScriptRan = true;</script>"),
+            },
+            {"type": "boolean", "value": sandboxed},
+        ],
+        target=ContextTarget(context),
+        await_promise=True,
+    )
+    assert result == {
+        "type": "array",
+        "value": [
+            {"type": "number", "value": 1},
+            {"type": "number", "value": 1},
+            {"type": "boolean", "value": True},
+            {"type": "boolean", "value": not sandboxed},
+        ],
+    }
+
+
+async def test_preload_script_can_remove_its_iframe(
+    bidi_session, add_preload_script, inline, new_tab
+):
+    context = new_tab["context"]
+    await bidi_session.browsing_context.navigate(
+        context=context, url=inline("<p>Parent</p>"), wait="complete"
+    )
+    await add_preload_script(
+        function_declaration="""() => {
+            const iframe = window.frameElement;
+            if (iframe?.id === "removed-by-preload")
+                iframe.remove();
+        }"""
+    )
+    # A second registration puts detachment in the middle of the preload list.
+    await add_preload_script(function_declaration="() => {}")
+
+    result = await bidi_session.script.evaluate(
+        expression="""(() => {
+            const iframe = document.createElement("iframe");
+            iframe.id = "removed-by-preload";
+            document.body.append(iframe);
+            return iframe.isConnected;
+        })()""",
+        target=ContextTarget(context),
+        await_promise=False,
+    )
+    assert result == {"type": "boolean", "value": False}
+
+
+@pytest.mark.capabilities({"unhandledPromptBehavior": {"default": "ignore"}})
+async def test_update_preload_scripts_while_dialog_is_open(
+    bidi_session,
+    add_preload_script,
+    inline,
+    new_tab,
+    subscribe_events,
+    wait_for_event,
+    wait_for_future_safe,
+):
+    context = new_tab["context"]
+    removed_script = await add_preload_script(
+        function_declaration="() => { window.removedPreloadRan = true; }"
+    )
+    await subscribe_events(
+        events=["browsingContext.userPromptOpened"], contexts=[context]
+    )
+    on_open = wait_for_event("browsingContext.userPromptOpened")
+    alert = asyncio.create_task(
+        bidi_session.script.evaluate(
+            expression="alert('preload test')",
+            target=ContextTarget(context),
+            await_promise=False,
+        )
+    )
+    await wait_for_future_safe(on_open)
+
+    try:
+        await wait_for_future_safe(
+            asyncio.create_task(
+                add_preload_script(
+                    function_declaration="() => { window.addedPreloadRan = true; }"
+                )
+            )
+        )
+        await wait_for_future_safe(
+            asyncio.create_task(
+                bidi_session.script.remove_preload_script(script=removed_script)
+            )
+        )
+    finally:
+        await bidi_session.browsing_context.handle_user_prompt(context=context)
+        await wait_for_future_safe(alert)
+
+    await bidi_session.browsing_context.navigate(
+        context=context, url=inline("<p>Test</p>"), wait="complete"
+    )
+    result = await bidi_session.script.evaluate(
+        expression="[window.addedPreloadRan, window.removedPreloadRan]",
+        target=ContextTarget(context),
+        await_promise=False,
+    )
+    assert result == {
+        "type": "array",
+        "value": [{"type": "boolean", "value": True}, {"type": "undefined"}],
+    }
 
 
 async def test_page_script_can_access_preload_script_properties(

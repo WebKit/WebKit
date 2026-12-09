@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "BidiPreloadScripts.h"
 #include "ContentInversion.h"
 #include "DrawingAreaInfo.h"
 #include "FrameTreeCreationParameters.h"
@@ -203,6 +204,9 @@ struct WebPageCreationParameters {
     Vector<String> mimeTypesWithCustomContentProviders { };
 
     bool controlledByAutomation { false };
+#if ENABLE(WEBDRIVER_BIDI)
+    BidiPreloadScripts bidiPreloadScripts { };
+#endif
     Inspector::NetworkInterception networkInterception { };
     bool resourceCachingDisabledByAutomation { false };
     bool isProcessSwap { false };

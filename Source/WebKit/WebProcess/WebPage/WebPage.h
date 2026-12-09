@@ -26,6 +26,7 @@
 #pragma once
 
 #include "APIObject.h"
+#include "BidiPreloadScripts.h"
 #include "MessageReceiver.h"
 #include "MessageSender.h"
 #include "RemoteSnapshotIdentifier.h"
@@ -1820,6 +1821,11 @@ public:
 
     NODELETE bool isControlledByAutomation() const;
     NODELETE void setControlledByAutomation(bool);
+#if ENABLE(WEBDRIVER_BIDI)
+    const BidiPreloadScripts& bidiPreloadScripts() const LIFETIME_BOUND { return m_bidiPreloadScripts; }
+    void setBidiPreloadScripts(BidiPreloadScripts&&);
+    void clearBidiPreloadScripts(const String& sessionIdentifier);
+#endif
     void setNetworkInterception(Inspector::NetworkInterception&&, CompletionHandler<void()>&&);
     void resolveNetworkInterception(WebCore::ResourceLoaderIdentifier, Inspector::NetworkInterceptOwner, Inspector::NetworkInterceptionPhase, Inspector::NetworkInterceptionResolution&&);
     void setResourceCachingDisabledByAutomation(bool);
@@ -3004,6 +3010,9 @@ private:
     const UniqueRef<Internals> m_internals;
 
     const WebCore::PageIdentifier m_identifier;
+#if ENABLE(WEBDRIVER_BIDI)
+    BidiPreloadScripts m_bidiPreloadScripts;
+#endif
 
     RefPtr<WebCore::Page> m_page;
 

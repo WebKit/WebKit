@@ -29,6 +29,9 @@ messages -> WebProcess : AuxiliaryProcess WantsAsyncDispatchMessage {
     SetWebsiteDataStoreParameters(struct WebKit::WebProcessDataStoreParameters parameters)
 
     CreateWebPage(WebCore::PageIdentifier newPageID, struct WebKit::WebPageCreationParameters pageCreationParameters)
+#if ENABLE(WEBDRIVER_BIDI)
+    SetBidiPreloadScripts(WebCore::PageIdentifier pageID, struct WebKit::BidiPreloadScripts scripts) -> () AllowedWhenWaitingForSyncReplyDuringUnboundedIPC
+#endif
     CountWebPagesForTesting() -> (unsigned count)
 
     PrewarmWithDomainInformation(struct WebCore::PrewarmInformation prewarmInformation)

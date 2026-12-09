@@ -41,16 +41,18 @@
 #include "WebFrameMetrics.h"
 #include "WebFrameProxy.h"
 #include "WebPageProxy.h"
+#include "WebProcessPool.h"
+#include "WebProcessProxy.h"
 #include <JavaScriptCore/MathCommon.h>
 #include <WebCore/FrameIdentifier.h>
 #include <WebCore/SecurityOrigin.h>
 #include <WebCore/SecurityOriginData.h>
 #include <algorithm>
-#include <pal/SessionID.h>
 #include <wtf/Borrow.h>
 #include <wtf/Box.h>
 #include <wtf/CallbackAggregator.h>
-#include <wtf/HexNumber.h>
+#include <wtf/MainThread.h>
+#include <wtf/MonotonicObjectIdentifier.h>
 #include <wtf/ProcessID.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/URL.h>
@@ -63,11 +65,8 @@ using BrowsingContext = Inspector::Protocol::BidiBrowsingContext::BrowsingContex
 using EvaluateResultType = Inspector::Protocol::BidiScript::EvaluateResultType;
 
 static RefPtr<Inspector::Protocol::BidiScript::RemoteValue> deserializeRemoteValue(const JSON::Value*);
-// parseLocalValue validates the complete LocalValue tree and produces a deserialized value when
-// deserializedValue is non-null. The validation-only path avoids constructing a discarded JSON tree.
-static bool parseLocalValue(const JSON::Value&, RefPtr<JSON::Value>* deserializedValue, bool* usesChannel);
-static RefPtr<JSON::Value> deserializeLocalValue(const JSON::Value&);
-static bool validateLocalValue(const JSON::Value&, bool* usesChannel = nullptr);
+
+static constexpr auto preloadScriptPrefix = "preload-"_s;
 
 static Inspector::CommandResult<void> updateValidatedDepthParameter(const JSON::Object& options, ASCIILiteral key, std::optional<double>& depth)
 {
@@ -186,239 +185,112 @@ static RefPtr<Inspector::Protocol::BidiScript::RemoteValue> deserializeRemoteVal
     return remoteValue;
 }
 
-static bool parseLocalValue(const JSON::Value& jsonValue, RefPtr<JSON::Value>* deserializedValue, bool* usesChannel)
+static bool validateChannelValue(const JSON::Object& object)
 {
-    // The classic evaluation bridge still uses placeholders for BiDi references and channels.
-    if (deserializedValue)
-        *deserializedValue = nullptr;
+    if (object.getString("type"_s) != "channel"_s)
+        return false;
 
+    auto value = object.getObject("value"_s);
+    if (!value || value->getString("channel"_s).isNull())
+        return false;
+
+    if (auto ownershipField = value->getValue("ownership"_s)) {
+        auto ownership = ownershipField->asString();
+        if (ownership != "root"_s && ownership != "none"_s)
+            return false;
+    }
+
+    if (auto serializationOptionsField = value->getValue("serializationOptions"_s)) {
+        auto serializationOptions = serializationOptionsField->asObject();
+        if (!serializationOptions || !WebDriverBidiProcessor::validateSerializationOptions(*serializationOptions))
+            return false;
+    }
+
+    return true;
+}
+
+static bool validateLocalValue(const JSON::Value& jsonValue, bool& usesChannel)
+{
     auto object = jsonValue.asObject();
     if (!object)
         return false;
 
     // RemoteReference alternatives take precedence over the other union members.
-    if (object->getValue("sharedId"_s) || object->getValue("handle"_s)) {
-        if (!WebDriverBidiProcessor::parseRemoteReference(*object))
+    if (object->getValue("sharedId"_s) || object->getValue("handle"_s))
+        return !!WebDriverBidiProcessor::parseRemoteReference(*object);
+
+    auto type = object->getString("type"_s);
+    if (type == "channel"_s) {
+        if (!validateChannelValue(*object))
             return false;
-        if (deserializedValue)
-            *deserializedValue = JSON::Value::null();
+        usesChannel = true;
         return true;
     }
 
-    String typeString;
-    if (!object->getString("type"_s, typeString))
-        return false;
+    if (type == "string"_s || type == "bigint"_s || type == "date"_s)
+        return !object->getString("value"_s).isNull();
 
-    if (typeString == "channel"_s) {
-        auto value = object->getObject("value"_s);
-        if (!value)
-            return false;
-
-        String channel;
-        if (!value->getString("channel"_s, channel))
-            return false;
-
-        if (auto ownershipField = value->getValue("ownership"_s)) {
-            String ownership;
-            if (!ownershipField->asString(ownership) || (ownership != "root"_s && ownership != "none"_s))
-                return false;
-        }
-
-        if (auto serializationOptionsField = value->getValue("serializationOptions"_s)) {
-            auto serializationOptions = serializationOptionsField->asObject();
-            if (!serializationOptions || !WebDriverBidiProcessor::validateSerializationOptions(*serializationOptions))
-                return false;
-        }
-
-        if (usesChannel)
-            *usesChannel = true;
-        if (deserializedValue)
-            *deserializedValue = JSON::Value::null();
-        return true;
-    }
-
-    if (typeString == "string"_s || typeString == "bigint"_s || typeString == "date"_s) {
-        auto value = object->getValue("value"_s);
-        String stringValue;
-        if (!value || !value->asString(stringValue))
-            return false;
-        if (deserializedValue)
-            *deserializedValue = JSON::Value::create(stringValue);
-        return true;
-    }
-
-    if (typeString == "number"_s) {
+    if (type == "number"_s) {
         auto value = object->getValue("value"_s);
         if (!value)
             return false;
 
-        if (auto number = value->asDouble()) {
-            if (deserializedValue)
-                *deserializedValue = JSON::Value::create(*number);
+        if (value->asDouble())
             return true;
-        }
 
-        String specialValue;
-        if (!value->asString(specialValue) || (specialValue != "NaN"_s && specialValue != "Infinity"_s && specialValue != "-Infinity"_s && specialValue != "-0"_s))
-            return false;
-        if (deserializedValue)
-            *deserializedValue = JSON::Value::create(specialValue);
-        return true;
+        auto specialValue = value->asString();
+        return specialValue == "NaN"_s || specialValue == "Infinity"_s || specialValue == "-Infinity"_s || specialValue == "-0"_s;
     }
 
-    if (typeString == "boolean"_s) {
+    if (type == "boolean"_s) {
         auto value = object->getValue("value"_s);
-        if (!value)
-            return false;
-        auto booleanValue = value->asBoolean();
-        if (!booleanValue)
-            return false;
-        if (deserializedValue)
-            *deserializedValue = JSON::Value::create(*booleanValue);
-        return true;
+        return value && value->asBoolean().has_value();
     }
 
-    if (typeString == "undefined"_s || typeString == "null"_s) {
-        if (deserializedValue)
-            *deserializedValue = JSON::Value::null();
+    if (type == "undefined"_s || type == "null"_s)
         return true;
-    }
 
-    if (typeString == "regexp"_s) {
+    if (type == "regexp"_s) {
         auto value = object->getObject("value"_s);
-        if (!value)
+        if (!value || value->getString("pattern"_s).isNull())
             return false;
 
-        String pattern;
-        if (!value->getString("pattern"_s, pattern))
+        auto flags = value->getValue("flags"_s);
+        return !flags || !flags->asString().isNull();
+    }
+
+    if (type == "array"_s || type == "set"_s) {
+        auto values = object->getArray("value"_s);
+        if (!values)
             return false;
 
-        if (auto flagsField = value->getValue("flags"_s)) {
-            String flags;
-            if (!flagsField->asString(flags))
+        for (auto& value : *values) {
+            if (!validateLocalValue(value.get(), usesChannel))
                 return false;
         }
-
-        if (deserializedValue)
-            *deserializedValue = value;
         return true;
     }
 
-    if (typeString == "array"_s || typeString == "set"_s) {
-        auto valueArray = object->getArray("value"_s);
-        if (!valueArray)
+    if (type == "object"_s || type == "map"_s) {
+        auto values = object->getArray("value"_s);
+        if (!values)
             return false;
 
-        RefPtr<JSON::Array> resultArray;
-        if (deserializedValue)
-            resultArray = JSON::Array::create();
-        for (unsigned i = 0; i < valueArray->length(); ++i) {
-            Ref element = valueArray->get(i);
-            RefPtr<JSON::Value> deserializedElement;
-            if (!parseLocalValue(element.get(), deserializedValue ? &deserializedElement : nullptr, usesChannel))
+        for (auto& value : *values) {
+            auto pair = value->asArray();
+            if (!pair || pair->length() != 2)
                 return false;
-            if (deserializedValue)
-                resultArray->pushValue(deserializedElement.releaseNonNull());
+
+            Ref key = pair->get(0);
+            if (key->asString().isNull() && !validateLocalValue(key, usesChannel))
+                return false;
+            if (!validateLocalValue(pair->get(1), usesChannel))
+                return false;
         }
-        if (deserializedValue)
-            *deserializedValue = resultArray;
-        return true;
-    }
-
-    if (typeString == "object"_s) {
-        auto valueArray = object->getArray("value"_s);
-        if (!valueArray)
-            return false;
-
-        RefPtr<JSON::Object> resultObject;
-        if (deserializedValue)
-            resultObject = JSON::Object::create();
-        for (unsigned i = 0; i < valueArray->length(); ++i) {
-            auto pairArray = valueArray->get(i)->asArray();
-            if (!pairArray || pairArray->length() != 2)
-                return false;
-
-            Ref valueElement = pairArray->get(1);
-            RefPtr<JSON::Value> deserializedEntryValue;
-            if (!parseLocalValue(valueElement.get(), deserializedValue ? &deserializedEntryValue : nullptr, usesChannel))
-                return false;
-
-            String key;
-            Ref keyValue = pairArray->get(0);
-            if (!keyValue->asString(key)) {
-                RefPtr<JSON::Value> deserializedKey;
-                if (!parseLocalValue(keyValue.get(), deserializedValue ? &deserializedKey : nullptr, usesChannel))
-                    return false;
-                if (deserializedValue && !deserializedKey->asString(key))
-                    continue;
-            }
-
-            if (deserializedValue)
-                resultObject->setValue(key, deserializedEntryValue.releaseNonNull());
-        }
-        if (deserializedValue)
-            *deserializedValue = resultObject;
-        return true;
-    }
-
-    if (typeString == "map"_s) {
-        auto valueArray = object->getArray("value"_s);
-        if (!valueArray)
-            return false;
-
-        RefPtr<JSON::Array> resultArray;
-        if (deserializedValue)
-            resultArray = JSON::Array::create();
-        for (unsigned i = 0; i < valueArray->length(); ++i) {
-            auto pairArray = valueArray->get(i)->asArray();
-            if (!pairArray || pairArray->length() != 2)
-                return false;
-
-            RefPtr<JSON::Array> entryArray;
-            if (deserializedValue)
-                entryArray = JSON::Array::create();
-            Ref keyElement = pairArray->get(0);
-            String key;
-            if (keyElement->asString(key)) {
-                if (deserializedValue)
-                    entryArray->pushValue(JSON::Value::create(key));
-            } else {
-                RefPtr<JSON::Value> deserializedKey;
-                if (!parseLocalValue(keyElement.get(), deserializedValue ? &deserializedKey : nullptr, usesChannel))
-                    return false;
-                if (deserializedValue)
-                    entryArray->pushValue(deserializedKey.releaseNonNull());
-            }
-
-            Ref valueElement = pairArray->get(1);
-            RefPtr<JSON::Value> deserializedEntryValue;
-            if (!parseLocalValue(valueElement.get(), deserializedValue ? &deserializedEntryValue : nullptr, usesChannel))
-                return false;
-            if (deserializedValue) {
-                entryArray->pushValue(deserializedEntryValue.releaseNonNull());
-                resultArray->pushArray(entryArray.releaseNonNull());
-            }
-        }
-        if (deserializedValue)
-            *deserializedValue = resultArray;
         return true;
     }
 
     return false;
-}
-
-static bool validateLocalValue(const JSON::Value& jsonValue, bool* usesChannel)
-{
-    return parseLocalValue(jsonValue, nullptr, usesChannel);
-}
-
-static RefPtr<JSON::Value> deserializeLocalValue(const JSON::Value& jsonValue)
-{
-    RefPtr<JSON::Value> deserializedValue;
-    if (!parseLocalValue(jsonValue, &deserializedValue, nullptr))
-        return nullptr;
-    ASSERT(deserializedValue);
-    return deserializedValue;
 }
 
 void BidiScriptAgent::callFunction(const String& functionDeclaration, bool awaitPromise, Ref<JSON::Object>&& target, RefPtr<JSON::Array>&& arguments, std::optional<Inspector::Protocol::BidiScript::ResultOwnership>&& resultOwnership, RefPtr<JSON::Object>&& optionalSerializationOptions, RefPtr<JSON::Object>&& optionalThis, std::optional<bool>&& optionalUserActivation, CommandCallbackOf<Inspector::Protocol::BidiScript::EvaluateResultType, String, RefPtr<Inspector::Protocol::BidiScript::RemoteValue>, RefPtr<Inspector::Protocol::BidiScript::ExceptionDetails>>&& callback)
@@ -447,13 +319,13 @@ void BidiScriptAgent::callFunction(const String& functionDeclaration, bool await
     if (arguments) {
         for (size_t i = 0; i < arguments->length(); ++i) {
             Ref argument = arguments->get(i);
-            ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!validateLocalValue(argument.get(), &usesChannel), InvalidParameter);
+            ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!validateLocalValue(argument.get(), usesChannel), InvalidParameter);
             argumentsArray->pushValue(WTF::move(argument));
         }
     }
 
     if (optionalThis)
-        ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!validateLocalValue(*optionalThis, &usesChannel), InvalidParameter);
+        ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!validateLocalValue(*optionalThis, usesChannel), InvalidParameter);
 
     if (optionalSerializationOptions) {
         auto result = WebDriverBidiProcessor::validateSerializationOptions(*optionalSerializationOptions);
@@ -725,153 +597,145 @@ void BidiScriptAgent::getRealms(const BrowsingContext& optionalBrowsingContext, 
     processRealmsForPagesAsync(WTF::move(pagesToProcess), WTF::move(optionalRealmType), WTF::move(contextHandleFilter), { }, WTF::move(callback));
 }
 
+bool BidiScriptAgent::PreloadScriptInfo::matches(WebPageProxyIdentifier pageIdentifier, const String& userContext) const
+{
+    return (!contexts || contexts->contains(pageIdentifier)) && (!userContexts || userContexts->contains(userContext));
+}
+
+BidiPreloadScripts BidiScriptAgent::preloadScriptsForPage(const WebPageProxy& page) const
+{
+    ASSERT(isMainRunLoop());
+
+    RefPtr session = m_session;
+    if (!session)
+        return { };
+
+    // Lists are built and sent on the main run loop. The revision records build order.
+    static MonotonicObjectIdentifier<struct BidiPreloadScriptRevisionType> revision;
+    BidiPreloadScripts scripts { session->sessionIdentifier(), revision.increment().toUInt64(), { } };
+    if (!page.isControlledByAutomation())
+        return scripts;
+
+    auto userContext = session->bidiProcessor().browserAgent().userContextForPage(page);
+    for (const auto& script : borrow(m_preloadScripts)) {
+        if (script.matches(page.identifier(), userContext))
+            scripts.functionDeclarations.append(script.functionDeclaration);
+    }
+    return scripts;
+}
+
+void BidiScriptAgent::updatePreloadScriptsForPages(const PreloadScriptInfo& changedScript, CompletionHandler<void()>&& completionHandler)
+{
+    Ref callbackAggregator = CallbackAggregator::create(WTF::move(completionHandler));
+    RefPtr session = m_session;
+    if (!session)
+        return;
+
+    RefPtr processPool = session->processPool();
+    if (!processPool)
+        return;
+
+    for (Ref process : borrow(processPool->processes()).get()) {
+        process->forEachWebPage([&](WebPageProxy& page, WebCore::PageIdentifier pageID) {
+            if (!page.isControlledByAutomation() || page.isClosed())
+                return;
+            auto userContext = session->bidiProcessor().browserAgent().userContextForPage(page);
+            if (changedScript.matches(page.identifier(), userContext))
+                process->setBidiPreloadScripts(pageID, preloadScriptsForPage(page), [callbackAggregator] { });
+        });
+    }
+}
+
 void BidiScriptAgent::addPreloadScript(const String& functionDeclaration, RefPtr<JSON::Array>&& optionalArguments, RefPtr<JSON::Array>&& optionalContexts, const String& optionalSandbox, RefPtr<JSON::Array>&& optionalUserContexts, Inspector::CommandCallback<String>&& callback)
 {
-    // FIXME: Add resource limits to prevent denial of service <https://webkit.org/b/288057>
+    // FIXME: Limit the number and total source size of preload scripts per session.
     ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(functionDeclaration.isEmpty(), InvalidParameter, "functionDeclaration cannot be empty"_s);
-
-    auto scriptID = PreloadScriptIdentifier::generate();
-
-    // Validate mutual exclusion of contexts and userContexts
     ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(optionalContexts && optionalUserContexts, InvalidParameter, "contexts and userContexts are mutually exclusive"_s);
 
-    Variant<AllContextsTag, Vector<String>> contexts { AllContextsTag { } };
+    RefPtr session = m_session;
+    ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!session, InternalError);
+
+    if (optionalArguments) {
+        for (auto& argument : *optionalArguments) {
+            auto channel = argument->asObject();
+            ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!channel || !validateChannelValue(*channel), InvalidParameter, "arguments must contain valid channel values"_s);
+        }
+    }
+
+    std::optional<Vector<WebPageProxyIdentifier>> contexts;
     if (optionalContexts) {
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!optionalContexts->length(), InvalidParameter, "contexts array cannot be empty"_s);
 
-        Vector<String> contextList;
+        contexts.emplace();
         for (auto& value : *optionalContexts) {
             String context;
             ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!value->asString(context), InvalidParameter, "contexts array must contain only strings"_s);
 
-            // Look up the context first, then check if it's a top-level context per spec.
-            RefPtr session = m_session.get();
-            ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!session, InternalError);
-
             RefPtr page = session->webPageProxyForHandle(context);
-            ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!page, FrameNotFound);
+            if (!page) {
+                bool frameNotFound = false;
+                ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(session->webFrameIDForHandle(context, frameNotFound), InvalidParameter, "contexts must be top-level browsing contexts"_s);
+                ASYNC_FAIL_WITH_PREDEFINED_ERROR(FrameNotFound);
+            }
 
-            // Check if it's a top-level context (page handle format starts with "page-")
-            ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!context.startsWith("page-"_s), InvalidParameter, "contexts must be top-level browsing contexts"_s);
-
-            contextList.append(WTF::move(context));
+            ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!page->isControlledByAutomation(), FrameNotFound);
+            contexts->append(page->identifier());
         }
-        contexts = WTF::move(contextList);
     }
 
     std::optional<Vector<String>> userContexts;
     if (optionalUserContexts) {
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!optionalUserContexts->length(), InvalidParameter, "userContexts array cannot be empty"_s);
 
-        Vector<String> userContextList;
+        userContexts.emplace();
         for (auto& value : *optionalUserContexts) {
             String userContext;
             ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!value->asString(userContext), InvalidParameter, "userContexts array must contain only strings"_s);
-
-            // Validate userContext ID actually exists
-            RefPtr session = m_session.get();
-            ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!session, InternalError);
             ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!session->isValidUserContext(userContext), NoSuchUserContext);
-
-            userContextList.append(WTF::move(userContext));
+            userContexts->append(WTF::move(userContext));
         }
-        userContexts = WTF::move(userContextList);
     }
 
-    m_preloadScripts.append(std::make_pair(scriptID, PreloadScriptInfo {
-        functionDeclaration,
-        WTF::move(optionalArguments),
-        WTF::move(contexts),
-        optionalSandbox,
-        WTF::move(userContexts)
-    }));
+    // FIXME: Create channels in the target realm. <https://webkit.org/b/288065>
+    ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(optionalArguments && optionalArguments->length(), NotImplemented, "Preload script channels are not supported"_s);
 
-    callback(makeString("preload-"_s, scriptID.toUInt64()));
+    // FIXME: Execute preload scripts in the requested sandbox realm. <https://webkit.org/b/305819>
+    ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!optionalSandbox.isNull(), NotImplemented, "Preload scripts in sandbox realms are not supported"_s);
+
+    auto scriptID = PreloadScriptIdentifier::generate();
+    m_preloadScripts.append(PreloadScriptInfo {
+        scriptID,
+        functionDeclaration,
+        WTF::move(contexts),
+        WTF::move(userContexts)
+    });
+
+    updatePreloadScriptsForPages(borrow(m_preloadScripts)->last(), [callback = WTF::move(callback), scriptID] {
+        callback(makeString(preloadScriptPrefix, scriptID.toUInt64()));
+    });
 }
 
 void BidiScriptAgent::removePreloadScript(const String& script, Inspector::CommandCallback<void>&& callback)
 {
-    // Parse the script ID from the string (format: "preload-{number}")
-    if (!script.startsWith("preload-"_s))
+    if (!script.startsWith(preloadScriptPrefix))
         ASYNC_FAIL_WITH_PREDEFINED_ERROR(NoSuchScript);
 
-    auto idString = script.substring(8); // Skip "preload-" prefix
-    auto idValue = parseInteger<uint64_t>(idString);
+    auto idValue = parseInteger<uint64_t>(script.substring(preloadScriptPrefix.length()));
     if (!idValue || !PreloadScriptIdentifier::isValidIdentifier(*idValue))
         ASYNC_FAIL_WITH_PREDEFINED_ERROR(NoSuchScript);
 
     auto scriptID = PreloadScriptIdentifier(*idValue);
-    bool found = m_preloadScripts.removeFirstMatching([&scriptID](const auto& pair) {
-        return pair.first == scriptID;
+    auto index = m_preloadScripts.findIf([scriptID](const auto& registration) {
+        return registration.identifier == scriptID;
     });
+    ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(index == notFound, NoSuchScript);
 
-    ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!found, NoSuchScript);
-
-    callback({ });
+    auto removedScript = WTF::move(m_preloadScripts[index]);
+    m_preloadScripts.removeAt(index);
+    updatePreloadScriptsForPages(removedScript, [callback = WTF::move(callback)] {
+        callback({ });
+    });
 }
-
-void BidiScriptAgent::executePreloadScriptsForContext(const String& browsingContext, const String& frameHandle)
-{
-    RefPtr session = m_session.get();
-    if (!session)
-        return;
-
-    for (const auto& [scriptID, scriptInfo] : borrow(m_preloadScripts)) {
-        // Check if this script applies to the current browsing context
-        bool appliesToContext = WTF::switchOn(scriptInfo.contexts,
-            [&] (const AllContextsTag&) {
-                return true;
-            },
-            [&] (const Vector<String>& contextList) {
-                return contextList.contains(browsingContext);
-            });
-        if (!appliesToContext)
-            continue;
-
-        // Check if this script applies to the current user context
-        if (scriptInfo.userContexts) {
-            RefPtr page = session->webPageProxyForHandle(browsingContext);
-            if (!page)
-                continue; // Skip if page no longer exists
-
-            // Get the user context ID for this browsing context
-            String pageUserContextID;
-            if (page->sessionID() == PAL::SessionID::defaultSessionID())
-                pageUserContextID = "default"_s;
-            else
-                pageUserContextID = makeString(hex(page->sessionID().toUInt64(), 16));
-
-            // Check if the script's userContexts list includes this context
-            if (!scriptInfo.userContexts->contains(pageUserContextID))
-                continue;
-        }
-
-        // FIXME: Execute preload scripts in the sandbox realm specified by addPreloadScript. <https://webkit.org/b/305819>
-        // FIXME: Create channels and remote references for preload script arguments in the target realm. <https://webkit.org/b/288057>
-
-        // Deserialize LocalValue arguments into plain JSON values for script evaluation.
-        auto argumentsArray = JSON::Array::create();
-        if (scriptInfo.arguments) {
-            for (unsigned i = 0; i < scriptInfo.arguments->length(); ++i) {
-                Ref argValue = scriptInfo.arguments->get(i);
-                if (auto parsedArgument = deserializeLocalValue(argValue.get()))
-                    argumentsArray->pushValue(parsedArgument.releaseNonNull());
-                else
-                    argumentsArray->pushValue(JSON::Value::null());
-            }
-        }
-
-        session->evaluateJavaScriptFunctionForBidi(
-            browsingContext,
-            frameHandle,
-            scriptInfo.functionDeclaration,
-            WTF::move(argumentsArray),
-            false,
-            [](auto) { }
-        );
-    }
-}
-
 
 Ref<Inspector::Protocol::BidiScript::RealmInfo> BidiScriptAgent::createProtocolRealmInfo(RealmIdentifier realmIdentifier, const RealmInfo& activeRealm)
 {

@@ -3599,12 +3599,24 @@ void WebPageProxy::setControlledByAutomation(bool controlled)
     if (!controlled)
         setResourceCachingDisabledByAutomation(false);
 
+    Ref processPool = configuration().processPool();
+#if ENABLE(WEBDRIVER_BIDI)
+    RefPtr session = processPool->automationSession();
+#endif
+    for (Ref process : borrow(processPool->processes()).get()) {
+        process->forEachWebPage([&](WebPageProxy& page, PageIdentifier pageID) {
+            if (&page != this || page.isClosed())
+                return;
+#if ENABLE(WEBDRIVER_BIDI)
+            if (session)
+                process->setBidiPreloadScripts(pageID, session->preloadScriptsForPage(page), [] { });
+#endif
+            process->send(Messages::WebPage::SetControlledByAutomation(controlled), pageID);
+        });
+    }
+
     if (!hasRunningProcess())
         return;
-
-    forEachWebContentProcessIncludingProvisionalPage([&](auto& process, auto pageID) {
-        process.send(Messages::WebPage::SetControlledByAutomation(controlled), pageID);
-    });
     protect(protect(websiteDataStore())->networkProcess())->send(Messages::NetworkProcess::SetSessionIsControlledByAutomation(sessionID(), m_controlledByAutomation), 0);
 }
 
@@ -18065,6 +18077,11 @@ WebPageCreationParameters WebPageProxy::creationParameters(WebProcessProxy& proc
         parameters.scrollbarOverlayStyle = std::nullopt;
     parameters.backgroundExtendsBeyondPage = m_backgroundExtendsBeyondPage;
     parameters.controlledByAutomation = m_controlledByAutomation;
+#if ENABLE(WEBDRIVER_BIDI)
+    // A restored WebPage needs a new empty list if it lost automation control while suspended.
+    if (RefPtr session = configuration().processPool().automationSession())
+        parameters.bidiPreloadScripts = session->preloadScriptsForPage(*this);
+#endif
     parameters.networkInterception = internals().networkInterception;
     parameters.resourceCachingDisabledByAutomation = m_resourceCachingDisabledByAutomation;
     parameters.isProcessSwap = isProcessSwap;

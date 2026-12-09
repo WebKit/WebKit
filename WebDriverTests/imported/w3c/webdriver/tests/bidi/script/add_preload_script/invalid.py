@@ -32,11 +32,18 @@ async def test_params_arguments_entry_invalid_type(bidi_session, argument):
         )
 
 
-async def test_params_arguments_entry_invalid_value(bidi_session):
+@pytest.mark.parametrize(
+    "argument",
+    [
+        pytest.param({"type": "foo"}, id="unknown-type"),
+        pytest.param({"type": "string", "value": "text"}, id="string"),
+    ],
+)
+async def test_params_arguments_entry_invalid_value(bidi_session, argument):
     with pytest.raises(error.InvalidArgumentException):
         await bidi_session.script.add_preload_script(
             function_declaration="() => {}",
-            arguments=[{"type": "foo"}],
+            arguments=[argument],
         )
 
 

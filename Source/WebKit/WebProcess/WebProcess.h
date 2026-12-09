@@ -26,6 +26,7 @@
 #pragma once
 
 #include "AuxiliaryProcess.h"
+#include "BidiPreloadScripts.h"
 #include "CacheModel.h"
 #include "EventDispatcher.h"
 #include "IdentifierTypes.h"
@@ -249,6 +250,10 @@ public:
 
     WebPage* webPage(WebCore::PageIdentifier) const;
     void createWebPage(WebCore::PageIdentifier, WebPageCreationParameters&&);
+#if ENABLE(WEBDRIVER_BIDI)
+    void setBidiPreloadScripts(WebCore::PageIdentifier, BidiPreloadScripts&&, CompletionHandler<void()>&&);
+    void clearBidiPreloadScripts(const String& sessionIdentifier);
+#endif
     Awaitable<unsigned> countWebPagesForTesting();
     void removeWebPage(WebCore::PageIdentifier);
     NODELETE WebPage* focusedWebPage() const;
@@ -838,6 +843,9 @@ private:
     NODELETE bool isProcessBeingCachedForPerformance();
 
     HashMap<WebCore::PageIdentifier, Ref<WebPage>> m_pageMap;
+#if ENABLE(WEBDRIVER_BIDI)
+    HashMap<WebCore::PageIdentifier, BidiPreloadScripts> m_pendingBidiPreloadScripts;
+#endif
     HashMap<PageGroupIdentifier, Ref<WebPageGroupProxy>> m_pageGroupMap;
     const RefPtr<InjectedBundle> m_injectedBundle;
 

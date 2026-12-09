@@ -47,6 +47,7 @@
 #include <JavaScriptCore/Weak.h>
 #include <WebCore/AutomationInstrumentation.h>
 #include <WebCore/ScriptExecutionContextIdentifier.h>
+#include <wtf/WeakHashSet.h>
 #endif
 
 namespace JSC {
@@ -58,9 +59,11 @@ struct Cookie;
 class AccessibilityObject;
 class Element;
 class HTMLInputElement;
+class LocalDOMWindow;
 class LocalFrame;
 class Node;
 class ShareableBitmapHandle;
+class WeakPtrImplWithEventTargetData;
 }
 
 namespace WebKit {
@@ -86,6 +89,9 @@ public:
 
     void didClearWindowObjectForFrame(WebFrame&);
     void willDestroyGlobalObjectForFrame(WebCore::FrameIdentifier);
+#if ENABLE(WEBDRIVER_BIDI)
+    void runPreloadScriptsForFrame(WebFrame&);
+#endif
 
     struct JSCallbackIdentifierType { };
     using JSCallbackIdentifier = ObjectIdentifier<JSCallbackIdentifierType>;
@@ -142,6 +148,7 @@ private:
     void deleteCookie(WebCore::PageIdentifier, std::optional<WebCore::FrameIdentifier>, const String& cookieName, CompletionHandler<void(std::optional<String>)>&&);
 
 #if ENABLE(WEBDRIVER_BIDI)
+    void runPreloadScript(WebFrame&, const String& functionDeclaration);
     std::optional<RealmIdentifier> realmIdentifierForFrame(WebCore::LocalFrame&) const;
     std::optional<RealmIdentifier> ensureRealmForFrame(WebCore::LocalFrame&);
     void removeRealm(WebCore::FrameIdentifier);
@@ -174,6 +181,8 @@ private:
     // the UI-process copy.
     HashMap<WebCore::FrameIdentifier, ListHashSet<String>> m_knownReferences;
 #if ENABLE(WEBDRIVER_BIDI)
+    WeakHashSet<WebCore::LocalDOMWindow, WebCore::WeakPtrImplWithEventTargetData> m_windowsWithPreloadsRun;
+
     struct DedicatedWorkerRealmInfo {
         RealmIdentifier realmIdentifier { WTF::HashTraits<RealmIdentifier>::emptyValue() };
         RealmIdentifier ownerRealmIdentifier { WTF::HashTraits<RealmIdentifier>::emptyValue() };

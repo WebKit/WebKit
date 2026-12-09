@@ -1110,6 +1110,11 @@ void WebProcess::createWebPage(PageIdentifier pageID, WebPageCreationParameters&
 
     // Read before the parameters are moved from.
     auto accessibilityMode = parameters.accessibilityMode;
+#if ENABLE(WEBDRIVER_BIDI)
+    bool isProcessSwap = parameters.isProcessSwap;
+    if (auto pendingScripts = m_pendingBidiPreloadScripts.take(pageID); pendingScripts.revision > parameters.bidiPreloadScripts.revision)
+        parameters.bidiPreloadScripts = WTF::move(pendingScripts);
+#endif
 
     auto addResult = m_pageMap.ensure(pageID, [&] {
         return WebPage::create(pageID, WTF::move(parameters));
@@ -1119,6 +1124,11 @@ void WebProcess::createWebPage(PageIdentifier pageID, WebPageCreationParameters&
     // It is necessary to check for page existence here since during a window.open() (or targeted
     // link) the WebPage gets created both in the synchronous handler and through the normal way.
     if (addResult.isNewEntry) {
+#if ENABLE(WEBDRIVER_BIDI)
+        // An injected-bundle callback can receive an update during WebPage::create().
+        if (auto pendingScripts = m_pendingBidiPreloadScripts.take(pageID); pendingScripts.revision)
+            page->setBidiPreloadScripts(WTF::move(pendingScripts));
+#endif
         page->setHiddenPageDOMTimerThrottlingIncreaseLimit(m_hiddenPageDOMTimerThrottlingIncreaseLimit);
 
         // User style sheets delivered in the creation parameters could not be injected while the WebPage was being constructed.
@@ -1148,12 +1158,45 @@ void WebProcess::createWebPage(PageIdentifier pageID, WebPageCreationParameters&
         m_hasPendingAccessibilityUnsuspension = false;
         accessibilityRelayProcessSuspended(false);
     }
+
+#if ENABLE(WEBDRIVER_BIDI)
+    if (addResult.isNewEntry && !isProcessSwap) {
+        if (RefPtr automationSession = automationSessionProxy()) {
+            if (RefPtr frame = page->localMainFrame(); frame && frame->loader().stateMachine().isDisplayingInitialEmptyDocument())
+                automationSession->runPreloadScriptsForFrame(page->mainWebFrame());
+        }
+    }
+#endif
 }
 
 Awaitable<unsigned> WebProcess::countWebPagesForTesting()
 {
     co_return m_pageMap.size();
 }
+
+#if ENABLE(WEBDRIVER_BIDI)
+void WebProcess::setBidiPreloadScripts(PageIdentifier pageID, BidiPreloadScripts&& scripts, CompletionHandler<void()>&& completionHandler)
+{
+    if (RefPtr page = webPage(pageID))
+        page->setBidiPreloadScripts(WTF::move(scripts));
+    else {
+        // An update can dispatch while an alert is holding CreateWebPage in the normal queue.
+        auto& pendingScripts = m_pendingBidiPreloadScripts.add(pageID, BidiPreloadScripts { }).iterator->value;
+        if (scripts.revision > pendingScripts.revision)
+            pendingScripts = WTF::move(scripts);
+    }
+    completionHandler();
+}
+
+void WebProcess::clearBidiPreloadScripts(const String& sessionIdentifier)
+{
+    m_pendingBidiPreloadScripts.removeIf([&](const auto& entry) {
+        return entry.value.sessionIdentifier == sessionIdentifier;
+    });
+    for (Ref page : m_pageMap.values())
+        page->clearBidiPreloadScripts(sessionIdentifier);
+}
+#endif
 
 void WebProcess::removeWebPage(PageIdentifier pageID)
 {
@@ -1163,6 +1206,9 @@ void WebProcess::removeWebPage(PageIdentifier pageID)
 
     pageWillLeaveWindow(pageID);
     m_pageMap.remove(pageID);
+#if ENABLE(WEBDRIVER_BIDI)
+    m_pendingBidiPreloadScripts.remove(pageID);
+#endif
 
     enableTermination();
     updateCPULimit();

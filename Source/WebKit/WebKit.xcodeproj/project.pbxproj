@@ -2059,6 +2059,7 @@
 		99C607EB26FA9D4900A0953F /* _WKInspectorIBActions.h in Headers */ = {isa = PBXBuildFile; fileRef = 99C607EA26FA9D4800A0953F /* _WKInspectorIBActions.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		99C81D5A1C20E7E2005C4C82 /* AutomationClient.h in Headers */ = {isa = PBXBuildFile; fileRef = 99C81D551C20DFBE005C4C82 /* AutomationClient.h */; };
 		99C81D5D1C21F38B005C4C82 /* APIAutomationClient.h in Headers */ = {isa = PBXBuildFile; fileRef = 99C81D5B1C20E817005C4C82 /* APIAutomationClient.h */; };
+		CFB8850381354E68AA59B709 /* BidiPreloadScripts.h in Headers */ = {isa = PBXBuildFile; fileRef = CFB8850181354E68AA59B709 /* BidiPreloadScripts.h */; };
 		99D808292E85F04200A3EFCC /* WebAutomationSessionMacros.h in Headers */ = {isa = PBXBuildFile; fileRef = 99D808272E85F04200A3EFCC /* WebAutomationSessionMacros.h */; };
 		99D8082C2E85F04200A3EFCC /* BidiScriptResultOwnership.h in Headers */ = {isa = PBXBuildFile; fileRef = 99D8082A2E85F04200A3EFCC /* BidiScriptResultOwnership.h */; };
 		99E714C51C124A0400665B3A /* _WKAutomationDelegate.h in Headers */ = {isa = PBXBuildFile; fileRef = 99E714C11C1249E600665B3A /* _WKAutomationDelegate.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -7880,6 +7881,8 @@
 		99C81D561C20DFBE005C4C82 /* AutomationClient.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = AutomationClient.mm; sourceTree = "<group>"; };
 		99C81D5B1C20E817005C4C82 /* APIAutomationClient.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = APIAutomationClient.h; sourceTree = "<group>"; };
 		99CA66C8203668220074F35E /* EnterFullscreen.js */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.javascript; path = EnterFullscreen.js; sourceTree = "<group>"; };
+		CFB8850181354E68AA59B709 /* BidiPreloadScripts.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = BidiPreloadScripts.h; sourceTree = "<group>"; };
+		CFB8850281354E68AA59B709 /* BidiPreloadScripts.serialization.in */ = {isa = PBXFileReference; lastKnownFileType = text; path = BidiPreloadScripts.serialization.in; sourceTree = "<group>"; };
 		99D808272E85F04200A3EFCC /* WebAutomationSessionMacros.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WebAutomationSessionMacros.h; sourceTree = "<group>"; };
 		99D8082A2E85F04200A3EFCC /* BidiScriptResultOwnership.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = BidiScriptResultOwnership.h; sourceTree = "<group>"; };
 		99D8082B2E85F04200A3EFCC /* BidiScriptResultOwnership.serialization.in */ = {isa = PBXFileReference; lastKnownFileType = text; path = BidiScriptResultOwnership.serialization.in; sourceTree = "<group>"; };
@@ -16005,6 +16008,8 @@
 		99D808282E85F04200A3EFCC /* Automation */ = {
 			isa = PBXGroup;
 			children = (
+				CFB8850181354E68AA59B709 /* BidiPreloadScripts.h */,
+				CFB8850281354E68AA59B709 /* BidiPreloadScripts.serialization.in */,
 				99D8082A2E85F04200A3EFCC /* BidiScriptResultOwnership.h */,
 				99D8082B2E85F04200A3EFCC /* BidiScriptResultOwnership.serialization.in */,
 				99D808272E85F04200A3EFCC /* WebAutomationSessionMacros.h */,
@@ -18699,6 +18704,7 @@
 				692693C7A1078ED75489C9D8 /* BidiInputAgent.h in Headers */,
 				9C1CEEB44DB296ADA0A864E6 /* BidiNetworkAgent.h in Headers */,
 				997EB9DA2E5544FC002CFED7 /* BidiPermissionsAgent.h in Headers */,
+				CFB8850381354E68AA59B709 /* BidiPreloadScripts.h in Headers */,
 				F3272B832DB997C6007B3A9A /* BidiScriptAgent.h in Headers */,
 				99D8082C2E85F04200A3EFCC /* BidiScriptResultOwnership.h in Headers */,
 				5EEC72522DC1B32300D012DD /* BidiSessionAgent.h in Headers */,

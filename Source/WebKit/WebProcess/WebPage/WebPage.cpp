@@ -657,6 +657,9 @@ static RefPtr<Frame> frameFromIdentifier(std::optional<FrameIdentifier> identifi
 WebPage::WebPage(PageIdentifier pageID, WebPageCreationParameters&& parameters)
     : m_internals(makeUniqueRef<Internals>())
     , m_identifier(pageID)
+#if ENABLE(WEBDRIVER_BIDI)
+    , m_bidiPreloadScripts(WTF::move(parameters.bidiPreloadScripts))
+#endif
     , m_viewSize(parameters.viewSize)
     , m_drawingArea(DrawingArea::create(*this, parameters))
     , m_webPageTesting(WebPageTesting::create(*this))
@@ -1852,6 +1855,10 @@ static void addRootFramesToNewDrawingArea(WebFrame& frame, DrawingArea& drawingA
 void WebPage::reinitializeWebPage(WebPageCreationParameters&& parameters)
 {
     ASSERT(m_drawingArea);
+
+#if ENABLE(WEBDRIVER_BIDI)
+    setBidiPreloadScripts(WTF::move(parameters.bidiPreloadScripts));
+#endif
 
     setSize(parameters.viewSize);
     m_shouldDispatchFakeMouseMoveEvents = parameters.shouldDispatchFakeMouseMoveEvents;
@@ -4993,6 +5000,20 @@ void WebPage::setControlledByAutomation(bool controlled)
 {
     m_page->setControlledByAutomation(controlled);
 }
+
+#if ENABLE(WEBDRIVER_BIDI)
+void WebPage::setBidiPreloadScripts(BidiPreloadScripts&& scripts)
+{
+    if (scripts.revision > m_bidiPreloadScripts.revision)
+        m_bidiPreloadScripts = WTF::move(scripts);
+}
+
+void WebPage::clearBidiPreloadScripts(const String& sessionIdentifier)
+{
+    if (m_bidiPreloadScripts.sessionIdentifier == sessionIdentifier)
+        m_bidiPreloadScripts.functionDeclarations.clear();
+}
+#endif
 
 void WebPage::setNetworkInterception(Inspector::NetworkInterception&& configuration, CompletionHandler<void()>&& completionHandler)
 {

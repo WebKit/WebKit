@@ -147,6 +147,15 @@ let AutomationSessionProxy = class AutomationSessionProxy
             });
     }
 
+    executePreloadScript(functionDeclaration)
+    {
+        let functionValue = evaluate("(" + functionDeclaration + ")");
+        if (typeof functionValue !== "function")
+            throw new TypeError("Script did not evaluate to a function.");
+
+        reflectApply(functionValue, null, []);
+    }
+
     evaluateBidiScript(expression, awaitPromise, maxObjectDepth, maxDomDepth, includeShadowTree, resultOwnershipRoot, userActivation, frameID, callbackID, resultCallback, callbackTimeout)
     {
         // FIXME: <https://webkit.org/b/328581> The handle table needs a Map constructor that page script cannot replace.

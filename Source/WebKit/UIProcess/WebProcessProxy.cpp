@@ -32,6 +32,7 @@
 #include "APIUIClient.h"
 #include "AuthenticatorManager.h"
 #include "AuxiliaryProcessMessages.h"
+#include "BidiPreloadScripts.h"
 #include "DownloadProxyMap.h"
 #include "DrawingAreaProxy.h"
 #include "GPUProcessConnectionParameters.h"
@@ -335,10 +336,33 @@ Vector<Ref<WebPageProxy>> WebProcessProxy::mainPages() const
     });
 }
 
+void WebProcessProxy::forEachWebPage(NOESCAPE const Function<void(WebPageProxy&, PageIdentifier)>& function)
+{
+    for (Ref page : mainPages())
+        function(page.get(), page->webPageIDInMainFrameProcess());
+    for (Ref provisionalPage : m_provisionalPages) {
+        if (RefPtr page = provisionalPage->page())
+            function(*page, provisionalPage->webPageID());
+    }
+    // This includes remote pages in suspended browsing context groups, which
+    // reuse their WebPages when restored from the back-forward cache.
+    for (Ref remotePage : m_remotePages) {
+        if (RefPtr page = remotePage->page())
+            function(*page, remotePage->pageID());
+    }
+}
+
 unsigned WebProcessProxy::provisionalPageCount() const
 {
     return m_provisionalPages.computeSize();
 }
+
+#if ENABLE(WEBDRIVER_BIDI)
+void WebProcessProxy::setBidiPreloadScripts(PageIdentifier pageID, const BidiPreloadScripts& scripts, CompletionHandler<void()>&& completionHandler)
+{
+    sendWithAsyncReply(Messages::WebProcess::SetBidiPreloadScripts(pageID, scripts), WTF::move(completionHandler), 0, IPC::SendOption::DispatchMessageEvenWhenWaitingForUnboundedSyncReply);
+}
+#endif
 
 bool WebProcessProxy::hasVisiblePage() const
 {

@@ -88,6 +88,7 @@
 #include <WebCore/RenderElement.h>
 #include <WebCore/RenderView.h>
 #include <WebCore/ScriptController.h>
+#include <WebCore/ScriptDisallowedScope.h>
 #include <WebCore/ShadowRoot.h>
 #include <WebCore/WindowProxy.h>
 #include <wtf/MainThread.h>
@@ -98,6 +99,7 @@
 #include <wtf/text/MakeString.h>
 
 #if ENABLE(WEBDRIVER_BIDI)
+#include "InjectedBundle.h"
 #include <JavaScriptCore/CallData.h>
 #include <JavaScriptCore/Error.h>
 #include <JavaScriptCore/JSLock.h>
@@ -925,6 +927,7 @@ void WebAutomationSessionProxy::endAutomationSession()
     WebProcess::singleton().removeMessageReceiver(Messages::WebAutomationSessionProxy::messageReceiverName());
 #if ENABLE(WEBDRIVER_BIDI)
     AutomationInstrumentation::clearClient();
+    WebProcess::singleton().clearBidiPreloadScripts(m_sessionIdentifier);
 
     // Invalidate outstanding evaluations before completing them.
     auto bidiHandleOwners = std::exchange(m_bidiHandleOwners, { });
@@ -2023,6 +2026,50 @@ void WebAutomationSessionProxy::getBidiRealmInfo(WebCore::PageIdentifier pageID,
         return completionHandler(std::nullopt);
 
     completionHandler(ensureRealmForFrame(*coreLocalFrame));
+}
+
+void WebAutomationSessionProxy::runPreloadScriptsForFrame(WebFrame& frame)
+{
+    RefPtr page = frame.page();
+    RefPtr coreFrame = frame.coreLocalFrame();
+    if (!page || !page->isControlledByAutomation() || !coreFrame || !coreFrame->page() || !ScriptDisallowedScope::InMainThread::isScriptAllowed())
+        return;
+
+    auto& preloadScripts = page->bidiPreloadScripts();
+    if (preloadScripts.sessionIdentifier != m_sessionIdentifier || preloadScripts.functionDeclarations.isEmpty())
+        return;
+
+    RefPtr document = coreFrame->document();
+    RefPtr window = document ? document->window() : nullptr;
+    if (!window || m_windowsWithPreloadsRun.contains(*window))
+        return;
+
+    // A preload can change the registry or detach the frame. Take a snapshot before entering JavaScript.
+    auto functionDeclarations = preloadScripts.functionDeclarations;
+
+    // The first navigation can reuse the Window of the initial empty document.
+    // Record the Window before JavaScript can reenter this function.
+    m_windowsWithPreloadsRun.add(*window);
+
+    for (const auto& functionDeclaration : functionDeclarations) {
+        if (frame.coreLocalFrame() != coreFrame || coreFrame->document() != document || !coreFrame->page() || !page->isControlledByAutomation())
+            return;
+        runPreloadScript(frame, functionDeclaration);
+    }
+}
+
+void WebAutomationSessionProxy::runPreloadScript(WebFrame& frame, const String& functionDeclaration)
+{
+    JSGlobalContextRef context = frame.jsContext();
+    auto* scriptObject = scriptObjectForFrame(frame);
+    if (!scriptObject)
+        return;
+
+    JSValueRef exception = nullptr;
+    JSValueRef functionArguments[] = { toJSValue(context, functionDeclaration) };
+    callPropertyFunction(context, scriptObject, "executePreloadScript"_s, std::size(functionArguments), functionArguments, &exception);
+    if (exception)
+        InjectedBundle::reportException(context, exception);
 }
 
 std::optional<String> WebAutomationSessionProxy::serializeConsoleArguments(WebFrame& frame, Inspector::ScriptArguments& arguments)
