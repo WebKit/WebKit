@@ -38,7 +38,6 @@ SKIP_INSTALL = NO;
 SKIP_INSTALL[sdk=xr*] = YES;
 SKIP_INSTALL[sdk=appletv*] = YES;
 SKIP_INSTALL[sdk=watch*] = YES;
-SKIP_INSTALL[sdk=macos*] = YES;
 SWIFT_OBJC_BRIDGING_HEADER = ;
 SWIFT_OBJC_BRIDGING_HEADER[sdk=iphone*] = Shared/AuxiliaryProcessExtensions/AuxiliaryProcessExtensionBridge.h;
 SWIFT_OBJC_BRIDGING_HEADER[sdk=macosx*] = Shared/AuxiliaryProcessExtensions/AuxiliaryProcessExtensionBridge.h;

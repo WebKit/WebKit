@@ -26,6 +26,7 @@
 INFOPLIST_FILE = Shared/AuxiliaryProcessExtensions/WebContentExtension-EnhancedSecurity-Info.plist;
 INFOPLIST_KEY_CFBundleDisplayName = WebContentEnhancedSecurityExtension;
 PRODUCT_BUNDLE_IDENTIFIER = com.apple.WebKit.WebContent.EnhancedSecurity;
+PRODUCT_BUNDLE_IDENTIFIER[sdk=macosx*] = com.apple.WebKit.WebContent.EnhancedSecurity.Extension;
 EXECUTABLE_NAME = $(PRODUCT_BUNDLE_IDENTIFIER);
 PRODUCT_BUNDLE_NAME = WebContentEnhancedSecurityExtension;
 
