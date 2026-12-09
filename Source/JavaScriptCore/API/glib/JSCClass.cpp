@@ -62,7 +62,7 @@ typedef struct _JSCClassPrivate {
     JSClassRef jsClass;
     JSCClassVTable* vtable;
     GDestroyNotify destroyFunction;
-    JSCClass* parentClass;
+    GRefPtr<JSCClass> parentClass;
     JSC::Weak<JSC::JSObject> prototype;
 } JSCClassPrivate;
 
@@ -148,7 +148,7 @@ static JSValueRef getProperty(JSContextRef callerContext, JSObjectRef object, JS
     VTableExceptionHandler exceptionHandler(context.get(), exception);
 
     RefPtr jsClass = wrappedObjectClass(jsObject);
-    for (auto* jscClass = jscContextGetRegisteredClass(context.get(), jsClass.get()); jscClass; jscClass = jscClass->priv->parentClass) {
+    for (auto* jscClass = jscContextGetRegisteredClass(context.get(), jsClass.get()); jscClass; jscClass = jscClass->priv->parentClass.get()) {
         if (!jscClass->priv->vtable)
             continue;
 
@@ -176,7 +176,7 @@ static bool setProperty(JSContextRef callerContext, JSObjectRef object, JSString
 
     GRefPtr<JSCValue> propertyValue;
     RefPtr jsClass = wrappedObjectClass(jsObject);
-    for (auto* jscClass = jscContextGetRegisteredClass(context.get(), jsClass.get()); jscClass; jscClass = jscClass->priv->parentClass) {
+    for (auto* jscClass = jscContextGetRegisteredClass(context.get(), jsClass.get()); jscClass; jscClass = jscClass->priv->parentClass.get()) {
         if (!jscClass->priv->vtable)
             continue;
 
@@ -203,7 +203,7 @@ static bool hasProperty(JSContextRef callerContext, JSObjectRef object, JSString
         return false;
 
     RefPtr jsClass = wrappedObjectClass(jsObject);
-    for (auto* jscClass = jscContextGetRegisteredClass(context.get(), jsClass.get()); jscClass; jscClass = jscClass->priv->parentClass) {
+    for (auto* jscClass = jscContextGetRegisteredClass(context.get(), jsClass.get()); jscClass; jscClass = jscClass->priv->parentClass.get()) {
         if (!jscClass->priv->vtable)
             continue;
 
@@ -231,7 +231,7 @@ static bool deleteProperty(JSContextRef callerContext, JSObjectRef object, JSStr
     VTableExceptionHandler exceptionHandler(context.get(), exception);
 
     RefPtr jsClass = wrappedObjectClass(jsObject);
-    for (auto* jscClass = jscContextGetRegisteredClass(context.get(), jsClass.get()); jscClass; jscClass = jscClass->priv->parentClass) {
+    for (auto* jscClass = jscContextGetRegisteredClass(context.get(), jsClass.get()); jscClass; jscClass = jscClass->priv->parentClass.get()) {
         if (!jscClass->priv->vtable)
             continue;
 
@@ -256,7 +256,7 @@ static void getPropertyNames(JSContextRef callerContext, JSObjectRef object, JSP
         return;
 
     RefPtr jsClass = wrappedObjectClass(jsObject);
-    for (auto* jscClass = jscContextGetRegisteredClass(context.get(), jsClass.get()); jscClass; jscClass = jscClass->priv->parentClass) {
+    for (auto* jscClass = jscContextGetRegisteredClass(context.get(), jsClass.get()); jscClass; jscClass = jscClass->priv->parentClass.get()) {
         if (!jscClass->priv->vtable)
             continue;
 
@@ -281,7 +281,7 @@ static void jscClassGetProperty(GObject* object, guint propID, GValue* value, GP
         g_value_set_string(value, jscClass->priv->name.data());
         break;
     case PROP_PARENT:
-        g_value_set_object(value, jscClass->priv->parentClass);
+        g_value_set_object(value, jscClass->priv->parentClass.get());
         break;
     default:
         G_OBJECT_WARN_INVALID_PROPERTY_ID(object, propID, paramSpec);
@@ -460,7 +460,7 @@ GRefPtr<JSCClass> jscClassCreate(JSCContext* context, const char* name, JSCClass
     definition.className = priv->name.data();
 
 #define SET_IMPL_IF_NEEDED(definitionFunc, vtableFunc) \
-    for (auto* klass = jscClass.get(); klass; klass = klass->priv->parentClass) { \
+    for (auto* klass = jscClass.get(); klass; klass = klass->priv->parentClass.get()) { \
         if (klass->priv->vtable && klass->priv->vtable->vtableFunc) { \
             definition.definitionFunc = definitionFunc; \
             break; \
@@ -509,6 +509,7 @@ JSGlobalContextRef jscClassCreateContextWithJSWrapper(JSCClass* jscClass, JSCCon
 void jscClassInvalidate(JSCClass* jscClass)
 {
     jscClass->priv->context = nullptr;
+    jscClass->priv->prototype.clear();
 }
 
 /**
@@ -538,7 +539,7 @@ JSCClass* jsc_class_get_parent(JSCClass* jscClass)
 {
     g_return_val_if_fail(JSC_IS_CLASS(jscClass), nullptr);
 
-    return jscClass->priv->parentClass;
+    return jscClass->priv->parentClass.get();
 }
 
 static GRefPtr<JSCValue> jscClassCreateConstructor(JSCClass* jscClass, const char* name, GCallback callback, gpointer userData, GDestroyNotify destroyNotify, GType returnType, std::optional<Vector<GType>>&& parameters)
