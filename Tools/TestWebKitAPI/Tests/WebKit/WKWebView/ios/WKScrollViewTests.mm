@@ -1389,13 +1389,14 @@ TEST(WKScrollViewTests, FixedLayerPositionDoesNotFreezeDuringInteractiveObscured
         CGFloat expectedY = webViewHeight - bottomInset - footerHeight;
 
         __block CGFloat actualY = NAN;
-        traverseLayerTree([webView layer], ^(CALayer *layer) {
+        traverseLayerTree([webView wkContentView].layer, ^(CALayer *layer) {
             if (CGSizeEqualToSize(layer.bounds.size, CGSizeMake(320, footerHeight))) {
                 auto rect = [layer convertRect:layer.bounds toLayer:[webView layer]];
                 actualY = CGRectGetMinY(rect);
             }
         });
 
+        EXPECT_FALSE(isnan(actualY));
         if (!isnan(actualY))
             maxDeviation = std::max(maxDeviation, std::abs(actualY - expectedY));
     }
