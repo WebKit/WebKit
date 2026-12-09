@@ -3008,8 +3008,11 @@ std::optional<WebCore::JSHandleIdentifier> WebKit::jsHandleIdentifierInFrame(con
         return;
     }
     if (!_intelligenceTextEffectCoordinator) {
+        // _didEndPartialIntelligenceTextAnimation only sends intelligenceTextAnimationsDidComplete() once every
+        // partial animation has ended after the final replacement, so only then is that message still coming.
+        bool hasPendingTextAnimations = _writingToolsTextReplacementsFinished && _partialIntelligenceTextAnimationCount;
         _page->setWritingToolsActive(false);
-        _page->didEndWritingToolsSession(*webSession, accepted);
+        _page->didEndWritingToolsSession(*webSession, accepted, hasPendingTextAnimations);
         return;
     }
 

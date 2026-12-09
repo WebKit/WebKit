@@ -323,9 +323,11 @@ void TextAnimationController::addDestinationTextAnimationForActiveWritingToolsSe
 
 void TextAnimationController::updateUnderlyingTextVisibilityForTextAnimationID(const WTF::UUID& uuid, bool visible, CompletionHandler<void()>&& completionHandler)
 {
+    // This can arrive after IntelligenceTextAnimationsDidComplete has cleared the session (the Final effect's
+    // completion shows the unanimated range last). With no session and focus in another process, there's no
+    // document, and the markers were already removed when the animations completed.
     RefPtr document = this->document();
     if (!document) {
-        ASSERT_NOT_REACHED();
         completionHandler();
         return;
     }

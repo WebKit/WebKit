@@ -1731,13 +1731,17 @@ void WebPageProxy::willEndWritingToolsSession(const WebCore::WritingTools::Sessi
     sendWithAsyncReplyToProcessContainingFrame(frame->frameID(), Messages::WebPage::WillEndWritingToolsSession(session, accepted), WTF::move(completionHandler));
 }
 
-void WebPageProxy::didEndWritingToolsSession(const WebCore::WritingTools::Session& session, bool accepted)
+void WebPageProxy::didEndWritingToolsSession(const WebCore::WritingTools::Session& session, bool accepted, bool hasPendingTextAnimations)
 {
     RefPtr frame { m_writingToolsSessionFrame };
     if (!frame)
         return;
     sendToProcessContainingFrame(frame->frameID(), Messages::WebPage::DidEndWritingToolsSession(session, accepted));
-    m_writingToolsSessionFrame = nullptr;
+
+    // Composition animations can still be running when the session ends. Keep the frame until
+    // intelligenceTextAnimationsDidComplete() so that message still reaches the session's process.
+    if (!hasPendingTextAnimations)
+        m_writingToolsSessionFrame = nullptr;
 }
 
 void WebPageProxy::compositionSessionDidReceiveTextWithReplacementRange(const WebCore::WritingTools::Session& session, const WebCore::AttributedString& attributedText, const WebCore::CharacterRange& range, const WebCore::WritingTools::Context& context, bool finished, CompletionHandler<void()>&& completionHandler)
@@ -2013,6 +2017,10 @@ void WebPageProxy::intelligenceTextAnimationsDidComplete()
         return;
 
     sendToProcessContainingFrame(frame->frameID(), Messages::WebPage::IntelligenceTextAnimationsDidComplete());
+
+    // If the session already ended, didEndWritingToolsSession() left the frame set only for this message.
+    if (!m_isWritingToolsActive)
+        m_writingToolsSessionFrame = nullptr;
 }
 
 void WebPageProxy::removeTextAnimationForAnimationID(IPC::Connection& connection, const WTF::UUID& uuid)
