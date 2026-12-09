@@ -518,6 +518,10 @@ void ServiceWorkerFetchTask::continueFetchTaskWith(ResourceRequest&& request)
     }
     if (m_timeoutTimer)
         m_timeoutTimer->startOneShot(protect(NetworkProcess::singleton())->serviceWorkerFetchTimeout());
+    if (m_isLoadingFromPreloader) {
+        cancelPreloadIfNecessary();
+        m_isLoadingFromPreloader = false;
+    }
     m_currentRequest = WTF::move(request);
     startFetch();
 }
@@ -571,12 +575,10 @@ void ServiceWorkerFetchTask::loadResponseFromPreloader()
 
 void ServiceWorkerFetchTask::preloadResponseIsReady()
 {
-    if (m_shouldRaceNetworkAndFetchHandler && !m_wasHandled) {
+    if (m_shouldRaceNetworkAndFetchHandler && !m_wasHandled && !m_isLoadingFromPreloader) {
         ASSERT(m_preloader);
-        if (!m_preloader->response().isSuccessful()) {
-            cancelPreloadIfNecessary();
+        if (!m_preloader->response().isSuccessful())
             return;
-        }
 
         // Let's stop listening to fetch event handler since we will use the preload.
         if (RefPtr serviceWorkerConnection = m_serviceWorkerConnection.get())

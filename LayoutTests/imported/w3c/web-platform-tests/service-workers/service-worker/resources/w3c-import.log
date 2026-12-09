@@ -360,6 +360,8 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/service-workers/service-worker/resources/static-router-helpers.sub.js
 /LayoutTests/imported/w3c/web-platform-tests/service-workers/service-worker/resources/static-router-no-fetch-handler-sw.js
 /LayoutTests/imported/w3c/web-platform-tests/service-workers/service-worker/resources/static-router-race-network-and-fetch-handler-sw.js
+/LayoutTests/imported/w3c/web-platform-tests/service-workers/service-worker/resources/static-router-race-network-no-response-sw.js
+/LayoutTests/imported/w3c/web-platform-tests/service-workers/service-worker/resources/static-router-race-network-no-response.py
 /LayoutTests/imported/w3c/web-platform-tests/service-workers/service-worker/resources/static-router-sw.js
 /LayoutTests/imported/w3c/web-platform-tests/service-workers/service-worker/resources/static-router-sw.sub.js
 /LayoutTests/imported/w3c/web-platform-tests/service-workers/service-worker/resources/success.py

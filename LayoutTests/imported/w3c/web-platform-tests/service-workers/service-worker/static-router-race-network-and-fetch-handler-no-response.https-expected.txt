@@ -1,0 +1,6 @@
+
+PASS A 404 from the network, when the fetch handler is done first
+PASS A redirect from the network, when the fetch handler is done first
+PASS A 404 from the network, when the network responds first
+PASS A redirect from the network, when the network responds first
+
