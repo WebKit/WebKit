@@ -32,7 +32,7 @@
 
 namespace WebCore::Style {
 
-void IdChangeInvalidation::invalidateStyle(const AtomString& changedId)
+void IdChangeInvalidation::invalidateStyle(const AtomString& changedId, ChangeType changeType)
 {
     if (changedId.isEmpty())
         return;
@@ -73,7 +73,12 @@ void IdChangeInvalidation::invalidateStyle(const AtomString& changedId)
                 if (onlyRelation && invalidationRuleSet.matchElement.relation != onlyRelation)
                     continue;
 
-                Invalidator::addToMatchElementRuleSets(m_matchElementRuleSets, invalidationRuleSet);
+                bool invalidatesBoth = needsInvalidationBeforeAndAfterChange(invalidationRuleSet.matchElement.relation);
+                bool isNegation = invalidationRuleSet.isNegation == IsNegation::Yes;
+                if (invalidatesBoth || (changeType == ChangeType::Remove) != isNegation)
+                    Invalidator::addToMatchElementRuleSets(m_beforeChangeRuleSets, invalidationRuleSet);
+                if (invalidatesBoth || (changeType == ChangeType::Add) != isNegation)
+                    Invalidator::addToMatchElementRuleSets(m_afterChangeRuleSets, invalidationRuleSet);
             }
         }
     };
@@ -85,9 +90,14 @@ void IdChangeInvalidation::invalidateStyle(const AtomString& changedId)
 
 }
 
-void IdChangeInvalidation::invalidateStyleWithRuleSets()
+void IdChangeInvalidation::invalidateBeforeChange()
 {
-    Invalidator::invalidateWithMatchElementRuleSets(m_element, m_matchElementRuleSets);
+    Invalidator::invalidateWithMatchElementRuleSets(m_element, m_beforeChangeRuleSets);
+}
+
+void IdChangeInvalidation::invalidateAfterChange()
+{
+    Invalidator::invalidateWithMatchElementRuleSets(m_element, m_afterChangeRuleSets);
 }
 
 }
