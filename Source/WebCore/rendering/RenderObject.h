@@ -128,6 +128,7 @@ class RenderObject : public CanMakeSingleThreadWeakPtr<RenderObject>, public Can
     friend class RenderLayerScrollableArea;
     friend class RenderTreeBuilder;
     friend class RenderView;
+    friend class StyleChangeInvalidation;
 public:
     enum class Type : uint8_t {
 #if ENABLE(ATTACHMENT_ELEMENT)

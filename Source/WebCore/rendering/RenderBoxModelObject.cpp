@@ -156,9 +156,6 @@ void RenderBoxModelObject::styleWillChange(Style::Difference diff, const Style::
 {
     CheckedPtr oldStyle = hasInitializedStyle() ? &style() : nullptr;
 
-    if (oldStyle)
-        removeOutOfFlowBoxesIfNeededOnStyleChange(*oldStyle, newStyle);
-
     if (Style::AnchorPositionEvaluator::isAnchor(newStyle))
         protect(view())->registerAnchor(*this);
     else if (oldStyle && Style::AnchorPositionEvaluator::isAnchor(*oldStyle))
