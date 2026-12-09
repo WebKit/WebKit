@@ -659,6 +659,21 @@ symbols = [
 ]
 requires = ["ASSERT_ENABLED"]
 
+# These SPIs are temporarily being used to prevent file system writes during preview generation.
+# They can be removed once rdar://115494040 is fixed.
+[[temporary-usage]]
+request = "rdar://115494040"
+cleanup = "rdar://194538329"
+classes = ["TSPTemporaryDataStorage", "TSAPdfRenderingExporterDelegate", "TPRenderingExporter"]
+selectors = [
+    { name = "newCGContextForURL:", class = "?" },
+    { name = "newCGImageSource", class = "?" },
+    { name = "preparePage:", class = "?" },
+    { name = "boundsRect", class = "?" },
+    { name = "outputPageList", class = "?" },
+]
+requires = ["ENABLE_BLOCKING_OF_WEBCONTENT_FILE_WRITE"]
+
 # CommonCrypto functions that have public equivalents in CryptoKit.
 [[equivalent-api]]
 request = "rdar://194446104"
