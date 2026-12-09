@@ -1465,7 +1465,8 @@ void WebPage::frameGeometryChangedInAnotherProcess(Vector<FrameGeometryUpdate>&&
 
         if (update.geometry) {
             coreFrame->updateFrameTreeSyncData(FrameTreeSyncSerializationData { WTF::move(*update.geometry) });
-            updateChildFrameVisibleRectsFromParent(*coreFrame);
+            if (RefPtr remoteFrame = dynamicDowncast<RemoteFrame>(*coreFrame))
+                updateChildFrameVisibleRectsFromParentRemoteFrame(*remoteFrame);
         }
 
         didApplyUpdate = true;
@@ -1495,7 +1496,8 @@ void WebPage::allFrameTreeSyncDataChangedInAnotherProcess(FrameIdentifier frameI
     RefPtr coreFrame = frame->coreFrame();
     if (coreFrame) {
         coreFrame->updateFrameTreeSyncData(WTF::move(data));
-        updateChildFrameVisibleRectsFromParent(*coreFrame);
+        if (RefPtr remoteFrame = dynamicDowncast<RemoteFrame>(*coreFrame))
+            updateChildFrameVisibleRectsFromParentRemoteFrame(*remoteFrame);
     }
 
     // UIProcess sends this message when the frame associated with frameID navigates or is newly
@@ -1619,17 +1621,17 @@ Vector<std::pair<FrameIdentifier, FixedContainerEdges>> WebPage::sampleFixedCont
     return results;
 }
 
-void WebPage::updateChildFrameVisibleRectsFromParent(WebCore::Frame& parentCoreFrame)
+void WebPage::updateChildFrameVisibleRectsFromParentRemoteFrame(WebCore::RemoteFrame& parentRemoteFrame)
 {
     if (!m_page || !m_page->settings().siteIsolationEnabled())
         return;
 
-    auto& childrenInfo = parentCoreFrame.frameTreeSyncData().frameGeometry.childrenFrameLayoutInfo;
+    auto& childrenInfo = parentRemoteFrame.frameTreeSyncData().frameGeometry.childrenFrameLayoutInfo;
     if (childrenInfo.isEmpty())
         return;
 
     bool needsRenderingUpdate = false;
-    for (RefPtr child = parentCoreFrame.tree().firstChild(); child; child = child->tree().nextSibling()) {
+    for (RefPtr child = parentRemoteFrame.tree().firstChild(); child; child = child->tree().nextSibling()) {
         RefPtr localChild = dynamicDowncast<LocalFrame>(child.get());
         if (!localChild)
             continue;

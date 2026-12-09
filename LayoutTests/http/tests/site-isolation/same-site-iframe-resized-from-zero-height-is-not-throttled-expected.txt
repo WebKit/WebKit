@@ -1,0 +1,4 @@
+
+
+PASS A same-site frame that starts out with zero height and then grows inside the viewport is not throttled as if it were outside the viewport
+

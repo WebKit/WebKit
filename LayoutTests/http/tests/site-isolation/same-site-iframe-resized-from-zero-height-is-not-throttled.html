@@ -1,0 +1,37 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<!DOCTYPE html>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body style="margin: 0">
+<iframe id="sameSiteFrame" style="position: absolute; left: 0; top: 0; width: 300px; height: 0; border: none" src="resources/green-background.html"></iframe>
+<iframe style="position: absolute; left: 320px; top: 0; width: 100px; height: 100px; border: none" src="http://localhost:8000/site-isolation/resources/green-background.html"></iframe>
+<img style="position: absolute; left: 440px; top: 0" src="/resources/slow-image.py">
+<script>
+
+async function settle()
+{
+    for (let i = 0; i < 3; i++)
+        await new Promise(resolve => requestAnimationFrame(resolve));
+    await new Promise(resolve => setTimeout(resolve, 0));
+}
+
+promise_test(async t => {
+    if (window.internals)
+        internals.setOutsideViewportThrottlingEnabled(true);
+
+    if (document.readyState != "complete")
+        await new Promise(resolve => window.addEventListener("load", resolve));
+
+    await settle();
+    await settle();
+
+    sameSiteFrame.style.height = "150px";
+    await settle();
+
+    const frameInternals = sameSiteFrame.contentWindow.internals;
+    assert_false(frameInternals.areTimersThrottled(), "DOM timers should not be throttled");
+    assert_false(frameInternals.requestAnimationFrameThrottlingReasons().includes("OutsideViewport"), "requestAnimationFrame should not be throttled for being outside the viewport");
+}, "A same-site frame that starts out with zero height and then grows inside the viewport is not throttled as if it were outside the viewport");
+
+</script>
+</body>

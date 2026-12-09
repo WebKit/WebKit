@@ -245,6 +245,7 @@ class PolicyDecision;
 class PrintContext;
 class Range;
 class RegistrableDomain;
+class RemoteFrame;
 class RemoteFrameGeometryTransformer;
 class RenderImage;
 class RenderObject;
@@ -939,7 +940,7 @@ public:
 
     // Updates visible rect state (e.g. windowClipRect and exposedContentRect) in this process using
     // clipping rects from a parent frame process.
-    void updateChildFrameVisibleRectsFromParent(WebCore::Frame& parentCoreFrame);
+    void updateChildFrameVisibleRectsFromParentRemoteFrame(WebCore::RemoteFrame&);
 
     void updateRemoteIntersectionObservers();
 
