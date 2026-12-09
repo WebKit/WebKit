@@ -356,6 +356,51 @@ if (NOT HAS_RUN_WEBKIT_COMMON)
     include(OptionsCommon)
     include(Options${PORT})
 
+    # These have to come after Options${PORT} to see ENABLE_JAVASCRIPTCORE_TOOLS and ENABLE_JAVASCRIPTCORE_TOOLS_HEAP.
+    if (ENABLE_JAVASCRIPTCORE_TOOLS AND NOT APPLE)
+        # This helps us catch obsolete images.
+        add_link_options("LINKER:--build-id")
+    endif ()
+    if (ENABLE_JAVASCRIPTCORE_TOOLS_HEAP)
+        if (NOT ENABLE_JAVASCRIPTCORE_TOOLS)
+            message(WARNING "libJavaScriptCoreTools heap analysis is off because ENABLE_JAVASCRIPTCORE_TOOLS is off.")
+            set(ENABLE_JAVASCRIPTCORE_TOOLS_HEAP OFF)
+        else ()
+            find_package(LLDB 21)
+            if (NOT LLDB_FOUND)
+                if (APPLE)
+                    message(WARNING "libJavaScriptCoreTools heap analysis is off because liblldb 21 or newer was not found. Unpack the lib/liblldb* and include/lldb of "
+                        "https://github.com/llvm/llvm-project/releases/download/llvmorg-21.1.8/LLVM-21.1.8-macOS-ARM64.tar.xz "
+                        "into ~/Library/Developer, or set LLDB_ROOT to an install of it.")
+                else ()
+                    message(WARNING "libJavaScriptCoreTools heap analysis is off because liblldb 21 or newer was not found. Install liblldb-21-dev, or a newer liblldb-*-dev, with apt.")
+                endif ()
+                set(ENABLE_JAVASCRIPTCORE_TOOLS_HEAP OFF)
+            endif ()
+        endif ()
+    endif ()
+    SET_AND_EXPOSE_TO_BUILD(ENABLE_LIB_JSC_TOOLS_HEAP ${ENABLE_JAVASCRIPTCORE_TOOLS_HEAP})
+    if (ENABLE_JAVASCRIPTCORE_TOOLS_HEAP)
+        if (DEBUG_FISSION)
+            message(FATAL_ERROR "ENABLE_JAVASCRIPTCORE_TOOLS_HEAP needs DEBUG_FISSION=OFF: liblldb does not read split DWARF.")
+        endif ()
+        # Off Darwin, clang otherwise emits a class's full definition only in the
+        # compile unit that emits its vtable or constructor, which may be in
+        # another image, leaving liblldb a declaration with no size.
+        WEBKIT_APPEND_GLOBAL_COMPILER_FLAGS(-fstandalone-debug)
+        add_compile_definitions(PAS_BMALLOC_HIDDEN=0)
+    elseif (COMPILER_IS_GCC_OR_CLANG)
+        # Heap analysis cannot have these. -dwarf-linkage-names=Abstract keeps
+        # DW_AT_linkage_name only on the abstract DIEs of inlined functions.
+        # Global variables and every other function lose it, so liblldb can find
+        # neither a global root's variable nor a vtable destructor's class from
+        # their mangled symbol names. -gsimple-template-names leaves template
+        # arguments out of DW_AT_name, and liblldb then takes some instances of
+        # a class template for others, such as the class of a destructor's `this`.
+        WEBKIT_PREPEND_GLOBAL_COMPILER_FLAGS(-gsimple-template-names)
+        WEBKIT_PREPEND_GLOBAL_COMPILER_FLAGS("-mllvm -dwarf-linkage-names=Abstract")
+    endif ()
+
     # This has to come after Options${PORT} to see any ENABLE_THREAD_SAFETY_WARNING.
     if (ENABLE_THREAD_SAFETY_WARNING)
         WEBKIT_PREPEND_GLOBAL_CXX_FLAGS(-Wthread-safety)

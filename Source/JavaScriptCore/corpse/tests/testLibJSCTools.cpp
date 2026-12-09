@@ -39,6 +39,7 @@
 #include "CorpseSymbolTest.h"
 #include "CorpseThreadTest.h"
 #include "LibJSCToolsTestUtilities.h"
+#include "TypeinfoTest.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -128,6 +129,7 @@ int main(int argc, char** argv)
         JSCToolsTest::testMemory();
         JSCToolsTest::testThreads();
         JSCToolsTest::testSymbol();
+        JSCToolsTest::testTypeinfo();
     }
 
     dataLogLn("Ran ", JSCToolsTest::assertionsRun, " assertions, ",
