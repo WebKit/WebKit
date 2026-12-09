@@ -156,7 +156,7 @@ struct SameSizeAsRenderObject : public CanMakeSingleThreadWeakPtr<SameSizeAsRend
     SingleThreadPackedWeakPtr<RenderObject> m_next;
     uint8_t m_type;
     uint8_t m_typeSpecificFlags;
-    void* cachedResourceClient;
+    void* view;
 };
 
 #if CPU(ADDRESS64)
@@ -177,10 +177,12 @@ RenderObject::RenderObject(Type type, Node& node, OptionSet<TypeFlag> typeFlags,
     , m_typeFlags(node.isDocumentNode() ? (typeFlags | TypeFlag::IsAnonymous) : typeFlags)
     , m_type(type)
     , m_typeSpecificFlags(typeSpecificFlags)
+    , m_view(type == Type::View ? static_cast<RenderView*>(this) : node.document().renderView())
 {
     ASSERT(!typeFlags.contains(TypeFlag::IsAnonymous));
-    if (auto* renderView = node.document().renderView())
-        renderView->didCreateRenderer();
+    ASSERT(m_view);
+    if (type != Type::View)
+        m_view->didCreateRenderer();
 }
 
 RenderObject::~RenderObject()

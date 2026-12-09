@@ -138,6 +138,7 @@ struct SameSizeAsRenderElement : public RenderObject, private Layout::ElementBox
     SingleThreadPackedWeakPtr<RenderObject> firstChild;
     SingleThreadPackedWeakPtr<RenderObject> lastChild;
     unsigned bitfields : 32;
+    void* styleImageClient;
 };
 
 float opacity(const RenderElement& renderer)
@@ -167,6 +168,13 @@ RenderElement::RenderElement(Type type, Element& element, UniqueRef<Style::Compu
 RenderElement::RenderElement(Type type, Document& document, UniqueRef<Style::ComputedStyle>&& style, OptionSet<TypeFlag> baseTypeFlags, TypeSpecificFlags typeSpecificFlags)
     : RenderElement(type, static_cast<ContainerNode&>(document), ElementName::Unknown, WTF::move(style), baseTypeFlags, typeSpecificFlags)
 {
+}
+
+RenderObject::StyleImageClient& RenderElement::styleImageClient() const
+{
+    if (!m_styleImageClient)
+        lazyInitialize(m_styleImageClient, StyleImageClient::create(const_cast<RenderElement&>(*this)));
+    return *m_styleImageClient;
 }
 
 RenderElement::~RenderElement()
@@ -1246,8 +1254,11 @@ void RenderElement::willBeDestroyed()
     clearSubtreeLayoutRootIfNeeded();
 
     auto unregisterImages = [&](const Style::ComputedStyle& style) {
+        RefPtr client = existingStyleImageClient();
+        if (!client)
+            return;
         forEachRegisteredImageInStyle(style, [&](Style::Image& image) {
-            image.removeClient(protect(styleImageClient()));
+            image.removeClient(*client);
         });
     };
 

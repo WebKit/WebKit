@@ -231,7 +231,11 @@ template<typename FillLayers> void StyleChangeInvalidation::updateFillImages(con
         if (!newLayers)
             return true;
         for (auto& layer : newLayers->usedValues()) {
-            if (RefPtr image = layer.image().tryStyleImage(); image && !image->hasClient(m_renderer->styleImageClient()))
+            RefPtr image = layer.image().tryStyleImage();
+            if (!image)
+                continue;
+            RefPtr client = m_renderer->existingStyleImageClient();
+            if (!client || !image->hasClient(*client))
                 return false;
         }
         return true;
@@ -262,8 +266,10 @@ template<typename FillLayers> void StyleChangeInvalidation::updateFillImages(con
     }
     if (oldLayers) {
         for (auto& layer : oldLayers->usedValues()) {
-            if (RefPtr image = layer.image().tryStyleImage())
-                image->removeClient(protect(m_renderer->styleImageClient()));
+            if (RefPtr image = layer.image().tryStyleImage()) {
+                if (RefPtr client = m_renderer->existingStyleImageClient())
+                    image->removeClient(*client);
+            }
         }
     }
 }
@@ -272,8 +278,10 @@ void StyleChangeInvalidation::updateImage(Style::Image* oldImage, Style::Image* 
 {
     if (oldImage == newImage)
         return;
-    if (oldImage)
-        oldImage->removeClient(protect(m_renderer->styleImageClient()));
+    if (oldImage) {
+        if (RefPtr client = m_renderer->existingStyleImageClient())
+            oldImage->removeClient(*client);
+    }
     if (newImage) {
         newImage->addClient(protect(m_renderer->styleImageClient()));
         if (!oldImage || *oldImage != *newImage)

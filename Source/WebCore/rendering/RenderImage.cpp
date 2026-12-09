@@ -817,7 +817,7 @@ void RenderImage::paintReplaced(PaintInfo& paintInfo, const LayoutPoint& paintOf
 
     GraphicsContext& context = paintInfo.context();
     if (context.invalidatingImagesWithAsyncDecodes()) {
-        if (RefPtr styleImage = imageResource().styleImage(); styleImage && styleImage->isClientWaitingForAsyncDecoding(protect(styleImageClient())))
+        if (RefPtr styleImage = imageResource().styleImage(); styleImage && existingStyleImageClient() && styleImage->isClientWaitingForAsyncDecoding(protect(*existingStyleImageClient())))
             styleImage->removeAllClientsWaitingForAsyncDecoding();
         return;
     }

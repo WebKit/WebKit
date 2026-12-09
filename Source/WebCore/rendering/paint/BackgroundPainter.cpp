@@ -292,7 +292,7 @@ template<typename Layer> void BackgroundPainter::paintFillLayerImpl(const Color&
     }
 
     if (context.invalidatingImagesWithAsyncDecodes()) {
-        if (shouldPaintBackgroundImage && bgImage->isClientWaitingForAsyncDecoding(m_renderer.styleImageClient()))
+        if (shouldPaintBackgroundImage && m_renderer.existingStyleImageClient() && bgImage->isClientWaitingForAsyncDecoding(*m_renderer.existingStyleImageClient()))
             bgImage->removeAllClientsWaitingForAsyncDecoding();
         return;
     }

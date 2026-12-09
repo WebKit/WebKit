@@ -127,6 +127,7 @@ class RenderObject : public CanMakeSingleThreadWeakPtr<RenderObject>, public Can
     friend class RenderLayer;
     friend class RenderLayerScrollableArea;
     friend class RenderTreeBuilder;
+    friend class RenderView;
 public:
     enum class Type : uint8_t {
 #if ENABLE(ATTACHMENT_ELEMENT)
@@ -1122,7 +1123,6 @@ public:
         SingleThreadWeakPtr<RenderObject> m_renderer;
     };
 
-    StyleImageClient& styleImageClient() const;
 
     // Map points and quads through elements, potentially via 3d transforms. You should never need to call these directly; use
     // localToAbsolute/absoluteToLocal methods instead.
@@ -1333,7 +1333,7 @@ private:
     SingleThreadPackedWeakPtr<RenderObject> m_next;
     const TypeSpecificFlags m_typeSpecificFlags;
 
-    const RefPtr<StyleImageClient> m_styleImageClient;
+    CheckedPtr<RenderView> m_view;
 
     // FIXME: This should be RenderElementRareData.
     class RenderObjectRareData {
@@ -1525,13 +1525,6 @@ inline bool RenderObject::usesBoundaryCaching() const
     ASSERT(std::to_underlying(ReplacedFlag::UsesBoundaryCaching) == std::to_underlying(SVGModelObjectFlag::UsesBoundaryCaching));
     return (m_typeSpecificFlags.kind() == TypeSpecificFlags::Kind::Replaced && m_typeSpecificFlags.replacedFlags().contains(ReplacedFlag::UsesBoundaryCaching))
         || (m_typeSpecificFlags.kind() == TypeSpecificFlags::Kind::SVGModelObject && m_typeSpecificFlags.svgFlags().contains(SVGModelObjectFlag::UsesBoundaryCaching));
-}
-
-inline RenderObject::StyleImageClient& RenderObject::styleImageClient() const
-{
-    if (!m_styleImageClient)
-        lazyInitialize(m_styleImageClient, StyleImageClient::create(*const_cast<RenderObject*>(this)));
-    return *m_styleImageClient.get();
 }
 
 std::partial_ordering renderTreeOrder(const RenderObject&, const RenderObject&);

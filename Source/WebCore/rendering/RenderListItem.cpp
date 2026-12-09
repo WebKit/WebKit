@@ -531,8 +531,10 @@ RefPtr<Style::Image> RenderListItem::outsideMarkerImage(const Style::ComputedSty
 
 void RenderListItem::willBeDestroyed()
 {
-    if (RefPtr image = outsideMarkerImage(style()))
-        image->removeClient(protect(styleImageClient()));
+    if (RefPtr image = outsideMarkerImage(style())) {
+        if (RefPtr client = existingStyleImageClient())
+            image->removeClient(*client);
+    }
     RenderBlockFlow::willBeDestroyed();
 }
 

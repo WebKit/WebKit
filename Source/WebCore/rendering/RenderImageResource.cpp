@@ -72,8 +72,10 @@ void RenderImageResource::willBeDestroyed()
 {
     RefPtr cachedImage = this->cachedImage();
     RefPtr styleImage = m_styleImage;
-    if (styleImage && m_renderer)
-        styleImage->removeClient(protect(protect(m_renderer)->styleImageClient()));
+    if (styleImage && m_renderer) {
+        if (RefPtr client = protect(m_renderer)->existingStyleImageClient())
+            styleImage->removeClient(*client);
+    }
     if (styleImage && styleImage->isAnimated() && cachedImage && !cachedImage->hasClientShowingImage())
         styleImage->stopAnimation();
 }
@@ -83,8 +85,10 @@ void RenderImageResource::clearCachedImage()
     if (!m_styleImage)
         return;
 
-    if (m_renderer)
-        protect(m_styleImage)->removeClient(protect(protect(m_renderer)->styleImageClient()));
+    if (m_renderer) {
+        if (RefPtr client = protect(m_renderer)->existingStyleImageClient())
+            protect(m_styleImage)->removeClient(*client);
+    }
 
     m_styleImage = nullptr;
 }
@@ -97,7 +101,8 @@ void RenderImageResource::setCachedImage(CachedImage* newImage)
 
     if (m_styleImage && m_renderer) {
         RefPtr styleImage = m_styleImage;
-        styleImage->removeClient(protect(protect(m_renderer)->styleImageClient()));
+        if (RefPtr client = protect(m_renderer)->existingStyleImageClient())
+            styleImage->removeClient(*client);
     }
 
     if (!m_renderer) {

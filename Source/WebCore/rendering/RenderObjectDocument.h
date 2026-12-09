@@ -31,10 +31,16 @@
 #include <WebCore/LocalFrame.h>
 #include <WebCore/NodeDocument.h>
 #include <WebCore/RenderObject.h>
+#include <WebCore/RenderView.h>
 
 namespace WebCore {
 
-inline Document& RenderObject::document() const { return m_node.get().document(); }
+inline Document& RenderObject::document() const
+{
+    // RenderView's node is the Document.
+    Node& viewNode = m_view->m_node.get();
+    return uncheckedDowncast<Document>(viewNode);
+}
 
 inline bool RenderObject::isDocumentElementRenderer() const
 {
@@ -43,7 +49,7 @@ inline bool RenderObject::isDocumentElementRenderer() const
 
 inline RenderView& RenderObject::view() const LIFETIME_BOUND
 {
-    return *document().renderView();
+    return *m_view;
 }
 
 inline LocalFrame& RenderObject::frame() const

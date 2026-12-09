@@ -104,6 +104,9 @@ public:
     };
     static RenderPtr<RenderElement> createFor(Element&, UniqueRef<Style::ComputedStyle>&&, OptionSet<ConstructBlockLevelRendererFor> = { });
 
+    RenderObject::StyleImageClient& styleImageClient() const;
+    RenderObject::StyleImageClient* existingStyleImageClient() const { return m_styleImageClient.get(); }
+
     // The tag of the element that generated the renderer. ElementName::Unknown for anonymous renderers.
     ElementName elementName() const { return static_cast<ElementName>(m_elementName); }
 
@@ -529,6 +532,8 @@ private:
     unsigned m_mayHaveNonScalingStrokeInSubtree : 1 { false };
     unsigned m_lineClampState : 2 { static_cast<unsigned>(LineClampState::None) };
     PREFERRED_TYPE(ElementName) unsigned m_elementName : 10 { 0 };
+
+    const RefPtr<RenderObject::StyleImageClient> m_styleImageClient;
     // 8 bits free.
 };
 
