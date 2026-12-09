@@ -642,6 +642,34 @@ class JSONQuirkTableCheckerTest(fake_filesystem_unittest.TestCase):
         for os_version in invalid:
             self.assert_row_error('"osVersion" must map', osVersion=os_version)
 
+    def test_webkit_version(self):
+        valid = (
+            {'min': '627'},
+            {'max': '627.1.10'},
+            {'min': '627', 'max': '627'},
+            {'min': '627.2', 'max': '627'},
+            {'min': '626.1.15', 'max': '627.1.10'},
+            {'min': '0', 'max': '4294967295'},
+        )
+        for webkit_version in valid:
+            self.assertEqual(self.errors_for_row(webKitVersion=webkit_version), [], webkit_version)
+
+        invalid = (
+            '627', '>=627', 627, [], {},
+            {'minimum': '627'},
+            {'min': 627},
+            {'min': ''},
+            {'min': '>=627'},
+            {'min': '627.'},
+            {'min': '627..1'},
+            {'min': '627.1.10.0'},
+            {'min': '-1'},
+            {'min': '4294967296'},
+            {'min': '628', 'max': '627.9'},
+        )
+        for webkit_version in invalid:
+            self.assert_row_error('"webKitVersion" must be', webKitVersion=webkit_version)
+
     def test_bugs_and_comment(self):
         self.assert_row_error('"bugs" must be', bugs=[])
         self.assert_row_error('"bugs" must be', bugs=['rdar://problem/1'])

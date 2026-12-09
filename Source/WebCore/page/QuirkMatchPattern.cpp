@@ -69,7 +69,7 @@ static std::optional<unsigned> parseVersionComponent(StringView component)
     return parseInteger<unsigned>(component);
 }
 
-std::optional<OSVersionCondition::Version> OSVersionCondition::Version::parse(StringView string)
+std::optional<Version> Version::parse(StringView string)
 {
     Version version;
     for (auto part : string.splitAllowingEmptyEntries('.')) {
@@ -85,7 +85,7 @@ std::optional<OSVersionCondition::Version> OSVersionCondition::Version::parse(St
     return version;
 }
 
-std::strong_ordering OSVersionCondition::Version::comparePrefix(const Version& other) const
+std::strong_ordering Version::comparePrefix(const Version& other) const
 {
     auto prefix = std::min(m_components.size(), other.m_components.size());
     auto a = m_components.span().first(prefix);
@@ -93,7 +93,7 @@ std::strong_ordering OSVersionCondition::Version::comparePrefix(const Version& o
     return std::lexicographical_compare_three_way(a.begin(), a.end(), b.begin(), b.end());
 }
 
-std::optional<OSVersionCondition::VersionRange> OSVersionCondition::VersionRange::create(std::optional<Version> minimum, std::optional<Version> maximum)
+std::optional<VersionRange> VersionRange::create(std::optional<Version> minimum, std::optional<Version> maximum)
 {
     if (!minimum && !maximum)
         return std::nullopt;
@@ -102,7 +102,7 @@ std::optional<OSVersionCondition::VersionRange> OSVersionCondition::VersionRange
     return VersionRange { minimum, maximum };
 }
 
-bool OSVersionCondition::VersionRange::contains(const Version& version) const
+bool VersionRange::contains(const Version& version) const
 {
     return (!m_minimum || m_minimum->comparePrefix(version) <= 0) && (!m_maximum || m_maximum->comparePrefix(version) >= 0);
 }
@@ -119,6 +119,15 @@ bool OSVersionCondition::matches(const std::optional<OSVersion>& osVersion) cons
     return std::ranges::all_of(m_ranges, [&](auto& entry) {
         return entry.first != osVersion->os || entry.second.contains(osVersion->version);
     });
+}
+
+std::optional<Version> currentWebKitVersion()
+{
+#if defined(WEBCORE_VERSION_MAJOR) && defined(WEBCORE_VERSION_MINOR) && defined(WEBCORE_VERSION_TINY)
+    return Version { WEBCORE_VERSION_MAJOR, WEBCORE_VERSION_MINOR, WEBCORE_VERSION_TINY };
+#else
+    return std::nullopt;
+#endif
 }
 
 #if !PLATFORM(COCOA)

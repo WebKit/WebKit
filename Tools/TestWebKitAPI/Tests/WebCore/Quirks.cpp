@@ -595,19 +595,19 @@ TEST_F(QuirksTest, AvailableExpressionsFollowTheBuildConditions)
     expectRowRejected(R"({ "matches": ["*://*.example.com/*"], "available": "", "behaviors": [{ "id": "ShouldAvoidStartingSelectionOnMouseDownOverPointerCursor" }] })"_s, InvalidAvailableExpression, "available"_s);
 }
 
-static std::optional<WebCore::OSVersionCondition::VersionRange> versionRange(ASCIILiteral minimum, ASCIILiteral maximum)
+static std::optional<WebCore::VersionRange> versionRange(ASCIILiteral minimum, ASCIILiteral maximum)
 {
-    auto bound = [](ASCIILiteral string) -> std::optional<WebCore::OSVersionCondition::Version> {
+    auto bound = [](ASCIILiteral string) -> std::optional<WebCore::Version> {
         if (string.isNull())
             return std::nullopt;
-        auto parsed = WebCore::OSVersionCondition::Version::parse(string);
+        auto parsed = WebCore::Version::parse(string);
         EXPECT_TRUE(parsed.has_value()) << string.characters();
         return parsed;
     };
-    return WebCore::OSVersionCondition::VersionRange::create(bound(minimum), bound(maximum));
+    return WebCore::VersionRange::create(bound(minimum), bound(maximum));
 }
 
-static bool rangeContains(ASCIILiteral minimum, ASCIILiteral maximum, WebCore::OSVersionCondition::Version version)
+static bool rangeContains(ASCIILiteral minimum, ASCIILiteral maximum, WebCore::Version version)
 {
     auto range = versionRange(minimum, maximum);
     EXPECT_TRUE(range.has_value());
@@ -641,9 +641,9 @@ TEST_F(QuirksTest, VersionRangesCompareOnlyTheComponentsWrittenDown)
 TEST_F(QuirksTest, MalformedVersionsAndEmptyRangesAreRejected)
 {
     for (auto string : { ""_s, " "_s, " 17"_s, ">=17"_s, "17.x"_s, "x"_s, "17."_s, ".17"_s, "17..2"_s, "17.2.1.0"_s, "-1"_s, "+17"_s, "17 18"_s, "v17"_s, "4294967296"_s })
-        EXPECT_FALSE(WebCore::OSVersionCondition::Version::parse(string).has_value()) << string.characters();
+        EXPECT_FALSE(WebCore::Version::parse(string).has_value()) << string.characters();
 
-    EXPECT_FALSE(WebCore::OSVersionCondition::VersionRange::create(std::nullopt, std::nullopt).has_value());
+    EXPECT_FALSE(WebCore::VersionRange::create(std::nullopt, std::nullopt).has_value());
     EXPECT_FALSE(versionRange("18"_s, "17.9"_s).has_value());
     EXPECT_FALSE(versionRange("17.3"_s, "17.2"_s).has_value());
 }
@@ -716,6 +716,54 @@ TEST_F(QuirksTest, OSVersionRowsAreKeptOnlyWhenTheOSVersionMatches)
     EXPECT_FALSE(isKept(makeString("{ \""_s, otherName, "\": { \"min\": \"1\" }, \""_s, name, "\": { \"max\": \"0\" } }"_s)));
 
     auto both = WebCore::parseQuirkTable(rowWith(makeString("{ \""_s, name, "\": { \"max\": \"0\" } }, \"available\": \"always\""_s)));
+    EXPECT_TRUE(both.table.quirks.isEmpty());
+    EXPECT_TRUE(both.errors.isEmpty());
+}
+
+TEST_F(QuirksTest, WebKitVersionRowsAreKeptOnlyWhenTheWebKitVersionMatches)
+{
+    using enum WebCore::QuirkTableParseErrorKind;
+
+    auto rowWith = [](StringView webKitVersion) {
+        return makeString(R"({ "quirks": [{ "matches": ["*://*.example.com/*"], "webKitVersion": )"_s, webKitVersion, R"(, "behaviors": [{ "id": "ShouldAvoidStartingSelectionOnMouseDownOverPointerCursor" }] }] })"_s);
+    };
+    auto expectRejected = [&](ASCIILiteral webKitVersion, const String& value) {
+        auto result = WebCore::parseQuirkTable(rowWith(webKitVersion));
+        EXPECT_TRUE(result.table.quirks.isEmpty()) << webKitVersion.characters();
+        ASSERT_EQ(result.errors.size(), 1u) << webKitVersion.characters();
+        EXPECT_EQ(result.errors[0].kind, InvalidWebKitVersion);
+        EXPECT_EQ(result.errors[0].field, "webKitVersion"_s);
+        EXPECT_EQ(result.errors[0].value, value) << webKitVersion.characters();
+    };
+
+    expectRejected(R"("627")"_s, { });
+    expectRejected(R"({ })"_s, { });
+    expectRejected(R"({ "minimum": "627" })"_s, "minimum"_s);
+    expectRejected(R"({ "min": "~627" })"_s, "~627"_s);
+    expectRejected(R"({ "min": 627 })"_s, { });
+    expectRejected(R"({ "min": "628", "max": "627" })"_s, { });
+
+    auto current = WebCore::currentWebKitVersion();
+    if (!current) {
+        auto result = WebCore::parseQuirkTable(rowWith(R"({ "max": "0" })"_s));
+        EXPECT_TRUE(result.errors.isEmpty()) << describeErrors(result.errors);
+        EXPECT_EQ(result.table.quirks.size(), 1u);
+        return;
+    }
+
+    EXPECT_GT(current->majorVersion(), 0u);
+    auto isKept = [&](StringView webKitVersion) {
+        auto result = WebCore::parseQuirkTable(rowWith(webKitVersion));
+        EXPECT_TRUE(result.errors.isEmpty()) << describeErrors(result.errors);
+        return !result.table.quirks.isEmpty();
+    };
+
+    EXPECT_TRUE(isKept(R"({ "min": "1" })"_s));
+    EXPECT_TRUE(isKept(R"({ "min": "1", "max": "4294967295" })"_s));
+    EXPECT_FALSE(isKept(R"({ "max": "0" })"_s));
+    EXPECT_FALSE(isKept(R"({ "min": "4294967295" })"_s));
+
+    auto both = WebCore::parseQuirkTable(rowWith(R"({ "max": "0" }, "available": "always")"_s));
     EXPECT_TRUE(both.table.quirks.isEmpty());
     EXPECT_TRUE(both.errors.isEmpty());
 }

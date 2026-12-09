@@ -35,7 +35,7 @@ class QuirkTableValidator(object):
     This validator mirrors the runtime parser in QuirkTable.cpp
     """
 
-    ROW_FIELDS = ('bugs', 'comment', 'matches', 'embeddedMatches', 'excludeMatches', 'queryContains', 'fragmentContains', 'environment', 'available', 'osVersion', 'behaviors')
+    ROW_FIELDS = ('bugs', 'comment', 'matches', 'embeddedMatches', 'excludeMatches', 'queryContains', 'fragmentContains', 'environment', 'available', 'osVersion', 'webKitVersion', 'behaviors')
     PATTERN_FIELDS = ('matches', 'embeddedMatches', 'excludeMatches')
     SUBSTRING_FIELDS = ('queryContains', 'fragmentContains')
     PARAMETER_FIELDS = {'script': 'Script', 'userAgent': 'UserAgent', 'chromeCompatibilityVersion': 'ChromeCompatibilityVersion', 'cookieNames': 'CookieNames', 'styleSheet': 'StyleSheet', 'styleOverride': 'StyleOverride'}
@@ -168,15 +168,18 @@ class QuirkTableValidator(object):
         for name, version_range in condition.items():
             if name not in self._operating_systems:
                 return False
-            if not isinstance(version_range, dict) or not version_range or not version_range.keys() <= {'min', 'max'}:
-                return False
-            minimum, maximum = (self._parse_version(version_range[key]) if key in version_range else () for key in ('min', 'max'))
-            if minimum is None or maximum is None:
-                return False
-            count = min(len(minimum), len(maximum))
-            if minimum[:count] > maximum[:count]:
+            if not self._is_version_range(version_range):
                 return False
         return True
+
+    def _is_version_range(self, version_range):
+        if not isinstance(version_range, dict) or not version_range or not version_range.keys() <= {'min', 'max'}:
+            return False
+        minimum, maximum = (self._parse_version(version_range[key]) if key in version_range else () for key in ('min', 'max'))
+        if minimum is None or maximum is None:
+            return False
+        count = min(len(minimum), len(maximum))
+        return minimum[:count] <= maximum[:count]
 
     def _is_available_expression(self, expression):
         if not isinstance(expression, str):
@@ -329,6 +332,9 @@ class QuirkTableValidator(object):
 
         if 'osVersion' in row and not self._is_os_version_condition(row['osVersion']):
             self._error('%s: "osVersion" must map OS names to { "min", "max" } version ranges such as { "iOS": { "min": "17", "max": "18.2" } }.' % location)
+
+        if 'webKitVersion' in row and not self._is_version_range(row['webKitVersion']):
+            self._error('%s: "webKitVersion" must be a { "min", "max" } version range such as { "min": "627.1", "max": "627.1.10" }.' % location)
 
         behaviors = row.get('behaviors')
         if not isinstance(behaviors, list) or not behaviors:

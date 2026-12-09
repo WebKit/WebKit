@@ -63,6 +63,43 @@ enum class URLEnvironment : uint8_t {
 
 WEBCORE_EXPORT bool evaluateURLEnvironment(URLEnvironment);
 
+class Version {
+public:
+    static constexpr size_t maximumComponentCount = 3;
+
+    Version(unsigned major, unsigned minor, unsigned patch)
+        : m_components { major, minor, patch }
+    {
+    }
+
+    WEBCORE_EXPORT static std::optional<Version> parse(StringView);
+
+    unsigned majorVersion() const { return m_components[0]; }
+
+    WEBCORE_EXPORT std::strong_ordering comparePrefix(const Version&) const;
+
+private:
+    Version() = default;
+
+    Vector<unsigned, maximumComponentCount> m_components;
+};
+
+class VersionRange {
+public:
+    WEBCORE_EXPORT static std::optional<VersionRange> create(std::optional<Version> minimum, std::optional<Version> maximum);
+    WEBCORE_EXPORT bool contains(const Version&) const;
+
+private:
+    VersionRange(std::optional<Version> minimum, std::optional<Version> maximum)
+        : m_minimum(minimum)
+        , m_maximum(maximum)
+    {
+    }
+
+    std::optional<Version> m_minimum;
+    std::optional<Version> m_maximum;
+};
+
 class OSVersionCondition {
 public:
     enum class OS : uint8_t {
@@ -82,43 +119,6 @@ public:
         { OS::WatchOS, "watch"_s },
     });
 
-    class Version {
-    public:
-        static constexpr size_t maximumComponentCount = 3;
-
-        Version(unsigned major, unsigned minor, unsigned patch)
-            : m_components { major, minor, patch }
-        {
-        }
-
-        WEBCORE_EXPORT static std::optional<Version> parse(StringView);
-
-        unsigned majorVersion() const { return m_components[0]; }
-
-        WEBCORE_EXPORT std::strong_ordering comparePrefix(const Version&) const;
-
-    private:
-        Version() = default;
-
-        Vector<unsigned, maximumComponentCount> m_components;
-    };
-
-    class VersionRange {
-    public:
-        WEBCORE_EXPORT static std::optional<VersionRange> create(std::optional<Version> minimum, std::optional<Version> maximum);
-        WEBCORE_EXPORT bool contains(const Version&) const;
-
-    private:
-        VersionRange(std::optional<Version> minimum, std::optional<Version> maximum)
-            : m_minimum(minimum)
-            , m_maximum(maximum)
-        {
-        }
-
-        std::optional<Version> m_minimum;
-        std::optional<Version> m_maximum;
-    };
-
     struct OSVersion {
         OS os;
         Version version;
@@ -132,6 +132,8 @@ public:
 private:
     Vector<std::pair<OS, VersionRange>, 1> m_ranges;
 };
+
+WEBCORE_EXPORT std::optional<Version> currentWebKitVersion();
 
 class URLMatchContext {
 public:
