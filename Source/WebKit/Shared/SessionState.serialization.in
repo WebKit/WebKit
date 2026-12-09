@@ -67,6 +67,7 @@ header: "SessionState.h"
     WebCore::IsInitialAboutBlank isInitialAboutBlank;
     std::optional<WebCore::PolicyContainer> policyContainer;
     [NotSerialized] std::optional<WebKit::InheritedSite> inheritedSite;
+    [NotSerialized] std::optional<WebCore::Site> hostingSite;
 
 #if PLATFORM(IOS_FAMILY)
     WebCore::FloatRect exposedContentRect;
