@@ -316,15 +316,6 @@ void WebPageProxy::setOverrideViewportArguments(const std::optional<ViewportArgu
         protect(m_legacyMainFrameProcess)->send(Messages::WebPage::SetOverrideViewportArguments(viewportArguments), webPageIDInMainFrameProcess());
 }
 
-void WebPageProxy::updateSelectionWithTouches(IntPoint point, SelectionTouch touches, bool baseIsStart, CompletionHandler<void(const WebCore::IntPoint&, SelectionTouch, OptionSet<SelectionFlags>)>&& callback)
-{
-    if (!hasRunningProcess())
-        return callback(WebCore::IntPoint(), SelectionTouch::Started, { });
-
-    RefPtr focusedFrame = focusedOrMainFrame();
-    sendWithAsyncReplyToProcessContainingFrame(focusedFrame ? std::optional(focusedFrame->frameID()) : std::nullopt, Messages::WebPage::UpdateSelectionWithTouches(point, touches, baseIsStart), Messages::WebPage::UpdateSelectionWithTouches::Reply { WTF::move(callback) });
-}
-
 void WebPageProxy::willInsertFinalDictationResult()
 {
     sendToFocusedOrMainFrameProcess(Messages::WebPage::WillInsertFinalDictationResult());

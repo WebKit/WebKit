@@ -108,6 +108,7 @@
 #import <WebCore/HTMLImageElement.h>
 #import <WebCore/HTMLLabelElement.h>
 #import <WebCore/HTMLMediaElement.h>
+#import <WebCore/HTMLModelElement.h>
 #import <WebCore/HTMLOListElement.h>
 #import <WebCore/HTMLPlugInElement.h>
 #import <WebCore/HTMLSelectElement.h>
@@ -3519,6 +3520,404 @@ void WebPage::updateSelectionWithExtentPointAndBoundary(WebCore::IntPoint point,
 #endif // PLATFORM(IOS_FAMILY)
 
     callback(endIsMoving);
+}
+
+static bool insideImageOverlay(const VisiblePosition& position)
+{
+    RefPtr container = position.deepEquivalent().containerNode();
+    return container && ImageOverlay::isInsideOverlay(*container);
+}
+
+static std::optional<SimpleRange> expandForImageOverlay(const SimpleRange& range)
+{
+    VisiblePosition expandedStart(makeContainerOffsetPosition(protect(range.startContainer()), range.startOffset()));
+    VisiblePosition expandedEnd(makeContainerOffsetPosition(protect(range.endContainer()), range.endOffset()));
+
+    for (auto start = expandedStart; insideImageOverlay(start); start = start.previous()) {
+        if (RefPtr container = start.deepEquivalent().containerNode(); is<Text>(container)) {
+            expandedStart = firstPositionInNode(*container).downstream();
+            break;
+        }
+    }
+
+    for (auto end = expandedEnd; insideImageOverlay(end); end = end.next()) {
+        if (RefPtr container = end.deepEquivalent().containerNode(); is<Text>(container)) {
+            expandedEnd = lastPositionInNode(*container).upstream();
+            break;
+        }
+    }
+
+    return makeSimpleRange({ expandedStart, expandedEnd });
+}
+
+struct HostedSpatialPortalChild {
+    Ref<Element> element;
+    RefPtr<Element> portalElement;
+};
+
+static std::optional<HostedSpatialPortalChild> enclosingHostedSpatialPortalChild(const VisibleSelection& selection)
+{
+#if ENABLE(SPATIAL_PORTAL)
+    RefPtr anchorNode = selection.start().anchorNode();
+    if (!anchorNode)
+        anchorNode = selection.anchor().anchorNode();
+    if (!anchorNode)
+        return std::nullopt;
+
+    CheckedPtr renderer = anchorNode->renderer();
+    if (!renderer)
+        return std::nullopt;
+
+    CheckedPtr layer = renderer->enclosingLayer();
+    if (!layer)
+        return std::nullopt;
+
+    CheckedPtr promotedChildLayer = layer->enclosingHostedSpatialPortalChildLayer();
+    if (!promotedChildLayer)
+        return std::nullopt;
+
+    RefPtr promotedChildElement = promotedChildLayer->renderer().element();
+    if (!promotedChildElement)
+        return std::nullopt;
+
+    CheckedPtr portalLayer = layer->enclosingSpatialPortalLayerIfHosted();
+    RefPtr portalElement = portalLayer ? portalLayer->renderer().element() : nullptr;
+    return HostedSpatialPortalChild { promotedChildElement.releaseNonNull(), WTF::move(portalElement) };
+#else
+    UNUSED_PARAM(selection);
+    return std::nullopt;
+#endif
+}
+
+static VisiblePosition fallbackVisiblePositionInSelectionContainer(const VisibleSelection& existingSelection, const Element& promotedChild, const IntPoint& pointInDocument)
+{
+    if (RefPtr editableRoot = existingSelection.rootEditableElement()) {
+        if (CheckedPtr editableRenderer = editableRoot->renderer()) {
+            FloatPoint localPoint = editableRenderer->absoluteToLocal(FloatPoint(pointInDocument), MapCoordinatesMode::UseTransforms);
+            return editableRenderer->visiblePositionForPoint(LayoutPoint(localPoint), HitTestSource::User);
+        }
+    }
+
+    if (CheckedPtr promotedRenderer = promotedChild.renderer()) {
+        FloatPoint localPoint = promotedRenderer->absoluteToLocal(FloatPoint(pointInDocument), MapCoordinatesMode::UseTransforms);
+        return promotedRenderer->visiblePositionForPoint(LayoutPoint(localPoint), HitTestSource::User);
+    }
+
+    return VisiblePosition();
+}
+
+static bool shouldProjectPointOntoHostedPortalChild(const Node* targetNode, const HostedSpatialPortalChild& promotedChild, const VisibleSelection& existingSelection)
+{
+    if (!targetNode)
+        return true;
+    for (RefPtr ancestor = promotedChild.element->parentElementInComposedTree(); ancestor; ancestor = ancestor->parentElementInComposedTree()) {
+        if (targetNode == ancestor)
+            return true;
+        if (ancestor == promotedChild.portalElement)
+            break;
+    }
+#if ENABLE(MODEL_ELEMENT)
+    if (is<HTMLModelElement>(*targetNode))
+        return true;
+#endif
+    if (!HTMLElement::shouldExtendSelectionToTargetNode(*targetNode, existingSelection))
+        return true;
+    return false;
+}
+
+static std::pair<std::optional<SimpleRange>, SelectionWasFlipped> rangeForPointInRootViewCoordinates(LocalFrame& frame, const IntPoint& pointInRootViewCoordinates, bool baseIsStart, bool selectionFlippingEnabled)
+{
+    VisibleSelection existingSelection = frame.selection().selection();
+    VisiblePosition selectionStart = existingSelection.visibleStart();
+    VisiblePosition selectionEnd = existingSelection.visibleEnd();
+
+    RefPtr frameView = frame.view();
+    if (!frameView)
+        return { std::nullopt, SelectionWasFlipped::No };
+
+    // Constrain the drag point (in this frame's root-view coordinates) to the visible viewport so the
+    // selection can't be extended outside it. For a frame whose local root is the main frame, use the main
+    // frame's unobscured content rect, and otherwise this frame's own. Either is converted to root-view
+    // coordinates: the two only coincide where the main frame's scrolling is delegated to a native scroll
+    // view, and clamping against a contents-space rect would fold the scroll offset into the point, which
+    // rootViewToContents would then apply a second time.
+    RefPtr localMainFrame = frame.rootFrame().isMainFrame() ? frame.localMainFrame() : nullptr;
+    RefPtr<LocalFrameView> viewToConstrainWithin = localMainFrame ? localMainFrame->view() : frameView.get();
+    auto viewportToConstrainWithin = viewToConstrainWithin->contentsToRootView(viewToConstrainWithin->unobscuredContentRect());
+    auto pointInDocument = frameView->rootViewToContents(pointInRootViewCoordinates.constrainedWithin(viewportToConstrainWithin));
+    auto promotedChild = enclosingHostedSpatialPortalChild(existingSelection);
+
+    // A hosted spatial portal child may be rotated in 3D, so its text baseline is not
+    // axis-aligned in document coordinates; clamping pointInDocument against an axis-aligned
+    // startY/endY would push points off rotated lines. Logical-order non-flipping is still
+    // enforced below via `flipSelection && !selectionFlippingEnabled`.
+    if (!selectionFlippingEnabled && !promotedChild) {
+        RefPtr node = selectionStart.deepEquivalent().containerNode();
+        if (node && node->renderStyle() && node->renderStyle()->writingMode().isVertical()) {
+            if (baseIsStart) {
+                int startX = selectionStart.absoluteCaretBounds().center().x();
+                if (pointInDocument.x() > startX)
+                    pointInDocument.setX(startX);
+            } else {
+                int endX = selectionEnd.absoluteCaretBounds().center().x();
+                if (pointInDocument.x() < endX)
+                    pointInDocument.setX(endX);
+            }
+        } else {
+            if (baseIsStart) {
+                int startY = selectionStart.absoluteCaretBounds().center().y();
+                if (pointInDocument.y() < startY)
+                    pointInDocument.setY(startY);
+            } else {
+                int endY = selectionEnd.absoluteCaretBounds().center().y();
+                if (pointInDocument.y() > endY)
+                    pointInDocument.setY(endY);
+            }
+        }
+    }
+
+    auto hitTest = frame.eventHandler().hitTestResultAtPoint(pointInDocument, {
+        HitTestRequest::Type::ReadOnly,
+        HitTestRequest::Type::Active,
+        HitTestRequest::Type::AllowVisibleChildFrameContentOnly,
+    });
+
+    RefPtr targetNode = hitTest.targetNode();
+    bool projectOntoPromotedChild = promotedChild && shouldProjectPointOntoHostedPortalChild(targetNode.get(), *promotedChild, existingSelection);
+    if (!projectOntoPromotedChild && targetNode && !HTMLElement::shouldExtendSelectionToTargetNode(*targetNode, existingSelection))
+        return { std::nullopt, SelectionWasFlipped::No };
+
+    VisiblePosition result;
+    std::optional<SimpleRange> range;
+    SelectionWasFlipped selectionFlipped = SelectionWasFlipped::No;
+
+    auto shouldUseOldExtentAsNewBase = [&] {
+#if PLATFORM(IOS_FAMILY)
+        return frame.settings().visuallyContiguousBidiTextSelectionEnabled()
+            && crossesBidiTextBoundaryInSameLine(result, baseIsStart ? selectionEnd : selectionStart);
+#else
+        return false;
+#endif
+    };
+
+    if (projectOntoPromotedChild) {
+        result = fallbackVisiblePositionInSelectionContainer(existingSelection, promotedChild->element.get(), pointInDocument).deepEquivalent();
+        targetNode = existingSelection.rootEditableElement() ? existingSelection.rootEditableElement() : promotedChild->element.ptr();
+    } else if (promotedChild) {
+        if (RefPtr hitNode = hitTest.innerNonSharedNode() ? hitTest.innerNonSharedNode() : targetNode.get()) {
+            result = frame.eventHandler().selectionExtentRespectingEditingBoundary(existingSelection, hitTest.localPoint(), hitNode.get()).deepEquivalent();
+            if (result.isNull())
+                result = fallbackVisiblePositionInSelectionContainer(existingSelection, promotedChild->element.get(), pointInDocument).deepEquivalent();
+        } else {
+            result = frame.visiblePositionForPoint(pointInDocument).deepEquivalent();
+            if (result.isNull())
+                result = fallbackVisiblePositionInSelectionContainer(existingSelection, promotedChild->element.get(), pointInDocument).deepEquivalent();
+        }
+    } else if (targetNode)
+        result = frame.eventHandler().selectionExtentRespectingEditingBoundary(frame.selection().selection(), hitTest.localPoint(), targetNode.get()).deepEquivalent();
+    else
+        result = frame.visiblePositionForPoint(pointInDocument).deepEquivalent();
+
+    if (baseIsStart) {
+        bool flipSelection = result < selectionStart;
+
+        if ((flipSelection && !selectionFlippingEnabled) || result == selectionStart)
+            result = selectionStart.next();
+        else if (RefPtr containerNode = selectionStart.deepEquivalent().containerNode(); containerNode && targetNode && &containerNode->treeScope() != &targetNode->treeScope())
+            result = VisibleSelection::adjustPositionForEnd(result.deepEquivalent(), containerNode.get());
+
+        if (selectionFlippingEnabled && flipSelection) {
+            range = makeSimpleRange(result, shouldUseOldExtentAsNewBase() ? selectionEnd : selectionStart);
+            selectionFlipped = SelectionWasFlipped::Yes;
+        } else
+            range = makeSimpleRange(selectionStart, result);
+    } else {
+        bool flipSelection = selectionEnd < result;
+
+        if ((flipSelection && !selectionFlippingEnabled) || result == selectionEnd)
+            result = selectionEnd.previous();
+        else if (RefPtr containerNode = selectionEnd.deepEquivalent().containerNode(); containerNode && targetNode && &containerNode->treeScope() != &targetNode->treeScope())
+            result = VisibleSelection::adjustPositionForStart(result.deepEquivalent(), containerNode.get());
+
+        if (selectionFlippingEnabled && flipSelection) {
+            range = makeSimpleRange(shouldUseOldExtentAsNewBase() ? selectionStart : selectionEnd, result);
+            selectionFlipped = SelectionWasFlipped::Yes;
+        } else
+            range = makeSimpleRange(result, selectionEnd);
+    }
+
+    if (range && ImageOverlay::isInsideOverlay(*range))
+        return { expandForImageOverlay(*range), SelectionWasFlipped::No };
+
+    return { range, selectionFlipped };
+}
+
+static std::optional<SimpleRange> rangeAtWordBoundaryForPosition(LocalFrame* frame, const VisiblePosition& position, bool baseIsStart)
+{
+    SelectionDirection sameDirection = baseIsStart ? SelectionDirection::Forward : SelectionDirection::Backward;
+    SelectionDirection oppositeDirection = baseIsStart ? SelectionDirection::Backward : SelectionDirection::Forward;
+    VisiblePosition base = baseIsStart ? frame->selection().selection().visibleStart() : frame->selection().selection().visibleEnd();
+    VisiblePosition extent = baseIsStart ? frame->selection().selection().visibleEnd() : frame->selection().selection().visibleStart();
+    VisiblePosition initialExtent = position;
+
+    if (atBoundaryOfGranularity(extent, TextGranularity::WordGranularity, sameDirection)) {
+        // This is a word boundary. Leave selection where it is.
+        return std::nullopt;
+    }
+
+    if (atBoundaryOfGranularity(extent, TextGranularity::WordGranularity, oppositeDirection)) {
+        // This is a word boundary in the wrong direction. Nudge the selection to a character before proceeding.
+        extent = baseIsStart ? extent.previous() : extent.next();
+    }
+
+    // Extend to the boundary of the word.
+
+    VisiblePosition wordBoundary = positionOfNextBoundaryOfGranularity(extent, TextGranularity::WordGranularity, sameDirection);
+    if (wordBoundary.isNotNull()
+        && atBoundaryOfGranularity(wordBoundary, TextGranularity::WordGranularity, sameDirection)
+        && initialExtent != wordBoundary) {
+        extent = wordBoundary;
+        if (!(base < extent))
+            std::swap(base, extent);
+        return makeSimpleRange(base, extent);
+    }
+    // Conversely, if the initial extent equals the current word boundary, then
+    // run the rest of this function to see if the selection should extend
+    // the other direction to the other word.
+
+    // If this is where the extent was initially, then iterate in the other direction in the document until we hit the next word.
+    while (extent.isNotNull()
+        && !atBoundaryOfGranularity(extent, TextGranularity::WordGranularity, sameDirection)
+        && extent != base
+        && !atBoundaryOfGranularity(extent, TextGranularity::LineGranularity, sameDirection)
+        && !atBoundaryOfGranularity(extent, TextGranularity::LineGranularity, oppositeDirection)) {
+        extent = baseIsStart ? extent.next() : extent.previous();
+    }
+
+    // Don't let the smart extension make the extent equal the base.
+    // Expand out to word boundary.
+    if (extent.isNull() || extent == base)
+        extent = wordBoundary;
+    if (extent.isNull())
+        return std::nullopt;
+
+    if (!(base < extent))
+        std::swap(base, extent);
+    return makeSimpleRange(base, extent);
+}
+
+void WebPage::updateSelectionWithTouches(const IntPoint& point, SelectionTouch selectionTouch, bool baseIsStart, CompletionHandler<void(const WebCore::IntPoint&, SelectionTouch, OptionSet<SelectionFlags>)>&& completionHandler)
+{
+    RefPtr frame = m_page->focusController().focusedOrMainFrame();
+    if (!frame)
+        return completionHandler(point, selectionTouch, { });
+
+    auto localPoint = mainFrameCoordinatesToRootView(point);
+
+#if ENABLE(PDF_PLUGIN) && ENABLE(TWO_PHASE_CLICKS)
+    if (RefPtr pluginView = focusedPluginViewForFrame(*frame)) {
+        OptionSet<SelectionFlags> resultFlags;
+        auto startOrEnd = baseIsStart ? SelectionEndpoint::End : SelectionEndpoint::Start;
+        if (pluginView->moveSelectionEndpoint(localPoint, startOrEnd) == SelectionWasFlipped::Yes)
+            resultFlags.add(SelectionFlags::SelectionFlipped);
+        return completionHandler(point, selectionTouch, resultFlags);
+    }
+#endif
+
+    if (selectionTouch == SelectionTouch::Moved
+        && m_bidiSelectionFlippingState != BidiSelectionFlippingState::NotFlipping
+        && baseIsStart == (m_bidiSelectionFlippingState == BidiSelectionFlippingState::FlippingToStart)) {
+        // The last selection update caused the selection base and extent to swap. Ignore any in-flight selection
+        // update that's still trying to adjust the new selection base (after flipping).
+        return completionHandler(point, selectionTouch, { });
+    }
+
+#if PLATFORM(IOS_FAMILY)
+    if (selectionTouch == SelectionTouch::Started)
+        addTextInteractionSources(TextInteractionSource::Touch);
+#endif
+
+    IntPoint pointInDocument = RefPtr(frame->view())->rootViewToContents(localPoint);
+    const auto& existingSelection = frame->selection().selection();
+    VisiblePosition position;
+    if (auto promotedChild = enclosingHostedSpatialPortalChild(existingSelection)) {
+        auto hitTest = frame->eventHandler().hitTestResultAtPoint(pointInDocument, {
+            HitTestRequest::Type::ReadOnly,
+            HitTestRequest::Type::Active,
+            HitTestRequest::Type::AllowVisibleChildFrameContentOnly,
+        });
+        if (RefPtr editableRoot = existingSelection.rootEditableElement()) {
+            if (RefPtr hitNode = hitTest.innerNonSharedNode(); hitNode && editableRoot->isShadowIncludingInclusiveAncestorOf(hitNode.get())) {
+                if (CheckedPtr hitRenderer = hitNode->renderer())
+                    position = hitRenderer->visiblePositionForPoint(hitTest.localPoint(), HitTestSource::User);
+            }
+        } else {
+            RefPtr targetNode = hitTest.targetNode();
+            if (!shouldProjectPointOntoHostedPortalChild(targetNode.get(), *promotedChild, existingSelection))
+                position = frame->visiblePositionForPoint(pointInDocument);
+        }
+        if (position.isNull())
+            position = fallbackVisiblePositionInSelectionContainer(existingSelection, promotedChild->element.get(), pointInDocument);
+    } else
+        position = frame->visiblePositionForPoint(pointInDocument);
+    if (position.isNull())
+        return completionHandler(point, selectionTouch, { });
+
+#if PLATFORM(IOS_FAMILY)
+    if (shouldDispatchSyntheticMouseEventsWhenModifyingSelection())
+        dispatchSyntheticMouseEventsForSelectionGesture(selectionTouch, localPoint);
+#endif
+
+    std::optional<SimpleRange> range;
+    OptionSet<SelectionFlags> flags;
+    SelectionWasFlipped selectionFlipped = SelectionWasFlipped::No;
+
+    switch (selectionTouch) {
+    case SelectionTouch::Started:
+    case SelectionTouch::EndedNotMoving:
+        break;
+
+    case SelectionTouch::Ended:
+        if (frame->selection().selection().isContentEditable())
+            range = makeSimpleRange(closestWordBoundaryForPosition(position));
+        else
+            std::tie(range, selectionFlipped) = rangeForPointInRootViewCoordinates(*frame, localPoint, baseIsStart, selectionFlippingEnabled());
+        break;
+
+    case SelectionTouch::EndedMovingForward:
+    case SelectionTouch::EndedMovingBackward:
+        range = rangeAtWordBoundaryForPosition(frame.get(), position, baseIsStart);
+        break;
+
+    case SelectionTouch::Moved:
+        std::tie(range, selectionFlipped) = rangeForPointInRootViewCoordinates(*frame, localPoint, baseIsStart, selectionFlippingEnabled());
+        break;
+    }
+
+    if (range)
+        protect(frame->selection())->setSelectedRange(range, position.affinity(), WebCore::FrameSelection::ShouldCloseTyping::Yes, UserTriggered::Yes);
+
+#if PLATFORM(IOS_FAMILY)
+    switch (selectionTouch) {
+    case SelectionTouch::Started:
+    case SelectionTouch::Moved:
+        break;
+    case SelectionTouch::Ended:
+    case SelectionTouch::EndedMovingForward:
+    case SelectionTouch::EndedMovingBackward:
+    case SelectionTouch::EndedNotMoving:
+        removeTextInteractionSources(TextInteractionSource::Touch);
+        break;
+    }
+#endif
+
+    if (selectionFlipped == SelectionWasFlipped::Yes) {
+        flags.add(SelectionFlags::SelectionFlipped);
+        m_bidiSelectionFlippingState = baseIsStart ? BidiSelectionFlippingState::FlippingToStart : BidiSelectionFlippingState::FlippingToEnd;
+    } else
+        m_bidiSelectionFlippingState = BidiSelectionFlippingState::NotFlipping;
+
+    completionHandler(point, selectionTouch, flags);
 }
 
 void WebPage::updateSelectionWithExtentPoint(WebCore::IntPoint point, bool isInteractingWithFocusedElement, RespectSelectionAnchor respectSelectionAnchor, CompletionHandler<void(bool)>&& callback)
