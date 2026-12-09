@@ -38,8 +38,13 @@ extension WebKit.InteractionInformationAtPosition {
     }
 
     var prefersDirectManipulation: Bool {
-        isRangeInput || isARIASlider || hasDirectionalResizeCursor || isInResizeControl || isCustomSlider
-            || WebKit.CxxInteropSupport.isInteractiveModel(self)
+        #if ENABLE_MODEL_ELEMENT_STAGE_MODE
+        if isInteractiveModel {
+            return true
+        }
+        #endif
+
+        return isRangeInput || isARIASlider || hasDirectionalResizeCursor || isInResizeControl || isCustomSlider
     }
 
     var representsSecondaryClickableElement: Bool {

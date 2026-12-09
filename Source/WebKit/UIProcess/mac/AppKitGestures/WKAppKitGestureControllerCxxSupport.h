@@ -48,21 +48,6 @@ class AppKitGestureMomentumEventGenerator;
 
 using OptionalTransactionID = std::optional<TransactionID>;
 
-namespace CxxInteropSupport {
-
-// ENABLE(MODEL_ELEMENT_STAGE_MODE) is an expression, which Swift's compilation conditions do not include.
-inline bool isInteractiveModel(const InteractionInformationAtPosition& info)
-{
-#if ENABLE(MODEL_ELEMENT_STAGE_MODE)
-    return info.isInteractiveModel;
-#else
-    UNUSED_PARAM(info);
-    return false;
-#endif
-}
-
-} // namespace CxxInteropSupport
-
 } // namespace WebKit
 
 NS_HEADER_AUDIT_BEGIN(nullability, sendability)

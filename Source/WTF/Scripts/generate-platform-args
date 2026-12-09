@@ -38,11 +38,18 @@ def platform_defines_from_dM(stdout):
     macros. Resolves simple macro indirection and negation (`!NAME`): clang
     -dM emits macros alphabetically rather than topologically, so a macro may
     reference another we have not yet seen; iterate to a fixed point with a
-    bound to avoid recursive definitions looping forever."""
+    bound to avoid recursive definitions looping forever.
+
+    -dM prints each definition as written, without evaluating it, so any other
+    value (an expression such as `(ENABLE_A || ENABLE_B)`, or the name of a
+    macro that wtf/Platform.h does not define) is an error rather than silently
+    false."""
     definitions = {}
+    raw_definitions = {}
     for m in re.finditer(DEFINE_RE, stdout):
         name = m.group(1)
         value = m.group(2)
+        raw_definitions[name] = value
         if value == '1':
             definitions[name] = 1
         elif value == '0':
@@ -64,6 +71,20 @@ def platform_defines_from_dM(stdout):
                 changed = True
         if not changed:
             break
+    unresolved = sorted(
+        name for name, value in definitions.items()
+        if type(value) == str and PLATFORM_PREFIX_RE.match(name)
+    )
+    if unresolved:
+        sys.exit(
+            'error: generate-platform-args cannot evaluate these macros, so Swift '
+            'and the generators would see them as false:\n'
+            + ''.join(f'    #define {name} {raw_definitions[name]}\n' for name in unresolved)
+            + 'Define each as 0, 1, another macro, or !another macro, moving any '
+            'condition into the #if:\n'
+            '    #if !defined(ENABLE_FOO) && (ENABLE(BAR) || ENABLE(BAZ))\n'
+            '    #define ENABLE_FOO 1\n'
+            '    #endif')
     return [
         name for name, value in definitions.items()
         if value == 1 and PLATFORM_PREFIX_RE.match(name)

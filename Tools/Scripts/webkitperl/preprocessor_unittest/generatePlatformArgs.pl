@@ -46,7 +46,7 @@ sub securityAccelerationNames
 }
 
 SKIP: {
-    skip "clang is not installed", 6 unless $clang;
+    skip "clang is not installed", 8 unless $clang;
 
     my @clangCommand = ($clang, "-x", "c++", "-E", "-P", "-dM", "-I", $platformHeaders, "-include", "wtf/Platform.h",
         "-DRC_REMOVE_SEC_ACCEL_5", "-DLOG_FOO=1", "-DUNRELATED_NAME=1", "/dev/null");
@@ -70,6 +70,15 @@ SKIP: {
     %names = map { chomp; /^-D(\w+)$/ ? ($1 => 1) : () } <$fh>;
     close($fh);
     is_deeply(securityAccelerationNames(\%names), ["LOG_FOO", "RC_REMOVE_SEC_ACCEL_5"], "--cmake passes RC_REMOVE_SEC_ACCEL_ names to Swift");
+
+    my @unevaluableClangCommand = (@clangCommand[0 .. $#clangCommand - 1],
+        "-DENABLE_EXPRESSION=(ENABLE_FROM_PLATFORM_H || ENABLE_UNDEFINED)", "-DHAVE_ALIAS=UNDEFINED_NAME",
+        "-DENABLE_ALIAS=ENABLE_FROM_PLATFORM_H", "-DENABLE_NEGATION=!ENABLE_FROM_PLATFORM_H", $clangCommand[-1]);
+    $command = join(" ", map { "'$_'" } ($generatePlatformArgs, "--print-feature-defines", "--", @unevaluableClangCommand));
+    my $errors = `$command 2>&1 >/dev/null`;
+    isnt($? >> 8, 0, "generate-platform-args fails on a macro it cannot evaluate");
+    is_deeply([sort $errors =~ /^\s*#define (ENABLE_EXPRESSION|HAVE_ALIAS|ENABLE_ALIAS|ENABLE_NEGATION) /mg], ["ENABLE_EXPRESSION", "HAVE_ALIAS"],
+        "generate-platform-args names expressions and aliases of undefined macros, not aliases or negations of defined ones");
 
     SKIP: {
         skip "xcrun is not installed", 2 unless -x "/usr/bin/xcrun";
