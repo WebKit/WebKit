@@ -55,9 +55,6 @@
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/Base64.h>
 
-#define EXTRACT_WITH_MESSAGE_CHECK(name, untrusted, ...) \
-    EXTRACT_WITH_MESSAGE_CHECK_BASE(connection, name, untrusted, (void)0, __VA_ARGS__)
-
 namespace Inspector {
 
 using namespace WebKit;
@@ -114,7 +111,16 @@ static String protocolFrameIdForFrameID(FrameIdentifier frameID)
 void ProxyingPageAgent::frameNavigated(IPC::Connection& connection, FrameIdentifier frameID, IPC::Untrusted<URL>&& untrustedURL, const String& mimeType, IPC::Untrusted<WebCore::SecurityOriginData>&& untrustedSecurityOrigin, std::optional<FrameIdentifier> parentFrameID, const String& name, const String& loaderId)
 {
     auto url = WTF::move(untrustedURL).unsafeExtractWithoutValidation(IPC::UnvalidatedReason::NeedsReview);
-    EXTRACT_WITH_MESSAGE_CHECK(securityOrigin, untrustedSecurityOrigin, ProcessSpeaksForDomain { connection });
+    // ProcessSpeaksForDomain assumes a process only commits documents of sites it hosts, but a document loaded from data
+    // takes its origin from its base URL and commits in the frame's current process, whatever its site. Accept the origin
+    // the UI process recorded when the sender committed the frame's document, and drop the message otherwise (checked below).
+    // FIXME: Use ProcessSpeaksForDomain alone once WebFrameProxy::loadData uses a process for the base URL's site (rdar://194122957).
+    auto securityOrigin = WTF::move(untrustedSecurityOrigin).unsafeExtractWithoutValidation(IPC::UnvalidatedReason::ValidatedElsewhere);
+    if (ProcessSpeaksForDomain { connection }.checkUntrusted(securityOrigin)) {
+        RefPtr frame = WebFrameProxy::webFrame(frameID);
+        if (!frame || !frame->process().hasConnection(connection) || frame->documentSecurityOriginData() != securityOrigin)
+            return;
+    }
 
     // Cache the committing frame's real document info so getResourceTree()/buildFrameTree()
     // can report it for cross-origin children, whose commit the inspectedPage's WebFrameProxy
@@ -1092,5 +1098,3 @@ CommandResult<void> ProxyingPageAgent::setScreenSizeOverride(std::optional<int>&
 #endif
 
 } // namespace Inspector
-
-#undef EXTRACT_WITH_MESSAGE_CHECK

@@ -29,6 +29,7 @@
 
 #import "ClassMethodSwizzler.h"
 #import "Helpers/cocoa/HTTPServer.h"
+#import "Helpers/cocoa/SiteIsolationTestUtilities.h"
 #import "InstanceMethodSwizzler.h"
 #import "Helpers/PlatformUtilities.h"
 #import "Helpers/Test.h"
@@ -40,6 +41,9 @@
 #import <WebKit/WKPreferencesPrivate.h>
 #import <WebKit/WKWebViewPrivate.h>
 #import <WebKit/_WKFeature.h>
+#import <WebKit/_WKInspector.h>
+#import <WebKit/_WKInspectorDelegate.h>
+#import <WebKit/_WKInspectorPrivateForTesting.h>
 #import <pal/cocoa/SPIConstants.h>
 #import <pal/spi/cocoa/AuthKitSPI.h>
 #import <wtf/BlockPtr.h>
@@ -516,6 +520,21 @@ static void checkAuthorizationOptions(bool userActionInitiated, String initiator
 
 #define SWIZZLE_AKAUTH() \
     ClassMethodSwizzler swizzler6([AKAuthorizationController class], @selector(isURLFromAppleOwnedDomain:), reinterpret_cast<IMP>(overrideIsURLFromAppleOwnedDomain)); \
+
+#if PLATFORM(MAC)
+@interface SOAuthorizationTestInspectorDelegate : NSObject <_WKInspectorDelegate>
+@property (nonatomic, readonly) BOOL frontendLoaded;
+@end
+
+@implementation SOAuthorizationTestInspectorDelegate
+
+- (void)inspectorFrontendLoaded:(_WKInspector *)inspector
+{
+    _frontendLoaded = YES;
+}
+
+@end
+#endif
 
 namespace TestWebKitAPI {
 
@@ -3057,6 +3076,61 @@ TEST(SOAuthorizationSubFrame, InterceptionSuccess)
     [gDelegate authorization:gAuthorization didCompleteWithHTTPResponse:response.get() httpBody:toNSData(byteCast<uint8_t>(iframeHtmlCString.span())).get()];
     Util::run(&allMessagesReceived);
 }
+
+#if PLATFORM(MAC)
+// AppSSO loads its documents into a cross-site iframe in the iframe's current process, which does not speak for their origin
+// (rdar://194122957). Web Inspector reporting that origin must not fail a message check.
+TEST(SOAuthorizationSubFrame, InterceptionSuccessSiteIsolationWebInspector)
+{
+    resetState();
+    SWIZZLE_SOAUTH(PAL::getSOAuthorizationClassSingleton());
+    SWIZZLE_AKAUTH();
+
+    URL testURL { "http://www.example.com"_str };
+    auto testHtml = generateHTML(parentTemplate, testURL.string());
+
+    RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
+    enableSiteIsolation(configuration.get());
+    configuration.get().preferences._developerExtrasEnabled = YES;
+    RetainPtr messageHandler = adoptNS([[TestSOAuthorizationScriptMessageHandler alloc] initWithExpectation:@[@"http://www.example.com", @"SOAuthorizationDidStart"]]);
+    [[configuration userContentController] addScriptMessageHandler:messageHandler.get() name:@"testHandler"];
+
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 320, 500) configuration:configuration.get()]);
+    RetainPtr delegate = adoptNS([[TestSOAuthorizationDelegate alloc] init]);
+    configureSOAuthorizationWebView(webView.get(), delegate.get());
+
+    [webView loadHTMLString:testHtml.createNSString().get() baseURL:URL { "http://apple.com"_str }.createNSURL().get()];
+    Util::run(&allMessagesReceived);
+    auto mainFrameProcessIdentifier = [webView _webProcessIdentifier];
+
+    RetainPtr inspectorDelegate = adoptNS([SOAuthorizationTestInspectorDelegate new]);
+    [webView _inspector].delegate = inspectorDelegate.get();
+    [[webView _inspector] show];
+    EXPECT_TRUE(Util::waitFor([&] {
+        return [inspectorDelegate frontendLoaded];
+    }));
+    // The frontend has enabled the Page domain once it has the main frame.
+    RetainPtr inspectorWebView = [[webView _inspector] inspectorWebView];
+    EXPECT_TRUE(Util::waitFor([&] {
+        return [[inspectorWebView objectByEvaluatingJavaScript:@"typeof WI !== 'undefined' && !!WI.networkManager && !!WI.networkManager.mainFrame"] boolValue];
+    }));
+
+    [messageHandler extendExpectations:@[@"http://www.example.com", @"Hello."]];
+
+    // A URL the frontend can only learn from the FrameNavigated event for this commit.
+    URL completedURL { "http://www.example.com/completed"_str };
+    RetainPtr response = adoptNS([[NSHTTPURLResponse alloc] initWithURL:completedURL.createNSURL().get() statusCode:200 HTTPVersion:@"HTTP/1.1" headerFields:nil]);
+    auto iframeHtmlCString = makeUTF8CString(generateHTML(iframeTemplate, emptyString()));
+    [gDelegate authorization:gAuthorization didCompleteWithHTTPResponse:response.get() httpBody:toNSData(byteCast<uint8_t>(iframeHtmlCString.span())).get()];
+    EXPECT_TRUE(Util::runFor(&allMessagesReceived, 10_s));
+
+    EXPECT_EQ([webView _webProcessIdentifier], mainFrameProcessIdentifier);
+    EXPECT_TRUE(Util::waitFor([&] {
+        return [[inspectorWebView objectByEvaluatingJavaScript:@"WI.networkManager.frames.some((frame) => frame.mainResource?.url === 'http://www.example.com/completed')"] boolValue];
+    }));
+    [[webView _inspector] close];
+}
+#endif
 
 TEST(SOAuthorizationSubFrame, InterceptionSuccessBackForwardList)
 {
