@@ -341,11 +341,6 @@ list(APPEND WebCore_PRIVATE_INCLUDE_DIRECTORIES
     "${WebCore_PRIVATE_FRAMEWORK_HEADERS_DIR}"
 )
 
-list(APPEND WebCore_SYSTEM_INCLUDE_DIRECTORIES
-    "${CMAKE_OSX_SYSROOT}/usr/include/libxslt"
-    "${CMAKE_OSX_SYSROOT}/usr/include/libxml2"
-)
-
 list(APPEND WebCore_SOURCES
     Modules/geolocation/cocoa/GeolocationPositionDataCocoa.mm
 
