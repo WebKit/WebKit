@@ -2001,8 +2001,9 @@ void WebPageProxy::intelligenceTextAnimationsDidComplete()
 
     RefPtr frame = m_writingToolsSessionFrame;
     if (!frame)
-        frame = focusedOrMainFrame();
-    sendToProcessContainingFrame(frame ? std::optional(frame->frameID()) : std::nullopt, Messages::WebPage::IntelligenceTextAnimationsDidComplete());
+        return;
+
+    sendToProcessContainingFrame(frame->frameID(), Messages::WebPage::IntelligenceTextAnimationsDidComplete());
 }
 
 void WebPageProxy::removeTextAnimationForAnimationID(IPC::Connection& connection, const WTF::UUID& uuid)
