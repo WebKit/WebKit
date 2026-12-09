@@ -1,0 +1,8 @@
+
+FAIL CSSAnimation.effect.getKeyframes() flushes style for a cross-document target in a child iframe promise_test: Unhandled rejection with value: object "TypeError: undefined is not an object (evaluating 'cssAnim.effect.getKeyframes()[1].backgroundColor')"
+FAIL CSSAnimation.effect.getKeyframes() flushes style across sibling iframes promise_test: Unhandled rejection with value: object "TypeError: undefined is not an object (evaluating 'cssAnim.effect.getKeyframes()[1].backgroundColor')"
+FAIL CSSAnimation.effect.getKeyframes() flushes style after owning element is moved into a child iframe assert_equals: getKeyframes() flushes pending style updates after element adoption expected "rgb(0, 128, 0)" but got "rgb(0, 0, 255)"
+FAIL CSSAnimation.effect.getKeyframes() flushes style for a target in a display-locked subtree assert_equals: getKeyframes() flushes pending style updates in a display-locked subtree expected "rgb(0, 128, 0)" but got "currentcolor"
+FAIL CSSAnimation.effect.getKeyframes() flushes style for a cross-document target inside a display-locked container promise_test: Unhandled rejection with value: object "TypeError: undefined is not an object (evaluating 'cssAnim.effect.getKeyframes()[1].backgroundColor')"
+FAIL CSSAnimation.effect.getKeyframes() flushes pending slot reassignment for a cross-document target promise_test: Unhandled rejection with value: object "TypeError: undefined is not an object (evaluating 'cssAnim.effect.getKeyframes()[1].backgroundColor')"
+

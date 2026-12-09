@@ -1,0 +1,7 @@
+
+FAIL Cancelling a retargeted CSSAnimation via animation-name updates target style assert_equals: k2 initially overrides k1 on retargeted element expected "rgb(0, 0, 255)" but got "rgb(0, 128, 0)"
+FAIL Updating timing of a retargeted CSSAnimation via CSS updates target style assert_equals: initial opacity at 0s expected "0.25" but got "1"
+FAIL Mutating @keyframes of a retargeted CSSAnimation updates target style assert_equals: expected "0.25" but got "1"
+FAIL Cancelling a retargeted CSSTransition via transition-property updates target style assert_equals: cancelling retargeted transition updates target style expected "rgb(255, 0, 0)" but got "rgb(0, 0, 255)"
+FAIL Cancelling a retargeted CSSTransition driving overlay updates popover immediately assert_equals: expected (string) "auto" but got (undefined) undefined
+

@@ -2731,6 +2731,7 @@
         "web-platform-tests/css/css-animations/parent-after-change-style-pseudo-element-flicker-ref.html",
         "web-platform-tests/css/css-animations/parsing/animation-name-edge-cases-ref.html",
         "web-platform-tests/css/css-animations/svg-transform-animation-ref.html",
+        "web-platform-tests/css/css-animations/svg-transform-animation-zoom-ref.html",
         "web-platform-tests/css/css-animations/svg-use-transform-keyframes-custom-property-override-ref.html",
         "web-platform-tests/css/css-animations/transform-animation-under-large-scale-ref.html",
         "web-platform-tests/css/css-animations/translation-animation-on-important-property-ref.html",
