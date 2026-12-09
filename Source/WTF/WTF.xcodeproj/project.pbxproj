@@ -318,6 +318,7 @@
 		CDD4AC792D9C309A00D11414 /* UTF8CStringView.cpp in Sources */ = {isa = PBXBuildFile; fileRef = CDD4AC772D9C309A00D11414 /* UTF8CStringView.cpp */; };
 		CDD4AC7A2D9C309A00D11414 /* UTF8CStringView.h in Headers */ = {isa = PBXBuildFile; fileRef = CDD4AC782D9C309A00D11414 /* UTF8CStringView.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		CEA072AA236FFBF70018839C /* CrashReporter.cpp in Sources */ = {isa = PBXBuildFile; fileRef = CEA072A9236FFBF70018839C /* CrashReporter.cpp */; };
+		D1CC7DD48D6AA5472050D09D /* Isolated.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1619C006399C2417A1F81E1 /* Isolated.swift */; };
 		D6135B2E2EE4BCE0002B5F19 /* RangeAdaptors.h in Headers */ = {isa = PBXBuildFile; fileRef = D6135B2D2EE4BCE0002B5F19 /* RangeAdaptors.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		D6D24AAE2FE09A8E0091CCF2 /* FormattedLogging.h in Headers */ = {isa = PBXBuildFile; fileRef = D6D24AAD2FE09A860091CCF2 /* FormattedLogging.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DCEE22011CEA7551000C2396 /* BlockObjCExceptions.mm in Sources */ = {isa = PBXBuildFile; fileRef = DCEE21FD1CEA7551000C2396 /* BlockObjCExceptions.mm */; };
@@ -1610,6 +1611,7 @@
 		9BE153352671F00F00C7D096 /* WeakHashMap.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WeakHashMap.h; sourceTree = "<group>"; };
 		9BF00134267C4CCF00DCFB3F /* CheckedRef.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CheckedRef.h; sourceTree = "<group>"; };
 		9C67C542589348E285B49699 /* IndexedContainerIterator.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = IndexedContainerIterator.h; sourceTree = "<group>"; };
+		A1619C006399C2417A1F81E1 /* Isolated.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Isolated.swift; sourceTree = "<group>"; };
 		A1657D3D2CB46E25003579FC /* RuntimeApplicationChecks.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = RuntimeApplicationChecks.h; sourceTree = "<group>"; };
 		A1657D3E2CB46E25003579FC /* RuntimeApplicationChecks.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = RuntimeApplicationChecks.cpp; sourceTree = "<group>"; };
 		A30D412C1F0DE0BA00B71954 /* SoftLinking.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = SoftLinking.h; sourceTree = "<group>"; };
@@ -2606,6 +2608,7 @@
 				33FD4811265CB38000ABE4F4 /* InterferenceGraph.h */,
 				A4F0F47C2E3056A3001BF35C /* IntervalSet.h */,
 				BCD8F9292F1EDB8B00B42872 /* IsIncreasing.h */,
+				A1619C006399C2417A1F81E1 /* Isolated.swift */,
 				5295B00427920C54006D746A /* IterationStatus.h */,
 				7CDD7FF9186D2A54007433CD /* IteratorRange.h */,
 				7A05093E1FB9DCC500B33FB8 /* JSONValues.cpp */,
@@ -4658,6 +4661,7 @@
 				93B5B44E2213D616004B7AA7 /* HexNumber.cpp in Sources */,
 				E3BE09A724A5854D009DF2B4 /* ICUHelpers.cpp in Sources */,
 				E336674A2722551100259122 /* Int128.cpp in Sources */,
+				D1CC7DD48D6AA5472050D09D /* Isolated.swift in Sources */,
 				7A05093F1FB9DCC500B33FB8 /* JSONValues.cpp in Sources */,
 				C2BCFC401F61D13000C9222C /* Language.cpp in Sources */,
 				C2BCFC421F61D61600C9222C /* LanguageCF.cpp in Sources */,

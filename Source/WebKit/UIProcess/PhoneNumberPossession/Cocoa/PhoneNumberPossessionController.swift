@@ -107,11 +107,11 @@ extension PhoneNumberPossessionController {
 
         private let manager: any PhoneNumberPossessionManaging
 
-        private var requestTask: Task<Void, Never>?
+        private typealias RequestResult = Result<WebCore.PhoneNumberPossessionResponse, CxxUnexpected<WebKit.PhoneNumberPossessionError>>
 
-        // Task requires a Sendable result, and the response isn't one, so the request task stores
-        // its result here instead. The task runs on the main actor, so the response never leaves it.
-        private var requestResult: Result<WebCore.PhoneNumberPossessionResponse, CxxUnexpected<WebKit.PhoneNumberPossessionError>>?
+        // Task requires a Sendable result, and the response isn't one, so the request task wraps
+        // its result in an Isolated. The task runs on the main actor, so the response never leaves it.
+        private var requestTask: Task<Isolated<MainActor, RequestResult>, Never>?
 
         // WebKit creates a new controller for each request, so once cancelled, it stays
         // cancelled, and a second request is a bug.
@@ -147,30 +147,26 @@ extension PhoneNumberPossessionController {
             }
 
             // Task.immediate runs inline up to the manager call, so a cancel can't arrive before it starts.
-            let task = Task.immediate {
-                requestResult = await Result { () async throws(CxxUnexpected<WebKit.PhoneNumberPossessionError>) in
+            let task: Task<Isolated<MainActor, RequestResult>, Never> = Task.immediate {
+                let result = await Result { () async throws(CxxUnexpected<WebKit.PhoneNumberPossessionError>) in
                     try await manager.requestPhoneNumberPossession(
                         request: request,
                         presentationAnchor: presentationAnchor
                     )
                 }
+
+                return Isolated(result)
             }
 
             requestTask = task
-            await task.value
 
-            guard let requestResult else {
-                assertionFailure("PhoneNumberPossessionController request task finished without a result")
-                throw CxxUnexpected(error: .Failed)
-            }
-
-            return try requestResult.get()
+            return try await task.value.value().get()
         }
 
         func cancel() async {
             isCancelled = true
             requestTask?.cancel()
-            await requestTask?.value
+            _ = await requestTask?.value
         }
     }
 }
