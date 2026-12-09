@@ -888,6 +888,8 @@ public:
     WebFrameProxy* focusedFrame() const LIFETIME_BOUND { return m_focusedFrame.get(); }
     WebFrameProxy* focusedOrMainFrame() const LIFETIME_BOUND { return m_focusedFrame ? m_focusedFrame.get() : m_mainFrame.get(); }
     void resetFocusedFrameIfInProcess(const WebProcessProxy&);
+    void crossProcessFocusSearchWillStart();
+    void crossProcessFocusSearchDidFinish(WebFrameProxy* frameToFocus);
 
     DrawingAreaProxy* drawingArea() const LIFETIME_BOUND { return m_drawingArea.get(); }
     NODELETE DrawingAreaProxy* provisionalDrawingArea() const;
@@ -4282,6 +4284,8 @@ private:
     RefPtr<WebFrameProxy> m_mainFrame;
     RefPtr<WebCore::DocumentSyncData> m_topDocumentSyncData;
     RefPtr<WebFrameProxy> m_focusedFrame;
+    unsigned m_pendingCrossProcessFocusSearchCount { 0 };
+    bool m_isDeferringKeyEventsForCrossProcessFocusSearch { false };
 
     std::optional<WebCore::ProcessIdentifier> m_focusedElementProcessID;
 
