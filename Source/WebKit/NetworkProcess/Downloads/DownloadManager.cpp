@@ -164,6 +164,7 @@ void DownloadManager::cancelDownload(DownloadID downloadID, CompletionHandler<vo
         return;
     }
     if (RefPtr pendingDownload = m_pendingDownloads.take(downloadID)) {
+        m_downloadsAfterDestinationDecided.remove(downloadID);
         pendingDownload->cancel(WTF::move(completionHandler));
         return;
     }
