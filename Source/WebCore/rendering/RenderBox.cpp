@@ -295,41 +295,6 @@ void RenderBox::removeFloatingOrOutOfFlowChildFromBlockLists()
     ASSERT_NOT_REACHED();
 }
 
-void RenderBox::styleWillChange(Style::Difference diff, const Style::ComputedStyle& newStyle)
-{
-    CheckedRef view = this->view();
-    CheckedPtr oldStyle = hasInitializedStyle() ? &style() : nullptr;
-
-    bool boxContributesSnapPositions = !newStyle.scrollSnapAlign().isNone();
-    if (boxContributesSnapPositions || (oldStyle && !oldStyle->scrollSnapAlign().isNone())) {
-        if (boxContributesSnapPositions)
-            view->registerBoxWithScrollSnapPositions(*this);
-        else
-            view->unregisterBoxWithScrollSnapPositions(*this);
-    }
-
-    if (newStyle.containerType().hasSizeContainment())
-        view->registerContainerQueryBox(*this);
-    else if (oldStyle && oldStyle->containerType().hasSizeContainment())
-        view->unregisterContainerQueryBox(*this);
-
-    // A pseudo-element is never selected as a query container, so there is nothing to track for it.
-    if (newStyle.containerType().hasScrollState() && nonPseudoElement())
-        view->registerScrollStateQueryBox(*this);
-    else if (oldStyle && oldStyle->containerType().hasScrollState())
-        view->unregisterScrollStateQueryBox(*this);
-
-    if (!newStyle.positionTryFallbacks().isNone() && newStyle.hasOutOfFlowPosition())
-        view->registerPositionTryBox(*this);
-    else if (oldStyle && !oldStyle->positionTryFallbacks().isNone() && oldStyle->hasOutOfFlowPosition())
-        view->unregisterPositionTryBox(*this);
-
-    if (oldStyle && Style::AnchorPositionEvaluator::isAnchorPositioned(newStyle) != Style::AnchorPositionEvaluator::isAnchorPositioned(*oldStyle))
-        view->frameView().clearCachedHasAnchorPositionedViewportConstrainedObjects();
-
-    RenderBoxModelObject::styleWillChange(diff, newStyle);
-}
-
 void RenderBox::invalidateAncestorBackgroundObscurationStatus()
 {
     auto parentToInvalidate = parent();
