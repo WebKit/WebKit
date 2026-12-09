@@ -355,6 +355,21 @@ function test()
         }]
     });
 
+    addTestCase({
+        name: "LocalResourceOverride.MIMEType.Charset",
+        description: "Test for an override whose MIME type has a charset that the content is encoded in.",
+        expression: `triggerOverrideLoad()`,
+        overrides: [{
+            url: "http://127.0.0.1:8000/inspector/network/resources/override.txt",
+            responseMIMEType: "text/plain; charset=shift_jis",
+            responseContent: "UEFTUyCCoA==",
+            responseBase64Encoded: true,
+            responseStatusCode: 200,
+            responseStatusText: "OK",
+            responseHeaders: {"X-Expected": "PASS"},
+        }]
+    });
+
     suite.runTestCasesAndFinish();
 }
 </script>

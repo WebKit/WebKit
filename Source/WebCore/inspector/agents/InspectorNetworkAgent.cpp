@@ -731,7 +731,7 @@ Inspector::Protocol::ErrorStringOr<void> InspectorNetworkAgent::setExtraHTTPHead
 
     for (auto& entry : headers.get()) {
         auto stringValue = protect(entry.value)->asString();
-        if (!!stringValue)
+        if (!stringValue.isNull())
             m_extraRequestHeaders.set(entry.key, stringValue);
     }
 
@@ -1079,20 +1079,20 @@ Inspector::Protocol::ErrorStringOr<void> InspectorNetworkAgent::interceptWithReq
         return makeUnexpected("Unable to intercept request, it has already been processed"_s);
 
     ResourceRequest request = loader->request();
-    if (!!url)
+    if (!url.isNull())
         request.setURL(URL({ }, url));
-    if (!!method)
+    if (!method.isNull())
         request.setHTTPMethod(method);
     if (headers) {
         HTTPHeaderMap explicitHeaders;
         for (auto& [key, value] : *headers) {
             auto headerValue = protect(value)->asString();
-            if (!!headerValue)
+            if (!headerValue.isNull())
                 explicitHeaders.add(key, headerValue);
         }
         request.setHTTPHeaderFields(WTF::move(explicitHeaders));
     }
-    if (!!postData) {
+    if (!postData.isNull()) {
         auto buffer = base64Decode(postData);
         if (!buffer)
             return makeUnexpected("Unable to decode given postData"_s);
@@ -1116,19 +1116,22 @@ Inspector::Protocol::ErrorStringOr<void> InspectorNetworkAgent::interceptWithRes
 
     if (status)
         overrideResponse.setHTTPStatusCode(*status);
-    if (!!statusText)
+    if (!statusText.isNull())
         overrideResponse.setHTTPStatusText(String { statusText });
-    if (!!mimeType)
+    if (!mimeType.isNull()) {
         overrideResponse.setMimeType(extractMIMETypeFromMediaType(mimeType));
+        if (auto charset = extractCharsetFromMediaType(mimeType); !charset.isEmpty())
+            overrideResponse.setTextEncodingName(charset.toString());
+    }
     if (headers) {
         HTTPHeaderMap explicitHeaders;
         for (auto& header : *headers) {
             auto headerValue = protect(header.value)->asString();
-            if (!!headerValue)
+            if (!headerValue.isNull())
                 explicitHeaders.add(header.key, headerValue);
         }
         overrideResponse.setHTTPHeaderFields(WTF::move(explicitHeaders));
-        overrideResponse.setHTTPHeaderField(HTTPHeaderName::ContentType, !!mimeType ? mimeType : overrideResponse.mimeType());
+        overrideResponse.setHTTPHeaderField(HTTPHeaderName::ContentType, mimeType.isNull() ? overrideResponse.mimeType() : mimeType);
     }
 
     RefPtr<FragmentedSharedBuffer> overrideData;
@@ -1175,7 +1178,7 @@ Inspector::Protocol::ErrorStringOr<void> InspectorNetworkAgent::interceptRequest
     HTTPHeaderMap explicitHeaders;
     for (auto& header : headers.get()) {
         auto headerValue = protect(header.value)->asString();
-        if (!!headerValue)
+        if (!headerValue.isNull())
             explicitHeaders.add(header.key, headerValue);
     }
     response.setHTTPHeaderFields(WTF::move(explicitHeaders));

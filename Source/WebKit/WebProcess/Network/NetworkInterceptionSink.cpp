@@ -258,8 +258,11 @@ void NetworkInterceptionSink::resolveInspectorResponse(ResourceLoaderIdentifier 
         overrideResponse.setHTTPStatusCode(*resolution.statusCode);
     if (!resolution.reasonPhrase.isNull())
         overrideResponse.setHTTPStatusText(String { resolution.reasonPhrase });
-    if (!resolution.mimeType.isNull())
+    if (!resolution.mimeType.isNull()) {
         overrideResponse.setMimeType(extractMIMETypeFromMediaType(resolution.mimeType));
+        if (auto charset = extractCharsetFromMediaType(resolution.mimeType); !charset.isEmpty())
+            overrideResponse.setTextEncodingName(charset.toString());
+    }
     if (resolution.headers) {
         setResponseHTTPHeaderFields(overrideResponse, headerMap(*resolution.headers));
         overrideResponse.setHTTPHeaderField(HTTPHeaderName::ContentType, resolution.mimeType.isNull() ? overrideResponse.mimeType() : resolution.mimeType);
