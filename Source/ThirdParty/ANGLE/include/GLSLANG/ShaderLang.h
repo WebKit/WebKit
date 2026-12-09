@@ -26,7 +26,7 @@
 
 // Version number for shader translation API.
 // It is incremented every time the API changes.
-#define ANGLE_SH_VERSION 433
+#define ANGLE_SH_VERSION 434
 
 enum ShShaderSpec
 {
@@ -1212,7 +1212,7 @@ extern const char kDepthWriteEnabledConstName[];
 extern const char kUseBarycentricCoordinatesForHelperInvocationsConstName[];
 
 // Specialization constant to enable sample mask output.
-extern const char kSampleMaskWriteEnabledConstName[];
+extern const char kCoverageMaskEnabledConstName[];
 }  // namespace mtl
 
 }  // namespace sh

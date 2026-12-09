@@ -1249,6 +1249,7 @@ angle::Result ContextMtl::syncState(const gl::Context *context,
                 if (getDisplay()->getFeatures().emulateAlphaToCoverage.enabled)
                 {
                     invalidateDriverUniforms();
+                    invalidateRenderPipelineIfCoverageMaskEnabledChanged();
                 }
                 else
                 {
@@ -1260,6 +1261,7 @@ angle::Result ContextMtl::syncState(const gl::Context *context,
             case gl::state::DIRTY_BIT_SAMPLE_MASK_ENABLED:
             case gl::state::DIRTY_BIT_SAMPLE_MASK:
                 invalidateDriverUniforms();
+                invalidateRenderPipelineIfCoverageMaskEnabledChanged();
                 break;
             case gl::state::DIRTY_BIT_DEPTH_TEST_ENABLED:
                 mDepthStencilDesc.updateDepthTestEnabled(glState.getDepthStencilState());
@@ -2916,31 +2918,7 @@ angle::Result ContextMtl::handleDirtyDriverUniforms(const gl::Context *context,
         (transformDepth << sh::vk::kDriverUniformsMiscTransformDepthOffset) |
         (alphaToCoverage << sh::vk::kDriverUniformsMiscAlphaToCoverageOffset);
 
-    // Sample coverage mask
-    if (mState.isSampleCoverageEnabled())
-    {
-        const uint32_t sampleBitCount = mDrawFramebuffer->getSamples();
-        ASSERT(sampleBitCount < 32);
-        const uint32_t coverageSampleBitCount =
-            static_cast<uint32_t>(std::round(mState.getSampleCoverageValue() * sampleBitCount));
-        uint32_t coverageMask = (1u << coverageSampleBitCount) - 1;
-        if (mState.getSampleCoverageInvert())
-        {
-            const uint32_t sampleMask = (1u << sampleBitCount) - 1;
-            coverageMask              = sampleMask & (~coverageMask);
-        }
-        mDriverUniforms.coverageMask = coverageMask;
-    }
-    else
-    {
-        mDriverUniforms.coverageMask = 0xFFFFFFFFu;
-    }
-
-    // Sample mask
-    if (mState.isSampleMaskEnabled())
-    {
-        mDriverUniforms.coverageMask &= mState.getSampleMaskWord(0);
-    }
+    mDriverUniforms.coverageMask = getCoverageMask(mDrawFramebuffer->getSamples());
 
     ANGLE_TRY(
         fillDriverXFBUniforms(drawCallFirstVertex, verticesPerInstance, /** skippedInstances */ 0));
@@ -2997,6 +2975,58 @@ angle::Result ContextMtl::handleDirtyDepthStencilState(const gl::Context *contex
         getDisplay()->getStateCache().getDepthStencilState(getMetalDevice(), dsDesc));
 
     return angle::Result::Continue;
+}
+
+uint32_t ContextMtl::getCoverageMask(uint32_t sampleCount) const
+{
+    // Sample coverage mask
+    uint32_t coverageMask = 0xFFFFFFFFu;
+    if (mState.isSampleCoverageEnabled())
+    {
+        ASSERT(sampleCount < 32);
+        const uint32_t coverageSampleBitCount =
+            static_cast<uint32_t>(std::round(mState.getSampleCoverageValue() * sampleCount));
+        coverageMask = (1u << coverageSampleBitCount) - 1;
+        if (mState.getSampleCoverageInvert())
+        {
+            const uint32_t sampleMask = (1u << sampleCount) - 1;
+            coverageMask              = sampleMask & (~coverageMask);
+        }
+    }
+
+    // Sample mask
+    if (mState.isSampleMaskEnabled())
+    {
+        coverageMask &= mState.getSampleMaskWord(0);
+    }
+    return coverageMask;
+}
+
+bool ContextMtl::isCoverageMaskEnabled(uint32_t sampleCount) const
+{
+    if (sampleCount <= 1)
+    {
+        return false;
+    }
+    if (mState.isSampleAlphaToCoverageEnabled() &&
+        getDisplay()->getFeatures().emulateAlphaToCoverage.enabled)
+    {
+        return true;
+    }
+    ASSERT(sampleCount < 32);
+    const uint32_t allSamples = (1u << sampleCount) - 1;
+    return (getCoverageMask(sampleCount) & allSamples) != allSamples;
+}
+
+void ContextMtl::invalidateRenderPipelineIfCoverageMaskEnabledChanged()
+{
+    // A change of the draw framebuffer invalidates the render pipeline, and checkIfPipelineChanged()
+    // then computes the state for the sample count of the new framebuffer.
+    const uint32_t sampleCount = mDrawFramebuffer ? mDrawFramebuffer->getSamples() : 1;
+    if (isCoverageMaskEnabled(sampleCount) != mRenderPipelineDesc.getCoverageMaskEnabled())
+    {
+        invalidateRenderPipeline();
+    }
 }
 
 angle::Result ContextMtl::handleDirtyDepthBias(const gl::Context *context)
@@ -3058,6 +3088,8 @@ angle::Result ContextMtl::checkIfPipelineChanged(const gl::Context *context,
             mState.isSampleAlphaToCoverageEnabled() &&
             mRenderPipelineDesc.outputDescriptor.getRasterSampleCount() > 1 &&
             !getDisplay()->getFeatures().emulateAlphaToCoverage.enabled);
+        mRenderPipelineDesc.setCoverageMaskEnabled(isCoverageMaskEnabled(
+            static_cast<uint32_t>(mRenderPipelineDesc.outputDescriptor.getRasterSampleCount())));
 
         mRenderPipelineDesc.outputDescriptor.updateEnabledDrawBuffers(
             mDrawFramebuffer->getState().getEnabledDrawBuffers());

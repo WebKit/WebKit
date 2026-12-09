@@ -522,6 +522,13 @@ class ContextMtl : public ContextImpl, public mtl::Context
     void updateScissor(const gl::State &glState);
     void updateCullMode(const gl::State &glState);
     void updateFrontFace(const gl::State &glState);
+    // The mask of the samples that GL_SAMPLE_COVERAGE and GL_SAMPLE_MASK keep, for rendering with
+    // sampleCount samples.
+    uint32_t getCoverageMask(uint32_t sampleCount) const;
+    // Whether the fragment shader has to apply the coverage mask, because GL_SAMPLE_COVERAGE,
+    // GL_SAMPLE_MASK or emulated GL_SAMPLE_ALPHA_TO_COVERAGE may clear samples.
+    bool isCoverageMaskEnabled(uint32_t sampleCount) const;
+    void invalidateRenderPipelineIfCoverageMaskEnabledChanged();
     void updateDrawFrameBufferBinding(const gl::Context *context);
     void updateProgramExecutable(const gl::Context *context);
     void updateVertexArray(const gl::Context *context);

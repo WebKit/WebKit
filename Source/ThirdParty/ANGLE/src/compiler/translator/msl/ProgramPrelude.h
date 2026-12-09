@@ -34,6 +34,8 @@ struct ProgramPreludeConfig
     bool allowSamplerCompareGradient = false;
     // The fragment shader always writes the sample mask, regardless of multisampling.
     bool writeHelperSampleMask = false;
+    // The fragment shader writes gl_SampleMask.
+    bool usesSampleMask = false;
     MetalShaderType shaderType = MetalShaderType::None;
 };
 

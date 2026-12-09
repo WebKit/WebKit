@@ -1341,8 +1341,7 @@ void GenMetalTraverser::emitFieldDeclaration(const TField &field,
                 }
                 else
                 {
-                    mOut << " [[sample_mask, function_constant("
-                         << sh::mtl::kSampleMaskWriteEnabledConstName << ")]]";
+                    mOut << " [[sample_mask, function_constant(ANGLESampleMaskWriteEnabled)]]";
                 }
             }
             break;

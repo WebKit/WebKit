@@ -21,7 +21,7 @@ const char kRasterizerDiscardEnabledConstName[] = "ANGLERasterizerDisabled";
 const char kDepthWriteEnabledConstName[]        = "ANGLEDepthWriteEnabled";
 const char kUseBarycentricCoordinatesForHelperInvocationsConstName[] =
     "ANGLEUseBarycentricCoordinatesForHelperInvocations";
-const char kSampleMaskWriteEnabledConstName[]   = "ANGLESampleMaskWriteEnabled";
+const char kCoverageMaskEnabledConstName[]      = "ANGLECoverageMaskEnabled";
 }  // namespace mtl
 
 }  // namespace sh

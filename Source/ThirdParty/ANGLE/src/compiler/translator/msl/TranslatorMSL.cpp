@@ -657,13 +657,13 @@ TIntermTyped *CreateFragmentOutputLastComponent(TIntermBlock &root)
             new TIntermIfElse(driverUniforms->getAlphaToCoverage(), alphaBlock, nullptr));
     }
 
-    // Sample mask assignment is guarded by ANGLEMultisampledRendering specialization constant
-    TVariable *multisampledRenderingVar = new TVariable(
-        &symbolTable, sh::ImmutableString(mtl::kMultisampledRenderingConstName),
+    // Sample mask assignment is guarded by ANGLESampleMaskWriteEnabled specialization constant
+    TVariable *sampleMaskWriteEnabledVar = new TVariable(
+        &symbolTable, sh::ImmutableString("ANGLESampleMaskWriteEnabled"),
         StaticType::Get<EbtBool, EbpUndefined, EvqSpecConst, 1, 1>(), SymbolType::AngleInternal);
     return RunAtTheEndOfShader(
         &compiler, &root,
-        new TIntermIfElse(new TIntermSymbol(multisampledRenderingVar), block, nullptr),
+        new TIntermIfElse(new TIntermSymbol(sampleMaskWriteEnabledVar), block, nullptr),
         &symbolTable);
 }
 
@@ -1173,6 +1173,7 @@ bool TranslatorMSL::translateImpl(TInfoSinkBase &sink,
                 else if (outputVarying.name == "gl_SampleMask")
                 {
                     usesSampleMask = true;
+                    ppc.usesSampleMask = true;
                 }
             }
         }

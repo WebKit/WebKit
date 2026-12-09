@@ -246,13 +246,29 @@ angle::Result ConvertUniformBufferData(ContextMtl *contextMtl,
     return angle::Result::Continue;
 }
 
-constexpr size_t PipelineParametersToFragmentShaderVariantIndex(bool multisampledRendering,
-                                                                bool allowFragDepthWrite)
+struct FragmentShaderVariantParameters
 {
-    const size_t index = (allowFragDepthWrite << 1) | multisampledRendering;
-    ASSERT(index < kFragmentShaderVariants);
-    return index;
-}
+    explicit FragmentShaderVariantParameters(const mtl::RenderPipelineDesc &pipelineDesc)
+        : multisampledRendering(pipelineDesc.outputDescriptor.getRasterSampleCount() > 1),
+          allowFragDepthWrite(pipelineDesc.outputDescriptor.getDepthAttachmentPixelFormat() !=
+                              MTLPixelFormatInvalid),
+          coverageMaskEnabled(pipelineDesc.getCoverageMaskEnabled())
+    {
+        ASSERT(!coverageMaskEnabled || multisampledRendering);
+    }
+
+    size_t variantIndex() const
+    {
+        const size_t index =
+            (coverageMaskEnabled << 2) | (allowFragDepthWrite << 1) | multisampledRendering;
+        ASSERT(index < kFragmentShaderVariants);
+        return index;
+    }
+
+    bool multisampledRendering;
+    bool allowFragDepthWrite;
+    bool coverageMaskEnabled;
+};
 
 void InitArgumentBufferEncoder(mtl::Context *context,
                                id<MTLFunction> function,
@@ -948,13 +964,10 @@ angle::Result ProgramExecutableMtl::setupDraw(const gl::Context *glContext,
         mCurrentShaderVariants[gl::ShaderType::Vertex] =
             &mVertexShaderVariants[pipelineDesc.getRasterizationType()];
 
-        const bool multisampledRendering = pipelineDesc.outputDescriptor.getRasterSampleCount() > 1;
-        const bool allowFragDepthWrite =
-            pipelineDesc.outputDescriptor.getDepthAttachmentPixelFormat() != MTLPixelFormatInvalid;
         mCurrentShaderVariants[gl::ShaderType::Fragment] =
             pipelineDesc.rasterizationEnabled()
-                ? &mFragmentShaderVariants[PipelineParametersToFragmentShaderVariantIndex(
-                      multisampledRendering, allowFragDepthWrite)]
+                ? &mFragmentShaderVariants[FragmentShaderVariantParameters(pipelineDesc)
+                                               .variantIndex()]
                 : nullptr;
     }
 
@@ -1029,15 +1042,10 @@ angle::Result ProgramExecutableMtl::getSpecializedShader(
     }  // if (shaderType == gl::ShaderType::Vertex)
     else if (shaderType == gl::ShaderType::Fragment)
     {
-        // For fragment shader, we need to create 4 variants,
-        // combining multisampled rendering and depth write enabled states.
-        const bool multisampledRendering =
-            renderPipelineDesc.outputDescriptor.getRasterSampleCount() > 1;
-        const bool allowFragDepthWrite =
-            renderPipelineDesc.outputDescriptor.getDepthAttachmentPixelFormat() !=
-            MTLPixelFormatInvalid;
-        shaderVariant = &mFragmentShaderVariants[PipelineParametersToFragmentShaderVariantIndex(
-            multisampledRendering, allowFragDepthWrite)];
+        // For fragment shader, we need to create variants combining multisampled rendering, depth
+        // write enabled and coverage mask enabled states.
+        const FragmentShaderVariantParameters parameters(renderPipelineDesc);
+        shaderVariant = &mFragmentShaderVariants[parameters.variantIndex()];
         if (shaderVariant->metalShader)
         {
             // Already created.
@@ -1053,13 +1061,19 @@ angle::Result ProgramExecutableMtl::getSpecializedShader(
             NSString *depthWriteEnabledStr =
                 [NSString stringWithUTF8String:sh::mtl::kDepthWriteEnabledConstName];
 
+            NSString *coverageMaskEnabledStr =
+                [NSString stringWithUTF8String:sh::mtl::kCoverageMaskEnabledConstName];
+
             funcConstants = angle::adoptObjCPtr([[MTLFunctionConstantValues alloc] init]);
-            [funcConstants setConstantValue:&multisampledRendering
+            [funcConstants setConstantValue:&parameters.multisampledRendering
                                        type:MTLDataTypeBool
                                    withName:multisampledRenderingStr];
-            [funcConstants setConstantValue:&allowFragDepthWrite
+            [funcConstants setConstantValue:&parameters.allowFragDepthWrite
                                        type:MTLDataTypeBool
                                    withName:depthWriteEnabledStr];
+            [funcConstants setConstantValue:&parameters.coverageMaskEnabled
+                                       type:MTLDataTypeBool
+                                   withName:coverageMaskEnabledStr];
         }
 
     }  // gl::ShaderType::Fragment

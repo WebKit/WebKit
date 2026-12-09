@@ -82,7 +82,7 @@ struct ProgramArgumentBufferEncoderMtl
     mtl::BufferPool bufferPool;
 };
 
-constexpr size_t kFragmentShaderVariants = 4;
+constexpr size_t kFragmentShaderVariants = 8;
 
 // Represents a specialized shader variant. For example, a shader variant with fragment coverage
 // mask enabled and a shader variant without.
@@ -272,7 +272,8 @@ class ProgramExecutableMtl : public ProgramExecutableImpl
     // - Vertex shader: One with emulated rasterization discard, one with true rasterization
     // discard, one without.
     mtl::RenderPipelineRasterStateMap<ProgramShaderObjVariantMtl> mVertexShaderVariants;
-    // - Fragment shader: Combinations of sample coverage mask and depth write enabled states.
+    // - Fragment shader: Combinations of multisampled rendering, depth write enabled and coverage
+    // mask enabled states. The coverage mask is only enabled for multisampled rendering.
     std::array<ProgramShaderObjVariantMtl, kFragmentShaderVariants> mFragmentShaderVariants;
 
     // Cached references of current shader variants.

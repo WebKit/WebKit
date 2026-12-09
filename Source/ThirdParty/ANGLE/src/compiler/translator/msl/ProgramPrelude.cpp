@@ -51,11 +51,16 @@ class ProgramPrelude : public TIntermTraverser
                 break;
             case MetalShaderType::Fragment:
                 functionConstants();
-                if (!ppc.writeHelperSampleMask)
+                // The sample mask is written for multisampled rendering when the shader writes
+                // gl_SampleMask, or when the coverage mask may clear samples. Otherwise the mask is
+                // all ones, and writing it would only disable hidden surface removal.
+                mOut << "constant bool ANGLESampleMaskWriteEnabled = "
+                     << mtl::kMultisampledRenderingConstName;
+                if (!ppc.usesSampleMask)
                 {
-                    mOut << "constant bool " << mtl::kSampleMaskWriteEnabledConstName << " = "
-                         << mtl::kMultisampledRenderingConstName << ";\n";
+                    mOut << " && " << mtl::kCoverageMaskEnabledConstName;
                 }
+                mOut << ";\n";
                 break;
             case MetalShaderType::Compute:
                 ASSERT(0 && "compute shaders not currently supported");
@@ -1343,11 +1348,13 @@ PROGRAM_PRELUDE_DECLARE(functionConstants,
 #define ANGLE_MULTISAMPLED_RENDERING_INDEX    1
 #define ANGLE_DEPTH_WRITE_ENABLED_INDEX       2
 #define ANGLE_USE_BARYCENTRIC_COORDINATES_FOR_HELPER_INVOCATIONS_INDEX 3
+#define ANGLE_COVERAGE_MASK_ENABLED_INDEX     4
 
 constant bool ANGLERasterizerDisabled       [[function_constant(ANGLE_RASTERIZATION_DISCARD_INDEX)]];
 constant bool ANGLEMultisampledRendering    [[function_constant(ANGLE_MULTISAMPLED_RENDERING_INDEX)]];
 constant bool ANGLEDepthWriteEnabled        [[function_constant(ANGLE_DEPTH_WRITE_ENABLED_INDEX)]];
 constant bool ANGLEUseBarycentricCoordinatesForHelperInvocations [[function_constant(ANGLE_USE_BARYCENTRIC_COORDINATES_FOR_HELPER_INVOCATIONS_INDEX)]];
+constant bool ANGLECoverageMaskEnabled      [[function_constant(ANGLE_COVERAGE_MASK_ENABLED_INDEX)]];
 
 #define ANGLE_ALPHA0
 )")

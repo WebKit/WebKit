@@ -589,7 +589,8 @@ class RenderPipelineDesc
     constexpr RenderPipelineDesc()
         : mInputPrimitiveTopology(MTLPrimitiveTopologyClassUnspecified),
           mAlphaToCoverageEnabled(false),
-          mRasterizationType(static_cast<uint32_t>(RenderPipelineRasterization::Enabled))
+          mRasterizationType(static_cast<uint32_t>(RenderPipelineRasterization::Enabled)),
+          mCoverageMaskEnabled(false)
     {}
     bool operator==(const RenderPipelineDesc &rhs) const = default;
     size_t hash() const;
@@ -623,6 +624,10 @@ class RenderPipelineDesc
     {
         return static_cast<RenderPipelineRasterization>(mRasterizationType);
     }
+    // Whether the fragment shader has to apply the coverage mask of the driver uniforms, because
+    // it may clear samples. Only for multisampled rendering.
+    void setCoverageMaskEnabled(bool value) { mCoverageMaskEnabled = static_cast<uint32_t>(value); }
+    bool getCoverageMaskEnabled() const { return mCoverageMaskEnabled; }
 
   private:
     uint32_t mInputPrimitiveTopology : 8;  // MTLPrimitiveTopologyClass.
@@ -631,7 +636,8 @@ class RenderPipelineDesc
     // These flags are for emulation and do not correspond to any flags in
     // MTLRenderPipelineDescriptor descriptor. These flags should be used by
     // RenderPipelineCacheSpecializeShaderFactory.
-    uint32_t mRasterizationType : 16;  // RenderPipelineRasterization + padding.
+    uint32_t mRasterizationType : 8;    // RenderPipelineRasterization.
+    uint32_t mCoverageMaskEnabled : 8;  // bool + padding.
 };
 static_assert(alignof(RenderPipelineDesc) <= 4);
 static_assert(sizeof(RenderPipelineDesc) == 336);
@@ -641,7 +647,8 @@ inline size_t RenderPipelineDesc::hash() const
 {
     return angle::HashMultiple(
         vertexDescriptor, outputDescriptor, static_cast<uint8_t>(mInputPrimitiveTopology),
-        static_cast<bool>(mAlphaToCoverageEnabled), static_cast<uint8_t>(mRasterizationType));
+        static_cast<bool>(mAlphaToCoverageEnabled), static_cast<uint8_t>(mRasterizationType),
+        static_cast<bool>(mCoverageMaskEnabled));
 }
 
 struct RenderPassAttachmentDesc
