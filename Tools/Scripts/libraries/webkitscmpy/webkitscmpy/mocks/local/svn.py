@@ -168,10 +168,14 @@ class Svn(mocks.Subprocess):
             ),
         )
 
+        which_patch = patch(
+            'shutil.which',
+            lambda cmd, *args, **kwargs: self.executable if cmd == 'svn' else which_patch.temp_original(cmd, *args, **kwargs),
+        )
+        self.patches.append(which_patch)
+
     def __enter__(self):
         local.Svn.executable.clear()  # Clear the memoized cache prior to patching
-        p = patch('shutil.which', lambda cmd: self.executable if cmd == 'svn' else p.temp_original(cmd))
-        self.patches.append(p)
         return super(Svn, self).__enter__()
 
     def __exit__(self, typ, exc, tb):

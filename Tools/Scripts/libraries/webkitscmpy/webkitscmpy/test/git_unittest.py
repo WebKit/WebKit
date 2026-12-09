@@ -1486,6 +1486,24 @@ class TestMockGit(testing.PathTestCase):
                 self.assertEqual(os.path.realpath('everything-command'), local.Git.executable())
                 self.assertEqual('everything-command', shutil.which('echo'))
 
+    def test_executable_fallback(self):
+        local.Git.executable.clear()
+        with patch('shutil.which', lambda *args, **kwargs: None):
+            with mocks.local.Git(self.path) as mock_git:
+                self.assertEqual(mock_git.executable, os.path.realpath('/usr/bin/git'))
+                self.assertEqual(mock_git.executable, local.Git.executable())
+                self.assertEqual(local.Git(self.path).branch, 'main')
+
+    def test_which_forwarding_and_reentry(self):
+        mock_git = mocks.local.Git(self.path)
+        initial_patch_count = len(mock_git.patches)
+        with mock_git:
+            self.assertEqual(len(mock_git.patches), initial_patch_count)
+            self.assertIsNone(shutil.which('echo', mode=os.F_OK, path=''))
+        with mock_git:
+            self.assertEqual(len(mock_git.patches), initial_patch_count)
+            self.assertEqual(mock_git.executable, local.Git.executable())
+
 
 class TestGitHub(testing.TestCase):
     remote = 'https://github.example.com/WebKit/WebKit'

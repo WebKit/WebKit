@@ -864,10 +864,14 @@ nothing to commit, working tree clean
             ), *git_svn_routes
         )
 
+        which_patch = patch(
+            'shutil.which',
+            lambda cmd, *args, **kwargs: self.executable if cmd == 'git' else which_patch.temp_original(cmd, *args, **kwargs),
+        )
+        self.patches.append(which_patch)
+
     def __enter__(self):
         local.Git.executable.clear()  # Clear the memoized cache prior to patching
-        p = patch('shutil.which', lambda cmd: self.executable if cmd == 'git' else p.temp_original(cmd))
-        self.patches.append(p)
         return super(Git, self).__enter__()
 
     def __exit__(self, typ, exc, tb):

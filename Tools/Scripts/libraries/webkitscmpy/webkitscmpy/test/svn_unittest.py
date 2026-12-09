@@ -291,6 +291,24 @@ class TestMockSvn(testing.PathTestCase):
                 self.assertEqual(os.path.realpath('everything-command'), local.Svn.executable())
                 self.assertEqual('everything-command', shutil.which('echo'))
 
+    def test_executable_fallback(self):
+        local.Svn.executable.clear()
+        with patch('shutil.which', lambda *args, **kwargs: None):
+            with mocks.local.Svn(self.path) as mock_svn:
+                self.assertEqual(mock_svn.executable, os.path.realpath('/usr/bin/svn'))
+                self.assertEqual(mock_svn.executable, local.Svn.executable())
+                self.assertEqual(local.Svn(self.path).branch, 'trunk')
+
+    def test_which_forwarding_and_reentry(self):
+        mock_svn = mocks.local.Svn(self.path)
+        initial_patch_count = len(mock_svn.patches)
+        with mock_svn:
+            self.assertEqual(len(mock_svn.patches), initial_patch_count)
+            self.assertIsNone(shutil.which('echo', mode=os.F_OK, path=''))
+        with mock_svn:
+            self.assertEqual(len(mock_svn.patches), initial_patch_count)
+            self.assertEqual(mock_svn.executable, local.Svn.executable())
+
 
 class TestRemoteSvn(testing.TestCase):
     remote = 'https://svn.example.org/repository/webkit'
