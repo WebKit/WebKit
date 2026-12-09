@@ -1506,10 +1506,17 @@ ResourceErrorOr<Ref<CachedResource>> CachedResourceLoader::requestResource(Cache
     case Use:
         ASSERT(resource);
         if (request.options().mode == FetchOptions::Mode::Navigate && !frame->isMainFrame()) {
-            RefPtr localParentFrame = dynamicDowncast<LocalFrame>(frame->tree().parent());
-            if (RefPtr parentDocument = localParentFrame ? localParentFrame->document() : nullptr) {
-                auto coep = parentDocument->crossOriginEmbedderPolicy().value;
-                if (auto error = validateCrossOriginResourcePolicy(coep, DocumentIsolationPolicyValue::None, protect(parentDocument->securityOrigin()), request.resourceRequest().url(), resource->response(), ForNavigation::Yes, OriginAccessPatternsForWebProcess::singleton()))
+            RefPtr parentFrame = frame->parent();
+            if (!parentFrame) {
+                if (RefPtr frameBeingReplaced = frame->frameBeingReplaced())
+                    parentFrame = frameBeingReplaced->parent();
+            }
+
+            auto parentSecurityPolicy = parentFrame ? parentFrame->frameDocumentSecurityPolicy() : std::nullopt;
+            RefPtr parentOrigin = parentFrame ? parentFrame->frameDocumentSecurityOrigin() : nullptr;
+            if (parentSecurityPolicy && parentOrigin) {
+                auto coep = parentSecurityPolicy->crossOriginEmbedderPolicy.value;
+                if (auto error = validateCrossOriginResourcePolicy(coep, DocumentIsolationPolicyValue::None, *parentOrigin, request.resourceRequest().url(), resource->response(), ForNavigation::Yes, OriginAccessPatternsForWebProcess::singleton()))
                     return makeUnexpected(WTF::move(*error));
             }
         }
