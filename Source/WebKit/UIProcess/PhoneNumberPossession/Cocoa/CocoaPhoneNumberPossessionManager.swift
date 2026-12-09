@@ -66,10 +66,10 @@ final class CocoaPhoneNumberPossessionManager: PhoneNumberPossessionManaging {
         let phoneNumberSuffixHint = request.pointee.phoneNumberSuffixHint
         do {
             let response = try await platformManager.request(
-                relyingPartyIdentifier: String(request.pointee.relyingPartyIdentifier) ?? "",
+                relyingPartyIdentifier: request.pointee.relyingPartyIdentifier.description,
                 challenge: phoneNumberPossessionChallenge(request),
                 includesPhoneNumber: request.pointee.desiredResponseType == .PossessionIdentifierAndPhoneNumber,
-                phoneNumberSuffixHint: String(phoneNumberSuffixHint),
+                phoneNumberSuffixHint: phoneNumberSuffixHint.isNull() ? nil : phoneNumberSuffixHint.description,
                 presentationAnchor: presentationAnchor
             )
             try Task.checkCancellation()

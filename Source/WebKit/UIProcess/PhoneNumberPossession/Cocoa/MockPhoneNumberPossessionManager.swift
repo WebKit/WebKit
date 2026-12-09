@@ -80,7 +80,7 @@ final class MockPhoneNumberPossessionManager: PhoneNumberPossessionManaging {
         let clientData = ClientData(
             challenge: challenge.base64EncodedString(options: [.base64URLAlphabet, .omitPaddingCharacter]),
             requestContext: "web browser",
-            rpId: String(request.pointee.relyingPartyIdentifier) ?? ""
+            rpId: request.pointee.relyingPartyIdentifier.description
         )
 
         let phoneNumberRequested = request.pointee.desiredResponseType == .PossessionIdentifierAndPhoneNumber

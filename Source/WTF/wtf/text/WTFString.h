@@ -70,7 +70,7 @@ public:
     ALWAYS_INLINE static String fromLatin1(std::span<const char> characters) { return String { characters }; }
 
     // Construct a string with UTF-8 data, null string if it contains invalid UTF-8 sequences.
-    WTF_EXPORT_PRIVATE String(NOESCAPE_FOR_SWIFT std::span<const char8_t>);
+    WTF_EXPORT_PRIVATE String(std::span<const char8_t>);
     String(const char8_t* characters) : String(unsafeSpan(characters)) { }
 
     // Construct a string from a CString that knows its encoding, decoding it as that encoding.

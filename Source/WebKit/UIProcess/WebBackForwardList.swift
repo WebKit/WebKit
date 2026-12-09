@@ -292,7 +292,7 @@ final class WebBackForwardList {
         guard var targetIndex else {
             WebKit.LogChannel.BackForward().debugLog
                 .log(
-                    "(Back/Forward) WebBackForwardList \(String(describing: ObjectIdentifier(self)), privacy: .public) could not go to item \(String(item.identifier().toString()) ?? "", privacy: .public) \(String(item.url) ?? "") because it was not found"
+                    "(Back/Forward) WebBackForwardList \(String(describing: ObjectIdentifier(self)), privacy: .public) could not go to item \(item.identifier().toString().description, privacy: .public) \(item.url.description) because it was not found"
                 )
             return
         }
@@ -328,7 +328,7 @@ final class WebBackForwardList {
 
         WebKit.LogChannel.BackForward().debugLog
             .log(
-                "(Back/Forward) WebBackForwardList \(String(describing: ObjectIdentifier(self)), privacy: .public) going to item \(String(item.identifier().toString()) ?? "", privacy: .public), is now at index \(targetIndex)"
+                "(Back/Forward) WebBackForwardList \(String(describing: ObjectIdentifier(self)), privacy: .public) going to item \(item.identifier().toString().description, privacy: .public), is now at index \(targetIndex)"
             )
         page.didChangeBackForwardList(Optional.none, consuming: WebKit.BackForwardListItemVector(array: removedItems))
     }
@@ -1019,7 +1019,7 @@ final class WebBackForwardList {
 
         for (i, entry) in entries.enumerated() {
             let prefix = (currentIndex == i) ? " * " : " - "
-            result += prefix + (String(entry.loggingString()) ?? "")
+            result += prefix + String(entry.loggingString().description)
         }
 
         return result
