@@ -28,17 +28,18 @@
 
 #if ENABLE(SPEECH_SYNTHESIS)
 
+#include "JSSpeechSynthesisErrorEvent.h"
 #include "ScriptExecutionContext.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SpeechSynthesisErrorEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(SpeechSynthesisErrorEvent);
 
-Ref<SpeechSynthesisErrorEvent> SpeechSynthesisErrorEvent::create(const AtomString& type, Init&& initializer)
+SpeechSynthesisErrorEvent& SpeechSynthesisErrorEvent::create(const AtomString& type, Init&& initializer)
 {
     auto error = initializer.error;
-    return adoptRef(*new SpeechSynthesisErrorEvent(type, error, WTF::move(initializer)));
+    return *new SpeechSynthesisErrorEvent(type, error, WTF::move(initializer));
 }
 
 SpeechSynthesisErrorEvent::SpeechSynthesisErrorEvent(const AtomString& type, SpeechSynthesisErrorCode error, Init&& initializer)

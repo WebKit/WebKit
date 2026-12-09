@@ -85,7 +85,7 @@ static void doFetch(ScriptExecutionContext& scope, FetchRequest::Info&& input, F
         return;
     }
 
-    FetchResponse::fetch(scope, request.get(), [promise = WTF::move(promise), scope = Ref { scope }, userGestureToken = UserGestureIndicator::currentUserGesture()]<typename Result> (Result&& result) mutable {
+    FetchResponse::fetch(scope, request.get(), [promise = WTF::move(promise), scope = GCPersistent { scope }, userGestureToken = UserGestureIndicator::currentUserGesture()]<typename Result>(Result&& result) mutable {
         scope->queueTask(TaskSource::Networking, [promise = WTF::move(promise), userGestureToken = WTF::move(userGestureToken), result = std::forward<Result>(result)] mutable {
             if (!userGestureToken || userGestureToken->hasExpired(UserGestureToken::maximumIntervalForUserGestureForwardingForFetch()) || !userGestureToken->processingUserGesture()) {
                 promise.settle(WTF::move(result));
@@ -100,7 +100,7 @@ static void doFetch(ScriptExecutionContext& scope, FetchRequest::Info&& input, F
 void WindowOrWorkerGlobalScopeFetch::fetch(DOMWindow& window, FetchRequest::Info&& input, FetchRequest::Init&& init, Ref<DeferredPromise>&& promiseMoveIn)
 {
     Ref promise = WTF::move(promiseMoveIn);
-    if (RefPtr document = window.documentIfLocal(); document && document->quirks().shouldBlockFetchWithNewlineAndLessThan()) {
+    if (auto* document = window.documentIfLocal(); document && document->quirks().shouldBlockFetchWithNewlineAndLessThan()) {
         if (auto* string = std::get_if<String>(&input); string && string->contains('\n') && string->contains('<'))
             return promise->reject(ExceptionCode::InvalidStateError);
     }
@@ -110,7 +110,7 @@ void WindowOrWorkerGlobalScopeFetch::fetch(DOMWindow& window, FetchRequest::Info
         promise->reject(ExceptionCode::InvalidStateError);
         return;
     }
-    RefPtr document = localWindow->document();
+    auto* document = localWindow->document();
     if (!document) {
         promise->reject(ExceptionCode::InvalidStateError);
         return;
@@ -134,7 +134,7 @@ ExceptionOr<Ref<FetchLaterResult>> WindowOrWorkerGlobalScopeFetch::fetchLater(DO
     if (!localWindow)
         return Exception { ExceptionCode::InvalidStateError, "fetchLater() called on a non-local window"_s };
 
-    RefPtr document = localWindow->document();
+    auto* document = localWindow->document();
     if (!document || !document->isFullyActive())
         return Exception { ExceptionCode::InvalidStateError, "fetchLater() requires a fully active Document"_s };
     Ref<ScriptExecutionContext> context = *document;

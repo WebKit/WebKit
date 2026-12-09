@@ -46,66 +46,65 @@ namespace WebCore {
 
 using namespace HTMLNames;
 
-static RefPtr<Node> enclosingListChild(Node* node, Node* listNode)
+static Node* enclosingListChild(Node* node, Node* listNode)
 {
-    RefPtr listChild = enclosingListChild(node);
-    while (listChild && enclosingList(listChild.get()) != listNode)
-        listChild = enclosingListChild(protect(listChild->parentNode()));
+    auto* listChild = enclosingListChild(node);
+    while (listChild && enclosingList(listChild) != listNode)
+        listChild = enclosingListChild(listChild->parentNode());
     return listChild;
 }
 
-RefPtr<HTMLElement> InsertListCommand::insertList(Ref<Document>&& document, Type type)
+HTMLElement* InsertListCommand::insertList(Document& document, Type type)
 {
-    RefPtr<InsertListCommand> insertCommand = create(WTF::move(document), type);
+    Ref insertCommand = create(document, type);
     insertCommand->apply();
-    return insertCommand->m_listElement;
+    return insertCommand->m_listElement.get();
 }
 
 HTMLElement* InsertListCommand::fixOrphanedListChild(Node& node)
 {
-    RefPtr parentNode { node.parentNode() };
+    auto* parentNode = node.parentNode();
     if (parentNode && !parentNode->hasRichlyEditableStyle())
         return nullptr;
 
-    Ref listElement = HTMLUListElement::create(document());
-    insertNodeBefore(listElement.copyRef(), node);
-    if (!listElement->hasEditableStyle())
+    auto& listElement = HTMLUListElement::create(document());
+    insertNodeBefore(listElement, node);
+    if (!listElement.hasEditableStyle())
         return nullptr;
 
     removeNode(node);
-    appendNode(node, listElement.copyRef());
-    m_listElement = WTF::move(listElement);
+    appendNode(node, listElement);
+    m_listElement = &listElement;
     return m_listElement.get();
 }
 
-Ref<HTMLElement> InsertListCommand::mergeWithNeighboringLists(HTMLElement& list)
+HTMLElement& InsertListCommand::mergeWithNeighboringLists(HTMLElement& list)
 {
-    Ref<HTMLElement> protectedList = list;
-    RefPtr previousList = list.previousElementSibling();
-    if (canMergeLists(previousList.get(), &list))
+    auto* previousList = list.previousElementSibling();
+    if (canMergeLists(previousList, &list))
         mergeIdenticalElements(*previousList, list);
 
-    RefPtr sibling = dynamicDowncast<HTMLElement>(ElementTraversal::nextSibling(list));
+    auto* sibling = dynamicDowncast<HTMLElement>(ElementTraversal::nextSibling(list));
     if (!sibling)
-        return protectedList;
+        return list;
 
-    if (canMergeLists(&list, sibling.get())) {
+    if (canMergeLists(&list, sibling)) {
         mergeIdenticalElements(list, *sibling);
-        return sibling.releaseNonNull();
+        return *sibling;
     }
-    return protectedList;
+    return list;
 }
 
 bool InsertListCommand::selectionHasListOfType(const VisibleSelection& selection, const HTMLQualifiedName& listTag)
 {
     VisiblePosition start = selection.visibleStart();
 
-    if (!enclosingList(protect(start.deepEquivalent().deprecatedNode())))
+    if (!enclosingList(start.deepEquivalent().deprecatedNode()))
         return false;
 
     VisiblePosition end = startOfParagraph(selection.visibleEnd());
     while (start.isNotNull() && start != end) {
-        RefPtr listNode = enclosingList(protect(start.deepEquivalent().deprecatedNode()));
+        auto* listNode = enclosingList(start.deepEquivalent().deprecatedNode());
         if (!listNode || !listNode->hasTagName(listTag))
             return false;
         start = startOfNextParagraph(start);
@@ -114,12 +113,14 @@ bool InsertListCommand::selectionHasListOfType(const VisibleSelection& selection
     return true;
 }
 
-InsertListCommand::InsertListCommand(Ref<Document>&& document, Type type, Style::ListStyleType styleType)
-    : CompositeEditCommand(WTF::move(document))
+InsertListCommand::InsertListCommand(Document& document, Type type, Style::ListStyleType styleType)
+    : CompositeEditCommand(document)
     , m_type(type)
     , m_listStyleType(styleType)
 {
 }
+
+InsertListCommand::~InsertListCommand() = default;
 
 void InsertListCommand::doApply()
 {
@@ -151,7 +152,7 @@ void InsertListCommand::doApply()
             VisiblePosition endOfSelection = selection.visibleEnd();
             VisiblePosition startOfLastParagraph = startOfParagraph(endOfSelection, EditingBoundaryCrossingRule::CanSkipOver);
 
-            RefPtr<ContainerNode> startScope;
+            ContainerNode* startScope = nullptr;
             int startIndex = indexForVisiblePosition(startOfSelection, startScope);
 
             if (startOfLastParagraph.isNotNull() && startOfParagraph(startOfSelection, EditingBoundaryCrossingRule::CanSkipOver) != startOfLastParagraph) {
@@ -175,13 +176,13 @@ void InsertListCommand::doApply()
                     // FIXME: This is an inefficient way to keep selection alive because indexForVisiblePosition walks from
                     // the beginning of the document to the endOfSelection everytime this code is executed.
                     // But not using index is hard because there are so many ways we can lose selection inside doApplyForSingleParagraph.
-                    RefPtr<ContainerNode> scope;
+                    ContainerNode* scope = nullptr;
                     if (endOfSelection.isOrphan())
                         return;
                     int indexForEndOfSelection = indexForVisiblePosition(endOfSelection, scope);
                     doApplyForSingleParagraph(forceCreateList, listTag, currentSelection);
                     if (endOfSelection.isNull() || endOfSelection.isOrphan() || startOfLastParagraph.isNull() || startOfLastParagraph.isOrphan()) {
-                        endOfSelection = visiblePositionForIndex(indexForEndOfSelection, scope.get());
+                        endOfSelection = visiblePositionForIndex(indexForEndOfSelection, scope);
                         // If endOfSelection is null, then some contents have been deleted from the document.
                         // This should never happen and if it did, exit early immediately because we've lost the loop invariant.
                         ASSERT(endOfSelection.isNotNull());
@@ -219,7 +220,7 @@ void InsertListCommand::doApply()
                 // Fetch the end of the selection, for the reason mentioned above.
                 endOfSelection = endingSelection().visibleEnd();
                 if (startOfSelection.isOrphan())
-                    startOfSelection = visiblePositionForIndex(startIndex, startScope.get());
+                    startOfSelection = visiblePositionForIndex(startIndex, startScope);
                 setEndingSelection(VisibleSelection(startOfSelection, endOfSelection, endingSelection().directionality()));
                 return;
             }
@@ -240,18 +241,18 @@ void InsertListCommand::doApplyForSingleParagraph(bool forceCreateList, const HT
     // FIXME: This will produce unexpected results for a selection that starts just before a
     // table and ends inside the first cell, selectionForParagraphIteration should probably
     // be renamed and deployed inside setEndingSelection().
-    RefPtr selectionNode = endingSelection().start().deprecatedNode();
-    RefPtr listChildNode = enclosingListChild(selectionNode.get());
+    auto* selectionNode = endingSelection().start().deprecatedNode();
+    auto* listChildNode = enclosingListChild(selectionNode);
     bool switchListType = false;
     if (listChildNode) {
         // Remove the list child.
-        RefPtr listNode = enclosingList(listChildNode.get());
+        auto* listNode = enclosingList(listChildNode);
         if (!listNode) {
-            RefPtr<HTMLElement> listElement = fixOrphanedListChild(*listChildNode);
+            HTMLElement* listElement = fixOrphanedListChild(*listChildNode);
             if (!listElement || !listElement->isConnected())
                 return;
 
-            listNode = mergeWithNeighboringLists(*listElement);
+            listNode = &mergeWithNeighboringLists(*listElement);
             if (!listNode || !listNode->isConnected())
                 return;
         }
@@ -270,15 +271,15 @@ void InsertListCommand::doApplyForSingleParagraph(bool forceCreateList, const HT
             bool rangeStartIsInList = visiblePositionBeforeNode(*listNode) == makeDeprecatedLegacyPosition(currentSelection.start);
             bool rangeEndIsInList = visiblePositionAfterNode(*listNode) == makeDeprecatedLegacyPosition(currentSelection.end);
 
-            RefPtr<HTMLElement> newList = createHTMLElement(document(), listTag);
+            HTMLElement* newList = &createHTMLElement(document(), listTag);
             insertNodeBefore(*newList, *listNode);
             if (!newList->hasEditableStyle())
                 return;
 
-            RefPtr firstChildInList = enclosingListChild(protect(VisiblePosition(firstPositionInNode(*listNode)).deepEquivalent().deprecatedNode()), listNode.get());
-            RefPtr outerBlock = firstChildInList && isBlockFlowElement(*firstChildInList) ? firstChildInList : listNode.get();
+            auto* firstChildInList = enclosingListChild(VisiblePosition(firstPositionInNode(*listNode)).deepEquivalent().deprecatedNode(), listNode);
+            Node* outerBlock = firstChildInList && isBlockFlowElement(*firstChildInList) ? firstChildInList : static_cast<Node*>(listNode);
             
-            moveParagraphWithClones(firstPositionInNode(*listNode), lastPositionInNode(*listNode), newList.get(), outerBlock.get());
+            moveParagraphWithClones(firstPositionInNode(*listNode), lastPositionInNode(*listNode), newList, outerBlock);
 
             // Manually remove listNode because moveParagraphWithClones sometimes leaves it behind in the document.
             // See the bug 33668 and editing/execCommand/insert-list-orphaned-item-with-nested-lists.html.
@@ -286,7 +287,7 @@ void InsertListCommand::doApplyForSingleParagraph(bool forceCreateList, const HT
             if (listNode && listNode->isConnected())
                 removeNode(*listNode);
 
-            newList = mergeWithNeighboringLists(*newList);
+            newList = &mergeWithNeighboringLists(*newList);
 
             // Restore the start and the end of current selection if they started inside listNode
             // because moveParagraphWithClones could have removed them.
@@ -304,7 +305,7 @@ void InsertListCommand::doApplyForSingleParagraph(bool forceCreateList, const HT
             return;
         }
         
-        unlistifyParagraph(endingSelection().visibleStart(), *listNode, listChildNode.get());
+        unlistifyParagraph(endingSelection().visibleStart(), *listNode, listChildNode);
     }
 
     if (!listChildNode || switchListType || forceCreateList)
@@ -313,12 +314,12 @@ void InsertListCommand::doApplyForSingleParagraph(bool forceCreateList, const HT
 
 void InsertListCommand::unlistifyParagraph(const VisiblePosition& originalStart, HTMLElement& listNode, Node* listChildNode)
 {
-    RefPtr<Node> nextListChild;
-    RefPtr<Node> previousListChild;
+    Node* nextListChild = nullptr;
+    Node* previousListChild = nullptr;
     VisiblePosition start;
     VisiblePosition end;
 
-    if (!listNode.parentNode() || !protect(listNode.parentNode())->hasEditableStyle())
+    if (!listNode.parentNode() || !listNode.parentNode()->hasEditableStyle())
         return;
 
     if (listChildNode->hasTagName(liTag)) {
@@ -330,9 +331,9 @@ void InsertListCommand::unlistifyParagraph(const VisiblePosition& originalStart,
         // A paragraph is visually a list item minus a list marker.  The paragraph will be moved.
         start = startOfParagraph(originalStart, EditingBoundaryCrossingRule::CanSkipOver);
         end = endOfParagraph(start, EditingBoundaryCrossingRule::CanSkipOver);
-        nextListChild = enclosingListChild(protect(end.next().deepEquivalent().deprecatedNode()), &listNode);
+        nextListChild = enclosingListChild(end.next().deepEquivalent().deprecatedNode(), &listNode);
         ASSERT(nextListChild != listChildNode);
-        previousListChild = enclosingListChild(protect(start.previous().deepEquivalent().deprecatedNode()), &listNode);
+        previousListChild = enclosingListChild(start.previous().deepEquivalent().deprecatedNode(), &listNode);
         ASSERT(previousListChild != listChildNode);
     }
 
@@ -341,13 +342,13 @@ void InsertListCommand::unlistifyParagraph(const VisiblePosition& originalStart,
 
     // When removing a list, we must always create a placeholder to act as a point of insertion
     // for the list content being removed.
-    Ref placeholder = HTMLBRElement::create(document());
-    Ref<Element> nodeToInsert = placeholder.copyRef();
+    auto& placeholder = HTMLBRElement::create(document());
+    Element* nodeToInsert = &placeholder;
     // If the content of the list item will be moved into another list, put it in a list item
     // so that we don't create an orphaned list child.
     if (enclosingList(&listNode)) {
-        nodeToInsert = HTMLLIElement::create(document());
-        appendNode(placeholder.copyRef(), nodeToInsert);
+        nodeToInsert = &HTMLLIElement::create(document());
+        appendNode(placeholder, *nodeToInsert);
     }
 
     if (nextListChild && previousListChild) {
@@ -359,77 +360,77 @@ void InsertListCommand::unlistifyParagraph(const VisiblePosition& originalStart,
         // listChildNode below in moveParagraphs, previousListChild will be removed along with it if it is 
         // unrendered. But we ought to remove nextListChild too, if it is unrendered.
         splitListElement(listNode, *nextListChild);
-        insertNodeBefore(WTF::move(nodeToInsert), listNode);
+        insertNodeBefore(*nodeToInsert, listNode);
     } else if (nextListChild || listChildNode->parentNode() != &listNode) {
         // Just because listChildNode has no previousListChild doesn't mean there isn't any content
         // in listNode that comes before listChildNode, as listChildNode could have ancestors
         // between it and listNode. So, we split up to listNode before inserting the placeholder
         // where we're about to move listChildNode to.
-        if (RefPtr listChildNodeParentNode { listChildNode->parentNode() }; listChildNodeParentNode && listChildNodeParentNode != &listNode)
+        if (auto* listChildNodeParentNode = listChildNode->parentNode(); listChildNodeParentNode && listChildNodeParentNode != &listNode)
             splitListElement(listNode, *listChildNode);
-        insertNodeBefore(WTF::move(nodeToInsert), listNode);
+        insertNodeBefore(*nodeToInsert, listNode);
     } else
-        insertNodeAfter(WTF::move(nodeToInsert), listNode);
+        insertNodeAfter(*nodeToInsert, listNode);
 
     VisiblePosition insertionPoint = VisiblePosition(positionBeforeNode(placeholder));
     moveParagraphs(start, end, insertionPoint, true);
 }
 
-static RefPtr<HTMLElement> adjacentEnclosingList(const VisiblePosition& pos, const VisiblePosition& adjacentPos, const HTMLQualifiedName& listTag, Style::ListStyleType newListStyleType)
+static HTMLElement* adjacentEnclosingList(const VisiblePosition& pos, const VisiblePosition& adjacentPos, const HTMLQualifiedName& listTag, Style::ListStyleType newListStyleType)
 {
-    RefPtr listNode = outermostEnclosingList(protect(adjacentPos.deepEquivalent().deprecatedNode()).get());
+    auto* listNode = outermostEnclosingList(adjacentPos.deepEquivalent().deprecatedNode());
 
     if (!listNode)
         return nullptr;
 
-    RefPtr previousCell = enclosingTableCell(pos.deepEquivalent());
-    RefPtr currentCell = enclosingTableCell(adjacentPos.deepEquivalent());
+    auto* previousCell = enclosingTableCell(pos.deepEquivalent());
+    auto* currentCell = enclosingTableCell(adjacentPos.deepEquivalent());
 
     Style::ListStyleType currentListStyleType = listNode->renderer() ? listNode->renderer()->style().listStyleType() : CSS::Keyword::None { };
 
     if (!listNode->hasTagName(listTag)
         || listNode->contains(pos.deepEquivalent().deprecatedNode())
         || previousCell != currentCell
-        || enclosingList(listNode.get()) != enclosingList(protect(pos.deepEquivalent().deprecatedNode()).get())
+        || enclosingList(listNode) != enclosingList(pos.deepEquivalent().deprecatedNode())
         || (currentListStyleType != newListStyleType && newListStyleType != CSS::Keyword::None { }))
         return nullptr;
 
     return listNode;
 }
 
-RefPtr<HTMLElement> InsertListCommand::listifyParagraph(const VisiblePosition& originalStart, const HTMLQualifiedName& listTag)
+HTMLElement* InsertListCommand::listifyParagraph(const VisiblePosition& originalStart, const HTMLQualifiedName& listTag)
 {
     VisiblePosition start = startOfParagraph(originalStart, EditingBoundaryCrossingRule::CanSkipOver);
     VisiblePosition end = endOfParagraph(start, EditingBoundaryCrossingRule::CanSkipOver);
-    
-    if (start.isNull() || end.isNull() || !protect(start.deepEquivalent().containerNode())->hasEditableStyle() || !protect(end.deepEquivalent().containerNode())->hasEditableStyle())
+
+    if (start.isNull() || end.isNull() || !start.deepEquivalent().containerNode()->hasEditableStyle() || !end.deepEquivalent().containerNode()->hasEditableStyle())
         return nullptr;
 
     // Check for adjoining lists.
-    auto listItemElement = HTMLLIElement::create(document());
-    auto placeholder = HTMLBRElement::create(document());
-    appendNode(placeholder.copyRef(), listItemElement.copyRef());
+    auto& listItemElement = HTMLLIElement::create(document());
+    auto& placeholder = HTMLBRElement::create(document());
+    appendNode(placeholder, listItemElement);
 
     // Place list item into adjoining lists.
-    auto previousList = adjacentEnclosingList(start.deepEquivalent(), start.previous(EditingBoundaryCrossingRule::CannotCross), listTag, m_listStyleType);
-    auto nextList = adjacentEnclosingList(start.deepEquivalent(), end.next(EditingBoundaryCrossingRule::CannotCross), listTag, m_listStyleType);
-    RefPtr<HTMLElement> listElement;
+    auto* previousList = adjacentEnclosingList(start.deepEquivalent(), start.previous(EditingBoundaryCrossingRule::CannotCross), listTag, m_listStyleType);
+    auto* nextList = adjacentEnclosingList(start.deepEquivalent(), end.next(EditingBoundaryCrossingRule::CannotCross), listTag, m_listStyleType);
+    HTMLElement* listElement = nullptr;
     if (previousList)
-        appendNode(WTF::move(listItemElement), *previousList);
+        appendNode(listItemElement, *previousList);
     else if (nextList)
-        insertNodeAt(WTF::move(listItemElement), positionBeforeNode(*nextList));
+        insertNodeAt(listItemElement, positionBeforeNode(*nextList));
     else {
         // Create the list.
-        listElement = createHTMLElement(document(), listTag);
-        appendNode(WTF::move(listItemElement), *listElement);
+        listElement = &createHTMLElement(document(), listTag);
+        appendNode(listItemElement, *listElement);
 
         if (start == end) {
-            RefPtr node = start.deepEquivalent().deprecatedNode();
+            auto* node = start.deepEquivalent().deprecatedNode();
             if (node && isBlock(*node)) {
                 // Inserting the list into an empty paragraph that isn't held open
                 // by a br or a '\n', will invalidate start and end. Insert
                 // a placeholder and then recompute start and end.
-                auto blockPlaceholder = insertBlockPlaceholder(start.deepEquivalent());
+                auto* blockPlaceholder = insertBlockPlaceholder(start.deepEquivalent());
                 start = positionBeforeNode(*blockPlaceholder);
                 end = start;
             }
@@ -442,7 +443,7 @@ RefPtr<HTMLElement> InsertListCommand::listifyParagraph(const VisiblePosition& o
         // clean markup when inline elements are pushed down as far as possible.
         Position insertionPos(start.deepEquivalent().upstream());
         // Also avoid the containing list item.
-        RefPtr listChild = enclosingListChild(protect(insertionPos.deprecatedNode()));
+        auto* listChild = enclosingListChild(insertionPos.deprecatedNode());
         if (listChild && listChild->hasTagName(liTag))
             insertionPos = positionInParentBeforeNode(*listChild);
 
@@ -460,15 +461,15 @@ RefPtr<HTMLElement> InsertListCommand::listifyParagraph(const VisiblePosition& o
     }
 
     // Inserting list element and list item list may change start of pargraph to move. We calculate start of paragraph again.
-    protect(document())->updateLayoutIgnorePendingStylesheets();
+    document().updateLayoutIgnorePendingStylesheets();
     start = startOfParagraph(startOfParagraph(start, EditingBoundaryCrossingRule::CanSkipOver));
     end = endOfParagraph(endOfParagraph(start, EditingBoundaryCrossingRule::CanSkipOver));
     moveParagraph(start, end, positionBeforeNode(placeholder), true);
 
     if (listElement)
-        return mergeWithNeighboringLists(*listElement);
+        return &mergeWithNeighboringLists(*listElement);
 
-    if (canMergeLists(previousList.get(), nextList.get()))
+    if (canMergeLists(previousList, nextList))
         mergeIdenticalElements(*previousList, *nextList);
 
     return listElement;

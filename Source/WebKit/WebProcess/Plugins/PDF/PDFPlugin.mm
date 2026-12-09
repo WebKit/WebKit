@@ -539,7 +539,7 @@ PDFPlugin::PDFPlugin(HTMLPlugInElement& element)
         RefPtr annotationContainer = m_annotationContainer = document->createElement(divTag, false);
         annotationContainer->setAttributeWithoutSynchronization(idAttr, "annotationContainer"_s);
 
-        auto annotationStyleElement = document->createElement(styleTag, false);
+        Ref annotationStyleElement = document->createElement(styleTag, false);
         annotationStyleElement->setTextContent(annotationStyle());
 
         annotationContainer->appendChild(annotationStyleElement);

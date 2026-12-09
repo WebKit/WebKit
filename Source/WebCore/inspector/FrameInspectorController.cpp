@@ -263,7 +263,7 @@ void FrameInspectorController::connectFrontend(Inspector::FrontendChannel& front
     }
 
     // The node may belong to a document the frame has since navigated away from.
-    if (RefPtr node = std::exchange(m_pendingNodeToInspect, nullptr); node && m_domAgent && &node->document() == m_frame->document())
+    if (auto* node = std::exchange(m_pendingNodeToInspect, nullptr).get(); node && m_domAgent && &node->document() == m_frame->document())
         CheckedRef { *m_domAgent }->inspect(*node);
 }
 
@@ -279,10 +279,10 @@ void FrameInspectorController::inspect(Node& node)
         return;
     }
 
-    m_pendingNodeToInspect = WeakPtr<Node, WeakPtrImplWithEventTargetData> { node };
+    m_pendingNodeToInspect = GCWeak<Node, WeakPtrImplWithEventTargetData> { node };
 }
 
-RefPtr<Node> FrameInspectorController::nodeForId(int nodeId) const
+Node* FrameInspectorController::nodeForId(int nodeId) const
 {
     CheckedPtr domAgent = m_domAgent;
     return domAgent ? domAgent->nodeForId(nodeId) : nullptr;

@@ -53,7 +53,7 @@ public:
     void didChangeDeviceMotion(DeviceMotionData*);
 
     bool hasLastData() override;
-    RefPtr<Event> getLastEvent() override;
+    Event* getLastEvent() override;
     NODELETE DeviceClient& client() final;
 
     static DeviceMotionController* from(Page*);

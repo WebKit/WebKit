@@ -54,7 +54,7 @@ void IncrementalSweeper::doWorkUntil(VM& vm, ApproximateTime deadline)
     if (!m_currentDirectory)
         m_currentDirectory = vm.heap.objectSpace().firstDirectory();
 
-    if (m_currentDirectory)
+    if (m_currentDirectory || vm.heap.objectSpace().hasDeferredSweepPreciseAllocations())
         doSweep(vm, deadline, SweepTrigger::OpportunisticTask);
 }
 
@@ -75,6 +75,8 @@ void IncrementalSweeper::doSweep(VM& vm, ApproximateTime deadline, SweepTrigger 
         traceScope.emplace(IncrementalSweepStart, IncrementalSweepEnd, vm.heap.size(), vm.heap.capacity());
 
     vm.heap.clearConcurrentRetainedDataIfPossible();
+    if (m_currentDirectory == vm.heap.objectSpace().firstDirectory())
+        m_skippedDeferredWork = false;
 
     while (sweepNextBlock(vm, trigger)) {
         if (ApproximateTime::now() < deadline)
@@ -86,6 +88,16 @@ void IncrementalSweeper::doSweep(VM& vm, ApproximateTime deadline, SweepTrigger 
             m_lastOpportunisticTaskDidFinishSweeping = false;
         return;
     }
+
+    if (m_skippedDeferredWork) {
+        m_skippedDeferredWork = false;
+        m_currentDirectory = vm.heap.objectSpace().firstDirectory();
+        if (trigger == SweepTrigger::OpportunisticTask)
+            m_lastOpportunisticTaskDidFinishSweeping = false;
+        scheduleTimer();
+        return;
+    }
+
     if (trigger == SweepTrigger::OpportunisticTask)
         m_lastOpportunisticTaskDidFinishSweeping = true;
 
@@ -96,9 +108,25 @@ bool IncrementalSweeper::sweepNextBlock(VM& vm, SweepTrigger trigger)
 {
     vm.heap.stopIfNecessary();
 
+    MarkedSpace& objectSpace = vm.heap.objectSpace();
+    bool allowDeferredSweep = !vm.entryScope || objectSpace.shouldAllowInlineDeferredDestructorSweep();
+
+    if (objectSpace.hasDeferredSweepPreciseAllocations()) {
+        if (allowDeferredSweep) {
+            DeferGCForAWhile deferGC(vm);
+            if (objectSpace.sweepOneDeferredPreciseAllocation())
+                return true;
+        } else
+            m_skippedDeferredWork = true;
+    }
+
     MarkedBlock::Handle* block = nullptr;
     
     for (; m_currentDirectory; m_currentDirectory = m_currentDirectory->nextDirectory()) {
+        if (m_currentDirectory->sweepPolicy() == SweepPolicy::DeferDestructorsToQuiescent && !allowDeferredSweep) {
+            m_skippedDeferredWork = true;
+            continue;
+        }
         block = m_currentDirectory->findBlockToSweep();
         if (block)
             break;
@@ -113,7 +141,7 @@ bool IncrementalSweeper::sweepNextBlock(VM& vm, SweepTrigger trigger)
             if (!block->isEmpty())
                 block->shrink();
             else {
-                vm.heap.objectSpace().freeBlock(block);
+                objectSpace.freeBlock(block);
                 blockIsFreed = true;
             }
         }
@@ -130,11 +158,13 @@ void IncrementalSweeper::startSweeping(JSC::Heap& heap)
 {
     scheduleTimer();
     m_currentDirectory = heap.objectSpace().firstDirectory();
+    m_skippedDeferredWork = false;
 }
 
 void IncrementalSweeper::stopSweeping()
 {
     m_currentDirectory = nullptr;
+    m_skippedDeferredWork = false;
     cancelTimer();
 }
 

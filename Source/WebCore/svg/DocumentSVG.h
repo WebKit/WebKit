@@ -34,7 +34,7 @@ class SVGSVGElement;
 
 class DocumentSVG final {
 public:
-    NODELETE static RefPtr<SVGSVGElement> rootElement(const Document&);
+    NODELETE static SVGSVGElement* rootElement(const Document&);
 };
 
 }

@@ -52,7 +52,7 @@ struct PaymentMethodData;
 template<typename IDLType> class DOMPromiseDeferred;
 template<typename> class ExceptionOr;
 
-class PaymentRequest final : public ActiveDOMObject, public EventTarget, public RefCounted<PaymentRequest> {
+class PaymentRequest final : public ActiveDOMObject, public ScriptWrappableEventTarget, public RefCounted<PaymentRequest> {
     WTF_MAKE_TZONE_ALLOCATED(PaymentRequest);
 public:
     using AbortPromise = DOMPromiseDeferred<void>;
@@ -122,7 +122,7 @@ private:
 
     PaymentRequest(Document&, PaymentOptions&&, PaymentDetailsInit&&, Vector<String>&& serializedModifierData, Vector<Method>&& serializedMethodData, String&& selectedShippingOption);
 
-    void dispatchAndCheckUpdateEvent(Ref<PaymentRequestUpdateEvent>&&);
+    void dispatchAndCheckUpdateEvent(PaymentRequestUpdateEvent&);
     void settleDetailsPromise(UpdateReason);
     void whenDetailsSettled(std::function<void()>&&);
     void abortWithException(Exception&&);

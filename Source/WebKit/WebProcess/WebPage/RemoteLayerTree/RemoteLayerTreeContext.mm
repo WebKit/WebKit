@@ -154,13 +154,13 @@ void RemoteLayerTreeContext::layerDidEnterContext(PlatformCALayerRemote& layer, 
     m_livePlatformLayers.add(layerID, &layer);
 }
 
-RefPtr<HTMLVideoElement> RemoteLayerTreeContext::videoElementForLayer(PlatformLayerIdentifier layerID) const
+HTMLVideoElement* RemoteLayerTreeContext::videoElementForLayer(PlatformLayerIdentifier layerID) const
 {
     auto contextIdentifier = m_videoLayers.getOptional(layerID);
     if (!contextIdentifier)
         return nullptr;
 
-    RefPtr videoElement = protect(protect(webPage())->videoPresentationManager())->videoElementForContext(*contextIdentifier);
+    auto* videoElement = protect(protect(webPage())->videoPresentationManager())->videoElementForContext(*contextIdentifier);
     if (!videoElement)
         RELEASE_LOG_ERROR(RemoteLayerTree, "RemoteLayerTreeContext::videoElementForLayer: layer %" PRIu64 " is registered as a video layer but has no video element; remote layer hosting will not be set up", layerID.object().toUInt64());
 
@@ -259,7 +259,7 @@ UniqueRef<RemoteLayerTreeTransaction> RemoteLayerTreeContext::FullStateEncodingS
     auto transaction = makeUniqueRef<RemoteLayerTreeTransaction>();
     transaction->setCreatedLayers(WTF::map(m_layers, [&](auto& layerAndOriginalChanges) {
         auto& layer = layerAndOriginalChanges.first;
-        RefPtr videoElement = context.videoElementForLayer(layer->layerID());
+        auto* videoElement = context.videoElementForLayer(layer->layerID());
         return creationProperties(context, protect(layer), layer->layerType(), videoElement);
     }));
 

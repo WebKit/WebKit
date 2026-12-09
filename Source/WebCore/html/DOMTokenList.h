@@ -26,21 +26,21 @@
 #pragma once
 
 #include <WebCore/Element.h>
+#include <WebCore/GCAllocation.h>
+#include <WebCore/GCMember.h>
+#include <WebCore/GCObject.h>
 #include <wtf/FixedVector.h>
-#include <wtf/TZoneMalloc.h>
 
 namespace WebCore {
 
-class DOMTokenList final {
-    WTF_MAKE_TZONE_ALLOCATED(DOMTokenList);
+class DOMTokenList final : public GCObject {
+    WEBCORE_MAKE_GC_ALLOCATED(DOMTokenList);
 public:
+    using GCRootType = DOMTokenList;
     using IsSupportedTokenFunction = Function<bool(Document&, StringView)>;
-    DOMTokenList(Element&, const QualifiedName& attributeName, IsSupportedTokenFunction&& isSupportedToken = { });
+    static DOMTokenList& create(Element&, const QualifiedName& attributeName, IsSupportedTokenFunction&& isSupportedToken = { });
 
     inline void associatedAttributeValueChanged();
-
-    void ref() { m_element->ref(); }
-    void deref() { m_element->deref(); }
 
     unsigned length() const;
     bool isSupportedPropertyIndex(unsigned index) const { return index < length(); }
@@ -55,12 +55,16 @@ public:
     ExceptionOr<bool> replace(const AtomString& token, const AtomString& newToken);
     ExceptionOr<bool> supports(StringView token);
 
-    Element& element() const LIFETIME_BOUND { return m_element.get(); }
+    Element& element() const LIFETIME_BOUND { return *m_element; }
+
+    template<typename Visitor> void visitGCMembers(Visitor& visitor) const { m_element.visit(visitor, *this); }
 
     WEBCORE_EXPORT void setValue(const AtomString&);
     WEBCORE_EXPORT const AtomString& value() const;
 
 private:
+    DOMTokenList(Element&, const QualifiedName& attributeName, IsSupportedTokenFunction&&);
+
     void updateTokensFromAttributeValue(const AtomString&);
     void updateAssociatedAttributeFromTokens();
 
@@ -72,7 +76,7 @@ private:
     ExceptionOr<void> addInternal(std::span<const AtomString> tokens);
     ExceptionOr<void> removeInternal(std::span<const AtomString> tokens);
 
-    const CheckedRef<Element> m_element;
+    GCMember<Element> m_element;
     const WebCore::QualifiedName& m_attributeName;
     bool m_inUpdateAssociatedAttributeFromTokens { false };
     bool m_tokensNeedUpdating { true };

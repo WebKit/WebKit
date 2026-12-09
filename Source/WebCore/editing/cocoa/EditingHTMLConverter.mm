@@ -50,6 +50,7 @@
 #import "FontCascadeInlines.h"
 #import "FrameDestructionObserverInlines.h"
 #import "FrameLoader.h"
+#import "GCRootedContainers.h"
 #import "HTMLAttachmentElement.h"
 #import "HTMLConverter.h"
 #import "HTMLElement.h"
@@ -90,11 +91,11 @@ NSAttributedStringKey const WTWritingToolsPreservedAttributeName = @"WTWritingTo
 namespace WebCore {
 
 template<typename Data>
-using ElementCache = WeakHashMap<Element, Data, WeakPtrImplWithEventTargetData>;
+using ElementCache = GCWeakHashMap<Element, Data, WeakPtrImplWithEventTargetData>;
 
 static String preferredFilenameForElement(const HTMLImageElement& element)
 {
-    if (RefPtr attachment = element.attachmentElement()) {
+    if (auto* attachment = element.attachmentElement()) {
         if (auto title = attachment->attachmentTitle(); !title.isEmpty())
             return title;
     }
@@ -104,12 +105,12 @@ static String preferredFilenameForElement(const HTMLImageElement& element)
     auto urlString = element.imageSourceURL();
 
     auto suggestedName = [&] -> String {
-        Ref document = element.document();
-        RetainPtr url = document->encodingParseURL(urlString).createNSURL();
+        auto& document = element.document();
+        RetainPtr url = document.encodingParseURL(urlString).createNSURL();
         if (!url)
             url = [NSURL _web_URLWithString:[urlString.createNSString() stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]] relativeToURL:nil];
 
-        RefPtr frame = document->frame();
+        RefPtr frame = document.frame();
         if (frame->loader().frameHasLoaded()) {
             RefPtr dataSource = frame->loader().documentLoader();
             if (RefPtr resource = dataSource->subresource(url.get())) {
@@ -205,7 +206,7 @@ static RetainPtr<NSAttributedString> attributedStringWithAttachmentForElement(co
 }
 
 #if ENABLE(WRITING_TOOLS)
-static bool elementQualifiesForWritingToolsPreservation(Element* element, const WeakHashSet<Node, WeakPtrImplWithEventTargetData>& clientPreservedNodes)
+static bool elementQualifiesForWritingToolsPreservation(Element* element, const GCWeakHashSet<Node, WeakPtrImplWithEventTargetData>& clientPreservedNodes)
 {
     if (clientPreservedNodes.contains(*element))
         return true;
@@ -239,14 +240,14 @@ static bool elementQualifiesForWritingToolsPreservation(Element* element, const 
     return false;
 }
 
-static bool hasAncestorQualifyingForWritingToolsPreservation(Element* ancestor, ElementCache<bool>& cache, const WeakHashSet<Node, WeakPtrImplWithEventTargetData>& clientPreservedNodes)
+static bool hasAncestorQualifyingForWritingToolsPreservation(Element* ancestor, ElementCache<bool>& cache, const GCWeakHashSet<Node, WeakPtrImplWithEventTargetData>& clientPreservedNodes)
 {
     if (!ancestor)
         return false;
 
     auto entry = cache.find(*ancestor);
     if (entry == cache.end()) {
-        auto result = elementQualifiesForWritingToolsPreservation(ancestor, clientPreservedNodes) || hasAncestorQualifyingForWritingToolsPreservation(protect(ancestor->parentElement()).get(), cache, clientPreservedNodes);
+        auto result = elementQualifiesForWritingToolsPreservation(ancestor, clientPreservedNodes) || hasAncestorQualifyingForWritingToolsPreservation(ancestor->parentElement(), cache, clientPreservedNodes);
 
         cache.set(*ancestor, result);
         return result;
@@ -256,39 +257,39 @@ static bool hasAncestorQualifyingForWritingToolsPreservation(Element* ancestor, 
 }
 #endif // ENABLE(WRITING_TOOLS)
 
-static RefPtr<Element> enclosingElement(const Node& node, ElementCache<RefPtr<Element>>& cache, NOESCAPE const Function<bool(Element*)>& predicate)
+static Element* enclosingElement(const Node& node, GCRootedHashMap<Element*, Element*>& cache, NOESCAPE const Function<bool(Element*)>& predicate)
 {
-    Vector<Ref<Element>> ancestors;
-    RefPtr<Element> result;
-    for (Ref ancestor : composedTreeAncestors(const_cast<Node&>(node))) {
-        if (predicate(ancestor.ptr())) {
-            result = ancestor.ptr();
+    GCRootedVector<Element*> ancestors;
+    Element* result = nullptr;
+    for (auto& ancestor : composedTreeAncestors(const_cast<Node&>(node))) {
+        if (predicate(&ancestor)) {
+            result = &ancestor;
             break;
         }
 
-        auto entry = cache.find(ancestor);
+        auto entry = cache.find(&ancestor);
         if (entry != cache.end()) {
             result = entry->value;
             break;
         }
 
-        ancestors.append(ancestor);
+        ancestors.append(&ancestor);
     }
 
-    for (auto& ancestor : borrow(ancestors))
-        cache.add(ancestor.get(), result);
+    for (auto* ancestor : ancestors)
+        cache.add(ancestor, result);
 
     return result;
 }
 
-static RefPtr<Element> enclosingLinkElement(const Node& node, ElementCache<RefPtr<Element>>& cache)
+static Element* enclosingLinkElement(const Node& node, GCRootedHashMap<Element*, Element*>& cache)
 {
     return enclosingElement(node, cache, [](auto* element) {
         return element->isLink();
     });
 }
 
-static RefPtr<Element> enclosingListElement(const Node& node, ElementCache<RefPtr<Element>>& cache)
+static Element* enclosingListElement(const Node& node, GCRootedHashMap<Element*, Element*>& cache)
 {
     return enclosingElement(node, cache, [](auto* element) {
         return element->hasTagName(HTMLNames::olTag) || element->hasTagName(HTMLNames::ulTag);
@@ -297,7 +298,7 @@ static RefPtr<Element> enclosingListElement(const Node& node, ElementCache<RefPt
 
 // The `enclosingListCache` associates an element with its nearest enclosing list ancestor that (ol or ul)
 // and the `textListsForListElements` associates an enclosing list element with its array of text lists.
-static void associateElementWithTextLists(Element* element, ElementCache<RefPtr<Element>>& enclosingListCache, ElementCache<RetainPtr<NSArray<NSTextList *>>>& textListsForListElements)
+static void associateElementWithTextLists(Element* element, GCRootedHashMap<Element*, Element*>& enclosingListCache, ElementCache<RetainPtr<NSArray<NSTextList *>>>& textListsForListElements)
 {
     // Base case #1:
     // Eventually, an element will be null since there will be no more list elements in the ancestor hierarchy to find.
@@ -322,8 +323,8 @@ static void associateElementWithTextLists(Element* element, ElementCache<RefPtr<
 
     RetainPtr ancestors = adoptNS([[NSArray alloc] init]);
 
-    if (RefPtr parent = enclosingListElement(*element, enclosingListCache)) {
-        associateElementWithTextLists(parent.get(), enclosingListCache, textListsForListElements);
+    if (auto* parent = enclosingListElement(*element, enclosingListCache)) {
+        associateElementWithTextLists(parent, enclosingListCache, textListsForListElements);
         ancestors = textListsForListElements.get(*parent);
     }
 
@@ -333,7 +334,7 @@ static void associateElementWithTextLists(Element* element, ElementCache<RefPtr<
     if (CheckedPtr renderer = element->renderer())
         list.styleType = renderer->style().listStyleType();
 
-    if (RefPtr olElement = dynamicDowncast<HTMLOListElement>(element))
+    if (auto* olElement = dynamicDowncast<HTMLOListElement>(element))
         list.startingItemNumber = olElement->start();
 
     RetainPtr nsTextList = list.createTextList();
@@ -342,11 +343,11 @@ static void associateElementWithTextLists(Element* element, ElementCache<RefPtr<
 }
 
 // FIXME: Encapsulate all these parameters into a type for readability and maintainability.
-static void updateAttributes(const Node* node, const Style::ComputedStyle& style, OptionSet<IncludedElement> includedElements, ElementCache<bool>& elementQualifiesForWritingToolsPreservationCache, ElementCache<RefPtr<Element>>& enclosingLinkCache, ElementCache<RefPtr<Element>>& enclosingListCache, NSMutableDictionary<NSAttributedStringKey, id> *attributes, ElementCache<RetainPtr<NSArray<NSTextList *>>>& textListsForListElements, const WeakHashSet<Node, WeakPtrImplWithEventTargetData>& clientPreservedNodes)
+static void updateAttributes(const Node* node, const Style::ComputedStyle& style, OptionSet<IncludedElement> includedElements, ElementCache<bool>& elementQualifiesForWritingToolsPreservationCache, GCRootedHashMap<Element*, Element*>& enclosingLinkCache, GCRootedHashMap<Element*, Element*>& enclosingListCache, NSMutableDictionary<NSAttributedStringKey, id> *attributes, ElementCache<RetainPtr<NSArray<NSTextList *>>>& textListsForListElements, const GCWeakHashSet<Node, WeakPtrImplWithEventTargetData>& clientPreservedNodes)
 {
 #if ENABLE(WRITING_TOOLS)
     if (includedElements.contains(IncludedElement::PreservedContent)) {
-        if (hasAncestorQualifyingForWritingToolsPreservation(protect(node->parentElement()).get(), elementQualifiesForWritingToolsPreservationCache, clientPreservedNodes))
+        if (hasAncestorQualifyingForWritingToolsPreservation(node->parentElement(), elementQualifiesForWritingToolsPreservationCache, clientPreservedNodes))
             [attributes setObject:@(1) forKey:WTWritingToolsPreservedAttributeName];
         else
             [attributes removeObjectForKey:WTWritingToolsPreservedAttributeName];
@@ -429,7 +430,7 @@ static void updateAttributes(const Node* node, const Style::ComputedStyle& style
         [attributes removeObjectForKey:NSBackgroundColorAttributeName];
 
     auto linkURL = [&] -> URL {
-        RefPtr enclosingLink = enclosingLinkElement(*node, enclosingLinkCache);
+        auto* enclosingLink = enclosingLinkElement(*node, enclosingLinkCache);
         if (!enclosingLink)
             return { };
 
@@ -442,10 +443,10 @@ static void updateAttributes(const Node* node, const Style::ComputedStyle& style
         [attributes setObject:linkNSURL.get() forKey:NSLinkAttributeName];
 
     if (includedElements.contains(IncludedElement::TextLists)) {
-        if (RefPtr enclosingList = enclosingListElement(*node, enclosingListCache)) {
+        if (auto* enclosingList = enclosingListElement(*node, enclosingListCache)) {
             RetainPtr<NSMutableParagraphStyle> paragraphStyle = adoptNS([(attributes[NSParagraphStyleAttributeName] ?: [PlatformNSParagraphStyle defaultParagraphStyle]) mutableCopy]);
 
-            associateElementWithTextLists(enclosingList.get(), enclosingListCache, textListsForListElements);
+            associateElementWithTextLists(enclosingList, enclosingListCache, textListsForListElements);
             if (RetainPtr lists = textListsForListElements.get(*enclosingList))
                 [paragraphStyle setTextLists:lists.get()];
 
@@ -459,10 +460,10 @@ static void updateAttributes(const Node* node, const Style::ComputedStyle& style
 
 // This function uses TextIterator, which makes offsets in its result compatible with HTML editing.
 enum class ReplaceAllNoBreakSpaces : bool { No, Yes };
-static AttributedString editingAttributedStringInternal(const SimpleRange& range, TextIteratorBehaviors behaviors, OptionSet<IncludedElement> includedElements, ReplaceAllNoBreakSpaces replaceAllNoBreakSpaces, const WeakHashSet<Node, WeakPtrImplWithEventTargetData>& clientPreservedNodes = { })
+static AttributedString editingAttributedStringInternal(const SimpleRange& range, TextIteratorBehaviors behaviors, OptionSet<IncludedElement> includedElements, ReplaceAllNoBreakSpaces replaceAllNoBreakSpaces, const GCWeakHashSet<Node, WeakPtrImplWithEventTargetData>& clientPreservedNodes = { })
 {
-    ElementCache<RefPtr<Element>> enclosingLinkCache;
-    ElementCache<RefPtr<Element>> enclosingListCache;
+    GCRootedHashMap<Element*, Element*> enclosingLinkCache;
+    GCRootedHashMap<Element*, Element*> enclosingListCache;
     ElementCache<RetainPtr<NSArray<NSTextList *>>> textListsForListElements;
     ElementCache<bool> elementQualifiesForWritingToolsPreservationCache;
 
@@ -470,15 +471,15 @@ static AttributedString editingAttributedStringInternal(const SimpleRange& range
     RetainPtr attributes = adoptNS([[NSMutableDictionary alloc] init]);
     NSUInteger stringLength = 0;
     for (TextIterator it { range, behaviors }; !it.atEnd(); it.advance()) {
-        RefPtr node = it.node();
+        auto* node = it.node();
 
-        if (RefPtr imageElement = dynamicDowncast<HTMLImageElement>(node.get()); imageElement && includedElements.contains(IncludedElement::Images)) {
+        if (auto* imageElement = dynamicDowncast<HTMLImageElement>(node); imageElement && includedElements.contains(IncludedElement::Images)) {
             RetainPtr attachmentAttributedString = attributedStringWithAttachmentForElement(*imageElement);
             [string appendAttributedString:attachmentAttributedString.get()];
             stringLength += [attachmentAttributedString length];
         }
 
-        if (RefPtr attachmentElement = dynamicDowncast<HTMLAttachmentElement>(node.get()); attachmentElement && includedElements.contains(IncludedElement::Attachments)) {
+        if (auto* attachmentElement = dynamicDowncast<HTMLAttachmentElement>(node); attachmentElement && includedElements.contains(IncludedElement::Attachments)) {
             RetainPtr attachmentAttributedString = attributedStringWithAttachmentForElement(*attachmentElement);
             [string appendAttributedString:attachmentAttributedString.get()];
             stringLength += [attachmentAttributedString length];
@@ -491,12 +492,12 @@ static AttributedString editingAttributedStringInternal(const SimpleRange& range
         // In some cases the text iterator emits text that is not associated with a node.
         // In those cases, base the style on the container.
         if (!node)
-            node = it.range().start.container.ptr();
+            node = it.range().start.container.get();
         CheckedPtr renderer = node->renderer();
 
         // updateAttributes() reads non-inherited properties like the background color. For text these are its parent's.
         if (renderer)
-            updateAttributes(node.get(), protect(is<RenderText>(*renderer) ? renderer->parent()->style() : renderer->style()), includedElements, elementQualifiesForWritingToolsPreservationCache, enclosingLinkCache, enclosingListCache, attributes.get(), textListsForListElements, clientPreservedNodes);
+            updateAttributes(node, protect(is<RenderText>(*renderer) ? renderer->parent()->style() : renderer->style()), includedElements, elementQualifiesForWritingToolsPreservationCache, enclosingLinkCache, enclosingListCache, attributes.get(), textListsForListElements, clientPreservedNodes);
         else if (!includedElements.contains(IncludedElement::NonRenderedContent))
             continue;
 
@@ -521,7 +522,7 @@ static AttributedString editingAttributedStringInternal(const SimpleRange& range
     return AttributedString::fromNSAttributedString(WTF::move(string));
 }
 
-AttributedString editingAttributedString(const SimpleRange& range, OptionSet<IncludedElement> includedElements, const WeakHashSet<Node, WeakPtrImplWithEventTargetData>& clientPreservedNodes)
+AttributedString editingAttributedString(const SimpleRange& range, OptionSet<IncludedElement> includedElements, const GCWeakHashSet<Node, WeakPtrImplWithEventTargetData>& clientPreservedNodes)
 {
     return editingAttributedStringInternal(range, { }, includedElements, ReplaceAllNoBreakSpaces::No, clientPreservedNodes);
 }

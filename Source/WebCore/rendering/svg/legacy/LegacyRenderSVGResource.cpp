@@ -26,6 +26,7 @@
 #include "LegacyRenderSVGResource.h"
 
 #include "ContainerNodeInlines.h"
+#include "GCWeak.h"
 #include "LegacyRenderSVGResourceClipper.h"
 #include "LegacyRenderSVGResourceFilter.h"
 #include "LegacyRenderSVGResourceMasker.h"
@@ -45,6 +46,7 @@
 #include "SVGURIReference.h"
 #include "Settings.h"
 #include "StyleComputedStyle+InitialInlines.h"
+#include <ranges>
 
 namespace WebCore {
 
@@ -155,7 +157,7 @@ static void removeFromCacheAndInvalidateDependencies(RenderElement& renderer, bo
             clipper->removeClientFromCacheAndMarkForInvalidation(renderer);
     }
 
-    RefPtr svgElement = dynamicDowncast<SVGElement>(renderer.element());
+    auto* svgElement = dynamicDowncast<SVGElement>(renderer.element());
     if (!svgElement)
         return;
 
@@ -163,13 +165,13 @@ static void removeFromCacheAndInvalidateDependencies(RenderElement& renderer, bo
         if (CheckedPtr renderer = element->renderer()) {
             // We allow cycles in SVGDocumentExtensions reference sets in order to avoid expensive
             // reference graph adjustments on changes, so we need to break possible cycles here.
-            static NeverDestroyed<WeakHashSet<SVGElement, WeakPtrImplWithEventTargetData>> invalidatingDependencies;
-            if (!invalidatingDependencies.get().add(element.get()).isNewEntry) [[unlikely]] {
+            static NeverDestroyed<GCWeakHashSet<SVGElement, WeakPtrImplWithEventTargetData>> invalidatingDependencies;
+            if (!invalidatingDependencies.get().add(*element).isNewEntry) [[unlikely]] {
                 // Reference cycle: we are in process of invalidating this dependent.
                 continue;
             }
             LegacyRenderSVGResource::markForLayoutAndParentResourceInvalidationIfNeeded(*renderer, needsLayout, visitedRenderers);
-            invalidatingDependencies.get().remove(element.get());
+            invalidatingDependencies.get().remove(*element);
         }
     }
 

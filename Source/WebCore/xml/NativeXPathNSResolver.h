@@ -25,8 +25,8 @@
 
 #pragma once
 
+#include "GCPersistent.h"
 #include "XPathNSResolver.h"
-#include <wtf/RefPtr.h>
 
 namespace WebCore {
 
@@ -34,14 +34,14 @@ class Node;
 
 class NativeXPathNSResolver : public XPathNSResolver {
 public:
-    static Ref<NativeXPathNSResolver> create(Ref<Node>&& node) { return adoptRef(*new NativeXPathNSResolver(WTF::move(node))); }
+    static Ref<NativeXPathNSResolver> create(Node& node) { return adoptRef(*new NativeXPathNSResolver(node)); }
     virtual ~NativeXPathNSResolver();
 
     AtomString lookupNamespaceURI(const AtomString& prefix) override;
 
 private:
-    explicit NativeXPathNSResolver(Ref<Node>&&);
-    const Ref<Node> m_node;
+    explicit NativeXPathNSResolver(Node&);
+    const GCPersistent<Node> m_node;
 };
 
 } // namespace WebCore

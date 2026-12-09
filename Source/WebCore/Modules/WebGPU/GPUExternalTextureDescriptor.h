@@ -42,9 +42,9 @@ namespace WebCore {
 
 class HTMLVideoElement;
 #if ENABLE(WEB_CODECS)
-using GPUVideoSource = Variant<Ref<HTMLVideoElement>, Ref<WebCodecsVideoFrame>>;
+using GPUVideoSource = Variant<GCPersistent<HTMLVideoElement>, Ref<WebCodecsVideoFrame>>;
 #else
-using GPUVideoSource = Ref<HTMLVideoElement>;
+using GPUVideoSource = GCPersistent<HTMLVideoElement>;
 #endif
 
 struct GPUExternalTextureDescriptor : public GPUObjectDescriptorBase {
@@ -54,7 +54,7 @@ struct GPUExternalTextureDescriptor : public GPUObjectDescriptorBase {
     {
 #if ENABLE(WEB_CODECS)
         return WTF::switchOn(videoSource,
-            [&](const Ref<HTMLVideoElement>& videoElement) -> WebGPUVideoSourceIdentifier {
+            [&](const GCPersistent<HTMLVideoElement>& videoElement) -> WebGPUVideoSourceIdentifier {
                 RefPtr player = videoElement->player();
                 // Player needs to run in the GPU process to use the accelerated path
                 if (player && player->isHostedInGPUProcess()) {
@@ -83,7 +83,7 @@ struct GPUExternalTextureDescriptor : public GPUObjectDescriptorBase {
     {
 #if ENABLE(WEB_CODECS)
         return WTF::switchOn(videoSource,
-            [&](const Ref<HTMLVideoElement>& videoElement) {
+            [&](const GCPersistent<HTMLVideoElement>& videoElement) {
                 return IntSize { clampTo<int>(videoElement->videoWidth()), clampTo<int>(videoElement->videoHeight()) };
             },
             [&](const Ref<WebCodecsVideoFrame>& videoFrame) {
@@ -99,7 +99,7 @@ struct GPUExternalTextureDescriptor : public GPUObjectDescriptorBase {
     {
 #if ENABLE(WEB_CODECS)
         return WTF::switchOn(source,
-            [&](const Ref<HTMLVideoElement>& videoElement) -> std::optional<WebCore::MediaPlayerIdentifier> {
+            [&](const GCPersistent<HTMLVideoElement>& videoElement) -> std::optional<WebCore::MediaPlayerIdentifier> {
                 RefPtr player = videoElement->player();
                 if (!player || !player->isHostedInGPUProcess())
                     return std::nullopt;

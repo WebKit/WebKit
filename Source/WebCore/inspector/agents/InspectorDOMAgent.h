@@ -38,6 +38,9 @@
 #include <JavaScriptCore/InjectedScriptManager.h>
 #include <JavaScriptCore/InspectorBackendDispatchers.h>
 #include <JavaScriptCore/InspectorFrontendDispatchers.h>
+#include <WebCore/GCPersistent.h>
+#include <WebCore/GCRootedContainers.h>
+#include <WebCore/GCWeak.h>
 #include <wtf/CanMakeWeakPtr.h>
 #include <wtf/CheckedPtr.h>
 #include <wtf/CheckedRef.h>
@@ -118,7 +121,7 @@ public:
     NODELETE static unsigned innerChildNodeCount(Node*);
     NODELETE static Node* innerParentNode(Node*);
 
-    NODELETE static RefPtr<Element> elementToPushForStyleable(const Styleable&);
+    NODELETE static Element* elementToPushForStyleable(const Styleable&);
     static Ref<Inspector::Protocol::DOM::Styleable> buildObjectForStyleable(Inspector::Protocol::DOM::NodeId, const Styleable&);
 
     static Node* scriptValueAsNode(JSC::JSValue);
@@ -127,7 +130,7 @@ public:
 #if ENABLE(VIDEO)
     static Ref<Inspector::Protocol::DOM::MediaStats> buildMediaStats(HTMLMediaElement&);
 #endif
-    static std::optional<Vector<Ref<Node>>> nodesMatchingSelectorForHighlight(Document&, const String& selectorString);
+    static std::optional<GCRootedVector<Node*>> nodesMatchingSelectorForHighlight(Document&, const String& selectorString);
 
     // InspectorAgentBase
     void didCreateFrontendAndBackend();
@@ -194,7 +197,6 @@ public:
     void addEventListenersToNode(Node&);
     void didInsertDOMNode(Node&);
     void didRemoveDOMNode(Node&);
-    void willDestroyDOMNode(Node&);
     NODELETE void willModifyDOMAttr(Element&, const AtomString& oldValue, const AtomString& newValue);
     void didModifyDOMAttr(Element&, const AtomString& name, const AtomString& value);
     void didRemoveDOMAttr(Element&, const AtomString& name);
@@ -206,6 +208,7 @@ public:
     bool handleTouchEvent(Node&);
     void didCommitLoad(Document*);
     void frameOwnerContentFrameChanged(HTMLFrameOwnerElement&);
+    void frameDetachedFromParent(LocalFrame&);
     void frameDocumentUpdated(LocalFrame&);
     void pseudoElementCreated(PseudoElement&);
     void pseudoElementDestroyed(PseudoElement&);
@@ -219,7 +222,7 @@ public:
     // Callbacks that don't directly correspond to an instrumentation entry point.
     void setDocument(Document*);
 
-    void styleAttributeInvalidated(const Vector<Element*>& elements);
+    void styleAttributeInvalidated(const GCRootedVector<Element*>& elements);
 
     Inspector::Protocol::DOM::NodeId pushStyleableElementToFrontend(const Styleable&);
     Ref<Inspector::Protocol::DOM::Styleable> pushStyleablePathToFrontend(Inspector::Protocol::ErrorString&, const Styleable&);
@@ -238,13 +241,13 @@ public:
     void focusNode();
 
     InspectorHistory* history() LIFETIME_BOUND { return m_history.get(); }
-    Vector<Ref<Document>> documents();
+    GCRootedVector<Document*> documents();
     Vector<size_t> flexibleBoxRendererCachedItemsAtStartOfLine(const RenderObject&) const;
     void reset();
 
-    RefPtr<Node> assertNode(Inspector::Protocol::ErrorString&, Inspector::Protocol::DOM::NodeId);
-    RefPtr<Element> assertElement(Inspector::Protocol::ErrorString&, Inspector::Protocol::DOM::NodeId);
-    RefPtr<Document> assertDocument(Inspector::Protocol::ErrorString&, Inspector::Protocol::DOM::NodeId);
+    Node* assertNode(Inspector::Protocol::ErrorString&, Inspector::Protocol::DOM::NodeId);
+    Element* assertElement(Inspector::Protocol::ErrorString&, Inspector::Protocol::DOM::NodeId);
+    Document* assertDocument(Inspector::Protocol::ErrorString&, Inspector::Protocol::DOM::NodeId);
     RefPtr<Frame> assertFrame(Inspector::Protocol::ErrorString&, const Inspector::Protocol::Network::FrameId&);
 
     RefPtr<JSC::Breakpoint> breakpointForEventListener(EventTarget&, const AtomString& eventType, EventListener&, bool capture);
@@ -264,10 +267,11 @@ private:
     // Node-related methods.
     Inspector::Protocol::DOM::NodeId bind(Node&);
     void unbind(Node&);
+    void boundNodeDied(Inspector::Protocol::DOM::NodeId);
     void resendFrameOwner(HTMLFrameOwnerElement&);
 
-    RefPtr<Node> assertEditableNode(Inspector::Protocol::ErrorString&, Inspector::Protocol::DOM::NodeId);
-    RefPtr<Element> assertEditableElement(Inspector::Protocol::ErrorString&, Inspector::Protocol::DOM::NodeId);
+    Node* assertEditableNode(Inspector::Protocol::ErrorString&, Inspector::Protocol::DOM::NodeId);
+    Element* assertEditableElement(Inspector::Protocol::ErrorString&, Inspector::Protocol::DOM::NodeId);
 
     void pushChildNodesToFrontend(Inspector::Protocol::DOM::NodeId, int depth = 1);
 
@@ -279,7 +283,7 @@ private:
     Ref<Inspector::Protocol::DOM::AccessibilityProperties> buildObjectForAccessibilityProperties(Node&);
     void processAccessibilityChildren(AXCoreObject&, JSON::ArrayOf<Inspector::Protocol::DOM::NodeId>&);
 
-    RefPtr<Node> nodeForPath(const String& path);
+    Node* nodeForPath(const String& path);
     Node* nodeForObjectId(const Inspector::Protocol::Runtime::RemoteObjectId&);
 
     void discardBindings();
@@ -297,17 +301,17 @@ private:
     const Ref<Inspector::DOMBackendDispatcher> m_backendDispatcher;
     WeakRef<Page> m_inspectedPage;
     WeakRef<InspectorOverlay> m_overlay;
-    WeakHashMap<Node, Inspector::Protocol::DOM::NodeId, WeakPtrImplWithEventTargetData> m_nodeToId;
-    HashMap<Inspector::Protocol::DOM::NodeId, WeakPtr<Node, WeakPtrImplWithEventTargetData>> m_idToNode;
+    GCWeakHashMap<Node, Inspector::Protocol::DOM::NodeId, WeakPtrImplWithEventTargetData> m_nodeToId;
+    HashMap<Inspector::Protocol::DOM::NodeId, GCWeak<Node, WeakPtrImplWithEventTargetData>> m_idToNode;
     HashSet<Inspector::Protocol::DOM::NodeId> m_childrenRequested;
     Inspector::Protocol::DOM::NodeId m_lastNodeId { 1 };
-    RefPtr<Document> m_document;
-    using SearchResults = HashMap<String, Vector<RefPtr<Node>>>;
+    GCPersistent<Document> m_document;
+    using SearchResults = HashMap<String, Vector<GCPersistent<Node>>>;
     SearchResults m_searchResults;
     const std::unique_ptr<RevalidateStyleAttributeTask> m_revalidateStyleAttrTask;
-    RefPtr<Node> m_nodeToFocus;
-    RefPtr<Node> m_mousedOverNode;
-    RefPtr<Node> m_inspectedNode;
+    GCPersistent<Node> m_nodeToFocus;
+    GCPersistent<Node> m_mousedOverNode;
+    GCPersistent<Node> m_inspectedNode;
     std::unique_ptr<InspectorOverlay::Highlight::Config> m_inspectModeHighlightConfig;
     std::optional<InspectorOverlay::Grid::Config> m_inspectModeGridOverlayConfig;
     std::optional<InspectorOverlay::Flex::Config> m_inspectModeFlexOverlayConfig;
@@ -327,7 +331,7 @@ private:
         Inspector::Protocol::DOM::EventListenerId identifier { 1 };
         bool useCapture { false };
         bool disabled { false };
-        RefPtr<EventTarget> eventTarget;
+        GCPersistent<EventTarget> eventTarget;
         RefPtr<EventListener> eventListener;
         AtomString eventType;
         RefPtr<JSC::Breakpoint> breakpoint;

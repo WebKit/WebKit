@@ -66,7 +66,7 @@ bool TableHitTester::hitTestTable(const DisplayIterator::TableBox& box, const Hi
     LayoutRect boundsRect(origin, table->borderBoxSize());
     if (table->visibleToHitTesting(request) && (action == HitTestAction::BlockBackground || action == HitTestAction::ChildBlockBackground) && locationInContainer.intersects(boundsRect)) {
         table->updateHitTestResult(result, table->physicalToBlockStartRelative(locationInContainer.point() - toLayoutSize(origin)));
-        if (result.addNodeToListBasedTestResult(protect(table->nodeForHitTest()).get(), request, locationInContainer, boundsRect) == HitTestProgress::Stop)
+        if (result.addNodeToListBasedTestResult(table->nodeForHitTest(), request, locationInContainer, boundsRect) == HitTestProgress::Stop)
             return true;
     }
 

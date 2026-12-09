@@ -197,7 +197,7 @@ void ServiceWorkerContainer::addRegistration(Variant<Ref<TrustedScriptURL>, Stri
 
     jobData.scriptURL = context->encodingParseURL(trustedRelativeScriptURL);
 
-    RefPtr document = dynamicDowncast<Document>(*context);
+    auto* document = dynamicDowncast<Document>(*context);
     CheckedPtr contentSecurityPolicy = document ? document->contentSecurityPolicy() : nullptr;
 
     std::optional<TextPosition> sourcePosition;
@@ -262,7 +262,7 @@ void ServiceWorkerContainer::addRegistration(Variant<Ref<TrustedScriptURL>, Stri
 
 void ServiceWorkerContainer::willSettleRegistrationPromise(bool success)
 {
-    RefPtr document = dynamicDowncast<Document>(scriptExecutionContext());
+    auto* document = dynamicDowncast<Document>(scriptExecutionContext());
     RefPtr page = document ? document->page() : nullptr;
     if (!page || !page->isServiceWorkerPage())
         return;
@@ -415,7 +415,7 @@ void ServiceWorkerContainer::startMessages()
 
     for (auto&& messageEvent : std::exchange(m_deferredMessageEvents, Vector<MessageEvent::MessageEventWithStrongData> { })) {
         queueTaskKeepingObjectAlive(*this, TaskSource::DOMManipulation, [messageEvent = WTF::move(messageEvent)](auto& container) {
-            container.dispatchEvent(messageEvent.event);
+            container.dispatchEvent(*messageEvent.event);
         });
     }
 }
@@ -520,7 +520,7 @@ void ServiceWorkerContainer::postMessage(MessageWithMessagePorts&& message, Serv
     else {
         ASSERT(m_deferredMessageEvents.isEmpty());
         queueTaskKeepingObjectAlive(*this, TaskSource::DOMManipulation, [messageEvent = WTF::move(messageEvent)](auto& container) {
-            container.dispatchEvent(messageEvent.event);
+            container.dispatchEvent(*messageEvent.event);
         });
     }
 }
@@ -721,6 +721,7 @@ void ServiceWorkerContainer::stop()
     m_isStopped = true;
     removeAllEventListeners();
     m_readyPromise = nullptr;
+    m_deferredMessageEvents.clear();
     auto jobMap = WTF::move(m_jobMap);
     for (auto& ongoingJob : borrow(jobMap).values()) {
         if (Ref { *ongoingJob.job }->cancelPendingLoad())

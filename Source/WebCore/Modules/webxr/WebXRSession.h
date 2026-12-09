@@ -76,7 +76,7 @@ struct XRHitTestOptionsInit;
 struct XRTransientInputHitTestOptionsInit;
 #endif
 
-class WebXRSession final : public RefCounted<WebXRSession>, public EventTarget, public ActiveDOMObject, public PlatformXR::TrackingAndRenderingClient, VisibilityChangeClient {
+class WebXRSession final : public RefCounted<WebXRSession>, public ScriptWrappableEventTarget, public ActiveDOMObject, public PlatformXR::TrackingAndRenderingClient, VisibilityChangeClient {
     WTF_MAKE_TZONE_ALLOCATED(WebXRSession);
 public:
     void ref() const final { RefCounted::ref(); }

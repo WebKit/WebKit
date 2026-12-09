@@ -102,7 +102,7 @@ void HTMLResourcePreloader::preload(PreloadRequestStream requests)
 
 void HTMLResourcePreloader::preload(std::unique_ptr<PreloadRequest> preload)
 {
-    RefPtr document = m_document.get();
+    auto* document = m_document.get();
     if (!document || !document->frame())
         return;
 

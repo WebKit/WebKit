@@ -74,7 +74,7 @@
 static RefPtr<WebCore::LocalFrame> rootFrameContainingScreenPoint(WebCore::Page& page, WebCore::LocalFrame* preferredFrame, const WebCore::IntPoint& screenPoint, WebCore::IntPoint& contentPoint)
 {
     auto frameContainsScreenPoint = [&](WebCore::LocalFrame& frame) {
-        RefPtr document = frame.document();
+        auto* document = frame.document();
         CheckedPtr cache = document ? document->axObjectCache() : nullptr;
         CheckedPtr frameView = frame.view();
         if (!cache || !cache->frameGeometry() || !frameView)
@@ -129,7 +129,7 @@ static RefPtr<WebCore::LocalFrame> rootFrameContainingScreenPoint(WebCore::Page&
         if (RefPtr frame = corePage ? rootFrameContainingScreenPoint(*corePage, localFocusedFrame.get(), WebCore::IntPoint(point), convertedPoint) : nullptr)
             localFocusedFrame = WTF::move(frame);
         else {
-            RefPtr document = localFocusedFrame ? localFocusedFrame->document() : nullptr;
+            auto* document = localFocusedFrame ? localFocusedFrame->document() : nullptr;
             if (CheckedPtr cache = document ? document->axObjectCache() : nullptr)
                 convertedPoint = cache->mapScreenPointToPagePoint(WebCore::IntPoint(point));
         }

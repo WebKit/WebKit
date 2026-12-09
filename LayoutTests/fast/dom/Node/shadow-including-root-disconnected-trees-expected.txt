@@ -1,0 +1,8 @@
+
+PASS Multi-level disconnected, connected, and re-disconnected shadow trees getRootNode({composed: true})
+PASS Cross-document shadow trees and innerHTML detached trees getRootNode({composed: true})
+PASS appendChild cycle detection across disconnected and connected nested shadow boundaries
+PASS appendChild cycle detection across <template> and shadow boundaries
+PASS Deep disconnected light-DOM cycle detection and non-cycle insertion
+PASS moveBefore across disconnected, connected, nested shadow, and cross-document trees
+

@@ -31,10 +31,9 @@
 namespace WebCore {
 
 class SVGFilterElement final : public SVGElement, public SVGURIReference {
-    WTF_MAKE_TZONE_ALLOCATED(SVGFilterElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGFilterElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGFilterElement);
 public:
-    static Ref<SVGFilterElement> create(const QualifiedName&, Document&);
+    static SVGFilterElement& create(const QualifiedName&, Document&);
 
     SVGUnitTypes::SVGUnitType filterUnits() const { return m_filterUnits->currentValue<SVGUnitTypes::SVGUnitType>(); }
     SVGUnitTypes::SVGUnitType primitiveUnits() const { return m_primitiveUnits->currentValue<SVGUnitTypes::SVGUnitType>(); }

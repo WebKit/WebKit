@@ -27,6 +27,7 @@
 
 #include <WebCore/AnimationEffect.h>
 #include <WebCore/AnimationEffectPhase.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/RenderStyleConstants.h>
 #include <WebCore/Styleable.h>
 #include <WebCore/WebAnimation.h>
@@ -43,8 +44,7 @@ class ComputedStyle;
 }
 
 class StyleOriginatedAnimation : public WebAnimation {
-    WTF_MAKE_TZONE_ALLOCATED(StyleOriginatedAnimation);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(StyleOriginatedAnimation);
+    WEBCORE_MAKE_GC_ALLOCATED(StyleOriginatedAnimation);
 public:
     ~StyleOriginatedAnimation();
 
@@ -82,7 +82,7 @@ protected:
 
     void initialize(const Style::ComputedStyle* oldStyle, const Style::ComputedStyle& newStyle, const Style::ResolutionContext&);
     virtual void syncPropertiesWithBackingAnimation();
-    virtual Ref<StyleOriginatedAnimationEvent> createEvent(const AtomString& eventType, std::optional<Seconds> scheduledTime, double elapsedTime, const std::optional<Style::PseudoElementIdentifier>&) = 0;
+    virtual StyleOriginatedAnimationEvent& createEvent(const AtomString& eventType, std::optional<Seconds> scheduledTime, double elapsedTime, const std::optional<Style::PseudoElementIdentifier>&) = 0;
 
 private:
     void disassociateFromOwningElement();
@@ -99,7 +99,7 @@ private:
     bool m_wasPending { false };
     AnimationEffectPhase m_previousPhase { AnimationEffectPhase::Idle };
 
-    WeakPtr<Element, WeakPtrImplWithEventTargetData> m_owningElement;
+    GCWeak<Element, WeakPtrImplWithEventTargetData> m_owningElement;
     std::optional<Style::PseudoElementIdentifier> m_owningPseudoElementIdentifier;
     double m_previousIteration { 0 };
 };

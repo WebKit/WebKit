@@ -20,6 +20,7 @@
 
 #pragma once
 
+#include "GCWeak.h"
 #include "MutableStyleProperties.h"
 #include "SVGResourceElementClient.h"
 #include "SVGTests.h"
@@ -46,17 +47,17 @@ public:
 
     void addInstance(SVGElement& element) { m_instances.add(element); }
     void removeInstance(SVGElement& element) { m_instances.remove(element); }
-    const WeakHashSet<SVGElement, WeakPtrImplWithEventTargetData>& instances() const LIFETIME_BOUND { return m_instances; }
+    const GCWeakHashSet<SVGElement, WeakPtrImplWithEventTargetData>& instances() const LIFETIME_BOUND { return m_instances; }
 
     bool instanceUpdatesBlocked() const { return m_instancesUpdatesBlocked; }
     void setInstanceUpdatesBlocked(bool value) { m_instancesUpdatesBlocked = value; }
 
     void addReferencingElement(SVGElement& element) { m_referencingElements.add(element); }
     void removeReferencingElement(SVGElement& element) { m_referencingElements.remove(element); }
-    const WeakHashSet<SVGElement, WeakPtrImplWithEventTargetData>& referencingElements() const LIFETIME_BOUND { return m_referencingElements; }
-    WeakHashSet<SVGElement, WeakPtrImplWithEventTargetData> takeReferencingElements() { return std::exchange(m_referencingElements, { }); }
+    const GCWeakHashSet<SVGElement, WeakPtrImplWithEventTargetData>& referencingElements() const LIFETIME_BOUND { return m_referencingElements; }
+    GCWeakHashSet<SVGElement, WeakPtrImplWithEventTargetData> takeReferencingElements() { return std::exchange(m_referencingElements, { }); }
     SVGElement* referenceTarget() const { return m_referenceTarget.get(); }
-    void setReferenceTarget(WeakPtr<SVGElement, WeakPtrImplWithEventTargetData>&& element) { m_referenceTarget = WTF::move(element); }
+    void setReferenceTarget(GCWeak<SVGElement, WeakPtrImplWithEventTargetData>&& element) { m_referenceTarget = WTF::move(element); }
 
     void addReferencingCSSClient(SVGResourceElementClient& client) { m_referencingCSSClients.add(client); }
     void removeReferencingCSSClient(SVGResourceElementClient& client) { m_referencingCSSClients.remove(client); }
@@ -88,13 +89,13 @@ public:
     }
 
 private:
-    WeakHashSet<SVGElement, WeakPtrImplWithEventTargetData> m_referencingElements;
-    WeakPtr<SVGElement, WeakPtrImplWithEventTargetData> m_referenceTarget;
+    GCWeakHashSet<SVGElement, WeakPtrImplWithEventTargetData> m_referencingElements;
+    GCWeak<SVGElement, WeakPtrImplWithEventTargetData> m_referenceTarget;
 
     WeakHashSet<SVGResourceElementClient> m_referencingCSSClients;
 
-    WeakHashSet<SVGElement, WeakPtrImplWithEventTargetData> m_instances;
-    WeakPtr<SVGElement, WeakPtrImplWithEventTargetData> m_correspondingElement;
+    GCWeakHashSet<SVGElement, WeakPtrImplWithEventTargetData> m_instances;
+    GCWeak<SVGElement, WeakPtrImplWithEventTargetData> m_correspondingElement;
     bool m_instancesUpdatesBlocked : 1;
     bool m_useOverrideComputedStyle : 1;
     bool m_needsOverrideComputedStyleUpdate : 1;

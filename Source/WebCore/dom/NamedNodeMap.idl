@@ -20,7 +20,7 @@
 
 [
     ExportToWrappedFunction,
-    GenerateIsReachable=ImplElementRoot,
+    GCAllocated,
     LegacyUnenumerableNamedProperties,
     Exposed=Window
 ] interface NamedNodeMap {

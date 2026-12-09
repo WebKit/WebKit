@@ -190,8 +190,8 @@ WebKitDOMElement* webkit_dom_document_fragment_get_element_by_id(WebKitDOMDocume
     g_return_val_if_fail(WEBKIT_DOM_IS_DOCUMENT_FRAGMENT(self), 0);
     g_return_val_if_fail(elementId, 0);
     WebCore::DocumentFragment* item = WebKit::core(self);
-    RefPtr<WebCore::Element> gobjectResult = WTF::getPtr(item->getElementById(WTF::AtomString::fromUTF8(elementId)));
-    return WebKit::kit(gobjectResult.get());
+    WebCore::Element* gobjectResult = WTF::getPtr(item->getElementById(WTF::AtomString::fromUTF8(elementId)));
+    return WebKit::kit(gobjectResult);
 }
 
 WebKitDOMElement* webkit_dom_document_fragment_query_selector(WebKitDOMDocumentFragment* self, const gchar* selectors, GError** error)
@@ -225,7 +225,7 @@ WebKitDOMNodeList* webkit_dom_document_fragment_query_selector_all(WebKitDOMDocu
         g_set_error_literal(error, g_quark_from_string("WEBKIT_DOM"), description.legacyCode, description.name);
         return nullptr;
     }
-    return WebKit::kit(result.releaseReturnValue().ptr());
+    return WebKit::kit(&result.releaseReturnValue());
 }
 
 WebKitDOMHTMLCollection* webkit_dom_document_fragment_get_children(WebKitDOMDocumentFragment* self)
@@ -233,8 +233,8 @@ WebKitDOMHTMLCollection* webkit_dom_document_fragment_get_children(WebKitDOMDocu
     WebCore::JSMainThreadNullState state;
     g_return_val_if_fail(WEBKIT_DOM_IS_DOCUMENT_FRAGMENT(self), 0);
     WebCore::DocumentFragment* item = WebKit::core(self);
-    RefPtr<WebCore::HTMLCollection> gobjectResult = WTF::getPtr(item->children());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::HTMLCollection* gobjectResult = WTF::getPtr(item->children());
+    return WebKit::kit(gobjectResult);
 }
 
 WebKitDOMElement* webkit_dom_document_fragment_get_first_element_child(WebKitDOMDocumentFragment* self)
@@ -242,8 +242,8 @@ WebKitDOMElement* webkit_dom_document_fragment_get_first_element_child(WebKitDOM
     WebCore::JSMainThreadNullState state;
     g_return_val_if_fail(WEBKIT_DOM_IS_DOCUMENT_FRAGMENT(self), 0);
     WebCore::DocumentFragment* item = WebKit::core(self);
-    RefPtr<WebCore::Element> gobjectResult = WTF::getPtr(item->firstElementChild());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::Element* gobjectResult = WTF::getPtr(item->firstElementChild());
+    return WebKit::kit(gobjectResult);
 }
 
 WebKitDOMElement* webkit_dom_document_fragment_get_last_element_child(WebKitDOMDocumentFragment* self)
@@ -251,8 +251,8 @@ WebKitDOMElement* webkit_dom_document_fragment_get_last_element_child(WebKitDOMD
     WebCore::JSMainThreadNullState state;
     g_return_val_if_fail(WEBKIT_DOM_IS_DOCUMENT_FRAGMENT(self), 0);
     WebCore::DocumentFragment* item = WebKit::core(self);
-    RefPtr<WebCore::Element> gobjectResult = WTF::getPtr(item->lastElementChild());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::Element* gobjectResult = WTF::getPtr(item->lastElementChild());
+    return WebKit::kit(gobjectResult);
 }
 
 gulong webkit_dom_document_fragment_get_child_element_count(WebKitDOMDocumentFragment* self)

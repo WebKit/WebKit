@@ -239,7 +239,7 @@ public:
 
     // DOM Level 2 Style Interface
 
-    WEBCORE_EXPORT Ref<CSSStyleDeclaration> getComputedStyle(Element&, const String& pseudoElt) const;
+    WEBCORE_EXPORT CSSStyleDeclaration& getComputedStyle(Element&, const String& pseudoElt) const;
 
     // WebKit extensions
 
@@ -325,8 +325,8 @@ public:
 
     NODELETE CustomElementRegistry& customElementRegistry();
 
-    ExceptionOr<Ref<NodeList>> collectMatchingElementsInFlatTree(Node&, const String& selectors);
-    ExceptionOr<RefPtr<Element>> matchingElementInFlatTree(Node&, const String& selectors);
+    ExceptionOr<NodeList&> collectMatchingElementsInFlatTree(Node&, const String& selectors);
+    ExceptionOr<Element*> matchingElementInFlatTree(Node&, const String& selectors);
 
     ExceptionOr<Ref<DOMRect>> convertRectToMainFrameCoordinates(const DOMRectInit&);
 

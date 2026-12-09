@@ -95,8 +95,9 @@ void UserMediaController::checkDocumentForVoiceActivity(const Document* document
             return;
     }
 
-    bool shouldListenToVoiceActivity = std::ranges::any_of(m_voiceActivityDocuments, [](auto& document) {
-        return document.mediaState().containsAny(MediaProducer::IsCapturingAudioMask);
+    bool shouldListenToVoiceActivity = std::ranges::any_of(m_voiceActivityDocuments, [](auto& weakDocument) {
+        auto* document = weakDocument.get();
+        return document && document->mediaState().containsAny(MediaProducer::IsCapturingAudioMask);
     });
     if (m_shouldListenToVoiceActivity == shouldListenToVoiceActivity)
         return;
@@ -109,9 +110,10 @@ void UserMediaController::checkDocumentForVoiceActivity(const Document* document
 void UserMediaController::voiceActivityDetected()
 {
 #if ENABLE(MEDIA_SESSION)
-    for (RefPtr document : m_voiceActivityDocuments)
-        document->voiceActivityDetected();
-
+    for (auto& weakDocument : m_voiceActivityDocuments) {
+        if (auto* document = weakDocument.get())
+            document->voiceActivityDetected();
+    }
 #endif
 }
 

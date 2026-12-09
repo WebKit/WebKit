@@ -244,7 +244,7 @@ Layout::Box::ElementAttributes elementAttributes(const RenderObject& renderer)
         return Layout::Box::NodeType::GenericElement;
     }();
     auto formControlKind = [&] {
-        RefPtr input = dynamicDowncast<HTMLInputElement>(renderer.node());
+        auto* input = dynamicDowncast<HTMLInputElement>(renderer.node());
         if (!input)
             return Layout::Box::FormControlKind::None;
         if (input->isSubmitButton())

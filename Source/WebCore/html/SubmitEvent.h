@@ -27,6 +27,7 @@
 
 #include "Event.h"
 #include "EventInit.h"
+#include <WebCore/GCPersistent.h>
 #include <wtf/Forward.h>
 
 namespace WebCore {
@@ -34,23 +35,34 @@ namespace WebCore {
 class HTMLElement;
 
 class SubmitEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(SubmitEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(SubmitEvent);
 public:
     struct Init : EventInit {
-        RefPtr<HTMLElement> submitter;
+        GCPersistent<HTMLElement> submitter;
     };
 
-    NODELETE static Ref<SubmitEvent> create(const AtomString& type, Init&&);
-    NODELETE static Ref<SubmitEvent> create(RefPtr<HTMLElement>&& submitter);
+    NODELETE static SubmitEvent& create(const AtomString& type, Init&&);
+    NODELETE static SubmitEvent& create(HTMLElement* submitter);
 
-    HTMLElement* submitter() const LIFETIME_BOUND { return m_submitter.get(); }
+    HTMLElement* submitter() const LIFETIME_BOUND;
+
+    ~SubmitEvent();
+
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
 
 private:
     SubmitEvent(const AtomString& type, Init&&);
-    explicit SubmitEvent(RefPtr<HTMLElement>&& submitter);
+    explicit SubmitEvent(HTMLElement* submitter);
 
-    const RefPtr<HTMLElement> m_submitter;
+    GCMember<HTMLElement> m_submitter;
 };
+
+template<typename Visitor>
+void SubmitEvent::visitGCMembers(Visitor& visitor) const
+{
+    Event::visitGCMembers(visitor);
+    m_submitter.visit(visitor, *this);
+}
 
 } // namespace WebCore
 

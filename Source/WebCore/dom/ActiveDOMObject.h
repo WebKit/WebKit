@@ -27,6 +27,7 @@
 #pragma once
 
 #include <WebCore/ContextDestructionObserver.h>
+#include <WebCore/GCPersistent.h>
 #include <WebCore/TaskSource.h>
 #include <wtf/CancellableTask.h>
 #include <wtf/CurrentThread.h>
@@ -48,6 +49,12 @@ enum class ReasonForSuspension : uint8_t {
     PageWillBeSuspended,
 };
 
+template<typename T>
+using ActiveDOMObjectRoot = std::conditional_t<
+    IsGCAllocatedOrGCBase<std::remove_cv_t<T>> || GCMemberTraits<std::remove_cv_t<T>>::kind != GCMemberKind::RefCounted,
+    GCPersistent<T>,
+    Ref<T>>;
+
 class WEBCORE_EXPORT ActiveDOMObject : public ContextDestructionObserver {
 public:
     // The suspendIfNeeded must be called exactly once after object construction to update
@@ -56,6 +63,8 @@ public:
     void assertSuspendIfNeededWasCalled() const;
 
     void didMoveToNewDocument(Document&);
+
+    virtual JSC::JSCell* gcCellForActiveDOMObject() const;
 
     // This function is used by JS bindings to determine if the JS wrapper should be kept alive or not.
     bool hasPendingActivity() const { return m_pendingActivityInstanceCount || virtualHasPendingActivity(); }
@@ -89,10 +98,16 @@ public:
             --(m_thisObject->m_pendingActivityInstanceCount);
         }
 
-        T& object() LIFETIME_BOUND { return m_thisObject.get(); }
+        T& object() LIFETIME_BOUND
+        {
+            if constexpr (std::is_same_v<ActiveDOMObjectRoot<T>, GCPersistent<T>>)
+                return *m_thisObject;
+            else
+                return m_thisObject.get();
+        }
 
     private:
-        const Ref<T> m_thisObject;
+        const ActiveDOMObjectRoot<T> m_thisObject;
     };
 
     template<class T> Ref<PendingActivity<T>> makePendingActivity(T& thisObject)
@@ -109,16 +124,22 @@ public:
     {
         // Calls the template member function outside of lambda init-captures to work around a MSVC bug.
         auto activity = object.ActiveDOMObject::makePendingActivity(object);
-        object.queueTaskInEventLoop(source, [protectedObject = Ref { object }, activity = WTF::move(activity), task = WTF::move(task)]() mutable {
-            task(protectedObject.get());
+        object.queueTaskInEventLoop(source, [protectedObject = ActiveDOMObjectRoot<T> { object }, activity = WTF::move(activity), task = WTF::move(task)] mutable {
+            if constexpr (std::is_same_v<ActiveDOMObjectRoot<T>, GCPersistent<T>>)
+                task(*protectedObject);
+            else
+                task(protectedObject.get());
         });
     }
 
     template<typename T, typename Task>
     static void queueCancellableTaskKeepingObjectAlive(T& object, TaskSource source, TaskCancellationGroup& cancellationGroup, Task&& task)
     {
-        CancellableTask cancellableTask(cancellationGroup, [task = WTF::move(task), protectedObject = Ref { object }]() mutable {
-            task(protectedObject.get());
+        CancellableTask cancellableTask(cancellationGroup, [task = WTF::move(task), protectedObject = ActiveDOMObjectRoot<T> { object }] mutable {
+            if constexpr (std::is_same_v<ActiveDOMObjectRoot<T>, GCPersistent<T>>)
+                task(*protectedObject);
+            else
+                task(protectedObject.get());
         });
         // Calls the template member function outside of lambda init-captures to work around a MSVC bug.
         auto activity = object.ActiveDOMObject::makePendingActivity(object);
@@ -128,15 +149,15 @@ public:
     }
 
     template<typename EventTargetType>
-    static void queueTaskToDispatchEvent(EventTargetType& target, TaskSource source, Ref<Event>&& event)
+    static void queueTaskToDispatchEvent(EventTargetType& target, TaskSource source, Event& event)
     {
-        target.queueTaskToDispatchEventInternal(target, source, WTF::move(event));
+        target.queueTaskToDispatchEventInternal(target, source, event);
     }
 
     template<typename EventTargetType>
-    static void queueCancellableTaskToDispatchEvent(EventTargetType& target, TaskSource source, TaskCancellationGroup& cancellationGroup, Ref<Event>&& event)
+    static void queueCancellableTaskToDispatchEvent(EventTargetType& target, TaskSource source, TaskCancellationGroup& cancellationGroup, Event& event)
     {
-        target.queueCancellableTaskToDispatchEventInternal(target, source, cancellationGroup, WTF::move(event));
+        target.queueCancellableTaskToDispatchEventInternal(target, source, cancellationGroup, event);
     }
 
 protected:
@@ -154,8 +175,8 @@ private:
     virtual bool virtualHasPendingActivity() const { return false; }
 
     void queueTaskInEventLoop(TaskSource, Function<void ()>&&);
-    void queueTaskToDispatchEventInternal(EventTarget&, TaskSource, Ref<Event>&&);
-    void queueCancellableTaskToDispatchEventInternal(EventTarget&, TaskSource, TaskCancellationGroup&, Ref<Event>&&);
+    void queueTaskToDispatchEventInternal(EventTarget&, TaskSource, Event&);
+    void queueCancellableTaskToDispatchEventInternal(EventTarget&, TaskSource, TaskCancellationGroup&, Event&);
 
     uint64_t m_pendingActivityInstanceCount { 0 };
 #if ASSERT_ENABLED

@@ -37,14 +37,15 @@ namespace WebCore {
 
 inline Document& RenderObject::document() const
 {
-    // RenderView's node is the Document.
-    Node& viewNode = m_view->m_node.get();
-    return uncheckedDowncast<Document>(viewNode);
+    // RenderView's node is the Document. Unlike other renderers' nodes, it is never forgotten (see m_node).
+    ASSERT(m_node);
+    ASSERT(m_view->m_node);
+    return uncheckedDowncast<Document>(*m_view->m_node);
 }
 
 inline bool RenderObject::isDocumentElementRenderer() const
 {
-    return document().documentElement() == m_node.ptr();
+    return document().documentElement() == m_node.get();
 }
 
 inline RenderView& RenderObject::view() const LIFETIME_BOUND

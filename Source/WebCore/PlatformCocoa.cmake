@@ -79,6 +79,10 @@ endif ()
 list(APPEND WebCore_UNIFIED_SOURCE_LIST_FILES
     "SourcesCocoa.txt"
 )
+set_source_files_properties(${WEBCORE_DIR}/platform/cocoa/WebCoreAdditions.mm PROPERTIES
+    SKIP_PRECOMPILE_HEADERS ON
+    COMPILE_DEFINITIONS WTF_ALLOW_LEGACY_GC_WEAKREF_FOR_WEBKIT_ADDITIONS=1
+)
 # FIXME: Test building on iOS and then enable on iOS.
 if (WEBKIT_SDK_IS_MACOS)
     list(APPEND WebCore_UNIFIED_SOURCE_LIST_FILES

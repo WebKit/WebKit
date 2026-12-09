@@ -31,19 +31,19 @@ namespace WebCore {
 
 class SimplifyMarkupCommand : public CompositeEditCommand {
 public:
-    static Ref<SimplifyMarkupCommand> create(Ref<Document>&& document, Node* firstNode, Node* nodeAfterLast)
+    static Ref<SimplifyMarkupCommand> create(Document& document, Node* firstNode, Node* nodeAfterLast)
     {
-        return adoptRef(*new SimplifyMarkupCommand(WTF::move(document), firstNode, nodeAfterLast));
+        return adoptRef(*new SimplifyMarkupCommand(document, firstNode, nodeAfterLast));
     }
 
 private:
-    SimplifyMarkupCommand(Ref<Document>&&, Node* firstNode, Node* nodeAfterLast);
+    SimplifyMarkupCommand(Document&, Node* firstNode, Node* nodeAfterLast);
 
     void doApply() override;
-    int pruneSubsequentAncestorsToRemove(Vector<Ref<Node>>& nodesToRemove, size_t startNodeIndex);
+    int pruneSubsequentAncestorsToRemove(GCRootedVector<Node*>& nodesToRemove, size_t startNodeIndex);
 
-    const RefPtr<Node> m_firstNode;
-    const RefPtr<Node> m_nodeAfterLast;
+    const GCPersistent<Node> m_firstNode;
+    const GCPersistent<Node> m_nodeAfterLast;
 };
 
 } // namespace WebCore

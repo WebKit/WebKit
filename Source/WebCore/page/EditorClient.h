@@ -162,7 +162,7 @@ public:
     virtual void stopDelayingAndCoalescingContentChangeNotifications() = 0;
     virtual bool hasRichlyEditableSelection() = 0;
     virtual int getPasteboardItemsCount() = 0;
-    virtual RefPtr<DocumentFragment> documentFragmentFromDelegate(int index) = 0;
+    virtual DocumentFragment* documentFragmentFromDelegate(int index) = 0;
     virtual bool performsTwoStepPaste(DocumentFragment*) = 0;
     virtual void updateStringForFind(const String&) = 0;
 #endif

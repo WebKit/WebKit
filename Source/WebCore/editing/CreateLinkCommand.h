@@ -31,13 +31,13 @@ namespace WebCore {
 
 class CreateLinkCommand : public CompositeEditCommand {
 public:
-    static Ref<CreateLinkCommand> create(Ref<Document>&& document, const String& linkURL)
+    static Ref<CreateLinkCommand> create(Document& document, const String& linkURL)
     {
-        return adoptRef(*new CreateLinkCommand(WTF::move(document), linkURL));
+        return adoptRef(*new CreateLinkCommand(document, linkURL));
     }
 
 private:
-    CreateLinkCommand(Ref<Document>&&, const String& linkURL);
+    CreateLinkCommand(Document&, const String& linkURL);
 
     void doApply() override;
     EditAction editingAction() const override { return EditAction::CreateLink; }

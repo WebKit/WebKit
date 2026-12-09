@@ -30,6 +30,7 @@
 #include "ActiveDOMObject.h"
 #include "EventTarget.h"
 #include "EventTargetInterfaces.h"
+#include "GCWeak.h"
 #include "GPUBindGroupEntry.h"
 #include "GPUComputePipeline.h"
 #include "GPUDeviceLostInfo.h"
@@ -91,7 +92,7 @@ class WebXRSession;
 class XRGPUBinding;
 template<typename T> struct UniquelyAnnotatedDescriptor;
 
-class GPUDevice : public RefCounted<GPUDevice>, public ActiveDOMObject, public EventTarget {
+class GPUDevice : public RefCounted<GPUDevice>, public ActiveDOMObject, public ScriptWrappableEventTarget {
     WTF_MAKE_TZONE_ALLOCATED(GPUDevice);
 public:
     static Ref<GPUDevice> create(ScriptExecutionContext*, Ref<::WebGPU::Device>&&, Ref<WebGPUIntegration>&&, String&& label, String&& queueLabel, GPUAdapterInfo&);
@@ -225,8 +226,8 @@ private:
 #if ENABLE(VIDEO)
     GPUExternalTexture* externalTextureForDescriptor(const GPUExternalTextureDescriptor&);
 
-    WeakHashMap<HTMLVideoElement, WeakPtr<GPUExternalTexture>> m_videoElementToExternalTextureMap;
-    std::pair<RefPtr<HTMLVideoElement>, RefPtr<GPUExternalTexture>> m_previouslyImportedExternalTexture;
+    GCWeakHashMap<HTMLVideoElement, WeakPtr<GPUExternalTexture>> m_videoElementToExternalTextureMap;
+    std::pair<GCWeak<HTMLVideoElement>, RefPtr<GPUExternalTexture>> m_previouslyImportedExternalTexture;
     std::pair<Vector<GPUBindGroupEntry>, RefPtr<GPUBindGroup>> m_lastCreatedExternalTextureBindGroup;
 #endif
     const Ref<GPUSupportedFeatures> m_features;

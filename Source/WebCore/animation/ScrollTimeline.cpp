@@ -62,21 +62,21 @@ Ref<ScrollTimeline> ScrollTimeline::create(Document& document, ScrollTimelineOpt
     auto timeline = adoptRef(*new ScrollTimeline);
 
     // 2. Set the source of timeline to:
-    if (auto optionalSource = options.source) {
+    if (auto& optionalSource = options.source) {
         // If the source member of options is present,
         // The source member of options.
         timeline->setSource(optionalSource->get());
-    } else if (RefPtr scrollingElement = Ref { document }->scrollingElementForAPI()) {
+    } else if (auto* scrollingElement = WTF::getPtr(document.scrollingElementForAPI())) {
         // Otherwise,
         // The scrollingElement of the Document associated with the Window that is the current global object.
-        timeline->setSource(scrollingElement.get());
+        timeline->setSource(scrollingElement);
     }
 
     // 3. Set the axis property of timeline to the corresponding value from options.
     timeline->setAxis(options.axis);
 
-    if (auto source = timeline->m_source.element()) {
-        protect(source->document())->updateLayoutIgnorePendingStylesheets();
+    if (auto* source = timeline->m_source.element().get()) {
+        source->document().updateLayoutIgnorePendingStylesheets();
         timeline->cacheCurrentTime();
     }
 
@@ -126,12 +126,12 @@ ScrollTimeline::ScrollTimeline(Scroller scroller, ScrollAxis axis)
     m_isStyleOriginated = true;
 }
 
-RefPtr<Element> ScrollTimeline::bindingsSource() const
+Element* ScrollTimeline::bindingsSource() const
 {
     return source();
 }
 
-RefPtr<Element> ScrollTimeline::source() const
+Element* ScrollTimeline::source() const
 {
     auto source = m_source.styleable();
     if (!source)
@@ -142,23 +142,23 @@ RefPtr<Element> ScrollTimeline::source() const
         if (CheckedPtr subjectRenderer = source->renderer()) {
             auto nearest = nearestScrollContainer(*subjectRenderer);
             if (CheckedPtr nearestScrollableContainer = nearest ? nearest->renderer : nullptr) {
-                if (RefPtr nearestSource = nearestScrollableContainer->element()) {
-                    Ref document = nearestSource->document();
-                    RefPtr documentElement = document->documentElement();
+                if (auto* nearestSource = nearestScrollableContainer->element()) {
+                    auto& document = nearestSource->document();
+                    auto* documentElement = document.documentElement();
                     if (nearestSource != documentElement)
                         return nearestSource;
                     // RenderObject::enclosingScrollableContainer() will return the document element even in
                     // quirks mode, but the scrolling element in that case is the <body> element, so we must
                     // make sure to return Document::scrollingElement() in case the document element is
                     // returned by enclosingScrollableContainer() but it was not explicitly set as the source.
-                    return source->element.ptr() == documentElement ? nearestSource : document->scrollingElement();
+                    return source->element.ptr() == documentElement ? nearestSource : WTF::getPtr(document.scrollingElement());
                 }
             }
         }
         return nullptr;
     }
     case Scroller::Root:
-        return protect(source->element->document())->scrollingElement();
+        return source->element->document().scrollingElement();
     case Scroller::Self:
         return source->element.ptr();
     }
@@ -174,7 +174,7 @@ const RenderElement* ScrollTimeline::sourceRenderer() const
             return styleable->renderer();
         return nullptr;
     }
-    if (RefPtr source = this->source())
+    if (auto* source = this->source())
         return source->renderer();
     return nullptr;
 }
@@ -184,7 +184,7 @@ void ScrollTimeline::setSource(Element* source)
     if (source)
         setSource(Styleable::fromElement(*source));
     else {
-        removeTimelineFromDocument(protect(m_source.element().get()));
+        removeTimelineFromDocument(m_source.element().get());
         m_source = WeakStyleable();
     }
 }
@@ -194,15 +194,15 @@ void ScrollTimeline::setSource(const Styleable& styleable)
     if (m_source == styleable)
         return;
 
-    auto previousSource = m_source.element();
+    auto* previousSource = m_source.element().get();
     m_source = styleable;
 
     if (previousSource && &previousSource->document() == &styleable.element->document())
         return;
 
-    removeTimelineFromDocument(protect(previousSource.get()));
+    removeTimelineFromDocument(previousSource);
 
-    protect(protect(styleable.element->document())->ensureTimelinesController())->addTimeline(*this);
+    protect(styleable.element->document().ensureTimelinesController())->addTimeline(*this);
 }
 
 void ScrollTimeline::removeTimelineFromDocument(Element* element)
@@ -216,7 +216,7 @@ void ScrollTimeline::removeTimelineFromDocument(Element* element)
 AnimationTimelinesController* ScrollTimeline::controller() const
 {
     if (auto stylable = m_source.styleable())
-        return &protect(stylable->element->document())->ensureTimelinesController();
+        return &stylable->element->document().ensureTimelinesController();
     return nullptr;
 }
 
@@ -309,7 +309,7 @@ auto ScrollTimeline::computeCurrentTimeData() const -> CurrentTimeData
     CheckedPtr renderer = sourceRenderer();
     if (!renderer)
         return { };
-    CheckedPtr sourceScrollableArea = scrollableAreaForSourceRenderer(renderer, protect(renderer->document()));
+    CheckedPtr sourceScrollableArea = scrollableAreaForSourceRenderer(renderer, renderer->document());
     if (!sourceScrollableArea)
         return { };
     auto scrollDirection = resolvedScrollDirection();
@@ -332,7 +332,7 @@ void ScrollTimeline::cacheCurrentTime()
 
 void ScrollTimeline::sourceMetricsDidChange()
 {
-    for (Ref animation : m_animations)
+    for (auto* animation : copyOfRelevantAnimations())
         animation->progressBasedTimelineSourceDidChangeMetrics();
 #if ENABLE(THREADED_ANIMATIONS)
     if (m_acceleratedRepresentation)
@@ -358,7 +358,7 @@ void ScrollTimeline::updateCurrentTimeIfStale()
     // and resize observers have been run.
     // See https://github.com/w3c/csswg-drafts/issues/12120 about clarifying this.
     auto source = m_source.styleable();
-    if (!source || m_animations.isEmpty())
+    if (!source || !hasRelevantAnimations())
         return;
 
     auto previousMaxScrollOffset = m_cachedCurrentTimeData.maxScrollOffset;
@@ -367,20 +367,23 @@ void ScrollTimeline::updateCurrentTimeIfStale()
         return;
 
     bool needsStyleUpdate = false;
-    for (auto& animation : m_animations) {
-        if (RefPtr effect = animation->keyframeEffect()) {
+    for (auto& weakAnimation : m_animations) {
+        auto* animation = weakAnimation.get();
+        if (!animation)
+            continue;
+        if (auto* effect = animation->keyframeEffect()) {
             effect->invalidate();
             needsStyleUpdate = true;
         }
     }
 
     if (needsStyleUpdate)
-        protect(source->element->document())->updateStyleIfNeeded();
+        source->element->document().updateStyleIfNeeded();
 }
 
 void ScrollTimeline::setScopeElement(const Element& element)
 {
-    m_scopeElement = WeakPtr { &element };
+    m_scopeElement = GCWeak { &element };
 }
 
 ScrollableArea* ScrollTimeline::scrollableAreaForSourceRenderer(const RenderElement* renderer, Document& document)
@@ -389,7 +392,7 @@ ScrollableArea* ScrollTimeline::scrollableAreaForSourceRenderer(const RenderElem
     if (!renderBox)
         return nullptr;
 
-    if (RefPtr element = renderer->element(); element && element == Ref { document }->scrollingElement())
+    if (auto* element = renderer->element(); element && element == document.scrollingElement())
         return &renderer->view().frameView();
 
     return renderBox->hasLayer() ? renderBox->layer()->scrollableArea() : nullptr;
@@ -461,7 +464,7 @@ void ScrollTimeline::animationTimingDidChange(WebAnimation& animation)
     if (!animation.pending() || animation.isEffectInvalidationSuspended())
         return;
 
-    RefPtr sourceElement = source();
+    auto* sourceElement = source();
     if (!sourceElement)
         return;
 
@@ -487,13 +490,13 @@ bool ScrollTimeline::canBeAccelerated() const
     if (!(data.rangeEnd - data.rangeStart))
         return false;
 
-    CheckedPtr sourceScrollableArea = scrollableAreaForSourceRenderer(renderer, protect(renderer->document()));
+    CheckedPtr sourceScrollableArea = scrollableAreaForSourceRenderer(renderer, renderer->document());
     return sourceScrollableArea && !!sourceScrollableArea->scrollingNodeID();
 }
 
 void ScrollTimeline::scheduleAcceleratedRepresentationUpdate()
 {
-    if (RefPtr source = this->source()) {
+    if (auto* source = this->source()) {
         if (RefPtr page = source->document().page()) {
             if (auto* acceleratedTimelinesUpdater = page->acceleratedTimelinesUpdater())
                 acceleratedTimelinesUpdater->scrollTimelineDidChange(*this);
@@ -506,7 +509,7 @@ ProgressResolutionData ScrollTimeline::computeProgressResolutionData() const
     CheckedPtr renderer = sourceRenderer();
     ASSERT(renderer);
     ASSERT(renderer->document().settings().threadedScrollDrivenAnimationsEnabled());
-    CheckedPtr sourceScrollableArea = scrollableAreaForSourceRenderer(renderer, protect(renderer->document()));
+    CheckedPtr sourceScrollableArea = scrollableAreaForSourceRenderer(renderer, renderer->document());
     ASSERT(sourceScrollableArea);
     ASSERT(sourceScrollableArea->scrollingNodeID());
 
@@ -549,7 +552,7 @@ std::optional<ScrollingNodeID> ScrollTimeline::scrollingNodeIDForTesting() const
 ScrollableArea* ScrollTimeline::sourceScrollableArea() const
 {
     if (CheckedPtr renderer = sourceRenderer())
-        return scrollableAreaForSourceRenderer(renderer.get(), protect(renderer->document()));
+        return scrollableAreaForSourceRenderer(renderer.get(), renderer->document());
     return nullptr;
 }
 

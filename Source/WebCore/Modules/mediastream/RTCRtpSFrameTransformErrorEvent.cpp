@@ -29,21 +29,22 @@
 #if ENABLE(WEB_RTC)
 
 #include "EventNames.h"
+#include "JSRTCRtpSFrameTransformErrorEvent.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(RTCRtpSFrameTransformErrorEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(RTCRtpSFrameTransformErrorEvent);
 
-Ref<RTCRtpSFrameTransformErrorEvent> RTCRtpSFrameTransformErrorEvent::create(CanBubble canBubble, IsCancelable isCancelable, Type errorType)
+RTCRtpSFrameTransformErrorEvent& RTCRtpSFrameTransformErrorEvent::create(CanBubble canBubble, IsCancelable isCancelable, Type errorType)
 {
-    return adoptRef(*new RTCRtpSFrameTransformErrorEvent(eventNames().errorEvent, canBubble, isCancelable, errorType));
+    return *new RTCRtpSFrameTransformErrorEvent(eventNames().errorEvent, canBubble, isCancelable, errorType);
 }
 
-Ref<RTCRtpSFrameTransformErrorEvent> RTCRtpSFrameTransformErrorEvent::create(const AtomString& type, Init&& init)
+RTCRtpSFrameTransformErrorEvent& RTCRtpSFrameTransformErrorEvent::create(const AtomString& type, Init&& init)
 {
-    return adoptRef(*new RTCRtpSFrameTransformErrorEvent(type, init.bubbles ? CanBubble::Yes : CanBubble::No,
-        init.cancelable ? IsCancelable::Yes : IsCancelable::No, init.errorType));
+    return *new RTCRtpSFrameTransformErrorEvent(type, init.bubbles ? CanBubble::Yes : CanBubble::No,
+        init.cancelable ? IsCancelable::Yes : IsCancelable::No, init.errorType);
 }
 
 RTCRtpSFrameTransformErrorEvent::RTCRtpSFrameTransformErrorEvent(const AtomString& type, CanBubble canBubble, IsCancelable cancelable, Type errorType)

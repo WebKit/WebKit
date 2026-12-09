@@ -30,45 +30,54 @@
 #include <WebKitAdditions/TouchEventIOS.h>
 #elif ENABLE(TOUCH_EVENTS)
 
+#include "GCPersistent.h"
 #include "MouseRelatedEvent.h"
 #include "TouchList.h"
 
 namespace WebCore {
 
 class TouchEvent final : public MouseRelatedEvent {
-    WTF_MAKE_TZONE_ALLOCATED(TouchEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(TouchEvent);
 public:
     virtual ~TouchEvent();
 
-    static Ref<TouchEvent> create(TouchList* touches, TouchList* targetTouches, TouchList* changedTouches,
+    static TouchEvent& create(TouchList* touches, TouchList* targetTouches, TouchList* changedTouches,
         const AtomString& type, RefPtr<WindowProxy>&& view, const DoublePoint& globalLocation, OptionSet<Modifier> modifiers,
         IsCancelable isCancelable = IsCancelable::Yes)
     {
-        return adoptRef(*new TouchEvent(touches, targetTouches, changedTouches, type, WTF::move(view), globalLocation, modifiers, isCancelable));
+        return *new TouchEvent(touches, targetTouches, changedTouches, type, WTF::move(view), globalLocation, modifiers, isCancelable);
     }
-    static Ref<TouchEvent> createForBindings()
+    static TouchEvent& createForBindings()
     {
-        return adoptRef(*new TouchEvent);
+        return *new TouchEvent;
     }
 
     struct Init : EventModifierInit {
-        RefPtr<TouchList> touches;
-        RefPtr<TouchList> targetTouches;
-        RefPtr<TouchList> changedTouches;
+        GCPersistent<TouchList> touches;
+        GCPersistent<TouchList> targetTouches;
+        GCPersistent<TouchList> changedTouches;
     };
 
-    static Ref<TouchEvent> create(const AtomString& type, const Init& initializer, IsTrusted isTrusted = IsTrusted::No)
+    static TouchEvent& create(const AtomString& type, const Init& initializer, IsTrusted isTrusted = IsTrusted::No)
     {
-        return adoptRef(*new TouchEvent(type, initializer, isTrusted));
+        return *new TouchEvent(type, initializer, isTrusted);
     }
 
     TouchList* touches() const LIFETIME_BOUND { return m_touches.get(); }
     TouchList* targetTouches() const LIFETIME_BOUND { return m_targetTouches.get(); }
     TouchList* changedTouches() const LIFETIME_BOUND { return m_changedTouches.get(); }
 
-    void setTouches(RefPtr<TouchList>&& touches) { m_touches = touches; }
-    void setTargetTouches(RefPtr<TouchList>&& targetTouches) { m_targetTouches = targetTouches; }
-    void setChangedTouches(RefPtr<TouchList>&& changedTouches) { m_changedTouches = changedTouches; }
+    void setTouches(TouchList* touches) { m_touches.set(*this, touches); }
+    void setTargetTouches(TouchList* targetTouches) { m_targetTouches.set(*this, targetTouches); }
+    void setChangedTouches(TouchList* changedTouches) { m_changedTouches.set(*this, changedTouches); }
+
+    template<typename Visitor> void visitGCMembers(Visitor& visitor) const
+    {
+        MouseRelatedEvent::visitGCMembers(visitor);
+        m_touches.visit(visitor, *this);
+        m_targetTouches.visit(visitor, *this);
+        m_changedTouches.visit(visitor, *this);
+    }
 
 private:
     TouchEvent();
@@ -76,9 +85,9 @@ private:
         RefPtr<WindowProxy>&&, const DoublePoint& globalLocation, OptionSet<Modifier>, IsCancelable);
     TouchEvent(const AtomString&, const Init&, IsTrusted);
 
-    RefPtr<TouchList> m_touches;
-    RefPtr<TouchList> m_targetTouches;
-    RefPtr<TouchList> m_changedTouches;
+    GCMember<TouchList> m_touches;
+    GCMember<TouchList> m_targetTouches;
+    GCMember<TouchList> m_changedTouches;
 };
 
 } // namespace WebCore

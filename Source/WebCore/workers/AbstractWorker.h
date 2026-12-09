@@ -40,7 +40,7 @@ struct FetchOptions;
 struct WorkerOptions;
 template<typename> class ExceptionOr;
 
-class AbstractWorker : public RefCounted<AbstractWorker>, public EventTarget {
+class AbstractWorker : public RefCounted<AbstractWorker>, public ScriptWrappableEventTarget {
     WTF_MAKE_TZONE_ALLOCATED(AbstractWorker);
 public:
     using RefCounted::ref;

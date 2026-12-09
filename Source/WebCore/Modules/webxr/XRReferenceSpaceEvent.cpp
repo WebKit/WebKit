@@ -28,17 +28,18 @@
 
 #if ENABLE(WEBXR)
 
+#include "JSXRReferenceSpaceEvent.h"
 #include "WebXRReferenceSpace.h"
 #include "WebXRRigidTransform.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(XRReferenceSpaceEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(XRReferenceSpaceEvent);
 
-Ref<XRReferenceSpaceEvent> XRReferenceSpaceEvent::create(const AtomString& type, Init&& initializer, IsTrusted isTrusted)
+XRReferenceSpaceEvent& XRReferenceSpaceEvent::create(const AtomString& type, Init&& initializer, IsTrusted isTrusted)
 {
-    return adoptRef(*new XRReferenceSpaceEvent(type, WTF::move(initializer), isTrusted));
+    return *new XRReferenceSpaceEvent(type, WTF::move(initializer), isTrusted);
 }
 
 XRReferenceSpaceEvent::XRReferenceSpaceEvent(const AtomString& type, Init&& initializer, IsTrusted isTrusted)

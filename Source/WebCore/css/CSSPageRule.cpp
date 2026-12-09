@@ -45,17 +45,15 @@ CSSPageRule::CSSPageRule(StyleRulePage& pageRule, CSSStyleSheet* parent)
 {
 }
 
-CSSPageRule::~CSSPageRule()
-{
-    if (m_propertiesCSSOMWrapper)
-        m_propertiesCSSOMWrapper->clearParentRule();
-}
+CSSPageRule::~CSSPageRule() = default;
 
 CSSPageDescriptors& CSSPageRule::style()
 {
-    if (!m_propertiesCSSOMWrapper)
-        lazyInitialize(m_propertiesCSSOMWrapper, CSSPageDescriptors::create(protect(protect(m_pageRule)->mutableProperties()), protect(*this)));
-    return *m_propertiesCSSOMWrapper;
+    if (auto* wrapper = m_propertiesCSSOMWrapper.get())
+        return *wrapper;
+    auto& wrapper = CSSPageDescriptors::create(protect(protect(m_pageRule)->mutableProperties()), protect(*this));
+    m_propertiesCSSOMWrapper = &wrapper;
+    return wrapper;
 }
 
 String CSSPageRule::selectorText() const
@@ -89,8 +87,8 @@ String CSSPageRule::cssText() const
 void CSSPageRule::reattach(StyleRuleBase& rule)
 {
     m_pageRule = downcast<StyleRulePage>(rule);
-    if (m_propertiesCSSOMWrapper)
-        m_propertiesCSSOMWrapper->reattach(protect(protect(m_pageRule)->mutableProperties()));
+    if (auto* wrapper = m_propertiesCSSOMWrapper.get())
+        wrapper->reattach(protect(protect(m_pageRule)->mutableProperties()));
 }
 
 } // namespace WebCore

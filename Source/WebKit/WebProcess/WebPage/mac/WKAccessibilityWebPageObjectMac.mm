@@ -341,7 +341,7 @@ ALLOW_DEPRECATED_DECLARATIONS_BEGIN
                 // This process hosts a cross-site iframe, and the root view belongs to the main frame,
                 // so let the frame's cache convert using the frame's own screen position.
                 RefPtr localFocusedFrame = [protectedSelf localFocusedFrame];
-                RefPtr document = localFocusedFrame ? localFocusedFrame->document() : nullptr;
+                auto* document = localFocusedFrame ? localFocusedFrame->document() : nullptr;
                 if (CheckedPtr cache = document ? document->axObjectCache() : nullptr)
                     convertedPoint = cache->mapScreenPointToPagePoint(WebCore::IntPoint(point));
             } else {

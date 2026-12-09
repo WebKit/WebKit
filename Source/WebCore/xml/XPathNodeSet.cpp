@@ -31,6 +31,7 @@
 #include "Attribute.h"
 #include "Document.h"
 #include "ElementInlines.h"
+#include "GCRootedMalloc.h"
 #include "NodeTraversal.h"
 #include "XPathUtil.h"
 #include <wtf/Borrow.h>
@@ -41,13 +42,13 @@ namespace WebCore::XPath {
 // assume that we aren't dealing with documents that we cannot even traverse in reasonable time).
 const unsigned traversalSortCutoff = 10000;
 
-NODELETE static inline Node* parentWithDepth(unsigned depth, const Vector<Ref<Node>>& parents)
+NODELETE static inline Node* parentWithDepth(unsigned depth, const Vector<GCPersistent<Node>>& parents)
 {
     ASSERT(parents.size() >= depth + 1);
-    return parents[parents.size() - 1 - depth].ptr();
+    return parents[parents.size() - 1 - depth].get();
 }
 
-static void sortBlock(unsigned from, unsigned to, Vector<Vector<Ref<Node>>>& parentMatrix, bool mayContainAttributeNodes)
+static void sortBlock(unsigned from, unsigned to, Vector<Vector<GCPersistent<Node>>>& parentMatrix, bool mayContainAttributeNodes)
 {
     ASSERT(from + 1 < to); // Should not call this function with less that two nodes to sort.
     unsigned minDepth = UINT_MAX;
@@ -59,7 +60,7 @@ static void sortBlock(unsigned from, unsigned to, Vector<Vector<Ref<Node>>>& par
     
     // Find the common ancestor.
     unsigned commonAncestorDepth = minDepth;
-    RefPtr<Node> commonAncestor;
+    Node* commonAncestor = nullptr;
     while (true) {
         commonAncestor = parentWithDepth(commonAncestorDepth, parentMatrix[from]);
         if (commonAncestorDepth == 0)
@@ -81,13 +82,14 @@ static void sortBlock(unsigned from, unsigned to, Vector<Vector<Ref<Node>>>& par
     if (commonAncestorDepth == minDepth) {
         // One of the nodes is the common ancestor => it is the first in document order.
         // Find it and move it to the beginning.
-        for (unsigned i = from; i < to; ++i)
-            if (commonAncestor.get() == parentMatrix[i][0].ptr()) {
+        for (unsigned i = from; i < to; ++i) {
+            if (commonAncestor == parentMatrix[i][0].get()) {
                 parentMatrix[i].swap(parentMatrix[from]);
                 if (from + 2 < to)
                     sortBlock(from + 1, to, parentMatrix, mayContainAttributeNodes);
                 return;
             }
+        }
     }
 
     if (mayContainAttributeNodes && commonAncestor->isElementNode()) {
@@ -98,7 +100,7 @@ static void sortBlock(unsigned from, unsigned to, Vector<Vector<Ref<Node>>>& par
         unsigned sortedEnd = from;
         // FIXME: namespace nodes are not implemented.
         for (unsigned i = sortedEnd; i < to; ++i) {
-            if (auto* attr = dynamicDowncast<Attr>(parentMatrix[i][0].get()); attr && attr->ownerElement() == commonAncestor)
+            if (auto* attr = dynamicDowncast<Attr>(parentMatrix[i][0]); attr && attr->ownerElement() == commonAncestor)
                 parentMatrix[i].swap(parentMatrix[sortedEnd++]);
         }
         if (sortedEnd != from) {
@@ -110,15 +112,15 @@ static void sortBlock(unsigned from, unsigned to, Vector<Vector<Ref<Node>>>& par
 
     // Children nodes of the common ancestor induce a subdivision of our node-set.
     // Sort it according to this subdivision, and recursively sort each group.
-    HashSet<Ref<Node>> parentNodes;
+    GCRootedHashSet<Node*> parentNodes;
     for (unsigned i = from; i < to; ++i)
-        parentNodes.add(*parentWithDepth(commonAncestorDepth + 1, parentMatrix[i]));
+        parentNodes.add(parentWithDepth(commonAncestorDepth + 1, parentMatrix[i]));
 
     unsigned previousGroupEnd = from;
     unsigned groupEnd = from;
-    for (RefPtr node = commonAncestor->firstChild(); node; node = node->nextSibling()) {
+    for (auto* node = commonAncestor->firstChild(); node; node = node->nextSibling()) {
         // If parentNodes contains the node, perform a linear search to move its children in the node-set to the beginning.
-        if (parentNodes.contains(*node)) {
+        if (parentNodes.contains(node)) {
             for (unsigned i = groupEnd; i < to; ++i)
                 if (parentWithDepth(commonAncestorDepth + 1, parentMatrix[i]) == node)
                     parentMatrix[i].swap(parentMatrix[groupEnd++]);
@@ -129,7 +131,7 @@ static void sortBlock(unsigned from, unsigned to, Vector<Vector<Ref<Node>>>& par
             ASSERT(previousGroupEnd != groupEnd);
             previousGroupEnd = groupEnd;
 #if ASSERT_ENABLED
-            parentNodes.remove(*node);
+            parentNodes.remove(node);
 #endif
         }
     }
@@ -167,26 +169,26 @@ void NodeSet::sortOneTree() const
 
     bool containsAttributeNodes = false;
 
-    Vector<Vector<Ref<Node>>> parentMatrix(nodeCount);
+    Vector<Vector<GCPersistent<Node>>> parentMatrix(nodeCount);
     for (unsigned i = 0; i < nodeCount; ++i) {
         Borrow borrowedParentMatrix = parentMatrix;
         auto& parentsVector = borrowedParentMatrix[i];
-        RefPtr node = m_nodes[i].ptr();
-        parentsVector.append(*node);
-        if (RefPtr attr = dynamicDowncast<Attr>(*node)) {
+        auto* node = m_nodes[i].get();
+        parentsVector.append(node);
+        if (auto* attr = dynamicDowncast<Attr>(*node)) {
             ASSERT(attr->ownerElement());
             if ((node = attr->ownerElement())) {
-                parentsVector.append(*node);
+                parentsVector.append(node);
                 containsAttributeNodes = true;
             }
         }
         while ((node = node->parentNode()))
-            parentsVector.append(*node);
+            parentsVector.append(node);
     }
     sortBlock(0, nodeCount, parentMatrix, containsAttributeNodes);
 
     // It is not possible to just assign the result to m_nodes, because some nodes may get dereferenced and destroyed.
-    Vector<Ref<Node>> sortedNodes(ReserveCapacityTag { }, nodeCount);
+    Vector<GCPersistent<Node>> sortedNodes(ReserveCapacityTag { }, nodeCount);
     for (unsigned i = 0; i < nodeCount; ++i)
         sortedNodes.append(WTF::move(borrow(parentMatrix)[i][0]));
 
@@ -195,9 +197,9 @@ void NodeSet::sortOneTree() const
 
 bool NodeSet::allNodesAreInOneTree() const
 {
-    auto& root = treeRoot(m_nodes.first());
+    auto& root = treeRoot(*m_nodes.first());
     for (auto& node : m_nodes) {
-        if (&treeRoot(node) != &root)
+        if (&treeRoot(*node) != &root)
             return false;
     }
     return true;
@@ -206,26 +208,26 @@ bool NodeSet::allNodesAreInOneTree() const
 // Nodes in different trees have no defined order; keep the trees in first-seen order.
 void NodeSet::sortEachTree() const
 {
-    HashMap<Ref<Node>, unsigned> treeIndices;
+    GCRootedHashMap<Node*, unsigned> treeIndices;
     Vector<NodeSet> trees;
 #if ASSERT_ENABLED
-    HashSet<Ref<Node>> shadowIncludingRoots;
+    GCRootedHashSet<Node*> shadowIncludingRoots;
 #endif
     for (auto& node : borrow(m_nodes)) {
         bool isNewEntry = false;
-        auto treeIndex = treeIndices.ensure(treeRoot(node), [&] {
+        auto treeIndex = treeIndices.ensure(&treeRoot(*node), [&] {
             isNewEntry = true;
             return trees.size();
         }).iterator->value;
         if (isNewEntry) {
             // XPath doesn't cross shadow boundaries, so no two trees share a shadow-including root.
-            ASSERT(shadowIncludingRoots.add(treeRoot(node).shadowIncludingRoot()).isNewEntry);
+            ASSERT(shadowIncludingRoots.add(&treeRoot(*node).shadowIncludingRoot()).isNewEntry);
             trees.constructAndAppend();
         }
-        borrow(trees)[treeIndex].append(node.copyRef());
+        borrow(trees)[treeIndex].append(*node);
     }
 
-    Vector<Ref<Node>> sortedNodes(ReserveCapacityTag { }, m_nodes.size());
+    Vector<GCPersistent<Node>> sortedNodes(ReserveCapacityTag { }, m_nodes.size());
     for (auto& tree : borrow(trees)) {
         tree.sortOneTree();
         sortedNodes.appendVector(tree.m_nodes);
@@ -236,33 +238,34 @@ void NodeSet::sortEachTree() const
 
 void NodeSet::traversalSort() const
 {
-    HashSet<Ref<Node>> nodes;
+    GCRootedHashSet<Node*> nodes;
     bool containsAttributeNodes = false;
 
     unsigned nodeCount = m_nodes.size();
     ASSERT(nodeCount > 1);
     for (auto& node : borrow(m_nodes)) {
-        nodes.add(node.copyRef());
-        if (is<Attr>(node.get()))
+        nodes.add(node.get());
+        if (is<Attr>(*node))
             containsAttributeNodes = true;
     }
 
-    Vector<Ref<Node>> sortedNodes(ReserveCapacityTag { }, nodeCount);
+    Vector<GCPersistent<Node>> sortedNodes(ReserveCapacityTag { }, nodeCount);
 
-    for (RefPtr node = &treeRoot(m_nodes.first()); node; node = NodeTraversal::next(*node)) {
-        if (nodes.contains(*node))
+    for (auto* node = &treeRoot(*m_nodes.first()); node; node = NodeTraversal::next(*node)) {
+        if (nodes.contains(node))
             sortedNodes.append(*node);
 
         if (!containsAttributeNodes)
             continue;
 
-        RefPtr element = dynamicDowncast<Element>(*node);
+        auto* element = dynamicDowncast<Element>(*node);
         if (!element || !element->hasAttributes())
             continue;
 
-        for (auto& attribute : element->attributes()) {
-            RefPtr attr = element->attrIfExists(attribute.name());
-            if (attr && nodes.contains(*attr))
+        Ref elementData = *element->elementData();
+        for (auto& attribute : elementData->attributes()) {
+            auto* attr = WTF::getPtr(element->attrIfExists(attribute.name()));
+            if (attr && nodes.contains(attr))
                 sortedNodes.append(*attr);
         }
     }
@@ -277,7 +280,7 @@ Node* NodeSet::firstNode() const
         return nullptr;
 
     sort(); // FIXME: fully sorting the node-set just to find its first node is wasteful.
-    return m_nodes.at(0).ptr();
+    return m_nodes.at(0).get();
 }
 
 Node* NodeSet::anyNode() const
@@ -285,7 +288,7 @@ Node* NodeSet::anyNode() const
     if (isEmpty())
         return nullptr;
 
-    return m_nodes.at(0).ptr();
+    return m_nodes.at(0).get();
 }
 
 } // namespace WebCore::XPath

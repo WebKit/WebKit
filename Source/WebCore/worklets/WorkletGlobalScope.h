@@ -38,6 +38,7 @@
 #include "WorkerOrWorkletScriptController.h"
 #include <JavaScriptCore/ConsoleMessage.h>
 #include <JavaScriptCore/RuntimeFlags.h>
+#include <WebCore/GCWeak.h>
 #include <wtf/CompletionHandler.h>
 #include <wtf/Deque.h>
 #include <wtf/URL.h>
@@ -117,7 +118,7 @@ private:
     NODELETE const SettingsValues& settingsValues() const LIFETIME_BOUND final { return m_settingsValues; }
     const NetworkLoadPolicy& networkLoadPolicy() const LIFETIME_BOUND final { return m_networkLoadPolicy; }
 
-    WeakPtr<Document, WeakPtrImplWithEventTargetData> m_document;
+    GCWeak<Document, WeakPtrImplWithEventTargetData> m_document;
 
     const Ref<SecurityOrigin> m_topOrigin;
 

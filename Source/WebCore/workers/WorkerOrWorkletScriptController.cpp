@@ -29,6 +29,7 @@
 
 #include "CommonVM.h"
 #include "DedicatedWorkerGlobalScope.h"
+#include "GCAllocation.h"
 #include "InspectorInstrumentation.h"
 #include "JSAudioWorkletGlobalScope.h"
 #include "JSDOMBinding.h"
@@ -126,6 +127,9 @@ WorkerOrWorkletScriptController::WorkerOrWorkletScriptController(WorkerThreadTyp
         }
 
         JSVMClientData::initNormalWorld(m_vm.get(), type);
+
+        if (!isMainThread())
+            setThreadDefaultDOMVM(m_vm.get());
     }
 }
 

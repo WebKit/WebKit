@@ -35,6 +35,7 @@
 #import <WebCore/PageConfiguration.h>
 #import <WebCore/Document.h>
 #import <WebCore/DocumentLoader.h>
+#import <WebCore/GCPersistent.h>
 #import <WebCore/HTMLVideoElement.h>
 #import <WebCore/MediaResourceLoader.h>
 #import <WebCore/NetworkLoadMetrics.h>
@@ -185,7 +186,7 @@ public:
     LocalFrame* frame { nullptr };
     RetainPtr<TestNSURLSessionDataDelegate> delegate;
     RefPtr<MediaResourceLoader> loader;
-    RefPtr<HTMLMediaElement> mediaElement;
+    GCPersistent<HTMLMediaElement> mediaElement;
 
     virtual void SetUp()
     {

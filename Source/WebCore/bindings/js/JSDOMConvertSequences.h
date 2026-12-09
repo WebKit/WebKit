@@ -71,6 +71,23 @@ struct GenericSequenceInnerConverter<IDLInterface<T>> {
     }
 };
 
+template<typename T>
+struct GenericSequenceInnerConverter<IDLGCInterface<T>> {
+    using IDL = IDLGCInterface<T>;
+
+    template<typename Container>
+    static void convert(JSC::ThrowScope& scope, JSC::JSGlobalObject& lexicalGlobalObject, JSC::JSValue value, Container& result)
+    {
+        ASSERT(!scope.exception());
+
+        auto convertedValue = WebCore::convert<IDL>(lexicalGlobalObject, value);
+        if (convertedValue.hasException(scope)) [[unlikely]]
+            return;
+
+        result.append(GCPersistent<T> { convertedValue.releaseReturnValue() });
+    }
+};
+
 template<typename IDL>
 struct GenericSequenceConverter {
     using Result = ConversionResult<IDL>;
@@ -364,15 +381,20 @@ template<typename T, size_t N> struct JSConverter<IDLSequence<T, N>> {
     static constexpr bool needsState = true;
     static constexpr bool needsGlobalObject = true;
 
-    template<typename U, size_t inlineCapacity>
-    static JSC::JSValue convert(JSC::JSGlobalObject& lexicalGlobalObject, JSDOMGlobalObject& globalObject, const Vector<U, inlineCapacity>& vector)
+    template<typename U, size_t inlineCapacity, typename OverflowHandler, size_t minCapacity, typename Malloc>
+    static JSC::JSValue convert(JSC::JSGlobalObject& lexicalGlobalObject, JSDOMGlobalObject& globalObject, const Vector<U, inlineCapacity, OverflowHandler, minCapacity, Malloc>& vector)
     {
         JSC::VM& vm = JSC::getVM(&lexicalGlobalObject);
         auto scope = DECLARE_THROW_SCOPE(vm);
         JSC::MarkedArgumentBuffer list;
         list.ensureCapacity(vector.size());
         for (auto& element : vector) {
-            auto jsValue = toJS<T>(lexicalGlobalObject, globalObject, element);
+            JSC::JSValue jsValue;
+            if constexpr (IsIDLGCInterface<T>::value && std::is_pointer_v<U>) {
+                ASSERT(element);
+                jsValue = toJS<T>(lexicalGlobalObject, globalObject, *element);
+            } else
+                jsValue = toJS<T>(lexicalGlobalObject, globalObject, element);
             RETURN_IF_EXCEPTION(scope, { });
             list.append(jsValue);
         }
@@ -388,15 +410,20 @@ template<typename T, size_t N> struct JSConverter<IDLFrozenArray<T, N>> {
     static constexpr bool needsState = true;
     static constexpr bool needsGlobalObject = true;
 
-    template<typename U, size_t inlineCapacity>
-    static JSC::JSValue convert(JSC::JSGlobalObject& lexicalGlobalObject, JSDOMGlobalObject& globalObject, const Vector<U, inlineCapacity>& vector)
+    template<typename U, size_t inlineCapacity, typename OverflowHandler, size_t minCapacity, typename Malloc>
+    static JSC::JSValue convert(JSC::JSGlobalObject& lexicalGlobalObject, JSDOMGlobalObject& globalObject, const Vector<U, inlineCapacity, OverflowHandler, minCapacity, Malloc>& vector)
     {
         JSC::VM& vm = JSC::getVM(&lexicalGlobalObject);
         auto scope = DECLARE_THROW_SCOPE(vm);
         JSC::MarkedArgumentBuffer list;
         list.ensureCapacity(vector.size());
         for (auto& element : vector) {
-            auto jsValue = toJS<T>(lexicalGlobalObject, globalObject, element);
+            JSC::JSValue jsValue;
+            if constexpr (IsIDLGCInterface<T>::value && std::is_pointer_v<U>) {
+                ASSERT(element);
+                jsValue = toJS<T>(lexicalGlobalObject, globalObject, *element);
+            } else
+                jsValue = toJS<T>(lexicalGlobalObject, globalObject, element);
             RETURN_IF_EXCEPTION(scope, { });
             list.append(jsValue);
         }

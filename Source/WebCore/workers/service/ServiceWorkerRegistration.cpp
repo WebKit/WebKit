@@ -321,7 +321,7 @@ void ServiceWorkerRegistration::showNotification(ScriptExecutionContext& context
     // instead of being shown directly.
     if (serviceWorkerGlobalScope) {
 #if ENABLE(DECLARATIVE_WEB_PUSH)
-        if (RefPtr declarativePushEvent = serviceWorkerGlobalScope->declarativePushEvent()) {
+        if (auto* declarativePushEvent = serviceWorkerGlobalScope->declarativePushEvent()) {
             auto notification = notificationResult.releaseReturnValue();
             if (!notification->navigate().isValid()) {
                 promise->reject(Exception { ExceptionCode::TypeError, "Call to showNotification() while handling a `push` event did not include NotificationOptions that specify a valid defaultAction url"_s });
@@ -334,7 +334,7 @@ void ServiceWorkerRegistration::showNotification(ScriptExecutionContext& context
         }
 #endif
 
-        if (RefPtr pushEvent = serviceWorkerGlobalScope->pushEvent()) {
+        if (auto* pushEvent = serviceWorkerGlobalScope->pushEvent()) {
             auto& globalObject = *promise->globalObject();
             auto& jsPromise = *downcast<JSC::JSPromise>(promise->promise());
             pushEvent->waitUntil(DOMPromise::create(globalObject, jsPromise));

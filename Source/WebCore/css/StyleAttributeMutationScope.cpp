@@ -30,6 +30,6 @@
 namespace WebCore {
 
 unsigned StyleAttributeMutationScope::s_scopeCount = 0;
-StyleAttributeMutationScope* StyleAttributeMutationScope::s_currentScope = nullptr;
+SUPPRESS_UNTRACED_GC_MEMBER StyleAttributeMutationScope* StyleAttributeMutationScope::s_currentScope = nullptr;
 
 } // namespace WebCore

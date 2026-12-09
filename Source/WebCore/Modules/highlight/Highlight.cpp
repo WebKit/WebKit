@@ -29,6 +29,7 @@
 #include "Document.h"
 #include "IDLTypes.h"
 #include "JSDOMSetLike.h"
+#include "JSHighlight.h"
 #include "JSStaticRange.h"
 #include "NodeTraversal.h"
 #include "Range.h"
@@ -41,6 +42,8 @@
 
 namespace WebCore {
 
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(Highlight);
+
 void Highlight::repaintRange(const AbstractRange& range)
 {
     auto sortedRange = makeSimpleRange(range);
@@ -48,8 +51,8 @@ void Highlight::repaintRange(const AbstractRange& range)
         std::swap(sortedRange.start, sortedRange.end);
     // Highlight decorations can paint outside a renderer's ink overflow, so also repaint containing blocks (collected to avoid redundant repaints of shared containers).
     SingleThreadWeakHashSet<RenderBoxModelObject> containingBlocks;
-    for (Ref node : intersectingNodes(sortedRange)) {
-        if (CheckedPtr renderer = node->renderer()) {
+    for (auto& node : intersectingNodes(sortedRange)) {
+        if (CheckedPtr renderer = node.renderer()) {
             renderer->repaint();
             if (CheckedPtr containingBlock = renderer->containingBlock())
                 containingBlocks.add(*containingBlock);
@@ -59,48 +62,73 @@ void Highlight::repaintRange(const AbstractRange& range)
         containingBlock->repaint();
 }
 
-Ref<Highlight> Highlight::create(FixedVector<std::reference_wrapper<AbstractRange>>&& initialRanges)
+Highlight& Highlight::create(FixedVector<GCPersistent<AbstractRange>>&& initialRanges)
 {
-    return adoptRef(*new Highlight(WTF::move(initialRanges)));
+    return *new Highlight(WTF::move(initialRanges));
 }
 
-Highlight::Highlight(FixedVector<std::reference_wrapper<AbstractRange>>&& initialRanges)
+Highlight::~Highlight()
 {
-    m_highlightRanges = WTF::map(initialRanges, [&](std::reference_wrapper<AbstractRange>& range) {
-        return HighlightRange::create(range.get());
+    if (m_highlightRanges.isEmpty())
+        return;
+    deferUntilAfterSweep([highlightRanges = WTF::move(m_highlightRanges), highlightRangesForRenderer = WTF::move(m_highlightRangesForRenderer)] { });
+}
+
+void Highlight::gcClearWeakPointersOfOwnedObjects() const
+{
+    for (auto& highlightRange : m_highlightRanges)
+        gcClearWeakPtrFactories<CanMakeWeakPtr<HighlightRange>>(highlightRange.get());
+}
+
+Highlight::Highlight(FixedVector<GCPersistent<AbstractRange>>&& initialRanges)
+{
+    didConstructUnpinnedGCRoot(this);
+    for (auto& range : initialRanges)
+        m_ranges.append(*this, *range);
+    m_highlightRanges = WTF::map(initialRanges, [&](GCPersistent<AbstractRange>& range) {
+        return HighlightRange::create(*range);
     });
 }
 
 void Highlight::initializeSetLike(DOMSetAdapter& set)
 {
-    for (auto& highlightRange : borrow(m_highlightRanges))
-        set.add<IDLInterface<AbstractRange>>(protect(highlightRange->range()));
+    for (auto& highlightRange : borrow(m_highlightRanges)) {
+        if (auto* range = highlightRange->range())
+            set.add<IDLGCInterface<AbstractRange>>(*range);
+    }
 }
 
 bool Highlight::removeFromSetLike(const AbstractRange& range)
 {
     invalidateHighlightRangesForRenderer();
-    return m_highlightRanges.removeFirstMatching([&range](const Ref<HighlightRange>& current) {
+    bool removed = m_highlightRanges.removeFirstMatching([&range](const Ref<HighlightRange>& current) {
         repaintRange(range);
-        return &current->range() == &range;
+        return current->range() == &range;
     });
+    if (removed)
+        m_ranges.removeFirst(*this, const_cast<AbstractRange&>(range));
+    return removed;
 }
 
 void Highlight::clearFromSetLike()
 {
     invalidateHighlightRangesForRenderer();
-    for (auto& highlightRange : std::exchange(m_highlightRanges, { }))
-        repaintRange(highlightRange->range());
+    for (auto& highlightRange : std::exchange(m_highlightRanges, { })) {
+        if (auto* range = highlightRange->range())
+            repaintRange(*range);
+    }
+    m_ranges.clear(*this);
 }
 
 bool Highlight::addToSetLike(AbstractRange& range)
 {
     invalidateHighlightRangesForRenderer();
     auto index = m_highlightRanges.findIf([&range](const Ref<HighlightRange>& current) {
-        return &current->range() == &range;
+        return current->range() == &range;
     });
     if (index == notFound) {
         repaintRange(range);
+        m_ranges.append(*this, range);
         m_highlightRanges.append(HighlightRange::create(range));
         return true;
     }
@@ -109,8 +137,10 @@ bool Highlight::addToSetLike(AbstractRange& range)
 
 void Highlight::repaint()
 {
-    for (auto& highlightRange : borrow(m_highlightRanges))
-        repaintRange(protect(highlightRange->range()));
+    for (auto& highlightRange : borrow(m_highlightRanges)) {
+        if (auto* range = highlightRange->range())
+            repaintRange(*range);
+    }
 }
 
 void Highlight::setAllRangesNeedPositionUpdate()
@@ -155,7 +185,7 @@ void Highlight::updateHighlightRangesForRendererIfNeeded(Document& document)
 
 const Vector<Ref<HighlightRange>>& Highlight::highlightRangesFor(const RenderObject& renderer)
 {
-    updateHighlightRangesForRendererIfNeeded(protect(renderer.document()));
+    updateHighlightRangesForRendererIfNeeded(renderer.document());
 
     auto it = m_highlightRangesForRenderer.find(renderer);
     if (it == m_highlightRangesForRenderer.end()) {

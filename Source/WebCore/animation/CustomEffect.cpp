@@ -27,18 +27,18 @@
 #include "CustomEffect.h"
 
 #include "CustomEffectCallback.h"
+#include "JSCustomEffect.h"
 #include "ScriptExecutionContext.h"
 #include <JavaScriptCore/Exception.h>
-#include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 using namespace JSC;
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(CustomEffect);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(CustomEffect);
 
-ExceptionOr<Ref<CustomEffect>> CustomEffect::create(Document& document, Ref<CustomEffectCallback>&& callback, Variant<double, EffectTiming>&& options)
+ExceptionOr<CustomEffect&> CustomEffect::create(Document& document, Ref<CustomEffectCallback>&& callback, Variant<double, EffectTiming>&& options)
 {
-    auto customEffect = adoptRef(*new CustomEffect(WTF::move(callback)));
+    auto& customEffect = *new CustomEffect(WTF::move(callback));
 
     auto timing = WTF::switchOn(options,
         [](double duration) -> ExceptionOr<OptionalEffectTiming> {
@@ -66,7 +66,7 @@ ExceptionOr<Ref<CustomEffect>> CustomEffect::create(Document& document, Ref<Cust
     if (timing.hasException())
         return timing.releaseException();
 
-    auto updateTimingResult = customEffect->updateTiming(document, timing.releaseReturnValue());
+    auto updateTimingResult = customEffect.updateTiming(document, timing.releaseReturnValue());
     if (updateTimingResult.hasException())
         return updateTimingResult.releaseException();
 

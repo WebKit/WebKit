@@ -41,7 +41,7 @@
 #import <wtf/GetPtr.h>
 #import <wtf/URL.h>
 
-#define IMPL protect(reinterpret_cast<WebCore::Range*>(_internal))
+#define IMPL reinterpret_cast<WebCore::Range*>(_internal)
 
 @implementation DOMRange
 
@@ -51,7 +51,7 @@
         return;
 
     if (_internal)
-        IMPL->deref();
+        releaseDOMGCObject(_internal);
     [super dealloc];
 }
 
@@ -95,7 +95,7 @@
 {
     WebCore::JSMainThreadNullState state;
     auto range = makeSimpleRange(*IMPL);
-    protect(range.start.document())->updateLayout();
+    range.start.document().updateLayout();
     return plainText(range).createNSString().autorelease();
 }
 
@@ -120,7 +120,7 @@
     WebCore::JSMainThreadNullState state;
     if (!refNode)
         raiseTypeErrorException();
-    raiseOnDOMError(IMPL->setStartBefore(protect(*core(refNode))));
+    raiseOnDOMError(IMPL->setStartBefore(*core(refNode)));
 }
 
 - (void)setStartAfter:(DOMNode *)refNode
@@ -128,7 +128,7 @@
     WebCore::JSMainThreadNullState state;
     if (!refNode)
         raiseTypeErrorException();
-    raiseOnDOMError(IMPL->setStartAfter(protect(*core(refNode))));
+    raiseOnDOMError(IMPL->setStartAfter(*core(refNode)));
 }
 
 - (void)setEndBefore:(DOMNode *)refNode
@@ -136,7 +136,7 @@
     WebCore::JSMainThreadNullState state;
     if (!refNode)
         raiseTypeErrorException();
-    raiseOnDOMError(IMPL->setEndBefore(protect(*core(refNode))));
+    raiseOnDOMError(IMPL->setEndBefore(*core(refNode)));
 }
 
 - (void)setEndAfter:(DOMNode *)refNode
@@ -144,7 +144,7 @@
     WebCore::JSMainThreadNullState state;
     if (!refNode)
         raiseTypeErrorException();
-    raiseOnDOMError(IMPL->setEndAfter(protect(*core(refNode))));
+    raiseOnDOMError(IMPL->setEndAfter(*core(refNode)));
 }
 
 - (void)collapse:(BOOL)toStart
@@ -158,7 +158,7 @@
     WebCore::JSMainThreadNullState state;
     if (!refNode)
         raiseTypeErrorException();
-    raiseOnDOMError(IMPL->selectNode(protect(*core(refNode))));
+    raiseOnDOMError(IMPL->selectNode(*core(refNode)));
 }
 
 - (void)selectNodeContents:(DOMNode *)refNode
@@ -166,7 +166,7 @@
     WebCore::JSMainThreadNullState state;
     if (!refNode)
         raiseTypeErrorException();
-    raiseOnDOMError(IMPL->selectNodeContents(protect(*core(refNode))));
+    raiseOnDOMError(IMPL->selectNodeContents(*core(refNode)));
 }
 
 - (short)compareBoundaryPoints:(unsigned short)how sourceRange:(DOMRange *)sourceRange
@@ -174,7 +174,7 @@
     WebCore::JSMainThreadNullState state;
     if (!sourceRange)
         raiseTypeErrorException();
-    return raiseOnDOMError(IMPL->compareBoundaryPoints(how, protect(*core(sourceRange))));
+    return raiseOnDOMError(IMPL->compareBoundaryPoints(how, *core(sourceRange)));
 }
 
 - (void)deleteContents
@@ -186,13 +186,13 @@
 - (DOMDocumentFragment *)extractContents
 {
     WebCore::JSMainThreadNullState state;
-    return kit(raiseOnDOMError(IMPL->extractContents()).ptr());
+    return kit(&raiseOnDOMError(IMPL->extractContents()));
 }
 
 - (DOMDocumentFragment *)cloneContents
 {
     WebCore::JSMainThreadNullState state;
-    return kit(raiseOnDOMError(IMPL->cloneContents()).ptr());
+    return kit(&raiseOnDOMError(IMPL->cloneContents()));
 }
 
 - (void)insertNode:(DOMNode *)newNode
@@ -208,7 +208,7 @@
     WebCore::JSMainThreadNullState state;
     if (!newParent)
         raiseTypeErrorException();
-    raiseOnDOMError(IMPL->surroundContents(protect(*core(newParent))));
+    raiseOnDOMError(IMPL->surroundContents(*core(newParent)));
 }
 
 - (DOMRange *)cloneRange
@@ -232,7 +232,7 @@
 - (DOMDocumentFragment *)createContextualFragment:(NSString *)html
 {
     WebCore::JSMainThreadNullState state;
-    return kit(raiseOnDOMError(IMPL->createContextualFragment(html)).ptr());
+    return kit(&raiseOnDOMError(IMPL->createContextualFragment(html)));
 }
 
 - (short)compareNode:(DOMNode *)refNode
@@ -240,7 +240,7 @@
     WebCore::JSMainThreadNullState state;
     if (!refNode)
         raiseTypeErrorException();
-    return raiseOnDOMError(IMPL->compareNode(protect(*core(refNode))));
+    return raiseOnDOMError(IMPL->compareNode(*core(refNode)));
 }
 
 - (BOOL)intersectsNode:(DOMNode *)refNode
@@ -248,7 +248,7 @@
     WebCore::JSMainThreadNullState state;
     if (!refNode)
         raiseTypeErrorException();
-    return IMPL->intersectsNode(protect(*core(refNode)));
+    return IMPL->intersectsNode(*core(refNode));
 }
 
 - (short)comparePoint:(DOMNode *)refNode offset:(int)offset
@@ -256,7 +256,7 @@
     WebCore::JSMainThreadNullState state;
     if (!refNode)
         raiseTypeErrorException();
-    return raiseOnDOMError(IMPL->comparePoint(protect(*core(refNode)), offset));
+    return raiseOnDOMError(IMPL->comparePoint(*core(refNode), offset));
 }
 
 - (BOOL)isPointInRange:(DOMNode *)refNode offset:(int)offset
@@ -264,7 +264,7 @@
     WebCore::JSMainThreadNullState state;
     if (!refNode)
         raiseTypeErrorException();
-    return raiseOnDOMError(IMPL->isPointInRange(protect(*core(refNode)), offset));
+    return raiseOnDOMError(IMPL->isPointInRange(*core(refNode), offset));
 }
 
 - (void)expand:(NSString *)unit
@@ -308,14 +308,14 @@ SUPPRESS_NODELETE DOMRange *kit(WebCore::Range* value)
         return wrapper.autorelease();
     auto wrapper = adoptNS([[DOMRange alloc] _init]);
     wrapper->_internal = reinterpret_cast<DOMObjectInternal*>(value);
-    value->ref();
+    retainDOMGCObject(value, *value);
     addDOMWrapper(wrapper.get(), value);
     return wrapper.autorelease();
 }
 
 DOMRange *kit(const std::optional<WebCore::SimpleRange>& value)
 {
-    return kit(createLiveRange(value).get());
+    return kit(createLiveRange(value));
 }
 
 #undef IMPL

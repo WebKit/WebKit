@@ -46,6 +46,8 @@
 #include "EventLoop.h"
 #include "FontLoadRequest.h"
 #include "FrameDestructionObserverInlines.h"
+#include "GCAllocation.h"
+#include "GCMemberTraits.h"
 #include "JSDOMExceptionHandling.h"
 #include "JSDOMGlobalObject.h"
 #include "JSDOMPromiseDeferred.h"
@@ -114,9 +116,9 @@ using namespace Inspector;
 static std::atomic<CrossOriginMode> globalCrossOriginMode { CrossOriginMode::Shared };
 
 static Lock allScriptExecutionContextsMapLock;
-NODELETE static HashMap<ScriptExecutionContextIdentifier, WeakRef<ScriptExecutionContext>>& allScriptExecutionContextsMap() WTF_REQUIRES_LOCK(allScriptExecutionContextsMapLock)
+NODELETE static HashMap<ScriptExecutionContextIdentifier, GCWeak<ScriptExecutionContext>>& allScriptExecutionContextsMap() WTF_REQUIRES_LOCK(allScriptExecutionContextsMapLock)
 {
-    static NeverDestroyed<HashMap<ScriptExecutionContextIdentifier, WeakRef<ScriptExecutionContext>>> contexts;
+    static NeverDestroyed<HashMap<ScriptExecutionContextIdentifier, GCWeak<ScriptExecutionContext>>> contexts;
     ASSERT_WITH_SECURITY_IMPLICATION(allScriptExecutionContextsMapLock.isLocked());
     return contexts;
 }
@@ -182,6 +184,14 @@ void ScriptExecutionContext::removeFromContextsMap()
     allScriptExecutionContextsMap().remove(m_identifier);
 }
 
+void ScriptExecutionContext::removeClearedEntriesFromContextsMap()
+{
+    Locker locker { allScriptExecutionContextsMapLock };
+    allScriptExecutionContextsMap().removeIf([](auto& entry) {
+        return !entry.value;
+    });
+}
+
 #if !ASSERT_ENABLED
 
 inline void ScriptExecutionContext::checkConsistency() const
@@ -192,17 +202,22 @@ inline void ScriptExecutionContext::checkConsistency() const
 
 void ScriptExecutionContext::checkConsistency() const
 {
+    auto isThisOrClearedByGC = [this](ScriptExecutionContext* context) {
+        return context == this || (!context && isDocument());
+    };
+    UNUSED_VARIABLE(isThisOrClearedByGC);
+
     if (isContextThread()) {
         for (auto& messagePort : m_messagePorts)
-            ASSERT(messagePort.scriptExecutionContext() == this);
+            ASSERT(isThisOrClearedByGC(messagePort.scriptExecutionContext()));
     }
 
     for (auto& destructionObserver : m_destructionObservers)
-        ASSERT(destructionObserver.scriptExecutionContext() == this);
+        ASSERT(isThisOrClearedByGC(destructionObserver.scriptExecutionContext()));
 
     // This can run on a GC thread.
     for (SUPPRESS_UNCOUNTED_LOCAL auto& activeDOMObject : m_activeDOMObjects) {
-        ASSERT(activeDOMObject.scriptExecutionContext() == this);
+        ASSERT(isThisOrClearedByGC(activeDOMObject.scriptExecutionContext()));
         activeDOMObject.assertSuspendIfNeededWasCalled();
     }
 }
@@ -211,18 +226,51 @@ void ScriptExecutionContext::checkConsistency() const
 
 ScriptExecutionContext::~ScriptExecutionContext()
 {
+    ASSERT(!m_rejectedPromiseTracker);
+
+    if (isInGCDestructor()) {
+        auto callbacks = WTF::move(m_notificationCallbacks);
+        auto postMessageCompletionHandlers = WTF::move(m_processMessageWithMessagePortsSoonHandlers);
+        auto activeServiceWorker = std::exchange(m_activeServiceWorker, nullptr);
+        auto destructionObservers = std::exchange(m_destructionObservers, { });
+        auto timeouts = WTF::move(m_timeouts);
+        auto databaseContext = std::exchange(m_databaseContext, nullptr);
+        auto contentSecurityPolicy = takeContentSecurityPolicy();
+        if (!callbacks.isEmpty() || !postMessageCompletionHandlers.isEmpty() || activeServiceWorker || !destructionObservers.isEmptyIgnoringNullReferences() || !timeouts.isEmpty() || databaseContext || contentSecurityPolicy) {
+            deferUntilAfterSweep([
+                callbacks = WTF::move(callbacks),
+                postMessageCompletionHandlers = WTF::move(postMessageCompletionHandlers),
+                activeServiceWorker = WTF::move(activeServiceWorker),
+                destructionObservers = WTF::move(destructionObservers),
+                timeouts = WTF::move(timeouts),
+                databaseContext = WTF::move(databaseContext),
+                contentSecurityPolicy = WTF::move(contentSecurityPolicy)
+            ]() mutable {
+                for (auto& callback : callbacks.values())
+                    callback();
+
+                for (auto& completionHandler : postMessageCompletionHandlers)
+                    completionHandler();
+
+                activeServiceWorker = nullptr;
+
+                while (RefPtr destructionObserver = destructionObservers.takeAny())
+                    destructionObserver->contextDestroyed();
+
+                contentSecurityPolicy = nullptr;
+            });
+        }
+        return;
+    }
+
     checkConsistency();
 
 #if ASSERT_ENABLED
     {
         Locker locker { allScriptExecutionContextsMapLock };
-        ASSERT_WITH_MESSAGE(!allScriptExecutionContextsMap().contains(m_identifier), "A ScriptExecutionContext subclass instance implementing postTask should have already removed itself from the map");
+        ASSERT_WITH_MESSAGE(!allScriptExecutionContextsMap().get(m_identifier), "A ScriptExecutionContext subclass instance implementing postTask should have already removed itself from the map");
     }
 #endif // ASSERT_ENABLED
-
-    // Subclasses must destroy RejectedPromiseTracker since it holds a CheckedRef to us and the CheckedPtr counter
-    // lives in the subclass, which has already been destroyed at this point.
-    ASSERT(!m_rejectedPromiseTracker);
 
     m_inScriptExecutionContextDestructor = true;
 
@@ -645,11 +693,11 @@ bool ScriptExecutionContext::dispatchErrorEvent(const String& errorMessage, int 
     if (!jsGlobalObject)
         return false;
 
-    RefPtr<ErrorEvent> errorEvent;
+    ErrorEvent* errorEvent = nullptr;
     if (canIncludeErrorDetails(cachedScript, sourceURL, fromModule))
-        errorEvent = ErrorEvent::create(*jsGlobalObject, errorMessage, sourceURL, lineNumber, columnNumber, { vm(), exception ? exception->value() : JSC::jsNull() });
+        errorEvent = &ErrorEvent::create(*jsGlobalObject, errorMessage, sourceURL, lineNumber, columnNumber, { vm(), exception ? exception->value() : JSC::jsNull() });
     else
-        errorEvent = ErrorEvent::create(*jsGlobalObject, "Script error."_s, { }, 0, 0, { });
+        errorEvent = &ErrorEvent::create(*jsGlobalObject, "Script error."_s, { }, 0, 0, { });
 
     ASSERT(!m_inDispatchErrorEvent);
     m_inDispatchErrorEvent = true;
@@ -963,8 +1011,8 @@ void ScriptExecutionContext::postTaskToResponsibleDocument(Function<void(Documen
         return;
     }
 
-    if (RefPtr document = downcast<WorkletGlobalScope>(*this).responsibleDocument())
-        callback(document.releaseNonNull());
+    if (auto* document = downcast<WorkletGlobalScope>(*this).responsibleDocument())
+        callback(*document);
 }
 
 ClientOrigin ScriptExecutionContext::storageClientOrigin() const
@@ -1021,8 +1069,7 @@ void ScriptExecutionContext::ref()
 {
     switch (m_type) {
     case Type::Document:
-        uncheckedDowncast<Document>(*this).ref();
-        break;
+        return;
     case Type::WorkerOrWorkletGlobalScope:
         uncheckedDowncast<WorkerOrWorkletGlobalScope>(*this).ref();
         break;
@@ -1036,8 +1083,7 @@ void ScriptExecutionContext::deref()
 {
     switch (m_type) {
     case Type::Document:
-        uncheckedDowncast<Document>(*this).deref();
-        break;
+        return;
     case Type::WorkerOrWorkletGlobalScope:
         uncheckedDowncast<WorkerOrWorkletGlobalScope>(*this).deref();
         break;
@@ -1045,6 +1091,29 @@ void ScriptExecutionContext::deref()
         uncheckedDowncast<EmptyScriptExecutionContext>(*this).deref();
         break;
     }
+}
+
+bool GCMemberTraits<ScriptExecutionContext>::isGCObject(const ScriptExecutionContext& context)
+{
+    return context.isDocument();
+}
+
+JSC::JSCell* GCMemberTraits<ScriptExecutionContext>::gcCellForGCObject(const ScriptExecutionContext& context)
+{
+    ASSERT(context.isDocument());
+    return gcCell(uncheckedDowncast<Document>(context));
+}
+
+void GCMemberTraits<ScriptExecutionContext>::ref(ScriptExecutionContext& context)
+{
+    ASSERT(!context.isDocument());
+    context.ref();
+}
+
+void GCMemberTraits<ScriptExecutionContext>::deref(ScriptExecutionContext& context)
+{
+    ASSERT(!context.isDocument());
+    context.deref();
 }
 
 // ScriptExecutionContextDispatcher is not guaranteeing dispatching on its own for workers.

@@ -33,7 +33,7 @@
 namespace WebCore {
 
 class DateTimeNumericFieldElement : public DateTimeFieldElement {
-    WTF_MAKE_TZONE_ALLOCATED(DateTimeNumericFieldElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(DateTimeNumericFieldElement);
 public:
     struct Range {
         Range(int minimum, int maximum)

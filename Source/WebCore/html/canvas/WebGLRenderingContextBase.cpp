@@ -331,10 +331,10 @@ static WebGLRenderingContextBaseSet& activeContexts()
         // WebThread and sometimes from real main thread.
         // Leave this on for non-legacy cases, as this is the base case for current operation where offscreen canvas
         // is not supported or is rarely used.
-        static NeverDestroyed<WebGLRenderingContextBaseSet> s_mainThreadActiveContexts;
+        SUPPRESS_UNTRACED_GC_MEMBER static NeverDestroyed<WebGLRenderingContextBaseSet> s_mainThreadActiveContexts;
         return s_mainThreadActiveContexts.get();
     }
-    static NeverDestroyed<ThreadSpecific<WebGLRenderingContextBaseSet>> s_activeContexts;
+    SUPPRESS_UNTRACED_GC_MEMBER static NeverDestroyed<ThreadSpecific<WebGLRenderingContextBaseSet>> s_activeContexts;
     return *s_activeContexts.get();
 }
 
@@ -343,12 +343,20 @@ static void addActiveContext(WebGLRenderingContextBase& newContext)
     auto& contexts = activeContexts();
     auto maxContextsSize = isMainThread() ? maxActiveContexts : maxActiveWorkerContexts;
     if (contexts.size() >= maxContextsSize) {
-        RefPtr earliest = *std::min_element(contexts.begin(), contexts.end(), [] (auto& a, auto& b) {
-            return a->activeOrdinal() < b->activeOrdinal();
-        });
-        earliest->recycleContext();
-        ASSERT(earliest != &newContext); // This assert is here so we can assert isNewEntry below instead of top-level `!contexts.contains(newContext);`.
-        ASSERT(contexts.size() < maxContextsSize);
+        SUPPRESS_UNCOUNTED_LOCAL WebGLRenderingContextBase* earliest = nullptr;
+        size_t liveContextCount = 0;
+        for (SUPPRESS_UNCOUNTED_LOCAL auto* context : contexts) {
+            if (context->canvasWasFoundDeadByGC())
+                continue;
+            ++liveContextCount;
+            if (!earliest || context->activeOrdinal() < earliest->activeOrdinal())
+                earliest = context;
+        }
+        if (liveContextCount >= maxContextsSize) {
+            RefPtr protectedEarliest = earliest;
+            protectedEarliest->recycleContext();
+            ASSERT(earliest != &newContext); // This assert is here so we can assert isNewEntry below instead of top-level `!contexts.contains(newContext);`.
+        }
     }
     auto result = contexts.add(&newContext);
     ASSERT_UNUSED(result, result.isNewEntry);
@@ -443,7 +451,7 @@ std::unique_ptr<WebGLRenderingContextBase> WebGLRenderingContextBase::create(Can
         return nullptr;
 
     GraphicsClient* graphicsClient = scriptExecutionContext->graphicsClient();
-    RefPtr canvasElement = dynamicDowncast<HTMLCanvasElement>(canvas);
+    auto* canvasElement = dynamicDowncast<HTMLCanvasElement>(canvas);
 
 #if ENABLE(WEBXR)
     if (attributes.xrCompatible)
@@ -494,7 +502,7 @@ WebGLCanvas WebGLRenderingContextBase::canvas()
     if (RefPtr offscreenCanvas = dynamicDowncast<OffscreenCanvas>(base))
         return offscreenCanvas.releaseNonNull();
 #endif
-    return downcast<HTMLCanvasElement>(WTF::move(base));
+    return GCPersistent { downcast<HTMLCanvasElement>(base.get()) };
 }
 
 #if ENABLE(OFFSCREEN_CANVAS)
@@ -3064,7 +3072,7 @@ bool WebGLRenderingContextBase::linkProgramWithoutInvalidatingAttribLocations(We
 void WebGLRenderingContextBase::makeXRCompatible(MakeXRCompatiblePromise&& promise)
 {
     // Returning an exception in these two checks is not part of the spec.
-    RefPtr canvas = htmlCanvas();
+    auto* canvas = htmlCanvas();
     if (!canvas) {
         m_attributes.xrCompatible = false;
         promise.reject(Exception { ExceptionCode::InvalidStateError });
@@ -3080,7 +3088,7 @@ void WebGLRenderingContextBase::makeXRCompatible(MakeXRCompatiblePromise&& promi
 
     // 1. If the requesting document’s origin is not allowed to use the "xr-spatial-tracking"
     // permissions policy, resolve promise and return it.
-    if (!PermissionsPolicy::isFeatureEnabled(PermissionsPolicy::Feature::XRSpatialTracking, protect(canvas->document()).get())) {
+    if (!PermissionsPolicy::isFeatureEnabled(PermissionsPolicy::Feature::XRSpatialTracking, canvas->document())) {
         promise.resolve();
         return;
     }
@@ -3089,7 +3097,7 @@ void WebGLRenderingContextBase::makeXRCompatible(MakeXRCompatiblePromise&& promi
     // 3. Let context be the target WebGLRenderingContextBase object.
     // 4. Ensure an immersive XR device is selected.
     Ref xrSystem = NavigatorWebXR::xr(protect(window->navigator()).get());
-    xrSystem->ensureImmersiveXRDeviceIsSelected([protectedThis = protect(*this), promise = WTF::move(promise), protectedXrSystem = xrSystem] mutable {
+    xrSystem->ensureImmersiveXRDeviceIsSelected([protectedThis = GCPersistent { *this }, promise = WTF::move(promise), protectedXrSystem = xrSystem] mutable {
         auto rejectPromiseWithInvalidStateError = makeScopeExit([&]() {
             protectedThis->m_attributes.xrCompatible = false;
             promise.reject(Exception { ExceptionCode::InvalidStateError });
@@ -3417,7 +3425,13 @@ ExceptionOr<void> WebGLRenderingContextBase::texImageSourceHelper(TexImageFuncti
         return { };
 
     return WTF::visit([this, protectedThis = Ref { *this }, functionID, target, level, internalformat, border, format, type, xoffset, yoffset, zoffset, inputSourceImageRect, depth, unpackImageHeight](auto&& source) {
-        return texImageSource(functionID, target, level, internalformat, border, format, type, xoffset, yoffset, zoffset, inputSourceImageRect, depth, unpackImageHeight, source);
+        auto& unwrappedSource = [&] -> auto& {
+            if constexpr (std::is_pointer_v<decltype(source.get())>)
+                return *source;
+            else
+                return source.get();
+        }();
+        return texImageSource(functionID, target, level, internalformat, border, format, type, xoffset, yoffset, zoffset, inputSourceImageRect, depth, unpackImageHeight, unwrappedSource);
     }, source);
 }
 
@@ -4214,13 +4228,13 @@ ExceptionOr<void> WebGLRenderingContextBase::texElementSubImage2D(GCGLenum targe
     }
 
     return WTF::switchOn(*source,
-        [&](Ref<Element>& element) -> ExceptionOr<void> {
-            RefPtr canvasElement = dynamicDowncast<HTMLCanvasElement>(canvasBase());
+        [&](GCPersistent<Element>& element) -> ExceptionOr<void> {
+            auto* canvasElement = dynamicDowncast<HTMLCanvasElement>(canvasBase());
             if (!canvasElement) {
                 synthesizeGLError(GraphicsContextGL::INVALID_OPERATION, "texElementSubImage2D"_s, "canvas is disconnected."_s);
                 return { };
             }
-            if (auto snapshot = canvasElement->canvasDrawableSnapshot(element))
+            if (auto snapshot = canvasElement->canvasDrawableSnapshot(*element))
                 return texElementSnapshot2D(target, level, xoffset, yoffset, *snapshot, config);
             synthesizeGLError(GraphicsContextGL::INVALID_OPERATION, "texElementSubImage2D"_s, "element is not canvas drawable."_s);
             return { };
@@ -5648,7 +5662,7 @@ ExceptionOr<bool> WebGLRenderingContextBase::validateHTMLCanvasElement(HTMLCanva
 #if ENABLE(VIDEO)
 bool WebGLRenderingContextBase::isProjectionRendererUpload(const HTMLVideoElement& video) const
 {
-    RefPtr canvasElement = dynamicDowncast<HTMLCanvasElement>(canvasBase());
+    auto* canvasElement = dynamicDowncast<HTMLCanvasElement>(canvasBase());
     return canvasElement && canvasElement->isInUserAgentShadowTree() && canvasElement->shadowHost() == &video && video.isSpatialVideoRendererActive();
 }
 
@@ -5759,9 +5773,9 @@ void WebGLRenderingContextBase::scheduleTaskToDispatchContextLostEvent()
         RefPtr protectedThis = weakThis.get();
         if (!protectedThis || protectedThis->isContextStopped() || !protectedThis->isContextLost())
             return;
-        auto event = WebGLContextEvent::create(eventNames().webglcontextlostEvent, Event::CanBubble::No, Event::IsCancelable::Yes, emptyString());
+        auto& event = WebGLContextEvent::create(eventNames().webglcontextlostEvent, Event::CanBubble::No, Event::IsCancelable::Yes, emptyString());
         protect(protectedThis->canvasBase())->dispatchEvent(event);
-        protectedThis->m_contextLostState->restoreRequested = event->defaultPrevented();
+        protectedThis->m_contextLostState->restoreRequested = event.defaultPrevented();
         if (protectedThis->m_contextLostState->mode == RealLostContext && protectedThis->m_contextLostState->restoreRequested)
             protectedThis->maybeRestoreContextSoon();
     });
@@ -5813,7 +5827,7 @@ void WebGLRenderingContextBase::maybeRestoreContext()
             canvas->dispatchEvent(WebGLContextEvent::create(eventNames().webglcontextrestoredEvent, Event::CanBubble::No, Event::IsCancelable::Yes, emptyString()));
             // Notify the render layer to reconfigure the structure of the backing. This causes the backing to
             // start using the new layer contents display delegate from the new context.
-            if (RefPtr htmlCanvas = this->htmlCanvas()) {
+            if (auto* htmlCanvas = this->htmlCanvas()) {
                 CheckedPtr renderBox = htmlCanvas->renderBox();
                 if (renderBox && renderBox->hasAcceleratedCompositing())
                     renderBox->contentChanged(ContentChangeType::Canvas);
@@ -6075,6 +6089,8 @@ void WebGLRenderingContextBase::loseExtensions(LostContextMode mode)
 
 void WebGLRenderingContextBase::forceContextLost()
 {
+    if (canvasWasFoundDeadByGC())
+        return;
     // The context may already be lost, e.g. when the default framebuffer allocation failed
     // before GraphicsContextGL reported the loss.
     if (isContextLost())
@@ -6124,6 +6140,8 @@ static ASCIILiteral debugMessageSeverityToString(GCGLenum severity)
 
 void WebGLRenderingContextBase::addDebugMessage(GCGLenum type, GCGLenum id, GCGLenum severity, std::span<const char8_t> message)
 {
+    if (canvasWasFoundDeadByGC())
+        return;
     if (!shouldPrintToConsole())
         return;
 
@@ -6150,6 +6168,8 @@ void WebGLRenderingContextBase::addDebugMessage(GCGLenum type, GCGLenum id, GCGL
 
 void WebGLRenderingContextBase::didChangeMemoryCost()
 {
+    if (canvasWasFoundDeadByGC())
+        return;
     scheduleMemoryCostUpdate();
 }
 

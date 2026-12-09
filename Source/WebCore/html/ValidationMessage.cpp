@@ -74,8 +74,13 @@ ValidationMessage::ValidationMessage(HTMLElement& element)
 
 ValidationMessage::~ValidationMessage()
 {
+    if (isInGCDestructor())
+        return;
+    auto* element = m_element.get();
+    if (!element)
+        return;
     if (ValidationMessageClient* client = validationMessageClient()) {
-        client->hideValidationMessage(protect(*m_element));
+        client->hideValidationMessage(*element);
         return;
     }
 
@@ -84,7 +89,10 @@ ValidationMessage::~ValidationMessage()
 
 ValidationMessageClient* ValidationMessage::validationMessageClient() const
 {
-    if (Page* page = m_element->document().page())
+    auto* element = m_element.get();
+    if (!element)
+        return nullptr;
+    if (Page* page = element->document().page())
         return page->validationMessageClient();
     return 0;
 }
@@ -105,9 +113,11 @@ void ValidationMessage::updateValidationMessage(HTMLElement& element, const Stri
         // with the validationMessage. However, this behavior is same as Opera
         // and the specification describes such behavior as an example.
         if (!updatedMessage.isEmpty()) {
-            const AtomString& title = m_element->attributeWithoutSynchronization(titleAttr);
-            if (!title.isEmpty())
-                updatedMessage = makeString(updatedMessage, '\n', title);
+            if (auto* currentElement = m_element.get()) {
+                const AtomString& title = currentElement->attributeWithoutSynchronization(titleAttr);
+                if (!title.isEmpty())
+                    updatedMessage = makeString(updatedMessage, '\n', title);
+            }
         }
     }
 
@@ -123,11 +133,13 @@ void ValidationMessage::updateValidationMessage(HTMLElement& element, const Stri
 void ValidationMessage::setMessage(String&& message)
 {
     if (ValidationMessageClient* client = validationMessageClient()) {
+        if (auto* element = m_element.get()) {
 #if PLATFORM(IOS_FAMILY)
-        if (CheckedPtr cache = m_element->document().existingAXObjectCache())
-            cache->onValidationMessageShown(protect(*m_element), message);
+            if (CheckedPtr cache = element->document().existingAXObjectCache())
+                cache->onValidationMessageShown(*element, message);
 #endif
-        client->showValidationMessage(protect(*m_element), WTF::move(message));
+            client->showValidationMessage(*element, WTF::move(message));
+        }
         return;
     }
 
@@ -145,25 +157,29 @@ void ValidationMessage::setMessage(String&& message)
 void ValidationMessage::setMessageDOMAndStartTimer()
 {
     ASSERT(!validationMessageClient());
-    ASSERT(m_messageHeading);
-    ASSERT(m_messageBody);
-    protect(m_messageHeading)->removeChildren();
-    protect(m_messageBody)->removeChildren();
+    auto* messageHeading = m_messageHeading.get();
+    auto* messageBody = m_messageBody.get();
+    ASSERT(messageHeading);
+    ASSERT(messageBody);
+    if (!messageHeading || !messageBody)
+        return;
+    messageHeading->removeChildren();
+    messageBody->removeChildren();
 
-    Ref document = m_messageHeading->document();
+    auto& document = messageHeading->document();
     auto lines = StringView(m_message).split('\n');
     auto it = lines.begin();
     if (it != lines.end()) {
-        protect(m_messageHeading)->setInnerText((*it).toString());
+        messageHeading->setInnerText((*it).toString());
         auto firstBodyLineIterator = ++it;
         for (; it != lines.end(); ++it) {
             if (it != firstBodyLineIterator)
-                protect(m_messageBody)->appendChild(HTMLBRElement::create(document));
-            protect(m_messageBody)->appendChild(Text::create(document, (*it).toString()));
+                messageBody->appendChild(HTMLBRElement::create(document));
+            messageBody->appendChild(Text::create(document, (*it).toString()));
         }
     }
 
-    int magnification = document->page() ? document->page()->settings().validationMessageTimerMagnification() : -1;
+    int magnification = document.page() ? document.page()->settings().validationMessageTimerMagnification() : -1;
     if (magnification <= 0)
         m_timer = nullptr;
     else {
@@ -174,16 +190,18 @@ void ValidationMessage::setMessageDOMAndStartTimer()
 
 void ValidationMessage::adjustBubblePosition()
 {
-    if (!m_bubble)
+    auto* bubble = m_bubble.get();
+    if (!bubble)
         return;
-    if (!m_element->renderer())
+    auto* element = m_element.get();
+    if (!element || !element->renderer())
         return;
-    LayoutRect hostRect = protect(m_element->renderer())->absoluteBoundingBoxRect();
+    LayoutRect hostRect = protect(element->renderer())->absoluteBoundingBoxRect();
     if (hostRect.isEmpty())
         return;
     double hostX = hostRect.x();
     double hostY = hostRect.y();
-    if (CheckedPtr renderer = m_bubble->renderer()) {
+    if (CheckedPtr renderer = bubble->renderer()) {
         if (CheckedPtr container = renderer->containingBlock()) {
             FloatPoint containerLocation = container->localToAbsolute();
             hostX -= containerLocation.x() + container->borderLeft();
@@ -191,68 +209,73 @@ void ValidationMessage::adjustBubblePosition()
         }
     }
 
-    protect(m_bubble)->setInlineStyleProperty(CSSPropertyID::Top, hostY + hostRect.height(), CSSUnitType::Px);
+    bubble->setInlineStyleProperty(CSSPropertyID::Top, hostY + hostRect.height(), CSSUnitType::Px);
     // The 'left' value of ::-webkit-validation-bubble-arrow.
     const int bubbleArrowTopOffset = 32;
     double bubbleX = hostX;
     if (hostRect.width() / 2 < bubbleArrowTopOffset)
         bubbleX = std::max(hostX + hostRect.width() / 2 - bubbleArrowTopOffset, 0.0);
-    protect(m_bubble)->setInlineStyleProperty(CSSPropertyID::Left, bubbleX, CSSUnitType::Px);
+    bubble->setInlineStyleProperty(CSSPropertyID::Left, bubbleX, CSSUnitType::Px);
 }
 
 void ValidationMessage::buildBubbleTree()
 {
     ASSERT(!validationMessageClient());
 
-    if (!m_element->renderer())
+    auto* element = m_element.get();
+    if (!element || !element->renderer())
         return;
 
-    Ref shadowRoot = protect(m_element)->ensureUserAgentShadowRoot();
+    auto& shadowRoot = element->ensureUserAgentShadowRoot();
 
     ScriptDisallowedScope::InMainThread scriptDisallowedScope;
     ScriptDisallowedScope::EventAllowedScope allowedScope(shadowRoot);
 
-    Ref document = m_element->document();
-    m_bubble = HTMLDivElement::create(document.get());
-    shadowRoot->appendChild(protect(*m_bubble));
-    protect(m_bubble)->setUserAgentPart(UserAgentParts::webkitValidationBubble());
+    auto& document = element->document();
+    auto& bubble = HTMLDivElement::create(document);
+    m_bubble = &bubble;
+    shadowRoot.appendChild(bubble);
+    bubble.setUserAgentPart(UserAgentParts::webkitValidationBubble());
     // Need to force position:absolute because RenderMenuList doesn't assume it
     // contains non-absolute or non-fixed renderers as children.
-    protect(m_bubble)->setInlineStyleProperty(CSSPropertyID::Position, CSSValueID::Absolute);
+    bubble.setInlineStyleProperty(CSSPropertyID::Position, CSSValueID::Absolute);
 
-    Ref clipper = HTMLDivElement::create(document.get());
-    protect(m_bubble)->appendChild(clipper);
-    clipper->setUserAgentPart(UserAgentParts::webkitValidationBubbleArrowClipper());
-    Ref bubbleArrow = HTMLDivElement::create(document.get());
-    clipper->appendChild(bubbleArrow);
-    bubbleArrow->setUserAgentPart(UserAgentParts::webkitValidationBubbleArrow());
+    auto& clipper = HTMLDivElement::create(document);
+    bubble.appendChild(clipper);
+    clipper.setUserAgentPart(UserAgentParts::webkitValidationBubbleArrowClipper());
+    auto& bubbleArrow = HTMLDivElement::create(document);
+    clipper.appendChild(bubbleArrow);
+    bubbleArrow.setUserAgentPart(UserAgentParts::webkitValidationBubbleArrow());
 
-    Ref message = HTMLDivElement::create(document.get());
-    protect(m_bubble)->appendChild(message);
-    message->setUserAgentPart(UserAgentParts::webkitValidationBubbleMessage());
-    Ref icon = HTMLDivElement::create(document.get());
-    message->appendChild(icon);
-    icon->setUserAgentPart(UserAgentParts::webkitValidationBubbleIcon());
-    Ref textBlock = HTMLDivElement::create(document.get());
-    message->appendChild(textBlock);
-    textBlock->setUserAgentPart(UserAgentParts::webkitValidationBubbleTextBlock());
-    m_messageHeading = HTMLDivElement::create(document.get());
-    textBlock->appendChild(protect(*m_messageHeading));
-    protect(m_messageHeading)->setUserAgentPart(UserAgentParts::webkitValidationBubbleHeading());
-    m_messageBody = HTMLDivElement::create(document.get());
-    textBlock->appendChild(protect(*m_messageBody));
-    protect(m_messageBody)->setUserAgentPart(UserAgentParts::webkitValidationBubbleBody());
+    auto& message = HTMLDivElement::create(document);
+    bubble.appendChild(message);
+    message.setUserAgentPart(UserAgentParts::webkitValidationBubbleMessage());
+    auto& icon = HTMLDivElement::create(document);
+    message.appendChild(icon);
+    icon.setUserAgentPart(UserAgentParts::webkitValidationBubbleIcon());
+    auto& textBlock = HTMLDivElement::create(document);
+    message.appendChild(textBlock);
+    textBlock.setUserAgentPart(UserAgentParts::webkitValidationBubbleTextBlock());
+    auto& messageHeading = HTMLDivElement::create(document);
+    m_messageHeading = &messageHeading;
+    textBlock.appendChild(messageHeading);
+    messageHeading.setUserAgentPart(UserAgentParts::webkitValidationBubbleHeading());
+    auto& messageBody = HTMLDivElement::create(document);
+    m_messageBody = &messageBody;
+    textBlock.appendChild(messageBody);
+    messageBody.setUserAgentPart(UserAgentParts::webkitValidationBubbleBody());
 
     setMessageDOMAndStartTimer();
 
     // FIXME: Use transition to show the bubble.
-    document->scheduleToAdjustValidationMessagePosition(*this);
+    document.scheduleToAdjustValidationMessagePosition(*this);
 }
 
 void ValidationMessage::requestToHideMessage()
 {
     if (ValidationMessageClient* client = validationMessageClient()) {
-        client->hideValidationMessage(protect(*m_element));
+        if (auto* element = m_element.get())
+            client->hideValidationMessage(*element);
         return;
     }
 
@@ -263,29 +286,34 @@ void ValidationMessage::requestToHideMessage()
 
 bool ValidationMessage::shadowTreeContains(const Node& node) const
 {
-    if (validationMessageClient() || !m_bubble)
+    auto* bubble = m_bubble.get();
+    if (validationMessageClient() || !bubble)
         return false;
-    return &m_bubble->treeScope() == &node.treeScope();
+    return &bubble->treeScope() == &node.treeScope();
 }
 
 void ValidationMessage::deleteBubbleTree()
 {
     ASSERT(!validationMessageClient());
-    if (RefPtr bubble = m_bubble) {
-        Ref shadowRoot = *m_element->userAgentShadowRoot();
-        ScriptDisallowedScope::EventAllowedScope allowedScope(shadowRoot);
-        m_messageHeading = nullptr;
-        m_messageBody = nullptr;
-        shadowRoot->removeChild(*bubble);
-        m_bubble = nullptr;
+    if (auto* bubble = m_bubble.get()) {
+        if (auto* element = m_element.get()) {
+            auto& shadowRoot = *element->userAgentShadowRoot();
+            ScriptDisallowedScope::EventAllowedScope allowedScope(shadowRoot);
+            m_messageHeading = nullptr;
+            m_messageBody = nullptr;
+            shadowRoot.removeChild(*bubble);
+            m_bubble = nullptr;
+        }
     }
     m_message = String();
 }
 
 bool ValidationMessage::isVisible() const
 {
-    if (ValidationMessageClient* client = validationMessageClient())
-        return client->isValidationMessageVisible(protect(*m_element));
+    if (ValidationMessageClient* client = validationMessageClient()) {
+        auto* element = m_element.get();
+        return element && client->isValidationMessageVisible(*element);
+    }
     return !m_message.isEmpty();
 }
 

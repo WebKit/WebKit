@@ -22,6 +22,7 @@
 #include "FormController.h"
 
 #include "FileChooser.h"
+#include "GCWeak.h"
 #include "HTMLFormElement.h"
 #include "HTMLInputElement.h"
 #include "HTMLMaybeFormAssociatedCustomElement.h"
@@ -171,10 +172,9 @@ class FormController::FormKeyGenerator {
 public:
     FormKeyGenerator() = default;
     String formKey(const ValidatedFormListedElement&);
-    void willDeleteForm(HTMLFormElement&);
 
 private:
-    WeakHashMap<HTMLFormElement, String, WeakPtrImplWithEventTargetData> m_formToKeyMap;
+    GCWeakHashMap<HTMLFormElement, String, WeakPtrImplWithEventTargetData> m_formToKeyMap;
     HashMap<String, unsigned> m_formSignatureToNextIndexMap;
 };
 
@@ -206,10 +206,10 @@ static String formSignature(const HTMLFormElement& form)
     ScriptDisallowedScope::InMainThread scriptDisallowedScope;
     unsigned count = 0;
     builder.append(" ["_s);
-    for (Ref element : descendantsOfType<Element>(form)) {
-        if (!shouldBeUsedForFormSignature(element.get()) || element->hasAttributeWithoutSynchronization(HTMLNames::formAttr))
+    for (auto& element : descendantsOfType<Element>(form)) {
+        if (!shouldBeUsedForFormSignature(element) || element.hasAttributeWithoutSynchronization(HTMLNames::formAttr))
             continue;
-        auto& name = element->getNameAttribute();
+        auto& name = element.getNameAttribute();
         if (name.isNull() || name.isEmpty())
             continue;
         builder.append(name, ' ');
@@ -223,7 +223,7 @@ static String formSignature(const HTMLFormElement& form)
 
 String FormController::FormKeyGenerator::formKey(const ValidatedFormListedElement& control)
 {
-    RefPtr form = ownerForm(control);
+    auto* form = ownerForm(control);
     if (!form) {
         static MainThreadNeverDestroyed<String> formKeyForNoOwner(MAKE_STATIC_STRING_IMPL("No owner"));
         return formKeyForNoOwner;
@@ -233,11 +233,6 @@ String FormController::FormKeyGenerator::formKey(const ValidatedFormListedElemen
         auto nextIndex = m_formSignatureToNextIndexMap.add(signature, 0).iterator->value++;
         return makeString(signature, " #"_s, nextIndex);
     }).iterator->value;
-}
-
-void FormController::FormKeyGenerator::willDeleteForm(HTMLFormElement& form)
-{
-    m_formToKeyMap.remove(form);
 }
 
 // ----------------------------------------------------------------------------
@@ -257,21 +252,21 @@ static String formStateSignature()
 
 Vector<AtomString> FormController::formElementsState(const Document& document) const
 {
-    HashMap<AtomString, Vector<Ref<const ValidatedFormListedElement>>> formKeyToControlsMap;
+    HashMap<AtomString, Vector<GCPersistent<const ValidatedFormListedElement>>> formKeyToControlsMap;
 
     {
         // FIXME: We should be saving the state of form controls in shadow trees, too.
         FormKeyGenerator keyGenerator;
-        for (Ref element : descendantsOfType<Element>(document)) {
-            RefPtr control = const_cast<Element&>(element.get()).asValidatedFormListedElement();
+        for (auto& element : descendantsOfType<Element>(document)) {
+            auto* control = const_cast<Element&>(element).asValidatedFormListedElement();
             if (!control || !control->isCandidateForSavingAndRestoringState())
                 continue;
 
             AtomString formKey { keyGenerator.formKey(*control) };
             auto& vector = formKeyToControlsMap.ensure(formKey, [] {
-                return Vector<Ref<const ValidatedFormListedElement>> { };
+                return Vector<GCPersistent<const ValidatedFormListedElement>> { };
             }).iterator->value;
-            vector.append(control.releaseNonNull());
+            vector.append(control);
         }
     }
 
@@ -335,12 +330,6 @@ FormController::SavedFormStateMap FormController::parseStateVector(const Vector<
     }
 }
 
-void FormController::willDeleteForm(HTMLFormElement& form)
-{
-    if (m_formKeyGenerator)
-        m_formKeyGenerator->willDeleteForm(form);
-}
-
 void FormController::restoreControlStateFor(ValidatedFormListedElement& control)
 {
     // We don't save state of a control when shouldSaveAndRestoreFormControlState()
@@ -355,10 +344,10 @@ void FormController::restoreControlStateFor(ValidatedFormListedElement& control)
 
 void FormController::restoreControlStateIn(HTMLFormElement& form)
 {
-    for (Ref element : form.copyValidatedListedElementsVector()) {
-        if (!element->isCandidateForSavingAndRestoringState() || ownerForm(element) != &form)
+    for (auto& element : form.copyValidatedListedElementsVector()) {
+        if (!element->isCandidateForSavingAndRestoringState() || ownerForm(*element) != &form)
             continue;
-        auto state = takeStateForFormElement(element);
+        auto state = takeStateForFormElement(*element);
         if (!state.isEmpty())
             element->restoreFormControlState(state);
     }

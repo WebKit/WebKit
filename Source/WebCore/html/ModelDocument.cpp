@@ -26,6 +26,8 @@
 #include "config.h"
 #include "ModelDocument.h"
 
+#include "GCWeak.h"
+
 #if ENABLE(MODEL_ELEMENT)
 
 #include "Document.h"
@@ -41,6 +43,7 @@
 #include "HTMLNames.h"
 #include "HTMLSourceElement.h"
 #include "HTMLStyleElement.h"
+#include "JSHTMLDocument.h"
 #include "LocalFrame.h"
 #include "LocalFrameLoaderClient.h"
 #include "RawDataDocumentParser.h"
@@ -50,7 +53,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(ModelDocument);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(ModelDocument, HTMLDocument);
 
 using namespace HTMLNames;
 
@@ -73,59 +76,59 @@ private:
     void appendBytes(DocumentWriter&, std::span<const uint8_t>) final;
     void finish() final;
 
-    WeakPtr<HTMLModelElement, WeakPtrImplWithEventTargetData> m_modelElement;
+    GCWeak<HTMLModelElement, WeakPtrImplWithEventTargetData> m_modelElement;
     String m_outgoingReferrer;
 };
 
 void ModelDocumentParser::createDocumentStructure()
 {
-    Ref document = *this->document();
+    auto& document = *this->document();
 
-    auto rootElement = HTMLHtmlElement::create(document);
-    document->appendChild(rootElement);
-    document->setCSSTarget(rootElement.ptr());
+    auto& rootElement = HTMLHtmlElement::create(document);
+    document.appendChild(rootElement);
+    document.setCSSTarget(&rootElement);
 
-    if (document->frame())
-        protect(document->frame())->injectUserScripts(UserScriptInjectionTime::DocumentStart);
+    if (document.frame())
+        protect(document.frame())->injectUserScripts(UserScriptInjectionTime::DocumentStart);
 
-    auto headElement = HTMLHeadElement::create(document);
-    rootElement->appendChild(headElement);
+    auto& headElement = HTMLHeadElement::create(document);
+    rootElement.appendChild(headElement);
 
-    auto metaElement = HTMLMetaElement::create(document);
-    metaElement->setAttributeWithoutSynchronization(nameAttr, "viewport"_s);
-    metaElement->setAttributeWithoutSynchronization(contentAttr, "width=device-width,initial-scale=1"_s);
-    headElement->appendChild(metaElement);
+    auto& metaElement = HTMLMetaElement::create(document);
+    metaElement.setAttributeWithoutSynchronization(nameAttr, "viewport"_s);
+    metaElement.setAttributeWithoutSynchronization(contentAttr, "width=device-width,initial-scale=1"_s);
+    headElement.appendChild(metaElement);
 
-    auto styleElement = HTMLStyleElement::create(document);
+    auto& styleElement = HTMLStyleElement::create(document);
     auto styleContent = "body { background-color: white; text-align: center; }\n"
         "@media (prefers-color-scheme: dark) { body { background-color: rgb(32, 32, 37); } }\n"
         "model { width: 80vw; height: 80vh; }\n"_s;
-    styleElement->setTextContent(styleContent);
-    headElement->appendChild(styleElement);
+    styleElement.setTextContent(styleContent);
+    headElement.appendChild(styleElement);
 
-    auto body = HTMLBodyElement::create(document);
-    rootElement->appendChild(body);
+    auto& body = HTMLBodyElement::create(document);
+    rootElement.appendChild(body);
 
-    auto modelElement = HTMLModelElement::create(HTMLNames::modelTag, document);
-    m_modelElement = modelElement.get();
-    modelElement->setAttributeWithoutSynchronization(interactiveAttr, emptyAtom());
+    auto& modelElement = HTMLModelElement::create(HTMLNames::modelTag, document);
+    m_modelElement = modelElement;
+    modelElement.setAttributeWithoutSynchronization(interactiveAttr, emptyAtom());
 
-    auto sourceElement = HTMLSourceElement::create(HTMLNames::sourceTag, document);
-    sourceElement->setAttributeWithoutSynchronization(srcAttr, AtomString { document->url().string() });
-    if (RefPtr loader = document->loader())
-        sourceElement->setAttributeWithoutSynchronization(typeAttr, AtomString { loader->responseMIMEType() });
+    auto& sourceElement = HTMLSourceElement::create(HTMLNames::sourceTag, document);
+    sourceElement.setAttributeWithoutSynchronization(srcAttr, AtomString { document.url().string() });
+    if (RefPtr loader = document.loader())
+        sourceElement.setAttributeWithoutSynchronization(typeAttr, AtomString { loader->responseMIMEType() });
 
-    modelElement->appendChild(sourceElement);
+    modelElement.appendChild(sourceElement);
 
-    body->appendChild(modelElement);
-    document->setHasVisuallyNonEmptyCustomContent();
+    body.appendChild(modelElement);
+    document.setHasVisuallyNonEmptyCustomContent();
 
-    RefPtr frame = document->frame();
+    RefPtr frame = document.frame();
     if (!frame)
         return;
 
     frame->loader().activeDocumentLoader()->setMainResourceDataBufferingPolicy(DataBufferingPolicy::DoNotBufferData);
-    frame->loader().setOutgoingReferrer(document->encodingParseURL(m_outgoingReferrer));
+    frame->loader().setOutgoingReferrer(document.encodingParseURL(m_outgoingReferrer));
 }
 
 void ModelDocumentParser::appendBytes(DocumentWriter&, std::span<const uint8_t>)
@@ -136,7 +139,7 @@ void ModelDocumentParser::appendBytes(DocumentWriter&, std::span<const uint8_t>)
 
 void ModelDocumentParser::finish()
 {
-    protect(document())->finishedParsing();
+    document()->finishedParsing();
 }
 
 ModelDocument::ModelDocument(LocalFrame* frame, const Settings& settings, const URL& url)

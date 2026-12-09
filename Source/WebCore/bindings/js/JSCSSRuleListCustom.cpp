@@ -49,7 +49,7 @@ bool JSCSSRuleListOwner::isReachableFromOpaqueRoots(JSC::Handle<JSC::Unknown> ha
     // lazily creates the child CSSOM wrapper) may be used here; opaqueRootForGCThread() computes
     // the same root by reading the owner's parent links under that lock instead.
     auto root = jsCSSRuleList->wrapped().opaqueRootForGCThread();
-    if (!root.pointer())
+    if (root.isNull())
         return false;
 
     if (reason) [[unlikely]]

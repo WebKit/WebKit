@@ -34,14 +34,14 @@ class AudioBuffer;
 struct AudioProcessingEventInit;
     
 class AudioProcessingEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(AudioProcessingEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(AudioProcessingEvent);
 public:
-    static Ref<AudioProcessingEvent> create(RefPtr<AudioBuffer>&& inputBuffer, RefPtr<AudioBuffer>&& outputBuffer, double playbackTime)
+    static AudioProcessingEvent& create(RefPtr<AudioBuffer>&& inputBuffer, RefPtr<AudioBuffer>&& outputBuffer, double playbackTime)
     {
-        return adoptRef(*new AudioProcessingEvent(WTF::move(inputBuffer), WTF::move(outputBuffer), playbackTime));
+        return *new AudioProcessingEvent(WTF::move(inputBuffer), WTF::move(outputBuffer), playbackTime);
     }
     
-    NODELETE static Ref<AudioProcessingEvent> create(const AtomString&, AudioProcessingEventInit&&);
+    NODELETE static AudioProcessingEvent& create(const AtomString&, AudioProcessingEventInit&&);
     
     virtual ~AudioProcessingEvent();
 

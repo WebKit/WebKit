@@ -84,7 +84,7 @@ MediaDevices::~MediaDevices() = default;
 void MediaDevices::stop()
 {
     if (m_deviceChangeToken) {
-        RefPtr document = this->document();
+        auto* document = this->document();
         auto* controller = document ? UserMediaController::from(protect(document->page()).get()) : nullptr;
         if (controller)
             controller->removeDeviceChangeObserver(*m_deviceChangeToken);
@@ -150,9 +150,9 @@ bool MediaDevices::computeUserGesturePriviledge(GestureAllowedRequest requestTyp
 
 void MediaDevices::getUserMedia(StreamConstraints&& constraints, Promise&& promise)
 {
-    RefPtr document = this->document();
-    auto audioConstraints = createMediaConstraints(constraints.audio, document.get());
-    auto videoConstraints = createMediaConstraints(constraints.video, document.get());
+    auto* document = this->document();
+    auto audioConstraints = createMediaConstraints(constraints.audio, document);
+    auto videoConstraints = createMediaConstraints(constraints.video, document);
 
     if (!audioConstraints.isValid && !videoConstraints.isValid) {
         promise.reject(ExceptionCode::TypeError, "No constraints provided"_s);
@@ -292,7 +292,7 @@ static bool hasInvalidGetDisplayMediaConstraint(const MediaConstraints& constrai
 
 void MediaDevices::getDisplayMedia(DisplayMediaStreamConstraints&& constraints, Promise&& promise)
 {
-    RefPtr document = this->document();
+    auto* document = this->document();
     if (!document)
         return;
 
@@ -371,11 +371,11 @@ void MediaDevices::exposeDevices(Vector<CaptureDeviceWithCapabilities>&& newDevi
     if (isContextStopped())
         return;
 
-    Ref document = *this->document();
-    if (!document->frame())
+    auto& document = *this->document();
+    if (!document.frame())
         return;
 
-    bool shouldExposeDefaultSpeakerAsSpecificDevice = document->frame()->settings().exposeDefaultSpeakerAsSpecificDeviceEnabled();
+    bool shouldExposeDefaultSpeakerAsSpecificDevice = document.frame()->settings().exposeDefaultSpeakerAsSpecificDeviceEnabled();
     bool canAccessCamera = checkCameraAccess(document);
     bool canAccessMicrophone = checkMicrophoneAccess(document);
     bool canAccessSpeaker = checkSpeakerAccess(document);
@@ -429,7 +429,7 @@ void MediaDevices::exposeDevices(Vector<CaptureDeviceWithCapabilities>&& newDevi
 
 void MediaDevices::enumerateDevices(EnumerateDevicesPromise&& promise)
 {
-    RefPtr document = this->document();
+    auto* document = this->document();
     if (!document)
         return;
 
@@ -465,7 +465,7 @@ MediaTrackSupportedConstraints MediaDevices::getSupportedConstraints()
 
 void MediaDevices::scheduledEventTimerFired()
 {
-    RefPtr document = this->document();
+    auto* document = this->document();
     if (!document)
         return;
 
@@ -486,7 +486,7 @@ ScriptExecutionContext* MediaDevices::scriptExecutionContext() const
 
 void MediaDevices::listenForDeviceChanges()
 {
-    RefPtr document = this->document();
+    auto* document = this->document();
     auto* controller = document ? UserMediaController::from(protect(document->page()).get()) : nullptr;
     if (!controller)
         return;
@@ -538,8 +538,8 @@ void MediaDevices::queueTaskForDeviceChangeEvent(UserActivation userActivation)
     queueTaskKeepingObjectAlive(*this, TaskSource::DOMManipulation, [userActivation](auto& mediaDevices) {
         std::optional<UserGestureIndicator> gestureIndicator;
         if (userActivation == UserActivation::Yes) {
-            RefPtr document = mediaDevices.document();
-            gestureIndicator.emplace(IsProcessingUserGesture::Potentially, document.get(), UserGestureType::Other);
+            auto* document = mediaDevices.document();
+            gestureIndicator.emplace(IsProcessingUserGesture::Potentially, document, UserGestureType::Other);
         }
         mediaDevices.dispatchEvent(Event::create(eventNames().devicechangeEvent, Event::CanBubble::No, Event::IsCancelable::No));
     });

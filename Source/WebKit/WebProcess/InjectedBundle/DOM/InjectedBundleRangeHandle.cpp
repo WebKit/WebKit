@@ -31,6 +31,7 @@
 #include <JavaScriptCore/HeapInlines.h>
 #include <JavaScriptCore/JSCellInlines.h>
 #include <WebCore/BoundaryPointInlines.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/JSRange.h>
 #include <WebCore/NodeInlines.h>
 #include <WebCore/Range.h>
@@ -43,7 +44,7 @@
 namespace WebKit {
 using namespace WebCore;
 
-using DOMRangeHandleCache = HashMap<SingleThreadWeakRef<WebCore::Range>, WeakRef<InjectedBundleRangeHandle>>;
+using DOMRangeHandleCache = SingleThreadGCWeakHashMap<WebCore::Range, WeakRef<InjectedBundleRangeHandle>>;
 
 NODELETE static DOMRangeHandleCache& domRangeHandleCache()
 {
@@ -53,8 +54,8 @@ NODELETE static DOMRangeHandleCache& domRangeHandleCache()
 
 RefPtr<InjectedBundleRangeHandle> InjectedBundleRangeHandle::getOrCreate(JSContextRef context, JSObjectRef object)
 {
-    RefPtr wrapped = JSRange::toWrapped(toJS(context)->vm(), toJS(object));
-    return getOrCreate(wrapped.get());
+    auto* wrapped = JSRange::toWrapped(toJS(context)->vm(), toJS(object));
+    return getOrCreate(wrapped);
 }
 
 RefPtr<InjectedBundleRangeHandle> InjectedBundleRangeHandle::getOrCreate(WebCore::Range* range)
@@ -76,24 +77,24 @@ InjectedBundleRangeHandle::InjectedBundleRangeHandle(WebCore::Range& range)
 
 InjectedBundleRangeHandle::~InjectedBundleRangeHandle()
 {
-    domRangeHandleCache().remove(m_range.get());
+    domRangeHandleCache().remove(*m_range);
 }
 
 Ref<InjectedBundleNodeHandle> InjectedBundleRangeHandle::document()
 {
-    return InjectedBundleNodeHandle::getOrCreate(protect(m_range->startContainer().document()));
+    return InjectedBundleNodeHandle::getOrCreate(m_range->startContainer().document());
 }
 
 String InjectedBundleRangeHandle::text() const
 {
-    auto range = makeSimpleRange(m_range);
-    protect(range.start.document())->updateLayout();
+    auto range = makeSimpleRange(*m_range);
+    range.start.document().updateLayout();
     return plainText(range);
 }
 
 RefPtr<InjectedBundleRangeHandle> createHandle(const std::optional<WebCore::SimpleRange>& range)
 {
-    return InjectedBundleRangeHandle::getOrCreate(createLiveRange(range).get());
+    return InjectedBundleRangeHandle::getOrCreate(createLiveRange(range));
 }
 
 } // namespace WebKit

@@ -64,11 +64,11 @@ bool containsFilenames(const DragDataMap*);
 bool containsHTML(IDataObject*);
 bool containsHTML(const DragDataMap*);
 
-RefPtr<DocumentFragment> fragmentFromFilenames(Document*, const IDataObject*);
-RefPtr<DocumentFragment> fragmentFromFilenames(Document*, const DragDataMap*);
-RefPtr<DocumentFragment> fragmentFromHTML(Document*, IDataObject*);
-RefPtr<DocumentFragment> fragmentFromHTML(Document*, const DragDataMap*);
-Ref<DocumentFragment> fragmentFromCFHTML(Document*, const String& cfhtml);
+DocumentFragment* fragmentFromFilenames(Document*, const IDataObject*);
+DocumentFragment* fragmentFromFilenames(Document*, const DragDataMap*);
+DocumentFragment* fragmentFromHTML(Document*, IDataObject*);
+DocumentFragment* fragmentFromHTML(Document*, const DragDataMap*);
+DocumentFragment& fragmentFromCFHTML(Document*, const String& cfhtml);
 
 String getURL(IDataObject*, DragData::FilenameConversionPolicy, String* title = nullptr);
 String getURL(const DragDataMap*, DragData::FilenameConversionPolicy, String* title = nullptr);

@@ -55,6 +55,8 @@
 #import "FrameDestructionObserverInlines.h"
 #import "FrameIdentifier.h"
 #import "FrameLoader.h"
+#import "GCPersistent.h"
+#import "GCRootedContainers.h"
 #import "HTMLAttachmentElement.h"
 #import "HTMLConverter.h"
 #import "HTMLElement.h"
@@ -151,8 +153,6 @@ const unichar WebThematicBreakCharacter = 0x2E3B; // Horizontal Rule
 static const CGFloat defaultFontSize = 12;
 static const CGFloat minimumFontSize = 1;
 
-using NodeSet = HashSet<Ref<Node>>;
-
 class HTMLConverterCaches {
     WTF_MAKE_TZONE_ALLOCATED(HTMLConverterCaches);
 public:
@@ -166,12 +166,12 @@ public:
     RefPtr<CSSValue> computedStylePropertyForElement(Element&, CSSPropertyID);
     RefPtr<CSSValue> inlineStylePropertyForElement(Element&, CSSPropertyID);
 
-    RefPtr<Node> cacheAncestorsOfStartToBeConverted(const Position&, const Position&);
+    Node* cacheAncestorsOfStartToBeConverted(const Position&, const Position&);
     NODELETE bool isAncestorsOfStartToBeConverted(Node& node) const { return m_ancestorsUnderCommonAncestor.contains(&node); }
 
 private:
-    HashMap<Element*, std::unique_ptr<WebCore::Style::Extractor>> m_computedStyles;
-    NodeSet m_ancestorsUnderCommonAncestor;
+    HashMap<GCPersistent<Element>, std::unique_ptr<WebCore::Style::Extractor>> m_computedStyles;
+    HashSet<GCPersistent<Node>> m_ancestorsUnderCommonAncestor;
 };
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLConverterCaches);
@@ -210,11 +210,11 @@ private:
     SingleThreadWeakPtr<DocumentLoader> m_dataSource;
     const MarkRemoteFrameContentPositions m_markRemoteFrameContentPositions;
 
-    HashMap<Ref<Element>, RetainPtr<NSDictionary>> m_attributesForElements;
-    HashMap<RetainPtr<CFTypeRef>, Ref<Element>> m_textTableFooters;
-    HashMap<Ref<Element>, RetainPtr<NSDictionary>> m_aggregatedAttributesForElements;
-    HashMap<Ref<Element>, RetainPtr<NSPresentationIntent>> m_presentationIntentsForElements;
-    HashMap<Ref<Element>, NSInlinePresentationIntent> m_inlinePresentationIntentsForElements;
+    HashMap<GCPersistent<Element>, RetainPtr<NSDictionary>> m_attributesForElements;
+    HashMap<RetainPtr<CFTypeRef>, GCPersistent<Element>> m_textTableFooters;
+    HashMap<GCPersistent<Element>, RetainPtr<NSDictionary>> m_aggregatedAttributesForElements;
+    HashMap<GCPersistent<Element>, RetainPtr<NSPresentationIntent>> m_presentationIntentsForElements;
+    HashMap<GCPersistent<Element>, NSInlinePresentationIntent> m_inlinePresentationIntentsForElements;
 
     UserSelectNoneStateCache m_userSelectNoneStateCache;
     bool m_ignoreUserSelectNoneContent { false };
@@ -260,7 +260,7 @@ private:
     RetainPtr<NSDictionary> aggregatedAttributesForAncestors(CharacterData&);
     RetainPtr<NSDictionary> aggregatedAttributesForElementAndItsAncestors(Element&);
 
-    RefPtr<Element> _blockLevelElementForNode(Node*);
+    Element* _blockLevelElementForNode(Node*);
 
 #if ENABLE(MULTI_REPRESENTATION_HEIC)
     BOOL _addMultiRepresentationHEICAttachmentForImageElement(HTMLImageElement&);
@@ -300,7 +300,7 @@ HTMLConverter::HTMLConverter(const SimpleRange& range, IgnoreUserSelectNone trea
     , m_end(makeContainerOffsetPosition(range.end))
     , m_markRemoteFrameContentPositions(markRemoteFrameContentPositions)
     , m_userSelectNoneStateCache(ComposedTree)
-    , m_ignoreUserSelectNoneContent(treatment == IgnoreUserSelectNone::Yes && !protect(range.start.document())->quirks().needsToCopyUserSelectNoneQuirk())
+    , m_ignoreUserSelectNoneContent(treatment == IgnoreUserSelectNone::Yes && !range.start.document().quirks().needsToCopyUserSelectNoneQuirk())
     , m_readsAllPresentationIntents(presentationIntentHTMLInterchangeEnabled())
 {
     _attrStr = adoptNS([[NSMutableAttributedString alloc] init]);
@@ -336,13 +336,13 @@ AttributedString HTMLConverter::convert()
     if (m_start > m_end)
         return { };
 
-    RefPtr commonAncestorContainer = _caches->cacheAncestorsOfStartToBeConverted(m_start, m_end);
+    auto* commonAncestorContainer = _caches->cacheAncestorsOfStartToBeConverted(m_start, m_end);
     ASSERT(commonAncestorContainer);
 
     m_dataSource = commonAncestorContainer->document().frame()->loader().documentLoader();
 
-    RefPtr document = commonAncestorContainer->document();
-    if (RefPtr body = document->bodyOrFrameset()) {
+    auto& document = commonAncestorContainer->document();
+    if (auto* body = document.bodyOrFrameset()) {
         if (auto backgroundColor = _colorForElement(*body, CSSPropertyID::BackgroundColor))
             [_documentAttrs setObject:backgroundColor.get() forKey:NSBackgroundColorDocumentAttribute];
     }
@@ -502,7 +502,7 @@ RefPtr<CSSValue> HTMLConverterCaches::inlineStylePropertyForElement(Element& ele
     if (propertyId == CSSPropertyID::Invalid)
         return nullptr;
 
-    RefPtr styledElement = dynamicDowncast<StyledElement>(element);
+    auto* styledElement = dynamicDowncast<StyledElement>(element);
     if (!styledElement)
         return nullptr;
 
@@ -524,9 +524,9 @@ String HTMLConverterCaches::propertyValueForNode(Node& node, CSSPropertyID prope
 {
     using namespace ElementNames;
 
-    RefPtr element = dynamicDowncast<Element>(node);
+    auto* element = dynamicDowncast<Element>(node);
     if (!element) {
-        if (RefPtr parent = node.parentInComposedTree())
+        if (auto* parent = node.parentInComposedTree())
             return propertyValueForNode(*parent, propertyId);
         return String();
     }
@@ -676,7 +676,7 @@ String HTMLConverterCaches::propertyValueForNode(Node& node, CSSPropertyID prope
     }
 
     if (inherit) {
-        if (RefPtr parent = node.parentInComposedTree())
+        if (auto* parent = node.parentInComposedTree())
             return propertyValueForNode(*parent, propertyId);
     }
 
@@ -694,9 +694,9 @@ static inline bool floatValueFromPrimitiveValue(CSSPrimitiveValue& primitiveValu
 
 bool HTMLConverterCaches::floatPropertyValueForNode(Node& node, CSSPropertyID propertyId, float& result)
 {
-    RefPtr element = dynamicDowncast<Element>(node);
+    auto* element = dynamicDowncast<Element>(node);
     if (!element) {
-        if (RefPtr parent = node.parentInComposedTree())
+        if (auto* parent = node.parentInComposedTree())
             return floatPropertyValueForNode(*parent, propertyId, result);
         return false;
     }
@@ -728,7 +728,7 @@ bool HTMLConverterCaches::floatPropertyValueForNode(Node& node, CSSPropertyID pr
     }
 
     if (inherit) {
-        if (RefPtr parent = node.parentInComposedTree())
+        if (auto* parent = node.parentInComposedTree())
             return floatPropertyValueForNode(*parent, propertyId, result);
     }
 
@@ -813,13 +813,13 @@ bool HTMLConverterCaches::elementHasOwnBackgroundColor(Element& element)
     return element.hasTagName(htmlTag) || element.hasTagName(bodyTag) || propertyValueForNode(element, CSSPropertyID::Display).startsWith("table"_s);
 }
 
-RefPtr<Element> HTMLConverter::_blockLevelElementForNode(Node* node)
+Element* HTMLConverter::_blockLevelElementForNode(Node* node)
 {
-    RefPtr element = dynamicDowncast<Element>(node);
+    auto* element = dynamicDowncast<Element>(node);
     if (!element)
         element = node->parentElement();
     if (element && !_caches->isBlockElement(*element))
-        element = _blockLevelElementForNode(protect(element->parentInComposedTree()));
+        element = _blockLevelElementForNode(element->parentInComposedTree());
     return element;
 }
 
@@ -828,7 +828,7 @@ static Color normalizedColor(Color color, bool ignoreDefaultColor, Element& elem
     if (!ignoreDefaultColor)
         return color;
 
-    bool useDarkAppearance = protect(element.document())->useDarkAppearance(protect(element.existingComputedStyle()));
+    bool useDarkAppearance = element.document().useDarkAppearance(protect(element.existingComputedStyle()));
     if (useDarkAppearance && Color::isWhiteColor(color))
         return Color();
 
@@ -840,9 +840,9 @@ static Color normalizedColor(Color color, bool ignoreDefaultColor, Element& elem
 
 Color HTMLConverterCaches::colorPropertyValueForNode(Node& node, CSSPropertyID propertyId)
 {
-    RefPtr element = dynamicDowncast<Element>(node);
+    auto* element = dynamicDowncast<Element>(node);
     if (!element) {
-        if (RefPtr parent = node.parentInComposedTree())
+        if (auto* parent = node.parentInComposedTree())
             return colorPropertyValueForNode(*parent, propertyId);
         return Color();
     }
@@ -866,7 +866,7 @@ Color HTMLConverterCaches::colorPropertyValueForNode(Node& node, CSSPropertyID p
         break;
     case CSSPropertyID::BackgroundColor:
         if (!elementHasOwnBackgroundColor(*element)) {
-            if (RefPtr parentElement = node.parentElement()) {
+            if (auto* parentElement = node.parentElement()) {
                 if (!elementHasOwnBackgroundColor(*parentElement))
                     inherit = true;
             }
@@ -877,7 +877,7 @@ Color HTMLConverterCaches::colorPropertyValueForNode(Node& node, CSSPropertyID p
     }
 
     if (inherit) {
-        if (RefPtr parent = node.parentInComposedTree())
+        if (auto* parent = node.parentInComposedTree())
             return colorPropertyValueForNode(*parent, propertyId);
     }
 
@@ -1046,7 +1046,7 @@ NSDictionary *HTMLConverter::computedAttributesForElement(Element& element)
             [attrs setObject:shadow.get() forKey:NSShadowAttributeName];
     }
 
-    RefPtr blockElement = _blockLevelElementForNode(&element);
+    auto* blockElement = _blockLevelElementForNode(&element);
     if (&element != blockElement && [_writingDirectionArray count] > 0)
         [attrs setObject:[NSArray arrayWithArray:_writingDirectionArray.get()] forKey:NSWritingDirectionAttributeName];
 
@@ -1058,14 +1058,14 @@ NSDictionary *HTMLConverter::computedAttributesForElement(Element& element)
     }
 
     if (blockElement) {
-        Ref coreBlockElement = *blockElement;
+        auto& coreBlockElement = *blockElement;
         RetainPtr<NSMutableParagraphStyle> paragraphStyle = adoptNS([defaultParagraphStyle() mutableCopy]);
         unsigned heading = 0;
-        if (RefPtr headingElement = dynamicDowncast<HTMLHeadingElement>(coreBlockElement))
+        if (auto* headingElement = dynamicDowncast<HTMLHeadingElement>(coreBlockElement))
             heading = headingElement->level();
-        else if (!m_readsAllPresentationIntents && coreBlockElement->hasTagName(blockquoteTag) && _topPresentationIntent)
+        else if (!m_readsAllPresentationIntents && coreBlockElement.hasTagName(blockquoteTag) && _topPresentationIntent)
             [attrs setObject:_topPresentationIntent.get() forKey:NSPresentationIntentAttributeName];
-        bool isParagraph = coreBlockElement->hasTagName(pTag) || coreBlockElement->hasTagName(liTag) || heading || coreBlockElement->hasTagName(blockquoteTag);
+        bool isParagraph = coreBlockElement.hasTagName(pTag) || coreBlockElement.hasTagName(liTag) || heading || coreBlockElement.hasTagName(blockquoteTag);
 
         String textAlign = _caches->propertyValueForNode(coreBlockElement, CSSPropertyID::TextAlign);
         if (textAlign.length()) {
@@ -1124,7 +1124,7 @@ NSDictionary *HTMLConverter::computedAttributesForElement(Element& element)
 
 NSDictionary* HTMLConverter::attributesForElement(Element& element)
 {
-    auto& attributes = m_attributesForElements.add(element, nullptr).iterator->value;
+    auto& attributes = m_attributesForElements.add(&element, nullptr).iterator->value;
     if (!attributes)
         attributes = computedAttributesForElement(element);
     return attributes.get();
@@ -1132,7 +1132,7 @@ NSDictionary* HTMLConverter::attributesForElement(Element& element)
 
 RetainPtr<NSDictionary> HTMLConverter::aggregatedAttributesForAncestors(CharacterData& node)
 {
-    RefPtr ancestor = node.parentInComposedTree();
+    auto* ancestor = node.parentInComposedTree();
     while (ancestor && !is<Element>(*ancestor))
         ancestor = ancestor->parentInComposedTree();
     if (!ancestor)
@@ -1142,14 +1142,14 @@ RetainPtr<NSDictionary> HTMLConverter::aggregatedAttributesForAncestors(Characte
 
 RetainPtr<NSDictionary> HTMLConverter::aggregatedAttributesForElementAndItsAncestors(Element& element)
 {
-    auto& cachedAttributes = m_aggregatedAttributesForElements.add(element, nullptr).iterator->value;
+    auto& cachedAttributes = m_aggregatedAttributesForElements.add(&element, nullptr).iterator->value;
     if (cachedAttributes)
         return cachedAttributes.get();
 
     RetainPtr<NSDictionary> attributesForCurrentElement = attributesForElement(element);
     ASSERT(attributesForCurrentElement);
 
-    RefPtr ancestor = element.parentInComposedTree();
+    auto* ancestor = element.parentInComposedTree();
     while (ancestor && !is<Element>(*ancestor))
         ancestor = ancestor->parentInComposedTree();
 
@@ -1160,7 +1160,7 @@ RetainPtr<NSDictionary> HTMLConverter::aggregatedAttributesForElementAndItsAnces
 
     RetainPtr<NSMutableDictionary> attributesForAncestors = adoptNS([aggregatedAttributesForElementAndItsAncestors(downcast<Element>(*ancestor)) mutableCopy]);
     [attributesForAncestors addEntriesFromDictionary:attributesForCurrentElement];
-    m_aggregatedAttributesForElements.set(element, attributesForAncestors);
+    m_aggregatedAttributesForElements.set(&element, attributesForAncestors);
 
     return attributesForAncestors;
 }
@@ -1358,7 +1358,7 @@ BOOL HTMLConverter::_addAttachmentForElement(Element& element, NSURL *url, BOOL 
 #if ENABLE(MULTI_REPRESENTATION_HEIC)
         if ([fileWrapper isRegularFile]) {
             if (RetainPtr data = [fileWrapper regularFileContents]) {
-                RefPtr imageElement = dynamicDowncast<HTMLImageElement>(element);
+                auto* imageElement = dynamicDowncast<HTMLImageElement>(element);
                 if (imageElement && imageElement->isMultiRepresentationHEIC())
                     attachment = adoptNS([[PlatformNSAdaptiveImageGlyph alloc] initWithImageContent:data.get()]);
                 if (attachment)
@@ -1676,7 +1676,7 @@ void HTMLConverter::_processHeadElement(Element& element)
 {
     // FIXME: Should gather data from other sources e.g. Word, but for that we would need to be able to get comments from DOM
 
-    for (RefPtr child = Traversal<HTMLMetaElement>::firstChild(element); child; child = Traversal<HTMLMetaElement>::nextSibling(*child)) {
+    for (auto* child = Traversal<HTMLMetaElement>::firstChild(element); child; child = Traversal<HTMLMetaElement>::nextSibling(*child)) {
         RetainPtr name = child->name().createNSString();
         RetainPtr content = child->content().createNSString();
         if (name && content)
@@ -1760,7 +1760,7 @@ static NSInteger headerLevelForElement(const Element& element)
 {
     if (auto level = parseHTMLInteger(element.attributeWithoutSynchronization(aria_levelAttr)); level && *level > 0)
         return std::min(*level, 6);
-    if (RefPtr headingElement = dynamicDowncast<HTMLHeadingElement>(element))
+    if (auto* headingElement = dynamicDowncast<HTMLHeadingElement>(element))
         return headingElement->level();
     // The default level for role="heading".
     return 2;
@@ -1790,11 +1790,11 @@ static NSInteger listItemOrdinalForElement(const Element& element)
     if (auto value = listItemValueForElement(element))
         return *value;
 
-    RefPtr orderedList = dynamicDowncast<HTMLOListElement>(element.parentElement());
+    auto* orderedList = dynamicDowncast<HTMLOListElement>(element.parentElement());
     NSInteger increment = orderedList && orderedList->isReversed() ? -1 : 1;
 
     NSInteger itemsBefore = 0;
-    for (RefPtr sibling = element.previousElementSibling(); sibling; sibling = sibling->previousElementSibling()) {
+    for (auto* sibling = element.previousElementSibling(); sibling; sibling = sibling->previousElementSibling()) {
         if (!isListItemElement(*sibling))
             continue;
         ++itemsBefore;
@@ -1808,7 +1808,7 @@ static NSInteger listItemOrdinalForElement(const Element& element)
     else if (orderedList && orderedList->isReversed()) {
         // HTMLOListElement::start() counts list item renderers, which this item does not have.
         start = itemsBefore + 1;
-        for (RefPtr sibling = element.nextElementSibling(); sibling; sibling = sibling->nextElementSibling()) {
+        for (auto* sibling = element.nextElementSibling(); sibling; sibling = sibling->nextElementSibling()) {
             if (isListItemElement(*sibling))
                 ++start;
         }
@@ -1835,7 +1835,7 @@ static String languageHintForCodeBlockElement(const Element& element)
         return languageHint;
 
     // <pre><code class="language-x"> is the CommonMark form.
-    if (RefPtr codeElement = codeElementOfCodeBlock(element))
+    if (auto* codeElement = codeElementOfCodeBlock(element))
         return languageHintFromClassAttribute(*codeElement);
     return { };
 }
@@ -1916,17 +1916,17 @@ static std::optional<BlockPresentationIntent> blockPresentationIntentForElement(
 // An element's intent is its own intent nested inside its parent's, or its parent's if the element has none.
 RetainPtr<NSPresentationIntent> HTMLConverter::_presentationIntentForElement(Element& element)
 {
-    if (auto cachedIntent = m_presentationIntentsForElements.getOptional(element))
+    if (auto cachedIntent = m_presentationIntentsForElements.getOptional(&element))
         return *cachedIntent;
 
     RetainPtr<NSPresentationIntent> parentIntent;
-    if (RefPtr parent = element.parentElementInComposedTree())
+    if (auto* parent = element.parentElementInComposedTree())
         parentIntent = _presentationIntentForElement(*parent);
 
     RetainPtr intent = _createPresentationIntentForElement(element, parentIntent);
     if (!intent)
         intent = parentIntent;
-    m_presentationIntentsForElements.add(element, intent);
+    m_presentationIntentsForElements.add(&element, intent);
     return intent;
 }
 
@@ -1968,11 +1968,11 @@ static NSInlinePresentationIntent inlinePresentationIntentForElement(const Eleme
 // An element's inline intent combines its own inline intent with its ancestors'.
 NSInlinePresentationIntent HTMLConverter::_inlinePresentationIntentForElement(Element& element)
 {
-    if (auto iterator = m_inlinePresentationIntentsForElements.find(element); iterator != m_inlinePresentationIntentsForElements.end())
+    if (auto iterator = m_inlinePresentationIntentsForElements.find(&element); iterator != m_inlinePresentationIntentsForElements.end())
         return iterator->value;
 
     NSInlinePresentationIntent intent = 0;
-    if (RefPtr parent = element.parentElementInComposedTree())
+    if (auto* parent = element.parentElementInComposedTree())
         intent = _inlinePresentationIntentForElement(*parent);
 
     auto elementIntent = inlinePresentationIntentForElement(element);
@@ -1983,7 +1983,7 @@ NSInlinePresentationIntent HTMLConverter::_inlinePresentationIntentForElement(El
             elementIntent &= ~NSInlinePresentationIntentCode;
     }
     intent |= elementIntent;
-    m_inlinePresentationIntentsForElements.add(element, intent);
+    m_inlinePresentationIntentsForElements.add(&element, intent);
     return intent;
 }
 
@@ -2014,9 +2014,9 @@ void HTMLConverter::_addLinkForElement(Element& element, NSRange range)
     RetainPtr urlString = element.getAttribute(hrefAttr).createNSString();
     RetainPtr strippedString = [urlString stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
     if (urlString && [urlString length] > 0 && strippedString && [strippedString length] > 0 && ![strippedString hasPrefix:@"#"]) {
-        RetainPtr url = protect(element.document())->encodingParseURL(urlString.get()).createNSURL();
+        RetainPtr url = element.document().encodingParseURL(urlString.get()).createNSURL();
         if (!url)
-            url = protect(element.document())->encodingParseURL(strippedString.get()).createNSURL();
+            url = element.document().encodingParseURL(strippedString.get()).createNSURL();
         if (!url)
             url = [NSURL _web_URLWithString:strippedString.get() relativeToURL:nil];
         [_attrStr addAttribute:NSLinkAttributeName value:url ? (id)url.get() : (id)urlString.get() range:range];
@@ -2035,12 +2035,12 @@ void HTMLConverter::_addTableForElement(Element *tableElement)
 
     if (tableElement) {
         ASSERT(tableElement);
-        Ref coreTableElement = *tableElement;
+        auto& coreTableElement = *tableElement;
 
-        RetainPtr cellSpacing = coreTableElement->getAttribute(cellspacingAttr).createNSString();
+        RetainPtr cellSpacing = coreTableElement.getAttribute(cellspacingAttr).createNSString();
         if (cellSpacing && [cellSpacing length] > 0 && ![cellSpacing hasSuffix:@"%"])
             cellSpacingVal = [cellSpacing floatValue];
-        RetainPtr cellPadding = coreTableElement->getAttribute(cellpaddingAttr).createNSString();
+        RetainPtr cellPadding = coreTableElement.getAttribute(cellpaddingAttr).createNSString();
         if (cellPadding && [cellPadding length] > 0 && ![cellPadding hasSuffix:@"%"])
             cellPaddingVal = [cellPadding floatValue];
 
@@ -2084,7 +2084,7 @@ void HTMLConverter::_addTableCellForElement(Element* element)
     RetainPtr<NSTextTableBlock> block;
 
     if (element) {
-        if (RefPtr tableCellElement = dynamicDowncast<HTMLTableCellElement>(*element)) {
+        if (auto* tableCellElement = dynamicDowncast<HTMLTableCellElement>(*element)) {
             rowSpan = tableCellElement->rowSpan();
             if (rowSpan < 1)
                 rowSpan = 1;
@@ -2137,18 +2137,18 @@ BOOL HTMLConverter::_processElement(Element& element, NSInteger depth)
         }
     }
     if (displayValue == "table"_s || (![_textTables count] && displayValue == "table-row-group"_s)) {
-        RefPtr tableElement = &element;
+        auto* tableElement = &element;
         if (displayValue == "table-row-group"_s) {
             // If we are starting in medias res, the first thing we see may be the tbody, so go up to the table
-            tableElement = _blockLevelElementForNode(protect(element.parentInComposedTree()));
+            tableElement = _blockLevelElementForNode(element.parentInComposedTree());
             if (!tableElement || _caches->propertyValueForNode(*tableElement, CSSPropertyID::Display) != "table"_s)
                 tableElement = &element;
         }
         while ([_textTables count] > [_textBlocks count])
             _addTableCellForElement(nil);
-        _addTableForElement(tableElement.get());
+        _addTableForElement(tableElement);
     } else if (displayValue == "table-footer-group"_s && [_textTables count] > 0) {
-        m_textTableFooters.add((__bridge CFTypeRef)[_textTables lastObject], element);
+        m_textTableFooters.add((__bridge CFTypeRef)[_textTables lastObject], &element);
         retval = NO;
     } else if (displayValue == "table-row"_s && [_textTables count] > 0) {
         auto color = _colorForElement(element, CSSPropertyID::BackgroundColor);
@@ -2160,7 +2160,7 @@ BOOL HTMLConverter::_processElement(Element& element, NSInteger depth)
             _addTableForElement(nil);
         _addTableCellForElement(&element);
 #if ENABLE(ATTACHMENT_ELEMENT)
-    } else if (RefPtr attachment = dynamicDowncast<HTMLAttachmentElement>(element)) {
+    } else if (auto* attachment = dynamicDowncast<HTMLAttachmentElement>(element)) {
         if (attachment->file()) {
             RetainPtr url = [NSURL fileURLWithPath:attachment->file()->path().createNSString().get()];
             if (url)
@@ -2168,14 +2168,15 @@ BOOL HTMLConverter::_processElement(Element& element, NSInteger depth)
         }
         retval = NO;
 #endif
-    } else if (RefPtr imageElement = dynamicDowncast<HTMLImageElement>(element)) {
+    } else if (is<HTMLImageElement>(element)) {
 #if ENABLE(MULTI_REPRESENTATION_HEIC)
-        if (imageElement->isMultiRepresentationHEIC())
-            retval = !_addMultiRepresentationHEICAttachmentForImageElement(*imageElement);
+        auto& imageElement = downcast<HTMLImageElement>(element);
+        if (imageElement.isMultiRepresentationHEIC())
+            retval = !_addMultiRepresentationHEICAttachmentForImageElement(imageElement);
 #endif
         RetainPtr urlString = element.imageSourceURL().createNSString();
         if (retval && urlString && [urlString length] > 0) {
-            RetainPtr url = protect(element.document())->encodingParseURL(urlString.get()).createNSURL();
+            RetainPtr url = element.document().encodingParseURL(urlString.get()).createNSURL();
             if (!url)
                 url = [NSURL _web_URLWithString:[urlString stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]] relativeToURL:nil];
 #if PLATFORM(IOS_FAMILY)
@@ -2195,21 +2196,21 @@ BOOL HTMLConverter::_processElement(Element& element, NSInteger depth)
             RetainPtr<NSURL> baseURL;
             RetainPtr<NSURL> url;
             if (baseString && [baseString length] > 0) {
-                baseURL = protect(element.document())->encodingParseURL(baseString.get()).createNSURL();
+                baseURL = element.document().encodingParseURL(baseString.get()).createNSURL();
                 if (!baseURL)
                     baseURL = [NSURL _web_URLWithString:[baseString stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]] relativeToURL:nil];
             }
             if (baseURL)
                 url = [NSURL _web_URLWithString:[urlString stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]] relativeToURL:baseURL.get()];
             if (!url)
-                url = protect(element.document())->encodingParseURL(urlString.get()).createNSURL();
+                url = element.document().encodingParseURL(urlString.get()).createNSURL();
             if (!url)
                 url = [NSURL _web_URLWithString:[urlString stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]] relativeToURL:nil];
             if (url)
                 retval = !_addAttachmentForElement(element, url.get(), isBlockLevel, NO);
         }
-    } else if (RefPtr frameElement = dynamicDowncast<HTMLFrameElementBase>(element)) {
-        if (RefPtr contentDocument = frameElement->contentDocument()) {
+    } else if (auto* frameElement = dynamicDowncast<HTMLFrameElementBase>(element)) {
+        if (auto* contentDocument = frameElement->contentDocument()) {
             _traverseNode(*contentDocument, depth + 1, true /* embedded */);
             retval = NO;
         } else if (RefPtr remoteFrame = dynamicDowncast<RemoteFrame>(frameElement->contentFrame())) {
@@ -2218,7 +2219,7 @@ BOOL HTMLConverter::_processElement(Element& element, NSInteger depth)
             retval = NO;
         }
     } else if (element.hasTagName(brTag)) {
-        RefPtr blockElement = _blockLevelElementForNode(protect(element.parentInComposedTree()));
+        auto* blockElement = _blockLevelElementForNode(element.parentInComposedTree());
         RetainPtr breakClass = element.getAttribute(classAttr).createNSString();
         RetainPtr blockTag = blockElement ? blockElement->tagName().createNSString() : nil;
         BOOL isExtraBreak = [AppleInterchangeNewline.createNSString() isEqualToString:breakClass.get()];
@@ -2246,7 +2247,7 @@ BOOL HTMLConverter::_processElement(Element& element, NSInteger depth)
         if (CheckedPtr renderer = element.renderer())
             textList.styleType = renderer->style().listStyleType();
 
-        if (RefPtr olElement = dynamicDowncast<HTMLOListElement>(element))
+        if (auto* olElement = dynamicDowncast<HTMLOListElement>(element))
             textList.startingItemNumber = olElement->start();
         else
             textList.startingItemNumber = 1;
@@ -2255,7 +2256,7 @@ BOOL HTMLConverter::_processElement(Element& element, NSInteger depth)
     } else if (element.hasTagName(qTag)) {
         _addQuoteForElement(element, YES, _quoteLevel++);
     } else if (element.hasTagName(inputTag)) {
-        if (RefPtr inputElement = dynamicDowncast<HTMLInputElement>(element)) {
+        if (auto* inputElement = dynamicDowncast<HTMLInputElement>(element)) {
             if (inputElement->type() == textAtom()) {
                 RetainPtr value = inputElement->value()->createNSString();
                 if (value && [value length] > 0)
@@ -2263,7 +2264,7 @@ BOOL HTMLConverter::_processElement(Element& element, NSInteger depth)
             }
         }
     } else if (element.hasTagName(textareaTag)) {
-        if (RefPtr textAreaElement = dynamicDowncast<HTMLTextAreaElement>(element)) {
+        if (auto* textAreaElement = dynamicDowncast<HTMLTextAreaElement>(element)) {
             RetainPtr value = textAreaElement->value()->createNSString();
             if (value && [value length] > 0)
                 _addValue(value.get(), element);
@@ -2406,7 +2407,7 @@ void HTMLConverter::_exitElement(Element& element, NSInteger depth, NSUInteger s
     range = NSMakeRange(startIndex, [_attrStr length] - startIndex);
     if (displayValue == "table"_s && [_textTables count] > 0) {
         NSTextTable *key = [_textTables lastObject];
-        RefPtr footer = m_textTableFooters.get((__bridge CFTypeRef)key);
+        auto* footer = m_textTableFooters.get((__bridge CFTypeRef)key);
         while ([_textTables count] < [_textBlocks count] + 1)
             [_textBlocks removeLastObject];
         if (footer) {
@@ -2552,7 +2553,7 @@ void HTMLConverter::_processText(Text& text)
         }
         if (m_readsAllPresentationIntents) {
             RetainPtr<NSPresentationIntent> intent;
-            if (RefPtr parent = text.parentElementInComposedTree())
+            if (auto* parent = text.parentElementInComposedTree())
                 intent = _presentationIntentForElement(*parent);
             if (intent && [intent intentKind] != NSPresentationIntentKindCodeBlock) {
                 unsigned firstReplacedIndex = rangeToReplace.length ? 1 : 0;
@@ -2627,7 +2628,7 @@ void HTMLConverter::_traverseNode(Node& node, unsigned depth, bool embedded)
     }
 
     if (node.isDocumentNode() || node.isDocumentFragment()) {
-        RefPtr child = node.firstChild();
+        auto* child = node.firstChild();
         ASSERT(child == firstChildInComposedTreeIgnoringUserAgentShadow(node));
         for (NSUInteger i = 0; child; i++) {
             if (isStart && i == startOffset)
@@ -2641,14 +2642,14 @@ void HTMLConverter::_traverseNode(Node& node, unsigned depth, bool embedded)
             ASSERT(child->nextSibling() == nextSiblingInComposedTreeIgnoringUserAgentShadow(*child));
             child = child->nextSibling();
         }
-    } else if (RefPtr element = dynamicDowncast<Element>(node)) {
+    } else if (auto* element = dynamicDowncast<Element>(node)) {
         if (_enterElement(*element, embedded)) {
             NSUInteger startIndex = [_attrStr length];
             if (_processElement(*element, depth)) {
-                if (RefPtr shadowRoot = shadowRootIgnoringUserAgentShadow(*element)) // Traverse through shadow root to detect start and end.
+                if (auto* shadowRoot = shadowRootIgnoringUserAgentShadow(*element)) // Traverse through shadow root to detect start and end.
                     _traverseNode(*shadowRoot, depth + 1, embedded);
                 else {
-                    RefPtr child = firstChildInComposedTreeIgnoringUserAgentShadow(node);
+                    auto* child = firstChildInComposedTreeIgnoringUserAgentShadow(node);
                     for (NSUInteger i = 0; child; i++) {
                         if (isStart && i == startOffset)
                             _domRangeStartIndex = [_attrStr length];
@@ -2664,7 +2665,7 @@ void HTMLConverter::_traverseNode(Node& node, unsigned depth, bool embedded)
                 _exitElement(*element, depth, std::min(startIndex, [_attrStr length]));
             }
         }
-    } else if (RefPtr text = dynamicDowncast<Text>(node))
+    } else if (auto* text = dynamicDowncast<Text>(node))
         _processText(*text);
 
     if (isEnd)
@@ -2695,7 +2696,7 @@ void HTMLConverter::_traverseFooterNode(Element& element, unsigned depth)
     if (_enterElement(element, YES)) {
         NSUInteger startIndex = [_attrStr length];
         if (_processElement(element, depth)) {
-            RefPtr child = firstChildInComposedTreeIgnoringUserAgentShadow(element);
+            auto* child = firstChildInComposedTreeIgnoringUserAgentShadow(element);
             for (NSUInteger i = 0; child; i++) {
                 if (isStart && i == startOffset)
                     _domRangeStartIndex = [_attrStr length];
@@ -2723,13 +2724,13 @@ void HTMLConverter::_adjustTrailingNewline()
         [_attrStr replaceCharactersInRange:NSMakeRange(textLength, 0) withString:@"\n"];
 }
 
-RefPtr<Node> HTMLConverterCaches::cacheAncestorsOfStartToBeConverted(const Position& start, const Position& end)
+Node* HTMLConverterCaches::cacheAncestorsOfStartToBeConverted(const Position& start, const Position& end)
 {
-    RefPtr commonAncestor = commonInclusiveAncestor(start, end);
-    RefPtr ancestor = start.containerNode();
+    auto* commonAncestor = commonInclusiveAncestor(start, end);
+    auto* ancestor = start.containerNode();
 
     while (ancestor) {
-        m_ancestorsUnderCommonAncestor.add(*ancestor);
+        m_ancestorsUnderCommonAncestor.add(ancestor);
         if (ancestor == commonAncestor)
             break;
         ancestor = ancestor->parentInComposedTree();
@@ -2814,17 +2815,17 @@ Vector<BlockPresentationIntent> blockPresentationIntentsAtPosition(const Positio
     if (!presentationIntentHTMLInterchangeEnabled())
         return { };
 
-    RefPtr container = position.containerNode();
+    auto* container = position.containerNode();
     if (!container)
         return { };
 
     // The editable root and the blocks around it hold the content being edited rather than being part of it, and
     // applying a block intent cannot change them, so even <h1 contenteditable> reports no intent of its own.
-    RefPtr editableRoot = highestEditableRoot(position);
+    auto* editableRoot = highestEditableRoot(position);
     if (!editableRoot)
         return { };
 
-    RefPtr element = dynamicDowncast<Element>(*container);
+    auto* element = dynamicDowncast<Element>(*container);
     if (!element)
         element = container->parentElement();
 

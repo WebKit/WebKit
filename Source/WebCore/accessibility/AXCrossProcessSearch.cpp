@@ -465,7 +465,7 @@ AccessibilitySearchResults performSearchWithParentCoordination(AXCoreObject& anc
 
     ensureOnMainThread([context, criteriaForParent, treeID, currentFrameID]() mutable {
         CheckedPtr cache = AXTreeStore<AXObjectCache>::axObjectCacheForID(*treeID);
-        RefPtr document = cache ? cache->document() : nullptr;
+        auto* document = cache ? cache->document() : nullptr;
         RefPtr frame = document ? document->frame() : nullptr;
         RefPtr page = frame ? frame->page() : nullptr;
 

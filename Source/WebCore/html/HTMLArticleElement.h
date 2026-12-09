@@ -30,10 +30,9 @@
 namespace WebCore {
 
 class HTMLArticleElement final : public HTMLElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLArticleElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLArticleElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLArticleElement);
 public:
-    NODELETE static Ref<HTMLArticleElement> create(const QualifiedName&, Document&);
+    NODELETE static HTMLArticleElement& create(const QualifiedName&, Document&);
 
 private:
     NeedsPostConnectionSteps insertionSteps(InsertionType, ContainerNode&) final;

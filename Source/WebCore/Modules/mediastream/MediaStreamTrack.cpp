@@ -40,6 +40,7 @@
 #include "EventTargetInlines.h"
 #include "ExceptionCode.h"
 #include "FrameLoader.h"
+#include "GCAllocation.h"
 #include "JSDOMConvertInterface.h"
 #include "JSDOMPromiseDeferred.h"
 #include "JSMeteringMode.h"
@@ -99,7 +100,7 @@ MediaStreamTrack::MediaStreamTrack(ScriptExecutionContext& context, Ref<MediaStr
     m_private->addObserver(*this);
 
     if (!isCaptureTrack()) {
-        RefPtr document = dynamicDowncast<Document>(context);
+        auto* document = dynamicDowncast<Document>(context);
         if (document && document->quirks().shouldEnableRemoteTrackLabelQuirk())
             m_private->updateLabelIfRemoteTrack();
         return;
@@ -134,6 +135,19 @@ MediaStreamTrack::~MediaStreamTrack()
     if (m_private->isAudio())
         if (RefPtr manager = mediaSessionManager())
             manager->removeAudioCaptureSource(*this);
+}
+
+void MediaStreamTrack::deref() const
+{
+    // A GC destructor (e.g. a track event being swept) may drop the last reference. ~MediaStreamTrack
+    // must not run then since it needs to dereference its GCWeak script execution context.
+    if (isInGCDestructor()) [[unlikely]] {
+        deferDeref(const_cast<MediaStreamTrack*>(this), [](void* track) {
+            static_cast<MediaStreamTrack*>(track)->RefCounted::deref();
+        });
+        return;
+    }
+    RefCounted::deref();
 }
 
 const AtomString& MediaStreamTrack::kind() const
@@ -504,7 +518,7 @@ MediaProducerMediaStateFlags MediaStreamTrack::mediaState() const
     if (m_ended || !isCaptureTrack())
         return MediaProducer::IsNotPlaying;
 
-    RefPtr document = dynamicDowncast<Document>(scriptExecutionContext());
+    auto* document = dynamicDowncast<Document>(scriptExecutionContext());
     if (!document || !document->page())
         return MediaProducer::IsNotPlaying;
 
@@ -639,7 +653,7 @@ void MediaStreamTrack::trackEnabledChanged(MediaStreamTrackPrivate&)
 
 void MediaStreamTrack::configureTrackRendering()
 {
-    RefPtr document = dynamicDowncast<Document>(scriptExecutionContext());
+    auto* document = dynamicDowncast<Document>(scriptExecutionContext());
     if (!document)
         return;
 
@@ -690,7 +704,7 @@ bool MediaStreamTrack::wantsToCaptureAudio() const
 bool MediaStreamTrack::isListeningToVoiceActivity() const
 {
 #if ENABLE(MEDIA_SESSION)
-    RefPtr document = dynamicDowncast<Document>(scriptExecutionContext());
+    auto* document = dynamicDowncast<Document>(scriptExecutionContext());
     return document && document->shouldListenToVoiceActivity();
 #else
     return false;
@@ -723,7 +737,7 @@ Ref<MediaStreamTrack> MediaStreamTrack::create(ScriptExecutionContext& context, 
 
 RefPtr<MediaSessionManagerInterface> MediaStreamTrack::mediaSessionManager() const
 {
-    RefPtr document = dynamicDowncast<Document>(scriptExecutionContext());
+    auto* document = dynamicDowncast<Document>(scriptExecutionContext());
     if (!document)
         return nullptr;
 

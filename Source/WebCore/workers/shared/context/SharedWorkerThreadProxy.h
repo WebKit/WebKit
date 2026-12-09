@@ -26,6 +26,7 @@
 #pragma once
 
 #include <WebCore/ClientOrigin.h>
+#include <WebCore/GCPersistent.h>
 #include <WebCore/SharedWorkerIdentifier.h>
 #include <WebCore/WorkerBadgeProxy.h>
 #include <WebCore/WorkerDebuggerProxy.h>
@@ -100,7 +101,7 @@ private:
     ReportingClient* reportingClient() const final;
 
     const Ref<Page> m_page;
-    const Ref<Document> m_document;
+    const GCPersistent<Document> m_document;
     ScriptExecutionContextIdentifier m_contextIdentifier;
     const Ref<SharedWorkerThread> m_workerThread;
     WeakRef<CacheStorageProvider> m_cacheStorageProvider;

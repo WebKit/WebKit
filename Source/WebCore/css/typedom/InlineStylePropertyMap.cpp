@@ -47,41 +47,46 @@ InlineStylePropertyMap::InlineStylePropertyMap(StyledElement& element)
 
 RefPtr<CSSValue> InlineStylePropertyMap::propertyValue(CSSPropertyID propertyID) const
 {
-    if (RefPtr inlineStyle = m_element ? m_element->inlineStyle() : nullptr)
+    auto* element = m_element.get();
+    if (RefPtr inlineStyle = element ? element->inlineStyle() : nullptr)
         return inlineStyle->getPropertyCSSValue(propertyID);
     return nullptr;
 }
 
 String InlineStylePropertyMap::shorthandPropertySerialization(CSSPropertyID propertyID) const
 {
-    if (RefPtr inlineStyle = m_element ? m_element->inlineStyle() : nullptr)
+    auto* element = m_element.get();
+    if (RefPtr inlineStyle = element ? element->inlineStyle() : nullptr)
         return inlineStyle->getPropertyValue(propertyID);
     return String();
 }
 
 RefPtr<CSSValue> InlineStylePropertyMap::customPropertyValue(const AtomString& property) const
 {
-    if (RefPtr inlineStyle = m_element ? m_element->inlineStyle() : nullptr)
+    auto* element = m_element.get();
+    if (RefPtr inlineStyle = element ? element->inlineStyle() : nullptr)
         return inlineStyle->getCustomPropertyCSSValue(property.string());
     return nullptr;
 }
 
 unsigned InlineStylePropertyMap::size() const
 {
-    auto* inlineStyle = m_element ? m_element->inlineStyle() : nullptr;
+    auto* element = m_element.get();
+    auto* inlineStyle = element ? element->inlineStyle() : nullptr;
     return inlineStyle ? inlineStyle->propertyCount() : 0;
 }
 
 auto InlineStylePropertyMap::entries(ScriptExecutionContext* context) const -> Vector<StylePropertyMapEntry>
 {
-    if (!m_element || !context)
+    auto* element = m_element.get();
+    if (!element || !context)
         return { };
 
-    RefPtr inlineStyle = m_element->inlineStyle();
+    RefPtr inlineStyle = element->inlineStyle();
     if (!inlineStyle)
         return { };
 
-    Ref document = downcast<Document>(*context);
+    auto& document = downcast<Document>(*context);
     return map(*inlineStyle, [&document](auto propertyReference) {
         return StylePropertyMapEntry {
             propertyReference.cssName(),
@@ -94,20 +99,22 @@ auto InlineStylePropertyMap::entries(ScriptExecutionContext* context) const -> V
 
 void InlineStylePropertyMap::removeProperty(CSSPropertyID propertyID)
 {
-    if (!m_element)
+    auto* element = m_element.get();
+    if (!element)
         return;
-    StyleAttributeMutationScope mutationScope { m_element.get() };
-    if (protect(m_element)->removeInlineStyleProperty(propertyID))
+    StyleAttributeMutationScope mutationScope { element };
+    if (element->removeInlineStyleProperty(propertyID))
         mutationScope.enqueueMutationRecord();
 }
 
 bool InlineStylePropertyMap::setShorthandProperty(CSSPropertyID propertyID, const String& value)
 {
-    if (!m_element)
+    auto* element = m_element.get();
+    if (!element)
         return false;
-    StyleAttributeMutationScope mutationScope { m_element.get() };
+    StyleAttributeMutationScope mutationScope { element };
     bool didFailParsing = false;
-    protect(m_element)->setInlineStyleProperty(propertyID, value, IsImportant::No, &didFailParsing);
+    element->setInlineStyleProperty(propertyID, value, IsImportant::No, &didFailParsing);
     if (!didFailParsing)
         mutationScope.enqueueMutationRecord();
     return !didFailParsing;
@@ -116,15 +123,16 @@ bool InlineStylePropertyMap::setShorthandProperty(CSSPropertyID propertyID, cons
 bool InlineStylePropertyMap::setProperty(CSSPropertyID propertyID, Ref<CSSValue>&& valueMoveIn)
 {
     Ref value = WTF::move(valueMoveIn);
-    if (!m_element)
+    auto* element = m_element.get();
+    if (!element)
         return false;
-    StyleAttributeMutationScope mutationScope { m_element.get() };
+    StyleAttributeMutationScope mutationScope { element };
     bool didFailParsing = false;
     // FIXME: We should be able to validate CSSValues without having to serialize to text and go through the
     // parser. This is inefficient.
-    protect(m_element)->setInlineStyleProperty(propertyID, value->cssText(CSS::defaultSerializationContext()), IsImportant::No, &didFailParsing);
+    element->setInlineStyleProperty(propertyID, value->cssText(CSS::defaultSerializationContext()), IsImportant::No, &didFailParsing);
     if (!didFailParsing) {
-        protect(m_element)->setInlineStyleProperty(propertyID, WTF::move(value));
+        element->setInlineStyleProperty(propertyID, WTF::move(value));
         mutationScope.enqueueMutationRecord();
     }
     return !didFailParsing;
@@ -132,31 +140,34 @@ bool InlineStylePropertyMap::setProperty(CSSPropertyID propertyID, Ref<CSSValue>
 
 bool InlineStylePropertyMap::setCustomProperty(Document&, const AtomString& property, Ref<CSSSubstitutionValue>&& value)
 {
-    if (!m_element)
+    auto* element = m_element.get();
+    if (!element)
         return false;
 
-    StyleAttributeMutationScope mutationScope { m_element.get() };
+    StyleAttributeMutationScope mutationScope { element };
     Ref customPropertyValue = CSSCustomPropertyValue::createUnresolved(property, WTF::move(value));
-    if (protect(m_element)->setInlineStyleCustomProperty(WTF::move(customPropertyValue)))
+    if (element->setInlineStyleCustomProperty(WTF::move(customPropertyValue)))
         mutationScope.enqueueMutationRecord();
     return true;
 }
 
 void InlineStylePropertyMap::removeCustomProperty(const AtomString& property)
 {
-    if (!m_element)
+    auto* element = m_element.get();
+    if (!element)
         return;
-    StyleAttributeMutationScope mutationScope { m_element.get() };
-    if (protect(m_element)->removeInlineStyleCustomProperty(property))
+    StyleAttributeMutationScope mutationScope { element };
+    if (element->removeInlineStyleCustomProperty(property))
         mutationScope.enqueueMutationRecord();
 }
 
 void InlineStylePropertyMap::clear()
 {
-    if (!m_element)
+    auto* element = m_element.get();
+    if (!element)
         return;
-    StyleAttributeMutationScope mutationScope { m_element.get() };
-    protect(m_element)->removeAllInlineStyleProperties();
+    StyleAttributeMutationScope mutationScope { element };
+    element->removeAllInlineStyleProperties();
     mutationScope.enqueueMutationRecord();
 }
 

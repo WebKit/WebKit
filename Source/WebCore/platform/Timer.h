@@ -25,6 +25,8 @@
 
 #pragma once
 
+#include <WebCore/GCWeak.h>
+#include <WebCore/GCWeakPtrFactoryVerifier.h>
 #include <WebCore/ThreadTimers.h>
 #include <wtf/AbstractCanMakeCheckedPtr.h>
 #include <wtf/CurrentThread.h>
@@ -47,6 +49,7 @@ namespace WebCore {
 class TimerAlignment : public CanMakeWeakPtr<TimerAlignment>, public AbstractCanMakeCheckedPtr {
 public:
     virtual ~TimerAlignment() = default;
+    void weakPtrFactoryDidCreateImpl() const { gcWeakPtrFactoryDidCreateImpl(&weakPtrFactory()); }
     virtual MonotonicTime alignedFireTime(bool hasReachedMaxNestingLevel, MonotonicTime) const = 0;
 };
 
@@ -157,7 +160,22 @@ public:
     }
 
     template<typename TimerFiredClass, typename TimerFiredBaseClass>
-    requires (WTF::HasRefPtrMemberFunctions<TimerFiredClass> && !WTF::HasThreadSafeWeakPtrFunctions<TimerFiredClass> && WTF::HasWeakPtrFunctions<TimerFiredClass>)
+    requires (WTF::HasRefPtrMemberFunctions<TimerFiredClass> && !WTF::HasThreadSafeWeakPtrFunctions<TimerFiredClass> && WTF::HasWeakPtrFunctions<TimerFiredClass> && GCWeakDetail::isValidGCWeakTarget<TimerFiredClass>())
+    Timer(TimerFiredClass& object, void (TimerFiredBaseClass::*function)())
+        : m_function([weakObject = GCWeak { object }, function] {
+            if constexpr (IsGCAllocatedOrGCBase<std::remove_cv_t<TimerFiredClass>>) {
+                if (auto* object = weakObject.get())
+                    (object->*function)();
+            } else {
+                if (RefPtr protectedObject = weakObject.lock())
+                    (protectedObject.get()->*function)();
+            }
+        })
+    {
+    }
+
+    template<typename TimerFiredClass, typename TimerFiredBaseClass>
+    requires (WTF::HasRefPtrMemberFunctions<TimerFiredClass> && !WTF::HasThreadSafeWeakPtrFunctions<TimerFiredClass> && WTF::HasWeakPtrFunctions<TimerFiredClass> && !GCWeakDetail::isValidGCWeakTarget<TimerFiredClass>())
     Timer(TimerFiredClass& object, void (TimerFiredBaseClass::*function)())
         : m_function([weakObject = WeakPtr { object }, function] {
             if (RefPtr protectedObject = weakObject.get())

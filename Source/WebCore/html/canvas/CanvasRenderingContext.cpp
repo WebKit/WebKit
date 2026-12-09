@@ -38,6 +38,7 @@
 #include "Image.h"
 #include "ImageBitmap.h"
 #include "InspectorInstrumentation.h"
+#include "OffscreenCanvas.h"
 #include <JavaScriptCore/HeapInlines.h>
 #include "OriginAccessPatterns.h"
 #include "PixelFormat.h"
@@ -58,7 +59,7 @@ Lock CanvasRenderingContext::s_instancesLock;
 
 HashSet<CanvasRenderingContext*>& CanvasRenderingContext::instances()
 {
-    static NeverDestroyed<HashSet<CanvasRenderingContext*>> instances;
+    SUPPRESS_UNTRACED_GC_MEMBER static NeverDestroyed<HashSet<CanvasRenderingContext*>> instances;
     return instances;
 }
 
@@ -91,6 +92,39 @@ void CanvasRenderingContext::ref() const
 void CanvasRenderingContext::deref() const
 {
     m_canvas->deref();
+}
+
+bool isGCAllocatedCanvasRenderingContext(const CanvasRenderingContext& context)
+{
+    return is<HTMLCanvasElement>(context.canvasBase());
+}
+
+JSC::JSCell* gcCellForCanvasRenderingContext(const CanvasRenderingContext& context)
+{
+    return gcCell(downcast<HTMLCanvasElement>(context.canvasBase()));
+}
+
+void refNonGCCanvasRenderingContext(CanvasRenderingContext& context)
+{
+    ASSERT(!is<HTMLCanvasElement>(context.canvasBase()));
+    context.ref();
+}
+
+void derefNonGCCanvasRenderingContext(CanvasRenderingContext& context)
+{
+    ASSERT(!is<HTMLCanvasElement>(context.canvasBase()));
+    context.deref();
+}
+
+EventTarget& CanvasRenderingContext::canvasEventTarget() const
+{
+    if (auto* element = dynamicDowncast<HTMLCanvasElement>(m_canvas))
+        return *element;
+#if ENABLE(OFFSCREEN_CANVAS)
+    if (auto* offscreenCanvas = dynamicDowncast<OffscreenCanvas>(m_canvas))
+        return *offscreenCanvas;
+#endif
+    RELEASE_ASSERT_NOT_REACHED();
 }
 
 RefPtr<GraphicsLayerContentsDisplayDelegate> CanvasRenderingContext::layerContentsDisplayDelegate()
@@ -189,6 +223,8 @@ void CanvasRenderingContext::updateMemoryCost(size_t newMemoryCost) const
 {
     size_t oldMemoryCost = m_memoryCost.load(std::memory_order_relaxed);
     m_memoryCost.store(newMemoryCost, std::memory_order_relaxed);
+    if (canvasWasFoundDeadByGC())
+        return;
     if (newMemoryCost > oldMemoryCost) {
         if (RefPtr scriptExecutionContext = protect(canvasBase())->scriptExecutionContext()) {
             JSC::JSLockHolder lock(scriptExecutionContext->vm());

@@ -35,7 +35,7 @@
 #import <wtf/GetPtr.h>
 #import <wtf/URL.h>
 
-#define IMPL protect(downcast<WebCore::HTMLHeadingElement>(reinterpret_cast<WebCore::Node*>(_internal)))
+#define IMPL downcast<WebCore::HTMLHeadingElement>(reinterpret_cast<WebCore::Node*>(_internal))
 
 @implementation DOMHTMLHeadingElement
 

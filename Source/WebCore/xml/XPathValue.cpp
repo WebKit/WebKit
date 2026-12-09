@@ -126,7 +126,7 @@ String Value::toString() const
         [](const NodeSet& nodeSet) -> String {
             if (nodeSet.isEmpty())
                 return emptyString();
-            return stringValue(protect(*nodeSet.firstNode()));
+            return stringValue(*nodeSet.firstNode());
         }
     );
 }

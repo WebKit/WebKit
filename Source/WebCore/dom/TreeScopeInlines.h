@@ -32,31 +32,6 @@
 
 namespace WebCore {
 
-inline uint32_t TreeScope::checkedPtrCount() const
-{
-    return m_rootNode->checkedPtrCount();
-}
-
-inline uint32_t TreeScope::checkedPtrCountWithoutThreadCheck() const
-{
-    return m_rootNode->checkedPtrCountWithoutThreadCheck();
-}
-
-inline void TreeScope::incrementCheckedPtrCount() const
-{
-    return m_rootNode->incrementCheckedPtrCount();
-}
-
-inline void TreeScope::decrementCheckedPtrCount() const
-{
-    return m_rootNode->decrementCheckedPtrCount();
-}
-
-inline void TreeScope::setDidBeginCheckedPtrDeletion()
-{
-    return m_rootNode->setDidBeginCheckedPtrDeletion();
-}
-
 inline ContainerNode& TreeScope::rootNode() const
 {
     return m_rootNode.get();
@@ -92,7 +67,7 @@ inline bool TreeScope::containsMultipleElementsWithName(const AtomString& name) 
 inline void TreeScope::setDocumentScope(Document& document)
 {
     Locker locker { treeScopeMutationLock() };
-    m_documentScope = document;
+    m_documentScope.set(m_rootNode.get(), &document);
 }
 
 ALWAYS_INLINE Lock& TreeScope::treeScopeMutationLock()

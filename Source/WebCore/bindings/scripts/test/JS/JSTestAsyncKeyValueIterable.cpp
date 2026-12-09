@@ -192,7 +192,7 @@ JSC_DEFINE_CUSTOM_GETTER(jsTestAsyncKeyValueIterableConstructor, (JSGlobalObject
 struct TestAsyncKeyValueIterableIteratorTraits {
     static constexpr JSDOMIteratorType type = JSDOMIteratorType::Map;
     using KeyType = IDLUSVString;
-    using ValueType = IDLInterface<TestNode>;
+    using ValueType = IDLGCInterface<TestNode>;
 };
 
 using TestAsyncKeyValueIterableIteratorBase = JSDOMAsyncIteratorBase<JSTestAsyncKeyValueIterable, TestAsyncKeyValueIterableIteratorTraits>;

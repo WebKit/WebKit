@@ -96,6 +96,8 @@ public:
 
         static_assert(std::is_final_v<WeakPtrImpl>);
         m_impl = adoptRef(*new WeakPtrImpl(const_cast<T*>(&object)));
+        if constexpr (requires { object.weakPtrFactoryDidCreateImpl(); })
+            object.weakPtrFactoryDidCreateImpl();
     }
 
     template<typename U> WeakPtr<U, WeakPtrImpl> createWeakPtr(U& object, EnableWeakPtrThreadingAssertions enableWeakPtrThreadingAssertions = EnableWeakPtrThreadingAssertions::Yes) const
@@ -172,6 +174,8 @@ public:
 
         static_assert(std::is_final_v<WeakPtrImpl>);
         m_impl.setPointer(adoptRef(*new WeakPtrImpl(const_cast<T*>(&object))));
+        if constexpr (requires { object.weakPtrFactoryDidCreateImpl(); })
+            object.weakPtrFactoryDidCreateImpl();
     }
 
     template<typename U> WeakPtr<U, WeakPtrImpl> createWeakPtr(U& object, EnableWeakPtrThreadingAssertions enableWeakPtrThreadingAssertions = EnableWeakPtrThreadingAssertions::Yes) const

@@ -99,7 +99,7 @@
 {
     RefPtr coreFrame = core([protect(_controller) webFrame]);
     ASSERT(coreFrame);
-    if (!protect(protect(coreFrame->document())->securityOrigin())->canDisplay([protect(_request) URL], WebCore::OriginAccessPatternsForWebProcess::singleton())) {
+    if (!protect(coreFrame->document()->securityOrigin())->canDisplay([protect(_request) URL], WebCore::OriginAccessPatternsForWebProcess::singleton())) {
         [self _continueWithPolicy:WebCore::PolicyAction::Ignore];
         return YES;
     }

@@ -69,15 +69,15 @@ NavigationAction& NavigationAction::operator=(NavigationAction&&) = default;
 
 static std::optional<NavigationAction::UIEventWithKeyStateData> keyStateDataForFirstEventWithKeyState(Event* event)
 {
-    if (RefPtr uiEvent = findEventWithKeyState(event))
+    if (auto* uiEvent = findEventWithKeyState(event))
         return NavigationAction::UIEventWithKeyStateData { *uiEvent };
     return std::nullopt;
 }
 
 static std::optional<NavigationAction::MouseEventData> mouseEventDataForFirstMouseEvent(Event* event)
 {
-    for (RefPtr e = event; e; e = e->underlyingEvent()) {
-        if (RefPtr mouseEvent = dynamicDowncast<MouseEvent>(e))
+    for (auto* e = event; e; e = e->underlyingEvent()) {
+        if (auto* mouseEvent = dynamicDowncast<MouseEvent>(e))
             return NavigationAction::MouseEventData { *mouseEvent };
     }
     return { };
@@ -145,7 +145,7 @@ NavigationAction::NavigationAction(Document& requester, const ResourceRequest& o
 
 NavigationAction::NavigationAction(FrameLoadRequest& request, NavigationType type, Event* event)
     : FrameLoadRequestBase(request)
-    , m_requester { NavigationRequester::from(protect(request.requester()).get()) }
+    , m_requester { NavigationRequester::from(request.requester()) }
     , m_originalRequest { request.resourceRequest() }
     , m_keyStateEventData { keyStateDataForFirstEventWithKeyState(event) }
     , m_mouseEventData { mouseEventDataForFirstMouseEvent(event) }

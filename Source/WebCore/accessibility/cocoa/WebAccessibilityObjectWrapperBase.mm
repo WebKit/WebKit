@@ -600,20 +600,20 @@ NSRange makeNSRange(std::optional<SimpleRange> range)
     if (!range)
         return NSMakeRange(NSNotFound, 0);
 
-    Ref document = range->start.document();
-    RefPtr frame = document->frame();
+    auto& document = range->start.document();
+    RefPtr frame = document.frame();
     if (!frame)
         return NSMakeRange(NSNotFound, 0);
 
-    RefPtr rootEditableElement = frame->selection().selection().rootEditableElement();
-    RefPtr scope = rootEditableElement ? rootEditableElement : RefPtr { document->documentElement() };
+    auto* rootEditableElement = frame->selection().selection().rootEditableElement();
+    auto* scope = rootEditableElement ? rootEditableElement : document.documentElement();
     if (!scope)
         return NSMakeRange(NSNotFound, 0);
 
     // Mouse events may cause TSM to attempt to create an NSRange for a portion of the view
     // that is not inside the current editable region. These checks ensure we don't produce
     // potentially invalid data when responding to such requests.
-    if (!scope->contains(range->start.container.ptr()) || !scope->contains(range->end.container.ptr()))
+    if (!scope->contains(range->start.container.get()) || !scope->contains(range->end.container.get()))
         return NSMakeRange(NSNotFound, 0);
 
     return NSMakeRange(characterCount({ { *scope, 0 }, range->start }), characterCount(*range));
@@ -630,8 +630,8 @@ std::optional<SimpleRange> makeDOMRange(Document* document, NSRange range)
     // directly in the document DOM, so serialization is problematic. Our solution is
     // to use the root editable element of the selection start as the positional base.
     // That fits with AppKit's idea of an input context.
-    RefPtr selectionRoot = document->frame()->selection().selection().rootEditableElement();
-    RefPtr scope = selectionRoot ? selectionRoot : RefPtr { document->documentElement() };
+    auto* selectionRoot = document->frame()->selection().selection().rootEditableElement();
+    auto* scope = selectionRoot ? selectionRoot : document->documentElement();
     if (!scope)
         return std::nullopt;
 

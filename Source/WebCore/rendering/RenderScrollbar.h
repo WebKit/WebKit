@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "GCPersistent.h"
 #include "RenderPtr.h"
 #include "RenderStyleConstants.h"
 #include "Scrollbar.h"
@@ -86,7 +87,7 @@ private:
     // so we keep a reference to the Element which caused this custom scrollbar creation.
     // This will not create a reference cycle as the Widget tree is owned by our containing
     // FrameView which this Element pointer can in no way keep alive. See webkit bug 80610.
-    const RefPtr<Element> m_ownerElement;
+    const GCPersistent<Element> m_ownerElement;
 
     WeakPtr<LocalFrame> m_owningFrame;
     HashMap<unsigned, RenderPtr<RenderScrollbarPart>> m_parts;

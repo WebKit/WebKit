@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include <WebCore/GCWeak.h>
 #include <WebCore/IntRect.h>
 #include <WebCore/ValidationMessageClient.h>
 #include <wtf/TZoneMalloc.h>
@@ -57,7 +58,7 @@ public:
 
 private:
     WeakPtr<WebPage> m_page;
-    WeakPtr<const WebCore::Element, WebCore::WeakPtrImplWithEventTargetData> m_currentAnchor;
+    WebCore::GCWeak<const WebCore::Element, WebCore::WeakPtrImplWithEventTargetData> m_currentAnchor;
     WebCore::IntRect m_currentAnchorRect;
 };
 

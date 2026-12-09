@@ -36,7 +36,7 @@
 #include "ContextDestructionObserverInlines.h"
 #include "DOMWrapperWorld.h"
 #include "Document.h"
-#include "GCReachableRef.h"
+#include "GCRootedContainers.h"
 #include "HTMLSlotElement.h"
 #include "InspectorInstrumentation.h"
 #include "JSDOMGlobalObject.h"
@@ -82,7 +82,6 @@ MutationObserver::MutationObserver(Ref<MutationCallback>&& callback)
 
 MutationObserver::~MutationObserver()
 {
-    ASSERT(m_registrations.computeIsEmpty());
 }
 
 bool MutationObserver::validateOptions(MutationObserverOptions options)
@@ -137,8 +136,10 @@ void MutationObserver::disconnect()
     m_pendingTargets.clear();
     m_records.clear();
     WeakHashSet registrations { m_registrations };
-    for (Ref registration : registrations)
-        protect(registration->node())->unregisterMutationObserver(registration.get());
+    for (Ref registration : registrations) {
+        if (auto* node = registration->node())
+            node->unregisterMutationObserver(registration.get());
+    }
 }
 
 void MutationObserver::observationStarted(MutationObserverRegistration& registration)
@@ -153,15 +154,15 @@ void MutationObserver::observationEnded(MutationObserverRegistration& registrati
     m_registrations.remove(registration);
 }
 
-void MutationObserver::enqueueMutationRecord(Ref<MutationRecord>&& mutation)
+void MutationObserver::enqueueMutationRecord(MutationRecord& mutation)
 {
     ASSERT_WITH_SECURITY_IMPLICATION(isMainThread());
-    Ref document = mutation->target().document();
+    auto& document = mutation.target().document();
 
-    m_pendingTargets.add(protect(mutation->target()));
-    m_records.append(WTF::move(mutation));
+    m_pendingTargets.add(mutation.target());
+    m_records.append(mutation);
 
-    Ref eventLoop = document->windowEventLoop();
+    Ref eventLoop = document.windowEventLoop();
     eventLoop->activeMutationObservers().add(*this);
     eventLoop->queueMutationObserverCompoundMicrotask();
 }
@@ -169,9 +170,11 @@ void MutationObserver::enqueueMutationRecord(Ref<MutationRecord>&& mutation)
 void MutationObserver::enqueueSlotChangeEvent(HTMLSlotElement& slot)
 {
     ASSERT_WITH_SECURITY_IMPLICATION(isMainThread());
-    Ref eventLoop = protect(slot.document())->windowEventLoop();
+    Ref eventLoop = slot.document().windowEventLoop();
     auto& list = eventLoop->signalSlotList();
-    ASSERT(list.findIf([&slot](auto& entry) { return entry.ptr() == &slot; }) == notFound);
+    ASSERT(list.findIf([&slot](auto& entry) {
+        return entry.get() == &slot;
+    }) == notFound);
     list.append(slot);
 
     eventLoop->queueMutationObserverCompoundMicrotask();
@@ -205,21 +208,21 @@ void MutationObserver::deliver()
 
     // takeTransientRegistrations() below drops each registration's only strong reference to its
     // observed node. Keep those nodes alive, declared first so they outlive the registrations.
-    // GCReachableRef keeps their JS wrappers alive too.
-    Vector<GCReachableRef<Node>, 1> observedNodesToKeepAlive;
+    GCRootedVector<Node*, 1> observedNodesToKeepAlive;
 
     // Calling takeTransientRegistrations() can modify m_registrations, so it's necessary
     // to make a copy of the transient registrations before operating on them.
     Vector<Ref<MutationObserverRegistration>, 1> transientRegistrations;
-    Vector<HashSet<GCReachableRef<Node>>, 1> nodesToKeepAlive;
-    HashSet<GCReachableRef<Node>> pendingTargets;
+    Vector<HashSet<GCPersistent<Node>>, 1> nodesToKeepAlive;
+    HashSet<GCPersistent<Node>> pendingTargets;
     pendingTargets.swap(m_pendingTargets);
     for (Ref registration : m_registrations) {
         if (registration->hasTransientRegistrations())
             transientRegistrations.append(WTF::move(registration));
     }
     for (auto& registration : transientRegistrations) {
-        observedNodesToKeepAlive.append(protect(registration->node()).get());
+        if (auto* node = registration->node())
+            observedNodesToKeepAlive.append(node);
         nodesToKeepAlive.append(registration->takeTransientRegistrations());
     }
 
@@ -228,7 +231,7 @@ void MutationObserver::deliver()
         return;
     }
 
-    Vector<Ref<MutationRecord>> records;
+    Vector<GCPersistent<MutationRecord>> records;
     records.swap(m_records);
 
     // FIXME: Keep mutation observer callback as long as its observed nodes are alive. See https://webkit.org/b/179224.
@@ -271,7 +274,7 @@ void MutationObserver::notifyMutationObservers(WindowEventLoop& eventLoop)
 
         // 3. Let signalList be a copy of unit of related similar-origin browsing contexts' signal slot list.
         // 4. Empty unit of related similar-origin browsing contexts' signal slot list.
-        Vector<GCReachableRef<HTMLSlotElement>> slotList;
+        Vector<GCPersistent<HTMLSlotElement>> slotList;
         if (!eventLoop.signalSlotList().isEmpty()) {
             slotList.swap(eventLoop.signalSlotList());
             for (auto& slot : slotList)
@@ -288,17 +291,17 @@ void MutationObserver::notifyMutationObservers(WindowEventLoop& eventLoop)
 
         // 6. For each slot slot in signalList, in order, fire an event named slotchange, with its bubbles attribute set to true, at slot.
         for (auto& slot : slotList)
-            protect(slot.get())->dispatchSlotChangeEvent();
+            slot->dispatchSlotChangeEvent();
     }
 }
 
-NEVER_INLINE CallbackResult<void> MutationCallback::invokeInNonNormalWorld(MutationObserver& thisObject, const Vector<Ref<MutationRecord>>& records, MutationObserver& observer)
+NEVER_INLINE CallbackResult<void> MutationCallback::invokeInNonNormalWorld(MutationObserver& thisObject, const Vector<GCPersistent<MutationRecord>>& records, MutationObserver& observer)
 {
     NO_TAIL_CALLS();
     return invoke(thisObject, records, observer);
 }
 
-NEVER_INLINE CallbackResult<void> MutationCallback::invokeInAutoFillWorld(MutationObserver& thisObject, const Vector<Ref<MutationRecord>>& records, MutationObserver& observer)
+NEVER_INLINE CallbackResult<void> MutationCallback::invokeInAutoFillWorld(MutationObserver& thisObject, const Vector<GCPersistent<MutationRecord>>& records, MutationObserver& observer)
 {
     NO_TAIL_CALLS();
     return invoke(thisObject, records, observer);

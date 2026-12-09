@@ -299,13 +299,13 @@ void RTCDataChannel::stop()
     m_handler = nullptr;
 }
 
-void RTCDataChannel::scheduleDispatchEvent(Ref<Event>&& event)
+void RTCDataChannel::scheduleDispatchEvent(Event& event)
 {
     if (m_stopped)
         return;
 
     // https://w3c.github.io/webrtc-pc/#operation
-    queueTaskToDispatchEvent(*this, TaskSource::Networking, WTF::move(event));
+    queueTaskToDispatchEvent(*this, TaskSource::Networking, event);
 }
 
 static Lock s_rtcDataChannelLocalMapLock;

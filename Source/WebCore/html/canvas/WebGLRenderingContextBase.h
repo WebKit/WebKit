@@ -30,6 +30,7 @@
 #include "AlphaPremultiplication.h"
 #include "CanvasElementImage.h"
 #include "EventLoop.h"
+#include "GCPersistent.h"
 #include "GPUBasedCanvasRenderingContext.h"
 #include "GraphicsContextGL.h"
 #include "ImageBuffer.h"
@@ -166,7 +167,7 @@ template<typename> class ExceptionOr;
 struct DrawableImage;
 
 using WebGLCanvas = Variant<
-      Ref<HTMLCanvasElement>
+      GCPersistent<HTMLCanvasElement>
 #if ENABLE(OFFSCREEN_CANVAS)
     , Ref<OffscreenCanvas>
 #endif
@@ -326,10 +327,10 @@ public:
     using TexImageSource = Variant<
           Ref<ImageBitmap>
         , Ref<ImageData>
-        , Ref<HTMLImageElement>
-        , Ref<HTMLCanvasElement>
+        , GCPersistent<HTMLImageElement>
+        , GCPersistent<HTMLCanvasElement>
 #if ENABLE(VIDEO)
-        , Ref<HTMLVideoElement>
+        , GCPersistent<HTMLVideoElement>
 #endif
 #if ENABLE(OFFSCREEN_CANVAS)
         , Ref<OffscreenCanvas>

@@ -28,6 +28,7 @@
 #include "CSSSerializationContext.h"
 #include "CSSStyleSheet.h"
 #include "Element.h"
+#include "GCWeak.h"
 #include "markup.h"
 #include <wtf/HashMap.h>
 #include <wtf/text/StringBuilder.h>
@@ -69,7 +70,7 @@ constexpr auto EntityMaskInHTMLAttributeValue = { EntityMask::Amp, EntityMask::L
 class MarkupAccumulator {
     WTF_MAKE_NONCOPYABLE(MarkupAccumulator);
 public:
-    MarkupAccumulator(Vector<Ref<Node>>*, ResolveURLs, SerializationSyntax, SerializeShadowRoots = SerializeShadowRoots::Explicit, Vector<Ref<ShadowRoot>>&& explicitShadowRoots = { }, const Vector<MarkupExclusionRule>& exclusionRules = { });
+    MarkupAccumulator(Vector<GCPersistent<Node>>*, ResolveURLs, SerializationSyntax, SerializeShadowRoots = SerializeShadowRoots::Explicit, Vector<GCPersistent<ShadowRoot>>&& explicitShadowRoots = { }, const Vector<MarkupExclusionRule>& exclusionRules = { });
     virtual ~MarkupAccumulator();
 
     String serializeNodes(Node& targetNode, SerializedNodes);
@@ -106,7 +107,7 @@ protected:
 
     OptionSet<EntityMask> entityMaskForText(const Text&) const;
 
-    Vector<Ref<Node>>* const m_nodes;
+    Vector<GCPersistent<Node>>* const m_nodes;
 
 private:
     void appendNamespace(StringBuilder&, const AtomString& prefix, const AtomString& namespaceURI, Namespaces&, bool allowEmptyDefaultNS = false);
@@ -121,7 +122,7 @@ private:
     NODELETE Frame* frameForAttributeReplacement(const Element&) const;
     Attribute replaceAttributeIfNecessary(const Element&, const Attribute&);
     bool appendURLAttributeForReplacementIfNecessary(StringBuilder&, const Element&, Namespaces*);
-    RefPtr<const ShadowRoot> suitableShadowRoot(const Node&);
+    const ShadowRoot* suitableShadowRoot(const Node&);
     bool shouldExcludeElement(const Element&);
     void appendStartTagWithURLReplacement(StringBuilder&, const Element&, Namespaces*);
 
@@ -129,16 +130,16 @@ private:
     const ResolveURLs m_resolveURLs;
     const SerializationSyntax m_serializationSyntax;
     unsigned m_prefixLevel { 0 };
-    Vector<std::pair<WeakRef<const Element, WeakPtrImplWithEventTargetData>, AtomString>> m_resolvedElementQualifiedNameStack;
+    Vector<std::pair<GCWeak<const Element, WeakPtrImplWithEventTargetData>, AtomString>> m_resolvedElementQualifiedNameStack;
     SerializeShadowRoots m_serializeShadowRoots;
-    Vector<Ref<ShadowRoot>> m_explicitShadowRoots;
+    Vector<GCPersistent<ShadowRoot>> m_explicitShadowRoots;
     Vector<MarkupExclusionRule> m_exclusionRules;
     std::optional<CSS::SerializationContext> m_serializationContext;
 };
 
 inline void MarkupAccumulator::endAppendingNode(const Node& node)
 {
-    if (RefPtr element = dynamicDowncast<Element>(node))
+    if (auto* element = dynamicDowncast<Element>(node))
         appendEndTag(m_markup, *element);
     else if (suitableShadowRoot(node))
         m_markup.append("</template>"_s);

@@ -431,8 +431,8 @@ WebKitDOMHTMLCollection* webkit_dom_html_form_element_get_elements(WebKitDOMHTML
     WebCore::JSMainThreadNullState state;
     g_return_val_if_fail(WEBKIT_DOM_IS_HTML_FORM_ELEMENT(self), 0);
     WebCore::HTMLFormElement* item = WebKit::core(self);
-    RefPtr<WebCore::HTMLCollection> gobjectResult = WTF::getPtr(item->elementsForNativeBindings());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::HTMLCollection* gobjectResult = WTF::getPtr(item->elementsForNativeBindings());
+    return WebKit::kit(gobjectResult);
 }
 
 glong webkit_dom_html_form_element_get_length(WebKitDOMHTMLFormElement* self)

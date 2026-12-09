@@ -24,6 +24,7 @@
 
 #include "ElementChildIteratorInlines.h"
 #include "FEComponentTransfer.h"
+#include "JSSVGFEComponentTransferElement.h"
 #include "NodeName.h"
 #include "SVGComponentTransferFunctionElement.h"
 #include "SVGComponentTransferFunctionElementInlines.h"
@@ -34,7 +35,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGFEComponentTransferElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(SVGFEComponentTransferElement);
 
 inline SVGFEComponentTransferElement::SVGFEComponentTransferElement(const QualifiedName& tagName, Document& document)
     : SVGFilterPrimitiveStandardAttributes(tagName, document, PropertyRegistry::singleton())
@@ -48,9 +49,9 @@ inline SVGFEComponentTransferElement::SVGFEComponentTransferElement(const Qualif
     }
 }
 
-Ref<SVGFEComponentTransferElement> SVGFEComponentTransferElement::create(const QualifiedName& tagName, Document& document)
+SVGFEComponentTransferElement& SVGFEComponentTransferElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new SVGFEComponentTransferElement(tagName, document));
+    return *new SVGFEComponentTransferElement(tagName, document);
 }
 
 void SVGFEComponentTransferElement::attributeChanged(const QualifiedName& name, const AtomString& oldValue, const AtomString& newValue, AttributeModificationReason attributeModificationReason)
@@ -76,8 +77,8 @@ RefPtr<FilterEffect> SVGFEComponentTransferElement::createFilterEffect(const Fil
 {
     ComponentTransferFunctions functions;
 
-    for (Ref child : childrenOfType<SVGComponentTransferFunctionElement>(*this))
-        functions[child->channel()] = child->transferFunction();
+    for (auto& child : childrenOfType<SVGComponentTransferFunctionElement>(*this))
+        functions[child.channel()] = child.transferFunction();
 
     return FEComponentTransfer::create(WTF::move(functions));
 }
@@ -100,7 +101,7 @@ bool SVGFEComponentTransferElement::setFilterEffectAttributeFromChild(FilterEffe
 {
     ASSERT(isRelevantTransferFunctionElement(childElement));
 
-    RefPtr child = dynamicDowncast<SVGComponentTransferFunctionElement>(childElement);
+    auto* child = dynamicDowncast<SVGComponentTransferFunctionElement>(childElement);
     ASSERT(child);
     if (!child)
         return false;
@@ -121,8 +122,8 @@ bool SVGFEComponentTransferElement::setFilterEffectAttributeFromChild(FilterEffe
     case AttributeNames::offsetAttr:
         return effect.setOffset(child->channel(), child->offset());
     case AttributeNames::tableValuesAttr: {
-        Ref transferFunction = *child;
-        return effect.setTableValues(transferFunction->channel(), protect(transferFunction->tableValues()).get());
+        auto& transferFunction = *child;
+        return effect.setTableValues(transferFunction.channel(), protect(transferFunction.tableValues()).get());
     }
     default:
         break;

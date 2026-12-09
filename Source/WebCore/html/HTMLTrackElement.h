@@ -38,14 +38,15 @@ class HTMLMediaElement;
 class LoadableTextTrack;
 
 class HTMLTrackElement final : public HTMLElement, public ActiveDOMObject, public TextTrackClient {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLTrackElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLTrackElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLTrackElement);
 public:
-    static Ref<HTMLTrackElement> create(const QualifiedName&, Document&);
+    using GCWeakPtrBases = GCWeakPtrBaseList<ContextDestructionObserver, TextTrackClient>;
+    static HTMLTrackElement& create(const QualifiedName&, Document&);
 
     // ActiveDOMObject.
-    void ref() const final { HTMLElement::ref(); }
-    void deref() const final { HTMLElement::deref(); }
+    void ref() const final { }
+    void deref() const final { }
+    JSC::JSCell* gcCellForActiveDOMObject() const final { return gcCell(static_cast<const Node&>(*this)); }
 
     using HTMLElement::scriptExecutionContext;
 
@@ -65,10 +66,12 @@ public:
     enum LoadStatus { Failure, Success };
     void didCompleteLoad(LoadStatus);
 
-    NODELETE RefPtr<HTMLMediaElement> mediaElement() const;
+    NODELETE HTMLMediaElement* mediaElement() const;
     const AtomString& mediaElementCrossOriginAttribute() const;
 
     void scheduleTask(Function<void(HTMLTrackElement&)>&&);
+
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
 
 private:
     HTMLTrackElement(const QualifiedName&, Document&);
@@ -93,7 +96,7 @@ private:
 
     bool canLoadURL(const URL&);
 
-    const Ref<LoadableTextTrack> m_track;
+    GCMember<LoadableTextTrack> m_track;
     bool m_loadPending { false };
     bool m_hasRelevantLoadEventsListener { false };
 };

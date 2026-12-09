@@ -100,7 +100,7 @@ std::pair<LayoutUnit, LayoutUnit> RenderFileUploadControl::computeIntrinsicLogic
     const String label = theme().fileListDefaultLabel(inputElement().multiple());
     auto labelTextRun = constructTextRun(label, style);
     float defaultLabelWidth = font.width(labelTextRun);
-    if (RefPtr button = uploadButton()) {
+    if (auto* button = uploadButton()) {
         if (CheckedPtr buttonRenderer = dynamicDowncast<RenderBox>(button->renderer()))
             defaultLabelWidth += buttonRenderer->maxContentLogicalWidthContribution() + afterButtonSpacing;
     }
@@ -139,7 +139,7 @@ HTMLInputElement* RenderFileUploadControl::uploadButton() const
 
 String RenderFileUploadControl::buttonValue()
 {
-    if (RefPtr button = uploadButton())
+    if (auto* button = uploadButton())
         return button->value();
     
     return String();
@@ -147,17 +147,17 @@ String RenderFileUploadControl::buttonValue()
 
 String RenderFileUploadControl::fileTextValue() const
 {
-    Ref input = inputElement();
-    if (!input->files())
+    auto& input = inputElement();
+    if (!input.files())
         return { };
     auto& fontCascade = style().fontCascade();
-    if (input->files()->length() && !input->displayString().isEmpty()) {
-        if (input->files()->length() == 1)
-            return StringTruncator::centerTruncate(input->displayString(), maxFilenameLogicalWidth(), fontCascade);
+    if (input.files()->length() && !input.displayString().isEmpty()) {
+        if (input.files()->length() == 1)
+            return StringTruncator::centerTruncate(input.displayString(), maxFilenameLogicalWidth(), fontCascade);
 
-        return StringTruncator::rightTruncate(input->displayString(), maxFilenameLogicalWidth(), fontCascade);
+        return StringTruncator::rightTruncate(input.displayString(), maxFilenameLogicalWidth(), fontCascade);
     }
-    return theme().fileListNameForWidth(protect(input->files()), fontCascade, maxFilenameLogicalWidth(), input->multiple());
+    return theme().fileListNameForWidth(protect(input.files()), fontCascade, maxFilenameLogicalWidth(), input.multiple());
 }
     
 } // namespace WebCore

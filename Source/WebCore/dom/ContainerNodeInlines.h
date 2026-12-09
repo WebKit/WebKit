@@ -40,7 +40,7 @@ inline ContainerNode& ContainerNode::rootNode() const
 {
     if (isInTreeScope())
         return treeScope().rootNode();
-    return downcast<ContainerNode>(shadowIncludingRoot());
+    return traverseToRootNode();
 }
 
 inline RenderElement* ContainerNode::renderer() const

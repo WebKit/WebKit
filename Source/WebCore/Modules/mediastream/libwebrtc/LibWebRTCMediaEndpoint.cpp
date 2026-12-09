@@ -405,7 +405,7 @@ ExceptionOr<LibWebRTCMediaEndpoint::Backends> LibWebRTCMediaEndpoint::createTran
 
     auto transceiver = makeUniqueRef<LibWebRTCRtpTransceiverBackend>(toRef(result.MoveValue()));
 
-    Ref document = downcast<Document>(*m_peerConnectionBackend->connection().scriptExecutionContext());
+    auto& document = downcast<Document>(*m_peerConnectionBackend->connection().scriptExecutionContext());
     return LibWebRTCMediaEndpoint::Backends { transceiver->createSenderBackend(*protect(m_peerConnectionBackend), WTF::move(source)), transceiver->createReceiverBackend(document), WTF::move(transceiver) };
 }
 
@@ -772,10 +772,10 @@ static Vector<LibWebRTCMediaEndpointTransceiverState> transceiverStatesFromPeerC
 
 Vector<Ref<MediaStream>> LibWebRTCMediaEndpoint::mediaStreamsFromRTCStreamIds(const Vector<String>& receiverStreamIds)
 {
-    Ref document = downcast<Document>(*m_peerConnectionBackend->connection().scriptExecutionContext());
+    auto& document = downcast<Document>(*m_peerConnectionBackend->connection().scriptExecutionContext());
     return WTF::map(receiverStreamIds, [this, &document](auto& id) {
         return m_remoteStreamsById.ensure(id, [id, &document] {
-            return MediaStream::create(document, MediaStreamPrivate::create(document->logger(), { }, String(id)), MediaStream::AllowEventTracks::Yes);
+            return MediaStream::create(document, MediaStreamPrivate::create(document.logger(), { }, String(id)), MediaStream::AllowEventTracks::Yes);
         }).iterator->value;
     });
 }

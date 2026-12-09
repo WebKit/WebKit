@@ -40,15 +40,15 @@ namespace WebCore {
 
 using namespace HTMLNames;
 
-ApplyBlockElementCommand::ApplyBlockElementCommand(Ref<Document>&& document, const QualifiedName& tagName, const AtomString& inlineStyle)
-    : CompositeEditCommand(WTF::move(document))
+ApplyBlockElementCommand::ApplyBlockElementCommand(Document& document, const QualifiedName& tagName, const AtomString& inlineStyle)
+    : CompositeEditCommand(document)
     , m_tagName(tagName)
     , m_inlineStyle(inlineStyle)
 {
 }
 
-ApplyBlockElementCommand::ApplyBlockElementCommand(Ref<Document>&& document, const QualifiedName& tagName)
-    : CompositeEditCommand(WTF::move(document))
+ApplyBlockElementCommand::ApplyBlockElementCommand(Document& document, const QualifiedName& tagName)
+    : CompositeEditCommand(document)
     , m_tagName(tagName)
 {
 }
@@ -86,21 +86,21 @@ void ApplyBlockElementCommand::doApply()
     VisiblePosition endOfSelection = selection.visibleEnd();
     if (endOfSelection.isNull())
         return;
-    RefPtr<ContainerNode> startScope;
+    ContainerNode* startScope = nullptr;
     int startIndex = indexForVisiblePosition(startOfSelection, startScope);
-    RefPtr<ContainerNode> endScope;
+    ContainerNode* endScope = nullptr;
     int endIndex = indexForVisiblePosition(endOfSelection, endScope);
 
     formatSelection(startOfSelection, endOfSelection);
 
-    protect(document())->updateLayoutIgnorePendingStylesheets();
+    document().updateLayoutIgnorePendingStylesheets();
 
     ASSERT(startScope == endScope);
     ASSERT(startIndex >= 0);
     ASSERT(startIndex <= endIndex);
     if (startScope == endScope && startIndex >= 0 && startIndex <= endIndex) {
-        VisiblePosition start(visiblePositionForIndex(startIndex, startScope.get()));
-        VisiblePosition end(visiblePositionForIndex(endIndex, endScope.get()));
+        VisiblePosition start(visiblePositionForIndex(startIndex, startScope));
+        VisiblePosition end(visiblePositionForIndex(endIndex, endScope));
         // Work around the fact indexForVisiblePosition can return a larger index due to TextIterator
         // using an extra newline to represent a large margin.
         // FIXME: Add a new TextIteratorBehavior to suppress it.
@@ -120,15 +120,15 @@ void ApplyBlockElementCommand::formatSelection(const VisiblePosition& startOfSel
     // and there's nothing to move.
     Position start = startOfSelection.deepEquivalent().downstream();
     if (isAtUnsplittableElement(start) && startOfParagraph(start) == endOfParagraph(endOfSelection)) {
-        auto blockquote = createBlockElement();
-        insertNodeAt(blockquote.copyRef(), start);
-        auto placeholder = HTMLBRElement::create(document());
-        appendNode(placeholder.copyRef(), WTF::move(blockquote));
+        auto& blockquote = createBlockElement();
+        insertNodeAt(blockquote, start);
+        auto& placeholder = HTMLBRElement::create(document());
+        appendNode(placeholder, blockquote);
         setEndingSelection(VisibleSelection(positionBeforeNode(placeholder), Affinity::Downstream, endingSelection().directionality()));
         return;
     }
 
-    RefPtr<Element> blockquoteForNextIndent;
+    Element* blockquoteForNextIndent = nullptr;
     VisiblePosition endOfCurrentParagraph = endOfParagraph(startOfSelection);
     VisiblePosition endOfLastParagraph = endOfParagraph(endOfSelection);
     VisiblePosition endAfterSelection = endOfParagraph(endOfLastParagraph.next());
@@ -154,7 +154,7 @@ void ApplyBlockElementCommand::formatSelection(const VisiblePosition& startOfSel
             end = endOfCurrentParagraph.deepEquivalent();
         }
 
-        RefPtr enclosingCell = enclosingNodeOfType(start, &isTableCell);
+        auto* enclosingCell = enclosingNodeOfType(start, &isTableCell);
         VisiblePosition endOfNextParagraph = endOfNextParagraphSplittingTextNodesIfNeeded(endOfCurrentParagraph, start, end);
 
         formatRange(start, end, m_endOfLastParagraph, blockquoteForNextIndent);
@@ -192,7 +192,7 @@ NODELETE static bool isNewLineAtPosition(const Position& position)
 
 CheckedPtr<const Style::ComputedStyle> ApplyBlockElementCommand::renderStyleOfEnclosingTextNode(const Position& position)
 {
-    RefPtr node = position.containerNode();
+    auto* node = position.containerNode();
     if (position.anchorType() != Position::PositionIsOffsetInAnchor || !node || !node->isTextNode())
         return nullptr;
 
@@ -223,17 +223,17 @@ void ApplyBlockElementCommand::rangeForParagraphSplittingTextNodesIfNeeded(const
         // If start is in the middle of a text node, split.
         if (!collapsesWhiteSpace && start.offsetInContainerNode() > 0) {
             int startOffset = start.offsetInContainerNode();
-            RefPtr startText = start.containerText();
+            auto* startText = start.containerText();
             ASSERT(startText);
             splitTextNode(*startText, startOffset);
             start = firstPositionInNode(*startText);
             if (isStartAndEndOnSameNode) {
                 ASSERT(end.offsetInContainerNode() >= startOffset);
-                end = Position(startText.get(), end.offsetInContainerNode() - startOffset);
+                end = Position(startText, end.offsetInContainerNode() - startOffset);
             }
             if (isStartAndEndOfLastParagraphOnSameNode) {
                 ASSERT(m_endOfLastParagraph.offsetInContainerNode() >= startOffset);
-                m_endOfLastParagraph = Position(startText.get(), m_endOfLastParagraph.offsetInContainerNode() - startOffset);
+                m_endOfLastParagraph = Position(startText, m_endOfLastParagraph.offsetInContainerNode() - startOffset);
             }
         }
     }
@@ -256,7 +256,7 @@ void ApplyBlockElementCommand::rangeForParagraphSplittingTextNodesIfNeeded(const
 
         // If end is in the middle of a text node and the text node is editable, split.
         if (userModify != UserModify::ReadOnly && !collapseWhiteSpace && endOffset && endOffset < end.containerNode()->length()) {
-            RefPtr endContainer = end.containerText();
+            auto* endContainer = end.containerText();
             splitTextNode(*endContainer, endOffset);
             if (is<Text>(endContainer) && !endContainer->previousSibling()) {
                 start = { };
@@ -264,14 +264,14 @@ void ApplyBlockElementCommand::rangeForParagraphSplittingTextNodesIfNeeded(const
                 return;
             }
             if (isStartAndEndOnSameNode)
-                start = firstPositionInOrBeforeNode(protect(endContainer->previousSibling()));
+                start = firstPositionInOrBeforeNode(endContainer->previousSibling());
             if (isEndAndEndOfLastParagraphOnSameNode) {
                 if (static_cast<unsigned>(m_endOfLastParagraph.offsetInContainerNode()) == endOffset)
-                    m_endOfLastParagraph = lastPositionInOrAfterNode(protect(endContainer->previousSibling()));
+                    m_endOfLastParagraph = lastPositionInOrAfterNode(endContainer->previousSibling());
                 else
-                    m_endOfLastParagraph = Position(endContainer.get(), m_endOfLastParagraph.offsetInContainerNode() - endOffset);
+                    m_endOfLastParagraph = Position(endContainer, m_endOfLastParagraph.offsetInContainerNode() - endOffset);
             }
-            end = lastPositionInNode(*protect(endContainer->previousSibling()));
+            end = lastPositionInNode(*endContainer->previousSibling());
         }
     }
 }
@@ -287,7 +287,7 @@ VisiblePosition ApplyBlockElementCommand::endOfNextParagraphSplittingTextNodesIf
     bool preserveNewLine = style->preserveNewline();
     style = nullptr;
 
-    RefPtr text = position.containerText();
+    auto* text = position.containerText();
     if (!preserveNewLine || !position.offsetInContainerNode() || !isNewLineAtPosition(firstPositionInNode(*text)))
         return endOfNextParagraph;
 
@@ -295,7 +295,7 @@ VisiblePosition ApplyBlockElementCommand::endOfNextParagraphSplittingTextNodesIf
     // If endOfNextParagraph was pointing at this same text node, endOfNextParagraph will be shifted by one paragraph.
     // Avoid this by splitting "\n"
     splitTextNode(*text, 1);
-    RefPtr previousSiblingOfText { text->previousSibling() };
+    auto* previousSiblingOfText = text->previousSibling();
 
     if (text == start.containerNode() && previousSiblingOfText) {
         if (auto* previousText = dynamicDowncast<Text>(*previousSiblingOfText)) {
@@ -312,22 +312,22 @@ VisiblePosition ApplyBlockElementCommand::endOfNextParagraphSplittingTextNodesIf
     if (text == m_endOfLastParagraph.containerNode()) {
         if (m_endOfLastParagraph.offsetInContainerNode() < position.offsetInContainerNode()) {
             // We can only fix endOfLastParagraph if the previous node was still text and hasn't been modified by script.
-            if (auto* previousText = dynamicDowncast<Text>(previousSiblingOfText.get())) {
+            if (auto* previousText = dynamicDowncast<Text>(previousSiblingOfText)) {
                 if (static_cast<unsigned>(m_endOfLastParagraph.offsetInContainerNode()) <= previousText->length())
                     m_endOfLastParagraph = Position(previousText, m_endOfLastParagraph.offsetInContainerNode());
             }
         } else
-            m_endOfLastParagraph = Position(text.get(), m_endOfLastParagraph.offsetInContainerNode() - 1);
+            m_endOfLastParagraph = Position(text, m_endOfLastParagraph.offsetInContainerNode() - 1);
     }
 
-    return Position(text.get(), position.offsetInContainerNode() - 1);
+    return Position(text, position.offsetInContainerNode() - 1);
 }
 
-Ref<HTMLElement> ApplyBlockElementCommand::createBlockElement()
+HTMLElement& ApplyBlockElementCommand::createBlockElement()
 {
-    Ref element = createHTMLElement(document(), m_tagName);
+    auto& element = createHTMLElement(document(), m_tagName);
     if (m_inlineStyle.length())
-        element->setAttribute(styleAttr, m_inlineStyle);
+        element.setAttribute(styleAttr, m_inlineStyle);
     return element;
 }
 

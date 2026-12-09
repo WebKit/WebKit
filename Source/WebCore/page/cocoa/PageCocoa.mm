@@ -112,16 +112,19 @@ void Page::platformInitialize()
             WTFLogAlways("%u live pages:", numPages);
 
             Page::forEachPage([](Page& page) {
-                RefPtr localTopDocument = page.localTopDocument();
+                auto* localTopDocument = page.localTopDocument();
                 if (!localTopDocument)
                     return;
-                SAFE_WTFLOGALWAYS("Page %p with main document %p %s", &page, localTopDocument.get(), localTopDocument ? protect(localTopDocument->url().string()) : ""_si);
+                SAFE_WTFLOGALWAYS("Page %p with main document %p %s", &page, localTopDocument, localTopDocument ? protect(localTopDocument->url().string()) : ""_si);
             });
 
-            WTFLogAlways("%u live documents:", Document::allDocuments().size());
-            for (auto& document : Document::allDocuments()) {
-                auto documentType = is<SVGDocument>(document.get()) ? "SVGDocument"_s : "Document"_s;
-                SAFE_WTFLOGALWAYS("%s %p %" PRIu64 "-%s (refCount %d, referencingNodeCount %d) %s", documentType, document.ptr(), document->identifier().processIdentifier().toUInt64(), document->identifier().toString(), document->refCount(), document->referencingNodeCount(), document->url());
+            SAFE_WTFLOGALWAYS("%u live documents:", Document::allDocuments().computeSize());
+            for (auto& weakDocument : Document::allDocuments()) {
+                auto* document = weakDocument.get();
+                if (!document)
+                    continue;
+                auto documentType = is<SVGDocument>(*document) ? "SVGDocument"_s : "Document"_s;
+                SAFE_WTFLOGALWAYS("%s %p %" PRIu64 "-%s (referencingNodeCount %d) %s", documentType, document, document->identifier().processIdentifier().toUInt64(), document->identifier().toString(), document->referencingNodeCount(), document->url());
             }
         });
     });

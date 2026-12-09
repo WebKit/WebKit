@@ -39,6 +39,7 @@
 #include "SecurityOrigin.h"
 #include "ThreadableLoader.h"
 #include "ThreadableLoaderClient.h"
+#include <WebCore/GCWeak.h>
 #include <wtf/WeakPtr.h>
 
 namespace WebCore {
@@ -112,7 +113,7 @@ class CachedRawResource;
         const ContentSecurityPolicy& contentSecurityPolicy() const;
         NODELETE const CrossOriginEmbedderPolicy& crossOriginEmbedderPolicy() const;
 
-        Document* document() { return m_document; }
+        Document* document() { return m_document.get(); }
 
         const ThreadableLoaderOptions& options() const LIFETIME_BOUND { return m_options; }
         const String& referrer() const LIFETIME_BOUND { return m_referrer; }
@@ -129,7 +130,7 @@ class CachedRawResource;
 
         CachedResourceHandle<CachedRawResource> m_resource;
         WeakPtr<ThreadableLoaderClient> m_client;
-        WeakPtr<Document, WeakPtrImplWithEventTargetData> m_document;
+        GCWeak<Document, WeakPtrImplWithEventTargetData> m_document;
         ThreadableLoaderOptions m_options;
         RefPtr<SecurityOrigin> m_origin;
         String m_referrer;

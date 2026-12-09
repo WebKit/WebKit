@@ -161,8 +161,8 @@ bool RenderWidget::setWidgetGeometry(const LayoutRect& frame)
         protect(m_widget)->setFrameRect(newFrameRect);
     else if (clipChanged)
         protect(m_widget)->clipRectChanged();
-    // ...so we follow up with a sanity check.
-    if (!weakThis)
+    // ...so we follow up with a sanity check. A RenderWidget that these calls destroyed may still be allocated, since
+    if (!weakThis || beingDestroyed())
         return true;
 
     // An embedded SVG document can also move within the content box, which moves its composited layers.
@@ -210,7 +210,7 @@ void RenderWidget::setWidget(RefPtr<Widget>&& widgetMoveIn)
         return;
 
     if (is<RemoteFrameView>(m_widget) != is<RemoteFrameView>(widget))
-        protect(frameOwnerElement())->contentFrameCompositingChanged();
+        frameOwnerElement().contentFrameCompositingChanged();
 
     Ref frameView = view().frameView();
     if (RefPtr oldWidget = m_widget) {
@@ -232,7 +232,7 @@ void RenderWidget::setWidget(RefPtr<Widget>&& widgetMoveIn)
             if (!needsLayout()) {
                 WeakPtr weakThis { *this };
                 updateWidgetGeometry();
-                if (!weakThis)
+                if (!weakThis || beingDestroyed())
                     return;
             }
 
@@ -268,7 +268,7 @@ void RenderWidget::paintContents(PaintInfo& paintInfo, const LayoutPoint& origin
 
     if (requireSecurityOriginAccess) {
         bool shouldAllow = [&] () {
-            RefPtr contentFrame = protect(frameOwnerElement())->contentFrame();
+            RefPtr contentFrame = frameOwnerElement().contentFrame();
             if (!contentFrame)
                 return false;
 
@@ -276,7 +276,7 @@ void RenderWidget::paintContents(PaintInfo& paintInfo, const LayoutPoint& origin
             if (!frameSecurityOrigin)
                 return false;
 
-            return protect(protect(document())->securityOrigin())->isSameOriginDomain(*frameSecurityOrigin);
+            return protect(document().securityOrigin())->isSameOriginDomain(*frameSecurityOrigin);
         }();
 
         if (!shouldAllow)

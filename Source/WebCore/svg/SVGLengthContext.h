@@ -21,6 +21,7 @@
 #pragma once
 
 #include "FloatRect.h"
+#include "GCWeak.h"
 #include "SVGLengthValue.h"
 #include "SVGUnitTypes.h"
 
@@ -94,7 +95,7 @@ private:
 
     template<typename SizeType> float valueForSizeType(const SizeType&, Style::ZoomFactor, SVGLengthMode = SVGLengthMode::Other);
 
-    WeakPtr<const SVGElement, WeakPtrImplWithEventTargetData> m_context;
+    GCWeak<const SVGElement, WeakPtrImplWithEventTargetData> m_context;
     mutable std::optional<FloatSize> m_viewportSize;
 };
 

@@ -1,0 +1,89 @@
+Natively created GC objects that are not nodes (events, CSSOM, NodeList, DOMTokenList, Range, HTMLCollection) are exposed on first access: the right interface and realm, identity, and expandos that survive GC.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+
+el.style:
+PASS Object.prototype.toString.call(current) is "[object CSSStyleProperties]"
+PASS Object.getPrototypeOf(current) === currentRealm.CSSStyleProperties.prototype is true
+PASS secondAccess() === current is true
+PASS current.expando is "el.style expando"
+
+el.childNodes:
+PASS Object.prototype.toString.call(current) is "[object NodeList]"
+PASS Object.getPrototypeOf(current) === currentRealm.NodeList.prototype is true
+PASS secondAccess() === current is true
+PASS current.expando is "el.childNodes expando"
+
+el.classList:
+PASS Object.prototype.toString.call(current) is "[object DOMTokenList]"
+PASS Object.getPrototypeOf(current) === currentRealm.DOMTokenList.prototype is true
+PASS secondAccess() === current is true
+PASS current.expando is "el.classList expando"
+
+el.attributes:
+PASS Object.prototype.toString.call(current) is "[object NamedNodeMap]"
+PASS Object.getPrototypeOf(current) === currentRealm.NamedNodeMap.prototype is true
+PASS secondAccess() === current is true
+PASS current.expando is "el.attributes expando"
+
+document.getElementsByTagName('p'):
+PASS Object.prototype.toString.call(current) is "[object HTMLCollection]"
+PASS Object.getPrototypeOf(current) === currentRealm.HTMLCollection.prototype is true
+PASS secondAccess() === current is true
+PASS current.expando is "document.getElementsByTagName('p') expando"
+
+document.createRange():
+PASS Object.prototype.toString.call(holder.range) is "[object Range]"
+PASS Object.getPrototypeOf(holder.range) === Range.prototype is true
+PASS holder.range.expando is "range expando"
+PASS holder.range.toString() is "one"
+
+frame body.style:
+PASS Object.prototype.toString.call(current) is "[object CSSStyleProperties]"
+PASS Object.getPrototypeOf(current) === currentRealm.CSSStyleProperties.prototype is true
+PASS secondAccess() === current is true
+PASS current.expando is "frame body.style expando"
+
+frame body.childNodes:
+PASS Object.prototype.toString.call(current) is "[object NodeList]"
+PASS Object.getPrototypeOf(current) === currentRealm.NodeList.prototype is true
+PASS secondAccess() === current is true
+PASS current.expando is "frame body.childNodes expando"
+
+frame body.classList:
+PASS Object.prototype.toString.call(current) is "[object DOMTokenList]"
+PASS Object.getPrototypeOf(current) === currentRealm.DOMTokenList.prototype is true
+PASS secondAccess() === current is true
+PASS current.expando is "frame body.classList expando"
+
+click event:
+PASS holder.clickEventIsWindowEvent is true
+PASS Object.getPrototypeOf(holder.clickEvent) === window[Object.prototype.toString.call(holder.clickEvent).slice(8, -1)].prototype is true
+PASS holder.clickEvent instanceof MouseEvent is true
+PASS holder.clickEvent.expando is "click event expando"
+PASS holder.clickEvent.target === container is true
+
+input event:
+PASS holder.inputEventIsWindowEvent is true
+PASS Object.prototype.toString.call(holder.inputEvent) is "[object InputEvent]"
+PASS Object.getPrototypeOf(holder.inputEvent) === InputEvent.prototype is true
+PASS holder.inputEvent.expando is "input event expando"
+PASS holder.inputEvent.data is "x"
+
+load event:
+PASS holder.loadEventIsWindowEvent is true
+PASS Object.prototype.toString.call(holder.loadEvent) is "[object Event]"
+PASS Object.getPrototypeOf(holder.loadEvent) === Event.prototype is true
+PASS holder.loadEvent.expando is "load event expando"
+PASS holder.loadEvent.type is "load"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+one
+
+two
+
+
+

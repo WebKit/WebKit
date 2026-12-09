@@ -31,11 +31,11 @@
 namespace WebCore {
 
 class IDBRequestCompletionEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(IDBRequestCompletionEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(IDBRequestCompletionEvent);
 public:
-    static Ref<Event> create(const AtomString& type, CanBubble canBubble, IsCancelable cancelable, IDBRequest& request)
+    static Event& create(const AtomString& type, CanBubble canBubble, IsCancelable cancelable, IDBRequest& request)
     {
-        return adoptRef(*new IDBRequestCompletionEvent(type, canBubble, cancelable, request));
+        return *new IDBRequestCompletionEvent(type, canBubble, cancelable, request);
     }
 
 private:

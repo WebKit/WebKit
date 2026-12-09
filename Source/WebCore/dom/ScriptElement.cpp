@@ -79,10 +79,20 @@
 
 namespace WebCore {
 
+JSC::JSCell* GCMemberTraits<ScriptElement>::gcCellForGCObject(const ScriptElement& scriptElement)
+{
+    return gcCell(scriptElement.element());
+}
+
+JSC::JSCell* ScriptElement::gcCellForActiveDOMObject() const
+{
+    return gcCell(element());
+}
+
 static const auto maxUserGesturePropagationTime = 1_s;
 
 ScriptElement::ScriptElement(Element& element, bool parserInserted, bool alreadyStarted)
-    : ActiveDOMObject(protect(element.document()))
+    : ActiveDOMObject(element.document())
     , m_element(element)
     , m_parserInserted(parserInserted ? ParserInserted::Yes : ParserInserted::No)
     , m_alreadyStarted(alreadyStarted)
@@ -93,8 +103,8 @@ ScriptElement::ScriptElement(Element& element, bool parserInserted, bool already
     Ref vm = commonVM();
     m_taintedOrigin = computeNewSourceTaintednessFromStack(vm, vm->topCallFrame);
     if (parserInserted) {
-        Ref document = element.document();
-        if (RefPtr parser = document->scriptableDocumentParser(); parser && !document->isInDocumentWrite())
+        auto& document = element.document();
+        if (RefPtr parser = document.scriptableDocumentParser(); parser && !document.isInDocumentWrite())
             m_startPosition = parser->textPosition();
     }
 }
@@ -138,7 +148,7 @@ void ScriptElement::dispatchErrorEvent()
     // Keep the JS wrapper alive until the end of this method.
     Ref wrapperProtector = makePendingActivity(*this);
 
-    protect(element())->dispatchEvent(Event::create(eventNames().errorEvent, Event::CanBubble::No, Event::IsCancelable::No));
+    element().dispatchEvent(Event::create(eventNames().errorEvent, Event::CanBubble::No, Event::IsCancelable::No));
 }
 
 static void reportSpeculationRulesError(LocalFrame& frame, const String& errorMessage)
@@ -225,8 +235,8 @@ bool ScriptElement::prepareScript(const TextPosition& scriptStartPosition)
         m_forceAsync = true;
 
     String sourceText = scriptContent();
-    Ref element = this->element();
-    Ref context = *element->scriptExecutionContext();
+    auto& element = this->element();
+    Ref context = *element.scriptExecutionContext();
 
     // Use the script start position captured when tree building (rather than the start line number)
     // to match other browsers.
@@ -243,7 +253,7 @@ bool ScriptElement::prepareScript(const TextPosition& scriptStartPosition)
     if (!hasSourceAttribute() && sourceText.isEmpty())
         return false;
 
-    if (!element->isConnected())
+    if (!element.isConnected())
         return false;
 
     ScriptType scriptType = ScriptType::Classic;
@@ -261,20 +271,20 @@ bool ScriptElement::prepareScript(const TextPosition& scriptStartPosition)
     m_alreadyStarted = true;
 
     // FIXME: If script is parser inserted, verify it's still in the original document.
-    Ref document = element->document();
+    auto& document = element.document();
 
     // FIXME: Eventually we'd like to evaluate scripts which are inserted into a
     // viewless document but this'll do for now.
     // See http://bugs.webkit.org/show_bug.cgi?id=5727
-    if (!document->frame())
+    if (!document.frame())
         return false;
 
     if (scriptType == ScriptType::Classic && hasNoModuleAttribute())
         return false;
 
-    m_preparationTimeDocumentIdentifier = document->identifier();
+    m_preparationTimeDocumentIdentifier = document.identifier();
 
-    if (!protect(document->frame()->script())->canExecuteScripts(ReasonForCallingCanExecuteScripts::AboutToExecuteScript))
+    if (!protect(document.frame()->script())->canExecuteScripts(ReasonForCallingCanExecuteScripts::AboutToExecuteScript))
         return false;
 
     if (scriptType == ScriptType::Classic && isScriptPreventedByAttributes())
@@ -286,7 +296,7 @@ bool ScriptElement::prepareScript(const TextPosition& scriptStartPosition)
     if (auto attributeValue = charsetAttributeValue(); !attributeValue.isEmpty())
         m_characterEncoding = WTF::move(attributeValue);
     else
-        m_characterEncoding = document->charset();
+        m_characterEncoding = document.charset();
 
     switch (scriptType) {
     case ScriptType::Classic: {
@@ -333,24 +343,24 @@ bool ScriptElement::prepareScript(const TextPosition& scriptStartPosition)
     } else if ((isClassicExternalScript || scriptType == ScriptType::Module) && !hasAsyncAttribute() && !m_forceAsync) {
         m_willExecuteInOrder = true;
         ASSERT(m_loadableScript);
-        protect(document->scriptRunner())->queueScriptForExecution(*this, *protect(loadableScript()), ScriptRunner::ExecutionType::InOrder);
+        protect(document.scriptRunner())->queueScriptForExecution(*this, *protect(loadableScript()), ScriptRunner::ExecutionType::InOrder);
     } else if (hasSourceAttribute() || scriptType == ScriptType::Module) {
         ASSERT(m_loadableScript);
         ASSERT(hasAsyncAttribute() || m_forceAsync);
-        protect(document->scriptRunner())->queueScriptForExecution(*this, *protect(loadableScript()), ScriptRunner::ExecutionType::Async);
-    } else if (!hasSourceAttribute() && m_parserInserted == ParserInserted::Yes && !document->haveStylesheetsLoaded()) {
+        protect(document.scriptRunner())->queueScriptForExecution(*this, *protect(loadableScript()), ScriptRunner::ExecutionType::Async);
+    } else if (!hasSourceAttribute() && m_parserInserted == ParserInserted::Yes && !document.haveStylesheetsLoaded()) {
         ASSERT(scriptType == ScriptType::Classic || scriptType == ScriptType::ImportMap || scriptType == ScriptType::SpeculationRules);
         m_willBeParserExecuted = true;
         m_readyToBeParserExecuted = true;
     } else {
         ASSERT(scriptType == ScriptType::Classic || scriptType == ScriptType::ImportMap || scriptType == ScriptType::SpeculationRules);
-        TextPosition position = document->isInDocumentWrite() ? TextPosition() : scriptStartPosition;
+        TextPosition position = document.isInDocumentWrite() ? TextPosition() : scriptStartPosition;
         if (scriptType == ScriptType::Classic)
-            executeClassicScript(ScriptSourceCode(sourceText, m_taintedOrigin, URL(document->url()), position, JSC::SourceProviderSourceType::Program, InlineClassicScript::create(*this)));
+            executeClassicScript(ScriptSourceCode(sourceText, m_taintedOrigin, URL(document.url()), position, JSC::SourceProviderSourceType::Program, InlineClassicScript::create(*this)));
         else if (scriptType == ScriptType::ImportMap)
-            registerImportMap(ScriptSourceCode(sourceText, m_taintedOrigin, URL(document->url()), position, JSC::SourceProviderSourceType::ImportMap));
+            registerImportMap(ScriptSourceCode(sourceText, m_taintedOrigin, URL(document.url()), position, JSC::SourceProviderSourceType::ImportMap));
         else
-            registerSpeculationRules(ScriptSourceCode(sourceText, m_taintedOrigin, URL(document->url()), position, JSC::SourceProviderSourceType::Program));
+            registerSpeculationRules(ScriptSourceCode(sourceText, m_taintedOrigin, URL(document.url()), position, JSC::SourceProviderSourceType::Program));
     }
 
     return true;
@@ -361,12 +371,12 @@ void ScriptElement::updateTaintedOriginFromSourceURL()
     if (m_taintedOrigin[JSC::SourceTaintKind::ScriptTrackingPrivacy] == JSC::SourceTaintedOrigin::KnownTainted)
         return;
 
-    Ref document = element().document();
-    RefPtr page = document->page();
+    auto& document = element().document();
+    RefPtr page = document.page();
     if (!page)
         return;
 
-    if (!page->requiresScriptTrackingPrivacyProtections(hasSourceAttribute() ? document->encodingParseURL(sourceAttributeValue()) : document->url()))
+    if (!page->requiresScriptTrackingPrivacyProtections(hasSourceAttribute() ? document.encodingParseURL(sourceAttributeValue()) : document.url()))
         return;
 
     m_taintedOrigin[JSC::SourceTaintKind::ScriptTrackingPrivacy] = JSC::SourceTaintedOrigin::KnownTainted;
@@ -374,18 +384,18 @@ void ScriptElement::updateTaintedOriginFromSourceURL()
 
 bool ScriptElement::requestClassicScript(const String& sourceURL)
 {
-    Ref element = this->element();
-    ASSERT(element->isConnected());
+    auto& element = this->element();
+    ASSERT(element.isConnected());
     ASSERT(!m_loadableScript);
-    Ref document = element->document();
+    auto& document = element.document();
     if (!sourceURL.isEmpty()) {
-        auto script = LoadableClassicScript::create(element->nonce(), element->attributeWithoutSynchronization(HTMLNames::integrityAttr), referrerPolicy(), fetchPriority(),
-            element->attributeWithoutSynchronization(HTMLNames::crossoriginAttr), scriptCharset(), element->localName(), element->isInUserAgentShadowTree(), hasAsyncAttribute());
+        auto script = LoadableClassicScript::create(element.nonce(), element.attributeWithoutSynchronization(HTMLNames::integrityAttr), referrerPolicy(), fetchPriority(),
+            element.attributeWithoutSynchronization(HTMLNames::crossoriginAttr), scriptCharset(), element.localName(), element.isInUserAgentShadowTree(), hasAsyncAttribute());
 
-        auto scriptURL = document->encodingParseURL(sourceURL);
-        document->willLoadScriptElement(scriptURL);
+        auto scriptURL = document.encodingParseURL(sourceURL);
+        document.willLoadScriptElement(scriptURL);
 
-        if (protect(document->contentSecurityPolicy())->allowScriptForStrictDynamic(scriptURL, URL(), m_startPosition.m_line, element->nonce(), script->integrity(), nullString(), m_parserInserted)
+        if (protect(document.contentSecurityPolicy())->allowScriptForStrictDynamic(scriptURL, URL(), m_startPosition.m_line, element.nonce(), script->integrity(), nullString(), m_parserInserted)
             && script->load(document, scriptURL)) {
             m_loadableScript = WTF::move(script);
             m_isExternalScript = true;
@@ -405,15 +415,15 @@ bool ScriptElement::requestModuleScript(const String& sourceText, const TextPosi
 {
     // https://html.spec.whatwg.org/multipage/urls-and-fetching.html#cors-settings-attributes
     // Module is always CORS request. If attribute is not given, it should be same-origin credential.
-    Ref element = this->element();
-    Ref document = element->document();
-    auto nonce = element->nonce();
-    auto crossOriginMode = element->attributeWithoutSynchronization(HTMLNames::crossoriginAttr);
+    auto& element = this->element();
+    auto& document = element.document();
+    auto nonce = element.nonce();
+    auto crossOriginMode = element.attributeWithoutSynchronization(HTMLNames::crossoriginAttr);
     if (crossOriginMode.isNull())
         crossOriginMode = CachedScriptFetcher::defaultCrossOriginModeForModule;
 
     if (hasSourceAttribute()) {
-        ASSERT(element->isConnected());
+        ASSERT(element.isConnected());
 
         String sourceURL = sourceAttributeValue();
         if (sourceURL.isEmpty()) {
@@ -423,7 +433,7 @@ bool ScriptElement::requestModuleScript(const String& sourceText, const TextPosi
             return false;
         }
 
-        auto moduleScriptRootURL = document->encodingParseURL(sourceURL);
+        auto moduleScriptRootURL = document.encodingParseURL(sourceURL);
         if (!moduleScriptRootURL.isValid()) {
             queueTaskKeepingObjectAlive(*this, TaskSource::DOMManipulation, [](auto& element) {
                 element.dispatchErrorEvent();
@@ -432,13 +442,13 @@ bool ScriptElement::requestModuleScript(const String& sourceText, const TextPosi
         }
 
         m_isExternalScript = true;
-        AtomString integrity = element->attributeWithoutSynchronization(HTMLNames::integrityAttr);
+        AtomString integrity = element.attributeWithoutSynchronization(HTMLNames::integrityAttr);
         if (integrity.isNull())
-            integrity = AtomString { protect(document->globalObject()->importMap())->integrityForURL(moduleScriptRootURL) };
+            integrity = AtomString { protect(document.globalObject()->importMap())->integrityForURL(moduleScriptRootURL) };
         Ref script = LoadableModuleScript::create(LoadableModuleScript::IsInline::No, nonce, integrity, referrerPolicy(), fetchPriority(), crossOriginMode,
-            scriptCharset(), element->localName(), element->isInUserAgentShadowTree());
+            scriptCharset(), element.localName(), element.isInUserAgentShadowTree());
 
-        if (!protect(document->contentSecurityPolicy())->allowScriptForStrictDynamic(moduleScriptRootURL, URL(), m_startPosition.m_line, nonce, String(integrity), nullString(), m_parserInserted)) {
+        if (!protect(document.contentSecurityPolicy())->allowScriptForStrictDynamic(moduleScriptRootURL, URL(), m_startPosition.m_line, nonce, String(integrity), nullString(), m_parserInserted)) {
             queueTaskKeepingObjectAlive(*this, TaskSource::DOMManipulation, [](auto& element) {
                 element.dispatchErrorEvent();
             });
@@ -446,28 +456,28 @@ bool ScriptElement::requestModuleScript(const String& sourceText, const TextPosi
         }
 
         m_loadableScript = script.copyRef();
-        if (RefPtr frame = element->document().frame())
+        if (RefPtr frame = element.document().frame())
             protect(frame->script())->loadModuleScript(script, moduleScriptRootURL, script->parameters());
         return true;
     }
 
-    Ref script = LoadableModuleScript::create(LoadableModuleScript::IsInline::Yes, nonce, emptyAtom(), referrerPolicy(), fetchPriority(), crossOriginMode, scriptCharset(), element->localName(), element->isInUserAgentShadowTree());
+    Ref script = LoadableModuleScript::create(LoadableModuleScript::IsInline::Yes, nonce, emptyAtom(), referrerPolicy(), fetchPriority(), crossOriginMode, scriptCharset(), element.localName(), element.isInUserAgentShadowTree());
 
-    TextPosition position = document->isInDocumentWrite() ? TextPosition() : scriptStartPosition;
-    ScriptSourceCode sourceCode(sourceText, m_taintedOrigin, URL(document->url()), position, JSC::SourceProviderSourceType::Module, script.copyRef());
+    TextPosition position = document.isInDocumentWrite() ? TextPosition() : scriptStartPosition;
+    ScriptSourceCode sourceCode(sourceText, m_taintedOrigin, URL(document.url()), position, JSC::SourceProviderSourceType::Module, script.copyRef());
 
-    ASSERT(document->contentSecurityPolicy());
+    ASSERT(document.contentSecurityPolicy());
     {
-        CheckedRef contentSecurityPolicy = *document->contentSecurityPolicy();
-        if (!contentSecurityPolicy->allowScriptForStrictDynamic(URL(), document->url(), m_startPosition.m_line, element->nonce(), script->parameters().integrity(), sourceCode.source(), m_parserInserted))
+        CheckedRef contentSecurityPolicy = *document.contentSecurityPolicy();
+        if (!contentSecurityPolicy->allowScriptForStrictDynamic(URL(), document.url(), m_startPosition.m_line, element.nonce(), script->parameters().integrity(), sourceCode.source(), m_parserInserted))
             return false;
 
-        if (!contentSecurityPolicy->allowInlineScript(document->url().string(), m_startPosition, sourceCode.source(), element, nonce, element->isInUserAgentShadowTree()))
+        if (!contentSecurityPolicy->allowInlineScript(document.url().string(), m_startPosition, sourceCode.source(), element, nonce, element.isInUserAgentShadowTree()))
             return false;
     }
 
     m_loadableScript = script.copyRef();
-    if (RefPtr frame = document->frame())
+    if (RefPtr frame = document.frame())
         protect(frame->script())->loadModuleScript(script, sourceCode);
     return true;
 }
@@ -496,25 +506,25 @@ void ScriptElement::executeClassicScript(const ScriptSourceCode& sourceCode)
     if (sourceCode.isEmpty())
         return;
 
-    Ref element = this->element();
-    Ref document = element->document();
+    auto& element = this->element();
+    auto& document = element.document();
     if (!m_isExternalScript) {
-        ASSERT(document->contentSecurityPolicy());
-        CheckedRef contentSecurityPolicy = *document->contentSecurityPolicy();
-        if (!contentSecurityPolicy->allowScriptForStrictDynamic(URL(), document->url(), m_startPosition.m_line, element->nonce(), emptyString(), sourceCode.source(), m_parserInserted))
+        ASSERT(document.contentSecurityPolicy());
+        CheckedRef contentSecurityPolicy = *document.contentSecurityPolicy();
+        if (!contentSecurityPolicy->allowScriptForStrictDynamic(URL(), document.url(), m_startPosition.m_line, element.nonce(), emptyString(), sourceCode.source(), m_parserInserted))
             return;
 
-        if (!contentSecurityPolicy->allowInlineScript(document->url().string(), m_startPosition, sourceCode.source(), element, element->nonce(), element->isInUserAgentShadowTree()))
+        if (!contentSecurityPolicy->allowInlineScript(document.url().string(), m_startPosition, sourceCode.source(), element, element.nonce(), element.isInUserAgentShadowTree()))
             return;
     }
 
-    RefPtr frame = document->frame();
+    RefPtr frame = document.frame();
     if (!frame)
         return;
 
     markSourceAsThirdPartyTaintedIfNeeded(document, sourceCode);
 
-    IgnoreDestructiveWriteCountIncrementer ignoreDestructiveWriteCountIncrementer(m_isExternalScript ? document.ptr() : nullptr);
+    IgnoreDestructiveWriteCountIncrementer ignoreDestructiveWriteCountIncrementer(m_isExternalScript ? &document : nullptr);
     CurrentScriptIncrementer currentScriptIncrementer(document, *this);
 
     WTFBeginSignpost(this, ExecuteScriptElement, "executing classic script from URL: %" PRIVATE_LOG_STRING " async: %d defer: %d", m_isExternalScript ? makeUTF8CString(sourceCode.url().string()) : "inline"_s, hasAsyncAttribute(), hasDeferAttribute());
@@ -529,9 +539,9 @@ void ScriptElement::registerImportMap(const ScriptSourceCode& sourceCode)
     ASSERT(m_alreadyStarted);
     ASSERT(scriptType() == ScriptType::ImportMap);
 
-    Ref element = this->element();
-    Ref document = element->document();
-    RefPtr frame = document->frame();
+    auto& element = this->element();
+    auto& document = element.document();
+    RefPtr frame = document.frame();
 
     if (sourceCode.isEmpty()) {
         dispatchErrorEvent();
@@ -539,12 +549,12 @@ void ScriptElement::registerImportMap(const ScriptSourceCode& sourceCode)
     }
 
     if (!m_isExternalScript) {
-        ASSERT(document->contentSecurityPolicy());
-        CheckedRef contentSecurityPolicy = *document->contentSecurityPolicy();
-        if (!contentSecurityPolicy->allowScriptForStrictDynamic(URL(), document->url(), m_startPosition.m_line, element->nonce(), emptyString(), sourceCode.source(), m_parserInserted))
+        ASSERT(document.contentSecurityPolicy());
+        CheckedRef contentSecurityPolicy = *document.contentSecurityPolicy();
+        if (!contentSecurityPolicy->allowScriptForStrictDynamic(URL(), document.url(), m_startPosition.m_line, element.nonce(), emptyString(), sourceCode.source(), m_parserInserted))
             return;
 
-        if (!contentSecurityPolicy->allowInlineScript(document->url().string(), m_startPosition, sourceCode.source(), element, element->nonce(), element->isInUserAgentShadowTree()))
+        if (!contentSecurityPolicy->allowInlineScript(document.url().string(), m_startPosition, sourceCode.source(), element, element.nonce(), element.isInUserAgentShadowTree()))
             return;
     }
 
@@ -552,7 +562,7 @@ void ScriptElement::registerImportMap(const ScriptSourceCode& sourceCode)
         return;
 
     WTFBeginSignpost(this, RegisterImportMap, "registering import-map from URL: %" PRIVATE_LOG_STRING " async: %d defer: %d", m_isExternalScript ? makeUTF8CString(sourceCode.url().string()) : "inline"_s, hasAsyncAttribute(), hasDeferAttribute());
-    protect(frame->script())->registerImportMap(sourceCode, document->baseURL());
+    protect(frame->script())->registerImportMap(sourceCode, document.baseURL());
     WTFEndSignpost(this, RegisterImportMap);
 }
 
@@ -562,12 +572,12 @@ void ScriptElement::executeModuleScript(LoadableModuleScript& loadableModuleScri
 
     ASSERT(!loadableModuleScript.hasError());
 
-    Ref document = element().document();
-    RefPtr frame = document->frame();
+    auto& document = element().document();
+    RefPtr frame = document.frame();
     if (!frame)
         return;
 
-    IgnoreDestructiveWriteCountIncrementer ignoreDestructiveWriteCountIncrementer(document.ptr());
+    IgnoreDestructiveWriteCountIncrementer ignoreDestructiveWriteCountIncrementer(&document);
     CurrentScriptIncrementer currentScriptIncrementer(document, *this);
 
     WTFBeginSignpost(this, ExecuteScriptElement, "executing module script");
@@ -605,7 +615,7 @@ void ScriptElement::executeScriptAndDispatchEvent(LoadableScript& loadableScript
             // When the script is "null" due to a fetch error, an error event
             // should be dispatched for the script element.
             if (std::optional<LoadableScript::ConsoleMessage> message = error->consoleMessage)
-                protect(element().document())->addConsoleMessage(message->source, message->level, message->message);
+                element().document().addConsoleMessage(message->source, message->level, message->message);
             dispatchErrorEvent();
             break;
         }
@@ -649,21 +659,21 @@ void ScriptElement::executePendingScript(PendingScript& pendingScript)
 {
     unblockRendering();
     RefPtr loadableScript = pendingScript.loadableScript();
-    Ref document = element().document();
-    if (document->identifier() != m_preparationTimeDocumentIdentifier) {
-        document->addConsoleMessage(MessageSource::Security, MessageLevel::Error, "Not executing script because it moved between documents during fetching"_s);
+    auto& document = element().document();
+    if (document.identifier() != m_preparationTimeDocumentIdentifier) {
+        document.addConsoleMessage(MessageSource::Security, MessageLevel::Error, "Not executing script because it moved between documents during fetching"_s);
     } else {
         if (loadableScript)
             executeScriptAndDispatchEvent(*loadableScript);
         else {
             ASSERT(!pendingScript.hasError());
-            ASSERT_WITH_MESSAGE(scriptType() == ScriptType::Classic || scriptType() == ScriptType::ImportMap || (scriptType() == ScriptType::SpeculationRules && document->settings().speculationRulesPrefetchEnabled()), "Module script always have a loadableScript pointer.");
+            ASSERT_WITH_MESSAGE(scriptType() == ScriptType::Classic || scriptType() == ScriptType::ImportMap || (scriptType() == ScriptType::SpeculationRules && document.settings().speculationRulesPrefetchEnabled()), "Module script always have a loadableScript pointer.");
             if (scriptType() == ScriptType::Classic)
-                executeClassicScript(ScriptSourceCode(scriptContent(), m_taintedOrigin, URL(document->url()), pendingScript.startingPosition(), JSC::SourceProviderSourceType::Program, InlineClassicScript::create(*this)));
+                executeClassicScript(ScriptSourceCode(scriptContent(), m_taintedOrigin, URL(document.url()), pendingScript.startingPosition(), JSC::SourceProviderSourceType::Program, InlineClassicScript::create(*this)));
             else if (scriptType() == ScriptType::ImportMap)
-                registerImportMap(ScriptSourceCode(scriptContent(), m_taintedOrigin, URL(document->url()), pendingScript.startingPosition(), JSC::SourceProviderSourceType::ImportMap));
+                registerImportMap(ScriptSourceCode(scriptContent(), m_taintedOrigin, URL(document.url()), pendingScript.startingPosition(), JSC::SourceProviderSourceType::ImportMap));
             else
-                registerSpeculationRules(ScriptSourceCode(scriptContent(), m_taintedOrigin, URL(document->url()), pendingScript.startingPosition(), JSC::SourceProviderSourceType::Program));
+                registerSpeculationRules(ScriptSourceCode(scriptContent(), m_taintedOrigin, URL(document.url()), pendingScript.startingPosition(), JSC::SourceProviderSourceType::Program));
             runRespectingUserGestureIndicator([&] {
                 dispatchLoadEvent();
             });
@@ -678,7 +688,7 @@ bool ScriptElement::ignoresLoadRequest() const
 
 String ScriptElement::scriptContent() const
 {
-    return TextNodeTraversal::childTextContent(protect(element()));
+    return TextNodeTraversal::childTextContent(element());
 }
 
 void ScriptElement::setTrustedScriptText(const String& text)
@@ -704,13 +714,13 @@ void ScriptElement::registerSpeculationRules(const ScriptSourceCode& sourceCode)
     ASSERT(m_alreadyStarted);
     ASSERT(scriptType() == ScriptType::SpeculationRules);
 
-    Ref element = this->element();
-    Ref document = element->document();
+    auto& element = this->element();
+    auto& document = element.document();
 
-    if (!document->settings().speculationRulesPrefetchEnabled())
+    if (!document.settings().speculationRulesPrefetchEnabled())
         return;
 
-    RefPtr frame = document->frame();
+    RefPtr frame = document.frame();
 
     if (sourceCode.isEmpty()) {
         dispatchErrorEvent();
@@ -720,22 +730,22 @@ void ScriptElement::registerSpeculationRules(const ScriptSourceCode& sourceCode)
     }
 
     if (!m_isExternalScript) {
-        CheckedPtr contentSecurityPolicy = document->contentSecurityPolicy();
+        CheckedPtr contentSecurityPolicy = document.contentSecurityPolicy();
         if (!contentSecurityPolicy)
             return;
 
-        if (!contentSecurityPolicy->allowScriptForStrictDynamic(URL(), document->url(), m_startPosition.m_line, element->nonce(), emptyString(), sourceCode.source(), m_parserInserted))
+        if (!contentSecurityPolicy->allowScriptForStrictDynamic(URL(), document.url(), m_startPosition.m_line, element.nonce(), emptyString(), sourceCode.source(), m_parserInserted))
             return;
 
-        if (!contentSecurityPolicy->allowInlineScript(document->url().string(), m_startPosition, sourceCode.source(), element, element->nonce(), element->isInUserAgentShadowTree()))
+        if (!contentSecurityPolicy->allowInlineScript(document.url().string(), m_startPosition, sourceCode.source(), element, element.nonce(), element.isInUserAgentShadowTree()))
             return;
     }
 
     if (!frame)
         return;
 
-    if (protect(frame->script())->registerSpeculationRules(element.get(), sourceCode, document->baseURL()))
-        document->considerSpeculationRules();
+    if (protect(frame->script())->registerSpeculationRules(element, sourceCode, document.baseURL()))
+        document.considerSpeculationRules();
     else {
         dispatchErrorEvent();
         reportSpeculationRulesError(*frame, "Failed to register speculation rules"_s);
@@ -748,22 +758,22 @@ void ScriptElement::unregisterSpeculationRules()
     if (scriptType() != ScriptType::SpeculationRules)
         return;
 
-    Ref element = this->element();
-    Ref document = element->document();
+    auto& element = this->element();
+    auto& document = element.document();
 
-    if (!document->settings().speculationRulesPrefetchEnabled())
+    if (!document.settings().speculationRulesPrefetchEnabled())
         return;
 
-    auto removedURLs = protect(document->speculationRules())->unregisterSpeculationRules(element);
+    auto removedURLs = protect(document.speculationRules())->unregisterSpeculationRules(element);
 
     // Remove prefetched resources that were initiated by the removed rules.
-    if (RefPtr frame = document->frame()) {
+    if (RefPtr frame = document.frame()) {
         Ref prefetcher = frame->loader().documentPrefetcher();
         for (const auto& url : removedURLs)
             prefetcher->removePrefetch(url);
     }
 
-    document->considerSpeculationRules();
+    document.considerSpeculationRules();
 }
 
 bool ScriptElement::virtualHasPendingActivity() const

@@ -33,14 +33,14 @@ namespace WebCore {
 class Blob;
     
 class BlobEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(BlobEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(BlobEvent);
 public:
     struct Init : EventInit {
         Ref<Blob> data;
         std::optional<double> timecode;
     };
     
-    NODELETE static Ref<BlobEvent> create(const AtomString&, Init&&, IsTrusted = IsTrusted::No);
+    NODELETE static BlobEvent& create(const AtomString&, Init&&, IsTrusted = IsTrusted::No);
 
     Blob& data() const LIFETIME_BOUND { return m_blob.get(); }
     double timecode() const { return m_timecode; }

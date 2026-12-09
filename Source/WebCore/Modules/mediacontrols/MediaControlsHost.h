@@ -27,9 +27,11 @@
 
 #if ENABLE(VIDEO)
 
+#include "HTMLMediaElement.h"
 #include "HTMLMediaElementEnums.h"
 #include "JSValueInWrappedObject.h"
 #include "MediaSession.h"
+#include <WebCore/GCOwnedRef.h>
 #include <wtf/Ref.h>
 #include <wtf/RefCounted.h>
 #include <wtf/RefPtr.h>
@@ -65,6 +67,7 @@ class MediaControlsHost final
     WTF_DEPRECATED_MAKE_FAST_ALLOCATED(MediaControlsHost);
 public:
     USING_CAN_MAKE_WEAKPTR(CanMakeWeakPtr<MediaControlsHost>);
+    friend struct GCWeakPtrBaseAccess;
 
     explicit MediaControlsHost(HTMLMediaElement&);
     ~MediaControlsHost();
@@ -77,6 +80,17 @@ public:
     WEBCORE_EXPORT void deref() const;
 #endif
 
+    HTMLMediaElement& mediaElement() const { return m_mediaElement.get(); }
+
+    void gcClearWeakPointersBecauseMediaElementDied() const
+    {
+#if ENABLE(MEDIA_SESSION)
+        gcClearWeakPtrFactories<CanMakeWeakPtr<MediaControlsHost>, MediaSessionObserver>(*this);
+#else
+        gcClearWeakPtrFactories<CanMakeWeakPtr<MediaControlsHost>>(*this);
+#endif
+    }
+
     static const AtomString& automaticKeyword();
     static const AtomString& forcedOnlyKeyword();
 
@@ -86,15 +100,15 @@ public:
     double brightness() const { return 1; }
     void setBrightness(double) { }
 
-    Vector<Ref<TextTrack>> sortedTrackListForMenu(TextTrackList&);
-    Vector<Ref<AudioTrack>> sortedTrackListForMenu(AudioTrackList&);
+    Vector<GCPersistent<TextTrack>> sortedTrackListForMenu(TextTrackList&);
+    Vector<GCPersistent<AudioTrack>> sortedTrackListForMenu(AudioTrackList&);
 
-    using TextOrAudioTrack = Variant<Ref<TextTrack>, Ref<AudioTrack>>;
+    using TextOrAudioTrack = Variant<GCPersistent<TextTrack>, GCPersistent<AudioTrack>>;
     String displayNameForTrack(const std::optional<TextOrAudioTrack>&);
 
-    static TextTrack& captionMenuOffItem();
-    static TextTrack& captionMenuAutomaticItem();
-    static TextTrack& captionMenuOnItem();
+    TextTrack& captionMenuOffItem();
+    TextTrack& captionMenuAutomaticItem();
+    TextTrack& captionMenuOnItem();
     AtomString captionDisplayMode() const;
     void setSelectedTextTrack(TextTrack*);
     Element* textTrackContainer();
@@ -195,9 +209,9 @@ private:
 #if ENABLE(VIDEO_PRESENTATION_MODE)
         PictureInPictureTag,
 #endif
-        Ref<AudioTrack>,
-        Ref<TextTrack>,
-        Ref<VTTCue>,
+        GCPersistent<AudioTrack>,
+        GCPersistent<TextTrack>,
+        GCPersistent<VTTCue>,
         PlaybackSpeed,
         ShowMediaStatsTag
     >;
@@ -206,9 +220,25 @@ private:
     std::pair<Vector<MenuItem>, MenuDataMap> mediaControlsContextMenuItems(String&& optionsJSONString);
 #endif
 
-    WeakRef<HTMLMediaElement> m_mediaElement;
-    const RefPtr<MediaControlTextTrackContainerElement> m_textTrackContainer;
-    RefPtr<TextTrack> m_previouslySelectedTextTrack;
+    SUPPRESS_UNTRACED_GC_MEMBER GCOwnedRef<HTMLMediaElement> m_mediaElement;
+    GCMember<MediaControlTextTrackContainerElement> m_textTrackContainer;
+public:
+    template<typename Visitor> void visitGCMembers(Visitor& visitor, const HTMLMediaElement& owner) const
+    {
+        m_textTrackContainer.visit(visitor, owner);
+        m_previouslySelectedTextTrack.visit(visitor, owner);
+        m_captionMenuOffItem.visit(visitor, owner);
+        m_captionMenuAutomaticItem.visit(visitor, owner);
+        m_captionMenuOnItem.visit(visitor, owner);
+    }
+private:
+    TextTrack& exposedTrackForMenu(TextTrack&);
+    TextTrack* trackForExposedMenuItem(TextTrack*) const;
+
+    GCMember<TextTrack> m_previouslySelectedTextTrack;
+    GCMember<TextTrack> m_captionMenuOffItem;
+    GCMember<TextTrack> m_captionMenuAutomaticItem;
+    GCMember<TextTrack> m_captionMenuOnItem;
 
 #if ENABLE(MEDIA_CONTROLS_CONTEXT_MENUS)
     RefPtr<VoidCallback> m_showMediaControlsContextMenuCallback;

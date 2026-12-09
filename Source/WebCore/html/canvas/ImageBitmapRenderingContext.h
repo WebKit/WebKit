@@ -26,6 +26,7 @@
 #pragma once
 
 #include "CanvasRenderingContext.h"
+#include "GCPersistent.h"
 
 #include "ImageBitmapRenderingContextSettings.h"
 #include <memory>
@@ -39,7 +40,7 @@ class OffscreenCanvas;
 template<typename> class ExceptionOr;
 
 using ImageBitmapCanvas = Variant<
-      Ref<HTMLCanvasElement>
+      GCPersistent<HTMLCanvasElement>
 #if ENABLE(OFFSCREEN_CANVAS)
     , Ref<OffscreenCanvas>
 #endif

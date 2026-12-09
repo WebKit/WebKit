@@ -62,12 +62,12 @@ Ref<AudioWorklet> AudioWorklet::create(BaseAudioContext& audioContext)
 }
 
 AudioWorklet::AudioWorklet(BaseAudioContext& audioContext)
-    : AudioWorklet(audioContext, MessageChannel::create(*protect(audioContext.document())))
+    : AudioWorklet(audioContext, MessageChannel::create(*audioContext.document()))
 {
 }
 
 AudioWorklet::AudioWorklet(BaseAudioContext& audioContext, Ref<MessageChannel>&& channel)
-    : Worklet(protect(*audioContext.document()))
+    : Worklet(*audioContext.document())
     , m_audioContext(audioContext)
     , m_port(channel->port1())
     , m_globalScopePort(channel->port2())

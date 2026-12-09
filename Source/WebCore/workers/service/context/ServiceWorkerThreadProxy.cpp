@@ -77,7 +77,7 @@ ServiceWorkerThreadProxy::ServiceWorkerThreadProxy(Ref<Page>&& page, ServiceWork
 #if ENABLE(REMOTE_INSPECTOR)
     , m_remoteDebuggable(ServiceWorkerDebuggable::create(*this, contextData))
 #endif
-    , m_serviceWorkerThread(ServiceWorkerThread::create(WTF::move(contextData), WTF::move(workerData), WTF::move(userAgent), workerThreadMode, m_document->settingsValues(), *this, *this, *this, protect(idbConnectionProxy(m_document)).get(), protect(m_document->socketProvider()).get(), WTF::move(notificationClient), m_page->sessionID(), m_document->noiseInjectionHashSalt(), m_document->advancedPrivacyProtections()))
+    , m_serviceWorkerThread(ServiceWorkerThread::create(WTF::move(contextData), WTF::move(workerData), WTF::move(userAgent), workerThreadMode, m_document->settingsValues(), *this, *this, *this, protect(idbConnectionProxy(*m_document)).get(), protect(m_document->socketProvider()).get(), WTF::move(notificationClient), m_page->sessionID(), m_document->noiseInjectionHashSalt(), m_document->advancedPrivacyProtections()))
     , m_cacheStorageProvider(cacheStorageProvider)
     , m_inspectorProxy(*this)
 {
@@ -134,7 +134,7 @@ ScriptExecutionContextIdentifier ServiceWorkerThreadProxy::loaderContextIdentifi
 void ServiceWorkerThreadProxy::postTaskToLoader(ScriptExecutionContext::Task&& task)
 {
     callOnMainThread([task = WTF::move(task), this, protectedThis = Ref { *this }] () mutable {
-        task.performTask(m_document.get());
+        task.performTask(*m_document);
     });
 }
 
@@ -179,7 +179,7 @@ RefPtr<RTCDataChannelRemoteHandlerConnection> ServiceWorkerThreadProxy::createRT
 RefPtr<FetchLoader> ServiceWorkerThreadProxy::createBlobLoader(FetchLoaderClient& client, const URL& blobURL)
 {
     Ref loader = FetchLoader::create(client, nullptr);
-    loader->startLoadingBlobURL(m_document, blobURL);
+    loader->startLoadingBlobURL(*m_document, blobURL);
     if (!loader->isStarted())
         return nullptr;
     return loader;

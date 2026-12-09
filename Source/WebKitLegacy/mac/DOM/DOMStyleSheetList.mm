@@ -39,7 +39,7 @@
 #import <WebCore/WebScriptObjectPrivate.h>
 #import <wtf/GetPtr.h>
 
-#define IMPL protect(reinterpret_cast<WebCore::StyleSheetList*>(_internal))
+#define IMPL reinterpret_cast<WebCore::StyleSheetList*>(_internal)
 
 @implementation DOMStyleSheetList
 
@@ -49,7 +49,7 @@
         return;
 
     if (_internal)
-        IMPL->deref();
+        releaseDOMGCObject(_internal);
     [super dealloc];
 }
 
@@ -76,7 +76,7 @@ SUPPRESS_NODELETE DOMStyleSheetList *kit(WebCore::StyleSheetList* value)
         return wrapper.autorelease();
     auto wrapper = adoptNS([[DOMStyleSheetList alloc] _init]);
     wrapper->_internal = reinterpret_cast<DOMObjectInternal*>(value);
-    value->ref();
+    retainDOMGCObject(value, *value);
     addDOMWrapper(wrapper.get(), value);
     return wrapper.autorelease();
 }

@@ -45,6 +45,7 @@
 #include "HTMLSelectedContentElement.h"
 #include "HTMLSlotElement.h"
 #include "HTMLSpanElement.h"
+#include "JSHTMLOptionElement.h"
 #include "KeyboardEvent.h"
 #include "MouseEvent.h"
 #include "NodeName.h"
@@ -63,7 +64,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLOptionElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLOptionElement);
 
 using namespace HTMLNames;
 
@@ -73,47 +74,47 @@ HTMLOptionElement::HTMLOptionElement(const QualifiedName& tagName, Document& doc
     ASSERT(hasTagName(optionTag));
 }
 
-Ref<HTMLOptionElement> HTMLOptionElement::create(Document& document)
+HTMLOptionElement& HTMLOptionElement::create(Document& document)
 {
-    return adoptRef(*new HTMLOptionElement(optionTag, document));
+    return *new HTMLOptionElement(optionTag, document);
 }
 
-Ref<HTMLOptionElement> HTMLOptionElement::create(const QualifiedName& tagName, Document& document)
+HTMLOptionElement& HTMLOptionElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new HTMLOptionElement(tagName, document));
+    return *new HTMLOptionElement(tagName, document);
 }
 
-ExceptionOr<Ref<HTMLOptionElement>> HTMLOptionElement::createForLegacyFactoryFunction(Document& document, String&& text, const AtomString& value, bool defaultSelected, bool selected)
+ExceptionOr<HTMLOptionElement&> HTMLOptionElement::createForLegacyFactoryFunction(Document& document, String&& text, const AtomString& value, bool defaultSelected, bool selected)
 {
-    Ref element = create(document);
+    auto& element = create(document);
 
     if (!text.isEmpty()) {
-        auto appendResult = element->appendChild(Text::create(document, WTF::move(text)));
+        auto appendResult = element.appendChild(Text::create(document, WTF::move(text)));
         if (appendResult.hasException())
             return appendResult.releaseException();
     }
 
     if (!value.isNull())
-        element->setAttributeWithoutSynchronization(valueAttr, value);
+        element.setAttributeWithoutSynchronization(valueAttr, value);
     if (defaultSelected)
-        element->setAttributeWithoutSynchronization(selectedAttr, emptyAtom());
-    element->setSelected(selected);
+        element.setAttributeWithoutSynchronization(selectedAttr, emptyAtom());
+    element.setSelected(selected);
 
     return element;
 }
 
 void HTMLOptionElement::didAddUserAgentShadowRoot(ShadowRoot& root)
 {
-    Ref document = this->document();
+    auto& document = this->document();
     ScriptDisallowedScope::EventAllowedScope rootScope { root };
 
-    Ref labelContainer = HTMLSpanElement::create(document);
+    auto& labelContainer = HTMLSpanElement::create(document);
     root.appendChild(labelContainer);
-    m_labelContainer = WTF::move(labelContainer);
+    m_labelContainer = labelContainer;
 
-    Ref slot = HTMLSlotElement::create(slotTag, document);
+    auto& slot = HTMLSlotElement::create(slotTag, document);
     root.appendChild(slot);
-    m_slot = WTF::move(slot);
+    m_slot = slot;
 }
 
 void HTMLOptionElement::invalidateShadowTree()
@@ -126,7 +127,7 @@ void HTMLOptionElement::invalidateShadowTree()
 
     m_shadowTreeNeedsUpdate = true;
     if (isConnected())
-        protect(document())->addElementWithPendingUserAgentShadowTreeUpdate(*this);
+        document().addElementWithPendingUserAgentShadowTreeUpdate(*this);
 }
 
 void HTMLOptionElement::updateUserAgentShadowTree()
@@ -135,7 +136,7 @@ void HTMLOptionElement::updateUserAgentShadowTree()
         return;
 
     m_shadowTreeNeedsUpdate = false;
-    protect(document())->removeElementWithPendingUserAgentShadowTreeUpdate(*this);
+    document().removeElementWithPendingUserAgentShadowTreeUpdate(*this);
 
     if (!m_ownerSelect && !userAgentShadowRoot())
         return;
@@ -146,12 +147,14 @@ void HTMLOptionElement::updateUserAgentShadowTree()
         ensureUserAgentShadowRoot();
     }
 
-    Ref labelContainer = *m_labelContainer;
-    Ref slot = *m_slot;
+    auto* labelContainer = m_labelContainer.get();
+    auto* slot = m_slot.get();
+    if (!labelContainer || !slot)
+        return;
     auto labelValue = attributeWithoutSynchronization(labelAttr);
 
-    ScriptDisallowedScope::EventAllowedScope labelContainerScope { labelContainer };
-    ScriptDisallowedScope::EventAllowedScope slotScope { slot };
+    ScriptDisallowedScope::EventAllowedScope labelContainerScope { *labelContainer };
+    ScriptDisallowedScope::EventAllowedScope slotScope { *slot };
 
     labelContainer->setTextContent(String { labelValue });
     if (m_ownerSelect && !labelValue.isNull()) {
@@ -167,10 +170,10 @@ auto HTMLOptionElement::insertionSteps(InsertionType insertionType, ContainerNod
 {
     auto result = HTMLElement::insertionSteps(insertionType, parentOfInsertedTree);
 
-    RefPtr<HTMLSelectElement> newOwnerSelect;
+    HTMLSelectElement* newOwnerSelect = nullptr;
     if (!m_ownerSelect) {
-        if (RefPtr select = HTMLSelectElement::findOwnerSelect(parentNode(), HTMLSelectElement::ExcludeOptGroup::No)) {
-            m_ownerSelect = select.get();
+        if (auto* select = HTMLSelectElement::findOwnerSelect(parentNode(), HTMLSelectElement::ExcludeOptGroup::No)) {
+            m_ownerSelect = select;
             newOwnerSelect = select;
             select->setRecalcListItems();
             // If this non-selected option is the first non-disabled option in a
@@ -188,10 +191,10 @@ auto HTMLOptionElement::insertionSteps(InsertionType insertionType, ContainerNod
     }
 
     if (insertionType.connectedToDocument) {
-        if (RefPtr select = ownerSelectElement())
+        if (auto* select = ownerSelectElement())
             select->invalidateButtonText();
         if (m_shadowTreeNeedsUpdate)
-            protect(document())->addElementWithPendingUserAgentShadowTreeUpdate(*this);
+            document().addElementWithPendingUserAgentShadowTreeUpdate(*this);
         if (newOwnerSelect) {
             newOwnerSelect->queueSelectedContentUpdate(*this);
             result = NeedsPostConnectionSteps::Yes;
@@ -203,7 +206,7 @@ auto HTMLOptionElement::insertionSteps(InsertionType insertionType, ContainerNod
 
 void HTMLOptionElement::postConnectionSteps()
 {
-    RefPtr select = m_ownerSelect;
+    auto* select = m_ownerSelect.get();
     if (!select || !select->hasSelectedContentDescendants())
         return;
 
@@ -226,7 +229,7 @@ void HTMLOptionElement::removingSteps(RemovalType removalType, ContainerNode& ol
     HTMLElement::removingSteps(removalType, oldParentOfRemovedTree);
 
     if (removalType.disconnectedFromDocument && m_shadowTreeNeedsUpdate)
-        protect(document())->removeElementWithPendingUserAgentShadowTreeUpdate(*this);
+        document().removeElementWithPendingUserAgentShadowTreeUpdate(*this);
 
     if (!m_ownerSelect)
         return;
@@ -236,7 +239,7 @@ void HTMLOptionElement::removingSteps(RemovalType removalType, ContainerNode& ol
         return;
     }
 
-    if (RefPtr select = std::exchange(m_ownerSelect, nullptr).get()) {
+    if (auto* select = std::exchange(m_ownerSelect, nullptr).get()) {
         select->setRecalcListItems();
         select->invalidateButtonText();
         select->queueSelectedContentUpdate(*this);
@@ -248,8 +251,8 @@ void HTMLOptionElement::movingSteps(MovingType movingType, ContainerNode& oldPar
 {
     HTMLElement::movingSteps(movingType, oldParent, subtreeRoot);
 
-    RefPtr oldSelect = m_ownerSelect;
-    RefPtr newSelect = HTMLSelectElement::findOwnerSelect(parentNode(), HTMLSelectElement::ExcludeOptGroup::No);
+    auto* oldSelect = m_ownerSelect.get();
+    auto* newSelect = HTMLSelectElement::findOwnerSelect(parentNode(), HTMLSelectElement::ExcludeOptGroup::No);
     if (oldSelect == newSelect) {
         if (newSelect) {
             newSelect->setRecalcListItems();
@@ -263,7 +266,7 @@ void HTMLOptionElement::movingSteps(MovingType movingType, ContainerNode& oldPar
         return;
     }
 
-    m_ownerSelect = newSelect.get();
+    m_ownerSelect = newSelect;
 
     if (oldSelect) {
         oldSelect->setRecalcListItems();
@@ -293,7 +296,7 @@ void HTMLOptionElement::finishParsingChildren()
     if (m_disabled)
         return;
 
-    RefPtr select = m_ownerSelect;
+    auto* select = m_ownerSelect.get();
     if (!select || select->shouldCloneOptionsToSelectedContent())
         return;
 
@@ -318,7 +321,7 @@ bool HTMLOptionElement::supportsFocus() const
 
 bool HTMLOptionElement::isFocusable() const
 {
-    RefPtr select = ownerSelectElement();
+    auto* select = ownerSelectElement();
     if (select && select->isDropdownBox() && !select->usesBaseAppearancePicker())
         return false;
     return HTMLElement::isFocusable();
@@ -328,17 +331,16 @@ String HTMLOptionElement::text() const
 {
     // FIXME: Is displayStringModifiedByEncoding helpful here?
     // If it's correct here, then isn't it needed in the value and label functions too?
-    return protect(document())->displayStringModifiedByEncoding(htmlAwareTextContent(*this, IncludeAltText::No));
+    return document().displayStringModifiedByEncoding(htmlAwareTextContent(*this, IncludeAltText::No));
 }
 
 void HTMLOptionElement::setText(String&& text)
 {
-    Ref protectedThis { *this };
 
     // Changing the text causes a recalc of a select's items, which will reset the selected
     // index to the first item if the select is a single select dropdown box. We attempt to
     // preserve the selected item.
-    RefPtr select = ownerSelectElement();
+    auto* select = ownerSelectElement();
     bool isSingleSelectDropdownBox = select && select->isSingleSelectDropdownBox();
     int oldSelectedIndex = isSingleSelectDropdownBox ? select->selectedIndex() : -1;
 
@@ -350,7 +352,7 @@ void HTMLOptionElement::setText(String&& text)
 
 bool HTMLOptionElement::accessKeyAction(bool)
 {
-    RefPtr select = ownerSelectElement();
+    auto* select = ownerSelectElement();
     if (!select)
         return false;
 
@@ -367,14 +369,14 @@ void HTMLOptionElement::defaultEventHandler(Event& event)
     if (!event.isTrusted())
         return HTMLElement::defaultEventHandler(event);
 
-    RefPtr select = ownerSelectElement();
+    auto* select = ownerSelectElement();
     if (!select || !select->document().settings().htmlEnhancedSelectEnabled() || !select->optionsAreRenderedWithBaseAppearance())
         return HTMLElement::defaultEventHandler(event);
 
     auto& eventNames = WebCore::eventNames();
 
     if (event.type() == eventNames.keydownEvent) {
-        RefPtr keyboardEvent = dynamicDowncast<KeyboardEvent>(event);
+        auto* keyboardEvent = dynamicDowncast<KeyboardEvent>(event);
         if (!keyboardEvent)
             return HTMLElement::defaultEventHandler(event);
 
@@ -399,7 +401,7 @@ void HTMLOptionElement::defaultEventHandler(Event& event)
     }
 
     if (event.type() == eventNames.keypressEvent) {
-        RefPtr keyboardEvent = dynamicDowncast<KeyboardEvent>(event);
+        auto* keyboardEvent = dynamicDowncast<KeyboardEvent>(event);
         if (!keyboardEvent)
             return HTMLElement::defaultEventHandler(event);
 
@@ -407,7 +409,7 @@ void HTMLOptionElement::defaultEventHandler(Event& event)
             return;
     }
 
-    if (RefPtr mouseEvent = dynamicDowncast<MouseEvent>(event); mouseEvent && mouseEvent->button() == MouseButton::Left) {
+    if (auto* mouseEvent = dynamicDowncast<MouseEvent>(event); mouseEvent && mouseEvent->button() == MouseButton::Left) {
         if (event.type() == eventNames.mousedownEvent) {
             select->clearPickerOpeningMouseLocation();
             event.setDefaultHandled();
@@ -430,7 +432,7 @@ HTMLFormElement* HTMLOptionElement::form() const
     return nullptr;
 }
 
-RefPtr<HTMLFormElement> HTMLOptionElement::formForBindings() const
+HTMLFormElement* HTMLOptionElement::formForBindings() const
 {
     // FIXME: The downcast should be unnecessary, but the WPT was written before https://github.com/WICG/webcomponents/issues/1072 was resolved. Update once the WPT has been updated.
     return dynamicDowncast<HTMLFormElement>(retargetReferenceTargetForBindings(form()));
@@ -440,14 +442,14 @@ int HTMLOptionElement::index() const
 {
     // It would be faster to cache the index, but harder to get it right in all cases.
 
-    RefPtr selectElement = ownerSelectElement();
+    auto* selectElement = ownerSelectElement();
     if (!selectElement)
         return 0;
 
     int optionIndex = 0;
 
     for (auto& item : selectElement->listItems()) {
-        if (!is<HTMLOptionElement>(*item))
+        if (!is<HTMLOptionElement>(item))
             continue;
         if (item == this)
             return optionIndex;
@@ -474,16 +476,16 @@ void HTMLOptionElement::attributeChanged(const QualifiedName& name, const AtomSt
         break;
     }
     case AttributeNames::labelAttr: {
-        if (RefPtr select = ownerSelectElement())
+        if (auto* select = ownerSelectElement())
             select->optionElementChildrenChanged();
         invalidateShadowTree();
         break;
     }
     case AttributeNames::valueAttr:
-        if (RefPtr select = ownerSelectElement())
+        if (auto* select = ownerSelectElement())
             select->updateValidity();
-        for (Ref dataList : ancestorsOfType<HTMLDataListElement>(*this))
-            dataList->optionElementChildrenChanged();
+        for (auto& dataList : ancestorsOfType<HTMLDataListElement>(*this))
+            dataList.optionElementChildrenChanged();
         break;
     default:
         HTMLElement::attributeChanged(name, oldValue, newValue, attributeModificationReason);
@@ -497,15 +499,15 @@ void HTMLOptionElement::parseDisabledAttribute(const AtomString& value)
     if (m_disabled == newDisabled)
         return;
 
-    RefPtr select = ownerSelectElement();
-    RefPtr oldSelectedOption = select ? select->selectedOptionForSelectedContent() : nullptr;
+    auto* select = ownerSelectElement();
+    auto* oldSelectedOption = select ? select->selectedOptionForSelectedContent() : nullptr;
     {
         Style::PseudoClassChangeInvalidation disabledInvalidation(*this, { { CSSSelector::PseudoClass::Disabled, newDisabled }, { CSSSelector::PseudoClass::Enabled, !newDisabled } });
         m_disabled = newDisabled;
     }
 
     if (select) {
-        select->resetSelectedness(oldSelectedOption.get());
+        select->resetSelectedness(oldSelectedOption);
         select->invalidateListBoxRendererState();
     }
 }
@@ -520,7 +522,7 @@ String HTMLOptionElement::value() const
 
 bool HTMLOptionElement::selected(AllowStyleInvalidation allowStyleInvalidation) const
 {
-    if (RefPtr select = ownerSelectElement())
+    if (auto* select = ownerSelectElement())
         select->updateListItemSelectedStates(allowStyleInvalidation);
     return m_isSelected;
 }
@@ -532,13 +534,13 @@ void HTMLOptionElement::setSelected(bool selected)
 
     setSelectedState(selected);
 
-    if (RefPtr select = ownerSelectElement())
+    if (auto* select = ownerSelectElement())
         select->optionSelectionStateChanged(*this, selected);
 }
 
 void HTMLOptionElement::setSelectedByUser(bool selected)
 {
-    RefPtr select = ownerSelectElement();
+    auto* select = ownerSelectElement();
     if (!select || this->selected() == selected || isActuallyDisabled())
         return;
 
@@ -562,7 +564,7 @@ void HTMLOptionElement::setSelectedForBindings(bool selected)
     // The spec says dirtiness becomes true unconditionally. However, for web
     // compatibility, don't set dirtiness if the option is owned by a select
     // element and selectedness did not actually change.
-    if (RefPtr select = ownerSelectElement(); select && wasSelected == m_isSelected) {
+    if (auto* select = ownerSelectElement(); select && wasSelected == m_isSelected) {
         select->updateSelectedContentIfEnabled();
         return;
     }
@@ -583,17 +585,17 @@ void HTMLOptionElement::setSelectedState(bool selected, AllowStyleInvalidation a
 
     // Without style invalidation the select's list items are being recalculated, which invalidates the select.
     if (allowStyleInvalidation == AllowStyleInvalidation::Yes) {
-        if (RefPtr select = ownerSelectElement())
+        if (auto* select = ownerSelectElement())
             select->invalidateListBoxRendererState();
     }
 
-    if (CheckedPtr cache = protect(document())->existingAXObjectCache())
+    if (CheckedPtr cache = document().existingAXObjectCache())
         cache->onSelectedOptionChanged(*this);
 }
 
 void HTMLOptionElement::descendantsChanged()
 {
-    if (RefPtr select = ownerSelectElement())
+    if (auto* select = ownerSelectElement())
         select->optionElementChildrenChanged();
 }
 
@@ -605,14 +607,14 @@ HTMLSelectElement* HTMLOptionElement::ownerSelectElement() const
 // https://html.spec.whatwg.org/#option-base-appearance
 bool HTMLOptionElement::isRenderedWithBaseAppearance() const
 {
-    RefPtr select = ownerSelectElement();
+    auto* select = ownerSelectElement();
     return select && select->optionsAreRenderedWithBaseAppearance();
 }
 
 bool HTMLOptionElement::isKeyboardFocusable(const FocusEventData& focusEventData) const
 {
     // For a base list box the select is the tab stop and the arrow keys reach its options.
-    if (RefPtr select = ownerSelectElement(); select && select->isBaseListBox() && !tabIndexSetExplicitly())
+    if (auto* select = ownerSelectElement(); select && select->isBaseListBox() && !tabIndexSetExplicitly())
         return false;
     return HTMLElement::isKeyboardFocusable(focusEventData);
 }
@@ -635,7 +637,7 @@ String HTMLOptionElement::displayLabel() const
 
 String HTMLOptionElement::textIndentedToRespectGroupLabel() const
 {
-    for (Ref ancestor : ancestorsOfType<HTMLElement>(*this)) {
+    for (auto& ancestor : ancestorsOfType<HTMLElement>(*this)) {
         if (is<HTMLOptGroupElement>(ancestor))
             return makeString("    "_s, displayLabel());
 
@@ -650,8 +652,8 @@ bool HTMLOptionElement::isDisabledFormControl() const
     if (ownElementDisabled())
         return true;
 
-    for (Ref ancestor : ancestorsOfType<HTMLElement>(*this)) {
-        if (RefPtr optGroup = dynamicDowncast<HTMLOptGroupElement>(ancestor))
+    for (auto& ancestor : ancestorsOfType<HTMLElement>(*this)) {
+        if (auto* optGroup = dynamicDowncast<HTMLOptGroupElement>(ancestor))
             return optGroup->isDisabledFormControl();
         if (isAnyOf<HTMLDataListElement, HTMLSelectElement, HTMLOptionElement, HTMLHRElement>(ancestor))
             return false;
@@ -663,7 +665,7 @@ bool HTMLOptionElement::isActuallyDisabled() const
 {
     if (HTMLElement::isActuallyDisabled())
         return true;
-    RefPtr select = ownerSelectElement();
+    auto* select = ownerSelectElement();
     return select && select->isDisabledFormControl();
 }
 
@@ -678,20 +680,20 @@ void HTMLOptionElement::cloneIntoSelectedContent(HTMLSelectedContentElement& sel
     ASSERT(!selectedContent.document().settings().mutationEventsEnabled());
 
     NodeVector newChildren;
-    for (RefPtr child = firstChild(); child; child = child->nextSibling()) {
+    for (auto* child = firstChild(); child; child = child->nextSibling()) {
         if (shouldCloneIntoSelectedContent(*child))
-            newChildren.append(child->cloneNodeWithSubtree(shouldCloneIntoSelectedContent));
+            newChildren.append(&child->cloneNodeWithSubtree(shouldCloneIntoSelectedContent));
     }
     selectedContent.replaceChildrenWithoutValidityCheck(WTF::move(newChildren));
 }
 
-Ref<HTMLOptionElement> HTMLOptionElement::cloneForSelectedContent()
+HTMLOptionElement& HTMLOptionElement::cloneForSelectedContent()
 {
     ASSERT(document().settings().htmlEnhancedSelectMultipleAndListBoxEnabled());
 
-    Ref clone = downcast<HTMLOptionElement>(cloneNodeWithSubtree(shouldCloneIntoSelectedContent));
-    clone->m_selectedContentSource = *this;
-    clone->m_isSelected = selected();
+    auto& clone = downcast<HTMLOptionElement>(cloneNodeWithSubtree(shouldCloneIntoSelectedContent));
+    clone.m_selectedContentSource = *this;
+    clone.m_isSelected = selected();
     return clone;
 }
 

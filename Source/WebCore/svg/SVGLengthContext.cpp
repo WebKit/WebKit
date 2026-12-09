@@ -324,15 +324,15 @@ NODELETE static inline const Style::ComputedStyle* rootRenderStyleForLengthResol
 
 std::optional<CSSToLengthConversionData> SVGLengthContext::cssConversionData() const
 {
-    RefPtr element = m_context.get();
+    auto* element = m_context.get();
     if (!element)
         return std::nullopt;
 
-    CheckedPtr currentStyle = renderStyleForLengthResolving(element.get());
+    CheckedPtr currentStyle = renderStyleForLengthResolving(element);
     if (!currentStyle)
         return std::nullopt;
 
-    CheckedPtr rootStyle = rootRenderStyleForLengthResolving(element.get());
+    CheckedPtr rootStyle = rootRenderStyleForLengthResolving(element);
 
     CheckedPtr<const Style::ComputedStyle> parentStyle;
     if (CheckedPtr renderer = element->renderer())
@@ -343,7 +343,7 @@ std::optional<CSSToLengthConversionData> SVGLengthContext::cssConversionData() c
         rootStyle,
         parentStyle,
         protect(element->document().renderView()),
-        element.get(),
+        element,
     };
 }
 
@@ -394,7 +394,10 @@ std::optional<FloatSize> SVGLengthContext::computeViewportSize() const
 {
     using ViewportElementType = SVGElement::ViewportElementType;
 
-    ASSERT(m_context);
+    auto* context = m_context.get();
+    ASSERT(context);
+    if (!context)
+        return std::nullopt;
 
     // Root <svg> element lengths are resolved against the top level viewport,
     // however excluding 'zoom' induced scaling. Length within the <svg> subtree
@@ -402,11 +405,11 @@ std::optional<FloatSize> SVGLengthContext::computeViewportSize() const
     // the (anonymous) RenderSVGViewportContainer (first and only child of RenderSVGRoot)
     // applies zooming/panning for the whole SVG subtree as affine transform. Therefore
     // any length within the SVG subtree needs to exclude the 'zoom' information.
-    if (m_context->isOutermostSVGSVGElement())
-        return protect(downcast<SVGSVGElement>(*m_context))->currentViewportSizeExcludingZoom();
+    if (context->isOutermostSVGSVGElement())
+        return downcast<SVGSVGElement>(*context).currentViewportSizeExcludingZoom();
 
     // Take size from nearest SVGSVGElement, skipping over <symbol> elements.
-    RefPtr svg = dynamicDowncast<SVGSVGElement>(m_context->viewportElement(ViewportElementType::SVGSVGOnly));
+    auto* svg = dynamicDowncast<SVGSVGElement>(context->viewportElement(ViewportElementType::SVGSVGOnly));
     if (!svg)
         return std::nullopt;
 

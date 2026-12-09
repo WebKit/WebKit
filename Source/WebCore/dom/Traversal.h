@@ -25,6 +25,7 @@
 #pragma once
 
 #include <WebCore/ExceptionOr.h>
+#include <WebCore/GCMember.h>
 #include <WebCore/Node.h>
 #include <WebCore/NodeFilter.h>
 #include <wtf/RefPtr.h>
@@ -33,14 +34,16 @@ namespace WebCore {
 
 class NodeIteratorBase {
 public:
-    Node& root() LIFETIME_BOUND { return m_root.get(); }
-    const Node& root() const LIFETIME_BOUND { return m_root.get(); }
+    Node& root() LIFETIME_BOUND { return *m_root; }
+    const Node& root() const LIFETIME_BOUND { return *m_root; }
 
     unsigned whatToShow() const { return m_whatToShow; }
     NodeFilter* filter() const LIFETIME_BOUND { return m_filter.get(); }
 
 protected:
-    NodeIteratorBase(Node&, unsigned whatToShow, RefPtr<NodeFilter>&&);
+    NodeIteratorBase(GCOwner, Node&, unsigned whatToShow, RefPtr<NodeFilter>&&);
+
+    template<typename Visitor> void visitGCMembers(Visitor& visitor, GCOwner owner) const { m_root.visit(visitor, owner); }
     ExceptionOr<unsigned short> acceptNode(Node& node)
     {
         // https://dom.spec.whatwg.org/#concept-node-filter
@@ -58,7 +61,7 @@ protected:
 private:
     ExceptionOr<unsigned short> acceptNodeSlowCase(Node&);
 
-    const Ref<Node> m_root;
+    GCMember<Node> m_root;
     const RefPtr<NodeFilter> m_filter;
     unsigned m_whatToShow;
     bool m_isActive { false };

@@ -26,6 +26,8 @@
 #include <WebCore/CachedImageClient.h>
 #include <WebCore/CachedResourceHandle.h>
 #include <WebCore/Element.h>
+#include <WebCore/GCOwnedRef.h>
+#include <WebCore/GCPersistent.h>
 #include <WebCore/LoaderMalloc.h>
 #include <WebCore/NodeDocument.h>
 #include <WebCore/Timer.h>
@@ -72,6 +74,8 @@ public:
     void updateFromElementIgnoringPreviousErrorToSameValue();
 
     void elementDidMoveToNewDocument(Document&);
+
+    void gcClearWeakPointersBecauseElementDied() const { gcClearWeakPtrFactories<CachedResourceClient>(*this); }
 
     Element& element() { return m_element; }
     const Element& element() const { return m_element; }
@@ -144,11 +148,11 @@ private:
     VisibleInViewportState imageVisibleInViewport(const Document&) const override;
     void scheduleRenderingUpdateForImage(CachedImage&) final;
 
-    WeakRef<Element, WeakPtrImplWithEventTargetData> m_element;
+    SUPPRESS_UNTRACED_GC_MEMBER GCOwnedRef<Element> m_element;
     CachedResourceHandle<CachedImage> m_image;
     RefPtr<Style::Image> m_styleImage;
     Timer m_derefElementTimer;
-    RefPtr<Element> m_protectedElement;
+    GCPersistent<Element> m_protectedElement;
     String m_failedLoadURL;
     String m_pendingURL;
     Vector<Ref<DeferredPromise>> m_decodingPromises;

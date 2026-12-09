@@ -466,7 +466,7 @@ EditingStyle::EditingStyle(Node* node, PropertiesToInclude propertiesToInclude)
 EditingStyle::EditingStyle(const Position& position, PropertiesToInclude propertiesToInclude)
     : EditingStyle()
 {
-    init(protect(position.deprecatedNode()).get(), propertiesToInclude);
+    init(position.deprecatedNode(), propertiesToInclude);
 }
 
 EditingStyle::EditingStyle(const CSSStyleProperties* style)
@@ -567,13 +567,13 @@ static CSSValueID textAlignResolvingStartAndEnd(T& style)
 
 void EditingStyle::init(Node* initialNode, PropertiesToInclude propertiesToInclude)
 {
-    RefPtr node = initialNode;
-    if (RefPtr tabSpan = parentTabSpanNode(node.get()))
+    auto* node = initialNode;
+    if (auto* tabSpan = parentTabSpanNode(node))
         node = tabSpan->parentNode();
-    else if (tabSpanNode(node.get()))
+    else if (tabSpanNode(node))
         node = node->parentNode();
 
-    Style::Extractor computedStyleAtPosition(node.get());
+    Style::Extractor computedStyleAtPosition(node);
     // FIXME: It's strange to not set background-color and text-decoration when propertiesToInclude is EditingPropertiesInEffect.
     // However editing/selection/contains-boundaries.html fails without this ternary.
     m_mutableStyle = copyPropertiesFromComputedStyle(computedStyleAtPosition,
@@ -581,7 +581,7 @@ void EditingStyle::init(Node* initialNode, PropertiesToInclude propertiesToInclu
 
     RefPtr mutableStyle = style();
     if (propertiesToInclude == PropertiesToInclude::EditingPropertiesInEffect) {
-        if (RefPtr value = backgroundColorInEffect(node.get()))
+        if (RefPtr value = backgroundColorInEffect(node))
             mutableStyle->setProperty(CSSPropertyID::BackgroundColor, value->cssText(CSS::defaultSerializationContext()));
         if (RefPtr value = computedStyleAtPosition.propertyValue(CSSPropertyID::WebkitTextDecorationsInEffect)) {
             mutableStyle->setProperty(CSSPropertyID::TextDecorationLine, value->cssText(CSS::defaultSerializationContext()));
@@ -853,7 +853,7 @@ void EditingStyle::removeStyleAddedByNode(Node* node)
 {
     if (!node || !node->parentNode())
         return;
-    auto parentStyle = copyPropertiesFromComputedStyle(protect(node->parentNode()).get(), PropertiesToInclude::EditingPropertiesInEffect);
+    auto parentStyle = copyPropertiesFromComputedStyle(node->parentNode(), PropertiesToInclude::EditingPropertiesInEffect);
     auto nodeStyle = copyPropertiesFromComputedStyle(node, PropertiesToInclude::EditingPropertiesInEffect);
     removeEquivalentProperties(parentStyle.get());
     removeEquivalentProperties(nodeStyle.get());
@@ -864,8 +864,8 @@ void EditingStyle::removeStyleConflictingWithStyleOfNode(Node& node)
     if (!node.parentNode() || !m_mutableStyle)
         return;
 
-    auto parentStyle = EditingStyle::create(protect(node.parentNode()).get(), PropertiesToInclude::EditingPropertiesInEffect);
-    auto nodeStyle = EditingStyle::create(protect(node).ptr(), PropertiesToInclude::EditingPropertiesInEffect);
+    auto parentStyle = EditingStyle::create(node.parentNode(), PropertiesToInclude::EditingPropertiesInEffect);
+    auto nodeStyle = EditingStyle::create(&node, PropertiesToInclude::EditingPropertiesInEffect);
     if (RefPtr parentMutableStyle = parentStyle->style())
         nodeStyle->removeEquivalentProperties(*parentMutableStyle);
 
@@ -938,9 +938,9 @@ TriState EditingStyle::triStateOfStyle(const VisibleSelection& selection) const
 
     TriState state = TriState::False;
     bool nodeIsStart = true;
-    for (RefPtr node = selection.start().deprecatedNode(); node; node = NodeTraversal::next(*node)) {
+    for (auto* node = selection.start().deprecatedNode(); node; node = NodeTraversal::next(*node)) {
         if (node->renderer() && node->hasEditableStyle()) {
-            Style::Extractor computedStyle(node.get());
+            Style::Extractor computedStyle(node);
             TriState nodeState = triStateOfStyle(computedStyle, node->isTextNode() ? EditingStyle::ShouldIgnoreTextOnlyProperties::No : EditingStyle::ShouldIgnoreTextOnlyProperties::Yes);
             if (nodeIsStart) {
                 state = nodeState;
@@ -1251,7 +1251,7 @@ void EditingStyle::prepareToApplyAt(const Position& position, ShouldPreserveWrit
         mutableStyle->removeProperty(CSSPropertyID::CaretColor);
 
     if (hasTransparentBackgroundColor(mutableStyle.get())
-        || cssValueToColor(mutableStyle->getPropertyCSSValue(CSSPropertyID::BackgroundColor).get()) == rgbaBackgroundColorInEffect(protect(position.containerNode()).get()))
+        || cssValueToColor(mutableStyle->getPropertyCSSValue(CSSPropertyID::BackgroundColor).get()) == rgbaBackgroundColorInEffect(position.containerNode()))
         mutableStyle->removeProperty(CSSPropertyID::BackgroundColor);
 
     if (unicodeBidi) {
@@ -1353,7 +1353,7 @@ Ref<EditingStyle> EditingStyle::wrappingStyleForSerialization(Node& context, boo
         // Styles that Mail blockquotes contribute should only be placed on the Mail blockquote,
         // to help us differentiate those styles from ones that the user has applied.
         // This helps us get the color of content pasted into blockquotes right.
-        wrappingStyle->removeStyleAddedByNode(enclosingNodeOfType(firstPositionInOrBeforeNode(&context), isMailBlockquote, EditingBoundaryCrossingRule::CanCross).get());
+        wrappingStyle->removeStyleAddedByNode(enclosingNodeOfType(firstPositionInOrBeforeNode(&context), isMailBlockquote, EditingBoundaryCrossingRule::CanCross));
 
         // Call collapseTextDecorationProperties first or otherwise it'll copy the value over from in-effect to text-decorations.
         wrappingStyle->collapseTextDecorationProperties();
@@ -1369,7 +1369,7 @@ Ref<EditingStyle> EditingStyle::wrappingStyleForSerialization(Node& context, boo
     auto wrappingStyle = EditingStyle::create();
 
     // When not annotating for interchange, we only preserve inline style declarations.
-    for (RefPtr node = context; node && !node->isDocumentNode(); node = node->parentNode()) {
+    for (auto* node = &context; node && !node->isDocumentNode(); node = node->parentNode()) {
         if (auto* element = dynamicDowncast<StyledElement>(*node); element && !isMailBlockquote(*element))
             wrappingStyle->mergeInlineAndImplicitStyleOfElement(*element, CSSPropertyOverrideMode::DoNotOverrideValues, PropertiesToInclude::EditingPropertiesInEffect, standardFontFamilySerializationMode);
     }
@@ -1763,22 +1763,22 @@ RefPtr<EditingStyle> EditingStyle::styleAtSelectionStart(const VisibleSelection&
     // Move it to the next deep equivalent position to avoid removing the style from this node. 
     // e.g. if pos was at Position("hello", 5) in <b>hello<div>world</div></b>, we want Position("world", 0) instead. 
     // We only do this for range because caret at Position("hello", 5) in <b>hello</b>world should give you font-weight: bold. 
-    if (RefPtr text = dynamicDowncast<Text>(position.containerNode()); text && selection.isRange() && static_cast<unsigned>(position.computeOffsetInContainerNode()) == text->length())
+    if (auto* text = dynamicDowncast<Text>(position.containerNode()); text && selection.isRange() && static_cast<unsigned>(position.computeOffsetInContainerNode()) == text->length())
         position = nextVisuallyDistinctCandidate(position);
 
-    RefPtr element = position.anchorElementAncestor();
+    auto* element = position.anchorElementAncestor();
     if (!element)
         return nullptr;
 
-    Ref style = EditingStyle::create(element.get(), propertiesToInclude);
-    style->mergeTypingStyle(protect(element->document()));
+    Ref style = EditingStyle::create(element, propertiesToInclude);
+    style->mergeTypingStyle(element->document());
 
     // If background color is transparent, traverse parent nodes until we hit a different value or document root
     // Also, if the selection is a range, ignore the background color at the start of selection,
     // and find the background color of the common ancestor.
     if (shouldUseBackgroundColorInEffect && (selection.isRange() || hasTransparentBackgroundColor(protect(style->style()).get()))) {
         if (auto range = selection.toNormalizedRange()) {
-            if (RefPtr value = backgroundColorInEffect(protect(commonInclusiveAncestor<ComposedTree>(*range))))
+            if (RefPtr value = backgroundColorInEffect(commonInclusiveAncestor<ComposedTree>(*range)))
                 style->setProperty(CSSPropertyID::BackgroundColor, value->cssText(CSS::defaultSerializationContext()));
         }
     }
@@ -1795,17 +1795,17 @@ WritingDirection EditingStyle::textDirectionForSelection(const VisibleSelection&
 
     Position position = selection.start().downstream();
 
-    RefPtr node = position.deprecatedNode();
+    auto* node = position.deprecatedNode();
     if (!node)
         return WritingDirection::Natural;
 
     Position end;
     if (selection.isRange()) {
         end = selection.end().upstream();
-        for (Ref intersectingNode : intersectingNodes(*makeSimpleRange(position, end))) {
-            if (!intersectingNode->isStyledElement())
+        for (auto& intersectingNode : intersectingNodes(*makeSimpleRange(position, end))) {
+            if (!intersectingNode.isStyledElement())
                 continue;
-            auto value = valueID(Style::Extractor(intersectingNode.ptr()).propertyValue(CSSPropertyID::UnicodeBidi).get());
+            auto value = valueID(Style::Extractor(&intersectingNode).propertyValue(CSSPropertyID::UnicodeBidi).get());
             if (value == CSSValueID::Embed || value == CSSValueID::BidiOverride)
                 return WritingDirection::Natural;
         }
@@ -1823,14 +1823,14 @@ WritingDirection EditingStyle::textDirectionForSelection(const VisibleSelection&
 
     // The selection is either a caret with no typing attributes or a range in which no embedding is added, so just use the start position
     // to decide.
-    RefPtr block = enclosingBlock(node.get());
+    auto* block = enclosingBlock(node);
     auto foundDirection = WritingDirection::Natural;
 
     for (; node != block; node = node->parentNode()) {
         if (!node->isStyledElement())
             continue;
 
-        Style::Extractor computedStyle(node.get());
+        Style::Extractor computedStyle(node);
         RefPtr unicodeBidi = dynamicDowncast<CSSKeywordValue>(computedStyle.propertyValue(CSSPropertyID::UnicodeBidi));
         if (!unicodeBidi)
             continue;
@@ -1930,15 +1930,15 @@ StyleChange::StyleChange(EditingStyle* style, const Position& position)
     , m_applySubscript(false)
     , m_applySuperscript(false)
 {
-    RefPtr document = position.deprecatedNode() ? &position.deprecatedNode()->document() : 0;
+    auto* document = position.deprecatedNode() ? &position.deprecatedNode()->document() : 0;
     if (!style || style->isEmpty() || !document || !document->frame())
         return;
 
-    RefPtr node = position.containerNode();
+    auto* node = position.containerNode();
     if (!node)
         return;
 
-    Style::Extractor computedStyle(node.get());
+    Style::Extractor computedStyle(node);
 
     // FIXME: take care of background-color in effect
     Ref mutableStyle = style->style() ? getPropertiesNotIn(*protect(style->style()), computedStyle) : MutableStyleProperties::create();
@@ -1975,8 +1975,8 @@ StyleChange::StyleChange(EditingStyle* style, const Position& position)
     }
 
     // Changing the whitespace style in a tab span would collapse the tab into a space.
-    if (RefPtr positionDeprecatedNode = position.deprecatedNode()) {
-        if (parentTabSpanNode(positionDeprecatedNode.get()) || tabSpanNode(positionDeprecatedNode.get())) {
+    if (auto* positionDeprecatedNode = position.deprecatedNode()) {
+        if (parentTabSpanNode(positionDeprecatedNode) || tabSpanNode(positionDeprecatedNode)) {
             mutableStyle->removeProperty(CSSPropertyID::WhiteSpaceCollapse);
             mutableStyle->removeProperty(CSSPropertyID::TextWrapMode);
             mutableStyle->removeProperty(CSSPropertyID::WhiteSpaceTrim);
@@ -2178,8 +2178,8 @@ bool hasTransparentBackgroundColor(StyleProperties* style)
 
 RefPtr<CSSValue> backgroundColorInEffect(Node* node)
 {
-    for (RefPtr ancestor = node; ancestor; ancestor = ancestor->parentNode()) {
-        auto value = Style::Extractor(ancestor.get()).propertyValue(CSSPropertyID::BackgroundColor);
+    for (auto* ancestor = node; ancestor; ancestor = ancestor->parentNode()) {
+        auto value = Style::Extractor(ancestor).propertyValue(CSSPropertyID::BackgroundColor);
         if (!isTransparentColorValue(value.get()))
             return value;
     }

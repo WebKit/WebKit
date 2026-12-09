@@ -24,6 +24,7 @@
 
 #include "ContainerNodeInlines.h"
 #include "FEFlood.h"
+#include "JSSVGFEFloodElement.h"
 #include "RenderElement.h"
 #include "SVGElementTypeHelpers.h"
 #include "SVGNames.h"
@@ -34,7 +35,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGFEFloodElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(SVGFEFloodElement);
 
 inline SVGFEFloodElement::SVGFEFloodElement(const QualifiedName& tagName, Document& document)
     : SVGFilterPrimitiveStandardAttributes(tagName, document, PropertyRegistry::singleton())
@@ -42,9 +43,9 @@ inline SVGFEFloodElement::SVGFEFloodElement(const QualifiedName& tagName, Docume
     ASSERT(hasTagName(SVGNames::feFloodTag));
 }
 
-Ref<SVGFEFloodElement> SVGFEFloodElement::create(const QualifiedName& tagName, Document& document)
+SVGFEFloodElement& SVGFEFloodElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new SVGFEFloodElement(tagName, document));
+    return *new SVGFEFloodElement(tagName, document);
 }
 
 bool SVGFEFloodElement::setFilterEffectAttribute(FilterEffect& effect, const QualifiedName& attrName)

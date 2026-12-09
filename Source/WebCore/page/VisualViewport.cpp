@@ -67,14 +67,14 @@ bool VisualViewport::addEventListener(const AtomString& eventType, Ref<EventList
         return false;
 
     if (RefPtr frame = this->frame())
-        protect(frame->document())->addListenerTypeIfNeeded(eventType);
+        frame->document()->addListenerTypeIfNeeded(eventType);
     return true;
 }
 
 void VisualViewport::updateFrameLayout() const
 {
     ASSERT(frame());
-    protect(frame()->document())->updateLayout({ LayoutOptions::IgnorePendingStylesheets, LayoutOptions::RunPostLayoutTasksSynchronously });
+    frame()->document()->updateLayout({ LayoutOptions::IgnorePendingStylesheets, LayoutOptions::RunPostLayoutTasksSynchronously });
 }
 
 double VisualViewport::offsetLeft() const
@@ -170,7 +170,7 @@ void VisualViewport::update()
             scale = page->pageScaleFactor() / page->chrome().client().baseViewportLayoutSizeScaleFactor();
     }
 
-    RefPtr<Document> document = frame ? frame->document() : nullptr;
+    Document* document = frame ? frame->document() : nullptr;
     if (m_offsetLeft != offsetLeft || m_offsetTop != offsetTop) {
         if (document)
             document->setNeedsVisualViewportScrollEvent();

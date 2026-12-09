@@ -33,18 +33,18 @@
 namespace WebCore {
 
 class AnimationPlaybackEvent final : public AnimationEventBase {
-    WTF_MAKE_TZONE_ALLOCATED(AnimationPlaybackEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(AnimationPlaybackEvent);
 public:
     using Init = AnimationPlaybackEventInit;
 
-    static Ref<AnimationPlaybackEvent> create(const AtomString& type, WebAnimation* animation, std::optional<WebAnimationTime> scheduledTime, std::optional<WebAnimationTime> timelineTime, std::optional<WebAnimationTime> currentTime)
+    static AnimationPlaybackEvent& create(const AtomString& type, WebAnimation* animation, std::optional<WebAnimationTime> scheduledTime, std::optional<WebAnimationTime> timelineTime, std::optional<WebAnimationTime> currentTime)
     {
-        return adoptRef(*new AnimationPlaybackEvent(type, animation, scheduledTime, timelineTime, currentTime));
+        return *new AnimationPlaybackEvent(type, animation, scheduledTime, timelineTime, currentTime);
     }
 
-    static Ref<AnimationPlaybackEvent> create(const AtomString& type, Init&& initializer, IsTrusted isTrusted = IsTrusted::No)
+    static AnimationPlaybackEvent& create(const AtomString& type, Init&& initializer, IsTrusted isTrusted = IsTrusted::No)
     {
-        return adoptRef(*new AnimationPlaybackEvent(type, WTF::move(initializer), isTrusted));
+        return *new AnimationPlaybackEvent(type, WTF::move(initializer), isTrusted);
     }
 
     virtual ~AnimationPlaybackEvent();

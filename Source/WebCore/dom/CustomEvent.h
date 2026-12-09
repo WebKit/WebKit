@@ -33,17 +33,17 @@
 namespace WebCore {
 
 class CustomEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(CustomEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(CustomEvent);
 public:
     virtual ~CustomEvent();
 
-    static Ref<CustomEvent> create(IsTrusted = IsTrusted::No);
+    static CustomEvent& create(IsTrusted = IsTrusted::No);
 
     struct Init : EventInit {
         JSC::JSValue detail;
     };
 
-    WEBCORE_EXPORT static Ref<CustomEvent> create(JSC::JSGlobalObject&, const AtomString& type, Init&&, IsTrusted = IsTrusted::No);
+    WEBCORE_EXPORT static CustomEvent& create(JSC::JSGlobalObject&, const AtomString& type, Init&&, IsTrusted = IsTrusted::No);
 
     void initCustomEvent(JSC::JSGlobalObject&, const AtomString& type, bool canBubble, bool cancelable, JSC::JSValue detail = JSC::JSValue::JSUndefined);
 

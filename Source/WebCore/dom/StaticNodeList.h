@@ -29,68 +29,99 @@
 #pragma once
 
 #include "Element.h"
+#include "GCPersistent.h"
 #include "NodeList.h"
+#include <span>
 #include <wtf/Vector.h>
 
 namespace WebCore {
 
 class StaticNodeList final : public NodeList {
-    WTF_MAKE_TZONE_ALLOCATED_EXPORT(StaticNodeList, WEBCORE_EXPORT);
+    WEBCORE_MAKE_GC_ALLOCATED(StaticNodeList);
 public:
-    WEBCORE_EXPORT virtual ~StaticNodeList() = default;
+    WEBCORE_EXPORT virtual ~StaticNodeList();
 
-    static Ref<StaticNodeList> create(Vector<Ref<Node>>&& nodes = { })
+    static StaticNodeList& create(Vector<GCPersistent<Node>>&& nodes = { })
     {
-        return adoptRef(*new StaticNodeList(WTF::move(nodes)));
+        return *new StaticNodeList(WTF::move(nodes));
+    }
+
+    static StaticNodeList& create(std::span<Node* const> nodes)
+    {
+        return *new StaticNodeList(nodes);
     }
 
     WEBCORE_EXPORT unsigned length() const override;
     WEBCORE_EXPORT Node* item(unsigned index) const override;
-    size_t memoryCost() const override { return m_nodes.capacity() * sizeof(Ref<Node>); }
+    size_t memoryCost() const override { return m_nodes.capacity() * sizeof(void*); }
+
+    template<typename Visitor> void visitGCMembers(Visitor& visitor) const
+    {
+        NodeList::visitGCMembers(visitor);
+        m_nodes.visit(visitor, *this);
+        visitor.reportExtraMemoryVisited(StaticNodeList::memoryCost());
+    }
 
 private:
-    WEBCORE_EXPORT StaticNodeList(Vector<Ref<Node>>&& nodes);
-    Vector<Ref<Node>> m_nodes;
+    WEBCORE_EXPORT StaticNodeList(Vector<GCPersistent<Node>>&& nodes);
+    WEBCORE_EXPORT StaticNodeList(std::span<Node* const> nodes);
+    GCMemberVector<Node> m_nodes;
 };
 
 class StaticWrapperNodeList final : public NodeList {
-    WTF_MAKE_TZONE_ALLOCATED(StaticWrapperNodeList);
+    WEBCORE_MAKE_GC_ALLOCATED(StaticWrapperNodeList);
 public:
-    static Ref<StaticWrapperNodeList> create(NodeList& nodeList)
+    static StaticWrapperNodeList& create(NodeList& nodeList)
     {
-        return adoptRef(*new StaticWrapperNodeList(nodeList));
+        return *new StaticWrapperNodeList(nodeList);
     }
 
     unsigned length() const override;
     Node* item(unsigned index) const override;
     size_t memoryCost() const override { return m_nodeList->memoryCost(); }
 
+    template<typename Visitor> void visitGCMembers(Visitor& visitor) const
+    {
+        NodeList::visitGCMembers(visitor);
+        m_nodeList.visit(visitor, *this);
+    }
+
 private:
     StaticWrapperNodeList(NodeList& nodeList)
-        : m_nodeList(nodeList)
+        : m_nodeList(*this, &nodeList)
     { }
 
-    const Ref<NodeList> m_nodeList;
+    GCMember<NodeList> m_nodeList;
 };
 
 class StaticElementList final : public NodeList {
-    WTF_MAKE_TZONE_ALLOCATED(StaticElementList);
+    WEBCORE_MAKE_GC_ALLOCATED(StaticElementList);
 public:
-    static Ref<StaticElementList> create(Vector<Ref<Element>>&& elements = { })
+    static StaticElementList& create(Vector<GCPersistent<Element>>&& elements = { })
     {
-        return adoptRef(*new StaticElementList(WTF::move(elements)));
+        return *new StaticElementList(WTF::move(elements));
+    }
+    static StaticElementList& createFromUnpinned(std::span<Element* const> elements)
+    {
+        return *new StaticElementList(elements);
     }
 
     unsigned length() const override;
     Element* item(unsigned index) const override;
-    size_t memoryCost() const override { return m_elements.capacity() * sizeof(Ref<Element>); }
+    size_t memoryCost() const override { return m_elements.capacity() * sizeof(void*); }
+
+    template<typename Visitor> void visitGCMembers(Visitor& visitor) const
+    {
+        NodeList::visitGCMembers(visitor);
+        m_elements.visit(visitor, *this);
+        visitor.reportExtraMemoryVisited(StaticElementList::memoryCost());
+    }
 
 private:
-    StaticElementList(Vector<Ref<Element>>&& elements)
-        : m_elements(WTF::move(elements))
-    { }
+    StaticElementList(Vector<GCPersistent<Element>>&&);
+    StaticElementList(std::span<Element* const>);
 
-    const Vector<Ref<Element>> m_elements;
+    GCMemberVector<Element> m_elements;
 };
 
 } // namespace WebCore

@@ -83,8 +83,8 @@ void LegacyRenderSVGEllipse::updateShapeFromElement()
 
 void LegacyRenderSVGEllipse::calculateRadiiAndCenter()
 {
-    Ref graphicsElement = this->graphicsElement();
-    SVGLengthContext lengthContext(graphicsElement.ptr());
+    auto& graphicsElement = this->graphicsElement();
+    SVGLengthContext lengthContext(&graphicsElement);
     auto zoom = style().usedZoomForLength();
     m_center = FloatPoint(
         lengthContext.valueForLength(style().cx(), zoom, SVGLengthMode::Width),

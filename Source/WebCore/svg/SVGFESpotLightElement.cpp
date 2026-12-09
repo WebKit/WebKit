@@ -21,13 +21,14 @@
 #include "config.h"
 #include "SVGFESpotLightElement.h"
 
+#include "JSSVGFESpotLightElement.h"
 #include "SVGNames.h"
 #include "SpotLightSource.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGFESpotLightElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(SVGFESpotLightElement);
 
 inline SVGFESpotLightElement::SVGFESpotLightElement(const QualifiedName& tagName, Document& document)
     : SVGFELightElement(tagName, document)
@@ -35,9 +36,9 @@ inline SVGFESpotLightElement::SVGFESpotLightElement(const QualifiedName& tagName
     ASSERT(hasTagName(SVGNames::feSpotLightTag));
 }
 
-Ref<SVGFESpotLightElement> SVGFESpotLightElement::create(const QualifiedName& tagName, Document& document)
+SVGFESpotLightElement& SVGFESpotLightElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new SVGFESpotLightElement(tagName, document));
+    return *new SVGFESpotLightElement(tagName, document);
 }
 
 Ref<LightSource> SVGFESpotLightElement::lightSource() const

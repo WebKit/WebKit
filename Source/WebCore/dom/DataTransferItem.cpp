@@ -72,6 +72,11 @@ DataTransferItem::DataTransferItem(WeakPtr<DataTransferItemList>&& list, const S
 
 DataTransferItem::~DataTransferItem() = default;
 
+bool DataTransferItem::isInDisabledMode() const
+{
+    return !m_list || !m_list->dataTransferIfAlive();
+}
+
 void DataTransferItem::clearListAndPutIntoDisabledMode()
 {
     m_list.clear();
@@ -105,20 +110,20 @@ String DataTransferItem::type() const
 void DataTransferItem::getAsString(Document& document, RefPtr<StringCallback>&& callbackMoveIn) const
 {
     const RefPtr callback = WTF::move(callbackMoveIn);
-    if (!callback || !m_list || m_file)
+    if (!callback || isInDisabledMode() || m_file)
         return;
 
-    Ref dataTransfer = m_list->dataTransfer();
-    if (!dataTransfer->canReadData())
+    auto& dataTransfer = *m_list->dataTransferIfAlive();
+    if (!dataTransfer.canReadData())
         return;
 
     // FIXME: Make this async.
-    callback->scheduleCallback(document, dataTransfer->getDataForItem(document, m_type));
+    callback->scheduleCallback(document, dataTransfer.getDataForItem(document, m_type));
 }
 
 File* DataTransferItem::getAsFile() const
 {
-    if (!m_list || !m_list->dataTransfer().canReadData())
+    if (isInDisabledMode() || !m_list->dataTransferIfAlive()->canReadData())
         return nullptr;
     return m_file;
 }

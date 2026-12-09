@@ -163,7 +163,7 @@ WebCore::FloatRect WebContextMenuClient::screenRectForCurrentSharingServicePicke
     if (!page)
         return NSZeroRect;
 
-    RefPtr node = page->contextMenuController().context().hitTestResult().innerNode();
+    auto* node = page->contextMenuController().context().hitTestResult().innerNode();
     if (!node)
         return NSZeroRect;
 
@@ -191,7 +191,7 @@ RetainPtr<NSImage> WebContextMenuClient::imageForCurrentSharingServicePickerItem
     if (!page)
         return nil;
 
-    RefPtr node = page->contextMenuController().context().hitTestResult().innerNode();
+    auto* node = page->contextMenuController().context().hitTestResult().innerNode();
     if (!node)
         return nil;
 

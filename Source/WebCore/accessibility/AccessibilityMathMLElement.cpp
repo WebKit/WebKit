@@ -69,7 +69,7 @@ AccessibilityRole AccessibilityMathMLElement::determineAccessibilityRole()
     if (elementName() == ElementName::MathML_math)
         return AccessibilityRole::DocumentMath;
 
-    RefPtr element = this->element();
+    auto* element = this->element();
     if (element && (element->isLink() || (HTMLNames::aTag->hasLocalName(element->localName()) && hasClickHandler())))
         return AccessibilityRole::Link;
 
@@ -121,7 +121,7 @@ String AccessibilityMathMLElement::stringValue() const
 
 URL AccessibilityMathMLElement::url() const
 {
-    if (RefPtr element = dynamicDowncast<MathMLElement>(node()); element && element->isLink())
+    if (auto* element = dynamicDowncast<MathMLElement>(node()); element && element->isLink())
         return element->getURLAttribute(MathMLNames::hrefAttr);
 
     return AccessibilityRenderObject::url();
@@ -132,7 +132,7 @@ bool AccessibilityMathMLElement::isIgnoredElementWithinMathTree() const
     if (m_isAnonymousOperator)
         return false;
 
-    RefPtr element = this->element();
+    auto* element = this->element();
     if (element && element->isLink())
         return false;
 
@@ -437,7 +437,7 @@ String AccessibilityMathMLElement::mathFencedCloseString() const
 
 String AccessibilityMathMLElement::mathEncloseNotation() const
 {
-    if (RefPtr menclose = dynamicDowncast<MathMLMencloseElement>(node()))
+    if (auto* menclose = dynamicDowncast<MathMLMencloseElement>(node()))
         return menclose->supportedNotations();
     return String();
 }
@@ -449,7 +449,7 @@ void AccessibilityMathMLElement::mathPrescripts(AccessibilityMathMultiscriptPair
 
     bool foundPrescript = false;
     std::pair<AccessibilityObject*, AccessibilityObject*> prescriptPair;
-    for (RefPtr child = node()->firstChild(); child; child = child->nextSibling()) {
+    for (auto* child = node()->firstChild(); child; child = child->nextSibling()) {
         if (foundPrescript) {
             RefPtr axChild = protect(axObjectCache())->getOrCreate(*child);
             if (axChild && axChild->isMathElement()) {
@@ -480,7 +480,7 @@ void AccessibilityMathMLElement::mathPostscripts(AccessibilityMathMultiscriptPai
     // and continue until a <mprescripts> tag is found
     std::pair<AccessibilityObject*, AccessibilityObject*> postscriptPair;
     bool foundBaseElement = false;
-    for (RefPtr child = node()->firstChild(); child; child = child->nextSibling()) {
+    for (auto* child = node()->firstChild(); child; child = child->nextSibling()) {
         if (WebCore::elementName(*child) == ElementName::MathML_mprescripts)
             break;
 

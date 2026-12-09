@@ -39,7 +39,7 @@
 #import <wtf/GetPtr.h>
 #import <wtf/URL.h>
 
-#define IMPL protect(downcast<WebCore::HTMLLabelElement>(reinterpret_cast<WebCore::Node*>(_internal)))
+#define IMPL downcast<WebCore::HTMLLabelElement>(reinterpret_cast<WebCore::Node*>(_internal))
 
 @implementation DOMHTMLLabelElement
 

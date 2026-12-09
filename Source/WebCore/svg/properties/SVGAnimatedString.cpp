@@ -37,7 +37,7 @@ ExceptionOr<void> SVGAnimatedString::setBaseVal(const StringOrTrustedScriptURL& 
 {
     auto stringValueHolder = WTF::switchOn(baseVal,
         [&](const String& str) -> ExceptionOr<String> {
-            RefPtr element = contextElement();
+            auto* element = contextElement();
             if (element && isScriptElement(*element) && m_isHrefProperty == IsHrefProperty::Yes)
                 return trustedTypeCompliantString(TrustedType::TrustedScriptURL, protect(*element->scriptExecutionContext()), str, "SVGScriptElement href"_s);
             return String(str);

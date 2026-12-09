@@ -62,6 +62,8 @@
 #include "DocumentInlines.h"
 #include "DocumentLoader.h"
 #include "DocumentPage.h"
+#include "GCPersistent.h"
+#include "GCRootedMalloc.h"
 #if ENABLE(DOCUMENT_PIP)
 #include "DocumentPictureInPicture.h"
 #endif
@@ -179,7 +181,6 @@
 #include <wtf/SystemTracing.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/URL.h>
-#include <wtf/UniqueRef.h>
 #include <wtf/text/MakeString.h>
 #include <wtf/text/WTFString.h>
 
@@ -352,11 +353,11 @@ void LocalDOMWindow::dispatchAllPendingUnloadEvents()
         if (!set.contains(window.ptr()))
             continue;
 
-        RefPtr document = window->document();
+        auto* document = window->document();
         if (document)
             document->dispatchPagehideEvent(PageshowEventPersistence::NotPersisted);
         if (!document || document->settings().unloadEventEnabled())
-            window->dispatchEvent(Event::create(eventNames.unloadEvent, Event::CanBubble::No, Event::IsCancelable::No), document.get());
+            window->dispatchEvent(Event::create(eventNames.unloadEvent, Event::CanBubble::No, Event::IsCancelable::No), document);
 
         window->enableSuddenTermination();
     }
@@ -468,7 +469,7 @@ ScriptExecutionContext* LocalDOMWindow::scriptExecutionContext() const
 
 void LocalDOMWindow::didSecureTransitionTo(Document& document)
 {
-    RefPtr oldDocument = downcast<Document>(scriptExecutionContext());
+    auto* oldDocument = downcast<Document>(scriptExecutionContext());
     observeContext(&document);
 
     if (auto* eventTargetData = this->eventTargetData()) {
@@ -535,7 +536,7 @@ LocalDOMWindow::~LocalDOMWindow()
 
 RefPtr<MediaQueryList> LocalDOMWindow::matchMedia(const String& media)
 {
-    if (RefPtr document = this->document())
+    if (auto* document = this->document())
         return protect(document->mediaQueryMatcher())->matchMedia(media);
     return nullptr;
 }
@@ -680,57 +681,57 @@ static ExceptionOr<SelectorQuery&> selectorQueryInFrame(LocalFrame* frame, const
     if (!frame)
         return Exception { ExceptionCode::NotSupportedError };
 
-    RefPtr document = frame->document();
+    auto* document = frame->document();
     if (!document)
         return Exception { ExceptionCode::NotSupportedError };
 
     return document->selectorQueryForString(selectors);
 }
 
-ExceptionOr<Ref<NodeList>> LocalDOMWindow::collectMatchingElementsInFlatTree(Node& scope, const String& selectors)
+ExceptionOr<NodeList&> LocalDOMWindow::collectMatchingElementsInFlatTree(Node& scope, const String& selectors)
 {
     auto queryOrException = selectorQueryInFrame(protect(frame()), selectors);
     if (queryOrException.hasException())
         return queryOrException.releaseException();
 
-    RefPtr scopeContainer = dynamicDowncast<ContainerNode>(scope);
+    auto* scopeContainer = dynamicDowncast<ContainerNode>(scope);
     if (!scopeContainer)
-        return Ref<NodeList> { StaticElementList::create() };
+        return StaticElementList::create();
 
     SelectorQuery& query = queryOrException.releaseReturnValue();
 
-    Vector<Ref<Element>> result;
-    for (Ref node : composedTreeDescendants(*scopeContainer)) {
-        if (RefPtr element = dynamicDowncast<Element>(node.ptr()); element && query.matches(*element) && !element->isInUserAgentShadowTree())
-            result.append(element.releaseNonNull());
+    GCRootedVector<Element*> result;
+    for (auto& node : composedTreeDescendants(*scopeContainer)) {
+        if (auto* element = dynamicDowncast<Element>(&node); element && query.matches(*element) && !element->isInUserAgentShadowTree())
+            result.append(element);
     }
 
-    return Ref<NodeList> { StaticElementList::create(WTF::move(result)) };
+    return StaticElementList::createFromUnpinned(result.span());
 }
 
-ExceptionOr<RefPtr<Element>> LocalDOMWindow::matchingElementInFlatTree(Node& scope, const String& selectors)
+ExceptionOr<Element*> LocalDOMWindow::matchingElementInFlatTree(Node& scope, const String& selectors)
 {
     auto queryOrException = selectorQueryInFrame(protect(frame()), selectors);
     if (queryOrException.hasException())
         return queryOrException.releaseException();
 
-    RefPtr scopeContainer = dynamicDowncast<ContainerNode>(scope);
+    auto* scopeContainer = dynamicDowncast<ContainerNode>(scope);
     if (!scopeContainer)
-        return RefPtr<Element> { nullptr };
+        return nullptr;
 
     SelectorQuery& query = queryOrException.releaseReturnValue();
 
-    for (Ref node : composedTreeDescendants(*scopeContainer)) {
-        if (RefPtr element = dynamicDowncast<Element>(node.ptr()); element && query.matches(*element) && !element->isInUserAgentShadowTree())
+    for (auto& node : composedTreeDescendants(*scopeContainer)) {
+        if (auto* element = dynamicDowncast<Element>(&node); element && query.matches(*element) && !element->isInUserAgentShadowTree())
             return element;
     }
 
-    return RefPtr<Element> { nullptr };
+    return nullptr;
 }
 
 ExceptionOr<Ref<DOMRect>> LocalDOMWindow::convertRectToMainFrameCoordinates(const DOMRectInit& rect)
 {
-    RefPtr document = this->document();
+    auto* document = this->document();
     if (!document)
         return Exception { ExceptionCode::InvalidStateError };
 
@@ -780,7 +781,7 @@ SUPPRESS_NODELETE Navigation& LocalDOMWindow::navigation()
 Crypto& LocalDOMWindow::crypto() const
 {
     if (!m_crypto)
-        m_crypto = Crypto::create(protect(document()).get());
+        m_crypto = Crypto::create(document());
     ASSERT(m_crypto->scriptExecutionContext() == document());
     return *m_crypto;
 }
@@ -788,7 +789,7 @@ Crypto& LocalDOMWindow::crypto() const
 Scheduler& LocalDOMWindow::scheduler() const
 {
     if (!m_scheduler)
-        lazyInitialize(m_scheduler, Scheduler::create(protect(document()).get()));
+        lazyInitialize(m_scheduler, Scheduler::create(document()));
     ASSERT(m_scheduler->scriptExecutionContext() == document());
     return *m_scheduler;
 }
@@ -849,7 +850,7 @@ Performance& LocalDOMWindow::performance() const
     if (!m_performance) {
         RefPtr documentLoader = document() ? document()->loader() : nullptr;
         auto timeOrigin = documentLoader ? documentLoader->timing().timeOrigin() : MonotonicTime::now();
-        m_performance = Performance::create(protect(document()).get(), timeOrigin);
+        m_performance = Performance::create(document(), timeOrigin);
     }
     ASSERT(m_performance->scriptExecutionContext() == document());
     return *m_performance;
@@ -943,7 +944,7 @@ ExceptionOr<Storage*> LocalDOMWindow::sessionStorage()
     if (!isCurrentlyDisplayedInFrame())
         return nullptr;
 
-    RefPtr document = this->document();
+    auto* document = this->document();
     if (!document)
         return nullptr;
 
@@ -972,7 +973,7 @@ ExceptionOr<Storage*> LocalDOMWindow::localStorage()
     if (!isCurrentlyDisplayedInFrame())
         return nullptr;
 
-    RefPtr document = this->document();
+    auto* document = this->document();
     if (!document)
         return nullptr;
 
@@ -1006,9 +1007,9 @@ ExceptionOr<Storage*> LocalDOMWindow::localStorage()
 void LocalDOMWindow::processPostMessage(JSC::JSGlobalObject& lexicalGlobalObject, Ref<SecurityOrigin>&& sourceOrigin, const MessageWithMessagePorts& message, RefPtr<WindowProxy>&& incumbentWindowProxy, RefPtr<SecurityOrigin>&& targetOrigin, CompletionHandlerCallingScope&& didDispatch, const Vector<Vector<RemoteMessageCallFrame>>* remoteSenderStackTrace)
 {
     // Capture stack trace only when inspector front-end is loaded as it may be time consuming.
-    RefPtr document = this->document();
+    auto* document = this->document();
     RefPtr<ScriptCallStack> stackTrace;
-    if (InspectorInstrumentation::consoleAgentEnabled(document.get()))
+    if (InspectorInstrumentation::consoleAgentEnabled(document))
         stackTrace = createScriptCallStack(JSExecState::currentState());
 
     auto postMessageIdentifier = InspectorInstrumentation::willPostMessage(protect(*frame()));
@@ -1019,7 +1020,7 @@ void LocalDOMWindow::processPostMessage(JSC::JSGlobalObject& lexicalGlobalObject
         if (!isCurrentlyDisplayedInFrame())
             return;
 
-        RefPtr document = this->document();
+        auto* document = this->document();
         Ref frame = *this->frame();
         if (targetOrigin) {
             // Check target origin now since the target document may have changed since the timer was scheduled.
@@ -1058,7 +1059,7 @@ void LocalDOMWindow::processPostMessage(JSC::JSGlobalObject& lexicalGlobalObject
             return;
         }
 
-        dispatchEvent(event.event);
+        dispatchEvent(*event.event);
 
         InspectorInstrumentation::didDispatchPostMessage(frame, postMessageIdentifier);
     });
@@ -1075,7 +1076,7 @@ ExceptionOr<void> LocalDOMWindow::postMessage(JSC::JSGlobalObject& lexicalGlobal
     if (!isCurrentlyDisplayedInFrame())
         return { };
 
-    RefPtr sourceDocument = incumbentWindow.document();
+    auto* sourceDocument = incumbentWindow.document();
     if (!sourceDocument)
         return { };
 
@@ -1165,7 +1166,7 @@ void LocalDOMWindow::focus(bool allowFocus)
     // Clear the current frame's focused node if a new frame is about to be focused.
     RefPtr focusedFrame = page->focusController().localFocusedFrame();
     if (focusedFrame && focusedFrame != frame)
-        protect(focusedFrame->document())->setFocusedElement(nullptr);
+        focusedFrame->document()->setFocusedElement(nullptr);
 
     frame->eventHandler().focusDocumentView();
 }
@@ -1191,7 +1192,7 @@ void LocalDOMWindow::blur()
 
 void LocalDOMWindow::closePage()
 {
-    protect(document())->queueTask(TaskSource::DOMManipulation, [this, protectedThis = Ref { *this }] {
+    document()->queueTask(TaskSource::DOMManipulation, [this, protectedThis = Ref { *this }] {
         // Calling closeWindow() may destroy the page.
         if (RefPtr page = this->page())
             page->chrome().closeWindow();
@@ -1220,7 +1221,7 @@ void LocalDOMWindow::print()
     // print() prints right away once the document is ready for post-load tasks, after its load and pageshow
     // events. Before that, it sets the document's "print when loaded" flag, and the print runs at that point.
     auto shouldWaitForLoadBeforePrinting = [&] {
-        RefPtr document = this->document();
+        auto* document = this->document();
         if (document->processingLoadEvent())
             return true;
         if (document->loadEventFinished() && frame->loader().state() != FrameState::Provisional)
@@ -1254,7 +1255,7 @@ void LocalDOMWindow::alert(const String& message)
     if (!frame)
         return;
 
-    RefPtr document = this->document();
+    auto* document = this->document();
     if (document->isSandboxed(SandboxFlag::Modals)) {
         printErrorMessage("Use of window.alert is not allowed in a sandboxed frame when the allow-modals flag is not set."_s, MessageSource::Security);
         return;
@@ -1283,7 +1284,7 @@ bool LocalDOMWindow::confirmForBindings(const String& message)
     if (!frame)
         return false;
 
-    RefPtr document = this->document();
+    auto* document = this->document();
     if (document->isSandboxed(SandboxFlag::Modals)) {
         printErrorMessage("Use of window.confirm is not allowed in a sandboxed frame when the allow-modals flag is not set."_s, MessageSource::Security);
         return false;
@@ -1312,7 +1313,7 @@ String LocalDOMWindow::prompt(const String& message, const String& defaultValue)
     if (!frame)
         return String();
 
-    RefPtr document = this->document();
+    auto* document = this->document();
     if (document->isSandboxed(SandboxFlag::Modals)) {
         printErrorMessage("Use of window.prompt is not allowed in a sandboxed frame when the allow-modals flag is not set."_s, MessageSource::Security);
         return String();
@@ -1373,7 +1374,7 @@ int LocalDOMWindow::outerHeight() const
     if (!page)
         return 0;
 
-    if (page->shouldApplyScreenFingerprintingProtections(*protect(document())))
+    if (page->shouldApplyScreenFingerprintingProtections(*document()))
         return innerHeight();
 
 #if PLATFORM(IOS_FAMILY)
@@ -1401,7 +1402,7 @@ int LocalDOMWindow::outerWidth() const
     if (!page)
         return 0;
 
-    if (page->shouldApplyScreenFingerprintingProtections(*protect(document())))
+    if (page->shouldApplyScreenFingerprintingProtections(*document()))
         return innerWidth();
 
 #if PLATFORM(IOS_FAMILY)
@@ -1423,10 +1424,10 @@ int LocalDOMWindow::innerHeight() const
 {
     if (!frame())
         return 0;
-    
+
     // Force enough layout in the parent document to ensure that the FrameView has been resized.
-    if (RefPtr ownerElement = frameElement())
-        protect(ownerElement->document())->updateLayoutIfDimensionsOutOfDate(*ownerElement, { DimensionsCheck::Height });
+    if (auto* ownerElement = frameElement())
+        ownerElement->document().updateLayoutIfDimensionsOutOfDate(*ownerElement, { DimensionsCheck::Height });
 
     RefPtr frame = this->frame();
     if (!frame)
@@ -1445,8 +1446,8 @@ int LocalDOMWindow::innerWidth() const
         return 0;
 
     // Force enough layout in the parent document to ensure that the FrameView has been resized.
-    if (RefPtr ownerElement = frameElement())
-        protect(ownerElement->document())->updateLayoutIfDimensionsOutOfDate(*ownerElement, { DimensionsCheck::Width });
+    if (auto* ownerElement = frameElement())
+        ownerElement->document().updateLayoutIfDimensionsOutOfDate(*ownerElement, { DimensionsCheck::Width });
 
     RefPtr frame = this->frame();
     if (!frame)
@@ -1466,7 +1467,7 @@ int LocalDOMWindow::screenX() const
         return 0;
 
     RefPtr page = frame->page();
-    if (!page || page->shouldApplyScreenFingerprintingProtections(*protect(document())))
+    if (!page || page->shouldApplyScreenFingerprintingProtections(*document()))
         return 0;
 
     return static_cast<int>(page->chrome().windowRect().x());
@@ -1479,7 +1480,7 @@ int LocalDOMWindow::screenY() const
         return 0;
 
     RefPtr page = frame->page();
-    if (!page || page->shouldApplyScreenFingerprintingProtections(*protect(document())))
+    if (!page || page->shouldApplyScreenFingerprintingProtections(*document()))
         return 0;
 
     return static_cast<int>(page->chrome().windowRect().y());
@@ -1499,7 +1500,7 @@ int LocalDOMWindow::scrollX() const
     if (!scrollX)
         return 0;
 
-    protect(frame->document())->updateLayoutIgnorePendingStylesheets();
+    frame->document()->updateLayoutIgnorePendingStylesheets();
 
     // Layout may have affected the current frame:
     RefPtr frameAfterLayout = this->frame();
@@ -1527,7 +1528,7 @@ int LocalDOMWindow::scrollY() const
     if (!scrollY)
         return 0;
 
-    protect(frame->document())->updateLayoutIgnorePendingStylesheets();
+    frame->document()->updateLayoutIgnorePendingStylesheets();
 
     // Layout may have affected the current frame:
     RefPtr frameAfterLayout = this->frame();
@@ -1581,13 +1582,13 @@ void LocalDOMWindow::disownOpener()
 
 String LocalDOMWindow::origin() const
 {
-    RefPtr document = this->document();
+    auto* document = this->document();
     return document ? document->originForBindings() : emptyString();
 }
 
 SecurityOrigin* LocalDOMWindow::securityOrigin() const
 {
-    RefPtr document = this->document();
+    auto* document = this->document();
     return document ? &document->securityOrigin() : nullptr;
 }
 
@@ -1705,7 +1706,7 @@ void LocalDOMWindow::carryOverStickyActivationFromPreviousWindow(const LocalDOMW
     if (!frame || !frame->settings().stickyUserActivationAcrossSameOriginNavigationsEnabled())
         return;
 
-    RefPtr document = this->document();
+    auto* document = this->document();
     if (!document)
         return;
 
@@ -1823,7 +1824,7 @@ StyleMedia& LocalDOMWindow::styleMedia()
     return *m_media;
 }
 
-Ref<CSSStyleDeclaration> LocalDOMWindow::getComputedStyle(Element& element, const String& pseudoElt) const
+CSSStyleDeclaration& LocalDOMWindow::getComputedStyle(Element& element, const String& pseudoElt) const
 {
     if (!pseudoElt.startsWith(':'))
         return CSSComputedStyleDeclaration::create(element, std::nullopt);
@@ -1831,7 +1832,9 @@ Ref<CSSStyleDeclaration> LocalDOMWindow::getComputedStyle(Element& element, cons
     auto resolved = Style::resolveComputedPseudoElement(element, pseudoElt);
     if (!resolved.element)
         return CSSComputedStyleDeclaration::createEmpty(element);
-    return CSSComputedStyleDeclaration::create(resolved.element.releaseNonNull(), resolved.identifier);
+    if (resolved.element != &element)
+        return CSSComputedStyleDeclaration::createForUserAgentPart(*resolved.element, element);
+    return CSSComputedStyleDeclaration::create(element, resolved.identifier);
 }
 
 RefPtr<CSSRuleList> LocalDOMWindow::getMatchedCSSRules(Element* element, const String& pseudoElement, bool authorOnly) const
@@ -1839,7 +1842,7 @@ RefPtr<CSSRuleList> LocalDOMWindow::getMatchedCSSRules(Element* element, const S
     if (!isCurrentlyDisplayedInFrame())
         return nullptr;
 
-    Ref document = *this->document();
+    auto& document = *this->document();
     auto pseudoElementIdentifier = CSSSelectorParser::parsePseudoElement(pseudoElement, CSSSelectorParserContext { document });
     // Reject new features, such as ::highlight(name) and ::file-selector-button.
     if (pseudoElementIdentifier && !pseudoElementIdentifier->nameOrPart.isNull())
@@ -1847,17 +1850,17 @@ RefPtr<CSSRuleList> LocalDOMWindow::getMatchedCSSRules(Element* element, const S
     if (!pseudoElementIdentifier && !pseudoElement.isEmpty())
         return nullptr;
 
-    document->styleScope().flushPendingUpdate();
+    document.styleScope().flushPendingUpdate();
 
     unsigned rulesToInclude = Style::Resolver::AuthorCSSRules;
     if (!authorOnly)
         rulesToInclude |= Style::Resolver::UAAndUserCSSRules;
 
-    auto matchedRules = protect(protect(document->styleScope())->resolver())->pseudoStyleRulesForElement(element, pseudoElementIdentifier, rulesToInclude);
+    auto matchedRules = protect(protect(document.styleScope())->resolver())->pseudoStyleRulesForElement(element, pseudoElementIdentifier, rulesToInclude);
     if (matchedRules.isEmpty())
         return nullptr;
 
-    bool allowCrossOrigin = document->settings().crossOriginCheckInGetMatchedCSSRulesDisabled();
+    bool allowCrossOrigin = document.settings().crossOriginCheckInGetMatchedCSSRulesDisabled();
 
     auto ruleList = StaticCSSRuleList::create();
     for (auto& matchedRule : borrow(matchedRules)) {
@@ -1877,7 +1880,7 @@ RefPtr<WebKitPoint> LocalDOMWindow::webkitConvertPointFromNodeToPage(Node* node,
     if (!node || !p)
         return nullptr;
 
-    RefPtr document = this->document();
+    auto* document = this->document();
     if (!document)
         return nullptr;
 
@@ -1893,7 +1896,7 @@ RefPtr<WebKitPoint> LocalDOMWindow::webkitConvertPointFromPageToNode(Node* node,
     if (!node || !p)
         return nullptr;
 
-    RefPtr document = this->document();
+    auto* document = this->document();
     if (!document)
         return nullptr;
 
@@ -1930,7 +1933,7 @@ void LocalDOMWindow::scrollBy(const ScrollToOptions& options) const
     if (!isCurrentlyDisplayedInFrame())
         return;
 
-    protect(document())->updateLayoutIgnorePendingStylesheets();
+    document()->updateLayoutIgnorePendingStylesheets();
 
     RefPtr frame = this->frame();
     if (!frame)
@@ -1974,13 +1977,13 @@ void LocalDOMWindow::scrollTo(const ScrollToOptions& options, ScrollClamping cla
         return;
     }
 
-    protect(document())->updateLayoutIgnorePendingStylesheets(LayoutOptions::UpdateCompositingLayers);
+    document()->updateLayoutIgnorePendingStylesheets(LayoutOptions::UpdateCompositingLayers);
 
     IntPoint layoutPos(view->mapFromCSSToLayoutUnits(scrollToOptions.left.value()), view->mapFromCSSToLayoutUnits(scrollToOptions.top.value()));
 
     // FIXME: Should we use document()->scrollingElement()?
     // See https://bugs.webkit.org/show_bug.cgi?id=205059
-    auto animated = useSmoothScrolling(scrollToOptions.behavior, protect(document()->documentElement()).get()) ? ScrollIsAnimated::Yes : ScrollIsAnimated::No;
+    auto animated = useSmoothScrolling(scrollToOptions.behavior, document()->documentElement()) ? ScrollIsAnimated::Yes : ScrollIsAnimated::No;
     auto scrollPositionChangeOptions = ScrollPositionChangeOptions::createProgrammaticWithOptions(clamping, animated, snapPointSelectionMethod, originalScrollDelta);
     view->setContentsScrollPosition(layoutPos, scrollPositionChangeOptions);
 }
@@ -2144,7 +2147,7 @@ void LocalDOMWindow::clearInterval(int timeoutId)
 
 unsigned LocalDOMWindow::requestAnimationFrame(Ref<RequestAnimationFrameCallback>&& callback)
 {
-    RefPtr document = this->document();
+    auto* document = this->document();
     return document ? document->requestAnimationFrame(WTF::move(callback)) : 0;
 }
 
@@ -2152,7 +2155,7 @@ unsigned LocalDOMWindow::webkitRequestAnimationFrame(Ref<RequestAnimationFrameCa
 {
     static bool firstTime = true;
     if (firstTime && document()) {
-        protect(document())->addConsoleMessage(MessageSource::JS, MessageLevel::Warning, "webkitRequestAnimationFrame() is deprecated and will be removed. Please use requestAnimationFrame() instead."_s);
+        document()->addConsoleMessage(MessageSource::JS, MessageLevel::Warning, "webkitRequestAnimationFrame() is deprecated and will be removed. Please use requestAnimationFrame() instead."_s);
         firstTime = false;
     }
     return requestAnimationFrame(WTF::move(callback));
@@ -2160,25 +2163,25 @@ unsigned LocalDOMWindow::webkitRequestAnimationFrame(Ref<RequestAnimationFrameCa
 
 void LocalDOMWindow::cancelAnimationFrame(unsigned id)
 {
-    if (RefPtr document = this->document())
+    if (auto* document = this->document())
         document->cancelAnimationFrame(id);
 }
 
 unsigned LocalDOMWindow::requestIdleCallback(Ref<IdleRequestCallback>&& callback, const IdleRequestOptions& options)
 {
-    RefPtr document = this->document();
+    auto* document = this->document();
     return document ? document->requestIdleCallback(WTF::move(callback), Seconds::fromMilliseconds(options.timeout)) : 0;
 }
 
 void LocalDOMWindow::cancelIdleCallback(unsigned id)
 {
-    if (RefPtr document = this->document())
+    if (auto* document = this->document())
         document->cancelIdleCallback(id);
 }
 
 void LocalDOMWindow::createImageBitmap(ImageBitmap::Source&& source, ImageBitmapOptions&& options, ImageBitmap::Promise&& promise)
 {
-    RefPtr document = this->document();
+    auto* document = this->document();
     if (!document) {
         promise.reject(ExceptionCode::InvalidStateError);
         return;
@@ -2188,7 +2191,7 @@ void LocalDOMWindow::createImageBitmap(ImageBitmap::Source&& source, ImageBitmap
 
 void LocalDOMWindow::createImageBitmap(ImageBitmap::Source&& source, int sx, int sy, int sw, int sh, ImageBitmapOptions&& options, ImageBitmap::Promise&& promise)
 {
-    RefPtr document = this->document();
+    auto* document = this->document();
     if (!document) {
         promise.reject(ExceptionCode::InvalidStateError);
         return;
@@ -2198,20 +2201,20 @@ void LocalDOMWindow::createImageBitmap(ImageBitmap::Source&& source, int sx, int
 
 bool LocalDOMWindow::isSecureContext() const
 {
-    RefPtr document = this->document();
+    auto* document = this->document();
     return document && document->isSecureContext();
 }
 
 bool LocalDOMWindow::crossOriginIsolated() const
 {
-    RefPtr document = this->document();
+    auto* document = this->document();
     return document && document->crossOriginIsolated();
 }
 
 // https://html.spec.whatwg.org/multipage/origin.html#dom-originagentcluster
 bool LocalDOMWindow::originAgentCluster() const
 {
-    RefPtr document = this->document();
+    auto* document = this->document();
     return document && document->originAgentCluster();
 }
 
@@ -2238,9 +2241,9 @@ bool LocalDOMWindow::isSameSecurityOriginAsMainFrame() const
     if (!localFrame)
         return false;
 
-    RefPtr mainFrameDocument = localFrame->document();
+    auto* mainFrameDocument = localFrame->document();
 
-    if (mainFrameDocument && protect(protect(document())->securityOrigin())->isSameOriginDomain(protect(mainFrameDocument->securityOrigin())))
+    if (mainFrameDocument && protect(document()->securityOrigin())->isSameOriginDomain(protect(mainFrameDocument->securityOrigin())))
         return true;
 
     return false;
@@ -2251,7 +2254,7 @@ bool LocalDOMWindow::addEventListener(const AtomString& eventType, Ref<EventList
     if (!EventTarget::addEventListener(eventType, WTF::move(listener), options))
         return false;
 
-    RefPtr document = this->document();
+    auto* document = this->document();
     auto& eventNames = WebCore::eventNames();
     auto typeInfo = eventNames.typeInfoForEvent(eventType);
     if (document) {
@@ -2356,7 +2359,7 @@ bool LocalDOMWindow::isAllowedToUseDeviceMotion(String& message) const
     if (!isAllowedToUseDeviceMotionOrOrientation(message))
         return false;
 
-    Ref document = *this->document();
+    auto& document = *this->document();
     if (!PermissionsPolicy::isFeatureEnabled(PermissionsPolicy::Feature::Gyroscope, document, PermissionsPolicy::ShouldReportViolation::No)
         || !PermissionsPolicy::isFeatureEnabled(PermissionsPolicy::Feature::Accelerometer, document, PermissionsPolicy::ShouldReportViolation::No)) {
         message = "Third-party iframes are not allowed access to device motion unless explicitly allowed via Feature-Policy (gyroscope & accelerometer)"_s;
@@ -2371,7 +2374,7 @@ bool LocalDOMWindow::isAllowedToUseDeviceOrientation(String& message) const
     if (!isAllowedToUseDeviceMotionOrOrientation(message))
         return false;
 
-    Ref document = *this->document();
+    auto& document = *this->document();
     if (!PermissionsPolicy::isFeatureEnabled(PermissionsPolicy::Feature::Gyroscope, document, PermissionsPolicy::ShouldReportViolation::No)
         || !PermissionsPolicy::isFeatureEnabled(PermissionsPolicy::Feature::Accelerometer, document, PermissionsPolicy::ShouldReportViolation::No)
         || !PermissionsPolicy::isFeatureEnabled(PermissionsPolicy::Feature::Magnetometer, document, PermissionsPolicy::ShouldReportViolation::No)) {
@@ -2390,7 +2393,7 @@ bool LocalDOMWindow::hasPermissionToReceiveDeviceMotionOrOrientationEvents(Strin
             message = "No browsing context"_s;
             return false;
         }
-        auto accessState = protect(page->deviceOrientationAndMotionAccessController())->accessState(protect(*this->document()));
+        auto accessState = protect(page->deviceOrientationAndMotionAccessController())->accessState(*this->document());
         switch (accessState) {
         case DeviceOrientationOrMotionPermissionState::Denied:
             message = "Permission to use the API was denied"_s;
@@ -2417,7 +2420,7 @@ void LocalDOMWindow::startListeningForDeviceOrientationIfNecessary()
 
     String innerMessage;
     if (!isAllowedToUseDeviceOrientation(innerMessage) || !hasPermissionToReceiveDeviceMotionOrOrientationEvents(innerMessage)) {
-        if (RefPtr document = this->document())
+        if (auto* document = this->document())
             document->addConsoleMessage(MessageSource::Security, MessageLevel::Warning, makeString("No device orientation events will be fired, reason: "_s, innerMessage, '.'));
         return;
     }
@@ -2446,7 +2449,7 @@ void LocalDOMWindow::startListeningForDeviceMotionIfNecessary()
     String innerMessage;
     if (!isAllowedToUseDeviceMotion(innerMessage) || !hasPermissionToReceiveDeviceMotionOrOrientationEvents(innerMessage)) {
         failedToRegisterDeviceMotionEventListener();
-        if (RefPtr document = this->document())
+        if (auto* document = this->document())
             document->addConsoleMessage(MessageSource::Security, MessageLevel::Warning, makeString("No device motion events will be fired, reason: "_s, innerMessage, '.'));
         return;
     }
@@ -2470,9 +2473,9 @@ void LocalDOMWindow::failedToRegisterDeviceMotionEventListener()
         return;
 
     // FIXME: This is a quirk for chase.com on iPad (<rdar://problem/48423023>).
-    if (RegistrableDomain::uncheckedCreateFromRegistrableDomainString("chase.com"_s).matches(protect(document())->url())) {
+    if (RegistrableDomain::uncheckedCreateFromRegistrableDomainString("chase.com"_s).matches(document()->url())) {
         // Fire a fake DeviceMotionEvent with acceleration data to unblock the site's login flow.
-        protect(document())->postTask([](auto& context) {
+        document()->postTask([](auto& context) {
             if (RefPtr window = downcast<Document>(context).window()) {
                 auto acceleration = DeviceMotionData::Acceleration::create();
                 window->dispatchEvent(DeviceMotionEvent::create(eventNames().devicemotionEvent, DeviceMotionData::create(acceleration.copyRef(), acceleration.copyRef(), DeviceMotionData::RotationRate::create(), std::nullopt).ptr()));
@@ -2488,7 +2491,7 @@ void LocalDOMWindow::failedToRegisterDeviceMotionEventListener()
 
 void LocalDOMWindow::incrementScrollEventListenersCount()
 {
-    RefPtr document = this->document();
+    auto* document = this->document();
     if (++m_scrollEventListenerCount == 1 && document->isTopDocument()) {
         if (RefPtr frame = this->frame(); frame && frame->page())
             protect(frame->page())->chrome().client().setNeedsScrollNotifications(*frame, true);
@@ -2499,7 +2502,7 @@ void LocalDOMWindow::decrementScrollEventListenersCount(unsigned count)
 {
     ASSERT(count);
     ASSERT(m_scrollEventListenerCount >= count);
-    RefPtr document = this->document();
+    auto* document = this->document();
     m_scrollEventListenerCount -= count;
     if (!m_scrollEventListenerCount && document->isTopDocument()) {
         if (RefPtr frame = this->frame(); frame && frame->page() && document->backForwardCacheState() == Document::NotInBackForwardCache)
@@ -2523,7 +2526,7 @@ bool LocalDOMWindow::removeEventListener(const AtomString& eventType, EventListe
     if (!EventTarget::removeEventListener(eventType, listener, options))
         return false;
 
-    RefPtr document = this->document();
+    auto* document = this->document();
     auto& eventNames = WebCore::eventNames();
     auto typeInfo = eventNames.typeInfoForEvent(eventType);
     if (document) {
@@ -2593,7 +2596,7 @@ bool LocalDOMWindow::removeEventListener(const AtomString& eventType, EventListe
 void LocalDOMWindow::languagesChanged()
 {
     // https://html.spec.whatwg.org/multipage/system-state.html#dom-navigator-languages
-    if (RefPtr document = this->document())
+    if (auto* document = this->document())
         document->queueTaskToDispatchEventOnWindow(*this, TaskSource::DOMManipulation, Event::create(eventNames().languagechangeEvent, Event::CanBubble::No, Event::IsCancelable::No));
 }
 
@@ -2602,7 +2605,7 @@ void LocalDOMWindow::dispatchLoadEvent()
     // If we did not protect it, the document loader and its timing subobject might get destroyed
     // as a side effect of what event handling code does.
     Ref protectedThis { *this };
-    RefPtr document = this->document();
+    auto* document = this->document();
     RefPtr frame = this->frame();
     RefPtr protectedLoader = frame ? frame->loader().documentLoader() : nullptr;
     bool shouldMarkLoadEventTimes = protectedLoader && !protectedLoader->timing().loadEventStart();
@@ -2612,7 +2615,7 @@ void LocalDOMWindow::dispatchLoadEvent()
         protectedLoader->timing().setLoadEventStart(now);
         if (RefPtr navigationTiming = performance().navigationTiming())
             navigationTiming->documentLoadTiming().setLoadEventStart(now);
-        WTFEmitSignpost(document.get(), NavigationAndPaintTiming, "loadEventBegin");
+        WTFEmitSignpost(document, NavigationAndPaintTiming, "loadEventBegin");
     }
 
     // When the owner element lives in another process its load event is dispatched asynchronously,
@@ -2621,14 +2624,14 @@ void LocalDOMWindow::dispatchLoadEvent()
     // load event, which is never the case when both frames are in the same process.
     bool notifiedRemoteParent = frame && frame->dispatchLoadEventToRemoteParent();
 
-    dispatchEvent(Event::create(eventNames().loadEvent, Event::CanBubble::No, Event::IsCancelable::No), document.get());
+    dispatchEvent(Event::create(eventNames().loadEvent, Event::CanBubble::No, Event::IsCancelable::No), document);
 
     if (shouldMarkLoadEventTimes) {
         auto now = MonotonicTime::now();
         protectedLoader->timing().setLoadEventEnd(now);
         protect(performance())->navigationFinished(now);
-        WTFEmitSignpost(document.get(), NavigationAndPaintTiming, "loadEventEnd");
-        WTFEndSignpost(document.get(), NavigationAndPaintTiming);
+        WTFEmitSignpost(document, NavigationAndPaintTiming, "loadEventEnd");
+        WTFEndSignpost(document, NavigationAndPaintTiming);
     }
 
     // Send a separate load event to the element that owns this frame.
@@ -2640,9 +2643,9 @@ void LocalDOMWindow::dispatchLoadEvent()
 
 void LocalDOMWindow::dispatchEvent(Event& event, EventTarget* target)
 {
-    if (RefPtr document = this->document(); document && document->shouldDeferLifecycleEventForDebugger(event)) [[unlikely]] {
-        document->queueTaskToDispatchDeferredLifecycleEvent(*document, [protectedThis = Ref { *this }, event = Ref { event }, target = RefPtr { target }](Node&) {
-            protectedThis->dispatchEventWithoutDebuggerDeferral(event, target.get());
+    if (auto* document = this->document(); document && document->shouldDeferLifecycleEventForDebugger(event)) [[unlikely]] {
+        document->queueTaskToDispatchDeferredLifecycleEvent(*document, [protectedThis = Ref { *this }, event = GCPersistent { event }, target = GCPersistent { target }](Node&) {
+            protectedThis->dispatchEventWithoutDebuggerDeferral(*event, target.get());
         });
         return;
     }
@@ -2697,7 +2700,7 @@ void LocalDOMWindow::removeAllEventListeners()
 #endif
 
 #if ENABLE(TOUCH_EVENTS)
-    if (RefPtr<Document> document = this->document())
+    if (auto* document = this->document())
         document->didRemoveEventTargetNode(*document);
 #endif
 
@@ -2724,7 +2727,7 @@ void LocalDOMWindow::runPrintWhenLoadedSteps()
 {
     // DocumentLoader::checkLoadComplete() calls runPrintWhenLoadedSteps() whenever the document's own loads go idle,
     // and that can happen before the load event.
-    if (m_shouldPrintWhenLoaded && protect(document())->loadEventFinished()) {
+    if (m_shouldPrintWhenLoaded && document()->loadEventFinished()) {
         m_shouldPrintWhenLoaded = false;
         if (RefPtr loader = frame()->loader().activeDocumentLoader(); !loader || loader->mainDocumentError().isNull())
             print();
@@ -2744,7 +2747,7 @@ EventTimingInteractionID LocalDOMWindow::computeInteractionID(Event& event, Even
 
     switch (type) {
     case EventType::keyup: {
-        RefPtr keyboardEvent = dynamicDowncast<KeyboardEvent>(&event);
+        auto* keyboardEvent = dynamicDowncast<KeyboardEvent>(&event);
         // Simulated keyboard inputs such as dictation are not KeyboardEvent:
         if (!keyboardEvent) [[unlikely]]
             return { };
@@ -2777,7 +2780,7 @@ EventTimingInteractionID LocalDOMWindow::computeInteractionID(Event& event, Even
     }
     case EventType::input: {
         // Fails for events not related to text, such as checkbox toggling:
-        RefPtr inputEvent = dynamicDowncast<InputEvent>(&event);
+        auto* inputEvent = dynamicDowncast<InputEvent>(&event);
         if (!inputEvent)
             return { };
 
@@ -2789,7 +2792,7 @@ EventTimingInteractionID LocalDOMWindow::computeInteractionID(Event& event, Even
     case EventType::click: {
         auto clickEvent = downcast<MouseEvent>(&event);
         if (clickEvent->isSimulated()) {
-            if (RefPtr keyboardEvent = dynamicDowncast<KeyboardEvent>(clickEvent->underlyingEvent())) {
+            if (auto* keyboardEvent = dynamicDowncast<KeyboardEvent>(clickEvent->underlyingEvent())) {
                 if (keyboardEvent->interactionID().isUnassigned())
                     keyboardEvent->setInteractionID(generateInteractionID());
 
@@ -2865,7 +2868,7 @@ void LocalDOMWindow::queueEventTimingCandidateForDispatch(PerformanceEventTiming
 {
     m_performanceEventTimingCandidates.append(candidate);
 
-    RefPtr document = this->document();
+    auto* document = this->document();
     if (!document)
         return;
 
@@ -2913,8 +2916,8 @@ void LocalDOMWindow::markEndOfProcessingForEventTiming(PerformanceEventTimingCan
     // Without this, when no event listeners are registered for a given event type,
     // the event target may be an un-retargeted node inside a user-agent shadow tree
     // (e.g., an internal node of <input>), leaking shadow DOM internals.
-    if (RefPtr targetNode = dynamicDowncast<Node>(event.target()))
-        entry.target = targetNode->document().retargetToScope(*targetNode).get();
+    if (auto* targetNode = dynamicDowncast<Node>(event.target()))
+        entry.target = &targetNode->document().retargetToScope(*targetNode);
     else
         entry.target = event.target();
 
@@ -2931,7 +2934,7 @@ void LocalDOMWindow::markEndOfProcessingForEventTiming(PerformanceEventTimingCan
         return;
     }
     case EventType::keydown: {
-        RefPtr keyboardEvent = dynamicDowncast<KeyboardEvent>(&event);
+        auto* keyboardEvent = dynamicDowncast<KeyboardEvent>(&event);
         // Simulated keyboard inputs such as dictation are not KeyboardEvent:
         if (!keyboardEvent) [[unlikely]] {
             queueEventTimingCandidateForDispatch(entry);
@@ -2964,7 +2967,7 @@ void LocalDOMWindow::markEndOfProcessingForEventTiming(PerformanceEventTimingCan
         return;
     }
     case EventType::keypress: {
-        RefPtr keyboardEvent = dynamicDowncast<KeyboardEvent>(&event);
+        auto* keyboardEvent = dynamicDowncast<KeyboardEvent>(&event);
         if (!keyboardEvent) [[unlikely]] {
             queueEventTimingCandidateForDispatch(entry);
             return;
@@ -3017,20 +3020,20 @@ void LocalDOMWindow::setLocation(LocalDOMWindow& activeWindow, const URL& comple
     if (!passesSetLocationSecurityChecks(activeWindow, completedURL, navigationState))
         return;
 
-    RefPtr activeDocument = activeWindow.document();
+    auto* activeDocument = activeWindow.document();
     if (!activeDocument)
         return;
     RefPtr frame = this->frame();
 
     // Check the CSP of the embedder to determine if we allow execution of javascript: URLs via child frame navigation.
-    if (completedURL.protocolIsJavaScript() && frameElement() && !protect(protect(frameElement()->document())->contentSecurityPolicy())->allowJavaScriptURLs(aboutBlankURL().string(), { }, completedURL.string(), protect(frameElement()).get()))
+    if (completedURL.protocolIsJavaScript() && frameElement() && !protect(frameElement()->document().contentSecurityPolicy())->allowJavaScriptURLs(aboutBlankURL().string(), { }, completedURL.string(), frameElement()))
         return;
 
     RefPtr localParent = dynamicDowncast<LocalFrame>(frame->tree().parent());
     // If the loader for activeWindow's frame (browsing context) has no outgoing referrer, set its outgoing referrer
     // to the URL of its parent frame's Document.
     if (RefPtr activeFrame = activeWindow.frame(); activeFrame && activeFrame->loader().outgoingReferrer().isEmpty() && localParent)
-        activeFrame->loader().setOutgoingReferrer(protect(document())->encodingParseURL(protect(localParent->document())->url().strippedForUseAsReferrer().string));
+        activeFrame->loader().setOutgoingReferrer(document()->encodingParseURL(localParent->document()->url().strippedForUseAsReferrer().string));
 
     // We want a new history item if we are processing a user gesture.
     LockHistory lockHistory = (locking != SetLocationLocking::LockHistoryBasedOnGestureState || !UserGestureIndicator::processingUserGesture()) ? LockHistory::Yes : LockHistory::No;
@@ -3048,11 +3051,11 @@ ExceptionOr<RefPtr<Frame>> LocalDOMWindow::createWindow(const String& urlString,
     if (!activeFrame)
         return RefPtr<Frame> { nullptr };
 
-    RefPtr activeDocument = activeWindow.document();
+    auto* activeDocument = activeWindow.document();
     if (!activeDocument)
         return RefPtr<Frame> { nullptr };
 
-    URL completedURL = urlString.isEmpty() ? URL({ }, emptyString().impl()) : protect(firstFrame.document())->encodingParseURL(urlString);
+    URL completedURL = urlString.isEmpty() ? URL({ }, emptyString().impl()) : firstFrame.document()->encodingParseURL(urlString);
     if (!completedURL.isEmpty() && !completedURL.isValid())
         return Exception { ExceptionCode::SyntaxError };
 
@@ -3068,16 +3071,16 @@ ExceptionOr<RefPtr<Frame>> LocalDOMWindow::createWindow(const String& urlString,
         resourceRequest.setIsAppInitiated(openerDocumentLoader->lastNavigationWasAppInitiated());
     FrameLoadRequest frameLoadRequest { *activeDocument, protect(activeDocument->securityOrigin()), WTF::move(resourceRequest), frameName, initiatedByMainFrame };
     frameLoadRequest.setShouldOpenExternalURLsPolicy(activeDocument->shouldOpenExternalURLsPolicyToPropagate());
-    RegistrableDomain openedByScriptDomain { protect(openerFrame.document())->currentSourceURL(ScriptExecutionContext::CallStackPosition::TopMost) };
+    RegistrableDomain openedByScriptDomain { openerFrame.document()->currentSourceURL(ScriptExecutionContext::CallStackPosition::TopMost) };
     frameLoadRequest.setOpenedByScriptDomain(RegistrableDomain { openedByScriptDomain });
 
     // https://html.spec.whatwg.org/#the-rules-for-choosing-a-browsing-context-given-a-browsing-context-name (Step 8.2)
-    if (protect(openerFrame.document())->shouldForceNoOpenerBasedOnCOOP()) {
+    if (openerFrame.document()->shouldForceNoOpenerBasedOnCOOP()) {
         frameLoadRequest.setFrameName(blankTargetFrameName());
         windowFeatures.noopener = true;
     }
 
-    RefPtr openerDocument = openerFrame.document();
+    auto* openerDocument = openerFrame.document();
     if (frameLoadRequest.resourceRequest().url().protocolIsBlob() && !protect(openerDocument->securityOrigin())->isSameSiteAs(protect(openerDocument->topOrigin()))) {
         frameLoadRequest.setFrameName(blankTargetFrameName());
         windowFeatures.noopener = true;
@@ -3120,8 +3123,8 @@ ExceptionOr<RefPtr<Frame>> LocalDOMWindow::createWindow(const String& urlString,
 
     if (created == CreatedNewPage::Yes) {
         ResourceRequest resourceRequest { WTF::move(completedURL), referrer, ResourceRequestCachePolicy::UseProtocolCachePolicy };
-        FrameLoader::addSameSiteInfoToRequestIfNeeded(resourceRequest, openerDocument.get());
-        FrameLoadRequest frameLoadRequest { protect(activeWindow.document()).releaseNonNull(), protect(protect(activeWindow.document())->securityOrigin()), WTF::move(resourceRequest), selfTargetFrameName(), initiatedByMainFrame };
+        FrameLoader::addSameSiteInfoToRequestIfNeeded(resourceRequest, openerDocument);
+        FrameLoadRequest frameLoadRequest { *activeWindow.document(), protect(activeWindow.document()->securityOrigin()), WTF::move(resourceRequest), selfTargetFrameName(), initiatedByMainFrame };
         frameLoadRequest.setShouldOpenExternalURLsPolicy(activeDocument->shouldOpenExternalURLsPolicyToPropagate());
         newFrame->changeLocation(WTF::move(frameLoadRequest));
     } else if (!urlString.isEmpty()) {
@@ -3139,7 +3142,7 @@ ExceptionOr<RefPtr<Frame>> LocalDOMWindow::createWindow(const String& urlString,
 #if PLATFORM(IOS_FAMILY)
 static bool shouldBypassPopupBlockerForQuirk(const Document* document, const String& urlString)
 {
-    RefPtr firstFrameDocument = document;
+    auto* firstFrameDocument = document;
     return firstFrameDocument && firstFrameDocument->quirks().needsPopupFromMicrosoftOfficeToOneDrive(urlString);
 }
 #endif
@@ -3149,7 +3152,7 @@ ExceptionOr<RefPtr<WindowProxy>> LocalDOMWindow::open(LocalDOMWindow& activeWind
     if (!isCurrentlyDisplayedInFrame())
         return RefPtr<WindowProxy> { nullptr };
 
-    RefPtr activeDocument = activeWindow.document();
+    auto* activeDocument = activeWindow.document();
     if (!activeDocument)
         return RefPtr<WindowProxy> { nullptr };
 
@@ -3163,7 +3166,7 @@ ExceptionOr<RefPtr<WindowProxy>> LocalDOMWindow::open(LocalDOMWindow& activeWind
 
 #if ENABLE(CONTENT_EXTENSIONS)
     RefPtr page = firstFrame->page();
-    RefPtr firstFrameDocument = firstFrame->document();
+    auto* firstFrameDocument = firstFrame->document();
     RefPtr userContentProvider = firstFrame->userContentProvider();
     RefPtr firstFrameDocumentLoader = firstFrameDocument ? firstFrameDocument->loader() : nullptr;
     if (firstFrameDocument && page && userContentProvider && firstFrameDocumentLoader) {
@@ -3179,13 +3182,13 @@ ExceptionOr<RefPtr<WindowProxy>> LocalDOMWindow::open(LocalDOMWindow& activeWind
 
     auto popupAllowed = firstWindow.allowPopUp();
 #if PLATFORM(IOS_FAMILY)
-    popupAllowed |= shouldBypassPopupBlockerForQuirk(protect(firstFrame->document()), urlString);
+    popupAllowed |= shouldBypassPopupBlockerForQuirk(firstFrame->document(), urlString);
 #endif
 
     if (!popupAllowed) {
         // Because FrameTree::findFrameForNavigation() returns true for empty strings, we must check for empty frame names.
         // Otherwise, illegitimate window.open() calls with no name will pass right through the popup blocker.
-        if (frameName.isEmpty() || !frame->loader().findFrameForNavigation(frameName, activeDocument.get()))
+        if (frameName.isEmpty() || !frame->loader().findFrameForNavigation(frameName, activeDocument))
             return RefPtr<WindowProxy> { nullptr };
     }
 
@@ -3204,7 +3207,7 @@ ExceptionOr<RefPtr<WindowProxy>> LocalDOMWindow::open(LocalDOMWindow& activeWind
         if (activeDocument->canNavigate(targetFrame.get()) != CanNavigateState::Able)
             return RefPtr<WindowProxy> { nullptr };
 
-        URL completedURL = protect(firstFrame->document())->encodingParseURL(urlString);
+        URL completedURL = firstFrame->document()->encodingParseURL(urlString);
 
         if (protect(targetFrame->window())->isInsecureScriptAccess(activeWindow, completedURL))
             return &targetFrame->windowProxy();
@@ -3230,7 +3233,7 @@ ExceptionOr<RefPtr<WindowProxy>> LocalDOMWindow::open(LocalDOMWindow& activeWind
 
 void LocalDOMWindow::showModalDialog(const String& urlString, const String& dialogFeaturesString, LocalDOMWindow& activeWindow, LocalDOMWindow& firstWindow, NOESCAPE const Function<void(LocalDOMWindow&)>& prepareDialogFunction)
 {
-    if (RefPtr document = this->document())
+    if (auto* document = this->document())
         document->addConsoleMessage(MessageSource::JS, MessageLevel::Warning, "showModalDialog() is deprecated and will be removed. Please use the <dialog> element instead."_s);
 
     if (!isCurrentlyDisplayedInFrame())
@@ -3292,7 +3295,7 @@ void LocalDOMWindow::eventListenersDidChange()
 CookieStore& LocalDOMWindow::cookieStore()
 {
     if (!m_cookieStore)
-        lazyInitialize(m_cookieStore, CookieStore::create(protect(document()).get()));
+        lazyInitialize(m_cookieStore, CookieStore::create(document()));
     return *m_cookieStore;
 }
 
@@ -3323,7 +3326,7 @@ PushManager& LocalDOMWindow::pushManager()
 static URL toScope(LocalDOMWindow& window)
 {
     if (RefPtr frame = window.frame()) {
-        if (RefPtr document = frame->document())
+        if (auto* document = frame->document())
             return URL { document->url().protocolHostAndPort() };
     }
 

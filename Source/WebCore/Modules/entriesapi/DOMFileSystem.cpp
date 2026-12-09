@@ -27,10 +27,12 @@
 #include "DOMFileSystem.h"
 
 #include "ContextDestructionObserverInlines.h"
+#include "Document.h"
 #include "ExceptionOr.h"
 #include "File.h"
 #include "FileSystemDirectoryEntry.h"
 #include "FileSystemFileEntry.h"
+#include "GCPersistent.h"
 #include "ScriptExecutionContext.h"
 #include "ScriptWrappableInlines.h"
 #include <wtf/Borrow.h>
@@ -250,10 +252,11 @@ void DOMFileSystem::listDirectory(ScriptExecutionContext& context, FileSystemDir
     if (m_rootPath.isEmpty())
         return completionHandler(Exception { ExceptionCode::NotFoundError, "Path does not exist"_s });
 
-    m_workQueue->dispatch([protectedThis = Ref { *this }, context = Ref { context }, completionHandler = WTF::move(completionHandler), fullPath = WTF::move(fullPath), directoryVirtualPath = WTF::move(directoryVirtualPath)] mutable {
+    m_workQueue->dispatch([protectedThis = Ref { *this }, contextIdentifier = context.identifier(), completionHandler = WTF::move(completionHandler), fullPath = WTF::move(fullPath), directoryVirtualPath = WTF::move(directoryVirtualPath)] mutable {
         auto listedChildren = listDirectoryWithMetadata(fullPath);
-        callOnMainThread([protectedThis = WTF::move(protectedThis), context = WTF::move(context), completionHandler = WTF::move(completionHandler), listedChildren = WTF::move(listedChildren), directoryVirtualPath = WTF::move(directoryVirtualPath)] mutable {
-            completionHandler(toFileSystemEntries(context, protectedThis, WTF::move(listedChildren), directoryVirtualPath));
+        callOnMainThread([protectedThis = WTF::move(protectedThis), contextIdentifier, completionHandler = WTF::move(completionHandler), listedChildren = WTF::move(listedChildren), directoryVirtualPath = WTF::move(directoryVirtualPath)] mutable {
+            if (auto* document = Document::allDocumentsMap().get(contextIdentifier))
+                completionHandler(toFileSystemEntries(*document, protectedThis, WTF::move(listedChildren), directoryVirtualPath));
         });
     });
 }
@@ -269,13 +272,16 @@ void DOMFileSystem::getParent(ScriptExecutionContext& context, FileSystemEntry& 
     if (m_rootPath.isEmpty())
         return completionCallback(Exception { ExceptionCode::NotFoundError, "Path does not exist"_s });
 
-    m_workQueue->dispatch([protectedThis = Ref { *this }, context = Ref { context }, fullPath = WTF::move(fullPath), virtualPath = WTF::move(virtualPath), completionCallback = WTF::move(completionCallback)] mutable {
+    m_workQueue->dispatch([protectedThis = Ref { *this }, contextIdentifier = context.identifier(), fullPath = WTF::move(fullPath), virtualPath = WTF::move(virtualPath), completionCallback = WTF::move(completionCallback)] mutable {
         auto validatedVirtualPath = validatePathIsExpectedType(fullPath, WTF::move(virtualPath), FileSystem::FileType::Directory);
-        callOnMainThread([protectedThis = WTF::move(protectedThis), context = WTF::move(context), validatedVirtualPath = WTF::move(validatedVirtualPath), completionCallback = WTF::move(completionCallback)] mutable {
+        callOnMainThread([protectedThis = WTF::move(protectedThis), contextIdentifier, validatedVirtualPath = WTF::move(validatedVirtualPath), completionCallback = WTF::move(completionCallback)] mutable {
+            auto* document = Document::allDocumentsMap().get(contextIdentifier);
+            if (!document)
+                return;
             if (validatedVirtualPath.hasException())
                 completionCallback(validatedVirtualPath.releaseException());
             else
-                completionCallback(FileSystemDirectoryEntry::create(context, protectedThis.get(), validatedVirtualPath.releaseReturnValue()));
+                completionCallback(FileSystemDirectoryEntry::create(*document, protectedThis.get(), validatedVirtualPath.releaseReturnValue()));
         });
     });
 }
@@ -304,8 +310,8 @@ void DOMFileSystem::getEntry(ScriptExecutionContext& context, FileSystemDirector
     ASSERT(resolvedVirtualPath[0] == '/');
     auto fullPath = evaluatePath(resolvedVirtualPath);
     if (fullPath == m_rootPath) {
-        callOnMainThread([this, protectedThis = Ref { *this }, context = Ref { context }, completionCallback = WTF::move(completionCallback)]() mutable {
-            completionCallback(Ref<FileSystemEntry> { root(context) });
+        callOnMainThread([this, protectedThis = Ref { *this }, context = GCPersistent { context }, completionCallback = WTF::move(completionCallback)] mutable {
+            completionCallback(Ref<FileSystemEntry> { root(*context) });
         });
         return;
     }
@@ -313,19 +319,22 @@ void DOMFileSystem::getEntry(ScriptExecutionContext& context, FileSystemDirector
     if (m_rootPath.isEmpty())
         return completionCallback(Exception { ExceptionCode::NotFoundError, "Path does not exist"_s });
 
-    m_workQueue->dispatch([protectedThis = Ref { *this }, context = Ref { context }, fullPath = WTF::move(fullPath), resolvedVirtualPath = WTF::move(resolvedVirtualPath), completionCallback = WTF::move(completionCallback)] mutable {
+    m_workQueue->dispatch([protectedThis = Ref { *this }, contextIdentifier = context.identifier(), fullPath = WTF::move(fullPath), resolvedVirtualPath = WTF::move(resolvedVirtualPath), completionCallback = WTF::move(completionCallback)] mutable {
         auto entryType = fileTypeIgnoringHiddenFiles(fullPath);
-        callOnMainThread([protectedThis = WTF::move(protectedThis), context = WTF::move(context), resolvedVirtualPath = WTF::move(resolvedVirtualPath), entryType, completionCallback = WTF::move(completionCallback)] mutable {
+        callOnMainThread([protectedThis = WTF::move(protectedThis), contextIdentifier, resolvedVirtualPath = WTF::move(resolvedVirtualPath), entryType, completionCallback = WTF::move(completionCallback)] mutable {
+            auto* document = Document::allDocumentsMap().get(contextIdentifier);
+            if (!document)
+                return;
             if (!entryType) {
                 completionCallback(Exception { ExceptionCode::NotFoundError, "Cannot find entry at given path"_s });
                 return;
             }
             switch (entryType.value()) {
             case FileSystem::FileType::Directory:
-                completionCallback(Ref<FileSystemEntry> { FileSystemDirectoryEntry::create(context, protectedThis.get(), resolvedVirtualPath) });
+                completionCallback(Ref<FileSystemEntry> { FileSystemDirectoryEntry::create(*document, protectedThis.get(), resolvedVirtualPath) });
                 break;
             case FileSystem::FileType::Regular:
-                completionCallback(Ref<FileSystemEntry> { FileSystemFileEntry::create(context, protectedThis.get(), resolvedVirtualPath) });
+                completionCallback(Ref<FileSystemEntry> { FileSystemFileEntry::create(*document, protectedThis.get(), resolvedVirtualPath) });
                 break;
             default:
                 completionCallback(Exception { ExceptionCode::NotFoundError, "Cannot find entry at given path"_s });
@@ -341,13 +350,16 @@ void DOMFileSystem::getFile(ScriptExecutionContext& context, FileSystemFileEntry
         return completionCallback(Exception { ExceptionCode::NotFoundError, "Path does not exist"_s });
     auto virtualPath = fileEntry.virtualPath();
     auto fullPath = evaluatePath(virtualPath);
-    m_workQueue->dispatch([fullPath = WTF::move(fullPath), virtualPath = WTF::move(virtualPath), context = Ref { context }, completionCallback = WTF::move(completionCallback)] mutable {
+    m_workQueue->dispatch([fullPath = WTF::move(fullPath), virtualPath = WTF::move(virtualPath), contextIdentifier = context.identifier(), completionCallback = WTF::move(completionCallback)] mutable {
         auto validatedVirtualPath = validatePathIsExpectedType(fullPath, WTF::move(virtualPath), FileSystem::FileType::Regular);
-        callOnMainThread([fullPath = WTF::move(fullPath), validatedVirtualPath = WTF::move(validatedVirtualPath), context = WTF::move(context), completionCallback = WTF::move(completionCallback)] mutable {
+        callOnMainThread([fullPath = WTF::move(fullPath), validatedVirtualPath = WTF::move(validatedVirtualPath), contextIdentifier, completionCallback = WTF::move(completionCallback)] mutable {
+            auto* document = Document::allDocumentsMap().get(contextIdentifier);
+            if (!document)
+                return;
             if (validatedVirtualPath.hasException())
                 completionCallback(validatedVirtualPath.releaseException());
             else
-                completionCallback(File::create(context.ptr(), fullPath));
+                completionCallback(File::create(document, fullPath));
         });
     });
 }

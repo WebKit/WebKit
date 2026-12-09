@@ -27,12 +27,12 @@
 
 #pragma once
 
+#include <WebCore/GCWeak.h>
 #include <wtf/Forward.h>
 #include <wtf/HashMap.h>
 #include <wtf/OptionSet.h>
 #include <wtf/OptionSetHash.h>
 #include <wtf/Ref.h>
-#include <wtf/WeakHashMap.h>
 
 namespace WebCore {
 
@@ -78,7 +78,7 @@ private:
     void clearFlags(Element&, OptionSet<Flag>);
     NODELETE bool hasFlag(const Element&, Flag) const;
 
-    WeakHashMap<Element, OptionSet<Flag>, WeakPtrImplWithEventTargetData> m_elements;
+    GCWeakHashMap<Element, OptionSet<Flag>, WeakPtrImplWithEventTargetData> m_elements;
 };
 
 } // namespace WebCore

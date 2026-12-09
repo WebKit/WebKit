@@ -27,11 +27,12 @@
 
 #if ENABLE(MEDIA_STREAM)
 
+#include "JSOverconstrainedErrorEvent.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(OverconstrainedErrorEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(OverconstrainedErrorEvent);
 
 } // namespace WebCore
 

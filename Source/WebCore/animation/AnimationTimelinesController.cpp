@@ -140,8 +140,8 @@ void AnimationTimelinesController::updateAnimationsAndSendEvents(ReducedResoluti
 
     m_frameRateAligner.beginUpdate(timestamp, previousTimelineFrameRate);
 
-    Ref document = this->document();
-    auto shouldDispatchProgressEvents = protect(document->settings())->webAnimationsCustomEffectsEnabled() ? WebAnimation::ShouldDispatchProgressEvent::Yes : WebAnimation::ShouldDispatchProgressEvent::No;
+    auto& document = this->document();
+    auto shouldDispatchProgressEvents = protect(document.settings())->webAnimationsCustomEffectsEnabled() ? WebAnimation::ShouldDispatchProgressEvent::Yes : WebAnimation::ShouldDispatchProgressEvent::No;
 
     // Updating animations and sending events may invalidate the timing of some animations, so we must set the m_animationResolutionScheduled
     // flag to false prior to running that procedure to allow animation with timing model updates to schedule updates.
@@ -161,9 +161,9 @@ void AnimationTimelinesController::updateAnimationsAndSendEvents(ReducedResoluti
     // 1. Update the current time of all timelines associated with document passing now as the timestamp.
     ASSERT(m_updatedScrollTimelines.isEmpty());
     Vector<Ref<AnimationTimeline>> timelinesToUpdate;
-    Vector<Ref<WebAnimation>> animationsToRemove;
-    Vector<Ref<CSSTransition>> completedTransitions;
-    Vector<Ref<CustomEffect>> customEffects;
+    GCRootedVector<WebAnimation*> animationsToRemove;
+    GCRootedVector<CSSTransition*> completedTransitions;
+    GCRootedVector<CustomEffect*> customEffects;
     for (auto& timeline : protectedTimelines) {
         // Document timelines are only updated as part of a scheduled animation resolution.
         if (is<DocumentTimeline>(timeline)) {
@@ -181,12 +181,12 @@ void AnimationTimelinesController::updateAnimationsAndSendEvents(ReducedResoluti
 
     // Progress-based timelines have now been updated so we can update animation triggers
     // which may depend on those.
-    if (CheckedPtr animationTriggersController = document->animationTriggersController())
+    if (CheckedPtr animationTriggersController = document.animationTriggersController())
         animationTriggersController->updateTriggers();
 
     // Finally, we can update animations.
     for (auto& timeline : borrow(timelinesToUpdate)) {
-        for (auto& animation : copyToVector(timeline->relevantAnimations())) {
+        for (auto* animation : timeline->copyOfRelevantAnimations()) {
             if (animation->isSkippedContentAnimation())
                 continue;
 
@@ -216,15 +216,15 @@ void AnimationTimelinesController::updateAnimationsAndSendEvents(ReducedResoluti
             // schedule invalidation if required for this animation.
             animation->tick(shouldDispatchProgressEvents);
 
-            if (RefPtr customEffect = dynamicDowncast<CustomEffect>(animation->effect()))
-                customEffects.append(customEffect.releaseNonNull());
+            if (auto* customEffect = dynamicDowncast<CustomEffect>(animation->effect()))
+                customEffects.append(customEffect);
 
-            if (!animation->isRelevant() && !animation->needsTick() && !isPendingTimelineAttachment(animation))
+            if (!animation->isRelevant() && !animation->needsTick() && !isPendingTimelineAttachment(*animation))
                 animationsToRemove.append(animation);
 
-            if (RefPtr transition = dynamicDowncast<CSSTransition>(animation)) {
+            if (auto* transition = dynamicDowncast<CSSTransition>(animation)) {
                 if (!transition->needsTick() && transition->playState() == WebAnimation::PlayState::Finished && transition->owningElement())
-                    completedTransitions.append(*transition);
+                    completedTransitions.append(transition);
             }
         }
     }
@@ -257,11 +257,11 @@ void AnimationTimelinesController::updateAnimationsAndSendEvents(ReducedResoluti
 
     // Unnumbered. Trigger all callbacks for custom effects associated to an animation
     // updated as timelines were updated in step 1.
-    for (Ref customEffect : customEffects)
+    for (auto* customEffect : customEffects)
         customEffect->triggerCallback();
 
     // 3. Perform a microtask checkpoint.
-    document->performMicrotaskCheckpoint();
+    document.performMicrotaskCheckpoint();
 
     // 4. Let events to dispatch be a copy of doc's pending animation event queue.
     // 5. Clear doc's pending animation event queue.
@@ -269,28 +269,30 @@ void AnimationTimelinesController::updateAnimationsAndSendEvents(ReducedResoluti
     auto events = std::exchange(m_pendingAnimationEvents, { });
 
     // 6. Perform a stable sort of the animation events in events to dispatch as follows.
-    std::ranges::stable_sort(events, compareAnimationEventsByCompositeOrder, &PendingAnimationEvent::event);
+    std::ranges::stable_sort(events, compareAnimationEventsByCompositeOrder, [](auto& pendingEvent) -> const AnimationEventBase& {
+        return *pendingEvent.event;
+    });
 
     // 7. Dispatch each of the events in events to dispatch at their corresponding target using the order established in the previous step.
     for (auto& pendingEvent : borrow(events))
-        protect(pendingEvent.event->target())->dispatchEvent(pendingEvent.event);
+        protect(pendingEvent.event->target())->dispatchEvent(*pendingEvent.event);
 
     // This will cancel any scheduled invalidation if we end up removing all animations.
-    for (auto& animation : borrow(animationsToRemove)) {
+    for (auto* animation : animationsToRemove) {
         // An animation that was initially marked as irrelevant may have changed while
         // we were sending events, so redo the the check for whether it should be removed.
         if (RefPtr timeline = animation->timeline()) {
             if (!animation->isRelevant() && !animation->needsTick())
-                timeline->removeAnimation(animation);
+                timeline->removeAnimation(*animation);
         }
     }
 
     // Now that animations that needed removal have been removed, update the list of completed transitions.
     // This needs to happen after dealing with the list of animations to remove as the animation may have been
     // removed from the list of completed transitions otherwise.
-    for (auto& completedTransition : borrow(completedTransitions)) {
+    for (auto* completedTransition : completedTransitions) {
         if (RefPtr documentTimeline = dynamicDowncast<DocumentTimeline>(completedTransition->timeline()))
-            documentTimeline->transitionDidComplete(WTF::move(completedTransition));
+            documentTimeline->transitionDidComplete(*completedTransition);
     }
 
     if (shouldUpdateDocumentTimelines) {
@@ -314,8 +316,11 @@ bool AnimationTimelinesController::hasProgressBasedScrollDrivenAnimation() const
     for (Ref timeline : m_timelines) {
         if (!timeline->isProgressBased())
             continue;
-        for (auto& animation : timeline->relevantAnimations()) {
-            RefPtr effect = animation->keyframeEffect();
+        for (auto& weakAnimation : timeline->relevantAnimations()) {
+            auto* animation = weakAnimation.get();
+            if (!animation)
+                continue;
+            auto* effect = animation->keyframeEffect();
             if (effect && !effect->isCompletelyAccelerated())
                 return true;
         }
@@ -387,7 +392,7 @@ Seconds AnimationTimelinesController::animationInterval() const
 bool AnimationTimelinesController::hasRelevantAnimationsInDocumentTimelines() const
 {
     for (Ref timeline : m_timelines) {
-        if (is<DocumentTimeline>(timeline) && !timeline->relevantAnimations().isEmpty())
+        if (is<DocumentTimeline>(timeline) && timeline->hasRelevantAnimations())
             return true;
     }
     return false;
@@ -441,8 +446,9 @@ void AnimationTimelinesController::scheduleNextTick()
         if (!is<DocumentTimeline>(timeline))
             continue;
 
-        for (Ref animation : timeline->relevantAnimations()) {
-            if (!animation->isRelevant())
+        for (auto& weakAnimation : timeline->relevantAnimations()) {
+            auto* animation = weakAnimation.get();
+            if (!animation || !animation->isRelevant())
                 continue;
 
             // Get the time until the next tick for this animation. This does not
@@ -502,6 +508,9 @@ void AnimationTimelinesController::scheduleUpdateForTriggeredAnimation()
 
 void AnimationTimelinesController::animationAcceleratedRunningStateDidChange(WebAnimation& animation)
 {
+    if (m_isDetachedFromDocument)
+        return;
+
     m_acceleratedAnimationsPendingRunningStateChange.add(animation);
     scheduleAnimationResolution();
 }
@@ -514,7 +523,7 @@ void AnimationTimelinesController::applyPendingAcceleratedAnimations()
 
     bool hasForcedLayout = false;
     for (auto& animation : acceleratedAnimationsPendingRunningStateChange) {
-        if (RefPtr keyframeEffect = animation->keyframeEffect()) {
+        if (auto* keyframeEffect = animation->keyframeEffect()) {
             if (!hasForcedLayout)
                 hasForcedLayout |= keyframeEffect->forceLayoutIfNeeded();
 
@@ -549,7 +558,7 @@ void AnimationTimelinesController::enqueueAnimationEvent(AnimationEventBase& eve
     // We hold onto pending events until they are all dispatched, so this also covers garbage collection triggered by a
     // listener for an earlier event.
     RefPtr<ActiveDOMObject::PendingActivity<WebAnimation>> animationPendingActivity;
-    if (RefPtr animation = event.animation(); animation && is<AnimationPlaybackEvent>(event))
+    if (auto* animation = event.animation(); animation && is<AnimationPlaybackEvent>(event))
         animationPendingActivity = animation->makePendingActivity(*animation);
     m_pendingAnimationEvents.append({ event, WTF::move(animationPendingActivity) });
     if (m_shouldScheduleAnimationResolutionForNewPendingEvents)
@@ -605,7 +614,7 @@ void AnimationTimelinesController::cacheCurrentTime(ReducedResolutionSeconds new
     // start time.
     if (!m_pendingAnimationsProcessingTaskCancellationGroup.hasPendingTask()) {
         CancellableTask task(m_pendingAnimationsProcessingTaskCancellationGroup, std::bind(&AnimationTimelinesController::processPendingAnimations, this));
-        protect(document())->queueTask(TaskSource::InternalAsyncTask, WTF::move(task));
+        document().queueTask(TaskSource::InternalAsyncTask, WTF::move(task));
     }
 
     if (!m_isSuspended) {
@@ -632,10 +641,12 @@ void AnimationTimelinesController::processPendingAnimations()
 
     bool didSetPendingStartTime = false;
     auto pendingAnimations = std::exchange(m_pendingAnimations, { });
-    for (Ref pendingAnimation : pendingAnimations) {
-        if (pendingAnimation->timeline() && pendingAnimation->timeline()->isMonotonic()) {
-            pendingAnimation->setPendingStartTime(*m_cachedCurrentTime);
-            didSetPendingStartTime = true;
+    for (auto& weakPendingAnimation : pendingAnimations) {
+        if (auto* pendingAnimation = weakPendingAnimation.get()) {
+            if (pendingAnimation->timeline() && pendingAnimation->timeline()->isMonotonic()) {
+                pendingAnimation->setPendingStartTime(*m_cachedCurrentTime);
+                didSetPendingStartTime = true;
+            }
         }
     }
 

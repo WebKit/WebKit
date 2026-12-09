@@ -294,15 +294,15 @@ void FetchResponse::fetch(ScriptExecutionContext& context, FetchRequest& request
         }
         uploadSink = request.body().startPendingStreamUpload(context);
     } else if (request.hasReadableStreamBody()) {
-        request.body().convertReadableStreamToArrayBuffer(request, [context = Ref { context }, weakRequest = WeakPtr { request }, responseCallback = WTF::move(responseCallback), initiator](auto&& exception) mutable {
+        request.body().convertReadableStreamToArrayBuffer(request, [context = GCPersistent { context }, weakRequest = WeakPtr { request }, responseCallback = WTF::move(responseCallback), initiator](auto&& exception) mutable {
             if (!!exception) {
                 responseCallback(WTF::move(*exception));
                 return;
             }
 
             Ref protectedRequest = *weakRequest;
-            Ref response = createFetchResponse(context.get(), protectedRequest.get(), WTF::move(responseCallback));
-            response->startLoader(context.get(), protectedRequest.get(), initiator);
+            Ref response = createFetchResponse(*context, protectedRequest.get(), WTF::move(responseCallback));
+            response->startLoader(*context, protectedRequest.get(), initiator);
         });
         return;
     }
@@ -413,7 +413,7 @@ void FetchResponse::Loader::didReceiveResponse(std::optional<ResourceLoaderIdent
         resourceLoaderIdentifier = std::nullopt;
     response->m_resourceLoaderIdentifier = resourceLoaderIdentifier;
 
-    if (RefPtr document = dynamicDowncast<Document>(response->scriptExecutionContext()))
+    if (auto* document = dynamicDowncast<Document>(response->scriptExecutionContext()))
         document->quirks().clearLogoutSurvivingIdentityCookiesIfNeeded(resourceResponse.url(), resourceResponse.httpStatusCode());
 
     response->setReceivedInternalResponse(resourceResponse, m_credentials);

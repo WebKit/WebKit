@@ -62,7 +62,7 @@ Gamepad::~Gamepad() = default;
 // https://w3c.github.io/gamepad/#dom-gamepad-timestamp
 double Gamepad::timestamp() const
 {
-    RefPtr document = m_document;
+    auto* document = m_document.get();
     RefPtr window = document ? document->window() : nullptr;
     if (!window)
         return 0;

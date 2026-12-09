@@ -34,13 +34,13 @@ namespace WebCore {
 
 Ref<InlineClassicScript> InlineClassicScript::create(ScriptElement& scriptElement)
 {
-    Ref element = scriptElement.element();
+    auto& element = scriptElement.element();
     return adoptRef(*new InlineClassicScript(
-        element->nonce(),
-        element->attributeWithoutSynchronization(HTMLNames::crossoriginAttr),
+        element.nonce(),
+        element.attributeWithoutSynchronization(HTMLNames::crossoriginAttr),
         scriptElement.scriptCharset(),
-        element->localName(),
-        element->isInUserAgentShadowTree()));
+        element.localName(),
+        element.isInUserAgentShadowTree()));
 }
 
 InlineClassicScript::InlineClassicScript(const AtomString& nonce, const AtomString& crossOriginMode, const AtomString& charset, const AtomString& initiatorType, bool isInUserAgentShadowTree)

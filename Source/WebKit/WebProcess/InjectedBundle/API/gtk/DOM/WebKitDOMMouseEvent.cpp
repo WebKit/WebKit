@@ -457,8 +457,8 @@ WebKitDOMNode* webkit_dom_mouse_event_get_from_element(WebKitDOMMouseEvent* self
     WebCore::JSMainThreadNullState state;
     g_return_val_if_fail(WEBKIT_DOM_IS_MOUSE_EVENT(self), 0);
     WebCore::MouseEvent* item = WebKit::core(self);
-    RefPtr<WebCore::Node> gobjectResult = WTF::getPtr(item->fromElement());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::Node* gobjectResult = WTF::getPtr(item->fromElement());
+    return WebKit::kit(gobjectResult);
 }
 
 WebKitDOMNode* webkit_dom_mouse_event_get_to_element(WebKitDOMMouseEvent* self)
@@ -466,8 +466,8 @@ WebKitDOMNode* webkit_dom_mouse_event_get_to_element(WebKitDOMMouseEvent* self)
     WebCore::JSMainThreadNullState state;
     g_return_val_if_fail(WEBKIT_DOM_IS_MOUSE_EVENT(self), 0);
     WebCore::MouseEvent* item = WebKit::core(self);
-    RefPtr<WebCore::Node> gobjectResult = WTF::getPtr(item->toElement());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::Node* gobjectResult = WTF::getPtr(item->toElement());
+    return WebKit::kit(gobjectResult);
 }
 
 G_GNUC_END_IGNORE_DEPRECATIONS;

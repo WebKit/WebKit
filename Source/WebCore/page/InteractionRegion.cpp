@@ -228,24 +228,24 @@ static bool shouldAllowAccessibilityRoleAsButtonOrLinkReplacement(const Element&
     }
 }
 
-static Ref<Element> interactiveElementForRegion(Element& element, const RenderObject& styleRenderer)
+static Element& interactiveElementForRegion(Element& element, const RenderObject& styleRenderer)
 {
     bool isLabelable = [&] {
-        RefPtr htmlElement = dynamicDowncast<HTMLElement>(element);
+        auto* htmlElement = dynamicDowncast<HTMLElement>(element);
         return htmlElement && htmlElement->isLabelable();
     }();
     // Content that paints its own box keeps its own region inside an ARIA button or link.
     bool canMatchOnRole = !styleRenderer.hasVisibleBoxDecorations();
-    for (RefPtr<ContainerNode> node = &element; node; node = node->parentInComposedTree()) {
-        RefPtr ancestor = dynamicDowncast<Element>(node);
+    for (ContainerNode* node = &element; node; node = node->parentInComposedTree()) {
+        auto* ancestor = dynamicDowncast<Element>(node);
         if (!ancestor)
             continue;
         bool matchedButton = is<HTMLButtonElement>(*ancestor);
-        RefPtr label = dynamicDowncast<HTMLLabelElement>(*ancestor);
+        auto* label = dynamicDowncast<HTMLLabelElement>(*ancestor);
         bool matchedLabel = label && (isLabelable || hasInteractiveCursorType(*label) || label->control());
         bool matchedLink = ancestor->isLink();
         if (matchedButton || matchedLabel || matchedLink || (canMatchOnRole && shouldAllowAccessibilityRoleAsButtonOrLinkReplacement(*ancestor)))
-            return ancestor.releaseNonNull();
+            return *ancestor;
     }
     return element;
 }
@@ -286,7 +286,7 @@ static bool shouldAllowNonInteractiveCursorForElement(const Element& element)
         return true;
 #endif
 
-    if (RefPtr textElement = dynamicDowncast<HTMLTextFormControlElement>(element))
+    if (auto* textElement = dynamicDowncast<HTMLTextFormControlElement>(element))
         return !textElement->focused() || !textElement->lastChangeWasUserEdit() || textElement->value()->isEmpty();
 
     if (is<HTMLFormControlElement>(element))
@@ -421,7 +421,7 @@ static bool guardedChildHasRegionInOwnLayer(const Element& container, Element& c
         return false;
 
     // The region must belong to the container instead of the child itself.
-    if (interactiveElementForRegion(child, *box).ptr() != &container)
+    if (&interactiveElementForRegion(child, *box) != &container)
         return false;
 
     FloatSize size = box->borderBoxSize();
@@ -445,7 +445,7 @@ static GuardContainer guardContainerStatus(const Element& element, const RenderE
     if (!is<HTMLButtonElement>(element) && !element.isLink())
         return { };
 
-    RefPtr child = element.firstElementChild();
+    auto* child = element.firstElementChild();
     if (!child || child != element.lastElementChild())
         return { };
 
@@ -555,18 +555,18 @@ static RefPtr<Image> findIconImage(const RenderObject& renderer)
     return nullptr;
 }
 
-static std::optional<std::pair<Ref<SVGSVGElement>, Ref<SVGGraphicsElement>>> findSVGClipElements(const RenderObject& renderer)
+static std::optional<std::pair<SVGSVGElement*, SVGGraphicsElement*>> findSVGClipElements(const RenderObject& renderer)
 {
     if (const auto& renderShape = dynamicDowncast<LegacyRenderSVGShape>(renderer)) {
-        Ref shapeElement = renderShape->graphicsElement();
-        if (RefPtr owner = shapeElement->ownerSVGElement())
-            return std::make_pair(Ref { *owner }, shapeElement.copyRef());
+        auto& shapeElement = renderShape->graphicsElement();
+        if (auto* owner = shapeElement.ownerSVGElement())
+            return std::make_pair(owner, &shapeElement);
     }
 
     return std::nullopt;
 }
 
-static RefPtr<Element> hostElementForGeneratedText(const RenderObject& renderer)
+static Element* hostElementForGeneratedText(const RenderObject& renderer)
 {
     if (!renderer.isRenderText())
         return nullptr;
@@ -591,16 +591,16 @@ std::optional<RenderedInteractionRegion> interactionRegionForRenderedRegion(cons
     if (bounds.isEmpty())
         return std::nullopt;
 
-    RefPtr regionNode = regionRenderer.node();
+    auto* regionNode = regionRenderer.node();
 
     // The decorations and the other properties read below aren't inherited. Text reads them from its parent.
     CheckedRef<const RenderObject> styleRenderer = regionRenderer.isRenderText() ? *regionRenderer.parent() : regionRenderer;
 
-    RefPtr originalElement = dynamicDowncast<Element>(regionNode);
+    auto* originalElement = dynamicDowncast<Element>(regionNode);
     if (originalElement && originalElement->isPseudoElement())
         return std::nullopt;
 
-    RefPtr matchedElement = originalElement;
+    auto* matchedElement = originalElement;
     if (!regionNode) {
         if (styleRenderer->style().isEffectivelyTransparent())
             return std::nullopt;
@@ -610,7 +610,7 @@ std::optional<RenderedInteractionRegion> interactionRegionForRenderedRegion(cons
     if (!matchedElement)
         return std::nullopt;
 
-    matchedElement = interactiveElementForRegion(*matchedElement, styleRenderer.get());
+    matchedElement = &interactiveElementForRegion(*matchedElement, styleRenderer.get());
 
     if (!shouldAllowElement(*matchedElement))
         return std::nullopt;
@@ -654,10 +654,10 @@ std::optional<RenderedInteractionRegion> interactionRegionForRenderedRegion(cons
     auto nodeIdentifier = matchedElement->nodeIdentifier();
 
     if (!hasPointer) {
-        if (RefPtr labelElement = dynamicDowncast<HTMLLabelElement>(matchedElement)) {
+        if (auto* labelElement = dynamicDowncast<HTMLLabelElement>(matchedElement)) {
             // Could be a `<label for="...">` or a label with a descendant.
             // In cases where both elements get a region we want to group them by the same `nodeIdentifier`.
-            auto associatedElement = labelElement->control();
+            auto* associatedElement = WTF::getPtr(labelElement->control());
             if (associatedElement && !associatedElement->isDisabledFormControl()) {
                 hasPointer = true;
                 nodeIdentifier = associatedElement->nodeIdentifier();
@@ -741,7 +741,7 @@ std::optional<RenderedInteractionRegion> interactionRegionForRenderedRegion(cons
         hasRotationOrShear = transform->isRotateOrShear();
 
     RefPtr<Image> iconImage;
-    std::optional<std::pair<Ref<SVGSVGElement>, Ref<SVGGraphicsElement>>> svgClipElements;
+    std::optional<std::pair<SVGSVGElement*, SVGGraphicsElement*>> svgClipElements;
     if (!hasRotationOrShear && !needsContentHint)
         iconImage = findIconImage(regionRenderer);
     if (!hasRotationOrShear && !iconImage)
@@ -844,7 +844,7 @@ std::optional<RenderedInteractionRegion> interactionRegionForRenderedRegion(cons
             if (borderRadii.bottomRight().minDimension() == maxRadius)
                 maskedCorners.add(InteractionRegion::CornerMask::MaxXMaxYCorner);
         } else
-            clipPath = borderShape.pathForOuterShape(protect(regionRendererBox->document())->deviceScaleFactor());
+            clipPath = borderShape.pathForOuterShape(regionRendererBox->document().deviceScaleFactor());
     }
 
     bool canTweakShape = !isPhoto

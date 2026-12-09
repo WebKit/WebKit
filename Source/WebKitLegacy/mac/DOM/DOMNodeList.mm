@@ -36,7 +36,7 @@
 #import <WebCore/WebScriptObjectPrivate.h>
 #import <wtf/GetPtr.h>
 
-#define IMPL protect(reinterpret_cast<WebCore::NodeList*>(_internal))
+#define IMPL reinterpret_cast<WebCore::NodeList*>(_internal)
 
 @implementation DOMNodeList
 
@@ -46,7 +46,7 @@
         return;
 
     if (_internal)
-        IMPL->deref();
+        releaseDOMGCObject(_internal);
     [super dealloc];
 }
 
@@ -73,7 +73,7 @@ SUPPRESS_NODELETE DOMNodeList *kit(WebCore::NodeList* value)
         return wrapper.autorelease();
     auto wrapper = adoptNS([[DOMNodeList alloc] _init]);
     wrapper->_internal = reinterpret_cast<DOMObjectInternal*>(value);
-    value->ref();
+    retainDOMGCObject(value, *value);
     addDOMWrapper(wrapper.get(), value);
     return wrapper.autorelease();
 }

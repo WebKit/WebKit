@@ -26,42 +26,47 @@
 #include "NodeIterator.h"
 
 #include "Document.h"
+#include "JSNodeIterator.h"
 #include "NodeDocument.h"
 #include "NodeTraversal.h"
-#include "ScriptWrappableInlines.h"
-#include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(NodeIterator);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(NodeIterator);
 
-inline NodeIterator::NodePointer::NodePointer(Node& node, bool isPointerBeforeNode)
-    : node(&node)
+inline NodeIterator::NodePointer::NodePointer(GCOwner owner, Node& node, bool isPointerBeforeNode)
+    : node(owner, &node)
     , isPointerBeforeNode(isPointerBeforeNode)
 {
 }
 
-inline void NodeIterator::NodePointer::clear()
+inline void NodeIterator::NodePointer::set(GCOwner owner, const NodePointer& other)
 {
-    node = nullptr;
+    node.set(owner, other.node.get());
+    isPointerBeforeNode = other.isPointerBeforeNode;
 }
 
-inline bool NodeIterator::NodePointer::moveToNext(Node& root)
+inline void NodeIterator::NodePointer::clear(GCOwner owner)
 {
-    RefPtr currentNode = node;
+    node.clear(owner);
+}
+
+inline bool NodeIterator::NodePointer::moveToNext(GCOwner owner, Node& root)
+{
+    auto* currentNode = node.get();
     if (!currentNode)
         return false;
     if (isPointerBeforeNode) {
         isPointerBeforeNode = false;
         return true;
     }
-    node = NodeTraversal::next(*currentNode, &root);
-    return node;
+    node.set(owner, NodeTraversal::next(*currentNode, &root));
+    return !!node;
 }
 
-inline bool NodeIterator::NodePointer::moveToPrevious(Node& root)
+inline bool NodeIterator::NodePointer::moveToPrevious(GCOwner owner, Node& root)
 {
-    RefPtr currentNode = node;
+    auto* currentNode = node.get();
     if (!currentNode)
         return false;
     if (!isPointerBeforeNode) {
@@ -69,87 +74,83 @@ inline bool NodeIterator::NodePointer::moveToPrevious(Node& root)
         return true;
     }
     if (currentNode == &root) {
-        node = nullptr;
+        node.clear(owner);
         return false;
     }
-    node = NodeTraversal::previous(*currentNode);
-    return node;
+    node.set(owner, NodeTraversal::previous(*currentNode));
+    return !!node;
 }
 
 inline NodeIterator::NodeIterator(Node& rootNode, unsigned whatToShow, RefPtr<NodeFilter>&& filter)
-    : NodeIteratorBase(rootNode, whatToShow, WTF::move(filter))
-    , m_referenceNode(rootNode, true)
+    : NodeIteratorBase(*this, rootNode, whatToShow, WTF::move(filter))
+    , m_referenceNode(*this, rootNode, true)
 {
-    protect(root().document())->attachNodeIterator(*this);
+    didConstructUnpinnedGCRoot(this);
+    root().document().attachNodeIterator(*this);
 }
 
-Ref<NodeIterator> NodeIterator::create(Node& rootNode, unsigned whatToShow, RefPtr<NodeFilter>&& filter)
+NodeIterator& NodeIterator::create(Node& rootNode, unsigned whatToShow, RefPtr<NodeFilter>&& filter)
 {
-    return adoptRef(*new NodeIterator(rootNode, whatToShow, WTF::move(filter)));
+    return *new NodeIterator(rootNode, whatToShow, WTF::move(filter));
 }
 
-NodeIterator::~NodeIterator()
+ExceptionOr<Node*> NodeIterator::nextNode()
 {
-    protect(root().document())->detachNodeIterator(*this);
-}
+    Node* result = nullptr;
 
-ExceptionOr<RefPtr<Node>> NodeIterator::nextNode()
-{
-    RefPtr<Node> result;
-
-    m_candidateNode = m_referenceNode;
-    Ref root = this->root();
-    while (m_candidateNode.moveToNext(root)) {
+    m_candidateNode.set(*this, m_referenceNode);
+    auto& root = this->root();
+    while (m_candidateNode.moveToNext(*this, root)) {
         // NodeIterators treat the DOM tree as a flat list of nodes.
         // In other words, FILTER_REJECT does not pass over descendants
         // of the rejected node. Hence, FILTER_REJECT is the same as FILTER_SKIP.
-        RefPtr provisionalResult = m_candidateNode.node;
+        auto* provisionalResult = m_candidateNode.node.get();
 
         auto filterResult = acceptNode(*provisionalResult);
         if (filterResult.hasException()) {
-            m_candidateNode.clear();
+            m_candidateNode.clear(*this);
             return filterResult.releaseException();
         }
 
         bool nodeWasAccepted = filterResult.returnValue() == NodeFilter::FILTER_ACCEPT;
         if (nodeWasAccepted) {
-            m_referenceNode = m_candidateNode;
-            result = WTF::move(provisionalResult);
+            m_referenceNode.set(*this, m_candidateNode);
+            result = provisionalResult;
             break;
         }
     }
 
-    m_candidateNode.clear();
+    m_candidateNode.clear(*this);
     return result;
 }
 
-ExceptionOr<RefPtr<Node>> NodeIterator::previousNode()
+ExceptionOr<Node*> NodeIterator::previousNode()
 {
-    RefPtr<Node> result;
+    Node* result = nullptr;
 
-    m_candidateNode = m_referenceNode;
-    Ref root = this->root();
-    while (m_candidateNode.moveToPrevious(root)) {
+    m_candidateNode.set(*this, m_referenceNode);
+    auto& root = this->root();
+    while (m_candidateNode.moveToPrevious(*this, root)) {
         // NodeIterators treat the DOM tree as a flat list of nodes.
         // In other words, FILTER_REJECT does not pass over descendants
         // of the rejected node. Hence, FILTER_REJECT is the same as FILTER_SKIP.
-        RefPtr provisionalResult = m_candidateNode.node;
+        auto* provisionalResult = m_candidateNode.node.get();
 
         auto filterResult = acceptNode(*provisionalResult);
         if (filterResult.hasException()) {
-            m_candidateNode.clear();
+            m_candidateNode.clear(*this);
             return filterResult.releaseException();
         }
 
         bool nodeWasAccepted = filterResult.returnValue() == NodeFilter::FILTER_ACCEPT;
         if (nodeWasAccepted) {
-            m_referenceNode = m_candidateNode;
-            result = WTF::move(provisionalResult);
+            m_referenceNode.set(*this, m_candidateNode);
+            result = provisionalResult;
             break;
         }
     }
 
-    m_candidateNode.clear();
+    m_candidateNode.clear(*this);
     return result;
 }
 
@@ -159,7 +160,7 @@ void NodeIterator::nodeWillBeRemoved(Node& removedNode)
     updateForNodeRemoval(removedNode, m_referenceNode);
 }
 
-void NodeIterator::updateForNodeRemoval(Node& removedNode, NodePointer& referenceNode) const
+void NodeIterator::updateForNodeRemoval(Node& removedNode, NodePointer& referenceNode)
 {
     ASSERT(&root().document() == &removedNode.document());
 
@@ -167,14 +168,14 @@ void NodeIterator::updateForNodeRemoval(Node& removedNode, NodePointer& referenc
     auto& root = this->root();
     if (!removedNode.isDescendantOf(root))
         return;
-    bool willRemoveReferenceNode = &removedNode == referenceNode.node;
+    bool willRemoveReferenceNode = &removedNode == referenceNode.node.get();
     bool willRemoveReferenceNodeAncestor = referenceNode.node && referenceNode.node->isDescendantOf(removedNode);
     if (!willRemoveReferenceNode && !willRemoveReferenceNodeAncestor)
         return;
 
     if (referenceNode.isPointerBeforeNode) {
-        if (RefPtr next = NodeTraversal::nextSkippingChildren(removedNode, &root)) {
-            referenceNode.node = WTF::move(next);
+        if (auto* next = NodeTraversal::nextSkippingChildren(removedNode, &root)) {
+            referenceNode.node.set(*this, next);
             return;
         }
         referenceNode.isPointerBeforeNode = false;
@@ -183,9 +184,9 @@ void NodeIterator::updateForNodeRemoval(Node& removedNode, NodePointer& referenc
     // NodeTraversal::previous() without a stayWithin boundary only returns null when
     // the node has no parent. Since removedNode.isDescendantOf(root) was verified above,
     // removedNode is in the tree and always has a parent.
-    RefPtr previous = NodeTraversal::previous(removedNode);
+    auto* previous = NodeTraversal::previous(removedNode);
     ASSERT(previous);
-    referenceNode.node = WTF::move(previous);
+    referenceNode.node.set(*this, previous);
 }
 
 } // namespace WebCore

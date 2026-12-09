@@ -25,10 +25,10 @@
 
 #pragma once
 
+#import <WebCore/GCWeak.h>
 #import <WebCore/IntRect.h>
 #import <WebCore/ValidationMessageClient.h>
 #include <wtf/TZoneMalloc.h>
-#include <wtf/WeakPtr.h>
 
 namespace WebCore {
 class Element;
@@ -53,6 +53,6 @@ public:
 
 private:
     __weak WebView *m_view;
-    WeakPtr<const WebCore::Element, WebCore::WeakPtrImplWithEventTargetData> m_currentAnchor;
+    WebCore::GCWeak<const WebCore::Element, WebCore::WeakPtrImplWithEventTargetData> m_currentAnchor;
     WebCore::IntRect m_currentAnchorRect;
 };

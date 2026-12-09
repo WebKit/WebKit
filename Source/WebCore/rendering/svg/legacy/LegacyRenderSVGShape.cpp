@@ -157,7 +157,7 @@ void LegacyRenderSVGShape::layout()
     }
 
     if (m_needsTransformUpdate) {
-        m_localTransform = protect(graphicsElement())->animatedLocalTransform();
+        m_localTransform = graphicsElement().animatedLocalTransform();
         m_needsTransformUpdate = false;
         updateCachedBoundariesInParents = true;
     }
@@ -198,7 +198,7 @@ bool LegacyRenderSVGShape::setupNonScalingStrokeContext(AffineTransform& strokeT
 
 AffineTransform LegacyRenderSVGShape::computeNonScalingStrokeTransform() const
 {
-    return SVGRenderSupport::legacyNonScalingStrokeTransform(protect(graphicsElement()));
+    return SVGRenderSupport::legacyNonScalingStrokeTransform(graphicsElement());
 }
 
 void LegacyRenderSVGShape::fillShape(const Style::ComputedStyle& style, GraphicsContext& originalContext)
@@ -376,7 +376,7 @@ bool LegacyRenderSVGShape::nodeAtFloatPoint(const HitTestRequest& request, HitTe
             || (hitRules.canHitFill && (!style().fill().isNone() || !hitRules.requireFill) && fillContains(localPoint, hitRules.requireFill, fillRule))
             || (hitRules.canHitBoundingBox && objectBoundingBox().contains(localPoint))) {
             updateHitTestResult(result, LayoutPoint(localPoint));
-            if (result.addNodeToListBasedTestResult(protect(nodeForHitTest()).get(), request, flooredLayoutPoint(localPoint)) == HitTestProgress::Stop)
+            if (result.addNodeToListBasedTestResult(nodeForHitTest(), request, flooredLayoutPoint(localPoint)) == HitTestProgress::Stop)
                 return true;
         }
     }
@@ -516,8 +516,8 @@ FloatRect LegacyRenderSVGShape::decoratedBoundingBox() const
 
 float LegacyRenderSVGShape::strokeWidth() const
 {
-    Ref graphicsElement = this->graphicsElement();
-    SVGLengthContext lengthContext(graphicsElement.ptr());
+    auto& graphicsElement = this->graphicsElement();
+    SVGLengthContext lengthContext(&graphicsElement);
     auto strokeWidth = lengthContext.valueForLength(style().strokeWidth(), style().usedZoomForLength());
     return std::isnan(strokeWidth) ? 0 : strokeWidth;
 }
@@ -550,7 +550,7 @@ Path& LegacyRenderSVGShape::ensurePath()
 
 std::unique_ptr<Path> LegacyRenderSVGShape::createPath() const
 {
-    return makeUnique<Path>(pathFromGraphicsElement(protect(graphicsElement())));
+    return makeUnique<Path>(pathFromGraphicsElement(graphicsElement()));
 }
 
 }

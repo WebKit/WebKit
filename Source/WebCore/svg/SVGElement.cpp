@@ -87,8 +87,6 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGElement);
-
 SVGElement::SVGElement(const QualifiedName& tagName, Document& document, const SVGPropertyRegistry& propertyRegistry, OptionSet<TypeFlag> typeFlags)
     : StyledElement(tagName, document, typeFlags | TypeFlag::IsSVGElement | TypeFlag::HasCustomStyleResolveCallbacks)
     , m_propertyAnimatorFactory(makeUniqueRef<SVGPropertyAnimatorFactory>())
@@ -105,19 +103,7 @@ SVGElement::SVGElement(const QualifiedName& tagName, Document& document, const S
 SVGElement::~SVGElement()
 {
     if (m_svgRareData) {
-        RELEASE_ASSERT(m_svgRareData->referencingElements().computeIsEmpty());
-        for (Ref instance : copyToVectorOf<Ref<SVGElement>>(instances()))
-            instance->m_svgRareData->setCorrespondingElement(nullptr);
-        RELEASE_ASSERT(!m_svgRareData->correspondingElement());
         m_svgRareData = nullptr;
-    }
-
-    Ref<Document> document = this->document();
-    protect(document->svgExtensions())->removeElementToRebuild(*this);
-
-    if (hasPendingResources()) {
-        protect(treeScopeForSVGReferences())->removeElementFromPendingSVGResources(*this);
-        ASSERT(!hasPendingResources());
     }
 }
 
@@ -177,8 +163,8 @@ void SVGElement::reportAttributeParsingError(SVGParsingError error, const Qualif
         return;
 
     auto errorString = makeString('<', tagName(), "> attribute "_s, name.toString(), "=\""_s, value, "\""_s);
-    Ref document = this->document();
-    CheckedRef extensions = document->svgExtensions();
+    auto& document = this->document();
+    CheckedRef extensions = document.svgExtensions();
 
     if (error == SVGParsingError::ForbiddenNegativeValue) {
         extensions->reportError(makeString("Invalid negative value for "_s, errorString));
@@ -201,20 +187,22 @@ void SVGElement::removingSteps(RemovalType removalType, ContainerNode& oldParent
 
     if (!parentNode()) {
         m_hasRegisteredWithParentForRelativeLengths = false;
-        if (RefPtr oldParent = dynamicDowncast<SVGElement>(oldParentOfRemovedTree))
+        if (auto* oldParent = dynamicDowncast<SVGElement>(oldParentOfRemovedTree))
             oldParent->updateRelativeLengthsInformationForChild(false, *this);
     }
 
     if (hasPendingResources())
-        protect(treeScopeForSVGReferences())->removeElementFromPendingSVGResources(*this);
+        treeScopeForSVGReferences().removeElementFromPendingSVGResources(*this);
 
     if (removalType.disconnectedFromDocument) {
-        Ref<Document> document = this->document();
-        CheckedRef extensions = document->svgExtensions();
+        Document& document = this->document();
+        CheckedRef extensions = document.svgExtensions();
         if (m_svgRareData) {
-            for (Ref element : m_svgRareData->takeReferencingElements()) {
-                extensions->addElementToRebuild(element);
-                element->clearTarget();
+            for (auto& weakElement : m_svgRareData->takeReferencingElements()) {
+                if (auto* element = weakElement.get()) {
+                    extensions->addElementToRebuild(*element);
+                    element->clearTarget();
+                }
             }
             RELEASE_ASSERT(m_svgRareData->referencingElements().computeIsEmpty());
         }
@@ -260,13 +248,16 @@ SVGElement* SVGElement::viewportElement(ViewportElementType type) const
     return nullptr;
 }
 
-const WeakHashSet<SVGElement, WeakPtrImplWithEventTargetData>& SVGElement::instances() const
+GCRootedVector<SVGElement*> SVGElement::instances() const
 {
-    if (!m_svgRareData) {
-        static NeverDestroyed<WeakHashSet<SVGElement, WeakPtrImplWithEventTargetData>> emptyInstances;
-        return emptyInstances;
+    if (!m_svgRareData)
+        return { };
+    GCRootedVector<SVGElement*> result;
+    for (auto& weakElement : m_svgRareData->instances()) {
+        if (auto* element = weakElement.get())
+            result.append(element);
     }
-    return m_svgRareData->instances();
+    return result;
 }
 
 std::optional<FloatRect> SVGElement::getBoundingBox() const
@@ -278,11 +269,16 @@ std::optional<FloatRect> SVGElement::getBoundingBox() const
     return std::nullopt;
 }
 
-Vector<Ref<SVGElement>> SVGElement::referencingElements() const
+Vector<GCPersistent<SVGElement>> SVGElement::referencingElements() const
 {
     if (!m_svgRareData)
         return { };
-    return copyToVectorOf<Ref<SVGElement>>(m_svgRareData->referencingElements());
+    Vector<GCPersistent<SVGElement>> result;
+    for (auto& weakElement : m_svgRareData->referencingElements()) {
+        if (auto* element = weakElement.get())
+            result.append(*element);
+    }
+    return result;
 }
 
 void SVGElement::addReferencingElement(SVGElement& element)
@@ -314,7 +310,7 @@ void SVGElement::removeElementReference()
 {
     if (!m_svgRareData)
         return;
-    if (RefPtr destination = m_svgRareData->referenceTarget())
+    if (auto* destination = m_svgRareData->referenceTarget())
         destination->removeReferencingElement(*this);
 }
 
@@ -322,8 +318,8 @@ bool SVGElement::isReferencedByFEImage() const
 {
     if (!m_svgRareData)
         return false;
-    for (Ref element : m_svgRareData->referencingElements()) {
-        if (is<SVGFEImageElement>(element))
+    for (auto& weakElement : m_svgRareData->referencingElements()) {
+        if (is<SVGFEImageElement>(weakElement))
             return true;
     }
     return false;
@@ -370,7 +366,7 @@ SVGUseElement* SVGElement::correspondingUseElement() const
 void SVGElement::setCorrespondingElement(SVGElement* correspondingElement)
 {
     if (m_svgRareData) {
-        if (RefPtr oldCorrespondingElement = m_svgRareData->correspondingElement())
+        if (auto* oldCorrespondingElement = m_svgRareData->correspondingElement())
             oldCorrespondingElement->m_svgRareData->removeInstance(*this);
     }
     if (m_svgRareData || correspondingElement)
@@ -381,8 +377,8 @@ void SVGElement::setCorrespondingElement(SVGElement* correspondingElement)
 
 bool SVGElement::haveLoadedRequiredResources()
 {
-    for (Ref child : childrenOfType<SVGElement>(*this)) {
-        if (!child->haveLoadedRequiredResources())
+    for (auto& child : childrenOfType<SVGElement>(*this)) {
+        if (!child.haveLoadedRequiredResources())
             return false;
     }
     return true;
@@ -399,7 +395,7 @@ bool SVGElement::addEventListener(const AtomString& eventType, Ref<EventListener
 
     // Add event listener to all shadow tree DOM element instances
     ASSERT(!instanceUpdatesBlocked());
-    for (auto& instance : copyToVectorOf<Ref<SVGElement>>(instances())) {
+    for (auto* instance : instances()) {
         ASSERT(instance->correspondingElement() == this);
         ASSERT(instance->isInUserAgentShadowTree());
         bool result = instance->Node::addEventListener(eventType, listener.copyRef(), options);
@@ -427,7 +423,7 @@ bool SVGElement::removeEventListener(const AtomString& eventType, EventListener&
 
     // Remove event listener from all shadow tree DOM element instances
     ASSERT(!instanceUpdatesBlocked());
-    for (auto& instance : copyToVectorOf<Ref<SVGElement>>(instances())) {
+    for (auto* instance : instances()) {
         ASSERT(instance->correspondingElement() == this);
         ASSERT(instance->isInUserAgentShadowTree());
 
@@ -455,7 +451,7 @@ static bool hasLoadListener(Element* element)
     if (element->hasEventListeners(eventNames().loadEvent))
         return true;
 
-    for (CheckedPtr current = element->parentOrShadowHostElement(); current; current = current->parentOrShadowHostElement()) {
+    for (auto* current = element->parentOrShadowHostElement(); current; current = current->parentOrShadowHostElement()) {
         if (current->hasCapturingEventListeners(eventNames().loadEvent))
             return true;
     }
@@ -555,7 +551,7 @@ void SVGElement::attributeChanged(const QualifiedName& name, const AtomString& o
 
     switch (name.nodeName()) {
     case AttributeNames::idAttr:
-        protect(protect(document())->svgExtensions())->rebuildAllElementReferencesForTarget(*this);
+        protect(document().svgExtensions())->rebuildAllElementReferencesForTarget(*this);
         break;
     case AttributeNames::classAttr:
         m_className->setBaseValInternal(newValue);
@@ -671,8 +667,8 @@ RefPtr<SVGAttributeAnimator> SVGElement::createAnimator(const QualifiedName& att
     RefPtr animator = propertyRegistry().createAnimator(*this, attributeName, animationMode, calcMode, isAccumulated, isAdditive);
     if (!animator)
         return animator;
-    for (auto& instance : copyToVectorOf<Ref<SVGElement>>(instances()))
-        instance->propertyRegistry().appendAnimatedInstance(instance, attributeName, *animator);
+    for (auto* instance : instances())
+        instance->propertyRegistry().appendAnimatedInstance(*instance, attributeName, *animator);
     return animator;
 }
 
@@ -684,7 +680,7 @@ void SVGElement::animatorWillBeDeleted(const QualifiedName& attributeName)
 std::optional<Style::UnadjustedStyle> SVGElement::resolveCustomStyle(const Style::ResolutionContext& resolutionContext, const Style::ComputedStyle*)
 {
     // If the element is in a <use> tree we get the style from the definition tree.
-    if (RefPtr styleElement = this->correspondingElement()) {
+    if (auto* styleElement = this->correspondingElement()) {
         auto styleElementResolutionContext = resolutionContext;
         // Can't use the state since we are going to another part of the tree.
         styleElementResolutionContext.selectorMatchingState = nullptr;
@@ -886,7 +882,7 @@ String SVGElement::title() const
     // the document, not a tooltip) so we instantly return.
     if (isOutermostSVGSVGElement() && page->topDocumentHasDocumentClass(DocumentClass::SVG))
         return String();
-    RefPtr firstTitle = childrenOfType<SVGTitleElement>(*this).first();
+    auto* firstTitle = childrenOfType<SVGTitleElement>(*this).first();
     return firstTitle ? const_cast<SVGTitleElement&>(*firstTitle).innerText() : String();
 }
 
@@ -1121,15 +1117,15 @@ void SVGElement::collectPresentationalHintsForAttribute(const QualifiedName& nam
 {
     CSSPropertyID propertyID = cssPropertyIdForSVGAttributeName(name);
     if (propertyID != CSSPropertyID::Invalid)
-        addPropertyToPresentationalHintStyleUsingCache(protect(document()), style, propertyID, value);
+        addPropertyToPresentationalHintStyleUsingCache(document(), style, propertyID, value);
     else if (name.matches(XMLNames::langAttr) || (name.matches(HTMLNames::langAttr) && !hasAttributeWithoutSynchronization(XMLNames::langAttr)))
         mapLanguageAttributeToLocale(value, style);
 }
 
 void SVGElement::updateSVGRendererForElementChange(Style::SVGRendererUpdateType kind)
 {
-    Ref<Document> document = this->document();
-    document->updateSVGRenderer(*this, kind);
+    Document& document = this->document();
+    document.updateSVGRenderer(*this, kind);
 }
 
 void SVGElement::svgAttributeChanged(const QualifiedName& attrName)
@@ -1167,13 +1163,13 @@ Node::NeedsPostConnectionSteps SVGElement::insertionSteps(InsertionType insertio
 
     if (!m_hasInitializedRelativeLengthsState)
         updateRelativeLengthsInformation();
-    else if (RefPtr parentElement = dynamicDowncast<SVGElement>(parentNode()); parentElement && &parentOfInsertedTree == parentNode())
+    else if (auto* parentElement = dynamicDowncast<SVGElement>(parentNode()); parentElement && &parentOfInsertedTree == parentNode())
         parentElement->updateRelativeLengthsInformationForChild(hasRelativeLengths(), *this);
 
     hideNonce();
 
     if (needsPendingResourceHandling() && insertionType.connectedToDocument && !isInShadowTree()) {
-        if (protect(treeScopeForSVGReferences())->isIdOfPendingSVGResource(getIdAttribute()))
+        if (treeScopeForSVGReferences().isIdOfPendingSVGResource(getIdAttribute()))
             return NeedsPostConnectionSteps::Yes;
     }
 
@@ -1209,8 +1205,8 @@ bool SVGElement::isInSVGResourceContainer() const
         // Walk composed-tree element ancestors (crosses shadow boundaries for <use> and
         // HTML inside <foreignObject>). Stop at the first SVG ancestor and reuse its cached
         // answer, so repeated calls become O(1) once the ancestor cache is populated.
-        for (RefPtr<Element> ancestor = parentElementInComposedTree(); ancestor; ancestor = ancestor->parentElementInComposedTree()) {
-            RefPtr svgAncestor = dynamicDowncast<SVGElement>(ancestor.get());
+        for (Element* ancestor = parentElementInComposedTree(); ancestor; ancestor = ancestor->parentElementInComposedTree()) {
+            auto* svgAncestor = dynamicDowncast<SVGElement>(ancestor);
             if (!svgAncestor)
                 continue;
             result = isResourceContainerTagName(svgAncestor->tagQName()) || svgAncestor->isInSVGResourceContainer();
@@ -1226,15 +1222,15 @@ void SVGElement::buildPendingResourcesIfNeeded()
     if (!needsPendingResourceHandling() || !isConnected() || isInShadowTree())
         return;
 
-    Ref treeScope = treeScopeForSVGReferences();
+    auto& treeScope = treeScopeForSVGReferences();
     auto resourceId = getIdAttribute();
-    if (!treeScope->isIdOfPendingSVGResource(resourceId))
+    if (!treeScope.isIdOfPendingSVGResource(resourceId))
         return;
 
-    treeScope->markPendingSVGResourcesForRemoval(resourceId);
+    treeScope.markPendingSVGResourcesForRemoval(resourceId);
 
     // Rebuild pending resources for each client of a pending resource that is being removed.
-    while (RefPtr clientElement = treeScope->takeElementFromPendingSVGResourcesForRemovalMap(resourceId)) {
+    while (auto* clientElement = treeScope.takeElementFromPendingSVGResourcesForRemovalMap(resourceId)) {
         ASSERT(clientElement->hasPendingResources());
         if (clientElement->hasPendingResources()) {
             clientElement->buildPendingResource();
@@ -1242,7 +1238,7 @@ void SVGElement::buildPendingResourcesIfNeeded()
                 for (CheckedRef ancestor : ancestorsOfType<LegacyRenderSVGResourceContainer>(*renderer))
                     ancestor->markAllClientsForRepaint();
             }
-            treeScope->clearHasPendingSVGResourcesIfPossible(*clientElement);
+            treeScope.clearHasPendingSVGResourcesIfPossible(*clientElement);
         }
     }
 }
@@ -1281,7 +1277,7 @@ void SVGElement::updateRelativeLengthsInformation()
 {
     m_hasInitializedRelativeLengthsState = true;
     m_selfHasRelativeLengths = selfHasRelativeLengths();
-    if (RefPtr parent = dynamicDowncast<SVGElement>(parentNode()))
+    if (auto* parent = dynamicDowncast<SVGElement>(parentNode()))
         parent->updateRelativeLengthsInformationForChild(hasRelativeLengths(), *this);
 }
 
@@ -1300,7 +1296,7 @@ void SVGElement::updateRelativeLengthsInformationForChild(bool hasRelativeLength
     if (!notifyParent)
         return;
 
-    if (RefPtr parent = dynamicDowncast<SVGElement>(parentNode())) {
+    if (auto* parent = dynamicDowncast<SVGElement>(parentNode())) {
         m_hasRegisteredWithParentForRelativeLengths = hasRelativeLengths;
         parent->updateRelativeLengthsInformationForChild(hasRelativeLengths, *this);
     }
@@ -1316,8 +1312,8 @@ void SVGElement::invalidateInstances()
     if (instanceUpdatesBlocked())
         return;
 
-    for (auto& instance : copyToVectorOf<Ref<SVGElement>>(instances())) {
-        if (RefPtr useElement = instance->correspondingUseElement())
+    for (auto* instance : instances()) {
+        if (auto* useElement = instance->correspondingUseElement())
             useElement->invalidateShadowTree();
         instance->setCorrespondingElement(nullptr);
     }

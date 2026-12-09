@@ -565,6 +565,7 @@ fast/text/shaping [ Skip ]
 # WebSQL is disabled
 storage/websql [ Skip ]
 fast/dom/MutationObserver/database-callback-delivery.html [ Skip ]
+fast/dom/gc-dom/websql-database-gc.html [ Skip ]
 http/tests/security/cross-origin-websql-allowed.html [ Skip ]
 http/tests/security/cross-origin-websql.html [ Skip ]
 http/tests/security/same-origin-websql-blocked.html [ Skip ]

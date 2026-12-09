@@ -279,8 +279,8 @@ WebKitDOMElement* webkit_dom_attr_get_owner_element(WebKitDOMAttr* self)
     WebCore::JSMainThreadNullState state;
     g_return_val_if_fail(WEBKIT_DOM_IS_ATTR(self), 0);
     WebCore::Attr* item = WebKit::core(self);
-    RefPtr<WebCore::Element> gobjectResult = WTF::getPtr(item->ownerElement());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::Element* gobjectResult = WTF::getPtr(item->ownerElement());
+    return WebKit::kit(gobjectResult);
 }
 
 gchar* webkit_dom_attr_get_namespace_uri(WebKitDOMAttr* self)

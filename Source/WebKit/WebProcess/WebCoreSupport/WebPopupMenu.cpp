@@ -59,7 +59,7 @@ void WebPopupMenu::disconnectClient()
 #if !PLATFORM(IOS_FAMILY)
 void WebPopupMenu::didChangeSelectedIndex(int newIndex)
 {
-    RefPtr popupClient = m_popupClient;
+    RefPtr popupClient = m_popupClient.get();
     if (!popupClient)
         return;
 
@@ -72,14 +72,14 @@ void WebPopupMenu::didChangeSelectedIndex(int newIndex)
 #if !PLATFORM(COCOA)
 void WebPopupMenu::setTextForIndex(int index)
 {
-    if (RefPtr popupClient = m_popupClient)
+    if (RefPtr popupClient = m_popupClient.get())
         popupClient->setTextFromItem(index);
 }
 #endif
 
 Vector<WebPopupItem> WebPopupMenu::populateItems()
 {
-    RefPtr popupClient = m_popupClient;
+    RefPtr popupClient = m_popupClient.get();
     return Vector<WebPopupItem>(popupClient->listSize(), [&](size_t i) {
         if (popupClient->itemIsSeparator(i))
             return WebPopupItem(WebPopupItem::Type::Separator);
@@ -95,7 +95,7 @@ void WebPopupMenu::show(const IntRect& rect, LocalFrameView& view, int selectedI
 {
     // FIXME: We should probably inform the client to also close the menu.
     Vector<WebPopupItem> items = populateItems();
-    RefPtr popupClient = m_popupClient;
+    RefPtr popupClient = m_popupClient.get();
     RefPtr page = m_page.get();
 
     if (items.isEmpty() || !page) {
@@ -121,7 +121,7 @@ void WebPopupMenu::show(const IntRect& rect, LocalFrameView& view, int selectedI
 void WebPopupMenu::hide()
 {
     RefPtr page = m_page.get();
-    RefPtr popupClient = m_popupClient;
+    RefPtr popupClient = m_popupClient.get();
     if (!page || !popupClient)
         return;
 

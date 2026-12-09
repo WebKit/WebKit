@@ -176,13 +176,13 @@ Inspector::CommandResult<void> FrameCSSAgent::enable()
 
     agents->setEnabledFrameCSSAgent(this);
 
-    if (RefPtr document = m_inspectedFrame->document())
+    if (auto* document = m_inspectedFrame->document())
         activeStyleSheetsUpdated(*document);
 
     // The frontend requests the frame's document before enabling CSS, so report flags for nodes it already has.
     if (CheckedPtr domAgent = agents->persistentFrameDOMAgent()) {
-        for (Ref node : domAgent->boundNodes())
-            nodeHasLayoutFlagsChange(node);
+        for (auto* node : domAgent->boundNodes())
+            nodeHasLayoutFlagsChange(*node);
     }
 
     return { };
@@ -201,15 +201,15 @@ Inspector::CommandResult<Ref<JSON::ArrayOf<Inspector::Protocol::CSS::CSSComputed
 {
     Inspector::Protocol::ErrorString errorString;
 
-    RefPtr element = elementForId(errorString, nodeId);
+    auto* element = elementForId(errorString, nodeId);
     if (!element)
         return makeUnexpected(errorString);
 
     if (!element->isConnected())
         return makeUnexpected("Element for given nodeId was not connected to DOM tree."_s);
 
-    auto computedStyleInfo = CSSComputedStyleDeclaration::create(*element, CSSComputedStyleDeclaration::AllowVisited::Yes);
-    auto inspectorStyle = InspectorStyle::create(InspectorCSSId(), WTF::move(computedStyleInfo), nullptr);
+    auto& computedStyleInfo = CSSComputedStyleDeclaration::create(*element, CSSComputedStyleDeclaration::AllowVisited::Yes);
+    auto inspectorStyle = InspectorStyle::create(InspectorCSSId(), computedStyleInfo, nullptr);
     return inspectorStyle->buildArrayForComputedStyle();
 }
 
@@ -218,7 +218,7 @@ Inspector::CommandResultOf<Ref<Inspector::Protocol::CSS::Font>, RefPtr<JSON::Arr
     CheckedPtr domAgent = Ref { m_instrumentingAgents.get() }->persistentFrameDOMAgent();
     if (!domAgent)
         return makeUnexpected("DOM domain must be enabled"_s);
-    RefPtr node = domAgent->nodeForId(nodeId);
+    auto* node = domAgent->nodeForId(nodeId);
     if (!node)
         return makeUnexpected("Missing node for given nodeId"_s);
 
@@ -234,16 +234,16 @@ Inspector::CommandResultOf<RefPtr<Inspector::Protocol::CSS::CSSStyle>, RefPtr<In
 {
     Inspector::Protocol::ErrorString errorString;
 
-    RefPtr element = elementForId(errorString, nodeId);
+    auto* element = elementForId(errorString, nodeId);
     if (!element)
         return makeUnexpected(errorString);
 
-    RefPtr styledElement = dynamicDowncast<StyledElement>(*element);
+    auto* styledElement = dynamicDowncast<StyledElement>(*element);
     if (!styledElement)
         return { { nullptr, nullptr } };
 
     Ref styleSheet = asInspectorStyleSheet(*styledElement);
-    return { { styleSheet->buildObjectForStyle(protect(styledElement->cssomStyle()).ptr()), buildObjectForAttributesStyle(*styledElement) } };
+    return { { styleSheet->buildObjectForStyle(&styledElement->cssomStyle()), buildObjectForAttributesStyle(*styledElement) } };
 }
 
 static std::optional<Inspector::Protocol::CSS::PseudoId> toProtocolForUserAgentPartName(const AtomString& partName)
@@ -259,14 +259,14 @@ Inspector::CommandResultOf<RefPtr<JSON::ArrayOf<Inspector::Protocol::CSS::RuleMa
 {
     Inspector::Protocol::ErrorString errorString;
 
-    RefPtr element = elementForId(errorString, nodeId);
+    auto* element = elementForId(errorString, nodeId);
     if (!element)
         return makeUnexpected(errorString);
 
     if (!element->isConnected())
         return makeUnexpected("Element for given nodeId was not connected to DOM tree."_s);
 
-    RefPtr originalElement = element;
+    auto* originalElement = element;
     auto elementPseudoId = element->pseudoElementIdentifier();
     if (elementPseudoId) {
         element = downcast<PseudoElement>(*element).hostElement();
@@ -311,10 +311,10 @@ Inspector::CommandResultOf<RefPtr<JSON::ArrayOf<Inspector::Protocol::CSS::RuleMa
                 }
             }
 
-            if (RefPtr userAgentShadowRoot = element->userAgentShadowRoot()) {
+            if (auto* userAgentShadowRoot = element->userAgentShadowRoot()) {
                 HashSet<AtomString> seenUserAgentParts;
-                for (Ref descendant : descendantsOfType<Element>(*userAgentShadowRoot)) {
-                    auto& partName = descendant->userAgentPart();
+                for (auto& descendant : descendantsOfType<Element>(*userAgentShadowRoot)) {
+                    auto& partName = descendant.userAgentPart();
                     if (partName.isEmpty() || !seenUserAgentParts.add(partName).isNewEntry)
                         continue;
 
@@ -322,17 +322,17 @@ Inspector::CommandResultOf<RefPtr<JSON::ArrayOf<Inspector::Protocol::CSS::RuleMa
                     if (!protocolPseudoId)
                         continue;
 
-                    Ref descendantStyleResolver = descendant->styleResolver();
+                    Ref descendantStyleResolver = descendant.styleResolver();
                     if (auto* extensionStyleSheets = descendantStyleResolver->document().extensionStyleSheetsIfExists())
                         descendantStyleResolver->inspectorCSSOMWrappers().collectDocumentWrappers(*extensionStyleSheets);
                     descendantStyleResolver->inspectorCSSOMWrappers().collectScopeWrappers(protect(Style::Scope::forNode(*element)));
-                    auto partMatchedRules = descendantStyleResolver->styleRulesForElement(descendant.ptr(), Style::Resolver::AllCSSRules);
+                    auto partMatchedRules = descendantStyleResolver->styleRulesForElement(&descendant, Style::Resolver::AllCSSRules);
                     if (partMatchedRules.isEmpty())
                         continue;
 
                     auto matches = Inspector::Protocol::CSS::PseudoIdMatches::create()
                         .setPseudoId(*protocolPseudoId)
-                        .setMatches(buildArrayForMatchedRuleList(partMatchedRules, descendantStyleResolver, descendant.get()))
+                        .setMatches(buildArrayForMatchedRuleList(partMatchedRules, descendantStyleResolver, descendant))
                         .release();
                     pseudoElements->addItem(WTF::move(matches));
                 }
@@ -343,16 +343,16 @@ Inspector::CommandResultOf<RefPtr<JSON::ArrayOf<Inspector::Protocol::CSS::RuleMa
     if (!includeInherited || *includeInherited) {
         inherited = JSON::ArrayOf<Inspector::Protocol::CSS::InheritedStyleEntry>::create();
         CheckedPtr domAgent = protect(m_instrumentingAgents)->persistentFrameDOMAgent();
-        for (RefPtr ancestor = originalElement->parentElementInComposedTree(); ancestor; ancestor = ancestor->parentElementInComposedTree()) {
+        for (auto* ancestor = originalElement->parentElementInComposedTree(); ancestor; ancestor = ancestor->parentElementInComposedTree()) {
             Ref parentStyleResolver = ancestor->styleResolver();
-            auto parentMatchedRules = parentStyleResolver->styleRulesForElement(ancestor.get(), Style::Resolver::AllCSSRules);
+            auto parentMatchedRules = parentStyleResolver->styleRulesForElement(ancestor, Style::Resolver::AllCSSRules);
             auto entry = Inspector::Protocol::CSS::InheritedStyleEntry::create()
                 .setMatchedCSSRules(buildArrayForMatchedRuleList(parentMatchedRules, styleResolver, *ancestor))
                 .release();
-            entry->setNodeId(domAgent->pushNodePathToFrontend(ancestor.get()));
-            if (RefPtr styledElement = dynamicDowncast<StyledElement>(*ancestor); styledElement && protect(styledElement->cssomStyle())->length()) {
+            entry->setNodeId(domAgent->pushNodePathToFrontend(ancestor));
+            if (auto* styledElement = dynamicDowncast<StyledElement>(*ancestor); styledElement && styledElement->cssomStyle().length()) {
                 Ref inlineStyleSheet = asInspectorStyleSheet(*styledElement);
-                entry->setInlineStyle(inlineStyleSheet->buildObjectForStyle(protect(inlineStyleSheet->styleForId(InspectorCSSId(inlineStyleSheet->id(), 0)))));
+                entry->setInlineStyle(inlineStyleSheet->buildObjectForStyle(inlineStyleSheet->styleForId(InspectorCSSId(inlineStyleSheet->id(), 0))));
             }
             inherited->addItem(WTF::move(entry));
         }
@@ -451,7 +451,7 @@ Inspector::CommandResult<Ref<Inspector::Protocol::CSS::CSSStyle>> FrameCSSAgent:
     if (performResult.hasException())
         return makeUnexpected(InspectorDOMAgent::toErrorString(performResult.releaseException()));
 
-    return inspectorStyleSheet->buildObjectForStyle(protect(inspectorStyleSheet->styleForId(compoundId)));
+    return inspectorStyleSheet->buildObjectForStyle(inspectorStyleSheet->styleForId(compoundId));
 }
 
 Inspector::CommandResult<Ref<Inspector::Protocol::CSS::CSSRule>> FrameCSSAgent::setRuleSelector(Ref<JSON::Object>&& ruleIdMoveIn, const String& selector)
@@ -511,7 +511,7 @@ Inspector::CommandResult<Ref<Inspector::Protocol::CSS::Grouping>> FrameCSSAgent:
 
 Inspector::CommandResult<Inspector::Protocol::CSS::StyleSheetId> FrameCSSAgent::createStyleSheet(const Inspector::Protocol::Network::FrameId&)
 {
-    RefPtr document = m_inspectedFrame->document();
+    auto* document = m_inspectedFrame->document();
     if (!document)
         return makeUnexpected("No document for frame"_s);
 
@@ -570,7 +570,7 @@ Inspector::CommandResult<void> FrameCSSAgent::forcePseudoState(Inspector::Protoc
     const Ref forcedPseudoClasses = WTF::move(forcedPseudoClassesMoveIn);
     Inspector::Protocol::ErrorString errorString;
 
-    RefPtr element = elementForId(errorString, nodeId);
+    auto* element = elementForId(errorString, nodeId);
     if (!element)
         return makeUnexpected(errorString);
 
@@ -609,10 +609,10 @@ Inspector::CommandResult<void> FrameCSSAgent::forcePseudoState(Inspector::Protoc
         }
     }
 
-    Ref document = element->document();
+    auto& document = element->document();
     if (!forcedPseudoClassesToSet.isEmpty()) {
         m_nodeIdToForcedPseudoState.set(nodeId, WTF::move(forcedPseudoClassesToSet));
-        m_documentsWithForcedPseudoStates.add(document.get());
+        m_documentsWithForcedPseudoStates.add(document);
     } else {
         if (!m_nodeIdToForcedPseudoState.remove(nodeId))
             return { };
@@ -620,7 +620,7 @@ Inspector::CommandResult<void> FrameCSSAgent::forcePseudoState(Inspector::Protoc
             m_documentsWithForcedPseudoStates.clear();
     }
 
-    protect(document->styleScope())->didChangeStyleSheetEnvironment();
+    protect(document.styleScope())->didChangeStyleSheetEnvironment();
 
     return { };
 }
@@ -666,13 +666,13 @@ void FrameCSSAgent::pushLayoutContextNodesToFrontend(FrameDOMAgent& domAgent)
     if (documentIsReportedByPageCSSAgent())
         return;
 
-    RefPtr document = m_inspectedFrame->document();
+    auto* document = m_inspectedFrame->document();
     if (!document)
         return;
 
-    for (Ref element : descendantsOfType<Element>(*document)) {
-        if (InspectorCSSAgent::layoutFlagContextType(protect(element->renderer())))
-            domAgent.pushNodePathToFrontend(element.ptr());
+    for (auto& element : descendantsOfType<Element>(*document)) {
+        if (InspectorCSSAgent::layoutFlagContextType(protect(element.renderer())))
+            domAgent.pushNodePathToFrontend(&element);
     }
 }
 
@@ -683,13 +683,13 @@ void FrameCSSAgent::didChangeRendererForDOMNode(Node& node)
 
 void FrameCSSAgent::didAddEventListener(EventTarget& target)
 {
-    if (RefPtr node = dynamicDowncast<Node>(target))
+    if (auto* node = dynamicDowncast<Node>(target))
         nodeHasLayoutFlagsChange(*node);
 }
 
 void FrameCSSAgent::willRemoveEventListener(EventTarget& target)
 {
-    if (RefPtr node = dynamicDowncast<Node>(target))
+    if (auto* node = dynamicDowncast<Node>(target))
         nodeHasLayoutFlagsChange(*node);
 }
 
@@ -747,15 +747,19 @@ void FrameCSSAgent::nodesWithPendingLayoutFlagsChangeDispatchTimerFired()
     if (std::exchange(m_needsLayoutContextNodesPush, false) && m_layoutContextTypeChangedMode == Inspector::Protocol::CSS::LayoutContextTypeChangedMode::All)
         pushLayoutContextNodesToFrontend(*domAgent);
 
-    for (Ref node : std::exchange(m_nodesWithPendingLayoutFlagsChange, { })) {
+    for (auto& weakNode : std::exchange(m_nodesWithPendingLayoutFlagsChange, { })) {
+        auto* rawNode = weakNode.get();
+        if (!rawNode)
+            continue;
+        auto& node = *rawNode;
         auto layoutFlags = InspectorCSSAgent::layoutFlagsForNode(node);
         if (m_lastLayoutFlagsForNode.get(node) == layoutFlags)
             continue;
 
-        auto nodeId = domAgent->boundNodeId(node.ptr());
+        auto nodeId = domAgent->boundNodeId(&node);
         bool nodeWasPushedToFrontend = false;
         if (!nodeId && m_layoutContextTypeChangedMode == Inspector::Protocol::CSS::LayoutContextTypeChangedMode::All && InspectorCSSAgent::layoutFlagsContainLayoutContextType(layoutFlags) && !documentIsReportedByPageCSSAgent()) {
-            nodeId = domAgent->pushNodePathToFrontend(node.ptr());
+            nodeId = domAgent->pushNodePathToFrontend(&node);
             nodeWasPushedToFrontend = nodeId;
         }
         if (!nodeId)
@@ -777,19 +781,13 @@ void FrameCSSAgent::styleSheetChanged(InspectorStyleSheet* inspectorStyleSheet)
 
 void FrameCSSAgent::didInsertDOMNode(Node& node)
 {
-    if (RefPtr parent = node.parentNode(); parent && parent->isConnected() && (is<Element>(node) || is<Text>(node)))
+    if (auto* parent = node.parentNode(); parent && parent->isConnected() && (is<Element>(node) || is<Text>(node)))
         fontDataChanged();
 }
 
 void FrameCSSAgent::didRemoveDOMNode(Node& node)
 {
     if (node.isConnected() && (is<Element>(node) || is<Text>(node)))
-        fontDataChanged();
-}
-
-void FrameCSSAgent::willDestroyDOMNode(Node& node)
-{
-    if (node.isConnected() && is<Text>(node))
         fontDataChanged();
 }
 
@@ -861,8 +859,10 @@ void FrameCSSAgent::reset()
     m_documentToKnownCSSStyleSheets.clear();
     m_nodeToInspectorStyleSheet.clear();
 
-    for (Ref document : m_documentsWithForcedPseudoStates)
-        protect(document->styleScope())->didChangeStyleSheetEnvironment();
+    for (auto& weakDocument : m_documentsWithForcedPseudoStates) {
+        if (auto* document = weakDocument.get())
+            document->styleScope().didChangeStyleSheetEnvironment();
+    }
     m_nodeIdToForcedPseudoState.clear();
     m_documentsWithForcedPseudoStates.clear();
 
@@ -883,7 +883,7 @@ bool FrameCSSAgent::documentIsReportedByPageCSSAgent() const
     return !!protect(m_instrumentingAgents)->persistentCSSAgent();
 }
 
-RefPtr<Element> FrameCSSAgent::elementForId(Inspector::Protocol::ErrorString& errorString, Inspector::Protocol::DOM::NodeId nodeId)
+Element* FrameCSSAgent::elementForId(Inspector::Protocol::ErrorString& errorString, Inspector::Protocol::DOM::NodeId nodeId)
 {
     Ref agents = m_instrumentingAgents.get();
     CheckedPtr domAgent = agents->persistentFrameDOMAgent();
@@ -891,12 +891,12 @@ RefPtr<Element> FrameCSSAgent::elementForId(Inspector::Protocol::ErrorString& er
         errorString = "DOM domain must be enabled"_s;
         return nullptr;
     }
-    RefPtr node = domAgent->nodeForId(nodeId);
+    auto* node = domAgent->nodeForId(nodeId);
     if (!node) {
         errorString = "Missing node for given nodeId"_s;
         return nullptr;
     }
-    RefPtr element = dynamicDowncast<Element>(*node);
+    auto* element = dynamicDowncast<Element>(*node);
     if (!element)
         errorString = "Node for given nodeId is not an element"_s;
     return element;
@@ -930,18 +930,18 @@ RefPtr<Inspector::Protocol::CSS::CSSRule> FrameCSSAgent::buildObjectForRule(cons
     if (!styleRule)
         return nullptr;
 
-    Ref document = element.document();
-    styleResolver.inspectorCSSOMWrappers().collectDocumentWrappers(protect(document->extensionStyleSheets()));
-    styleResolver.inspectorCSSOMWrappers().collectScopeWrappers(document->styleScope());
-    if (RefPtr shadowRoot = element.shadowRoot())
+    auto& document = element.document();
+    styleResolver.inspectorCSSOMWrappers().collectDocumentWrappers(protect(document.extensionStyleSheets()));
+    styleResolver.inspectorCSSOMWrappers().collectScopeWrappers(document.styleScope());
+    if (auto* shadowRoot = element.shadowRoot())
         styleResolver.inspectorCSSOMWrappers().collectScopeWrappers(protect(shadowRoot->styleScope()));
 
     // ::slotted() rules that match a slotted element live in the shadow tree it is slotted into.
-    for (RefPtr slot = element.assignedSlot(); slot; slot = slot->assignedSlot())
+    for (auto* slot = element.assignedSlot(); slot; slot = slot->assignedSlot())
         styleResolver.inspectorCSSOMWrappers().collectScopeWrappers(protect(Style::Scope::forNode(*slot)));
 
     // ::part() rules that match an element in a shadow tree live in an ancestor host's scope.
-    for (RefPtr host = element.shadowHost(); host; host = host->shadowHost())
+    for (auto* host = element.shadowHost(); host; host = host->shadowHost())
         styleResolver.inspectorCSSOMWrappers().collectScopeWrappers(protect(Style::Scope::forNode(*host)));
 
     if (RefPtr cssomWrapper = styleResolver.inspectorCSSOMWrappers().getWrapperForStyleRuleInSheets(styleRule))
@@ -1028,11 +1028,11 @@ InspectorStyleSheet& FrameCSSAgent::bindStyleSheet(CSSStyleSheet* styleSheet)
         return it->value;
 
     auto id = String::number(m_lastStyleSheetId++);
-    RefPtr document = styleSheet->ownerDocument();
-    Ref inspectorStyleSheet = InspectorStyleSheet::create(protect(m_inspectedFrame->page()->inspectorController().identifierRegistry()), id, styleSheet, detectOrigin(styleSheet, document.get()), InspectorDOMAgent::documentURLString(document.get()), this);
+    auto* document = styleSheet->ownerDocument();
+    Ref inspectorStyleSheet = InspectorStyleSheet::create(protect(m_inspectedFrame->page()->inspectorController().identifierRegistry()), id, styleSheet, detectOrigin(styleSheet, document), InspectorDOMAgent::documentURLString(document), this);
     m_idToInspectorStyleSheet.set(id, inspectorStyleSheet);
     if (m_creatingViaInspectorStyleSheet && document)
-        m_documentToInspectorStyleSheet.add(document.releaseNonNull(), Vector<Ref<InspectorStyleSheet>>()).iterator->value.append(inspectorStyleSheet);
+        m_documentToInspectorStyleSheet.add(document, Vector<Ref<InspectorStyleSheet>>()).iterator->value.append(inspectorStyleSheet);
     return m_cssStyleSheetToInspectorStyleSheet.set(styleSheet, WTF::move(inspectorStyleSheet)).iterator->value;
 }
 
@@ -1049,7 +1049,7 @@ InspectorStyleSheet* FrameCSSAgent::assertStyleSheetForId(Inspector::Protocol::E
 void FrameCSSAgent::collectAllStyleSheets(Vector<InspectorStyleSheet*>& result)
 {
     Vector<CSSStyleSheet*> cssStyleSheets;
-    if (RefPtr document = m_inspectedFrame->document())
+    if (auto* document = m_inspectedFrame->document())
         collectAllDocumentStyleSheets(*document, cssStyleSheets);
 
     for (RefPtr cssStyleSheet : cssStyleSheets)
@@ -1120,14 +1120,14 @@ InspectorStyleSheet* FrameCSSAgent::createInspectorStyleSheetForDocument(Documen
     if (!document.isHTMLDocument() && !document.isSVGDocument())
         return nullptr;
 
-    auto styleElement = HTMLStyleElement::create(document);
-    styleElement->setAttributeWithoutSynchronization(HTMLNames::typeAttr, cssContentTypeAtom());
+    auto& styleElement = HTMLStyleElement::create(document);
+    styleElement.setAttributeWithoutSynchronization(HTMLNames::typeAttr, cssContentTypeAtom());
 
-    RefPtr<ContainerNode> targetNode;
-    if (RefPtr head = document.head())
-        targetNode = WTF::move(head);
-    else if (RefPtr body = document.bodyOrFrameset())
-        targetNode = WTF::move(body);
+    ContainerNode* targetNode = nullptr;
+    if (auto* head = document.head())
+        targetNode = head;
+    else if (auto* body = document.bodyOrFrameset())
+        targetNode = body;
     else
         return nullptr;
 
@@ -1140,7 +1140,7 @@ InspectorStyleSheet* FrameCSSAgent::createInspectorStyleSheetForDocument(Documen
     if (appendResult.hasException())
         return nullptr;
 
-    auto iterator = m_documentToInspectorStyleSheet.find(document);
+    auto iterator = m_documentToInspectorStyleSheet.find(&document);
     ASSERT(iterator != m_documentToInspectorStyleSheet.end());
     if (iterator == m_documentToInspectorStyleSheet.end())
         return nullptr;
@@ -1175,7 +1175,7 @@ Inspector::Protocol::CSS::StyleSheetOrigin FrameCSSAgent::detectOrigin(CSSStyleS
     if (!ownerDocument)
         return Inspector::Protocol::CSS::StyleSheetOrigin::Author;
 
-    auto iterator = m_documentToInspectorStyleSheet.find(*ownerDocument);
+    auto iterator = m_documentToInspectorStyleSheet.find(ownerDocument);
     if (iterator != m_documentToInspectorStyleSheet.end()) {
         for (auto& inspectorStyleSheet : iterator->value) {
             if (inspectorStyleSheet->pageStyleSheet() == pageStyleSheet)

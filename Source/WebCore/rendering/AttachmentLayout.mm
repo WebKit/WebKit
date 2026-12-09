@@ -58,7 +58,7 @@ void AttachmentLayout::layOutTitle(const RenderAttachment& attachment)
     baseline = CGRound(attachmentIconBackgroundSize + attachmentIconToTitleMargin + CTFontGetAscent(font.get()));
     wrappingWidth = attachmentTitleMaximumWidth;
     widthPadding = attachmentIconBackgroundSize;
-    String title = protect(attachment.attachmentElement())->attachmentTitleForDisplay();
+    String title = attachment.attachmentElement().attachmentTitleForDisplay();
     if (title.isEmpty())
         return;
     NSDictionary *textAttributes = @{
@@ -225,7 +225,7 @@ AttachmentLayout::AttachmentLayout(const RenderAttachment& attachment, Attachmen
     widthPadding = attachmentRect.width();
 
     hasProgress = getAttachmentProgress(attachment, progress);
-    String title = protect(attachment.attachmentElement())->attachmentTitleForDisplay();
+    String title = attachment.attachmentElement().attachmentTitleForDisplay();
     String action = attachment.attachmentElement().attachmentActionForDisplay();
     String subtitle = attachment.attachmentElement().attachmentSubtitleForDisplay();
 
@@ -237,7 +237,7 @@ AttachmentLayout::AttachmentLayout(const RenderAttachment& attachment, Attachmen
     }
 
     if (action.isEmpty() && !hasProgress) {
-        protect(attachment.attachmentElement())->requestIconIfNeededWithSize(FloatSize(attachmentIconSize, attachmentIconSize));
+        attachment.attachmentElement().requestIconIfNeededWithSize(FloatSize(attachmentIconSize, attachmentIconSize));
         FloatSize iconSize = attachment.attachmentElement().iconSize();
         icon = attachment.attachmentElement().icon();
         

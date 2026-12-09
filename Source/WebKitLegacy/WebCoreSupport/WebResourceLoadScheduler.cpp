@@ -117,7 +117,7 @@ void WebResourceLoadScheduler::loadResource(LocalFrame& frame, CachedResource& r
 
 void WebResourceLoadScheduler::loadResourceSynchronously(FrameLoader& frameLoader, ResourceLoaderIdentifier, const ResourceRequest& request, ClientCredentialPolicy, const FetchOptions& options, const HTTPHeaderMap&, ResourceError& error, ResourceResponse& response, Vector<uint8_t>& data)
 {
-    RefPtr document = frameLoader.frame().document();
+    auto* document = frameLoader.frame().document();
     RefPtr sourceOrigin = document ? &document->securityOrigin() : nullptr;
     RefPtr networkingContext = frameLoader.networkingContext();
     ResourceHandle::loadResourceSynchronously(networkingContext, request, options.credentials == FetchOptions::Credentials::Omit ? StoredCredentialsPolicy::DoNotUse : StoredCredentialsPolicy::Use, sourceOrigin.get(), error, response, data);
@@ -283,7 +283,7 @@ void WebResourceLoadScheduler::servePendingRequests(CheckedRef<HostInformation>&
             // For named hosts - which are only http(s) hosts - we should always enforce the connection limit.
             // For non-named hosts - everything but http(s) - we should only enforce the limit if the document isn't done parsing 
             // and we don't know all stylesheets yet.
-            RefPtr document = resourceLoader->frameLoader() ? resourceLoader->frameLoader()->frame().document() : nullptr;
+            auto* document = resourceLoader->frameLoader() ? resourceLoader->frameLoader()->frame().document() : nullptr;
             bool shouldLimitRequests = !host->name().isNull() || (document && (document->parsing() || !document->haveStylesheetsLoaded()));
             if (shouldLimitRequests && host->limitRequests(priority))
                 return;

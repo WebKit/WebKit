@@ -53,6 +53,11 @@ JSTestEventConstructor.h:
 JSTestEventTarget.h: 
 JSTestException.h: 
 JSTestExceptionSubclass.h: 
+JSTestGCAllocated.h: 
+JSTestGCAllocatedDerived.h: 
+JSTestGCElement.h: 
+JSTestGCNode.h: 
+JSTestGCPartOf.h: 
 JSTestGenerateAddOpaqueRoot.h: 
 JSTestGenerateIsReachable.h: 
 JSTestGlobalObject.h: BindingTestGlobalConstructors.idl

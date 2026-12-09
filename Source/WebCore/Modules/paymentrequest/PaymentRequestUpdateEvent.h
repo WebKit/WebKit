@@ -37,11 +37,11 @@ struct PaymentRequestUpdateEventInit;
 template<typename> class ExceptionOr;
 
 class PaymentRequestUpdateEvent : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(PaymentRequestUpdateEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(PaymentRequestUpdateEvent);
 public:
-    template <typename... Args> static Ref<PaymentRequestUpdateEvent> create(Args&&... args)
+    template <typename... Args> static PaymentRequestUpdateEvent& create(Args&&... args)
     {
-        return adoptRef(*new PaymentRequestUpdateEvent(EventInterfaceType::PaymentRequestUpdateEvent, std::forward<Args>(args)...));
+        return *new PaymentRequestUpdateEvent(EventInterfaceType::PaymentRequestUpdateEvent, std::forward<Args>(args)...);
     }
     ~PaymentRequestUpdateEvent();
     ExceptionOr<void> updateWith(Ref<DOMPromise>&&);

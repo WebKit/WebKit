@@ -262,7 +262,7 @@ IGNORE_WARNINGS_END
 
 - (JSC::Bindings::RootObject*)_rootObject
 {
-    RefPtr frame = protect(core(self))->document().frame();
+    RefPtr frame = core(self)->document().frame();
     if (!frame)
         return nullptr;
     return protect(frame->script())->bindingRootObject();
@@ -274,7 +274,7 @@ Class kitClass(WebCore::Node* impl)
 {
     switch (impl->nodeType()) {
     case WebCore::NodeType::Element:
-        if (RefPtr htmlElement = dynamicDowncast<WebCore::HTMLElement>(*impl))
+        if (auto* htmlElement = dynamicDowncast<WebCore::HTMLElement>(*impl))
             return elementClass(htmlElement->tagQName(), [DOMHTMLElement class]);
         return [DOMElement class];
     case WebCore::NodeType::Attribute:
@@ -314,9 +314,9 @@ id<DOMEventTarget> kit(WebCore::EventTarget* target)
 - (NSRect)boundingBox
 #endif
 {
-    Ref node = *core(self);
-    protect(node->document())->updateLayout(WebCore::LayoutOptions::IgnorePendingStylesheets);
-    CheckedPtr renderer = node->renderer();
+    auto& node = *core(self);
+    node.document().updateLayout(WebCore::LayoutOptions::IgnorePendingStylesheets);
+    CheckedPtr renderer = node.renderer();
     if (!renderer)
 #if PLATFORM(IOS_FAMILY)
         return CGRectZero;
@@ -341,9 +341,9 @@ id<DOMEventTarget> kit(WebCore::EventTarget* target)
 
 - (WKQuad)absoluteQuadAndInsideFixedPosition:(BOOL *)insideFixed
 {
-    Ref node = *core(self);
-    protect(node->document())->updateLayout(WebCore::LayoutOptions::IgnorePendingStylesheets);
-    CheckedPtr renderer = node->renderer();
+    auto& node = *core(self);
+    node.document().updateLayout(WebCore::LayoutOptions::IgnorePendingStylesheets);
+    CheckedPtr renderer = node.renderer();
     if (!renderer) {
         if (insideFixed)
             *insideFixed = false;
@@ -366,9 +366,9 @@ id<DOMEventTarget> kit(WebCore::EventTarget* target)
 // this method is like - (CGRect)boundingBox, but it accounts for for transforms
 - (CGRect)boundingBoxUsingTransforms
 {
-    Ref node = *core(self);
-    protect(node->document())->updateLayout(WebCore::LayoutOptions::IgnorePendingStylesheets);
-    CheckedPtr renderer = node->renderer();
+    auto& node = *core(self);
+    node.document().updateLayout(WebCore::LayoutOptions::IgnorePendingStylesheets);
+    CheckedPtr renderer = node.renderer();
     if (!renderer)
         return CGRectZero;
     return renderer->absoluteBoundingBoxRect(true);
@@ -377,9 +377,9 @@ id<DOMEventTarget> kit(WebCore::EventTarget* target)
 // returns array of WKQuadObject
 - (NSArray *)lineBoxQuads
 {
-    Ref node = *core(self);
-    protect(node->document())->updateLayout(WebCore::LayoutOptions::IgnorePendingStylesheets);
-    CheckedPtr renderer = node->renderer();
+    auto& node = *core(self);
+    node.document().updateLayout(WebCore::LayoutOptions::IgnorePendingStylesheets);
+    CheckedPtr renderer = node.renderer();
     if (!renderer)
         return nil;
     Vector<WebCore::FloatQuad> quads;
@@ -389,7 +389,7 @@ id<DOMEventTarget> kit(WebCore::EventTarget* target)
 
 - (WebCore::Element*)_linkElement
 {
-    for (RefPtr node = core(self); node; node = node->parentNode()) {
+    for (auto* node = core(self); node; node = node->parentNode()) {
         if (auto* element = dynamicDowncast<WebCore::Element>(*node); element && element->isLink())
             return element;
     }
@@ -398,15 +398,15 @@ id<DOMEventTarget> kit(WebCore::EventTarget* target)
 
 - (NSURL *)hrefURL
 {
-    RefPtr link = [self _linkElement];
+    auto* link = [self _linkElement];
     if (!link)
         return nil;
-    return protect(link->document())->encodingParseURL(link->getAttribute(WebCore::HTMLNames::hrefAttr)).createNSURL().autorelease();
+    return link->document().encodingParseURL(link->getAttribute(WebCore::HTMLNames::hrefAttr)).createNSURL().autorelease();
 }
 
 - (NSString *)hrefTarget
 {
-    RefPtr link = [self _linkElement];
+    auto* link = [self _linkElement];
     if (!link)
         return nil;
     return link->getAttribute(WebCore::HTMLNames::targetAttr).createNSString().autorelease();
@@ -414,7 +414,7 @@ id<DOMEventTarget> kit(WebCore::EventTarget* target)
 
 - (CGRect)hrefFrame
 {
-    RefPtr link = [self _linkElement];
+    auto* link = [self _linkElement];
     if (!link)
         return CGRectZero;
     CheckedPtr renderer = link->renderer();
@@ -425,7 +425,7 @@ id<DOMEventTarget> kit(WebCore::EventTarget* target)
 
 - (NSString *)hrefLabel
 {
-    RefPtr link = [self _linkElement];
+    auto* link = [self _linkElement];
     if (!link)
         return nil;
     return link->textContent().createNSString().autorelease();
@@ -433,10 +433,10 @@ id<DOMEventTarget> kit(WebCore::EventTarget* target)
 
 - (NSString *)hrefTitle
 {
-    RefPtr link = [self _linkElement];
+    auto* link = [self _linkElement];
     if (!is<WebCore::HTMLElement>(link))
         return nil;
-    return protect(link->document())->displayStringModifiedByEncoding(downcast<WebCore::HTMLElement>(*link).title()).createNSString().autorelease();
+    return link->document().displayStringModifiedByEncoding(downcast<WebCore::HTMLElement>(*link).title()).createNSString().autorelease();
 }
 
 - (CGRect)boundingFrame
@@ -446,9 +446,9 @@ id<DOMEventTarget> kit(WebCore::EventTarget* target)
 
 - (WKQuad)innerFrameQuad // takes transforms into account
 {
-    Ref node = *core(self);
-    protect(node->document())->updateLayout(WebCore::LayoutOptions::IgnorePendingStylesheets);
-    CheckedPtr renderer = node->renderer();
+    auto& node = *core(self);
+    node.document().updateLayout(WebCore::LayoutOptions::IgnorePendingStylesheets);
+    CheckedPtr renderer = node.renderer();
     if (!renderer)
         return zeroQuad();
 
@@ -465,7 +465,7 @@ id<DOMEventTarget> kit(WebCore::EventTarget* target)
 
 - (float)computedFontSize
 {
-    CheckedPtr style = protect(core(self))->renderStyle();
+    CheckedPtr style = core(self)->renderStyle();
     if (!style)
         return 0.0f;
     return style->fontDescription().usedSize();
@@ -473,8 +473,8 @@ id<DOMEventTarget> kit(WebCore::EventTarget* target)
 
 - (DOMNode *)nextFocusNode
 {
-    Ref node = *core(self);
-    RefPtr page = node->document().page();
+    auto& node = *core(self);
+    RefPtr page = node.document().page();
     if (!page)
         return nil;
     return kit(page->focusController().nextFocusableElement(node).element.get());
@@ -482,8 +482,8 @@ id<DOMEventTarget> kit(WebCore::EventTarget* target)
 
 - (DOMNode *)previousFocusNode
 {
-    Ref node = *core(self);
-    RefPtr page = node->document().page();
+    auto& node = *core(self);
+    RefPtr page = node.document().page();
     if (!page)
         return nil;
     return kit(page->focusController().previousFocusableElement(node).element.get());
@@ -499,8 +499,8 @@ id<DOMEventTarget> kit(WebCore::EventTarget* target)
 
 - (NSImage *)renderedImage
 {
-    Ref node = *core(self);
-    RefPtr frame = node->document().frame();
+    auto& node = *core(self);
+    RefPtr frame = node.document().frame();
     if (!frame)
         return nil;
     return WebCore::DragController::dragImageForNode(*frame, node).takePlatformImage().autorelease();
@@ -510,9 +510,9 @@ id<DOMEventTarget> kit(WebCore::EventTarget* target)
 
 - (NSArray *)textRects
 {
-    Ref node = *core(self);
-    protect(node->document())->updateLayout(WebCore::LayoutOptions::IgnorePendingStylesheets);
-    if (!node->renderer())
+    auto& node = *core(self);
+    node.document().updateLayout(WebCore::LayoutOptions::IgnorePendingStylesheets);
+    if (!node.renderer())
         return nil;
     return createNSArray(WebCore::RenderObject::absoluteTextRects(makeRangeSelectingNodeContents(node))).autorelease();
 }
@@ -537,7 +537,7 @@ id<DOMEventTarget> kit(WebCore::EventTarget* target)
     *cgImage = nullptr;
     *rects = nullptr;
 
-    Ref node = *core(self);
+    auto& node = *core(self);
 
     constexpr OptionSet<WebCore::TextIndicatorOption> options {
         WebCore::TextIndicatorOption::TightlyFitContent,
@@ -546,7 +546,7 @@ id<DOMEventTarget> kit(WebCore::EventTarget* target)
         WebCore::TextIndicatorOption::UseBoundingRectAndPaintAllContentForComplexRanges,
         WebCore::TextIndicatorOption::IncludeMarginIfRangeMatchesSelection
     };
-    const float margin = 4 / node->document().page()->pageScaleFactor();
+    const float margin = 4 / node.document().page()->pageScaleFactor();
     auto textIndicator = WebCore::TextIndicator::createWithRange(makeRangeSelectingNodeContents(node), options, WebCore::TextIndicatorPresentationTransition::None, WebCore::FloatSize(margin, margin));
 
     if (textIndicator) {
@@ -557,14 +557,14 @@ id<DOMEventTarget> kit(WebCore::EventTarget* target)
     }
 
     if (!*cgImage) {
-        if (CheckedPtr renderer = node->renderer()) {
+        if (CheckedPtr renderer = node.renderer()) {
             WebCore::FloatRect boundingBox;
             if (renderer->isRenderImage())
                 boundingBox = downcast<WebCore::RenderImage>(*renderer).absoluteContentQuad().enclosingBoundingBox();
             else
                 boundingBox = renderer->absoluteBoundingBoxRect();
             boundingBox.inflate(margin);
-            *rects = @[makeNSArrayElement(protect(node->document().frame()->view())->contentsToWindow(WebCore::enclosingIntRect(boundingBox)))];
+            *rects = @[makeNSArrayElement(protect(node.document().frame()->view())->contentsToWindow(WebCore::enclosingIntRect(boundingBox)))];
         }
         return;
     }
@@ -573,7 +573,7 @@ id<DOMEventTarget> kit(WebCore::EventTarget* target)
     *rects = createNSArray(textIndicator->textRectsInBoundingRectCoordinates(), [&] (CGRect rect) {
         rect.origin.x += origin.x();
         rect.origin.y += origin.y();
-        return makeNSArrayElement(protect(node->document().frame()->view())->contentsToWindow(WebCore::enclosingIntRect(rect)));
+        return makeNSArrayElement(protect(node.document().frame()->view())->contentsToWindow(WebCore::enclosingIntRect(rect)));
     }).autorelease();
 }
 
@@ -587,8 +587,8 @@ id<DOMEventTarget> kit(WebCore::EventTarget* target)
 - (NSRect)boundingBox
 #endif
 {
-    auto range = makeSimpleRange(protect(*core(self)));
-    protect(range.start.document())->updateLayout(WebCore::LayoutOptions::IgnorePendingStylesheets);
+    auto range = makeSimpleRange(*core(self));
+    range.start.document().updateLayout(WebCore::LayoutOptions::IgnorePendingStylesheets);
     return unionRect(WebCore::RenderObject::absoluteTextRects(range));
 }
 
@@ -598,7 +598,7 @@ id<DOMEventTarget> kit(WebCore::EventTarget* target)
 - (CGImageRef)renderedImageForcingBlackText:(BOOL)forceBlackText
 #endif
 {
-    auto range = makeSimpleRange(protect(*core(self)));
+    auto range = makeSimpleRange(*core(self));
     RefPtr frame = range.start.document().frame();
     if (!frame)
         return nil;
@@ -617,8 +617,8 @@ id<DOMEventTarget> kit(WebCore::EventTarget* target)
 
 - (NSArray *)textRects
 {
-    auto range = makeSimpleRange(protect(*core(self)));
-    protect(range.start.document())->updateLayout(WebCore::LayoutOptions::IgnorePendingStylesheets);
+    auto range = makeSimpleRange(*core(self));
+    range.start.document().updateLayout(WebCore::LayoutOptions::IgnorePendingStylesheets);
     return createNSArray(WebCore::RenderObject::absoluteTextRects(range)).autorelease();
 }
 
@@ -639,7 +639,7 @@ id<DOMEventTarget> kit(WebCore::EventTarget* target)
 
 - (NSImage *)image
 {
-    CheckedPtr renderImage = dynamicDowncast<WebCore::RenderImage>(protect(core(self))->renderer());
+    CheckedPtr renderImage = dynamicDowncast<WebCore::RenderImage>(core(self)->renderer());
     if (!renderImage)
         return nil;
     auto drawableImage = renderImage->drawableImageForElementImage();
@@ -656,7 +656,7 @@ id<DOMEventTarget> kit(WebCore::EventTarget* target)
 
 - (CTFontRef)_font
 {
-    CheckedPtr renderer = protect(core(self))->renderer();
+    CheckedPtr renderer = core(self)->renderer();
     if (!renderer)
         return nil;
     return protect(renderer->style())->primaryFont().ctFont();
@@ -667,7 +667,7 @@ id<DOMEventTarget> kit(WebCore::EventTarget* target)
 - (NSData *)_imageTIFFRepresentation
 {
     // FIXME: Could we move this function to WebCore::Element and autogenerate?
-    CheckedPtr renderImage = dynamicDowncast<WebCore::RenderImage>(protect(core(self))->renderer());
+    CheckedPtr renderImage = dynamicDowncast<WebCore::RenderImage>(core(self)->renderer());
     if (!renderImage)
         return nil;
     auto drawableImage = renderImage->drawableImageForElementImage();
@@ -680,14 +680,14 @@ id<DOMEventTarget> kit(WebCore::EventTarget* target)
 
 - (NSURL *)_getURLAttribute:(NSString *)name
 {
-    Ref element = *core(self);
-    return protect(element->document())->encodingParseURL(element->getAttribute(name)).createNSURL().autorelease();
+    auto& element = *core(self);
+    return element.document().encodingParseURL(element.getAttribute(name)).createNSURL().autorelease();
 }
 
 - (BOOL)isFocused
 {
-    Ref element = *core(self);
-    return element->document().focusedElement() == element.ptr();
+    auto& element = *core(self);
+    return element.document().focusedElement() == &element;
 }
 
 @end
@@ -698,8 +698,8 @@ id<DOMEventTarget> kit(WebCore::EventTarget* target)
 
 - (BOOL)_mediaQueryMatchesForOrientation:(int)orientation
 {
-    Ref document = core(self)->document();
-    RefPtr frameView = document->frame() ? document->frame()->view() : nullptr;
+    auto& document = core(self)->document();
+    RefPtr frameView = document.frame() ? document.frame()->view() : nullptr;
     if (!frameView)
         return false;
     int layoutWidth = frameView->layoutWidth();
@@ -723,7 +723,7 @@ id<DOMEventTarget> kit(WebCore::EventTarget* target)
 
 - (BOOL)_mediaQueryMatches
 {
-    return protect(downcast<WebCore::HTMLLinkElement>(core(self)))->mediaAttributeMatches();
+    return downcast<WebCore::HTMLLinkElement>(core(self))->mediaAttributeMatches();
 }
 
 @end
@@ -777,7 +777,7 @@ id<DOMEventTarget> kit(WebCore::EventTarget* target)
 
 - (DOMHTMLTableCellElement *)_cellAbove
 {
-    return kit(protect(core(self))->cellAbove());
+    return kit(core(self)->cellAbove());
 }
 
 @end
@@ -819,7 +819,7 @@ WebCore::NodeFilter* core(DOMNodeFilter *wrapper)
     if (!node)
         raiseTypeErrorException();
     
-    auto result = protect(core(self))->acceptNodeRethrowingException(protect(*core(node)));
+    auto result = protect(core(self))->acceptNodeRethrowingException(*core(node));
     return result.type() == WebCore::CallbackResultType::Success ? result.releaseReturnValue() : WebCore::NodeFilter::FILTER_REJECT;
 }
 

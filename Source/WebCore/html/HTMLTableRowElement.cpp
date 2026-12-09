@@ -32,6 +32,7 @@
 #include "HTMLTableCellElement.h"
 #include "HTMLTableElement.h"
 #include "HTMLTableSectionElement.h"
+#include "JSHTMLTableRowElement.h"
 #include "NodeDocument.h"
 #include "NodeList.h"
 #include "NodeRareData.h"
@@ -40,7 +41,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLTableRowElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLTableRowElement);
 
 using namespace HTMLNames;
 
@@ -50,27 +51,27 @@ inline HTMLTableRowElement::HTMLTableRowElement(const QualifiedName& tagName, Do
     ASSERT(hasTagName(trTag));
 }
 
-Ref<HTMLTableRowElement> HTMLTableRowElement::create(Document& document)
+HTMLTableRowElement& HTMLTableRowElement::create(Document& document)
 {
-    return adoptRef(*new HTMLTableRowElement(trTag, document));
+    return *new HTMLTableRowElement(trTag, document);
 }
 
-Ref<HTMLTableRowElement> HTMLTableRowElement::create(const QualifiedName& tagName, Document& document)
+HTMLTableRowElement& HTMLTableRowElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new HTMLTableRowElement(tagName, document));
+    return *new HTMLTableRowElement(tagName, document);
 }
 
 HTMLTableRowElement::~HTMLTableRowElement() = default;
 
 const ImmutableStyleProperties* HTMLTableRowElement::additionalPresentationalHintStyle() const
 {
-    auto table = findParentTable();
+    auto* table = findParentTable();
     if (!table)
         return nullptr;
     return table->additionalRowStyle();
 }
 
-NODELETE static inline RefPtr<HTMLTableElement> findTable(const HTMLTableRowElement& row)
+NODELETE static inline HTMLTableElement* findTable(const HTMLTableRowElement& row)
 {
     auto* parent = row.parentNode();
     if (auto* table = dynamicDowncast<HTMLTableElement>(parent))
@@ -84,33 +85,33 @@ NODELETE static inline RefPtr<HTMLTableElement> findTable(const HTMLTableRowElem
 
 int HTMLTableRowElement::rowIndex() const
 {
-    auto table = findTable(*this);
+    auto* table = findTable(*this);
     if (!table)
         return -1;
 
-    auto rows = table->rows();
-    unsigned length = rows->length();
+    auto& rows = table->rows();
+    unsigned length = rows.length();
     for (unsigned i = 0; i < length; ++i) {
-        if (rows->item(i) == this)
+        if (rows.item(i) == this)
             return i;
     }
 
     return -1;
 }
 
-static inline RefPtr<HTMLCollection> findRows(const HTMLTableRowElement& row)
+static inline HTMLCollection* findRows(const HTMLTableRowElement& row)
 {
-    RefPtr parent = row.parentNode();
-    if (RefPtr section = dynamicDowncast<HTMLTableSectionElement>(parent))
-        return section->rows();
-    if (RefPtr table = dynamicDowncast<HTMLTableElement>(parent))
-        return table->rows();
+    auto* parent = row.parentNode();
+    if (auto* section = dynamicDowncast<HTMLTableSectionElement>(parent))
+        return &section->rows();
+    if (auto* table = dynamicDowncast<HTMLTableElement>(parent))
+        return &table->rows();
     return nullptr;
 }
 
 int HTMLTableRowElement::sectionRowIndex() const
 {
-    auto rows = findRows(*this);
+    auto* rows = findRows(*this);
     if (!rows)
         return -1;
 
@@ -123,20 +124,20 @@ int HTMLTableRowElement::sectionRowIndex() const
     return -1;
 }
 
-ExceptionOr<Ref<HTMLTableCellElement>> HTMLTableRowElement::insertCell(int index)
+ExceptionOr<HTMLTableCellElement&> HTMLTableRowElement::insertCell(int index)
 {
     if (index < -1)
         return Exception { ExceptionCode::IndexSizeError };
-    auto children = cells();
-    int numCells = children->length();
+    auto& children = cells();
+    int numCells = children.length();
     if (index > numCells)
         return Exception { ExceptionCode::IndexSizeError };
-    Ref cell = HTMLTableCellElement::create(tdTag, protect(document()));
+    auto& cell = HTMLTableCellElement::create(tdTag, document());
     ExceptionOr<void> result;
     if (numCells == index || index == -1)
         result = appendChild(cell);
     else
-        result = insertBefore(cell, children->item(index));
+        result = insertBefore(cell, children.item(index));
     if (result.hasException())
         return result.releaseException();
     return cell;
@@ -144,8 +145,8 @@ ExceptionOr<Ref<HTMLTableCellElement>> HTMLTableRowElement::insertCell(int index
 
 ExceptionOr<void> HTMLTableRowElement::deleteCell(int index)
 {
-    auto children = cells();
-    int numCells = children->length();
+    auto& children = cells();
+    int numCells = children.length();
     if (index == -1) {
         if (!numCells)
             return { };
@@ -153,10 +154,10 @@ ExceptionOr<void> HTMLTableRowElement::deleteCell(int index)
     }
     if (index < 0 || index >= numCells)
         return Exception { ExceptionCode::IndexSizeError };
-    return removeChild(Ref { *children->item(index) });
+    return removeChild(*children.item(index));
 }
 
-Ref<HTMLCollection> HTMLTableRowElement::cells()
+HTMLCollection& HTMLTableRowElement::cells()
 {
     return ensureRareData().ensureNodeLists().addCachedCollection<HTMLTRCellsCollection>(*this);
 }

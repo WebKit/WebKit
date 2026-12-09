@@ -28,6 +28,7 @@
 
 #include <JavaScriptCore/JSPromise.h>
 #include <JavaScriptCore/WeakGCMap.h>
+#include <WebCore/GCOwnedRef.h>
 #include <wtf/CheckedRef.h>
 #include <wtf/Forward.h>
 #include <wtf/Noncopyable.h>
@@ -65,7 +66,7 @@ private:
     void reportUnhandledRejections(UnhandledPromiseMap&&);
     void reportRejectionHandled(Ref<DOMPromise>&&);
 
-    const CheckedRef<ScriptExecutionContext> m_context;
+    SUPPRESS_UNTRACED_GC_MEMBER const GCOwnedRef<ScriptExecutionContext> m_context;
     UnhandledPromiseMap m_aboutToBeNotifiedRejectedPromises;
     JSC::WeakGCMap<JSC::JSPromise*, JSC::JSPromise> m_outstandingRejectedPromises;
 };

@@ -144,7 +144,7 @@ void WebXRWebGLSwapchain::signalEndFrame(GraphicsContextGL& gl, PlatformXR::Devi
 
 RefPtr<WebGLRenderingContextBase> WebXRWebGLSwapchain::context()
 {
-    return m_context;
+    return m_context.get();
 }
 
 std::unique_ptr<WebXRWebGLSharedImageSwapchain> WebXRWebGLSharedImageSwapchain::create(WebGLRenderingContextBase& context, SwapchainTargets targets, GCGLenum format, IntSize initialSize, bool clearOnAccess, size_t imageCount)

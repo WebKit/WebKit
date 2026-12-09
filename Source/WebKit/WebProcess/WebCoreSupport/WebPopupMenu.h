@@ -22,6 +22,7 @@
 #pragma once
 
 #include "WebPopupItem.h"
+#include <WebCore/GCPersistent.h>
 #include <WebCore/PopupMenu.h>
 #include <wtf/Forward.h>
 #include <wtf/Vector.h>
@@ -65,7 +66,7 @@ private:
     Vector<WebPopupItem> populateItems();
     void setUpPlatformData(const WebCore::IntRect& pageCoordinates, PlatformPopupMenuData&);
 
-    RefPtr<WebCore::PopupMenuClient> m_popupClient;
+    WebCore::GCPersistent<WebCore::PopupMenuClient> m_popupClient;
     WeakPtr<WebPage> m_page;
 };
 

@@ -28,11 +28,13 @@
 
 #pragma once
 
+#include "GCWeak.h"
 #include "SQLiteDatabase.h"
 #include <wtf/Deque.h>
 #include <wtf/Lock.h>
 #include <wtf/ThreadSafeWeakPtr.h>
 #include <wtf/UniqueRef.h>
+#include <wtf/WeakPtr.h>
 
 namespace WebCore {
 
@@ -49,6 +51,7 @@ class SQLTransactionCoordinator;
 class SQLTransactionErrorCallback;
 class SQLTransactionWrapper;
 class VoidCallback;
+class WeakPtrImplWithEventTargetData;
 class SecurityOriginData;
 template<typename> class ExceptionOr;
 
@@ -107,7 +110,7 @@ public:
 
     DatabaseContext& databaseContext() LIFETIME_BOUND { return m_databaseContext; }
     NODELETE DatabaseThread& databaseThread();
-    Document& document() LIFETIME_BOUND { return m_document; }
+    Document* document() const;
     void logErrorMessage(const String& message);
 
     Vector<String> tableNames();
@@ -149,7 +152,7 @@ private:
     String databaseDebugName() const;
 #endif
 
-    Ref<Document> m_document;
+    GCWeak<Document, WeakPtrImplWithEventTargetData> m_document;
     const Ref<SecurityOrigin> m_contextThreadSecurityOrigin;
     const Ref<SecurityOrigin> m_databaseThreadSecurityOrigin;
     Ref<DatabaseContext> m_databaseContext;

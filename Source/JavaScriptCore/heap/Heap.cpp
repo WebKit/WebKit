@@ -528,6 +528,11 @@ bool Heap::currentThreadAcquiredAccess() const
     }
     return m_accessHolderThreadUID.loadRelaxed() == Thread::currentSingleton().uid();
 }
+
+bool Heap::currentThreadMayAllocate() const
+{
+    return vm().currentThreadIsHoldingAPILock() || currentThreadAcquiredAccess();
+}
 #endif
 
 void Heap::releaseDelayedReleasedObjects()
@@ -909,6 +914,14 @@ void Heap::gatherVMRoots(ConservativeRoots& roots)
     UNUSED_PARAM(roots);
     UNUSED_VARIABLE(vm);
 #endif
+}
+
+void Heap::appendConservativeRootsToVerifierIfNeeded(const ConservativeRoots& conservativeRoots, RootMarkReason reason)
+{
+    if (auto* verifierVisitor = m_collector->m_verifierSlotVisitor.get()) [[unlikely]] {
+        SetRootMarkReasonScope rootScope(*verifierVisitor, reason);
+        verifierVisitor->append(conservativeRoots);
+    }
 }
 
 void Heap::beginMarking()
@@ -1387,7 +1400,7 @@ void Heap::collect(Synchronousness synchronousness, GCRequest request)
     if (!m_isSafeToCollect)
         return;
 
-    ASSERT(vm().currentThreadIsHoldingAPILock());
+    ASSERT(currentThreadMayAllocate());
     assertIsAccessHolder();
 
     // A synchronous request needs a collection that starts after it; an asynchronous one doesn't.

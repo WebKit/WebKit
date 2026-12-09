@@ -92,6 +92,13 @@ TextFieldInputType::TextFieldInputType(Type type, HTMLInputElement& element)
 
 TextFieldInputType::~TextFieldInputType()
 {
+    if (isInGCDestructor()) {
+        if (RefPtr suggestionPicker = m_suggestionPicker) {
+            suggestionPicker->close();
+            suggestionPicker->detach();
+        }
+        return;
+    }
     closeSuggestions();
     if (RefPtr suggestionPicker = m_suggestionPicker)
         suggestionPicker->detach();
@@ -100,30 +107,30 @@ TextFieldInputType::~TextFieldInputType()
 bool TextFieldInputType::isKeyboardFocusable(const FocusEventData&) const
 {
     ASSERT(element());
-    Ref element = *this->element();
+    auto& element = *this->element();
 #if PLATFORM(IOS_FAMILY)
-    if (element->isReadOnly())
+    if (element.isReadOnly())
         return false;
 #endif
-    return element->isTextFormControlFocusable();
+    return element.isTextFormControlFocusable();
 }
 
 bool TextFieldInputType::isMouseFocusable() const
 {
     ASSERT(element());
-    return protect(element())->isTextFormControlFocusable();
+    return element()->isTextFormControlFocusable();
 }
 
 bool TextFieldInputType::isEmptyValue() const
 {
-    auto innerText = innerTextElement();
+    auto* innerText = innerTextElement();
     if (!innerText) {
         if (element()->shadowRoot())
             return true; // Shadow tree is empty
         return visibleValue().isEmpty();
     }
 
-    for (auto* text = TextNodeTraversal::firstWithin(*innerText); text; text = TextNodeTraversal::next(*text, innerText.get())) {
+    for (auto* text = TextNodeTraversal::firstWithin(*innerText); text; text = TextNodeTraversal::next(*text, innerText)) {
         if (text->length())
             return false;
     }
@@ -133,8 +140,8 @@ bool TextFieldInputType::isEmptyValue() const
 bool TextFieldInputType::valueMissing(StringView value) const
 {
     ASSERT(element());
-    Ref element = *this->element();
-    return element->isMutable() && element->isRequired() && value.isEmpty();
+    auto& element = *this->element();
+    return element.isMutable() && element.isRequired() && value.isEmpty();
 }
 
 void TextFieldInputType::setValue(const String& sanitizedValue, bool valueChanged, TextFieldEventBehavior eventBehavior, TextControlSetValueSelection selection)
@@ -143,7 +150,7 @@ void TextFieldInputType::setValue(const String& sanitizedValue, bool valueChange
 
     // Grab this input element to keep reference even if JS event handler
     // changes input type.
-    Ref input = *element();
+    auto& input = *element();
 
     // We don't ask InputType::setValue to dispatch events because
     // TextFieldInputType dispatches events different way from InputType.
@@ -151,7 +158,7 @@ void TextFieldInputType::setValue(const String& sanitizedValue, bool valueChange
 
     // Visible value needs update if it differs from sanitized value, if it was set with setValue().
     // event_behavior == DispatchNoEvent usually means this call is not a user edit.
-    bool needsTextUpdate = valueChanged || (eventBehavior == TextFieldEventBehavior::DispatchNoEvent && sanitizedValue != input->innerTextValue());
+    bool needsTextUpdate = valueChanged || (eventBehavior == TextFieldEventBehavior::DispatchNoEvent && sanitizedValue != input.innerTextValue());
     if (needsTextUpdate)
         updateInnerTextValue();
     if (!valueChanged)
@@ -159,25 +166,25 @@ void TextFieldInputType::setValue(const String& sanitizedValue, bool valueChange
 
     if (selection == TextControlSetValueSelection::SetSelectionToEnd) {
         auto max = visibleValue().length();
-        if (input->focused())
-            input->setSelectionRange(max, max);
+        if (input.focused())
+            input.setSelectionRange(max, max);
         else
-            input->cacheSelectionInResponseToSetValue(max);
+            input.cacheSelectionInResponseToSetValue(max);
     }
 
     switch (eventBehavior) {
     case DispatchChangeEvent:
         // If the user is still editing this field, dispatch an input event rather than a change event.
         // The change event will be dispatched when editing finishes.
-        if (input->focused())
-            input->dispatchFormControlInputEvent();
+        if (input.focused())
+            input.dispatchFormControlInputEvent();
         else
-            input->dispatchFormControlChangeEvent();
+            input.dispatchFormControlChangeEvent();
         break;
 
     case DispatchInputAndChangeEvent: {
-        input->dispatchFormControlInputEvent();
-        input->dispatchFormControlChangeEvent();
+        input.dispatchFormControlInputEvent();
+        input.dispatchFormControlChangeEvent();
         break;
     }
 
@@ -185,8 +192,8 @@ void TextFieldInputType::setValue(const String& sanitizedValue, bool valueChange
         break;
     }
 
-    if (!input->focused())
-        input->setTextAsOfLastFormControlChangeEvent(String(sanitizedValue));
+    if (!input.focused())
+        input.setTextAsOfLastFormControlChangeEvent(String(sanitizedValue));
 
     if (UserTypingGestureIndicator::processingUserTypingGesture())
         didSetValueByUserEdit();
@@ -194,15 +201,15 @@ void TextFieldInputType::setValue(const String& sanitizedValue, bool valueChange
 
 void TextFieldInputType::handleClickEvent(MouseEvent&)
 {
-    Ref element = *this->element();
-    if (element->focused() && element->hasDataList())
+    auto& element = *this->element();
+    if (element.focused() && element.hasDataList())
         displaySuggestions(DataListSuggestionActivationType::ControlClicked);
 }
 
 void TextFieldInputType::showPicker()
 {
 #if !PLATFORM(IOS_FAMILY)
-    if (protect(element())->hasDataList())
+    if (element()->hasDataList())
         displaySuggestions(DataListSuggestionActivationType::ControlClicked);
 #endif
 }
@@ -210,16 +217,16 @@ void TextFieldInputType::showPicker()
 auto TextFieldInputType::handleKeydownEvent(KeyboardEvent& event) -> ShouldCallBaseEventHandler
 {
     ASSERT(element());
-    Ref element = *this->element();
-    if (!element->focused())
+    auto& element = *this->element();
+    if (!element.focused())
         return ShouldCallBaseEventHandler::Yes;
     const String& key = event.keyIdentifier();
     if (RefPtr suggestionPicker = m_suggestionPicker; suggestionPicker && (key == "Enter"_s || key == "Up"_s || key == "Down"_s || key == "U+001B"_s)) {
         suggestionPicker->handleKeydownWithIdentifier(key);
         event.setDefaultHandled();
     }
-    RefPtr frame = element->document().frame();
-    if (frame && protect(frame->editor())->doTextFieldCommandFromEvent(element.get(), &event))
+    RefPtr frame = element.document().frame();
+    if (frame && protect(frame->editor())->doTextFieldCommandFromEvent(element, &event))
         event.setDefaultHandled();
     return ShouldCallBaseEventHandler::Yes;
 }
@@ -227,7 +234,7 @@ auto TextFieldInputType::handleKeydownEvent(KeyboardEvent& event) -> ShouldCallB
 void TextFieldInputType::handleKeydownEventForSpinButton(KeyboardEvent& event)
 {
     ASSERT(element());
-    if (!protect(element())->isMutable())
+    if (!element()->isMutable())
         return;
     if (m_suggestionPicker)
         return;
@@ -251,7 +258,7 @@ void TextFieldInputType::forwardEvent(Event& event)
     if (isFocusEvent || isBlurEvent)
         capsLockStateMayHaveChanged();
     if (event.isMouseEvent() || isFocusEvent || isBlurEvent)
-        protect(element())->forwardEvent(event);
+        element()->forwardEvent(event);
 }
 
 void TextFieldInputType::elementDidBlur()
@@ -289,16 +296,16 @@ void TextFieldInputType::handleFocusEvent(Node* oldFocusedNode, FocusDirection)
 {
     ASSERT(element());
     ASSERT_UNUSED(oldFocusedNode, oldFocusedNode != element());
-    Ref element = *this->element();
-    if (RefPtr frame = element->document().frame())
-        protect(frame->editor())->textFieldDidBeginEditing(element.get());
+    auto& element = *this->element();
+    if (RefPtr frame = element.document().frame())
+        protect(frame->editor())->textFieldDidBeginEditing(element);
 }
 
 void TextFieldInputType::handleBlurEvent()
 {
     InputType::handleBlurEvent();
     ASSERT(element());
-    protect(element())->endEditing();
+    element()->endEditing();
 }
 
 bool TextFieldInputType::shouldSubmitImplicitly(Event& event)
@@ -311,19 +318,19 @@ bool TextFieldInputType::shouldSubmitImplicitly(Event& event)
 RenderPtr<RenderElement> TextFieldInputType::createInputRenderer(UniqueRef<Style::ComputedStyle>&& style)
 {
     ASSERT(element());
-    return createRenderer<RenderTextControlSingleLine>(RenderObject::Type::TextControlSingleLine, *protect(element()), WTF::move(style));
+    return createRenderer<RenderTextControlSingleLine>(RenderObject::Type::TextControlSingleLine, *element(), WTF::move(style));
 }
 
 bool TextFieldInputType::shouldHaveSpinButton() const
 {
     ASSERT(element());
-    return RenderTheme::singleton().shouldHaveSpinButton(*protect(element()));
+    return RenderTheme::singleton().shouldHaveSpinButton(*element());
 }
 
 bool TextFieldInputType::shouldHaveCapsLockIndicator() const
 {
     ASSERT(element());
-    return RenderTheme::singleton().shouldHaveCapsLockIndicator(*protect(element()));
+    return RenderTheme::singleton().shouldHaveCapsLockIndicator(*element());
 }
 
 void TextFieldInputType::createShadowSubtree()
@@ -339,21 +346,21 @@ void TextFieldInputType::createShadowSubtree()
     ASSERT(!m_capsLockIndicator);
     ASSERT(!m_autoFillButton);
 
-    Ref element = *this->element();
-    Ref document = element->document();
+    auto& element = *this->element();
+    auto& document = element.document();
     bool shouldHaveSpinButton = this->shouldHaveSpinButton();
     bool shouldHaveCapsLockIndicator = this->shouldHaveCapsLockIndicator();
     bool shouldDrawAutoFillButton = this->shouldDrawAutoFillButton();
-    bool hasDataList = element->hasDataList();
+    bool hasDataList = element.hasDataList();
     bool createsContainer = shouldHaveSpinButton || shouldHaveCapsLockIndicator || shouldDrawAutoFillButton || hasDataList || needsContainer();
 
-    Ref innerText = TextControlInnerTextElement::create(document, element->isInnerTextElementEditable());
-    m_innerText = innerText.copyRef();
+    auto& innerText = TextControlInnerTextElement::create(document, element.isInnerTextElementEditable());
+    m_innerText = &innerText;
 
-    Ref shadowRoot = *element->userAgentShadowRoot();
+    auto& shadowRoot = *element.userAgentShadowRoot();
     ScriptDisallowedScope::EventAllowedScope eventAllowedScope { shadowRoot };
     if (!createsContainer) {
-        shadowRoot->appendChild(ContainerNode::ChildChange::Source::Parser, innerText);
+        shadowRoot.appendChild(ContainerNode::ChildChange::Source::Parser, innerText);
         updatePlaceholderText();
         updateInnerTextValue();
         return;
@@ -364,20 +371,22 @@ void TextFieldInputType::createShadowSubtree()
     updateInnerTextValue();
 
     if (shouldHaveSpinButton) {
-        Ref innerSpinButton = SpinButtonElement::create(document, *this);
-        m_innerSpinButton = innerSpinButton.copyRef();
-        RefPtr { m_container }->appendChild(ContainerNode::ChildChange::Source::Parser, innerSpinButton);
+        auto& innerSpinButton = SpinButtonElement::create(document, *this);
+        m_innerSpinButton = &innerSpinButton;
+        if (auto* container = m_container.get())
+            container->appendChild(ContainerNode::ChildChange::Source::Parser, innerSpinButton);
     }
 
     if (shouldHaveCapsLockIndicator) {
-        Ref capsLockIndicator = HTMLDivElement::create(document);
-        m_capsLockIndicator = capsLockIndicator.copyRef();
-        RefPtr { m_container }->appendChild(ContainerNode::ChildChange::Source::Parser, capsLockIndicator);
+        auto& capsLockIndicator = HTMLDivElement::create(document);
+        m_capsLockIndicator = &capsLockIndicator;
+        if (auto* container = m_container.get())
+            container->appendChild(ContainerNode::ChildChange::Source::Parser, capsLockIndicator);
 
-        capsLockIndicator->setUserAgentPart(UserAgentParts::webkitCapsLockIndicator());
+        capsLockIndicator.setUserAgentPart(UserAgentParts::webkitCapsLockIndicator());
 
         bool shouldDrawCapsLockIndicator = this->shouldDrawCapsLockIndicator();
-        capsLockIndicator->setInlineStyleProperty(CSSPropertyID::Display, shouldDrawCapsLockIndicator ? CSSValueID::Block : CSSValueID::None, IsImportant::Yes);
+        capsLockIndicator.setInlineStyleProperty(CSSPropertyID::Display, shouldDrawCapsLockIndicator ? CSSValueID::Block : CSSValueID::None, IsImportant::Yes);
     }
 
     updateAutoFillButton();
@@ -395,9 +404,9 @@ HTMLElement* TextFieldInputType::innerBlockElement() const
     return m_innerBlock.get();
 }
 
-RefPtr<TextControlInnerTextElement> TextFieldInputType::innerTextElement() const
+TextControlInnerTextElement* TextFieldInputType::innerTextElement() const
 {
-    return m_innerText;
+    return m_innerText.get();
 }
 
 HTMLElement* TextFieldInputType::innerSpinButtonElement() const
@@ -425,10 +434,10 @@ void TextFieldInputType::removeShadowSubtree()
         innerSpinButton->removeSpinButtonOwner();
     m_innerSpinButton = nullptr;
     m_capsLockIndicator = nullptr;
-    if (RefPtr autoFillButton = m_autoFillButton.get())
+    if (auto* autoFillButton = m_autoFillButton.get())
         autoFillButton->removeOwner();
     m_autoFillButton = nullptr;
-    if (RefPtr dataListDropdownIndicator = m_dataListDropdownIndicator)
+    if (auto* dataListDropdownIndicator = m_dataListDropdownIndicator.get())
         dataListDropdownIndicator->removeOwner();
     m_dataListDropdownIndicator = nullptr;
     m_container = nullptr;
@@ -448,7 +457,7 @@ void TextFieldInputType::disabledStateChanged()
     if (!hasCreatedShadowSubtree())
         return;
 
-    if (RefPtr innerSpinButton = m_innerSpinButton)
+    if (auto* innerSpinButton = m_innerSpinButton.get())
         innerSpinButton->releaseCapture();
     capsLockStateMayHaveChanged();
     updateAutoFillButton();
@@ -459,7 +468,7 @@ void TextFieldInputType::readOnlyStateChanged()
     if (!hasCreatedShadowSubtree())
         return;
 
-    if (RefPtr innerSpinButton = m_innerSpinButton)
+    if (auto* innerSpinButton = m_innerSpinButton.get())
         innerSpinButton->releaseCapture();
     capsLockStateMayHaveChanged();
     updateAutoFillButton();
@@ -472,13 +481,17 @@ void TextFieldInputType::createDataListDropdownIndicator()
         createContainer();
     if (!element())
         return;
-    
-    ScriptDisallowedScope::EventAllowedScope allowedScope(*m_container);
-    Ref dataListDropdownIndicator = DataListButtonElement::create(protect(element()->document()).get(), *this);
-    m_dataListDropdownIndicator = dataListDropdownIndicator.copyRef();
-    RefPtr { m_container }->appendChild(dataListDropdownIndicator);
-    dataListDropdownIndicator->setUserAgentPart(UserAgentParts::webkitListButton());
-    dataListDropdownIndicator->setInlineStyleProperty(CSSPropertyID::Display, CSSValueID::None, IsImportant::Yes);
+
+    auto* container = m_container.get();
+    if (!container)
+        return;
+
+    ScriptDisallowedScope::EventAllowedScope allowedScope(*container);
+    auto& dataListDropdownIndicator = DataListButtonElement::create(element()->document(), *this);
+    m_dataListDropdownIndicator = &dataListDropdownIndicator;
+    container->appendChild(dataListDropdownIndicator);
+    dataListDropdownIndicator.setUserAgentPart(UserAgentParts::webkitListButton());
+    dataListDropdownIndicator.setInlineStyleProperty(CSSPropertyID::Display, CSSValueID::None, IsImportant::Yes);
 }
 
 static ValueOrReference<String> limitLength(const String& string LIFETIME_BOUND, unsigned maxLength)
@@ -582,13 +595,13 @@ ValueOrReference<String> TextFieldInputType::sanitizeValue(const String& propose
 void TextFieldInputType::handleBeforeTextInsertedEvent(BeforeTextInsertedEvent& event)
 {
     ASSERT(element());
-    Ref element = *this->element();
+    auto& element = *this->element();
     // Make sure that the text to be inserted will not violate the maxLength.
 
     // We use RenderTextControlSingleLine::text() instead of InputElement::value()
     // because they can be mismatched by sanitizeValue() in
     // HTMLInputElement::subtreeHasChanged() in some cases.
-    auto innerText = element->innerTextValue();
+    auto innerText = element.innerTextValue();
     unsigned oldLength = innerText.length();
 
     // selectionLength represents the selection length of this text field to be
@@ -597,17 +610,17 @@ void TextFieldInputType::handleBeforeTextInsertedEvent(BeforeTextInsertedEvent& 
     // selection length. The selection is the source of text drag-and-drop in
     // that case, and nothing in the text field will be removed.
     unsigned selectionLength = 0;
-    if (element->focused()) {
-        ASSERT(enclosingTextFormControl(element->document().frame()->selection().selection().start()) == element.ptr());
-        unsigned selectionStart = element->selectionStart();
-        ASSERT(selectionStart <= element->selectionEnd());
-        selectionLength = element->selectionEnd() - selectionStart;
+    if (element.focused()) {
+        ASSERT(enclosingTextFormControl(element.document().frame()->selection().selection().start()) == &element);
+        unsigned selectionStart = element.selectionStart();
+        ASSERT(selectionStart <= element.selectionEnd());
+        selectionLength = element.selectionEnd() - selectionStart;
     }
     ASSERT(oldLength >= selectionLength);
 
     // Selected characters will be removed by the next text event.
     unsigned baseLength = oldLength - selectionLength;
-    unsigned maxLength = isTextType() ? element->effectiveMaxLength() : HTMLInputElement::maxEffectiveLength;
+    unsigned maxLength = isTextType() ? element.effectiveMaxLength() : HTMLInputElement::maxEffectiveLength;
     unsigned appendableLength = maxLength > baseLength ? maxLength - baseLength : 0;
 
     // Truncate the inserted text to avoid violating the maxLength and other constraints.
@@ -637,34 +650,35 @@ void TextFieldInputType::updatePlaceholderText()
     if (!supportsPlaceholder())
         return;
 
-    Ref element = *this->element();
-    if (!element->hasAttributeWithoutSynchronization(placeholderAttr)) {
-        if (RefPtr placeholder = std::exchange(m_placeholder, nullptr))
+    auto& element = *this->element();
+    if (!element.hasAttributeWithoutSynchronization(placeholderAttr)) {
+        if (auto* placeholder = std::exchange(m_placeholder, nullptr).get())
             placeholder->remove();
         return;
     }
-    auto placeholderText = element->placeholder();
+    auto placeholderText = element.placeholder();
     if (!m_placeholder) {
-        Ref placeholder = TextControlPlaceholderElement::create(protect(element->document()));
-        m_placeholder = placeholder.copyRef();
-        if (RefPtr container = m_container)
-            protect(element->userAgentShadowRoot())->insertBefore(placeholder, container);
+        auto& placeholder = TextControlPlaceholderElement::create(element.document());
+        m_placeholder = &placeholder;
+        if (auto* container = m_container.get())
+            element.userAgentShadowRoot()->insertBefore(placeholder, container);
         else
-            protect(element->userAgentShadowRoot())->insertBefore(placeholder, innerTextElement());
+            element.userAgentShadowRoot()->insertBefore(placeholder, innerTextElement());
     }
-    RefPtr { m_placeholder }->setInnerText(WTF::move(placeholderText));
+    if (auto* placeholder = m_placeholder.get())
+        placeholder->setInnerText(WTF::move(placeholderText));
 }
 
 bool TextFieldInputType::appendFormData(DOMFormData& formData) const
 {
     InputType::appendFormData(formData);
     ASSERT(element());
-    Ref element = *this->element();
+    auto& element = *this->element();
     // FIXME: should type=number be TextFieldInputType to begin with?
-    if (element->isNumberField())
+    if (element.isNumberField())
         return true;
-    if (auto& dirname = element->attributeWithoutSynchronization(dirnameAttr); !dirname.isNull())
-        formData.append(dirname, element->directionForFormData());
+    if (auto& dirname = element.attributeWithoutSynchronization(dirnameAttr); !dirname.isNull())
+        formData.append(dirname, element.directionForFormData());
     return true;
 }
 
@@ -676,8 +690,8 @@ String TextFieldInputType::convertFromVisibleValue(const String& visibleValue) c
 void TextFieldInputType::subtreeHasChanged()
 {
     ASSERT(element());
-    Ref element = *this->element();
-    element->setChangedSinceLastFormControlChangeEvent(true);
+    auto& element = *this->element();
+    element.setChangedSinceLastFormControlChangeEvent(true);
 
     // We don't need to call sanitizeUserInputValue() function here because
     // HTMLInputElement::handleBeforeTextInsertedEvent() has already called
@@ -689,13 +703,13 @@ void TextFieldInputType::subtreeHasChanged()
     // user input in order to retain parity between what's in the model and
     // what's on the screen. Otherwise, we retain the sanitization process for
     // backward compatibility. https://bugs.webkit.org/show_bug.cgi?id=150346
-    auto innerText = convertFromVisibleValue(element->innerTextValue());
+    auto innerText = convertFromVisibleValue(element.innerTextValue());
     if (!supportsSelectionAPI())
         innerText = sanitizeValue(innerText);
-    element->setValueFromRenderer(innerText);
-    element->updatePlaceholderVisibility();
+    element.setValueFromRenderer(innerText);
+    element.updatePlaceholderVisibility();
     // Recalc for :invalid change.
-    element->invalidateStyleForSubtree();
+    element.invalidateStyleForSubtree();
 
     didSetValueByUserEdit();
 }
@@ -703,12 +717,12 @@ void TextFieldInputType::subtreeHasChanged()
 void TextFieldInputType::didSetValueByUserEdit()
 {
     ASSERT(element());
-    Ref element = *this->element();
-    if (!element->focused())
+    auto& element = *this->element();
+    if (!element.focused())
         return;
-    if (RefPtr frame = element->document().frame())
-        protect(frame->editor())->textDidChangeInTextField(element.get());
-    if (element->hasDataList())
+    if (RefPtr frame = element.document().frame())
+        protect(frame->editor())->textDidChangeInTextField(element);
+    if (element.hasDataList())
         displaySuggestions(DataListSuggestionActivationType::TextChanged);
 }
 
@@ -725,43 +739,43 @@ void TextFieldInputType::spinButtonStepUp()
 void TextFieldInputType::updateInnerTextValue()
 {
     ASSERT(element());
-    Ref element = *this->element();
-    if (!element->formControlValueMatchesRenderer()) {
+    auto& element = *this->element();
+    if (!element.formControlValueMatchesRenderer()) {
         // Update the renderer value if the formControlValueMatchesRenderer() flag is false.
         // It protects an unacceptable renderer value from being overwritten with the DOM value.
-        element->setInnerTextValue(visibleValue());
-        element->updatePlaceholderVisibility();
+        element.setInnerTextValue(visibleValue());
+        element.updatePlaceholderVisibility();
     }
 }
 
 void TextFieldInputType::focusAndSelectSpinButtonOwner()
 {
     ASSERT(element());
-    Ref<HTMLInputElement> input(*element());
-    input->focus();
-    input->select();
+    HTMLInputElement& input = *element();
+    input.focus();
+    input.select();
 }
 
 bool TextFieldInputType::shouldSpinButtonRespondToMouseEvents() const
 {
     ASSERT(element());
-    return protect(element())->isMutable();
+    return element()->isMutable();
 }
 
 bool TextFieldInputType::shouldDrawCapsLockIndicator() const
 {
     ASSERT(element());
-    Ref element = *this->element();
-    if (element->document().focusedElement() != element.ptr())
+    auto& element = *this->element();
+    if (element.document().focusedElement() != &element)
         return false;
 
-    if (!element->isMutable())
+    if (!element.isMutable())
         return false;
 
-    if (element->hasAutofillStrongPasswordButton())
+    if (element.hasAutofillStrongPasswordButton())
         return false;
 
-    RefPtr frame = element->document().frame();
+    RefPtr frame = element.document().frame();
     if (!frame)
         return false;
 
@@ -773,7 +787,7 @@ bool TextFieldInputType::shouldDrawCapsLockIndicator() const
 
 void TextFieldInputType::capsLockStateMayHaveChanged()
 {
-    RefPtr capsLockIndicator = m_capsLockIndicator;
+    auto* capsLockIndicator = m_capsLockIndicator.get();
     if (!capsLockIndicator)
         return;
 
@@ -787,31 +801,31 @@ void TextFieldInputType::capsLockStateMayHaveChanged()
     // Showing or hiding the caps lock indicator resizes the inner text, which may move the selection
     // out of view (say, the caret was after the last character in the text field). Reveal it again
     // once layout is up to date.
-    Ref element = *this->element();
-    if (element->document().focusedElement() != element.ptr())
+    auto& element = *this->element();
+    if (element.document().focusedElement() != &element)
         return;
-    if (RefPtr frame = element->document().frame(); frame && frame->selection().isFocusedAndActive())
+    if (RefPtr frame = element.document().frame(); frame && frame->selection().isFocusedAndActive())
         protect(frame->selection())->setNeedsSelectionUpdate(FrameSelection::RevealSelectionAfterUpdate::Forced);
 }
 
 bool TextFieldInputType::shouldDrawAutoFillButton() const
 {
     ASSERT(element());
-    Ref element = *this->element();
-    return element->isMutable() && element->autofillButtonType() != AutoFillButtonType::None;
+    auto& element = *this->element();
+    return element.isMutable() && element.autofillButtonType() != AutoFillButtonType::None;
 }
 
 void TextFieldInputType::autoFillButtonElementWasClicked()
 {
-    RefPtr element = this->element();
+    auto* element = this->element();
     ASSERT(element);
     RefPtr page = element->document().page();
     if (!page)
         return;
 
-    auto event = Event::create(eventNames().webkitautofillrequestEvent, Event::CanBubble::No, Event::IsCancelable::No, Event::IsComposed::Yes);
-    event->setIsAutofillEvent();
-    element->dispatchEvent(WTF::move(event));
+    auto& event = Event::create(eventNames().webkitautofillrequestEvent, Event::CanBubble::No, Event::IsCancelable::No, Event::IsComposed::Yes);
+    event.setIsAutofillEvent();
+    element->dispatchEvent(event);
 
     page->chrome().client().handleAutoFillButtonClick(*element);
 }
@@ -821,29 +835,30 @@ void TextFieldInputType::createContainer(PreserveSelectionRange preserveSelectio
     ASSERT(!m_container);
     ASSERT(element());
 
-    Ref element = *this->element();
-    Ref shadowRoot = *element->userAgentShadowRoot();
+    auto& element = *this->element();
+    auto& shadowRoot = *element.userAgentShadowRoot();
     ScriptDisallowedScope::EventAllowedScope allowedScope(shadowRoot);
 
-    Ref document = element->document();
+    auto& document = element.document();
     // FIXME: <https://webkit.org/b/245977> Suppress selectionchange events during subtree modification.
     std::optional<std::tuple<unsigned, unsigned, TextFieldSelectionDirection>> selectionState;
-    if (preserveSelection == PreserveSelectionRange::Yes && enclosingTextFormControl(document->selection().selection().start()) == element.ptr())
-        selectionState = { element->selectionStart(), element->selectionEnd(), element->computeSelectionDirection() };
+    if (preserveSelection == PreserveSelectionRange::Yes && enclosingTextFormControl(document.selection().selection().start()) == &element)
+        selectionState = { element.selectionStart(), element.selectionEnd(), element.computeSelectionDirection() };
 
-    Ref container = TextControlInnerContainer::create(document);
-    m_container = container.copyRef();
-    shadowRoot->appendChild(container);
-    container->setUserAgentPart(UserAgentParts::webkitTextfieldDecorationContainer());
+    auto& container = TextControlInnerContainer::create(document);
+    m_container = &container;
+    shadowRoot.appendChild(container);
+    container.setUserAgentPart(UserAgentParts::webkitTextfieldDecorationContainer());
 
-    Ref innerBlock = TextControlInnerElement::create(document);
-    m_innerBlock = innerBlock.copyRef();
-    RefPtr { m_container }->appendChild(innerBlock);
-    innerBlock->appendChild(Ref { *m_innerText });
+    auto& innerBlock = TextControlInnerElement::create(document);
+    m_innerBlock = &innerBlock;
+    container.appendChild(innerBlock);
+    if (auto* innerText = m_innerText.get())
+        innerBlock.appendChild(*innerText);
 
     if (selectionState) {
-        document->queueTask(TaskSource::DOMManipulation, [selectionState = *selectionState, weakElement = WeakPtr { element }] {
-            RefPtr element = weakElement.get();
+        document.queueTask(TaskSource::DOMManipulation, [selectionState = *selectionState, weakElement = GCWeak { element }] {
+            auto* element = weakElement.get();
             if (!element || !element->focused())
                 return;
 
@@ -865,14 +880,15 @@ void TextFieldInputType::createAutoFillButton(AutoFillButtonType autoFillButtonT
         return;
 
     ASSERT(element());
-    Ref autoFillButton = AutoFillButtonElement::create(protect(element()->document()).get(), *this);
-    m_autoFillButton = autoFillButton.copyRef();
-    RefPtr { m_container }->appendChild(autoFillButton);
+    auto& autoFillButton = AutoFillButtonElement::create(element()->document(), *this);
+    m_autoFillButton = &autoFillButton;
+    if (auto* container = m_container.get())
+        container->appendChild(autoFillButton);
 
-    autoFillButton->setUserAgentPart(autoFillButtonTypeToAutoFillButtonPseudoClassName(autoFillButtonType));
-    autoFillButton->setAttributeWithoutSynchronization(roleAttr, HTMLNames::buttonTag->localName());
-    autoFillButton->setAttributeWithoutSynchronization(aria_labelAttr, AtomString { autoFillButtonTypeToAccessibilityLabel(autoFillButtonType) });
-    autoFillButton->setTextContent(autoFillButtonTypeToAutoFillButtonText(autoFillButtonType));
+    autoFillButton.setUserAgentPart(autoFillButtonTypeToAutoFillButtonPseudoClassName(autoFillButtonType));
+    autoFillButton.setAttributeWithoutSynchronization(roleAttr, HTMLNames::buttonTag->localName());
+    autoFillButton.setAttributeWithoutSynchronization(aria_labelAttr, AtomString { autoFillButtonTypeToAccessibilityLabel(autoFillButtonType) });
+    autoFillButton.setTextContent(autoFillButtonTypeToAutoFillButtonText(autoFillButtonType));
 }
 
 void TextFieldInputType::updateAutoFillButton()
@@ -891,7 +907,9 @@ void TextFieldInputType::updateAutoFillButton()
         auto autoFillButtonType = element()->autofillButtonType();
         if (!m_autoFillButton)
             createAutoFillButton(autoFillButtonType);
-        Ref autoFillButton = *m_autoFillButton;
+        auto* autoFillButton = m_autoFillButton.get();
+        if (!autoFillButton)
+            return;
 
         auto part = autoFillButton->userAgentPart();
         bool shouldUpdateAutoFillButtonType = isAutoFillButtonTypeChanged(part, autoFillButtonType);
@@ -904,7 +922,7 @@ void TextFieldInputType::updateAutoFillButton()
         return;
     }
     
-    if (RefPtr autoFillButton = m_autoFillButton)
+    if (auto* autoFillButton = m_autoFillButton.get())
         autoFillButton->setInlineStyleProperty(CSSPropertyID::Display, CSSValueID::None, IsImportant::Yes);
 }
 
@@ -917,10 +935,11 @@ void TextFieldInputType::dataListMayHaveChanged()
 
     if (!m_dataListDropdownIndicator)
         createDataListDropdownIndicator();
-    RefPtr element = this->element();
+    auto* element = this->element();
     if (!element)
         return;
-    RefPtr { m_dataListDropdownIndicator }->setInlineStyleProperty(CSSPropertyID::Display, element->list() ? CSSValueID::Block : CSSValueID::None, IsImportant::Yes);
+    if (auto* dataListDropdownIndicator = m_dataListDropdownIndicator.get())
+        dataListDropdownIndicator->setInlineStyleProperty(CSSPropertyID::Display, element->list() ? CSSValueID::Block : CSSValueID::None, IsImportant::Yes);
     if (element->hasDataList() && element->focused())
         displaySuggestions(DataListSuggestionActivationType::DataListMayHaveChanged);
 }
@@ -932,11 +951,11 @@ HTMLElement* TextFieldInputType::dataListButtonElement() const
 
 void TextFieldInputType::dataListButtonElementWasClicked()
 {
-    Ref<HTMLInputElement> input(*element());
-    if (input->hasDataList()) {
+    HTMLInputElement& input = *element();
+    if (input.hasDataList()) {
         m_isFocusingWithDataListDropdown = true;
         unsigned max = visibleValue().length();
-        input->setSelectionRange(max, max);
+        input.setSelectionRange(max, max);
         m_isFocusingWithDataListDropdown = false;
 
         displaySuggestions(DataListSuggestionActivationType::IndicatorClicked);
@@ -947,13 +966,13 @@ IntRect TextFieldInputType::elementRectInMainFrameViewCoordinates() const
 {
     if (!element()->renderer())
         return IntRect();
-    Ref element = *this->element();
-    return protect(element->document().view())->contentsToMainFrameView(protect(element->renderer())->absoluteBoundingBoxRect());
+    auto& element = *this->element();
+    return protect(element.document().view())->contentsToMainFrameView(protect(element.renderer())->absoluteBoundingBoxRect());
 }
 
 std::optional<FrameIdentifier> TextFieldInputType::rootFrameID() const
 {
-    RefPtr element = this->element();
+    auto* element = this->element();
     if (!element)
         return std::nullopt;
     RefPtr view = element->document().view();
@@ -969,22 +988,22 @@ Vector<DataListSuggestion> TextFieldInputType::suggestions()
     Vector<DataListSuggestion> suggestions;
     Vector<DataListSuggestion> matchesContainingValue;
 
-    Ref element = *this->element();
-    String elementValue = element->value();
+    auto& element = *this->element();
+    String elementValue = element.value();
 
     if (!m_cachedSuggestions.first.isNull() && equalIgnoringASCIICase(m_cachedSuggestions.first, elementValue))
         return m_cachedSuggestions.second;
 
-    RefPtr page = element->document().page();
+    RefPtr page = element.document().page();
     bool canShowLabels = page && page->chrome().client().canShowDataListSuggestionLabels();
-    if (RefPtr dataList = element->dataList()) {
-        for (Ref option : dataList->suggestions()) {
+    if (auto* dataList = element.dataList()) {
+        for (auto& option : dataList->suggestions()) {
             DataListSuggestion suggestion;
-            suggestion.value = option->value();
-            if (!element->isValidValue(suggestion.value))
+            suggestion.value = option.value();
+            if (!element.isValidValue(suggestion.value))
                 continue;
             suggestion.value = sanitizeValue(suggestion.value);
-            suggestion.label = option->label();
+            suggestion.label = option.label();
             if (suggestion.value == suggestion.label)
                 suggestion.label = { };
 
@@ -1003,7 +1022,7 @@ Vector<DataListSuggestion> TextFieldInputType::suggestions()
 
 void TextFieldInputType::didSelectDataListOption(const String& selectedOption)
 {
-    protect(element())->setValue(selectedOption, DispatchInputAndChangeEvent);
+    element()->setValue(selectedOption, DispatchInputAndChangeEvent);
 }
 
 void TextFieldInputType::didCloseSuggestions()
@@ -1018,8 +1037,8 @@ void TextFieldInputType::didCloseSuggestions()
 
 void TextFieldInputType::displaySuggestions(DataListSuggestionActivationType type)
 {
-    Ref element = *this->element();
-    if (element->isDisabledFormControl() || !element->renderer())
+    auto& element = *this->element();
+    if (element.isDisabledFormControl() || !element.renderer())
         return;
 
     if (!UserGestureIndicator::processingUserGesture() && !(type == DataListSuggestionActivationType::TextChanged || type == DataListSuggestionActivationType::DataListMayHaveChanged))
@@ -1047,7 +1066,7 @@ void TextFieldInputType::setPopupIsVisible(bool visible)
 {
     if (m_popupIsVisible == visible || !element())
         return;
-    Style::PseudoClassChangeInvalidation styleInvalidation(*protect(element()), CSSSelector::PseudoClass::Open, visible);
+    Style::PseudoClassChangeInvalidation styleInvalidation(*element(), CSSSelector::PseudoClass::Open, visible);
     m_popupIsVisible = visible;
 }
 

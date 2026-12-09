@@ -68,11 +68,11 @@ bool ImageInputType::isFormDataAppendable() const
 bool ImageInputType::appendFormData(DOMFormData& formData) const
 {
     ASSERT(element());
-    Ref element = *this->element();
-    if (!element->isActivatedSubmit())
+    auto& element = *this->element();
+    if (!element.isActivatedSubmit())
         return false;
 
-    auto& name = element->name();
+    AtomString name = element.name();
     if (name.isEmpty()) {
         formData.append("x"_s, String::number(m_clickLocation.x()));
         formData.append("y"_s, String::number(m_clickLocation.y()));
@@ -88,24 +88,22 @@ bool ImageInputType::appendFormData(DOMFormData& formData) const
 void ImageInputType::handleDOMActivateEvent(Event& event)
 {
     ASSERT(element());
-    Ref element = *this->element();
-    if (element->isDisabledFormControl() || !element->form())
+    auto& element = *this->element();
+    if (element.isDisabledFormControl() || !element.form())
         return;
 
-    Ref protectedForm = *element->form();
-
     m_clickLocation = IntPoint();
-    if (RefPtr mouseEvent = dynamicDowncast<MouseEvent>(event.underlyingEvent())) {
+    if (auto* mouseEvent = dynamicDowncast<MouseEvent>(event.underlyingEvent())) {
         if (!mouseEvent->isSimulated())
             m_clickLocation = IntPoint(mouseEvent->offsetX(), mouseEvent->offsetY());
     }
 
     // Update layout before processing form actions in case the style changes
     // the Form or button relationships.
-    protect(element->document())->updateLayoutIgnorePendingStylesheets();
+    element.document().updateLayoutIgnorePendingStylesheets();
 
-    if (RefPtr currentForm = element->form())
-        currentForm->submitIfPossible(&event, element.ptr()); // Event handlers can run.
+    if (auto* currentForm = element.form())
+        currentForm->submitIfPossible(&event, &element); // Event handlers can run.
 
     event.setDefaultHandled();
 }
@@ -113,16 +111,16 @@ void ImageInputType::handleDOMActivateEvent(Event& event)
 RenderPtr<RenderElement> ImageInputType::createInputRenderer(UniqueRef<Style::ComputedStyle>&& style)
 {
     ASSERT(element());
-    return createRenderer<RenderImage>(RenderObject::Type::Image, *protect(element()), WTF::move(style));
+    return createRenderer<RenderImage>(RenderObject::Type::Image, *element(), WTF::move(style));
 }
 
 void ImageInputType::attributeChanged(const QualifiedName& name)
 {
     if (name == altAttr) {
-        if (RefPtr element = this->element())
+        if (auto* element = this->element())
             element->invalidateRendererState();
     } else if (name == srcAttr) {
-        if (RefPtr element = this->element()) {
+        if (auto* element = this->element()) {
             if (element->renderer())
                 protect(element->ensureImageLoader())->updateFromElementIgnoringPreviousError();
         }
@@ -135,7 +133,7 @@ void ImageInputType::attach()
     BaseButtonInputType::attach();
 
     ASSERT(element());
-    Ref imageLoader = protect(element())->ensureImageLoader();
+    Ref imageLoader = element()->ensureImageLoader();
     imageLoader->updateFromElement();
 
     CheckedPtr renderer = downcast<RenderImage>(element()->renderer());
@@ -170,27 +168,27 @@ bool ImageInputType::shouldRespectHeightAndWidthAttributes()
 
 static NaturalDimensions imageNaturalDimensions(const HTMLInputElement& element, const Image& image)
 {
-    Ref document = element.document();
-    return image.naturalDimensions(ImageRenditionOptions::forStyle(document, protect(element.renderStyle()), document->encodingParseURL(element.imageSourceURL())));
+    auto& document = element.document();
+    return image.naturalDimensions(ImageRenditionOptions::forStyle(document, protect(element.renderStyle()), document.encodingParseURL(element.imageSourceURL())));
 }
 
 unsigned ImageInputType::height() const
 {
     ASSERT(element());
-    Ref element = *this->element();
+    auto& element = *this->element();
 
-    protect(element->document())->updateLayout({ LayoutOptions::TreatContentVisibilityHiddenAsVisible, LayoutOptions::TreatContentVisibilityAutoAsVisible }, element.ptr());
+    element.document().updateLayout({ LayoutOptions::TreatContentVisibilityHiddenAsVisible, LayoutOptions::TreatContentVisibilityAutoAsVisible }, &element);
 
-    CheckedPtr renderer = element->renderer();
+    CheckedPtr renderer = element.renderer();
     if (renderer)
         return Style::unapplyingZoom<int>(downcast<RenderBox>(*renderer).contentBoxHeight(), *renderer);
 
     // Check the attribute first for an explicit pixel value.
-    if (auto optionalHeight = parseHTMLNonNegativeInteger(element->attributeWithoutSynchronization(heightAttr)))
+    if (auto optionalHeight = parseHTMLNonNegativeInteger(element.attributeWithoutSynchronization(heightAttr)))
         return optionalHeight.value();
 
     // If the image is available, use its height.
-    RefPtr imageLoader = element->imageLoader();
+    RefPtr imageLoader = element.imageLoader();
     if (imageLoader && imageLoader->image()) {
         if (RefPtr image = protect(imageLoader->image())->image())
             return LayoutUnit(ImageInputTypeSizing { }.resolve(imageNaturalDimensions(element, *image)).size().height()).toUnsigned();
@@ -202,20 +200,20 @@ unsigned ImageInputType::height() const
 unsigned ImageInputType::width() const
 {
     ASSERT(element());
-    Ref element = *this->element();
+    auto& element = *this->element();
 
-    protect(element->document())->updateLayout({ LayoutOptions::TreatContentVisibilityHiddenAsVisible, LayoutOptions::TreatContentVisibilityAutoAsVisible }, element.ptr());
+    element.document().updateLayout({ LayoutOptions::TreatContentVisibilityHiddenAsVisible, LayoutOptions::TreatContentVisibilityAutoAsVisible }, &element);
 
-    CheckedPtr renderer = element->renderer();
+    CheckedPtr renderer = element.renderer();
     if (renderer)
         return Style::unapplyingZoom<int>(downcast<RenderBox>(*renderer).contentBoxWidth(), *renderer);
 
     // Check the attribute first for an explicit pixel value.
-    if (auto optionalWidth = parseHTMLNonNegativeInteger(element->attributeWithoutSynchronization(widthAttr)))
+    if (auto optionalWidth = parseHTMLNonNegativeInteger(element.attributeWithoutSynchronization(widthAttr)))
         return optionalWidth.value();
 
     // If the image is available, use its width.
-    RefPtr imageLoader = element->imageLoader();
+    RefPtr imageLoader = element.imageLoader();
     if (imageLoader && imageLoader->image()) {
         if (RefPtr image = protect(imageLoader->image())->image())
             return LayoutUnit(ImageInputTypeSizing { }.resolve(imageNaturalDimensions(element, *image)).size().width()).toUnsigned();

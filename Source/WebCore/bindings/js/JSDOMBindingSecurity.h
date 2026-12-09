@@ -109,9 +109,9 @@ template<typename T> inline ExceptionOr<T*> BindingSecurity::checkSecurityForNod
     if (value.hasException())
         return value.releaseException();
 
-    RefPtr node = value.releaseReturnValue();
+    auto* node = value.releaseReturnValue();
     if (node)
-        return shouldAllowAccessToNode(lexicalGlobalObject, node.get()) ? node.get() : nullptr;
+        return shouldAllowAccessToNode(lexicalGlobalObject, node) ? node : nullptr;
 
     // With site isolation, the owner element is in the parent's process. Explicitly
     // check the remote parent frame to log the cross-origin error.

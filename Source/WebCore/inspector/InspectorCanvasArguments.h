@@ -133,6 +133,15 @@ template<typename IDLType> struct InspectorCanvasArgumentProcessor<IDLNullable<I
     }
 };
 
+template<typename IDLType> struct InspectorCanvasArgumentProcessor<IDLNullable<IDLGCInterface<IDLType>>> {
+    std::optional<InspectorCanvasProcessedArgument> operator()(InspectorCanvas& context, const auto& value)
+    {
+        if (!value)
+            return { { context.valueIndexForData("null"_s), RecordingSwizzleType::JSON } };
+        return InspectorCanvasArgumentProcessor<IDLGCInterface<IDLType>> { }(context, *value);
+    }
+};
+
 template<typename IDLType> struct InspectorCanvasArgumentProcessor<IDLNullable<IDLAllowSharedAdaptor<IDLType>>> {
     std::optional<InspectorCanvasProcessedArgument> operator()(InspectorCanvas& context, const auto& value)
     {
@@ -384,20 +393,24 @@ template<> struct InspectorCanvasArgumentProcessor<IDLUint32Array> {
 
 // MARK: - Interfaces
 
-template<> struct InspectorCanvasArgumentProcessor<IDLInterface<Element>> {
-    std::optional<InspectorCanvasProcessedArgument> operator()(InspectorCanvas&, const Ref<Element>&);
+template<> struct InspectorCanvasArgumentProcessor<IDLGCInterface<Element>> {
+    std::optional<InspectorCanvasProcessedArgument> operator()(InspectorCanvas&, Element&);
+    std::optional<InspectorCanvasProcessedArgument> operator()(InspectorCanvas& context, const GCPersistent<Element>& value) { ASSERT(value); return (*this)(context, *value); }
 };
 
-template<> struct InspectorCanvasArgumentProcessor<IDLInterface<HTMLImageElement>> {
-    std::optional<InspectorCanvasProcessedArgument> operator()(InspectorCanvas&, const Ref<HTMLImageElement>&);
+template<> struct InspectorCanvasArgumentProcessor<IDLGCInterface<HTMLImageElement>> {
+    std::optional<InspectorCanvasProcessedArgument> operator()(InspectorCanvas&, HTMLImageElement&);
+    std::optional<InspectorCanvasProcessedArgument> operator()(InspectorCanvas& context, const GCPersistent<HTMLImageElement>& value) { ASSERT(value); return (*this)(context, *value); }
 };
 
-template<> struct InspectorCanvasArgumentProcessor<IDLInterface<SVGImageElement>> {
-    std::optional<InspectorCanvasProcessedArgument> operator()(InspectorCanvas&, const Ref<SVGImageElement>&);
+template<> struct InspectorCanvasArgumentProcessor<IDLGCInterface<SVGImageElement>> {
+    std::optional<InspectorCanvasProcessedArgument> operator()(InspectorCanvas&, SVGImageElement&);
+    std::optional<InspectorCanvasProcessedArgument> operator()(InspectorCanvas& context, const GCPersistent<SVGImageElement>& value) { ASSERT(value); return (*this)(context, *value); }
 };
 
-template<> struct InspectorCanvasArgumentProcessor<IDLInterface<HTMLCanvasElement>> {
-    std::optional<InspectorCanvasProcessedArgument> operator()(InspectorCanvas&, const Ref<HTMLCanvasElement>&);
+template<> struct InspectorCanvasArgumentProcessor<IDLGCInterface<HTMLCanvasElement>> {
+    std::optional<InspectorCanvasProcessedArgument> operator()(InspectorCanvas&, HTMLCanvasElement&);
+    std::optional<InspectorCanvasProcessedArgument> operator()(InspectorCanvas& context, const GCPersistent<HTMLCanvasElement>& value) { ASSERT(value); return (*this)(context, *value); }
 };
 
 template<> struct InspectorCanvasArgumentProcessor<IDLInterface<CSSStyleImageValue>> {
@@ -438,8 +451,9 @@ template<> struct InspectorCanvasArgumentProcessor<IDLInterface<OffscreenCanvas>
 
 #if ENABLE(VIDEO)
 
-template<> struct InspectorCanvasArgumentProcessor<IDLInterface<HTMLVideoElement>> {
-    std::optional<InspectorCanvasProcessedArgument> operator()(InspectorCanvas&, const Ref<HTMLVideoElement>&);
+template<> struct InspectorCanvasArgumentProcessor<IDLGCInterface<HTMLVideoElement>> {
+    std::optional<InspectorCanvasProcessedArgument> operator()(InspectorCanvas&, HTMLVideoElement&);
+    std::optional<InspectorCanvasProcessedArgument> operator()(InspectorCanvas& context, const GCPersistent<HTMLVideoElement>& value) { ASSERT(value); return (*this)(context, *value); }
 };
 
 #endif // ENABLE(VIDEO)

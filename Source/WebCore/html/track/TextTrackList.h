@@ -36,17 +36,17 @@ namespace WebCore {
 class TextTrack;
 
 class TextTrackList final : public TrackListBase {
-    WTF_MAKE_TZONE_ALLOCATED(TextTrackList);
+    WEBCORE_MAKE_GC_ALLOCATED(TextTrackList);
 public:
-    static Ref<TextTrackList> create(ScriptExecutionContext* context)
+    static TextTrackList& create(ScriptExecutionContext* context)
     {
-        Ref list = adoptRef(*new TextTrackList(context));
-        list->suspendIfNeeded();
+        auto& list = *new TextTrackList(context);
+        list.suspendIfNeeded();
         return list;
     }
     virtual ~TextTrackList();
 
-    void setOpaqueRoot(TrackOpaqueRoot&) final;
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
 
     bool isSupportedPropertyIndex(unsigned index) const { return index < length(); }
     unsigned length() const final;
@@ -55,11 +55,11 @@ public:
     bool contains(TrackBase&) const final;
 
     NODELETE TextTrack* item(unsigned index) const;
-    RefPtr<TextTrack> getTrackById(const AtomString&) const;
-    RefPtr<TextTrack> getTrackById(TrackID) const;
+    TextTrack* getTrackById(const AtomString&) const;
+    TextTrack* getTrackById(TrackID) const;
     TextTrack* lastItem() const { return item(length() - 1); }
 
-    void append(Ref<TextTrack>&&);
+    void append(TextTrack&);
     void remove(TrackBase&, bool scheduleEvent = true) final;
 
     void setDuration(MediaTime duration) { m_duration = duration; }
@@ -73,10 +73,12 @@ private:
 
     void invalidateTrackIndexesAfterTrack(TextTrack&);
 
-    Vector<Ref<TrackBase>> m_addTrackTracks;
-    Vector<Ref<TrackBase>> m_elementTracks;
+    GCMemberVector<TrackBase> m_addTrackTracks;
+    GCMemberVector<TrackBase> m_elementTracks;
     MediaTime m_duration;
 };
+
+static_assert(std::is_base_of_v<TrackListBase, TextTrackList> && std::is_same_v<TextTrackList::GCRootType, TrackListBase>);
 
 } // namespace WebCore
 

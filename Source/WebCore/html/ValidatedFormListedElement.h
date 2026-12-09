@@ -51,13 +51,13 @@ public:
 
     // "willValidate" means "is a candidate for constraint validation".
     WEBCORE_EXPORT bool willValidate() const override;
-    void updateVisibleValidationMessage(Ref<HTMLElement> validationAnchor);
+    void updateVisibleValidationMessage(HTMLElement& validationAnchor);
     void hideVisibleValidationMessage();
-    WEBCORE_EXPORT bool checkValidity(Vector<Ref<ValidatedFormListedElement>>* unhandledInvalidControls = nullptr);
+    WEBCORE_EXPORT bool checkValidity(Vector<GCPersistent<ValidatedFormListedElement>>* unhandledInvalidControls = nullptr);
     bool reportValidity();
-    RefPtr<HTMLElement> focusableValidationAnchorElement();
+    HTMLElement* focusableValidationAnchorElement();
     void reportNonFocusableControlError();
-    WEBCORE_EXPORT void focusAndShowValidationMessage(Ref<HTMLElement> validationAnchor);
+    WEBCORE_EXPORT void focusAndShowValidationMessage(HTMLElement& validationAnchor);
     bool isShowingValidationMessage() const;
     NODELETE WEBCORE_EXPORT bool isFocusingWithValidationMessage() const;
     // This must be called when a validation constraint or control value is changed.
@@ -155,20 +155,21 @@ private:
 };
 
 class DelayedUpdateValidityScope {
+    WTF_FORBID_HEAP_ALLOCATION;
 public:
     explicit DelayedUpdateValidityScope(ValidatedFormListedElement& element)
         : m_element { element }
     {
-        m_element->startDelayingUpdateValidity();
+        m_element.startDelayingUpdateValidity();
     }
-    
+
     ~DelayedUpdateValidityScope()
     {
-        m_element->endDelayingUpdateValidity();
+        m_element.endDelayingUpdateValidity();
     }
 
 private:
-    const Ref<ValidatedFormListedElement> m_element;
+    ValidatedFormListedElement& m_element;
 };
 
 } // namespace WebCore

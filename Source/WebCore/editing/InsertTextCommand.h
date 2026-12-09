@@ -26,6 +26,7 @@
 #pragma once
 
 #include "CompositeEditCommand.h"
+#include "HTMLElement.h"
 
 namespace WebCore {
 
@@ -43,7 +44,7 @@ protected:
 struct SmartListUndoData {
     String previousLineText;
     String currentLineText;
-    RefPtr<HTMLElement> listElement;
+    GCPersistent<HTMLElement> listElement;
 };
 
 class InsertTextCommand : public CompositeEditCommand {
@@ -53,20 +54,20 @@ public:
         RebalanceAllWhitespaces
     };
 
-    static Ref<InsertTextCommand> create(Ref<Document>&& document, const String& text, AllowPasswordEcho allowPasswordEcho
+    static Ref<InsertTextCommand> create(Document& document, const String& text, AllowPasswordEcho allowPasswordEcho
         , bool selectInsertedText = false, RebalanceType rebalanceType = RebalanceLeadingAndTrailingWhitespaces, EditAction editingAction = EditAction::Insert)
     {
-        return adoptRef(*new InsertTextCommand(WTF::move(document), text, allowPasswordEcho, selectInsertedText, rebalanceType, editingAction));
+        return adoptRef(*new InsertTextCommand(document, text, allowPasswordEcho, selectInsertedText, rebalanceType, editingAction));
     }
 
-    static Ref<InsertTextCommand> createWithMarkerSupplier(Ref<Document>&& document, const String& text, Ref<TextInsertionMarkerSupplier>&& markerSupplier, EditAction editingAction = EditAction::Insert)
+    static Ref<InsertTextCommand> createWithMarkerSupplier(Document& document, const String& text, Ref<TextInsertionMarkerSupplier>&& markerSupplier, EditAction editingAction = EditAction::Insert)
     {
-        return adoptRef(*new InsertTextCommand(WTF::move(document), text, WTF::move(markerSupplier), editingAction));
+        return adoptRef(*new InsertTextCommand(document, text, WTF::move(markerSupplier), editingAction));
     }
 
 protected:
-    InsertTextCommand(Ref<Document>&&, const String& text, Ref<TextInsertionMarkerSupplier>&&, EditAction);
-    InsertTextCommand(Ref<Document>&&, const String& text, AllowPasswordEcho, bool selectInsertedText, RebalanceType, EditAction);
+    InsertTextCommand(Document&, const String& text, Ref<TextInsertionMarkerSupplier>&&, EditAction);
+    InsertTextCommand(Document&, const String& text, AllowPasswordEcho, bool selectInsertedText, RebalanceType, EditAction);
 
 private:
 

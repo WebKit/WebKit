@@ -31,6 +31,7 @@
 
 #pragma once
 
+#include <WebCore/GCWeak.h>
 #include <WebCore/Timer.h>
 #include <memory>
 #include <wtf/Noncopyable.h>
@@ -71,12 +72,12 @@ private:
     void buildBubbleTree();
     void deleteBubbleTree();
 
-    WeakPtr<HTMLElement, WeakPtrImplWithEventTargetData> m_element;
+    GCWeak<HTMLElement, WeakPtrImplWithEventTargetData> m_element;
     String m_message;
     std::unique_ptr<Timer> m_timer;
-    RefPtr<HTMLElement> m_bubble;
-    RefPtr<HTMLElement> m_messageHeading;
-    RefPtr<HTMLElement> m_messageBody;
+    GCWeak<HTMLElement, WeakPtrImplWithEventTargetData> m_bubble;
+    GCWeak<HTMLElement, WeakPtrImplWithEventTargetData> m_messageHeading;
+    GCWeak<HTMLElement, WeakPtrImplWithEventTargetData> m_messageBody;
 };
 
 } // namespace WebCore

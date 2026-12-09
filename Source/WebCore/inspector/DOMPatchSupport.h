@@ -30,9 +30,9 @@
 
 #pragma once
 
+#include <wtf/ForbidHeapAllocation.h>
 #include <wtf/HashMap.h>
 #include <wtf/Vector.h>
-#include <wtf/WeakRef.h>
 
 namespace WebCore {
 
@@ -44,6 +44,7 @@ class WeakPtrImplWithEventTargetData;
 template<typename> class ExceptionOr;
 
 class DOMPatchSupport final {
+    WTF_FORBID_HEAP_ALLOCATION;
 public:
     DOMPatchSupport(DOMEditor&, Document&);
 
@@ -69,7 +70,7 @@ private:
 #endif
 
     DOMEditor& m_domEditor;
-    WeakRef<Document, WeakPtrImplWithEventTargetData> m_document;
+    Document& m_document;
 
     UnusedNodesMap m_unusedNodesMap;
 };

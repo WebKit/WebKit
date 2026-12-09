@@ -26,6 +26,7 @@
 #pragma once
 
 #include "FloatRect.h"
+#include <WebCore/GCWeak.h>
 #include <wtf/FastMalloc.h>
 #include <wtf/Markable.h>
 #include <wtf/MonotonicTime.h>
@@ -82,7 +83,7 @@ private:
     static std::optional<float> effectiveVisualArea(const Element&, const Style::Image*, FloatRect imageLocalRect, FloatRect intersectionRect, FloatSize viewportSize);
 
     static FloatRect computeViewportIntersectionRect(Element&, FloatRect localRect);
-    static FloatRect computeViewportIntersectionRectForTextContainer(Element&, const WeakHashSet<Text, WeakPtrImplWithEventTargetData>&);
+    static FloatRect computeViewportIntersectionRectForTextContainer(Element&, const GCWeakHashSet<Text, WeakPtrImplWithEventTargetData>&);
 
     NODELETE static bool isEligibleForLargestContentfulPaint(const Element&, float effectiveVisualArea);
     NODELETE static bool canCompareWithLargestPaintArea(const Element&);
@@ -93,8 +94,8 @@ private:
 
     float m_largestPaintArea { 0 };
 
-    WeakHashSet<Element, WeakPtrImplWithEventTargetData> m_paintedTextRecords;
-    WeakHashMap<Element, Vector<Ref<const Style::Image>>, WeakPtrImplWithEventTargetData> m_pendingImageRecords;
+    GCWeakHashSet<Element, WeakPtrImplWithEventTargetData> m_paintedTextRecords;
+    GCWeakHashMap<Element, Vector<Ref<const Style::Image>>, WeakPtrImplWithEventTargetData> m_pendingImageRecords;
 
     RefPtr<LargestContentfulPaint> m_pendingEntry;
     bool m_haveNewCandidate { false };

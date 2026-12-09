@@ -29,6 +29,7 @@
 #include "SelectorChecker.h"
 #include "StyleScopeOrdinal.h"
 #include <memory>
+#include <wtf/ForbidHeapAllocation.h>
 #include <wtf/RefPtr.h>
 #include <wtf/Vector.h>
 
@@ -53,6 +54,7 @@ struct MatchedStyleRule {
 };
 
 class ElementRuleCollector {
+    WTF_FORBID_HEAP_ALLOCATION;
 public:
     ElementRuleCollector(const Element&, const ScopeRuleSets&, SelectorMatchingState*, SelectorChecker::Mode = SelectorChecker::Mode::ResolvingStyle);
     ElementRuleCollector(const Element&, Ref<const RuleSet>&& authorStyle, SelectorMatchingState*, SelectorChecker::Mode = SelectorChecker::Mode::ResolvingStyle);
@@ -110,7 +112,7 @@ private:
     void collectMatchingRulesForListSlow(const RuleSet::RuleDataVector&, const RuleSet&, const MatchRequest&);
     NODELETE bool isFirstMatchModeAndHasMatchedAnyRules() const;
     struct ScopingRootWithDistance {
-        RefPtr<const ContainerNode> scopingRoot;
+        GCPersistent<const ContainerNode> scopingRoot;
         unsigned distance { std::numeric_limits<unsigned>::max() };
         bool matchesVisited { false };
     };
@@ -127,9 +129,9 @@ private:
     void addMatchedRule(const RuleData&, unsigned specificity, unsigned scopingRootDistance, const RuleSet&, const MatchRequest&);
     void addMatchedProperties(MatchedProperties&&, DeclarationOrigin);
 
-    const Element& element() const LIFETIME_BOUND { return m_element.get(); }
+    const Element& element() const LIFETIME_BOUND { return m_element; }
 
-    const Ref<const Element> m_element;
+    const Element& m_element;
     const Ref<const RuleSet> m_authorStyle;
     const RefPtr<const RuleSet> m_userStyle;
     const RefPtr<const RuleSet> m_quirkStyle;

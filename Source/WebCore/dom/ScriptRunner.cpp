@@ -45,20 +45,20 @@ ScriptRunner::ScriptRunner(Document& document)
 
 ScriptRunner::~ScriptRunner()
 {
-    Ref document = m_document.get();
+    auto& document = m_document.get();
     for (auto& pendingScript : m_scriptsToExecuteSoon) {
         UNUSED_PARAM(pendingScript);
-        document->decrementLoadEventDelayCount();
+        document.decrementLoadEventDelayCount();
     }
     for (Ref pendingScript : m_scriptsToExecuteInOrder) {
         if (pendingScript->watchingForLoad())
             pendingScript->clearClient();
-        document->decrementLoadEventDelayCount();
+        document.decrementLoadEventDelayCount();
     }
     for (Ref pendingScript : m_pendingAsyncScripts) {
         if (pendingScript->watchingForLoad())
             pendingScript->clearClient();
-        document->decrementLoadEventDelayCount();
+        document.decrementLoadEventDelayCount();
     }
 }
 
@@ -121,11 +121,11 @@ void ScriptRunner::notifyFinished(PendingScript& pendingScript)
 
 void ScriptRunner::timerFired()
 {
-    Ref document = m_document.get();
+    auto& document = m_document.get();
 
     Vector<Ref<PendingScript>> scripts;
 
-    if (document->shouldDeferAsynchronousScriptsUntilParsingFinishes()) {
+    if (document.shouldDeferAsynchronousScriptsUntilParsingFinishes()) {
         // Scripts not added by the parser are executed asynchronously and yet do not have the 'async' attribute set.
         // We only want to delay scripts that were explicitly marked as 'async' by the developer.
         m_scriptsToExecuteSoon.removeAllMatching([&](auto& pendingScript) {
@@ -143,7 +143,7 @@ void ScriptRunner::timerFired()
     for (Ref script : scripts) {
         ASSERT(script->needsLoading());
         script->element().executePendingScript(script);
-        document->decrementLoadEventDelayCount();
+        document.decrementLoadEventDelayCount();
     }
 }
 

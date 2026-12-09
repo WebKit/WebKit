@@ -38,7 +38,7 @@ inline SVGMarkerElement& LegacyRenderSVGResourceMarker::markerElement() const
 
 inline SVGMarkerUnitsType LegacyRenderSVGResourceMarker::markerUnits() const
 {
-    return protect(markerElement())->markerUnits();
+    return markerElement().markerUnits();
 }
 
 } // namespace WebCore

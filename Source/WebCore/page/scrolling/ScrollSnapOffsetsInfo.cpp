@@ -412,9 +412,9 @@ void updateSnapOffsetsForScrollableArea(ScrollableArea& scrollableArea, const Re
 
         offset.hasSnapAreaLargerThanViewport |= hasSnapAreaLargerThanViewport;
 
-        Ref newElement = *snapBoxesByAreaIndex[snapAreaIndex]->element();
+        auto& newElement = *snapBoxesByAreaIndex[snapAreaIndex]->element();
         auto insertionPoint = std::ranges::find_if(offset.snapAreaIndices, [&](size_t existingIndex) {
-            Ref existingElement = *snapBoxesByAreaIndex[existingIndex]->element();
+            auto& existingElement = *snapBoxesByAreaIndex[existingIndex]->element();
             return is_lt(treeOrder<ComposedTree>(newElement, existingElement));
         });
         offset.snapAreaIndices.insert(insertionPoint - offset.snapAreaIndices.begin(), snapAreaIndex);
@@ -515,7 +515,7 @@ void updateSnapOffsetsForScrollableArea(ScrollableArea& scrollableArea, const Re
         // focused/targeted if it is the focused/fragment-targeted element or has it as a descendant.
         auto isFocused = child->element() ? child->element()->contains(focusedElement) : false;
         auto isTarget = child->element() ? child->element()->contains(targetElement) : false;
-        auto identifier = protect(child->element())->nodeIdentifier();
+        auto identifier = child->element()->nodeIdentifier();
         snapAreasIDs.append(identifier);
         snapBoxesByAreaIndex.append(child);
 

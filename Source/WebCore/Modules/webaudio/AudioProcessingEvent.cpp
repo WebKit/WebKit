@@ -31,17 +31,18 @@
 #include "AudioBuffer.h"
 #include "AudioProcessingEventInit.h"
 #include "EventNames.h"
+#include "JSAudioProcessingEvent.h"
 #include <JavaScriptCore/GenericTypedArrayViewInlines.h>
 #include <JavaScriptCore/TypedArrayAdaptors.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(AudioProcessingEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(AudioProcessingEvent);
 
-Ref<AudioProcessingEvent> AudioProcessingEvent::create(const AtomString& eventType, AudioProcessingEventInit&& eventInitDict)
+AudioProcessingEvent& AudioProcessingEvent::create(const AtomString& eventType, AudioProcessingEventInit&& eventInitDict)
 {
-    return adoptRef(*new AudioProcessingEvent(eventType, WTF::move(eventInitDict)));
+    return *new AudioProcessingEvent(eventType, WTF::move(eventInitDict));
 }
 
 AudioProcessingEvent::AudioProcessingEvent(RefPtr<AudioBuffer>&& inputBuffer, RefPtr<AudioBuffer>&& outputBuffer, double playbackTime)

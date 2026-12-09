@@ -33,15 +33,17 @@ class Text;
 
 class InsertIntoTextNodeCommand : public SimpleEditCommand {
 public:
-    static Ref<InsertIntoTextNodeCommand> create(Ref<Text>&& node, unsigned offset, const String& text, AllowPasswordEcho allowPasswordEcho = AllowPasswordEcho::Yes, EditAction editingAction = EditAction::Insert)
+    static Ref<InsertIntoTextNodeCommand> create(Text& node, unsigned offset, const String& text, AllowPasswordEcho allowPasswordEcho = AllowPasswordEcho::Yes, EditAction editingAction = EditAction::Insert)
     {
-        return adoptRef(*new InsertIntoTextNodeCommand(WTF::move(node), offset, text, allowPasswordEcho, editingAction));
+        return adoptRef(*new InsertIntoTextNodeCommand(node, offset, text, allowPasswordEcho, editingAction));
     }
+
+    ~InsertIntoTextNodeCommand() override;
 
     const String& insertedText() LIFETIME_BOUND;
 
 protected:
-    InsertIntoTextNodeCommand(Ref<Text>&& node, unsigned offset, const String& text, AllowPasswordEcho, EditAction editingAction);
+    InsertIntoTextNodeCommand(Text& node, unsigned offset, const String& text, AllowPasswordEcho, EditAction editingAction);
 
 private:
     void doApply() override;
@@ -54,7 +56,7 @@ private:
 
     bool shouldEnablePasswordEcho() const;
     
-    const Ref<Text> m_node;
+    const GCPersistent<Text> m_node;
     unsigned m_offset;
     String m_text;
     AllowPasswordEcho m_allowPasswordEcho { AllowPasswordEcho::Yes };

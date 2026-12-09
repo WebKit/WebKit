@@ -28,16 +28,17 @@
 
 #if ENABLE(SPEECH_SYNTHESIS)
 
+#include "JSSpeechSynthesisEvent.h"
 #include "ScriptExecutionContext.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SpeechSynthesisEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(SpeechSynthesisEvent);
 
-Ref<SpeechSynthesisEvent> SpeechSynthesisEvent::create(const AtomString& type, Init&& initializer)
+SpeechSynthesisEvent& SpeechSynthesisEvent::create(const AtomString& type, Init&& initializer)
 {
-    return adoptRef(*new SpeechSynthesisEvent(EventInterfaceType::SpeechSynthesisEvent, type, WTF::move(initializer)));
+    return *new SpeechSynthesisEvent(EventInterfaceType::SpeechSynthesisEvent, type, WTF::move(initializer));
 }
 
 SpeechSynthesisEvent::SpeechSynthesisEvent(enum EventInterfaceType eventInterface, const AtomString& type, Init&& initializer)

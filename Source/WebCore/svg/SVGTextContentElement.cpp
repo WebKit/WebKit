@@ -47,8 +47,6 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGTextContentElement);
- 
 SVGTextContentElement::SVGTextContentElement(const QualifiedName& tagName, Document& document, const SVGPropertyRegistry& propertyRegistry)
     : SVGGraphicsElement(tagName, document, propertyRegistry)
 {
@@ -67,7 +65,7 @@ int SVGTextContentElement::numberOfCharsForBindings()
 
 static SVGTextQuery textQuery(SVGTextContentElement& element)
 {
-    protect(element.document())->updateLayoutIgnorePendingStylesheets({ LayoutOptions::TreatContentVisibilityHiddenAsVisible, LayoutOptions::TreatContentVisibilityAutoAsVisible }, &element);
+    element.document().updateLayoutIgnorePendingStylesheets({ LayoutOptions::TreatContentVisibilityHiddenAsVisible, LayoutOptions::TreatContentVisibilityAutoAsVisible }, &element);
     CheckedPtr renderer = element.renderer();
     return renderer ? SVGTextQuery(*renderer) : SVGTextQuery { };
 }

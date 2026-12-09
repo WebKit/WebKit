@@ -26,6 +26,7 @@
 
 #pragma once
 
+#include "GCWeak.h"
 #include "SMILTime.h"
 #include "SVGElement.h"
 #include <wtf/Deque.h>
@@ -43,8 +44,7 @@ using SMILEventSender = EventSender<SVGSMILElement, WeakPtrImplWithEventTargetDa
 
 // This class implements SMIL interval timing model as needed for SVG animation.
 class SVGSMILElement : public SVGElement {
-    WTF_MAKE_TZONE_ALLOCATED(SVGSMILElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGSMILElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGSMILElement);
 public:
     SVGSMILElement(const QualifiedName&, Document&, const SVGPropertyRegistry&);
     virtual ~SVGSMILElement();
@@ -60,7 +60,7 @@ public:
 
     SMILTimeContainer* timeContainer() LIFETIME_BOUND { return m_timeContainer; }
 
-    SVGElement* targetElement() const { return m_targetElement; }
+    SVGElement* targetElement() const { return m_targetElement.get(); }
     const QualifiedName& attributeName() const LIFETIME_BOUND { return m_attributeName; }
 
     void beginByLinkActivation();
@@ -167,12 +167,12 @@ private:
         AtomString m_name;
         SMILTime m_offset;
         int m_repeats { -1 };
-        RefPtr<Element> m_syncbase;
+        GCWeak<Element, WeakPtrImplWithEventTargetData> m_syncbase;
         RefPtr<ConditionEventListener> m_eventListener;
     };
     bool parseCondition(StringView, BeginOrEnd);
     void parseBeginOrEnd(StringView, BeginOrEnd);
-    RefPtr<Element> eventBaseFor(const Condition&);
+    Element* eventBaseFor(const Condition&);
 
     void disconnectConditions();
 
@@ -189,7 +189,7 @@ private:
 
     QualifiedName m_attributeName;
 
-    WeakPtr<SVGElement, WeakPtrImplWithEventTargetData> m_targetElement;
+    GCWeak<SVGElement, WeakPtrImplWithEventTargetData> m_targetElement;
 
     Vector<Condition> m_conditions;
     bool m_conditionsConnected { false };
@@ -197,7 +197,7 @@ private:
 
     bool m_isWaitingForFirstInterval { true };
 
-    WeakHashSet<SVGSMILElement, WeakPtrImplWithEventTargetData> m_timeDependents;
+    GCWeakHashSet<SVGSMILElement, WeakPtrImplWithEventTargetData> m_timeDependents;
 
     // Instance time lists
     Vector<SMILTimeWithOrigin> m_beginTimes;

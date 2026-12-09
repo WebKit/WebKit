@@ -150,7 +150,7 @@ URL UserContentURLPattern::urlForMatching(const Document& document, UserContentM
         return url;
 
     if (RefPtr localParentFrame = dynamicDowncast<LocalFrame>(*parentFrame)) {
-        if (RefPtr parentDocument = localParentFrame->document())
+        if (auto* parentDocument = localParentFrame->document())
             return parentDocument->url();
         return url;
     }

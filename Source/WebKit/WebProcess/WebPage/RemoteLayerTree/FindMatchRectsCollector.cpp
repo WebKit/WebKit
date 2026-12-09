@@ -86,7 +86,7 @@ auto FindMatchRectsCollector::matchRectsFrameStates(LocalFrame& rootFrame) -> Ve
     for (Ref frame : inclusiveDescendantFrames<LocalFrame>(rootFrame)) {
         if (&frame->rootFrame() != &rootFrame)
             continue;
-        RefPtr document { frame->document() };
+        auto* document { frame->document() };
         RefPtr frameView { frame->view() };
         bool isSubframeWithView { frame.ptr() != &rootFrame && frameView };
         frameStates.append({
@@ -121,7 +121,7 @@ static Vector<FloatRect> matchRectsInRootContentsLayer(LocalFrame& rootFrame)
     for (Ref frame : inclusiveDescendantFrames<LocalFrame>(rootFrame)) {
         if (&frame->rootFrame() != &rootFrame)
             continue;
-        RefPtr document { frame->document() };
+        auto* document { frame->document() };
         CheckedPtr markers { document ? document->markersIfExists() : nullptr };
         RefPtr frameView { frame->view() };
         if (!markers || !frameView)

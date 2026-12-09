@@ -133,7 +133,7 @@ RuleSet* ScopeRuleSets::styleForDeclarationOrigin(DeclarationOrigin origin)
 void ScopeRuleSets::initializeUserStyle()
 {
     Ref styleResolver = m_styleResolver;
-    CheckedRef extensionStyleSheets = protect(styleResolver->document())->extensionStyleSheets();
+    CheckedRef extensionStyleSheets = styleResolver->document().extensionStyleSheets();
     auto& mediaQueryEvaluator = styleResolver->mediaQueryEvaluator();
 
     auto userStyle = RuleSet::create();
@@ -147,7 +147,7 @@ void ScopeRuleSets::initializeUserStyle()
     RefPtr page = styleResolver->document().page();
     RefPtr localMainFrame = page ? dynamicDowncast<LocalFrame>(page->mainFrame()) : nullptr;
     if (!extensionStyleSheets->injectedUserStyleSheets().isEmpty() && page && localMainFrame && localMainFrame->loader().client().shouldEnableInAppBrowserPrivacyProtections())
-        protect(styleResolver->document())->addConsoleMessage(MessageSource::Security, MessageLevel::Warning, "Ignoring user style sheet for non-app bound domain."_s);
+        styleResolver->document().addConsoleMessage(MessageSource::Security, MessageLevel::Warning, "Ignoring user style sheet for non-app bound domain."_s);
     else {
         collectRulesFromUserStyleSheets(extensionStyleSheets->injectedUserStyleSheets(), userStyle, mediaQueryEvaluator);
         if (page && localMainFrame && !extensionStyleSheets->injectedUserStyleSheets().isEmpty())

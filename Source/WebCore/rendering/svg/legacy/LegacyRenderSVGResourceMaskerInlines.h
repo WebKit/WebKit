@@ -39,12 +39,12 @@ inline SVGMaskElement& LegacyRenderSVGResourceMasker::maskElement() const
 
 SVGUnitTypes::SVGUnitType LegacyRenderSVGResourceMasker::maskUnits() const
 {
-    return protect(maskElement())->maskUnits();
+    return maskElement().maskUnits();
 }
 
 SVGUnitTypes::SVGUnitType LegacyRenderSVGResourceMasker::maskContentUnits() const
 {
-    return protect(maskElement())->maskContentUnits();
+    return maskElement().maskContentUnits();
 }
 
 }

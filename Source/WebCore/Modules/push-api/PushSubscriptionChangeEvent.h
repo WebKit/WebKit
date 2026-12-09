@@ -31,10 +31,10 @@
 namespace WebCore {
 
 class PushSubscriptionChangeEvent final : public ExtendableEvent {
-    WTF_MAKE_TZONE_ALLOCATED(PushSubscriptionChangeEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(PushSubscriptionChangeEvent);
 public:
-    static Ref<PushSubscriptionChangeEvent> create(const AtomString&, PushSubscriptionChangeEventInit&&, IsTrusted = IsTrusted::No);
-    NODELETE static Ref<PushSubscriptionChangeEvent> create(const AtomString&, ExtendableEventInit&&, RefPtr<PushSubscription>&& newSubscription, RefPtr<PushSubscription>&& oldSubscription, IsTrusted);
+    static PushSubscriptionChangeEvent& create(const AtomString&, PushSubscriptionChangeEventInit&&, IsTrusted = IsTrusted::No);
+    NODELETE static PushSubscriptionChangeEvent& create(const AtomString&, ExtendableEventInit&&, RefPtr<PushSubscription>&& newSubscription, RefPtr<PushSubscription>&& oldSubscription, IsTrusted);
     ~PushSubscriptionChangeEvent();
 
     PushSubscription* newSubscription() LIFETIME_BOUND { return m_newSubscription.get(); }

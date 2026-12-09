@@ -30,7 +30,7 @@
 
 namespace WTF {
 
-template<typename ValueArg, typename HashArg, typename TraitsArg, typename TableTraitsArg>
+template<typename ValueArg, typename HashArg, typename TraitsArg, typename TableTraitsArg, typename Malloc>
 class WTF_OWNER_TYPE HashSet final {
     WTF_DEPRECATED_MAKE_FAST_ALLOCATED(HashSet);
 private:
@@ -42,7 +42,7 @@ public:
     using ValueType = typename ValueTraits::TraitType;
 
 private:
-    using HashTableType = typename TableTraitsArg::template TableType<ValueType, ValueType, IdentityExtractor, HashFunctions, ValueTraits, ValueTraits, FastMalloc>;
+    using HashTableType = typename TableTraitsArg::template TableType<ValueType, ValueType, IdentityExtractor, HashFunctions, ValueTraits, ValueTraits, Malloc>;
 
 public:
     // HashSet iterators have the following structure:
@@ -267,145 +267,145 @@ struct HashSetEnsureTranslatorAdaptor {
     }
 };
 
-template<typename T, typename U, typename V, typename W>
-inline void HashSet<T, U, V, W>::swap(HashSet& other)
+template<typename T, typename U, typename V, typename W, typename M>
+inline void HashSet<T, U, V, W, M>::swap(HashSet& other)
 {
     m_impl.swap(other.m_impl); 
 }
 
-template<typename T, typename U, typename V, typename W>
-inline unsigned HashSet<T, U, V, W>::size() const
+template<typename T, typename U, typename V, typename W, typename M>
+inline unsigned HashSet<T, U, V, W, M>::size() const
 {
     return m_impl.size(); 
 }
 
-template<typename T, typename U, typename V, typename W>
-inline unsigned HashSet<T, U, V, W>::capacity() const
+template<typename T, typename U, typename V, typename W, typename M>
+inline unsigned HashSet<T, U, V, W, M>::capacity() const
 {
     return m_impl.capacity(); 
 }
 
-template<typename T, typename U, typename V, typename W>
-inline unsigned HashSet<T, U, V, W>::memoryUse() const
+template<typename T, typename U, typename V, typename W, typename M>
+inline unsigned HashSet<T, U, V, W, M>::memoryUse() const
 {
     return capacity() * sizeof(T);
 }
 
-template<typename T, typename U, typename V, typename W>
-inline bool HashSet<T, U, V, W>::isEmpty() const
+template<typename T, typename U, typename V, typename W, typename M>
+inline bool HashSet<T, U, V, W, M>::isEmpty() const
 {
     return m_impl.isEmpty(); 
 }
 
-template<typename T, typename U, typename V, typename W>
-inline size_t HashSet<T, U, V, W>::computeSize() const requires (ValueTraits::hasIsWeakNullValueFunction)
+template<typename T, typename U, typename V, typename W, typename M>
+inline size_t HashSet<T, U, V, W, M>::computeSize() const requires (ValueTraits::hasIsWeakNullValueFunction)
 {
     return m_impl.computeSize();
 }
 
-template<typename T, typename U, typename V, typename W>
-inline size_t HashSet<T, U, V, W>::computeSize() requires (ValueTraits::hasIsWeakNullValueFunction)
+template<typename T, typename U, typename V, typename W, typename M>
+inline size_t HashSet<T, U, V, W, M>::computeSize() requires (ValueTraits::hasIsWeakNullValueFunction)
 {
     return m_impl.computeSize();
 }
 
-template<typename T, typename U, typename V, typename W>
-inline bool HashSet<T, U, V, W>::computeIsEmpty() const requires (ValueTraits::hasIsWeakNullValueFunction)
+template<typename T, typename U, typename V, typename W, typename M>
+inline bool HashSet<T, U, V, W, M>::computeIsEmpty() const requires (ValueTraits::hasIsWeakNullValueFunction)
 {
     return m_impl.computeIsEmpty();
 }
 
-template<typename T, typename U, typename V, typename W>
-inline bool HashSet<T, U, V, W>::computeIsEmpty() requires (ValueTraits::hasIsWeakNullValueFunction)
+template<typename T, typename U, typename V, typename W, typename M>
+inline bool HashSet<T, U, V, W, M>::computeIsEmpty() requires (ValueTraits::hasIsWeakNullValueFunction)
 {
     return m_impl.computeIsEmpty();
 }
 
-template<typename T, typename U, typename V, typename W>
-inline void HashSet<T, U, V, W>::removeWeakNullEntries() requires (ValueTraits::hasIsWeakNullValueFunction)
+template<typename T, typename U, typename V, typename W, typename M>
+inline void HashSet<T, U, V, W, M>::removeWeakNullEntries() requires (ValueTraits::hasIsWeakNullValueFunction)
 {
     m_impl.removeWeakNullEntries();
 }
 
-template<typename T, typename U, typename V, typename W>
-inline auto HashSet<T, U, V, W>::begin() const LIFETIME_BOUND -> iterator
+template<typename T, typename U, typename V, typename W, typename M>
+inline auto HashSet<T, U, V, W, M>::begin() const LIFETIME_BOUND -> iterator
 {
     return m_impl.begin();
 }
 
-template<typename T, typename U, typename V, typename W>
-inline auto HashSet<T, U, V, W>::end() const LIFETIME_BOUND -> iterator
+template<typename T, typename U, typename V, typename W, typename M>
+inline auto HashSet<T, U, V, W, M>::end() const LIFETIME_BOUND -> iterator
 {
     return m_impl.end();
 }
 
-template<typename T, typename U, typename V, typename W>
-inline auto HashSet<T, U, V, W>::find(const ValueType& value) const LIFETIME_BOUND -> iterator
+template<typename T, typename U, typename V, typename W, typename M>
+inline auto HashSet<T, U, V, W, M>::find(const ValueType& value) const LIFETIME_BOUND -> iterator
 {
     return m_impl.find(value);
 }
 
-template<typename T, typename U, typename V, typename W>
-inline bool HashSet<T, U, V, W>::contains(const ValueType& value) const
+template<typename T, typename U, typename V, typename W, typename M>
+inline bool HashSet<T, U, V, W, M>::contains(const ValueType& value) const
 {
     return m_impl.contains(value);
 }
 
-template<typename Value, typename HashFunctions, typename Traits, typename TableTraits>
+template<typename Value, typename HashFunctions, typename Traits, typename TableTraits, typename Malloc>
 template<typename HashTranslator, typename T>
-inline auto HashSet<Value, HashFunctions, Traits, TableTraits>::find(const T& value) const LIFETIME_BOUND -> iterator
+inline auto HashSet<Value, HashFunctions, Traits, TableTraits, Malloc>::find(const T& value) const LIFETIME_BOUND -> iterator
 {
     return m_impl.template find<HashSetTranslatorAdapter<HashTranslator>>(value);
 }
 
-template<typename Value, typename HashFunctions, typename Traits, typename TableTraits>
+template<typename Value, typename HashFunctions, typename Traits, typename TableTraits, typename Malloc>
 template<typename HashTranslator, typename T>
-inline bool HashSet<Value, HashFunctions, Traits, TableTraits>::contains(const T& value) const
+inline bool HashSet<Value, HashFunctions, Traits, TableTraits, Malloc>::contains(const T& value) const
 {
     return m_impl.template contains<HashSetTranslatorAdapter<HashTranslator>>(value);
 }
 
-template<typename Value, typename HashFunctions, typename Traits, typename TableTraits>
+template<typename Value, typename HashFunctions, typename Traits, typename TableTraits, typename Malloc>
 template<typename HashTranslator, typename T>
-inline auto HashSet<Value, HashFunctions, Traits, TableTraits>::ensure(T&& key, NOESCAPE const Invocable<ValueType()> auto& functor) LIFETIME_BOUND -> AddResult
+inline auto HashSet<Value, HashFunctions, Traits, TableTraits, Malloc>::ensure(T&& key, NOESCAPE const Invocable<ValueType()> auto& functor) LIFETIME_BOUND -> AddResult
 {
     return m_impl.template add<HashSetEnsureTranslatorAdaptor<Traits, HashTranslator>>(std::forward<T>(key), functor);
 }
 
-template<typename T, typename U, typename V, typename W>
-ALWAYS_INLINE auto HashSet<T, U, V, W>::add(const ValueType& value) LIFETIME_BOUND -> AddResult
+template<typename T, typename U, typename V, typename W, typename M>
+ALWAYS_INLINE auto HashSet<T, U, V, W, M>::add(const ValueType& value) LIFETIME_BOUND -> AddResult
 {
     return HashTableType::knownGoodAddResult(m_impl.add(value));
 }
 
-template<typename T, typename U, typename V, typename W>
-ALWAYS_INLINE auto HashSet<T, U, V, W>::add(ValueType&& value) LIFETIME_BOUND -> AddResult
+template<typename T, typename U, typename V, typename W, typename M>
+ALWAYS_INLINE auto HashSet<T, U, V, W, M>::add(ValueType&& value) LIFETIME_BOUND -> AddResult
 {
     return HashTableType::knownGoodAddResult(m_impl.add(WTF::move(value)));
 }
 
-template<typename T, typename U, typename V, typename W>
-inline void HashSet<T, U, V, W>::addVoid(const ValueType& value)
+template<typename T, typename U, typename V, typename W, typename M>
+inline void HashSet<T, U, V, W, M>::addVoid(const ValueType& value)
 {
     m_impl.add(value);
 }
 
-template<typename T, typename U, typename V, typename W>
-inline void HashSet<T, U, V, W>::addVoid(ValueType&& value)
+template<typename T, typename U, typename V, typename W, typename M>
+inline void HashSet<T, U, V, W, M>::addVoid(ValueType&& value)
 {
     m_impl.add(WTF::move(value));
 }
 
-template<typename Value, typename HashFunctions, typename Traits, typename TableTraits>
+template<typename Value, typename HashFunctions, typename Traits, typename TableTraits, typename Malloc>
 template<typename HashTranslator>
-ALWAYS_INLINE auto HashSet<Value, HashFunctions, Traits, TableTraits>::add(const auto& value) LIFETIME_BOUND -> AddResult
+ALWAYS_INLINE auto HashSet<Value, HashFunctions, Traits, TableTraits, Malloc>::add(const auto& value) LIFETIME_BOUND -> AddResult
 {
     return HashTableType::knownGoodAddResult(m_impl.template addPassingHashCode<HashSetTranslatorAdapter<HashTranslator>>(value, [&] ALWAYS_INLINE_LAMBDA { return value; }));
 }
 
-template<typename T, typename U, typename V, typename W>
+template<typename T, typename U, typename V, typename W, typename M>
 template<typename ContainerType>
-inline bool HashSet<T, U, V, W>::addAll(ContainerType&& container)
+inline bool HashSet<T, U, V, W, M>::addAll(ContainerType&& container)
 {
     bool changed = false;
     for (auto&& item : std::forward<ContainerType>(container))
@@ -413,9 +413,9 @@ inline bool HashSet<T, U, V, W>::addAll(ContainerType&& container)
     return changed;
 }
 
-template<typename T, typename U, typename V, typename W>
+template<typename T, typename U, typename V, typename W, typename M>
 template<typename ContainerType>
-inline bool HashSet<T, U, V, W>::removeAll(const ContainerType& container)
+inline bool HashSet<T, U, V, W, M>::removeAll(const ContainerType& container)
 {
     bool changed = false;
     for (auto& item : container)
@@ -423,8 +423,8 @@ inline bool HashSet<T, U, V, W>::removeAll(const ContainerType& container)
     return changed;
 }
 
-template<typename T, typename U, typename V, typename W>
-inline bool HashSet<T, U, V, W>::remove(iterator it)
+template<typename T, typename U, typename V, typename W, typename M>
+inline bool HashSet<T, U, V, W, M>::remove(iterator it)
 {
     if (it.m_impl == m_impl.end())
         return false;
@@ -433,26 +433,26 @@ inline bool HashSet<T, U, V, W>::remove(iterator it)
     return true;
 }
 
-template<typename T, typename U, typename V, typename W>
-inline bool HashSet<T, U, V, W>::remove(const ValueType& value)
+template<typename T, typename U, typename V, typename W, typename M>
+inline bool HashSet<T, U, V, W, M>::remove(const ValueType& value)
 {
     return remove(find(value));
 }
 
-template<typename T, typename U, typename V, typename W>
-inline bool HashSet<T, U, V, W>::removeIf(NOESCAPE const Invocable<bool(const ValueType&)> auto& functor)
+template<typename T, typename U, typename V, typename W, typename M>
+inline bool HashSet<T, U, V, W, M>::removeIf(NOESCAPE const Invocable<bool(const ValueType&)> auto& functor)
 {
     return m_impl.removeIf(functor);
 }
 
-template<typename T, typename U, typename V, typename W>
-inline void HashSet<T, U, V, W>::clear()
+template<typename T, typename U, typename V, typename W, typename M>
+inline void HashSet<T, U, V, W, M>::clear()
 {
     m_impl.clear(); 
 }
 
-template<typename T, typename U, typename V, typename W>
-inline auto HashSet<T, U, V, W>::take(iterator it) -> TakeType
+template<typename T, typename U, typename V, typename W, typename M>
+inline auto HashSet<T, U, V, W, M>::take(iterator it) -> TakeType
 {
     if (it == end())
         return ValueTraits::take(ValueTraits::emptyValue());
@@ -463,30 +463,30 @@ inline auto HashSet<T, U, V, W>::take(iterator it) -> TakeType
     return result;
 }
 
-template<typename T, typename U, typename V, typename W>
-inline auto HashSet<T, U, V, W>::take(const ValueType& value) -> TakeType
+template<typename T, typename U, typename V, typename W, typename M>
+inline auto HashSet<T, U, V, W, M>::take(const ValueType& value) -> TakeType
 {
     return take(find(value));
 }
 
-template<typename T, typename U, typename V, typename W>
-inline auto HashSet<T, U, V, W>::takeAny() -> TakeType
+template<typename T, typename U, typename V, typename W, typename M>
+inline auto HashSet<T, U, V, W, M>::takeAny() -> TakeType
 {
     return take(begin());
 }
 
-template<typename T, typename U, typename V, typename W>
+template<typename T, typename U, typename V, typename W, typename M>
 template<typename OtherCollection>
-inline auto HashSet<T, U, V, W>::unionWith(const OtherCollection& other) const -> HashSet<T, U, V, W>
+inline auto HashSet<T, U, V, W, M>::unionWith(const OtherCollection& other) const -> HashSet<T, U, V, W, M>
 {
     auto copy = *this;
     copy.addAll(other);
     return copy;
 }
 
-template<typename T, typename U, typename V, typename W>
+template<typename T, typename U, typename V, typename W, typename M>
 template<typename OtherCollection>
-inline auto HashSet<T, U, V, W>::intersectionWith(const OtherCollection& other) const -> HashSet<T, U, V, W>
+inline auto HashSet<T, U, V, W, M>::intersectionWith(const OtherCollection& other) const -> HashSet<T, U, V, W, M>
 {
     HashSet result;
     for (auto& value : *this) {
@@ -496,9 +496,9 @@ inline auto HashSet<T, U, V, W>::intersectionWith(const OtherCollection& other) 
     return result;
 }
 
-template<typename T, typename U, typename V, typename W>
+template<typename T, typename U, typename V, typename W, typename M>
 template<typename OtherCollection>
-inline auto HashSet<T, U, V, W>::differenceWith(const OtherCollection& other) const -> HashSet<T, U, V, W>
+inline auto HashSet<T, U, V, W, M>::differenceWith(const OtherCollection& other) const -> HashSet<T, U, V, W, M>
 {
     HashSet result;
     for (const auto& value : *this) {
@@ -508,32 +508,32 @@ inline auto HashSet<T, U, V, W>::differenceWith(const OtherCollection& other) co
     return result;
 }
 
-template<typename T, typename U, typename V, typename W>
+template<typename T, typename U, typename V, typename W, typename M>
 template<typename OtherCollection>
-inline auto HashSet<T, U, V, W>::symmetricDifferenceWith(const OtherCollection& other) const -> HashSet<T, U, V, W>
+inline auto HashSet<T, U, V, W, M>::symmetricDifferenceWith(const OtherCollection& other) const -> HashSet<T, U, V, W, M>
 {
     auto copy = *this;
     copy.formSymmetricDifference(other);
     return copy;
 }
 
-template<typename T, typename U, typename V, typename W>
+template<typename T, typename U, typename V, typename W, typename M>
 template<typename OtherCollection>
-inline void HashSet<T, U, V, W>::formIntersection(const OtherCollection& other)
+inline void HashSet<T, U, V, W, M>::formIntersection(const OtherCollection& other)
 {
     *this = intersectionWith(other);
 }
 
-template<typename T, typename U, typename V, typename W>
+template<typename T, typename U, typename V, typename W, typename M>
 template<typename OtherCollection>
-inline void HashSet<T, U, V, W>::formDifference(const OtherCollection& other)
+inline void HashSet<T, U, V, W, M>::formDifference(const OtherCollection& other)
 {
     *this = differenceWith(other);
 }
 
-template<typename T, typename U, typename V, typename W>
+template<typename T, typename U, typename V, typename W, typename M>
 template<typename OtherCollection>
-inline void HashSet<T, U, V, W>::formSymmetricDifference(const OtherCollection& other)
+inline void HashSet<T, U, V, W, M>::formSymmetricDifference(const OtherCollection& other)
 {
     for (auto& value : other) {
         if (!remove(value))
@@ -541,44 +541,44 @@ inline void HashSet<T, U, V, W>::formSymmetricDifference(const OtherCollection& 
     }
 }
 
-template<typename T, typename U, typename V, typename W>
+template<typename T, typename U, typename V, typename W, typename M>
 template<typename OtherCollection>
-inline bool HashSet<T, U, V, W>::isSubset(const OtherCollection& other)
+inline bool HashSet<T, U, V, W, M>::isSubset(const OtherCollection& other)
 {
     return intersectionWith(other).size() == size();
 }
 
-template<typename Value, typename HashFunctions, typename Traits, typename TableTraits>
+template<typename Value, typename HashFunctions, typename Traits, typename TableTraits, typename Malloc>
 template<SmartPtr V>
-inline auto HashSet<Value, HashFunctions, Traits, TableTraits>::find(std::add_const_t<typename GetPtrHelper<V>::UnderlyingType>* value) const LIFETIME_BOUND -> iterator
+inline auto HashSet<Value, HashFunctions, Traits, TableTraits, Malloc>::find(std::add_const_t<typename GetPtrHelper<V>::UnderlyingType>* value) const LIFETIME_BOUND -> iterator
 {
     return m_impl.template find<HashSetTranslator<Traits, HashFunctions>>(value);
 }
 
-template<typename Value, typename HashFunctions, typename Traits, typename TableTraits>
+template<typename Value, typename HashFunctions, typename Traits, typename TableTraits, typename Malloc>
 template<SmartPtr V>
-inline auto HashSet<Value, HashFunctions, Traits, TableTraits>::contains(std::add_const_t<typename GetPtrHelper<V>::UnderlyingType>* value) const -> bool
+inline auto HashSet<Value, HashFunctions, Traits, TableTraits, Malloc>::contains(std::add_const_t<typename GetPtrHelper<V>::UnderlyingType>* value) const -> bool
 {
     return m_impl.template contains<HashSetTranslator<Traits, HashFunctions>>(value);
 }
 
-template<typename Value, typename HashFunctions, typename Traits, typename TableTraits>
+template<typename Value, typename HashFunctions, typename Traits, typename TableTraits, typename Malloc>
 template<SmartPtr V>
-inline auto HashSet<Value, HashFunctions, Traits, TableTraits>::remove(std::add_const_t<typename GetPtrHelper<V>::UnderlyingType>* value) -> bool
+inline auto HashSet<Value, HashFunctions, Traits, TableTraits, Malloc>::remove(std::add_const_t<typename GetPtrHelper<V>::UnderlyingType>* value) -> bool
 {
     return remove(find(value));
 }
 
-template<typename Value, typename HashFunctions, typename Traits, typename TableTraits>
+template<typename Value, typename HashFunctions, typename Traits, typename TableTraits, typename Malloc>
 template<SmartPtr V>
-inline auto HashSet<Value, HashFunctions, Traits, TableTraits>::take(std::add_const_t<typename GetPtrHelper<V>::UnderlyingType>* value) -> TakeType
+inline auto HashSet<Value, HashFunctions, Traits, TableTraits, Malloc>::take(std::add_const_t<typename GetPtrHelper<V>::UnderlyingType>* value) -> TakeType
 {
     return take(find(value));
 }
 
-template<typename T, typename U, typename V, typename W>
+template<typename T, typename U, typename V, typename W, typename M>
 template<typename OtherCollection>
-inline bool HashSet<T, U, V, W>::operator==(const OtherCollection& otherCollection) const
+inline bool HashSet<T, U, V, W, M>::operator==(const OtherCollection& otherCollection) const
 {
     if (size() != otherCollection.size())
         return false;
@@ -589,15 +589,15 @@ inline bool HashSet<T, U, V, W>::operator==(const OtherCollection& otherCollecti
     return true;
 }
 
-template<typename T, typename U, typename V, typename W>
-void HashSet<T, U, V, W>::add(std::initializer_list<std::reference_wrapper<const ValueType>> list)
+template<typename T, typename U, typename V, typename W, typename M>
+void HashSet<T, U, V, W, M>::add(std::initializer_list<std::reference_wrapper<const ValueType>> list)
 {
     for (auto& value : list)
         add(value);
 }
 
-template<typename T, typename U, typename V, typename W>
-inline void HashSet<T, U, V, W>::checkConsistency() const
+template<typename T, typename U, typename V, typename W, typename M>
+inline void HashSet<T, U, V, W, M>::checkConsistency() const
 {
     m_impl.checkTableConsistency();
 }

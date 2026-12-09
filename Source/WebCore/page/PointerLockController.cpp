@@ -35,6 +35,7 @@
 #include "EventNames.h"
 #include "ExceptionCode.h"
 #include "FrameDestructionObserverInlines.h"
+#include "GCPersistent.h"
 #include "JSDOMPromiseDeferred.h"
 #include "NodeDocument.h"
 #include "Page.h"
@@ -97,7 +98,7 @@ void PointerLockController::requestPointerLock(Element* target, PointerLockOptio
     if (target->document().isSandboxed(SandboxFlag::PointerLock)) {
         auto reason = "Blocked pointer lock on an element because the element's frame is sandboxed and the 'allow-pointer-lock' permission is not set."_s;
         // FIXME: This message should be moved off the console once a solution to https://bugs.webkit.org/show_bug.cgi?id=103274 exists.
-        protect(target->document())->addConsoleMessage(MessageSource::Security, MessageLevel::Error, reason);
+        target->document().addConsoleMessage(MessageSource::Security, MessageLevel::Error, reason);
         enqueueEvent(eventNames().pointerlockerrorEvent, target);
         // If this's node document's active sandboxing flag set has the sandboxed pointer lock browsing context flag set:
         promise->reject(ExceptionCode::SecurityError, reason);
@@ -111,8 +112,8 @@ void PointerLockController::requestPointerLock(Element* target, PointerLockOptio
         return;
     }
 
-    if (m_element) {
-        if (&m_element->document() != &target->document()) {
+    if (auto* element = m_element.get()) {
+        if (&element->document() != &target->document()) {
             enqueueEvent(eventNames().pointerlockerrorEvent, target);
             // If the user agent's pointer-lock target is an element whose shadow-including root is not equal to this's shadow-including root, then:
             promise->reject(ExceptionCode::InvalidStateError, "Pointer lock cannot be moved to an element in a different document."_s);
@@ -137,7 +138,7 @@ void PointerLockController::requestPointerLock(Element* target, PointerLockOptio
         m_options = WTF::move(options);
         m_promises.append(WTF::move(promise));
 
-        m_page->chrome().client().requestPointerLock([this, protectedThis = Ref { *this }, target = RefPtr { target }](PointerLockRequestResult result) {
+        m_page->chrome().client().requestPointerLock([this, protectedThis = Ref { *this }, target = GCPersistent { target }](PointerLockRequestResult result) {
             switch (result) {
             case PointerLockRequestResult::Success:
                 didAcquirePointerLock();
@@ -188,7 +189,8 @@ void PointerLockController::requestPointerUnlockAndForceCursorVisible()
 
 void PointerLockController::elementWasRemovedInternal()
 {
-    m_documentOfRemovedElementWhileWaitingForUnlock = m_element->document();
+    if (auto* element = m_element.get())
+        m_documentOfRemovedElementWhileWaitingForUnlock = element->document();
     requestPointerUnlock();
     // It is possible that the element is removed while pointer lock is still pending.
     // This is essentially the same situation as the !target->isConnected() test in
@@ -204,8 +206,8 @@ void PointerLockController::documentDetached(Document& document)
     if (m_documentAllowedToRelockWithoutUserGesture == &document)
         m_documentAllowedToRelockWithoutUserGesture = nullptr;
 
-    if (m_element && &m_element->document() == &document) {
-        m_documentOfRemovedElementWhileWaitingForUnlock = m_element->document();
+    if (auto* element = m_element.get(); element && &element->document() == &document) {
+        m_documentOfRemovedElementWhileWaitingForUnlock = element->document();
         requestPointerUnlock();
         // It is possible that the document is detached while pointer lock is still pending.
         rejectPromises(ExceptionCode::WrongDocumentError, "Pointer lock target document was detached."_s);
@@ -235,11 +237,12 @@ void PointerLockController::didAcquirePointerLock()
 
     ASSERT(m_element);
 
-    enqueueEvent(eventNames().pointerlockchangeEvent, m_element.copyRef().get());
+    enqueueEvent(eventNames().pointerlockchangeEvent, m_element.get());
     resolvePromises();
     m_lockPending = false;
     m_forceCursorVisibleUponUnlock = false;
-    m_documentAllowedToRelockWithoutUserGesture = m_element->document();
+    if (auto* element = m_element.get())
+        m_documentAllowedToRelockWithoutUserGesture = element->document();
 }
 
 void PointerLockController::didNotAcquirePointerLock()
@@ -250,7 +253,7 @@ void PointerLockController::didNotAcquirePointerLock()
     // 1. Fire an event named pointerlockerror at this's node document.
     // 2. Reject promise with a "WrongDocumentError" DOMException.
 
-    enqueueEvent(eventNames().pointerlockerrorEvent, m_element.copyRef().get());
+    enqueueEvent(eventNames().pointerlockerrorEvent, m_element.get());
     rejectPromises(ExceptionCode::WrongDocumentError, "Pointer lock requires the window to have focus."_s);
     clearElement();
     m_unlockPending = false;
@@ -262,7 +265,8 @@ void PointerLockController::didLosePointerLock()
     if (!m_unlockPending)
         m_documentAllowedToRelockWithoutUserGesture = nullptr;
 
-    enqueueEvent(eventNames().pointerlockchangeEvent, m_element ? protect(m_element->document()).ptr() : RefPtr { m_documentOfRemovedElementWhileWaitingForUnlock.get() }.get());
+    auto* element = m_element.get();
+    enqueueEvent(eventNames().pointerlockchangeEvent, element ? &element->document() : m_documentOfRemovedElementWhileWaitingForUnlock.get());
     clearElement();
     m_unlockPending = false;
     m_documentOfRemovedElementWhileWaitingForUnlock = nullptr;
@@ -274,24 +278,26 @@ void PointerLockController::didLosePointerLock()
 
 void PointerLockController::dispatchLockedMouseEvent(const PlatformMouseEvent& event, const AtomString& eventType)
 {
-    if (!m_element || !m_element->document().frame())
+    auto* element = m_element.get();
+    if (!element || !element->document().frame())
         return;
 
-    Ref protectedElement { *m_element };
-    protectedElement->dispatchMouseEvent(m_options.unadjustedMovement ? UnadjustedMovementPlatformMouseEvent(event) : event, eventType, event.clickCount());
+    auto& protectedElement = *element;
+    protectedElement.dispatchMouseEvent(m_options.unadjustedMovement ? UnadjustedMovementPlatformMouseEvent(event) : event, eventType, event.clickCount());
 
     // Create click events
     if (eventType == eventNames().mouseupEvent)
-        protectedElement->dispatchMouseEvent(event, eventNames().clickEvent, event.clickCount());
+        protectedElement.dispatchMouseEvent(event, eventNames().clickEvent, event.clickCount());
 }
 
 void PointerLockController::dispatchLockedWheelEvent(const PlatformWheelEvent& event)
 {
-    if (!m_element || !m_element->document().frame())
+    auto* element = m_element.get();
+    if (!element || !element->document().frame())
         return;
 
     OptionSet<EventHandling> defaultHandling;
-    protect(m_element)->dispatchWheelEvent(event, defaultHandling);
+    element->dispatchWheelEvent(event, defaultHandling);
 }
 
 void PointerLockController::clearElement()
@@ -305,7 +311,7 @@ void PointerLockController::clearElement()
 void PointerLockController::enqueueEvent(const AtomString& type, Element* element)
 {
     if (element)
-        enqueueEvent(type, protect(element->document()).ptr());
+        enqueueEvent(type, &element->document());
 }
 
 void PointerLockController::enqueueEvent(const AtomString& type, Document* document)

@@ -39,6 +39,7 @@
 #include "SWClientConnection.h"
 #include "ServiceWorkerProvider.h"
 #include "ServiceWorkerRegistration.h"
+#include <WebCore/GCWeak.h>
 #include <wtf/Borrow.h>
 
 namespace WebCore {
@@ -122,8 +123,8 @@ void BackgroundFetchManager::fetch(ScriptExecutionContext& context, const String
         }
         return { fetchRequest->resourceRequest(), fetchRequest->fetchOptions(), fetchRequest->headers().guard(), fetchRequest->headers().internalHeaders(), fetchRequest->internalRequestReferrer(), WTF::move(responseHeaders) };
     });
-    SWClientConnection::fromScriptExecutionContext(context)->startBackgroundFetch(m_identifier, fetchIdentifier, WTF::move(requests), WTF::move(options), [weakThis = WeakPtr { *this }, weakContext = WeakPtr { context }, promise = WTF::move(promise)](ExceptionOr<std::optional<BackgroundFetchInformation>>&& result) mutable {
-        RefPtr context = weakContext;
+    SWClientConnection::fromScriptExecutionContext(context)->startBackgroundFetch(m_identifier, fetchIdentifier, WTF::move(requests), WTF::move(options), [weakThis = WeakPtr { *this }, weakContext = GCWeak { context }, promise = WTF::move(promise)](ExceptionOr<std::optional<BackgroundFetchInformation>>&& result) mutable {
+        RefPtr context = weakContext.lock();
         if (!context)
             return;
         context->postTask([weakThis = WTF::move(weakThis), promise = WTF::move(promise), result = WTF::move(result)](auto& context) mutable {
@@ -154,8 +155,8 @@ void BackgroundFetchManager::get(ScriptExecutionContext& context, const String& 
         return;
     }
 
-    SWClientConnection::fromScriptExecutionContext(context)->backgroundFetchInformation(m_identifier, fetchIdentifier, [weakThis = WeakPtr { *this }, weakContext = WeakPtr { context }, promise = WTF::move(promise)](auto&& result) mutable {
-        RefPtr context = weakContext;
+    SWClientConnection::fromScriptExecutionContext(context)->backgroundFetchInformation(m_identifier, fetchIdentifier, [weakThis = WeakPtr { *this }, weakContext = GCWeak { context }, promise = WTF::move(promise)](auto&& result) mutable {
+        RefPtr context = weakContext.lock();
         if (!context)
             return;
         context->postTask([weakThis = WTF::move(weakThis), promise = WTF::move(promise), result = WTF::move(result)](auto& context) mutable {

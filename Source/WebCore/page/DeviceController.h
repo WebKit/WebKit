@@ -57,7 +57,7 @@ public:
     virtual DeviceClient& client() = 0;
 
     virtual bool hasLastData() { return false; }
-    virtual RefPtr<Event> getLastEvent() { return nullptr; }
+    virtual Event* getLastEvent() { return nullptr; }
 
 private:
     void fireDeviceEvent();

@@ -28,7 +28,8 @@
 #if ENABLE(MODEL_ELEMENT_IMMERSIVE)
 
 #include <WebCore/Document.h>
-#include <WebCore/GCReachableRef.h>
+#include <WebCore/GCOwnedRef.h>
+#include <WebCore/GCPersistent.h>
 #include <WebCore/ImmersiveElement.h>
 #include <wtf/Deque.h>
 #include <wtf/TZoneMalloc.h>
@@ -75,7 +76,7 @@ protected:
 private:
     using CompletionHandlerScope = Document::CompletionHandlerScope;
 
-    WeakRef<Document, WeakPtrImplWithEventTargetData> m_document;
+    SUPPRESS_UNTRACED_GC_MEMBER GCOwnedRef<Document> m_document;
     WeakPtr<ImmersiveElement> m_immersiveElement;
     void updateElementIsImmersive(ImmersiveElement*, bool);
 
@@ -93,15 +94,15 @@ private:
     std::optional<Exception> isRequestOutdated(ImmersiveElement*, ActiveRequest::Stage expectedStage);
 
     void cancelActiveRequest(CompletionHandler<void()>&&);
-    void beginImmersiveRequest(Ref<ImmersiveElement>&&, CompletionHandler<void(ExceptionOr<void>)>&&);
-    void prepareImmersivePresentation(Ref<ImmersiveElement>&&, CompletionHandler<void(ExceptionOr<void>)>&&);
-    void presentImmersiveElement(Ref<ImmersiveElement>&&, CompletionHandler<void(ExceptionOr<void>)>&&);
+    void beginImmersiveRequest(ImmersiveElement&, CompletionHandler<void(ExceptionOr<void>)>&&);
+    void prepareImmersivePresentation(ImmersiveElement&, CompletionHandler<void(ExceptionOr<void>)>&&);
+    void presentImmersiveElement(ImmersiveElement&, CompletionHandler<void(ExceptionOr<void>)>&&);
     void dismissClientImmersivePresentation(CompletionHandler<void()>&&);
 
     enum class EmitErrorEvent : bool { No, Yes };
     void handleImmersiveError(ImmersiveElement*, const String& message, EmitErrorEvent, ExceptionCode, CompletionHandler<void(ExceptionOr<void>)>&&);
 
-    Deque<std::pair<EventType, GCReachableRef<Element>>> m_pendingEvents;
+    Deque<std::pair<EventType, GCPersistent<Element>>> m_pendingEvents;
 };
 
 }

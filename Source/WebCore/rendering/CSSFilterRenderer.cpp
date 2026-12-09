@@ -102,9 +102,9 @@ CSSFilterRenderer::CSSFilterRenderer(Vector<Ref<FilterFunction>>&& functions, co
     clampFilterRegionIfNeeded();
 }
 
-static RefPtr<SVGFilterElement> referenceFilterElement(const Style::FilterReference& filterReference, const RenderElement& renderer)
+static SVGFilterElement* referenceFilterElement(const Style::FilterReference& filterReference, const RenderElement& renderer)
 {
-    RefPtr filterElement = ReferencedSVGResources::referencedFilterElement(protect(renderer.treeScopeForSVGReferences()), filterReference);
+    auto* filterElement = ReferencedSVGResources::referencedFilterElement(renderer.treeScopeForSVGReferences(), filterReference);
 
     if (!filterElement) {
         LOG_WITH_STREAM(Filters, stream << " buildReferenceFilter: failed to find filter renderer, adding pending resource " << filterReference.url);
@@ -119,7 +119,7 @@ static RefPtr<SVGFilterElement> referenceFilterElement(const Style::FilterRefere
 
 static bool isIdentityReferenceFilter(const Style::FilterReference& filterReference, const RenderElement& renderer)
 {
-    RefPtr filterElement = referenceFilterElement(filterReference, renderer);
+    auto* filterElement = referenceFilterElement(filterReference, renderer);
     if (!filterElement)
         return false;
 
@@ -128,7 +128,7 @@ static bool isIdentityReferenceFilter(const Style::FilterReference& filterRefere
 
 static bool hasFEImageTaintingOriginReferenceFilter(const Style::FilterReference& filterReference, const RenderElement& renderer, SecurityOrigin& origin)
 {
-    RefPtr filterElement = referenceFilterElement(filterReference, renderer);
+    auto* filterElement = referenceFilterElement(filterReference, renderer);
     if (!filterElement)
         return false;
 
@@ -137,7 +137,7 @@ static bool hasFEImageTaintingOriginReferenceFilter(const Style::FilterReference
 
 static IntOutsets calculateReferenceFilterOutsets(const Style::FilterReference& filterReference, const RenderElement& renderer, const FloatRect& targetBoundingBox)
 {
-    RefPtr filterElement = referenceFilterElement(filterReference, renderer);
+    auto* filterElement = referenceFilterElement(filterReference, renderer);
     if (!filterElement)
         return { };
 
@@ -150,11 +150,11 @@ static RefPtr<SVGFilterRenderer> createReferenceFilter(const CSSFilterRenderer& 
     if (!renderer)
         return nullptr;
 
-    RefPtr filterElement = referenceFilterElement(filterReference, *renderer);
+    auto* filterElement = referenceFilterElement(filterReference, *renderer);
     if (!filterElement)
         return nullptr;
 
-    RefPtr contextElement = dynamicDowncast<SVGElement>(renderer->element());
+    auto* contextElement = dynamicDowncast<SVGElement>(renderer->element());
 
     auto geometry = filter.geometry();
     auto referenceBox = geometry.referenceBox;
@@ -163,9 +163,9 @@ static RefPtr<SVGFilterRenderer> createReferenceFilter(const CSSFilterRenderer& 
     // The reference box is the border box for both filterUnits values.
     // https://github.com/w3c/csswg-drafts/issues/13964
     if (filterElement->filterUnits() == SVGUnitTypes::SVG_UNIT_TYPE_OBJECTBOUNDINGBOX)
-        geometry.filterRegion = SVGLengthContext::resolveRectangle(contextElement.get(), *filterElement, filterElement->filterUnits(), referenceBox);
+        geometry.filterRegion = SVGLengthContext::resolveRectangle(contextElement, *filterElement, filterElement->filterUnits(), referenceBox);
     else {
-        geometry.filterRegion = SVGLengthContext::resolveRectangle(contextElement.get(), *filterElement, filterElement->filterUnits(), FloatRect({ }, referenceBox.size()));
+        geometry.filterRegion = SVGLengthContext::resolveRectangle(contextElement, *filterElement, filterElement->filterUnits(), FloatRect({ }, referenceBox.size()));
         geometry.filterRegion.moveBy(geometry.userSpaceOffset);
     }
     if (geometry.filterRegion.isEmpty())
@@ -174,7 +174,7 @@ static RefPtr<SVGFilterRenderer> createReferenceFilter(const CSSFilterRenderer& 
     if (renderingOptions.contains(FilterRenderingOption::ApplyToSVGRenderer))
         ImageBuffer::sizeNeedsClamping(geometry.filterRegion.size(), geometry.scale);
 
-    return SVGFilterRenderer::create(contextElement.get(), *filterElement, geometry, preferredRenderingModes, renderingOptions, destinationContext);
+    return SVGFilterRenderer::create(contextElement, *filterElement, geometry, preferredRenderingModes, renderingOptions, destinationContext);
 }
 
 RefPtr<FilterFunction> CSSFilterRenderer::buildFilterFunction(RenderElement* renderer, const Style::ComputedStyle& style, const Style::FilterValue& filterValue, OptionSet<FilterRenderingMode> preferredRenderingModes, OptionSet<FilterRenderingOption> renderingOptions, const GraphicsContext& destinationContext)
@@ -385,7 +385,7 @@ bool CSSFilterRenderer::isIdentity(const RenderElement& renderer, const Style::F
 
 bool CSSFilterRenderer::hasFEImageTaintingOrigin(const RenderElement& renderer, const Style::Filter& filter)
 {
-    Ref origin = protect(renderer.document())->securityOrigin();
+    Ref origin = renderer.document().securityOrigin();
     return std::ranges::any_of(filter, [&](auto& value) {
         return WTF::switchOn(value,
             [&](const Style::FilterReference& filterReference) {

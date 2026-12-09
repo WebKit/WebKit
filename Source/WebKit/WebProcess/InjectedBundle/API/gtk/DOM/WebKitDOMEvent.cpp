@@ -24,6 +24,7 @@
 #include "DOMObjectCache.h"
 #include <WebCore/Document.h>
 #include <WebCore/ExceptionCode.h>
+#include <WebCore/GCPersistent.h>
 #include <WebCore/JSExecState.h>
 #include "WebKitDOMEventPrivate.h"
 #include "WebKitDOMEventTargetPrivate.h"
@@ -35,7 +36,7 @@
 #define WEBKIT_DOM_EVENT_GET_PRIVATE(obj) G_TYPE_INSTANCE_GET_PRIVATE(obj, WEBKIT_DOM_TYPE_EVENT, WebKitDOMEventPrivate)
 
 typedef struct _WebKitDOMEventPrivate {
-    RefPtr<WebCore::Event> coreObject;
+    WebCore::GCPersistent<WebCore::Event> coreObject;
 } WebKitDOMEventPrivate;
 
 G_GNUC_BEGIN_IGNORE_DEPRECATIONS;

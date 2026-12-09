@@ -890,7 +890,7 @@ WebKitDOMElement* webkit_dom_document_create_element(WebKitDOMDocument* self, co
         g_set_error_literal(error, g_quark_from_string("WEBKIT_DOM"), description.legacyCode, description.name);
         return nullptr;
     }
-    return WebKit::kit(result.releaseReturnValue().ptr());
+    return WebKit::kit(&result.releaseReturnValue());
 }
 
 WebKitDOMDocumentFragment* webkit_dom_document_create_document_fragment(WebKitDOMDocument* self)
@@ -898,8 +898,8 @@ WebKitDOMDocumentFragment* webkit_dom_document_create_document_fragment(WebKitDO
     WebCore::JSMainThreadNullState state;
     g_return_val_if_fail(WEBKIT_DOM_IS_DOCUMENT(self), 0);
     WebCore::Document* item = WebKit::core(self);
-    RefPtr<WebCore::DocumentFragment> gobjectResult = WTF::getPtr(item->createDocumentFragment());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::DocumentFragment* gobjectResult = WTF::getPtr(item->createDocumentFragment());
+    return WebKit::kit(gobjectResult);
 }
 
 WebKitDOMText* webkit_dom_document_create_text_node(WebKitDOMDocument* self, const gchar* data)
@@ -909,8 +909,8 @@ WebKitDOMText* webkit_dom_document_create_text_node(WebKitDOMDocument* self, con
     g_return_val_if_fail(data, 0);
     WebCore::Document* item = WebKit::core(self);
     WTF::String convertedData = WTF::String::fromUTF8(data);
-    RefPtr<WebCore::Text> gobjectResult = WTF::getPtr(item->createTextNode(WTF::move(convertedData)));
-    return WebKit::kit(gobjectResult.get());
+    WebCore::Text* gobjectResult = WTF::getPtr(item->createTextNode(WTF::move(convertedData)));
+    return WebKit::kit(gobjectResult);
 }
 
 WebKitDOMComment* webkit_dom_document_create_comment(WebKitDOMDocument* self, const gchar* data)
@@ -920,8 +920,8 @@ WebKitDOMComment* webkit_dom_document_create_comment(WebKitDOMDocument* self, co
     g_return_val_if_fail(data, 0);
     WebCore::Document* item = WebKit::core(self);
     WTF::String convertedData = WTF::String::fromUTF8(data);
-    RefPtr<WebCore::Comment> gobjectResult = WTF::getPtr(item->createComment(WTF::move(convertedData)));
-    return WebKit::kit(gobjectResult.get());
+    WebCore::Comment* gobjectResult = WTF::getPtr(item->createComment(WTF::move(convertedData)));
+    return WebKit::kit(gobjectResult);
 }
 
 WebKitDOMCDATASection* webkit_dom_document_create_cdata_section(WebKitDOMDocument* self, const gchar* data, GError** error)
@@ -937,7 +937,7 @@ WebKitDOMCDATASection* webkit_dom_document_create_cdata_section(WebKitDOMDocumen
         g_set_error_literal(error, g_quark_from_string("WEBKIT_DOM"), description.legacyCode, description.name);
         return nullptr;
     }
-    return WebKit::kit(result.releaseReturnValue().ptr());
+    return WebKit::kit(&result.releaseReturnValue());
 }
 
 WebKitDOMProcessingInstruction* webkit_dom_document_create_processing_instruction(WebKitDOMDocument* self, const gchar* target, const gchar* data, GError** error)
@@ -954,7 +954,7 @@ WebKitDOMProcessingInstruction* webkit_dom_document_create_processing_instructio
         g_set_error_literal(error, g_quark_from_string("WEBKIT_DOM"), description.legacyCode, description.name);
         return nullptr;
     }
-    return WebKit::kit(result.releaseReturnValue().ptr());
+    return WebKit::kit(&result.releaseReturnValue());
 }
 
 WebKitDOMAttr* webkit_dom_document_create_attribute(WebKitDOMDocument* self, const gchar* name, GError** error)
@@ -970,7 +970,7 @@ WebKitDOMAttr* webkit_dom_document_create_attribute(WebKitDOMDocument* self, con
         g_set_error_literal(error, g_quark_from_string("WEBKIT_DOM"), description.legacyCode, description.name);
         return nullptr;
     }
-    return WebKit::kit(result.releaseReturnValue().ptr());
+    return WebKit::kit(&result.releaseReturnValue());
 }
 
 WebKitDOMHTMLCollection* webkit_dom_document_get_elements_by_tag_name_as_html_collection(WebKitDOMDocument* self, const gchar* tagname)
@@ -979,8 +979,8 @@ WebKitDOMHTMLCollection* webkit_dom_document_get_elements_by_tag_name_as_html_co
     g_return_val_if_fail(WEBKIT_DOM_IS_DOCUMENT(self), 0);
     g_return_val_if_fail(tagname, 0);
     WebCore::Document* item = WebKit::core(self);
-    RefPtr<WebCore::HTMLCollection> gobjectResult = WTF::getPtr(item->getElementsByTagName(WTF::AtomString::fromUTF8(tagname)));
-    return WebKit::kit(gobjectResult.get());
+    WebCore::HTMLCollection* gobjectResult = WTF::getPtr(item->getElementsByTagName(WTF::AtomString::fromUTF8(tagname)));
+    return WebKit::kit(gobjectResult);
 }
 
 WebKitDOMNode* webkit_dom_document_import_node(WebKitDOMDocument* self, WebKitDOMNode* importedNode, gboolean deep, GError** error)
@@ -997,7 +997,7 @@ WebKitDOMNode* webkit_dom_document_import_node(WebKitDOMDocument* self, WebKitDO
         g_set_error_literal(error, g_quark_from_string("WEBKIT_DOM"), description.legacyCode, description.name);
         return nullptr;
     }
-    return WebKit::kit(result.releaseReturnValue().ptr());
+    return WebKit::kit(&result.releaseReturnValue());
 }
 
 WebKitDOMElement* webkit_dom_document_create_element_ns(WebKitDOMDocument* self, const gchar* namespaceURI, const gchar* qualifiedName, GError** error)
@@ -1015,7 +1015,7 @@ WebKitDOMElement* webkit_dom_document_create_element_ns(WebKitDOMDocument* self,
         g_set_error_literal(error, g_quark_from_string("WEBKIT_DOM"), description.legacyCode, description.name);
         return nullptr;
     }
-    return WebKit::kit(result.releaseReturnValue().ptr());
+    return WebKit::kit(&result.releaseReturnValue());
 }
 
 WebKitDOMAttr* webkit_dom_document_create_attribute_ns(WebKitDOMDocument* self, const gchar* namespaceURI, const gchar* qualifiedName, GError** error)
@@ -1033,7 +1033,7 @@ WebKitDOMAttr* webkit_dom_document_create_attribute_ns(WebKitDOMDocument* self, 
         g_set_error_literal(error, g_quark_from_string("WEBKIT_DOM"), description.legacyCode, description.name);
         return nullptr;
     }
-    return WebKit::kit(result.releaseReturnValue().ptr());
+    return WebKit::kit(&result.releaseReturnValue());
 }
 
 WebKitDOMHTMLCollection* webkit_dom_document_get_elements_by_tag_name_ns_as_html_collection(WebKitDOMDocument* self, const gchar* namespaceURI, const gchar* localName)
@@ -1045,8 +1045,8 @@ WebKitDOMHTMLCollection* webkit_dom_document_get_elements_by_tag_name_ns_as_html
     WebCore::Document* item = WebKit::core(self);
     auto convertedNamespaceURI = WTF::AtomString::fromUTF8(namespaceURI);
     auto convertedLocalName = WTF::AtomString::fromUTF8(localName);
-    RefPtr<WebCore::HTMLCollection> gobjectResult = WTF::getPtr(item->getElementsByTagNameNS(convertedNamespaceURI, convertedLocalName));
-    return WebKit::kit(gobjectResult.get());
+    WebCore::HTMLCollection* gobjectResult = WTF::getPtr(item->getElementsByTagNameNS(convertedNamespaceURI, convertedLocalName));
+    return WebKit::kit(gobjectResult);
 }
 
 WebKitDOMNode* webkit_dom_document_adopt_node(WebKitDOMDocument* self, WebKitDOMNode* source, GError** error)
@@ -1063,7 +1063,7 @@ WebKitDOMNode* webkit_dom_document_adopt_node(WebKitDOMDocument* self, WebKitDOM
         g_set_error_literal(error, g_quark_from_string("WEBKIT_DOM"), description.legacyCode, description.name);
         return nullptr;
     }
-    return WebKit::kit(result.releaseReturnValue().ptr());
+    return WebKit::kit(&result.releaseReturnValue());
 }
 
 WebKitDOMEvent* webkit_dom_document_create_event(WebKitDOMDocument* self, const gchar* eventType, GError** error)
@@ -1080,7 +1080,7 @@ WebKitDOMEvent* webkit_dom_document_create_event(WebKitDOMDocument* self, const 
         g_set_error_literal(error, g_quark_from_string("WEBKIT_DOM"), description.legacyCode, description.name);
         return nullptr;
     }
-    return WebKit::kit(result.releaseReturnValue().ptr());
+    return WebKit::kit(&result.releaseReturnValue());
 }
 
 WebKitDOMRange* webkit_dom_document_create_range(WebKitDOMDocument* self)
@@ -1088,8 +1088,8 @@ WebKitDOMRange* webkit_dom_document_create_range(WebKitDOMDocument* self)
     WebCore::JSMainThreadNullState state;
     g_return_val_if_fail(WEBKIT_DOM_IS_DOCUMENT(self), 0);
     WebCore::Document* item = WebKit::core(self);
-    RefPtr<WebCore::Range> gobjectResult = WTF::getPtr(item->createRange());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::Range* gobjectResult = WTF::getPtr(item->createRange());
+    return WebKit::kit(gobjectResult);
 }
 
 WebKitDOMNodeIterator* webkit_dom_document_create_node_iterator(WebKitDOMDocument* self, WebKitDOMNode* root, gulong whatToShow, WebKitDOMNodeFilter* filter, gboolean expandEntityReferences, GError** error)
@@ -1102,9 +1102,9 @@ WebKitDOMNodeIterator* webkit_dom_document_create_node_iterator(WebKitDOMDocumen
     WebCore::Document* item = WebKit::core(self);
     WebCore::Node* convertedRoot = WebKit::core(root);
     RefPtr<WebCore::NodeFilter> convertedFilter = WebKit::core(item, filter);
-    RefPtr<WebCore::NodeIterator> gobjectResult = WTF::getPtr(item->createNodeIterator(*convertedRoot, whatToShow, WTF::getPtr(convertedFilter), expandEntityReferences));
+    WebCore::NodeIterator* gobjectResult = WTF::getPtr(item->createNodeIterator(*convertedRoot, whatToShow, WTF::getPtr(convertedFilter), expandEntityReferences));
 IGNORE_GCC_WARNINGS_BEGIN("use-after-free")
-    return WebKit::kit(gobjectResult.get());
+    return WebKit::kit(gobjectResult);
 IGNORE_GCC_WARNINGS_END
 }
 
@@ -1118,9 +1118,9 @@ WebKitDOMTreeWalker* webkit_dom_document_create_tree_walker(WebKitDOMDocument* s
     WebCore::Document* item = WebKit::core(self);
     WebCore::Node* convertedRoot = WebKit::core(root);
     RefPtr<WebCore::NodeFilter> convertedFilter = WebKit::core(item, filter);
-    RefPtr<WebCore::TreeWalker> gobjectResult = WTF::getPtr(item->createTreeWalker(*convertedRoot, whatToShow, WTF::getPtr(convertedFilter), expandEntityReferences));
+    WebCore::TreeWalker* gobjectResult = WTF::getPtr(item->createTreeWalker(*convertedRoot, whatToShow, WTF::getPtr(convertedFilter), expandEntityReferences));
 IGNORE_GCC_WARNINGS_BEGIN("use-after-free")
-    return WebKit::kit(gobjectResult.get());
+    return WebKit::kit(gobjectResult);
 IGNORE_GCC_WARNINGS_END
 }
 
@@ -1181,7 +1181,7 @@ WebKitDOMXPathResult* webkit_dom_document_evaluate(WebKitDOMDocument* self, cons
         g_set_error_literal(error, g_quark_from_string("WEBKIT_DOM"), description.legacyCode, description.name);
         return nullptr;
     }
-    return WebKit::kit(result.releaseReturnValue().ptr());
+    return WebKit::kit(&result.releaseReturnValue());
 }
 
 gboolean webkit_dom_document_exec_command(WebKitDOMDocument* self, const gchar* command, gboolean userInterface, const gchar* value)
@@ -1259,8 +1259,8 @@ WebKitDOMNodeList* webkit_dom_document_get_elements_by_name(WebKitDOMDocument* s
     g_return_val_if_fail(WEBKIT_DOM_IS_DOCUMENT(self), 0);
     g_return_val_if_fail(elementName, 0);
     WebCore::Document* item = WebKit::core(self);
-    RefPtr<WebCore::NodeList> gobjectResult = WTF::getPtr(item->getElementsByName(WTF::AtomString::fromUTF8(elementName)));
-    return WebKit::kit(gobjectResult.get());
+    WebCore::NodeList* gobjectResult = WTF::getPtr(item->getElementsByName(WTF::AtomString::fromUTF8(elementName)));
+    return WebKit::kit(gobjectResult);
 }
 
 WebKitDOMElement* webkit_dom_document_element_from_point(WebKitDOMDocument* self, glong x, glong y)
@@ -1268,8 +1268,8 @@ WebKitDOMElement* webkit_dom_document_element_from_point(WebKitDOMDocument* self
     WebCore::JSMainThreadNullState state;
     g_return_val_if_fail(WEBKIT_DOM_IS_DOCUMENT(self), 0);
     WebCore::Document* item = WebKit::core(self);
-    RefPtr<WebCore::Element> gobjectResult = WTF::getPtr(item->elementFromPoint(x, y, WebCore::HitTestSource::User));
-    return WebKit::kit(gobjectResult.get());
+    WebCore::Element* gobjectResult = WTF::getPtr(item->elementFromPoint(x, y, WebCore::HitTestSource::User));
+    return WebKit::kit(gobjectResult);
 }
 
 WebKitDOMRange* webkit_dom_document_caret_range_from_point(WebKitDOMDocument* self, glong x, glong y)
@@ -1277,8 +1277,8 @@ WebKitDOMRange* webkit_dom_document_caret_range_from_point(WebKitDOMDocument* se
     WebCore::JSMainThreadNullState state;
     g_return_val_if_fail(WEBKIT_DOM_IS_DOCUMENT(self), 0);
     WebCore::Document* item = WebKit::core(self);
-    RefPtr<WebCore::Range> gobjectResult = WTF::getPtr(item->caretRangeFromPoint(x, y, WebCore::HitTestSource::User));
-    return WebKit::kit(gobjectResult.get());
+    WebCore::Range* gobjectResult = WTF::getPtr(item->caretRangeFromPoint(x, y, WebCore::HitTestSource::User));
+    return WebKit::kit(gobjectResult);
 }
 
 WebKitDOMCSSStyleDeclaration* webkit_dom_document_create_css_style_declaration(WebKitDOMDocument* self)
@@ -1287,8 +1287,8 @@ WebKitDOMCSSStyleDeclaration* webkit_dom_document_create_css_style_declaration(W
     g_return_val_if_fail(WEBKIT_DOM_IS_DOCUMENT(self), 0);
     WebCore::Document* item = WebKit::core(self);
     auto declaration = item->createCSSStyleDeclaration();
-    RefPtr<WebCore::CSSStyleDeclaration> gobjectResult = WTF::getPtr(reinterpret_cast<WebCore::CSSStyleDeclaration*>(&declaration.get()));
-    return WebKit::kit(gobjectResult.get());
+    WebCore::CSSStyleDeclaration* gobjectResult = WTF::getPtr(reinterpret_cast<WebCore::CSSStyleDeclaration*>(&declaration.get()));
+    return WebKit::kit(gobjectResult);
 }
 
 WebKitDOMHTMLCollection* webkit_dom_document_get_elements_by_class_name_as_html_collection(WebKitDOMDocument* self, const gchar* classNames)
@@ -1297,8 +1297,8 @@ WebKitDOMHTMLCollection* webkit_dom_document_get_elements_by_class_name_as_html_
     g_return_val_if_fail(WEBKIT_DOM_IS_DOCUMENT(self), 0);
     g_return_val_if_fail(classNames, 0);
     WebCore::Document* item = WebKit::core(self);
-    RefPtr<WebCore::HTMLCollection> gobjectResult = WTF::getPtr(item->getElementsByClassName(WTF::AtomString::fromUTF8(classNames)));
-    return WebKit::kit(gobjectResult.get());
+    WebCore::HTMLCollection* gobjectResult = WTF::getPtr(item->getElementsByClassName(WTF::AtomString::fromUTF8(classNames)));
+    return WebKit::kit(gobjectResult);
 }
 
 gboolean webkit_dom_document_has_focus(WebKitDOMDocument* self)
@@ -1350,8 +1350,8 @@ WebKitDOMElement* webkit_dom_document_get_element_by_id(WebKitDOMDocument* self,
     g_return_val_if_fail(elementId, 0);
     WebCore::Document* item = WebKit::core(self);
     WTF::String convertedElementId = WTF::String::fromUTF8(elementId);
-    RefPtr<WebCore::Element> gobjectResult = WTF::getPtr(item->getElementById(convertedElementId));
-    return WebKit::kit(gobjectResult.get());
+    WebCore::Element* gobjectResult = WTF::getPtr(item->getElementById(convertedElementId));
+    return WebKit::kit(gobjectResult);
 }
 
 WebKitDOMElement* webkit_dom_document_query_selector(WebKitDOMDocument* self, const gchar* selectors, GError** error)
@@ -1385,7 +1385,7 @@ WebKitDOMNodeList* webkit_dom_document_query_selector_all(WebKitDOMDocument* sel
         g_set_error_literal(error, g_quark_from_string("WEBKIT_DOM"), description.legacyCode, description.name);
         return nullptr;
     }
-    return WebKit::kit(result.releaseReturnValue().ptr());
+    return WebKit::kit(&result.releaseReturnValue());
 }
 
 WebKitDOMDocumentType* webkit_dom_document_get_doctype(WebKitDOMDocument* self)
@@ -1393,8 +1393,8 @@ WebKitDOMDocumentType* webkit_dom_document_get_doctype(WebKitDOMDocument* self)
     WebCore::JSMainThreadNullState state;
     g_return_val_if_fail(WEBKIT_DOM_IS_DOCUMENT(self), 0);
     WebCore::Document* item = WebKit::core(self);
-    RefPtr<WebCore::DocumentType> gobjectResult = WTF::getPtr(item->doctype());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::DocumentType* gobjectResult = WTF::getPtr(item->doctype());
+    return WebKit::kit(gobjectResult);
 }
 
 WebKitDOMDOMImplementation* webkit_dom_document_get_implementation(WebKitDOMDocument* self)
@@ -1402,8 +1402,8 @@ WebKitDOMDOMImplementation* webkit_dom_document_get_implementation(WebKitDOMDocu
     WebCore::JSMainThreadNullState state;
     g_return_val_if_fail(WEBKIT_DOM_IS_DOCUMENT(self), 0);
     WebCore::Document* item = WebKit::core(self);
-    RefPtr<WebCore::DOMImplementation> gobjectResult = WTF::getPtr(item->implementation());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::DOMImplementation* gobjectResult = WTF::getPtr(item->implementation());
+    return WebKit::kit(gobjectResult);
 }
 
 WebKitDOMElement* webkit_dom_document_get_document_element(WebKitDOMDocument* self)
@@ -1411,8 +1411,8 @@ WebKitDOMElement* webkit_dom_document_get_document_element(WebKitDOMDocument* se
     WebCore::JSMainThreadNullState state;
     g_return_val_if_fail(WEBKIT_DOM_IS_DOCUMENT(self), 0);
     WebCore::Document* item = WebKit::core(self);
-    RefPtr<WebCore::Element> gobjectResult = WTF::getPtr(item->documentElement());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::Element* gobjectResult = WTF::getPtr(item->documentElement());
+    return WebKit::kit(gobjectResult);
 }
 
 gchar* webkit_dom_document_get_input_encoding(WebKitDOMDocument* self)
@@ -1506,8 +1506,8 @@ WebKitDOMStyleSheetList* webkit_dom_document_get_style_sheets(WebKitDOMDocument*
     WebCore::JSMainThreadNullState state;
     g_return_val_if_fail(WEBKIT_DOM_IS_DOCUMENT(self), 0);
     WebCore::Document* item = WebKit::core(self);
-    RefPtr<WebCore::StyleSheetList> gobjectResult = WTF::getPtr(item->styleSheets());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::StyleSheetList* gobjectResult = WTF::getPtr(item->styleSheets());
+    return WebKit::kit(gobjectResult);
 }
 
 gchar* webkit_dom_document_get_content_type(WebKitDOMDocument* self)
@@ -1633,8 +1633,8 @@ WebKitDOMHTMLElement* webkit_dom_document_get_body(WebKitDOMDocument* self)
     WebCore::JSMainThreadNullState state;
     g_return_val_if_fail(WEBKIT_DOM_IS_DOCUMENT(self), 0);
     WebCore::Document* item = WebKit::core(self);
-    RefPtr<WebCore::HTMLElement> gobjectResult = WTF::getPtr(item->bodyOrFrameset());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::HTMLElement* gobjectResult = WTF::getPtr(item->bodyOrFrameset());
+    return WebKit::kit(gobjectResult);
 }
 
 void webkit_dom_document_set_body(WebKitDOMDocument* self, WebKitDOMHTMLElement* value, GError** error)
@@ -1657,8 +1657,8 @@ WebKitDOMHTMLHeadElement* webkit_dom_document_get_head(WebKitDOMDocument* self)
     WebCore::JSMainThreadNullState state;
     g_return_val_if_fail(WEBKIT_DOM_IS_DOCUMENT(self), 0);
     WebCore::Document* item = WebKit::core(self);
-    RefPtr<WebCore::HTMLHeadElement> gobjectResult = WTF::getPtr(item->head());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::HTMLHeadElement* gobjectResult = WTF::getPtr(item->head());
+    return WebKit::kit(gobjectResult);
 }
 
 WebKitDOMHTMLCollection* webkit_dom_document_get_images(WebKitDOMDocument* self)
@@ -1666,8 +1666,8 @@ WebKitDOMHTMLCollection* webkit_dom_document_get_images(WebKitDOMDocument* self)
     WebCore::JSMainThreadNullState state;
     g_return_val_if_fail(WEBKIT_DOM_IS_DOCUMENT(self), 0);
     WebCore::Document* item = WebKit::core(self);
-    RefPtr<WebCore::HTMLCollection> gobjectResult = WTF::getPtr(item->images());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::HTMLCollection* gobjectResult = WTF::getPtr(item->images());
+    return WebKit::kit(gobjectResult);
 }
 
 WebKitDOMHTMLCollection* webkit_dom_document_get_applets(WebKitDOMDocument* self)
@@ -1675,8 +1675,8 @@ WebKitDOMHTMLCollection* webkit_dom_document_get_applets(WebKitDOMDocument* self
     WebCore::JSMainThreadNullState state;
     g_return_val_if_fail(WEBKIT_DOM_IS_DOCUMENT(self), 0);
     WebCore::Document* item = WebKit::core(self);
-    RefPtr<WebCore::HTMLCollection> gobjectResult = WTF::getPtr(item->applets());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::HTMLCollection* gobjectResult = WTF::getPtr(item->applets());
+    return WebKit::kit(gobjectResult);
 }
 
 WebKitDOMHTMLCollection* webkit_dom_document_get_links(WebKitDOMDocument* self)
@@ -1684,8 +1684,8 @@ WebKitDOMHTMLCollection* webkit_dom_document_get_links(WebKitDOMDocument* self)
     WebCore::JSMainThreadNullState state;
     g_return_val_if_fail(WEBKIT_DOM_IS_DOCUMENT(self), 0);
     WebCore::Document* item = WebKit::core(self);
-    RefPtr<WebCore::HTMLCollection> gobjectResult = WTF::getPtr(item->links());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::HTMLCollection* gobjectResult = WTF::getPtr(item->links());
+    return WebKit::kit(gobjectResult);
 }
 
 WebKitDOMHTMLCollection* webkit_dom_document_get_forms(WebKitDOMDocument* self)
@@ -1693,8 +1693,8 @@ WebKitDOMHTMLCollection* webkit_dom_document_get_forms(WebKitDOMDocument* self)
     WebCore::JSMainThreadNullState state;
     g_return_val_if_fail(WEBKIT_DOM_IS_DOCUMENT(self), 0);
     WebCore::Document* item = WebKit::core(self);
-    RefPtr<WebCore::HTMLCollection> gobjectResult = WTF::getPtr(item->forms());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::HTMLCollection* gobjectResult = WTF::getPtr(item->forms());
+    return WebKit::kit(gobjectResult);
 }
 
 WebKitDOMHTMLCollection* webkit_dom_document_get_anchors(WebKitDOMDocument* self)
@@ -1702,8 +1702,8 @@ WebKitDOMHTMLCollection* webkit_dom_document_get_anchors(WebKitDOMDocument* self
     WebCore::JSMainThreadNullState state;
     g_return_val_if_fail(WEBKIT_DOM_IS_DOCUMENT(self), 0);
     WebCore::Document* item = WebKit::core(self);
-    RefPtr<WebCore::HTMLCollection> gobjectResult = WTF::getPtr(item->anchors());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::HTMLCollection* gobjectResult = WTF::getPtr(item->anchors());
+    return WebKit::kit(gobjectResult);
 }
 
 WebKitDOMHTMLCollection* webkit_dom_document_get_embeds(WebKitDOMDocument* self)
@@ -1711,8 +1711,8 @@ WebKitDOMHTMLCollection* webkit_dom_document_get_embeds(WebKitDOMDocument* self)
     WebCore::JSMainThreadNullState state;
     g_return_val_if_fail(WEBKIT_DOM_IS_DOCUMENT(self), 0);
     WebCore::Document* item = WebKit::core(self);
-    RefPtr<WebCore::HTMLCollection> gobjectResult = WTF::getPtr(item->embeds());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::HTMLCollection* gobjectResult = WTF::getPtr(item->embeds());
+    return WebKit::kit(gobjectResult);
 }
 
 WebKitDOMHTMLCollection* webkit_dom_document_get_plugins(WebKitDOMDocument* self)
@@ -1720,8 +1720,8 @@ WebKitDOMHTMLCollection* webkit_dom_document_get_plugins(WebKitDOMDocument* self
     WebCore::JSMainThreadNullState state;
     g_return_val_if_fail(WEBKIT_DOM_IS_DOCUMENT(self), 0);
     WebCore::Document* item = WebKit::core(self);
-    RefPtr<WebCore::HTMLCollection> gobjectResult = WTF::getPtr(item->embeds());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::HTMLCollection* gobjectResult = WTF::getPtr(item->embeds());
+    return WebKit::kit(gobjectResult);
 }
 
 WebKitDOMHTMLCollection* webkit_dom_document_get_scripts(WebKitDOMDocument* self)
@@ -1729,8 +1729,8 @@ WebKitDOMHTMLCollection* webkit_dom_document_get_scripts(WebKitDOMDocument* self
     WebCore::JSMainThreadNullState state;
     g_return_val_if_fail(WEBKIT_DOM_IS_DOCUMENT(self), 0);
     WebCore::Document* item = WebKit::core(self);
-    RefPtr<WebCore::HTMLCollection> gobjectResult = WTF::getPtr(item->scripts());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::HTMLCollection* gobjectResult = WTF::getPtr(item->scripts());
+    return WebKit::kit(gobjectResult);
 }
 
 gchar* webkit_dom_document_get_last_modified(WebKitDOMDocument* self)
@@ -1809,8 +1809,8 @@ WebKitDOMElement* webkit_dom_document_get_active_element(WebKitDOMDocument* self
     WebCore::JSMainThreadNullState state;
     g_return_val_if_fail(WEBKIT_DOM_IS_DOCUMENT(self), 0);
     WebCore::Document* item = WebKit::core(self);
-    RefPtr<WebCore::Element> gobjectResult = WTF::getPtr(item->activeElement());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::Element* gobjectResult = WTF::getPtr(item->activeElement());
+    return WebKit::kit(gobjectResult);
 }
 
 gchar* webkit_dom_document_get_compat_mode(WebKitDOMDocument* self)
@@ -1854,8 +1854,8 @@ WebKitDOMElement* webkit_dom_document_get_webkit_current_fullscreen_element(WebK
     g_return_val_if_fail(WEBKIT_DOM_IS_DOCUMENT(self), 0);
 #if ENABLE(FULLSCREEN_API)
     WebCore::Document* item = WebKit::core(self);
-    RefPtr<WebCore::Element> gobjectResult = WTF::getPtr(item->fullscreen().fullscreenElement());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::Element* gobjectResult = WTF::getPtr(item->fullscreen().fullscreenElement());
+    return WebKit::kit(gobjectResult);
 #else
     return NULL;
 #endif
@@ -1880,8 +1880,8 @@ WebKitDOMElement* webkit_dom_document_get_webkit_fullscreen_element(WebKitDOMDoc
     g_return_val_if_fail(WEBKIT_DOM_IS_DOCUMENT(self), 0);
 #if ENABLE(FULLSCREEN_API)
     WebCore::Document* item = WebKit::core(self);
-    RefPtr<WebCore::Element> gobjectResult = WTF::getPtr(item->fullscreen().fullscreenElement());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::Element* gobjectResult = WTF::getPtr(item->fullscreen().fullscreenElement());
+    return WebKit::kit(gobjectResult);
 #else
     return NULL;
 #endif
@@ -1893,8 +1893,8 @@ WebKitDOMElement* webkit_dom_document_get_pointer_lock_element(WebKitDOMDocument
     WebCore::JSMainThreadNullState state;
     g_return_val_if_fail(WEBKIT_DOM_IS_DOCUMENT(self), 0);
     WebCore::Document* item = WebKit::core(self);
-    RefPtr<WebCore::Element> gobjectResult = WTF::getPtr(item->pointerLockElement());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::Element* gobjectResult = WTF::getPtr(item->pointerLockElement());
+    return WebKit::kit(gobjectResult);
 #else
     UNUSED_PARAM(self);
     WEBKIT_WARN_FEATURE_NOT_PRESENT("Pointer Lock")
@@ -1951,8 +1951,8 @@ WebKitDOMElement* webkit_dom_document_get_scrolling_element(WebKitDOMDocument* s
     WebCore::JSMainThreadNullState state;
     g_return_val_if_fail(WEBKIT_DOM_IS_DOCUMENT(self), 0);
     WebCore::Document* item = WebKit::core(self);
-    RefPtr<WebCore::Element> gobjectResult = WTF::getPtr(item->scrollingElementForAPI());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::Element* gobjectResult = WTF::getPtr(item->scrollingElementForAPI());
+    return WebKit::kit(gobjectResult);
 }
 
 WebKitDOMHTMLCollection* webkit_dom_document_get_children(WebKitDOMDocument* self)
@@ -1960,8 +1960,8 @@ WebKitDOMHTMLCollection* webkit_dom_document_get_children(WebKitDOMDocument* sel
     WebCore::JSMainThreadNullState state;
     g_return_val_if_fail(WEBKIT_DOM_IS_DOCUMENT(self), 0);
     WebCore::Document* item = WebKit::core(self);
-    RefPtr<WebCore::HTMLCollection> gobjectResult = WTF::getPtr(item->children());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::HTMLCollection* gobjectResult = WTF::getPtr(item->children());
+    return WebKit::kit(gobjectResult);
 }
 
 WebKitDOMElement* webkit_dom_document_get_first_element_child(WebKitDOMDocument* self)
@@ -1969,8 +1969,8 @@ WebKitDOMElement* webkit_dom_document_get_first_element_child(WebKitDOMDocument*
     WebCore::JSMainThreadNullState state;
     g_return_val_if_fail(WEBKIT_DOM_IS_DOCUMENT(self), 0);
     WebCore::Document* item = WebKit::core(self);
-    RefPtr<WebCore::Element> gobjectResult = WTF::getPtr(item->firstElementChild());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::Element* gobjectResult = WTF::getPtr(item->firstElementChild());
+    return WebKit::kit(gobjectResult);
 }
 
 WebKitDOMElement* webkit_dom_document_get_last_element_child(WebKitDOMDocument* self)
@@ -1978,8 +1978,8 @@ WebKitDOMElement* webkit_dom_document_get_last_element_child(WebKitDOMDocument* 
     WebCore::JSMainThreadNullState state;
     g_return_val_if_fail(WEBKIT_DOM_IS_DOCUMENT(self), 0);
     WebCore::Document* item = WebKit::core(self);
-    RefPtr<WebCore::Element> gobjectResult = WTF::getPtr(item->lastElementChild());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::Element* gobjectResult = WTF::getPtr(item->lastElementChild());
+    return WebKit::kit(gobjectResult);
 }
 
 gulong webkit_dom_document_get_child_element_count(WebKitDOMDocument* self)

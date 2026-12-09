@@ -34,6 +34,7 @@
 #include <WebCore/CSSSelector.h>
 #include <WebCore/Element.h>
 #include <WebCore/StyleScopeOrdinal.h>
+#include <wtf/ForbidHeapAllocation.h>
 
 namespace WebCore {
 
@@ -87,6 +88,8 @@ public:
     NODELETE SelectorChecker(Document&);
 
     struct CheckingContext {
+        WTF_FORBID_HEAP_ALLOCATION;
+    public:
         CheckingContext(SelectorChecker::Mode resolvingMode)
             : resolvingMode(resolvingMode)
         { }
@@ -107,8 +110,8 @@ public:
     public:
         std::optional<StyleScrollbarState> scrollbarState;
         Vector<AtomString> classList;
-        RefPtr<const ContainerNode> scope;
-        CheckedPtr<const Element> hasScope;
+        const ContainerNode* scope { nullptr };
+        const Element* hasScope { nullptr };
         bool matchesAllHasScopes { false };
         bool isEvaluatingScopingRoot { false };
         Style::ScopeOrdinal styleScopeOrdinal { Style::ScopeOrdinal::Element };

@@ -1,0 +1,114 @@
+#include <wtf/FastMalloc.h>
+#include <wtf/Noncopyable.h>
+
+#pragma once
+
+namespace WebCore {
+using namespace JSC;
+
+class DOMIsoSubspaces {
+    WTF_MAKE_NONCOPYABLE(DOMIsoSubspaces);
+    WTF_DEPRECATED_MAKE_FAST_ALLOCATED(DOMIsoSubspaces);
+public:
+    DOMIsoSubspaces() = default;
+    std::unique_ptr<IsoSubspace> m_subspaceForDOMWindow;
+    std::unique_ptr<IsoSubspace> m_subspaceForDedicatedWorkerGlobalScope;
+    std::unique_ptr<IsoSubspace> m_subspaceForExposedStar;
+    std::unique_ptr<IsoSubspace> m_subspaceForExposedToWorkerAndWindow;
+    std::unique_ptr<IsoSubspace> m_subspaceForPaintWorkletGlobalScope;
+    std::unique_ptr<IsoSubspace> m_subspaceForServiceWorkerGlobalScope;
+    std::unique_ptr<IsoSubspace> m_subspaceForSharedWorkerGlobalScope;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestAsyncIterable;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestAsyncIterableIterator;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestAsyncIterableWithoutFlags;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestAsyncIterableWithoutFlagsIterator;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestAsyncKeyValueIterable;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestAsyncKeyValueIterableIterator;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestCEReactions;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestCEReactionsStringifier;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestCallTracer;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestClassWithJSBuiltinConstructor;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestConditional;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestConditionalIncludes;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestConditionallyReadWrite;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestDOMJIT;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestDefaultToJSON;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestDefaultToJSONCustomGetter;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestDefaultToJSONFilteredByExposed;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestDefaultToJSONIndirectInheritance;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestDefaultToJSONInherit;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestDefaultToJSONInheritFinal;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestDelegateToSharedSyntheticAttribute;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestDomainSecurity;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestEnabledBySetting;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestEnabledForContext;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestEventConstructor;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestEventTarget;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestException;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestExceptionSubclass;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestGCPartOf;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestGenerateAddOpaqueRoot;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestGenerateIsReachable;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestGlobalObject;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestIndexedSetterNoIdentifier;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestIndexedSetterThrowingException;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestIndexedSetterWithIdentifier;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestInterface;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestInterfaceIterator;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestInterfaceLeadingUnderscore;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestIterable;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestIterableIterator;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestJSBuiltinConstructor;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestLegacyFactoryFunction;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestLegacyNoInterfaceObject;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestLegacyOverrideBuiltIns;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestMapLike;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestMapLikeWithOverriddenOperations;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestNamedAndIndexedSetterNoIdentifier;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestNamedAndIndexedSetterThrowingException;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestNamedAndIndexedSetterWithIdentifier;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestNamedDeleterNoIdentifier;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestNamedDeleterThrowingException;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestNamedDeleterWithIdentifier;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestNamedDeleterWithIndexedGetter;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestNamedGetterCallWith;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestNamedGetterNoIdentifier;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestNamedGetterWithIdentifier;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestNamedSetterNoIdentifier;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestNamedSetterThrowingException;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestNamedSetterWithIdentifier;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestNamedSetterWithIndexedGetter;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestNamedSetterWithIndexedGetterAndSetter;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestNamedSetterWithLegacyOverrideBuiltIns;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestNamedSetterWithLegacyUnforgeableProperties;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestNamedSetterWithLegacyUnforgeablePropertiesAndLegacyOverrideBuiltIns;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestNamespaceConst;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestNamespaceObject;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestNode;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestNodeIterator;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestObj;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestOperationConditional;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestOverloadedConstructorsWithSequence;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestPluginInterface;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestPromiseRejectionEvent;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestReadOnlyMapLike;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestReadOnlySetLike;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestReportExtraMemoryCost;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestScheduledAction;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestSerializable;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestSerializedScriptValueInterface;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestSetLike;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestSetLikeWithOverriddenOperations;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestStringifier;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestStringifierAnonymousOperation;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestStringifierNamedOperation;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestStringifierOperationImplementedAs;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestStringifierOperationNamedToString;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestStringifierReadOnlyAttribute;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestStringifierReadWriteAttribute;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestTaggedWrapper;
+    std::unique_ptr<IsoSubspace> m_subspaceForTestTypedefs;
+    std::unique_ptr<IsoSubspace> m_subspaceForWorkerGlobalScope;
+    std::unique_ptr<IsoSubspace> m_subspaceForWorkletGlobalScope;
+};
+} // namespace WebCore

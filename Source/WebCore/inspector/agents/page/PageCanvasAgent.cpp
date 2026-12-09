@@ -123,13 +123,13 @@ Inspector::Protocol::ErrorStringOr<Ref<JSON::ArrayOf<Inspector::Protocol::DOM::N
         return makeUnexpected(errorString);
 
     auto nodeIds = JSON::ArrayOf<Inspector::Protocol::DOM::NodeId>::create();
-    for (Ref canvasElement : inspectorCanvas->canvasElements()) {
+    for (auto* canvasElement : inspectorCanvas->canvasElements()) {
         // FIXME: <https://webkit.org/b/213499> Web Inspector: allow DOM nodes to be instrumented at any point, regardless of whether the main document has also been instrumented
-        auto documentNodeId = domAgent->boundNodeId(protect(canvasElement->document()).ptr());
+        auto documentNodeId = domAgent->boundNodeId(&canvasElement->document());
         if (!documentNodeId)
             return makeUnexpected("Document must have been requested"_s);
 
-        auto currentNodeId = domAgent->pushNodeToFrontend(errorString, documentNodeId, canvasElement.ptr());
+        auto currentNodeId = domAgent->pushNodeToFrontend(errorString, documentNodeId, canvasElement);
         if (!currentNodeId)
             return makeUnexpected(errorString);
 
@@ -154,10 +154,10 @@ Inspector::Protocol::ErrorStringOr<Ref<JSON::ArrayOf<Inspector::Protocol::DOM::N
         return makeUnexpected(errorString);
 
     auto nodeIds = JSON::ArrayOf<Inspector::Protocol::DOM::NodeId>::create();
-    for (Ref cssCanvasClientNode : inspectorCanvas->cssCanvasClientNodes()) {
+    for (auto* cssCanvasClientNode : inspectorCanvas->cssCanvasClientNodes()) {
         // FIXME: <https://webkit.org/b/213499> Web Inspector: allow DOM nodes to be instrumented at any point, regardless of whether the main document has also been instrumented
-        if (auto documentNodeId = domAgent->boundNodeId(protect(cssCanvasClientNode->document()).ptr()))
-            nodeIds->addItem(domAgent->pushNodeToFrontend(errorString, documentNodeId, cssCanvasClientNode.ptr()));
+        if (auto documentNodeId = domAgent->boundNodeId(&cssCanvasClientNode->document()))
+            nodeIds->addItem(domAgent->pushNodeToFrontend(errorString, documentNodeId, cssCanvasClientNode));
     }
 
     m_pendingCSSCanvasClientNodesChange.remove(*inspectorCanvas);
@@ -176,7 +176,7 @@ void PageCanvasAgent::frameNavigated(LocalFrame& frame)
     for (auto& inspectorCanvas : borrow(m_identifierToInspectorCanvas).values()) {
         if (!inspectorCanvas->canvasContext())
             continue;
-        for (Ref canvasElement : protect(inspectorCanvas)->canvasElements()) {
+        for (auto* canvasElement : protect(inspectorCanvas)->canvasElements()) {
             if (canvasElement->document().frame() == &frame) {
                 inspectorCanvases.append(inspectorCanvas.ptr());
                 break;

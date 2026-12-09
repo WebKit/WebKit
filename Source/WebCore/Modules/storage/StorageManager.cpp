@@ -78,7 +78,7 @@ static ExceptionOr<ConnectionInfo> connectionInfo(NavigatorBase* navigator, Exce
 
     ASSERT(context->securityOrigin());
 
-    if (RefPtr document = dynamicDowncast<Document>(*context)) {
+    if (auto* document = dynamicDowncast<Document>(*context)) {
         if (RefPtr connection = document->storageConnection())
             return ConnectionInfo { *connection, document->storageClientOrigin() };
 

@@ -26,7 +26,6 @@
 #include "config.h"
 #include "MemoryRelease.h"
 
-#include "AsyncNodeDeletionQueueInlines.h"
 #include "BackForwardCache.h"
 #include "CSSFontSelector.h"
 #include "CSSValuePool.h"
@@ -37,6 +36,7 @@
 #include "DocumentResourceLoader.h"
 #include "DocumentView.h"
 #include "FontCache.h"
+#include "GCRootedMalloc.h"
 #include "GarbageCollectionController.h"
 #include "HRTFElevation.h"
 #include "HTMLMediaElement.h"
@@ -83,6 +83,59 @@
 
 namespace WebCore {
 
+NEVER_INLINE static void releaseNoncriticalMemoryOfDocuments(MaintainMemoryCache maintainMemoryCache)
+{
+    GCRootedVector<Document*> protectedDocuments;
+    for (auto& weakDocument : Document::allDocuments()) {
+        if (auto* document = weakDocument.get())
+            protectedDocuments.append(document);
+    }
+
+    for (auto* document : protectedDocuments) {
+        if (CheckedPtr renderView = document->renderView()) {
+            LayoutIntegration::LineLayout::releaseCaches(*renderView);
+            Layout::TextBreakingPositionCache::singleton().clear();
+            CheckedRef layoutContext = renderView->layoutContext();
+            layoutContext->deleteDetachedRenderersNow();
+            layoutContext->deleteDetachedInlineContentNow();
+        }
+        if (maintainMemoryCache == MaintainMemoryCache::No)
+            protect(document->cachedResourceLoader())->garbageCollectDocumentResources();
+    }
+}
+
+NEVER_INLINE static void releaseCriticalMemoryOfDocuments()
+{
+    GCRootedVector<Document*> protectedDocuments;
+    for (auto& weakDocument : Document::allDocuments()) {
+        if (auto* document = weakDocument.get())
+            protectedDocuments.append(document);
+    }
+    for (auto* document : protectedDocuments) {
+        document->clearQuerySelectorResults();
+        document->styleScope().releaseMemory();
+        if (RefPtr fontSelector = document->fontSelectorIfExists())
+            fontSelector->emptyCaches();
+        protect(document->cachedResourceLoader())->garbageCollectDocumentResources();
+
+        if (auto* pluginDocument = dynamicDowncast<PluginDocument>(document))
+            pluginDocument->releaseMemory();
+
+        if (RefPtr editor = document->editorIfExists())
+            editor->releaseMemory();
+    }
+}
+
+#if ENABLE(VIDEO)
+NEVER_INLINE static void purgeBufferedDataOfMediaElements()
+{
+    for (auto& weakMediaElement : HTMLMediaElement::allMediaElements()) {
+        if (auto* mediaElement = weakMediaElement.get())
+            mediaElement->purgeBufferedDataIfPossible();
+    }
+}
+#endif
+
 static void releaseNoncriticalMemory(MaintainMemoryCache maintainMemoryCache)
 {
     RenderTheme::singleton().purgeCaches();
@@ -95,23 +148,7 @@ static void releaseNoncriticalMemory(MaintainMemoryCache maintainMemoryCache)
     GlyphDisplayListCache::singleton().clear();
     SelectorQueryCache::singleton().clear();
 
-    auto allDocuments = Document::allDocuments();
-    auto protectedDocuments = WTF::map(allDocuments, [](auto& document) -> Ref<Document> {
-        return document.get();
-    });
-
-    for (auto& document : borrow(protectedDocuments)) {
-        document->asyncNodeDeletionQueue().deleteNodesNow();
-        if (CheckedPtr renderView = document->renderView()) {
-            LayoutIntegration::LineLayout::releaseCaches(*renderView);
-            Layout::TextBreakingPositionCache::singleton().clear();
-            CheckedRef layoutContext = renderView->layoutContext();
-            layoutContext->deleteDetachedRenderersNow();
-            layoutContext->deleteDetachedInlineContentNow();
-        }
-        if (maintainMemoryCache == MaintainMemoryCache::No)
-            protect(document->cachedResourceLoader())->garbageCollectDocumentResources();
-    }
+    releaseNoncriticalMemoryOfDocuments(maintainMemoryCache);
 
     if (maintainMemoryCache == MaintainMemoryCache::No)
         MemoryCache::singleton().pruneDeadResourcesToSize(0);
@@ -151,27 +188,7 @@ static void releaseCriticalMemory(Synchronous synchronous, MaintainBackForwardCa
         page.cookieJar().clearCache();
     });
 
-    {
-        // Iterate the documents in a scope so that we don't leave a pointer to them on the stack
-        // when we call GC later in this function.
-        auto allDocuments = Document::allDocuments();
-        auto protectedDocuments = WTF::map(allDocuments, [](auto& document) -> Ref<Document> {
-            return document.get();
-        });
-        for (auto& document : borrow(protectedDocuments)) {
-            document->clearQuerySelectorResults();
-            document->styleScope().releaseMemory();
-            if (RefPtr fontSelector = document->fontSelectorIfExists())
-                fontSelector->emptyCaches();
-            protect(document->cachedResourceLoader())->garbageCollectDocumentResources();
-
-            if (RefPtr pluginDocument = dynamicDowncast<PluginDocument>(document))
-                pluginDocument->releaseMemory();
-
-            if (RefPtr editor = document->editorIfExists())
-                editor->releaseMemory();
-        }
-    }
+    releaseCriticalMemoryOfDocuments();
 
     if (synchronous == Synchronous::Yes)
         GarbageCollectionController::singleton().deleteAllCode(JSC::PreventCollectionAndDeleteAllCode);
@@ -179,8 +196,7 @@ static void releaseCriticalMemory(Synchronous synchronous, MaintainBackForwardCa
         GarbageCollectionController::singleton().deleteAllCode(JSC::DeleteAllCodeIfNotCollecting);
 
 #if ENABLE(VIDEO)
-    for (auto& mediaElement : HTMLMediaElement::allMediaElements())
-        Ref { mediaElement.get() }->purgeBufferedDataIfPossible();
+    purgeBufferedDataOfMediaElements();
 #endif
 
     if (synchronous == Synchronous::Yes) {

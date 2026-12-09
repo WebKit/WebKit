@@ -41,7 +41,6 @@ protected:
     using SVGPropertyOwner::SVGPropertyOwner;
     using BaseList::m_items;
     using BaseList::m_access;
-    using BaseList::m_owner;
 
     SVGPropertyList(SVGPropertyOwner* owner = nullptr, SVGPropertyAccess access = SVGPropertyAccess::ReadWrite)
         : BaseList(owner, access)
@@ -50,8 +49,11 @@ protected:
 
     ~SVGPropertyList()
     {
-        // Detach the items from the list before it is deleted.
-        detachItems();
+        for (auto& item : m_items) {
+            if (!item->hasOneRef())
+                item->detach();
+        }
+        m_items.clear();
     }
 
     void detachItems() override
@@ -60,7 +62,8 @@ protected:
             item->detach();
     }
 
-    SVGPropertyOwner* owner() const override { return m_owner; }
+    SVGPropertyOwner* owner() const override { return SVGProperty::propertyOwner(); }
+    const SVGElement* attributeContextElementConcurrently() const override { return SVGProperty::contextElementConcurrentlyLocked(); }
 
     void commitPropertyChange(SVGProperty*) override
     {

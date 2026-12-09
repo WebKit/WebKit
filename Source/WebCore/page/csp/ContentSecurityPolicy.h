@@ -29,6 +29,7 @@
 #include <WebCore/ContentSecurityPolicyClient.h>
 #include <WebCore/ContentSecurityPolicyHash.h>
 #include <WebCore/ContentSecurityPolicyResponseHeaders.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/ReportingClient.h>
 #include <WebCore/SecurityContext.h>
 #include <WebCore/SecurityOrigin.h>
@@ -302,7 +303,7 @@ private:
     void reportBlockedScriptExecutionToInspector(const String& directiveText) const;
 
     // We can never have both a script execution context and a ContentSecurityPolicyClient.
-    WeakPtr<ScriptExecutionContext> m_scriptExecutionContext;
+    GCWeak<ScriptExecutionContext> m_scriptExecutionContext;
     ContentSecurityPolicyClient* m_client { nullptr };
     mutable ReportingClient* m_reportingClient { nullptr };
 

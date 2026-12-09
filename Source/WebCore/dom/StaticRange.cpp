@@ -27,28 +27,29 @@
 #include "StaticRange.h"
 
 #include "ContainerNodeInlines.h"
-#include "JSNode.h"
-#include "WebCoreOpaqueRootInlines.h"
-#include <JavaScriptCore/AbstractSlotVisitorInlines.h>
-#include <wtf/TZoneMallocInlines.h>
+#include "JSStaticRange.h"
+#include "SimpleRange.h"
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(StaticRange);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(StaticRange);
 
-StaticRange::StaticRange(SimpleRange&& range)
-    : SimpleRange(WTF::move(range))
+StaticRange::StaticRange(const SimpleRange& range)
+    : m_startContainer(*this, range.start.container.get())
+    , m_endContainer(*this, range.end.container.get())
+    , m_startOffset(range.start.offset)
+    , m_endOffset(range.end.offset)
 {
 }
 
-Ref<StaticRange> StaticRange::create(SimpleRange&& range)
+StaticRange& StaticRange::create(SimpleRange&& range)
 {
-    return adoptRef(*new StaticRange(WTF::move(range)));
+    return create(range);
 }
 
-Ref<StaticRange> StaticRange::create(const SimpleRange& range)
+StaticRange& StaticRange::create(const SimpleRange& range)
 {
-    return create(SimpleRange { range });
+    return *new StaticRange(range);
 }
 
 NODELETE static bool isDocumentTypeOrAttr(Node& node)
@@ -62,33 +63,25 @@ NODELETE static bool isDocumentTypeOrAttr(Node& node)
     }
 }
 
-ExceptionOr<Ref<StaticRange>> StaticRange::create(Init&& init)
+ExceptionOr<StaticRange&> StaticRange::create(Init&& init)
 {
-    if (isDocumentTypeOrAttr(init.startContainer) || isDocumentTypeOrAttr(init.endContainer))
+    if (isDocumentTypeOrAttr(*init.startContainer) || isDocumentTypeOrAttr(*init.endContainer))
         return Exception { ExceptionCode::InvalidNodeTypeError };
-    return create({ { WTF::move(init.startContainer), init.startOffset }, { WTF::move(init.endContainer), init.endOffset } });
-}
-
-void StaticRange::visitNodesInGCThread(JSC::AbstractSlotVisitor& visitor) const
-{
-    // Why required: this runs on a GC thread, so it can't take a ref, because the object's refcounting isn't thread-safe.
-    // Why safe: a StaticRange's boundary points never change after it's created, so the Refs can't be destroyed or reassigned.
-    SUPPRESS_UNCOUNTED_ARG SUPPRESS_UNCHECKED_ARG addWebCoreOpaqueRoot(visitor, start.container.get());
-    SUPPRESS_UNCOUNTED_ARG SUPPRESS_UNCHECKED_ARG addWebCoreOpaqueRoot(visitor, end.container.get());
+    return create({ { *init.startContainer, init.startOffset }, { *init.endContainer, init.endOffset } });
 }
 
 bool StaticRange::computeValidity() const
 {
-    Ref startContainer = this->startContainer();
-    Ref endContainer = this->endContainer();
+    auto& startContainer = this->startContainer();
+    auto& endContainer = this->endContainer();
 
-    if (startOffset() > startContainer->length())
+    if (startOffset() > startContainer.length())
         return false;
-    if (endOffset() > endContainer->length())
+    if (endOffset() > endContainer.length())
         return false;
-    if (startContainer.ptr() == endContainer.ptr())
+    if (&startContainer == &endContainer)
         return endOffset() >= startOffset();
-    if (!connectedInSameTreeScope(&startContainer->rootNode(), &endContainer->rootNode()))
+    if (!connectedInSameTreeScope(&startContainer.rootNode(), &endContainer.rootNode()))
         return false;
     return !is_gt(treeOrder<ComposedTree>(startContainer, endContainer));
 }

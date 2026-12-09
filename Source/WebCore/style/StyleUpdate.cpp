@@ -122,14 +122,14 @@ void Update::addText(Text& text, Element* parent, TextUpdate&& textUpdate)
 
 void Update::addText(Text& text, TextUpdate&& textUpdate)
 {
-    addText(text, protect(composedTreeAncestors(text).first()), WTF::move(textUpdate));
+    addText(text, composedTreeAncestors(text).first(), WTF::move(textUpdate));
 }
 
 void Update::addRendererStateUpdate(Element& element)
 {
-    RefPtr parent = composedTreeAncestors(element).first();
+    auto* parent = composedTreeAncestors(element).first();
     m_roots.remove(element);
-    addPossibleRoot(parent.get());
+    addPossibleRoot(parent);
     element.setNeedsRendererStateUpdate(true);
 }
 
@@ -154,7 +154,7 @@ void Update::addInitialContainingBlockUpdate(std::unique_ptr<Style::ComputedStyl
 void Update::addPossibleRoot(Element* element)
 {
     if (!element) {
-        m_roots.add(m_document);
+        m_roots.add(*m_document);
         return;
     }
     if (element->needsRendererStateUpdate() || m_elements.contains(element))

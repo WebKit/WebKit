@@ -26,12 +26,13 @@
 #pragma once
 
 #include <WebCore/Element.h>
+#include <WebCore/GCPersistent.h>
 #include <WebCore/ScrollAxis.h>
 
 namespace WebCore {
 
 struct ScrollTimelineOptions {
-    std::optional<RefPtr<Element>> source;
+    std::optional<GCPersistent<Element>> source;
     ScrollAxis axis;
 };
 

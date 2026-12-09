@@ -33,8 +33,8 @@
 
 namespace WebCore {
 
-NativeXPathNSResolver::NativeXPathNSResolver(Ref<Node>&& node)
-    : m_node(WTF::move(node))
+NativeXPathNSResolver::NativeXPathNSResolver(Node& node)
+    : m_node(node)
 {
 }
 

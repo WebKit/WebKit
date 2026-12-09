@@ -59,14 +59,14 @@ public:
         IsAutocompletion = 1 << 5,
     };
 
-    static void deleteSelection(Ref<Document>&&, OptionSet<Option> = { }, TextCompositionType = TextCompositionType::None);
-    static void deleteKeyPressed(Ref<Document>&&, OptionSet<Option> = { }, TextGranularity = TextGranularity::CharacterGranularity);
-    static void forwardDeleteKeyPressed(Ref<Document>&&, OptionSet<Option> = { }, TextGranularity = TextGranularity::CharacterGranularity);
-    static void insertText(Ref<Document>&&, const String&, Event* triggeringEvent, OptionSet<Option>, TextCompositionType = TextCompositionType::None);
-    static void insertText(Ref<Document>&&, const String&, Event* triggeringEvent, const VisibleSelection&, OptionSet<Option>, TextCompositionType = TextCompositionType::None);
-    static void insertLineBreak(Ref<Document>&&, OptionSet<Option>);
-    static void insertParagraphSeparator(Ref<Document>&&, OptionSet<Option>);
-    static void insertParagraphSeparatorInQuotedContent(Ref<Document>&&);
+    static void deleteSelection(Document&, OptionSet<Option> = { }, TextCompositionType = TextCompositionType::None);
+    static void deleteKeyPressed(Document&, OptionSet<Option> = { }, TextGranularity = TextGranularity::CharacterGranularity);
+    static void forwardDeleteKeyPressed(Document&, OptionSet<Option> = { }, TextGranularity = TextGranularity::CharacterGranularity);
+    static void insertText(Document&, const String&, Event* triggeringEvent, OptionSet<Option>, TextCompositionType = TextCompositionType::None);
+    static void insertText(Document&, const String&, Event* triggeringEvent, const VisibleSelection&, OptionSet<Option>, TextCompositionType = TextCompositionType::None);
+    static void insertLineBreak(Document&, OptionSet<Option>);
+    static void insertParagraphSeparator(Document&, OptionSet<Option>);
+    static void insertParagraphSeparatorInQuotedContent(Document&);
     static void closeTyping(Document&);
 #if PLATFORM(IOS_FAMILY)
     static void ensureLastEditCommandHasCurrentSelectionIfOpenForMoreTyping(Document&, const VisibleSelection&);
@@ -90,17 +90,17 @@ public:
 #endif
 
 private:
-    static Ref<TypingCommand> create(Ref<Document>&& document, Type command, const String& text = emptyString(), OptionSet<Option> options = { }, TextGranularity granularity = TextGranularity::CharacterGranularity, TextCompositionType compositionType = TextCompositionType::None)
+    static Ref<TypingCommand> create(Document& document, Type command, const String& text = emptyString(), OptionSet<Option> options = { }, TextGranularity granularity = TextGranularity::CharacterGranularity, TextCompositionType compositionType = TextCompositionType::None)
     {
-        return adoptRef(*new TypingCommand(WTF::move(document), command, text, options, granularity, compositionType));
+        return adoptRef(*new TypingCommand(document, command, text, options, granularity, compositionType));
     }
 
-    static Ref<TypingCommand> create(Ref<Document>&& document, Type command, const String& text, OptionSet<Option> options, TextCompositionType compositionType)
+    static Ref<TypingCommand> create(Document& document, Type command, const String& text, OptionSet<Option> options, TextCompositionType compositionType)
     {
-        return adoptRef(*new TypingCommand(WTF::move(document), command, text, options, TextGranularity::CharacterGranularity, compositionType));
+        return adoptRef(*new TypingCommand(document, command, text, options, TextGranularity::CharacterGranularity, compositionType));
     }
 
-    TypingCommand(Ref<Document>&&, Type, const String& text, OptionSet<Option>, TextGranularity, TextCompositionType);
+    TypingCommand(Document&, Type, const String& text, OptionSet<Option>, TextGranularity, TextCompositionType);
 
     void setSmartDelete(bool smartDelete) { m_smartDelete = smartDelete; }
     bool isOpenForMoreTyping() const { return m_openForMoreTyping; }
@@ -123,7 +123,7 @@ private:
     AtomString inputEventTypeName() const final;
     bool isInputMethodComposing() const final;
     String inputEventData() const final;
-    RefPtr<DataTransfer> inputEventDataTransfer() const final;
+    DataTransfer* inputEventDataTransfer() const final;
     bool isBeforeInputEventCancelable() const final;
 
     bool performSmartListUndo(TextGranularity);

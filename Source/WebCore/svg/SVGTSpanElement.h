@@ -25,10 +25,9 @@
 namespace WebCore {
 
 class SVGTSpanElement final : public SVGTextPositioningElement {
-    WTF_MAKE_TZONE_ALLOCATED(SVGTSpanElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGTSpanElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGTSpanElement);
 public:
-    static Ref<SVGTSpanElement> create(const QualifiedName&, Document&);
+    static SVGTSpanElement& create(const QualifiedName&, Document&);
 
 private:
     SVGTSpanElement(const QualifiedName&, Document&);

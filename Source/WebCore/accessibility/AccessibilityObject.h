@@ -33,6 +33,7 @@
 #include <WebCore/AXTextRun.h>
 #include <WebCore/CharacterRange.h>
 #include <WebCore/FloatQuad.h>
+#include <WebCore/GCRootedMalloc.h>
 #include <WebCore/LayoutRect.h>
 #include <WebCore/Path.h>
 #include <WebCore/TextIteratorBehavior.h>
@@ -492,7 +493,7 @@ public:
     // Abbreviations
     String abbreviation() const final { return getAttribute(HTMLNames::abbrAttr); }
 
-    Vector<Ref<Element>> elementsFromAttribute(const QualifiedName&) const;
+    GCRootedVector<Element*> elementsFromAttribute(const QualifiedName&) const;
 
     // Only if isColorWell()
     SRGBA<uint8_t> colorValue() const override;
@@ -511,10 +512,10 @@ public:
 
     static AccessibilityObject* anchorElementForNode(Node&);
     static AccessibilityObject* headingElementForNode(Node*);
-    virtual RefPtr<Element> anchorElement() const { return nullptr; }
-    virtual RefPtr<Element> popoverTargetElement() const { return nullptr; }
-    virtual RefPtr<Element> commandForElement() const { return nullptr; }
-    RefPtr<Element> actionElement() const override { return nullptr; }
+    virtual Element* anchorElement() const { return nullptr; }
+    virtual Element* popoverTargetElement() const { return nullptr; }
+    virtual Element* commandForElement() const { return nullptr; }
+    Element* actionElement() const override { return nullptr; }
     virtual LayoutRect boundingBoxRect() const { return { }; }
     LayoutRect elementRect() const override = 0;
 #if PLATFORM(COCOA)
@@ -975,7 +976,7 @@ private:
 
 inline bool AccessibilityObject::hasDisplayContents() const
 {
-    RefPtr element = this->element();
+    auto* element = this->element();
     return element && element->hasDisplayContents();
 }
 

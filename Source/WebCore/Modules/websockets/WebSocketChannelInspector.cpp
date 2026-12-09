@@ -48,7 +48,7 @@ static std::optional<ScriptExecutionContextIdentifier> documentIdentifierForCont
         return std::nullopt;
     }
 
-    if (RefPtr document = dynamicDowncast<Document>(context))
+    if (auto* document = dynamicDowncast<Document>(context))
         return document->identifier();
 
     return std::nullopt;
@@ -80,8 +80,8 @@ void WebSocketChannelInspector::didSendWebSocketHandshakeRequest(const ResourceR
         return;
 
     ScriptExecutionContext::ensureOnContextThread(*m_documentIdentifier, [progressIdentifier = m_progressIdentifier, request = request.isolatedCopy()](ScriptExecutionContext& context) {
-        if (RefPtr document = dynamicDowncast<Document>(context))
-            InspectorInstrumentation::didSendWebSocketHandshakeRequest(document.get(), progressIdentifier, request);
+        if (auto* document = dynamicDowncast<Document>(context))
+            InspectorInstrumentation::didSendWebSocketHandshakeRequest(document, progressIdentifier, request);
     });
 }
 
@@ -93,9 +93,9 @@ void WebSocketChannelInspector::didReceiveWebSocketHandshakeResponse(const Resou
         return;
 
     ScriptExecutionContext::ensureOnContextThread(*m_documentIdentifier, [progressIdentifier = m_progressIdentifier, responseData = response.crossThreadData()](ScriptExecutionContext& context) mutable {
-        if (RefPtr document = dynamicDowncast<Document>(context)) {
+        if (auto* document = dynamicDowncast<Document>(context)) {
             auto response = ResourceResponse::fromCrossThreadData(WTF::move(responseData));
-            InspectorInstrumentation::didReceiveWebSocketHandshakeResponse(document.get(), progressIdentifier, response);
+            InspectorInstrumentation::didReceiveWebSocketHandshakeResponse(document, progressIdentifier, response);
         }
     });
 }
@@ -108,8 +108,8 @@ void WebSocketChannelInspector::didCloseWebSocket() const
         return;
 
     ScriptExecutionContext::ensureOnContextThread(*m_documentIdentifier, [progressIdentifier = m_progressIdentifier](ScriptExecutionContext& context) {
-        if (RefPtr document = dynamicDowncast<Document>(context))
-            InspectorInstrumentation::didCloseWebSocket(document.get(), progressIdentifier);
+        if (auto* document = dynamicDowncast<Document>(context))
+            InspectorInstrumentation::didCloseWebSocket(document, progressIdentifier);
     });
 }
 
@@ -121,9 +121,9 @@ void WebSocketChannelInspector::didReceiveWebSocketFrame(const WebSocketFrame& f
         return;
 
     ScriptExecutionContext::ensureOnContextThread(*m_documentIdentifier, [progressIdentifier = m_progressIdentifier, frameCopy = frame, payload = Vector<uint8_t> { frame.payload }](ScriptExecutionContext& context) mutable {
-        if (RefPtr document = dynamicDowncast<Document>(context)) {
+        if (auto* document = dynamicDowncast<Document>(context)) {
             frameCopy.payload = payload.span();
-            InspectorInstrumentation::didReceiveWebSocketFrame(document.get(), progressIdentifier, frameCopy);
+            InspectorInstrumentation::didReceiveWebSocketFrame(document, progressIdentifier, frameCopy);
         }
     });
 }
@@ -136,9 +136,9 @@ void WebSocketChannelInspector::didSendWebSocketFrame(const WebSocketFrame& fram
         return;
 
     ScriptExecutionContext::ensureOnContextThread(*m_documentIdentifier, [progressIdentifier = m_progressIdentifier, frameCopy = frame, payload = Vector<uint8_t> { frame.payload }](ScriptExecutionContext& context) mutable {
-        if (RefPtr document = dynamicDowncast<Document>(context)) {
+        if (auto* document = dynamicDowncast<Document>(context)) {
             frameCopy.payload = payload.span();
-            InspectorInstrumentation::didSendWebSocketFrame(document.get(), progressIdentifier, frameCopy);
+            InspectorInstrumentation::didSendWebSocketFrame(document, progressIdentifier, frameCopy);
         }
     });
 }
@@ -151,8 +151,8 @@ void WebSocketChannelInspector::didReceiveWebSocketFrameError(const String& erro
         return;
 
     ScriptExecutionContext::ensureOnContextThread(*m_documentIdentifier, [progressIdentifier = m_progressIdentifier, errorMessage](ScriptExecutionContext& context) {
-        if (RefPtr document = dynamicDowncast<Document>(context))
-            InspectorInstrumentation::didReceiveWebSocketFrameError(document.get(), progressIdentifier, errorMessage);
+        if (auto* document = dynamicDowncast<Document>(context))
+            InspectorInstrumentation::didReceiveWebSocketFrameError(document, progressIdentifier, errorMessage);
     });
 }
 

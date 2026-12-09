@@ -28,10 +28,15 @@
 #if ENABLE(MEDIA_STREAM)
 
 #include "ContextDestructionObserverInlines.h"
+#include "GCAllocation.h"
+#include "GCFinalization.h"
 #include "GraphicsContext.h"
 #include "HTMLCanvasElement.h"
 #include "VideoFrame.h"
+#include "WebCoreOpaqueRootInlines.h"
 #include "WebGLRenderingContextBase.h"
+#include <JavaScriptCore/SlotVisitorMacros.h>
+#include <wtf/Locker.h>
 #include <wtf/TZoneMallocInlines.h>
 
 #if USE(GSTREAMER)
@@ -43,25 +48,60 @@ namespace WebCore {
 WTF_MAKE_TZONE_ALLOCATED_IMPL(CanvasCaptureMediaStreamTrack);
 WTF_MAKE_TZONE_ALLOCATED_IMPL(CanvasCaptureMediaStreamTrack::Source);
 
-Ref<CanvasCaptureMediaStreamTrack> CanvasCaptureMediaStreamTrack::create(Document& document, Ref<HTMLCanvasElement>&& canvasMoveIn, std::optional<double>&& frameRequestRate)
+Ref<CanvasCaptureMediaStreamTrack> CanvasCaptureMediaStreamTrack::create(Document& document, HTMLCanvasElement& canvas, std::optional<double>&& frameRequestRate)
 {
-    Ref canvas = WTF::move(canvasMoveIn);
-    auto source = CanvasCaptureMediaStreamTrack::Source::create(canvas.get(), WTF::move(frameRequestRate));
-    auto track = adoptRef(*new CanvasCaptureMediaStreamTrack(document, WTF::move(canvas), WTF::move(source)));
+    auto source = CanvasCaptureMediaStreamTrack::Source::create(canvas, WTF::move(frameRequestRate));
+    Ref track = adoptRef(*new CanvasCaptureMediaStreamTrack(document, canvas, WTF::move(source)));
     track->suspendIfNeeded();
     return track;
 }
 
-CanvasCaptureMediaStreamTrack::CanvasCaptureMediaStreamTrack(Document& document, Ref<HTMLCanvasElement>&& canvas, Ref<CanvasCaptureMediaStreamTrack::Source>&& source)
+CanvasCaptureMediaStreamTrack::CanvasCaptureMediaStreamTrack(Document& document, HTMLCanvasElement& canvas, Ref<CanvasCaptureMediaStreamTrack::Source>&& source)
     : MediaStreamTrack(document, MediaStreamTrackPrivate::create(document.logger(), source.copyRef()))
-    , m_canvas(WTF::move(canvas))
+    , m_canvas(canvas)
+    , m_canvasUntilStopped(canvas)
 {
+    Locker locker { m_canvasLockForGC };
+    m_canvasForGC = &canvas;
 }
 
-CanvasCaptureMediaStreamTrack::CanvasCaptureMediaStreamTrack(Document& document, Ref<HTMLCanvasElement>&& canvas, Ref<MediaStreamTrackPrivate>&& privateTrack)
+CanvasCaptureMediaStreamTrack::CanvasCaptureMediaStreamTrack(Document& document, HTMLCanvasElement& canvas, Ref<MediaStreamTrackPrivate>&& privateTrack)
     : MediaStreamTrack(document, WTF::move(privateTrack))
-    , m_canvas(WTF::move(canvas))
+    , m_canvas(canvas)
+    , m_canvasUntilStopped(canvas)
 {
+    Locker locker { m_canvasLockForGC };
+    m_canvasForGC = &canvas;
+}
+
+void CanvasCaptureMediaStreamTrack::stop()
+{
+    stopTrack();
+    releaseCanvas();
+}
+
+void CanvasCaptureMediaStreamTrack::releaseCanvas()
+{
+    {
+        Locker locker { m_canvasLockForGC };
+        m_canvasForGC = nullptr;
+    }
+    m_canvasUntilStopped = nullptr;
+}
+
+template<typename Visitor>
+void CanvasCaptureMediaStreamTrack::visitAdditionalChildrenInGCThread(Visitor& visitor)
+{
+    Locker locker { m_canvasLockForGC };
+    if (auto* canvas = m_canvasForGC.unsafeGetForGCThread())
+        SUPPRESS_UNCOUNTED_ARG visitGCNode(visitor, *canvas);
+}
+
+DEFINE_VISIT_ADDITIONAL_CHILDREN_IN_GC_THREAD(CanvasCaptureMediaStreamTrack);
+
+HTMLCanvasElement* CanvasCaptureMediaStreamTrack::canvas() const
+{
+    return m_canvas.get();
 }
 
 void CanvasCaptureMediaStreamTrack::requestFrame()
@@ -77,8 +117,13 @@ RefPtr<VideoFrame> CanvasCaptureMediaStreamTrack::grabFrame()
 
 Ref<CanvasCaptureMediaStreamTrack::Source> CanvasCaptureMediaStreamTrack::Source::create(HTMLCanvasElement& canvas, std::optional<double>&& frameRequestRate)
 {
-    auto source = adoptRef(*new Source(canvas, WTF::move(frameRequestRate)));
+    Ref source = adoptRef(*new Source(canvas, WTF::move(frameRequestRate)));
     source->start();
+
+    runAfterDeath(canvas, [weakSource = ThreadSafeWeakPtr { source.get() }] {
+        if (RefPtr protectedSource = weakSource)
+            protectedSource->canvasDidDie();
+    });
 
     callOnMainThread([source] {
         if (!source->m_canvas)
@@ -100,7 +145,7 @@ CanvasCaptureMediaStreamTrack::Source::Source(HTMLCanvasElement& canvas, std::op
 
 void CanvasCaptureMediaStreamTrack::Source::startProducingData()
 {
-    RefPtr canvas = m_canvas.get();
+    auto* canvas = m_canvas.get();
     if (!canvas)
         return;
 
@@ -118,7 +163,7 @@ void CanvasCaptureMediaStreamTrack::Source::stopProducingData()
 {
     m_requestFrameTimer.stop();
 
-    RefPtr canvas = m_canvas.get();
+    auto* canvas = m_canvas.get();
     if (!canvas)
         return;
 
@@ -133,7 +178,17 @@ void CanvasCaptureMediaStreamTrack::Source::requestFrameTimerFired()
 
 void CanvasCaptureMediaStreamTrack::Source::canvasDestroyed(CanvasBase& canvas)
 {
-    ASSERT_UNUSED(canvas, m_canvas == &canvas);
+    ASSERT(!isInGCDestructor());
+    UNUSED_PARAM(canvas);
+    stop();
+    m_canvas = { };
+    ASSERT_NOT_REACHED();
+}
+
+void CanvasCaptureMediaStreamTrack::Source::canvasDidDie()
+{
+    ASSERT(!isInGCDestructor());
+    ASSERT(!m_canvas);
 
     stop();
     m_canvas = { };
@@ -145,7 +200,7 @@ const RealtimeMediaSourceSettings& CanvasCaptureMediaStreamTrack::Source::settin
         return m_currentSettings.value();
 
     RealtimeMediaSourceSupportedConstraints constraints;
-    RefPtr canvas = m_canvas.get();
+    auto* canvas = m_canvas.get();
     if (canvas) {
         constraints.setSupportsWidth(true);
         constraints.setSupportsHeight(true);
@@ -177,7 +232,7 @@ void CanvasCaptureMediaStreamTrack::Source::canvasResized(CanvasBase& canvas)
 void CanvasCaptureMediaStreamTrack::Source::canvasContentsWillChange(CanvasBase&, const FloatRect&)
 {
     // If canvas needs preparation, the capture will be scheduled once document prepares the canvas.
-    RefPtr canvas = m_canvas.get();
+    auto* canvas = m_canvas.get();
     if (!canvas || canvas->needsPreparationForDisplay())
         return;
 
@@ -203,7 +258,7 @@ void CanvasCaptureMediaStreamTrack::Source::canvasDisplayBufferPrepared(CanvasBa
 
 RefPtr<VideoFrame> CanvasCaptureMediaStreamTrack::Source::grabFrame()
 {
-    RefPtr canvas = m_canvas.get();
+    auto* canvas = m_canvas.get();
     if (!canvas)
         return nullptr;
 
@@ -219,8 +274,7 @@ RefPtr<VideoFrame> CanvasCaptureMediaStreamTrack::Source::grabFrame()
 
 void CanvasCaptureMediaStreamTrack::Source::captureCanvas()
 {
-    ASSERT(m_canvas);
-    RefPtr canvas = m_canvas.get();
+    auto* canvas = m_canvas.get();
     if (!canvas || !isProducingData())
         return;
 
@@ -265,8 +319,12 @@ RefPtr<MediaStreamTrack> CanvasCaptureMediaStreamTrack::clone()
 {
     if (!scriptExecutionContext())
         return nullptr;
-    
-    Ref track = adoptRef(*new CanvasCaptureMediaStreamTrack(protect(downcast<Document>(*scriptExecutionContext())), m_canvas.copyRef(), privateTrack().clone()));
+
+    auto* canvas = m_canvas.get();
+    if (!canvas)
+        return nullptr;
+
+    Ref track = adoptRef(*new CanvasCaptureMediaStreamTrack(downcast<Document>(*scriptExecutionContext()), *canvas, privateTrack().clone()));
     track->suspendIfNeeded();
     return track;
 }

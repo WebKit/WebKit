@@ -61,7 +61,7 @@ void FileSystemDirectoryEntry::getEntry(ScriptExecutionContext& context, const S
         return;
 
     protect(filesystem())->getEntry(context, *this, path, flags, [pendingActivity = makePendingActivity(*this), matches = WTF::move(matches), successCallback = WTF::move(successCallback), errorCallback = WTF::move(errorCallback)](ExceptionOr<Ref<FileSystemEntry>>&& result) mutable {
-        RefPtr document = pendingActivity->object().document();
+        auto* document = pendingActivity->object().document();
         if (result.hasException()) {
             if (errorCallback && document) {
                 document->queueTask(TaskSource::Networking, [errorCallback = WTF::move(errorCallback), exception = result.releaseException(), pendingActivity = WTF::move(pendingActivity)] mutable {

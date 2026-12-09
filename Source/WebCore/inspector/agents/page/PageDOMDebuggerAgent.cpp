@@ -84,7 +84,7 @@ Inspector::Protocol::ErrorStringOr<void> PageDOMDebuggerAgent::setDOMBreakpoint(
     if (!domAgent)
         return makeUnexpected("DOM domain must be enabled"_s);
 
-    RefPtr<Node> node = domAgent->assertNode(errorString, nodeId);
+    auto* node = domAgent->assertNode(errorString, nodeId);
     if (!node)
         return makeUnexpected(errorString);
 
@@ -94,17 +94,17 @@ Inspector::Protocol::ErrorStringOr<void> PageDOMDebuggerAgent::setDOMBreakpoint(
 
     switch (type) {
     case Inspector::Protocol::DOMDebugger::DOMBreakpointType::SubtreeModified:
-        if (!m_domSubtreeModifiedBreakpoints.add(node, breakpoint.releaseNonNull()))
+        if (!m_domSubtreeModifiedBreakpoints.add(*node, breakpoint.releaseNonNull()).isNewEntry)
             return makeUnexpected("Breakpoint for given node and given type already exists"_s);
         return { };
 
     case Inspector::Protocol::DOMDebugger::DOMBreakpointType::AttributeModified:
-        if (!m_domAttributeModifiedBreakpoints.add(node, breakpoint.releaseNonNull()))
+        if (!m_domAttributeModifiedBreakpoints.add(*node, breakpoint.releaseNonNull()).isNewEntry)
             return makeUnexpected("Breakpoint for given node and given type already exists"_s);
         return { };
 
     case Inspector::Protocol::DOMDebugger::DOMBreakpointType::NodeRemoved:
-        if (!m_domNodeRemovedBreakpoints.add(node, breakpoint.releaseNonNull()))
+        if (!m_domNodeRemovedBreakpoints.add(*node, breakpoint.releaseNonNull()).isNewEntry)
             return makeUnexpected("Breakpoint for given node and given type already exists"_s);
         return { };
     }
@@ -121,23 +121,23 @@ Inspector::Protocol::ErrorStringOr<void> PageDOMDebuggerAgent::removeDOMBreakpoi
     if (!domAgent)
         return makeUnexpected("DOM domain must be enabled"_s);
 
-    RefPtr<Node> node = domAgent->assertNode(errorString, nodeId);
+    auto* node = domAgent->assertNode(errorString, nodeId);
     if (!node)
         return makeUnexpected(errorString);
 
     switch (type) {
     case Inspector::Protocol::DOMDebugger::DOMBreakpointType::SubtreeModified:
-        if (!m_domSubtreeModifiedBreakpoints.remove(node))
+        if (!m_domSubtreeModifiedBreakpoints.remove(*node))
             return makeUnexpected("Breakpoint for given node and given type missing"_s);
         return { };
 
     case Inspector::Protocol::DOMDebugger::DOMBreakpointType::AttributeModified:
-        if (!m_domAttributeModifiedBreakpoints.remove(node))
+        if (!m_domAttributeModifiedBreakpoints.remove(*node))
             return makeUnexpected("Breakpoint for given node and given type missing"_s);
         return { };
 
     case Inspector::Protocol::DOMDebugger::DOMBreakpointType::NodeRemoved:
-        if (!m_domNodeRemovedBreakpoints.remove(node))
+        if (!m_domNodeRemovedBreakpoints.remove(*node))
             return makeUnexpected("Breakpoint for given node and given type missing"_s);
         return { };
     }
@@ -166,7 +166,7 @@ NODELETE static std::optional<size_t> calculateDistance(Node& child, Node& ances
 {
     size_t distance = 0;
 
-    CheckedPtr current = &child;
+    auto* current = &child;
     while (current != &ancestor) {
         ++distance;
 
@@ -180,23 +180,25 @@ NODELETE static std::optional<size_t> calculateDistance(Node& child, Node& ances
 
 void PageDOMDebuggerAgent::willInsertDOMNode(Node& parent)
 {
-    if (m_domSubtreeModifiedBreakpoints.isEmpty())
+    if (m_domSubtreeModifiedBreakpoints.computeIsEmpty())
         return;
 
     std::optional<size_t> closestDistance;
     RefPtr<JSC::Breakpoint> closestBreakpoint;
-    RefPtr<Node> closestBreakpointOwner;
+    Node* closestBreakpointOwner = nullptr;
 
-    for (auto& entry : borrow(m_domSubtreeModifiedBreakpoints)) {
-        Ref breakpointOwner = *entry.key;
-        auto distance = calculateDistance(parent, breakpointOwner);
+    for (auto entry : m_domSubtreeModifiedBreakpoints) {
+        auto* breakpointOwner = entry.key.get();
+        if (!breakpointOwner)
+            continue;
+        auto distance = calculateDistance(parent, *breakpointOwner);
         if (!distance)
             continue;
 
         if (!closestDistance || distance < closestDistance) {
             closestDistance = distance;
             closestBreakpoint = entry.value.copyRef();
-            closestBreakpointOwner = WTF::move(breakpointOwner);
+            closestBreakpointOwner = breakpointOwner;
         }
     }
 
@@ -221,16 +223,19 @@ void PageDOMDebuggerAgent::willInsertDOMNode(Node& parent)
 
 void PageDOMDebuggerAgent::willRemoveDOMNode(Node& node)
 {
-    if (m_domNodeRemovedBreakpoints.isEmpty() && m_domSubtreeModifiedBreakpoints.isEmpty())
+    if (m_domNodeRemovedBreakpoints.computeIsEmpty() && m_domSubtreeModifiedBreakpoints.computeIsEmpty())
         return;
 
     std::optional<size_t> closestDistance;
     RefPtr<JSC::Breakpoint> closestBreakpoint;
     std::optional<Inspector::Protocol::DOMDebugger::DOMBreakpointType> closestBreakpointType;
-    CheckedPtr<Node> closestBreakpointOwner = nullptr;
+    Node* closestBreakpointOwner = nullptr;
 
-    for (auto& entry : borrow(m_domNodeRemovedBreakpoints)) {
-        Ref breakpointOwner = *entry.key;
+    for (auto entry : m_domNodeRemovedBreakpoints) {
+        auto* rawBreakpointOwner = entry.key.get();
+        if (!rawBreakpointOwner)
+            continue;
+        auto& breakpointOwner = *rawBreakpointOwner;
         auto distance = calculateDistance(breakpointOwner, node);
         if (!distance)
             continue;
@@ -239,13 +244,16 @@ void PageDOMDebuggerAgent::willRemoveDOMNode(Node& node)
             closestDistance = distance;
             closestBreakpoint = entry.value.copyRef();
             closestBreakpointType = Inspector::Protocol::DOMDebugger::DOMBreakpointType::NodeRemoved;
-            closestBreakpointOwner = breakpointOwner.ptr();
+            closestBreakpointOwner = &breakpointOwner;
         }
     }
 
     if (!closestBreakpoint) {
-        for (auto& entry : borrow(m_domSubtreeModifiedBreakpoints)) {
-            Ref breakpointOwner = *entry.key;
+        for (auto entry : m_domSubtreeModifiedBreakpoints) {
+            auto* rawBreakpointOwner = entry.key.get();
+            if (!rawBreakpointOwner)
+                continue;
+            auto& breakpointOwner = *rawBreakpointOwner;
             auto distance = calculateDistance(node, breakpointOwner);
             if (!distance)
                 continue;
@@ -254,7 +262,7 @@ void PageDOMDebuggerAgent::willRemoveDOMNode(Node& node)
                 closestDistance = distance;
                 closestBreakpoint = entry.value.copyRef();
                 closestBreakpointType = Inspector::Protocol::DOMDebugger::DOMBreakpointType::SubtreeModified;
-                closestBreakpointOwner = breakpointOwner.ptr();
+                closestBreakpointOwner = &breakpointOwner;
             }
         }
     }
@@ -283,21 +291,14 @@ void PageDOMDebuggerAgent::willRemoveDOMNode(Node& node)
 void PageDOMDebuggerAgent::didRemoveDOMNode(Node& node)
 {
     m_domSubtreeModifiedBreakpoints.removeIf([&](auto& entry) {
-        return node.contains(entry.key);
+        return node.contains(entry.key.get());
     });
     m_domAttributeModifiedBreakpoints.removeIf([&](auto& entry) {
-        return node.contains(entry.key);
+        return node.contains(entry.key.get());
     });
     m_domNodeRemovedBreakpoints.removeIf([&](auto& entry) {
-        return node.contains(entry.key);
+        return node.contains(entry.key.get());
     });
-}
-
-void PageDOMDebuggerAgent::willDestroyDOMNode(Node& node)
-{
-    // This can be called in response to GC.
-    // DOM Node destruction should be treated as if the node was removed from the DOM tree.
-    didRemoveDOMNode(node);
 }
 
 void PageDOMDebuggerAgent::willModifyDOMAttr(Element& element)

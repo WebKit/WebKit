@@ -26,11 +26,14 @@
 
 #pragma once
 
+#include <functional>
 #ifndef NDEBUG
 #include <wtf/text/TextStream.h>
 #endif
 
 namespace WebCore {
+
+template<typename T, typename WeakPtrImpl> class GCWeak;
 
 // Class template representing a closed interval which can hold arbitrary
 // endpoints and a piece of user data. Ordering and equality are defined
@@ -139,12 +142,59 @@ private:
     using Base = PODIntervalBase<T, WeakPtr<U, WeakPtrImpl>>;
 };
 
+template<typename T, typename U, typename WeakPtrImpl> class PODInterval<T, GCWeak<U, WeakPtrImpl>> : public PODIntervalBase<T, GCWeak<U, WeakPtrImpl>> {
+public:
+    PODInterval(const T& low, const T& high, GCWeak<U, WeakPtrImpl>&& data = { })
+        : PODIntervalBase<T, GCWeak<U, WeakPtrImpl>>(low, high, WTF::move(data))
+    {
+    }
+
+    PODInterval(const T& low, const T& high, const GCWeak<U, WeakPtrImpl>& data)
+        : PODIntervalBase<T, GCWeak<U, WeakPtrImpl>>(low, high, GCWeak<U, WeakPtrImpl> { data })
+    {
+    }
+
+    bool operator<(const PODInterval& other) const
+    {
+        if (Base::low() < other.Base::low())
+            return true;
+        if (other.Base::low() < Base::low())
+            return false;
+        if (Base::high() < other.Base::high())
+            return true;
+        if (other.Base::high() < Base::high())
+            return false;
+        return std::less<const U*>()(Base::data().get(), other.Base::data().get());
+    }
+
+    bool operator==(const PODInterval& other) const
+    {
+        return Base::low() == other.Base::low()
+            && Base::high() == other.Base::high()
+            && Base::data() == other.Base::data();
+    }
+
+private:
+    using Base = PODIntervalBase<T, GCWeak<U, WeakPtrImpl>>;
+};
+
 #ifndef NDEBUG
 
 template<class T, class UserData>
 TextStream& operator<<(TextStream& stream, const PODInterval<T, UserData>& interval)
 {
     return stream << "[PODInterval (" << interval.low() << ", " << interval.high() << "), data=" << *interval.data() << ", maxHigh=" << interval.maxHigh() << ']';
+}
+
+template<class T, class U, class WeakPtrImpl>
+TextStream& operator<<(TextStream& stream, const PODInterval<T, GCWeak<U, WeakPtrImpl>>& interval)
+{
+    stream << "[PODInterval (" << interval.low() << ", " << interval.high() << "), data=";
+    if (auto* data = interval.data().get())
+        stream << *data;
+    else
+        stream << "null";
+    return stream << ", maxHigh=" << interval.maxHigh() << ']';
 }
 
 #endif

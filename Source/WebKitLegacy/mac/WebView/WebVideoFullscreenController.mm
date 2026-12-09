@@ -206,7 +206,7 @@ static WebAVPlayerView *allocWebAVPlayerViewInstance() NS_RETURNS_RETAINED
     if (![self isWindowLoaded])
         return;
 
-    protect(_playbackModel)->setMediaElement(protect(videoElement));
+    protect(_playbackModel)->setMediaElement(videoElement);
 }
 
 - (void)enterFullscreen:(NSScreen *)screen
@@ -214,7 +214,7 @@ static WebAVPlayerView *allocWebAVPlayerViewInstance() NS_RETURNS_RETAINED
     if (!_videoElement)
         return;
     [NSAnimationContext beginGrouping];
-    protect(_videoElement)->setVideoFullscreenLayer(_contentOverlay.get().layer, [strongSelf = protect(self)] {
+    _videoElement->setVideoFullscreenLayer(_contentOverlay.get().layer, [strongSelf = protect(self)] {
         [[strongSelf fullscreenWindow] setFrame:[strongSelf videoElementRect] display:YES];
         [[strongSelf fullscreenWindow] makeKeyAndOrderFront:strongSelf];
         [[strongSelf fullscreenWindow] enterFullScreenMode:strongSelf];
@@ -229,7 +229,7 @@ static WebAVPlayerView *allocWebAVPlayerViewInstance() NS_RETURNS_RETAINED
 
 - (NSRect)videoElementRect
 {
-    return protect(_videoElement)->screenRect();
+    return _videoElement->screenRect();
 }
 
 - (void)applicationDidResignActive:(NSNotification*)notification
@@ -252,7 +252,7 @@ static WebAVPlayerView *allocWebAVPlayerViewInstance() NS_RETURNS_RETAINED
 
 - (void)_requestEnter
 {
-    if (RefPtr videoElement = _videoElement)
+    if (auto* videoElement = _videoElement.get())
         videoElement->enterFullscreen();
 }
 
@@ -310,7 +310,7 @@ static WebAVPlayerView *allocWebAVPlayerViewInstance() NS_RETURNS_RETAINED
     [_playerView willChangeValueForKey:@"isFullScreen"];
     _isFullScreen = YES;
     [_playerView didChangeValueForKey:@"isFullScreen"];
-    if (RefPtr videoElement = _videoElement)
+    if (auto* videoElement = _videoElement.get())
         videoElement->didBecomeFullscreenElement();
 }
 
@@ -331,13 +331,13 @@ static WebAVPlayerView *allocWebAVPlayerViewInstance() NS_RETURNS_RETAINED
     }
 
     [NSAnimationContext beginGrouping];
-    protect(_videoElement)->setVideoFullscreenLayer(nil, [strongSelf = protect(self)] {
+    _videoElement->setVideoFullscreenLayer(nil, [strongSelf = protect(self)] {
         [[strongSelf fullscreenWindow] close];
         [NSAnimationContext endGrouping];
     });
 
-    if (protect(_videoElement)->isFullscreen())
-        protect(_videoElement)->exitFullscreen();
+    if (_videoElement->isFullscreen())
+        _videoElement->exitFullscreen();
 }
 
 @end

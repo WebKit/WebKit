@@ -367,7 +367,7 @@ static RefPtr<DocumentLoader> policySourceDocumentLoaderForFrame(const LocalFram
     auto mainFrameDocumentLoader = mainFrame->loader().loaderForWebsitePolicies(canIncludeCurrentDocumentLoader);
 
     auto policySourceDocumentLoader = mainFrameDocumentLoader;
-    if (policySourceDocumentLoader && !policySourceDocumentLoader->request().url().hasSpecialScheme() && protect(frame.document())->url().protocolIsInHTTPFamily())
+    if (policySourceDocumentLoader && !policySourceDocumentLoader->request().url().hasSpecialScheme() && frame.document()->url().protocolIsInHTTPFamily())
         policySourceDocumentLoader = frame.loader().documentLoader();
 
     return policySourceDocumentLoader;
@@ -400,7 +400,7 @@ static void addParametersShared(const LocalFrame* frame, NetworkResourceLoadPara
             parameters.request.setHTTPHeaderField(HTTPHeaderName::Referer, referrer);
     }
 
-    if (RefPtr document = frame->document()) {
+    if (auto* document = frame->document()) {
         parameters.frameURL = document->url();
         parameters.documentURL = document->url();
         if (!isMainFrameNavigation) {
@@ -439,11 +439,11 @@ static void addParametersShared(const LocalFrame* frame, NetworkResourceLoadPara
         }
     }
 
-    if (RefPtr ownerElement = frame->ownerElement()) {
+    if (auto* ownerElement = frame->ownerElement()) {
         if (RefPtr parentFrame = ownerElement->document().frame()) {
             parameters.parentFrameID = parentFrame->loader().frameID();
             parameters.parentCrossOriginEmbedderPolicy = ownerElement->document().crossOriginEmbedderPolicy();
-            parameters.parentFrameURL = protect(ownerElement->document())->url();
+            parameters.parentFrameURL = ownerElement->document().url();
         }
     } else if (frame) {
         RefPtr webFrame = WebFrame::webFrame(frame->frameID());
@@ -518,7 +518,7 @@ void WebLoaderStrategy::scheduleLoadFromNetworkProcess(ResourceLoader& resourceL
     if (frame && !frame->isMainFrame())
         loadParameters.shouldRecordFrameLoadForStorageAccess = frame->settings().requestStorageAccessThrowsExceptionUntilReload();
 
-    RefPtr document = frame ? frame->document() : nullptr;
+    auto* document = frame ? frame->document() : nullptr;
     if (resourceLoader.options().cspResponseHeaders)
         loadParameters.cspResponseHeaders = resourceLoader.options().cspResponseHeaders;
     else if (document && !document->shouldBypassMainWorldContentSecurityPolicy() && resourceLoader.options().contentSecurityPolicyImposition == ContentSecurityPolicyImposition::DoPolicyCheck) {
@@ -615,7 +615,7 @@ void WebLoaderStrategy::scheduleLoadFromNetworkProcess(ResourceLoader& resourceL
     if (frame)
         loadParameters.effectiveSandboxFlags = frame->sandboxFlagsFromSandboxAttributeNotCSP();
     if (RefPtr openerFrame = frame ? dynamicDowncast<LocalFrame>(frame->opener()) : nullptr) {
-        if (RefPtr openerDocument = openerFrame->document())
+        if (auto* openerDocument = openerFrame->document())
             loadParameters.openerURL = openerDocument->url();
     } else if (webFrame) {
         // Populate openerURL when openerFrame is a RemoteFrame
@@ -784,7 +784,7 @@ void WebLoaderStrategy::networkProcessCrashed()
 static bool shouldClearReferrerOnHTTPSToHTTPRedirect(LocalFrame* frame)
 {
     if (frame) {
-        if (RefPtr document = frame->document())
+        if (auto* document = frame->document())
             return document->referrerPolicy() == ReferrerPolicy::NoReferrerWhenDowngrade;
     }
     return true;
@@ -856,7 +856,7 @@ void WebLoaderStrategy::loadResourceSynchronously(FrameLoader& frameLoader, WebC
         resourceLoadIdentifier
     };
 
-    RefPtr document = frameLoader.frame().document();
+    auto* document = frameLoader.frame().document();
     if (!document) {
         WEBLOADERSTRATEGY_WITH_FRAMELOADER_RELEASE_LOG_ERROR("loadResourceSynchronously: no document");
         error = internalError(request.url());
@@ -946,7 +946,7 @@ void WebLoaderStrategy::browsingContextRemoved(LocalFrame& frame)
 bool WebLoaderStrategy::addDeferredFetch(LocalFrame& frame, DeferredFetchIdentifier reservationIdentifier, const ResourceRequest& request, const ResourceLoaderOptions& options)
 {
     RefPtr webFrame = WebFrame::fromCoreFrame(frame);
-    RefPtr document = frame.document();
+    auto* document = frame.document();
     if (!document || !webFrame)
         return false;
 
@@ -1040,7 +1040,7 @@ void WebLoaderStrategy::preconnectTo(WebCore::ResourceRequest&& request, WebPage
     }
 
     RefPtr mainFrame = dynamicDowncast<WebCore::LocalFrame>(webPage.mainFrame());
-    if (RefPtr document = mainFrame ? mainFrame->document() : nullptr) {
+    if (auto* document = mainFrame ? mainFrame->document() : nullptr) {
         if (shouldPreconnectAsFirstParty == ShouldPreconnectAsFirstParty::Yes)
             request.setFirstPartyForCookies(request.url());
         else

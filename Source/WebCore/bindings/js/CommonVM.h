@@ -52,7 +52,11 @@ inline JSC::VM& commonVM()
     return commonVMSlow();
 }
 
+void registerCurrentThreadWithCommonVMHeapIfNeeded();
+
 void addImpureProperty(const AtomString&);
+
+WEBCORE_EXPORT void clearDeadStackBelowCaller();
 
 } // namespace WebCore
 

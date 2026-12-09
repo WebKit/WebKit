@@ -1533,7 +1533,7 @@ NetworkProcessConnection& WebProcess::ensureNetworkProcessConnection() LIFETIME_
 #endif
         protect(m_networkProcessConnection->connection())->send(Messages::NetworkConnectionToWebProcess::RegisterURLSchemesAsCORSEnabled(WebCore::LegacySchemeRegistry::allURLSchemesRegisteredAsCORSEnabled()), 0);
 
-        if (!Document::allDocuments().isEmpty() || SharedWorkerThreadProxy::hasInstances())
+        if (!Document::allDocuments().computeIsEmpty() || SharedWorkerThreadProxy::hasInstances())
             protect(protect(m_networkProcessConnection.get())->serviceWorkerConnection())->registerServiceWorkerClients();
 
 #if HAVE(LSDATABASECONTEXT)
@@ -2515,11 +2515,13 @@ void WebProcess::grantUserMediaDeviceSandboxExtensions(MediaDeviceSandboxExtensi
 NODELETE static inline void checkDocumentsCaptureStateConsistency(const Vector<String>& extensionIDs)
 {
 #if ASSERT_ENABLED
-    bool isCapturingAudio = std::ranges::any_of(Document::allDocumentsMap().values(), [](auto& document) {
-        return static_cast<bool>(document->mediaState() & MediaProducer::MicrophoneCaptureMask);
+    bool isCapturingAudio = std::ranges::any_of(Document::allDocumentsMap().values(), [](auto& weakDocument) {
+        auto* document = weakDocument.get();
+        return document && static_cast<bool>(document->mediaState() & MediaProducer::MicrophoneCaptureMask);
     });
-    bool isCapturingVideo = std::ranges::any_of(Document::allDocumentsMap().values(), [](auto& document) {
-        return static_cast<bool>(document->mediaState() & MediaProducer::VideoCaptureMask);
+    bool isCapturingVideo = std::ranges::any_of(Document::allDocumentsMap().values(), [](auto& weakDocument) {
+        auto* document = weakDocument.get();
+        return document && static_cast<bool>(document->mediaState() & MediaProducer::VideoCaptureMask);
     });
 
     if (isCapturingAudio)
@@ -2929,8 +2931,10 @@ void WebProcess::removeWebTransportSession(WebTransportSessionIdentifier identif
 
 void WebProcess::updateCachedCookiesEnabled()
 {
-    for (auto& document : Document::allDocuments())
-        document->updateCachedCookiesEnabled();
+    for (auto& weakDocument : Document::allDocuments()) {
+        if (auto* document = weakDocument.get())
+            document->updateCachedCookiesEnabled();
+    }
 }
 
 bool WebProcess::requiresScriptTrackingPrivacyProtections(const URL& url, const SecurityOrigin& topOrigin) const

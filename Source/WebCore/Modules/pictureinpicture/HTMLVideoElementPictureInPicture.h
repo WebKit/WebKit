@@ -30,6 +30,8 @@
 
 #include "PictureInPictureObserver.h"
 #include "Supplementable.h"
+#include <WebCore/GCObject.h>
+#include <WebCore/GCOwnedRef.h>
 #include <wtf/LoggerHelper.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/WeakRef.h>
@@ -73,11 +75,13 @@ public:
     NODELETE void ref() const final;
     void deref() const final;
 
+    void gcClearWeakPointersBecauseVideoElementDied() const { gcClearWeakPtrFactories<PictureInPictureObserver>(*this); }
+
 private:
     static ASCIILiteral supplementName() { return "HTMLVideoElementPictureInPicture"_s; }
     bool isHTMLVideoElementPictureInPicture() const final { return true; }
 
-    WeakRef<HTMLVideoElement> m_videoElement;
+    SUPPRESS_UNTRACED_GC_MEMBER GCOwnedRef<HTMLVideoElement> m_videoElement;
     const Ref<PictureInPictureWindow> m_pictureInPictureWindow;
     RefPtr<DeferredPromise> m_enterPictureInPicturePromise;
     RefPtr<DeferredPromise> m_exitPictureInPicturePromise;

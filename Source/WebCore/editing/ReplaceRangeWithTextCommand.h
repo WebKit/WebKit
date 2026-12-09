@@ -39,16 +39,18 @@ public:
         return adoptRef(*new ReplaceRangeWithTextCommand(rangeToBeReplaced, text));
     }
 
+    ~ReplaceRangeWithTextCommand() override;
+
 private:
     ReplaceRangeWithTextCommand(const SimpleRange& rangeToBeReplaced, const String& text);
     bool willApplyCommand() final;
     void doApply() override;
     String inputEventData() const final;
-    RefPtr<DataTransfer> inputEventDataTransfer() const final;
-    Vector<Ref<StaticRange>> targetRanges() const final;
+    DataTransfer* inputEventDataTransfer() const final;
+    GCRootedVector<StaticRange*> targetRanges() const final;
 
     SimpleRange m_rangeToBeReplaced;
-    const RefPtr<DocumentFragment> m_textFragment;
+    GCPersistent<DocumentFragment> m_textFragment;
     String m_text;
 };
 

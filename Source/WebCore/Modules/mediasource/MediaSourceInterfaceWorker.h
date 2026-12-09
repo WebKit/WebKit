@@ -46,7 +46,7 @@ private:
     PlatformTimeRanges buffered() const final;
     PlatformTimeRanges seekable() const final;
     bool isStreamingContent() const final;
-    bool attachToElement(WeakPtr<HTMLMediaElement>&&) final;
+    bool attachToElement(GCWeak<HTMLMediaElement>&&) final;
     void detachFromElement() final;
     void elementIsShuttingDown() final;
     void openIfDeferredOpen() final;

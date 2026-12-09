@@ -33,14 +33,14 @@ namespace WebCore {
 class DOMFormData;
 
 class FormDataEvent : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(FormDataEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(FormDataEvent);
 public:
     struct Init : EventInit {
         Ref<DOMFormData> formData;
     };
 
-    NODELETE static Ref<FormDataEvent> create(const AtomString&, Init&&);
-    NODELETE static Ref<FormDataEvent> create(const AtomString&, CanBubble, IsCancelable, IsComposed, Ref<DOMFormData>&&);
+    NODELETE static FormDataEvent& create(const AtomString&, Init&&);
+    NODELETE static FormDataEvent& create(const AtomString&, CanBubble, IsCancelable, IsComposed, Ref<DOMFormData>&&);
 
     const DOMFormData& formData() const LIFETIME_BOUND { return m_formData.get(); }
     

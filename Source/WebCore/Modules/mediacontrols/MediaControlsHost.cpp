@@ -49,6 +49,7 @@
 #include "EventTarget.h"
 #include "FloatRect.h"
 #include "FrameDestructionObserverInlines.h"
+#include "GCRootedContainers.h"
 #include "HTMLCanvasElement.h"
 #include "HTMLElement.h"
 #include "HTMLMediaElement.h"
@@ -127,8 +128,15 @@ void MediaControlsHost::deref() const
 MediaControlsHost::~MediaControlsHost()
 {
 #if ENABLE(MEDIA_CONTROLS_CONTEXT_MENUS)
-    if (auto showMediaControlsContextMenuCallback = std::exchange(m_showMediaControlsContextMenuCallback, nullptr))
+    if (auto showMediaControlsContextMenuCallback = std::exchange(m_showMediaControlsContextMenuCallback, nullptr)) {
+        if (isInGCDestructor()) {
+            deferUntilAfterSweep([callback = WTF::move(showMediaControlsContextMenuCallback)] {
+                callback->invoke();
+            });
+            return;
+        }
         showMediaControlsContextMenuCallback->invoke();
+    }
 #endif // ENABLE(MEDIA_CONTROLS_CONTEXT_MENUS)
 }
 
@@ -158,16 +166,19 @@ const AtomString& MediaControlsHost::mediaControlsContainerClassName() const
     return className;
 }
 
-Vector<Ref<TextTrack>> MediaControlsHost::sortedTrackListForMenu(TextTrackList& trackList)
+Vector<GCPersistent<TextTrack>> MediaControlsHost::sortedTrackListForMenu(TextTrackList& trackList)
 {
     RefPtr page = m_mediaElement->document().page();
     if (!page)
         return { };
 
-    return protect(protect(page->group())->ensureCaptionPreferences())->sortedTrackListForMenu(&trackList, { TextTrack::Kind::Subtitles, TextTrack::Kind::Captions, TextTrack::Kind::Descriptions });
+    Vector<GCPersistent<TextTrack>> result;
+    for (auto& track : protect(protect(page->group())->ensureCaptionPreferences())->sortedTrackListForMenu(&trackList, { TextTrack::Kind::Subtitles, TextTrack::Kind::Captions, TextTrack::Kind::Descriptions }))
+        result.append(exposedTrackForMenu(*track));
+    return result;
 }
 
-Vector<Ref<AudioTrack>> MediaControlsHost::sortedTrackListForMenu(AudioTrackList& trackList)
+Vector<GCPersistent<AudioTrack>> MediaControlsHost::sortedTrackListForMenu(AudioTrackList& trackList)
 {
     RefPtr page = m_mediaElement->document().page();
     if (!page)
@@ -185,24 +196,55 @@ String MediaControlsHost::displayNameForTrack(const std::optional<TextOrAudioTra
     if (!page)
         return emptyString();
 
-    return WTF::visit([page](auto& track) {
-        return protect(protect(page->group())->ensureCaptionPreferences())->displayNameForTrack(track);
-    }, track.value());
+    return WTF::switchOn(track.value(), [&](const GCPersistent<TextTrack>& textTrack) {
+        return protect(protect(page->group())->ensureCaptionPreferences())->displayNameForTrack(*trackForExposedMenuItem(textTrack.get()));
+    }, [&](const GCPersistent<AudioTrack>& audioTrack) {
+        return protect(protect(page->group())->ensureCaptionPreferences())->displayNameForTrack(*audioTrack);
+    });
+}
+
+TextTrack& MediaControlsHost::exposedTrackForMenu(TextTrack& track)
+{
+    auto standIn = [&](GCMember<TextTrack>& member, ASCIILiteral kind) -> TextTrack& {
+        if (!member)
+            member.set(m_mediaElement.get(), TextTrack::create(nullptr, AtomString { kind }, emptyAtom(), emptyAtom(), emptyAtom()));
+        return *member;
+    };
+    if (&track == &TextTrack::captionMenuOffItemSingleton())
+        return standIn(m_captionMenuOffItem, "off menu item"_s);
+    if (&track == &TextTrack::captionMenuAutomaticItemSingleton())
+        return standIn(m_captionMenuAutomaticItem, "automatic menu item"_s);
+    if (&track == &TextTrack::captionMenuOnItemSingleton())
+        return standIn(m_captionMenuOnItem, "on menu item"_s);
+    return track;
+}
+
+TextTrack* MediaControlsHost::trackForExposedMenuItem(TextTrack* track) const
+{
+    if (!track)
+        return nullptr;
+    if (track == m_captionMenuOffItem.get())
+        return &TextTrack::captionMenuOffItemSingleton();
+    if (track == m_captionMenuAutomaticItem.get())
+        return &TextTrack::captionMenuAutomaticItemSingleton();
+    if (track == m_captionMenuOnItem.get())
+        return &TextTrack::captionMenuOnItemSingleton();
+    return track;
 }
 
 TextTrack& MediaControlsHost::captionMenuOffItem()
 {
-    return TextTrack::captionMenuOffItemSingleton();
+    return exposedTrackForMenu(TextTrack::captionMenuOffItemSingleton());
 }
 
 TextTrack& MediaControlsHost::captionMenuAutomaticItem()
 {
-    return TextTrack::captionMenuAutomaticItemSingleton();
+    return exposedTrackForMenu(TextTrack::captionMenuAutomaticItemSingleton());
 }
 
 TextTrack& MediaControlsHost::captionMenuOnItem()
 {
-    return TextTrack::captionMenuOnItemSingleton();
+    return exposedTrackForMenu(TextTrack::captionMenuOnItemSingleton());
 }
 
 AtomString MediaControlsHost::captionDisplayMode() const
@@ -228,14 +270,14 @@ AtomString MediaControlsHost::captionDisplayMode() const
 
 void MediaControlsHost::setSelectedTextTrack(TextTrack* track)
 {
-    protect(m_mediaElement)->setSelectedTextTrack(track);
+    m_mediaElement.get().setSelectedTextTrack(trackForExposedMenuItem(track));
 }
 
 MediaControlTextTrackContainerElement* MediaControlsHost::ensureTextTrackContainer()
 {
     if (!m_textTrackContainer) {
-        Ref mediaElement = m_mediaElement.get();
-        lazyInitialize(m_textTrackContainer, MediaControlTextTrackContainerElement::create(protect(mediaElement->document()).get(), mediaElement));
+        auto& mediaElement = m_mediaElement.get();
+        m_textTrackContainer.set(mediaElement, MediaControlTextTrackContainerElement::create(mediaElement.document(), mediaElement));
     }
 
     return m_textTrackContainer.get();
@@ -248,7 +290,7 @@ Element* MediaControlsHost::textTrackContainer()
 
 void MediaControlsHost::updateTextTrackContainer()
 {
-    if (RefPtr textTrackContainer = m_textTrackContainer)
+    if (auto* textTrackContainer = m_textTrackContainer.get())
         textTrackContainer->updateDisplay();
 }
 
@@ -261,48 +303,48 @@ TextTrackRepresentation* MediaControlsHost::textTrackRepresentation() const
 
 void MediaControlsHost::updateTextTrackRepresentationImageIfNeeded()
 {
-    if (RefPtr textTrackContainer = m_textTrackContainer)
+    if (auto* textTrackContainer = m_textTrackContainer.get())
         textTrackContainer->updateTextTrackRepresentationImageIfNeeded();
 }
 
 void MediaControlsHost::requiresTextTrackRepresentationChanged()
 {
-    if (RefPtr textTrackContainer = m_textTrackContainer)
+    if (auto* textTrackContainer = m_textTrackContainer.get())
         textTrackContainer->requiresTextTrackRepresentationChanged();
 }
 
 void MediaControlsHost::enteredFullscreen()
 {
-    if (RefPtr textTrackContainer = m_textTrackContainer)
+    if (auto* textTrackContainer = m_textTrackContainer.get())
         textTrackContainer->enteredFullscreen();
 }
 
 void MediaControlsHost::exitedFullscreen()
 {
-    if (RefPtr textTrackContainer = m_textTrackContainer)
+    if (auto* textTrackContainer = m_textTrackContainer.get())
         textTrackContainer->exitedFullscreen();
 }
 
 void MediaControlsHost::captionPreferencesChanged()
 {
-    if (RefPtr textTrackContainer = m_textTrackContainer)
+    if (auto* textTrackContainer = m_textTrackContainer.get())
         textTrackContainer->captionPreferencesChanged();
 }
 
 void MediaControlsHost::updateCaptionDisplaySizes(ForceUpdate force)
 {
-    if (RefPtr textTrackContainer = m_textTrackContainer)
+    if (auto* textTrackContainer = m_textTrackContainer.get())
         textTrackContainer->updateSizes(force == ForceUpdate::Yes ? MediaControlTextTrackContainerElement::ForceUpdate::Yes : MediaControlTextTrackContainerElement::ForceUpdate::No);
 }
 
 bool MediaControlsHost::allowsInlineMediaPlayback() const
 {
-    return !protect(protect(m_mediaElement)->mediaSession())->requiresFullscreenForVideoPlayback();
+    return !protect(m_mediaElement.get().mediaSession())->requiresFullscreenForVideoPlayback();
 }
 
 bool MediaControlsHost::supportsFullscreen() const
 {
-    return protect(m_mediaElement)->supportsFullscreen(HTMLMediaElementEnums::VideoFullscreenModeStandard);
+    return m_mediaElement.get().supportsFullscreen(HTMLMediaElementEnums::VideoFullscreenModeStandard);
 }
 
 bool MediaControlsHost::isVideoLayerInline() const
@@ -317,17 +359,17 @@ bool MediaControlsHost::isInMediaDocument() const
 
 bool MediaControlsHost::userGestureRequired() const
 {
-    return !protect(protect(m_mediaElement)->mediaSession())->playbackStateChangePermitted(MediaPlaybackState::Playing);
+    return !protect(m_mediaElement.get().mediaSession())->playbackStateChangePermitted(MediaPlaybackState::Playing);
 }
 
 bool MediaControlsHost::shouldForceControlsDisplay() const
 {
-    return protect(m_mediaElement)->shouldForceControlsDisplay();
+    return m_mediaElement.get().shouldForceControlsDisplay();
 }
 
 bool MediaControlsHost::supportsSeeking() const
 {
-    return protect(m_mediaElement)->supportsSeeking();
+    return m_mediaElement.get().supportsSeeking();
 }
 
 bool MediaControlsHost::inWindowFullscreen() const
@@ -348,7 +390,7 @@ bool MediaControlsHost::supportsRewind() const
 
 bool MediaControlsHost::needsChromeMediaControlsPseudoElement() const
 {
-    return protect(m_mediaElement->document())->quirks().needsChromeMediaControlsPseudoElement();
+    return m_mediaElement->document().quirks().needsChromeMediaControlsPseudoElement();
 }
 
 bool MediaControlsHost::isMediaControlsMacInlineSizeSpecsEnabled() const
@@ -367,10 +409,10 @@ bool MediaControlsHost::spatialVideoRenderingEnabled() const
 
 static RefPtr<VideoTrackConfiguration> selectedVideoTrackConfiguration(HTMLMediaElement& mediaElement)
 {
-    RefPtr videoTracks = mediaElement.videoTracks();
+    auto* videoTracks = mediaElement.videoTracks();
     if (!videoTracks)
         return nullptr;
-    RefPtr selectedTrack = videoTracks->selectedItem();
+    auto* selectedTrack = videoTracks->selectedItem();
     if (!selectedTrack)
         return nullptr;
     return &selectedTrack->configuration();
@@ -378,7 +420,7 @@ static RefPtr<VideoTrackConfiguration> selectedVideoTrackConfiguration(HTMLMedia
 
 String MediaControlsHost::spatialVideoProjectionKind() const
 {
-    RefPtr configuration = selectedVideoTrackConfiguration(protect(m_mediaElement));
+    RefPtr configuration = selectedVideoTrackConfiguration(m_mediaElement.get());
     if (!configuration)
         return emptyString();
 
@@ -391,7 +433,7 @@ String MediaControlsHost::spatialVideoProjectionKind() const
 
 std::optional<int32_t> MediaControlsHost::spatialVideoHorizontalFieldOfView() const
 {
-    RefPtr configuration = selectedVideoTrackConfiguration(protect(m_mediaElement));
+    RefPtr configuration = selectedVideoTrackConfiguration(m_mediaElement.get());
     if (!configuration)
         return std::nullopt;
 
@@ -404,19 +446,19 @@ std::optional<int32_t> MediaControlsHost::spatialVideoHorizontalFieldOfView() co
 
 void MediaControlsHost::spatialCameraDidMove(double yaw, double pitch, double fieldOfView)
 {
-    if (RefPtr videoElement = dynamicDowncast<HTMLVideoElement>(m_mediaElement.get()))
+    if (auto* videoElement = dynamicDowncast<HTMLVideoElement>(mediaElement()))
         videoElement->spatialCameraDidMove(yaw, pitch, fieldOfView);
 }
 
 void MediaControlsHost::setSpatialVideoRendererActive(bool active)
 {
-    if (RefPtr videoElement = dynamicDowncast<HTMLVideoElement>(m_mediaElement))
+    if (auto* videoElement = dynamicDowncast<HTMLVideoElement>(mediaElement()))
         videoElement->setSpatialVideoRendererActive(active);
 }
 
 void MediaControlsHost::projectionFrameDidRender(HTMLCanvasElement& canvas)
 {
-    RefPtr videoElement = dynamicDowncast<HTMLVideoElement>(m_mediaElement);
+    auto* videoElement = dynamicDowncast<HTMLVideoElement>(mediaElement());
     if (!videoElement)
         return;
     videoElement->projectionFrameDidRender(canvas);
@@ -424,26 +466,26 @@ void MediaControlsHost::projectionFrameDidRender(HTMLCanvasElement& canvas)
 
 void MediaControlsHost::projectionRendererDidStop()
 {
-    if (RefPtr videoElement = dynamicDowncast<HTMLVideoElement>(m_mediaElement))
+    if (auto* videoElement = dynamicDowncast<HTMLVideoElement>(mediaElement()))
         videoElement->projectionRendererDidStop();
 }
 
 int MediaControlsHost::projectionViewportWidth() const
 {
-    RefPtr videoElement = dynamicDowncast<HTMLVideoElement>(m_mediaElement);
+    auto* videoElement = dynamicDowncast<HTMLVideoElement>(mediaElement());
     return videoElement ? clampTo<int>(videoElement->projectionViewportSize().width()) : 0;
 }
 
 int MediaControlsHost::projectionViewportHeight() const
 {
-    RefPtr videoElement = dynamicDowncast<HTMLVideoElement>(m_mediaElement);
+    auto* videoElement = dynamicDowncast<HTMLVideoElement>(mediaElement());
     return videoElement ? clampTo<int>(videoElement->projectionViewportSize().height()) : 0;
 }
 
 bool MediaControlsHost::isAVExperienceControllerFullscreenEnabled() const
 {
 #if HAVE(AVEXPERIENCECONTROLLER)
-    return protect(m_mediaElement)->document().settings().isAVExperienceControllerFullscreenEnabled();
+    return protect(m_mediaElement.get())->document().settings().isAVExperienceControllerFullscreenEnabled();
 #else
     return false;
 #endif
@@ -512,7 +554,7 @@ bool MediaControlsHost::controlsDependOnPageScaleFactor() const
 
 void MediaControlsHost::setControlsDependOnPageScaleFactor(bool value)
 {
-    protect(m_mediaElement)->setMediaControlsDependOnPageScaleFactor(value);
+    m_mediaElement.get().setMediaControlsDependOnPageScaleFactor(value);
 }
 
 String MediaControlsHost::generateUUID()
@@ -600,7 +642,7 @@ public:
     {
         ASSERT(event.type() == eventNames().contextmenuEvent);
 
-        RefPtr target = dynamicDowncast<Node>(event.target());
+        auto* target = dynamicDowncast<Node>(event.target());
         if (!target)
             return;
 
@@ -660,8 +702,8 @@ Ref<DOMRect> MediaControlsHost::mediaControlsContextMenuAnchorRectForBindings(HT
 auto MediaControlsHost::mediaControlsContextMenuItems(String&& optionsJSONString) -> std::pair<Vector<MenuItem>, MenuDataMap>
 {
 #if USE(UICONTEXTMENU) || (ENABLE(CONTEXT_MENUS) && USE(ACCESSIBILITY_CONTEXT_MENUS))
-    Ref mediaElement = m_mediaElement.get();
-    RefPtr page = mediaElement->document().page();
+    auto& mediaElement = m_mediaElement.get();
+    RefPtr page = mediaElement.document().page();
     if (!page)
         return { };
 
@@ -719,10 +761,10 @@ auto MediaControlsHost::mediaControlsContextMenuItems(String&& optionsJSONString
 #endif // ENABLE(VIDEO_PRESENTATION_MODE)
 
     if (optionsJSONObject->getBoolean("includeLanguages"_s).value_or(false)) {
-        if (RefPtr audioTracks = mediaElement->audioTracks(); audioTracks && audioTracks->length() > 1) {
+        if (auto* audioTracks = mediaElement.audioTracks(); audioTracks && audioTracks->length() > 1) {
             Ref captionPreferences = protect(page->group())->ensureCaptionPreferences();
-            auto languageMenuItems = captionPreferences->sortedTrackListForMenu(audioTracks.get()).map([&createMenuItem, captionPreferences](auto& audioTrack) {
-                return createMenuItem(audioTrack, captionPreferences->displayNameForTrack(audioTrack.get()), audioTrack->enabled());
+            auto languageMenuItems = captionPreferences->sortedTrackListForMenu(audioTracks).map([&createMenuItem, captionPreferences](auto& audioTrack) {
+                return createMenuItem(audioTrack, captionPreferences->displayNameForTrack(*audioTrack), audioTrack->enabled());
             });
 
             if (!languageMenuItems.isEmpty())
@@ -731,10 +773,12 @@ auto MediaControlsHost::mediaControlsContextMenuItems(String&& optionsJSONString
     }
 
     if (optionsJSONObject->getBoolean("includeSubtitles"_s).value_or(false)) {
-        if (RefPtr textTracks = mediaElement->textTracks(); textTracks && textTracks->length()) {
+        if (auto* textTracks = mediaElement.textTracks(); textTracks && textTracks->length()) {
             Ref captionPreferences = protect(page->group())->ensureCaptionPreferences();
-            auto sortedTextTracks = captionPreferences->sortedTrackListForMenu(textTracks.get(), { TextTrack::Kind::Subtitles, TextTrack::Kind::Captions, TextTrack::Kind::Descriptions });
-            bool allTracksDisabled = notFound == sortedTextTracks.findIf([] (const auto& textTrack) {
+            GCRootedVector<TextTrack*> sortedTextTracks;
+            for (auto& track : captionPreferences->sortedTrackListForMenu(textTracks, { TextTrack::Kind::Subtitles, TextTrack::Kind::Captions, TextTrack::Kind::Descriptions }))
+                sortedTextTracks.append(track.get());
+            bool allTracksDisabled = notFound == sortedTextTracks.findIf([](const auto* textTrack) {
                 return textTrack->mode() == TextTrack::Mode::Showing;
             });
 
@@ -744,24 +788,24 @@ auto MediaControlsHost::mediaControlsContextMenuItems(String&& optionsJSONString
                 // is currently enabled if captions are "On", or if
                 // captions are "Off" which track would be chosen if
                 // captions are turned on.
-                RefPtr<TextTrack> bestTrackToEnable;
+                TextTrack* bestTrackToEnable = nullptr;
                 if (allTracksDisabled)
                     bestTrackToEnable = captionPreferences->bestTextTrackToEnable(*textTracks);
 
                 Vector<MenuItem> subtitleMenuItems;
-                subtitleMenuItems.append(createMenuItem(TextTrack::captionMenuOnItemSingleton(), captionPreferences->displayNameForTrack(TextTrack::captionMenuOnItemSingleton()), !allTracksDisabled));
-                subtitleMenuItems.append(createMenuItem(TextTrack::captionMenuOffItemSingleton(), captionPreferences->displayNameForTrack(TextTrack::captionMenuOffItemSingleton()), allTracksDisabled));
+                subtitleMenuItems.append(createMenuItem(GCPersistent { TextTrack::captionMenuOnItemSingleton() }, captionPreferences->displayNameForTrack(TextTrack::captionMenuOnItemSingleton()), !allTracksDisabled));
+                subtitleMenuItems.append(createMenuItem(GCPersistent { TextTrack::captionMenuOffItemSingleton() }, captionPreferences->displayNameForTrack(TextTrack::captionMenuOffItemSingleton()), allTracksDisabled));
 
                 subtitleMenuItems.append(createSeparator());
 
                 Vector<MenuItem> languages;
-                for (auto& textTrack : borrow(sortedTextTracks)) {
-                    if (textTrack.ptr() == &TextTrack::captionMenuOffItemSingleton()
-                        || textTrack.ptr() == &TextTrack::captionMenuOnItemSingleton()
-                        || textTrack.ptr() == &TextTrack::captionMenuAutomaticItemSingleton())
+                for (auto* textTrack : sortedTextTracks) {
+                    if (textTrack == &TextTrack::captionMenuOffItemSingleton()
+                        || textTrack == &TextTrack::captionMenuOnItemSingleton()
+                        || textTrack == &TextTrack::captionMenuAutomaticItemSingleton())
                         continue;
-                    bool checked = textTrack->mode() == TextTrack::Mode::Showing || textTrack.ptr() == bestTrackToEnable;
-                    languages.append(createMenuItem(textTrack, captionPreferences->displayNameForTrack(textTrack.get()), checked));
+                    bool checked = textTrack->mode() == TextTrack::Mode::Showing || textTrack == bestTrackToEnable;
+                    languages.append(createMenuItem(GCPersistent { *textTrack }, captionPreferences->displayNameForTrack(*textTrack), checked));
                 }
                 subtitleMenuItems.append(createSubmenu(WEB_UI_STRING_KEY("Languages", "Languages (Media Controls Menu)", "Languages media controls context menu title"), nullString(), WTF::move(languages)));
 
@@ -778,15 +822,15 @@ auto MediaControlsHost::mediaControlsContextMenuItems(String&& optionsJSONString
 
             } else {
                 bool usesAutomaticTrack = captionPreferences->captionDisplayMode() == CaptionUserPreferences::CaptionDisplayMode::Automatic && allTracksDisabled;
-                auto subtitleMenuItems = sortedTextTracks.map([&](auto& textTrack) {
+                auto subtitleMenuItems = sortedTextTracks.storage().map([&](auto* textTrack) {
                     bool checked = false;
-                    if (allTracksDisabled && textTrack.ptr() == &TextTrack::captionMenuOffItemSingleton() && (captionPreferences->captionDisplayMode() == CaptionUserPreferences::CaptionDisplayMode::ForcedOnly || captionPreferences->captionDisplayMode() == CaptionUserPreferences::CaptionDisplayMode::Manual))
+                    if (allTracksDisabled && textTrack == &TextTrack::captionMenuOffItemSingleton() && (captionPreferences->captionDisplayMode() == CaptionUserPreferences::CaptionDisplayMode::ForcedOnly || captionPreferences->captionDisplayMode() == CaptionUserPreferences::CaptionDisplayMode::Manual))
                         checked = true;
-                    else if (usesAutomaticTrack && textTrack.ptr() == &TextTrack::captionMenuAutomaticItemSingleton())
+                    else if (usesAutomaticTrack && textTrack == &TextTrack::captionMenuAutomaticItemSingleton())
                         checked = true;
                     else if (!usesAutomaticTrack && textTrack->mode() == TextTrack::Mode::Showing)
                         checked = true;
-                    return createMenuItem(textTrack, captionPreferences->displayNameForTrack(textTrack.get()), checked);
+                    return createMenuItem(GCPersistent { *textTrack }, captionPreferences->displayNameForTrack(*textTrack), checked);
                 });
                 if (!subtitleMenuItems.isEmpty())
                     items.append(createSubmenu(WEB_UI_STRING_KEY("Subtitles", "Subtitles (Media Controls Menu)", "Subtitles media controls context menu title"), "captions.bubble"_s, WTF::move(subtitleMenuItems)));
@@ -795,21 +839,21 @@ auto MediaControlsHost::mediaControlsContextMenuItems(String&& optionsJSONString
     }
 
     if (optionsJSONObject->getBoolean("includeChapters"_s).value_or(false)) {
-        if (RefPtr textTracks = mediaElement->textTracks(); textTracks && textTracks->length()) {
+        if (auto* textTracks = mediaElement.textTracks(); textTracks && textTracks->length()) {
             Ref captionPreferences = protect(page->group())->ensureCaptionPreferences();
 
-            for (auto& textTrack : captionPreferences->sortedTrackListForMenu(textTracks.get(), { TextTrack::Kind::Chapters })) {
+            for (auto& textTrack : captionPreferences->sortedTrackListForMenu(textTracks, { TextTrack::Kind::Chapters })) {
                 Vector<MenuItem> chapterMenuItems;
 
-                if (RefPtr cues = textTrack->cues()) {
+                if (auto* cues = textTrack->cues()) {
                     for (unsigned i = 0; i < cues->length(); ++i) {
-                        if (RefPtr vttCue = dynamicDowncast<VTTCue>(cues->item(i)))
-                            chapterMenuItems.append(createMenuItem(*vttCue, vttCue->text()));
+                        if (auto* vttCue = dynamicDowncast<VTTCue>(cues->item(i)))
+                            chapterMenuItems.append(createMenuItem(GCPersistent { *vttCue }, vttCue->text()));
                     }
                 }
 
                 if (!chapterMenuItems.isEmpty()) {
-                    items.append(createSubmenu(captionPreferences->displayNameForTrack(textTrack.get()), "list.bullet"_s, WTF::move(chapterMenuItems)));
+                    items.append(createSubmenu(captionPreferences->displayNameForTrack(*textTrack), "list.bullet"_s, WTF::move(chapterMenuItems)));
 
                     /* Only show the first valid chapters track. */
                     break;
@@ -819,7 +863,7 @@ auto MediaControlsHost::mediaControlsContextMenuItems(String&& optionsJSONString
     }
 
     if (optionsJSONObject->getBoolean("includePlaybackRates"_s).value_or(false)) {
-        auto playbackRate = mediaElement->playbackRate();
+        auto playbackRate = mediaElement.playbackRate();
 
         items.append(createSubmenu(WEB_UI_STRING_KEY("Playback Speed", "Playback Speed (Media Controls Menu)", "Playback Speed media controls context menu title"), "speedometer"_s, {
             createMenuItem(PlaybackSpeed::x0_5, WEB_UI_STRING_KEY("0.5×", "0.5× (Media Controls Menu Playback Speed)", "0.5× media controls context menu playback speed label"), playbackRate == 0.5),
@@ -851,7 +895,7 @@ auto MediaControlsHost::mediaControlsContextMenuItems(String&& optionsJSONString
 
     if (page->settings().showMediaStatsContextMenuItemEnabled() && page->settings().developerExtrasEnabled() && optionsJSONObject->getBoolean("includeShowMediaStats"_s).value_or(false)) {
         items.append(createSeparator());
-        items.append(createMenuItem(ShowMediaStatsTag::IncludeShowMediaStats, contextMenuItemTagShowMediaStats(), mediaElement->showingStats(), "chart.bar.xaxis"_s));
+        items.append(createMenuItem(ShowMediaStatsTag::IncludeShowMediaStats, contextMenuItemTagShowMediaStats(), mediaElement.showingStats(), "chart.bar.xaxis"_s));
     }
 
     ASSERT(!idMap.isEmpty());
@@ -861,8 +905,8 @@ auto MediaControlsHost::mediaControlsContextMenuItems(String&& optionsJSONString
 
 bool MediaControlsHost::showMediaControlsContextMenu(HTMLElement& target, String&& optionsJSONString, Ref<VoidCallback>&& callback)
 {
-    Ref mediaElement = m_mediaElement.get();
-    RefPtr page = mediaElement->document().page();
+    auto& mediaElement = m_mediaElement.get();
+    RefPtr page = mediaElement.document().page();
     if (!page)
         return false;
 
@@ -893,8 +937,8 @@ bool MediaControlsHost::showMediaControlsContextMenu(HTMLElement& target, String
         if (selectedItemID == invalidMenuItemIdentifier)
             return;
 
-        Ref mediaElement = protectedThis->m_mediaElement.get();
-        UserGestureIndicator gestureIndicator(IsProcessingUserGesture::Yes, protect(mediaElement->document()).ptr());
+        auto& mediaElement = protectedThis->m_mediaElement.get();
+        UserGestureIndicator gestureIndicator(IsProcessingUserGesture::Yes, &mediaElement.document());
 
         auto selectedItem = idMap.get(selectedItemID);
         WTF::switchOn(selectedItem,
@@ -907,67 +951,67 @@ bool MediaControlsHost::showMediaControlsContextMenu(HTMLElement& target, String
                 downcast<HTMLVideoElement>(mediaElement).webkitSetPresentationMode(HTMLVideoElement::VideoPresentationMode::PictureInPicture);
             },
 #endif // ENABLE(VIDEO_PRESENTATION_MODE)
-            [&] (Ref<AudioTrack>& selectedAudioTrack) {
+            [&](GCPersistent<AudioTrack>& selectedAudioTrack) {
                 for (auto& track : borrow(idMap).values()) {
-                    if (auto* audioTrack = std::get_if<Ref<AudioTrack>>(&track))
+                    if (auto* audioTrack = std::get_if<GCPersistent<AudioTrack>>(&track))
                         (*audioTrack)->setEnabled(*audioTrack == selectedAudioTrack);
                 }
             },
-            [&] (Ref<TextTrack>& selectedTextTrack) {
+            [&](GCPersistent<TextTrack>& selectedTextTrack) {
                 protectedThis->savePreviouslySelectedTextTrackIfNecessary();
-                if (selectedTextTrack.ptr() != &TextTrack::captionMenuOnItemSingleton()
-                    && selectedTextTrack.ptr() != &TextTrack::captionMenuOffItemSingleton()) {
+                if (selectedTextTrack.get() != &TextTrack::captionMenuOnItemSingleton()
+                    && selectedTextTrack.get() != &TextTrack::captionMenuOffItemSingleton()) {
                     for (auto& track : borrow(idMap).values()) {
-                        if (auto* textTrack = std::get_if<Ref<TextTrack>>(&track))
+                        if (auto* textTrack = std::get_if<GCPersistent<TextTrack>>(&track))
                             (*textTrack)->setMode(TextTrack::Mode::Disabled);
                     }
                 }
-                mediaElement->setSelectedTextTrack(selectedTextTrack.ptr());
+                mediaElement.setSelectedTextTrack(selectedTextTrack.get());
             },
-            [&] (Ref<VTTCue>& cue) {
-                mediaElement->setCurrentTime(cue->startMediaTime());
+            [&](GCPersistent<VTTCue>& cue) {
+                mediaElement.setCurrentTime(cue->startMediaTime());
             },
             [&] (PlaybackSpeed playbackSpeed) {
                 switch (playbackSpeed) {
                 case PlaybackSpeed::x0_5:
-                    mediaElement->setDefaultPlaybackRate(0.5);
-                    mediaElement->setPlaybackRate(0.5);
+                    mediaElement.setDefaultPlaybackRate(0.5);
+                    mediaElement.setPlaybackRate(0.5);
                     return;
 
                 case PlaybackSpeed::x1_0:
-                    mediaElement->setDefaultPlaybackRate(1.0);
-                    mediaElement->setPlaybackRate(1.0);
+                    mediaElement.setDefaultPlaybackRate(1.0);
+                    mediaElement.setPlaybackRate(1.0);
                     return;
 
                 case PlaybackSpeed::x1_25:
-                    mediaElement->setDefaultPlaybackRate(1.25);
-                    mediaElement->setPlaybackRate(1.25);
+                    mediaElement.setDefaultPlaybackRate(1.25);
+                    mediaElement.setPlaybackRate(1.25);
                     return;
 
                 case PlaybackSpeed::x1_5:
-                    mediaElement->setDefaultPlaybackRate(1.5);
-                    mediaElement->setPlaybackRate(1.5);
+                    mediaElement.setDefaultPlaybackRate(1.5);
+                    mediaElement.setPlaybackRate(1.5);
                     return;
 
                 case PlaybackSpeed::x2_0:
-                    mediaElement->setDefaultPlaybackRate(2.0);
-                    mediaElement->setPlaybackRate(2.0);
+                    mediaElement.setDefaultPlaybackRate(2.0);
+                    mediaElement.setPlaybackRate(2.0);
                     return;
                 }
 
                 ASSERT_NOT_REACHED();
             },
             [&] (ShowMediaStatsTag) {
-                mediaElement->setShowingStats(!mediaElement->showingStats());
+                mediaElement.setShowingStats(!mediaElement.showingStats());
             }
         );
 
     };
 
 #if USE(UICONTEXTMENU)
-    page->chrome().client().showMediaControlsContextMenu(contextMenuAnchorRect(target), WTF::move(items), mediaElement.get(), WTF::move(handleItemSelected));
+    page->chrome().client().showMediaControlsContextMenu(contextMenuAnchorRect(target), WTF::move(items), mediaElement, WTF::move(handleItemSelected));
 #elif ENABLE(CONTEXT_MENUS) && USE(ACCESSIBILITY_CONTEXT_MENUS)
-    target.addEventListener(eventNames().contextmenuEvent, MediaControlsContextMenuEventListener::create(MediaControlsContextMenuProvider::create(mediaElement->identifier(), WTF::move(items), WTF::move(handleItemSelected))), { { /*capture */ true }, /* passive */ std::nullopt, /* once */ true, nullptr, false });
+    target.addEventListener(eventNames().contextmenuEvent, MediaControlsContextMenuEventListener::create(MediaControlsContextMenuProvider::create(mediaElement.identifier(), WTF::move(items), WTF::move(handleItemSelected))), { { /*capture */ true }, /* passive */ std::nullopt, /* once */ true, nullptr, false });
     protect(page->contextMenuController())->showContextMenuAt(*protect(target.document().frame()), target.boundsInRootViewSpace().center());
 #endif
 
@@ -999,13 +1043,13 @@ Vector<MediaControlsContextMenuItem> MediaControlsHost::mediaControlsContextMenu
 
 void MediaControlsHost::showCaptionDisplaySettingsPreview()
 {
-    if (RefPtr textTrackContainer = ensureTextTrackContainer())
+    if (auto* textTrackContainer = ensureTextTrackContainer())
         textTrackContainer->showCaptionDisplaySettingsPreview();
 }
 
 void MediaControlsHost::hideCaptionDisplaySettingsPreview()
 {
-    if (RefPtr textTrackContainer = ensureTextTrackContainer())
+    if (auto* textTrackContainer = ensureTextTrackContainer())
         textTrackContainer->hideCaptionDisplaySettingsPreview();
 }
 
@@ -1013,12 +1057,12 @@ void MediaControlsHost::hideCaptionDisplaySettingsPreview()
 
 auto MediaControlsHost::sourceType() const -> std::optional<SourceType>
 {
-    return protect(m_mediaElement)->sourceType();
+    return m_mediaElement.get().sourceType();
 }
 
 bool MediaControlsHost::needsCaptionVisibilityInFullscreenAndPictureInPictureQuirk() const
 {
-    return protect(m_mediaElement->document())->quirks().ensureCaptionVisibilityInFullscreenAndPictureInPicture();
+    return m_mediaElement->document().quirks().ensureCaptionVisibilityInFullscreenAndPictureInPicture();
 }
 
 void MediaControlsHost::handleCaptionVisibilityInFullscreenAndPictureInPictureQuirk()
@@ -1027,11 +1071,11 @@ void MediaControlsHost::handleCaptionVisibilityInFullscreenAndPictureInPictureQu
     if (!needsCaptionVisibilityInFullscreenAndPictureInPictureQuirk())
         return;
 
-    RefPtr textTrackContainer = m_textTrackContainer;
+    auto* textTrackContainer = m_textTrackContainer.get();
     if (!textTrackContainer)
         return;
 
-    if (protect(m_mediaElement)->isInFullscreenOrPictureInPicture())
+    if (m_mediaElement.get().isInFullscreenOrPictureInPicture())
         textTrackContainer->setInlineStyleProperty(CSSPropertyID::Visibility, CSSValueID::Visible);
     else
         textTrackContainer->setInlineStyleProperty(CSSPropertyID::Visibility, CSSValueID::Inherit);
@@ -1052,32 +1096,32 @@ void MediaControlsHost::savePreviouslySelectedTextTrackIfNecessary()
     if (m_previouslySelectedTextTrack)
         return;
 
-    Ref mediaElement = m_mediaElement.get();
-    RefPtr page = mediaElement->document().page();
+    auto& mediaElement = m_mediaElement.get();
+    RefPtr page = mediaElement.document().page();
     if (!page)
         return;
 
-    RefPtr textTracks = mediaElement->textTracks();
+    auto* textTracks = mediaElement.textTracks();
     for (unsigned i = 0; textTracks && i < textTracks->length(); ++i) {
-        RefPtr textTrack = textTracks->item(i);
+        auto* textTrack = textTracks->item(i);
         ASSERT(textTrack);
         if (!textTrack)
             continue;
 
         if (textTrack->mode() == TextTrack::Mode::Showing) {
-            m_previouslySelectedTextTrack = WTF::move(textTrack);
+            m_previouslySelectedTextTrack.set(mediaElement, textTrack);
             return;
         }
     }
 
     switch (protect(protect(page->group())->ensureCaptionPreferences())->captionDisplayMode()) {
     case CaptionUserPreferences::CaptionDisplayMode::Automatic:
-        m_previouslySelectedTextTrack = TextTrack::captionMenuAutomaticItemSingleton();
+        m_previouslySelectedTextTrack.set(mediaElement, TextTrack::captionMenuAutomaticItemSingleton());
         return;
     case CaptionUserPreferences::CaptionDisplayMode::ForcedOnly:
     case CaptionUserPreferences::CaptionDisplayMode::Manual:
     case CaptionUserPreferences::CaptionDisplayMode::AlwaysOn:
-        m_previouslySelectedTextTrack = TextTrack::captionMenuOffItemSingleton();
+        m_previouslySelectedTextTrack.set(mediaElement, TextTrack::captionMenuOffItemSingleton());
         return;
     }
 }
@@ -1087,13 +1131,13 @@ void MediaControlsHost::restorePreviouslySelectedTextTrackIfNecessary()
     if (inWindowFullscreen())
         return;
 
-    RefPtr previouslySelectedTextTrack = m_previouslySelectedTextTrack;
+    auto* previouslySelectedTextTrack = m_previouslySelectedTextTrack.get();
     if (!previouslySelectedTextTrack)
         return;
 
-    RefPtr textTracks = m_mediaElement->textTracks();
+    auto* textTracks = m_mediaElement->textTracks();
     for (unsigned i = 0; textTracks && i < textTracks->length(); ++i) {
-        RefPtr textTrack = textTracks->item(i);
+        auto* textTrack = textTracks->item(i);
         ASSERT(textTrack);
         if (!textTrack)
             continue;
@@ -1102,7 +1146,7 @@ void MediaControlsHost::restorePreviouslySelectedTextTrackIfNecessary()
             textTrack->setMode(TextTrack::Mode::Disabled);
     }
     previouslySelectedTextTrack->setMode(TextTrack::Mode::Showing);
-    m_previouslySelectedTextTrack = nullptr;
+    m_previouslySelectedTextTrack.clear(m_mediaElement.get());
 }
 
 #if ENABLE(MEDIA_SESSION)
@@ -1126,7 +1170,7 @@ void MediaControlsHost::ensureMediaSessionObserver()
 
 void MediaControlsHost::metadataChanged(const RefPtr<MediaMetadata>&)
 {
-    RefPtr shadowRoot = m_mediaElement->userAgentShadowRoot();
+    auto* shadowRoot = m_mediaElement->userAgentShadowRoot();
     if (!shadowRoot)
         return;
 

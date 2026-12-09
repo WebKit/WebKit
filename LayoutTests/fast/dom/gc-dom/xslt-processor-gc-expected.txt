@@ -1,0 +1,19 @@
+CONSOLE MESSAGE: XSLT is deprecated and will be removed in a future version of WebKit.
+GC-allocated XSLTProcessor: identity, expandos, parameters and the traced stylesheet node survive GC.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS holder.processor.expando is "processor expando"
+PASS holder.processor instanceof XSLTProcessor is true
+PASS holder.processor.transformToDocument(source).documentElement.textContent is "hello, world"
+PASS holder.processor.getParameter(null, 'greeting') is "goodbye"
+PASS holder.processor.transformToFragment(source, document).textContent is "goodbye, world"
+PASS holder.processor.transformToDocument(source).documentElement.textContent is "goodbye, world"
+PASS holder.processor.getParameter(null, 'greeting') is null
+PASS holder.processor.transformToDocument(source) is null
+PASS holder.processor.expando is "processor expando"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

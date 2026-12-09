@@ -27,6 +27,7 @@
 
 #include "CachedResource.h"
 #include "CachedResourceRequest.h"
+#include "GCWeak.h"
 #include "ScriptType.h"
 #include <wtf/RefCountedAndCanMakeWeakPtr.h>
 #include <wtf/TZoneMalloc.h>
@@ -93,7 +94,7 @@ public:
 private:
     explicit HTMLResourcePreloader(Document&);
 
-    WeakPtr<Document, WeakPtrImplWithEventTargetData> m_document;
+    GCWeak<Document, WeakPtrImplWithEventTargetData> m_document;
 };
 
 } // namespace WebCore

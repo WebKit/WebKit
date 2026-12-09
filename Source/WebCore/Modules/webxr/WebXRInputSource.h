@@ -28,6 +28,7 @@
 
 #if ENABLE(WEBXR)
 
+#include "GCRootedContainers.h"
 #include "PlatformXR.h"
 #include "WebXRGamepad.h"
 #include "WebXRInputSpace.h"
@@ -81,7 +82,7 @@ public:
     bool requiresInputSourceChange(const InputSource&);
     void disconnect();
 
-    void pollEvents(Vector<Ref<XRInputSourceEvent>>&);
+    void pollEvents(GCRootedVector<XRInputSourceEvent*>&);
 
     // For GC reachablitiy.
     NODELETE WebXRSession* session();

@@ -32,22 +32,31 @@
 #include "ElementRareData.h"
 #include "HTMLFormElement.h"
 #include "HTMLMaybeFormAssociatedCustomElement.h"
-#include "ScriptWrappableInlines.h"
+#include "JSElementInternals.h"
 #include "ShadowRoot.h"
-#include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
 using namespace HTMLNames;
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(ElementInternals);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(ElementInternals);
 
-RefPtr<ShadowRoot> ElementInternals::shadowRoot() const
+static_assert(GCMemberTraits<ElementInternals>::kind == GCMemberKind::GCAllocated);
+
+ElementInternals& ElementInternals::create(HTMLElement& element)
 {
-    auto* element = m_element.get();
-    if (!element)
-        return nullptr;
-    auto* shadowRoot = element->shadowRoot();
+    return *new ElementInternals(element);
+}
+
+ElementInternals::ElementInternals(HTMLElement& element)
+{
+    didConstructUnpinnedGCRoot(this);
+    m_element.set(*this, element);
+}
+
+ShadowRoot* ElementInternals::shadowRoot() const
+{
+    auto* shadowRoot = m_element->shadowRoot();
     if (!shadowRoot)
         return nullptr;
     if (!shadowRoot->isAvailableToElementInternals())
@@ -55,7 +64,7 @@ RefPtr<ShadowRoot> ElementInternals::shadowRoot() const
     return shadowRoot;
 }
 
-ExceptionOr<RefPtr<HTMLFormElement>> ElementInternals::form() const
+ExceptionOr<HTMLFormElement*> ElementInternals::form() const
 {
     if (RefPtr element = elementAsFormAssociatedCustom())
         return element->form();
@@ -114,10 +123,10 @@ ExceptionOr<bool> ElementInternals::checkValidity()
     return Exception { ExceptionCode::NotSupportedError };
 }
 
-ExceptionOr<RefPtr<NodeList>> ElementInternals::labels()
+ExceptionOr<NodeList*> ElementInternals::labels()
 {
     if (RefPtr element = elementAsFormAssociatedCustom())
-        return protect(element->asHTMLElement())->labels();
+        return element->asHTMLElement().labels();
     return Exception { ExceptionCode::NotSupportedError };
 }
 
@@ -138,7 +147,7 @@ static const AtomString& computeValueForAttribute(Element& element, const Qualif
 
 void ElementInternals::setAttributeWithoutSynchronization(const QualifiedName& name, const AtomString& value)
 {
-    RefPtr element = m_element.get();
+    auto* element = m_element.get();
     auto oldValue = computeValueForAttribute(*element, name);
 
     protect(element->customElementDefaultARIA())->setValueForAttribute(name, value);
@@ -149,21 +158,21 @@ void ElementInternals::setAttributeWithoutSynchronization(const QualifiedName& n
 
 const AtomString& ElementInternals::attributeWithoutSynchronization(const QualifiedName& name) const
 {
-    RefPtr element = m_element.get();
+    auto* element = m_element.get();
     CheckedPtr defaultARIA = element->customElementDefaultARIAIfExists();
     return defaultARIA ? defaultARIA->valueForAttribute(*element, name) : nullAtom();
 }
 
-RefPtr<Element> ElementInternals::getElementAttributeForBindings(const QualifiedName& name) const
+Element* ElementInternals::getElementAttributeForBindings(const QualifiedName& name) const
 {
-    RefPtr element = m_element.get();
-    CheckedPtr defaultARIA = m_element->customElementDefaultARIAIfExists();
+    auto* element = m_element.get();
+    CheckedPtr defaultARIA = element->customElementDefaultARIAIfExists();
     return defaultARIA ? defaultARIA->elementForAttribute(*element, name) : nullptr;
 }
 
 void ElementInternals::setElementAttribute(const QualifiedName& name, Element* value)
 {
-    RefPtr element = m_element.get();
+    auto* element = m_element.get();
     auto oldValue = computeValueForAttribute(*element, name);
 
     protect(element->customElementDefaultARIA())->setElementForAttribute(name, value);
@@ -172,18 +181,18 @@ void ElementInternals::setElementAttribute(const QualifiedName& name, Element* v
         cache->deferAttributeChangeIfNeeded(*element, name, oldValue, computeValueForAttribute(*element, name));
 }
 
-std::optional<Vector<Ref<Element>>> ElementInternals::getElementsArrayAttributeForBindings(const QualifiedName& name) const
+std::optional<Vector<GCPersistent<Element>>> ElementInternals::getElementsArrayAttributeForBindings(const QualifiedName& name) const
 {
-    RefPtr element = m_element.get();
-    CheckedPtr defaultARIA = m_element->customElementDefaultARIAIfExists();
+    auto* element = m_element.get();
+    CheckedPtr defaultARIA = element->customElementDefaultARIAIfExists();
     if (!defaultARIA)
         return std::nullopt;
     return defaultARIA->elementsForAttribute(*element, name);
 }
 
-void ElementInternals::setElementsArrayAttribute(const QualifiedName& name, std::optional<Vector<Ref<Element>>>&& value)
+void ElementInternals::setElementsArrayAttribute(const QualifiedName& name, std::optional<Vector<GCPersistent<Element>>>&& value)
 {
-    RefPtr element = m_element.get();
+    auto* element = m_element.get();
     auto oldValue = computeValueForAttribute(*element, name);
 
     protect(element->customElementDefaultARIA())->setElementsForAttribute(name, WTF::move(value));
@@ -194,7 +203,7 @@ void ElementInternals::setElementsArrayAttribute(const QualifiedName& name, std:
 
 CustomStateSet& ElementInternals::states()
 {
-    return protect(m_element)->ensureCustomStateSet();
+    return m_element->ensureCustomStateSet();
 }
 
 } // namespace WebCore

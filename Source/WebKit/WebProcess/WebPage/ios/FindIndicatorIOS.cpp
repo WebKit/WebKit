@@ -143,7 +143,7 @@ bool FindIndicatorIOS::update(WebCore::LocalFrame* selectedFrame, bool isShowing
     if (shouldAnimate) {
         bool isReplaced;
         const VisibleSelection& visibleSelection = protect(selectedFrame)->selection().selection();
-        FloatRect renderRect = protect(visibleSelection.start().containerNode())->absoluteBoundingRect(&isReplaced);
+        FloatRect renderRect = visibleSelection.start().containerNode()->absoluteBoundingRect(&isReplaced);
         IntRect startRect = visibleSelection.visibleStart().absoluteCaretBounds();
 
         m_webPage->send(Messages::SmartMagnificationController::ScrollToRect(startRect.center(), renderRect));
@@ -226,7 +226,7 @@ void FindIndicatorIOS::didFindString(WebCore::LocalFrame* selectedFrame)
     // text, so we reveal the text at the center of the viewport.
     // FIXME: Find a better way to estimate the obscured area (https://webkit.org/b/183889).
     selection->revealSelection({ SelectionRevealMode::RevealUpToMainFrame, ScrollAlignment::alignCenterAlways, WebCore::RevealExtentOption::DoNotRevealExtent });
-    if (RefPtr anchorNode = selection->selection().start().anchorNode())
+    if (auto* anchorNode = selection->selection().start().anchorNode())
         revealClosedDetailsAndHiddenUntilFoundAncestors(*anchorNode);
 }
 

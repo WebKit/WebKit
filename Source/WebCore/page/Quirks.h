@@ -26,6 +26,7 @@
 #pragma once
 
 #include <WebCore/Event.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/QuirksAccessors.h>
 #include <WebCore/QuirksData.h>
 #include <WebCore/RegistrableDomain.h>
@@ -149,7 +150,7 @@ public:
 
     static bool shouldMakeEventListenerPassive(const EventTarget&, const EventTypeInfo&);
 
-    Ref<NodeList> applyFacebookFlagQuirk(Document&, NodeList&);
+    NodeList& applyFacebookFlagQuirk(Document&, NodeList&);
     NODELETE bool shouldEnableRTCEncodedStreamsQuirk() const;
 
     NODELETE bool shouldNotAutoUpgradeToHTTPSNavigation(const URL&);
@@ -235,7 +236,7 @@ private:
     URL topDocumentURL() const;
     URL documentURL() const;
 
-    mutable WeakPtr<const Element, WeakPtrImplWithEventTargetData> m_facebookStoriesCreationFormContainer;
+    mutable GCWeak<const Element, WeakPtrImplWithEventTargetData> m_facebookStoriesCreationFormContainer;
 
     mutable QuirkBitSet m_probedQuirks;
 

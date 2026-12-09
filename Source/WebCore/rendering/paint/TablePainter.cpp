@@ -840,7 +840,7 @@ void TablePainter::paintBackgroundsBehindCell(const DisplayIterator::TableCellBo
         }
     }
 
-    auto compositeOp = protect(cell->document())->compositeOperatorForBackgroundColor(color, cell);
+    auto compositeOp = cell->document().compositeOperatorForBackgroundColor(color, cell);
 
     BackgroundPainter painter { cell, paintInfo };
 

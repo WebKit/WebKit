@@ -103,7 +103,7 @@ Inspector::Protocol::ErrorStringOr<void> FrameDOMDebuggerAgent::setDOMBreakpoint
         return makeUnexpected("DOM domain must be enabled"_s);
 
     Inspector::Protocol::ErrorString errorString;
-    RefPtr node = domAgent->assertNode(errorString, nodeId);
+    auto* node = domAgent->assertNode(errorString, nodeId);
     if (!node)
         return makeUnexpected(errorString);
 
@@ -127,7 +127,7 @@ Inspector::Protocol::ErrorStringOr<void> FrameDOMDebuggerAgent::removeDOMBreakpo
         return makeUnexpected("DOM domain must be enabled"_s);
 
     Inspector::Protocol::ErrorString errorString;
-    RefPtr node = domAgent->assertNode(errorString, nodeId);
+    auto* node = domAgent->assertNode(errorString, nodeId);
     if (!node)
         return makeUnexpected(errorString);
 
@@ -145,10 +145,10 @@ void FrameDOMDebuggerAgent::frameDocumentUpdated()
 
 void FrameDOMDebuggerAgent::willInsertDOMNode(Node& parent)
 {
-    if (m_subtreeModifiedBreakpoints.isEmptyIgnoringNullReferences())
+    if (m_subtreeModifiedBreakpoints.computeIsEmpty())
         return;
 
-    for (RefPtr owner = &parent; owner; owner = InspectorDOMAgent::innerParentNode(owner.get())) {
+    for (auto* owner = &parent; owner; owner = InspectorDOMAgent::innerParentNode(owner)) {
         if (RefPtr breakpoint = m_subtreeModifiedBreakpoints.get(*owner)) {
             breakOnDOMBreakpoint(Inspector::Protocol::DOMDebugger::DOMBreakpointType::SubtreeModified, *owner, breakpoint.releaseNonNull(), nullptr, true);
             return;
@@ -158,22 +158,25 @@ void FrameDOMDebuggerAgent::willInsertDOMNode(Node& parent)
 
 void FrameDOMDebuggerAgent::willRemoveDOMNode(Node& node)
 {
-    RefPtr<Node> closestOwner;
+    Node* closestOwner = nullptr;
     RefPtr<JSC::Breakpoint> closestBreakpoint;
     std::optional<size_t> closestDistance;
     for (auto entry : m_nodeRemovedBreakpoints) {
+        auto* breakpointOwner = entry.key.get();
+        if (!breakpointOwner)
+            continue;
         size_t distance = 0;
-        RefPtr current = &entry.key;
+        auto* current = breakpointOwner;
         while (current && current != &node) {
             ++distance;
-            current = InspectorDOMAgent::innerParentNode(current.get());
+            current = InspectorDOMAgent::innerParentNode(current);
         }
         if (!current)
             continue;
 
         if (!closestDistance || distance < *closestDistance) {
             closestDistance = distance;
-            closestOwner = &entry.key;
+            closestOwner = breakpointOwner;
             closestBreakpoint = entry.value.ptr();
         }
     }
@@ -183,10 +186,10 @@ void FrameDOMDebuggerAgent::willRemoveDOMNode(Node& node)
         return;
     }
 
-    if (m_subtreeModifiedBreakpoints.isEmptyIgnoringNullReferences())
+    if (m_subtreeModifiedBreakpoints.computeIsEmpty())
         return;
 
-    for (RefPtr owner = &node; owner; owner = InspectorDOMAgent::innerParentNode(owner.get())) {
+    for (auto* owner = &node; owner; owner = InspectorDOMAgent::innerParentNode(owner)) {
         if (RefPtr breakpoint = m_subtreeModifiedBreakpoints.get(*owner)) {
             breakOnDOMBreakpoint(Inspector::Protocol::DOMDebugger::DOMBreakpointType::SubtreeModified, *owner, breakpoint.releaseNonNull(), &node);
             return;
@@ -196,8 +199,8 @@ void FrameDOMDebuggerAgent::willRemoveDOMNode(Node& node)
 
 void FrameDOMDebuggerAgent::didRemoveDOMNode(Node& node)
 {
-    auto isInRemovedSubtree = [node = Ref { node }](auto& entry) {
-        return node->contains(entry.key);
+    auto isInRemovedSubtree = [&node](auto& entry) {
+        return node.contains(entry.key.get());
     };
     m_subtreeModifiedBreakpoints.removeIf(isInRemovedSubtree);
     m_attributeModifiedBreakpoints.removeIf(isInRemovedSubtree);
@@ -206,7 +209,7 @@ void FrameDOMDebuggerAgent::didRemoveDOMNode(Node& node)
 
 void FrameDOMDebuggerAgent::willModifyDOMAttr(Element& element)
 {
-    if (m_attributeModifiedBreakpoints.isEmptyIgnoringNullReferences())
+    if (m_attributeModifiedBreakpoints.computeIsEmpty())
         return;
 
     if (RefPtr breakpoint = m_attributeModifiedBreakpoints.get(element))

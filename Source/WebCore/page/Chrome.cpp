@@ -253,7 +253,7 @@ void Chrome::runModal()
     // JavaScript that runs within the nested event loop must not be run in the context of the
     // script that called showModalDialog. Null out entryScope to break the connection.
 
-    RefPtr localTopDocument = protect(m_page)->localTopDocument();
+    auto* localTopDocument = protect(m_page)->localTopDocument();
     if (!localTopDocument)
         return;
 
@@ -347,11 +347,11 @@ void Chrome::getToolTip(const HitTestResult& result, String& toolTip, TextDirect
 
     // Next priority is a toolTip from a URL beneath the mouse (if preference is set to show those).
     if (toolTip.isEmpty() && m_page->settings().showsURLsInToolTips()) {
-        if (RefPtr element = result.innerNonSharedElement()) {
+        if (auto* element = result.innerNonSharedElement()) {
             // Get tooltip representing form action, if relevant
-            if (RefPtr input = dynamicDowncast<HTMLInputElement>(*element)) {
+            if (auto* input = dynamicDowncast<HTMLInputElement>(*element)) {
                 if (input->isSubmitButton()) {
-                    if (RefPtr form = input->form()) {
+                    if (auto* form = input->form()) {
                         toolTip = form->action();
                         if (form->renderer())
                             toolTipDirection = form->renderer()->writingMode().computedTextDirection();
@@ -380,8 +380,8 @@ void Chrome::getToolTip(const HitTestResult& result, String& toolTip, TextDirect
 
     // Lastly, for <input type="file"> that allow multiple files, we'll consider a tooltip for the selected filenames
     if (toolTip.isEmpty()) {
-        if (RefPtr element = result.innerNonSharedElement()) {
-            if (RefPtr input = dynamicDowncast<HTMLInputElement>(*element)) {
+        if (auto* element = result.innerNonSharedElement()) {
+            if (auto* input = dynamicDowncast<HTMLInputElement>(*element)) {
                 toolTip = input->defaultToolTip();
 
                 // FIXME: We should obtain text direction of tooltip from

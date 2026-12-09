@@ -27,10 +27,9 @@
 namespace WebCore {
 
 class SVGStyleElement final : public SVGElement {
-    WTF_MAKE_TZONE_ALLOCATED(SVGStyleElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGStyleElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGStyleElement);
 public:
-    static Ref<SVGStyleElement> create(const QualifiedName&, Document&, bool createdByParser);
+    static SVGStyleElement& create(const QualifiedName&, Document&, bool createdByParser);
     virtual ~SVGStyleElement();
 
     CSSStyleSheet* sheet() const LIFETIME_BOUND { return m_styleSheetOwner.sheet(); }

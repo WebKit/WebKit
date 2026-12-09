@@ -34,6 +34,7 @@
 #include "WebPage.h"
 #include "WebProcess.h"
 #include <WebCore/FontCascade.h>
+#include <WebCore/GCRootedContainers.h>
 #include <WebCore/HTMLImageElement.h>
 #include <WebCore/HTMLTextFormControlElement.h>
 #include <WebCore/HitTestResult.h>
@@ -141,9 +142,9 @@ void ViewGestureGeometryCollector::collectGeometryForSmartMagnificationGesture(F
     HitTestResult hitTestResult = HitTestResult(originInContentsSpace);
 
     if (RefPtr mainFrame = dynamicDowncast<WebCore::LocalFrame>(webPage->mainFrame()))
-        protect(mainFrame->document())->hitTest(HitTestRequest(), hitTestResult);
+        mainFrame->document()->hitTest(HitTestRequest(), hitTestResult);
 
-    RefPtr node = hitTestResult.innerNode();
+    auto* node = hitTestResult.innerNode();
     if (!node) {
         dispatchDidCollectGeometryForSmartMagnificationGesture(FloatPoint(), FloatRect(), FloatRect(), false, 0, 0);
         return;
@@ -183,13 +184,13 @@ std::optional<std::pair<double, double>> ViewGestureGeometryCollector::computeTe
     RefPtr localMainFrame = dynamicDowncast<WebCore::LocalFrame>(webPage->mainFrame());
     if (!localMainFrame)
         return std::nullopt;
-    RefPtr document = localMainFrame->document();
+    auto* document = localMainFrame->document();
     if (!document)
         return std::nullopt;
 
     document->updateLayout(LayoutOptions::IgnorePendingStylesheets);
 
-    HashSet<Ref<Node>> allTextNodes;
+    GCRootedHashSet<Node*> allTextNodes;
     FontSizeCounter fontSizeCounter;
     unsigned numberOfIterations = 0;
     unsigned totalSampledTextLength = 0;
@@ -198,21 +199,21 @@ std::optional<std::pair<double, double>> ViewGestureGeometryCollector::computeTe
         if (++numberOfIterations >= maximumNumberOfTextRunsToConsider)
             break;
 
-        RefPtr node = documentTextIterator.node();
-        RefPtr textNode = dynamicDowncast<Text>(node);
+        auto* node = documentTextIterator.node();
+        auto* textNode = dynamicDowncast<Text>(node);
         if (!textNode)
             continue;
 
         auto textLength = textNode->length();
         CheckedPtr renderer = node->renderer();
-        if (!textLength || !renderer || allTextNodes.contains(*textNode))
+        if (!textLength || !renderer || allTextNodes.contains(textNode))
             continue;
 
         unsigned fontSizeBin = fontSizeBinningInterval * round(renderer->style().fontDescription().usedSize() / fontSizeBinningInterval);
         if (!fontSizeBin)
             continue;
 
-        allTextNodes.add(*textNode);
+        allTextNodes.add(textNode);
 
         fontSizeCounter.add(fontSizeBin, textLength);
         totalSampledTextLength += textLength;
@@ -265,8 +266,8 @@ void ViewGestureGeometryCollector::computeZoomInformationForNode(Node& node, Flo
 {
     absoluteBoundingRect = node.absoluteBoundingRect(&isReplaced);
     if (node.document().isImageDocument()) {
-        if (RefPtr imageElement = downcast<ImageDocument>(node.document()).imageElement()) {
-            if (&node != imageElement.get()) {
+        if (auto* imageElement = downcast<ImageDocument>(node.document()).imageElement()) {
+            if (&node != imageElement) {
                 absoluteBoundingRect = imageElement->absoluteBoundingRect(&isReplaced);
                 FloatPoint newOrigin = origin;
                 if (origin.x() < absoluteBoundingRect.x() || origin.x() > absoluteBoundingRect.maxX())

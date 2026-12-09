@@ -1,0 +1,47 @@
+Node wrappers: identity and expandos across GC, the document's realm, custom element construction, DOMJIT getters and isolated worlds. A node is its own wrapper.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS document.getElementById('connected').expando is "connected expando"
+PASS holder.root.firstChild.expando is "detached expando"
+PASS holder.root.firstChild.firstChild.expando is "text expando"
+PASS holder.root.firstChild === holder.root.firstChild is true
+PASS holder.root.firstChild.parentNode === holder.root is true
+PASS holder.leaf.parentNode.parentNode.expando is "removed root expando"
+PASS holder.leaf.parentNode.parentNode.parentNode is null
+PASS Object.prototype.toString.call(document.createElement('div')) is "[object HTMLDivElement]"
+PASS Object.prototype.toString.call(document.createElement('h3')) is "[object HTMLHeadingElement]"
+PASS Object.prototype.toString.call(document.createElement('unknown-tag')) is "[object HTMLElement]"
+PASS Object.prototype.toString.call(document.createElement('applet')) is "[object HTMLUnknownElement]"
+PASS Object.prototype.toString.call(document.createElementNS('http://www.w3.org/2000/svg', 'rect')) is "[object SVGRectElement]"
+PASS Object.prototype.toString.call(document.createElementNS('http://www.w3.org/2000/svg', 'unknown')) is "[object SVGElement]"
+PASS Object.prototype.toString.call(document.createElementNS('http://www.w3.org/1998/Math/MathML', 'math')) is "[object MathMLMathElement]"
+PASS Object.prototype.toString.call(document.createElementNS('http://example.com/', 'x')) is "[object Element]"
+PASS Object.prototype.toString.call(document.createComment('c')) is "[object Comment]"
+PASS Object.prototype.toString.call(document.implementation.createDocument(null, 'x')) is "[object XMLDocument]"
+PASS Object.prototype.toString.call(document.implementation.createHTMLDocument('x')) is "[object HTMLDocument]"
+PASS Object.prototype.toString.call(document.createElement('div').attachShadow({ mode: 'open' })) is "[object ShadowRoot]"
+PASS frameDocument === frameWindow.document is true
+PASS Object.getPrototypeOf(frameDocument.getElementById('p')) === frameWindow.HTMLParagraphElement.prototype is true
+PASS Object.getPrototypeOf(frameDocument.createElement('div')) === frameWindow.HTMLDivElement.prototype is true
+PASS Object.getPrototypeOf(frameDocument.body.firstChild.firstChild) === frameWindow.Text.prototype is true
+PASS Object.getPrototypeOf(frameDocument) === frameWindow.HTMLDocument.prototype is true
+PASS Object.getPrototypeOf(holder.adopted) === frameWindow.HTMLElement.prototype is true
+PASS holder.custom instanceof CustomElement is true
+PASS Object.getPrototypeOf(holder.custom) === CustomElement.prototype is true
+PASS holder.custom.constructed is true
+PASS document.getElementById('connected-custom') instanceof CustomElement is true
+PASS document.getElementById('parsed-custom') instanceof CustomElement is true
+PASS document.createElement('custom-element') instanceof CustomElement is true
+PASS holder.toUpgrade instanceof LateElement is true
+PASS holder.toUpgrade.expando is "before upgrade"
+PASS domJITResult is true
+PASS holder.list.firstChild.index === 0 is true
+PASS isolatedResults is "expando:undefined identity:true | own:isolated identity:true parent:true realm:true"
+PASS document.getElementById('isolated-target').expando is "main"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
+

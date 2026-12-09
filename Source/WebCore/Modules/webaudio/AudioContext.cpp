@@ -180,7 +180,7 @@ AudioContext::~AudioContext()
     m_mediaSession->invalidateClient();
 
     if (!isStopped()) {
-        if (RefPtr document = this->document())
+        if (auto* document = this->document())
             document->removeAudioProducer(*this);
     }
 }
@@ -204,7 +204,7 @@ void AudioContext::stop()
 {
     rejectPendingSinkChangePromises();
 
-    if (RefPtr document = this->document())
+    if (auto* document = this->document())
         document->removeAudioProducer(*this);
     BaseAudioContext::stop();
 
@@ -239,7 +239,7 @@ AudioTimestamp AudioContext::getOutputTimestamp()
     position.position = Seconds { std::min(position.position.seconds(), currentTime()) };
 
     DOMHighResTimeStamp performanceTime = 0.0;
-    RefPtr document = this->document();
+    auto* document = this->document();
     if (document && document->window())
         performanceTime = std::max(protect(protect(document->window())->performance())->relativeTimeFromTimeOriginInReducedResolution(position.timestamp), 0.0);
 
@@ -416,7 +416,7 @@ static bool isAllowedToUseSpeakerSelection(const Document& document)
 // https://webaudio.github.io/web-audio-api/#validating-sink-identifier
 ExceptionOr<AudioContext::ResolvedSinkId> AudioContext::validateSinkId(const Variant<String, AudioSinkOptions>& sinkId)
 {
-    RefPtr document = this->document();
+    auto* document = this->document();
     if (!document || !isAllowedToUseSpeakerSelection(*document))
         return Exception { ExceptionCode::NotAllowedError, "Speaker selection is not allowed by permissions policy"_s };
 
@@ -505,7 +505,7 @@ void AudioContext::setSinkId(Variant<String, AudioSinkOptions>&& sinkId, DOMProm
 {
     ALWAYS_LOG(LOGIDENTIFIER);
 
-    RefPtr document = this->document();
+    auto* document = this->document();
     if (!document || !document->isFullyActive()) {
         promise.reject(Exception { ExceptionCode::InvalidStateError, "Document is not fully active"_s });
         return;
@@ -603,7 +603,7 @@ void AudioContext::applyConstructorSinkId(const AudioContextOptions& options)
     if (!options.sinkId)
         return;
 
-    RefPtr document = this->document();
+    auto* document = this->document();
     if (!document || !document->settings().audioContextSetSinkIdEnabled())
         return;
 
@@ -706,7 +706,7 @@ void AudioContext::lazyInitialize()
 
 bool AudioContext::willPausePlayback()
 {
-    RefPtr document = this->document();
+    auto* document = this->document();
     if (!document)
         return false;
 
@@ -774,7 +774,7 @@ void AudioContext::mayResumePlayback(bool shouldResume)
 
 void AudioContext::willBeginPlayback(CompletionHandler<void(bool)>&& completionHandler)
 {
-    RefPtr document = this->document();
+    auto* document = this->document();
     if (!document) {
         completionHandler(false);
         return;
@@ -821,7 +821,8 @@ void AudioContext::suspend(ReasonForSuspension)
         return;
 
     m_mediaSession->beginInterruption(PlatformMediaSession::InterruptionType::PlaybackSuspended);
-    protect(document())->updateIsPlayingMedia();
+    if (auto* document = this->document())
+        document->updateIsPlayingMedia();
 }
 
 void AudioContext::resume()
@@ -830,7 +831,8 @@ void AudioContext::resume()
         return;
 
     m_mediaSession->endInterruption(PlatformMediaSession::EndInterruptionFlags::MayResumePlaying);
-    protect(document())->updateIsPlayingMedia();
+    if (auto* document = this->document())
+        document->updateIsPlayingMedia();
 }
 
 void AudioContext::suspendPlayback()
@@ -910,7 +912,7 @@ bool AudioContext::isNowPlayingEligible() const
     if (!protect(destination())->isConnected() || m_wasSuspendedByScript)
         return false;
 
-    RefPtr document = this->document();
+    auto* document = this->document();
     if (!document)
         return false;
 
@@ -918,7 +920,7 @@ bool AudioContext::isNowPlayingEligible() const
     if (page && page->mediaPlaybackIsSuspended())
         return false;
 
-    return hasPlayBackAudioSession(document.get());
+    return hasPlayBackAudioSession(document);
 }
 
 std::optional<NowPlayingInfo> AudioContext::nowPlayingInfo() const
@@ -926,7 +928,7 @@ std::optional<NowPlayingInfo> AudioContext::nowPlayingInfo() const
     if (!isNowPlayingEligible())
         return { };
 
-    RefPtr document = this->document();
+    auto* document = this->document();
     RefPtr page = document ? document->page() : nullptr;
     RefPtr window = document ? document->window() : nullptr;
     if (!page || !window)
@@ -1002,14 +1004,14 @@ bool AudioContext::isPlaying() const
 
 void AudioContext::pageMutedStateDidChange()
 {
-    if (RefPtr document = this->document(); document && document->page())
+    if (auto* document = this->document(); document && document->page())
         destination().setMuted(document->page()->isAudioMuted());
 }
 
 #if PLATFORM(IOS_FAMILY)
 void AudioContext::sceneIdentifierDidChange()
 {
-    RefPtr document = this->document();
+    auto* document = this->document();
     if (!document)
         return;
 
@@ -1021,7 +1023,7 @@ void AudioContext::sceneIdentifierDidChange()
 
 const String& AudioContext::sceneIdentifier() const
 {
-    if (RefPtr document = this->document(); document && document->page())
+    if (auto* document = this->document(); document && document->page())
         return document->page()->sceneIdentifier();
     return nullString();
 }
@@ -1043,7 +1045,7 @@ void AudioContext::isPlayingAudioDidChange()
     // Make sure to call Document::updateIsPlayingMedia() on the main thread, since
     // we could be on the audio I/O thread here and the call into WebCore could block.
     callOnMainThread([protectedThis = Ref { *this }] {
-        if (RefPtr document = protectedThis->document())
+        if (auto* document = protectedThis->document())
             document->updateIsPlayingMedia();
     });
 }
@@ -1056,7 +1058,7 @@ bool AudioContext::shouldOverrideBackgroundPlaybackRestriction(PlatformMediaSess
     if (m_canOverrideBackgroundPlaybackRestriction && !destination().isConnected())
         return true;
 
-    RefPtr document = this->document();
+    auto* document = this->document();
     if (!document)
         return false;
 
@@ -1066,7 +1068,7 @@ bool AudioContext::shouldOverrideBackgroundPlaybackRestriction(PlatformMediaSess
         return true;
 #endif
 
-    return hasPlayBackAudioSession(document.get());
+    return hasPlayBackAudioSession(document);
 }
 
 void AudioContext::defaultDestinationWillBecomeConnected()

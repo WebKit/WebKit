@@ -35,9 +35,9 @@
 
 namespace WebCore {
 
-SplitTextNodeCommand::SplitTextNodeCommand(Ref<Text>&& text, int offset)
-    : SimpleEditCommand(text->document())
-    , m_text2(WTF::move(text))
+SplitTextNodeCommand::SplitTextNodeCommand(Text& text, int offset)
+    : SimpleEditCommand(text.document())
+    , m_text2(text)
     , m_offset(offset)
 {
     // NOTE: Various callers rely on the fact that the original node becomes
@@ -49,9 +49,11 @@ SplitTextNodeCommand::SplitTextNodeCommand(Ref<Text>&& text, int offset)
     ASSERT(m_offset < m_text2->length());
 }
 
+SplitTextNodeCommand::~SplitTextNodeCommand() = default;
+
 void SplitTextNodeCommand::doApply()
 {
-    RefPtr parent = m_text2->parentNode();
+    auto* parent = m_text2->parentNode();
     if (!parent || !parent->hasEditableStyle())
         return;
 
@@ -62,17 +64,17 @@ void SplitTextNodeCommand::doApply()
     if (prefixText.isEmpty())
         return;
 
-    lazyInitialize(m_text1, Text::create(document(), WTF::move(prefixText)));
+    m_text1 = &Text::create(document(), WTF::move(prefixText));
     ASSERT(m_text1);
     if (CheckedPtr markers = document().markersIfExists())
-        markers->copyMarkers(m_text2, { 0, m_offset }, *m_text1);
+        markers->copyMarkers(*m_text2, { 0, m_offset }, *m_text1);
 
     insertText1AndTrimText2();
 }
 
 void SplitTextNodeCommand::doUnapply()
 {
-    RefPtr text1 = m_text1;
+    auto* text1 = m_text1.get();
     if (!text1 || !text1->hasEditableStyle())
         return;
 
@@ -80,8 +82,8 @@ void SplitTextNodeCommand::doUnapply()
 
     String prefixText = text1->data();
 
-    Ref text2 = m_text2;
-    text2->insertData(0, prefixText);
+    auto& text2 = *m_text2;
+    text2.insertData(0, prefixText);
 
     if (CheckedPtr markers = document().markersIfExists())
         markers->copyMarkers(*text1, { 0, prefixText.length() }, text2);
@@ -93,7 +95,7 @@ void SplitTextNodeCommand::doReapply()
     if (!m_text1)
         return;
 
-    RefPtr parent = m_text2->parentNode();
+    auto* parent = m_text2->parentNode();
     if (!parent || !parent->hasEditableStyle())
         return;
 
@@ -102,10 +104,10 @@ void SplitTextNodeCommand::doReapply()
 
 void SplitTextNodeCommand::insertText1AndTrimText2()
 {
-    Ref text2 = m_text2;
-    if (protect(text2->parentNode())->insertBefore(*m_text1, text2.copyRef()).hasException())
+    auto& text2 = *m_text2;
+    if (text2.parentNode()->insertBefore(*m_text1, &text2).hasException())
         return;
-    text2->deleteData(0, m_offset);
+    text2.deleteData(0, m_offset);
 }
 
 #ifndef NDEBUG
@@ -113,7 +115,7 @@ void SplitTextNodeCommand::insertText1AndTrimText2()
 void SplitTextNodeCommand::getNodesInCommand(NodeSet& nodes)
 {
     addNodeAndDescendants(m_text1.get(), nodes);
-    addNodeAndDescendants(m_text2.ptr(), nodes);
+    addNodeAndDescendants(m_text2.get(), nodes);
 }
 
 #endif

@@ -49,10 +49,17 @@ NavigationPrecommitController::NavigationPrecommitController(NavigateEvent& even
 
 NavigationPrecommitController::~NavigationPrecommitController() = default;
 
+NavigateEvent* NavigationPrecommitController::event() const
+{
+    return m_event.get();
+}
+
 // https://html.spec.whatwg.org/multipage/nav-history-apis.html#dom-navigationprecommitcontroller-redirect
 ExceptionOr<void> NavigationPrecommitController::redirect(JSC::JSGlobalObject& globalObject, Document& document, const String& url, NavigationNavigateOptions&& options)
 {
-    Ref event = m_event;
+    auto* event = m_event.get();
+    if (!event)
+        return Exception { ExceptionCode::InvalidStateError, "Navigation has already been committed"_s };
 
     ASSERT(event->wasIntercepted());
 
@@ -103,7 +110,9 @@ ExceptionOr<void> NavigationPrecommitController::redirect(JSC::JSGlobalObject& g
 // https://html.spec.whatwg.org/multipage/nav-history-apis.html#dom-navigationprecommitcontroller-addhandler
 ExceptionOr<void> NavigationPrecommitController::addHandler(Document& document, Ref<NavigationInterceptHandler>&& handler)
 {
-    Ref event = m_event;
+    auto* event = m_event.get();
+    if (!event)
+        return Exception { ExceptionCode::InvalidStateError, "Navigation has already been committed"_s };
 
     ASSERT(event->wasIntercepted());
 

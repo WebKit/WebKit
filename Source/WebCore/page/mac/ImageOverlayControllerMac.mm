@@ -37,6 +37,7 @@
 #import "DocumentView.h"
 #import "ElementInlines.h"
 #import "FrameDestructionObserverInlines.h"
+#import "GCRootedMalloc.h"
 #import "GraphicsLayer.h"
 #import "GraphicsLayerClient.h"
 #import "HTMLElement.h"
@@ -69,19 +70,20 @@ void ImageOverlayController::updateDataDetectorHighlights(const HTMLElement& ove
         return;
     }
 
-    Vector<Ref<HTMLElement>> dataDetectorResultElements;
-    for (Ref child : descendantsOfType<HTMLElement>(*overlayHost.userAgentShadowRoot())) {
-        if (ImageOverlay::isDataDetectorResult(child) && child->renderer())
-            dataDetectorResultElements.append(child);
+    GCRootedVector<HTMLElement*> dataDetectorResultElements;
+    for (auto& child : descendantsOfType<HTMLElement>(*overlayHost.userAgentShadowRoot())) {
+        if (ImageOverlay::isDataDetectorResult(child) && child.renderer())
+            dataDetectorResultElements.append(&child);
     }
 
-    HashSet<Ref<HTMLElement>> dataDetectorResultElementsWithHighlights;
+    GCRootedHashSet<HTMLElement*> dataDetectorResultElementsWithHighlights;
     for (auto& containerAndHighlight : borrow(m_dataDetectorContainersAndHighlights)) {
-        if (containerAndHighlight.first)
-            dataDetectorResultElementsWithHighlights.add(*containerAndHighlight.first);
+        if (auto* element = containerAndHighlight.first.get())
+            dataDetectorResultElementsWithHighlights.add(element);
     }
 
-    if (dataDetectorResultElementsWithHighlights == dataDetectorResultElements)
+    if (dataDetectorResultElementsWithHighlights.size() == dataDetectorResultElements.size()
+        && std::ranges::all_of(dataDetectorResultElements, [&](auto* element) { return dataDetectorResultElementsWithHighlights.contains(element); }))
         return;
 
     RefPtr rootFrame { overlayHost.document().rootFrame() };
@@ -94,13 +96,13 @@ void ImageOverlayController::updateDataDetectorHighlights(const HTMLElement& ove
         return;
 
     m_activeDataDetectorHighlight = nullptr;
-    m_dataDetectorContainersAndHighlights = WTF::map(dataDetectorResultElements, [&](auto& element) {
+    m_dataDetectorContainersAndHighlights = WTF::map(dataDetectorResultElements, [&](auto* element) {
         CGRect elementBounds = protect(element->renderer())->absoluteBoundingBoxRect();
         elementBounds.origin = rootView->windowToContents(frameView->contentsToWindow(roundedIntPoint(elementBounds.origin)));
 
         // FIXME: We should teach DataDetectorHighlight to render quads instead of always falling back to axis-aligned bounding rects.
         RetainPtr highlight { adoptCF(PAL::softLink_DataDetectors_DDHighlightCreateWithRectsInVisibleRectWithStyleScaleAndDirection(nullptr, &elementBounds, 1, DataDetection::visibleContentRectForHighlights(*rootView), static_cast<DDHighlightStyle>(DDHighlightStyleBubbleStandard) | static_cast<DDHighlightStyle>(DDHighlightStyleStandardIconArrow), YES, NSWritingDirectionNatural, NO, YES, 0)) };
-        return ContainerAndHighlight { element, DataDetectorHighlight::createForImageOverlay(*this, WTF::move(highlight), *makeRangeSelectingNode(element.get())) };
+        return ContainerAndHighlight { *element, DataDetectorHighlight::createForImageOverlay(*this, WTF::move(highlight), *makeRangeSelectingNode(*element)) };
     });
 }
 
@@ -111,7 +113,7 @@ bool ImageOverlayController::platformHandleMouseEvent(const PageOverlay& overlay
     if (!rootView || rootFrame != rootFrameForHost(m_hostElementForDataDetectors))
         return false;
 
-    RefPtr<HTMLElement> activeDataDetectorElement;
+    HTMLElement* activeDataDetectorElement = nullptr;
     auto previousActiveHighlight = std::exchange(m_activeDataDetectorHighlight, nullptr);
     auto mousePositionInContents = rootView->windowToContents(event.position());
     bool mouseIsOverActiveDataDetectorHighlightButton = false;
@@ -207,7 +209,7 @@ void ImageOverlayController::elementUnderMouseDidChange(LocalFrame& frame, Eleme
     if (m_activeDataDetectorHighlight && hostRootFrame && rootFrame->tree().isDescendantOf(hostRootFrame.get()))
         return;
 
-    if (!elementUnderMouse && m_hostElementForDataDetectors && frame.document() != &m_hostElementForDataDetectors->document())
+    if (auto* host = m_hostElementForDataDetectors.get(); !elementUnderMouse && host && frame.document() != &host->document())
         return;
 
     if (!elementUnderMouse || !ImageOverlay::isInsideOverlay(*elementUnderMouse)) {
@@ -219,7 +221,7 @@ void ImageOverlayController::elementUnderMouseDidChange(LocalFrame& frame, Eleme
         return;
     }
 
-    RefPtr imageOverlayHost = dynamicDowncast<HTMLElement>(elementUnderMouse->shadowHost());
+    auto* imageOverlayHost = dynamicDowncast<HTMLElement>(elementUnderMouse->shadowHost());
     if (!imageOverlayHost) {
         ASSERT_NOT_REACHED();
         m_hostElementForDataDetectors = nullptr;
@@ -234,7 +236,7 @@ void ImageOverlayController::elementUnderMouseDidChange(LocalFrame& frame, Eleme
         return;
     }
 
-    if (m_hostElementForDataDetectors == imageOverlayHost.get())
+    if (m_hostElementForDataDetectors == imageOverlayHost)
         return;
 
     updateDataDetectorHighlights(*imageOverlayHost);
@@ -245,7 +247,7 @@ void ImageOverlayController::elementUnderMouseDidChange(LocalFrame& frame, Eleme
         return;
     }
 
-    m_hostElementForDataDetectors = imageOverlayHost.releaseNonNull();
+    m_hostElementForDataDetectors = imageOverlayHost;
     updateOverlays();
 }
 

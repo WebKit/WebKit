@@ -27,6 +27,7 @@
 #include "config.h"
 #include "HTMLTrackElement.h"
 
+#include "JSHTMLTrackElement.h"
 #include <wtf/text/TextStream.h>
 
 #if ENABLE(VIDEO)
@@ -47,7 +48,9 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLTrackElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLTrackElement);
+
+static_assert(gcWeakPtrBasesAreValid<HTMLTrackElement>());
 
 using namespace HTMLNames;
 
@@ -67,22 +70,31 @@ static String urlForLoggingTrack(const URL& url)
 inline HTMLTrackElement::HTMLTrackElement(const QualifiedName& tagName, Document& document)
     : HTMLElement(tagName, document, TypeFlag::HasDidMoveToNewDocument)
     , ActiveDOMObject(document)
-    , m_track(LoadableTextTrack::create(*this, nullAtom(), nullAtom(), nullAtom()))
 {
+    m_track.set(*this, LoadableTextTrack::create(*this, nullAtom(), nullAtom(), nullAtom()));
     m_track->addClient(*this);
     LOG(Media, "HTMLTrackElement::HTMLTrackElement - %p", this);
     ASSERT(hasTagName(trackTag));
 }
 
-HTMLTrackElement::~HTMLTrackElement()
+HTMLTrackElement::~HTMLTrackElement() = default;
+
+static_assert(GCMemberTraits<LoadableTextTrack>::kind == GCMemberKind::GCAllocated, "HTMLTrackElement::visitGCMembers() must trace its track");
+
+template<typename Visitor>
+void HTMLTrackElement::visitGCMembers(Visitor& visitor) const
 {
-    m_track->clearClient(*this);
+    HTMLElement::visitGCMembers(visitor);
+    m_track.visit(visitor, *this);
 }
 
-Ref<HTMLTrackElement> HTMLTrackElement::create(const QualifiedName& tagName, Document& document)
+template void HTMLTrackElement::visitGCMembers(JSC::AbstractSlotVisitor&) const;
+template void HTMLTrackElement::visitGCMembers(JSC::SlotVisitor&) const;
+
+HTMLTrackElement& HTMLTrackElement::create(const QualifiedName& tagName, Document& document)
 {
-    auto trackElement = adoptRef(*new HTMLTrackElement(tagName, document));
-    trackElement->suspendIfNeeded();
+    auto& trackElement = *new HTMLTrackElement(tagName, document);
+    trackElement.suspendIfNeeded();
     return trackElement;
 }
 
@@ -152,7 +164,7 @@ bool HTMLTrackElement::isDefault() const
 
 TextTrack& HTMLTrackElement::track()
 {
-    return m_track.get();
+    return *m_track;
 }
 
 bool HTMLTrackElement::isURLAttribute(const Attribute& attribute) const
@@ -210,7 +222,7 @@ void HTMLTrackElement::scheduleTask(Function<void(HTMLTrackElement&)>&& task)
 
 bool HTMLTrackElement::canLoadURL(const URL& url)
 {
-    auto parent = mediaElement();
+    auto* parent = mediaElement();
     if (!parent)
         return false;
 
@@ -222,10 +234,10 @@ bool HTMLTrackElement::canLoadURL(const URL& url)
     if (url.isEmpty())
         return false;
 
-    Ref document = this->document();
-    ASSERT(document->contentSecurityPolicy());
+    auto& document = this->document();
+    ASSERT(document.contentSecurityPolicy());
     // Elements in user agent show tree should load whatever the embedding document policy is.
-    if (!isInUserAgentShadowTree() && !protect(document->contentSecurityPolicy())->allowMediaFromSource(url, document->currentParserSourcePosition())) {
+    if (!isInUserAgentShadowTree() && !protect(document.contentSecurityPolicy())->allowMediaFromSource(url, document.currentParserSourcePosition())) {
         LOG_WITH_STREAM(Media, stream << "HTMLTrackElement::canLoadURL("_s << urlForLoggingTrack(url) << ") -> rejected by Content Security Policy"_s);
         return false;
     }
@@ -274,8 +286,8 @@ static_assert(HTMLTrackElement::TRACK_ERROR == static_cast<HTMLTrackElement::Rea
 void HTMLTrackElement::setReadyState(ReadyState state)
 {
     track().setReadinessState(static_cast<TextTrack::ReadinessState>(state));
-    if (auto parent = mediaElement())
-        parent->textTrackReadyStateChanged(m_track.ptr());
+    if (auto* parent = mediaElement())
+        parent->textTrackReadyStateChanged(m_track.get());
 }
 
 HTMLTrackElement::ReadyState HTMLTrackElement::readyState() const
@@ -285,7 +297,7 @@ HTMLTrackElement::ReadyState HTMLTrackElement::readyState() const
 
 const AtomString& HTMLTrackElement::mediaElementCrossOriginAttribute() const
 {
-    if (auto parent = mediaElement())
+    if (auto* parent = mediaElement())
         return parent->attributeWithoutSynchronization(HTMLNames::crossoriginAttr);
     return nullAtom();
 }
@@ -297,7 +309,7 @@ void HTMLTrackElement::textTrackModeChanged(TextTrack&, TextTrack::ModeChangeTyp
         scheduleLoad();
 }
 
-RefPtr<HTMLMediaElement> HTMLTrackElement::mediaElement() const
+HTMLMediaElement* HTMLTrackElement::mediaElement() const
 {
     return dynamicDowncast<HTMLMediaElement>(parentElement());
 }

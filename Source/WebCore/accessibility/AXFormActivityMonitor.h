@@ -28,6 +28,7 @@
 #if PLATFORM(COCOA)
 
 #include "AXCoreObject.h"
+#include "GCWeak.h"
 #include "Timer.h"
 #include <wtf/CheckedRef.h>
 #include <wtf/HashSet.h>
@@ -108,7 +109,7 @@ private:
     // most likely describing once the page has settled.
     struct CandidateErrorMessage {
         String text;
-        WeakPtr<Element, WeakPtrImplWithEventTargetData> element;
+        GCWeak<Element, WeakPtrImplWithEventTargetData> element;
     };
 
     NODELETE Seconds settleDelay() const;
@@ -121,13 +122,13 @@ private:
     void collectErrorMessagesFrom(AccessibilityObject&, unsigned depth);
 
     const CheckedRef<AXObjectCache> m_cache;
-    WeakPtr<Element, WeakPtrImplWithEventTargetData> m_container;
-    WeakPtr<Element, WeakPtrImplWithEventTargetData> m_submitter;
-    WeakListHashSet<Element, WeakPtrImplWithEventTargetData> m_changedElements;
+    GCWeak<Element, WeakPtrImplWithEventTargetData> m_container;
+    GCWeak<Element, WeakPtrImplWithEventTargetData> m_submitter;
+    GCWeakListHashSet<Element, WeakPtrImplWithEventTargetData> m_changedElements;
     Vector<CandidateErrorMessage> m_candidateErrorMessages;
     HashSet<String> m_announcedText;
     // The fields rendered when the user acted, so a field the page reveals afterwards is not taken for one they left wrong.
-    WeakHashSet<Element, WeakPtrImplWithEventTargetData> m_fieldsRenderedAtAttempt;
+    GCWeakHashSet<Element, WeakPtrImplWithEventTargetData> m_fieldsRenderedAtAttempt;
     unsigned m_changedElementCount { 0 };
     unsigned m_objectsVisited { 0 };
     Attempt m_attempt { Attempt::Submission };

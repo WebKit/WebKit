@@ -36,7 +36,7 @@ class MediaQueryEvaluator;
 // retrieve the current value of the given media query and to add/remove listeners that
 // will be called whenever the value of the query changes.
 
-class MediaQueryList final : public RefCounted<MediaQueryList>, public EventTarget, public ActiveDOMObject {
+class MediaQueryList final : public RefCounted<MediaQueryList>, public ScriptWrappableEventTarget, public ActiveDOMObject {
     WTF_MAKE_TZONE_ALLOCATED(MediaQueryList);
 public:
     static Ref<MediaQueryList> create(Document&, MediaQueryMatcher&, MQ::MediaQueryList&&, bool matches);

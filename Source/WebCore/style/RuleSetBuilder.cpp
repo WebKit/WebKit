@@ -515,22 +515,22 @@ void RuleSetBuilder::addMutatingRulesToResolver()
         std::ranges::stable_sort(rulesToAdd, compareLayers);
 
     Ref resolver = *m_resolver;
-    Ref document = resolver->document();
+    auto& document = resolver->document();
     for (auto& collectedRule : rulesToAdd) {
         if (collectedRule.layerIdentifier)
             m_ruleSet->m_resolverMutatingRulesInLayers.append(collectedRule);
 
         switchOnType(collectedRule.rule.get(),
             [&](StyleRuleFontFace& styleRuleFontFace) {
-                protect(document->fontSelector())->addFontFaceRule(styleRuleFontFace, false);
+                protect(document.fontSelector())->addFontFaceRule(styleRuleFontFace, false);
                 resolver->invalidateMatchedDeclarationsCache();
             },
             [&](StyleRuleFontPaletteValues& styleRuleFontPaletteValues) {
-                protect(document->fontSelector())->addFontPaletteValuesRule(styleRuleFontPaletteValues);
+                protect(document.fontSelector())->addFontPaletteValuesRule(styleRuleFontPaletteValues);
                 resolver->invalidateMatchedDeclarationsCache();
             },
             [&](StyleRuleFontFeatureValues& styleRuleFontFeatureValues) {
-                protect(document->fontSelector())->addFontFeatureValuesRule(styleRuleFontFeatureValues);
+                protect(document.fontSelector())->addFontFeatureValuesRule(styleRuleFontFeatureValues);
                 resolver->invalidateMatchedDeclarationsCache();
             },
             [&](StyleRuleKeyframes& styleRuleKeyframes) {
@@ -539,7 +539,7 @@ void RuleSetBuilder::addMutatingRulesToResolver()
             [&](StyleRuleCounterStyle& styleRuleCounterStyle) {
                 if (resolver->scopeType() == Resolver::ScopeType::ShadowTree)
                     return;
-                auto& registry = document->styleScope().counterStyleRegistry();
+                auto& registry = document.styleScope().counterStyleRegistry();
                 registry.addCounterStyle(styleRuleCounterStyle.descriptors());
             },
             [&](StyleRuleProperty& styleRuleProperty) {
@@ -547,7 +547,7 @@ void RuleSetBuilder::addMutatingRulesToResolver()
                 // https://drafts.css-houdini.org/css-properties-values-api/#at-property-rule
                 if (resolver->scopeType() == Resolver::ScopeType::ShadowTree)
                     return;
-                auto& registry = document->styleScope().customPropertyRegistry();
+                auto& registry = document.styleScope().customPropertyRegistry();
                 registry.registerFromStylesheet(styleRuleProperty.descriptor());
             },
             [&](StyleRuleViewTransition& styleRuleViewTransition) {

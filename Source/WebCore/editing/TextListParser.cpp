@@ -266,7 +266,7 @@ Vector<std::pair<const QualifiedName&, AtomString>> nodeAttributesForSmartList(c
 
 bool selectionAllowsSmartLists(const String& text, const VisibleSelection& selection)
 {
-    RefPtr document = selection.document();
+    auto* document = selection.document();
     if (!document)
         return false;
 
@@ -283,7 +283,7 @@ bool selectionAllowsSmartLists(const String& text, const VisibleSelection& selec
         return false;
     }
 
-    if (enclosingList(protect(selection.base().anchorNode()).get())) {
+    if (enclosingList(selection.base().anchorNode())) {
         // Smart Lists can not be "activated" if the selection is already within a list.
         return false;
     }

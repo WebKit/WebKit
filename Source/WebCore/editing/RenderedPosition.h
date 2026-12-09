@@ -35,6 +35,7 @@
 #include "InlineIteratorBox.h"
 #include "InlineIteratorLineBox.h"
 #include "TextAffinity.h"
+#include <wtf/ForbidHeapAllocation.h>
 #include <wtf/WeakPtr.h>
 
 namespace WebCore {
@@ -45,6 +46,7 @@ class RenderObject;
 class VisiblePosition;
 
 class RenderedPosition {
+    WTF_FORBID_HEAP_ALLOCATION;
 public:
     NODELETE RenderedPosition();
     explicit RenderedPosition(const VisiblePosition&);
@@ -89,7 +91,7 @@ private:
     NODELETE bool atRightBoundaryOfBidiRun(ShouldMatchBidiLevel, unsigned char bidiLevelOfRun) const;
 
     SingleThreadWeakPtr<const RenderObject> m_renderer;
-    RefPtr<Node> m_node;
+    Node* m_node { nullptr };
     InlineIterator::LeafBoxIterator m_box;
     unsigned m_offset { 0 };
 

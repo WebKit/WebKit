@@ -37,13 +37,13 @@
 namespace WebCore {
 
 class GPUUncapturedErrorEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(GPUUncapturedErrorEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(GPUUncapturedErrorEvent);
 public:
     virtual ~GPUUncapturedErrorEvent() = default;
 
-    static Ref<GPUUncapturedErrorEvent> create(const AtomString& type, GPUUncapturedErrorEventInit&& gpuUncapturedErrorEventInitDict)
+    static GPUUncapturedErrorEvent& create(const AtomString& type, GPUUncapturedErrorEventInit&& gpuUncapturedErrorEventInitDict)
     {
-        return adoptRef(*new GPUUncapturedErrorEvent(type, WTF::move(gpuUncapturedErrorEventInitDict)));
+        return *new GPUUncapturedErrorEvent(type, WTF::move(gpuUncapturedErrorEventInitDict));
     }
 
     NODELETE GPUError& error() const;

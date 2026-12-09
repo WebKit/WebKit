@@ -28,6 +28,7 @@
 #if ENABLE(MEDIA_SESSION_COORDINATOR)
 
 #include "MediaSessionCoordinatorPrivate.h"
+#include <WebCore/GCWeak.h>
 #include <wtf/RefCounted.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/WeakPtr.h>
@@ -67,7 +68,9 @@ private:
 
     std::optional<Exception> result() const;
 
-    const Ref<ScriptExecutionContext> m_context;
+    ScriptExecutionContext* context() const;
+
+    GCWeak<ScriptExecutionContext> m_context;
     const RefPtr<StringCallback> m_stateChangeListener;
     bool m_failCommands { false };
 };

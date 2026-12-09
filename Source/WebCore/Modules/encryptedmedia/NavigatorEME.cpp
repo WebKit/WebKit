@@ -34,6 +34,7 @@
 #include "CDM.h"
 #include "CDMLogging.h"
 #include "Document.h"
+#include "GCWeak.h"
 #include "JSDOMConvertInterface.h"
 #include "JSDOMPromiseDeferred.h"
 #include "JSMediaKeySystemAccess.h"
@@ -112,9 +113,9 @@ void NavigatorEME::requestMediaKeySystemAccess(Navigator& navigator, Document& d
     }
 
     auto request = MediaKeySystemRequest::create(document, keySystem, WTF::move(promise));
-    request->setAllowCallback([keySystem, supportedConfigurations = WTF::move(supportedConfigurations), weakDocument = WeakPtr { document }, logger = WTF::move(logger), identifier = WTF::move(identifier)](String&& mediaKeysHashSalt, RefPtr<DeferredPromise>&& promiseMoveIn) mutable {
+    request->setAllowCallback([keySystem, supportedConfigurations = WTF::move(supportedConfigurations), weakDocument = GCWeak { document }, logger = WTF::move(logger), identifier = WTF::move(identifier)](String&& mediaKeysHashSalt, RefPtr<DeferredPromise>&& promiseMoveIn) mutable {
         RefPtr promise = WTF::move(promiseMoveIn);
-        RefPtr document = weakDocument.get();
+        auto* document = weakDocument.get();
         if (!document) {
             if (promise)
                 promise->reject(ExceptionCode::InvalidStateError);
@@ -144,8 +145,8 @@ static void tryNextSupportedConfiguration(Document& document, RefPtr<CDM>&& impl
         MediaKeySystemConfiguration candidateConfiguration = WTF::move(borrow(supportedConfigurations)->first());
         supportedConfigurations.removeAt(0);
 
-        CDM::SupportedConfigurationCallback callback = [weakDocument = WeakPtr { document }, implementation = implementation, supportedConfigurations = WTF::move(supportedConfigurations), promise, logger = WTF::move(logger), identifier = WTF::move(identifier)] (std::optional<MediaKeySystemConfiguration> supportedConfiguration) mutable {
-            RefPtr document = weakDocument.get();
+        CDM::SupportedConfigurationCallback callback = [weakDocument = GCWeak { document }, implementation = implementation, supportedConfigurations = WTF::move(supportedConfigurations), promise, logger = WTF::move(logger), identifier = WTF::move(identifier)](std::optional<MediaKeySystemConfiguration> supportedConfiguration) mutable {
+            auto* document = weakDocument.get();
             if (!document) {
                 infoLog(logger, identifier, "Rejected: document no longer exists");
                 if (promise)

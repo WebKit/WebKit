@@ -44,12 +44,13 @@ CSSFunctionDeclarations::~CSSFunctionDeclarations() = default;
 
 CSSFunctionDescriptors& CSSFunctionDeclarations::style()
 {
-    if (!m_descriptorsCSSOMWrapper) {
-        Ref styleRule = m_styleRule;
-        Ref properties = styleRule->mutableProperties();
-        lazyInitialize(m_descriptorsCSSOMWrapper, CSSFunctionDescriptors::create(properties, *this));
-    }
-    return *m_descriptorsCSSOMWrapper;
+    if (auto* wrapper = m_descriptorsCSSOMWrapper.get())
+        return *wrapper;
+    Ref styleRule = m_styleRule;
+    Ref properties = styleRule->mutableProperties();
+    auto& wrapper = CSSFunctionDescriptors::create(properties, *this);
+    m_descriptorsCSSOMWrapper = &wrapper;
+    return wrapper;
 }
 
 String CSSFunctionDeclarations::cssText() const
@@ -62,7 +63,7 @@ void CSSFunctionDeclarations::reattach(StyleRuleBase& rule)
 {
     m_styleRule = downcast<StyleRuleFunctionDeclarations>(rule);
 
-    if (RefPtr wrapper = m_descriptorsCSSOMWrapper) {
+    if (auto* wrapper = m_descriptorsCSSOMWrapper.get()) {
         Ref styleRule = m_styleRule;
         Ref properties = styleRule->mutableProperties();
         wrapper->reattach(properties);

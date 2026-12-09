@@ -94,7 +94,7 @@ bool RenderSVGModelObject::requiresLayer() const
 
 bool RenderSVGModelObject::isInsideSVGResourceContainer() const
 {
-    RefPtr svgElement = dynamicDowncast<SVGElement>(RenderElement::element());
+    auto* svgElement = dynamicDowncast<SVGElement>(RenderElement::element());
     return svgElement && svgElement->isInSVGResourceContainer();
 }
 
@@ -275,7 +275,7 @@ bool RenderSVGModelObject::checkIntersection(RenderElement* renderer, const Floa
         return false;
     if (!isGraphicsElement(*renderer))
         return false;
-    RefPtr svgElement = downcast<SVGGraphicsElement>(renderer->element());
+    auto* svgElement = downcast<SVGGraphicsElement>(renderer->element());
     auto ctm = svgElement->getCTM(StyleUpdateStrategy::Disallow);
     // FIXME: [SVG] checkEnclosure implementation is inconsistent
     // https://bugs.webkit.org/show_bug.cgi?id=262709
@@ -288,7 +288,7 @@ bool RenderSVGModelObject::checkEnclosure(RenderElement* renderer, const FloatRe
         return false;
     if (!isGraphicsElement(*renderer))
         return false;
-    RefPtr svgElement = downcast<SVGGraphicsElement>(renderer->element());
+    auto* svgElement = downcast<SVGGraphicsElement>(renderer->element());
     auto ctm = svgElement->getCTM(StyleUpdateStrategy::Disallow);
     // FIXME: [SVG] checkEnclosure implementation is inconsistent
     // https://bugs.webkit.org/show_bug.cgi?id=262709
@@ -328,7 +328,7 @@ AffineTransform RenderSVGModelObject::computeClipChildUserSpaceTransform() const
 {
     auto transform = computeUserSpaceTransform();
 
-    RefPtr useElement = dynamicDowncast<SVGUseElement>(protect(element()));
+    auto* useElement = dynamicDowncast<SVGUseElement>(&element());
     if (!useElement)
         return transform;
 
@@ -339,12 +339,12 @@ AffineTransform RenderSVGModelObject::computeClipChildUserSpaceTransform() const
 
 Path RenderSVGModelObject::computeClipPathGeometry() const
 {
-    if (RefPtr useElement = dynamicDowncast<SVGUseElement>(protect(element()))) {
-        if (RefPtr clipChild = useElement->clipChild())
+    if (auto* useElement = dynamicDowncast<SVGUseElement>(&element())) {
+        if (auto* clipChild = WTF::getPtr(useElement->clipChild()))
             return pathFromGraphicsElement(*clipChild);
     }
 
-    return pathFromGraphicsElement(Ref { downcast<SVGGraphicsElement>(element()) });
+    return pathFromGraphicsElement(downcast<SVGGraphicsElement>(element()));
 }
 
 void RenderSVGModelObject::paintSVGOutline(PaintInfo& paintInfo, const LayoutPoint& adjustedPaintOffset)

@@ -25,41 +25,41 @@
 #pragma once
 
 #include <WebCore/Element.h>
-#include <WebCore/ScriptWrappable.h>
-#include <wtf/WeakRef.h>
+#include <WebCore/GCAllocation.h>
+#include <WebCore/GCMember.h>
+#include <WebCore/GCObject.h>
 
 namespace WebCore {
 
 class Attr;
 template<typename> class ExceptionOr;
 
-class NamedNodeMap final : public ScriptWrappable {
-    WTF_MAKE_TZONE_ALLOCATED(NamedNodeMap);
+class NamedNodeMap final : public GCObject {
+    WEBCORE_MAKE_GC_ALLOCATED(NamedNodeMap);
 public:
-    explicit NamedNodeMap(Element& element)
-        : m_element(element)
-    {
-    }
-
-    NODELETE WEBCORE_EXPORT void ref();
-    WEBCORE_EXPORT void deref();
+    using GCRootType = NamedNodeMap;
+    static NamedNodeMap& create(Element&);
 
     bool isSupportedPropertyIndex(unsigned index) const { return index < length(); }
     WEBCORE_EXPORT unsigned length() const;
-    WEBCORE_EXPORT RefPtr<Attr> item(unsigned index) const;
-    WEBCORE_EXPORT RefPtr<Attr> getNamedItem(const AtomString&) const;
-    WEBCORE_EXPORT RefPtr<Attr> getNamedItemNS(const AtomString& namespaceURI, const AtomString& localName) const;
-    WEBCORE_EXPORT ExceptionOr<RefPtr<Attr>> setNamedItem(Attr&);
-    WEBCORE_EXPORT ExceptionOr<Ref<Attr>> removeNamedItem(const AtomString& name);
-    WEBCORE_EXPORT ExceptionOr<Ref<Attr>> removeNamedItemNS(const AtomString& namespaceURI, const AtomString& localName);
+    WEBCORE_EXPORT Attr* item(unsigned index) const;
+    WEBCORE_EXPORT Attr* getNamedItem(const AtomString&) const;
+    WEBCORE_EXPORT Attr* getNamedItemNS(const AtomString& namespaceURI, const AtomString& localName) const;
+    WEBCORE_EXPORT ExceptionOr<Attr*> setNamedItem(Attr&);
+    WEBCORE_EXPORT ExceptionOr<Attr&> removeNamedItem(const AtomString& name);
+    WEBCORE_EXPORT ExceptionOr<Attr&> removeNamedItemNS(const AtomString& namespaceURI, const AtomString& localName);
     bool isSupportedPropertyName(const AtomString&) const;
 
     Vector<String> supportedPropertyNames() const;
 
-    NODELETE Element& element() const;
+    Element& element() const { return *m_element; }
+
+    template<typename Visitor> void visitGCMembers(Visitor& visitor) const { m_element.visit(visitor, *this); }
 
 private:
-    WeakRef<Element, WeakPtrImplWithEventTargetData> m_element;
+    explicit NamedNodeMap(Element&);
+
+    GCMember<Element> m_element;
 };
 
 } // namespace WebCore

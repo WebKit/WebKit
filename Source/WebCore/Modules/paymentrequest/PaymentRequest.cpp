@@ -648,15 +648,14 @@ ExceptionOr<void> PaymentRequest::completeMerchantValidation(Event& event, Ref<D
     return { };
 }
 
-void PaymentRequest::dispatchAndCheckUpdateEvent(Ref<PaymentRequestUpdateEvent>&& eventMoveIn)
+void PaymentRequest::dispatchAndCheckUpdateEvent(PaymentRequestUpdateEvent& event)
 {
-    const Ref event = WTF::move(eventMoveIn);
     dispatchEvent(event);
 
-    if (event->didCallUpdateWith())
+    if (event.didCallUpdateWith())
         return;
 
-    protect(scriptExecutionContext())->addConsoleMessage(JSC::MessageSource::PaymentRequest, JSC::MessageLevel::Warning, makeString("updateWith() should be called synchronously when handling \""_s, event->type(), "\"."_s));
+    protect(scriptExecutionContext())->addConsoleMessage(JSC::MessageSource::PaymentRequest, JSC::MessageLevel::Warning, makeString("updateWith() should be called synchronously when handling \""_s, event.type(), "\"."_s));
 }
 
 void PaymentRequest::settleDetailsPromise(UpdateReason reason)

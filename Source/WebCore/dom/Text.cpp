@@ -23,6 +23,7 @@
 #include "Text.h"
 
 #include "Event.h"
+#include "JSText.h"
 #include "RenderSVGInlineText.h"
 #include "RenderText.h"
 #include "SVGElementInlines.h"
@@ -42,12 +43,12 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(Text);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(Text);
 
-Ref<Text> Text::createEditingText(Document& document, String&& data)
+Text& Text::createEditingText(Document& document, String&& data)
 {
-    auto node = adoptRef(*new Text(document, WTF::move(data), NodeType::Text, { TypeFlag::IsPseudoElementOrSpecialInternalNode }));
-    ASSERT(node->isEditingText());
+    auto& node = *new Text(document, WTF::move(data), NodeType::Text, { TypeFlag::IsPseudoElementOrSpecialInternalNode });
+    ASSERT(node.isEditingText());
     return node;
 }
 
@@ -58,25 +59,25 @@ RenderText* Text::renderer() const
     return downcast<RenderText>(Node::renderer());
 }
 
-ExceptionOr<Ref<Text>> Text::splitText(unsigned offset)
+ExceptionOr<Text&> Text::splitText(unsigned offset)
 {
     if (offset > length())
         return Exception { ExceptionCode::IndexSizeError };
 
     EventQueueScope scope;
     auto oldData = data();
-    Ref newText = virtualCreate(oldData.substring(offset));
+    auto& newText = virtualCreate(oldData.substring(offset));
     setDataWithoutUpdate(oldData.left(offset));
 
     dispatchModifiedEvent(oldData);
 
-    if (RefPtr parent = parentNode()) {
-        auto insertResult = parent->insertBefore(newText, protect(nextSibling()));
+    if (auto* parent = parentNode()) {
+        auto insertResult = parent->insertBefore(newText, nextSibling());
         if (insertResult.hasException())
             return insertResult.releaseException();
     }
 
-    protect(document())->textNodeSplit(*this);
+    document().textNodeSplit(*this);
 
     updateRendererAfterContentChange(0, oldData.length());
 
@@ -109,35 +110,34 @@ NODELETE static const Text* latestLogicallyAdjacentTextNode(const Text* text)
 
 String Text::wholeText() const
 {
-    RefPtr startText = earliestLogicallyAdjacentTextNode(this);
-    RefPtr endText = latestLogicallyAdjacentTextNode(this);
+    auto* startText = earliestLogicallyAdjacentTextNode(this);
+    auto* endText = latestLogicallyAdjacentTextNode(this);
     ASSERT(endText);
-    RefPtr<const Node> onePastEndText = TextNodeTraversal::nextSibling(*endText);
+    const Node* onePastEndText = TextNodeTraversal::nextSibling(*endText);
 
     StringBuilder result;
-    for (RefPtr text = startText; text != onePastEndText; text = TextNodeTraversal::nextSibling(*text))
+    for (auto* text = startText; text != onePastEndText; text = TextNodeTraversal::nextSibling(*text))
         result.append(text->data());
     return result.toString();
 }
 
 void Text::replaceWholeText(const String& newText)
 {
-    // Protect startText and endText against mutation event handlers removing the last ref
-    RefPtr startText = const_cast<Text*>(earliestLogicallyAdjacentTextNode(this));
-    RefPtr endText = const_cast<Text*>(latestLogicallyAdjacentTextNode(this));
+    auto* startText = const_cast<Text*>(earliestLogicallyAdjacentTextNode(this));
+    auto* endText = const_cast<Text*>(latestLogicallyAdjacentTextNode(this));
 
-    RefPtr parent = parentNode(); // Protect against mutation handlers moving this node during traversal
-    for (RefPtr<Node> node = WTF::move(startText); is<Text>(node) && node != this && node->parentNode() == parent;) {
-        Ref nodeToRemove = node.releaseNonNull();
-        node = nodeToRemove->nextSibling();
+    auto* parent = parentNode(); // Protect against mutation handlers moving this node during traversal
+    for (Node* node = startText; is<Text>(node) && node != this && node->parentNode() == parent;) {
+        auto& nodeToRemove = *node;
+        node = nodeToRemove.nextSibling();
         parent->removeChild(nodeToRemove);
     }
 
     if (this != endText) {
-        RefPtr nodePastEndText = endText->nextSibling();
-        for (RefPtr node = nextSibling(); is<Text>(node) && node != nodePastEndText && node->parentNode() == parent;) {
-            Ref nodeToRemove = node.releaseNonNull();
-            node = nodeToRemove->nextSibling();
+        auto* nodePastEndText = endText->nextSibling();
+        for (auto* node = nextSibling(); is<Text>(node) && node != nodePastEndText && node->parentNode() == parent;) {
+            auto& nodeToRemove = *node;
+            node = nodeToRemove.nextSibling();
             parent->removeChild(nodeToRemove);
         }
     }
@@ -156,7 +156,7 @@ String Text::nodeName() const
     return "#text"_s;
 }
 
-Ref<Node> Text::cloneNodeInternal(Document& document, CloningOperation, CustomElementRegistry*) const
+Node& Text::cloneNodeInternal(Document& document, CloningOperation, CustomElementRegistry*) const
 {
     return create(document, String { data() });
 }
@@ -188,9 +188,9 @@ RenderPtr<RenderText> Text::createTextRenderer()
     return createRenderer<RenderText>(RenderObject::Type::Text, *this, data());
 }
 
-Ref<Text> Text::virtualCreate(String&& data)
+Text& Text::virtualCreate(String&& data)
 {
-    return create(protect(document()), WTF::move(data));
+    return create(document(), WTF::move(data));
 }
 
 void Text::updateRendererAfterContentChange(unsigned offsetOfReplacedData, unsigned lengthOfReplacedData)
@@ -201,7 +201,7 @@ void Text::updateRendererAfterContentChange(unsigned offsetOfReplacedData, unsig
     if (hasInvalidRenderer())
         return;
 
-    protect(document())->updateTextRenderer(*this, offsetOfReplacedData, lengthOfReplacedData);
+    document().updateTextRenderer(*this, offsetOfReplacedData, lengthOfReplacedData);
 }
 
 static void appendTextRepresentation(StringBuilder& builder, const Text& text)
@@ -246,8 +246,8 @@ void Text::setDataAndUpdate(const String& newData, unsigned offsetOfReplacedData
 
     // FIXME: Does not seem correct to do this for 0 offset only.
     if (!offsetOfReplacedData) {
-        Ref document = this->document();
-        CheckedPtr textManipulationController = document->textManipulationControllerIfExists();
+        auto& document = this->document();
+        CheckedPtr textManipulationController = document.textManipulationControllerIfExists();
         if (textManipulationController && oldData != newData) [[unlikely]]
             textManipulationController->didUpdateContentForNode(*this);
     }

@@ -45,7 +45,7 @@ Ref<XPathNSResolver> XPathEvaluator::createNSResolver(Node& nodeResolver)
     return NativeXPathNSResolver::create(nodeResolver);
 }
 
-ExceptionOr<Ref<XPathResult>> XPathEvaluator::evaluate(const String& expression, Node& contextNode, RefPtr<XPathNSResolver>&& resolver, unsigned short type, XPathResult* result)
+ExceptionOr<XPathResult&> XPathEvaluator::evaluate(const String& expression, Node& contextNode, RefPtr<XPathNSResolver>&& resolver, unsigned short type, XPathResult* result)
 {
     if (!XPath::isValidContextNode(contextNode))
         return Exception { ExceptionCode::NotSupportedError };

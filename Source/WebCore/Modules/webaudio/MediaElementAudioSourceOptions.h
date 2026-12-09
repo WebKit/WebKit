@@ -26,12 +26,13 @@
 
 #if ENABLE(WEB_AUDIO) && ENABLE(VIDEO)
 
+#include "GCPersistent.h"
 #include "HTMLMediaElement.h"
 
 namespace WebCore {
 
 struct MediaElementAudioSourceOptions {
-    Ref<HTMLMediaElement> mediaElement;
+    GCPersistent<HTMLMediaElement> mediaElement;
 };
 
 } // namespace WebCore

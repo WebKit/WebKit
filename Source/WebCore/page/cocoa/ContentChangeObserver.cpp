@@ -40,6 +40,7 @@
 #include "Frame.h"
 #include "FrameDestructionObserverInlines.h"
 #include "FrameView.h"
+#include "GCRootedMalloc.h"
 #include "HTMLIFrameElement.h"
 #include "HTMLImageElement.h"
 #include "LocalFrameInlines.h"
@@ -76,8 +77,8 @@ TextStream& operator<<(TextStream& ts, ContentChange contentChange)
 static bool isHiddenBehindFullscreenElement(const Node& descendantCandidate)
 {
     // Fullscreen status is propagated on the ancestor document chain all the way to the top document.
-    Ref document = descendantCandidate.document();
-    RefPtr mainFrameDocument = document->mainFrameDocument();
+    auto& document = descendantCandidate.document();
+    auto* mainFrameDocument = document.mainFrameDocument();
     if (!mainFrameDocument) {
         LOG_ONCE(SiteIsolation, "Unable to properly calculate isHiddenBehindFullscreenElement() without access to the main frame document ");
         return false;
@@ -86,15 +87,15 @@ static bool isHiddenBehindFullscreenElement(const Node& descendantCandidate)
     RefPtr documentFullscreen = mainFrameDocument->fullscreenIfExists();
     if (!documentFullscreen)
         return false;
-    RefPtr topMostFullScreenElement = documentFullscreen->fullscreenElement();
+    auto* topMostFullScreenElement = documentFullscreen->fullscreenElement();
     if (!topMostFullScreenElement)
         return false;
 
     // If the document where the node lives does not have an active fullscreen element, it is a sibling/nephew document -> not a descendant.
-    documentFullscreen = document->fullscreenIfExists();
+    documentFullscreen = document.fullscreenIfExists();
     if (!documentFullscreen)
         return false;
-    RefPtr fullscreenElement = documentFullscreen->fullscreenElement();
+    auto* fullscreenElement = documentFullscreen->fullscreenElement();
     if (!fullscreenElement)
         return true;
     return !descendantCandidate.isDescendantOf(*fullscreenElement);
@@ -217,7 +218,7 @@ bool ContentChangeObserver::isConsideredActionableContent(const Element& candida
         if (is<HTMLIFrameElement>(element))
             return true;
 
-        if (RefPtr imageElement = dynamicDowncast<HTMLImageElement>(element)) {
+        if (auto* imageElement = dynamicDowncast<HTMLImageElement>(element)) {
             // This is required to avoid HTMLImageElement's touch callout override logic. See rdar://problem/48937767.
             CheckedPtr imageRenderer = imageElement->renderer();
             return imageRenderer && imageElement->willRespondToMouseClickEventsWithEditability(imageElement->computeEditabilityForMouseClickEvents(protect(&imageRenderer->style())), HTMLImageElement::IgnoreTouchCallout::Yes);
@@ -232,8 +233,8 @@ bool ContentChangeObserver::isConsideredActionableContent(const Element& candida
         for (CheckedRef descendant : descendantsOfType<RenderElement>(*renderer)) {
             if (!descendant->element())
                 continue;
-            Ref element = *descendant->element();
-            if (CheckedPtr elementRenderer = element->renderer(); elementRenderer && element->willRespondToMouseClickEvents(protect(&elementRenderer->style())))
+            auto& element = *descendant->element();
+            if (CheckedPtr elementRenderer = element.renderer(); elementRenderer && element.willRespondToMouseClickEvents(protect(&elementRenderer->style())))
                 return true;
         }
         return false;
@@ -253,7 +254,7 @@ static void willNotProceedWithClick(LocalFrame& rootFrame)
         RefPtr localFrame = dynamicDowncast<LocalFrame>(frame);
         if (!localFrame)
             continue;
-        if (RefPtr document = localFrame->document())
+        if (auto* document = localFrame->document())
             protect(document->contentChangeObserver())->willNotProceedWithClick();
     }
 }
@@ -316,7 +317,7 @@ void ContentChangeObserver::didAddTransition(const CSSTransition& transition)
         return;
     if (!isObservedPropertyForTransition(transition.property()))
         return;
-    RefPtr effect = transition.effect();
+    auto* effect = transition.effect();
     if (!effect)
         return;
     auto transitionEnd = std::max(0_s, effect->specifiedDelay()) + effect->specifiedIterationDuration().value_or(0_s);
@@ -325,12 +326,12 @@ void ContentChangeObserver::didAddTransition(const CSSTransition& transition)
     auto owningElement = transition.owningElement();
     if (!owningElement)
         return;
-    Ref element = owningElement->element;
+    auto& element = owningElement->element;
     if (!isVisuallyHidden(element))
         return;
     if (m_observedTransitions.contains(transition))
         return;
-    LOG_WITH_STREAM(ContentObservation, stream << "didAddTransition: transition created on " << element.ptr() << " (" << transitionEnd.milliseconds() << "ms).");
+    LOG_WITH_STREAM(ContentObservation, stream << "didAddTransition: transition created on " << &element << " (" << transitionEnd.milliseconds() << "ms).");
 
     m_observedTransitions.add(transition);
     adjustObservedState(Event::AddedTransition);
@@ -343,15 +344,15 @@ void ContentChangeObserver::didFinishTransition(const CSSTransition& transition)
     auto owningElement = transition.owningElement();
     if (!owningElement)
         return;
-    Ref element = owningElement->element;
+    Element& element = owningElement->element;
     if (!m_observedTransitions.remove(transition))
         return;
-    LOG_WITH_STREAM(ContentObservation, stream << "didFinishTransition: transition finished (" << element.ptr() << ").");
+    LOG_WITH_STREAM(ContentObservation, stream << "didFinishTransition: transition finished (" << &element << ").");
 
     // isConsideredActionableContent may trigger style update through Node::computeEditability. Let's adjust the state in the next runloop.
-    callOnMainThread([weakThis = WeakPtr { *this }, weakTargetElement = WeakPtr { element }] {
+    callOnMainThread([weakThis = WeakPtr { *this }, weakTargetElement = GCWeak { element }] {
         RefPtr protectedThis = weakThis;
-        RefPtr targetElement = weakTargetElement;
+        auto* targetElement = weakTargetElement.get();
         if (!protectedThis || !targetElement)
             return;
         if (isVisuallyHidden(*targetElement)) {
@@ -371,17 +372,16 @@ void ContentChangeObserver::didRemoveTransition(const CSSTransition& transition)
     auto owningElement = transition.owningElement();
     if (!owningElement)
         return;
-    Ref element = owningElement->element;
     if (!m_observedTransitions.remove(transition))
         return;
-    LOG_WITH_STREAM(ContentObservation, stream << "didRemoveTransition: transition got interrupted (" << element.ptr() << ").");
+    LOG_WITH_STREAM(ContentObservation, stream << "didRemoveTransition: transition got interrupted (" << &owningElement->element << ").");
 
     adjustObservedState(Event::CanceledTransition);
 }
 
 bool ContentChangeObserver::hasObservedTransition() const
 {
-    return !m_observedTransitions.isEmptyIgnoringNullReferences();
+    return !m_observedTransitions.computeIsEmpty();
 }
 
 void ContentChangeObserver::didInstallDOMTimer(const DOMTimer& timer, Seconds timeout, bool singleShot)
@@ -552,7 +552,7 @@ void ContentChangeObserver::didAddMouseMoveRelatedEventListener(const AtomString
     if (!isObservingContentChanges())
         return;
 
-    if (!protect(node.document())->quirks().shouldTreatAddingMouseOutEventListenerAsContentChange())
+    if (!node.document().quirks().shouldTreatAddingMouseOutEventListenerAsContentChange())
         return;
 
     if (eventType != eventNames().mouseoutEvent)
@@ -651,20 +651,23 @@ void ContentChangeObserver::confirmVisibilityCandidates()
     if (m_visibilityCandidateList.computeIsEmpty())
         return;
 
-    protect(m_document)->updateLayout();
+    m_document.get().updateLayout();
 
-    Vector<Ref<Element>> offscreenCandidates;
-    for (Ref candidate : m_visibilityCandidateList) {
+    GCRootedVector<Element*> offscreenCandidates;
+    for (auto& weakCandidate : m_visibilityCandidateList) {
+        auto* candidate = weakCandidate.get();
+        if (!candidate)
+            continue;
         // We don't know where an element with active transitions will land, so don't exclude it.
         if (candidate->hasRunningTransitions(std::nullopt))
             continue;
-        if (viewportVisibilityForElement(candidate) == ViewportVisibility::Offscreen)
-            offscreenCandidates.append(WTF::move(candidate));
+        if (viewportVisibilityForElement(*candidate) == ViewportVisibility::Offscreen)
+            offscreenCandidates.append(candidate);
     }
 
-    for (Ref candidate : offscreenCandidates) {
-        LOG_WITH_STREAM(ContentObservation, stream << "confirmVisibilityCandidates: discarding candidate outside the viewport: " << candidate.ptr());
-        m_visibilityCandidateList.remove(candidate);
+    for (auto* candidate : offscreenCandidates) {
+        LOG_WITH_STREAM(ContentObservation, stream << "confirmVisibilityCandidates: discarding candidate outside the viewport: " << candidate);
+        m_visibilityCandidateList.remove(*candidate);
     }
 
     if (m_visibilityCandidateList.computeIsEmpty()) {
@@ -898,11 +901,11 @@ ContentChangeObserver::StyleChangeScope::StyleChangeScope(Document& document, co
     if (!m_contentChangeObserver->shouldObserveVisibilityChangeForElement(element))
         return;
 
-    m_wasHidden = isVisuallyHidden(m_element);
+    m_wasHidden = isVisuallyHidden(*m_element);
     if (!*m_wasHidden)
         return;
 
-    m_wasHiddenOnlyByVisibility = !isVisuallyHidden(m_element, IgnoreVisibilityProperty::Yes);
+    m_wasHiddenOnlyByVisibility = !isVisuallyHidden(*m_element, IgnoreVisibilityProperty::Yes);
     if (!m_wasHiddenOnlyByVisibility)
         return;
 
@@ -926,18 +929,18 @@ ContentChangeObserver::StyleChangeScope::~StyleChangeScope()
     if (!m_wasHidden.has_value())
         return;
 
-    if (!m_contentChangeObserver->isConsideredActionableContent(m_element, m_hadRenderer ? ElementHadRenderer::Yes : ElementHadRenderer::No))
+    if (!m_contentChangeObserver->isConsideredActionableContent(*m_element, m_hadRenderer ? ElementHadRenderer::Yes : ElementHadRenderer::No))
         return;
 
     auto wasVisible = !m_wasHidden.value();
-    auto isVisible = isConsideredVisible(m_element);
+    auto isVisible = isConsideredVisible(*m_element);
     if (!wasVisible && isVisible) {
         if (m_wasHiddenOnlyByVisibility && m_everyChildWasVisible)
             return;
-        m_contentChangeObserver->elementDidBecomeVisible(m_element);
+        m_contentChangeObserver->elementDidBecomeVisible(*m_element);
     }
     else if (wasVisible && !isVisible)
-        m_contentChangeObserver->elementDidBecomeHidden(m_element);
+        m_contentChangeObserver->elementDidBecomeHidden(*m_element);
 }
 
 #if ENABLE(TOUCH_EVENTS)

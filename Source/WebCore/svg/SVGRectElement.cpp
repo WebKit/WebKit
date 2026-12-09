@@ -23,6 +23,7 @@
 #include "config.h"
 #include "SVGRectElement.h"
 
+#include "JSSVGRectElement.h"
 #include "LegacyRenderSVGRect.h"
 #include "LegacyRenderSVGResource.h"
 #include "NodeName.h"
@@ -37,7 +38,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGRectElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(SVGRectElement);
 
 inline SVGRectElement::SVGRectElement(const QualifiedName& tagName, Document& document)
     : SVGGeometryElement(tagName, document, PropertyRegistry::singleton())
@@ -56,9 +57,9 @@ inline SVGRectElement::SVGRectElement(const QualifiedName& tagName, Document& do
     }
 }
 
-Ref<SVGRectElement> SVGRectElement::create(const QualifiedName& tagName, Document& document)
+SVGRectElement& SVGRectElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new SVGRectElement(tagName, document));
+    return *new SVGRectElement(tagName, document);
 }
 
 SVGAnimatedPropertyBase* SVGRectElement::propertyForAttribute(const QualifiedName& name) const

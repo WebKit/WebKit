@@ -25,6 +25,11 @@
 
 #pragma once
 
+#include <WebCore/GCAllocation.h>
+#include <WebCore/GCMember.h>
+#include <WebCore/GCObject.h>
+#include <WebCore/GCPersistent.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/Position.h>
 #include <WebCore/Range.h>
 #include <WebCore/StaticRange.h>
@@ -39,12 +44,7 @@ class RenderObject;
 
 class HighlightRange : public RefCountedAndCanMakeWeakPtr<HighlightRange> {
 public:
-    static Ref<HighlightRange> create(Ref<AbstractRange>&& range)
-    {
-        return adoptRef(*new HighlightRange(WTF::move(range)));
-    }
-
-    AbstractRange& range() const LIFETIME_BOUND { return m_range.get(); }
+    AbstractRange* range() const { return m_range.get(); }
     const Position& startPosition() const LIFETIME_BOUND { return m_startPosition; }
     void setStartPosition(Position&& startPosition) { m_startPosition = WTF::move(startPosition); }
     const Position& endPosition() const LIFETIME_BOUND { return m_endPosition; }
@@ -55,22 +55,33 @@ public:
     void didUpdatePositions() { m_needsPositionUpdate = false; }
 
 private:
-    explicit HighlightRange(Ref<AbstractRange>&& range)
-        : m_range(WTF::move(range))
+    friend class Highlight;
+
+    static Ref<HighlightRange> create(AbstractRange& range)
     {
-        if (RefPtr liveRange = dynamicDowncast<Range>(m_range))
+        return adoptRef(*new HighlightRange(range));
+    }
+
+    explicit HighlightRange(AbstractRange& range)
+        : m_range(range)
+    {
+        if (auto* liveRange = dynamicDowncast<Range>(range))
             liveRange->didAssociateWithHighlight();
     }
 
-    const Ref<AbstractRange> m_range;
+    const SingleThreadGCWeak<AbstractRange> m_range;
     Position m_startPosition;
     Position m_endPosition;
     bool m_needsPositionUpdate { true };
 };
 
-class Highlight : public RefCounted<Highlight> {
+class Highlight final : public GCObject {
+    WEBCORE_MAKE_GC_ALLOCATED(Highlight);
 public:
-    WEBCORE_EXPORT static Ref<Highlight> create(FixedVector<std::reference_wrapper<AbstractRange>>&&);
+    using GCRootType = Highlight;
+
+    WEBCORE_EXPORT static Highlight& create(FixedVector<GCPersistent<AbstractRange>>&&);
+    ~Highlight();
     static void repaintRange(const AbstractRange&);
     void clearFromSetLike();
     bool addToSetLike(AbstractRange&);
@@ -92,12 +103,16 @@ public:
     void updateHighlightRangesForRendererIfNeeded(Document&);
     void invalidateHighlightRangesForRenderer();
 
-private:
-    explicit Highlight(FixedVector<std::reference_wrapper<AbstractRange>>&&);
+    template<typename Visitor> void visitGCMembers(Visitor& visitor) const { m_ranges.visit(visitor, *this); }
+    void gcClearWeakPointersOfOwnedObjects() const;
 
+private:
+    explicit Highlight(FixedVector<GCPersistent<AbstractRange>>&&);
+
+    GCMemberVector<AbstractRange> m_ranges;
     Vector<Ref<HighlightRange>> m_highlightRanges;
     SingleThreadWeakHashMap<RenderObject, Vector<Ref<HighlightRange>>> m_highlightRangesForRenderer;
-    WeakPtr<Document, WeakPtrImplWithEventTargetData> m_highlightRangesForRendererDocument;
+    GCWeak<Document, WeakPtrImplWithEventTargetData> m_highlightRangesForRendererDocument;
     uint64_t m_highlightRangesForRendererDOMTreeVersion { 0 };
     uint64_t m_highlightRangesForRendererRenderTreeVersion { 0 };
     Type m_type { Type::Highlight };

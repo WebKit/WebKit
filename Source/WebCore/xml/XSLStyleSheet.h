@@ -26,13 +26,14 @@
 
 #include "ProcessingInstruction.h"
 #include "StyleSheet.h"
+#include <WebCore/GCWeak.h>
 #include <libxml/parser.h>
 #include <libxslt/transform.h>
-#include <wtf/CheckedPtr.h>
 #include <wtf/Lock.h>
 #include <wtf/Ref.h>
 #include <wtf/ThreadAssertions.h>
 #include <wtf/TypeCasts.h>
+#include <wtf/WeakPtr.h>
 
 namespace WebCore {
 
@@ -113,7 +114,7 @@ private:
     mutable Lock m_opaqueRootLockForGC;
     // Only mutated on the main thread while holding m_opaqueRootLockForGC, so main-thread reads
     // use assertIsOwnerThread() instead of locking; the GC thread must lock even to read.
-    CheckedPtr<Node> m_ownerNode WTF_GUARDED_BY_LOCK(m_opaqueRootLockForGC);
+    GCWeak<Node, WeakPtrImplWithEventTargetData> m_ownerNode WTF_GUARDED_BY_LOCK(m_opaqueRootLockForGC);
     WTF_DECLARE_OWNER_THREAD_ASSERTIONS(m_opaqueRootLockForGC, mainThreadLike);
     String m_originalURL;
     URL m_finalURL;

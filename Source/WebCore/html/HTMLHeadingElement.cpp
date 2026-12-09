@@ -30,6 +30,7 @@
 #include "ElementChildIteratorInlines.h"
 #include "HTMLNames.h"
 #include "HTMLParserIdioms.h"
+#include "JSHTMLHeadingElement.h"
 #include "PseudoClassChangeInvalidation.h"
 #include "Settings.h"
 #include "ShadowRoot.h"
@@ -37,16 +38,16 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLHeadingElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLHeadingElement);
 
 inline HTMLHeadingElement::HTMLHeadingElement(const QualifiedName& tagName, Document& document)
     : HTMLElement(tagName, document)
 {
 }
 
-Ref<HTMLHeadingElement> HTMLHeadingElement::create(const QualifiedName& tagName, Document& document)
+HTMLHeadingElement& HTMLHeadingElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new HTMLHeadingElement(tagName, document));
+    return *new HTMLHeadingElement(tagName, document);
 }
 
 HTMLHeadingElement::~HTMLHeadingElement() = default;
@@ -66,8 +67,8 @@ static unsigned localHeadingOffset(const HTMLElement& element)
 unsigned computedHeadingOffset(const Element& element)
 {
     unsigned offset = 0;
-    for (RefPtr ancestor = const_cast<Element*>(&element); ancestor; ancestor = ancestor->parentOrShadowHostElement()) {
-        RefPtr htmlAncestor = dynamicDowncast<HTMLElement>(*ancestor);
+    for (auto* ancestor = const_cast<Element*>(&element); ancestor; ancestor = ancestor->parentOrShadowHostElement()) {
+        auto* htmlAncestor = dynamicDowncast<HTMLElement>(*ancestor);
         if (!htmlAncestor)
             continue;
         offset = std::min<unsigned>(9, offset + localHeadingOffset(*htmlAncestor));
@@ -115,28 +116,28 @@ static void setEffectiveHeadingOffsetIfDifferent(HTMLHeadingElement& heading, un
         return;
     Style::PseudoClassChangeInvalidation styleInvalidation(heading, CSSSelector::PseudoClass::Heading, Style::PseudoClassChangeInvalidation::AnyValue);
     heading.setEffectiveHeadingOffset(offset);
-    if (CheckedPtr cache = protect(heading.document())->existingAXObjectCache())
+    if (CheckedPtr cache = heading.document().existingAXObjectCache())
         cache->postNotification(&heading, AXNotification::HeadingLevelChanged);
 }
 
 void updateEffectiveHeadingOffsetForElementAndDescendants(Element& root, unsigned rootOffset)
 {
-    if (RefPtr heading = dynamicDowncast<HTMLHeadingElement>(root))
+    if (auto* heading = dynamicDowncast<HTMLHeadingElement>(root))
         setEffectiveHeadingOffsetIfDifferent(*heading, rootOffset);
 
     auto recurseInto = [&](ContainerNode& container) {
-        for (Ref child : childrenOfType<Element>(container)) {
-            RefPtr htmlChild = dynamicDowncast<HTMLElement>(child.get());
+        for (auto& child : childrenOfType<Element>(container)) {
+            auto* htmlChild = dynamicDowncast<HTMLElement>(child);
             if (htmlChild && htmlChild->hasAttributeWithoutSynchronization(HTMLNames::headingresetAttr))
                 continue;
             unsigned localOffset = htmlChild ? localHeadingOffset(*htmlChild) : 0;
             unsigned childOffset = std::min<unsigned>(9, rootOffset + localOffset);
-            updateEffectiveHeadingOffsetForElementAndDescendants(child.get(), childOffset);
+            updateEffectiveHeadingOffsetForElementAndDescendants(child, childOffset);
         }
     };
 
     recurseInto(root);
-    if (RefPtr shadowRoot = root.shadowRoot())
+    if (auto* shadowRoot = root.shadowRoot())
         recurseInto(*shadowRoot);
 }
 

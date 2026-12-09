@@ -35,13 +35,13 @@ namespace WebCore {
 class PictureInPictureWindow;
 
 class PictureInPictureEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(PictureInPictureEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(PictureInPictureEvent);
 public:
     struct Init : EventInit {
         Ref<PictureInPictureWindow> pictureInPictureWindow;
     };
 
-    NODELETE static Ref<PictureInPictureEvent> create(const AtomString&, Init&&, IsTrusted = IsTrusted::No);
+    NODELETE static PictureInPictureEvent& create(const AtomString&, Init&&, IsTrusted = IsTrusted::No);
 
     PictureInPictureWindow& pictureInPictureWindow() const LIFETIME_BOUND { return m_pictureInPictureWindow.get(); }
 

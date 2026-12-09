@@ -29,6 +29,7 @@
 
 #include "Chrome.h"
 #include "ContextDestructionObserverInlines.h"
+#include "GCWeak.h"
 #include "GPU.h"
 #include "JSDOMPromiseDeferred.h"
 #include "NavigatorUAData.h"
@@ -95,7 +96,7 @@ GPU* WorkerNavigator::gpu()
         if (!gpu)
             return nullptr;
 
-        lazyInitialize(m_gpuForWebGPU, GPU::create(*gpu, [weakContext = WeakPtr<ScriptExecutionContext> { context.get() }] -> RefPtr<WebGPUIntegration> {
+        lazyInitialize(m_gpuForWebGPU, GPU::create(*gpu, [weakContext = GCWeak<ScriptExecutionContext> { context.get() }] -> RefPtr<WebGPUIntegration> {
             RefPtr context = downcast<WorkerGlobalScope>(weakContext);
             if (!context)
                 return nullptr;

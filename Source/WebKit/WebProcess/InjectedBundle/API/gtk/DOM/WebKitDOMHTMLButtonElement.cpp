@@ -290,8 +290,8 @@ WebKitDOMHTMLFormElement* webkit_dom_html_button_element_get_form(WebKitDOMHTMLB
     WebCore::JSMainThreadNullState state;
     g_return_val_if_fail(WEBKIT_DOM_IS_HTML_BUTTON_ELEMENT(self), 0);
     WebCore::HTMLButtonElement* item = WebKit::core(self);
-    RefPtr<WebCore::HTMLFormElement> gobjectResult = WTF::getPtr(item->form());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::HTMLFormElement* gobjectResult = WTF::getPtr(item->form());
+    return WebKit::kit(gobjectResult);
 }
 
 gchar* webkit_dom_html_button_element_get_button_type(WebKitDOMHTMLButtonElement* self)

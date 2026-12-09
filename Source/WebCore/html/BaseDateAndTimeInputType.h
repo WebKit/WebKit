@@ -160,7 +160,7 @@ private:
     void showPicker() override;
 
     RefPtr<DateTimeChooser> m_dateTimeChooser;
-    RefPtr<DateTimeEditElement> m_dateTimeEditElement;
+    GCWeak<DateTimeEditElement, WeakPtrImplWithEventTargetData> m_dateTimeEditElement;
 
     bool m_popupIsVisible { false };
     bool m_didTransferFocusToPicker { false };

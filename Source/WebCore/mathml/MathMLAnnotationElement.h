@@ -32,10 +32,9 @@
 namespace WebCore {
 
 class MathMLAnnotationElement final : public MathMLPresentationElement {
-    WTF_MAKE_TZONE_ALLOCATED(MathMLAnnotationElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(MathMLAnnotationElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(MathMLAnnotationElement);
 public:
-    static Ref<MathMLAnnotationElement> create(const QualifiedName& tagName, Document&);
+    static MathMLAnnotationElement& create(const QualifiedName& tagName, Document&);
 private:
     MathMLAnnotationElement(const QualifiedName& tagName, Document&);
     RenderPtr<RenderElement> createElementRenderer(UniqueRef<Style::ComputedStyle>&&, const RenderTreePosition&) final;

@@ -53,7 +53,8 @@ ExceptionOr<void> UndoManager::addItem(Ref<UndoItem>&& itemMoveIn)
     if (item->undoManager())
         return Exception { ExceptionCode::InvalidModificationError, "This item has already been added to an UndoManager"_s };
 
-    RefPtr frame = m_document->frame();
+    auto* document = m_document.get();
+    RefPtr frame = document ? document->frame() : nullptr;
     if (!frame)
         return Exception { ExceptionCode::SecurityError, "A browsing context is required to add an UndoItem"_s };
 

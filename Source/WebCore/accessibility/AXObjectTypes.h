@@ -28,6 +28,7 @@
 #include <WebCore/AXTextStateChangeIntent.h>
 #include <WebCore/AccessibilityRemoteToken.h>
 #include <WebCore/AffineTransform.h>
+#include <WebCore/GCPersistent.h>
 #include <WebCore/IntPoint.h>
 #include <WebCore/Node.h>
 #include <WebCore/TextAffinity.h>
@@ -69,7 +70,7 @@ NODELETE std::optional<AccessibilityMode> resolveAccessibilityModeTransition(Acc
 enum class TextMarkerOrigin : uint16_t;
 
 struct CharacterOffset {
-    RefPtr<Node> node;
+    GCPersistent<Node> node;
     int startIndex;
     int offset;
     int remainingOffset;
@@ -89,7 +90,7 @@ struct CharacterOffset {
 
 struct VisiblePositionIndex {
     int value = -1;
-    RefPtr<ContainerNode> scope;
+    GCPersistent<ContainerNode> scope;
 };
 
 struct VisiblePositionIndexRange {

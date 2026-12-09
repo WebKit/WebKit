@@ -24,12 +24,14 @@
 
 #pragma once
 
+#include <WebCore/GCWeak.h>
 #include <WebCore/StyleProperties.h>
 #include <wtf/CheckedRef.h>
 
 namespace WebCore {
 
 class CSSStyleProperties;
+class InlineCSSStyleProperties;
 class StyledElement;
 
 struct CSSParserContext;
@@ -59,7 +61,6 @@ public:
     Iterator<MutableStyleProperties> end() const LIFETIME_BOUND { return { *this, propertyCount() }; }
     unsigned size() const { return propertyCount(); }
 
-    NODELETE CSSStyleProperties* cssStyleProperties();
 
     bool addParsedProperties(const ParsedPropertyVector&);
     bool addParsedProperty(const CSSProperty&);
@@ -82,7 +83,7 @@ public:
     bool parseDeclaration(const String& styleDeclaration, CSSParserContext);
 
     WEBCORE_EXPORT CSSStyleProperties& ensureCSSStyleProperties();
-    CSSStyleProperties& ensureInlineCSSStyleProperties(StyledElement& parentElement);
+    void setInlineCSSOMWrapper(InlineCSSStyleProperties&);
 
     NODELETE int findPropertyIndex(CSSPropertyID) const;
     NODELETE int findCustomPropertyIndex(StringView propertyName) const;
@@ -105,7 +106,7 @@ private:
 
     friend class StyleProperties;
 
-    const std::unique_ptr<CSSStyleProperties> m_cssomWrapper;
+    GCWeak<CSSStyleProperties> m_cssomWrapper;
     Vector<CSSProperty, 4> m_propertyVector;
 };
 

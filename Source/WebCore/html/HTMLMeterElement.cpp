@@ -29,6 +29,7 @@
 #include "HTMLNames.h"
 #include "HTMLParserIdioms.h"
 #include "HTMLStyleElement.h"
+#include "JSHTMLMeterElement.h"
 #include "NodeDocument.h"
 #include "NodeName.h"
 #include "PlatformRenderTheme.h"
@@ -45,7 +46,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLMeterElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLMeterElement);
 
 using namespace HTMLNames;
 
@@ -57,10 +58,10 @@ HTMLMeterElement::HTMLMeterElement(const QualifiedName& tagName, Document& docum
 
 HTMLMeterElement::~HTMLMeterElement() = default;
 
-Ref<HTMLMeterElement> HTMLMeterElement::create(const QualifiedName& tagName, Document& document)
+HTMLMeterElement& HTMLMeterElement::create(const QualifiedName& tagName, Document& document)
 {
-    Ref meter = adoptRef(*new HTMLMeterElement(tagName, document));
-    meter->ensureUserAgentShadowRoot();
+    auto& meter = *new HTMLMeterElement(tagName, document);
+    meter.ensureUserAgentShadowRoot();
     return meter;
 }
 
@@ -198,12 +199,12 @@ static void setValueClass(HTMLElement& element, HTMLMeterElement::GaugeRegion ga
 
 void HTMLMeterElement::didChangeElementValue()
 {
-    if (RefPtr valueElement = m_valueElement) {
+    if (auto* valueElement = m_valueElement.get()) {
         valueElement->setInlineStyleProperty(CSSPropertyID::InlineSize, valueRatio() * 100, CSSUnitType::Percentage);
         setValueClass(*valueElement, gaugeRegion());
     }
 
-    if (RefPtr fillElement = m_fillElement) {
+    if (auto* fillElement = m_fillElement.get()) {
         fillElement->setInlineStyleProperty(CSSPropertyID::Transform, makeString("translate(-"_s, (1 - valueRatio()) * 100, "%, 0)"_s));
         fillElement->invalidateStyle();
     }
@@ -220,50 +221,50 @@ void HTMLMeterElement::appendShadowTreeForAutoAppearance(ShadowRoot& root)
 {
     static MainThreadNeverDestroyed<const String> shadowStyle(StringImpl::createWithoutCopying(meterElementShadowUserAgentStyleSheet));
 
-    Ref document = this->document();
-    Ref styleElement = HTMLStyleElement::create(document);
+    auto& document = this->document();
+    auto& styleElement = HTMLStyleElement::create(document);
     ScriptDisallowedScope::EventAllowedScope styleScope { styleElement };
-    styleElement->setTextContent(String { shadowStyle });
+    styleElement.setTextContent(String { shadowStyle });
     ScriptDisallowedScope::EventAllowedScope rootScope { root };
-    root.appendChild(WTF::move(styleElement));
+    root.appendChild(styleElement);
 
     // Pseudos are set to allow author styling.
-    Ref innerElement = HTMLDivElement::create(document);
+    auto& innerElement = HTMLDivElement::create(document);
     ScriptDisallowedScope::EventAllowedScope innerScope { innerElement };
-    innerElement->setIdAttribute("inner"_s);
-    innerElement->setUserAgentPart(UserAgentParts::webkitMeterInnerElement());
-    innerElement->setInlineStyleProperty(CSSPropertyID::Display, "-internal-auto-base(inline-block, none)"_s, IsImportant::Yes);
+    innerElement.setIdAttribute("inner"_s);
+    innerElement.setUserAgentPart(UserAgentParts::webkitMeterInnerElement());
+    innerElement.setInlineStyleProperty(CSSPropertyID::Display, "-internal-auto-base(inline-block, none)"_s, IsImportant::Yes);
     root.appendChild(innerElement);
 
-    Ref barElement = HTMLDivElement::create(document);
+    auto& barElement = HTMLDivElement::create(document);
     ScriptDisallowedScope::EventAllowedScope barScope { barElement };
-    barElement->setIdAttribute("bar"_s);
-    barElement->setUserAgentPart(UserAgentParts::webkitMeterBar());
-    innerElement->appendChild(barElement);
+    barElement.setIdAttribute("bar"_s);
+    barElement.setUserAgentPart(UserAgentParts::webkitMeterBar());
+    innerElement.appendChild(barElement);
 
-    Ref valueElement = HTMLDivElement::create(document);
+    auto& valueElement = HTMLDivElement::create(document);
     ScriptDisallowedScope::EventAllowedScope valueElementScope { valueElement };
-    valueElement->setIdAttribute("value"_s);
-    barElement->appendChild(valueElement);
-    m_valueElement = valueElement;
+    valueElement.setIdAttribute("value"_s);
+    barElement.appendChild(valueElement);
+    m_valueElement = &valueElement;
 }
 
 void HTMLMeterElement::appendShadowTreeForBaseAppearance(ShadowRoot& root)
 {
-    Ref document = this->document();
-    Ref trackElement = HTMLDivElement::create(document);
+    auto& document = this->document();
+    auto& trackElement = HTMLDivElement::create(document);
     ScriptDisallowedScope::EventAllowedScope trackScope { trackElement };
-    trackElement->setUserAgentPart(UserAgentParts::sliderTrack());
-    trackElement->setInlineStyleProperty(CSSPropertyID::Appearance, "inherit"_s);
-    trackElement->setInlineStyleProperty(CSSPropertyID::Display, "-internal-auto-base(none, inline-block)"_s, IsImportant::Yes);
+    trackElement.setUserAgentPart(UserAgentParts::sliderTrack());
+    trackElement.setInlineStyleProperty(CSSPropertyID::Appearance, "inherit"_s);
+    trackElement.setInlineStyleProperty(CSSPropertyID::Display, "-internal-auto-base(none, inline-block)"_s, IsImportant::Yes);
     ScriptDisallowedScope::EventAllowedScope rootScope { root };
     root.appendChild(trackElement);
 
-    Ref fillElement = HTMLDivElement::create(document);
+    auto& fillElement = HTMLDivElement::create(document);
     ScriptDisallowedScope::EventAllowedScope fillScope { fillElement };
-    fillElement->setUserAgentPart(UserAgentParts::sliderFill());
-    trackElement->appendChild(fillElement);
-    m_fillElement = fillElement;
+    fillElement.setUserAgentPart(UserAgentParts::sliderFill());
+    trackElement.appendChild(fillElement);
+    m_fillElement = &fillElement;
 }
 
 void HTMLMeterElement::didAddUserAgentShadowRoot(ShadowRoot& root)

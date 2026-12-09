@@ -28,6 +28,7 @@
 #include <WebCore/Document.h>
 #include <WebCore/DragActions.h>
 #include <WebCore/DragImage.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/IntPoint.h>
 #include <WebCore/IntRect.h>
 #include <WebCore/SimpleRange.h>
@@ -78,7 +79,7 @@ public:
     WEBCORE_EXPORT DragEventTargetData performDragOperation(DragData&&, LocalFrame&);
     WEBCORE_EXPORT void dragCancelled();
 
-    bool mouseIsOverFileInput() const { return m_fileInputElementUnderMouse; }
+    bool mouseIsOverFileInput() const { return !!m_fileInputElementUnderMouse; }
     unsigned numberOfItemsToBeAccepted() const { return m_numberOfItemsToBeAccepted; }
 
     // FIXME: It should be possible to remove a number of these accessors once all
@@ -96,12 +97,12 @@ public:
     OptionSet<DragDestinationAction> dragDestinationActionMask() const { return m_dragDestinationActionMask; }
     OptionSet<DragSourceAction> delegateDragSourceAction(const IntPoint& rootViewPoint);
 
-    RefPtr<Element> draggableElement(const LocalFrame*, Element* start, const IntPoint&, DragState&) const;
+    Element* draggableElement(const LocalFrame*, Element* start, const IntPoint&, DragState&) const;
     WEBCORE_EXPORT void dragEnded(MayExtendDragSession = MayExtendDragSession::No);
 
     WEBCORE_EXPORT void placeDragCaret(const IntPoint&);
 
-    const Vector<Ref<HTMLImageElement>>& droppedImagePlaceholders() const LIFETIME_BOUND { return m_droppedImagePlaceholders; }
+    WEBCORE_EXPORT Vector<GCPersistent<HTMLImageElement>> droppedImagePlaceholders() const;
     const std::optional<SimpleRange>& droppedImagePlaceholderRange() const LIFETIME_BOUND { return m_droppedImagePlaceholderRange; }
 
     WEBCORE_EXPORT void finalizeDroppedImagePlaceholder(HTMLImageElement&, CompletionHandler<void()>&&);
@@ -135,7 +136,7 @@ private:
     bool dragIsMove(FrameSelection&, const DragData&);
     NODELETE bool isCopyKeyDown(const DragData&);
 
-    void mouseMovedIntoDocument(RefPtr<Document>&&);
+    void mouseMovedIntoDocument(Document*);
     void disallowFileAccessIfNeeded(DragData&);
 
     std::optional<HitTestResult> hitTestResultForDragStart(LocalFrame&, Element&, const IntPoint&) const;
@@ -172,9 +173,9 @@ private:
     WeakRef<Page> m_page;
     const std::unique_ptr<DragClient> m_client;
 
-    RefPtr<Document> m_documentUnderMouse; // The document the mouse was last dragged over.
-    RefPtr<Document> m_dragInitiator; // The Document (if any) that initiated the drag.
-    RefPtr<HTMLInputElement> m_fileInputElementUnderMouse;
+    GCWeak<Document, WeakPtrImplWithEventTargetData> m_documentUnderMouse; // The document the mouse was last dragged over.
+    GCWeak<Document, WeakPtrImplWithEventTargetData> m_dragInitiator; // The Document (if any) that initiated the drag.
+    GCWeak<HTMLInputElement, WeakPtrImplWithEventTargetData> m_fileInputElementUnderMouse;
     unsigned m_numberOfItemsToBeAccepted { 0 };
     DragHandlingMethod m_dragHandlingMethod { DragHandlingMethod::None };
 
@@ -185,7 +186,7 @@ private:
     IntPoint m_dragOffset;
     URL m_draggingImageURL;
     bool m_isPerformingDrop { false };
-    Vector<Ref<HTMLImageElement>> m_droppedImagePlaceholders;
+    Vector<GCWeak<HTMLImageElement, WeakPtrImplWithEventTargetData>> m_droppedImagePlaceholders;
     std::optional<SimpleRange> m_droppedImagePlaceholderRange;
 };
 

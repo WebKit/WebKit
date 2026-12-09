@@ -111,7 +111,7 @@ bool SVGTests::isValid() const
     // https://w3c.github.io/svgwg/svg2-draft/struct.html#ConditionalProcessingSystemLanguageAttribute
     auto& systemLanguageList = attributes->systemLanguage().items();
     if (systemLanguageList.isEmpty()) {
-        if (protect(m_contextElement.get())->hasAttributeWithoutSynchronization(SVGNames::systemLanguageAttr))
+        if (m_contextElement.get().hasAttributeWithoutSynchronization(SVGNames::systemLanguageAttr))
             return false;
     } else if (!userLanguageMatchesAnyListedTag(defaultLanguage().get(), systemLanguageList)) {
         // Match against the same value navigator.language / navigator.languages exposes.
@@ -120,7 +120,7 @@ bool SVGTests::isValid() const
 
     // https://w3c.github.io/svgwg/svg2-draft/struct.html#RequiredExtensionsAttribute
     auto& requiredExtensionsList = attributes->requiredExtensions().items();
-    if (requiredExtensionsList.isEmpty() && protect(m_contextElement.get())->hasAttributeWithoutSynchronization(SVGNames::requiredExtensionsAttr))
+    if (requiredExtensionsList.isEmpty() && m_contextElement.get().hasAttributeWithoutSynchronization(SVGNames::requiredExtensionsAttr))
         return false;
 
     for (auto& extension : requiredExtensionsList) {
@@ -149,10 +149,10 @@ void SVGTests::svgAttributeChanged(const QualifiedName& attrName)
     if (!PropertyRegistry::isKnownAttribute(attrName))
         return;
 
-    Ref contextElement = m_contextElement.get();
-    if (!contextElement->isConnected())
+    auto& contextElement = m_contextElement.get();
+    if (!contextElement.isConnected())
         return;
-    contextElement->invalidateStyleAndRenderersForSubtree();
+    contextElement.invalidateStyleAndRenderersForSubtree();
 }
 
 void SVGTests::addSupportedAttributes(MemoryCompactLookupOnlyRobinHoodHashSet<QualifiedName>& supportedAttributes)
@@ -163,8 +163,8 @@ void SVGTests::addSupportedAttributes(MemoryCompactLookupOnlyRobinHoodHashSet<Qu
 
 SVGConditionalProcessingAttributes& SVGTests::conditionalProcessingAttributes()
 {
-    Ref contextElement = m_contextElement;
-    return contextElement->conditionalProcessingAttributes();
+    auto& contextElement = m_contextElement.get();
+    return contextElement.conditionalProcessingAttributes();
 }
 
 SVGConditionalProcessingAttributes* SVGTests::conditionalProcessingAttributesIfExists() const

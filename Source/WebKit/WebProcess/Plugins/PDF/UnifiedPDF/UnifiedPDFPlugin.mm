@@ -235,13 +235,13 @@ UnifiedPDFPlugin::UnifiedPDFPlugin(HTMLPlugInElement& element)
     m_accessibilityDisplayModeState = defaultAccessibilityDisplayModeStateForCurrentSettings();
     updateFullFramePluginBackgroundColor();
 
-    Ref document = element.document();
-    Ref annotationContainer = document->createElement(HTMLNames::divTag, false);
-    m_annotationContainer = annotationContainer.copyRef();
-    annotationContainer->setAttributeWithoutSynchronization(HTMLNames::idAttr, "annotationContainer"_s);
-    Ref annotationStyleElement = document->createElement(HTMLNames::styleTag, false);
-    annotationStyleElement->setTextContent(annotationStyle());
-    annotationContainer->appendChild(annotationStyleElement);
+    auto& document = element.document();
+    auto& annotationContainer = document.createElement(HTMLNames::divTag, false);
+    m_annotationContainer = &annotationContainer;
+    annotationContainer.setAttributeWithoutSynchronization(HTMLNames::idAttr, "annotationContainer"_s);
+    auto& annotationStyleElement = document.createElement(HTMLNames::styleTag, false);
+    annotationStyleElement.setTextContent(annotationStyle());
+    annotationContainer.appendChild(annotationStyleElement);
     installAnnotationContainer();
 
     auto initialDisplayMode = PDFPluginDisplayMode::SinglePageContinuous;
@@ -272,30 +272,31 @@ UnifiedPDFPlugin::UnifiedPDFPlugin(HTMLPlugInElement& element)
 
 void UnifiedPDFPlugin::installAnnotationContainer()
 {
-    RefPtr annotationContainer = m_annotationContainer;
+    auto* annotationContainer = m_annotationContainer.get();
     if (!annotationContainer) {
         ASSERT_NOT_REACHED();
         return;
     }
 
-    Ref element = *m_element;
-    Ref document = element->document();
+    auto& element = *m_element.get();
+    auto& document = element.document();
 
     if (supportsForms()) {
-        RefPtr { document->bodyOrFrameset() }->appendChild(*annotationContainer);
+        document.bodyOrFrameset()->appendChild(*annotationContainer);
         return;
     }
 
-    if (RefPtr existingShadowRoot = element->userAgentShadowRoot())
+    if (auto* existingShadowRoot = element.userAgentShadowRoot())
         existingShadowRoot->removeChildren();
 
-    Ref shadowRoot = element->ensureUserAgentShadowRoot();
-    lazyInitialize(m_shadowRoot, shadowRoot.copyRef());
-    shadowRoot->appendChild(*annotationContainer);
-    if (auto* renderer = dynamicDowncast<RenderEmbeddedObject>(element->renderer()))
+    auto& shadowRoot = element.ensureUserAgentShadowRoot();
+    ASSERT(!m_shadowRoot);
+    m_shadowRoot = &shadowRoot;
+    shadowRoot.appendChild(*annotationContainer);
+    if (auto* renderer = dynamicDowncast<RenderEmbeddedObject>(element.renderer()))
         renderer->setHasShadowContent();
 
-    document->updateLayoutIgnorePendingStylesheets();
+    document.updateLayoutIgnorePendingStylesheets();
 }
 
 UnifiedPDFPlugin::~UnifiedPDFPlugin() = default;
@@ -421,7 +422,7 @@ void UnifiedPDFPlugin::installPDFDocument()
 
     revealFragmentIfNeeded();
 
-    if (RefPtr element = m_element.get()) {
+    if (auto* element = m_element.get()) {
         if (RefPtr callback = element->takePendingPDFTestCallback())
             registerPDFTest(WTF::move(callback));
     }
@@ -447,8 +448,8 @@ void UnifiedPDFPlugin::sizeToFitContentsIfNeeded()
         return;
 
     auto size = contentsSize();
-    Ref pluginElement = m_view->pluginElement();
-    pluginElement->setInlineStyleProperty(CSSPropertyID::Height, size.height(), CSSUnitType::Px);
+    auto& pluginElement = m_view->pluginElement();
+    pluginElement.setInlineStyleProperty(CSSPropertyID::Height, size.height(), CSSUnitType::Px);
 }
 
 void UnifiedPDFPlugin::incrementalLoadingDidProgress()
@@ -515,12 +516,12 @@ void UnifiedPDFPlugin::createPasswordEntryForm()
 
     Ref passwordForm = PDFPluginPasswordForm::create(this);
     m_passwordForm = passwordForm.ptr();
-    passwordForm->attach(protect(m_annotationContainer));
+    passwordForm->attach(m_annotationContainer.get());
 
     if (supportsForms()) {
         Ref passwordField = PDFPluginPasswordField::create(this);
         m_passwordField = passwordField.ptr();
-        passwordField->attach(protect(m_annotationContainer));
+        passwordField->attach(m_annotationContainer.get());
     }
 }
 
@@ -1098,7 +1099,8 @@ void UnifiedPDFPlugin::paintPDFSelection(const GraphicsLayer* layer, GraphicsCon
         isVisibleAndActive = page->isVisibleAndActive();
 
     auto displayMode = accessibilityDisplayMode();
-    auto selectionColor = [renderer = CheckedPtr { m_element->renderer() }, isVisibleAndActive, displayMode] {
+    auto* element = m_element.get();
+    auto selectionColor = [renderer = CheckedPtr { element ? element->renderer() : nullptr }, isVisibleAndActive, displayMode] {
         auto& renderTheme = renderer ? renderer->theme() : RenderTheme::singleton();
         OptionSet<StyleColorOptions> styleColorOptions;
         if (renderer)
@@ -1919,7 +1921,8 @@ void UnifiedPDFPlugin::updateScrollingExtents()
     if (RefPtr presentationController = m_presentationController)
         presentationController->updateForCurrentScrollability(computeScrollability());
 
-    CheckedPtr renderer = m_element->renderer();
+    auto* element = m_element.get();
+    CheckedPtr renderer = element ? element->renderer() : nullptr;
     if (!renderer)
         return;
 
@@ -4126,7 +4129,7 @@ id UnifiedPDFPlugin::accessibilityHitTestInPageForIOS(WebCore::FloatPoint point)
 WebCore::AXCoreObject* UnifiedPDFPlugin::accessibilityCoreObject()
 {
     if (CheckedPtr cache = axObjectCache())
-        return cache->exportedGetOrCreate(protect(m_element));
+        return cache->exportedGetOrCreate(m_element.get());
     return nullptr;
 }
 #endif // PLATFORM(IOS_FAMILY)
@@ -4392,7 +4395,7 @@ void UnifiedPDFPlugin::setActiveAnnotation(SetActiveAnnotationParams&& setActive
             }
 
             RefPtr newActiveAnnotation = PDFPluginAnnotation::create(annotation.get(), this);
-            newActiveAnnotation->attach(protect(m_annotationContainer));
+            newActiveAnnotation->attach(m_annotationContainer.get());
             m_activeAnnotation = WTF::move(newActiveAnnotation);
             revealAnnotation(protect(protect(activeAnnotation())->annotation()).get());
         } else

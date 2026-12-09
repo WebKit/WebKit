@@ -96,7 +96,7 @@ Position DOMSelection::focusPosition() const
     return frame->selection().selection().focus();
 }
 
-RefPtr<Node> DOMSelection::anchorNode() const
+Node* DOMSelection::anchorNode() const
 {
     return shadowAdjustedNode(anchorPosition());
 }
@@ -106,7 +106,7 @@ unsigned DOMSelection::anchorOffset() const
     return shadowAdjustedOffset(anchorPosition());
 }
 
-RefPtr<Node> DOMSelection::focusNode() const
+Node* DOMSelection::focusNode() const
 {
     return shadowAdjustedNode(focusPosition());
 }
@@ -221,8 +221,8 @@ ExceptionOr<void> DOMSelection::setBaseAndExtent(Node& anchorNode, unsigned anch
         return result.releaseException();
     if (auto result = Range::checkNodeOffsetPair(focusNode, focusOffset); result.hasException())
         return result.releaseException();
-    Ref document = *frame->document();
-    if (!document->isShadowIncludingInclusiveAncestorOf(&anchorNode) || !document->isShadowIncludingInclusiveAncestorOf(&focusNode))
+    auto& document = *frame->document();
+    if (!document.isShadowIncludingInclusiveAncestorOf(&anchorNode) || !document.isShadowIncludingInclusiveAncestorOf(&focusNode))
         return { };
     CheckedRef selection = frame->selection();
     selection->disassociateLiveRange();
@@ -304,22 +304,22 @@ ExceptionOr<void> DOMSelection::extend(Node& node, unsigned offset)
     return { };
 }
 
-static RefPtr<Range> createLiveRangeBeforeShadowHostWithSelection(LocalFrame& frame)
+static Range* createLiveRangeBeforeShadowHostWithSelection(LocalFrame& frame)
 {
-    if (RefPtr shadowAncestor = selectionShadowAncestor(frame))
-        return createLiveRange(makeSimpleRange(*makeBoundaryPointBeforeNode(*shadowAncestor)));
+    if (auto* shadowAncestor = selectionShadowAncestor(frame))
+        return WTF::getPtr(createLiveRange(makeSimpleRange(*makeBoundaryPointBeforeNode(*shadowAncestor))));
 
     return nullptr;
 }
 
-ExceptionOr<Ref<Range>> DOMSelection::getRangeAt(unsigned index)
+ExceptionOr<Range&> DOMSelection::getRangeAt(unsigned index)
 {
     if (index >= rangeCount())
         return Exception { ExceptionCode::IndexSizeError };
     Ref frame = this->frame().releaseNonNull();
-    if (RefPtr liveRange = protect(frame->selection())->associatedLiveRange())
-        return liveRange.releaseNonNull();
-    return createLiveRangeBeforeShadowHostWithSelection(frame.get()).releaseNonNull();
+    if (auto* liveRange = WTF::getPtr(protect(frame->selection())->associatedLiveRange()))
+        return *liveRange;
+    return *createLiveRangeBeforeShadowHostWithSelection(frame.get());
 }
 
 void DOMSelection::removeAllRanges()
@@ -351,7 +351,7 @@ ExceptionOr<void> DOMSelection::removeRange(Range& liveRange)
     return { };
 }
 
-Vector<Ref<StaticRange>> DOMSelection::getComposedRanges(Variant<Ref<ShadowRoot>, GetComposedRangesOptions>&& firstShadowRootOrOptions, FixedVector<std::reference_wrapper<ShadowRoot>>&& remainingShadowRoots)
+Vector<GCPersistent<StaticRange>> DOMSelection::getComposedRanges(Variant<GCPersistent<ShadowRoot>, GetComposedRangesOptions>&& firstShadowRootOrOptions, FixedVector<GCPersistent<ShadowRoot>>&& remainingShadowRoots)
 {
     RefPtr frame = this->frame();
     if (!frame)
@@ -361,16 +361,20 @@ Vector<Ref<StaticRange>> DOMSelection::getComposedRanges(Variant<Ref<ShadowRoot>
         return { };
 
     auto shadowRootSet = WTF::switchOn(WTF::move(firstShadowRootOrOptions),
-        [&](Ref<ShadowRoot>&& firstShadowRoot) {
-            HashSet<Ref<ShadowRoot>> shadowRootSet;
+        [&](GCPersistent<ShadowRoot>&& firstShadowRoot) {
+            HashSet<GCPersistent<ShadowRoot>> shadowRootSet;
             shadowRootSet.reserveInitialCapacity(remainingShadowRoots.size() + 1);
             shadowRootSet.add(WTF::move(firstShadowRoot));
             for (auto& root : remainingShadowRoots)
-                shadowRootSet.add(root.get());
+                shadowRootSet.add(WTF::move(root));
             return shadowRootSet;
         },
         [](GetComposedRangesOptions&& options) {
-            return HashSet<Ref<ShadowRoot>> { WTF::move(options.shadowRoots) };
+            HashSet<GCPersistent<ShadowRoot>> shadowRootSet;
+            shadowRootSet.reserveInitialCapacity(options.shadowRoots.size());
+            for (auto& root : options.shadowRoots)
+                shadowRootSet.add(WTF::move(root));
+            return shadowRootSet;
         }
     );
 
@@ -378,31 +382,31 @@ Vector<Ref<StaticRange>> DOMSelection::getComposedRanges(Variant<Ref<ShadowRoot>
         if (!root)
             return false;
         for (auto& shadowRoot : shadowRootSet) {
-            if (root->isShadowIncludingInclusiveAncestorOf(shadowRoot.ptr()))
+            if (root->isShadowIncludingInclusiveAncestorOf(shadowRoot.get()))
                 return true;
         }
         return false;
     };
 
-    Ref startNode = range->startContainer();
+    Node* startNode = &range->startContainer();
     unsigned startOffset = range->startOffset();
     while (startNode->isInShadowTree() && !isShadowIncludingInclusiveAncestorOfAnyShadowRoot(startNode->containingShadowRoot())) {
-        RefPtr host = startNode->shadowHost();
+        auto* host = startNode->shadowHost();
         ASSERT(host && host->parentNode());
-        startNode = *host->parentNode();
+        startNode = host->parentNode();
         startOffset = host->computeNodeIndex();
     }
 
-    Ref endNode = range->endContainer();
+    Node* endNode = &range->endContainer();
     unsigned endOffset = range->endOffset();
     while (endNode->isInShadowTree() && !isShadowIncludingInclusiveAncestorOfAnyShadowRoot(endNode->containingShadowRoot())) {
-        RefPtr host = endNode->shadowHost();
+        auto* host = endNode->shadowHost();
         ASSERT(host && host->parentNode());
-        endNode = *host->parentNode();
+        endNode = host->parentNode();
         endOffset = host->computeNodeIndex() + 1;
     }
 
-    return { StaticRange::create(SimpleRange { BoundaryPoint { WTF::move(startNode), startOffset }, BoundaryPoint { WTF::move(endNode), endOffset } }) };
+    return { StaticRange::create(SimpleRange { BoundaryPoint { *startNode, startOffset }, BoundaryPoint { *endNode, endOffset } }) };
 }
 
 void DOMSelection::deleteFromDocument()
@@ -410,7 +414,7 @@ void DOMSelection::deleteFromDocument()
     RefPtr frame = this->frame();
     if (!frame)
         return;
-    if (RefPtr range = protect(frame->selection())->associatedLiveRange())
+    if (auto* range = WTF::getPtr(protect(frame->selection())->associatedLiveRange()))
         range->deleteContents();
 }
 
@@ -434,7 +438,7 @@ String DOMSelection::toString() const
         return String();
 
     OptionSet<TextIteratorBehavior> options;
-    if (!protect(frame->document())->quirks().needsToCopyUserSelectNoneQuirk())
+    if (!frame->document()->quirks().needsToCopyUserSelectNoneQuirk())
         options.add(TextIteratorBehavior::IgnoresUserSelectNone);
 
     auto range = frame->selection().selection().range();
@@ -462,8 +466,8 @@ unsigned DOMSelection::shadowAdjustedOffset(const Position& position) const
     if (position.isNull())
         return 0;
 
-    RefPtr containerNode = position.containerNode();
-    RefPtr adjustedNode = frame()->document()->ancestorNodeInThisScope(containerNode);
+    auto* containerNode = position.containerNode();
+    auto* adjustedNode = frame()->document()->ancestorNodeInThisScope(containerNode);
     if (!adjustedNode)
         return 0;
 

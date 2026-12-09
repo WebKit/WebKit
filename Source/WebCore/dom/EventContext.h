@@ -29,12 +29,13 @@
 
 #include "HTMLFormElement.h"
 #include "TouchList.h"
-#include <wtf/TZoneMalloc.h>
+#include <wtf/ForbidHeapAllocation.h>
+#include <wtf/RefPtr.h>
 
 namespace WebCore {
 
 class EventContext {
-    WTF_MAKE_TZONE_ALLOCATED(EventContext);
+    WTF_FORBID_HEAP_ALLOCATION_ALLOWING_PLACEMENT_NEW;
 public:
     using EventInvokePhase = EventTarget::EventInvokePhase;
 
@@ -45,13 +46,13 @@ public:
         Window,
     };
 
-    EventContext(Type, Node*, EventTarget* currentTarget, EventTarget* origin, int closedShadowDepth);
     EventContext(Type, Node&, Node* currentTarget, EventTarget* origin, int closedShadowDepth);
+    EventContext(Type, Node*, EventTarget* currentTarget, EventTarget* origin, int closedShadowDepth);
 
-    Node* node() const LIFETIME_BOUND { return m_node.get(); }
-    EventTarget* currentTarget() const LIFETIME_BOUND { return m_currentTarget.get(); }
+    Node* node() const LIFETIME_BOUND { return m_node; }
+    EventTarget* currentTarget() const LIFETIME_BOUND { return m_currentTarget; }
     bool isCurrentTargetInShadowTree() const { return m_currentTargetIsInShadowTree; }
-    EventTarget* target() const LIFETIME_BOUND { return m_target.get(); }
+    EventTarget* target() const LIFETIME_BOUND { return m_target; }
     int closedShadowDepth() const { return m_closedShadowDepth; }
 
     void handleLocalEvents(Event&, EventInvokePhase) const;
@@ -61,8 +62,8 @@ public:
     bool isTouchEventContext() const { return m_type == Type::Touch; }
     bool isWindowContext() const { return m_type == Type::Window; }
 
-    Node* relatedTarget() const { return m_relatedTarget.get(); }
-    void setRelatedTarget(RefPtr<Node>&&);
+    Node* relatedTarget() const { return m_relatedTarget; }
+    void setRelatedTarget(Node*);
 
 #if ENABLE(TOUCH_EVENTS)
     enum class TouchListType : uint8_t { Touches, TargetTouches, ChangedTouches };
@@ -70,7 +71,7 @@ public:
 #endif
 
 private:
-    inline EventContext(Type, Node* currentNode, RefPtr<EventTarget>&& currentTarget, EventTarget* origin, int closedShadowDepth, bool currentTargetIsInShadowTree = false);
+    static RefPtr<EventTarget> refIfNotGCObject(EventTarget*);
 
 #if ENABLE(TOUCH_EVENTS)
     void initializeTouchLists();
@@ -80,14 +81,16 @@ private:
     bool isUnreachableNode(EventTarget*) const;
 #endif
 
-    RefPtr<Node> m_node;
-    RefPtr<EventTarget> m_currentTarget;
-    RefPtr<EventTarget> m_target;
-    RefPtr<Node> m_relatedTarget;
+    Node* m_node { nullptr };
+    EventTarget* m_currentTarget { nullptr };
+    EventTarget* m_target { nullptr };
+    Node* m_relatedTarget { nullptr };
+    RefPtr<EventTarget> m_currentTargetRef;
+    RefPtr<EventTarget> m_targetRef;
 #if ENABLE(TOUCH_EVENTS)
-    RefPtr<TouchList> m_touches;
-    RefPtr<TouchList> m_targetTouches;
-    RefPtr<TouchList> m_changedTouches;
+    TouchList* m_touches { nullptr };
+    TouchList* m_targetTouches { nullptr };
+    TouchList* m_changedTouches { nullptr };
 #endif
     int m_closedShadowDepth { 0 };
     bool m_currentTargetIsInShadowTree { false };
@@ -96,15 +99,25 @@ private:
     Type m_type { Type::Normal };
 };
 
-inline EventContext::EventContext(Type type, Node* node, RefPtr<EventTarget>&& currentTarget, EventTarget* origin, int closedShadowDepth, bool currentTargetIsInShadowTree)
-    : m_node { node }
-    , m_currentTarget { WTF::move(currentTarget) }
+inline RefPtr<EventTarget> EventContext::refIfNotGCObject(EventTarget* target)
+{
+    if (!target || target->isGCAllocatedEventTarget())
+        return nullptr;
+    return target;
+}
+
+inline EventContext::EventContext(Type type, Node& node, Node* currentTarget, EventTarget* origin, int closedShadowDepth)
+    : m_node { &node }
+    , m_currentTarget { currentTarget }
     , m_target { origin }
     , m_closedShadowDepth { closedShadowDepth }
-    , m_currentTargetIsInShadowTree { currentTargetIsInShadowTree }
+    , m_currentTargetIsInShadowTree { currentTarget && currentTarget->isInShadowTree() }
+    , m_contextNodeIsFormElement { is<HTMLFormElement>(node) }
     , m_type { type }
 {
-    ASSERT(!isUnreachableNode(m_target.get()));
+    ASSERT(type != Type::Window);
+    ASSERT(!m_target || m_target->isGCAllocatedEventTarget());
+    ASSERT(!isUnreachableNode(m_target));
 #if ENABLE(TOUCH_EVENTS)
     if (m_type == Type::Touch)
         initializeTouchLists();
@@ -114,21 +127,22 @@ inline EventContext::EventContext(Type type, Node* node, RefPtr<EventTarget>&& c
 }
 
 inline EventContext::EventContext(Type type, Node* node, EventTarget* currentTarget, EventTarget* origin, int closedShadowDepth)
-    : EventContext(type, node, RefPtr { currentTarget }, origin, closedShadowDepth)
+    : m_node { node }
+    , m_currentTarget { currentTarget }
+    , m_target { origin }
+    , m_currentTargetRef { refIfNotGCObject(currentTarget) }
+    , m_targetRef { refIfNotGCObject(origin) }
+    , m_closedShadowDepth { closedShadowDepth }
+    , m_type { type }
 {
+    ASSERT(node ? type == Type::Window : type == Type::Normal);
+    ASSERT(!isUnreachableNode(m_target));
 }
 
-// This variant avoids calling EventTarget::ref() which is a virtual function call.
-inline EventContext::EventContext(Type type, Node& node, Node* currentTarget, EventTarget* origin, int closedShadowDepth)
-    : EventContext(type, &node, RefPtr { currentTarget }, origin, closedShadowDepth, currentTarget && currentTarget->isInShadowTree())
+inline void EventContext::setRelatedTarget(Node* relatedTarget)
 {
-    m_contextNodeIsFormElement = is<HTMLFormElement>(node);
-}
-
-inline void EventContext::setRelatedTarget(RefPtr<Node>&& relatedTarget)
-{
-    ASSERT(!isUnreachableNode(relatedTarget.get()));
-    m_relatedTarget = WTF::move(relatedTarget);
+    ASSERT(!isUnreachableNode(relatedTarget));
+    m_relatedTarget = relatedTarget;
     m_relatedTargetIsSet = true;
 }
 

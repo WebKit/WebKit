@@ -28,6 +28,7 @@
 #include "CSSPrimitiveNumeric.h"
 #include "CSSRule.h"
 #include "StyleRule.h"
+#include <WebCore/GCWeak.h>
 
 namespace WebCore {
 
@@ -94,7 +95,7 @@ private:
     StyleRuleType styleRuleType() const final { return StyleRuleType::Keyframe; }
 
     const Ref<StyleRuleKeyframe> m_keyframe;
-    const RefPtr<StyleRuleCSSStyleProperties> m_propertiesCSSOMWrapper;
+    GCWeak<StyleRuleCSSStyleProperties> m_propertiesCSSOMWrapper;
     
     friend class CSSKeyframesRule;
 };

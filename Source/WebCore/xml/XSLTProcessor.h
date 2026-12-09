@@ -26,6 +26,9 @@
 
 #include "Node.h"
 #include "XSLStyleSheet.h"
+#include <WebCore/GCAllocation.h>
+#include <WebCore/GCMember.h>
+#include <WebCore/GCObject.h>
 #include <libxml/parserInternals.h>
 #include <libxslt/documents.h>
 #include <wtf/HashMap.h>
@@ -37,22 +40,22 @@ class Document;
 class DocumentFragment;
 class LocalFrame;
 
-class XSLTProcessor : public RefCounted<XSLTProcessor> {
+class XSLTProcessor final : public GCObject {
+    WEBCORE_MAKE_GC_ALLOCATED(XSLTProcessor);
 public:
-    static Ref<XSLTProcessor> create() { return adoptRef(*new XSLTProcessor); }
+    using GCRootType = XSLTProcessor;
+
+    static XSLTProcessor& create() { return *new XSLTProcessor; }
     ~XSLTProcessor();
 
     void setXSLStyleSheet(RefPtr<XSLStyleSheet>&& styleSheet) { m_stylesheet = WTF::move(styleSheet); }
     bool transformToString(Node& source, String& resultMIMEType, String& resultString, String& resultEncoding);
-    Ref<Document> createDocumentFromSource(const String& source, const String& sourceEncoding, const String& sourceMIMEType, Node* sourceNode, LocalFrame*);
+    Document& createDocumentFromSource(const String& source, const String& sourceEncoding, const String& sourceMIMEType, Node* sourceNode, LocalFrame*);
     
     // DOM methods
-    void importStylesheet(Ref<Node>&& style)
-    {
-        m_stylesheetRootNode = WTF::move(style);
-    }
-    RefPtr<DocumentFragment> transformToFragment(Document& callerDocument, Node& source, Document& ouputDocument);
-    RefPtr<Document> transformToDocument(Document& callerDocument, Node& source);
+    void importStylesheet(Node& style) { m_stylesheetRootNode.set(*this, &style); }
+    DocumentFragment* transformToFragment(Document& callerDocument, Node& source, Document& ouputDocument);
+    Document* transformToDocument(Document& callerDocument, Node& source);
     
     void setParameter(const String& namespaceURI, const String& localName, const String& value);
     String getParameter(const String& namespaceURI, const String& localName) const;
@@ -73,11 +76,13 @@ public:
 
     using ParameterMap = HashMap<String, String>;
 
+    template<typename Visitor> void visitGCMembers(Visitor& visitor) const { m_stylesheetRootNode.visit(visitor, *this); }
+
 private:
-    XSLTProcessor() = default;
+    XSLTProcessor();
 
     RefPtr<XSLStyleSheet> m_stylesheet;
-    RefPtr<Node> m_stylesheetRootNode;
+    GCMember<Node> m_stylesheetRootNode;
     ParameterMap m_parameters;
 };
 

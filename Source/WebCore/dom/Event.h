@@ -27,10 +27,10 @@
 #include <WebCore/EventInit.h>
 #include <WebCore/EventInterfaces.h>
 #include <WebCore/EventOptions.h>
-#include <WebCore/ScriptWrappable.h>
-#include <wtf/Lock.h>
+#include <WebCore/GCAllocation.h>
+#include <WebCore/GCMember.h>
+#include <WebCore/GCObject.h>
 #include <wtf/MonotonicTime.h>
-#include <wtf/RefCountedAndCanMakeWeakPtr.h>
 #include <wtf/TypeCasts.h>
 #include <wtf/WeakPtr.h>
 #include <wtf/text/AtomString.h>
@@ -41,6 +41,7 @@ class TextStream;
 
 namespace JSC {
 class JSGlobalObject;
+struct ClassInfo;
 }
 
 namespace WebCore {
@@ -49,9 +50,11 @@ class EventPath;
 class EventTarget;
 class ScriptExecutionContext;
 
-class Event : public ScriptWrappable, public RefCountedAndCanMakeWeakPtr<Event> {
-    WTF_MAKE_TZONE_ALLOCATED(Event);
+class Event : public GCObjectAndCanMakeWeakPtr<Event> {
+    WEBCORE_MAKE_GC_ALLOCATED(Event);
 public:
+    using GCRootType = Event;
+
     using IsTrusted = EventIsTrusted;
     using CanBubble = EventCanBubble;
     using IsCancelable = EventIsCancelable;
@@ -64,9 +67,9 @@ public:
         BUBBLING_PHASE = 3
     };
 
-    WEBCORE_EXPORT static Ref<Event> create(const AtomString& type, CanBubble, IsCancelable, IsComposed = IsComposed::No);
-    static Ref<Event> createForBindings();
-    static Ref<Event> create(const AtomString& type, const EventInit&, IsTrusted = IsTrusted::No);
+    WEBCORE_EXPORT static Event& create(const AtomString& type, CanBubble, IsCancelable, IsComposed = IsComposed::No);
+    static Event& createForBindings();
+    static Event& create(const AtomString& type, const EventInit&, IsTrusted = IsTrusted::No);
 
     virtual ~Event();
 
@@ -80,10 +83,11 @@ public:
     enum EventInterfaceType interfaceType() const { return static_cast<enum EventInterfaceType>(m_eventInterface); }
 
     EventTarget* target() const LIFETIME_BOUND { return m_target.get(); }
-    void setTarget(RefPtr<EventTarget>&&);
+    void setTarget(EventTarget*);
+    void setTarget(Ref<EventTarget>&&);
 
     EventTarget* currentTarget() const LIFETIME_BOUND { return m_currentTarget.get(); }
-    void setCurrentTarget(RefPtr<EventTarget>&&, std::optional<bool> isInShadowTree = std::nullopt);
+    void setCurrentTarget(EventTarget*, std::optional<bool> isInShadowTree = std::nullopt);
     bool currentTargetIsInShadowTree() const { return m_currentTargetIsInShadowTree; }
 
     unsigned short eventPhase() const { return m_eventPhase; }
@@ -97,7 +101,7 @@ public:
     MonotonicTime timeStamp() const { return m_createTime; }
 
     NODELETE void setEventPath(const EventPath&);
-    Vector<Ref<EventTarget>> composedPath(JSC::JSGlobalObject&) const;
+    Vector<GCPersistent<EventTarget>> composedPath(JSC::JSGlobalObject&) const;
 
     void stopPropagation() { m_propagationStopped = true; }
     void stopImmediatePropagation() { m_immediatePropagationStopped = true; }
@@ -142,7 +146,7 @@ public:
     bool isBeingDispatched() const { return eventPhase(); }
 
     virtual EventTarget* relatedTarget() const { return nullptr; }
-    virtual void setRelatedTarget(RefPtr<EventTarget>&&) { }
+    virtual void setRelatedTarget(EventTarget*) { }
 
     virtual String debugDescription() const;
 
@@ -151,7 +155,7 @@ public:
 
     bool isTrustedForBindings() const { return m_isTrusted || m_isTrustedForBindingsOnly; }
 
-    template<typename Visitor> void visitInGCThread(Visitor&);
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
 
 protected:
     explicit Event(enum EventInterfaceType, IsTrusted = IsTrusted::No);
@@ -192,17 +196,27 @@ private:
 
     unsigned m_eventInterface : 7 { 0 };
 
-    Lock m_targetLock;
-
     AtomString m_type;
 
-    RefPtr<EventTarget> m_currentTarget;
-    SingleThreadWeakPtr<const EventPath> m_eventPath;
-    RefPtr<EventTarget> m_target;
+    GCMember<EventTarget> m_currentTarget;
+    SUPPRESS_UNCOUNTED_MEMBER const EventPath* m_eventPath { nullptr };
+    GCMember<EventTarget> m_target;
     MonotonicTime m_createTime;
 
-    RefPtr<Event> m_underlyingEvent;
+    GCMember<Event> m_underlyingEvent;
 };
+
+#if !ASSERT_ENABLED && ASSERT_WITH_SECURITY_IMPLICATION_DISABLED
+static_assert(sizeof(Event) <= 80, "Event should stay small: its cell is 16 + sizeof(Event), rounded up to 16");
+#endif
+
+template<typename Visitor>
+void Event::visitGCMembers(Visitor& visitor) const
+{
+    m_target.visit(visitor, *this);
+    m_currentTarget.visit(visitor, *this);
+    m_underlyingEvent.visit(visitor, *this);
+}
 
 inline void Event::preventDefault()
 {
@@ -231,6 +245,15 @@ inline void Event::setCancelBubble(bool cancel)
 }
 
 WEBCORE_EXPORT WTF::TextStream& operator<<(WTF::TextStream&, const Event&);
+
+class EventAllocationScope : public GCDOMVMScope {
+public:
+    WEBCORE_EXPORT explicit EventAllocationScope(JSC::JSGlobalObject&);
+};
+
+#if ASSERT_ENABLED
+WEBCORE_EXPORT const JSC::ClassInfo* expectedJSClassInfoForEventInterface(EventInterfaceType);
+#endif
 
 } // namespace WebCore
 

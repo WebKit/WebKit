@@ -28,6 +28,7 @@
 #include <wtf/DebugHeap.h>
 #include <wtf/MallocCommon.h>
 #include <wtf/StdLibExtras.h>
+#include <wtf/TypeTraits.h>
 
 // Enable USE(LIBPAS)
 // FIXME: Replaces uses of `#if !USE(SYSTEM_MALLOC) \n #if BUSE(LIBPAS)` with `#if USE(LIBPAS)`
@@ -461,12 +462,20 @@ inline constexpr bool allowCompactPointers()
     // We want to support compact pointers to incomplete types too, so AllowCompactPointers can be
     // specialized on their pointer type. This is mostly accomplished using the above
     // WTF_ALLOW_COMPACT_POINTERS_TO_INCOMPLETE_TYPE macro, which must precede any compact pointer to the type.
-    if constexpr (AllowCompactPointers<std::remove_cv_t<std::remove_pointer_t<T>>*>::value)
-        return true;
-    else if constexpr (WTF::IsTypeComplete<std::remove_pointer_t<T>>)
-        return std::remove_pointer_t<T>::allowCompactPointers;
-    else
+    using BareT = std::remove_cv_t<std::remove_pointer_t<T>>;
+    if constexpr (WTF::IsGCAllocatedType<BareT>::value)
         return false;
+    else if constexpr (requires { sizeof(BareT); }) {
+        if constexpr (WTF::HasGCAllocatedMarker<BareT>)
+            return false;
+        else if constexpr (AllowCompactPointers<BareT*>::value)
+            return true;
+        else if constexpr (requires { BareT::allowCompactPointers; })
+            return BareT::allowCompactPointers;
+        else
+            return false;
+    } else
+        return AllowCompactPointers<BareT*>::value;
 }
 
 using WTF::FastAlignedMalloc;

@@ -43,14 +43,14 @@ using namespace HTMLNames;
 bool BaseTextInputType::patternMismatch(StringView value) const
 {
     ASSERT(element());
-    Ref element = *this->element();
-    const AtomString& rawPattern = element->attributeWithoutSynchronization(patternAttr);
+    auto& element = *this->element();
+    AtomString rawPattern = element.attributeWithoutSynchronization(patternAttr);
     if (rawPattern.isNull() || value.isEmpty())
         return false;
 
     JSC::Yarr::RegularExpression regex(rawPattern, { JSC::Yarr::Flags::UnicodeSets }, JSC::Yarr::MatchMode::EntireInput);
     if (!regex.isValid()) {
-        protect(element->document())->addConsoleMessage(MessageSource::Other, MessageLevel::Warning, makeString("Pattern attribute value '"_s, rawPattern, "' is not a valid regular expression."_s));
+        element.document().addConsoleMessage(MessageSource::Other, MessageLevel::Warning, makeString("Pattern attribute value '"_s, rawPattern, "' is not a valid regular expression."_s));
         return false;
     }
 
@@ -61,7 +61,7 @@ bool BaseTextInputType::patternMismatch(StringView value) const
         return matchOffset || matchLength != valueLength;
     };
 
-    if (isEmailField() && element->multiple()) {
+    if (isEmailField() && element.multiple()) {
         for (auto splitValue : value.split(',')) {
             if (valuePatternMismatch(splitValue))
                 return true;

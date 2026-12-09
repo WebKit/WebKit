@@ -46,7 +46,7 @@ class ElementData : public RefCounted<ElementData> {
 public:
     // Override RefCounted's deref() to ensure operator delete is called on
     // the appropriate subclass type.
-    void deref();
+    void deref() const;
 
     static const unsigned attributeNotFound = static_cast<unsigned>(-1);
 
@@ -140,7 +140,7 @@ private:
     friend class SVGElement;
     friend class HTMLImageElement;
 
-    void destroy();
+    void destroy() const;
 
     const Attribute* attributeBase() const;
     std::span<const Attribute> attributeSpan() const { return unsafeMakeSpan(attributeBase(), length()); }
@@ -193,7 +193,7 @@ public:
     AttributeVector m_attributeVector;
 };
 
-inline void ElementData::deref()
+inline void ElementData::deref() const
 {
     if (!derefBase())
         return;

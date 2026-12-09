@@ -444,8 +444,8 @@ WebKitDOMHTMLFormElement* webkit_dom_html_object_element_get_form(WebKitDOMHTMLO
     WebCore::JSMainThreadNullState state;
     g_return_val_if_fail(WEBKIT_DOM_IS_HTML_OBJECT_ELEMENT(self), 0);
     WebCore::HTMLObjectElement* item = WebKit::core(self);
-    RefPtr<WebCore::HTMLFormElement> gobjectResult = WTF::getPtr(item->form());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::HTMLFormElement* gobjectResult = WTF::getPtr(item->form());
+    return WebKit::kit(gobjectResult);
 }
 
 gchar* webkit_dom_html_object_element_get_code(WebKitDOMHTMLObjectElement* self)
@@ -731,8 +731,8 @@ WebKitDOMDocument* webkit_dom_html_object_element_get_content_document(WebKitDOM
     WebCore::JSMainThreadNullState state;
     g_return_val_if_fail(WEBKIT_DOM_IS_HTML_OBJECT_ELEMENT(self), 0);
     WebCore::HTMLObjectElement* item = WebKit::core(self);
-    RefPtr<WebCore::Document> gobjectResult = WTF::getPtr(item->contentDocument());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::Document* gobjectResult = WTF::getPtr(item->contentDocument());
+    return WebKit::kit(gobjectResult);
 }
 
 G_GNUC_END_IGNORE_DEPRECATIONS;

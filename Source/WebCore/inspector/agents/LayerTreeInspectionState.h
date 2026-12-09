@@ -27,6 +27,7 @@
 
 #include <JavaScriptCore/InspectorBackendDispatcher.h>
 #include <JavaScriptCore/InspectorProtocolObjects.h>
+#include <WebCore/GCWeak.h>
 #include <wtf/Function.h>
 #include <wtf/HashMap.h>
 #include <wtf/InlineWeakPtr.h>
@@ -81,8 +82,8 @@ private:
     HashMap<const RenderLayer*, Inspector::Protocol::LayerTree::LayerId> m_documentLayerToIdMap;
     HashMap<Inspector::Protocol::LayerTree::LayerId, InlineWeakPtr<const RenderLayer>> m_idToLayer;
 
-    WeakHashMap<PseudoElement, Inspector::Protocol::LayerTree::PseudoElementId, WeakPtrImplWithEventTargetData> m_pseudoElementToIdMap;
-    HashMap<Inspector::Protocol::LayerTree::PseudoElementId, WeakPtr<PseudoElement, WeakPtrImplWithEventTargetData>> m_idToPseudoElement;
+    GCWeakHashMap<PseudoElement, Inspector::Protocol::LayerTree::PseudoElementId, WeakPtrImplWithEventTargetData> m_pseudoElementToIdMap;
+    HashMap<Inspector::Protocol::LayerTree::PseudoElementId, GCWeak<PseudoElement, WeakPtrImplWithEventTargetData>> m_idToPseudoElement;
 };
 
 } // namespace WebCore

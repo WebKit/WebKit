@@ -26,11 +26,13 @@
 #pragma once
 
 #include "Document.h"
+#include <wtf/ForbidHeapAllocation.h>
 
 namespace WebCore {
 
 class ThrowOnDynamicMarkupInsertionCountIncrementer {
     WTF_MAKE_NONCOPYABLE(ThrowOnDynamicMarkupInsertionCountIncrementer);
+    WTF_FORBID_HEAP_ALLOCATION_ALLOWING_PLACEMENT_NEW;
 public:
     explicit ThrowOnDynamicMarkupInsertionCountIncrementer(Document& document)
         : m_document(document)
@@ -40,12 +42,12 @@ public:
 
     ~ThrowOnDynamicMarkupInsertionCountIncrementer()
     {
-        ASSERT(m_document->m_throwOnDynamicMarkupInsertionCount);
-        --m_document->m_throwOnDynamicMarkupInsertionCount;
+        ASSERT(m_document.m_throwOnDynamicMarkupInsertionCount);
+        --m_document.m_throwOnDynamicMarkupInsertionCount;
     }
 
 private:
-    const Ref<Document> m_document;
+    Document& m_document;
 };
     
 } // namespace WebCore

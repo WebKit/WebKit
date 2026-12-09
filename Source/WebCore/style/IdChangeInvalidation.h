@@ -31,8 +31,9 @@
 namespace WebCore::Style {
 
 class IdChangeInvalidation {
+    WTF_FORBID_HEAP_ALLOCATION;
 public:
-    IdChangeInvalidation(Ref<Element>&&, const AtomString& oldId, const AtomString& newId);
+    IdChangeInvalidation(Element&, const AtomString& oldId, const AtomString& newId);
     ~IdChangeInvalidation();
 
 private:
@@ -41,15 +42,15 @@ private:
     void invalidateAfterChange();
 
     const bool m_isEnabled;
-    const Ref<Element> m_element;
+    Element& m_element;
 
     Invalidator::MatchElementRuleSets m_beforeChangeRuleSets;
     Invalidator::MatchElementRuleSets m_afterChangeRuleSets;
 };
 
-inline IdChangeInvalidation::IdChangeInvalidation(Ref<Element>&& element, const AtomString& oldId, const AtomString& newId)
-    : m_isEnabled(element->needsStyleInvalidation())
-    , m_element(WTF::move(element))
+inline IdChangeInvalidation::IdChangeInvalidation(Element& element, const AtomString& oldId, const AtomString& newId)
+    : m_isEnabled(element.needsStyleInvalidation())
+    , m_element(element)
 {
     if (!m_isEnabled)
         return;

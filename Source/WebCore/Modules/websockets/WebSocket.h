@@ -52,7 +52,7 @@ class SecurityOrigin;
 class ThreadableWebSocketChannel;
 template<typename> class ExceptionOr;
 
-class WebSocket final : public RefCounted<WebSocket>, public EventTarget, public ActiveDOMObject, public CanMakeThreadSafeCheckedPtr<WebSocket>, private WebSocketChannelClient {
+class WebSocket final : public RefCounted<WebSocket>, public ScriptWrappableEventTarget, public ActiveDOMObject, public CanMakeThreadSafeCheckedPtr<WebSocket>, private WebSocketChannelClient {
     WTF_MAKE_TZONE_ALLOCATED(WebSocket);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(WebSocket);
 public:

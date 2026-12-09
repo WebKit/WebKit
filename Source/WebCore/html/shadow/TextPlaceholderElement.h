@@ -32,10 +32,9 @@ namespace WebCore {
 class LayoutSize;
 
 class TextPlaceholderElement final : public HTMLDivElement {
-    WTF_MAKE_TZONE_ALLOCATED(TextPlaceholderElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(TextPlaceholderElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(TextPlaceholderElement);
 public:
-    static Ref<TextPlaceholderElement> create(Document&, const LayoutSize&);
+    static TextPlaceholderElement& create(Document&, const LayoutSize&);
 
 private:
     explicit TextPlaceholderElement(Document&, const LayoutSize&);

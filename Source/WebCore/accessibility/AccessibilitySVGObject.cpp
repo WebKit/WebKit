@@ -34,6 +34,8 @@
 #include "AccessibilityObjectInlines.h"
 #include "ElementChildIteratorInlines.h"
 #include "ElementInlines.h"
+#include "GCRootedContainers.h"
+#include "GCWeak.h"
 #include "HTMLNames.h"
 #include "RenderIterator.h"
 #include "RenderObject.h"
@@ -80,7 +82,7 @@ Ref<AccessibilitySVGObject> AccessibilitySVGObject::create(AXID axID, Element& e
 
 AccessibilityObject* AccessibilitySVGObject::targetForUseElement() const
 {
-    RefPtr use = dynamicDowncast<SVGUseElement>(element());
+    auto* use = dynamicDowncast<SVGUseElement>(element());
     if (!use)
         return nullptr;
 
@@ -88,7 +90,7 @@ AccessibilityObject* AccessibilitySVGObject::targetForUseElement() const
     if (href.isEmpty())
         href = getAttribute(HTMLNames::hrefAttr);
 
-    auto target = SVGURIReference::targetElementFromIRIString(href, Ref { use->treeScopeForSVGReferences() });
+    auto target = SVGURIReference::targetElementFromIRIString(href, use->treeScopeForSVGReferences());
     CheckedPtr cache = axObjectCache();
     return cache ? cache->getOrCreate(target.element.get()) : nullptr;
 }
@@ -124,7 +126,7 @@ void AccessibilitySVGObject::alternativeText(Vector<AccessibilityText>& textOrde
 
 auto AccessibilitySVGObject::matchingTitleAndDescChildren() const -> MatchingLanguageChildren
 {
-    RefPtr element = this->element();
+    auto* element = this->element();
     if (!element)
         return { };
 
@@ -132,30 +134,30 @@ auto AccessibilitySVGObject::matchingTitleAndDescChildren() const -> MatchingLan
     // then do language matching with a single languageIncludingAncestors() call.
     // This is an optimization based on a profile taken on Speedometer.
     Vector<RefPtr<StringImpl>> titleLangs;
-    Vector<Element*> titleElements;
-    RefPtr<Element> titleFallback;
+    GCRootedVector<Element*> titleElements;
+    Element* titleFallback = nullptr;
     bool hasTitleWithLang = false;
     Vector<RefPtr<StringImpl>> descLangs;
-    Vector<Element*> descElements;
-    RefPtr<Element> descFallback;
+    GCRootedVector<Element*> descElements;
+    Element* descFallback = nullptr;
     bool hasDescWithLang = false;
 
-    for (Ref child : childrenOfType<SVGElement>(*element)) {
-        const auto& lang = child->attributeWithoutSynchronization(SVGNames::langAttr);
-        if (is<SVGTitleElement>(child.get())) {
+    for (auto& child : childrenOfType<SVGElement>(*element)) {
+        const auto& lang = child.attributeWithoutSynchronization(SVGNames::langAttr);
+        if (is<SVGTitleElement>(child)) {
             titleLangs.append(lang.impl());
-            titleElements.append(const_cast<Element*>(static_cast<const Element*>(child.ptr())));
+            titleElements.append(const_cast<Element*>(static_cast<const Element*>(&child)));
             if (lang.isEmpty()) {
                 if (!titleFallback)
-                    titleFallback = child.ptr();
+                    titleFallback = &child;
             } else
                 hasTitleWithLang = true;
-        } else if (is<SVGDescElement>(child.get())) {
+        } else if (is<SVGDescElement>(child)) {
             descLangs.append(lang.impl());
-            descElements.append(const_cast<Element*>(static_cast<const Element*>(child.ptr())));
+            descElements.append(const_cast<Element*>(static_cast<const Element*>(&child)));
             if (lang.isEmpty()) {
                 if (!descFallback)
-                    descFallback = child.ptr();
+                    descFallback = &child;
             } else
                 hasDescWithLang = true;
         }
@@ -164,13 +166,13 @@ auto AccessibilitySVGObject::matchingTitleAndDescChildren() const -> MatchingLan
     // If no child has a lang attribute, language matching can't improve on the
     // fallback. Skip the expensive languageIncludingAncestors() and NSLocale calls.
     if (!hasTitleWithLang && !hasDescWithLang)
-        return { WTF::move(titleFallback), WTF::move(descFallback) };
+        return { titleFallback, descFallback };
 
     String languageCode = languageIncludingAncestors();
     if (languageCode.isEmpty())
         languageCode = defaultLanguage();
 
-    auto matchInList = [&](Vector<RefPtr<StringImpl>>& langs, Vector<Element*>& elements, RefPtr<Element>& fallback) -> RefPtr<Element> {
+    auto matchInList = [&](Vector<RefPtr<StringImpl>>& langs, GCRootedVector<Element*>& elements, Element* fallback) -> Element* {
         bool exactMatch;
         size_t index = indexOfBestMatchingLanguageInList(languageCode.impl(), langs, exactMatch);
         if (index < langs.size())
@@ -178,9 +180,9 @@ auto AccessibilitySVGObject::matchingTitleAndDescChildren() const -> MatchingLan
         return fallback;
     };
 
-    RefPtr titleChild = hasTitleWithLang ? matchInList(titleLangs, titleElements, titleFallback) : WTF::move(titleFallback);
-    RefPtr descChild = hasDescWithLang ? matchInList(descLangs, descElements, descFallback) : WTF::move(descFallback);
-    return { WTF::move(titleChild), WTF::move(descChild) };
+    auto* titleChild = hasTitleWithLang ? matchInList(titleLangs, titleElements, titleFallback) : titleFallback;
+    auto* descChild = hasDescWithLang ? matchInList(descLangs, descElements, descFallback) : descFallback;
+    return { titleChild, descChild };
 }
 
 String AccessibilitySVGObject::descriptionFromTitleChild(Element* titleChild) const
@@ -196,19 +198,19 @@ String AccessibilitySVGObject::descriptionFromTitleChild(Element* titleChild) co
             return result;
     }
 
-    RefPtr element = this->element();
-    if (is<SVGAElement>(element.get())) {
+    auto* element = this->element();
+    if (is<SVGAElement>(element)) {
         const auto& xlinkTitle = element->attributeWithoutSynchronization(XLinkNames::titleAttr);
         if (!xlinkTitle.isEmpty())
             return xlinkTitle;
     }
 
-    if (RefPtr target = targetForUseElement()) {
+    if (RefPtr target = targetForUseElement(); target && element) {
         // Avoid infinite recursion from circular <use> references by tracking ones we're currently resolving.
-        static NeverDestroyed<HashSet<Element*>> elementsResolvingDescription;
-        if (elementsResolvingDescription->add(element.get()).isNewEntry) {
+        static NeverDestroyed<GCWeakHashSet<Element, WeakPtrImplWithEventTargetData>> elementsResolvingDescription;
+        if (elementsResolvingDescription->add(*element).isNewEntry) {
             auto result = target->description();
-            elementsResolvingDescription->remove(element.get());
+            elementsResolvingDescription->remove(*element);
             return result;
         }
     }
@@ -225,7 +227,7 @@ String AccessibilitySVGObject::descriptionFromTitleChild(Element* titleChild) co
 String AccessibilitySVGObject::helpTextFromChildren(Element* titleChild, Element* descChild, const String& descriptionText) const
 {
     // Priority per SVG AAM: aria-describedby, desc child, use target, title child (if != description).
-    RefPtr element = this->element();
+    auto* element = this->element();
     if (!element)
         return { };
 
@@ -241,10 +243,10 @@ String AccessibilitySVGObject::helpTextFromChildren(Element* titleChild, Element
 
     if (RefPtr target = targetForUseElement()) {
         // Avoid infinite recursion from circular <use> references by tracking ones we're currently resolving.
-        static NeverDestroyed<HashSet<Element*>> elementsResolvingHelpText;
-        if (elementsResolvingHelpText->add(element.get()).isNewEntry) {
+        static NeverDestroyed<GCWeakHashSet<Element, WeakPtrImplWithEventTargetData>> elementsResolvingHelpText;
+        if (elementsResolvingHelpText->add(*element).isNewEntry) {
             auto result = target->helpText();
-            elementsResolvingHelpText->remove(element.get());
+            elementsResolvingHelpText->remove(*element);
             return result;
         }
     }
@@ -273,7 +275,7 @@ String AccessibilitySVGObject::helpText() const
 
 bool AccessibilitySVGObject::hasTitleOrDescriptionChild() const
 {
-    RefPtr element = this->element();
+    auto* element = this->element();
     if (!element)
         return false;
 
@@ -368,7 +370,7 @@ AccessibilityRole AccessibilitySVGObject::determineAccessibilityRole()
     if (m_ariaRole != AccessibilityRole::Unknown)
         return m_ariaRole;
 
-    RefPtr element = this->element();
+    auto* element = this->element();
     if (is<SVGGElement>(element)) {
         // https://w3c.github.io/svg-aam/#include_elements
         // g elements are generic (like a div) unless they have a name or is focusable.
@@ -421,7 +423,7 @@ bool AccessibilitySVGObject::isRootWithAccessibleContent() const
     if (!isAccessibilitySVGRoot())
         return false;
 
-    RefPtr rootElement = this->element();
+    auto* rootElement = this->element();
     if (!rootElement)
         return false;
 
@@ -443,16 +445,16 @@ bool AccessibilitySVGObject::isRootWithAccessibleContent() const
         return false;
     };
 
-    RefPtr svgRootElement = dynamicDowncast<SVGElement>(*rootElement);
+    auto* svgRootElement = dynamicDowncast<SVGElement>(*rootElement);
     if (svgRootElement && isAccessibleSVGElement(*svgRootElement))
         return true;
 
     // This SVG hierarchy is accessible if any of its descendants is accessible.
-    for (const Ref descendant : descendantsOfType<SVGElement>(*rootElement)) {
+    for (auto& descendant : descendantsOfType<SVGElement>(*rootElement)) {
         // The root's own <title> and <desc> name and describe the image; they are not content.
-        if ((is<SVGTitleElement>(descendant) || is<SVGDescElement>(descendant)) && descendant->parentNode() == rootElement.get())
+        if ((is<SVGTitleElement>(descendant) || is<SVGDescElement>(descendant)) && descendant.parentNode() == rootElement)
             continue;
-        if (isAccessibleSVGElement(descendant.get()))
+        if (isAccessibleSVGElement(descendant))
             return true;
     }
 

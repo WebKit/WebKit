@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include <WebCore/GCOwnedRef.h>
 #include <WebCore/LayoutRect.h>
 #include <WebCore/PlatformLayerIdentifier.h>
 #include <WebCore/Position.h>
@@ -1062,6 +1063,9 @@ public:
 
     void destroy();
 
+    static void enableNodeTrackingForGCVerification();
+    static void forEachNodeOfLiveRendererForGCVerification(const ScopedLambda<void(const Node&)>&);
+
     // Virtual function helpers for the deprecated Flexible Box Layout (display: -webkit-box).
     bool isRenderDeprecatedFlexibleBox() const { return m_type == RenderObject::Type::DeprecatedFlexibleBox; }
     // Virtual function helper for the new FlexibleBox Layout (display: -webkit-flex).
@@ -1107,7 +1111,7 @@ public:
         bool isShowingImageVisibly(const Style::Image&) const override final;
         bool isShowingImageVisiblyInDocument(const Style::Image&, const Document&) const override final;
         bool allowsImageAnimation(const Style::Image&) const override final;
-        void collectElementsShowingImage(const Style::Image&, HashSet<Ref<Element>>&) const override final;
+        void collectElementsShowingImage(const Style::Image&, HashSet<GCPersistent<Element>>&) const final;
 
         explicit StyleImageClient(RenderObject&);
 
@@ -1208,6 +1212,8 @@ private:
     void setHadSkippedLayout(bool b) { m_stateBitfields.setFlag(StateFlag::WasSkippedDuringLastLayoutDueToContentVisibility, b); }
 
     bool hasRareData() const { return m_stateBitfields.hasFlag(StateFlag::HasRareData); }
+
+    void willBeDestroyedAndForgetNode();
 
 #if ASSERT_ENABLED
     void setNeedsLayoutIsForbidden(bool flag) const { m_setNeedsLayoutForbidden = flag; }
@@ -1324,7 +1330,7 @@ private:
 
     StateBitfields m_stateBitfields;
 
-    WeakRef<Node, WeakPtrImplWithEventTargetData> m_node;
+    SUPPRESS_UNTRACED_GC_MEMBER GCOwnedPtr<Node> m_node;
 
     SingleThreadWeakPtr<RenderElement> m_parent;
     SingleThreadPackedWeakPtr<RenderObject> m_previous;

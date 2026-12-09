@@ -66,6 +66,9 @@ template<typename T, typename PtrTraits>
 class CheckedPtr {
     WTF_DEPRECATED_MAKE_FAST_ALLOCATED(CheckedPtr);
 public:
+#if !defined(WTF_ALLOW_LEGACY_GC_WEAKREF_FOR_WEBKIT_ADDITIONS)
+    static_assert(!WTF::IsGCAllocatedType<std::remove_cv_t<T>>::value, "CheckedPtr<T> cannot be used with GC-allocated types; use raw T* on stack, GCMember<T> in GC objects, GCPersistent<T>/RefPtr<T> in non-GC objects, or GCWeak<T>.");
+#endif
 
     NODELETE constexpr CheckedPtr()
         : m_ptr(nullptr)
@@ -78,6 +81,10 @@ public:
     ALWAYS_INLINE CheckedPtr(T* ptr)
         : m_ptr { ptr }
     {
+#if !defined(WTF_ALLOW_LEGACY_GC_WEAKREF_FOR_WEBKIT_ADDITIONS)
+        if constexpr (requires { sizeof(std::remove_cv_t<T>); })
+            static_assert(!WTF::HasGCAllocatedMarker<T>, "CheckedPtr<T> cannot be used with GC-allocated types; use raw T* on stack, GCMember<T> in GC objects, GCPersistent<T>/RefPtr<T> in non-GC objects, or GCWeak<T>.");
+#endif
         refIfNotNull();
     }
 
@@ -142,8 +149,15 @@ public:
 
     ALWAYS_INLINE explicit operator bool() const { return PtrTraits::unwrap(m_ptr); }
 
-    ALWAYS_INLINE T* get() const LIFETIME_BOUND { return PtrTraits::unwrap(m_ptr); }
-    ALWAYS_INLINE operator T*() const LIFETIME_BOUND { return PtrTraits::unwrap(m_ptr); }
+    ALWAYS_INLINE T* get() const LIFETIME_BOUND
+    {
+#if !defined(WTF_ALLOW_LEGACY_GC_WEAKREF_FOR_WEBKIT_ADDITIONS)
+        if constexpr (requires { sizeof(std::remove_cv_t<T>); })
+            static_assert(!WTF::HasGCAllocatedMarker<T>, "CheckedPtr<T> cannot be used with GC-allocated types; use raw T* on stack, GCMember<T> in GC objects, GCPersistent<T>/RefPtr<T> in non-GC objects, or GCWeak<T>.");
+#endif
+        return PtrTraits::unwrap(m_ptr);
+    }
+    ALWAYS_INLINE operator T*() const LIFETIME_BOUND { return get(); }
     ALWAYS_INLINE T& operator*() const LIFETIME_BOUND { RELEASE_ASSERT(m_ptr); return *get(); }
     ALWAYS_INLINE T* operator->() const LIFETIME_BOUND { RELEASE_ASSERT(m_ptr); return get(); }
 
@@ -215,12 +229,20 @@ private:
 
     ALWAYS_INLINE void refIfNotNull()
     {
+#if !defined(WTF_ALLOW_LEGACY_GC_WEAKREF_FOR_WEBKIT_ADDITIONS)
+        if constexpr (requires { sizeof(std::remove_cv_t<T>); })
+            static_assert(!WTF::HasGCAllocatedMarker<T>, "CheckedPtr<T> cannot be used with GC-allocated types; use raw T* on stack, GCMember<T> in GC objects, GCPersistent<T>/RefPtr<T> in non-GC objects, or GCWeak<T>.");
+#endif
         if (T* ptr = PtrTraits::unwrap(m_ptr); ptr) [[likely]]
             ptr->incrementCheckedPtrCount();
     }
 
     ALWAYS_INLINE void derefIfNotNull()
     {
+#if !defined(WTF_ALLOW_LEGACY_GC_WEAKREF_FOR_WEBKIT_ADDITIONS)
+        if constexpr (requires { sizeof(std::remove_cv_t<T>); })
+            static_assert(!WTF::HasGCAllocatedMarker<T>, "CheckedPtr<T> cannot be used with GC-allocated types; use raw T* on stack, GCMember<T> in GC objects, GCPersistent<T>/RefPtr<T> in non-GC objects, or GCWeak<T>.");
+#endif
         if (T* ptr = PtrTraits::unwrap(m_ptr); ptr) [[likely]]
             ptr->decrementCheckedPtrCount();
     }

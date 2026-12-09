@@ -31,13 +31,13 @@ namespace WebCore {
 
 class RemoveNodeCommand : public SimpleEditCommand {
 public:
-    static Ref<RemoveNodeCommand> create(Ref<Node>&& node, ShouldAssumeContentIsAlwaysEditable shouldAssumeContentIsAlwaysEditable, EditAction editingAction = EditAction::Unspecified)
+    static Ref<RemoveNodeCommand> create(Node& node, ShouldAssumeContentIsAlwaysEditable shouldAssumeContentIsAlwaysEditable, EditAction editingAction = EditAction::Unspecified)
     {
-        return adoptRef(*new RemoveNodeCommand(WTF::move(node), shouldAssumeContentIsAlwaysEditable, editingAction));
+        return adoptRef(*new RemoveNodeCommand(node, shouldAssumeContentIsAlwaysEditable, editingAction));
     }
 
 private:
-    RemoveNodeCommand(Ref<Node>&&, ShouldAssumeContentIsAlwaysEditable, EditAction);
+    RemoveNodeCommand(Node&, ShouldAssumeContentIsAlwaysEditable, EditAction);
 
     void doApply() override;
     void doUnapply() override;
@@ -46,9 +46,9 @@ private:
     void getNodesInCommand(NodeSet&) override;
 #endif
 
-    const Ref<Node> m_node;
-    RefPtr<ContainerNode> m_parent;
-    RefPtr<Node> m_refChild;
+    const GCPersistent<Node> m_node;
+    GCPersistent<ContainerNode> m_parent;
+    GCPersistent<Node> m_refChild;
     ShouldAssumeContentIsAlwaysEditable m_shouldAssumeContentIsAlwaysEditable;
 };
 

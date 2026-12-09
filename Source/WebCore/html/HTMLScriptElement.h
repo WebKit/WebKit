@@ -35,10 +35,11 @@ class TrustedScriptURL;
 enum class RequestPriority : uint8_t;
 
 class HTMLScriptElement final : public HTMLElement, public ScriptElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLScriptElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLScriptElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLScriptElement);
 public:
-    static Ref<HTMLScriptElement> create(const QualifiedName&, Document&, bool wasInsertedByParser, bool alreadyStarted = false);
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
+    using GCWeakPtrBases = GCWeakPtrBaseList<ContextDestructionObserver>;
+    static HTMLScriptElement& create(const QualifiedName&, Document&, bool wasInsertedByParser, bool alreadyStarted = false);
 
     String text() const { return scriptContent(); }
     WEBCORE_EXPORT void setText(String&&);
@@ -62,8 +63,8 @@ public:
     ReferrerPolicy referrerPolicy() const final;
 
     // ActiveDOMObject
-    void ref() const final { HTMLElement::ref(); }
-    void deref() const final { HTMLElement::deref(); }
+    void ref() const final { }
+    void deref() const final { }
 
     static bool supports(StringView type) { return type == "classic"_s || type == "module"_s || type == "importmap"_s || type == "speculationrules"_s; }
 
@@ -106,14 +107,14 @@ private:
 
     bool isScriptPreventedByAttributes() const final;
 
-    Ref<Element> cloneElementWithoutAttributesAndChildren(Document&, CustomElementRegistry*) const final;
+    Element& cloneElementWithoutAttributesAndChildren(Document&, CustomElementRegistry*) const final;
 
     // EventTarget
     void eventListenersDidChange() final;
 
     using HTMLElement::scriptExecutionContext;
 
-    const std::unique_ptr<DOMTokenList> m_blockingList;
+    GCMember<DOMTokenList> m_blockingList;
     bool m_isRenderBlocking { false };
 };
 

@@ -31,25 +31,25 @@
 namespace WebCore {
 
 class CompositionEvent final : public UIEvent {
-    WTF_MAKE_TZONE_ALLOCATED(CompositionEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(CompositionEvent);
 public:
-    static Ref<CompositionEvent> create(const AtomString& type, RefPtr<WindowProxy>&& view, const String& data)
+    static CompositionEvent& create(const AtomString& type, RefPtr<WindowProxy>&& view, const String& data)
     {
-        return adoptRef(*new CompositionEvent(type, WTF::move(view), data));
+        return *new CompositionEvent(type, WTF::move(view), data);
     }
 
-    static Ref<CompositionEvent> createForBindings()
+    static CompositionEvent& createForBindings()
     {
-        return adoptRef(*new CompositionEvent);
+        return *new CompositionEvent;
     }
 
     struct Init : UIEventInit {
         String data;
     };
 
-    static Ref<CompositionEvent> create(const AtomString& type, Init&& initializer)
+    static CompositionEvent& create(const AtomString& type, Init&& initializer)
     {
-        return adoptRef(*new CompositionEvent(type, WTF::move(initializer)));
+        return *new CompositionEvent(type, WTF::move(initializer));
     }
 
     virtual ~CompositionEvent();

@@ -74,7 +74,7 @@ using namespace HTMLNames;
 static bool canLoadJavaScriptURL(HTMLFrameOwnerElement& ownerElement, const URL& url)
 {
     ASSERT(url.protocolIsJavaScript());
-    if (!protect(protect(ownerElement.document())->contentSecurityPolicy())->allowJavaScriptURLs(aboutBlankURL().string(), { }, url.string(), &ownerElement))
+    if (!protect(ownerElement.document().contentSecurityPolicy())->allowJavaScriptURLs(aboutBlankURL().string(), { }, url.string(), &ownerElement))
         return false;
     if (!ownerElement.canLoadScriptURL(url))
         return false;
@@ -113,7 +113,7 @@ void FrameLoader::SubframeLoader::createFrameIfNecessary(HTMLFrameOwnerElement& 
     if (!ownerElement.contentFrame())
         return;
 
-    if (RefPtr contentDocument = downcast<LocalFrame>(*ownerElement.contentFrame()).document())
+    if (auto* contentDocument = downcast<LocalFrame>(*ownerElement.contentFrame()).document())
         contentDocument->setReferrerPolicy(ownerElement.referrerPolicy());
 }
 
@@ -144,7 +144,7 @@ bool FrameLoader::SubframeLoader::resourceWillUsePlugin(const String& url, const
 
 bool FrameLoader::SubframeLoader::pluginIsLoadable(const URL& url, const HTMLPlugInElement& ownerElement, const String& mimeType) const
 {
-    if (RefPtr document = m_frame->document()) {
+    if (auto* document = m_frame->document()) {
         bool isFullMainFramePlugin = m_frame->isMainFrame() && is<PluginDocument>(m_frame->document());
         if (document->isSandboxed(SandboxFlag::Plugins) && !(isFullMainFramePlugin && ownerElement.shouldBypassCSPForPDFPlugin(mimeType)))
             return false;
@@ -230,13 +230,13 @@ bool FrameLoader::SubframeLoader::requestObject(HTMLPlugInElement& ownerElement,
     if (url.isEmpty() && mimeType.isEmpty())
         return false;
 
-    Ref document = ownerElement.document();
+    auto& document = ownerElement.document();
 
     URL completedURL;
     if (!url.isEmpty())
         completedURL = completeURL(url);
 
-    protect(document->contentSecurityPolicy())->upgradeInsecureRequestIfNeeded(completedURL, ContentSecurityPolicy::InsecureRequestType::Load);
+    protect(document.contentSecurityPolicy())->upgradeInsecureRequestIfNeeded(completedURL, ContentSecurityPolicy::InsecureRequestType::Load);
 
     // Historically, we haven't run javascript URLs in <embed> / <object> elements.
     if (completedURL.protocolIsJavaScript())
@@ -250,7 +250,7 @@ bool FrameLoader::SubframeLoader::requestObject(HTMLPlugInElement& ownerElement,
     bool useFallback;
     if (shouldUsePlugin(completedURL, mimeType, hasFallbackContent, useFallback)) {
         bool success = requestPlugin(ownerElement, completedURL, mimeType, paramNames, paramValues, useFallback);
-        logPluginRequest(protect(document->page()).get(), mimeType, completedURL);
+        logPluginRequest(protect(document.page()).get(), mimeType, completedURL);
         return success;
     }
 
@@ -262,10 +262,10 @@ bool FrameLoader::SubframeLoader::requestObject(HTMLPlugInElement& ownerElement,
 
 LocalFrame* FrameLoader::SubframeLoader::loadOrRedirectSubframe(HTMLFrameOwnerElement& ownerElement, const URL& requestURL, const AtomString& frameName, LockHistory lockHistory, LockBackForwardList lockBackForwardList)
 {
-    Ref initiatingDocument = ownerElement.document();
+    auto& initiatingDocument = ownerElement.document();
 
     URL upgradedRequestURL = requestURL;
-    protect(initiatingDocument->contentSecurityPolicy())->upgradeInsecureRequestIfNeeded(upgradedRequestURL, ContentSecurityPolicy::InsecureRequestType::Load);
+    protect(initiatingDocument.contentSecurityPolicy())->upgradeInsecureRequestIfNeeded(upgradedRequestURL, ContentSecurityPolicy::InsecureRequestType::Load);
 
     RefPtr frame = ownerElement.contentFrame();
     if (frame) {
@@ -274,7 +274,7 @@ LocalFrame* FrameLoader::SubframeLoader::loadOrRedirectSubframe(HTMLFrameOwnerEl
                 page->willChangeLocationInCompletelyLoadedSubframe();
         }
 
-        protect(frame->navigationScheduler())->scheduleLocationChange(initiatingDocument, protect(initiatingDocument->securityOrigin()), upgradedRequestURL, protect(m_frame->loader())->outgoingReferrer(), lockHistory, lockBackForwardList, NavigationHistoryBehavior::Auto, ReplaceIfNotCompletelyLoaded::No, DelayOwnerDocumentLoadEvent::Yes);
+        protect(frame->navigationScheduler())->scheduleLocationChange(initiatingDocument, protect(initiatingDocument.securityOrigin()), upgradedRequestURL, protect(m_frame->loader())->outgoingReferrer(), lockHistory, lockBackForwardList, NavigationHistoryBehavior::Auto, ReplaceIfNotCompletelyLoaded::No, DelayOwnerDocumentLoadEvent::Yes);
     } else
         frame = loadSubframe(ownerElement, upgradedRequestURL, frameName, protect(m_frame->loader())->outgoingReferrerURL());
 
@@ -288,9 +288,9 @@ LocalFrame* FrameLoader::SubframeLoader::loadOrRedirectSubframe(HTMLFrameOwnerEl
 RefPtr<LocalFrame> FrameLoader::SubframeLoader::loadSubframe(HTMLFrameOwnerElement& ownerElement, const URL& url, const AtomString& name, const URL& referrer)
 {
     Ref frame = m_frame;
-    Ref document = ownerElement.document();
+    auto& document = ownerElement.document();
 
-    if (!protect(document->securityOrigin())->canDisplay(url, OriginAccessPatternsForWebProcess::singleton())) {
+    if (!protect(document.securityOrigin())->canDisplay(url, OriginAccessPatternsForWebProcess::singleton())) {
         FrameLoader::reportLocalLoadFailed(frame.ptr(), url.string());
         return nullptr;
     }
@@ -307,15 +307,15 @@ RefPtr<LocalFrame> FrameLoader::SubframeLoader::loadSubframe(HTMLFrameOwnerEleme
         return nullptr;
 
     // Prevent initial empty document load from triggering load events.
-    document->incrementLoadEventDelayCount();
+    document.incrementLoadEventDelayCount();
 
     RefPtr subFrame = frame->loader().client().createFrame(name, ownerElement);
     if (!subFrame)  {
         frame->loader().checkCallImplicitClose();
-        document->decrementLoadEventDelayCount();
+        document.decrementLoadEventDelayCount();
         return nullptr;
     }
-    auto policy = resolveEmptyReferrerPolicy(ownerElement.referrerPolicy(), document->referrerPolicy());
+    auto policy = resolveEmptyReferrerPolicy(ownerElement.referrerPolicy(), document.referrerPolicy());
     // For any new (about:blank) browsing context, step 16 of
     // https://html.spec.whatwg.org/#creating-a-new-browsing-context requires
     // setting the referrer to "the serialization of creator's URL" — that is,
@@ -335,12 +335,12 @@ RefPtr<LocalFrame> FrameLoader::SubframeLoader::loadSubframe(HTMLFrameOwnerEleme
     if ((url.isAboutBlank() || url.isAboutSrcDoc()) && userContentProvider) {
         userContentProvider->userContentExtensionBackend().forEach([&] (const String& identifier, ContentExtensions::ContentExtension& extension) {
             if (RefPtr styleSheetContents = extension.globalDisplayNoneStyleSheet())
-                protect(protect(subFrame->document())->extensionStyleSheets())->maybeAddContentExtensionSheet(identifier, *styleSheetContents);
+                protect(subFrame->document()->extensionStyleSheets())->maybeAddContentExtensionSheet(identifier, *styleSheetContents);
         });
     }
 #endif
 
-    document->decrementLoadEventDelayCount();
+    document.decrementLoadEventDelayCount();
 
     // The frame's onload handler may have removed it from the document.
     if (!subFrame->tree().parent()) {
@@ -400,17 +400,17 @@ bool FrameLoader::SubframeLoader::loadPlugin(HTMLPlugInElement& pluginElement, c
     if (useFallback)
         return false;
 
-    Ref document = pluginElement.document();
+    auto& document = pluginElement.document();
     WeakPtr renderer = pluginElement.renderEmbeddedObject();
 
     // FIXME: This code should not depend on renderer!
     if (!renderer)
         return false;
 
-    RefPtr pluginDocument = dynamicDowncast<PluginDocument>(document);
+    auto* pluginDocument = dynamicDowncast<PluginDocument>(document);
     bool loadManually = pluginDocument && !m_containsPlugins && pluginDocument->shouldLoadPluginManually();
 
-    if (document->ownerElement() && document->settings().useImageDocumentForSubframePDF())
+    if (document.ownerElement() && document.settings().useImageDocumentForSubframePDF())
         loadManually = false;
 
     auto widget = protect(m_frame->loader().client())->createPlugin(pluginElement, url, paramNames, paramValues, mimeType, loadManually);
@@ -433,7 +433,7 @@ bool FrameLoader::SubframeLoader::loadPlugin(HTMLPlugInElement& pluginElement, c
 URL FrameLoader::SubframeLoader::completeURL(const String& url) const
 {
     ASSERT(m_frame->document());
-    return protect(m_frame->document())->encodingParseURL(url);
+    return m_frame->document()->encodingParseURL(url);
 }
 
 bool FrameLoader::SubframeLoader::shouldConvertInvalidURLsToBlank() const

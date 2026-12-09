@@ -24,11 +24,12 @@
 #include "HTMLParamElement.h"
 
 #include "HTMLNames.h"
+#include "JSHTMLParamElement.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLParamElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLParamElement);
 
 using namespace HTMLNames;
 
@@ -38,9 +39,9 @@ inline HTMLParamElement::HTMLParamElement(const QualifiedName& tagName, Document
     ASSERT(hasTagName(paramTag));
 }
 
-Ref<HTMLParamElement> HTMLParamElement::create(const QualifiedName& tagName, Document& document)
+HTMLParamElement& HTMLParamElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new HTMLParamElement(tagName, document));
+    return *new HTMLParamElement(tagName, document);
 }
 
 HTMLParamElement::~HTMLParamElement() = default;

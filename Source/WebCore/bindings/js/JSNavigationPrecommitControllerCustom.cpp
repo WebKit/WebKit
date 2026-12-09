@@ -27,14 +27,15 @@
 #include "JSNavigationPrecommitController.h"
 
 #include "NavigateEvent.h"
-#include "WebCoreOpaqueRootInlines.h"
+#include <JavaScriptCore/SlotVisitorInlines.h>
 
 namespace WebCore {
 
 template<typename Visitor>
 void JSNavigationPrecommitController::visitAdditionalChildrenInGCThread(Visitor& visitor)
 {
-    addWebCoreOpaqueRoot(visitor, &wrapped().event());
+    SUPPRESS_UNCOUNTED_ARG if (auto* event = wrapped().event())
+        visitor.appendUnbarriered(gcCell(*event));
 }
 
 DEFINE_VISIT_ADDITIONAL_CHILDREN_IN_GC_THREAD(JSNavigationPrecommitController);

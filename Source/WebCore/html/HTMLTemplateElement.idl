@@ -30,7 +30,6 @@
  */
 
 [
-    JSCustomMarkFunction,
     Exposed=Window
 ] interface HTMLTemplateElement : HTMLElement {
     readonly attribute DocumentFragment content;

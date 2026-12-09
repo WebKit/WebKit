@@ -26,16 +26,15 @@
 #pragma once
 
 #include "AbstractRange.h"
+#include "GCPersistent.h"
 #include "Highlight.h"
-#include <wtf/Ref.h>
-#include <wtf/RefPtr.h>
 #include <wtf/Vector.h>
 
 namespace WebCore {
 
 struct HighlightHitResult {
-    RefPtr<Highlight> highlight;
-    Vector<Ref<AbstractRange>> ranges;
+    GCPersistent<Highlight> highlight;
+    Vector<GCPersistent<AbstractRange>> ranges;
 };
 
 } // namespace WebCore

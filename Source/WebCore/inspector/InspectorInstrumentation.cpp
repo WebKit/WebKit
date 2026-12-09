@@ -259,22 +259,6 @@ void InspectorInstrumentation::didRemoveDOMNodeImpl(InstrumentingAgents& instrum
         cssAgent->didRemoveDOMNode(node);
 }
 
-void InspectorInstrumentation::willDestroyDOMNodeImpl(InstrumentingAgents& instrumentingAgents, Node& node)
-{
-    if (RefPtr frame = node.document().frame()) {
-        if (CheckedPtr frameDOMAgent = frame->inspectorController().instrumentingAgents().persistentFrameDOMAgent())
-            frameDOMAgent->willDestroyDOMNode(node);
-        if (CheckedPtr frameCSSAgent = frame->inspectorController().instrumentingAgents().enabledFrameCSSAgent())
-            frameCSSAgent->willDestroyDOMNode(node);
-    }
-    if (CheckedPtr pageDOMDebuggerAgent = instrumentingAgents.enabledPageDOMDebuggerAgent())
-        pageDOMDebuggerAgent->willDestroyDOMNode(node);
-    if (CheckedPtr domAgent = instrumentingAgents.persistentDOMAgent())
-        domAgent->willDestroyDOMNode(node);
-    if (CheckedPtr cssAgent = instrumentingAgents.enabledCSSAgent())
-        cssAgent->willDestroyDOMNode(node);
-}
-
 void InspectorInstrumentation::didChangeRendererForDOMNodeImpl(InstrumentingAgents& instrumentingAgents, Node& node)
 {
     if (CheckedPtr cssAgent = instrumentingAgents.enabledCSSAgent())
@@ -292,10 +276,10 @@ void InspectorInstrumentation::didAddOrRemoveScrollbarsImpl(InstrumentingAgents&
     CheckedPtr frameCSSAgent = instrumentingAgents.enabledFrameCSSAgent();
     if (!cssAgent && !frameCSSAgent)
         return;
-    RefPtr document = frameView.frame().document();
+    auto* document = frameView.frame().document();
     if (!document)
         return;
-    RefPtr documentElement = document->documentElement();
+    auto* documentElement = document->documentElement();
     if (!documentElement)
         return;
     if (cssAgent)
@@ -306,7 +290,7 @@ void InspectorInstrumentation::didAddOrRemoveScrollbarsImpl(InstrumentingAgents&
 
 void InspectorInstrumentation::didAddOrRemoveScrollbarsImpl(InstrumentingAgents& instrumentingAgents, RenderObject& renderer)
 {
-    RefPtr node = renderer.node();
+    auto* node = renderer.node();
     if (!node)
         return;
     if (CheckedPtr cssAgent = instrumentingAgents.enabledCSSAgent())
@@ -448,7 +432,7 @@ void InspectorInstrumentation::activeStyleSheetsUpdatedImpl(InstrumentingAgents&
 
 void InspectorInstrumentation::didMutateStyleSheetImpl(CSSStyleSheet& styleSheet, StyleSheetMutation mutation)
 {
-    RefPtr document = styleSheet.ownerDocument();
+    auto* document = styleSheet.ownerDocument();
     if (!document)
         document = styleSheet.constructorDocument();
     if (!document)
@@ -1180,6 +1164,9 @@ void InspectorInstrumentation::frameAttachedImpl(InstrumentingAgents& instrument
 
 void InspectorInstrumentation::frameDetachedFromParentImpl(InstrumentingAgents& instrumentingAgents, LocalFrame& frame)
 {
+    if (CheckedPtr domAgent = instrumentingAgents.persistentDOMAgent())
+        domAgent->frameDetachedFromParent(frame);
+
     if (CheckedPtr pageAgent = instrumentingAgents.enabledPageAgent())
         pageAgent->frameDetached(frame);
 
@@ -1225,7 +1212,7 @@ void InspectorInstrumentation::didCommitLoadImpl(InstrumentingAgents& instrument
             cssAgent->reset();
 
         if (CheckedPtr domAgent = instrumentingAgents.persistentDOMAgent())
-            domAgent->setDocument(protect(frame.document()));
+            domAgent->setDocument(frame.document());
 
         if (CheckedPtr layerTreeAgent = instrumentingAgents.enabledLayerTreeAgent())
             layerTreeAgent->reset();
@@ -1273,10 +1260,10 @@ void InspectorInstrumentation::didCommitLoadImpl(InstrumentingAgents& instrument
         animationAgent->frameNavigated(frame);
 
     if (CheckedPtr domAgent = instrumentingAgents.persistentDOMAgent())
-        domAgent->didCommitLoad(protect(frame.document()));
+        domAgent->didCommitLoad(frame.document());
 
-    if (RefPtr document = frame.document()) {
-        if (RefPtr frameOwner = document->ownerElement()) {
+    if (auto* document = frame.document()) {
+        if (auto* frameOwner = document->ownerElement()) {
             if (RefPtr parentFrame = frameOwner->document().frame()) {
                 if (CheckedPtr frameDOMAgent = parentFrame->inspectorController().instrumentingAgents().persistentFrameDOMAgent())
                     frameDOMAgent->frameOwnerContentFrameChanged(*frameOwner);
@@ -1560,7 +1547,7 @@ void InspectorInstrumentation::didEnqueueFirstContentfulPaintImpl(InstrumentingA
 void InspectorInstrumentation::didEnqueueLargestContentfulPaintImpl(InstrumentingAgents& instrumentingAgents, const LargestContentfulPaint& entry)
 {
     withTrackingPageOrFrameTimelineAgent(instrumentingAgents, [&](auto& timelineAgent) {
-        timelineAgent.didEnqueueLargestContentfulPaint(protect(entry.element()), entry.size());
+        timelineAgent.didEnqueueLargestContentfulPaint(entry.element(), entry.size());
     });
 }
 
@@ -1601,7 +1588,7 @@ void InspectorInstrumentation::didDispatchDOMStorageEventImpl(InstrumentingAgent
         if (frameDOMStorageAgent)
             return;
 
-        RefPtr document = frame.document();
+        auto* document = frame.document();
         if (!document || !document->securityOrigin().equal(securityOrigin))
             return;
 
@@ -1905,12 +1892,6 @@ void InspectorInstrumentation::didChangeStyleOriginatedAnimationPhaseImpl(Instru
         animationAgent->didChangeStyleOriginatedAnimationPhase(animation, previousPhase, phase);
 }
 
-void InspectorInstrumentation::willDestroyStyleOriginatedAnimationImpl(InstrumentingAgents& instrumentingAgents, StyleOriginatedAnimation& animation)
-{
-    if (CheckedPtr animationAgent = instrumentingAgents.trackingAnimationAgent())
-        animationAgent->willDestroyStyleOriginatedAnimation(animation);
-}
-
 void InspectorInstrumentation::didChangeWebAnimationNameImpl(InstrumentingAgents& instrumentingAgents, WebAnimation& animation)
 {
     if (CheckedPtr animationAgent = instrumentingAgents.enabledAnimationAgent())
@@ -2125,7 +2106,7 @@ InstrumentingAgents* InspectorInstrumentation::instrumentingAgentsForWebSocket(D
 // element moves to another document.
 InstrumentingAgents* InspectorInstrumentation::instrumentingAgentsForAnimationOf(KeyframeEffect& effect)
 {
-    RefPtr animation = effect.animation();
+    auto* animation = effect.animation();
     if (!animation)
         return nullptr;
     return instrumentingAgents(protect(animation->scriptExecutionContext()));

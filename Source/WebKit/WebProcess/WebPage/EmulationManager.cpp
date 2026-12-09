@@ -89,7 +89,7 @@ void EmulationManager::applyLocally()
         // listener can detach a frame later in this snapshot. Skip frames no longer in the page.
         if (!isFrameInPage(frame, *corePage))
             return;
-        if (RefPtr document = frame.document()) {
+        if (auto* document = frame.document()) {
             document->updateLayout();
             document->evaluateMediaQueriesAndReportChanges();
         }
@@ -111,7 +111,7 @@ void EmulationManager::applyLocally(WebCore::LocalFrame& frame)
     if (!m_overrides.emulatedMedia)
         return;
 
-    RefPtr document = frame.document();
+    auto* document = frame.document();
     if (!document)
         return;
 

@@ -352,8 +352,8 @@ bool DeferredPromise::handleTerminationExceptionIfNeeded(TopExceptionScope& scop
     auto* exception = scope.exception();
     VM& vm = scope.vm();
 
-    CheckedRef scriptExecutionContext = *lexicalGlobalObject.scriptExecutionContext();
-    if (CheckedPtr globalScope = dynamicDowncast<WorkerGlobalScope>(scriptExecutionContext)) {
+    Ref scriptExecutionContext = *lexicalGlobalObject.scriptExecutionContext();
+    if (RefPtr globalScope = dynamicDowncast<WorkerGlobalScope>(scriptExecutionContext)) {
         CheckedPtr scriptController = globalScope->script();
         bool terminatorCausedException = vm.isTerminationException(exception);
         if (terminatorCausedException || (scriptController && scriptController->isTerminatingExecution())) {

@@ -18,6 +18,12 @@ partial interface TestGlobalObject {
     attribute TestEventTargetConstructor TestEventTarget;
     attribute TestExceptionConstructor TestException;
     attribute TestExceptionSubclassConstructor TestExceptionSubclass;
+    attribute TestGCAllocatedConstructor TestGCAllocated;
+    attribute TestGCAllocatedDerivedConstructor TestGCAllocatedDerived;
+    attribute TestGCElementConstructor TestGCElement;
+    attribute TestGCNodeConstructor TestGCNode;
+    attribute TestGCNodeLegacyFactoryFunctionConstructor GCNodeImage;
+    attribute TestGCPartOfConstructor TestGCPartOf;
     attribute TestGenerateAddOpaqueRootConstructor TestGenerateAddOpaqueRoot;
     attribute TestGenerateIsReachableConstructor TestGenerateIsReachable;
     attribute TestGlobalObjectConstructor TestGlobalObject;

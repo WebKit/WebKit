@@ -22,6 +22,7 @@
 
 #include "ContainerNodeInlines.h"
 #include "DocumentView.h"
+#include "GCRootedContainers.h"
 #include "LegacyRenderSVGModelObjectInlines.h"
 #include "LegacyRenderSVGRoot.h"
 #include "RenderLayer.h"
@@ -31,6 +32,7 @@
 #include "SVGGraphicsElement.h"
 #include "SVGRenderingContext.h"
 #include "SVGResourcesCache.h"
+#include <ranges>
 #include <wtf/InlineWeakPtr.h>
 #include <wtf/SetForScope.h>
 #include <wtf/StackStats.h>
@@ -63,7 +65,7 @@ void LegacyRenderSVGResourceContainer::willBeDestroyed()
     SVGResourcesCache::resourceDestroyed(*this);
 
     if (m_registered) {
-        protect(treeScopeForSVGReferences())->removeSVGResource(m_id, *this);
+        treeScopeForSVGReferences().removeSVGResource(m_id, *this);
         m_registered = false;
     }
 
@@ -86,7 +88,7 @@ void LegacyRenderSVGResourceContainer::idChanged()
     removeAllClientsFromCacheAndMarkForInvalidation();
 
     // Remove old id, that is guaranteed to be present in cache.
-    protect(treeScopeForSVGReferences())->removeSVGResource(m_id, *this);
+    treeScopeForSVGReferences().removeSVGResource(m_id, *this);
     m_id = element().getIdAttribute();
 
     registerResource();
@@ -152,11 +154,11 @@ void LegacyRenderSVGResourceContainer::markAllClientLayersForInvalidation()
     if (m_clientLayers.computeIsEmpty())
         return;
 
-    Ref document = (*m_clientLayers.begin())->renderer().document();
-    if (!document->view() || document->renderTreeState() == Document::RenderTreeState::BeingDestroyed)
+    auto& document = (*m_clientLayers.begin())->renderer().document();
+    if (!document.view() || document.renderTreeState() == Document::RenderTreeState::BeingDestroyed)
         return;
 
-    auto inLayout = document->view()->layoutContext().isInLayout();
+    auto inLayout = document.view()->layoutContext().isInLayout();
     for (CheckedRef clientLayer : m_clientLayers | dereferenceView) {
         // FIXME: We should not get here while in layout. See webkit.org/b/208903.
         // Repaint should also be triggered through some other means.
@@ -164,7 +166,7 @@ void LegacyRenderSVGResourceContainer::markAllClientLayersForInvalidation()
             clientLayer->renderer().repaint();
             continue;
         }
-        if (RefPtr enclosingElement = clientLayer->enclosingElement())
+        if (auto* enclosingElement = clientLayer->enclosingElement())
             enclosingElement->invalidateStyleAndLayerComposition();
         clientLayer->renderer().repaint();
     }
@@ -211,20 +213,22 @@ void LegacyRenderSVGResourceContainer::removeClientRenderLayer(RenderLayer& clie
 
 void LegacyRenderSVGResourceContainer::registerResource()
 {
-    Ref treeScope = this->treeScopeForSVGReferences();
-    if (!treeScope->isIdOfPendingSVGResource(m_id)) {
-        treeScope->addSVGResource(m_id, *this);
+    auto& treeScope = this->treeScopeForSVGReferences();
+    if (!treeScope.isIdOfPendingSVGResource(m_id)) {
+        treeScope.addSVGResource(m_id, *this);
         return;
     }
 
-    auto elements = copyToVectorOf<Ref<SVGElement>>(treeScope->removePendingSVGResource(m_id));
+    GCRootedVector<SVGElement*> elements;
+    for (auto& element : treeScope.removePendingSVGResource(m_id))
+        elements.append(element.get());
 
-    treeScope->addSVGResource(m_id, *this);
+    treeScope.addSVGResource(m_id, *this);
 
     // Update cached resources of pending clients.
-    for (auto& client : elements) {
+    for (auto* client : elements) {
         ASSERT(client->hasPendingResources());
-        treeScope->clearHasPendingSVGResourcesIfPossible(client);
+        treeScope.clearHasPendingSVGResourcesIfPossible(*client);
         CheckedPtr renderer = client->renderer();
         if (!renderer)
             continue;
@@ -255,7 +259,7 @@ AffineTransform LegacyRenderSVGResourceContainer::transformOnNonScalingStroke(Re
     if (!object->isRenderOrLegacyRenderSVGShape())
         return resourceTransform;
 
-    RefPtr element = downcast<SVGGraphicsElement>(object->node());
+    auto* element = downcast<SVGGraphicsElement>(object->node());
     AffineTransform transform = element->getScreenCTM(StyleUpdateStrategy::Disallow);
     transform *= resourceTransform;
     return transform;

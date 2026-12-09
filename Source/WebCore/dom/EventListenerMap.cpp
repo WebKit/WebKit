@@ -36,6 +36,7 @@
 #include "AbortSignal.h"
 #include "Event.h"
 #include "EventTarget.h"
+#include "GCAllocation.h"
 #include "JSEventListener.h"
 #include <wtf/Borrow.h>
 #include <wtf/HashMap.h>
@@ -131,7 +132,27 @@ void EventListenerMap::clear()
 
 void EventListenerMap::clearEntriesForTearDown(const EventTarget& owner)
 {
+    if (m_entries.isEmpty())
+        return;
+
     releaseAssertOrSetThreadUID();
+
+    if (isInGCDestructor()) {
+        decltype(m_entries) entries;
+        {
+            Locker locker { m_lock };
+            entries = WTF::move(m_entries);
+        }
+        deferUntilAfterSweep([entries = WTF::move(entries)] mutable {
+            for (auto& entry : entries) {
+                for (auto& listener : entry.second) {
+                    if (listener->hasAbortSignal()) [[unlikely]]
+                        listener->removeAbortAlgorithm(nullptr);
+                }
+            }
+        });
+        return;
+    }
 
     for (auto& entry : m_entries) {
         for (auto& listener : borrow(entry.second)) {

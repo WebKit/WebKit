@@ -27,16 +27,15 @@
 namespace WebCore {
 
 class Comment final : public CharacterData {
-    WTF_MAKE_TZONE_ALLOCATED(Comment);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(Comment);
+    WEBCORE_MAKE_NODE_ALLOCATED(Comment);
 public:
-    static Ref<Comment> create(Document&, String&&);
+    static Comment& create(Document&, String&&);
 
 private:
     Comment(Document&, String&&);
 
     String nodeName() const override;
-    Ref<Node> cloneNodeInternal(Document&, CloningOperation, CustomElementRegistry*) const override;
+    Node& cloneNodeInternal(Document&, CloningOperation, CustomElementRegistry*) const override;
     SerializedNode serializeNode(CloningOperation) const override;
 };
 

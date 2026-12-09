@@ -33,14 +33,14 @@ class DOMException;
 class Exception;
 
 class MediaRecorderErrorEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(MediaRecorderErrorEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(MediaRecorderErrorEvent);
 public:
     struct Init : EventInit {
         Ref<DOMException> error;
     };
 
-    NODELETE static Ref<MediaRecorderErrorEvent> create(const AtomString&, Init&&, IsTrusted = IsTrusted::No);
-    NODELETE static Ref<MediaRecorderErrorEvent> create(const AtomString&, Exception&&);
+    NODELETE static MediaRecorderErrorEvent& create(const AtomString&, Init&&, IsTrusted = IsTrusted::No);
+    NODELETE static MediaRecorderErrorEvent& create(const AtomString&, Exception&&);
 
     DOMException& error() const LIFETIME_BOUND { return m_error; }
 

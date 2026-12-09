@@ -37,10 +37,9 @@
 namespace WebCore {
 
 class MathMLElement : public StyledElement {
-    WTF_MAKE_TZONE_ALLOCATED(MathMLElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(MathMLElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(MathMLElement);
 public:
-    static Ref<MathMLElement> create(const QualifiedName& tagName, Document&);
+    static MathMLElement& create(const QualifiedName& tagName, Document&);
 
     unsigned colSpan() const;
     unsigned rowSpan() const;

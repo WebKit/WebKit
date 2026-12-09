@@ -219,30 +219,30 @@ void dispatchFetchEvent(Ref<Client>&& clientMoveIn, ServiceWorkerGlobalScope& gl
         WTF::move(resultingClientIdentifier),
         DOMPromise::create(jsDOMGlobalObject, *promise),
     };
-    auto event = FetchEvent::create(*globalScope.globalObject(), eventNames().fetchEvent, WTF::move(init), Event::IsTrusted::Yes);
+    auto& event = FetchEvent::create(*globalScope.globalObject(), eventNames().fetchEvent, WTF::move(init), Event::IsTrusted::Yes);
     if (isServiceWorkerNavigationPreloadEnabled) {
-        globalScope.addFetchEvent({ connectionIdentifier, fetchIdentifier }, event.get());
-        event->setNavigationPreloadIdentifier(fetchIdentifier);
+        globalScope.addFetchEvent({ connectionIdentifier, fetchIdentifier }, event);
+        event.setNavigationPreloadIdentifier(fetchIdentifier);
     }
 
     CertificateInfo certificateInfo = globalScope.certificateInfo();
 
-    event->onResponse([client, mode, redirect, requestURL, certificateInfo = WTF::move(certificateInfo), deferredPromise]<typename Result> (Result&& result) mutable {
+    event.onResponse([client, mode, redirect, requestURL, certificateInfo = WTF::move(certificateInfo), deferredPromise]<typename Result>(Result&& result) mutable {
         processResponse(WTF::move(client), std::forward<Result>(result), mode, redirect, requestURL, WTF::move(certificateInfo), deferredPromise.get());
     });
     globalScope.dispatchEvent(event);
 
-    if (!event->respondWithEntered()) {
+    if (!event.respondWithEntered()) {
         auto errorCallback = [&](ResourceError&& error) {
             client->didFail(error);
             deferredPromise->reject(Exception { ExceptionCode::NetworkError });
         };
-        if (event->defaultPrevented()) {
+        if (event.defaultPrevented()) {
             errorCallback({ errorDomainWebKitInternal, 0, requestURL, "Fetch event was canceled"_s, ResourceError::Type::General, ResourceError::IsSanitized::Yes });
             return;
         }
 
-        Ref eventRequest = event->request();
+        Ref eventRequest = event.request();
         bool isHandled = false;
         if (isPendingStream) {
             if (eventRequest->isDisturbed()) {
@@ -254,7 +254,7 @@ void dispatchFetchEvent(Ref<Client>&& clientMoveIn, ServiceWorkerGlobalScope& gl
                 FetchResponse::fetch(globalScope, eventRequest.get(), [deferred = DOMPromiseDeferred<IDLInterface<FetchResponse>> { WTF::move(deferred) }](auto&& result) mutable {
                     deferred.settle(WTF::move(result));
                 }, cachedResourceRequestInitiatorTypes().fetch);
-                event->processRespondWithPromise(WTF::move(promise));
+                event.processRespondWithPromise(WTF::move(promise));
                 isHandled = true;
             }
         }
@@ -265,7 +265,7 @@ void dispatchFetchEvent(Ref<Client>&& clientMoveIn, ServiceWorkerGlobalScope& gl
         }
     }
 
-    globalScope.updateExtendedEventsSet(event.ptr());
+    globalScope.updateExtendedEventsSet(&event);
 }
 
 } // namespace WebCore::ServiceWorkerFetch

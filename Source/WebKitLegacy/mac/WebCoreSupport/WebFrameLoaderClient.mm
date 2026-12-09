@@ -1454,7 +1454,7 @@ void WebFrameLoaderClient::transitionToCommittedForNewPage(InitializingIframe)
     if (RefPtr documentLoader = [dataSource _documentLoader])
         documentLoader->setTitle({ [dataSource pageTitle], WebCore::TextDirection::LTR });
 
-    if (RefPtr ownerElement = coreFrame->ownerElement())
+    if (auto* ownerElement = coreFrame->ownerElement())
         coreView->setCanHaveScrollbars(ownerElement->scrollingMode() != WebCore::ScrollbarMode::AlwaysOff);
 
     // If the document view implicitly became first responder, make sure to set the focused frame properly.
@@ -1740,7 +1740,7 @@ RefPtr<WebCore::Widget> WebFrameLoaderClient::createPlugin(WebCore::HTMLPlugInEl
     int errorCode = 0;
 
     RetainPtr webView = getWebView(m_webFrame.get());
-    RefPtr document = core(m_webFrame.get())->document();
+    auto* document = core(m_webFrame.get())->document();
     RetainPtr baseURL = document->baseURL().createNSURL();
     RetainPtr pluginURL = url.createNSURL();
     auto attributeKeys = createNSArray(paramNames);

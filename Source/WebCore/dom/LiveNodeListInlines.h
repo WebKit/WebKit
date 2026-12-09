@@ -58,7 +58,7 @@ ALWAYS_INLINE bool shouldInvalidateTypeOnAttributeChange(NodeListInvalidationTyp
 
 inline void LiveNodeList::invalidateCache() const
 {
-    invalidateCacheForDocument(protect(document()).get());
+    invalidateCacheForDocument(document());
 }
 
 ALWAYS_INLINE void LiveNodeList::invalidateCacheForAttribute(const QualifiedName& attributeName) const
@@ -76,7 +76,7 @@ inline ContainerNode& LiveNodeList::rootNode() const
 {
     if (isRootedAtTreeScope() && m_ownerNode->isInTreeScope())
         return m_ownerNode->treeScope().rootNode();
-    return m_ownerNode;
+    return *m_ownerNode;
 }
 
 template <class NodeListType, CollectionTraversalType traversalType>
@@ -89,7 +89,7 @@ template <class NodeListType, CollectionTraversalType traversalType>
 CachedLiveNodeList<NodeListType, traversalType>::~CachedLiveNodeList()
 {
     if (m_indexCache.hasValidCache())
-        protect(document())->unregisterNodeListForInvalidation(*this);
+        releaseNodeListInvalidationCountAfterSweep(m_documentOfValidCache, invalidationType());
 }
 
 template <class NodeListType, CollectionTraversalType traversalType>
@@ -107,13 +107,13 @@ Node* CachedLiveNodeList<NodeListType, traversalType>::item(unsigned offset) con
 template <class NodeListType, CollectionTraversalType traversalType>
 auto CachedLiveNodeList<NodeListType, traversalType>::collectionBegin() const -> Iterator
 {
-    return Traversal::begin(uncheckedDowncast<NodeListType>(*this), protect(rootNode()));
+    return Traversal::begin(uncheckedDowncast<NodeListType>(*this), rootNode());
 }
 
 template <class NodeListType, CollectionTraversalType traversalType>
 auto CachedLiveNodeList<NodeListType, traversalType>::collectionLast() const -> Iterator
 {
-    return Traversal::last(uncheckedDowncast<NodeListType>(*this), protect(rootNode()));
+    return Traversal::last(uncheckedDowncast<NodeListType>(*this), rootNode());
 }
 
 template <class NodeListType, CollectionTraversalType traversalType>
@@ -137,7 +137,9 @@ bool CachedLiveNodeList<NodeListType, traversalType>::collectionCanTraverseBackw
 template <class NodeListType, CollectionTraversalType traversalType>
 void CachedLiveNodeList<NodeListType, traversalType>::willValidateIndexCache() const
 {
-    protect(document())->registerNodeListForInvalidation(const_cast<CachedLiveNodeList&>(*this));
+    auto& document = this->document();
+    document.registerNodeListForInvalidation(const_cast<CachedLiveNodeList&>(*this));
+    m_documentOfValidCache = &document;
 }
 
 template <class NodeListType, CollectionTraversalType traversalType>

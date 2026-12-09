@@ -19,12 +19,10 @@
  */
 
 [
-    CustomIsReachable,
-    CustomToJSObject,
     DOMJIT,
     ExportMacro=WEBCORE_EXPORT,
+    GCAllocated,
     JSCustomHeader,
-    JSCustomMarkFunction,
     Exposed=Window,
     ConstantsEnum=NodeType
 ] interface Node : EventTarget {

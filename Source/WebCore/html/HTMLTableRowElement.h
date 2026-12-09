@@ -31,11 +31,10 @@
 namespace WebCore {
 
 class HTMLTableRowElement final : public HTMLTablePartElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLTableRowElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLTableRowElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLTableRowElement);
 public:
-    static Ref<HTMLTableRowElement> create(Document&);
-    static Ref<HTMLTableRowElement> create(const QualifiedName&, Document&);
+    static HTMLTableRowElement& create(Document&);
+    static HTMLTableRowElement& create(const QualifiedName&, Document&);
 
     ~HTMLTableRowElement();
 
@@ -45,10 +44,10 @@ public:
     WEBCORE_EXPORT int sectionRowIndex() const;
     void setSectionRowIndex(int);
 
-    WEBCORE_EXPORT ExceptionOr<Ref<HTMLTableCellElement>> insertCell(int index = -1);
+    WEBCORE_EXPORT ExceptionOr<HTMLTableCellElement&> insertCell(int index = -1);
     WEBCORE_EXPORT ExceptionOr<void> deleteCell(int index);
 
-    WEBCORE_EXPORT Ref<HTMLCollection> cells();
+    WEBCORE_EXPORT HTMLCollection& cells();
 
 private:
     HTMLTableRowElement(const QualifiedName&, Document&);

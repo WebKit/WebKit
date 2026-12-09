@@ -385,7 +385,7 @@ inline float BuilderCustom::adjustFontSizeForGenericFamilyChange(BuilderState& b
         return size;
 
     if (auto sizeIdentifier = fontDescription.keywordSizeAsIdentifier(); sizeIdentifier != CSSValueID::Invalid)
-        return fontSizeForKeyword(sizeIdentifier, usesFixedDefaultSize, protect(builderState.document()));
+        return fontSizeForKeyword(sizeIdentifier, usesFixedDefaultSize, builderState.document());
 
     if (fontDescription.isAbsoluteSize())
         return size;
@@ -424,7 +424,7 @@ inline void BuilderCustom::applyValueFontFamily(BuilderState& builderState, CSSV
 inline void BuilderCustom::applyInitialFontSize(BuilderState& builderState)
 {
     auto fontDescription = builderState.fontDescription();
-    float size = fontSizeForKeyword(CSSValueID::Medium, fontDescription.useFixedDefaultSize(), protect(builderState.document()));
+    float size = fontSizeForKeyword(CSSValueID::Medium, fontDescription.useFixedDefaultSize(), builderState.document());
 
     if (size < 0)
         return;
@@ -567,7 +567,7 @@ inline void BuilderCustom::applyValueFontSize(BuilderState& builderState, CSSVal
         case CSSValueID::XLarge:
         case CSSValueID::XxLarge:
         case CSSValueID::XxxLarge:
-            size = fontSizeForKeyword(ident, fontDescription.useFixedDefaultSize(), protect(builderState.document()));
+            size = fontSizeForKeyword(ident, fontDescription.useFixedDefaultSize(), builderState.document());
             builderState.setFontDescriptionKeywordSizeFromIdentifier(ident);
             break;
         case CSSValueID::Larger:
@@ -643,7 +643,7 @@ inline void BuilderCustom::applyInitialColor(BuilderState& builderState)
 {
     const CSS::Color initialColor { CSS::KeywordColor { CSSValueID::Canvastext } };
 #if ENABLE(ADAPTIVE_DARK_MODE)
-    bool axCustomColorModeActive = protect(builderState.document())->isAXCustomColorModeActive();
+    bool axCustomColorModeActive = builderState.document().isAXCustomColorModeActive();
 #endif
 
     if (builderState.applyPropertyToRegularStyle()) {
@@ -672,7 +672,7 @@ inline void BuilderCustom::applyInitialColor(BuilderState& builderState)
 inline void BuilderCustom::applyValueColor(BuilderState& builderState, CSSValue& value)
 {
 #if ENABLE(ADAPTIVE_DARK_MODE)
-    bool axCustomColorModeActive = protect(builderState.document())->isAXCustomColorModeActive();
+    bool axCustomColorModeActive = builderState.document().isAXCustomColorModeActive();
 #endif
 
     CheckedRef parentStyle = builderState.parentStyle();
@@ -714,7 +714,7 @@ inline void BuilderCustom::applyHighlightInitialColor(BuilderState& builderState
 inline void BuilderCustom::applyHighlightInheritColor(BuilderState& builderState)
 {
 #if ENABLE(ADAPTIVE_DARK_MODE)
-    bool axCustomColorModeActive = protect(builderState.document())->isAXCustomColorModeActive();
+    bool axCustomColorModeActive = builderState.document().isAXCustomColorModeActive();
 #endif
 
     CheckedPtr parentHighlightStyle = builderState.parentHighlightStyle();

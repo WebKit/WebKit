@@ -39,7 +39,7 @@ class KeyboardEvent;
 
 enum class RequireHistoryActionActivation : bool { No, Yes };
 
-class CloseWatcher final : public RefCounted<CloseWatcher>, public EventTarget, public ActiveDOMObject {
+class CloseWatcher final : public RefCounted<CloseWatcher>, public ScriptWrappableEventTarget, public ActiveDOMObject {
     WTF_MAKE_TZONE_ALLOCATED(CloseWatcher);
 public:
     struct Options {

@@ -32,6 +32,7 @@
 #include "SecurityContext.h"
 #include "Timer.h"
 #include <JavaScriptCore/InspectorBackendDispatchers.h>
+#include <WebCore/GCWeak.h>
 #include <wtf/CheckedPtr.h>
 #include <wtf/HashMap.h>
 #include <wtf/HashSet.h>
@@ -39,8 +40,6 @@
 #include <wtf/OptionSet.h>
 #include <wtf/RefPtr.h>
 #include <wtf/TZoneMalloc.h>
-#include <wtf/WeakHashMap.h>
-#include <wtf/WeakHashSet.h>
 #include <wtf/text/WTFString.h>
 
 namespace Inspector {
@@ -130,7 +129,6 @@ public:
     // InspectorInstrumentation
     void didInsertDOMNode(Node&);
     void didRemoveDOMNode(Node&);
-    void willDestroyDOMNode(Node&);
     void didModifyDOMAttr(Element&);
     void didRemoveDOMAttr(Element&);
     void didInvalidateStyleAttr(Element&);
@@ -149,6 +147,7 @@ public:
 
     // InspectorDOMAgent hooks
     void didRemoveDOMNode(Node&, Inspector::Protocol::DOM::NodeId);
+    void didDestroyDOMNode(Inspector::Protocol::DOM::NodeId);
 
     enum class LayoutFlag : uint16_t {
         Rendered = 1 << 0,
@@ -176,12 +175,12 @@ public:
 private:
     using IdToInspectorStyleSheet = HashMap<Inspector::Protocol::CSS::StyleSheetId, Ref<InspectorStyleSheet>>;
     using CSSStyleSheetToInspectorStyleSheet = HashMap<CSSStyleSheet*, Ref<InspectorStyleSheet>>;
-    using DocumentToViaInspectorStyleSheet = HashMap<Ref<Document>, Vector<Ref<InspectorStyleSheet>>>; // "via inspector" stylesheets
+    using DocumentToViaInspectorStyleSheet = HashMap<GCPersistent<Document>, Vector<Ref<InspectorStyleSheet>>>; // "via inspector" stylesheets
     using PseudoClassHashSet = HashSet<CSSSelector::PseudoClass, IntHash<CSSSelector::PseudoClass>>;
 
     InspectorStyleSheetForInlineStyle& asInspectorStyleSheet(StyledElement&);
-    RefPtr<Element> elementForId(Inspector::Protocol::ErrorString&, Inspector::Protocol::DOM::NodeId);
-    RefPtr<Node> nodeForId(Inspector::Protocol::ErrorString&, Inspector::Protocol::DOM::NodeId);
+    Element* elementForId(Inspector::Protocol::ErrorString&, Inspector::Protocol::DOM::NodeId);
+    Node* nodeForId(Inspector::Protocol::ErrorString&, Inspector::Protocol::DOM::NodeId);
 
     void collectAllStyleSheets(Vector<InspectorStyleSheet*>&);
     void collectAllDocumentStyleSheets(Document&, Vector<CSSStyleSheet*>&);
@@ -211,18 +210,18 @@ private:
     WeakRef<Page> m_inspectedPage;
     IdToInspectorStyleSheet m_idToInspectorStyleSheet;
     CSSStyleSheetToInspectorStyleSheet m_cssStyleSheetToInspectorStyleSheet;
-    HashMap<Node*, Ref<InspectorStyleSheetForInlineStyle>> m_nodeToInspectorStyleSheet; // bogus "stylesheets" with elements' inline styles
+    GCWeakHashMap<Node, Ref<InspectorStyleSheetForInlineStyle>, WeakPtrImplWithEventTargetData> m_nodeToInspectorStyleSheet; // bogus "stylesheets" with elements' inline styles
     DocumentToViaInspectorStyleSheet m_documentToInspectorStyleSheet;
-    WeakHashMap<Document, HashSet<CSSStyleSheet*>, WeakPtrImplWithEventTargetData> m_documentToKnownCSSStyleSheets;
+    GCWeakHashMap<Document, HashSet<CSSStyleSheet*>, WeakPtrImplWithEventTargetData> m_documentToKnownCSSStyleSheets;
     HashMap<Inspector::Protocol::DOM::NodeId, PseudoClassHashSet> m_nodeIdToForcedPseudoState;
-    WeakHashSet<Document, WeakPtrImplWithEventTargetData> m_documentsWithForcedPseudoStates;
+    GCWeakHashSet<Document, WeakPtrImplWithEventTargetData> m_documentsWithForcedPseudoStates;
 
     int m_lastStyleSheetId { 1 };
     bool m_creatingViaInspectorStyleSheet { false };
     bool m_suppressFontDataChanged { false };
 
-    WeakHashMap<Node, OptionSet<LayoutFlag>, WeakPtrImplWithEventTargetData> m_lastLayoutFlagsForNode;
-    WeakHashSet<Node, WeakPtrImplWithEventTargetData> m_nodesWithPendingLayoutFlagsChange;
+    GCWeakHashMap<Node, OptionSet<LayoutFlag>, WeakPtrImplWithEventTargetData> m_lastLayoutFlagsForNode;
+    GCWeakHashSet<Node, WeakPtrImplWithEventTargetData> m_nodesWithPendingLayoutFlagsChange;
     Timer m_nodesWithPendingLayoutFlagsChangeDispatchTimer;
 
     Inspector::Protocol::CSS::LayoutContextTypeChangedMode m_layoutContextTypeChangedMode { Inspector::Protocol::CSS::LayoutContextTypeChangedMode::Observed };

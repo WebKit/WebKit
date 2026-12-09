@@ -22,6 +22,7 @@
 #pragma once
 
 #include <WebCore/CSSRule.h>
+#include <WebCore/GCWeak.h>
 
 namespace WebCore {
 
@@ -48,7 +49,7 @@ private:
     void reattach(StyleRuleBase&) final;
 
     Ref<StyleRulePage> m_pageRule;
-    const RefPtr<CSSPageDescriptors> m_propertiesCSSOMWrapper;
+    GCWeak<CSSPageDescriptors> m_propertiesCSSOMWrapper;
 };
 
 } // namespace WebCore

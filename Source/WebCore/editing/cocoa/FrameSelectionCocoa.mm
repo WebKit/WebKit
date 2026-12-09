@@ -42,7 +42,11 @@ void FrameSelection::notifyAccessibilityForSelectionChange(const AXTextStateChan
     if (!AXObjectCache::accessibilityEnabled())
         return;
 
-    if (CheckedPtr cache = protect(m_document)->existingAXObjectCache()) {
+    auto* document = m_document.get();
+    if (!document)
+        return;
+
+    if (CheckedPtr cache = document->existingAXObjectCache()) {
         if (m_selection.start().isNotNull() && m_selection.end().isNotNull())
             cache->postTextStateChangeNotification(m_selection.start(), intent, m_selection);
         else {
@@ -63,10 +67,10 @@ void FrameSelection::notifyAccessibilityForSelectionChange(const AXTextStateChan
     if (!m_selection.isCaret())
         return;
 
-    CheckedPtr renderView = m_document->renderView();
+    CheckedPtr renderView = document->renderView();
     if (!renderView)
         return;
-    RefPtr frameView = m_document->view();
+    RefPtr frameView = document->view();
     if (!frameView)
         return;
 
@@ -80,10 +84,10 @@ void FrameSelection::notifyAccessibilityForSelectionChange(const AXTextStateChan
     selectionRect = frameView->contentsToScreen(selectionRect);
     viewRect = frameView->contentsToScreen(viewRect);
 
-    if (!m_document->page())
+    if (!document->page())
         return;
 
-    m_document->page()->chrome().client().changeUniversalAccessZoomFocus(viewRect, selectionRect);
+    document->page()->chrome().client().changeUniversalAccessZoomFocus(viewRect, selectionRect);
 #endif // PLATFORM(MAC)
 }
 

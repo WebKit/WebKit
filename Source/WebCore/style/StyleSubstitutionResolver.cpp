@@ -500,7 +500,7 @@ bool SubstitutionResolver::substituteDashedFunction(StringView functionName, CSS
     auto scopeOrdinal = m_dashedFunctionLookupScope.value_or(m_styleBuilder.state().styleScopeOrdinal());
     auto scopedFunctionName = ScopedName { functionName.toAtomString(), scopeOrdinal };
 
-    CheckedPtr element = m_styleBuilder.state().element();
+    auto* element = m_styleBuilder.state().element();
     auto resolved = resolveTreeScopedReference(*element, scopedFunctionName, [](const Scope& scope, const ScopedName& scopedName) -> std::optional<std::pair<CheckedRef<const CustomFunction>, ScopeOrdinal>> {
         RefPtr resolver = scope.resolverIfExists();
         CheckedPtr registry = resolver ? resolver->customFunctionRegistry() : nullptr;
@@ -710,7 +710,7 @@ bool SubstitutionResolver::substituteAttrFunction(CSSParserTokenRange argumentsR
         return false;
     range.consumeWhitespace();
 
-    CheckedPtr element = m_styleBuilder.state().element();
+    auto* element = m_styleBuilder.state().element();
     if (!element)
         return false;
 
@@ -786,16 +786,16 @@ bool SubstitutionResolver::substituteAttrFunction(CSSParserTokenRange argumentsR
     //  originating element." For rules cascading from outside the styled element's tree scope (::part(),
     //  document author rules matching UA-shadow pseudos like ::placeholder), the originating element is
     //  the rule's match target rather than the styled element.
-    auto originatingElement = [&] -> Ref<const Element> {
-        Ref styled = *m_styleBuilder.state().element();
+    auto originatingElement = [&] -> const Element& {
+        auto& styled = *m_styleBuilder.state().element();
         auto scopeOrdinal = m_styleBuilder.state().styleScopeOrdinal();
         if (scopeOrdinal <= ScopeOrdinal::ContainingHost) {
-            if (RefPtr host = hostForScopeOrdinal(styled, scopeOrdinal))
-                return host.releaseNonNull();
+            if (auto* host = hostForScopeOrdinal(styled, scopeOrdinal))
+                return *host;
         }
         return styled;
     };
-    Ref attributeElement = originatingElement();
+    auto& attributeElement = originatingElement();
 
     // Register the substitution dependency on the originating element's scope so attribute changes
     // trigger AttributeChangeInvalidation against the right rule features.
@@ -844,7 +844,7 @@ bool SubstitutionResolver::substituteAttrFunction(CSSParserTokenRange argumentsR
         return substituteFailure();
     }
 
-    auto& attributeValue = attributeElement->getAttribute(QualifiedName { nullAtom(), attributeName, namespaceURI });
+    auto& attributeValue = attributeElement.getAttribute(QualifiedName { nullAtom(), attributeName, namespaceURI });
 
     if (attributeValue.isNull())
         return substituteFailure();

@@ -93,7 +93,7 @@ FloatSize LegacyRenderSVGRoot::computeIntrinsicSize() const
     // The base class returns values from the cache / contain-intrinsic-size without querying image data.
     if (shouldApplySizeOrInlineSizeContainment())
         return { intrinsicLogicalWidth(), intrinsicLogicalHeight() };
-    FloatSize intrinsicSize = { protect(svgSVGElement())->intrinsicWidth(), protect(svgSVGElement())->intrinsicHeight() };
+    FloatSize intrinsicSize = { svgSVGElement().intrinsicWidth(), svgSVGElement().intrinsicHeight() };
     // Transpose for vertical writing mode
     if (!isHorizontalWritingMode())
         return intrinsicSize.transposedSize();
@@ -117,7 +117,7 @@ FloatSize LegacyRenderSVGRoot::preferredAspectRatioAsSize() const
     if (!intrinsicSize.isEmpty())
         preferredAspectRatio = { intrinsicSize.width(), intrinsicSize.height() };
     else {
-        FloatSize viewBoxSize = protect(svgSVGElement())->currentViewBoxRect().size();
+        FloatSize viewBoxSize = svgSVGElement().currentViewBoxRect().size();
         if (!viewBoxSize.isEmpty()) {
             // The viewBox can only yield an intrinsic ratio, not an intrinsic size.
             if (isHorizontalWritingMode())
@@ -136,7 +136,7 @@ FloatSize LegacyRenderSVGRoot::preferredAspectRatioAsSize() const
 
 bool LegacyRenderSVGRoot::isEmbeddedThroughSVGImage() const
 {
-    return isInSVGImage(protect(svgSVGElement()).ptr());
+    return isInSVGImage(&svgSVGElement());
 }
 
 bool LegacyRenderSVGRoot::isEmbeddedThroughFrameContainingSVGDocument() const
@@ -161,11 +161,11 @@ LayoutUnit LegacyRenderSVGRoot::computeReplacedLogicalWidth(IsComputingIntrinsic
     // but has an intrinsic ratio (from viewBox), compute the width using the default height
     // and the aspect ratio.
     if (style().logicalWidth().isIntrinsic()) {
-        Ref element = svgSVGElement();
-        if (!element->hasIntrinsicWidth()) {
-            FloatSize viewBoxSize = element->currentViewBoxRect().size();
+        auto& element = svgSVGElement();
+        if (!element.hasIntrinsicWidth()) {
+            FloatSize viewBoxSize = element.currentViewBoxRect().size();
             if (!viewBoxSize.isEmpty()) {
-                float height = element->hasIntrinsicHeight() ? element->intrinsicHeight() : ObjectSizeNegotiation::defaultObjectSize.height();
+                float height = element.hasIntrinsicHeight() ? element.intrinsicHeight() : ObjectSizeNegotiation::defaultObjectSize.height();
                 double ratio = viewBoxSize.width() / viewBoxSize.height();
                 return computeReplacedLogicalWidthRespectingMinMaxWidth(LayoutUnit(height * ratio), isComputingIntrinsicSize);
             }
@@ -189,11 +189,11 @@ LayoutUnit LegacyRenderSVGRoot::computeReplacedLogicalHeight(std::optional<Layou
     // but has an intrinsic ratio (from viewBox), compute the height from the used width and the
     // aspect ratio.
     if (style().logicalHeight().isIntrinsic()) {
-        Ref element = svgSVGElement();
-        if (!element->hasIntrinsicHeight()) {
-            FloatSize viewBoxSize = element->currentViewBoxRect().size();
+        auto& element = svgSVGElement();
+        if (!element.hasIntrinsicHeight()) {
+            FloatSize viewBoxSize = element.currentViewBoxRect().size();
             if (!viewBoxSize.isEmpty()) {
-                float width = element->hasIntrinsicWidth() ? element->intrinsicWidth() : (estimatedUsedWidth ? estimatedUsedWidth.value() : contentBoxLogicalWidth()).toFloat();
+                float width = element.hasIntrinsicWidth() ? element.intrinsicWidth() : (estimatedUsedWidth ? estimatedUsedWidth.value() : contentBoxLogicalWidth()).toFloat();
                 double ratio = viewBoxSize.height() / viewBoxSize.width();
                 return computeReplacedLogicalHeightRespectingMinMaxHeight(LayoutUnit(width * ratio));
             }
@@ -401,7 +401,7 @@ void LegacyRenderSVGRoot::buildLocalToBorderBoxTransform()
     float scale = style().usedZoom();
     FloatPoint translate = svgSVGElement().currentTranslateValue();
     LayoutSize borderAndPadding(borderLeft() + paddingLeft(), borderTop() + paddingTop());
-    m_localToBorderBoxTransform = protect(svgSVGElement())->viewBoxToViewTransform(contentBoxWidth() / scale, contentBoxHeight() / scale);
+    m_localToBorderBoxTransform = svgSVGElement().viewBoxToViewTransform(contentBoxWidth() / scale, contentBoxHeight() / scale);
     if (borderAndPadding.isZero() && scale == 1 && translate == FloatPoint::zero())
         return;
     m_localToBorderBoxTransform = AffineTransform(scale, 0, 0, scale, borderAndPadding.width() + translate.x(), borderAndPadding.height() + translate.y()) * m_localToBorderBoxTransform;
@@ -569,7 +569,7 @@ bool LegacyRenderSVGRoot::nodeAtPoint(const HitTestRequest& request, HitTestResu
             // FIXME: nodeAtFloatPoint() doesn't handle rect-based hit tests yet.
             if (child->nodeAtFloatPoint(request, result, localPoint, hitTestAction)) {
                 updateHitTestResult(result, pointInBorderBox);
-                if (result.addNodeToListBasedTestResult(protect(child->node()).get(), request, locationInContainer) == HitTestProgress::Stop)
+                if (result.addNodeToListBasedTestResult(child->node(), request, locationInContainer) == HitTestProgress::Stop)
                     return true;
             }
         }
@@ -584,7 +584,7 @@ bool LegacyRenderSVGRoot::nodeAtPoint(const HitTestRequest& request, HitTestResu
         LayoutRect boundsRect(accumulatedOffset + location(), borderBoxSize());
         if (locationInContainer.intersects(boundsRect) && Paint::BoxHitTester::hitTestBorderContour(*DisplayIterator::rootBoxFor(*this), locationInContainer, boundsRect.location())) {
             updateHitTestResult(result, pointInBorderBox);
-            if (result.addNodeToListBasedTestResult(protect(nodeForHitTest()).get(), request, locationInContainer, boundsRect) == HitTestProgress::Stop)
+            if (result.addNodeToListBasedTestResult(nodeForHitTest(), request, locationInContainer, boundsRect) == HitTestProgress::Stop)
                 return true;
         }
     }
@@ -607,7 +607,7 @@ void LegacyRenderSVGRoot::addResourceForClientInvalidation(LegacyRenderSVGResour
 
 NaturalDimensions LegacyRenderSVGRoot::zoomedNaturalDimensions() const
 {
-    return protect(svgSVGElement())->naturalDimensions().zoomed(style().usedZoom());
+    return svgSVGElement().naturalDimensions().zoomed(style().usedZoom());
 }
 
 } // namespace WebCore

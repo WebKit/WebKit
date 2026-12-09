@@ -1,0 +1,11 @@
+internals.releaseMemoryNow() (WebCore::releaseMemory(), which the --world-leaks check runs) ends with a synchronous collection. That collection frees a media element of a removed frame, and the frame's document. Its loop over all media elements used to leave the last one in a callee-saved register that the collection scanned.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS documentsKeptByReleaseMemory is 0
+PASS aliveDocumentCount(documentsKeptElsewhere) <= removedFramesAllowedToSurvive is true
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

@@ -20,11 +20,9 @@
 
 [
     CustomIsReachable,
-    CustomToJSObject,
     ExportToWrappedFunction,
     EmbedderArrayLike,
-    JSCustomHeader,
-    ReportExtraMemoryCost,
+    GCAllocated,
     SkipVTableValidation,
     Exposed=Window
 ] interface NodeList {

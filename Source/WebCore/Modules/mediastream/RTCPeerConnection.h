@@ -84,7 +84,7 @@ struct RTCRtpTransceiverInit {
 
 class RTCPeerConnection final
     : public RefCounted<RTCPeerConnection>
-    , public EventTarget
+    , public ScriptWrappableEventTarget
     , public ActiveDOMObject
 #if !RELEASE_LOG_DISABLED
     , private LoggerHelper
@@ -180,7 +180,7 @@ public:
 
     void updateNegotiationNeededFlag(std::optional<uint32_t>);
 
-    void scheduleEvent(Ref<Event>&&);
+    void scheduleEvent(Event&);
 
     void disableICECandidateFiltering() { protect(*m_backend)->disableICECandidateFiltering(); }
     void enableICECandidateFiltering() { m_backend->enableICECandidateFiltering(); }

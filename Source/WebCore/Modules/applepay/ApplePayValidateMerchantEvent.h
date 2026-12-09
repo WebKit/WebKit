@@ -33,11 +33,11 @@
 namespace WebCore {
 
 class ApplePayValidateMerchantEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(ApplePayValidateMerchantEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(ApplePayValidateMerchantEvent);
 public:
-    static Ref<ApplePayValidateMerchantEvent> create(const AtomString& type, URL&& validationURL)
+    static ApplePayValidateMerchantEvent& create(const AtomString& type, URL&& validationURL)
     {
-        return adoptRef(*new ApplePayValidateMerchantEvent(type, WTF::move(validationURL)));
+        return *new ApplePayValidateMerchantEvent(type, WTF::move(validationURL));
     }
 
     virtual ~ApplePayValidateMerchantEvent();

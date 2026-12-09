@@ -784,6 +784,8 @@ static void _WebThreadLock()
             CRASH();
         }
     }
+
+    WebCore::registerCurrentThreadWithCommonVMHeapIfNeeded();
 }
 
 void WebThreadLock(void)

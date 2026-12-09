@@ -109,7 +109,7 @@ bool AutoscrollController::startAutoscrollForSelection(RenderObject* renderer)
 static void autoscroll(RenderBox& renderer, const IntPoint& position)
 {
     if (CheckedPtr listBox = dynamicDowncast<RenderListBox>(renderer)) {
-        protect(listBox->selectElement())->autoscrollListBox();
+        listBox->selectElement().autoscrollListBox();
         return;
     }
     renderer.autoscroll(position);
@@ -129,7 +129,7 @@ static void panScroll(RenderBox& renderer, const IntPoint& panStartMousePosition
 static void stopAutoscroll(RenderBox& renderer)
 {
     if (CheckedPtr listBox = dynamicDowncast<RenderListBox>(renderer))
-        protect(listBox->selectElement())->stopListBoxAutoscroll();
+        listBox->selectElement().stopListBoxAutoscroll();
 }
 
 void AutoscrollController::stopAutoscrollTimer(bool rendererIsBeingDestroyed)
@@ -144,7 +144,7 @@ void AutoscrollController::stopAutoscrollTimer(bool rendererIsBeingDestroyed)
 
     RefPtr frame = scrollable->document().frame();
     if (autoscrollInProgress() && frame && frame->eventHandler().mouseDownWasInSubframe()) {
-        if (RefPtr subframe = dynamicDowncast<LocalFrame>(frame->eventHandler().subframeForTargetNode(protect(frame->eventHandler().mousePressNode()))))
+        if (RefPtr subframe = dynamicDowncast<LocalFrame>(frame->eventHandler().subframeForTargetNode(frame->eventHandler().mousePressNode())))
             subframe->eventHandler().stopAutoscrollTimer(rendererIsBeingDestroyed);
         return;
     }

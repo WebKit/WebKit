@@ -25,7 +25,8 @@
 
 #pragma once
 
-#include "GCReachableRef.h"
+#include "GCWeak.h"
+#include "Node.h"
 #include "ResizeObservation.h"
 #include "ResizeObserverCallback.h"
 #include <wtf/Lock.h>
@@ -52,7 +53,7 @@ struct ResizeObserverData {
     WeakHashSet<ResizeObserver> observers;
 };
 
-using NativeResizeObserverCallback = void (*)(const Vector<Ref<ResizeObserverEntry>>&, ResizeObserver&);
+using NativeResizeObserverCallback = void (*)(const Vector<GCPersistent<ResizeObserverEntry>>&, ResizeObserver&);
 using JSOrNativeResizeObserverCallback = Variant<Ref<ResizeObserverCallback>, NativeResizeObserverCallback>;
 
 class ResizeObserver : public RefCountedAndCanMakeWeakPtr<ResizeObserver> {
@@ -69,7 +70,6 @@ public:
     void observe(Element&, const ResizeObserverOptions&);
     void unobserve(Element&);
     void disconnect();
-    void targetDestroyed(Element&);
 
     static size_t maxElementDepth() { return SIZE_MAX; }
     size_t gatherObservations(size_t depth);
@@ -79,8 +79,8 @@ public:
 
     void resetObservationSize(Element&);
 
-    const Vector<WeakPtr<Element, WeakPtrImplWithEventTargetData>>& activeObservationTargets() const LIFETIME_BOUND WTF_REQUIRES_LOCK(m_observationTargetsLock) { return m_activeObservationTargets; }
-    const Vector<WeakPtr<Element, WeakPtrImplWithEventTargetData>>& targetsWaitingForFirstObservation() const LIFETIME_BOUND WTF_REQUIRES_LOCK(m_observationTargetsLock) { return m_targetsWaitingForFirstObservation; }
+    const Vector<GCWeak<Element, WeakPtrImplWithEventTargetData>>& activeObservationTargets() const LIFETIME_BOUND WTF_REQUIRES_LOCK(m_observationTargetsLock) { return m_activeObservationTargets; }
+    const Vector<GCWeak<Element, WeakPtrImplWithEventTargetData>>& targetsWaitingForFirstObservation() const LIFETIME_BOUND WTF_REQUIRES_LOCK(m_observationTargetsLock) { return m_targetsWaitingForFirstObservation; }
     Lock& observationTargetsLock() LIFETIME_BOUND WTF_RETURNS_LOCK(m_observationTargetsLock) { return m_observationTargetsLock; }
 
     ResizeObserverCallback* callbackConcurrently();
@@ -110,14 +110,17 @@ private:
         static bool equal(const T& a, const PtrType b) { return equal(a.ptr(), b); }
     };
 
-    WeakPtr<Document, WeakPtrImplWithEventTargetData> m_document;
+    void targetDied();
+
+    GCWeak<Document, WeakPtrImplWithEventTargetData> m_document;
     const JSOrNativeResizeObserverCallback m_JSOrNativeCallback;
     OrderedHashSet<Ref<ResizeObservation>, ResizeObservationHashFunctions> m_observations;
-    WeakHashMap<Element, Ref<ResizeObservation>, WeakPtrImplWithEventTargetData> m_observationMap;
+    GCWeakHashMap<Element, Ref<ResizeObservation>, WeakPtrImplWithEventTargetData> m_observationMap;
+    GCWeakHashSet<Element, WeakPtrImplWithEventTargetData> m_targetsWithDeathCallbacks;
 
     Vector<Ref<ResizeObservation>> m_activeObservations;
-    Vector<WeakPtr<Element, WeakPtrImplWithEventTargetData>> m_activeObservationTargets WTF_GUARDED_BY_LOCK(m_observationTargetsLock);
-    Vector<WeakPtr<Element, WeakPtrImplWithEventTargetData>> m_targetsWaitingForFirstObservation WTF_GUARDED_BY_LOCK(m_observationTargetsLock);
+    Vector<GCWeak<Element, WeakPtrImplWithEventTargetData>> m_activeObservationTargets WTF_GUARDED_BY_LOCK(m_observationTargetsLock);
+    Vector<GCWeak<Element, WeakPtrImplWithEventTargetData>> m_targetsWaitingForFirstObservation WTF_GUARDED_BY_LOCK(m_observationTargetsLock);
 
     mutable Lock m_observationTargetsLock;
     bool m_hasSkippedObservations { false };

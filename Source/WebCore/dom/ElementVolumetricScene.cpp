@@ -47,9 +47,9 @@
 
 namespace WebCore {
 
-static RefPtr<const HTMLModelElement> eligibleModelElement(const Element& element)
+static const HTMLModelElement* eligibleModelElement(const Element& element)
 {
-    RefPtr model = dynamicDowncast<HTMLModelElement>(element);
+    auto* model = dynamicDowncast<HTMLModelElement>(element);
     if (!model)
         return nullptr;
 #if ENABLE(SPATIAL_PORTAL)
@@ -60,9 +60,9 @@ static RefPtr<const HTMLModelElement> eligibleModelElement(const Element& elemen
     return model;
 }
 
-static RefPtr<HTMLModelElement> eligibleModelElement(Element& element)
+static HTMLModelElement* eligibleModelElement(Element& element)
 {
-    return const_cast<HTMLModelElement*>(eligibleModelElement(static_cast<const Element&>(element)).get());
+    return const_cast<HTMLModelElement*>(eligibleModelElement(static_cast<const Element&>(element)));
 }
 
 std::optional<ModelPresentationMode> ElementVolumetricScene::presentationMode(const Element& element)
@@ -71,7 +71,7 @@ std::optional<ModelPresentationMode> ElementVolumetricScene::presentationMode(co
     if (CheckedPtr controller = element.spatialPortalController())
         return controller->presentationMode();
 #endif
-    if (RefPtr model = eligibleModelElement(element))
+    if (auto* model = eligibleModelElement(element))
         return model->presentationMode();
     return std::nullopt;
 }
@@ -84,7 +84,7 @@ void ElementVolumetricScene::setPresentationMode(Element& element, ModelPresenta
         return;
     }
 #endif
-    if (RefPtr model = eligibleModelElement(element))
+    if (auto* model = eligibleModelElement(element))
         model->setPresentationMode(mode);
 }
 
@@ -94,7 +94,7 @@ RefPtr<ModelPlayer> ElementVolumetricScene::playerForElement(const Element& elem
     if (CheckedPtr controller = element.spatialPortalController())
         return controller->liveModelPlayer();
 #endif
-    if (RefPtr model = eligibleModelElement(element))
+    if (auto* model = eligibleModelElement(element))
         return model->liveModelPlayer();
     return nullptr;
 }
@@ -223,7 +223,7 @@ void ElementVolumetricScene::volumetricSceneDidClose(Element& element)
         return;
     }
 #endif
-    if (RefPtr model = eligibleModelElement(element))
+    if (auto* model = eligibleModelElement(element))
         model->exitVolumetricPresentation();
 }
 

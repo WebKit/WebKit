@@ -399,7 +399,7 @@ WK_OBJECT_DEALLOC_ON_MAIN_THREAD(WKWebProcessPlugInBrowserContextController);
     if (!webCoreMainFrame)
         return nil;
 
-    return WebKit::toWKDOMDocument(protect(webCoreMainFrame->document()).get());
+    return WebKit::toWKDOMDocument(webCoreMainFrame->document());
 }
 
 - (WKDOMRange *)selectedRange
@@ -408,7 +408,7 @@ WK_OBJECT_DEALLOC_ON_MAIN_THREAD(WKWebProcessPlugInBrowserContextController);
     if (!range)
         return nil;
 
-    return WebKit::toWKDOMRange(createLiveRange(*range).ptr());
+    return WebKit::toWKDOMRange(&createLiveRange(*range));
 }
 
 - (WKWebProcessPlugInFrame *)mainFrame
@@ -513,8 +513,8 @@ NODELETE static inline WKEditorInsertAction toWK(WebCore::EditorInsertAction act
             if (!fromRange || !toRange)
                 return true;
 
-            RetainPtr apiFromRange = adoptNS([[WKDOMRange alloc] _initWithImpl:createLiveRange(fromRange).get()]);
-            RetainPtr apiToRange = adoptNS([[WKDOMRange alloc] _initWithImpl:createLiveRange(toRange).get()]);
+            RetainPtr apiFromRange = adoptNS([[WKDOMRange alloc] _initWithImpl:createLiveRange(fromRange)]);
+            RetainPtr apiToRange = adoptNS([[WKDOMRange alloc] _initWithImpl:createLiveRange(toRange)]);
 #if PLATFORM(IOS_FAMILY)
             UITextStorageDirection apiAffinity = affinity == WebCore::Affinity::Upstream ? UITextStorageDirectionBackward : UITextStorageDirectionForward;
 #else

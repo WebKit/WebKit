@@ -26,6 +26,7 @@
 #include "config.h"
 #include "PushEvent.h"
 
+#include "JSPushEvent.h"
 #include "PushMessageData.h"
 #include <JavaScriptCore/JSArrayBuffer.h>
 #include <JavaScriptCore/JSArrayBufferView.h>
@@ -34,7 +35,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(PushEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(PushEvent);
 
 static Vector<uint8_t> dataFromPushMessageDataInit(PushMessageDataInit& data)
 {
@@ -51,17 +52,17 @@ static Vector<uint8_t> dataFromPushMessageDataInit(PushMessageDataInit& data)
     );
 }
 
-Ref<PushEvent> PushEvent::create(const AtomString& type, PushEventInit&& initializer, IsTrusted isTrusted)
+PushEvent& PushEvent::create(const AtomString& type, PushEventInit&& initializer, IsTrusted isTrusted)
 {
     std::optional<Vector<uint8_t>> data;
     if (initializer.data)
         data = dataFromPushMessageDataInit(*initializer.data);
-    return adoptRef(*new PushEvent(type, WTF::move(initializer), WTF::move(data), isTrusted));
+    return *new PushEvent(type, WTF::move(initializer), WTF::move(data), isTrusted);
 }
 
-Ref<PushEvent> PushEvent::create(const AtomString& type, ExtendableEventInit&& initializer, std::optional<Vector<uint8_t>>&& data, IsTrusted isTrusted)
+PushEvent& PushEvent::create(const AtomString& type, ExtendableEventInit&& initializer, std::optional<Vector<uint8_t>>&& data, IsTrusted isTrusted)
 {
-    return adoptRef(*new PushEvent(type, WTF::move(initializer), WTF::move(data), isTrusted));
+    return *new PushEvent(type, WTF::move(initializer), WTF::move(data), isTrusted);
 }
 
 NODELETE static inline RefPtr<PushMessageData> pushMessageDataFromOptionalVector(std::optional<Vector<uint8_t>>&& data)
@@ -86,9 +87,9 @@ PushEvent::PushEvent(const AtomString& type, ExtendableEventInit&& eventInit, st
 
 #if ENABLE(DECLARATIVE_WEB_PUSH) && ENABLE(NOTIFICATIONS)
 
-Ref<PushEvent> PushEvent::create(const AtomString& type, ExtendableEventInit&& initializer, Ref<Notification> proposedNotification, std::optional<uint64_t> proposedAppBadge, IsTrusted isTrusted)
+PushEvent& PushEvent::create(const AtomString& type, ExtendableEventInit&& initializer, Ref<Notification> proposedNotification, std::optional<uint64_t> proposedAppBadge, IsTrusted isTrusted)
 {
-    return adoptRef(*new PushEvent(type, WTF::move(initializer), std::nullopt, WTF::move(proposedNotification), proposedAppBadge, isTrusted));
+    return *new PushEvent(type, WTF::move(initializer), std::nullopt, WTF::move(proposedNotification), proposedAppBadge, isTrusted);
 }
 
 PushEvent::PushEvent(const AtomString& type, ExtendableEventInit&& eventInit, std::optional<Vector<uint8_t>>&& data, RefPtr<Notification> proposedNotification, std::optional<uint64_t> proposedAppBadge, IsTrusted isTrusted)

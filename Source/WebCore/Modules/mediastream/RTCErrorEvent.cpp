@@ -28,18 +28,19 @@
 
 #if ENABLE(WEB_RTC)
 
+#include "JSRTCErrorEvent.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(RTCErrorEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(RTCErrorEvent);
 
-Ref<RTCErrorEvent> RTCErrorEvent::create(const AtomString& type, Init&& init, IsTrusted isTrusted)
+RTCErrorEvent& RTCErrorEvent::create(const AtomString& type, Init&& init, IsTrusted isTrusted)
 {
-    return adoptRef(*new RTCErrorEvent(type, WTF::move(init), isTrusted));
+    return *new RTCErrorEvent(type, WTF::move(init), isTrusted);
 }
 
-Ref<RTCErrorEvent> RTCErrorEvent::create(const AtomString& type, Ref<RTCError>&& error)
+RTCErrorEvent& RTCErrorEvent::create(const AtomString& type, Ref<RTCError>&& error)
 {
     return create(type, Init { { false, false, false }, WTF::move(error) }, IsTrusted::Yes);
 }

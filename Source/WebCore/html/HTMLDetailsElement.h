@@ -21,6 +21,8 @@
 
 #pragma once
 
+#include "GCRootedContainers.h"
+#include "GCWeak.h"
 #include "HTMLElement.h"
 
 namespace WebCore {
@@ -29,10 +31,10 @@ class HTMLSlotElement;
 class ToggleEventTask;
 
 class HTMLDetailsElement final : public HTMLElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLDetailsElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLDetailsElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLDetailsElement);
 public:
-    static Ref<HTMLDetailsElement> create(const QualifiedName& tagName, Document&);
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
+    static HTMLDetailsElement& create(const QualifiedName& tagName, Document&);
     ~HTMLDetailsElement();
 
     void toggleOpen();
@@ -49,7 +51,7 @@ private:
     NeedsPostConnectionSteps insertionSteps(InsertionType, ContainerNode&) final;
     void postConnectionSteps() final;
 
-    Vector<Ref<HTMLDetailsElement>> otherElementsInNameGroup() const;
+    GCRootedVector<HTMLDetailsElement*> otherElementsInNameGroup() const;
     void ensureDetailsExclusivityAfterMutation();
     bool shouldClose() const;
     void attributeChanged(const QualifiedName&, const AtomString& oldValue, const AtomString& newValue, AttributeModificationReason) final;
@@ -57,9 +59,9 @@ private:
     void didAddUserAgentShadowRoot(ShadowRoot&) final;
     bool isInteractiveContent() const final { return true; }
 
-    WeakPtr<HTMLSlotElement, WeakPtrImplWithEventTargetData> m_summarySlot;
-    WeakPtr<HTMLSummaryElement, WeakPtrImplWithEventTargetData> m_defaultSummary;
-    const RefPtr<HTMLSlotElement> m_defaultSlot;
+    GCWeak<HTMLSlotElement, WeakPtrImplWithEventTargetData> m_summarySlot;
+    GCWeak<HTMLSummaryElement, WeakPtrImplWithEventTargetData> m_defaultSummary;
+    GCMember<HTMLSlotElement> m_defaultSlot;
     bool m_isOpen { false };
     bool m_shouldCloseElementAfterInsertion { false };
 

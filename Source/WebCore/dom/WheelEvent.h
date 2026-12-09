@@ -31,7 +31,7 @@
 namespace WebCore {
 
 class WheelEvent final : public MouseEvent {
-    WTF_MAKE_TZONE_ALLOCATED(WheelEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(WheelEvent);
 public:
     static constexpr int TickMultiplier = 120;
 
@@ -41,8 +41,8 @@ public:
         DOM_DELTA_PAGE
     };
 
-    static Ref<WheelEvent> create(const PlatformWheelEvent&, RefPtr<WindowProxy>&&, IsCancelable = IsCancelable::Yes);
-    static Ref<WheelEvent> createForBindings();
+    static WheelEvent& create(const PlatformWheelEvent&, RefPtr<WindowProxy>&&, IsCancelable = IsCancelable::Yes);
+    static WheelEvent& createForBindings();
 
     struct Init : MouseEventInit {
         double deltaX { 0 };
@@ -53,9 +53,14 @@ public:
         int wheelDeltaY { 0 }; // Deprecated.
     };
 
-    static Ref<WheelEvent> create(const AtomString& type, const Init&);
+    static WheelEvent& create(const AtomString& type, const Init&);
 
-    const std::optional<PlatformWheelEvent>& underlyingPlatformEvent() const LIFETIME_BOUND { return m_underlyingPlatformEvent; }
+    std::optional<PlatformWheelEvent> underlyingPlatformEvent() const
+    {
+        if (!m_underlyingPlatformEvent)
+            return std::nullopt;
+        return *m_underlyingPlatformEvent;
+    }
 
     double deltaX() const { return m_deltaX; } // Positive when scrolling right.
     double deltaY() const { return m_deltaY; } // Positive when scrolling down.
@@ -65,11 +70,11 @@ public:
     int wheelDeltaY() const { return m_wheelDelta.y(); } // Deprecated, negative when scrolling down.
     unsigned deltaMode() const { return m_deltaMode; }
 
-    bool webkitDirectionInvertedFromDevice() const { return m_underlyingPlatformEvent && m_underlyingPlatformEvent.value().directionInvertedFromDevice(); }
+    bool webkitDirectionInvertedFromDevice() const { return m_underlyingPlatformEvent && m_underlyingPlatformEvent->directionInvertedFromDevice(); }
 
 #if PLATFORM(MAC)
-    PlatformWheelEventPhase phase() const { return m_underlyingPlatformEvent ? m_underlyingPlatformEvent.value().phase() : PlatformWheelEventPhase::None; }
-    PlatformWheelEventPhase momentumPhase() const { return m_underlyingPlatformEvent ? m_underlyingPlatformEvent.value().momentumPhase() : PlatformWheelEventPhase::None; }
+    PlatformWheelEventPhase phase() const { return m_underlyingPlatformEvent ? m_underlyingPlatformEvent->phase() : PlatformWheelEventPhase::None; }
+    PlatformWheelEventPhase momentumPhase() const { return m_underlyingPlatformEvent ? m_underlyingPlatformEvent->momentumPhase() : PlatformWheelEventPhase::None; }
 #endif
 
 private:
@@ -82,7 +87,7 @@ private:
     double m_deltaY { 0 };
     double m_deltaZ { 0 };
     unsigned m_deltaMode { DOM_DELTA_PIXEL };
-    std::optional<PlatformWheelEvent> m_underlyingPlatformEvent;
+    std::unique_ptr<PlatformWheelEvent> m_underlyingPlatformEvent;
 };
 
 } // namespace WebCore

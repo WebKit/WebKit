@@ -34,6 +34,8 @@
 #include <WebCore/Document.h>
 #include <WebCore/EffectTiming.h>
 #include <WebCore/Element.h>
+#include <WebCore/GCMember.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/IterationCompositeOperation.h>
 #include <WebCore/KeyframeEffectOptions.h>
 #include <WebCore/KeyframeInterpolation.h>
@@ -41,6 +43,7 @@
 #include <WebCore/StyleInterpolationClient.h>
 #include <WebCore/Styleable.h>
 #include <WebCore/WebAnimationTypes.h>
+#include <wtf/ForbidHeapAllocation.h>
 #include <wtf/Markable.h>
 #include <wtf/Ref.h>
 #include <wtf/text/AtomString.h>
@@ -63,11 +66,13 @@ struct ResolutionContext;
 }
 
 class KeyframeEffect final : public AnimationEffect, public Style::Interpolation::Client, public KeyframeInterpolation {
-    WTF_MAKE_TZONE_ALLOCATED(KeyframeEffect);
+    WEBCORE_MAKE_GC_ALLOCATED(KeyframeEffect);
 public:
-    static ExceptionOr<Ref<KeyframeEffect>> create(JSC::JSGlobalObject&, Document&, Element*, JSC::Strong<JSC::JSObject>&&, Variant<double, KeyframeEffectOptions>&&);
-    static Ref<KeyframeEffect> create(Ref<KeyframeEffect>&&);
-    NODELETE static Ref<KeyframeEffect> create(const Element&, const std::optional<Style::PseudoElementIdentifier>&);
+    static ExceptionOr<KeyframeEffect&> create(JSC::JSGlobalObject&, Document&, Element*, JSC::Strong<JSC::JSObject>&&, Variant<double, KeyframeEffectOptions>&&);
+    static KeyframeEffect& create(KeyframeEffect&);
+    NODELETE static KeyframeEffect& create(const Element&, const std::optional<Style::PseudoElementIdentifier>&);
+
+    ~KeyframeEffect();
 
     using KeyframeOffset = Variant<std::nullptr_t, double, TimelineRangeOffset, String>;
 
@@ -114,7 +119,9 @@ public:
     const Vector<ParsedKeyframe>& parsedKeyframes() const LIFETIME_BOUND { return m_parsedKeyframes; }
 
     Element* target() const LIFETIME_BOUND { return m_target.get(); }
-    void setTarget(RefPtr<Element>&&);
+    void setTarget(Element*);
+
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
 
     NODELETE bool targetsPseudoElement() const;
     const String pseudoElement() const;
@@ -205,7 +212,6 @@ public:
 
 private:
     KeyframeEffect(Element*, const std::optional<Style::PseudoElementIdentifier>&);
-    ~KeyframeEffect();
 
     enum class AcceleratedAction : uint8_t { Play, Pause, UpdateProperties, TransformChange, Stop };
     enum class AcceleratedProperties : uint8_t { None, Some, All };
@@ -213,12 +219,13 @@ private:
 
     class CanBeAcceleratedMutationScope {
         WTF_MAKE_NONCOPYABLE(CanBeAcceleratedMutationScope);
+        WTF_FORBID_HEAP_ALLOCATION;
     public:
         CanBeAcceleratedMutationScope(KeyframeEffect*);
         ~CanBeAcceleratedMutationScope();
 
     private:
-        const RefPtr<KeyframeEffect> m_effect;
+        KeyframeEffect* const m_effect;
         bool m_couldOriginallyPreventAcceleration;
 #if ENABLE(THREADED_ANIMATIONS)
         bool m_couldOriginallyBeAccelerated;
@@ -226,7 +233,7 @@ private:
     };
 
     void updateEffectStackMembership();
-    void copyPropertiesFromSource(Ref<KeyframeEffect>&&);
+    void copyPropertiesFromSource(KeyframeEffect&);
     void didChangeTargetStyleable(const std::optional<const Styleable>&);
     ExceptionOr<void> processKeyframes(JSC::JSGlobalObject&, Document&, JSC::Strong<JSC::JSObject>&&);
     void addPendingAcceleratedAction(AcceleratedAction);
@@ -265,13 +272,14 @@ private:
 #if ENABLE(THREADED_ANIMATIONS)
     class StackMembershipMutationScope {
         WTF_MAKE_NONCOPYABLE(StackMembershipMutationScope);
+        WTF_FORBID_HEAP_ALLOCATION;
     public:
         StackMembershipMutationScope(KeyframeEffect&);
         ~StackMembershipMutationScope();
 
     private:
-        const RefPtr<KeyframeEffect> m_effect;
-        const RefPtr<Element> m_originalTarget;
+        KeyframeEffect* const m_effect;
+        Element* const m_originalTarget;
         std::optional<Style::PseudoElementIdentifier> m_originalPseudoElementIdentifier;
     };
 
@@ -305,7 +313,7 @@ private:
     const TimingFunction* timingFunctionForKeyframe(const KeyframeInterpolation::Keyframe&) const final;
     bool isPropertyAdditiveOrCumulative(KeyframeInterpolation::Property) const final;
 
-    WeakPtr<Document, WeakPtrImplWithEventTargetData> m_document;
+    GCWeak<Document, WeakPtrImplWithEventTargetData> m_document;
 
     BlendingKeyframes m_blendingKeyframes { };
     BlendingKeyframes m_interpolationKeyframes { };
@@ -314,8 +322,9 @@ private:
     HashSet<AnimatableCSSProperty> m_acceleratedPropertiesWithImplicitKeyframe;
     Vector<ParsedKeyframe> m_parsedKeyframes;
     Vector<AcceleratedAction> m_pendingAcceleratedActions;
-    RefPtr<Element> m_target;
+    GCMember<Element> m_target;
     std::optional<Style::PseudoElementIdentifier> m_pseudoElementIdentifier { };
+    GCWeak<Element, WeakPtrImplWithEventTargetData> m_targetOfEffectStack;
 
 #if ENABLE(THREADED_ANIMATIONS)
     WeakPtr<AcceleratedEffect> m_acceleratedRepresentation;
@@ -351,6 +360,13 @@ private:
     // of an anchor or its layout containers.
     bool m_animationIsAcceleratedAndAffectsAnchorGeometry : 1 { false };
 };
+
+template<typename Visitor>
+void KeyframeEffect::visitGCMembers(Visitor& visitor) const
+{
+    AnimationEffect::visitGCMembers(visitor);
+    m_target.visit(visitor, *this);
+}
 
 } // namespace WebCore
 

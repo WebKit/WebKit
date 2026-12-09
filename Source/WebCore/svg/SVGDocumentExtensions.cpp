@@ -76,9 +76,14 @@ void SVGDocumentExtensions::removeTimeContainer(SVGSVGElement& element)
     m_timeContainers.remove(element);
 }
 
-Vector<Ref<SVGSVGElement>> SVGDocumentExtensions::allSVGSVGElements() const
+Vector<GCPersistent<SVGSVGElement>> SVGDocumentExtensions::allSVGSVGElements() const
 {
-    return copyToVectorOf<Ref<SVGSVGElement>>(m_timeContainers);
+    Vector<GCPersistent<SVGSVGElement>> elements;
+    for (auto& weakElement : m_timeContainers) {
+        if (auto* element = weakElement.get())
+            elements.append(*element);
+    }
+    return elements;
 }
 
 void SVGDocumentExtensions::startAnimations()
@@ -87,15 +92,21 @@ void SVGDocumentExtensions::startAnimations()
     // starting animations for a document will do this "latching"
     // FIXME: We hold a ref pointers to prevent a shadow tree from getting removed out from underneath us.
     // In the future we should refactor the use-element to avoid this. See https://webkit.org/b/53704
-    auto timeContainers = copyToVectorOf<Ref<SVGSVGElement>>(m_timeContainers);
-    for (auto& element : timeContainers)
+    GCRootedVector<SVGSVGElement*> elements;
+    for (auto& weakElement : m_timeContainers) {
+        if (auto* element = weakElement.get())
+            elements.append(element);
+    }
+    for (auto* element : elements)
         protect(element->timeContainer())->begin();
 }
 
 void SVGDocumentExtensions::pauseAnimations()
 {
-    for (Ref container : m_timeContainers)
-        container->pauseAnimations();
+    for (auto& weakContainer : m_timeContainers) {
+        if (auto* container = weakContainer.get())
+            container->pauseAnimations();
+    }
     m_areAnimationsPaused = true;
 }
 
@@ -105,14 +116,19 @@ void SVGDocumentExtensions::unpauseAnimations()
     if (animationsPausedForDocument(m_document))
         return;
 
-    for (Ref container : m_timeContainers)
-        container->unpauseAnimations();
+    for (auto& weakContainer : m_timeContainers) {
+        if (auto* container = weakContainer.get())
+            container->unpauseAnimations();
+    }
     m_areAnimationsPaused = false;
 }
 
 bool SVGDocumentExtensions::hasActiveSMILAnimations() const
 {
-    for (Ref container : m_timeContainers) {
+    for (auto& weakContainer : m_timeContainers) {
+        auto* container = weakContainer.get();
+        if (!container)
+            continue;
         Ref timeContainer = container->timeContainer();
         if (timeContainer->isActive() && timeContainer->hasAnimations())
             return true;
@@ -122,8 +138,12 @@ bool SVGDocumentExtensions::hasActiveSMILAnimations() const
 
 void SVGDocumentExtensions::dispatchLoadEventToOutermostSVGElements()
 {
-    auto timeContainers = copyToVectorOf<Ref<SVGSVGElement>>(m_timeContainers);
-    for (auto& container : timeContainers) {
+    GCRootedVector<SVGSVGElement*> containers;
+    for (auto& weakElement : m_timeContainers) {
+        if (auto* element = weakElement.get())
+            containers.append(element);
+    }
+    for (auto* container : containers) {
         if (!container->isOutermostSVGSVGElement())
             continue;
         container->sendLoadEventIfPossible();
@@ -138,12 +158,12 @@ static void reportMessage(Document& document, MessageLevel level, const String& 
 
 void SVGDocumentExtensions::reportWarning(const String& message)
 {
-    reportMessage(protect(m_document), MessageLevel::Warning, makeString("Warning: "_s, message));
+    reportMessage(m_document.get(), MessageLevel::Warning, makeString("Warning: "_s, message));
 }
 
 void SVGDocumentExtensions::reportError(const String& message)
 {
-    reportMessage(protect(m_document), MessageLevel::Error, makeString("Error: "_s, message));
+    reportMessage(m_document.get(), MessageLevel::Error, makeString("Error: "_s, message));
 }
 
 void SVGDocumentExtensions::addElementToRebuild(SVGElement& element)
@@ -158,14 +178,19 @@ void SVGDocumentExtensions::removeElementToRebuild(SVGElement& element)
 
 void SVGDocumentExtensions::rebuildElements()
 {
-    auto shadowRebuildElements = std::exchange(m_rebuildElements, { });
-    for (auto& element : shadowRebuildElements)
+    GCRootedVector<SVGElement*> shadowRebuildElements;
+    for (auto& weakElement : m_rebuildElements) {
+        if (auto* element = weakElement.get())
+            shadowRebuildElements.append(element);
+    }
+    m_rebuildElements.clear();
+    for (auto* element : shadowRebuildElements)
         element->svgAttributeChanged(SVGNames::hrefAttr);
 }
 
 void SVGDocumentExtensions::rebuildAllElementReferencesForTarget(SVGElement& referencedElement)
 {
-    for (Ref element : referencedElement.referencingElements())
+    for (auto& element : referencedElement.referencingElements())
         element->svgAttributeChanged(SVGNames::hrefAttr);
 }
 
@@ -203,10 +228,10 @@ IsolatedSVGDocumentContext* SVGDocumentExtensions::isolatedSVGDocumentContext(co
     return it != m_externalSVGDocuments.end() ? it->value.ptr() : nullptr;
 }
 
-std::optional<RefPtr<SVGDocument>> SVGDocumentExtensions::externalResourceDocument(const Style::URL& location) const
+std::optional<SVGDocument*> SVGDocumentExtensions::externalResourceDocument(const Style::URL& location) const
 {
-    Ref document = m_document.get();
-    if (!document->settings().svgExternalResourcesEnabled())
+    auto& document = m_document.get();
+    if (!document.settings().svgExternalResourcesEnabled())
         return std::nullopt;
 
     auto& url = location.resolved;
@@ -214,7 +239,7 @@ std::optional<RefPtr<SVGDocument>> SVGDocumentExtensions::externalResourceDocume
         return std::nullopt;
 
     RefPtr isolatedContext = isolatedSVGDocumentContext(location);
-    return RefPtr { isolatedContext ? isolatedContext->document() : nullptr };
+    return isolatedContext ? isolatedContext->document() : nullptr;
 }
 
 unsigned SVGDocumentExtensions::presentationalHintValueCacheIndex(CSSPropertyID propertyID, const AtomString& value)

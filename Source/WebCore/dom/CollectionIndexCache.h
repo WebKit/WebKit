@@ -25,6 +25,8 @@
 
 #pragma once
 
+#include <WebCore/ElementIterator.h>
+#include <WebCore/GCWeak.h>
 #include <wtf/CheckedPtr.h>
 #include <wtf/Vector.h>
 
@@ -64,15 +66,10 @@ private:
     inline void traverseCurrentForward(const Collection&, unsigned count, unsigned& traversedCount);
     inline void traverseCurrentBackward(const Collection&, unsigned count);
 
-    // Raw pointer iterators are stored as a CheckedPtr but traversal is done on a raw
-    // pointer so that the checked pointer count is updated once per traversal, not per step.
-    static constexpr bool iteratorIsRawPointer = std::is_pointer_v<Iterator>;
-    using StoredIterator = std::conditional_t<iteratorIsRawPointer, CheckedPtr<NodeType>, Iterator>;
-
-    StoredIterator m_current { };
+    SUPPRESS_UNTRACED_GC_MEMBER Iterator m_current { };
     unsigned m_currentIndex { 0 };
     unsigned m_nodeCount { 0 };
-    Vector<WeakPtr<NodeType, WeakPtrImplWithEventTargetData>> m_cachedList;
+    Vector<GCWeak<NodeType, WeakPtrImplWithEventTargetData>> m_cachedList;
     bool m_nodeCountValid : 1;
     bool m_listValid : 1;
     bool m_hasValidCache : 1;

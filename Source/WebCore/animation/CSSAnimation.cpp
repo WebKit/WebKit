@@ -32,6 +32,7 @@
 #include "CSSAnimationEvent.h"
 #include "DocumentTimeline.h"
 #include "InspectorInstrumentation.h"
+#include "JSCSSAnimation.h"
 #include "KeyframeEffect.h"
 #include "StyleComputedStyle.h"
 #include "StyleOriginatedTimelinesController.h"
@@ -41,20 +42,21 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(CSSAnimation);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(CSSAnimation);
+static_assert(GCMemberTraits<AnimationEffect>::kind == GCMemberKind::GCAllocated, "WebAnimation::visitGCMembers() must trace the effect");
 
 CSSAnimation::~CSSAnimation() = default;
 
-Ref<CSSAnimation> CSSAnimation::create(const Styleable& owningElement, Style::Animation&& backingStyleAnimation, Style::ZoomFactor backingStyleZoomForLength, const Style::ComputedStyle* oldStyle, const Style::ComputedStyle& newStyle, const Style::ResolutionContext& resolutionContext)
+CSSAnimation& CSSAnimation::create(const Styleable& owningElement, Style::Animation&& backingStyleAnimation, Style::ZoomFactor backingStyleZoomForLength, const Style::ComputedStyle* oldStyle, const Style::ComputedStyle& newStyle, const Style::ResolutionContext& resolutionContext)
 {
     // CSSAnimation should only ever be created with non-"none" animation names.
     auto name = backingStyleAnimation.name().tryKeyframesName();
     RELEASE_ASSERT(name);
 
-    auto result = adoptRef(*new CSSAnimation(owningElement, WTF::move(*name), WTF::move(backingStyleAnimation), backingStyleZoomForLength));
-    result->initialize(oldStyle, newStyle, resolutionContext);
+    auto& result = *new CSSAnimation(owningElement, WTF::move(*name), WTF::move(backingStyleAnimation), backingStyleZoomForLength);
+    result.initialize(oldStyle, newStyle, resolutionContext);
 
-    InspectorInstrumentation::didCreateWebAnimation(result.get());
+    InspectorInstrumentation::didCreateWebAnimation(result);
 
     return result;
 }
@@ -102,7 +104,7 @@ void CSSAnimation::syncPropertiesWithBackingAnimation()
         m_lastStyleOriginatedPlayState = std::nullopt;
 
     auto animation = m_backingStyleAnimation;
-    RefPtr animationEffect = effect();
+    auto* animationEffect = effect();
 
     if (!m_overriddenProperties.contains(Property::FillMode)) {
         switch (animation.fillMode()) {
@@ -164,7 +166,7 @@ void CSSAnimation::syncPropertiesWithBackingAnimation()
     }
 
     if (!m_overriddenProperties.contains(Property::CompositeOperation)) {
-        if (auto* keyframeEffect = dynamicDowncast<KeyframeEffect>(animationEffect.get()))
+        if (auto* keyframeEffect = dynamicDowncast<KeyframeEffect>(animationEffect))
             keyframeEffect->setComposite(animation.compositeOperation());
     }
 
@@ -258,17 +260,17 @@ void CSSAnimation::syncStyleOriginatedTimeline()
     suspendEffectInvalidation();
 
     ASSERT(owningElement());
-    Ref document = owningElement()->element->document();
+    auto& document = owningElement()->element->document();
 
     WTF::switchOn(m_backingStyleAnimation.timeline(),
         [&](const CSS::Keyword::Auto&) {
-            setTimeline(RefPtr { document->existingTimeline() });
+            setTimeline(RefPtr { document.existingTimeline() });
         },
         [&](const CSS::Keyword::None&) {
             setTimeline(nullptr);
         },
         [&](const Style::ScopedName&) {
-            CheckedRef styleOriginatedTimelinesController = document->ensureStyleOriginatedTimelinesController();
+            CheckedRef styleOriginatedTimelinesController = document.ensureStyleOriginatedTimelinesController();
             styleOriginatedTimelinesController->resolveScopedTimelineForAnimation(*this);
         },
         [&](const Style::ScrollFunction& scrollFunction) {
@@ -294,7 +296,7 @@ void CSSAnimation::syncStyleOriginatedTimeline()
     // If we're not dealing with a named timeline, we should make sure we have no
     // pending attachment operation for this timeline name.
     if (!m_backingStyleAnimation.timeline().isScopedName()) {
-        CheckedRef styleOriginatedTimelinesController = document->ensureStyleOriginatedTimelinesController();
+        CheckedRef styleOriginatedTimelinesController = document.ensureStyleOriginatedTimelinesController();
         styleOriginatedTimelinesController->removePendingOperationsForCSSAnimation(*this);
     }
 
@@ -312,9 +314,9 @@ void CSSAnimation::syncTrigger()
     }
 
     ASSERT(owningElement());
-    Ref document = owningElement()->element->document();
+    auto& document = owningElement()->element->document();
 
-    CheckedRef animationTriggersController = document->ensureAnimationTriggersController();
+    CheckedRef animationTriggersController = document.ensureAnimationTriggersController();
     animationTriggersController->resolveScopedTimelineForAnimation(*this);
 }
 
@@ -383,7 +385,7 @@ ExceptionOr<void> CSSAnimation::bindingsPause()
     return retVal;
 }
 
-void CSSAnimation::setBindingsEffect(RefPtr<AnimationEffect>&& newEffect)
+void CSSAnimation::setBindingsEffect(AnimationEffect* newEffect)
 {
     // https://drafts.csswg.org/css-animations-2/#animations
 
@@ -392,9 +394,9 @@ void CSSAnimation::setBindingsEffect(RefPtr<AnimationEffect>&& newEffect)
     // animation. Similarly, any change to matching @keyframes rules will not be reflected in that animation. However, if the last
     // matching @keyframes rule is removed the animation must still be canceled.
 
-    RefPtr previousEffect = effect();
-    StyleOriginatedAnimation::setBindingsEffect(WTF::move(newEffect));
-    if (effect() != previousEffect.get()) {
+    auto* previousEffect = effect();
+    StyleOriginatedAnimation::setBindingsEffect(newEffect);
+    if (effect() != previousEffect) {
         m_overriddenProperties.add(Property::Duration);
         m_overriddenProperties.add(Property::TimingFunction);
         m_overriddenProperties.add(Property::IterationCount);
@@ -496,7 +498,7 @@ void CSSAnimation::keyframesRuleDidChange()
     if (m_overriddenProperties.contains(Property::Keyframes))
         return;
 
-    RefPtr keyframeEffect = this->keyframeEffect();
+    auto* keyframeEffect = this->keyframeEffect();
     if (!keyframeEffect)
         return;
 
@@ -513,7 +515,7 @@ void CSSAnimation::updateKeyframesIfNeeded(const Style::ComputedStyle* oldStyle,
     if (m_overriddenProperties.contains(Property::Keyframes))
         return;
 
-    RefPtr keyframeEffect = this->keyframeEffect();
+    auto* keyframeEffect = this->keyframeEffect();
     if (!keyframeEffect)
         return;
 
@@ -521,7 +523,7 @@ void CSSAnimation::updateKeyframesIfNeeded(const Style::ComputedStyle* oldStyle,
         keyframeEffect->computeStyleOriginatedAnimationBlendingKeyframes(oldStyle, newStyle, resolutionContext);
 }
 
-Ref<StyleOriginatedAnimationEvent> CSSAnimation::createEvent(const AtomString& eventType, std::optional<Seconds> scheduledTime, double elapsedTime, const std::optional<Style::PseudoElementIdentifier>& pseudoElementIdentifier)
+StyleOriginatedAnimationEvent& CSSAnimation::createEvent(const AtomString& eventType, std::optional<Seconds> scheduledTime, double elapsedTime, const std::optional<Style::PseudoElementIdentifier>& pseudoElementIdentifier)
 {
     return CSSAnimationEvent::create(eventType, this, scheduledTime, elapsedTime, pseudoElementIdentifier, m_animationName.name);
 }

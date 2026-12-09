@@ -590,7 +590,7 @@ private:
     RetainPtr<NSAttributedString> attributedStringForTextMarkerRange(AXTextMarkerRange&&, SpellCheck) const final;
 #endif
     NODELETE AXObjectCache* axObjectCache() const;
-    RefPtr<Element> actionElement() const final;
+    Element* actionElement() const final;
     Path elementPath() const final;
     bool supportsPath() const final;
 

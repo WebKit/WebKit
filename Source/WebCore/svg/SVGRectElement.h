@@ -28,10 +28,9 @@
 namespace WebCore {
 
 class SVGRectElement final : public SVGGeometryElement {
-    WTF_MAKE_TZONE_ALLOCATED(SVGRectElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGRectElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGRectElement);
 public:
-    static Ref<SVGRectElement> create(const QualifiedName&, Document&);
+    static SVGRectElement& create(const QualifiedName&, Document&);
 
     const SVGLengthValue& x() const LIFETIME_BOUND { return m_x->currentValue(); }
     const SVGLengthValue& y() const LIFETIME_BOUND { return m_y->currentValue(); }

@@ -46,7 +46,7 @@ Lock WebGLProgram::s_instancesLock;
 
 HashMap<WebGLProgram*, WebGLRenderingContextBase*>& WebGLProgram::instances()
 {
-    static NeverDestroyed<HashMap<WebGLProgram*, WebGLRenderingContextBase*>> instances;
+    SUPPRESS_UNTRACED_GC_MEMBER static NeverDestroyed<HashMap<WebGLProgram*, WebGLRenderingContextBase*>> instances;
     return instances;
 }
 

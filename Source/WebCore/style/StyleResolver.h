@@ -23,6 +23,7 @@
 
 #include "CSSSelector.h"
 #include "ElementRuleCollector.h"
+#include "GCWeak.h"
 #include "InspectorCSSOMWrappers.h"
 #include "MatchedDeclarationsCache.h"
 #include "MediaQueryEvaluator.h"
@@ -173,7 +174,7 @@ private:
     void applyMatchedPropertiesPartially(State&, const MatchResult&, Vector<CSSPropertyID, 4>&& properties);
     void setGlobalStateAfterApplyingProperties(const BuilderState&);
 
-    WeakPtr<Document, WeakPtrImplWithEventTargetData> m_document;
+    GCWeak<Document, WeakPtrImplWithEventTargetData> m_document;
     const ScopeType m_scopeType;
 
     ScopeRuleSets m_ruleSets;

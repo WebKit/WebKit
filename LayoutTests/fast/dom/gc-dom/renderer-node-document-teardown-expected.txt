@@ -1,0 +1,10 @@
+Tearing down a composited frame document whose frame view still holds detached renderers. The RenderView keeps its Document while its compositor's layers go away; the other renderers forget their nodes when they are destroyed.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS No crash.
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

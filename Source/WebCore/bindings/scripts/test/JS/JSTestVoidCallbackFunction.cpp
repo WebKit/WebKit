@@ -53,6 +53,15 @@ JSTestVoidCallbackFunction::JSTestVoidCallbackFunction(JSObject* callback, JSDOM
 
 JSTestVoidCallbackFunction::~JSTestVoidCallbackFunction()
 {
+    // A GC object that holds this callback can drop it from its destructor, at sweep, where the context's weak
+    // pointer must not be read. Sweep runs on the thread of the heap that owns the callback's global object.
+    if (isInGCDestructor()) {
+        delete m_data;
+#ifndef NDEBUG
+        m_data = nullptr;
+#endif
+        return;
+    }
     SUPPRESS_UNCOUNTED_LOCAL ScriptExecutionContext* context = scriptExecutionContext();
     // When the context is destroyed, all tasks with a reference to a callback
     // should be deleted. So if the context is 0, we are on the context thread.
@@ -66,7 +75,7 @@ JSTestVoidCallbackFunction::~JSTestVoidCallbackFunction()
 #endif
 }
 
-CallbackResult<typename IDLUndefined::CallbackReturnType> JSTestVoidCallbackFunction::invoke(typename IDLFloat32Array::ParameterType arrayParam, typename IDLSerializedScriptValue<SerializedScriptValue>::ParameterType srzParam, typename IDLDOMString::ParameterType strArg, typename IDLBoolean::ParameterType boolParam, typename IDLLong::ParameterType longParam, typename IDLInterface<TestNode>::ParameterType testNodeParam)
+CallbackResult<typename IDLUndefined::CallbackReturnType> JSTestVoidCallbackFunction::invoke(typename IDLFloat32Array::ParameterType arrayParam, typename IDLSerializedScriptValue<SerializedScriptValue>::ParameterType srzParam, typename IDLDOMString::ParameterType strArg, typename IDLBoolean::ParameterType boolParam, typename IDLLong::ParameterType longParam, typename IDLGCInterface<TestNode>::ParameterType testNodeParam)
 {
     if (!canInvokeCallback())
         return CallbackResultType::UnableToExecute;
@@ -85,7 +94,7 @@ CallbackResult<typename IDLUndefined::CallbackReturnType> JSTestVoidCallbackFunc
     args.append(toJS<IDLDOMString>(lexicalGlobalObject, strArg));
     args.append(toJS<IDLBoolean>(boolParam));
     args.append(toJS<IDLLong>(longParam));
-    args.append(toJS<IDLInterface<TestNode>>(lexicalGlobalObject, globalObject, testNodeParam));
+    args.append(toJS<IDLGCInterface<TestNode>>(lexicalGlobalObject, globalObject, testNodeParam));
     ASSERT(!args.hasOverflowed());
 
     NakedPtr<JSC::Exception> returnedException;
@@ -100,7 +109,7 @@ CallbackResult<typename IDLUndefined::CallbackReturnType> JSTestVoidCallbackFunc
     return { };
 }
 
-CallbackResult<typename IDLUndefined::CallbackReturnType> JSTestVoidCallbackFunction::invokeRethrowingException(typename IDLFloat32Array::ParameterType arrayParam, typename IDLSerializedScriptValue<SerializedScriptValue>::ParameterType srzParam, typename IDLDOMString::ParameterType strArg, typename IDLBoolean::ParameterType boolParam, typename IDLLong::ParameterType longParam, typename IDLInterface<TestNode>::ParameterType testNodeParam)
+CallbackResult<typename IDLUndefined::CallbackReturnType> JSTestVoidCallbackFunction::invokeRethrowingException(typename IDLFloat32Array::ParameterType arrayParam, typename IDLSerializedScriptValue<SerializedScriptValue>::ParameterType srzParam, typename IDLDOMString::ParameterType strArg, typename IDLBoolean::ParameterType boolParam, typename IDLLong::ParameterType longParam, typename IDLGCInterface<TestNode>::ParameterType testNodeParam)
 {
     if (!canInvokeCallback())
         return CallbackResultType::UnableToExecute;
@@ -119,7 +128,7 @@ CallbackResult<typename IDLUndefined::CallbackReturnType> JSTestVoidCallbackFunc
     args.append(toJS<IDLDOMString>(lexicalGlobalObject, strArg));
     args.append(toJS<IDLBoolean>(boolParam));
     args.append(toJS<IDLLong>(longParam));
-    args.append(toJS<IDLInterface<TestNode>>(lexicalGlobalObject, globalObject, testNodeParam));
+    args.append(toJS<IDLGCInterface<TestNode>>(lexicalGlobalObject, globalObject, testNodeParam));
     ASSERT(!args.hasOverflowed());
 
     NakedPtr<JSC::Exception> returnedException;

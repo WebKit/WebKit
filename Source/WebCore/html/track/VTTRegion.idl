@@ -30,6 +30,7 @@ enum ScrollSetting { "" /* none */, "up" };
 
 [
     Conditional=VIDEO,
+    GCAllocated,
     JSGenerateToNativeObject,
     Exposed=Window
 ] interface VTTRegion {

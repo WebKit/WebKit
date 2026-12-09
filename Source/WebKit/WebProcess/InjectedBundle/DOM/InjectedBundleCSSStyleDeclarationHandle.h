@@ -27,7 +27,7 @@
 
 #include "APIObject.h"
 #include <JavaScriptCore/JSBase.h>
-#include <wtf/Ref.h>
+#include <WebCore/GCPersistent.h>
 #include <wtf/RefPtr.h>
 #include <wtf/WeakPtr.h>
 
@@ -43,12 +43,12 @@ public:
     static RefPtr<InjectedBundleCSSStyleDeclarationHandle> getOrCreate(WebCore::CSSStyleDeclaration*);
     virtual ~InjectedBundleCSSStyleDeclarationHandle();
 
-    WebCore::CSSStyleDeclaration& coreCSSStyleDeclaration() LIFETIME_BOUND { return m_styleDeclaration; }
+    WebCore::CSSStyleDeclaration& coreCSSStyleDeclaration() LIFETIME_BOUND { return *m_styleDeclaration; }
 
 private:
     InjectedBundleCSSStyleDeclarationHandle(WebCore::CSSStyleDeclaration&);
 
-    const Ref<WebCore::CSSStyleDeclaration> m_styleDeclaration;
+    const WebCore::GCPersistent<WebCore::CSSStyleDeclaration> m_styleDeclaration;
 };
 
 } // namespace WebKit

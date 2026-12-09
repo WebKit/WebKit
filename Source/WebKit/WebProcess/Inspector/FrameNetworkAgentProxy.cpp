@@ -217,9 +217,9 @@ void FrameNetworkAgentProxy::willSendRequest(ResourceLoaderIdentifier resourceID
 
     // Copy the initiator here, while the script that triggered this load is still on the stack.
     RefPtr frame = protectedLoader->frame();
-    RefPtr document = frame->document();
+    auto* document = frame->document();
     Ref instrumentingAgents = m_instrumentingAgents.get();
-    auto initiator = ResourceUtilities::copyInitiatorData(document.get(), &request, instrumentingAgents);
+    auto initiator = ResourceUtilities::copyInitiatorData(document, &request, instrumentingAgents);
 
     protect(WebProcess::singleton().parentProcessConnection())->send(
         Messages::ProxyingNetworkAgent::RequestWillBeSent(
@@ -259,9 +259,9 @@ void FrameNetworkAgentProxy::willSendRequestOfType(ResourceLoaderIdentifier reso
     String documentURL = protectedLoader->url().string();
 
     RefPtr frame = protectedLoader->frame();
-    RefPtr document = frame->document();
+    auto* document = frame->document();
     Ref instrumentingAgents = m_instrumentingAgents.get();
-    auto initiator = ResourceUtilities::copyInitiatorData(document.get(), &request, instrumentingAgents);
+    auto initiator = ResourceUtilities::copyInitiatorData(document, &request, instrumentingAgents);
 
     protect(WebProcess::singleton().parentProcessConnection())->send(
         Messages::ProxyingNetworkAgent::RequestWillBeSent(
@@ -374,7 +374,7 @@ void FrameNetworkAgentProxy::didFinishLoading(ResourceLoaderIdentifier resourceI
 
     RefPtr protectedLoader = loader;
     RefPtr frame = protectedLoader->frame();
-    RefPtr document = frame->document();
+    auto* document = frame->document();
     if (RefPtr frameLoader = protectedLoader->frameLoader()) {
         auto* resourceData = m_resourcesData->data(resourceID);
         if (resourceData && resourceData->type() == ResourceType::Document) {
@@ -488,9 +488,9 @@ void FrameNetworkAgentProxy::didLoadResourceFromMemoryCache(DocumentLoader* load
     String documentURL = protectedLoader->url().string();
 
     RefPtr frame = protectedLoader->frame();
-    RefPtr document = frame->document();
+    auto* document = frame->document();
     Ref instrumentingAgents = m_instrumentingAgents.get();
-    auto initiator = ResourceUtilities::copyInitiatorData(document.get(), &cachedResource.resourceRequest(), instrumentingAgents);
+    auto initiator = ResourceUtilities::copyInitiatorData(document, &cachedResource.resourceRequest(), instrumentingAgents);
 
     protect(WebProcess::singleton().parentProcessConnection())->send(
         Messages::ProxyingNetworkAgent::RequestServedFromMemoryCache(

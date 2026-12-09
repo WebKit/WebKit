@@ -28,6 +28,7 @@
 #include "config.h"
 #include "XPathPredicate.h"
 
+#include "GCRootedMalloc.h"
 #include "XPathFunctions.h"
 #include "XPathUtil.h"
 #include <math.h>
@@ -127,9 +128,9 @@ bool EqTestOp::compare(const Value& lhs, const Value& rhs) const
             // there is a node in the first node-set and a node in the second node-set such that the result of
             // performing the comparison on the string-values of the two nodes is true.
             const NodeSet& rhsSet = rhs.toNodeSet();
-            for (Ref lhs : lhsSet) {
-                for (Ref rhs : rhsSet) {
-                    if (compare(stringValue(lhs.get()), stringValue(rhs.get())))
+            for (auto& lhs : lhsSet) {
+                for (auto& rhs : rhsSet) {
+                    if (compare(stringValue(*lhs), stringValue(*rhs)))
                         return true;
                 }
             }
@@ -139,8 +140,8 @@ bool EqTestOp::compare(const Value& lhs, const Value& rhs) const
             // If one object to be compared is a node-set and the other is a number, then the comparison will be true
             // if and only if there is a node in the node-set such that the result of performing the comparison on the number
             // to be compared and on the result of converting the string-value of that node to a number using the number function is true.
-            for (Ref lhs : lhsSet) {
-                if (compare(Value(stringValue(lhs.get())).toNumber(), rhs))
+            for (auto& lhs : lhsSet) {
+                if (compare(Value(stringValue(*lhs)).toNumber(), rhs))
                     return true;
             }
             return false;
@@ -149,8 +150,8 @@ bool EqTestOp::compare(const Value& lhs, const Value& rhs) const
             // If one object to be compared is a node-set and the other is a string, then the comparison will be true
             // if and only if there is a node in the node-set such that the result of performing the comparison on
             // the string-value of the node and the other string is true.
-            for (Ref lhs : lhsSet) {
-                if (compare(stringValue(lhs.get()), rhs))
+            for (auto& lhs : lhsSet) {
+                if (compare(stringValue(*lhs), rhs))
                     return true;
             }
             return false;
@@ -166,15 +167,15 @@ bool EqTestOp::compare(const Value& lhs, const Value& rhs) const
     if (rhs.isNodeSet()) {
         const NodeSet& rhsSet = rhs.toNodeSet();
         if (lhs.isNumber()) {
-            for (Ref rhs : rhsSet) {
-                if (compare(lhs, Value(stringValue(rhs.get())).toNumber()))
+            for (auto& rhs : rhsSet) {
+                if (compare(lhs, Value(stringValue(*rhs)).toNumber()))
                     return true;
             }
             return false;
         }
         if (lhs.isString()) {
-            for (Ref rhs : rhsSet) {
-                if (compare(lhs, stringValue(rhs.get())))
+            for (auto& rhs : rhsSet) {
+                if (compare(lhs, stringValue(*rhs)))
                     return true;
             }
             return false;
@@ -271,13 +272,13 @@ Value Union::evaluate() const
     NodeSet& resultSet = lhsResult.modifiableNodeSet();
     const NodeSet& rhsNodes = rhsResult.toNodeSet();
 
-    HashSet<Ref<Node>> nodes;
+    GCRootedHashSet<Node*> nodes;
     for (auto& result : resultSet)
         nodes.add(result.get());
 
     for (auto& node : rhsNodes) {
         if (nodes.add(node.get()).isNewEntry)
-            resultSet.append(node.get());
+            resultSet.append(*node);
     }
 
     // It would also be possible to perform a merge sort here to avoid making an unsorted result,

@@ -37,6 +37,7 @@
 #include "HTMLFrameElement.h"
 #include "HTMLNames.h"
 #include "HTMLParserIdioms.h"
+#include "JSHTMLFrameSetElement.h"
 #include "LocalFrame.h"
 #include "LocalFrameLoaderClient.h"
 #include "MouseEvent.h"
@@ -48,7 +49,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLFrameSetElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLFrameSetElement);
 
 using namespace HTMLNames;
 
@@ -64,9 +65,9 @@ HTMLFrameSetElement::HTMLFrameSetElement(const QualifiedName& tagName, Document&
     ASSERT(hasTagName(framesetTag));
 }
 
-Ref<HTMLFrameSetElement> HTMLFrameSetElement::create(const QualifiedName& tagName, Document& document)
+HTMLFrameSetElement& HTMLFrameSetElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new HTMLFrameSetElement(tagName, document));
+    return *new HTMLFrameSetElement(tagName, document);
 }
 
 bool HTMLFrameSetElement::hasPresentationalHintsForAttribute(const QualifiedName& name) const
@@ -87,7 +88,7 @@ void HTMLFrameSetElement::collectPresentationalHintsForAttribute(const Qualified
 void HTMLFrameSetElement::attributeChanged(const QualifiedName& name, const AtomString& oldValue, const AtomString& newValue, AttributeModificationReason attributeModificationReason)
 {
     if (auto& eventName = HTMLBodyElement::eventNameForWindowEventHandlerAttribute(name); !eventName.isNull())
-        protect(document())->setWindowAttributeEventListener(eventName, name, newValue, mainThreadNormalWorldSingleton());
+        document().setWindowAttributeEventListener(eventName, name, newValue, mainThreadNormalWorldSingleton());
     else
         HTMLElement::attributeChanged(name, oldValue, newValue, attributeModificationReason);
 
@@ -155,7 +156,7 @@ RenderPtr<RenderElement> HTMLFrameSetElement::createElementRenderer(UniqueRef<St
     return createRenderer<RenderFrameSet>(*this, WTF::move(style));
 }
 
-RefPtr<HTMLFrameSetElement> HTMLFrameSetElement::findContaining(Element* descendant)
+HTMLFrameSetElement* HTMLFrameSetElement::findContaining(Element* descendant)
 {
     return ancestorsOfType<HTMLFrameSetElement>(*descendant).first();
 }
@@ -164,7 +165,7 @@ void HTMLFrameSetElement::willAttachRenderers()
 {
     // Inherit default settings from parent frameset.
     // FIXME: This is not dynamic.
-    const auto containingFrameSet = findContaining(this);
+    auto* containingFrameSet = findContaining(this);
     if (!containingFrameSet)
         return;
     if (!m_frameborderSet)
@@ -214,7 +215,7 @@ void HTMLFrameSetElement::removingSteps(RemovalType removalType, ContainerNode& 
 
 WindowProxy* HTMLFrameSetElement::namedItem(const AtomString& name)
 {
-    RefPtr frameElement = dynamicDowncast<HTMLFrameElement>(children()->namedItem(name));
+    auto* frameElement = dynamicDowncast<HTMLFrameElement>(children().namedItem(name));
     return frameElement ? frameElement->contentWindow() : nullptr;
 }
 

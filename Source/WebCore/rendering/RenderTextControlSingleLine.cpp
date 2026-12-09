@@ -475,13 +475,13 @@ int RenderTextControlSingleLine::scrollTop() const
 void RenderTextControlSingleLine::setScrollLeft(int newLeft, const ScrollPositionChangeOptions&)
 {
     if (CheckedPtr innerTextRenderer = this->innerTextRenderer())
-        protect(innerTextRenderer->element())->setScrollLeft(newLeft);
+        innerTextRenderer->element()->setScrollLeft(newLeft);
 }
 
 void RenderTextControlSingleLine::setScrollTop(int newTop, const ScrollPositionChangeOptions&)
 {
     if (CheckedPtr innerTextRenderer = this->innerTextRenderer())
-        protect(innerTextRenderer->element())->setScrollTop(newTop);
+        innerTextRenderer->element()->setScrollTop(newTop);
 }
 
 void RenderTextControlSingleLine::setScrollPosition(const ScrollPosition& position, const ScrollPositionChangeOptions& options)

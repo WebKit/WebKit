@@ -48,7 +48,7 @@ class TextResourceDecoder;
 class ThreadableLoader;
 template<typename> class ExceptionOr;
 
-class EventSource final : public RefCounted<EventSource>, public EventTarget, private ThreadableLoaderClient, public ActiveDOMObject {
+class EventSource final : public RefCounted<EventSource>, public ScriptWrappableEventTarget, private ThreadableLoaderClient, public ActiveDOMObject {
     WTF_MAKE_TZONE_ALLOCATED(EventSource);
 public:
     struct Init {

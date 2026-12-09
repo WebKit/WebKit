@@ -214,7 +214,7 @@ void* WKAccessibilityFocusedObject(WKBundlePageRef pageRef)
     RefPtr focusedOrMainFrame = page->focusController().focusedOrMainFrame();
     if (!focusedOrMainFrame)
         return nullptr;
-    RefPtr focusedDocument = focusedOrMainFrame->document();
+    auto* focusedDocument = focusedOrMainFrame->document();
     if (!focusedDocument)
         return nullptr;
 
@@ -257,7 +257,7 @@ void WKAccessibilityAnnounce(WKBundlePageRef pageRef, WKStringRef message)
     if (!core->document())
         return;
 
-    if (CheckedPtr cache = protect(core->document())->axObjectCache())
+    if (CheckedPtr cache = core->document()->axObjectCache())
         cache->announce(WebKit::toWTFString(message));
 }
 
@@ -640,7 +640,7 @@ void WKBundlePageCallAfterTasksAndTimers(WKBundlePageRef pageRef, WKBundlePageTe
     if (!localMainFrame)
         return;
 
-    RefPtr document = localMainFrame->document();
+    auto* document = localMainFrame->document();
     if (!document)
         return;
     

@@ -28,11 +28,10 @@
 namespace WebCore {
 
 class HTMLBRElement final : public HTMLElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLBRElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLBRElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLBRElement);
 public:
-    static Ref<HTMLBRElement> create(Document&);
-    static Ref<HTMLBRElement> create(const QualifiedName&, Document&);
+    static HTMLBRElement& create(Document&);
+    static HTMLBRElement& create(const QualifiedName&, Document&);
 
     bool canContainRangeEndPoint() const final { return false; }
 

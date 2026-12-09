@@ -29,13 +29,14 @@
 #include "Document.h"
 #include "ElementRareData.h"
 #include "FormAssociatedCustomElement.h"
+#include "JSHTMLElement.h"
 #include "NameValidation.h"
 #include "ShadowRoot.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLMaybeFormAssociatedCustomElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(HTMLMaybeFormAssociatedCustomElement, HTMLElement);
 
 using namespace HTMLNames;
 
@@ -47,9 +48,9 @@ HTMLMaybeFormAssociatedCustomElement::HTMLMaybeFormAssociatedCustomElement(const
 
 HTMLMaybeFormAssociatedCustomElement::~HTMLMaybeFormAssociatedCustomElement() = default;
 
-Ref<HTMLMaybeFormAssociatedCustomElement> HTMLMaybeFormAssociatedCustomElement::create(const QualifiedName& tagName, Document& document)
+HTMLMaybeFormAssociatedCustomElement& HTMLMaybeFormAssociatedCustomElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new HTMLMaybeFormAssociatedCustomElement(tagName, document));
+    return *new HTMLMaybeFormAssociatedCustomElement(tagName, document);
 }
 
 bool HTMLMaybeFormAssociatedCustomElement::isFormListedElement() const

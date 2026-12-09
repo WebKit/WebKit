@@ -26,6 +26,9 @@
 #pragma once
 
 #include <WebCore/DoublePoint.h>
+#include <WebCore/GCOwnedDataScope.h>
+#include <WebCore/GCRootedContainers.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/HTMLFormControlElement.h>
 #include <WebCore/HTMLOptionElement.h>
 #include <WebCore/PopupMenuClient.h>
@@ -53,17 +56,18 @@ class PopupMenu;
 #endif
 
 class HTMLSelectElement final : public HTMLFormControlElement, public PopupMenuClient, private TypeAheadDataSource {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLSelectElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLSelectElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLSelectElement);
 public:
     USING_CAN_MAKE_WEAKPTR(HTMLElement);
+    using GCWeakPtrBases = GCWeakPtrBaseList<HTMLFormControlElement::GCWeakPtrBases, PopupMenuClient>;
 
     // PopupMenuClient ref-counting (disambiguate from FormAssociatedElement)
-    void ref() const final { HTMLFormControlElement::ref(); }
-    void deref() const final { HTMLFormControlElement::deref(); }
+    void ref() const final { }
+    void deref() const final { }
+    JSC::JSCell* gcCellForPopupMenuClient() const final { return gcCell(static_cast<const Node&>(*this)); }
 
-    static Ref<HTMLSelectElement> create(const QualifiedName&, Document&);
-    static Ref<HTMLSelectElement> create(Document&);
+    static HTMLSelectElement& create(const QualifiedName&, Document&);
+    static HTMLSelectElement& create(Document&);
     ~HTMLSelectElement();
 
     void finishParsingChildren() final;
@@ -101,15 +105,15 @@ public:
 
     // The list box <select> that shows the element: the select itself, its descendants, its shadow tree or the shadow
     // tree of a descendant. The list box uses their styles although they have no renderers.
-    static RefPtr<HTMLSelectElement> listBoxSelectForContent(const Element&);
+    static HTMLSelectElement* listBoxSelectForContent(const Element&);
     // The descendants of these display:none elements still require their style.
     static bool isListBoxContentRequiringDescendantStyles(const Element&);
     void invalidateListBoxRendererState();
     NODELETE bool isSingleSelectDropdownBox() const;
     NODELETE bool canHaveBaseAppearance() const;
 
-    using OptionOrOptGroupElement = Variant<Ref<HTMLOptionElement>, Ref<HTMLOptGroupElement>>;
-    using HTMLElementOrInt = Variant<Ref<HTMLElement>, int>;
+    using OptionOrOptGroupElement = Variant<GCPersistent<HTMLOptionElement>, GCPersistent<HTMLOptGroupElement>>;
+    using HTMLElementOrInt = Variant<GCPersistent<HTMLElement>, int>;
     WEBCORE_EXPORT ExceptionOr<void> add(const OptionOrOptGroupElement&, const std::optional<HTMLElementOrInt>& before);
 
     using Node::remove;
@@ -121,8 +125,8 @@ public:
     enum class EmitNewlineForEmptyItems : bool { No, Yes };
     String collectOptionInnerText(EmitNewlineForEmptyItems = EmitNewlineForEmptyItems::No) const;
 
-    WEBCORE_EXPORT Ref<HTMLOptionsCollection> options();
-    Ref<HTMLCollection> selectedOptions();
+    WEBCORE_EXPORT HTMLOptionsCollection& options();
+    HTMLCollection& selectedOptions();
 
     void optionElementChildrenChanged();
     void buttonElementChildrenChanged();
@@ -132,7 +136,8 @@ public:
     void setRecalcListItems();
     void updateListItemSelectedStates(AllowStyleInvalidation = AllowStyleInvalidation::Yes);
 
-    WEBCORE_EXPORT const Vector<WeakPtr<HTMLElement, WeakPtrImplWithEventTargetData>>& listItems() const LIFETIME_BOUND;
+    using ListItemsVector = Vector<GCWeak<HTMLElement, WeakPtrImplWithEventTargetData>>;
+    WEBCORE_EXPORT GCOwnedRange<const HTMLSelectElement, const ListItemsVector> listItems() const LIFETIME_BOUND;
 
     WEBCORE_EXPORT void setSize(unsigned);
 
@@ -221,7 +226,7 @@ public:
     void queueSelectedContentUpdate();
     void queueSelectedContentUpdate(const HTMLOptionElement&);
     void performPendingSelectedContentUpdate();
-    RefPtr<HTMLOptionElement> selectedOptionForSelectedContent() const;
+    HTMLOptionElement* selectedOptionForSelectedContent() const;
     void resetSelectedness(HTMLOptionElement* oldSelectedOption);
     bool hasPendingSelectedContentUpdate() const { return !m_multiple && m_hasQueuedSelectedContentUpdate; }
     NODELETE bool updatesSelectedContent() const;
@@ -276,8 +281,8 @@ private:
 
     void disabledStateChanged() final;
     void setFocus(bool, FocusVisibility = FocusVisibility::Invisible) final;
-    void dispatchFocusEvent(RefPtr<Element>&& oldFocusedElement, const FocusOptions&) final;
-    void dispatchBlurEvent(RefPtr<Element>&& newFocusedElement) final;
+    void dispatchFocusEvent(Element* oldFocusedElement, const FocusOptions&) final;
+    void dispatchBlurEvent(Element* newFocusedElement) final;
     
     bool canStartSelection() const final { return false; }
 
@@ -335,9 +340,9 @@ private:
     void updateSelectedState(int listIndex, bool multi, bool shift);
     void menuListDefaultEventHandler(Event&);
     void baseAppearanceListBoxDefaultEventHandler(Event&);
-    Vector<Ref<HTMLSelectedContentElement>> selectedContentElements() const;
+    GCRootedVector<HTMLSelectedContentElement*> selectedContentElements() const;
     void cloneOptionsIntoSelectedContent();
-    RefPtr<HTMLOptionElement> firstSelectedOption() const;
+    HTMLOptionElement* firstSelectedOption() const;
     String selectedOptionsText(ForAccessibility, HTMLOptionElement* selectedOption, int optionIndex) const;
     void setSizeAndMultiple(unsigned size, bool multiple);
     enum class PickerCloseReason : bool { Appearance, PickerSupport };
@@ -383,7 +388,7 @@ private:
     String optionAtIndex(int index) const final;
 
     // m_listItems contains HTMLOptionElement, HTMLOptGroupElement, and HTMLHRElement objects.
-    mutable Vector<WeakPtr<HTMLElement, WeakPtrImplWithEventTargetData>> m_listItems;
+    mutable Vector<GCWeak<HTMLElement, WeakPtrImplWithEventTargetData>> m_listItems;
     Vector<bool> m_lastOnChangeSelection;
     Vector<bool> m_cachedStateForActiveSelection;
     TypeAhead m_typeAhead;
@@ -404,11 +409,11 @@ private:
 
     std::optional<int> m_lastActiveIndex;
 
-    WeakPtr<HTMLSlotElement, WeakPtrImplWithEventTargetData> m_buttonSlot;
-    WeakPtr<HTMLSlotElement, WeakPtrImplWithEventTargetData> m_listBoxSlot;
-    WeakPtr<SelectFallbackButtonElement, WeakPtrImplWithEventTargetData> m_fallbackButton;
-    WeakPtr<HTMLOptionElement, WeakPtrImplWithEventTargetData> m_addedSelectedOption;
-    WeakPtr<SelectPopoverElement, WeakPtrImplWithEventTargetData> m_popover;
+    GCWeak<HTMLSlotElement, WeakPtrImplWithEventTargetData> m_buttonSlot;
+    GCWeak<HTMLSlotElement, WeakPtrImplWithEventTargetData> m_listBoxSlot;
+    GCWeak<SelectFallbackButtonElement, WeakPtrImplWithEventTargetData> m_fallbackButton;
+    GCWeak<HTMLOptionElement, WeakPtrImplWithEventTargetData> m_addedSelectedOption;
+    GCWeak<SelectPopoverElement, WeakPtrImplWithEventTargetData> m_popover;
 
 #if !PLATFORM(IOS_FAMILY)
     RefPtr<PopupMenu> m_popup;

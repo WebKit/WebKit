@@ -30,7 +30,8 @@
 [
     EnabledBySetting=XsltEnabled,
     Conditional=XSLT,
-    Exposed=Window
+    Exposed=Window,
+    GCAllocated
 ] interface XSLTProcessor {
     constructor();
 

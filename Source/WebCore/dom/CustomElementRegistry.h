@@ -28,6 +28,7 @@
 #include <WebCore/ContextDestructionObserver.h>
 #include <WebCore/Element.h>
 #include <WebCore/EventTarget.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/QualifiedName.h>
 #include <WebCore/TreeScope.h>
 #include <wtf/Lock.h>
@@ -127,7 +128,7 @@ private:
     enum class IsScoped : bool { No, Yes };
     CustomElementRegistry(ScriptExecutionContext&, IsScoped);
 
-    NODELETE static WeakHashMap<Element, Ref<CustomElementRegistry>, WeakPtrImplWithEventTargetData>& scopedCustomElementRegistryMap();
+    NODELETE static GCWeakHashMap<Element, Ref<CustomElementRegistry>, WeakPtrImplWithEventTargetData>& scopedCustomElementRegistryMap();
     NODELETE static CustomElementRegistry* effectiveGlobalCustomElementRegistry(const Node&);
     NODELETE static HashMap<uintptr_t, RefPtr<CustomElementRegistry>>& activeCustomElementConstructorMap();
 
@@ -135,7 +136,7 @@ private:
     HashMap<const JSC::JSObject*, JSCustomElementInterface*> m_constructorMap WTF_GUARDED_BY_LOCK(m_constructorMapLock);
     MemoryCompactRobinHoodHashMap<AtomString, Ref<DeferredPromise>> m_promiseMap;
     MemoryCompactRobinHoodHashSet<AtomString> m_disabledShadowSet;
-    WeakListHashSet<Document, WeakPtrImplWithEventTargetData> m_associatedDocuments;
+    GCWeakListHashSet<Document, WeakPtrImplWithEventTargetData> m_associatedDocuments;
 
     bool m_elementDefinitionIsRunning { false };
     const bool m_isScoped;

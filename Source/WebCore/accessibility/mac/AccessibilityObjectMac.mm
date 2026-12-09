@@ -152,7 +152,7 @@ AccessibilityObjectInclusion AccessibilityObject::accessibilityPlatformIncludesO
     if (RenderObject* renderer = this->renderer()) {
         // The legend element is ignored if it lives inside of a fieldset element that uses it to generate alternative text.
         if (renderer->isLegend()) {
-            RefPtr element = this->element();
+            auto* element = this->element();
             if (element && ancestorsOfType<HTMLFieldSetElement>(*element).first())
                 return AccessibilityObjectInclusion::IgnoreObject;
         }
@@ -422,7 +422,7 @@ String AccessibilityObject::subrolePlatformString() const
 static void attributedStringSetCompositionAttributes(NSMutableAttributedString *attrString, Node& node, const SimpleRange& textSimpleRange)
 {
 #if HAVE(INLINE_PREDICTIONS)
-    Ref editor = protect(node.document())->editor();
+    Ref editor = node.document().editor();
     if (&node != editor->compositionNode())
         return;
 
@@ -449,7 +449,7 @@ static void attributedStringSetCompositionAttributes(NSMutableAttributedString *
 static bool shouldHaveAnySpellCheckAttribute(Node& node)
 {
     // If this node is not inside editable content, do not run the spell checker on the text.
-    CheckedPtr cache = protect(node.document())->axObjectCache();
+    CheckedPtr cache = node.document().axObjectCache();
     return cache && cache->rootAXEditableElement(&node);
 }
 
@@ -458,9 +458,9 @@ void attributedStringSetSpelling(NSMutableAttributedString *attrString, Node& no
     if (!shouldHaveAnySpellCheckAttribute(node))
         return;
 
-    Ref document = node.document();
-    RefPtr frame = document->frame();
-    Ref editor = document->editor();
+    auto& document = node.document();
+    RefPtr frame = document.frame();
+    Ref editor = document.editor();
     if (!editor->isSpellCheckingEnabledFor(&node))
         return;
 
@@ -504,7 +504,7 @@ RetainPtr<NSAttributedString> attributedStringCreate(Node& node, StringView text
     if (!renderer)
         return nil;
 
-    CheckedPtr cache = protect(renderer->document())->axObjectCache();
+    CheckedPtr cache = renderer->document().axObjectCache();
     RefPtr object = cache ? cache->getOrCreate(node) : nullptr;
     if (!object)
         return nil;

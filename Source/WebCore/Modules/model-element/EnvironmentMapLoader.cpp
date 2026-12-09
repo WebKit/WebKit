@@ -35,6 +35,7 @@
 #include "DocumentInlines.h"
 #include "DocumentResourceLoader.h"
 #include "Element.h"
+#include "GCAllocation.h"
 #include "ElementInlines.h"
 #include "HTMLNames.h"
 #include "HTMLParserIdioms.h"
@@ -99,9 +100,9 @@ static CachedResourceRequest createEnvironmentMapResourceRequest(Element& elemen
     options.sameOriginDataURLFlag = SameOriginDataURLFlag::Set;
 
     auto crossOriginAttribute = parseCORSSettingsAttribute(element.attributeWithoutSynchronization(HTMLNames::crossoriginAttr));
-    Ref document = element.document();
+    auto& document = element.document();
     if (crossOriginAttribute.isNull()) {
-        Ref documentOrigin = document->securityOrigin();
+        Ref documentOrigin = document.securityOrigin();
         if (LegacySchemeRegistry::shouldTreatURLSchemeAsCORSEnabled(documentOrigin->protocol()) || documentOrigin->protocol() != resourceURL.protocol())
             crossOriginAttribute = "anonymous"_s;
     }
@@ -113,6 +114,10 @@ static CachedResourceRequest createEnvironmentMapResourceRequest(Element& elemen
 
 EnvironmentMapLoader::~EnvironmentMapLoader()
 {
+    if (isInGCDestructor()) {
+        CachedResource::removeClientsDestroyedByGCAfterSweep(WTF::move(m_resource));
+        return;
+    }
     clearResource();
 }
 
@@ -122,7 +127,7 @@ void EnvironmentMapLoader::load(Element& element, const URL& url, LoadCompletion
 
     m_completionHandler = WTF::move(completionHandler);
 
-    auto resource = protect(protect(element.document())->cachedResourceLoader())->requestEnvironmentMapResource(createEnvironmentMapResourceRequest(element, url));
+    auto resource = protect(element.document().cachedResourceLoader())->requestEnvironmentMapResource(createEnvironmentMapResourceRequest(element, url));
     if (!resource.has_value()) {
         complete(nullptr);
         return;

@@ -29,6 +29,7 @@
 
 #if ENABLE(WEBXR)
 #include "EventNames.h"
+#include "GCPersistent.h"
 #include "ScriptWrappableInlines.h"
 #include "WebXRInputSource.h"
 #include "WebXRSession.h"
@@ -89,7 +90,7 @@ void WebXRInputSourceArray::update(MonotonicTime timestamp, const InputSourceLis
     Vector<Ref<WebXRInputSource>> added;
     Vector<Ref<WebXRInputSource>> removed;
     Vector<Ref<WebXRInputSource>> removedWithInputEvents;
-    Vector<Ref<XRInputSourceEvent>> inputEvents;
+    GCRootedVector<XRInputSourceEvent*> inputEvents;
 
     handleRemovedInputSources(inputSources, removed, removedWithInputEvents, inputEvents);
     handleAddedOrUpdatedInputSources(timestamp, inputSources, added, removed, removedWithInputEvents, inputEvents);
@@ -102,8 +103,8 @@ void WebXRInputSourceArray::update(MonotonicTime timestamp, const InputSourceLis
             WTF::move(added),
             WTF::move(removed),
         };
-        Ref event = XRInputSourcesChangeEvent::create(eventNames().inputsourceschangeEvent, WTF::move(init));
-        ActiveDOMObject::queueTaskToDispatchEvent(protect(m_session).get(), TaskSource::WebXR, WTF::move(event));
+        auto& event = XRInputSourcesChangeEvent::create(eventNames().inputsourceschangeEvent, WTF::move(init));
+        ActiveDOMObject::queueTaskToDispatchEvent(protect(m_session).get(), TaskSource::WebXR, event);
     }
 
     if (!inputEvents.isEmpty()) {
@@ -114,10 +115,10 @@ void WebXRInputSourceArray::update(MonotonicTime timestamp, const InputSourceLis
         // 4. Dispatch event on frame’s session
         // 5. Set frame’s active boolean to false.
 
-        for (Ref event : inputEvents) {
-            ActiveDOMObject::queueTaskKeepingObjectAlive(protect(m_session).get(), TaskSource::WebXR, [session = protect(m_session), event = WTF::move(event)](auto&) {
+        for (auto* event : inputEvents) {
+            ActiveDOMObject::queueTaskKeepingObjectAlive(protect(m_session).get(), TaskSource::WebXR, [session = protect(m_session), event = GCPersistent { *event }](auto&) {
                 event->setFrameActive(true);
-                session->dispatchEvent(event.copyRef());
+                session->dispatchEvent(*event);
                 event->setFrameActive(false);
             });
         }
@@ -133,13 +134,13 @@ void WebXRInputSourceArray::update(MonotonicTime timestamp, const InputSourceLis
             { },
             WTF::move(removedWithInputEvents),
         };
-        Ref event = XRInputSourcesChangeEvent::create(eventNames().inputsourceschangeEvent, WTF::move(init));
-        ActiveDOMObject::queueTaskToDispatchEvent(protect(m_session).get(), TaskSource::WebXR, WTF::move(event));
+        auto& event = XRInputSourcesChangeEvent::create(eventNames().inputsourceschangeEvent, WTF::move(init));
+        ActiveDOMObject::queueTaskToDispatchEvent(protect(m_session).get(), TaskSource::WebXR, event);
     }
 }
 
 // https://immersive-web.github.io/webxr/#list-of-active-xr-input-sources
-void WebXRInputSourceArray::handleRemovedInputSources(const InputSourceList& inputSources, Vector<Ref<WebXRInputSource>>& removed, Vector<Ref<WebXRInputSource>>& removedWithInputEvents, Vector<Ref<XRInputSourceEvent>>& inputEvents)
+void WebXRInputSourceArray::handleRemovedInputSources(const InputSourceList& inputSources, Vector<Ref<WebXRInputSource>>& removed, Vector<Ref<WebXRInputSource>>& removedWithInputEvents, GCRootedVector<XRInputSourceEvent*>& inputEvents)
 {
     // When any previously added XR input sources are no longer available for XRSession session, the user agent MUST run the following steps:
     // 1. If session's promise resolved flag is not set, abort these steps.
@@ -149,14 +150,15 @@ void WebXRInputSourceArray::handleRemovedInputSources(const InputSourceList& inp
     //  3.2 Add inputSource to removed.
     m_inputSources.removeAllMatching([&inputSources, &removed, &removedWithInputEvents, &inputEvents](auto& source) {
         if (std::ranges::none_of(inputSources, [&source](auto& item) { return item.handle == source->handle(); })) {
-            Vector<Ref<XRInputSourceEvent>> sourceInputEvents;
+            GCRootedVector<XRInputSourceEvent*> sourceInputEvents;
             source->disconnect();
             source->pollEvents(sourceInputEvents);
             if (sourceInputEvents.isEmpty())
                 removed.append(source);
             else
                 removedWithInputEvents.append(source);
-            inputEvents.appendVector(sourceInputEvents);
+            for (auto* event : sourceInputEvents)
+                inputEvents.append(event);
             return true;
         }
         return false;
@@ -164,9 +166,9 @@ void WebXRInputSourceArray::handleRemovedInputSources(const InputSourceList& inp
 }
 
 // https://immersive-web.github.io/webxr/#list-of-active-xr-input-sources
-void WebXRInputSourceArray::handleAddedOrUpdatedInputSources(MonotonicTime timestamp, const InputSourceList& inputSources, Vector<Ref<WebXRInputSource>>& added, Vector<Ref<WebXRInputSource>>& removed, Vector<Ref<WebXRInputSource>>& removedWithInputEvents, Vector<Ref<XRInputSourceEvent>>& inputEvents)
+void WebXRInputSourceArray::handleAddedOrUpdatedInputSources(MonotonicTime timestamp, const InputSourceList& inputSources, Vector<Ref<WebXRInputSource>>& added, Vector<Ref<WebXRInputSource>>& removed, Vector<Ref<WebXRInputSource>>& removedWithInputEvents, GCRootedVector<XRInputSourceEvent*>& inputEvents)
 {
-    RefPtr document = downcast<Document>(protect(m_session)->scriptExecutionContext());
+    auto* document = downcast<Document>(protect(m_session)->scriptExecutionContext());
     if (!document)
         return;
 
@@ -199,14 +201,15 @@ void WebXRInputSourceArray::handleAddedOrUpdatedInputSources(MonotonicTime times
         Ref input = m_inputSources[index];
 
         if (input->requiresInputSourceChange(inputSource)) {
-            Vector<Ref<XRInputSourceEvent>> sourceInputEvents;
+            GCRootedVector<XRInputSourceEvent*> sourceInputEvents;
             input->disconnect();
             input->pollEvents(sourceInputEvents);
             if (sourceInputEvents.isEmpty())
                 removed.append(input);
             else
                 removedWithInputEvents.append(input);
-            inputEvents.appendVector(sourceInputEvents);
+            for (auto* event : sourceInputEvents)
+                inputEvents.append(event);
             m_inputSources.removeAt(index);
 
             Ref newInputSource = WebXRInputSource::create(*document, protect(m_session).get(), timestamp, inputSource);

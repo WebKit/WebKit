@@ -31,13 +31,14 @@
 
 #if ENABLE(ENCRYPTED_MEDIA)
 
+#include "JSMediaKeyMessageEvent.h"
 #include "MediaKeyMessageEventInit.h"
 #include <JavaScriptCore/ArrayBuffer.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(MediaKeyMessageEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(MediaKeyMessageEvent);
 
 MediaKeyMessageEvent::MediaKeyMessageEvent(const AtomString& type, const MediaKeyMessageEvent::Init& initializer, IsTrusted isTrusted)
     : Event(EventInterfaceType::MediaKeyMessageEvent, type, initializer, isTrusted)

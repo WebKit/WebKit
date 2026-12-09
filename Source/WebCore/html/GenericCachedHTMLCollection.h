@@ -45,13 +45,13 @@ namespace WebCore {
 
 template <CollectionType type>
 class GenericCachedHTMLCollection final : public CachedHTMLCollection<GenericCachedHTMLCollection<type>> {
-    WTF_MAKE_TZONE_ALLOCATED_TEMPLATE(GenericCachedHTMLCollection);
+    WEBCORE_MAKE_GC_ALLOCATED(GenericCachedHTMLCollection);
     static_assert(CollectionTypeTraits<type>::traversalType != CollectionTraversalType::CustomForwardOnly, "CustomForwardOnly should use non GenericCachedHTMLCollection.");
 public:
-    static Ref<GenericCachedHTMLCollection> create(ContainerNode& base, CollectionType collectionType)
+    static GenericCachedHTMLCollection& create(ContainerNode& base, CollectionType collectionType)
     {
         ASSERT(collectionType == CollectionClassTraits<GenericCachedHTMLCollection>::collectionType); // Verify correct instantiation.
-        return adoptRef(*new GenericCachedHTMLCollection(base, collectionType));
+        return *new GenericCachedHTMLCollection(base, collectionType);
     }
 
     virtual ~GenericCachedHTMLCollection();
@@ -62,7 +62,20 @@ private:
     GenericCachedHTMLCollection(ContainerNode&, CollectionType);
 };
 
-WTF_MAKE_TZONE_ALLOCATED_TEMPLATE_IMPL(template<CollectionType type>, GenericCachedHTMLCollection<type>);
+template<> const GCTypeInfo GenericCachedHTMLCollection<CollectionType::NodeChildren>::s_gcTypeInfo;
+template<> const GCTypeInfo GenericCachedHTMLCollection<CollectionType::TRCells>::s_gcTypeInfo;
+template<> const GCTypeInfo GenericCachedHTMLCollection<CollectionType::TSectionRows>::s_gcTypeInfo;
+template<> const GCTypeInfo GenericCachedHTMLCollection<CollectionType::TableTBodies>::s_gcTypeInfo;
+template<> const GCTypeInfo GenericCachedHTMLCollection<CollectionType::SelectedOptions>::s_gcTypeInfo;
+template<> const GCTypeInfo GenericCachedHTMLCollection<CollectionType::MapAreas>::s_gcTypeInfo;
+template<> const GCTypeInfo GenericCachedHTMLCollection<CollectionType::DocImages>::s_gcTypeInfo;
+template<> const GCTypeInfo GenericCachedHTMLCollection<CollectionType::DocScripts>::s_gcTypeInfo;
+template<> const GCTypeInfo GenericCachedHTMLCollection<CollectionType::DocForms>::s_gcTypeInfo;
+template<> const GCTypeInfo GenericCachedHTMLCollection<CollectionType::DocEmbeds>::s_gcTypeInfo;
+template<> const GCTypeInfo GenericCachedHTMLCollection<CollectionType::DocLinks>::s_gcTypeInfo;
+template<> const GCTypeInfo GenericCachedHTMLCollection<CollectionType::DocAnchors>::s_gcTypeInfo;
+template<> const GCTypeInfo GenericCachedHTMLCollection<CollectionType::DataListOptions>::s_gcTypeInfo;
+template<> const GCTypeInfo GenericCachedHTMLCollection<CollectionType::FieldSetElements>::s_gcTypeInfo;
 
 // Type aliases for GenericCachedHTMLCollection instantiations.
 using HTMLNodeChildrenCollection = GenericCachedHTMLCollection<CollectionType::NodeChildren>;

@@ -106,7 +106,7 @@ int DOMTimer::install(ScriptExecutionContext& context, Function<void(ScriptExecu
     InspectorInstrumentation::didInstallTimer(context, timer->m_timeoutId, timeout, type == Type::SingleShot);
 
 #if ENABLE(CONTENT_CHANGE_OBSERVER)
-    if (RefPtr document = dynamicDowncast<Document>(context)) {
+    if (auto* document = dynamicDowncast<Document>(context)) {
         protect(document->contentChangeObserver())->didInstallDOMTimer(timer.get(), timeout, type == Type::SingleShot);
         if (DeferDOMTimersForScope::isDeferring())
             protect(document->domTimerHoldingTank())->add(timer.get());
@@ -124,7 +124,7 @@ void DOMTimer::removeById(ScriptExecutionContext& context, int timeoutId)
         return;
 
 #if ENABLE(CONTENT_CHANGE_OBSERVER)
-    if (RefPtr document = dynamicDowncast<Document>(context)) {
+    if (auto* document = dynamicDowncast<Document>(context)) {
         if (RefPtr timer = document->findTimeout(timeoutId)) {
             protect(document->contentChangeObserver())->didRemoveDOMTimer(*timer);
             if (auto* holdingTank = document->domTimerHoldingTankIfExists())
@@ -152,7 +152,7 @@ void DOMTimer::fired()
     Ref context = *scriptExecutionContext();
 
 #if ENABLE(CONTENT_CHANGE_OBSERVER)
-    if (RefPtr document = dynamicDowncast<Document>(context); document && m_oneShot) {
+    if (auto* document = dynamicDowncast<Document>(context); document && m_oneShot) {
         if (auto* holdingTank = document->domTimerHoldingTankIfExists(); holdingTank && holdingTank->contains(*this)) {
             m_timer = document->scheduleTask(0_s, TaskSource::Timer, [weakThis = WeakPtr { *this }] {
                 if (RefPtr protectedThis = weakThis.get())
@@ -275,7 +275,7 @@ void DOMTimer::makeImminentlyScheduledWorkScopeIfPossible(ScriptExecutionContext
     if (!m_oneShot || m_currentTimerInterval > 1_ms)
         return;
 
-    RefPtr document = dynamicDowncast<Document>(context);
+    auto* document = dynamicDowncast<Document>(context);
     if (!document)
         return;
 

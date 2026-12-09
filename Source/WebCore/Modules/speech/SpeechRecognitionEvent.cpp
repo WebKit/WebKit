@@ -26,21 +26,22 @@
 #include "config.h"
 #include "SpeechRecognitionEvent.h"
 
+#include "JSSpeechRecognitionEvent.h"
 #include "SpeechRecognitionResultList.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SpeechRecognitionEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(SpeechRecognitionEvent);
 
-Ref<SpeechRecognitionEvent> SpeechRecognitionEvent::create(const AtomString& type, Init&& init, IsTrusted isTrusted)
+SpeechRecognitionEvent& SpeechRecognitionEvent::create(const AtomString& type, Init&& init, IsTrusted isTrusted)
 {
-    return adoptRef(*new SpeechRecognitionEvent(type, WTF::move(init), isTrusted));
+    return *new SpeechRecognitionEvent(type, WTF::move(init), isTrusted);
 }
 
-Ref<SpeechRecognitionEvent> SpeechRecognitionEvent::create(const AtomString& type, uint32_t resultIndex, RefPtr<SpeechRecognitionResultList>&& results)
+SpeechRecognitionEvent& SpeechRecognitionEvent::create(const AtomString& type, uint32_t resultIndex, RefPtr<SpeechRecognitionResultList>&& results)
 {
-    return adoptRef(*new SpeechRecognitionEvent(type, resultIndex, WTF::move(results)));
+    return *new SpeechRecognitionEvent(type, resultIndex, WTF::move(results));
 }
 
 SpeechRecognitionEvent::SpeechRecognitionEvent(const AtomString& type, Init&& init, IsTrusted isTrusted)

@@ -34,6 +34,7 @@
 #include "HTMLFormElement.h"
 #include "HTMLNames.h"
 #include "HTMLSelectElement.h"
+#include "JSHTMLButtonElement.h"
 #include "KeyboardEvent.h"
 #include "RenderButton.h"
 #include "Settings.h"
@@ -53,7 +54,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLButtonElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLButtonElement);
 
 using namespace HTMLNames;
 
@@ -65,14 +66,14 @@ inline HTMLButtonElement::HTMLButtonElement(const QualifiedName& tagName, Docume
     ASSERT(hasTagName(buttonTag));
 }
 
-Ref<HTMLButtonElement> HTMLButtonElement::create(const QualifiedName& tagName, Document& document)
+HTMLButtonElement& HTMLButtonElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new HTMLButtonElement(tagName, document));
+    return *new HTMLButtonElement(tagName, document);
 }
 
-Ref<HTMLButtonElement> HTMLButtonElement::create(Document& document)
+HTMLButtonElement& HTMLButtonElement::create(Document& document)
 {
-    return adoptRef(*new HTMLButtonElement(buttonTag, document));
+    return *new HTMLButtonElement(buttonTag, document);
 }
 
 Node::NeedsPostConnectionSteps HTMLButtonElement::insertionSteps(InsertionType insertionType, ContainerNode& parentOfInsertedTree)
@@ -144,11 +145,11 @@ void HTMLButtonElement::attributeChanged(const QualifiedName& name, const AtomSt
 
 void HTMLButtonElement::descendantsChanged()
 {
-    if (RefPtr select = dynamicDowncast<HTMLSelectElement>(parentNode()); select && select->buttonElement() == this)
+    if (auto* select = dynamicDowncast<HTMLSelectElement>(parentNode()); select && select->buttonElement() == this)
         select->buttonElementChildrenChanged();
 }
 
-RefPtr<Element> HTMLButtonElement::commandForElement() const
+Element* HTMLButtonElement::commandForElement() const
 {
     if (isDisabledFormControl())
         return nullptr;
@@ -224,7 +225,7 @@ CommandType HTMLButtonElement::commandType() const
 
 void HTMLButtonElement::handleCommand()
 {
-    RefPtr invokee = commandForElement();
+    auto* invokee = commandForElement();
     if (!invokee)
         return;
 
@@ -242,11 +243,11 @@ void HTMLButtonElement::handleCommand()
         this,
         commandRaw.isNull() ? emptyAtom() : commandRaw,
     };
-    Ref event = CommandEvent::create(eventNames().commandEvent, WTF::move(init),
+    auto& event = CommandEvent::create(eventNames().commandEvent, WTF::move(init),
         CommandEvent::IsTrusted::Yes);
     invokee->dispatchEvent(event);
 
-    if (!event->defaultPrevented() && command != CommandType::Custom)
+    if (!event.defaultPrevented() && command != CommandType::Custom)
         invokee->handleCommandInternal(*this, command);
 }
 
@@ -290,9 +291,9 @@ void HTMLButtonElement::defaultEventHandler(Event& event)
         if (form()) {
             // Update layout before processing form actions in case the style changes
             // the Form or button relationships.
-            protect(document())->updateLayoutIgnorePendingStylesheets();
+            document().updateLayoutIgnorePendingStylesheets();
 
-            if (RefPtr currentForm = form()) {
+            if (auto* currentForm = form()) {
                 if (isSubmitButton())
                     currentForm->submitIfPossible(&event, this);
 
@@ -317,7 +318,7 @@ void HTMLButtonElement::defaultEventHandler(Event& event)
         handlePopoverTargetAction(protect(event.target()).get());
     }
 
-    if (RefPtr keyboardEvent = dynamicDowncast<KeyboardEvent>(event); keyboardEvent && document().focusedElement() == this) {
+    if (auto* keyboardEvent = dynamicDowncast<KeyboardEvent>(event); keyboardEvent && document().focusedElement() == this) {
         if (keyboardEvent->type() == eventNames.keydownEvent && keyboardEvent->keyIdentifier() == "U+0020"_s) {
             setActive(true);
             // No setDefaultHandled() - IE dispatches a keypress in this case.
@@ -326,7 +327,7 @@ void HTMLButtonElement::defaultEventHandler(Event& event)
         if (keyboardEvent->type() == eventNames.keypressEvent) {
             switch (keyboardEvent->charCode()) {
                 case '\r':
-                    dispatchSimulatedClick(keyboardEvent.get());
+                    dispatchSimulatedClick(keyboardEvent);
                     keyboardEvent->setDefaultHandled();
                     return;
                 case ' ':
@@ -337,7 +338,7 @@ void HTMLButtonElement::defaultEventHandler(Event& event)
         }
         if (keyboardEvent->type() == eventNames.keyupEvent && keyboardEvent->keyIdentifier() == "U+0020"_s) {
             if (active())
-                dispatchSimulatedClick(keyboardEvent.get());
+                dispatchSimulatedClick(keyboardEvent);
             keyboardEvent->setDefaultHandled();
             return;
         }
@@ -365,7 +366,7 @@ bool HTMLButtonElement::isSuccessfulSubmitButton() const
 
 bool HTMLButtonElement::matchesDefaultPseudoClass() const
 {
-    RefPtr form = this->form();
+    auto* form = this->form();
     return isSuccessfulSubmitButton() && form && form->defaultButton() == this;
 }
 
@@ -429,7 +430,7 @@ void HTMLButtonElement::computeType(const AtomString& typeAttrValue)
         m_type = Type::Submit;
     if (oldType != m_type) {
         updateWillValidateAndValidity();
-        if (RefPtr currentForm = form(); currentForm && (oldType == Type::Submit || m_type == Type::Submit))
+        if (auto* currentForm = form(); currentForm && (oldType == Type::Submit || m_type == Type::Submit))
             currentForm->resetDefaultButton();
     }
 }

@@ -49,7 +49,7 @@ RenderPtr<RenderMathMLFencedOperator> RenderTreeBuilder::MathML::createMathMLOpe
     MathMLOperatorDictionary::Form form, MathMLOperatorDictionary::Flag flag)
 {
     auto style = Style::ComputedStyle::createAnonymousStyleWithDisplay(protect(parent.style()), Style::DisplayType::BlockFlow);
-    RenderPtr<RenderMathMLFencedOperator> newOperator = createRenderer<RenderMathMLFencedOperator>(protect(parent.document()), WTF::move(style), operatorString, form, flag);
+    RenderPtr<RenderMathMLFencedOperator> newOperator = createRenderer<RenderMathMLFencedOperator>(parent.document(), WTF::move(style), operatorString, form, flag);
     newOperator->initializeStyle();
     return newOperator;
 }

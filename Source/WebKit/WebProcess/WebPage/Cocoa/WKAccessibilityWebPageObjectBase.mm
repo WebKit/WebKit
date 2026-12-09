@@ -121,7 +121,7 @@ namespace ax = WebCore::Accessibility;
         }
 
         RefPtr frame = protectedFrame ? protectedFrame : RefPtr { [protectedSelf localFocusedFrame] };
-        if (RefPtr document = frame ? frame->document() : nullptr) {
+        if (auto* document = frame ? frame->document() : nullptr) {
             if (CheckedPtr cache = document->axObjectCache()) {
                 if (RefPtr root = cache->rootObjectForFrame(*frame))
                     return root->wrapper();

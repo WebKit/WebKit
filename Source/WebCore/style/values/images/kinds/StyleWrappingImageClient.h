@@ -44,7 +44,7 @@ private:
     bool isShowingImageVisibly(const Image&) const override final { return wrapperClients().isShowingImageVisibly(protect(wrapper())); }
     bool isShowingImageVisiblyInDocument(const Image&, const Document& document) const override final { return wrapperClients().isShowingImageVisiblyInDocument(protect(wrapper()), document); }
     bool allowsImageAnimation(const Image&) const override final { return wrapperClients().allowsImageAnimation(protect(wrapper())); }
-    void collectElementsShowingImage(const Image&, HashSet<Ref<Element>>& elements) const override final { wrapperClients().collectElementsShowingImage(protect(wrapper()), elements); }
+    void collectElementsShowingImage(const Image&, HashSet<GCPersistent<Element>>& elements) const final { wrapperClients().collectElementsShowingImage(protect(wrapper()), elements); }
 };
 
 } // namespace Style

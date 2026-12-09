@@ -77,14 +77,14 @@ void CustomElementRegistry::didAssociateWithDocument(Document& document)
 static bool enqueueUpgradeInShadowIncludingTreeOrder(ContainerNode& node, JSCustomElementInterface& elementInterface, CustomElementRegistry& registry)
 {
     bool hasRemainingCandidate = false;
-    for (RefPtr element = ElementTraversal::firstWithin(node); element; element = ElementTraversal::next(*element)) {
+    for (auto* element = ElementTraversal::firstWithin(node); element; element = ElementTraversal::next(*element)) {
         if (element->isCustomElementUpgradeCandidate() && element->localName() == elementInterface.name().localName()) {
             if (CustomElementRegistry::registryForElement(*element) == &registry && element->tagQName().matches(elementInterface.name()))
                 element->enqueueToUpgrade(elementInterface);
             else
                 hasRemainingCandidate = true;
         }
-        if (RefPtr shadowRoot = element->shadowRoot()) {
+        if (auto* shadowRoot = element->shadowRoot()) {
             if (shadowRoot->mode() != ShadowRootMode::UserAgent)
                 hasRemainingCandidate |= enqueueUpgradeInShadowIncludingTreeOrder(*shadowRoot, elementInterface, registry);
         }
@@ -117,16 +117,17 @@ RefPtr<DeferredPromise> CustomElementRegistry::addElementDefinition(Ref<JSCustom
     if (elementInterface->isShadowDisabled())
         m_disabledShadowSet.add(localName);
 
-    if (RefPtr document = this->document()) { // Global custom element registry
+    // Global custom element registry.
+    if (auto* document = this->document()) {
         // ungap/@custom-elements detection for quirk (rdar://problem/111008826).
         if (localName == extendsLi.get())
             document->quirks().setNeedsConfigurableIndexedPropertiesQuirk();
         enqueueUpgradeInDocument(*document, elementInterface.get(), *this);
     }
 
-    for (Ref document : m_associatedDocuments) {
-        if (document->hasBrowsingContext())
-            enqueueUpgradeInDocument(document, elementInterface.get(), *this);
+    for (auto& weakDocument : m_associatedDocuments) {
+        if (auto* document = weakDocument.get(); document && document->hasBrowsingContext())
+            enqueueUpgradeInDocument(*document, elementInterface.get(), *this);
     }
 
     return m_promiseMap.take(localName);
@@ -180,10 +181,10 @@ ExceptionOr<const AtomString&> CustomElementRegistry::getName(JSC::JSValue const
 
 static void upgradeElementsInShadowIncludingDescendants(CustomElementRegistry& registry, ContainerNode& root)
 {
-    for (Ref element : descendantsOfType<Element>(root)) {
-        if (element->isCustomElementUpgradeCandidate() && CustomElementRegistry::registryForElement(element) == &registry)
+    for (auto& element : descendantsOfType<Element>(root)) {
+        if (element.isCustomElementUpgradeCandidate() && CustomElementRegistry::registryForElement(element) == &registry)
             CustomElementReactionQueue::tryToUpgradeElement(element);
-        if (RefPtr shadowRoot = element->shadowRoot())
+        if (auto* shadowRoot = element.shadowRoot())
             upgradeElementsInShadowIncludingDescendants(registry, *shadowRoot);
     }
 }
@@ -194,7 +195,7 @@ void CustomElementRegistry::upgrade(Node& root)
     if (!containerNode)
         return;
 
-    RefPtr element = dynamicDowncast<Element>(*containerNode);
+    auto* element = dynamicDowncast<Element>(*containerNode);
     if (element && element->isCustomElementUpgradeCandidate() && CustomElementRegistry::registryForElement(*element) == this)
         CustomElementReactionQueue::tryToUpgradeElement(*element);
 
@@ -212,14 +213,14 @@ ExceptionOr<void> CustomElementRegistry::initialize(Node& root)
         return { };
     }
 
-    if (RefPtr document = dynamicDowncast<Document>(*containerRoot); document && document->usesNullCustomElementRegistry()) {
+    if (auto* document = dynamicDowncast<Document>(*containerRoot); document && document->usesNullCustomElementRegistry()) {
         document->resetCustomElementRegistryType();
         document->setCustomElementRegistry(*this);
-    } else if (RefPtr shadowRoot = dynamicDowncast<ShadowRoot>(*containerRoot); shadowRoot && shadowRoot->usesNullCustomElementRegistry()) {
+    } else if (auto* shadowRoot = dynamicDowncast<ShadowRoot>(*containerRoot); shadowRoot && shadowRoot->usesNullCustomElementRegistry()) {
         shadowRoot->resetCustomElementRegistryType();
         shadowRoot->setCustomElementRegistry(*this);
         if (shadowRoot->isConnected())
-            didAssociateWithDocument(protect(shadowRoot->document()).get());
+            didAssociateWithDocument(shadowRoot->document());
     } else if (auto* documentFragment = dynamicDowncast<DocumentFragment>(*containerRoot); documentFragment && documentFragment->usesNullCustomElementRegistry())
         documentFragment->resetCustomElementRegistryType();
 
@@ -241,11 +242,11 @@ ExceptionOr<void> CustomElementRegistry::initialize(Node& root)
             CustomElementReactionQueue::tryToUpgradeElement(element);
     };
 
-    if (RefPtr element = dynamicDowncast<Element>(*containerRoot)) {
+    if (auto* element = dynamicDowncast<Element>(*containerRoot)) {
         updateRegistryIfNeeded(*element);
         upgradeElementIfPossible(*element);
     }
-    for (Ref element : descendantsOfType<Element>(*containerRoot)) {
+    for (auto& element : descendantsOfType<Element>(*containerRoot)) {
         updateRegistryIfNeeded(element);
         upgradeElementIfPossible(element);
     }
@@ -258,7 +259,7 @@ void CustomElementRegistry::addToScopedCustomElementRegistryMap(Element& element
     if (element.usesScopedCustomElementRegistryMap())
         return;
     element.setUsesScopedCustomElementRegistryMap();
-    registry.didAssociateWithDocument(protect(element.document()).get());
+    registry.didAssociateWithDocument(element.document());
     auto result = scopedCustomElementRegistryMap().add(element, registry);
     ASSERT_UNUSED(result, result.isNewEntry);
 }
@@ -271,9 +272,9 @@ void CustomElementRegistry::removeFromScopedCustomElementRegistryMap(Element& el
     ASSERT_UNUSED(didRemove, didRemove);
 }
 
-WeakHashMap<Element, Ref<CustomElementRegistry>, WeakPtrImplWithEventTargetData>& CustomElementRegistry::scopedCustomElementRegistryMap()
+GCWeakHashMap<Element, Ref<CustomElementRegistry>, WeakPtrImplWithEventTargetData>& CustomElementRegistry::scopedCustomElementRegistryMap()
 {
-    static NeverDestroyed<WeakHashMap<Element, Ref<CustomElementRegistry>, WeakPtrImplWithEventTargetData>> map;
+    static NeverDestroyed<GCWeakHashMap<Element, Ref<CustomElementRegistry>, WeakPtrImplWithEventTargetData>> map;
     return map.get();
 }
 

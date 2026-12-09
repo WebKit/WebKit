@@ -35,8 +35,8 @@
 
 namespace WebCore {
 
-WritingToolsCompositionCommand::WritingToolsCompositionCommand(Ref<Document>&& document, const SimpleRange& endingContextRange)
-    : CompositeEditCommand(WTF::move(document), EditAction::InsertReplacement)
+WritingToolsCompositionCommand::WritingToolsCompositionCommand(Document& document, const SimpleRange& endingContextRange)
+    : CompositeEditCommand(document, EditAction::InsertReplacement)
     , m_endingContextRange(endingContextRange)
     , m_currentContextRange(endingContextRange)
 {
@@ -83,7 +83,7 @@ static std::optional<RangeToReplaceBesideNonEditableContent> rangeToReplaceBesid
     return { { *innerRange, plainText({ range.start, innerRange->start }), plainText({ innerRange->end, range.end }) } };
 }
 
-void WritingToolsCompositionCommand::replaceContentsOfRangeWithFragment(RefPtr<DocumentFragment>&& fragment, const SimpleRange& range, MatchStyle matchStyle, State state)
+void WritingToolsCompositionCommand::replaceContentsOfRangeWithFragment(DocumentFragment* fragment, const SimpleRange& range, MatchStyle matchStyle, State state)
 {
     auto contextRange = m_currentContextRange;
 
@@ -100,9 +100,9 @@ void WritingToolsCompositionCommand::replaceContentsOfRangeWithFragment(RefPtr<D
     if (auto rangeToReplace = rangeToReplaceBesideNonEditableContent(range)) {
         VisibleSelection selectionToReplace { range };
 
-        applyCommandToComposite(ReplaceSelectionCommand::create(document(), WTF::move(fragment), options, EditAction::InsertReplacement), rangeToReplace->innerRange);
+        applyCommandToComposite(ReplaceSelectionCommand::create(document(), fragment, options, EditAction::InsertReplacement), rangeToReplace->innerRange);
 
-        if (RefPtr insertedRange = createLiveRange(endingSelection().firstRange())) {
+        if (auto* insertedRange = createLiveRange(endingSelection().firstRange())) {
             if (!rangeToReplace->trailingText.isEmpty()) {
                 VisiblePosition insertedEnd { makeContainerOffsetPosition(makeSimpleRange(*insertedRange).end) };
                 if (auto keptRange = makeSimpleRange(insertedEnd, insertedEnd.next(EditingBoundaryCrossingRule::CannotCross)); keptRange && plainText(*keptRange) == rangeToReplace->trailingText)

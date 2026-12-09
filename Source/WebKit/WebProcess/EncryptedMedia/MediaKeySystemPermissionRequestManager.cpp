@@ -54,7 +54,7 @@ MediaKeySystemPermissionRequestManager::MediaKeySystemPermissionRequestManager(W
 
 void MediaKeySystemPermissionRequestManager::startMediaKeySystemRequest(MediaKeySystemRequest& request)
 {
-    RefPtr document = request.document();
+    auto* document = request.document();
     RefPtr frame = document ? document->frame() : nullptr;
 
     if (!frame || !document->page()) {
@@ -67,7 +67,7 @@ void MediaKeySystemPermissionRequestManager::startMediaKeySystemRequest(MediaKey
 
 void MediaKeySystemPermissionRequestManager::sendMediaKeySystemRequest(MediaKeySystemRequest& userRequest)
 {
-    RefPtr document = userRequest.document();
+    auto* document = userRequest.document();
     if (!document) {
         userRequest.deny(emptyString());
         return;

@@ -26,9 +26,11 @@
 #pragma once
 
 #include "ScriptWrappable.h"
+#include <WebCore/GCWeak.h>
 #include <wtf/Forward.h>
 #include <wtf/Ref.h>
 #include <wtf/RefCounted.h>
+#include <wtf/WeakPtr.h>
 
 namespace JSC {
 class JSGlobalObject;
@@ -51,12 +53,12 @@ public:
     ExceptionOr<void> redirect(JSC::JSGlobalObject&, Document&, const String& url, NavigationNavigateOptions&&);
     ExceptionOr<void> addHandler(Document&, Ref<NavigationInterceptHandler>&&);
 
-    NavigateEvent& event() LIFETIME_BOUND { return m_event.get(); }
+    NavigateEvent* event() const;
 
 private:
     explicit NavigationPrecommitController(NavigateEvent&);
 
-    const Ref<NavigateEvent> m_event;
+    GCWeak<NavigateEvent> m_event;
 };
 
 } // namespace WebCore

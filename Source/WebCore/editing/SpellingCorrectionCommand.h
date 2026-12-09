@@ -42,12 +42,12 @@ private:
     bool shouldRetainAutocorrectionIndicator() const override;
 
     String inputEventData() const final;
-    Vector<Ref<StaticRange>> targetRanges() const final;
-    RefPtr<DataTransfer> inputEventDataTransfer() const final;
+    GCRootedVector<StaticRange*> targetRanges() const final;
+    DataTransfer* inputEventDataTransfer() const final;
 
     SimpleRange m_rangeToBeCorrected;
     VisibleSelection m_selectionToBeCorrected;
-    const RefPtr<DocumentFragment> m_correctionFragment;
+    GCPersistent<DocumentFragment> m_correctionFragment;
     String m_corrected;
     String m_correction;
 };

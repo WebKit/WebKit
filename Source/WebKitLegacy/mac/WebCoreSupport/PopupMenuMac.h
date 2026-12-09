@@ -20,6 +20,7 @@
 #ifndef PopupMenuMac_h
 #define PopupMenuMac_h
 
+#include <WebCore/GCPersistent.h>
 #include <WebCore/PopupMenu.h>
 #include <WebCore/PopupMenuClient.h>
 #include <wtf/RetainPtr.h>
@@ -40,7 +41,7 @@ private:
     void clear();
     void populate();
 
-    RefPtr<WebCore::PopupMenuClient> m_client;
+    WebCore::GCPersistent<WebCore::PopupMenuClient> m_client;
     const RetainPtr<NSPopUpButtonCell> m_popup;
 };
 

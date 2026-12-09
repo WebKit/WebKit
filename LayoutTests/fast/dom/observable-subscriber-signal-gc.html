@@ -1,0 +1,26 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ ObservableEnabled=true ] -->
+<html>
+<body>
+<script src="../../resources/js-test.js"></script>
+<script>
+description("Tests that the abort event listeners of an active Subscriber's signal survive garbage collection when nothing else references the signal.");
+
+var results = [];
+var controller = new AbortController();
+
+(function() {
+    new Observable(subscriber => {
+        subscriber.signal.addEventListener("abort", () => results.push("inner abort handler"));
+        subscriber.signal.expando = "signal expando";
+        subscriber.addTeardown(() => results.push("teardown " + subscriber.signal.expando));
+    }).subscribe({ }, { signal: controller.signal });
+})();
+
+for (var i = 0; i < 3; ++i)
+    gc();
+
+controller.abort();
+shouldBeEqualToString("results.join(',')", "inner abort handler,teardown signal expando");
+</script>
+</body>
+</html>

@@ -114,6 +114,7 @@ public:
 
 #if ASSERT_ENABLED
     class EventAllowedScope {
+        WTF_FORBID_HEAP_ALLOCATION;
     public:
         explicit EventAllowedScope(ContainerNode& userAgentContentRoot)
             : m_eventAllowedTreeRoot(userAgentContentRoot)
@@ -135,10 +136,10 @@ public:
     private:
         bool isAllowedNodeInternal(Node& node)
         {
-            return m_eventAllowedTreeRoot->contains(&node) || (m_previousScope && m_previousScope->isAllowedNodeInternal(node));
+            return m_eventAllowedTreeRoot.contains(&node) || (m_previousScope && m_previousScope->isAllowedNodeInternal(node));
         }
 
-        const Ref<ContainerNode> m_eventAllowedTreeRoot;
+        ContainerNode& m_eventAllowedTreeRoot;
 
         EventAllowedScope* m_previousScope;
         static EventAllowedScope* s_currentScope;

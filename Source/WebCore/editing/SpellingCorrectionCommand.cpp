@@ -46,13 +46,13 @@ namespace WebCore {
 // This information is needed by spell checking service to update user specific data.
 class SpellingCorrectionRecordUndoCommand : public SimpleEditCommand {
 public:
-    static Ref<SpellingCorrectionRecordUndoCommand> create(Ref<Document>&& document, const String& corrected, const String& correction)
+    static Ref<SpellingCorrectionRecordUndoCommand> create(Document& document, const String& corrected, const String& correction)
     {
-        return adoptRef(*new SpellingCorrectionRecordUndoCommand(WTF::move(document), corrected, correction));
+        return adoptRef(*new SpellingCorrectionRecordUndoCommand(document, corrected, correction));
     }
 private:
-    SpellingCorrectionRecordUndoCommand(Ref<Document>&& document, const String& corrected, const String& correction)
-        : SimpleEditCommand(WTF::move(document))
+    SpellingCorrectionRecordUndoCommand(Document& document, const String& corrected, const String& correction)
+        : SimpleEditCommand(document)
         , m_corrected(corrected)
         , m_correction(correction)
         , m_hasBeenUndone(false)
@@ -99,7 +99,7 @@ Ref<SpellingCorrectionCommand> SpellingCorrectionCommand::create(const SimpleRan
 
 bool SpellingCorrectionCommand::willApplyCommand()
 {
-    lazyInitialize(m_correctionFragment, createFragmentFromText(m_rangeToBeCorrected, m_correction));
+    m_correctionFragment = createFragmentFromText(m_rangeToBeCorrected, m_correction);
     return CompositeEditCommand::willApplyCommand();
 }
 
@@ -109,16 +109,16 @@ void SpellingCorrectionCommand::doApply()
     if (!m_corrected.length())
         return;
 
-    Ref document = this->document();
-    if (!document->selection().shouldChangeSelection(m_selectionToBeCorrected))
+    auto& document = this->document();
+    if (!document.selection().shouldChangeSelection(m_selectionToBeCorrected))
         return;
 
     applyCommandToComposite(SetSelectionCommand::create(m_selectionToBeCorrected, FrameSelection::defaultSetSelectionOptions() | FrameSelection::SetSelectionOption::SpellCorrectionTriggered));
 #if USE(AUTOCORRECTION_PANEL)
-    applyCommandToComposite(SpellingCorrectionRecordUndoCommand::create(document.copyRef(), m_corrected, m_correction));
+    applyCommandToComposite(SpellingCorrectionRecordUndoCommand::create(document, m_corrected, m_correction));
 #endif
 
-    applyCommandToComposite(ReplaceSelectionCommand::create(WTF::move(document), protect(m_correctionFragment), ReplaceSelectionCommand::MatchStyle, EditAction::Paste));
+    applyCommandToComposite(ReplaceSelectionCommand::create(document, m_correctionFragment.get(), ReplaceSelectionCommand::MatchStyle, EditAction::Paste));
 }
 
 String SpellingCorrectionCommand::inputEventData() const
@@ -129,15 +129,15 @@ String SpellingCorrectionCommand::inputEventData() const
     return CompositeEditCommand::inputEventData();
 }
 
-Vector<Ref<StaticRange>> SpellingCorrectionCommand::targetRanges() const
+GCRootedVector<StaticRange*> SpellingCorrectionCommand::targetRanges() const
 {
-    return { FillWith { }, 1, StaticRange::create(m_rangeToBeCorrected) };
+    return { &StaticRange::create(m_rangeToBeCorrected) };
 }
 
-RefPtr<DataTransfer> SpellingCorrectionCommand::inputEventDataTransfer() const
+DataTransfer* SpellingCorrectionCommand::inputEventDataTransfer() const
 {
     if (!isEditingTextAreaOrTextInput())
-        return DataTransfer::createForInputEvent(m_correction, serializeFragment(*m_correctionFragment, SerializedNodes::SubtreeIncludingNode));
+        return &DataTransfer::createForInputEvent(m_correction, serializeFragment(*m_correctionFragment, SerializedNodes::SubtreeIncludingNode));
 
     return CompositeEditCommand::inputEventDataTransfer();
 }

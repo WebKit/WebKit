@@ -29,6 +29,8 @@
 
 #include <WebCore/EventListener.h>
 #include <WebCore/FloatRect.h>
+#include <WebCore/GCPersistent.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/HTMLMediaElement.h>
 #include <WebCore/MediaPlayerEnums.h>
 #include <WebCore/MediaPlayerIdentifier.h>
@@ -142,7 +144,7 @@ private:
     void hasObjectViewBoxChanged(bool) final;
 
     const Ref<VideoListener> m_videoListener;
-    RefPtr<HTMLVideoElement> m_videoElement;
+    GCPersistent<HTMLVideoElement> m_videoElement;
     RetainPtr<PlatformLayer> m_videoFullscreenLayer;
     bool m_isListening { false };
     HashSet<CheckedPtr<VideoPresentationModelClient>> m_clients;
@@ -153,7 +155,7 @@ private:
     FloatSize m_videoDimensions;
     FloatRect m_videoFrame;
     std::optional<MediaPlayerIdentifier> m_playerIdentifier;
-    WeakPtr<Document, WeakPtrImplWithEventTargetData> m_document;
+    GCWeak<Document, WeakPtrImplWithEventTargetData> m_document;
 #if !RELEASE_LOG_DISABLED
     mutable uint64_t m_childIdentifierSeed { 0 };
 #endif

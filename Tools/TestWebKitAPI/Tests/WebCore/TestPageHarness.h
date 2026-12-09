@@ -53,7 +53,7 @@ public:
 
     void loadHTML(const String& html) { WebCore::loadHTMLIntoTestPage(frame(), html); }
 
-    RefPtr<WebCore::Element> getElementById(const String& id) { return document().getElementById(id); }
+    WebCore::Element* getElementById(const String& id) { return document().getElementById(id); }
 
 private:
     explicit TestPageHarness(Ref<WebCore::Page>&& page)

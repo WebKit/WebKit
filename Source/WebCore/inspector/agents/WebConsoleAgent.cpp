@@ -67,9 +67,9 @@ WebConsoleAgent::WebConsoleAgent(WebAgentContext& context)
 
 void WebConsoleAgent::frameWindowDiscarded(LocalDOMWindow& window)
 {
-    if (RefPtr document = window.document()) {
+    if (auto* document = window.document()) {
         for (auto& message : borrow(m_consoleMessages)) {
-            if (executionContext(message->globalObject()) == document.get())
+            if (executionContext(message->globalObject()) == document)
                 message->clear();
         }
     }

@@ -44,6 +44,8 @@
 #import "ElementRareData.h"
 #import "ElementTraversal.h"
 #import "FrameDestructionObserverInlines.h"
+#import "GCRootedContainers.h"
+#import "GCWeak.h"
 #import "HTMLAnchorElement.h"
 #import "HTMLDivElement.h"
 #import "HTMLNames.h"
@@ -140,7 +142,7 @@ std::optional<DetectedItem> DataDetection::detectItemAroundHitTestResult(const H
     if (!PAL::isDataDetectorsFrameworkAvailable())
         return { };
 
-    RefPtr<Node> node = hitTestResult.innerNonSharedNode();
+    Node* node = hitTestResult.innerNonSharedNode();
     if (!node)
         return { };
     CheckedPtr renderer = node->renderer();
@@ -153,7 +155,7 @@ std::optional<DetectedItem> DataDetection::detectItemAroundHitTestResult(const H
     if (!is<HTMLTextFormControlElement>(*node)) {
         position = renderer->visiblePositionForPoint(hitTestResult.localPoint(), HitTestSource::User);
         if (position.isNull())
-            position = firstPositionInOrBeforeNode(node.get());
+            position = firstPositionInOrBeforeNode(node);
 
         contextRange = rangeExpandedAroundPositionByCharacters(position, 250);
     } else {
@@ -215,7 +217,7 @@ bool DataDetection::canBePresentedByDataDetectors(const URL& url)
 
 bool DataDetection::isDataDetectorLink(Element& element)
 {
-    RefPtr anchor = dynamicDowncast<HTMLAnchorElement>(element);
+    auto* anchor = dynamicDowncast<HTMLAnchorElement>(element);
     return anchor && canBePresentedByDataDetectors(anchor->href());
 }
 
@@ -299,11 +301,11 @@ static RetainPtr<DDScannerResult> scannerResultForDataDetectorLink(const Element
 
 bool DataDetection::handleClickOnDataDetectorLink(Element& element, const Event& event)
 {
-    RefPtr anchor = dynamicDowncast<HTMLAnchorElement>(element);
+    auto* anchor = dynamicDowncast<HTMLAnchorElement>(element);
     if (!anchor || !isDataDetectorURL(anchor->href()))
         return false;
 
-    RefPtr mouseEvent = dynamicDowncast<MouseEvent>(event);
+    auto* mouseEvent = dynamicDowncast<MouseEvent>(event);
     RefPtr page = element.document().page();
     RefPtr view = element.document().view();
     CheckedPtr renderer = element.renderer();
@@ -365,7 +367,7 @@ static void removeResultLinksFromAnchor(Element& element)
     for (auto* child = ElementTraversal::firstChild(element); child; child = ElementTraversal::nextSibling(*child))
         removeResultLinksFromAnchor(*child);
 
-    RefPtr elementParent = element.parentElement();
+    auto* elementParent = element.parentElement();
     if (!elementParent)
         return;
     
@@ -374,7 +376,7 @@ static void removeResultLinksFromAnchor(Element& element)
         return;
 
     // Iterate over the children and move them all onto the same level as this anchor. Remove the anchor afterwards.
-    while (RefPtr child = element.firstChild())
+    while (auto* child = element.firstChild())
         elementParent->insertBefore(*child, &element);
 
     elementParent->removeChild(element);
@@ -382,10 +384,10 @@ static void removeResultLinksFromAnchor(Element& element)
 
 static bool searchForLinkRemovingExistingDDLinks(Node& startNode, Node& endNode)
 {
-    Vector<Ref<HTMLAnchorElement>> elementsToProcess;
+    GCRootedVector<HTMLAnchorElement*> elementsToProcess;
     auto result = ([&] {
-        for (RefPtr node = &startNode; node; node = NodeTraversal::next(*node)) {
-            if (RefPtr anchor = dynamicDowncast<HTMLAnchorElement>(*node)) {
+        for (auto* node = &startNode; node; node = NodeTraversal::next(*node)) {
+            if (auto* anchor = dynamicDowncast<HTMLAnchorElement>(*node)) {
                 if (!equalLettersIgnoringASCIICase(anchor->attributeWithoutSynchronization(x_apple_data_detectorsAttr), "true"_s))
                     return true;
                 removeResultLinksFromAnchor(*anchor);
@@ -394,18 +396,18 @@ static bool searchForLinkRemovingExistingDDLinks(Node& startNode, Node& endNode)
             if (node == &endNode) {
                 // If we found the end node and no link, return false unless an ancestor node is a link.
                 // The only ancestors not tested at this point are in the direct line from self's parent to the top.
-                for (Ref anchor : ancestorsOfType<HTMLAnchorElement>(startNode)) {
-                    if (!equalLettersIgnoringASCIICase(anchor->attributeWithoutSynchronization(x_apple_data_detectorsAttr), "true"_s))
+                for (auto& anchor : ancestorsOfType<HTMLAnchorElement>(startNode)) {
+                    if (!equalLettersIgnoringASCIICase(anchor.attributeWithoutSynchronization(x_apple_data_detectorsAttr), "true"_s))
                         return true;
-                    elementsToProcess.append(WTF::move(anchor));
+                    elementsToProcess.append(&anchor);
                 }
                 return false;
             }
         }
         return false;
     })();
-    for (auto& element : elementsToProcess)
-        removeResultLinksFromAnchor(element);
+    for (auto* element : elementsToProcess)
+        removeResultLinksFromAnchor(*element);
     return result;
 }
 
@@ -533,12 +535,12 @@ static inline CFComparisonResult queryOffsetCompare(DDQueryOffset o1, DDQueryOff
 
 void DataDetection::removeDataDetectedLinksInDocument(Document& document)
 {
-    Vector<Ref<HTMLAnchorElement>> allAnchorElements;
-    for (Ref anchor : descendantsOfType<HTMLAnchorElement>(document))
-        allAnchorElements.append(WTF::move(anchor));
+    GCRootedVector<HTMLAnchorElement*> allAnchorElements;
+    for (auto& anchor : descendantsOfType<HTMLAnchorElement>(document))
+        allAnchorElements.append(&anchor);
 
-    for (auto& anchor : allAnchorElements)
-        removeResultLinksFromAnchor(anchor.get());
+    for (auto* anchor : allAnchorElements)
+        removeResultLinksFromAnchor(*anchor);
 }
 
 std::optional<double> DataDetection::extractReferenceDate(NSDictionary *context)
@@ -600,7 +602,7 @@ static std::optional<Vector<Vector<SimpleRange>>> parseAllResultRanges(const Sim
             auto fragmentRange = iterator.range();
             if (fragmentIndex == queryRange.end.queryIndex)
                 fragmentRange.end.offset = fragmentRange.start.offset + queryRange.end.offset;
-            if (borrow(fragmentRanges)->last().start.container.ptr() == fragmentRange.start.container.ptr())
+            if (borrow(fragmentRanges)->last().start.container.get() == fragmentRange.start.container.get())
                 borrow(fragmentRanges)->last().end = fragmentRange.end;
             else
                 fragmentRanges.append(fragmentRange);
@@ -684,7 +686,7 @@ static NSArray * processDataDetectorScannerResults(DDScannerRef scanner, OptionS
 
     RetainPtr tz = adoptCF(CFTimeZoneCopyDefault());
     NSDate *referenceDate = referenceDateFromContext ? [NSDate dateWithTimeIntervalSince1970:*referenceDateFromContext] : [NSDate date];
-    RefPtr<Text> lastTextNodeToUpdate;
+    Text* lastTextNodeToUpdate = nullptr;
     String lastNodeContent;
     unsigned contentOffset = 0;
     DDQueryOffset lastModifiedQueryOffset = { };
@@ -711,25 +713,25 @@ static NSArray * processDataDetectorScannerResults(DDScannerRef scanner, OptionS
         RetainPtr identifier = dataDetectorStringForPath(indexPaths[resultIndex].get()).createNSString();
         RetainPtr correspondingURL = constructURLStringForResult(coreResult, identifier.get(), referenceDate, (NSTimeZone *)tz.get(), types);
 
-        if (!correspondingURL || searchForLinkRemovingExistingDDLinks(resultRanges.first().start.container, resultRanges.last().end.container))
+        if (!correspondingURL || searchForLinkRemovingExistingDDLinks(*resultRanges.first().start.container, *resultRanges.last().end.container))
             continue;
 
         lastModifiedQueryOffset = queryRange.end;
         BOOL shouldUseLightLinks = PAL::softLink_DataDetectorsCore_DDShouldUseLightLinksForResult(coreResult, [indexPaths[resultIndex] length] > 1);
 
         for (auto& range : borrow(resultRanges)) {
-            RefPtr parentNode = range.start.container->parentNode();
+            auto* parentNode = range.start.container->parentNode();
             if (!parentNode)
                 continue;
 
-            RefPtr currentTextNode = dynamicDowncast<Text>(range.start.container);
+            auto* currentTextNode = dynamicDowncast<Text>(range.start.container.get());
             if (!currentTextNode)
                 continue;
 
-            Ref document = currentTextNode->document();
+            auto& document = currentTextNode->document();
             String textNodeData;
 
-            if (lastTextNodeToUpdate != currentTextNode.get()) {
+            if (lastTextNodeToUpdate != currentTextNode) {
                 if (lastTextNodeToUpdate)
                     lastTextNodeToUpdate->setData(lastNodeContent);
                 if (range.start.offset > 0)
@@ -738,19 +740,19 @@ static NSArray * processDataDetectorScannerResults(DDScannerRef scanner, OptionS
                 textNodeData = currentTextNode->data().substring(contentOffset, range.start.offset - contentOffset);
 
             if (!textNodeData.isEmpty())
-                parentNode->insertBefore(Text::create(document, WTF::move(textNodeData)), currentTextNode.get());
+                parentNode->insertBefore(Text::create(document, WTF::move(textNodeData)), currentTextNode);
 
             // Create the actual anchor node and insert it before the current node.
             textNodeData = currentTextNode->data().substring(range.start.offset, range.end.offset - range.start.offset);
-            auto newTextNode = Text::create(document, WTF::move(textNodeData));
-            parentNode->insertBefore(newTextNode.copyRef(), currentTextNode.get());
+            auto& newTextNode = Text::create(document, WTF::move(textNodeData));
+            parentNode->insertBefore(newTextNode, currentTextNode);
 
-            Ref anchorElement = HTMLAnchorElement::create(document);
-            anchorElement->setAttributeWithoutSynchronization(hrefAttr, correspondingURL.get());
-            anchorElement->setAttributeWithoutSynchronization(dirAttr, ltrAtom());
+            auto& anchorElement = HTMLAnchorElement::create(document);
+            anchorElement.setAttributeWithoutSynchronization(hrefAttr, correspondingURL.get());
+            anchorElement.setAttributeWithoutSynchronization(dirAttr, ltrAtom());
 
             if (shouldUseLightLinks) {
-                document->updateStyleIfNeeded();
+                document.updateStyleIfNeeded();
                 if (CheckedPtr renderStyle = parentNode->computedStyle()) {
                     auto textColor = renderStyle->visitedDependentColor();
                     if (textColor.isValid()) {
@@ -765,25 +767,25 @@ static NSArray * processDataDetectorScannerResults(DDScannerRef scanner, OptionS
                         // FIXME: Consider keeping color in LCHA (if that change is made) or converting back to the initial underlying color type to avoid unnecessarily clamping colors outside of sRGB.
                         auto underlineColor = convertColor<SRGBA<uint8_t>>(hsla);
 
-                        anchorElement->setInlineStyleProperty(CSSPropertyID::Color, CSSValueID::Currentcolor);
-                        anchorElement->setInlineStyleProperty(CSSPropertyID::TextDecorationColor, serializationForCSS(static_cast<Color>(underlineColor)));
+                        anchorElement.setInlineStyleProperty(CSSPropertyID::Color, CSSValueID::Currentcolor);
+                        anchorElement.setInlineStyleProperty(CSSPropertyID::TextDecorationColor, serializationForCSS(static_cast<Color>(underlineColor)));
                     }
                 }
             }
 
-            anchorElement->appendChild(WTF::move(newTextNode));
+            anchorElement.appendChild(newTextNode);
 
             // Add a special attribute to mark this URLification as the result of data detectors.
-            anchorElement->setAttributeWithoutSynchronization(x_apple_data_detectorsAttr, trueAtom());
-            anchorElement->setAttributeWithoutSynchronization(x_apple_data_detectors_typeAttr, dataDetectorTypeForCategory(PAL::softLink_DataDetectorsCore_DDResultGetCategory(coreResult)));
-            anchorElement->setAttributeWithoutSynchronization(x_apple_data_detectors_resultAttr, identifier.get());
+            anchorElement.setAttributeWithoutSynchronization(x_apple_data_detectorsAttr, trueAtom());
+            anchorElement.setAttributeWithoutSynchronization(x_apple_data_detectors_typeAttr, dataDetectorTypeForCategory(PAL::softLink_DataDetectorsCore_DDResultGetCategory(coreResult)));
+            anchorElement.setAttributeWithoutSynchronization(x_apple_data_detectors_resultAttr, identifier.get());
 
-            parentNode->insertBefore(WTF::move(anchorElement), currentTextNode.get());
+            parentNode->insertBefore(anchorElement, currentTextNode);
 
             contentOffset = range.end.offset;
 
             lastNodeContent = currentTextNode->data().substring(range.end.offset, currentTextNode->length() - range.end.offset);
-            lastTextNodeToUpdate = WTF::move(currentTextNode);
+            lastTextNodeToUpdate = currentTextNode;
         }
     }
 
@@ -801,7 +803,7 @@ void DataDetection::detectContentInFrame(LocalFrame* frame, OptionSet<DataDetect
         return;
     }
 
-    RefPtr document = frame->document();
+    auto* document = frame->document();
     if (!document) {
         completionHandler(nil);
         return;
@@ -822,7 +824,7 @@ void DataDetection::detectContentInFrame(LocalFrame* frame, OptionSet<DataDetect
     if (types.contains(DataDetectorType::LookupSuggestion))
         PAL::softLink_DataDetectorsCore_DDScannerEnableOptionalSource(scanner.get(), DDScannerSourceSpotlight, true);
 
-    protect(workQueue())->dispatch([scanner = WTF::move(scanner), types, referenceDateFromContext, scanQuery = WTF::move(scanQuery), weakDocument = WeakPtr { *document }, fragments = WTF::move(fragments), completionHandler = WTF::move(completionHandler)]() mutable {
+    protect(workQueue())->dispatch([scanner = WTF::move(scanner), types, referenceDateFromContext, scanQuery = WTF::move(scanQuery), weakDocument = GCWeak { *document, EnableWeakPtrThreadingAssertions::No }, fragments = WTF::move(fragments), completionHandler = WTF::move(completionHandler)] mutable {
         if (!PAL::softLink_DataDetectorsCore_DDScannerScanQuery(scanner.get(), scanQuery.get())) {
             callOnMainRunLoop([scanner = WTF::move(scanner), scanQuery = WTF::move(scanQuery), weakDocument = WTF::move(weakDocument), fragments = WTF::move(fragments), completionHandler = WTF::move(completionHandler)]() mutable {
                 completionHandler(nil);
@@ -831,7 +833,7 @@ void DataDetection::detectContentInFrame(LocalFrame* frame, OptionSet<DataDetect
         }
 
         callOnMainRunLoop([scanner = WTF::move(scanner), types, referenceDateFromContext, scanQuery = WTF::move(scanQuery), weakDocument = WTF::move(weakDocument), fragments = WTF::move(fragments), completionHandler = WTF::move(completionHandler)]() mutable {
-            RefPtr document = weakDocument.get();
+            auto* document = weakDocument.get();
             if (!document)
                 return;
 
@@ -892,18 +894,18 @@ bool DataDetection::isDataDetectorElement(const Element& element)
     return is<HTMLAnchorElement>(element) && equalLettersIgnoringASCIICase(element.attributeWithoutSynchronization(x_apple_data_detectorsAttr), "true"_s);
 }
 
-std::optional<std::pair<Ref<HTMLElement>, IntRect>> DataDetection::findDataDetectionResultElementInImageOverlay(const FloatPoint& location, const HTMLElement& imageOverlayHost)
+std::optional<std::pair<GCPersistent<HTMLElement>, IntRect>> DataDetection::findDataDetectionResultElementInImageOverlay(const FloatPoint& location, const HTMLElement& imageOverlayHost)
 {
-    Vector<Ref<HTMLElement>> dataDetectorElements;
-    for (Ref child : descendantsOfType<HTMLElement>(*imageOverlayHost.shadowRoot())) {
+    GCRootedVector<HTMLElement*> dataDetectorElements;
+    for (auto& child : descendantsOfType<HTMLElement>(*imageOverlayHost.shadowRoot())) {
         if (ImageOverlay::isDataDetectorResult(child))
-            dataDetectorElements.append(child);
+            dataDetectorElements.append(&child);
     }
 
-    for (auto& element : borrow(dataDetectorElements)) {
+    for (auto* element : dataDetectorElements) {
         auto elementBounds = element->boundsInRootViewSpace();
         if (elementBounds.contains(roundedIntPoint(location)))
-            return { { WTF::move(element), elementBounds } };
+            return { { GCPersistent { *element }, elementBounds } };
     }
 
     return std::nullopt;
@@ -977,12 +979,12 @@ Vector<SimpleRange> DataDetection::detectRanges(const SimpleRange& contextRange,
 
 #if ENABLE(IMAGE_ANALYSIS)
 
-Ref<HTMLDivElement> DataDetection::createElementForImageOverlay(Document& document, const TextRecognitionDataDetector& info)
+HTMLDivElement& DataDetection::createElementForImageOverlay(Document& document, const TextRecognitionDataDetector& info)
 {
-    auto container = HTMLDivElement::create(document);
+    auto& container = HTMLDivElement::create(document);
     if (RefPtr frame = document.frame()) {
         auto resultIdentifier = frame->dataDetectionResults().addImageOverlayDataDetectionResult(info.result.get());
-        container->setAttributeWithoutSynchronization(x_apple_data_detectors_resultAttr, AtomString::number(resultIdentifier.toUInt64()));
+        container.setAttributeWithoutSynchronization(x_apple_data_detectors_resultAttr, AtomString::number(resultIdentifier.toUInt64()));
     }
     return container;
 }

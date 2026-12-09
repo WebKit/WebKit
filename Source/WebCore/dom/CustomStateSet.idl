@@ -24,6 +24,7 @@
  */
 
 [
+    GenerateIsReachable=ImplElementRoot,
     Exposed=Window,
 ] interface CustomStateSet {
     setlike<[AtomString] DOMString>;

@@ -144,7 +144,7 @@ WebKitDOMHTMLFormElement* webkit_dom_html_field_set_element_get_form(WebKitDOMHT
     WebCore::JSMainThreadNullState state;
     g_return_val_if_fail(WEBKIT_DOM_IS_HTML_FIELD_SET_ELEMENT(self), 0);
     WebCore::HTMLFieldSetElement* item = WebKit::core(self);
-    RefPtr<WebCore::HTMLFormElement> gobjectResult = WTF::getPtr(item->form());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::HTMLFormElement* gobjectResult = WTF::getPtr(item->form());
+    return WebKit::kit(gobjectResult);
 }
 G_GNUC_END_IGNORE_DEPRECATIONS;

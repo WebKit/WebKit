@@ -123,7 +123,7 @@ bool AXSearchManager::matchForSearchKeyAtIndex(Ref<AXCoreObject> axObject, const
 #if PLATFORM(IOS_FAMILY)
         // Full Keyboard Access moves with Tab using this key, so leave out elements that aren't in the sequential focus order.
         if (RefPtr object = dynamicDowncast<AccessibilityObject>(axObject)) {
-            if (RefPtr element = object->element(); element && element->tabIndexSetExplicitly().value_or(0) < 0)
+            if (auto* element = object->element(); element && element->tabIndexSetExplicitly().value_or(0) < 0)
                 return false;
         }
 #endif
@@ -233,7 +233,7 @@ static void appendAccessibilityObject(Ref<AXCoreObject> object, AccessibilityObj
         RefPtr frameView = dynamicDowncast<LocalFrameView>(widget);
         if (!frameView)
             return;
-        RefPtr document = frameView->frame().document();
+        auto* document = frameView->frame().document();
         if (!document || document->renderTreeState() != Document::RenderTreeState::Built)
             return;
 
@@ -326,7 +326,7 @@ DidTimeout AXSearchManager::revealHiddenMatchWithTimeout(AXCoreObject& matchedOb
             return;
         object->revealAncestors();
         for (RefPtr ancestor = object; ancestor; ancestor = downcast<AccessibilityObject>(ancestor->parentObjectIncludingCrossFrame())) {
-            if (RefPtr document = ancestor->document(); document && needsLayoutOrStyleRecalc(*document)) {
+            if (auto* document = ancestor->document(); document && needsLayoutOrStyleRecalc(*document)) {
                 document->updateLayoutIgnorePendingStylesheets();
 #if ENABLE(ACCESSIBILITY_ISOLATED_TREE)
                 cache->scheduleObjectRegionsUpdate(/* scheduleImmediately */ true);

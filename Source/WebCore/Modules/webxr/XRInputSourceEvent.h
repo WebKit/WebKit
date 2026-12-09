@@ -36,14 +36,14 @@ class WebXRFrame;
 class WebXRInputSource;
 
 class XRInputSourceEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(XRInputSourceEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(XRInputSourceEvent);
 public:
     struct Init : EventInit {
         Ref<WebXRFrame> frame;
         Ref<WebXRInputSource> inputSource;
     };
 
-    static Ref<XRInputSourceEvent> create(const AtomString&, Init&&, IsTrusted = IsTrusted::No);
+    static XRInputSourceEvent& create(const AtomString&, Init&&, IsTrusted = IsTrusted::No);
     virtual ~XRInputSourceEvent();
 
     const WebXRFrame& frame() const;

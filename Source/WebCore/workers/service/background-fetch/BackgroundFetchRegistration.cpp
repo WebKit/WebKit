@@ -43,6 +43,7 @@
 #include "SWClientConnection.h"
 #include "ServiceWorkerContainer.h"
 #include "ServiceWorkerRegistrationBackgroundFetchAPI.h"
+#include <WebCore/GCWeak.h>
 #include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 
@@ -146,8 +147,8 @@ static Ref<BackgroundFetchRecord> createRecord(ScriptExecutionContext& context, 
 {
     auto recordIdentifier = information.identifier;
     auto record = BackgroundFetchRecord::create(context, WTF::move(information));
-    SWClientConnection::fromScriptExecutionContext(context)->retrieveRecordResponse(recordIdentifier, [weakContext = WeakPtr { context }, record, recordIdentifier](auto&& result) {
-        RefPtr context = weakContext.get();
+    SWClientConnection::fromScriptExecutionContext(context)->retrieveRecordResponse(recordIdentifier, [weakContext = GCWeak { context }, record, recordIdentifier](auto&& result) {
+        RefPtr context = weakContext.lock();
         if (!context)
             return;
 
@@ -180,8 +181,8 @@ void BackgroundFetchRegistration::match(ScriptExecutionContext& context, Request
     bool shouldRetrieveResponses = false;
     RetrieveRecordsOptions retrieveOptions { requestOrException.releaseReturnValue(), context.crossOriginEmbedderPolicy(), context.documentIsolationPolicy(), *context.securityOrigin(), context.ipAddressSpace(), options.ignoreSearch, options.ignoreMethod, options.ignoreVary, shouldRetrieveResponses };
 
-    SWClientConnection::fromScriptExecutionContext(context)->matchBackgroundFetch(registrationIdentifier(), id(), WTF::move(retrieveOptions), [weakContext = WeakPtr { context }, promise = WTF::move(promise)](Vector<BackgroundFetchRecordInformation>&& results) mutable {
-        RefPtr context = weakContext;
+    SWClientConnection::fromScriptExecutionContext(context)->matchBackgroundFetch(registrationIdentifier(), id(), WTF::move(retrieveOptions), [weakContext = GCWeak { context }, promise = WTF::move(promise)](Vector<BackgroundFetchRecordInformation>&& results) mutable {
+        RefPtr context = weakContext.lock();
         if (!context)
             return;
 
@@ -210,12 +211,13 @@ void BackgroundFetchRegistration::matchAll(ScriptExecutionContext& context, std:
     bool shouldRetrieveResponses = false;
     RetrieveRecordsOptions retrieveOptions { requestOrException.releaseReturnValue(), context.crossOriginEmbedderPolicy(), context.documentIsolationPolicy(), *context.securityOrigin(), context.ipAddressSpace(), options.ignoreSearch, options.ignoreMethod, options.ignoreVary, shouldRetrieveResponses };
 
-    SWClientConnection::fromScriptExecutionContext(context)->matchBackgroundFetch(registrationIdentifier(), id(), WTF::move(retrieveOptions), [weakContext = WeakPtr { context }, promise = WTF::move(promise)](auto&& results) mutable {
-        if (!weakContext)
+    SWClientConnection::fromScriptExecutionContext(context)->matchBackgroundFetch(registrationIdentifier(), id(), WTF::move(retrieveOptions), [weakContext = GCWeak { context }, promise = WTF::move(promise)](auto&& results) mutable {
+        RefPtr context = weakContext.lock();
+        if (!context)
             return;
 
-        auto records = WTF::map(results, [&weakContext](auto& result) {
-            return createRecord(*protect(weakContext), WTF::move(result));
+        auto records = WTF::map(results, [&context](auto& result) {
+            return createRecord(*context, WTF::move(result));
         });
 
         promise.resolve(WTF::move(records));

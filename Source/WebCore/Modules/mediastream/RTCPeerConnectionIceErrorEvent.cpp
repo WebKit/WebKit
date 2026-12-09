@@ -29,21 +29,22 @@
 #if ENABLE(WEB_RTC)
 
 #include "EventNames.h"
+#include "JSRTCPeerConnectionIceErrorEvent.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(RTCPeerConnectionIceErrorEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(RTCPeerConnectionIceErrorEvent);
 
-Ref<RTCPeerConnectionIceErrorEvent> RTCPeerConnectionIceErrorEvent::create(CanBubble canBubble, IsCancelable isCancelable, String&& address, std::optional<uint16_t> port, String&& url, uint16_t errorCode, String&& errorText)
+RTCPeerConnectionIceErrorEvent& RTCPeerConnectionIceErrorEvent::create(CanBubble canBubble, IsCancelable isCancelable, String&& address, std::optional<uint16_t> port, String&& url, uint16_t errorCode, String&& errorText)
 {
-    return adoptRef(*new RTCPeerConnectionIceErrorEvent(eventNames().icecandidateerrorEvent, canBubble, isCancelable, WTF::move(address), port, WTF::move(url), errorCode, WTF::move(errorText)));
+    return *new RTCPeerConnectionIceErrorEvent(eventNames().icecandidateerrorEvent, canBubble, isCancelable, WTF::move(address), port, WTF::move(url), errorCode, WTF::move(errorText));
 }
 
-Ref<RTCPeerConnectionIceErrorEvent> RTCPeerConnectionIceErrorEvent::create(const AtomString& type, Init&& init)
+RTCPeerConnectionIceErrorEvent& RTCPeerConnectionIceErrorEvent::create(const AtomString& type, Init&& init)
 {
-    return adoptRef(*new RTCPeerConnectionIceErrorEvent(type, init.bubbles ? CanBubble::Yes : CanBubble::No,
-        init.cancelable ? IsCancelable::Yes : IsCancelable::No, WTF::move(init.address), init.port, WTF::move(init.url), WTF::move(init.errorCode), WTF::move(init.errorText)));
+    return *new RTCPeerConnectionIceErrorEvent(type, init.bubbles ? CanBubble::Yes : CanBubble::No,
+        init.cancelable ? IsCancelable::Yes : IsCancelable::No, WTF::move(init.address), init.port, WTF::move(init.url), WTF::move(init.errorCode), WTF::move(init.errorText));
 }
 
 RTCPeerConnectionIceErrorEvent::RTCPeerConnectionIceErrorEvent(const AtomString& type, CanBubble canBubble, IsCancelable cancelable, String&& address, std::optional<uint16_t> port, String&& url, uint16_t errorCode, String&& errorText)

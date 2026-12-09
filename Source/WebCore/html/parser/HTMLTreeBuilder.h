@@ -26,6 +26,7 @@
 
 #pragma once
 
+#include "GCWeak.h"
 #include "HTMLConstructionSite.h"
 #include "HTMLDocumentParser.h"
 #include "HTMLParserOptions.h"
@@ -70,11 +71,11 @@ public:
     bool hasParserBlockingScriptWork() const;
 
     // Must be called to take the parser-blocking script before calling the parser again.
-    NODELETE RefPtr<ScriptElement> takeScriptToProcess(TextPosition& scriptStartPosition);
+    NODELETE ScriptElement* takeScriptToProcess(TextPosition& scriptStartPosition);
     const ScriptElement* scriptToProcess() const LIFETIME_BOUND { return m_scriptToProcess.get(); }
 
     std::unique_ptr<CustomElementConstructionData> takeCustomElementConstructionData() { return WTF::move(m_customElementToConstruct); }
-    void didCreateCustomOrFallbackElement(Ref<Element>&&, CustomElementConstructionData&);
+    void didCreateCustomOrFallbackElement(Element&, CustomElementConstructionData&);
 
     // Done, close any open tags, etc.
     void finished();
@@ -202,7 +203,7 @@ private:
         NODELETE bool contextElementIsTemplate() const;
 
     private:
-        WeakPtr<DocumentFragment, WeakPtrImplWithEventTargetData> m_fragment;
+        GCWeak<DocumentFragment, WeakPtrImplWithEventTargetData> m_fragment;
         HTMLStackItem m_contextElementStackItem;
     };
 
@@ -220,7 +221,7 @@ private:
     // https://html.spec.whatwg.org/multipage/syntax.html#concept-pending-table-char-tokens
     StringBuilder m_pendingTableCharacters;
 
-    RefPtr<ScriptElement> m_scriptToProcess; // <script> tag which needs processing before resuming the parser.
+    GCPersistent<ScriptElement> m_scriptToProcess; // <script> tag which needs processing before resuming the parser.
     TextPosition m_scriptToProcessStartPosition; // Starting line number of the script tag needing processing.
 
     std::unique_ptr<CustomElementConstructionData> m_customElementToConstruct;

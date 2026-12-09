@@ -34,6 +34,8 @@ class Attribute;
 class CSSStyleProperties;
 class CSSValue;
 class ImmutableStyleProperties;
+class InlineCSSStyleProperties;
+class JSValueInWrappedObject;
 class MutableStyleProperties;
 class StyleProperties;
 class StylePropertyMap;
@@ -43,8 +45,7 @@ enum class CSSValueID : uint16_t;
 enum class CSSUnitType : uint8_t;
 
 class StyledElement : public Element {
-    WTF_MAKE_TZONE_ALLOCATED(StyledElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(StyledElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(StyledElement);
 public:
     virtual ~StyledElement();
 
@@ -67,6 +68,9 @@ public:
     
     WEBCORE_EXPORT CSSStyleProperties& cssomStyle();
     StylePropertyMap& ensureAttributeStyleMap();
+
+    JSValueInWrappedObject& cachedAttributeStyleMap();
+    template<typename Visitor> void visitCachedAttributeStyleMapInGCThread(Visitor&) const;
 
     // https://html.spec.whatwg.org/#presentational-hints
     const StyleProperties* presentationalHintStyle() const;
@@ -112,6 +116,7 @@ private:
 
     void inlineStyleChanged();
     CSSStyleProperties* inlineStyleCSSOMWrapper();
+    InlineCSSStyleProperties* inlineStyleCSSOMWrapperIfExists() const;
     void setInlineStyleFromString(const AtomString&);
     Ref<MutableStyleProperties> ensureMutableInlineStyle();
 

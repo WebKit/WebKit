@@ -40,7 +40,7 @@ class Document;
 class ScriptExecutionContext;
 class WebXRRigidTransform;
 
-class WebXRSpace : public EventTarget, public ContextDestructionObserver {
+class WebXRSpace : public ScriptWrappableEventTarget, public ContextDestructionObserver {
     WTF_MAKE_TZONE_ALLOCATED(WebXRSpace);
 public:
     virtual ~WebXRSpace();

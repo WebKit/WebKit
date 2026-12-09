@@ -27,10 +27,10 @@
 
 #include "CachedImageClient.h"
 #include "CachedResourceHandle.h"
+#include "GCWeak.h"
 #include <wtf/Ref.h>
 #include <wtf/RefCounted.h>
 #include <wtf/TZoneMalloc.h>
-#include <wtf/WeakPtr.h>
 
 namespace WebCore {
 
@@ -59,7 +59,7 @@ private:
     void imageChanged(CachedImage*, const IntRect*) final;
 
     const CachedResourceHandle<CachedImage> m_cachedImage;
-    WeakPtr<Document, WeakPtrImplWithEventTargetData> m_owningDocument;
+    GCWeak<Document, WeakPtrImplWithEventTargetData> m_owningDocument;
 };
 
 } // namespace WebCore

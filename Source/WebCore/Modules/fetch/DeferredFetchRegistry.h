@@ -26,6 +26,7 @@
 #pragma once
 
 #include "DeferredFetchIdentifier.h"
+#include "GCWeak.h"
 #include "HTTPHeaderMap.h"
 #include "LoaderStrategy.h"
 #include "ResourceLoaderOptions.h"
@@ -67,7 +68,7 @@ private:
     void activateAllRecords();
     void releaseQuota(const Record&);
 
-    WeakRef<Document, WeakPtrImplWithEventTargetData> m_document;
+    GCWeak<Document, WeakPtrImplWithEventTargetData> m_document;
     Vector<std::unique_ptr<Record>> m_records;
 };
 

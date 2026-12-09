@@ -41,6 +41,8 @@
 #include "FloatRect.h"
 #include "FloatSize.h"
 #include "FrameDestructionObserverInlines.h"
+#include "GCPersistent.h"
+#include "GCRootedContainers.h"
 #include "GeometryUtilities.h"
 #include "HTMLBRElement.h"
 #include "HTMLDivElement.h"
@@ -115,16 +117,16 @@ static const AtomString& imageOverlayBlockClass()
 
 bool hasOverlay(const HTMLElement& element)
 {
-    RefPtr shadowRoot = element.shadowRoot();
+    auto* shadowRoot = element.shadowRoot();
     if (!shadowRoot || shadowRoot->mode() != ShadowRootMode::UserAgent) [[likely]]
         return false;
 
     return shadowRoot->hasElementWithId(imageOverlayElementIdentifier());
 }
 
-static RefPtr<HTMLElement> imageOverlayHost(const Node& node)
+static HTMLElement* imageOverlayHost(const Node& node)
 {
-    RefPtr host = dynamicDowncast<HTMLElement>(node.shadowHost());
+    auto* host = dynamicDowncast<HTMLElement>(node.shadowHost());
     if (!host)
         return nullptr;
 
@@ -146,8 +148,8 @@ std::optional<CharacterRange> characterRange(const VisibleSelection& selection)
         return std::nullopt;
 
     std::optional<SimpleRange> imageOverlayRange;
-    for (Ref ancestor : ancestorsOfType<HTMLDivElement>(protect(*selection.start().containerNode()))) {
-        if (ancestor->getIdAttribute() == imageOverlayElementIdentifier()) {
+    for (auto& ancestor : ancestorsOfType<HTMLDivElement>(*selection.start().containerNode())) {
+        if (ancestor.getIdAttribute() == imageOverlayElementIdentifier()) {
             imageOverlayRange = makeRangeSelectingNodeContents(ancestor);
             break;
         }
@@ -167,7 +169,7 @@ bool isInsideOverlay(const VisibleSelection& selection)
 
 bool isInsideOverlay(const SimpleRange& range)
 {
-    RefPtr commonAncestor = commonInclusiveAncestor<ComposedTree>(range);
+    auto* commonAncestor = commonInclusiveAncestor<ComposedTree>(range);
     if (!commonAncestor)
         return false;
 
@@ -176,7 +178,7 @@ bool isInsideOverlay(const SimpleRange& range)
 
 bool isInsideOverlay(const Node& node)
 {
-    RefPtr host = imageOverlayHost(node);
+    auto* host = imageOverlayHost(node);
     return host && host->userAgentShadowRoot()->contains(node);
 }
 
@@ -187,11 +189,11 @@ bool isOverlayText(const Node* node)
 
 bool isOverlayText(const Node& node)
 {
-    RefPtr host = imageOverlayHost(node);
+    auto* host = imageOverlayHost(node);
     if (!host)
         return false;
 
-    if (RefPtr overlay = protect(host->userAgentShadowRoot())->getElementById(imageOverlayElementIdentifier()))
+    if (auto* overlay = host->userAgentShadowRoot()->getElementById(imageOverlayElementIdentifier()))
         return node.isDescendantOf(*overlay);
 
     return false;
@@ -202,16 +204,16 @@ void removeOverlaySoonIfNeeded(HTMLElement& element)
     if (!hasOverlay(element))
         return;
 
-    protect(element.document())->queueTask(TaskSource::InternalAsyncTask, [weakElement = WeakPtr { element }] {
-        RefPtr element = weakElement.get();
+    element.document().queueTask(TaskSource::InternalAsyncTask, [weakElement = GCWeak { element }] {
+        auto* element = weakElement.get();
         if (!element)
             return;
 
-        RefPtr shadowRoot = element->userAgentShadowRoot();
+        auto* shadowRoot = element->userAgentShadowRoot();
         if (!shadowRoot)
             return;
 
-        if (RefPtr overlay = shadowRoot->getElementById(imageOverlayElementIdentifier()))
+        if (auto* overlay = shadowRoot->getElementById(imageOverlayElementIdentifier()))
             overlay->remove();
 
 #if ENABLE(IMAGE_ANALYSIS)
@@ -238,35 +240,36 @@ IntRect containerRect(HTMLElement& element)
 static void installImageOverlayStyleSheet(ShadowRoot& shadowRoot)
 {
     static MainThreadNeverDestroyed<const String> shadowStyle(StringImpl::createWithoutCopying(imageOverlayUserAgentStyleSheet));
-    Ref style = HTMLStyleElement::create(HTMLNames::styleTag, protect(shadowRoot.document()), false);
-    style->setTextContent(String { shadowStyle });
-    shadowRoot.appendChild(WTF::move(style));
+    auto& style = HTMLStyleElement::create(HTMLNames::styleTag, shadowRoot.document(), false);
+    style.setTextContent(String { shadowStyle });
+    shadowRoot.appendChild(style);
 }
 
 struct LineElements {
-    Ref<HTMLDivElement> line;
-    Vector<Ref<HTMLElement>> children;
-    RefPtr<HTMLBRElement> lineBreak;
+    GCPersistent<HTMLDivElement> line;
+    Vector<GCPersistent<HTMLElement>> children;
+    GCPersistent<HTMLBRElement> lineBreak;
 };
 
 struct Elements {
-    RefPtr<HTMLDivElement> root;
+    WTF_FORBID_HEAP_ALLOCATION;
+public:
+    HTMLDivElement* root { nullptr };
     Vector<LineElements> lines;
-    Vector<Ref<HTMLDivElement>> dataDetectors;
-    Vector<Ref<HTMLDivElement>> blocks;
+    GCRootedVector<HTMLDivElement*> dataDetectors;
+    GCRootedVector<HTMLDivElement*> blocks;
 };
 
 static Elements updateSubtree(HTMLElement& element, const TextRecognitionResult& result)
 {
     bool hadExistingElements = false;
     Elements elements;
-    RefPtr<HTMLElement> mediaControlsContainer;
-    mediaControlsContainer = ([&]() -> RefPtr<HTMLElement> {
-        RefPtr mediaElement = dynamicDowncast<HTMLMediaElement>(element);
+    auto* mediaControlsContainer = ([&] -> HTMLElement* {
+        auto* mediaElement = dynamicDowncast<HTMLMediaElement>(element);
         if (!mediaElement)
             return nullptr;
 
-        RefPtr shadowRoot = mediaElement->userAgentShadowRoot();
+        auto* shadowRoot = mediaElement->userAgentShadowRoot();
         if (!shadowRoot)
             return nullptr;
 
@@ -282,19 +285,19 @@ static Elements updateSubtree(HTMLElement& element, const TextRecognitionResult&
         return nullptr;
     })();
 
-    if (RefPtr shadowRoot = element.shadowRoot()) {
+    if (auto* shadowRoot = element.shadowRoot()) {
         if (auto* renderer = dynamicDowncast<RenderImage>(element.renderer()))
             renderer->setHasImageOverlay();
 
         if (hasOverlay(element)) {
-            RefPtr<ContainerNode> containerForImageOverlay;
+            ContainerNode* containerForImageOverlay = nullptr;
             if (mediaControlsContainer)
                 containerForImageOverlay = mediaControlsContainer;
             else
                 containerForImageOverlay = shadowRoot;
-            for (Ref child : childrenOfType<HTMLDivElement>(*containerForImageOverlay)) {
-                if (child->getIdAttribute() == imageOverlayElementIdentifier()) {
-                    elements.root = &child.get();
+            for (auto& child : childrenOfType<HTMLDivElement>(*containerForImageOverlay)) {
+                if (child.getIdAttribute() == imageOverlayElementIdentifier()) {
+                    elements.root = &child;
                     hadExistingElements = true;
                     continue;
                 }
@@ -304,25 +307,25 @@ static Elements updateSubtree(HTMLElement& element, const TextRecognitionResult&
 
     bool canUseExistingElements = false;
     if (elements.root) {
-        for (Ref childElement : childrenOfType<HTMLDivElement>(*elements.root)) {
-            if (!childElement->hasClass())
+        for (auto& childElement : childrenOfType<HTMLDivElement>(*elements.root)) {
+            if (!childElement.hasClass())
                 continue;
 
-            if (childElement->hasClassName(imageOverlayDataDetectorClass())) {
-                elements.dataDetectors.append(childElement.get());
-                continue;
-            }
-
-            if (childElement->hasClassName(imageOverlayBlockClass())) {
-                elements.blocks.append(childElement.get());
+            if (childElement.hasClassName(imageOverlayDataDetectorClass())) {
+                elements.dataDetectors.append(&childElement);
                 continue;
             }
 
-            ASSERT(childElement->hasClassName(imageOverlayLineClass()));
-            Vector<Ref<HTMLElement>> lineChildren;
-            for (Ref text : childrenOfType<HTMLDivElement>(childElement.get()))
-                lineChildren.append(text.get());
-            elements.lines.append({ childElement.get(), WTF::move(lineChildren), childrenOfType<HTMLBRElement>(childElement.get()).first() });
+            if (childElement.hasClassName(imageOverlayBlockClass())) {
+                elements.blocks.append(&childElement);
+                continue;
+            }
+
+            ASSERT(childElement.hasClassName(imageOverlayLineClass()));
+            Vector<GCPersistent<HTMLElement>> lineChildren;
+            for (auto& text : childrenOfType<HTMLDivElement>(childElement))
+                lineChildren.append(&text);
+            elements.lines.append({ &childElement, WTF::move(lineChildren), childrenOfType<HTMLBRElement>(childElement).first() });
         }
 
         canUseExistingElements = ([&] {
@@ -348,7 +351,7 @@ static Elements updateSubtree(HTMLElement& element, const TextRecognitionResult&
                     return false;
 
                 for (size_t childIndex = 0; childIndex < childResults.size(); ++childIndex) {
-                    if (childResults[childIndex].text != StringView(protect(childTextElements[childIndex])->textContent()).trim(deprecatedIsSpaceOrNewline))
+                    if (childResults[childIndex].text != StringView(childTextElements[childIndex]->textContent()).trim(deprecatedIsSpaceOrNewline))
                         return false;
                 }
             }
@@ -356,11 +359,11 @@ static Elements updateSubtree(HTMLElement& element, const TextRecognitionResult&
             for (size_t index = 0; index < result.blocks.size(); ++index) {
                 auto textContentByLine = result.blocks[index].text.split(newlineCharacter);
                 size_t lineIndex = 0;
-                for (Ref text : childrenOfType<Text>(elements.blocks[index])) {
+                for (auto& text : childrenOfType<Text>(*elements.blocks[index])) {
                     if (textContentByLine.size() <= lineIndex)
                         return false;
 
-                    if (StringView(textContentByLine[lineIndex++]).trim(deprecatedIsSpaceOrNewline) != StringView(text->wholeText()).trim(deprecatedIsSpaceOrNewline))
+                    if (StringView(textContentByLine[lineIndex++]).trim(deprecatedIsSpaceOrNewline) != StringView(text.wholeText()).trim(deprecatedIsSpaceOrNewline))
                         return false;
                 }
             }
@@ -369,51 +372,53 @@ static Elements updateSubtree(HTMLElement& element, const TextRecognitionResult&
         })();
 
         if (!canUseExistingElements) {
-            protect(elements.root)->removeChildren();
-            elements = { elements.root, { }, { }, { } };
+            elements.root->removeChildren();
+            elements.lines.clear();
+            elements.dataDetectors.clear();
+            elements.blocks.clear();
         }
     }
 
     if (result.isEmpty())
         return { };
 
-    Ref document = element.document();
-    Ref shadowRoot = element.ensureUserAgentShadowRoot();
+    auto& document = element.document();
+    auto& shadowRoot = element.ensureUserAgentShadowRoot();
     if (!canUseExistingElements) {
         if (!elements.root) {
-            Ref rootContainer = HTMLDivElement::create(document.get());
-            rootContainer->setIdAttribute(imageOverlayElementIdentifier());
-            rootContainer->setTranslate(false);
-            if (document->isImageDocument())
-                rootContainer->setInlineStyleProperty(CSSPropertyID::WebkitUserSelect, CSSValueID::Text);
+            auto& rootContainer = HTMLDivElement::create(document);
+            rootContainer.setIdAttribute(imageOverlayElementIdentifier());
+            rootContainer.setTranslate(false);
+            if (document.isImageDocument())
+                rootContainer.setInlineStyleProperty(CSSPropertyID::WebkitUserSelect, CSSValueID::Text);
 
             if (mediaControlsContainer)
                 mediaControlsContainer->appendChild(rootContainer);
             else
-                shadowRoot->appendChild(rootContainer);
-            elements.root = rootContainer.copyRef();
+                shadowRoot.appendChild(rootContainer);
+            elements.root = &rootContainer;
         }
         elements.lines.reserveInitialCapacity(result.lines.size());
         for (auto& line : result.lines) {
-            Ref lineContainer = HTMLDivElement::create(document.get());
-            protect(lineContainer->classList())->add(imageOverlayLineClass());
-            protect(elements.root)->appendChild(lineContainer);
-            LineElements lineElements { lineContainer, { }, { } };
+            auto& lineContainer = HTMLDivElement::create(document);
+            lineContainer.classList().add(imageOverlayLineClass());
+            elements.root->appendChild(lineContainer);
+            LineElements lineElements { &lineContainer, { }, { } };
             lineElements.children.reserveInitialCapacity(line.children.size());
             for (size_t childIndex = 0; childIndex < line.children.size(); ++childIndex) {
                 auto& child = line.children[childIndex];
-                Ref textContainer = HTMLDivElement::create(document.get());
-                protect(textContainer->classList())->add(imageOverlayTextClass());
-                protect(textContainer)->setUserAgentPart(UserAgentParts::internalImageOverlayText());
-                lineContainer->appendChild(textContainer);
-                textContainer->appendChild(Text::create(document.get(), child.hasLeadingWhitespace ? makeString('\n', child.text) : String { child.text }));
-                lineElements.children.append(WTF::move(textContainer));
+                auto& textContainer = HTMLDivElement::create(document);
+                textContainer.classList().add(imageOverlayTextClass());
+                textContainer.setUserAgentPart(UserAgentParts::internalImageOverlayText());
+                lineContainer.appendChild(textContainer);
+                textContainer.appendChild(Text::create(document, child.hasLeadingWhitespace ? makeString('\n', child.text) : String { child.text }));
+                lineElements.children.append(&textContainer);
             }
 
             if (line.hasTrailingNewline) {
-                Ref lineBreak = HTMLBRElement::create(document.get());
-                lineContainer->appendChild(lineBreak.get());
-                lineElements.lineBreak = WTF::move(lineBreak);
+                auto& lineBreak = HTMLBRElement::create(document);
+                lineContainer.appendChild(lineBreak);
+                lineElements.lineBreak = &lineBreak;
             }
 
             elements.lines.append(WTF::move(lineElements));
@@ -422,35 +427,35 @@ static Elements updateSubtree(HTMLElement& element, const TextRecognitionResult&
 #if ENABLE(DATA_DETECTION)
         elements.dataDetectors.reserveInitialCapacity(result.dataDetectors.size());
         for (auto& dataDetector : result.dataDetectors) {
-            auto dataDetectorContainer = DataDetection::createElementForImageOverlay(document.get(), dataDetector);
-            protect(dataDetectorContainer->classList())->add(imageOverlayDataDetectorClass());
-            protect(elements.root)->appendChild(dataDetectorContainer);
-            elements.dataDetectors.append(WTF::move(dataDetectorContainer));
+            auto& dataDetectorContainer = DataDetection::createElementForImageOverlay(document, dataDetector);
+            dataDetectorContainer.classList().add(imageOverlayDataDetectorClass());
+            elements.root->appendChild(dataDetectorContainer);
+            elements.dataDetectors.append(&dataDetectorContainer);
         }
 #endif // ENABLE(DATA_DETECTION)
 
         elements.blocks.reserveInitialCapacity(result.blocks.size());
         for (auto& block : result.blocks) {
-            Ref blockContainer = HTMLDivElement::create(document.get());
-            protect(blockContainer->classList())->add(imageOverlayBlockClass());
+            auto& blockContainer = HTMLDivElement::create(document);
+            blockContainer.classList().add(imageOverlayBlockClass());
             auto lines = block.text.split(newlineCharacter);
             for (auto&& textContent : WTF::move(lines)) {
-                if (blockContainer->hasChildNodes())
-                    blockContainer->appendChild(HTMLBRElement::create(document.get()));
-                blockContainer->appendChild(Text::create(document.get(), WTF::move(textContent)));
+                if (blockContainer.hasChildNodes())
+                    blockContainer.appendChild(HTMLBRElement::create(document));
+                blockContainer.appendChild(Text::create(document, WTF::move(textContent)));
             }
 
             constexpr auto maxLineCountForCenterAlignedText = 2;
             if (lines.size() > maxLineCountForCenterAlignedText)
-                blockContainer->setInlineStyleProperty(CSSPropertyID::TextAlign, CSSValueID::Start);
+                blockContainer.setInlineStyleProperty(CSSPropertyID::TextAlign, CSSValueID::Start);
 
-            protect(elements.root)->appendChild(blockContainer);
-            elements.blocks.append(WTF::move(blockContainer));
+            elements.root->appendChild(blockContainer);
+            elements.blocks.append(&blockContainer);
         }
     }
 
     if (!hadExistingElements)
-        installImageOverlayStyleSheet(shadowRoot.get());
+        installImageOverlayStyleSheet(shadowRoot);
 
     return elements;
 }
@@ -473,8 +478,8 @@ static RotatedRect fitElementToQuad(HTMLElement& container, const FloatQuad& qua
 
 void updateWithTextRecognitionResult(HTMLElement& element, const TextRecognitionResult& result, CacheTextRecognitionResults cacheTextRecognitionResults)
 {
-    Ref document = element.document();
-    document->updateLayoutIgnorePendingStylesheets();
+    auto& document = element.document();
+    document.updateLayoutIgnorePendingStylesheets();
 
     auto containerRect = ImageOverlay::containerRect(element);
     auto convertToContainerCoordinates = [&](const FloatQuad& normalizedQuad) {
@@ -500,7 +505,7 @@ void updateWithTextRecognitionResult(HTMLElement& element, const TextRecognition
         return;
 
     {
-        document->updateLayoutIgnorePendingStylesheets();
+        document.updateLayoutIgnorePendingStylesheets();
         CheckedPtr renderer = dynamicDowncast<RenderImage>(element.renderer());
         if (!renderer)
             return;
@@ -510,13 +515,13 @@ void updateWithTextRecognitionResult(HTMLElement& element, const TextRecognition
 
     for (size_t lineIndex = 0; lineIndex < result.lines.size(); ++lineIndex) {
         auto& lineElements = elements.lines[lineIndex];
-        auto& lineContainer = lineElements.line;
+        auto& lineContainer = *lineElements.line;
         auto& line = result.lines[lineIndex];
         auto lineQuad = convertToContainerCoordinates(line.normalizedQuad);
         if (lineQuad.isEmpty())
             continue;
 
-        auto lineBounds = fitElementToQuad(lineContainer.get(), lineQuad);
+        auto lineBounds = fitElementToQuad(lineContainer, lineQuad);
         auto offsetAlongHorizontalAxis = [&](const FloatPoint& quadPoint1, const FloatPoint& quadPoint2) {
             auto intervalLength = lineBounds.size.width();
             auto mid = midPoint(quadPoint1, quadPoint2);
@@ -533,7 +538,7 @@ void updateWithTextRecognitionResult(HTMLElement& element, const TextRecognition
         });
 
         for (size_t childIndex = 0; childIndex < line.children.size(); ++childIndex) {
-            auto& textContainer = lineElements.children[childIndex];
+            auto& textContainer = *lineElements.children[childIndex];
             bool lineHasOneChild = line.children.size() == 1;
             float horizontalMarginToMinimizeSelectionGaps = lineHasOneChild ? 0 : 0.125;
             float horizontalOffset = lineHasOneChild ? 0 : -horizontalMarginToMinimizeSelectionGaps;
@@ -555,14 +560,14 @@ void updateWithTextRecognitionResult(HTMLElement& element, const TextRecognition
 
             FloatSize targetSize { horizontalExtent - horizontalOffset, lineBounds.size.height() };
             if (targetSize.isEmpty()) {
-                textContainer->setInlineStyleProperty(CSSPropertyID::Transform, "scale(0, 0)"_s);
+                textContainer.setInlineStyleProperty(CSSPropertyID::Transform, "scale(0, 0)"_s);
                 continue;
             }
 
-            document->updateLayoutIfDimensionsOutOfDate(textContainer);
+            document.updateLayoutIfDimensionsOutOfDate(textContainer);
 
             FloatSize sizeBeforeTransform;
-            if (CheckedPtr renderer = textContainer->renderBoxModelObject()) {
+            if (CheckedPtr renderer = textContainer.renderBoxModelObject()) {
                 sizeBeforeTransform = {
                     Style::unapplyingZoom<LayoutUnit>(renderer->offsetWidth(), *renderer).toFloat(),
                     Style::unapplyingZoom<LayoutUnit>(renderer->offsetHeight(), *renderer).toFloat(),
@@ -570,11 +575,11 @@ void updateWithTextRecognitionResult(HTMLElement& element, const TextRecognition
             }
 
             if (sizeBeforeTransform.isEmpty()) {
-                textContainer->setInlineStyleProperty(CSSPropertyID::Transform, "scale(0, 0)"_s);
+                textContainer.setInlineStyleProperty(CSSPropertyID::Transform, "scale(0, 0)"_s);
                 continue;
             }
 
-            textContainer->setInlineStyleProperty(CSSPropertyID::Transform, makeString(
+            textContainer.setInlineStyleProperty(CSSPropertyID::Transform, makeString(
                 "translate("_s,
                 horizontalOffset + (targetSize.width() - sizeBeforeTransform.width()) / 2, "px, "_s,
                 (targetSize.height() - sizeBeforeTransform.height()) / 2, "px) "_s,
@@ -582,16 +587,16 @@ void updateWithTextRecognitionResult(HTMLElement& element, const TextRecognition
             ));
 
             if (line.isVertical)
-                textContainer->setInlineStyleProperty(CSSPropertyID::WritingMode, CSSValueID::VerticalRl);
+                textContainer.setInlineStyleProperty(CSSPropertyID::WritingMode, CSSValueID::VerticalRl);
         }
 
-        if (document->isImageDocument())
-            lineContainer->setInlineStyleProperty(CSSPropertyID::Cursor, line.isVertical ? CSSValueID::VerticalText : CSSValueID::Text);
+        if (document.isImageDocument())
+            lineContainer.setInlineStyleProperty(CSSPropertyID::Cursor, line.isVertical ? CSSValueID::VerticalText : CSSValueID::Text);
     }
 
 #if ENABLE(DATA_DETECTION)
     for (size_t index = 0; index < result.dataDetectors.size(); ++index) {
-        auto dataDetectorContainer = elements.dataDetectors[index];
+        auto* dataDetectorContainer = elements.dataDetectors[index];
         auto& dataDetector = result.dataDetectors[index];
         if (dataDetector.normalizedQuads.isEmpty())
             continue;
@@ -601,11 +606,11 @@ void updateWithTextRecognitionResult(HTMLElement& element, const TextRecognition
             continue;
 
         // FIXME: We should come up with a way to coalesce the bounding quads into one or more rotated rects with the same angle of rotation.
-        fitElementToQuad(dataDetectorContainer.get(), convertToContainerCoordinates(firstQuad));
+        fitElementToQuad(*dataDetectorContainer, convertToContainerCoordinates(firstQuad));
     }
 
     if (!result.dataDetectors.isEmpty()) {
-        RefPtr page = document->page();
+        RefPtr page = document.page();
         if (RefPtr overlayController = page ? page->imageOverlayControllerIfExists() : nullptr)
             overlayController->textRecognitionResultsChanged(element);
     }
@@ -619,7 +624,7 @@ void updateWithTextRecognitionResult(HTMLElement& element, const TextRecognition
     constexpr float maxTargetScore = 1.02;
 
     struct FontSizeAdjustmentState {
-        Ref<HTMLElement> container;
+        GCPersistent<HTMLElement> container;
         FloatSize targetSize;
         float scale { initialScaleForFontSize };
         float minScale { minScaleForFontSize };
@@ -646,15 +651,15 @@ void updateWithTextRecognitionResult(HTMLElement& element, const TextRecognition
         if (block.normalizedQuad.isEmpty())
             return std::nullopt;
 
-        auto blockContainer = elements.blocks[index];
-        auto bounds = fitElementToQuad(blockContainer.get(), convertToContainerCoordinates(block.normalizedQuad), ConstrainHeight::No);
-        setInlineStylesForBlock(blockContainer.get(), initialScaleForFontSize, bounds.size.height());
-        return FontSizeAdjustmentState { WTF::move(blockContainer), bounds.size };
+        auto* blockContainer = elements.blocks[index];
+        auto bounds = fitElementToQuad(*blockContainer, convertToContainerCoordinates(block.normalizedQuad), ConstrainHeight::No);
+        setInlineStylesForBlock(*blockContainer, initialScaleForFontSize, bounds.size.height());
+        return FontSizeAdjustmentState { blockContainer, bounds.size };
     });
 
     unsigned currentIteration = 0;
     while (!elementsToAdjust.isEmpty()) {
-        document->updateLayoutIgnorePendingStylesheets();
+        document.updateLayoutIgnorePendingStylesheets();
 
         for (auto& state : elementsToAdjust) {
             CheckedPtr box = state.container->renderBox();
@@ -674,7 +679,7 @@ void updateWithTextRecognitionResult(HTMLElement& element, const TextRecognition
             }
 
             state.scale = std::midpoint(state.minScale, state.maxScale);
-            setInlineStylesForBlock(state.container.get(), state.scale, targetHeight);
+            setInlineStylesForBlock(*state.container, state.scale, targetHeight);
         }
 
         elementsToAdjust.removeAllMatching([](auto& state) {
@@ -684,16 +689,16 @@ void updateWithTextRecognitionResult(HTMLElement& element, const TextRecognition
         if (++currentIteration > iterationLimit) {
             // Fall back to the largest font size that still vertically fits within the container.
             for (auto& state : elementsToAdjust)
-                protect(state.container)->setInlineStyleProperty(CSSPropertyID::FontSize, state.targetSize.height() * state.minScale, CSSUnitType::Px);
+                state.container->setInlineStyleProperty(CSSPropertyID::FontSize, state.targetSize.height() * state.minScale, CSSUnitType::Px);
             break;
         }
     }
 
-    if (RefPtr frame = document->frame())
+    if (RefPtr frame = document.frame())
         frame->eventHandler().scheduleCursorUpdate();
 
     if (cacheTextRecognitionResults == CacheTextRecognitionResults::Yes) {
-        if (RefPtr page = document->page())
+        if (RefPtr page = document.page())
             page->cacheTextRecognitionResult(element, containerRect, result);
     }
 }

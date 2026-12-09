@@ -40,9 +40,9 @@ bool UserTypingGestureIndicator::processingUserTypingGesture()
     return s_processingUserTypingGesture;
 }
 
-NODELETE static RefPtr<Node>& focusedNode()
+NODELETE static GCPersistent<Node>& focusedNode()
 {
-    static NeverDestroyed<RefPtr<Node>> node;
+    static NeverDestroyed<GCPersistent<Node>> node;
     return node;
 }
 
@@ -56,7 +56,7 @@ UserTypingGestureIndicator::UserTypingGestureIndicator(LocalFrame& frame)
     , m_previousFocusedNode(focusedNode())
 {
     s_processingUserTypingGesture = true;
-    RefPtr document = frame.document();
+    auto* document = frame.document();
     focusedNode() = document ? document->focusedElement() : nullptr;
 }
 

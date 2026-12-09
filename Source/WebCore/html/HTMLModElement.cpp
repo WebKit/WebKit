@@ -24,11 +24,12 @@
 #include "HTMLModElement.h"
 
 #include "HTMLNames.h"
+#include "JSHTMLModElement.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLModElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLModElement);
 
 using namespace HTMLNames;
 
@@ -37,9 +38,9 @@ inline HTMLModElement::HTMLModElement(const QualifiedName& tagName, Document& do
 {
 }
 
-Ref<HTMLModElement> HTMLModElement::create(const QualifiedName& tagName, Document& document)
+HTMLModElement& HTMLModElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new HTMLModElement(tagName, document));
+    return *new HTMLModElement(tagName, document);
 }
 
 bool HTMLModElement::isURLAttribute(const Attribute& attribute) const

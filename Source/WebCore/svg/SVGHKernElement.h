@@ -26,10 +26,9 @@
 namespace WebCore {
 
 class SVGHKernElement final : public SVGElement {
-    WTF_MAKE_TZONE_ALLOCATED(SVGHKernElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGHKernElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGHKernElement);
 public:
-    static Ref<SVGHKernElement> create(const QualifiedName&, Document&);
+    static SVGHKernElement& create(const QualifiedName&, Document&);
 
     std::optional<SVGKerningPair> buildHorizontalKerningPair() const;
 

@@ -28,6 +28,8 @@
 #include <JavaScriptCore/HandleTypes.h>
 #include <JavaScriptCore/Strong.h>
 #include <WebCore/BufferSource.h>
+#include <WebCore/GCObject.h>
+#include <WebCore/GCPersistent.h>
 #include <WebCore/JSDOMPromiseDeferredForward.h>
 #include <WebCore/StringAdaptors.h>
 #include <wtf/Brigand.h>
@@ -217,12 +219,20 @@ template<typename T> struct IDLWrapper : IDLType<Ref<T>> {
     static constexpr bool isNullValue(const Ref<U>&) { return false; }
 
     template<std::derived_from<T> U>
+    static inline bool isNullValue(const GCPersistent<U>& value) { return !value; }
+    template<std::derived_from<T> U>
     static inline bool isNullValue(const RefPtr<U>& value) { return !value; }
     template<std::derived_from<T> U, typename WeakTraits>
     static inline bool isNullValue(const WeakPtr<U, WeakTraits>& value) { return !value; }
     template<std::derived_from<T> U>
     static inline bool isNullValue(const U* value) { return !value; }
 
+    template<std::derived_from<T> U>
+    static inline U& CLANG_POINTER_CONVERSION extractValueFromNullable(const GCPersistent<U>& value) { return *value; }
+    template<std::derived_from<T> U>
+    static inline U& CLANG_POINTER_CONVERSION extractValueFromNullable(GCPersistent<U>& value) { return *value; }
+    template<std::derived_from<T> U>
+    static inline U& CLANG_POINTER_CONVERSION extractValueFromNullable(GCPersistent<U>&& value) { return *value; }
     template<std::derived_from<T> U>
     static inline Ref<U> extractValueFromNullable(Ref<U>&& value) { return value; }
     template<std::derived_from<T> U>
@@ -242,9 +252,63 @@ template<typename T> struct IDLWrapper : IDLType<Ref<T>> {
     static inline U& CLANG_POINTER_CONVERSION extractValueFromNullable(U* value) { return *value; }
 };
 
+namespace IDLTypesDetail {
+template<typename T> constexpr bool isGCAllocatedIfComplete()
+{
+    if constexpr (requires {
+        typename T::GCRootType;
+        &T::s_gcTypeInfo;
+    })
+        return true;
+    else
+        return false;
+}
+}
+
 template<typename T> struct IDLInterface : IDLWrapper<T> {
-    using ConversionResultType = Ref<T>;
-    using NullableConversionResultType = RefPtr<T>;
+    using ConversionResultType = std::conditional_t<IDLTypesDetail::isGCAllocatedIfComplete<T>(), T&, Ref<T>>;
+    using NullableConversionResultType = std::conditional_t<IDLTypesDetail::isGCAllocatedIfComplete<T>(), T*, RefPtr<T>>;
+};
+
+template<typename T> struct IDLGCInterface : IDLType<GCPersistent<T>> {
+    using RawType = T;
+
+    using CallbackReturnType = GCPersistent<T>;
+    using NullableCallbackReturnType = GCPersistent<T>;
+
+    using ConversionResultType = T&;
+    using NullableConversionResultType = T*;
+
+    using ParameterType = T&;
+    using NullableParameterType = T*;
+
+    using InnerParameterType = GCPersistent<T>;
+    using NullableInnerParameterType = GCPersistent<T>;
+
+    using NullableType = GCPersistent<T>;
+    static constexpr std::nullptr_t nullValue() { return nullptr; }
+
+    template<std::derived_from<T> U>
+    static constexpr bool isNullValue(const U&) { return false; }
+    template<std::derived_from<T> U>
+    static inline bool isNullValue(const GCPersistent<U>& value) { return !value; }
+    template<std::derived_from<T> U, typename WeakTraits>
+    static inline bool isNullValue(const WeakPtr<U, WeakTraits>& value) { return !value; }
+    template<std::derived_from<T> U>
+    static inline bool isNullValue(const U* value) { return !value; }
+
+    template<std::derived_from<T> U>
+    static inline U& CLANG_POINTER_CONVERSION extractValueFromNullable(const GCPersistent<U>& value) { return *value; }
+    template<std::derived_from<T> U>
+    static inline U& CLANG_POINTER_CONVERSION extractValueFromNullable(GCPersistent<U>& value) { return *value; }
+    template<std::derived_from<T> U>
+    static inline U& CLANG_POINTER_CONVERSION extractValueFromNullable(GCPersistent<U>&& value) { return *value; }
+    template<std::derived_from<T> U>
+    static inline U& CLANG_POINTER_CONVERSION extractValueFromNullable(U& value) { return value; }
+    template<std::derived_from<T> U, typename WeakTraits>
+    static inline U& CLANG_POINTER_CONVERSION extractValueFromNullable(const WeakPtr<U, WeakTraits>& value) { return *value; }
+    template<std::derived_from<T> U>
+    static inline U& CLANG_POINTER_CONVERSION extractValueFromNullable(U* value) { return *value; }
 };
 
 template<typename T> struct IDLCallbackInterface : IDLWrapper<T> {
@@ -293,19 +357,45 @@ template<typename T> struct IDLNullable : IDLNullableBase<T> { };
 template<typename T> struct IDLOptional : IDLNullableBase<T> { };
 
 template<typename T, size_t inlineCapacity> struct IDLSequence : IDLType<Vector<typename T::InnerParameterType, inlineCapacity>> {
+    using Base = IDLType<Vector<typename T::InnerParameterType, inlineCapacity>>;
     using InnerType = T;
     static constexpr size_t vectorInlineCapacity = inlineCapacity;
 
     using ParameterType = const Vector<typename T::InnerParameterType, inlineCapacity>&;
     using NullableParameterType = const std::optional<Vector<typename T::InnerParameterType, inlineCapacity>>&;
+
+    using Base::isNullValue;
+    using Base::extractValueFromNullable;
+
+    template<typename U> requires (!std::same_as<U, typename Base::ImplementationType>)
+    static bool isNullValue(const std::optional<U>& value) { return !value; }
+    template<typename U> requires (!std::same_as<U, typename Base::ImplementationType>)
+    static const U& extractValueFromNullable(const std::optional<U>& value) { return value.value(); }
+    template<typename U> requires (!std::same_as<U, typename Base::ImplementationType>)
+    static U extractValueFromNullable(std::optional<U>&& value) { return WTF::move(value).value(); }
+    template<typename U, size_t C, typename O, size_t M, typename A> static constexpr bool isNullValue(const Vector<U, C, O, M, A>&) { return false; }
+    template<typename U, size_t C, typename O, size_t M, typename A> static const Vector<U, C, O, M, A>& extractValueFromNullable(const Vector<U, C, O, M, A>& value) { return value; }
 };
 
 template<typename T, size_t inlineCapacity> struct IDLFrozenArray : IDLType<Vector<typename T::InnerParameterType, inlineCapacity>> {
+    using Base = IDLType<Vector<typename T::InnerParameterType, inlineCapacity>>;
     using InnerType = T;
     static constexpr size_t vectorInlineCapacity = inlineCapacity;
 
     using ParameterType = const Vector<typename T::InnerParameterType, inlineCapacity>&;
     using NullableParameterType = const std::optional<Vector<typename T::InnerParameterType, inlineCapacity>>&;
+
+    using Base::isNullValue;
+    using Base::extractValueFromNullable;
+
+    template<typename U> requires (!std::same_as<U, typename Base::ImplementationType>)
+    static bool isNullValue(const std::optional<U>& value) { return !value; }
+    template<typename U> requires (!std::same_as<U, typename Base::ImplementationType>)
+    static const U& extractValueFromNullable(const std::optional<U>& value) { return value.value(); }
+    template<typename U> requires (!std::same_as<U, typename Base::ImplementationType>)
+    static U extractValueFromNullable(std::optional<U>&& value) { return WTF::move(value).value(); }
+    template<typename U, size_t C, typename O, size_t M, typename A> static constexpr bool isNullValue(const Vector<U, C, O, M, A>&) { return false; }
+    template<typename U, size_t C, typename O, size_t M, typename A> static const Vector<U, C, O, M, A>& extractValueFromNullable(const Vector<U, C, O, M, A>& value) { return value; }
 };
 
 template<typename K, typename V> struct IDLRecord : IDLType<Vector<KeyValuePair<typename K::InnerParameterType, typename V::InnerParameterType>>> {
@@ -335,10 +425,21 @@ struct IDLDOMException : IDLUnsupportedType { };
 
 template<typename... Ts>
 struct IDLUnion : IDLType<Variant<typename Ts::UnionStorageType...>> {
+    using Base = IDLType<Variant<typename Ts::UnionStorageType...>>;
     using TypeList = brigand::list<Ts...>;
 
     using ParameterType = const Variant<typename Ts::UnionStorageType...>&;
     using NullableParameterType = const std::optional<Variant<typename Ts::UnionStorageType...>>&;
+
+    using Base::isNullValue;
+    using Base::extractValueFromNullable;
+
+    template<typename... Us> requires (sizeof...(Us) == sizeof...(Ts) && !std::same_as<Variant<Us...>, typename Base::ImplementationType>)
+    static bool isNullValue(const std::optional<Variant<Us...>>& value) { return !value; }
+    template<typename... Us> requires (sizeof...(Us) == sizeof...(Ts) && !std::same_as<Variant<Us...>, typename Base::ImplementationType>)
+    static const Variant<Us...>& extractValueFromNullable(const std::optional<Variant<Us...>>& value) { return value.value(); }
+    template<typename... Us> requires (sizeof...(Us) == sizeof...(Ts) && !std::same_as<Variant<Us...>, typename Base::ImplementationType>)
+    static Variant<Us...> extractValueFromNullable(std::optional<Variant<Us...>>&& value) { return WTF::move(value).value(); }
 };
 
 template<typename T> struct IDLBufferSourceBase : IDLWrapper<T> {
@@ -408,7 +509,10 @@ struct IDLWebGLExtensionAny;
 // Helper predicates
 
 template<typename T>
-struct IsIDLInterface : public std::integral_constant<bool, WTF::IsTemplate<T, IDLInterface>::value> { };
+struct IsIDLGCInterface : public std::integral_constant<bool, WTF::IsTemplate<T, IDLGCInterface>::value> { };
+
+template<typename T>
+struct IsIDLInterface : public std::integral_constant<bool, WTF::IsTemplate<T, IDLInterface>::value || WTF::IsTemplate<T, IDLGCInterface>::value> { };
 
 template<typename T>
 struct IsIDLCallbackFunction : public std::integral_constant<bool, WTF::IsTemplate<T, IDLCallbackFunction>::value> { };

@@ -28,6 +28,7 @@
 #include <WebCore/AXObjectCache.h>
 #include <WebCore/AXRemoteFrame.h>
 #include <WebCore/AccessibilityObject.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/ScrollView.h>
 
 namespace WebCore {
@@ -132,7 +133,7 @@ private:
     LayoutRect boundingBoxRect() const final { return elementRect(); }
     AccessibilityObject* horizontalScrollbar() const LIFETIME_BOUND { return m_horizontalScrollbar.get(); }
     AccessibilityObject* verticalScrollbar() const LIFETIME_BOUND { return m_verticalScrollbar.get(); }
-    HTMLFrameOwnerElement* frameOwnerElement() const { return m_frameOwnerElement; }
+    HTMLFrameOwnerElement* frameOwnerElement() const { return m_frameOwnerElement.get(); }
 
     AccessibilityObject* firstChild() const final { return webAreaObject(); }
     RefPtr<AccessibilityScrollbar> addChildScrollbar(Scrollbar*);
@@ -142,7 +143,7 @@ private:
     // Memoized result of isRoot(), which is invariant for this object's lifetime (see isRoot()).
     mutable std::optional<bool> m_isRoot;
     SingleThreadWeakPtr<ScrollView> m_scrollView;
-    WeakPtr<HTMLFrameOwnerElement, WeakPtrImplWithEventTargetData> m_frameOwnerElement;
+    GCWeak<HTMLFrameOwnerElement, WeakPtrImplWithEventTargetData> m_frameOwnerElement;
     RefPtr<AccessibilityObject> m_horizontalScrollbar;
     RefPtr<AccessibilityObject> m_verticalScrollbar;
 #if ENABLE(ACCESSIBILITY_LOCAL_FRAME)

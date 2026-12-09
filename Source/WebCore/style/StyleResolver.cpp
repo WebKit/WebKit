@@ -114,6 +114,7 @@ using namespace HTMLNames;
 WTF_MAKE_TZONE_ALLOCATED_IMPL(Resolver);
 
 class Resolver::State {
+    WTF_FORBID_HEAP_ALLOCATION;
 public:
     State() = default;
     State(const Element& element, const Style::ComputedStyle* parentStyle, const Style::ComputedStyle* documentElementStyle, TreeResolutionState* treeResolutionState, const Style::ComputedStyle* parentHighlightStyle = nullptr)
@@ -136,7 +137,7 @@ public:
             m_rootElementStyle = document.initialContainingBlockStyle();
     }
 
-    NODELETE const Element* element() const { return m_element.get(); }
+    NODELETE const Element* element() const { return m_element; }
 
     void setStyle(std::unique_ptr<Style::ComputedStyle> style) { m_style = WTF::move(style); }
     NODELETE Style::ComputedStyle* style() const { return m_style.get(); }
@@ -154,7 +155,7 @@ public:
     NODELETE CheckedPtr<TreeResolutionState> treeResolutionState() { return m_treeResolutionState; }
 
 private:
-    RefPtr<const Element> m_element;
+    const Element* m_element { nullptr };
     std::unique_ptr<Style::ComputedStyle> m_style;
     std::unique_ptr<const Style::ComputedStyle> m_ownedParentStyle;
     CheckedPtr<const Style::ComputedStyle> m_parentStyle;
@@ -200,12 +201,16 @@ Resolver::~Resolver()
 
 Document& Resolver::document()
 {
-    return *m_document;
+    auto* document = m_document.get();
+    ASSERT(document);
+    return *document;
 }
 
 const Document& Resolver::document() const
 {
-    return *m_document;
+    auto* document = m_document.get();
+    ASSERT(document);
+    return *document;
 }
 
 const Settings& Resolver::settings() const
@@ -217,8 +222,10 @@ void Resolver::addCurrentSVGFontFaceRules()
 {
     if (document().svgExtensionsIfExists()) {
         auto& svgFontFaceElements = document().svgExtensionsIfExists()->svgFontFaceElements();
-        for (Ref svgFontFaceElement : svgFontFaceElements)
-            protect(protect(document())->fontSelector())->addFontFaceRule(svgFontFaceElement->fontFaceRule(), svgFontFaceElement->isInUserAgentShadowTree());
+        for (auto& weakElement : svgFontFaceElements) {
+            if (auto* svgFontFaceElement = weakElement.get())
+                protect(document().fontSelector())->addFontFaceRule(svgFontFaceElement->fontFaceRule(), svgFontFaceElement->isInUserAgentShadowTree());
+        }
     }
 }
 
@@ -227,7 +234,7 @@ void Resolver::appendAuthorStyleSheets(std::span<const Ref<CSSStyleSheet>> style
     m_ruleSets.appendAuthorStyleSheets(styleSheets, &m_mediaQueryEvaluator, m_inspectorCSSOMWrappers);
 
     if (CheckedPtr renderView = document().renderView())
-        renderView->style().fontCascade().update(&protect(document())->fontSelector());
+        renderView->style().fontCascade().update(&document().fontSelector());
 }
 
 KeyframesRuleMap& Resolver::userAgentKeyframes()
@@ -247,7 +254,7 @@ void Resolver::addKeyframeStyle(Ref<StyleRuleKeyframes>&& rule)
 {
     const auto& animationName = rule->name();
     m_keyframesRuleMap.set(animationName, WTF::move(rule));
-    protect(document())->keyframesRuleDidChange(animationName);
+    document().keyframesRuleDidChange(animationName);
 }
 
 auto Resolver::initializeStateAndStyle(const Element& element, const ResolutionContext& context, std::unique_ptr<Style::ComputedStyle>&& initialStyle) -> State
@@ -277,7 +284,7 @@ auto Resolver::initializeStateAndStyle(const Element& element, const ResolutionC
     if (element.isLink()) {
         CheckedRef style = *state.style();
         style->setIsLink(true);
-        InsideLink linkState = protect(protect(document())->visitedLinkState())->determineLinkState(element);
+        InsideLink linkState = protect(document().visitedLinkState())->determineLinkState(element);
         if (linkState != InsideLink::NotInside) {
             bool forceVisited = InspectorInstrumentation::forcePseudoState(element, CSSSelector::PseudoClass::Visited);
             if (forceVisited)
@@ -326,7 +333,7 @@ UnadjustedStyle Resolver::unadjustedStyleForElement(Element& element, const Reso
 
     return {
         .style = state.takeStyle(),
-        .relations = collector.styleRelations().isEmpty() ? nullptr : makeUnique<Relations>(collector.styleRelations()),
+        .relations = makeCommittedRelations(collector.styleRelations()),
         .matchResult = WTF::move(matchResult)
     };
 }
@@ -620,7 +627,7 @@ bool Resolver::keyframeStylesForAnimation(Element& element, const Style::Compute
 // for this identifier, and then reads and caches into the style being replaced.
 static const Style::ComputedStyle* parentHighlightStyleIgnoringPendingUpdate(const Element& element, const PseudoElementIdentifier& pseudoElementIdentifier)
 {
-    RefPtr parentElement = element.parentElementInComposedTree();
+    auto* parentElement = element.parentElementInComposedTree();
     if (!parentElement)
         return nullptr;
 
@@ -691,7 +698,7 @@ std::optional<ResolvedStyle> Resolver::styleForPseudoElement(Element& element, c
 
 std::unique_ptr<Style::ComputedStyle> Resolver::styleForPage(int pageIndex)
 {
-    RefPtr documentElement = document().documentElement();
+    auto* documentElement = document().documentElement();
     if (!documentElement || !documentElement->renderStyle())
         return Style::ComputedStyle::createPtr();
 
@@ -723,9 +730,9 @@ std::unique_ptr<Style::ComputedStyle> Resolver::defaultStyleForElement(const Ele
     fontDescription.setOneFamily(WebCore::FontFamily { standardFamily, FontFamilyKind::Generic });
     fontDescription.setKeywordSizeFromIdentifier(CSSValueID::Medium);
 
-    auto size = fontSizeForKeyword(CSSValueID::Medium, false, protect(document()));
+    auto size = fontSizeForKeyword(CSSValueID::Medium, false, document());
     fontDescription.setComputedSize(size);
-    auto usedFontSize = usedFontSizeFromComputedSize(size, fontDescription.isAbsoluteSize(), is<SVGElement>(element), *style, protect(document()));
+    auto usedFontSize = usedFontSizeFromComputedSize(size, fontDescription.isAbsoluteSize(), is<SVGElement>(element), *style, document());
     fontDescription.setUsedSize(usedFontSize.size, usedFontSize.zoomFactor);
 
     fontDescription.setShouldAllowUserInstalledFonts(settings().shouldAllowUserInstalledFonts() ? AllowUserInstalledFonts::Yes : AllowUserInstalledFonts::No);
@@ -783,7 +790,7 @@ void Resolver::applyMatchedProperties(State& state, const MatchResult& matchResu
 {
     CheckedRef style = *state.style();
     CheckedRef parentStyle = *state.parentStyle();
-    Ref element = *state.element();
+    auto& element = *state.element();
     Ref matchedDeclarationsCache = m_matchedDeclarationsCache;
 
     auto includedProperties = PropertyCascade::normalProperties();
@@ -793,7 +800,7 @@ void Resolver::applyMatchedProperties(State& state, const MatchResult& matchResu
 
     auto cacheResult = matchedDeclarationsCache->find(cacheHash, matchResult, inheritedCustomProperties, parentStyle);
 
-    auto hasUsableEntry = cacheResult && MatchedDeclarationsCache::isCacheable(element.get(), style, parentStyle);
+    auto hasUsableEntry = cacheResult && MatchedDeclarationsCache::isCacheable(element, style, parentStyle);
     if (hasUsableEntry) {
         auto& cacheEntry = cacheResult->entry;
         bool inheritedEqual = cacheResult->inheritedEqual;
@@ -886,7 +893,7 @@ void Resolver::setGlobalStateAfterApplyingProperties(const BuilderState& builder
     auto& registeredSubstitutionAttributes = builderState.registeredSubstitutionAttributes();
     CheckedPtr<const Scope> currentScope;
     if (!registeredSubstitutionAttributes.isEmpty() && builderState.element())
-        currentScope = &Scope::forNode(*protect(builderState.element()));
+        currentScope = &Scope::forNode(*builderState.element());
     for (auto& entry : registeredSubstitutionAttributes) {
         // Register on the scope of the element the attribute is read from, which is where
         // AttributeChangeInvalidation looks when that attribute changes. For attr() applied to a
@@ -901,7 +908,7 @@ void Resolver::setGlobalStateAfterApplyingProperties(const BuilderState& builder
         auto affectsShadowTree = scope != currentScope ? AttributeAffectsShadowTree::Yes : AttributeAffectsShadowTree::No;
         scope->registerSubstitutionAttribute(entry.name, affectsShadowTree);
     }
-    if (CheckedPtr element = builderState.element())
+    if (auto* element = builderState.element())
         commitElementResolutionFlags(*element, builderState.style(), builderState.elementResolutionFlags());
 }
 

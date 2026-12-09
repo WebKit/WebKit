@@ -34,10 +34,9 @@
 namespace WebCore {
 
 class InbandWebVTTTextTrack final : public InbandTextTrack, private WebVTTParserClient {
-    WTF_MAKE_TZONE_ALLOCATED(InbandWebVTTTextTrack);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(InbandWebVTTTextTrack);
+    WEBCORE_MAKE_GC_ALLOCATED(InbandWebVTTTextTrack);
 public:
-    static Ref<InbandTextTrack> create(ScriptExecutionContext&, InbandTextTrackPrivate&);
+    static InbandTextTrack& create(ScriptExecutionContext&, InbandTextTrackPrivate&);
     virtual ~InbandWebVTTTextTrack();
 
 private:

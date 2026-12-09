@@ -107,7 +107,7 @@ CommandResultOf<Ref<Inspector::Protocol::Runtime::RemoteObject>, std::optional<b
     if (!page)
         return makeUnexpected("Frame or page not available"_s);
 
-    UserGestureEmulationScope userGestureScope(*page, emulateUserGesture.value_or(false), protect(dynamicDowncast<Document>(executionContext(injectedScript.globalObject()))));
+    UserGestureEmulationScope userGestureScope(*page, emulateUserGesture.value_or(false), dynamicDowncast<Document>(executionContext(injectedScript.globalObject())));
     return InspectorRuntimeAgent::evaluate(injectedScript, expression, objectGroup, WTF::move(includeCommandLineAPI), WTF::move(doNotPauseOnExceptionsAndMuteConsole), WTF::move(returnByValue), WTF::move(generatePreview), WTF::move(saveResult), WTF::move(emulateUserGesture));
 }
 
@@ -126,7 +126,7 @@ void FrameRuntimeAgent::callFunctionOn(const Inspector::Protocol::Runtime::Remot
         return;
     }
 
-    UserGestureEmulationScope userGestureScope(*page, emulateUserGesture.value_or(false), protect(dynamicDowncast<Document>(executionContext(injectedScript.globalObject()))));
+    UserGestureEmulationScope userGestureScope(*page, emulateUserGesture.value_or(false), dynamicDowncast<Document>(executionContext(injectedScript.globalObject())));
     return InspectorRuntimeAgent::callFunctionOn(objectId, expression, WTF::move(optionalArguments), WTF::move(doNotPauseOnExceptionsAndMuteConsole), WTF::move(returnByValue), WTF::move(generatePreview), WTF::move(emulateUserGesture), WTF::move(awaitPromise), WTF::move(callback));
 }
 
@@ -191,7 +191,7 @@ void FrameRuntimeAgent::reportExecutionContextCreation()
         if (globalObject == &mainGlobalObject)
             continue;
 
-        RefPtr domDocument = downcast<LocalDOMWindow>(jsWindowProxy->wrapped()).document();
+        auto* domDocument = downcast<LocalDOMWindow>(jsWindowProxy->wrapped()).document();
         if (!domDocument)
             continue;
 
@@ -210,7 +210,7 @@ void FrameRuntimeAgent::notifyContextCreated(JSC::JSGlobalObject* globalObject, 
     if (name.isEmpty()) {
         if (securityOrigin)
             name = securityOrigin->toRawString();
-        else if (RefPtr document = protect(m_inspectedFrame)->document())
+        else if (auto* document = protect(m_inspectedFrame)->document())
             name = document->url().string();
     }
 

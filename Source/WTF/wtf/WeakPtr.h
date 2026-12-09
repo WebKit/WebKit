@@ -125,8 +125,8 @@ public:
     T* ptrAllowingHashTableEmptyValue() const
     {
         static_assert(
-            HasRefPtrMemberFunctions<T> || HasCheckedPtrMemberFunctions<T>,
-            "Classes that offer weak pointers should also offer RefPtr or CheckedPtr.");
+            HasRefPtrMemberFunctions<T> || HasCheckedPtrMemberFunctions<T> || WTF::HasGCAllocatedMarker<T>,
+            "Classes that offer weak pointers should also offer RefPtr, CheckedPtr, or be GC-allocated.");
 
         return !m_impl.isHashTableEmptyValue() ? static_cast<T*>(m_impl->template get<T>()) : nullptr;
     }
@@ -137,8 +137,8 @@ public:
     {
         static_assert(IsCompleteType<T>, "T must be a complete type (are you missing an #include?)");
         static_assert(
-            HasRefPtrMemberFunctions<T> || HasCheckedPtrMemberFunctions<T>,
-            "Classes that offer weak pointers should also offer RefPtr or CheckedPtr.");
+            HasRefPtrMemberFunctions<T> || HasCheckedPtrMemberFunctions<T> || WTF::HasGCAllocatedMarker<T>,
+            "Classes that offer weak pointers should also offer RefPtr, CheckedPtr, or be GC-allocated.");
 
         ASSERT_WITH_SECURITY_IMPLICATION(canSafelyBeUsed());
         return m_impl ? static_cast<T*>(m_impl->template get<T>()) : nullptr;
@@ -166,8 +166,8 @@ public:
     {
         static_assert(IsCompleteType<T>, "T must be a complete type (are you missing an #include?)");
         static_assert(
-            HasRefPtrMemberFunctions<T> || HasCheckedPtrMemberFunctions<T>,
-            "Classes that offer weak pointers should also offer RefPtr or CheckedPtr.");
+            HasRefPtrMemberFunctions<T> || HasCheckedPtrMemberFunctions<T> || WTF::HasGCAllocatedMarker<T>,
+            "Classes that offer weak pointers should also offer RefPtr, CheckedPtr, or be GC-allocated.");
 
         auto* result = get();
         RELEASE_ASSERT(result);
@@ -178,8 +178,8 @@ public:
     {
         static_assert(IsCompleteType<T>, "T must be a complete type (are you missing an #include?)");
         static_assert(
-            HasRefPtrMemberFunctions<T> || HasCheckedPtrMemberFunctions<T>,
-            "Classes that offer weak pointers should also offer RefPtr or CheckedPtr.");
+            HasRefPtrMemberFunctions<T> || HasCheckedPtrMemberFunctions<T> || WTF::HasGCAllocatedMarker<T>,
+            "Classes that offer weak pointers should also offer RefPtr, CheckedPtr, or be GC-allocated.");
 
         auto* result = get();
         RELEASE_ASSERT(result);

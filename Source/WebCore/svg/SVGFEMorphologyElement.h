@@ -57,10 +57,9 @@ struct SVGPropertyTraits<MorphologyOperatorType> {
 };
 
 class SVGFEMorphologyElement final : public SVGFilterPrimitiveStandardAttributes {
-    WTF_MAKE_TZONE_ALLOCATED(SVGFEMorphologyElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGFEMorphologyElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGFEMorphologyElement);
 public:
-    static Ref<SVGFEMorphologyElement> create(const QualifiedName&, Document&);
+    static SVGFEMorphologyElement& create(const QualifiedName&, Document&);
 
     String in1() const { return m_in1->currentValue(); }
     MorphologyOperatorType svgOperator() const { return m_svgOperator->currentValue<MorphologyOperatorType>(); }

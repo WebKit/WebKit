@@ -29,6 +29,7 @@
 #pragma once
 
 #include "Element.h"
+#include <WebCore/GCPersistent.h>
 #include <memory>
 #include <wtf/BloomFilter.h>
 #include <wtf/Vector.h>
@@ -72,7 +73,7 @@ private:
     struct ParentStackFrame {
         ParentStackFrame() = default;
         ParentStackFrame(Element* element) : element(element) { }
-        const CheckedPtr<Element> element;
+        GCPersistent<Element> element;
         Vector<unsigned, 4> identifierHashes;
     };
     Vector<ParentStackFrame, 20> m_parentStack;

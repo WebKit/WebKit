@@ -27,6 +27,7 @@
 
 #include "ActiveDOMCallback.h"
 #include "CallbackResult.h"
+#include "GCPersistent.h"
 #include <wtf/RefCounted.h>
 
 namespace WebCore {
@@ -45,8 +46,8 @@ public:
     virtual bool hasCallback() const = 0;
     virtual bool isJSResizeObserverCallback() const { return false; }
 
-    virtual CallbackResult<void> invoke(ResizeObserver&, const Vector<Ref<ResizeObserverEntry>>&, ResizeObserver&) = 0;
-    virtual CallbackResult<void> invokeRethrowingException(ResizeObserver&, const Vector<Ref<ResizeObserverEntry>>&, ResizeObserver&) = 0;
+    virtual CallbackResult<void> invoke(ResizeObserver&, const Vector<GCPersistent<ResizeObserverEntry>>&, ResizeObserver&) = 0;
+    virtual CallbackResult<void> invokeRethrowingException(ResizeObserver&, const Vector<GCPersistent<ResizeObserverEntry>>&, ResizeObserver&) = 0;
 };
 
 } // namespace WebCore

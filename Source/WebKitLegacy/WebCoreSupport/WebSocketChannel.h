@@ -34,6 +34,7 @@
 #include <WebCore/EventTarget.h>
 #include <WebCore/ExceptionCode.h>
 #include <WebCore/FileReaderLoaderClient.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/ThreadableWebSocketChannel.h>
 #include <WebCore/Timer.h>
 #include <WebCore/WebSocketChannelInspector.h>
@@ -177,7 +178,7 @@ private:
         BlobLoaderFailed
     };
 
-    WeakPtr<Document, WeakPtrImplWithEventTargetData> m_document;
+    GCWeak<Document, WeakPtrImplWithEventTargetData> m_document;
     ThreadSafeWeakPtr<WebSocketChannelClient> m_client;
     std::unique_ptr<WebSocketHandshake> m_handshake;
     RefPtr<SocketStreamHandle> m_handle;

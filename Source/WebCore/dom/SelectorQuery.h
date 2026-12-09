@@ -50,8 +50,8 @@ class SelectorDataList {
 public:
     explicit SelectorDataList(const CSSSelectorList&);
     bool matches(Element&) const;
-    RefPtr<Element> closest(Element&) const;
-    Ref<NodeList> queryAll(ContainerNode& rootNode) const;
+    Element* closest(Element&) const;
+    NodeList& queryAll(ContainerNode& rootNode) const;
     Element* queryFirst(ContainerNode& rootNode) const;
 
     bool shouldStoreInDocument() const { return m_matchType == MatchType::TagNameMatch || m_matchType == MatchType::ClassNameMatch; }
@@ -107,8 +107,8 @@ class SelectorQuery {
 public:
     explicit SelectorQuery(CSSSelectorList&&);
     bool matches(Element&) const;
-    RefPtr<Element> closest(Element&) const;
-    Ref<NodeList> queryAll(ContainerNode& rootNode) const;
+    Element* closest(Element&) const;
+    NodeList& queryAll(ContainerNode& rootNode) const;
     Element* queryFirst(ContainerNode& rootNode) const;
 
     bool shouldStoreInDocument() const { return m_selectors.shouldStoreInDocument(); }
@@ -137,12 +137,12 @@ inline bool SelectorQuery::matches(Element& element) const
     return m_selectors.matches(element);
 }
 
-inline RefPtr<Element> SelectorQuery::closest(Element& element) const
+inline Element* SelectorQuery::closest(Element& element) const
 {
     return m_selectors.closest(element);
 }
 
-inline Ref<NodeList> SelectorQuery::queryAll(ContainerNode& rootNode) const
+inline NodeList& SelectorQuery::queryAll(ContainerNode& rootNode) const
 {
     return m_selectors.queryAll(rootNode);
 }

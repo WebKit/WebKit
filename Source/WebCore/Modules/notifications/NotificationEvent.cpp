@@ -28,25 +28,26 @@
 
 #if ENABLE(NOTIFICATION_EVENT)
 
+#include "JSNotificationEvent.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(NotificationEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(NotificationEvent);
 
-Ref<NotificationEvent> NotificationEvent::create(const AtomString& type, Init&& init, IsTrusted isTrusted)
+NotificationEvent& NotificationEvent::create(const AtomString& type, Init&& init, IsTrusted isTrusted)
 {
-    return adoptRef(*new NotificationEvent(type, WTF::move(init), isTrusted));
+    return *new NotificationEvent(type, WTF::move(init), isTrusted);
 }
 
-Ref<NotificationEvent> NotificationEvent::create(const AtomString& type, Ref<Notification>&& notification, const String& action, IsTrusted isTrusted)
+NotificationEvent& NotificationEvent::create(const AtomString& type, Ref<Notification>&& notification, const String& action, IsTrusted isTrusted)
 {
     auto init = Init {
         { false, false, false },
         WTF::move(notification),
         action
     };
-    return adoptRef(*new NotificationEvent(type, WTF::move(init), isTrusted));
+    return *new NotificationEvent(type, WTF::move(init), isTrusted);
 }
 
 NotificationEvent::NotificationEvent(const AtomString& type, Init&& init, IsTrusted isTrusted)

@@ -75,13 +75,13 @@ inline bool AccessibilityObject::isNonNativeTextControl() const
 
 inline bool AccessibilityObject::hasTreeItemRole() const
 {
-    RefPtr element = this->element();
+    auto* element = this->element();
     return element && hasRole(*element, "treeitem"_s);
 }
 
 inline bool AccessibilityObject::hasTreeRole() const
 {
-    RefPtr element = this->element();
+    auto* element = this->element();
     return element && hasRole(*element, "tree"_s);
 }
 
@@ -125,7 +125,7 @@ inline CommandType AccessibilityObject::commandType() const
 
 inline bool AccessibilityObject::hasDatalist() const
 {
-    RefPtr input = dynamicDowncast<HTMLInputElement>(element());
+    auto* input = dynamicDowncast<HTMLInputElement>(element());
     return input && input->hasDataList();
 }
 
@@ -147,7 +147,7 @@ inline bool AccessibilityObject::isRenderHidden() const
 
 inline ElementName AccessibilityObject::elementName() const
 {
-    RefPtr element = this->element();
+    auto* element = this->element();
     return element ? element->elementName() : ElementName::Unknown;
 }
 

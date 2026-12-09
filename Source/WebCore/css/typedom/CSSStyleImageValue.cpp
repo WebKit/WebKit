@@ -62,7 +62,7 @@ Document* CSSStyleImageValue::document() const
 ImageRenditionOptions CSSStyleImageValue::renditionOptionsForSourceImage() const
 {
     auto& url = m_cssValue->url();
-    if (RefPtr document = m_document)
+    if (auto* document = m_document.get())
         return ImageRenditionOptions::forDocument(*document, url.resolved, borrow(url.modifiers.linkParameters.value)->span());
     return ImageRenditionOptions::forParserContext(strictCSSParserContext(), url.resolved, borrow(url.modifiers.linkParameters.value)->span());
 }

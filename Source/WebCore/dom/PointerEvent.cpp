@@ -27,6 +27,8 @@
 #include "PointerEvent.h"
 
 #include "EventNames.h"
+#include "GCRootedContainers.h"
+#include "JSPointerEvent.h"
 #include "MouseEventTypes.h"
 #include "Node.h"
 #include "PointerEventTypeNames.h"
@@ -35,7 +37,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(PointerEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(PointerEvent);
 
 AtomString PointerEvent::typeFromMouseEventType(const AtomString& mouseEventType)
 {
@@ -64,28 +66,28 @@ AtomString PointerEvent::typeFromMouseEventType(const AtomString& mouseEventType
     return nullAtom();
 }
 
-RefPtr<PointerEvent> PointerEvent::create(std::expected<MouseButton, MouseButtonState> button, const MouseEvent& mouseEvent, PointerID pointerId, const String& pointerType)
+PointerEvent* PointerEvent::create(std::expected<MouseButton, MouseButtonState> button, const MouseEvent& mouseEvent, PointerID pointerId, const String& pointerType)
 {
     auto type = typeFromMouseEventType(mouseEvent.type());
     if (type.isEmpty())
         return nullptr;
 
-    return create(type, button, mouseEvent, pointerId, pointerType);
+    return &create(type, button, mouseEvent, pointerId, pointerType);
 }
 
-Ref<PointerEvent> PointerEvent::create(const AtomString& type, std::expected<MouseButton, MouseButtonState> button, const MouseEvent& mouseEvent, PointerID pointerId, const String& pointerType)
+PointerEvent& PointerEvent::create(const AtomString& type, std::expected<MouseButton, MouseButtonState> button, const MouseEvent& mouseEvent, PointerID pointerId, const String& pointerType)
 {
     return create(type, button, mouseEvent, pointerId, pointerType, typeCanBubble(type), typeIsCancelable(type));
 }
 
-Ref<PointerEvent> PointerEvent::create(const AtomString& type, std::expected<MouseButton, MouseButtonState> button, const MouseEvent& mouseEvent, PointerID pointerId, const String& pointerType, CanBubble canBubble, IsCancelable isCancelable)
+PointerEvent& PointerEvent::create(const AtomString& type, std::expected<MouseButton, MouseButtonState> button, const MouseEvent& mouseEvent, PointerID pointerId, const String& pointerType, CanBubble canBubble, IsCancelable isCancelable)
 {
-    return adoptRef(*new PointerEvent(type, button, mouseEvent, pointerId, pointerType, canBubble, isCancelable, typeIsComposed(type)));
+    return *new PointerEvent(type, button, mouseEvent, pointerId, pointerType, canBubble, isCancelable, typeIsComposed(type));
 }
 
-Ref<PointerEvent> PointerEvent::create(const AtomString& type, PointerID pointerId, const String& pointerType, IsPrimary isPrimary)
+PointerEvent& PointerEvent::create(const AtomString& type, PointerID pointerId, const String& pointerType, IsPrimary isPrimary)
 {
-    return adoptRef(*new PointerEvent(type, pointerId, pointerType, isPrimary));
+    return *new PointerEvent(type, pointerId, pointerType, isPrimary);
 }
 
 PointerEvent::PointerEvent()
@@ -149,9 +151,10 @@ PointerEvent::PointerEvent(const AtomString& type, Init&& initializer, IsTrusted
     , m_pointerType(initializer.pointerType)
     , m_isPrimary(initializer.isPrimary)
     , m_fractionalCoordinatesAllowed(fractionalCoordinatesAllowedForType(type))
-    , m_coalescedEvents(initializer.coalescedEvents)
-    , m_predictedEvents(initializer.predictedEvents)
 {
+    m_coalescedEvents.set(*this, initializer.coalescedEvents);
+    m_predictedEvents.set(*this, initializer.predictedEvents);
+
     // A pair of components is complete when both or no values have been initialized to non-default values.
     bool tiltComponentsComplete = !initializer.tiltX == !initializer.tiltY;
     bool angleComponentsComplete = !initializer.azimuthAngle == (initializer.altitudeAngle == piOverTwoDouble);
@@ -165,33 +168,33 @@ PointerEvent::PointerEvent(const AtomString& type, Init&& initializer, IsTrusted
     m_tiltY = tiltComponentsComplete ? tilt.tiltY : m_tiltY;
 }
 
-static Vector<Ref<PointerEvent>> createCoalescedPointerEvents(const AtomString& type, std::expected<MouseButton, MouseButtonState> button, const MouseEvent& mouseEvent, PointerID pointerId, const String& pointerType)
+static GCRootedVector<PointerEvent*> createCoalescedPointerEvents(const AtomString& type, std::expected<MouseButton, MouseButtonState> button, const MouseEvent& mouseEvent, PointerID pointerId, const String& pointerType)
 {
     if (type != eventNames().pointermoveEvent)
         return { };
 
     // Populated in accordance with the https://www.w3.org/TR/pointerevents3/#populating-and-maintaining-the-coalesced-and-predicted-events-lists spec.
 
-    Vector<Ref<PointerEvent>> result;
-    for (Ref coalescedMouseEvent : mouseEvent.coalescedEvents()) {
-        Ref pointerEvent = PointerEvent::create(type, button, coalescedMouseEvent.get(), pointerId, pointerType, Event::CanBubble::No, Event::IsCancelable::No);
-        result.append(WTF::move(pointerEvent));
+    GCRootedVector<PointerEvent*> result;
+    for (auto& coalescedMouseEvent : mouseEvent.coalescedEvents()) {
+        auto& pointerEvent = PointerEvent::create(type, button, *coalescedMouseEvent, pointerId, pointerType, Event::CanBubble::No, Event::IsCancelable::No);
+        result.append(&pointerEvent);
     }
 
     return result;
 }
 
-static Vector<Ref<PointerEvent>> createPredictedPointerEvents(const AtomString& type, std::expected<MouseButton, MouseButtonState> button, const MouseEvent& mouseEvent, PointerID pointerId, const String& pointerType)
+static GCRootedVector<PointerEvent*> createPredictedPointerEvents(const AtomString& type, std::expected<MouseButton, MouseButtonState> button, const MouseEvent& mouseEvent, PointerID pointerId, const String& pointerType)
 {
     if (type != eventNames().pointermoveEvent)
         return { };
 
     // Populated in accordance with the https://www.w3.org/TR/pointerevents3/#populating-and-maintaining-the-coalesced-and-predicted-events-lists spec.
 
-    Vector<Ref<PointerEvent>> result;
-    for (Ref predictedMouseEvent : mouseEvent.predictedEvents()) {
-        Ref pointerEvent = PointerEvent::create(type, button, predictedMouseEvent.get(), pointerId, pointerType, Event::CanBubble::No, Event::IsCancelable::No);
-        result.append(WTF::move(pointerEvent));
+    GCRootedVector<PointerEvent*> result;
+    for (auto& predictedMouseEvent : mouseEvent.predictedEvents()) {
+        auto& pointerEvent = PointerEvent::create(type, button, *predictedMouseEvent, pointerId, pointerType, Event::CanBubble::No, Event::IsCancelable::No);
+        result.append(&pointerEvent);
     }
 
     return result;
@@ -239,9 +242,9 @@ PointerEvent::PointerEvent(
     , m_pointerType(pointerType)
     , m_isPrimary(true)
     , m_fractionalCoordinatesAllowed(fractionalCoordinatesAllowedForType(type))
-    , m_coalescedEvents(createCoalescedPointerEvents(type, button, mouseEvent, pointerId, pointerType))
-    , m_predictedEvents(createPredictedPointerEvents(type, button, mouseEvent, pointerId, pointerType))
 {
+    m_coalescedEvents.set(*this, createCoalescedPointerEvents(type, button, mouseEvent, pointerId, pointerType).span());
+    m_predictedEvents.set(*this, createPredictedPointerEvents(type, button, mouseEvent, pointerId, pointerType).span());
 }
 
 PointerEvent::PointerEvent(const AtomString& type, PointerID pointerId, const String& pointerType, IsPrimary isPrimary)
@@ -276,7 +279,7 @@ PointerEvent::PointerEvent(const AtomString& type, PointerID pointerId, const St
 
 PointerEvent::~PointerEvent() = default;
 
-Vector<Ref<PointerEvent>> PointerEvent::getCoalescedEvents() const
+Vector<GCPersistent<PointerEvent>> PointerEvent::getCoalescedEvents() const
 {
 #if ASSERT_ENABLED
     if (isTrusted()) {
@@ -286,24 +289,18 @@ Vector<Ref<PointerEvent>> PointerEvent::getCoalescedEvents() const
         else
             ASSERT(m_coalescedEvents.isEmpty(), "Trusted non-pointermove events must have zero coalesced events.");
 
-        auto timestampsAreMonotonicallyIncreasing = std::ranges::is_sorted(m_coalescedEvents, [](const auto& previousEvent, const auto& newEvent) {
-            return previousEvent->timeStamp() <= newEvent->timeStamp();
-        });
+        for (size_t i = 1; i < m_coalescedEvents.size(); ++i)
+            ASSERT(m_coalescedEvents[i - 1].timeStamp() <= m_coalescedEvents[i].timeStamp(), "Coalesced event timestamps are not monotonically increasing.");
 
-        ASSERT(timestampsAreMonotonicallyIncreasing, "Coalesced event timestamps are not monotonically increasing.");
-
-        auto canBubbleOrIsCancelable = std::ranges::any_of(m_coalescedEvents, [](const auto& event) {
-            return event->bubbles() || event->cancelable();
-        });
-
-        ASSERT(!canBubbleOrIsCancelable, "Coalesced events must not bubble and must not be cancelable.");
+        for (auto& event : m_coalescedEvents)
+            ASSERT(!event.bubbles() && !event.cancelable(), "Coalesced events must not bubble and must not be cancelable.");
     }
 #endif
 
-    return m_coalescedEvents;
+    return m_coalescedEvents.toPersistentVector();
 }
 
-Vector<Ref<PointerEvent>> PointerEvent::getPredictedEvents() const
+Vector<GCPersistent<PointerEvent>> PointerEvent::getPredictedEvents() const
 {
 #if ASSERT_ENABLED
     if (isTrusted()) {
@@ -311,24 +308,18 @@ Vector<Ref<PointerEvent>> PointerEvent::getPredictedEvents() const
         if (type() != names.pointermoveEvent)
             ASSERT(m_predictedEvents.isEmpty(), "Trusted non-pointermove events must have zero predicted events.");
 
-        auto timestampsAreMonotonicallyIncreasing = std::ranges::is_sorted(m_predictedEvents, [](const auto& previousEvent, const auto& newEvent) {
-            return previousEvent->timeStamp() <= newEvent->timeStamp();
-        });
-
-        ASSERT(timestampsAreMonotonicallyIncreasing, "Predicted event timestamps are not monotonically increasing.");
+        for (size_t i = 1; i < m_predictedEvents.size(); ++i)
+            ASSERT(m_predictedEvents[i - 1].timeStamp() <= m_predictedEvents[i].timeStamp(), "Predicted event timestamps are not monotonically increasing.");
 
         if (!m_predictedEvents.isEmpty())
-            ASSERT(m_predictedEvents.first()->timeStamp() >= this->timeStamp(), "Predicted events must have a timestamp greater than or equal to the dispatched event.");
+            ASSERT(m_predictedEvents[0].timeStamp() >= this->timeStamp(), "Predicted events must have a timestamp greater than or equal to the dispatched event.");
 
-        auto canBubbleOrIsCancelable = std::ranges::any_of(m_predictedEvents, [](const auto& event) {
-            return event->bubbles() || event->cancelable();
-        });
-
-        ASSERT(!canBubbleOrIsCancelable, "Predicted events must not bubble and must not be cancelable.");
+        for (auto& event : m_predictedEvents)
+            ASSERT(!event.bubbles() && !event.cancelable(), "Predicted events must not bubble and must not be cancelable.");
     }
 #endif
 
-    return m_predictedEvents;
+    return m_predictedEvents.toPersistentVector();
 }
 
 void PointerEvent::receivedTarget()
@@ -338,11 +329,11 @@ void PointerEvent::receivedTarget()
     if (!isTrusted())
         return;
 
-    for (Ref coalescedEvent : m_coalescedEvents)
-        coalescedEvent->setTarget(this->target());
+    for (auto& coalescedEvent : m_coalescedEvents)
+        coalescedEvent.setTarget(this->target());
 
-    for (Ref predictedEvent : m_predictedEvents)
-        predictedEvent->setTarget(this->target());
+    for (auto& predictedEvent : m_predictedEvents)
+        predictedEvent.setTarget(this->target());
 }
 
 bool PointerEvent::fractionalCoordinatesAllowedForType(const AtomString& type)

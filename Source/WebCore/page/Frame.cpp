@@ -32,6 +32,7 @@
 #include "FrameInlines.h"
 #include "FrameLoader.h"
 #include "FrameLoaderClient.h"
+#include "GCRootedMalloc.h"
 #include "HTMLFrameOwnerElement.h"
 #include "HTMLIFrameElement.h"
 #include "InspectorInstrumentation.h"
@@ -199,7 +200,7 @@ void Frame::detachFromPage()
 
 void Frame::disconnectOwnerElement()
 {
-    if (RefPtr ownerElement = m_ownerElement.get()) {
+    if (auto* ownerElement = m_ownerElement.get()) {
         ownerElement->clearContentFrame();
         m_ownerElement = nullptr;
     }
@@ -333,7 +334,7 @@ void Frame::setOwnerElement(HTMLFrameOwnerElement* element)
     if (element) {
         element->clearContentFrame();
         element->setContentFrame(*this);
-        InspectorInstrumentation::frameOwnerContentFrameChanged(protect(element->document()), *element);
+        InspectorInstrumentation::frameOwnerContentFrameChanged(element->document(), *element);
     }
     updateScrollingMode();
 }
@@ -348,14 +349,14 @@ std::optional<OwnerPermissionsPolicyData> Frame::ownerPermissionsPolicy() const
     if (m_ownerPermissionsPolicyOverride)
         return *m_ownerPermissionsPolicyOverride;
 
-    RefPtr owner = ownerElement();
+    auto* owner = ownerElement();
     if (!owner)
         return std::nullopt;
 
-    auto documentOrigin = protect(owner->document())->securityOrigin().data();
-    auto documentPolicy = protect(owner->document())->permissionsPolicy();
+    auto documentOrigin = owner->document().securityOrigin().data();
+    auto documentPolicy = owner->document().permissionsPolicy();
 
-    RefPtr iframe = dynamicDowncast<HTMLIFrameElement>(owner);
+    auto* iframe = dynamicDowncast<HTMLIFrameElement>(owner);
     auto containerPolicy = iframe ? PermissionsPolicy::processPermissionsPolicyAttribute(*iframe) : PermissionsPolicy::PolicyDirective { };
     return OwnerPermissionsPolicyData { WTF::move(documentOrigin), WTF::move(documentPolicy), WTF::move(containerPolicy) };
 }
@@ -447,30 +448,30 @@ void Frame::forEachDocument(NOESCAPE const Function<void(Document&)>& functor) c
 {
     RefPtr stayWithin = tree().parent() ? this : nullptr;
 
-    Vector<Ref<Document>, 8> documents;
+    GCRootedVector<Document*, 8> documents;
     for (RefPtr frame = this; frame; frame = frame->tree().traverseNext(stayWithin.get())) {
         RefPtr localFrame = dynamicDowncast<LocalFrame>(*frame);
         if (!localFrame)
             continue;
-        if (RefPtr document = localFrame->document())
-            documents.append(document.releaseNonNull());
+        if (auto* document = localFrame->document())
+            documents.append(document);
     }
 
-    for (auto& document : borrow(documents))
-        functor(document);
+    for (auto* document : documents)
+        functor(*document);
 }
 
 void Frame::dispatchBeforePrintEvent()
 {
-    Vector<Ref<Document>> documents;
+    GCRootedVector<Document*> documents;
     forEachDocument([&](Document& document) {
         document.setIsDispatchingBeforePrintEvent(true);
-        documents.append(document);
+        documents.append(&document);
     });
 
-    for (auto& document : borrow(documents))
+    for (auto* document : documents)
         document->dispatchBeforePrintEvent();
-    for (auto& document : borrow(documents))
+    for (auto* document : documents)
         document->setIsDispatchingBeforePrintEvent(false);
 }
 

@@ -26,16 +26,16 @@
 namespace WebCore {
 
 class HashChangeEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(HashChangeEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(HashChangeEvent);
 public:
-    static Ref<HashChangeEvent> create(const String& oldURL, const String& newURL)
+    static HashChangeEvent& create(const String& oldURL, const String& newURL)
     {
-        return adoptRef(*new HashChangeEvent(oldURL, newURL));
+        return *new HashChangeEvent(oldURL, newURL);
     }
 
-    static Ref<HashChangeEvent> createForBindings()
+    static HashChangeEvent& createForBindings()
     {
-        return adoptRef(*new HashChangeEvent);
+        return *new HashChangeEvent;
     }
 
     struct Init : EventInit {
@@ -43,9 +43,9 @@ public:
         String newURL;
     };
 
-    static Ref<HashChangeEvent> create(const AtomString& type, const Init& initializer, IsTrusted isTrusted = IsTrusted::No)
+    static HashChangeEvent& create(const AtomString& type, const Init& initializer, IsTrusted isTrusted = IsTrusted::No)
     {
-        return adoptRef(*new HashChangeEvent(type, initializer, isTrusted));
+        return *new HashChangeEvent(type, initializer, isTrusted);
     }
 
     const String& oldURL() const LIFETIME_BOUND { return m_oldURL; }

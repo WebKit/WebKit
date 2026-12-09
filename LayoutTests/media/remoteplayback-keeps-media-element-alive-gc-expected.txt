@@ -1,0 +1,14 @@
+A held media element's RemotePlayback object (video.remote) keeps its media element and the element's tree alive, and the element is collected once the RemotePlayback object is dropped.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS liveCount(controlIdentifiers) < count / 2 is true
+PASS aliveVideos is count
+PASS aliveParents is count
+PASS remotes.filter((remote) => remote instanceof RemotePlayback).length is count
+PASS aliveVideos < count / 2 is true
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

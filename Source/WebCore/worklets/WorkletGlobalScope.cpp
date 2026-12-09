@@ -85,7 +85,7 @@ WorkletGlobalScope::WorkletGlobalScope(Document& document, Ref<JSC::VM>&& vm, Sc
 
     ASSERT(document.page());
 
-    setStorageBlockingPolicy(m_document->settings().storageBlockingPolicy());
+    setStorageBlockingPolicy(document.settings().storageBlockingPolicy());
     setSecurityOriginPolicy(SecurityOriginPolicy::create(SecurityOrigin::create(this->url())));
     setContentSecurityPolicy(makeUnique<ContentSecurityPolicy>(URL { this->url() }, *this));
 }
@@ -117,7 +117,7 @@ String WorkletGlobalScope::userAgent(const URL& url) const
 {
     if (!m_document)
         return emptyString();
-    return protect(m_document)->userAgent(url);
+    return m_document.get()->userAgent(url);
 }
 
 void WorkletGlobalScope::evaluate()
@@ -148,7 +148,7 @@ void WorkletGlobalScope::logExceptionToConsole(const String& errorMessage, const
 
     if (!m_document || isJSExecutionForbidden())
         return;
-    protect(m_document)->logExceptionToConsole(errorMessage, sourceURL, lineNumber, columnNumber, WTF::move(stack));
+    m_document.get()->logExceptionToConsole(errorMessage, sourceURL, lineNumber, columnNumber, WTF::move(stack));
 }
 
 void WorkletGlobalScope::addConsoleMessage(std::unique_ptr<Inspector::ConsoleMessage>&& message)
@@ -158,21 +158,21 @@ void WorkletGlobalScope::addConsoleMessage(std::unique_ptr<Inspector::ConsoleMes
 
     if (!m_document || isJSExecutionForbidden() || !message)
         return;
-    protect(m_document)->addConsoleMessage(makeUnique<Inspector::ConsoleMessage>(message->source(), message->type(), message->level(), message->message(), 0));
+    m_document.get()->addConsoleMessage(makeUnique<Inspector::ConsoleMessage>(message->source(), message->type(), message->level(), message->message(), 0));
 }
 
 void WorkletGlobalScope::addConsoleMessage(MessageSource source, MessageLevel level, const String& message, unsigned long requestIdentifier)
 {
     if (!m_document || isJSExecutionForbidden())
         return;
-    protect(m_document)->addConsoleMessage(source, level, message, requestIdentifier);
+    m_document.get()->addConsoleMessage(source, level, message, requestIdentifier);
 }
 
 void WorkletGlobalScope::addMessage(MessageSource source, MessageLevel level, const String& messageText, const String& sourceURL, unsigned lineNumber, unsigned columnNumber, RefPtr<ScriptCallStack>&& callStack, JSC::JSGlobalObject*, unsigned long requestIdentifier)
 {
     if (!m_document || isJSExecutionForbidden())
         return;
-    protect(m_document)->addMessage(source, level, messageText, sourceURL, lineNumber, columnNumber, WTF::move(callStack), nullptr, requestIdentifier);
+    m_document.get()->addMessage(source, level, messageText, sourceURL, lineNumber, columnNumber, WTF::move(callStack), nullptr, requestIdentifier);
 }
 
 void WorkletGlobalScope::fetchAndInvokeScript(const URL& moduleURL, FetchRequestCredentials credentials, CompletionHandler<void(std::optional<Exception>&&)>&& completionHandler)

@@ -110,7 +110,7 @@ void Editor::getPasteboardTypesAndDataForAttachment(Element& element, Vector<std
     auto elementRange = makeRangeSelectingNode(element);
     protect(client())->getClientPasteboardData(elementRange, outTypesAndData);
 
-    outTypesAndData.append(std::make_pair(PasteboardCustomData::cocoaType(), PasteboardCustomData { protect(element.document())->originIdentifierForPasteboard(), { } }.createSharedBuffer()));
+    outTypesAndData.append(std::make_pair(PasteboardCustomData::cocoaType(), PasteboardCustomData { element.document().originIdentifierForPasteboard(), { } }.createSharedBuffer()));
 
     if (elementRange) {
         if (auto archive = LegacyWebArchive::create(*elementRange)) {
@@ -130,7 +130,7 @@ static RetainPtr<NSAttributedString> selectionInImageOverlayAsAttributedString(c
     if (!page)
         return nil;
 
-    RefPtr hostElement = dynamicDowncast<HTMLElement>(selection.start().containerNode()->shadowHost());
+    auto* hostElement = dynamicDowncast<HTMLElement>(selection.start().containerNode()->shadowHost());
     if (!hostElement) {
         ASSERT_NOT_REACHED();
         return nil;
@@ -225,21 +225,21 @@ void populateRichTextDataIfNeeded(PasteboardContent& content, const Document& do
 
 void Editor::writeSelectionToPasteboard(Pasteboard& pasteboard)
 {
-    Ref document = this->document();
+    auto& document = this->document();
     PasteboardWebContent content;
-    content.contentOrigin = document->originIdentifierForPasteboard();
+    content.contentOrigin = document.originIdentifierForPasteboard();
     content.canSmartCopyOrDelete = canSmartCopyOrDelete();
     if (!pasteboard.isStatic()) {
-        if (!document->isTextDocument()) {
+        if (!document.isTextDocument()) {
             content.dataInWebArchiveFormat = selectionInWebArchiveFormat();
             HashMap<FrameIdentifier, AttributedString> remoteFrameContent;
-            if (RefPtr page = document->page(); page && page->mainFrame().tree().containsRemoteFrame()) {
+            if (RefPtr page = document.page(); page && page->mainFrame().tree().containsRemoteFrame()) {
                 LegacyWebArchive::ArchiveOptions options {
                     LegacyWebArchive::ShouldSaveScriptsFromMemoryCache::Yes,
                     LegacyWebArchive::ShouldArchiveSubframes::No
                 };
-                content.webArchive = LegacyWebArchive::createFromSelection(protect(document->frame()), WTF::move(options));
-                RefPtr localFrame = document->frame();
+                content.webArchive = LegacyWebArchive::createFromSelection(protect(document.frame()), WTF::move(options));
+                RefPtr localFrame = document.frame();
                 if (content.webArchive && localFrame) {
                     auto selectedSubframeIdentifiers = protect(content.webArchive)->subframeIdentifiers();
                     if (!selectedSubframeIdentifiers.isEmpty() && localFrame->tree().containsRemoteFrame())
@@ -251,7 +251,7 @@ void Editor::writeSelectionToPasteboard(Pasteboard& pasteboard)
         protect(client())->getClientPasteboardData(selectedRange(), content.clientTypesAndData);
     }
 
-    if (!document->isTextDocument())
+    if (!document.isTextDocument())
         content.dataInHTMLFormat = selectionInHTMLFormat();
 
     content.dataInStringFormat = stringSelectionForPasteboardWithImageAltText();
@@ -261,12 +261,12 @@ void Editor::writeSelectionToPasteboard(Pasteboard& pasteboard)
 
 void Editor::writeSelection(PasteboardWriterData& pasteboardWriterData)
 {
-    Ref document = this->document();
+    auto& document = this->document();
 
     PasteboardWriterData::WebContent webContent;
-    webContent.contentOrigin = document->originIdentifierForPasteboard();
+    webContent.contentOrigin = document.originIdentifierForPasteboard();
     webContent.canSmartCopyOrDelete = canSmartCopyOrDelete();
-    if (!document->isTextDocument()) {
+    if (!document.isTextDocument()) {
         webContent.dataInWebArchiveFormat = selectionInWebArchiveFormat();
         populateRichTextDataIfNeeded(webContent, document);
         webContent.dataInHTMLFormat = selectionInHTMLFormat();
@@ -305,14 +305,14 @@ String Editor::stringSelectionForPasteboardWithImageAltText()
 
 void Editor::replaceSelectionWithAttributedString(NSAttributedString *attributedString, MailBlockquoteHandling mailBlockquoteHandling)
 {
-    Ref document = this->document();
-    if (document->selection().isNone())
+    auto& document = this->document();
+    if (document.selection().isNone())
         return;
 
-    if (document->selection().selection().isContentRichlyEditable()) {
-        if (auto fragment = createFragment(protect(*document->frame()), attributedString)) {
+    if (document.selection().selection().isContentRichlyEditable()) {
+        if (auto* fragment = createFragment(protect(*document.frame()), attributedString)) {
             if (shouldInsertFragment(*fragment, selectedRange(), EditorInsertAction::Pasted))
-                pasteAsFragment(fragment.releaseNonNull(), false, false, mailBlockquoteHandling);
+                pasteAsFragment(*fragment, false, false, mailBlockquoteHandling);
         }
     } else {
         String text = attributedString.string;
@@ -358,7 +358,7 @@ RefPtr<SharedBuffer> Editor::dataInRTFFormat(NSAttributedString *string)
 
 // FIXME: Should give this function a name that makes it clear it adds resources to the document loader as a side effect.
 // Or refactor so it does not do that.
-RefPtr<DocumentFragment> Editor::webContentFromPasteboard(Pasteboard& pasteboard, const SimpleRange& context, bool allowPlainText, bool& chosePlainText)
+DocumentFragment* Editor::webContentFromPasteboard(Pasteboard& pasteboard, const SimpleRange& context, bool allowPlainText, bool& chosePlainText)
 {
     WebContentReader reader(*document().frame(), context, allowPlainText);
     pasteboard.read(reader);
@@ -399,20 +399,20 @@ String Editor::platformContentTypeForBlobType(const String& type) const
 
 void Editor::readSelectionFromPasteboard(const String& pasteboardName)
 {
-    Ref dataTransfer = DataTransfer::createForCopyAndPaste(protect(document()),
+    auto& dataTransfer = DataTransfer::createForCopyAndPaste(document(),
         DataTransfer::StoreMode::Readonly,
         makeUnique<Pasteboard>(PagePasteboardContext::create(document().pageID()), pasteboardName));
 
-    if (!dispatchClipboardEvent(findEventTargetFromSelection(), ClipboardEventKind::Paste, dataTransfer.copyRef()))
+    if (!dispatchClipboardEvent(findEventTargetFromSelection(), ClipboardEventKind::Paste, dataTransfer))
         return;
 
     if (!canEdit())
         return;
 
     if (document().selection().selection().isContentRichlyEditable())
-        pasteWithPasteboard(&dataTransfer->pasteboard(), { PasteOption::AllowPlainText });
+        pasteWithPasteboard(&dataTransfer.pasteboard(), { PasteOption::AllowPlainText });
     else
-        pasteAsPlainTextWithPasteboard(dataTransfer->pasteboard());
+        pasteAsPlainTextWithPasteboard(dataTransfer.pasteboard());
 }
 
 static void maybeCopyNodeAttributesToFragment(const Node& node, DocumentFragment& fragment)
@@ -422,11 +422,11 @@ static void maybeCopyNodeAttributesToFragment(const Node& node, DocumentFragment
         return;
 
     // And only supported for HTML elements.
-    RefPtr oldElement = dynamicDowncast<HTMLElement>(node);
+    auto* oldElement = dynamicDowncast<HTMLElement>(node);
     if (!oldElement)
         return;
 
-    RefPtr newElement = dynamicDowncast<HTMLElement>(*fragment.firstChild());
+    auto* newElement = dynamicDowncast<HTMLElement>(*fragment.firstChild());
     if (!newElement)
         return;
 
@@ -434,10 +434,12 @@ static void maybeCopyNodeAttributesToFragment(const Node& node, DocumentFragment
     if (oldElement->localName() != newElement->localName())
         return;
 
-    for (auto& attribute : oldElement->attributes()) {
-        if (newElement->hasAttribute(attribute.name()))
-            continue;
-        newElement->setAttribute(attribute.name(), attribute.value());
+    if (RefPtr elementData = oldElement->elementData()) {
+        for (auto& attribute : elementData->attributes()) {
+            if (newElement->hasAttribute(attribute.name()))
+                continue;
+            newElement->setAttribute(attribute.name(), attribute.value());
+        }
     }
 }
 
@@ -450,11 +452,11 @@ void Editor::replaceNodeFromPasteboard(Node& node, const String& pasteboardName,
     if (!range)
         return;
 
-    Ref document = this->document();
-    document->selection().setSelection({ *range }, FrameSelection::SetSelectionOption::DoNotSetFocus);
+    auto& document = this->document();
+    document.selection().setSelection({ *range }, FrameSelection::SetSelectionOption::DoNotSetFocus);
 
-    Pasteboard pasteboard(PagePasteboardContext::create(document->pageID()), pasteboardName);
-    if (!document->selection().selection().isContentRichlyEditable()) {
+    Pasteboard pasteboard(PagePasteboardContext::create(document.pageID()), pasteboardName);
+    if (!document.selection().selection().isContentRichlyEditable()) {
         pasteAsPlainTextWithPasteboard(pasteboard);
         return;
     }
@@ -467,10 +469,10 @@ void Editor::replaceNodeFromPasteboard(Node& node, const String& pasteboardName,
 #endif
 
     bool chosePlainText;
-    if (auto fragment = webContentFromPasteboard(pasteboard, *range, true, chosePlainText)) {
+    if (auto* fragment = webContentFromPasteboard(pasteboard, *range, true, chosePlainText)) {
         maybeCopyNodeAttributesToFragment(node, *fragment);
         if (shouldInsertFragment(*fragment, *range, EditorInsertAction::Pasted))
-            pasteAsFragment(fragment.releaseNonNull(), false, false, MailBlockquoteHandling::IgnoreBlockquote, action);
+            pasteAsFragment(*fragment, false, false, MailBlockquoteHandling::IgnoreBlockquote, action);
     }
 
 #if PLATFORM(MAC)
@@ -518,7 +520,7 @@ static RetainPtr<CGImageRef> fallbackImageForMultiRepresentationHEIC(std::span<c
 
 void Editor::insertMultiRepresentationHEIC(const std::span<const uint8_t>& data, const String& altText)
 {
-    Ref document = this->document();
+    auto& document = this->document();
 
     String primaryType = "image/x-apple-adaptive-glyph"_s;
     Ref primaryBuffer = SharedBuffer::create(data);
@@ -527,37 +529,37 @@ void Editor::insertMultiRepresentationHEIC(const std::span<const uint8_t>& data,
     auto fallbackData = encodeData(fallbackImageForMultiRepresentationHEIC(data).get(), fallbackType, std::nullopt);
     Ref fallbackBuffer = SharedBuffer::create(WTF::move(fallbackData));
 
-    auto picture = HTMLPictureElement::create(HTMLNames::pictureTag, document);
+    auto& picture = HTMLPictureElement::create(HTMLNames::pictureTag, document);
 
-    auto source = HTMLSourceElement::create(document);
-    source->setAttributeWithoutSynchronization(HTMLNames::srcsetAttr, AtomString { DOMURL::createObjectURL(document, Blob::create(document.ptr(), primaryBuffer->copyData(), primaryType)) });
-    source->setAttributeWithoutSynchronization(HTMLNames::typeAttr, AtomString { primaryType });
-    picture->appendChild(WTF::move(source));
+    auto& source = HTMLSourceElement::create(document);
+    source.setAttributeWithoutSynchronization(HTMLNames::srcsetAttr, AtomString { DOMURL::createObjectURL(document, Blob::create(&document, primaryBuffer->copyData(), primaryType)) });
+    source.setAttributeWithoutSynchronization(HTMLNames::typeAttr, AtomString { primaryType });
+    picture.appendChild(source);
 
-    auto image = HTMLImageElement::create(document);
-    image->setAttributeWithoutSynchronization(HTMLNames::srcAttr, AtomString { DOMURL::createObjectURL(document, Blob::create(document.ptr(), fallbackBuffer->copyData(), fallbackType)) });
+    auto& image = HTMLImageElement::create(document);
+    image.setAttributeWithoutSynchronization(HTMLNames::srcAttr, AtomString { DOMURL::createObjectURL(document, Blob::create(&document, fallbackBuffer->copyData(), fallbackType)) });
     if (!altText.isEmpty())
-        image->setAttributeWithoutSynchronization(HTMLNames::altAttr, AtomString { altText });
-    picture->appendChild(WTF::move(image));
+        image.setAttributeWithoutSynchronization(HTMLNames::altAttr, AtomString { altText });
+    picture.appendChild(image);
 
-    auto fragment = document->createDocumentFragment();
-    fragment->appendChild(WTF::move(picture));
+    auto& fragment = document.createDocumentFragment();
+    fragment.appendChild(picture);
 
 #if ENABLE(ATTACHMENT_ELEMENT)
     if (DeprecatedGlobalSettings::attachmentElementEnabled()) {
-        auto primaryAttachment = HTMLAttachmentElement::create(HTMLNames::attachmentTag, document.get());
-        auto primaryIdentifier = primaryAttachment->ensureUniqueIdentifier();
+        auto& primaryAttachment = HTMLAttachmentElement::create(HTMLNames::attachmentTag, document);
+        auto primaryIdentifier = primaryAttachment.ensureUniqueIdentifier();
         registerAttachmentIdentifier(primaryIdentifier, "image/heic"_s, makeString(primaryIdentifier, ".heic"_s), WTF::move(primaryBuffer));
-        source->setAttachmentElement(WTF::move(primaryAttachment));
+        source.setAttachmentElement(primaryAttachment);
 
-        auto fallbackAttachment = HTMLAttachmentElement::create(HTMLNames::attachmentTag, document.get());
-        auto fallbackIdentifier = fallbackAttachment->ensureUniqueIdentifier();
+        auto& fallbackAttachment = HTMLAttachmentElement::create(HTMLNames::attachmentTag, document);
+        auto fallbackIdentifier = fallbackAttachment.ensureUniqueIdentifier();
         registerAttachmentIdentifier(fallbackIdentifier, fallbackType, makeString(fallbackIdentifier, ".png"_s), WTF::move(fallbackBuffer));
-        image->setAttachmentElement(WTF::move(fallbackAttachment));
+        image.setAttachmentElement(fallbackAttachment);
     }
 #endif
 
-    ReplaceSelectionCommand::create(document.get(), WTF::move(fragment), { ReplaceSelectionCommand::MatchStyle, ReplaceSelectionCommand::PreventNesting }, EditAction::Insert)->apply();
+    ReplaceSelectionCommand::create(document, &fragment, { ReplaceSelectionCommand::MatchStyle, ReplaceSelectionCommand::PreventNesting }, EditAction::Insert)->apply();
 }
 #endif
 

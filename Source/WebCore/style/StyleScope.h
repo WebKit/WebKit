@@ -29,6 +29,10 @@
 
 #include <WebCore/AnchorPositionEvaluator.h>
 #include <WebCore/Document.h>
+#include <WebCore/GCObject.h>
+#include <WebCore/GCOwnedRef.h>
+#include <WebCore/GCRootedContainers.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/LayoutRect.h>
 #include <WebCore/LayoutSize.h>
 #include <WebCore/StyleScopeIdentifier.h>
@@ -124,7 +128,7 @@ public:
     void flushPendingUpdate();
 
 #if ENABLE(XSLT)
-    Vector<Ref<ProcessingInstruction>> collectXSLTransforms();
+    GCRootedVector<ProcessingInstruction*> collectXSLTransforms();
 #endif
 
     WEBCORE_EXPORT Resolver& resolver();
@@ -137,6 +141,8 @@ public:
     Document& document() LIFETIME_BOUND { return m_document; }
     const ShadowRoot* shadowRoot() const { return m_shadowRoot; }
     ShadowRoot* shadowRoot() { return m_shadowRoot; }
+
+    void gcClearWeakPointersBecauseOwnerDied() const { gcClearWeakPtrFactories<CanMakeWeakPtr<Scope>>(*this); }
 
     // The document scope for this scope's tree (itself if this is the document scope).
     NODELETE DocumentScope& documentScope() LIFETIME_BOUND;
@@ -207,8 +213,8 @@ private:
 
     NODELETE TreeScope& treeScope();
 
-    const CheckedRef<Document> m_document;
-    const CheckedPtr<ShadowRoot> m_shadowRoot;
+    SUPPRESS_UNTRACED_GC_MEMBER const GCOwnedRef<Document> m_document;
+    SUPPRESS_UNTRACED_GC_MEMBER const GCOwnedPtr<ShadowRoot> m_shadowRoot;
 
     RefPtr<Resolver> m_resolver;
 
@@ -223,11 +229,11 @@ private:
     // Sheets loaded using the @import directive are not included in this count.
     // We use this count of pending sheets to detect when we can begin attaching
     // elements and when it is safe to execute scripts.
-    WeakHashSet<const ProcessingInstruction, WeakPtrImplWithEventTargetData> m_processingInstructionsWithPendingSheets;
-    WeakHashSet<const Element, WeakPtrImplWithEventTargetData> m_elementsInHeadWithPendingSheets;
-    WeakHashSet<const Element, WeakPtrImplWithEventTargetData> m_elementsInBodyWithPendingSheets;
+    GCWeakHashSet<const ProcessingInstruction, WeakPtrImplWithEventTargetData> m_processingInstructionsWithPendingSheets;
+    GCWeakHashSet<const Element, WeakPtrImplWithEventTargetData> m_elementsInHeadWithPendingSheets;
+    GCWeakHashSet<const Element, WeakPtrImplWithEventTargetData> m_elementsInBodyWithPendingSheets;
 
-    WeakListHashSet<Node, WeakPtrImplWithEventTargetData> m_styleSheetCandidateNodes;
+    GCWeakListHashSet<Node, WeakPtrImplWithEventTargetData> m_styleSheetCandidateNodes;
 
     std::optional<UpdateType> m_pendingUpdate;
 
@@ -242,8 +248,8 @@ private:
     mutable HashMap<AtomString, AttributeAffectsShadowTree> m_substitutionAttributes;
 };
 
-NODELETE RefPtr<HTMLSlotElement> assignedSlotForScopeOrdinal(const Element&, ScopeOrdinal);
-NODELETE RefPtr<Element> hostForScopeOrdinal(const Element&, ScopeOrdinal);
+NODELETE HTMLSlotElement* assignedSlotForScopeOrdinal(const Element&, ScopeOrdinal);
+NODELETE Element* hostForScopeOrdinal(const Element&, ScopeOrdinal);
 
 inline void Scope::flushPendingUpdate()
 {

@@ -58,6 +58,7 @@
 #include "EventNames.h"
 #include "FormListedElement.h"
 #include "FrameLoader.h"
+#include "GCRootedContainers.h"
 #include "HTMLBRElement.h"
 #include "HTMLButtonElement.h"
 #include "HTMLDialogElement.h"
@@ -119,7 +120,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLElement);
 
 using namespace HTMLNames;
 
@@ -131,7 +132,7 @@ PopoverData::PopoverCloseWatcherEventListener::PopoverCloseWatcherEventListener(
 
 void PopoverData::PopoverCloseWatcherEventListener::handleEvent(ScriptExecutionContext&, Event& event)
 {
-    if (RefPtr popover = m_popover) {
+    if (auto* popover = m_popover.get()) {
         if (event.type() == eventNames().cancelEvent)
             return;
         if (event.type() == eventNames().closeEvent)
@@ -139,9 +140,9 @@ void PopoverData::PopoverCloseWatcherEventListener::handleEvent(ScriptExecutionC
     }
 }
 
-Ref<HTMLElement> HTMLElement::create(const QualifiedName& tagName, Document& document)
+HTMLElement& HTMLElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new HTMLElement(tagName, document));
+    return *new HTMLElement(tagName, document);
 }
 
 HTMLElement::HTMLElement(const QualifiedName& tagName, Document& document, OptionSet<TypeFlag> type)
@@ -362,7 +363,7 @@ Node::Editability HTMLElement::editabilityFromContentEditableAttr(const Node& no
     if (!startElement)
         startElement = node.parentElement();
     if (startElement) {
-        for (Ref element : lineageOfType<HTMLElement>(*startElement)) {
+        for (auto& element : lineageOfType<HTMLElement>(*startElement)) {
             switch (contentEditableType(element)) {
             case ContentEditableType::True:
                 return Editability::CanEditRichly;
@@ -376,7 +377,7 @@ Node::Editability HTMLElement::editabilityFromContentEditableAttr(const Node& no
         }
     }
 
-    RefPtr containingShadowRoot { node.containingShadowRoot() };
+    auto* containingShadowRoot = node.containingShadowRoot();
     if (containingShadowRoot && containingShadowRoot->mode() == ShadowRootMode::UserAgent)
         return Editability::ReadOnly;
 
@@ -417,8 +418,8 @@ void HTMLElement::attributeChanged(const QualifiedName& name, const AtomString& 
             invalidateStyleAndRenderersForSubtree();
         return;
     case AttributeNames::inputmodeAttr:
-        if (Ref document = this->document(); this == document->focusedElement()) {
-            if (RefPtr page = document->page())
+        if (auto& document = this->document(); this == document.focusedElement()) {
+            if (RefPtr page = document.page())
                 page->chrome().client().focusedElementDidChangeInputMode(*this, canonicalInputMode());
         }
         return;
@@ -476,15 +477,15 @@ void HTMLElement::movingSteps(MovingType movingType, ContainerNode& oldParent, N
         listedElement->formAttributeTreeScopeChanged();
 
     bool hasFormAttribute = listedElement && hasAttributeWithoutSynchronization(formAttr);
-    if (RefPtr form = formAssociatedElement->form(); form && !hasFormAttribute && subtreeRoot.isShadowIncludingInclusiveAncestorOf(*form))
+    if (auto* form = formAssociatedElement->form(); form && !hasFormAttribute && subtreeRoot.isShadowIncludingInclusiveAncestorOf(*form))
         return;
 
     formAssociatedElement->resetFormOwner(FallbackToCurrentForm::No);
 }
 
-static Ref<DocumentFragment> textToFragment(Document& document, const String& text)
+static DocumentFragment& textToFragment(Document& document, const String& text)
 {
-    Ref fragment = DocumentFragment::create(document);
+    auto& fragment = DocumentFragment::create(document);
 
     // It's safe to dispatch events on the new fragment since author scripts have no access to it yet.
     ScriptDisallowedScope::EventAllowedScope allowedScope(fragment);
@@ -501,12 +502,12 @@ static Ref<DocumentFragment> textToFragment(Document& document, const String& te
 
         // If text is not the empty string, then append a new Text node whose data is text and node document is document to fragment.
         if (i > start)
-            fragment->appendChild(Text::create(document, text.substring(start, i - start)));
+            fragment.appendChild(Text::create(document, text.substring(start, i - start)));
 
         if (i == length)
             break;
 
-        fragment->appendChild(HTMLBRElement::create(document));
+        fragment.appendChild(HTMLBRElement::create(document));
         // Make sure \r\n doesn't result in two line breaks.
         if (c == '\r' && i + 1 < length && text[i + 1] == '\n')
             ++i;
@@ -543,7 +544,7 @@ ExceptionOr<void> HTMLElement::setInnerText(String&& text)
 
 #if PLATFORM(COCOA) || USE(ATSPI)
     if (UserGestureIndicator::processingUserGesture() && hasEditableStyle() && !isTextControlInnerTextElement()) {
-        if (CheckedPtr cache = protect(document())->existingAXObjectCache())
+        if (CheckedPtr cache = document().existingAXObjectCache())
             cache->deferTypingNotificationForEditableTextReplacement(*this, textContent());
     }
 #endif
@@ -565,27 +566,27 @@ ExceptionOr<void> HTMLElement::setInnerText(String&& text)
 
     // FIXME: This should use replaceAll(), after we fix that to work properly for DocumentFragment.
     // Add text nodes and <br> elements.
-    Ref fragment = textToFragment(protect(document()), WTF::move(text));
+    auto& fragment = textToFragment(document(), WTF::move(text));
     // It's safe to dispatch events on the new fragment since author scripts have no access to it yet.
-    ScriptDisallowedScope::EventAllowedScope allowedScope(fragment.get());
-    return replaceChildrenWithFragment(*this, WTF::move(fragment));
+    ScriptDisallowedScope::EventAllowedScope allowedScope(fragment);
+    return replaceChildrenWithFragment(*this, fragment);
 }
 
 ExceptionOr<void> HTMLElement::setOuterText(String&& text)
 {
-    RefPtr parent = parentNode();
+    auto* parent = parentNode();
     if (!parent)
         return Exception { ExceptionCode::NoModificationAllowedError };
 
-    RefPtr prev = previousSibling();
-    RefPtr next = nextSibling();
-    RefPtr<Node> newChild;
+    auto* prev = previousSibling();
+    auto* next = nextSibling();
+    Node* newChild = nullptr;
 
     // Convert text to fragment with <br> tags instead of linebreaks if needed.
     if (text.contains([](char16_t c) { return c == '\n' || c == '\r'; }))
-        newChild = textToFragment(protect(document()), WTF::move(text));
+        newChild = &textToFragment(document(), WTF::move(text));
     else
-        newChild = Text::create(protect(document()), WTF::move(text));
+        newChild = &Text::create(document(), WTF::move(text));
 
     if (!parentNode())
         return Exception { ExceptionCode::HierarchyRequestError };
@@ -594,12 +595,12 @@ ExceptionOr<void> HTMLElement::setOuterText(String&& text)
     if (replaceResult.hasException())
         return replaceResult.releaseException();
 
-    if (RefPtr node = dynamicDowncast<Text>(next ? next->previousSibling() : nullptr)) {
+    if (auto* node = dynamicDowncast<Text>(next ? next->previousSibling() : nullptr)) {
         auto result = mergeWithNextTextNode(*node);
         if (result.hasException())
             return result.releaseException();
     }
-    if (RefPtr previousText = dynamicDowncast<Text>(WTF::move(prev))) {
+    if (auto* previousText = dynamicDowncast<Text>(prev)) {
         auto result = mergeWithNextTextNode(*previousText);
         if (result.hasException())
             return result.releaseException();
@@ -683,7 +684,7 @@ bool HTMLElement::supportsFocus() const
 {
     if (Element::supportsFocus())
         return true;
-    RefPtr parent = parentNode();
+    auto* parent = parentNode();
     return hasEditableStyle() && parent && !parent->hasEditableStyle();
 }
 
@@ -749,16 +750,16 @@ const AtomString& HTMLElement::writingSuggestions() const
 void HTMLElement::effectiveSpellcheckAttributeChanged(bool newValue)
 {
     for (auto it = descendantsOfType<HTMLElement>(*this).begin(); it;) {
-        Ref element = *it;
+        auto& element = *it;
 
-        auto& value = element->attributeWithoutSynchronization(HTMLNames::spellcheckAttr);
+        auto& value = element.attributeWithoutSynchronization(HTMLNames::spellcheckAttr);
         if (!value.isNull()) {
             it.traverseNextSkippingChildren();
             continue;
         }
 
-        if (element->isTextFormControlElement()) {
-            element->effectiveSpellcheckAttributeChanged(newValue);
+        if (element.isTextFormControlElement()) {
+            element.effectiveSpellcheckAttributeChanged(newValue);
             it.traverseNextSkippingChildren();
             continue;
         }
@@ -812,14 +813,14 @@ String HTMLElement::title() const
 String HTMLElement::htmlAwareTextContent(const Element& element, IncludeAltText includeAltText)
 {
     StringBuilder text;
-    for (RefPtr node = element.firstChild(); node;) {
+    for (auto* node = element.firstChild(); node;) {
         if (isScriptElement(*node)) {
             node = NodeTraversal::nextSkippingChildren(*node, &element);
             continue;
         }
-        if (RefPtr textNode = dynamicDowncast<Text>(*node))
+        if (auto* textNode = dynamicDowncast<Text>(*node))
             text.append(textNode->data());
-        if (RefPtr image = dynamicDowncast<HTMLImageElement>(*node)) {
+        if (auto* image = dynamicDowncast<HTMLImageElement>(*node)) {
             if (includeAltText == IncludeAltText::Yes)
                 text.append(image->attributeWithoutSynchronization(altAttr));
             node = NodeTraversal::nextSkippingChildren(*node, &element);
@@ -832,8 +833,8 @@ String HTMLElement::htmlAwareTextContent(const Element& element, IncludeAltText 
 
 bool HTMLElement::translate() const
 {
-    for (Ref element : lineageOfType<HTMLElement>(*this)) {
-        const AtomString& value = element->attributeWithoutSynchronization(translateAttr);
+    for (auto& element : lineageOfType<HTMLElement>(*this)) {
+        const AtomString& value = element.attributeWithoutSynchronization(translateAttr);
         if (equalLettersIgnoringASCIICase(value, "yes"_s) || (value.isEmpty() && !value.isNull()))
             return true;
         if (equalLettersIgnoringASCIICase(value, "no"_s))
@@ -1007,12 +1008,12 @@ bool HTMLElement::isActuallyDisabled() const
     return canBeActuallyDisabled() && isDisabledFormControl();
 }
 
-RefPtr<NodeList> HTMLElement::labels()
+NodeList* HTMLElement::labels()
 {
     if (!isLabelable())
         return nullptr;
 
-    return ensureRareData().ensureNodeLists().addCacheWithAtomName<LabelsNodeList>(*this, starAtom());
+    return &ensureRareData().ensureNodeLists().addCacheWithAtomName<LabelsNodeList>(*this, starAtom());
 }
 
 #if ENABLE(AUTOCAPITALIZE)
@@ -1048,7 +1049,7 @@ void HTMLElement::setAutocorrect(bool autocorrect)
 InputMode HTMLElement::canonicalInputMode() const
 {
     auto mode = inputModeForAttributeValue(attributeWithoutSynchronization(inputmodeAttr));
-    if (mode == InputMode::None && protect(document())->quirks().shouldIgnoreInputModeNone())
+    if (mode == InputMode::None && document().quirks().shouldIgnoreInputModeNone())
         return InputMode::Unspecified;
     return mode;
 }
@@ -1141,7 +1142,7 @@ bool HTMLElement::shouldExtendSelectionToTargetNode(const Node& targetNode, cons
         return ImageOverlay::isOverlayText(targetNode);
 
     if (Position::nodeIsUserSelectNone(&targetNode)) {
-        if (RefPtr anchorNode = selectionBeforeUpdate.anchor().anchorNode()) {
+        if (auto* anchorNode = selectionBeforeUpdate.anchor().anchorNode()) {
             // Don't extend selection to a user-select: none node if they are not in the same flow.
             return haveSameOutOfFlowAncestor(*anchorNode, targetNode);
         }
@@ -1150,7 +1151,7 @@ bool HTMLElement::shouldExtendSelectionToTargetNode(const Node& targetNode, cons
     return true;
 }
 
-ExceptionOr<Ref<ElementInternals>> HTMLElement::attachInternals()
+ExceptionOr<ElementInternals&> HTMLElement::attachInternals()
 {
     CheckedPtr queue = reactionQueue();
     if (!queue)
@@ -1166,7 +1167,9 @@ ExceptionOr<Ref<ElementInternals>> HTMLElement::attachInternals()
         return Exception { ExceptionCode::NotSupportedError, "Custom element is in an invalid state"_s };
 
     queue->setElementInternalsAttached();
-    return ElementInternals::create(*this);
+    auto& internals = ElementInternals::create(*this);
+    setElementInternals(internals);
+    return internals;
 }
 
 static ExceptionOr<bool> checkPopoverValidity(HTMLElement& element, PopoverVisibilityState expectedState, Document* expectedDocument = nullptr)
@@ -1187,7 +1190,7 @@ static ExceptionOr<bool> checkPopoverValidity(HTMLElement& element, PopoverVisib
         return Exception { ExceptionCode::InvalidStateError, "Element is a modal <dialog> element"_s };
 
     // Hiding must still work after the document is deactivated; only showing is rejected.
-    if (expectedState == PopoverVisibilityState::Hidden && !protect(element.document())->isFullyActive())
+    if (expectedState == PopoverVisibilityState::Hidden && !element.document().isFullyActive())
         return Exception { ExceptionCode::InvalidStateError, "Invalid for popovers within documents that are not fully active"_s };
 
 #if ENABLE(FULLSCREEN_API)
@@ -1201,23 +1204,23 @@ static ExceptionOr<bool> checkPopoverValidity(HTMLElement& element, PopoverVisib
 // https://html.spec.whatwg.org/#popover-focusing-steps
 static void runPopoverFocusingSteps(HTMLElement& popover)
 {
-    if (RefPtr dialog = dynamicDowncast<HTMLDialogElement>(popover)) {
+    if (auto* dialog = dynamicDowncast<HTMLDialogElement>(popover)) {
         dialog->runFocusingSteps();
         return;
     }
 
-    RefPtr control = popover.hasAttributeWithoutSynchronization(autofocusAttr) ? &popover : popover.findAutofocusDelegate();
+    auto* control = popover.hasAttributeWithoutSynchronization(autofocusAttr) ? &popover : popover.findAutofocusDelegate();
     if (!control)
         return;
 
-    Ref controlDocument = control->document();
-    RefPtr page = controlDocument->page();
+    auto& controlDocument = control->document();
+    RefPtr page = controlDocument.page();
     if (!page)
         return;
 
     control->runFocusingStepsForAutofocus();
 
-    RefPtr topDocument = controlDocument->sameOriginTopLevelTraversable();
+    auto* topDocument = controlDocument.sameOriginTopLevelTraversable();
     if (!topDocument)
         return;
 
@@ -1239,7 +1242,7 @@ ExceptionOr<void> HTMLElement::showPopover(const ShowPopoverOptions& options)
     // handler) is not allowed. See popover-open-in-beforetoggle.html.
     if (document().isRunningPopoverShowOrHide())
         return Exception { ExceptionCode::InvalidStateError, "Cannot show a popover while a popover is being shown or hidden"_s };
-    return showPopoverInternal(protect(options.source).get());
+    return showPopoverInternal(options.source.get());
 }
 
 ExceptionOr<void> HTMLElement::showPopoverInternal(HTMLElement* source)
@@ -1250,7 +1253,7 @@ ExceptionOr<void> HTMLElement::showPopoverInternal(HTMLElement* source)
     if (!check.returnValue())
         return { };
 
-    Ref document = this->document();
+    auto& document = this->document();
 
     Document::PopoverShowOrHideScope popoverShowOrHideScope(document);
 
@@ -1266,12 +1269,12 @@ ExceptionOr<void> HTMLElement::showPopoverInternal(HTMLElement* source)
     init.oldState = "closed"_s;
     init.newState = "open"_s;
     init.source = source;
-    Ref event = ToggleEvent::create(eventNames().beforetoggleEvent, init, Event::IsCancelable::Yes);
+    auto& event = ToggleEvent::create(eventNames().beforetoggleEvent, init, Event::IsCancelable::Yes);
     dispatchEvent(event);
-    if (event->defaultPrevented() || event->defaultHandled())
+    if (event.defaultPrevented() || event.defaultHandled())
         return { };
 
-    check = checkPopoverValidity(*this, PopoverVisibilityState::Hidden, document.ptr());
+    check = checkPopoverValidity(*this, PopoverVisibilityState::Hidden, &document);
     if (check.hasException())
         return check.releaseException();
     if (!check.returnValue())
@@ -1283,7 +1286,7 @@ ExceptionOr<void> HTMLElement::showPopoverInternal(HTMLElement* source)
 
     auto originalState = popoverState();
     if (originalState == PopoverState::Auto || originalState == PopoverState::Hint) {
-        RefPtr ancestor = topmostPopoverAncestor(TopLayerElementType::Popover);
+        auto* ancestor = topmostPopoverAncestor(TopLayerElementType::Popover);
 
         auto isShowingAsHint = [](const HTMLElement& element) {
             return element.popoverData() && element.popoverData()->showingAsHint();
@@ -1296,36 +1299,36 @@ ExceptionOr<void> HTMLElement::showPopoverInternal(HTMLElement* source)
         if (!showingAsHint) {
             // Effective auto: close every hint popover first (hints are dismissed before autos),
             // then hide auto popovers up to the ancestor (all of them when there is no ancestor).
-            document->closeAllHintPopovers(FocusPreviousElement::No, fireEvents);
-            document->hideAutoPopoversUntil(ancestor.get(), FocusPreviousElement::No, fireEvents);
+            document.closeAllHintPopovers(FocusPreviousElement::No, fireEvents);
+            document.hideAutoPopoversUntil(ancestor, FocusPreviousElement::No, fireEvents);
         } else {
             // Effective hint: close hints down to the nearest ancestor hint (all hints when the
             // ancestor is an auto or there is none). Showing a hint never dismisses auto popovers.
-            RefPtr<HTMLElement> nearestAncestorHint = (ancestor && isShowingAsHint(*ancestor)) ? ancestor : nullptr;
-            document->closeHintPopoversUntil(nearestAncestorHint.get(), FocusPreviousElement::No, fireEvents);
+            auto* nearestAncestorHint = (ancestor && isShowingAsHint(*ancestor)) ? ancestor : nullptr;
+            document.closeHintPopoversUntil(nearestAncestorHint, FocusPreviousElement::No, fireEvents);
         }
 
         if (popoverState() != originalState)
             return Exception { ExceptionCode::InvalidStateError, "The value of the popover attribute was changed while hiding the popover."_s };
 
-        check = checkPopoverValidity(*this, PopoverVisibilityState::Hidden, document.ptr());
+        check = checkPopoverValidity(*this, PopoverVisibilityState::Hidden, &document);
         if (check.hasException())
             return check.releaseException();
         if (!check.returnValue())
             return { };
 
         popoverData()->setShowingAsHint(showingAsHint);
-        popoverData()->setHintStackParent(showingAsHint ? ancestor.get() : nullptr);
+        popoverData()->setHintStackParent(showingAsHint ? ancestor : nullptr);
 
         if (!showingAsHint) {
             // Auto popovers restore focus only when no other autos remain.
-            shouldRestoreFocus = !document->topmostAutoPopover();
+            shouldRestoreFocus = !document.topmostAutoPopover();
         } else {
             // Hints restore focus only when no auto or hint popovers remain.
-            shouldRestoreFocus = !document->topmostAutoPopover() && !document->topmostHintPopover();
+            shouldRestoreFocus = !document.topmostAutoPopover() && !document.topmostHintPopover();
         }
 
-        if (document->settings().closeWatcherEnabled()) {
+        if (document.settings().closeWatcherEnabled()) {
             if (RefPtr closeWatcher = CloseWatcher::create(document)) {
                 Ref listener = PopoverData::PopoverCloseWatcherEventListener::create(*this);
                 closeWatcher->addEventListener(eventNames().cancelEvent, listener, { });
@@ -1335,7 +1338,7 @@ ExceptionOr<void> HTMLElement::showPopoverInternal(HTMLElement* source)
         }
     }
 
-    RefPtr previouslyFocusedElement = document->focusedElement();
+    auto* previouslyFocusedElement = document.focusedElement();
 
     addToTopLayer();
 
@@ -1350,12 +1353,12 @@ ExceptionOr<void> HTMLElement::showPopoverInternal(HTMLElement* source)
 
     if (shouldRestoreFocus && popoverData()) {
         ASSERT(popoverState() == PopoverState::Auto || popoverState() == PopoverState::Hint);
-        popoverData()->setPreviouslyFocusedElement(previouslyFocusedElement.get());
+        popoverData()->setPreviouslyFocusedElement(previouslyFocusedElement);
     }
 
     queuePopoverToggleEventTask(ToggleState::Closed, ToggleState::Open, source);
 
-    if (CheckedPtr cache = document->existingAXObjectCache())
+    if (CheckedPtr cache = document.existingAXObjectCache())
         cache->onPopoverToggle(*this);
 
     return { };
@@ -1363,11 +1366,11 @@ ExceptionOr<void> HTMLElement::showPopoverInternal(HTMLElement* source)
 
 void HTMLElement::setInvoker(HTMLElement* invoker)
 {
-    if (RefPtr oldInvoker = popoverData()->invoker())
+    if (auto* oldInvoker = popoverData()->invoker())
         oldInvoker->setInvokedPopover(nullptr);
     popoverData()->setInvoker(invoker);
-    if (RefPtr newInvoker = popoverData()->invoker())
-        newInvoker->setInvokedPopover(RefPtr { this });
+    if (auto* newInvoker = popoverData()->invoker())
+        newInvoker->setInvokedPopover(this);
 }
 
 ExceptionOr<void> HTMLElement::hidePopoverInternal(FocusPreviousElement focusPreviousElement, FireEvents fireEvents, HTMLElement* source)
@@ -1384,7 +1387,7 @@ ExceptionOr<void> HTMLElement::hidePopoverInternal(FocusPreviousElement focusPre
     if (showOrHidingPopoverScope.wasShowingOrHiding())
         fireEvents = FireEvents::No;
 
-    Ref document = this->document();
+    auto& document = this->document();
 
     Document::PopoverShowOrHideScope popoverShowOrHideScope(document);
 
@@ -1392,9 +1395,9 @@ ExceptionOr<void> HTMLElement::hidePopoverInternal(FocusPreviousElement focusPre
     // popover hides nothing, and a hint (including an auto demoted to a hint) only closes the
     // hints stacked above it, handled below.
     if (popoverState() == PopoverState::Auto && !popoverData()->showingAsHint()) {
-        document->hideAutoPopoversUntil(this, focusPreviousElement, fireEvents);
+        document.hideAutoPopoversUntil(this, focusPreviousElement, fireEvents);
 
-        check = checkPopoverValidity(*this, PopoverVisibilityState::Showing, document.ptr());
+        check = checkPopoverValidity(*this, PopoverVisibilityState::Showing, &document);
         if (check.hasException())
             return check.releaseException();
         if (!check.returnValue())
@@ -1403,19 +1406,19 @@ ExceptionOr<void> HTMLElement::hidePopoverInternal(FocusPreviousElement focusPre
 
     // Hiding any popover also closes every hint whose hint-stack-parent chain reaches it.
     {
-        Vector<Ref<HTMLElement>> descendantHints;
-        descendantHints.reserveCapacity(document->hintPopoverList().size());
-        for (auto& hint : document->hintPopoverList()) {
+        GCRootedVector<HTMLElement*> descendantHints;
+        descendantHints.reserveCapacity(document.hintPopoverList().size());
+        for (auto& hint : document.hintPopoverList()) {
             if (hint.ptr() == this)
                 continue;
-            for (RefPtr parent = hint->popoverData() ? hint->popoverData()->hintStackParent() : nullptr; parent; parent = parent->popoverData() ? parent->popoverData()->hintStackParent() : nullptr) {
+            for (auto* parent = hint->popoverData() ? hint->popoverData()->hintStackParent() : nullptr; parent; parent = parent->popoverData() ? parent->popoverData()->hintStackParent() : nullptr) {
                 if (parent == this) {
-                    descendantHints.append(hint);
+                    descendantHints.append(hint.ptr());
                     break;
                 }
             }
         }
-        for (auto& hint : descendantHints)
+        for (auto* hint : descendantHints)
             hint->hidePopoverInternal(focusPreviousElement, fireEvents);
     }
 
@@ -1430,7 +1433,7 @@ ExceptionOr<void> HTMLElement::hidePopoverInternal(FocusPreviousElement focusPre
             Event::IsCancelable::No));
     }
 
-    check = checkPopoverValidity(*this, PopoverVisibilityState::Showing, document.ptr());
+    check = checkPopoverValidity(*this, PopoverVisibilityState::Showing, &document);
     if (check.hasException())
         return check.releaseException();
     if (!check.returnValue())
@@ -1451,8 +1454,8 @@ ExceptionOr<void> HTMLElement::hidePopoverInternal(FocusPreviousElement focusPre
     if (fireEvents == FireEvents::Yes)
         queuePopoverToggleEventTask(ToggleState::Open, ToggleState::Closed, source);
 
-    if (RefPtr element = popoverData()->previouslyFocusedElement()) {
-        if (focusPreviousElement == FocusPreviousElement::Yes && isShadowIncludingInclusiveAncestorOf(document->focusedElement())) {
+    if (auto* element = popoverData()->previouslyFocusedElement()) {
+        if (focusPreviousElement == FocusPreviousElement::Yes && isShadowIncludingInclusiveAncestorOf(document.focusedElement())) {
             FocusOptions options;
             options.preventScroll = true;
             element->focus(options);
@@ -1462,7 +1465,7 @@ ExceptionOr<void> HTMLElement::hidePopoverInternal(FocusPreviousElement focusPre
             popoverData->setPreviouslyFocusedElement(nullptr);
     }
 
-    if (CheckedPtr cache = document->existingAXObjectCache())
+    if (CheckedPtr cache = document.existingAXObjectCache())
         cache->onPopoverToggle(*this);
 
     if (auto* popoverData = this->popoverData()) {

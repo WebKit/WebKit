@@ -119,12 +119,12 @@ bool compareStyleablePositionsInDocumentTreeOrder(const Styleable& a, const Styl
         }
     };
 
-    Ref aReferenceElement = a.element;
-    Ref bReferenceElement = b.element;
+    auto& aReferenceElement = a.element.get();
+    auto& bReferenceElement = b.element.get();
 
-    if (aReferenceElement.ptr() == bReferenceElement.ptr()) {
+    if (&aReferenceElement == &bReferenceElement) {
         if (isNamedViewTransitionPseudoElement(a.pseudoElementIdentifier) && isNamedViewTransitionPseudoElement(b.pseudoElementIdentifier) && a.pseudoElementIdentifier->nameOrPart != b.pseudoElementIdentifier->nameOrPart) {
-            RefPtr activeViewTransition = aReferenceElement->document().activeViewTransition();
+            RefPtr activeViewTransition = aReferenceElement.document().activeViewTransition();
             ASSERT(activeViewTransition);
             if (!activeViewTransition)
                 return false;
@@ -143,7 +143,7 @@ bool compareStyleablePositionsInDocumentTreeOrder(const Styleable& a, const Styl
         return aSortingIndex < bSortingIndex;
     }
 
-    return is_lt(treeOrder<Tree>(aReferenceElement.get(), bReferenceElement.get()));
+    return is_lt(treeOrder<Tree>(aReferenceElement, bReferenceElement));
 }
 
 static bool compareCSSTransitions(const CSSTransition& a, const CSSTransition& b)
@@ -303,8 +303,8 @@ bool compareAnimationEventsByCompositeOrder(const AnimationEventBase& a, const A
         }
 
         // JS-originated animations sort last based on their position in the global animation list.
-        RefPtr aAnimation = a.animation();
-        RefPtr bAnimation = b.animation();
+        auto* aAnimation = a.animation();
+        auto* bAnimation = b.animation();
         if (aAnimation == bAnimation)
             return false;
 

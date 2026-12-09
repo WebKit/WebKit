@@ -46,9 +46,9 @@ static inline WebCore::DOMImplementation& rawUnwrap(DOMImplementation& wrapper)
     return *reinterpret_cast<WebCore::DOMImplementation*>(wrapper._internal);
 }
 
-static inline Ref<WebCore::DOMImplementation> unwrap(DOMImplementation& wrapper)
+static inline WebCore::DOMImplementation* unwrap(DOMImplementation& wrapper)
 {
-    return protect(rawUnwrap(wrapper));
+    return &rawUnwrap(wrapper);
 }
 
 - (void)dealloc
@@ -56,7 +56,7 @@ static inline Ref<WebCore::DOMImplementation> unwrap(DOMImplementation& wrapper)
     if (WebCoreObjCScheduleDeallocateOnMainThread([DOMImplementation class], self))
         return;
     if (_internal)
-        rawUnwrap(*self).deref();
+        releaseDOMGCObject(_internal);
     [super dealloc];
 }
 
@@ -68,13 +68,13 @@ static inline Ref<WebCore::DOMImplementation> unwrap(DOMImplementation& wrapper)
 - (DOMDocumentType *)createDocumentType:(NSString *)qualifiedName publicId:(NSString *)publicId systemId:(NSString *)systemId
 {
     WebCore::JSMainThreadNullState state;
-    return kit(raiseOnDOMError(unwrap(*self)->createDocumentType(qualifiedName, publicId, systemId)).ptr());
+    return kit(&raiseOnDOMError(unwrap(*self)->createDocumentType(qualifiedName, publicId, systemId)));
 }
 
 - (DOMDocument *)createDocument:(NSString *)namespaceURI qualifiedName:(NSString *)qualifiedName doctype:(DOMDocumentType *)doctype
 {
     WebCore::JSMainThreadNullState state;
-    return kit(raiseOnDOMError(unwrap(*self)->createDocument(namespaceURI, qualifiedName, protect(core(doctype)))).ptr());
+    return kit(&raiseOnDOMError(unwrap(*self)->createDocument(namespaceURI, qualifiedName, core(doctype))));
 }
 
 - (DOMCSSStyleSheet *)createCSSStyleSheet:(NSString *)title media:(NSString *)media
@@ -85,7 +85,7 @@ static inline Ref<WebCore::DOMImplementation> unwrap(DOMImplementation& wrapper)
 - (DOMHTMLDocument *)createHTMLDocument:(NSString *)title
 {
     WebCore::JSMainThreadNullState state;
-    return kit(unwrap(*self)->createHTMLDocument(title).ptr());
+    return kit(&unwrap(*self)->createHTMLDocument(title));
 }
 
 @end
@@ -123,7 +123,7 @@ SUPPRESS_NODELETE DOMImplementation *kit(WebCore::DOMImplementation* value)
         return wrapper.autorelease();
     auto wrapper = adoptNS([[DOMImplementation alloc] _init]);
     wrapper->_internal = reinterpret_cast<DOMObjectInternal*>(value);
-    value->ref();
+    retainDOMGCObject(value, *value);
     addDOMWrapper(wrapper.get(), value);
     return wrapper.autorelease();
 }

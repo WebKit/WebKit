@@ -269,8 +269,8 @@ Position VisiblePosition::leftVisuallyDistinctCandidate() const
         }
 
         CheckedPtr remainingFragment = remainingTextFragmentForFirstLetter(*renderer);
-        RefPtr node = remainingFragment ? remainingFragment->textNode() : renderer->node();
-        p = makeDeprecatedLegacyPosition(protect(node).get(), convertOffsetInTextFragmentToNodeOffset(*renderer, offset));
+        auto* node = remainingFragment ? remainingFragment->textNode() : renderer->node();
+        p = makeDeprecatedLegacyPosition(node, convertOffsetInTextFragmentToNodeOffset(*renderer, offset));
 
         if ((p.isCandidate() && p.downstream() != downstreamStart) || p.atStartOfTree() || p.atEndOfTree())
             return p;
@@ -440,8 +440,8 @@ Position VisiblePosition::rightVisuallyDistinctCandidate() const
         }
 
         CheckedPtr remainingFragment = remainingTextFragmentForFirstLetter(*renderer);
-        RefPtr node = remainingFragment ? remainingFragment->textNode() : renderer->node();
-        p = makeDeprecatedLegacyPosition(protect(node).get(), convertOffsetInTextFragmentToNodeOffset(*renderer, offset));
+        auto* node = remainingFragment ? remainingFragment->textNode() : renderer->node();
+        p = makeDeprecatedLegacyPosition(node, convertOffsetInTextFragmentToNodeOffset(*renderer, offset));
 
         if ((p.isCandidate() && p.downstream() != downstreamStart) || p.atStartOfTree() || p.atEndOfTree())
             return p;
@@ -478,7 +478,7 @@ VisiblePosition VisiblePosition::honorEditingBoundaryAtOrBefore(const VisiblePos
     if (position.isNull())
         return position;
     
-    RefPtr highestRoot = highestEditableRoot(deepEquivalent());
+    auto* highestRoot = highestEditableRoot(deepEquivalent());
     
     // Return empty position if pos is not somewhere inside the editable region containing this position
     if (highestRoot && !position.deepEquivalent().deprecatedNode()->isDescendantOf(*highestRoot)) {
@@ -505,7 +505,7 @@ VisiblePosition VisiblePosition::honorEditingBoundaryAtOrBefore(const VisiblePos
     }
 
     // Return the last position before pos that is in the same editable region as this position
-    return VisiblePosition(lastEditablePositionBeforePositionInRoot(position.deepEquivalent(), highestRoot.get()), VisiblePosition::defaultAffinity, position.allowUserSelectNone());
+    return VisiblePosition(lastEditablePositionBeforePositionInRoot(position.deepEquivalent(), highestRoot), VisiblePosition::defaultAffinity, position.allowUserSelectNone());
 }
 
 VisiblePosition VisiblePosition::honorEditingBoundaryAtOrAfter(const VisiblePosition& otherPosition, bool* reachedBoundary) const
@@ -515,7 +515,7 @@ VisiblePosition VisiblePosition::honorEditingBoundaryAtOrAfter(const VisiblePosi
     if (otherPosition.isNull())
         return otherPosition;
     
-    RefPtr highestRoot = highestEditableRoot(deepEquivalent());
+    auto* highestRoot = highestEditableRoot(deepEquivalent());
     
     // Return empty position if otherPosition is not somewhere inside the editable region containing this position
     if (highestRoot && !otherPosition.deepEquivalent().deprecatedNode()->isDescendantOf(*highestRoot)) {
@@ -542,7 +542,7 @@ VisiblePosition VisiblePosition::honorEditingBoundaryAtOrAfter(const VisiblePosi
     }
 
     // Return the next position after pos that is in the same editable region as this position
-    return VisiblePosition(firstEditablePositionAfterPositionInRoot(otherPosition.deepEquivalent(), highestRoot.get()), VisiblePosition::defaultAffinity, otherPosition.allowUserSelectNone());
+    return VisiblePosition(firstEditablePositionAfterPositionInRoot(otherPosition.deepEquivalent(), highestRoot), VisiblePosition::defaultAffinity, otherPosition.allowUserSelectNone());
 }
 
 static Position canonicalizeCandidate(const Position& candidate, AllowUserSelectNone allowUserSelectNone)
@@ -572,9 +572,9 @@ Position VisiblePosition::canonicalPosition(const Position& passedPosition, Allo
         return Position();
 
     ASSERT(position.document());
-    protect(position.document())->updateLayoutIgnorePendingStylesheets();
+    position.document()->updateLayoutIgnorePendingStylesheets();
 
-    RefPtr node = position.containerNode();
+    auto* node = position.containerNode();
 
     Position candidate = position.upstream();
     if (candidate.isCandidate(allowUserSelectNone))
@@ -587,18 +587,18 @@ Position VisiblePosition::canonicalPosition(const Position& passedPosition, Allo
     // blocks or enter new ones), we search forward and backward until we find one.
     Position next = canonicalizeCandidate(nextCandidate(position, allowUserSelectNone), allowUserSelectNone);
     Position prev = canonicalizeCandidate(previousCandidate(position, allowUserSelectNone), allowUserSelectNone);
-    RefPtr nextNode = next.deprecatedNode();
-    RefPtr prevNode = prev.deprecatedNode();
+    auto* nextNode = next.deprecatedNode();
+    auto* prevNode = prev.deprecatedNode();
 
     // The new position must be in the same editable element. Enforce that first.
     // Unless the descent is from a non-editable html element to an editable body.
     if (is<HTMLHtmlElement>(node) && !node->hasEditableStyle()) {
-        RefPtr body = node->document().bodyOrFrameset();
+        auto* body = node->document().bodyOrFrameset();
         if (body && body->hasEditableStyle())
             return next.isNotNull() ? next : prev;
     }
 
-    RefPtr editingRoot = editableRootForPosition(position);
+    auto* editingRoot = editableRootForPosition(position);
         
     // If the html element is editable, descending into its body will look like a descent 
     // from non-editable to editable content since rootEditableElement() always stops at the body.
@@ -617,9 +617,9 @@ Position VisiblePosition::canonicalPosition(const Position& passedPosition, Allo
         return Position();
 
     // The new position should be in the same block flow element. Favor that.
-    RefPtr originalBlock = deprecatedEnclosingBlockFlowElement(node.get());
-    bool nextIsOutsideOriginalBlock = !nextNode->isDescendantOf(originalBlock.get()) && nextNode != originalBlock;
-    bool prevIsOutsideOriginalBlock = !prevNode->isDescendantOf(originalBlock.get()) && prevNode != originalBlock;
+    auto* originalBlock = deprecatedEnclosingBlockFlowElement(node);
+    bool nextIsOutsideOriginalBlock = !nextNode->isDescendantOf(originalBlock) && nextNode != originalBlock;
+    bool prevIsOutsideOriginalBlock = !prevNode->isDescendantOf(originalBlock) && prevNode != originalBlock;
     if (nextIsOutsideOriginalBlock && !prevIsOutsideOriginalBlock)
         return prev;
         
@@ -643,7 +643,7 @@ char32_t VisiblePosition::characterAfter() const
         break;
     }
     unsigned offset = static_cast<unsigned>(pos.offsetInContainerNode());
-    RefPtr textNode = pos.containerText();
+    auto* textNode = pos.containerText();
     unsigned length = textNode->length();
     if (offset >= length)
         return 0;
@@ -665,7 +665,7 @@ InlineBoxAndOffset VisiblePosition::inlineBoxAndOffset(TextDirection primaryDire
 
 auto VisiblePosition::localCaretRect() const -> LocalCaretRect
 {
-    RefPtr node = m_deepPosition.anchorNode();
+    auto* node = m_deepPosition.anchorNode();
     if (!node)
         return { };
 
@@ -746,7 +746,7 @@ Element* enclosingBlockFlowElement(const VisiblePosition& visiblePosition)
     if (visiblePosition.isNull())
         return nullptr;
 
-    return deprecatedEnclosingBlockFlowElement(protect(visiblePosition.deepEquivalent().deprecatedNode()).get());
+    return deprecatedEnclosingBlockFlowElement(visiblePosition.deepEquivalent().deprecatedNode());
 }
 
 bool isFirstVisiblePositionInNode(const VisiblePosition& visiblePosition, const Node* node)
@@ -857,10 +857,10 @@ Node* commonInclusiveAncestor(const VisiblePositionRange& range)
 
 VisiblePosition midpoint(const VisiblePositionRange& range)
 {
-    RefPtr rootNode = commonInclusiveAncestor(range);
+    auto* rootNode = commonInclusiveAncestor(range);
     if (!rootNode)
         return { };
-    RefPtr rootContainerNode = dynamicDowncast<ContainerNode>(rootNode);
+    auto* rootContainerNode = dynamicDowncast<ContainerNode>(rootNode);
     if (!rootContainerNode)
         rootContainerNode = rootNode->parentNode();
     if (!rootContainerNode)

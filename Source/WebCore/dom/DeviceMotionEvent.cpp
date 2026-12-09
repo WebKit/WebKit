@@ -31,6 +31,8 @@
 #include "DocumentPage.h"
 #include "JSDOMConvertEnumeration.h"
 #include "JSDOMPromiseDeferred.h"
+#include "JSDeviceMotionEvent.h"
+#include "JSEvent.h"
 #include "LocalDOMWindow.h"
 #include <JavaScriptCore/ConsoleTypes.h>
 #include <wtf/TZoneMallocInlines.h>
@@ -38,7 +40,11 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(DeviceMotionEvent);
+#if ENABLE(DEVICE_ORIENTATION)
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(DeviceMotionEvent);
+#else
+WEBCORE_MAKE_GC_ALLOCATED_IMPL_WITH_WRAPPER(DeviceMotionEvent, Event);
+#endif
 
 DeviceMotionEvent::~DeviceMotionEvent() = default;
 
@@ -151,7 +157,7 @@ void DeviceMotionEvent::requestPermission(Document& document, PermissionPromise&
         return promise.resolve(PermissionState::Denied);
     }
 
-    protect(protect(document.page())->deviceOrientationAndMotionAccessController())->shouldAllowAccess(protect(document), [promise = WTF::move(promise)](auto permissionState) mutable {
+    protect(protect(document.page())->deviceOrientationAndMotionAccessController())->shouldAllowAccess(document, [promise = WTF::move(promise)](auto permissionState) mutable {
         if (permissionState == PermissionState::Prompt)
             return promise.reject(Exception { ExceptionCode::NotAllowedError, "Requesting device motion access requires a user gesture to prompt"_s });
         promise.resolve(permissionState);

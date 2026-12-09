@@ -34,11 +34,11 @@
 namespace WebCore {
 
 class SpeechSynthesisEvent : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(SpeechSynthesisEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(SpeechSynthesisEvent);
 public:
     using Init = SpeechSynthesisEventInit;
 
-    NODELETE static Ref<SpeechSynthesisEvent> create(const AtomString& type, Init&&);
+    NODELETE static SpeechSynthesisEvent& create(const AtomString& type, Init&&);
 
     const SpeechSynthesisUtterance& utterance() const LIFETIME_BOUND { return m_utterance; }
     unsigned long charIndex() const { return m_charIndex; }

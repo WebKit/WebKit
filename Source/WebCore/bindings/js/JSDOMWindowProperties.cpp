@@ -62,14 +62,14 @@ static bool jsDOMWindowPropertiesGetOwnPropertySlotNamedItemGetter(JSDOMWindowPr
         return false;
 
     // Allow shortcuts like 'Image1' instead of document.images.Image1
-    CheckedPtr document = window.document();
-    if (CheckedPtr htmlDocument = dynamicDowncast<HTMLDocument>(document.get())) {
+    auto* document = window.document();
+    if (auto* htmlDocument = dynamicDowncast<HTMLDocument>(document)) {
         AtomString atomPropertyName = propertyName.publicName();
         if (!atomPropertyName.isEmpty() && htmlDocument->hasWindowNamedItem(atomPropertyName)) {
             JSValue namedItem;
             if (htmlDocument->windowNamedItemContainsMultipleElements(atomPropertyName)) [[unlikely]] {
-                Ref<HTMLCollection> collection = document->windowNamedItems(atomPropertyName);
-                ASSERT(collection->length() > 1);
+                HTMLCollection& collection = document->windowNamedItems(atomPropertyName);
+                ASSERT(collection.length() > 1);
                 namedItem = toJS(lexicalGlobalObject, thisObject->realm(), collection);
             } else
                 namedItem = toJS(lexicalGlobalObject, thisObject->realm(), *htmlDocument->windowNamedItem(atomPropertyName));

@@ -29,6 +29,7 @@
 #if ENABLE(WEBXR_LAYERS)
 
 #include "ExceptionOr.h"
+#include "GCPersistent.h"
 #include "XREye.h"
 #include "XRLayerInit.h"
 #include "XRLayerLayout.h"
@@ -106,7 +107,7 @@ private:
     IntRect rectForView(const XRProjectionLayer&, const XRTextureType, const WebXRView&) const;
 
     const Ref<WebXRSession> m_session;
-    WebXRWebGLRenderingContext m_context;
+    Variant<GCPersistent<WebGLRenderingContext>, GCPersistent<WebGL2RenderingContext>> m_context;
 };
 
 } // namespace WebCore

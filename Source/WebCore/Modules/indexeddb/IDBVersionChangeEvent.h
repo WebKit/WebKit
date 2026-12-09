@@ -31,16 +31,16 @@
 namespace WebCore {
 
 class IDBVersionChangeEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(IDBVersionChangeEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(IDBVersionChangeEvent);
 public:
-    static Ref<IDBVersionChangeEvent> create(uint64_t oldVersion, uint64_t newVersion, const AtomString& eventType)
+    static IDBVersionChangeEvent& create(uint64_t oldVersion, uint64_t newVersion, const AtomString& eventType)
     {
-        return adoptRef(*new IDBVersionChangeEvent(std::nullopt, oldVersion, newVersion, eventType));
+        return *new IDBVersionChangeEvent(std::nullopt, oldVersion, newVersion, eventType);
     }
 
-    static Ref<IDBVersionChangeEvent> create(const IDBResourceIdentifier& requestIdentifier, uint64_t oldVersion, uint64_t newVersion, const AtomString& eventType)
+    static IDBVersionChangeEvent& create(const IDBResourceIdentifier& requestIdentifier, uint64_t oldVersion, uint64_t newVersion, const AtomString& eventType)
     {
-        return adoptRef(*new IDBVersionChangeEvent(requestIdentifier, oldVersion, newVersion, eventType));
+        return *new IDBVersionChangeEvent(requestIdentifier, oldVersion, newVersion, eventType);
     }
 
     struct Init : EventInit {
@@ -48,9 +48,9 @@ public:
         std::optional<uint64_t> newVersion;
     };
 
-    static Ref<IDBVersionChangeEvent> create(const AtomString& type, const Init& initializer, IsTrusted isTrusted = IsTrusted::No)
+    static IDBVersionChangeEvent& create(const AtomString& type, const Init& initializer, IsTrusted isTrusted = IsTrusted::No)
     {
-        return adoptRef(*new IDBVersionChangeEvent(type, initializer, isTrusted));
+        return *new IDBVersionChangeEvent(type, initializer, isTrusted);
     }
 
     std::optional<IDBResourceIdentifier> requestIdentifier() const { return m_requestIdentifier; }

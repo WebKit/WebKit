@@ -46,7 +46,6 @@ public:
 
     void insertedIntoDocument(Element&);
     void removedFromDocument(Element&);
-    void clearDocumentData(Element&);
     void childrenChanged(Element&);
     void finishParsingChildren(Element&);
 

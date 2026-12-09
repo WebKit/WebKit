@@ -95,7 +95,7 @@ void PermissionStatus::stateChanged(PermissionState newState)
     if (!context)
         return;
 
-    RefPtr document = dynamicDowncast<Document>(context.get());
+    auto* document = dynamicDowncast<Document>(context);
     if (document && !document->isFullyActive())
         return;
 

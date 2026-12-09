@@ -27,32 +27,50 @@
 #include "FormAssociatedElement.h"
 
 #include "ElementInlines.h"
+#include "FormListedElement.h"
+#include "GCMemberTraits.h"
+#include "ValidatedFormListedElement.h"
 
 namespace WebCore {
 
-RefPtr<HTMLFormElement> FormAssociatedElement::formForBindings() const
+JSC::JSCell* GCMemberTraits<FormAssociatedElement>::gcCellForGCObject(const FormAssociatedElement& element)
 {
-    // FIXME: The downcast should be unnecessary, but the WPT was written before https://github.com/WICG/webcomponents/issues/1072 was resolved. Update once the WPT has been updated.
-    return dynamicDowncast<HTMLFormElement>(protect(asHTMLElement())->retargetReferenceTargetForBindings(form()));
+    return gcCell(element.asHTMLElement());
 }
 
-void FormAssociatedElement::setFormInternal(RefPtr<HTMLFormElement>&& newForm)
+JSC::JSCell* GCMemberTraits<FormListedElement>::gcCellForGCObject(const FormListedElement& element)
+{
+    return gcCell(element.asHTMLElement());
+}
+
+JSC::JSCell* GCMemberTraits<ValidatedFormListedElement>::gcCellForGCObject(const ValidatedFormListedElement& element)
+{
+    return gcCell(element.asHTMLElement());
+}
+
+HTMLFormElement* FormAssociatedElement::formForBindings() const
+{
+    // FIXME: The downcast should be unnecessary, but the WPT was written before https://github.com/WICG/webcomponents/issues/1072 was resolved. Update once the WPT has been updated.
+    return dynamicDowncast<HTMLFormElement>(asHTMLElement().retargetReferenceTargetForBindings(form()));
+}
+
+void FormAssociatedElement::setFormInternal(HTMLFormElement* newForm)
 {
     ASSERT(m_form.get() != newForm);
-    m_form = WTF::move(newForm);
+    m_form = newForm;
 }
 
 void FormAssociatedElement::elementInsertedIntoAncestor(Element& element, Node::InsertionType)
 {
     ASSERT(&asHTMLElement() == &element);
-    if (m_formSetByParser) {
+    if (auto* formSetByParser = m_formSetByParser.get()) {
         // The form could have been removed by a script during parsing.
-        if (m_formSetByParser->isConnected())
-            setForm(m_formSetByParser.get());
+        if (formSetByParser->isConnected())
+            setForm(formSetByParser);
         m_formSetByParser = nullptr;
     }
 
-    if (m_form && element.rootElement() != m_form->rootElement())
+    if (auto* form = m_form.get(); form && element.rootElement() != form->rootElement())
         setForm(nullptr);
 }
 
@@ -60,7 +78,7 @@ void FormAssociatedElement::elementRemovedFromAncestor(Element& element, Node::R
 {
     ASSERT(&asHTMLElement() == &element);
     // Do not rely on rootNode() because m_form's IsInTreeScope can be outdated.
-    if (m_form && &element.traverseToRootNode() != &m_form->traverseToRootNode()) {
+    if (auto* form = m_form.get(); form && &element.traverseToRootNode() != &form->traverseToRootNode()) {
         setForm(nullptr);
         resetFormOwner(FallbackToCurrentForm::Yes);
     }

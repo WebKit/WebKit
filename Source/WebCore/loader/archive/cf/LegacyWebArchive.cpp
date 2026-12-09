@@ -42,6 +42,7 @@
 #include "FrameLoader.h"
 #include "FrameSelection.h"
 #include "FrameTree.h"
+#include "GCRootedContainers.h"
 #include "HTMLAttachmentElement.h"
 #include "HTMLFrameElement.h"
 #include "HTMLFrameOwnerElement.h"
@@ -580,27 +581,31 @@ RefPtr<LegacyWebArchive> LegacyWebArchive::create(const SimpleRange& range)
 
 RefPtr<LegacyWebArchive> LegacyWebArchive::create(const SimpleRange& range, ArchiveOptions&& options)
 {
-    Ref document = range.start.document();
-    RefPtr frame = document->frame();
+    auto& document = range.start.document();
+    RefPtr frame = document.frame();
     if (!frame)
         return nullptr;
 
     // FIXME: This is always "for interchange". Is that right?
-    Vector<Ref<Node>> nodeList;
+    Vector<GCPersistent<Node>> nodeList;
     auto markupString = makeString(documentTypeString(document), serializePreservingVisualAppearance(range, &nodeList, AnnotateForInterchange::Yes));
-    return createInternal(markupString, WTF::move(options), *frame, WTF::move(nodeList), nullptr);
+    GCRootedVector<Node*> nodes;
+    nodes.reserveInitialCapacity(nodeList.size());
+    for (size_t i = 0; i < nodeList.size(); ++i)
+        nodes.append(nodeList[i].get());
+    return createInternal(markupString, WTF::move(options), *frame, nodes.span(), nullptr);
 }
 
 #if ENABLE(ATTACHMENT_ELEMENT)
 
-static void addSubresourcesForAttachmentElementsIfNecessary(LocalFrame& frame, const Vector<Ref<Node>>& nodes, Vector<Ref<ArchiveResource>>& subresources)
+static void addSubresourcesForAttachmentElementsIfNecessary(LocalFrame& frame, std::span<Node* const> nodes, Vector<Ref<ArchiveResource>>& subresources)
 {
     if (!DeprecatedGlobalSettings::attachmentElementEnabled())
         return;
 
     Vector<String> identifiers;
-    for (Ref node : nodes) {
-        RefPtr attachment = dynamicDowncast<HTMLAttachmentElement>(node);
+    for (auto* node : nodes) {
+        auto* attachment = dynamicDowncast<HTMLAttachmentElement>(node);
         if (!attachment)
             continue;
 
@@ -633,16 +638,16 @@ static HashMap<Ref<CSSStyleSheet>, String> addSubresourcesForCSSStyleSheetsIfNec
     if (subresourcesDirectoryName.isEmpty())
         return { };
 
-    RefPtr document = frame.document();
+    auto* document = frame.document();
     if (!document)
         return { };
 
     CSS::SerializationContext serializationContext;
 
     HashMap<Ref<CSSStyleSheet>, String> uniqueCSSStyleSheets;
-    Ref documentStyleSheets = document->styleSheets();
-    for (unsigned index = 0; index < documentStyleSheets->length(); ++index) {
-        RefPtr cssStyleSheet = dynamicDowncast<CSSStyleSheet>(documentStyleSheets->item(index));
+    auto& documentStyleSheets = document->styleSheets();
+    for (unsigned index = 0; index < documentStyleSheets.length(); ++index) {
+        RefPtr cssStyleSheet = dynamicDowncast<CSSStyleSheet>(documentStyleSheets.item(index));
         if (!cssStyleSheet)
             continue;
 
@@ -704,18 +709,21 @@ RefPtr<LegacyWebArchive> LegacyWebArchive::createInternal(Node& node, const Arch
     if (!frame)
         return nullptr;
 
-    Vector<Ref<Node>> nodeList;
+    Vector<GCPersistent<Node>> nodeList;
     String markupString = serializeFragment(node, SerializedNodes::SubtreeIncludingNode, &nodeList, ResolveURLs::NoExcludingURLsForPrivacy, std::nullopt, SerializeShadowRoots::AllForInterchange, { }, options.markupExclusionRules);
     auto nodeType = node.nodeType();
     if (nodeType != NodeType::Document && nodeType != NodeType::DocumentType)
-        markupString = makeString(documentTypeString(protect(node.document())), markupString);
+        markupString = makeString(documentTypeString(node.document()), markupString);
 
-    return createInternal(markupString, options, *frame, WTF::move(nodeList), frameFilter);
+    GCRootedVector<Node*> nodes;
+    nodes.reserveInitialCapacity(nodeList.size());
+    for (size_t i = 0; i < nodeList.size(); ++i)
+        nodes.append(nodeList[i].get());
+    return createInternal(markupString, options, *frame, nodes.span(), frameFilter);
 }
 
-RefPtr<LegacyWebArchive> LegacyWebArchive::createInternal(const String& markupString, const ArchiveOptions& options, LocalFrame& frame, Vector<Ref<Node>>&& nodesMoveIn, NOESCAPE const Function<bool(LocalFrame&)>& frameFilter)
+RefPtr<LegacyWebArchive> LegacyWebArchive::createInternal(const String& markupString, const ArchiveOptions& options, LocalFrame& frame, std::span<Node* const> nodes, NOESCAPE const Function<bool(LocalFrame&)>& frameFilter)
 {
-    const auto nodes = WTF::move(nodesMoveIn);
     auto& response = frame.loader().documentLoader()->response();
     URL responseURL = response.url();
 
@@ -735,8 +743,8 @@ RefPtr<LegacyWebArchive> LegacyWebArchive::createInternal(const String& markupSt
     HashSet<String> uniqueFileNames;
     String subresourcesDirectoryName = options.mainResourceFileName.isNull() ? String { } : makeString(options.mainResourceFileName, "_files"_s);
 
-    for (auto& node : nodes) {
-        RefPtr frameOwnerElement = dynamicDowncast<HTMLFrameOwnerElement>(node);
+    for (auto* node : nodes) {
+        auto* frameOwnerElement = dynamicDowncast<HTMLFrameOwnerElement>(node);
         RefPtr childFrame = frameOwnerElement ? frameOwnerElement->contentFrame() : nullptr;
         RefPtr localChildFrame = dynamicDowncast<LocalFrame>(childFrame.get());
         if (childFrame) {
@@ -755,7 +763,7 @@ RefPtr<LegacyWebArchive> LegacyWebArchive::createInternal(const String& markupSt
             if (!localChildFrame)
                 continue;
 
-            if (auto subframeArchive = createInternal(*protect(localChildFrame->document()), options, frameFilter)) {
+            if (auto subframeArchive = createInternal(*localChildFrame->document(), options, frameFilter)) {
                 RefPtr subframeMainResource = subframeArchive->mainResource();
                 auto subframeMainResourceURL = subframeMainResource ? subframeMainResource->url() : URL { };
                 if (!subframeMainResourceURL.isEmpty()) {
@@ -791,7 +799,7 @@ RefPtr<LegacyWebArchive> LegacyWebArchive::createInternal(const String& markupSt
                     auto resource = documentLoader->subresource(subresourceURL);
                     if (!resource) {
                         ResourceRequest request(URL { subresourceURL });
-                        if (RefPtr document = frame.document()) {
+                        if (auto* document = frame.document()) {
                             request.setShouldBlockThirdPartyStorage(document->shouldBlockThirdPartyStorage());
                             request.setFirstPartyForCookies(document->firstPartyForCookies());
                         }
@@ -828,7 +836,7 @@ RefPtr<LegacyWebArchive> LegacyWebArchive::createInternal(const String& markupSt
 #endif
 
     // If we are archiving the entire page, add any link icons that we have data for.
-    if (!nodes.isEmpty() && nodes[0]->isDocumentNode()) {
+    if (!nodes.empty() && nodes[0]->isDocumentNode()) {
         RefPtr documentLoader = frame.loader().documentLoader();
         ASSERT(documentLoader);
         for (auto& icon : documentLoader->linkIcons()) {
@@ -854,7 +862,7 @@ RefPtr<LegacyWebArchive> LegacyWebArchive::createInternal(const String& markupSt
     }
 
     if (!options.mainResourceFileName.isNull()) {
-        RefPtr document = frame.document();
+        auto* document = frame.document();
         if (!document)
             return nullptr;
 
@@ -895,17 +903,21 @@ RefPtr<LegacyWebArchive> LegacyWebArchive::createFromSelection(LocalFrame* frame
     if (!frame)
         return nullptr;
 
-    RefPtr document = frame->document();
+    auto* document = frame->document();
     if (!document)
         return nullptr;
 
     StringBuilder builder;
     builder.append(documentTypeString(*document));
 
-    Vector<Ref<Node>> nodeList;
+    Vector<GCPersistent<Node>> nodeList;
     builder.append(serializePreservingVisualAppearance(frame->selection().selection(), ResolveURLs::NoExcludingURLsForPrivacy, SerializeComposedTree::Yes, IgnoreUserSelectNone::Yes, PreserveBaseElement::Yes, PreserveDirectionForInlineText::Yes, &nodeList));
 
-    RefPtr archive = createInternal(builder.toString(), WTF::move(options), *frame, WTF::move(nodeList), { });
+    GCRootedVector<Node*> nodes;
+    nodes.reserveInitialCapacity(nodeList.size());
+    for (size_t i = 0; i < nodeList.size(); ++i)
+        nodes.append(nodeList[i].get());
+    RefPtr archive = createInternal(builder.toString(), WTF::move(options), *frame, nodes.span(), { });
     if (!archive)
         return nullptr;
 

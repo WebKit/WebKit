@@ -681,7 +681,7 @@ bool CachedImage::canSkipRevalidation(const CachedResourceLoader& loader, const 
 
     // Skip revalidation as per https://html.spec.whatwg.org/#ignore-higher-layer-caching which defines a per-document image list.
     // This rule is loosely implemented by other browsers, we could relax it and should update it once memory cache is properly specified.
-    return m_skippingRevalidationDocument && loader.document() == m_skippingRevalidationDocument;
+    return m_skippingRevalidationDocument && loader.document() == m_skippingRevalidationDocument.get();
 }
 
 bool CachedImage::isVisibleInViewport(const Document& document) const

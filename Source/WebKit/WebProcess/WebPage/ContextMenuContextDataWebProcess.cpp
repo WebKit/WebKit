@@ -41,7 +41,7 @@ using namespace WebCore;
 ContextMenuContextData makeContextMenuContextData(const IntPoint& menuLocation, const Vector<WebContextMenuItemData>& menuItems, const ContextMenuContext& context)
 {
     std::optional<WebEventInputSource> inputSource;
-    if (RefPtr event = dynamicDowncast<WebCore::MouseEvent>(context.event())) {
+    if (auto* event = dynamicDowncast<WebCore::MouseEvent>(context.event())) {
         inputSource = event->inputSource()
             .transform([](auto& source) {
                 return kit(source);

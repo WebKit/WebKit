@@ -30,6 +30,7 @@
 #include "ContextDestructionObserverInlines.h"
 #include "CustomElementReactionQueue.h"
 #include "DocumentPage.h"
+#include "GCAllocation.h"
 #include "HTMLSlotElement.h"
 #include "IdleCallbackController.h"
 #include "Microtasks.h"
@@ -147,7 +148,7 @@ void WindowEventLoop::startIdlePeriod(MonotonicTime now)
     m_lastIdlePeriodStartTime = now;
 
     forEachAssociatedContext([&](ScriptExecutionContext& context) {
-        RefPtr document = dynamicDowncast<Document>(context);
+        auto* document = dynamicDowncast<Document>(context);
         if (!document || !document->hasPendingIdleCallback())
             return;
         if (CheckedPtr idleCallbackController = document->idleCallbackController())
@@ -212,7 +213,14 @@ void WindowEventLoop::addAssociatedContext(ScriptExecutionContext& context)
 
 void WindowEventLoop::removeAssociatedContext(ScriptExecutionContext& context)
 {
+    ASSERT(!isInGCDestructor());
     EventLoop::removeAssociatedContext(context);
+    m_nextRenderingTimeCache = std::nullopt;
+}
+
+void WindowEventLoop::removeClearedAssociatedContexts()
+{
+    EventLoop::removeClearedAssociatedContexts();
     m_nextRenderingTimeCache = std::nullopt;
 }
 
@@ -227,7 +235,7 @@ std::optional<MonotonicTime> WindowEventLoop::nextRenderingTime() const
 
     std::optional<MonotonicTime> nextRenderingTime;
     const_cast<WindowEventLoop*>(this)->forEachAssociatedContext([&](ScriptExecutionContext& context) {
-        RefPtr document = dynamicDowncast<Document>(context);
+        auto* document = dynamicDowncast<Document>(context);
         if (!document)
             return;
         RefPtr page = document->page();

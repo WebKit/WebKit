@@ -36,7 +36,7 @@
 #import <wtf/GetPtr.h>
 #import <wtf/URL.h>
 
-#define IMPL protect(reinterpret_cast<WebCore::DOMTokenList*>(_internal))
+#define IMPL reinterpret_cast<WebCore::DOMTokenList*>(_internal)
 
 @implementation DOMTokenList
 
@@ -46,7 +46,7 @@
         return;
 
     if (_internal)
-        IMPL->deref();
+        releaseDOMGCObject(_internal);
     [super dealloc];
 }
 
@@ -98,7 +98,7 @@ SUPPRESS_NODELETE DOMTokenList *kit(WebCore::DOMTokenList* value)
         return wrapper.autorelease();
     auto wrapper = adoptNS([[DOMTokenList alloc] _init]);
     wrapper->_internal = reinterpret_cast<DOMObjectInternal*>(value);
-    value->ref();
+    retainDOMGCObject(value, *value);
     addDOMWrapper(wrapper.get(), value);
     return wrapper.autorelease();
 }

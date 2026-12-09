@@ -23,6 +23,7 @@
 #include "config.h"
 #include "SVGGElement.h"
 
+#include "JSSVGGElement.h"
 #include "LegacyRenderSVGHiddenContainer.h"
 #include "LegacyRenderSVGResource.h"
 #include "LegacyRenderSVGTransformableContainer.h"
@@ -40,7 +41,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGGElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(SVGGElement);
 
 SVGGElement::SVGGElement(const QualifiedName& tagName, Document& document)
     : SVGGraphicsElement(tagName, document, PropertyRegistry::singleton())
@@ -48,12 +49,12 @@ SVGGElement::SVGGElement(const QualifiedName& tagName, Document& document)
     ASSERT(hasTagName(SVGNames::gTag));
 }
 
-Ref<SVGGElement> SVGGElement::create(const QualifiedName& tagName, Document& document)
+SVGGElement& SVGGElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new SVGGElement(tagName, document));
+    return *new SVGGElement(tagName, document);
 }
 
-Ref<SVGGElement> SVGGElement::create(Document& document)
+SVGGElement& SVGGElement::create(Document& document)
 {
     return create(SVGNames::gTag, document);
 }

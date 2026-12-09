@@ -109,6 +109,7 @@ ASCIILiteral TokenPreloadScanner::initiatorFor(TagId tagId)
 }
 
 class TokenPreloadScanner::StartTagScanner {
+    WTF_FORBID_HEAP_ALLOCATION;
 public:
     explicit StartTagScanner(Document& document, TagId tagId, float deviceScaleFactor = 1.0)
         : m_document(document)
@@ -159,10 +160,10 @@ public:
         }
 
         if (m_metaIsViewport && !m_metaContent.isNull())
-            m_document->processViewport(m_metaContent, ViewportArguments::Type::ViewportMeta);
+            m_document.processViewport(m_metaContent, ViewportArguments::Type::ViewportMeta);
 
         if (m_metaIsDisabledAdaptations && !m_metaContent.isNull())
-            m_document->processDisabledAdaptations(m_metaContent);
+            m_document.processDisabledAdaptations(m_metaContent);
     }
 
     std::unique_ptr<PreloadRequest> createPreloadRequest(const URL& predictedBaseURL)
@@ -241,7 +242,7 @@ private:
         case TagId::Img:
             // Even when a sibling <source> already matched, the <img>'s loading attribute
             // still governs whether the matched source's preload should fire — read it first.
-            if (m_document->settings().lazyImageLoadingEnabled()) {
+            if (m_document.settings().lazyImageLoadingEnabled()) {
                 if (match(attributeName, loadingAttr) && m_lazyloadAttribute.isNull()) {
                     m_lazyloadAttribute = attributeValue.toString();
                     break;
@@ -280,9 +281,9 @@ private:
             }
             if (match(attributeName, mediaAttr) && m_mediaAttribute.isNull()) {
                 m_mediaAttribute = attributeValue.toString();
-                auto mediaQueries = MQ::MediaQueryParser::parse(m_mediaAttribute, m_document->cssParserContext());
+                auto mediaQueries = MQ::MediaQueryParser::parse(m_mediaAttribute, m_document.cssParserContext());
                 LOG(MediaQueries, "HTMLPreloadScanner %p processAttribute evaluating media queries", this);
-                m_mediaMatched = MQ::MediaQueryEvaluator { m_document->printing() ? printAtom() : screenAtom(), m_document }.evaluate(mediaQueries);
+                m_mediaMatched = MQ::MediaQueryEvaluator { m_document.printing() ? printAtom() : screenAtom(), m_document }.evaluate(mediaQueries);
             }
             if (match(attributeName, typeAttr) && m_typeAttribute.isNull()) {
                 // when multiple type attributes present: first value wins, ignore subsequent (to match ImageElement parser and Blink behaviours)
@@ -359,12 +360,12 @@ private:
                 m_metaContent = attributeValue.toString();
             else if (match(attributeName, nameAttr)) {
                 m_metaIsViewport = equalLettersIgnoringASCIICase(attributeValue, "viewport"_s);
-                if (m_document->settings().disabledAdaptationsMetaTagEnabled())
+                if (m_document.settings().disabledAdaptationsMetaTagEnabled())
                     m_metaIsDisabledAdaptations = equalLettersIgnoringASCIICase(attributeValue, "disabled-adaptations"_s);
             }
             break;
         case TagId::Video:
-            if (m_document->settings().lazyMediaLoadingEnabled() && match(attributeName, loadingAttr) && m_lazyloadAttribute.isNull())
+            if (m_document.settings().lazyMediaLoadingEnabled() && match(attributeName, loadingAttr) && m_lazyloadAttribute.isNull())
                 m_lazyloadAttribute = attributeValue.toString();
             else
                 processVideoAttribute(attributeName, attributeValue);
@@ -456,7 +457,7 @@ private:
         return true;
     }
 
-    const CheckedRef<Document> m_document;
+    Document& m_document;
     TagId m_tagId;
     String m_urlToLoad;
     String m_srcSetAttribute;

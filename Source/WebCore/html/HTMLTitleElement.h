@@ -28,10 +28,9 @@
 namespace WebCore {
 
 class HTMLTitleElement final : public HTMLElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLTitleElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLTitleElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLTitleElement);
 public:
-    static Ref<HTMLTitleElement> create(const QualifiedName&, Document&);
+    static HTMLTitleElement& create(const QualifiedName&, Document&);
 
     WEBCORE_EXPORT String text() const;
     WEBCORE_EXPORT void setText(String&&);

@@ -85,19 +85,20 @@ static URL documentURLForScriptExecution(Document* document)
         return URL();
 
     // Use the URL of the currently active document for this frame.
-    return protect(document)->frame()->document()->url();
+    return document->frame()->document()->url();
 }
 
-inline Ref<Event> createScriptLoadEvent()
+inline Event& createScriptLoadEvent()
 {
     return Event::create(eventNames().loadEvent, Event::CanBubble::No, Event::IsCancelable::No);
 }
 
 bool HTMLScriptRunner::isPendingScriptReady(const PendingScript& script)
 {
-    if (!m_document)
+    auto* document = m_document.get();
+    if (!document)
         return false;
-    m_hasScriptsWaitingForStylesheets = !m_document->haveStylesheetsLoaded();
+    m_hasScriptsWaitingForStylesheets = !document->haveStylesheetsLoaded();
     if (m_hasScriptsWaitingForStylesheets)
         return false;
     if (script.needsLoading() && !script.isLoaded())
@@ -111,7 +112,7 @@ void HTMLScriptRunner::executePendingScriptAndDispatchEvent(PendingScript& pendi
     if (pendingScript.watchingForLoad())
         stopWatchingForLoad(pendingScript);
 
-    if (RefPtr document = m_document.get(); document && !isExecutingScript())
+    if (auto* document = m_document.get(); document && !isExecutingScript())
         document->performMicrotaskCheckpoint();
 
     {
@@ -135,15 +136,14 @@ void HTMLScriptRunner::stopWatchingForLoad(PendingScript& pendingScript)
 
 // This function should match 10.2.5.11 "An end tag whose tag name is 'script'"
 // Script handling lives outside the tree builder to keep the each class simple.
-void HTMLScriptRunner::execute(Ref<ScriptElement>&& elementMoveIn, const TextPosition& scriptStartPosition)
+void HTMLScriptRunner::execute(ScriptElement& element, const TextPosition& scriptStartPosition)
 {
-    const Ref element = WTF::move(elementMoveIn);
     // FIXME: If scripting is disabled, always just return.
 
     bool hadPreloadScanner = m_host.hasPreloadScanner();
 
     // Try to execute the script given to us.
-    runScript(element.get(), scriptStartPosition);
+    runScript(element, scriptStartPosition);
 
     if (hasParserBlockingScript()) {
         if (isExecutingScript())
@@ -165,7 +165,7 @@ void HTMLScriptRunner::executeParsingBlockingScripts()
     while (hasParserBlockingScript() && isPendingScriptReady(protect(*m_parserBlockingScript))) {
         ASSERT(m_document);
         ASSERT(!isExecutingScript());
-        ASSERT(m_document->haveStylesheetsLoaded());
+        ASSERT(m_document.get()->haveStylesheetsLoaded());
         InsertionPointRecord insertionPointRecord(m_host.inputStream());
         executePendingScriptAndDispatchEvent(m_parserBlockingScript.releaseNonNull().get());
     }
@@ -187,7 +187,7 @@ void HTMLScriptRunner::executeScriptsWaitingForStylesheets()
     // to prevent parser or script re-entry during </style> parsing.
     ASSERT(hasScriptsWaitingForStylesheets());
     ASSERT(!isExecutingScript());
-    ASSERT(m_document->haveStylesheetsLoaded());
+    ASSERT(m_document.get()->haveStylesheetsLoaded());
     executeParsingBlockingScripts();
 }
 
@@ -247,7 +247,7 @@ void HTMLScriptRunner::runScript(ScriptElement& scriptElement, const TextPositio
     // every script element, even if it's not ready to execute yet. There's
     // unfortunately no obvious way to tell if prepareScript is going to
     // execute the script before calling it.
-    if (RefPtr document = m_document; document && document->hasBrowsingContext() && !isExecutingScript())
+    if (auto* document = m_document.get(); document && document->hasBrowsingContext() && !isExecutingScript())
         document->performMicrotaskCheckpoint();
 
     InsertionPointRecord insertionPointRecord(m_host.inputStream());
@@ -265,9 +265,9 @@ void HTMLScriptRunner::runScript(ScriptElement& scriptElement, const TextPositio
             m_parserBlockingScript = PendingScript::create(scriptElement, scriptStartPosition);
         else {
             if (scriptElement.scriptType() == ScriptType::Classic)
-                scriptElement.executeClassicScript(ScriptSourceCode(protect(scriptElement.element())->textContent(), scriptElement.sourceTaintedOrigin(), documentURLForScriptExecution(protect(m_document.get())), scriptStartPosition, JSC::SourceProviderSourceType::Program, InlineClassicScript::create(scriptElement)));
+                scriptElement.executeClassicScript(ScriptSourceCode(scriptElement.element().textContent(), scriptElement.sourceTaintedOrigin(), documentURLForScriptExecution(m_document.get()), scriptStartPosition, JSC::SourceProviderSourceType::Program, InlineClassicScript::create(scriptElement)));
             else
-                scriptElement.registerImportMap(ScriptSourceCode(protect(scriptElement.element())->textContent(), scriptElement.sourceTaintedOrigin(), documentURLForScriptExecution(protect(m_document.get())), scriptStartPosition, JSC::SourceProviderSourceType::ImportMap));
+                scriptElement.registerImportMap(ScriptSourceCode(scriptElement.element().textContent(), scriptElement.sourceTaintedOrigin(), documentURLForScriptExecution(m_document.get()), scriptStartPosition, JSC::SourceProviderSourceType::ImportMap));
         }
     } else
         requestParsingBlockingScript(scriptElement);

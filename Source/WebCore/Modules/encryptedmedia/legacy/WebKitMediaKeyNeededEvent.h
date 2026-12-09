@@ -34,26 +34,28 @@
 namespace WebCore {
 
 class WebKitMediaKeyNeededEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(WebKitMediaKeyNeededEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(WebKitMediaKeyNeededEvent);
 public:
     virtual ~WebKitMediaKeyNeededEvent();
 
-    static Ref<WebKitMediaKeyNeededEvent> create(const AtomString& type, Uint8Array* initData)
+    static WebKitMediaKeyNeededEvent& create(const AtomString& type, Uint8Array* initData)
     {
-        return adoptRef(*new WebKitMediaKeyNeededEvent(type, initData));
+        return *new WebKitMediaKeyNeededEvent(type, initData);
     }
 
     struct Init : EventInit {
         RefPtr<Uint8Array> initData;
     };
 
-    static Ref<WebKitMediaKeyNeededEvent> create(const AtomString& type, Init&& initializer, IsTrusted isTrusted = IsTrusted::No)
+    static WebKitMediaKeyNeededEvent& create(const AtomString& type, Init&& initializer, IsTrusted isTrusted = IsTrusted::No)
     {
-        return adoptRef(*new WebKitMediaKeyNeededEvent(type, WTF::move(initializer), isTrusted));
+        return *new WebKitMediaKeyNeededEvent(type, WTF::move(initializer), isTrusted);
     }
 
     Uint8Array* initData() const LIFETIME_BOUND { return m_initData.get(); }
     WebCoreOpaqueRoot opaqueRoot() const { return WebCoreOpaqueRoot { static_cast<JSC::ArrayBufferView*>(m_initData.get()) }; }
+
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
 
 private:
     WebKitMediaKeyNeededEvent(const AtomString& type, Uint8Array* initData);

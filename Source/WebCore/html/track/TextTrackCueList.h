@@ -28,15 +28,22 @@
 
 #if ENABLE(VIDEO)
 
+#include "GCAllocation.h"
+#include "GCMember.h"
+#include "GCObject.h"
 #include "TextTrackCue.h"
 
 namespace WebCore {
 
 class Document;
 
-class TextTrackCueList : public RefCounted<TextTrackCueList> {
+class TextTrackCueList final : public GCObject {
+    WEBCORE_MAKE_GC_ALLOCATED(TextTrackCueList);
 public:
-    NODELETE static Ref<TextTrackCueList> create();
+    using GCRootType = TextTrackCueList;
+
+    static TextTrackCueList& create();
+    ~TextTrackCueList();
 
     void didMoveToNewDocument(Document&);
 
@@ -47,7 +54,7 @@ public:
 
     unsigned cueIndex(const TextTrackCue&) const;
 
-    void add(Ref<TextTrackCue>&&);
+    void add(TextTrackCue&);
     void remove(TextTrackCue&);
     void updateCueIndex(const TextTrackCue&);
 
@@ -55,11 +62,13 @@ public:
 
     TextTrackCueList& activeCues();
 
-private:
-    TextTrackCueList() = default;
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
 
-    Vector<Ref<TextTrackCue>> m_vector;
-    const RefPtr<TextTrackCueList> m_activeCues;
+private:
+    TextTrackCueList();
+
+    GCMemberVector<TextTrackCue> m_vector;
+    GCMember<TextTrackCueList> m_activeCues;
 };
 
 inline unsigned TextTrackCueList::length() const

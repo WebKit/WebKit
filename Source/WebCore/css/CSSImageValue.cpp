@@ -119,7 +119,7 @@ CachedImage* CSSImageValue::loadImage(CachedResourceLoader& loader, const Resour
     if (!m_cachedImage) {
         ASSERT(loader.document());
 
-        auto request = CSS::createStyleResourceRequest(*protect(loader.document()), m_location.resolved, m_location.modifiers, m_location.provenance, options.mode, options, m_initiatorType);
+        auto request = CSS::createStyleResourceRequest(*loader.document(), m_location.resolved, m_location.modifiers, m_location.provenance, options.mode, options, m_initiatorType);
         m_cachedImage = loader.requestImage(WTF::move(request)).value_or(nullptr);
         for (RefPtr<CSSImageValue> imageValue = this; (imageValue = imageValue->m_unresolvedValue.get()); )
             imageValue->m_cachedImage = m_cachedImage;

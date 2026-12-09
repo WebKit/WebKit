@@ -34,7 +34,7 @@ namespace WebCore {
 class TimeRanges;
 
 class BufferedChangeEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(BufferedChangeEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(BufferedChangeEvent);
 public:
     ~BufferedChangeEvent();
 
@@ -43,14 +43,14 @@ public:
         RefPtr<TimeRanges> removedRanges;
     };
 
-    static Ref<BufferedChangeEvent> create(RefPtr<TimeRanges>&& added, RefPtr<TimeRanges>&& removed)
+    static BufferedChangeEvent& create(RefPtr<TimeRanges>&& added, RefPtr<TimeRanges>&& removed)
     {
-        return adoptRef(*new BufferedChangeEvent(WTF::move(added), WTF::move(removed)));
+        return *new BufferedChangeEvent(WTF::move(added), WTF::move(removed));
     }
 
-    static Ref<BufferedChangeEvent> create(const AtomString& type, Init&& init)
+    static BufferedChangeEvent& create(const AtomString& type, Init&& init)
     {
-        return adoptRef(*new BufferedChangeEvent(type, WTF::move(init)));
+        return *new BufferedChangeEvent(type, WTF::move(init));
     }
 
     NODELETE RefPtr<TimeRanges> addedRanges() const;

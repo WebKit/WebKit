@@ -69,7 +69,7 @@ void FileSystemEntry::getParent(ScriptExecutionContext& context, RefPtr<FileSyst
         return;
 
     filesystem().getParent(context, *this, [pendingActivity = makePendingActivity(*this), successCallback = WTF::move(successCallback), errorCallback = WTF::move(errorCallback)](ExceptionOr<Ref<FileSystemDirectoryEntry>>&& result) mutable {
-        RefPtr document = pendingActivity->object().document();
+        auto* document = pendingActivity->object().document();
         if (!document)
             return;
 

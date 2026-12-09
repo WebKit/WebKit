@@ -26,9 +26,8 @@
 #pragma once
 
 #include "IntersectionObserver.h"
+#include <WebCore/GCWeak.h>
 #include <wtf/TZoneMalloc.h>
-#include <wtf/WeakHashMap.h>
-#include <wtf/WeakHashSet.h>
 
 namespace WebCore {
 
@@ -70,8 +69,8 @@ private:
 
     const RefPtr<IntersectionObserver> m_observer;
 
-    WeakHashMap<Element, ViewportProximity, WeakPtrImplWithEventTargetData> m_elementViewportProximities;
-    WeakHashSet<Element, WeakPtrImplWithEventTargetData> m_elementsWithRetainedRelevancy;
+    GCWeakHashMap<Element, ViewportProximity, WeakPtrImplWithEventTargetData> m_elementViewportProximities;
+    GCWeakHashSet<Element, WeakPtrImplWithEventTargetData> m_elementsWithRetainedRelevancy;
 };
 
 } // namespace

@@ -26,8 +26,6 @@
 #include "config.h"
 #include "DataTransferItemList.h"
 
-#include "ContextDestructionObserver.h"
-#include "ContextDestructionObserverInlines.h"
 #include "DataTransferItem.h"
 #include "DeprecatedGlobalSettings.h"
 #include "Document.h"
@@ -44,8 +42,8 @@ namespace WebCore {
 WTF_MAKE_TZONE_ALLOCATED_IMPL(DataTransferItemList);
 
 DataTransferItemList::DataTransferItemList(Document& document, DataTransfer& dataTransfer)
-    : ContextDestructionObserver(&document)
-    , m_dataTransfer(dataTransfer)
+    : m_dataTransfer(dataTransfer)
+    , m_document(document)
 {
 }
 
@@ -76,8 +74,8 @@ static bool shouldExposeTypeInItemList(const String& type)
 
 ExceptionOr<RefPtr<DataTransferItem>> DataTransferItemList::add(Document& document, const String& data, const String& type)
 {
-    Ref dataTransfer = m_dataTransfer.get();
-    if (!dataTransfer->canWriteData())
+    auto* dataTransfer = m_dataTransfer.get();
+    if (!dataTransfer || !dataTransfer->canWriteData())
         return nullptr;
 
     for (auto& item : ensureItems()) {
@@ -99,8 +97,8 @@ ExceptionOr<RefPtr<DataTransferItem>> DataTransferItemList::add(Document& docume
 RefPtr<DataTransferItem> DataTransferItemList::add(Ref<File>&& fileMoveIn)
 {
     const Ref file = WTF::move(fileMoveIn);
-    Ref dataTransfer = m_dataTransfer.get();
-    if (!dataTransfer->canWriteData())
+    auto* dataTransfer = m_dataTransfer.get();
+    if (!dataTransfer || !dataTransfer->canWriteData())
         return nullptr;
 
     ensureItems().append(DataTransferItem::create(*this, file->type(), file.copyRef()));
@@ -110,8 +108,8 @@ RefPtr<DataTransferItem> DataTransferItemList::add(Ref<File>&& fileMoveIn)
 
 ExceptionOr<void> DataTransferItemList::remove(unsigned index)
 {
-    Ref dataTransfer = m_dataTransfer.get();
-    if (!dataTransfer->canWriteData())
+    auto* dataTransfer = m_dataTransfer.get();
+    if (!dataTransfer || !dataTransfer->canWriteData())
         return Exception { ExceptionCode::InvalidStateError };
 
     auto& items = ensureItems();
@@ -125,7 +123,7 @@ ExceptionOr<void> DataTransferItemList::remove(unsigned index)
     removedItem->clearListAndPutIntoDisabledMode();
     items.removeAt(index);
     if (removedItem->isFile())
-        dataTransfer->updateFileList(protect(scriptExecutionContext()).get());
+        dataTransfer->updateFileList(document());
 
     return { };
 }
@@ -133,8 +131,8 @@ ExceptionOr<void> DataTransferItemList::remove(unsigned index)
 // https://html.spec.whatwg.org/multipage/dnd.html#dom-datatransferitemlist-clear
 void DataTransferItemList::clear()
 {
-    Ref dataTransfer = m_dataTransfer;
-    if (!dataTransfer->canWriteData())
+    auto* dataTransfer = m_dataTransfer.get();
+    if (!dataTransfer || !dataTransfer->canWriteData())
         return;
 
     dataTransfer->pasteboard().clear();
@@ -148,7 +146,7 @@ void DataTransferItemList::clear()
     }
 
     if (removedItemContainingFile)
-        dataTransfer->updateFileList(protect(scriptExecutionContext()).get());
+        dataTransfer->updateFileList(document());
 }
 
 Vector<Ref<DataTransferItem>>& DataTransferItemList::ensureItems() const
@@ -156,8 +154,12 @@ Vector<Ref<DataTransferItem>>& DataTransferItemList::ensureItems() const
     if (m_items)
         return *m_items;
 
-    Ref document = *this->document();
-    Ref dataTransfer = m_dataTransfer.get();
+    auto* dataTransfer = m_dataTransfer.get();
+    if (!dataTransfer) {
+        m_items = Vector<Ref<DataTransferItem>> { };
+        return *m_items;
+    }
+    auto& document = *this->document();
     Vector<Ref<DataTransferItem>> items;
     for (auto& type : dataTransfer->typesForItemList(document)) {
         auto lowercasedType = type.convertToASCIILowercase();
@@ -224,7 +226,7 @@ void DataTransferItemList::didSetStringData(const String& type)
 
 Document* DataTransferItemList::document() const
 {
-    return downcast<Document>(scriptExecutionContext());
+    return m_document.get();
 }
 
 }

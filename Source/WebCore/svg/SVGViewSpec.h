@@ -20,10 +20,10 @@
 
 #pragma once
 
+#include "GCWeak.h"
 #include "SVGFitToViewBox.h"
 #include "SVGZoomAndPan.h"
 #include <wtf/TZoneMalloc.h>
-#include <wtf/WeakPtr.h>
 
 namespace WebCore {
 
@@ -41,19 +41,18 @@ public:
 
     bool parseViewSpec(StringView);
     void reset();
-    void resetContextElement() { m_contextElement = nullptr; }
 
     String transformString() const { return m_transform->valueAsString(); }
     const Ref<SVGTransformList>& transform() LIFETIME_BOUND { return m_transform; }
 
-    SVGElement* contextElementConcurrently() const { return m_contextElement; }
+    SVGElement* contextElementConcurrently() const { return m_contextElement.unsafeGetForGCThread(); }
 
     using PropertyRegistry = SVGPropertyOwnerRegistryBase<SVGViewSpec, SVGFitToViewBox>;
 
 private:
     explicit SVGViewSpec(SVGElement&);
 
-    WeakPtr<SVGElement, WeakPtrImplWithEventTargetData> m_contextElement;
+    GCWeak<SVGElement, WeakPtrImplWithEventTargetData> m_contextElement;
     const Ref<SVGTransformList> m_transform;
 };
 

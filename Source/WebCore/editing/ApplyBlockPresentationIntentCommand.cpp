@@ -81,7 +81,7 @@ static bool isEverySelectedParagraphInListWithTag(const VisibleSelection& select
 {
     auto lastParagraph = startOfParagraph(selection.visibleEnd());
     for (auto paragraph = startOfParagraph(selection.visibleStart()); paragraph.isNotNull() && paragraph <= lastParagraph; paragraph = startOfNextParagraph(paragraph)) {
-        RefPtr list = enclosingList(protect(paragraph.deepEquivalent().containerNode()).get());
+        auto* list = enclosingList(paragraph.deepEquivalent().containerNode());
         if (!list || !list->hasTagName(listTag))
             return false;
         if (paragraph == lastParagraph)
@@ -96,7 +96,7 @@ static unsigned listDepthOfSelectedParagraphs(const VisibleSelection& selection)
     auto lastParagraph = startOfParagraph(selection.visibleEnd());
     for (auto paragraph = startOfParagraph(selection.visibleStart()); paragraph.isNotNull() && paragraph <= lastParagraph; paragraph = startOfNextParagraph(paragraph)) {
         unsigned paragraphDepth = 0;
-        for (RefPtr list = enclosingList(protect(paragraph.deepEquivalent().containerNode()).get()); list; list = enclosingList(list.get()))
+        for (auto* list = enclosingList(paragraph.deepEquivalent().containerNode()); list; list = enclosingList(list))
             ++paragraphDepth;
         depth = std::max(depth, paragraphDepth);
         if (paragraph == lastParagraph)
@@ -159,8 +159,8 @@ static constexpr std::array inlinePresentationProperties {
     CSSPropertyID::Font, CSSPropertyID::FontSize, CSSPropertyID::FontFamily, CSSPropertyID::LineHeight,
 };
 
-ApplyBlockPresentationIntentCommand::ApplyBlockPresentationIntentCommand(Ref<Document>&& document, const BlockPresentationIntent& intent)
-    : CompositeEditCommand(WTF::move(document))
+ApplyBlockPresentationIntentCommand::ApplyBlockPresentationIntentCommand(Document& document, const BlockPresentationIntent& intent)
+    : CompositeEditCommand(document)
     , m_intent(intent)
 {
 }
@@ -179,21 +179,21 @@ EditAction ApplyBlockPresentationIntentCommand::editingAction() const
     }
 }
 
-Vector<Ref<HTMLElement>> ApplyBlockPresentationIntentCommand::blocksInSelectionWithTag(const QualifiedName& tagName) const
+GCRootedVector<HTMLElement*> ApplyBlockPresentationIntentCommand::blocksInSelectionWithTag(const QualifiedName& tagName) const
 {
-    Vector<Ref<HTMLElement>> blocks;
+    GCRootedVector<HTMLElement*> blocks;
     auto addBlock = [&](Node& node) {
-        RefPtr element = dynamicDowncast<HTMLElement>(node);
+        auto* element = dynamicDowncast<HTMLElement>(node);
         if (!element || element->tagQName() != tagName || !element->hasEditableStyle())
             return;
-        if (!blocks.containsIf([&](auto& block) { return block.ptr() == element; }))
-            blocks.append(element.releaseNonNull());
+        if (!blocks.contains(element))
+            blocks.append(element);
     };
 
-    if (RefPtr enclosingBlock = enclosingElementWithTag(endingSelection().start(), tagName))
+    if (auto* enclosingBlock = enclosingElementWithTag(endingSelection().start(), tagName))
         addBlock(*enclosingBlock);
     if (auto range = endingSelection().firstRange()) {
-        for (Ref node : intersectingNodes(*range))
+        for (auto& node : intersectingNodes(*range))
             addBlock(node);
     }
     return blocks;
@@ -204,7 +204,7 @@ Vector<Ref<HTMLElement>> ApplyBlockPresentationIntentCommand::blocksInSelectionW
 void ApplyBlockPresentationIntentCommand::removeElementPreservingChildren(HTMLElement& element)
 {
     auto updatePosition = [&](const Position& position) {
-        RefPtr parent = element.parentNode();
+        auto* parent = element.parentNode();
         if (position.anchorType() == Position::PositionIsOffsetInAnchor && position.containerNode() == parent && static_cast<unsigned>(position.offsetInContainerNode()) > element.computeNodeIndex())
             return Position { parent, position.offsetInContainerNode() + element.countChildNodes() - 1, Position::PositionIsOffsetInAnchor };
         if (position.anchorNode() != &element)
@@ -234,12 +234,12 @@ void ApplyBlockPresentationIntentCommand::removeElementPreservingChildren(HTMLEl
 
 void ApplyBlockPresentationIntentCommand::wrapContentsInCode(HTMLElement& preElement)
 {
-    RefPtr codeElement = codeElementOfCodeBlock(preElement);
+    auto* codeElement = codeElementOfCodeBlock(preElement);
     if (!codeElement) {
-        codeElement = HTMLElement::create(codeTag, protect(document()));
-        RefPtr firstChild = preElement.firstChild();
-        appendNode(Ref { *codeElement }, preElement);
-        moveRemainingSiblingsToNewParent(firstChild.get(), codeElement.get(), *codeElement);
+        codeElement = &HTMLElement::create(codeTag, document());
+        auto* firstChild = preElement.firstChild();
+        appendNode(*codeElement, preElement);
+        moveRemainingSiblingsToNewParent(firstChild, codeElement, *codeElement);
     }
 
     // The CommonMark form of a language hint.
@@ -250,8 +250,8 @@ void ApplyBlockPresentationIntentCommand::wrapContentsInCode(HTMLElement& preEle
 bool ApplyBlockPresentationIntentCommand::removeCodeElementsPreservingChildren()
 {
     bool hadCodeBlock = false;
-    for (Ref preElement : blocksInSelectionWithTag(preTag)) {
-        if (RefPtr codeElement = codeElementOfCodeBlock(preElement)) {
+    for (auto* preElement : blocksInSelectionWithTag(preTag)) {
+        if (auto* codeElement = codeElementOfCodeBlock(*preElement)) {
             removeElementPreservingChildren(*codeElement);
             hadCodeBlock = true;
         }
@@ -269,12 +269,12 @@ void ApplyBlockPresentationIntentCommand::putSelectedParagraphsInList(InsertList
     // InsertListCommand takes the selection out of a list of its type when every paragraph but the last is in one.
     // This works around it by first applying the other list type when the first paragraph is in a list of this one.
     // Remove that first InsertListCommand once selectionHasListOfType() checks the last paragraph.
-    RefPtr list = enclosingList(protect(endingSelection().start().containerNode()).get());
+    auto* list = enclosingList(endingSelection().start().containerNode());
     if (list && list->hasTagName(listTag)) {
         auto otherListType = listType == InsertListCommand::Type::OrderedList ? InsertListCommand::Type::UnorderedList : InsertListCommand::Type::OrderedList;
-        applyCommandToComposite(InsertListCommand::create(protect(document()), otherListType));
+        applyCommandToComposite(InsertListCommand::create(document(), otherListType));
     }
-    applyCommandToComposite(InsertListCommand::create(protect(document()), listType));
+    applyCommandToComposite(InsertListCommand::create(document(), listType));
 }
 
 void ApplyBlockPresentationIntentCommand::removeListElementsPreservingChildren()
@@ -282,27 +282,27 @@ void ApplyBlockPresentationIntentCommand::removeListElementsPreservingChildren()
     // Taking paragraphs out of a nested list puts them in the list around it.
     unsigned depth = listDepthOfSelectedParagraphs(endingSelection());
     for (unsigned pass = 0; pass < depth && listDepthOfSelectedParagraphs(endingSelection()); ++pass) {
-        RefPtr list = enclosingList(protect(endingSelection().start().containerNode()).get());
+        auto* list = enclosingList(endingSelection().start().containerNode());
         if (!list) {
             auto lists = blocksInSelectionWithTag(olTag);
             if (lists.isEmpty())
                 lists = blocksInSelectionWithTag(ulTag);
             if (lists.isEmpty())
                 return;
-            list = lists.first().ptr();
+            list = lists.first();
         }
 
         // InsertListCommand only takes paragraphs out of a list when they are all in one of its type.
         auto listType = listTypeForList(*list);
         putSelectedParagraphsInList(listType);
-        applyCommandToComposite(InsertListCommand::create(protect(document()), listType));
+        applyCommandToComposite(InsertListCommand::create(document(), listType));
     }
 }
 
 // Mail's quotes of other messages stay, and a quote can only be removed if there is somewhere for its contents to go.
 static bool canRemoveBlockquote(const HTMLElement& blockquote)
 {
-    RefPtr parent = blockquote.parentNode();
+    auto* parent = blockquote.parentNode();
     return !isMailBlockquote(blockquote) && parent && parent->hasEditableStyle();
 }
 
@@ -311,7 +311,7 @@ static bool canOutdentSelectedParagraphs(const VisibleSelection& selection)
 {
     auto lastParagraph = startOfParagraph(selection.visibleEnd());
     for (auto paragraph = startOfParagraph(selection.visibleStart()); paragraph.isNotNull() && paragraph <= lastParagraph; paragraph = startOfNextParagraph(paragraph)) {
-        RefPtr blockquote = dynamicDowncast<HTMLElement>(enclosingElementWithTag(paragraph.deepEquivalent(), blockquoteTag));
+        auto* blockquote = dynamicDowncast<HTMLElement>(enclosingElementWithTag(paragraph.deepEquivalent(), blockquoteTag));
         if (blockquote && !canRemoveBlockquote(*blockquote))
             return false;
         if (paragraph == lastParagraph)
@@ -321,11 +321,11 @@ static bool canOutdentSelectedParagraphs(const VisibleSelection& selection)
 }
 
 // The selected block quotes that outdenting can take the selection out of.
-Vector<Ref<HTMLElement>> ApplyBlockPresentationIntentCommand::blockquotesToRemove() const
+GCRootedVector<HTMLElement*> ApplyBlockPresentationIntentCommand::blockquotesToRemove() const
 {
     auto blockquotes = blocksInSelectionWithTag(blockquoteTag);
-    blockquotes.removeAllMatching([](auto& blockquote) {
-        return !canRemoveBlockquote(blockquote.get());
+    blockquotes.removeAllMatching([](auto* blockquote) {
+        return !canRemoveBlockquote(*blockquote);
     });
     return blockquotes;
 }
@@ -334,9 +334,9 @@ void ApplyBlockPresentationIntentCommand::removeBlockquotesPreservingChildren()
 {
     // Outdenting leaves one level of quoting, so no more passes are needed than the quotes are deep.
     unsigned depth = 0;
-    for (Ref blockquote : blockquotesToRemove()) {
+    for (auto* blockquote : blockquotesToRemove()) {
         unsigned blockquoteDepth = 0;
-        for (RefPtr<Element> element = blockquote.ptr(); element; element = element->parentElement()) {
+        for (Element* element = blockquote; element; element = element->parentElement()) {
             if (element->hasTagName(blockquoteTag))
                 ++blockquoteDepth;
         }
@@ -344,7 +344,7 @@ void ApplyBlockPresentationIntentCommand::removeBlockquotesPreservingChildren()
     }
 
     for (unsigned pass = 0; pass < depth && !blockquotesToRemove().isEmpty() && canOutdentSelectedParagraphs(endingSelection()); ++pass)
-        applyCommandToComposite(IndentOutdentCommand::create(protect(document()), IndentOutdentCommand::IndentType::Outdent));
+        applyCommandToComposite(IndentOutdentCommand::create(document(), IndentOutdentCommand::IndentType::Outdent));
 }
 
 // A quote is never put inside a list or a paragraph-holding block; it goes around them.
@@ -354,7 +354,7 @@ static bool canHoldBlockquote(Node& node)
 
     if (isTableCell(node))
         return true;
-    RefPtr element = dynamicDowncast<HTMLElement>(node);
+    auto* element = dynamicDowncast<HTMLElement>(node);
     if (!element || !isBlock(*element))
         return false;
     switch (element->elementName()) {
@@ -380,22 +380,22 @@ static bool canHoldBlockquote(Node& node)
     }
 }
 
-static RefPtr<Node> nodeAtStartOfParagraph(const Position& position)
+static Node* nodeAtStartOfParagraph(const Position& position)
 {
-    RefPtr anchor = position.anchorNode();
+    auto* anchor = position.anchorNode();
     if (position.anchorType() == Position::PositionIsBeforeAnchor || is<CharacterData>(*anchor))
         return anchor;
-    if (RefPtr node = position.computeNodeAfterPosition())
+    if (auto* node = position.computeNodeAfterPosition())
         return node;
     return anchor;
 }
 
-static RefPtr<Node> nodeAtEndOfParagraph(const Position& position)
+static Node* nodeAtEndOfParagraph(const Position& position)
 {
-    RefPtr anchor = position.anchorNode();
+    auto* anchor = position.anchorNode();
     if (position.anchorType() == Position::PositionIsBeforeAnchor || position.anchorType() == Position::PositionIsAfterAnchor || is<CharacterData>(*anchor))
         return anchor;
-    if (RefPtr node = position.computeNodeBeforePosition())
+    if (auto* node = position.computeNodeBeforePosition())
         return node;
     return anchor;
 }
@@ -405,22 +405,22 @@ static Position positionAnchoredToNode(const Position& position)
 {
     if (position.anchorType() != Position::PositionIsOffsetInAnchor || is<CharacterData>(position.containerNode()))
         return position;
-    if (RefPtr node = position.computeNodeAfterPosition())
-        return { WTF::move(node), Position::PositionIsBeforeAnchor };
-    if (RefPtr node = position.computeNodeBeforePosition())
-        return { WTF::move(node), Position::PositionIsAfterAnchor };
+    if (auto* node = position.computeNodeAfterPosition())
+        return { node, Position::PositionIsBeforeAnchor };
+    if (auto* node = position.computeNodeBeforePosition())
+        return { node, Position::PositionIsAfterAnchor };
     return position;
 }
 
 static bool containsBlockquote(const Node& node)
 {
-    RefPtr element = dynamicDowncast<Element>(node);
+    auto* element = dynamicDowncast<Element>(node);
     if (!element)
         return false;
     if (element->hasTagName(blockquoteTag))
         return true;
-    for (Ref descendant : descendantsOfType<HTMLElement>(*element)) {
-        if (descendant->hasTagName(blockquoteTag))
+    for (auto& descendant : descendantsOfType<HTMLElement>(*element)) {
+        if (descendant.hasTagName(blockquoteTag))
             return true;
     }
     return false;
@@ -428,13 +428,13 @@ static bool containsBlockquote(const Node& node)
 
 void ApplyBlockPresentationIntentCommand::wrapSelectedBlocksInBlockquote()
 {
-    protect(document())->updateLayoutIgnorePendingStylesheets();
+    document().updateLayoutIgnorePendingStylesheets();
 
     auto startOfFirstParagraph = startOfParagraph(endingSelection().visibleStart());
     auto endOfLastParagraph = endOfParagraph(endingSelection().visibleEnd());
     auto start = startOfFirstParagraph.deepEquivalent();
     auto end = endOfLastParagraph.deepEquivalent();
-    RefPtr root = editableRootForPosition(start);
+    auto* root = editableRootForPosition(start);
     if (!root || start.isNull() || end.isNull())
         return;
 
@@ -442,7 +442,7 @@ void ApplyBlockPresentationIntentCommand::wrapSelectedBlocksInBlockquote()
     auto holdsOnlySelectedParagraphs = [&](Node& node) {
         return VisiblePosition { firstPositionInNode(node) } == startOfFirstParagraph && VisiblePosition { lastPositionInNode(node) } == endOfLastParagraph;
     };
-    RefPtr<Node> container = commonInclusiveAncestor(start, end);
+    Node* container = commonInclusiveAncestor(start, end);
     while (container && container != root && !isTableCell(*container) && (!canHoldBlockquote(*container) || holdsOnlySelectedParagraphs(*container)))
         container = container->parentNode();
 
@@ -450,27 +450,27 @@ void ApplyBlockPresentationIntentCommand::wrapSelectedBlocksInBlockquote()
     if (container == root && !canHoldBlockquote(*root))
         return;
 
-    RefPtr startNode = nodeAtStartOfParagraph(start);
-    RefPtr endNode = nodeAtEndOfParagraph(end);
-    auto childOfContainer = [&](RefPtr<Node> node) {
+    auto* startNode = nodeAtStartOfParagraph(start);
+    auto* endNode = nodeAtEndOfParagraph(end);
+    auto childOfContainer = [&](Node* node) {
         while (node && node->parentNode() != container)
             node = node->parentNode();
         return node;
     };
     if (!container || !childOfContainer(startNode) || !childOfContainer(endNode)) {
-        applyCommandToComposite(FormatBlockCommand::create(protect(document()), blockquoteTag));
+        applyCommandToComposite(FormatBlockCommand::create(document(), blockquoteTag));
         return;
     }
 
     // A line break after inline content ends its paragraph.
     while (!endNode->nextSibling() && endNode->parentNode() != container && !isBlock(*endNode->parentNode()))
         endNode = endNode->parentNode();
-    if (RefPtr next = endNode->nextSibling(); next && next->hasTagName(brTag) && !endNode->hasTagName(brTag) && !isBlock(*endNode))
-        endNode = WTF::move(next);
+    if (auto* next = endNode->nextSibling(); next && next->hasTagName(brTag) && !endNode->hasTagName(brTag) && !isBlock(*endNode))
+        endNode = next;
 
     // Tables are quoted whole, and quoted blocks are already quoted, so neither is split.
-    auto outermostUnsplittableAncestor = [&](RefPtr<Node> node, bool includeBlockQuotes) {
-        RefPtr result = node;
+    auto outermostUnsplittableAncestor = [&](Node* node, bool includeBlockQuotes) {
+        auto* result = node;
         for (; node && node != container; node = node->parentNode()) {
             if (node->hasTagName(tableTag) || (includeBlockQuotes && node->hasTagName(blockquoteTag)))
                 result = node;
@@ -485,32 +485,34 @@ void ApplyBlockPresentationIntentCommand::wrapSelectedBlocksInBlockquote()
     auto focus = positionAnchoredToNode(selection.focus());
 
     // Splits the blocks around the selected paragraphs at paragraph boundaries, so that only they are quoted.
-    for (RefPtr<Node> node = endNode; node->parentNode() != container; node = node->parentNode()) {
-        RefPtr parent = dynamicDowncast<Element>(node->parentNode());
+    for (Node* node = endNode; node->parentNode() != container; node = node->parentNode()) {
+        auto* parent = dynamicDowncast<Element>(node->parentNode());
         if (!parent || editingIgnoresContent(*parent))
             break;
-        if (RefPtr next = node->nextSibling(); next && VisiblePosition { lastPositionInOrAfterNode(node.get()) } != VisiblePosition { lastPositionInNode(*parent) })
+        if (auto* next = node->nextSibling(); next && VisiblePosition { lastPositionInOrAfterNode(node) } != VisiblePosition { lastPositionInNode(*parent) })
             splitElement(*parent, *next);
     }
     if (startNode != container)
         splitTreeToNode(*startNode, *container);
 
-    RefPtr first = childOfContainer(startNode);
-    RefPtr last = childOfContainer(endNode);
+    auto* first = childOfContainer(startNode);
+    auto* last = childOfContainer(endNode);
     if (!first || !last)
         return;
 
     // Quotes, including Mail's quotes of other messages, are never moved or nested, so the blocks between them are quoted
     // separately, and blocks holding a quote are not quoted.
-    Vector<Vector<Ref<Node>>> runs;
-    Vector<Ref<Node>> currentRun;
-    RefPtr<Node> child = first;
+    GCRootedVector<Node*> runNodes;
+    Vector<std::pair<size_t, size_t>> runs;
+    size_t currentRunStart = 0;
+    Node* child = first;
     for (; child; child = child->nextSibling()) {
         if (containsBlockquote(*child)) {
-            if (!currentRun.isEmpty())
-                runs.append(std::exchange(currentRun, { }));
+            if (runNodes.size() > currentRunStart)
+                runs.append({ currentRunStart, runNodes.size() - currentRunStart });
+            currentRunStart = runNodes.size();
         } else
-            currentRun.append(*child);
+            runNodes.append(child);
         if (child == last)
             break;
     }
@@ -518,20 +520,21 @@ void ApplyBlockPresentationIntentCommand::wrapSelectedBlocksInBlockquote()
         ASSERT_NOT_REACHED();
         return;
     }
-    if (!currentRun.isEmpty())
-        runs.append(WTF::move(currentRun));
+    if (runNodes.size() > currentRunStart)
+        runs.append({ currentRunStart, runNodes.size() - currentRunStart });
 
-    for (auto& run : borrow(runs).get()) {
-        bool hasContent = run.containsIf([](auto& node) {
-            RefPtr text = dynamicDowncast<Text>(node);
+    for (auto [runStart, runLength] : runs) {
+        auto run = runNodes.subspan(runStart, runLength);
+        bool hasContent = std::ranges::any_of(run, [](auto* node) {
+            auto* text = dynamicDowncast<Text>(node);
             return !text || !text->containsOnlyASCIIWhitespace();
         });
         if (!hasContent)
             continue;
-        Ref blockquote = createHTMLElement(protect(document()), blockquoteTag);
-        RefPtr pastLast = run.last()->nextSibling();
-        insertNodeBefore(blockquote.copyRef(), run.first());
-        moveRemainingSiblingsToNewParent(run.first().ptr(), pastLast.get(), blockquote);
+        auto& blockquote = createHTMLElement(document(), blockquoteTag);
+        auto* pastLast = run.back()->nextSibling();
+        insertNodeBefore(blockquote, *run.front());
+        moveRemainingSiblingsToNewParent(run.front(), pastLast, blockquote);
     }
 
     // Simple commands such as RemoveNodeCommand don't update the ending selection, so it is restored from positions
@@ -541,13 +544,13 @@ void ApplyBlockPresentationIntentCommand::wrapSelectedBlocksInBlockquote()
 
 void ApplyBlockPresentationIntentCommand::insertThematicBreakAfterSelectedParagraphs()
 {
-    Ref document = this->document();
+    auto& document = this->document();
     setEndingSelection(VisibleSelection { endOfParagraph(endingSelection().visibleEnd()), endingSelection().directionality() });
-    Ref fragment = DocumentFragment::create(document);
-    Ref rule = HTMLHRElement::create(document);
-    if (fragment->appendChild(rule).hasException())
+    auto& fragment = DocumentFragment::create(document);
+    auto& rule = HTMLHRElement::create(document);
+    if (fragment.appendChild(rule).hasException())
         return;
-    applyCommandToComposite(ReplaceSelectionCommand::create(WTF::move(document), WTF::move(fragment), ReplaceSelectionCommand::PreventNesting, EditAction::Insert));
+    applyCommandToComposite(ReplaceSelectionCommand::create(document, &fragment, ReplaceSelectionCommand::PreventNesting, EditAction::Insert));
 }
 
 void ApplyBlockPresentationIntentCommand::removeInlineStyleProperties(StyledElement& element, std::span<const CSSPropertyID> properties)
@@ -575,37 +578,37 @@ void ApplyBlockPresentationIntentCommand::removePresentationOverridingStyleSheet
 {
     removeInlineStyleProperties(block, blockPresentationProperties);
 
-    Vector<Ref<HTMLElement>> descendants;
-    for (Ref descendant : descendantsOfType<HTMLElement>(block)) {
-        if (descendant->hasEditableStyle() && !isInMailBlockquote(descendant))
-            descendants.append(WTF::move(descendant));
+    GCRootedVector<HTMLElement*> descendants;
+    for (auto& descendant : descendantsOfType<HTMLElement>(block)) {
+        if (descendant.hasEditableStyle() && !isInMailBlockquote(descendant))
+            descendants.append(&descendant);
     }
 
-    for (Ref element : descendants) {
-        removeInlineStyleProperties(element, inlinePresentationProperties);
+    for (auto* element : descendants) {
+        removeInlineStyleProperties(*element, inlinePresentationProperties);
         if (!element->hasTagName(fontTag))
             continue;
         if (element->hasAttributeWithoutSynchronization(faceAttr))
-            removeNodeAttribute(element, faceAttr);
+            removeNodeAttribute(*element, faceAttr);
         if (element->hasAttributeWithoutSynchronization(sizeAttr))
-            removeNodeAttribute(element, sizeAttr);
+            removeNodeAttribute(*element, sizeAttr);
         if (!element->hasAttributes())
-            removeElementPreservingChildren(element);
+            removeElementPreservingChildren(*element);
     }
 }
 
 // Blocks that were already the kind keep their look, as do Mail's quotes of other messages.
-void ApplyBlockPresentationIntentCommand::removePresentationOverridingStyleSheetFromChangedBlocks(const QualifiedName& tagName, const Vector<Ref<HTMLElement>>& unchangedBlocks)
+void ApplyBlockPresentationIntentCommand::removePresentationOverridingStyleSheetFromChangedBlocks(const QualifiedName& tagName, const GCRootedVector<HTMLElement*>& unchangedBlocks)
 {
-    for (Ref block : blocksInSelectionWithTag(tagName)) {
-        if (!unchangedBlocks.containsIf([&](auto& unchangedBlock) { return unchangedBlock.ptr() == block.ptr(); }) && !isInMailBlockquote(block))
-            removePresentationOverridingStyleSheet(block);
+    for (auto* block : blocksInSelectionWithTag(tagName)) {
+        if (!unchangedBlocks.contains(block) && !isInMailBlockquote(*block))
+            removePresentationOverridingStyleSheet(*block);
     }
 }
 
 void ApplyBlockPresentationIntentCommand::doApply()
 {
-    Ref document = this->document();
+    auto& document = this->document();
 
     // InsertListCommand and FormatBlockCommand leave out the paragraph that a selection ends at the start of.
     auto visibleStart = endingSelection().visibleStart();
@@ -627,7 +630,7 @@ void ApplyBlockPresentationIntentCommand::doApply()
             return;
         auto unchangedListItems = blocksInSelectionWithTag(liTag);
         if (removeCodeElementsPreservingChildren())
-            applyCommandToComposite(FormatBlockCommand::create(document.copyRef(), pTag));
+            applyCommandToComposite(FormatBlockCommand::create(document, pTag));
         // InsertListCommand changes the type of a list that a paragraph is already in, which keeps its nesting.
         if (blocksInSelectionWithTag(olTag).isEmpty() && blocksInSelectionWithTag(ulTag).isEmpty())
             removeBlockquotesPreservingChildren();
@@ -649,19 +652,19 @@ void ApplyBlockPresentationIntentCommand::doApply()
 
     auto unchangedBlocks = blocksInSelectionWithTag(*tagName);
     if (m_intent.kind == BlockPresentationIntent::Kind::CodeBlock) {
-        unchangedBlocks.removeAllMatching([](auto& preElement) {
-            return !codeElementOfCodeBlock(preElement);
+        unchangedBlocks.removeAllMatching([](auto* preElement) {
+            return !codeElementOfCodeBlock(*preElement);
         });
     } else
         removeCodeElementsPreservingChildren();
     removeListElementsPreservingChildren();
     removeBlockquotesPreservingChildren();
 
-    applyCommandToComposite(FormatBlockCommand::create(document.copyRef(), *tagName));
+    applyCommandToComposite(FormatBlockCommand::create(document, *tagName));
 
     if (m_intent.kind == BlockPresentationIntent::Kind::CodeBlock) {
-        for (Ref preElement : blocksInSelectionWithTag(preTag))
-            wrapContentsInCode(preElement);
+        for (auto* preElement : blocksInSelectionWithTag(preTag))
+            wrapContentsInCode(*preElement);
     }
 
     removePresentationOverridingStyleSheetFromChangedBlocks(*tagName, unchangedBlocks);

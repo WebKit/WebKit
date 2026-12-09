@@ -26,6 +26,7 @@
 #pragma once
 
 #include "Timer.h"
+#include <WebCore/GCWeak.h>
 #include <WebCore/NodeDocument.h>
 #include <wtf/CheckedPtr.h>
 #include <wtf/Vector.h>
@@ -60,8 +61,15 @@ private:
     void timerFired() { dispatchPendingEvents(nullptr); }
 
     Timer m_timer;
+    using SenderWeakPtr = std::conditional_t<IsGCAllocatedOrGCBase<T>, GCWeak<T, WeakPtrImpl>, WeakPtr<T, WeakPtrImpl>>;
+    using SenderStrongPtr = std::conditional_t<IsGCAllocatedOrGCBase<T>, T*, RefPtr<T>>;
+    static SenderStrongPtr takeSender(SenderWeakPtr& weakSender)
+    {
+        auto takenSender = std::exchange(weakSender, nullptr);
+        return takenSender.get();
+    }
     struct DispatchTask {
-        WeakPtr<T, WeakPtrImpl> sender;
+        SenderWeakPtr sender;
         AtomString eventType;
     };
     Vector<DispatchTask> m_dispatchSoonList;
@@ -131,9 +139,9 @@ template<typename T, typename WeakPtrImpl> void EventSender<T, WeakPtrImpl>::dis
 
     m_dispatchingList = std::exchange(m_dispatchSoonList, { });
     for (auto& [weakSender, eventType] : m_dispatchingList) {
-        if (!weakSender)
+        auto sender = takeSender(weakSender);
+        if (!sender)
             continue;
-        RefPtr sender = std::exchange(weakSender, nullptr);
         if (!page || sender->document().page() == page)
             sender->dispatchPendingEvent(this, eventType);
         else

@@ -29,6 +29,8 @@
 #import <WebCore/DOMWrapperWorld.h>
 #import <WebCore/Document.h>
 #import <WebCore/FrameDestructionObserverInlines.h>
+#import <WebCore/GCObject.h>
+#import <WebCore/GCPersistent.h>
 #import <WebCore/JSNode.h>
 #import <WebCore/LocalFrame.h>
 #import <WebCore/ScriptController.h>
@@ -81,6 +83,33 @@ void removeDOMWrapper(void* impl)
     wrapperCache().remove(impl);
 }
 
+#ifdef NEEDS_WRAPPER_CACHE_LOCK
+static HashMap<void*, WebCore::GCPersistent<WebCore::GCObject>>& gcWrapperRoots() WTF_REQUIRES_LOCK(wrapperCacheLock)
+#else
+static HashMap<void*, WebCore::GCPersistent<WebCore::GCObject>>& gcWrapperRoots()
+#endif
+{
+    static NeverDestroyed<HashMap<void*, WebCore::GCPersistent<WebCore::GCObject>>> map;
+    return map;
+}
+
+void retainDOMGCObject(void* key, WebCore::GCObject& object)
+{
+#ifdef NEEDS_WRAPPER_CACHE_LOCK
+    Locker stateLocker { wrapperCacheLock };
+#endif
+    auto result = gcWrapperRoots().add(key, WebCore::GCPersistent<WebCore::GCObject> { object });
+    RELEASE_ASSERT(result.isNewEntry);
+}
+
+void releaseDOMGCObject(void* key)
+{
+#ifdef NEEDS_WRAPPER_CACHE_LOCK
+    Locker stateLocker { wrapperCacheLock };
+#endif
+    RELEASE_ASSERT(gcWrapperRoots().remove(key));
+}
+
 //------------------------------------------------------------------------------------------
 
 @implementation WebScriptObject (WebScriptObjectInternal)
@@ -113,7 +142,7 @@ void removeDOMWrapper(void* impl)
     
     // Extract the WebCore::Node from the ObjectiveC wrapper.
     RetainPtr n = dynamic_objc_cast<DOMNode>(self);
-    RefPtr nodeImpl = core(n.get());
+    auto* nodeImpl = core(n.get());
 
     // Dig up Interpreter and ExecState.
     RefPtr frame = nodeImpl->document().frame();

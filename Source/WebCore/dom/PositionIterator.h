@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "GCPersistent.h"
 #include "Node.h"
 #include "Position.h"
 
@@ -51,8 +52,8 @@ public:
     bool isCandidate(AllowUserSelectNone = AllowUserSelectNone::No) const;
 
 private:
-    RefPtr<Node> m_anchorNode;
-    RefPtr<Node> m_nodeAfterPositionInAnchor; // If this is non-null, m_nodeAfterPositionInAnchor->parentNode() == m_anchorNode;
+    GCPersistent<Node> m_anchorNode;
+    GCPersistent<Node> m_nodeAfterPositionInAnchor; // If this is non-null, m_nodeAfterPositionInAnchor->parentNode() == m_anchorNode;
     int m_offsetInAnchor { 0 };
 };
 

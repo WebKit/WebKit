@@ -255,7 +255,7 @@ static std::optional<double> resolveContainerUnit(CQ::Axis physicalAxis, const a
 
     adaptor.setUsesContainerUnits();
 
-    RefPtr element = adaptor.elementForContainerUnits();
+    auto* element = adaptor.elementForContainerUnits();
     if (!element)
         return { };
 
@@ -369,14 +369,14 @@ struct CSSToLengthConversionDataAdaptor {
         if (style.textZoom() == TextZoom::Reset)
             return 1.0f;
 
-        RefPtr document = this->document();
+        auto* document = this->document();
         RefPtr frame = document ? document->frame() : nullptr;
         return frame ? frame->textZoomFactor() : 1.0f;
     }
 
     float textSizeAdjustMultiplier(TextSizeAdjust textSizeAdjust) const
     {
-        RefPtr document = this->document();
+        auto* document = this->document();
         if (!document)
             return 1.0f;
         return textSizeAdjust.usedFontSizeMultiplier(*document).value_or(1.0f);

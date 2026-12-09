@@ -34,6 +34,7 @@
 #include <wtf/CheckedPtr.h>
 #include <wtf/Markable.h>
 #include <wtf/OptionSet.h>
+#include <wtf/Ref.h>
 #include <wtf/Variant.h>
 #include <wtf/text/AtomString.h>
 
@@ -144,7 +145,7 @@ enum class MediaQueryDynamicDependency : uint8_t  {
 };
 
 struct FeatureEvaluationContext {
-    WeakRef<const Document, WeakPtrImplWithEventTargetData> document;
+    GCPersistent<const Document> document;
     CSSToLengthConversionData conversionData;
     CheckedPtr<const RenderElement> renderer;
 };

@@ -29,6 +29,9 @@
 #include <WebCore/BasicEffectTiming.h>
 #include <WebCore/ComputedEffectTiming.h>
 #include <WebCore/FillMode.h>
+#include <WebCore/GCAllocation.h>
+#include <WebCore/GCObject.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/KeyframeEffectOptions.h>
 #include <WebCore/OptionalEffectTiming.h>
 #include <WebCore/PlaybackDirection.h>
@@ -37,17 +40,20 @@
 #include <WebCore/WebAnimationUtilities.h>
 #include <wtf/Forward.h>
 #include <wtf/Ref.h>
-#include <wtf/RefCountedAndCanMakeWeakPtr.h>
 #include <wtf/RefPtr.h>
 #include <wtf/Seconds.h>
 #include <wtf/WeakPtr.h>
 
 namespace WebCore {
 
-class AnimationEffect : public RefCountedAndCanMakeWeakPtr<AnimationEffect> {
-    WTF_MAKE_TZONE_ALLOCATED(AnimationEffect);
+class AnimationEffect : public GCObjectAndCanMakeWeakPtr<AnimationEffect> {
+    WEBCORE_MAKE_GC_ALLOCATED(AnimationEffect);
 public:
+    using GCRootType = AnimationEffect;
+
     virtual ~AnimationEffect();
+
+    template<typename Visitor> void visitGCMembers(Visitor&) const { }
 
     virtual bool isCustomEffect() const { return false; }
     virtual bool isKeyframeEffect() const { return false; }
@@ -120,7 +126,7 @@ private:
     void updateComputedTimingPropertiesIfNeeded();
 
     AnimationEffectTiming m_timing;
-    WeakPtr<WebAnimation, WeakPtrImplWithEventTargetData> m_animation;
+    GCWeak<WebAnimation, WeakPtrImplWithEventTargetData> m_animation;
     bool m_timingDidMutate { false };
 };
 

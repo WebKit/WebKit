@@ -25,6 +25,7 @@
 #include "Document.h"
 #include "HTMLNames.h"
 #include "HTMLStyleElement.h"
+#include "JSStyleSheetList.h"
 #include "ShadowRoot.h"
 #include "StyleDocumentScope.h"
 #include <wtf/text/WTFString.h>
@@ -33,14 +34,30 @@ namespace WebCore {
 
 using namespace HTMLNames;
 
-StyleSheetList::StyleSheetList(Document& document)
-    : m_document(document)
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(StyleSheetList);
+
+static_assert(GCMemberTraits<StyleSheetList>::kind == GCMemberKind::GCAllocated);
+
+StyleSheetList& StyleSheetList::create(Document& document)
 {
+    return *new StyleSheetList(document);
+}
+
+StyleSheetList& StyleSheetList::create(ShadowRoot& shadowRoot)
+{
+    return *new StyleSheetList(shadowRoot);
+}
+
+StyleSheetList::StyleSheetList(Document& document)
+{
+    didConstructUnpinnedGCRoot(this);
+    m_document.set(*this, &document);
 }
 
 StyleSheetList::StyleSheetList(ShadowRoot& shadowRoot)
-    : m_shadowRoot(&shadowRoot)
 {
+    didConstructUnpinnedGCRoot(this);
+    m_shadowRoot.set(*this, &shadowRoot);
 }
 
 StyleSheetList::~StyleSheetList() = default;
@@ -48,32 +65,16 @@ StyleSheetList::~StyleSheetList() = default;
 template<typename Func>
 auto StyleSheetList::callOnStyleSheets(NOESCAPE const Func& apply) const
 {
-    if (RefPtr document = m_document.get())
+    if (auto* document = m_document.get())
         return apply(protect(document->styleScope())->styleSheetsForStyleSheetList());
-    if (m_shadowRoot)
-        return apply(protect(m_shadowRoot->styleScope())->styleSheetsForStyleSheetList());
-    return apply(m_detachedStyleSheets);
+    return apply(protect(m_shadowRoot->styleScope())->styleSheetsForStyleSheetList());
 }
 
 Node* StyleSheetList::ownerNode() const
 {
-    if (m_document)
-        return m_document.get();
+    if (auto* document = m_document.get())
+        return document;
     return m_shadowRoot.get();
-}
-
-void StyleSheetList::detach()
-{
-    if (RefPtr document = m_document.get()) {
-        ASSERT(!m_shadowRoot);
-        m_detachedStyleSheets = document->styleScope().styleSheetsForStyleSheetList();
-        m_document = nullptr;
-    } else if (RefPtr shadowRoot = m_shadowRoot.get()) {
-        ASSERT(!m_document);
-        m_detachedStyleSheets = protect(shadowRoot->styleScope())->styleSheetsForStyleSheetList();
-        m_shadowRoot = nullptr;
-    } else
-        ASSERT_NOT_REACHED();
 }
 
 unsigned StyleSheetList::length() const
@@ -93,7 +94,7 @@ RefPtr<StyleSheet> StyleSheetList::item(unsigned index) const
 RefPtr<CSSStyleSheet> StyleSheetList::namedItem(const AtomString& name) const
 {
     // Support the named getter on document for backwards compatibility.
-    RefPtr document = m_document.get();
+    auto* document = m_document.get();
     if (!document)
         return nullptr;
 
@@ -102,7 +103,7 @@ RefPtr<CSSStyleSheet> StyleSheetList::namedItem(const AtomString& name) const
     // ### Bad implementation because returns a single element (are IDs always unique?)
     // and doesn't look for name attribute.
     // But unicity of stylesheet ids is good practice anyway ;)
-    if (RefPtr element = dynamicDowncast<HTMLStyleElement>(document->getElementById(name)))
+    if (auto* element = dynamicDowncast<HTMLStyleElement>(document->getElementById(name)))
         return element->sheet();
     return nullptr;
 }

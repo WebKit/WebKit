@@ -42,8 +42,7 @@ enum class CTMScope : bool {
 enum class StyleUpdateStrategy : bool { Disallow, Allow };
 
 class SVGGraphicsElement : public SVGElement, public SVGTests {
-    WTF_MAKE_TZONE_ALLOCATED(SVGGraphicsElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGGraphicsElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGGraphicsElement);
 public:
     virtual ~SVGGraphicsElement();
 
@@ -55,8 +54,8 @@ public:
 
     AffineTransform localCoordinateSpaceTransform(CTMScope) const override { return animatedLocalTransform(); }
     AffineTransform animatedLocalTransform() const;
-    AffineTransform* ensureSupplementalTransform() override;
-    AffineTransform* supplementalTransform() const LIFETIME_BOUND override { return m_supplementalTransform.get(); }
+    GCOwnedPtrScope<SVGElement, AffineTransform> ensureSupplementalTransform() override;
+    GCOwnedPtrScope<const SVGElement, AffineTransform> supplementalTransform() const LIFETIME_BOUND override { return { *this, m_supplementalTransform.get() }; }
 
     const AffineTransform& concatenatedTransform() const LIFETIME_BOUND
     {

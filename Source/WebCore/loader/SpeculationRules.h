@@ -26,6 +26,7 @@
 #pragma once
 
 #include <WebCore/EventTarget.h>
+#include <WebCore/GCWeak.h>
 #include <wtf/Box.h>
 #include <wtf/RefCounted.h>
 #include <wtf/TZoneMalloc.h>
@@ -108,14 +109,14 @@ public:
     // https://html.spec.whatwg.org/multipage/webappapis.html#unregister-speculation-rules
     Vector<URL> unregisterSpeculationRules(Node& sourceNode);
 
-    const WeakHashMap<Node, Vector<Rule>, WeakPtrImplWithEventTargetData>& prefetchRules() const LIFETIME_BOUND { return m_prefetchRulesByNode; }
+    const GCWeakHashMap<Node, Vector<Rule>, WeakPtrImplWithEventTargetData>& prefetchRules() const LIFETIME_BOUND { return m_prefetchRulesByNode; }
 
     NODELETE bool hasNonConservativePrefetchRules() const;
 
 private:
     SpeculationRules() = default;
 
-    WeakHashMap<Node, Vector<Rule>, WeakPtrImplWithEventTargetData> m_prefetchRulesByNode;
+    GCWeakHashMap<Node, Vector<Rule>, WeakPtrImplWithEventTargetData> m_prefetchRulesByNode;
 };
 
 } // namespace WebCore

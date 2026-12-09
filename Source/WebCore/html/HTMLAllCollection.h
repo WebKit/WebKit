@@ -26,6 +26,7 @@
 #pragma once
 
 #include <WebCore/CollectionType.h>
+#include <WebCore/GCPersistent.h>
 
 namespace WebCore {
 
@@ -49,11 +50,12 @@ struct CollectionClassTraits<HTMLAllNamedSubCollection> {
 namespace WebCore {
 
 class HTMLAllCollection final : public AllDescendantsCollection {
+    WEBCORE_MAKE_GC_ALLOCATED(HTMLAllCollection);
 public:
-    NODELETE static Ref<HTMLAllCollection> create(Document&, CollectionType);
+    NODELETE static HTMLAllCollection& create(Document&, CollectionType);
 
-    std::optional<Variant<Ref<HTMLCollection>, Ref<Element>>> namedOrIndexedItemOrItems(const AtomString& nameOrIndex) const;
-    std::optional<Variant<Ref<HTMLCollection>, Ref<Element>>> namedItemOrItems(const AtomString&) const;
+    std::optional<Variant<GCPersistent<HTMLCollection>, GCPersistent<Element>>> namedOrIndexedItemOrItems(const AtomString& nameOrIndex) const;
+    std::optional<Variant<GCPersistent<HTMLCollection>, GCPersistent<Element>>> namedItemOrItems(const AtomString&) const;
 
 private:
     HTMLAllCollection(Document&, CollectionType);
@@ -61,11 +63,11 @@ private:
 static_assert(sizeof(HTMLAllCollection) == sizeof(AllDescendantsCollection));
 
 class HTMLAllNamedSubCollection final : public CachedHTMLCollection<HTMLAllNamedSubCollection> {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLAllNamedSubCollection);
+    WEBCORE_MAKE_GC_ALLOCATED(HTMLAllNamedSubCollection);
 public:
-    static Ref<HTMLAllNamedSubCollection> create(Document& document, CollectionType type, const AtomString& name)
+    static HTMLAllNamedSubCollection& create(Document& document, CollectionType type, const AtomString& name)
     {
-        return adoptRef(*new HTMLAllNamedSubCollection(document, type, name));
+        return *new HTMLAllNamedSubCollection(document, type, name);
     }
     virtual ~HTMLAllNamedSubCollection();
 

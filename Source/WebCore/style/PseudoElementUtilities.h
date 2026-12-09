@@ -26,9 +26,9 @@
 
 #pragma once
 
+#include "GCPersistent.h"
 #include "PseudoElementIdentifier.h"
 #include <wtf/Forward.h>
-#include <wtf/RefPtr.h>
 
 namespace WebCore {
 
@@ -39,7 +39,7 @@ namespace Style {
 class ComputedStyle;
 
 struct ResolvedComputedPseudoElement {
-    RefPtr<Element> element;
+    GCPersistent<Element> element;
     std::optional<PseudoElementIdentifier> identifier;
 };
 

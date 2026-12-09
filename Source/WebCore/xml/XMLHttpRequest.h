@@ -32,12 +32,19 @@
 #include "UserGestureIndicator.h"
 #include <wtf/URL.h>
 #include "XMLHttpRequestEventTarget.h"
+#include <WebCore/GCPersistent.h>
+#include <WebCore/GCWeak.h>
+#include <WebCore/JSValueInWrappedObject.h>
 #include <wtf/CancellableTask.h>
+#include <wtf/WeakPtr.h>
 #include <wtf/text/StringBuilder.h>
 
 namespace JSC {
 class ArrayBuffer;
 class ArrayBufferView;
+class JSCell;
+class JSGlobalObject;
+class JSValue;
 }
 
 namespace WebCore {
@@ -49,6 +56,7 @@ class SecurityOrigin;
 class TextResourceDecoder;
 class ThreadableLoader;
 class URLSearchParams;
+class WeakPtrImplWithEventTargetData;
 class XMLHttpRequestProgressEventThrottle;
 class XMLHttpRequestUpload;
 enum class ExceptionCode : uint8_t;
@@ -81,7 +89,7 @@ public:
     enum EventTargetInterfaceType eventTargetInterface() const final { return EventTargetInterfaceType::XMLHttpRequest; }
     ScriptExecutionContext* scriptExecutionContext() const final;
 
-    using SendTypes = Variant<Ref<Document>, Ref<Blob>, Ref<JSC::ArrayBufferView>, Ref<JSC::ArrayBuffer>, Ref<DOMFormData>, String, Ref<URLSearchParams>>;
+    using SendTypes = Variant<GCPersistent<Document>, Ref<Blob>, Ref<JSC::ArrayBufferView>, Ref<JSC::ArrayBuffer>, Ref<DOMFormData>, String, Ref<URLSearchParams>>;
 
     const URL& url() const LIFETIME_BOUND { return m_url; }
     String statusText() const;
@@ -105,6 +113,7 @@ public:
     String responseMIMEType(FinalMIMEType = FinalMIMEType::No) const;
 
     ExceptionOr<Document*> responseXML();
+    void keepResponseDocumentAlive(JSC::JSGlobalObject&, const JSC::JSCell& owner, JSC::JSValue documentWrapper);
 
     Ref<Blob> createResponseBlob();
     RefPtr<JSC::ArrayBuffer> createResponseArrayBuffer();
@@ -177,7 +186,7 @@ private:
 
     std::optional<ExceptionOr<void>> prepareToSend();
     ExceptionOr<void> send(Ref<URLSearchParams>&&);
-    ExceptionOr<void> send(Ref<Document>&&);
+    ExceptionOr<void> send(GCPersistent<Document>&&);
     ExceptionOr<void> send(String&& = { });
     ExceptionOr<void> send(Ref<Blob>&&);
     ExceptionOr<void> send(Ref<DOMFormData>&&);
@@ -214,6 +223,7 @@ private:
     bool m_includeCredentials : 1 { false };
     bool m_sendFlag : 1 { false };
     bool m_createdDocument : 1 { false };
+    bool m_hasResponseDocument : 1 { false };
     bool m_error : 1 { false };
     bool m_uploadListenerFlag : 1 { false };
     bool m_uploadComplete : 1 { false };
@@ -242,7 +252,8 @@ private:
 
     RefPtr<TextResourceDecoder> m_decoder;
 
-    RefPtr<Document> m_responseDocument WTF_GUARDED_BY_LOCK(m_gcLock);
+    GCWeak<Document, WeakPtrImplWithEventTargetData> m_responseDocument;
+    JSValueInWrappedObject m_responseDocumentWrapper;
 
     SharedBufferBuilder m_binaryResponseBuilder;
 

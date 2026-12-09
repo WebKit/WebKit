@@ -26,6 +26,7 @@
 #include "HTMLDetailsElement.h"
 #include "HTMLFormControlElement.h"
 #include "HTMLSlotElement.h"
+#include "JSHTMLElement.h"
 #include "KeyboardEvent.h"
 #include "MouseEvent.h"
 #include "PlatformMouseEvent.h"
@@ -37,13 +38,13 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLSummaryElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(HTMLSummaryElement, HTMLElement);
 
 using namespace HTMLNames;
 
-Ref<HTMLSummaryElement> HTMLSummaryElement::create(const QualifiedName& tagName, Document& document)
+HTMLSummaryElement& HTMLSummaryElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new HTMLSummaryElement(tagName, document));
+    return *new HTMLSummaryElement(tagName, document);
 }
 
 HTMLSummaryElement::HTMLSummaryElement(const QualifiedName& tagName, Document& document)
@@ -52,7 +53,7 @@ HTMLSummaryElement::HTMLSummaryElement(const QualifiedName& tagName, Document& d
     ASSERT(hasTagName(summaryTag));
 }
 
-RefPtr<HTMLDetailsElement> HTMLSummaryElement::detailsElement() const
+HTMLDetailsElement* HTMLSummaryElement::detailsElement() const
 {
     if (auto* parent = dynamicDowncast<HTMLDetailsElement>(parentElement()))
         return parent;
@@ -64,7 +65,7 @@ RefPtr<HTMLDetailsElement> HTMLSummaryElement::detailsElement() const
 
 bool HTMLSummaryElement::isActiveSummary() const
 {
-    RefPtr<HTMLDetailsElement> details = detailsElement();
+    auto* details = detailsElement();
     if (!details)
         return false;
     return details->isActiveSummary(*this);
@@ -72,8 +73,8 @@ bool HTMLSummaryElement::isActiveSummary() const
 
 static bool isInSummaryInteractiveContent(EventTarget* target)
 {
-    for (RefPtr element = dynamicDowncast<Element>(target); element && !is<HTMLSummaryElement>(element); element = element->parentOrShadowHostElement()) {
-        RefPtr htmlElement = dynamicDowncast<HTMLElement>(*element);
+    for (auto* element = dynamicDowncast<Element>(target); element && !is<HTMLSummaryElement>(element); element = element->parentOrShadowHostElement()) {
+        auto* htmlElement = dynamicDowncast<HTMLElement>(*element);
         if ((htmlElement && htmlElement->isInteractiveContent()) || is<SVGAElement>(element))
             return true;
     }
@@ -94,8 +95,8 @@ void HTMLSummaryElement::defaultEventHandler(Event& event)
 {
     if (isActiveSummary()) {
         auto& eventNames = WebCore::eventNames();
-        if (event.type() == eventNames.DOMActivateEvent && !isInSummaryInteractiveContent(protect(event.target()).get())) {
-            if (RefPtr<HTMLDetailsElement> details = detailsElement())
+        if (event.type() == eventNames.DOMActivateEvent && !isInSummaryInteractiveContent(event.target())) {
+            if (auto* details = detailsElement())
                 details->toggleOpen();
             event.setDefaultHandled();
             return;

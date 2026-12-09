@@ -27,6 +27,7 @@
 
 #if ENABLE(WEBXR)
 
+#include "GCRootedContainers.h"
 #include "PlatformXR.h"
 #include "ScriptWrappable.h"
 #include <wtf/Ref.h>
@@ -66,8 +67,8 @@ public:
     WebXRSession* session() const { return m_session.ptr(); }
 
 private:
-    void handleRemovedInputSources(const InputSourceList&, Vector<Ref<WebXRInputSource>>&, Vector<Ref<WebXRInputSource>>&, Vector<Ref<XRInputSourceEvent>>&);
-    void handleAddedOrUpdatedInputSources(MonotonicTime timestamp, const InputSourceList&, Vector<Ref<WebXRInputSource>>&, Vector<Ref<WebXRInputSource>>&, Vector<Ref<WebXRInputSource>>&, Vector<Ref<XRInputSourceEvent>>&);
+    void handleRemovedInputSources(const InputSourceList&, Vector<Ref<WebXRInputSource>>&, Vector<Ref<WebXRInputSource>>&, GCRootedVector<XRInputSourceEvent*>&);
+    void handleAddedOrUpdatedInputSources(MonotonicTime timestamp, const InputSourceList&, Vector<Ref<WebXRInputSource>>&, Vector<Ref<WebXRInputSource>>&, Vector<Ref<WebXRInputSource>>&, GCRootedVector<XRInputSourceEvent*>&);
 
     WeakRef<WebXRSession> m_session;
     Vector<Ref<WebXRInputSource>> m_inputSources;

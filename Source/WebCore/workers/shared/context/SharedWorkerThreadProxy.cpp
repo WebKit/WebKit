@@ -116,7 +116,7 @@ SharedWorkerThreadProxy::SharedWorkerThreadProxy(Ref<Page>&& page, SharedWorkerI
     : m_page(WTF::move(page))
     , m_document(*m_page->localTopDocument())
     , m_contextIdentifier(*initializationData.clientIdentifier)
-    , m_workerThread(SharedWorkerThread::create(sharedWorkerIdentifier, generateWorkerParameters(workerFetchResult, WTF::move(workerOptions), WTF::move(initializationData), m_document, clientOrigin), WTF::move(workerFetchResult.script), *this, *this, *this, *this, WorkerThreadStartMode::Normal, clientOrigin.topOrigin.securityOrigin(), protect(m_document->idbConnectionProxy()).get(), protect(m_document->socketProvider()).get(), JSC::RuntimeFlags::createAllEnabled()))
+    , m_workerThread(SharedWorkerThread::create(sharedWorkerIdentifier, generateWorkerParameters(workerFetchResult, WTF::move(workerOptions), WTF::move(initializationData), *m_document, clientOrigin), WTF::move(workerFetchResult.script), *this, *this, *this, *this, WorkerThreadStartMode::Normal, clientOrigin.topOrigin.securityOrigin(), protect(m_document->idbConnectionProxy()).get(), protect(m_document->socketProvider()).get(), JSC::RuntimeFlags::createAllEnabled()))
     , m_cacheStorageProvider(cacheStorageProvider)
     , m_clientOrigin(clientOrigin)
 {
@@ -217,7 +217,7 @@ ScriptExecutionContextIdentifier SharedWorkerThreadProxy::loaderContextIdentifie
 void SharedWorkerThreadProxy::postTaskToLoader(ScriptExecutionContext::Task&& task)
 {
     callOnMainThread([task = WTF::move(task), protectedThis = Ref { *this }] () mutable {
-        task.performTask(protectedThis->m_document.get());
+        task.performTask(*protectedThis->m_document);
     });
 }
 
@@ -258,7 +258,7 @@ void SharedWorkerThreadProxy::workerGlobalScopeClosed()
 
 ReportingClient* SharedWorkerThreadProxy::reportingClient() const
 {
-    return &m_document.get();
+    return m_document.get();
 }
 
 void SharedWorkerThreadProxy::setAppBadge(std::optional<uint64_t> badge)

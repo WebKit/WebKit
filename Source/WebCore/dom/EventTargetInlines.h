@@ -39,20 +39,16 @@ namespace WebCore {
 
 inline void EventTarget::ref()
 {
-    auto* node = dynamicDowncast<Node>(*this);
-    if (node) [[likely]]
-        node->ref();
-    else
-        refEventTarget();
+    if (isGCAllocatedEventTarget()) [[likely]]
+        return;
+    refEventTarget();
 }
 
 inline void EventTarget::deref()
 {
-    auto* node = dynamicDowncast<Node>(*this);
-    if (node) [[likely]]
-        node->deref();
-    else
-        derefEventTarget();
+    if (isGCAllocatedEventTarget()) [[likely]]
+        return;
+    derefEventTarget();
 }
 
 inline bool EventTarget::hasEventListeners() const

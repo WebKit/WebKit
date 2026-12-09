@@ -35,6 +35,7 @@
 #include <WebCore/AutoplayEvent.h>
 #include <WebCore/CaptionUserPreferences.h>
 #include <WebCore/FindOptions.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/HTMLElement.h>
 #include <WebCore/HTMLMediaElementEnums.h>
 #include <WebCore/HTMLMediaElementIdentifier.h>
@@ -58,6 +59,7 @@
 #include <wtf/Observer.h>
 #include <wtf/Stopwatch.h>
 #include <wtf/WallTime.h>
+#include <wtf/WeakHashSet.h>
 #include <wtf/WeakPtr.h>
 
 #if ENABLE(ENCRYPTED_MEDIA)
@@ -116,7 +118,6 @@ class SleepDisabler;
 class SourceBuffer;
 class SpeechSynthesis;
 class TextTrackList;
-class TrackOpaqueRoot;
 class TimeRanges;
 class VideoPlaybackQuality;
 class VideoTrackList;
@@ -135,7 +136,7 @@ template<typename, typename> class PODInterval;
 class RemotePlayback;
 #endif
 
-using CueInterval = PODInterval<MediaTime, CheckedPtr<TextTrackCue>>;
+using CueInterval = PODInterval<MediaTime, GCWeak<TextTrackCue, WeakPtrImplWithEventTargetData>>;
 using CueList = Vector<CueInterval>;
 using PlatformDisplayID = uint32_t;
 
@@ -195,16 +196,32 @@ class HTMLMediaElement
 #endif
     , public CanMakeWeakPtr<HTMLMediaElement, WeakPtrFactoryInitialization::Eager>
 {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLMediaElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLMediaElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLMediaElement);
 public:
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
+#if USE(AUDIO_SESSION)
+    using GCWeakPtrAudioSessionBase = GCWeakPtrBaseList<AudioSessionConfigurationChangeObserver>;
+#else
+    using GCWeakPtrAudioSessionBase = GCWeakPtrBaseList<>;
+#endif
+#if ENABLE(ENCRYPTED_MEDIA)
+    using GCWeakPtrCDMClientBase = GCWeakPtrBaseList<CDMClient>;
+#else
+    using GCWeakPtrCDMClientBase = GCWeakPtrBaseList<>;
+#endif
+    using GCWeakPtrBases = GCWeakPtrBaseList<ContextDestructionObserver, MessageTargetForTesting, MediaCanStartListener, MediaPlayerClient,
+        MediaProducer, VisibilityChangeClient, AudioTrackClient, TextTrackClient, VideoTrackClient, GCWeakPtrAudioSessionBase, GCWeakPtrCDMClientBase,
+        CanMakeWeakPtr<HTMLMediaElement, WeakPtrFactoryInitialization::Eager>>;
+    friend struct GCWeakPtrBaseAccess;
+    void weakPtrFactoryDidCreateImpl() const { gcWeakPtrBaseDidCreateImpl(static_cast<const CanMakeWeakPtr<HTMLMediaElement, WeakPtrFactoryInitialization::Eager>&>(*this)); }
+
     USING_CAN_MAKE_WEAKPTR(SINGLE_ARG(CanMakeWeakPtr<HTMLMediaElement, WeakPtrFactoryInitialization::Eager>));
+    void gcClearWeakPointersOfOwnedObjects() const;
 
     // ActiveDOMObject, AudioSessionConfigurationChangeObserver.
-    void ref() const final { HTMLElement::ref(); }
-    void deref() const final { HTMLElement::deref(); }
-
-    TrackOpaqueRoot& trackOpaqueRoot() LIFETIME_BOUND { return m_trackOpaqueRoot; }
+    void ref() const final { }
+    void deref() const final { }
+    JSC::JSCell* gcCellForActiveDOMObject() const final { return gcCell(static_cast<const Node&>(*this)); }
 
     MediaPlayer* player() const LIFETIME_BOUND { return m_player.get(); }
     WEBCORE_EXPORT std::optional<MediaPlayerIdentifier> playerIdentifier() const;
@@ -213,7 +230,7 @@ public:
     bool hasVideo() const override { return false; }
     WEBCORE_EXPORT bool hasAudio() const override;
 
-    NODELETE WEBCORE_EXPORT static HashSet<WeakRef<HTMLMediaElement>>& allMediaElements();
+    NODELETE WEBCORE_EXPORT static GCWeakHashSet<HTMLMediaElement>& allMediaElements();
 
     WEBCORE_EXPORT void rewind(double timeDelta);
     WEBCORE_EXPORT void returnToRealtime() override;
@@ -408,7 +425,7 @@ public:
 
     WEBCORE_EXPORT bool shouldForceControlsDisplay() const;
 
-    ExceptionOr<Ref<TextTrack>> addTextTrack(const AtomString& kind, const AtomString& label, const AtomString& language);
+    ExceptionOr<TextTrack&> addTextTrack(const AtomString& kind, const AtomString& label, const AtomString& language);
     ExceptionOr<void> removeTextTrack(TextTrack&);
 
     AudioTrackList& ensureAudioTracks() LIFETIME_BOUND;
@@ -420,9 +437,9 @@ public:
 
     CueList currentlyActiveCues() const;
 
-    void addAudioTrack(Ref<AudioTrack>&&);
-    void addTextTrack(Ref<TextTrack>&&);
-    void addVideoTrack(Ref<VideoTrack>&&);
+    void addAudioTrack(AudioTrack&);
+    void addTextTrack(TextTrack&);
+    void addVideoTrack(VideoTrack&);
     void removeAudioTrack(AudioTrack&);
     void removeAudioTrack(TrackID);
     enum class ScheduleEvent : bool { No, Yes };
@@ -459,7 +476,7 @@ public:
 
     void updateFindCaptionTrack();
     bool hasShowingFindSearchableTextTrackExcept(const TextTrack*) const;
-    RefPtr<TextTrack> bestFindCaptionTrack() const;
+    TextTrack* bestFindCaptionTrack() const;
 
     void setSelectedTextTrack(TextTrack*);
 
@@ -691,7 +708,7 @@ public:
     WEBCORE_EXPORT void didStopBeingFullscreenElement() final;
     void willBecomeFullscreenElement(VideoFullscreenMode = VideoFullscreenModeStandard);
 
-    void scheduleEvent(Ref<Event>&&);
+    void scheduleEvent(Event&);
 
     enum class AutoplayEventPlaybackState { None, PreventedAutoplay, StartedWithUserGesture, StartedWithoutUserGesture };
 
@@ -775,17 +792,6 @@ public:
     void hasObjectViewBoxChanged(bool);
 #endif
 
-    // CheckedPtr interface
-    uint32_t checkedPtrCount() const { return CanMakeCheckedPtr<Node>::checkedPtrCount(); }
-    uint32_t checkedPtrCountWithoutThreadCheck() const { return CanMakeCheckedPtr<Node>::checkedPtrCountWithoutThreadCheck(); }
-    void incrementCheckedPtrCount() const { CanMakeCheckedPtr<Node>::incrementCheckedPtrCount(); }
-    void decrementCheckedPtrCount() const { CanMakeCheckedPtr<Node>::decrementCheckedPtrCount(); }
-    void setDidBeginCheckedPtrDeletion()
-    {
-        PlatformMediaSessionClient::setDidBeginCheckedPtrDeletion();
-        CanMakeCheckedPtr<Node>::setDidBeginCheckedPtrDeletion();
-    }
-
     void forceStereoDecoding() { m_forceStereoDecoding = true; }
 
 #if ENABLE(MEDIA_SESSION)
@@ -830,7 +836,7 @@ protected:
     void setMediaControlsDependOnPageScaleFactor(bool);
 
     void scheduleEvent(const AtomString&);
-    template<typename T> void scheduleEventOn(T& target, Ref<Event>&&);
+    template<typename T> void scheduleEventOn(T& target, Event&);
 
     bool showPosterFlag() const { return m_showPoster; }
     void setShowPosterFlag(bool);
@@ -884,7 +890,7 @@ private:
 #endif
 
     bool supportsFocus() const override;
-    void dispatchFocusEvent(RefPtr<Element>&& oldFocusedElement, const FocusOptions&) final;
+    void dispatchFocusEvent(Element* oldFocusedElement, const FocusOptions&) final;
     bool rendererIsNeeded(const Style::ComputedStyle&) override;
     bool childShouldCreateRenderer(const Node&) const override;
     NeedsPostConnectionSteps insertionSteps(InsertionType, ContainerNode&) override;
@@ -1250,7 +1256,7 @@ private:
     void watchtimeTimerFired();
     void startBufferingStopwatch();
     void invalidateBufferingStopwatch();
-    void logTextTrackDiagnostics(Ref<TextTrack>, double);
+    void logTextTrackDiagnostics(TextTrack&, double);
 
 
     enum ForceMuteChange { False, True };
@@ -1354,8 +1360,8 @@ private:
 
     bool m_isIntersectingViewport { false };
     bool m_hasMediaControlsStyleSheets { false };
-    RefPtr<HTMLSourceElement> m_currentSourceNode;
-    RefPtr<HTMLSourceElement> m_nextChildNodeToConsider;
+    GCMember<HTMLSourceElement> m_currentSourceNode;
+    GCMember<HTMLSourceElement> m_nextChildNodeToConsider;
 
     VideoFullscreenMode m_videoFullscreenMode { VideoFullscreenModeNone };
     bool m_videoFullscreenStandby { false };
@@ -1473,16 +1479,15 @@ private:
 
     std::optional<CaptionUserPreferences::CaptionDisplayMode> m_captionDisplayMode;
 
-    const Ref<TrackOpaqueRoot> m_trackOpaqueRoot;
-    const RefPtr<AudioTrackList> m_audioTracks;
-    const RefPtr<TextTrackList> m_textTracks;
-    const RefPtr<VideoTrackList> m_videoTracks;
-    Vector<Ref<TextTrack>> m_textTracksWhenResourceSelectionBegan;
+    GCMember<AudioTrackList> m_audioTracks;
+    GCMember<TextTrackList> m_textTracks;
+    GCMember<VideoTrackList> m_videoTracks;
+    GCMemberVector<TextTrack> m_textTracksWhenResourceSelectionBegan;
 
     struct CueData;
     const std::unique_ptr<CueData> m_cueData;
 
-    RefPtr<TextTrack> m_findCaptionTrack;
+    GCMember<TextTrack> m_findCaptionTrack;
     std::optional<TextTrack::Mode> m_findCaptionTrackPreviousMode;
 
     int m_ignoreTrackDisplayUpdate { 0 };
@@ -1526,7 +1531,10 @@ private:
     RefPtr<MediaElementSession> m_mediaSession;
     size_t m_reportedExtraMemoryCost { 0 };
 
+    GCWeak<Document, WeakPtrImplWithEventTargetData> m_documentForGCTeardown;
+
     friend class MediaControlsHost;
+    std::unique_ptr<MediaControlsHost> createMediaControlsHost();
     const std::unique_ptr<MediaControlsHost> m_mediaControlsHost;
 
 #if ENABLE(MEDIA_STREAM)
@@ -1570,7 +1578,7 @@ private:
     RefPtr<SpeechSynthesis> m_speechSynthesis;
 #endif
     SpeechSynthesisState m_speechState { SpeechSynthesisState::None };
-    RefPtr<TextTrackCue> m_cueBeingSpoken;
+    GCMember<TextTrackCue> m_cueBeingSpoken;
     double m_volumeMultiplierForSpeechSynthesis { 1 };
     bool m_userPrefersTextDescriptions { false };
     bool m_userPrefersExtendedDescriptions { false };

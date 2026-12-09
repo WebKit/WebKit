@@ -64,7 +64,8 @@ public:
 
     ~SVGTransform()
     {
-        protect(m_value.matrix())->detach();
+        if (!m_value.matrix().hasOneRef())
+            protect(m_value.matrix())->detach();
     }
 
     Ref<SVGTransform> clone() const
@@ -177,7 +178,8 @@ private:
         protect(m_value.matrix())->attach(this, SVGPropertyAccess::ReadWrite);
     }
 
-    SVGPropertyOwner* owner() const override { return m_owner; }
+    SVGPropertyOwner* owner() const override { return SVGProperty::propertyOwner(); }
+    const SVGElement* attributeContextElementConcurrently() const override { return SVGProperty::contextElementConcurrentlyLocked(); }
 
     void commitPropertyChange(SVGProperty* property) override
     {

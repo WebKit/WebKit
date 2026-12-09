@@ -59,7 +59,7 @@ CheckedRef<RenderElement> RenderTreeBuilder::Table::findOrCreateParentForChild(R
     }
 
     auto createAnonymousTableCell = [&](RenderTableRow& parent) -> CheckedRef<RenderTableCell> {
-        auto newCell = createAnonymousTableCellWithStyle(protect(parent.document()), protect(parent.style()));
+        auto newCell = createAnonymousTableCellWithStyle(parent.document(), protect(parent.style()));
         CheckedRef cell = *newCell;
         m_builder.attach(parent, WTF::move(newCell), beforeChild);
         beforeChild = nullptr;
@@ -120,7 +120,7 @@ CheckedRef<RenderElement> RenderTreeBuilder::Table::findOrCreateParentForChild(R
     if (auto* tableRow = dynamicDowncast<RenderTableRow>(parentCandidate); tableRow && tableRow->isAnonymous() && !tableRow->isBeforeOrAfterContent())
         return *tableRow;
 
-    auto newRow = createAnonymousTableRowWithStyle(protect(parent.document()), protect(parent.style()));
+    auto newRow = createAnonymousTableRowWithStyle(parent.document(), protect(parent.style()));
     CheckedRef row = *newRow;
     m_builder.attach(parent, WTF::move(newRow), beforeChild);
     beforeChild = nullptr;
@@ -138,7 +138,7 @@ CheckedRef<RenderElement> RenderTreeBuilder::Table::findOrCreateParentForChild(R
             return parent;
         }
         auto colGroupStyle = Style::ComputedStyle::createAnonymousStyleWithDisplay(protect(parent.style()), Style::DisplayType::TableColumnGroup);
-        auto newColGroup = createRenderer<RenderTableCol>(protect(parent.document()), WTF::move(colGroupStyle));
+        auto newColGroup = createRenderer<RenderTableCol>(parent.document(), WTF::move(colGroupStyle));
         newColGroup->initializeStyle();
         CheckedRef colGroup = *newColGroup;
         m_builder.attach(parent, WTF::move(newColGroup), beforeChild);
@@ -186,7 +186,7 @@ CheckedRef<RenderElement> RenderTreeBuilder::Table::findOrCreateParentForChild(R
         && beforeChild->style().display() != Style::DisplayType::TableColumnGroup)
         beforeChild = nullptr;
 
-    auto newSection = createAnonymousTableSectionWithStyle(protect(parent.document()), protect(parent.style()));
+    auto newSection = createAnonymousTableSectionWithStyle(parent.document(), protect(parent.style()));
     CheckedRef section = *newSection;
     m_builder.attach(parent, WTF::move(newSection), beforeChild);
     beforeChild = nullptr;

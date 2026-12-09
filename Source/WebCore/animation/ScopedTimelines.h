@@ -26,6 +26,7 @@
 #pragma once
 
 #include "CSSAnimation.h"
+#include "GCPersistent.h"
 #include "ScopedName.h"
 #include "StyleNameScope.h"
 #include "Styleable.h"
@@ -84,7 +85,7 @@ private:
 
     enum class AllowsDeferral : bool { No, Yes };
     void resolveScopedTimelineForAnimation(CSSAnimation&, AllowsDeferral);
-    RefPtr<Element> relevantTimelineScopeElement(const AtomString&, const Styleable&);
+    Element* relevantTimelineScopeElement(const AtomString&, const Styleable&);
     enum class CreatesInactiveTimeline : bool { No, Yes };
     RefPtr<Entry> timelineForElement(const Vector<Ref<Entry>>&, const Styleable&, Style::ScopeOrdinal targetTimelineScopeOrdinal, const Element*, CreatesInactiveTimeline = CreatesInactiveTimeline::Yes);
     RefPtr<Entry> scopedTimelineForElement(const Vector<Ref<Entry>>&, const Styleable&, const Element*, CreatesInactiveTimeline);
@@ -92,7 +93,7 @@ private:
     void namedTimelinesDidChange() { ++m_namedTimelinesVersion; }
 
     using ScopeEntry = std::pair<Style::NameScope, WeakStyleable>;
-    OrderedHashSet<Ref<CSSAnimation>> m_cssAnimationsPendingAttachment;
+    OrderedHashSet<GCPersistent<CSSAnimation>> m_cssAnimationsPendingAttachment;
     Vector<ScopeEntry> m_scopeEntries;
     HashMap<AtomString, Vector<Ref<Entry>>> m_nameToTimelineMap;
     HashSet<Ref<Entry>> m_removedTimelines;

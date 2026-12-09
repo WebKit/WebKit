@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "GCPersistent.h"
 #include "PageIdentifier.h"
 #include "ScriptExecutionContextIdentifier.h"
 #include <wtf/CheckedPtr.h>
@@ -109,7 +110,7 @@ private:
     void addToProxyMap();
     void removeFromProxyMap();
 
-    RefPtr<ScriptExecutionContext> m_scriptExecutionContext;
+    GCPersistent<ScriptExecutionContext> m_scriptExecutionContext;
     std::optional<PageOrWorkerGlobalScopeIdentifier> m_contextIdentifier;
     RefPtr<WorkerThread> m_workerThread;
     String m_identifier;

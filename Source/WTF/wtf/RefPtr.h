@@ -91,10 +91,28 @@ public:
 
     static constexpr bool isRefPtr = true;
 
+#if !defined(WTF_ALLOW_LEGACY_GC_WEAKREF_FOR_WEBKIT_ADDITIONS)
+    static_assert(!WTF::IsGCAllocatedType<std::remove_cv_t<T>>::value, "RefPtr<T> cannot be used with GC-allocated types; use raw T* on stack, GCMember<T> in GC objects, GCPersistent<T> in non-GC objects, or GCWeak<T>.");
+#endif
+
     ALWAYS_INLINE constexpr RefPtr() : m_ptr(nullptr) { }
     ALWAYS_INLINE constexpr RefPtr(std::nullptr_t) : m_ptr(nullptr) { }
-    ALWAYS_INLINE RefPtr(T* ptr) : m_ptr(RefDerefTraits::refIfNotNull(ptr)) { }
-    ALWAYS_INLINE RefPtr(T& ptr) : m_ptr(&RefDerefTraits::ref(ptr)) { }
+    ALWAYS_INLINE RefPtr(T* ptr)
+        : m_ptr(RefDerefTraits::refIfNotNull(ptr))
+    {
+#if !defined(WTF_ALLOW_LEGACY_GC_WEAKREF_FOR_WEBKIT_ADDITIONS)
+        if constexpr (requires { sizeof(std::remove_cv_t<T>); })
+            static_assert(!WTF::HasGCAllocatedMarker<T>, "RefPtr<T> cannot be used with GC-allocated types; use raw T* on stack, GCMember<T> in GC objects, GCPersistent<T> in non-GC objects, or GCWeak<T>.");
+#endif
+    }
+    ALWAYS_INLINE RefPtr(T& ptr)
+        : m_ptr(&RefDerefTraits::ref(ptr))
+    {
+#if !defined(WTF_ALLOW_LEGACY_GC_WEAKREF_FOR_WEBKIT_ADDITIONS)
+        if constexpr (requires { sizeof(std::remove_cv_t<T>); })
+            static_assert(!WTF::HasGCAllocatedMarker<T>, "RefPtr<T> cannot be used with GC-allocated types; use raw T* on stack, GCMember<T> in GC objects, GCPersistent<T> in non-GC objects, or GCWeak<T>.");
+#endif
+    }
     // FIXME: Remove this suppression once rdar://190192936 is fixed.
     SUPPRESS_FORWARD_DECL_ARG ALWAYS_INLINE RefPtr(const RefPtr& o) : m_ptr(RefDerefTraits::refIfNotNull(PtrTraits::unwrap(o.m_ptr))) { }
     template<typename X, typename Y, typename Z> RefPtr(const RefPtr<X, Y, Z>& o) : m_ptr(RefDerefTraits::refIfNotNull(PtrTraits::unwrap(o.get()))) { }
@@ -116,10 +134,24 @@ public:
     static T* hashTableEmptyValue() { return nullptr; }
 
     // FIXME: Remove this suppression once rdar://190192936 is fixed.
-    ALWAYS_INLINE ~RefPtr() { SUPPRESS_FORWARD_DECL_ARG RefDerefTraits::derefIfNotNull(PtrTraits::exchange(m_ptr, nullptr)); }
+    ALWAYS_INLINE ~RefPtr()
+    {
+#if !defined(WTF_ALLOW_LEGACY_GC_WEAKREF_FOR_WEBKIT_ADDITIONS)
+        if constexpr (requires { sizeof(std::remove_cv_t<T>); })
+            static_assert(!WTF::HasGCAllocatedMarker<T>, "RefPtr<T> cannot be used with GC-allocated types; use raw T* on stack, GCMember<T> in GC objects, GCPersistent<T> in non-GC objects, or GCWeak<T>.");
+#endif
+        SUPPRESS_FORWARD_DECL_ARG RefDerefTraits::derefIfNotNull(PtrTraits::exchange(m_ptr, nullptr));
+    }
 
-    T* get() const LIFETIME_BOUND { return PtrTraits::unwrap(m_ptr); }
-    operator T*() const LIFETIME_BOUND { return PtrTraits::unwrap(m_ptr); }
+    T* get() const LIFETIME_BOUND
+    {
+#if !defined(WTF_ALLOW_LEGACY_GC_WEAKREF_FOR_WEBKIT_ADDITIONS)
+        if constexpr (requires { sizeof(std::remove_cv_t<T>); })
+            static_assert(!WTF::HasGCAllocatedMarker<T>, "RefPtr<T> cannot be used with GC-allocated types; use raw T* on stack, GCMember<T> in GC objects, GCPersistent<T> in non-GC objects, or GCWeak<T>.");
+#endif
+        return PtrTraits::unwrap(m_ptr);
+    }
+    operator T*() const LIFETIME_BOUND { return get(); }
 
     Ref<T> releaseNonNull() { ASSERT(m_ptr); Ref<T> tmp(adoptRef(*m_ptr)); m_ptr = nullptr; return tmp; }
 
@@ -155,7 +187,14 @@ private:
     friend bool operator==(const RefPtr<T1, U, V>&, X*);
 
     enum AdoptTag { Adopt };
-    RefPtr(T* ptr, AdoptTag) : m_ptr(ptr) { }
+    RefPtr(T* ptr, AdoptTag)
+        : m_ptr(ptr)
+    {
+#if !defined(WTF_ALLOW_LEGACY_GC_WEAKREF_FOR_WEBKIT_ADDITIONS)
+        if constexpr (requires { sizeof(std::remove_cv_t<T>); })
+            static_assert(!WTF::HasGCAllocatedMarker<T>, "RefPtr<T> cannot be used with GC-allocated types; use raw T* on stack, GCMember<T> in GC objects, GCPersistent<T> in non-GC objects, or GCWeak<T>.");
+#endif
+    }
 
     typename PtrTraits::StorageType m_ptr;
 } SWIFT_SELF_CONTAINED;

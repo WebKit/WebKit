@@ -89,6 +89,9 @@ public:
 
     ScriptExecutionContext* scriptExecutionContext() const;
 
+    inline JSC::Structure* exposedGCStructure(unsigned gcTypeIndex) const;
+    inline void setExposedGCStructure(unsigned gcTypeIndex, JSC::Structure&);
+
     static String codeForEval(JSC::JSGlobalObject*, JSC::JSValue);
     static bool canCompileStrings(JSC::JSGlobalObject*, JSC::CompilationType, String, const JSC::ArgList&);
     static JSC::Structure* trustedScriptStructure(JSC::JSGlobalObject*);
@@ -155,6 +158,7 @@ protected:
 
     JSDOMStructureMap m_structures WTF_GUARDED_BY_LOCK(m_gcLock);
     DOMGuardedObjectSet m_guardedObjects WTF_GUARDED_BY_LOCK(m_gcLock);
+    Vector<JSC::Structure*> m_exposedGCStructures;
     const UniqueRef<DOMConstructors> m_constructors;
 
     const Ref<DOMWrapperWorld> m_world;
@@ -182,6 +186,21 @@ private:
     // Keys are kept alive by the matching slot in m_jsHandles, so an address here is never stale.
     HashMap<JSC::JSObject*, JSHandleIdentifier> m_jsHandleIdentifiers WTF_GUARDED_BY_LOCK(m_gcLock);
 };
+
+inline JSC::Structure* JSDOMGlobalObject::exposedGCStructure(unsigned gcTypeIndex) const
+{
+    if (gcTypeIndex - 1 < m_exposedGCStructures.size()) [[likely]]
+        return m_exposedGCStructures[gcTypeIndex - 1];
+    return nullptr;
+}
+
+inline void JSDOMGlobalObject::setExposedGCStructure(unsigned gcTypeIndex, JSC::Structure& structure)
+{
+    ASSERT(gcTypeIndex);
+    while (m_exposedGCStructures.size() < gcTypeIndex)
+        m_exposedGCStructures.append(nullptr);
+    m_exposedGCStructures[gcTypeIndex - 1] = &structure;
+}
 
 JSDOMGlobalObject* toJSDOMGlobalObject(ScriptExecutionContext&, DOMWrapperWorld&);
 WEBCORE_EXPORT JSDOMGlobalObject& callerGlobalObject(JSC::JSGlobalObject&, JSC::CallFrame*);

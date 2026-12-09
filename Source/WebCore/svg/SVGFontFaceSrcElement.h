@@ -26,10 +26,9 @@ namespace WebCore {
 class CSSValueList;
 
 class SVGFontFaceSrcElement final : public SVGElement {
-    WTF_MAKE_TZONE_ALLOCATED(SVGFontFaceSrcElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGFontFaceSrcElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGFontFaceSrcElement);
 public:
-    static Ref<SVGFontFaceSrcElement> create(const QualifiedName&, Document&);
+    static SVGFontFaceSrcElement& create(const QualifiedName&, Document&);
 
     Ref<CSSValueList> createSrcValue() const;
     

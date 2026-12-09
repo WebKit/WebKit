@@ -264,9 +264,9 @@ bool InputType::shouldSaveAndRestoreFormControlState() const
 FormControlState InputType::saveFormControlState() const
 {
     ASSERT(element());
-    Ref input = *element();
-    AtomString currentValue { input->value().get() };
-    if (currentValue == input->attributeWithoutSynchronization(valueAttr))
+    auto& input = *element();
+    AtomString currentValue { input.value().get() };
+    if (currentValue == input.attributeWithoutSynchronization(valueAttr))
         return { };
     return { { currentValue } };
 }
@@ -274,22 +274,22 @@ FormControlState InputType::saveFormControlState() const
 void InputType::restoreFormControlState(const FormControlState& state)
 {
     ASSERT(element());
-    protect(element())->setValue(state[0]);
+    element()->setValue(state[0]);
 }
 
 bool InputType::isFormDataAppendable() const
 {
     ASSERT(element());
     // There is no form data unless there's a name for non-image types.
-    return !protect(element())->name().isEmpty();
+    return !element()->name().isEmpty();
 }
 
 bool InputType::appendFormData(DOMFormData& formData) const
 {
     ASSERT(element());
     // Always successful.
-    Ref input = *element();
-    formData.append(input->name(), input->value());
+    auto& input = *element();
+    formData.append(input.name(), input.value());
     return true;
 }
 
@@ -531,8 +531,8 @@ String InputType::valueMissingText() const
 String InputType::validationMessage() const
 {
     ASSERT(element());
-    Ref element = *this->element();
-    String value = element->value();
+    auto& element = *this->element();
+    String value = element.value();
 
     // The order of the following checks is meaningful. e.g. We'd like to show the
     // badInput message even if the control has other validation errors.
@@ -546,17 +546,17 @@ String InputType::validationMessage() const
         return typeMismatchText();
 
     if (patternMismatch(value)) {
-        auto title = element->attributeWithoutSynchronization(HTMLNames::titleAttr).string().trim(isASCIIWhitespace).simplifyWhiteSpace(isASCIIWhitespace);
+        auto title = element.attributeWithoutSynchronization(HTMLNames::titleAttr).string().trim(isASCIIWhitespace).simplifyWhiteSpace(isASCIIWhitespace);
         if (title.isEmpty())
             return validationMessagePatternMismatchText();
         return validationMessagePatternMismatchText(title);
     }
 
-    if (element->tooShort())
-        return validationMessageTooShortText(value.length(), element->minLength());
+    if (element.tooShort())
+        return validationMessageTooShortText(value.length(), element.minLength());
 
-    if (element->tooLong())
-        return validationMessageTooLongText(value.length(), element->effectiveMaxLength());
+    if (element.tooLong())
+        return validationMessageTooLongText(value.length(), element.effectiveMaxLength());
 
     if (!isSteppable())
         return emptyString();
@@ -620,13 +620,13 @@ bool InputType::shouldSubmitImplicitly(Event& event)
 RenderPtr<RenderElement> InputType::createInputRenderer(UniqueRef<Style::ComputedStyle>&& style)
 {
     ASSERT(element());
-    return RenderPtr<RenderElement>(RenderElement::createFor(*protect(element()), WTF::move(style)));
+    return RenderPtr<RenderElement>(RenderElement::createFor(*element(), WTF::move(style)));
 }
 
 void InputType::blur()
 {
     ASSERT(element());
-    protect(element())->defaultBlur();
+    element()->defaultBlur();
 }
 
 void InputType::createShadowSubtree()
@@ -636,7 +636,7 @@ void InputType::createShadowSubtree()
 void InputType::removeShadowSubtree()
 {
     ASSERT(element());
-    RefPtr root = element()->userAgentShadowRoot();
+    auto* root = element()->userAgentShadowRoot();
     if (!root)
         return;
 
@@ -680,9 +680,9 @@ DateComponentsType InputType::dateType() const
 void InputType::dispatchSimulatedClickIfActive(KeyboardEvent& event) const
 {
     ASSERT(element());
-    Ref element = *this->element();
-    if (element->active())
-        element->dispatchSimulatedClick(&event);
+    auto& element = *this->element();
+    if (element.active())
+        element.dispatchSimulatedClick(&event);
     event.setDefaultHandled();
 }
 
@@ -707,14 +707,14 @@ bool InputType::hasCustomFocusLogic() const
 bool InputType::isKeyboardFocusable(const FocusEventData& focusEventData) const
 {
     ASSERT(element());
-    Ref element = *this->element();
-    return !element->isReadOnly() && element->isTextFormControlKeyboardFocusable(focusEventData);
+    auto& element = *this->element();
+    return !element.isReadOnly() && element.isTextFormControlKeyboardFocusable(focusEventData);
 }
 
 bool InputType::isMouseFocusable() const
 {
     ASSERT(element());
-    return protect(element())->isTextFormControlMouseFocusable();
+    return element()->isTextFormControlMouseFocusable();
 }
 
 bool InputType::shouldUseInputMethod() const
@@ -733,7 +733,7 @@ void InputType::handleBlurEvent()
 bool InputType::accessKeyAction(bool)
 {
     ASSERT(element());
-    protect(element())->focus({ { }, { }, SelectionRestorationMode::SelectAll });
+    element()->focus({ { }, { }, SelectionRestorationMode::SelectAll });
     return false;
 }
 
@@ -791,7 +791,7 @@ bool InputType::storesValueSeparateFromAttribute()
 
 void InputType::setValue(const String& sanitizedValue, bool valueChanged, TextFieldEventBehavior eventBehavior, TextControlSetValueSelection)
 {
-    RefPtr element = this->element();
+    auto* element = this->element();
     ASSERT(element);
     if (!valueChanged) {
         element->setValueInternal(sanitizedValue, eventBehavior);
@@ -824,7 +824,7 @@ void InputType::setValue(const String& sanitizedValue, bool valueChanged, TextFi
         break;
     }
 
-    if (CheckedPtr cache = protect(element->document())->existingAXObjectCache())
+    if (CheckedPtr cache = element->document().existingAXObjectCache())
         cache->valueChanged(*element);
 }
 
@@ -836,7 +836,7 @@ String InputType::localizeValue(const String& proposedValue) const
 String InputType::visibleValue() const
 {
     ASSERT(element());
-    return protect(element())->value();
+    return element()->value();
 }
 
 bool InputType::isEmptyValue() const
@@ -988,13 +988,13 @@ ExceptionOr<void> InputType::applyStep(int count, AnyStepHandling anyStepHandlin
         return { };
 
     ASSERT(element());
-    Ref element = *this->element();
-    const Decimal current = parseToNumber(element->value(), 0);
+    auto& element = *this->element();
+    const Decimal current = parseToNumber(element.value(), 0);
     Decimal base = stepRange.stepBase();
     Decimal step = stepRange.step();
     Decimal newValue = current;
 
-    const AtomString& stepString = element->getAttribute(HTMLNames::stepAttr);
+    const AtomString& stepString = element.getAttribute(HTMLNames::stepAttr);
 
     if (!equalLettersIgnoringASCIICase(stepString, "any"_s) && stepRange.stepMismatch(current)) {
         // Snap-to-step / clamping steps
@@ -1046,7 +1046,7 @@ ExceptionOr<void> InputType::applyStep(int count, AnyStepHandling anyStepHandlin
     if (result.hasException() || !this->element())
         return result;
 
-    if (CheckedPtr cache = protect(element->document())->existingAXObjectCache())
+    if (CheckedPtr cache = element.document().existingAXObjectCache())
         cache->valueChanged(element);
 
     return result;
@@ -1133,15 +1133,15 @@ void InputType::stepUpOrDown(StepDirection direction)
         sign = 0;
 
     ASSERT(element());
-    Ref element = *this->element();
+    auto& element = *this->element();
 
-    Ref beforeInputEvent = InputEvent::create(eventNames().beforeinputEvent, emptyString(), Event::IsCancelable::Yes,
-        element->document().windowProxy(), { }, nullptr, { }, 0, IsInputMethodComposing::No);
-    element->dispatchEvent(beforeInputEvent);
-    if (beforeInputEvent->defaultPrevented() || !element->document().frame())
+    auto& beforeInputEvent = InputEvent::create(eventNames().beforeinputEvent, emptyString(), Event::IsCancelable::Yes,
+        element.document().windowProxy(), { }, nullptr, { }, 0, IsInputMethodComposing::No);
+    element.dispatchEvent(beforeInputEvent);
+    if (beforeInputEvent.defaultPrevented() || !element.document().frame())
         return;
 
-    String currentStringValue = element->value();
+    String currentStringValue = element.value();
     Decimal current = parseToNumberOrNaN(currentStringValue);
     if (!current.isFinite()) {
         current = defaultValueForStepUp();
@@ -1155,7 +1155,7 @@ void InputType::stepUpOrDown(StepDirection direction)
     if ((sign > 0 && current < stepRange.minimum()) || (sign < 0 && current > stepRange.maximum()))
         setValueAsDecimal(sign > 0 ? stepRange.minimum() : stepRange.maximum(), DispatchInputAndChangeEvent);
     else {
-        if (stepMismatch(element->value())) {
+        if (stepMismatch(element.value())) {
             ASSERT(!step.isZero());
             const Decimal base = stepRange.stepBase();
             Decimal newValue;
@@ -1177,12 +1177,12 @@ void InputType::stepUpOrDown(StepDirection direction)
     }
 }
 
-RefPtr<TextControlInnerTextElement> InputType::innerTextElement() const
+TextControlInnerTextElement* InputType::innerTextElement() const
 {
     return nullptr;
 }
 
-RefPtr<TextControlInnerTextElement> InputType::innerTextElementCreatingShadowSubtreeIfNeeded()
+TextControlInnerTextElement* InputType::innerTextElementCreatingShadowSubtreeIfNeeded()
 {
     createShadowSubtreeIfNeeded();
     return innerTextElement();
@@ -1191,7 +1191,7 @@ RefPtr<TextControlInnerTextElement> InputType::innerTextElementCreatingShadowSub
 String InputType::resultForDialogSubmit() const
 {
     ASSERT(element());
-    return protect(element())->value();
+    return element()->value();
 }
 
 void InputType::createShadowSubtreeIfNeeded()
@@ -1200,7 +1200,7 @@ void InputType::createShadowSubtreeIfNeeded()
         return;
     // FIXME: Remove protectedThis once all the callsites protect InputType.
     Ref protectedThis { *this };
-    protect(element())->ensureUserAgentShadowRoot();
+    element()->ensureUserAgentShadowRoot();
     m_hasCreatedShadowSubtree = true;
     createShadowSubtree();
 }
@@ -1211,7 +1211,7 @@ bool InputType::hasTouchEventHandler() const
 #if ENABLE(IOS_TOUCH_EVENTS)
     if (isSwitch()) {
         ASSERT(element());
-        return !protect(element())->isDisabledFormControl();
+        return !element()->isDisabledFormControl();
     }
 #else
     if (isRangeControl())
@@ -1223,10 +1223,10 @@ bool InputType::hasTouchEventHandler() const
 
 Decimal InputType::findStepBase(const Decimal& defaultValue) const
 {
-    Ref element = *this->element();
-    Decimal stepBase = parseToNumber(element->attributeWithoutSynchronization(minAttr), Decimal::nan());
+    auto& element = *this->element();
+    Decimal stepBase = parseToNumber(element.attributeWithoutSynchronization(minAttr), Decimal::nan());
     if (!stepBase.isFinite())
-        stepBase = parseToNumber(element->attributeWithoutSynchronization(valueAttr), defaultValue);
+        stepBase = parseToNumber(element.attributeWithoutSynchronization(valueAttr), defaultValue);
     return stepBase;
 }
 

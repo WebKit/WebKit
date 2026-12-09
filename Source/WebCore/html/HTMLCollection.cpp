@@ -24,7 +24,9 @@
 #include "HTMLCollection.h"
 
 #include "CachedHTMLCollectionInlines.h"
+#include "EmptyHTMLCollection.h"
 #include "HTMLNames.h"
+#include "JSHTMLCollection.h"
 #include "NodeRareDataInlines.h"
 #include <wtf/TZoneMallocInlines.h>
 
@@ -33,7 +35,7 @@ namespace WebCore {
 using namespace HTMLNames;
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(CollectionNamedElementCache);
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLCollection);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL_WITH_WRAPPER(EmptyHTMLCollection, HTMLCollection);
 
 inline auto HTMLCollection::rootTypeFromCollectionType(CollectionType type) -> RootType
 {
@@ -117,7 +119,7 @@ HTMLCollection::HTMLCollection(ContainerNode& ownerNode, CollectionType type)
     : m_collectionType(static_cast<unsigned>(type))
     , m_invalidationType(static_cast<unsigned>(invalidationTypeExcludingIdAndNameAttributes(type)))
     , m_rootType(static_cast<unsigned>(rootTypeFromCollectionType(type)))
-    , m_ownerNode(ownerNode)
+    , m_ownerNode(*this, &ownerNode)
 {
     ASSERT(m_rootType == static_cast<unsigned>(rootTypeFromCollectionType(type)));
     ASSERT(m_invalidationType == static_cast<unsigned>(invalidationTypeExcludingIdAndNameAttributes(type)));
@@ -127,21 +129,7 @@ HTMLCollection::HTMLCollection(ContainerNode& ownerNode, CollectionType type)
 HTMLCollection::~HTMLCollection()
 {
     if (hasNamedElementCache())
-        document().collectionWillClearIdNameMap(*this);
-
-    // HTMLNameCollection & ClassCollection remove cache by themselves.
-    // FIXME: We need a cleaner way to handle this.
-    switch (type()) {
-    case CollectionType::ByClass:
-    case CollectionType::ByTag:
-    case CollectionType::ByHTMLTag:
-    case CollectionType::WindowNamedItems:
-    case CollectionType::DocumentNamedItems:
-    case CollectionType::DocumentAllNamedItems:
-        break;
-    default:
-        ownerNode().nodeLists()->removeCachedCollection(this);
-    }
+        releaseNodeListInvalidationCountAfterSweep(m_documentOfValidCache, NodeListInvalidationType::InvalidateOnIdNameAttrChange);
 }
 
 void HTMLCollection::invalidateCacheForDocument(Document& document)
@@ -168,13 +156,17 @@ Element* HTMLCollection::namedItemSlow(const AtomString& name) const
     ASSERT(m_namedElementCache);
 
     if (auto* idResults = m_namedElementCache->findElementsWithId(name)) {
-        if (idResults->size())
-            return idResults->at(0).ptr();
+        for (auto& element : *idResults) {
+            if (auto* ptr = element.get())
+                return ptr;
+        }
     }
 
     if (auto* nameResults = m_namedElementCache->findElementsWithName(name)) {
-        if (nameResults->size())
-            return nameResults->at(0).ptr();
+        for (auto& element : *nameResults) {
+            if (auto* ptr = element.get())
+                return ptr;
+        }
     }
 
     return nullptr;
@@ -213,11 +205,11 @@ void HTMLCollection::updateNamedElementCache() const
 
     unsigned size = length();
     for (unsigned i = 0; i < size; ++i) {
-        Ref element = *item(i);
-        auto& id = element->getIdAttribute();
+        auto& element = *item(i);
+        auto& id = element.getIdAttribute();
         if (!id.isEmpty())
-            cache->appendToIdCache(id, element.get());
-        RefPtr htmlElement = dynamicDowncast<HTMLElement>(element);
+            cache->appendToIdCache(id, element);
+        auto* htmlElement = dynamicDowncast<HTMLElement>(element);
         if (!htmlElement)
             continue;
         auto& name = htmlElement->getNameAttribute();
@@ -228,13 +220,13 @@ void HTMLCollection::updateNamedElementCache() const
     setNamedItemCache(WTF::move(cache));
 }
 
-Vector<Ref<Element>> HTMLCollection::namedItems(const AtomString& name) const
+GCRootedVector<Element*> HTMLCollection::namedItems(const AtomString& name) const
 {
     assertIsOwnerThread();
     // FIXME: This non-virtual function can't possibly be doing the correct thing for
     // any derived class that overrides the virtual namedItem function.
 
-    Vector<Ref<Element>> elements;
+    GCRootedVector<Element*> elements;
 
     if (name.isEmpty())
         return elements;
@@ -248,14 +240,16 @@ Vector<Ref<Element>> HTMLCollection::namedItems(const AtomString& name) const
     elements.reserveInitialCapacity((elementsWithId ? elementsWithId->size() : 0) + (elementsWithName ? elementsWithName->size() : 0));
 
     if (elementsWithId) {
-        elements.appendContainerWithMapping(*elementsWithId, [](auto& element) {
-            return Ref { element.get() };
-        });
+        for (auto& weakElement : *elementsWithId) {
+            if (auto* element = weakElement.get())
+                elements.append(element);
+        }
     }
     if (elementsWithName) {
-        elements.appendContainerWithMapping(*elementsWithName, [](auto& element) {
-            return Ref { element.get() };
-        });
+        for (auto& weakElement : *elementsWithName) {
+            if (auto* element = weakElement.get())
+                elements.append(element);
+        }
     }
 
     return elements;

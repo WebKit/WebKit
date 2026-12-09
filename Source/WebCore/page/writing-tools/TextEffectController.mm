@@ -83,7 +83,7 @@ void TextEffectController::removeAllTextEffects()
 
 void TextEffectController::updateUnderlyingTextVisibilityForTextEffectID(const WTF::UUID& uuid, bool visible, CompletionHandler<void()>&& completionHandler)
 {
-    RefPtr document = this->document();
+    auto* document = this->document();
     if (!document) {
         ASSERT_NOT_REACHED();
         completionHandler();
@@ -115,7 +115,7 @@ void TextEffectController::createTextIndicatorForTextEffectID(const WTF::UUID& u
     completionHandler(createTextIndicatorForRange(*range));
 }
 
-RefPtr<Document> TextEffectController::document() const
+Document* TextEffectController::document() const
 {
     if (!m_page) {
         ASSERT_NOT_REACHED();
@@ -128,7 +128,7 @@ RefPtr<Document> TextEffectController::document() const
         return nullptr;
     }
 
-    return frame->document();
+    return WTF::getPtr(frame->document());
 }
 
 std::optional<SimpleRange> TextEffectController::rangeForTextEffectID(const WTF::UUID& uuid) const
@@ -156,7 +156,7 @@ RefPtr<TextIndicator> TextEffectController::createTextIndicatorForRange(const Si
 
 void TextEffectController::removeTransparentMarkersForTextEffectID(const WTF::UUID& uuid)
 {
-    RefPtr document = this->document();
+    auto* document = this->document();
     if (!document) {
         ASSERT_NOT_REACHED();
         return;

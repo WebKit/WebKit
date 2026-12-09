@@ -368,7 +368,7 @@ bool ElementRuleCollector::matchesAnyAuthorRules()
 void ElementRuleCollector::matchUserAgentPartRules(DeclarationOrigin origin)
 {
     ASSERT(element().isInShadowTree());
-    RefPtr shadowRoot = element().containingShadowRoot();
+    auto* shadowRoot = element().containingShadowRoot();
     if (!shadowRoot || shadowRoot->mode() != ShadowRootMode::UserAgent)
         return;
 
@@ -392,15 +392,15 @@ void ElementRuleCollector::matchWebVTTEmbeddedStyleRules()
         return;
 
     RefPtr embeddedStyle = [&] -> const Style::RuleSet* {
-        RefPtr cueBox = lineageOfType<TextTrackCueBox>(element()).first();
+        auto* cueBox = lineageOfType<TextTrackCueBox>(element()).first();
         if (!cueBox)
             return nullptr;
 
-        RefPtr cue = cueBox->getCue();
+        auto* cue = cueBox->getCue();
         if (!cue)
             return nullptr;
 
-        RefPtr track = cue->track();
+        auto* track = cue->track();
         if (!track)
             return nullptr;
 
@@ -440,7 +440,7 @@ void ElementRuleCollector::matchHostPseudoClassRules(DeclarationOrigin origin)
 
 void ElementRuleCollector::matchSlottedPseudoElementRules(DeclarationOrigin origin)
 {
-    RefPtr slot = element().assignedSlot();
+    auto* slot = element().assignedSlot();
     auto styleScopeOrdinal = ScopeOrdinal::FirstSlot;
 
     for (; slot && styleScopeOrdinal < ScopeOrdinal::SlotLimit; slot = slot->assignedSlot(), ++styleScopeOrdinal) {
@@ -464,8 +464,8 @@ void ElementRuleCollector::matchPartPseudoElementRules(DeclarationOrigin origin)
 
     bool isUserAgentPart = element().containingShadowRoot()->mode() == ShadowRootMode::UserAgent && !element().userAgentPart().isNull();
 
-    Ref partMatchingElement = isUserAgentPart ? *element().shadowHost() : element();
-    if (partMatchingElement->partNames().isEmpty() || !partMatchingElement->isInShadowTree())
+    auto& partMatchingElement = isUserAgentPart ? *element().shadowHost() : element();
+    if (partMatchingElement.partNames().isEmpty() || !partMatchingElement.isInShadowTree())
         return;
 
     matchPartPseudoElementRulesForScope(partMatchingElement, origin);
@@ -473,7 +473,7 @@ void ElementRuleCollector::matchPartPseudoElementRules(DeclarationOrigin origin)
 
 void ElementRuleCollector::matchPartPseudoElementRulesForScope(const Element& partMatchingElement, DeclarationOrigin origin)
 {
-    RefPtr element = &partMatchingElement;
+    const Element* element = &partMatchingElement;
     auto styleScopeOrdinal = ScopeOrdinal::Element;
 
     for (; element && styleScopeOrdinal > ScopeOrdinal::ContainingHostLimit; element = element->shadowHost(), --styleScopeOrdinal) {
@@ -491,7 +491,7 @@ void ElementRuleCollector::matchPartPseudoElementRulesForScope(const Element& pa
         collectMatchingRulesForList(&hostRules->partPseudoElementRules(), *hostRules, scopeMatchRequest);
 
         // Element may only be exposed to styling from enclosing scopes via exportparts attributes.
-        if (element != &partMatchingElement && protect(element->shadowRoot())->partMappings().isEmpty())
+        if (element != &partMatchingElement && element->shadowRoot()->partMappings().isEmpty())
             break;
     }
 }
@@ -502,11 +502,11 @@ void ElementRuleCollector::matchSlottedPseudoElementRulesInUserAgentShadowTree(D
     if (!element().isInUserAgentShadowTree())
         return;
 
-    RefPtr host = element().shadowHost();
+    auto* host = element().shadowHost();
     if (!host)
         return;
 
-    RefPtr slot = host->assignedSlot();
+    auto* slot = host->assignedSlot();
     auto styleScopeOrdinal = ScopeOrdinal::FirstSlot;
 
     for (; slot && styleScopeOrdinal < ScopeOrdinal::SlotLimit; slot = slot->assignedSlot(), ++styleScopeOrdinal) {
@@ -655,12 +655,12 @@ inline bool ElementRuleCollector::ruleMatches(const RuleData& ruleData, unsigned
         context.setRequestedPseudoElement(pseudoElementIdentifier);
         context.scrollbarState = m_pseudoElementRequest->scrollbarState();
         if (isNamedViewTransitionPseudoElement(pseudoElementIdentifier))
-            context.classList = classListForNamedViewTransitionPseudoElement(protect(element().document()), pseudoElementIdentifier.nameOrPart);
+            context.classList = classListForNamedViewTransitionPseudoElement(element().document(), pseudoElementIdentifier.nameOrPart);
     }
     context.styleScopeOrdinal = styleScopeOrdinal;
     context.selectorMatchingState = m_selectorMatchingState;
     if (scopingRoot) {
-        context.scope = scopingRoot->scopingRoot;
+        context.scope = scopingRoot->scopingRoot.get();
         context.scopingRootMatchesVisited = scopingRoot->matchesVisited;
     }
 
@@ -798,7 +798,7 @@ std::pair<bool, std::optional<Vector<ElementRuleCollector::ScopingRootWithDistan
 
         auto findScopingRoots = [&](const auto& selectorList) {
             unsigned distance = 0;
-            RefPtr ancestor = &element();
+            const Element* ancestor = &element();
             bool shadowHostCrossed = false;
             // Scope root traversal normally stops at shadow boundaries so document-scoped rules don't
             // leak into shadow trees. However, slotted elements live in the light DOM, so the traversal
@@ -817,7 +817,7 @@ std::pair<bool, std::optional<Vector<ElementRuleCollector::ScopingRootWithDistan
                         if (previousScopingRoot) {
                             if (distance > previousScopingRoot->distance)
                                 return;
-                            subContext.scope = previousScopingRoot->scopingRoot;
+                            subContext.scope = previousScopingRoot->scopingRoot.get();
                         }
                         // Reset visited flag for each scoping root evaluation
                         subContext.scopingRootMatchesVisited = false;
@@ -849,7 +849,7 @@ std::pair<bool, std::optional<Vector<ElementRuleCollector::ScopingRootWithDistan
             auto match = [&] (const auto* scopingRoot, const auto& selector) {
                 auto subContext = context;
                 subContext.scope = scopingRoot;
-                CheckedPtr ancestor = &element();
+                const auto* ancestor = &element();
                 while (ancestor) {
                     auto match = checker.match(selector, *ancestor, subContext);
                     if (match)
@@ -908,24 +908,27 @@ std::pair<bool, std::optional<Vector<ElementRuleCollector::ScopingRootWithDistan
                     scopingRoots.append({ scopingRoot, distance });
                 };
 
-                CheckedPtr owner = client->ownerNode();
+                auto* owner = client->ownerNode();
                 if (owner) {
                     // Regular stylesheet with owner node (e.g., <style> element).
                     // Find the parent node of the <style>.
-                    CheckedPtr implicitParentNode = owner->parentOrShadowHostElement();
+                    auto* implicitParentNode = owner->parentOrShadowHostElement();
                     if (!implicitParentNode)
                         return;
-                    addScopingRootWithDistance(implicitParentNode.get());
+                    addScopingRootWithDistance(implicitParentNode);
                 } else {
                     // Constructed stylesheet without owner node.
                     // Use the shadow host as scoping root for adopting shadow roots, and the document itself for adopting documents.
-                    for (CheckedRef adoptingTreeScope : client->adoptingTreeScopes()) {
-                        if (CheckedPtr shadowRoot = dynamicDowncast<ShadowRoot>(adoptingTreeScope)) {
-                            CheckedPtr shadowHost = shadowRoot->host();
+                    for (auto& weakAdoptingTreeScope : client->adoptingTreeScopes()) {
+                        auto* adoptingTreeScope = weakAdoptingTreeScope.get();
+                        if (!adoptingTreeScope)
+                            continue;
+                        if (auto* shadowRoot = dynamicDowncast<ShadowRoot>(adoptingTreeScope)) {
+                            auto* shadowHost = shadowRoot->host();
                             if (shadowHost && &shadowHost->document() == &this->element().document())
-                                addScopingRootWithDistance(shadowHost.get());
-                        } else if (adoptingTreeScope.ptr() == &this->element().document())
-                            addScopingRootWithDistance(adoptingTreeScope.ptr());
+                                addScopingRootWithDistance(shadowHost);
+                        } else if (adoptingTreeScope == &this->element().document())
+                            addScopingRootWithDistance(adoptingTreeScope);
                     }
                 }
             };

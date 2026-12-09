@@ -65,7 +65,7 @@ void ResizeObservation::resetObservationSize()
 
 auto ResizeObservation::computeObservedSizes() const -> std::optional<BoxSizes>
 {
-    if (RefPtr svg = dynamicDowncast<SVGElement>(target())) {
+    if (auto* svg = dynamicDowncast<SVGElement>(target())) {
         if (svg->hasAssociatedSVGLayoutBox()) {
             LayoutSize size;
             if (auto svgRect = svg->getBoundingBox()) {
@@ -76,7 +76,7 @@ auto ResizeObservation::computeObservedSizes() const -> std::optional<BoxSizes>
         }
     }
 
-    if (RefPtr target = m_target) {
+    if (auto* target = m_target.get()) {
         if (CheckedPtr box = target->renderBox()) {
             if (box->isSkippedContent())
                 return std::nullopt;
@@ -93,7 +93,7 @@ auto ResizeObservation::computeObservedSizes() const -> std::optional<BoxSizes>
 
 LayoutPoint ResizeObservation::computeTargetLocation() const
 {
-    if (RefPtr target = m_target; target && !target->isSVGElement()) {
+    if (auto* target = m_target.get(); target && !target->isSVGElement()) {
         if (CheckedPtr box = target->renderBox())
             return LayoutPoint(box->paddingLeft(), box->paddingTop());
     }

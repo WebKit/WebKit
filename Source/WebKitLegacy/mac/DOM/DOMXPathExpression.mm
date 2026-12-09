@@ -58,7 +58,7 @@
         return nullptr;
 
     WebCore::JSMainThreadNullState state;
-    return kit(raiseOnDOMError(IMPL->evaluate(protect(*core(contextNode)), type, protect(core(inResult)))).ptr());
+    return kit(&raiseOnDOMError(IMPL->evaluate(*core(contextNode), type, core(inResult))));
 }
 
 @end

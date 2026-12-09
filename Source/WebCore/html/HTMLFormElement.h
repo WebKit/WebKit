@@ -25,6 +25,8 @@
 
 #include <WebCore/FormState.h>
 #include <WebCore/FormSubmission.h>
+#include <WebCore/GCRootedContainers.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/HTMLElement.h>
 #include <WebCore/RadioButtonGroups.h>
 #include <memory>
@@ -42,22 +44,22 @@ class HTMLImageElement;
 class ValidatedFormListedElement;
 
 class HTMLFormElement final : public HTMLElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLFormElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLFormElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLFormElement);
 public:
-    static Ref<HTMLFormElement> create(Document&);
-    static Ref<HTMLFormElement> create(const QualifiedName&, Document&);
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
+    static HTMLFormElement& create(Document&);
+    static HTMLFormElement& create(const QualifiedName&, Document&);
     virtual ~HTMLFormElement();
 
-    Ref<HTMLFormControlsCollection> elements();
-    WEBCORE_EXPORT Ref<HTMLCollection> elementsForNativeBindings();
-    Vector<Ref<Element>> namedElements(const AtomString&);
+    HTMLFormControlsCollection& elements();
+    WEBCORE_EXPORT HTMLCollection& elementsForNativeBindings();
+    GCRootedVector<Element*> namedElements(const AtomString&);
     bool isSupportedPropertyName(const AtomString&);
 
     bool isSupportedPropertyIndex(unsigned index) { return index < length(); }
     WEBCORE_EXPORT unsigned length();
     HTMLElement* item(unsigned index);
-    std::optional<Variant<Ref<RadioNodeList>, Ref<Element>>> namedItem(const AtomString&);
+    std::optional<Variant<GCPersistent<RadioNodeList>, GCPersistent<Element>>> namedItem(const AtomString&);
     NODELETE Vector<AtomString> supportedPropertyNames() const;
 
     String enctype() const { return m_attributes.encodingType(); }
@@ -111,16 +113,16 @@ public:
 
     RadioButtonGroups& radioButtonGroups() LIFETIME_BOUND { return m_radioButtonGroups; }
 
-    NODELETE WEBCORE_EXPORT const Vector<WeakPtr<HTMLElement, WeakPtrImplWithEventTargetData>>& unsafeListedElements() const LIFETIME_BOUND;
-    WEBCORE_EXPORT Vector<Ref<FormListedElement>> copyListedElementsVector() const;
-    Vector<Ref<ValidatedFormListedElement>> copyValidatedListedElementsVector() const;
-    const Vector<WeakPtr<HTMLImageElement, WeakPtrImplWithEventTargetData>>& imageElements() const LIFETIME_BOUND { return m_imageElements; }
+    NODELETE WEBCORE_EXPORT const Vector<GCWeak<HTMLElement, WeakPtrImplWithEventTargetData>>& unsafeListedElements() const LIFETIME_BOUND;
+    WEBCORE_EXPORT Vector<GCPersistent<FormListedElement>> copyListedElementsVector() const;
+    Vector<GCPersistent<ValidatedFormListedElement>> copyValidatedListedElementsVector() const;
+    const Vector<GCWeak<HTMLImageElement, WeakPtrImplWithEventTargetData>>& imageElements() const LIFETIME_BOUND { return m_imageElements; }
 
     StringPairVector textFieldValues() const;
 
     static HTMLFormElement* findClosestFormAncestor(const Element&);
     
-    RefPtr<DOMFormData> constructEntryList(RefPtr<HTMLFormControlElement>&&, Ref<DOMFormData>&&, StringPairVector*);
+    RefPtr<DOMFormData> constructEntryList(HTMLFormControlElement*, Ref<DOMFormData>&&, StringPairVector*);
     const FormSubmission::Attributes& attributes() const LIFETIME_BOUND { return m_attributes; }
     
 private:
@@ -152,9 +154,9 @@ private:
     // Validates each of the controls, and stores controls of which 'invalid'
     // event was not canceled to the specified vector. Returns true if there
     // are any invalid controls in this form.
-    bool checkInvalidControlsAndCollectUnhandled(Vector<Ref<ValidatedFormListedElement>>&);
+    bool checkInvalidControlsAndCollectUnhandled(Vector<GCPersistent<ValidatedFormListedElement>>&);
 
-    NODELETE RefPtr<HTMLElement> elementFromPastNamesMap(const AtomString&) const;
+    NODELETE HTMLElement* elementFromPastNamesMap(const AtomString&) const;
     void addToPastNamesMap(FormAssociatedElement&, const AtomString& pastName);
 #if ASSERT_ENABLED
     void assertItemCanBeInPastNamesMap(FormAssociatedElement&) const;
@@ -166,20 +168,19 @@ private:
 
     void resetListedFormControlElements();
 
-    RefPtr<HTMLFormControlElement> findSubmitButton(HTMLFormControlElement* submitter, bool needButtonActivation);
+    HTMLFormControlElement* findSubmitButton(HTMLFormControlElement* submitter, bool needButtonActivation);
 
     FormSubmission::Attributes m_attributes;
-    HashMap<AtomString, WeakPtr<HTMLElement, WeakPtrImplWithEventTargetData>> m_pastNamesMap;
+    HashMap<AtomString, GCWeak<HTMLElement, WeakPtrImplWithEventTargetData>> m_pastNamesMap;
 
     RadioButtonGroups m_radioButtonGroups;
-    mutable WeakPtr<HTMLFormControlElement, WeakPtrImplWithEventTargetData> m_defaultButton;
+    mutable GCWeak<HTMLFormControlElement, WeakPtrImplWithEventTargetData> m_defaultButton;
 
-    Vector<WeakPtr<HTMLElement, WeakPtrImplWithEventTargetData>> m_listedElements;
-    Vector<WeakPtr<HTMLImageElement, WeakPtrImplWithEventTargetData>> m_imageElements;
-    WeakHashSet<HTMLElement, WeakPtrImplWithEventTargetData> m_invalidFormControls;
+    Vector<GCWeak<HTMLElement, WeakPtrImplWithEventTargetData>> m_listedElements;
+    Vector<GCWeak<HTMLImageElement, WeakPtrImplWithEventTargetData>> m_imageElements;
+    GCWeakHashSet<HTMLElement, WeakPtrImplWithEventTargetData> m_invalidFormControls;
     WeakPtr<FormSubmission> m_plannedFormSubmission;
-    const std::unique_ptr<DOMTokenList> m_relList;
-    RefPtr<HTMLFormControlsCollection> m_controlsCollection;
+    GCMember<DOMTokenList> m_relList;
 
     unsigned m_listedElementsBeforeIndex { 0 };
     unsigned m_listedElementsAfterIndex { 0 };

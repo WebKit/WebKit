@@ -25,7 +25,7 @@
 
 #pragma once
 
-#include <wtf/Ref.h>
+#include <WebCore/GCPersistent.h>
 #include <wtf/Vector.h>
 
 namespace WebCore {
@@ -34,7 +34,7 @@ class ShadowRoot;
 
 struct GetHTMLOptions {
     bool serializableShadowRoots { false };
-    Vector<Ref<ShadowRoot>> shadowRoots;
+    Vector<GCPersistent<ShadowRoot>> shadowRoots;
 };
 
 } // namespace WebCore

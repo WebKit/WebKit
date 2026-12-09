@@ -45,6 +45,15 @@ JSTestCallbackFunctionWithTypedefs::JSTestCallbackFunctionWithTypedefs(JSObject*
 
 JSTestCallbackFunctionWithTypedefs::~JSTestCallbackFunctionWithTypedefs()
 {
+    // A GC object that holds this callback can drop it from its destructor, at sweep, where the context's weak
+    // pointer must not be read. Sweep runs on the thread of the heap that owns the callback's global object.
+    if (isInGCDestructor()) {
+        delete m_data;
+#ifndef NDEBUG
+        m_data = nullptr;
+#endif
+        return;
+    }
     SUPPRESS_UNCOUNTED_LOCAL ScriptExecutionContext* context = scriptExecutionContext();
     // When the context is destroyed, all tasks with a reference to a callback
     // should be deleted. So if the context is 0, we are on the context thread.

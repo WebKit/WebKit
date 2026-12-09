@@ -39,12 +39,12 @@ inline SVGFilterElement& RenderSVGResourceFilter::filterElement() const
 
 inline SVGUnitTypes::SVGUnitType RenderSVGResourceFilter::filterUnits() const
 {
-    return protect(filterElement())->filterUnits();
+    return filterElement().filterUnits();
 }
 
 inline SVGUnitTypes::SVGUnitType RenderSVGResourceFilter::primitiveUnits() const
 {
-    return protect(filterElement())->primitiveUnits();
+    return filterElement().primitiveUnits();
 }
 
 } // namespace WebCore

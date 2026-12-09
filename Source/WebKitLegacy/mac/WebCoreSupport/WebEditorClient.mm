@@ -892,7 +892,7 @@ bool WebEditorClient::shouldSuppressPasswordEcho() const
     return false;
 }
 
-RefPtr<WebCore::DocumentFragment> WebEditorClient::documentFragmentFromDelegate(int index)
+WebCore::DocumentFragment* WebEditorClient::documentFragmentFromDelegate(int index)
 {
     RetainPtr webView = m_webView;
     if ([[webView _editingDelegateForwarder] respondsToSelector:@selector(documentFragmentForPasteboardItemAtIndex:)]) {
@@ -1321,7 +1321,7 @@ void WebEditorClient::requestExtendedCheckingOfString(WebCore::TextCheckingReque
 bool WebEditorClient::shouldAllowSingleClickToChangeSelection(WebCore::Node& targetNode, const WebCore::VisibleSelection& newSelection, WebCore::MouseEventInputSource) const
 {
     // The text selection assistant will handle selection in the case where we are already editing the node
-    RefPtr editableRoot = newSelection.rootEditableElement();
+    auto* editableRoot = newSelection.rootEditableElement();
     return !editableRoot || editableRoot != targetNode.rootEditableElement();
 }
 #endif

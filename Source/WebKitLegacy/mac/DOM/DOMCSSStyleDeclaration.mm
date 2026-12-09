@@ -41,7 +41,7 @@
 #import <wtf/GetPtr.h>
 #import <wtf/URL.h>
 
-#define IMPL protect(reinterpret_cast<WebCore::CSSStyleDeclaration*>(_internal))
+#define IMPL reinterpret_cast<WebCore::CSSStyleDeclaration*>(_internal)
 
 @implementation DOMCSSStyleDeclaration
 
@@ -51,7 +51,7 @@
         return;
 
     if (_internal)
-        IMPL->deref();
+        releaseDOMGCObject(_internal);
     [super dealloc];
 }
 
@@ -152,7 +152,7 @@ SUPPRESS_NODELETE DOMCSSStyleDeclaration *kit(WebCore::CSSStyleDeclaration* valu
         return wrapper.autorelease();
     auto wrapper = adoptNS([[DOMCSSStyleDeclaration alloc] _init]);
     wrapper->_internal = reinterpret_cast<DOMObjectInternal*>(value);
-    value->ref();
+    retainDOMGCObject(value, *value);
     addDOMWrapper(wrapper.get(), value);
     return wrapper.autorelease();
 }

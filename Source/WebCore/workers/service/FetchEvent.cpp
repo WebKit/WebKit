@@ -30,7 +30,10 @@
 #include "DOMPromiseProxy.h"
 #include "EventNames.h"
 #include "FetchRequest.h"
+#include "GCAllocation.h"
+#include "GCWeak.h"
 #include "JSDOMPromise.h"
+#include "JSFetchEvent.h"
 #include "JSFetchResponse.h"
 #include "Logging.h"
 #include <JavaScriptCore/JSCJSValueInlines.h>
@@ -40,9 +43,9 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(FetchEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(FetchEvent);
 
-Ref<FetchEvent> FetchEvent::createForTesting(ScriptExecutionContext& context)
+FetchEvent& FetchEvent::createForTesting(ScriptExecutionContext& context)
 {
     auto init = FetchEvent::Init {
         ExtendableEventInit { EventInit { false, false, false } },
@@ -79,7 +82,9 @@ FetchEvent::~FetchEvent()
 {
     if (auto callback = WTF::move(m_onResponse)) {
         RELEASE_LOG_ERROR_IF(m_respondWithEntered, ServiceWorker, "Fetch event is destroyed without a response, respondWithEntered=%d, waitToRespond=%d, respondWithError=%d, respondPromise=%d", m_respondWithEntered, m_waitToRespond, m_respondWithError, !!m_respondPromise);
-        callback(makeUnexpected(std::optional<ResourceError> { }));
+        deferUntilAfterSweep([callback = WTF::move(callback)] mutable {
+            callback(makeUnexpected(std::optional<ResourceError> { }));
+        });
     }
 }
 
@@ -108,9 +113,10 @@ void FetchEvent::processRespondWithPromise(Ref<DOMPromise>&& promiseMoveIn)
     m_respondPromise = promise.copyRef();
     addExtendLifetimePromise(promise.get());
 
-    auto isRegistered = promise->whenSettled([protectedThis = Ref { *this }] {
-        protectedThis->promiseIsSettled();
-    });
+    auto isRegistered = promise->whenSettled([weakThis = GCWeak { *this }] {
+        if (auto* event = weakThis.get())
+            event->promiseIsSettled();
+    }, wrapperForPromiseReaction(promise));
 
     stopPropagation();
     stopImmediatePropagation();

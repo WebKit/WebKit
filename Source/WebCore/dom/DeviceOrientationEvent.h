@@ -36,16 +36,16 @@ class Document;
 template<typename IDLType> class DOMPromiseDeferred;
 
 class DeviceOrientationEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(DeviceOrientationEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(DeviceOrientationEvent);
 public:
-    static Ref<DeviceOrientationEvent> create(const AtomString& eventType, DeviceOrientationData* orientation)
+    static DeviceOrientationEvent& create(const AtomString& eventType, DeviceOrientationData* orientation)
     {
-        return adoptRef(*new DeviceOrientationEvent(eventType, orientation));
+        return *new DeviceOrientationEvent(eventType, orientation);
     }
 
-    static Ref<DeviceOrientationEvent> createForBindings()
+    static DeviceOrientationEvent& createForBindings()
     {
-        return adoptRef(*new DeviceOrientationEvent);
+        return *new DeviceOrientationEvent;
     }
 
     virtual ~DeviceOrientationEvent();

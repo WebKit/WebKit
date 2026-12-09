@@ -26,6 +26,8 @@
 #include "config.h"
 #include "MediaDocument.h"
 
+#include "GCWeak.h"
+
 #if ENABLE(VIDEO)
 
 #include "Chrome.h"
@@ -45,6 +47,7 @@
 #include "HTMLNames.h"
 #include "HTMLSourceElement.h"
 #include "HTMLVideoElement.h"
+#include "JSHTMLDocument.h"
 #include "KeyboardEvent.h"
 #include "LocalFrame.h"
 #include "LocalFrameLoaderClient.h"
@@ -61,7 +64,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(MediaDocument);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(MediaDocument, HTMLDocument);
 
 using namespace HTMLNames;
 
@@ -83,51 +86,51 @@ private:
     void appendBytes(DocumentWriter&, std::span<const uint8_t>) final;
     void createDocumentStructure();
 
-    WeakPtr<HTMLMediaElement> m_mediaElement;
+    GCWeak<HTMLMediaElement> m_mediaElement;
     String m_outgoingReferrer;
 };
     
 void MediaDocumentParser::createDocumentStructure()
 {
-    Ref document = *this->document();
+    auto& document = *this->document();
 
-    Ref rootElement = HTMLHtmlElement::create(document);
-    document->appendChild(rootElement);
-    document->setCSSTarget(rootElement.ptr());
+    auto& rootElement = HTMLHtmlElement::create(document);
+    document.appendChild(rootElement);
+    document.setCSSTarget(&rootElement);
 
-    if (RefPtr frame = document->frame())
+    if (RefPtr frame = document.frame())
         frame->injectUserScripts(UserScriptInjectionTime::DocumentStart);
 
 #if PLATFORM(IOS_FAMILY)
-    Ref headElement = HTMLHeadElement::create(document);
-    rootElement->appendChild(headElement);
+    auto& headElement = HTMLHeadElement::create(document);
+    rootElement.appendChild(headElement);
 
-    Ref metaElement = HTMLMetaElement::create(document);
-    metaElement->setAttributeWithoutSynchronization(nameAttr, "viewport"_s);
-    metaElement->setAttributeWithoutSynchronization(contentAttr, "width=device-width,initial-scale=1"_s);
-    headElement->appendChild(metaElement);
+    auto& metaElement = HTMLMetaElement::create(document);
+    metaElement.setAttributeWithoutSynchronization(nameAttr, "viewport"_s);
+    metaElement.setAttributeWithoutSynchronization(contentAttr, "width=device-width,initial-scale=1"_s);
+    headElement.appendChild(metaElement);
 #endif
 
-    Ref body = HTMLBodyElement::create(document);
-    rootElement->appendChild(body);
+    auto& body = HTMLBodyElement::create(document);
+    rootElement.appendChild(body);
 
-    Ref videoElement = HTMLVideoElement::create(document);
-    m_mediaElement = videoElement.get();
-    videoElement->setAttributeWithoutSynchronization(controlsAttr, emptyAtom());
-    videoElement->setAttributeWithoutSynchronization(autoplayAttr, emptyAtom());
-    videoElement->setAttributeWithoutSynchronization(srcAttr, AtomString { document->url().string() });
-    if (RefPtr loader = document->loader())
-        videoElement->setAttributeWithoutSynchronization(typeAttr, AtomString { loader->responseMIMEType() });
+    auto& videoElement = HTMLVideoElement::create(document);
+    m_mediaElement = videoElement;
+    videoElement.setAttributeWithoutSynchronization(controlsAttr, emptyAtom());
+    videoElement.setAttributeWithoutSynchronization(autoplayAttr, emptyAtom());
+    videoElement.setAttributeWithoutSynchronization(srcAttr, AtomString { document.url().string() });
+    if (RefPtr loader = document.loader())
+        videoElement.setAttributeWithoutSynchronization(typeAttr, AtomString { loader->responseMIMEType() });
 
-    body->appendChild(videoElement);
-    document->setHasVisuallyNonEmptyCustomContent();
+    body.appendChild(videoElement);
+    document.setHasVisuallyNonEmptyCustomContent();
 
-    RefPtr frame = document->frame();
+    RefPtr frame = document.frame();
     if (!frame)
         return;
 
     frame->loader().activeDocumentLoader()->setMainResourceDataBufferingPolicy(DataBufferingPolicy::DoNotBufferData);
-    frame->loader().setOutgoingReferrer(document->encodingParseURL(m_outgoingReferrer));
+    frame->loader().setOutgoingReferrer(document.encodingParseURL(m_outgoingReferrer));
 }
 
 void MediaDocumentParser::appendBytes(DocumentWriter&, std::span<const uint8_t>)
@@ -165,7 +168,7 @@ NODELETE static inline HTMLVideoElement* descendantVideoElement(ContainerNode& n
 
 void MediaDocument::replaceMediaElementTimerFired()
 {
-    RefPtr htmlBody = bodyOrFrameset();
+    auto* htmlBody = bodyOrFrameset();
     if (!htmlBody)
         return;
 
@@ -173,19 +176,19 @@ void MediaDocument::replaceMediaElementTimerFired()
     htmlBody->setAttributeWithoutSynchronization(marginwidthAttr, "0"_s);
     htmlBody->setAttributeWithoutSynchronization(marginheightAttr, "0"_s);
 
-    if (RefPtr videoElement = descendantVideoElement(*htmlBody)) {
-        Ref embedElement = HTMLEmbedElement::create(*this);
+    if (auto* videoElement = descendantVideoElement(*htmlBody)) {
+        auto& embedElement = HTMLEmbedElement::create(*this);
 
-        embedElement->setAttributeWithoutSynchronization(widthAttr, "100%"_s);
-        embedElement->setAttributeWithoutSynchronization(heightAttr, "100%"_s);
-        embedElement->setAttributeWithoutSynchronization(nameAttr, "plugin"_s);
-        embedElement->setAttributeWithoutSynchronization(srcAttr, AtomString { url().string() });
+        embedElement.setAttributeWithoutSynchronization(widthAttr, "100%"_s);
+        embedElement.setAttributeWithoutSynchronization(heightAttr, "100%"_s);
+        embedElement.setAttributeWithoutSynchronization(nameAttr, "plugin"_s);
+        embedElement.setAttributeWithoutSynchronization(srcAttr, AtomString { url().string() });
 
         ASSERT(loader());
         if (RefPtr loader = this->loader())
-            embedElement->setAttributeWithoutSynchronization(typeAttr, AtomString { loader->writer().mimeType() });
+            embedElement.setAttributeWithoutSynchronization(typeAttr, AtomString { loader->writer().mimeType() });
 
-        protect(videoElement->parentNode())->replaceChild(embedElement, *videoElement);
+        videoElement->parentNode()->replaceChild(embedElement, *videoElement);
     }
 }
 

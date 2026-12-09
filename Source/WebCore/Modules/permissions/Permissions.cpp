@@ -31,6 +31,7 @@
 #include "DocumentPage.h"
 #include "DocumentQuirks.h"
 #include "Exception.h"
+#include "GCPersistent.h"
 #include "Geolocation.h"
 #include "JSDOMConvertInterface.h"
 #include "JSDOMPromiseDeferred.h"
@@ -213,7 +214,7 @@ void Permissions::query(JSC::Strong<JSC::JSObject> permissionDescriptorValue, Re
         return;
     }
 
-    RefPtr document = dynamicDowncast<Document>(*context);
+    auto* document = dynamicDowncast<Document>(*context);
     if (document && !document->isFullyActive()) {
         promise->reject(Exception { ExceptionCode::InvalidStateError, "The document is not fully active"_s });
         return;
@@ -242,8 +243,8 @@ void Permissions::query(JSC::Strong<JSC::JSObject> permissionDescriptorValue, Re
     auto queryPermissionOnMainThread = [originData = WTF::move(originData), topOriginData = WTF::move(topOriginData), permissionDescriptor, contextIdentifier, source = *source, promiseIdentifier, weakThis = WeakPtr { *this }](ScriptExecutionContext& mainThreadContext) mutable {
         RELEASE_ASSERT(isMainThread());
 
-        Ref document = downcast<Document>(mainThreadContext);
-        if (!document->page()) {
+        auto& document = downcast<Document>(mainThreadContext);
+        if (!document.page()) {
             ScriptExecutionContext::ensureOnContextThread(contextIdentifier, [weakThis = WTF::move(weakThis), promiseIdentifier](auto&) mutable {
                 RefPtr protectedThis = weakThis;
                 if (!protectedThis)
@@ -255,7 +256,7 @@ void Permissions::query(JSC::Strong<JSC::JSObject> permissionDescriptorValue, Re
         }
 
         if (source == PermissionQuerySource::Window && !isAllowedByPermissionsPolicy(document, permissionDescriptor.name)) {
-            ScriptExecutionContext::ensureOnContextThread(contextIdentifier, [weakThis = WTF::move(weakThis), promiseIdentifier, permissionDescriptor, page = WeakPtr { *document->page() }](auto& context) mutable {
+            ScriptExecutionContext::ensureOnContextThread(contextIdentifier, [weakThis = WTF::move(weakThis), promiseIdentifier, permissionDescriptor, page = WeakPtr { *document.page() }](auto& context) mutable {
                 RefPtr protectedThis = weakThis;
                 if (!protectedThis)
                     return;
@@ -265,12 +266,12 @@ void Permissions::query(JSC::Strong<JSC::JSObject> permissionDescriptorValue, Re
             return;
         }
 
-        RefPtr page = source == PermissionQuerySource::DedicatedWorker || source == PermissionQuerySource::Window ? document->page() : nullptr;
+        RefPtr page = source == PermissionQuerySource::DedicatedWorker || source == PermissionQuerySource::Window ? document.page() : nullptr;
 
-        PermissionController::singleton().query(ClientOrigin { WTF::move(topOriginData), WTF::move(originData) }, permissionDescriptor, page, source, [contextIdentifier, permissionDescriptor, weakThis = WTF::move(weakThis), promiseIdentifier, source, weakPage = WeakPtr { page.get() }, document = document.copyRef()](auto permissionState) mutable {
+        PermissionController::singleton().query(ClientOrigin { WTF::move(topOriginData), WTF::move(originData) }, permissionDescriptor, page, source, [contextIdentifier, permissionDescriptor, weakThis = WTF::move(weakThis), promiseIdentifier, source, weakPage = WeakPtr { page.get() }, document = GCPersistent { document }](auto permissionState) mutable {
             RELEASE_ASSERT(isMainThread());
 
-            auto result = processPermissionQueryResult(permissionState, permissionDescriptor, document);
+            auto result = processPermissionQueryResult(permissionState, permissionDescriptor, *document);
             if (!result) {
                 ScriptExecutionContext::ensureOnContextThread(contextIdentifier, [weakThis = WTF::move(weakThis), promiseIdentifier, exception = result.error()](auto&) mutable {
                     RefPtr protectedThis = weakThis;

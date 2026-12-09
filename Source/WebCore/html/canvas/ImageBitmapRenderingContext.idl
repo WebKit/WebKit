@@ -30,6 +30,7 @@ typedef (HTMLCanvasElement) ImageBitmapCanvas;
 #endif
 
 [
+    GCPartOf=canvasEventTarget,
     ReportExtraMemoryCost,
     ReportExternalMemoryCost,
     Exposed=(Window,Worker),

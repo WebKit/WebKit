@@ -129,7 +129,7 @@ void WebInjectedScriptManager::discardInjectedScriptsFor(LocalDOMWindow& window)
     if (m_scriptStateToId.isEmpty())
         return;
 
-    RefPtr document = window.document();
+    auto* document = window.document();
     if (!document)
         return;
 

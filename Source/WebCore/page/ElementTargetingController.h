@@ -28,6 +28,8 @@
 #include <WebCore/Document.h>
 #include <WebCore/ElementTargetingTypes.h>
 #include <WebCore/EventTarget.h>
+#include <WebCore/GCRootedContainers.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/IntRectHash.h>
 #include <WebCore/NodeIdentifier.h>
 #include <WebCore/Region.h>
@@ -75,7 +77,7 @@ public:
     WEBCORE_EXPORT RefPtr<NativeImage> snapshotIgnoringVisibilityAdjustment(NodeIdentifier, ScriptExecutionContextIdentifier);
     WEBCORE_EXPORT bool paintSnapshotIgnoringVisibilityAdjustment(NodeIdentifier, ScriptExecutionContextIdentifier, NOESCAPE const Function<void(LocalFrame& mainFrame, Element&, const IntRect& snapshotRect)>& paintSnapshot);
 
-    WEBCORE_EXPORT static RefPtr<Element> elementFromSelectors(Document&, const TargetedElementSelectors&);
+    WEBCORE_EXPORT static Element* elementFromSelectors(Document&, const TargetedElementSelectors&);
     WEBCORE_EXPORT static TargetedElementSelectors selectorsForElement(Element&);
 
 private:
@@ -84,24 +86,25 @@ private:
     void applyVisibilityAdjustmentFromSelectors();
 
     struct FindElementFromSelectorsResult {
-        RefPtr<Element> element;
+        Element* element { nullptr };
         String lastSelectorIncludingPseudo;
+        WTF_FORBID_HEAP_ALLOCATION;
     };
     FindElementFromSelectorsResult findElementFromSelectors(const TargetedElementSelectors&);
     static FindElementFromSelectorsResult findElementFromSelectors(Document&, const TargetedElementSelectors&);
 
-    NODELETE RefPtr<Document> mainDocument() const;
+    NODELETE Document* mainDocument() const;
 
     void dispatchVisibilityAdjustmentStateDidChange();
     void selectorBasedVisibilityAdjustmentTimerFired();
 
-    std::pair<Vector<Ref<Node>>, RefPtr<Element>> findNodes(FloatPoint location, bool shouldIgnorePointerEventsNone);
-    std::pair<Vector<Ref<Node>>, RefPtr<Element>> findNodes(const String& searchText);
-    std::pair<Vector<Ref<Node>>, RefPtr<Element>> findNodes(const TargetedElementSelectors&);
+    std::pair<GCRootedVector<Node*>, Element*> findNodes(FloatPoint location, bool shouldIgnorePointerEventsNone);
+    std::pair<GCRootedVector<Node*>, Element*> findNodes(const String& searchText);
+    std::pair<GCRootedVector<Node*>, Element*> findNodes(const TargetedElementSelectors&);
 
     enum class IncludeNearbyElements : bool { No, Yes };
     enum class CheckViewportAreaRatio : bool { No, Yes };
-    Vector<TargetedElementInfo> extractTargets(Vector<Ref<Node>>&&, RefPtr<Element>&& innerElement, CheckViewportAreaRatio, IncludeNearbyElements);
+    Vector<TargetedElementInfo> extractTargets(GCRootedVector<Node*>&&, Element* innerElement, CheckViewportAreaRatio, IncludeNearbyElements);
 
     void recomputeAdjustedElementsIfNeeded();
 
@@ -110,7 +113,7 @@ private:
 
     WeakPtr<Page> m_page;
     DeferrableOneShotTimer m_recentAdjustmentClientRectsCleanUpTimer;
-    WeakHashSet<Document, WeakPtrImplWithEventTargetData> m_documentsAffectedByVisibilityAdjustment;
+    GCWeakHashSet<Document, WeakPtrImplWithEventTargetData> m_documentsAffectedByVisibilityAdjustment;
     HashMap<NodeIdentifier, IntRect> m_recentAdjustmentClientRects;
     ApproximateTime m_startTimeForSelectorBasedVisibilityAdjustment;
     Timer m_selectorBasedVisibilityAdjustmentTimer;
@@ -118,7 +121,7 @@ private:
     Vector<TargetedElementSelectors> m_initialVisibilityAdjustmentSelectors;
     Region m_adjustmentClientRegion;
     Region m_repeatedAdjustmentClientRegion;
-    WeakHashSet<Element, WeakPtrImplWithEventTargetData> m_adjustedElements;
+    GCWeakHashSet<Element, WeakPtrImplWithEventTargetData> m_adjustedElements;
     FloatSize m_viewportSizeForVisibilityAdjustment;
     unsigned m_additionalAdjustmentCount { 0 };
     bool m_didCollectInitialAdjustments { false };

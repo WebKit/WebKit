@@ -27,6 +27,7 @@
 #include "config.h"
 #include "ContextDestructionObserver.h"
 
+#include "GCAllocation.h"
 #include "ScriptExecutionContext.h"
 
 namespace WebCore {
@@ -38,6 +39,8 @@ ContextDestructionObserver::ContextDestructionObserver(ScriptExecutionContext* s
 
 ContextDestructionObserver::~ContextDestructionObserver()
 {
+    if (isInGCDestructor())
+        return;
     observeContext(nullptr);
 }
 
@@ -48,7 +51,7 @@ void ContextDestructionObserver::observeContext(ScriptExecutionContext* scriptEx
         context->willDestroyDestructionObserver(*this);
     }
 
-    m_scriptExecutionContext = WeakPtr { scriptExecutionContext, EnableWeakPtrThreadingAssertions::No };
+    m_scriptExecutionContext = GCWeak { scriptExecutionContext, EnableWeakPtrThreadingAssertions::No };
 
     if (auto* context = m_scriptExecutionContext.get()) {
         ASSERT_WITH_SECURITY_IMPLICATION(context->isContextThread());

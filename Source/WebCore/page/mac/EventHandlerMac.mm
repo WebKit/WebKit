@@ -424,7 +424,7 @@ bool EventHandler::passSubframeEventToSubframe(MouseEventWithHitTestResults& eve
         return true;
         
     case NSEventTypeLeftMouseDown: {
-        RefPtr node = event.targetNode();
+        auto* node = event.targetNode();
         if (!node)
             return false;
         RefPtr renderer = dynamicDowncast<RenderWidget>(node->renderer());
@@ -840,7 +840,7 @@ NODELETE static WeakPtr<ScrollableArea> scrollableAreaForContainerNode(Container
     return *scrollableAreaPtr;
 }
 
-void EventHandler::determineWheelEventTarget(const PlatformWheelEvent& wheelEvent, RefPtr<Element>& wheelEventTarget, WeakPtr<ScrollableArea>& scrollableArea, bool& isOverWidget)
+void EventHandler::determineWheelEventTarget(const PlatformWheelEvent& wheelEvent, Element*& wheelEventTarget, WeakPtr<ScrollableArea>& scrollableArea, bool& isOverWidget)
 {
     RefPtr page = m_frame->page();
     if (!page)
@@ -850,10 +850,10 @@ void EventHandler::determineWheelEventTarget(const PlatformWheelEvent& wheelEven
     if (!view)
         return;
 
-    if (eventTargetIsPlatformWidget(wheelEventTarget.get()))
-        scrollableArea = scrollableAreaForEventTarget(wheelEventTarget.get());
+    if (eventTargetIsPlatformWidget(wheelEventTarget))
+        scrollableArea = scrollableAreaForEventTarget(wheelEventTarget);
     else {
-        RefPtr scrollableContainer = findEnclosingScrollableContainer(wheelEventTarget.get(), wheelEvent);
+        auto* scrollableContainer = findEnclosingScrollableContainer(wheelEventTarget, wheelEvent);
         if (scrollableContainer)
             scrollableArea = scrollableAreaForContainerNode(*scrollableContainer);
         else
@@ -1181,7 +1181,7 @@ HandleUserInputEventResult EventHandler::dispatchTrackedPointerEvent(const Platf
 {
     Ref frame = m_frame.get();
     RefPtr view = frame->view();
-    RefPtr document = frame->document();
+    auto* document = frame->document();
     RefPtr page = frame->page();
     if (!view || !document || !page)
         return false;
@@ -1196,7 +1196,7 @@ HandleUserInputEventResult EventHandler::dispatchTrackedPointerEvent(const Platf
     auto hitTestResult = hitTestResultAtPoint(LayoutPoint { documentPoint }, hitType);
 
     if (platformEvent.type() == PlatformEvent::Type::MousePressed)
-        m_trackedPointerSubframe = subframeForTargetNode(protect(hitTestResult.targetNode()).get());
+        m_trackedPointerSubframe = subframeForTargetNode(hitTestResult.targetNode());
 
     if (RefPtr subframe = m_trackedPointerSubframe) {
         if (platformEvent.type() == PlatformEvent::Type::MouseReleased)
@@ -1220,7 +1220,7 @@ HandleUserInputEventResult EventHandler::dispatchTrackedPointerEvent(const Platf
     auto pointerId = platformEvent.pointerId();
     pointerCaptureController.processPendingPointerCapture(pointerId);
 
-    RefPtr target = pointerCaptureController.pointerCaptureElement(document.get(), pointerId);
+    auto* target = pointerCaptureController.pointerCaptureElement(document, pointerId);
     if (!target)
         target = hitTestResult.targetElement();
     if (!target)
@@ -1228,11 +1228,11 @@ HandleUserInputEventResult EventHandler::dispatchTrackedPointerEvent(const Platf
 
     const auto& eventType = mouseEventTypeForTrackedPointerEvent(platformEvent.type());
 
-    Vector<Ref<MouseEvent>> coalescedEvents;
+    Vector<GCPersistent<MouseEvent>> coalescedEvents;
     if (platformEvent.type() == PlatformEvent::Type::MouseMoved)
         coalescedEvents.append(MouseEvent::create(eventType, document->windowProxy(), platformEvent, { }, { }, 0, nullptr));
 
-    Ref mouseEvent = MouseEvent::create(eventType, document->windowProxy(), platformEvent, coalescedEvents, { }, 0, nullptr);
+    auto& mouseEvent = MouseEvent::create(eventType, document->windowProxy(), platformEvent, coalescedEvents, { }, 0, nullptr);
     return pointerCaptureController.dispatchEventForTrackedPointer(*target, mouseEvent, pointerId, platformEvent.pointerType());
 }
 

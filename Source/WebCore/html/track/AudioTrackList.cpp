@@ -29,11 +29,13 @@
 #if ENABLE(VIDEO)
 
 #include "AudioTrack.h"
+#include "JSAudioTrackList.h"
 #include "ContextDestructionObserverInlines.h"
 #include "EventTargetInterfaces.h"
-#include <wtf/Borrow.h>
 
 namespace WebCore {
+
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(AudioTrackList);
 
 AudioTrackList::AudioTrackList(ScriptExecutionContext* context)
     : TrackListBase(context)
@@ -42,23 +44,22 @@ AudioTrackList::AudioTrackList(ScriptExecutionContext* context)
 
 AudioTrackList::~AudioTrackList() = default;
 
-void AudioTrackList::append(Ref<AudioTrack>&& trackMoveIn)
+void AudioTrackList::append(AudioTrack& track)
 {
-    Ref track = WTF::move(trackMoveIn);
     // Insert tracks in the media file order.
-    size_t index = track->inbandTrackIndex();
+    size_t index = track.inbandTrackIndex();
     size_t insertionIndex;
     for (insertionIndex = 0; insertionIndex < m_inbandTracks.size(); ++insertionIndex) {
-        Ref otherTrack = downcast<AudioTrack>(m_inbandTracks[insertionIndex]);
-        if (otherTrack->inbandTrackIndex() > index)
+        auto& otherTrack = downcast<AudioTrack>(m_inbandTracks[insertionIndex]);
+        if (otherTrack.inbandTrackIndex() > index)
             break;
     }
-    m_inbandTracks.insert(insertionIndex, track.copyRef());
+    m_inbandTracks.insert(*this, insertionIndex, track);
 
-    if (!track->trackList())
-        track->setTrackList(*this);
+    if (!track.trackList())
+        track.setTrackList(*this);
 
-    scheduleAddTrackEvent(WTF::move(track));
+    scheduleAddTrackEvent(track);
 }
 
 void AudioTrackList::remove(TrackBase& track, bool scheduleEvent)
@@ -72,7 +73,7 @@ void AudioTrackList::remove(TrackBase& track, bool scheduleEvent)
 
 AudioTrack& AudioTrackList::item(unsigned index) const
 {
-    return downcast<AudioTrack>(m_inbandTracks[index].get());
+    return downcast<AudioTrack>(m_inbandTracks[index]);
 }
 
 AudioTrack* AudioTrackList::itemForBindings(unsigned index) const
@@ -84,29 +85,29 @@ AudioTrack* AudioTrackList::itemForBindings(unsigned index) const
 
 AudioTrack* AudioTrackList::firstEnabled() const
 {
-    for (auto& item : borrow(m_inbandTracks)) {
-        if (protect(item)->enabled())
-            return downcast<AudioTrack>(item.ptr());
+    for (auto& item : m_inbandTracks) {
+        if (item.enabled())
+            return &downcast<AudioTrack>(item);
     }
     return nullptr;
 }
 
-RefPtr<AudioTrack> AudioTrackList::getTrackById(const AtomString& id) const
+AudioTrack* AudioTrackList::getTrackById(const AtomString& id) const
 {
-    for (auto& inbandTrack : borrow(m_inbandTracks)) {
-        Ref track = downcast<AudioTrack>(inbandTrack);
-        if (track->id() == id)
-            return track;
+    for (auto& inbandTrack : m_inbandTracks) {
+        auto& track = downcast<AudioTrack>(inbandTrack);
+        if (track.id() == id)
+            return &track;
     }
     return nullptr;
 }
 
-RefPtr<AudioTrack> AudioTrackList::getTrackById(TrackID id) const
+AudioTrack* AudioTrackList::getTrackById(TrackID id) const
 {
-    for (auto& inbandTrack : borrow(m_inbandTracks)) {
-        Ref track = downcast<AudioTrack>(inbandTrack);
-        if (track->trackId() == id)
-            return track;
+    for (auto& inbandTrack : m_inbandTracks) {
+        auto& track = downcast<AudioTrack>(inbandTrack);
+        if (track.trackId() == id)
+            return &track;
     }
     return nullptr;
 }

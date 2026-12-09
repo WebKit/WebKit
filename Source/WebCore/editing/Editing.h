@@ -54,23 +54,23 @@ enum class TextDirection : bool;
 // Node
 // -------------------------------------------------------------------------
 
-RefPtr<ContainerNode> highestEditableRoot(const Position&, EditableType = EditableType::Content);
+ContainerNode* highestEditableRoot(const Position&, EditableType = EditableType::Content);
 
-RefPtr<Node> highestEnclosingNodeOfType(const Position&, bool (*nodeIsOfType)(const Node&), EditingBoundaryCrossingRule = EditingBoundaryCrossingRule::CannotCross, Node* stayWithin = nullptr);
-RefPtr<Node> highestNodeToRemoveInPruning(Node*);
+Node* highestEnclosingNodeOfType(const Position&, bool (*nodeIsOfType)(const Node&), EditingBoundaryCrossingRule = EditingBoundaryCrossingRule::CannotCross, Node* stayWithin = nullptr);
+Node* highestNodeToRemoveInPruning(Node*);
 Element* lowestEditableAncestor(Node*);
 
 Element* deprecatedEnclosingBlockFlowElement(Node*); // Use enclosingBlock instead.
-RefPtr<Element> enclosingBlock(RefPtr<Node>, EditingBoundaryCrossingRule = EditingBoundaryCrossingRule::CannotCross);
-RefPtr<Element> enclosingTableCell(const Position&);
-RefPtr<Node> enclosingEmptyListItem(const VisiblePosition&);
-NODELETE RefPtr<Element> enclosingAnchorElement(const Position&);
-RefPtr<Element> enclosingElementWithTag(const Position&, const QualifiedName&);
-RefPtr<Node> enclosingNodeOfType(const Position&, bool (*nodeIsOfType)(const Node&), EditingBoundaryCrossingRule = EditingBoundaryCrossingRule::CannotCross);
+Element* enclosingBlock(Node*, EditingBoundaryCrossingRule = EditingBoundaryCrossingRule::CannotCross);
+Element* enclosingTableCell(const Position&);
+Node* enclosingEmptyListItem(const VisiblePosition&);
+NODELETE Element* enclosingAnchorElement(const Position&);
+Element* enclosingElementWithTag(const Position&, const QualifiedName&);
+Node* enclosingNodeOfType(const Position&, bool (*nodeIsOfType)(const Node&), EditingBoundaryCrossingRule = EditingBoundaryCrossingRule::CannotCross);
 NODELETE HTMLSpanElement* tabSpanNode(Node*);
 NODELETE HTMLSpanElement* parentTabSpanNode(Node*);
-RefPtr<Element> isLastPositionBeforeTable(const VisiblePosition&); // FIXME: Strange to name this isXXX, but return an element.
-RefPtr<Element> isFirstPositionAfterTable(const VisiblePosition&); // FIXME: Strange to name this isXXX, but return an element.
+Element* isLastPositionBeforeTable(const VisiblePosition&); // FIXME: Strange to name this isXXX, but return an element.
+Element* isFirstPositionAfterTable(const VisiblePosition&); // FIXME: Strange to name this isXXX, but return an element.
 
 // These two deliver leaf nodes as if the whole DOM tree were a linear chain of its leaf nodes.
 Node* nextLeafNode(const Node*);
@@ -98,7 +98,7 @@ NODELETE bool isBlock(const Node&);
 NODELETE bool isBlockFlowElement(const Node&);
 NODELETE bool isInline(const Node&);
 bool isMailBlockquote(const Node&);
-RefPtr<HTMLElement> codeElementOfCodeBlock(const Element&);
+HTMLElement* codeElementOfCodeBlock(const Element&);
 NODELETE bool isRenderedTable(const Node*);
 NODELETE bool isTableCell(const Node&);
 NODELETE bool isEmptyTableCell(const Node*);
@@ -119,7 +119,7 @@ bool positionBeforeOrAfterNodeIsCandidate(Node&);
 // -------------------------------------------------------------------------
 
 PositionRange positionsForRange(const SimpleRange&);
-WEBCORE_EXPORT HashSet<Ref<HTMLImageElement>> visibleImageElementsInRangeWithNonLoadedImages(const SimpleRange&);
+WEBCORE_EXPORT HashSet<GCPersistent<HTMLImageElement>> visibleImageElementsInRangeWithNonLoadedImages(const SimpleRange&);
 WEBCORE_EXPORT SimpleRange adjustToVisuallyContiguousRange(const SimpleRange&);
 
 struct EnclosingLayerInfomation {
@@ -169,7 +169,8 @@ VisiblePosition visiblePositionAfterNode(Node&);
 
 bool lineBreakExistsAtVisiblePosition(const VisiblePosition&);
 
-WEBCORE_EXPORT int indexForVisiblePosition(const VisiblePosition&, RefPtr<ContainerNode>& scope);
+WEBCORE_EXPORT int indexForVisiblePosition(const VisiblePosition&, GCPersistent<ContainerNode>& scope);
+WEBCORE_EXPORT int indexForVisiblePosition(const VisiblePosition&, ContainerNode*& scope);
 int indexForVisiblePosition(Node&, const VisiblePosition&, TextIteratorBehaviors);
 WEBCORE_EXPORT VisiblePosition visiblePositionForPositionWithOffset(const VisiblePosition&, int offset);
 WEBCORE_EXPORT VisiblePosition visiblePositionForIndex(int index, Node* scope, TextIteratorBehaviors = TextIteratorBehavior::EmitsCharactersBetweenAllVisiblePositions, AllowUserSelectNone = AllowUserSelectNone::No);
@@ -189,24 +190,24 @@ WEBCORE_EXPORT bool crossesBidiTextBoundaryInSameLine(const VisiblePosition&, co
 // HTMLElement
 // -------------------------------------------------------------------------
 
-WEBCORE_EXPORT Ref<HTMLElement> createDefaultParagraphElement(Document&);
-Ref<HTMLElement> createHTMLElement(Document&, const QualifiedName&);
-Ref<HTMLElement> createHTMLElement(Document&, const AtomString&);
+WEBCORE_EXPORT HTMLElement& createDefaultParagraphElement(Document&);
+HTMLElement& createHTMLElement(Document&, const QualifiedName&);
+HTMLElement& createHTMLElement(Document&, const AtomString&);
 
-WEBCORE_EXPORT RefPtr<HTMLElement> enclosingList(Node*);
-RefPtr<HTMLElement> outermostEnclosingList(Node*, Node* rootList = nullptr);
-RefPtr<Node> enclosingListChild(Node*);
+WEBCORE_EXPORT HTMLElement* enclosingList(Node*);
+HTMLElement* outermostEnclosingList(Node*, Node* rootList = nullptr);
+Node* enclosingListChild(Node*);
 
 // -------------------------------------------------------------------------
 // Element
 // -------------------------------------------------------------------------
 
-Ref<Element> createTabSpanElement(Document&);
-Ref<Element> createTabSpanElement(Document&, String&& tabText);
-Ref<Element> createBlockPlaceholderElement(Document&);
+Element& createTabSpanElement(Document&);
+Element& createTabSpanElement(Document&, String&& tabText);
+Element& createBlockPlaceholderElement(Document&);
 
-RefPtr<Element> editableRootForPosition(const Position&, EditableType = EditableType::Content);
-RefPtr<Element> unsplittableElementForPosition(const Position&);
+Element* editableRootForPosition(const Position&, EditableType = EditableType::Content);
+Element* unsplittableElementForPosition(const Position&);
 
 bool canMergeLists(Element* firstList, Element* secondList);
 

@@ -29,6 +29,7 @@
 
 #include "AXLoggerBase.h"
 #include "AccessibilityRenderObject.h"
+#include "GCPersistent.h"
 #include <wtf/WeakPtr.h>
 
 namespace WebCore {
@@ -66,8 +67,8 @@ private:
     bool hasTitleOrDescriptionChild() const;
 
     struct MatchingLanguageChildren {
-        RefPtr<Element> title;
-        RefPtr<Element> desc;
+        GCPersistent<Element> title;
+        GCPersistent<Element> desc;
     };
     MatchingLanguageChildren matchingTitleAndDescChildren() const;
     String descriptionFromTitleChild(Element* titleChild) const;

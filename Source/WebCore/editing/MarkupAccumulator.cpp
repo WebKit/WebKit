@@ -198,7 +198,7 @@ void MarkupAccumulator::appendCharactersReplacingEntities(StringBuilder& result,
         appendCharactersReplacingEntitiesInternal<char16_t>(result, source, entityMask);
 }
 
-MarkupAccumulator::MarkupAccumulator(Vector<Ref<Node>>* nodes, ResolveURLs resolveURLs, SerializationSyntax serializationSyntax, SerializeShadowRoots serializeShadowRoots, Vector<Ref<ShadowRoot>>&& explicitShadowRoots, const Vector<MarkupExclusionRule>& exclusionRules)
+MarkupAccumulator::MarkupAccumulator(Vector<GCPersistent<Node>>* nodes, ResolveURLs resolveURLs, SerializationSyntax serializationSyntax, SerializeShadowRoots serializeShadowRoots, Vector<GCPersistent<ShadowRoot>>&& explicitShadowRoots, const Vector<MarkupExclusionRule>& exclusionRules)
     : m_nodes(nodes)
     , m_resolveURLs(resolveURLs)
     , m_serializationSyntax(serializationSyntax)
@@ -231,7 +231,7 @@ bool MarkupAccumulator::appendContentsForNode(StringBuilder& result, const Node&
     if (!m_serializationContext)
         return false;
 
-    RefPtr styleElement = dynamicDowncast<HTMLStyleElement>(targetNode);
+    auto* styleElement = dynamicDowncast<HTMLStyleElement>(targetNode);
     if (!styleElement)
         return false;
 
@@ -259,7 +259,7 @@ bool MarkupAccumulator::includeShadowRoot(const ShadowRoot& shadowRoot) const
     if (m_serializeShadowRoots == SerializeShadowRoots::Serializable && shadowRoot.serializable())
         return true;
 
-    if (m_explicitShadowRoots.containsIf([&shadowRoot](const auto& item) { return item.ptr() == &shadowRoot; }))
+    if (m_explicitShadowRoots.containsIf([&shadowRoot](const auto& item) { return item.get() == &shadowRoot; }))
         return true;
 
     return false;
@@ -288,14 +288,14 @@ void MarkupAccumulator::serializeNodesWithNamespaces(Node& targetNode, Serialize
         bool shouldSkipChidren = appendContentsForNode(m_markup, current);
         if (shouldSkipChidren)
             return nullptr;
-        RefPtr currentTemplate = dynamicDowncast<HTMLTemplateElement>(current);
+        auto* currentTemplate = dynamicDowncast<HTMLTemplateElement>(current);
         return currentTemplate ? currentTemplate->content().firstChild() : current.firstChild();
     };
 
-    RefPtr<const Node> current = targetNode;
+    const Node* current = &targetNode;
     do {
         bool shouldSkipNode = false;
-        if (RefPtr element = dynamicDowncast<const Element>(current); element && shouldExcludeElement(*element))
+        if (auto* element = dynamicDowncast<const Element>(current); element && shouldExcludeElement(*element))
             shouldSkipNode = true;
 
         bool shouldAppendNode = !shouldSkipNode && !(current == &targetNode && root != SerializedNodes::SubtreeIncludingNode);
@@ -306,7 +306,7 @@ void MarkupAccumulator::serializeNodesWithNamespaces(Node& targetNode, Serialize
         shouldSkipNode = shouldSkipNode || !shouldEmitCloseTag;
         if (!shouldSkipNode) {
             if (shouldIncludeShadowRoots()) {
-                RefPtr shadowRoot = current->shadowRoot();
+                auto* shadowRoot = current->shadowRoot();
                 if (shadowRoot && includeShadowRoot(*shadowRoot)) {
                     current = shadowRoot;
                     pushNamespaces();
@@ -314,7 +314,7 @@ void MarkupAccumulator::serializeNodesWithNamespaces(Node& targetNode, Serialize
                 }
             }
 
-            if (RefPtr child = firstChild(*current)) {
+            if (auto* child = firstChild(*current)) {
                 current = child;
                 pushNamespaces();
                 continue;
@@ -325,8 +325,8 @@ void MarkupAccumulator::serializeNodesWithNamespaces(Node& targetNode, Serialize
             endAppendingNode(*current);
 
         while (current != &targetNode) {
-            if (RefPtr nextSibling = current->nextSibling()) {
-                current = WTF::move(nextSibling);
+            if (auto* nextSibling = current->nextSibling()) {
+                current = nextSibling;
                 namespaceStack.removeLast();
                 pushNamespaces();
                 break;
@@ -335,7 +335,7 @@ void MarkupAccumulator::serializeNodesWithNamespaces(Node& targetNode, Serialize
             if (shouldIncludeShadowRoots() && current->isShadowRoot()) {
                 current = current->shadowHost();
                 if (m_serializeShadowRoots != SerializeShadowRoots::AllForInterchange) {
-                    if (RefPtr child = firstChild(*current)) {
+                    if (auto* child = firstChild(*current)) {
                         current = child;
                         pushNamespaces();
                         break;
@@ -345,7 +345,7 @@ void MarkupAccumulator::serializeNodesWithNamespaces(Node& targetNode, Serialize
                 current = current->parentNode();
 
             namespaceStack.removeLast();
-            if (RefPtr fragment = dynamicDowncast<TemplateContentDocumentFragment>(current.get())) {
+            if (auto* fragment = dynamicDowncast<TemplateContentDocumentFragment>(current)) {
                 if (current != &targetNode)
                     current = fragment->host();
             }
@@ -388,12 +388,12 @@ std::pair<String, MarkupAccumulator::IsCreatedByURLReplacement> MarkupAccumulato
     return { element.resolveURLStringIfNeeded(urlString, m_resolveURLs), IsCreatedByURLReplacement::No };
 }
 
-RefPtr<const ShadowRoot> MarkupAccumulator::suitableShadowRoot(const Node& node)
+const ShadowRoot* MarkupAccumulator::suitableShadowRoot(const Node& node)
 {
     if (!shouldIncludeShadowRoots())
         return nullptr;
 
-    RefPtr shadowRoot = dynamicDowncast<ShadowRoot>(node);
+    auto* shadowRoot = dynamicDowncast<ShadowRoot>(node);
     if (!shadowRoot || !includeShadowRoot(*shadowRoot))
         return nullptr;
     return shadowRoot;
@@ -401,7 +401,7 @@ RefPtr<const ShadowRoot> MarkupAccumulator::suitableShadowRoot(const Node& node)
 
 void MarkupAccumulator::startAppendingNode(const Node& node, Namespaces* namespaces)
 {
-    if (RefPtr element = dynamicDowncast<Element>(node)) {
+    if (auto* element = dynamicDowncast<Element>(node)) {
         appendStartTag(m_markup, *element, namespaces);
 
         // Currently URL Replacement only happens when saving markup to disk and the file uses UTF-8 encoding.
@@ -410,7 +410,7 @@ void MarkupAccumulator::startAppendingNode(const Node& node, Namespaces* namespa
         if (m_serializationContext && is<HTMLHeadElement>(element))
             m_markup.append("<meta charset=\"UTF-8\"><!-- Encoding specified by WebKit -->"_s);
 
-    } else if (RefPtr shadowRoot = suitableShadowRoot(node)) {
+    } else if (auto* shadowRoot = suitableShadowRoot(node)) {
         m_markup.append("<template shadowrootmode=\""_s, serializeShadowRootMode(shadowRoot->mode()), '"');
         if (shadowRoot->delegatesFocus())
             m_markup.append(" shadowrootdelegatesfocus=\"\""_s);
@@ -444,7 +444,7 @@ void MarkupAccumulator::startAppendingNode(const Node& node, Namespaces* namespa
 void MarkupAccumulator::appendEndTag(StringBuilder& result, const Element& element)
 {
     AtomString resolvedQualifiedName;
-    if (!m_resolvedElementQualifiedNameStack.isEmpty() && m_resolvedElementQualifiedNameStack.last().first.ptr() == &element)
+    if (!m_resolvedElementQualifiedNameStack.isEmpty() && m_resolvedElementQualifiedNameStack.last().first.get() == &element)
         resolvedQualifiedName = m_resolvedElementQualifiedNameStack.takeLast().second;
 
     if (shouldSelfClose(element, m_serializationSyntax) || (!element.hasChildNodes() && elementCannotHaveEndTag(element)))
@@ -497,7 +497,7 @@ static bool shouldAppendCustomElementRegistryAttribute(const Element& element)
         return false;
     if (auto* registry = CustomElementRegistry::registryForElement(element); registry && !registry->isScoped()) [[likely]]
         return false;
-    RefPtr parent = element.parentNode();
+    auto* parent = element.parentNode();
     if (parent && parent->isDocumentFragment() && !parent->isShadowRoot())
         parent = nullptr;
     if (CustomElementRegistry::registryForElement(element) == (parent ? lookUpCustomElementRegistry(*parent) : element.document().customElementRegistry()))
@@ -578,7 +578,7 @@ OptionSet<EntityMask> MarkupAccumulator::entityMaskForText(const Text& text) con
     if (inXMLFragmentSerialization())
         return EntityMaskInPCDATA;
 
-    if (RefPtr element = text.parentElement()) {
+    if (auto* element = text.parentElement()) {
         switch (element->elementName()) {
         case HTML::noscript:
             if (!isScriptEnabled(*element))

@@ -33,17 +33,16 @@
 #include "DeprecatedCSSOMValue.h"
 #include "DeprecatedCSSOMValueList.h"
 #include "Document.h"
+#include "JSCSSRuleCustom.h"
 #include "MutableStyleProperties.h"
 #include "Settings.h"
 #include "StyleAttributeMutationScope.h"
 #include "StyleRuleType.h"
 #include "StyleSheetContents.h"
 #include "StyledElement.h"
-#include <wtf/TZoneMallocInlines.h>
+#include "WebCoreOpaqueRootInlines.h"
 
 namespace WebCore {
-
-WTF_MAKE_TZONE_ALLOCATED_IMPL(PropertySetCSSDescriptors);
 
 PropertySetCSSDescriptors::PropertySetCSSDescriptors(MutableStyleProperties& propertySet, CSSRule& parentRule)
     : m_parentRule(&parentRule)
@@ -52,6 +51,24 @@ PropertySetCSSDescriptors::PropertySetCSSDescriptors(MutableStyleProperties& pro
 }
 
 PropertySetCSSDescriptors::~PropertySetCSSDescriptors() = default;
+
+bool PropertySetCSSDescriptors::gcIsReachableFromOpaqueRoots(void* object, JSC::AbstractSlotVisitor& visitor)
+{
+    SUPPRESS_UNCOUNTED_LOCAL auto& descriptors = *static_cast<PropertySetCSSDescriptors*>(static_cast<CSSStyleDeclaration*>(object));
+    SUPPRESS_UNCOUNTED_LOCAL auto* parentRule = descriptors.m_parentRule.get();
+    return parentRule && containsWebCoreOpaqueRoot(visitor, root(parentRule));
+}
+
+template<typename Visitor>
+void PropertySetCSSDescriptors::visitGCMembers(Visitor& visitor) const
+{
+    CSSStyleDeclaration::visitGCMembers(visitor);
+    if (SUPPRESS_UNCOUNTED_LOCAL auto* parentRule = m_parentRule.get())
+        addWebCoreOpaqueRoot(visitor, root(parentRule));
+}
+
+template void PropertySetCSSDescriptors::visitGCMembers(JSC::AbstractSlotVisitor&) const;
+template void PropertySetCSSDescriptors::visitGCMembers(JSC::SlotVisitor&) const;
 
 unsigned PropertySetCSSDescriptors::length() const
 {

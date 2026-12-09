@@ -45,13 +45,12 @@ enum class WebVTTNodeType : uint8_t {
 };
 
 class WebVTTElement final : public Element {
-    WTF_MAKE_TZONE_ALLOCATED(WebVTTElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(WebVTTElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(WebVTTElement);
 public:
-    static Ref<Element> create(const WebVTTNodeType, AtomString&& language, Document&);
-    Ref<HTMLElement> createEquivalentHTMLElement(Document&);
+    static Element& create(const WebVTTNodeType, AtomString&& language, Document&);
+    HTMLElement& createEquivalentHTMLElement(Document&);
 
-    Ref<Element> cloneElementWithoutAttributesAndChildren(Document&, CustomElementRegistry*) const;
+    Element& cloneElementWithoutAttributesAndChildren(Document&, CustomElementRegistry*) const;
 
     void setWebVTTNodeType(WebVTTNodeType type) { m_webVTTNodeType = type; }
     WebVTTNodeType webVTTNodeType() const { return m_webVTTNodeType; }

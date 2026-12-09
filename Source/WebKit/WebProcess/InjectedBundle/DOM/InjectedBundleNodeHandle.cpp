@@ -37,6 +37,7 @@
 #include <WebCore/FrameDestructionObserverInlines.h>
 #include <WebCore/FrameInlines.h>
 #include <WebCore/FrameLoader.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/GraphicsContext.h>
 #include <WebCore/HTMLFrameElement.h>
 #include <WebCore/HTMLIFrameElement.h>
@@ -60,7 +61,6 @@
 #include <WebCore/VisiblePosition.h>
 #include <wtf/HashMap.h>
 #include <wtf/NeverDestroyed.h>
-#include <wtf/WeakHashMap.h>
 #include <wtf/WeakRef.h>
 #include <wtf/text/WTFString.h>
 
@@ -68,7 +68,7 @@ namespace WebKit {
 using namespace WebCore;
 using namespace HTMLNames;
 
-using DOMNodeHandleCache = WeakHashMap<Node, WeakRef<InjectedBundleNodeHandle>, WeakPtrImplWithEventTargetData>;
+using DOMNodeHandleCache = GCWeakHashMap<Node, WeakRef<InjectedBundleNodeHandle>, WeakPtrImplWithEventTargetData>;
 
 NODELETE static DOMNodeHandleCache& domNodeHandleCache()
 {
@@ -78,8 +78,8 @@ NODELETE static DOMNodeHandleCache& domNodeHandleCache()
 
 RefPtr<InjectedBundleNodeHandle> InjectedBundleNodeHandle::getOrCreate(JSContextRef, JSObjectRef object)
 {
-    RefPtr node = JSNode::toWrapped(toJS(object)->vm(), toJS(object));
-    return getOrCreate(node.get());
+    auto* node = JSNode::toWrapped(toJS(object)->vm(), toJS(object));
+    return getOrCreate(node);
 }
 
 RefPtr<InjectedBundleNodeHandle> InjectedBundleNodeHandle::getOrCreate(Node* node)
@@ -96,7 +96,7 @@ Ref<InjectedBundleNodeHandle> InjectedBundleNodeHandle::getOrCreate(Node& node)
         return Ref<InjectedBundleNodeHandle>(*existingHandle);
 
     auto nodeHandle = InjectedBundleNodeHandle::create(node);
-    if (RefPtr node = nodeHandle->coreNode())
+    if (auto* node = nodeHandle->coreNode())
         domNodeHandleCache().add(*node, nodeHandle.get());
     return nodeHandle;
 }
@@ -109,14 +109,14 @@ Ref<InjectedBundleNodeHandle> InjectedBundleNodeHandle::create(Node& node)
 }
 
 InjectedBundleNodeHandle::InjectedBundleNodeHandle(Node& node)
-    : ActiveDOMObject(protect(node.document()))
+    : ActiveDOMObject(&node.document())
     , m_node(&node)
 {
 }
 
 InjectedBundleNodeHandle::~InjectedBundleNodeHandle()
 {
-    if (RefPtr node = m_node)
+    if (auto* node = m_node.get())
         domNodeHandleCache().remove(*node);
 }
 
@@ -130,7 +130,7 @@ RefPtr<InjectedBundleNodeHandle> InjectedBundleNodeHandle::document()
     if (!m_node)
         return nullptr;
 
-    return getOrCreate(protect(m_node->document()));
+    return getOrCreate(m_node->document());
 }
 
 // Additional DOM Operations
@@ -138,7 +138,7 @@ RefPtr<InjectedBundleNodeHandle> InjectedBundleNodeHandle::document()
 
 IntRect InjectedBundleNodeHandle::elementBounds()
 {
-    RefPtr element = dynamicDowncast<Element>(m_node);
+    auto* element = dynamicDowncast<Element>(m_node);
     if (!element)
         return IntRect();
 
@@ -150,7 +150,7 @@ IntRect InjectedBundleNodeHandle::absoluteBoundingRect(bool* isReplaced)
     if (!m_node)
         return { };
 
-    return protect(coreNode())->pixelSnappedAbsoluteBoundingRect(isReplaced);
+    return coreNode()->pixelSnappedAbsoluteBoundingRect(isReplaced);
 }
 
 static RefPtr<WebImage> imageForRect(LocalFrameView* frameView, Node* nodeToDraw, const IntRect& paintingRect, const std::optional<float>& bitmapWidth, SnapshotOptions options)
@@ -216,7 +216,7 @@ RefPtr<WebImage> InjectedBundleNodeHandle::renderedImage(SnapshotOptions options
     if (!frameView)
         return nullptr;
 
-    protect(m_node->document())->updateLayout();
+    m_node->document().updateLayout();
 
     CheckedPtr renderer = m_node->renderer();
     if (!renderer)
@@ -230,14 +230,14 @@ RefPtr<WebImage> InjectedBundleNodeHandle::renderedImage(SnapshotOptions options
         paintingRect = snappedIntRect(renderer->subtreePaintRootRect(topLevelRect));
     }
 
-    return imageForRect(frameView.get(), protect(m_node), paintingRect, bitmapWidth, options);
+    return imageForRect(frameView.get(), m_node.get(), paintingRect, bitmapWidth, options);
 }
 
 RefPtr<InjectedBundleRangeHandle> InjectedBundleNodeHandle::visibleRange()
 {
     if (!m_node)
         return nullptr;
-    Ref node = *m_node;
+    auto& node = *m_node;
     VisiblePosition start = firstPositionInNode(node);
     VisiblePosition end = lastPositionInNode(node);
     return createHandle(makeSimpleRange(start, end));
@@ -245,7 +245,7 @@ RefPtr<InjectedBundleRangeHandle> InjectedBundleNodeHandle::visibleRange()
 
 bool InjectedBundleNodeHandle::isHTMLInputElementAutoFilled() const
 {
-    RefPtr input = dynamicDowncast<HTMLInputElement>(m_node);
+    auto* input = dynamicDowncast<HTMLInputElement>(m_node);
     if (!input)
         return false;
     
@@ -254,7 +254,7 @@ bool InjectedBundleNodeHandle::isHTMLInputElementAutoFilled() const
 
 bool InjectedBundleNodeHandle::isHTMLInputElementAutoFilledAndViewable() const
 {
-    RefPtr input = dynamicDowncast<HTMLInputElement>(m_node);
+    auto* input = dynamicDowncast<HTMLInputElement>(m_node);
     if (!input)
         return false;
 
@@ -263,7 +263,7 @@ bool InjectedBundleNodeHandle::isHTMLInputElementAutoFilledAndViewable() const
 
 bool InjectedBundleNodeHandle::isHTMLInputElementAutoFilledAndObscured() const
 {
-    RefPtr input = dynamicDowncast<HTMLInputElement>(m_node);
+    auto* input = dynamicDowncast<HTMLInputElement>(m_node);
     if (!input)
         return false;
 
@@ -272,7 +272,7 @@ bool InjectedBundleNodeHandle::isHTMLInputElementAutoFilledAndObscured() const
 
 void InjectedBundleNodeHandle::setHTMLInputElementAutoFilled(bool filled)
 {
-    RefPtr input = dynamicDowncast<HTMLInputElement>(m_node);
+    auto* input = dynamicDowncast<HTMLInputElement>(m_node);
     if (!input)
         return;
 
@@ -281,7 +281,7 @@ void InjectedBundleNodeHandle::setHTMLInputElementAutoFilled(bool filled)
 
 void InjectedBundleNodeHandle::setHTMLInputElementAutoFilledAndViewable(bool autoFilledAndViewable)
 {
-    RefPtr input = dynamicDowncast<HTMLInputElement>(m_node);
+    auto* input = dynamicDowncast<HTMLInputElement>(m_node);
     if (!input)
         return;
 
@@ -290,7 +290,7 @@ void InjectedBundleNodeHandle::setHTMLInputElementAutoFilledAndViewable(bool aut
 
 void InjectedBundleNodeHandle::setHTMLInputElementAutoFilledAndObscured(bool autoFilledAndObscured)
 {
-    RefPtr input = dynamicDowncast<HTMLInputElement>(m_node);
+    auto* input = dynamicDowncast<HTMLInputElement>(m_node);
     if (!input)
         return;
 
@@ -299,7 +299,7 @@ void InjectedBundleNodeHandle::setHTMLInputElementAutoFilledAndObscured(bool aut
 
 bool InjectedBundleNodeHandle::isHTMLInputElementAutoFillButtonEnabled() const
 {
-    RefPtr input = dynamicDowncast<HTMLInputElement>(m_node);
+    auto* input = dynamicDowncast<HTMLInputElement>(m_node);
     if (!input)
         return false;
     
@@ -308,7 +308,7 @@ bool InjectedBundleNodeHandle::isHTMLInputElementAutoFillButtonEnabled() const
 
 bool InjectedBundleNodeHandle::isAutoFillAvailable() const
 {
-    RefPtr input = dynamicDowncast<HTMLInputElement>(m_node);
+    auto* input = dynamicDowncast<HTMLInputElement>(m_node);
     if (!input)
         return false;
 
@@ -317,11 +317,11 @@ bool InjectedBundleNodeHandle::isAutoFillAvailable() const
 
 IntRect InjectedBundleNodeHandle::htmlInputElementAutoFillButtonBounds()
 {
-    RefPtr input = dynamicDowncast<HTMLInputElement>(m_node);
+    auto* input = dynamicDowncast<HTMLInputElement>(m_node);
     if (!input)
         return IntRect();
 
-    RefPtr autoFillButton = input->autoFillButtonElement();
+    auto* autoFillButton = input->autoFillButtonElement();
     if (!autoFillButton)
         return IntRect();
 
@@ -330,7 +330,7 @@ IntRect InjectedBundleNodeHandle::htmlInputElementAutoFillButtonBounds()
 
 bool InjectedBundleNodeHandle::htmlInputElementLastChangeWasUserEdit()
 {
-    RefPtr input = dynamicDowncast<HTMLInputElement>(m_node);
+    auto* input = dynamicDowncast<HTMLInputElement>(m_node);
     if (!input)
         return false;
 
@@ -339,7 +339,7 @@ bool InjectedBundleNodeHandle::htmlInputElementLastChangeWasUserEdit()
 
 bool InjectedBundleNodeHandle::htmlTextAreaElementLastChangeWasUserEdit()
 {
-    RefPtr textarea = dynamicDowncast<HTMLTextAreaElement>(m_node);
+    auto* textarea = dynamicDowncast<HTMLTextAreaElement>(m_node);
     if (!textarea)
         return false;
 
@@ -348,7 +348,7 @@ bool InjectedBundleNodeHandle::htmlTextAreaElementLastChangeWasUserEdit()
 
 bool InjectedBundleNodeHandle::isTextField() const
 {
-    RefPtr input = dynamicDowncast<HTMLInputElement>(m_node);
+    auto* input = dynamicDowncast<HTMLInputElement>(m_node);
     if (!input)
         return false;
 
@@ -369,16 +369,16 @@ bool InjectedBundleNodeHandle::isSelectableTextNode() const
 
 RefPtr<InjectedBundleNodeHandle> InjectedBundleNodeHandle::htmlTableCellElementCellAbove()
 {
-    RefPtr tableCell = dynamicDowncast<HTMLTableCellElement>(m_node);
+    auto* tableCell = dynamicDowncast<HTMLTableCellElement>(m_node);
     if (!tableCell)
         return nullptr;
 
-    return getOrCreate(protect(tableCell->cellAbove()).get());
+    return getOrCreate(tableCell->cellAbove());
 }
 
 RefPtr<WebFrame> InjectedBundleNodeHandle::documentFrame()
 {
-    RefPtr document = dynamicDowncast<Document>(m_node);
+    auto* document = dynamicDowncast<Document>(m_node);
     if (!document)
         return nullptr;
 
@@ -405,7 +405,7 @@ RefPtr<WebFrame> InjectedBundleNodeHandle::htmlIFrameElementContentFrame()
 void InjectedBundleNodeHandle::stop()
 {
     // Invalidate handles to nodes inside documents that are about to be destroyed in order to prevent leaks.
-    if (RefPtr node = m_node) {
+    if (auto* node = m_node.get()) {
         domNodeHandleCache().remove(*node);
         m_node = nullptr;
     }

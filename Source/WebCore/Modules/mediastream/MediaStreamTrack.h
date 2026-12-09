@@ -57,7 +57,7 @@ struct MediaTrackConstraints;
 class MediaStreamTrack
     : public RefCounted<MediaStreamTrack>
     , public ActiveDOMObject
-    , public EventTarget
+    , public ScriptWrappableEventTarget
     , private MediaStreamTrackPrivateObserver
     , private AudioCaptureSource
 #if !RELEASE_LOG_DISABLED
@@ -79,7 +79,7 @@ public:
 
     // ContextDestructionObserver, AudioCaptureSource.
     void ref() const final { RefCounted::ref(); }
-    void deref() const final { RefCounted::deref(); }
+    WEBCORE_EXPORT void deref() const final;
     USING_CAN_MAKE_WEAKPTR(EventTarget);
 
     static MediaProducerMediaStateFlags captureState(const RealtimeMediaSource&);
@@ -219,7 +219,7 @@ private:
     void configureTrackRendering();
 
     // ActiveDOMObject.
-    void stop() final { stopTrack(); }
+    void stop() override { stopTrack(); }
     void suspend(ReasonForSuspension) final;
     bool virtualHasPendingActivity() const final;
 

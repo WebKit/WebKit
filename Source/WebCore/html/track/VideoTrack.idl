@@ -27,7 +27,7 @@
 
 [
     Conditional=VIDEO,
-    GenerateIsReachable,
+    GCAllocated,
     Exposed=Window
 ] interface VideoTrack {
     readonly attribute DOMString id;

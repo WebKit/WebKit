@@ -21,12 +21,13 @@
 #include "config.h"
 #include "SVGPolygonElement.h"
 
+#include "JSSVGPolygonElement.h"
 #include "SVGNames.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGPolygonElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(SVGPolygonElement);
 
 inline SVGPolygonElement::SVGPolygonElement(const QualifiedName& tagName, Document& document)
     : SVGPolyElement(tagName, document)
@@ -34,9 +35,9 @@ inline SVGPolygonElement::SVGPolygonElement(const QualifiedName& tagName, Docume
     ASSERT(hasTagName(SVGNames::polygonTag));
 }
 
-Ref<SVGPolygonElement> SVGPolygonElement::create(const QualifiedName& tagName, Document& document)
+SVGPolygonElement& SVGPolygonElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new SVGPolygonElement(tagName, document));
+    return *new SVGPolygonElement(tagName, document);
 }
 
 }

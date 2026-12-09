@@ -50,9 +50,9 @@ struct CollectionClassTraits<ClassCollection> {
 namespace WebCore {
 
 class ClassCollection final : public CachedHTMLCollection<ClassCollection> {
-    WTF_MAKE_TZONE_ALLOCATED(ClassCollection);
+    WEBCORE_MAKE_GC_ALLOCATED(ClassCollection);
 public:
-    static Ref<ClassCollection> create(ContainerNode&, CollectionType, const AtomString& classNames);
+    static ClassCollection& create(ContainerNode&, CollectionType, const AtomString& classNames);
 
     virtual ~ClassCollection();
 

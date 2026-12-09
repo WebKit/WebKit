@@ -29,6 +29,7 @@
 #if ENABLE(PAYMENT_REQUEST)
 
 #include "Document.h"
+#include "JSMerchantValidationEvent.h"
 #include "PaymentRequest.h"
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/MakeString.h>
@@ -36,14 +37,14 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(MerchantValidationEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(MerchantValidationEvent);
 
-Ref<MerchantValidationEvent> MerchantValidationEvent::create(const AtomString& type, const String& methodName, URL&& validationURL)
+MerchantValidationEvent& MerchantValidationEvent::create(const AtomString& type, const String& methodName, URL&& validationURL)
 {
-    return adoptRef(*new MerchantValidationEvent(type, methodName, WTF::move(validationURL)));
+    return *new MerchantValidationEvent(type, methodName, WTF::move(validationURL));
 }
 
-ExceptionOr<Ref<MerchantValidationEvent>> MerchantValidationEvent::create(Document& document, const AtomString& type, Init&& eventInit)
+ExceptionOr<MerchantValidationEvent&> MerchantValidationEvent::create(Document& document, const AtomString& type, Init&& eventInit)
 {
     auto validationURL = document.parseURL(eventInit.validationURL);
     if (!validationURL.isValid())
@@ -56,7 +57,7 @@ ExceptionOr<Ref<MerchantValidationEvent>> MerchantValidationEvent::create(Docume
             return Exception { ExceptionCode::RangeError, makeString('"', methodName, "\" is an invalid payment method identifier."_s) };
     }
 
-    return adoptRef(*new MerchantValidationEvent(type, WTF::move(methodName), WTF::move(validationURL), WTF::move(eventInit)));
+    return *new MerchantValidationEvent(type, WTF::move(methodName), WTF::move(validationURL), WTF::move(eventInit));
 }
 
 MerchantValidationEvent::MerchantValidationEvent(const AtomString& type, const String& methodName, URL&& validationURL)

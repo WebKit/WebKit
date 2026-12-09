@@ -76,10 +76,10 @@ void SharedWorkerGlobalScope::postConnectEvent(TransferredMessagePort&& transfer
     auto ports = MessagePort::entanglePorts(*this, { WTF::move(transferredPort) });
     ASSERT(ports.size() == 1);
     Ref port = ports[0];
-    auto event = MessageEvent::create(emptyString(), sourceOriginData.securityOrigin(), { }, port, WTF::move(ports));
-    event->initEvent(eventNames().connectEvent, false, false);
+    auto& event = MessageEvent::create(emptyString(), sourceOriginData.securityOrigin(), { }, port, WTF::move(ports));
+    event.initEvent(eventNames().connectEvent, false, false);
 
-    dispatchEvent(WTF::move(event));
+    dispatchEvent(event);
 }
 
 #undef SCOPE_RELEASE_LOG

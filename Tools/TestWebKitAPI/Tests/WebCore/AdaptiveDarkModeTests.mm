@@ -57,7 +57,7 @@ TEST(AdaptiveDarkMode, EstimatedBackgroundColorAppliesColorFilterToAncestors)
     auto page = createPageWithAdaptiveDarkMode();
     page.loadHTML(lightCardHTML);
 
-    RefPtr link = page.getElementById("link"_s);
+    auto* link = page.getElementById("link"_s);
     ASSERT_TRUE(link);
 
     auto documentBackgroundColor = page.frame().view()->documentBackgroundColor();
@@ -77,7 +77,7 @@ TEST(AdaptiveDarkMode, EstimatedBackgroundColorUnchangedWhenAdaptiveDarkModeIsOf
     auto page = TestPageHarness::create();
     page.loadHTML(lightCardHTML);
 
-    RefPtr link = page.getElementById("link"_s);
+    auto* link = page.getElementById("link"_s);
     ASSERT_TRUE(link);
 
     // Without Adaptive Dark Mode the document background is left as authored.

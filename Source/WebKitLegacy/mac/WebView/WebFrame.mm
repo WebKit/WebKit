@@ -89,6 +89,7 @@
 #import <WebCore/FrameLoaderStateMachine.h>
 #import <WebCore/FrameSelection.h>
 #import <WebCore/FrameTree.h>
+#import <WebCore/GCRootedContainers.h>
 #import <WebCore/GraphicsContextCG.h>
 #import <WebCore/HTMLFrameOwnerElement.h>
 #import <WebCore/HTMLNames.h>
@@ -324,7 +325,7 @@ WebView *getWebView(WebFrame *webFrame)
     auto effectiveSandboxFlags = ownerElement.sandboxFlags();
     if (RefPtr parentLocalFrame = ownerElement.document().frame())
         effectiveSandboxFlags.add(parentLocalFrame->effectiveSandboxFlags());
-    auto effectiveReferrerPolicy = WebCore::resolveEmptyReferrerPolicy(ownerElement.referrerPolicy(), protect(ownerElement.document())->referrerPolicy());
+    auto effectiveReferrerPolicy = WebCore::resolveEmptyReferrerPolicy(ownerElement.referrerPolicy(), ownerElement.document().referrerPolicy());
 
     auto coreFrame = WebCore::LocalFrame::createSubframe(page, [frame] (auto&, auto& frameLoader) {
         return makeUniqueRefWithoutRefCountedCheck<WebFrameLoaderClient>(frameLoader, frame.get());
@@ -512,7 +513,7 @@ static RetainPtr<NSURL> createUniqueWebDataURL();
         RefPtr frame = dynamicDowncast<WebCore::LocalFrame>(abstractFrame);
         if (!frame)
             continue;
-        if (RefPtr document = frame->document())
+        if (auto* document = frame->document())
             protect(document->markers())->removeMarkers(WebCore::DocumentMarkerType::Grammar);
     }
 }
@@ -525,7 +526,7 @@ static RetainPtr<NSURL> createUniqueWebDataURL();
         RefPtr frame = dynamicDowncast<WebCore::LocalFrame>(abstractFrame);
         if (!frame)
             continue;
-        if (RefPtr document = frame->document())
+        if (auto* document = frame->document())
             protect(document->markers())->removeMarkers(WebCore::DocumentMarkerType::Spelling);
     }
 #endif
@@ -629,7 +630,7 @@ static RetainPtr<NSURL> createUniqueWebDataURL();
 {
     if (!range)
         return @"";
-    return plainText(makeSimpleRange(protect(*core(range))), { }, true).createNSString().autorelease();
+    return plainText(makeSimpleRange(*core(range)), { }, true).createNSString().autorelease();
 }
 
 - (OptionSet<WebCore::PaintBehavior>)_paintBehaviorForDestinationContext:(CGContextRef)context
@@ -757,14 +758,14 @@ static RetainPtr<NSURL> createUniqueWebDataURL();
 {
     if (!range)
         return CGRectZero;
-    return protect(protect(_private->coreFrame.get())->editor())->firstRectForRange(makeSimpleRange(protect(*core(range))));
+    return protect(protect(_private->coreFrame.get())->editor())->firstRectForRange(makeSimpleRange(*core(range)));
 }
 
 - (void)_scrollDOMRangeToVisible:(DOMRange *)range
 {
     bool insideFixed = false; // FIXME: get via firstRectForRange().
     NSRect rangeRect = [self _firstRectForDOMRange:range];
-    RefPtr startNode = core([range startContainer]);
+    auto* startNode = core([range startContainer]);
         
     if (CheckedPtr renderer = startNode ? startNode->renderer() : nullptr) {
 #if !PLATFORM(IOS_FAMILY)
@@ -789,7 +790,7 @@ static RetainPtr<NSURL> createUniqueWebDataURL();
     rangeRect.origin.y += inset;
     rangeRect.size.width -= 2 * inset;
     rangeRect.size.height -= 2 * inset;
-    RefPtr startNode = core([range startContainer]);
+    auto* startNode = core([range startContainer]);
 
     if (CheckedPtr renderer = startNode ? startNode->renderer() : nullptr) {
         if (CheckedPtr layer = renderer->enclosingLayer()) {
@@ -834,7 +835,7 @@ static RetainPtr<NSURL> createUniqueWebDataURL();
     if (!frame)
         return NSMakeRange(NSNotFound, 0);
 
-    RefPtr element = protect(frame->selection())->rootEditableElementOrDocumentElement();
+    auto* element = protect(frame->selection())->rootEditableElementOrDocumentElement();
     if (!element)
         return NSMakeRange(NSNotFound, 0);
 
@@ -858,7 +859,7 @@ static RetainPtr<NSURL> createUniqueWebDataURL();
         // directly in the document DOM, so serialization is problematic. Our solution is
         // to use the root editable element of the selection start as the positional base.
         // That fits with AppKit's idea of an input context.
-        RefPtr element = protect(_private->coreFrame->selection())->rootEditableElementOrDocumentElement();
+        auto* element = protect(_private->coreFrame->selection())->rootEditableElementOrDocumentElement();
         if (!element)
             return std::nullopt;
         return resolveCharacterRange(makeRangeSelectingNodeContents(*element), range);
@@ -870,7 +871,7 @@ static RetainPtr<NSURL> createUniqueWebDataURL();
     if (!paragraphStart)
         return std::nullopt;
 
-    auto scopeEnd = makeBoundaryPointAfterNodeContents(protect(paragraphStart->container->treeScope().rootNode()));
+    auto scopeEnd = makeBoundaryPointAfterNodeContents(paragraphStart->container->treeScope().rootNode());
     return WebCore::resolveCharacterRange({ WTF::move(*paragraphStart), WTF::move(scopeEnd) }, range);
 }
 
@@ -883,7 +884,7 @@ static RetainPtr<NSURL> createUniqueWebDataURL();
 {
     if (!range)
         return NSMakeRange(NSNotFound, 0);
-    return [self _convertToNSRange:makeSimpleRange(protect(*core(range)))];
+    return [self _convertToNSRange:makeSimpleRange(*core(range))];
 }
 
 - (DOMRange *)_markDOMRange
@@ -897,11 +898,11 @@ static RetainPtr<NSURL> createUniqueWebDataURL();
     if (!frame)
         return nil;
 
-    RefPtr document = frame->document();
+    auto* document = frame->document();
     if (!document)
         return nil;
 
-    return kit(createFragmentFromMarkup(*document, markupString, baseURLString, { }).ptr());
+    return kit(&createFragmentFromMarkup(*document, markupString, baseURLString, { }));
 }
 
 - (DOMDocumentFragment *)_documentFragmentWithNodesAsParagraphs:(NSArray *)nodes
@@ -910,30 +911,30 @@ static RetainPtr<NSURL> createUniqueWebDataURL();
     if (!frame)
         return nil;
 
-    RefPtr document = frame->document();
+    auto* document = frame->document();
     if (!document)
         return nil;
 
     NSEnumerator *nodeEnum = [nodes objectEnumerator];
-    Vector<RefPtr<WebCore::Node>> nodesVector;
+    WebCore::GCRootedVector<WebCore::Node*> nodesVector;
     RetainPtr<DOMNode> node;
     while ((node = checked_objc_cast<DOMNode>([nodeEnum nextObject])))
         nodesVector.append(core(node));
 
-    auto fragment = document->createDocumentFragment();
+    auto& fragment = document->createDocumentFragment();
 
-    for (auto& node : borrow(nodesVector)) {
-        auto element = createDefaultParagraphElement(*document);
+    for (auto* node : nodesVector) {
+        auto* element = WTF::getPtr(createDefaultParagraphElement(*document));
         element->appendChild(*node);
-        fragment->appendChild(element);
+        fragment.appendChild(*element);
     }
 
-    return kit(fragment.ptr());
+    return kit(&fragment);
 }
 
 - (void)_replaceSelectionWithNode:(DOMNode *)node selectReplacement:(BOOL)selectReplacement smartReplace:(BOOL)smartReplace matchStyle:(BOOL)matchStyle
 {
-    RetainPtr fragment = kit(protect(_private->coreFrame->document())->createDocumentFragment().ptr());
+    RetainPtr fragment = kit(&_private->coreFrame->document()->createDocumentFragment());
     [fragment.get() appendChild:node];
     [self _replaceSelectionWithFragment:fragment.get() selectReplacement:selectReplacement smartReplace:smartReplace matchStyle:matchStyle];
 }
@@ -972,7 +973,7 @@ static RetainPtr<NSURL> createUniqueWebDataURL();
     if (!_private->coreFrame || !style)
         return;
 
-    RefPtr styleProperties = dynamicDowncast<WebCore::CSSStyleProperties>(core(style));
+    auto* styleProperties = dynamicDowncast<WebCore::CSSStyleProperties>(core(style));
     if (!styleProperties)
         return;
 
@@ -1021,7 +1022,7 @@ static RetainPtr<NSURL> createUniqueWebDataURL();
 - (void)_commitData:(NSData *)data
 {
     // FIXME: This really should be a setting.
-    RefPtr document = _private->coreFrame->document();
+    auto* document = _private->coreFrame->document();
     document->setShouldCreateRenderers(_private->shouldCreateRenderers);
 
     protect(protect(_private->coreFrame.get())->loader().documentLoader())->commitData(WebCore::SharedBuffer::create(data));
@@ -1049,10 +1050,10 @@ static RetainPtr<NSURL> createUniqueWebDataURL();
 - (CGColorRef)_bodyBackgroundColor
 #endif
 {
-    RefPtr document = _private->coreFrame->document();
+    auto* document = _private->coreFrame->document();
     if (!document)
         return nil;
-    RefPtr body = document->bodyOrFrameset();
+    auto* body = document->bodyOrFrameset();
     if (!body)
         return nil;
     CheckedPtr bodyRenderer = body->renderer();
@@ -1070,7 +1071,7 @@ static RetainPtr<NSURL> createUniqueWebDataURL();
 
 - (BOOL)_isFrameSet
 {
-    RefPtr document = _private->coreFrame->document();
+    auto* document = _private->coreFrame->document();
     return document && document->isFrameSet();
 }
 
@@ -1176,13 +1177,13 @@ NODELETE static WebFrameLoadType toWebFrameLoadType(WebCore::FrameLoadType frame
 
 - (BOOL)_isDisplayingStandaloneImage
 {
-    RefPtr document = _private->coreFrame->document();
+    auto* document = _private->coreFrame->document();
     return document && document->isImageDocument();
 }
 
 - (unsigned)_pendingFrameUnloadEventCount
 {
-    return protect(protect(_private->coreFrame->document())->window())->pendingUnloadEventListeners();
+    return protect(_private->coreFrame->document()->window())->pendingUnloadEventListeners();
 }
 
 #if PLATFORM(IOS_FAMILY)
@@ -1301,7 +1302,7 @@ NODELETE static WebFrameLoadType toWebFrameLoadType(WebCore::FrameLoadType frame
 
 - (CGSize)renderedSizeOfNode:(DOMNode *)node constrainedToWidth:(float)width
 {
-    RefPtr n = core(node);
+    auto* n = core(node);
     if (!n)
         return CGSizeMake(0, 0);
     if (CheckedPtr renderBox = dynamicDowncast<WebCore::RenderBox>(n->renderer()))
@@ -1316,7 +1317,7 @@ NODELETE static WebFrameLoadType toWebFrameLoadType(WebCore::FrameLoadType frame
 
 - (DOMNode *)scrollableNodeAtViewportLocation:(CGPoint)aViewportLocation
 {
-    RefPtr node = protect(core(self))->nodeRespondingToScrollWheelEvents(WebCore::FloatPoint(aViewportLocation));
+    auto* node = protect(core(self))->nodeRespondingToScrollWheelEvents(WebCore::FloatPoint(aViewportLocation));
     return kit(node);
 }
 
@@ -1324,7 +1325,7 @@ NODELETE static WebFrameLoadType toWebFrameLoadType(WebCore::FrameLoadType frame
 {
     WebCore::FloatPoint viewportLocation(*aViewportLocation);
     WebCore::FloatPoint adjustedLocation;
-    RefPtr node = protect(core(self))->approximateNodeAtViewportLocationLegacy(viewportLocation, adjustedLocation);
+    auto* node = protect(core(self))->approximateNodeAtViewportLocationLegacy(viewportLocation, adjustedLocation);
     *aViewportLocation = adjustedLocation;
     return kit(node);
 }
@@ -1370,11 +1371,11 @@ NODELETE static WebFrameLoadType toWebFrameLoadType(WebCore::FrameLoadType frame
     if (!node)
         return 0;
 
-    Ref coreNode = *core(node);
+    auto& coreNode = *core(node);
 
-    protect(coreNode->document())->updateLayout();
+    coreNode.document().updateLayout();
 
-    CheckedPtr renderer = coreNode->renderer();
+    CheckedPtr renderer = coreNode.renderer();
     if (!renderer)
         return 0;
 
@@ -1419,16 +1420,16 @@ NODELETE static WebFrameLoadType toWebFrameLoadType(WebCore::FrameLoadType frame
     RefPtr frame = core(self);
     if (!frame)
         return nil;
-    RefPtr document = frame->document();
+    auto* document = frame->document();
     if (!document)
         return nil;
-    RefPtr focusedElement = document->focusedElement();
+    auto* focusedElement = document->focusedElement();
     if (!focusedElement)
         return nil;
     CheckedPtr renderer = focusedElement->renderer();
     if (!renderer)
         return nil;
-    auto color = WebCore::CaretBase::computeCaretColor(protect(renderer->style()), protect(renderer->element()));
+    auto color = WebCore::CaretBase::computeCaretColor(protect(renderer->style()), renderer->element());
     return color.isValid() ? cachedCGColor(color).autorelease() : nil;
 }
 
@@ -1486,7 +1487,7 @@ NODELETE static WebFrameLoadType toWebFrameLoadType(WebCore::FrameLoadType frame
 
     auto coreCloseTyping = closeTyping ? FrameSelection::ShouldCloseTyping::Yes : FrameSelection::ShouldCloseTyping::No;
     auto coreUserTriggered = userTriggered ? UserTriggered::Yes : UserTriggered::No;
-    protect(frame->selection())->setSelectedRange(makeSimpleRange(protect(core(range))), core(affinity), coreCloseTyping, coreUserTriggered);
+    protect(frame->selection())->setSelectedRange(makeSimpleRange(core(range)), core(affinity), coreCloseTyping, coreUserTriggered);
     if (!closeTyping)
         protect(frame->editor())->ensureLastEditCommandHasCurrentSelectionIfOpenForMoreTyping();
 }
@@ -1527,7 +1528,7 @@ NODELETE static WebFrameLoadType toWebFrameLoadType(WebCore::FrameLoadType frame
     RefPtr frame = core(self);
     if (!frame)
         return 0;
-    protect(frame->document())->updateLayout();
+    frame->document()->updateLayout();
     return frame->selection().selection().visibleStart().characterBefore();
 }
 
@@ -1536,7 +1537,7 @@ NODELETE static WebFrameLoadType toWebFrameLoadType(WebCore::FrameLoadType frame
     RefPtr frame = core(self);
     if (!frame)
         return 0;
-    protect(frame->document())->updateLayout();
+    frame->document()->updateLayout();
     return frame->selection().selection().visibleEnd().characterAfter();
 }
 
@@ -1562,12 +1563,12 @@ NODELETE static WebFrameLoadType toWebFrameLoadType(WebCore::FrameLoadType frame
         return -1;
 
     // FIXME: This will only work in cases where the selection remains in the same node after it is expanded.
-    return std::max<int>(0, selection.start().deprecatedEditingOffset() - protect(core(range))->startOffset());
+    return std::max<int>(0, selection.start().deprecatedEditingOffset() - core(range)->startOffset());
 }
 
 - (BOOL)spaceFollowsWordInRange:(DOMRange *)range
 {
-    return range && deprecatedIsSpaceOrNewline(WebCore::VisiblePosition(makeDeprecatedLegacyPosition(makeSimpleRange(protect(core(range)))->end)).characterAfter());
+    return range && deprecatedIsSpaceOrNewline(WebCore::VisiblePosition(makeDeprecatedLegacyPosition(makeSimpleRange(core(range))->end)).characterAfter());
 }
 
 - (NSArray *)wordsInCurrentParagraph
@@ -1580,7 +1581,7 @@ NODELETE static WebFrameLoadType toWebFrameLoadType(WebCore::FrameLoadType frame
     RefPtr frame = core(self);
     if (!frame)
         return NO;
-    protect(frame->document())->updateLayout();
+    frame->document()->updateLayout();
     return isStartOfDocument(frame->selection().selection().visibleStart());
 }
 
@@ -1591,7 +1592,7 @@ NODELETE static WebFrameLoadType toWebFrameLoadType(WebCore::FrameLoadType frame
     if (frame->selection().selection().isNone())
         return NO;
         
-    protect(frame->document())->updateLayout();
+    frame->document()->updateLayout();
     
     return protect(frame->selection())->selectionAtSentenceStart();
 }
@@ -1603,7 +1604,7 @@ NODELETE static WebFrameLoadType toWebFrameLoadType(WebCore::FrameLoadType frame
     if (frame->selection().selection().isNone())
         return NO;
         
-    protect(frame->document())->updateLayout();
+    frame->document()->updateLayout();
     
     return protect(frame->selection())->selectionAtWordStart();
 }
@@ -1626,7 +1627,7 @@ NODELETE static WebFrameLoadType toWebFrameLoadType(WebCore::FrameLoadType frame
     RefPtr frame = core(self);
     if (!frame)
         return;
-    Ref coreElement = *core(element);
+    auto& coreElement = *core(element);
     unsigned startOffset = range.location;
     unsigned endOffset = NSMaxRange(range);
     protect(frame->selection())->setSelection(WebCore::VisibleSelection { WebCore::SimpleRange { { coreElement, startOffset }, { coreElement, endOffset } } }, { WebCore::FrameSelection::SetSelectionOption::FireSelectEvent });
@@ -1690,7 +1691,7 @@ NODELETE static WebFrameLoadType toWebFrameLoadType(WebCore::FrameLoadType frame
     if (!frame || !frame->document())
         return;
         
-    protect(frame->editor())->setTextAsChildOfElement(String { text }, protect(*core(element)));
+    protect(frame->editor())->setTextAsChildOfElement(String { text }, *core(element));
 }
 
 - (void)setDictationPhrases:(NSArray *)dictationPhrases metadata:(id)metadata asChildOfElement:(DOMElement *)element
@@ -1702,7 +1703,7 @@ NODELETE static WebFrameLoadType toWebFrameLoadType(WebCore::FrameLoadType frame
     if (!frame)
         return;
     
-    protect(frame->editor())->setDictationPhrasesAsChildOfElement(vectorForDictationPhrasesArray(dictationPhrases), metadata, protect(*core(element)));
+    protect(frame->editor())->setDictationPhrasesAsChildOfElement(vectorForDictationPhrasesArray(dictationPhrases), metadata, *core(element));
 }
 
 - (NSArray *)interpretationsForCurrentRoot
@@ -1733,15 +1734,15 @@ NODELETE static WebFrameLoadType toWebFrameLoadType(WebCore::FrameLoadType frame
     NSMutableArray *metadatas = [NSMutableArray array];
 
     RefPtr frame = core(self);
-    RefPtr document = frame->document();
+    auto* document = frame->document();
 
     auto& selection = frame->selection().selection();
-    RefPtr<WebCore::Element> root = selection.isNone() ? frame->document()->bodyOrFrameset() : selection.rootEditableElement();
+    auto* root = selection.isNone() ? frame->document()->bodyOrFrameset() : selection.rootEditableElement();
 
     RetainPtr<DOMRange> previousDOMRange;
     RetainPtr<id> previousMetadata;
 
-    for (RefPtr<WebCore::Node> node = root; node; node = WebCore::NodeTraversal::next(*node)) {
+    for (WebCore::Node* node = root; node; node = WebCore::NodeTraversal::next(*node)) {
         auto markers = protect(document->markers())->markersFor(*node, WebCore::DocumentMarkerType::DictationResult);
         for (auto& marker : borrow(markers)) {
             RetainPtr<id> metadata = std::get<RetainPtr<id>>(marker->data());
@@ -1782,7 +1783,7 @@ NODELETE static WebFrameLoadType toWebFrameLoadType(WebCore::FrameLoadType frame
     if (!range)
         return nil;
 
-    auto markers = protect(protect(protect(core(self))->document())->markers())->markersInRange(makeSimpleRange(protect(*core(range))), WebCore::DocumentMarkerType::DictationResult);
+    auto markers = protect(protect(core(self))->document()->markers())->markersInRange(makeSimpleRange(*core(range)), WebCore::DocumentMarkerType::DictationResult);
 
     // UIKit should only ever give us a DOMRange for a phrase with alternatives, which should not be part of more than one result.
     ASSERT(markers.size() <= 1);
@@ -1886,7 +1887,7 @@ NODELETE static WebFrameLoadType toWebFrameLoadType(WebCore::FrameLoadType frame
 - (void)_replaceSelectionWithText:(NSString *)text selectReplacement:(BOOL)selectReplacement smartReplace:(BOOL)smartReplace matchStyle:(BOOL)matchStyle
 {
     auto range = _private->coreFrame->selection().selection().toNormalizedRange();
-    [self _replaceSelectionWithFragment:protect(range ? kit(createFragmentFromText(*range, text).ptr()) : nil) selectReplacement:selectReplacement smartReplace:smartReplace matchStyle:matchStyle];
+    [self _replaceSelectionWithFragment:protect(range ? kit(&createFragmentFromText(*range, text)) : nil) selectReplacement:selectReplacement smartReplace:smartReplace matchStyle:matchStyle];
 }
 
 - (void)_replaceSelectionWithWebArchive:(WebArchive *)webArchive selectReplacement:(BOOL)selectReplacement smartReplace:(BOOL)smartReplace
@@ -1912,7 +1913,7 @@ NODELETE static WebFrameLoadType toWebFrameLoadType(WebCore::FrameLoadType frame
         RefPtr localFrame = dynamicDowncast<WebCore::LocalFrame>(frame);
         if (!localFrame)
             continue;
-        RefPtr doc = localFrame->document();
+        auto* doc = localFrame->document();
         if (!doc || !doc->renderView())
             continue;
         protect(doc->renderView())->resetTextAutosizing();
@@ -1957,7 +1958,7 @@ NODELETE static WebFrameLoadType toWebFrameLoadType(WebCore::FrameLoadType frame
 {
     if (_private->coreFrame->selection().isNone() || !fragment)
         return;
-    protect(protect(_private->coreFrame.get())->editor())->replaceSelectionWithFragment(protect(*core(fragment)), selectReplacement ? WebCore::Editor::SelectReplacement::Yes : WebCore::Editor::SelectReplacement::No, smartReplace ? WebCore::Editor::SmartReplace::Yes : WebCore::Editor::SmartReplace::No, matchStyle ? WebCore::Editor::MatchStyle::Yes : WebCore::Editor::MatchStyle::No);
+    protect(protect(_private->coreFrame.get())->editor())->replaceSelectionWithFragment(*core(fragment), selectReplacement ? WebCore::Editor::SelectReplacement::Yes : WebCore::Editor::SelectReplacement::No, smartReplace ? WebCore::Editor::SmartReplace::Yes : WebCore::Editor::SmartReplace::No, matchStyle ? WebCore::Editor::MatchStyle::Yes : WebCore::Editor::MatchStyle::No);
 }
 
 #if PLATFORM(IOS_FAMILY)
@@ -1975,7 +1976,7 @@ NODELETE static WebFrameLoadType toWebFrameLoadType(WebCore::FrameLoadType frame
 - (void)_replaceSelectionWithText:(NSString *)text selectReplacement:(BOOL)selectReplacement smartReplace:(BOOL)smartReplace
 {
     auto range = _private->coreFrame->selection().selection().toNormalizedRange();
-    RetainPtr<DOMDocumentFragment> fragment = range ? kit(createFragmentFromText(*range, text).ptr()) : nil;
+    RetainPtr<DOMDocumentFragment> fragment = range ? kit(&createFragmentFromText(*range, text)) : nil;
     [self _replaceSelectionWithFragment:fragment.get() selectReplacement:selectReplacement smartReplace:smartReplace matchStyle:YES];
 }
 
@@ -1999,7 +2000,7 @@ NODELETE static WebFrameLoadType toWebFrameLoadType(WebCore::FrameLoadType frame
     if (afterString)
         *afterString = nil;
         
-    auto range = makeSimpleRange(protect(core(rangeToReplace)));
+    auto range = makeSimpleRange(core(rangeToReplace));
     if (!range)
         return;
 
@@ -2059,7 +2060,7 @@ NODELETE static WebFrameLoadType toWebFrameLoadType(WebCore::FrameLoadType frame
             [result setObject:@YES forKey:WebFrameHasUnloadListener];
     }
     
-    if (RefPtr document = _private->coreFrame->document()) {
+    if (auto* document = _private->coreFrame->document()) {
         if (WebCore::DatabaseManager::singleton().hasOpenDatabases(*document))
             [result setObject:@YES forKey:WebFrameUsesDatabases];
     }
@@ -2071,7 +2072,7 @@ NODELETE static WebFrameLoadType toWebFrameLoadType(WebCore::FrameLoadType frame
 {
     if (!_private->coreFrame)
         return YES;
-    return protect(protect(_private->coreFrame->document())->securityOrigin())->canDisplay(URL, WebCore::OriginAccessPatternsForWebProcess::singleton());
+    return protect(_private->coreFrame->document()->securityOrigin())->canDisplay(URL, WebCore::OriginAccessPatternsForWebProcess::singleton());
 }
 
 - (NSString *)_stringByEvaluatingJavaScriptFromString:(NSString *)string withGlobalObject:(JSObjectRef)globalObjectRef inScriptWorld:(WebScriptWorld *)world
@@ -2162,7 +2163,7 @@ NODELETE static WebFrameLoadType toWebFrameLoadType(WebCore::FrameLoadType frame
     if (!_private->coreFrame || !_private->coreFrame->document())
         return;
     
-    RefPtr rootObject = protect(protect(_private->coreFrame->document())->axObjectCache())->rootObjectForFrame(protect(*_private->coreFrame));
+    RefPtr rootObject = protect(_private->coreFrame->document()->axObjectCache())->rootObjectForFrame(protect(*_private->coreFrame));
     if (rootObject)
         rootObject->setAccessibleName(AtomString { name });
 }
@@ -2200,7 +2201,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
     if (!_private->coreFrame)
         return nil;
     
-    RefPtr document = _private->coreFrame->document();
+    auto* document = _private->coreFrame->document();
     if (!document || !document->axObjectCache())
         return nil;
     
@@ -2265,7 +2266,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
 - (DOMDocumentFragment *)_documentFragmentForText:(NSString *)text
 {
     auto range = _private->coreFrame->selection().selection().toNormalizedRange();
-    return range ? kit(createFragmentFromText(*range, text).ptr()) : nil;
+    return range ? kit(&createFragmentFromText(*range, text)) : nil;
 }
 
 - (DOMDocumentFragment *)_documentFragmentForWebArchive:(WebArchive *)webArchive
@@ -2285,7 +2286,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
 {
     auto coreFrame = _private->coreFrame;
    
-    RefPtr<WebCore::Element> root;
+    WebCore::Element* root = nullptr;
     const auto& selection = coreFrame->selection().selection();
     if (selection.isNone() || !selection.isContentEditable())
         root = coreFrame->document()->bodyOrFrameset();
@@ -2326,8 +2327,8 @@ ALLOW_DEPRECATED_DECLARATIONS_END
     auto* lexicalGlobalObject = globalObject;
 
     JSC::JSLockHolder lock(lexicalGlobalObject);
-    RefPtr codeNode = core(node);
-    return toRef(lexicalGlobalObject, codeNode ? toJS(lexicalGlobalObject, globalObject, codeNode.releaseNonNull()) : JSC::jsNull());
+    auto* codeNode = core(node);
+    return toRef(lexicalGlobalObject, codeNode ? toJS(lexicalGlobalObject, globalObject, *codeNode) : JSC::jsNull());
 }
 
 - (NSDictionary *)elementAtPoint:(NSPoint)point
@@ -2352,7 +2353,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
     if (!coreFrame)
         return;
 
-    if (RefPtr document = coreFrame->document())
+    if (auto* document = coreFrame->document())
         protect(document->reportingScope())->generateTestReport(message, group);
 }
 
@@ -2362,14 +2363,14 @@ ALLOW_DEPRECATED_DECLARATIONS_END
     if (!coreFrame)
         return @"";
 
-    RefPtr document = coreFrame->document();
+    auto* document = coreFrame->document();
     if (!document || !document->documentElement())
         return @"";
 
-    Ref documentElement = *document->documentElement();
+    auto& documentElement = *document->documentElement();
     document->updateLayoutIgnorePendingStylesheets();
-    if (!documentElement->renderer())
-        return documentElement->textContent(true).createNSString().autorelease();
+    if (!documentElement.renderer())
+        return documentElement.textContent(true).createNSString().autorelease();
     return plainText(makeRangeSelectingNodeContents(documentElement)).createNSString().autorelease();
 }
 
@@ -2426,7 +2427,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
     if (![[self _dataSource] _isDocumentHTML]) 
         return nil; 
 
-    RefPtr document = coreFrame->document();
+    auto* document = coreFrame->document();
     
     // According to the documentation, we should return nil if the frame doesn't have a document.
     // While full-frame images and plugins do have an underlying HTML document, we return nil here to be

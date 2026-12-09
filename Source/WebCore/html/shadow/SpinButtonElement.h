@@ -44,9 +44,9 @@ public:
 };
 
 class SpinButtonElement final : public HTMLDivElement, public PopupOpeningObserver {
-    WTF_MAKE_TZONE_ALLOCATED(SpinButtonElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SpinButtonElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SpinButtonElement);
 public:
+    using GCWeakPtrBases = GCWeakPtrBaseList<PopupOpeningObserver>;
     enum UpDownState {
         Indeterminate, // Hovered, but the event is not handled.
         Down,
@@ -56,7 +56,7 @@ public:
     // The owner of SpinButtonElement must call removeSpinButtonOwner
     // because SpinButtonElement can be outlive SpinButtonOwner
     // implementation, e.g. during event handling.
-    static Ref<SpinButtonElement> create(Document&, SpinButtonOwner&);
+    static SpinButtonElement& create(Document&, SpinButtonOwner&);
     UpDownState upDownState() const { return m_upDownState; }
     void releaseCapture();
     void removeSpinButtonOwner() { m_spinButtonOwner = nullptr; }
@@ -69,8 +69,8 @@ public:
     bool willRespondToMouseClickEventsWithEditability(Editability) const final;
 
     // PopupOpeningObserver.
-    void ref() const final { HTMLDivElement::ref(); }
-    void deref() const final { HTMLDivElement::deref(); }
+    void ref() const final { }
+    void deref() const final { }
 
 private:
     SpinButtonElement(Document&, SpinButtonOwner&);

@@ -24,6 +24,7 @@
 #include "DOMObjectCache.h"
 #include <WebCore/DOMException.h>
 #include <WebCore/Document.h>
+#include <WebCore/GCPersistent.h>
 #include <WebCore/JSExecState.h>
 #include "WebKitDOMDOMTokenListPrivate.h"
 #include "WebKitDOMPrivate.h"
@@ -34,7 +35,7 @@
 #define WEBKIT_DOM_DOM_TOKEN_LIST_GET_PRIVATE(obj) G_TYPE_INSTANCE_GET_PRIVATE(obj, WEBKIT_DOM_TYPE_DOM_TOKEN_LIST, WebKitDOMDOMTokenListPrivate)
 
 typedef struct _WebKitDOMDOMTokenListPrivate {
-    RefPtr<WebCore::DOMTokenList> coreObject;
+    WebCore::GCPersistent<WebCore::DOMTokenList> coreObject;
 } WebKitDOMDOMTokenListPrivate;
 
 G_GNUC_BEGIN_IGNORE_DEPRECATIONS;

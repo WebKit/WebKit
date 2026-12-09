@@ -32,6 +32,8 @@
 #include "DocumentView.h"
 #include "FrameDestructionObserverInlines.h"
 #include "FrameLoader.h"
+#include "GCAllocation.h"
+#include "JSProcessingInstruction.h"
 #include "LocalFrame.h"
 #include "MediaQueryParser.h"
 #include "NameValidation.h"
@@ -51,7 +53,9 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(ProcessingInstruction);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(ProcessingInstruction);
+
+static_assert(gcWeakPtrBasesAreValid<ProcessingInstruction>());
 
 inline ProcessingInstruction::ProcessingInstruction(Document& document, AtomString&& target, String&& data)
     : CharacterData(document, WTF::move(data), NodeType::ProcessingInstruction)
@@ -59,12 +63,12 @@ inline ProcessingInstruction::ProcessingInstruction(Document& document, AtomStri
 {
 }
 
-Ref<ProcessingInstruction> ProcessingInstruction::createWithoutValidation(Document& document, AtomString&& target, String&& data)
+ProcessingInstruction& ProcessingInstruction::createWithoutValidation(Document& document, AtomString&& target, String&& data)
 {
-    return adoptRef(*new ProcessingInstruction(document, WTF::move(target), WTF::move(data)));
+    return *new ProcessingInstruction(document, WTF::move(target), WTF::move(data));
 }
 
-ExceptionOr<Ref<ProcessingInstruction>> ProcessingInstruction::create(Document& document, AtomString&& target, String&& data)
+ExceptionOr<ProcessingInstruction&> ProcessingInstruction::create(Document& document, AtomString&& target, String&& data)
 {
     if (!NameValidation::isValidXMLName(target))
         return Exception { ExceptionCode::InvalidCharacterError, makeString("Invalid processing instruction target: '"_s, target, '\'') };
@@ -77,14 +81,16 @@ ExceptionOr<Ref<ProcessingInstruction>> ProcessingInstruction::create(Document& 
 
 ProcessingInstruction::~ProcessingInstruction()
 {
-    if (RefPtr sheet = m_sheet)
-        sheet->clearOwnerNode();
+    if (m_sheet) {
+        if (isInGCDestructor()) {
+            deferUntilAfterSweep([sheet = std::exchange(m_sheet, nullptr)] {
+                sheet->clearOwnerNode();
+            });
+        } else
+            protect(m_sheet)->clearOwnerNode();
+    }
 
-    if (RefPtr cachedSheet = m_cachedSheet)
-        cachedSheet->removeClient(*this);
-
-    if (isConnected())
-        protect(document().styleScope())->removeStyleSheetCandidateNode(*this);
+    CachedResource::removeClientsDestroyedByGCAfterSweep(WTF::move(m_cachedSheet));
 }
 
 void ProcessingInstruction::setSheet(RefPtr<StyleSheet>&& sheet)
@@ -100,7 +106,7 @@ String ProcessingInstruction::nodeName() const
     return m_target;
 }
 
-Ref<Node> ProcessingInstruction::cloneNodeInternal(Document& document, CloningOperation, CustomElementRegistry*) const
+Node& ProcessingInstruction::cloneNodeInternal(Document& document, CloningOperation, CustomElementRegistry*) const
 {
     // FIXME: Is it a problem that this does not copy m_localHref?
     // What about other data members?
@@ -407,19 +413,19 @@ bool ProcessingInstruction::hasAttribute(const AtomString& name)
 
 void ProcessingInstruction::checkStyleSheet()
 {
-    Ref document = this->document();
-    if (m_target == "xml-stylesheet"_s && document->frame() && parentNode() == document.ptr()) {
+    auto& document = this->document();
+    if (m_target == "xml-stylesheet"_s && document.frame() && parentNode() == &document) {
         // see http://www.w3.org/TR/xml-stylesheet/
         // ### support stylesheet included in a fragment of this (or another) document
         // ### make sure this gets called when adding from javascript
-        auto attributes = parseAttributes(protect(document->cachedResourceLoader()), data());
+        auto attributes = parseAttributes(protect(document.cachedResourceLoader()), data());
         if (!attributes)
             return;
         String type = attributes->get<HashTranslatorASCIILiteral>("type"_s);
 
         m_isCSS = type.isEmpty() || type == cssContentTypeAtom();
 #if ENABLE(XSLT)
-        bool isXSLTSupported = document->settings().isXSLTEnabled();
+        bool isXSLTSupported = document.settings().isXSLTEnabled();
         m_isXSL = isXSLTSupported && (type == "text/xml"_s || type == "text/xsl"_s || type == "application/xml"_s || type == "application/xhtml+xml"_s || type == "application/rss+xml"_s || type == "application/atom+xml"_s);
         if (!m_isCSS && !m_isXSL)
 #else
@@ -445,7 +451,7 @@ void ProcessingInstruction::checkStyleSheet()
                 URL finalURL({ }, m_localHref.impl());
                 setSheet(XSLStyleSheet::createEmbedded(*this, finalURL));
                 m_loading = false;
-                document->scheduleToApplyXSLTransforms();
+                document.scheduleToApplyXSLTransforms();
             }
 #endif
         } else {
@@ -454,7 +460,7 @@ void ProcessingInstruction::checkStyleSheet()
 
             if (!m_loading) {
                 m_loading = true;
-                document->styleScope().addPendingSheet(*this);
+                document.styleScope().addPendingSheet(*this);
             }
 
             ASSERT_WITH_SECURITY_IMPLICATION(!m_cachedSheet);
@@ -463,7 +469,7 @@ void ProcessingInstruction::checkStyleSheet()
             if (m_isXSL) {
                 auto options = CachedResourceLoader::defaultCachedResourceOptions();
                 options.mode = FetchOptions::Mode::SameOrigin;
-                if (auto result = protect(document->cachedResourceLoader())->requestXSLStyleSheet({ ResourceRequest(document->encodingParseURL(href)), options }))
+                if (auto result = protect(document.cachedResourceLoader())->requestXSLStyleSheet({ ResourceRequest(document.encodingParseURL(href)), options }))
                     m_cachedSheet = WTF::move(result.value());
                 else
                     m_cachedSheet = nullptr;
@@ -471,9 +477,9 @@ void ProcessingInstruction::checkStyleSheet()
 #endif
             {
                 String charset = attributes->get<HashTranslatorASCIILiteral>("charset"_s);
-                CachedResourceRequest request(document->encodingParseURL(href), CachedResourceLoader::defaultCachedResourceOptions(), std::nullopt, charset.isEmpty() ? String::fromLatin1(document->charset()) : WTF::move(charset));
+                CachedResourceRequest request(document.encodingParseURL(href), CachedResourceLoader::defaultCachedResourceOptions(), std::nullopt, charset.isEmpty() ? String::fromLatin1(document.charset()) : WTF::move(charset));
 
-                if (auto result = protect(document->cachedResourceLoader())->requestCSSStyleSheet(WTF::move(request)))
+                if (auto result = protect(document.cachedResourceLoader())->requestCSSStyleSheet(WTF::move(request)))
                     m_cachedSheet = WTF::move(result.value());
                 else
                     m_cachedSheet = nullptr;
@@ -483,10 +489,10 @@ void ProcessingInstruction::checkStyleSheet()
             else {
                 // The request may have been denied if (for example) the stylesheet is local and the document is remote.
                 m_loading = false;
-                document->styleScope().removePendingSheet(*this);
+                document.styleScope().removePendingSheet(*this);
 #if ENABLE(XSLT)
                 if (m_isXSL)
-                    document->scheduleToApplyXSLTransforms();
+                    document.scheduleToApplyXSLTransforms();
 #endif
             }
         }
@@ -505,12 +511,12 @@ bool ProcessingInstruction::isLoading() const
 bool ProcessingInstruction::sheetLoaded()
 {
     if (!isLoading()) {
-        Ref document = this->document();
-        if (CheckedRef styleScope = document->styleScope(); styleScope->hasPendingSheet(*this))
-            styleScope->removePendingSheet(protect(*this));
+        auto& document = this->document();
+        if (CheckedRef styleScope = document.styleScope(); styleScope->hasPendingSheet(*this))
+            styleScope->removePendingSheet(*this);
 #if ENABLE(XSLT)
         if (m_isXSL)
-            document->scheduleToApplyXSLTransforms();
+            document.scheduleToApplyXSLTransforms();
 #endif
         return true;
     }
@@ -524,7 +530,7 @@ void ProcessingInstruction::setCSSStyleSheet(const String& href, const URL& base
         return;
     }
 
-    Ref document = this->document();
+    auto& document = this->document();
     ASSERT(m_isCSS);
     // FIXME: This should probably pass LoadedFromOpaqueSource::Yes when the sheet is not CORS same-origin like HTMLLinkElement does.
     CSSParserContext parserContext(document, baseURL, charset, IsExternalStyleSheet::Yes, sheet.referrerPolicy());
@@ -532,7 +538,7 @@ void ProcessingInstruction::setCSSStyleSheet(const String& href, const URL& base
     Ref cssSheet = CSSStyleSheet::create(StyleSheetContents::create(href, parserContext), *this, sheet.isCORSSameOrigin());
     cssSheet->setDisabled(m_alternate);
     cssSheet->setTitle(m_title);
-    cssSheet->setMediaQueries(MQ::MediaQueryParser::parse(m_media, document->cssParserContext()));
+    cssSheet->setMediaQueries(MQ::MediaQueryParser::parse(m_media, document.cssParserContext()));
 
     setSheet(WTF::move(cssSheet));
 
@@ -547,7 +553,6 @@ void ProcessingInstruction::setXSLStyleSheet(const String& href, const URL& base
 {
     ASSERT(m_isXSL);
     setSheet(XSLStyleSheet::create(*this, href, baseURL));
-    Ref protectedDocument { document() };
     parseStyleSheet(sheet);
 }
 #endif
@@ -603,8 +608,8 @@ void ProcessingInstruction::removingSteps(RemovalType removalType, ContainerNode
     if (!removalType.disconnectedFromDocument)
         return;
     
-    Ref document = this->document();
-    CheckedRef styleScope = document->styleScope();
+    auto& document = this->document();
+    CheckedRef styleScope = document.styleScope();
     styleScope->removeStyleSheetCandidateNode(*this);
 
     setSheet(nullptr);

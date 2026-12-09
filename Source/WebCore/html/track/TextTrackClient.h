@@ -27,6 +27,7 @@
 
 #if ENABLE(VIDEO)
 
+#include <WebCore/GCObject.h>
 #include <WebCore/TextTrack.h>
 #include <wtf/AbstractRefCountedAndCanMakeWeakPtr.h>
 
@@ -37,6 +38,7 @@ class TextTrackCueList;
 
 class TextTrackClient : public AbstractRefCountedAndCanMakeWeakPtr<TextTrackClient> {
 public:
+    void weakPtrFactoryDidCreateImpl() const { gcWeakPtrBaseDidCreateImpl(*this); }
     virtual ~TextTrackClient() = default;
     virtual void textTrackIdChanged(TextTrack&) { }
     virtual void textTrackKindChanged(TextTrack&) { }

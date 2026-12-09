@@ -42,20 +42,21 @@ namespace WebCore {
 namespace {
 
 class SVGStyleColorResolutionDelegate final : public CSS::PlatformColorResolutionDelegate {
+    WTF_FORBID_HEAP_ALLOCATION;
 public:
-    explicit SVGStyleColorResolutionDelegate(Ref<SVGElement> element)
-        : m_element { WTF::move(element) }
+    explicit SVGStyleColorResolutionDelegate(SVGElement& element)
+        : m_element { element }
     {
     }
 
     Color currentColor() const override;
 
-    const Ref<SVGElement> m_element;
+    SVGElement& m_element;
 };
 
 Color SVGStyleColorResolutionDelegate::currentColor() const
 {
-    if (CheckedPtr renderer = m_element->renderer())
+    if (CheckedPtr renderer = m_element.renderer())
         return protect(renderer->style())->visitedDependentColor();
     return { };
 }
@@ -66,8 +67,8 @@ Color SVGPropertyTraits<Color>::fromString(SVGElement& targetElement, const Stri
 {
     using namespace CSSPropertyParserHelpers;
 
-    Ref document = targetElement.document();
-    auto& cssParserContext = document->cssParserContext();
+    auto& document = targetElement.document();
+    auto& cssParserContext = document.cssParserContext();
 
     auto trimmedString = StringView { string }.trim(deprecatedIsSpaceOrNewline);
 

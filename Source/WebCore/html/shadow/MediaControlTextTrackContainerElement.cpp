@@ -43,6 +43,7 @@
 #include "GraphicsContext.h"
 #include "HTMLVideoElement.h"
 #include "ImageBuffer.h"
+#include "JSHTMLDivElement.h"
 #include "LocalFrame.h"
 #include "LocalizedStrings.h"
 #include "Logging.h"
@@ -71,15 +72,15 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(MediaControlTextTrackContainerElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(MediaControlTextTrackContainerElement, HTMLDivElement);
 
 using namespace HTMLNames;
 
-Ref<MediaControlTextTrackContainerElement> MediaControlTextTrackContainerElement::create(Document& document, HTMLMediaElement& mediaElement)
+MediaControlTextTrackContainerElement& MediaControlTextTrackContainerElement::create(Document& document, HTMLMediaElement& mediaElement)
 {
-    auto element = adoptRef(*new MediaControlTextTrackContainerElement(document, mediaElement));
-    element->setUserAgentPart(UserAgentParts::webkitMediaTextTrackContainer());
-    element->hide();
+    auto& element = *new MediaControlTextTrackContainerElement(document, mediaElement);
+    element.setUserAgentPart(UserAgentParts::webkitMediaTextTrackContainer());
+    element.hide();
     return element;
 }
 
@@ -91,6 +92,20 @@ MediaControlTextTrackContainerElement::MediaControlTextTrackContainerElement(Doc
 
 MediaControlTextTrackContainerElement::~MediaControlTextTrackContainerElement() = default;
 
+static_assert(GCMemberTraits<TextTrack>::kind == GCMemberKind::GCAllocated);
+static_assert(GCMemberTraits<VTTCue>::kind == GCMemberKind::GCAllocated);
+
+template<typename Visitor>
+void MediaControlTextTrackContainerElement::visitGCMembers(Visitor& visitor) const
+{
+    HTMLDivElement::visitGCMembers(visitor);
+    m_previewTrack.visit(visitor, *this);
+    m_previewCue.visit(visitor, *this);
+}
+
+template void MediaControlTextTrackContainerElement::visitGCMembers(JSC::AbstractSlotVisitor&) const;
+template void MediaControlTextTrackContainerElement::visitGCMembers(JSC::SlotVisitor&) const;
+
 RenderPtr<RenderElement> MediaControlTextTrackContainerElement::createElementRenderer(UniqueRef<Style::ComputedStyle>&& style, const RenderTreePosition&)
 {
     return createRenderer<RenderBlockFlow>(RenderObject::Type::BlockFlow, *this, WTF::move(style));
@@ -98,12 +113,16 @@ RenderPtr<RenderElement> MediaControlTextTrackContainerElement::createElementRen
 
 static bool compareCueIntervalForDisplay(const CueInterval& one, const CueInterval& two)
 {
-    return protect(one.data())->isPositionedAbove(protect(two.data()));
+    auto* oneCue = one.data().get();
+    auto* twoCue = two.data().get();
+    if (!oneCue || !twoCue)
+        return oneCue && !twoCue;
+    return oneCue->isPositionedAbove(twoCue);
 };
 
 void MediaControlTextTrackContainerElement::updateDisplay()
 {
-    RefPtr mediaElement = m_mediaElement.get();
+    auto* mediaElement = m_mediaElement.get();
     if (mediaElement && !mediaElement->closedCaptionsVisible() && !m_shouldShowCaptionPreviewCue)
         removeChildren();
 
@@ -114,7 +133,7 @@ void MediaControlTextTrackContainerElement::updateDisplay()
         return;
 
     // 2. Let video be the media element or other playback mechanism.
-    RefPtr video = dynamicDowncast<HTMLVideoElement>(*mediaElement);
+    auto* video = dynamicDowncast<HTMLVideoElement>(*mediaElement);
     if (!video)
         return;
 
@@ -140,6 +159,12 @@ void MediaControlTextTrackContainerElement::updateDisplay()
     // 8. For each track track in tracks, append to cues all the cues from
     // track's list of cues that have their text track cue active flag set.
     CueList activeCues = currentlyActiveCues();
+    GCRootedVector<TextTrackCue*> protectedActiveCues;
+    protectedActiveCues.reserveInitialCapacity(activeCues.size());
+    for (auto& interval : activeCues) {
+        if (auto* cue = interval.data().get())
+            protectedActiveCues.append(cue);
+    }
 
     // 9. Let regions be an empty list of WebVTT regions.
 
@@ -168,10 +193,10 @@ void MediaControlTextTrackContainerElement::updateDisplay()
         removeChildren();
 
     activeCues.removeAllMatching([] (CueInterval& cueInterval) {
-        auto& cue = *cueInterval.data();
-        if (!cue.isActive() || !cue.isRenderable())
+        auto* cue = cueInterval.data().get();
+        if (!cue || !cue->isActive() || !cue->isRenderable())
             return true;
-        auto* track = cue.track();
+        auto* track = cue->track();
         return !track || !track->isRendered() || track->mode() == TextTrack::Mode::Disabled;
     });
 
@@ -185,16 +210,18 @@ void MediaControlTextTrackContainerElement::updateDisplay()
         // corresponding CSS boxes added to output, in text track cue order, run the
         // following substeps:
         for (auto& interval : activeCues) {
-            Ref cue = *interval.data();
+            auto* cue = interval.data().get();
+            if (!cue)
+                continue;
 
             if (cue->track()->isSpoken())
                 continue;
 
-            if (RefPtr vttCue = dynamicDowncast<VTTCue>(cue))
+            if (auto* vttCue = dynamicDowncast<VTTCue>(cue))
                 processActiveVTTCue(*vttCue);
             else {
-                auto displayBox = cue->getDisplayTree();
-                if (displayBox->hasChildNodes() && !contains(displayBox.get()))
+                auto* displayBox = cue->getDisplayTree();
+                if (displayBox->hasChildNodes() && !contains(displayBox))
                     appendChild(*displayBox);
             }
         }
@@ -232,22 +259,24 @@ void MediaControlTextTrackContainerElement::updateTextTrackRepresentationImageIf
 #if PLATFORM(IOS_FAMILY)
 void MediaControlTextTrackContainerElement::updateDisplayedCaptionsForAccessibility(const CueList& renderedCues)
 {
-    RefPtr mediaElement = m_mediaElement.get();
+    auto* mediaElement = m_mediaElement.get();
     if (!mediaElement)
         return;
 
     Vector<String> captions;
     if (mediaElement->closedCaptionsVisible()) {
         for (auto& interval : renderedCues) {
-            Ref cue = *interval.data();
+            auto* cue = interval.data().get();
+            if (!cue)
+                continue;
             if (cue->track()->isSpoken())
                 continue;
 
             // Cue text can contain markup, like WebVTT tags, so get the plain text.
             String text;
-            if (RefPtr vttCue = dynamicDowncast<VTTCue>(cue))
+            if (auto* vttCue = dynamicDowncast<VTTCue>(cue))
                 text = vttCue->textWithoutMarkup();
-            else if (RefPtr displayTree = cue->getDisplayTree())
+            else if (auto* displayTree = cue->getDisplayTree())
                 text = displayTree->textContent();
 
             text = text.simplifyWhiteSpace(isASCIIWhitespace);
@@ -264,12 +293,12 @@ void MediaControlTextTrackContainerElement::processActiveVTTCue(VTTCue& cue)
 {
     DEBUG_LOG(LOGIDENTIFIER, "adding and positioning cue: \"", cue.text(), "\", start=", cue.startTime(), ", end=", cue.endTime());
 
-    if (RefPtr region = protect(protect(cue.track())->regions())->getRegionById(cue.regionId())) {
+    if (auto* region = cue.track()->regions()->getRegionById(cue.regionId())) {
         // Let region be the WebVTT region whose region identifier
         // matches the text track cue region identifier of cue.
-        Ref regionNode = region->getDisplayTree();
+        auto& regionNode = region->getDisplayTree();
 
-        if (!contains(regionNode.ptr()))
+        if (!contains(&regionNode))
             appendChild(regionNode);
 
         region->appendTextTrackCueBox(*cue.getDisplayTree());
@@ -277,8 +306,8 @@ void MediaControlTextTrackContainerElement::processActiveVTTCue(VTTCue& cue)
         // If cue has an empty text track cue region identifier or there is no
         // WebVTT region whose region identifier is identical to cue's text
         // track cue region identifier, run the following substeps:
-        Ref<TextTrackCueBox> displayBox = *cue.getDisplayTree();
-        if (displayBox->hasChildNodes() && !contains(displayBox.ptr())) {
+        auto& displayBox = *cue.getDisplayTree();
+        if (displayBox.hasChildNodes() && !contains(&displayBox)) {
             // Note: the display tree of a cue is removed when the active flag of the cue is unset.
             appendChild(displayBox);
         }
@@ -291,7 +320,7 @@ void MediaControlTextTrackContainerElement::updateActiveCuesFontSize()
     if (!page)
         return;
 
-    RefPtr mediaElement = m_mediaElement.get();
+    auto* mediaElement = m_mediaElement.get();
     if (!mediaElement)
         return;
 
@@ -309,7 +338,7 @@ void MediaControlTextTrackContainerElement::updateTextStrokeStyle()
     if (!page)
         return;
 
-    RefPtr mediaElement = m_mediaElement.get();
+    auto* mediaElement = m_mediaElement.get();
     if (!mediaElement)
         return;
 
@@ -318,9 +347,9 @@ void MediaControlTextTrackContainerElement::updateTextStrokeStyle()
     // FIXME: Since it is possible to have more than one text track enabled, the following code may not find the correct language.
     // The default UI only allows a user to enable one track at a time, so it should be OK for now, but we should consider doing
     // this differently, see <https://bugs.webkit.org/show_bug.cgi?id=169875>.
-    if (RefPtr tracks = mediaElement->textTracks()) {
+    if (auto* tracks = mediaElement->textTracks()) {
         for (unsigned i = 0; i < tracks->length(); ++i) {
-            RefPtr track = tracks->item(i);
+            auto* track = tracks->item(i);
             if (track && track->mode() == TextTrack::Mode::Showing) {
                 language = track->validBCP47Language();
                 break;
@@ -338,7 +367,7 @@ void MediaControlTextTrackContainerElement::updateTextStrokeStyle()
 
 void MediaControlTextTrackContainerElement::updateTextTrackRepresentationIfNeeded()
 {
-    RefPtr mediaElement = m_mediaElement.get();
+    auto* mediaElement = m_mediaElement.get();
     if (!mediaElement)
         return;
 
@@ -373,7 +402,7 @@ void MediaControlTextTrackContainerElement::clearTextTrackRepresentation()
     ALWAYS_LOG(LOGIDENTIFIER);
 
     m_textTrackRepresentation = nullptr;
-    if (RefPtr mediaElement = m_mediaElement.get())
+    if (auto* mediaElement = m_mediaElement.get())
         mediaElement->setTextTrackRepresentation(nullptr);
 }
 
@@ -424,7 +453,7 @@ void MediaControlTextTrackContainerElement::showCaptionDisplaySettingsPreview()
     // currentMediaTime from updateActiveTextTrackCues(). But since the preview
     // cue is not a real cue with a real TextTrack, it won't be updated by the
     // HTMLMediaElement. Do so here.
-    protect(ensurePreviewCue())->updateDisplayTree(MediaTime::zeroTime());
+    ensurePreviewCue().updateDisplayTree(MediaTime::zeroTime());
 
     m_shouldShowCaptionPreviewCue = true;
     updateDisplay();
@@ -446,7 +475,7 @@ bool MediaControlTextTrackContainerElement::updateVideoDisplaySize()
     if (!document().page())
         return false;
 
-    RefPtr mediaElement = m_mediaElement.get();
+    auto* mediaElement = m_mediaElement.get();
     if (!mediaElement)
         return false;
 
@@ -470,7 +499,7 @@ bool MediaControlTextTrackContainerElement::updateVideoDisplaySize()
 void MediaControlTextTrackContainerElement::captionPreferencesChanged()
 {
     if (RefPtr page = document().page()) {
-        if (RefPtr previewCue = m_previewCue) {
+        if (auto* previewCue = m_previewCue.get()) {
             previewCue->setText(protect(protect(page->group())->ensureCaptionPreferences())->captionPreviewTitle());
             previewCue->updateDisplayTree(MediaTime::zeroTime());
         }
@@ -483,11 +512,11 @@ void MediaControlTextTrackContainerElement::updateSizes(ForceUpdate force)
     if (!updateVideoDisplaySize() && force != ForceUpdate::Yes)
         return;
 
-    Ref document = this->document();
-    if (!document->page())
+    auto& document = this->document();
+    if (!document.page())
         return;
 
-    RefPtr mediaElement = m_mediaElement.get();
+    auto* mediaElement = m_mediaElement.get();
     if (!mediaElement)
         return;
 
@@ -495,11 +524,13 @@ void MediaControlTextTrackContainerElement::updateSizes(ForceUpdate force)
 
     updateActiveCuesFontSize();
     updateTextStrokeStyle();
-    for (auto& activeCue : currentlyActiveCues())
-        protect(activeCue.data())->recalculateStyles();
+    for (auto& activeCue : currentlyActiveCues()) {
+        if (auto* cue = activeCue.data().get())
+            cue->recalculateStyles();
+    }
 
-    document->queueTask(TaskSource::MediaElement, [weakThis = WeakPtr { *this }] {
-        if (RefPtr protectedThis = weakThis)
+    document.queueTask(TaskSource::MediaElement, [weakThis = GCWeak { *this }] {
+        if (auto* protectedThis = weakThis.get())
             protectedThis->updateDisplay();
     });
 }
@@ -513,7 +544,7 @@ RefPtr<NativeImage> MediaControlTextTrackContainerElement::createTextTrackRepres
     if (!frame)
         return nullptr;
 
-    protect(document())->updateLayout();
+    document().updateLayout();
 
     CheckedPtr renderer = this->renderer();
     if (!renderer)
@@ -571,12 +602,12 @@ bool MediaControlTextTrackContainerElement::isShowing() const
 CueList MediaControlTextTrackContainerElement::currentlyActiveCues() const
 {
     if (m_shouldShowCaptionPreviewCue) {
-        Ref previewCue = ensurePreviewCue();
-        CueInterval previewInterval { MediaTime::zeroTime(), MediaTime::positiveInfiniteTime(), previewCue.ptr() };
+        auto& previewCue = ensurePreviewCue();
+        CueInterval previewInterval { MediaTime::zeroTime(), MediaTime::positiveInfiniteTime(), GCWeak<TextTrackCue, WeakPtrImplWithEventTargetData> { previewCue } };
         return { previewInterval };
     }
 
-    if (RefPtr mediaElement = m_mediaElement.get())
+    if (auto* mediaElement = m_mediaElement.get())
         return mediaElement->currentlyActiveCues();
 
     return { };
@@ -585,12 +616,12 @@ CueList MediaControlTextTrackContainerElement::currentlyActiveCues() const
 VTTCue& MediaControlTextTrackContainerElement::ensurePreviewCue() const
 {
     if (!m_previewTrack) {
-        lazyInitialize(m_previewTrack, TextTrack::create(nullptr, "Preview Track"_s, emptyAtom(), emptyAtom(), emptyAtom()));
+        m_previewTrack.set(*this, TextTrack::create(nullptr, "Preview Track"_s, emptyAtom(), emptyAtom(), emptyAtom()));
         m_previewTrack->setMode(TextTrack::Mode::Showing);
     }
 
     if (!m_previewCue) {
-        lazyInitialize(m_previewCue, VTTCue::create(protect(document()), 0, 0, { }).releaseReturnValue());
+        m_previewCue.set(*this, VTTCue::create(document(), 0, 0, { }).releaseReturnValue());
         m_previewCue->setSnapToLines(false);
         m_previewCue->setLine(25.);
         m_previewCue->setStartTime(MediaTime::zeroTime());
@@ -609,7 +640,7 @@ VTTCue& MediaControlTextTrackContainerElement::ensurePreviewCue() const
 const Logger& MediaControlTextTrackContainerElement::logger() const
 {
     if (!m_logger)
-        lazyInitialize(m_logger, Ref { protect(document())->logger() });
+        lazyInitialize(m_logger, Ref { document().logger() });
 
     return *m_logger;
 }
@@ -619,7 +650,7 @@ uint64_t MediaControlTextTrackContainerElement::logIdentifier() const
     if (m_logIdentifier)
         return m_logIdentifier;
 
-    if (RefPtr mediaElement = m_mediaElement.get())
+    if (auto* mediaElement = m_mediaElement.get())
         m_logIdentifier = mediaElement->logIdentifier();
 
     return m_logIdentifier;

@@ -28,6 +28,7 @@
 #include <wtf/Platform.h>
 #if ENABLE(VIDEO)
 
+#include <WebCore/GCWeak.h>
 #include <WebCore/MediaPlayer.h>
 #include <WebCore/MediaProducer.h>
 #include <WebCore/MediaUsageInfo.h>
@@ -82,6 +83,7 @@ public:
 
     void registerWithDocument(Document&);
     void unregisterWithDocument(Document&);
+    void unregisterAfterClientDied(Document*);
 
     void clientWillBeginAutoplaying() final;
     Ref<GenericPromise> clientWillBeginPlayback() final;
@@ -248,7 +250,7 @@ private:
 
     void addMediaUsageManagerSessionIfNecessary();
 
-    WeakPtr<HTMLMediaElement> m_element;
+    GCWeak<HTMLMediaElement> m_element;
     BehaviorRestrictions m_restrictions;
 
     std::optional<MediaUsageInfo> m_mediaUsageInfo;

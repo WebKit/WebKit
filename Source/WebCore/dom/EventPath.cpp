@@ -28,6 +28,7 @@
 #include "EventContext.h"
 #include "EventNames.h"
 #include "FocusEvent.h"
+#include "GCRootedContainers.h"
 #include "HTMLSlotElement.h"
 #include "LocalDOMWindow.h"
 #include "MouseEvent.h"
@@ -36,12 +37,10 @@
 #include "SlotAssignment.h"
 #include "TouchEvent.h"
 #include "TreeScopeInlines.h"
+#include <JavaScriptCore/DeferGC.h>
 #include <wtf/CheckedPtr.h>
-#include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
-
-WTF_MAKE_TZONE_ALLOCATED_IMPL(EventPath);
 
 NODELETE static inline bool shouldEventCrossShadowBoundary(Event& event, ShadowRoot& shadowRoot, EventTarget& target)
 {
@@ -57,8 +56,9 @@ NODELETE static Node* nodeOrHostIfPseudoElement(Node* node)
 }
 
 class RelatedNodeRetargeter {
+    WTF_FORBID_HEAP_ALLOCATION;
 public:
-    RelatedNodeRetargeter(Ref<Node>&& relatedNode, Node& target);
+    RelatedNodeRetargeter(Node& relatedNode, Node& target);
 
     NODELETE Node* currentNode(Node& currentTreeScope);
     void moveToNewTreeScope(TreeScope* previousTreeScope, TreeScope& newTreeScope);
@@ -69,22 +69,27 @@ private:
 
     NODELETE void checkConsistency(Node& currentTarget);
 
-    const Ref<Node> m_relatedNode;
-    RefPtr<Node> m_retargetedRelatedNode;
-    Vector<Ref<TreeScope>, 8> m_ancestorTreeScopes;
+    Node& m_relatedNode;
+    Node* m_retargetedRelatedNode;
+    GCRootedVector<TreeScope*, 8> m_ancestorTreeScopes;
     unsigned m_lowestCommonAncestorIndex { 0 };
     bool m_hasDifferentTreeRoot { false };
 };
+
+ALWAYS_INLINE void EventPath::append(EventContext&& context)
+{
+    m_path.append(WTF::move(context));
+}
 
 EventPath::EventPath(Node& originalTarget, Event& event)
 {
     buildPath(originalTarget, event);
 
-    if (RefPtr relatedTarget = dynamicDowncast<Node>(event.relatedTarget()); relatedTarget && !m_path.isEmpty())
+    if (auto* relatedTarget = dynamicDowncast<Node>(event.relatedTarget()); relatedTarget && !m_path.isEmpty())
         setRelatedTarget(originalTarget, *relatedTarget);
 
 #if ENABLE(TOUCH_EVENTS)
-    if (RefPtr touchEvent = dynamicDowncast<TouchEvent>(event))
+    if (auto* touchEvent = dynamicDowncast<TouchEvent>(event))
         retargetTouchLists(*touchEvent);
 #endif
 }
@@ -101,43 +106,43 @@ void EventPath::buildPath(Node& originalTarget, Event& event)
         return EventContext::Type::Normal;
     }();
 
-    RefPtr node = nodeOrHostIfPseudoElement(&originalTarget);
-    RefPtr target = node ? eventTargetRespectingTargetRules(*node) : nullptr;
+    Node* node = nodeOrHostIfPseudoElement(&originalTarget);
+    Node* target = node ? eventTargetRespectingTargetRules(*node) : nullptr;
     int closedShadowDepth = 0;
     // Depths are used to decided which nodes are excluded in event.composedPath when the tree is mutated during event dispatching.
     // They could be negative for nodes outside the shadow tree of the target node.
-    RefPtr<ShadowRoot> shadowRoot;
+    ShadowRoot* shadowRoot = nullptr;
     while (node) {
         while (node) {
-            m_path.append(EventContext { contextType, *node, protect(eventTargetRespectingTargetRules(*node)), target.get(), closedShadowDepth });
+            append(EventContext { contextType, *node, eventTargetRespectingTargetRules(*node), target, closedShadowDepth });
 
-            if (RefPtr maybeShadowRoot = dynamicDowncast<ShadowRoot>(*node)) {
-                shadowRoot = WTF::move(maybeShadowRoot);
+            if (auto* maybeShadowRoot = dynamicDowncast<ShadowRoot>(*node)) {
+                shadowRoot = maybeShadowRoot;
                 break;
             }
 
-            RefPtr parent = node->parentNode();
+            ContainerNode* parent = node->parentNode();
             if (!parent) [[unlikely]] {
                 // https://dom.spec.whatwg.org/#interface-document
                 if (auto* document = dynamicDowncast<Document>(*node); document && event.type() != eventNames().loadEvent) {
                     ASSERT(target);
                     if (target) {
                         if (RefPtr window = document->window())
-                            m_path.append(EventContext { EventContext::Type::Window, node.get(), window.get(), target.get(), closedShadowDepth });
+                            append(EventContext { EventContext::Type::Window, node, window.get(), target, closedShadowDepth });
                     }
                 }
                 return;
             }
 
-            if (RefPtr shadowRootOfParent = parent->shadowRoot(); shadowRootOfParent) [[unlikely]] {
-                if (RefPtr assignedSlot = shadowRootOfParent->findAssignedSlot(*node)) {
+            if (auto* shadowRootOfParent = parent->shadowRoot(); shadowRootOfParent) [[unlikely]] {
+                if (auto* assignedSlot = shadowRootOfParent->findAssignedSlot(*node)) {
                     if (shadowRootOfParent->mode() != ShadowRootMode::Open)
                         closedShadowDepth++;
                     // node is assigned to a slot. Continue dispatching the event at this slot.
-                    parent = WTF::move(assignedSlot);
+                    parent = assignedSlot;
                 }
             }
-            node = WTF::move(parent);
+            node = parent;
         }
 
         bool exitingShadowTreeOfTarget = &target->treeScope() == &node->treeScope();
@@ -156,11 +161,11 @@ void EventPath::buildPath(Node& originalTarget, Event& event)
 
 void EventPath::setRelatedTarget(Node& origin, Node& relatedNode)
 {
-    RelatedNodeRetargeter retargeter(relatedNode, Ref { *m_path[0].node() });
+    RelatedNodeRetargeter retargeter(relatedNode, *m_path[0].node());
 
     bool originIsRelatedTarget = &origin == &relatedNode;
-    Ref rootNodeInOriginTreeScope = origin.treeScope().rootNode();
-    RefPtr<TreeScope> previousTreeScope;
+    auto& rootNodeInOriginTreeScope = origin.treeScope().rootNode();
+    TreeScope* previousTreeScope = nullptr;
     size_t originalEventPathSize = m_path.size();
     for (unsigned contextIndex = 0; contextIndex < originalEventPathSize; contextIndex++) {
         auto& context = m_path[contextIndex];
@@ -169,32 +174,32 @@ void EventPath::setRelatedTarget(Node& origin, Node& relatedNode)
             continue;
         }
 
-        Ref currentTarget = *context.node();
-        Ref currentTreeScope = currentTarget->treeScope();
-        if (previousTreeScope && currentTreeScope.ptr() != previousTreeScope) [[unlikely]]
-            retargeter.moveToNewTreeScope(previousTreeScope.get(), currentTreeScope);
+        auto& currentTarget = *context.node();
+        auto& currentTreeScope = currentTarget.treeScope();
+        if (previousTreeScope && &currentTreeScope != previousTreeScope) [[unlikely]]
+            retargeter.moveToNewTreeScope(previousTreeScope, currentTreeScope);
 
-        RefPtr currentRelatedNode = retargeter.currentNode(currentTarget);
+        auto* currentRelatedNode = retargeter.currentNode(currentTarget);
         if (!originIsRelatedTarget && context.target() == currentRelatedNode) [[unlikely]] {
             m_path.shrink(contextIndex);
             break;
         }
 
-        context.setRelatedTarget(WTF::move(currentRelatedNode));
+        context.setRelatedTarget(currentRelatedNode);
 
-        if (originIsRelatedTarget && context.node() == rootNodeInOriginTreeScope.ptr()) [[unlikely]] {
+        if (originIsRelatedTarget && context.node() == &rootNodeInOriginTreeScope) [[unlikely]] {
             m_path.shrink(contextIndex + 1);
             break;
         }
 
-        previousTreeScope = WTF::move(currentTreeScope);
+        previousTreeScope = &currentTreeScope;
     }
 }
 
 void EventPath::adjustForDisabledFormControl()
 {
     for (unsigned i = 0; i < m_path.size(); ++i) {
-        RefPtr element = dynamicDowncast<Element>(m_path[i].node());
+        auto* element = dynamicDowncast<Element>(m_path[i].node());
         if (element && element->isDisabledFormControl()) {
             m_path.shrink(i);
             return;
@@ -206,25 +211,25 @@ void EventPath::adjustForDisabledFormControl()
 
 void EventPath::retargetTouch(EventContext::TouchListType type, const Touch& touch)
 {
-    RefPtr eventTarget = dynamicDowncast<Node>(touch.target());
+    auto* eventTarget = dynamicDowncast<Node>(touch.target());
     if (!eventTarget)
         return;
 
-    RelatedNodeRetargeter retargeter(eventTarget.releaseNonNull(), Ref { *m_path[0].node() });
-    RefPtr<TreeScope> previousTreeScope;
+    RelatedNodeRetargeter retargeter(*eventTarget, *m_path[0].node());
+    TreeScope* previousTreeScope = nullptr;
     for (auto& context : m_path) {
-        Ref currentTarget = *context.node();
-        Ref currentTreeScope = currentTarget->treeScope();
-        if (previousTreeScope && currentTreeScope.ptr() != previousTreeScope) [[unlikely]]
-            retargeter.moveToNewTreeScope(previousTreeScope.get(), currentTreeScope);
+        auto& currentTarget = *context.node();
+        auto& currentTreeScope = currentTarget.treeScope();
+        if (previousTreeScope && &currentTreeScope != previousTreeScope) [[unlikely]]
+            retargeter.moveToNewTreeScope(previousTreeScope, currentTreeScope);
 
         if (context.isTouchEventContext()) {
-            RefPtr currentRelatedNode = retargeter.currentNode(currentTarget);
-            context.touchList(type).append(touch.cloneWithNewTarget(currentRelatedNode.get()));
+            auto* currentRelatedNode = retargeter.currentNode(currentTarget);
+            context.touchList(type).append(touch.cloneWithNewTarget(currentRelatedNode));
         } else
             ASSERT(context.isWindowContext());
 
-        previousTreeScope = WTF::move(currentTreeScope);
+        previousTreeScope = &currentTreeScope;
     }
 }
 
@@ -247,11 +252,11 @@ void EventPath::retargetTouchLists(const TouchEvent& event)
 // Any node whose depth computed in EventPath::buildPath is greater than the context object is excluded.
 // Because we can exit out of a closed shadow tree and re-enter another closed shadow tree via a slot,
 // we decrease the *allowed depth* whenever we moved to a "shallower" (closer-to-document) tree.
-Vector<Ref<EventTarget>> EventPath::computePathUnclosedToTarget(const EventTarget& target) const
+Vector<GCPersistent<EventTarget>> EventPath::computePathUnclosedToTarget(const EventTarget& target) const
 {
     auto pathSize = m_path.size();
     RELEASE_ASSERT(pathSize);
-    Vector<Ref<EventTarget>> path(ReserveCapacityTag { }, pathSize);
+    Vector<GCPersistent<EventTarget>> path(ReserveCapacityTag { }, pathSize);
 
     // The last match is the use element's own context, not its shadow tree's.
     auto currentTargetIndex = m_path.reverseFindIf([&target](auto& context) {
@@ -268,7 +273,7 @@ Vector<Ref<EventTarget>> EventPath::computePathUnclosedToTarget(const EventTarge
         bool movedOutOfShadowTree = depth < currentDepthAllowed;
         if (movedOutOfShadowTree)
             currentDepthAllowed = depth;
-        path.append(Ref { *currentContext.currentTarget() });
+        path.append(currentContext.currentTarget());
     };
 
     auto currentDepthAllowed = currentTargetDepth;
@@ -285,31 +290,31 @@ Vector<Ref<EventTarget>> EventPath::computePathUnclosedToTarget(const EventTarge
     return path;
 }
 
-Vector<Ref<EventTarget>> EventPath::computePathTreatingAllShadowRootsAsOpen() const
+Vector<GCPersistent<EventTarget>> EventPath::computePathTreatingAllShadowRootsAsOpen() const
 {
     auto pathSize = m_path.size();
     RELEASE_ASSERT(pathSize);
-    Vector<Ref<EventTarget>> path(ReserveCapacityTag { }, pathSize);
+    Vector<GCPersistent<EventTarget>> path(ReserveCapacityTag { }, pathSize);
     for (auto& currentContext : m_path) {
         if (auto* currentNode = currentContext.node(); currentNode && currentNode->hasBeenInUserAgentShadowTree())
             continue;
-        path.append(Ref { *currentContext.currentTarget() });
+        path.append(currentContext.currentTarget());
     }
     return path;
 }
 
 EventPath::EventPath(std::span<EventTarget* const> targets)
 {
-    m_path = WTF::map(targets, [&](auto* target) {
+    for (auto* target : targets) {
         ASSERT(target);
         ASSERT(!is<Node>(target));
-        return EventContext { EventContext::Type::Normal, nullptr, target, protect(*targets.begin()), 0 };
-    });
+        append(EventContext { EventContext::Type::Normal, nullptr, target, targets.front(), 0 });
+    }
 }
 
 EventPath::EventPath(EventTarget& target)
 {
-    m_path = { EventContext { EventContext::Type::Normal, nullptr, &target, &target, 0 } };
+    append(EventContext { EventContext::Type::Normal, nullptr, &target, &target, 0 });
 }
 
 NODELETE static Node* moveOutOfAllShadowRoots(Node& startingNode)
@@ -320,39 +325,39 @@ NODELETE static Node* moveOutOfAllShadowRoots(Node& startingNode)
     return node;
 }
 
-RelatedNodeRetargeter::RelatedNodeRetargeter(Ref<Node>&& relatedNode, Node& target)
-    : m_relatedNode(WTF::move(relatedNode))
-    , m_retargetedRelatedNode(m_relatedNode.copyRef())
+RelatedNodeRetargeter::RelatedNodeRetargeter(Node& relatedNode, Node& target)
+    : m_relatedNode(relatedNode)
+    , m_retargetedRelatedNode(&m_relatedNode)
 {
-    Ref targetTreeScope = target.treeScope();
-    RefPtr currentTreeScope = m_relatedNode->treeScope();
-    if (currentTreeScope == targetTreeScope.ptr() && target.isConnected() && m_relatedNode->isConnected()) [[likely]]
+    auto& targetTreeScope = target.treeScope();
+    auto* currentTreeScope = &m_relatedNode.treeScope();
+    if (currentTreeScope == &targetTreeScope && target.isConnected() && m_relatedNode.isConnected()) [[likely]]
         return;
 
-    if (&currentTreeScope->documentScope() != &targetTreeScope->documentScope()
-        || (m_relatedNode->hasBeenInUserAgentShadowTree() && !m_relatedNode->isConnected())) {
+    if (&currentTreeScope->documentScope() != &targetTreeScope.documentScope()
+        || (m_relatedNode.hasBeenInUserAgentShadowTree() && !m_relatedNode.isConnected())) {
         m_hasDifferentTreeRoot = true;
         m_retargetedRelatedNode = nullptr;
         return;
     }
-    if (m_relatedNode->isConnected() != target.isConnected()) {
+    if (m_relatedNode.isConnected() != target.isConnected()) {
         m_hasDifferentTreeRoot = true;
-        m_retargetedRelatedNode = moveOutOfAllShadowRoots(m_relatedNode.copyRef());
+        m_retargetedRelatedNode = moveOutOfAllShadowRoots(m_relatedNode);
         return;
     }
 
     collectTreeScopes();
 
     // FIXME: We should collect this while constructing the event path.
-    Vector<Ref<TreeScope>, 8> targetTreeScopeAncestors;
-    for (RefPtr currentTreeScope = targetTreeScope.ptr(); currentTreeScope; currentTreeScope = currentTreeScope->parentTreeScope())
-        targetTreeScopeAncestors.append(*currentTreeScope);
+    GCRootedVector<TreeScope*, 8> targetTreeScopeAncestors;
+    for (auto* currentTreeScope = &targetTreeScope; currentTreeScope; currentTreeScope = currentTreeScope->parentTreeScope())
+        targetTreeScopeAncestors.append(currentTreeScope);
     ASSERT_WITH_SECURITY_IMPLICATION(!targetTreeScopeAncestors.isEmpty());
 
     unsigned i = m_ancestorTreeScopes.size();
     unsigned j = targetTreeScopeAncestors.size();
-    ASSERT_WITH_SECURITY_IMPLICATION(m_ancestorTreeScopes.last().ptr() == targetTreeScopeAncestors.last().ptr());
-    while (m_ancestorTreeScopes[i - 1].ptr() == targetTreeScopeAncestors[j - 1].ptr()) {
+    ASSERT_WITH_SECURITY_IMPLICATION(m_ancestorTreeScopes.last() == targetTreeScopeAncestors.last());
+    while (m_ancestorTreeScopes[i - 1] == targetTreeScopeAncestors[j - 1]) {
         i--;
         j--;
         if (!i || !j)
@@ -360,10 +365,10 @@ RelatedNodeRetargeter::RelatedNodeRetargeter(Ref<Node>&& relatedNode, Node& targ
     }
 
     bool lowestCommonAncestorIsDocumentScope = i + 1 == m_ancestorTreeScopes.size();
-    if (lowestCommonAncestorIsDocumentScope && !m_relatedNode->isConnected() && !target.isConnected()) {
-        CheckedRef relatedNodeAncestorInDocumentScope = i ? *downcast<ShadowRoot>(m_ancestorTreeScopes[i - 1]->rootNode()).shadowHost() : m_relatedNode.get();
-        CheckedRef targetAncestorInDocumentScope = j ? *downcast<ShadowRoot>(targetTreeScopeAncestors[j - 1]->rootNode()).shadowHost() : target;
-        if (&targetAncestorInDocumentScope->rootNode() != &relatedNodeAncestorInDocumentScope->rootNode()) {
+    if (lowestCommonAncestorIsDocumentScope && !m_relatedNode.isConnected() && !target.isConnected()) {
+        auto& relatedNodeAncestorInDocumentScope = i ? *downcast<ShadowRoot>(m_ancestorTreeScopes[i - 1]->rootNode()).shadowHost() : m_relatedNode;
+        auto& targetAncestorInDocumentScope = j ? *downcast<ShadowRoot>(targetTreeScopeAncestors[j - 1]->rootNode()).shadowHost() : target;
+        if (&targetAncestorInDocumentScope.rootNode() != &relatedNodeAncestorInDocumentScope.rootNode()) {
             m_hasDifferentTreeRoot = true;
             m_retargetedRelatedNode = moveOutOfAllShadowRoots(m_relatedNode);
             return;
@@ -377,7 +382,7 @@ RelatedNodeRetargeter::RelatedNodeRetargeter(Ref<Node>&& relatedNode, Node& targ
 NODELETE inline Node* RelatedNodeRetargeter::currentNode(Node& currentTarget)
 {
     checkConsistency(currentTarget);
-    return m_retargetedRelatedNode.get();
+    return m_retargetedRelatedNode;
 }
 
 void RelatedNodeRetargeter::moveToNewTreeScope(TreeScope* previousTreeScope, TreeScope& newTreeScope)
@@ -385,8 +390,8 @@ void RelatedNodeRetargeter::moveToNewTreeScope(TreeScope* previousTreeScope, Tre
     if (m_hasDifferentTreeRoot)
         return;
 
-    Ref currentRelatedNodeScope = m_retargetedRelatedNode->treeScope();
-    if (previousTreeScope != currentRelatedNodeScope.ptr()) {
+    auto& currentRelatedNodeScope = m_retargetedRelatedNode->treeScope();
+    if (previousTreeScope != &currentRelatedNodeScope) {
         // currentRelatedNode is still outside our shadow tree. New tree scope may contain currentRelatedNode
         // but there is no need to re-target it. Moving into a slot (thereby a deeper shadow tree) doesn't matter.
         return;
@@ -397,19 +402,19 @@ void RelatedNodeRetargeter::moveToNewTreeScope(TreeScope* previousTreeScope, Tre
         if (m_lowestCommonAncestorIndex) {
             if (m_ancestorTreeScopes.isEmpty())
                 collectTreeScopes();
-            bool relatedNodeIsInSlot = m_ancestorTreeScopes[m_lowestCommonAncestorIndex - 1].ptr() == &newTreeScope;
+            bool relatedNodeIsInSlot = m_ancestorTreeScopes[m_lowestCommonAncestorIndex - 1] == &newTreeScope;
             if (relatedNodeIsInSlot) {
                 m_lowestCommonAncestorIndex--;
                 m_retargetedRelatedNode = nodeInLowestCommonAncestor();
                 ASSERT(&newTreeScope == &m_retargetedRelatedNode->treeScope());
             }
         } else
-            ASSERT(m_retargetedRelatedNode == m_relatedNode.ptr());
+            ASSERT(m_retargetedRelatedNode == &m_relatedNode);
     } else {
         ASSERT(previousTreeScope->parentTreeScope() == &newTreeScope);
         m_lowestCommonAncestorIndex++;
         ASSERT_WITH_SECURITY_IMPLICATION(m_ancestorTreeScopes.isEmpty() || m_lowestCommonAncestorIndex < m_ancestorTreeScopes.size());
-        m_retargetedRelatedNode = downcast<ShadowRoot>(currentRelatedNodeScope->rootNode()).host();
+        m_retargetedRelatedNode = downcast<ShadowRoot>(currentRelatedNodeScope.rootNode()).host();
         ASSERT(&newTreeScope == &m_retargetedRelatedNode->treeScope());
     }
 }
@@ -417,7 +422,7 @@ void RelatedNodeRetargeter::moveToNewTreeScope(TreeScope* previousTreeScope, Tre
 NODELETE inline Node* RelatedNodeRetargeter::nodeInLowestCommonAncestor()
 {
     if (!m_lowestCommonAncestorIndex)
-        return m_relatedNode.ptr();
+        return &m_relatedNode;
     auto& rootNode = m_ancestorTreeScopes[m_lowestCommonAncestorIndex - 1]->rootNode();
     return downcast<ShadowRoot>(rootNode).host();
 }
@@ -425,8 +430,8 @@ NODELETE inline Node* RelatedNodeRetargeter::nodeInLowestCommonAncestor()
 void RelatedNodeRetargeter::collectTreeScopes()
 {
     ASSERT(m_ancestorTreeScopes.isEmpty());
-    for (RefPtr currentTreeScope = &m_relatedNode->treeScope(); currentTreeScope; currentTreeScope = currentTreeScope->parentTreeScope())
-        m_ancestorTreeScopes.append(*currentTreeScope);
+    for (auto* currentTreeScope = &m_relatedNode.treeScope(); currentTreeScope; currentTreeScope = currentTreeScope->parentTreeScope())
+        m_ancestorTreeScopes.append(currentTreeScope);
     ASSERT_WITH_SECURITY_IMPLICATION(!m_ancestorTreeScopes.isEmpty());
 }
 
@@ -443,7 +448,7 @@ void RelatedNodeRetargeter::checkConsistency(Node& currentTarget)
     if (!m_retargetedRelatedNode)
         return;
     ASSERT(!currentTarget.isClosedShadowHidden(*m_retargetedRelatedNode));
-    ASSERT(m_retargetedRelatedNode == currentTarget.treeScope().retargetToScope(m_relatedNode.get()).ptr());
+    ASSERT(m_retargetedRelatedNode == &currentTarget.treeScope().retargetToScope(m_relatedNode));
 }
 
 #endif // ASSERT_ENABLED

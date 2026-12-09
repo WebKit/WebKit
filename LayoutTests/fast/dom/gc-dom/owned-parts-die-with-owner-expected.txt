@@ -1,0 +1,12 @@
+Helpers that an object owns (a canvas's rendering context, a media element's controls host, an element's image loader, a DataTransfer's item list) are destroyed when the sweep reaches the owner, but they leave the weak registries that reach them (active DOM objects and destruction observers, image clients, media session observers, WeakPtrs) when the GC finds the owner dead, as the owner's own weak pointers do. The documents of removed frames with such helpers are collected; a DataTransferItem whose DataTransfer is dead (not swept yet: $vm.edenGC() does not sweep) is disabled. It passes if it does not crash.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS itemKinds.every(kind => kind === 'string' || kind === '') is true
+PASS aliveDocumentCount(identifiers) <= removedFramesAllowedToSurvive is true
+PASS No crash.
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

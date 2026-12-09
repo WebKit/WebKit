@@ -48,6 +48,11 @@ class IsoCellSet;
 class MarkedSpace;
 class LLIntOffsetsExtractor;
 
+enum class SweepPolicy : uint8_t {
+    Immediate,
+    DeferDestructorsToQuiescent,
+};
+
 DECLARE_ALLOCATOR_WITH_HEAP_IDENTIFIER(BlockDirectory);
 
 // ReadWriteLock with its methods/types renamed for how BlockDirectory uses them; see the comment above m_bits.
@@ -90,6 +95,15 @@ public:
     CellAttributes attributes() const { return m_attributes; }
     DestructionMode destruction() const { return m_attributes.destruction; }
     HeapCell::Kind cellKind() const { return m_attributes.cellKind; }
+    SweepPolicy sweepPolicy() const { return m_sweepPolicy; }
+    void setSweepPolicy(SweepPolicy policy) { m_sweepPolicy = policy; }
+
+    ALWAYS_INLINE void noteClearedUnsweptBlock(unsigned index)
+    {
+        if (m_sweepPolicy == SweepPolicy::DeferDestructorsToQuiescent) [[unlikely]]
+            noteClearedUnsweptBlockSlow(index);
+    }
+    JS_EXPORT_PRIVATE void noteClearedUnsweptBlockSlow(unsigned index);
 
     inline void forEachBlock(NOESCAPE const std::invocable<MarkedBlock::Handle*> auto&);
     inline void forEachNotEmptyBlock(NOESCAPE const std::invocable<MarkedBlock::Handle*> auto&);
@@ -232,6 +246,7 @@ private:
     friend class MarkedBlock;
     
     MarkedBlock::Handle* findBlockForAllocation(LocalAllocator&);
+    void rewindAllocationCursors(unsigned index);
     
     MarkedBlock::Handle* tryAllocateBlock(Heap&);
     
@@ -263,6 +278,7 @@ private:
     NO_UNIQUE_ADDRESS BlockOwnership m_blockOwnership;
     Lock m_localAllocatorsLock;
     CellAttributes m_attributes;
+    SweepPolicy m_sweepPolicy { SweepPolicy::Immediate };
 
     unsigned m_cellSize;
     

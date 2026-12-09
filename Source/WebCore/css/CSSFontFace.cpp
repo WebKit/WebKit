@@ -83,7 +83,7 @@ void CSSFontFace::appendSources(CSSFontFace& fontFace, CSSValueList& srcList, Sc
             if (!local->svgFontFaceElement())
                 fontFace.adoptSource(makeUniqueWithoutRefCountedCheck<CSSFontFaceSource>(fontFace, local->fontFaceName()));
             else if (allowDownloading)
-                fontFace.adoptSource(makeUniqueWithoutRefCountedCheck<CSSFontFaceSource>(fontFace, local->fontFaceName(),  CheckedRef { *local->svgFontFaceElement() }));
+                fontFace.adoptSource(makeUniqueWithoutRefCountedCheck<CSSFontFaceSource>(fontFace, local->fontFaceName(), *local->svgFontFaceElement()));
         } else {
             if (allowDownloading) {
                 if (auto request = downcast<CSSFontFaceSrcResourceValue>(const_cast<CSSValue&>(src.get())).fontLoadRequest(*context, isInitiatingElementInUserAgentShadowTree))
@@ -751,7 +751,7 @@ size_t CSSFontFace::pump(ExternalResourceDownloadPolicy policy)
             if (policy == ExternalResourceDownloadPolicy::Allow || !source->requiresExternalResource()) {
                 if (policy == ExternalResourceDownloadPolicy::Allow && m_status == Status::Pending)
                     setStatus(Status::Loading);
-                source->load(m_trustedType, protect(document()).get());
+                source->load(m_trustedType, document());
             }
         }
 
@@ -825,7 +825,7 @@ RefPtr<Font> CSSFontFace::font(const FontDescription& fontDescription, bool synt
     for (size_t i = startIndex; i < sources->size(); ++i) {
         auto& source = sources[i];
         if (source->status() == CSSFontFaceSource::Status::Pending && (policy == ExternalResourceDownloadPolicy::Allow || !source->requiresExternalResource()))
-            source->load(m_trustedType, protect(document()).get());
+            source->load(m_trustedType, document());
 
         switch (source->status()) {
         case CSSFontFaceSource::Status::Pending:
@@ -864,7 +864,7 @@ void CSSFontFace::updateStyleIfNeeded()
 bool CSSFontFace::supportsSVGVariantCaps(FontVariantCaps variantCaps) const
 {
     return std::ranges::all_of(m_sources, [&](auto& source) {
-        RefPtr element = source->svgFontFaceElement();
+        auto* element = source->svgFontFaceElement();
         return !element || element->supportsVariantCaps(variantCaps);
     });
 }

@@ -74,10 +74,10 @@ bool ReplacedHitTester::hitTestBox(const DisplayIterator::ReplacedBox& box, cons
 #if ASSERT_ENABLED
 static bool imageMapIsCurrent(const RenderImage& image)
 {
-    RefPtr imageElement = dynamicDowncast<HTMLImageElement>(image.element());
+    auto* imageElement = dynamicDowncast<HTMLImageElement>(image.element());
     if (!imageElement || image.document().needsStyleRecalc())
         return true;
-    RefPtr mapElement = imageElement->associatedMapElement();
+    auto* mapElement = imageElement->associatedMapElement();
     RefPtr imageMap = image.imageMap();
     if (!mapElement != !imageMap)
         return false;
@@ -101,10 +101,10 @@ bool ReplacedHitTester::hitTestImage(const DisplayIterator::ReplacedBox& box, co
             LayoutPoint mapLocation = locationInContainer.point() - toLayoutSize(origin) - toLayoutSize(contentBox.location());
             mapLocation.scale(scaleFactor);
 
-            if (RefPtr area = imageMap->areaAt(mapLocation)) {
-                tempResult.setInnerNode(area.get());
-                tempResult.setURLElement(area.get());
-                tempResult.setInnerNonSharedNode(protect(image->element()));
+            if (auto* area = imageMap->areaAt(mapLocation)) {
+                tempResult.setInnerNode(area);
+                tempResult.setURLElement(area);
+                tempResult.setInnerNonSharedNode(image->element());
             }
         }
     }
@@ -164,7 +164,7 @@ bool ReplacedHitTester::hitTestWidget(const DisplayIterator::ReplacedBox& box, c
         HitTestRequest newHitTestRequest(request.type() | HitTestRequest::Type::ChildFrameHitTest);
         HitTestResult childFrameResult(newHitTestLocation);
 
-        RefPtr document = childFrameView->frame().document();
+        auto* document = childFrameView->frame().document();
         if (!document)
             return false;
         bool isInsideChildFrame = document->hitTest(newHitTestRequest, newHitTestLocation, childFrameResult);

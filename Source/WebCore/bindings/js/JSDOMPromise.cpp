@@ -42,11 +42,11 @@ namespace WebCore {
 
 using namespace JSC;
 
-auto DOMPromise::whenSettledWithResult(Function<void(JSDOMGlobalObject*, bool, JSC::JSValue)>&& callback) -> IsCallbackRegistered
+auto DOMPromise::whenSettledWithResult(Function<void(JSDOMGlobalObject*, bool, JSC::JSValue)>&& callback, JSC::JSObject* protectedWrapper) -> IsCallbackRegistered
 {
     if (isSuspended())
         return IsCallbackRegistered::No;
-    return whenPromiseIsSettled(globalObject(), promise(), WTF::move(callback), nullptr);
+    return whenPromiseIsSettled(globalObject(), promise(), WTF::move(callback), protectedWrapper);
 }
 
 auto DOMPromise::whenPromiseIsSettled(JSDOMGlobalObject* globalObject, JSC::JSPromise* promise, Function<void(JSDOMGlobalObject*, bool, JSC::JSValue)>&& callback, JSC::JSObject* protectedWrapper, ShouldCallCallbackOnRegistrationFailure shouldCallCallbackOnRegistrationFailure) -> IsCallbackRegistered

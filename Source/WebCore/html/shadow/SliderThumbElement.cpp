@@ -41,6 +41,7 @@
 #include "EventNames.h"
 #include "HTMLInputElement.h"
 #include "HTMLParserIdioms.h"
+#include "JSHTMLDivElement.h"
 #include "LocalFrame.h"
 #include "MouseEvent.h"
 #include "RenderBoxInlines.h"
@@ -67,16 +68,16 @@ namespace WebCore {
 
 using namespace HTMLNames;
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SliderThumbElement);
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SliderContainerElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(SliderThumbElement, HTMLDivElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(SliderContainerElement, HTMLDivElement);
 
 // --------------------------------
 
-Ref<SliderThumbElement> SliderThumbElement::create(Document& document)
+SliderThumbElement& SliderThumbElement::create(Document& document)
 {
-    auto element = adoptRef(*new SliderThumbElement(document));
+    auto& element = *new SliderThumbElement(document);
     ScriptDisallowedScope::EventAllowedScope eventAllowedScope { element };
-    element->setUserAgentPart(UserAgentParts::webkitSliderThumb());
+    element.setUserAgentPart(UserAgentParts::webkitSliderThumb());
     return element;
 }
 
@@ -87,32 +88,31 @@ SliderThumbElement::SliderThumbElement(Document& document)
 
 void SliderThumbElement::setPositionFromValue()
 {
-    if (RefPtr input = hostInput())
+    if (auto* input = hostInput())
         input->invalidateRendererState();
 }
 
 bool SliderThumbElement::isDisabledFormControl() const
 {
-    RefPtr input = hostInput();
+    auto* input = hostInput();
     return !input || input->isDisabledFormControl();
 }
 
 bool SliderThumbElement::matchesReadWritePseudoClass() const
 {
-    RefPtr input = hostInput();
+    auto* input = hostInput();
     return input && input->matchesReadWritePseudoClass();
 }
 
 void SliderThumbElement::dragFrom(const LayoutPoint& point)
 {
-    Ref<SliderThumbElement> protectedThis(*this);
     setPositionFromPoint(point);
     startDragging();
 }
 
 void SliderThumbElement::setPositionFromPoint(const LayoutPoint& absolutePoint)
 {
-    RefPtr input = hostInput();
+    auto* input = hostInput();
     if (!input)
         return;
 
@@ -217,7 +217,7 @@ void SliderThumbElement::defaultEventHandler(Event& event)
 
     // FIXME: Should handle this readonly/disabled check in more general way.
     // Missing this kind of check is likely to occur elsewhere if adding it in each shadow element.
-    RefPtr input = hostInput();
+    auto* input = hostInput();
     if (!input || input->isDisabledFormControl()) {
         HTMLDivElement::defaultEventHandler(event);
         return;
@@ -247,7 +247,7 @@ void SliderThumbElement::defaultEventHandler(Event& event)
 
 bool SliderThumbElement::willRespondToMouseMoveEvents() const
 {
-    RefPtr input = hostInput();
+    auto* input = hostInput();
     if (input && !input->isDisabledFormControl() && m_inDragMode)
         return true;
 
@@ -256,7 +256,7 @@ bool SliderThumbElement::willRespondToMouseMoveEvents() const
 
 bool SliderThumbElement::willRespondToMouseClickEventsWithEditability(Editability editability) const
 {
-    RefPtr input = hostInput();
+    auto* input = hostInput();
     if (input && !input->isDisabledFormControl())
         return true;
 
@@ -306,14 +306,14 @@ static Touch* findTouchWithIdentifier(TouchList& list, unsigned identifier)
 
 void SliderThumbElement::handleTouchStart(TouchEvent& touchEvent)
 {
-    RefPtr<TouchList> targetTouches = touchEvent.targetTouches();
+    auto* targetTouches = touchEvent.targetTouches();
     if (!targetTouches)
         return;
 
     if (targetTouches->length() != 1)
         return;
 
-    RefPtr<Touch> touch = targetTouches->item(0);
+    auto* touch = targetTouches->item(0);
     if (!renderer())
         return;
 
@@ -338,11 +338,11 @@ void SliderThumbElement::handleTouchMove(TouchEvent& touchEvent)
     if (identifier == NoIdentifier)
         return;
 
-    RefPtr<TouchList> targetTouches = touchEvent.targetTouches();
+    auto* targetTouches = touchEvent.targetTouches();
     if (!targetTouches)
         return;
 
-    RefPtr touch = findTouchWithIdentifier(*targetTouches, identifier);
+    auto* touch = findTouchWithIdentifier(*targetTouches, identifier);
     if (!touch)
         return;
 
@@ -357,18 +357,18 @@ void SliderThumbElement::handleTouchEndAndCancel(TouchEvent& touchEvent)
     if (identifier == NoIdentifier)
         return;
 
-    RefPtr<TouchList> targetTouches = touchEvent.targetTouches();
+    auto* targetTouches = touchEvent.targetTouches();
     if (!targetTouches)
         return;
     // If our exclusive touch still exists, it was not the touch
     // that ended, so we should not stop dragging.
-    RefPtr exclusiveTouch = findTouchWithIdentifier(*targetTouches, identifier);
+    auto* exclusiveTouch = findTouchWithIdentifier(*targetTouches, identifier);
     if (exclusiveTouch)
         return;
 
     clearExclusiveTouchIdentifier();
 
-    if (RefPtr input = hostInput())
+    if (auto* input = hostInput())
         input->dispatchFormControlChangeEvent();
     stopDragging();
 }
@@ -381,7 +381,7 @@ void SliderThumbElement::didAttachRenderers()
 
 void SliderThumbElement::handleTouchEvent(TouchEvent& touchEvent)
 {
-    RefPtr input = hostInput();
+    auto* input = hostInput();
     ASSERT(input);
     if (!input->isMutable()) {
         clearExclusiveTouchIdentifier();
@@ -452,7 +452,7 @@ void SliderThumbElement::hostDisabledStateChanged()
 #endif
 }
 
-RefPtr<HTMLInputElement> SliderThumbElement::hostInput() const
+HTMLInputElement* SliderThumbElement::hostInput() const
 {
     // Only HTMLInputElement creates SliderThumbElement instances as its shadow nodes.
     // So, shadowHost() must be an HTMLInputElement.
@@ -479,7 +479,7 @@ std::optional<Style::UnadjustedStyle> SliderThumbElement::resolveCustomStyle(con
     return elementStyle;
 }
 
-Ref<Element> SliderThumbElement::cloneElementWithoutAttributesAndChildren(Document& document, CustomElementRegistry*) const
+Element& SliderThumbElement::cloneElementWithoutAttributesAndChildren(Document& document, CustomElementRegistry*) const
 {
     return create(document);
 }
@@ -491,11 +491,11 @@ inline SliderContainerElement::SliderContainerElement(Document& document)
 {
 }
 
-Ref<SliderContainerElement> SliderContainerElement::create(Document& document)
+SliderContainerElement& SliderContainerElement::create(Document& document)
 {
-    auto element = adoptRef(*new SliderContainerElement(document));
+    auto& element = *new SliderContainerElement(document);
     ScriptDisallowedScope::EventAllowedScope eventAllowedScope { element };
-    element->setUserAgentPart(UserAgentParts::webkitSliderContainer());
+    element.setUserAgentPart(UserAgentParts::webkitSliderContainer());
     return element;
 }
 

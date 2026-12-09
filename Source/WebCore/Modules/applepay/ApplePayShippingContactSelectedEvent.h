@@ -29,27 +29,32 @@
 
 #include "ApplePayPaymentContact.h"
 #include "Event.h"
+#include "JSValueInWrappedObject.h"
 
 namespace WebCore {
 
 class PaymentContact;
 
 class ApplePayShippingContactSelectedEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(ApplePayShippingContactSelectedEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(ApplePayShippingContactSelectedEvent);
 public:
-    static Ref<ApplePayShippingContactSelectedEvent> create(const AtomString& type, unsigned version, const PaymentContact& shippingContact)
+    static ApplePayShippingContactSelectedEvent& create(const AtomString& type, unsigned version, const PaymentContact& shippingContact)
     {
-        return adoptRef(*new ApplePayShippingContactSelectedEvent(type, version, shippingContact));
+        return *new ApplePayShippingContactSelectedEvent(type, version, shippingContact);
     }
 
     virtual ~ApplePayShippingContactSelectedEvent();
 
     const ApplePayPaymentContact& shippingContact() const LIFETIME_BOUND { return m_shippingContact; }
 
+    JSValueInWrappedObject& cachedShippingContact() LIFETIME_BOUND { return m_cachedShippingContact; }
+
 private:
     ApplePayShippingContactSelectedEvent(const AtomString& type, unsigned version, const PaymentContact&);
 
     const LocalizedApplePayPaymentContact m_shippingContact;
+
+    JSValueInWrappedObject m_cachedShippingContact;
 };
 
 }

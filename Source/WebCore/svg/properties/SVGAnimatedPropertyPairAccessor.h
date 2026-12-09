@@ -80,12 +80,6 @@ protected:
         m_accessor2.resetBaseVal(owner);
     }
 
-    void detach(const OwnerType& owner) const override
-    {
-        property1(owner)->detach();
-        property2(owner)->detach();
-    }
-
     bool matches(const OwnerType& owner, const SVGAnimatedPropertyBase& animatedProperty) const override
     {
         return m_accessor1.matches(owner, animatedProperty) || m_accessor2.matches(owner, animatedProperty);

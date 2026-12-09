@@ -56,10 +56,9 @@ enum class FireEvents : bool { No, Yes };
 enum class FocusPreviousElement : bool { No, Yes };
 
 class HTMLElement : public StyledElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLElement);
 public:
-    NODELETE static Ref<HTMLElement> create(const QualifiedName& tagName, Document&);
+    NODELETE static HTMLElement& create(const QualifiedName& tagName, Document&);
 
     WEBCORE_EXPORT String title() const final;
 
@@ -108,7 +107,7 @@ public:
 
     // Represents "labelable element": https://html.spec.whatwg.org/multipage/forms.html#category-label
     virtual bool isLabelable() const { return false; }
-    WEBCORE_EXPORT RefPtr<NodeList> labels();
+    WEBCORE_EXPORT NodeList* labels();
 
     NODELETE virtual FormAssociatedElement* asFormAssociatedElement();
 
@@ -145,10 +144,10 @@ public:
 
     WEBCORE_EXPORT static bool shouldExtendSelectionToTargetNode(const Node& targetNode, const VisibleSelection& selectionBeforeUpdate);
 
-    WEBCORE_EXPORT ExceptionOr<Ref<ElementInternals>> attachInternals();
+    WEBCORE_EXPORT ExceptionOr<ElementInternals&> attachInternals();
 
     struct ShowPopoverOptions {
-        RefPtr<HTMLElement> source;
+        GCPersistent<HTMLElement> source;
     };
 
     struct TogglePopoverOptions : public ShowPopoverOptions {

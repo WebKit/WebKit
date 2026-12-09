@@ -27,6 +27,7 @@
 
 #include <WebCore/AlphaPremultiplication.h>
 #include <WebCore/FloatSize.h>
+#include <WebCore/GCPersistent.h>
 #include <WebCore/IDLTypes.h>
 #include <WebCore/ImageBuffer.h>
 #include <WebCore/ImageTypes.h>
@@ -111,12 +112,12 @@ class ImageBitmap final : public ScriptWrappable, public RefCounted<ImageBitmap>
     WTF_MAKE_TZONE_ALLOCATED(ImageBitmap);
 public:
     using Source = Variant<
-        Ref<HTMLImageElement>,
-        Ref<SVGImageElement>,
+        GCPersistent<HTMLImageElement>,
+        GCPersistent<SVGImageElement>,
 #if ENABLE(VIDEO)
-        Ref<HTMLVideoElement>,
+        GCPersistent<HTMLVideoElement>,
 #endif
-        Ref<HTMLCanvasElement>,
+        GCPersistent<HTMLCanvasElement>,
         Ref<ImageBitmap>,
 #if ENABLE(OFFSCREEN_CANVAS)
         Ref<OffscreenCanvas>,
@@ -175,14 +176,14 @@ private:
     ImageBitmap(Ref<ImageBuffer>, bool originClean, bool premultiplyAlpha, bool forciblyPremultiplyAlpha, AlphaPremultiplication bufferAlphaFormat);
     static Ref<ImageBitmap> createBlankImageBuffer(ScriptExecutionContext&, bool originClean);
 
-    static void createCompletionHandler(ScriptExecutionContext&, Ref<HTMLImageElement>&&, ImageBitmapOptions&&, std::optional<IntRect>, ImageBitmapCompletionHandler&&);
-    static void createCompletionHandler(ScriptExecutionContext&, Ref<SVGImageElement>&&, ImageBitmapOptions&&, std::optional<IntRect>, ImageBitmapCompletionHandler&&);
+    static void createCompletionHandler(ScriptExecutionContext&, GCPersistent<HTMLImageElement>&&, ImageBitmapOptions&&, std::optional<IntRect>, ImageBitmapCompletionHandler&&);
+    static void createCompletionHandler(ScriptExecutionContext&, GCPersistent<SVGImageElement>&&, ImageBitmapOptions&&, std::optional<IntRect>, ImageBitmapCompletionHandler&&);
     static void createCompletionHandler(ScriptExecutionContext&, CachedImage*, ImageRenditionOptions&&, ImageBitmapOptions&&, std::optional<IntRect>, ImageBitmapCompletionHandler&&);
 #if ENABLE(VIDEO)
-    static void createCompletionHandler(ScriptExecutionContext&, Ref<HTMLVideoElement>&&, ImageBitmapOptions&&, std::optional<IntRect>, ImageBitmapCompletionHandler&&);
+    static void createCompletionHandler(ScriptExecutionContext&, GCPersistent<HTMLVideoElement>&&, ImageBitmapOptions&&, std::optional<IntRect>, ImageBitmapCompletionHandler&&);
 #endif
     static void createCompletionHandler(ScriptExecutionContext&, Ref<ImageBitmap>&&, ImageBitmapOptions&&, std::optional<IntRect>, ImageBitmapCompletionHandler&&);
-    static void createCompletionHandler(ScriptExecutionContext&, Ref<HTMLCanvasElement>&&, ImageBitmapOptions&&, std::optional<IntRect>, ImageBitmapCompletionHandler&&);
+    static void createCompletionHandler(ScriptExecutionContext&, GCPersistent<HTMLCanvasElement>&&, ImageBitmapOptions&&, std::optional<IntRect>, ImageBitmapCompletionHandler&&);
 #if ENABLE(OFFSCREEN_CANVAS)
     static void createCompletionHandler(ScriptExecutionContext&, Ref<OffscreenCanvas>&&, ImageBitmapOptions&&, std::optional<IntRect>, ImageBitmapCompletionHandler&&);
 #endif

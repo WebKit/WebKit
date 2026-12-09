@@ -33,11 +33,11 @@
 namespace WebCore {
 
 class ExtendableCookieChangeEvent final : public ExtendableEvent {
-    WTF_MAKE_TZONE_ALLOCATED(ExtendableCookieChangeEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(ExtendableCookieChangeEvent);
 public:
     using Init = ExtendableCookieChangeEventInit;
 
-    NODELETE static Ref<ExtendableCookieChangeEvent> create(const AtomString& type, Init&&, IsTrusted = IsTrusted::No);
+    NODELETE static ExtendableCookieChangeEvent& create(const AtomString& type, Init&&, IsTrusted = IsTrusted::No);
     ~ExtendableCookieChangeEvent();
 
     const Vector<CookieListItem>& changed() const LIFETIME_BOUND { return m_changed; }

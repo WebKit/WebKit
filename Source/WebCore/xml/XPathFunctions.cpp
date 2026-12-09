@@ -31,6 +31,7 @@
 
 #include "Attribute.h"
 #include "ElementInlines.h"
+#include "GCRootedMalloc.h"
 #include "ProcessingInstruction.h"
 #include "TreeScope.h"
 #include "XMLNames.h"
@@ -346,15 +347,15 @@ Value FunId::evaluate() const
     if (!a.isNodeSet())
         idList.append(a.toString());
     else {
-        for (Ref node : a.toNodeSet()) {
-            idList.append(stringValue(node.get()));
+        for (auto& node : a.toNodeSet()) {
+            idList.append(stringValue(*node));
             idList.append(' ');
         }
     }
     
-    Ref contextScope = evaluationContext().node->treeScope();
+    auto& contextScope = evaluationContext().node->treeScope();
     NodeSet result;
-    HashSet<Ref<Node>> resultSet;
+    GCRootedHashSet<Node*> resultSet;
 
     unsigned startPos = 0;
     unsigned length = idList.length();
@@ -371,9 +372,9 @@ Value FunId::evaluate() const
 
         // If there are several nodes with the same id, id() should return the first one.
         // In WebKit, getElementById behaves so, too, although its behavior in this case is formally undefined.
-        RefPtr node = contextScope->getElementById(StringView(idList).substring(startPos, endPos - startPos));
-        if (node && resultSet.add(*node).isNewEntry)
-            result.append(node.releaseNonNull());
+        auto* node = WTF::getPtr(contextScope.getElementById(StringView(idList).substring(startPos, endPos - startPos)));
+        if (node && resultSet.add(node).isNewEntry)
+            result.append(*node);
         
         startPos = endPos;
     }
@@ -403,7 +404,7 @@ Value FunLocalName::evaluate() const
         if (!a.isNodeSet())
             return emptyString();
 
-        RefPtr node = a.toNodeSet().firstNode();
+        auto* node = a.toNodeSet().firstNode();
         return node ? expandedNameLocalPart(*node) : emptyString();
     }
 
@@ -417,7 +418,7 @@ Value FunNamespaceURI::evaluate() const
         if (!a.isNodeSet())
             return emptyString();
 
-        RefPtr node = a.toNodeSet().firstNode();
+        auto* node = a.toNodeSet().firstNode();
         return node ? node->namespaceURI().string() : emptyString();
     }
 
@@ -431,11 +432,11 @@ Value FunName::evaluate() const
         if (!a.isNodeSet())
             return emptyString();
 
-        RefPtr node = a.toNodeSet().firstNode();
+        auto* node = a.toNodeSet().firstNode();
         return node ? expandedName(*node) : emptyString();
     }
 
-    return expandedName(*protect(evaluationContext().node));
+    return expandedName(*evaluationContext().node);
 }
 
 Value FunCount::evaluate() const
@@ -667,9 +668,9 @@ Value FunLang::evaluate() const
     String lang = argument(0).evaluate().toString();
 
     const Attribute* languageAttribute = nullptr;
-    RefPtr node = evaluationContext().node.get();
+    auto* node = evaluationContext().node.get();
     while (node) {
-        if (RefPtr element = dynamicDowncast<Element>(*node)) {
+        if (auto* element = dynamicDowncast<Element>(*node)) {
             if (element->hasAttributes())
                 languageAttribute = element->findAttributeByName(XMLNames::langAttr);
         }
@@ -719,8 +720,8 @@ Value FunSum::evaluate() const
     // To be really compliant, we should sort the node-set, as floating point addition is not associative.
     // However, this is unlikely to ever become a practical issue, and sorting is slow.
 
-    for (Ref node : nodes)
-        sum += Value(stringValue(node.get())).toNumber();
+    for (auto& node : nodes)
+        sum += Value(stringValue(*node)).toNumber();
     
     return sum;
 }

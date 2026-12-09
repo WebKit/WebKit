@@ -196,7 +196,7 @@ void ReferencedSVGResources::addClientForTarget(SVGElement& targetElement, const
 void ReferencedSVGResources::removeClientForTarget(const AtomString& targetID)
 {
     auto entry = m_elementClients.take(targetID);
-    if (RefPtr targetElement = entry.targetElement)
+    if (auto* targetElement = entry.targetElement.get())
         targetElement->removeReferencingCSSClient(protect(*entry.client));
 }
 
@@ -275,11 +275,11 @@ void ReferencedSVGResources::updateReferencedResources(TreeScope& treeScope, con
         oldKeys.add(key);
 
     for (auto& [targetID, tagNames] : referencedResources) {
-        RefPtr element = elementForResourceIDs(treeScope, targetID, tagNames);
+        auto* element = elementForResourceIDs(treeScope, targetID, tagNames);
         if (!element) {
             // The resource may be parsed or inserted later. Mark the reference as pending, so this renderer becomes its client.
             if (m_renderer->pageSettings().layerBasedSVGEngineEnabled) {
-                if (RefPtr clientElement = dynamicDowncast<SVGElement>(m_renderer->element()))
+                if (auto* clientElement = dynamicDowncast<SVGElement>(m_renderer->element()))
                     treeScope.addPendingSVGResource(targetID, *clientElement);
             }
             continue;
@@ -303,18 +303,18 @@ bool ReferencedSVGResources::addReferencedSVGResourceIfNeeded(SVGElement& target
 
 // SVG code uses getRenderSVGResourceById<>, but that works in terms of renderers. We need to find resources
 // before the render tree is fully constructed, so this works on Elements.
-RefPtr<SVGElement> ReferencedSVGResources::elementForResourceID(TreeScope& treeScope, const AtomString& resourceID, const SVGQualifiedName& tagName)
+SVGElement* ReferencedSVGResources::elementForResourceID(TreeScope& treeScope, const AtomString& resourceID, const SVGQualifiedName& tagName)
 {
-    RefPtr element = dynamicDowncast<SVGElement>(treeScope.getElementById(resourceID));
+    auto* element = dynamicDowncast<SVGElement>(WTF::getPtr(treeScope.getElementById(resourceID)));
     if (!element || !element->hasTagName(tagName))
         return nullptr;
 
     return element;
 }
 
-RefPtr<SVGElement> ReferencedSVGResources::elementForResourceIDs(TreeScope& treeScope, const AtomString& resourceID, const SVGQualifiedNames& tagNames)
+SVGElement* ReferencedSVGResources::elementForResourceIDs(TreeScope& treeScope, const AtomString& resourceID, const SVGQualifiedNames& tagNames)
 {
-    RefPtr element = dynamicDowncast<SVGElement>(treeScope.getElementById(resourceID));
+    auto* element = dynamicDowncast<SVGElement>(WTF::getPtr(treeScope.getElementById(resourceID)));
     if (!element)
         return nullptr;
 
@@ -326,15 +326,15 @@ RefPtr<SVGElement> ReferencedSVGResources::elementForResourceIDs(TreeScope& tree
     return nullptr;
 }
 
-RefPtr<SVGClipPathElement> ReferencedSVGResources::referencedClipPathElement(TreeScope& treeScope, const Style::ReferencePath& clipPath)
+SVGClipPathElement* ReferencedSVGResources::referencedClipPathElement(TreeScope& treeScope, const Style::ReferencePath& clipPath)
 {
     if (clipPath.fragment().isEmpty())
         return nullptr;
 
-    Ref document = treeScope.documentScope();
-    CheckedRef extensions = document->svgExtensions();
+    auto& document = treeScope.documentScope();
+    CheckedRef extensions = document.svgExtensions();
     if (auto externalDocument = extensions->externalResourceDocument(clipPath.url())) {
-        RefPtr resolvedDocument = *externalDocument;
+        auto* resolvedDocument = *externalDocument;
         if (!resolvedDocument)
             return nullptr;
         return downcast<SVGClipPathElement>(elementForResourceID(*resolvedDocument, clipPath.fragment(), SVGNames::clipPathTag));
@@ -343,67 +343,67 @@ RefPtr<SVGClipPathElement> ReferencedSVGResources::referencedClipPathElement(Tre
     return downcast<SVGClipPathElement>(elementForResourceID(treeScope, clipPath.fragment(), SVGNames::clipPathTag));
 }
 
-RefPtr<SVGMarkerElement> ReferencedSVGResources::referencedMarkerElement(TreeScope& treeScope, const Style::URL& markerResource)
+SVGMarkerElement* ReferencedSVGResources::referencedMarkerElement(TreeScope& treeScope, const Style::URL& markerResource)
 {
-    Ref document = treeScope.documentScope();
-    CheckedRef extensions = document->svgExtensions();
+    auto& document = treeScope.documentScope();
+    CheckedRef extensions = document.svgExtensions();
     if (auto externalDocument = extensions->externalResourceDocument(markerResource)) {
-        RefPtr resolvedDocument = *externalDocument;
+        auto* resolvedDocument = *externalDocument;
         auto resourceID = markerResource.resolved.fragmentIdentifier().toAtomString();
         if (resourceID.isEmpty() || !resolvedDocument)
             return nullptr;
         return downcast<SVGMarkerElement>(elementForResourceID(*resolvedDocument, resourceID, SVGNames::markerTag));
     }
 
-    auto resourceID = SVGURIReference::fragmentIdentifierFromIRIString(markerResource, protect(document));
+    auto resourceID = SVGURIReference::fragmentIdentifierFromIRIString(markerResource, document);
     if (resourceID.isEmpty())
         return nullptr;
 
     return downcast<SVGMarkerElement>(elementForResourceID(treeScope, resourceID, SVGNames::markerTag));
 }
 
-RefPtr<SVGMaskElement> ReferencedSVGResources::referencedMaskElement(TreeScope& treeScope, const Style::Image& maskImage)
+SVGMaskElement* ReferencedSVGResources::referencedMaskElement(TreeScope& treeScope, const Style::Image& maskImage)
 {
-    auto resourceID = SVGURIReference::fragmentIdentifierFromIRIString(maskImage.url(), protect(treeScope.documentScope()));
+    auto resourceID = SVGURIReference::fragmentIdentifierFromIRIString(maskImage.url(), treeScope.documentScope());
     if (resourceID.isEmpty())
         return nullptr;
 
     return referencedMaskElement(treeScope, resourceID);
 }
 
-RefPtr<SVGMaskElement> ReferencedSVGResources::referencedMaskElement(TreeScope& treeScope, const AtomString& resourceID)
+SVGMaskElement* ReferencedSVGResources::referencedMaskElement(TreeScope& treeScope, const AtomString& resourceID)
 {
     return downcast<SVGMaskElement>(elementForResourceID(treeScope, resourceID, SVGNames::maskTag));
 }
 
-RefPtr<SVGElement> ReferencedSVGResources::referencedPaintServerElement(TreeScope& treeScope, const Style::URL& uri)
+SVGElement* ReferencedSVGResources::referencedPaintServerElement(TreeScope& treeScope, const Style::URL& uri)
 {
-    Ref document = treeScope.documentScope();
-    CheckedRef extensions = document->svgExtensions();
+    auto& document = treeScope.documentScope();
+    CheckedRef extensions = document.svgExtensions();
     if (auto externalDocument = extensions->externalResourceDocument(uri)) {
-        RefPtr resolvedDocument = *externalDocument;
+        auto* resolvedDocument = *externalDocument;
         auto resourceID = uri.resolved.fragmentIdentifier().toAtomString();
         if (resourceID.isEmpty() || !resolvedDocument)
             return nullptr;
         return elementForResourceIDs(*resolvedDocument, resourceID, { SVGNames::linearGradientTag, SVGNames::radialGradientTag, SVGNames::patternTag });
     }
 
-    auto resourceID = SVGURIReference::fragmentIdentifierFromIRIString(uri, protect(document));
+    auto resourceID = SVGURIReference::fragmentIdentifierFromIRIString(uri, document);
     if (resourceID.isEmpty())
         return nullptr;
 
     return elementForResourceIDs(treeScope, resourceID, { SVGNames::linearGradientTag, SVGNames::radialGradientTag, SVGNames::patternTag });
 }
 
-RefPtr<SVGFilterElement> ReferencedSVGResources::referencedFilterElement(TreeScope& treeScope, const Style::FilterReference& filterReference)
+SVGFilterElement* ReferencedSVGResources::referencedFilterElement(TreeScope& treeScope, const Style::FilterReference& filterReference)
 {
     if (filterReference.cachedFragment.isEmpty())
         return nullptr;
 
-    Ref document = treeScope.documentScope();
-    CheckedRef extensions = document->svgExtensions();
+    auto& document = treeScope.documentScope();
+    CheckedRef extensions = document.svgExtensions();
     if (auto externalDocument = extensions->externalResourceDocument(filterReference.url)) {
-        RefPtr resolvedDocument = *externalDocument;
+        auto* resolvedDocument = *externalDocument;
         if (!resolvedDocument)
             return nullptr;
         return downcast<SVGFilterElement>(elementForResourceID(*resolvedDocument, filterReference.cachedFragment, SVGNames::filterTag));
@@ -417,10 +417,10 @@ LegacyRenderSVGResourceClipper* ReferencedSVGResources::referencedClipperRendere
     if (clipPath.fragment().isEmpty())
         return nullptr;
 
-    Ref document = treeScope.documentScope();
-    CheckedRef extensions = document->svgExtensions();
+    auto& document = treeScope.documentScope();
+    CheckedRef extensions = document.svgExtensions();
     if (auto externalDocument = extensions->externalResourceDocument(clipPath.url())) {
-        RefPtr resolvedDocument = *externalDocument;
+        auto* resolvedDocument = *externalDocument;
         if (!resolvedDocument)
             return nullptr;
         return getRenderSVGResourceById<LegacyRenderSVGResourceClipper>(*resolvedDocument, clipPath.fragment());

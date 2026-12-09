@@ -148,17 +148,21 @@ bool WebKitMediaKeys::isTypeSupported(const Document& document, const String& ke
 
 void WebKitMediaKeys::setMediaElement(HTMLMediaElement* element)
 {
-    if (RefPtr player = m_mediaElement? m_mediaElement->player() : nullptr) {
-        player->setCDMSession(nullptr);
-        player->setCDM(nullptr);
+    if (auto* mediaElement = m_mediaElement.get()) {
+        if (RefPtr player = mediaElement->player()) {
+            player->setCDMSession(nullptr);
+            player->setCDM(nullptr);
+        }
     }
 
     m_mediaElement = element;
 
-    if (RefPtr player = m_mediaElement? m_mediaElement->player() : nullptr) {
-        player->setCDM(m_cdm.ptr());
-        if (!m_sessions.isEmpty())
-            player->setCDMSession(RefPtr { m_sessions.last()->session() }.get());
+    if (auto* mediaElement = m_mediaElement.get()) {
+        if (RefPtr player = mediaElement->player()) {
+            player->setCDM(m_cdm.ptr());
+            if (!m_sessions.isEmpty())
+                player->setCDMSession(RefPtr { m_sessions.last()->session() }.get());
+        }
     }
 }
 
@@ -171,7 +175,7 @@ RefPtr<MediaPlayer> WebKitMediaKeys::cdmMediaPlayer(const LegacyCDM*) const
 
 void WebKitMediaKeys::keyAdded()
 {
-    if (RefPtr mediaElement = m_mediaElement.get())
+    if (auto* mediaElement = m_mediaElement.get())
         mediaElement->keyAdded();
 }
 

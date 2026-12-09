@@ -88,7 +88,8 @@ WebSocketChannel::ConnectStatus WebSocketChannel::connect(const URL& requestedUR
 {
     LOG(Network, "WebSocketChannel %p connect()", this);
 
-    auto validatedURL = validateURL(protect(*m_document), requestedURL);
+    auto* document = m_document.get();
+    auto validatedURL = validateURL(*document, requestedURL);
     if (!validatedURL)
         return ConnectStatus::KO;
     ASSERT(!m_handle);
@@ -100,21 +101,20 @@ WebSocketChannel::ConnectStatus WebSocketChannel::connect(const URL& requestedUR
     }
 
     m_allowCookies = validatedURL->areCookiesAllowed;
-    RefPtr document = m_document;
     String userAgent = document->userAgent(document->url());
     String clientOrigin = protect(document->securityOrigin())->toString();
 
     bool isAppInitiated = true;
-    if (auto* documentLoader = m_document->loader())
+    if (auto* documentLoader = document->loader())
         isAppInitiated = documentLoader->lastNavigationWasAppInitiated();
 
     m_handshake = makeUnique<WebSocketHandshake>(validatedURL->url, protocol, userAgent, clientOrigin, m_allowCookies, isAppInitiated);
     m_handshake->reset();
     m_handshake->addExtensionProcessor(m_deflateFramer.createExtensionProcessor());
-    LegacyWebSocketInspectorInstrumentation::didCreateWebSocket(protect(m_document), m_progressIdentifier, validatedURL->url);
+    LegacyWebSocketInspectorInstrumentation::didCreateWebSocket(document, m_progressIdentifier, validatedURL->url);
 
     RefPtr frame = document->frame();
-    RefPtr page = m_document->page();
+    RefPtr page = document->page();
     if (!frame || !page)
         return ConnectStatus::KO;
 
@@ -128,7 +128,7 @@ WebSocketChannel::ConnectStatus WebSocketChannel::connect(const URL& requestedUR
 
 Document* WebSocketChannel::document()
 {
-    return m_document;
+    return m_document.get();
 }
 
 String WebSocketChannel::subprotocol()
@@ -209,8 +209,8 @@ void WebSocketChannel::fail(String&& reason)
 {
     RELEASE_LOG(Network, "WebSocketChannel %p fail() reason='%s'", this, reason);
     ASSERT(!m_suspended);
-    if (m_document) {
-        LegacyWebSocketInspectorInstrumentation::didReceiveWebSocketFrameError(protect(m_document), m_progressIdentifier, reason);
+    if (auto* document = m_document.get()) {
+        LegacyWebSocketInspectorInstrumentation::didReceiveWebSocketFrameError(document, m_progressIdentifier, reason);
 
         String consoleMessage;
         if (m_handshake)
@@ -218,7 +218,7 @@ void WebSocketChannel::fail(String&& reason)
         else
             consoleMessage = makeString("WebSocket connection failed: "_s, reason);
 
-        protect(m_document)->addConsoleMessage(MessageSource::Network, MessageLevel::Error, consoleMessage);
+        document->addConsoleMessage(MessageSource::Network, MessageLevel::Error, consoleMessage);
     }
 
     // Hybi-10 specification explicitly states we must not continue to handle incoming data
@@ -240,8 +240,8 @@ void WebSocketChannel::fail(String&& reason)
 void WebSocketChannel::disconnect()
 {
     LOG(Network, "WebSocketChannel %p disconnect()", this);
-    if (m_document)
-        LegacyWebSocketInspectorInstrumentation::didCloseWebSocket(protect(m_document), m_progressIdentifier);
+    if (auto* document = m_document.get())
+        LegacyWebSocketInspectorInstrumentation::didCloseWebSocket(document, m_progressIdentifier);
     m_client = nullptr;
     m_document = nullptr;
     if (m_handle)
@@ -264,11 +264,12 @@ void WebSocketChannel::didOpenSocketStream(SocketStreamHandle& handle)
 {
     LOG(Network, "WebSocketChannel %p didOpenSocketStream()", this);
     ASSERT(&handle == m_handle);
-    if (!m_document)
+    auto* document = m_document.get();
+    if (!document)
         return;
     if (LegacyWebSocketInspectorInstrumentation::hasFrontends()) [[unlikely]] {
         auto cookieRequestHeaderFieldValue = [weakDocument = m_document](const URL& url) -> String {
-            RefPtr document = weakDocument;
+            auto* document = weakDocument.get();
             if (!document)
                 return { };
             RefPtr page = document->page();
@@ -277,7 +278,6 @@ void WebSocketChannel::didOpenSocketStream(SocketStreamHandle& handle)
             return protect(page->cookieJar())->cookieRequestHeaderFieldValue(*document, url);
         };
         auto request = m_handshake->clientHandshakeRequest(WTF::move(cookieRequestHeaderFieldValue));
-        RefPtr document = m_document;
         LegacyWebSocketInspectorInstrumentation::willSendWebSocketHandshakeRequest(document, m_progressIdentifier, request);
         m_handshake->setClientHandshakeRequestHeaders(request.httpHeaderFields());
         LegacyWebSocketInspectorInstrumentation::didSendWebSocketHandshakeRequest(document, m_progressIdentifier, request);
@@ -285,21 +285,23 @@ void WebSocketChannel::didOpenSocketStream(SocketStreamHandle& handle)
     auto handshakeMessage = m_handshake->clientHandshakeMessage();
     std::optional<CookieRequestHeaderFieldProxy> cookieRequestHeaderFieldProxy;
     if (m_allowCookies)
-        cookieRequestHeaderFieldProxy = CookieJar::cookieRequestHeaderFieldProxy(protect(*m_document), m_handshake->httpURLForAuthenticationAndCookies());
+        cookieRequestHeaderFieldProxy = CookieJar::cookieRequestHeaderFieldProxy(*document, m_handshake->httpURLForAuthenticationAndCookies());
     handle.sendHandshake(WTF::move(handshakeMessage), WTF::move(cookieRequestHeaderFieldProxy), [this, protectedThis = Ref { *this }] (bool success, bool didAccessSecureCookies) {
         if (!success)
             fail("Failed to send WebSocket handshake."_s);
 
-        if (didAccessSecureCookies && m_document)
-            m_document->setSecureCookiesAccessed();
+        if (didAccessSecureCookies) {
+            if (auto* document = m_document.get())
+                document->setSecureCookiesAccessed();
+        }
     });
 }
 
 void WebSocketChannel::didCloseSocketStream(SocketStreamHandle& handle)
 {
     LOG(Network, "WebSocketChannel %p didCloseSocketStream()", this);
-    if (m_document)
-        LegacyWebSocketInspectorInstrumentation::didCloseWebSocket(protect(m_document), m_progressIdentifier);
+    if (auto* document = m_document.get())
+        LegacyWebSocketInspectorInstrumentation::didCloseWebSocket(document, m_progressIdentifier);
     ASSERT_UNUSED(handle, &handle == m_handle || !m_handle);
     m_closed = true;
     if (m_closingTimer.isActive())
@@ -373,9 +375,9 @@ void WebSocketChannel::didFailSocketStream(SocketStreamHandle& handle, const Soc
     else
         message = makeString("WebSocket network error: "_s, error.localizedDescription());
 
-    if (m_document) {
-        LegacyWebSocketInspectorInstrumentation::didReceiveWebSocketFrameError(protect(m_document), m_progressIdentifier, message);
-        protect(m_document)->addConsoleMessage(MessageSource::Network, MessageLevel::Error, message);
+    if (auto* document = m_document.get()) {
+        LegacyWebSocketInspectorInstrumentation::didReceiveWebSocketFrameError(document, m_progressIdentifier, message);
+        document->addConsoleMessage(MessageSource::Network, MessageLevel::Error, message);
         LOG_ERROR("%s", message);
     }
     m_shouldDiscardReceivedData = true;
@@ -460,10 +462,10 @@ bool WebSocketChannel::processBuffer()
         if (headerLength <= 0)
             return false;
         if (m_handshake->mode() == WebSocketHandshake::Connected) {
-            LegacyWebSocketInspectorInstrumentation::didReceiveWebSocketHandshakeResponse(protect(m_document), m_progressIdentifier, m_handshake->serverHandshakeResponse());
+            auto* document = m_document.get();
+            LegacyWebSocketInspectorInstrumentation::didReceiveWebSocketHandshakeResponse(document, m_progressIdentifier, m_handshake->serverHandshakeResponse());
             String serverSetCookie = m_handshake->serverSetCookie();
             if (!serverSetCookie.isEmpty()) {
-                RefPtr document = m_document;
                 if (RefPtr page = document ? document->page() : nullptr) {
                     Ref cookieJar = page->cookieJar();
                     if (cookieJar->cookiesEnabled(*document))
@@ -599,7 +601,7 @@ bool WebSocketChannel::processFrame()
         return false;
     }
 
-    LegacyWebSocketInspectorInstrumentation::didReceiveWebSocketFrame(protect(m_document), m_progressIdentifier, frame);
+    LegacyWebSocketInspectorInstrumentation::didReceiveWebSocketFrame(m_document.get(), m_progressIdentifier, frame);
 
     switch (frame.opCode) {
     case WebSocketFrame::OpCodeContinuation:
@@ -784,7 +786,7 @@ void WebSocketChannel::processOutgoingFrameQueue()
                 ASSERT(frame->blobData);
                 m_blobLoader = FileReaderLoader::create(FileReaderLoader::ReadAsArrayBuffer, this);
                 m_blobLoaderStatus = BlobLoaderStarted;
-                protect(m_blobLoader)->start(protect(m_document), protect(*frame->blobData));
+                protect(m_blobLoader)->start(m_document.get(), protect(*frame->blobData));
                 m_outgoingFrameQueue.prepend(WTF::move(frame));
                 return;
 
@@ -836,7 +838,7 @@ void WebSocketChannel::sendFrame(WebSocketFrame::OpCode opCode, std::span<const 
     ASSERT(!m_suspended);
 
     WebSocketFrame frame(opCode, true, false, true, data);
-    LegacyWebSocketInspectorInstrumentation::didSendWebSocketFrame(protect(m_document), m_progressIdentifier, frame);
+    LegacyWebSocketInspectorInstrumentation::didSendWebSocketFrame(m_document.get(), m_progressIdentifier, frame);
 
     auto deflateResult = m_deflateFramer.deflate(frame);
     if (!deflateResult->succeeded()) {

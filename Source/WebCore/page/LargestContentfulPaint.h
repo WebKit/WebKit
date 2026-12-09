@@ -27,7 +27,7 @@
 
 #include "DOMHighResTimeStamp.h"
 #include "PerformanceEntry.h"
-#include <wtf/WeakPtr.h>
+#include <WebCore/GCWeak.h>
 
 namespace WebCore {
 
@@ -76,7 +76,7 @@ protected:
 private:
     Type performanceEntryType() const final { return Type::LargestContentfulPaint; }
 
-    WeakPtr<Element, WeakPtrImplWithEventTargetData> m_element;
+    GCWeak<Element, WeakPtrImplWithEventTargetData> m_element;
     DOMHighResTimeStamp m_loadTime { 0 };
     DOMHighResTimeStamp m_renderTime { 0 };
     String m_urlString;

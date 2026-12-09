@@ -28,6 +28,7 @@
 #include "ContainerNodeInlines.h"
 #include "Document.h"
 #include "FloatPoint.h"
+#include "JSSVGLinearGradientElement.h"
 #include "LegacyRenderSVGResourceLinearGradient.h"
 #include "LinearGradientAttributes.h"
 #include "NodeName.h"
@@ -43,7 +44,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGLinearGradientElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(SVGLinearGradientElement);
 
 inline SVGLinearGradientElement::SVGLinearGradientElement(const QualifiedName& tagName, Document& document)
     : SVGGradientElement(tagName, document, PropertyRegistry::singleton())
@@ -61,9 +62,9 @@ inline SVGLinearGradientElement::SVGLinearGradientElement(const QualifiedName& t
     }
 }
 
-Ref<SVGLinearGradientElement> SVGLinearGradientElement::create(const QualifiedName& tagName, Document& document)
+SVGLinearGradientElement& SVGLinearGradientElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new SVGLinearGradientElement(tagName, document));
+    return *new SVGLinearGradientElement(tagName, document);
 }
 
 void SVGLinearGradientElement::attributeChanged(const QualifiedName& name, const AtomString& oldValue, const AtomString& newValue, AttributeModificationReason attributeModificationReason)
@@ -136,26 +137,26 @@ bool SVGLinearGradientElement::collectGradientAttributes(LinearGradientAttribute
     if (!renderer())
         return false;
 
-    HashSet<Ref<SVGGradientElement>> processedGradients;
-    RefPtr<SVGGradientElement> current { this };
+    GCRootedHashSet<SVGGradientElement*> processedGradients;
+    SVGGradientElement* current = this;
 
     while (current) {
         setGradientAttributes(*current, attributes, current->hasTagName(SVGNames::linearGradientTag));
 
         // Respect xlink:href, take attributes from referenced element
-        auto target = SVGURIReference::targetElementFromIRIString(current->href(), protect(treeScopeForSVGReferences()));
-        RefPtr next = dynamicDowncast<SVGGradientElement>(target.element.get());
+        auto target = SVGURIReference::targetElementFromIRIString(current->href(), treeScopeForSVGReferences());
+        auto* next = dynamicDowncast<SVGGradientElement>(target.element.get());
         if (!next)
             break;
 
-        processedGradients.add(current.releaseNonNull());
-        if (processedGradients.contains(*next))
+        processedGradients.add(current);
+        if (processedGradients.contains(next))
             break;
 
         if (!next->renderer())
             return false;
 
-        current = WTF::move(next);
+        current = next;
     }
 
     return true;

@@ -41,22 +41,23 @@ WebValidationMessageClient::WebValidationMessageClient(WebView* view)
 
 WebValidationMessageClient::~WebValidationMessageClient()
 {
-    if (m_currentAnchor)
-        hideValidationMessage(protect(*m_currentAnchor));
+    if (auto* currentAnchor = m_currentAnchor.get())
+        hideValidationMessage(*currentAnchor);
 }
 
 void WebValidationMessageClient::documentDetached(WebCore::Document& document)
 {
-    if (!m_currentAnchor)
+    auto* currentAnchor = m_currentAnchor.get();
+    if (!currentAnchor)
         return;
-    if (&m_currentAnchor->document() == &document)
-        hideValidationMessage(protect(*m_currentAnchor));
+    if (&currentAnchor->document() == &document)
+        hideValidationMessage(*currentAnchor);
 }
 
 void WebValidationMessageClient::showValidationMessage(const WebCore::Element& anchor, String&& message)
 {
-    if (m_currentAnchor)
-        hideValidationMessage(protect(*m_currentAnchor));
+    if (auto* currentAnchor = m_currentAnchor.get())
+        hideValidationMessage(*currentAnchor);
 
     m_currentAnchor = &anchor;
     m_currentAnchorRect = anchor.boundingBoxInRootViewCoordinates();
@@ -90,12 +91,12 @@ bool WebValidationMessageClient::isValidationMessageVisible(const WebCore::Eleme
 
 void WebValidationMessageClient::updateValidationBubbleStateIfNeeded()
 {
-    if (!m_currentAnchor)
+    auto* currentAnchor = m_currentAnchor.get();
+    if (!currentAnchor)
         return;
 
     // We currently hide the validation bubble if its position is outdated instead of trying
     // to update its position.
-    Ref currentAnchor = *m_currentAnchor;
     if (m_currentAnchorRect != currentAnchor->boundingBoxInRootViewCoordinates())
-        hideValidationMessage(currentAnchor);
+        hideValidationMessage(*currentAnchor);
 }

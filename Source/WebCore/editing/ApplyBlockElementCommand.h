@@ -37,16 +37,16 @@ namespace WebCore {
 
 class ApplyBlockElementCommand : public CompositeEditCommand {
 protected:
-    ApplyBlockElementCommand(Ref<Document>&&, const QualifiedName& tagName, const AtomString& inlineStyle);
-    ApplyBlockElementCommand(Ref<Document>&&, const QualifiedName& tagName);
+    ApplyBlockElementCommand(Document&, const QualifiedName& tagName, const AtomString& inlineStyle);
+    ApplyBlockElementCommand(Document&, const QualifiedName& tagName);
 
     virtual void formatSelection(const VisiblePosition& startOfSelection, const VisiblePosition& endOfSelection);
-    Ref<HTMLElement> createBlockElement();
+    HTMLElement& createBlockElement();
     const QualifiedName tagName() const { return m_tagName; }
 
 private:
     void doApply() override;
-    virtual void formatRange(const Position& start, const Position& end, const Position& endOfSelection, RefPtr<Element>&) = 0;
+    virtual void formatRange(const Position& start, const Position& end, const Position& endOfSelection, Element*&) = 0;
     CheckedPtr<const Style::ComputedStyle> renderStyleOfEnclosingTextNode(const Position&);
     void rangeForParagraphSplittingTextNodesIfNeeded(const VisiblePosition&, Position&, Position&);
     VisiblePosition endOfNextParagraphSplittingTextNodesIfNeeded(VisiblePosition&, Position&, Position&);

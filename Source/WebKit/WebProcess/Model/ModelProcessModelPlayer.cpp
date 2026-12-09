@@ -864,7 +864,7 @@ void ModelProcessModelPlayer::resolvePortalHostedLayers()
 #if ENABLE(VIDEO)
         if (child.kind == WebCore::PortalHostedLayerKind::Video) {
             Markable<WebCore::LayerHostingContextIdentifier> videoLayerHostingContextID;
-            if (RefPtr video = dynamicDowncast<WebCore::HTMLVideoElement>(WebCore::Node::fromIdentifier(child.nodeID))) {
+            if (auto* video = dynamicDowncast<WebCore::HTMLVideoElement>(WebCore::Node::fromIdentifier(child.nodeID))) {
                 if (auto contextID = video->layerHostingContext().contextID)
                     videoLayerHostingContextID = WebCore::LayerHostingContextIdentifier(contextID);
             } else

@@ -28,10 +28,11 @@
 #if ENABLE(PDF_PLUGIN)
 
 #include <WebCore/EventListener.h>
+#include <WebCore/GCPersistent.h>
+#include <WebCore/GCWeak.h>
 #include <wtf/CheckedPtr.h>
 #include <wtf/RefCounted.h>
 #include <wtf/RetainPtr.h>
-#include <wtf/WeakPtr.h>
 
 namespace WebCore {
 class Document;
@@ -76,7 +77,7 @@ protected:
     virtual bool handleEvent(WebCore::Event&);
 
 private:
-    virtual Ref<WebCore::Element> createAnnotationElement() = 0;
+    virtual WebCore::Element& createAnnotationElement() = 0;
 
     class PDFPluginAnnotationEventListener : public WebCore::EventListener {
     public:
@@ -100,9 +101,9 @@ private:
         CheckedPtr<PDFPluginAnnotation> m_annotation;
     };
 
-    WeakPtr<WebCore::Element, WebCore::WeakPtrImplWithEventTargetData> m_parent;
+    WebCore::GCWeak<WebCore::Element, WebCore::WeakPtrImplWithEventTargetData> m_parent;
 
-    const RefPtr<WebCore::Element> m_element;
+    WebCore::GCPersistent<WebCore::Element> m_element;
     const RetainPtr<PDFAnnotation> m_annotation;
 
     const RefPtr<PDFPluginAnnotationEventListener> m_eventListener;

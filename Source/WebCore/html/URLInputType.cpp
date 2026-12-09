@@ -55,7 +55,7 @@ bool URLInputType::typeMismatchFor(StringView value) const
 bool URLInputType::typeMismatch() const
 {
     ASSERT(element());
-    return typeMismatchFor(protect(element())->value());
+    return typeMismatchFor(element()->value());
 }
 
 String URLInputType::typeMismatchText() const

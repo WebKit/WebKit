@@ -397,7 +397,7 @@ void WebResourceLoadObserver::logUserInteractionWithReducedTimeResolution(const 
 
     Ref mainFrame = page->mainFrame();
     if (RefPtr opener = dynamicDowncast<LocalFrame>(mainFrame->opener())) {
-        RefPtr openerDocument = opener->document();
+        auto* openerDocument = opener->document();
         if (RefPtr openerPage = openerDocument ? openerDocument->page() : nullptr)
             requestStorageAccessUnderOpener(topFrameDomain, Ref { *WebPage::fromCorePage(*openerPage) }, *openerDocument);
     } else if (RefPtr remoteOpener = mainFrame->opener()) {
@@ -408,7 +408,7 @@ void WebResourceLoadObserver::logUserInteractionWithReducedTimeResolution(const 
             if (webPage && openerWebPage) {
                 if (auto openerURL = webPage->mainFrameOpenerURL(); !openerURL.isEmpty() && !openerURL.isAboutBlank()) {
                     RegistrableDomain openerDomain { openerURL };
-                    RefPtr mainFrameDocument = document.mainFrameDocument();
+                    auto* mainFrameDocument = document.mainFrameDocument();
                     bool alreadyRequested = mainFrameDocument ? mainFrameDocument->hasRequestedPageSpecificStorageAccessWithUserInteraction(topFrameDomain) : openerWebPage->hasPageLevelStorageAccess(openerDomain, topFrameDomain);
                     if (topFrameDomain != openerDomain && !alreadyRequested) {
                         openerWebPage->addDomainWithPageLevelStorageAccess(openerDomain, topFrameDomain);

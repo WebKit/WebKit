@@ -66,7 +66,7 @@ WeakSimpleRange::WeakSimpleRange(WeakBoundaryPoint&& start, WeakBoundaryPoint&& 
 
 std::optional<SimpleRange> makeRangeSelectingNode(Node& node)
 {
-    RefPtr parent = node.parentNode();
+    auto* parent = node.parentNode();
     if (!parent)
         return std::nullopt;
     unsigned offset = node.computeNodeIndex();
@@ -80,37 +80,37 @@ SimpleRange makeRangeSelectingNodeContents(Node& node)
 
 OffsetRange characterDataOffsetRange(const SimpleRange& range, const Node& node)
 {
-    return { &node == range.start.container.ptr() ? range.start.offset : 0,
-        &node == range.end.container.ptr() ? range.end.offset : std::numeric_limits<unsigned>::max() };
+    return { &node == range.start.container.get() ? range.start.offset : 0,
+        &node == range.end.container.get() ? range.end.offset : std::numeric_limits<unsigned>::max() };
 }
 
-NODELETE static RefPtr<Node> firstIntersectingNode(const SimpleRange& range)
+NODELETE static Node* firstIntersectingNode(const SimpleRange& range)
 {
     if (range.start.container->isCharacterDataNode())
-        return range.start.container.ptr();
+        return range.start.container.get();
     if (auto child = range.start.container->traverseToChildAt(range.start.offset))
         return child;
-    return NodeTraversal::nextSkippingChildren(range.start.container);
+    return NodeTraversal::nextSkippingChildren(*range.start.container);
 }
 
-NODELETE static RefPtr<Node> nodePastLastIntersectingNode(const SimpleRange& range)
+NODELETE static Node* nodePastLastIntersectingNode(const SimpleRange& range)
 {
     if (range.end.container->isCharacterDataNode())
-        return NodeTraversal::nextSkippingChildren(range.end.container);
+        return NodeTraversal::nextSkippingChildren(*range.end.container);
     if (auto child = range.end.container->traverseToChildAt(range.end.offset))
         return child;
-    return NodeTraversal::nextSkippingChildren(range.end.container);
+    return NodeTraversal::nextSkippingChildren(*range.end.container);
 }
 
-NODELETE static RefPtr<Node> firstIntersectingNodeWithDeprecatedZeroOffsetStartQuirk(const SimpleRange& range)
+NODELETE static Node* firstIntersectingNodeWithDeprecatedZeroOffsetStartQuirk(const SimpleRange& range)
 {
     if (range.start.container->isCharacterDataNode())
-        return range.start.container.ptr();
+        return range.start.container.get();
     if (auto child = range.start.container->traverseToChildAt(range.start.offset))
         return child;
     if (!range.start.offset)
-        return range.start.container.ptr();
-    return NodeTraversal::nextSkippingChildren(range.start.container);
+        return range.start.container.get();
+    return NodeTraversal::nextSkippingChildren(*range.start.container);
 }
 
 IntersectingNodeIterator::IntersectingNodeIterator(const SimpleRange& range)
@@ -136,7 +136,7 @@ void IntersectingNodeIterator::advance()
 
 void IntersectingNodeIterator::advanceSkippingChildren()
 {
-    RefPtr node = m_node;
+    auto* node = m_node.get();
     ASSERT(node);
     m_node = node->contains(m_pastLastNode.get()) ? nullptr : NodeTraversal::nextSkippingChildren(*node);
     enforceEndInvariant();
@@ -152,7 +152,7 @@ void IntersectingNodeIterator::enforceEndInvariant()
 
 template<TreeType treeType> NODELETE Node* commonInclusiveAncestor(const SimpleRange& range)
 {
-    return commonInclusiveAncestor<treeType>(range.start.container, range.end.container);
+    return commonInclusiveAncestor<treeType>(*range.start.container, *range.end.container);
 }
 
 template Node* commonInclusiveAncestor<ComposedTree>(const SimpleRange&);
@@ -325,7 +325,7 @@ template<TreeType treeType> bool intersects(const SimpleRange& range, const Node
     // FIXME: Does this const_cast point to a design problem?
     auto nodeRange = makeRangeSelectingNode(const_cast<Node&>(node));
     if (!nodeRange)
-        return contains<treeType>(node, range.start.container);
+        return contains<treeType>(node, *range.start.container);
     return is_lt(treeOrder<treeType>(nodeRange->start, range.end)) && is_lt(treeOrder<treeType>(range.start, nodeRange->end));
 }
 
@@ -350,7 +350,7 @@ bool intersectsForTesting(TreeType type, const SimpleRange& range, const Node& n
 
 bool containsCrossingDocumentBoundaries(const SimpleRange& range, Node& node)
 {
-    RefPtr ancestor = &node;
+    auto* ancestor = &node;
     while (&range.start.document() != &ancestor->document()) {
         ancestor = ancestor->document().ownerElement();
         if (!ancestor)

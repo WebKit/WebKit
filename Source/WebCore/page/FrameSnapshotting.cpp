@@ -82,8 +82,8 @@ RefPtr<ImageBuffer> snapshotFrameRectWithClip(LocalFrame& frame, const IntRect& 
     if (!frame.page())
         return nullptr;
 
-    Ref document = *frame.document();
-    document->updateLayout();
+    auto& document = *frame.document();
+    document.updateLayout();
 
     LocalFrameView::SelectionInSnapshot shouldIncludeSelection = LocalFrameView::IncludeSelection;
     if (options.flags.contains(SnapshotFlags::ExcludeSelectionHighlighting))
@@ -132,7 +132,7 @@ RefPtr<ImageBuffer> snapshotFrameRectWithClip(LocalFrame& frame, const IntRect& 
 
     auto renderingMode = options.flags.contains(SnapshotFlags::Accelerated) ? RenderingMode::Accelerated : RenderingMode::Unaccelerated;
     auto purpose = options.flags.contains(SnapshotFlags::Shareable) ? RenderingPurpose::ShareableSnapshot : RenderingPurpose::Snapshot;
-    auto hostWindow = (document->view() && document->view()->root()) ? protect(document->view()->root())->hostWindow() : nullptr;
+    auto hostWindow = (document.view() && document.view()->root()) ? protect(document.view()->root())->hostWindow() : nullptr;
 
     auto buffer = ImageBuffer::create(imageRect.size(), renderingMode, purpose, scaleFactor, options.colorSpace, options.pixelFormat, hostWindow);
     if (!buffer)
@@ -202,7 +202,7 @@ Color estimatedBackgroundColorForRange(const SimpleRange& range, const LocalFram
     auto estimatedBackgroundColor = frame.view() ? protect(frame.view())->documentBackgroundColor() : Color::transparentBlack;
 
     RenderElement* renderer = nullptr;
-    RefPtr commonAncestor = commonInclusiveAncestor<ComposedTree>(range);
+    auto* commonAncestor = commonInclusiveAncestor<ComposedTree>(range);
     while (commonAncestor) {
         if (auto* renderElement = dynamicDowncast<RenderElement>(commonAncestor->renderer())) {
             renderer = renderElement;

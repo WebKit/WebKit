@@ -222,7 +222,7 @@ static void writeSVGStrokePaintingResource(TextStream& ts, const RenderElement& 
     if (!dashArray.isEmpty())
         writeNameValuePair(ts, "dash array"_s, dashArray);
 
-    if (RefPtr element = dynamicDowncast<SVGGeometryElement>(shape)) {
+    if (auto* element = dynamicDowncast<SVGGeometryElement>(shape)) {
         double pathLength = element->pathLength();
         writeIfNotDefault(ts, "path length"_s, pathLength, 0.0);
     }
@@ -242,7 +242,7 @@ void writeSVGPaintingFeatures(TextStream& ts, const RenderElement& renderer, Opt
     if (auto* shape = dynamicDowncast<LegacyRenderSVGShape>(renderer)) {
         Color fallbackColor;
         if (auto* strokePaintingResource = LegacyRenderSVGResource::strokePaintingResource(const_cast<LegacyRenderSVGShape&>(*shape), style, fallbackColor))
-            writeSVGStrokePaintingResource(ts, renderer, *strokePaintingResource, protect(shape->graphicsElement()));
+            writeSVGStrokePaintingResource(ts, renderer, *strokePaintingResource, shape->graphicsElement());
 
         if (auto* fillPaintingResource = LegacyRenderSVGResource::fillPaintingResource(const_cast<LegacyRenderSVGShape&>(*shape), style, fallbackColor))
             writeSVGFillPaintingResource(ts, renderer, *fillPaintingResource);
@@ -251,7 +251,7 @@ void writeSVGPaintingFeatures(TextStream& ts, const RenderElement& renderer, Opt
     } else if (auto* shape = dynamicDowncast<RenderSVGShape>(renderer)) {
         Color fallbackColor;
         if (auto* strokePaintingResource = LegacyRenderSVGResource::strokePaintingResource(const_cast<RenderSVGShape&>(*shape), style, fallbackColor))
-            writeSVGStrokePaintingResource(ts, renderer, *strokePaintingResource, protect(shape->graphicsElement()));
+            writeSVGStrokePaintingResource(ts, renderer, *strokePaintingResource, shape->graphicsElement());
 
         if (auto* fillPaintingResource = LegacyRenderSVGResource::fillPaintingResource(const_cast<RenderSVGShape&>(*shape), style, fallbackColor))
             writeSVGFillPaintingResource(ts, renderer, *fillPaintingResource);
@@ -260,11 +260,11 @@ void writeSVGPaintingFeatures(TextStream& ts, const RenderElement& renderer, Opt
     }
 
     auto writeMarker = [&](ASCIILiteral name, const Style::SVGMarkerResource& value) {
-        RefPtr element = renderer.element();
+        auto* element = renderer.element();
         if (!element)
             return;
 
-        auto fragment = SVGURIReference::fragmentIdentifierFromIRIString(value, protect(element->document()));
+        auto fragment = SVGURIReference::fragmentIdentifierFromIRIString(value, element->document());
         writeIfNotEmpty(ts, name, fragment);
     };
 
@@ -324,7 +324,7 @@ void writeSVGGraphicsElement(TextStream& ts, const SVGGraphicsElement& svgElemen
 static TextStream& operator<<(TextStream& ts, const LegacyRenderSVGShape& shape)
 {
     writePositionAndStyle(ts, shape);
-    writeSVGGraphicsElement(ts, protect(shape.graphicsElement()));
+    writeSVGGraphicsElement(ts, shape.graphicsElement());
     return ts;
 }
 
@@ -418,7 +418,7 @@ static void writeStandardPrefix(TextStream& ts, const RenderObject& object, Opti
         ts << ' ' << &object;
 
     if (object.node())
-        ts << " {"_s << protect(object.node())->nodeName() << '}';
+        ts << " {"_s << object.node()->nodeName() << '}';
 
     writeDebugInfo(ts, object, behavior);
 }
@@ -465,8 +465,8 @@ void writeSVGResourceContainer(RenderTreeTextWriter& writer, const LegacyRenderS
             writeNameValuePair(ts, "primitiveUnits"_s, filter.primitiveUnits());
             ts << '\n';
             // Creating a placeholder filter which is passed to the builder.
-            Ref filterElement = filter.filterElement();
-            auto placeholderFilter = SVGFilterRenderer::create(filterElement.ptr(), filterElement, FilterGeometry {
+            auto& filterElement = filter.filterElement();
+            auto placeholderFilter = SVGFilterRenderer::create(&filterElement, filterElement, FilterGeometry {
                 .referenceBox = { },
                 .filterRegion = { },
                 .userSpaceOffset = { },
@@ -508,7 +508,7 @@ void writeSVGResourceContainer(RenderTreeTextWriter& writer, const LegacyRenderS
             // Dump final results that are used for rendering. No use in asking SVGGradientElement for its gradientUnits(), as it may
             // link to other gradients using xlink:href, we need to build the full inheritance chain, aka. collectGradientProperties()
             LinearGradientAttributes attributes;
-            protect(gradient.linearGradientElement())->collectGradientAttributes(attributes);
+            gradient.linearGradientElement().collectGradientAttributes(attributes);
             writeCommonGradientProperties(ts, attributes.spreadMethod(), attributes.gradientTransform(), attributes.gradientUnits());
 
             ts << " [start="_s << gradient.startPoint(attributes) << "] [end="_s << gradient.endPoint(attributes) << "]\n"_s;
@@ -517,7 +517,7 @@ void writeSVGResourceContainer(RenderTreeTextWriter& writer, const LegacyRenderS
             // Dump final results that are used for rendering. No use in asking SVGGradientElement for its gradientUnits(), as it may
             // link to other gradients using xlink:href, we need to build the full inheritance chain, aka. collectGradientProperties()
             RadialGradientAttributes attributes;
-            protect(gradient.radialGradientElement())->collectGradientAttributes(attributes);
+            gradient.radialGradientElement().collectGradientAttributes(attributes);
             writeCommonGradientProperties(ts, attributes.spreadMethod(), attributes.gradientTransform(), attributes.gradientUnits());
 
             FloatPoint focalPoint = gradient.focalPoint(attributes);
@@ -590,7 +590,7 @@ void writeSVGGradientStop(TextStream& ts, const RenderSVGGradientStop& stop, Opt
 {
     writeStandardPrefix(ts, stop, behavior);
 
-    ts << " [offset="_s << stop.element().offset() << "] [color="_s << protect(stop.element())->stopColorIncludingOpacity() << "]\n"_s;
+    ts << " [offset="_s << stop.element().offset() << "] [color="_s << stop.element().stopColorIncludingOpacity() << "]\n"_s;
 }
 
 void writeResources(TextStream& ts, const RenderObject& renderer, OptionSet<RenderAsTextFlag> behavior)
@@ -602,9 +602,9 @@ void writeResources(TextStream& ts, const RenderObject& renderer, OptionSet<Rend
     // For now leave the DRT output as is, but later on we should change this so cycles are properly ignored in the DRT output.
     if (style->hasPositionedMask()) {
         if (RefPtr maskImage = style->maskLayers().usedFirst().image().tryStyleImage()) {
-            Ref document = renderer.document();
+            auto& document = renderer.document();
             auto resourceID = SVGURIReference::fragmentIdentifierFromIRIString(maskImage->url(), document);
-            if (CheckedPtr masker = getRenderSVGResourceById<LegacyRenderSVGResourceMasker>(protect(renderer.treeScopeForSVGReferences()), resourceID)) {
+            if (CheckedPtr masker = getRenderSVGResourceById<LegacyRenderSVGResourceMasker>(renderer.treeScopeForSVGReferences(), resourceID)) {
                 ts << indent << ' ';
                 writeNameAndQuotedValue(ts, "masker"_s, resourceID);
                 ts << ' ';
@@ -616,7 +616,7 @@ void writeResources(TextStream& ts, const RenderObject& renderer, OptionSet<Rend
     WTF::switchOn(style->clipPath(),
         [&](const Style::ReferencePath& clipPath) {
             auto id = clipPath.fragment();
-            if (CheckedPtr clipper = getRenderSVGResourceById<LegacyRenderSVGResourceClipper>(protect(renderer.treeScopeForSVGReferences()), id)) {
+            if (CheckedPtr clipper = getRenderSVGResourceById<LegacyRenderSVGResourceClipper>(renderer.treeScopeForSVGReferences(), id)) {
                 ts << indent << ' ';
                 writeNameAndQuotedValue(ts, "clipPath"_s, id);
                 ts << ' ';
@@ -630,7 +630,7 @@ void writeResources(TextStream& ts, const RenderObject& renderer, OptionSet<Rend
         WTF::switchOn(style->filter().first(),
             [&](const Style::FilterReference& filterReference) {
                 auto& id = filterReference.cachedFragment;
-                if (CheckedPtr filter = getRenderSVGResourceById<LegacyRenderSVGResourceFilter>(protect(renderer.treeScopeForSVGReferences()), id)) {
+                if (CheckedPtr filter = getRenderSVGResourceById<LegacyRenderSVGResourceFilter>(renderer.treeScopeForSVGReferences(), id)) {
                     ts << indent << ' ';
                     writeNameAndQuotedValue(ts, "filter"_s, id);
                     ts << ' ';

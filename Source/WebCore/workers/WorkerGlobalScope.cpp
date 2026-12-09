@@ -43,6 +43,7 @@
 #include "FontCustomPlatformData.h"
 #include "FontFaceSet.h"
 #include "FrameConsoleClient.h"
+#include "GCPersistent.h"
 #include "GarbageCollectionController.h"
 #include "IDBConnectionProxy.h"
 #include "ImageBitmapOptions.h"
@@ -788,8 +789,8 @@ void WorkerGlobalScope::updateServiceWorkerClientData()
 
 void WorkerGlobalScope::enqueueSecurityPolicyViolationEvent(SecurityPolicyViolationEventInit&& eventInit)
 {
-    queueTask(TaskSource::DOMManipulation, [protectedThis = Ref { *this }, event = SecurityPolicyViolationEvent::create(eventNames().securitypolicyviolationEvent, WTF::move(eventInit), Event::IsTrusted::Yes)] {
-        protectedThis->dispatchEvent(event);
+    queueTask(TaskSource::DOMManipulation, [protectedThis = Ref { *this }, event = GCPersistent { SecurityPolicyViolationEvent::create(eventNames().securitypolicyviolationEvent, WTF::move(eventInit), Event::IsTrusted::Yes) }] {
+        protectedThis->dispatchEvent(*event);
     });
 }
 

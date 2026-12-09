@@ -263,7 +263,7 @@ void PlaybackSessionManager::removeContext(WebCore::HTMLMediaElementIdentifier c
     model->removeClient(interface);
     interface->invalidate();
 
-    RefPtr mediaElement = model->mediaElement();
+    auto* mediaElement = model->mediaElement();
     ASSERT(mediaElement);
     if (!mediaElement)
         return;
@@ -300,9 +300,9 @@ void PlaybackSessionManager::setUpPlaybackControlsManager(WebCore::HTMLMediaElem
 
     Ref page = *m_page;
     if (auto previousContextId = std::exchange(m_controlsManagerContextId, contextId)) {
-        if (protect(mediaElement.document())->quirks().needsNowPlayingFullscreenSwapQuirk()) {
-            RefPtr previousElement = dynamicDowncast<HTMLVideoElement>(mediaElementWithContextId(*previousContextId));
-            if (RefPtr videoElement = dynamicDowncast<HTMLVideoElement>(mediaElement); videoElement && previousElement
+        if (mediaElement.document().quirks().needsNowPlayingFullscreenSwapQuirk()) {
+            auto* previousElement = dynamicDowncast<HTMLVideoElement>(mediaElementWithContextId(*previousContextId));
+            if (auto* videoElement = dynamicDowncast<HTMLVideoElement>(mediaElement); videoElement && previousElement
                 && previousElement->fullscreenMode() != HTMLMediaElement::VideoFullscreenModeNone) {
                 protect(page->videoPresentationManager())->swapFullscreenModes(*videoElement, *previousElement);
 
@@ -602,7 +602,8 @@ void PlaybackSessionManager::setMediaSessionAndRegisterAsObserver()
         return;
     }
 
-    RefPtr mediaElement = ensureModel(*m_controlsManagerContextId)->mediaElement();
+    Ref model = ensureModel(*m_controlsManagerContextId);
+    auto* mediaElement = model->mediaElement();
     if (!mediaElement) {
         m_mediaSession = nullptr;
         return;
@@ -639,7 +640,7 @@ void PlaybackSessionManager::actionHandlersChanged()
     bool skipAdHasHandler = m_mediaSession->hasActionHandler(MediaSessionAction::Skipad);
 
     bool skipAdIsDisabledQuirk = false;
-    if (RefPtr document = m_mediaSession->document(); document && document->quirks().shouldDisableAdSkippingInPip())
+    if (auto* document = m_mediaSession->document(); document && document->quirks().shouldDisableAdSkippingInPip())
         skipAdIsDisabledQuirk = true;
 
     if (RefPtr page = m_page.get(); page && !skipAdIsDisabledQuirk)
@@ -683,7 +684,8 @@ void PlaybackSessionManager::triggerCallToAction(WebCore::HTMLMediaElementIdenti
 
 void PlaybackSessionManager::handleControlledElementIDRequest(WebCore::HTMLMediaElementIdentifier contextId)
 {
-    if (RefPtr element = ensureModel(contextId)->mediaElement())
+    Ref model = ensureModel(contextId);
+    if (auto* element = model->mediaElement())
         m_page->send(Messages::PlaybackSessionManagerProxy::HandleControlledElementIDResponse(contextId, element->getIdAttribute()));
 }
 

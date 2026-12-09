@@ -39,11 +39,11 @@ class DeferredPromise;
 class ScriptExecutionContext;
 
 class InstallEvent final : public ExtendableEvent {
-    WTF_MAKE_TZONE_ALLOCATED(InstallEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(InstallEvent);
 public:
-    static Ref<InstallEvent> create(const AtomString& type, ExtendableEventInit&& initializer, IsTrusted isTrusted = IsTrusted::No)
+    static InstallEvent& create(const AtomString& type, ExtendableEventInit&& initializer, IsTrusted isTrusted = IsTrusted::No)
     {
-        return adoptRef(*new InstallEvent(type, WTF::move(initializer), isTrusted));
+        return *new InstallEvent(type, WTF::move(initializer), isTrusted);
     }
     ~InstallEvent();
 

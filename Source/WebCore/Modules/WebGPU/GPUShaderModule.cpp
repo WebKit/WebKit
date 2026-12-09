@@ -28,6 +28,7 @@
 
 #if ENABLE(WEBGPU)
 
+#include "GCWeak.h"
 #include "GPUDevice.h"
 #include "JSDOMConvertInterface.h"
 #include "JSDOMPromiseDeferred.h"
@@ -68,8 +69,8 @@ void GPUShaderModule::setLabel(String&& label)
 
 void GPUShaderModule::getCompilationInfo(ScriptExecutionContext& scriptExecutionContext, CompilationInfoPromise&& promise)
 {
-    m_backing->compilationInfo([weakContext = WeakPtr { scriptExecutionContext }, promise = WTF::move(promise)](WebGPU::CompilationInfo&& compilationInfo) mutable {
-        RefPtr context = weakContext;
+    m_backing->compilationInfo([weakContext = GCWeak { scriptExecutionContext }, promise = WTF::move(promise)](WebGPU::CompilationInfo&& compilationInfo) mutable {
+        RefPtr context = weakContext.lock();
         if (!context)
             return;
         context->queueTask(TaskSource::WebGPU, [promise = WTF::move(promise), compilationInfo = WTF::move(compilationInfo)] mutable {

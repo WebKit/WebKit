@@ -63,7 +63,7 @@ void UserMediaPermissionRequestManager::deref() const
 
 void UserMediaPermissionRequestManager::startUserMediaRequest(UserMediaRequest& request)
 {
-    RefPtr document = request.document();
+    auto* document = request.document();
     RefPtr frame = document ? document->frame() : nullptr;
 
     if (!frame || !document->page()) {
@@ -76,7 +76,7 @@ void UserMediaPermissionRequestManager::startUserMediaRequest(UserMediaRequest& 
         return;
     }
 
-    auto& pendingRequests = m_pendingUserMediaRequests.add(*document, Vector<Ref<UserMediaRequest>>()).iterator->value;
+    auto& pendingRequests = m_pendingUserMediaRequests.add(document, Vector<Ref<UserMediaRequest>>()).iterator->value;
     if (pendingRequests.isEmpty())
         document->addMediaCanStartListener(*this);
     pendingRequests.append(request);
@@ -104,11 +104,11 @@ void UserMediaPermissionRequestManager::cancelUserMediaRequest(UserMediaRequest&
     if (auto removedRequest = m_ongoingUserMediaRequests.take(request.identifier()))
         return;
         
-    RefPtr document = request.document();
+    auto* document = request.document();
     if (!document)
         return;
     
-    auto iterator = m_pendingUserMediaRequests.find(*document);
+    auto iterator = m_pendingUserMediaRequests.find(document);
     if (iterator == m_pendingUserMediaRequests.end())
         return;
 
@@ -128,7 +128,7 @@ void UserMediaPermissionRequestManager::mediaCanStart(Document& document)
 {
     ASSERT(document.page()->canStartMedia());
 
-    const Vector pendingRequests = m_pendingUserMediaRequests.take(document);
+    const Vector pendingRequests = m_pendingUserMediaRequests.take(&document);
     for (auto& pendingRequest : pendingRequests)
         sendUserMediaRequest(pendingRequest);
 }

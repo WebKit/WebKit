@@ -33,6 +33,7 @@
 #include "ContentSecurityPolicyResponseHeaders.h"
 #include "EventNames.h"
 #include "ExtendableMessageEvent.h"
+#include "GCPersistent.h"
 #include "IDBConnectionProxy.h"
 #include "InspectorObjectIdentifier.h"
 #include "InstallEvent.h"
@@ -204,8 +205,8 @@ static void fireMessageEvent(ServiceWorkerGlobalScope& scope, MessageWithMessage
 
     auto ports = MessagePort::entanglePorts(scope, WTF::move(message.transferredPorts));
     auto messageEvent = ExtendableMessageEvent::create(*globalObject, WTF::move(ports), message.message.releaseNonNull(), SecurityOrigin::create(sourceURL), { }, source);
-    scope.dispatchEvent(messageEvent.event);
-    scope.updateExtendedEventsSet(messageEvent.event.ptr());
+    scope.dispatchEvent(*messageEvent.event);
+    scope.updateExtendedEventsSet(messageEvent.event.get());
 }
 
 void ServiceWorkerThread::queueTaskToPostMessage(MessageWithMessagePorts&& message, ServiceWorkerOrClientData&& sourceData, CompletionHandlerCallingScope&& messageDispatched)
@@ -259,10 +260,10 @@ void ServiceWorkerThread::queueTaskToFireInstallEvent()
     queueTaskToFireEvent([weakThis = ThreadSafeWeakPtr { *this }](auto& serviceWorkerGlobalScope) mutable {
         RELEASE_LOG(ServiceWorker, "ServiceWorkerThread::queueTaskToFireInstallEvent firing event for worker %" PRIu64, serviceWorkerGlobalScope.thread()->identifier().toUInt64());
 
-        Ref installEvent = serviceWorkerGlobalScope.settingsValues().serviceWorkerInstallEventEnabled ? Ref<ExtendableEvent> { InstallEvent::create(eventNames().installEvent, { }, ExtendableEvent::IsTrusted::Yes) } : ExtendableEvent::create(eventNames().installEvent, { }, ExtendableEvent::IsTrusted::Yes);
+        ExtendableEvent& installEvent = serviceWorkerGlobalScope.settingsValues().serviceWorkerInstallEventEnabled ? static_cast<ExtendableEvent&>(InstallEvent::create(eventNames().installEvent, { }, ExtendableEvent::IsTrusted::Yes)) : ExtendableEvent::create(eventNames().installEvent, { }, ExtendableEvent::IsTrusted::Yes);
         serviceWorkerGlobalScope.dispatchEvent(installEvent);
 
-        installEvent->whenAllExtendLifetimePromisesAreSettled([weakThis = WTF::move(weakThis)](HashSet<Ref<DOMPromise>>&& extendLifetimePromises) mutable {
+        installEvent.whenAllExtendLifetimePromisesAreSettled([weakThis = WTF::move(weakThis)](HashSet<Ref<DOMPromise>>&& extendLifetimePromises) mutable {
             bool hasRejectedAnyPromise = false;
             for (Ref promise : extendLifetimePromises) {
                 if (promise->status() == DOMPromise::Status::Rejected) {
@@ -285,10 +286,10 @@ void ServiceWorkerThread::queueTaskToFireActivateEvent()
     queueTaskToFireEvent([weakThis = ThreadSafeWeakPtr { *this }](auto& serviceWorkerGlobalScope) mutable {
         RELEASE_LOG(ServiceWorker, "ServiceWorkerThread::queueTaskToFireActivateEvent firing event for worker %" PRIu64, serviceWorkerGlobalScope.thread()->identifier().toUInt64());
 
-        auto activateEvent = ExtendableEvent::create(eventNames().activateEvent, { }, ExtendableEvent::IsTrusted::Yes);
+        auto& activateEvent = ExtendableEvent::create(eventNames().activateEvent, { }, ExtendableEvent::IsTrusted::Yes);
         serviceWorkerGlobalScope.dispatchEvent(activateEvent);
 
-        activateEvent->whenAllExtendLifetimePromisesAreSettled([weakThis = WTF::move(weakThis)](auto&&) mutable {
+        activateEvent.whenAllExtendLifetimePromisesAreSettled([weakThis = WTF::move(weakThis)](auto&&) mutable {
             callOnMainThread([weakThis = WTF::move(weakThis)] {
                 RefPtr protectedThis = weakThis.get();
                 RELEASE_LOG(ServiceWorker, "ServiceWorkerThread::queueTaskToFireActivateEvent finishing for worker %" PRIu64, protectedThis ? protectedThis->identifier().toUInt64() : 0);
@@ -316,10 +317,10 @@ void ServiceWorkerThread::queueTaskToFirePushEvent(std::optional<Vector<uint8_t>
 
         serviceWorkerGlobalScope.setHasPendingSilentPushEvent(true);
 
-        auto pushEvent = PushEvent::create(eventNames().pushEvent, { }, WTF::move(data), ExtendableEvent::IsTrusted::Yes);
+        auto& pushEvent = PushEvent::create(eventNames().pushEvent, { }, WTF::move(data), ExtendableEvent::IsTrusted::Yes);
         serviceWorkerGlobalScope.dispatchPushEvent(pushEvent);
 
-        pushEvent->whenAllExtendLifetimePromisesAreSettled([serviceWorkerGlobalScope = protect(serviceWorkerGlobalScope), eventCreationTime = pushEvent->timeStamp(), callback = WTF::move(callback)](auto&& extendLifetimePromises) mutable {
+        pushEvent.whenAllExtendLifetimePromisesAreSettled([serviceWorkerGlobalScope = protect(serviceWorkerGlobalScope), eventCreationTime = pushEvent.timeStamp(), callback = WTF::move(callback)](auto&& extendLifetimePromises) mutable {
             bool hasRejectedAnyPromise = false;
             for (Ref promise : extendLifetimePromises) {
                 if (promise->status() == DOMPromise::Status::Rejected) {
@@ -350,10 +351,10 @@ void ServiceWorkerThread::queueTaskToFireDeclarativePushEvent(NotificationPayloa
         RELEASE_LOG(ServiceWorker, "ServiceWorkerThread::queueTaskToFireDeclarativePushEvent firing push event for worker %" PRIu64, serviceWorkerGlobalScope.thread()->identifier().toUInt64());
 
         auto notification = Notification::create(serviceWorkerGlobalScope, scopeURL, proposedPayload);
-        Ref declarativePushEvent = PushEvent::create(eventNames().pushEvent, { }, notification.get(), proposedPayload.appBadge, ExtendableEvent::IsTrusted::Yes);
+        auto& declarativePushEvent = PushEvent::create(eventNames().pushEvent, { }, notification.get(), proposedPayload.appBadge, ExtendableEvent::IsTrusted::Yes);
         serviceWorkerGlobalScope.dispatchDeclarativePushEvent(declarativePushEvent);
 
-        declarativePushEvent->whenAllExtendLifetimePromisesAreSettled([serviceWorkerGlobalScope = Ref { serviceWorkerGlobalScope }, proposedPayload = WTF::move(proposedPayload), declarativePushEvent = WTF::move(declarativePushEvent), callback = WTF::move(callback)](auto&& extendLifetimePromises) mutable {
+        declarativePushEvent.whenAllExtendLifetimePromisesAreSettled([serviceWorkerGlobalScope = Ref { serviceWorkerGlobalScope }, proposedPayload = WTF::move(proposedPayload), declarativePushEvent = GCPersistent { declarativePushEvent }, callback = WTF::move(callback)](auto&& extendLifetimePromises) mutable {
             serviceWorkerGlobalScope->clearDeclarativePushEvent();
 
             bool hasRejectedAnyPromise = false;
@@ -401,10 +402,10 @@ void ServiceWorkerThread::queueTaskToFirePushSubscriptionChangeEvent(std::option
         if (oldSubscriptionData)
             oldSubscription = PushSubscription::create(WTF::move(*oldSubscriptionData));
 
-        auto pushSubscriptionChangeEvent = PushSubscriptionChangeEvent::create(eventNames().pushsubscriptionchangeEvent, { }, WTF::move(newSubscription), WTF::move(oldSubscription), ExtendableEvent::IsTrusted::Yes);
+        auto& pushSubscriptionChangeEvent = PushSubscriptionChangeEvent::create(eventNames().pushsubscriptionchangeEvent, { }, WTF::move(newSubscription), WTF::move(oldSubscription), ExtendableEvent::IsTrusted::Yes);
         serviceWorkerGlobalScope.dispatchEvent(pushSubscriptionChangeEvent);
 
-        pushSubscriptionChangeEvent->whenAllExtendLifetimePromisesAreSettled([weakThis = WTF::move(weakThis)](auto&&) mutable {
+        pushSubscriptionChangeEvent.whenAllExtendLifetimePromisesAreSettled([weakThis = WTF::move(weakThis)](auto&&) mutable {
             callOnMainThread([weakThis = WTF::move(weakThis)] {
                 RefPtr protectedThis = weakThis.get();
                 RELEASE_LOG(ServiceWorker, "ServiceWorkerThread::queueTaskToFirePushSubscriptionChangeEvent finishing for worker %" PRIu64, protectedThis ? protectedThis->identifier().toUInt64() : 0);
@@ -434,10 +435,10 @@ void ServiceWorkerThread::queueTaskToFireNotificationEvent(NotificationData&& da
             break;
         }
 
-        Ref notificationEvent = NotificationEvent::create(eventName, WTF::move(notification), emptyString(), ExtendableEvent::IsTrusted::Yes);
+        auto& notificationEvent = NotificationEvent::create(eventName, WTF::move(notification), emptyString(), ExtendableEvent::IsTrusted::Yes);
         serviceWorkerGlobalScope.dispatchEvent(notificationEvent);
 
-        notificationEvent->whenAllExtendLifetimePromisesAreSettled([serviceWorkerGlobalScope = Ref { serviceWorkerGlobalScope }, callback = WTF::move(callback)](auto&& extendLifetimePromises) mutable {
+        notificationEvent.whenAllExtendLifetimePromisesAreSettled([serviceWorkerGlobalScope = Ref { serviceWorkerGlobalScope }, callback = WTF::move(callback)](auto&& extendLifetimePromises) mutable {
             bool success = true;
             for (Ref promise : extendLifetimePromises) {
                 if (promise->status() == DOMPromise::Status::Rejected) {
@@ -461,16 +462,16 @@ void ServiceWorkerThread::queueTaskToFireBackgroundFetchEvent(BackgroundFetchInf
         Ref manager = ServiceWorkerRegistrationBackgroundFetchAPI::backgroundFetch(protect(serviceWorkerGlobalScope.registration()));
         auto failureReason = info.failureReason;
         BackgroundFetchEventInit eventInit { { }, manager->backgroundFetchRegistrationInstance(serviceWorkerGlobalScope, WTF::move(info)) };
-        RefPtr<ExtendableEvent> event;
+        ExtendableEvent* event = nullptr;
         switch (failureReason) {
         case BackgroundFetchFailureReason::EmptyString:
-            event = BackgroundFetchUpdateUIEvent::create(eventNames().backgroundfetchsuccessEvent, WTF::move(eventInit), Event::IsTrusted::Yes);
+            event = &BackgroundFetchUpdateUIEvent::create(eventNames().backgroundfetchsuccessEvent, WTF::move(eventInit), Event::IsTrusted::Yes);
             break;
         case BackgroundFetchFailureReason::Aborted:
-            event = BackgroundFetchEvent::create(eventNames().backgroundfetchabortEvent, WTF::move(eventInit), Event::IsTrusted::Yes);
+            event = &BackgroundFetchEvent::create(eventNames().backgroundfetchabortEvent, WTF::move(eventInit), Event::IsTrusted::Yes);
             break;
         default:
-            event = BackgroundFetchEvent::create(eventNames().backgroundfetchfailEvent, WTF::move(eventInit), Event::IsTrusted::Yes);
+            event = &BackgroundFetchEvent::create(eventNames().backgroundfetchfailEvent, WTF::move(eventInit), Event::IsTrusted::Yes);
             break;
         };
 
@@ -498,11 +499,11 @@ void ServiceWorkerThread::queueTaskToFireBackgroundFetchClickEvent(BackgroundFet
 
         Ref manager = ServiceWorkerRegistrationBackgroundFetchAPI::backgroundFetch(protect(serviceWorkerGlobalScope.registration()));
         BackgroundFetchEventInit eventInit { { }, manager->backgroundFetchRegistrationInstance(serviceWorkerGlobalScope, WTF::move(info)) };
-        auto event = BackgroundFetchEvent::create(eventNames().backgroundfetchclickEvent, WTF::move(eventInit));
+        auto& event = BackgroundFetchEvent::create(eventNames().backgroundfetchclickEvent, WTF::move(eventInit));
 
         serviceWorkerGlobalScope.dispatchEvent(event);
 
-        event->whenAllExtendLifetimePromisesAreSettled([serviceWorkerGlobalScope = Ref { serviceWorkerGlobalScope }, callback = WTF::move(callback)](auto&& extendLifetimePromises) mutable {
+        event.whenAllExtendLifetimePromisesAreSettled([serviceWorkerGlobalScope = Ref { serviceWorkerGlobalScope }, callback = WTF::move(callback)](auto&& extendLifetimePromises) mutable {
             bool success = true;
             for (Ref promise : extendLifetimePromises) {
                 if (promise->status() == DOMPromise::Status::Rejected) {

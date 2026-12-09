@@ -1468,8 +1468,8 @@ JSC_DEFINE_HOST_FUNCTION(arrayProtoFuncIndexOf, (JSGlobalObject* globalObject, C
     }
 
     if (thisObject->type() == EmbedderArrayLikeType) {
-        Ref arrayLike = uncheckedDowncast<JSEmbedderArrayLike>(*thisObject).embeddedArrayLike();
-        int64_t fastResult = arrayLike->fastIndexOf(globalObject, searchElement, index, length);
+        int64_t fastResult = embedderArrayLikeForObject(thisObject).fastIndexOf(globalObject, searchElement, index, length);
+        ensureStillAliveHere(thisObject);
         RETURN_IF_EXCEPTION(scope, { });
         return JSValue::encode(jsNumber(fastResult));
     }

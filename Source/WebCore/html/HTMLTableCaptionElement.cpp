@@ -27,11 +27,12 @@
 
 #include "CSSPropertyNames.h"
 #include "HTMLNames.h"
+#include "JSHTMLTableCaptionElement.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLTableCaptionElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLTableCaptionElement);
 
 using namespace HTMLNames;
 
@@ -41,9 +42,9 @@ inline HTMLTableCaptionElement::HTMLTableCaptionElement(const QualifiedName& tag
     ASSERT(hasTagName(captionTag));
 }
 
-Ref<HTMLTableCaptionElement> HTMLTableCaptionElement::create(const QualifiedName& tagName, Document& document)
+HTMLTableCaptionElement& HTMLTableCaptionElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new HTMLTableCaptionElement(tagName, document));
+    return *new HTMLTableCaptionElement(tagName, document);
 }
 
 void HTMLTableCaptionElement::collectPresentationalHintsForAttribute(const QualifiedName& name, const AtomString& value, MutableStyleProperties& style)

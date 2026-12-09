@@ -44,7 +44,7 @@ RenderButton::~RenderButton() = default;
 
 bool RenderButton::canBeSelectionLeaf() const
 {
-    return protect(element())->hasEditableStyle();
+    return element()->hasEditableStyle();
 }
 
 bool RenderButton::hasLineIfEmpty() const

@@ -42,6 +42,7 @@
 #import "FocusController.h"
 #import "FrameDestructionObserverInlines.h"
 #import "FrameSelection.h"
+#import "GCRootedContainers.h"
 #import "GeometryUtilities.h"
 #import "HTMLBodyElement.h"
 #import "IntelligenceTextEffectsSupport.h"
@@ -205,7 +206,7 @@ static RetainPtr<NSAttributedString> attributedStringApplyingBodyTextColorIfNece
     if (attributedStringHasSpecifiedTextColor)
         return attributedString;
 
-    RefPtr body = document.body();
+    auto* body = document.body();
     if (!body)
         return attributedString;
 
@@ -237,13 +238,13 @@ WritingToolsController::WritingToolsController(Page& page)
 
 #pragma mark - Delegate methods.
 
-void WritingToolsController::willBeginWritingToolsSession(const std::optional<WritingTools::Session>& session, WeakHashSet<Node, WeakPtrImplWithEventTargetData>&& preservedNodes, CompletionHandler<void(const Vector<WritingTools::Context>&)>&& completionHandler)
+void WritingToolsController::willBeginWritingToolsSession(const std::optional<WritingTools::Session>& session, GCWeakHashSet<Node, WeakPtrImplWithEventTargetData>&& preservedNodes, CompletionHandler<void(const Vector<WritingTools::Context>&)>&& completionHandler)
 {
     RELEASE_LOG(WritingTools, "WritingToolsController::willBeginWritingToolsSession (%s)", session ? session->identifier.toString() : ""_si);
 
     m_clientPreservedNodes = WTF::move(preservedNodes);
 
-    RefPtr document = focusedDocument();
+    auto* document = focusedDocument();
     if (!document) {
         ASSERT_NOT_REACHED();
         completionHandler({ });
@@ -264,7 +265,7 @@ void WritingToolsController::willBeginWritingToolsSession(const std::optional<Wr
 
         ASSERT(session->type == WritingTools::Session::Type::Composition);
 
-        m_state = CompositionState::create({ }, { WritingToolsCompositionCommand::create(Ref { *document }, *contextRange) }, *session).moveToUniquePtr();
+        m_state = CompositionState::create({ }, { WritingToolsCompositionCommand::create(*document, *contextRange) }, *session).moveToUniquePtr();
 
         completionHandler({ { std::nullopt, AttributedString::fromNSAttributedString(adoptNS([[NSAttributedString alloc] initWithString:@""])), CharacterRange { 0, 0 } } });
         return;
@@ -311,7 +312,7 @@ void WritingToolsController::willBeginWritingToolsSession(const std::optional<Wr
             protect(document->markers())->removeMarkers(*contextRange, { DocumentMarkerType::Grammar, DocumentMarkerType::WritingToolsTextSuggestion });
             m_page->chrome().client().clearAnimationsForActiveWritingToolsSession();
         }
-        m_state = ProofreadingState::create(createLiveRange(*contextRange), *session, 0).moveToUniquePtr();
+        m_state = ProofreadingState::create(*WTF::getPtr(createLiveRange(*contextRange)), *session, 0).moveToUniquePtr();
         break;
 
     case WritingTools::Session::Type::Composition:
@@ -319,7 +320,7 @@ void WritingToolsController::willBeginWritingToolsSession(const std::optional<Wr
         // the command itself is never applied or unapplied.
         //
         // The range associated with each command is the resulting context range after the command is applied.
-        m_state = CompositionState::create({ }, { WritingToolsCompositionCommand::create(Ref { *document }, *contextRange) }, *session).moveToUniquePtr();
+        m_state = CompositionState::create({ }, { WritingToolsCompositionCommand::create(*document, *contextRange) }, *session).moveToUniquePtr();
         break;
     }
 
@@ -352,7 +353,7 @@ void WritingToolsController::didBeginWritingToolsSession(const WritingTools::Ses
         return;
     }
 
-    RefPtr document = this->document();
+    auto* document = WTF::getPtr(this->document());
     if (!document) {
         ASSERT_NOT_REACHED();
         return;
@@ -371,7 +372,7 @@ void WritingToolsController::proofreadingSessionDidReceiveSuggestions(const Writ
         return;
     }
 
-    RefPtr document = this->document();
+    auto* document = WTF::getPtr(this->document());
     if (!document) {
         ASSERT_NOT_REACHED();
         return;
@@ -383,7 +384,7 @@ void WritingToolsController::proofreadingSessionDidReceiveSuggestions(const Writ
 
     IgnoreSelectionChangeForScope ignoreSelectionChanges { *frame };
 
-    auto sessionRange = makeSimpleRange(state->contextRange);
+    auto sessionRange = makeSimpleRange(*state->contextRange);
 
     // Determine if the range for this batch of suggestions, relative to the current text, is covered by transparent content markers or not.
     // If so, the markers should be removed, and then re-added to the range after the replacement, accounting for any offset that the
@@ -435,7 +436,7 @@ void WritingToolsController::proofreadingSessionDidReceiveSuggestions(const Writ
             addMarker(resolvedRange, DocumentMarkerType::WritingToolsTextSuggestion, markerData);
         } else {
             if (!groupedReplacements)
-                groupedReplacements = WritingToolsCompositionCommand::create(Ref { *document }, sessionRange);
+                groupedReplacements = WritingToolsCompositionCommand::create(*document, sessionRange);
 
             auto sessionRangeCountBeforeReplacement = characterCount(sessionRange);
 
@@ -443,7 +444,7 @@ void WritingToolsController::proofreadingSessionDidReceiveSuggestions(const Writ
 
             // After replacement, the session range is "stale", so it needs to be re-computed before being used again.
 
-            sessionRange = makeSimpleRange(state->contextRange);
+            sessionRange = makeSimpleRange(*state->contextRange);
 
             auto newRangeWithOffset = CharacterRange { locationWithOffset, suggestion.replacement.length() };
             auto newResolvedRange = resolveCharacterRange(sessionRange, newRangeWithOffset);
@@ -487,7 +488,7 @@ void WritingToolsController::proofreadingSessionDidUpdateStateForSuggestion(cons
 
     RELEASE_LOG(WritingTools, "WritingToolsController::proofreadingSessionDidUpdateStateForSuggestion (%s) [new state: %hhu, suggestion: %s]", state->session.identifier.toString(), std::to_underlying(newTextSuggestionState), textSuggestion.identifier.toString());
 
-    RefPtr document = this->document();
+    auto* document = WTF::getPtr(this->document());
     if (!document) {
         ASSERT_NOT_REACHED();
         return;
@@ -495,7 +496,7 @@ void WritingToolsController::proofreadingSessionDidUpdateStateForSuggestion(cons
 
     auto forProofreadingReview = state->session.isForProofreadingReview;
 
-    auto sessionRange = makeSimpleRange(state->contextRange);
+    auto sessionRange = makeSimpleRange(*state->contextRange);
 
     auto nodeAndMarker = findTextSuggestionMarkerByID(sessionRange, textSuggestion.identifier);
     if (!nodeAndMarker)
@@ -527,7 +528,7 @@ void WritingToolsController::proofreadingSessionDidUpdateStateForSuggestion(cons
 
         replaceContentsOfRangeInSession(*state, rangeToReplace, replacementText);
 
-        sessionRange = makeSimpleRange(state->contextRange);
+        sessionRange = makeSimpleRange(*state->contextRange);
 
         auto newRangeWithOffset = CharacterRange { resolvedCharacterRange.location, replacementText.length() };
         auto newResolvedRange = resolveCharacterRange(sessionRange, newRangeWithOffset);
@@ -546,7 +547,7 @@ void WritingToolsController::proofreadingSessionDidUpdateStateForSuggestion(cons
 
         // Ensure that the details popover is moved down a tiny bit so that it does not overlap the suggestion underline.
 
-        auto rect = protect(protect(document)->view())->contentsToMainFrameView(unionRect(RenderObject::absoluteTextRects(rangeToReplace)));
+        auto rect = protect(document->view())->contentsToMainFrameView(unionRect(RenderObject::absoluteTextRects(rangeToReplace)));
 
         if (CheckedPtr renderStyle = node.renderStyle()) {
             auto& font = renderStyle->fontCascadeOutOfLine();
@@ -638,7 +639,7 @@ void WritingToolsController::intelligenceTextAnimationsDidComplete()
         this->removeCompositionClearStateDeferralReason<CompositionState::ClearStateDeferralReason::AnimationInProgress>();
     });
 
-    RefPtr document = this->document();
+    auto* document = WTF::getPtr(this->document());
     if (!document) {
         ASSERT_NOT_REACHED();
         return;
@@ -686,7 +687,7 @@ void WritingToolsController::smartReplySessionDidReceiveTextWithReplacementRange
     ASSERT_UNUSED(finished, finished); // Each smart reply is always generated all at once; subsequent questionnaire revisions are separate.
     ASSERT_UNUSED(range, !range.location && !range.length); // Smart replies always begin from the beginning of the session range.
 
-    RefPtr document = this->document();
+    auto* document = WTF::getPtr(this->document());
     if (!document) {
         ASSERT_NOT_REACHED();
         return;
@@ -699,7 +700,7 @@ void WritingToolsController::smartReplySessionDidReceiveTextWithReplacementRange
     }
 
     auto previousEndingContextRange = state->reappliedCommands.last()->endingContextRange();
-    state->reappliedCommands.append(WritingToolsCompositionCommand::create(Ref { *document }, previousEndingContextRange));
+    state->reappliedCommands.append(WritingToolsCompositionCommand::create(*document, previousEndingContextRange));
 
     Ref currentCommand = state->reappliedCommands.takeLast();
 
@@ -711,7 +712,7 @@ void WritingToolsController::smartReplySessionDidReceiveTextWithReplacementRange
     // at which point this will not be invoked again.
 
     auto currentContextRange = currentCommand->endingContextRange();
-    state->reappliedCommands.append(WritingToolsCompositionCommand::create(Ref { *document }, currentContextRange));
+    state->reappliedCommands.append(WritingToolsCompositionCommand::create(*document, currentContextRange));
 
     // The current session context range is always the range associated with the most recently applied command.
     auto sessionRange = state->reappliedCommands.last()->endingContextRange();
@@ -749,7 +750,7 @@ void WritingToolsController::smartReplySessionDidReceiveTextWithReplacementRange
 
 void WritingToolsController::compositionSessionDidReceiveTextWithReplacementRangeAsync(Markable<WTF::UUID> sourceAnimationUUID, Markable<WTF::UUID> destinationAnimationUUID, const AttributedString& attributedText, const CharacterRange& range, const WritingTools::Context& context, bool finished, TextAnimationRunMode runMode)
 {
-    RefPtr document = this->document();
+    auto* document = WTF::getPtr(this->document());
     if (!document) {
         compositionSessionDidFinishReplacement();
         ASSERT_NOT_REACHED();
@@ -796,7 +797,7 @@ void WritingToolsController::compositionSessionDidReceiveTextWithReplacementRang
     // at which point this will not be invoked again.
 
     auto currentContextRange = currentCommand->endingContextRange();
-    state->reappliedCommands.append(WritingToolsCompositionCommand::create(Ref { *document }, currentContextRange));
+    state->reappliedCommands.append(WritingToolsCompositionCommand::create(*document, currentContextRange));
 
     // The current session context range is always the range associated with the most recently applied command.
     auto sessionRange = state->reappliedCommands.last()->endingContextRange();
@@ -863,7 +864,7 @@ void WritingToolsController::compositionSessionDidReceiveTextWithReplacementRang
         return;
     }
 
-    RefPtr document = this->document();
+    auto* document = WTF::getPtr(this->document());
     if (!document) {
         ASSERT_NOT_REACHED();
         return;
@@ -925,13 +926,13 @@ void WritingToolsController::writingToolsSessionDidReceiveAction<WritingTools::S
 
     RELEASE_LOG(WritingTools, "WritingToolsController::writingToolsSessionDidReceiveAction<Proofreading> (%s) [action: %hhu]", state->session.identifier.toString(), std::to_underlying(action));
 
-    RefPtr document = this->document();
+    auto* document = WTF::getPtr(this->document());
     if (!document) {
         ASSERT_NOT_REACHED();
         return;
     }
 
-    auto sessionRange = makeSimpleRange(state->contextRange);
+    auto sessionRange = makeSimpleRange(*state->contextRange);
 
     CheckedRef markers = document->markers();
 
@@ -949,18 +950,18 @@ void WritingToolsController::writingToolsSessionDidReceiveAction<WritingTools::S
         }
     }();
 
-    Vector<std::tuple<Ref<Node>, DocumentMarker::WritingToolsTextSuggestionData, unsigned, unsigned>> markerData;
+    GCRootedVector<std::tuple<Node*, DocumentMarker::WritingToolsTextSuggestionData, unsigned, unsigned>> markerData;
 
     markers->forEach(sessionRange, { DocumentMarkerType::WritingToolsTextSuggestion }, [&](auto& node, auto& marker) {
         auto data = std::get<DocumentMarker::WritingToolsTextSuggestionData>(marker.data());
-        markerData.append({ node, data, marker.startOffset(), marker.endOffset() });
+        markerData.constructAndAppend(&node, data, marker.startOffset(), marker.endOffset());
         return false;
     });
 
     markers->removeMarkers(sessionRange, { DocumentMarkerType::WritingToolsTextSuggestion });
 
-    for (auto& [node, oldData, startOffset, endOffset] : borrow(markerData).get() | std::views::reverse) {
-        auto rangeToReplace = SimpleRange { { node.get(), startOffset }, { node.get(), endOffset } };
+    for (auto& [node, oldData, startOffset, endOffset] : markerData | std::views::reverse) {
+        auto rangeToReplace = SimpleRange { { *node, startOffset }, { *node, endOffset } };
 
         auto currentText = plainText(rangeToReplace);
         auto previousText = oldData.originalText;
@@ -970,7 +971,7 @@ void WritingToolsController::writingToolsSessionDidReceiveAction<WritingTools::S
         auto newData = DocumentMarker::WritingToolsTextSuggestionData { currentText, oldData.suggestionID, newState, oldData.decoration };
         auto newOffsetRange = OffsetRange { startOffset, endOffset + previousText.length() - currentText.length() };
 
-        markers->addMarker(node, DocumentMarker { DocumentMarkerType::WritingToolsTextSuggestion, newOffsetRange, WTF::move(newData) });
+        markers->addMarker(*node, DocumentMarker { DocumentMarkerType::WritingToolsTextSuggestion, newOffsetRange, WTF::move(newData) });
     }
 }
 
@@ -1023,7 +1024,7 @@ void WritingToolsController::writingToolsSessionDidReceiveAction(const WritingTo
 template<>
 void WritingToolsController::willEndWritingToolsSession<WritingTools::Session::Type::Proofreading>(bool accepted)
 {
-    RefPtr document = this->document();
+    auto* document = WTF::getPtr(this->document());
 
     CheckedPtr state = currentState<WritingTools::Session::Type::Proofreading>();
     if (!state) {
@@ -1031,7 +1032,7 @@ void WritingToolsController::willEndWritingToolsSession<WritingTools::Session::T
         return;
     }
 
-    auto sessionRange = makeSimpleRange(state->contextRange);
+    auto sessionRange = makeSimpleRange(*state->contextRange);
 
     CheckedRef markers = document->markers();
 
@@ -1040,9 +1041,9 @@ void WritingToolsController::willEndWritingToolsSession<WritingTools::Session::T
     // Collect the markers first since removing a marker from within the forEach() callback would destroy it
     // while DocumentMarkerController still holds a CheckedPtr to it.
     const auto suggestionMarkers = [&] {
-        Vector<std::pair<Ref<Node>, WeakPtr<RenderedDocumentMarker>>> result;
+        GCRootedVector<std::pair<Node*, WeakPtr<RenderedDocumentMarker>>> result;
         markers->forEach<DocumentMarkerController::IterationDirection::Backwards>(sessionRange, { DocumentMarkerType::WritingToolsTextSuggestion }, [&](auto& node, auto& marker) {
-            result.append({ node, marker });
+            result.constructAndAppend(&node, marker);
             return false;
         });
         return result;
@@ -1056,11 +1057,11 @@ void WritingToolsController::willEndWritingToolsSession<WritingTools::Session::T
 
         auto data = std::get<DocumentMarker::WritingToolsTextSuggestionData>(marker->data());
         auto offsetRange = OffsetRange { marker->startOffset(), marker->endOffset() };
-        auto rangeToReplace = makeSimpleRange(node.get(), *marker);
+        auto rangeToReplace = makeSimpleRange(*node, *marker);
 
         // The marker is about to be destroyed.
         marker = nullptr;
-        markers->removeMarkers(node, offsetRange, { DocumentMarkerType::WritingToolsTextSuggestion });
+        markers->removeMarkers(*node, offsetRange, { DocumentMarkerType::WritingToolsTextSuggestion });
 
         if (!accepted && data.state != DocumentMarker::WritingToolsTextSuggestionData::State::Rejected)
             replaceContentsOfRangeInSession(*state, rangeToReplace, data.originalText);
@@ -1138,7 +1139,7 @@ void WritingToolsController::didEndWritingToolsSession(const WritingTools::Sessi
 {
     RELEASE_LOG(WritingTools, "WritingToolsController::didEndWritingToolsSession [accepted: %d]", accepted);
 
-    RefPtr document = this->document();
+    auto* document = WTF::getPtr(this->document());
     if (!document) {
         ASSERT_NOT_REACHED();
         return;
@@ -1173,7 +1174,7 @@ void WritingToolsController::updateStateForSelectedSuggestionIfNeeded()
     if (!state)
         return;
 
-    RefPtr document = this->document();
+    auto* document = WTF::getPtr(this->document());
     if (!document) {
         ASSERT_NOT_REACHED();
         return;
@@ -1242,7 +1243,7 @@ std::optional<SimpleRange> WritingToolsController::activeSessionRange() const
     if (CheckedPtr state = dynamicDowncast<CompositionState>(m_state.get()))
         return state->reappliedCommands.last()->currentContextRange();
     if (CheckedPtr state = dynamicDowncast<ProofreadingState>(m_state.get()))
-        return makeSimpleRange(state->contextRange);
+        return makeSimpleRange(*state->contextRange);
     return std::nullopt;
 }
 
@@ -1258,7 +1259,7 @@ const WritingToolsController::StateFromSessionType<Type>::Value* WritingToolsCon
     return dynamicDowncast<typename WritingToolsController::StateFromSessionType<Type>::Value>(m_state.get());
 }
 
-RefPtr<Document> WritingToolsController::focusedDocument() const
+Document* WritingToolsController::focusedDocument() const
 {
     if (!m_page) {
         ASSERT_NOT_REACHED();
@@ -1271,14 +1272,14 @@ RefPtr<Document> WritingToolsController::focusedDocument() const
         return nullptr;
     }
 
-    return frame->document();
+    return WTF::getPtr(frame->document());
 }
 
-RefPtr<Document> WritingToolsController::document() const
+Document* WritingToolsController::document() const
 {
-    if (CheckedPtr state = dynamicDowncast<CompositionState>(m_state); state && !state->reappliedCommands.isEmpty())
+    if (auto* state = dynamicDowncast<CompositionState>(m_state.get()); state && !state->reappliedCommands.isEmpty())
         return &state->reappliedCommands.last()->document();
-    if (CheckedPtr state = dynamicDowncast<ProofreadingState>(m_state))
+    if (auto* state = dynamicDowncast<ProofreadingState>(m_state.get()))
         return &state->contextRange->startContainer().document();
 
     return nullptr;
@@ -1333,7 +1334,7 @@ void WritingToolsController::showRewrittenCompositionForSession()
 
 void WritingToolsController::restartCompositionForSession()
 {
-    RefPtr document = this->document();
+    auto* document = WTF::getPtr(this->document());
     if (!document) {
         ASSERT_NOT_REACHED();
         return;
@@ -1367,18 +1368,18 @@ void WritingToolsController::restartCompositionForSession()
 
     // The stack will never be empty as the sentinel command always exists.
     auto currentContextRange = state->reappliedCommands.last()->endingContextRange();
-    state->reappliedCommands.append(WritingToolsCompositionCommand::create(Ref { *document }, currentContextRange));
+    state->reappliedCommands.append(WritingToolsCompositionCommand::create(*document, currentContextRange));
 }
 
 std::optional<std::tuple<Node&, DocumentMarker&>> WritingToolsController::findTextSuggestionMarkerByID(const SimpleRange& outerRange, const WritingTools::TextSuggestion::ID& textSuggestionID) const
 {
-    RefPtr document = this->document();
+    auto* document = WTF::getPtr(this->document());
     if (!document) {
         ASSERT_NOT_REACHED();
         return std::nullopt;
     }
 
-    RefPtr<Node> targetNode;
+    Node* targetNode = nullptr;
     WeakPtr<RenderedDocumentMarker> targetMarker;
 
     protect(document->markers())->forEach(outerRange, { DocumentMarkerType::WritingToolsTextSuggestion }, [&textSuggestionID, &targetNode, &targetMarker](auto& node, auto& marker) mutable {
@@ -1386,7 +1387,7 @@ std::optional<std::tuple<Node&, DocumentMarker&>> WritingToolsController::findTe
         if (data.suggestionID != textSuggestionID)
             return false;
 
-        targetNode = node;
+        targetNode = &node;
         targetMarker = marker;
 
         return true;
@@ -1444,7 +1445,7 @@ std::optional<SimpleRange> WritingToolsController::validatedRangeForSuggestionMa
 
     auto suggestionID = std::get<DocumentMarker::WritingToolsTextSuggestionData>(marker.data()).suggestionID;
     bool overlapsOtherSuggestion = false;
-    if (RefPtr document = this->document()) {
+    if (auto* document = WTF::getPtr(this->document())) {
         protect(document->markers())->forEach(sessionRange, { DocumentMarkerType::WritingToolsTextSuggestion }, [&](auto& otherNode, auto& otherMarker) {
             if (std::get<DocumentMarker::WritingToolsTextSuggestionData>(otherMarker.data()).suggestionID == suggestionID)
                 return false;
@@ -1467,13 +1468,13 @@ std::optional<SimpleRange> WritingToolsController::validatedRangeForSuggestionMa
 
 std::optional<std::tuple<Node&, DocumentMarker&>> WritingToolsController::findTextSuggestionMarkerContainingRange(const SimpleRange& range) const
 {
-    RefPtr document = this->document();
+    auto* document = WTF::getPtr(this->document());
     if (!document) {
         ASSERT_NOT_REACHED();
         return std::nullopt;
     }
 
-    RefPtr<Node> targetNode;
+    Node* targetNode = nullptr;
     WeakPtr<RenderedDocumentMarker> targetMarker;
 
     protect(document->markers())->forEach(range, { DocumentMarkerType::WritingToolsTextSuggestion }, [&range, &targetNode, &targetMarker](auto& node, auto& marker) mutable {
@@ -1483,7 +1484,7 @@ std::optional<std::tuple<Node&, DocumentMarker&>> WritingToolsController::findTe
         if (!contains(TreeType::ComposedTree, markerRange, range))
             return false;
 
-        targetNode = node;
+        targetNode = &node;
         targetMarker = marker;
 
         return true;
@@ -1495,13 +1496,13 @@ std::optional<std::tuple<Node&, DocumentMarker&>> WritingToolsController::findTe
     return std::nullopt;
 }
 
-static RefPtr<Node> highestNonEditableAncestorInEditableRoot(Node& node)
+static Node* highestNonEditableAncestorInEditableRoot(Node& node)
 {
     if (node.hasEditableStyle())
         return nullptr;
 
-    RefPtr<Node> highest = node;
-    for (RefPtr parent = node.parentNode(); parent; parent = parent->parentNode()) {
+    Node* highest = &node;
+    for (auto* parent = node.parentNode(); parent; parent = parent->parentNode()) {
         if (parent->hasEditableStyle())
             return highest;
         highest = parent;
@@ -1511,8 +1512,8 @@ static RefPtr<Node> highestNonEditableAncestorInEditableRoot(Node& node)
 
 static SimpleRange rangeExpandedToIncludeNonEditableContent(const SimpleRange& range)
 {
-    RefPtr startNode = highestNonEditableAncestorInEditableRoot(protect(range.start.container));
-    RefPtr endNode = highestNonEditableAncestorInEditableRoot(protect(range.end.container));
+    auto* startNode = highestNonEditableAncestorInEditableRoot(*range.start.container);
+    auto* endNode = highestNonEditableAncestorInEditableRoot(*range.end.container);
     if (startNode && startNode == endNode)
         return range;
 
@@ -1533,18 +1534,18 @@ static SimpleRange rangeExpandedToIncludeNonEditableContent(const SimpleRange& r
 
 void WritingToolsController::replaceContentsOfRangeInSession(ProofreadingState& state, const SimpleRange& range, const String& replacementText, WritingToolsCompositionCommand& groupedReplacements)
 {
-    RefPtr document = this->document();
+    auto* document = WTF::getPtr(this->document());
 
     EditingScope editingScope { *document };
-    groupedReplacements.replaceContentsOfRangeWithFragment(createFragmentFromText(range, replacementText), range, WritingToolsCompositionCommand::MatchStyle::Yes, WritingToolsCompositionCommand::State::InProgress);
-    state.contextRange = createLiveRange(groupedReplacements.currentContextRange());
+    groupedReplacements.replaceContentsOfRangeWithFragment(&createFragmentFromText(range, replacementText), range, WritingToolsCompositionCommand::MatchStyle::Yes, WritingToolsCompositionCommand::State::InProgress);
+    state.contextRange = WTF::getPtr(createLiveRange(groupedReplacements.currentContextRange()));
 }
 
 void WritingToolsController::replaceContentsOfRangeInSession(ProofreadingState& state, const SimpleRange& range, const String& replacementText)
 {
-    RefPtr document = this->document();
+    auto* document = WTF::getPtr(this->document());
 
-    auto sessionRange = makeSimpleRange(state.contextRange);
+    auto sessionRange = makeSimpleRange(*state.contextRange);
 
     auto sessionRangeCount = characterCount(sessionRange);
     auto resolvedCharacterRange = characterRange(sessionRange, range);
@@ -1553,7 +1554,7 @@ void WritingToolsController::replaceContentsOfRangeInSession(ProofreadingState& 
 
     {
         EditingScope editingScope { *document };
-        protect(protect(document)->editor())->replaceSelectionWithText(replacementText, Editor::SelectReplacement::Yes, Editor::SmartReplace::No, EditAction::InsertReplacement);
+        protect(document->editor())->replaceSelectionWithText(replacementText, Editor::SelectReplacement::Yes, Editor::SmartReplace::No, EditAction::InsertReplacement);
     }
 
     auto selection = document->selection().selection();
@@ -1564,7 +1565,7 @@ void WritingToolsController::replaceContentsOfRangeInSession(ProofreadingState& 
         return;
     }
 
-    state.contextRange = createLiveRange(*newSessionRange);
+    state.contextRange = WTF::getPtr(createLiveRange(*newSessionRange));
 }
 
 void WritingToolsController::replaceContentsOfRangeInSession(CompositionState& state, const SimpleRange& range, const AttributedString& replacementText, WritingToolsCompositionCommand::State commandState)
@@ -1573,7 +1574,7 @@ void WritingToolsController::replaceContentsOfRangeInSession(CompositionState& s
     if (state.session.compositionType == WritingTools::Session::CompositionType::SmartReply)
         platformReplacementText = attributedStringApplyingBodyTextColorIfNecessary(*document(), platformReplacementText.get());
 
-    RefPtr fragment = createFragment(protect(*document()->frame()), platformReplacementText.get(), { FragmentCreationOptions::NoInterchangeNewlines, FragmentCreationOptions::SanitizeMarkup });
+    auto* fragment = WTF::getPtr(createFragment(protect(*document()->frame()), platformReplacementText.get(), { FragmentCreationOptions::NoInterchangeNewlines, FragmentCreationOptions::SanitizeMarkup }));
     if (!fragment) {
         ASSERT_NOT_REACHED();
         return;
@@ -1586,7 +1587,7 @@ void WritingToolsController::replaceContentsOfRangeInSession(CompositionState& s
 
     EditingScope editingScope { *document() };
     Ref lastCommand = borrow(state.reappliedCommands)->last();
-    lastCommand->replaceContentsOfRangeWithFragment(WTF::move(fragment), rangeExpandedToIncludeNonEditableContent(range), matchStyle, commandState);
+    lastCommand->replaceContentsOfRangeWithFragment(fragment, rangeExpandedToIncludeNonEditableContent(range), matchStyle, commandState);
 }
 
 void WritingToolsController::commitComposition(CompositionState& state, Document& document)

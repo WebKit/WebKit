@@ -29,6 +29,8 @@
 #include "ScriptableDocumentParser.h"
 #include "SegmentedString.h"
 #include "XMLErrors.h"
+#include <WebCore/GCPersistent.h>
+#include <WebCore/GCWeak.h>
 #include <libxml/tree.h>
 #include <libxml/xmlstring.h>
 #include <wtf/CheckedRef.h>
@@ -173,10 +175,10 @@ private:
     const UniqueRef<PendingCallbacks> m_pendingCallbacks;
     Vector<xmlChar> m_bufferedText;
 
-    WeakPtr<ContainerNode, WeakPtrImplWithEventTargetData> m_currentNode;
-    Vector<WeakPtr<ContainerNode, WeakPtrImplWithEventTargetData>> m_currentNodeStack;
+    GCWeak<ContainerNode, WeakPtrImplWithEventTargetData> m_currentNode;
+    Vector<GCWeak<ContainerNode, WeakPtrImplWithEventTargetData>> m_currentNodeStack;
 
-    RefPtr<Text> m_leafTextNode;
+    GCPersistent<Text> m_leafTextNode;
 
     bool m_sawError { false };
     bool m_sawCSS { false };

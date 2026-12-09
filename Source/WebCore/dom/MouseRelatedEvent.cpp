@@ -37,8 +37,6 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(MouseRelatedEvent);
-
 // FIXME: Remove this variant.
 MouseRelatedEvent::MouseRelatedEvent()
     : UIEventWithKeyState(EventInterfaceType::Invalid)
@@ -202,12 +200,12 @@ void MouseRelatedEvent::receivedTarget()
 
 void MouseRelatedEvent::computeRelativePosition()
 {
-    RefPtr targetNode = dynamicDowncast<Node>(target());
+    auto* targetNode = dynamicDowncast<Node>(target());
     if (!targetNode)
         return;
 
     // Find the target renderer, adjusting for SVG elements.
-    auto findTargetRendererAndAdjustedNode = [](const RefPtr<Node>& node) {
+    auto findTargetRendererAndAdjustedNode = [](Node* node) {
         CheckedPtr renderer = node->renderer();
         if (!renderer || !renderer->isSVGRenderer())
             return std::pair { renderer, node };
@@ -218,7 +216,7 @@ void MouseRelatedEvent::computeRelativePosition()
             renderer = renderer->parent();
 
         // Update the target node to point to the SVG root.
-        return std::pair { renderer, protect(renderer->node()) };
+        return std::pair { renderer, renderer->node() };
     };
 
     // Compute coordinates that are based on the target.
@@ -226,12 +224,12 @@ void MouseRelatedEvent::computeRelativePosition()
     m_offsetLocation = m_pageLocation;
 
     // Must have an updated render tree for this math to work correctly.
-    protect(targetNode->document())->updateLayoutIgnorePendingStylesheets();
+    targetNode->document().updateLayoutIgnorePendingStylesheets();
 
     // Adjust offsetLocation to be relative to the target's padding box.
     auto [renderer, adjustedNode] = findTargetRendererAndAdjustedNode(targetNode);
     if (targetNode != adjustedNode)
-        targetNode = WTF::move(adjustedNode);
+        targetNode = adjustedNode;
 
     if (renderer) {
         m_offsetLocation = renderer->absoluteToLocal(absoluteLocation(), MapCoordinatesMode::UseTransforms);
@@ -248,7 +246,7 @@ void MouseRelatedEvent::computeRelativePosition()
     // FIXME: event.layerX and event.layerY are poorly defined,
     // and probably don't always correspond to RenderLayer offsets.
     // https://bugs.webkit.org/show_bug.cgi?id=21868
-    RefPtr node = WTF::move(targetNode);
+    auto* node = targetNode;
     while (node && !node->renderer())
         node = node->parentNode();
 

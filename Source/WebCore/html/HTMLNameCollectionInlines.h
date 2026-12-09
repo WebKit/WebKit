@@ -35,8 +35,6 @@ template <typename HTMLCollectionClass>
 HTMLNameCollection<HTMLCollectionClass>::~HTMLNameCollection()
 {
     ASSERT(this->type() == CollectionType::WindowNamedItems || this->type() == CollectionType::DocumentNamedItems);
-
-    document().nodeLists()->removeCachedCollection(this, m_name);
 }
 
 }

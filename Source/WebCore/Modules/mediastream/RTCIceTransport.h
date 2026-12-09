@@ -48,7 +48,7 @@ namespace WebCore {
 
 class RTCPeerConnection;
 
-class RTCIceTransport : public RefCounted<RTCIceTransport>, public ActiveDOMObject, public EventTarget, public RTCIceTransportBackendClient {
+class RTCIceTransport : public RefCounted<RTCIceTransport>, public ActiveDOMObject, public ScriptWrappableEventTarget, public RTCIceTransportBackendClient {
     WTF_MAKE_TZONE_ALLOCATED(RTCIceTransport);
 public:
     static Ref<RTCIceTransport> create(ScriptExecutionContext&, UniqueRef<RTCIceTransportBackend>&&, RTCPeerConnection&);

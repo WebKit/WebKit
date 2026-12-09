@@ -28,6 +28,7 @@
 #include "AccessibilityObject.h"
 #include "ComposedTreeIterator.h"
 #include <iterator>
+#include <wtf/ForbidHeapAllocation.h>
 
 namespace WebCore {
 
@@ -37,6 +38,7 @@ namespace WebCore {
 // otherwise would've been on. This iterator abstracts over this complexity, ensuring each object is actually a
 // sibling of the last, by walking the composed tree for the children of a display:contents element.
 class AccessibilityObject::iterator {
+    WTF_FORBID_HEAP_ALLOCATION;
 public:
     using iterator_category = std::bidirectional_iterator_tag;
     using difference_type = std::ptrdiff_t;
@@ -103,20 +105,17 @@ private:
             m_current = nullptr;
     }
 
-    using ComposedTreeChildIterator = ComposedTreeChildAdapter</* InlineContextCapacity */ 0>::Iterator;
-    struct ComposedTreeChildren {
-        ComposedTreeChildIterator current;
-        ComposedTreeChildIterator end;
-    };
+    using ComposedTreeChildIterator = ComposedTreeChildAdapter</* InlineContextCapacity */ 2>::Iterator;
 
     RefPtr<const AccessibilityObject> m_current;
     // If the original object had a display:contents parent, it is stored here. This is nullptr otherwise.
     const RefPtr<const AccessibilityObject> m_displayContentsParent { nullptr };
     // Set when m_current is a composed tree child of m_displayContentsParent.
-    std::optional<ComposedTreeChildren> m_composedTreeChildren;
+    std::optional<ComposedTreeChildIterator> m_composedTreeChild;
 }; // class AccessibilityObject::iterator
 
 class AXChildIterator {
+    WTF_FORBID_HEAP_ALLOCATION;
 public:
     AXChildIterator(const AccessibilityObject& parent)
         : m_parent(parent)

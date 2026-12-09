@@ -27,12 +27,10 @@
 
 #include <WebCore/AXTextStateChangeIntent.h>
 #include <WebCore/EditAction.h>
+#include <WebCore/GCPersistent.h>
+#include <WebCore/GCRootedContainers.h>
 #include <WebCore/VisibleSelection.h>
 #include <wtf/WeakPtr.h>
-
-#ifndef NDEBUG
-#include <wtf/HashSet.h>
-#endif
 
 namespace WebCore {
 
@@ -43,7 +41,7 @@ class Element;
 ASCIILiteral inputTypeNameForEditingAction(EditAction);
 NODELETE bool isInputMethodComposingForEditingAction(EditAction);
 
-using NodeSet = HashSet<Ref<Node>>;
+using NodeSet = GCRootedHashSet<Node*>;
 
 enum class AllowPasswordEcho : bool { No, Yes };
 
@@ -66,11 +64,11 @@ public:
     virtual void doApply() = 0;
 
 protected:
-    explicit EditCommand(Ref<Document>&&, EditAction = EditAction::Unspecified);
-    EditCommand(Ref<Document>&&, const VisibleSelection&, const VisibleSelection&);
+    explicit EditCommand(Document&, EditAction = EditAction::Unspecified);
+    EditCommand(Document&, const VisibleSelection&, const VisibleSelection&);
 
-    const Document& document() const LIFETIME_BOUND { return m_document; }
-    Document& document() LIFETIME_BOUND { return m_document; }
+    const Document& document() const LIFETIME_BOUND { return *m_document; }
+    Document& document() LIFETIME_BOUND { return *m_document; }
     CompositeEditCommand* parent() const { return m_parent.get(); }
     void setStartingSelection(const VisibleSelection&);
     WEBCORE_EXPORT void setEndingSelection(const VisibleSelection&);
@@ -81,7 +79,7 @@ protected:
     void postTextStateChangeNotification(AXTextEditType, const String&, const VisiblePosition&);
 
 private:
-    const Ref<Document> m_document;
+    const GCPersistent<Document> m_document;
     VisibleSelection m_startingSelection;
     VisibleSelection m_endingSelection;
     WeakPtr<CompositeEditCommand> m_parent;
@@ -103,7 +101,7 @@ public:
 #endif
 
 protected:
-    explicit SimpleEditCommand(Ref<Document>&&, EditAction = EditAction::Unspecified);
+    explicit SimpleEditCommand(Document&, EditAction = EditAction::Unspecified);
 
 #ifndef NDEBUG
     void addNodeAndDescendants(Node*, NodeSet&);

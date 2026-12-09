@@ -28,6 +28,7 @@
 #if ENABLE(WEBXR)
 
 #include "Event.h"
+#include "JSValueInWrappedObject.h"
 #include <wtf/Ref.h>
 #include <wtf/Vector.h>
 
@@ -37,7 +38,7 @@ class WebXRInputSource;
 class WebXRSession;
 
 class XRInputSourcesChangeEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(XRInputSourcesChangeEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(XRInputSourcesChangeEvent);
 public:
     struct Init : EventInit {
         Ref<WebXRSession> session;
@@ -45,12 +46,15 @@ public:
         Vector<Ref<WebXRInputSource>> removed;
     };
 
-    static Ref<XRInputSourcesChangeEvent> create(const AtomString&, Init&&, IsTrusted = IsTrusted::No);
+    static XRInputSourcesChangeEvent& create(const AtomString&, Init&&, IsTrusted = IsTrusted::No);
     virtual ~XRInputSourcesChangeEvent();
 
     const WebXRSession& session() const;
     const Vector<Ref<WebXRInputSource>>& added() const;
     const Vector<Ref<WebXRInputSource>>& removed() const;
+
+    JSValueInWrappedObject& cachedAdded() LIFETIME_BOUND { return m_cachedAdded; }
+    JSValueInWrappedObject& cachedRemoved() LIFETIME_BOUND { return m_cachedRemoved; }
 
 private:
     XRInputSourcesChangeEvent(const AtomString&, Init&&, IsTrusted);
@@ -58,6 +62,9 @@ private:
     const Ref<WebXRSession> m_session;
     Vector<Ref<WebXRInputSource>> m_added;
     Vector<Ref<WebXRInputSource>> m_removed;
+
+    JSValueInWrappedObject m_cachedAdded;
+    JSValueInWrappedObject m_cachedRemoved;
 };
 
 } // namespace WebCore

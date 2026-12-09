@@ -39,7 +39,7 @@
 #import <wtf/GetPtr.h>
 #import <wtf/URL.h>
 
-#define IMPL protect(reinterpret_cast<WebCore::HTMLCollection*>(_internal))
+#define IMPL reinterpret_cast<WebCore::HTMLCollection*>(_internal)
 
 @implementation DOMHTMLCollection
 
@@ -49,7 +49,7 @@
         return;
 
     if (_internal)
-        IMPL->deref();
+        releaseDOMGCObject(_internal);
     [super dealloc];
 }
 
@@ -93,7 +93,7 @@ SUPPRESS_NODELETE DOMHTMLCollection *kit(WebCore::HTMLCollection* value)
     if (!wrapper)
         return nil;
     wrapper->_internal = reinterpret_cast<DOMObjectInternal*>(value);
-    value->ref();
+    retainDOMGCObject(value, *value);
     addDOMWrapper(wrapper.get(), value);
     return wrapper.autorelease();
 }

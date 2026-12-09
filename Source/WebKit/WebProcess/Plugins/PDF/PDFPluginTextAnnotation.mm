@@ -76,27 +76,27 @@ Ref<PDFPluginTextAnnotation> PDFPluginTextAnnotation::create(PDFAnnotation *anno
 
 PDFPluginTextAnnotation::~PDFPluginTextAnnotation()
 {
-    protect(element())->removeEventListener(eventNames().keydownEvent, *eventListener(), { .capture = false });
+    element()->removeEventListener(eventNames().keydownEvent, *eventListener(), { .capture = false });
 }
 
-Ref<Element> PDFPluginTextAnnotation::createAnnotationElement()
+Element& PDFPluginTextAnnotation::createAnnotationElement()
 {
-    Ref document = parent()->document();
+    auto& document = parent()->document();
     RetainPtr textAnnotation = annotation();
     bool isMultiline = [textAnnotation isMultiline];
 
-    Ref element = downcast<HTMLTextFormControlElement>(document->createElement(isMultiline ? textareaTag : inputTag, false));
-    element->addEventListener(eventNames().keydownEvent, *eventListener());
+    auto& element = downcast<HTMLTextFormControlElement>(document.createElement(isMultiline ? textareaTag : inputTag, false));
+    element.addEventListener(eventNames().keydownEvent, *eventListener());
 
     if (!textAnnotation)
         return element;
 
     // FIXME: Match font weight and style as well?
-    element->setInlineStyleProperty(CSSPropertyID::Color, serializationForHTML(colorFromCocoaColor([textAnnotation fontColor])));
-    element->setInlineStyleProperty(CSSPropertyID::FontFamily, [[textAnnotation font] familyName]);
-    element->setInlineStyleProperty(CSSPropertyID::TextAlign, cssAlignmentValueForNSTextAlignment([textAnnotation alignment]));
+    element.setInlineStyleProperty(CSSPropertyID::Color, serializationForHTML(colorFromCocoaColor([textAnnotation fontColor])));
+    element.setInlineStyleProperty(CSSPropertyID::FontFamily, [[textAnnotation font] familyName]);
+    element.setInlineStyleProperty(CSSPropertyID::TextAlign, cssAlignmentValueForNSTextAlignment([textAnnotation alignment]));
 
-    element->setValue([textAnnotation widgetStringValue]);
+    element.setValue([textAnnotation widgetStringValue]);
 
     return element;
 }
@@ -105,8 +105,8 @@ void PDFPluginTextAnnotation::updateGeometry()
 {
     PDFPluginAnnotation::updateGeometry();
 
-    Ref styledElement = downcast<StyledElement>(*element());
-    styledElement->setInlineStyleProperty(CSSPropertyID::FontSize, protect(annotation()).get().font.pointSize * plugin()->contentScaleFactor(), CSSUnitType::Px);
+    auto& styledElement = downcast<StyledElement>(*element());
+    styledElement.setInlineStyleProperty(CSSPropertyID::FontSize, protect(annotation()).get().font.pointSize * plugin()->contentScaleFactor(), CSSUnitType::Px);
 }
 
 void PDFPluginTextAnnotation::commit()
@@ -117,12 +117,12 @@ void PDFPluginTextAnnotation::commit()
 
 String PDFPluginTextAnnotation::value() const
 {
-    return downcast<HTMLTextFormControlElement>(protect(element()))->value();
+    return downcast<HTMLTextFormControlElement>(*element()).value();
 }
 
 void PDFPluginTextAnnotation::setValue(const String& value)
 {
-    downcast<HTMLTextFormControlElement>(protect(element()))->setValue(value);
+    downcast<HTMLTextFormControlElement>(*element()).setValue(value);
 }
 
 bool PDFPluginTextAnnotation::handleEvent(Event& event)

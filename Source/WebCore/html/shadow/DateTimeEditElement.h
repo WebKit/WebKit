@@ -28,6 +28,7 @@
 
 #include "DateComponents.h"
 #include "DateTimeFieldElement.h"
+#include <WebCore/GCWeak.h>
 #include <wtf/AbstractRefCountedAndCanMakeWeakPtr.h>
 #include <wtf/CheckedRef.h>
 
@@ -50,9 +51,10 @@ public:
 };
 
 class DateTimeEditElement final : public HTMLDivElement, public DateTimeFieldElementFieldOwner {
-    WTF_MAKE_TZONE_ALLOCATED(DateTimeEditElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(DateTimeEditElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(DateTimeEditElement);
 public:
+    using GCWeakPtrBases = GCWeakPtrBaseList<DateTimeFieldElementFieldOwner>;
+    USING_CAN_MAKE_WEAKPTR(HTMLDivElement);
     struct LayoutParameters {
         String dateTimeFormat;
         String fallbackDateTimeFormat;
@@ -63,14 +65,14 @@ public:
         ~LayoutParameters();
     };
 
-    static Ref<DateTimeEditElement> create(Document&, DateTimeEditElementEditControlOwner&);
+    static DateTimeEditElement& create(Document&, DateTimeEditElementEditControlOwner&);
 
     virtual ~DateTimeEditElement();
 
-    void ref() const final { HTMLDivElement::ref(); }
-    void deref() const final { HTMLDivElement::deref(); }
+    void ref() const final { }
+    void deref() const final { }
 
-    void addField(Ref<DateTimeFieldElement>);
+    void addField(DateTimeFieldElement&);
     NODELETE Element& fieldsWrapperElement() const;
     void focusByOwner();
     void resetFields();
@@ -116,7 +118,7 @@ private:
     AtomString localeIdentifier() const final;
     PlainGregorianDateTime placeholderDate() const final;
 
-    Vector<Ref<DateTimeFieldElement>, maximumNumberOfFields> m_fields;
+    Vector<GCWeak<DateTimeFieldElement, WeakPtrImplWithEventTargetData>, maximumNumberOfFields> m_fields;
     WeakPtr<DateTimeEditElementEditControlOwner> m_editControlOwner;
     PlainGregorianDateTime m_placeholderDate;
 };

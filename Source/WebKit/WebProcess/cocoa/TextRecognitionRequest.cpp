@@ -51,7 +51,7 @@ TextRecognitionRequest::~TextRecognitionRequest()
 
 void TextRecognitionRequest::requestTextRecognitionFor(HTMLMediaElementIdentifier identifier)
 {
-    RefPtr element = dynamicDowncast<HTMLVideoElement>(m_manager->mediaElementWithContextId(identifier));
+    auto* element = dynamicDowncast<HTMLVideoElement>(m_manager->mediaElementWithContextId(identifier));
     if (!element)
         return;
 
@@ -71,7 +71,7 @@ void TextRecognitionRequest::requestTextRecognitionFor(HTMLMediaElementIdentifie
         RefPtr page = weakPage;
         if (!page)
             return;
-        RefPtr element = dynamicDowncast<HTMLVideoElement>(manager->mediaElementWithContextId(identifier));
+        auto* element = dynamicDowncast<HTMLVideoElement>(manager->mediaElementWithContextId(identifier));
         if (!element || !element->isInFullscreenOrPictureInPicture() || !element->paused() || element->seeking())
             return;
         page->beginTextRecognitionForVideoInElementFullScreen(*element);

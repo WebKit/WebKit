@@ -30,6 +30,7 @@
 #include "InspectorDOMDebuggerAgent.h"
 #include <JavaScriptCore/Breakpoint.h>
 #include <JavaScriptCore/InspectorProtocolObjects.h>
+#include <WebCore/GCWeak.h>
 #include <wtf/RefPtr.h>
 
 namespace WebCore {
@@ -57,7 +58,6 @@ public:
     void willInsertDOMNode(Node& parent);
     void willRemoveDOMNode(Node&);
     void didRemoveDOMNode(Node&);
-    void willDestroyDOMNode(Node&);
     void willModifyDOMAttr(Element&);
 
 private:
@@ -66,9 +66,9 @@ private:
 
     Ref<JSON::Object> buildPauseDataForDOMBreakpoint(Inspector::Protocol::DOMDebugger::DOMBreakpointType, Node& breakpointOwner);
 
-    HashMap<Node*, Ref<JSC::Breakpoint>> m_domSubtreeModifiedBreakpoints;
-    HashMap<Node*, Ref<JSC::Breakpoint>> m_domAttributeModifiedBreakpoints;
-    HashMap<Node*, Ref<JSC::Breakpoint>> m_domNodeRemovedBreakpoints;
+    GCWeakHashMap<Node, Ref<JSC::Breakpoint>, WeakPtrImplWithEventTargetData> m_domSubtreeModifiedBreakpoints;
+    GCWeakHashMap<Node, Ref<JSC::Breakpoint>, WeakPtrImplWithEventTargetData> m_domAttributeModifiedBreakpoints;
+    GCWeakHashMap<Node, Ref<JSC::Breakpoint>, WeakPtrImplWithEventTargetData> m_domNodeRemovedBreakpoints;
 };
 
 } // namespace WebCore

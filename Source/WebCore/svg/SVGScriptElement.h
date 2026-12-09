@@ -30,10 +30,10 @@
 namespace WebCore {
 
 class SVGScriptElement final : public SVGElement, public SVGURIReference, public ScriptElement {
-    WTF_MAKE_TZONE_ALLOCATED(SVGScriptElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGScriptElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGScriptElement);
 public:
-    static Ref<SVGScriptElement> create(const QualifiedName&, Document&, bool wasInsertedByParser, bool alreadyStarted = false);
+    using GCWeakPtrBases = GCWeakPtrBaseList<ContextDestructionObserver>;
+    static SVGScriptElement& create(const QualifiedName&, Document&, bool wasInsertedByParser, bool alreadyStarted = false);
 
     using PropertyRegistry = SVGPropertyOwnerRegistry<SVGScriptElement, SVGElement, SVGURIReference>;
 
@@ -42,8 +42,8 @@ public:
     String referrerPolicyForBindings() const;
 
     // ActiveDOMObject
-    void ref() const final { SVGElement::ref(); }
-    void deref() const final { SVGElement::deref(); }
+    void ref() const final { }
+    void deref() const final { }
 
     bool async() const;
 
@@ -62,7 +62,7 @@ private:
     NODELETE bool isURLAttribute(const Attribute&) const final;
     void addSubresourceAttributeURLs(OrderedHashSet<URL>&) const final;
 
-    Ref<Element> cloneElementWithoutAttributesAndChildren(Document&, CustomElementRegistry*) const final;
+    Element& cloneElementWithoutAttributesAndChildren(Document&, CustomElementRegistry*) const final;
     bool rendererIsNeeded(const Style::ComputedStyle&) final { return false; }
     bool supportsFocus() const final { return false; }
 

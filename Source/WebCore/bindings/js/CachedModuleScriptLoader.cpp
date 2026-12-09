@@ -31,6 +31,7 @@
 #include "CachedScriptFetcher.h"
 #include "DOMWrapperWorld.h"
 #include "Document.h"
+#include "GCAllocation.h"
 #include "JSDOMBinding.h"
 #include "JSDOMPromiseDeferred.h"
 #include "LocalFrame.h"
@@ -55,6 +56,10 @@ CachedModuleScriptLoader::CachedModuleScriptLoader(ModuleScriptLoaderClient& cli
 
 CachedModuleScriptLoader::~CachedModuleScriptLoader()
 {
+    if (isInGCDestructor()) {
+        CachedResource::removeClientsDestroyedByGCAfterSweep(WTF::move(m_cachedResource));
+        return;
+    }
     if (m_cachedResource) {
         protect(m_cachedResource)->removeClient(*this);
         m_cachedResource = nullptr;

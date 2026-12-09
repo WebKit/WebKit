@@ -62,7 +62,7 @@ RefPtr<PathOperation> CSSValueConversion<RefPtr<PathOperation>>::operator()(Buil
 
         auto fragment = styleURL.fragment();
 
-        Ref treeScope = [&] -> Ref<const TreeScope> {
+        const TreeScope& treeScope = [&] -> const TreeScope& {
             if (auto* element = state.element())
                 return element->treeScopeForSVGReferences();
             return state.document();

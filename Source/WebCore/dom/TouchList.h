@@ -30,22 +30,27 @@
 
 #include "Node.h"
 #include "Touch.h"
+#include <WebCore/GCAllocation.h>
+#include <WebCore/GCMember.h>
+#include <WebCore/GCObject.h>
+#include <WebCore/GCPersistent.h>
 #include <wtf/FixedVector.h>
 #include <wtf/Ref.h>
-#include <wtf/RefCounted.h>
-#include <wtf/Vector.h>
 
 namespace WebCore {
 
-class TouchList : public RefCounted<TouchList> {
+class TouchList final : public GCObject {
+    WEBCORE_MAKE_GC_ALLOCATED(TouchList);
 public:
-    static Ref<TouchList> create()
+    using GCRootType = TouchList;
+
+    static TouchList& create()
     {
-        return adoptRef(*new TouchList);
+        return *new TouchList;
     }
-    static Ref<TouchList> create(FixedVector<std::reference_wrapper<Touch>>&& touches)
+    static TouchList& create(FixedVector<GCPersistent<Touch>>&& touches)
     {
-        return adoptRef(*new TouchList(WTF::move(touches)));
+        return *new TouchList(WTF::move(touches));
     }
 
     unsigned length() const { return m_values.size(); }
@@ -54,19 +59,21 @@ public:
     Touch* item(unsigned);
     const Touch* item(unsigned) const;
 
-    void append(Ref<Touch>&& touch) { m_values.append(WTF::move(touch)); }
+    void append(Touch& touch) { m_values.append(*this, touch); }
+
+    template<typename Visitor> void visitGCMembers(Visitor& visitor) const { m_values.visit(visitor, *this); }
 
 private:
-    TouchList() = default;
+    TouchList() { didConstructUnpinnedGCRoot(this); }
 
-    explicit TouchList(FixedVector<std::reference_wrapper<Touch>>&& touches)
+    explicit TouchList(FixedVector<GCPersistent<Touch>>&& touches)
     {
-        m_values = WTF::map(touches, [](auto& touch) -> Ref<Touch> {
-            return touch.get();
-        });
+        didConstructUnpinnedGCRoot(this);
+        for (auto& touch : touches)
+            m_values.append(*this, *touch);
     }
 
-    Vector<Ref<Touch>> m_values;
+    GCMemberVector<Touch> m_values;
 };
 
 } // namespace WebCore

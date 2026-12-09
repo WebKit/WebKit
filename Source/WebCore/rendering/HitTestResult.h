@@ -23,6 +23,7 @@
 #pragma once
 
 #include <WebCore/DoublePoint.h>
+#include <WebCore/GCPersistent.h>
 #include <WebCore/HitTestLocation.h>
 #include <WebCore/HitTestRequest.h>
 #include <WebCore/PseudoElementIdentifier.h>
@@ -49,7 +50,7 @@ enum class HitTestProgress { Stop, Continue };
 class HitTestResult {
     WTF_MAKE_TZONE_ALLOCATED_EXPORT(HitTestResult, WEBCORE_EXPORT);
 public:
-    using NodeSet = OrderedHashSet<Ref<Node>>;
+    using NodeSet = OrderedHashSet<GCPersistent<Node>>;
 
     WEBCORE_EXPORT HitTestResult();
     WEBCORE_EXPORT explicit HitTestResult(const IntPoint&);
@@ -66,15 +67,15 @@ public:
     WEBCORE_EXPORT HitTestResult& operator=(HitTestResult&&);
 
     WEBCORE_EXPORT void setInnerNode(Node*);
-    Node* innerNode() const LIFETIME_BOUND { return m_innerNode.get(); }
+    Node* innerNode() const { return m_innerNode.get(); }
 
     void setInnerNonSharedNode(Node*);
-    Node* innerNonSharedNode() const LIFETIME_BOUND { return m_innerNonSharedNode.get(); }
+    Node* innerNonSharedNode() const { return m_innerNonSharedNode.get(); }
 
     NODELETE WEBCORE_EXPORT Element* innerNonSharedElement() const;
 
     void setURLElement(Element*);
-    Element* URLElement() const LIFETIME_BOUND { return m_innerURLElement.get(); }
+    Element* URLElement() const { return m_innerURLElement.get(); }
 
     void setScrollbar(RefPtr<Scrollbar>&&);
     Scrollbar* scrollbar() const LIFETIME_BOUND { return m_scrollbar.get(); }
@@ -184,7 +185,7 @@ private:
 
     template<typename RectType> HitTestProgress addNodeToListBasedTestResultCommon(Node*, const HitTestRequest&, const HitTestLocation&, const RectType&);
 
-    RefPtr<Node> nodeForImageData() const;
+    Node* nodeForImageData() const;
 
 #if ENABLE(ACCESSIBILITY_ANIMATION_CONTROL)
     void setAnimationOverride(ImageAnimationOverride) const;
@@ -196,12 +197,12 @@ private:
 #endif
     HitTestLocation m_hitTestLocation;
 
-    RefPtr<Node> m_innerNode;
-    RefPtr<Node> m_innerNonSharedNode;
+    GCPersistent<Node> m_innerNode;
+    GCPersistent<Node> m_innerNonSharedNode;
     DoublePoint m_doublePointInInnerNodeFrame; // The hit-tested point in innerNode frame coordinates.
     LayoutPoint m_localPoint; // A point in the local coordinate space of m_innerNonSharedNode's renderer. Allows us to efficiently
                               // determine where inside the renderer we hit on subsequent operations.
-    RefPtr<Element> m_innerURLElement;
+    GCPersistent<Element> m_innerURLElement;
     RefPtr<Scrollbar> m_scrollbar;
     bool m_isOverWidget { false }; // Returns true if we are over a widget (and not in the border/padding area of a RenderWidget for example).
     std::optional<Style::PseudoElementIdentifier> m_pseudoElementIdentifier;

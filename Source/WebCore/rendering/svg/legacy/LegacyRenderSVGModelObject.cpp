@@ -153,20 +153,20 @@ static void getElementCTM(SVGElement* element, AffineTransform& transform)
 {
     ASSERT(element);
 
-    RefPtr stopAtElement = SVGGraphicsElement::nearestViewportElement(element);
+    auto* stopAtElement = SVGGraphicsElement::nearestViewportElement(element);
     ASSERT(stopAtElement);
 
     AffineTransform localTransform;
-    RefPtr<Node> current = element;
+    Node* current = element;
 
-    while (RefPtr currentElement = dynamicDowncast<SVGElement>(current.get())) {
+    while (auto* currentElement = dynamicDowncast<SVGElement>(current)) {
         // Elements with display:contents have no renderer (children are hoisted); skip them in the CTM walk.
         if (CheckedPtr renderer = currentElement->renderer()) {
             localTransform = renderer->localToParentTransform();
             transform = localTransform.multiply(transform);
         }
         // For getCTM() computation, stop at the nearest viewport element
-        if (currentElement == stopAtElement.get())
+        if (currentElement == stopAtElement)
             break;
 
         current = current->parentOrShadowHostNode();
@@ -207,8 +207,8 @@ bool LegacyRenderSVGModelObject::checkIntersection(RenderElement* renderer, cons
     if (!legacyIsGraphicsElement(*renderer))
         return false;
     AffineTransform ctm;
-    RefPtr svgElement = downcast<SVGElement>(renderer->element());
-    getElementCTM(svgElement.get(), ctm);
+    auto* svgElement = downcast<SVGElement>(renderer->element());
+    getElementCTM(svgElement, ctm);
     ASSERT(svgElement->renderer());
     // FIXME: [SVG] checkEnclosure implementation is inconsistent
     // https://bugs.webkit.org/show_bug.cgi?id=262709
@@ -222,8 +222,8 @@ bool LegacyRenderSVGModelObject::checkEnclosure(RenderElement* renderer, const F
     if (!legacyIsGraphicsElement(*renderer))
         return false;
     AffineTransform ctm;
-    RefPtr svgElement = downcast<SVGElement>(renderer->element());
-    getElementCTM(svgElement.get(), ctm);
+    auto* svgElement = downcast<SVGElement>(renderer->element());
+    getElementCTM(svgElement, ctm);
     ASSERT(svgElement->renderer());
     // FIXME: [SVG] checkEnclosure implementation is inconsistent
     // https://bugs.webkit.org/show_bug.cgi?id=262709

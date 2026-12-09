@@ -70,7 +70,7 @@ DateComponentsType MonthInputType::dateType() const
 WallTime MonthInputType::valueAsDate() const
 {
     ASSERT(element());
-    auto date = parseToDateComponents(protect(element())->value().get());
+    auto date = parseToDateComponents(element()->value().get());
     if (!date)
         return WallTime::nan();
     double msec = date->millisecondsSinceEpoch();
@@ -104,14 +104,14 @@ Decimal MonthInputType::defaultValueForStepUp() const
 StepRange MonthInputType::createStepRange(AnyStepHandling anyStepHandling) const
 {
     ASSERT(element());
-    Ref element = *this->element();
+    auto& element = *this->element();
     const Decimal stepBase = findStepBase(Decimal::fromDouble(monthDefaultStepBase));
 
     RangeLimitations rangeLimitations = RangeLimitations::Invalid;
     const Decimal minimum = extractStepRangeBound(minAttr, Decimal::fromDouble(DateComponents::minimumMonth()), rangeLimitations);
     const Decimal maximum = extractStepRangeBound(maxAttr, Decimal::fromDouble(DateComponents::maximumMonth()), rangeLimitations);
 
-    const Decimal step = StepRange::parseStep(anyStepHandling, monthStepDescription, element->attributeWithoutSynchronization(stepAttr));
+    const Decimal step = StepRange::parseStep(anyStepHandling, monthStepDescription, element.attributeWithoutSynchronization(stepAttr));
     return StepRange(stepBase, rangeLimitations, minimum, maximum, step, monthStepDescription);
 }
 

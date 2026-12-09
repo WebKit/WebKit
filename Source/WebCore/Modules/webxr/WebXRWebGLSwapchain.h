@@ -27,6 +27,7 @@
 
 #if ENABLE(WEBXR_LAYERS)
 
+#include "GCPersistent.h"
 #include "GraphicsContextGL.h"
 #include "GraphicsTypesGL.h"
 #include "PlatformXR.h"
@@ -113,7 +114,7 @@ protected:
     void signalEndFrame(GraphicsContextGL&, PlatformXR::DeviceLayer&);
 
     PlatformXR::LayerHandle m_handle;
-    const RefPtr<WebGLRenderingContextBase> m_context;
+    const GCPersistent<WebGLRenderingContextBase> m_context;
 
     const RefPtr<WebGLFramebuffer> m_framebufferForClearing;
 

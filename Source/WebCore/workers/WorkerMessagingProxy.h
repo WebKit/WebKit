@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "GCPersistent.h"
 #include "WorkerBadgeProxy.h"
 #include "WorkerGlobalScopeProxy.h"
 #include "WorkerDebuggerProxy.h"
@@ -109,7 +110,7 @@ private:
     // WorkerBadgeProxy
     void setAppBadge(std::optional<uint64_t>) final;
 
-    RefPtr<ScriptExecutionContext> m_scriptExecutionContext;
+    GCPersistent<ScriptExecutionContext> m_scriptExecutionContext;
     Markable<ScriptExecutionContextIdentifier> m_scriptExecutionContextIdentifier;
     ScriptExecutionContextIdentifier m_loaderContextIdentifier;
     const Ref<WorkerInspectorProxy> m_inspectorProxy;

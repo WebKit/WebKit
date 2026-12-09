@@ -23,6 +23,7 @@
 
 #pragma once
 
+#include <WebCore/GCWeak.h>
 #include <wtf/CanMakeWeakPtr.h>
 #include <wtf/CheckedPtr.h>
 #include <wtf/Forward.h>
@@ -118,7 +119,7 @@ private:
 
     // Every DocumentParser needs a pointer back to the document.
     // m_document will be nullptr after the parser is stopped.
-    WeakPtr<Document, WeakPtrImplWithEventTargetData> m_document;
+    GCWeak<Document, WeakPtrImplWithEventTargetData> m_document;
 };
 
 } // namespace WebCore

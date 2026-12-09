@@ -28,6 +28,7 @@
 #include <WebCore/AffineTransform.h>
 #include <WebCore/EventTrackingRegions.h>
 #include <WebCore/FloatRoundedRect.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/IntRect.h>
 #include <WebCore/IntRectHash.h>
 #include <WebCore/InteractionRegion.h>
@@ -52,6 +53,7 @@ class EventRegion;
 class Path;
 class RenderElement;
 class RenderObject;
+class WeakPtrImplWithEventTargetData;
 enum class TrackingType : uint8_t;
 
 namespace Style {
@@ -97,7 +99,7 @@ private:
     EventRegion& m_eventRegion;
 
 #if ENABLE(TOUCH_EVENT_REGIONS)
-    HashMap<Ref<const Document>, std::optional<SingleThreadWeakHashSet<const RenderElement>>> m_knownTouchEventTargetAncestors;
+    GCWeakHashMap<const Document, std::optional<SingleThreadWeakHashSet<const RenderElement>>, WeakPtrImplWithEventTargetData> m_knownTouchEventTargetAncestors;
 #endif
 
 #if ENABLE(INTERACTION_REGIONS_IN_EVENT_REGION)

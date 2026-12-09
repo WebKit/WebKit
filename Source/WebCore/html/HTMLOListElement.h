@@ -27,11 +27,10 @@
 namespace WebCore {
 
 class HTMLOListElement final : public HTMLElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLOListElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLOListElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLOListElement);
 public:
-    static Ref<HTMLOListElement> create(Document&);
-    static Ref<HTMLOListElement> create(const QualifiedName&, Document&);
+    static HTMLOListElement& create(Document&);
+    static HTMLOListElement& create(const QualifiedName&, Document&);
 
     int startForBindings() const { return m_start.value_or(1); }
 

@@ -27,6 +27,7 @@
 
 #include <WebCore/BoundaryPoint.h>
 #include <WebCore/EventTarget.h>
+#include <WebCore/GCPersistent.h>
 #include <WebCore/PlatformExportMacros.h>
 #include <wtf/Ref.h>
 #include <wtf/ThreadSafeRefCounted.h>
@@ -48,11 +49,11 @@ struct SimpleRange {
     BoundaryPoint start;
     BoundaryPoint end;
 
-    Node& startContainer() const { return start.container.get(); }
+    Node& startContainer() const { return *start.container; }
     unsigned startOffset() const { return start.offset; }
-    Node& endContainer() const { return end.container.get(); }
+    Node& endContainer() const { return *end.container; }
     unsigned endOffset() const { return end.offset; }
-    WeakSimpleRange makeWeakSimpleRange() const { return { WeakBoundaryPoint(start.container.get(), start.offset), WeakBoundaryPoint(end.container.get(), end.offset) }; }
+    WeakSimpleRange makeWeakSimpleRange() const { return { WeakBoundaryPoint(*start.container, start.offset), WeakBoundaryPoint(*end.container, end.offset) }; }
 
     bool collapsed() const { return start == end; }
 
@@ -144,7 +145,7 @@ public:
     Node& operator*() const LIFETIME_BOUND { return *m_node; }
     Node* operator->() const { ASSERT(m_node); return m_node.get(); }
 
-    operator bool() const { return m_node; }
+    operator bool() const { return !!m_node; }
     bool operator!() const { return !m_node; }
     bool operator==(const std::nullptr_t) const { return !m_node; }
 
@@ -155,8 +156,8 @@ public:
 private:
     void enforceEndInvariant();
 
-    RefPtr<Node> m_node;
-    RefPtr<Node> m_pastLastNode;
+    GCPersistent<Node> m_node;
+    GCPersistent<Node> m_pastLastNode;
 };
 
 class IntersectingNodeRange {
@@ -228,9 +229,10 @@ inline std::optional<SimpleRange> makeSimpleRangeHelper(std::optional<BoundaryPo
 
 inline std::optional<BoundaryPoint> makeBoundaryPointHelper(const WeakBoundaryPoint& point)
 {
-    if (!point.container)
+    auto* container = point.container.get();
+    if (!container)
         return { };
-    return BoundaryPoint { *point.container, point.offset };
+    return BoundaryPoint { *container, point.offset };
 }
 
 inline std::optional<SimpleRange> makeSimpleRangeHelper(const WeakBoundaryPoint& start, const WeakBoundaryPoint& end)

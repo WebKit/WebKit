@@ -56,12 +56,12 @@ const AtomString& SubmitInputType::formControlType() const
 bool SubmitInputType::appendFormData(DOMFormData& formData) const
 {
     ASSERT(element());
-    Ref element = *this->element();
-    if (!element->isActivatedSubmit())
+    auto& element = *this->element();
+    if (!element.isActivatedSubmit())
         return false;
-    formData.append(element->name(), element->valueWithDefault());
-    if (auto& dirname = element->attributeWithoutSynchronization(HTMLNames::dirnameAttr); !dirname.isNull())
-        formData.append(dirname, element->directionForFormData());
+    formData.append(element.name(), element.valueWithDefault());
+    if (auto& dirname = element.attributeWithoutSynchronization(HTMLNames::dirnameAttr); !dirname.isNull())
+        formData.append(dirname, element.directionForFormData());
     return true;
 }
 
@@ -73,18 +73,16 @@ bool SubmitInputType::supportsRequired() const
 void SubmitInputType::handleDOMActivateEvent(Event& event)
 {
     ASSERT(element());
-    Ref element = *this->element();
-    if (element->isDisabledFormControl() || !element->form())
+    auto& element = *this->element();
+    if (element.isDisabledFormControl() || !element.form())
         return;
-
-    Ref protectedForm = *element->form();
 
     // Update layout before processing form actions in case the style changes
     // the Form or button relationships.
-    protect(element->document())->updateLayoutIgnorePendingStylesheets();
+    element.document().updateLayoutIgnorePendingStylesheets();
 
-    if (RefPtr currentForm = element->form())
-        currentForm->submitIfPossible(&event, element.ptr()); // Event handlers can run.
+    if (auto* currentForm = element.form())
+        currentForm->submitIfPossible(&event, &element); // Event handlers can run.
     event.setDefaultHandled();
 }
 

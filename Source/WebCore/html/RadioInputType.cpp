@@ -50,7 +50,7 @@ const AtomString& RadioInputType::formControlType() const
 
 bool RadioInputType::valueMissing(StringView) const
 {
-    RefPtr element = this->element();
+    auto* element = this->element();
     ASSERT(element);
     auto& name = element->name();
     if (auto* buttons = element->radioButtonGroups())
@@ -64,7 +64,7 @@ bool RadioInputType::valueMissing(StringView) const
 
     bool isRequired = false;
     bool foundCheckedRadio = false;
-    forEachButtonInDetachedGroup(protect(element->rootNode()), name, [&](auto& input) {
+    forEachButtonInDetachedGroup(element->rootNode(), name, [&](auto& input) {
         if (input.checked()) {
             foundCheckedRadio = true;
             return false;
@@ -88,7 +88,7 @@ void RadioInputType::forEachButtonInDetachedGroup(ContainerNode& rootNode, const
         }
         return Traversal<HTMLElement>::next(current, &rootNode);
     };
-    for (RefPtr descendant = Traversal<HTMLElement>::inclusiveFirstWithin(rootNode); descendant; descendant = next(*descendant)) {
+    for (auto* descendant = Traversal<HTMLElement>::inclusiveFirstWithin(rootNode); descendant; descendant = next(*descendant)) {
         if (is<HTMLFormElement>(*descendant))
             continue;
         auto* input = dynamicDowncast<HTMLInputElement>(*descendant);
@@ -104,12 +104,12 @@ void RadioInputType::willUpdateCheckedness(bool nowChecked, WasSetByJavaScript)
 {
     if (!nowChecked)
         return;
-    Ref element = *this->element();
-    if (element->radioButtonGroups()) {
+    auto& element = *this->element();
+    if (element.radioButtonGroups()) {
         // Buttons in RadioButtonGroups are handled in HTMLInputElement::setChecked().
         return;
     }
-    if (RefPtr input = element->checkedRadioButtonForGroup())
+    if (auto* input = element.checkedRadioButtonForGroup())
         input->setChecked(false);
 }
 
@@ -133,7 +133,7 @@ auto RadioInputType::handleKeydownEvent(KeyboardEvent& event) -> ShouldCallBaseE
     if (key != "Up"_s && key != "Down"_s && key != "Left"_s && key != "Right"_s)
         return ShouldCallBaseEventHandler::Yes;
 
-    RefPtr element = this->element();
+    auto* element = this->element();
     ASSERT(element);
     // Left and up mean "previous radio button".
     // Right and down mean "next radio button".
@@ -146,19 +146,19 @@ auto RadioInputType::handleKeydownEvent(KeyboardEvent& event) -> ShouldCallBaseE
 
     // We can only stay within the form's children if the form hasn't been demoted to a leaf because
     // of malformed HTML.
-    RefPtr<Node> node = element;
+    Node* node = element;
     while ((node = (forward ? NodeTraversal::next(*node) : NodeTraversal::previous(*node)))) {
         // Once we encounter a form element, we know we're through.
         if (is<HTMLFormElement>(*node))
             break;
         // Look for more radio buttons.
-        RefPtr inputElement = dynamicDowncast<HTMLInputElement>(*node);
+        auto* inputElement = dynamicDowncast<HTMLInputElement>(*node);
         if (!inputElement)
             continue;
         if (inputElement->form() != element->form())
             break;
         if (inputElement->isRadioButton() && inputElement->name() == element->name() && inputElement->isFocusable()) {
-            protect(inputElement->document())->setFocusedElement(inputElement.get());
+            inputElement->document().setFocusedElement(inputElement);
             // If the focused radio button is not visible (e.g., during arrow key navigation), scroll it into view.
             inputElement->scrollIntoViewIfNotVisible(false);
             inputElement->dispatchSimulatedClick(&event, SendNoEvents, DoNotShowPressedLook);
@@ -175,7 +175,7 @@ void RadioInputType::handleKeyupEvent(KeyboardEvent& event)
     if (key != "U+0020"_s)
         return;
 
-    RefPtr element = this->element();
+    auto* element = this->element();
     ASSERT(element);
     // If an unselected radio is tabbed into (because the entire group has nothing
     // checked, or because of some explicit .focus() call), then allow space to check it.
@@ -193,7 +193,7 @@ bool RadioInputType::isKeyboardFocusable(const FocusEventData& focusEventData) c
     if (!InputType::isKeyboardFocusable(focusEventData))
         return false;
 
-    RefPtr element = this->element();
+    auto* element = this->element();
     ASSERT(element);
     // When using Spatial Navigation, every radio button should be focusable.
     if (element->document().settings().spatialNavigationEnabled())
@@ -201,7 +201,7 @@ bool RadioInputType::isKeyboardFocusable(const FocusEventData& focusEventData) c
 
     // Never allow keyboard tabbing to leave you in the same radio group.  Always
     // skip any other elements in the group.
-    if (RefPtr focusedInput = dynamicDowncast<HTMLInputElement>(element->document().focusedElement())) {
+    if (auto* focusedInput = dynamicDowncast<HTMLInputElement>(element->document().focusedElement())) {
         if (focusedInput->isRadioButton() && &focusedInput->treeScope() == &element->treeScope() && focusedInput->form() == element->form() && focusedInput->name() == element->name())
             return false;
     }
@@ -220,7 +220,7 @@ bool RadioInputType::shouldSendChangeEventAfterCheckedChanged()
 
 void RadioInputType::willDispatchClick(InputElementClickState& state)
 {
-    RefPtr element = this->element();
+    auto* element = this->element();
     ASSERT(element);
     // An event handler can use preventDefault or "return false" to reverse the selection we do here.
     // The InputElementClickState object contains what we need to undo what we did here in didDispatchClick.
@@ -237,14 +237,14 @@ void RadioInputType::willDispatchClick(InputElementClickState& state)
 
 void RadioInputType::didDispatchClick(Event& event, const InputElementClickState& state)
 {
-    RefPtr element = this->element();
+    auto* element = this->element();
     if (event.defaultPrevented() || event.defaultHandled()) {
         // Restore the original selected radio button if possible.
         // Make sure it is still a radio button and only do the restoration if it still belongs to our group.
-        auto& button = state.checkedRadioButton;
+        auto* button = state.checkedRadioButton;
         ASSERT(element);
-        if (button && button->isRadioButton() && button->form() == element->form() && protect(button)->name() == element->name())
-            protect(button)->setChecked(true);
+        if (button && button->isRadioButton() && button->form() == element->form() && button->name() == element->name())
+            button->setChecked(true);
         else
             element->setChecked(false);
     } else if (state.checked != element->checked())
@@ -257,10 +257,10 @@ void RadioInputType::didDispatchClick(Event& event, const InputElementClickState
 bool RadioInputType::matchesIndeterminatePseudoClass() const
 {
     ASSERT(element());
-    Ref element = *this->element();
-    if (auto* radioButtonGroups = element->radioButtonGroups())
-        return !radioButtonGroups->hasCheckedButton(Ref { element });
-    return !element->checked();
+    auto& element = *this->element();
+    if (auto* radioButtonGroups = element.radioButtonGroups())
+        return !radioButtonGroups->hasCheckedButton(element);
+    return !element.checked();
 }
 
 } // namespace WebCore

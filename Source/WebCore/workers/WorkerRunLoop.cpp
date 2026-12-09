@@ -32,6 +32,7 @@
 #include "config.h"
 #include "WorkerRunLoop.h"
 
+#include "GCAllocation.h"
 #include "JSDOMExceptionHandling.h"
 #include "JSDOMGlobalObject.h"
 #include "Logging.h"
@@ -395,6 +396,8 @@ WorkerDedicatedRunLoop::RunInModeResult WorkerDedicatedRunLoop::runInMode(Worker
         }
     }
 #endif
+
+    drainDeferredGCWork();
 
     return runInModeResult;
 }

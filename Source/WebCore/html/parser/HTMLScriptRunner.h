@@ -26,6 +26,7 @@
 
 #pragma once
 
+#include "GCWeak.h"
 #include "PendingScript.h"
 #include <wtf/Deque.h>
 #include <wtf/TZoneMalloc.h>
@@ -49,7 +50,7 @@ public:
     NODELETE void detach();
 
     // Processes the passed in script and any pending scripts if possible.
-    void execute(Ref<ScriptElement>&&, const TextPosition& scriptStartPosition);
+    void execute(ScriptElement&, const TextPosition& scriptStartPosition);
 
     void executeScriptsWaitingForLoad(PendingScript&);
     bool hasScriptsWaitingForStylesheets() const { return m_hasScriptsWaitingForStylesheets; }
@@ -74,7 +75,7 @@ private:
     void stopWatchingForLoad(PendingScript&);
     bool isPendingScriptReady(const PendingScript&);
 
-    WeakPtr<Document, WeakPtrImplWithEventTargetData> m_document;
+    GCWeak<Document, WeakPtrImplWithEventTargetData> m_document;
     HTMLScriptRunnerHost& m_host;
     RefPtr<PendingScript> m_parserBlockingScript;
     Deque<Ref<PendingScript>> m_scriptsToExecuteAfterParsing; // http://www.whatwg.org/specs/web-apps/current-work/#list-of-scripts-that-will-execute-when-the-document-has-finished-parsing

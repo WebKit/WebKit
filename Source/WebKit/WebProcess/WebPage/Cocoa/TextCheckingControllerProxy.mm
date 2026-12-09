@@ -92,7 +92,7 @@ std::optional<TextCheckingControllerProxy::RangeAndOffset> TextCheckingControlle
     auto& frameSelection = focusedOrMainFrame->selection();
     auto selection = frameSelection.selection();
 
-    RefPtr root = frameSelection.rootEditableElementOrDocumentElement();
+    auto* root = frameSelection.rootEditableElementOrDocumentElement();
     if (!root)
         return std::nullopt;
 
@@ -119,7 +119,7 @@ void TextCheckingControllerProxy::replaceRelativeToSelection(const WebCore::Attr
     if (!frameSelection.selection().isContentEditable())
         return;
 
-    RefPtr root = frameSelection.rootEditableElementOrDocumentElement();
+    auto* root = frameSelection.rootEditableElementOrDocumentElement();
     if (!root)
         return;
 
@@ -180,7 +180,7 @@ void TextCheckingControllerProxy::removeAnnotationRelativeToSelection(const Stri
     RefPtr focusedOrMainFrame = m_page->corePage()->focusController().focusedOrMainFrame();
     if (!focusedOrMainFrame)
         return;
-    RefPtr document = focusedOrMainFrame->document();
+    auto* document = focusedOrMainFrame->document();
     document->markers().filterMarkers(rangeAndOffset->range, [&] (const DocumentMarker& marker) {
         if (!std::holds_alternative<WebCore::DocumentMarker::PlatformTextCheckingData>(marker.data()))
             return FilterMarkerResult::Keep;

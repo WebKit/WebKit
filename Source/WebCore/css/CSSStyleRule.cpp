@@ -67,9 +67,6 @@ CSSStyleRule::CSSStyleRule(StyleRuleWithNesting& styleRule, CSSStyleSheet* paren
 
 CSSStyleRule::~CSSStyleRule()
 {
-    if (m_propertiesCSSOMWrapper)
-        m_propertiesCSSOMWrapper->clearParentRule();
-
     for (auto& wrapper : m_childRuleCSSOMWrappers) {
         if (wrapper)
             wrapper->setParentRule(nullptr);
@@ -83,9 +80,11 @@ CSSStyleRule::~CSSStyleRule()
 
 CSSStyleProperties& CSSStyleRule::style()
 {
-    if (!m_propertiesCSSOMWrapper)
-        lazyInitialize(m_propertiesCSSOMWrapper, StyleRuleCSSStyleProperties::create(protect(protect(m_styleRule)->mutableProperties()), protect(*this)));
-    return *m_propertiesCSSOMWrapper;
+    if (auto* wrapper = m_propertiesCSSOMWrapper.get())
+        return *wrapper;
+    auto& wrapper = StyleRuleCSSStyleProperties::create(protect(protect(m_styleRule)->mutableProperties()), protect(*this));
+    m_propertiesCSSOMWrapper = &wrapper;
+    return wrapper;
 }
 
 StylePropertyMap& CSSStyleRule::styleMap()
@@ -231,8 +230,8 @@ void CSSStyleRule::reattach(StyleRuleBase& rule)
     else
         m_styleRule = downcast<StyleRule>(rule);
         
-    if (m_propertiesCSSOMWrapper)
-        m_propertiesCSSOMWrapper->reattach(protect(protect(m_styleRule)->mutableProperties()));
+    if (auto* wrapper = m_propertiesCSSOMWrapper.get())
+        wrapper->reattach(protect(protect(m_styleRule)->mutableProperties()));
 }
 
 ExceptionOr<unsigned> CSSStyleRule::insertRule(const String& ruleString, unsigned index)
@@ -265,8 +264,8 @@ ExceptionOr<unsigned> CSSStyleRule::insertRule(const String& ruleString, unsigne
             styleRuleWithNesting = StyleRuleWithNesting::create(WTF::move(protect(m_styleRule).get()));
         ASSERT(styleRuleWithNesting);
         m_styleRule = *styleRuleWithNesting;
-        if (m_propertiesCSSOMWrapper)
-            m_propertiesCSSOMWrapper->reattach(protect(protect(m_styleRule)->mutableProperties()));
+        if (auto* wrapper = m_propertiesCSSOMWrapper.get())
+            wrapper->reattach(protect(protect(m_styleRule)->mutableProperties()));
     }
 
     if (styleSheet)

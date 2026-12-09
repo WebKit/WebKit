@@ -42,6 +42,7 @@ typedef (double or CSSNumericValue) CSSNumberish;
 
 [
     ActiveDOMObject,
+    GCAllocated,
     InterfaceName=Animation,
     ExportMacro=WEBCORE_EXPORT,
     Exposed=Window

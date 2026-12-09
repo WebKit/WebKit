@@ -62,28 +62,28 @@ private:
 
     NODELETE bool hasCallback() const final { return true; }
 
-    CallbackResult<void> invoke(IntersectionObserver&, const Vector<Ref<IntersectionObserverEntry>>& entries, IntersectionObserver&) final
+    CallbackResult<void> invoke(IntersectionObserver&, const Vector<GCPersistent<IntersectionObserverEntry>>& entries, IntersectionObserver&) final
     {
         ASSERT(!entries.isEmpty());
 
         for (auto& entry : entries) {
-            if (RefPtr element = dynamicDowncast<HTMLImageElement>(entry->target()))
+            if (auto* element = dynamicDowncast<HTMLImageElement>(entry->target()))
                 element->lazyLoadIntersectionCallbackInvoked(entry->isIntersecting());
-            else if (RefPtr element = dynamicDowncast<HTMLIFrameElement>(entry->target()))
+            else if (auto* element = dynamicDowncast<HTMLIFrameElement>(entry->target()))
                 element->lazyLoadIntersectionCallbackInvoked(entry->isIntersecting());
 #if ENABLE(VIDEO)
-            else if (RefPtr element = dynamicDowncast<HTMLMediaElement>(entry->target()))
+            else if (auto* element = dynamicDowncast<HTMLMediaElement>(entry->target()))
                 element->lazyLoadIntersectionCallbackInvoked(entry->isIntersecting());
 #endif
 #if ENABLE(MODEL_ELEMENT)
-            else if (RefPtr element = dynamicDowncast<HTMLModelElement>(entry->target()))
+            else if (auto* element = dynamicDowncast<HTMLModelElement>(entry->target()))
                 element->lazyLoadIntersectionCallbackInvoked(entry->isIntersecting());
 #endif
         }
         return { };
     }
 
-    CallbackResult<void> invokeRethrowingException(IntersectionObserver& thisObserver, const Vector<Ref<IntersectionObserverEntry>>& entries, IntersectionObserver& observer) final
+    CallbackResult<void> invokeRethrowingException(IntersectionObserver& thisObserver, const Vector<GCPersistent<IntersectionObserverEntry>>& entries, IntersectionObserver& observer) final
     {
         return invoke(thisObserver, entries, observer);
     }
@@ -94,8 +94,8 @@ LazyLoadElementObserver::~LazyLoadElementObserver() = default;
 
 void LazyLoadElementObserver::observe(Element& element)
 {
-    Ref document = element.document();
-    CheckedRef<LazyLoadElementObserver> observer = document->lazyLoadElementObserver();
+    auto& document = element.document();
+    CheckedRef<LazyLoadElementObserver> observer = document.lazyLoadElementObserver();
     RefPtr intersectionObserver = observer->intersectionObserver(document);
     if (!intersectionObserver)
         return;
@@ -116,7 +116,7 @@ void LazyLoadElementObserver::unobserveIfLazyLoadOnly(Element& element, Document
 #if ENABLE(VIDEO)
     // A <video> stays observed for its whole lifetime to drive accelerated rendering teardown
     // (311380@main), so a finished poster load must not detach it.
-    if (RefPtr mediaElement = dynamicDowncast<HTMLMediaElement>(element); mediaElement && mediaElement->tracksViewportIntersection())
+    if (auto* mediaElement = dynamicDowncast<HTMLMediaElement>(element); mediaElement && mediaElement->tracksViewportIntersection())
         return;
 #endif
     unobserve(element, document);

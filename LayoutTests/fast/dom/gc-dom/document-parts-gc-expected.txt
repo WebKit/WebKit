@@ -1,0 +1,49 @@
+DOMImplementation and StyleSheetList are GC objects that their owner (a document, or a shadow root for styleSheets) traces and that trace their owner: document.implementation, document.styleSheets and shadowRoot.styleSheets keep their identity and expandos across GC, holding only the part keeps the owner alive and usable, and owner/part expando cycles are collected, also in removed frames and frameless documents.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS document.implementation.expando is "implementation"
+PASS document.implementation === savedImplementation is true
+PASS document.styleSheets.expando is "styleSheets"
+PASS document.styleSheets === savedStyleSheets is true
+PASS connectedShadowRoot.styleSheets.expando is "connected shadow root"
+PASS connectedShadowRoot.styleSheets === connectedShadowRoot.styleSheets is true
+PASS detachedShadowRoot.styleSheets.expando is "detached shadow root"
+PASS framelessDocument.implementation.expando is "frameless implementation"
+PASS framelessDocument.styleSheets.expando is "frameless styleSheets"
+PASS framelessDocument.styleSheets.length is 1
+
+A part keeps its owner alive and usable when script references only the part:
+PASS internals.isDocumentAlive(heldIdentifiers.implementation) is true
+PASS held.implementation.createDocumentType('html', '', '').ownerDocument.title is "held implementation document"
+PASS internals.isDocumentAlive(heldIdentifiers.styleSheets) is true
+PASS held.styleSheets.length is 1
+PASS held.styleSheets[0].ownerNode.ownerDocument.title is "held document"
+PASS held.styleSheets.heldStyle.ownerNode.id is "heldStyle"
+PASS held.styleSheets[0].ownerNode.ownerDocument.styleSheets === held.styleSheets is true
+PASS internals.isDocumentAlive(heldIdentifiers.shadowStyleSheets) is true
+PASS held.shadowStyleSheets.length is 2
+PASS held.shadowStyleSheets[1].ownerNode.getRootNode().host.id is "held host"
+PASS held.shadowStyleSheets[1].ownerNode.getRootNode().host.ownerDocument.title is "held shadow document"
+PASS held.styleSheets.length is 2
+
+A removed frame's styleSheets keeps its document and the sheets' owner nodes:
+PASS internals.isDocumentAlive(heldIdentifiers.frameStyleSheets) is true
+PASS held.frameStyleSheets.length is 1
+PASS held.frameStyleSheets[0].ownerNode.id is "documentStyle"
+PASS internals.isDocumentAlive(heldIdentifiers.frameImplementation) is true
+PASS held.frameImplementation.createHTMLDocument('x').title is "x"
+
+Detached hosts with host.x = shadowRoot.styleSheets and styleSheets.host = host are collected:
+PASS leakedNodes <= slack * 3 is true
+
+Removed frames with document/part and shadow root/part cycles are collected:
+PASS aliveDocumentCount(identifiers) <= removedFramesAllowedToSurvive is true
+
+Frameless documents with document/part cycles are collected:
+PASS aliveDocumentCount(identifiers) <= removedFramesAllowedToSurvive is true
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

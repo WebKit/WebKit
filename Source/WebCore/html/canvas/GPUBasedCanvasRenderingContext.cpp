@@ -44,6 +44,13 @@ HTMLCanvasElement* GPUBasedCanvasRenderingContext::htmlCanvas() const
     return dynamicDowncast<HTMLCanvasElement>(canvasBase());
 }
 
+JSC::JSCell* GPUBasedCanvasRenderingContext::gcCellForActiveDOMObject() const
+{
+    if (auto* element = htmlCanvas())
+        return gcCell(*element);
+    return nullptr;
+}
+
 void GPUBasedCanvasRenderingContext::willUpdateCanvasContents()
 {
     Ref canvas = canvasBase();

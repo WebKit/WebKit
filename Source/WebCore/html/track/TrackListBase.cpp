@@ -31,22 +31,30 @@
 
 #include "ContextDestructionObserverInlines.h"
 #include "EventNames.h"
+#include "GCRootedContainers.h"
 #include "ScriptExecutionContext.h"
 #include "TrackEvent.h"
-#include "TrackOpaqueRoot.h"
-#include <wtf/Borrow.h>
-#include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
-
-WTF_MAKE_TZONE_ALLOCATED_IMPL(TrackListBase);
 
 TrackListBase::TrackListBase(ScriptExecutionContext* context)
     : ActiveDOMObject(context)
 {
+    RELEASE_ASSERT(std::bit_cast<uintptr_t>(static_cast<EventTarget*>(this)) == std::bit_cast<uintptr_t>(this));
+    setEventTargetFlag(EventTargetFlag::IsGCAllocatedNonNode);
+    didConstructUnpinnedGCRoot(this);
 }
 
 TrackListBase::~TrackListBase() = default;
+
+template<typename Visitor>
+void TrackListBase::visitGCMembers(Visitor& visitor) const
+{
+    m_inbandTracks.visit(visitor, gcOwner());
+}
+
+template void TrackListBase::visitGCMembers(JSC::AbstractSlotVisitor&) const;
+template void TrackListBase::visitGCMembers(JSC::SlotVisitor&) const;
 
 ScriptExecutionContext* TrackListBase::scriptExecutionContext() const
 {
@@ -56,22 +64,12 @@ ScriptExecutionContext* TrackListBase::scriptExecutionContext() const
 void TrackListBase::didMoveToNewDocument(Document& newDocument)
 {
     ActiveDOMObject::didMoveToNewDocument(newDocument);
-    for (Ref track : m_inbandTracks)
+    GCRootedVector<TrackBase*> tracks;
+    tracks.reserveInitialCapacity(m_inbandTracks.size());
+    for (auto& track : m_inbandTracks)
+        tracks.append(&track);
+    for (auto* track : tracks)
         track->didMoveToNewDocument(newDocument);
-}
-
-void TrackListBase::setOpaqueRoot(TrackOpaqueRoot& trackOpaqueRoot)
-{
-    m_trackOpaqueRoot = &trackOpaqueRoot;
-    for (Ref track : m_inbandTracks)
-        track->setOpaqueRoot(trackOpaqueRoot);
-}
-
-WebCoreOpaqueRoot TrackListBase::opaqueRoot() const
-{
-    SUPPRESS_UNCOUNTED_LOCAL if (RefPtr trackOpaqueRoot = m_trackOpaqueRoot)
-        return trackOpaqueRoot->opaqueRoot();
-    return WebCoreOpaqueRoot { const_cast<TrackListBase*>(this) };
 }
 
 unsigned TrackListBase::length() const
@@ -79,42 +77,39 @@ unsigned TrackListBase::length() const
     return m_inbandTracks.size();
 }
 
-RefPtr<TrackBase> TrackListBase::find(TrackID trackID) const
+TrackBase* TrackListBase::find(TrackID trackID) const
 {
-    size_t index = m_inbandTracks.findIf([&](auto& value) {
-        return value->trackId() == trackID;
-    });
-    if (index == notFound)
-        return nullptr;
-    return m_inbandTracks[index].copyRef();
+    for (auto& track : m_inbandTracks) {
+        if (track.trackId() == trackID)
+            return &track;
+    }
+    return nullptr;
 }
 
 void TrackListBase::remove(TrackID trackID, bool scheduleEvent)
 {
-    if (RefPtr track = find(trackID))
+    if (auto* track = find(trackID))
         remove(*track, scheduleEvent);
 }
 
 void TrackListBase::remove(TrackBase& track, bool scheduleEvent)
 {
-    size_t index = m_inbandTracks.find(&track);
+    size_t index = m_inbandTracks.find(track);
     if (index == notFound)
         return;
 
     if (track.trackList() == this)
         track.clearTrackList();
 
-    Ref trackRef = m_inbandTracks[index];
-
-    m_inbandTracks.removeAt(index);
+    m_inbandTracks.removeAt(gcOwner(), index);
 
     if (scheduleEvent)
-        scheduleRemoveTrackEvent(WTF::move(trackRef));
+        scheduleRemoveTrackEvent(track);
 }
 
 bool TrackListBase::contains(TrackBase& track) const
 {
-    return m_inbandTracks.contains(&track);
+    return m_inbandTracks.contains(track);
 }
 
 bool TrackListBase::contains(TrackID trackID) const
@@ -122,12 +117,12 @@ bool TrackListBase::contains(TrackID trackID) const
     return find(trackID);
 }
 
-void TrackListBase::scheduleTrackEvent(const AtomString& eventName, Ref<TrackBase>&& track)
+void TrackListBase::scheduleTrackEvent(const AtomString& eventName, TrackBase& track)
 {
-    queueTaskToDispatchEvent(*this, TaskSource::MediaElement, TrackEvent::create(eventName, Event::CanBubble::No, Event::IsCancelable::No, WTF::move(track)));
+    queueTaskToDispatchEvent(*this, TaskSource::MediaElement, TrackEvent::create(eventName, Event::CanBubble::No, Event::IsCancelable::No, track));
 }
 
-void TrackListBase::scheduleAddTrackEvent(Ref<TrackBase>&& track)
+void TrackListBase::scheduleAddTrackEvent(TrackBase& track)
 {
     // 4.8.10.5 Loading the media resource
     // ...
@@ -147,10 +142,10 @@ void TrackListBase::scheduleAddTrackEvent(Ref<TrackBase>&& track)
     // bubble and is not cancelable, and that uses the TrackEvent interface, with
     // the track attribute initialized to the text track's TextTrack object, at
     // the media element's textTracks attribute's TextTrackList object.
-    scheduleTrackEvent(eventNames().addtrackEvent, WTF::move(track));
+    scheduleTrackEvent(eventNames().addtrackEvent, track);
 }
 
-void TrackListBase::scheduleRemoveTrackEvent(Ref<TrackBase>&& track)
+void TrackListBase::scheduleRemoveTrackEvent(TrackBase& track)
 {
     // 4.8.10.6 Offsets into the media resource
     // If at any time the user agent learns that an audio or video track has
@@ -174,7 +169,7 @@ void TrackListBase::scheduleRemoveTrackEvent(Ref<TrackBase>&& track)
     // interface, with the track attribute initialized to the text track's
     // TextTrack object, at the media element's textTracks attribute's
     // TextTrackList object.
-    scheduleTrackEvent(eventNames().removetrackEvent, WTF::move(track));
+    scheduleTrackEvent(eventNames().removetrackEvent, track);
 }
 
 void TrackListBase::scheduleChangeEvent()
@@ -198,8 +193,8 @@ void TrackListBase::scheduleChangeEvent()
 
 bool TrackListBase::isAnyTrackEnabled() const
 {
-    for (Ref track : borrow(m_inbandTracks)) {
-        if (track->enabled())
+    for (auto& track : m_inbandTracks) {
+        if (track.enabled())
             return true;
     }
     return false;

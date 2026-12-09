@@ -35,6 +35,7 @@
 #include "EventTrackingRegions.h"
 #include "ExceptionOr.h"
 #include "FrameConsoleClient.h"
+#include "GCPersistent.h"
 #include "HEVCUtilities.h"
 #include "IDLTypes.h"
 #include "ImageBufferResourceLimits.h"
@@ -105,6 +106,8 @@ class HTMLVideoElement;
 class ImageData;
 class InspectorStubFrontend;
 class EventTargetForTesting;
+class GCTestEventTarget;
+class GCTestObject;
 class InternalSettings;
 class InternalsMapLike;
 class InternalsSetLike;
@@ -319,7 +322,7 @@ public:
 
     void setSpeculativeTilingDelayDisabledForTesting(bool);
 
-    Ref<CSSComputedStyleDeclaration> computedStyleIncludingVisitedInfo(Element&) const;
+    CSSComputedStyleDeclaration& computedStyleIncludingVisitedInfo(Element&) const;
 
     float usedOutlineOffset(Element&);
 
@@ -380,7 +383,7 @@ public:
     double timeToNextAnimationTick(WebAnimation&) const;
 
     // For animations testing, we need a way to get at pseudo elements.
-    ExceptionOr<RefPtr<Element>> pseudoElement(Element&, const String&);
+    ExceptionOr<Element*> pseudoElement(Element&, const String&);
 
     double preferredRenderingUpdateInterval();
 
@@ -391,7 +394,7 @@ public:
     String anchorPrefetchEagerness(Element&);
     void setCanShowPlaceholder(Element&, bool);
 
-    RefPtr<Element> insertTextPlaceholder(int width, int height);
+    Element* insertTextPlaceholder(int width, int height);
     void removeTextPlaceholder(Element&);
 
     void selectColorInColorChooser(HTMLInputElement&, const String& colorValue);
@@ -423,7 +426,7 @@ public:
     ExceptionOr<void> paintInspectorOverlay();
 
     ExceptionOr<unsigned> markerCountForNode(Node&, const String&);
-    ExceptionOr<RefPtr<Range>> markerRangeForNode(Node&, const String& markerType, unsigned index);
+    ExceptionOr<Range*> markerRangeForNode(Node&, const String& markerType, unsigned index);
     ExceptionOr<String> markerDescriptionForNode(Node&, const String& markerType, unsigned index);
     ExceptionOr<String> dumpMarkerRects(const String& markerType);
     ExceptionOr<void> setMarkedTextMatchesAreHighlighted(bool);
@@ -488,19 +491,19 @@ public:
 
     ExceptionOr<void> invalidateControlTints();
 
-    RefPtr<Range> rangeFromLocationAndLength(Element& scope, unsigned rangeLocation, unsigned rangeLength);
+    Range* rangeFromLocationAndLength(Element& scope, unsigned rangeLocation, unsigned rangeLength);
     unsigned locationFromRange(Element& scope, const Range&);
     unsigned lengthFromRange(Element& scope, const Range&);
     String rangeAsText(const Range&);
     String rangeAsTextUsingBackwardsTextIterator(const Range&);
-    Ref<Range> subrange(Range&, unsigned rangeLocation, unsigned rangeLength);
-    ExceptionOr<RefPtr<Range>> rangeForDictionaryLookupAtLocation(int x, int y);
-    RefPtr<Range> rangeOfStringNearLocation(const Range&, const String&, unsigned);
+    Range& subrange(Range&, unsigned rangeLocation, unsigned rangeLength);
+    ExceptionOr<Range*> rangeForDictionaryLookupAtLocation(int x, int y);
+    Range* rangeOfStringNearLocation(const Range&, const String&, unsigned);
     unsigned computeNodeIndexCount() const;
 
     struct TextIteratorState {
         String text;
-        RefPtr<Range> range;
+        GCPersistent<Range> range;
     };
     Vector<TextIteratorState> statesOfTextIterator(const Range&);
 
@@ -529,9 +532,9 @@ public:
     ExceptionOr<Ref<DOMRectList>> touchEventRectsForEvent(const String&);
     ExceptionOr<Ref<DOMRectList>> passiveTouchEventListenerRects();
 
-    ExceptionOr<RefPtr<NodeList>> nodesFromRect(Document&, int x, int y, unsigned topPadding, unsigned rightPadding, unsigned bottomPadding, unsigned leftPadding, bool ignoreClipping, bool allowUserAgentShadowContent, bool allowChildFrameContent) const;
+    ExceptionOr<NodeList*> nodesFromRect(Document&, int x, int y, unsigned topPadding, unsigned rightPadding, unsigned bottomPadding, unsigned leftPadding, bool ignoreClipping, bool allowUserAgentShadowContent, bool allowChildFrameContent) const;
 
-    ExceptionOr<RefPtr<Node>> nodeFromPointIncludingChildFrames(Document&, int x, int y) const;
+    ExceptionOr<Node*> nodeFromPointIncludingChildFrames(Document&, int x, int y) const;
 
     String parserMetaData(JSC::JSValue = JSC::JSValue::JSUndefined);
 
@@ -578,7 +581,7 @@ public:
 
     ExceptionOr<bool> testProcessIncomingSyncMessagesWhenWaitingForSyncReply();
 
-    ExceptionOr<RefPtr<Range>> rangeOfString(const String&, RefPtr<Range>&&, const Vector<String>& findOptions);
+    ExceptionOr<Range*> rangeOfString(const String&, Range*, const Vector<String>& findOptions);
     ExceptionOr<unsigned> countMatchesForText(const String&, const Vector<String>& findOptions, const String& markMatches);
     ExceptionOr<unsigned> countFindMatches(const String&, const Vector<String>& findOptions);
     NODELETE void setCachedFindMatchBufferLimitForTesting(unsigned maximumRunCount);
@@ -598,7 +601,7 @@ public:
     ExceptionOr<bool> areSVGAnimationsPaused() const;
     ExceptionOr<double> svgAnimationsInterval(SVGSVGElement&) const;
     // Some SVGSVGElements are not accessible via JavaScript (e.g. those in CSS `background: url(data:image/svg+xml;utf8,<svg>...)`, but we need access to them for testing.
-    Vector<Ref<SVGSVGElement>> allSVGSVGElements() const;
+    Vector<GCPersistent<SVGSVGElement>> allSVGSVGElements() const;
 
     enum {
         // Values need to be kept in sync with Internals.idl.
@@ -849,6 +852,20 @@ public:
     JSC::JSValue evaluateInWorldIgnoringException(const String& name, const String& source);
     void clearWorldWrappers(const String& name);
 
+    GCTestObject& createGCTestObject(const String& name);
+    GCTestEventTarget& createGCTestEventTarget(const String& name);
+    unsigned gcTestObjectLiveCount() const;
+    unsigned gcTestEventTargetLiveCount() const;
+    void pinGCTestObject(GCTestObject&);
+    void unpinGCTestObjects();
+    Vector<String> gcDOMPinnedObjects() const;
+    String gcDebuggingHeapSnapshot() const;
+    Vector<String> gcDOMPinnedCells() const;
+    ExceptionOr<String> gcCellAddressOfDocument(const String& documentIdentifier) const;
+    unsigned gcDOMReleasePinsBeforeVMDestructionCount() const;
+    unsigned gcDOMRootedBufferCount() const;
+    ExceptionOr<String> evaluateInIsolatedWorldWithGCTestObject(const String& worldName, GCTestObject&, const String& source);
+
     void setUsesOverlayScrollbars(bool);
 
     ExceptionOr<String> getCurrentCursorInfo();
@@ -970,7 +987,7 @@ public:
     ExceptionOr<void> setCaptionDisplayMode(const String&);
     String captionDisplayMode() const;
 #if ENABLE(VIDEO)
-    RefPtr<TextTrackCueGeneric> createGenericCue(double startTime, double endTime, const String& text);
+    TextTrackCueGeneric* createGenericCue(double startTime, double endTime, const String& text);
     NODELETE ExceptionOr<String> textTrackBCP47Language(TextTrack&);
     Ref<TimeRanges> createTimeRanges(Float32Array& startTimes, Float32Array& endTimes);
     double closestTimeToTimeRanges(double time, TimeRanges&);
@@ -985,8 +1002,8 @@ public:
 #endif
 
     ExceptionOr<Ref<DOMRect>> selectionBounds();
-    ExceptionOr<RefPtr<StaticRange>> selectedRange();
-    void setSelectionWithoutValidation(Ref<Node> baseNode, unsigned baseOffset, RefPtr<Node> extentNode, unsigned extentOffset);
+    ExceptionOr<StaticRange*> selectedRange();
+    void setSelectionWithoutValidation(Node& baseNode, unsigned baseOffset, Node* extentNode, unsigned extentOffset);
     void setSelectionFromNone();
 
 #if ENABLE(MEDIA_SOURCE)
@@ -1330,7 +1347,7 @@ public:
 
 #if ENABLE(IMAGE_ANALYSIS)
     void requestTextRecognition(Element&, Ref<VoidCallback>&&);
-    RefPtr<Element> textRecognitionCandidate() const;
+    Element* textRecognitionCandidate() const;
 #endif
 
     bool isSystemPreviewLink(Element&) const;
@@ -1411,7 +1428,7 @@ public:
 
 #if ENABLE(VIDEO)
     using PlaybackControlsPurpose = MediaElementSession::PlaybackControlsPurpose;
-    RefPtr<HTMLMediaElement> bestMediaElementForRemoteControls(PlaybackControlsPurpose);
+    HTMLMediaElement* bestMediaElementForRemoteControls(PlaybackControlsPurpose);
 
     // Same values as PlatformMediaSession::State, but re-declared to avoid redefinitions when linking
     // directly with libWebCore (e.g. with non-unified builds)
@@ -1431,7 +1448,7 @@ public:
 
 #if ENABLE(SPEECH_SYNTHESIS)
     NODELETE SpeechSynthesisUtterance* speechSynthesisUtteranceForCue(const VTTCue&);
-    ExceptionOr<RefPtr<VTTCue>> mediaElementCurrentlySpokenCue(HTMLMediaElement&);
+    ExceptionOr<VTTCue*> mediaElementCurrentlySpokenCue(HTMLMediaElement&);
 #endif
 
     bool elementIsActiveNowPlayingSession(HTMLMediaElement&) const;
@@ -1688,7 +1705,7 @@ public:
     bool appHighlightsVisible();
 #endif
 
-    Vector<Ref<AbstractRange>> textExtractionHighlightRanges() const;
+    Vector<GCPersistent<AbstractRange>> textExtractionHighlightRanges() const;
 
 #if ENABLE(WEBXR)
     ExceptionOr<Ref<WebXRTest>> xrTest();
@@ -1847,8 +1864,8 @@ public:
     unsigned numberOfHostedModelsInSpatialPortal(Element&);
     unsigned numberOfHostedPromotedChildrenInSpatialPortal(Element&);
     bool establishesSpatialPortal(Element&);
-    RefPtr<Element> spatialPortalAnchorForModel(HTMLModelElement&);
-    RefPtr<Element> spatialPortalAnchorForPromotedChild(Element&);
+    Element* spatialPortalAnchorForModel(HTMLModelElement&);
+    Element* spatialPortalAnchorForPromotedChild(Element&);
     std::optional<Vector<double>> spatialPortalResolvedTransform(Element&);
     String effectiveEnvironmentMap(Element&);
 #endif
@@ -1958,6 +1975,7 @@ private:
     RefPtr<MockMediaDeviceRouteController> m_mockMediaDeviceRouteController;
 #endif
     WeakHashSet<ReadableStream> m_observedLiveReadableStreams;
+    Vector<GCPersistent<GCTestObject>> m_pinnedGCTestObjects;
 };
 
 } // namespace WebCore

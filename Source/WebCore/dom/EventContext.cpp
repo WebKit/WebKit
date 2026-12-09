@@ -31,35 +31,38 @@
 #include "Document.h"
 #include "EventNames.h"
 #include "FocusEvent.h"
+#include "GCMember.h"
 #include "HTMLFieldSetElement.h"
 #include "HTMLFormElement.h"
 #include "LocalDOMWindow.h"
 #include "MouseEvent.h"
+#include "NodeLink.h"
 #include "TouchEvent.h"
-#include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(EventContext);
-
 void EventContext::handleLocalEvents(Event& event, EventInvokePhase phase) const
 {
-    event.setTarget(m_target.copyRef());
-    event.setCurrentTarget(m_currentTarget.copyRef(), m_currentTargetIsInShadowTree);
+    event.setTarget(m_target);
+
+    bool isNodeContextWithoutListeners = m_node && (m_type == Type::Normal || m_type == Type::MouseOrFocus)
+        && !m_contextNodeIsFormElement && !m_node->hasEventTargetData();
+    if (!isNodeContextWithoutListeners)
+        event.setCurrentTarget(m_currentTarget, m_currentTargetIsInShadowTree);
 
     if (m_relatedTargetIsSet) {
         ASSERT(!m_relatedTarget || isMouseOrFocusEventContext() || isWindowContext());
-        event.setRelatedTarget(m_relatedTarget.copyRef());
+        event.setRelatedTarget(m_relatedTarget);
     }
 
 #if ENABLE(TOUCH_EVENTS)
     if (m_type == Type::Touch) {
 
 #if ASSERT_ENABLED
-        auto checkReachability = [&](const Ref<TouchList>& touchList) {
-            size_t length = touchList->length();
+        auto checkReachability = [&](const TouchList& touchList) {
+            size_t length = touchList.length();
             for (size_t i = 0; i < length; ++i)
-                ASSERT(!isUnreachableNode(downcast<Node>(touchList->item(i)->target())));
+                ASSERT(!isUnreachableNode(downcast<Node>(touchList.item(i)->target())));
         };
         checkReachability(*m_touches);
         checkReachability(*m_targetTouches);
@@ -67,11 +70,14 @@ void EventContext::handleLocalEvents(Event& event, EventInvokePhase phase) const
 #endif
 
         auto& touchEvent = downcast<TouchEvent>(event);
-        touchEvent.setTouches(m_touches.get());
-        touchEvent.setTargetTouches(m_targetTouches.get());
-        touchEvent.setChangedTouches(m_changedTouches.get());
+        touchEvent.setTouches(m_touches);
+        touchEvent.setTargetTouches(m_targetTouches);
+        touchEvent.setChangedTouches(m_changedTouches);
     }
 #endif
+
+    if (isNodeContextWithoutListeners)
+        return;
 
     if (!m_node) {
         protect(currentTarget())->fireEventListeners(event, phase);
@@ -96,16 +102,16 @@ void EventContext::handleLocalEvents(Event& event, EventInvokePhase phase) const
     if (!m_node->hasEventTargetData())
         return;
 
-    protect(node())->fireEventListeners(event, phase);
+    node()->fireEventListeners(event, phase);
 }
 
 #if ENABLE(TOUCH_EVENTS)
 
 void EventContext::initializeTouchLists()
 {
-    m_touches = TouchList::create();
-    m_targetTouches = TouchList::create();
-    m_changedTouches = TouchList::create();
+    m_touches = &TouchList::create();
+    m_targetTouches = &TouchList::create();
+    m_changedTouches = &TouchList::create();
 }
 
 #endif // ENABLE(TOUCH_EVENTS)

@@ -57,9 +57,15 @@ void SMILTimeContainer::schedule(SVGSMILElement* animation, SVGElement* target, 
     ASSERT(target);
     ASSERT(animation->hasValidAttributeName());
 
-    ElementAttributePair key(target, attributeName);
-    auto& animations = m_scheduledAnimations.add(key, AnimationsVector()).iterator->value;
-    ASSERT(!animations.containsIf([&](auto& item) { return item.ptr() == animation; }));
+    auto& attributeMap = m_scheduledAnimations.ensure(*target, [] {
+        return AttributeAnimationsMap { };
+    }).iterator->value;
+    auto& animations = attributeMap.ensure(attributeName, [] {
+        return AnimationsVector { };
+    }).iterator->value;
+    ASSERT(!animations.containsIf([&](auto& item) {
+        return item.get() == animation;
+    }));
     animations.append(*animation);
 
     SMILTime nextFireTime = animation->nextProgressTime();
@@ -71,13 +77,24 @@ void SMILTimeContainer::unschedule(SVGSMILElement* animation, SVGElement* target
 {
     ASSERT(animation->timeContainer() == this);
 
-    ElementAttributePair key(target, attributeName);
-    auto it = m_scheduledAnimations.find(key);
-    ASSERT(it != m_scheduledAnimations.end());
-    if (it == m_scheduledAnimations.end())
+    auto targetIterator = m_scheduledAnimations.find(target);
+    ASSERT(targetIterator != m_scheduledAnimations.end());
+    if (targetIterator == m_scheduledAnimations.end())
         return;
-    bool wasRemoved = it->value.removeFirstMatching([&](auto& item) { return item.ptr() == animation; });
+    auto attributeIterator = targetIterator->value.find(attributeName);
+    ASSERT(attributeIterator != targetIterator->value.end());
+    if (attributeIterator == targetIterator->value.end())
+        return;
+    auto& animations = attributeIterator->value;
+    bool wasRemoved = animations.removeFirstMatching([&](auto& item) {
+        return item.get() == animation;
+    });
     ASSERT_UNUSED(wasRemoved, wasRemoved);
+    if (animations.isEmpty()) {
+        targetIterator->value.remove(attributeIterator);
+        if (targetIterator->value.isEmpty())
+            m_scheduledAnimations.remove(targetIterator);
+    }
 }
 
 void SMILTimeContainer::notifyIntervalsChanged()
@@ -89,7 +106,8 @@ void SMILTimeContainer::notifyIntervalsChanged()
 
 Seconds SMILTimeContainer::animationFrameDelay() const
 {
-    auto* page = m_ownerSVGElement->document().page();
+    auto* ownerSVGElement = m_ownerSVGElement.get();
+    auto* page = ownerSVGElement ? ownerSVGElement->document().page() : nullptr;
     if (!page)
         return SMILAnimationFrameDelay;
     return (page->isLowPowerModeEnabled() || page->isAggressiveThermalMitigationEnabled()) ? SMILAnimationFrameThrottledDelay : SMILAnimationFrameDelay;
@@ -116,9 +134,13 @@ bool SMILTimeContainer::isPaused() const
 
 bool SMILTimeContainer::hasAnimations() const
 {
-    for (auto& animations : m_scheduledAnimations.values()) {
-        if (!animations.isEmpty())
-            return true;
+    for (auto entry : m_scheduledAnimations) {
+        if (!entry.key.get())
+            continue;
+        for (auto& animations : entry.value.values()) {
+            if (!animations.isEmpty())
+                return true;
+        }
     }
     return false;
 }
@@ -231,6 +253,10 @@ void SMILTimeContainer::startTimer(SMILTime elapsed, SMILTime fireTime, SMILTime
 
 void SMILTimeContainer::timerFired()
 {
+    if (!m_ownerSVGElement.get()) {
+        m_timer.stop();
+        return;
+    }
     ASSERT(!!m_beginTime);
     ASSERT(!m_pauseTime);
     updateAnimations(elapsed());
@@ -240,8 +266,10 @@ void SMILTimeContainer::updateDocumentOrderIndexes()
 {
     unsigned timingElementCount = 0;
 
-    for (auto& smilElement : descendantsOfType<SVGSMILElement>(m_ownerSVGElement.get()))
-        smilElement.setDocumentOrderIndex(timingElementCount++);
+    if (auto* ownerSVGElement = m_ownerSVGElement.get()) {
+        for (auto& smilElement : descendantsOfType<SVGSMILElement>(*ownerSVGElement))
+            smilElement.setDocumentOrderIndex(timingElementCount++);
+    }
 
     m_documentOrderIndexesDirty = false;
 }
@@ -263,7 +291,7 @@ struct PriorityCompare {
     SMILTime m_elapsed;
 };
 
-void SMILTimeContainer::sortByPriority(AnimationsVector& animations, SMILTime elapsed)
+void SMILTimeContainer::sortByPriority(std::span<SVGSMILElement*> animations, SMILTime elapsed)
 {
     if (m_documentOrderIndexesDirty)
         updateDocumentOrderIndexes();
@@ -272,10 +300,19 @@ void SMILTimeContainer::sortByPriority(AnimationsVector& animations, SMILTime el
 
 void SMILTimeContainer::processScheduledAnimations(NOESCAPE const Function<void(SVGSMILElement&)>& callback)
 {
-    for (auto& animations : copyToVector(m_scheduledAnimations.values())) {
-        for (auto& weakAnimation : animations)
-            callback(protect(weakAnimation));
+    GCRootedVector<SVGSMILElement*> scheduledAnimations;
+    for (auto entry : m_scheduledAnimations) {
+        if (!entry.key.get())
+            continue;
+        for (auto& animations : entry.value.values()) {
+            for (auto& weakAnimation : animations) {
+                if (auto* animation = weakAnimation.get())
+                    scheduledAnimations.append(animation);
+            }
+        }
     }
+    for (auto* animation : scheduledAnimations)
+        callback(*animation);
 }
 
 void SMILTimeContainer::updateAnimations(SMILTime elapsed, bool seekToTime)
@@ -289,36 +326,49 @@ void SMILTimeContainer::updateAnimations(SMILTime elapsed, bool seekToTime)
 
     // One snapshot for the whole frame: progressing an animation can run script, which may
     // schedule() or unschedule() and invalidate m_scheduledAnimations. See webkit.org/b/212192.
-    auto scheduledAnimations = copyToVector(m_scheduledAnimations.values());
-
-    // Connect every animation before progressing any of them; connectConditions() can add instance
-    // times to another animation, but cannot run script, so the snapshot stays valid.
-    for (auto& animations : scheduledAnimations) {
-        for (Ref animation : animations) {
-            if (!animation->hasConditionsConnected())
-                animation->connectConditions();
+    GCRootedVector<SVGSMILElement*> scheduledAnimationsStorage;
+    Vector<std::pair<size_t, size_t>> scheduledAnimationRanges;
+    for (auto entry : m_scheduledAnimations) {
+        if (!entry.key.get())
+            continue;
+        for (auto& weakAnimations : entry.value.values()) {
+            size_t start = scheduledAnimationsStorage.size();
+            for (auto& weakAnimation : weakAnimations) {
+                if (auto* animation = weakAnimation.get())
+                    scheduledAnimationsStorage.append(animation);
+            }
+            if (scheduledAnimationsStorage.size() > start)
+                scheduledAnimationRanges.append({ start, scheduledAnimationsStorage.size() - start });
         }
     }
 
-    Vector<Ref<SVGSMILElement>> animationsToApply;
+    // Connect every animation before progressing any of them; connectConditions() can add instance
+    // times to another animation, but cannot run script, so the snapshot stays valid.
+    for (auto* animation : scheduledAnimationsStorage) {
+        if (!animation->hasConditionsConnected())
+            animation->connectConditions();
+    }
+
+    GCRootedVector<SVGSMILElement*> animationsToApply;
     SMILTime earliestFireTime = SMILTime::unresolved();
 
     // https://w3c.github.io/svgwg/svg2-draft/struct.html#ConditionalProcessing
     auto isDisabledByConditionalProcessing = [](const SVGSMILElement& animation) {
-        for (Ref element : lineageOfType<SVGElement>(animation)) {
-            if (!element->isValid())
+        for (auto& element : lineageOfType<SVGElement>(animation)) {
+            if (!element.isValid())
                 return true;
         }
         return false;
     };
 
-    for (auto& animations : scheduledAnimations) {
+    for (auto [start, count] : scheduledAnimationRanges) {
+        auto animations = scheduledAnimationsStorage.mutableSpan().subspan(start, count);
         // Advance every animation's current interval to `elapsed` before sorting. An animation
         // whose interval only restarts at (or before) the current time -- e.g. a sync-base
         // dependent that just gained a new, later begin time -- must be sorted using that new
         // interval, otherwise a lower-priority animation could incorrectly win the sandwich and
         // its result would be applied last.
-        for (Ref animation : animations)
+        for (auto* animation : animations)
             animation->updateIntervalForProgress(elapsed, seekToTime);
 
         // Sort according to priority. Elements with later begin time have higher priority.
@@ -327,24 +377,24 @@ void SMILTimeContainer::updateAnimations(SMILTime elapsed, bool seekToTime)
         // have higher priority.
         sortByPriority(animations, elapsed);
 
-        RefPtr<SVGSMILElement> firstAnimation;
-        for (Ref animation : animations) {
+        SVGSMILElement* firstAnimation = nullptr;
+        for (auto* animation : animations) {
             ASSERT(animation->timeContainer() == this);
             ASSERT(animation->targetElement());
             ASSERT(animation->hasValidAttributeName());
 
-            if (isDisabledByConditionalProcessing(animation))
+            if (isDisabledByConditionalProcessing(*animation))
                 continue;
 
             // Results are accumulated to the first animation that animates and contributes to a particular element/attribute pair.
             if (!firstAnimation) {
                 if (!animation->hasValidAttributeType())
                     continue;
-                firstAnimation = animation.copyRef();
+                firstAnimation = animation;
             }
 
             // This will calculate the contribution from the animation and add it to the resultsElement.
-            if (!animation->progress(elapsed, *firstAnimation, seekToTime) && firstAnimation == animation.ptr())
+            if (!animation->progress(elapsed, *firstAnimation, seekToTime) && firstAnimation == animation)
                 firstAnimation = nullptr;
 
             SMILTime nextFireTime = animation->nextProgressTime();
@@ -353,11 +403,11 @@ void SMILTimeContainer::updateAnimations(SMILTime elapsed, bool seekToTime)
         }
 
         if (firstAnimation)
-            animationsToApply.append(firstAnimation.releaseNonNull());
+            animationsToApply.append(firstAnimation);
     }
 
     // Apply results to target elements.
-    for (auto& animation : animationsToApply)
+    for (auto* animation : animationsToApply)
         animation->applyResultsToTarget();
 
     startTimer(elapsed, earliestFireTime, animationFrameDelay());

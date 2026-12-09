@@ -27,6 +27,7 @@
 #include "CommonAtomStrings.h"
 #include "ContainerNodeInlines.h"
 #include "ElementChildIteratorInlines.h"
+#include "JSSVGAnimateMotionElement.h"
 #include "LegacyRenderSVGResource.h"
 #include "PathTraversalState.h"
 #include "SVGElementTypeHelpers.h"
@@ -46,7 +47,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGAnimateMotionElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(SVGAnimateMotionElement);
     
 using namespace SVGNames;
 
@@ -57,14 +58,14 @@ inline SVGAnimateMotionElement::SVGAnimateMotionElement(const QualifiedName& tag
     ASSERT(hasTagName(animateMotionTag));
 }
 
-Ref<SVGAnimateMotionElement> SVGAnimateMotionElement::create(const QualifiedName& tagName, Document& document)
+SVGAnimateMotionElement& SVGAnimateMotionElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new SVGAnimateMotionElement(tagName, document));
+    return *new SVGAnimateMotionElement(tagName, document);
 }
 
 bool SVGAnimateMotionElement::hasValidAttributeType() const
 {
-    RefPtr targetElement = this->targetElement();
+    auto* targetElement = this->targetElement();
     if (!targetElement)
         return false;
 
@@ -128,8 +129,8 @@ void SVGAnimateMotionElement::updateAnimationPath()
     m_animationPath = Path();
     bool foundMPath = false;
 
-    for (Ref mPath : childrenOfType<SVGMPathElement>(*this)) {
-        if (RefPtr pathElement = mPath->pathElement()) {
+    for (auto& mPath : childrenOfType<SVGMPathElement>(*this)) {
+        if (auto* pathElement = mPath.pathElement()) {
             m_animationPath = pathFromGraphicsElement(*pathElement);
             foundMPath = true;
             break;
@@ -146,19 +147,19 @@ void SVGAnimateMotionElement::startAnimation()
 {
     if (!hasValidAttributeType())
         return;
-    RefPtr targetElement = this->targetElement();
+    auto* targetElement = this->targetElement();
     if (!targetElement)
         return;
-    if (auto* transform = targetElement->ensureSupplementalTransform())
+    if (auto transform = targetElement->ensureSupplementalTransform())
         transform->makeIdentity();
 }
 
 void SVGAnimateMotionElement::stopAnimation(SVGElement* targetElement)
 {
-    RefPtr target = targetElement;
+    auto* target = targetElement;
     if (!target)
         return;
-    if (auto* transform = target->ensureSupplementalTransform())
+    if (auto transform = target->ensureSupplementalTransform())
         transform->makeIdentity();
     applyResultsToTarget(*target);
 }
@@ -190,11 +191,11 @@ bool SVGAnimateMotionElement::setToAtEndOfDurationValue(const String& toAtEndOfD
 
 void SVGAnimateMotionElement::calculateAnimatedValue(float percentage, unsigned repeatCount)
 {
-    RefPtr targetElement = this->targetElement();
+    auto* targetElement = this->targetElement();
     if (!targetElement)
         return;
 
-    auto* transform = targetElement->ensureSupplementalTransform();
+    auto transform = targetElement->ensureSupplementalTransform();
     if (!transform)
         return;
 
@@ -267,24 +268,24 @@ void SVGAnimateMotionElement::applyResultsToTarget(SVGElement& targetElement)
 
     updateTargetElement(targetElement);
 
-    auto* targetSupplementalTransform = targetElement.ensureSupplementalTransform();
+    auto targetSupplementalTransform = targetElement.ensureSupplementalTransform();
     if (!targetSupplementalTransform)
         return;
 
     // ...except in case where we have additional instances in <use> trees.
-    for (auto& instance : copyToVectorOf<Ref<SVGElement>>(targetElement.instances())) {
-        auto* transform = instance->ensureSupplementalTransform();
+    for (auto* instance : targetElement.instances()) {
+        auto transform = instance->ensureSupplementalTransform();
         if (!transform || *transform == *targetSupplementalTransform)
             continue;
         *transform = *targetSupplementalTransform;
-        updateTargetElement(instance);
+        updateTargetElement(*instance);
     }
 }
 
 void SVGAnimateMotionElement::applyResultsToTarget()
 {
     // We accumulate to the target element transform list so there is not much to do here.
-    if (RefPtr targetElement = this->targetElement())
+    if (auto* targetElement = this->targetElement())
         applyResultsToTarget(*targetElement);
 }
 

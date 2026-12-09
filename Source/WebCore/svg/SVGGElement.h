@@ -27,11 +27,10 @@
 namespace WebCore {
 
 class SVGGElement final : public SVGGraphicsElement {
-    WTF_MAKE_TZONE_ALLOCATED(SVGGElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGGElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGGElement);
 public:
-    static Ref<SVGGElement> create(const QualifiedName&, Document&);
-    static Ref<SVGGElement> create(Document&);
+    static SVGGElement& create(const QualifiedName&, Document&);
+    static SVGGElement& create(Document&);
 
     using PropertyRegistry = SVGPropertyOwnerRegistry<SVGGElement, SVGGraphicsElement>;
 

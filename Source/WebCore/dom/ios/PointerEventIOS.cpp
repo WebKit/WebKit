@@ -53,30 +53,30 @@ static const AtomString& pointerEventType(PlatformTouchPoint::TouchPhaseType pha
     return nullAtom();
 }
 
-Ref<PointerEvent> PointerEvent::create(const PlatformTouchEvent& event, const Vector<Ref<PointerEvent>>& coalescedEvents, const Vector<Ref<PointerEvent>>& predictedEvents, unsigned index, bool isPrimary, Ref<WindowProxy>&& view, const DoublePoint& touchDelta)
+PointerEvent& PointerEvent::create(const PlatformTouchEvent& event, std::span<PointerEvent* const> coalescedEvents, std::span<PointerEvent* const> predictedEvents, unsigned index, bool isPrimary, Ref<WindowProxy>&& view, const DoublePoint& touchDelta)
 {
     const auto& type = pointerEventType(event.touchPhaseAtIndex(index));
 
-    return adoptRef(*new PointerEvent(type, event, coalescedEvents, predictedEvents, typeCanBubble(type), typeIsCancelable(type), index, isPrimary, WTF::move(view), touchDelta));
+    return *new PointerEvent(type, event, coalescedEvents, predictedEvents, typeCanBubble(type), typeIsCancelable(type), index, isPrimary, WTF::move(view), touchDelta);
 }
 
-Ref<PointerEvent> PointerEvent::create(const PlatformTouchEvent& event, const Vector<Ref<PointerEvent>>& coalescedEvents, const Vector<Ref<PointerEvent>>& predictedEvents, CanBubble canBubble, IsCancelable isCancelable, unsigned index, bool isPrimary, Ref<WindowProxy>&& view, const DoublePoint& touchDelta)
+PointerEvent& PointerEvent::create(const PlatformTouchEvent& event, std::span<PointerEvent* const> coalescedEvents, std::span<PointerEvent* const> predictedEvents, CanBubble canBubble, IsCancelable isCancelable, unsigned index, bool isPrimary, Ref<WindowProxy>&& view, const DoublePoint& touchDelta)
 {
     const auto& type = pointerEventType(event.touchPhaseAtIndex(index));
 
-    return adoptRef(*new PointerEvent(type, event, coalescedEvents, predictedEvents, canBubble, isCancelable, index, isPrimary, WTF::move(view), touchDelta));
+    return *new PointerEvent(type, event, coalescedEvents, predictedEvents, canBubble, isCancelable, index, isPrimary, WTF::move(view), touchDelta);
 }
 
-Ref<PointerEvent> PointerEvent::create(const AtomString& type, const PlatformTouchEvent& event, const Vector<Ref<PointerEvent>>& coalescedEvents, const Vector<Ref<PointerEvent>>& predictedEvents, unsigned index, bool isPrimary, Ref<WindowProxy>&& view, const DoublePoint& touchDelta)
+PointerEvent& PointerEvent::create(const AtomString& type, const PlatformTouchEvent& event, std::span<PointerEvent* const> coalescedEvents, std::span<PointerEvent* const> predictedEvents, unsigned index, bool isPrimary, Ref<WindowProxy>&& view, const DoublePoint& touchDelta)
 {
-    return adoptRef(*new PointerEvent(type, event, coalescedEvents, predictedEvents, typeCanBubble(type), typeIsCancelable(type), index, isPrimary, WTF::move(view), touchDelta));
+    return *new PointerEvent(type, event, coalescedEvents, predictedEvents, typeCanBubble(type), typeIsCancelable(type), index, isPrimary, WTF::move(view), touchDelta);
 }
 
 PointerEvent::PointerEvent(
     const AtomString& type,
     const PlatformTouchEvent& event,
-    const Vector<Ref<PointerEvent>>& coalescedEvents,
-    const Vector<Ref<PointerEvent>>& predictedEvents,
+    std::span<PointerEvent* const> coalescedEvents,
+    std::span<PointerEvent* const> predictedEvents,
     CanBubble canBubble,
     IsCancelable isCancelable,
     unsigned index,
@@ -117,9 +117,9 @@ PointerEvent::PointerEvent(
     , m_pointerType(event.touchTypeAtIndex(index) == PlatformTouchPoint::TouchType::Stylus ? penPointerEventType() : touchPointerEventType())
     , m_isPrimary(isPrimary)
     , m_fractionalCoordinatesAllowed(fractionalCoordinatesAllowedForType(type))
-    , m_coalescedEvents(coalescedEvents)
-    , m_predictedEvents(predictedEvents)
 {
+    m_coalescedEvents.set(*this, coalescedEvents);
+    m_predictedEvents.set(*this, predictedEvents);
     // The rotation angle is currently in the range
     // [-π, π). Convert it to range [0°, 359°]
     // and flip the direction to clockwise.

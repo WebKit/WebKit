@@ -69,7 +69,6 @@ Ref<CSSPositionTryRule> CSSPositionTryRule::create(StyleRulePositionTry& rule, C
 CSSPositionTryRule::CSSPositionTryRule(StyleRulePositionTry& rule, CSSStyleSheet* parent)
     : CSSRule(parent)
     , m_positionTryRule(rule)
-    , m_propertiesCSSOMWrapper(nullptr)
 {
 }
 
@@ -95,7 +94,7 @@ String CSSPositionTryRule::cssText() const
 void CSSPositionTryRule::reattach(StyleRuleBase& rule)
 {
     m_positionTryRule = downcast<StyleRulePositionTry>(rule);
-    if (RefPtr propertiesCSSOMWrapper = m_propertiesCSSOMWrapper)
+    if (auto* propertiesCSSOMWrapper = m_propertiesCSSOMWrapper.get())
         propertiesCSSOMWrapper->reattach(protect(protect(positionTryRule())->mutableProperties()));
 }
 
@@ -110,10 +109,11 @@ CSSPositionTryDescriptors& CSSPositionTryRule::style()
 {
     Ref mutableProperties = protect(positionTryRule())->mutableProperties();
 
-    if (!m_propertiesCSSOMWrapper)
-        lazyInitialize(m_propertiesCSSOMWrapper, CSSPositionTryDescriptors::create(mutableProperties.get(), *this));
-
-    return *m_propertiesCSSOMWrapper;
+    if (auto* wrapper = m_propertiesCSSOMWrapper.get())
+        return *wrapper;
+    auto& wrapper = CSSPositionTryDescriptors::create(mutableProperties.get(), *this);
+    m_propertiesCSSOMWrapper = &wrapper;
+    return wrapper;
 }
 
 } // namespace WebCore

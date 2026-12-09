@@ -28,6 +28,8 @@
 #include <WebCore/CSSParserContext.h>
 #include <WebCore/CanvasNoiseInjection.h>
 #include <WebCore/FloatRect.h>
+#include <WebCore/GCObject.h>
+#include <WebCore/GCPersistent.h>
 #include <WebCore/IntSize.h>
 #include <WebCore/PixelBuffer.h>
 #include <WebCore/TaskSource.h>
@@ -64,6 +66,7 @@ public:
 
 class CanvasBase : public AbstractRefCountedAndCanMakeWeakPtr<CanvasBase> {
 public:
+    void weakPtrFactoryDidCreateImpl() const { gcWeakPtrBaseDidCreateImpl(*this); }
     virtual ~CanvasBase();
 
     virtual bool isHTMLCanvasElement() const { return false; }
@@ -93,6 +96,7 @@ public:
 
     void addObserver(CanvasObserver&);
     void removeObserver(CanvasObserver&);
+    void observerDestroyedDuringGC(bool wasStyleCanvasImage);
     NODELETE bool hasObserver(CanvasObserver&) const;
     void notifyObserversContentsWillChange(const FloatRect&);
     void notifyObserversCanvasResized();
@@ -103,7 +107,7 @@ public:
     bool hasDisplayBufferObservers() const { return !m_displayBufferObservers.computeIsEmpty(); }
     bool hasObservers() const { return !m_observers.computeIsEmpty(); }
 
-    HashSet<Ref<Element>> cssCanvasClients() const;
+    HashSet<GCPersistent<Element>> cssCanvasClients() const;
 
     // Called before the canvas contents are updated, so that the observers and the pending
     // readback post-processing are notified of the area that is about to change.

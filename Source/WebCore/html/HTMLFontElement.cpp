@@ -29,6 +29,7 @@
 #include "CSSValueList.h"
 #include "CSSValuePool.h"
 #include "HTMLNames.h"
+#include "JSHTMLFontElement.h"
 #include "MutableStyleProperties.h"
 #include "NodeName.h"
 #include "StyleProperties.h"
@@ -39,7 +40,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLFontElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLFontElement);
 
 using namespace HTMLNames;
 
@@ -49,9 +50,9 @@ HTMLFontElement::HTMLFontElement(const QualifiedName& tagName, Document& documen
     ASSERT(hasTagName(fontTag));
 }
 
-Ref<HTMLFontElement> HTMLFontElement::create(const QualifiedName& tagName, Document& document)
+HTMLFontElement& HTMLFontElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new HTMLFontElement(tagName, document));
+    return *new HTMLFontElement(tagName, document);
 }
 
 // http://www.whatwg.org/specs/web-apps/current-work/multipage/rendering.html#fonts-and-colors

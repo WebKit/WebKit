@@ -33,6 +33,7 @@
 #include "EventNames.h"
 #include "FrameDestructionObserverInlines.h"
 #include "FrameSelection.h"
+#include "GCRootedContainers.h"
 #include "IntersectionObserverCallback.h"
 #include "IntersectionObserverEntry.h"
 #include "Logging.h"
@@ -68,18 +69,18 @@ private:
 
     bool hasCallback() const final { return true; }
 
-    CallbackResult<void> invoke(IntersectionObserver&, const Vector<Ref<IntersectionObserverEntry>>& entries, IntersectionObserver&) final
+    CallbackResult<void> invoke(IntersectionObserver&, const Vector<GCPersistent<IntersectionObserverEntry>>& entries, IntersectionObserver&) final
     {
         ASSERT(!entries.isEmpty());
 
         for (auto& entry : entries) {
-            if (RefPtr element = entry->target())
-                protect(element->document())->contentVisibilityDocumentState().updateViewportProximity(*element, entry->isIntersecting() ? ViewportProximity::Near : ViewportProximity::Far);
+            auto& element = entry->target();
+            element.document().contentVisibilityDocumentState()->updateViewportProximity(element, entry->isIntersecting() ? ViewportProximity::Near : ViewportProximity::Far);
         }
         return { };
     }
 
-    CallbackResult<void> invokeRethrowingException(IntersectionObserver& thisObserver, const Vector<Ref<IntersectionObserverEntry>>& entries, IntersectionObserver& observer) final
+    CallbackResult<void> invokeRethrowingException(IntersectionObserver& thisObserver, const Vector<GCPersistent<IntersectionObserverEntry>>& entries, IntersectionObserver& observer) final
     {
         return invoke(thisObserver, entries, observer);
     }
@@ -87,28 +88,28 @@ private:
 
 void ContentVisibilityDocumentState::observe(Element& element)
 {
-    Ref document = element.document();
-    auto& state = document->contentVisibilityDocumentState();
-    state.m_elementsWithRetainedRelevancy.remove(element);
-    if (RefPtr intersectionObserver = state.intersectionObserver(document))
+    auto& document = element.document();
+    auto state = document.contentVisibilityDocumentState();
+    state->m_elementsWithRetainedRelevancy.remove(element);
+    if (RefPtr intersectionObserver = state->intersectionObserver(document))
         intersectionObserver->observe(element);
 }
 
 void ContentVisibilityDocumentState::unobserve(Element& element)
 {
-    Ref document = element.document();
-    auto& state = document->contentVisibilityDocumentState();
-    if (RefPtr intersectionObserver = state.m_observer) {
+    auto& document = element.document();
+    auto state = document.contentVisibilityDocumentState();
+    if (RefPtr intersectionObserver = state->m_observer) {
         intersectionObserver->unobserve(element);
-        state.removeViewportProximity(element);
+        state->removeViewportProximity(element);
     }
     element.setContentRelevancy({ });
 }
 
 void ContentVisibilityDocumentState::rendererWillBeDestroyed(Element& element)
 {
-    Ref document = element.document();
-    if (!document->inRenderTreeUpdate() || !element.isConnected()) {
+    auto& document = element.document();
+    if (!document.inRenderTreeUpdate() || !element.isConnected()) {
         unobserve(element);
         return;
     }
@@ -118,24 +119,26 @@ void ContentVisibilityDocumentState::rendererWillBeDestroyed(Element& element)
     // so resetting the relevancy here would make the skipped state in that style disagree with the element's, and layout would skip
     // content that style considers relevant. Keep the relevancy until the update is done; finishRenderTreeUpdate() resets it for
     // elements that did not get a new content-visibility:auto renderer.
-    auto& state = document->contentVisibilityDocumentState();
-    if (RefPtr intersectionObserver = state.m_observer)
+    auto state = document.contentVisibilityDocumentState();
+    if (RefPtr intersectionObserver = state->m_observer)
         intersectionObserver->unobserve(element);
-    state.m_elementsWithRetainedRelevancy.add(element);
+    state->m_elementsWithRetainedRelevancy.add(element);
 }
 
 void ContentVisibilityDocumentState::finishRenderTreeUpdate()
 {
-    if (m_elementsWithRetainedRelevancy.isEmptyIgnoringNullReferences())
+    if (m_elementsWithRetainedRelevancy.computeIsEmpty())
         return;
 
-    Vector<Ref<Element>> elements;
-    for (Ref element : m_elementsWithRetainedRelevancy)
-        elements.append(WTF::move(element));
+    GCRootedVector<Element*> elements;
+    for (auto& weakElement : m_elementsWithRetainedRelevancy) {
+        if (auto* element = weakElement.get())
+            elements.append(element);
+    }
     m_elementsWithRetainedRelevancy.clear();
 
-    for (auto& element : elements) {
-        removeViewportProximity(element);
+    for (auto* element : elements) {
+        removeViewportProximity(*element);
         element->setContentRelevancy({ });
     }
 }
@@ -245,8 +248,8 @@ bool ContentVisibilityDocumentState::checkRelevancyOfContentVisibilityElement(El
 DidUpdateAnyContentRelevancy ContentVisibilityDocumentState::updateRelevancyOfContentVisibilityElements(OptionSet<ContentRelevancy> relevancyToCheck) const
 {
     auto didUpdateAnyContentRelevancy = DidUpdateAnyContentRelevancy::No;
-    for (Ref target : m_observer->observationTargets()) {
-        if (checkRelevancyOfContentVisibilityElement(target, relevancyToCheck))
+    for (auto& target : m_observer->observationTargets()) {
+        if (checkRelevancyOfContentVisibilityElement(*target, relevancyToCheck))
             didUpdateAnyContentRelevancy = DidUpdateAnyContentRelevancy::Yes;
     }
     return didUpdateAnyContentRelevancy;
@@ -256,20 +259,20 @@ HadInitialVisibleContentVisibilityDetermination ContentVisibilityDocumentState::
 {
     if (!m_observer)
         return HadInitialVisibleContentVisibilityDetermination::No;
-    Vector<Ref<Element>> elementsToCheck;
-    for (Ref target : m_observer->observationTargets()) {
-        bool checkForInitialDetermination = !m_elementViewportProximities.contains(target) && !target->isRelevantToUser();
+    GCRootedVector<Element*> elementsToCheck;
+    for (auto& target : m_observer->observationTargets()) {
+        bool checkForInitialDetermination = !m_elementViewportProximities.contains(target.get()) && !target->isRelevantToUser();
         if (checkForInitialDetermination)
-            elementsToCheck.append(target);
+            elementsToCheck.append(target.get());
     }
     auto hadInitialVisibleContentVisibilityDetermination = HadInitialVisibleContentVisibilityDetermination::No;
     if (!elementsToCheck.isEmpty()) {
-        Ref document = elementsToCheck.first()->document();
-        if (m_observer->updateObservations(*protect(document->frame())) == IntersectionObserver::NeedNotify::Yes)
+        auto& document = elementsToCheck.first()->document();
+        if (m_observer->updateObservations(*protect(document.frame())) == IntersectionObserver::NeedNotify::Yes)
             m_observer->notify();
 
-        for (auto& element : elementsToCheck) {
-            checkRelevancyOfContentVisibilityElement(element, { ContentRelevancy::OnScreen });
+        for (auto* element : elementsToCheck) {
+            checkRelevancyOfContentVisibilityElement(*element, { ContentRelevancy::OnScreen });
             if (element->isRelevantToUser())
                 hadInitialVisibleContentVisibilityDetermination = HadInitialVisibleContentVisibilityDetermination::Yes;
         }
@@ -284,10 +287,10 @@ void ContentVisibilityDocumentState::updateContentRelevancyForScrollIfNeeded(con
 {
     if (!m_observer)
         return;
-    auto findSkippedContentRoot = [](const Element& element) -> RefPtr<const Element> {
-        RefPtr<const Element> found;
+    auto findSkippedContentRoot = [](const Element& element) -> const Element* {
+        const Element* found = nullptr;
         if (CheckedPtr renderer = element.renderer(); renderer && renderer->isSkippedContent()) {
-            for (RefPtr candidate = element; candidate; candidate = candidate->parentElementInComposedTree()) {
+            for (const Element* candidate = &element; candidate; candidate = candidate->parentElementInComposedTree()) {
                 if (candidate->renderer() && candidate->renderStyle()->contentVisibility() == ContentVisibility::Auto)
                     found = candidate;
             }
@@ -295,14 +298,14 @@ void ContentVisibilityDocumentState::updateContentRelevancyForScrollIfNeeded(con
         return found;
     };
 
-    if (RefPtr scrollAnchorRoot = findSkippedContentRoot(scrollAnchor)) {
+    if (auto* scrollAnchorRoot = findSkippedContentRoot(scrollAnchor)) {
         updateViewportProximity(*scrollAnchorRoot, ViewportProximity::Near);
         // Proximity was forced Near out-of-band, so re-sync the observer to re-evaluate after the scroll.
         if (auto* observer = m_observer.get())
             observer->resetPreviousThresholdIndexForTarget(*scrollAnchorRoot);
         // Since we may not have determined initial visibility yet, force scheduling the content relevancy update.
-        protect(scrollAnchorRoot->document())->scheduleContentRelevancyUpdate(ContentRelevancy::OnScreen);
-        protect(scrollAnchorRoot->document())->updateRelevancyOfContentVisibilityElements();
+        scrollAnchorRoot->document().scheduleContentRelevancyUpdate(ContentRelevancy::OnScreen);
+        scrollAnchorRoot->document().updateRelevancyOfContentVisibilityElements();
     }
 }
 
@@ -314,7 +317,7 @@ void ContentVisibilityDocumentState::updateViewportProximity(const Element& elem
     // No need to schedule content relevancy update for first time call, since
     // that will be handled by determineInitialVisibleContentVisibility.
     if (!result.isNewEntry)
-        protect(element.document())->scheduleContentRelevancyUpdate(ContentRelevancy::OnScreen);
+        element.document().scheduleContentRelevancyUpdate(ContentRelevancy::OnScreen);
     result.iterator->value = viewportProximity;
 }
 
@@ -327,8 +330,8 @@ void ContentVisibilityDocumentState::updateAnimations(const Element& element, Is
 {
     if (wasSkipped == IsSkippedContent::No || becomesSkipped == IsSkippedContent::Yes)
         return;
-    for (auto& animation : WebAnimation::instances()) {
-        RefPtr styleOriginatedAnimation = dynamicDowncast<StyleOriginatedAnimation>(animation.get());
+    for (auto& weakAnimation : WebAnimation::instances()) {
+        auto* styleOriginatedAnimation = dynamicDowncast<StyleOriginatedAnimation>(weakAnimation.get());
         if (!styleOriginatedAnimation)
             continue;
         auto owningElement = styleOriginatedAnimation->owningElement();

@@ -44,10 +44,10 @@ void RenderSVGResourceLinearGradient::collectGradientAttributesIfNeeded()
     if (m_attributes.has_value())
         return;
 
-    Ref linearGradientElement = this->linearGradientElement();
+    auto& linearGradientElement = this->linearGradientElement();
 
     auto attributes = LinearGradientAttributes { };
-    if (linearGradientElement->collectGradientAttributes(attributes))
+    if (linearGradientElement.collectGradientAttributes(attributes))
         m_attributes = WTF::move(attributes);
 }
 
@@ -56,9 +56,9 @@ RefPtr<const Gradient> RenderSVGResourceLinearGradient::createGradient(const Sty
     if (!m_attributes)
         return nullptr;
 
-    Ref linearGradientElement = this->linearGradientElement();
-    auto startPoint = SVGLengthContext::resolvePoint(linearGradientElement.ptr(), m_attributes->gradientUnits(), m_attributes->x1(), m_attributes->y1());
-    auto endPoint = SVGLengthContext::resolvePoint(linearGradientElement.ptr(), m_attributes->gradientUnits(), m_attributes->x2(), m_attributes->y2());
+    auto& linearGradientElement = this->linearGradientElement();
+    auto startPoint = SVGLengthContext::resolvePoint(&linearGradientElement, m_attributes->gradientUnits(), m_attributes->x1(), m_attributes->y1());
+    auto endPoint = SVGLengthContext::resolvePoint(&linearGradientElement, m_attributes->gradientUnits(), m_attributes->x2(), m_attributes->y2());
 
     return Gradient::create(
         Gradient::LinearData { startPoint, endPoint },

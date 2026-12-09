@@ -81,7 +81,7 @@ static Path& sharedClipAllPath()
     return clipAllPath.get();
 }
 
-RefPtr<SVGGraphicsElement> RenderSVGResourceClipper::shouldApplyPathClipping() const
+SVGGraphicsElement* RenderSVGResourceClipper::shouldApplyPathClipping() const
 {
     if (currentClippingMode() == ClippingMode::MaskClipping)
         return nullptr;
@@ -90,7 +90,7 @@ RefPtr<SVGGraphicsElement> RenderSVGResourceClipper::shouldApplyPathClipping() c
     // caching it would run per shape per frame in animations (in scenes like MotionMark and Suits
     // about half the shapes are clip-pathed, thousands per frame).
     if (!m_cachedShouldApplyPathClippingResult)
-        m_cachedShouldApplyPathClippingResult = WeakPtr { protect(clipPathElement())->shouldApplyPathClipping() };
+        m_cachedShouldApplyPathClippingResult = GCWeak { clipPathElement().shouldApplyPathClipping() };
     return m_cachedShouldApplyPathClippingResult->get();
 }
 
@@ -251,7 +251,7 @@ bool RenderSVGResourceClipper::hitTestClipContent(const FloatRect& objectBoundin
 
     auto contentTransform = computeClipContentTransform(objectBoundingBox);
 
-    if (RefPtr graphicsElement = shouldApplyPathClipping()) {
+    if (auto* graphicsElement = shouldApplyPathClipping()) {
         CheckedRef clipRenderer = downcast<RenderSVGModelObject>(*graphicsElement->renderer());
         auto clipPathTransform = contentTransform;
         clipPathTransform.multiply(clipRenderer->computeClipChildUserSpaceTransform());
@@ -301,7 +301,7 @@ FloatRect RenderSVGResourceClipper::resourceBoundingBox(const RenderObject& obje
 
     SVGVisitedRendererTracking::Scope recursionScope(recursionTracking, *this);
 
-    auto clipContentRepaintRect = protect(clipPathElement())->calculateClipContentRepaintRect(repaintRectCalculation);
+    auto clipContentRepaintRect = clipPathElement().calculateClipContentRepaintRect(repaintRectCalculation);
     return computeClipContentTransform(targetBoundingBox).mapRect(clipContentRepaintRect);
 }
 
@@ -313,12 +313,12 @@ void RenderSVGResourceClipper::updateFromStyle()
 void RenderSVGResourceClipper::applyTransform(TransformationMatrix& transform, const Style::ComputedStyle& style, const FloatRect& boundingBox, OptionSet<Style::TransformResolverOption> options) const
 {
     ASSERT(pageSettings().layerBasedSVGEngineEnabled);
-    applySVGTransform(transform, protect(clipPathElement()), style, boundingBox, std::nullopt, std::nullopt, options);
+    applySVGTransform(transform, clipPathElement(), style, boundingBox, std::nullopt, std::nullopt, options);
 }
 
 bool RenderSVGResourceClipper::needsHasSVGTransformFlags() const
 {
-    return protect(clipPathElement())->hasTransformRelatedAttributes();
+    return clipPathElement().hasTransformRelatedAttributes();
 }
 
 void RenderSVGResourceClipper::invalidateCache()

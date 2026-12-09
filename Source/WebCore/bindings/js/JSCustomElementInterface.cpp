@@ -66,51 +66,51 @@ JSCustomElementInterface::JSCustomElementInterface(const QualifiedName& name, JS
 
 JSCustomElementInterface::~JSCustomElementInterface() = default;
 
-static RefPtr<Element> constructCustomElementSynchronously(Document&, VM&, JSGlobalObject&, JSObject* constructor, const AtomString& localName, ParserConstructElementWithEmptyStack);
+static Element* constructCustomElementSynchronously(Document&, VM&, JSGlobalObject&, JSObject* constructor, const AtomString& localName, ParserConstructElementWithEmptyStack);
 
-Ref<Element> JSCustomElementInterface::constructElementWithFallback(Document& document, CustomElementRegistry& registry, const AtomString& localName, ParserConstructElementWithEmptyStack parserConstructElementWithEmptyStack)
+Element& JSCustomElementInterface::constructElementWithFallback(Document& document, CustomElementRegistry& registry, const AtomString& localName, ParserConstructElementWithEmptyStack parserConstructElementWithEmptyStack)
 {
-    if (auto element = tryToConstructCustomElement(document, registry, localName, parserConstructElementWithEmptyStack))
-        return element.releaseNonNull();
+    if (auto* element = tryToConstructCustomElement(document, registry, localName, parserConstructElementWithEmptyStack))
+        return *element;
 
-    auto element = HTMLUnknownElement::create(QualifiedName(nullAtom(), localName, HTMLNames::xhtmlNamespaceURI), document);
-    element->setIsCustomElementUpgradeCandidate();
-    element->setIsFailedCustomElement();
+    auto& element = HTMLUnknownElement::create(QualifiedName(nullAtom(), localName, HTMLNames::xhtmlNamespaceURI), document);
+    element.setIsCustomElementUpgradeCandidate();
+    element.setIsFailedCustomElement();
     if (registry.isScoped())
         CustomElementRegistry::addToScopedCustomElementRegistryMap(element, registry);
 
     return element;
 }
 
-Ref<Element> JSCustomElementInterface::constructElementWithFallback(Document& document, CustomElementRegistry& registry, const QualifiedName& name)
+Element& JSCustomElementInterface::constructElementWithFallback(Document& document, CustomElementRegistry& registry, const QualifiedName& name)
 {
-    if (auto element = tryToConstructCustomElement(document, registry, name.localName(), ParserConstructElementWithEmptyStack::No)) {
+    if (auto* element = tryToConstructCustomElement(document, registry, name.localName(), ParserConstructElementWithEmptyStack::No)) {
         if (!name.prefix().isEmpty())
             element->setPrefixForCustomElementUpgrade(name.prefix());
-        return element.releaseNonNull();
+        return *element;
     }
 
-    auto element = HTMLUnknownElement::create(name, document);
-    element->setIsCustomElementUpgradeCandidate();
-    element->setIsFailedCustomElement();
+    auto& element = HTMLUnknownElement::create(name, document);
+    element.setIsCustomElementUpgradeCandidate();
+    element.setIsFailedCustomElement();
     if (registry.isScoped())
         CustomElementRegistry::addToScopedCustomElementRegistryMap(element, registry);
 
     return element;
 }
 
-Ref<HTMLElement> JSCustomElementInterface::createElement(Document& document)
+HTMLElement& JSCustomElementInterface::createElement(Document& document)
 {
     if (m_isFormAssociated) {
-        auto element = HTMLMaybeFormAssociatedCustomElement::create(m_name, document);
-        element->setInterfaceIsFormAssociated();
+        auto& element = HTMLMaybeFormAssociatedCustomElement::create(m_name, document);
+        element.setInterfaceIsFormAssociated();
         return element;
     }
 
     return HTMLElement::create(m_name, document);
 }
 
-RefPtr<Element> JSCustomElementInterface::tryToConstructCustomElement(Document& document, CustomElementRegistry& registry, const AtomString& localName, ParserConstructElementWithEmptyStack parserConstructElementWithEmptyStack)
+Element* JSCustomElementInterface::tryToConstructCustomElement(Document& document, CustomElementRegistry& registry, const AtomString& localName, ParserConstructElementWithEmptyStack parserConstructElementWithEmptyStack)
 {
     if (!canInvokeCallback())
         return nullptr;
@@ -131,7 +131,7 @@ RefPtr<Element> JSCustomElementInterface::tryToConstructCustomElement(Document& 
     auto* constructor = m_constructor.get();
     RefPtr previousRegistry = CustomElementRegistry::activeCustomElementConstructorRegistry(constructor);
     CustomElementRegistry::addToActiveCustomElementConstructorMap(constructor, registry);
-    RefPtr element = constructCustomElementSynchronously(document, vm, *lexicalGlobalObject, constructor, localName, parserConstructElementWithEmptyStack);
+    auto* element = constructCustomElementSynchronously(document, vm, *lexicalGlobalObject, constructor, localName, parserConstructElementWithEmptyStack);
     if (previousRegistry)
         CustomElementRegistry::addToActiveCustomElementConstructorMap(constructor, *previousRegistry);
     else
@@ -149,7 +149,7 @@ RefPtr<Element> JSCustomElementInterface::tryToConstructCustomElement(Document& 
 
 // https://dom.spec.whatwg.org/#concept-create-element
 // 6. 1. If the synchronous custom elements flag is set
-static RefPtr<Element> constructCustomElementSynchronously(Document& document, VM& vm, JSGlobalObject& lexicalGlobalObject, JSObject* constructor, const AtomString& localName, ParserConstructElementWithEmptyStack parserConstructElementWithEmptyStack)
+static Element* constructCustomElementSynchronously(Document& document, VM& vm, JSGlobalObject& lexicalGlobalObject, JSObject* constructor, const AtomString& localName, ParserConstructElementWithEmptyStack parserConstructElementWithEmptyStack)
 {
     auto scope = DECLARE_THROW_SCOPE(vm);
     auto constructData = JSC::getConstructData(constructor);
@@ -169,7 +169,7 @@ static RefPtr<Element> constructCustomElementSynchronously(Document& document, V
         document.performMicrotaskCheckpoint();
 
     ASSERT(!newElement.isEmpty());
-    RefPtr wrappedElement = JSHTMLElement::toWrapped(vm, newElement);
+    auto* wrappedElement = JSHTMLElement::toWrapped(vm, newElement);
     if (!wrappedElement) {
         throwTypeError(&lexicalGlobalObject, scope, "The result of constructing a custom element must be a HTMLElement"_s);
         return nullptr;
@@ -223,7 +223,7 @@ void JSCustomElementInterface::upgradeElement(Element& element)
     if (!m_constructor)
         return;
 
-    CheckedPtr context = scriptExecutionContext();
+    RefPtr context = scriptExecutionContext();
     if (!context)
         return;
     auto* globalObject = toJSDOMWindow(protect(downcast<Document>(*context).frame()), m_isolatedWorld);
@@ -281,7 +281,7 @@ void JSCustomElementInterface::upgradeElement(Element& element)
         return;
     }
 
-    CheckedPtr wrappedElement = JSElement::toWrapped(vm, returnedElement);
+    auto* wrappedElement = JSElement::toWrapped(vm, returnedElement);
     if (!wrappedElement || wrappedElement != &element) {
         element.clearReactionQueueFromFailedCustomElement();
         reportException(lexicalGlobalObject, createDOMException(lexicalGlobalObject, ExceptionCode::TypeError, "Custom element constructor returned a wrong element"_s));
@@ -301,7 +301,7 @@ void JSCustomElementInterface::invokeCallback(Element& element, JSObject* callba
     if (!canInvokeCallback())
         return;
 
-    CheckedPtr context = scriptExecutionContext();
+    RefPtr context = scriptExecutionContext();
     if (!context)
         return;
 

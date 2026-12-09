@@ -23,6 +23,7 @@
 #pragma once
 
 #include <WebCore/CollectionType.h>
+#include <WebCore/GCPersistent.h>
 
 namespace WebCore {
 
@@ -48,18 +49,24 @@ class HTMLImageElement;
 // The famous <table><tr><form><td> problem.
 
 class HTMLFormControlsCollection final : public CachedHTMLCollection<HTMLFormControlsCollection> {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLFormControlsCollection);
+    WEBCORE_MAKE_GC_ALLOCATED(HTMLFormControlsCollection);
 public:
-    static Ref<HTMLFormControlsCollection> create(ContainerNode&, CollectionType);
+    static HTMLFormControlsCollection& create(ContainerNode&, CollectionType);
     virtual ~HTMLFormControlsCollection();
 
     HTMLElement* item(unsigned offset) const override;
-    std::optional<Variant<Ref<RadioNodeList>, Ref<Element>>> namedItemOrItems(const AtomString&) const;
+    std::optional<Variant<GCPersistent<RadioNodeList>, GCPersistent<Element>>> namedItemOrItems(const AtomString&) const;
 
     NODELETE HTMLFormElement& ownerNode() const;
 
     // For CachedHTMLCollection.
     NODELETE HTMLElement* customElementAfter(Element*) const;
+
+    template<typename Visitor> void visitGCMembers(Visitor& visitor) const
+    {
+        CachedHTMLCollection::visitGCMembers(visitor);
+        m_cachedElement.visit(visitor, *this);
+    }
 
 private:
     explicit HTMLFormControlsCollection(ContainerNode&);
@@ -67,7 +74,7 @@ private:
     void invalidateCacheForDocument(Document&) override;
     void updateNamedElementCache() const override;
 
-    mutable CheckedPtr<Element> m_cachedElement;
+    mutable GCMember<Element> m_cachedElement;
     mutable unsigned m_cachedElementOffsetInArray { 0 };
 };
 

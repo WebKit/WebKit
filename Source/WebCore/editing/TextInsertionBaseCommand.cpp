@@ -35,8 +35,8 @@
 
 namespace WebCore {
 
-TextInsertionBaseCommand::TextInsertionBaseCommand(Ref<Document>&& document, EditAction editingAction)
-    : CompositeEditCommand(WTF::move(document), editingAction)
+TextInsertionBaseCommand::TextInsertionBaseCommand(Document& document, EditAction editingAction)
+    : CompositeEditCommand(document, editingAction)
 {
 }
 
@@ -60,12 +60,12 @@ String dispatchBeforeTextInsertedEvent(const String& text, const VisibleSelectio
         return text;
 
     String newText = text;
-    if (RefPtr startNode = selectionForInsertion.start().containerNode()) {
+    if (auto* startNode = selectionForInsertion.start().containerNode()) {
         if (startNode->rootEditableElement()) {
             // Send BeforeTextInsertedEvent. The event handler will update text if necessary.
-            Ref event = BeforeTextInsertedEvent::create(text);
-            protect(startNode->rootEditableElement())->dispatchEvent(event);
-            newText = event->text();
+            auto& event = BeforeTextInsertedEvent::create(text);
+            startNode->rootEditableElement()->dispatchEvent(event);
+            newText = event.text();
         }
     }
     return newText;
@@ -73,13 +73,13 @@ String dispatchBeforeTextInsertedEvent(const String& text, const VisibleSelectio
 
 bool canAppendNewLineFeedToSelection(const VisibleSelection& selection)
 {
-    RefPtr node = selection.rootEditableElement();
+    auto* node = selection.rootEditableElement();
     if (!node)
         return false;
     
-    Ref event = BeforeTextInsertedEvent::create("\n"_s);
+    auto& event = BeforeTextInsertedEvent::create("\n"_s);
     node->dispatchEvent(event);
-    return event->text().length();
+    return event.text().length();
 }
 
 }

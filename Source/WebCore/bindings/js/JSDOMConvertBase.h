@@ -33,6 +33,8 @@
 
 namespace WebCore {
 
+template<typename> class GCPersistent;
+
 // Conversion from JSValue -> Implementation
 template<typename IDL> struct Converter;
 
@@ -46,6 +48,7 @@ namespace Detail {
 
 template<typename T> inline T* CLANG_POINTER_CONVERSION getPtrOrRef(const T* p) { return const_cast<T*>(p); }
 template<typename T> inline T& CLANG_POINTER_CONVERSION getPtrOrRef(const T& p) { return const_cast<T&>(p); }
+template<typename T> inline T* CLANG_POINTER_CONVERSION getPtrOrRef(const GCPersistent<T>& p) { return p.get(); }
 template<typename T, typename PtrTraits, typename RefDerefTraits> inline T* CLANG_POINTER_CONVERSION getPtrOrRef(const RefPtr<T, PtrTraits, RefDerefTraits>& p) { return p.get(); }
 template<typename T, typename PtrTraits, typename RefDerefTraits> inline T& CLANG_POINTER_CONVERSION getPtrOrRef(const Ref<T, PtrTraits, RefDerefTraits>& p) { return p.get(); }
 template<typename T, typename WeakPtrImpl, typename PtrTraits> inline T* CLANG_POINTER_CONVERSION getPtrOrRef(const WeakPtr<T, WeakPtrImpl, PtrTraits>& p) { return p.get(); }

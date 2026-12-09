@@ -23,6 +23,7 @@
 #pragma once
 
 #include <WebCore/CachedResource.h>
+#include <WebCore/GCPersistent.h>
 #include <WebCore/SVGDocument.h>
 #include <WebCore/TextResourceDecoder.h>
 
@@ -45,7 +46,7 @@ private:
     const TextResourceDecoder* textResourceDecoder() const override { return m_decoder.get(); }
     void finishLoading(const FragmentedSharedBuffer*, const NetworkLoadMetrics&) override;
 
-    RefPtr<SVGDocument> m_document;
+    GCPersistent<SVGDocument> m_document;
     const RefPtr<TextResourceDecoder> m_decoder;
     const Ref<const Settings> m_settings;
 };

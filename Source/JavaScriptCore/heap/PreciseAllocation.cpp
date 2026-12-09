@@ -287,6 +287,9 @@ void PreciseAllocation::destroy()
 {
     AlignedMemoryAllocator* allocator = m_subspace->alignedMemoryAllocator();
     void* basePointer = this->basePointer();
+#if ASAN_ENABLED
+    __asan_unpoison_memory_region(cell(), m_cellSize);
+#endif
     this->~PreciseAllocation();
     allocator->freeMemory(basePointer);
 }

@@ -28,39 +28,45 @@
 #include "DOMRectReadOnly.h"
 #include "Element.h"
 #include "FloatRect.h"
+#include "GCAllocation.h"
+#include "GCMember.h"
+#include "GCObject.h"
 #include "ResizeObserverSize.h"
-#include <wtf/RefCounted.h>
-#include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
 class Element;
 class ResizeObserverSize;
 
-class ResizeObserverEntry : public RefCounted<ResizeObserverEntry> {
-    WTF_MAKE_TZONE_ALLOCATED_INLINE(ResizeObserverEntry);
+class ResizeObserverEntry final : public GCObject {
+    WEBCORE_MAKE_GC_ALLOCATED(ResizeObserverEntry);
 public:
-    static Ref<ResizeObserverEntry> create(Ref<Element>&& target, const FloatRect& contentRect, FloatSize borderBoxSize, FloatSize contentBoxSize)
+    using GCRootType = ResizeObserverEntry;
+
+    static ResizeObserverEntry& create(Element& target, const FloatRect& contentRect, FloatSize borderBoxSize, FloatSize contentBoxSize)
     {
-        return adoptRef(*new ResizeObserverEntry(WTF::move(target), contentRect, borderBoxSize, contentBoxSize));
+        return *new ResizeObserverEntry(target, contentRect, borderBoxSize, contentBoxSize);
     }
 
-    Element& target() const LIFETIME_BOUND { return m_target; }
+    Element& target() const LIFETIME_BOUND { return *m_target; }
     DOMRectReadOnly& contentRect() const LIFETIME_BOUND { return m_contentRect; }
 
     const Vector<Ref<ResizeObserverSize>>& borderBoxSize() const LIFETIME_BOUND { return m_borderBoxSizes; }
     const Vector<Ref<ResizeObserverSize>>& contentBoxSize() const LIFETIME_BOUND { return m_contentBoxSizes; }
 
+    template<typename Visitor> void visitGCMembers(Visitor& visitor) const { m_target.visit(visitor, *this); }
+
 private:
-    ResizeObserverEntry(Ref<Element>&& target, const FloatRect& contentRect, FloatSize borderBoxSize, FloatSize contentBoxSize)
-        : m_target(WTF::move(target))
+    ResizeObserverEntry(Element& target, const FloatRect& contentRect, FloatSize borderBoxSize, FloatSize contentBoxSize)
+        : m_target(*this, &target)
         , m_contentRect(DOMRectReadOnly::create(contentRect.x(), contentRect.y(), contentRect.width(), contentRect.height()))
         , m_borderBoxSizes({ ResizeObserverSize::create(borderBoxSize.width(), borderBoxSize.height()) })
         , m_contentBoxSizes({ ResizeObserverSize::create(contentBoxSize.width(), contentBoxSize.height()) })
     {
+        didConstructUnpinnedGCRoot(this);
     }
 
-    const Ref<Element> m_target;
+    GCMember<Element> m_target;
     const Ref<DOMRectReadOnly> m_contentRect;
     // The spec is designed to allow mulitple boxes for multicol scenarios, but for now these vectors only ever contain one entry.
     Vector<Ref<ResizeObserverSize>> m_borderBoxSizes;

@@ -79,7 +79,7 @@ void RenderVideo::willBeDestroyed()
 
 void RenderVideo::visibleInViewportStateChanged()
 {
-    protect(videoElement())->isVisibleInViewportChanged();
+    videoElement().isVisibleInViewportChanged();
 }
 
 IntSize RenderVideo::defaultSize()
@@ -89,7 +89,7 @@ IntSize RenderVideo::defaultSize()
 
 void RenderVideo::intrinsicSizeChanged()
 {
-    if (protect(videoElement())->shouldDisplayPosterImage()) {
+    if (videoElement().shouldDisplayPosterImage()) {
         RenderMedia::intrinsicSizeChanged();
         if (!styleImage()) {
             m_cachedImageSize = intrinsicSize();
@@ -110,7 +110,7 @@ bool RenderVideo::updateIntrinsicSize()
         return false;
 
     // Treat the media player's natural size as visually non-empty.
-    if (protect(videoElement())->readyState() >= HTMLMediaElementEnums::HAVE_METADATA)
+    if (videoElement().readyState() >= HTMLMediaElementEnums::HAVE_METADATA)
         incrementVisuallyNonEmptyPixelCountIfNeeded(roundedIntSize(size));
 
     if (size == intrinsicSize())
@@ -128,11 +128,11 @@ LayoutSize RenderVideo::calculateIntrinsicSizeInternal()
     // https://html.spec.whatwg.org/#the-video-element:dimension-attributes:~:text=The%20intrinsic%20width%20of%20a%20video%20element's%20playback%20area
     // If the video playback area is currently represented by the poster image,
     // the intrinsic width and height are that of the poster image.
-    Ref videoElement = this->videoElement();
-    RefPtr player = videoElement->player();
+    auto& videoElement = this->videoElement();
+    RefPtr player = videoElement.player();
 
     // Assume the intrinsic width is that of the video.
-    if (player && videoElement->readyState() >= HTMLVideoElement::HAVE_METADATA) {
+    if (player && videoElement.readyState() >= HTMLVideoElement::HAVE_METADATA) {
         LayoutSize size(player->naturalSize());
         if (!size.isEmpty())
             return size;
@@ -157,9 +157,9 @@ LayoutSize RenderVideo::calculateIntrinsicSize()
     // Determine what we should display: poster or video.
     // If the show-poster-flag is set (or there is no video frame to display) AND
     // there is a poster image, display the poster.
-    Ref videoElement = this->videoElement();
-    RefPtr player = videoElement->player();
-    bool shouldUsePoster = (videoElement->shouldDisplayPosterImage() || !player || !player->hasAvailableVideoFrame()) && hasPosterFrameSize();
+    auto& videoElement = this->videoElement();
+    RefPtr player = videoElement.player();
+    bool shouldUsePoster = (videoElement.shouldDisplayPosterImage() || !player || !player->hasAvailableVideoFrame()) && hasPosterFrameSize();
 
     if (shouldUsePoster) {
         auto cachedSize = m_cachedImageSize;
@@ -191,7 +191,7 @@ void RenderVideo::imageChanged(const Style::Image& image, const IntRect* rect)
     // Cache the image intrinsic size so we can continue to use it to draw the image correctly
     // even if we know the video intrinsic size but aren't able to draw video frames yet
     // (we don't want to scale the poster to the video size without keeping aspect ratio).
-    if (protect(videoElement())->shouldDisplayPosterImage())
+    if (videoElement().shouldDisplayPosterImage())
         m_cachedImageSize = intrinsicSize();
 
     // The intrinsic size is now that of the image, but in case we already had the
@@ -202,22 +202,22 @@ void RenderVideo::imageChanged(const Style::Image& image, const IntRect* rect)
 
 LayoutSize RenderVideo::posterAwareIntrinsicSize() const
 {
-    if (protect(videoElement())->shouldDisplayPosterImage())
+    if (videoElement().shouldDisplayPosterImage())
         return m_cachedImageSize;
     return intrinsicSize();
 }
 
 NaturalDimensions RenderVideo::zoomedNaturalDimensions() const
 {
-    if (protect(videoElement())->shouldDisplayPosterImage())
+    if (videoElement().shouldDisplayPosterImage())
         return RenderImage::zoomedNaturalDimensions();
     return NaturalDimensions::fixed(FloatSize { intrinsicSize() });
 }
 
 IntRect RenderVideo::videoBox() const
 {
-    Ref videoElement = this->videoElement();
-    RefPtr mediaPlayer = videoElement->player();
+    auto& videoElement = this->videoElement();
+    RefPtr mediaPlayer = videoElement.player();
     if (mediaPlayer && mediaPlayer->shouldIgnoreIntrinsicSize())
         return snappedIntRect(contentBoxRect());
 
@@ -229,7 +229,7 @@ IntRect RenderVideo::videoBox() const
     // full/natural content while the animation still anchors on the cropped inline geometry.
     if (isBypassingObjectViewBoxForPictureInPicture())
         return snappedIntRect(LayoutRect(LayoutPoint(), intrinsicSize));
-    if (!style().objectViewBox().isNone() && videoElement->isFullscreen() && !videoElement->isChangingVideoFullscreenMode())
+    if (!style().objectViewBox().isNone() && videoElement.isFullscreen() && !videoElement.isChangingVideoFullscreenMode())
         return snappedIntRect(contentBoxRect());
 
     return snappedIntRect(replacedContentRect());
@@ -239,23 +239,23 @@ bool RenderVideo::isBypassingObjectViewBoxForPictureInPicture() const
 {
     if (style().objectViewBox().isNone())
         return false;
-    Ref videoElement = this->videoElement();
-    return videoElement->isFullscreen() && !videoElement->isChangingVideoFullscreenMode()
-        && videoElement->fullscreenMode() == HTMLMediaElementEnums::VideoFullscreenModePictureInPicture;
+    auto& videoElement = this->videoElement();
+    return videoElement.isFullscreen() && !videoElement.isChangingVideoFullscreenMode()
+        && videoElement.fullscreenMode() == HTMLMediaElementEnums::VideoFullscreenModePictureInPicture;
 }
 
 std::optional<LayoutRect> RenderVideo::objectFitContentsRectForFullscreenCompositing(const LayoutRect& dest) const
 {
-    Ref videoElement = this->videoElement();
+    auto& videoElement = this->videoElement();
     // Deliberately not gated on !isChangingVideoFullscreenMode(): dest (from videoBox()) is
     // screen-shaped throughout the transition too, since the :fullscreen UA stylesheet resizes
     // the box synchronously on request, well before the transition animation finishes. Applying
     // this same fit math throughout (rather than only once settled) keeps the crop's framing
     // consistent across the transition, avoiding a jump to a differently-shaped crop the moment
     // the transition ends.
-    if (!videoElement->isFullscreen())
+    if (!videoElement.isFullscreen())
         return std::nullopt;
-    if (videoElement->fullscreenMode() == HTMLMediaElementEnums::VideoFullscreenModePictureInPicture)
+    if (videoElement.fullscreenMode() == HTMLMediaElementEnums::VideoFullscreenModePictureInPicture)
         return std::nullopt;
 
     // Fill doesn't need a bespoke uniform scale here: the plain per-axis stretch mapping
@@ -323,8 +323,8 @@ LayoutRect RenderVideo::inlineVideoBox() const
     // inlineVideoFrame()), which is queried while fullscreenMode() already/still
     // reports the target mode, and must reflect where the video sits when displayed
     // inline (i.e. cropped), not the fullscreen/PiP steady-state display box.
-    Ref videoElement = this->videoElement();
-    RefPtr mediaPlayer = videoElement->player();
+    auto& videoElement = this->videoElement();
+    RefPtr mediaPlayer = videoElement.player();
     if (mediaPlayer && mediaPlayer->shouldIgnoreIntrinsicSize())
         return contentBoxRect();
 
@@ -359,7 +359,7 @@ IntRect RenderVideo::videoBoxInMainFrameView() const
 
 bool RenderVideo::shouldDisplayVideo() const
 {
-    return !protect(videoElement())->shouldDisplayPosterImage();
+    return !videoElement().shouldDisplayPosterImage();
 }
 
 bool RenderVideo::failedToLoadPosterImage() const
@@ -371,10 +371,10 @@ void RenderVideo::paintReplaced(PaintInfo& paintInfo, const LayoutPoint& paintOf
 {
     ASSERT(!isSkippedContentRoot(*this));
 
-    Ref videoElement = this->videoElement();
+    auto& videoElement = this->videoElement();
     Ref page = this->page();
-    RefPtr mediaPlayer = videoElement->player();
-    bool displayingPoster = videoElement->shouldDisplayPosterImage();
+    RefPtr mediaPlayer = videoElement.player();
+    bool displayingPoster = videoElement.shouldDisplayPosterImage();
     GraphicsContext& context = paintInfo.context();
 
     if (!displayingPoster && !mediaPlayer) {
@@ -406,7 +406,7 @@ void RenderVideo::paintReplaced(PaintInfo& paintInfo, const LayoutPoint& paintOf
     if (paintInfo.phase == PaintPhase::Foreground) {
         page->addRelevantRepaintedObject(*this, rect);
         if (displayingPoster && !context.paintingDisabled())
-            protect(document())->didPaintImage(videoElement.get(), protect(styleImage()), videoBoxRect);
+            document().didPaintImage(videoElement, protect(styleImage()), videoBoxRect);
     }
 
     if (context.detectingContentfulPaint()) {
@@ -424,19 +424,19 @@ void RenderVideo::paintReplaced(PaintInfo& paintInfo, const LayoutPoint& paintOf
 
     // Painting contents during fullscreen playback causes stutters on iOS when the device is rotated.
     // https://bugs.webkit.org/show_bug.cgi?id=142097
-    if (videoElement->supportsAcceleratedRendering() && videoElement->isFullscreen())
+    if (videoElement.supportsAcceleratedRendering() && videoElement.isFullscreen())
         return;
 
     // Avoid unnecessary paints by skipping software painting if
     // the renderer is accelerated, and the paint operation does
     // not flatten compositing layers and is not snapshotting.
     if (hasAcceleratedCompositing()
-        && videoElement->supportsAcceleratedRendering()
+        && videoElement.supportsAcceleratedRendering()
         && !paintInfo.paintBehavior.contains(PaintBehavior::FlattenCompositingLayers)
         && !paintInfo.paintBehavior.contains(PaintBehavior::Snapshotting))
         return;
 
-    videoElement->paint(context, paintRect);
+    videoElement.paint(context, paintRect);
 }
 
 void RenderVideo::layout()
@@ -454,12 +454,12 @@ NODELETE HTMLVideoElement& RenderVideo::videoElement() const
 
 RefPtr<ShareableBitmap> RenderVideo::createShareableBitmap(const CreateShareableBitmapFromImageOptions&) const
 {
-    return protect(videoElement())->bitmapImageForCurrentTimeSync();
+    return videoElement().bitmapImageForCurrentTimeSync();
 }
 
 Ref<NativePromise<Ref<ShareableBitmap>, void>> RenderVideo::createShareableBitmapAsync(const CreateShareableBitmapFromImageOptions&) const
 {
-    return protect(videoElement())->bitmapImageForCurrentTime();
+    return videoElement().bitmapImageForCurrentTime();
 }
 
 void RenderVideo::videoElementChanged()
@@ -476,12 +476,12 @@ bool RenderVideo::updatePlayer()
     auto intrinsicSizeChanged = updateIntrinsicSize();
     ASSERT(!intrinsicSizeChanged || !view().frameView().layoutContext().isInRenderTreeLayout());
 
-    Ref videoElement = this->videoElement();
-    RefPtr mediaPlayer = videoElement->player();
+    auto& videoElement = this->videoElement();
+    RefPtr mediaPlayer = videoElement.player();
     if (!mediaPlayer)
         return intrinsicSizeChanged;
 
-    if (videoElement->inActiveDocument())
+    if (videoElement.inActiveDocument())
         contentChanged(ContentChangeType::Video);
 
     // Keep in sync with RenderLayerBacking::updateVideoGravity()'s object-view-box handling:
@@ -492,7 +492,7 @@ bool RenderVideo::updatePlayer()
     // MediaPlayerPrivateAVFoundationObjC::updateVideoLayerGravity()) would race against, and
     // briefly override, the correct Resize gravity for any non-Fill object-fit value.
     bool shouldMaintainAspectRatio = style().objectViewBox().isNone() && style().objectFit() != ObjectFit::Fill;
-    videoElement->updateMediaPlayer(videoBox().size(), shouldMaintainAspectRatio);
+    videoElement.updateMediaPlayer(videoBox().size(), shouldMaintainAspectRatio);
     return intrinsicSizeChanged;
 }
 
@@ -508,12 +508,12 @@ LayoutUnit RenderVideo::minimumReplacedHeight() const
 
 bool RenderVideo::supportsAcceleratedRendering() const
 {
-    return protect(videoElement())->supportsAcceleratedRendering();
+    return videoElement().supportsAcceleratedRendering();
 }
 
 void RenderVideo::acceleratedRenderingStateChanged()
 {
-    protect(videoElement())->acceleratedRenderingStateChanged();
+    videoElement().acceleratedRenderingStateChanged();
 }
 
 bool RenderVideo::requiresImmediateCompositing() const
@@ -524,8 +524,8 @@ bool RenderVideo::requiresImmediateCompositing() const
 
 bool RenderVideo::foregroundIsKnownToBeOpaqueInRect(const LayoutRect& localRect, unsigned maxDepthToTest) const
 {
-    Ref videoElement = this->videoElement();
-    if (videoElement->shouldDisplayPosterImage())
+    auto& videoElement = this->videoElement();
+    if (videoElement.shouldDisplayPosterImage())
         return RenderImage::foregroundIsKnownToBeOpaqueInRect(localRect, maxDepthToTest);
 
     if (!videoBox().contains(enclosingIntRect(localRect)))
@@ -536,7 +536,7 @@ bool RenderVideo::foregroundIsKnownToBeOpaqueInRect(const LayoutRect& localRect,
     if (!objectViewBoxIsContainedWithinNaturalSize())
         return false;
 
-    if (RefPtr player = videoElement->player())
+    if (RefPtr player = videoElement.player())
         return !player->videoFrameHasAlpha() && player->hasAvailableVideoFrame();
 
     return false;
@@ -556,7 +556,7 @@ bool RenderVideo::hasPosterFrameSize() const
     // so that contain: inline-size could affect the intrinsic size, which should be 0 x block-size.
     if (shouldApplyInlineSizeContainment())
         isEmpty = isHorizontalWritingMode() ? !m_cachedImageSize.height() : !m_cachedImageSize.width();
-    return protect(videoElement())->shouldDisplayPosterImage() && !isEmpty && !imageErrorOccurred();
+    return videoElement().shouldDisplayPosterImage() && !isEmpty && !imageErrorOccurred();
 }
 
 bool RenderVideo::hasDefaultObjectSize() const

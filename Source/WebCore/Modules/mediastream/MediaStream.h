@@ -50,7 +50,7 @@ class Document;
 class MediaSessionManagerInterface;
 
 class MediaStream final
-    : public EventTarget
+    : public ScriptWrappableEventTarget
     , public ActiveDOMObject
     , public MediaStreamPrivateObserver
     , private MediaCanStartListener
@@ -61,7 +61,7 @@ class MediaStream final
     WTF_MAKE_TZONE_ALLOCATED_EXPORT(MediaStream, WEBCORE_EXPORT);
 public:
     void ref() const final { RefCounted::ref(); }
-    void deref() const final { RefCounted::deref(); }
+    WEBCORE_EXPORT void deref() const final;
 
     static Ref<MediaStream> create(Document&);
     static Ref<MediaStream> create(Document&, MediaStream&);

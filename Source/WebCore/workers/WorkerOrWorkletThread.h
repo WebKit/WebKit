@@ -38,6 +38,10 @@
 #include <wtf/Threading.h>
 #include <wtf/threads/BinarySemaphore.h>
 
+namespace JSC {
+class VM;
+}
+
 namespace WTF {
 class Thread;
 }
@@ -96,6 +100,8 @@ public:
     virtual bool isSharedWorkerThread() const { return false; }
     virtual bool isAudioWorkletThread() const { return false; }
 
+    void releaseVM();
+
 protected:
     explicit WorkerOrWorkletThread(const String& inspectorIdentifier, WorkerThreadMode = WorkerThreadMode::CreateNewThread);
     void workerOrWorkletThread();
@@ -113,6 +119,7 @@ private:
     String m_inspectorIdentifier;
     Lock m_threadCreationAndGlobalScopeLock;
     RefPtr<WorkerOrWorkletGlobalScope> m_globalScope;
+    RefPtr<JSC::VM> m_vm;
     const RefPtr<Thread> m_thread;
     const UniqueRef<WorkerRunLoop> m_runLoop;
     Function<void(const String&)> m_evaluateCallback;

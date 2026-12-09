@@ -28,21 +28,22 @@
 
 #if ENABLE(DOCUMENT_PIP)
 
+#include "JSDocumentPictureInPictureEvent.h"
 #include "WindowProxy.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(DocumentPictureInPictureEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(DocumentPictureInPictureEvent);
 
-Ref<DocumentPictureInPictureEvent> DocumentPictureInPictureEvent::create(const AtomString& type, Init&& init, IsTrusted isTrusted)
+DocumentPictureInPictureEvent& DocumentPictureInPictureEvent::create(const AtomString& type, Init&& init, IsTrusted isTrusted)
 {
-    return adoptRef(*new DocumentPictureInPictureEvent(type, WTF::move(init), isTrusted));
+    return *new DocumentPictureInPictureEvent(type, WTF::move(init), isTrusted);
 }
 
 DocumentPictureInPictureEvent::DocumentPictureInPictureEvent(const AtomString& type, Init&& init, IsTrusted isTrusted)
     : Event(EventInterfaceType::DocumentPictureInPictureEvent, type, init, isTrusted)
-    , m_window(WTF::move(init.window))
+    , m_window(*this, init.window.ptr())
 {
 }
 

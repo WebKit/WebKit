@@ -40,7 +40,7 @@
 #import <WebCore/WebScriptObjectPrivate.h>
 #import <wtf/GetPtr.h>
 
-#define IMPL protect(reinterpret_cast<WebCore::NodeIterator*>(_internal))
+#define IMPL reinterpret_cast<WebCore::NodeIterator*>(_internal)
 
 @implementation DOMNodeIterator
 
@@ -51,7 +51,7 @@
 
     if (_internal) {
         [self detach];
-        IMPL->deref();
+        releaseDOMGCObject(_internal);
     };
     [super dealloc];
 }
@@ -130,7 +130,7 @@ SUPPRESS_NODELETE DOMNodeIterator *kit(WebCore::NodeIterator* value)
         return wrapper.autorelease();
     auto wrapper = adoptNS([[DOMNodeIterator alloc] _init]);
     wrapper->_internal = reinterpret_cast<DOMObjectInternal*>(value);
-    value->ref();
+    retainDOMGCObject(value, *value);
     addDOMWrapper(wrapper.get(), value);
     return wrapper.autorelease();
 }

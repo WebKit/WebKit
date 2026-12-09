@@ -66,7 +66,7 @@ unsigned HashMapStylePropertyMapReadOnly::size() const
 
 auto HashMapStylePropertyMapReadOnly::entries(ScriptExecutionContext* context) const -> Vector<StylePropertyMapEntry>
 {
-    RefPtr document = context ? documentFromContext(*context) : nullptr;
+    auto* document = context ? documentFromContext(*context) : nullptr;
     if (!document)
         return { };
 

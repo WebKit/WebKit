@@ -31,6 +31,7 @@
 #include "Element.h"
 #include "Event.h"
 #include "EventInit.h"
+#include "GCPersistent.h"
 #include "JSValueInWrappedObject.h"
 #include "LocalDOMWindowProperty.h"
 #include "NavigateEventIdentifier.h"
@@ -59,7 +60,7 @@ enum class FocusDidChange : bool {
 };
 
 class NavigateEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(NavigateEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(NavigateEvent);
 public:
     struct Init : EventInit {
         NavigationNavigationType navigationType { NavigationNavigationType::Push };
@@ -72,7 +73,7 @@ public:
         String downloadRequest;
         JSC::JSValue info;
         bool hasUAVisualTransition { false };
-        RefPtr<Element> sourceElement;
+        GCPersistent<Element> sourceElement;
     };
 
     enum class NavigationFocusReset : bool {
@@ -92,8 +93,8 @@ public:
         std::optional<NavigationScrollBehavior> scroll;
     };
 
-    static Ref<NavigateEvent> create(JSC::JSGlobalObject&, const AtomString& type, Init&&);
-    static Ref<NavigateEvent> create(RefPtr<DOMWrapperWorld>&&, const AtomString& type, Init&&, AbortController*);
+    static NavigateEvent& create(JSC::JSGlobalObject&, const AtomString& type, Init&&);
+    static NavigateEvent& create(RefPtr<DOMWrapperWorld>&&, const AtomString& type, Init&&, AbortController*);
 
     NavigateEventIdentifier identifier() const { return m_identifier; }
     NavigationNavigationType navigationType() const { return m_navigationType; }
@@ -104,6 +105,7 @@ public:
     bool hasUAVisualTransition() const { return m_hasUAVisualTransition; }
     NavigationDestination& destination() LIFETIME_BOUND { return m_destination; }
     AbortSignal& signal() LIFETIME_BOUND { return m_signal; }
+    AbortSignal* signalForGCThread() const { return const_cast<AbortSignal*>(m_signal.ptrAllowingHashTableEmptyValue()); }
     DOMFormData* formData() LIFETIME_BOUND { return m_formData.get(); }
     String downloadRequest() { return m_downloadRequest; }
     NODELETE JSC::JSValue info();
@@ -124,6 +126,12 @@ public:
     Vector<Ref<NavigationInterceptHandler>>& handlers() LIFETIME_BOUND { return m_handlers; }
     Vector<Ref<NavigationPrecommitHandler>>& precommitHandlers() LIFETIME_BOUND { return m_precommitHandlers; }
 
+    template<typename Visitor> void visitGCMembers(Visitor& visitor) const
+    {
+        Event::visitGCMembers(visitor);
+        m_sourceElement.visit(visitor, *this);
+    }
+
 private:
     NavigateEvent(JSC::JSGlobalObject&, const AtomString& type, Init&&, EventIsTrusted, AbortController*);
     NavigateEvent(RefPtr<DOMWrapperWorld>&&, const AtomString& type, Init&&, EventIsTrusted, AbortController*);
@@ -140,7 +148,7 @@ private:
     Vector<Ref<NavigationInterceptHandler>> m_handlers;
     Vector<Ref<NavigationPrecommitHandler>> m_precommitHandlers;
     JSValueInWrappedObject m_info;
-    const RefPtr<Element> m_sourceElement;
+    GCMember<Element> m_sourceElement;
     bool m_canIntercept { false };
     bool m_userInitiated { false };
     bool m_hashChange { false };

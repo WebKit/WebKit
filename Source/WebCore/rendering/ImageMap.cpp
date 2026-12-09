@@ -90,9 +90,9 @@ bool ImageMap::operator==(const ImageMap& other) const
     return m_areas == other.m_areas;
 }
 
-RefPtr<HTMLAreaElement> ImageMap::areaAt(const LayoutPoint& location) const
+HTMLAreaElement* ImageMap::areaAt(const LayoutPoint& location) const
 {
-    RefPtr<HTMLAreaElement> defaultArea;
+    HTMLAreaElement* defaultArea = nullptr;
     for (auto& area : borrow(m_areas)) {
         if (area.shape.isDefault()) {
             if (!defaultArea)

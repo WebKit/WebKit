@@ -28,6 +28,7 @@
 #include <WebCore/CachedResource.h>
 #include <WebCore/ContentSecurityPolicy.h>
 #include <WebCore/Element.h>
+#include <WebCore/GCPersistent.h>
 #include <WebCore/ResourceLoadPriority.h>
 #include <WebCore/ResourceLoaderOptions.h>
 #include <WebCore/ResourceRequest.h>
@@ -122,7 +123,7 @@ private:
     String m_charset;
     ResourceLoaderOptions m_options;
     std::optional<ResourceLoadPriority> m_internalPriority;
-    RefPtr<Element> m_initiatorElement;
+    GCPersistent<Element> m_initiatorElement;
     AtomString m_initiatorType;
     RefPtr<SecurityOrigin> m_origin;
     String m_fragmentIdentifier;

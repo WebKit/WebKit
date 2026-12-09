@@ -140,7 +140,7 @@ void AXObjectCache::frameLoadingEventPlatformNotification(RenderView* renderView
         return;
 
     RefPtr axWebArea = getOrCreate(*renderView);
-    RefPtr document = axWebArea ? axWebArea->document() : nullptr;
+    auto* document = axWebArea ? axWebArea->document() : nullptr;
     if (!document)
         return;
 

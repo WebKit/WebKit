@@ -24,11 +24,12 @@
 #include "HTMLDListElement.h"
 
 #include "HTMLNames.h"
+#include "JSHTMLDListElement.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLDListElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLDListElement);
 
 using namespace HTMLNames;
 
@@ -38,9 +39,9 @@ inline HTMLDListElement::HTMLDListElement(const QualifiedName& tagName, Document
     ASSERT(hasTagName(dlTag));
 }
 
-Ref<HTMLDListElement> HTMLDListElement::create(const QualifiedName& tagName, Document& document)
+HTMLDListElement& HTMLDListElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new HTMLDListElement(tagName, document));
+    return *new HTMLDListElement(tagName, document);
 }
 
 HTMLDListElement::~HTMLDListElement() = default;

@@ -31,7 +31,7 @@
 namespace WebCore {
 
 class StyleOriginatedAnimationEvent : public AnimationEventBase {
-    WTF_MAKE_TZONE_ALLOCATED(StyleOriginatedAnimationEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(StyleOriginatedAnimationEvent);
 public:
     virtual ~StyleOriginatedAnimationEvent();
 
@@ -41,7 +41,7 @@ public:
 
 protected:
     StyleOriginatedAnimationEvent(enum EventInterfaceType, const AtomString& type, WebAnimation*, std::optional<Seconds> scheduledTime, double, const std::optional<Style::PseudoElementIdentifier>&);
-    StyleOriginatedAnimationEvent(enum EventInterfaceType, const AtomString&, EventInit&&, IsTrusted, double, String&&, RefPtr<WebAnimation>&&);
+    StyleOriginatedAnimationEvent(enum EventInterfaceType, const AtomString&, EventInit&&, IsTrusted, double, String&&, WebAnimation*);
 
 private:
     double m_elapsedTime;

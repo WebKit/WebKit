@@ -306,9 +306,9 @@ void InspectorFrontendClientLocal::openURLExternally(const String& url)
     if (!localMainFrame)
         return;
     Ref mainFrame = *localMainFrame;
-    RefPtr mainFrameDocument = mainFrame->document();
+    auto* mainFrameDocument = mainFrame->document();
 
-    UserGestureIndicator indicator { IsProcessingUserGesture::Yes, mainFrameDocument.get() };
+    UserGestureIndicator indicator { IsProcessingUserGesture::Yes, mainFrameDocument };
 
     FrameLoadRequest frameLoadRequest { *mainFrameDocument, protect(mainFrameDocument->securityOrigin()), { }, blankTargetFrameName(), InitiatedByMainFrame::Unknown };
 
@@ -325,7 +325,7 @@ void InspectorFrontendClientLocal::openURLExternally(const String& url)
     page->setOpenedByDOMWithOpener(true);
 
     // FIXME: Why do we compute the absolute URL with respect to |frame| instead of |mainFrame|?
-    ResourceRequest resourceRequest { protect(localFrame->document())->encodingParseURL(url) };
+    ResourceRequest resourceRequest { localFrame->document()->encodingParseURL(url) };
     FrameLoadRequest frameLoadRequest2 { *mainFrameDocument, protect(mainFrameDocument->securityOrigin()), WTF::move(resourceRequest), selfTargetFrameName(), InitiatedByMainFrame::Unknown };
     localFrame->loader().changeLocation(WTF::move(frameLoadRequest2));
 }

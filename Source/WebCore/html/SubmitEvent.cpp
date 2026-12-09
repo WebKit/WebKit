@@ -28,30 +28,38 @@
 
 #include "EventNames.h"
 #include "HTMLElement.h"
+#include "JSSubmitEvent.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SubmitEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(SubmitEvent);
 
-Ref<SubmitEvent> SubmitEvent::create(const AtomString& type, Init&& init)
+SubmitEvent& SubmitEvent::create(const AtomString& type, Init&& init)
 {
-    return adoptRef(*new SubmitEvent(type, WTF::move(init)));
+    return *new SubmitEvent(type, WTF::move(init));
 }
 
-Ref<SubmitEvent> SubmitEvent::create(RefPtr<HTMLElement>&& submitter)
+SubmitEvent& SubmitEvent::create(HTMLElement* submitter)
 {
-    return adoptRef(*new SubmitEvent(WTF::move(submitter)));
+    return *new SubmitEvent(submitter);
 }
 
 SubmitEvent::SubmitEvent(const AtomString& type, Init&& init)
     : Event(EventInterfaceType::SubmitEvent, type, init, IsTrusted::No)
-    , m_submitter(WTF::move(init.submitter))
+    , m_submitter(*this, init.submitter.get())
 { }
 
-SubmitEvent::SubmitEvent(RefPtr<HTMLElement>&& submitter)
+SubmitEvent::SubmitEvent(HTMLElement* submitter)
     : Event(EventInterfaceType::SubmitEvent, eventNames().submitEvent, CanBubble::Yes, IsCancelable::Yes)
-    , m_submitter(WTF::move(submitter))
+    , m_submitter(*this, submitter)
 { }
+
+SubmitEvent::~SubmitEvent() = default;
+
+HTMLElement* SubmitEvent::submitter() const
+{
+    return m_submitter.get();
+}
 
 } // namespace WebCore

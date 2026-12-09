@@ -21,6 +21,7 @@
 #include "config.h"
 #include "SVGTSpanElement.h"
 
+#include "JSSVGTSpanElement.h"
 #include "RenderSVGInline.h"
 #include "SVGElementInlines.h"
 #include "SVGNames.h"
@@ -29,7 +30,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGTSpanElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(SVGTSpanElement);
 
 inline SVGTSpanElement::SVGTSpanElement(const QualifiedName& tagName, Document& document)
     : SVGTextPositioningElement(tagName, document, PropertyRegistry::singleton())
@@ -37,9 +38,9 @@ inline SVGTSpanElement::SVGTSpanElement(const QualifiedName& tagName, Document& 
     ASSERT(hasTagName(SVGNames::tspanTag));
 }
 
-Ref<SVGTSpanElement> SVGTSpanElement::create(const QualifiedName& tagName, Document& document)
+SVGTSpanElement& SVGTSpanElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new SVGTSpanElement(tagName, document));
+    return *new SVGTSpanElement(tagName, document);
 }
 
 RenderPtr<RenderElement> SVGTSpanElement::createElementRenderer(UniqueRef<Style::ComputedStyle>&& style, const RenderTreePosition&)

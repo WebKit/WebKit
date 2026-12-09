@@ -217,7 +217,7 @@ void ClipboardItemBindingsDataSource::invokeCompletionHandler()
     RefPtr clipboard = m_writingDestination.get();
     m_writingDestination = nullptr;
 
-    RefPtr document = documentFromClipboard(clipboard.get());
+    auto* document = documentFromClipboard(clipboard.get());
     if (!document) {
         completionHandler(std::nullopt);
         return;
@@ -298,7 +298,7 @@ String ClipboardItemBindingsDataSource::ClipboardItemTypeLoader::dataAsString() 
 void ClipboardItemBindingsDataSource::ClipboardItemTypeLoader::sanitizeDataIfNeeded()
 {
     if (m_type == textPlainContentTypeAtom() || m_type == "text/uri-list"_s) {
-        RefPtr document = documentFromClipboard(m_writingDestination.get());
+        auto* document = documentFromClipboard(m_writingDestination.get());
         if (!document)
             return;
 
@@ -318,8 +318,8 @@ void ClipboardItemBindingsDataSource::ClipboardItemTypeLoader::sanitizeDataIfNee
         if (markupToSanitize.isEmpty())
             return;
 
-        RefPtr document = documentFromClipboard(m_writingDestination.get());
-        m_data = { sanitizeMarkup(markupToSanitize, document.get()) };
+        auto* document = documentFromClipboard(m_writingDestination.get());
+        m_data = { sanitizeMarkup(markupToSanitize, document) };
     }
 
     if (m_type == imageSVGContentTypeAtom()) {
@@ -327,8 +327,8 @@ void ClipboardItemBindingsDataSource::ClipboardItemTypeLoader::sanitizeDataIfNee
         if (markupToSanitize.isEmpty())
             return;
 
-        RefPtr document = documentFromClipboard(m_writingDestination.get());
-        m_data = { sanitizeSVG(markupToSanitize, document.get()) };
+        auto* document = documentFromClipboard(m_writingDestination.get());
+        m_data = { sanitizeSVG(markupToSanitize, document) };
     }
 
     if (m_type == "image/png"_s) {

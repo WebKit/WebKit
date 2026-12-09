@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html>
+<body>
+<video></video>
+<div id="target" style="width: 10px; height: 10px;"></div>
+<script>
+window.observed = new Promise(resolve => {
+    window.observer = new IntersectionObserver(resolve);
+    window.observer.observe(document.getElementById("target"));
+});
+</script>
+</body>
+</html>

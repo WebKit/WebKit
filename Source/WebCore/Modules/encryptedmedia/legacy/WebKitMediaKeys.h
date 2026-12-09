@@ -27,6 +27,7 @@
 
 #if ENABLE(LEGACY_ENCRYPTED_MEDIA)
 
+#include "GCWeak.h"
 #include "LegacyCDM.h"
 #include <JavaScriptCore/Forward.h>
 #include <wtf/CheckedRef.h>
@@ -68,7 +69,7 @@ private:
     WebKitMediaKeys(const String& keySystem, Ref<LegacyCDM>&&);
 
     Vector<Ref<WebKitMediaKeySession>> m_sessions;
-    WeakPtr<HTMLMediaElement> m_mediaElement;
+    GCWeak<HTMLMediaElement> m_mediaElement;
     String m_keySystem;
     const Ref<LegacyCDM> m_cdm;
 };

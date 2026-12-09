@@ -196,7 +196,7 @@ WebModelPlayer::WebModelPlayer(WebCore::Page& page, WebCore::ModelPlayerClient& 
 #if HAVE(SUPPORT_HDR_DISPLAY) && ENABLE(PIXEL_FORMAT_RGBA16F)
     updateScreenHeadroomFromPage();
 
-    if (RefPtr document = clientDocument()) {
+    if (auto* document = clientDocument()) {
         lazyInitialize(m_screenPropertiesChangedObserver, ScreenPropertiesChangedObserver::create([weakThis = ThreadSafeWeakPtr { *this }](WebCore::PlatformDisplayID displayID) {
             RefPtr protectedThis { weakThis };
             if (!protectedThis)
@@ -242,7 +242,7 @@ const WebModelPlayer::HostedModel* WebModelPlayer::hostedModel(WebCore::NodeIden
     return it == m_hostedModels.end() ? nullptr : it->value.ptr();
 }
 
-RefPtr<WebCore::Document> WebModelPlayer::clientDocument() const
+WebCore::Document* WebModelPlayer::clientDocument() const
 {
     RefPtr client { m_client };
     return client ? client->modelPlayerDocument() : nullptr;
@@ -288,7 +288,7 @@ bool WebModelPlayer::ensureModelBacking(WebCore::LayoutSize size)
     m_displayTextureIndex = 0;
     m_hasRenderedFrame = false;
     transitionUpdateLoop(UpdateLoopEvent::Reset);
-    RefPtr document = clientDocument();
+    auto* document = clientDocument();
     if (!document)
         return false;
 
@@ -590,7 +590,7 @@ void WebModelPlayer::sizeDidChange(WebCore::LayoutSize size)
     if (!currentModel || !m_page)
         return;
 
-    RefPtr document = clientDocument();
+    auto* document = clientDocument();
     if (!document)
         return;
 
@@ -892,7 +892,7 @@ void WebModelPlayer::transitionUpdateLoop(UpdateLoopEvent event)
         if (!m_page)
             return false;
 
-        RefPtr document = clientDocument();
+        auto* document = clientDocument();
         if (!document)
             return false;
 
@@ -1628,7 +1628,7 @@ void WebModelPlayer::resolvePortalPromotedChildren()
 
 #if ENABLE(VIDEO)
         if (child.kind == WebCore::PortalHostedLayerKind::Video) {
-            if (RefPtr video = dynamicDowncast<WebCore::HTMLVideoElement>(WebCore::Node::fromIdentifier(child.nodeID))) {
+            if (auto* video = dynamicDowncast<WebCore::HTMLVideoElement>(WebCore::Node::fromIdentifier(child.nodeID))) {
                 if (RefPtr player = video->player())
                     mediaPlayerIdentifier = player->identifier();
             } else

@@ -358,7 +358,7 @@ void Performance::processEventEntry(const PerformanceEventTimingCandidate& candi
         lazyInitialize(m_firstInput, PerformanceEventTiming::create(candidate, true));
         addToEntryBuffer(*m_firstInput);
         queueEntry(*m_firstInput);
-        if (RefPtr document = dynamicDowncast<Document>(*scriptExecutionContext())) {
+        if (auto* document = dynamicDowncast<Document>(*scriptExecutionContext())) {
             if (auto* window = document->window())
                 window->setDispatchedInputEvent();
         }

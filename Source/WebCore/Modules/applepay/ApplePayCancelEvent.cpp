@@ -29,11 +29,12 @@
 #if ENABLE(APPLE_PAY)
 
 #include "ApplePaySessionError.h"
+#include "JSApplePayCancelEvent.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(ApplePayCancelEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(ApplePayCancelEvent);
 
 ApplePayCancelEvent::ApplePayCancelEvent(const AtomString& type, PaymentSessionError&& sessionError)
     : Event { EventInterfaceType::ApplePayCancelEvent, type, CanBubble::No, IsCancelable::No }

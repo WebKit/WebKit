@@ -28,6 +28,7 @@
 #include <WebCore/BoxSides.h>
 #include <WebCore/Color.h>
 #include <WebCore/FrameView.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/LayoutMilestone.h>
 #include <WebCore/LayoutRect.h>
 #include <WebCore/LocalFrame.h>
@@ -93,7 +94,7 @@ NODELETE Pagination::Mode paginationModeForRenderStyle(const Style::ComputedStyl
 
 enum class LayoutViewportConstraint : bool { Unconstrained, ConstrainedToDocumentRect };
 
-using WeakElementEdges = RectEdges<WeakPtr<Element, WeakPtrImplWithEventTargetData>>;
+using WeakElementEdges = RectEdges<GCWeak<Element, WeakPtrImplWithEventTargetData>>;
 
 class LocalFrameView final : public FrameView {
     WTF_MAKE_TZONE_ALLOCATED(LocalFrameView);
@@ -927,7 +928,7 @@ private:
     IntSize sizeForResizeEvent() const;
     void scheduleResizeEventIfNeeded();
     
-    RefPtr<Element> rootElementForCustomScrollbarPartStyle() const;
+    Element* rootElementForCustomScrollbarPartStyle() const;
     bool usesCustomScrollbarStyle() const;
 
     void adjustScrollbarsForLayout(bool firstLayout);
@@ -1022,8 +1023,8 @@ private:
 
     HashMap<ScrollingNodeID, WeakPtr<ScrollableArea>> m_scrollingNodeIDToPluginScrollableAreaMap;
 
-    RefPtr<ContainerNode> m_maintainScrollPositionAnchor;
-    RefPtr<ContainerNode> m_scheduledMaintainScrollPositionAnchor;
+    GCWeak<ContainerNode, WeakPtrImplWithEventTargetData> m_maintainScrollPositionAnchor;
+    GCWeak<ContainerNode, WeakPtrImplWithEventTargetData> m_scheduledMaintainScrollPositionAnchor;
     std::optional<SimpleRange> m_pendingTextFragmentIndicatorRange;
     bool m_haveCreatedTextIndicator { false };
     String m_pendingTextFragmentIndicatorText;

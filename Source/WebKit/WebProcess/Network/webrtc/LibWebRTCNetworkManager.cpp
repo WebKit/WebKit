@@ -50,7 +50,7 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(LibWebRTCNetworkManager);
 
 RefPtr<LibWebRTCNetworkManager> LibWebRTCNetworkManager::getOrCreate(WebCore::ScriptExecutionContextIdentifier identifier)
 {
-    RefPtr document = Document::allDocumentsMap().get(identifier);
+    auto* document = Document::allDocumentsMap().get(identifier);
     if (!document)
         return nullptr;
 
@@ -159,7 +159,7 @@ void LibWebRTCNetworkManager::networksChanged(const Vector<RTCNetwork>& networks
     else {
 #if PLATFORM(COCOA)
         if (!m_useMDNSCandidates && m_enableEnumeratingVisibleNetworkInterfaces && m_allowedInterfaces.isEmpty() && !m_hasQueriedInterface) {
-            RefPtr document = WebCore::Document::allDocumentsMap().get(m_documentIdentifier);
+            auto* document = WebCore::Document::allDocumentsMap().get(m_documentIdentifier);
             RefPtr page = document ? document->page() : nullptr;
             RefPtr webPage = page ? WebPage::fromCorePage(*page) : nullptr;
             if (webPage) {

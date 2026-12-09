@@ -25,9 +25,9 @@
 
 #if ENABLE(FULLSCREEN_API) && !PLATFORM(IOS_FAMILY)
 
+#import <WebCore/GCPersistent.h>
 #import <WebCore/IntPoint.h>
 #import <wtf/CompletionHandler.h>
-#import <wtf/RefPtr.h>
 #import <wtf/RetainPtr.h>
 
 @class WebWindowFadeAnimation;
@@ -42,7 +42,7 @@ template<typename> class ExceptionOr;
 
 @interface WebFullScreenController : NSWindowController {
 @private
-    RefPtr<WebCore::Element> _element;
+    WebCore::GCPersistent<WebCore::Element> _element;
     RetainPtr<WebView> _webView;
     RetainPtr<NSView> _webViewPlaceholder;
     RetainPtr<WebWindowScaleAnimation> _scaleAnimation;
@@ -69,7 +69,7 @@ template<typename> class ExceptionOr;
 
 - (BOOL)isFullScreen;
 
-- (void)setElement:(RefPtr<WebCore::Element>&&)element;
+- (void)setElement:(WebCore::Element*)element;
 - (WebCore::Element*)element;
 
 - (void)enterFullScreen:(NSScreen *)screen willEnterFullscreen:(CompletionHandler<void(WebCore::ExceptionOr<void>)>&&)willEnterFullscreen didEnterFullscreen:(CompletionHandler<void(bool)>&&)didEnterFullscreen;

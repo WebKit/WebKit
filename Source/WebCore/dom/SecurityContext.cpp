@@ -93,6 +93,12 @@ void SecurityContext::setContentSecurityPolicy(std::unique_ptr<ContentSecurityPo
     m_hasEmptyContentSecurityPolicy = false;
 }
 
+std::unique_ptr<ContentSecurityPolicy> SecurityContext::takeContentSecurityPolicy()
+{
+    m_hasEmptyContentSecurityPolicy = false;
+    return std::exchange(m_contentSecurityPolicy, nullptr);
+}
+
 bool SecurityContext::isSecureTransitionTo(const URL& url) const
 {
     // If we haven't initialized our security origin by now, this is probably

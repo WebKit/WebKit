@@ -31,6 +31,7 @@
 
 #include "ElementInlines.h"
 #include "HTMLHtmlElement.h"
+#include "JSMathMLElement.h"
 #include "MathMLMathElement.h"
 #include "MathMLNames.h"
 #include "MathMLSelectElement.h"
@@ -43,7 +44,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(MathMLAnnotationElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(MathMLAnnotationElement, MathMLElement);
 
 using namespace MathMLNames;
 
@@ -53,9 +54,9 @@ MathMLAnnotationElement::MathMLAnnotationElement(const QualifiedName& tagName, D
     ASSERT(hasTagName(annotationTag) || hasTagName(MathMLNames::annotation_xmlTag));
 }
 
-Ref<MathMLAnnotationElement> MathMLAnnotationElement::create(const QualifiedName& tagName, Document& document)
+MathMLAnnotationElement& MathMLAnnotationElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new MathMLAnnotationElement(tagName, document));
+    return *new MathMLAnnotationElement(tagName, document);
 }
 
 RenderPtr<RenderElement> MathMLAnnotationElement::createElementRenderer(UniqueRef<Style::ComputedStyle>&& style, const RenderTreePosition& insertionPosition)
@@ -83,7 +84,7 @@ bool MathMLAnnotationElement::childShouldCreateRenderer(const Node& child) const
 void MathMLAnnotationElement::attributeChanged(const QualifiedName& name, const AtomString& oldValue, const AtomString& newValue, AttributeModificationReason reason)
 {
     if (name == MathMLNames::srcAttr || name == MathMLNames::encodingAttr) {
-        RefPtr parent = parentElement();
+        auto* parent = parentElement();
         if (is<MathMLElement>(parent) && parent->hasTagName(semanticsTag))
             downcast<MathMLElement>(*parent).updateSelectedChild();
     }

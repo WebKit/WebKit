@@ -123,7 +123,7 @@ void RenderLayerScrollableArea::clear()
 #if ENABLE(IOS_TOUCH_EVENTS)
     unregisterAsTouchEventListenerForScrolling();
 #endif
-    if (RefPtr element = renderer.element())
+    if (auto* element = renderer.element())
         element->setSavedLayerScrollPosition(m_scrollPosition);
 
     destroyScrollbar(ScrollbarOrientation::Horizontal);
@@ -135,7 +135,7 @@ void RenderLayerScrollableArea::clear()
 
 void RenderLayerScrollableArea::restoreScrollPosition()
 {
-    RefPtr element = m_layer->renderer().element();
+    auto* element = m_layer->renderer().element();
     if (!element)
         return;
 
@@ -381,7 +381,7 @@ void RenderLayerScrollableArea::scrollTo(const ScrollPosition& position)
     m_layer->setSelfAndDescendantsNeedPositionUpdate();
 
     auto& renderer = m_layer->renderer();
-    if (RefPtr element = renderer.element())
+    if (auto* element = renderer.element())
         element->setSavedLayerScrollPosition(m_scrollPosition);
 
     CheckedRef owningLayer = *m_layer;
@@ -411,7 +411,7 @@ void RenderLayerScrollableArea::scrollTo(const ScrollPosition& position)
         }
 
         // Update regions, scrolling may change the clip of a particular region.
-        protect(renderer.document())->invalidateRenderingDependentRegions();
+        renderer.document().invalidateRenderingDependentRegions();
         DebugPageOverlays::didLayout(protect(renderer.frame()));
     }
 
@@ -453,9 +453,9 @@ void RenderLayerScrollableArea::scrollTo(const ScrollPosition& position)
     }
 
     // Schedule the scroll and scroll-related DOM events.
-    if (RefPtr element = renderer.element()) {
+    if (auto* element = renderer.element()) {
         setIsAwaitingScrollend(true);
-        protect(element->document())->addPendingScrollEventTarget(*element, ScrollEventType::Scroll);
+        element->document().addPendingScrollEventTarget(*element, ScrollEventType::Scroll);
     }
 
     if (scrollsOverflow())
@@ -472,8 +472,8 @@ void RenderLayerScrollableArea::scrollDidEnd()
     if (!isAwaitingScrollend())
         return;
     setIsAwaitingScrollend(false);
-    if (RefPtr element = m_layer->renderer().element())
-        protect(element->document())->addPendingScrollEventTarget(*element, ScrollEventType::Scrollend);
+    if (auto* element = m_layer->renderer().element())
+        element->document().addPendingScrollEventTarget(*element, ScrollEventType::Scrollend);
 }
 
 void RenderLayerScrollableArea::updateCompositingLayersAfterScroll()
@@ -954,9 +954,9 @@ Ref<Scrollbar> RenderLayerScrollableArea::createScrollbar(ScrollbarOrientation o
     CheckedRef actualRenderer = *rendererForScrollbar(renderer);
     CheckedPtr actualRenderBox = dynamicDowncast<RenderBox>(actualRenderer);
     bool usesLegacyScrollbarStyle = actualRenderBox && actualRenderBox->style().usesLegacyScrollbarStyle();
-    RefPtr element = actualRenderBox ? actualRenderBox->element() : nullptr;
+    auto* element = actualRenderBox ? actualRenderBox->element() : nullptr;
     if (usesLegacyScrollbarStyle && element)
-        widget = RenderScrollbar::createCustomScrollbar(*this, orientation, element.get());
+        widget = RenderScrollbar::createCustomScrollbar(*this, orientation, element);
     else {
         widget = Scrollbar::createNativeScrollbar(*this, orientation, scrollbarWidthStyle());
         
@@ -1686,7 +1686,7 @@ bool RenderLayerScrollableArea::useDarkAppearance() const
 void RenderLayerScrollableArea::updateSnapOffsets()
 {
     // FIXME: Extend support beyond HTMLElements.
-    RefPtr enclosingElement = m_layer->enclosingElement();
+    auto* enclosingElement = m_layer->enclosingElement();
     if (!is<HTMLElement>(enclosingElement))
         return;
 
@@ -1698,13 +1698,13 @@ void RenderLayerScrollableArea::updateSnapOffsets()
         clearSnapOffsets();
         return;
     }
-    updateSnapOffsetsForScrollableArea(*this, *box, protect(box->style()), box->paddingBoxRect(), box->style().writingMode(), protect(m_layer->renderer().document().focusedElement()), protect(m_layer->renderer().document().cssTarget()));
+    updateSnapOffsetsForScrollableArea(*this, *box, protect(box->style()), box->paddingBoxRect(), box->style().writingMode(), m_layer->renderer().document().focusedElement(), m_layer->renderer().document().cssTarget());
 }
 
 bool RenderLayerScrollableArea::prefersSmoothScrolling() const
 {
     CheckedPtr box = m_layer->renderBox();
-    return box && useSmoothScrolling(ScrollBehavior::Auto, protect(box->element()));
+    return box && useSmoothScrolling(ScrollBehavior::Auto, box->element());
 }
 
 bool RenderLayerScrollableArea::isScrollSnapInProgress() const
@@ -1804,7 +1804,7 @@ void RenderLayerScrollableArea::updateScrollableAreaSet(bool hasOverflow)
     Ref frameView = renderer.view().frameView();
 
     bool isVisibleToHitTest = renderer.visibleToHitTesting();
-    if (RefPtr owner = frameView->frame().ownerElement())
+    if (auto* owner = frameView->frame().ownerElement())
         isVisibleToHitTest &= owner->renderer() && protect(owner->renderer())->visibleToHitTesting();
 
     bool needsToBeRegistered = (hasOverflow && isVisibleToHitTest) || scrollAnimationStatus() == ScrollAnimationStatus::Animating;
@@ -1857,7 +1857,7 @@ void RenderLayerScrollableArea::updateScrollCornerStyle()
     }
 
     if (!m_scrollCorner) {
-        m_scrollCorner = createRenderer<RenderScrollbarPart>(protect(renderer.document()), makeUniqueRefFromNonNullUniquePtr(WTF::move(corner)));
+        m_scrollCorner = createRenderer<RenderScrollbarPart>(renderer.document(), makeUniqueRefFromNonNullUniquePtr(WTF::move(corner)));
         // FIXME: A renderer should be a child of its parent!
         m_scrollCorner->setParent(&renderer);
         protect(*m_scrollCorner)->initializeStyle();
@@ -1888,7 +1888,7 @@ void RenderLayerScrollableArea::updateResizerStyle()
     }
 
     if (!m_resizer) {
-        m_resizer = createRenderer<RenderScrollbarPart>(protect(renderer.document()), makeUniqueRefFromNonNullUniquePtr(WTF::move(resizer)));
+        m_resizer = createRenderer<RenderScrollbarPart>(renderer.document(), makeUniqueRefFromNonNullUniquePtr(WTF::move(resizer)));
         // FIXME: A renderer should be a child of its parent!
         m_resizer->setParent(&renderer);
         protect(*m_resizer)->initializeStyle();
@@ -1998,7 +1998,7 @@ LayoutRect RenderLayerScrollableArea::scrollRectToVisible(const LayoutRect& abso
     revealRect.move(-scrollingViewportWithPadding.x(), -scrollingViewportWithPadding.y());
 
     auto scrollPositionOptions = ScrollPositionChangeOptions::createProgrammatic();
-    if (!box->frame().eventHandler().autoscrollInProgress() && box->element() && useSmoothScrolling(options.behavior, protect(box->element()).get()))
+    if (!box->frame().eventHandler().autoscrollInProgress() && box->element() && useSmoothScrolling(options.behavior, box->element()))
         scrollPositionOptions.animated = ScrollIsAnimated::Yes;
 
     if (auto result = updateScrollPositionForScrollIntoView(scrollPositionOptions, toLayoutSize(revealRect.location()), localExposeRect))
@@ -2071,7 +2071,7 @@ bool RenderLayerScrollableArea::mockScrollbarsControllerEnabled() const
 
 void RenderLayerScrollableArea::logMockScrollbarsControllerMessage(const String& message) const
 {
-    protect(m_layer->renderer().document())->addConsoleMessage(MessageSource::Other, MessageLevel::Debug, makeString("RenderLayer: "_s, message));
+    m_layer->renderer().document().addConsoleMessage(MessageSource::Other, MessageLevel::Debug, makeString("RenderLayer: "_s, message));
 }
 
 String RenderLayerScrollableArea::debugDescription() const
@@ -2106,7 +2106,7 @@ void RenderLayerScrollableArea::updateAnchorPositionedAfterScroll()
 
 void RenderLayerScrollableArea::updateAnimationTriggersAfterScroll()
 {
-    if (CheckedPtr animationTriggersController = protect(m_layer->renderer().document())->animationTriggersController())
+    if (CheckedPtr animationTriggersController = m_layer->renderer().document().animationTriggersController())
         animationTriggersController->scrollableAreaDidScroll(*this);
 }
 

@@ -48,8 +48,8 @@
 
 namespace WebCore {
 
-InsertTextCommand::InsertTextCommand(Ref<Document>&& document, const String& text, AllowPasswordEcho allowPasswordEcho, bool selectInsertedText, RebalanceType rebalanceType, EditAction editingAction)
-    : CompositeEditCommand(WTF::move(document), editingAction)
+InsertTextCommand::InsertTextCommand(Document& document, const String& text, AllowPasswordEcho allowPasswordEcho, bool selectInsertedText, RebalanceType rebalanceType, EditAction editingAction)
+    : CompositeEditCommand(document, editingAction)
     , m_text(text)
     , m_allowPasswordEcho(allowPasswordEcho)
     , m_selectInsertedText(selectInsertedText)
@@ -57,8 +57,8 @@ InsertTextCommand::InsertTextCommand(Ref<Document>&& document, const String& tex
 {
 }
 
-InsertTextCommand::InsertTextCommand(Ref<Document>&& document, const String& text, Ref<TextInsertionMarkerSupplier>&& markerSupplier, EditAction editingAction)
-    : CompositeEditCommand(WTF::move(document), editingAction)
+InsertTextCommand::InsertTextCommand(Document& document, const String& text, Ref<TextInsertionMarkerSupplier>&& markerSupplier, EditAction editingAction)
+    : CompositeEditCommand(document, editingAction)
     , m_text(text)
     , m_selectInsertedText(false)
     , m_rebalanceType(RebalanceLeadingAndTrailingWhitespaces)
@@ -70,16 +70,16 @@ Position InsertTextCommand::positionInsideTextNode(const Position& p)
 {
     Position pos = p;
     if (parentTabSpanNode(pos.anchorNode())) {
-        auto textNode = document().createEditingTextNode(String { emptyString() });
-        insertNodeAtTabSpanPosition(textNode.copyRef(), pos);
+        auto& textNode = document().createEditingTextNode(String { emptyString() });
+        insertNodeAtTabSpanPosition(textNode, pos);
         return firstPositionInNode(textNode);
     }
 
     // Prepare for text input by looking at the specified position.
     // It may be necessary to insert a text node to receive characters.
     if (!pos.containerNode()->isTextNode()) {
-        auto textNode = document().createEditingTextNode(String { emptyString() });
-        insertNodeAt(textNode.copyRef(), pos);
+        auto& textNode = document().createEditingTextNode(String { emptyString() });
+        insertNodeAt(textNode, pos);
         return firstPositionInNode(textNode);
     }
 
@@ -122,7 +122,7 @@ bool InsertTextCommand::performTrivialReplace(const String& text, bool selectIns
 bool InsertTextCommand::performOverwrite(const String& text, bool selectInsertedText)
 {
     Position start = endingSelection().start();
-    RefPtr<Text> textNode = start.containerText();
+    Text* textNode = start.containerText();
     if (!textNode)
         return false;
 
@@ -132,7 +132,7 @@ bool InsertTextCommand::performOverwrite(const String& text, bool selectInserted
 
     replaceTextInNode(*textNode, start.offsetInContainerNode(), count, text);
 
-    Position endPosition = Position(textNode.get(), start.offsetInContainerNode() + text.length());
+    Position endPosition = Position(textNode, start.offsetInContainerNode() + text.length());
     setEndingSelectionWithoutValidation(start, endPosition);
     if (!selectInsertedText)
         setEndingSelection(VisibleSelection(endingSelection().visibleEnd(), endingSelection().directionality()));
@@ -222,17 +222,17 @@ bool InsertTextCommand::applySmartListsIfNeeded()
         return false;
 
     Ref styleToPreserve = EditingStyle::create(endingSelection().start(), EditingStyle::PropertiesToInclude::EditingPropertiesInEffect);
-    Ref document = this->document();
+    auto& document = this->document();
 
     // Insert a list for the previous line
 
     auto listType = previousSmartList->ordered ? InsertListCommand::Type::OrderedList : InsertListCommand::Type::UnorderedList;
-    applyCommandToComposite(InsertListCommand::create(document.copyRef(), listType, previousSmartList->styleType), *previousRange);
+    applyCommandToComposite(InsertListCommand::create(document, listType, previousSmartList->styleType), *previousRange);
 
     // And delete the marker from that line.
 
-    if (RefPtr prevListChild = enclosingListChild(protect(endingSelection().base().anchorNode()))) {
-        if (RefPtr textNode = dynamicDowncast<Text>(prevListChild->firstDescendant())) {
+    if (auto* prevListChild = enclosingListChild(endingSelection().base().anchorNode())) {
+        if (auto* textNode = dynamicDowncast<Text>(prevListChild->firstDescendant())) {
             auto spaceIndex = previousLineText.find(' ');
             if (spaceIndex != WTF::notFound && spaceIndex + 1 <= textNode->length())
                 deleteTextFromNode(*textNode, 0, spaceIndex + 1);
@@ -240,7 +240,7 @@ bool InsertTextCommand::applySmartListsIfNeeded()
     }
 
     // This list is the one that was just created or modified.
-    RefPtr listElement = enclosingList(protect(endingSelection().base().anchorNode()));
+    auto* listElement = enclosingList(endingSelection().base().anchorNode());
     if (!listElement) {
         ASSERT_NOT_REACHED();
         return false;
@@ -254,7 +254,7 @@ bool InsertTextCommand::applySmartListsIfNeeded()
 
     // Insert a list for the current line, which will get merged into the prior line.
 
-    applyCommandToComposite(InsertListCommand::create(document.copyRef(), listType, currentSmartList->styleType), *currentRange);
+    applyCommandToComposite(InsertListCommand::create(document, listType, currentSmartList->styleType), *currentRange);
 
     // And delete the marker from the current line.
 
@@ -320,7 +320,7 @@ void InsertTextCommand::doApply()
     
     // It is possible for the node that contains startPosition to contain only unrendered whitespace,
     // and so deleteInsignificantText could remove it.  Save the position before the node in case that happens.
-    Position positionBeforeStartNode(positionInParentBeforeNode(*protect(startPosition.containerNode())));
+    Position positionBeforeStartNode(positionInParentBeforeNode(*startPosition.containerNode()));
 
     if (!document().editor().isInsertingTextForWritingSuggestion())
         deleteInsignificantText(startPosition, startPosition.downstream());
@@ -365,11 +365,11 @@ void InsertTextCommand::doApply()
         ASSERT(startPosition.containerNode()->isTextNode());
         if (placeholder.isNotNull())
             removePlaceholderAt(placeholder);
-        RefPtr<Text> textNode = startPosition.containerText();
+        auto* textNode = startPosition.containerText();
         const unsigned offset = startPosition.offsetInContainerNode();
 
         insertTextIntoNode(*textNode, offset, m_text, m_allowPasswordEcho);
-        endPosition = Position(textNode.get(), offset + m_text.length());
+        endPosition = Position(textNode, offset + m_text.length());
         if (m_markerSupplier)
             m_markerSupplier->addMarkersToTextNode(*textNode, offset, m_text);
 
@@ -382,9 +382,9 @@ void InsertTextCommand::doApply()
         } else {
             ASSERT(m_rebalanceType == RebalanceAllWhitespaces);
             ASSERT(textNodeForRebalance(startPosition) == textNodeForRebalance(endPosition));
-            if (auto textForRebalance = textNodeForRebalance(startPosition)) {
+            if (auto* textForRebalance = textNodeForRebalance(startPosition)) {
                 ASSERT(textForRebalance == textNode);
-                rebalanceWhitespaceOnTextSubstring(*textNode, startPosition.offsetInContainerNode(), endPosition.offsetInContainerNode());
+                rebalanceWhitespaceOnTextSubstring(*textForRebalance, startPosition.offsetInContainerNode(), endPosition.offsetInContainerNode());
             }
 
         }
@@ -396,8 +396,8 @@ void InsertTextCommand::doApply()
 
 #if ENABLE(MULTI_REPRESENTATION_HEIC)
     if (!typingStyle && document().selection().isCaret()) {
-        if (RefPtr imageElement = dynamicDowncast<HTMLImageElement>(document().selection().selection().start().deprecatedNode()); imageElement && imageElement->isMultiRepresentationHEIC())
-            typingStyle = EditingStyle::create(imageElement.get());
+        if (auto* imageElement = dynamicDowncast<HTMLImageElement>(document().selection().selection().start().deprecatedNode()); imageElement && imageElement->isMultiRepresentationHEIC())
+            typingStyle = EditingStyle::create(imageElement);
     }
 #endif
 
@@ -417,23 +417,23 @@ Position InsertTextCommand::insertTab(const Position& pos)
     if (insertPos.isNull())
         return pos;
 
-    RefPtr node = insertPos.containerNode();
+    auto* node = insertPos.containerNode();
     unsigned int offset = node->isTextNode() ? insertPos.offsetInContainerNode() : 0;
 
     // keep tabs coalesced in tab span
-    if (parentTabSpanNode(node.get())) {
-        Ref textNode = downcast<Text>(node.releaseNonNull());
+    if (parentTabSpanNode(node)) {
+        auto& textNode = downcast<Text>(*node);
         insertTextIntoNode(textNode, offset, "\t"_s);
-        return Position(WTF::move(textNode), offset + 1);
+        return Position(&textNode, offset + 1);
     }
     
     // create new tab span
-    auto spanNode = createTabSpanElement(document());
+    auto& spanNode = createTabSpanElement(document());
     
     // place it
-    if (RefPtr textNode = dynamicDowncast<Text>(*node)) {
+    if (auto* textNode = dynamicDowncast<Text>(*node)) {
         if (offset >= textNode->length())
-            insertNodeAfter(spanNode.copyRef(), *textNode);
+            insertNodeAfter(spanNode, *textNode);
         else {
             // split node to make room for the span
             // NOTE: splitTextNode uses textNode for the
@@ -441,10 +441,10 @@ Position InsertTextCommand::insertTab(const Position& pos)
             // insert the span before it.
             if (offset > 0)
                 splitTextNode(*textNode, offset);
-            insertNodeBefore(spanNode.copyRef(), *textNode);
+            insertNodeBefore(spanNode, *textNode);
         }
     } else
-        insertNodeAt(spanNode.copyRef(), insertPos);
+        insertNodeAt(spanNode, insertPos);
 
     // return the position following the new tab
     return lastPositionInNode(spanNode);

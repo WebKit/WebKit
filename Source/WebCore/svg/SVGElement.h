@@ -26,6 +26,11 @@
 #include "SVGPropertyOwner.h"
 #include "SVGPropertyRegistry.h"
 #include "StyledElement.h"
+#include <WebCore/GCOwnedDataScope.h>
+#include <WebCore/GCPersistent.h>
+#include <WebCore/GCRootedContainers.h>
+#include <WebCore/GCWeak.h>
+#include <wtf/ForbidHeapAllocation.h>
 #include <wtf/HashMap.h>
 #include <wtf/HashSet.h>
 #include <wtf/TZoneMalloc.h>
@@ -69,8 +74,7 @@ template<typename OwnerType, typename... BaseTypes>
 class SVGPropertyOwnerRegistry;
 
 class SVGElement : public StyledElement, public SVGPropertyOwner {
-    WTF_MAKE_TZONE_ALLOCATED(SVGElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGElement);
 public:
     NODELETE bool isInnerSVGSVGElement() const;
     NODELETE bool isOutermostSVGSVGElement() const;
@@ -113,19 +117,19 @@ public:
 
     void sendLoadEventIfPossible();
 
-    virtual AffineTransform* ensureSupplementalTransform() { return nullptr; }
-    virtual AffineTransform* supplementalTransform() const { return nullptr; }
+    virtual GCOwnedPtrScope<SVGElement, AffineTransform> ensureSupplementalTransform() { return { *this, nullptr }; }
+    virtual GCOwnedPtrScope<const SVGElement, AffineTransform> supplementalTransform() const { return { *this, nullptr }; }
 
     inline void setAnimatedSVGAttributesAreDirty();
     void invalidateStyleForPresentationAttributeChangedWithoutNotification();
     void updateSVGRendererForElementChange(Style::SVGRendererUpdateType = Style::SVGRendererUpdateType { });
 
     // The instances of an element are clones made in shadow trees to implement <use>.
-    NODELETE const WeakHashSet<SVGElement, WeakPtrImplWithEventTargetData>& instances() const;
+    GCRootedVector<SVGElement*> instances() const;
 
     std::optional<FloatRect> getBoundingBox() const;
 
-    Vector<Ref<SVGElement>> referencingElements() const;
+    Vector<GCPersistent<SVGElement>> referencingElements() const;
     void addReferencingElement(SVGElement&);
     void removeReferencingElement(SVGElement&);
     void removeElementReference();
@@ -167,7 +171,6 @@ public:
 
     using PropertyRegistry = SVGPropertyOwnerRegistry<SVGElement>;
     const SVGPropertyRegistry& propertyRegistry() const { return m_propertyRegistry; }
-    inline void detachAllProperties(); // Defined in SVGElementInlines.h
 
     bool isAnimatedPropertyAttribute(const QualifiedName&) const;
     bool isAnimatedAttribute(const QualifiedName&) const;
@@ -179,7 +182,10 @@ public:
     void commitPropertyChange(SVGProperty*) override;
     void commitPropertyChange(SVGAnimatedPropertyBase&);
 
+    SVGElement* asSVGElement() override { return this; }
+    const SVGElement* asSVGElement() const override { return this; }
     const SVGElement* attributeContextElement() const override { return this; }
+    const SVGElement* attributeContextElementConcurrently() const override { return this; }
     SVGPropertyAnimatorFactory& propertyAnimatorFactory() LIFETIME_BOUND { return m_propertyAnimatorFactory; }
     RefPtr<SVGAttributeAnimator> createAnimator(const QualifiedName&, AnimationMode, CalcMode, bool isAccumulated, bool isAdditive);
     void animatorWillBeDeleted(const QualifiedName&);
@@ -240,7 +246,7 @@ private:
 
     std::unique_ptr<SVGElementRareData> m_svgRareData;
 
-    WeakHashSet<SVGElement, WeakPtrImplWithEventTargetData> m_childElementsWithRelativeLengths;
+    GCWeakHashSet<SVGElement, WeakPtrImplWithEventTargetData> m_childElementsWithRelativeLengths;
     bool m_hasRegisteredWithParentForRelativeLengths { false };
     bool m_selfHasRelativeLengths { false };
     bool m_hasInitializedRelativeLengthsState { false };
@@ -253,19 +259,21 @@ private:
 };
 
 class SVGElement::InstanceInvalidationGuard {
+    WTF_FORBID_HEAP_ALLOCATION;
 public:
     InstanceInvalidationGuard(SVGElement&);
     ~InstanceInvalidationGuard();
 private:
-    WeakRef<SVGElement, WeakPtrImplWithEventTargetData> m_element;
+    SVGElement& m_element;
 };
 
 class SVGElement::InstanceUpdateBlocker {
+    WTF_FORBID_HEAP_ALLOCATION;
 public:
     InstanceUpdateBlocker(SVGElement&);
     ~InstanceUpdateBlocker();
 private:
-    WeakRef<SVGElement, WeakPtrImplWithEventTargetData> m_element;
+    SVGElement& m_element;
 };
 
 inline SVGElement::InstanceInvalidationGuard::InstanceInvalidationGuard(SVGElement& element)
@@ -275,18 +283,18 @@ inline SVGElement::InstanceInvalidationGuard::InstanceInvalidationGuard(SVGEleme
 
 inline SVGElement::InstanceInvalidationGuard::~InstanceInvalidationGuard()
 {
-    protect(m_element)->invalidateInstances();
+    m_element.invalidateInstances();
 }
 
 inline SVGElement::InstanceUpdateBlocker::InstanceUpdateBlocker(SVGElement& element)
     : m_element(element)
 {
-    m_element->setInstanceUpdatesBlocked(true);
+    m_element.setInstanceUpdatesBlocked(true);
 }
 
 inline SVGElement::InstanceUpdateBlocker::~InstanceUpdateBlocker()
 {
-    m_element->setInstanceUpdatesBlocked(false);
+    m_element.setInstanceUpdatesBlocked(false);
 }
 
 } // namespace WebCore

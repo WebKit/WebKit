@@ -33,13 +33,15 @@
 
 namespace WebCore {
 
-SetNodeAttributeCommand::SetNodeAttributeCommand(Ref<Element>&& element, const QualifiedName& attribute, const AtomString& value)
-    : SimpleEditCommand(element->document())
-    , m_element(WTF::move(element))
+SetNodeAttributeCommand::SetNodeAttributeCommand(Element& element, const QualifiedName& attribute, const AtomString& value)
+    : SimpleEditCommand(element.document())
+    , m_element(element)
     , m_attribute(attribute)
     , m_value(value)
 {
 }
+
+SetNodeAttributeCommand::~SetNodeAttributeCommand() = default;
 
 void SetNodeAttributeCommand::doApply()
 {
@@ -56,7 +58,7 @@ void SetNodeAttributeCommand::doUnapply()
 #ifndef NDEBUG
 void SetNodeAttributeCommand::getNodesInCommand(NodeSet& nodes)
 {
-    addNodeAndDescendants(m_element.ptr(), nodes);
+    addNodeAndDescendants(m_element.get(), nodes);
 }
 #endif
 

@@ -30,8 +30,8 @@
 
 #pragma once
 
-#include "GCReachableRef.h"
 #include "MutationObserver.h"
+#include <WebCore/GCWeak.h>
 #include <wtf/CheckedRef.h>
 #include <wtf/RefCountedAndCanMakeWeakPtr.h>
 #include <wtf/RobinHoodHashSet.h>
@@ -56,14 +56,14 @@ public:
 
     void resetObservation(MutationObserverOptions, const MemoryCompactLookupOnlyRobinHoodHashSet<AtomString>& attributeFilter);
     void observedSubtreeNodeWillDetach(Node&);
-    HashSet<GCReachableRef<Node>> takeTransientRegistrations();
+    HashSet<GCPersistent<Node>> takeTransientRegistrations();
     bool hasTransientRegistrations() const { return !m_transientRegistrationNodes.isEmpty(); }
 
     NODELETE bool shouldReceiveMutationFrom(Node&, MutationObserverOptionType, const QualifiedName* attributeName) const;
     bool isSubtree() const { return m_options.contains(MutationObserverOptionType::Subtree); }
 
     MutationObserver& observer() LIFETIME_BOUND { return m_observer.get(); }
-    Node& node() { return m_node; }
+    Node* node() const { return m_node.get(); }
     MutationRecordDeliveryOptions deliveryOptions() const { return m_options & MutationObserver::AllDeliveryFlags; }
     MutationObserverOptions mutationTypes() const { return m_options & MutationObserver::AllMutationTypes; }
 
@@ -73,9 +73,9 @@ private:
     MutationObserverRegistration(MutationObserver&, Node&, MutationObserverOptions, const MemoryCompactLookupOnlyRobinHoodHashSet<AtomString>& attributeFilter);
 
     const Ref<MutationObserver> m_observer;
-    WeakRef<Node, WeakPtrImplWithEventTargetData> m_node;
-    RefPtr<Node> m_nodeKeptAlive;
-    HashSet<GCReachableRef<Node>> m_transientRegistrationNodes;
+    GCWeak<Node, WeakPtrImplWithEventTargetData> m_node;
+    GCPersistent<Node> m_nodeKeptAlive;
+    HashSet<GCPersistent<Node>> m_transientRegistrationNodes;
     MutationObserverOptions m_options;
     MemoryCompactLookupOnlyRobinHoodHashSet<AtomString> m_attributeFilter;
 };

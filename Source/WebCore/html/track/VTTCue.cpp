@@ -45,6 +45,8 @@
 #include "HTMLDivElement.h"
 #include "HTMLSpanElement.h"
 #include "HTMLStyleElement.h"
+#include "JSHTMLDivElement.h"
+#include "JSHTMLElement.h"
 #include "JSVTTCue.h"
 #include "Logging.h"
 #include "NodeTraversal.h"
@@ -67,8 +69,9 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(VTTCue);
-WTF_MAKE_TZONE_ALLOCATED_IMPL(VTTCueBox);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(VTTCue);
+static_assert(GCMemberTraits<VTTRegion>::kind == GCMemberKind::GCAllocated, "VTTCue::visitGCMembers() must trace the region");
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(VTTCueBox, HTMLDivElement);
 
 static constexpr std::array<CSSValueID, 3> displayWritingModeMap {
     CSSValueID::HorizontalTb, CSSValueID::VerticalRl, CSSValueID::VerticalLr
@@ -136,10 +139,10 @@ static const String& lineRightKeyword()
 
 // ----------------------------
 
-Ref<VTTCueBox> VTTCueBox::create(Document& document, VTTCue& cue)
+VTTCueBox& VTTCueBox::create(Document& document, VTTCue& cue)
 {
-    auto box = adoptRef(*new VTTCueBox(document, cue));
-    box->initialize();
+    auto& box = *new VTTCueBox(document, cue);
+    box.initialize();
     return box;
 }
 
@@ -151,14 +154,14 @@ VTTCueBox::VTTCueBox(Document& document, VTTCue& cue)
 void VTTCueBox::applyCSSPropertiesWithRegion()
 {
     ASSERT(!getCue() || is<VTTCue>(getCue()));
-    RefPtr cue = dynamicDowncast<VTTCue>(getCue());
+    auto* cue = dynamicDowncast<VTTCue>(getCue());
     if (!cue)
         return;
 
     // the 'left' property must be set to left
-    WTF::visit(WTF::makeVisitor([this, protectedThis = Ref { *this }] (double left) {
+    WTF::visit(WTF::makeVisitor([this](double left) {
         setInlineStyleProperty(CSSPropertyID::Left, left, CSSUnitType::Percentage);
-    }, [this, protectedThis = Ref { *this }] (auto) {
+    }, [this](auto) {
         setInlineStyleProperty(CSSPropertyID::Left, CSSValueID::Auto);
     }), cue->left());
     setInlineStyleProperty(CSSPropertyID::Height, CSSValueID::Auto);
@@ -172,7 +175,7 @@ void VTTCueBox::applyCSSPropertiesWithRegion()
 void VTTCueBox::applyCSSProperties()
 {
     ASSERT(!getCue() || is<VTTCue>(getCue()));
-    RefPtr cue = dynamicDowncast<VTTCue>(getCue());
+    auto* cue = dynamicDowncast<VTTCue>(getCue());
     if (!cue)
         return;
 
@@ -206,16 +209,16 @@ void VTTCueBox::applyCSSProperties()
     setInlineStyleProperty(CSSPropertyID::WritingMode, cue->getCSSWritingMode());
 
     // the 'top' property must be set to top
-    WTF::visit(WTF::makeVisitor([this, protectedThis = Ref { *this }] (double top) {
+    WTF::visit(WTF::makeVisitor([this](double top) {
         setInlineStyleProperty(CSSPropertyID::Top, top, CSSUnitType::Cqh);
-    }, [this, protectedThis = Ref { *this }] (auto) {
+    }, [this](auto) {
         setInlineStyleProperty(CSSPropertyID::Top, CSSValueID::Auto);
     }), cue->top());
 
     // the 'left' property must be set to left
-    WTF::visit(WTF::makeVisitor([this, protectedThis = Ref { *this }] (double left) {
+    WTF::visit(WTF::makeVisitor([this](double left) {
         setInlineStyleProperty(CSSPropertyID::Left, left, CSSUnitType::Cqw);
-    }, [this, protectedThis = Ref { *this }] (auto) {
+    }, [this](auto) {
         setInlineStyleProperty(CSSPropertyID::Left, CSSValueID::Auto);
     }), cue->left());
 
@@ -226,16 +229,16 @@ void VTTCueBox::applyCSSProperties()
     // is not a true viewport, but it is a container, so they serve the same purpose.
 
     // the 'width' property must be set to width
-    WTF::visit(WTF::makeVisitor([this, protectedThis = Ref { *this }] (double width) {
+    WTF::visit(WTF::makeVisitor([this](double width) {
         setInlineStyleProperty(CSSPropertyID::Width, width, CSSUnitType::Cqw);
-    }, [this, protectedThis = Ref { *this }] (auto) {
+    }, [this](auto) {
         setInlineStyleProperty(CSSPropertyID::Width, CSSValueID::Auto);
     }), cue->width());
 
     // the 'height' property must be set to height
-    WTF::visit(WTF::makeVisitor([this, protectedThis = Ref { *this }] (double height) {
+    WTF::visit(WTF::makeVisitor([this](double height) {
         setInlineStyleProperty(CSSPropertyID::Height, height, CSSUnitType::Cqh);
-    }, [this, protectedThis = Ref { *this }] (auto) {
+    }, [this](auto) {
         setInlineStyleProperty(CSSPropertyID::Height, CSSValueID::Auto);
     }), cue->height());
 
@@ -265,28 +268,26 @@ RenderPtr<RenderElement> VTTCueBox::createElementRenderer(UniqueRef<Style::Compu
 
 // ----------------------------
 
-ExceptionOr<Ref<VTTCue>> VTTCue::create(Document& document, double start, double end, String&& content)
+ExceptionOr<VTTCue&> VTTCue::create(Document& document, double start, double end, String&& content)
 {
     if (std::isnan(end) || end == -std::numeric_limits<double>::infinity())
         return Exception { ExceptionCode::TypeError, "The provided endTime value is NaN or negative Infinity"_s };
 
-    Ref cue = adoptRef(*new VTTCue(document, MediaTime::createWithDouble(start), MediaTime::createWithDouble(end), WTF::move(content)));
-    cue->suspendIfNeeded();
+    auto& cue = *new VTTCue(document, MediaTime::createWithDouble(start), MediaTime::createWithDouble(end), WTF::move(content));
+    cue.suspendIfNeeded();
     return cue;
 }
 
-Ref<VTTCue> VTTCue::create(Document& document, Ref<WebVTTCueData>&& data)
+VTTCue& VTTCue::create(Document& document, Ref<WebVTTCueData>&& data)
 {
-    Ref cue = adoptRef(*new VTTCue(document, WTF::move(data)));
-    cue->suspendIfNeeded();
+    auto& cue = *new VTTCue(document, WTF::move(data));
+    cue.suspendIfNeeded();
     return cue;
 }
 
 VTTCue::VTTCue(Document& document, const MediaTime& start, const MediaTime& end, String&& content)
     : TextTrackCue(document, start, end)
     , m_content(WTF::move(content))
-    , m_cueHighlightBox(HTMLSpanElement::create(spanTag, document))
-    , m_cueBackdropBox(HTMLDivElement::create(document))
     , m_originalStartTime(MediaTime::zeroTime())
     , m_snapToLines(true)
     , m_displayTreeShouldChange(true)
@@ -295,6 +296,8 @@ VTTCue::VTTCue(Document& document, const MediaTime& start, const MediaTime& end,
     , m_logger(&document.logger())
 #endif
 {
+    m_cueHighlightBox.set(*this, &HTMLSpanElement::create(spanTag, document));
+    m_cueBackdropBox.set(*this, &HTMLDivElement::create(document));
 }
 
 VTTCue::VTTCue(Document& document, Ref<WebVTTCueData>&& cueData)
@@ -310,18 +313,23 @@ VTTCue::VTTCue(Document& document, Ref<WebVTTCueData>&& cueData)
 
 VTTCue::~VTTCue() = default;
 
-RefPtr<VTTCueBox> VTTCue::createDisplayTree()
+HTMLSpanElement& VTTCue::element() const
 {
-    if (RefPtr document = this->document())
-        return VTTCueBox::create(*document, *this);
+    return uncheckedDowncast<HTMLSpanElement>(*m_cueHighlightBox);
+}
+
+VTTCueBox* VTTCue::createDisplayTree()
+{
+    if (auto* document = this->document())
+        return &VTTCueBox::create(*document, *this);
     return nullptr;
 }
 
 VTTCueBox* VTTCue::displayTreeInternal()
 {
     if (!m_displayTree) {
-        if (RefPtr tree = createDisplayTree())
-            lazyInitialize(m_displayTree, tree.releaseNonNull());
+        if (auto* tree = createDisplayTree())
+            m_displayTree.set(*this, tree);
     }
     return m_displayTree.get();
 }
@@ -479,72 +487,72 @@ void VTTCue::setText(const String& text)
     willChange();
     // Clear the document fragment but don't bother to create it again just yet as we can do that
     // when it is requested.
-    m_webVTTNodeTree = nullptr;
+    m_webVTTNodeTree.clear(*this);
     m_content = text;
     didChange();
 }
 
-RefPtr<DocumentFragment> VTTCue::getOrCreateWebVTTNodeTree()
+DocumentFragment* VTTCue::getOrCreateWebVTTNodeTree()
 {
     if (!m_webVTTNodeTree && document())
-        m_webVTTNodeTree = WebVTTParser::createDocumentFragmentFromCueText(*protect(document()), m_content);
-    return m_webVTTNodeTree;
+        m_webVTTNodeTree.set(*this, WebVTTParser::createDocumentFragmentFromCueText(*document(), m_content));
+    return m_webVTTNodeTree.get();
 }
 
 static void copyWebVTTNodeToDOMTree(ContainerNode& webVTTNode, Node& parent)
 {
-    for (RefPtr node = webVTTNode.firstChild(); node; node = node->nextSibling()) {
-        RefPtr<Node> clonedNode;
-        if (RefPtr element = dynamicDowncast<WebVTTElement>(*node))
-            clonedNode = element->createEquivalentHTMLElement(protect(parent.document()).get());
+    for (auto* node = webVTTNode.firstChild(); node; node = node->nextSibling()) {
+        Node* clonedNode = nullptr;
+        if (auto* element = dynamicDowncast<WebVTTElement>(*node))
+            clonedNode = &element->createEquivalentHTMLElement(parent.document());
         else
-            clonedNode = node->cloneNode(CloneSubtree::No);
+            clonedNode = &node->cloneNode(CloneSubtree::No);
         parent.appendChild(*clonedNode);
-        if (RefPtr containerNode = dynamicDowncast<ContainerNode>(*node))
+        if (auto* containerNode = dynamicDowncast<ContainerNode>(*node))
             copyWebVTTNodeToDOMTree(*containerNode, *clonedNode);
     }
 }
 
-RefPtr<DocumentFragment> VTTCue::getCueAsHTML()
+DocumentFragment* VTTCue::getCueAsHTML()
 {
-    RefPtr webVTTNodeTree = getOrCreateWebVTTNodeTree();
+    auto* webVTTNodeTree = getOrCreateWebVTTNodeTree();
     if (!webVTTNodeTree)
         return nullptr;
 
-    RefPtr document = this->document();
+    auto* document = this->document();
     if (!document)
         return nullptr;
 
-    auto clonedFragment = DocumentFragment::create(*document);
+    auto& clonedFragment = DocumentFragment::create(*document);
     copyWebVTTNodeToDOMTree(*webVTTNodeTree, clonedFragment);
-    return clonedFragment;
+    return &clonedFragment;
 }
 
 String VTTCue::textWithoutMarkup()
 {
-    RefPtr webVTTNodeTree = getOrCreateWebVTTNodeTree();
+    auto* webVTTNodeTree = getOrCreateWebVTTNodeTree();
     if (!webVTTNodeTree)
         return { };
     return webVTTNodeTree->textContent();
 }
 
-RefPtr<DocumentFragment> VTTCue::createCueRenderingTree()
+DocumentFragment* VTTCue::createCueRenderingTree()
 {
-    RefPtr webVTTNodeTree = getOrCreateWebVTTNodeTree();
+    auto* webVTTNodeTree = getOrCreateWebVTTNodeTree();
     if (!webVTTNodeTree)
         return nullptr;
 
-    RefPtr document = this->document();
+    auto* document = this->document();
     if (!document)
         return nullptr;
 
-    auto clonedFragment = DocumentFragment::create(*document);
+    auto& clonedFragment = DocumentFragment::create(*document);
 
     // The cloned fragment is never exposed to author scripts so it's safe to dispatch events here.
     ScriptDisallowedScope::EventAllowedScope allowedScope(clonedFragment);
 
     webVTTNodeTree->cloneChildNodes(*document, nullptr, clonedFragment);
-    return clonedFragment;
+    return &clonedFragment;
 }
 
 void VTTCue::notifyRegionWhenRemovingDisplayTree(bool notifyRegion)
@@ -570,9 +578,9 @@ void VTTCue::setTrack(TextTrack* track)
     TextTrackCue::setTrack(track);
     if (!m_parsedRegionId.isEmpty()) {
         if (track != nullptr) {
-            if (RefPtr regions = track->regions()) {
-                if (RefPtr region = regions->getRegionById(m_parsedRegionId))
-                    m_region = WTF::move(region);
+            if (auto* regions = track->regions()) {
+                if (auto* region = regions->getRegionById(m_parsedRegionId))
+                    m_region.set(*this, region);
             }
         }
     }
@@ -581,9 +589,9 @@ void VTTCue::setTrack(TextTrack* track)
 
 void VTTCue::setRegion(VTTRegion* region)
 {
-    if (m_region != region) {
+    if (m_region.get() != region) {
         willChange();
-        m_region = region;
+        m_region.set(*this, region);
         didChange();
     }
 }
@@ -593,7 +601,7 @@ VTTRegion* VTTCue::region()
     if (!m_region)
         return nullptr;
 
-    return &*m_region;
+    return m_region.get();
 }
 
 const String& VTTCue::regionId()
@@ -634,7 +642,7 @@ int VTTCue::calculateComputedLinePosition() const
     // 4. Let cue be the WebVTT cue.
     // 5. If cue is not in a list of cues of a text track, or if that text track is not in
     // the list of text tracks of a media element, return −1 and abort these steps.
-    RefPtr track = this->track();
+    auto* track = this->track();
     if (!track)
         return -1;
 
@@ -663,7 +671,7 @@ static bool isCueParagraphSeparator(char16_t character)
 void VTTCue::determineTextDirection()
 {
     static NeverDestroyed<const String> rtTag(MAKE_STATIC_STRING_IMPL("rt"));
-    RefPtr webVTTNodeTree = getOrCreateWebVTTNodeTree();
+    auto* webVTTNodeTree = getOrCreateWebVTTNodeTree();
     if (!webVTTNodeTree)
         return;
 
@@ -672,7 +680,7 @@ void VTTCue::determineTextDirection()
     // pre-order, depth-first traversal, excluding WebVTT Ruby Text Objects and
     // their descendants.
     StringBuilder paragraphBuilder;
-    for (RefPtr<Node> node = webVTTNodeTree->firstChild(); node; node = NodeTraversal::next(*node, webVTTNodeTree.get())) {
+    for (Node* node = webVTTNodeTree->firstChild(); node; node = NodeTraversal::next(*node, webVTTNodeTree)) {
         // FIXME: The code does not match the comment above. This does not actually exclude Ruby Text Object descendant.
         if (!node->isTextNode() || node->localName() == rtTag)
             continue;
@@ -954,7 +962,7 @@ void VTTCue::obtainCSSBoxes()
     // When the processing algorithm above requires that the user agent obtain a set of
     // CSS boxes 'boxes', then apply the terms of the CSS specifications to nodes within
     // the following constraints:
-    RefPtr displayTree = displayTreeInternal();
+    auto* displayTree = displayTreeInternal();
     if (!displayTree)
         return;
 
@@ -978,8 +986,8 @@ void VTTCue::obtainCSSBoxes()
     m_cueHighlightBox->setUserAgentPart(UserAgentParts::internalCueBackground());
 
     m_cueBackdropBox->setUserAgentPart(UserAgentParts::webkitMediaTextTrackDisplayBackdrop());
-    m_cueBackdropBox->appendChild(m_cueHighlightBox);
-    displayTree->appendChild(m_cueBackdropBox);
+    m_cueBackdropBox->appendChild(*m_cueHighlightBox);
+    displayTree->appendChild(*m_cueBackdropBox);
 
     // FIXME(BUG 79916): Runs of children of WebVTT Ruby Objects that are not
     // WebVTT Ruby Text Objects must be wrapped in anonymous boxes whose
@@ -989,12 +997,12 @@ void VTTCue::obtainCSSBoxes()
     else
         displayTree->applyCSSProperties();
 
-    Ref document = displayTree->document();
-    if (RefPtr page = document->page()) {
+    auto& document = displayTree->document();
+    if (RefPtr page = document.page()) {
         auto cssString = page->captionUserPreferencesStyleSheet();
-        Ref style = HTMLStyleElement::create(HTMLNames::styleTag, document.get(), false);
-        style->setTextContent(WTF::move(cssString));
-        displayTree->appendChild(WTF::move(style));
+        auto& style = HTMLStyleElement::create(HTMLNames::styleTag, document, false);
+        style.setTextContent(WTF::move(cssString));
+        displayTree->appendChild(style);
     }
 }
 
@@ -1007,7 +1015,7 @@ void VTTCue::markFutureAndPastNodes(ContainerNode* root, const MediaTime& previo
     if (currentTimestamp > movieTime)
         isPastNode = false;
     
-    for (RefPtr<Node> child = root->firstChild(); child; child = NodeTraversal::next(*child, root)) {
+    for (Node* child = root->firstChild(); child; child = NodeTraversal::next(*child, root)) {
         if (child->nodeName() == timestampTag) {
             MediaTime currentTimestamp;
             bool check = WebVTTParser::collectTimeStamp(child->nodeValue(), currentTimestamp);
@@ -1031,27 +1039,27 @@ void VTTCue::updateDisplayTree(const MediaTime& movieTime)
         return;
 
     // Mutating the VTT contents is safe because it's never exposed to author scripts.
-    ScriptDisallowedScope::EventAllowedScope allowedScopeForCueHighlightBox(m_cueHighlightBox);
+    ScriptDisallowedScope::EventAllowedScope allowedScopeForCueHighlightBox(*m_cueHighlightBox);
 
     // Clear the contents of the set.
     m_cueHighlightBox->removeChildren();
 
     // Update the two sets containing past and future WebVTT objects.
-    RefPtr<DocumentFragment> referenceTree = createCueRenderingTree();
+    auto* referenceTree = createCueRenderingTree();
     if (!referenceTree)
         return;
 
     ScriptDisallowedScope::EventAllowedScope allowedScopeForReferenceTree(*referenceTree);
 
-    markFutureAndPastNodes(referenceTree.get(), startMediaTime(), movieTime);
+    markFutureAndPastNodes(referenceTree, startMediaTime(), movieTime);
     m_cueHighlightBox->appendChild(*referenceTree);
 }
 
-RefPtr<TextTrackCueBox> VTTCue::getDisplayTree()
+TextTrackCueBox* VTTCue::getDisplayTree()
 {
     ASSERT(track());
 
-    RefPtr displayTree = displayTreeInternal();
+    auto* displayTree = displayTreeInternal();
     if (!displayTree || !m_displayTreeShouldChange || !track() || !track()->isRendered())
         return displayTree;
 
@@ -1078,12 +1086,12 @@ void VTTCue::removeDisplayTree()
 
     // The region needs to be informed about the cue removal.
     if (m_notifyRegion && track()) {
-        RefPtr region = m_region;
+        auto* region = m_region.get();
         if (region && m_displayTree)
             region->willRemoveTextTrackCueBox(m_displayTree.get());
     }
 
-    RefPtr displayTree = displayTreeInternal();
+    auto* displayTree = displayTreeInternal();
     if (!displayTree)
         return;
 
@@ -1427,17 +1435,17 @@ void VTTCue::prepareToSpeak(SpeechSynthesis& speechSynthesis, double rate, doubl
         return;
     }
 
-    Ref track = *this->track();
+    auto& track = *this->track();
     m_speechSynthesis = speechSynthesis;
-    m_speechUtterance = SpeechSynthesisUtterance::create(Ref { *track->scriptExecutionContext() }, m_content, [protectedThis = Ref { *this }, completion = WTF::move(completion)](const SpeechSynthesisUtterance&) {
+    m_speechUtterance = SpeechSynthesisUtterance::create(Ref { *track.scriptExecutionContext() }, m_content, [protectedThis = GCPersistent { *this }, completion = WTF::move(completion)](const SpeechSynthesisUtterance&) {
         protectedThis->m_speechUtterance = nullptr;
         protectedThis->m_speechSynthesis = nullptr;
-        completion(protectedThis.get());
+        completion(*protectedThis);
     });
 
-    auto trackLanguage = track->validBCP47Language();
+    auto trackLanguage = track.validBCP47Language();
     if (trackLanguage.isEmpty())
-        trackLanguage = track->language();
+        trackLanguage = track.language();
 
     Ref speechUtterance = *m_speechUtterance;
     speechUtterance->setLang(trackLanguage);
@@ -1455,7 +1463,7 @@ void VTTCue::prepareToSpeak(SpeechSynthesis& speechSynthesis, double rate, doubl
 uint64_t VTTCue::logIdentifier() const
 {
     if (!m_logIdentifier && track())
-        m_logIdentifier = childLogIdentifier(protect(track())->logIdentifier(), cryptographicallyRandomNumber<uint64_t>());
+        m_logIdentifier = childLogIdentifier(track()->logIdentifier(), cryptographicallyRandomNumber<uint64_t>());
     return m_logIdentifier;
 }
 

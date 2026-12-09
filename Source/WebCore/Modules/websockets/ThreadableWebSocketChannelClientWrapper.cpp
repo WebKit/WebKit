@@ -215,9 +215,11 @@ void ThreadableWebSocketChannelClientWrapper::processPendingTasks()
         return;
 
     Vector<std::unique_ptr<ScriptExecutionContext::Task>> pendingTasks = WTF::move(m_pendingTasks);
-    Ref protectedContext = { *m_context };
+    RefPtr protectedContext = m_context.lock();
+    if (!protectedContext)
+        return;
     for (auto& task : borrow(pendingTasks))
-        task->performTask(protectedContext.get());
+        task->performTask(*protectedContext);
 }
 
 } // namespace WebCore

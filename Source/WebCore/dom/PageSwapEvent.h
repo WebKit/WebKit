@@ -33,14 +33,14 @@
 namespace WebCore {
 
 class PageSwapEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(PageSwapEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(PageSwapEvent);
 public:
     struct Init : EventInit {
         RefPtr<NavigationActivation> activation;
         RefPtr<ViewTransition> viewTransition;
     };
 
-    NODELETE static Ref<PageSwapEvent> create(const AtomString& type, Init&&, IsTrusted = IsTrusted::No);
+    NODELETE static PageSwapEvent& create(const AtomString& type, Init&&, IsTrusted = IsTrusted::No);
     ~PageSwapEvent();
 
     const RefPtr<NavigationActivation>& activation() const LIFETIME_BOUND { return m_activation; }

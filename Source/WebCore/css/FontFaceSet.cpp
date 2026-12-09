@@ -169,7 +169,7 @@ void FontFaceSet::load(ScriptExecutionContext& context, const String& font, cons
     for (Ref face : matchingFaces)
         face->load();
 
-    if (CheckedPtr document = dynamicDowncast<Document>(scriptExecutionContext())) {
+    if (auto* document = dynamicDowncast<Document>(scriptExecutionContext())) {
         if (document->quirks().shouldEnableFontLoadingAPIQuirk()) {
             // HBOMax.com expects that loading fonts will succeed, and will totally break when it doesn't. But when lockdown mode is enabled, fonts
             // fail to load, because that's the whole point of lockdown mode.
@@ -187,7 +187,7 @@ void FontFaceSet::load(ScriptExecutionContext& context, const String& font, cons
                 }
             }
             if (!hasSource) {
-                promise.resolve(matchingFaces.map([scriptExecutionContext = CheckedPtr { scriptExecutionContext() }] (const auto& matchingFace) {
+                promise.resolve(matchingFaces.map([scriptExecutionContext = RefPtr { scriptExecutionContext() }](const auto& matchingFace) {
                     return matchingFace->wrapper(scriptExecutionContext.get());
                 }));
                 return;

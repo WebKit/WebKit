@@ -102,7 +102,7 @@ void PrintContext::computePageRects(const FloatRect& printRect, float headerHeig
 
 FloatBoxExtent PrintContext::computedPageMargin(FloatSize pageBoxSize, const FloatBoxExtent& printMargin)
 {
-    RefPtr document = frame() ? frame()->document() : nullptr;
+    auto* document = frame() ? frame()->document() : nullptr;
     if (!document)
         return printMargin;
     // FIXME: Use each page's own @page margins (rdar://191464090).
@@ -261,7 +261,7 @@ void PrintContext::spoolPage(GraphicsContext& ctx, int pageNumber, float width)
     ctx.translate(-pageRect.x(), -pageRect.y());
     ctx.clip(pageRect);
     protect(frame->view())->paintContents(ctx, pageRect);
-    outputLinkedDestinations(ctx, *protect(frame->document()), pageRect);
+    outputLinkedDestinations(ctx, *frame->document(), pageRect);
     ctx.restore();
 }
 
@@ -279,7 +279,7 @@ void PrintContext::spoolRect(GraphicsContext& ctx, const IntRect& rect)
     ctx.translate(-rect.x(), -rect.y());
     ctx.clip(rect);
     protect(frame->view())->paintContents(ctx, rect);
-    outputLinkedDestinations(ctx, *protect(frame->document()), rect);
+    outputLinkedDestinations(ctx, *frame->document(), rect);
     ctx.restore();
 }
 
@@ -306,8 +306,7 @@ NODELETE static inline RenderBoxModelObject* enclosingBoxModelObject(RenderEleme
 int PrintContext::pageNumberForElement(Element* element, const FloatSize& pageSizeInPixels)
 {
     // Make sure the element is not freed during the layout.
-    RefPtr<Element> elementRef(element);
-    protect(element->document())->updateLayout();
+    element->document().updateLayout();
 
     CheckedPtr box = enclosingBoxModelObject(element->renderer());
     if (!box)
@@ -334,9 +333,9 @@ int PrintContext::pageNumberForElement(Element* element, const FloatSize& pageSi
 
 void PrintContext::collectLinkedDestinations(Document& document)
 {
-    for (RefPtr child = document.documentElement(); child; child = ElementTraversal::next(*child)) {
+    for (auto* child = document.documentElement(); child; child = ElementTraversal::next(*child)) {
         String outAnchorName;
-        if (RefPtr element = child->findAnchorElementForLink(outAnchorName))
+        if (auto* element = WTF::getPtr(child->findAnchorElementForLink(outAnchorName)))
             m_linkedDestinations->add(outAnchorName, *element);
     }
 }
@@ -347,7 +346,7 @@ void PrintContext::outputLinkedDestinations(GraphicsContext& graphicsContext, Do
         return;
 
     if (!m_linkedDestinations) {
-        m_linkedDestinations = makeUnique<HashMap<String, Ref<Element>>>();
+        m_linkedDestinations = makeUnique<HashMap<String, GCPersistent<Element>>>();
         collectLinkedDestinations(document);
     }
 
@@ -373,7 +372,7 @@ String PrintContext::pageProperty(LocalFrame* frame, const String& propertyName,
 
     Ref protectedFrame { *frame };
 
-    RefPtr document = frame->document();
+    auto* document = frame->document();
     Ref printContext = PrintContext::create(frame);
     printContext->begin(800); // Any width is OK here.
     document->updateLayout();
@@ -428,13 +427,13 @@ String PrintContext::pageProperty(LocalFrame* frame, const String& propertyName,
 
 bool PrintContext::isPageBoxVisible(LocalFrame* frame, int pageNumber)
 {
-    return protect(frame->document())->isPageBoxVisible(pageNumber);
+    return frame->document()->isPageBoxVisible(pageNumber);
 }
 
 String PrintContext::pageSizeAndMarginsInPixels(LocalFrame* frame, int pageNumber, int width, int height, int marginTop, int marginRight, int marginBottom, int marginLeft)
 {
     IntSize pageSize(width, height);
-    protect(frame->document())->pageSizeAndMarginsInPixels(pageNumber, pageSize, marginTop, marginRight, marginBottom, marginLeft);
+    frame->document()->pageSizeAndMarginsInPixels(pageNumber, pageSize, marginTop, marginRight, marginBottom, marginLeft);
 
     return makeString('(', pageSize.width(), ", "_s, pageSize.height(), ") "_s, marginTop, ' ', marginRight, ' ', marginBottom, ' ', marginLeft);
 }
@@ -444,7 +443,7 @@ bool PrintContext::beginAndComputePageRectsWithPageSize(LocalFrame& frame, const
     if (!frame.document() || !frame.view() || !frame.document()->renderView())
         return false;
 
-    protect(frame.document())->updateLayout();
+    frame.document()->updateLayout();
 
     begin(pageSizeInPixels.width(), pageSizeInPixels.height());
     // Account for shrink-to-fit, rounding like begin() does.
@@ -544,7 +543,7 @@ auto PrintContext::beginWithPrintBox(const PrintBox& defaultPrintBox) -> std::op
     if (!frame)
         return std::nullopt;
 
-    RefPtr document = frame->document();
+    auto* document = frame->document();
     if (!document || !frame->view() || !document->renderView())
         return std::nullopt;
 

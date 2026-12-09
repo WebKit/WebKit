@@ -590,13 +590,13 @@ String getCFHTML(const DragDataMap* dataMap)
     return extractMarkupFromCFHTML(cfhtml);
 }
 
-RefPtr<DocumentFragment> fragmentFromFilenames(Document*, const IDataObject*)
+DocumentFragment* fragmentFromFilenames(Document*, const IDataObject*)
 {
     // FIXME: We should be able to create fragments from files
     return nullptr;
 }
 
-RefPtr<DocumentFragment> fragmentFromFilenames(Document*, const DragDataMap*)
+DocumentFragment* fragmentFromFilenames(Document*, const DragDataMap*)
 {
     // FIXME: We should be able to create fragments from files
     return nullptr;
@@ -615,7 +615,7 @@ bool containsFilenames(const DragDataMap*)
 }
 
 // Convert a String containing CF_HTML formatted text to a DocumentFragment
-Ref<DocumentFragment> fragmentFromCFHTML(Document* doc, const String& cfhtml)
+DocumentFragment& fragmentFromCFHTML(Document* doc, const String& cfhtml)
 {
     // obtain baseURL if present
     String srcURLStr("sourceURL:"_s);
@@ -633,35 +633,35 @@ Ref<DocumentFragment> fragmentFromCFHTML(Document* doc, const String& cfhtml)
     return createFragmentFromMarkup(*doc, markup, srcURL, { });
 }
 
-RefPtr<DocumentFragment> fragmentFromHTML(Document* doc, IDataObject* data)
+DocumentFragment* fragmentFromHTML(Document* doc, IDataObject* data)
 {
     if (!doc || !data)
         return nullptr;
 
     String cfhtml = getFullCFHTML(data);
     if (!cfhtml.isEmpty())
-        return fragmentFromCFHTML(doc, cfhtml);
+        return &fragmentFromCFHTML(doc, cfhtml);
 
     String html = getTextHTML(data);
     String srcURL;
     if (!html.isEmpty())
-        return createFragmentFromMarkup(*doc, html, srcURL, { });
+        return &createFragmentFromMarkup(*doc, html, srcURL, { });
 
     return nullptr;
 }
 
-RefPtr<DocumentFragment> fragmentFromHTML(Document* document, const DragDataMap* data)
+DocumentFragment* fragmentFromHTML(Document* document, const DragDataMap* data)
 {
     if (!document || !data || data->isEmpty())
         return nullptr;
 
     String stringData;
     if (getDataMapItem(data, htmlFormat(), stringData))
-        return fragmentFromCFHTML(document, stringData);
+        return &fragmentFromCFHTML(document, stringData);
 
     String srcURL;
     if (getDataMapItem(data, texthtmlFormat(), stringData))
-        return createFragmentFromMarkup(*document, stringData, srcURL, { });
+        return &createFragmentFromMarkup(*document, stringData, srcURL, { });
 
     return nullptr;
 }

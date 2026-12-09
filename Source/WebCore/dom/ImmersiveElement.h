@@ -27,6 +27,7 @@
 
 #if ENABLE(MODEL_ELEMENT_IMMERSIVE)
 
+#include <WebCore/GCObject.h>
 #include <wtf/CanMakeWeakPtr.h>
 #include <wtf/CompletionHandler.h>
 
@@ -38,6 +39,7 @@ template<typename> class ExceptionOr;
 
 class ImmersiveElement : public CanMakeWeakPtr<ImmersiveElement> {
 public:
+    void weakPtrFactoryDidCreateImpl() const { gcWeakPtrBaseDidCreateImpl(*this); }
     void ref() const { refImmersiveElement(); }
     void deref() const { derefImmersiveElement(); }
 

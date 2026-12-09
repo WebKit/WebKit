@@ -30,11 +30,13 @@
 #include <WebCore/JSDOMBindingSecurity.h>
 #include <WebCore/JSDOMOperation.h>
 #include <WebCore/LocalDOMWindow.h>
+#include <wtf/ForbidHeapAllocation.h>
 
 namespace WebCore {
 
 // Wrapper type for JSEventTarget's castedThis because JSDOMWindow and JSWorkerGlobalScope do not inherit JSEventTarget.
 class JSEventTargetWrapper {
+    WTF_FORBID_HEAP_ALLOCATION;
 public:
     JSEventTargetWrapper() = default;
 

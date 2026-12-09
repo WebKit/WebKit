@@ -251,6 +251,7 @@
 #include <WebCore/FrameInspectorController.h>
 #include <WebCore/FrameLoadRequest.h>
 #include <WebCore/FrameLoaderTypes.h>
+#include <WebCore/GCRootedContainers.h>
 #include <WebCore/GeometryUtilities.h>
 #include <WebCore/HTMLAttachmentElement.h>
 #include <WebCore/HTMLBodyElement.h>
@@ -1755,7 +1756,7 @@ void WebPage::updateLastHandledUserGestureTimestamp(const Vector<FrameIdentifier
         if (!localFrame)
             continue;
         localFrame->setHasHadUserInteraction();
-        if (RefPtr document = localFrame->document())
+        if (auto* document = localFrame->document())
             document->updateLastHandledUserGestureTimestamp(gestureTime);
     }
 }
@@ -2171,7 +2172,7 @@ EditorState WebPage::editorState(ShouldPerformLayout shouldPerformLayout) const
     result.triggeredByAccessibilitySelectionChange = m_pendingEditorStateUpdateStatus == PendingEditorStateUpdateStatus::ScheduledDuringAccessibilitySelectionChange || m_isChangingSelectionForAccessibility;
     result.triggeredBySelectionGeometryChange = m_pendingEditorStateUpdateIsForSelectionGeometry;
 
-    Ref<Document> document = *frame->document();
+    auto& document = *frame->document();
 
     if (result.selectionType == WebCore::SelectionType::Range) {
         auto selectionRange = selection.range();
@@ -2187,9 +2188,9 @@ EditorState WebPage::editorState(ShouldPerformLayout shouldPerformLayout) const
     }
 
     if (shouldPerformLayout == ShouldPerformLayout::Yes || requiresPostLayoutDataForEditorState(*frame))
-        document->updateLayout(); // May cause document destruction
+        document.updateLayout(); // May cause document destruction
 
-    if (RefPtr frameView = document->view(); frameView && !frameView->needsLayout() && !document->hasNodesWithMissingStyle()) {
+    if (RefPtr frameView = document.view(); frameView && !frameView->needsLayout() && !document.hasNodesWithMissingStyle()) {
         if (!result.postLayoutData)
             result.postLayoutData = std::optional<EditorState::PostLayoutData> { EditorState::PostLayoutData { } };
         result.postLayoutData->canCut = editor->canCut();
@@ -2244,7 +2245,7 @@ void WebPage::selectAll()
 
 bool WebPage::shouldDispatchSyntheticMouseEventsWhenModifyingSelection() const
 {
-    RefPtr localTopDocument = protect(corePage())->localTopDocument();
+    auto* localTopDocument = protect(corePage())->localTopDocument();
     return localTopDocument && localTopDocument->quirks().shouldDispatchSyntheticMouseEventsWhenModifyingSelection();
 }
 
@@ -2297,7 +2298,7 @@ void WebPage::rebindRemoteAccessibilityFrames(WebCore::FrameIdentifier frameID)
     RefPtr webFrame = WebProcess::singleton().webFrame(frameID);
     RefPtr remoteSubframe = webFrame ? webFrame->coreRemoteFrame() : nullptr;
     RefPtr parentFrame = remoteSubframe ? dynamicDowncast<WebCore::LocalFrame>(remoteSubframe->tree().parent()) : nullptr;
-    RefPtr parentDocument = parentFrame ? parentFrame->document() : nullptr;
+    auto* parentDocument = parentFrame ? parentFrame->document() : nullptr;
     if (CheckedPtr cache = parentDocument ? parentDocument->axObjectCache() : nullptr)
         cache->remoteFrameDidChangeProcess(*remoteSubframe);
 }
@@ -2306,7 +2307,7 @@ void WebPage::repostAccessibilityFocusInFrame(WebCore::FrameIdentifier frameID)
 {
     RefPtr webFrame = WebProcess::singleton().webFrame(frameID);
     RefPtr subframe = webFrame ? webFrame->coreLocalFrame() : nullptr;
-    RefPtr subframeDocument = subframe ? subframe->document() : nullptr;
+    auto* subframeDocument = subframe ? subframe->document() : nullptr;
     if (CheckedPtr cache = subframeDocument ? subframeDocument->axObjectCache() : nullptr)
         cache->repostFocusedUIElementChanged();
 }
@@ -2322,7 +2323,7 @@ void WebPage::updateRemotePageAccessibilityInheritedState(WebCore::FrameIdentifi
     if (!coreFrame)
         return;
 
-    RefPtr document = coreFrame->document();
+    auto* document = coreFrame->document();
     if (!document)
         return;
 
@@ -2337,7 +2338,7 @@ void WebPage::updateRemotePageAccessibilityScreenPosition(WebCore::FrameIdentifi
 {
     RefPtr frame = WebProcess::singleton().webFrame(frameID);
     RefPtr coreFrame = frame ? frame->coreLocalFrame() : nullptr;
-    RefPtr document = coreFrame ? coreFrame->document() : nullptr;
+    auto* document = coreFrame ? coreFrame->document() : nullptr;
     if (CheckedPtr cache = document ? document->axObjectCache() : nullptr)
         cache->setFrameGeometry(*coreFrame, geometry);
 }
@@ -2441,11 +2442,11 @@ PluginView* WebPage::focusedPluginViewForFrame(LocalFrame& frame)
         return pluginViewForFrame(&frame);
     }
 
-    RefPtr document = frame.document();
+    auto* document = frame.document();
     if (!document)
         return nullptr;
 
-    RefPtr pluginElement = dynamicDowncast<HTMLPlugInElement>(document->focusedElement());
+    auto* pluginElement = dynamicDowncast<HTMLPlugInElement>(document->focusedElement());
     if (!pluginElement)
         return nullptr;
 
@@ -2727,7 +2728,7 @@ void WebPage::dispatchCrossOriginBeforeUnloadCheckForFrame(WebCore::FrameIdentif
     if (!webFrame)
         return;
 
-    RefPtr document = webFrame->coreLocalFrame() ? webFrame->coreLocalFrame()->document() : nullptr;
+    auto* document = webFrame->coreLocalFrame() ? webFrame->coreLocalFrame()->document() : nullptr;
     if (!document)
         return;
 
@@ -2809,7 +2810,7 @@ void WebPage::applyMonitorUnloadToIFrameElement(FrameIdentifier frameID, WebCore
     if (!frame)
         return;
 
-    RefPtr<HTMLFrameOwnerElement> ownerElement;
+    HTMLFrameOwnerElement* ownerElement = nullptr;
     // The child frame is remote here because its content runs in another process.
     // WebPageProxy routed this message to this process because it hosts the parent
     // frame, so the <iframe> ownerElement lives in our parent document and is non-null.
@@ -2818,7 +2819,7 @@ void WebPage::applyMonitorUnloadToIFrameElement(FrameIdentifier frameID, WebCore
     else if (RefPtr localFrame = frame->coreLocalFrame())
         ownerElement = localFrame->ownerElement();
 
-    RefPtr iframeElement = dynamicDowncast<HTMLIFrameElement>(ownerElement.get());
+    auto* iframeElement = dynamicDowncast<HTMLIFrameElement>(ownerElement);
     if (!iframeElement)
         return;
 
@@ -2842,7 +2843,7 @@ void WebPage::addNetworkUsageToResourceMonitor(FrameIdentifier frameID, uint64_t
         return;
 
     RefPtr localFrame = frame->coreLocalFrame();
-    RefPtr document = localFrame ? localFrame->document() : nullptr;
+    auto* document = localFrame ? localFrame->document() : nullptr;
     if (!document)
         return;
 
@@ -3931,9 +3932,9 @@ RefPtr<ShareableBitmap> WebPage::shareableBitmapForNodeIncludingOffscreen(Node& 
     // Snapshotting requires a renderer, so an off-screen node yields no bitmap.
     // Fall back to decoded image data for image elements, and paint canvas elements into an image buffer.
     if (!bitmap) {
-        RefPtr imageElement = dynamicDowncast<HTMLImageElement>(node);
+        auto* imageElement = dynamicDowncast<HTMLImageElement>(node);
         if (!imageElement) {
-            if (RefPtr pictureElement = dynamicDowncast<HTMLPictureElement>(node))
+            if (auto* pictureElement = dynamicDowncast<HTMLPictureElement>(node))
                 imageElement = childrenOfType<HTMLImageElement>(*pictureElement).first();
         }
 
@@ -3942,7 +3943,7 @@ RefPtr<ShareableBitmap> WebPage::shareableBitmapForNodeIncludingOffscreen(Node& 
                 if (RefPtr nativeImage = protect(drawableImage->image)->currentNativeImage(drawableImage->descriptor))
                     bitmap = ShareableBitmap::createFromImageDraw(*nativeImage, ColorSpace::SRGB());
             }
-        } else if (RefPtr canvasElement = dynamicDowncast<HTMLCanvasElement>(node)) {
+        } else if (auto* canvasElement = dynamicDowncast<HTMLCanvasElement>(node)) {
             if (RefPtr imageBuffer = canvasElement->makeRenderingResultsAvailable()) {
                 if (RefPtr nativeImage = imageBuffer->copyNativeImage())
                     bitmap = ShareableBitmap::createFromImageDraw(*nativeImage, ColorSpace::SRGB());
@@ -4206,7 +4207,7 @@ RefPtr<WebImage> WebPage::snapshotAtSize(const IntRect& rect, const IntSize& bit
 
 RefPtr<WebImage> WebPage::snapshotNode(WebCore::Node& node, SnapshotOptions options, unsigned maximumPixelCount)
 {
-    RefPtr frameView = protect(node.document())->view();
+    RefPtr frameView = node.document().view();
     if (!frameView)
         return nullptr;
 
@@ -4706,7 +4707,7 @@ void WebPage::performHitTestForModifierFlagsChangeOnMouseEvent(FrameIdentifier f
 
     auto hitTestResult = localFrame->eventHandler().getHitTestResultForMouseEvent(platform(event));
 
-    auto subframe = EventHandler::subframeForTargetNode(protect(hitTestResult.targetNode()).get());
+    auto subframe = EventHandler::subframeForTargetNode(hitTestResult.targetNode());
     if (RefPtr remoteFrame = dynamicDowncast<RemoteFrame>(subframe)) {
         if (RefPtr remoteFrameView = remoteFrame->view()) {
             return completionHandler(RemoteUserInputEventData {
@@ -4926,9 +4927,9 @@ std::expected<bool, WebCore::RemoteFrameGeometryTransformer> WebPage::dispatchTo
 
     if (touchEvent.type() == WebEventType::TouchEnd && handleTouchEventResult.value_or(false)) {
         if (RefPtr localMainFrame = this->localMainFrame()) {
-            if (RefPtr document = localMainFrame->document()) {
+            if (auto* document = localMainFrame->document()) {
                 FloatPoint adjustedPoint;
-                RefPtr responder = localMainFrame->nodeRespondingToClickEvents(FloatPoint(touchEvent.position()), adjustedPoint);
+                auto* responder = WTF::getPtr(localMainFrame->nodeRespondingToClickEvents(FloatPoint(touchEvent.position()), adjustedPoint));
                 if (responder && document->quirks().shouldAllowNativeTapsOnMediaElements(*responder))
                     handleTouchEventResult = false;
             }
@@ -4965,7 +4966,7 @@ void WebPage::updatePotentialTapSecurityOrigin(FrameIdentifier frameID, const We
     if (!localRootFrame)
         return;
 
-    RefPtr document = localRootFrame->document();
+    auto* document = localRootFrame->document();
     if (!document)
         return;
 
@@ -5270,12 +5271,12 @@ void WebPage::setInitialFocus(bool forward, bool isKeyboardEventValid, RefPtr<We
     RefPtr frame = focusController->focusedOrMainFrame();
     if (!frame)
         return completionHandler();
-    protect(frame->document())->setFocusedElement(nullptr);
+    frame->document()->setFocusedElement(nullptr);
 
     if (isKeyboardEventValid && event && event->type() == WebEventType::KeyDown) {
         PlatformKeyboardEvent platformEvent(platform(*event));
         platformEvent.disambiguateKeyDownEvent(PlatformEvent::Type::RawKeyDown);
-        focusController->setInitialFocus(forward ? FocusDirection::Forward : FocusDirection::Backward, &KeyboardEvent::create(platformEvent, &frame->windowProxy()).get());
+        focusController->setInitialFocus(forward ? FocusDirection::Forward : FocusDirection::Backward, &KeyboardEvent::create(platformEvent, &frame->windowProxy()));
         completionHandler();
         return;
     }
@@ -5440,7 +5441,7 @@ void WebPage::setNeedsDOMWindowResizeEvent()
     if (!page)
         return;
 
-    if (RefPtr localTopDocument = page->localTopDocument())
+    if (auto* localTopDocument = page->localTopDocument())
         localTopDocument->setNeedsDOMWindowResizeEvent();
 }
 
@@ -5585,7 +5586,7 @@ void WebPage::runJavaScript(WebFrame* frame, RunJavaScriptParameters&& parameter
 #if ENABLE(APP_BOUND_DOMAINS)
     if (frame->shouldEnableInAppBrowserPrivacyProtections()) {
         completionHandler(makeUnexpected(ExceptionDetails { "Unable to execute JavaScript in a frame that is not in an app-bound domain"_s, 0, 0, ExceptionDetails::Type::AppBoundDomain }));
-        if (RefPtr document = frame->coreLocalFrame()->document())
+        if (auto* document = frame->coreLocalFrame()->document())
             document->addConsoleMessage(MessageSource::Security, MessageLevel::Warning, "Ignoring user script injection for non-app bound domain."_s);
         WEBPAGE_RELEASE_LOG_ERROR(Loading, "runJavaScript: Ignoring user script injection for non app-bound domain");
         return;
@@ -6052,7 +6053,7 @@ void WebPage::removeDataDetectedLinks(CompletionHandler<void(DataDetectionResult
         RefPtr localFrame = dynamicDowncast<LocalFrame>(frame.get());
         if (!localFrame)
             continue;
-        RefPtr document = localFrame->document();
+        auto* document = localFrame->document();
         if (!document)
             continue;
 
@@ -6334,28 +6335,25 @@ void WebPage::startPlayingPredominantVideo(CompletionHandler<void(bool)>&& compl
         return;
     }
 
-    RefPtr document = mainFrame->document();
+    auto* document = mainFrame->document();
     if (!document) {
         completion(false);
         return;
     }
 
     document->updateLayoutIgnorePendingStylesheets();
-    const Vector candidates = [&] {
-        Vector<Ref<HTMLMediaElement>> candidates;
-        document->forEachMediaElement([&candidates](auto& element) {
-            if (!element.canPlay())
-                return;
+    GCRootedVector<HTMLMediaElement*> candidates;
+    document->forEachMediaElement([&candidates](auto& element) {
+        if (!element.canPlay())
+            return;
 
-            if (!element.isVisibleInViewport())
-                return;
+        if (!element.isVisibleInViewport())
+            return;
 
-            candidates.append(element);
-        });
-        return candidates;
-    }();
+        candidates.append(&element);
+    });
 
-    RefPtr<HTMLMediaElement> largestElement;
+    HTMLMediaElement* largestElement = nullptr;
     float largestArea = 0;
     auto unobscuredContentRect = view->unobscuredContentRect();
     auto unobscuredArea = unobscuredContentRect.area<RecordOverflow>();
@@ -6366,7 +6364,7 @@ void WebPage::startPlayingPredominantVideo(CompletionHandler<void(bool)>&& compl
 
     constexpr auto minimumViewportRatioForLargestMediaElement = 0.25;
     float minimumAreaForLargestElement = minimumViewportRatioForLargestMediaElement * unobscuredArea.value();
-    for (auto& candidate : candidates) {
+    for (auto* candidate : candidates) {
         auto intersectionRect = intersection(unobscuredContentRect, candidate->boundingBoxInRootViewCoordinates());
         if (intersectionRect.isEmpty())
             continue;
@@ -6382,7 +6380,7 @@ void WebPage::startPlayingPredominantVideo(CompletionHandler<void(bool)>&& compl
             continue;
 
         largestArea = area;
-        largestElement = candidate.ptr();
+        largestElement = candidate;
     }
 
     if (!largestElement) {
@@ -6390,7 +6388,7 @@ void WebPage::startPlayingPredominantVideo(CompletionHandler<void(bool)>&& compl
         return;
     }
 
-    UserGestureIndicator userGesture { IsProcessingUserGesture::Yes, document.get() };
+    UserGestureIndicator userGesture { IsProcessingUserGesture::Yes, document };
     largestElement->play();
     completion(true);
 }
@@ -6462,7 +6460,7 @@ void WebPage::enqueueSecurityPolicyViolationEvent(FrameIdentifier frameID, Secur
     RefPtr coreFrame = frame->coreLocalFrame();
     if (!coreFrame)
         return;
-    if (RefPtr document = coreFrame->document())
+    if (auto* document = coreFrame->document())
         document->enqueueSecurityPolicyViolationEvent(WTF::move(eventInit));
 }
 
@@ -6474,7 +6472,7 @@ void WebPage::notifyReportObservers(FrameIdentifier frameID, Ref<WebCore::Report
     RefPtr coreFrame = frame->coreLocalFrame();
     if (!coreFrame)
         return;
-    if (RefPtr document = coreFrame->document())
+    if (auto* document = coreFrame->document())
         protect(document->reportingScope())->notifyReportObservers(WTF::move(report));
 }
 
@@ -6508,7 +6506,7 @@ void WebPage::sendReportToEndpoints(FrameIdentifier frameID, URL&& baseURL, cons
     for (auto& url : borrow(endpointURIs))
         PingLoader::sendViolationReport(*localFrame, URL { baseURL, url.impl() }, Ref { *report }, reportType);
 
-    RefPtr document = localFrame->document();
+    auto* document = localFrame->document();
     if (!document)
         return;
 
@@ -6728,11 +6726,11 @@ void WebPage::dragCancelled(std::optional<FrameIdentifier> frameID)
 #if ENABLE(MODEL_PROCESS)
 void WebPage::modelDragEnded(NodeIdentifier nodeIdentifier)
 {
-    RefPtr node = Node::fromIdentifier(nodeIdentifier);
+    auto* node = Node::fromIdentifier(nodeIdentifier);
     if (!node)
         return;
 
-    RefPtr modelElement = dynamicDowncast<HTMLModelElement>(node);
+    auto* modelElement = dynamicDowncast<HTMLModelElement>(node);
     if (!modelElement)
         return;
 
@@ -6846,7 +6844,7 @@ void WebPage::closeCurrentTypingCommand()
     if (!frame)
         return;
 
-    if (RefPtr document = frame->document())
+    if (auto* document = frame->document())
         protect(document->editor())->closeTyping();
 }
 
@@ -7205,7 +7203,7 @@ void WebPage::unmarkAllMisspellings()
         RefPtr localFrame = dynamicDowncast<LocalFrame>(*frame);
         if (!localFrame)
             continue;
-        if (RefPtr document = localFrame->document())
+        if (auto* document = localFrame->document())
             protect(document->markers())->removeMarkers(DocumentMarkerType::Spelling);
     }
 }
@@ -7216,7 +7214,7 @@ void WebPage::unmarkAllBadGrammar()
         RefPtr localFrame = dynamicDowncast<LocalFrame>(*frame);
         if (!localFrame)
             continue;
-        if (RefPtr document = localFrame->document())
+        if (auto* document = localFrame->document())
             protect(document->markers())->removeMarkers(DocumentMarkerType::Grammar);
     }
 }
@@ -7348,8 +7346,8 @@ void WebPage::restoreSelectionInFocusedEditableElement()
     if (!frame->selection().isNone())
         return;
 
-    if (RefPtr document = frame->document()) {
-        if (RefPtr element = document->focusedElement())
+    if (auto* document = frame->document()) {
+        if (auto* element = document->focusedElement())
             element->updateFocusAppearance(SelectionRestorationMode::RestoreOrSelectAll, SelectionRevealMode::DoNotReveal);
     }
 }
@@ -7420,7 +7418,7 @@ void WebPage::removePluginView(PluginView& pluginView)
 
 bool WebPage::frameHasPDFPlugin(LocalFrame& frame) const
 {
-    RefPtr document = frame.document();
+    auto* document = frame.document();
     if (!document)
         return false;
 
@@ -8401,7 +8399,7 @@ RefPtr<WebCore::LocalFrame> WebPage::localMainFrame() const
     return nullptr;
 }
 
-RefPtr<WebCore::Document> WebPage::localTopDocument() const
+WebCore::Document* WebPage::localTopDocument() const
 {
     if (RefPtr page = m_page)
         return page->localTopDocument();
@@ -8503,7 +8501,7 @@ void WebPage::didChangeSelectionOrOverflowScrollPosition()
         m_userInteractionsSincePageTransition.add(UserInteractionFlag::FocusedElement);
 
     if (!hasPreviouslyFocusedDueToUserInteraction && m_userInteractionsSincePageTransition.contains(UserInteractionFlag::FocusedElement)) {
-        RefPtr document = frame->document();
+        auto* document = frame->document();
         if (document->quirks().isTouchBarUpdateSuppressedForHiddenContentEditable()) {
             m_isTouchBarUpdateSuppressedForHiddenContentEditable = true;
             send(Messages::WebPageProxy::SetIsTouchBarUpdateSuppressedForHiddenContentEditable(m_isTouchBarUpdateSuppressedForHiddenContentEditable));
@@ -8524,7 +8522,7 @@ void WebPage::didChangeSelectionOrOverflowScrollPosition()
     Ref editor = frame->editor();
     if (editor->hasComposition() && !frame->editor().ignoreSelectionChanges() && !frame->selection().isNone()) {
         editor->cancelComposition();
-        if (RefPtr document = frame->document())
+        if (auto* document = frame->document())
             discardedComposition(*document);
         return;
     }
@@ -8595,7 +8593,7 @@ InputType WebPage::inputTypeForElement(const WebCore::Element& element)
     if (is<HTMLTextAreaElement>(element))
         return InputType::TextArea;
 
-    if (RefPtr input = dynamicDowncast<HTMLInputElement>(element)) {
+    if (auto* input = dynamicDowncast<HTMLInputElement>(element)) {
         if (input->isPasswordField())
             return InputType::Password;
 
@@ -8639,7 +8637,7 @@ InputType WebPage::inputTypeForElement(const WebCore::Element& element)
             if (pattern == "\\d*"_s || pattern == "[0-9]*"_s)
                 return InputType::NumberPad;
 
-            RefPtr form = input->form();
+            auto* form = input->form();
             bool hasFormAction = form && !form->getURLAttribute(HTMLNames::actionAttr).isEmpty();
             if (hasFormAction && (input->getNameAttribute().contains("search"_s) || input->getIdAttribute().contains("search"_s) || input->attributeWithoutSynchronization(HTMLNames::titleAttr).contains("search"_s)))
                 return InputType::Search;
@@ -8658,10 +8656,10 @@ InputType WebPage::inputTypeForElement(const WebCore::Element& element)
 #if PLATFORM(IOS_FAMILY) && ENABLE(FULLSCREEN_API)
 static bool shouldExitFullscreenAfterFocusingElement(const WebCore::Element& element)
 {
-    if (!protect(protect(element.document())->fullscreen())->isFullscreen())
+    if (!protect(element.document().fullscreen())->isFullscreen())
         return false;
 
-    if (RefPtr input = dynamicDowncast<const HTMLInputElement>(element))
+    if (auto* input = dynamicDowncast<const HTMLInputElement>(element))
         return input->isTextField();
 
     return is<HTMLTextAreaElement>(element) || element.hasEditableStyle();
@@ -8692,7 +8690,7 @@ void WebPage::elementDidFocus(Element& element, const FocusOptions& options)
 
 #if ENABLE(FULLSCREEN_API)
     if (shouldExitFullscreenAfterFocusingElement(element))
-        protect(protect(element.document())->fullscreen())->fullyExitFullscreen();
+        protect(element.document().fullscreen())->fullyExitFullscreen();
 #endif
         if (isChangingFocusedElement && (m_userIsInteracting || m_keyboardIsAttached))
             m_sendAutocorrectionContextAfterFocusingElement = true;
@@ -8715,7 +8713,7 @@ void WebPage::elementDidFocus(Element& element, const FocusOptions& options)
             .activityStateChanges = m_lastActivityStateChanges,
             .userData = WTF::move(userData),
         };
-        if (RefPtr formControlElement = dynamicDowncast<HTMLFormControlElement>(element))
+        if (auto* formControlElement = dynamicDowncast<HTMLFormControlElement>(element))
             m_pendingFocusedElementUpdate->isFocusingWithValidationMessage = formControlElement->isFocusingWithValidationMessage();
         scheduleFullEditorStateUpdate();
 #elif PLATFORM(MAC)
@@ -8741,7 +8739,7 @@ void WebPage::elementDidBlur(WebCore::Element& element)
 #elif PLATFORM(MAC)
                 protectedThis->send(Messages::WebPageProxy::SetFocusedElementInputType(InputType::None));
 #elif PLATFORM(GTK) || PLATFORM(WPE)
-                RefPtr blurredElement = protectedThis->m_recentlyBlurredElement;
+                auto* blurredElement = protectedThis->m_recentlyBlurredElement.get();
                 protectedThis->resetInputMethodStateAfterBlur(*blurredElement);
 #endif
             }
@@ -8817,7 +8815,7 @@ void WebPage::canceledComposition()
 
 void WebPage::navigateServiceWorkerClient(ScriptExecutionContextIdentifier documentIdentifier, const URL& url, CompletionHandler<void(WebCore::ScheduleLocationChangeResult)>&& callback)
 {
-    RefPtr document = Document::allDocumentsMap().get(documentIdentifier);
+    auto* document = Document::allDocumentsMap().get(documentIdentifier);
     if (!document) {
         callback(WebCore::ScheduleLocationChangeResult::Stopped);
         return;
@@ -9039,19 +9037,19 @@ void WebPage::didReplaceMultipartContent(const WebFrame& frame)
 #if ENABLE(META_VIEWPORT)
 static void setCanIgnoreViewportArgumentsToAvoidExcessiveZoomIfNeeded(ViewportConfiguration& configuration, LocalFrame* frame, bool shouldIgnoreMetaViewport)
 {
-    if (RefPtr document = frame ? frame->document() : nullptr; document && document->quirks().shouldIgnoreViewportArgumentsToAvoidExcessiveZoom())
+    if (auto* document = frame ? frame->document() : nullptr; document && document->quirks().shouldIgnoreViewportArgumentsToAvoidExcessiveZoom())
         configuration.setCanIgnoreViewportArgumentsToAvoidExcessiveZoom(shouldIgnoreMetaViewport);
 }
 
 static void setCanIgnoreViewportArgumentsToAvoidEnlargedViewIfNeeded(ViewportConfiguration& configuration, LocalFrame* frame)
 {
-    if (RefPtr document = frame ? frame->document() : nullptr; document && document->quirks().shouldIgnoreViewportArgumentsToAvoidEnlargedView())
+    if (auto* document = frame ? frame->document() : nullptr; document && document->quirks().shouldIgnoreViewportArgumentsToAvoidEnlargedView())
         configuration.setCanIgnoreViewportArgumentsToAvoidEnlargedView(true);
 }
 
 static void setUseDynamicViewportUnitsAsDefaultIfNeeded(LocalFrame* frame)
 {
-    if (RefPtr document = frame ? frame->document() : nullptr; document && document->quirks().shouldUseDynamicViewportUnitsAsDefault()) {
+    if (auto* document = frame ? frame->document() : nullptr; document && document->quirks().shouldUseDynamicViewportUnitsAsDefault()) {
         if (RefPtr view = frame->view())
             view->setShouldUseDynamicViewportUnitsAsDefault(true);
     }
@@ -9194,7 +9192,7 @@ void WebPage::didCommitLoad(WebFrame* frame)
         if (m_viewportConfiguration.setContentsSize(protect(coreFrame->view())->contentsSize()))
             viewportChanged = true;
 
-        if (m_viewportConfiguration.setViewportArguments(protect(coreFrame->document())->viewportArguments()))
+        if (m_viewportConfiguration.setViewportArguments(coreFrame->document()->viewportArguments()))
             viewportChanged = true;
 
         if (m_viewportConfiguration.setIsKnownToLayOutWiderThanViewport(false))
@@ -9292,7 +9290,7 @@ void WebPage::didSameDocumentNavigationForFrame(WebFrame& frame)
     injectedBundleLoaderClient().didSameDocumentNavigationForFrame(*this, frame, SameDocumentNavigationType::AnchorNavigation, userData);
 
     // Notify the UIProcess.
-    send(Messages::WebPageProxy::DidSameDocumentNavigationForFrame(frame.frameID(), navigationID, SameDocumentNavigationType::AnchorNavigation, protect(frame.coreLocalFrame()->document())->url(), UserData(WebProcess::singleton().transformObjectsToHandles(userData.get()).get())));
+    send(Messages::WebPageProxy::DidSameDocumentNavigationForFrame(frame.frameID(), navigationID, SameDocumentNavigationType::AnchorNavigation, frame.coreLocalFrame()->document()->url(), UserData(WebProcess::singleton().transformObjectsToHandles(userData.get()).get())));
 
 #if ENABLE(PDF_PLUGIN)
     for (Ref pluginView : m_pluginViews)
@@ -9432,8 +9430,8 @@ void WebPage::allowImmersiveElement(CompletionHandler<void(bool)>&& completion)
 
 static std::optional<ImmersiveElementDetails> immersiveElementDetails(ImmersiveElement& element)
 {
-    Ref htmlElement = element.asHTMLElement();
-    if (RefPtr modelElement = dynamicDowncast<HTMLModelElement>(htmlElement)) {
+    auto& htmlElement = element.asHTMLElement();
+    if (auto* modelElement = dynamicDowncast<HTMLModelElement>(htmlElement)) {
         auto contextID = modelElement->immersiveContextID();
         if (!contextID)
             return std::nullopt;
@@ -9442,7 +9440,7 @@ static std::optional<ImmersiveElementDetails> immersiveElementDetails(ImmersiveE
     }
 
 #if ENABLE(IMAGE_ELEMENT_IMMERSIVE)
-    if (RefPtr imageElement = dynamicDowncast<HTMLImageElement>(htmlElement)) {
+    if (auto* imageElement = dynamicDowncast<HTMLImageElement>(htmlElement)) {
         CheckedPtr renderImage = dynamicDowncast<RenderImage>(imageElement->renderer());
         if (!renderImage)
             return std::nullopt;
@@ -9479,7 +9477,7 @@ void WebPage::dismissImmersiveElement(CompletionHandler<void()>&& completion)
 
 void WebPage::exitImmersive(CompletionHandler<void()>&& completion)
 {
-    RefPtr localTopDocument = this->localTopDocument();
+    auto* localTopDocument = this->localTopDocument();
     if (RefPtr protectedImmersive = localTopDocument ? localTopDocument->immersiveIfExists() : nullptr)
         protectedImmersive->exitImmersiveIfNeeded(WTF::move(completion));
     else
@@ -10074,7 +10072,7 @@ void WebPage::setLoginStatus(WebCore::LocalFrame& frame, RegistrableDomain&& dom
 
 void WebPage::didDetectPossibleLogin(WebCore::LocalFrame& frame, LoginDetectionMethod method)
 {
-    RefPtr document = frame.document();
+    auto* document = frame.document();
     if (!document)
         return;
 
@@ -10127,7 +10125,7 @@ void WebPage::revokeFrameSpecificStorageAccess()
 
 void WebPage::wasLoadedWithDataTransferFromPrevalentResource()
 {
-    if (RefPtr localTopDocument = this->localTopDocument())
+    if (auto* localTopDocument = this->localTopDocument())
         localTopDocument->wasLoadedWithDataTransferFromPrevalentResource();
 }
 
@@ -10220,7 +10218,7 @@ void WebPage::simulateDeviceMotionChange(double xAcceleration, double yAccelerat
         if (!localFrame)
             continue;
 
-        if (RefPtr document = localFrame->document())
+        if (auto* document = localFrame->document())
             document->simulateDeviceMotionChange(xAcceleration, yAcceleration, zAcceleration, xAccelerationIncludingGravity, yAccelerationIncludingGravity, zAccelerationIncludingGravity, xRotationRate, yRotationRate, zRotationRate);
     }
 #endif
@@ -10234,7 +10232,7 @@ void WebPage::simulateDeviceOrientationChange(double alpha, double beta, double 
         if (!localFrame)
             continue;
 
-        if (RefPtr document = localFrame->document())
+        if (auto* document = localFrame->document())
             document->simulateDeviceOrientationChange(alpha, beta, gamma);
     }
 #endif
@@ -10243,7 +10241,7 @@ void WebPage::simulateDeviceOrientationChange(double alpha, double beta, double 
 #if USE(SYSTEM_PREVIEW)
 void WebPage::systemPreviewActionTriggered(WebCore::SystemPreviewInfo previewInfo, const String& message)
 {
-    RefPtr document = Document::allDocumentsMap().get(*previewInfo.element.documentIdentifier);
+    auto* document = Document::allDocumentsMap().get(*previewInfo.element.documentIdentifier);
     if (!document)
         return;
 
@@ -10289,15 +10287,15 @@ void WebPage::insertAttachment(const String& identifier, std::optional<uint64_t>
 
 void WebPage::updateAttachmentAttributes(const String& identifier, std::optional<uint64_t>&& fileSize, const String& contentType, const String& fileName, const IPC::SharedBufferReference& associatedElementData, CompletionHandler<void()>&& callback)
 {
-    if (RefPtr attachment = attachmentElementWithIdentifier(identifier)) {
-        protect(attachment->document())->updateLayout();
+    if (auto* attachment = attachmentElementWithIdentifier(identifier)) {
+        attachment->document().updateLayout();
         attachment->updateAttributes(WTF::move(fileSize), AtomString { contentType }, AtomString { fileName });
         attachment->updateAssociatedElementWithData(contentType, associatedElementData.isNull() ? WebCore::SharedBuffer::create() : associatedElementData.unsafeBuffer().releaseNonNull());
     }
     callback();
 }
 
-RefPtr<HTMLAttachmentElement> WebPage::attachmentElementWithIdentifier(const String& identifier) const
+HTMLAttachmentElement* WebPage::attachmentElementWithIdentifier(const String& identifier) const
 {
     // Each document tracks its own attachments. With site isolation the main frame may be remote, so check every local frame.
     if (!m_page)
@@ -10307,8 +10305,8 @@ RefPtr<HTMLAttachmentElement> WebPage::attachmentElementWithIdentifier(const Str
         RefPtr localFrame = dynamicDowncast<LocalFrame>(*frame);
         if (!localFrame)
             continue;
-        if (RefPtr document = localFrame->document()) {
-            if (RefPtr attachment = document->attachmentForIdentifier(identifier))
+        if (auto* document = localFrame->document()) {
+            if (auto* attachment = WTF::getPtr(document->attachmentForIdentifier(identifier)))
                 return attachment;
         }
     }
@@ -10321,7 +10319,7 @@ RefPtr<HTMLAttachmentElement> WebPage::attachmentElementWithIdentifier(const Str
 
 void WebPage::getApplicationManifest(CompletionHandler<void(const std::optional<WebCore::ApplicationManifest>&)>&& completionHandler)
 {
-    RefPtr mainFrameDocument = m_mainFrame->coreLocalFrame()->document();
+    auto* mainFrameDocument = m_mainFrame->coreLocalFrame()->document();
     RefPtr loader = mainFrameDocument ? mainFrameDocument->loader() : nullptr;
     if (!loader)
         return completionHandler(std::nullopt);
@@ -10338,7 +10336,7 @@ void WebPage::getTextFragmentMatch(CompletionHandler<void(const String&)>&& comp
         return;
     }
 
-    RefPtr document = m_mainFrame->coreLocalFrame()->document();
+    auto* document = m_mainFrame->coreLocalFrame()->document();
     if (!document) {
         completionHandler({ });
         return;
@@ -10380,17 +10378,17 @@ void WebPage::updateInputContextAfterBlurringAndRefocusingElementIfNeeded(Elemen
 
 void WebPage::setCanShowPlaceholder(const WebCore::ElementContext& elementContext, bool canShowPlaceholder)
 {
-    RefPtr<Element> element = elementForContext(elementContext);
-    if (RefPtr textFormControl = dynamicDowncast<HTMLTextFormControlElement>(element))
+    auto* element = elementForContext(elementContext);
+    if (auto* textFormControl = dynamicDowncast<HTMLTextFormControlElement>(element))
         textFormControl->setCanShowPlaceholder(canShowPlaceholder);
 }
 
-RefPtr<Element> WebPage::elementForContext(const ElementContext& elementContext) const
+Element* WebPage::elementForContext(const ElementContext& elementContext) const
 {
     if (elementContext.webPageIdentifier != m_identifier)
         return nullptr;
 
-    RefPtr element = elementContext.nodeIdentifier ? dynamicDowncast<Element>(Node::fromIdentifier(*elementContext.nodeIdentifier)) : nullptr;
+    auto* element = elementContext.nodeIdentifier ? dynamicDowncast<Element>(Node::fromIdentifier(*elementContext.nodeIdentifier)) : nullptr;
     if (!element)
         return nullptr;
 
@@ -10402,15 +10400,15 @@ RefPtr<Element> WebPage::elementForContext(const ElementContext& elementContext)
 
 std::optional<WebCore::ElementContext> WebPage::contextForElement(const WebCore::Element& element) const
 {
-    Ref document = element.document();
-    if (!m_page || document->page() != m_page.get())
+    auto& document = element.document();
+    if (!m_page || document.page() != m_page.get())
         return std::nullopt;
 
-    RefPtr frame = document->frame();
+    RefPtr frame = document.frame();
     if (!frame)
         return std::nullopt;
 
-    return WebCore::ElementContext { element.boundingBoxInMainFrameViewCoordinates(), m_identifier, document->identifier(), element.nodeIdentifier() };
+    return WebCore::ElementContext { element.boundingBoxInMainFrameViewCoordinates(), m_identifier, document.identifier(), element.nodeIdentifier() };
 }
 
 void WebPage::startTextManipulations(Vector<WebCore::TextManipulationController::ExclusionRule>&& exclusionRules, bool includeSubframes, CompletionHandler<void()>&& completionHandler)
@@ -10433,7 +10431,7 @@ void WebPage::startTextManipulations(Vector<WebCore::TextManipulationController:
 void WebPage::startTextManipulationForFrame(WebCore::Frame& frame)
 {
     RefPtr localFrame = dynamicDowncast<LocalFrame>(frame);
-    RefPtr document = localFrame ? localFrame->document() : nullptr;
+    auto* document = localFrame ? localFrame->document() : nullptr;
     if (!document || document->textManipulationControllerIfExists())
         return;
 
@@ -10599,7 +10597,7 @@ void WebPage::enterVolumetricSceneForElement(WebCore::Element& element, Completi
     if (activeSceneCount >= maximumVolumetricSceneCount)
         return completion(false);
 
-    m_volumetricSceneElements.set(nodeID, VolumetricSceneRequest { WeakPtr { element }, VolumetricSceneState::Pending });
+    m_volumetricSceneElements.set(nodeID, VolumetricSceneRequest { GCWeak<WebCore::Element, WebCore::WeakPtrImplWithEventTargetData> { element }, VolumetricSceneState::Pending });
 
     modelPlayer->enterVolumetricPresentation([weakThis = WeakPtr { *this }, nodeID, completion = WTF::move(completion)](std::optional<WebCore::LayerHostingContextIdentifier> contextID) mutable {
         RefPtr protectedThis = weakThis.get();
@@ -10620,7 +10618,7 @@ void WebPage::enterVolumetricSceneForElement(WebCore::Element& element, Completi
 
         it->value.state = VolumetricSceneState::Presented;
         bool needsReconnection = std::exchange(it->value.needsReconnection, false);
-        RefPtr element = it->value.element.get();
+        auto* element = it->value.element.get();
 
         protectedThis->sendWithAsyncReply(Messages::WebPageProxy::PresentVolumetricScene(nodeID, VolumetricSceneContentContext { *contextID }), [weakThis, nodeID, completion = WTF::move(completion)](bool success) mutable {
             if (!success) {
@@ -10692,7 +10690,7 @@ void WebPage::dismissVolumetricScenesForDetachedElements()
 {
     Vector<WebCore::NodeIdentifier> detached;
     for (auto& [nodeID, request] : m_volumetricSceneElements) {
-        RefPtr element = request.element.get();
+        auto* element = request.element.get();
         if (!element || !element->document().page())
             detached.append(nodeID);
     }
@@ -10725,7 +10723,7 @@ void WebPage::volumetricSceneAsTextForTesting(const WebCore::Element& element, C
 
 void WebPage::volumetricSceneDidClose(WebCore::NodeIdentifier nodeID)
 {
-    RefPtr element = m_volumetricSceneElements.take(nodeID).element.get();
+    auto* element = m_volumetricSceneElements.take(nodeID).element.get();
     if (!element)
         return;
 
@@ -10739,7 +10737,7 @@ void WebPage::updateVolumetricSceneSize(WebCore::NodeIdentifier nodeID, WebCore:
     if (it == m_volumetricSceneElements.end())
         return;
 
-    RefPtr element = it->value.element.get();
+    auto* element = it->value.element.get();
     if (!element)
         return;
 
@@ -10760,7 +10758,7 @@ auto WebPage::findPresentedVolumetricScene(const WebCore::ModelPlayer& modelPlay
         if (entry.value.state != VolumetricSceneState::Presented)
             return false;
 
-        RefPtr element = entry.value.element;
+        auto* element = entry.value.element.get();
         return element && WebCore::ElementVolumetricScene::playerForElement(*element).get() == &modelPlayer;
     });
 }
@@ -10785,7 +10783,7 @@ void WebPage::updateVolumetricSceneContentSize(WebCore::ModelPlayer& modelPlayer
     if (it == m_volumetricSceneElements.end())
         return;
 
-    RefPtr element = it->value.element;
+    auto* element = it->value.element.get();
     if (!element || !element->establishesSpatialPortal())
         return;
 
@@ -10812,7 +10810,7 @@ void WebPage::setVolumetricSceneInteractionRegionContexts(WebCore::NodeIdentifie
 
     it->value.interactionRegionContexts = WTF::move(contexts);
 #if ENABLE(SPATIAL_PORTAL)
-    RefPtr element = it->value.element;
+    auto* element = it->value.element.get();
     if (RefPtr modelPlayer = element ? WebCore::ElementVolumetricScene::playerForElement(*element) : nullptr)
         WebProcess::singleton().modelProcessModelPlayerManager().volumetricSceneInteractionRegionContextsDidChange(*this, *modelPlayer);
 #endif
@@ -10890,27 +10888,27 @@ void WebPage::removeMediaUsageManagerSession(MediaSessionIdentifier identifier)
 
 #if ENABLE(IMAGE_ANALYSIS)
 
-void WebPage::requestTextRecognition(Element& element, TextRecognitionOptions&& options, CompletionHandler<void(RefPtr<Element>&&)>&& completion)
+void WebPage::requestTextRecognition(Element& element, TextRecognitionOptions&& options, CompletionHandler<void(Element*)>&& completion)
 {
-    RefPtr htmlElement = dynamicDowncast<HTMLElement>(element);
+    auto* htmlElement = dynamicDowncast<HTMLElement>(element);
     if (!htmlElement) {
         if (completion)
-            completion({ });
+            completion(nullptr);
         return;
     }
 
     if (corePage()->hasCachedTextRecognitionResult(*htmlElement)) {
         if (completion) {
-            RefPtr<Element> imageOverlayHost;
+            Element* imageOverlayHost = nullptr;
             if (ImageOverlay::hasOverlay(*htmlElement))
-                imageOverlayHost = element;
-            completion(WTF::move(imageOverlayHost));
+                imageOverlayHost = &element;
+            completion(imageOverlayHost);
         }
         return;
     }
 
     auto matchIndex = m_elementsPendingTextRecognition.findIf([&] (auto& elementAndCompletionHandlers) {
-        return elementAndCompletionHandlers.first == &element;
+        return elementAndCompletionHandlers.first.get() == &element;
     });
 
     if (matchIndex != notFound) {
@@ -10922,26 +10920,26 @@ void WebPage::requestTextRecognition(Element& element, TextRecognitionOptions&& 
     CheckedPtr renderImage = dynamicDowncast<RenderImage>(element.renderer());
     if (!renderImage) {
         if (completion)
-            completion({ });
+            completion(nullptr);
         return;
     }
 
-    Vector<CompletionHandler<void(RefPtr<Element>&&)>> completionHandlers;
+    Vector<CompletionHandler<void(Element*)>> completionHandlers;
     if (completion)
         completionHandlers.append(WTF::move(completion));
-    m_elementsPendingTextRecognition.append({ WeakPtr { element }, WTF::move(completionHandlers) });
+    m_elementsPendingTextRecognition.append({ GCWeak<WebCore::HTMLElement, WebCore::WeakPtrImplWithEventTargetData> { *htmlElement }, WTF::move(completionHandlers) });
 
-    auto bitmap = renderImage->createShareableBitmapAsyncForImageAnalysis(options.allowSnapshots == TextRecognitionOptions::AllowSnapshots::Yes ? WebCore::CreateShareableBitmapFromImageOptions::UseSnapshotForTransparentImages::Yes : WebCore::CreateShareableBitmapFromImageOptions::UseSnapshotForTransparentImages::No)->whenSettled(RunLoop::mainSingleton(), [weakThis = WeakPtr { *this }, weakElement = WeakPtr { *htmlElement }, options = WTF::move(options)](auto&& result) mutable {
+    auto bitmap = renderImage->createShareableBitmapAsyncForImageAnalysis(options.allowSnapshots == TextRecognitionOptions::AllowSnapshots::Yes ? WebCore::CreateShareableBitmapFromImageOptions::UseSnapshotForTransparentImages::Yes : WebCore::CreateShareableBitmapFromImageOptions::UseSnapshotForTransparentImages::No)->whenSettled(RunLoop::mainSingleton(), [weakThis = WeakPtr { *this }, weakElement = GCWeak<WebCore::HTMLElement, WebCore::WeakPtrImplWithEventTargetData> { *htmlElement }, options = WTF::move(options)](auto&& result) mutable {
 
-        auto resolveAndRemoveHandlerFollowingError = [weakPage = weakThis](WeakPtr<WebCore::HTMLElement, WebCore::WeakPtrImplWithEventTargetData>& originalElement) {
+        auto resolveAndRemoveHandlerFollowingError = [weakPage = weakThis](GCWeak<WebCore::HTMLElement, WebCore::WeakPtrImplWithEventTargetData>& originalElement) {
             RefPtr page = weakPage.get();
             if (!page)
                 return;
 
-            Vector<CompletionHandler<void(RefPtr<WebCore::Element>&&)>> completionHandlers;
+            Vector<CompletionHandler<void(WebCore::Element*)>> completionHandlers;
             page->m_elementsPendingTextRecognition.removeAllMatching([&] (auto& elementAndCompletionHandlers) {
                 auto& [element, pendingCompletionHandlers] = elementAndCompletionHandlers;
-                if (element.get() && originalElement != element)
+                if (element.get() && originalElement.get() != element.get())
                     return false;
 
                 completionHandlers.appendVector(WTF::move(pendingCompletionHandlers));
@@ -10950,11 +10948,12 @@ void WebPage::requestTextRecognition(Element& element, TextRecognitionOptions&& 
 
             for (auto& completionHandler : borrow(completionHandlers)) {
                 if (completionHandler)
-                    completionHandler({ });
+                    completionHandler(nullptr);
             }
         };
 
-        if (!weakThis || !result || !weakElement) {
+        auto* htmlElement = weakElement.get();
+        if (!weakThis || !result || !htmlElement) {
             resolveAndRemoveHandlerFollowingError(weakElement);
             return;
         }
@@ -10965,7 +10964,7 @@ void WebPage::requestTextRecognition(Element& element, TextRecognitionOptions&& 
             return;
         }
 
-        CheckedPtr renderImage = dynamicDowncast<RenderImage>(weakElement->renderer());
+        CheckedPtr renderImage = dynamicDowncast<RenderImage>(htmlElement->renderer());
         if (!renderImage) {
             resolveAndRemoveHandlerFollowingError(weakElement);
             return;
@@ -10976,13 +10975,13 @@ void WebPage::requestTextRecognition(Element& element, TextRecognitionOptions&& 
             return;
 
         RefPtr cachedImage = renderImage->cachedImage();
-        auto imageURL = cachedImage ? protect(weakElement->document())->encodingParseURL(cachedImage->url().string()) : URL { };
+        auto imageURL = cachedImage ? htmlElement->document().encodingParseURL(cachedImage->url().string()) : URL { };
         protectedThis->sendWithAsyncReply(Messages::WebPageProxy::RequestTextRecognition(WTF::move(imageURL), WTF::move(*bitmapHandle), options.sourceLanguageIdentifier, options.targetLanguageIdentifier), [weakThis, weakElement, resolveAndRemoveHandlerFollowingError = WTF::move(resolveAndRemoveHandlerFollowingError)] (auto&& result) mutable {
             RefPtr protectedThis = weakThis.get();
             if (!protectedThis)
                 return;
 
-            RefPtr htmlElement = weakElement.get();
+            auto* htmlElement = weakElement.get();
             if (!htmlElement) {
                 resolveAndRemoveHandlerFollowingError(weakElement);
                 return;
@@ -10991,26 +10990,26 @@ void WebPage::requestTextRecognition(Element& element, TextRecognitionOptions&& 
             ImageOverlay::updateWithTextRecognitionResult(*htmlElement, result);
 
             auto matchIndex = protectedThis->m_elementsPendingTextRecognition.findIf([&] (auto& elementAndCompletionHandlers) {
-                return elementAndCompletionHandlers.first == htmlElement.get();
+                return elementAndCompletionHandlers.first.get() == htmlElement;
             });
 
             if (matchIndex == notFound)
                 return;
 
-            RefPtr imageOverlayHost = ImageOverlay::hasOverlay(*htmlElement) ? htmlElement.get() : nullptr;
+            auto* imageOverlayHost = ImageOverlay::hasOverlay(*htmlElement) ? htmlElement : nullptr;
             auto elementAndCompletionHandlers = WTF::move(borrow(protectedThis->m_elementsPendingTextRecognition)[matchIndex]);
             protectedThis->m_elementsPendingTextRecognition.removeAt(matchIndex);
 
             for (auto& completionHandler : borrow(elementAndCompletionHandlers.second))
-                completionHandler(imageOverlayHost.copyRef());
+                completionHandler(imageOverlayHost);
         });
     });
 }
 
 void WebPage::updateWithTextRecognitionResult(const TextRecognitionResult& result, const ElementContext& context, const FloatPoint& location, CompletionHandler<void(TextRecognitionUpdateResult)>&& completionHandler)
 {
-    auto elementToUpdate = elementForContext(context);
-    RefPtr htmlElementToUpdate = dynamicDowncast<HTMLElement>(elementToUpdate);
+    auto* elementToUpdate = elementForContext(context);
+    auto* htmlElementToUpdate = dynamicDowncast<HTMLElement>(elementToUpdate);
     if (!htmlElementToUpdate) {
         completionHandler(TextRecognitionUpdateResult::NoText);
         return;
@@ -11030,7 +11029,7 @@ void WebPage::updateWithTextRecognitionResult(const TextRecognitionResult& resul
         HitTestRequest::Type::AllowVisibleChildFrameContentOnly,
     });
 
-    RefPtr nodeAtLocation = hitTestResult.innerNonSharedNode();
+    auto* nodeAtLocation = hitTestResult.innerNonSharedNode();
     auto updateResult = ([&] {
         if (!nodeAtLocation || nodeAtLocation->shadowHost() != elementToUpdate || !ImageOverlay::isInsideOverlay(*nodeAtLocation))
             return TextRecognitionUpdateResult::NoText;
@@ -11068,7 +11067,7 @@ void WebPage::setDisplayedTranslationLocaleIdentifier(String&& localeIdentifier)
 
 void WebPage::requestImageBitmap(const ElementContext& context, CompletionHandler<void(std::optional<ShareableBitmap::Handle>&&, const String& sourceMIMEType)>&& completion)
 {
-    RefPtr element = elementForContext(context);
+    auto* element = elementForContext(context);
     if (!element) {
         completion({ }, { });
         return;
@@ -11181,7 +11180,7 @@ void WebPage::getTextFragmentRanges(CompletionHandler<void(const Vector<EditingR
         completionHandler({ });
         return;
     }
-    RefPtr document = focusedOrMainFrame->document();
+    auto* document = focusedOrMainFrame->document();
 
     RefPtr frame = document->frame();
     if (!frame) {
@@ -11193,8 +11192,8 @@ void WebPage::getTextFragmentRanges(CompletionHandler<void(const Vector<EditingR
     if (RefPtr highlightRegistry = document->fragmentHighlightRegistryIfExists()) {
         for (auto& highlight : highlightRegistry->map()) {
             for (auto& highlightRange : highlight.value->highlightRanges()) {
-                Ref<AbstractRange> range = highlightRange->range();
-                editingRanges.append(EditingRange::fromRange(*frame, makeSimpleRange(range)));
+                if (auto* range = highlightRange->range())
+                    editingRanges.append(EditingRange::fromRange(*frame, makeSimpleRange(*range)));
             }
         }
     }
@@ -11228,7 +11227,7 @@ void WebPage::createAppHighlightInSelectedRange(FrameIdentifier frameID, WebCore
     if (!frame)
         return replyWithoutHighlight();
 
-    RefPtr document = frame->document();
+    auto* document = frame->document();
     if (!document)
         return replyWithoutHighlight();
 
@@ -11249,7 +11248,7 @@ void WebPage::restoreAppHighlightsAndScrollToIndex(Vector<SharedMemory::Handle>&
     RefPtr focusedOrMainFrame = corePage()->focusController().focusedOrMainFrame();
     if (!focusedOrMainFrame)
         return;
-    RefPtr document = focusedOrMainFrame->document();
+    auto* document = focusedOrMainFrame->document();
     if (!document)
         return;
 
@@ -11277,7 +11276,7 @@ void WebPage::setAppHighlightsVisibility(WebCore::HighlightVisibility appHighlig
 #if ENABLE(MEDIA_SESSION_COORDINATOR)
 void WebPage::createMediaSessionCoordinator(const String& identifier, CompletionHandler<void(bool)>&& completionHandler)
 {
-    RefPtr document = m_mainFrame->coreLocalFrame()->document();
+    auto* document = m_mainFrame->coreLocalFrame()->document();
     if (!document || !document->window()) {
         completionHandler(false);
         return;
@@ -11290,7 +11289,7 @@ void WebPage::createMediaSessionCoordinator(const String& identifier, Completion
 
 void WebPage::lastNavigationWasAppInitiated(CompletionHandler<void(bool)>&& completionHandler)
 {
-    RefPtr localTopDocument = this->localTopDocument();
+    auto* localTopDocument = this->localTopDocument();
     if (!localTopDocument)
         return completionHandler(false);
     return completionHandler(localTopDocument->loader()->lastNavigationWasAppInitiated());
@@ -11410,7 +11409,7 @@ bool WebPage::handlesPageScaleGesture()
 
 void WebPage::generateTestReport(String&& message, String&& group)
 {
-    if (RefPtr localTopDocument = this->localTopDocument())
+    if (auto* localTopDocument = this->localTopDocument())
         protect(localTopDocument->reportingScope())->generateTestReport(WTF::move(message), WTF::move(group));
 }
 
@@ -11594,7 +11593,7 @@ void WebPage::dispatchLoadEventToFrameOwnerElement(WebCore::FrameIdentifier fram
     if (!coreRemoteFrame)
         return;
 
-    if (RefPtr ownerElement = coreRemoteFrame->ownerElement())
+    if (auto* ownerElement = coreRemoteFrame->ownerElement())
         ownerElement->dispatchEvent(Event::create(eventNames().loadEvent, Event::CanBubble::No, Event::IsCancelable::No));
 }
 
@@ -11608,7 +11607,7 @@ void WebPage::renderFallbackContentInFrameOwnerElement(WebCore::FrameIdentifier 
     if (!coreFrame)
         return;
 
-    if (RefPtr objectElement = dynamicDowncast<HTMLObjectElement>(coreFrame->ownerElement()))
+    if (auto* objectElement = dynamicDowncast<HTMLObjectElement>(coreFrame->ownerElement()))
         objectElement->renderFallbackContent();
 }
 
@@ -11626,10 +11625,10 @@ void WebPage::addResourceTimingFromSubframe(WebCore::FrameIdentifier childFrameI
     if (!localFrame || !localFrame->document())
         return;
 
-    if (RefPtr ownerElement = coreChildFrame->ownerElement())
+    if (auto* ownerElement = coreChildFrame->ownerElement())
         resourceTiming.overrideInitiatorType(ownerElement->localName());
 
-    WebCore::ResourceTimingInformation::addResourceTimingToDocument(*protect(localFrame->document()), WTF::move(resourceTiming));
+    WebCore::ResourceTimingInformation::addResourceTimingToDocument(*localFrame->document(), WTF::move(resourceTiming));
 }
 
 void WebPage::frameWasFocusedInAnotherProcess(std::optional<WebCore::FrameIdentifier>&& frameID)
@@ -11645,7 +11644,7 @@ void WebPage::frameWasFocusedInAnotherProcess(std::optional<WebCore::FrameIdenti
             return;
         // A blur handler refocused an element in oldFrame without broadcasting, since the focused
         // frame didn't change. Reassert it so the refocus wins over the other process's focus.
-        if (RefPtr oldDocument = oldFrame->document(); oldDocument && oldDocument->focusedElement()) {
+        if (auto* oldDocument = oldFrame->document(); oldDocument && oldDocument->focusedElement()) {
             send(Messages::WebPageProxy::FocusedFrameChanged(oldFrame->frameID()));
             return;
         }
@@ -11844,7 +11843,7 @@ void WebPage::applyTextExtractionFilter(const String& input, CompletionHandler<v
         return completion(input);
 
     RefPtr mainFrame = corePage() ? corePage()->localMainFrame() : nullptr;
-    RefPtr document = mainFrame ? mainFrame->document() : nullptr;
+    auto* document = mainFrame ? mainFrame->document() : nullptr;
     auto documentURL = document ? document->url() : URL { };
 
     if (!m_textExtractionFilterPage)
@@ -11927,11 +11926,11 @@ void WebPage::hitTestAtPoint(WebCore::FrameIdentifier frameID, WebCore::FloatPoi
     if (!result)
         return completionHandler({ HitTestAtPointError::FrameNotFound });
 
-    RefPtr node = result->coreHitTestResult().innerNonSharedNode();
+    auto* node = result->coreHitTestResult().innerNonSharedNode();
     if (!node)
         return completionHandler({ NodeHitTestResult::HitNode { std::nullopt, makeWebHitTestResultData(result->coreHitTestResult(), false) } });
 
-    if (RefPtr frameOwner = dynamicDowncast<HTMLFrameOwnerElement>(node.get())) {
+    if (auto* frameOwner = dynamicDowncast<HTMLFrameOwnerElement>(node)) {
         if (RefPtr contentFrame = frameOwner->contentFrame()) {
             auto transformedCoordinates = rootViewToContents(contentFrame->frameID(), contentsToRootView(frameID, point));
             switch (contentFrame->frameType()) {
@@ -12183,16 +12182,16 @@ void WebPage::simulateClickOverFirstMatchingTextInViewportWithUserInteraction(co
     if (!view)
         return completion(false);
 
-    RefPtr document = localMainFrame->document();
+    auto* document = localMainFrame->document();
     if (!document)
         return completion(false);
 
-    RefPtr bodyElement = document->body();
+    auto* bodyElement = document->body();
     if (!bodyElement)
         return completion(false);
 
     struct Candidate {
-        Ref<HTMLElement> target;
+        GCPersistent<HTMLElement> target;
         IntPoint location;
     };
 
@@ -12205,8 +12204,8 @@ void WebPage::simulateClickOverFirstMatchingTextInViewportWithUserInteraction(co
                 HitTestRequest::Type::ReadOnly,
                 HitTestRequest::Type::Active,
             });
-            RefPtr innerNode = result.innerNonSharedNode();
-            return !innerNode || !target->isShadowIncludingInclusiveAncestorOf(innerNode.get());
+            auto* innerNode = result.innerNonSharedNode();
+            return !innerNode || !target->isShadowIncludingInclusiveAncestorOf(innerNode);
         });
     };
 
@@ -12228,16 +12227,16 @@ void WebPage::simulateClickOverFirstMatchingTextInViewportWithUserInteraction(co
 
         searchRange.start = range.end;
 
-        RefPtr target = [&] -> RefPtr<HTMLElement> {
-            for (RefPtr ancestor = range.start.container.ptr(); ancestor; ancestor = ancestor->parentElementInComposedTree()) {
-                RefPtr element = dynamicDowncast<HTMLElement>(*ancestor);
+        auto* target = [&] -> HTMLElement* {
+            for (Node* ancestor = range.start.container.get(); ancestor; ancestor = ancestor->parentElementInComposedTree()) {
+                auto* element = dynamicDowncast<HTMLElement>(*ancestor);
                 if (!element)
                     continue;
 
                 if (element->willRespondToMouseClickEvents() || element->isLink())
                     return element;
             }
-            return { };
+            return nullptr;
         }();
 
         if (!target)
@@ -12257,7 +12256,7 @@ void WebPage::simulateClickOverFirstMatchingTextInViewportWithUserInteraction(co
         if (indexOfFirstRelevantTextRect == notFound)
             continue;
 
-        candidates.append({ target.releaseNonNull(), roundedIntPoint(textRects[indexOfFirstRelevantTextRect].center()) });
+        candidates.append({ target, roundedIntPoint(textRects[indexOfFirstRelevantTextRect].center()) });
     }
 
     removeNonHitTestableCandidates();
@@ -12268,7 +12267,7 @@ void WebPage::simulateClickOverFirstMatchingTextInViewportWithUserInteraction(co
         auto hitTestResult = HitTestResult { LayoutRect { unobscuredContentRect } };
         document->hitTest({ HitTestSource::User, { HitTestRequest::Type::ReadOnly, HitTestRequest::Type::CollectMultipleElements } }, hitTestResult);
         for (auto& node : hitTestResult.listBasedTestResult()) {
-            RefPtr element = dynamicDowncast<HTMLElement>(node);
+            auto* element = dynamicDowncast<HTMLElement>(node);
             if (!element)
                 continue;
 
@@ -12277,7 +12276,7 @@ void WebPage::simulateClickOverFirstMatchingTextInViewportWithUserInteraction(co
                 isCandidate = containsPlainText(ariaLabel.string(), targetText, findOptions);
 
             if (!isCandidate) {
-                if (RefPtr input = dynamicDowncast<HTMLInputElement>(element); input && (input->isSubmitButton() || input->isTextButton())) {
+                if (auto* input = dynamicDowncast<HTMLInputElement>(element); input && (input->isSubmitButton() || input->isTextButton())) {
                     if (auto value = input->visibleValue(); !value.isEmpty())
                         isCandidate = containsPlainText(value, targetText, findOptions);
                 }
@@ -12287,7 +12286,7 @@ void WebPage::simulateClickOverFirstMatchingTextInViewportWithUserInteraction(co
                 continue;
 
             if (auto rendererAndBounds = element->boundingAbsoluteRectWithoutLayout())
-                candidates.append({ element.releaseNonNull(), enclosingIntRect(rendererAndBounds->second).center() });
+                candidates.append({ element, enclosingIntRect(rendererAndBounds->second).center() });
         }
 
         removeNonHitTestableCandidates();
@@ -12496,7 +12495,7 @@ void WebPage::setCaptionDisplaySettingsPreviewProfileID(const String& profileID)
 void WebPage::showCaptionDisplaySettingsPreview(HTMLMediaElementIdentifier identifier)
 {
 #if PLATFORM(IOS_FAMILY) || (PLATFORM(MAC) && ENABLE(VIDEO_PRESENTATION_MODE))
-    if (RefPtr mediaElement = protect(playbackSessionManager())->mediaElementWithContextId(identifier))
+    if (auto* mediaElement = protect(playbackSessionManager())->mediaElementWithContextId(identifier))
         mediaElement->showCaptionDisplaySettingsPreview();
 #else
     UNUSED_PARAM(identifier);
@@ -12506,7 +12505,7 @@ void WebPage::showCaptionDisplaySettingsPreview(HTMLMediaElementIdentifier ident
 void WebPage::hideCaptionDisplaySettingsPreview(HTMLMediaElementIdentifier identifier)
 {
 #if PLATFORM(IOS_FAMILY) || (PLATFORM(MAC) && ENABLE(VIDEO_PRESENTATION_MODE))
-    if (RefPtr mediaElement = protect(playbackSessionManager())->mediaElementWithContextId(identifier))
+    if (auto* mediaElement = protect(playbackSessionManager())->mediaElementWithContextId(identifier))
         mediaElement->hideCaptionDisplaySettingsPreview();
 #else
     UNUSED_PARAM(identifier);

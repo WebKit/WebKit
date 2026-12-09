@@ -28,6 +28,7 @@
 #include <JavaScriptCore/CrossTaskToken.h>
 #include <WebCore/DOMPasteAccess.h>
 #include <WebCore/FrameIdentifier.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/ScriptExecutionContextIdentifier.h>
 #include <WebCore/UserGestureTokenIdentifier.h>
 #include <wtf/CanMakeWeakPtr.h>
@@ -154,7 +155,7 @@ private:
     const UserGestureTokenIdentifier m_identifier { UserGestureTokenIdentifier::generate() };
     UserGestureTokenData m_data;
     Vector<Function<void(UserGestureToken&)>> m_destructionObservers;
-    WeakHashSet<Document, WeakPtrImplWithEventTargetData> m_documentsImpactedByUserGesture;
+    GCWeakHashSet<Document, WeakPtrImplWithEventTargetData> m_documentsImpactedByUserGesture;
     WeakHashSet<LocalDOMWindow, WeakPtrImplWithEventTargetData> m_windowsWithForcedActivation;
     WeakPtr<LocalFrame> m_frameWithForcedActivationInOtherProcesses;
 };

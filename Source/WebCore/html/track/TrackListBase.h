@@ -29,26 +29,29 @@
 
 #include "ActiveDOMObject.h"
 #include "EventTarget.h"
-#include "WebCoreOpaqueRoot.h"
-#include <wtf/Observer.h>
-#include <wtf/RefCounted.h>
+#include "GCAllocation.h"
+#include "GCMember.h"
+#include "GCObject.h"
+#include "TrackBase.h"
 #include <wtf/Vector.h>
 #include <wtf/WeakPtr.h>
 
 namespace WebCore {
 
-class TrackBase;
-class TrackOpaqueRoot;
 using TrackID = uint64_t;
 
-class TrackListBase : public RefCounted<TrackListBase>, public EventTarget, public ActiveDOMObject {
-    WTF_MAKE_TZONE_ALLOCATED(TrackListBase);
+class TrackListBase : public EventTarget, public GCObject, public ActiveDOMObject {
 public:
+    using GCRootType = TrackListBase;
+    using GCPrimaryWeakPtrBase = EventTarget;
+    using GCWeakPtrBases = GCWeakPtrBaseList<ContextDestructionObserver>;
+
     virtual ~TrackListBase();
 
     // ContextDestructionObserver.
-    void ref() const final { RefCounted::ref(); }
-    void deref() const final { RefCounted::deref(); }
+    void ref() const final { }
+    void deref() const final { }
+    JSC::JSCell* gcCellForActiveDOMObject() const final { return std::bit_cast<JSC::JSCell*>(std::bit_cast<uintptr_t>(static_cast<const EventTarget*>(this)) - 16); }
     USING_CAN_MAKE_WEAKPTR(EventTarget);
 
     NODELETE virtual unsigned length() const;
@@ -56,17 +59,13 @@ public:
     virtual bool contains(TrackID) const;
     virtual void remove(TrackBase&, bool scheduleEvent = true);
     virtual void remove(TrackID, bool scheduleEvent = true);
-    virtual RefPtr<TrackBase> find(TrackID) const;
+    virtual TrackBase* find(TrackID) const;
 
     // EventTarget
     enum EventTargetInterfaceType eventTargetInterface() const override = 0;
     ScriptExecutionContext* scriptExecutionContext() const final;
-    NODELETE WebCoreOpaqueRoot opaqueRoot() const final;
 
     void didMoveToNewDocument(Document&);
-
-    TrackOpaqueRoot* trackOpaqueRoot() LIFETIME_BOUND { return m_trackOpaqueRoot.get(); }
-    virtual void setOpaqueRoot(TrackOpaqueRoot&);
 
     // Needs to be public so tracks can call it
     void scheduleChangeEvent();
@@ -74,30 +73,36 @@ public:
 
     bool isAnyTrackEnabled() const;
 
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
+
 protected:
     explicit TrackListBase(ScriptExecutionContext*);
 
-    void scheduleAddTrackEvent(Ref<TrackBase>&&);
-    void scheduleRemoveTrackEvent(Ref<TrackBase>&&);
+    void scheduleAddTrackEvent(TrackBase&);
+    void scheduleRemoveTrackEvent(TrackBase&);
 
-    Vector<Ref<TrackBase>> m_inbandTracks;
+    GCOwner gcOwner() const { return GCOwner { *std::bit_cast<JSC::JSCell*>(std::bit_cast<uintptr_t>(this) - 16) }; }
+
+    GCMemberVector<TrackBase> m_inbandTracks;
 
 private:
-    void scheduleTrackEvent(const AtomString& eventName, Ref<TrackBase>&&);
+    void scheduleTrackEvent(const AtomString& eventName, TrackBase&);
 
     // EventTarget
-    void refEventTarget() final { ref(); }
-    void derefEventTarget() final { deref(); }
+    void refEventTarget() final { }
+    void derefEventTarget() final { }
+    void gcAllocatedEventTargetDidCreateWeakPtrImpl() const final { GCObject::weakPtrFactoryDidCreateImpl(); }
 
-    RefPtr<TrackOpaqueRoot> m_trackOpaqueRoot;
     bool m_isChangeEventScheduled { false };
 };
 
-inline WebCoreOpaqueRoot root(TrackListBase* trackList)
-{
-    return trackList->opaqueRoot();
-}
-
 } // namespace WebCore
+
+namespace WTF {
+
+template<>
+struct IsGCAllocatedType<WebCore::TrackListBase> : std::true_type { };
+
+} // namespace WTF
 
 #endif // ENABLE(VIDEO)

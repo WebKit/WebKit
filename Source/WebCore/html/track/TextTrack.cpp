@@ -39,6 +39,7 @@
 #include "DataCue.h"
 #include "Event.h"
 #include "ExceptionOr.h"
+#include "JSTextTrack.h"
 #include "MediaQueryEvaluator.h"
 #include "RuleSet.h"
 #include "RuleSetBuilder.h"
@@ -52,11 +53,13 @@
 #include <numeric>
 #include <wtf/Borrow.h>
 #include <wtf/NeverDestroyed.h>
-#include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(TextTrack);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(TextTrack);
+
+static_assert(GCMemberTraits<TextTrackCueList>::kind == GCMemberKind::GCAllocated, "TextTrack::visitGCMembers() must trace its cue list");
+static_assert(GCMemberTraits<VTTRegionList>::kind == GCMemberKind::GCAllocated, "TextTrack::visitGCMembers() must trace its region list");
 
 static const AtomString& descriptionsKeyword()
 {
@@ -84,20 +87,20 @@ static const AtomString& forcedKeyword()
 
 TextTrack& TextTrack::captionMenuOffItemSingleton()
 {
-    static NeverDestroyed<Ref<TextTrack>> off = TextTrack::create(nullptr, "off menu item"_s, emptyAtom(), emptyAtom(), emptyAtom());
-    return off->get();
+    static NeverDestroyed<GCPersistent<TextTrack>> off = TextTrack::create(nullptr, "off menu item"_s, emptyAtom(), emptyAtom(), emptyAtom());
+    return *off.get();
 }
 
 TextTrack& TextTrack::captionMenuOnItemSingleton()
 {
-    static NeverDestroyed<Ref<TextTrack>> on = TextTrack::create(nullptr, "on menu item"_s, emptyAtom(), emptyAtom(), emptyAtom());
-    return on->get();
+    static NeverDestroyed<GCPersistent<TextTrack>> on = TextTrack::create(nullptr, "on menu item"_s, emptyAtom(), emptyAtom(), emptyAtom());
+    return *on.get();
 }
 
 TextTrack& TextTrack::captionMenuAutomaticItemSingleton()
 {
-    static NeverDestroyed<Ref<TextTrack>> automatic = TextTrack::create(nullptr, "automatic menu item"_s, emptyAtom(), emptyAtom(), emptyAtom());
-    return automatic->get();
+    static NeverDestroyed<GCPersistent<TextTrack>> automatic = TextTrack::create(nullptr, "automatic menu item"_s, emptyAtom(), emptyAtom(), emptyAtom());
+    return *automatic.get();
 }
 
 TextTrack::Kind TextTrack::convertKind(const AtomString& kind)
@@ -116,49 +119,58 @@ TextTrack::Kind TextTrack::convertKind(const AtomString& kind)
 }
 
 TextTrack::TextTrack(ScriptExecutionContext* context, const AtomString& kind, TrackID id, const AtomString& label, const AtomString& language, TextTrackType type)
-    : TrackBase(context, TrackBase::TextTrack, std::nullopt, id, label, language)
+    : TrackBase(TrackBase::TextTrack, std::nullopt, id, label, language)
     , ActiveDOMObject(context)
     , m_kind(convertKind(kind))
     , m_trackType(type)
 {
+    didConstructTextTrackGCRoot();
 }
 
 TextTrack::TextTrack(ScriptExecutionContext* context, const AtomString& kind, const AtomString& id, const AtomString& label, const AtomString& language, TextTrackType type)
-    : TrackBase(context, TrackBase::TextTrack, id, 0, label, language)
+    : TrackBase(TrackBase::TextTrack, id, 0, label, language)
     , ActiveDOMObject(context)
     , m_kind(convertKind(kind))
     , m_trackType(type)
 {
+    didConstructTextTrackGCRoot();
 }
 
-Ref<TextTrack> TextTrack::create(ScriptExecutionContext* context, const AtomString& kind, TrackID id, const AtomString& label, const AtomString& language)
+TextTrack& TextTrack::create(ScriptExecutionContext* context, const AtomString& kind, TrackID id, const AtomString& label, const AtomString& language)
 {
-    auto textTrack = adoptRef(*new TextTrack(context, kind, id, label, language, AddTrack));
-    textTrack->suspendIfNeeded();
+    auto& textTrack = *new TextTrack(context, kind, id, label, language, AddTrack);
+    textTrack.suspendIfNeeded();
     return textTrack;
 }
 
-Ref<TextTrack> TextTrack::create(ScriptExecutionContext* context, const AtomString& kind, const AtomString& id, const AtomString& label, const AtomString& language)
+TextTrack& TextTrack::create(ScriptExecutionContext* context, const AtomString& kind, const AtomString& id, const AtomString& label, const AtomString& language)
 {
-    auto textTrack = adoptRef(*new TextTrack(context, kind, id, label, language, AddTrack));
-    textTrack->suspendIfNeeded();
+    auto& textTrack = *new TextTrack(context, kind, id, label, language, AddTrack);
+    textTrack.suspendIfNeeded();
     return textTrack;
 }
 
-TextTrack::~TextTrack()
+void TextTrack::didConstructTextTrackGCRoot()
 {
-    if (m_cues) {
-        m_clients.forEach([this](auto& client) {
-            client.textTrackRemoveCues(*this, *m_cues);
-        });
-        for (size_t i = 0; i < m_cues->length(); ++i)
-            protect(m_cues->item(i))->setTrack(nullptr);
-    }
+    RELEASE_ASSERT(std::bit_cast<uintptr_t>(static_cast<EventTarget*>(this)) == std::bit_cast<uintptr_t>(this));
+    setEventTargetFlag(EventTargetFlag::IsGCAllocatedNonNode);
+    didConstructTrackGCRoot(this);
 }
+
+TextTrack::~TextTrack() = default;
+
+template<typename Visitor>
+void TextTrack::visitGCMembers(Visitor& visitor) const
+{
+    m_cues.visit(visitor, *this);
+    m_regions.visit(visitor, *this);
+}
+
+template void TextTrack::visitGCMembers(JSC::AbstractSlotVisitor&) const;
+template void TextTrack::visitGCMembers(JSC::SlotVisitor&) const;
 
 void TextTrack::didMoveToNewDocument(Document& newDocument)
 {
-    TrackBase::didMoveToNewDocument(newDocument);
     ActiveDOMObject::didMoveToNewDocument(newDocument);
     if (m_cues)
         m_cues->didMoveToNewDocument(newDocument);
@@ -320,7 +332,7 @@ void TextTrack::setMode(Mode mode, ModeChangeType changeType)
 
     if (mode != Mode::Showing && m_cues) {
         for (size_t i = 0; i < m_cues->length(); ++i)
-            protect(m_cues->item(i))->removeDisplayTree();
+            m_cues->item(i)->removeDisplayTree();
     }
 
     m_mode = mode;
@@ -354,7 +366,7 @@ void TextTrack::removeAllCues()
     });
 
     for (size_t i = 0; i < m_cues->length(); ++i)
-        protect(m_cues->item(i))->setTrack(nullptr);
+        m_cues->item(i)->setTrack(nullptr);
 
     m_cues->clear();
 }
@@ -373,9 +385,8 @@ TextTrackCueList* TextTrack::activeCues() const LIFETIME_BOUND
     return &m_cues->activeCues();
 }
 
-ExceptionOr<void> TextTrack::addCue(Ref<TextTrackCue>&& cueMoveIn)
+ExceptionOr<void> TextTrack::addCue(TextTrackCue& cue)
 {
-    const Ref cue = WTF::move(cueMoveIn);
     // 4.7.10.12.6 Text tracks exposing in-band metadata
     // The UA will use DataCue to expose only text track cue objects that belong to a text track that has a text
     // track kind of metadata.
@@ -385,29 +396,29 @@ ExceptionOr<void> TextTrack::addCue(Ref<TextTrackCue>&& cueMoveIn)
     if (is<DataCue>(cue) && m_kind != Kind::Metadata)
         return Exception { ExceptionCode::InvalidNodeTypeError };
 
-    INFO_LOG(LOGIDENTIFIER, cue.get());
+    INFO_LOG(LOGIDENTIFIER, cue);
 
-    if (!cue->startMediaTime().isValid() || !cue->endMediaTime().isValid())
+    if (!cue.startMediaTime().isValid() || !cue.endMediaTime().isValid())
         return { };
 
     // 4.8.10.12.5 Text track API
 
     // The addCue(cue) method of TextTrack objects, when invoked, must run the following steps:
 
-    RefPtr cueTrack = cue->track();
+    auto* cueTrack = cue.track();
     if (cueTrack == this)
         return { };
 
     // 1. If the given cue is in a text track list of cues, then remove cue from that text track
     // list of cues.
     if (cueTrack)
-        cueTrack->removeCue(cue.get());
+        cueTrack->removeCue(cue);
 
     // 2. Add cue to the method's TextTrack object's text track's text track list of cues.
-    cue->setTrack(this);
-    protect(ensureTextTrackCueList())->add(cue.copyRef());
+    cue.setTrack(this);
+    ensureTextTrackCueList().add(cue);
 
-    m_clients.forEach([this, cue](auto& client) {
+    m_clients.forEach([this, &cue](auto& client) {
         client.textTrackAddCue(*this, cue);
     });
 
@@ -447,15 +458,15 @@ void TextTrack::removeCuesNotInTimeRanges(const PlatformTimeRanges& buffered)
     if (!m_cues)
         return;
 
-    Vector<Ref<TextTrackCue>> toPurge;
+    GCRootedVector<TextTrackCue*> toPurge;
     for (size_t i = 0; i < m_cues->length(); ++i) {
-        RefPtr cue = m_cues->item(i);
+        auto* cue = m_cues->item(i);
         ASSERT(cue->track() == this);
 
         PlatformTimeRanges activeCueRange { cue->startMediaTime(), cue->endMediaTime() };
         activeCueRange.intersectWith(buffered);
         if (!activeCueRange.length())
-            toPurge.append(cue.releaseNonNull());
+            toPurge.append(cue);
     }
 
     if (!toPurge.size())
@@ -463,14 +474,14 @@ void TextTrack::removeCuesNotInTimeRanges(const PlatformTimeRanges& buffered)
 
     INFO_LOG(LOGIDENTIFIER, "purging ", toPurge.size());
 
-    for (auto& cue : borrow(toPurge))
-        removeCue(cue);
+    for (auto* cue : toPurge)
+        removeCue(*cue);
 }
 
 VTTRegionList& TextTrack::ensureVTTRegionList()
 {
     if (!m_regions)
-        lazyInitialize(m_regions, VTTRegionList::create());
+        m_regions.set(*this, VTTRegionList::create());
 
     return *m_regions;
 }
@@ -501,7 +512,7 @@ void TextTrack::cueDidChange(TextTrackCue& cue, bool updateCueOrder)
 {
     // Make sure the TextTrackCueList order is up-to-date.
     if (updateCueOrder)
-        protect(ensureTextTrackCueList())->updateCueIndex(cue);
+        ensureTextTrackCueList().updateCueIndex(cue);
 
     // ... and add it back again.
     m_clients.forEach([&](auto& client) {
@@ -512,7 +523,7 @@ void TextTrack::cueDidChange(TextTrackCue& cue, bool updateCueOrder)
 int TextTrack::trackIndex()
 {
     if (!m_trackIndex) {
-        RefPtr textTrackList = this->textTrackList();
+        auto* textTrackList = this->textTrackList();
         if (!textTrackList)
             return 0;
 
@@ -535,7 +546,7 @@ bool TextTrack::isSpoken()
 TextTrackCueList& TextTrack::ensureTextTrackCueList()
 {
     if (!m_cues)
-        lazyInitialize(m_cues, TextTrackCueList::create());
+        m_cues.set(*this, TextTrackCueList::create());
     return *m_cues;
 }
 
@@ -551,7 +562,7 @@ int TextTrack::trackIndexRelativeToRenderedTracks()
     return m_renderedTrackIndex.value();
 }
 
-RefPtr<TextTrackCue> TextTrack::matchCue(TextTrackCue& cue, TextTrackCue::CueMatchRules match)
+TextTrackCue* TextTrack::matchCue(TextTrackCue& cue, TextTrackCue::CueMatchRules match)
 {
     if (cue.startMediaTime() < MediaTime::zeroTime() || cue.endMediaTime() < MediaTime::zeroTime())
         return nullptr;
@@ -566,7 +577,7 @@ RefPtr<TextTrackCue> TextTrack::matchCue(TextTrackCue& cue, TextTrackCue::CueMat
         ASSERT(searchStart <= m_cues->length());
         ASSERT(searchEnd <= m_cues->length());
         
-        RefPtr<TextTrackCue> existingCue;
+        TextTrackCue* existingCue = nullptr;
         
         // Cues in the TextTrackCueList are maintained in start time order.
         if (searchStart == searchEnd) {
@@ -575,7 +586,7 @@ RefPtr<TextTrackCue> TextTrack::matchCue(TextTrackCue& cue, TextTrackCue::CueMat
 
             // If there is more than one cue with the same start time, back up to first one so we
             // consider all of them.
-            while (searchStart >= 2 && cue.hasEquivalentStartTime(*protect(m_cues->item(searchStart - 2))))
+            while (searchStart >= 2 && cue.hasEquivalentStartTime(*m_cues->item(searchStart - 2)))
                 --searchStart;
             
             bool firstCompare = true;

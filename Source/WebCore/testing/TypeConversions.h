@@ -26,8 +26,11 @@
 #pragma once
 
 #include "Node.h"
+#include <WebCore/GCWeak.h>
+#include <wtf/Lock.h>
 #include <wtf/RefCounted.h>
 #include <wtf/Vector.h>
+#include <wtf/WeakPtr.h>
 #include <wtf/text/WTFString.h>
 
 namespace WebCore {
@@ -46,7 +49,7 @@ public:
         String stringValue;
         String treatNullAsEmptyStringValue;
         Vector<String> sequenceValue;
-        Variant<Ref<Node>, Vector<String>, OtherDictionary> unionValue = OtherDictionary { };
+        Variant<GCPersistent<Node>, Vector<String>, OtherDictionary> unionValue = OtherDictionary { };
         int clampLongValue;
         int enforceRangeLongValue;
     };
@@ -119,17 +122,19 @@ public:
 
     const Vector<KeyValuePair<String, int>>& testLongRecord() const LIFETIME_BOUND { return m_longRecord; }
     void setTestLongRecord(const Vector<KeyValuePair<String, int>>& value) { m_longRecord = value; }
-    const Vector<KeyValuePair<String, Ref<Node>>>& testNodeRecord() const LIFETIME_BOUND { return m_nodeRecord; }
-    void setTestNodeRecord(const Vector<KeyValuePair<String, Ref<Node>>>& value) { m_nodeRecord = value; }
+    Vector<KeyValuePair<String, GCPersistent<Node>>> testNodeRecord() const;
+    void setTestNodeRecord(const Vector<KeyValuePair<String, GCPersistent<Node>>>&);
     const Vector<KeyValuePair<String, Vector<String>>>& testSequenceRecord() const LIFETIME_BOUND { return m_sequenceRecord; }
     void setTestSequenceRecord(const Vector<KeyValuePair<String, Vector<String>>>& value) { m_sequenceRecord = value; }
 
-    using TestUnion = Variant<String, int, bool, Ref<Node>, Vector<int>>;
-    const TestUnion& testUnion() const LIFETIME_BOUND { return m_union; }
-    void setTestUnion(TestUnion&& value) { m_union = value; }
+    using TestUnion = Variant<String, int, bool, GCPersistent<Node>, Vector<int>>;
+    TestUnion testUnion() const;
+    void setTestUnion(TestUnion&&);
 
-    const Dictionary& testDictionary() const LIFETIME_BOUND { return m_testDictionary; }
-    void setTestDictionary(Dictionary&& dictionary) { m_testDictionary = dictionary; }
+    Dictionary testDictionary() const;
+    void setTestDictionary(Dictionary&&);
+
+    template<typename Visitor> void visitAdditionalChildrenInGCThread(Visitor&);
     
 
     using TestClampUnion = Variant<String, int, Vector<int>>;
@@ -167,12 +172,15 @@ private:
     String m_byteString;
     String m_treatNullAsEmptyString;
     Vector<KeyValuePair<String, int>> m_longRecord;
-    Vector<KeyValuePair<String, Ref<Node>>> m_nodeRecord;
     Vector<KeyValuePair<String, Vector<String>>> m_sequenceRecord;
 
+    using WeakNode = GCWeak<Node, WeakPtrImplWithEventTargetData>;
+    mutable Lock m_nodesLock;
+    Vector<KeyValuePair<String, WeakNode>> m_nodeRecord WTF_GUARDED_BY_LOCK(m_nodesLock);
     Dictionary m_testDictionary;
-
+    WeakNode m_testDictionaryUnionNode WTF_GUARDED_BY_LOCK(m_nodesLock);
     TestUnion m_union;
+    WeakNode m_unionNode WTF_GUARDED_BY_LOCK(m_nodesLock);
     TestClampUnion m_clampUnion;
     TestEnforceRangeUnion m_enforceRangeUnion;
     TestTreatNullAsEmptyStringUnion m_treatNullAsEmptyStringUnion;

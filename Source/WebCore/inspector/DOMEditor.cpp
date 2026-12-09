@@ -35,6 +35,7 @@
 #include "DOMPatchSupport.h"
 #include "Document.h"
 #include "Element.h"
+#include "GCPersistent.h"
 #include "InspectorHistory.h"
 #include "NodeDocument.h"
 #include "Text.h"
@@ -64,26 +65,26 @@ public:
 
     ExceptionOr<void> undo() final
     {
-        return m_parentNode->insertBefore(m_node, m_anchorNode.copyRef());
+        return m_parentNode->insertBefore(*m_node, m_anchorNode.get());
     }
 
     ExceptionOr<void> redo() final
     {
-        return m_parentNode->removeChild(m_node);
+        return m_parentNode->removeChild(*m_node);
     }
 
 private:
-    const Ref<ContainerNode> m_parentNode;
-    const Ref<Node> m_node;
-    RefPtr<Node> m_anchorNode;
+    const GCPersistent<ContainerNode> m_parentNode;
+    const GCPersistent<Node> m_node;
+    GCPersistent<Node> m_anchorNode;
 };
 
 class DOMEditor::InsertBeforeAction final : public InspectorHistory::Action {
 public:
-    InsertBeforeAction(ContainerNode& parentNode, Ref<Node>&& node, Node* anchorNode)
+    InsertBeforeAction(ContainerNode& parentNode, Node& node, Node* anchorNode)
         : InspectorHistory::Action()
         , m_parentNode(parentNode)
-        , m_node(WTF::move(node))
+        , m_node(node)
         , m_anchorNode(anchorNode)
     {
     }
@@ -92,17 +93,17 @@ private:
     ExceptionOr<void> perform() final
     {
         if (m_node->parentNode()) {
-            lazyInitialize(m_removeChildAction, makeUnique<RemoveChildAction>(protect(*m_node->parentNode()), m_node));
+            lazyInitialize(m_removeChildAction, makeUnique<RemoveChildAction>(*m_node->parentNode(), *m_node));
             auto result = m_removeChildAction->perform();
             if (result.hasException())
                 return result.releaseException();
         }
-        return m_parentNode->insertBefore(m_node, m_anchorNode.copyRef());
+        return m_parentNode->insertBefore(*m_node, m_anchorNode.get());
     }
 
     ExceptionOr<void> undo() final
     {
-        auto result = m_parentNode->removeChild(m_node);
+        auto result = m_parentNode->removeChild(*m_node);
         if (result.hasException())
             return result.releaseException();
         if (!m_removeChildAction)
@@ -117,12 +118,12 @@ private:
             if (result.hasException())
                 return result.releaseException();
         }
-        return m_parentNode->insertBefore(m_node, m_anchorNode.copyRef());
+        return m_parentNode->insertBefore(*m_node, m_anchorNode.get());
     }
 
-    const Ref<ContainerNode> m_parentNode;
-    const Ref<Node> m_node;
-    const RefPtr<Node> m_anchorNode;
+    const GCPersistent<ContainerNode> m_parentNode;
+    const GCPersistent<Node> m_node;
+    const GCPersistent<Node> m_anchorNode;
     const std::unique_ptr<RemoveChildAction> m_removeChildAction;
 };
 
@@ -154,7 +155,7 @@ private:
         return { };
     }
 
-    const Ref<Element> m_element;
+    const GCPersistent<Element> m_element;
     AtomString m_name;
     AtomString m_value;
 };
@@ -191,7 +192,7 @@ private:
         return m_element->setAttribute(m_name, m_value);
     }
 
-    const Ref<Element> m_element;
+    const GCPersistent<Element> m_element;
     AtomString m_name;
     AtomString m_value;
     AtomString m_oldValue;
@@ -215,8 +216,8 @@ public:
 private:
     ExceptionOr<void> perform() final
     {
-        m_oldHTML = serializeFragment(m_node.get(), SerializedNodes::SubtreeIncludingNode);
-        auto result = DOMPatchSupport { m_domEditor, m_node->document() }.patchNode(m_node, m_html);
+        m_oldHTML = serializeFragment(*m_node, SerializedNodes::SubtreeIncludingNode);
+        auto result = DOMPatchSupport { m_domEditor, m_node->document() }.patchNode(*m_node, m_html);
         if (result.hasException())
             return result.releaseException();
         m_newNode = result.releaseReturnValue();
@@ -233,11 +234,11 @@ private:
         return m_history.redo();
     }
 
-    const Ref<Node> m_node;
-    const RefPtr<Node> m_nextSibling;
+    const GCPersistent<Node> m_node;
+    const GCPersistent<Node> m_nextSibling;
     String m_html;
     String m_oldHTML;
-    RefPtr<Node> m_newNode { nullptr };
+    GCPersistent<Node> m_newNode { nullptr };
     InspectorHistory m_history;
     DOMEditor m_domEditor { m_history };
 };
@@ -261,7 +262,7 @@ private:
 
     ExceptionOr<void> undo() final
     {
-        for (Ref addedNode : m_addedNodes)
+        for (auto& addedNode : m_addedNodes)
             addedNode->remove();
         m_addedNodes.clear();
         return { };
@@ -269,14 +270,18 @@ private:
 
     ExceptionOr<void> redo() final
     {
-        auto result = m_element->insertAdjacentHTML(m_position, m_html, &m_addedNodes);
+        Vector<GCPersistent<Node>> addedNodes;
+        auto result = m_element->insertAdjacentHTML(m_position, m_html, &addedNodes);
+        m_addedNodes.reserveCapacity(m_addedNodes.size() + addedNodes.size());
+        for (size_t i = 0; i < addedNodes.size(); ++i)
+            m_addedNodes.append(WTF::move(addedNodes[i]));
         if (result.hasException())
             return result.releaseException();
         return { };
     }
 
-    const Ref<Element> m_element;
-    NodeVector m_addedNodes;
+    const GCPersistent<Element> m_element;
+    Vector<GCPersistent<Node>> m_addedNodes;
     String m_position;
     String m_html;
 };
@@ -310,7 +315,7 @@ private:
         return { };
     }
 
-    const Ref<Text> m_textNode;
+    const GCPersistent<Text> m_textNode;
     String m_text;
     String m_oldText;
 };
@@ -318,10 +323,10 @@ private:
 class DOMEditor::ReplaceChildNodeAction final: public InspectorHistory::Action {
     WTF_MAKE_NONCOPYABLE(ReplaceChildNodeAction);
 public:
-    ReplaceChildNodeAction(ContainerNode& parentNode, Ref<Node>&& newNode, Node& oldNode)
+    ReplaceChildNodeAction(ContainerNode& parentNode, Node& newNode, Node& oldNode)
         : InspectorHistory::Action()
         , m_parentNode(parentNode)
-        , m_newNode(WTF::move(newNode))
+        , m_newNode(newNode)
         , m_oldNode(oldNode)
     {
     }
@@ -334,17 +339,17 @@ private:
 
     ExceptionOr<void> undo() final
     {
-        return m_parentNode->replaceChild(m_oldNode, m_newNode);
+        return m_parentNode->replaceChild(*m_oldNode, *m_newNode);
     }
 
     ExceptionOr<void> redo() final
     {
-        return m_parentNode->replaceChild(m_newNode, m_oldNode);
+        return m_parentNode->replaceChild(*m_newNode, *m_oldNode);
     }
 
-    const Ref<ContainerNode> m_parentNode;
-    const Ref<Node> m_newNode;
-    const Ref<Node> m_oldNode;
+    const GCPersistent<ContainerNode> m_parentNode;
+    const GCPersistent<Node> m_newNode;
+    const GCPersistent<Node> m_oldNode;
 };
 
 class DOMEditor::SetNodeValueAction final : public InspectorHistory::Action {
@@ -376,7 +381,7 @@ private:
         return { };
     }
 
-    const Ref<Node> m_node;
+    const GCPersistent<Node> m_node;
     String m_value;
     String m_oldValue;
 };
@@ -388,9 +393,9 @@ DOMEditor::DOMEditor(InspectorHistory& history)
 
 DOMEditor::~DOMEditor() = default;
 
-ExceptionOr<void> DOMEditor::insertBefore(ContainerNode& parentNode, Ref<Node>&& node, Node* anchorNode)
+ExceptionOr<void> DOMEditor::insertBefore(ContainerNode& parentNode, Node& node, Node* anchorNode)
 {
-    return m_history.perform(makeUnique<InsertBeforeAction>(parentNode, WTF::move(node), anchorNode));
+    return m_history.perform(makeUnique<InsertBeforeAction>(parentNode, node, anchorNode));
 }
 
 ExceptionOr<void> DOMEditor::removeChild(ContainerNode& parentNode, Node& node)
@@ -427,9 +432,9 @@ ExceptionOr<void> DOMEditor::replaceWholeText(Text& textNode, const String& text
     return m_history.perform(makeUnique<ReplaceWholeTextAction>(textNode, text));
 }
 
-ExceptionOr<void> DOMEditor::replaceChild(ContainerNode& parentNode, Ref<Node>&& newNode, Node& oldNode)
+ExceptionOr<void> DOMEditor::replaceChild(ContainerNode& parentNode, Node& newNode, Node& oldNode)
 {
-    return m_history.perform(makeUnique<ReplaceChildNodeAction>(parentNode, WTF::move(newNode), oldNode));
+    return m_history.perform(makeUnique<ReplaceChildNodeAction>(parentNode, newNode, oldNode));
 }
 
 ExceptionOr<void> DOMEditor::setNodeValue(Node& node, const String& value)
@@ -445,9 +450,9 @@ static bool populateErrorString(ExceptionOr<void>&& result, ErrorString& errorSt
     return false;
 }
 
-bool DOMEditor::insertBefore(ContainerNode& parentNode, Ref<Node>&& node, Node* anchorNode, ErrorString& errorString)
+bool DOMEditor::insertBefore(ContainerNode& parentNode, Node& node, Node* anchorNode, ErrorString& errorString)
 {
-    return populateErrorString(insertBefore(parentNode, WTF::move(node), anchorNode), errorString);
+    return populateErrorString(insertBefore(parentNode, node, anchorNode), errorString);
 }
 
 bool DOMEditor::removeChild(ContainerNode& parentNode, Node& node, ErrorString& errorString)

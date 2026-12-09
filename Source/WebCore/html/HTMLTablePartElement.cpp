@@ -39,8 +39,6 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLTablePartElement);
-
 using namespace HTMLNames;
 
 bool HTMLTablePartElement::hasPresentationalHintsForAttribute(const QualifiedName& name) const
@@ -65,7 +63,7 @@ void HTMLTablePartElement::collectPresentationalHintsForAttribute(const Qualifie
         break;
     case AttributeNames::backgroundAttr:
         if (!StringView(value).containsOnly<isASCIIWhitespace<char16_t>>())
-            style.setProperty(CSSProperty(CSSPropertyID::BackgroundImage, CSSImageValue::create(protect(document())->encodingParseURL(value))));
+            style.setProperty(CSSProperty(CSSPropertyID::BackgroundImage, CSSImageValue::create(document().encodingParseURL(value))));
         break;
     case AttributeNames::valignAttr:
         if (equalLettersIgnoringASCIICase(value, "top"_s))
@@ -101,7 +99,7 @@ void HTMLTablePartElement::collectPresentationalHintsForAttribute(const Qualifie
     }
 }
 
-RefPtr<const HTMLTableElement> HTMLTablePartElement::findParentTable() const
+const HTMLTableElement* HTMLTablePartElement::findParentTable() const
 {
     return ancestorsOfType<HTMLTableElement>(*this).first();
 }

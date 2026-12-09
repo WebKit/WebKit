@@ -76,7 +76,7 @@ inline static bool contentContainsReplacedElement(const Vector<WeakPtr<RenderedD
 {
     for (auto& marker : borrow(markers)) {
         if (marker->type() == DocumentMarkerType::DraggedContent) {
-            if (std::get<RefPtr<Node>>(marker->data()) == &element)
+            if (std::get<GCPersistent<Node>>(marker->data()) == &element)
                 return true;
         } else if (marker->type() == DocumentMarkerType::TransparentContent) {
             if (std::get<DocumentMarker::TransparentContentData>(marker->data()).node == &element)
@@ -174,15 +174,15 @@ void ReplacedPainter::paintBox(const DisplayIterator::ReplacedBox& box, PaintInf
 
     GraphicsContextStateSaver savedGraphicsContext(paintInfo.context(), false);
     if (replaced->element() && replaced->element()->parentOrShadowHostElement()) {
-        RefPtr parentContainer = replaced->element()->parentOrShadowHostElement();
+        auto* parentContainer = replaced->element()->parentOrShadowHostElement();
         ASSERT(parentContainer);
         CheckedPtr markers = replaced->document().markersIfExists();
         if (markers) {
-            if (contentContainsReplacedElement(markers->markersFor(*parentContainer, DocumentMarkerType::DraggedContent), protect(*replaced->element()))) {
+            if (contentContainsReplacedElement(markers->markersFor(*parentContainer, DocumentMarkerType::DraggedContent), *replaced->element())) {
                 savedGraphicsContext.save();
                 paintInfo.context().setAlpha(0.25);
             }
-            if (contentContainsReplacedElement(markers->markersFor(*parentContainer, DocumentMarkerType::TransparentContent), protect(*replaced->element()))) {
+            if (contentContainsReplacedElement(markers->markersFor(*parentContainer, DocumentMarkerType::TransparentContent), *replaced->element())) {
                 savedGraphicsContext.save();
                 paintInfo.context().setAlpha(0.0);
             }

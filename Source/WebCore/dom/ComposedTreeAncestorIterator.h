@@ -29,6 +29,7 @@
 #include "PseudoElement.h"
 #include "ShadowRoot.h"
 #include "SlotAssignment.h"
+#include <wtf/ForbidHeapAllocation.h>
 
 namespace WebCore {
 
@@ -36,6 +37,7 @@ class HTMLSlotElement;
 
 template<typename ElementType = Element>
 class ComposedTreeAncestorIterator {
+    WTF_FORBID_HEAP_ALLOCATION;
 public:
     ComposedTreeAncestorIterator();
     ComposedTreeAncestorIterator(ElementType& current);
@@ -48,7 +50,7 @@ public:
 
     ComposedTreeAncestorIterator& operator++()
     {
-        m_current = traverseParent(m_current.get());
+        m_current = traverseParent(m_current);
         return *this;
     }
 
@@ -57,7 +59,7 @@ public:
 private:
     NODELETE static ElementType* traverseParent(const Node*);
 
-    CheckedPtr<ElementType> m_current;
+    ElementType* m_current { nullptr };
 };
 
 template<typename ElementType>
@@ -96,6 +98,7 @@ inline ElementType* ComposedTreeAncestorIterator<ElementType>::traverseParent(co
 
 template<typename ElementType = Element>
 class ComposedTreeAncestorAdapter {
+    WTF_FORBID_HEAP_ALLOCATION;
 public:
     using iterator = ComposedTreeAncestorIterator<ElementType>;
     using NodeType = std::conditional_t<std::is_const_v<ElementType>, const Node, Node>;
@@ -106,14 +109,14 @@ public:
 
     iterator begin()
     {
-        if (auto* shadowRoot = dynamicDowncast<ShadowRoot>(m_node.get())) {
+        if (auto* shadowRoot = dynamicDowncast<ShadowRoot>(m_node)) {
             auto* shadowHost = shadowRoot->host();
             ASSERT(shadowHost);
             if (!shadowHost)
                 return end();
             return iterator(*shadowHost);
         }
-        if (auto* pseudoElement = dynamicDowncast<PseudoElement>(m_node.get())) {
+        if (auto* pseudoElement = dynamicDowncast<PseudoElement>(m_node)) {
             auto* hostElement = pseudoElement->hostElement();
             ASSERT(hostElement);
             if (!hostElement)
@@ -135,7 +138,7 @@ public:
     }
 
 private:
-    const Ref<NodeType> m_node;
+    NodeType& m_node;
 };
 
 inline ComposedTreeAncestorAdapter<Element> composedTreeAncestors(Node& node)
@@ -150,6 +153,7 @@ inline ComposedTreeAncestorAdapter<const Element> composedTreeAncestors(const No
 
 template<typename ElementType = Element>
 class ComposedTreeLineageAdapter {
+    WTF_FORBID_HEAP_ALLOCATION;
 public:
     using iterator = ComposedTreeAncestorIterator<ElementType>;
 
@@ -157,11 +161,11 @@ public:
         : m_element(element)
     { }
 
-    iterator begin() { return iterator(m_element.get()); }
+    iterator begin() { return iterator(m_element); }
     iterator end() { return iterator(); }
 
 private:
-    const Ref<ElementType> m_element;
+    ElementType& m_element;
 };
 
 inline ComposedTreeLineageAdapter<Element> composedTreeLineage(Element& element)

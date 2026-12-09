@@ -30,6 +30,8 @@
 
 #pragma once
 
+#include <WebCore/GCPersistent.h>
+#include <wtf/ForbidHeapAllocation.h>
 #include <wtf/ListHashSet.h>
 #include <wtf/text/WTFString.h>
 
@@ -40,10 +42,12 @@ class Element;
 class Node;
 
 class InspectorNodeFinder {
+    WTF_FORBID_HEAP_ALLOCATION;
 public:
     InspectorNodeFinder(const String& query, bool caseSensitive);
+    ~InspectorNodeFinder();
     void performSearch(Node*);
-    const ListHashSet<Node*>& results() const LIFETIME_BOUND { return m_results; }
+    const ListHashSet<GCPersistent<Node>>& results() const LIFETIME_BOUND { return m_results; }
 
 private:
     NODELETE bool checkEquals(const String&, const String&);
@@ -62,7 +66,7 @@ private:
     String m_tagNameQuery;
     String m_attributeQuery;
 
-    ListHashSet<Node*> m_results;
+    ListHashSet<GCPersistent<Node>> m_results;
     bool m_caseSensitive;
     bool m_startTagFound;
     bool m_endTagFound;

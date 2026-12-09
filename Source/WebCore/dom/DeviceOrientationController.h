@@ -53,7 +53,7 @@ public:
     void resumeUpdates();
 #else
     bool hasLastData() override;
-    RefPtr<Event> getLastEvent() override;
+    Event* getLastEvent() override;
 #endif
     NODELETE DeviceClient& client() final;
 

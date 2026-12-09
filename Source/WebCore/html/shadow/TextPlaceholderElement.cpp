@@ -30,16 +30,17 @@
 #include "CSSUnits.h"
 #include "CSSValueKeywords.h"
 #include "HTMLTextFormControlElement.h"
+#include "JSHTMLDivElement.h"
 #include "LayoutSize.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(TextPlaceholderElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(TextPlaceholderElement, HTMLDivElement);
 
-Ref<TextPlaceholderElement> TextPlaceholderElement::create(Document& document, const LayoutSize& size)
+TextPlaceholderElement& TextPlaceholderElement::create(Document& document, const LayoutSize& size)
 {
-    return adoptRef(*new TextPlaceholderElement { document, size });
+    return *new TextPlaceholderElement { document, size };
 }
 
 TextPlaceholderElement::TextPlaceholderElement(Document& document, const LayoutSize& size)
@@ -57,7 +58,7 @@ TextPlaceholderElement::TextPlaceholderElement(Document& document, const LayoutS
 auto TextPlaceholderElement::insertionSteps(InsertionType insertionType, ContainerNode& parentOfInsertedTree) -> NeedsPostConnectionSteps
 {
     if (insertionType.treeScopeChanged) {
-        if (RefPtr shadowHost = dynamicDowncast<HTMLTextFormControlElement>(parentOfInsertedTree.shadowHost()))
+        if (auto* shadowHost = dynamicDowncast<HTMLTextFormControlElement>(parentOfInsertedTree.shadowHost()))
             shadowHost->setCanShowPlaceholder(false);
     }
     return HTMLDivElement::insertionSteps(insertionType, parentOfInsertedTree);
@@ -66,7 +67,7 @@ auto TextPlaceholderElement::insertionSteps(InsertionType insertionType, Contain
 void TextPlaceholderElement::removingSteps(RemovalType removalType, ContainerNode& oldParentOfRemovedTree)
 {
     if (removalType.treeScopeChanged) {
-        if (RefPtr shadowHost = dynamicDowncast<HTMLTextFormControlElement>(oldParentOfRemovedTree.shadowHost()))
+        if (auto* shadowHost = dynamicDowncast<HTMLTextFormControlElement>(oldParentOfRemovedTree.shadowHost()))
             shadowHost->setCanShowPlaceholder(true);
     }
     HTMLDivElement::removingSteps(removalType, oldParentOfRemovedTree);

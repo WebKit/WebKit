@@ -40,6 +40,7 @@ namespace JSC {
 }
 
 namespace WebCore {
+class GCObject;
 class NodeFilter;
     class XPathNSResolver;
 #if ENABLE(TOUCH_EVENTS)
@@ -60,6 +61,8 @@ void initializeDOMWrapperHooks();
 NSObject* getDOMWrapper(void*);
 void addDOMWrapper(NSObject* wrapper, void*);
 void removeDOMWrapper(void*);
+void retainDOMGCObject(void* key, WebCore::GCObject&);
+void releaseDOMGCObject(void* key);
 
 template <class Source>
 inline id getDOMWrapper(Source impl)

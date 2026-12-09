@@ -27,24 +27,25 @@
 #include "DragEvent.h"
 
 #include "DataTransfer.h"
+#include "JSDragEvent.h"
 #include "Node.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(DragEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(DragEvent);
 
-Ref<DragEvent> DragEvent::create(const AtomString& eventType, Init&& initializer)
+DragEvent& DragEvent::create(const AtomString& eventType, Init&& initializer)
 {
-    return adoptRef(*new DragEvent(eventType, WTF::move(initializer)));
+    return *new DragEvent(eventType, WTF::move(initializer));
 }
 
-Ref<DragEvent> DragEvent::createForBindings()
+DragEvent& DragEvent::createForBindings()
 {
-    return adoptRef(*new DragEvent);
+    return *new DragEvent;
 }
 
-Ref<DragEvent> DragEvent::create(
+DragEvent& DragEvent::create(
     const AtomString& type,
     CanBubble canBubble,
     IsCancelable isCancelable,
@@ -67,36 +68,34 @@ Ref<DragEvent> DragEvent::create(
     IsTrusted isTrusted
 )
 {
-    return adoptRef(
-        *new DragEvent(
-            type,
-            canBubble,
-            isCancelable,
-            isComposed,
-            timestamp,
-            WTF::move(view),
-            detail,
-            screenLocation,
-            windowLocation,
-            movementX,
-            movementY,
-            modifiers,
-            button,
-            buttons,
-            WTF::move(relatedTarget),
-            force,
-            syntheticClickType,
-            dataTransfer,
-            isSimulated,
-            isTrusted
-        )
+    return *new DragEvent(
+        type,
+        canBubble,
+        isCancelable,
+        isComposed,
+        timestamp,
+        WTF::move(view),
+        detail,
+        screenLocation,
+        windowLocation,
+        movementX,
+        movementY,
+        modifiers,
+        button,
+        buttons,
+        WTF::move(relatedTarget),
+        force,
+        syntheticClickType,
+        dataTransfer,
+        isSimulated,
+        isTrusted
     );
 }
 
 DragEvent::DragEvent(const AtomString& eventType, Init&& initializer)
     : MouseEvent(EventInterfaceType::DragEvent, eventType, WTF::move(initializer), IsTrusted::No)
-    , m_dataTransfer(WTF::move(initializer.dataTransfer))
 {
+    m_dataTransfer.set(*this, initializer.dataTransfer.get());
 }
 
 DragEvent::DragEvent(
@@ -146,8 +145,8 @@ DragEvent::DragEvent(
         isSimulated,
         isTrusted
     )
-    , m_dataTransfer(dataTransfer)
 {
+    m_dataTransfer.set(*this, dataTransfer);
 }
 
 DragEvent::DragEvent()

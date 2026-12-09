@@ -47,7 +47,7 @@ class SWClientConnection;
 
 struct StructuredSerializeOptions;
 
-class ServiceWorker final : public RefCounted<ServiceWorker>, public EventTarget, public ActiveDOMObject {
+class ServiceWorker final : public RefCounted<ServiceWorker>, public ScriptWrappableEventTarget, public ActiveDOMObject {
     WTF_MAKE_TZONE_ALLOCATED_EXPORT(ServiceWorker, WEBCORE_EXPORT);
 public:
     using State = ServiceWorkerState;

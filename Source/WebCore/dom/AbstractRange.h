@@ -25,11 +25,13 @@
 
 #pragma once
 
+#include <WebCore/GCAllocation.h>
+#include <WebCore/GCObject.h>
 #include <WebCore/PlatformExportMacros.h>
 #include <optional>
 #include <wtf/Forward.h>
 #include <wtf/Ref.h>
-#include <wtf/RefCounted.h>
+#include <wtf/WeakPtr.h>
 
 namespace WebCore {
 
@@ -37,8 +39,12 @@ class Node;
 
 struct SimpleRange;
 
-class AbstractRange : public RefCounted<AbstractRange> {
+class AbstractRange : public GCObject, public CanMakeSingleThreadWeakPtr<AbstractRange> {
+    WEBCORE_MAKE_GC_ALLOCATED(AbstractRange);
 public:
+    using GCRootType = AbstractRange;
+    using GCPrimaryWeakPtrBase = CanMakeSingleThreadWeakPtr<AbstractRange>;
+
     virtual ~AbstractRange() = default;
 
     virtual Node& startContainer() const = 0;
@@ -48,11 +54,14 @@ public:
     virtual bool collapsed() const = 0;
 
     virtual bool isLiveRange() const = 0;
+
+    template<typename Visitor> void visitGCMembers(Visitor&) const { }
+
+protected:
+    AbstractRange() { didConstructUnpinnedGCRoot(this); }
 };
 
 WEBCORE_EXPORT SimpleRange makeSimpleRange(const AbstractRange&);
-WEBCORE_EXPORT SimpleRange makeSimpleRange(const Ref<AbstractRange>&);
 std::optional<SimpleRange> makeSimpleRange(const AbstractRange*);
-std::optional<SimpleRange> makeSimpleRange(const RefPtr<AbstractRange>&);
 
 }

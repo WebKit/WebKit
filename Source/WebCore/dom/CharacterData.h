@@ -31,8 +31,7 @@
 namespace WebCore {
 
 class CharacterData : public Node {
-    WTF_MAKE_TZONE_ALLOCATED(CharacterData);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(CharacterData);
+    WEBCORE_MAKE_NODE_ALLOCATED(CharacterData);
 public:
     const String& data() const LIFETIME_BOUND { return m_data; }
     static constexpr ptrdiff_t dataMemoryOffset() { return OBJECT_OFFSETOF(CharacterData, m_data); }

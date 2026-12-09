@@ -33,17 +33,17 @@
 namespace WebCore {
 
 class RTCDTMFToneChangeEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(RTCDTMFToneChangeEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(RTCDTMFToneChangeEvent);
 public:
     virtual ~RTCDTMFToneChangeEvent();
 
-    NODELETE static Ref<RTCDTMFToneChangeEvent> create(const String& tone);
+    NODELETE static RTCDTMFToneChangeEvent& create(const String& tone);
 
     struct Init : EventInit {
         String tone;
     };
 
-    NODELETE static Ref<RTCDTMFToneChangeEvent> create(const AtomString& type, Init&&, IsTrusted = IsTrusted::No);
+    NODELETE static RTCDTMFToneChangeEvent& create(const AtomString& type, Init&&, IsTrusted = IsTrusted::No);
 
     NODELETE const String& tone() const LIFETIME_BOUND;
 

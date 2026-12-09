@@ -45,6 +45,7 @@
 #include "Node.h"
 #include "XMLDocument.h"
 #include "XMLDocumentParser.h"
+#include <WebCore/GCPersistent.h>
 #include <wtf/Borrow.h>
 #include <wtf/Deque.h>
 #include <wtf/HashTraits.h>
@@ -65,7 +66,7 @@ struct DOMPatchSupport::Digest {
 
     String sha1;
     String attrsSHA1;
-    CheckedPtr<Node> node;
+    GCPersistent<Node> node;
     Vector<std::unique_ptr<Digest>> children;
 };
 
@@ -77,17 +78,17 @@ DOMPatchSupport::DOMPatchSupport(DOMEditor& domEditor, Document& document)
 
 void DOMPatchSupport::patchDocument(const String& markup)
 {
-    RefPtr<Document> newDocument;
-    if (m_document->isHTMLDocument())
-        newDocument = HTMLDocument::create(nullptr, protect(m_document->settings()), URL(), { });
-    else if (m_document->isXHTMLDocument())
-        newDocument = XMLDocument::createXHTML(nullptr, protect(m_document->settings()), URL());
-    else if (m_document->isSVGDocument())
-        newDocument = XMLDocument::create(nullptr, protect(m_document->settings()), URL());
+    Document* newDocument = nullptr;
+    if (m_document.isHTMLDocument())
+        newDocument = &HTMLDocument::create(nullptr, protect(m_document.settings()), URL(), { });
+    else if (m_document.isXHTMLDocument())
+        newDocument = &XMLDocument::createXHTML(nullptr, protect(m_document.settings()), URL());
+    else if (m_document.isSVGDocument())
+        newDocument = &XMLDocument::create(nullptr, protect(m_document.settings()), URL());
 
     ASSERT(newDocument);
     RefPtr<DocumentParser> parser;
-    if (RefPtr htmlDocument = dynamicDowncast<HTMLDocument>(newDocument))
+    if (auto* htmlDocument = dynamicDowncast<HTMLDocument>(newDocument))
         parser = HTMLDocumentParser::create(*htmlDocument);
     else
         parser = XMLDocumentParser::create(*newDocument, XMLDocumentParser::IsInFrameView::No);
@@ -95,10 +96,10 @@ void DOMPatchSupport::patchDocument(const String& markup)
     parser->finish();
     parser->detach();
 
-    RefPtr documentElement = m_document->documentElement();
+    auto* documentElement = m_document.documentElement();
     if (!documentElement)
         return;
-    RefPtr newDocumentElement = newDocument->documentElement();
+    auto* newDocumentElement = newDocument->documentElement();
     if (!newDocumentElement)
         return;
 
@@ -106,10 +107,9 @@ void DOMPatchSupport::patchDocument(const String& markup)
     std::unique_ptr<Digest> newInfo = createDigest(*newDocumentElement, &m_unusedNodesMap);
 
     if (innerPatchNode(*oldInfo, *newInfo).hasException()) {
-        Ref document { m_document.get() };
         // Fall back to rewrite.
-        document->write(nullptr, markup);
-        document->close();
+        m_document.write(nullptr, markup);
+        m_document.close();
     }
 }
 
@@ -121,40 +121,40 @@ ExceptionOr<Node*> DOMPatchSupport::patchNode(Node& node, const String& markup)
         return nullptr;
     }
 
-    RefPtr previousSibling = node.previousSibling();
+    auto* previousSibling = node.previousSibling();
     // FIXME: This code should use one of createFragment* in markup.h
-    Ref document = m_document.get();
-    auto fragment = DocumentFragment::create(document);
-    RefPtr parentElement = node.parentElement();
-    RefPtr documentElement = document->documentElement();
-    if (document->isHTMLDocument())
-        fragment->parseHTML(markup, parentElement ? *parentElement : *documentElement);
+    auto& document = m_document;
+    auto& fragment = DocumentFragment::create(document);
+    auto* parentElement = node.parentElement();
+    auto* documentElement = document.documentElement();
+    if (document.isHTMLDocument())
+        fragment.parseHTML(markup, parentElement ? *parentElement : *documentElement);
     else
-        fragment->parseXML(markup, parentElement ? parentElement.get() : documentElement.get());
+        fragment.parseXML(markup, parentElement ? parentElement : documentElement);
 
     // Compose the old list.
-    RefPtr parentNode = node.parentNode();
+    auto* parentNode = node.parentNode();
     Vector<std::unique_ptr<Digest>> oldList;
-    for (RefPtr child = parentNode->firstChild(); child; child = child->nextSibling())
+    for (auto* child = parentNode->firstChild(); child; child = child->nextSibling())
         oldList.append(createDigest(*child, nullptr));
 
     // Compose the new list.
     Vector<std::unique_ptr<Digest>> newList;
-    for (RefPtr child = parentNode->firstChild(); child != &node; child = child->nextSibling())
+    for (auto* child = parentNode->firstChild(); child != &node; child = child->nextSibling())
         newList.append(createDigest(*child, nullptr));
-    for (RefPtr child = fragment->firstChild(); child; child = child->nextSibling()) {
+    for (auto* child = fragment.firstChild(); child; child = child->nextSibling()) {
         if (child->hasTagName(headTag) && !child->firstChild() && !markup.containsIgnoringASCIICase("</head>"_s))
             continue; // HTML5 parser inserts empty <head> tag whenever it parses <body>
         if (child->hasTagName(bodyTag) && !child->firstChild() && !markup.containsIgnoringASCIICase("</body>"_s))
             continue; // HTML5 parser inserts empty <body> tag whenever it parses </head>
         newList.append(createDigest(*child, &m_unusedNodesMap));
     }
-    for (RefPtr child = node.nextSibling(); child; child = child->nextSibling())
+    for (auto* child = node.nextSibling(); child; child = child->nextSibling())
         newList.append(createDigest(*child, nullptr));
 
     if (innerPatchChildren(*parentNode, oldList, newList).hasException()) {
         // Fall back to total replace.
-        auto result = m_domEditor.replaceChild(*parentNode, fragment.get(), node);
+        auto result = m_domEditor.replaceChild(*parentNode, fragment, node);
         if (result.hasException())
             return result.releaseException();
     }
@@ -166,24 +166,24 @@ ExceptionOr<void> DOMPatchSupport::innerPatchNode(Digest& oldDigest, Digest& new
     if (oldDigest.sha1 == newDigest.sha1)
         return { };
 
-    Ref oldNode = *oldDigest.node;
-    Ref newNode = *newDigest.node;
+    auto& oldNode = *oldDigest.node;
+    auto& newNode = *newDigest.node;
 
-    if (newNode->nodeType() != oldNode->nodeType() || newNode->nodeName() != oldNode->nodeName())
-        return m_domEditor.replaceChild(*protect(oldNode->parentNode()), newNode.get(), oldNode);
+    if (newNode.nodeType() != oldNode.nodeType() || newNode.nodeName() != oldNode.nodeName())
+        return m_domEditor.replaceChild(*oldNode.parentNode(), newNode, oldNode);
 
-    if (oldNode->nodeValue() != newNode->nodeValue()) {
-        auto result = m_domEditor.setNodeValue(oldNode, newNode->nodeValue());
+    if (oldNode.nodeValue() != newNode.nodeValue()) {
+        auto result = m_domEditor.setNodeValue(oldNode, newNode.nodeValue());
         if (result.hasException())
             return result.releaseException();
     }
 
-    RefPtr oldElement = dynamicDowncast<Element>(oldNode);
+    auto* oldElement = dynamicDowncast<Element>(oldNode);
     if (!oldElement)
         return { };
 
     // Patch attributes
-    Ref newElement = downcast<Element>(newNode);
+    auto& newElement = downcast<Element>(newNode);
     if (oldDigest.attrsSHA1 != newDigest.attrsSHA1) {
         // FIXME: Create a function in Element for removing all properties. Take in account whether did/willModifyAttribute are important.
         if (oldElement->hasAttributesWithoutUpdate()) {
@@ -195,8 +195,9 @@ ExceptionOr<void> DOMPatchSupport::innerPatchNode(Digest& oldDigest, Digest& new
         }
 
         // FIXME: Create a function in Element for copying properties. cloneDataFromElement() is close but not enough for this case.
-        if (newElement->hasAttributesWithoutUpdate()) {
-            for (auto& attribute : newElement->attributes()) {
+        if (newElement.hasAttributesWithoutUpdate()) {
+            Ref elementData = *newElement.elementData();
+            for (auto& attribute : elementData->attributes()) {
                 auto result = m_domEditor.setAttribute(*oldElement, attribute.name().localName(), attribute.value());
                 if (result.hasException())
                     return result.releaseException();
@@ -383,7 +384,7 @@ ExceptionOr<void> DOMPatchSupport::innerPatchChildren(ContainerNode& parentNode,
     for (size_t i = 0; i < newMap.size(); ++i) {
         if (newMap[i].first || merges.contains(newList[i].get()))
             continue;
-        auto result = insertBeforeAndMarkAsUsed(parentNode, *borrowedNewList[i], RefPtr { parentNode.traverseToChildAt(i) }.get());
+        auto result = insertBeforeAndMarkAsUsed(parentNode, *borrowedNewList[i], parentNode.traverseToChildAt(i));
         if (result.hasException())
             return result.releaseException();
     }
@@ -392,13 +393,13 @@ ExceptionOr<void> DOMPatchSupport::innerPatchChildren(ContainerNode& parentNode,
     for (size_t i = 0; i < oldMap.size(); ++i) {
         if (!oldMap[i].first)
             continue;
-        RefPtr node = oldMap[i].first->node.get();
-        RefPtr anchorNode = parentNode.traverseToChildAt(oldMap[i].second);
+        auto* node = oldMap[i].first->node.get();
+        auto* anchorNode = parentNode.traverseToChildAt(oldMap[i].second);
         if (node == anchorNode)
             continue;
         if (node->hasTagName(bodyTag) || node->hasTagName(headTag))
             continue; // Never move head or body, move the rest of the nodes around them.
-        auto result = m_domEditor.insertBefore(parentNode, node.releaseNonNull(), anchorNode.get());
+        auto result = m_domEditor.insertBefore(parentNode, *node, anchorNode);
         if (result.hasException())
             return result.releaseException();
     }
@@ -421,7 +422,7 @@ std::unique_ptr<DOMPatchSupport::Digest> DOMPatchSupport::createDigest(Node& nod
     addStringToSHA1(sha1, node.nodeValue());
 
     if (node.nodeType() == NodeType::Element) {
-        RefPtr child = node.firstChild();
+        auto* child = node.firstChild();
         while (child) {
             std::unique_ptr<Digest> childInfo = createDigest(*child, unusedNodesMap);
             addStringToSHA1(sha1, childInfo->sha1);
@@ -462,9 +463,9 @@ ExceptionOr<void> DOMPatchSupport::insertBeforeAndMarkAsUsed(ContainerNode& pare
 
 ExceptionOr<void> DOMPatchSupport::removeChildAndMoveToNew(Digest& oldDigest)
 {
-    Ref<Node> oldNode = *oldDigest.node;
-    ASSERT(oldNode->parentNode());
-    auto result = m_domEditor.removeChild(*protect(oldNode->parentNode()), oldNode);
+    auto& oldNode = *oldDigest.node;
+    ASSERT(oldNode.parentNode());
+    auto result = m_domEditor.removeChild(*oldNode.parentNode(), oldNode);
     if (result.hasException())
         return result.releaseException();
 
@@ -476,11 +477,11 @@ ExceptionOr<void> DOMPatchSupport::removeChildAndMoveToNew(Digest& oldDigest)
     auto it = m_unusedNodesMap.find(oldDigest.sha1);
     if (it != m_unusedNodesMap.end()) {
         auto& newDigest = *it->value;
-        Ref newNode = *newDigest.node;
-        auto result = m_domEditor.replaceChild(*protect(newNode->parentNode()), oldNode.get(), newNode);
+        auto& newNode = *newDigest.node;
+        auto result = m_domEditor.replaceChild(*newNode.parentNode(), oldNode, newNode);
         if (result.hasException())
             return result.releaseException();
-        newDigest.node = oldNode.ptr();
+        newDigest.node = &oldNode;
         markNodeAsUsed(newDigest);
         return { };
     }

@@ -51,6 +51,7 @@
 #include <WebCore/FocusController.h>
 #include <WebCore/FrameDestructionObserverInlines.h>
 #include <WebCore/FrameInlines.h>
+#include <WebCore/GCPersistent.h>
 #include <WebCore/LocalFrame.h>
 #include <WebCore/ProcessIdentifier.h>
 #include <WebCore/SecurityOrigin.h>
@@ -490,7 +491,7 @@ void WebSWClientConnection::focusServiceWorkerClient(ScriptExecutionContextIdent
                 return;
             }
 
-            document->queueTask(TaskSource::Networking, [document = RefPtr { document }, callback = WTF::move(callback)] mutable {
+            document->queueTask(TaskSource::Networking, [document = GCPersistent { document }, callback = WTF::move(callback)] mutable {
                 RefPtr frame = document ? document->frame() : nullptr;
                 RefPtr page = frame ? frame->page() : nullptr;
 
@@ -504,7 +505,7 @@ void WebSWClientConnection::focusServiceWorkerClient(ScriptExecutionContextIdent
             });
         };
 
-        RefPtr document = Document::allDocumentsMap().get(clientIdentifier);
+        auto* document = Document::allDocumentsMap().get(clientIdentifier);
         if (!document) {
             RefPtr loader = DocumentLoader::fromScriptExecutionContextIdentifier(clientIdentifier);
             if (!loader) {
@@ -515,7 +516,7 @@ void WebSWClientConnection::focusServiceWorkerClient(ScriptExecutionContextIdent
             return;
         }
 
-        doFocusSteps(document.get());
+        doFocusSteps(document);
     });
 }
 

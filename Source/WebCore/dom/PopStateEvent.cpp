@@ -29,13 +29,14 @@
 
 #include "EventNames.h"
 #include "History.h"
+#include "JSPopStateEvent.h"
 #include "JSValueInWrappedObjectInlines.h"
 #include <JavaScriptCore/JSCInlines.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(PopStateEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(PopStateEvent);
 
 PopStateEvent::PopStateEvent()
     : Event(EventInterfaceType::PopStateEvent)
@@ -44,9 +45,9 @@ PopStateEvent::PopStateEvent()
 
 PopStateEvent::PopStateEvent(JSC::JSGlobalObject& globalObject, const AtomString& type, const Init& initializer, IsTrusted isTrusted)
     : Event(EventInterfaceType::PopStateEvent, type, initializer, isTrusted)
-    , m_state(globalObject, initializer.state)
     , m_hasUAVisualTransition(initializer.hasUAVisualTransition)
 {
+    m_state.set(globalObject, gcCell(*this), initializer.state);
 }
 
 PopStateEvent::PopStateEvent(RefPtr<SerializedScriptValue>&& serializedState, History* history)
@@ -58,19 +59,20 @@ PopStateEvent::PopStateEvent(RefPtr<SerializedScriptValue>&& serializedState, Hi
 
 PopStateEvent::~PopStateEvent() = default;
 
-Ref<PopStateEvent> PopStateEvent::create(RefPtr<SerializedScriptValue>&& serializedState, History* history)
+PopStateEvent& PopStateEvent::create(RefPtr<SerializedScriptValue>&& serializedState, History* history)
 {
-    return adoptRef(*new PopStateEvent(WTF::move(serializedState), history));
+    return *new PopStateEvent(WTF::move(serializedState), history);
 }
 
-Ref<PopStateEvent> PopStateEvent::create(JSC::JSGlobalObject& globalObject, const AtomString& type, const Init& initializer, IsTrusted isTrusted)
+PopStateEvent& PopStateEvent::create(JSC::JSGlobalObject& globalObject, const AtomString& type, const Init& initializer, IsTrusted isTrusted)
 {
-    return adoptRef(*new PopStateEvent(globalObject, type, initializer, isTrusted));
+    EventAllocationScope allocationScope(globalObject);
+    return *new PopStateEvent(globalObject, type, initializer, isTrusted);
 }
 
-Ref<PopStateEvent> PopStateEvent::createForBindings()
+PopStateEvent& PopStateEvent::createForBindings()
 {
-    return adoptRef(*new PopStateEvent);
+    return *new PopStateEvent;
 }
 
 } // namespace WebCore

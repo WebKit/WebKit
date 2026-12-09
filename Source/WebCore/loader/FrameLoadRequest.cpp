@@ -38,8 +38,8 @@
 
 namespace WebCore {
 
-FrameLoadRequest::FrameLoadRequest(Ref<Document>&& requester, SecurityOrigin& requesterSecurityOrigin, ResourceRequest&& resourceRequest, const AtomString& frameName, InitiatedByMainFrame initiatedByMainFrame, const AtomString& downloadAttribute)
-    : m_requester { WTF::move(requester) }
+FrameLoadRequest::FrameLoadRequest(Document& requester, SecurityOrigin& requesterSecurityOrigin, ResourceRequest&& resourceRequest, const AtomString& frameName, InitiatedByMainFrame initiatedByMainFrame, const AtomString& downloadAttribute)
+    : m_requester { requester }
     , m_requesterSecurityOrigin { requesterSecurityOrigin }
     , m_resourceRequest { WTF::move(resourceRequest) }
     , m_frameName { frameName }
@@ -50,7 +50,7 @@ FrameLoadRequest::FrameLoadRequest(Ref<Document>&& requester, SecurityOrigin& re
 
 FrameLoadRequest::FrameLoadRequest(LocalFrame& frame, ResourceRequest&& resourceRequest, SubstituteData&& substituteData)
     : m_requester { *frame.document() }
-    , m_requesterSecurityOrigin { protect(frame.document())->securityOrigin() }
+    , m_requesterSecurityOrigin { frame.document()->securityOrigin() }
     , m_resourceRequest { WTF::move(resourceRequest) }
     , m_substituteData { WTF::move(substituteData) }
 {
@@ -65,7 +65,7 @@ FrameLoadRequest& FrameLoadRequest::operator=(FrameLoadRequest&&) = default;
 
 Document& FrameLoadRequest::requester() const
 {
-    return m_requester.get();
+    return *m_requester;
 }
 
 const SecurityOrigin& FrameLoadRequest::requesterSecurityOrigin() const

@@ -58,9 +58,9 @@ void RenderSVGResourceMarker::invalidateMarker()
 
 FloatRect RenderSVGResourceMarker::computeViewport() const
 {
-    Ref useMarkerElement = markerElement();
-    SVGLengthContext lengthContext(useMarkerElement.ptr());
-    return { 0, 0, useMarkerElement->markerWidth().value(lengthContext), useMarkerElement->markerHeight().value(lengthContext) };
+    auto& useMarkerElement = markerElement();
+    SVGLengthContext lengthContext(&useMarkerElement);
+    return { 0, 0, useMarkerElement.markerWidth().value(lengthContext), useMarkerElement.markerHeight().value(lengthContext) };
 }
 
 bool RenderSVGResourceMarker::updateLayoutSizeIfNeeded()
@@ -87,10 +87,10 @@ void RenderSVGResourceMarker::updateFromStyle()
 
 void RenderSVGResourceMarker::updateSupplementalTransform()
 {
-    Ref markerElement = this->markerElement();
-    if (markerElement->hasAttribute(SVGNames::viewBoxAttr) && !markerElement->hasEmptyViewBox()) {
+    auto& markerElement = this->markerElement();
+    if (markerElement.hasAttribute(SVGNames::viewBoxAttr) && !markerElement.hasEmptyViewBox()) {
         auto viewportSize = this->viewportSize();
-        m_supplementalTransform = markerElement->viewBoxToViewTransform(viewportSize.width(), viewportSize.height());
+        m_supplementalTransform = markerElement.viewBoxToViewTransform(viewportSize.width(), viewportSize.height());
     } else
         m_supplementalTransform.makeIdentity();
 }
@@ -99,8 +99,8 @@ void RenderSVGResourceMarker::updateLayerTransform()
 {
     // An empty viewBox disables the rendering -- dirty the visible descendant status!
     if (hasLayer()) {
-        Ref markerElement = this->markerElement();
-        if (markerElement->hasAttribute(SVGNames::viewBoxAttr) && markerElement->hasEmptyViewBox())
+        auto& markerElement = this->markerElement();
+        if (markerElement.hasAttribute(SVGNames::viewBoxAttr) && markerElement.hasEmptyViewBox())
             layer()->dirtyVisibleContentStatus();
     }
 
@@ -126,11 +126,11 @@ void RenderSVGResourceMarker::applyTransform(TransformationMatrix& transform, co
 
 LayoutRect RenderSVGResourceMarker::overflowClipRect(const LayoutPoint& location, OverlayScrollbarSizeRelevancy, PaintPhase) const
 {
-    Ref useMarkerElement = markerElement();
+    auto& useMarkerElement = markerElement();
 
     auto clipRect = enclosingLayoutRect(viewport());
-    if (useMarkerElement->hasAttribute(SVGNames::viewBoxAttr)) {
-        if (useMarkerElement->hasEmptyViewBox())
+    if (useMarkerElement.hasAttribute(SVGNames::viewBoxAttr)) {
+        if (useMarkerElement.hasEmptyViewBox())
             return { };
 
         if (!m_supplementalTransform.isIdentity())

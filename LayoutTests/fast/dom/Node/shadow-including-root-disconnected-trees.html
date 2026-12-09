@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Computed shadowIncludingRoot(), cycle detection, and moveBefore in disconnected and nested shadow trees</title>
+<script src="../../../resources/testharness.js"></script>
+<script src="../../../resources/testharnessreport.js"></script>
+</head>
+<body>
+<script>
+test(() => {
+    assert_equals(document.getRootNode(), document);
+    assert_equals(document.getRootNode({ composed: true }), document);
+    assert_equals(document.body.getRootNode(), document);
+    assert_equals(document.body.getRootNode({ composed: true }), document);
+
+    const frag = document.createDocumentFragment();
+    const host1 = document.createElement("div");
+    frag.appendChild(host1);
+    const sr1 = host1.attachShadow({ mode: "open" });
+
+    const host2 = document.createElement("div");
+    sr1.appendChild(host2);
+    const sr2 = host2.attachShadow({ mode: "closed" });
+
+    const host3 = document.createElement("div");
+    sr2.appendChild(host3);
+    const sr3 = host3.attachShadow({ mode: "open" });
+
+    const leaf = document.createElement("span");
+    const text = document.createTextNode("hello");
+    leaf.appendChild(text);
+    sr3.appendChild(leaf);
+
+    // Local rootNode()
+    assert_equals(frag.getRootNode(), frag);
+    assert_equals(host1.getRootNode(), frag);
+    assert_equals(sr1.getRootNode(), sr1);
+    assert_equals(host2.getRootNode(), sr1);
+    assert_equals(sr2.getRootNode(), sr2);
+    assert_equals(host3.getRootNode(), sr2);
+    assert_equals(sr3.getRootNode(), sr3);
+    assert_equals(leaf.getRootNode(), sr3);
+    assert_equals(text.getRootNode(), sr3);
+
+    // Composed shadowIncludingRoot() while disconnected inside DocumentFragment
+    for (const node of [frag, host1, sr1, host2, sr2, host3, sr3, leaf, text])
+        assert_equals(node.getRootNode({ composed: true }), frag);
+
+    // Move host1 out of frag into a detached element root
+    const outer = document.createElement("section");
+    outer.appendChild(host1);
+    assert_equals(host1.getRootNode(), outer);
+    for (const node of [outer, host1, sr1, host2, sr2, host3, sr3, leaf, text])
+        assert_equals(node.getRootNode({ composed: true }), outer);
+
+    // Connect outer to document
+    document.body.appendChild(outer);
+    assert_equals(outer.getRootNode(), document);
+    assert_equals(leaf.getRootNode(), sr3);
+    for (const node of [outer, host1, sr1, host2, sr2, host3, sr3, leaf, text])
+        assert_equals(node.getRootNode({ composed: true }), document);
+
+    // Disconnect outer again
+    outer.remove();
+    assert_equals(outer.getRootNode(), outer);
+    assert_equals(leaf.getRootNode(), sr3);
+    for (const node of [outer, host1, sr1, host2, sr2, host3, sr3, leaf, text])
+        assert_equals(node.getRootNode({ composed: true }), outer);
+}, "Multi-level disconnected, connected, and re-disconnected shadow trees getRootNode({composed: true})");
+
+test(() => {
+    const otherDoc = document.implementation.createHTMLDocument("other");
+    const host = otherDoc.createElement("div");
+    const sr = host.attachShadow({ mode: "open" });
+    const inner = otherDoc.createElement("p");
+    sr.appendChild(inner);
+
+    assert_equals(inner.getRootNode({ composed: true }), host);
+    otherDoc.body.appendChild(host);
+    assert_equals(inner.getRootNode({ composed: true }), otherDoc);
+    assert_equals(sr.getRootNode({ composed: true }), otherDoc);
+    host.remove();
+    assert_equals(inner.getRootNode({ composed: true }), host);
+
+    // innerHTML on detached element
+    const parsed = document.createElement("div");
+    parsed.innerHTML = "<article><b>text</b></article>";
+    assert_equals(parsed.firstChild.firstChild.firstChild.getRootNode({ composed: true }), parsed);
+    assert_equals(parsed.firstChild.firstChild.firstChild.getRootNode(), parsed);
+}, "Cross-document shadow trees and innerHTML detached trees getRootNode({composed: true})");
+
+test(() => {
+    // Disconnected multi-level shadow tree cycle detection
+    const outer = document.createElement("div");
+    const host1 = document.createElement("div");
+    outer.appendChild(host1);
+    const sr1 = host1.attachShadow({ mode: "open" });
+    const host2 = document.createElement("div");
+    sr1.appendChild(host2);
+    const sr2 = host2.attachShadow({ mode: "open" });
+    const leaf = document.createElement("div");
+    sr2.appendChild(leaf);
+
+    assert_throws_dom("HierarchyRequestError", () => leaf.appendChild(outer));
+    assert_throws_dom("HierarchyRequestError", () => leaf.appendChild(host1));
+    assert_throws_dom("HierarchyRequestError", () => leaf.appendChild(host2));
+    assert_throws_dom("HierarchyRequestError", () => sr2.appendChild(outer));
+
+    // Connected multi-level shadow tree cycle detection
+    document.body.appendChild(outer);
+    assert_throws_dom("HierarchyRequestError", () => leaf.appendChild(outer));
+    assert_throws_dom("HierarchyRequestError", () => leaf.appendChild(host1));
+    assert_throws_dom("HierarchyRequestError", () => leaf.appendChild(document.body));
+    outer.remove();
+}, "appendChild cycle detection across disconnected and connected nested shadow boundaries");
+
+test(() => {
+    // Disconnected <template> cycle detection
+    const outer = document.createElement("div");
+    const tpl = document.createElement("template");
+    outer.appendChild(tpl);
+    const tplChild = document.createElement("div");
+    tpl.content.appendChild(tplChild);
+
+    assert_throws_dom("HierarchyRequestError", () => tplChild.appendChild(tpl));
+    assert_throws_dom("HierarchyRequestError", () => tplChild.appendChild(outer));
+
+    // Shadow root inside <template>
+    const hostInTpl = document.createElement("div");
+    tplChild.appendChild(hostInTpl);
+    const srInTpl = hostInTpl.attachShadow({ mode: "open" });
+    const leafInTplShadow = document.createElement("div");
+    srInTpl.appendChild(leafInTplShadow);
+
+    assert_throws_dom("HierarchyRequestError", () => leafInTplShadow.appendChild(tpl));
+    assert_throws_dom("HierarchyRequestError", () => leafInTplShadow.appendChild(outer));
+
+    // Connected <template> with nested shadow root
+    document.body.appendChild(outer);
+    assert_throws_dom("HierarchyRequestError", () => tplChild.appendChild(tpl));
+    assert_throws_dom("HierarchyRequestError", () => tplChild.appendChild(outer));
+    assert_throws_dom("HierarchyRequestError", () => tplChild.appendChild(document.body));
+    assert_throws_dom("HierarchyRequestError", () => leafInTplShadow.appendChild(tpl));
+    assert_throws_dom("HierarchyRequestError", () => leafInTplShadow.appendChild(outer));
+    assert_throws_dom("HierarchyRequestError", () => leafInTplShadow.appendChild(document.body));
+    outer.remove();
+
+    // <template> inside a disconnected shadow tree
+    const shadowHost = document.createElement("div");
+    const sr = shadowHost.attachShadow({ mode: "open" });
+    const tplInShadow = document.createElement("template");
+    sr.appendChild(tplInShadow);
+    const innerInTpl = document.createElement("div");
+    tplInShadow.content.appendChild(innerInTpl);
+
+    assert_throws_dom("HierarchyRequestError", () => innerInTpl.appendChild(shadowHost));
+    assert_throws_dom("HierarchyRequestError", () => innerInTpl.appendChild(tplInShadow));
+}, "appendChild cycle detection across <template> and shadow boundaries");
+
+test(() => {
+    // Deep disconnected light-DOM tree: cycle rejected, non-cycle accepted
+    const root = document.createElement("div");
+    let current = root;
+    for (let i = 0; i < 64; ++i) {
+        const next = document.createElement("div");
+        current.appendChild(next);
+        current = next;
+    }
+    assert_throws_dom("HierarchyRequestError", () => current.appendChild(root));
+
+    const unrelated = document.createElement("span");
+    current.appendChild(unrelated);
+    assert_equals(unrelated.getRootNode({ composed: true }), root);
+
+    // Inserting detached subtree into connected document
+    const connectedParent = document.createElement("div");
+    document.body.appendChild(connectedParent);
+    connectedParent.appendChild(root);
+    assert_equals(unrelated.getRootNode({ composed: true }), document);
+    connectedParent.remove();
+}, "Deep disconnected light-DOM cycle detection and non-cycle insertion");
+
+test(() => {
+    // moveBefore within the same disconnected shadow-including tree
+    const outer = document.createElement("div");
+    const target = document.createElement("div");
+    const host = document.createElement("div");
+    outer.appendChild(target);
+    outer.appendChild(host);
+    const sr = host.attachShadow({ mode: "open" });
+    const child = document.createElement("span");
+    sr.appendChild(child);
+
+    target.moveBefore(child, null);
+    assert_equals(child.parentNode, target);
+    assert_equals(child.getRootNode(), outer);
+    assert_equals(child.getRootNode({ composed: true }), outer);
+
+    sr.moveBefore(child, null);
+    assert_equals(child.parentNode, sr);
+    assert_equals(child.getRootNode(), sr);
+    assert_equals(child.getRootNode({ composed: true }), outer);
+
+    // moveBefore across different disconnected trees must throw
+    const otherTree = document.createElement("div");
+    const otherChild = document.createElement("span");
+    otherTree.appendChild(otherChild);
+    assert_throws_dom("HierarchyRequestError", () => target.moveBefore(otherChild, null));
+    assert_throws_dom("HierarchyRequestError", () => sr.moveBefore(otherChild, null));
+
+    // moveBefore between disconnected and connected trees must throw
+    const connectedBox = document.createElement("div");
+    document.body.appendChild(connectedBox);
+    assert_throws_dom("HierarchyRequestError", () => connectedBox.moveBefore(child, null));
+    assert_throws_dom("HierarchyRequestError", () => target.moveBefore(connectedBox, null));
+
+    // moveBefore across connected light DOM and connected shadow tree succeeds
+    document.body.appendChild(outer);
+    connectedBox.moveBefore(child, null);
+    assert_equals(child.parentNode, connectedBox);
+    assert_equals(child.getRootNode({ composed: true }), document);
+
+    // moveBefore cycle across shadow boundary must throw
+    sr.moveBefore(child, null);
+    const nestedHost = document.createElement("div");
+    sr.appendChild(nestedHost);
+    const nestedSr = nestedHost.attachShadow({ mode: "open" });
+    const nestedLeaf = document.createElement("div");
+    nestedSr.appendChild(nestedLeaf);
+    assert_throws_dom("HierarchyRequestError", () => nestedLeaf.moveBefore(outer, null));
+    assert_throws_dom("HierarchyRequestError", () => nestedLeaf.moveBefore(host, null));
+
+    // moveBefore across documents must throw
+    const otherDoc = document.implementation.createHTMLDocument("other");
+    const foreignNode = otherDoc.createElement("div");
+    otherDoc.body.appendChild(foreignNode);
+    assert_throws_dom("HierarchyRequestError", () => connectedBox.moveBefore(foreignNode, null));
+
+    connectedBox.remove();
+    outer.remove();
+}, "moveBefore across disconnected, connected, nested shadow, and cross-document trees");
+</script>
+</body>
+</html>

@@ -26,15 +26,22 @@
 
 #pragma once
 
+#include <WebCore/GCAllocation.h>
+#include <WebCore/GCMember.h>
+#include <WebCore/GCObject.h>
 #include <WebCore/XPathValue.h>
-#include <wtf/Lock.h>
+#include <wtf/Variant.h>
 
 namespace WebCore {
 
+class Document;
 template<typename> class ExceptionOr;
 
-class XPathResult : public RefCounted<XPathResult> {
+class XPathResult final : public GCObject {
+    WEBCORE_MAKE_GC_ALLOCATED(XPathResult);
 public:
+    using GCRootType = XPathResult;
+
     enum XPathResultType {
         ANY_TYPE = 0,
         NUMBER_TYPE = 1,
@@ -48,8 +55,7 @@ public:
         FIRST_ORDERED_NODE_TYPE = 9
     };
 
-    static Ref<XPathResult> create(Document& document, const XPath::Value& value) { return adoptRef(*new XPathResult(document, value)); }
-    WEBCORE_EXPORT ~XPathResult();
+    static XPathResult& create(Document& document, const XPath::Value& value) { return *new XPathResult(document, value); }
 
     ExceptionOr<void> convertTo(unsigned short type);
 
@@ -65,21 +71,28 @@ public:
     WEBCORE_EXPORT ExceptionOr<Node*> iterateNext();
     WEBCORE_EXPORT ExceptionOr<Node*> snapshotItem(unsigned index);
 
-    const XPath::Value& value() const LIFETIME_BOUND { return m_value; }
-
-    template<typename Visitor>
-    void visitAdditionalChildrenInGCThread(Visitor&);
+    template<typename Visitor> void visitGCMembers(Visitor& visitor) const
+    {
+        m_nodes.visit(visitor, *this);
+        m_document.visit(visitor, *this);
+    }
 
 private:
     XPathResult(Document&, const XPath::Value&);
 
-    XPath::Value m_value;
-    unsigned m_nodeSetPosition { 0 };
-    Lock m_nodeSetLock;
-    XPath::NodeSet m_nodeSet WTF_GUARDED_BY_LOCK(m_nodeSetLock);
-    unsigned short m_resultType;
-    const RefPtr<Document> m_document;
+    XPath::Value value() const;
+    XPath::NodeSet nodeSet() const;
+    void sortNodes() const;
+
+    Variant<bool, double, String> m_scalarValue;
+    mutable GCMemberVector<Node> m_nodes;
+    GCMember<Document> m_document;
     uint64_t m_domTreeVersion { 0 };
+    unsigned m_nodeSetPosition { 0 };
+    unsigned short m_resultType { 0 };
+    bool m_isNodeSet { false };
+    mutable bool m_nodesAreSorted { false };
+    bool m_subtreesAreDisjoint { false };
 };
 
 } // namespace WebCore

@@ -292,7 +292,7 @@ static ResolvedFontSize fontSizeFromUnresolvedFontSize(const CSSPropertyParserHe
                             // See https://github.com/whatwg/html/issues/10893 for the open question of how non-absolute
                             // <length> values should behave here.
 
-                            RefPtr document = dynamicDowncast<Document>(context);
+                            auto* document = dynamicDowncast<Document>(context);
                             auto* rootFontCascade = rootFontCascadeForRootFontUnits(context);
                             return {
                                 .size = static_cast<float>(Style::resolveLength(lengthPercentage.value, lengthUnit, CSSPropertyID::FontSize, fontCascade, rootFontCascade ? *rootFontCascade : fontCascade, document ? document->renderView() : nullptr)),
@@ -371,10 +371,10 @@ static ResolvedFontFamily fontFamilyFromUnresolvedFontFamily(const CSSPropertyPa
 
 const FontCascade* rootFontCascadeForRootFontUnits(ScriptExecutionContext& context)
 {
-    RefPtr document = dynamicDowncast<Document>(context);
+    auto* document = dynamicDowncast<Document>(context);
     if (!document)
         return nullptr;
-    RefPtr documentElement = document->documentElement();
+    auto* documentElement = document->documentElement();
     if (!documentElement)
         return nullptr;
 

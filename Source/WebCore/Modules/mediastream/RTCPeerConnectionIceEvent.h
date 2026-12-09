@@ -33,7 +33,7 @@ namespace WebCore {
 class RTCIceCandidate;
 
 class RTCPeerConnectionIceEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(RTCPeerConnectionIceEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(RTCPeerConnectionIceEvent);
 public:
     virtual ~RTCPeerConnectionIceEvent();
 
@@ -42,8 +42,8 @@ public:
         std::optional<String> url;
     };
 
-    static Ref<RTCPeerConnectionIceEvent> create(const AtomString& type, Init&&);
-    static Ref<RTCPeerConnectionIceEvent> create(CanBubble, IsCancelable, RefPtr<RTCIceCandidate>&&, String&& serverURL);
+    static RTCPeerConnectionIceEvent& create(const AtomString& type, Init&&);
+    static RTCPeerConnectionIceEvent& create(CanBubble, IsCancelable, RefPtr<RTCIceCandidate>&&, String&& serverURL);
 
     NODELETE RTCIceCandidate* candidate() const;
     const String& url() const LIFETIME_BOUND { return m_url; }

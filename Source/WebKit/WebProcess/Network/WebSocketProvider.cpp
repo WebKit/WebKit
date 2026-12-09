@@ -51,7 +51,7 @@ RefPtr<ThreadableWebSocketChannel> WebSocketProvider::createWebSocketChannel(Scr
         return WebKit::WebSocketChannel::create(m_webPageProxyID, *scope, client, isInitiatedByWorker, networkProcessConnectionFromWorker());
     }
 
-    Ref document = downcast<Document>(context);
+    auto& document = downcast<Document>(context);
     ASSERT(RunLoop::isMain());
     return WebKit::WebSocketChannel::create(m_webPageProxyID, document, client, isInitiatedByWorker);
 }
@@ -78,7 +78,7 @@ Ref<WebCore::WebTransportSession> WebSocketProvider::createWebTransportSession(S
         return workerSession;
     }
 
-    Ref document = downcast<Document>(context);
+    ASSERT(is<Document>(context));
     ASSERT(RunLoop::isMain());
     return WebKit::WebTransportSession::create(WebProcess::singleton().ensureNetworkProcessConnection().connection(), client, m_webPageProxyID);
 }

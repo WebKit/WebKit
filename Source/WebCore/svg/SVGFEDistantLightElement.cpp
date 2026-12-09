@@ -22,12 +22,13 @@
 #include "SVGFEDistantLightElement.h"
 
 #include "DistantLightSource.h"
+#include "JSSVGFEDistantLightElement.h"
 #include "SVGNames.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGFEDistantLightElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(SVGFEDistantLightElement);
 
 inline SVGFEDistantLightElement::SVGFEDistantLightElement(const QualifiedName& tagName, Document& document)
     : SVGFELightElement(tagName, document)
@@ -35,9 +36,9 @@ inline SVGFEDistantLightElement::SVGFEDistantLightElement(const QualifiedName& t
     ASSERT(hasTagName(SVGNames::feDistantLightTag));
 }
 
-Ref<SVGFEDistantLightElement> SVGFEDistantLightElement::create(const QualifiedName& tagName, Document& document)
+SVGFEDistantLightElement& SVGFEDistantLightElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new SVGFEDistantLightElement(tagName, document));
+    return *new SVGFEDistantLightElement(tagName, document);
 }
 
 Ref<LightSource> SVGFEDistantLightElement::lightSource() const

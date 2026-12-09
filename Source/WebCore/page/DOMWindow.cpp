@@ -643,7 +643,7 @@ ExceptionOr<void> DOMWindow::postMessage(JSC::JSGlobalObject& globalObject, Loca
     return postMessage(globalObject, incumbentWindow, message, WindowPostMessageOptions { { WTF::move(transfer) }, WTF::move(targetOrigin) });
 }
 
-ExceptionOr<Ref<CSSStyleDeclaration>> DOMWindow::getComputedStyle(Element& element, const String& pseudoElt) const
+ExceptionOr<CSSStyleDeclaration&> DOMWindow::getComputedStyle(Element& element, const String& pseudoElt) const
 {
     auto* localThis = dynamicDowncast<LocalDOMWindow>(*this);
     if (!localThis)
@@ -818,7 +818,7 @@ ExceptionOr<RefPtr<WebKitPoint>> DOMWindow::webkitConvertPointFromNodeToPage(Nod
     return localThis->webkitConvertPointFromNodeToPage(node, point);
 }
 
-ExceptionOr<Ref<NodeList>> DOMWindow::collectMatchingElementsInFlatTree(Node& node, const String& selectors)
+ExceptionOr<NodeList&> DOMWindow::collectMatchingElementsInFlatTree(Node& node, const String& selectors)
 {
     auto* localThis = dynamicDowncast<LocalDOMWindow>(*this);
     if (!localThis)
@@ -826,7 +826,7 @@ ExceptionOr<Ref<NodeList>> DOMWindow::collectMatchingElementsInFlatTree(Node& no
     return localThis->collectMatchingElementsInFlatTree(node, selectors);
 }
 
-ExceptionOr<RefPtr<Element>> DOMWindow::matchingElementInFlatTree(Node& node, const String& selectors)
+ExceptionOr<Element*> DOMWindow::matchingElementInFlatTree(Node& node, const String& selectors)
 {
     auto* localThis = dynamicDowncast<LocalDOMWindow>(*this);
     if (!localThis)
@@ -1024,21 +1024,21 @@ void DOMWindow::printErrorMessage(const String& message, MessageSource source) c
 
 String DOMWindow::crossDomainAccessErrorMessage(const LocalDOMWindow& activeWindow, IncludeTargetOrigin includeTargetOrigin)
 {
-    URL activeWindowURL = protect(activeWindow.document())->url();
+    URL activeWindowURL = activeWindow.document()->url();
     if (activeWindowURL.isNull())
         return String();
 
     RefPtr remoteThis = dynamicDowncast<RemoteDOMWindow>(*this);
-    RefPtr localDocument = documentIfLocal();
+    auto* localDocument = documentIfLocal();
     // We can't figure anything out if we are a LocalDOMWindow that no longer has a document.
     if (!localDocument && !remoteThis)
         return String();
-    Ref activeOrigin = protect(activeWindow.document())->securityOrigin();
+    Ref activeOrigin = activeWindow.document()->securityOrigin();
     const Ref targetOrigin = localDocument ? localDocument->securityOrigin() : remoteThis->frameDocumentSecurityOriginOrOpaque();
 
     RefPtr targetFrame = frame();
     auto targetAgentClusterIdentifier = localDocument ? localDocument->agentClusterIdentifier() : targetFrame ? targetFrame->frameAgentClusterIdentifier() : std::nullopt;
-    if (activeOrigin->isSameOriginDomain(targetOrigin) && !isPlatformObjectSameOrigin(activeOrigin, protect(activeWindow.document())->agentClusterIdentifier(), targetOrigin, targetAgentClusterIdentifier))
+    if (activeOrigin->isSameOriginDomain(targetOrigin) && !isPlatformObjectSameOrigin(activeOrigin, activeWindow.document()->agentClusterIdentifier(), targetOrigin, targetAgentClusterIdentifier))
         return makeString("Blocked a frame with origin \""_s, activeOrigin->toString(), "\" from accessing a same-origin frame in a different agent cluster, likely due to Document-Isolation-Policy."_s);
 
     // A remote frame with an empty site may legitimately appear as same-origin.
@@ -1052,7 +1052,7 @@ String DOMWindow::crossDomainAccessErrorMessage(const LocalDOMWindow& activeWind
         message = makeString("Blocked a frame with origin \""_s, activeOrigin->toString(), "\" from accessing a cross-origin frame. "_s);
 
     // Sandbox errors: Use the origin of the frames' location, rather than their actual origin (since we know that at least one will be "null").
-    URL activeURL = protect(activeWindow.document())->url();
+    URL activeURL = activeWindow.document()->url();
     URL targetURL = localDocument ? localDocument->url() : targetOrigin->toURL();
     bool targetSandboxed = localDocument ? localDocument->isSandboxed(SandboxFlag::Origin) : remoteThis->frameDocumentIsSandboxedOrigin();
 
@@ -1103,8 +1103,8 @@ bool DOMWindow::isInsecureScriptAccess(const LocalDOMWindow& activeWindow, const
 
         if (RefPtr frame = this->frame()) {
             if (RefPtr securityOrigin = frame->frameDocumentSecurityOrigin()) {
-                Ref activeDocument = *activeWindow.document();
-                if (isPlatformObjectSameOrigin(protect(activeDocument->securityOrigin()), activeDocument->agentClusterIdentifier(), *securityOrigin, frame->frameAgentClusterIdentifier()))
+                auto& activeDocument = *activeWindow.document();
+                if (isPlatformObjectSameOrigin(protect(activeDocument.securityOrigin()), activeDocument.agentClusterIdentifier(), *securityOrigin, frame->frameAgentClusterIdentifier()))
                     return false;
             }
         }
@@ -1120,7 +1120,7 @@ bool DOMWindow::passesSetLocationSecurityChecks(const LocalDOMWindow& activeWind
     if (!isCurrentlyDisplayedInFrame())
         return false;
 
-    RefPtr activeDocument = activeWindow.document();
+    auto* activeDocument = activeWindow.document();
     if (!activeDocument)
         return false;
 

@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include <WebCore/GCPersistent.h>
 #include <WebCore/ScriptExecutionContextIdentifier.h>
 #include <span>
 #include <wtf/Function.h>
@@ -74,7 +75,7 @@ private:
     bool isCancelled() { return !m_context; }
 
     const Ref<FormData> m_formData;
-    RefPtr<ScriptExecutionContext> m_context;
+    GCPersistent<ScriptExecutionContext> m_context;
     Callback m_callback;
     RefPtr<DeferredPromise> m_pendingPullPromise;
 

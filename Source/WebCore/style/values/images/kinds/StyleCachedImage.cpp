@@ -124,7 +124,7 @@ URL CachedImage::url() const
     return m_url;
 }
 
-RefPtr<SVGSVGElement> CachedImage::svgImageRootElement(const RenderElement& renderer) const
+SVGSVGElement* CachedImage::svgImageRootElement(const RenderElement& renderer) const
 {
     RefPtr image = dynamicDowncast<SVGImage>(protect(m_cachedImage)->image());
     if (!image)
@@ -152,15 +152,15 @@ CheckedPtr<LegacyRenderSVGResourceContainer> CachedImage::uncheckedRenderSVGReso
     }
 
     if (!m_cachedImage) {
-        auto fragmentIdentifier = SVGURIReference::fragmentIdentifierFromIRIString(m_url, protect(renderer->document()));
-        return uncheckedRenderSVGResource(protect(renderer->treeScopeForSVGReferences()), fragmentIdentifier);
+        auto fragmentIdentifier = SVGURIReference::fragmentIdentifierFromIRIString(m_url, renderer->document());
+        return uncheckedRenderSVGResource(renderer->treeScopeForSVGReferences(), fragmentIdentifier);
     }
 
-    RefPtr rootElement = svgImageRootElement(*renderer);
+    auto* rootElement = svgImageRootElement(*renderer);
     if (!rootElement)
         return nullptr;
 
-    return uncheckedRenderSVGResource(protect(rootElement->treeScopeForSVGReferences()), m_url.resolved.fragmentIdentifier().toAtomString());
+    return uncheckedRenderSVGResource(rootElement->treeScopeForSVGReferences(), m_url.resolved.fragmentIdentifier().toAtomString());
 }
 
 CheckedPtr<LegacyRenderSVGResourceContainer> CachedImage::legacyRenderSVGResource(const RenderElement* renderer) const
@@ -182,18 +182,18 @@ RenderSVGResourceContainer* CachedImage::renderSVGResource(const RenderElement* 
         return nullptr;
 
     if (!m_cachedImage) {
-        if (RefPtr referencedMaskElement = ReferencedSVGResources::referencedMaskElement(protect(renderer->treeScopeForSVGReferences()), *this)) {
+        if (auto* referencedMaskElement = ReferencedSVGResources::referencedMaskElement(renderer->treeScopeForSVGReferences(), *this)) {
             if (auto* referencedMaskerRenderer = dynamicDowncast<RenderSVGResourceMasker>(referencedMaskElement->renderer()))
                 return referencedMaskerRenderer;
         }
         return nullptr;
     }
 
-    RefPtr rootElement = svgImageRootElement(*renderer);
+    auto* rootElement = svgImageRootElement(*renderer);
     if (!rootElement)
         return nullptr;
 
-    auto referencedMaskElement = ReferencedSVGResources::referencedMaskElement(protect(rootElement->treeScopeForSVGReferences()), m_url.resolved.fragmentIdentifier().toAtomString());
+    auto* referencedMaskElement = ReferencedSVGResources::referencedMaskElement(rootElement->treeScopeForSVGReferences(), m_url.resolved.fragmentIdentifier().toAtomString());
     if (!referencedMaskElement)
         return nullptr;
 
@@ -285,10 +285,10 @@ WebCore::ImageOrientation CachedImage::usedOrientation(WebCore::ImageOrientation
 
 ImageRenditionOptions CachedImage::renditionOptionsForRenderer(const RenderElement& renderer) const
 {
-    Ref document = renderer.document();
+    auto& document = renderer.document();
     CheckedRef style = renderer.style();
     auto rendition = ImageRenditionOptions::forStyle(document, style.ptr(), m_url.resolved, borrow(m_url.modifiers.linkParameters.value)->span());
-    rendition.deviceScaleFactor = document->deviceScaleFactor();
+    rendition.deviceScaleFactor = document.deviceScaleFactor();
     return rendition;
 }
 

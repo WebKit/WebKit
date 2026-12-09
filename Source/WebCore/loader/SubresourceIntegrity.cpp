@@ -265,7 +265,7 @@ void reportHashesIfNeeded(const CachedResource& resource)
     RefPtr frame = loader->frame();
     if (!frame)
         return;
-    RefPtr document = frame->document();
+    auto* document = frame->document();
     if (!document)
         return;
 

@@ -52,14 +52,15 @@ public:
 
 template <typename ElementType>
 class ElementAncestorRange {
+    WTF_FORBID_HEAP_ALLOCATION;
 public:
     explicit ElementAncestorRange(ElementType* first);
     ElementAncestorIterator<ElementType> begin() const;
     static constexpr std::nullptr_t end() { return nullptr; }
-    ElementType* first() const { return m_first.get(); }
+    ElementType* first() const { return m_first; }
 
 private:
-    const RefPtr<ElementType> m_first;
+    ElementType* const m_first;
 };
 
 // ElementAncestorIterator

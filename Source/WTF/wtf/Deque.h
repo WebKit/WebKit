@@ -39,17 +39,17 @@
 
 namespace WTF {
 
-template<typename T, size_t inlineCapacity> class DequeIteratorBase;
-template<typename T, size_t inlineCapacity> class DequeIterator;
-template<typename T, size_t inlineCapacity> class DequeConstIterator;
+template<typename T, size_t inlineCapacity, typename Malloc> class DequeIteratorBase;
+template<typename T, size_t inlineCapacity, typename Malloc> class DequeIterator;
+template<typename T, size_t inlineCapacity, typename Malloc> class DequeConstIterator;
 
-template<typename T, size_t inlineCapacity> class WTF_OWNER_TYPE Deque final {
+template<typename T, size_t inlineCapacity, typename Malloc> class WTF_OWNER_TYPE Deque final {
     WTF_DEPRECATED_MAKE_FAST_ALLOCATED(Deque);
 public:
     typedef T ValueType;
 
-    typedef DequeIterator<T, inlineCapacity> iterator;
-    typedef DequeConstIterator<T, inlineCapacity> const_iterator;
+    typedef DequeIterator<T, inlineCapacity, Malloc> iterator;
+    typedef DequeConstIterator<T, inlineCapacity, Malloc> const_iterator;
     typedef std::reverse_iterator<iterator> reverse_iterator;
     typedef std::reverse_iterator<const_iterator> const_reverse_iterator;
 
@@ -127,12 +127,12 @@ public:
     }
 
 private:
-    friend class DequeIteratorBase<T, inlineCapacity>;
+    friend class DequeIteratorBase<T, inlineCapacity, Malloc>;
 
     static constexpr size_t roundedInlineCapacity = inlineCapacity ? std::bit_ceil(inlineCapacity) : 0;
-    typedef VectorBuffer<T, roundedInlineCapacity> Buffer;
+    typedef VectorBuffer<T, roundedInlineCapacity, Malloc> Buffer;
     typedef VectorTypeOperations<T> TypeOperations;
-    typedef DequeIteratorBase<T, inlineCapacity> IteratorBase;
+    typedef DequeIteratorBase<T, inlineCapacity, Malloc> IteratorBase;
 
     void remove(size_t position);
     void invalidateIterators();
@@ -151,12 +151,12 @@ private:
 #endif
 };
 
-template<typename T, size_t inlineCapacity = 0>
+template<typename T, size_t inlineCapacity = 0, typename Malloc = VectorBufferMalloc>
 class WTF_VIEW_TYPE DequeIteratorBase {
     WTF_DEPRECATED_MAKE_FAST_ALLOCATED(DequeIteratorBase);
 protected:
     DequeIteratorBase();
-    DequeIteratorBase(const Deque<T, inlineCapacity>*, size_t);
+    DequeIteratorBase(const Deque<T, inlineCapacity, Malloc>*, size_t);
     DequeIteratorBase(const DequeIteratorBase&);
     DequeIteratorBase& operator=(const DequeIteratorBase&);
     ~DequeIteratorBase();
@@ -177,10 +177,10 @@ private:
     void checkValidity() const;
     void checkValidity(const DequeIteratorBase&) const;
 
-    Deque<T, inlineCapacity>* m_deque;
+    Deque<T, inlineCapacity, Malloc>* m_deque;
     size_t m_index;
 
-    friend class Deque<T, inlineCapacity>;
+    friend class Deque<T, inlineCapacity, Malloc>;
 
 #ifndef NDEBUG
     mutable DequeIteratorBase* m_next;
@@ -188,12 +188,12 @@ private:
 #endif
 };
 
-template<typename T, size_t inlineCapacity = 0>
-class WTF_VIEW_TYPE DequeIterator : public DequeIteratorBase<T, inlineCapacity> {
+template<typename T, size_t inlineCapacity = 0, typename Malloc = VectorBufferMalloc>
+class WTF_VIEW_TYPE DequeIterator : public DequeIteratorBase<T, inlineCapacity, Malloc> {
     WTF_DEPRECATED_MAKE_FAST_ALLOCATED(DequeIterator);
 private:
-    typedef DequeIteratorBase<T, inlineCapacity> Base;
-    typedef DequeIterator<T, inlineCapacity> Iterator;
+    typedef DequeIteratorBase<T, inlineCapacity, Malloc> Base;
+    typedef DequeIterator<T, inlineCapacity, Malloc> Iterator;
 
 public:
     typedef ptrdiff_t difference_type;
@@ -205,7 +205,7 @@ public:
     // MSVC's reverse_iterator value- initializes its stored iterator member.
     DequeIterator() = default;
 
-    DequeIterator(Deque<T, inlineCapacity>* deque, size_t index)
+    DequeIterator(Deque<T, inlineCapacity, Malloc>* deque, size_t index)
         : Base(deque, index) { }
 
     DequeIterator(const Iterator& other) : Base(other) { }
@@ -226,13 +226,13 @@ public:
     Iterator operator+(size_t count) const { Iterator result(*this); result += count; return result; }
 };
 
-template<typename T, size_t inlineCapacity = 0>
-class WTF_VIEW_TYPE DequeConstIterator : public DequeIteratorBase<T, inlineCapacity> {
+template<typename T, size_t inlineCapacity = 0, typename Malloc = VectorBufferMalloc>
+class WTF_VIEW_TYPE DequeConstIterator : public DequeIteratorBase<T, inlineCapacity, Malloc> {
     WTF_DEPRECATED_MAKE_FAST_ALLOCATED(DequeConstIterator);
 private:
-    typedef DequeIteratorBase<T, inlineCapacity> Base;
-    typedef DequeConstIterator<T, inlineCapacity> Iterator;
-    typedef DequeIterator<T, inlineCapacity> NonConstIterator;
+    typedef DequeIteratorBase<T, inlineCapacity, Malloc> Base;
+    typedef DequeConstIterator<T, inlineCapacity, Malloc> Iterator;
+    typedef DequeIterator<T, inlineCapacity, Malloc> NonConstIterator;
 
 public:
     typedef ptrdiff_t difference_type;
@@ -244,7 +244,7 @@ public:
     // MSVC's reverse_iterator value- initializes its stored iterator member.
     DequeConstIterator() = default;
 
-    DequeConstIterator(const Deque<T, inlineCapacity>* deque, size_t index)
+    DequeConstIterator(const Deque<T, inlineCapacity, Malloc>* deque, size_t index)
         : Base(deque, index) { }
 
     DequeConstIterator(const Iterator& other) : Base(other) { }
@@ -268,12 +268,12 @@ public:
 };
 
 #ifdef NDEBUG
-template<typename T, size_t inlineCapacity> inline void Deque<T, inlineCapacity>::checkValidity() const { }
-template<typename T, size_t inlineCapacity> inline void Deque<T, inlineCapacity>::checkIndexValidity(size_t) const { }
-template<typename T, size_t inlineCapacity> inline void Deque<T, inlineCapacity>::invalidateIterators() { }
+template<typename T, size_t inlineCapacity, typename Malloc> inline void Deque<T, inlineCapacity, Malloc>::checkValidity() const { }
+template<typename T, size_t inlineCapacity, typename Malloc> inline void Deque<T, inlineCapacity, Malloc>::checkIndexValidity(size_t) const { }
+template<typename T, size_t inlineCapacity, typename Malloc> inline void Deque<T, inlineCapacity, Malloc>::invalidateIterators() { }
 #else
-template<typename T, size_t inlineCapacity>
-void Deque<T, inlineCapacity>::checkValidity() const
+template<typename T, size_t inlineCapacity, typename Malloc>
+void Deque<T, inlineCapacity, Malloc>::checkValidity() const
 {
     if (!m_buffer.capacity()) {
         ASSERT(!m_start);
@@ -287,8 +287,8 @@ void Deque<T, inlineCapacity>::checkValidity() const
     }
 }
 
-template<typename T, size_t inlineCapacity>
-void Deque<T, inlineCapacity>::checkIndexValidity(size_t index) const
+template<typename T, size_t inlineCapacity, typename Malloc>
+void Deque<T, inlineCapacity, Malloc>::checkIndexValidity(size_t index) const
 {
     ASSERT_UNUSED(index, index <= m_buffer.capacity());
     if (m_start <= m_end) {
@@ -299,8 +299,8 @@ void Deque<T, inlineCapacity>::checkIndexValidity(size_t index) const
     }
 }
 
-template<typename T, size_t inlineCapacity>
-void Deque<T, inlineCapacity>::invalidateIterators()
+template<typename T, size_t inlineCapacity, typename Malloc>
+void Deque<T, inlineCapacity, Malloc>::invalidateIterators()
 {
     IteratorBase* next;
     for (IteratorBase* p = m_iterators; p; p = next) {
@@ -313,8 +313,8 @@ void Deque<T, inlineCapacity>::invalidateIterators()
 }
 #endif
 
-template<typename T, size_t inlineCapacity>
-inline Deque<T, inlineCapacity>::Deque()
+template<typename T, size_t inlineCapacity, typename Malloc>
+inline Deque<T, inlineCapacity, Malloc>::Deque()
     : m_start(0)
     , m_end(0)
     , m_capacityMask(roundedInlineCapacity ? roundedInlineCapacity - 1 : 0)
@@ -325,16 +325,16 @@ inline Deque<T, inlineCapacity>::Deque()
     checkValidity();
 }
 
-template<typename T, size_t inlineCapacity>
-inline Deque<T, inlineCapacity>::Deque(std::initializer_list<T> initializerList)
+template<typename T, size_t inlineCapacity, typename Malloc>
+inline Deque<T, inlineCapacity, Malloc>::Deque(std::initializer_list<T> initializerList)
     : Deque()
 {
     for (auto& element : initializerList)
         append(element);
 }
 
-template<typename T, size_t inlineCapacity>
-inline Deque<T, inlineCapacity>::Deque(const Deque& other)
+template<typename T, size_t inlineCapacity, typename Malloc>
+inline Deque<T, inlineCapacity, Malloc>::Deque(const Deque& other)
     : m_start(other.m_start)
     , m_end(other.m_end)
     , m_capacityMask(other.m_capacityMask)
@@ -352,35 +352,35 @@ inline Deque<T, inlineCapacity>::Deque(const Deque& other)
     }
 }
 
-template<typename T, size_t inlineCapacity>
-inline Deque<T, inlineCapacity>::Deque(Deque&& other)
+template<typename T, size_t inlineCapacity, typename Malloc>
+inline Deque<T, inlineCapacity, Malloc>::Deque(Deque&& other)
     : Deque()
 {
     swap(other);
 }
 
-template<typename T, size_t inlineCapacity>
-inline auto Deque<T, inlineCapacity>::operator=(const Deque& other) -> Deque&
+template<typename T, size_t inlineCapacity, typename Malloc>
+inline auto Deque<T, inlineCapacity, Malloc>::operator=(const Deque& other) -> Deque&
 {
     if (&other == this)
         return *this;
 
     // FIXME: This is inefficient if we're using an inline buffer and T is
     // expensive to copy since it will copy the buffer twice instead of once.
-    Deque<T, inlineCapacity> copy(other);
+    Deque<T, inlineCapacity, Malloc> copy(other);
     swap(copy);
     return *this;
 }
 
-template<typename T, size_t inlineCapacity>
-inline auto Deque<T, inlineCapacity>::operator=(Deque&& other) -> Deque&
+template<typename T, size_t inlineCapacity, typename Malloc>
+inline auto Deque<T, inlineCapacity, Malloc>::operator=(Deque&& other) -> Deque&
 {
     swap(other);
     return *this;
 }
 
-template<typename T, size_t inlineCapacity>
-inline void Deque<T, inlineCapacity>::destroyAll()
+template<typename T, size_t inlineCapacity, typename Malloc>
+inline void Deque<T, inlineCapacity, Malloc>::destroyAll()
 {
     auto span = m_buffer.capacitySpan();
     if (m_start <= m_end)
@@ -391,16 +391,16 @@ inline void Deque<T, inlineCapacity>::destroyAll()
     }
 }
 
-template<typename T, size_t inlineCapacity>
-inline Deque<T, inlineCapacity>::~Deque()
+template<typename T, size_t inlineCapacity, typename Malloc>
+inline Deque<T, inlineCapacity, Malloc>::~Deque()
 {
     checkValidity();
     invalidateIterators();
     destroyAll();
 }
 
-template<typename T, size_t inlineCapacity>
-inline void Deque<T, inlineCapacity>::swap(Deque<T, inlineCapacity>& other)
+template<typename T, size_t inlineCapacity, typename Malloc>
+inline void Deque<T, inlineCapacity, Malloc>::swap(Deque<T, inlineCapacity, Malloc>& other)
 {
     checkValidity();
     other.checkValidity();
@@ -414,8 +414,8 @@ inline void Deque<T, inlineCapacity>::swap(Deque<T, inlineCapacity>& other)
     other.checkValidity();
 }
 
-template<typename T, size_t inlineCapacity>
-inline void Deque<T, inlineCapacity>::clear()
+template<typename T, size_t inlineCapacity, typename Malloc>
+inline void Deque<T, inlineCapacity, Malloc>::clear()
 {
     checkValidity();
     invalidateIterators();
@@ -428,22 +428,22 @@ inline void Deque<T, inlineCapacity>::clear()
     checkValidity();
 }
 
-template<typename T, size_t inlineCapacity>
+template<typename T, size_t inlineCapacity, typename Malloc>
 template<std::predicate<T&> Predicate>
-inline auto Deque<T, inlineCapacity>::findIf(NOESCAPE const Predicate& predicate) LIFETIME_BOUND -> iterator
+inline auto Deque<T, inlineCapacity, Malloc>::findIf(NOESCAPE const Predicate& predicate) LIFETIME_BOUND -> iterator
 {
     return std::find_if(begin(), end(), predicate);
 }
 
-template<typename T, size_t inlineCapacity>
+template<typename T, size_t inlineCapacity, typename Malloc>
 template<std::predicate<const T&> Predicate>
-inline auto Deque<T, inlineCapacity>::findIf(NOESCAPE const Predicate& predicate) const LIFETIME_BOUND -> const_iterator
+inline auto Deque<T, inlineCapacity, Malloc>::findIf(NOESCAPE const Predicate& predicate) const LIFETIME_BOUND -> const_iterator
 {
     return std::find_if(begin(), end(), predicate);
 }
 
-template<typename T, size_t inlineCapacity>
-inline void Deque<T, inlineCapacity>::expandCapacityIfNeeded()
+template<typename T, size_t inlineCapacity, typename Malloc>
+inline void Deque<T, inlineCapacity, Malloc>::expandCapacityIfNeeded()
 {
     if (((m_end + 1) & m_capacityMask) != m_start)
         return;
@@ -451,8 +451,8 @@ inline void Deque<T, inlineCapacity>::expandCapacityIfNeeded()
     expandCapacity();
 }
 
-template<typename T, size_t inlineCapacity>
-void Deque<T, inlineCapacity>::expandCapacity()
+template<typename T, size_t inlineCapacity, typename Malloc>
+void Deque<T, inlineCapacity, Malloc>::expandCapacity()
 {
     checkValidity();
     size_t oldCapacity = m_buffer.capacity();
@@ -472,38 +472,38 @@ void Deque<T, inlineCapacity>::expandCapacity()
     checkValidity();
 }
 
-template<typename T, size_t inlineCapacity>
+template<typename T, size_t inlineCapacity, typename Malloc>
 template<typename U>
-bool Deque<T, inlineCapacity>::contains(const U& searchValue) const
+bool Deque<T, inlineCapacity, Malloc>::contains(const U& searchValue) const
 {
     auto endIterator = end();
     return std::find(begin(), endIterator, searchValue) != endIterator;
 }
 
-template<typename T, size_t inlineCapacity>
-inline auto Deque<T, inlineCapacity>::takeFirst() -> T
+template<typename T, size_t inlineCapacity, typename Malloc>
+inline auto Deque<T, inlineCapacity, Malloc>::takeFirst() -> T
 {
     T oldFirst = WTF::move(first());
     removeFirst();
     return oldFirst;
 }
 
-template<typename T, size_t inlineCapacity>
-inline auto Deque<T, inlineCapacity>::takeLast() -> T
+template<typename T, size_t inlineCapacity, typename Malloc>
+inline auto Deque<T, inlineCapacity, Malloc>::takeLast() -> T
 {
     T oldLast = WTF::move(last());
     removeLast();
     return oldLast;
 }
 
-template<typename T, size_t inlineCapacity> template<typename U>
-inline void Deque<T, inlineCapacity>::append(U&& value)
+template<typename T, size_t inlineCapacity, typename Malloc> template<typename U>
+inline void Deque<T, inlineCapacity, Malloc>::append(U&& value)
 {
     constructAndAppend(std::forward<U>(value));
 }
 
-template<typename T, size_t inlineCapacity> template<typename... Args>
-inline void Deque<T, inlineCapacity>::constructAndAppend(Args&&... args)
+template<typename T, size_t inlineCapacity, typename Malloc> template<typename... Args>
+inline void Deque<T, inlineCapacity, Malloc>::constructAndAppend(Args&&... args)
 {
     checkValidity();
     expandCapacityIfNeeded();
@@ -512,8 +512,8 @@ inline void Deque<T, inlineCapacity>::constructAndAppend(Args&&... args)
     checkValidity();
 }
 
-template<typename T, size_t inlineCapacity> template<typename U>
-inline void Deque<T, inlineCapacity>::uncheckedAppend(U&& value)
+template<typename T, size_t inlineCapacity, typename Malloc> template<typename U>
+inline void Deque<T, inlineCapacity, Malloc>::uncheckedAppend(U&& value)
 {
     checkValidity();
     ASSERT(canAppendWithoutExpanding());
@@ -522,8 +522,8 @@ inline void Deque<T, inlineCapacity>::uncheckedAppend(U&& value)
     checkValidity();
 }
 
-template<typename T, size_t inlineCapacity> template<typename U>
-inline void Deque<T, inlineCapacity>::prepend(U&& value)
+template<typename T, size_t inlineCapacity, typename Malloc> template<typename U>
+inline void Deque<T, inlineCapacity, Malloc>::prepend(U&& value)
 {
     checkValidity();
     expandCapacityIfNeeded();
@@ -532,8 +532,8 @@ inline void Deque<T, inlineCapacity>::prepend(U&& value)
     checkValidity();
 }
 
-template<typename T, size_t inlineCapacity>
-inline void Deque<T, inlineCapacity>::removeFirst()
+template<typename T, size_t inlineCapacity, typename Malloc>
+inline void Deque<T, inlineCapacity, Malloc>::removeFirst()
 {
     checkValidity();
     invalidateIterators();
@@ -543,8 +543,8 @@ inline void Deque<T, inlineCapacity>::removeFirst()
     checkValidity();
 }
 
-template<typename T, size_t inlineCapacity>
-inline void Deque<T, inlineCapacity>::removeLast()
+template<typename T, size_t inlineCapacity, typename Malloc>
+inline void Deque<T, inlineCapacity, Malloc>::removeLast()
 {
     checkValidity();
     invalidateIterators();
@@ -554,22 +554,22 @@ inline void Deque<T, inlineCapacity>::removeLast()
     checkValidity();
 }
 
-template<typename T, size_t inlineCapacity>
-inline void Deque<T, inlineCapacity>::remove(iterator& it)
+template<typename T, size_t inlineCapacity, typename Malloc>
+inline void Deque<T, inlineCapacity, Malloc>::remove(iterator& it)
 {
     it.checkValidity();
     remove(it.m_index);
 }
 
-template<typename T, size_t inlineCapacity>
-inline void Deque<T, inlineCapacity>::remove(const_iterator& it)
+template<typename T, size_t inlineCapacity, typename Malloc>
+inline void Deque<T, inlineCapacity, Malloc>::remove(const_iterator& it)
 {
     it.checkValidity();
     remove(it.m_index);
 }
 
-template<typename T, size_t inlineCapacity>
-inline void Deque<T, inlineCapacity>::remove(size_t position)
+template<typename T, size_t inlineCapacity, typename Malloc>
+inline void Deque<T, inlineCapacity, Malloc>::remove(size_t position)
 {
     if (position == m_end)
         return;
@@ -591,9 +591,9 @@ inline void Deque<T, inlineCapacity>::remove(size_t position)
     checkValidity();
 }
 
-template<typename T, size_t inlineCapacity>
+template<typename T, size_t inlineCapacity, typename Malloc>
 template<std::predicate<T&> Predicate>
-inline size_t Deque<T, inlineCapacity>::removeAllMatching(NOESCAPE const Predicate& predicate)
+inline size_t Deque<T, inlineCapacity, Malloc>::removeAllMatching(NOESCAPE const Predicate& predicate)
 {
     auto oldSize = size();
     for (size_t i = 0; i < oldSize; ++i) {
@@ -604,9 +604,9 @@ inline size_t Deque<T, inlineCapacity>::removeAllMatching(NOESCAPE const Predica
     return oldSize - size();
 }
 
-template<typename T, size_t inlineCapacity>
+template<typename T, size_t inlineCapacity, typename Malloc>
 template<std::predicate<T&> Predicate>
-inline bool Deque<T, inlineCapacity>::removeFirstMatching(NOESCAPE const Predicate& predicate)
+inline bool Deque<T, inlineCapacity, Malloc>::removeFirstMatching(NOESCAPE const Predicate& predicate)
 {
     for (auto iter = begin(); iter != end(); ++iter) {
         if (predicate(*iter)) {
@@ -617,9 +617,9 @@ inline bool Deque<T, inlineCapacity>::removeFirstMatching(NOESCAPE const Predica
     return false;
 }
 
-template<typename T, size_t inlineCapacity>
+template<typename T, size_t inlineCapacity, typename Malloc>
 template<typename U, std::predicate<T&> Predicate>
-inline void Deque<T, inlineCapacity>::appendAndBubble(U&& value, NOESCAPE const Predicate& predicate)
+inline void Deque<T, inlineCapacity, Malloc>::appendAndBubble(U&& value, NOESCAPE const Predicate& predicate)
 {
     append(std::forward<U>(value));
     iterator begin = this->begin();
@@ -635,9 +635,9 @@ inline void Deque<T, inlineCapacity>::appendAndBubble(U&& value, NOESCAPE const 
     }
 }
 
-template<typename T, size_t inlineCapacity>
+template<typename T, size_t inlineCapacity, typename Malloc>
 template<std::predicate<T&> Predicate>
-inline T Deque<T, inlineCapacity>::takeFirst(NOESCAPE const Predicate& predicate)
+inline T Deque<T, inlineCapacity, Malloc>::takeFirst(NOESCAPE const Predicate& predicate)
 {
     auto it = findIf(predicate);
     if (it == end())
@@ -647,9 +647,9 @@ inline T Deque<T, inlineCapacity>::takeFirst(NOESCAPE const Predicate& predicate
     return result;
 }
 
-template<typename T, size_t inlineCapacity>
+template<typename T, size_t inlineCapacity, typename Malloc>
 template<std::predicate<T&> Predicate>
-inline T Deque<T, inlineCapacity>::takeLast(NOESCAPE const Predicate& predicate)
+inline T Deque<T, inlineCapacity, Malloc>::takeLast(NOESCAPE const Predicate& predicate)
 {
     auto reverseIt = std::find_if(rbegin(), rend(), predicate);
     if (reverseIt == rend())
@@ -662,28 +662,28 @@ inline T Deque<T, inlineCapacity>::takeLast(NOESCAPE const Predicate& predicate)
 }
 
 #ifdef NDEBUG
-template<typename T, size_t inlineCapacity> inline void DequeIteratorBase<T, inlineCapacity>::checkValidity() const { }
-template<typename T, size_t inlineCapacity> inline void DequeIteratorBase<T, inlineCapacity>::checkValidity(const DequeIteratorBase<T, inlineCapacity>&) const { }
-template<typename T, size_t inlineCapacity> inline void DequeIteratorBase<T, inlineCapacity>::addToIteratorsList() { }
-template<typename T, size_t inlineCapacity> inline void DequeIteratorBase<T, inlineCapacity>::removeFromIteratorsList() { }
+template<typename T, size_t inlineCapacity, typename Malloc> inline void DequeIteratorBase<T, inlineCapacity, Malloc>::checkValidity() const { }
+template<typename T, size_t inlineCapacity, typename Malloc> inline void DequeIteratorBase<T, inlineCapacity, Malloc>::checkValidity(const DequeIteratorBase<T, inlineCapacity, Malloc>&) const { }
+template<typename T, size_t inlineCapacity, typename Malloc> inline void DequeIteratorBase<T, inlineCapacity, Malloc>::addToIteratorsList() { }
+template<typename T, size_t inlineCapacity, typename Malloc> inline void DequeIteratorBase<T, inlineCapacity, Malloc>::removeFromIteratorsList() { }
 #else
-template<typename T, size_t inlineCapacity>
-void DequeIteratorBase<T, inlineCapacity>::checkValidity() const
+template<typename T, size_t inlineCapacity, typename Malloc>
+void DequeIteratorBase<T, inlineCapacity, Malloc>::checkValidity() const
 {
     ASSERT(m_deque);
     m_deque->checkIndexValidity(m_index);
 }
 
-template<typename T, size_t inlineCapacity>
-void DequeIteratorBase<T, inlineCapacity>::checkValidity(const DequeIteratorBase& other) const
+template<typename T, size_t inlineCapacity, typename Malloc>
+void DequeIteratorBase<T, inlineCapacity, Malloc>::checkValidity(const DequeIteratorBase& other) const
 {
     checkValidity();
     other.checkValidity();
     ASSERT(m_deque == other.m_deque);
 }
 
-template<typename T, size_t inlineCapacity>
-void DequeIteratorBase<T, inlineCapacity>::addToIteratorsList()
+template<typename T, size_t inlineCapacity, typename Malloc>
+void DequeIteratorBase<T, inlineCapacity, Malloc>::addToIteratorsList()
 {
     if (!m_deque)
         m_next = 0;
@@ -696,8 +696,8 @@ void DequeIteratorBase<T, inlineCapacity>::addToIteratorsList()
     m_previous = 0;
 }
 
-template<typename T, size_t inlineCapacity>
-void DequeIteratorBase<T, inlineCapacity>::removeFromIteratorsList()
+template<typename T, size_t inlineCapacity, typename Malloc>
+void DequeIteratorBase<T, inlineCapacity, Malloc>::removeFromIteratorsList()
 {
     if (!m_deque) {
         ASSERT(!m_next);
@@ -721,23 +721,23 @@ void DequeIteratorBase<T, inlineCapacity>::removeFromIteratorsList()
 }
 #endif
 
-template<typename T, size_t inlineCapacity>
-inline DequeIteratorBase<T, inlineCapacity>::DequeIteratorBase()
+template<typename T, size_t inlineCapacity, typename Malloc>
+inline DequeIteratorBase<T, inlineCapacity, Malloc>::DequeIteratorBase()
     : m_deque(0)
 {
 }
 
-template<typename T, size_t inlineCapacity>
-inline DequeIteratorBase<T, inlineCapacity>::DequeIteratorBase(const Deque<T, inlineCapacity>* deque, size_t index)
-    : m_deque(const_cast<Deque<T, inlineCapacity>*>(deque))
+template<typename T, size_t inlineCapacity, typename Malloc>
+inline DequeIteratorBase<T, inlineCapacity, Malloc>::DequeIteratorBase(const Deque<T, inlineCapacity, Malloc>* deque, size_t index)
+    : m_deque(const_cast<Deque<T, inlineCapacity, Malloc>*>(deque))
     , m_index(index)
 {
     addToIteratorsList();
     checkValidity();
 }
 
-template<typename T, size_t inlineCapacity>
-inline DequeIteratorBase<T, inlineCapacity>::DequeIteratorBase(const DequeIteratorBase& other)
+template<typename T, size_t inlineCapacity, typename Malloc>
+inline DequeIteratorBase<T, inlineCapacity, Malloc>::DequeIteratorBase(const DequeIteratorBase& other)
     : m_deque(other.m_deque)
     , m_index(other.m_index)
 {
@@ -745,8 +745,8 @@ inline DequeIteratorBase<T, inlineCapacity>::DequeIteratorBase(const DequeIterat
     checkValidity();
 }
 
-template<typename T, size_t inlineCapacity>
-inline DequeIteratorBase<T, inlineCapacity>& DequeIteratorBase<T, inlineCapacity>::operator=(const DequeIteratorBase& other)
+template<typename T, size_t inlineCapacity, typename Malloc>
+inline DequeIteratorBase<T, inlineCapacity, Malloc>& DequeIteratorBase<T, inlineCapacity, Malloc>::operator=(const DequeIteratorBase& other)
 {
     other.checkValidity();
     removeFromIteratorsList();
@@ -758,8 +758,8 @@ inline DequeIteratorBase<T, inlineCapacity>& DequeIteratorBase<T, inlineCapacity
     return *this;
 }
 
-template<typename T, size_t inlineCapacity>
-inline DequeIteratorBase<T, inlineCapacity>::~DequeIteratorBase()
+template<typename T, size_t inlineCapacity, typename Malloc>
+inline DequeIteratorBase<T, inlineCapacity, Malloc>::~DequeIteratorBase()
 {
 #ifndef NDEBUG
     removeFromIteratorsList();
@@ -767,15 +767,15 @@ inline DequeIteratorBase<T, inlineCapacity>::~DequeIteratorBase()
 #endif
 }
 
-template<typename T, size_t inlineCapacity>
-inline bool DequeIteratorBase<T, inlineCapacity>::isEqual(const DequeIteratorBase& other) const
+template<typename T, size_t inlineCapacity, typename Malloc>
+inline bool DequeIteratorBase<T, inlineCapacity, Malloc>::isEqual(const DequeIteratorBase& other) const
 {
     checkValidity(other);
     return m_index == other.m_index;
 }
 
-template<typename T, size_t inlineCapacity>
-inline void DequeIteratorBase<T, inlineCapacity>::increment(std::ptrdiff_t count)
+template<typename T, size_t inlineCapacity, typename Malloc>
+inline void DequeIteratorBase<T, inlineCapacity, Malloc>::increment(std::ptrdiff_t count)
 {
     checkValidity();
     if (!count)
@@ -786,8 +786,8 @@ inline void DequeIteratorBase<T, inlineCapacity>::increment(std::ptrdiff_t count
     checkValidity();
 }
 
-template<typename T, size_t inlineCapacity>
-inline void DequeIteratorBase<T, inlineCapacity>::decrement()
+template<typename T, size_t inlineCapacity, typename Malloc>
+inline void DequeIteratorBase<T, inlineCapacity, Malloc>::decrement()
 {
     checkValidity();
     ASSERT(m_index != m_deque->m_start);
@@ -796,16 +796,16 @@ inline void DequeIteratorBase<T, inlineCapacity>::decrement()
     checkValidity();
 }
 
-template<typename T, size_t inlineCapacity>
-inline T* DequeIteratorBase<T, inlineCapacity>::after() const
+template<typename T, size_t inlineCapacity, typename Malloc>
+inline T* DequeIteratorBase<T, inlineCapacity, Malloc>::after() const
 {
     checkValidity();
     ASSERT_WITH_SECURITY_IMPLICATION(m_index != m_deque->m_end);
     return std::addressof(m_deque->m_buffer.capacitySpan()[m_index]);
 }
 
-template<typename T, size_t inlineCapacity>
-inline T* DequeIteratorBase<T, inlineCapacity>::before() const
+template<typename T, size_t inlineCapacity, typename Malloc>
+inline T* DequeIteratorBase<T, inlineCapacity, Malloc>::before() const
 {
     checkValidity();
     ASSERT_WITH_SECURITY_IMPLICATION(m_index != m_deque->m_start);

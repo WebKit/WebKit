@@ -34,6 +34,7 @@
 #include <WebCore/ExceptionOr.h>
 #include <WebCore/FocusDirection.h>
 #include <WebCore/FrameIdentifier.h>
+#include <WebCore/GCPersistent.h>
 #include <WebCore/HTMLMediaElementEnums.h>
 #include <WebCore/HighlightVisibility.h>
 #include <WebCore/ImageBuffer.h>
@@ -667,7 +668,7 @@ public:
 
     virtual bool isEmptyChromeClient() const { return false; }
 
-    virtual void didAssociateFormControls(const Vector<Ref<Element>>&, LocalFrame&) { };
+    virtual void didAssociateFormControls(const Vector<GCPersistent<Element>>&, LocalFrame&) { };
     virtual bool shouldNotifyOnFormChanges() { return false; };
 
     virtual void didAddHeaderLayer(GraphicsLayer&) { }
@@ -773,7 +774,7 @@ public:
 #endif
 
 #if ENABLE(IMAGE_ANALYSIS)
-    WEBCORE_EXPORT virtual void requestTextRecognition(Element&, TextRecognitionOptions&&, CompletionHandler<void(RefPtr<Element>&&)>&& completion = { });
+    WEBCORE_EXPORT virtual void requestTextRecognition(Element&, TextRecognitionOptions&&, CompletionHandler<void(Element*)>&& completion = { });
 #endif
     virtual bool needsImageOverlayControllerForSelectionPainting() const { return false; }
 

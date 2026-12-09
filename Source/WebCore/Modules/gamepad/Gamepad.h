@@ -27,6 +27,7 @@
 
 #if ENABLE(GAMEPAD)
 
+#include "GCWeak.h"
 #include "GamepadHapticEffectType.h"
 #include <wtf/MonotonicTime.h>
 #include <wtf/RefCountedAndCanMakeWeakPtr.h>
@@ -71,7 +72,7 @@ private:
     unsigned m_index;
     bool m_connected;
     MonotonicTime m_timestamp;
-    const WeakPtr<Document, WeakPtrImplWithEventTargetData> m_document;
+    const GCWeak<Document, WeakPtrImplWithEventTargetData> m_document;
     String m_mapping;
     GamepadHapticEffectTypeSet m_supportedEffectTypes;
 

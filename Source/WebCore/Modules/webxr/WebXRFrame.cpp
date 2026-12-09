@@ -43,6 +43,8 @@
 #include <wtf/TZoneMallocInlines.h>
 
 #if ENABLE(WEBXR_ANCHORS)
+#include "Document.h"
+#include "GCPersistent.h"
 #include "JSDOMConvertInterface.h"
 #include "JSDOMPromiseDeferred.h"
 #include "JSWebXRAnchor.h"
@@ -519,7 +521,7 @@ ExceptionOr<void> WebXRFrame::createAnchor(Document& document, const WebXRRigidT
         return { };
     }
 
-    device->createAnchor(*anchorPose, [protectedSession = m_session, promise = WTF::move(promise), protectedDocument = Ref { document }](ExceptionOr<PlatformXR::AnchorIdentifier> exceptionOrIdentifier) mutable {
+    device->createAnchor(*anchorPose, [protectedSession = m_session, promise = WTF::move(promise), protectedDocument = GCPersistent { document }](ExceptionOr<PlatformXR::AnchorIdentifier> exceptionOrIdentifier) mutable {
         if (exceptionOrIdentifier.hasException()) {
             promise.reject(exceptionOrIdentifier.releaseException());
             return;
@@ -532,7 +534,7 @@ ExceptionOr<void> WebXRFrame::createAnchor(Document& document, const WebXRRigidT
             return;
         }
 
-        Ref anchor = WebXRAnchor::create(protectedDocument.get(), protectedSession.get(), identifier);
+        Ref anchor = WebXRAnchor::create(*protectedDocument, protectedSession.get(), identifier);
         protectedSession->addAnchor(anchor.copyRef());
         promise.resolve(WTF::move(anchor));
     });

@@ -37,7 +37,7 @@
 #import <wtf/GetPtr.h>
 #import <wtf/URL.h>
 
-#define IMPL protect(reinterpret_cast<WebCore::NamedNodeMap*>(_internal))
+#define IMPL reinterpret_cast<WebCore::NamedNodeMap*>(_internal)
 
 @implementation DOMNamedNodeMap
 
@@ -47,7 +47,7 @@
         return;
 
     if (_internal)
-        IMPL->deref();
+        releaseDOMGCObject(_internal);
     [super dealloc];
 }
 
@@ -68,16 +68,16 @@
     WebCore::JSMainThreadNullState state;
     if (!node)
         raiseTypeErrorException();
-    Ref coreNode = *core(node);
+    auto& coreNode = *core(node);
     if (!is<WebCore::Attr>(coreNode))
         raiseTypeErrorException();
-    return kit(raiseOnDOMError(IMPL->setNamedItem(downcast<WebCore::Attr>(coreNode.get()))).get());
+    return kit(raiseOnDOMError(IMPL->setNamedItem(downcast<WebCore::Attr>(coreNode))));
 }
 
 - (DOMNode *)removeNamedItem:(NSString *)name
 {
     WebCore::JSMainThreadNullState state;
-    return kit(raiseOnDOMError(IMPL->removeNamedItem(name)).ptr());
+    return kit(&raiseOnDOMError(IMPL->removeNamedItem(name)));
 }
 
 - (DOMNode *)item:(unsigned)index
@@ -100,7 +100,7 @@
 - (DOMNode *)removeNamedItemNS:(NSString *)namespaceURI localName:(NSString *)localName
 {
     WebCore::JSMainThreadNullState state;
-    return kit(raiseOnDOMError(IMPL->removeNamedItemNS(namespaceURI, localName)).ptr());
+    return kit(&raiseOnDOMError(IMPL->removeNamedItemNS(namespaceURI, localName)));
 }
 
 @end
@@ -128,7 +128,7 @@ SUPPRESS_NODELETE DOMNamedNodeMap *kit(WebCore::NamedNodeMap* value)
         return wrapper.autorelease();
     auto wrapper = adoptNS([[DOMNamedNodeMap alloc] _init]);
     wrapper->_internal = reinterpret_cast<DOMObjectInternal*>(value);
-    value->ref();
+    retainDOMGCObject(value, *value);
     addDOMWrapper(wrapper.get(), value);
     return wrapper.autorelease();
 }

@@ -25,12 +25,14 @@
 
 #pragma once
 
+#include "GCObject.h"
 #include <wtf/AbstractRefCountedAndCanMakeWeakPtr.h>
 
 namespace WebCore {
 
 class PopupOpeningObserver : public AbstractRefCountedAndCanMakeWeakPtr<PopupOpeningObserver> {
 public:
+    void weakPtrFactoryDidCreateImpl() const { gcWeakPtrBaseDidCreateImpl(*this); }
     virtual void willOpenPopup() = 0;
 
 protected:

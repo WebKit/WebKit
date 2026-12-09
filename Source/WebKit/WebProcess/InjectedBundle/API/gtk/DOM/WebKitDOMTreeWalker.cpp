@@ -24,6 +24,7 @@
 #include "DOMObjectCache.h"
 #include <WebCore/Document.h>
 #include <WebCore/ExceptionCode.h>
+#include <WebCore/GCPersistent.h>
 #include <WebCore/JSExecState.h>
 #include "WebKitDOMNodeFilterPrivate.h"
 #include "WebKitDOMNodePrivate.h"
@@ -36,7 +37,7 @@
 #define WEBKIT_DOM_TREE_WALKER_GET_PRIVATE(obj) G_TYPE_INSTANCE_GET_PRIVATE(obj, WEBKIT_DOM_TYPE_TREE_WALKER, WebKitDOMTreeWalkerPrivate)
 
 typedef struct _WebKitDOMTreeWalkerPrivate {
-    RefPtr<WebCore::TreeWalker> coreObject;
+    WebCore::GCPersistent<WebCore::TreeWalker> coreObject;
 } WebKitDOMTreeWalkerPrivate;
 
 G_GNUC_BEGIN_IGNORE_DEPRECATIONS;
@@ -189,8 +190,8 @@ WebKitDOMNode* webkit_dom_tree_walker_parent_node(WebKitDOMTreeWalker* self)
     if (result.hasException())
         return nullptr;
 
-    RefPtr<WebCore::Node> gobjectResult = WTF::getPtr(result.releaseReturnValue());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::Node* gobjectResult = WTF::getPtr(result.releaseReturnValue());
+    return WebKit::kit(gobjectResult);
 }
 
 WebKitDOMNode* webkit_dom_tree_walker_first_child(WebKitDOMTreeWalker* self)
@@ -203,8 +204,8 @@ WebKitDOMNode* webkit_dom_tree_walker_first_child(WebKitDOMTreeWalker* self)
     if (result.hasException())
         return nullptr;
 
-    RefPtr<WebCore::Node> gobjectResult = WTF::getPtr(result.releaseReturnValue());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::Node* gobjectResult = WTF::getPtr(result.releaseReturnValue());
+    return WebKit::kit(gobjectResult);
 }
 
 WebKitDOMNode* webkit_dom_tree_walker_last_child(WebKitDOMTreeWalker* self)
@@ -217,8 +218,8 @@ WebKitDOMNode* webkit_dom_tree_walker_last_child(WebKitDOMTreeWalker* self)
     if (result.hasException())
         return nullptr;
 
-    RefPtr<WebCore::Node> gobjectResult = WTF::getPtr(result.releaseReturnValue());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::Node* gobjectResult = WTF::getPtr(result.releaseReturnValue());
+    return WebKit::kit(gobjectResult);
 }
 
 WebKitDOMNode* webkit_dom_tree_walker_previous_sibling(WebKitDOMTreeWalker* self)
@@ -231,8 +232,8 @@ WebKitDOMNode* webkit_dom_tree_walker_previous_sibling(WebKitDOMTreeWalker* self
     if (result.hasException())
         return nullptr;
 
-    RefPtr<WebCore::Node> gobjectResult = WTF::getPtr(result.releaseReturnValue());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::Node* gobjectResult = WTF::getPtr(result.releaseReturnValue());
+    return WebKit::kit(gobjectResult);
 }
 
 WebKitDOMNode* webkit_dom_tree_walker_next_sibling(WebKitDOMTreeWalker* self)
@@ -245,8 +246,8 @@ WebKitDOMNode* webkit_dom_tree_walker_next_sibling(WebKitDOMTreeWalker* self)
     if (result.hasException())
         return nullptr;
 
-    RefPtr<WebCore::Node> gobjectResult = WTF::getPtr(result.releaseReturnValue());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::Node* gobjectResult = WTF::getPtr(result.releaseReturnValue());
+    return WebKit::kit(gobjectResult);
 }
 
 WebKitDOMNode* webkit_dom_tree_walker_previous_node(WebKitDOMTreeWalker* self)
@@ -259,8 +260,8 @@ WebKitDOMNode* webkit_dom_tree_walker_previous_node(WebKitDOMTreeWalker* self)
     if (result.hasException())
         return nullptr;
 
-    RefPtr<WebCore::Node> gobjectResult = WTF::getPtr(result.releaseReturnValue());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::Node* gobjectResult = WTF::getPtr(result.releaseReturnValue());
+    return WebKit::kit(gobjectResult);
 }
 
 WebKitDOMNode* webkit_dom_tree_walker_next_node(WebKitDOMTreeWalker* self)
@@ -273,8 +274,8 @@ WebKitDOMNode* webkit_dom_tree_walker_next_node(WebKitDOMTreeWalker* self)
     if (result.hasException())
         return nullptr;
 
-    RefPtr<WebCore::Node> gobjectResult = WTF::getPtr(result.releaseReturnValue());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::Node* gobjectResult = WTF::getPtr(result.releaseReturnValue());
+    return WebKit::kit(gobjectResult);
 }
 
 WebKitDOMNode* webkit_dom_tree_walker_get_root(WebKitDOMTreeWalker* self)
@@ -282,8 +283,8 @@ WebKitDOMNode* webkit_dom_tree_walker_get_root(WebKitDOMTreeWalker* self)
     WebCore::JSMainThreadNullState state;
     g_return_val_if_fail(WEBKIT_DOM_IS_TREE_WALKER(self), 0);
     WebCore::TreeWalker* item = WebKit::core(self);
-    RefPtr<WebCore::Node> gobjectResult = WTF::getPtr(item->root());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::Node* gobjectResult = WTF::getPtr(item->root());
+    return WebKit::kit(gobjectResult);
 }
 
 gulong webkit_dom_tree_walker_get_what_to_show(WebKitDOMTreeWalker* self)
@@ -309,8 +310,8 @@ WebKitDOMNode* webkit_dom_tree_walker_get_current_node(WebKitDOMTreeWalker* self
     WebCore::JSMainThreadNullState state;
     g_return_val_if_fail(WEBKIT_DOM_IS_TREE_WALKER(self), 0);
     WebCore::TreeWalker* item = WebKit::core(self);
-    RefPtr<WebCore::Node> gobjectResult = WTF::getPtr(item->currentNode());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::Node* gobjectResult = WTF::getPtr(item->currentNode());
+    return WebKit::kit(gobjectResult);
 }
 
 void webkit_dom_tree_walker_set_current_node(WebKitDOMTreeWalker* self, WebKitDOMNode* value, GError** error)

@@ -29,6 +29,7 @@
 #include "AtomHTMLToken.h"
 #include "DocumentFragment.h"
 #include "Element.h"
+#include "GCPersistent.h"
 #include "Namespace.h"
 #include "NodeName.h"
 #include "TagName.h"
@@ -40,8 +41,8 @@ public:
     HTMLStackItem() = default;
 
     // Normal HTMLElementStack and HTMLFormattingElementList items.
-    HTMLStackItem(Ref<Element>&&, AtomHTMLToken&&);
-    HTMLStackItem(Ref<Element>&&, Vector<Attribute>&&);
+    HTMLStackItem(Element&, AtomHTMLToken&&);
+    HTMLStackItem(Element&, Vector<Attribute>&&);
 
     // Document fragment or element for parsing context.
     explicit HTMLStackItem(Element&);
@@ -69,7 +70,7 @@ public:
 private:
     ElementName m_elementName = ElementName::Unknown;
     Namespace m_namespace = Namespace::Unknown;
-    RefPtr<ContainerNode> m_node;
+    GCPersistent<ContainerNode> m_node;
     Vector<Attribute> m_attributes;
 };
 
@@ -77,18 +78,18 @@ bool isInHTMLNamespace(const HTMLStackItem&);
 bool isNumberedHeaderElement(const HTMLStackItem&);
 bool isSpecialNode(const HTMLStackItem&);
 
-inline HTMLStackItem::HTMLStackItem(Ref<Element>&& element, AtomHTMLToken&& token)
-    : m_elementName(element->elementName())
-    , m_namespace(element->nodeNamespace())
-    , m_node(WTF::move(element))
+inline HTMLStackItem::HTMLStackItem(Element& element, AtomHTMLToken&& token)
+    : m_elementName(element.elementName())
+    , m_namespace(element.nodeNamespace())
+    , m_node(&element)
     , m_attributes(WTF::move(token.attributes()))
 {
 }
 
-inline HTMLStackItem::HTMLStackItem(Ref<Element>&& element, Vector<Attribute>&& attributes)
-    : m_elementName(element->elementName())
-    , m_namespace(element->nodeNamespace())
-    , m_node(WTF::move(element))
+inline HTMLStackItem::HTMLStackItem(Element& element, Vector<Attribute>&& attributes)
+    : m_elementName(element.elementName())
+    , m_namespace(element.nodeNamespace())
+    , m_node(&element)
     , m_attributes(WTF::move(attributes))
 {
 }

@@ -221,7 +221,7 @@ std::unique_ptr<GPUCanvasContextCocoa> GPUCanvasContextCocoa::create(CanvasBase&
 static GPUIntegerCoordinate getCanvasWidth(const GPUCanvasContext::CanvasType& canvas)
 {
     return WTF::switchOn(canvas,
-        [](const Ref<HTMLCanvasElement>& htmlCanvas) -> GPUIntegerCoordinate {
+        [](const GCPersistent<HTMLCanvasElement>& htmlCanvas) -> GPUIntegerCoordinate {
             return htmlCanvas->width();
         }
 #if ENABLE(OFFSCREEN_CANVAS)
@@ -235,7 +235,7 @@ static GPUIntegerCoordinate getCanvasWidth(const GPUCanvasContext::CanvasType& c
 static GPUIntegerCoordinate getCanvasHeight(const GPUCanvasContext::CanvasType& canvas)
 {
     return WTF::switchOn(canvas,
-        [](const Ref<HTMLCanvasElement>& htmlCanvas) -> GPUIntegerCoordinate {
+        [](const GCPersistent<HTMLCanvasElement>& htmlCanvas) -> GPUIntegerCoordinate {
             return htmlCanvas->height();
         }
 #if ENABLE(OFFSCREEN_CANVAS)
@@ -248,8 +248,8 @@ static GPUIntegerCoordinate getCanvasHeight(const GPUCanvasContext::CanvasType& 
 
 GPUCanvasContext::CanvasType GPUCanvasContextCocoa::htmlOrOffscreenCanvas() const
 {
-    if (RefPtr canvas = htmlCanvas())
-        return canvas.releaseNonNull();
+    if (auto* canvas = htmlCanvas())
+        return GCPersistent { canvas };
     return downcast<OffscreenCanvas>(canvasBase());
 }
 
@@ -856,7 +856,7 @@ void GPUCanvasContextCocoa::prepareForDisplay()
 
 Page* GPUCanvasContextCocoa::page() const
 {
-    RefPtr document = dynamicDowncast<Document>(protect(canvasBase())->scriptExecutionContext());
+    auto* document = dynamicDowncast<Document>(protect(canvasBase())->scriptExecutionContext());
     return document ? document->page() : nullptr;
 }
 

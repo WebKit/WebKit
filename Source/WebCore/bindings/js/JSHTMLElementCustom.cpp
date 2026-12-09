@@ -33,6 +33,7 @@
 #include "HTMLFormElement.h"
 #include "JSCustomElementInterface.h"
 #include "JSDOMConstructorBase.h"
+#include "JSDOMGCWrapper.h"
 #include "JSDOMWrapperCache.h"
 #include "JSHTMLElementWrapperFactory.h"
 #include "JSNodeCustom.h"
@@ -57,7 +58,7 @@ EncodedJSValue constructJSHTMLElement(JSGlobalObject* lexicalGlobalObject, CallF
     auto* jsConstructor = downcast<JSDOMConstructorBase>(callFrame.jsCallee());
     ASSERT(jsConstructor);
 
-    CheckedPtr context = jsConstructor->scriptExecutionContext();
+    RefPtr context = jsConstructor->scriptExecutionContext();
     if (!context)
         return throwConstructorScriptExecutionContextUnavailableError(*lexicalGlobalObject, scope, "HTMLElement"_s);
     ASSERT(context->isDocument());
@@ -70,11 +71,11 @@ EncodedJSValue constructJSHTMLElement(JSGlobalObject* lexicalGlobalObject, CallF
     if (newTarget == htmlElementConstructorValue)
         return throwVMTypeError(lexicalGlobalObject, scope, "new.target is not a valid custom element constructor"_s);
 
-    Ref document = downcast<Document>(*context);
+    auto& document = downcast<Document>(*context);
 
     RefPtr registry = CustomElementRegistry::activeCustomElementConstructorRegistry(newTarget);
     if (!registry) {
-        RefPtr window = document->window();
+        RefPtr window = document.window();
         if (!window)
             return throwVMTypeError(lexicalGlobalObject, scope, "new.target is not a valid custom element constructor"_s);
 
@@ -90,16 +91,26 @@ EncodedJSValue constructJSHTMLElement(JSGlobalObject* lexicalGlobalObject, CallF
         auto* newElementStructure = InternalFunction::createSubclassStructure(lexicalGlobalObject, newTarget, baseStructure);
         RETURN_IF_EXCEPTION(scope, { });
 
-        Ref element = elementInterface->createElement(document);
+        if (newTargetGlobalObject->world().isNormal()) [[likely]] {
+            GCExposureScope exposureScope(vm, *newElementStructure);
+            HTMLElement& element = elementInterface->createElement(document);
+            if (registry->isScoped())
+                CustomElementRegistry::addToScopedCustomElementRegistryMap(element, *registry);
+            element.setIsDefinedCustomElement(*elementInterface);
+            if (!exposureScope.wasConsumed() || !element.isGCExposed())
+                exposeGCObjectWithStructure(gcCell(element), *newElementStructure);
+            ASSERT(gcCell(element)->structure() == newElementStructure);
+            return JSValue::encode(gcCell(element));
+        }
+        HTMLElement& element = elementInterface->createElement(document);
         if (registry->isScoped())
             CustomElementRegistry::addToScopedCustomElementRegistryMap(element, *registry);
-        element->setIsDefinedCustomElement(*elementInterface);
-        auto* jsElement = JSHTMLElement::create(newElementStructure, newTargetGlobalObject, element.get());
-        cacheWrapper(newTargetGlobalObject->world(), element.ptr(), jsElement);
-        return JSValue::encode(jsElement);
+        element.setIsDefinedCustomElement(*elementInterface);
+        ASSERT(!getCachedGCWrapper(newTargetGlobalObject->world(), gcCell(element)));
+        return JSValue::encode(JSHTMLElement::createOutOfLine(newElementStructure, *newTargetGlobalObject, element));
     }
 
-    RefPtr elementToUpgrade = elementInterface->lastElementInConstructionStack();
+    auto* elementToUpgrade = elementInterface->lastElementInConstructionStack();
     if (!elementToUpgrade) {
         throwTypeError(lexicalGlobalObject, scope, "Cannot instantiate a custom element inside its own constructor during upgrades"_s);
         return JSValue::encode(jsUndefined());
@@ -122,7 +133,7 @@ EncodedJSValue constructJSHTMLElement(JSGlobalObject* lexicalGlobalObject, CallF
 
 JSScope* JSHTMLElement::pushEventHandlerScope(JSGlobalObject* lexicalGlobalObject, JSScope* scope) const
 {
-    CheckedRef element = wrapped();
+    auto& element = wrapped();
 
     // The document is put on first, fall back to searching it only after the element and form.
     // FIXME: This probably may use the wrong global object. If this is called from a native
@@ -131,36 +142,16 @@ JSScope* JSHTMLElement::pushEventHandlerScope(JSGlobalObject* lexicalGlobalObjec
     // https://bugs.webkit.org/show_bug.cgi?id=134932
     VM& vm = lexicalGlobalObject->vm();
     
-    scope = JSWithScope::create(vm, lexicalGlobalObject, scope, asObject(toJS(lexicalGlobalObject, realm(), protect(element->document()))));
+    scope = JSWithScope::create(vm, lexicalGlobalObject, scope, asObject(toJS(lexicalGlobalObject, realm(), element.document())));
 
     // The form is next, searched before the document, but after the element itself.
-    if (RefPtr formAssociated = element->asFormAssociatedElement()) {
-        if (RefPtr form = formAssociated->form())
+    if (RefPtr formAssociated = element.asFormAssociatedElement()) {
+        if (auto* form = formAssociated->form())
             scope = JSWithScope::create(vm, lexicalGlobalObject, scope, asObject(toJS(lexicalGlobalObject, realm(), *form)));
     }
 
     // The element is on top, searched first.
     return JSWithScope::create(vm, lexicalGlobalObject, scope, asObject(toJS(lexicalGlobalObject, realm(), element)));
-}
-
-JSValue toJS(JSGlobalObject*, JSDOMGlobalObject* globalObject, HTMLElement& element)
-{
-    if (auto* wrapper = getCachedWrapper(globalObject->world(), element))
-        return wrapper;
-    return createJSHTMLWrapper(globalObjectForNode(element, globalObject), element);
-}
-
-JSValue toJSNewlyCreated(JSGlobalObject*, JSDOMGlobalObject* globalObject, Ref<HTMLElement>&& elementMoveIn)
-{
-    Ref element = WTF::move(elementMoveIn);
-    if (element->isDefinedCustomElement()) {
-        JSValue result = getCachedWrapper(globalObject->world(), element);
-        if (result)
-            return result;
-        ASSERT(!globalObject->vm().exceptionForInspection());
-    }
-    ASSERT(!getCachedWrapper(globalObject->world(), element));
-    return createJSHTMLWrapper(globalObjectForNode(element, globalObject), WTF::move(element));
 }
 
 } // namespace WebCore

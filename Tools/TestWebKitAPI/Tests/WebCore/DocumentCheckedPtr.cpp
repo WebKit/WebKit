@@ -26,48 +26,66 @@
 #include "config.h"
 
 #include <WebCore/DocumentInlines.h>
+#include <WebCore/GCPersistent.h>
+#include <WebCore/IDBBindingUtilities.h>
+#include <WebCore/JSDOMGlobalObject.h>
 #include <WebCore/NodeInlines.h>
 #include <WebCore/ProcessWarming.h>
 #include <WebCore/ScriptExecutionContext.h>
 #include <WebCore/Settings.h>
 #include <wtf/CheckedPtr.h>
+#include <wtf/CheckedRef.h>
+#include <wtf/Scope.h>
 
 namespace TestWebKitAPI {
 
 using namespace WebCore;
 
-// Document inherits CheckedPtr support from both Node and ScriptExecutionContext. All CheckedPtrs to a document must
-// increment the same counter, or WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR would miss some of them when the document is deleted.
-TEST(DocumentCheckedPtr, NodeAndScriptExecutionContextShareCounter)
+TEST(DocumentCheckedPtr, DocumentIsNoOpAndEmptyContextCounts)
 {
     ProcessWarming::initializeNames();
 
     auto settings = Settings::create(nullptr);
-    Ref document = Document::create(settings.get(), aboutBlankURL());
-    Node& node = document.get();
-    ScriptExecutionContext& context = document.get();
+    Document& document = Document::create(settings.get(), aboutBlankURL());
+    GCPersistent<Document> documentRoot { &document };
+    ScriptExecutionContext& context = document;
 
-    auto initialCount = node.checkedPtrCount();
-    EXPECT_EQ(context.checkedPtrCount(), initialCount);
-    EXPECT_EQ(document->checkedPtrCount(), initialCount);
+    EXPECT_EQ(document.checkedPtrCount(), 1u);
+    EXPECT_EQ(document.checkedPtrCountWithoutThreadCheck(), 1u);
+    EXPECT_EQ(context.checkedPtrCount(), 1u);
+    EXPECT_EQ(context.checkedPtrCountWithoutThreadCheck(), 1u);
 
     {
-        CheckedPtr<Node> nodePtr = &node;
-        EXPECT_EQ(node.checkedPtrCount(), initialCount + 1);
-        EXPECT_EQ(context.checkedPtrCount(), initialCount + 1);
-
         CheckedPtr<ScriptExecutionContext> contextPtr = &context;
-        EXPECT_EQ(node.checkedPtrCount(), initialCount + 2);
-        EXPECT_EQ(context.checkedPtrCount(), initialCount + 2);
-
-        CheckedPtr<Document> documentPtr = document.ptr();
-        EXPECT_EQ(node.checkedPtrCount(), initialCount + 3);
-        EXPECT_EQ(context.checkedPtrCount(), initialCount + 3);
-        EXPECT_EQ(document->checkedPtrCount(), initialCount + 3);
+        CheckedRef<ScriptExecutionContext> contextRef = context;
+        EXPECT_EQ(contextPtr.get(), &context);
+        EXPECT_EQ(contextRef.ptr(), &context);
+        EXPECT_EQ(context.checkedPtrCount(), 1u);
+        EXPECT_EQ(context.checkedPtrCountWithoutThreadCheck(), 1u);
+        EXPECT_EQ(document.checkedPtrCount(), 1u);
     }
 
-    EXPECT_EQ(node.checkedPtrCount(), initialCount);
-    EXPECT_EQ(context.checkedPtrCount(), initialCount);
+    EXPECT_EQ(context.checkedPtrCount(), 1u);
+    EXPECT_EQ(document.checkedPtrCount(), 1u);
+
+    bool ranEmptyContextChecks = false;
+    callOnIDBSerializationThreadAndWait([&](JSC::JSGlobalObject& globalObject) {
+        auto* domGlobal = static_cast<JSDOMGlobalObject*>(&globalObject);
+        auto* emptyContext = domGlobal->scriptExecutionContext();
+        ASSERT_NE(emptyContext, nullptr);
+        EXPECT_TRUE(emptyContext->isEmptyScriptExecutionContext());
+
+        auto initialCount = emptyContext->checkedPtrCount();
+        {
+            CheckedPtr<ScriptExecutionContext> contextPtr = emptyContext;
+            EXPECT_EQ(emptyContext->checkedPtrCount(), initialCount + 1);
+            CheckedRef<ScriptExecutionContext> contextRef = *emptyContext;
+            EXPECT_EQ(emptyContext->checkedPtrCount(), initialCount + 2);
+        }
+        EXPECT_EQ(emptyContext->checkedPtrCount(), initialCount);
+        ranEmptyContextChecks = true;
+    });
+    EXPECT_TRUE(ranEmptyContextChecks);
 }
 
 } // namespace TestWebKitAPI

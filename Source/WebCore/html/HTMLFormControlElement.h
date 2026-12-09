@@ -34,10 +34,10 @@
 namespace WebCore {
 
 class HTMLFormControlElement : public HTMLElement, public ValidatedFormListedElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLFormControlElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLFormControlElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLFormControlElement);
 public:
     USING_CAN_MAKE_WEAKPTR(HTMLElement);
+    using GCWeakPtrBases = GCWeakPtrBaseList<FormListedElement>;
 
     virtual ~HTMLFormControlElement();
 
@@ -98,13 +98,10 @@ public:
 
     virtual String resultForDialogSubmit() const;
 
-    RefPtr<HTMLElement> popoverTargetElement() const;
+    HTMLElement* popoverTargetElement() const;
     const AtomString& popoverTargetAction() const;
 
     bool isKeyboardFocusable(const FocusEventData&) const override;
-
-    using Node::ref;
-    using Node::deref;
 
 protected:
     HTMLFormControlElement(const QualifiedName& tagName, Document&, OptionSet<TypeFlag> = { });
@@ -121,13 +118,13 @@ protected:
     bool isMouseFocusable() const override;
 
 
-    void dispatchBlurEvent(RefPtr<Element>&& newFocusedElement) override;
+    void dispatchBlurEvent(Element* newFocusedElement) override;
 
     void handlePopoverTargetAction(const EventTarget*);
 
 private:
-    void refFormAssociatedElement() const final { ref(); }
-    void derefFormAssociatedElement() const final { deref(); }
+    void refFormAssociatedElement() const final { }
+    void derefFormAssociatedElement() const final { }
 
     void runFocusingStepsForAutofocus() final;
     HTMLElement* validationAnchorElement() final { return this; }

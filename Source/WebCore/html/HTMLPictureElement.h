@@ -30,10 +30,9 @@
 namespace WebCore {
 
 class HTMLPictureElement final : public HTMLElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLPictureElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLPictureElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLPictureElement);
 public:
-    static Ref<HTMLPictureElement> create(const QualifiedName&, Document&);
+    static HTMLPictureElement& create(const QualifiedName&, Document&);
     virtual ~HTMLPictureElement();
 
     void sourcesChanged();

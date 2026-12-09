@@ -57,14 +57,14 @@ FormControlState HiddenInputType::saveFormControlState() const
     // valueAttributeWasUpdatedAfterParsing() never be true for form controls create by createElement() or cloneNode().
     // It's OK for now because we restore values only to form controls created by parsing.
     ASSERT(element());
-    Ref element = *this->element();
-    return element->valueAttributeWasUpdatedAfterParsing() ? FormControlState { { AtomString { element->value() } } } : FormControlState { };
+    auto& element = *this->element();
+    return element.valueAttributeWasUpdatedAfterParsing() ? FormControlState { { AtomString { element.value() } } } : FormControlState { };
 }
 
 void HiddenInputType::restoreFormControlState(const FormControlState& state)
 {
     ASSERT(element());
-    protect(element())->setAttributeWithoutSynchronization(valueAttr, AtomString { state[0] });
+    element()->setAttributeWithoutSynchronization(valueAttr, AtomString { state[0] });
 }
 
 RenderPtr<RenderElement> HiddenInputType::createInputRenderer(UniqueRef<Style::ComputedStyle>&&)
@@ -91,22 +91,22 @@ bool HiddenInputType::storesValueSeparateFromAttribute()
 void HiddenInputType::setValue(const String& sanitizedValue, bool, TextFieldEventBehavior, TextControlSetValueSelection)
 {
     ASSERT(element());
-    protect(element())->setAttributeWithoutSynchronization(valueAttr, AtomString { sanitizedValue });
+    element()->setAttributeWithoutSynchronization(valueAttr, AtomString { sanitizedValue });
 }
 
 bool HiddenInputType::appendFormData(DOMFormData& formData) const
 {
     ASSERT(element());
-    Ref element = *this->element();
-    auto name = element->name();
+    auto& element = *this->element();
+    auto name = element.name();
 
     if (equalIgnoringASCIICase(name, "_charset_"_s)) {
         formData.append(name, String::fromLatin1(formData.encoding().name()));
         return true;
     }
     InputType::appendFormData(formData);
-    if (auto& dirname = element->attributeWithoutSynchronization(dirnameAttr); !dirname.isNull())
-        formData.append(dirname, element->directionForFormData());
+    if (auto& dirname = element.attributeWithoutSynchronization(dirnameAttr); !dirname.isNull())
+        formData.append(dirname, element.directionForFormData());
     return true;
 }
 

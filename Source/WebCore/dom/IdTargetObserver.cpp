@@ -42,6 +42,8 @@ IdTargetObserver::IdTargetObserver(IdTargetObserverRegistry& registry, const Ato
 
 IdTargetObserver::~IdTargetObserver()
 {
+    if (isInGCDestructor())
+        return;
     if (m_registry)
         m_registry->removeObserver(m_id, *this);
 }

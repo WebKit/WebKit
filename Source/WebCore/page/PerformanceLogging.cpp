@@ -62,7 +62,7 @@ Vector<std::pair<ASCIILiteral, size_t>> PerformanceLogging::memoryUsageStatistic
 
     stats.append(std::pair { "page_count"_s, Page::nonUtilityPageCount() });
     stats.append(std::pair { "backforward_cache_page_count"_s, BackForwardCache::singleton().pageCount() });
-    stats.append(std::pair { "document_count"_s, Document::allDocuments().size() });
+    stats.append(std::pair { "document_count"_s, Document::allDocuments().computeSize() });
 
     Ref vm = commonVM();
     JSC::JSLockHolder locker(vm);

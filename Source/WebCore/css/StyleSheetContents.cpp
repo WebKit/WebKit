@@ -428,7 +428,7 @@ bool StyleSheetContents::parseAuthorStyleSheet(const CachedCSSStyleSheet& cached
         break;
 
     case CachedCSSStyleSheet::Error::InvalidMIMEType:
-        if (RefPtr document = singleOwnerDocument()) {
+        if (auto* document = singleOwnerDocument()) {
             if (RefPtr frame = document->frame()) {
                 if (isStrictParserMode(m_parserContext.mode))
                     frame->console().addMessage(MessageSource::Security, MessageLevel::Error, makeString("Did not parse stylesheet at '"_s, cachedStyleSheet.url().stringCenterEllipsizedToLength(), "' because non CSS MIME types are not allowed in strict mode."_s));
@@ -470,7 +470,7 @@ void StyleSheetContents::checkLoaded()
         m_loadCompleted = true;
         return;
     }
-    RefPtr<Node> ownerNode = singleOwnerNode();
+    Node* ownerNode = singleOwnerNode();
     if (!ownerNode) {
         m_loadCompleted = true;
         return;
@@ -489,7 +489,7 @@ void StyleSheetContents::notifyLoadedSheet(const CachedCSSStyleSheet* sheet)
 
 void StyleSheetContents::startLoadingDynamicSheet()
 {
-    if (RefPtr owner = singleOwnerNode())
+    if (auto* owner = singleOwnerNode())
         owner->startLoadingDynamicSheet();
 }
 
@@ -506,10 +506,10 @@ Node* StyleSheetContents::singleOwnerNode() const
     auto* root = rootStyleSheet();
     if (!root)
         return nullptr;
-    if (root->m_clients.isEmpty())
+    if (!root->clientCount())
         return nullptr;
-    ASSERT(root->m_clients.size() == 1);
-    return root->m_clients[0]->ownerNode();
+    ASSERT(root->clientCount() == 1);
+    return root->m_clients[root->m_firstClientIndex]->ownerNode();
 }
 
 Document* StyleSheetContents::singleOwnerDocument() const
@@ -698,13 +698,55 @@ StyleSheetContents* StyleSheetContents::parentStyleSheet() const
 void StyleSheetContents::registerClient(CSSStyleSheet* sheet)
 {
     ASSERT_WITH_SECURITY_IMPLICATION(!m_clients.contains(sheet));
+    sheet->m_indexInContentsClients = m_clients.size();
     m_clients.append(sheet);
+}
+
+Vector<CSSStyleSheet*> StyleSheetContents::clients() const
+{
+    if (!m_unregisteredClientCount)
+        return m_clients;
+    Vector<CSSStyleSheet*> clients;
+    clients.reserveInitialCapacity(clientCount());
+    for (auto* client : m_clients) {
+        if (client)
+            clients.append(client);
+    }
+    return clients;
 }
 
 void StyleSheetContents::unregisterClient(CSSStyleSheet* sheet)
 {
-    bool removed = m_clients.removeFirst(sheet);
-    ASSERT_UNUSED(removed, removed);
+    size_t index = sheet->m_indexInContentsClients;
+    ASSERT(index < m_clients.size() && m_clients[index] == sheet);
+    if (index >= m_clients.size() || m_clients[index] != sheet) [[unlikely]]
+        return;
+
+    if (index == m_clients.size() - 1) {
+        m_clients.removeLast();
+        while (!m_clients.isEmpty() && !m_clients.last()) {
+            m_clients.removeLast();
+            --m_unregisteredClientCount;
+        }
+    } else {
+        m_clients[index] = nullptr;
+        ++m_unregisteredClientCount;
+    }
+    while (m_firstClientIndex < m_clients.size() && !m_clients[m_firstClientIndex])
+        ++m_firstClientIndex;
+
+    if (m_clients.isEmpty()) {
+        ASSERT(!m_unregisteredClientCount);
+        m_firstClientIndex = 0;
+        return;
+    }
+    if (m_unregisteredClientCount >= 16 && m_unregisteredClientCount > m_clients.size() / 2) {
+        m_clients.removeAll(nullptr);
+        for (size_t i = 0; i < m_clients.size(); ++i)
+            m_clients[i]->m_indexInContentsClients = i;
+        m_unregisteredClientCount = 0;
+        m_firstClientIndex = 0;
+    }
 }
 
 void StyleSheetContents::addedToMemoryCache()

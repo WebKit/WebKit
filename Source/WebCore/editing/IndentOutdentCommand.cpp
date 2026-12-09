@@ -52,8 +52,8 @@ NODELETE static bool isListOrIndentBlockquote(const Node& node)
     return node.hasTagName(ulTag) || node.hasTagName(olTag) || node.hasTagName(blockquoteTag);
 }
 
-IndentOutdentCommand::IndentOutdentCommand(Ref<Document>&& document, IndentType typeOfAction)
-    : ApplyBlockElementCommand(WTF::move(document), blockquoteTag, "margin: 0 0 0 40px; border: none; padding: 0px;"_s)
+IndentOutdentCommand::IndentOutdentCommand(Document& document, IndentType typeOfAction)
+    : ApplyBlockElementCommand(document, blockquoteTag, "margin: 0 0 0 40px; border: none; padding: 0px;"_s)
     , m_typeOfAction(typeOfAction)
 {
 }
@@ -61,53 +61,53 @@ IndentOutdentCommand::IndentOutdentCommand(Ref<Document>&& document, IndentType 
 bool IndentOutdentCommand::tryIndentingAsListItem(const Position& start, const Position& end)
 {
     // If our selection is not inside a list, bail out.
-    RefPtr lastNodeInSelectedParagraph = start.deprecatedNode();
-    RefPtr<Element> listNode = enclosingList(lastNodeInSelectedParagraph.get());
+    auto* lastNodeInSelectedParagraph = start.deprecatedNode();
+    Element* listNode = enclosingList(lastNodeInSelectedParagraph);
     if (!listNode)
         return false;
 
     // Find the block that we want to indent.  If it's not a list item (e.g., a div inside a list item), we bail out.
-    RefPtr<Element> selectedListItem = enclosingBlock(WTF::move(lastNodeInSelectedParagraph));
+    Element* selectedListItem = enclosingBlock(lastNodeInSelectedParagraph);
 
     if (!selectedListItem || !selectedListItem->hasTagName(liTag))
         return false;
     
     // FIXME: previousElementSibling does not ignore non-rendered content like <span></span>.  Should we?
-    RefPtr<Element> previousList = ElementTraversal::previousSibling(*selectedListItem);
-    RefPtr<Element> nextList = ElementTraversal::nextSibling(*selectedListItem);
+    Element* previousList = ElementTraversal::previousSibling(*selectedListItem);
+    Element* nextList = ElementTraversal::nextSibling(*selectedListItem);
 
-    RefPtr<Element> newList;
+    Element* newList = nullptr;
     if (is<HTMLUListElement>(*listNode))
-        newList = HTMLUListElement::create(document());
+        newList = &HTMLUListElement::create(document());
     else
-        newList = HTMLOListElement::create(document());
+        newList = &HTMLOListElement::create(document());
     insertNodeBefore(*newList, *selectedListItem);
 
-    moveParagraphWithClones(start, end, newList.get(), selectedListItem.get());
+    moveParagraphWithClones(start, end, newList, selectedListItem);
 
-    if (canMergeLists(previousList.get(), newList.get()))
+    if (canMergeLists(previousList, newList))
         mergeIdenticalElements(*previousList, *newList);
-    if (canMergeLists(newList.get(), nextList.get()))
+    if (canMergeLists(newList, nextList))
         mergeIdenticalElements(*newList, *nextList);
 
     return true;
 }
 
-void IndentOutdentCommand::indentIntoBlockquote(const Position& start, const Position& end, RefPtr<Element>& targetBlockquote)
+void IndentOutdentCommand::indentIntoBlockquote(const Position& start, const Position& end, Element*& targetBlockquote)
 {
-    RefPtr enclosingCell = enclosingNodeOfType(start, &isTableCell);
-    auto nodeToSplitTo = [&]() -> RefPtr<Node> {
+    auto* enclosingCell = enclosingNodeOfType(start, &isTableCell);
+    auto* nodeToSplitTo = [&] -> Node* {
         if (enclosingCell)
             return enclosingCell;
-        if (enclosingList(protect(start.containerNode())))
-            return enclosingBlock(protect(start.containerNode()));
+        if (enclosingList(start.containerNode()))
+            return enclosingBlock(start.containerNode());
         return editableRootForPosition(start);
     }();
 
     if (!nodeToSplitTo)
         return;
 
-    RefPtr<Node> outerBlock = (start.containerNode() == nodeToSplitTo) ? protect(start.containerNode()) : splitTreeToNode(*protect(start.containerNode()), *nodeToSplitTo);
+    Node* outerBlock = (start.containerNode() == nodeToSplitTo) ? start.containerNode() : splitTreeToNode(*start.containerNode(), *nodeToSplitTo);
     if (!outerBlock)
         return;
 
@@ -115,7 +115,7 @@ void IndentOutdentCommand::indentIntoBlockquote(const Position& start, const Pos
     if (!targetBlockquote) {
         // Create a new blockquote and insert it as a child of the root editable element. We accomplish
         // this by splitting all parents of the current paragraph up to that point.
-        targetBlockquote = createBlockElement();
+        targetBlockquote = &createBlockElement();
         if (outerBlock == nodeToSplitTo)
             insertNodeAt(*targetBlockquote, start);
         else if (!insertNodeBefore(*targetBlockquote, *outerBlock))
@@ -127,10 +127,10 @@ void IndentOutdentCommand::indentIntoBlockquote(const Position& start, const Pos
         startOfContents = positionInParentAfterNode(*targetBlockquote);
     }
     
-    if (startOfContents.deepEquivalent().containerNode() && !startOfContents.deepEquivalent().containerNode()->isDescendantOf(outerBlock.get()) && startOfContents.deepEquivalent().containerNode()->parentNode() != outerBlock->parentNode())
+    if (startOfContents.deepEquivalent().containerNode() && !startOfContents.deepEquivalent().containerNode()->isDescendantOf(outerBlock) && startOfContents.deepEquivalent().containerNode()->parentNode() != outerBlock->parentNode())
         return;
 
-    moveParagraphWithClones(startOfContents, end, targetBlockquote.get(), outerBlock.get());
+    moveParagraphWithClones(startOfContents, end, targetBlockquote, outerBlock);
 }
 
 void IndentOutdentCommand::outdentParagraph()
@@ -138,8 +138,8 @@ void IndentOutdentCommand::outdentParagraph()
     VisiblePosition visibleStartOfParagraph = startOfParagraph(endingSelection().visibleStart());
     VisiblePosition visibleEndOfParagraph = endOfParagraph(visibleStartOfParagraph);
 
-    RefPtr enclosingNode = downcast<HTMLElement>(enclosingNodeOfType(visibleStartOfParagraph.deepEquivalent(), &isListOrIndentBlockquote));
-    if (!enclosingNode || !enclosingNode->parentNode() || !protect(enclosingNode->parentNode())->hasEditableStyle()) // We can't outdent if there is no place to go!
+    auto* enclosingNode = downcast<HTMLElement>(enclosingNodeOfType(visibleStartOfParagraph.deepEquivalent(), &isListOrIndentBlockquote));
+    if (!enclosingNode || !enclosingNode->parentNode() || !enclosingNode->parentNode()->hasEditableStyle()) // We can't outdent if there is no place to go!
         return;
 
     // Use InsertListCommand to remove the selection from the list
@@ -162,21 +162,21 @@ void IndentOutdentCommand::outdentParagraph()
     if (visibleStartOfParagraph == startOfEnclosingBlock &&
         visibleEndOfParagraph == endOfEnclosingBlock) {
         // The blockquote doesn't contain anything outside the paragraph, so it can be totally removed.
-        RefPtr splitPoint = enclosingNode->nextSibling();
+        auto* splitPoint = enclosingNode->nextSibling();
         removeNodePreservingChildren(*enclosingNode);
         // outdentRegion() assumes it is operating on the first paragraph of an enclosing blockquote, but if there are multiply nested blockquotes and we've
         // just removed one, then this assumption isn't true. By splitting the next containing blockquote after this node, we keep this assumption true
         if (splitPoint) {
-            if (RefPtr splitPointParent = dynamicDowncast<Element>(splitPoint->parentNode())) {
+            if (auto* splitPointParent = dynamicDowncast<Element>(splitPoint->parentNode())) {
                 if (splitPointParent->hasTagName(blockquoteTag)
                     && !splitPoint->hasTagName(blockquoteTag)
                     && splitPointParent->parentNode()
-                    && protect(splitPointParent->parentNode())->hasEditableStyle()) // We can't outdent if there is no place to go!
+                    && splitPointParent->parentNode()->hasEditableStyle()) // We can't outdent if there is no place to go!
                     splitElement(*splitPointParent, *splitPoint);
             }
         }
 
-        protect(document())->updateLayoutIgnorePendingStylesheets();
+        document().updateLayoutIgnorePendingStylesheets();
         visibleStartOfParagraph = VisiblePosition(visibleStartOfParagraph.deepEquivalent());
         visibleEndOfParagraph = VisiblePosition(visibleEndOfParagraph.deepEquivalent());
         if (visibleStartOfParagraph.isNotNull() && !isStartOfParagraph(visibleStartOfParagraph))
@@ -187,23 +187,23 @@ void IndentOutdentCommand::outdentParagraph()
         return;
     }
 
-    RefPtr startOfParagraphNode = visibleStartOfParagraph.deepEquivalent().deprecatedNode();
-    RefPtr enclosingBlockFlow = enclosingBlock(startOfParagraphNode.get());
-    RefPtr<Node> splitBlockquoteNode = enclosingNode;
+    auto* startOfParagraphNode = visibleStartOfParagraph.deepEquivalent().deprecatedNode();
+    auto* enclosingBlockFlow = enclosingBlock(startOfParagraphNode);
+    Node* splitBlockquoteNode = enclosingNode;
     if (enclosingBlockFlow != enclosingNode)
         splitBlockquoteNode = splitTreeToNode(*startOfParagraphNode, *enclosingNode, true);
     else {
         // We split the blockquote at where we start outdenting.
-        RefPtr highestInlineNode = highestEnclosingNodeOfType(visibleStartOfParagraph.deepEquivalent(), isInline, EditingBoundaryCrossingRule::CannotCross, enclosingBlockFlow.get());
-        splitElement(*enclosingNode, highestInlineNode ? *highestInlineNode : *protect(visibleStartOfParagraph.deepEquivalent().deprecatedNode()));
+        auto* highestInlineNode = highestEnclosingNodeOfType(visibleStartOfParagraph.deepEquivalent(), isInline, EditingBoundaryCrossingRule::CannotCross, enclosingBlockFlow);
+        splitElement(*enclosingNode, highestInlineNode ? *highestInlineNode : *visibleStartOfParagraph.deepEquivalent().deprecatedNode());
     }
 
-    Ref placeholder = HTMLBRElement::create(document());
-    Ref placeholderWrapper = createDefaultParagraphElement(document());
-    placeholderWrapper->appendChild(placeholder.get());
+    auto& placeholder = HTMLBRElement::create(document());
+    auto& placeholderWrapper = createDefaultParagraphElement(document());
+    placeholderWrapper.appendChild(placeholder);
     insertNodeBefore(placeholderWrapper, *splitBlockquoteNode);
 
-    if (!placeholder->isConnected())
+    if (!placeholder.isConnected())
         return;
     auto visibleStartOfParagraphToMove = startOfParagraph(visibleStartOfParagraph);
     auto visibleEndOfParagraphToMove = endOfParagraph(visibleEndOfParagraph);
@@ -263,7 +263,7 @@ void IndentOutdentCommand::formatSelection(const VisiblePosition& startOfSelecti
         outdentRegion(startOfSelection, endOfSelection);
 }
 
-void IndentOutdentCommand::formatRange(const Position& start, const Position& end, const Position&, RefPtr<Element>& blockquoteForNextIndent)
+void IndentOutdentCommand::formatRange(const Position& start, const Position& end, const Position&, Element*& blockquoteForNextIndent)
 {
     if (tryIndentingAsListItem(start, end))
         blockquoteForNextIndent = nullptr;

@@ -286,7 +286,7 @@ void SVGTextLayoutAlgorithm::collectTextContent()
 
     auto collect = [&](auto& collect, const Layout::ElementBox& elementBox) -> void {
         auto elementIndex = [&] -> std::optional<unsigned> {
-            RefPtr element = textContentElement(elementBox);
+            auto* element = textContentElement(elementBox);
             if (!element)
                 return { };
             m_elements.append({ elementBox, element, contentLength, contentLength, !!svgTextPath(elementBox) });
@@ -483,7 +483,7 @@ void SVGTextLayoutAlgorithm::resolveCharacterPositioning()
             continue;
         }
 
-        RefPtr positioningElement = dynamicDowncast<SVGTextPositioningElement>(element.element);
+        auto* positioningElement = dynamicDowncast<SVGTextPositioningElement>(element.element.get());
         if (!positioningElement)
             continue;
 
@@ -528,7 +528,7 @@ void SVGTextLayoutAlgorithm::resolveCharacterPositioning()
             return reorderedCharacterIndexes.span();
         }();
 
-        auto lengthContext = SVGLengthContext { positioningElement.get() };
+        auto lengthContext = SVGLengthContext { positioningElement };
         unsigned listIndex = 0;
         auto lastRotate = 0.f;
         for (auto index : characterIndexes) {
@@ -722,7 +722,7 @@ void SVGTextLayoutAlgorithm::applyTextLength()
         if (element.isTextPath || element.start == element.end)
             continue;
 
-        auto elementTextLength = textLength(protect(*element.element));
+        auto elementTextLength = textLength(*element.element);
         if (!elementTextLength)
             continue;
 
@@ -840,7 +840,7 @@ static float computeTextPathStartOffset(const RenderSVGTextPath& textPath, float
     if (textPath.usesPathAttribute())
         return offset;
 
-    RefPtr targetElement = textPath.targetElement();
+    auto* targetElement = textPath.targetElement();
     if (!targetElement || !targetElement->hasAttribute(SVGNames::pathLengthAttr))
         return offset;
 
@@ -913,7 +913,7 @@ void SVGTextLayoutAlgorithm::positionOnPaths()
 
         auto pathSpacing = 0.f;
         auto scaling = 1.f;
-        if (auto elementTextLength = textLength(protect(*m_elements[textPath.elementIndex].element))) {
+        if (auto elementTextLength = textLength(*m_elements[textPath.elementIndex].element)) {
             auto advanceIsAdjusted = false;
             if (elementTextLength->lengthAdjust == SVGLengthAdjustSpacing) {
                 if (auto characterCount = typographicCharacterCount(range); characterCount > 1) {

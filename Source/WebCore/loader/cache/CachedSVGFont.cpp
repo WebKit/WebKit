@@ -84,23 +84,24 @@ bool CachedSVGFont::ensureCustomFontData()
         {
             // We may get here during render tree updates when events are forbidden.
             // Frameless document can't run scripts or call back to the client so this is safe.
-            Ref externalSVGDocument = SVGDocument::create(nullptr, m_settings.copyRef(), URL());
+            auto& externalSVGDocument = SVGDocument::create(nullptr, m_settings.copyRef(), URL());
             Ref decoder = TextResourceDecoder::create(TextResourceDecoder::ContentType::XML);
 
             ScriptDisallowedScope::DisableAssertionsInScope disabledScope;
 
-            externalSVGDocument->setMarkupUnsafe(decoder->decodeAndFlush(protect(m_data)->makeContiguous()->span()), { ParserContentPolicy::AllowDeclarativeShadowRoots });
+            externalSVGDocument.setMarkupUnsafe(decoder->decodeAndFlush(protect(m_data)->makeContiguous()->span()), { ParserContentPolicy::AllowDeclarativeShadowRoots });
             sawError = decoder->sawError();
-            m_externalSVGDocument = WTF::move(externalSVGDocument);
+            m_externalSVGDocument = &externalSVGDocument;
         }
 
         if (sawError)
             m_externalSVGDocument = nullptr;
         if (m_externalSVGDocument)
             maybeInitializeExternalSVGFontElement();
-        if (!m_externalSVGFontElement || !firstFontFace())
+        auto* fontElement = m_externalSVGFontElement.get();
+        if (!fontElement || !firstFontFace())
             return false;
-        if (auto convertedFont = convertSVGToOTFFont(Ref { *m_externalSVGFontElement }))
+        if (auto convertedFont = convertSVGToOTFFont(*fontElement))
             lazyInitialize(m_convertedFont, SharedBuffer::create(WTF::move(convertedFont.value())));
         else {
             m_externalSVGDocument = nullptr;
@@ -136,10 +137,11 @@ SVGFontElement* CachedSVGFont::maybeInitializeExternalSVGFontElement()
 
 SVGFontFaceElement* CachedSVGFont::firstFontFace()
 {
-    if (!maybeInitializeExternalSVGFontElement())
+    auto* fontElement = maybeInitializeExternalSVGFontElement();
+    if (!fontElement)
         return nullptr;
 
-    if (auto* firstFontFace = childrenOfType<SVGFontFaceElement>(*m_externalSVGFontElement).first())
+    if (auto* firstFontFace = childrenOfType<SVGFontFaceElement>(*fontElement).first())
         return firstFontFace;
     return nullptr;
 }

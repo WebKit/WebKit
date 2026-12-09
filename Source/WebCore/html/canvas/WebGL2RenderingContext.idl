@@ -61,6 +61,7 @@ typedef (Element or CanvasElementImage) CanvasElementImageSource;
     ActiveDOMObject,
     Conditional=WEBGL,
     EnabledBySetting=WebGLEnabled,
+    GCPartOf=canvasEventTarget,
     GenerateIsReachable=ImplCanvasBase,
     JSCustomMarkFunction,
     DoNotCheckConstants,

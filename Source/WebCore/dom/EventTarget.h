@@ -83,9 +83,11 @@ private:
     EventTargetData m_eventTargetData;
 };
 
-class WEBCORE_EXPORT EventTarget : public ScriptWrappable, public CanMakeWeakPtrWithBitField<EventTarget, WeakPtrFactoryInitialization::Lazy, WeakPtrImplWithEventTargetData> {
+class WEBCORE_EXPORT EventTarget : public CanMakeWeakPtrWithBitField<EventTarget, WeakPtrFactoryInitialization::Lazy, WeakPtrImplWithEventTargetData> {
     WTF_MAKE_TZONE_ALLOCATED(EventTarget);
 public:
+    static constexpr bool allowCompactPointers = false;
+
     NODELETE static Ref<EventTarget> create(ScriptExecutionContext&);
 
     inline void ref(); // Defined in EventTargetInlines.h.
@@ -93,8 +95,6 @@ public:
 
     NODELETE virtual enum EventTargetInterfaceType eventTargetInterface() const = 0;
     virtual ScriptExecutionContext* scriptExecutionContext() const = 0;
-
-    NODELETE virtual WebCoreOpaqueRoot opaqueRoot() const;
 
     NODELETE virtual bool isPaymentRequest() const;
 
@@ -148,14 +148,17 @@ public:
     bool hasEventTargetData() const { return hasEventTargetFlag(EventTargetFlag::HasEventTargetData); }
     bool isNode() const { return hasEventTargetFlag(EventTargetFlag::IsNode); }
 
-    bool isInGCReacheableRefMap() const { return hasEventTargetFlag(EventTargetFlag::IsInGCReachableRefMap); }
-    void setIsInGCReacheableRefMap(bool flag) { setEventTargetFlag(EventTargetFlag::IsInGCReachableRefMap, flag); }
-
     bool hasValidQuerySelectorResults() const { return hasEventTargetFlag(EventTargetFlag::HasValidQuerySelectorResults); }
     void setHasValidQuerySelectorResults(bool flag) { setEventTargetFlag(EventTargetFlag::HasValidQuerySelectorResults, flag); }
 
     bool hasInternalTouchEventHandling() const { return hasEventTargetFlag(EventTargetFlag::HasInternalTouchEventHandling); }
     void setHasInternalTouchEventHandling(bool flag) { setEventTargetFlag(EventTargetFlag::HasInternalTouchEventHandling, flag); }
+
+    bool isGCAllocatedEventTarget() const;
+
+    ScriptWrappable* scriptWrappable();
+
+    void weakPtrFactoryDidCreateImpl() const;
 
 protected:
     enum ConstructNodeTag { ConstructNode };
@@ -167,11 +170,14 @@ protected:
 
     virtual ~EventTarget();
 
+    virtual void gcAllocatedEventTargetDidCreateWeakPtrImpl() const;
+    void nodeDidCreateWeakPtrImpl() const;
+
     // Flags for ownership & relationship.
     enum class EventTargetFlag : uint16_t {
         HasEventTargetData = 1 << 0,
         IsNode = 1 << 1,
-        IsInGCReachableRefMap = 1 << 2,
+        IsGCAllocatedNonNode = 1 << 3,
         // Node bits
         IsConnected = 1 << 3,
         IsInShadowTree = 1 << 4,
@@ -207,6 +213,7 @@ private:
 
     void fireEventListeners(Event&, EventInvokePhase);
     void innerInvokeEventListeners(Event&, EventListenerVector, EventInvokePhase);
+    void writeBarrierAfterListenerStoreIfGCAllocated();
 };
 
 inline void EventTarget::setEventTargetFlag(EventTargetFlag flag, bool value)
@@ -215,6 +222,33 @@ inline void EventTarget::setEventTargetFlag(EventTargetFlag flag, bool value)
     flags.set(flag, value);
     weakPtrFactory().setBitfield(flags.toRaw());
 }
+
+inline bool EventTarget::isGCAllocatedEventTarget() const
+{
+    auto bits = weakPtrFactory().bitfield();
+    return (bits & std::to_underlying(EventTargetFlag::IsNode)) || (bits & std::to_underlying(EventTargetFlag::IsGCAllocatedNonNode));
+}
+
+inline void EventTarget::weakPtrFactoryDidCreateImpl() const
+{
+    if (isNode()) {
+        nodeDidCreateWeakPtrImpl();
+        return;
+    }
+    if (isGCAllocatedEventTarget()) [[unlikely]]
+        gcAllocatedEventTargetDidCreateWeakPtrImpl();
+}
+
+inline void EventTarget::gcAllocatedEventTargetDidCreateWeakPtrImpl() const
+{
+}
+
+class WEBCORE_EXPORT ScriptWrappableEventTarget : public EventTarget, public ScriptWrappable {
+    WTF_MAKE_TZONE_ALLOCATED(ScriptWrappableEventTarget);
+protected:
+    ScriptWrappableEventTarget() = default;
+    virtual ~ScriptWrappableEventTarget();
+};
 
 } // namespace WebCore
 

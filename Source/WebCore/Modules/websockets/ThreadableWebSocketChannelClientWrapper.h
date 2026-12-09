@@ -30,6 +30,7 @@
 
 #pragma once
 
+#include "GCWeak.h"
 #include "ScriptExecutionContext.h"
 #include "ThreadableWebSocketChannel.h"
 #include "WebSocketChannelClient.h"
@@ -81,7 +82,7 @@ private:
 
     void processPendingTasks();
 
-    WeakPtr<ScriptExecutionContext> m_context;
+    GCWeak<ScriptExecutionContext> m_context;
     ThreadSafeWeakPtr<WebSocketChannelClient> m_client;
     RefPtr<WorkerThreadableWebSocketChannel::Peer> m_peer;
     bool m_failedWebSocketChannelCreation;

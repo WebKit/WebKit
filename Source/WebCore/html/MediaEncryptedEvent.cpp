@@ -31,12 +31,13 @@
 
 #if ENABLE(ENCRYPTED_MEDIA)
 
+#include "JSMediaEncryptedEvent.h"
 #include "NotImplemented.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(MediaEncryptedEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(MediaEncryptedEvent);
 
 MediaEncryptedEvent::MediaEncryptedEvent(const AtomString& type, const MediaEncryptedEventInit& initializer, IsTrusted isTrusted)
     : Event(EventInterfaceType::MediaEncryptedEvent, type, initializer, isTrusted)

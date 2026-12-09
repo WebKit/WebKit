@@ -33,25 +33,25 @@ namespace WebCore {
 class IndentOutdentCommand : public ApplyBlockElementCommand {
 public:
     enum class IndentType : uint8_t { Indent, Outdent };
-    static Ref<IndentOutdentCommand> create(Ref<Document>&& document, IndentType type)
+    static Ref<IndentOutdentCommand> create(Document& document, IndentType type)
     {
-        return adoptRef(*new IndentOutdentCommand(WTF::move(document), type));
+        return adoptRef(*new IndentOutdentCommand(document, type));
     }
 
     bool preservesTypingStyle() const override { return true; }
 
 private:
-    IndentOutdentCommand(Ref<Document>&&, IndentType);
+    IndentOutdentCommand(Document&, IndentType);
 
     EditAction editingAction() const override { return m_typeOfAction == IndentType::Indent ? EditAction::Indent : EditAction::Outdent; }
 
     void outdentRegion(const VisiblePosition&, const VisiblePosition&);
     void outdentParagraph();
     bool tryIndentingAsListItem(const Position&, const Position&);
-    void indentIntoBlockquote(const Position&, const Position&, RefPtr<Element>&);
+    void indentIntoBlockquote(const Position&, const Position&, Element*&);
 
     void formatSelection(const VisiblePosition& startOfSelection, const VisiblePosition& endOfSelection) override;
-    void formatRange(const Position& start, const Position& end, const Position& endOfSelection, RefPtr<Element>& blockquoteForNextIndent) override;
+    void formatRange(const Position& start, const Position& end, const Position& endOfSelection, Element*& blockquoteForNextIndent) override;
 
     IndentType m_typeOfAction;
 };

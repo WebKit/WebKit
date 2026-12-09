@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include <WebCore/GCPersistent.h>
 #include <WebCore/HTMLInputElement.h>
 #include <wtf/TZoneMalloc.h>
 
@@ -33,15 +34,15 @@ namespace WebCore {
 class AutofillElements {
     WTF_MAKE_TZONE_ALLOCATED(AutofillElements);
 public:
-    WEBCORE_EXPORT static std::optional<AutofillElements> computeAutofillElements(Ref<HTMLInputElement>);
+    WEBCORE_EXPORT static std::optional<AutofillElements> computeAutofillElements(HTMLInputElement&);
     WEBCORE_EXPORT void autofill(const String&, const String&);
 
     const HTMLInputElement* username() const LIFETIME_BOUND { return m_username.get(); }
 private:
-    AutofillElements(RefPtr<HTMLInputElement>&&, RefPtr<HTMLInputElement>&&, RefPtr<HTMLInputElement>&&);
-    const RefPtr<HTMLInputElement> m_username;
-    const RefPtr<HTMLInputElement> m_password;
-    const RefPtr<HTMLInputElement> m_secondPassword;
+    AutofillElements(HTMLInputElement*, HTMLInputElement*, HTMLInputElement*);
+    const GCPersistent<HTMLInputElement> m_username;
+    const GCPersistent<HTMLInputElement> m_password;
+    const GCPersistent<HTMLInputElement> m_secondPassword;
 };
 
 } // namespace WebCore

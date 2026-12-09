@@ -29,7 +29,7 @@
 #include "PseudoElementIdentifier.h"
 #include <wtf/CheckedPtr.h>
 #include <wtf/CheckedRef.h>
-#include <wtf/Ref.h>
+#include <wtf/ForbidHeapAllocation.h>
 
 namespace WebCore {
 
@@ -41,12 +41,14 @@ namespace Style {
 class ComputedStyle;
 
 struct ExtractorState {
+    WTF_FORBID_HEAP_ALLOCATION;
+public:
     enum class PropertyValueType : bool { Resolved, Computed };
     PropertyValueType valueType;
 
     const CheckedRef<const Style::ComputedStyle> style;
 
-    const Ref<Element> element;
+    Element& element;
     const std::optional<Style::PseudoElementIdentifier>& pseudoElementIdentifier;
 
     const CheckedPtr<const RenderElement> renderer;

@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html>
+<body>
+<style>
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+#styled { animation: fade 100s linear; }
+iframe { width: 10px; height: 10px; }
+</style>
+<div id="target"></div>
+<div id="styled"></div>
+<script src="../../../resources/js-test.js"></script>
+<script src="resources/removed-frames.js"></script>
+<script>
+description("GC-allocated WebAnimation, CSSAnimation and CSSTransition: identity and expandos, pending activity, timelines that do not keep animations alive, animation events that trace their animation, and no document leaks through exposed animations.");
+jsTestIsAsync = true;
+
+var target = document.getElementById("target");
+var styled = document.getElementById("styled");
+
+target.animate([{ opacity: 0 }, { opacity: 1 }], 100000).expando = "script animation";
+gc();
+gc();
+shouldBeEqualToString("target.getAnimations()[0].expando", "script animation");
+shouldBeEqualToString("target.getAnimations()[0].constructor.name", "Animation");
+
+styled.getAnimations()[0].expando = "css animation";
+gc();
+gc();
+shouldBeEqualToString("styled.getAnimations()[0].constructor.name", "CSSAnimation");
+shouldBeEqualToString("styled.getAnimations()[0].expando", "css animation");
+shouldBeEqualToString("styled.getAnimations()[0].animationName", "fade");
+
+var animation = new Animation(new KeyframeEffect(target, [{ opacity: 0 }, { opacity: 1 }], 1000), document.timeline);
+var listenerCalls = 0;
+animation.addEventListener("cancel", () => ++listenerCalls);
+animation.oncancel = () => ++listenerCalls;
+shouldBeTrue("animation.dispatchEvent(new Event('cancel'))");
+shouldBe("listenerCalls", "2");
+animation = null;
+
+var finishedRef;
+var finishedPromise = new Promise(resolve => {
+    var animation = new Animation(new KeyframeEffect(null, [], 50), document.timeline);
+    animation.onfinish = (event) => resolve(event.target.id);
+    animation.id = "target-less";
+    animation.play();
+    finishedRef = new WeakRef(animation);
+});
+
+var runningRef = (function() {
+    var animation = new Animation(new KeyframeEffect(null, [], 100000), document.timeline);
+    animation.play();
+    return new WeakRef(animation);
+})();
+
+var eventCycleRef = (function() {
+    var animation = target.animate([{ opacity: 0 }, { opacity: 1 }], 100000);
+    animation.oncancel = (event) => { event.target.lastEvent = event; };
+    animation.cancel();
+    return new WeakRef(animation);
+})();
+
+async function collect(isDone)
+{
+    for (var i = 0; i < 40; ++i) {
+        gc();
+        await new Promise(resolve => setTimeout(resolve, 10));
+        if (i >= 20 && isDone())
+            return;
+    }
+}
+
+var frameDocumentIdentifiers;
+async function runAsyncTests()
+{
+    window.finishedId = await finishedPromise;
+    shouldBeEqualToString("finishedId", "target-less");
+
+    await collect(() => true);
+    shouldBeUndefined("eventCycleRef.deref()");
+    shouldBeUndefined("finishedRef.deref()");
+
+    await collect(() => false);
+    window.runningAnimation = runningRef.deref();
+    shouldBeEqualToString("runningAnimation ? runningAnimation.playState : 'collected'", "running");
+    runningAnimation.cancel();
+    window.runningAnimation = null;
+    await collect(() => true);
+    shouldBeUndefined("runningRef.deref()");
+
+    frameDocumentIdentifiers = await loadAndRemoveFrames("resources/web-animation-frame.html", async frame => {
+        while (frame.contentDocument.body.dataset.done != "yes")
+            await new Promise(resolve => setTimeout(resolve, 10));
+    });
+    await collectRemovedFrameDocuments(frameDocumentIdentifiers);
+    shouldBeTrue("aliveDocumentCount(frameDocumentIdentifiers) <= removedFramesAllowedToSurvive");
+
+    shouldBeEqualToString("target.getAnimations()[0].expando", "script animation");
+    shouldBeEqualToString("styled.getAnimations()[0].expando", "css animation");
+    finishJSTest();
+}
+
+runAsyncTests();
+</script>
+</body>
+</html>

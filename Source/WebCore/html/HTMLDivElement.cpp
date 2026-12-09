@@ -26,11 +26,12 @@
 #include "CSSPropertyNames.h"
 #include "CSSValueKeywords.h"
 #include "HTMLNames.h"
+#include "JSHTMLDivElement.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLDivElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLDivElement);
 
 using namespace HTMLNames;
 
@@ -45,14 +46,14 @@ HTMLDivElement::HTMLDivElement(const QualifiedName& tagName, Document& document,
     ASSERT(hasTagName(divTag));
 }
 
-Ref<HTMLDivElement> HTMLDivElement::create(Document& document)
+HTMLDivElement& HTMLDivElement::create(Document& document)
 {
-    return adoptRef(*new HTMLDivElement(divTag, document));
+    return *new HTMLDivElement(divTag, document);
 }
 
-Ref<HTMLDivElement> HTMLDivElement::create(const QualifiedName& tagName, Document& document)
+HTMLDivElement& HTMLDivElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new HTMLDivElement(tagName, document));
+    return *new HTMLDivElement(tagName, document);
 }
 
 void HTMLDivElement::collectPresentationalHintsForAttribute(const QualifiedName& name, const AtomString& value, MutableStyleProperties& style)

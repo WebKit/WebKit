@@ -141,7 +141,7 @@ void PageAgentProxy::loadEventFired(LocalFrame& frame)
 void PageAgentProxy::frameNavigated(LocalFrame& frame)
 {
     auto frameID = frame.frameID();
-    RefPtr document = frame.document();
+    auto* document = frame.document();
     if (!document)
         return;
 
@@ -154,7 +154,7 @@ void PageAgentProxy::frameNavigated(LocalFrame& frame)
         parentFrameID = parentFrame->frameID();
 
     String name;
-    if (RefPtr ownerElement = frame.ownerElement()) {
+    if (auto* ownerElement = frame.ownerElement()) {
         name = ownerElement->getNameAttribute();
         if (name.isEmpty())
             name = ownerElement->attributeWithoutSynchronization(WebCore::HTMLNames::idAttr);
@@ -193,7 +193,7 @@ void PageAgentProxy::frameDetached(LocalFrame& frame)
 
 void PageAgentProxy::navigatedWithinDocument(LocalFrame& frame)
 {
-    RefPtr document = frame.document();
+    auto* document = frame.document();
     if (!document)
         return;
 

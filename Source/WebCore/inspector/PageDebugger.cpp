@@ -200,13 +200,13 @@ void PageDebugger::setJavaScriptPaused(LocalFrame& frame, bool paused)
     frame.script().setPaused(paused);
 
     ASSERT(frame.document());
-    Ref document = *frame.document();
+    auto& document = *frame.document();
     if (paused) {
-        document->suspendScriptedAnimationControllerCallbacks();
-        document->suspendActiveDOMObjects(ReasonForSuspension::JavaScriptDebuggerPaused);
+        document.suspendScriptedAnimationControllerCallbacks();
+        document.suspendActiveDOMObjects(ReasonForSuspension::JavaScriptDebuggerPaused);
     } else {
-        document->resumeActiveDOMObjects(ReasonForSuspension::JavaScriptDebuggerPaused);
-        document->resumeScriptedAnimationControllerCallbacks();
+        document.resumeActiveDOMObjects(ReasonForSuspension::JavaScriptDebuggerPaused);
+        document.resumeScriptedAnimationControllerCallbacks();
     }
 }
 

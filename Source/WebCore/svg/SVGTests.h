@@ -21,6 +21,7 @@
 
 #pragma once
 
+#include <WebCore/GCOwnedRef.h>
 #include <wtf/RobinHoodHashSet.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/WeakRef.h>
@@ -75,7 +76,7 @@ protected:
     SVGTests(SVGElement* contextElement);
 
 private:
-    WeakRef<SVGElement, WeakPtrImplWithEventTargetData> m_contextElement;
+    SUPPRESS_UNTRACED_GC_MEMBER GCOwnedRef<SVGElement> m_contextElement;
 };
 
 } // namespace WebCore

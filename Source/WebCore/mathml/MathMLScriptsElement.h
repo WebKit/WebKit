@@ -32,10 +32,9 @@
 namespace WebCore {
 
 class MathMLScriptsElement : public MathMLRowElement {
-    WTF_MAKE_TZONE_ALLOCATED(MathMLScriptsElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(MathMLScriptsElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(MathMLScriptsElement);
 public:
-    static Ref<MathMLScriptsElement> create(const QualifiedName& tagName, Document&);
+    static MathMLScriptsElement& create(const QualifiedName& tagName, Document&);
 
     enum class ScriptType { Sub, Super, SubSup, Multiscripts, Under, Over, UnderOver };
     ScriptType scriptType() const { return m_scriptType; }

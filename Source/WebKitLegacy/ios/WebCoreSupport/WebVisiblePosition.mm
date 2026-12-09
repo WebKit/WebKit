@@ -407,12 +407,12 @@ static inline SelectionDirection toSelectionDirection(WebTextAdjustmentDirection
     *alternatives = nil;
 
     auto position = [self _visiblePosition];
-    RefPtr node = position.deepEquivalent().anchorNode();
+    auto* node = position.deepEquivalent().anchorNode();
     if (!node)
         return nil;
 
     unsigned offset = position.deepEquivalent().deprecatedEditingOffset();
-    for (auto& marker : protect(protect(node->document())->markers())->markersFor(*node, DocumentMarkerType::DictationPhraseWithAlternatives)) {
+    for (auto& marker : protect(node->document().markers())->markersFor(*node, DocumentMarkerType::DictationPhraseWithAlternatives)) {
         if (marker->startOffset() <= offset && marker->endOffset() >= offset) {
             *alternatives = createNSArray(std::get<Vector<String>>(marker->data())).autorelease();
             return kit(makeSimpleRange(*node, *marker));
@@ -424,12 +424,12 @@ static inline SelectionDirection toSelectionDirection(WebTextAdjustmentDirection
 - (DOMRange *)enclosingRangeWithCorrectionIndicator
 {
     auto position = [self _visiblePosition];
-    RefPtr node = position.deepEquivalent().anchorNode();
+    auto* node = position.deepEquivalent().anchorNode();
     if (!node)
         return nil;
 
     unsigned offset = position.deepEquivalent().deprecatedEditingOffset();
-    for (auto& marker : protect(protect(node->document())->markers())->markersFor(*node, DocumentMarkerType::Spelling)) {
+    for (auto& marker : protect(node->document().markers())->markersFor(*node, DocumentMarkerType::Spelling)) {
         if (marker->startOffset() <= offset && marker->endOffset() >= offset)
             return kit(makeSimpleRange(*node, *marker));
     }
@@ -452,14 +452,14 @@ static inline SelectionDirection toSelectionDirection(WebTextAdjustmentDirection
 
 - (WebVisiblePosition *)startPosition
 {
-    Ref range = *core(self);
-    return [WebVisiblePosition _wrapVisiblePosition:makeDeprecatedLegacyPosition(&range->startContainer(), range->startOffset())];
+    auto& range = *core(self);
+    return [WebVisiblePosition _wrapVisiblePosition:makeDeprecatedLegacyPosition(&range.startContainer(), range.startOffset())];
 }
 
 - (WebVisiblePosition *)endPosition
 {
-    Ref range = *core(self);
-    return [WebVisiblePosition _wrapVisiblePosition:makeDeprecatedLegacyPosition(&range->endContainer(), range->endOffset())];
+    auto& range = *core(self);
+    return [WebVisiblePosition _wrapVisiblePosition:makeDeprecatedLegacyPosition(&range.endContainer(), range.endOffset())];
 }
 
 - (DOMRange *)enclosingWordRange
@@ -495,18 +495,18 @@ static inline SelectionDirection toSelectionDirection(WebTextAdjustmentDirection
 - (WebVisiblePosition *)startPosition
 {
     // When in editable content, we need to calculate the startPosition from the beginning of the editable area.
-    Ref node = *core(self);
-    if (node->isContentEditable())
-        return [WebVisiblePosition _wrapVisiblePosition:startOfEditableContent(VisiblePosition(makeDeprecatedLegacyPosition(node.ptr(), 0)))];
+    auto& node = *core(self);
+    if (node.isContentEditable())
+        return [WebVisiblePosition _wrapVisiblePosition:startOfEditableContent(VisiblePosition(makeDeprecatedLegacyPosition(&node, 0)))];
     return [[self rangeOfContents] startPosition];
 }
 
 - (WebVisiblePosition *)endPosition
 {
     // When in editable content, we need to calculate the endPosition from the end of the editable area.
-    Ref node = *core(self);
-    if (node->isContentEditable())
-        return [WebVisiblePosition _wrapVisiblePosition:endOfEditableContent(VisiblePosition(makeDeprecatedLegacyPosition(node.ptr(), 0)))];
+    auto& node = *core(self);
+    if (node.isContentEditable())
+        return [WebVisiblePosition _wrapVisiblePosition:endOfEditableContent(VisiblePosition(makeDeprecatedLegacyPosition(&node, 0)))];
     return [[self rangeOfContents] endPosition];
 }
 
@@ -516,24 +516,24 @@ static inline SelectionDirection toSelectionDirection(WebTextAdjustmentDirection
 
 - (WebVisiblePosition *)startPosition
 {
-    RefPtr node = core(self);
+    auto* node = core(self);
     CheckedPtr object = node->renderer();
     if (!is<RenderTextControl>(object))
         return [super startPosition];
     
-    VisiblePosition visiblePosition = protect(downcast<RenderTextControl>(*object).textFormControlElement())->visiblePositionForIndex(0);
+    VisiblePosition visiblePosition = downcast<RenderTextControl>(*object).textFormControlElement().visiblePositionForIndex(0);
     return [WebVisiblePosition _wrapVisiblePosition:visiblePosition];
 }
 
 - (WebVisiblePosition *)endPosition
 {
-    RefPtr node = core(self);
+    auto* node = core(self);
     CheckedPtr object = node->renderer();
     if (!is<RenderTextControl>(object))
         return [super endPosition];
     
-    Ref textFormControlElement = downcast<RenderTextControl>(*object).textFormControlElement();
-    VisiblePosition visiblePosition = textFormControlElement->visiblePositionForIndex(textFormControlElement->value()->length());
+    auto& textFormControlElement = downcast<RenderTextControl>(*object).textFormControlElement();
+    VisiblePosition visiblePosition = textFormControlElement.visiblePositionForIndex(textFormControlElement.value()->length());
     return [WebVisiblePosition _wrapVisiblePosition:visiblePosition];
 }
 
@@ -543,24 +543,24 @@ static inline SelectionDirection toSelectionDirection(WebTextAdjustmentDirection
 
 - (WebVisiblePosition *)startPosition
 {
-    RefPtr node = core(self);
+    auto* node = core(self);
     CheckedPtr object = node->renderer();
     if (!object) 
         return [super startPosition];
     
-    VisiblePosition visiblePosition = protect(downcast<RenderTextControl>(*object).textFormControlElement())->visiblePositionForIndex(0);
+    VisiblePosition visiblePosition = downcast<RenderTextControl>(*object).textFormControlElement().visiblePositionForIndex(0);
     return [WebVisiblePosition _wrapVisiblePosition:visiblePosition];
 }
 
 - (WebVisiblePosition *)endPosition
 {
-    RefPtr node = core(self);
+    auto* node = core(self);
     CheckedPtr object = node->renderer();
     if (!object) 
         return [super endPosition];
     
-    Ref textFormControlElement = downcast<RenderTextControl>(*object).textFormControlElement();
-    VisiblePosition visiblePosition = textFormControlElement->visiblePositionForIndex(textFormControlElement->value()->length());
+    auto& textFormControlElement = downcast<RenderTextControl>(*object).textFormControlElement();
+    VisiblePosition visiblePosition = textFormControlElement.visiblePositionForIndex(textFormControlElement.value()->length());
     return [WebVisiblePosition _wrapVisiblePosition:visiblePosition];
 }
 

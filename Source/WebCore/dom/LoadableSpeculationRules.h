@@ -30,6 +30,7 @@
 #include "FetchOptionsDestination.h"
 #include "ResourceLoaderOptions.h"
 #include "ResourceRequest.h"
+#include <WebCore/GCWeak.h>
 #include <wtf/FastMalloc.h>
 #include <wtf/RefCounted.h>
 #include <wtf/URL.h>
@@ -61,7 +62,7 @@ private:
     RefPtr<CachedScript> requestSpeculationRules(Document&, const URL& sourceURL);
 
     CachedResourceHandle<CachedScript> m_cachedScript;
-    WeakPtr<Document, WeakPtrImplWithEventTargetData> m_document;
+    GCWeak<Document, WeakPtrImplWithEventTargetData> m_document;
     URL m_url;
 };
 

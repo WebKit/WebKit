@@ -32,6 +32,7 @@
 #include <WebCore/CachedResourceHandle.h>
 #include <WebCore/ContextDestructionObserver.h>
 #include <WebCore/FetchOptions.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/PlatformMediaResourceLoader.h>
 #include <WebCore/ResourceResponse.h>
 #include <wtf/Atomics.h>
@@ -85,8 +86,8 @@ private:
 
     void contextDestroyed() final;
 
-    WeakPtr<Document, WeakPtrImplWithEventTargetData> m_document WTF_GUARDED_BY_CAPABILITY(mainThread);
-    WeakPtr<Element, WeakPtrImplWithEventTargetData> m_element WTF_GUARDED_BY_CAPABILITY(mainThread);
+    GCWeak<Document, WeakPtrImplWithEventTargetData> m_document WTF_GUARDED_BY_CAPABILITY(mainThread);
+    GCWeak<Element, WeakPtrImplWithEventTargetData> m_element WTF_GUARDED_BY_CAPABILITY(mainThread);
     String m_crossOriginMode WTF_GUARDED_BY_CAPABILITY(mainThread);
     ThreadSafeWeakHashSet<MediaResource> m_resources WTF_GUARDED_BY_CAPABILITY(mainThread);
     Vector<ResourceResponse> m_responsesForTesting WTF_GUARDED_BY_CAPABILITY(mainThread);

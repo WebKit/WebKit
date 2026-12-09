@@ -33,6 +33,7 @@
 #include "Event.h"
 #include "EventNames.h"
 #include "EventTargetInlines.h"
+#include "JSAbortSignal.h"
 #include "JSDOMException.h"
 #include "JSValueInWrappedObjectInlines.h"
 #include "ScriptExecutionContext.h"
@@ -40,6 +41,7 @@
 #include "WebCoreOpaqueRoot.h"
 #include <JavaScriptCore/Exception.h>
 #include <JavaScriptCore/JSCast.h>
+#include <wtf/Scope.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
@@ -57,7 +59,10 @@ Ref<AbortSignal> AbortSignal::abort(JSDOMGlobalObject& globalObject, ScriptExecu
     ASSERT(reason);
     if (reason.isUndefined())
         reason = toJS(&globalObject, &globalObject, DOMException::create(ExceptionCode::AbortError));
-    return adoptRef(*new AbortSignal(globalObject, &context, Aborted::Yes, reason));
+    Ref signal = adoptRef(*new AbortSignal(&context, Aborted::Yes));
+    auto* wrapper = toJS(&globalObject, &globalObject, signal.get()).asCell();
+    signal->m_reason.set(globalObject, wrapper, reason);
+    return signal;
 }
 
 // https://dom.spec.whatwg.org/#dom-abortsignal-timeout
@@ -65,15 +70,17 @@ Ref<AbortSignal> AbortSignal::timeout(ScriptExecutionContext& context, uint64_t 
 {
     Ref signal = AbortSignal::create(&context);
     signal->setHasActiveTimeoutTimer(true);
-    auto action = [signal](ScriptExecutionContext& context) mutable {
+    auto clearActiveTimeoutTimer = makeScopeExit([signal] {
         signal->setHasActiveTimeoutTimer(false);
-
+    });
+    auto action = [signal, clearActiveTimeoutTimer = WTF::move(clearActiveTimeoutTimer)](ScriptExecutionContext& context) {
         auto* globalObject = downcast<JSDOMGlobalObject>(context.globalObject());
         if (!globalObject)
             return;
 
         JSC::JSLockHolder locker(globalObject->vm());
         signal->signalAbort(toJS(globalObject, globalObject, DOMException::create(ExceptionCode::TimeoutError)));
+        signal->setHasActiveTimeoutTimer(false);
     };
     DOMTimer::install(context, WTF::move(action), Seconds::fromMilliseconds(milliseconds), DOMTimer::Type::SingleShot);
     return signal;
@@ -100,13 +107,6 @@ Ref<AbortSignal> AbortSignal::any(ScriptExecutionContext& context, const Vector<
 
 AbortSignal::AbortSignal(ScriptExecutionContext* context, Aborted aborted)
     : ContextDestructionObserver(context)
-    , m_aborted(aborted == Aborted::Yes)
-{
-}
-
-AbortSignal::AbortSignal(JSC::JSGlobalObject& globalObject, ScriptExecutionContext* context, Aborted aborted, JSC::JSValue reason)
-    : ContextDestructionObserver(context)
-    , m_reason(globalObject, reason)
     , m_aborted(aborted == Aborted::Yes)
 {
 }
@@ -174,6 +174,7 @@ void AbortSignal::signalAbort(JSC::JSValue reason)
 void AbortSignal::markAborted(JSC::JSGlobalObject& globalObject, JSC::JSValue reason)
 {
     m_aborted = true;
+    m_hasPendingAbortSteps = true;
     m_sourceSignals.clear();
 
     ASSERT(reason);
@@ -195,6 +196,8 @@ void AbortSignal::runAbortSteps()
 
     // 3. Fire an event named abort at signal.
     dispatchEvent(Event::create(eventNames().abortEvent, Event::CanBubble::No, Event::IsCancelable::No));
+
+    m_hasPendingAbortSteps = false;
 }
 
 // https://dom.spec.whatwg.org/#abortsignal-follow

@@ -168,11 +168,11 @@ void BlendingKeyframes::fillImplicitKeyframes(const KeyframeEffect& effect, cons
         return;
 
     ASSERT(effect.target());
-    Ref element = *effect.target();
-    if (!element->isConnected())
+    auto& element = *effect.target();
+    if (!element.isConnected())
         return;
 
-    Ref styleResolver = element->styleResolver();
+    Ref styleResolver = element.styleResolver();
 
     // We need to establish which properties are implicit for 0% and 100%.
     // We start each list off with the full list of properties, and see if
@@ -193,7 +193,7 @@ void BlendingKeyframes::fillImplicitKeyframes(const KeyframeEffect& effect, cons
         if (!timingFunction)
             return true;
 
-        if (RefPtr cssAnimation = dynamicDowncast<CSSAnimation>(effect.animation())) {
+        if (auto* cssAnimation = dynamicDowncast<CSSAnimation>(effect.animation())) {
             auto animationWideTimingFunction = cssAnimation->backingStyleAnimation().defaultTimingFunctionForKeyframes();
             // If we're dealing with a CSS Animation and if that CSS Animation's backing animation
             // has a default timing function set, then if that keyframe's timing function matches,
@@ -233,7 +233,7 @@ void BlendingKeyframes::fillImplicitKeyframes(const KeyframeEffect& effect, cons
 
         // Otherwise we create a new keyframe.
         BlendingKeyframe blendingKeyframe(percentageOffset, { nullptr });
-        blendingKeyframe.setStyle(styleResolver->styleForKeyframe(element.get(), underlyingStyle, { nullptr }, keyframeRule, blendingKeyframe));
+        blendingKeyframe.setStyle(styleResolver->styleForKeyframe(element, underlyingStyle, { nullptr }, keyframeRule, blendingKeyframe));
         for (auto property : implicitProperties)
             blendingKeyframe.addProperty(property);
         // Step 2 of https://drafts.csswg.org/css-animations-2/#keyframes defines the

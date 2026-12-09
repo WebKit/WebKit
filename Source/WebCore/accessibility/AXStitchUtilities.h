@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "GCPersistent.h"
 #include <wtf/Ref.h>
 #include <wtf/WeakPtr.h>
 
@@ -38,7 +39,7 @@ class RenderObject;
 struct StitchingContext {
     explicit StitchingContext(const AccessibilityNodeObject&);
 
-    RefPtr<ContainerNode> lastStitchBreakingAncestor { nullptr };
+    GCPersistent<ContainerNode> lastStitchBreakingAncestor { nullptr };
     SingleThreadWeakPtr<RenderObject> lastRenderer { nullptr };
     RefPtr<const AccessibilityNodeObject> containingBlockFlowObject { nullptr };
 };

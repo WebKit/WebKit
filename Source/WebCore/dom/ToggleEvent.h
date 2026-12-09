@@ -27,27 +27,32 @@
 
 #include "Event.h"
 #include "EventInit.h"
+#include "GCPersistent.h"
 
 namespace WebCore {
 
 class Element;
 
 class ToggleEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(ToggleEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(ToggleEvent);
 public:
     struct Init : EventInit {
         String oldState;
         String newState;
-        RefPtr<Element> source;
+        GCPersistent<Element> source;
     };
 
-    static Ref<ToggleEvent> create(const AtomString& type, const Init&, Event::IsCancelable);
-    static Ref<ToggleEvent> create(const AtomString& type, const Init&);
-    static Ref<ToggleEvent> createForBindings();
+    static ToggleEvent& create(const AtomString& type, const Init&, Event::IsCancelable);
+    static ToggleEvent& create(const AtomString& type, const Init&);
+    static ToggleEvent& createForBindings();
 
     String oldState() const { return m_oldState; }
     String newState() const { return m_newState; }
-    RefPtr<Element> source() const;
+    Element* source() const;
+
+    ~ToggleEvent();
+
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
 
 private:
     ToggleEvent();
@@ -56,8 +61,15 @@ private:
 
     String m_oldState;
     String m_newState;
-    const RefPtr<Element> m_source;
+    GCMember<Element> m_source;
 };
+
+template<typename Visitor>
+void ToggleEvent::visitGCMembers(Visitor& visitor) const
+{
+    Event::visitGCMembers(visitor);
+    m_source.visit(visitor, *this);
+}
 
 } // namespace WebCore
 

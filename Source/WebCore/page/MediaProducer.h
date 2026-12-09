@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include <WebCore/GCObject.h>
 #include <wtf/AbstractRefCountedAndCanMakeWeakPtr.h>
 #include <wtf/OptionSet.h>
 #include <wtf/Platform.h>
@@ -87,6 +88,7 @@ using MediaProducerMutedStateFlags = OptionSet<MediaProducerMutedState>;
 
 class MediaProducer : public AbstractRefCountedAndCanMakeWeakPtr<MediaProducer> {
 public:
+    void weakPtrFactoryDidCreateImpl() const { gcWeakPtrBaseDidCreateImpl(*this); }
     using MediaState = MediaProducerMediaState;
     using MutedState = MediaProducerMutedState;
     using MediaStateFlags = MediaProducerMediaStateFlags;

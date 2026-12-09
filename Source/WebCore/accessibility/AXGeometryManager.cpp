@@ -163,7 +163,7 @@ void AXGeometryManager::scheduleRenderingUpdate()
     if (!cache)
         return;
 
-    RefPtr document = cache->document();
+    auto* document = cache->document();
     if (!document)
         return;
 

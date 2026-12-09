@@ -183,14 +183,14 @@ static inline DatabaseGUID guidForOriginAndName(const String& origin, const Stri
 
 Database::Database(DatabaseContext& context, const String& name, const String& expectedVersion, const String& displayName, unsigned long long estimatedSize)
     : m_document(*context.document())
-    , m_contextThreadSecurityOrigin(protect(protect(m_document)->securityOrigin())->isolatedCopy())
-    , m_databaseThreadSecurityOrigin(protect(protect(m_document)->securityOrigin())->isolatedCopy())
+    , m_contextThreadSecurityOrigin(protect(context.document()->securityOrigin())->isolatedCopy())
+    , m_databaseThreadSecurityOrigin(protect(context.document()->securityOrigin())->isolatedCopy())
     , m_databaseContext(context)
     , m_name(name.isNull() ? emptyString() : name)
     , m_expectedVersion(expectedVersion)
     , m_displayName(displayName)
     , m_estimatedSize(estimatedSize)
-    , m_filename(DatabaseManager::singleton().fullPathForDatabase(protect(protect(m_document)->securityOrigin()), m_name))
+    , m_filename(DatabaseManager::singleton().fullPathForDatabase(protect(context.document()->securityOrigin()), m_name))
     , m_sqliteDatabase(makeUniqueRef<SQLiteDatabase>())
     , m_databaseAuthorizer(DatabaseAuthorizer::create(unqualifiedInfoTableName))
 {
@@ -205,6 +205,11 @@ Database::Database(DatabaseContext& context, const String& name, const String& e
     ASSERT(context.existingDatabaseThread());
 }
 
+Document* Database::document() const
+{
+    return m_document.get();
+}
+
 DatabaseThread& Database::databaseThread()
 {
     ASSERT(m_databaseContext->existingDatabaseThread());
@@ -213,7 +218,7 @@ DatabaseThread& Database::databaseThread()
 
 Database::~Database()
 {
-    // The reference to the Document needs to be cleared on the JavaScript thread. If we're on that thread already, we can just let the RefPtr's destruction do the dereffing.
+    // The weak reference to the Document and the DatabaseContext need to be released on the JavaScript thread. If we're on that thread already, we can just let the members' destruction do it.
     if (!isMainThread())
         callOnMainThread([document = WTF::move(m_document), databaseContext = WTF::move(m_databaseContext)] { });
 
@@ -646,8 +651,8 @@ void Database::runTransaction(RefPtr<SQLTransactionCallback>&& callback, RefPtr<
     RELEASE_ASSERT(isMainThread());
     Locker locker { m_transactionInProgressLock };
     if (!m_isTransactionQueueEnabled) {
-        if (errorCallback) {
-            protect(m_document)->queueTask(TaskSource::Networking, [errorCallback = Ref { *errorCallback }] {
+        if (auto* document = m_document.get(); document && errorCallback) {
+            document->queueTask(TaskSource::Networking, [errorCallback = Ref { *errorCallback }] {
                 errorCallback->invoke(SQLError::create(SQLError::UNKNOWN_ERR, "database has been closed"_s));
             });
         }
@@ -662,7 +667,10 @@ void Database::runTransaction(RefPtr<SQLTransactionCallback>&& callback, RefPtr<
 void Database::scheduleTransactionCallback(SQLTransaction* transaction)
 {
     callOnMainThread([this, protectedThis = Ref { *this }, transaction = RefPtr { transaction }] mutable {
-        protect(m_document)->queueTask(TaskSource::Networking, [transaction = WTF::move(transaction)] {
+        auto* document = m_document.get();
+        if (!document)
+            return;
+        document->queueTask(TaskSource::Networking, [transaction = WTF::move(transaction)] {
             transaction->performPendingCallback();
         });
     });
@@ -712,7 +720,10 @@ void Database::incrementalVacuumIfNeeded()
 
 void Database::logErrorMessage(const String& message)
 {
-    protect(m_document)->addConsoleMessage(MessageSource::Storage, MessageLevel::Error, message);
+    callOnMainThread([protectedThis = Ref { *this }, message] {
+        if (auto* document = protectedThis->m_document.get())
+            document->addConsoleMessage(MessageSource::Storage, MessageLevel::Error, message);
+    });
 }
 
 Vector<String> Database::tableNames()

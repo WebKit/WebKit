@@ -494,7 +494,7 @@ void LayerTreeHost::didRenderFrame()
     if (RefPtr drawingArea = webPage->drawingArea())
         drawingArea->didCompleteRenderingUpdateDisplay();
     if (auto fps = m_compositor->fps()) {
-        if (RefPtr document = webPage->corePage()->localTopDocument())
+        if (auto* document = webPage->corePage()->localTopDocument())
             document->addConsoleMessage(MessageSource::Rendering, MessageLevel::Info, makeString("FPS: "_s, *fps));
     }
 }

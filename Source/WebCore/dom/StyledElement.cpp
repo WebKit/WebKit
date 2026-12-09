@@ -59,8 +59,6 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(StyledElement);
-
 static_assert(sizeof(StyledElement) == sizeof(Element), "styledelement should remain same size as element");
 
 using namespace HTMLNames;
@@ -81,9 +79,24 @@ StyledElement::StyledElement(ClangVTableWorkaroundTag, const QualifiedName& name
 
 StyledElement::~StyledElement() = default;
 
+InlineCSSStyleProperties* StyledElement::inlineStyleCSSOMWrapperIfExists() const
+{
+    auto* rareData = this->rareData();
+    auto* wrapper = rareData ? static_cast<InlineCSSStyleProperties*>(uncheckedDowncast<ElementRareData>(*rareData).inlineStyleCSSOMWrapper()) : nullptr;
+    if (!wrapper || &wrapper->propertySet() != inlineStyle())
+        return nullptr;
+    return wrapper;
+}
+
 CSSStyleProperties& StyledElement::cssomStyle()
 {
-    return ensureMutableInlineStyle()->ensureInlineCSSStyleProperties(*this);
+    Ref inlineStyle = ensureMutableInlineStyle();
+    if (auto* wrapper = inlineStyleCSSOMWrapperIfExists())
+        return *wrapper;
+    auto& wrapper = InlineCSSStyleProperties::create(inlineStyle, *this);
+    auto& rareData = uncheckedDowncast<ElementRareData>(ensureRareData());
+    rareData.setInlineStyleCSSOMWrapper(*this, wrapper);
+    return static_cast<InlineCSSStyleProperties&>(*rareData.inlineStyleCSSOMWrapper());
 }
 
 StylePropertyMap& StyledElement::ensureAttributeStyleMap()
@@ -92,6 +105,24 @@ StylePropertyMap& StyledElement::ensureAttributeStyleMap()
         initializeAttributeStyleMap(InlineStylePropertyMap::create(*this));
     return *attributeStyleMap();
 }
+
+JSValueInWrappedObject& StyledElement::cachedAttributeStyleMap()
+{
+    return uncheckedDowncast<ElementRareData>(ensureRareData()).cachedAttributeStyleMap();
+}
+
+template<typename Visitor>
+void StyledElement::visitCachedAttributeStyleMapInGCThread(Visitor& visitor) const
+{
+    auto* rareData = this->rareData();
+    if (!rareData)
+        return;
+    rareData = Dependency::fence(rareData).consume(rareData);
+    uncheckedDowncast<ElementRareData>(*rareData).cachedAttributeStyleMap().visitInGCThread(visitor);
+}
+
+template void StyledElement::visitCachedAttributeStyleMapInGCThread(JSC::AbstractSlotVisitor&) const;
+template void StyledElement::visitCachedAttributeStyleMapInGCThread(JSC::SlotVisitor&) const;
 
 Ref<MutableStyleProperties> StyledElement::ensureMutableInlineStyle()
 {
@@ -139,11 +170,7 @@ void StyledElement::presentationalHintsChanged(const QualifiedName& changedAttri
 
 CSSStyleProperties* StyledElement::inlineStyleCSSOMWrapper()
 {
-    if (auto* style = inlineStyle(); !style || !style->hasCSSOMWrapper())
-        return nullptr;
-    SUPPRESS_UNCOUNTED_LOCAL auto* cssomWrapper = ensureMutableInlineStyle()->cssStyleProperties();
-    ASSERT(cssomWrapper && cssomWrapper->parentElement() == this);
-    return cssomWrapper;
+    return inlineStyleCSSOMWrapperIfExists();
 }
 
 static bool usesStyleBasedEditability(const StyleProperties& properties)
@@ -162,7 +189,7 @@ void StyledElement::setInlineStyleFromString(const AtomString& newStyleString)
     // We reconstruct the property set instead of mutating if there is no CSSOM wrapper.
     // This makes wrapperless property sets immutable and so cacheable.
     if (RefPtr mutableStyleProperties = dynamicDowncast<MutableStyleProperties>(inlineStyle))
-        mutableStyleProperties->parseDeclaration(newStyleString, protect(document()).get());
+        mutableStyleProperties->parseDeclaration(newStyleString, document());
     else
         inlineStyle = CSSParser::parseInlineStyleDeclaration(newStyleString, *this);
 
@@ -172,16 +199,16 @@ void StyledElement::setInlineStyleFromString(const AtomString& newStyleString)
 
 bool StyledElement::isStyleAttributeAllowedByContentSecurityPolicy(const AtomString& styleString, OrdinalNumber startLineNumber)
 {
-    Ref policyDocument = document().contextDocument();
-    return protect(policyDocument->contentSecurityPolicy())->allowInlineStyle(policyDocument->url().string(), startLineNumber, styleString.string(), CheckUnsafeHashes::Yes, *this, nonce(), isInUserAgentShadowTree());
+    auto& policyDocument = document().contextDocument();
+    return protect(policyDocument.contentSecurityPolicy())->allowInlineStyle(policyDocument.url().string(), startLineNumber, styleString.string(), CheckUnsafeHashes::Yes, *this, nonce(), isInUserAgentShadowTree());
 }
 
 void StyledElement::styleAttributeChanged(const AtomString& newStyleString, AttributeModificationReason reason)
 {
-    Ref document = this->document();
+    auto& document = this->document();
     auto startLineNumber = OrdinalNumber::beforeFirst();
-    if (document->scriptableDocumentParser() && !document->isInDocumentWrite())
-        startLineNumber = protect(document->scriptableDocumentParser())->textPosition().m_line;
+    if (document.scriptableDocumentParser() && !document.isInDocumentWrite())
+        startLineNumber = protect(document.scriptableDocumentParser())->textPosition().m_line;
 
     if (newStyleString.isNull())
         ensureMutableInlineStyle()->clear();
@@ -266,7 +293,7 @@ bool StyledElement::setInlineStyleProperty(CSSPropertyID propertyID, Ref<CSSValu
 
 bool StyledElement::setInlineStyleProperty(CSSPropertyID propertyID, const String& value, IsImportant important, bool* didFailParsing)
 {
-    bool changes = ensureMutableInlineStyle()->setProperty(propertyID, value, CSSParserContext(protect(document())), important, didFailParsing);
+    bool changes = ensureMutableInlineStyle()->setProperty(propertyID, value, CSSParserContext(document()), important, didFailParsing);
     if (changes)
         inlineStyleChanged();
     return changes;
@@ -274,7 +301,7 @@ bool StyledElement::setInlineStyleProperty(CSSPropertyID propertyID, const Strin
 
 bool StyledElement::setInlineStyleCustomProperty(const AtomString& property, const String& value, IsImportant important)
 {
-    bool changes = ensureMutableInlineStyle()->setCustomProperty(property.string(), value, CSSParserContext(protect(document())), important);
+    bool changes = ensureMutableInlineStyle()->setCustomProperty(property.string(), value, CSSParserContext(document()), important);
     if (changes)
         inlineStyleChanged();
     return changes;

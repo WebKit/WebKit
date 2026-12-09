@@ -48,6 +48,10 @@
 
 namespace WebCore {
 
+#if ASSERT_ENABLED
+WEBCORE_EXPORT bool isInGCDestructor();
+#endif
+
 WTF_MAKE_TZONE_ALLOCATED_IMPL(TimerBase);
 WTF_MAKE_TZONE_ALLOCATED_IMPL(Timer);
 WTF_MAKE_TZONE_ALLOCATED_IMPL(DeferrableOneShotTimer);
@@ -298,6 +302,7 @@ TimerBase::~TimerBase()
 void TimerBase::start(Seconds nextFireInterval, Seconds repeatInterval)
 {
     ASSERT_WITH_SECURITY_IMPLICATION(canCurrentThreadIDAccessThreadLocalData(m_creationThreadID));
+    ASSERT_WITH_MESSAGE(!isInGCDestructor(), "GC destructors must not start timers");
 
     m_repeatInterval = repeatInterval;
     setNextFireTime(MonotonicTime::now() + nextFireInterval);

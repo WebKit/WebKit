@@ -66,7 +66,7 @@ protected:
 
     NODELETE HTMLElement* containerElement() const final;
     NODELETE HTMLElement* innerBlockElement() const final;
-    RefPtr<TextControlInnerTextElement> innerTextElement() const final;
+    TextControlInnerTextElement* innerTextElement() const final;
     NODELETE HTMLElement* innerSpinButtonElement() const final;
     NODELETE HTMLElement* autoFillButtonElement() const final;
     NODELETE HTMLElement* dataListButtonElement() const final;
@@ -143,18 +143,18 @@ private:
     void dataListButtonElementWasClicked() final;
     bool m_isFocusingWithDataListDropdown { false };
     bool m_popupIsVisible { false };
-    RefPtr<DataListButtonElement> m_dataListDropdownIndicator;
+    GCWeak<DataListButtonElement, WeakPtrImplWithEventTargetData> m_dataListDropdownIndicator;
 
     std::pair<String, Vector<DataListSuggestion>> m_cachedSuggestions;
     RefPtr<DataListSuggestionPicker> m_suggestionPicker;
 
-    RefPtr<HTMLElement> m_container;
-    RefPtr<HTMLElement> m_innerBlock;
-    RefPtr<TextControlInnerTextElement> m_innerText;
-    RefPtr<HTMLElement> m_placeholder;
-    RefPtr<SpinButtonElement> m_innerSpinButton;
-    RefPtr<HTMLElement> m_capsLockIndicator;
-    RefPtr<AutoFillButtonElement> m_autoFillButton;
+    GCWeak<HTMLElement, WeakPtrImplWithEventTargetData> m_container;
+    GCWeak<HTMLElement, WeakPtrImplWithEventTargetData> m_innerBlock;
+    GCWeak<TextControlInnerTextElement, WeakPtrImplWithEventTargetData> m_innerText;
+    GCWeak<HTMLElement, WeakPtrImplWithEventTargetData> m_placeholder;
+    GCWeak<SpinButtonElement, WeakPtrImplWithEventTargetData> m_innerSpinButton;
+    GCWeak<HTMLElement, WeakPtrImplWithEventTargetData> m_capsLockIndicator;
+    GCWeak<AutoFillButtonElement, WeakPtrImplWithEventTargetData> m_autoFillButton;
 };
 
 } // namespace WebCore

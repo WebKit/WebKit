@@ -25,6 +25,8 @@
 
 #pragma once
 
+#include <WebCore/GCRootedContainers.h>
+#include <WebCore/GCWeak.h>
 #include "HTMLElement.h"
 
 namespace WebCore {
@@ -33,14 +35,13 @@ class HTMLOptionElement;
 class HTMLSelectElement;
 
 class HTMLSelectedContentElement final : public HTMLElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLSelectedContentElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLSelectedContentElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLSelectedContentElement);
 public:
-    static Ref<HTMLSelectedContentElement> create(const QualifiedName&, Document&);
+    static HTMLSelectedContentElement& create(const QualifiedName&, Document&);
 
     bool isDisabled() const { return m_isDisabled; }
     void updateFromOption(HTMLOptionElement*);
-    void updateFromOptions(const Vector<Ref<HTMLOptionElement>>&);
+    void updateFromOptions(const GCRootedVector<HTMLOptionElement*>&);
     void updateClonedOptionSelectedStates();
 
 private:
@@ -51,10 +52,10 @@ private:
     void removingSteps(RemovalType, ContainerNode&) final;
     void movingSteps(MovingType, ContainerNode&, Node&) final;
 
-    RefPtr<HTMLSelectElement> updateOwningSelect();
+    HTMLSelectElement* updateOwningSelect();
 
     bool m_isDisabled { false };
-    WeakPtr<HTMLSelectElement, WeakPtrImplWithEventTargetData> m_owningSelect;
+    GCWeak<HTMLSelectElement, WeakPtrImplWithEventTargetData> m_owningSelect;
 };
 
 } // namespace WebCore

@@ -36,7 +36,7 @@ void JSSVGViewSpec::visitAdditionalChildrenInGCThread(Visitor& visitor)
 {
     ASSERT(wrapped().contextElementConcurrently());
     // Cannot ref on the GC thread.
-    SUPPRESS_UNCOUNTED_ARG SUPPRESS_UNCHECKED_ARG addWebCoreOpaqueRoot(visitor, wrapped().contextElementConcurrently());
+    SUPPRESS_UNCOUNTED_ARG SUPPRESS_UNCHECKED_ARG visitGCNode(visitor, wrapped().contextElementConcurrently());
 }
 
 DEFINE_VISIT_ADDITIONAL_CHILDREN_IN_GC_THREAD(JSSVGViewSpec);

@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "GCPersistent.h"
 #include "Node.h"
 #include "StyleChange.h"
 #include <wtf/HashMap.h>
@@ -69,8 +70,8 @@ public:
     Update(Document&);
     ~Update();
 
-    const OrderedHashSet<Ref<ContainerNode>>& roots() const LIFETIME_BOUND { return m_roots; }
-    OrderedHashSet<Ref<Element>> takeRebuildRoots() { return WTF::move(m_rebuildRoots); }
+    const OrderedHashSet<GCPersistent<ContainerNode>>& roots() const LIFETIME_BOUND { return m_roots; }
+    OrderedHashSet<GCPersistent<Element>> takeRebuildRoots() { return WTF::move(m_rebuildRoots); }
 
     NODELETE const ElementUpdate* elementUpdate(const Element&) const;
     NODELETE ElementUpdate* elementUpdate(const Element&);
@@ -82,7 +83,7 @@ public:
     NODELETE const Style::ComputedStyle* elementStyle(const Element&) const;
     NODELETE Style::ComputedStyle* elementStyle(const Element&);
 
-    const Document& document() const { return m_document; }
+    const Document& document() const { return *m_document; }
 
     bool isEmpty() const { return !size(); }
     unsigned size() const { return m_elements.size() + m_texts.size(); }
@@ -96,20 +97,20 @@ public:
 
     // Elements that require their style without having a renderer, like the options of a list box.
     // The render tree walk may not reach them.
-    const Vector<Ref<Element>>& nonRenderedElementsRequiringStyle() const LIFETIME_BOUND { return m_nonRenderedElementsRequiringStyle; }
+    const Vector<GCPersistent<Element>>& nonRenderedElementsRequiringStyle() const LIFETIME_BOUND { return m_nonRenderedElementsRequiringStyle; }
     void addNonRenderedElementRequiringStyle(Element&);
 
 private:
     void addPossibleRoot(Element*);
     void addPossibleRebuildRoot(Element&, Element* parent);
 
-    const Ref<Document> m_document;
-    OrderedHashSet<Ref<ContainerNode>> m_roots;
-    OrderedHashSet<Ref<Element>> m_rebuildRoots;
-    HashMap<Ref<const Element>, ElementUpdate> m_elements;
-    HashMap<Ref<const Text>, TextUpdate> m_texts;
+    const GCPersistent<Document> m_document;
+    OrderedHashSet<GCPersistent<ContainerNode>> m_roots;
+    OrderedHashSet<GCPersistent<Element>> m_rebuildRoots;
+    HashMap<GCPersistent<const Element>, ElementUpdate> m_elements;
+    HashMap<GCPersistent<const Text>, TextUpdate> m_texts;
     std::unique_ptr<Style::ComputedStyle> m_initialContainingBlockUpdate;
-    Vector<Ref<Element>> m_nonRenderedElementsRequiringStyle;
+    Vector<GCPersistent<Element>> m_nonRenderedElementsRequiringStyle;
 };
 
 }

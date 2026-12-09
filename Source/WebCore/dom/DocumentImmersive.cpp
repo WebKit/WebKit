@@ -129,7 +129,7 @@ void DocumentImmersive::requestImmersive(ImmersiveElement* element, CompletionHa
 
         protectedThis->m_pendingImmersiveElement = protectedElement.get();
 
-        protect(protectedThis->document())->queueTask(TaskSource::ModelElement, [weakThis, weakElement, scope = CompletionHandlerScope(WTF::move(completionHandler))] mutable {
+        protectedThis->document().queueTask(TaskSource::ModelElement, [weakThis, weakElement, scope = CompletionHandlerScope(WTF::move(completionHandler))] mutable {
             auto completionHandler = scope.release();
             RefPtr protectedThis = weakThis.get();
             RefPtr protectedElement = weakElement.get();
@@ -143,11 +143,11 @@ void DocumentImmersive::requestImmersive(ImmersiveElement* element, CompletionHa
             if (auto errorMessage = immersiveAvailabilityError(protectedThis->document(), protectedElement.get()))
                 return protectedThis->handleImmersiveError(protectedElement.get(), *errorMessage, EmitErrorEvent::Yes, ExceptionCode::InvalidAccessError, WTF::move(completionHandler));
 
-            Ref htmlElement = protectedElement->asHTMLElement();
-            if (!htmlElement->isConnected() || &htmlElement->document() != protect(protectedThis->document()).ptr())
+            auto& htmlElement = protectedElement->asHTMLElement();
+            if (!htmlElement.isConnected() || &htmlElement.document() != &protectedThis->document())
                 return protectedThis->handleImmersiveError(protectedElement.get(), "Element is not connected to the document."_s, EmitErrorEvent::No, ExceptionCode::AbortError, WTF::move(completionHandler));
 
-            protectedThis->beginImmersiveRequest(protectedElement.releaseNonNull(), WTF::move(completionHandler));
+            protectedThis->beginImmersiveRequest(*protectedElement, WTF::move(completionHandler));
         });
     });
 }
@@ -265,7 +265,7 @@ void DocumentImmersive::handleImmersiveError(ImmersiveElement* element, const St
 
     if (emitErrorEvent == EmitErrorEvent::Yes && element) {
         queueImmersiveEventForElement(EventType::Error, element->asHTMLElement());
-        protect(document())->scheduleRenderingUpdate(RenderingUpdateStep::Immersive);
+        document().scheduleRenderingUpdate(RenderingUpdateStep::Immersive);
     }
     completionHandler(Exception { code, String { message } });
 }
@@ -291,14 +291,14 @@ void DocumentImmersive::cancelActiveRequest(CompletionHandler<void()>&& completi
     completionHandler();
 }
 
-void DocumentImmersive::beginImmersiveRequest(Ref<ImmersiveElement>&& element, CompletionHandler<void(ExceptionOr<void>)>&& completionHandler)
+void DocumentImmersive::beginImmersiveRequest(ImmersiveElement& element, CompletionHandler<void(ExceptionOr<void>)>&& completionHandler)
 {
     RefPtr protectedPage = document().page();
     if (!protectedPage)
-        return handleImmersiveError(element.ptr(), "Missing page."_s, EmitErrorEvent::Yes, ExceptionCode::AbortError, WTF::move(completionHandler));
+        return handleImmersiveError(&element, "Missing page."_s, EmitErrorEvent::Yes, ExceptionCode::AbortError, WTF::move(completionHandler));
 
     m_activeRequest.stage = ActiveRequest::Stage::Permission;
-    m_activeRequest.element = element.ptr();
+    m_activeRequest.element = &element;
 
     protectedPage->chrome().client().allowImmersiveElement([weakElement = WeakPtr { element }, weakThis = WeakPtr { *this }, completionHandler = WTF::move(completionHandler)](bool allowed) mutable {
         RefPtr protectedThis = weakThis.get();
@@ -313,11 +313,11 @@ void DocumentImmersive::beginImmersiveRequest(Ref<ImmersiveElement>&& element, C
         if (!allowed)
             return protectedThis->handleImmersiveError(protectedElement.get(), "Immersive request was denied."_s, EmitErrorEvent::Yes, ExceptionCode::AbortError, WTF::move(completionHandler));
 
-        protectedThis->prepareImmersivePresentation(protectedElement.releaseNonNull(), WTF::move(completionHandler));
+        protectedThis->prepareImmersivePresentation(*protectedElement, WTF::move(completionHandler));
     });
 }
 
-void DocumentImmersive::prepareImmersivePresentation(Ref<ImmersiveElement>&& element, CompletionHandler<void(ExceptionOr<void>)>&& completionHandler)
+void DocumentImmersive::prepareImmersivePresentation(ImmersiveElement& element, CompletionHandler<void(ExceptionOr<void>)>&& completionHandler)
 {
     m_activeRequest.stage = ActiveRequest::Stage::Preparation;
 
@@ -334,12 +334,12 @@ void DocumentImmersive::prepareImmersivePresentation(Ref<ImmersiveElement>&& ele
             if (auto error = protectedThis->isRequestOutdated(protectedElement.get(), ActiveRequest::Stage::Preparation))
                 return protectedThis->handleImmersiveError(protectedElement.get(), error->message(), EmitErrorEvent::Yes, error->code(), WTF::move(completionHandler));
 
-            protectedThis->prepareImmersivePresentation(protectedElement.releaseNonNull(), WTF::move(completionHandler));
+            protectedThis->prepareImmersivePresentation(*protectedElement, WTF::move(completionHandler));
         };
         return;
     }
 
-    element->prepareImmersivePresentation([weakElement = WeakPtr { element }, weakThis = WeakPtr { *this }, completionHandler = WTF::move(completionHandler)](auto result) mutable {
+    element.prepareImmersivePresentation([weakElement = WeakPtr { element }, weakThis = WeakPtr { *this }, completionHandler = WTF::move(completionHandler)](auto result) mutable {
         RefPtr protectedThis = weakThis;
         RefPtr protectedElement = weakElement.get();
 
@@ -356,25 +356,25 @@ void DocumentImmersive::prepareImmersivePresentation(Ref<ImmersiveElement>&& ele
             return protectedThis->handleImmersiveError(protectedElement.get(), exception.message(), EmitErrorEvent::Yes, exception.code(), WTF::move(completionHandler));
         }
 
-        protectedThis->presentImmersiveElement(protectedElement.releaseNonNull(), WTF::move(completionHandler));
+        protectedThis->presentImmersiveElement(*protectedElement, WTF::move(completionHandler));
     });
 }
 
-void DocumentImmersive::presentImmersiveElement(Ref<ImmersiveElement>&& element, CompletionHandler<void(ExceptionOr<void>)>&& completionHandler)
+void DocumentImmersive::presentImmersiveElement(ImmersiveElement& element, CompletionHandler<void(ExceptionOr<void>)>&& completionHandler)
 {
     RefPtr protectedPage = document().page();
     if (!protectedPage) {
-        element->exitImmersivePresentation([] { });
-        return handleImmersiveError(element.ptr(), "Missing page."_s, EmitErrorEvent::Yes, ExceptionCode::AbortError, WTF::move(completionHandler));
+        element.exitImmersivePresentation([] { });
+        return handleImmersiveError(&element, "Missing page."_s, EmitErrorEvent::Yes, ExceptionCode::AbortError, WTF::move(completionHandler));
     }
 
     m_activeRequest.stage = ActiveRequest::Stage::Presentation;
 
     RefPtr oldElement = immersiveElement();
-    m_immersiveElement = element.get();
-    updateElementIsImmersive(element.ptr(), true);
+    m_immersiveElement = element;
+    updateElementIsImmersive(&element, true);
 
-    protectedPage->chrome().client().presentImmersiveElement(element.get(), [weakElement = WeakPtr { element }, weakOldElement = WeakPtr { oldElement }, weakThis = WeakPtr { *this }, completionHandler = WTF::move(completionHandler)](bool success) mutable {
+    protectedPage->chrome().client().presentImmersiveElement(element, [weakElement = WeakPtr { element }, weakOldElement = WeakPtr { oldElement }, weakThis = WeakPtr { *this }, completionHandler = WTF::move(completionHandler)](bool success) mutable {
         RefPtr protectedThis = weakThis;
         RefPtr protectedElement = weakElement.get();
 
@@ -414,9 +414,9 @@ void DocumentImmersive::presentImmersiveElement(Ref<ImmersiveElement>&& element,
 
 void DocumentImmersive::updateElementIsImmersive(ImmersiveElement* element, bool isImmersive)
 {
-    Ref htmlElement = element->asHTMLElement();
-    Style::PseudoClassChangeInvalidation styleInvalidation(htmlElement.get(), { { CSSSelector::PseudoClass::Immersive, isImmersive } });
-    queueImmersiveEventForElement(DocumentImmersive::EventType::Change, htmlElement.get());
+    auto& htmlElement = element->asHTMLElement();
+    Style::PseudoClassChangeInvalidation styleInvalidation(htmlElement, { { CSSSelector::PseudoClass::Immersive, isImmersive } });
+    queueImmersiveEventForElement(DocumentImmersive::EventType::Change, htmlElement);
     document().scheduleRenderingUpdate(RenderingUpdateStep::Immersive);
 }
 
@@ -437,19 +437,19 @@ void DocumentImmersive::dispatchPendingEvents()
         auto [eventType, element] = pendingEvents.takeFirst();
 
         // Let target be element if element is connected and its node document is document, and otherwise let target be document.
-        Ref target = [&]() -> Node& {
+        Node& target = [&] -> Node& {
             if (element->isConnected() && &element->document() == &document())
-                return element;
+                return *element;
             return document();
         }();
 
         switch (eventType) {
         case EventType::Change: {
-            target->dispatchEvent(Event::create(eventNames().immersivechangeEvent, Event::CanBubble::Yes, Event::IsCancelable::No, Event::IsComposed::Yes));
+            target.dispatchEvent(Event::create(eventNames().immersivechangeEvent, Event::CanBubble::Yes, Event::IsCancelable::No, Event::IsComposed::Yes));
             break;
         }
         case EventType::Error:
-            target->dispatchEvent(Event::create(eventNames().immersiveerrorEvent, Event::CanBubble::Yes, Event::IsCancelable::No, Event::IsComposed::Yes));
+            target.dispatchEvent(Event::create(eventNames().immersiveerrorEvent, Event::CanBubble::Yes, Event::IsCancelable::No, Event::IsComposed::Yes));
             break;
         }
     }
@@ -457,7 +457,7 @@ void DocumentImmersive::dispatchPendingEvents()
 
 void DocumentImmersive::queueImmersiveEventForElement(EventType eventType, Element& target)
 {
-    m_pendingEvents.append({ eventType, GCReachableRef(target) });
+    m_pendingEvents.append({ eventType, GCPersistent { target } });
 }
 
 void DocumentImmersive::clear()

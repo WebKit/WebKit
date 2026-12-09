@@ -25,12 +25,13 @@
 #include "HTMLHeadElement.h"
 
 #include "HTMLNames.h"
+#include "JSHTMLHeadElement.h"
 #include "Text.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLHeadElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLHeadElement);
 
 using namespace HTMLNames;
 
@@ -40,14 +41,14 @@ HTMLHeadElement::HTMLHeadElement(const QualifiedName& tagName, Document& documen
     ASSERT(hasTagName(headTag));
 }
 
-Ref<HTMLHeadElement> HTMLHeadElement::create(Document& document)
+HTMLHeadElement& HTMLHeadElement::create(Document& document)
 {
-    return adoptRef(*new HTMLHeadElement(headTag, document));
+    return *new HTMLHeadElement(headTag, document);
 }
 
-Ref<HTMLHeadElement> HTMLHeadElement::create(const QualifiedName& tagName, Document& document)
+HTMLHeadElement& HTMLHeadElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new HTMLHeadElement(tagName, document));
+    return *new HTMLHeadElement(tagName, document);
 }
 
 HTMLHeadElement::~HTMLHeadElement() = default;

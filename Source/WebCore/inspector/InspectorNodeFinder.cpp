@@ -66,6 +66,8 @@ InspectorNodeFinder::InspectorNodeFinder(const String& query, bool caseSensitive
     m_exactAttributeMatch = startQuoteFound && endQuoteFound;
 }
 
+InspectorNodeFinder::~InspectorNodeFinder() = default;
+
 void InspectorNodeFinder::performSearch(Node* parentNode)
 {
     if (!parentNode)
@@ -81,21 +83,21 @@ void InspectorNodeFinder::performSearch(Node* parentNode)
 void InspectorNodeFinder::searchUsingDOMTreeTraversal(Node& parentNode)
 {
     // Manual plain text search.
-    for (RefPtr node = &parentNode; node; node = NodeTraversal::next(*node, &parentNode)) {
+    for (auto* node = &parentNode; node; node = NodeTraversal::next(*node, &parentNode)) {
         switch (node->nodeType()) {
         case NodeType::Text:
         case NodeType::Comment:
         case NodeType::CDATASection:
             if (checkContains(node->nodeValue(), m_query))
-                m_results.add(node);
+                m_results.add(*node);
             break;
         case NodeType::Element:
             if (matchesElement(downcast<Element>(*node)))
-                m_results.add(node);
-            if (RefPtr frameOwner = dynamicDowncast<HTMLFrameOwnerElement>(*node))
-                performSearch(protect(frameOwner->contentDocument()).get());
-            if (RefPtr shadowRoot = downcast<Element>(*node).shadowRoot())
-                performSearch(shadowRoot.get());
+                m_results.add(*node);
+            if (auto* frameOwner = dynamicDowncast<HTMLFrameOwnerElement>(*node))
+                performSearch(frameOwner->contentDocument());
+            if (auto* shadowRoot = downcast<Element>(*node).shadowRoot())
+                performSearch(shadowRoot);
             break;
         default:
             break;
@@ -165,34 +167,34 @@ bool InspectorNodeFinder::matchesElement(const Element& element)
 
 void InspectorNodeFinder::searchUsingXPath(Node& parentNode)
 {
-    auto evaluateResult = protect(parentNode.document())->evaluate(m_query, parentNode, nullptr, XPathResult::ORDERED_NODE_SNAPSHOT_TYPE, nullptr);
+    auto evaluateResult = parentNode.document().evaluate(m_query, parentNode, nullptr, XPathResult::ORDERED_NODE_SNAPSHOT_TYPE, nullptr);
     if (evaluateResult.hasException())
         return;
-    auto result = evaluateResult.releaseReturnValue();
+    auto& result = evaluateResult.releaseReturnValue();
 
-    auto snapshotLengthResult = result->snapshotLength();
+    auto snapshotLengthResult = result.snapshotLength();
     if (snapshotLengthResult.hasException())
         return;
     unsigned size = snapshotLengthResult.releaseReturnValue();
 
     for (unsigned i = 0; i < size; ++i) {
-        auto snapshotItemResult = result->snapshotItem(i);
+        auto snapshotItemResult = result.snapshotItem(i);
         if (snapshotItemResult.hasException())
             return;
-        RefPtr node = snapshotItemResult.releaseReturnValue();
+        auto* node = snapshotItemResult.releaseReturnValue();
 
-        if (RefPtr attr = dynamicDowncast<Attr>(*node))
+        if (auto* attr = dynamicDowncast<Attr>(*node))
             node = attr->ownerElement();
 
         // XPath can get out of the context node that we pass as the starting point to evaluate, so we need to filter for just the nodes we care about.
-        if (parentNode.contains(node))
-            m_results.add(node);
+        if (node && parentNode.contains(node))
+            m_results.add(*node);
     }
 }
 
 void InspectorNodeFinder::searchUsingCSSSelectors(Node& parentNode)
 {
-    RefPtr container = dynamicDowncast<ContainerNode>(parentNode);
+    auto* container = dynamicDowncast<ContainerNode>(parentNode);
     if (!container)
         return;
 
@@ -200,10 +202,12 @@ void InspectorNodeFinder::searchUsingCSSSelectors(Node& parentNode)
     if (queryResult.hasException())
         return;
 
-    auto nodeList = queryResult.releaseReturnValue();
-    unsigned size = nodeList->length();
-    for (unsigned i = 0; i < size; ++i)
-        m_results.add(nodeList->item(i));
+    auto& nodeList = queryResult.returnValue();
+    unsigned size = nodeList.length();
+    for (unsigned i = 0; i < size; ++i) {
+        if (auto* item = nodeList.item(i))
+            m_results.add(*item);
+    }
 }
 
 } // namespace WebCore

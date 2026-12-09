@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "GCWeak.h"
 #include "SwitchTrigger.h"
 #include <wtf/CheckedPtr.h>
 #include <wtf/Seconds.h>
@@ -92,7 +93,7 @@ private:
     void updateIsSwitchVisuallyOnFromAbsoluteLocation(LayoutPoint);
     void switchAnimationTimerFired();
 
-    WeakPtr<HTMLInputElement, WeakPtrImplWithEventTargetData> m_element;
+    GCWeak<HTMLInputElement, WeakPtrImplWithEventTargetData> m_element;
     std::optional<int> m_switchPointerTrackingLogicalLeftPositionStart { std::nullopt };
     bool m_hasSwitchVisuallyOnChanged { false };
     bool m_isSwitchVisuallyOn { false };

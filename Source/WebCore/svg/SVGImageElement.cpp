@@ -33,6 +33,7 @@
 #include "ImageRenditionOptions.h"
 #include "ImageRequestState.h"
 #include "ImageSizingContext.h"
+#include "JSSVGImageElement.h"
 #include "LegacyRenderSVGImage.h"
 #include "LegacyRenderSVGResource.h"
 #include "NodeName.h"
@@ -50,7 +51,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGImageElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(SVGImageElement);
 
 inline SVGImageElement::SVGImageElement(const QualifiedName& tagName, Document& document)
     : SVGGraphicsElement(tagName, document, PropertyRegistry::singleton(), TypeFlag::HasDidMoveToNewDocument)
@@ -70,9 +71,14 @@ inline SVGImageElement::SVGImageElement(const QualifiedName& tagName, Document& 
     }
 }
 
-Ref<SVGImageElement> SVGImageElement::create(const QualifiedName& tagName, Document& document)
+SVGImageElement& SVGImageElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new SVGImageElement(tagName, document));
+    return *new SVGImageElement(tagName, document);
+}
+
+void SVGImageElement::gcClearWeakPointersOfOwnedObjects() const
+{
+    m_imageLoader->gcClearWeakPointersBecauseElementDied();
 }
 
 CachedImage* SVGImageElement::cachedImage() const
@@ -99,9 +105,9 @@ ImageOrientation SVGImageElement::orientationForSourceImage()
 
 ImageRenditionOptions SVGImageElement::renditionOptionsForSourceImage()
 {
-    Ref document = this->document();
+    auto& document = this->document();
     CheckedPtr style = renderStyle() ? renderStyle() : computedStyle();
-    return ImageRenditionOptions::forStyle(document, style.get(), document->encodingParseURL(imageSourceURL()));
+    return ImageRenditionOptions::forStyle(document, style.get(), document.encodingParseURL(imageSourceURL()));
 }
 
 std::optional<DrawableImage> SVGImageElement::drawableImageForSourceImage(const ImageSizingContext& sizing)
@@ -265,7 +271,7 @@ void SVGImageElement::addSubresourceAttributeURLs(OrderedHashSet<URL>& urls) con
 {
     SVGGraphicsElement::addSubresourceAttributeURLs(urls);
 
-    addSubresourceURL(urls, protect(document())->encodingParseURL(href()));
+    addSubresourceURL(urls, document().encodingParseURL(href()));
 }
 
 void SVGImageElement::didMoveToNewDocument(Document& oldDocument, Document& newDocument)

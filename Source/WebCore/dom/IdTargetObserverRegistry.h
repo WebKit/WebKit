@@ -60,7 +60,7 @@ private:
 
         ObserverSet();
         ~ObserverSet();
-        HashSet<CheckedRef<IdTargetObserver>> observers;
+        HashSet<IdTargetObserver*> observers;
     };
 
     using IdToObserverSetMap = HashMap<AtomString, std::unique_ptr<ObserverSet>>;

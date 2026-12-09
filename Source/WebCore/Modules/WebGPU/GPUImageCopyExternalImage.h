@@ -47,14 +47,14 @@ struct GPUImageCopyExternalImage {
         Ref<ImageBitmap>,
 #if ENABLE(VIDEO) && ENABLE(WEB_CODECS)
         Ref<ImageData>,
-        Ref<HTMLImageElement>,
-        Ref<HTMLVideoElement>,
+        GCPersistent<HTMLImageElement>,
+        GCPersistent<HTMLVideoElement>,
         Ref<WebCodecsVideoFrame>,
 #endif
 #if ENABLE(OFFSCREEN_CANVAS)
         Ref<OffscreenCanvas>,
 #endif
-        Ref<HTMLCanvasElement>
+        GCPersistent<HTMLCanvasElement>
     >;
 
     WebGPUExternalImageSource convertToBacking(RefPtr<ImageBuffer>&& imageBuffer = nullptr, bool premultipliedAlpha = true, std::optional<WebGPUVideoSourceIdentifier>&& videoSource = std::nullopt, IntSize videoSourceSize = { }) const

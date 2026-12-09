@@ -36,6 +36,7 @@
 
 #include "DocumentPage.h"
 #include "EventNames.h"
+#include "GCRootedContainers.h"
 #include "JSDOMConvertInterface.h"
 #include "JSDOMPromiseDeferred.h"
 #include "JSRTCCertificate.h"
@@ -359,7 +360,7 @@ NODELETE static bool isDirectionReceiving(RTCRtpTransceiverDirection direction)
 }
 
 // https://w3c.github.io/webrtc-pc/#process-remote-tracks
-static void processRemoteTracks(RTCRtpTransceiver& transceiver, PeerConnectionBackend::TransceiverState&& state, Vector<MediaStreamAndTrackItem>& addList, Vector<MediaStreamAndTrackItem>& removeList, Vector<Ref<RTCTrackEvent>>& trackEventList, Vector<Ref<MediaStreamTrack>>& muteTrackList)
+static void processRemoteTracks(RTCRtpTransceiver& transceiver, PeerConnectionBackend::TransceiverState&& state, Vector<MediaStreamAndTrackItem>& addList, Vector<MediaStreamAndTrackItem>& removeList, GCRootedVector<RTCTrackEvent*>& trackEventList, Vector<Ref<MediaStreamTrack>>& muteTrackList)
 {
     Ref receiver = transceiver.receiver();
     if (!transceiver.stopped()) {
@@ -367,7 +368,7 @@ static void processRemoteTracks(RTCRtpTransceiver& transceiver, PeerConnectionBa
         setAssociatedRemoteStreams(receiver.get(), state, addList, removeList);
         if ((state.firedDirection && isDirectionReceiving(*state.firedDirection) && (!transceiver.firedDirection() || !isDirectionReceiving(*transceiver.firedDirection()))) || addListSize != addList.size()) {
             // https://w3c.github.io/webrtc-pc/#process-remote-track-addition
-            trackEventList.append(RTCTrackEvent::create(eventNames().trackEvent, Event::CanBubble::No, Event::IsCancelable::No, receiver.copyRef(), receiver->track(), WTF::move(state.receiverStreams), transceiver));
+            trackEventList.append(&RTCTrackEvent::create(eventNames().trackEvent, Event::CanBubble::No, Event::IsCancelable::No, receiver.copyRef(), receiver->track(), WTF::move(state.receiverStreams), transceiver));
         }
     }
     if (!(state.firedDirection && isDirectionReceiving(*state.firedDirection)) && transceiver.firedDirection() && isDirectionReceiving(*transceiver.firedDirection())) {
@@ -509,7 +510,7 @@ void PeerConnectionBackend::setRemoteDescriptionSucceeded(std::optional<Descript
             // Compute track related events.
             Vector<Ref<MediaStreamTrack>> muteTrackList;
             Vector<MediaStreamAndTrackItem> addList;
-            Vector<Ref<RTCTrackEvent>> trackEventList;
+            GCRootedVector<RTCTrackEvent*> trackEventList;
             for (auto& transceiverState : borrow(*transceiverStates)) {
                 RefPtr<RTCRtpTransceiver> transceiver;
                 for (Ref item : peerConnection.currentTransceivers()) {
@@ -552,10 +553,10 @@ void PeerConnectionBackend::setRemoteDescriptionSucceeded(std::optional<Descript
             }
 
             DEBUG_LOG_WITH_THIS(&peerConnection, logIdentifier, "Dispatching ", trackEventList.size(), " track events");
-            for (auto& event : borrow(trackEventList)) {
+            for (auto* event : trackEventList) {
                 RefPtr track = event->track();
                 ALWAYS_LOG_WITH_THIS(&peerConnection, logIdentifier, "Dispatching track event for track ", track->id());
-                peerConnection.dispatchEvent(event);
+                peerConnection.dispatchEvent(*event);
                 if (peerConnection.isClosed()) {
                     DEBUG_LOG_WITH_THIS(&peerConnection, logIdentifier, "PeerConnection closed while dispatching track events");
                     return;

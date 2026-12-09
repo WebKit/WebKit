@@ -214,8 +214,10 @@ void WebCookieJar::allCookiesDeleted()
 
 void WebCookieJar::clearCache()
 {
-    for (auto& document : Document::allDocuments())
-        document->invalidateDOMCookieCache();
+    for (auto& weakDocument : Document::allDocuments()) {
+        if (auto* document = weakDocument.get())
+            document->invalidateDOMCookieCache();
+    }
     m_cache->clear();
 }
 
@@ -372,7 +374,7 @@ void WebCookieJar::setCookieAsync(WebCore::Document& document, const URL& url, c
     if (shouldUpdateCookieCache)
         pendingCookieUpdate = m_cache->willSetCookieFromDOM();
 
-    auto completionHandlerWrapper = [protectedThis = Ref { *this }, pendingCookieUpdate = WTF::move(pendingCookieUpdate), shouldUpdateCookieCache, document = Ref { document }, webFrame, sameSiteInfo, url, frameID, webPageProxyIdentifier, cookie, completionHandler = WTF::move(completionHandler)](bool success) mutable {
+    auto completionHandlerWrapper = [protectedThis = Ref { *this }, pendingCookieUpdate = WTF::move(pendingCookieUpdate), shouldUpdateCookieCache, document = GCPersistent { document }, webFrame, sameSiteInfo, url, frameID, webPageProxyIdentifier, cookie, completionHandler = WTF::move(completionHandler)](bool success) mutable {
         if (success) {
             if (shouldUpdateCookieCache)
                 protectedThis->m_cache->didSetCookieFromDOM(WTF::move(pendingCookieUpdate), document->firstPartyForCookies(), sameSiteInfo, url, *frameID, *webPageProxyIdentifier, cookie, shouldRelaxThirdPartyCookieBlocking(webFrame.get()));

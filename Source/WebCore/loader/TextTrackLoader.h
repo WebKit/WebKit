@@ -29,6 +29,9 @@
 
 #include "CachedResourceClient.h"
 #include "CachedResourceHandle.h"
+#include "GCPersistent.h"
+#include "GCWeak.h"
+#include "GCWeakPtrFactoryVerifier.h"
 #include "LoaderMalloc.h"
 #include "Timer.h"
 #include "WebVTTParser.h"
@@ -47,6 +50,7 @@ class VTTCue;
 
 class TextTrackLoaderClient : public AbstractRefCountedAndCanMakeWeakPtr<TextTrackLoaderClient> {
 public:
+    void weakPtrFactoryDidCreateImpl() const { gcWeakPtrFactoryDidCreateImpl(&weakPtrFactory()); }
     virtual ~TextTrackLoaderClient() = default;
     
     virtual void newCuesAvailable(TextTrackLoader&) = 0;
@@ -65,8 +69,8 @@ public:
     bool load(const URL&, HTMLTrackElement&);
     void cancelLoad();
 
-    Vector<Ref<VTTCue>> getNewCues();
-    Vector<Ref<VTTRegion>> getNewRegions();
+    Vector<GCPersistent<VTTCue>> getNewCues();
+    Vector<GCPersistent<VTTRegion>> getNewRegions();
     Vector<Ref<StyleSheetContents>> getNewStyleSheets();
 
     // CachedResourceClient.
@@ -95,7 +99,7 @@ private:
     WeakPtr<TextTrackLoaderClient> m_client;
     const std::unique_ptr<WebVTTParser> m_cueParser;
     CachedResourceHandle<CachedTextTrack> m_resource;
-    WeakPtr<Document, WeakPtrImplWithEventTargetData> m_document;
+    GCWeak<Document, WeakPtrImplWithEventTargetData> m_document;
     Timer m_cueLoadTimer;
     State m_state { Idle };
     unsigned m_parseOffset { 0 };

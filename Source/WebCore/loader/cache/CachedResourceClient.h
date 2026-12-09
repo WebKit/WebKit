@@ -25,6 +25,7 @@
 #pragma once
 
 #include <WebCore/FrameLoaderTypes.h>
+#include <WebCore/GCObject.h>
 #include <wtf/AbstractRefCounted.h>
 #include <wtf/Noncopyable.h>
 #include <wtf/WeakHashSet.h>
@@ -38,6 +39,8 @@ class NetworkLoadMetrics;
 class WEBCORE_EXPORT CachedResourceClient : public CanMakeSingleThreadWeakPtr<CachedResourceClient>, public AbstractRefCounted {
     WTF_MAKE_NONCOPYABLE(CachedResourceClient);
 public:
+    void weakPtrFactoryDidCreateImpl() const;
+
     enum CachedResourceClientType {
         BaseResourceType,
         ImageType,
@@ -69,6 +72,11 @@ private:
     WeakHashSet<CachedResource> m_associatedResources;
 #endif
 };
+
+inline void CachedResourceClient::weakPtrFactoryDidCreateImpl() const
+{
+    gcWeakPtrBaseDidCreateImpl(*this);
+}
 
 } // namespace WebCore
 

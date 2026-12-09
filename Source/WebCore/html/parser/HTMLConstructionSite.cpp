@@ -142,8 +142,8 @@ static inline void resolveFosterSite(HTMLConstructionSiteTask& task)
     if (!task.nextChild) [[likely]]
         return;
 
-    if (RefPtr referenceParent = task.nextChild->parentNode())
-        task.parent = WTF::move(referenceParent);
+    if (auto* referenceParent = task.nextChild->parentNode())
+        task.parent = referenceParent;
     else
         task.nextChild = nullptr;
 }
@@ -152,25 +152,25 @@ static inline void insert(HTMLConstructionSiteTask& task)
 {
     resolveFosterSite(task);
 
-    if (RefPtr templateElement = dynamicDowncast<HTMLTemplateElement>(task.parent)) [[unlikely]] {
-        task.parent = templateElement->fragmentForInsertion();
+    if (auto* templateElement = dynamicDowncast<HTMLTemplateElement>(task.parent)) [[unlikely]] {
+        task.parent = &templateElement->fragmentForInsertion();
         task.nextChild = nullptr;
-    } else if (RefPtr document = dynamicDowncast<Document>(task.parent)) [[unlikely]] {
-        if (!document->canAcceptChild(*task.child, task.nextChild, AcceptChildOperation::InsertOrAdd))
+    } else if (auto* document = dynamicDowncast<Document>(task.parent)) [[unlikely]] {
+        if (!document->canAcceptChild(*task.child, task.nextChild.get(), AcceptChildOperation::InsertOrAdd))
             return;
     }
 
-    Ref child = *task.child;
-    Ref parent = *task.parent;
+    auto& child = *task.child;
+    auto& parent = *task.parent;
 
     if (containsIncludingHostElements(child, parent)) [[unlikely]]
         return;
 
-    ASSERT(!child->parentNode());
+    ASSERT(!child.parentNode());
     if (task.nextChild)
-        parent->parserInsertBefore(child, protect(*task.nextChild));
+        parent.parserInsertBefore(child, *task.nextChild);
     else
-        parent->parserAppendChild(child);
+        parent.parserAppendChild(child);
 }
 
 static inline void executeInsertTask(HTMLConstructionSiteTask& task)
@@ -179,7 +179,7 @@ static inline void executeInsertTask(HTMLConstructionSiteTask& task)
 
     insert(task);
 
-    RefPtr element = dynamicDowncast<Element>(task.child);
+    auto* element = dynamicDowncast<Element>(task.child);
     if (!element)
         return;
 
@@ -193,24 +193,24 @@ static inline void executeReparentTask(HTMLConstructionSiteTask& task)
     ASSERT(task.operation == HTMLConstructionSiteTask::Reparent);
     ASSERT(!task.nextChild);
 
-    if (RefPtr parent = task.child->parentNode())
-        parent->parserRemoveChild(protect(*task.child));
+    if (auto* parent = task.child->parentNode())
+        parent->parserRemoveChild(*task.child);
 
     if (task.child->parentNode() || task.child->contains(task.parent.get()))
         return;
 
-    protect(task.parent)->parserAppendChild(protect(*task.child));
+    task.parent->parserAppendChild(*task.child);
 }
 
 static inline void executeInsertAlreadyParsedChildTask(HTMLConstructionSiteTask& task)
 {
     ASSERT(task.operation == HTMLConstructionSiteTask::InsertAlreadyParsedChild);
 
-    Ref child = *task.child;
-    if (RefPtr parent = child->parentNode())
+    auto& child = *task.child;
+    if (auto* parent = child.parentNode())
         parent->parserRemoveChild(child);
 
-    if (child->parentNode())
+    if (child.parentNode())
         return;
 
     insert(task);
@@ -221,11 +221,11 @@ static inline void executeTakeAllChildrenAndReparentTask(HTMLConstructionSiteTas
     ASSERT(task.operation == HTMLConstructionSiteTask::TakeAllChildrenAndReparent);
     ASSERT(!task.nextChild);
 
-    RefPtr furthestBlock = task.oldParent();
-    protect(task.parent)->takeAllChildrenFrom(furthestBlock.get());
+    auto* furthestBlock = task.oldParent();
+    task.parent->takeAllChildrenFrom(furthestBlock);
 
     RELEASE_ASSERT(!task.parent->parentNode());
-    furthestBlock->parserAppendChild(protect(*task.parent));
+    furthestBlock->parserAppendChild(*task.parent);
 }
 
 static inline void executeTask(HTMLConstructionSiteTask& task)
@@ -248,18 +248,18 @@ static inline void executeTask(HTMLConstructionSiteTask& task)
     ASSERT_NOT_REACHED();
 }
 
-void HTMLConstructionSite::attachLater(Ref<ContainerNode>&& parent, Ref<Node>&& child, bool selfClosing)
+void HTMLConstructionSite::attachLater(ContainerNode& parent, Node& child, bool selfClosing)
 {
-    ASSERT(scriptingContentIsAllowed(m_parserContentPolicy) || !is<Element>(child) || !isScriptElement(downcast<Element>(child.get())));
+    ASSERT(scriptingContentIsAllowed(m_parserContentPolicy) || !is<Element>(child) || !isScriptElement(downcast<Element>(child)));
 
     if (shouldFosterParent()) {
-        fosterParent(WTF::move(child));
+        fosterParent(child);
         return;
     }
 
     HTMLConstructionSiteTask task(HTMLConstructionSiteTask::Insert);
-    task.parent = WTF::move(parent);
-    task.child = WTF::move(child);
+    task.parent = &parent;
+    task.child = &child;
     task.selfClosing = selfClosing;
 
     // Close the last open tag and add as a sibling of the parent if we have reached the maximum depth allowed.
@@ -320,9 +320,11 @@ void HTMLConstructionSite::setForm(HTMLFormElement* form)
     m_form = form;
 }
 
-RefPtr<HTMLFormElement> HTMLConstructionSite::takeForm()
+HTMLFormElement* HTMLConstructionSite::takeForm()
 {
-    return WTF::move(m_form);
+    auto* form = m_form.get();
+    m_form = nullptr;
+    return form;
 }
 
 void HTMLConstructionSite::dispatchDocumentElementAvailableIfNeeded()
@@ -330,16 +332,21 @@ void HTMLConstructionSite::dispatchDocumentElementAvailableIfNeeded()
     if (m_isParsingFragment)
         return;
 
-    if (RefPtr frame = document().frame())
+    auto* doc = document();
+    if (RefPtr frame = doc ? doc->frame() : nullptr)
         frame->injectUserScripts(UserScriptInjectionTime::DocumentStart);
 }
 
 void HTMLConstructionSite::insertHTMLHtmlStartTagBeforeHTML(AtomHTMLToken&& token)
 {
-    auto element = HTMLHtmlElement::create(protect(m_document));
+    auto* document = m_document.get();
+    auto* attachmentRoot = m_attachmentRoot.get();
+    if (!document || !attachmentRoot)
+        return;
+    auto& element = HTMLHtmlElement::create(*document);
     setAttributes(element, token, m_parserContentPolicy);
-    attachLater(protect(m_attachmentRoot), element.copyRef());
-    m_openElements.pushHTMLHtmlElement(HTMLStackItem(element.copyRef(), WTF::move(token)));
+    attachLater(*attachmentRoot, element);
+    m_openElements.pushHTMLHtmlElement(HTMLStackItem(element, WTF::move(token)));
 
     executeQueuedTasks();
     dispatchDocumentElementAvailableIfNeeded();
@@ -370,19 +377,20 @@ void HTMLConstructionSite::insertHTMLHtmlStartTagInBody(AtomHTMLToken&& token)
     if (m_isParsingFragment)
         return;
 
-    mergeAttributesFromTokenIntoElement(WTF::move(token), protect(m_openElements.htmlElement()));
+    mergeAttributesFromTokenIntoElement(WTF::move(token), m_openElements.htmlElement());
 }
 
 void HTMLConstructionSite::insertHTMLBodyStartTagInBody(AtomHTMLToken&& token)
 {
-    mergeAttributesFromTokenIntoElement(WTF::move(token), protect(m_openElements.bodyElement()));
+    mergeAttributesFromTokenIntoElement(WTF::move(token), m_openElements.bodyElement());
 }
 
 void HTMLConstructionSite::setDefaultCompatibilityMode()
 {
     if (m_isParsingFragment)
         return;
-    if (document().isSrcdocDocument())
+    auto* doc = document();
+    if (!doc || doc->isSrcdocDocument())
         return;
     setCompatibilityMode(DocumentCompatibilityMode::QuirksMode);
 }
@@ -390,7 +398,8 @@ void HTMLConstructionSite::setDefaultCompatibilityMode()
 void HTMLConstructionSite::setCompatibilityMode(DocumentCompatibilityMode mode)
 {
     m_inQuirksMode = (mode == DocumentCompatibilityMode::QuirksMode);
-    protect(m_document)->setCompatibilityMode(mode);
+    if (auto* document = m_document.get())
+        document->setCompatibilityMode(mode);
 }
 
 void HTMLConstructionSite::setCompatibilityModeFromDoctype(const AtomString& name, const String& publicId, const String& systemId)
@@ -402,7 +411,8 @@ void HTMLConstructionSite::setCompatibilityModeFromDoctype(const AtomString& nam
     // No Quirks - no quirks apply. Web pages will obey the specifications to the letter.
 
     bool isNameHTML = name == HTMLNames::htmlTag->localName();
-    if ((isNameHTML && publicId.isEmpty() && systemId.isEmpty()) || document().isSrcdocDocument()) [[likely]] {
+    auto* doc = document();
+    if ((isNameHTML && publicId.isEmpty() && systemId.isEmpty()) || (doc && doc->isSrcdocDocument())) [[likely]] {
         setCompatibilityMode(DocumentCompatibilityMode::NoQuirksMode);
         return;
     }
@@ -491,7 +501,10 @@ void HTMLConstructionSite::finishedParsing()
 {
     m_textNodeBuffer = nullptr;
     m_currentTextNode = nullptr;
-    protect(m_document)->finishedParsing();
+    m_head = { };
+    m_form = nullptr;
+    if (auto* document = m_document.get())
+        document->finishedParsing();
 }
 
 void HTMLConstructionSite::insertDoctype(AtomHTMLToken&& token)
@@ -501,8 +514,11 @@ void HTMLConstructionSite::insertDoctype(AtomHTMLToken&& token)
     String publicId = token.publicIdentifier();
     String systemId = token.systemIdentifier();
 
-    Ref document = m_document.get();
-    attachLater(protect(m_attachmentRoot), DocumentType::create(document, token.name(), publicId, systemId));
+    auto* document = m_document.get();
+    auto* attachmentRoot = m_attachmentRoot.get();
+    if (!document || !attachmentRoot)
+        return;
+    attachLater(*attachmentRoot, DocumentType::create(*document, token.name(), publicId, systemId));
 
     // DOCTYPE nodes are only processed when parsing fragments w/o contextElements, which
     // never occurs.  However, if we ever chose to support such, this code is subtly wrong,
@@ -522,75 +538,83 @@ void HTMLConstructionSite::insertDoctype(AtomHTMLToken&& token)
 void HTMLConstructionSite::insertProcessingInstruction(AtomHTMLToken&& token)
 {
     ASSERT(token.type() == HTMLToken::Type::ProcessingInstruction);
-    attachLater(protect(currentNode()), ProcessingInstruction::createWithoutValidation(protect(ownerDocumentForCurrentNode()), AtomString { token.processingInstructionTarget() }, String { token.processingInstructionData() }));
+    attachLater(currentNode(), ProcessingInstruction::createWithoutValidation(ownerDocumentForCurrentNode(), AtomString { token.processingInstructionTarget() }, String { token.processingInstructionData() }));
 }
 
 void HTMLConstructionSite::insertProcessingInstructionOnDocument(AtomHTMLToken&& token)
 {
     ASSERT(token.type() == HTMLToken::Type::ProcessingInstruction);
-    attachLater(protect(m_attachmentRoot), ProcessingInstruction::createWithoutValidation(protect(m_document), AtomString { token.processingInstructionTarget() }, String { token.processingInstructionData() }));
+    auto* document = m_document.get();
+    auto* attachmentRoot = m_attachmentRoot.get();
+    if (!document || !attachmentRoot)
+        return;
+    attachLater(*attachmentRoot, ProcessingInstruction::createWithoutValidation(*document, AtomString { token.processingInstructionTarget() }, String { token.processingInstructionData() }));
 }
 
 void HTMLConstructionSite::insertProcessingInstructionOnHTMLHtmlElement(AtomHTMLToken&& token)
 {
     ASSERT(token.type() == HTMLToken::Type::ProcessingInstruction);
-    Ref root = m_openElements.rootNode();
-    Ref rootDocument = root->document();
-    attachLater(WTF::move(root), ProcessingInstruction::createWithoutValidation(rootDocument, AtomString { token.processingInstructionTarget() }, String { token.processingInstructionData() }));
+    auto& root = m_openElements.rootNode();
+    auto& rootDocument = root.document();
+    attachLater(root, ProcessingInstruction::createWithoutValidation(rootDocument, AtomString { token.processingInstructionTarget() }, String { token.processingInstructionData() }));
 }
 
 void HTMLConstructionSite::insertComment(AtomHTMLToken&& token)
 {
     ASSERT(token.type() == HTMLToken::Type::Comment);
-    attachLater(protect(currentNode()), Comment::create(protect(ownerDocumentForCurrentNode()), WTF::move(token.comment())));
+    attachLater(currentNode(), Comment::create(ownerDocumentForCurrentNode(), WTF::move(token.comment())));
 }
 
 void HTMLConstructionSite::insertCommentOnDocument(AtomHTMLToken&& token)
 {
     ASSERT(token.type() == HTMLToken::Type::Comment);
-    attachLater(protect(m_attachmentRoot), Comment::create(protect(m_document), WTF::move(token.comment())));
+    auto* document = m_document.get();
+    auto* attachmentRoot = m_attachmentRoot.get();
+    if (!document || !attachmentRoot)
+        return;
+    attachLater(*attachmentRoot, Comment::create(*document, WTF::move(token.comment())));
 }
 
 void HTMLConstructionSite::insertCommentOnHTMLHtmlElement(AtomHTMLToken&& token)
 {
     ASSERT(token.type() == HTMLToken::Type::Comment);
-    Ref parent = m_openElements.rootNode();
-    Ref parentDocument = parent->document();
-    attachLater(WTF::move(parent), Comment::create(parentDocument, WTF::move(token.comment())));
+    auto& parent = m_openElements.rootNode();
+    auto& parentDocument = parent.document();
+    attachLater(parent, Comment::create(parentDocument, WTF::move(token.comment())));
 }
 
 void HTMLConstructionSite::insertHTMLHeadElement(AtomHTMLToken&& token)
 {
     ASSERT(!shouldFosterParent());
     m_head = HTMLStackItem(createHTMLElement(token), WTF::move(token));
-    attachLater(protect(currentNode()), m_head.element());
+    attachLater(currentNode(), m_head.element());
     m_openElements.pushHTMLHeadElement(HTMLStackItem(m_head));
 }
 
 void HTMLConstructionSite::insertHTMLBodyElement(AtomHTMLToken&& token)
 {
     ASSERT(!shouldFosterParent());
-    auto body = createHTMLElement(token);
-    attachLater(protect(currentNode()), body.copyRef());
-    m_openElements.pushHTMLBodyElement(HTMLStackItem(WTF::move(body), WTF::move(token)));
+    auto& body = createHTMLElement(token);
+    attachLater(currentNode(), body);
+    m_openElements.pushHTMLBodyElement(HTMLStackItem(body, WTF::move(token)));
 }
 
 void HTMLConstructionSite::insertHTMLFormElement(AtomHTMLToken&& token, bool isParsingTemplateContents)
 {
-    auto formElement = downcast<HTMLFormElement>(createHTMLElement(token));
+    auto& formElement = downcast<HTMLFormElement>(createHTMLElement(token));
     // If the parser is not parsing template contents, set the form element pointer to point to the
     // element created.
     if (!isParsingTemplateContents)
-        m_form = formElement.ptr();
-    attachLater(protect(currentNode()), formElement.copyRef());
-    m_openElements.push(HTMLStackItem(WTF::move(formElement), WTF::move(token)));
+        m_form = &formElement;
+    attachLater(currentNode(), formElement);
+    m_openElements.push(HTMLStackItem(formElement, WTF::move(token)));
 }
 
 void HTMLConstructionSite::insertHTMLElement(AtomHTMLToken&& token)
 {
-    auto element = createHTMLElement(token);
-    attachLater(protect(currentNode()), element.copyRef());
-    m_openElements.push(HTMLStackItem(WTF::move(element), WTF::move(token)));
+    auto& element = createHTMLElement(token);
+    attachLater(currentNode(), element);
+    m_openElements.push(HTMLStackItem(element, WTF::move(token)));
 }
 
 void HTMLConstructionSite::insertHTMLTemplateElement(AtomHTMLToken&& token)
@@ -614,19 +638,19 @@ void HTMLConstructionSite::insertHTMLTemplateElement(AtomHTMLToken&& token)
                 serializable = ShadowRootSerializable::Yes;
             else if (attribute.name() == HTMLNames::shadowrootslotassignmentAttr)
                 slotAssignment = parseSlotAssignmentMode(attribute.value());
-            else if (document().settings().shadowRootReferenceTargetEnabled() && attribute.name() == HTMLNames::shadowrootreferencetargetAttr)
+            else if (auto* doc = document(); doc && doc->settings().shadowRootReferenceTargetEnabled() && attribute.name() == HTMLNames::shadowrootreferencetargetAttr)
                 referenceTarget = AtomString(attribute.value());
             else if (attribute.name() == HTMLNames::shadowrootcustomelementregistryAttr)
                 registryKind = Element::CustomElementRegistryKind::Null;
         }
         if (mode && is<Element>(currentNode())) {
-            auto exceptionOrShadowRoot = protect(currentElement())->attachDeclarativeShadow(*mode, delegatesFocus, clonable, serializable, slotAssignment, WTF::move(referenceTarget), registryKind);
+            auto exceptionOrShadowRoot = currentElement().attachDeclarativeShadow(*mode, delegatesFocus, clonable, serializable, slotAssignment, WTF::move(referenceTarget), registryKind);
             if (!exceptionOrShadowRoot.hasException()) {
-                Ref shadowRoot = exceptionOrShadowRoot.releaseReturnValue();
-                auto element = createHTMLElement(token);
-                downcast<HTMLTemplateElement>(element.get()).setDeclarativeShadowRoot(shadowRoot);
-                shadowRoot->beginParsingChildren();
-                m_openElements.push(HTMLStackItem(WTF::move(element), WTF::move(token)));
+                auto& shadowRoot = exceptionOrShadowRoot.releaseReturnValue();
+                auto& element = createHTMLElement(token);
+                downcast<HTMLTemplateElement>(element).setDeclarativeShadowRoot(shadowRoot);
+                shadowRoot.beginParsingChildren();
+                m_openElements.push(HTMLStackItem(element, WTF::move(token)));
                 return;
             }
         }
@@ -641,17 +665,16 @@ std::unique_ptr<CustomElementConstructionData> HTMLConstructionSite::insertHTMLE
         RELEASE_ASSERT(registry);
         return makeUnique<CustomElementConstructionData>(elementInterface.releaseNonNull(), registry.releaseNonNull(), token.name(), WTF::move(token.attributes()));
     }
-    attachLater(protect(currentNode()), *element);
-    m_openElements.push(HTMLStackItem(element.releaseNonNull(), WTF::move(token)));
+    attachLater(currentNode(), *element);
+    m_openElements.push(HTMLStackItem(*element, WTF::move(token)));
     return nullptr;
 }
 
-void HTMLConstructionSite::insertCustomElement(Ref<Element>&& elementMoveIn, Vector<Attribute>&& attributes)
+void HTMLConstructionSite::insertCustomElement(Element& element, Vector<Attribute>&& attributes)
 {
-    Ref element = WTF::move(elementMoveIn);
     setAttributes(element, attributes, HasDuplicateAttribute::No, m_parserContentPolicy);
-    attachLater(protect(currentNode()), element.copyRef());
-    m_openElements.push(HTMLStackItem(WTF::move(element), WTF::move(attributes)));
+    attachLater(currentNode(), element);
+    m_openElements.push(HTMLStackItem(element, WTF::move(attributes)));
     executeQueuedTasks();
 }
 
@@ -661,7 +684,7 @@ void HTMLConstructionSite::insertSelfClosingHTMLElement(AtomHTMLToken&& token)
     // Normally HTMLElementStack is responsible for calling finishParsingChildren,
     // but self-closing elements are never in the element stack so the stack
     // doesn't get a chance to tell them that we're done parsing their children.
-    attachLater(protect(currentNode()), createHTMLElement(token), true);
+    attachLater(currentNode(), createHTMLElement(token), true);
     // FIXME: Do we want to acknowledge the token's self-closing flag?
     // http://www.whatwg.org/specs/web-apps/current-work/multipage/tokenization.html#acknowledge-self-closing-flag
 }
@@ -685,11 +708,11 @@ void HTMLConstructionSite::insertScriptElement(AtomHTMLToken&& token)
     // those flags or effects thereof.
     const bool parserInserted = !m_parserContentPolicy.contains(ParserContentPolicy::DoNotMarkAlreadyStarted);
     const bool alreadyStarted = m_isParsingFragment && parserInserted;
-    SUPPRESS_UNCOUNTED_ARG auto element = HTMLScriptElement::create(scriptTag, ownerDocumentForCurrentNode(), parserInserted, alreadyStarted);
+    auto& element = HTMLScriptElement::create(scriptTag, ownerDocumentForCurrentNode(), parserInserted, alreadyStarted);
     setAttributes(element, token, m_parserContentPolicy);
     if (scriptingContentIsAllowed(m_parserContentPolicy))
-        attachLater(protect(currentNode()), element.copyRef());
-    m_openElements.push(HTMLStackItem(WTF::move(element), WTF::move(token)));
+        attachLater(currentNode(), element);
+    m_openElements.push(HTMLStackItem(element, WTF::move(token)));
 }
 
 void HTMLConstructionSite::insertForeignElement(AtomHTMLToken&& token, const AtomString& namespaceURI)
@@ -697,11 +720,11 @@ void HTMLConstructionSite::insertForeignElement(AtomHTMLToken&& token, const Ato
     ASSERT(token.type() == HTMLToken::Type::StartTag);
     notImplemented(); // parseError when xmlns or xmlns:xlink are wrong.
 
-    auto element = createElement(token, namespaceURI);
-    if (scriptingContentIsAllowed(m_parserContentPolicy) || !isScriptElement(element.get()))
-        attachLater(protect(currentNode()), element.copyRef(), token.selfClosing());
+    auto& element = createElement(token, namespaceURI);
+    if (scriptingContentIsAllowed(m_parserContentPolicy) || !isScriptElement(element))
+        attachLater(currentNode(), element, token.selfClosing());
     if (!token.selfClosing())
-        m_openElements.push(HTMLStackItem(WTF::move(element), WTF::move(token)));
+        m_openElements.push(HTMLStackItem(element, WTF::move(token)));
 }
 
 static NEVER_INLINE unsigned findBreakIndexSlow(const String& string, unsigned currentPosition, unsigned proposedBreakIndex)
@@ -750,21 +773,21 @@ void HTMLConstructionSite::insertTextNode(const String& characters)
     // FIXME: Splitting text nodes into smaller chunks contradicts HTML5 spec, but is currently necessary
     // for performance, see <https://bugs.webkit.org/show_bug.cgi?id=55898>.
 
-    RefPtr<Node> previousChild;
+    Node* previousChild = nullptr;
     if (task.nextChild)
         previousChild = task.nextChild->previousSibling();
     else {
-        if (RefPtr templateParent = dynamicDowncast<HTMLTemplateElement>(task.parent.get()); templateParent) [[unlikely]] {
-            RefPtr parentNode = templateParent->contentIfAvailable();
+        if (auto* templateParent = dynamicDowncast<HTMLTemplateElement>(task.parent); templateParent) [[unlikely]] {
+            auto* parentNode = templateParent->contentIfAvailable();
             previousChild = parentNode ? parentNode->lastChild() : nullptr;
         } else
             previousChild = task.parent->lastChild();
     }
-    if (RefPtr previousTextChild = dynamicDowncast<Text>(previousChild.get()); previousTextChild && previousTextChild->length() < lengthLimit) {
+    if (auto* previousTextChild = dynamicDowncast<Text>(previousChild); previousTextChild && previousTextChild->length() < lengthLimit) {
         // FIXME: We're only supposed to append to this text node if it was the last text node inserted by the parser.
         unsigned proposedBreakIndex = std::min(characters.length(), lengthLimit - previousTextChild->length());
         if (unsigned breakIndex = findBreakIndex(characters, 0, proposedBreakIndex)) {
-            if (previousTextChild != m_currentTextNode) {
+            if (previousTextChild != m_currentTextNode.get()) {
                 if (!m_textNodeBuffer)
                     m_textNodeBuffer = makeUnique<StringBuilder>();
                 else
@@ -785,11 +808,11 @@ void HTMLConstructionSite::insertTextNode(const String& characters)
 
         unsigned substringLength = breakIndex - currentPosition;
         auto substring = characters.substring(currentPosition, substringLength);
-        auto textNode = Text::create(protect(task.parent->document()), WTF::move(substring));
+        auto& textNode = Text::create(task.parent->document(), WTF::move(substring));
 
-        currentPosition += textNode->length();
+        currentPosition += textNode.length();
         ASSERT(currentPosition <= characters.length());
-        task.child = WTF::move(textNode);
+        task.child = &textNode;
 
         executeTask(task);
     }
@@ -840,10 +863,10 @@ static inline QualifiedName qualifiedNameForHTMLTag(const AtomHTMLToken& token)
     return { nullAtom(), token.name(), xhtmlNamespaceURI, Namespace::HTML, elementName };
 }
 
-Ref<Element> HTMLConstructionSite::createElement(AtomHTMLToken& token, const AtomString& namespaceURI)
+Element& HTMLConstructionSite::createElement(AtomHTMLToken& token, const AtomString& namespaceURI)
 {
-    SUPPRESS_UNCOUNTED_ARG auto element = ownerDocumentForCurrentNode().createElement(qualifiedNameForTag(token, namespaceURI), true);
-    Ref treeScope = treeScopeForCurrentNode();
+    auto& element = ownerDocumentForCurrentNode().createElement(qualifiedNameForTag(token, namespaceURI), true);
+    auto& treeScope = treeScopeForCurrentNode();
     setCustomElementRegistry(element, registryForCurrentNode(treeScope).get(), treeScope);
     setAttributes(element, token, m_parserContentPolicy);
     return element;
@@ -851,21 +874,21 @@ Ref<Element> HTMLConstructionSite::createElement(AtomHTMLToken& token, const Ato
 
 inline TreeScope& HTMLConstructionSite::treeScopeForCurrentNode()
 {
-    if (RefPtr templateElement = dynamicDowncast<HTMLTemplateElement>(currentNode()))
+    if (auto* templateElement = dynamicDowncast<HTMLTemplateElement>(currentNode()))
         return templateElement->fragmentForInsertion().treeScope();
     return currentNode().treeScope();
 }
 
 inline ContainerNode& HTMLConstructionSite::containerForCurrentNode()
 {
-    if (RefPtr templateElement = dynamicDowncast<HTMLTemplateElement>(currentNode()))
+    if (auto* templateElement = dynamicDowncast<HTMLTemplateElement>(currentNode()))
         return templateElement->fragmentForInsertion();
     return currentNode();
 }
 
 inline Document& HTMLConstructionSite::ownerDocumentForCurrentNode()
 {
-    if (RefPtr templateElement = dynamicDowncast<HTMLTemplateElement>(currentNode()))
+    if (auto* templateElement = dynamicDowncast<HTMLTemplateElement>(currentNode()))
         return templateElement->fragmentForInsertion().document();
     return currentNode().document();
 }
@@ -874,10 +897,10 @@ RefPtr<CustomElementRegistry> HTMLConstructionSite::registryForCurrentNode(TreeS
 {
     if (m_openElements.stackDepth() <= 1)
         return m_registry;
-    Ref currentNode = this->currentNode();
-    if (RefPtr templateElement = dynamicDowncast<HTMLTemplateElement>(currentNode)) {
-        Ref templateFragmentTreeScope = templateElement->fragmentForInsertion().treeScope();
-        if (templateFragmentTreeScope->rootNode().usesNullCustomElementRegistry())
+    auto& currentNode = this->currentNode();
+    if (auto* templateElement = dynamicDowncast<HTMLTemplateElement>(currentNode)) {
+        auto& templateFragmentTreeScope = templateElement->fragmentForInsertion().treeScope();
+        if (templateFragmentTreeScope.rootNode().usesNullCustomElementRegistry())
             return nullptr;
     }
     return CustomElementRegistry::registryForNodeOrTreeScope(currentNode, treeScope);
@@ -891,11 +914,11 @@ void HTMLConstructionSite::setCustomElementRegistry(Element& element, CustomElem
         CustomElementRegistry::addToScopedCustomElementRegistryMap(element, *registry);
 }
 
-std::tuple<RefPtr<HTMLElement>, RefPtr<JSCustomElementInterface>, RefPtr<CustomElementRegistry>> HTMLConstructionSite::createHTMLElementOrFindCustomElementInterface(AtomHTMLToken& token)
+std::tuple<HTMLElement*, RefPtr<JSCustomElementInterface>, RefPtr<CustomElementRegistry>> HTMLConstructionSite::createHTMLElementOrFindCustomElementInterface(AtomHTMLToken& token)
 {
-    Ref treeScope = treeScopeForCurrentNode();
-    Ref ownerDocument = treeScope->documentScope();
-    RefPtr element = HTMLElementFactory::createKnownElement(token.tagName(), ownerDocument, true);
+    auto& treeScope = treeScopeForCurrentNode();
+    auto& ownerDocument = treeScope.documentScope();
+    auto* element = HTMLElementFactory::createKnownElement(token.tagName(), ownerDocument, true);
     RefPtr registry = registryForCurrentNode(treeScope);
     if (!element) [[unlikely]] {
         RefPtr elementInterface = registry ? registry->findInterface(token.name()) : nullptr;
@@ -911,7 +934,7 @@ std::tuple<RefPtr<HTMLElement>, RefPtr<JSCustomElementInterface>, RefPtr<CustomE
                 if (!m_isParsingFragment)
                     return { nullptr, elementInterface, WTF::move(registry) };
                 ASSERT(qualifiedNameForHTMLTag(token) == elementInterface->name());
-                element = elementInterface->createElement(ownerDocument);
+                element = &elementInterface->createElement(ownerDocument);
                 element->setIsCustomElementUpgradeCandidate();
                 element->enqueueToUpgrade(*elementInterface);
             }
@@ -921,10 +944,10 @@ std::tuple<RefPtr<HTMLElement>, RefPtr<JSCustomElementInterface>, RefPtr<CustomE
             // HTMLTagNames.in lists builtin SVG/MathML elements with "-" in their names explicitly as HTMLUnknownElement.
             ASSERT(NameValidation::validateCustomElementName(token.name()) != CustomElementNameValidationStatus::ConflictsWithStandardElementName);
             if (NameValidation::classifyElementName(token.name()) == NameValidation::ElementNameKind::CustomElementName) {
-                element = HTMLMaybeFormAssociatedCustomElement::create(qualifiedName, ownerDocument);
+                element = &HTMLMaybeFormAssociatedCustomElement::create(qualifiedName, ownerDocument);
                 element->setIsCustomElementUpgradeCandidate();
             } else
-                element = HTMLUnknownElement::create(qualifiedName, ownerDocument);
+                element = &HTMLUnknownElement::create(qualifiedName, ownerDocument);
         }
     }
     ASSERT(element);
@@ -940,22 +963,22 @@ std::tuple<RefPtr<HTMLElement>, RefPtr<JSCustomElementInterface>, RefPtr<CustomE
     // loading is working. When this hack is removed, the assertion just before
     // the setPictureElement() call in HTMLImageElement::insertionSteps
     // can be simplified.
-    if (RefPtr currentPictureElement = dynamicDowncast<HTMLPictureElement>(currentNode())) {
+    if (auto* currentPictureElement = dynamicDowncast<HTMLPictureElement>(currentNode())) {
         if (auto* imageElement = dynamicDowncast<HTMLImageElement>(*element))
-            imageElement->setPictureElement(currentPictureElement.get());
+            imageElement->setPictureElement(currentPictureElement);
     }
 
     setAttributes(*element, token, m_parserContentPolicy);
     return { element, nullptr, nullptr };
 }
 
-Ref<HTMLElement> HTMLConstructionSite::createHTMLElement(AtomHTMLToken& token)
+HTMLElement& HTMLConstructionSite::createHTMLElement(AtomHTMLToken& token)
 {
     auto [element, jsInterface, registry] = createHTMLElementOrFindCustomElementInterface(token);
     ASSERT(element);
     ASSERT_UNUSED(jsInterface, !jsInterface);
     ASSERT_UNUSED(registry, !registry);
-    return element.releaseNonNull();
+    return *element;
 }
 
 HTMLStackItem HTMLConstructionSite::createElementFromSavedToken(const HTMLStackItem& item)
@@ -996,7 +1019,7 @@ void HTMLConstructionSite::reconstructTheActiveFormattingElements()
         auto& unopenedEntry = m_activeFormattingElements.at(unopenEntryIndex);
         ASSERT(!unopenedEntry.stackItem().isNull());
         auto reconstructed = createElementFromSavedToken(unopenedEntry.stackItem());
-        attachLater(protect(currentNode()), reconstructed.node());
+        attachLater(currentNode(), reconstructed.node());
         m_openElements.push(HTMLStackItem(reconstructed));
         unopenedEntry.replaceElement(WTF::move(reconstructed));
     }
@@ -1053,11 +1076,11 @@ bool HTMLConstructionSite::shouldFosterParent() const
     return m_redirectAttachToFosterParent && causesFosterParenting(currentStackItem());
 }
 
-void HTMLConstructionSite::fosterParent(Ref<Node>&& node)
+void HTMLConstructionSite::fosterParent(Node& node)
 {
     HTMLConstructionSiteTask task(HTMLConstructionSiteTask::Insert);
     recordFosterSite(task);
-    task.child = WTF::move(node);
+    task.child = &node;
     ASSERT(task.parent);
 
     m_taskQueue.append(WTF::move(task));

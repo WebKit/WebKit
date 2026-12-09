@@ -396,7 +396,8 @@ void AXObjectCache::postPlatformAnnouncementNotification(const String& message)
 
     // To simplify monitoring of notifications in tests, repost as a simple NSNotification instead of forcing test infrastucture to setup an IPC client and do all the translation between WebCore types and platform specific IPC types and back.
     if (gShouldRepostNotificationsForTests) [[unlikely]] {
-        if (RefPtr root = getOrCreate(protect(m_document->view()).get()))
+        auto* document = m_document.get();
+        if (RefPtr root = document ? getOrCreate(protect(document->view()).get()) : nullptr)
             [protect(root->wrapper()) accessibilityPostedNotification:NSAccessibilityAnnouncementRequestedNotification userInfo:userInfo];
     }
 }
@@ -417,7 +418,8 @@ void AXObjectCache::postPlatformARIANotifyNotification(AccessibilityObject& obje
     NSAccessibilityPostNotificationWithUserInfo(protect(object.wrapper()), NSAccessibilityAnnouncementRequestedNotification, userInfo);
 
     if (gShouldRepostNotificationsForTests) [[unlikely]] {
-        if (RefPtr root = getOrCreate(protect(m_document->view()).get()))
+        auto* document = m_document.get();
+        if (RefPtr root = document ? getOrCreate(protect(document->view()).get()) : nullptr)
             [protect(root->wrapper()) accessibilityPostedNotification:NSAccessibilityAnnouncementRequestedNotification userInfo:userInfo];
     }
 }
@@ -429,7 +431,8 @@ void AXObjectCache::postPlatformLiveRegionNotification(AccessibilityObject& obje
     NSAccessibilityPostNotificationWithUserInfo(protect(object.wrapper()), NSAccessibilityAnnouncementRequestedNotification, userInfo.get());
 
     if (gShouldRepostNotificationsForTests) [[unlikely]] {
-        if (RefPtr root = getOrCreate(protect(m_document->view()).get()))
+        auto* document = m_document.get();
+        if (RefPtr root = document ? getOrCreate(protect(document->view()).get()) : nullptr)
             [protect(root->wrapper()) accessibilityPostedNotification:NSAccessibilityAnnouncementRequestedNotification userInfo:userInfo.get()];
     }
 }
@@ -451,7 +454,7 @@ void AXObjectCache::postPlatformPossibleFormValidationErrorNotification(Accessib
 
     // Send the fields themselves, since an assistive technology searching the form misses fields associated by form="id"
     // from outside it, and can't search a form that is hidden from accessibility at all.
-    if (RefPtr container = formData.container) {
+    if (auto* container = formData.container.get()) {
         RetainPtr fields = createNSArray(formFieldObjects(*container), [](const Ref<AccessibilityObject>& field) -> id {
             return field->wrapper();
         });
@@ -643,10 +646,10 @@ void AXObjectCache::postTextSelectionChangePlatformNotification(AccessibilityObj
     // field inside an iframe. Also post the notification on each ancestor frame's web area (up to the
     // main frame's), reusing the same userInfo — its marker range and TextChangeElement carry their own
     // (child) tree identifiers, so the announced selection resolves correctly cross-frame.
-    RefPtr document = this->document();
+    auto* document = this->document();
     RefPtr frame = document ? document->frame() : nullptr;
     for (Ref localAncestorFrame : ancestorFrames<LocalFrame>(frame.get())) {
-        RefPtr ancestorDocument = localAncestorFrame->document();
+        auto* ancestorDocument = localAncestorFrame->document();
         CheckedPtr ancestorCache = ancestorDocument ? ancestorDocument->existingAXObjectCache() : nullptr;
         if (RefPtr ancestorRoot = ancestorCache ? ancestorCache->rootWebArea() : nullptr)
             AXPostNotificationWithUserInfo(protect(ancestorRoot->wrapper()), NSAccessibilitySelectedTextChangedNotification, userInfo.get());
@@ -654,7 +657,7 @@ void AXObjectCache::postTextSelectionChangePlatformNotification(AccessibilityObj
 #endif // ENABLE(ACCESSIBILITY_LOCAL_FRAME)
 
     // With site isolation, the main frame's web area may be in another process.
-    relaySelectedTextChangeToMainFrameIfNeeded(protect(this->document()).get(), intent, m_isSynchronizingSelection, textMarkerRange.get(), wrapper.get());
+    relaySelectedTextChangeToMainFrameIfNeeded(this->document(), intent, m_isSynchronizingSelection, textMarkerRange.get(), wrapper.get());
 }
 
 static void addTextMarkerForVisiblePosition(NSMutableDictionary *change, AXObjectCache& cache, const VisiblePosition& position)
@@ -770,11 +773,11 @@ void AXObjectCache::frameLoadingEventPlatformNotification(RenderView* renderView
         // It's not always safe to call getOrCreate (e.g. if layout is dirty), so
         // only do so if necessary based on the loading event type.
         RefPtr axWebArea = getOrCreate(*renderView);
-        RefPtr document = axWebArea ? axWebArea->document() : nullptr;
-        if (document.get() == axWebArea->topDocument())
-            postNotification(axWebArea.get(), document.get(), AXNotification::LoadComplete);
+        auto* document = axWebArea ? axWebArea->document() : nullptr;
+        if (document == axWebArea->topDocument())
+            postNotification(axWebArea.get(), document, AXNotification::LoadComplete);
         else
-            postNotification(axWebArea.get(), document.get(), AXNotification::FrameLoadComplete);
+            postNotification(axWebArea.get(), document, AXNotification::FrameLoadComplete);
     }
 }
 
@@ -819,7 +822,8 @@ void AXObjectCache::handleScrolledToAnchor(const Node&)
 void AXObjectCache::platformPerformDeferredCacheUpdate()
 {
     auto documentsWithNewRenderTrees = std::exchange(m_deferredDocumentsWithNewRenderTrees, { });
-    for (const auto& document : borrow(documentsWithNewRenderTrees)) {
+    for (const auto& weakDocument : borrow(documentsWithNewRenderTrees)) {
+        auto* document = weakDocument.get();
         if (RefPtr object = getOrCreate(document ? protect(document->renderView()) : nullptr); object && object->isWebArea())
             queueUnsortedObject(object.releaseNonNull(), PreSortedObjectType::WebArea);
     }

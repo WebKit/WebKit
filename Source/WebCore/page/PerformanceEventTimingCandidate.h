@@ -27,8 +27,8 @@
 
 #include <WebCore/EventTarget.h>
 #include <WebCore/EventTimingInteractionID.h>
+#include <WebCore/GCWeak.h>
 #include <wtf/ReducedResolutionSeconds.h>
-#include <wtf/WeakPtr.h>
 
 namespace WebCore {
 
@@ -41,7 +41,7 @@ struct PerformanceEventTimingCandidate {
     ReducedResolutionSeconds processingStart;
     ReducedResolutionSeconds processingEnd;
     Seconds duration;
-    WeakPtr<EventTarget, EventTarget::WeakPtrImplType> target;
+    GCWeak<EventTarget, EventTarget::WeakPtrImplType> target;
     EventTimingInteractionID interactionID;
 };
 

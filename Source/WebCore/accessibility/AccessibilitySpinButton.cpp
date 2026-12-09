@@ -66,9 +66,10 @@ AccessibilitySpinButton::~AccessibilitySpinButton() = default;
 
 LayoutRect AccessibilitySpinButton::elementRect() const
 {
-    AX_ASSERT(m_spinButtonElement);
+    auto* element = m_spinButtonElement.get();
+    AX_ASSERT(element);
 
-    CheckedPtr renderer = m_spinButtonElement ? m_spinButtonElement->renderer() : nullptr;
+    CheckedPtr renderer = element ? element->renderer() : nullptr;
     if (!renderer)
         return { };
 
@@ -89,7 +90,7 @@ void AccessibilitySpinButton::addChildren()
 void AccessibilitySpinButton::step(int amount)
 {
     AX_ASSERT(m_spinButtonElement);
-    if (RefPtr element = m_spinButtonElement.get())
+    if (auto* element = m_spinButtonElement.get())
         element->step(amount);
 }
 
@@ -100,7 +101,8 @@ bool AccessibilitySpinButton::computeIsIgnored() const
     // If the spin button element has no renderer, or is render-hidden (e.g.,
     // inside a collapsed <details> element with content-visibility: hidden),
     // the spin button is not visible.
-    CheckedPtr renderer = m_spinButtonElement ? m_spinButtonElement->renderer() : nullptr;
+    auto* element = m_spinButtonElement.get();
+    CheckedPtr renderer = element ? element->renderer() : nullptr;
     return !renderer || WebCore::isRenderHidden(&renderer->style());
 }
 

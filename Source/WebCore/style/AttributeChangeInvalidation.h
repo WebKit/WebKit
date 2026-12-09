@@ -31,8 +31,9 @@
 namespace WebCore::Style {
 
 class AttributeChangeInvalidation {
+    WTF_FORBID_HEAP_ALLOCATION;
 public:
-    AttributeChangeInvalidation(Ref<Element>&&, const QualifiedName&, const AtomString& oldValue, const AtomString& newValue);
+    AttributeChangeInvalidation(Element&, const QualifiedName&, const AtomString& oldValue, const AtomString& newValue);
     ~AttributeChangeInvalidation();
 
 private:
@@ -41,15 +42,15 @@ private:
     void invalidateAfterChange();
 
     const bool m_isEnabled;
-    const Ref<Element> m_element;
+    Element& m_element;
 
     Invalidator::MatchElementRuleSets m_beforeChangeRuleSets;
     Invalidator::MatchElementRuleSets m_afterChangeRuleSets;
 };
 
-inline AttributeChangeInvalidation::AttributeChangeInvalidation(Ref<Element>&& element, const QualifiedName& attributeName, const AtomString& oldValue, const AtomString& newValue)
-    : m_isEnabled(element->needsStyleInvalidation())
-    , m_element(WTF::move(element))
+inline AttributeChangeInvalidation::AttributeChangeInvalidation(Element& element, const QualifiedName& attributeName, const AtomString& oldValue, const AtomString& newValue)
+    : m_isEnabled(element.needsStyleInvalidation())
+    , m_element(element)
 {
     if (!m_isEnabled)
         return;

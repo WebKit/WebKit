@@ -30,11 +30,11 @@
 namespace WebCore {
 
 class ProgressEvent : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(ProgressEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(ProgressEvent);
 public:
-    static Ref<ProgressEvent> create(const AtomString& type, bool lengthComputable, double loaded, double total)
+    static ProgressEvent& create(const AtomString& type, bool lengthComputable, double loaded, double total)
     {
-        return adoptRef(*new ProgressEvent(EventInterfaceType::ProgressEvent, type, lengthComputable, loaded, total));
+        return *new ProgressEvent(EventInterfaceType::ProgressEvent, type, lengthComputable, loaded, total);
     }
 
     struct Init : EventInit {
@@ -43,9 +43,9 @@ public:
         double total { 0 };
     };
 
-    static Ref<ProgressEvent> create(const AtomString& type, const Init& initializer, IsTrusted isTrusted = IsTrusted::No)
+    static ProgressEvent& create(const AtomString& type, const Init& initializer, IsTrusted isTrusted = IsTrusted::No)
     {
-        return adoptRef(*new ProgressEvent(EventInterfaceType::ProgressEvent, type, initializer, isTrusted));
+        return *new ProgressEvent(EventInterfaceType::ProgressEvent, type, initializer, isTrusted);
     }
 
     bool lengthComputable() const { return m_lengthComputable; }

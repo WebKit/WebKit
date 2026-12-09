@@ -29,13 +29,14 @@
 #if ENABLE(PAYMENT_REQUEST)
 
 #include "EventNames.h"
+#include "JSPaymentRequestUpdateEvent.h"
 #include "PaymentRequest.h"
 #include <wtf/TZoneMallocInlines.h>
 #include "EventTargetInlines.h"
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(PaymentRequestUpdateEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(PaymentRequestUpdateEvent);
 
 PaymentRequestUpdateEvent::PaymentRequestUpdateEvent(enum EventInterfaceType eventInterface, const AtomString& type, const PaymentRequestUpdateEventInit& eventInit)
     : Event { eventInterface, type, eventInit, IsTrusted::No }

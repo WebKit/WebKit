@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include <wtf/ForbidHeapAllocation.h>
 #include <wtf/Forward.h>
 
 namespace WebCore {
@@ -38,6 +39,7 @@ class ComputedStyle;
 // https://drafts.csswg.org/css-contain/#containment
 
 class ContainmentChecker {
+    WTF_FORBID_HEAP_ALLOCATION;
 public:
     inline ContainmentChecker(const Style::ComputedStyle&, const Element&);
     inline ~ContainmentChecker();
@@ -52,7 +54,7 @@ public:
 
 private:
     const CheckedRef<const Style::ComputedStyle> m_style;
-    const Ref<const Element> m_element;
+    const Element& m_element;
 };
 
 } // namespace Style

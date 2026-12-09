@@ -69,7 +69,8 @@ void ScriptedAnimationController::resume()
 
 Page* ScriptedAnimationController::page() const
 {
-    return m_document ? m_document->page() : nullptr;
+    auto* document = m_document.get();
+    return document ? document->page() : nullptr;
 }
 
 Seconds ScriptedAnimationController::interval() const
@@ -119,7 +120,7 @@ ScriptedAnimationController::CallbackId ScriptedAnimationController::registerCal
         workScope = page->opportunisticTaskScheduler().makeScheduledWorkScope(ImminentlyScheduledWorkScope::Source::AnimationFrame);
     m_callbackDataList.append({ WTF::move(callback), UserGestureIndicator::currentUserGesture(), WTF::move(workScope) });
 
-    if (RefPtr document = m_document.get())
+    if (auto* document = m_document.get())
         InspectorInstrumentation::didRequestAnimationFrame(*document, callbackId);
 
     if (!m_suspendCount)
@@ -136,8 +137,10 @@ void ScriptedAnimationController::cancelCallback(CallbackId callbackId)
         return true;
     });
 
-    if (cancelled && m_document)
-        InspectorInstrumentation::didCancelAnimationFrame(*protect(m_document), callbackId);
+    if (cancelled) {
+        if (auto* document = m_document.get())
+            InspectorInstrumentation::didCancelAnimationFrame(*document, callbackId);
+    }
 }
 
 void ScriptedAnimationController::serviceRequestAnimationFrameCallbacks(ReducedResolutionSeconds timestamp)
@@ -164,7 +167,9 @@ void ScriptedAnimationController::serviceRequestAnimationFrameCallbacks(ReducedR
     // Invoking callbacks may detach elements from our document, which clears the document's
     // reference to us, so take a defensive reference.
     Ref protectedThis { *this };
-    Ref document = *m_document;
+    auto* document = m_document.get();
+    if (!document)
+        return;
 
     RefPtr frame = document->frame();
     if (!frame)
@@ -195,9 +200,9 @@ void ScriptedAnimationController::serviceRequestAnimationFrameCallbacks(ReducedR
         UserGestureIndicator gestureIndicator(userGestureTokenToForward);
 
         auto identifier = callback->m_id;
-        InspectorInstrumentation::willFireAnimationFrame(document, identifier);
+        InspectorInstrumentation::willFireAnimationFrame(*document, identifier);
         Ref { callback }->invoke(highResNowMs);
-        InspectorInstrumentation::didFireAnimationFrame(document, identifier);
+        InspectorInstrumentation::didFireAnimationFrame(*document, identifier);
     }
 
     if (!canExecuteScriptsInAnyWorld)

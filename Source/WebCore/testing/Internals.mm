@@ -161,9 +161,9 @@ bool Internals::userPrefersReducedMotion() const
 
 #if PLATFORM(MAC)
 
-ExceptionOr<RefPtr<Range>> Internals::rangeForDictionaryLookupAtLocation(int x, int y)
+ExceptionOr<Range*> Internals::rangeForDictionaryLookupAtLocation(int x, int y)
 {
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->frame())
         return Exception { ExceptionCode::InvalidAccessError };
 
@@ -180,7 +180,8 @@ ExceptionOr<RefPtr<Range>> Internals::rangeForDictionaryLookupAtLocation(int x, 
     if (!range)
         return nullptr;
 
-    return RefPtr<Range> { createLiveRange(*range) };
+    Range& liveRange = createLiveRange(*range);
+    return &liveRange;
 }
 
 void Internals::setUsesOverlayScrollbars(bool enabled)
@@ -198,7 +199,7 @@ void Internals::setUsesOverlayScrollbars(bool enabled)
     NSScrollerStyle style = enabled ? NSScrollerStyleOverlay : NSScrollerStyleLegacy;
     [NSScrollerImpPair _updateAllScrollerImpPairsForNewRecommendedScrollerStyle:style];
 
-    RefPtr document = contextDocument();
+    auto* document = contextDocument();
     if (!document || !document->frame())
         return;
 

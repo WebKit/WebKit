@@ -409,7 +409,7 @@ void WebResourceLoader::didFinishQuickLookResourceLoad(URL&& temporaryQuickLookF
 void WebResourceLoader::didFailServiceWorkerLoad(const ResourceError& error)
 {
     RefPtr coreLoader = m_coreLoader;
-    if (RefPtr document = coreLoader->frame() ? coreLoader->frame()->document() : nullptr) {
+    if (auto* document = coreLoader->frame() ? coreLoader->frame()->document() : nullptr) {
         auto source = error.isAccessControl() ? MessageSource::Security : MessageSource::Network;
         if (coreLoader->options().destination != FetchOptions::Destination::EmptyString || error.isGeneral())
             document->addConsoleMessage(source, MessageLevel::Error, error.localizedDescription());

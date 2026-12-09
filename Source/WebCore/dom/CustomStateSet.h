@@ -46,9 +46,11 @@ public:
     bool addToSetLike(const AtomString& state);
     bool removeFromSetLike(const AtomString& state);
     void clearFromSetLike();
-    void initializeSetLike(DOMSetAdapter&) { };
+    void initializeSetLike(DOMSetAdapter&) const;
 
     NODELETE bool has(const AtomString&) const;
+
+    Element* element() const { return m_element.get(); }
 
 private:
     explicit CustomStateSet(Element& element)
@@ -58,7 +60,7 @@ private:
 
     OrderedHashSet<AtomString> m_states;
 
-    WeakPtr<Element, WeakPtrImplWithEventTargetData> m_element;
+    GCWeak<Element, WeakPtrImplWithEventTargetData> m_element;
 };
 
 } // namespace WebCore

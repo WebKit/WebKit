@@ -59,8 +59,6 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGSMILElement);
-
 static SMILEventSender& smilEventSenderSingleton()
 {
     static NeverDestroyed<SMILEventSender> sender;
@@ -97,7 +95,7 @@ private:
 
     void handleEvent(ScriptExecutionContext&, Event&) final;
 
-    WeakPtr<SVGSMILElement, WeakPtrImplWithEventTargetData> m_animation;
+    GCWeak<SVGSMILElement, WeakPtrImplWithEventTargetData> m_animation;
     SVGSMILElement::Condition* m_condition;
 };
 
@@ -110,12 +108,12 @@ bool ConditionEventListener::operator==(const EventListener& listener) const
 
 void ConditionEventListener::handleEvent(ScriptExecutionContext&, Event& event)
 {
-    RefPtr animation = m_animation.get();
+    auto* animation = m_animation.get();
     if (!animation)
         return;
 
     if (m_condition->m_repeats >= 0) {
-        RefPtr sourceElement = dynamicDowncast<SVGSMILElement>(event.target());
+        auto* sourceElement = dynamicDowncast<SVGSMILElement>(event.target());
         if (!sourceElement || sourceElement->lastDispatchedRepeatIteration() != static_cast<unsigned>(m_condition->m_repeats))
             return;
     }
@@ -141,11 +139,7 @@ SVGSMILElement::SVGSMILElement(const QualifiedName& tagName, Document& doc, cons
 
 SVGSMILElement::~SVGSMILElement()
 {
-    clearResourceReferences();
-    smilEventSenderSingleton().cancelEvent(*this);
-    disconnectConditions();
-    if (RefPtr timeContainer = m_timeContainer; timeContainer && m_targetElement && hasValidAttributeName())
-        timeContainer->unschedule(this, protect(targetElement()).get(), m_attributeName);
+    ASSERT(isConnected() || (!m_conditionsConnected && !m_timeContainer));
 }
 
 void SVGSMILElement::clearResourceReferences()
@@ -168,29 +162,29 @@ void SVGSMILElement::buildPendingResource()
         return;
     }
 
-    Ref treeScopeForReferences = treeScopeForSVGReferences();
+    auto& treeScopeForReferences = treeScopeForSVGReferences();
     AtomString id;
-    RefPtr<Element> target;
+    Element* target = nullptr;
     auto& href = getAttribute(SVGNames::hrefAttr, XLinkNames::hrefAttr);
     if (href.isEmpty())
         target = parentElement();
     else {
         auto result = SVGURIReference::targetElementFromIRIString(href.string(), treeScopeForReferences);
-        target = WTF::move(result.element);
+        target = result.element.get();
         id = WTF::move(result.identifier);
     }
-    RefPtr svgTarget = target && target->isConnected() ? dynamicDowncast<SVGElement>(*target) : nullptr;
+    auto* svgTarget = target && target->isConnected() ? dynamicDowncast<SVGElement>(*target) : nullptr;
 
     if (svgTarget != targetElement())
-        setTargetElement(svgTarget.get());
+        setTargetElement(svgTarget);
 
     if (!svgTarget) {
         // Do not register as pending if we are already pending this resource.
-        if (treeScopeForReferences->isPendingSVGResource(*this, id))
+        if (treeScopeForReferences.isPendingSVGResource(*this, id))
             return;
 
         if (!id.isEmpty()) {
-            treeScopeForReferences->addPendingSVGResource(id, *this);
+            treeScopeForReferences.addPendingSVGResource(id, *this);
             ASSERT(hasPendingResources());
         }
     } else
@@ -250,7 +244,7 @@ void SVGSMILElement::clearInstanceTimesForRewind(SMILTime rewindTime)
 
 void SVGSMILElement::reset()
 {
-    stopAnimation(protect(targetElement()).get());
+    stopAnimation(targetElement());
 
     m_activeState = Inactive;
     m_previousActiveState = Inactive;
@@ -277,7 +271,7 @@ Node::NeedsPostConnectionSteps SVGSMILElement::insertionSteps(InsertionType inse
 
     updateAttributeName();
 
-    RefPtr owner = ownerSVGElement();
+    auto* owner = ownerSVGElement();
     if (!owner)
         return NeedsPostConnectionSteps::No;
 
@@ -606,9 +600,9 @@ void SVGSMILElement::svgAttributeChanged(const QualifiedName& attrName)
     animationAttributeChanged();
 }
 
-inline RefPtr<Element> SVGSMILElement::eventBaseFor(const Condition& condition)
+inline Element* SVGSMILElement::eventBaseFor(const Condition& condition)
 {
-    return condition.m_baseID.isEmpty() ? RefPtr<Element> { targetElement() } : protect(treeScope())->getElementById(condition.m_baseID);
+    return condition.m_baseID.isEmpty() ? targetElement() : treeScope().getElementById(condition.m_baseID);
 }
 
 void SVGSMILElement::connectConditions()
@@ -619,7 +613,7 @@ void SVGSMILElement::connectConditions()
     for (auto& condition : borrow(m_conditions).get()) {
         if (condition.m_type == Condition::Type::EventBase) {
             ASSERT(!condition.m_syncbase);
-            RefPtr eventBase = eventBaseFor(condition);
+            auto* eventBase = eventBaseFor(condition);
             if (!eventBase)
                 continue;
             ASSERT(!condition.m_eventListener);
@@ -627,10 +621,11 @@ void SVGSMILElement::connectConditions()
             eventBase->addEventListener(condition.m_name, *condition.m_eventListener);
         } else if (condition.m_type == Condition::Type::Syncbase) {
             ASSERT(!condition.m_baseID.isEmpty());
-            condition.m_syncbase = protect(treeScope())->getElementById(condition.m_baseID);
-            if (!condition.m_syncbase)
+            condition.m_syncbase = treeScope().getElementById(condition.m_baseID);
+            auto* syncbase = condition.m_syncbase.get();
+            if (!syncbase)
                 continue;
-            RefPtr svgSMILElement = dynamicDowncast<SVGSMILElement>(*condition.m_syncbase);
+            auto* svgSMILElement = dynamicDowncast<SVGSMILElement>(*syncbase);
             if (!svgSMILElement) {
                 condition.m_syncbase = nullptr;
                 continue;
@@ -655,14 +650,14 @@ void SVGSMILElement::disconnectConditions()
             // no guarantee that eventBaseFor() will be able to find our condition's
             // original eventBase. So, we also have to disconnect ourselves from
             // our condition event listener, in case it later fires.
-            RefPtr eventBase = eventBaseFor(condition);
+            auto* eventBase = eventBaseFor(condition);
             if (eventBase)
                 eventBase->removeEventListener(condition.m_name, protect(*condition.m_eventListener), { .capture = false });
             protect(condition.m_eventListener)->disconnectAnimation();
             condition.m_eventListener = nullptr;
         } else if (condition.m_type == Condition::Type::Syncbase) {
             if (condition.m_syncbase)
-                protect(downcast<SVGSMILElement>(condition.m_syncbase))->removeTimeDependent(this);
+                downcast<SVGSMILElement>(condition.m_syncbase)->removeTimeDependent(this);
         }
         condition.m_syncbase = nullptr;
     }
@@ -672,25 +667,25 @@ void SVGSMILElement::setAttributeName(const QualifiedName& attributeName)
 {
     if (RefPtr timeContainer = m_timeContainer; timeContainer && m_targetElement && m_attributeName != attributeName) {
         if (hasValidAttributeName())
-            timeContainer->unschedule(this, protect(targetElement()).get(), m_attributeName);
+            timeContainer->unschedule(this, targetElement(), m_attributeName);
         m_attributeName = attributeName;
         if (hasValidAttributeName())
-            timeContainer->schedule(this, protect(targetElement()).get(), m_attributeName);
+            timeContainer->schedule(this, targetElement(), m_attributeName);
     } else
         m_attributeName = attributeName;
 
     // Only clear the animated type, if we had a target before.
-    if (RefPtr targetElement = m_targetElement.get())
-        stopAnimation(targetElement.get());
+    if (auto* targetElement = m_targetElement.get())
+        stopAnimation(targetElement);
 }
 
 void SVGSMILElement::setTargetElement(SVGElement* target)
 {
-    RefPtr oldTarget = m_targetElement.get();
+    auto* oldTarget = m_targetElement.get();
 
     if (RefPtr timeContainer = m_timeContainer; timeContainer && hasValidAttributeName()) {
         if (oldTarget)
-            timeContainer->unschedule(this, oldTarget.get(), m_attributeName);
+            timeContainer->unschedule(this, oldTarget, m_attributeName);
         if (target)
             timeContainer->schedule(this, target, m_attributeName);
     }
@@ -713,7 +708,7 @@ void SVGSMILElement::setTargetElement(SVGElement* target)
 
     // Clear values that may depend on the previous target.
     if (oldTarget)
-        stopAnimation(oldTarget.get());
+        stopAnimation(oldTarget);
 }
 
 SMILTime SVGSMILElement::elapsed() const
@@ -1302,7 +1297,7 @@ bool SVGSMILElement::progress(SMILTime elapsed, SVGSMILElement& firstAnimation, 
         smilEventSenderSingleton().dispatchEventSoon(*this, eventNames().endEventEvent);
         endedActiveInterval();
         if (m_activeState != Frozen)
-            stopAnimation(protect(targetElement()).get());
+            stopAnimation(targetElement());
     } else if (oldActiveState != Active && m_activeState == Active)
         smilEventSenderSingleton().dispatchEventSoon(*this, eventNames().beginEventEvent);
 
@@ -1335,8 +1330,10 @@ void SVGSMILElement::notifyDependentsIntervalChanged()
 
     SVGVisitedElementTracking::Scope recursionScope(recursionTracking, *this);
 
-    for (Ref dependent : m_timeDependents)
-        dependent->createInstanceTimesFromSyncbase(this);
+    for (auto& weakDependent : m_timeDependents) {
+        if (auto* dependent = weakDependent.get())
+            dependent->createInstanceTimesFromSyncbase(this);
+    }
 }
     
 void SVGSMILElement::createInstanceTimesFromSyncbase(SVGSMILElement* syncbase)

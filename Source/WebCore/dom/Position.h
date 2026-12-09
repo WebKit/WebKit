@@ -28,6 +28,7 @@
 #include <WebCore/CharacterData.h>
 #include <WebCore/ContainerNode.h>
 #include <WebCore/EditingBoundary.h>
+#include <WebCore/GCPersistent.h>
 #include <WebCore/TextAffinity.h>
 
 namespace WTF {
@@ -71,12 +72,12 @@ public:
     }
 
     // For creating before/after positions:
-    WEBCORE_EXPORT Position(RefPtr<Node>&& anchorNode, AnchorType);
-    NODELETE Position(RefPtr<Text>&& textNode, unsigned offset);
+    WEBCORE_EXPORT Position(Node* anchorNode, AnchorType);
+    NODELETE Position(Text* textNode, unsigned offset);
 
     // For creating offset positions:
     // FIXME: This constructor should eventually go away. See bug 63040.
-    NODELETE WEBCORE_EXPORT Position(RefPtr<Node>&& anchorNode, unsigned offset, AnchorType);
+    NODELETE WEBCORE_EXPORT Position(Node* anchorNode, unsigned offset, AnchorType);
 
     AnchorType anchorType() const { return static_cast<AnchorType>(m_anchorType); }
 
@@ -112,7 +113,7 @@ public:
     std::pair<CheckedPtr<RenderObject>, unsigned> rendererAndOffset() const;
     std::pair<CheckedPtr<RenderText>, unsigned> resolvedTextRendererAndOffset() const;
 
-    NODELETE RefPtr<Node> firstNode() const;
+    NODELETE Node* firstNode() const;
 
     // These are convenience methods which are smart about whether the position is neighbor anchored or parent anchored
     NODELETE WEBCORE_EXPORT Node* computeNodeBeforePosition() const;
@@ -129,7 +130,7 @@ public:
     inline TreeScope* treeScope() const;
     inline Element* rootEditableElement() const
     {
-        RefPtr container = containerNode();
+        auto* container = containerNode();
         return container ? container->rootEditableElement() : nullptr;
     }
 
@@ -139,10 +140,10 @@ public:
     void moveToOffset(unsigned offset);
 
     bool isNull() const { return !m_anchorNode; }
-    bool isNotNull() const { return m_anchorNode; }
+    bool isNotNull() const { return !!m_anchorNode; }
     bool isOrphan() const { return m_anchorNode && !m_anchorNode->isConnected(); }
 
-    NODELETE RefPtr<Element> anchorElementAncestor() const;
+    NODELETE Element* anchorElementAncestor() const;
 
     // Move up or down the DOM by one position.
     // Offsets are computed using render text for nodes that have renderers - but note that even when
@@ -161,7 +162,7 @@ public:
 
     // Returns true if the visually equivalent positions around have different editability
     bool atEditingBoundary() const;
-    RefPtr<Node> parentEditingBoundary() const;
+    Node* parentEditingBoundary() const;
     
     bool atStartOfTree() const;
     bool atEndOfTree() const;
@@ -190,7 +191,7 @@ public:
     static bool hasRenderedNonAnonymousDescendantsWithHeight(const RenderElement&);
     NODELETE static bool nodeIsUserSelectNone(const Node*);
     NODELETE static bool nodeIsUserSelectAll(const Node*);
-    NODELETE static RefPtr<Node> rootUserSelectAllForNode(Node*);
+    NODELETE static Node* rootUserSelectAllForNode(Node*);
 
     void debugPosition(ASCIILiteral msg = ""_s) const;
 
@@ -207,8 +208,8 @@ public:
 private:
     // For creating legacy editing positions: (Anchor type will be determined from editingIgnoresContent(node))
     enum class LegacyEditingPositionFlag { On };
-    WEBCORE_EXPORT Position(RefPtr<Node>&& anchorNode, unsigned offset, LegacyEditingPositionFlag);
-    friend Position makeDeprecatedLegacyPosition(RefPtr<Node>&&, unsigned offset);
+    WEBCORE_EXPORT Position(Node* anchorNode, unsigned offset, LegacyEditingPositionFlag);
+    friend Position makeDeprecatedLegacyPosition(Node*, unsigned offset);
 
     WEBCORE_EXPORT int offsetForPositionAfterAnchor() const;
     
@@ -216,7 +217,7 @@ private:
 
     static AnchorType anchorTypeForLegacyEditingPosition(Node* anchorNode, unsigned offset);
 
-    RefPtr<Node> m_anchorNode;
+    GCPersistent<Node> m_anchorNode;
     // m_offset can be the offset inside m_anchorNode, or if editingIgnoresContent(m_anchorNode)
     // returns true, then other places in editing will treat m_offset == 0 as "before the anchor"
     // and m_offset > 0 as "after the anchor node".  See parentAnchoredEquivalent for more info.
@@ -230,10 +231,10 @@ bool operator==(const Position&, const Position&);
 template<TreeType treeType> std::partial_ordering treeOrder(const Position&, const Position&);
 WEBCORE_EXPORT std::partial_ordering operator<=>(const Position&, const Position&);
 
-Position makeContainerOffsetPosition(RefPtr<Node>&&, unsigned offset);
+Position makeContainerOffsetPosition(Node*, unsigned offset);
 WEBCORE_EXPORT Position makeContainerOffsetPosition(const BoundaryPoint&);
 
-Position makeDeprecatedLegacyPosition(RefPtr<Node>&&, unsigned offset);
+Position makeDeprecatedLegacyPosition(Node*, unsigned offset);
 WEBCORE_EXPORT Position makeDeprecatedLegacyPosition(const BoundaryPoint&);
 
 WEBCORE_EXPORT std::optional<BoundaryPoint> makeBoundaryPoint(const Position&);
@@ -282,14 +283,14 @@ private:
 
 // inlines
 
-inline Position makeContainerOffsetPosition(RefPtr<Node>&& node, unsigned offset)
+inline Position makeContainerOffsetPosition(Node* node, unsigned offset)
 {
-    return { WTF::move(node), offset, Position::PositionIsOffsetInAnchor };
+    return { node, offset, Position::PositionIsOffsetInAnchor };
 }
 
-inline Position makeDeprecatedLegacyPosition(RefPtr<Node>&& node, unsigned offset)
+inline Position makeDeprecatedLegacyPosition(Node* node, unsigned offset)
 {
-    return { WTF::move(node), offset, Position::LegacyEditingPositionFlag::On };
+    return { node, offset, Position::LegacyEditingPositionFlag::On };
 }
 
 // FIXME: Positions at the same document location with different anchoring will return false; that's unlike <= and >=.

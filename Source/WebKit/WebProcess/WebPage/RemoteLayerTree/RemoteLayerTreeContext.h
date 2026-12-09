@@ -69,7 +69,7 @@ public:
 #if HAVE(AVKIT)
     void layerDidEnterContext(PlatformCALayerRemote&, WebCore::PlatformCALayer::LayerType, WebCore::HTMLVideoElement&);
 
-    RefPtr<WebCore::HTMLVideoElement> videoElementForLayer(WebCore::PlatformLayerIdentifier) const;
+    WebCore::HTMLVideoElement* videoElementForLayer(WebCore::PlatformLayerIdentifier) const;
 #endif
     void layerWillLeaveContext(PlatformCALayerRemote&);
 

@@ -85,6 +85,15 @@ public:
 
         bool hasCallback() const final { return true; }
 
+        void visitJSFunctionInGCThread(JSC::AbstractSlotVisitor& visitor) final { visitInGCThread(visitor); }
+        void visitJSFunctionInGCThread(JSC::SlotVisitor& visitor) final { visitInGCThread(visitor); }
+
+        template<typename Visitor> void visitInGCThread(Visitor& visitor)
+        {
+            SUPPRESS_UNRETAINED_ARG m_sourceObservable->visitAdditionalChildrenInGCThread(visitor);
+            SUPPRESS_UNRETAINED_ARG m_predicate->visitJSFunctionInGCThread(visitor);
+        }
+
         const Ref<Observable> m_sourceObservable;
         const Ref<PredicateCallback> m_predicate;
     };

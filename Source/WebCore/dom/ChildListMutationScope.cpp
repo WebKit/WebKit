@@ -31,6 +31,7 @@
 #include "config.h"
 #include "ChildListMutationScope.h"
 
+#include "GCWeak.h"
 #include "MutationObserverInterestGroup.h"
 #include "MutationRecord.h"
 #include "StaticNodeList.h"
@@ -39,7 +40,7 @@
 
 namespace WebCore {
 
-using AccumulatorMap = HashMap<WeakRef<ContainerNode, WeakPtrImplWithEventTargetData>, SingleThreadWeakRef<ChildListMutationAccumulator>>;
+using AccumulatorMap = GCWeakHashMap<ContainerNode, SingleThreadWeakRef<ChildListMutationAccumulator>, WeakPtrImplWithEventTargetData>;
 NODELETE static AccumulatorMap& accumulatorMap()
 {
     static NeverDestroyed<AccumulatorMap> map;
@@ -56,7 +57,7 @@ ChildListMutationAccumulator::~ChildListMutationAccumulator()
 {
     if (!isEmpty())
         enqueueMutationRecord();
-    accumulatorMap().remove(m_target.get());
+    accumulatorMap().remove(*m_target);
 }
 
 Ref<ChildListMutationAccumulator> ChildListMutationAccumulator::getOrCreate(ContainerNode& target)
@@ -77,7 +78,6 @@ void ChildListMutationAccumulator::childAdded(Node& child)
 {
     ASSERT(hasObservers());
 
-    Ref protectedChild { child }; // FIXME: The call sites should be refing the child, not us.
 
     if (!isAddedNodeInOrder(child))
         enqueueMutationRecord();
@@ -100,7 +100,6 @@ void ChildListMutationAccumulator::willRemoveChild(Node& child)
 {
     ASSERT(hasObservers());
 
-    Ref protectedChild { child }; // FIXME: The call sites should be refing the child, not us.
 
     if (!m_addedNodes.isEmpty() || !isRemovedNodeInOrder(child))
         enqueueMutationRecord();
@@ -120,8 +119,10 @@ void ChildListMutationAccumulator::enqueueMutationRecord()
     ASSERT(hasObservers());
     ASSERT(!isEmpty());
 
-    Ref record = MutationRecord::createChildList(m_target, StaticNodeList::create(WTF::move(m_addedNodes)), StaticNodeList::create(WTF::move(m_removedNodes)), WTF::move(m_previousSibling), WTF::move(m_nextSibling));
-    m_observers->enqueueMutationRecord(WTF::move(record));
+    auto previousSibling = std::exchange(m_previousSibling, nullptr);
+    auto nextSibling = std::exchange(m_nextSibling, nullptr);
+    auto& record = MutationRecord::createChildList(*m_target, StaticNodeList::create(WTF::move(m_addedNodes)), StaticNodeList::create(WTF::move(m_removedNodes)), previousSibling.get(), nextSibling.get());
+    m_observers->enqueueMutationRecord(record);
     m_lastAdded = nullptr;
     ASSERT(isEmpty());
 }

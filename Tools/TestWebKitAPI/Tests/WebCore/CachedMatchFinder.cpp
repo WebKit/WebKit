@@ -266,7 +266,7 @@ TEST(CachedMatchFinder, TextBufferCacheIsInvalidatedByDOMMutation)
     ASSERT_TRUE(initialResult.has_value());
     EXPECT_EQ(initialResult.value(), 2u);
 
-    RefPtr content = testPage.getElementById("content"_s);
+    auto* content = testPage.getElementById("content"_s);
     ASSERT_TRUE(content);
     auto setInnerHTMLResult = content->setInnerHTML(String { "brown brown brown"_s });
     EXPECT_FALSE(setInnerHTMLResult.hasException());
@@ -286,10 +286,10 @@ TEST(CachedMatchFinder, TextBufferCacheIsInvalidatedByStyleChangeWithoutDOMMutat
     ASSERT_TRUE(hiddenResult.has_value());
     EXPECT_EQ(hiddenResult.value(), 0u);
 
-    RefPtr content = dynamicDowncast<StyledElement>(testPage.getElementById("content"_s));
+    auto* content = dynamicDowncast<StyledElement>(testPage.getElementById("content"_s));
     ASSERT_TRUE(content);
     content->setInlineStyleProperty(CSSPropertyID::Display, CSSValueID::Block);
-    protect(testPage.document())->updateLayoutIgnorePendingStylesheets();
+    testPage.document().updateLayoutIgnorePendingStylesheets();
 
     auto visibleResult = finder.countMatches(std::nullopt, "brown"_s, { });
     ASSERT_TRUE(visibleResult.has_value());
@@ -301,7 +301,7 @@ TEST(CachedMatchFinder, FlatTreeAndLightTreeBufferCachesRemainIndependentAcrossR
     auto testPage = TestPageHarness::create();
     testPage.loadHTML("<div id=\"host\"><template shadowrootmode=\"open\"><p>brown fox</p></template></div>"_s);
 
-    RefPtr host = testPage.getElementById("host"_s);
+    auto* host = testPage.getElementById("host"_s);
     ASSERT_TRUE(host);
     ASSERT_TRUE(host->shadowRoot());
 
@@ -363,12 +363,12 @@ TEST(CachedMatchFinder, FindMatchFromWithinShadowTreeUsesShadowIncludingAncestor
     auto testPage = TestPageHarness::create();
     testPage.loadHTML("<div id=\"host\"><template shadowrootmode=\"open\"><p>brown fox, brown dog</p></template></div>"_s);
 
-    RefPtr host = testPage.getElementById("host"_s);
+    auto* host = testPage.getElementById("host"_s);
     ASSERT_TRUE(host);
-    RefPtr shadowRoot = host->shadowRoot();
+    auto* shadowRoot = host->shadowRoot();
     ASSERT_TRUE(shadowRoot);
 
-    RefPtr paragraph = shadowRoot->firstElementChild();
+    auto* paragraph = shadowRoot->firstElementChild();
     ASSERT_TRUE(paragraph);
     auto contentsRange = makeRangeSelectingNodeContents(*paragraph);
     SimpleRange referenceRange { contentsRange.start, contentsRange.start };

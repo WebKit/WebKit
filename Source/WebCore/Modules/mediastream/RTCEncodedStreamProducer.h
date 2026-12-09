@@ -29,6 +29,7 @@
 #if ENABLE(WEB_RTC)
 
 #include "ExceptionOr.h"
+#include "GCWeak.h"
 #include "RTCEncodedStreams.h"
 #include "ScriptExecutionContextIdentifier.h"
 #include <wtf/RefCounted.h>
@@ -73,7 +74,7 @@ private:
 
     std::optional<Exception> initialize(JSDOMGlobalObject&);
 
-    WeakPtr<ScriptExecutionContext> m_context;
+    GCWeak<ScriptExecutionContext> m_context;
     ScriptExecutionContextIdentifier m_contextIdentifier;
 
     const Ref<ReadableStream> m_readable;

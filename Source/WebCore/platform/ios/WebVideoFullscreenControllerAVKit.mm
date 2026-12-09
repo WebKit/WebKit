@@ -240,7 +240,7 @@ private:
     RefPtr<VideoPresentationInterfaceIOS> m_interface;
     RefPtr<VideoPresentationModelVideoElement> m_presentationModel;
     RefPtr<PlaybackSessionModelMediaElement> m_playbackModel;
-    RefPtr<HTMLVideoElement> m_videoElement;
+    GCPersistent<HTMLVideoElement> m_videoElement;
     RetainPtr<UIView> m_videoFullscreenView;
     RetainPtr<WebVideoFullscreenController> m_controller;
 };
@@ -1024,7 +1024,7 @@ void VideoFullscreenControllerContext::setUpFullscreen(HTMLVideoElement& videoEl
     protect(m_presentationModel)->addClient(*this);
     protect(m_presentationModel)->setVideoElement(m_videoElement.get());
 
-    bool allowsPictureInPicture = protect(m_videoElement)->webkitSupportsPresentationMode(HTMLVideoElement::VideoPresentationMode::PictureInPicture);
+    bool allowsPictureInPicture = m_videoElement->webkitSupportsPresentationMode(HTMLVideoElement::VideoPresentationMode::PictureInPicture);
 
     IntRect videoElementClientRect = elementRectInWindow(m_videoElement.get());
     FloatRect videoLayerFrame = FloatRect(FloatPoint(), videoElementClientRect.size());
@@ -1063,7 +1063,7 @@ void VideoFullscreenControllerContext::requestHideAndExitFullscreen()
 
 @implementation WebVideoFullscreenController {
     RefPtr<VideoFullscreenControllerContext> _context;
-    RefPtr<HTMLVideoElement> _videoElement;
+    GCPersistent<HTMLVideoElement> _videoElement;
 }
 
 - (instancetype)init

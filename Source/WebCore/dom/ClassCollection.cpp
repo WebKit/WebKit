@@ -30,23 +30,22 @@
 #include "config.h"
 #include "ClassCollection.h"
 
+#include "JSHTMLCollection.h"
 #include "NodeRareDataInlines.h"
 #include "StyledElement.h"
-#include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(ClassCollection);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL_WITH_WRAPPER(ClassCollection, HTMLCollection);
 
-Ref<ClassCollection> ClassCollection::create(ContainerNode& rootNode, CollectionType type, const AtomString& classNames)
+ClassCollection& ClassCollection::create(ContainerNode& rootNode, CollectionType type, const AtomString& classNames)
 {
     ASSERT(type == CollectionType::ByClass);
-    return adoptRef(*new ClassCollection(rootNode, type, classNames));
+    return *new ClassCollection(rootNode, type, classNames);
 }
 
 ClassCollection::~ClassCollection()
 {
-    ownerNode().nodeLists()->removeCachedCollection(this, m_originalClassNames);
 }
 
 } // namespace WebCore

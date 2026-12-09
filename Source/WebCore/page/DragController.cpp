@@ -75,6 +75,8 @@
 #include "FrameLoadRequest.h"
 #include "FrameLoader.h"
 #include "FrameSelection.h"
+#include "GCPersistent.h"
+#include "GCRootedMalloc.h"
 #include "HTMLAttachmentElement.h"
 #include "HTMLImageElement.h"
 #include "HTMLInputElement.h"
@@ -138,7 +140,7 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(DragController);
 
 bool isDraggableLink(const Element& element)
 {
-    if (RefPtr anchorElement = dynamicDowncast<HTMLAnchorElement>(element)) {
+    if (auto* anchorElement = dynamicDowncast<HTMLAnchorElement>(element)) {
         if (!anchorElement->isLiveLink())
             return false;
 #if ENABLE(DATA_DETECTION)
@@ -167,21 +169,21 @@ DragController::DragController(Page& page, std::unique_ptr<DragClient>&& client)
 
 DragController::~DragController() = default;
 
-static RefPtr<DocumentFragment> documentFragmentFromDragData(const DragData& dragData, LocalFrame& frame, const SimpleRange& context, bool allowPlainText, bool& chosePlainText)
+static DocumentFragment* documentFragmentFromDragData(const DragData& dragData, LocalFrame& frame, const SimpleRange& context, bool allowPlainText, bool& chosePlainText)
 {
     chosePlainText = false;
 
     if (dragData.containsCompatibleContent()) {
-        if (RefPtr fragment = protect(frame.editor())->webContentFromPasteboard(*Pasteboard::create(dragData), context, allowPlainText, chosePlainText))
+        if (auto* fragment = WTF::getPtr(protect(frame.editor())->webContentFromPasteboard(*Pasteboard::create(dragData), context, allowPlainText, chosePlainText)))
             return fragment;
 
         if (dragData.containsURL(DragData::DoNotConvertFilenames)) {
             String title;
             String url = dragData.asURL(DragData::DoNotConvertFilenames, &title);
             if (!url.isEmpty()) {
-                Ref document = context.start.document();
-                Ref anchor = HTMLAnchorElement::create(document);
-                anchor->setAttributeWithoutSynchronization(HTMLNames::hrefAttr, AtomString { url });
+                auto& document = context.start.document();
+                auto& anchor = HTMLAnchorElement::create(document);
+                anchor.setAttributeWithoutSynchronization(HTMLNames::hrefAttr, AtomString { url });
                 if (title.isEmpty()) {
                     // Try the plain text first because the URL might be normalized or escaped.
                     if (dragData.containsPlainText())
@@ -189,16 +191,16 @@ static RefPtr<DocumentFragment> documentFragmentFromDragData(const DragData& dra
                     if (title.isEmpty())
                         title = url;
                 }
-                anchor->appendChild(document->createTextNode(WTF::move(title)));
-                Ref fragment = document->createDocumentFragment();
-                fragment->appendChild(anchor);
-                return fragment;
+                anchor.appendChild(document.createTextNode(WTF::move(title)));
+                auto& fragment = document.createDocumentFragment();
+                fragment.appendChild(anchor);
+                return &fragment;
             }
         }
     }
     if (allowPlainText && dragData.containsPlainText()) {
         chosePlainText = true;
-        return createFragmentFromText(context, dragData.asPlainText());
+        return WTF::getPtr(createFragmentFromText(context, dragData.asPlainText()));
     }
 
     return nullptr;
@@ -242,7 +244,7 @@ void DragController::dragExited(LocalFrame& frame, DragData&& dragData)
     if (frame.view())
         frame.eventHandler().cancelDragAndDrop(createMouseEvent(dragData), Pasteboard::create(dragData), dragData.draggingSourceOperationMask(), dragData.containsFiles());
     mouseMovedIntoDocument(nullptr);
-    if (RefPtr fileInput = std::exchange(m_fileInputElementUnderMouse, nullptr))
+    if (auto* fileInput = std::exchange(m_fileInputElementUnderMouse, nullptr).get())
         fileInput->setCanReceiveDroppedFiles(false);
 }
 
@@ -276,10 +278,10 @@ DragEventTargetData DragController::performDragOperation(DragData&& dragData, Lo
     disallowFileAccessIfNeeded(dragData);
 
     ShouldOpenExternalURLsPolicy shouldOpenExternalURLsPolicy = ShouldOpenExternalURLsPolicy::ShouldNotAllow;
-    if (RefPtr document = m_documentUnderMouse)
+    if (auto* document = m_documentUnderMouse.get())
         shouldOpenExternalURLsPolicy = document->shouldOpenExternalURLsPolicyToPropagate();
 
-    if (RefPtr remoteFrame = dynamicDowncast<RemoteFrame>(EventHandler::subframeForTargetNode(protect(hitTestResult.targetNode()).get()))) {
+    if (RefPtr remoteFrame = dynamicDowncast<RemoteFrame>(EventHandler::subframeForTargetNode(hitTestResult.targetNode()))) {
         auto pointInFrame = protect(frame.view())->windowToContents(dragData.clientPosition());
         if (auto remoteEventData = frame.eventHandler().userInputEventDataForRemoteFrame(remoteFrame.get(), pointInFrame))
             return *remoteEventData;
@@ -330,7 +332,7 @@ DragEventTargetData DragController::performDragOperation(DragData&& dragData, Lo
     return { DragEventHandled::Yes };
 }
 
-void DragController::mouseMovedIntoDocument(RefPtr<Document>&& newDocument)
+void DragController::mouseMovedIntoDocument(Document* newDocument)
 {
     if (m_documentUnderMouse == newDocument)
         return;
@@ -338,7 +340,7 @@ void DragController::mouseMovedIntoDocument(RefPtr<Document>&& newDocument)
     // If we were over another document clear the selection
     if (m_documentUnderMouse)
         clearDragCaret();
-    m_documentUnderMouse = WTF::move(newDocument);
+    m_documentUnderMouse = newDocument;
 }
 
 Variant<std::optional<DragOperation>, RemoteUserInputEventData> DragController::dragEnteredOrUpdated(LocalFrame& frame, DragData&& dragData)
@@ -350,13 +352,13 @@ Variant<std::optional<DragOperation>, RemoteUserInputEventData> DragController::
         hitTestResult = frame.eventHandler().hitTestResultAtPoint(point, hitType);
     }
 
-    if (RefPtr remoteSubframe = dynamicDowncast<RemoteFrame>(frame.eventHandler().subframeForTargetNode(protect(hitTestResult.targetNode())))) {
+    if (RefPtr remoteSubframe = dynamicDowncast<RemoteFrame>(frame.eventHandler().subframeForTargetNode(hitTestResult.targetNode()))) {
         if (auto remoteEventData = frame.eventHandler().userInputEventDataForRemoteFrame(remoteSubframe.get(), point))
             return *remoteEventData;
         return std::nullopt;
     }
 
-    mouseMovedIntoDocument(hitTestResult.innerNode() ? RefPtr { protect(hitTestResult.innerNode()->document()) } : nullptr);
+    mouseMovedIntoDocument(hitTestResult.innerNode() ? &hitTestResult.innerNode()->document() : nullptr);
 
     m_dragDestinationActionMask = dragData.dragDestinationActionMask();
     if (m_dragDestinationActionMask.isEmpty()) {
@@ -381,14 +383,15 @@ Variant<std::optional<DragOperation>, RemoteUserInputEventData> DragController::
 
 void DragController::disallowFileAccessIfNeeded(DragData& dragData)
 {
-    RefPtr frame = m_documentUnderMouse ? m_documentUnderMouse->frame() : nullptr;
+    auto* documentUnderMouse = m_documentUnderMouse.get();
+    RefPtr frame = documentUnderMouse ? documentUnderMouse->frame() : nullptr;
     if (frame && !frame->eventHandler().canDropCurrentlyDraggedImageAsFile())
         dragData.disallowFileAccess();
 }
 
-static RefPtr<HTMLInputElement> asFileInput(Node& node)
+static HTMLInputElement* asFileInput(Node& node)
 {
-    RefPtr inputElement = dynamicDowncast<HTMLInputElement>(node);
+    auto* inputElement = dynamicDowncast<HTMLInputElement>(node);
     if (!inputElement)
         return nullptr;
 
@@ -412,7 +415,7 @@ NODELETE static bool isInShadowTreeOfEnabledColorInput(Node& node)
 }
 
 // This can return null if an empty document is loaded.
-static RefPtr<Element> elementUnderMouse(Document& documentUnderMouse, const IntPoint& p)
+static Element* elementUnderMouse(Document& documentUnderMouse, const IntPoint& p)
 {
     RefPtr frame = documentUnderMouse.frame();
     float zoomFactor = frame ? frame->pageZoomFactor() : 1;
@@ -421,15 +424,15 @@ static RefPtr<Element> elementUnderMouse(Document& documentUnderMouse, const Int
     HitTestResult result(point);
     documentUnderMouse.hitTest(HitTestRequest(), result);
 
-    RefPtr node = result.innerNode();
+    auto* node = result.innerNode();
     if (!node)
         return nullptr;
 
     // FIXME: Use parentElementInComposedTree here.
-    RefPtr element = dynamicDowncast<Element>(*node);
+    auto* element = dynamicDowncast<Element>(*node);
     if (!element)
         element = node->parentElement();
-    RefPtr host = element->shadowHost();
+    auto* host = element->shadowHost();
     return host ? host : element;
 }
 
@@ -447,7 +450,7 @@ DragHandlingMethod DragController::tryDocumentDrag(LocalFrame& frame, const Drag
         return DragHandlingMethod::None;
 
     if (m_dragInitiator) {
-        if (!protect(protect(m_documentUnderMouse)->securityOrigin())->canReceiveDragData(protect(protect(m_dragInitiator)->securityOrigin())))
+        if (!protect(m_documentUnderMouse.get()->securityOrigin())->canReceiveDragData(protect(m_dragInitiator.get()->securityOrigin())))
             return DragHandlingMethod::None;
     } else if (dragData.flags().contains(DragApplicationFlags::IsSource)) {
         // The drag was initiated by this page, but from a frame in another process.
@@ -469,7 +472,7 @@ DragHandlingMethod DragController::tryDocumentDrag(LocalFrame& frame, const Drag
 
     // It's unclear why this check is after tryDHTMLDrag.
     // We send drag events in tryDHTMLDrag and that may be the reason.
-    RefPtr frameView = m_documentUnderMouse->view();
+    RefPtr frameView = m_documentUnderMouse.get()->view();
     if (!frameView)
         return DragHandlingMethod::None;
 
@@ -486,19 +489,19 @@ DragHandlingMethod DragController::tryDocumentDrag(LocalFrame& frame, const Drag
         }
 
         IntPoint point = frameView->windowToContents(dragData.clientPosition());
-        RefPtr element = elementUnderMouse(*protect(m_documentUnderMouse), point);
+        auto* element = elementUnderMouse(*m_documentUnderMouse.get(), point);
         if (!element)
             return DragHandlingMethod::None;
-        
-        RefPtr elementAsFileInput = asFileInput(*element);
+
+        auto* elementAsFileInput = asFileInput(*element);
         if (m_fileInputElementUnderMouse != elementAsFileInput) {
-            if (m_fileInputElementUnderMouse)
-                protect(m_fileInputElementUnderMouse)->setCanReceiveDroppedFiles(false);
+            if (auto* previousFileInput = m_fileInputElementUnderMouse.get())
+                previousFileInput->setCanReceiveDroppedFiles(false);
             m_fileInputElementUnderMouse = elementAsFileInput;
         }
         
         if (!m_fileInputElementUnderMouse)
-            m_page->dragCaretController().setCaretPosition(protect(protect(m_documentUnderMouse)->frame())->visiblePositionForPoint(point));
+            m_page->dragCaretController().setCaretPosition(protect(m_documentUnderMouse.get()->frame())->visiblePositionForPoint(point));
         else
             clearDragCaret();
 
@@ -506,7 +509,7 @@ DragHandlingMethod DragController::tryDocumentDrag(LocalFrame& frame, const Drag
         dragOperation = dragIsMove(protect(innerFrame->selection()), dragData) ? DragOperation::Move : DragOperation::Copy;
 
         unsigned numberOfFiles = dragData.numberOfFiles();
-        if (RefPtr fileInput = m_fileInputElementUnderMouse) {
+        if (auto* fileInput = m_fileInputElementUnderMouse.get()) {
             if (fileInput->isDisabledFormControl())
                 m_numberOfItemsToBeAccepted = 0;
             else if (fileInput->multiple())
@@ -536,7 +539,7 @@ DragHandlingMethod DragController::tryDocumentDrag(LocalFrame& frame, const Drag
     
     // We are not over an editable region. Make sure we're clearing any prior drag cursor.
     clearDragCaret();
-    if (RefPtr fileInput = std::exchange(m_fileInputElementUnderMouse, nullptr))
+    if (auto* fileInput = std::exchange(m_fileInputElementUnderMouse, nullptr).get())
         fileInput->setCanReceiveDroppedFiles(false);
     return DragHandlingMethod::None;
 }
@@ -552,10 +555,10 @@ std::optional<DragOperation> DragController::operationForLoad(const DragData& dr
     RefPtr localMainFrame = m_page->localMainFrame();
     if (!localMainFrame)
         return std::nullopt;
-    RefPtr document = localMainFrame->documentAtPoint(dragData.clientPosition());
+    auto* document = localMainFrame->documentAtPoint(dragData.clientPosition());
 
     bool pluginDocumentAcceptsDrags = false;
-    if (RefPtr pluginDocument = dynamicDowncast<PluginDocument>(document)) {
+    if (auto* pluginDocument = dynamicDowncast<PluginDocument>(document)) {
         if (RefPtr pluginView = pluginDocument->pluginWidget())
             pluginDocumentAcceptsDrags = pluginView->shouldAllowNavigationFromDrags();
     }
@@ -580,24 +583,25 @@ bool DragController::dispatchTextInputEventFor(LocalFrame* innerFrame, const Dra
 {
     ASSERT(m_page->dragCaretController().hasCaret());
     String text = m_page->dragCaretController().isContentRichlyEditable() ? emptyString() : dragData.asPlainText();
-    auto target = protect(innerFrame->editor())->findEventTargetFrom(m_page->dragCaretController().caretPosition());
+    auto* target = WTF::getPtr(protect(innerFrame->editor())->findEventTargetFrom(m_page->dragCaretController().caretPosition()));
     // FIXME: What guarantees target is not null?
-    Ref event = TextEvent::createForDrop(protect(protect(innerFrame)->windowProxy()).ptr(), WTF::move(text));
+    auto& event = TextEvent::createForDrop(protect(protect(innerFrame)->windowProxy()).ptr(), WTF::move(text));
     target->dispatchEvent(event);
-    return !event->defaultPrevented();
+    return !event.defaultPrevented();
 }
 
 bool DragController::concludeEditDrag(const DragData& dragData)
 {
-    RefPtr<HTMLInputElement> fileInput = m_fileInputElementUnderMouse;
-    if (RefPtr fileInput = std::exchange(m_fileInputElementUnderMouse, nullptr))
+    auto* fileInput = std::exchange(m_fileInputElementUnderMouse, nullptr).get();
+    if (fileInput)
         fileInput->setCanReceiveDroppedFiles(false);
 
-    if (!m_documentUnderMouse)
+    auto* documentUnderMouse = m_documentUnderMouse.get();
+    if (!documentUnderMouse)
         return false;
 
-    IntPoint point = protect(m_documentUnderMouse->view())->windowToContents(dragData.clientPosition());
-    RefPtr element = elementUnderMouse(*protect(m_documentUnderMouse), point);
+    IntPoint point = protect(documentUnderMouse->view())->windowToContents(dragData.clientPosition());
+    auto* element = elementUnderMouse(*documentUnderMouse, point);
     if (!element)
         return false;
     RefPtr innerFrame = element->document().frame();
@@ -642,19 +646,19 @@ bool DragController::concludeEditDrag(const DragData& dragData)
 
     VisibleSelection dragCaret = m_page->dragCaretController().caretPosition();
     auto range = dragCaret.toNormalizedRange();
-    RefPtr rootEditableElement = innerFrame->selection().selection().rootEditableElement();
+    auto* rootEditableElement = innerFrame->selection().selection().rootEditableElement();
 
     // For range to be null a WebKit client must have done something bad while
     // manually controlling drag behaviour
     if (!range)
         return false;
 
-    ResourceCacheValidationSuppressor validationSuppressor(protect(range->start.document())->cachedResourceLoader());
+    ResourceCacheValidationSuppressor validationSuppressor(range->start.document().cachedResourceLoader());
     Ref editor = innerFrame->editor();
     bool isMove = dragIsMove(protect(innerFrame->selection()), dragData);
     if (isMove || dragCaret.isContentRichlyEditable()) {
         bool chosePlainText = false;
-        RefPtr fragment = documentFragmentFromDragData(dragData, *innerFrame, *range, true, chosePlainText);
+        auto* fragment = documentFragmentFromDragData(dragData, *innerFrame, *range, true, chosePlainText);
         if (!fragment || !editor->shouldInsertFragment(*fragment, range, EditorInsertAction::Dropped))
             return false;
 
@@ -668,7 +672,7 @@ bool DragController::concludeEditDrag(const DragData& dragData)
             // but only to smart insert if the selection granularity is word granularity.
             bool smartDelete = editor->smartInsertDeleteEnabled();
             bool smartInsert = smartDelete && innerFrame->selection().granularity() == TextGranularity::WordGranularity && dragData.canSmartReplace();
-            MoveSelectionCommand::create(fragment.releaseNonNull(), dragCaret.base(), smartInsert, smartDelete)->apply();
+            MoveSelectionCommand::create(*fragment, dragCaret.base(), smartInsert, smartDelete)->apply();
         } else {
             if (setSelectionToDragCaret(innerFrame.get(), dragCaret, point)) {
                 OptionSet<ReplaceSelectionCommand::CommandOption> options { ReplaceSelectionCommand::SelectReplacement, ReplaceSelectionCommand::PreventNesting };
@@ -676,7 +680,7 @@ bool DragController::concludeEditDrag(const DragData& dragData)
                     options.add(ReplaceSelectionCommand::SmartReplace);
                 if (chosePlainText || dragData.shouldMatchStyleOnDrop())
                     options.add(ReplaceSelectionCommand::MatchStyle);
-                ReplaceSelectionCommand::create(protect(m_documentUnderMouse).releaseNonNull(), fragment.releaseNonNull(), options, EditAction::InsertFromDrop)->apply();
+                ReplaceSelectionCommand::create(*m_documentUnderMouse.get(), fragment, options, EditAction::InsertFromDrop)->apply();
             }
         }
     } else {
@@ -685,12 +689,12 @@ bool DragController::concludeEditDrag(const DragData& dragData)
             return false;
 
         client().willPerformDragDestinationAction(DragDestinationAction::Edit, dragData);
-        Ref fragment = createFragmentFromText(*range, text);
-        if (CheckedPtr client = editor->client(); client && client->performTwoStepDrop(fragment.get(), *range, isMove))
+        auto* fragment = WTF::getPtr(createFragmentFromText(*range, text));
+        if (CheckedPtr client = editor->client(); client && client->performTwoStepDrop(*fragment, *range, isMove))
             return true;
 
         if (setSelectionToDragCaret(innerFrame.get(), dragCaret, point))
-            ReplaceSelectionCommand::create(protect(m_documentUnderMouse).releaseNonNull(), WTF::move(fragment), { ReplaceSelectionCommand::SelectReplacement, ReplaceSelectionCommand::MatchStyle, ReplaceSelectionCommand::PreventNesting }, EditAction::InsertFromDrop)->apply();
+            ReplaceSelectionCommand::create(*m_documentUnderMouse.get(), fragment, { ReplaceSelectionCommand::SelectReplacement, ReplaceSelectionCommand::MatchStyle, ReplaceSelectionCommand::PreventNesting }, EditAction::InsertFromDrop)->apply();
     }
 
     if (rootEditableElement) {
@@ -712,7 +716,7 @@ bool DragController::canProcessDrag(LocalFrame& frame, const DragData& dragData)
     constexpr OptionSet<HitTestRequest::Type> hitType { HitTestRequest::Type::ReadOnly, HitTestRequest::Type::Active, HitTestRequest::Type::AllowChildFrameContent };
     result = rootFrame->eventHandler().hitTestResultAtPoint(point, hitType);
 
-    RefPtr dragNode = result.innerNonSharedNode();
+    auto* dragNode = result.innerNonSharedNode();
     if (!dragNode)
         return false;
 
@@ -815,9 +819,9 @@ static bool modelElementIsDraggable(const HTMLModelElement& modelElement)
 
 #if ENABLE(ATTACHMENT_ELEMENT)
 
-static RefPtr<HTMLAttachmentElement> enclosingAttachmentElement(Element& element)
+static HTMLAttachmentElement* enclosingAttachmentElement(Element& element)
 {
-    if (RefPtr attachment = dynamicDowncast<HTMLAttachmentElement>(element))
+    if (auto* attachment = dynamicDowncast<HTMLAttachmentElement>(element))
         return attachment;
 
     return dynamicDowncast<HTMLAttachmentElement>(element.parentOrShadowHostElement());
@@ -825,16 +829,16 @@ static RefPtr<HTMLAttachmentElement> enclosingAttachmentElement(Element& element
 
 #endif
 
-RefPtr<Element> DragController::draggableElement(const LocalFrame* sourceFrame, Element* startElement, const IntPoint& dragOrigin, DragState& state) const
+Element* DragController::draggableElement(const LocalFrame* sourceFrame, Element* startElement, const IntPoint& dragOrigin, DragState& state) const
 {
     state.type = protect(sourceFrame->selection())->contains(dragOrigin) ? DragSourceAction::Selection : OptionSet<DragSourceAction>({ });
     if (!startElement)
         return nullptr;
 
 #if ENABLE(ATTACHMENT_ELEMENT)
-    if (auto attachment = enclosingAttachmentElement(*startElement)) {
+    if (auto* attachment = enclosingAttachmentElement(*startElement)) {
         auto& selection = sourceFrame->selection().selection();
-        bool isSingleAttachmentSelection = selection.start() == Position(attachment.get(), Position::PositionIsBeforeAnchor) && selection.end() == Position(attachment.get(), Position::PositionIsAfterAnchor);
+        bool isSingleAttachmentSelection = selection.start() == Position(attachment, Position::PositionIsBeforeAnchor) && selection.end() == Position(attachment, Position::PositionIsAfterAnchor);
         CheckedPtr renderer = attachment->renderer();
         if (!renderer || renderer->style().userDrag() == UserDrag::None)
             return nullptr;
@@ -847,11 +851,11 @@ RefPtr<Element> DragController::draggableElement(const LocalFrame* sourceFrame, 
     }
 #endif // ENABLE(ATTACHMENT_ELEMENT)
 
-    RefPtr selectionDragElement = state.type.contains(DragSourceAction::Selection) && m_dragSourceAction.contains(DragSourceAction::Selection) ? startElement : nullptr;
+    auto* selectionDragElement = state.type.contains(DragSourceAction::Selection) && m_dragSourceAction.contains(DragSourceAction::Selection) ? startElement : nullptr;
     if (ImageOverlay::isOverlayText(startElement))
         return selectionDragElement;
 
-    for (RefPtr element = startElement; element; element = element->parentOrShadowHostElement()) {
+    for (auto* element = startElement; element; element = element->parentOrShadowHostElement()) {
         CheckedPtr renderer = element->renderer();
         if (!renderer)
             continue;
@@ -862,7 +866,7 @@ RefPtr<Element> DragController::draggableElement(const LocalFrame* sourceFrame, 
             return element;
         }
         if (dragMode == UserDrag::Auto) {
-            if (RefPtr image = dynamicDowncast<HTMLImageElement>(*element); image
+            if (auto* image = dynamicDowncast<HTMLImageElement>(*element); image
                 && m_dragSourceAction.contains(DragSourceAction::Image)
                 && imageElementIsDraggable(*image, *sourceFrame)) {
                 state.type.add(DragSourceAction::Image);
@@ -885,7 +889,7 @@ RefPtr<Element> DragController::draggableElement(const LocalFrame* sourceFrame, 
                 return element;
             }
 #if ENABLE(MODEL_ELEMENT)
-            if (RefPtr model = dynamicDowncast<HTMLModelElement>(*element); model
+            if (auto* model = dynamicDowncast<HTMLModelElement>(*element); model
                 && m_dragSourceAction.contains(DragSourceAction::Model)
                 && modelElementIsDraggable(*model)) {
                 state.type.add(DragSourceAction::Model);
@@ -975,7 +979,7 @@ void DragController::prepareForDragStart(LocalFrame& source, OptionSet<DragSourc
     }
 
     auto linkURL = hitTestResult->absoluteLinkURL();
-    if (actionMask.contains(DragSourceAction::Link) && !linkURL.isEmpty() && protect(protect(source.document())->securityOrigin())->canDisplay(linkURL, OriginAccessPatternsForWebProcess::singleton()))
+    if (actionMask.contains(DragSourceAction::Link) && !linkURL.isEmpty() && protect(source.document()->securityOrigin())->canDisplay(linkURL, OriginAccessPatternsForWebProcess::singleton()))
         editor->copyURL(linkURL, hitTestResult->textContent().simplifyWhiteSpace(deprecatedIsSpaceOrNewline), pasteboard);
 #else
     // FIXME: Make this work on Windows by implementing Editor::writeSelectionToPasteboard and Editor::writeImageToPasteboard.
@@ -1017,7 +1021,7 @@ bool DragController::startDrag(LocalFrame& src, const DragState& state, OptionSe
 #endif
 
     Ref protectedSrc { src };
-    auto hitTestResult = hitTestResultForDragStart(src, protect(*state.source), dragOrigin);
+    auto hitTestResult = hitTestResultForDragStart(src, *state.source, dragOrigin);
     if (!hitTestResult)
         return false;
 
@@ -1044,9 +1048,9 @@ bool DragController::startDrag(LocalFrame& src, const DragState& state, OptionSe
 
     ASSERT(state.dataTransfer);
 
-    Ref dataTransfer = *state.dataTransfer;
+    auto& dataTransfer = *state.dataTransfer;
     if (state.type == DragSourceAction::DHTML) {
-        std::tie(dragImage, dragImageOffset) = dataTransfer->createDragImage(protect(src.document()).get());
+        std::tie(dragImage, dragImageOffset) = dataTransfer.createDragImage(src.document());
         // We allow DHTML/JS to set the drag image, even if its a link, image or text we're dragging.
         // This is in the spirit of the IE API, which allows overriding of pasteboard data and DragOp.
         if (dragImage) {
@@ -1064,7 +1068,7 @@ bool DragController::startDrag(LocalFrame& src, const DragState& state, OptionSe
     }
 
     ASSERT(state.source);
-    Ref element = *state.source;
+    auto& element = *state.source;
 
     bool mustUseLegacyDragClient = hasData == HasNonDefaultPasteboardData::Yes || client().useLegacyDragClient();
 
@@ -1090,7 +1094,7 @@ bool DragController::startDrag(LocalFrame& src, const DragState& state, OptionSe
 
             if (shouldDragAsPlainText) {
                 if (mustUseLegacyDragClient)
-                    dataTransfer->pasteboard().writePlainText(protect(src.editor())->selectedTextForDataTransfer(), Pasteboard::CannotSmartReplace);
+                    dataTransfer.pasteboard().writePlainText(protect(src.editor())->selectedTextForDataTransfer(), Pasteboard::CannotSmartReplace);
                 else {
                     PasteboardWriterData::PlainText plainText;
                     plainText.canSmartCopyOrDelete = false;
@@ -1100,10 +1104,10 @@ bool DragController::startDrag(LocalFrame& src, const DragState& state, OptionSe
             } else {
                 if (mustUseLegacyDragClient) {
 #if !PLATFORM(WIN)
-                    protect(src.editor())->writeSelectionToPasteboard(dataTransfer->pasteboard());
+                    protect(src.editor())->writeSelectionToPasteboard(dataTransfer.pasteboard());
 #else
                     // FIXME: Convert Windows to match the other platforms and delete this.
-                    dataTransfer->pasteboard().writeSelection(*selectionRange, src.editor().canSmartCopyOrDelete(), src, IncludeImageAltTextForDataTransfer);
+                    dataTransfer.pasteboard().writeSelection(*selectionRange, src.editor().canSmartCopyOrDelete(), src, IncludeImageAltTextForDataTransfer);
 #endif
                 } else {
 #if PLATFORM(COCOA)
@@ -1149,12 +1153,12 @@ bool DragController::startDrag(LocalFrame& src, const DragState& state, OptionSe
         return true;
     }
 
-    if (!protect(protect(src.document())->securityOrigin())->canDisplay(linkURL, OriginAccessPatternsForWebProcess::singleton())) {
-        protect(src.document())->addConsoleMessage(MessageSource::Security, MessageLevel::Error, makeString("Not allowed to drag local resource: "_s, linkURL.stringCenterEllipsizedToLength()));
+    if (!protect(src.document()->securityOrigin())->canDisplay(linkURL, OriginAccessPatternsForWebProcess::singleton())) {
+        src.document()->addConsoleMessage(MessageSource::Security, MessageLevel::Error, makeString("Not allowed to drag local resource: "_s, linkURL.stringCenterEllipsizedToLength()));
         return false;
     }
 
-    CheckedPtr renderImage = dynamicDowncast<RenderImage>(element->renderer());
+    CheckedPtr renderImage = dynamicDowncast<RenderImage>(element.renderer());
     RefPtr cachedImage = renderImage ? renderImage->cachedImage() : nullptr;
     if (!imageURL.isEmpty() && cachedImage && cachedImage->canRender() && m_dragSourceAction.contains(DragSourceAction::Image)) {
         // We shouldn't be starting a drag for an image that can't provide an extension.
@@ -1169,7 +1173,7 @@ bool DragController::startDrag(LocalFrame& src, const DragState& state, OptionSe
 
         if (hasData == HasNonDefaultPasteboardData::No) {
             m_draggingImageURL = imageURL;
-            if (element->isContentRichlyEditable())
+            if (element.isContentRichlyEditable())
                 selectElement(element);
             if (!attachmentInfo)
                 declareAndWriteDragImage(dataTransfer, element, !linkURL.isEmpty() ? linkURL : imageURL, hitTestResult->altDisplayString());
@@ -1203,16 +1207,16 @@ bool DragController::startDrag(LocalFrame& src, const DragState& state, OptionSe
             // Simplify whitespace so the title put on the dataTransfer resembles what the user sees
             // on the web page. This includes replacing newlines with spaces.
             if (mustUseLegacyDragClient)
-                protect(src.editor())->copyURL(linkURL, textContentWithSimplifiedWhiteSpace, dataTransfer->pasteboard());
+                protect(src.editor())->copyURL(linkURL, textContentWithSimplifiedWhiteSpace, dataTransfer.pasteboard());
             else
                 pasteboardWriterData.setURLData(protect(src.editor())->pasteboardWriterURL(linkURL, textContentWithSimplifiedWhiteSpace));
-        } else if (dataTransfer->pasteboard().canWriteTrustworthyWebURLsPboardType()) {
+        } else if (dataTransfer.pasteboard().canWriteTrustworthyWebURLsPboardType()) {
             // Make sure the pasteboard also contains trustworthy link data
             // but don't overwrite more general pasteboard types.
             PasteboardURL pasteboardURL;
             pasteboardURL.url = linkURL;
             pasteboardURL.title = hitTestResult->textContent();
-            dataTransfer->pasteboard().writeTrustworthyWebURLsPboardType(pasteboardURL);
+            dataTransfer.pasteboard().writeTrustworthyWebURLsPboardType(pasteboardURL);
         }
 
         const VisibleSelection& sourceSelection = src.selection().selection();
@@ -1221,8 +1225,8 @@ bool DragController::startDrag(LocalFrame& src, const DragState& state, OptionSe
             // selected.  In this case, we should expand the selection to
             // the enclosing anchor element
             Position pos = sourceSelection.base();
-            if (RefPtr node = enclosingAnchorElement(pos))
-                protect(src.selection())->setSelection(VisibleSelection::selectionFromContentsOfNode(node.get()));
+            if (auto* node = WTF::getPtr(enclosingAnchorElement(pos)))
+                protect(src.selection())->setSelection(VisibleSelection::selectionFromContentsOfNode(node));
         }
 
         client().willPerformDragSourceAction(DragSourceAction::Link, dragOrigin, dataTransfer);
@@ -1260,13 +1264,13 @@ bool DragController::startDrag(LocalFrame& src, const DragState& state, OptionSe
     }
 
 #if ENABLE(ATTACHMENT_ELEMENT)
-    if (RefPtr attachment = dynamicDowncast<HTMLAttachmentElement>(element); attachment && m_dragSourceAction.contains(DragSourceAction::Attachment)) {
+    if (auto* attachment = dynamicDowncast<HTMLAttachmentElement>(element); attachment && m_dragSourceAction.contains(DragSourceAction::Attachment)) {
         protect(src.editor())->setIgnoreSelectionChanges(true);
         auto previousSelection = src.selection().selection();
         selectElement(element);
 
-        auto restoreSelectionChanges = WTF::makeScopeExit([editor = protect(src.editor()), selection = protect(src.selection()), element, &previousSelection] {
-            if (!element->isContentRichlyEditable())
+        auto restoreSelectionChanges = WTF::makeScopeExit([editor = protect(src.editor()), selection = protect(src.selection()), &element, &previousSelection] {
+            if (!element.isContentRichlyEditable())
                 selection->setSelection(previousSelection);
             editor->setIgnoreSelectionChanges(false);
         });
@@ -1298,7 +1302,7 @@ bool DragController::startDrag(LocalFrame& src, const DragState& state, OptionSe
             if (!promisedAttachment && editor->client()) {
                 // Otherwise, if no file URL is specified, call out to the injected bundle to populate the pasteboard with data.
                 editor->willWriteSelectionToPasteboard(src.selection().selection().toNormalizedRange());
-                editor->writeSelectionToPasteboard(dataTransfer->pasteboard());
+                editor->writeSelectionToPasteboard(dataTransfer.pasteboard());
                 editor->didWriteSelectionToPasteboard();
             }
 #endif
@@ -1311,7 +1315,7 @@ bool DragController::startDrag(LocalFrame& src, const DragState& state, OptionSe
     }
 #endif
 
-    if (RefPtr input = dynamicDowncast<HTMLInputElement>(state.source); input
+    if (auto* input = dynamicDowncast<HTMLInputElement>(state.source); input
         && m_dragSourceAction.contains(DragSourceAction::Color)
         && input->isColorControl()) {
         auto color = input->valueAsColor();
@@ -1319,7 +1323,7 @@ bool DragController::startDrag(LocalFrame& src, const DragState& state, OptionSe
         Path visiblePath;
         dragImage = DragImage::createForColor(color, input->boundsInRootViewSpace(), input->document().page()->pageScaleFactor(), visiblePath);
         dragImageVisiblePath = visiblePath;
-        dataTransfer->pasteboard().write(color);
+        dataTransfer.pasteboard().write(color);
         dragImageOffset = IntPoint { dragImage.size() };
         dragLoc = dragLocForDHTMLDrag(mouseDraggedPoint, dragOrigin, dragImageOffset, false);
 
@@ -1329,7 +1333,7 @@ bool DragController::startDrag(LocalFrame& src, const DragState& state, OptionSe
     }
 
 #if ENABLE(MODEL_ELEMENT) && !ENABLE(GPU_PROCESS_MODEL)
-    if (RefPtr modelElement = dynamicDowncast<HTMLModelElement>(state.source); modelElement && m_dragSourceAction.contains(DragSourceAction::Model)) {
+    if (auto* modelElement = dynamicDowncast<HTMLModelElement>(state.source); modelElement && m_dragSourceAction.contains(DragSourceAction::Model)) {
         dragImage = dragImageForNode(src, *modelElement);
 
         PasteboardImage pasteboardImage;
@@ -1338,7 +1342,7 @@ bool DragController::startDrag(LocalFrame& src, const DragState& state, OptionSe
 #endif
         pasteboardImage.resourceMIMEType = modelElement->model()->mimeType();
         pasteboardImage.resourceData = modelElement->model()->data();
-        dataTransfer->pasteboard().write(WTF::move(pasteboardImage));
+        dataTransfer.pasteboard().write(WTF::move(pasteboardImage));
 
         dragImageOffset = IntPoint { dragImage.size() };
         dragLoc = dragLocForDHTMLDrag(mouseDraggedPoint, dragOrigin, dragImageOffset, false);
@@ -1427,7 +1431,7 @@ void DragController::beginDrag(DragItem dragItem, LocalFrame& frame, const IntPo
     client().beginDrag(WTF::move(dragItem), frame, mouseDownPointInRootViewCoordinates, mouseDraggedPointInRootViewCoordinates, dataTransfer, dragSourceAction);
 }
 
-NODELETE static RefPtr<Element> containingLinkElement(Element& element)
+NODELETE static Element* containingLinkElement(Element& element)
 {
     for (auto& currentElement : lineageOfType<Element>(element)) {
         if (currentElement.isLink())
@@ -1463,8 +1467,8 @@ void DragController::doSystemDrag(DragImage image, RefPtr<TextIndicator>&& textI
     item.dragLocationInWindowCoordinates = mainFrameView->contentsToWindow(item.dragLocationInContentCoordinates);
 
     std::optional<NodeIdentifier> nodeID;
-    if (RefPtr element = state.source) {
-        RefPtr dataTransferImageElement = state.dataTransfer->dragImageElement();
+    if (auto* element = state.source.get()) {
+        auto* dataTransferImageElement = WTF::getPtr(state.dataTransfer->dragImageElement());
         if (state.type == DragSourceAction::DHTML) {
             // If the drag image has been customized, fall back to positioning the preview relative to the drag event location.
             IntSize dragPreviewSize;
@@ -1481,19 +1485,19 @@ void DragController::doSystemDrag(DragImage image, RefPtr<TextIndicator>&& textI
             item.dragPreviewFrameInMainFrameViewCoordinates = element->boundsInMainFrameViewSpace();
         }
 
-        if (RefPtr link = containingLinkElement(*element)) {
+        if (auto* link = containingLinkElement(*element)) {
             auto titleAttribute = link->attributeWithoutSynchronization(HTMLNames::titleAttr);
             item.title = titleAttribute.isEmpty() ? link->innerText() : titleAttribute.string();
-            item.url = protect(frame.document())->encodingParseURL(link->getAttribute(HTMLNames::hrefAttr));
+            item.url = frame.document()->encodingParseURL(link->getAttribute(HTMLNames::hrefAttr));
         }
 
 #if ENABLE(MODEL_ELEMENT_STAGE_MODE_INTERACTION)
-        if (RefPtr modelElement = dynamicDowncast<HTMLModelElement>(state.source); modelElement && m_dragSourceAction.contains(DragSourceAction::Model))
+        if (auto* modelElement = dynamicDowncast<HTMLModelElement>(state.source); modelElement && m_dragSourceAction.contains(DragSourceAction::Model))
             item.modelLayerID = modelElement->layerID();
 #endif
         nodeID = element->nodeIdentifier();
     }
-    client().startDrag(WTF::move(item), protect(*state.dataTransfer), frame, nodeID);
+    client().startDrag(WTF::move(item), *state.dataTransfer, frame, nodeID);
 
     // DragClient::startDrag can cause our Page to dispear, deallocating |this|.
     if (!mainFrame->page())
@@ -1505,10 +1509,20 @@ void DragController::doSystemDrag(DragImage image, RefPtr<TextIndicator>&& textI
 void DragController::removeAllDroppedImagePlaceholders()
 {
     m_droppedImagePlaceholderRange = std::nullopt;
-    for (auto& placeholder : std::exchange(m_droppedImagePlaceholders, { })) {
-        if (placeholder->isConnected())
+    for (auto& weakPlaceholder : std::exchange(m_droppedImagePlaceholders, { })) {
+        if (auto* placeholder = weakPlaceholder.get(); placeholder && placeholder->isConnected())
             placeholder->remove();
     }
+}
+
+Vector<GCPersistent<HTMLImageElement>> DragController::droppedImagePlaceholders() const
+{
+    Vector<GCPersistent<HTMLImageElement>> placeholders;
+    for (auto& weakPlaceholder : m_droppedImagePlaceholders) {
+        if (auto* placeholder = weakPlaceholder.get())
+            placeholders.append(placeholder);
+    }
+    return placeholders;
 }
 
 bool DragController::tryToUpdateDroppedImagePlaceholders(const DragData& dragData)
@@ -1516,8 +1530,16 @@ bool DragController::tryToUpdateDroppedImagePlaceholders(const DragData& dragDat
     ASSERT(!m_droppedImagePlaceholders.isEmpty());
     ASSERT(m_droppedImagePlaceholderRange);
 
-    Ref document = m_droppedImagePlaceholders[0]->document();
-    RefPtr frame = document->frame();
+    GCRootedVector<HTMLImageElement*> placeholders;
+    for (auto& weakPlaceholder : m_droppedImagePlaceholders) {
+        if (auto* placeholder = weakPlaceholder.get())
+            placeholders.append(placeholder);
+    }
+    if (placeholders.size() != m_droppedImagePlaceholders.size())
+        return false;
+
+    auto& document = placeholders[0]->document();
+    RefPtr frame = document.frame();
     if (!frame)
         return false;
 
@@ -1525,13 +1547,13 @@ bool DragController::tryToUpdateDroppedImagePlaceholders(const DragData& dragDat
     auto pasteboard = Pasteboard::create(dragData);
     pasteboard->read(reader);
 
-    RefPtr fragment = reader.fragment();
+    auto* fragment = reader.fragment();
     if (!fragment)
         return false;
 
-    Vector<Ref<HTMLImageElement>> imageElements;
-    for (Ref imageElement : descendantsOfType<HTMLImageElement>(*fragment))
-        imageElements.append(WTF::move(imageElement));
+    GCRootedVector<HTMLImageElement*> imageElements;
+    for (auto& imageElement : descendantsOfType<HTMLImageElement>(*fragment))
+        imageElements.append(&imageElement);
 
     if (imageElements.size() != m_droppedImagePlaceholders.size()) {
         ASSERT_NOT_REACHED();
@@ -1539,14 +1561,12 @@ bool DragController::tryToUpdateDroppedImagePlaceholders(const DragData& dragDat
     }
 
     for (size_t i = 0; i < imageElements.size(); ++i) {
-        Borrow borrowedImageElements = imageElements;
-        Borrow borrowedPlaceholders = m_droppedImagePlaceholders;
-        auto& imageElement = borrowedImageElements[i];
-        Ref placeholder = borrowedPlaceholders[i];
-        placeholder->setAttributeWithoutSynchronization(HTMLNames::srcAttr, imageElement->attributeWithoutSynchronization(HTMLNames::srcAttr));
+        auto* imageElement = imageElements[i];
+        auto& placeholder = *placeholders[i];
+        placeholder.setAttributeWithoutSynchronization(HTMLNames::srcAttr, imageElement->attributeWithoutSynchronization(HTMLNames::srcAttr));
 #if ENABLE(ATTACHMENT_ELEMENT)
-        if (RefPtr attachment = imageElement->attachmentElement())
-            placeholder->setAttachmentElement(attachment.releaseNonNull());
+        if (auto* attachment = imageElement->attachmentElement())
+            placeholder.setAttachmentElement(*attachment);
 #endif
     }
     return true;
@@ -1562,7 +1582,7 @@ void DragController::insertDroppedImagePlaceholdersAtCaret(const Vector<IntSize>
     if (dropCaret.isNull())
         return;
 
-    RefPtr document = dropCaret.deepEquivalent().document();
+    auto* document = dropCaret.deepEquivalent().document();
     if (!document)
         return;
 
@@ -1572,21 +1592,21 @@ void DragController::insertDroppedImagePlaceholdersAtCaret(const Vector<IntSize>
 
     IgnoreSelectionChangeForScope selectionChange { *frame };
 
-    Ref fragment = DocumentFragment::create(*document);
+    auto& fragment = DocumentFragment::create(*document);
     for (auto& size : borrow(imageSizes)) {
         ASSERT(!size.isEmpty());
-        Ref image = HTMLImageElement::create(*document);
-        image->setAttributeWithoutSynchronization(HTMLNames::widthAttr, AtomString::number(size.width()));
-        image->setAttributeWithoutSynchronization(HTMLNames::heightAttr, AtomString::number(size.height()));
-        image->setInlineStyleProperty(CSSPropertyID::MaxWidth, 100, CSSUnitType::Percentage);
-        image->setInlineStyleProperty(CSSPropertyID::BackgroundColor, serializationForCSS(Color { Color::black.colorWithAlphaByte(13) }));
-        image->setIsDroppedImagePlaceholder();
-        fragment->appendChild(WTF::move(image));
+        auto& image = HTMLImageElement::create(*document);
+        image.setAttributeWithoutSynchronization(HTMLNames::widthAttr, AtomString::number(size.width()));
+        image.setAttributeWithoutSynchronization(HTMLNames::heightAttr, AtomString::number(size.height()));
+        image.setInlineStyleProperty(CSSPropertyID::MaxWidth, 100, CSSUnitType::Percentage);
+        image.setInlineStyleProperty(CSSPropertyID::BackgroundColor, serializationForCSS(Color { Color::black.colorWithAlphaByte(13) }));
+        image.setIsDroppedImagePlaceholder();
+        fragment.appendChild(image);
     }
 
     protect(frame->selection())->setSelection(dropCaret);
 
-    Ref command = ReplaceSelectionCommand::create(*document, WTF::move(fragment), { ReplaceSelectionCommand::PreventNesting, ReplaceSelectionCommand::SmartReplace }, EditAction::InsertFromDrop);
+    Ref command = ReplaceSelectionCommand::create(*document, &fragment, { ReplaceSelectionCommand::PreventNesting, ReplaceSelectionCommand::SmartReplace }, EditAction::InsertFromDrop);
     command->apply();
 
     auto insertedContentRange = command->insertedContentRange();
@@ -1595,16 +1615,16 @@ void DragController::insertDroppedImagePlaceholdersAtCaret(const Vector<IntSize>
         return;
     }
 
-    RefPtr container = dynamicDowncast<ContainerNode>(commonInclusiveAncestor<ComposedTree>(*insertedContentRange));
+    auto* container = dynamicDowncast<ContainerNode>(commonInclusiveAncestor<ComposedTree>(*insertedContentRange));
     if (!container) {
         ASSERT_NOT_REACHED();
         return;
     }
 
-    Vector<Ref<HTMLImageElement>> placeholders;
-    for (Ref placeholder : descendantsOfType<HTMLImageElement>(*container)) {
+    GCRootedVector<HTMLImageElement*> placeholders;
+    for (auto& placeholder : descendantsOfType<HTMLImageElement>(*container)) {
         if (intersects<ComposedTree>(*insertedContentRange, placeholder))
-            placeholders.append(placeholder);
+            placeholders.append(&placeholder);
     }
 
     if (placeholders.size() != imageSizes.size()) {
@@ -1613,8 +1633,7 @@ void DragController::insertDroppedImagePlaceholdersAtCaret(const Vector<IntSize>
     }
 
     for (size_t i = 0; i < placeholders.size(); ++i) {
-        Borrow borrowedPlaceholders = placeholders;
-        auto& placeholder = borrowedPlaceholders[i];
+        auto* placeholder = placeholders[i];
         auto imageSize = imageSizes[i];
         double clientWidth = placeholder->clientWidth();
         double heightRespectingAspectRatio = (imageSize.height() * clientWidth) / imageSize.width();
@@ -1623,7 +1642,9 @@ void DragController::insertDroppedImagePlaceholdersAtCaret(const Vector<IntSize>
 
     document->updateLayout();
 
-    m_droppedImagePlaceholders = WTF::move(placeholders);
+    m_droppedImagePlaceholders = WTF::map(placeholders, [](auto* placeholder) {
+        return GCWeak<HTMLImageElement, WeakPtrImplWithEventTargetData> { *placeholder };
+    });
     m_droppedImagePlaceholderRange = WTF::move(insertedContentRange);
 
     protect(frame->selection())->clear();
@@ -1632,7 +1653,7 @@ void DragController::insertDroppedImagePlaceholdersAtCaret(const Vector<IntSize>
 
 void DragController::finalizeDroppedImagePlaceholder(HTMLImageElement& placeholder, CompletionHandler<void()>&& completion)
 {
-    protect(placeholder.document())->queueTask(TaskSource::InternalAsyncTask, [completion = WTF::move(completion), placeholder = Ref { placeholder }] mutable {
+    placeholder.document().queueTask(TaskSource::InternalAsyncTask, [completion = WTF::move(completion), placeholder = GCPersistent { placeholder }] mutable {
         if (placeholder->isDroppedImagePlaceholder()) {
             placeholder->removeAttribute(HTMLNames::heightAttr);
             placeholder->removeInlineStyleProperty(CSSPropertyID::BackgroundColor);
@@ -1647,10 +1668,11 @@ void DragController::placeDragCaret(const IntPoint& windowPoint)
     RefPtr localMainFrame = m_page->localMainFrame();
     if (!localMainFrame)
         return;
-    mouseMovedIntoDocument(RefPtr { localMainFrame->documentAtPoint(windowPoint) });
-    if (!m_documentUnderMouse)
+    mouseMovedIntoDocument(localMainFrame->documentAtPoint(windowPoint));
+    auto* documentUnderMouse = m_documentUnderMouse.get();
+    if (!documentUnderMouse)
         return;
-    RefPtr frame = m_documentUnderMouse->frame();
+    RefPtr frame = documentUnderMouse->frame();
     RefPtr frameView = frame->view();
     if (!frameView)
         return;
@@ -1672,21 +1694,23 @@ bool DragController::shouldUseFileIconForDragImage(const RenderImage& renderImag
 #endif // ENABLE(DRAG_SUPPORT)
 
 struct ScopedNodeDragEnabler {
+    WTF_FORBID_HEAP_ALLOCATION;
+public:
     ScopedNodeDragEnabler(LocalFrame& frame, Node& node)
         : element(dynamicDowncast<Element>(node))
     {
         if (element)
-            protect(element)->setBeingDragged(true);
-        protect(frame.document())->updateLayout();
+            element->setBeingDragged(true);
+        frame.document()->updateLayout();
     }
 
     ~ScopedNodeDragEnabler()
     {
         if (element)
-            protect(element)->setBeingDragged(false);
+            element->setBeingDragged(false);
     }
 
-    RefPtr<Element> element;
+    Element* element;
 };
 
 struct ScopedFrameSelectionState {
@@ -1752,7 +1776,7 @@ DragImage DragController::dragImageForNode(LocalFrame& frame, Node& node)
 
 DragImage DragController::dragImageForRange(LocalFrame& frame, const SimpleRange& range, bool forceBlackText)
 {
-    protect(frame.document())->updateLayout();
+    frame.document()->updateLayout();
     CheckedPtr view = frame.contentRenderer();
     if (!view)
         return { };

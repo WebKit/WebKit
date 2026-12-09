@@ -24,6 +24,8 @@
 
 #include <WebCore/CollectionIndexCache.h>
 #include <WebCore/Element.h>
+#include <WebCore/GCRootedContainers.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/HTMLNames.h>
 #include <WebCore/LiveNodeList.h>
 #include <wtf/HashMap.h>
@@ -34,8 +36,8 @@ namespace WebCore {
 class CollectionNamedElementCache {
     WTF_MAKE_TZONE_ALLOCATED(CollectionNamedElementCache);
 public:
-    inline const Vector<WeakRef<Element, WeakPtrImplWithEventTargetData>>* findElementsWithId(const AtomString& id) const;
-    inline const Vector<WeakRef<Element, WeakPtrImplWithEventTargetData>>* findElementsWithName(const AtomString& name) const;
+    inline const Vector<GCWeak<Element, WeakPtrImplWithEventTargetData>>* findElementsWithId(const AtomString& id) const;
+    inline const Vector<GCWeak<Element, WeakPtrImplWithEventTargetData>>* findElementsWithName(const AtomString& name) const;
     const Vector<AtomString>& propertyNames() const LIFETIME_BOUND { return m_propertyNames; }
     
     inline void appendToIdCache(const AtomString& id, Element&);
@@ -45,9 +47,9 @@ public:
     inline size_t memoryCost() const;
 
 private:
-    typedef HashMap<AtomStringImpl*, Vector<WeakRef<Element, WeakPtrImplWithEventTargetData>>> StringToElementsMap;
+    typedef HashMap<AtomStringImpl*, Vector<GCWeak<Element, WeakPtrImplWithEventTargetData>>> StringToElementsMap;
 
-    inline const Vector<WeakRef<Element, WeakPtrImplWithEventTargetData>>* find(const StringToElementsMap&, const AtomString& key) const;
+    inline const Vector<GCWeak<Element, WeakPtrImplWithEventTargetData>>* find(const StringToElementsMap&, const AtomString& key) const;
     inline void append(StringToElementsMap&, const AtomString& key, Element&);
 
     StringToElementsMap m_idMap;
@@ -61,7 +63,6 @@ private:
 
 // HTMLCollection subclasses NodeList to maintain legacy ObjC API compatibility.
 class HTMLCollection : public NodeList {
-    WTF_MAKE_TZONE_ALLOCATED_EXPORT(HTMLCollection, WEBCORE_EXPORT);
 public:
     WEBCORE_EXPORT virtual ~HTMLCollection();
 
@@ -72,19 +73,25 @@ public:
     bool isSupportedPropertyName(const AtomString& name);
 
     // Non-DOM API
-    Vector<Ref<Element>> namedItems(const AtomString& name) const;
+    GCRootedVector<Element*> namedItems(const AtomString& name) const;
     size_t memoryCost() const override;
 
     inline bool isRootedAtTreeScope() const;
     inline NodeListInvalidationType invalidationType() const;
     inline CollectionType type() const;
-    ContainerNode& ownerNode() const LIFETIME_BOUND { return m_ownerNode; }
+    ContainerNode& ownerNode() const LIFETIME_BOUND { return *m_ownerNode; }
     inline ContainerNode& rootNode() const;
     inline void invalidateCacheForAttribute(const QualifiedName& attributeName);
     WEBCORE_EXPORT virtual void invalidateCacheForDocument(Document&);
     inline void invalidateCache();
 
     inline bool hasNamedElementCache() const;
+
+    template<typename Visitor> void visitGCMembers(Visitor& visitor) const
+    {
+        NodeList::visitGCMembers(visitor);
+        m_ownerNode.visit(visitor, *this);
+    }
 
 protected:
     HTMLCollection(ContainerNode& base, CollectionType);
@@ -108,7 +115,9 @@ protected:
     const unsigned m_invalidationType : 4; // NodeListInvalidationType
     const unsigned m_rootType : 1; // RootType
 
-    const Ref<ContainerNode> m_ownerNode;
+    GCMember<ContainerNode> m_ownerNode;
+
+    mutable GCWeak<Document, WeakPtrImplWithEventTargetData> m_documentOfValidCache;
 
     // Only mutated on the main thread while holding m_namedElementCacheAssignmentLock, so
     // main-thread reads use assertIsOwnerThread() instead of locking; memoryCost() runs on the

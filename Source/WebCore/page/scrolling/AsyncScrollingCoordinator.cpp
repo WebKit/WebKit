@@ -416,7 +416,7 @@ bool AsyncScrollingCoordinator::requestScrollToPosition(ScrollableArea& scrollab
 
     if ((inProgrammaticScroll && options.animated == ScrollIsAnimated::No) || inBackForwardCache) {
         auto adjustedScrollPosition = scrollPosition;
-        if (options.clamping == ScrollClamping::Clamped && !protect(frameView->frame().document())->quirks().shouldAvoidProgrammaticScrollClamping())
+        if (options.clamping == ScrollClamping::Clamped && !frameView->frame().document()->quirks().shouldAvoidProgrammaticScrollClamping())
             adjustedScrollPosition = scrollableArea.adjustScrollPositionWithinRange(scrollPosition);
 
         auto scrollUpdate = ScrollUpdate {
@@ -1348,7 +1348,7 @@ std::optional<ScrollingNodeID> AsyncScrollingCoordinator::scrollableContainerNod
         return scrollingNodeID;
 
     // Otherwise, look for a scrollable element in the containing frame.
-    if (RefPtr ownerElement = renderer.document().ownerElement()) {
+    if (auto* ownerElement = renderer.document().ownerElement()) {
         if (CheckedPtr frameRenderer = ownerElement->renderer())
             return scrollableContainerNodeID(*frameRenderer);
     }

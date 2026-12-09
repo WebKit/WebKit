@@ -95,6 +95,8 @@ static bool matchesActiveViewTransitionTypePseudoClass(const Element& element, c
 }
 
 struct SelectorChecker::LocalContext {
+    WTF_FORBID_HEAP_ALLOCATION;
+public:
     LocalContext(const CSSSelector& selector, const Element& element, VisitedMatchType visitedMatchType, std::optional<Style::PseudoElementIdentifier> requestedPseudoElement)
         : selector(&selector)
         , element(&element)
@@ -104,7 +106,7 @@ struct SelectorChecker::LocalContext {
     { }
 
     const CSSSelector* selector;
-    CheckedPtr<const Element> element;
+    const Element* element;
     VisitedMatchType visitedMatchType;
     const CSSSelector* firstSelectorOfTheFragment;
     std::optional<Style::PseudoElementIdentifier> requestedPseudoElement;
@@ -419,14 +421,14 @@ SelectorChecker::MatchResult SelectorChecker::matchRecursively(CheckingContext& 
                 matchType = MatchType::VirtualPseudoElementOnly;
                 break;
             }
-            CheckedPtr root = context.element->containingShadowRoot();
+            auto* root = context.element->containingShadowRoot();
             if (!root || root->mode() != ShadowRootMode::UserAgent)
                 return MatchResult::fails(Match::SelectorFailsLocally);
 
             if (context.element->userAgentPart() != part)
                 return MatchResult::fails(Match::SelectorFailsLocally);
 
-            if (RefPtr select = dynamicDowncast<HTMLSelectElement>(root->host()); select && !select->supportsPickerPseudoElement())
+            if (auto* select = dynamicDowncast<HTMLSelectElement>(root->host()); select && !select->supportsPickerPseudoElement())
                 return MatchResult::fails(Match::SelectorFailsLocally);
 
             break;
@@ -518,15 +520,15 @@ SelectorChecker::MatchResult SelectorChecker::matchRecursively(CheckingContext& 
     case CSSSelector::Relation::DirectAdjacent:
         {
             auto relation = context.isMatchElement ? Style::Relation::AffectedByPreviousSibling : Style::Relation::DescendantsAffectedByPreviousSibling;
-            addStyleRelation(checkingContext, protect(*context.element), relation);
+            addStyleRelation(checkingContext, *context.element, relation);
 
-            CheckedPtr previousElement = context.element->previousElementSibling();
+            auto* previousElement = context.element->previousElementSibling();
             if (!previousElement)
                 return MatchResult::fails(Match::SelectorFailsAllSiblings);
 
             addStyleRelation(checkingContext, *previousElement, Style::Relation::AffectsNextSibling);
 
-            nextContext.element = previousElement.get();
+            nextContext.element = previousElement;
             nextContext.firstSelectorOfTheFragment = nextContext.selector;
             EnumSet<PseudoElementType> ignoredPseudoElements;
             MatchResult result = matchRecursively(checkingContext, nextContext, ignoredPseudoElements);
@@ -536,12 +538,12 @@ SelectorChecker::MatchResult SelectorChecker::matchRecursively(CheckingContext& 
         }
     case CSSSelector::Relation::IndirectAdjacent: {
         auto relation = context.isMatchElement ? Style::Relation::AffectedByPreviousSibling : Style::Relation::DescendantsAffectedByPreviousSibling;
-        addStyleRelation(checkingContext, protect(*context.element), relation);
+        addStyleRelation(checkingContext, *context.element, relation);
 
         nextContext.element = context.element->previousElementSibling();
         nextContext.firstSelectorOfTheFragment = nextContext.selector;
         for (; nextContext.element; nextContext.element = nextContext.element->previousElementSibling()) {
-            addStyleRelation(checkingContext, protect(*nextContext.element), Style::Relation::AffectsNextSibling);
+            addStyleRelation(checkingContext, *nextContext.element, Style::Relation::AffectsNextSibling);
 
             EnumSet<PseudoElementType> ignoredPseudoElements;
             MatchResult result = matchRecursively(checkingContext, nextContext, ignoredPseudoElements);
@@ -589,13 +591,13 @@ SelectorChecker::MatchResult SelectorChecker::matchRecursively(CheckingContext& 
     }
     case CSSSelector::Relation::ShadowPartDescendant: {
         // Continue matching in the scope where this rule came from.
-        RefPtr host = checkingContext.styleScopeOrdinal == Style::ScopeOrdinal::Element
-            ? protect(context.element->shadowHost())
-            : Style::hostForScopeOrdinal(protect(*context.element), checkingContext.styleScopeOrdinal);
+        auto* host = checkingContext.styleScopeOrdinal == Style::ScopeOrdinal::Element
+            ? context.element->shadowHost()
+            : Style::hostForScopeOrdinal(*context.element, checkingContext.styleScopeOrdinal);
         if (!host)
             return MatchResult::fails(Match::SelectorFailsCompletely);
 
-        nextContext.element = host.get();
+        nextContext.element = host;
         nextContext.firstSelectorOfTheFragment = nextContext.selector;
         nextContext.isSubjectOrAdjacentElement = false;
         // ::part rules from the element's own scope can only match if they apply to :host.
@@ -609,11 +611,11 @@ SelectorChecker::MatchResult SelectorChecker::matchRecursively(CheckingContext& 
         // We continue matching in the scope where this rule came from.
         if (checkingContext.styleScopeOrdinal < Style::ScopeOrdinal::FirstSlot)
             return MatchResult::fails(Match::SelectorFailsCompletely);
-        auto slot = Style::assignedSlotForScopeOrdinal(protect(*context.element), checkingContext.styleScopeOrdinal);
+        auto* slot = Style::assignedSlotForScopeOrdinal(*context.element, checkingContext.styleScopeOrdinal);
         if (!slot)
             return MatchResult::fails(Match::SelectorFailsCompletely);
 
-        nextContext.element = slot.get();
+        nextContext.element = slot;
         nextContext.firstSelectorOfTheFragment = nextContext.selector;
         nextContext.isSubjectOrAdjacentElement = false;
         EnumSet<PseudoElementType> ignoredPseudoElements;
@@ -883,7 +885,7 @@ NODELETE static bool isSelectorListAllowedToMatchFeaturelessShadowHost(const CSS
 
 bool SelectorChecker::checkOne(CheckingContext& checkingContext, LocalContext& context, MatchType& matchType) const
 {
-    CheckedRef element = *context.element;
+    const Element& element = *context.element;
     const CSSSelector& selector = *context.selector;
 
     if (context.mustMatchHostPseudoClass) {
@@ -895,22 +897,22 @@ bool SelectorChecker::checkOne(CheckingContext& checkingContext, LocalContext& c
         return tagMatches(element, selector);
 
     if (selector.match() == CSSSelector::Match::Class)
-        return element->hasClassName(selector.value());
+        return element.hasClassName(selector.value());
 
     if (selector.isEquivalentToClassSelector()) {
         ASSERT(m_strictParsing);
-        return element->hasClassName(selector.value());
+        return element.hasClassName(selector.value());
     }
     if (selector.match() == CSSSelector::Match::ClassPrefix)
-        return element->hasClass() && CSSSelector::hasClassNameMatchingPrefix(element->classNames(), selector.value());
+        return element.hasClass() && CSSSelector::hasClassNameMatchingPrefix(element.classNames(), selector.value());
 
     if (selector.match() == CSSSelector::Match::Id) {
         ASSERT(!selector.value().isNull());
-        return element->idForStyleResolution() == selector.value();
+        return element.idForStyleResolution() == selector.value();
     }
 
     if (selector.isAttributeSelector()) {
-        if (!element->hasAttributes())
+        if (!element.hasAttributes())
             return false;
 
         const QualifiedName& attr = selector.attribute();
@@ -921,7 +923,7 @@ bool SelectorChecker::checkOne(CheckingContext& checkingContext, LocalContext& c
             case CSSSelector::AttributeMatchType::CaseSensitive:
                 return true;
             case CSSSelector::AttributeMatchType::Default:
-                return !(m_documentIsHTML && element->isHTMLElement() && !HTMLDocument::isCaseSensitiveAttribute(attr));
+                return !(m_documentIsHTML && element.isHTMLElement() && !HTMLDocument::isCaseSensitiveAttribute(attr));
             }
             ASSERT_NOT_REACHED();
             return true;
@@ -939,10 +941,10 @@ bool SelectorChecker::checkOne(CheckingContext& checkingContext, LocalContext& c
 
     if (selector.match() == CSSSelector::Match::HasScope) {
         checkingContext.matchedInsideScope = true;
-        bool matched = element.ptr() == checkingContext.hasScope || checkingContext.matchesAllHasScopes;
+        bool matched = &element == checkingContext.hasScope || checkingContext.matchesAllHasScopes;
         // For :host:has() the implicit scope sentinel anchors at the host; treat hitting it
         // on the host as satisfying the mustMatchHostPseudoClass requirement.
-        if (matched && context.mustMatchHostPseudoClass && element->shadowRoot())
+        if (matched && context.mustMatchHostPseudoClass && element.shadowRoot())
             context.matchedHostPseudoClass = true;
         return matched;
     }
@@ -992,7 +994,7 @@ bool SelectorChecker::checkOne(CheckingContext& checkingContext, LocalContext& c
         case CSSSelector::PseudoClass::Empty:
             {
                 bool result = true;
-                for (Node* node = element->firstChild(); node; node = node->nextSibling()) {
+                for (Node* node = element.firstChild(); node; node = node->nextSibling()) {
                     if (is<Element>(*node)) {
                         result = false;
                         break;
@@ -1004,29 +1006,29 @@ bool SelectorChecker::checkOne(CheckingContext& checkingContext, LocalContext& c
                         }
                     }
                 }
-                addStyleRelation(checkingContext, protect(*context.element), Style::Relation::AffectedByEmpty, result);
+                addStyleRelation(checkingContext, *context.element, Style::Relation::AffectedByEmpty, result);
 
                 return result;
             }
         case CSSSelector::PseudoClass::FirstChild: {
             // first-child matches the first child that is an element
             bool isFirstChild = isFirstChildElement(element);
-            if (CheckedPtr parent = parentForChildStyleRelations(element))
+            if (auto* parent = parentForChildStyleRelations(element))
                 addStyleRelation(checkingContext, *parent, Style::Relation::ChildrenAffectedByFirstChildRules);
             return isFirstChild;
         }
         case CSSSelector::PseudoClass::FirstOfType: {
             // first-of-type matches the first element of its type
-            if (CheckedPtr parent = parentForChildStyleRelations(element)) {
+            if (auto* parent = parentForChildStyleRelations(element)) {
                 auto relation = context.isSubjectOrAdjacentElement ? Style::Relation::ChildrenAffectedByForwardPositionalRules : Style::Relation::DescendantsAffectedByForwardPositionalRules;
                 addStyleRelation(checkingContext, *parent, relation);
             }
-            return isFirstOfType(element, element->tagQName());
+            return isFirstOfType(element, element.tagQName());
         }
         case CSSSelector::PseudoClass::LastChild: {
             // last-child matches the last child that is an element
             bool isLastChild = isLastChildElement(element);
-            if (CheckedPtr parent = parentForChildStyleRelations(element)) {
+            if (auto* parent = parentForChildStyleRelations(element)) {
                 if (doesNotMatchDuringParsing(checkingContext, *parent))
                     isLastChild = false;
                 addStyleRelation(checkingContext, *parent, Style::Relation::ChildrenAffectedByLastChildRules);
@@ -1035,18 +1037,18 @@ bool SelectorChecker::checkOne(CheckingContext& checkingContext, LocalContext& c
         }
         case CSSSelector::PseudoClass::LastOfType: {
             // last-of-type matches the last element of its type
-            if (CheckedPtr parent = parentForChildStyleRelations(element)) {
+            if (auto* parent = parentForChildStyleRelations(element)) {
                 auto relation = context.isSubjectOrAdjacentElement ? Style::Relation::ChildrenAffectedByBackwardPositionalRules : Style::Relation::DescendantsAffectedByBackwardPositionalRules;
                 addStyleRelation(checkingContext, *parent, relation);
                 if (doesNotMatchDuringParsing(checkingContext, *parent))
                     return false;
             }
-            return isLastOfType(element, element->tagQName());
+            return isLastOfType(element, element.tagQName());
         }
         case CSSSelector::PseudoClass::OnlyChild: {
             bool firstChild = isFirstChildElement(element);
             bool onlyChild = firstChild && isLastChildElement(element);
-            if (CheckedPtr parent = parentForChildStyleRelations(element)) {
+            if (auto* parent = parentForChildStyleRelations(element)) {
                 addStyleRelation(checkingContext, *parent, Style::Relation::ChildrenAffectedByFirstChildRules);
                 addStyleRelation(checkingContext, *parent, Style::Relation::ChildrenAffectedByLastChildRules);
                 if (doesNotMatchDuringParsing(checkingContext, *parent))
@@ -1056,7 +1058,7 @@ bool SelectorChecker::checkOne(CheckingContext& checkingContext, LocalContext& c
         }
         case CSSSelector::PseudoClass::OnlyOfType: {
             // FIXME: This selector is very slow.
-            if (CheckedPtr parent = parentForChildStyleRelations(element)) {
+            if (auto* parent = parentForChildStyleRelations(element)) {
                 auto forwardRelation = context.isSubjectOrAdjacentElement ? Style::Relation::ChildrenAffectedByForwardPositionalRules : Style::Relation::DescendantsAffectedByForwardPositionalRules;
                 addStyleRelation(checkingContext, *parent, forwardRelation);
                 auto backwardRelation = context.isSubjectOrAdjacentElement ? Style::Relation::ChildrenAffectedByBackwardPositionalRules : Style::Relation::DescendantsAffectedByBackwardPositionalRules;
@@ -1065,7 +1067,7 @@ bool SelectorChecker::checkOne(CheckingContext& checkingContext, LocalContext& c
                 if (doesNotMatchDuringParsing(checkingContext, *parent))
                     return false;
             }
-            return isFirstOfType(element, element->tagQName()) && isLastOfType(element, element->tagQName());
+            return isFirstOfType(element, element.tagQName()) && isLastOfType(element, element.tagQName());
         }
         case CSSSelector::PseudoClass::Is:
         case CSSSelector::PseudoClass::Where:
@@ -1106,11 +1108,11 @@ bool SelectorChecker::checkOne(CheckingContext& checkingContext, LocalContext& c
         case CSSSelector::PseudoClass::Has:
             return matchHasPseudoClass(checkingContext, element, selector, context.mustMatchHostPseudoClass);
         case CSSSelector::PseudoClass::PlaceholderShown:
-            if (auto* formControl = dynamicDowncast<HTMLTextFormControlElement>(element.get()))
+            if (auto* formControl = dynamicDowncast<HTMLTextFormControlElement>(element))
                 return formControl->isPlaceholderVisible();
             return false;
         case CSSSelector::PseudoClass::NthChild: {
-            if (CheckedPtr parent = parentForChildStyleRelations(element)) {
+            if (auto* parent = parentForChildStyleRelations(element)) {
                 auto relation = context.isSubjectOrAdjacentElement ? Style::Relation::ChildrenAffectedByForwardPositionalRules : Style::Relation::DescendantsAffectedByForwardPositionalRules;
                 addStyleRelation(checkingContext, *parent, relation);
             }
@@ -1122,7 +1124,7 @@ bool SelectorChecker::checkOne(CheckingContext& checkingContext, LocalContext& c
 
             int count = 1;
             if (const CSSSelectorList* selectorList = selector.selectorList()) {
-                for (CheckedPtr sibling = ElementTraversal::previousSibling(element); sibling; sibling = ElementTraversal::previousSibling(*sibling)) {
+                for (auto* sibling = ElementTraversal::previousSibling(element); sibling; sibling = ElementTraversal::previousSibling(*sibling)) {
                     if (matchSelectorList(checkingContext, context, *sibling, *selectorList))
                         ++count;
                 }
@@ -1138,18 +1140,18 @@ bool SelectorChecker::checkOne(CheckingContext& checkingContext, LocalContext& c
         case CSSSelector::PseudoClass::Heading:
             return matchesHeadingPseudoClass(element, selector.integerList());
         case CSSSelector::PseudoClass::NthOfType: {
-            if (CheckedPtr parent = parentForChildStyleRelations(element)) {
+            if (auto* parent = parentForChildStyleRelations(element)) {
                 auto relation = context.isSubjectOrAdjacentElement ? Style::Relation::ChildrenAffectedByForwardPositionalRules : Style::Relation::DescendantsAffectedByForwardPositionalRules;
                 addStyleRelation(checkingContext, *parent, relation);
             }
 
-            int count = 1 + countElementsOfTypeBefore(element, element->tagQName());
+            int count = 1 + countElementsOfTypeBefore(element, element.tagQName());
             if (selector.matchNth(count))
                 return true;
             break;
         }
         case CSSSelector::PseudoClass::NthLastChild: {
-            if (CheckedPtr parent = parentForChildStyleRelations(element)) {
+            if (auto* parent = parentForChildStyleRelations(element)) {
                 if (const CSSSelectorList* selectorList = selector.selectorList()) {
                     if (!matchSelectorList(checkingContext, context, element, *selectorList))
                         return false;
@@ -1165,7 +1167,7 @@ bool SelectorChecker::checkOne(CheckingContext& checkingContext, LocalContext& c
 
             int count = 1;
             if (const CSSSelectorList* selectorList = selector.selectorList()) {
-                for (CheckedPtr sibling = ElementTraversal::nextSibling(element); sibling; sibling = ElementTraversal::nextSibling(*sibling)) {
+                for (auto* sibling = ElementTraversal::nextSibling(element); sibling; sibling = ElementTraversal::nextSibling(*sibling)) {
                     if (matchSelectorList(checkingContext, context, *sibling, *selectorList))
                         ++count;
                 }
@@ -1175,18 +1177,18 @@ bool SelectorChecker::checkOne(CheckingContext& checkingContext, LocalContext& c
             return selector.matchNth(count);
         }
         case CSSSelector::PseudoClass::NthLastOfType: {
-            if (CheckedPtr parent = parentForChildStyleRelations(element)) {
+            if (auto* parent = parentForChildStyleRelations(element)) {
                 auto relation = context.isSubjectOrAdjacentElement ? Style::Relation::ChildrenAffectedByBackwardPositionalRules : Style::Relation::DescendantsAffectedByBackwardPositionalRules;
                 addStyleRelation(checkingContext, *parent, relation);
 
                 if (doesNotMatchDuringParsing(checkingContext, *parent))
                     return false;
             }
-            int count = 1 + countElementsOfTypeAfter(element, element->tagQName());
+            int count = 1 + countElementsOfTypeAfter(element, element.tagQName());
             return selector.matchNth(count);
         }
         case CSSSelector::PseudoClass::Target:
-            if (element.ptr() == element->document().cssTarget() || InspectorInstrumentation::forcePseudoState(element, CSSSelector::PseudoClass::Target))
+            if (&element == element.document().cssTarget() || InspectorInstrumentation::forcePseudoState(element, CSSSelector::PseudoClass::Target))
                 return true;
             break;
         case CSSSelector::PseudoClass::Autofill:
@@ -1200,13 +1202,13 @@ bool SelectorChecker::checkOne(CheckingContext& checkingContext, LocalContext& c
         case CSSSelector::PseudoClass::AnyLink:
         case CSSSelector::PseudoClass::Link:
             // :visited and :link matches are separated later when applying the style. Here both classes match all links...
-            return element->isLink();
+            return element.isLink();
         case CSSSelector::PseudoClass::Visited: {
             // ...except if :visited matching is disabled for ancestor/sibling matching.
             // Inside functional pseudo class except for :not, :visited never matches.
             if (context.inFunctionalPseudoClass)
                 return false;
-            auto match = element->isLink() && context.visitedMatchType == VisitedMatchType::Enabled;
+            auto match = element.isLink() && context.visitedMatchType == VisitedMatchType::Enabled;
             if (!match)
                 return false;
             // Track that :visited matched during scoping root evaluation
@@ -1215,7 +1217,7 @@ bool SelectorChecker::checkOne(CheckingContext& checkingContext, LocalContext& c
             return true;
         }
         case CSSSelector::PseudoClass::WebKitDrag:
-            return element->isBeingDragged();
+            return element.isBeingDragged();
         case CSSSelector::PseudoClass::Focus:
             return matchesFocusPseudoClass(element);
         case CSSSelector::PseudoClass::FocusVisible:
@@ -1223,14 +1225,14 @@ bool SelectorChecker::checkOne(CheckingContext& checkingContext, LocalContext& c
         case CSSSelector::PseudoClass::FocusWithin:
             return matchesFocusWithinPseudoClass(element);
         case CSSSelector::PseudoClass::Hover:
-            if (m_strictParsing || element->isLink() || canMatchHoverOrActiveInQuirksMode(context)) {
-                if (element->hovered() || InspectorInstrumentation::forcePseudoState(element, CSSSelector::PseudoClass::Hover))
+            if (m_strictParsing || element.isLink() || canMatchHoverOrActiveInQuirksMode(context)) {
+                if (element.hovered() || InspectorInstrumentation::forcePseudoState(element, CSSSelector::PseudoClass::Hover))
                     return true;
             }
             break;
         case CSSSelector::PseudoClass::Active:
-            if (m_strictParsing || element->isLink() || canMatchHoverOrActiveInQuirksMode(context)) {
-                if (element->active() || InspectorInstrumentation::forcePseudoState(element, CSSSelector::PseudoClass::Active))
+            if (m_strictParsing || element.isLink() || canMatchHoverOrActiveInQuirksMode(context)) {
+                if (element.active() || InspectorInstrumentation::forcePseudoState(element, CSSSelector::PseudoClass::Active))
                     return true;
             }
             break;
@@ -1257,10 +1259,10 @@ bool SelectorChecker::checkOne(CheckingContext& checkingContext, LocalContext& c
         case CSSSelector::PseudoClass::Indeterminate:
             return matchesIndeterminatePseudoClass(element);
         case CSSSelector::PseudoClass::Root:
-            if (element.ptr() == element->document().documentElement())
+            if (&element == element.document().documentElement())
                 return true;
 #if ENABLE(VIDEO)
-            if (element->isInUserAgentShadowTree() && element->userAgentPart() == UserAgentParts::cue())
+            if (element.isInUserAgentShadowTree() && element.userAgentPart() == UserAgentParts::cue())
                 return true;
 #endif
             break;
@@ -1315,12 +1317,12 @@ bool SelectorChecker::checkOne(CheckingContext& checkingContext, LocalContext& c
             if (checkingContext.resolvingMode == SelectorChecker::Mode::StyleInvalidation)
                 return !context.isNegation;
 
-            const Node* contextualReferenceNode = !checkingContext.scope ? element->document().documentElement() : checkingContext.scope.get();
-            auto match = element.ptr() == contextualReferenceNode;
+            const Node* contextualReferenceNode = !checkingContext.scope ? element.document().documentElement() : checkingContext.scope;
+            auto match = &element == contextualReferenceNode;
             if (!match)
                 return false;
 
-            if (element->shadowRoot())
+            if (element.shadowRoot())
                 context.matchedHostPseudoClass = true;
 
             // Prevent double :visited matching when scoping root matched :visited
@@ -1332,7 +1334,7 @@ bool SelectorChecker::checkOne(CheckingContext& checkingContext, LocalContext& c
             return true;
         }
         case CSSSelector::PseudoClass::State:
-            return element->hasCustomState(selector.argument());
+            return element.hasCustomState(selector.argument());
         case CSSSelector::PseudoClass::Host: {
             if (!context.mustMatchHostPseudoClass)
                 return false;
@@ -1455,12 +1457,12 @@ bool SelectorChecker::checkOne(CheckingContext& checkingContext, LocalContext& c
                     return;
                 }
 
-                RefPtr ruleScopeHost = Style::hostForScopeOrdinal(protect(*context.element), checkingContext.styleScopeOrdinal);
+                auto* ruleScopeHost = Style::hostForScopeOrdinal(*context.element, checkingContext.styleScopeOrdinal);
 
                 Vector<AtomString, 1> mappedNames { partName };
-                for (CheckedPtr shadowRoot = element->containingShadowRoot(); shadowRoot; shadowRoot = shadowRoot->host()->containingShadowRoot()) {
+                for (auto* shadowRoot = element.containingShadowRoot(); shadowRoot; shadowRoot = shadowRoot->host()->containingShadowRoot()) {
                     // Apply mappings up to the scope the rules are coming from.
-                    if (shadowRoot->host() == ruleScopeHost.get())
+                    if (shadowRoot->host() == ruleScopeHost)
                         break;
 
                     Vector<AtomString, 1> newMappedNames;
@@ -1475,7 +1477,7 @@ bool SelectorChecker::checkOne(CheckingContext& checkingContext, LocalContext& c
             };
 
             Vector<AtomString, 4> translatedPartNames;
-            for (auto& partName : element->partNames())
+            for (auto& partName : element.partNames())
                 appendTranslatedPartNameToRuleScope(translatedPartNames, partName);
 
             ASSERT(selector.stringList());
@@ -1621,13 +1623,13 @@ bool SelectorChecker::matchHasArgumentSelector(CheckingContext& checkingContext,
     // the ancestor walk has crossed the shadow root upward), :has() must traverse the host's
     // shadow tree, not its light-tree descendants.
     bool traversesShadowTree = matchingHost && element.shadowRoot();
-    CheckedRef<const ContainerNode> traversalRoot = traversesShadowTree ? static_cast<const ContainerNode&>(*element.shadowRoot()) : element;
+    const ContainerNode& traversalRoot = traversesShadowTree ? static_cast<const ContainerNode&>(*element.shadowRoot()) : element;
 
     auto canMatch = [&] {
         switch (traversalType) {
         case HasTraversalType::Children:
         case HasTraversalType::Descendants:
-            return !!traversalRoot->firstElementChild();
+            return !!traversalRoot.firstElementChild();
         case HasTraversalType::Siblings:
         case HasTraversalType::SiblingDescendants:
             // A shadow root has no element siblings, so :host:has(~ x) never matches.
@@ -1742,11 +1744,11 @@ bool SelectorChecker::matchHasArgumentSelector(CheckingContext& checkingContext,
 
     auto checkDescendants = [&](const ContainerNode& descendantRoot) {
         for (auto it = descendantsOfType<Element>(descendantRoot).begin(); it;) {
-            CheckedRef descendant = *it;
+            auto& descendant = *it;
             if (checkRelative(descendant))
                 return true;
 
-            if (cache && descendant->firstElementChild()) {
+            if (cache && descendant.firstElementChild()) {
                 auto key = Style::makeHasPseudoClassCacheKey(descendant, hasSelector);
                 if (cache->get(key) == Style::HasPseudoClassMatch::FailsSubtree) {
                     it.traverseNextSkippingChildren();
@@ -1764,7 +1766,7 @@ bool SelectorChecker::matchHasArgumentSelector(CheckingContext& checkingContext,
         switch (traversalType) {
         case HasTraversalType::Children:
             // :has(> .child)
-            for (CheckedRef child : childrenOfType<Element>(traversalRoot)) {
+            for (auto& child : childrenOfType<Element>(traversalRoot)) {
                 if (checkRelative(child))
                     return true;
             }
@@ -1774,7 +1776,7 @@ bool SelectorChecker::matchHasArgumentSelector(CheckingContext& checkingContext,
             if (cache && !traversesShadowTree) {
                 // See if we already know this descendant selector doesn't match in this subtree.
                 // Only valid for light-tree traversal; shadow-tree walks don't share a failure subtree with light ancestors.
-                for (CheckedPtr ancestor = element.parentElement(); ancestor; ancestor = ancestor->parentElement()) {
+                for (auto* ancestor = element.parentElement(); ancestor; ancestor = ancestor->parentElement()) {
                     auto key = Style::makeHasPseudoClassCacheKey(*ancestor, hasSelector);
                     if (cache->get(key) == Style::HasPseudoClassMatch::FailsSubtree)
                         return false;
@@ -1788,7 +1790,7 @@ bool SelectorChecker::matchHasArgumentSelector(CheckingContext& checkingContext,
         case HasTraversalType::Siblings:
             // :has(~ .sibling)
             ASSERT(!traversesShadowTree);
-            for (CheckedPtr sibling = element.nextElementSibling(); sibling; sibling = sibling->nextElementSibling()) {
+            for (auto* sibling = element.nextElementSibling(); sibling; sibling = sibling->nextElementSibling()) {
                 if (checkRelative(*sibling))
                     return true;
             }
@@ -1796,7 +1798,7 @@ bool SelectorChecker::matchHasArgumentSelector(CheckingContext& checkingContext,
         case HasTraversalType::SiblingDescendants:
             // :has(~ .sibling .descendant)
             ASSERT(!traversesShadowTree);
-            for (CheckedPtr sibling = element.nextElementSibling(); sibling; sibling = sibling->nextElementSibling()) {
+            for (auto* sibling = element.nextElementSibling(); sibling; sibling = sibling->nextElementSibling()) {
                 if (checkDescendants(*sibling))
                     return true;
             }
@@ -1835,11 +1837,11 @@ bool SelectorChecker::matchHasArgumentSelector(CheckingContext& checkingContext,
             return;
         case Style::Relation::AffectedByPreviousSibling:
         case Style::Relation::AffectsNextSibling:
-            if (CheckedPtr parent = parentForChildStyleRelations(*relation.node))
+            if (auto* parent = parentForChildStyleRelations(*relation.node))
                 checkingContext.styleRelations.append(Style::Relation { *parent, Style::Relation::AffectedByHasWithAdjacentSiblingRelationship });
             return;
         case Style::Relation::DescendantsAffectedByPreviousSibling:
-            if (CheckedPtr parent = parentForChildStyleRelations(*relation.node))
+            if (auto* parent = parentForChildStyleRelations(*relation.node))
                 checkingContext.styleRelations.append(Style::Relation { *parent, Style::Relation::AffectedByHasWithForwardSiblingRelationship });
             return;
         case Style::Relation::DescendantsAffectedByForwardPositionalRules:

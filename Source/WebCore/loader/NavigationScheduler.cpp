@@ -46,6 +46,7 @@
 #include "FrameLoadRequest.h"
 #include "FrameLoader.h"
 #include "FrameLoaderStateMachine.h"
+#include "GCWeak.h"
 #include "HTMLFormElement.h"
 #include "HTMLFrameOwnerElement.h"
 #include "HistoryController.h"
@@ -176,7 +177,7 @@ protected:
             localFrame->loader().clientRedirectCancelledOrFinished(newLoadInProgress);
     }
 
-    NODELETE Document& initiatingDocument() const { return m_initiatingDocument.get(); }
+    NODELETE Document& initiatingDocument() const { return *m_initiatingDocument; }
     NODELETE SecurityOrigin* securityOrigin() const LIFETIME_BOUND { return m_securityOrigin.get(); }
     NODELETE const URL& url() const { return m_url; }
     NODELETE const String& referrer() const { return m_referrer; }
@@ -184,7 +185,7 @@ protected:
     bool isSameDocumentNavigation(Frame&) const final { return equalIgnoringFragmentIdentifier(initiatingDocument().url(), url()); }
 
 private:
-    const Ref<Document> m_initiatingDocument;
+    const GCPersistent<Document> m_initiatingDocument;
     const RefPtr<SecurityOrigin> m_securityOrigin;
     URLKeepingBlobAlive m_url;
     const String m_referrer;
@@ -213,7 +214,7 @@ public:
             return;
 
         if (m_isMetaRefresh == IsMetaRefresh::Yes) {
-            if (RefPtr document = localFrame->document(); document && document->isSandboxed(SandboxFlag::AutomaticFeatures)) {
+            if (auto* document = localFrame->document(); document && document->isSandboxed(SandboxFlag::AutomaticFeatures)) {
                 document->addConsoleMessage(MessageSource::Security, MessageLevel::Error, "Unable to do meta refresh due to sandboxing"_s);
                 return;
             }
@@ -228,7 +229,7 @@ public:
         // <meta http-equiv="refresh"> with no url=) is always a reload, even if the user has since
         // navigated the document to a fragment.
         // https://html.spec.whatwg.org/multipage/browsing-the-web.html#navigate-fragid-step
-        URL currentURL = protect(localFrame->document())->url();
+        URL currentURL = localFrame->document()->url();
         bool isSameDocumentFragmentChange = equalIgnoringFragmentIdentifier(currentURL, url())
             && url().hasFragmentIdentifier()
             && currentURL.fragmentIdentifier() != url().fragmentIdentifier();
@@ -338,7 +339,7 @@ public:
 
         // history.go(0) is a reload, not a back-forward navigation.
         if (!m_steps) {
-            localFrame->loader().changeLocation(protect(localFrame->document())->url(), selfTargetFrameName(), 0, ReferrerPolicy::EmptyString, shouldOpenExternalURLs(), std::nullopt, nullAtom(), std::nullopt, NavigationHistoryBehavior::Reload);
+            localFrame->loader().changeLocation(localFrame->document()->url(), selfTargetFrameName(), 0, ReferrerPolicy::EmptyString, shouldOpenExternalURLs(), std::nullopt, nullAtom(), std::nullopt, NavigationHistoryBehavior::Reload);
             return;
         }
 
@@ -493,7 +494,7 @@ public:
 
         if (RefPtr currentItem = protect(page->backForward())->currentItem(); currentItem && currentItem->itemID() == (*historyItem)->itemID()) {
             if (RefPtr localFrame = dynamicDowncast<LocalFrame>(frame))
-                localFrame->loader().changeLocation(protect(localFrame->document())->url(), selfTargetFrameName(), 0, ReferrerPolicy::EmptyString, shouldOpenExternalURLs(), std::nullopt, nullAtom(), std::nullopt, NavigationHistoryBehavior::Reload);
+                localFrame->loader().changeLocation(localFrame->document()->url(), selfTargetFrameName(), 0, ReferrerPolicy::EmptyString, shouldOpenExternalURLs(), std::nullopt, nullAtom(), std::nullopt, NavigationHistoryBehavior::Reload);
             return;
         }
 
@@ -518,7 +519,7 @@ public:
         if (!entry)
             return false;
         Ref historyItem = entry->associatedHistoryItem();
-        return equalIgnoringFragmentIdentifier(protect(localFrame->document())->url(), historyItem->url());
+        return equalIgnoringFragmentIdentifier(localFrame->document()->url(), historyItem->url());
     }
 
 private:
@@ -532,8 +533,8 @@ public:
         : ScheduledNavigation(0, submission->lockHistory(), lockBackForwardList, duringLoad, true, submission->state()->sourceDocument().shouldOpenExternalURLsPolicyToPropagate())
         , m_submission(WTF::move(submission))
     {
-        Ref requestingDocument = m_submission->state()->sourceDocument();
-        if (!requestingDocument->loadEventFinished() && !UserGestureIndicator::processingUserGesture())
+        auto& requestingDocument = m_submission->state()->sourceDocument();
+        if (!requestingDocument.loadEventFinished() && !UserGestureIndicator::processingUserGesture())
             m_navigationHistoryBehavior = NavigationHistoryBehavior::Replace;
     }
 
@@ -549,10 +550,10 @@ public:
         // Now that the timer has fired, we need to repeat the security check which normally is done when
         // selecting a target, in case conditions have changed. Other code paths avoid this by targeting
         // without leaving a time window. If we fail the check just silently drop the form submission.
-        Ref requestingDocument = m_submission->state()->sourceDocument();
-        if (requestingDocument->canNavigate(&frame) != CanNavigateState::Able)
+        auto& requestingDocument = m_submission->state()->sourceDocument();
+        if (requestingDocument.canNavigate(&frame) != CanNavigateState::Able)
             return;
-        FrameLoadRequest frameLoadRequest { requestingDocument.copyRef(), protect(requestingDocument->securityOrigin()), { }, { }, initiatedByMainFrame() };
+        FrameLoadRequest frameLoadRequest { requestingDocument, protect(requestingDocument.securityOrigin()), { }, { }, initiatedByMainFrame() };
         frameLoadRequest.setLockHistory(lockHistory());
         frameLoadRequest.setLockBackForwardList(lockBackForwardList());
         frameLoadRequest.setReferrerPolicy(m_submission->referrerPolicy());
@@ -563,7 +564,7 @@ public:
         auto navigationHistoryBehavior = m_navigationHistoryBehavior;
         if (!localFrame)
             navigationHistoryBehavior = NavigationHistoryBehavior::Auto;
-        else if (localFrame->document() != requestingDocument.ptr())
+        else if (localFrame->document() != &requestingDocument)
             navigationHistoryBehavior = NavigationHistoryBehavior::Push;
         frameLoadRequest.setNavigationHistoryBehavior(navigationHistoryBehavior);
         if (localFrame)
@@ -631,14 +632,17 @@ public:
             return;
         UserGestureIndicator gestureIndicator { userGestureToForward() };
 
-        Ref originDocument = m_originDocument.get();
+        auto* originDocument = m_originDocument.get();
+        if (!originDocument)
+            return;
         ResourceResponse replacementResponse { URL { originDocument->url() }, String { textPlainContentTypeAtom() }, 0, "UTF-8"_s };
         SubstituteData replacementData { SharedBuffer::create(), URL { originDocument->url() }, WTF::move(replacementResponse), SubstituteData::SessionHistoryVisibility::Hidden };
 
         ResourceRequest resourceRequest { URL { originDocument->url() }, emptyString(), ResourceRequestCachePolicy::ReloadIgnoringCacheData };
         if (RefPtr documentLoader = originDocument->loader())
             resourceRequest.setIsAppInitiated(documentLoader->lastNavigationWasAppInitiated());
-        FrameLoadRequest frameLoadRequest { originDocument.copyRef(), protect(originDocument->securityOrigin()), WTF::move(resourceRequest), { }, initiatedByMainFrame() };
+        Ref securityOrigin = originDocument->securityOrigin();
+        FrameLoadRequest frameLoadRequest { *originDocument, WTF::move(securityOrigin), WTF::move(resourceRequest), { }, initiatedByMainFrame() };
         frameLoadRequest.setLockHistory(lockHistory());
         frameLoadRequest.setLockBackForwardList(lockBackForwardList());
         frameLoadRequest.setSubstituteData(WTF::move(replacementData));
@@ -647,7 +651,7 @@ public:
     }
 
 private:
-    WeakRef<Document, WeakPtrImplWithEventTargetData> m_originDocument;
+    GCWeak<Document, WeakPtrImplWithEventTargetData> m_originDocument;
 };
 
 NavigationScheduler::NavigationScheduler(Frame& frame)
@@ -701,7 +705,7 @@ void NavigationScheduler::scheduleRedirect(Document& initiatingDocument, double 
     // We want a new back/forward list item if the refresh timeout is > 1 second.
     if (!m_redirect || delay <= m_redirect->delay()) {
         auto lockBackForwardList = delay <= 1 ? LockBackForwardList::Yes : LockBackForwardList::No;
-        schedule(makeUnique<ScheduledRedirect>(initiatingDocument, delay, protect(protect(downcast<LocalFrame>(m_frame.get()).document())->securityOrigin()).ptr(), url, LockHistory::Yes, lockBackForwardList, isMetaRefresh));
+        schedule(makeUnique<ScheduledRedirect>(initiatingDocument, delay, protect(downcast<LocalFrame>(m_frame).document()->securityOrigin()).ptr(), url, LockHistory::Yes, lockBackForwardList, isMetaRefresh));
     }
 }
 
@@ -746,8 +750,8 @@ void NavigationScheduler::scheduleLocationChange(Document& initiatingDocument, S
     // fragment part, we don't need to schedule the location change.
     if (url.hasFragmentIdentifier()
         && localFrame
-        && equalIgnoringFragmentIdentifier(protect(localFrame->document())->url(), url)) {
-        ResourceRequest resourceRequest { protect(localFrame->document())->encodingParseURL(url.string()), referrer, ResourceRequestCachePolicy::UseProtocolCachePolicy };
+        && equalIgnoringFragmentIdentifier(localFrame->document()->url(), url)) {
+        ResourceRequest resourceRequest { localFrame->document()->encodingParseURL(url.string()), referrer, ResourceRequestCachePolicy::UseProtocolCachePolicy };
         RefPtr frame = lexicalFrameFromCommonVM();
         auto initiatedByMainFrame = frame && frame->isMainFrame() ? InitiatedByMainFrame::Yes : InitiatedByMainFrame::Unknown;
         
@@ -767,7 +771,7 @@ void NavigationScheduler::scheduleLocationChange(Document& initiatingDocument, S
     // Only fire for same-origin navigations to avoid cross-origin issues.
     bool hasDispatchedNavigateEvent = false;
     if (localFrame && !url.protocolIsJavaScript()) {
-        RefPtr document = localFrame->document();
+        auto* document = localFrame->document();
         if (document && document->settings().navigationAPIEnabled() && protect(document->securityOrigin())->isSameOriginAs(securityOrigin)) {
             if (RefPtr window = document->window()) {
                 if (RefPtr navigation = window->navigation()) {
@@ -794,22 +798,22 @@ void NavigationScheduler::scheduleLocationChange(Document& initiatingDocument, S
     bool duringLoad = loader && !loader->stateMachine().committedFirstRealDocumentLoad();
 
     auto effectiveDelayOwnerDocumentLoadEvent = DelayOwnerDocumentLoadEvent::No;
-    RefPtr<Document> ownerDocumentDelayingLoad;
+    Document* ownerDocumentDelayingLoad = nullptr;
     if (delayOwnerDocumentLoadEvent == DelayOwnerDocumentLoadEvent::Yes) {
-        if (RefPtr ownerElement = m_frame->ownerElement(); ownerElement && ownerElement->shouldDelayOwnerDocumentLoadEvent()) {
-            Ref ownerDocument = ownerElement->document();
-            RefPtr ownerFrame = ownerDocument->frame();
+        if (auto* ownerElement = m_frame->ownerElement(); ownerElement && ownerElement->shouldDelayOwnerDocumentLoadEvent()) {
+            auto& ownerDocument = ownerElement->document();
+            RefPtr ownerFrame = ownerDocument.frame();
             bool ownerFrameIsIncomplete = ownerFrame && !ownerFrame->loader().isComplete();
             if (ownerFrameIsIncomplete || url.protocolIsJavaScript()) {
                 if (ownerFrameIsIncomplete)
                     effectiveDelayOwnerDocumentLoadEvent = DelayOwnerDocumentLoadEvent::Yes;
-                ownerDocumentDelayingLoad = WTF::move(ownerDocument);
+                ownerDocumentDelayingLoad = &ownerDocument;
                 ownerDocumentDelayingLoad->incrementLoadEventDelayCount();
             }
         }
     }
 
-    schedule(makeUnique<ScheduledLocationChange>(initiatingDocument, &securityOrigin, url, referrer, lockHistory, lockBackForwardList, duringLoad, historyHandling, replaceIfNotCompletelyLoaded, hasDispatchedNavigateEvent, effectiveDelayOwnerDocumentLoadEvent, [completionHandler = WTF::move(completionHandler), ownerDocumentDelayingLoad = WTF::move(ownerDocumentDelayingLoad)](bool hasStarted) mutable {
+    schedule(makeUnique<ScheduledLocationChange>(initiatingDocument, &securityOrigin, url, referrer, lockHistory, lockBackForwardList, duringLoad, historyHandling, replaceIfNotCompletelyLoaded, hasDispatchedNavigateEvent, effectiveDelayOwnerDocumentLoadEvent, [completionHandler = WTF::move(completionHandler), ownerDocumentDelayingLoad = GCPersistent { ownerDocumentDelayingLoad }](bool hasStarted) mutable {
         if (ownerDocumentDelayingLoad)
             ownerDocumentDelayingLoad->decrementLoadEventDelayCount();
         completionHandler(hasStarted ? ScheduleLocationChangeResult::Started : ScheduleLocationChangeResult::Stopped);
@@ -861,12 +865,12 @@ void NavigationScheduler::scheduleRefresh(Document& initiatingDocument)
     if (!shouldScheduleNavigation())
         return;
     Ref frame = downcast<LocalFrame>(m_frame.get());
-    RefPtr document = frame->document();
-    const URL& url = document->url();
+    auto* document = frame->document();
+    URL url = document->url();
     if (url.isEmpty())
         return;
 
-    schedule(makeUnique<ScheduledRefresh>(initiatingDocument, protect(protect(frame->document())->securityOrigin()).ptr(), url, frame->loader().outgoingReferrer()));
+    schedule(makeUnique<ScheduledRefresh>(initiatingDocument, protect(frame->document()->securityOrigin()).ptr(), url, frame->loader().outgoingReferrer()));
 }
 
 void NavigationScheduler::scheduleHistoryNavigation(int steps)

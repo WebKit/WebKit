@@ -29,6 +29,7 @@
 #pragma once
 
 #include <WebCore/FrameDestructionObserver.h>
+#include <WebCore/GCPersistent.h>
 #include <wtf/WeakPtr.h>
 #include <wtf/text/WTFString.h>
 
@@ -52,9 +53,9 @@ public:
     void ref() const final { RefCounted::ref(); }
     void deref() const final { RefCounted::deref(); }
 
-    HTMLFormElement& form() const LIFETIME_BOUND { return m_form; }
+    HTMLFormElement& form() const LIFETIME_BOUND { return *m_form; }
     const StringPairVector& textFieldValues() const LIFETIME_BOUND { return m_textFieldValues; }
-    Document& sourceDocument() const LIFETIME_BOUND { return m_sourceDocument; }
+    Document& sourceDocument() const LIFETIME_BOUND { return *m_sourceDocument; }
 
     FormSubmissionTrigger formSubmissionTrigger() const { return m_formSubmissionTrigger; }
     HTMLFormControlElement* submitter() const LIFETIME_BOUND { return m_submitter.get(); }
@@ -63,11 +64,11 @@ private:
     FormState(HTMLFormElement&, StringPairVector&& textFieldValues, Document&, FormSubmissionTrigger, HTMLFormControlElement* submitter);
     NODELETE void willDetachPage() override;
 
-    const Ref<HTMLFormElement> m_form;
+    const GCPersistent<HTMLFormElement> m_form;
     StringPairVector m_textFieldValues;
-    const Ref<Document> m_sourceDocument;
+    const GCPersistent<Document> m_sourceDocument;
     FormSubmissionTrigger m_formSubmissionTrigger;
-    const RefPtr<HTMLFormControlElement> m_submitter;
+    const GCPersistent<HTMLFormControlElement> m_submitter;
 };
 
 } // namespace WebCore

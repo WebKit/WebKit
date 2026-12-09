@@ -37,12 +37,12 @@ inline SVGMaskElement& RenderSVGResourceMasker::maskElement() const
 
 SVGUnitTypes::SVGUnitType RenderSVGResourceMasker::maskUnits() const
 {
-    return protect(maskElement())->maskUnits();
+    return maskElement().maskUnits();
 }
 
 SVGUnitTypes::SVGUnitType RenderSVGResourceMasker::maskContentUnits() const
 {
-    return protect(maskElement())->maskContentUnits();
+    return maskElement().maskContentUnits();
 }
 
 }

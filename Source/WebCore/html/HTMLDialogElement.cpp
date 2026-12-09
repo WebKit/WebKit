@@ -37,6 +37,7 @@
 #include "HTMLButtonElement.h"
 #include "HTMLElement.h"
 #include "HTMLNames.h"
+#include "JSHTMLDialogElement.h"
 #include "Logging.h"
 #include "PopoverData.h"
 #include "PseudoClassChangeInvalidation.h"
@@ -51,7 +52,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLDialogElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLDialogElement);
 
 using namespace HTMLNames;
 
@@ -63,16 +64,16 @@ HTMLDialogElement::DialogCloseWatcherEventListener::DialogCloseWatcherEventListe
 
 void HTMLDialogElement::DialogCloseWatcherEventListener::handleEvent(ScriptExecutionContext&, Event& event)
 {
-    RefPtr dialog = m_dialog.get();
+    auto* dialog = m_dialog.get();
     if (!dialog)
         return;
 
     if (event.type() == eventNames().cancelEvent) {
-        Ref dialogCancelEvent = Event::create(eventNames().cancelEvent, Event::CanBubble::No, event.cancelable() ? Event::IsCancelable::Yes : Event::IsCancelable::No);
+        auto& dialogCancelEvent = Event::create(eventNames().cancelEvent, Event::CanBubble::No, event.cancelable() ? Event::IsCancelable::Yes : Event::IsCancelable::No);
         dialog->dispatchEvent(dialogCancelEvent);
-        if (dialogCancelEvent->defaultPrevented())
+        if (dialogCancelEvent.defaultPrevented())
             event.preventDefault();
-        dialogCancelEvent->setDefaultHandled();
+        dialogCancelEvent.setDefaultHandled();
     } else if (event.type() == eventNames().closeEvent)
         dialog->close(nullString());
 }
@@ -136,9 +137,9 @@ ExceptionOr<void> HTMLDialogElement::show()
     init.oldState = "closed"_s;
     init.newState = "open"_s;
     init.source = nullptr;
-    Ref event = ToggleEvent::create(eventNames().beforetoggleEvent, init, Event::IsCancelable::Yes);
+    auto& event = ToggleEvent::create(eventNames().beforetoggleEvent, init, Event::IsCancelable::Yes);
     dispatchEvent(event);
-    if (event->defaultPrevented())
+    if (event.defaultPrevented())
         return { };
 
     if (isOpen())
@@ -151,10 +152,10 @@ ExceptionOr<void> HTMLDialogElement::show()
     // Invalidate style for correct focusability computation in the focusing steps after showing the dialog.
     invalidateStyle();
 
-    Ref document = this->document();
-    m_previouslyFocusedElement = document->focusedElement();
+    auto& document = this->document();
+    m_previouslyFocusedElement = document.focusedElement();
 
-    document->hidePopoversForTopLayerElement(*this, FireEvents::Yes);
+    document.hidePopoversForTopLayerElement(*this, FireEvents::Yes);
 
     runFocusingSteps();
 
@@ -176,17 +177,17 @@ ExceptionOr<void> HTMLDialogElement::showModal(Element* source)
     if (isPopoverShowing())
         return Exception { ExceptionCode::InvalidStateError, "Element is already an open popover."_s };
 
-    Ref document = this->document();
-    if (!document->isFullyActive())
+    auto& document = this->document();
+    if (!document.isFullyActive())
         return Exception { ExceptionCode::InvalidStateError, "Invalid for dialogs within documents that are not fully active."_s };
 
     ToggleEvent::Init init;
     init.oldState = "closed"_s;
     init.newState = "open"_s;
     init.source = source;
-    Ref event = ToggleEvent::create(eventNames().beforetoggleEvent, init, Event::IsCancelable::Yes);
+    auto& event = ToggleEvent::create(eventNames().beforetoggleEvent, init, Event::IsCancelable::Yes);
     dispatchEvent(event);
-    if (event->defaultPrevented())
+    if (event.defaultPrevented())
         return { };
 
     if (isOpen())
@@ -223,9 +224,9 @@ ExceptionOr<void> HTMLDialogElement::showModal(Element* source)
         RenderElement::markRendererDirtyAfterTopLayerChange(renderer.get(), containingBlockBeforeStyleResolution.get());
     }
 
-    m_previouslyFocusedElement = document->focusedElement();
+    m_previouslyFocusedElement = document.focusedElement();
 
-    document->hidePopoversForTopLayerElement(*this, FireEvents::Yes);
+    document.hidePopoversForTopLayerElement(*this, FireEvents::Yes);
 
     runFocusingSteps();
 
@@ -242,7 +243,7 @@ void HTMLDialogElement::close(const String& result, Element* source)
     init.oldState = "open"_s;
     init.newState = "closed"_s;
     init.source = source;
-    Ref event = ToggleEvent::create(eventNames().beforetoggleEvent, init, Event::IsCancelable::No);
+    auto& event = ToggleEvent::create(eventNames().beforetoggleEvent, init, Event::IsCancelable::No);
     dispatchEvent(event);
 
     if (!isOpen())
@@ -262,8 +263,8 @@ void HTMLDialogElement::close(const String& result, Element* source)
     if (!result.isNull())
         m_returnValue = result;
 
-    if (RefPtr element = std::exchange(m_previouslyFocusedElement, nullptr).get()) {
-        RefPtr focusedElement = document().focusedElement();
+    if (auto* element = std::exchange(m_previouslyFocusedElement, nullptr).get()) {
+        auto* focusedElement = document().focusedElement();
         bool focusIsInsideDialog = focusedElement && focusedElement->isComposedTreeInclusiveDescendantOf(*this);
         if (wasModal || focusIsInsideDialog) {
             FocusOptions options;
@@ -284,7 +285,7 @@ void HTMLDialogElement::requestClose(const String& returnValue, Element* source)
     if (!isConnected())
         return;
 
-    if (!protect(this->document())->isFullyActive())
+    if (!this->document().isFullyActive())
         return;
 
     if (m_isRequestingToClose)
@@ -292,9 +293,9 @@ void HTMLDialogElement::requestClose(const String& returnValue, Element* source)
 
     m_isRequestingToClose = true;
 
-    Ref cancelEvent = Event::create(eventNames().cancelEvent, Event::CanBubble::No, Event::IsCancelable::Yes);
+    auto& cancelEvent = Event::create(eventNames().cancelEvent, Event::CanBubble::No, Event::IsCancelable::Yes);
     dispatchEvent(cancelEvent);
-    if (!cancelEvent->defaultPrevented())
+    if (!cancelEvent.defaultPrevented())
         close(returnValue, source);
 
     m_isRequestingToClose = false;
@@ -338,9 +339,9 @@ bool HTMLDialogElement::handleCommandInternal(HTMLButtonElement& invoker, const 
 void HTMLDialogElement::queueCancelTask()
 {
     queueTaskKeepingNodeAlive(*this, TaskSource::UserInteraction, [](auto& dialog) {
-        Ref cancelEvent = Event::create(eventNames().cancelEvent, Event::CanBubble::No, Event::IsCancelable::Yes);
+        auto& cancelEvent = Event::create(eventNames().cancelEvent, Event::CanBubble::No, Event::IsCancelable::Yes);
         dialog.dispatchEvent(cancelEvent);
-        if (!cancelEvent->defaultPrevented())
+        if (!cancelEvent.defaultPrevented())
             dialog.close(nullString());
     });
 }
@@ -348,7 +349,7 @@ void HTMLDialogElement::queueCancelTask()
 // https://html.spec.whatwg.org/multipage/interactive-elements.html#dialog-focusing-steps
 void HTMLDialogElement::runFocusingSteps()
 {
-    RefPtr<Element> control;
+    Element* control = nullptr;
     if (hasAttributeWithoutSynchronization(HTMLNames::autofocusAttr))
         control = this;
     if (!control)
@@ -357,17 +358,17 @@ void HTMLDialogElement::runFocusingSteps()
     if (!control)
         control = this;
 
-    Ref controlDocument = control->document();
-    RefPtr page = controlDocument->page();
+    auto& controlDocument = control->document();
+    RefPtr page = controlDocument.page();
     if (!page)
         return;
 
     if (control->isFocusable())
         control->runFocusingStepsForAutofocus();
     else if (m_isModal)
-        protect(document())->setFocusedElement(nullptr); // Focus fixup rule
+        document().setFocusedElement(nullptr); // Focus fixup rule
 
-    RefPtr topDocument = controlDocument->sameOriginTopLevelTraversable();
+    auto* topDocument = controlDocument.sameOriginTopLevelTraversable();
     if (!topDocument)
         return;
 
@@ -385,8 +386,8 @@ Node::NeedsPostConnectionSteps HTMLDialogElement::insertionSteps(InsertionType i
     HTMLElement::insertionSteps(insertionType, parentOfInsertedTree);
     if (!insertionType.connectedToDocument)
         return NeedsPostConnectionSteps::No;
-    Ref document = this->document();
-    if (document->settings().closeWatcherEnabled())
+    auto& document = this->document();
+    if (document.settings().closeWatcherEnabled())
         return NeedsPostConnectionSteps::Yes;
 
     return NeedsPostConnectionSteps::No;
@@ -395,9 +396,9 @@ Node::NeedsPostConnectionSteps HTMLDialogElement::insertionSteps(InsertionType i
 void HTMLDialogElement::postConnectionSteps()
 {
     HTMLElement::postConnectionSteps();
-    Ref document = this->document();
-    ASSERT(document->settings().closeWatcherEnabled());
-    if (!document->isFullyActive())
+    auto& document = this->document();
+    ASSERT(document.settings().closeWatcherEnabled());
+    if (!document.isFullyActive())
         return;
     if (isOpen() && isConnected())
         setupSteps();
@@ -414,16 +415,16 @@ void HTMLDialogElement::removingSteps(RemovalType removalType, ContainerNode& ol
 void HTMLDialogElement::attributeChanged(const QualifiedName& name, const AtomString& oldValue, const AtomString& newValue, AttributeModificationReason attributeModificationReason)
 {
     HTMLElement::attributeChanged(name, oldValue, newValue, attributeModificationReason);
-    Ref document = this->document();
+    auto& document = this->document();
     if (name == openAttr) {
         auto isOpen = !newValue.isNull();
         Style::PseudoClassChangeInvalidation styleInvalidation(*this, CSSSelector::PseudoClass::Open, isOpen);
         m_isOpen = isOpen;
 
-        if (document->settings().closeWatcherEnabled()) {
+        if (document.settings().closeWatcherEnabled()) {
             if (newValue.isNull() && !oldValue.isNull())
                 cleanupSteps();
-            if (!document->isFullyActive())
+            if (!document.isFullyActive())
                 return;
             if (!isConnected())
                 return;
@@ -431,7 +432,7 @@ void HTMLDialogElement::attributeChanged(const QualifiedName& name, const AtomSt
                 setupSteps();
         }
     } else if (name == closedbyAttr) {
-        if (document->settings().closeWatcherEnabled()) {
+        if (document.settings().closeWatcherEnabled()) {
             if (m_isOpen && newValue != oldValue)
                 setCloseWatcherEnabledState();
         }
@@ -442,31 +443,31 @@ void HTMLDialogElement::setupSteps()
 {
     ASSERT(isOpen());
     ASSERT(isConnected());
-    Ref document = this->document();
-    ASSERT(!document->openDialogsList().contains(this));
+    auto& document = this->document();
+    ASSERT(!document.openDialogsList().contains(*this));
 #if ENABLE(IOS_TOUCH_EVENTS)
-    bool neededEventHandling = document->needsPointerEventHandlingForPopoverOrDialog();
+    bool neededEventHandling = document.needsPointerEventHandlingForPopoverOrDialog();
 #endif
-    document->openDialogsList().add(*this);
+    document.addOpenDialog(*this);
 #if ENABLE(IOS_TOUCH_EVENTS)
     if (!neededEventHandling) {
-        document->invalidateRenderingDependentRegions();
-        document->invalidateEventListenerRegions();
+        document.invalidateRenderingDependentRegions();
+        document.invalidateEventListenerRegions();
     }
 #endif
 
-    if (document->settings().closeWatcherEnabled())
+    if (document.settings().closeWatcherEnabled())
         setCloseWatcher();
 }
 
 void HTMLDialogElement::cleanupSteps()
 {
-    Ref document = this->document();
-    document->openDialogsList().remove(*this);
+    auto& document = this->document();
+    document.removeOpenDialog(*this);
 #if ENABLE(IOS_TOUCH_EVENTS)
-    if (!document->needsPointerEventHandlingForPopoverOrDialog()) {
-        document->invalidateRenderingDependentRegions();
-        document->invalidateEventListenerRegions();
+    if (!document.needsPointerEventHandlingForPopoverOrDialog()) {
+        document.invalidateRenderingDependentRegions();
+        document.invalidateEventListenerRegions();
     }
 #endif
 
@@ -479,11 +480,11 @@ void HTMLDialogElement::cleanupSteps()
 // https://html.spec.whatwg.org/multipage/interactive-elements.html#set-the-dialog-close-watcher
 void HTMLDialogElement::setCloseWatcher()
 {
-    Ref document = this->document();
-    ASSERT(document->settings().closeWatcherEnabled());
+    auto& document = this->document();
+    ASSERT(document.settings().closeWatcherEnabled());
     ASSERT(m_closeWatcher == nullptr);
     ASSERT(isOpen());
-    ASSERT(document->isFullyActive());
+    ASSERT(document.isFullyActive());
     if (RefPtr closeWatcher = CloseWatcher::create(document)) {
         m_closeWatcher = closeWatcher;
         setCloseWatcherEnabledState();

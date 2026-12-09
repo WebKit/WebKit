@@ -40,7 +40,7 @@ class Navigator;
 class Pasteboard;
 class PasteboardCustomData;
 
-class Clipboard final : public RefCounted<Clipboard>, public EventTarget {
+class Clipboard final : public RefCounted<Clipboard>, public ScriptWrappableEventTarget {
     WTF_MAKE_TZONE_ALLOCATED(Clipboard);
 public:
     NODELETE static Ref<Clipboard> create(Navigator&);

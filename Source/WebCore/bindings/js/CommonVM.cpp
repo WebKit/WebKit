@@ -29,6 +29,7 @@
 #include "JSDOMWindow.h"
 #include "LocalDOMWindow.h"
 #include "LocalFrame.h"
+#include "NodeLink.h"
 #include "OpportunisticTaskScheduler.h"
 #include "ScriptController.h"
 #include "WebCoreJSClientData.h"
@@ -40,8 +41,16 @@
 #include <JavaScriptCore/MachineStackMarker.h>
 #include <JavaScriptCore/VM.h>
 #include <wtf/MainThread.h>
+#include <wtf/RetainPtr.h>
 #include <wtf/RunLoop.h>
+#include <wtf/StackPointer.h>
+#include <wtf/StdLibExtras.h>
+#include <wtf/Threading.h>
 #include <wtf/text/AtomString.h>
+
+#if USE(CF)
+#include <CoreFoundation/CoreFoundation.h>
+#endif
 
 #if PLATFORM(IOS_FAMILY)
 #include "WebCoreThreadInternal.h"
@@ -50,6 +59,32 @@
 namespace WebCore {
 
 JSC::VM* g_commonVMOrNull;
+JSC::Heap* nodeHeap;
+
+static constexpr size_t deadStackSizeToClear = 16 * KB; // __CFRunLoopRun()'s frame is 3.4 KB on macOS 26.
+
+NEVER_INLINE void clearDeadStackBelowCaller()
+{
+    auto* stackEnd = static_cast<uint8_t*>(Thread::currentSingleton().stack().end());
+    if (static_cast<uint8_t*>(currentStackPointer()) - stackEnd < static_cast<ptrdiff_t>(4 * deadStackSizeToClear))
+        return;
+    std::array<uint8_t, deadStackSizeToClear> deadStack;
+    zeroSpan(std::span { deadStack });
+    asm volatile("" : : "r"(deadStack.data()) : "memory");
+}
+
+#if USE(CF)
+static void clearDeadStackOnRunLoopEntry(CFRunLoopObserverRef, CFRunLoopActivity, void*)
+{
+    clearDeadStackBelowCaller();
+}
+
+static void clearDeadStackWhenCurrentRunLoopIsEntered()
+{
+    RetainPtr observer = adoptCF(CFRunLoopObserverCreate(kCFAllocatorDefault, kCFRunLoopEntry, true, std::numeric_limits<CFIndex>::max(), clearDeadStackOnRunLoopEntry, nullptr));
+    CFRunLoopAddObserver(CFRunLoopGetCurrent(), observer.get(), kCFRunLoopCommonModes);
+}
+#endif
 
 JSC::VM& commonVMSlow()
 {
@@ -73,18 +108,42 @@ JSC::VM& commonVMSlow()
     vm.heap.disableStopIfNecessaryTimer(); // Because opportunistic task scheduler and GC timer exists, we do not need StopIfNecessaryTimer.
 
     g_commonVMOrNull = &vm;
+    nodeHeap = &vm.heap;
+    mainVMMutatorShouldBeFenced = vm.heap.addressOfMutatorShouldBeFenced();
+#if OS(DARWIN) && !USE(WEB_THREAD)
+    mainThreadForGCAllocation = &Thread::currentSingleton();
+#if CPU(ARM64)
+    mainThreadTSDBaseForGCAllocation = currentThreadTSDBaseForGCAllocation();
+#endif
+#endif
 
     vm.heap.acquireAccess(); // At any time, we may do things that affect the GC.
 
 #if PLATFORM(IOS_FAMILY)
     if (WebThreadIsEnabled())
         vm.apiLock().makeWebThreadAware();
-    vm.heap.machineThreads().addCurrentThread();
+#endif
+
+    registerCurrentThreadWithCommonVMHeapIfNeeded();
+#if USE(CF)
+    clearDeadStackWhenCurrentRunLoopIsEntered();
 #endif
 
     JSVMClientData::initNormalWorld(&vm, WorkerThreadType::Main);
 
     return vm;
+}
+
+void registerCurrentThreadWithCommonVMHeapIfNeeded()
+{
+    static thread_local bool didRegisterCurrentThread;
+    if (didRegisterCurrentThread)
+        return;
+    RefPtr vm = commonVMOrNull();
+    if (!vm)
+        return;
+    vm->heap.machineThreads().addCurrentThread();
+    didRegisterCurrentThread = true;
 }
 
 LocalFrame* lexicalFrameFromCommonVM()

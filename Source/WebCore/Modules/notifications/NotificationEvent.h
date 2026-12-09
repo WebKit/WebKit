@@ -40,14 +40,14 @@ struct NotificationEventInit : ExtendableEventInit {
 };
 
 class NotificationEvent final : public ExtendableEvent {
-    WTF_MAKE_TZONE_ALLOCATED(NotificationEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(NotificationEvent);
 public:
     ~NotificationEvent();
 
     using Init = NotificationEventInit;
 
-    NODELETE static Ref<NotificationEvent> create(const AtomString&, Init&&, IsTrusted = IsTrusted::No);
-    static Ref<NotificationEvent> create(const AtomString&, Ref<Notification>&&, const String& action, IsTrusted = IsTrusted::No);
+    NODELETE static NotificationEvent& create(const AtomString&, Init&&, IsTrusted = IsTrusted::No);
+    static NotificationEvent& create(const AtomString&, Ref<Notification>&&, const String& action, IsTrusted = IsTrusted::No);
 
     Notification& notification() LIFETIME_BOUND { return m_notification; }
     const String& action() const LIFETIME_BOUND { return m_action; }

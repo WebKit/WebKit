@@ -42,9 +42,11 @@ CSSNestedDeclarations::~CSSNestedDeclarations() = default;
 
 CSSStyleProperties& CSSNestedDeclarations::style()
 {
-    if (!m_propertiesCSSOMWrapper)
-        lazyInitialize(m_propertiesCSSOMWrapper, StyleRuleCSSStyleProperties::create(protect(protect(m_styleRule)->mutableProperties()), *this));
-    return *m_propertiesCSSOMWrapper;
+    if (auto* wrapper = m_propertiesCSSOMWrapper.get())
+        return *wrapper;
+    auto& wrapper = StyleRuleCSSStyleProperties::create(protect(protect(m_styleRule)->mutableProperties()), *this);
+    m_propertiesCSSOMWrapper = &wrapper;
+    return wrapper;
 }
 
 String CSSNestedDeclarations::cssText() const
@@ -56,8 +58,8 @@ void CSSNestedDeclarations::reattach(StyleRuleBase& rule)
 {
     m_styleRule = downcast<StyleRuleNestedDeclarations>(rule);
 
-    if (m_propertiesCSSOMWrapper)
-        m_propertiesCSSOMWrapper->reattach(protect(protect(m_styleRule)->mutableProperties()));
+    if (auto* wrapper = m_propertiesCSSOMWrapper.get())
+        wrapper->reattach(protect(protect(m_styleRule)->mutableProperties()));
 }
 
 } // namespace WebCore

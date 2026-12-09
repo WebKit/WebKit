@@ -31,6 +31,7 @@
 
 #pragma once
 
+#include <WebCore/GCWeak.h>
 #include "HTMLElement.h"
 
 namespace WebCore {
@@ -39,10 +40,10 @@ class DocumentFragment;
 class TemplateContentDocumentFragment;
 
 class HTMLTemplateElement final : public HTMLElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLTemplateElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLTemplateElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLTemplateElement);
 public:
-    static Ref<HTMLTemplateElement> create(const QualifiedName&, Document&);
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
+    static HTMLTemplateElement& create(const QualifiedName&, Document&);
     virtual ~HTMLTemplateElement();
 
     DocumentFragment& fragmentForInsertion() const;
@@ -54,19 +55,19 @@ public:
 
     NODELETE void setDeclarativeShadowRoot(ShadowRoot&);
 
-    NODELETE void adoptDeserializedContent(Ref<TemplateContentDocumentFragment>&&);
+    NODELETE void adoptDeserializedContent(TemplateContentDocumentFragment&);
 
 private:
     HTMLTemplateElement(const QualifiedName&, Document&);
 
-    Ref<Node> cloneNodeInternal(Document&, CloningOperation, CustomElementRegistry*) const final;
+    Node& cloneNodeInternal(Document&, CloningOperation, CustomElementRegistry*) const final;
     SerializedNode serializeNode(CloningOperation) const final;
     void didMoveToNewDocument(Document& oldDocument, Document& newDocument) final;
 
     void finishParsingChildren() final;
 
-    const RefPtr<TemplateContentDocumentFragment> m_content;
-    WeakPtr<ShadowRoot, WeakPtrImplWithEventTargetData> m_declarativeShadowRoot;
+    mutable GCMember<TemplateContentDocumentFragment> m_content;
+    GCWeak<ShadowRoot, WeakPtrImplWithEventTargetData> m_declarativeShadowRoot;
 };
 
 } // namespace WebCore

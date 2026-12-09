@@ -88,7 +88,7 @@ void JSErrorHandler::handleEvent(ScriptExecutionContext& scriptExecutionContext,
     if (callData.type != CallData::Type::None) {
         Ref<JSErrorHandler> protectedThis(*this);
 
-        RefPtr<Event> savedEvent;
+        Event* savedEvent = nullptr;
         auto* jsFunctionWindow = dynamicDowncast<JSDOMWindow>(jsFunction->realm());
         if (jsFunctionWindow) {
             savedEvent = jsFunctionWindow->currentEvent();
@@ -100,7 +100,7 @@ void JSErrorHandler::handleEvent(ScriptExecutionContext& scriptExecutionContext,
 
         auto restoreCurrentEventOnExit = makeScopeExit([&] {
             if (jsFunctionWindow)
-                jsFunctionWindow->setCurrentEvent(savedEvent.get());
+                jsFunctionWindow->setCurrentEvent(savedEvent);
         });
 
         auto exception = ([&] -> NakedPtr<JSC::Exception> {

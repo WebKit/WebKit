@@ -41,6 +41,7 @@
 #include "FrameSelection.h"
 #include "HTMLNames.h"
 #include "HTMLParserIdioms.h"
+#include "JSHTMLTextAreaElement.h"
 #include "LocalFrame.h"
 #include "LocalizedStrings.h"
 #include "NodeName.h"
@@ -58,9 +59,12 @@
 #include <wtf/StdLibExtras.h>
 #include <wtf/TZoneMallocInlines.h>
 
+#include <JavaScriptCore/AbstractSlotVisitorInlines.h>
+#include <JavaScriptCore/SlotVisitorInlines.h>
+
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLTextAreaElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLTextAreaElement);
 
 using namespace HTMLNames;
 
@@ -82,14 +86,14 @@ HTMLTextAreaElement::HTMLTextAreaElement(const QualifiedName& tagName, Document&
     setFormControlValueMatchesRenderer(true);
 }
 
-Ref<HTMLTextAreaElement> HTMLTextAreaElement::create(const QualifiedName& tagName, Document& document)
+HTMLTextAreaElement& HTMLTextAreaElement::create(const QualifiedName& tagName, Document& document)
 {
-    Ref textArea = adoptRef(*new HTMLTextAreaElement(tagName, document));
-    textArea->ensureUserAgentShadowRoot();
+    auto& textArea = *new HTMLTextAreaElement(tagName, document);
+    textArea.ensureUserAgentShadowRoot();
     return textArea;
 }
 
-Ref<HTMLTextAreaElement> HTMLTextAreaElement::create(Document& document)
+HTMLTextAreaElement& HTMLTextAreaElement::create(Document& document)
 {
     return create(textareaTag, document);
 }
@@ -97,7 +101,7 @@ Ref<HTMLTextAreaElement> HTMLTextAreaElement::create(Document& document)
 void HTMLTextAreaElement::didAddUserAgentShadowRoot(ShadowRoot& root)
 {
     ScriptDisallowedScope::EventAllowedScope rootScope { root };
-    root.appendChild(TextControlInnerTextElement::create(protect(document()), isInnerTextElementEditable()));
+    root.appendChild(TextControlInnerTextElement::create(document(), isInnerTextElementEditable()));
 }
 
 const AtomString& HTMLTextAreaElement::formControlType() const
@@ -215,7 +219,7 @@ bool HTMLTextAreaElement::appendFormData(DOMFormData& formData)
     if (name().isEmpty())
         return false;
 
-    protect(document())->updateLayout();
+    document().updateLayout();
 
     formData.append(name(), m_wrap == HardWrap ? valueWithHardLineBreaks() : value().get());
     if (auto& dirname = attributeWithoutSynchronization(dirnameAttr); !dirname.isNull())
@@ -317,13 +321,13 @@ String HTMLTextAreaElement::sanitizeUserInputValue(const String& proposedValue, 
     return proposedValue.left(i);
 }
 
-RefPtr<TextControlInnerTextElement> HTMLTextAreaElement::innerTextElement() const
+TextControlInnerTextElement* HTMLTextAreaElement::innerTextElement() const
 {
     auto* root = userAgentShadowRoot();
     return root ? downcast<TextControlInnerTextElement>(root->firstChild()) : nullptr;
 }
 
-RefPtr<TextControlInnerTextElement> HTMLTextAreaElement::innerTextElementCreatingShadowSubtreeIfNeeded()
+TextControlInnerTextElement* HTMLTextAreaElement::innerTextElementCreatingShadowSubtreeIfNeeded()
 {
     return innerTextElement();
 }
@@ -391,9 +395,9 @@ void HTMLTextAreaElement::setValueCommon(const String& newValue, TextFieldEventB
     setFormControlValueMatchesRenderer(true);
 
     auto endOfString = m_value.length();
-    Ref document = this->document();
+    auto& document = this->document();
     if (selection == TextControlSetValueSelection::SetSelectionToEnd) {
-        if (document->focusedElement() == this)
+        if (document.focusedElement() == this)
             setSelectionRange(endOfString, endOfString);
         else {
             // We don't change text selection here but need to update caret to
@@ -405,11 +409,11 @@ void HTMLTextAreaElement::setValueCommon(const String& newValue, TextFieldEventB
 
     setTextAsOfLastFormControlChangeEvent(String(normalizedValue));
 
-    if (CheckedPtr cache = document->existingAXObjectCache())
+    if (CheckedPtr cache = document.existingAXObjectCache())
         cache->valueChanged(*this);
 
     if (eventBehavior == DispatchNoEvent && !valueWasEmpty && normalizedValue.isEmpty()) {
-        if (RefPtr page = document->page())
+        if (RefPtr page = document.page())
             page->chrome().client().didProgrammaticallyClearTextFormControl(*this);
     }
 }
@@ -528,17 +532,17 @@ void HTMLTextAreaElement::setRows(unsigned rows)
 void HTMLTextAreaElement::updatePlaceholderText()
 {
     if (!hasAttributeWithoutSynchronization(placeholderAttr)) {
-        if (RefPtr placeholder = m_placeholder) {
-            protect(userAgentShadowRoot())->removeChild(*placeholder);
-            m_placeholder = nullptr;
+        if (auto* placeholder = m_placeholder.get()) {
+            userAgentShadowRoot()->removeChild(*placeholder);
+            m_placeholder.clear(*this);
         }
         return;
     }
     if (!m_placeholder) {
-        m_placeholder = TextControlPlaceholderElement::create(protect(document()));
-        protect(userAgentShadowRoot())->insertBefore(*protect(m_placeholder), protect(innerTextElement()->nextSibling()));
+        m_placeholder.set(*this, TextControlPlaceholderElement::create(document()));
+        userAgentShadowRoot()->insertBefore(*m_placeholder, innerTextElement()->nextSibling());
     }
-    protect(m_placeholder)->setInnerText(String { attributeWithoutSynchronization(placeholderAttr) });
+    m_placeholder.get()->setInnerText(String { attributeWithoutSynchronization(placeholderAttr) });
 }
 
 UniqueRef<Style::ComputedStyle> HTMLTextAreaElement::createInnerTextStyle(const Style::ComputedStyle& style)
@@ -561,5 +565,15 @@ void HTMLTextAreaElement::copyNonAttributePropertiesFromElement(const Element& s
 
     updateValidity();
 }
+
+template<typename Visitor>
+void HTMLTextAreaElement::visitGCMembers(Visitor& visitor) const
+{
+    HTMLTextFormControlElement::visitGCMembers(visitor);
+    m_placeholder.visit(visitor, *this);
+}
+
+template void HTMLTextAreaElement::visitGCMembers(JSC::AbstractSlotVisitor&) const;
+template void HTMLTextAreaElement::visitGCMembers(JSC::SlotVisitor&) const;
 
 } // namespace WebCore

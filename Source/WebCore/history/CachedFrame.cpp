@@ -83,7 +83,7 @@ void CachedFrameBase::initializeWithLocalFrame(LocalFrame& frame)
 {
     m_document = frame.document();
     m_documentLoader = frame.loader().documentLoader();
-    m_url = protect(frame.document())->url();
+    m_url = frame.document()->url();
 }
 
 CachedFrameBase::~CachedFrameBase()
@@ -123,7 +123,7 @@ void CachedFrameBase::restore()
 
     if (m_document) {
         ASSERT(m_document->view() == view);
-        Ref document = *m_document;
+        auto& document = *m_document;
         Style::PostResolutionCallbackDisabler disabler(document);
         WidgetHierarchyUpdatesSuspensionScope suspendWidgetHierarchyUpdates;
         NavigationDisabler disableNavigation { nullptr }; // Disable navigation globally.
@@ -133,14 +133,14 @@ void CachedFrameBase::restore()
 #if ENABLE(WEBDRIVER_BIDI)
             // The window gets a new realm, as it would if the frame loaded the document again. Report it before the
             // document resumes and its script can run.
-            AutomationInstrumentation::scriptRealmCreated(*localFrame, *protect(document->window()), mainThreadNormalWorldSingleton());
+            AutomationInstrumentation::scriptRealmCreated(*localFrame, *protect(document.window()), mainThreadNormalWorldSingleton());
 #endif
         }
 
-        if (CheckedPtr svgExtensions = document->svgExtensionsIfExists())
+        if (CheckedPtr svgExtensions = document.svgExtensionsIfExists())
             svgExtensions->unpauseAnimations();
 
-        document->resume(ReasonForSuspension::BackForwardCache);
+        document.resume(ReasonForSuspension::BackForwardCache);
 
         // It is necessary to update any platform script objects after restoring the
         // cached page.
@@ -182,7 +182,7 @@ void CachedFrameBase::restore()
 CachedFrame::CachedFrame(Frame& frame)
     : CachedFrameBase(frame)
 {
-    RefPtr document = m_document;
+    auto* document = m_document.get();
     ASSERT(document || is<RemoteFrame>(frame));
     ASSERT(m_documentLoader || is<RemoteFrame>(frame));
     ASSERT(m_view);
@@ -330,7 +330,7 @@ void CachedFrame::destroy()
     for (int i = m_childFrames.size() - 1; i >= 0; --i)
         m_childFrames[i]->destroy();
 
-    RefPtr document = m_document;
+    auto* document = m_document.get();
     if (!document)
         return;
     
@@ -355,7 +355,7 @@ void CachedFrame::destroy()
         m_cachedFramePlatformData->clear();
 
     if (RefPtr localFrameView = dynamicDowncast<LocalFrameView>(view); localFrameView)
-        LocalFrame::clearTimers(localFrameView.get(), document.get());
+        LocalFrame::clearTimers(localFrameView.get(), document);
 
     // FIXME: Why do we need to call removeAllEventListeners here? When the document is in back/forward cache, this method won't work
     // fully anyway, because the document won't be able to access its LocalDOMWindow object (due to being frameless).
@@ -403,7 +403,7 @@ UsedLegacyTLS CachedFrame::usedLegacyTLS() const
 // FIXME: Remove all uses of HasInsecureContent across the codebase since we no longer allow insecure content.
 HasInsecureContent CachedFrame::hasInsecureContent() const
 {
-    if (RefPtr document = this->document()) {
+    if (auto* document = this->document()) {
         if (!document->isSecureContext())
             return HasInsecureContent::Yes;
     }

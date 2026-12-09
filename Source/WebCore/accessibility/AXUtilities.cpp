@@ -53,7 +53,7 @@ namespace WebCore {
 
 using namespace HTMLNames;
 
-RefPtr<ContainerNode> composedParentIgnoringDocumentFragments(const Node& node)
+ContainerNode* composedParentIgnoringDocumentFragments(const Node& node)
 {
     auto* ancestor = node.parentInComposedTree();
     while (is<DocumentFragment>(ancestor))
@@ -61,7 +61,7 @@ RefPtr<ContainerNode> composedParentIgnoringDocumentFragments(const Node& node)
     return ancestor;
 }
 
-RefPtr<ContainerNode> composedParentIgnoringDocumentFragments(const Node* node)
+ContainerNode* composedParentIgnoringDocumentFragments(const Node* node)
 {
     return node ? composedParentIgnoringDocumentFragments(*node) : nullptr;
 }
@@ -124,9 +124,9 @@ bool hasARIAAccNameAttribute(Element& element)
         if (ids.isEmpty())
             return false;
 
-        Ref document = element.document();
+        auto& document = element.document();
         for (auto& id : ids) {
-            if (RefPtr referencedElement = document->getElementById(id)) {
+            if (auto* referencedElement = WTF::getPtr(document.getElementById(id))) {
                 String elementText = referencedElement->textContent();
                 if (!elementText.isEmpty() && !elementText.containsOnly<isASCIIWhitespace>())
                     return true;
@@ -161,12 +161,12 @@ CheckedPtr<RenderImage> toSimpleImage(RenderObject& renderer)
         return nullptr;
 
     // Exclude ImageButtons because they are treated as buttons, not as images.
-    RefPtr node = renderer.node();
+    auto* node = renderer.node();
     if (is<HTMLInputElement>(node))
         return nullptr;
 
     // ImageMaps are not simple images.
-    if (RefPtr imgElement = dynamicDowncast<HTMLImageElement>(node); imgElement && imgElement->hasAttributeWithoutSynchronization(usemapAttr))
+    if (auto* imgElement = dynamicDowncast<HTMLImageElement>(node); imgElement && imgElement->hasAttributeWithoutSynchronization(usemapAttr))
         return nullptr;
 
 #if ENABLE(VIDEO)
@@ -554,13 +554,13 @@ std::optional<CursorType> cursorTypeFrom(const StyleProperties& properties)
     return std::nullopt;
 }
 
-RefPtr<Node> lastNonAriaHiddenNode(const FixedVector<AXID>& axIDs, AXObjectCache& cache)
+Node* lastNonAriaHiddenNode(const FixedVector<AXID>& axIDs, AXObjectCache& cache)
 {
     AX_ASSERT(isMainThread());
 
     for (auto axID = axIDs.rbegin(); axID != axIDs.rend(); ++axID) {
         RefPtr object = cache.objectForID(*axID);
-        RefPtr node = object ? object->node() : nullptr;
+        auto* node = object ? object->node() : nullptr;
         if (node && !object->isAXHidden())
             return node;
     }

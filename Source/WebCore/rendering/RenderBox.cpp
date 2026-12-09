@@ -176,7 +176,7 @@ void RenderBox::willBeDestroyed()
 
 #if ENABLE(SPATIAL_PORTAL)
     if (hasInitializedStyle() && style().spatial() == SpatialType::Portal) {
-        if (RefPtr element = this->element())
+        if (auto* element = this->element())
             element->clearSpatialPortalController();
     }
 #endif
@@ -425,8 +425,8 @@ bool RenderBox::computeHasNonVisibleOverflow(const RenderBox& box, const Style::
     // (2) We are the primary <body> (can be checked by looking at document.body).
     // (3) The root element has visible overflow.
     // (4) No containment is set either on the body or on the html document element.
-    Ref documentElement = *box.document().documentElement();
-    CheckedRef documentElementRenderer = *documentElement->renderer();
+    auto& documentElement = *box.document().documentElement();
+    CheckedRef documentElementRenderer = *documentElement.renderer();
     auto overflowPropagatesToViewport = is<HTMLHtmlElement>(documentElement)
         && box.document().body() == box.element()
         && Style::Adjuster::bodyOverflowPropagatesToViewport(protect(documentElementRenderer->style()), styleToUse);
@@ -1089,7 +1089,7 @@ bool RenderBox::canBeProgramaticallyScrolled() const
     if (hasScrollableOverflowX() || hasScrollableOverflowY())
         return true;
 
-    return element() && protect(element())->hasEditableStyle();
+    return element() && element()->hasEditableStyle();
 }
 
 bool RenderBox::usesCompositedScrolling() const
@@ -1819,7 +1819,7 @@ void RenderBox::imageChanged(const Style::Image& image, const IntRect*)
             ObjectSizeNegotiation::SizingConstraint::None,
         }, ScaleByUsedZoom::Yes)));
         if (auto styleable = Styleable::fromRenderer(*this))
-            protect(document())->didLoadImage(styleable->element, styleImage.get());
+            document().didLoadImage(styleable->element, styleImage.get());
     }
 
     if (!isComposited())
@@ -4203,7 +4203,7 @@ PositionWithAffinity RenderBox::positionForPoint(const LayoutPoint& point, HitTe
 {
     // no children...return this render object's element, if there is one, and offset 0
     if (!firstChild())
-        return createPositionWithAffinity(nonPseudoElement() ? firstPositionInOrBeforeNode(protect(nonPseudoElement())) : Position());
+        return createPositionWithAffinity(nonPseudoElement() ? firstPositionInOrBeforeNode(nonPseudoElement()) : Position());
 
     if (isRenderTable() && nonPseudoElement()) {
         LayoutUnit right = contentBoxWidth() + horizontalBorderAndPaddingExtent();
@@ -4211,8 +4211,8 @@ PositionWithAffinity RenderBox::positionForPoint(const LayoutPoint& point, HitTe
         
         if (point.x() < 0 || point.x() > right || point.y() < 0 || point.y() > bottom) {
             if (point.x() <= right / 2)
-                return createPositionWithAffinity(firstPositionInOrBeforeNode(protect(nonPseudoElement())));
-            return createPositionWithAffinity(lastPositionInOrAfterNode(protect(nonPseudoElement())));
+                return createPositionWithAffinity(firstPositionInOrBeforeNode(nonPseudoElement()));
+            return createPositionWithAffinity(lastPositionInOrAfterNode(nonPseudoElement()));
         }
     }
 
@@ -4276,7 +4276,7 @@ PositionWithAffinity RenderBox::positionForPoint(const LayoutPoint& point, HitTe
     if (closestRenderer)
         return closestRenderer->positionForPoint(point - closestRenderer->locationOffset(), source, fragment);
     
-    return createPositionWithAffinity(firstPositionInOrBeforeNode(protect(nonPseudoElement())));
+    return createPositionWithAffinity(firstPositionInOrBeforeNode(nonPseudoElement()));
 }
 
 bool RenderBox::shrinkToAvoidFloats() const

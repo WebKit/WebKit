@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include <WebCore/GCPersistent.h>
 #include <wtf/Ref.h>
 #include <wtf/Variant.h>
 
@@ -42,12 +43,12 @@ class WebCodecsVideoFrame;
 // https://html.spec.whatwg.org/multipage/canvas.html#canvasimagesource
 // https://drafts.css-houdini.org/css-paint-api/#drawing-a-cssimagevalue
 using CanvasImageSource = Variant<
-      Ref<HTMLImageElement>
-    , Ref<SVGImageElement>
+      GCPersistent<HTMLImageElement>
+    , GCPersistent<SVGImageElement>
 #if ENABLE(VIDEO)
-    , Ref<HTMLVideoElement>
+    , GCPersistent<HTMLVideoElement>
 #endif
-    , Ref<HTMLCanvasElement>
+    , GCPersistent<HTMLCanvasElement>
     , Ref<ImageBitmap>
 #if ENABLE(OFFSCREEN_CANVAS)
     , Ref<OffscreenCanvas>

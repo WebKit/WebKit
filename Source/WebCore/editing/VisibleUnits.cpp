@@ -58,29 +58,29 @@
 
 namespace WebCore {
 
-static RefPtr<Node> previousLeafWithSameEditability(Node* node, EditableType editableType)
+static Node* previousLeafWithSameEditability(Node* node, EditableType editableType)
 {
     bool editable = hasEditableStyle(*node, editableType);
-    RefPtr previousNode = previousLeafNode(node);
+    auto* previousNode = previousLeafNode(node);
     while (previousNode) {
         if (editable == hasEditableStyle(*previousNode, editableType))
             return previousNode;
-        previousNode = previousLeafNode(previousNode.get());
+        previousNode = previousLeafNode(previousNode);
     }
     return nullptr;
 }
 
-static RefPtr<Node> nextLeafWithSameEditability(Node* node, EditableType editableType)
+static Node* nextLeafWithSameEditability(Node* node, EditableType editableType)
 {
     if (!node)
         return nullptr;
     
     bool editable = hasEditableStyle(*node, editableType);
-    RefPtr nextNode = nextLeafNode(node);
+    auto* nextNode = nextLeafNode(node);
     while (nextNode) {
         if (editable == hasEditableStyle(*nextNode, editableType))
             return nextNode;
-        nextNode = nextLeafNode(nextNode.get());
+        nextNode = nextLeafNode(nextNode);
     }
     return nullptr;
 }
@@ -88,45 +88,45 @@ static RefPtr<Node> nextLeafWithSameEditability(Node* node, EditableType editabl
 // FIXME: consolidate with code in previousLinePosition.
 static Position previousLineCandidatePosition(Node* node, const VisiblePosition& visiblePosition, EditableType editableType)
 {
-    RefPtr highestRoot = highestEditableRoot(visiblePosition.deepEquivalent(), editableType);
-    RefPtr previousNode = previousLeafWithSameEditability(node, editableType);
+    auto* highestRoot = highestEditableRoot(visiblePosition.deepEquivalent(), editableType);
+    auto* previousNode = previousLeafWithSameEditability(node, editableType);
 
-    while (previousNode && (!previousNode->renderer() || inSameLine(firstPositionInOrBeforeNode(previousNode.get()), visiblePosition)))
-        previousNode = previousLeafWithSameEditability(previousNode.get(), editableType);
+    while (previousNode && (!previousNode->renderer() || inSameLine(firstPositionInOrBeforeNode(previousNode), visiblePosition)))
+        previousNode = previousLeafWithSameEditability(previousNode, editableType);
 
     while (previousNode && !previousNode->isShadowRoot()) {
-        if (highestEditableRoot(firstPositionInOrBeforeNode(previousNode.get()), editableType) != highestRoot)
+        if (highestEditableRoot(firstPositionInOrBeforeNode(previousNode), editableType) != highestRoot)
             break;
 
         Position pos = previousNode->hasTagName(HTMLNames::brTag) ? positionBeforeNode(*previousNode) :
-            makeDeprecatedLegacyPosition(previousNode.get(), caretMaxOffset(*previousNode));
+            makeDeprecatedLegacyPosition(previousNode, caretMaxOffset(*previousNode));
         
         if (pos.isCandidate(visiblePosition.allowUserSelectNone()))
             return pos;
 
-        previousNode = previousLeafWithSameEditability(previousNode.get(), editableType);
+        previousNode = previousLeafWithSameEditability(previousNode, editableType);
     }
     return Position();
 }
 
 static Position nextLineCandidatePosition(Node* node, const VisiblePosition& visiblePosition, EditableType editableType)
 {
-    RefPtr highestRoot = highestEditableRoot(visiblePosition.deepEquivalent(), editableType);
-    RefPtr nextNode = nextLeafWithSameEditability(node, editableType);
-    while (nextNode && (!nextNode->renderer() || inSameLine(firstPositionInOrBeforeNode(nextNode.get()), visiblePosition)))
-        nextNode = nextLeafWithSameEditability(nextNode.get(), editableType);
+    auto* highestRoot = highestEditableRoot(visiblePosition.deepEquivalent(), editableType);
+    auto* nextNode = nextLeafWithSameEditability(node, editableType);
+    while (nextNode && (!nextNode->renderer() || inSameLine(firstPositionInOrBeforeNode(nextNode), visiblePosition)))
+        nextNode = nextLeafWithSameEditability(nextNode, editableType);
 
     while (nextNode && !nextNode->isShadowRoot()) {
-        if (highestEditableRoot(firstPositionInOrBeforeNode(nextNode.get()), editableType) != highestRoot)
+        if (highestEditableRoot(firstPositionInOrBeforeNode(nextNode), editableType) != highestRoot)
             break;
 
         Position pos;
-        pos = makeDeprecatedLegacyPosition(nextNode.get(), caretMinOffset(*nextNode));
+        pos = makeDeprecatedLegacyPosition(nextNode, caretMinOffset(*nextNode));
         
         if (pos.isCandidate(visiblePosition.allowUserSelectNone()))
             return pos;
 
-        nextNode = nextLeafWithSameEditability(nextNode.get(), editableType);
+        nextNode = nextLeafWithSameEditability(nextNode, editableType);
     }
     return Position();
 }
@@ -184,11 +184,11 @@ static const InlineIterator::LeafBoxIterator logicallyPreviousBox(const VisibleP
     }
 
     while (true) {
-        RefPtr startNode = startBox->renderer().nonPseudoNode();
+        auto* startNode = startBox->renderer().nonPseudoNode();
         if (!startNode)
             break;
 
-        Position position = previousLineCandidatePosition(startNode.get(), visiblePosition, EditableType::Content);
+        Position position = previousLineCandidatePosition(startNode, visiblePosition, EditableType::Content);
         if (position.isNull())
             break;
 
@@ -222,11 +222,11 @@ static const InlineIterator::LeafBoxIterator logicallyNextBox(const VisiblePosit
     }
 
     while (true) {
-        RefPtr startNode = startBox->renderer().nonPseudoNode();
+        auto* startNode = startBox->renderer().nonPseudoNode();
         if (!startNode)
             break;
 
-        Position position = nextLineCandidatePosition(startNode.get(), visiblePosition, EditableType::Content);
+        Position position = nextLineCandidatePosition(startNode, visiblePosition, EditableType::Content);
         if (position.isNull())
             break;
 
@@ -321,7 +321,7 @@ static VisiblePosition visualWordPosition(const VisiblePosition& visiblePosition
     if (visiblePosition.isNull() || !visiblePosition.deepEquivalent().document())
         return VisiblePosition();
 
-    protect(visiblePosition.deepEquivalent().document())->updateLayoutIgnorePendingStylesheets();
+    visiblePosition.deepEquivalent().document()->updateLayoutIgnorePendingStylesheets();
 
     TextDirection blockDirection = directionOfEnclosingBlock(visiblePosition.deepEquivalent());
     InlineIterator::LeafBoxIterator previouslyVisitedBox;
@@ -546,7 +546,7 @@ enum class NeedsContextAtParagraphStart : bool { No, Yes };
 static VisiblePosition previousBoundary(const VisiblePosition& position, BoundarySearchFunction searchFunction,
     NeedsContextAtParagraphStart needsContextAtParagraphStart = NeedsContextAtParagraphStart::No)
 {
-    auto boundary = position.deepEquivalent().parentEditingBoundary();
+    auto* boundary = position.deepEquivalent().parentEditingBoundary();
     if (!boundary)
         return { };
 
@@ -575,11 +575,11 @@ static VisiblePosition previousBoundary(const VisiblePosition& position, Boundar
     if (!next)
         return it.atEnd() ? VisiblePosition(makeDeprecatedLegacyPosition(searchRange->start), VisiblePosition::defaultAffinity, position.allowUserSelectNone()) : position;
 
-    Ref node = (it.atEnd() ? *searchRange : it.range()).start.container;
-    RefPtr textNode = dynamicDowncast<Text>(node);
+    auto& node = *(it.atEnd() ? *searchRange : it.range()).start.container;
+    auto* textNode = dynamicDowncast<Text>(node);
     if (textNode && !suffixLength && next <= textNode->length()) {
         // The next variable contains a usable index into a text node.
-        return VisiblePosition(makeDeprecatedLegacyPosition(node.ptr(), next), VisiblePosition::defaultAffinity, position.allowUserSelectNone());
+        return VisiblePosition(makeDeprecatedLegacyPosition(&node, next), VisiblePosition::defaultAffinity, position.allowUserSelectNone());
     }
 
     // Use the character iterator to translate the next value into a DOM position.
@@ -593,11 +593,11 @@ static VisiblePosition previousBoundary(const VisiblePosition& position, Boundar
 static VisiblePosition nextBoundary(const VisiblePosition& c, BoundarySearchFunction searchFunction)
 {
     Position pos = c.deepEquivalent();
-    RefPtr boundary = pos.parentEditingBoundary();
+    auto* boundary = pos.parentEditingBoundary();
     if (!boundary)
         return VisiblePosition();
 
-    Ref boundaryDocument = boundary->document();
+    auto& boundaryDocument = boundary->document();
 
     Vector<char16_t, 1024> string;
     unsigned prefixLength = 0;
@@ -758,7 +758,7 @@ static VisiblePosition startPositionForLine(const VisiblePosition& c, LineEndpoi
 
     InlineIterator::LineLogicalOrderCache orderCache;
 
-    RefPtr<Node> startNode;
+    Node* startNode = nullptr;
     auto startBox = mode == UseLogicalOrdering ? InlineIterator::firstLeafOnLineInLogicalOrderWithNode(lineBox, orderCache) : lineBox->lineLeftmostLeafBox();
     // Generated content (e.g. list markers and CSS :before and :after pseudoelements) have no corresponding DOM element,
     // and so cannot be represented by a VisiblePosition. A ruby annotation box comes before its base text on the line
@@ -777,8 +777,8 @@ static VisiblePosition startPositionForLine(const VisiblePosition& c, LineEndpoi
             startBox.traverseLineRightwardOnLine();
     }
 
-    if (RefPtr startTextNode = dynamicDowncast<Text>(*startNode))
-        return VisiblePosition(Position(startTextNode.releaseNonNull(), downcast<InlineIterator::TextBox>(*startBox).start()), VisiblePosition::defaultAffinity, c.allowUserSelectNone());
+    if (auto* startTextNode = dynamicDowncast<Text>(*startNode))
+        return VisiblePosition(Position(startTextNode, downcast<InlineIterator::TextBox>(*startBox).start()), VisiblePosition::defaultAffinity, c.allowUserSelectNone());
     return positionBeforeNode(*startNode);
 }
 
@@ -791,7 +791,7 @@ static VisiblePosition startOfLine(const VisiblePosition& c, LineEndpointComputa
     VisiblePosition visPos = startPositionForLine(c, mode);
 
     if (mode == UseLogicalOrdering) {
-        if (auto editableRoot = highestEditableRoot(c.deepEquivalent())) {
+        if (auto* editableRoot = highestEditableRoot(c.deepEquivalent())) {
             if (!editableRoot->contains(visPos.deepEquivalent().containerNode())) {
                 VisiblePosition newPosition = firstPositionInNode(*editableRoot);
                 if (reachedBoundary)
@@ -832,7 +832,7 @@ static VisiblePosition endPositionForLine(const VisiblePosition& c, LineEndpoint
 
     InlineIterator::LineLogicalOrderCache orderCache;
 
-    RefPtr<Node> endNode;
+    Node* endNode = nullptr;
     auto endBox = mode == UseLogicalOrdering ? InlineIterator::lastLeafOnLineInLogicalOrder(lineBox, orderCache) : lineBox->lineRightmostLeafBox();
     // Generated content (e.g. list markers and CSS :before and :after pseudoelements) have no corresponding DOM element,
     // and so cannot be represented by a VisiblePosition. Use whatever precedes instead.
@@ -853,12 +853,12 @@ static VisiblePosition endPositionForLine(const VisiblePosition& c, LineEndpoint
     Position pos;
     if (is<HTMLBRElement>(*endNode))
         pos = positionBeforeNode(*endNode);
-    else if (RefPtr endTextNode = dynamicDowncast<Text>(*endNode); endTextNode && is<InlineIterator::TextBox>(*endBox)) {
+    else if (auto* endTextNode = dynamicDowncast<Text>(*endNode); endTextNode && is<InlineIterator::TextBox>(*endBox)) {
         auto endTextBox = downcast<InlineIterator::TextBox>(*endBox);
         int endOffset = endTextBox.start();
         if (!endTextBox.isLineBreak())
             endOffset += endTextBox.length();
-        pos = Position(endTextNode.releaseNonNull(), convertOffsetInTextFragmentToNodeOffset(protect(endTextBox.renderer()), endOffset));
+        pos = Position(endTextNode, convertOffsetInTextFragmentToNodeOffset(protect(endTextBox.renderer()), endOffset));
     } else
         pos = positionAfterNode(*endNode);
 
@@ -887,7 +887,7 @@ static VisiblePosition endOfLine(const VisiblePosition& c, LineEndpointComputati
         if (!inSameLogicalLine(c, visPos))
             visPos = visPos.previous();
 
-        if (RefPtr editableRoot = highestEditableRoot(c.deepEquivalent())) {
+        if (auto* editableRoot = highestEditableRoot(c.deepEquivalent())) {
             if (!editableRoot->contains(visPos.deepEquivalent().containerNode())) {
                 VisiblePosition newPosition = lastPositionInNode(*editableRoot);
                 if (reachedBoundary)
@@ -956,7 +956,7 @@ static inline LayoutPoint absoluteLineDirectionPointToLocalPointInBlock(InlineIt
     return LayoutPoint(contentStartInBlockDirection(*lineBox), lineDirectionPoint - absoluteBlockPoint.y());
 }
 
-static RefPtr<Element> rootEditableOrDocumentElement(Node& node, EditableType editableType)
+static Element* rootEditableOrDocumentElement(Node& node, EditableType editableType)
 {
     if (hasEditableStyle(node, editableType))
         return editableRootForPosition(firstPositionInOrBeforeNode(&node), editableType);
@@ -966,12 +966,12 @@ static RefPtr<Element> rootEditableOrDocumentElement(Node& node, EditableType ed
 VisiblePosition previousLinePosition(const VisiblePosition& visiblePosition, LayoutUnit lineDirectionPoint, EditableType editableType)
 {
     Position p = visiblePosition.deepEquivalent();
-    RefPtr node = p.deprecatedNode();
+    auto* node = p.deprecatedNode();
 
     if (!node)
         return VisiblePosition();
     
-    protect(node->document())->updateLayoutIgnorePendingStylesheets();
+    node->document().updateLayoutIgnorePendingStylesheets();
     
     CheckedPtr renderer = node->renderer();
     if (!renderer)
@@ -989,7 +989,7 @@ VisiblePosition previousLinePosition(const VisiblePosition& visiblePosition, Lay
     }
 
     if (!lineBox) {
-        Position position = previousLineCandidatePosition(node.get(), visiblePosition, editableType);
+        Position position = previousLineCandidatePosition(node, visiblePosition, editableType);
         if (position.isNotNull()) {
             RenderedPosition renderedPosition(position);
             lineBox = renderedPosition.lineBox();
@@ -1005,7 +1005,7 @@ VisiblePosition previousLinePosition(const VisiblePosition& visiblePosition, Lay
         if (!box)
             return VisiblePosition();
         CheckedRef renderer = box->renderer();
-        RefPtr node = renderer->nonPseudoNode();
+        auto* node = renderer->nonPseudoNode();
         if (node && editingIgnoresContent(*node))
             return positionInParentBeforeNode(*node);
         // FIXME: The HitTestSource state should be propagated down from calls into JavaScript bindings.
@@ -1018,7 +1018,7 @@ VisiblePosition previousLinePosition(const VisiblePosition& visiblePosition, Lay
     // Could not find a previous line. This means we must already be on the first line.
     // Move to the start of the content in this block, which effectively moves us
     // to the start of the line we're on.
-    RefPtr rootElement = rootEditableOrDocumentElement(*node, editableType);
+    auto* rootElement = rootEditableOrDocumentElement(*node, editableType);
     if (!rootElement)
         return VisiblePosition();
     return firstPositionInNode(*rootElement);
@@ -1027,11 +1027,11 @@ VisiblePosition previousLinePosition(const VisiblePosition& visiblePosition, Lay
 VisiblePosition nextLinePosition(const VisiblePosition& visiblePosition, LayoutUnit lineDirectionPoint, EditableType editableType)
 {
     Position p = visiblePosition.deepEquivalent();
-    RefPtr node = p.deprecatedNode();
+    auto* node = p.deprecatedNode();
     if (!node)
         return VisiblePosition();
     
-    protect(node->document())->updateLayoutIgnorePendingStylesheets();
+    node->document().updateLayoutIgnorePendingStylesheets();
 
     if (!node->renderer())
         return VisiblePosition();
@@ -1049,11 +1049,11 @@ VisiblePosition nextLinePosition(const VisiblePosition& visiblePosition, LayoutU
 
     if (!lineBox) {
         // FIXME: We need do the same in previousLinePosition.
-        if (RefPtr child = node->traverseToChildAt(p.deprecatedEditingOffset()))
-            node = WTF::move(child);
+        if (auto* child = node->traverseToChildAt(p.deprecatedEditingOffset()))
+            node = child;
         else
             node = node->lastDescendant();
-        Position position = nextLineCandidatePosition(node.get(), visiblePosition, editableType);
+        Position position = nextLineCandidatePosition(node, visiblePosition, editableType);
         if (position.isNotNull()) {
             RenderedPosition renderedPosition(position);
             lineBox = renderedPosition.lineBox();
@@ -1069,7 +1069,7 @@ VisiblePosition nextLinePosition(const VisiblePosition& visiblePosition, LayoutU
         if (!box)
             return VisiblePosition();
         CheckedRef renderer = box->renderer();
-        RefPtr node = renderer->nonPseudoNode();
+        auto* node = renderer->nonPseudoNode();
         if (node && editingIgnoresContent(*node))
             return VisiblePosition(positionInParentBeforeNode(*node), VisiblePosition::defaultAffinity, visiblePosition.allowUserSelectNone());
         // FIXME: The HitTestSource state should be propagated down from calls into JavaScript bindings.
@@ -1082,7 +1082,7 @@ VisiblePosition nextLinePosition(const VisiblePosition& visiblePosition, LayoutU
     // Could not find a next line. This means we must already be on the last line.
     // Move to the end of the content in this block, which effectively moves us
     // to the end of the line we're on.
-    RefPtr rootElement = rootEditableOrDocumentElement(*node, editableType);
+    auto* rootElement = rootEditableOrDocumentElement(*node, editableType);
     if (!rootElement)
         return VisiblePosition();
     return VisiblePosition(lastPositionInNode(*rootElement), VisiblePosition::defaultAffinity, visiblePosition.allowUserSelectNone());
@@ -1136,13 +1136,13 @@ VisiblePosition nextSentencePosition(const VisiblePosition& position)
     return position.honorEditingBoundaryAtOrAfter(nextBoundary(position, nextSentencePositionBoundary));
 }
 
-RefPtr<Node> findStartOfParagraph(Node* startNode, Node* highestRoot, Node* startBlock, int& offset, Position::AnchorType& type, EditingBoundaryCrossingRule boundaryCrossingRule)
+Node* findStartOfParagraph(Node* startNode, Node* highestRoot, Node* startBlock, int& offset, Position::AnchorType& type, EditingBoundaryCrossingRule boundaryCrossingRule)
 {
-    RefPtr node = startNode;
-    RefPtr n = startNode;
+    auto* node = startNode;
+    auto* n = startNode;
     bool startNodeIsEditable = startNode->hasEditableStyle();
     while (n) {
-        if (boundaryCrossingRule == EditingBoundaryCrossingRule::CannotCross && !Position::nodeIsUserSelectAll(n.get()) && n->hasEditableStyle() != startNodeIsEditable)
+        if (boundaryCrossingRule == EditingBoundaryCrossingRule::CannotCross && !Position::nodeIsUserSelectAll(n) && n->hasEditableStyle() != startNodeIsEditable)
             break;
         if (boundaryCrossingRule == EditingBoundaryCrossingRule::CanSkipOver) {
             while (n && n->hasEditableStyle() != startNodeIsEditable)
@@ -1183,7 +1183,7 @@ RefPtr<Node> findStartOfParagraph(Node* startNode, Node* highestRoot, Node* star
             node = n;
             offset = 0;
             n = NodeTraversal::previousPostOrder(*n, startBlock);
-        } else if (editingIgnoresContent(*n) || isRenderedTable(n.get())) {
+        } else if (editingIgnoresContent(*n) || isRenderedTable(n)) {
             node = n;
             type = Position::PositionIsBeforeAnchor;
             n = n->previousSibling() ? n->previousSibling() : NodeTraversal::previousPostOrder(*n, startBlock);
@@ -1194,13 +1194,13 @@ RefPtr<Node> findStartOfParagraph(Node* startNode, Node* highestRoot, Node* star
     return node;
 }
 
-RefPtr<Node> findEndOfParagraph(Node* startNode, Node* highestRoot, Node* stayInsideBlock, int& offset, Position::AnchorType& type, EditingBoundaryCrossingRule boundaryCrossingRule)
+Node* findEndOfParagraph(Node* startNode, Node* highestRoot, Node* stayInsideBlock, int& offset, Position::AnchorType& type, EditingBoundaryCrossingRule boundaryCrossingRule)
 {
-    RefPtr node = startNode;
-    RefPtr n = startNode;
+    auto* node = startNode;
+    auto* n = startNode;
     bool startNodeIsEditable = startNode->hasEditableStyle();
     while (n) {
-        if (boundaryCrossingRule == EditingBoundaryCrossingRule::CannotCross && !Position::nodeIsUserSelectAll(n.get()) && n->hasEditableStyle() != startNodeIsEditable)
+        if (boundaryCrossingRule == EditingBoundaryCrossingRule::CannotCross && !Position::nodeIsUserSelectAll(n) && n->hasEditableStyle() != startNodeIsEditable)
             break;
         if (boundaryCrossingRule == EditingBoundaryCrossingRule::CanSkipOver) {
             while (n && n->hasEditableStyle() != startNodeIsEditable)
@@ -1242,7 +1242,7 @@ RefPtr<Node> findEndOfParagraph(Node* startNode, Node* highestRoot, Node* stayIn
             node = n;
             offset = caretMaxOffset(*n);
             n = NodeTraversal::next(*n, stayInsideBlock);
-        } else if (editingIgnoresContent(*n) || isRenderedTable(n.get())) {
+        } else if (editingIgnoresContent(*n) || isRenderedTable(n)) {
             node = n;
             type = Position::PositionIsAfterAnchor;
             n = NodeTraversal::nextSkippingChildren(*n, stayInsideBlock);
@@ -1255,31 +1255,31 @@ RefPtr<Node> findEndOfParagraph(Node* startNode, Node* highestRoot, Node* stayIn
 VisiblePosition startOfParagraph(const VisiblePosition& c, EditingBoundaryCrossingRule boundaryCrossingRule)
 {
     auto p = c.deepEquivalent();
-    RefPtr startNode = p.deprecatedNode();
+    auto* startNode = p.deprecatedNode();
 
     if (!startNode)
         return VisiblePosition();
 
-    if (isRenderedAsNonInlineTableImageOrHR(startNode.get()))
+    if (isRenderedAsNonInlineTableImageOrHR(startNode))
         return positionBeforeNode(*startNode);
 
-    RefPtr startBlock = enclosingBlock(startNode.get());
+    auto* startBlock = enclosingBlock(startNode);
 
-    auto highestRoot = highestEditableRoot(p);
+    auto* highestRoot = highestEditableRoot(p);
     int offset = p.deprecatedEditingOffset();
     auto type = p.anchorType();
 
-    RefPtr node = findStartOfParagraph(startNode.get(), highestRoot.get(), startBlock.get(), offset, type, boundaryCrossingRule);
+    auto* node = findStartOfParagraph(startNode, highestRoot, startBlock, offset, type, boundaryCrossingRule);
 
-    if (RefPtr textNode = dynamicDowncast<Text>(node))
-        return VisiblePosition(Position(WTF::move(textNode), offset), VisiblePosition::defaultAffinity, c.allowUserSelectNone());
+    if (auto* textNode = dynamicDowncast<Text>(node))
+        return VisiblePosition(Position(textNode, offset), VisiblePosition::defaultAffinity, c.allowUserSelectNone());
 
     if (type == Position::PositionIsOffsetInAnchor) {
         ASSERT(type == Position::PositionIsOffsetInAnchor || !offset);
-        return VisiblePosition(Position(WTF::move(node), offset, type), VisiblePosition::defaultAffinity, c.allowUserSelectNone());
+        return VisiblePosition(Position(node, offset, type), VisiblePosition::defaultAffinity, c.allowUserSelectNone());
     }
 
-    return VisiblePosition(Position(WTF::move(node), type), VisiblePosition::defaultAffinity, c.allowUserSelectNone());
+    return VisiblePosition(Position(node, type), VisiblePosition::defaultAffinity, c.allowUserSelectNone());
 }
 
 VisiblePosition endOfParagraph(const VisiblePosition& c, EditingBoundaryCrossingRule boundaryCrossingRule)
@@ -1288,26 +1288,26 @@ VisiblePosition endOfParagraph(const VisiblePosition& c, EditingBoundaryCrossing
         return VisiblePosition();
 
     auto p = c.deepEquivalent();
-    RefPtr startNode = p.deprecatedNode();
+    auto* startNode = p.deprecatedNode();
 
-    if (isRenderedAsNonInlineTableImageOrHR(startNode.get()))
+    if (isRenderedAsNonInlineTableImageOrHR(startNode))
         return positionAfterNode(*startNode);
 
-    RefPtr stayInsideBlock = enclosingBlock(startNode.get());
+    auto* stayInsideBlock = enclosingBlock(startNode);
 
-    RefPtr highestRoot = highestEditableRoot(p);
+    auto* highestRoot = highestEditableRoot(p);
     int offset = p.deprecatedEditingOffset();
     auto type = p.anchorType();
 
-    RefPtr node = findEndOfParagraph(startNode.get(), highestRoot.get(), stayInsideBlock.get(), offset, type, boundaryCrossingRule);
+    auto* node = findEndOfParagraph(startNode, highestRoot, stayInsideBlock, offset, type, boundaryCrossingRule);
 
-    if (RefPtr textNode = dynamicDowncast<Text>(node))
-        return VisiblePosition(Position(WTF::move(textNode), offset), VisiblePosition::defaultAffinity, c.allowUserSelectNone());
+    if (auto* textNode = dynamicDowncast<Text>(node))
+        return VisiblePosition(Position(textNode, offset), VisiblePosition::defaultAffinity, c.allowUserSelectNone());
 
     if (type == Position::PositionIsOffsetInAnchor)
-        return VisiblePosition(Position(WTF::move(node), offset, type), VisiblePosition::defaultAffinity, c.allowUserSelectNone());
+        return VisiblePosition(Position(node, offset, type), VisiblePosition::defaultAffinity, c.allowUserSelectNone());
 
-    return VisiblePosition(Position(WTF::move(node), type), VisiblePosition::defaultAffinity, c.allowUserSelectNone());
+    return VisiblePosition(Position(node, type), VisiblePosition::defaultAffinity, c.allowUserSelectNone());
 }
 
 // FIXME: isStartOfParagraph(startOfNextParagraph(pos)) is not always true
@@ -1371,8 +1371,8 @@ VisiblePosition nextParagraphPosition(const VisiblePosition& p, LayoutUnit x)
 VisiblePosition startOfBlock(const VisiblePosition& visiblePosition, EditingBoundaryCrossingRule rule)
 {
     Position position = visiblePosition.deepEquivalent();
-    RefPtr<Node> startBlock;
-    if (!position.containerNode() || !(startBlock = enclosingBlock(protect(position.containerNode()), rule)))
+    Node* startBlock = nullptr;
+    if (!position.containerNode() || !(startBlock = enclosingBlock(position.containerNode(), rule)))
         return VisiblePosition();
     return VisiblePosition(firstPositionInNode(*startBlock), VisiblePosition::defaultAffinity, visiblePosition.allowUserSelectNone());
 }
@@ -1380,15 +1380,15 @@ VisiblePosition startOfBlock(const VisiblePosition& visiblePosition, EditingBoun
 VisiblePosition endOfBlock(const VisiblePosition& visiblePosition, EditingBoundaryCrossingRule rule)
 {
     Position position = visiblePosition.deepEquivalent();
-    RefPtr<Node> endBlock;
-    if (!position.containerNode() || !(endBlock = enclosingBlock(protect(position.containerNode()), rule)))
+    Node* endBlock = nullptr;
+    if (!position.containerNode() || !(endBlock = enclosingBlock(position.containerNode(), rule)))
         return VisiblePosition();
     return VisiblePosition(lastPositionInNode(*endBlock), VisiblePosition::defaultAffinity, visiblePosition.allowUserSelectNone());
 }
 
 bool inSameBlock(const VisiblePosition& a, const VisiblePosition& b)
 {
-    return !a.isNull() && enclosingBlock(protect(a.deepEquivalent().containerNode())) == enclosingBlock(protect(b.deepEquivalent().containerNode()));
+    return !a.isNull() && enclosingBlock(a.deepEquivalent().containerNode()) == enclosingBlock(b.deepEquivalent().containerNode());
 }
 
 bool isStartOfBlock(const VisiblePosition& pos)
@@ -1411,8 +1411,8 @@ VisiblePosition startOfDocument(const Node* node)
     // The canonicalization of the position at (documentElement, 0) can turn the visible
     // position to null, even when there's a valid candidate to be had, because the root HTML element
     // is not content editable.  So we construct directly from the valid candidate.
-    RefPtr documentElement = node->document().documentElement();
-    Position firstCandidate = nextCandidate(makeDeprecatedLegacyPosition(documentElement.get(), 0));
+    auto* documentElement = node->document().documentElement();
+    Position firstCandidate = nextCandidate(makeDeprecatedLegacyPosition(documentElement, 0));
     if (firstCandidate.isNull())
         return VisiblePosition();
     return VisiblePosition(firstCandidate);
@@ -1420,7 +1420,7 @@ VisiblePosition startOfDocument(const Node* node)
 
 VisiblePosition startOfDocument(const VisiblePosition& c)
 {
-    return startOfDocument(protect(c.deepEquivalent().deprecatedNode()).get());
+    return startOfDocument(c.deepEquivalent().deprecatedNode());
 }
 
 VisiblePosition endOfDocument(const Node* node)
@@ -1431,8 +1431,8 @@ VisiblePosition endOfDocument(const Node* node)
     // (As above, in startOfDocument.)  The canonicalization can reject valid visible positions
     // when descending from the root element, so we construct the visible position directly from a
     // valid candidate.
-    RefPtr documentElement = node->document().documentElement();
-    Position lastPosition = makeDeprecatedLegacyPosition(documentElement.get(), documentElement->countChildNodes());
+    auto* documentElement = node->document().documentElement();
+    Position lastPosition = makeDeprecatedLegacyPosition(documentElement, documentElement->countChildNodes());
     Position lastCandidate = previousCandidate(lastPosition);
     if (lastCandidate.isNull())
         return VisiblePosition();
@@ -1441,7 +1441,7 @@ VisiblePosition endOfDocument(const Node* node)
 
 VisiblePosition endOfDocument(const VisiblePosition& c)
 {
-    return endOfDocument(protect(c.deepEquivalent().deprecatedNode()).get());
+    return endOfDocument(c.deepEquivalent().deprecatedNode());
 }
 
 bool isStartOfDocument(const VisiblePosition& p)
@@ -1458,13 +1458,13 @@ bool isEndOfDocument(const VisiblePosition& p)
 
 VisiblePosition startOfEditableContent(const VisiblePosition& visiblePosition)
 {
-    RefPtr highestRoot = highestEditableRoot(visiblePosition.deepEquivalent());
+    auto* highestRoot = highestEditableRoot(visiblePosition.deepEquivalent());
     return highestRoot ? firstPositionInNode(*highestRoot) : VisiblePosition { };
 }
 
 VisiblePosition endOfEditableContent(const VisiblePosition& visiblePosition)
 {
-    RefPtr highestRoot = highestEditableRoot(visiblePosition.deepEquivalent());
+    auto* highestRoot = highestEditableRoot(visiblePosition.deepEquivalent());
     return highestRoot ? lastPositionInNode(*highestRoot) : VisiblePosition { };
 }
 
@@ -1966,8 +1966,8 @@ std::optional<SimpleRange> rangeExpandedAroundRangeByCharacters(const VisibleSel
     if (!range)
         return std::nullopt;
 
-    RefPtr root = highestEditableRoot(selection.start());
-    auto scope = root ? makeRangeSelectingNodeContents(*root) : makeRangeSelectingNodeContents(protect(range->start.document()));
+    auto* root = highestEditableRoot(selection.start());
+    auto scope = root ? makeRangeSelectingNodeContents(*root) : makeRangeSelectingNodeContents(range->start.document());
     auto rangeInScope = characterRange(scope, *range, behaviors);
 
     auto location = rangeInScope.location - std::min(numberOfCharactersToExpandBackwards, rangeInScope.location);

@@ -239,7 +239,7 @@ static IntRect screenToContents(AXCoreObject& axObject, IntRect&& rect)
 {
     AX_ASSERT(isMainThread());
 
-    RefPtr document = axObject.document();
+    auto* document = axObject.document();
     RefPtr frameView = document ? document->view() : nullptr;
     if (!frameView)
         return { };
@@ -1121,14 +1121,14 @@ static void convertToVector(NSArray* array, AccessibilityObject::AccessibilityCh
         RefPtr<AXCoreObject> backingObject = protectedSelf.get().axBackingObject;
         if (!backingObject || !backingObject->hasApplePDFAnnotationAttribute())
             return nil;
-        RefPtr document = dynamicDowncast<PluginDocument>(backingObject->document());
+        auto* document = dynamicDowncast<PluginDocument>(backingObject->document());
         if (!document)
             return nil;
         RefPtr widget = document->pluginWidget();
         if (!widget)
             return nil;
-        RefPtr element = backingObject->element();
-        return widget->accessibilityAssociatedPluginParentForElement(element.get());
+        auto* element = backingObject->element();
+        return widget->accessibilityAssociatedPluginParentForElement(element);
     }, Accessibility::PluginTimeout);
 
     return result.value ? (*result.value).autorelease() : nil;
@@ -2020,8 +2020,8 @@ static id handleStartTextMarkerAttribute(WebAccessibilityObjectWrapper* wrapper,
             return nil;
 
         CheckedPtr cache = backingObject->axObjectCache();
-        RefPtr document = backingObject->document();
-        return (id)textMarkerForVisiblePosition(cache.get(), startOfDocument(document.get()));
+        auto* document = backingObject->document();
+        return (id)textMarkerForVisiblePosition(cache.get(), startOfDocument(document));
     });
 }
 
@@ -2037,8 +2037,8 @@ static id handleEndTextMarkerAttribute(WebAccessibilityObjectWrapper* wrapper, A
             return nil;
 
         CheckedPtr cache = backingObject->axObjectCache();
-        RefPtr document = backingObject->document();
-        return (id)textMarkerForVisiblePosition(cache.get(), endOfDocument(document.get()));
+        auto* document = backingObject->document();
+        return (id)textMarkerForVisiblePosition(cache.get(), endOfDocument(document));
     });
 }
 
@@ -3358,7 +3358,7 @@ static RenderObject* rendererForView(NSView* view)
     if (!frame)
         return nullptr;
 
-    RefPtr<Node> node = frame->document()->ownerElement();
+    Node* node = frame->document()->ownerElement();
     if (!node)
         return nullptr;
 
@@ -3371,7 +3371,7 @@ static RenderObject* rendererForView(NSView* view)
     if (!renderer)
         return nil;
 
-    CheckedPtr cache = protect(renderer->document())->axObjectCache();
+    CheckedPtr cache = renderer->document().axObjectCache();
     RefPtr object = cache ? cache->getOrCreate(*renderer) : nil;
     RefPtr parent = object ? object->parentObjectUnignored() : nil;
     return parent ? protect(parent->wrapper()).autorelease() : nil;
@@ -3400,11 +3400,11 @@ ALLOW_DEPRECATED_IMPLEMENTATIONS_END
     if (!cache)
         return nil;
 
-    RefPtr document = backingObject->document();
+    auto* document = backingObject->document();
     if (!document)
         return nil;
 
-    RefPtr documentElement = document->documentElement();
+    auto* documentElement = document->documentElement();
     if (!documentElement)
         return nil;
 
@@ -3431,7 +3431,7 @@ ALLOW_DEPRECATED_IMPLEMENTATIONS_END
 {
     CheckedPtr cache = downcast<AccessibilityObject>(self.axBackingObject)->axObjectCache();
     auto visiblePosition = visiblePositionForTextMarker(cache.get(), textMarker);
-    RefPtr node = visiblePosition.deepEquivalent().deprecatedNode();
+    auto* node = visiblePosition.deepEquivalent().deprecatedNode();
     if (!node)
         return;
     node->showNode();
@@ -3442,7 +3442,7 @@ ALLOW_DEPRECATED_IMPLEMENTATIONS_END
 {
     CheckedPtr cache = downcast<AccessibilityObject>(self.axBackingObject)->axObjectCache();
     auto visiblePosition = visiblePositionForTextMarker(cache.get(), textMarker);
-    RefPtr node = visiblePosition.deepEquivalent().deprecatedNode();
+    auto* node = visiblePosition.deepEquivalent().deprecatedNode();
     if (!node)
         return;
     node->showTreeForThis();
@@ -4088,11 +4088,11 @@ static id handleTextMarkerForIndexAttribute(WebAccessibilityObjectWrapper* wrapp
         }
         return nil;
     }
-    RefPtr document = backingObject.document();
+    auto* document = backingObject.document();
     if (!document)
         return nil;
 
-    RefPtr documentElement = document->documentElement();
+    auto* documentElement = document->documentElement();
     if (!documentElement)
         return nil;
 

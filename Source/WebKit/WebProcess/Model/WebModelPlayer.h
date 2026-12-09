@@ -141,7 +141,7 @@ private:
     HostedModel& ensureHostedModel(WebCore::NodeIdentifier) LIFETIME_BOUND;
     HostedModel* hostedModel(WebCore::NodeIdentifier);
     const HostedModel* hostedModel(WebCore::NodeIdentifier) const;
-    RefPtr<WebCore::Document> clientDocument() const;
+    WebCore::Document* clientDocument() const;
     bool ensureModelBacking(WebCore::LayoutSize);
     void loadHostedModel(WebCore::NodeIdentifier, WebCore::Model&, WebCore::LayoutSize);
     void setLoaderCallbacks(WebCore::NodeIdentifier, WKBridgeModelLoader *);

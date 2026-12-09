@@ -43,30 +43,25 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(StyleOriginatedAnimation);
-
 StyleOriginatedAnimation::StyleOriginatedAnimation(const Styleable& styleable)
-    : WebAnimation(protect(styleable.element->document()))
-    , m_owningElement(styleable.element)
+    : WebAnimation(styleable.element->document())
+    , m_owningElement(styleable.element.get())
     , m_owningPseudoElementIdentifier(styleable.pseudoElementIdentifier)
 {
 }
 
-StyleOriginatedAnimation::~StyleOriginatedAnimation()
-{
-    InspectorInstrumentation::willDestroyStyleOriginatedAnimation(*this);
-}
+StyleOriginatedAnimation::~StyleOriginatedAnimation() = default;
 
 const std::optional<const Styleable> StyleOriginatedAnimation::owningElement() const
 {
-    if (m_owningElement)
-        return Styleable(*m_owningElement, m_owningPseudoElementIdentifier);
+    if (auto* owningElement = m_owningElement.get())
+        return Styleable(*owningElement, m_owningPseudoElementIdentifier);
     return std::nullopt;
 }
 
 void StyleOriginatedAnimation::tick(WebAnimation::ShouldDispatchProgressEvent shouldDispatchProgressEvent)
 {
-    LOG_WITH_STREAM(Animations, stream << "StyleOriginatedAnimation::tick for element " << m_owningElement);
+    LOG_WITH_STREAM(Animations, stream << "StyleOriginatedAnimation::tick for element " << m_owningElement.get());
 
     bool wasRelevant = isRelevant();
     
@@ -110,13 +105,16 @@ void StyleOriginatedAnimation::initialize(const Style::ComputedStyle* oldStyle, 
     // incorrect since it would happen during style invalidation.
     suspendEffectInvalidation();
 
-    ASSERT(m_owningElement);
+    auto* element = m_owningElement.get();
+    ASSERT(element);
+    if (!element)
+        return;
 
-    Ref owningElement = *m_owningElement;
-    Ref effect = KeyframeEffect::create(owningElement, m_owningPseudoElementIdentifier);
-    setEffect(effect.copyRef());
-    setTimeline(&protect(owningElement->document())->timeline());
-    effect->computeStyleOriginatedAnimationBlendingKeyframes(oldStyle, newStyle, resolutionContext);
+    auto& owningElement = *element;
+    auto& effect = KeyframeEffect::create(owningElement, m_owningPseudoElementIdentifier);
+    setEffect(&effect);
+    setTimeline(&owningElement.document().timeline());
+    effect.computeStyleOriginatedAnimationBlendingKeyframes(oldStyle, newStyle, resolutionContext);
     syncPropertiesWithBackingAnimation();
     if (isAwaitingTrigger())
         holdAtStartForTrigger();
@@ -188,9 +186,9 @@ ExceptionOr<void> StyleOriginatedAnimation::bindingsPause()
 
 void StyleOriginatedAnimation::flushPendingStyleChanges() const
 {
-    if (RefPtr keyframeEffect = this->keyframeEffect()) {
-        if (RefPtr target = keyframeEffect->target())
-            protect(target->document())->updateStyleIfNeeded();
+    if (auto* keyframeEffect = this->keyframeEffect()) {
+        if (auto* target = keyframeEffect->target())
+            target->document().updateStyleIfNeeded();
     }
 }
 
@@ -198,7 +196,7 @@ void StyleOriginatedAnimation::setTimeline(RefPtr<AnimationTimeline>&& newTimeli
 {
     if (timeline() && !newTimeline) {
         auto cancelationTime = computeCancelationTime();
-        Ref { *this }->WebAnimation::setTimeline(nullptr);
+        WebAnimation::setTimeline(nullptr);
         invalidateDOMEvents(cancelationTime);
     } else
         WebAnimation::setTimeline(WTF::move(newTimeline));
@@ -207,7 +205,7 @@ void StyleOriginatedAnimation::setTimeline(RefPtr<AnimationTimeline>&& newTimeli
 void StyleOriginatedAnimation::cancel(WebAnimation::Silently silently)
 {
     auto cancelationTime = computeCancelationTime();
-    Ref { *this }->WebAnimation::cancel(silently);
+    WebAnimation::cancel(silently);
 
     if (!m_owningElement)
         return;
@@ -253,14 +251,14 @@ AnimationEffectPhase StyleOriginatedAnimation::phaseWithoutEffect() const
 
 WebAnimationTime StyleOriginatedAnimation::effectTimeAtStart() const
 {
-    if (RefPtr effect = this->effect())
+    if (auto* effect = this->effect())
         return effect->delay();
     return 0_s;
 }
 
 WebAnimationTime StyleOriginatedAnimation::effectTimeAtIteration(double iteration) const
 {
-    if (RefPtr effect = this->effect()) {
+    if (auto* effect = this->effect()) {
         auto iterationDuration = effect->iterationDuration();
         // We need not account for delay with progress-based animations as the
         // Web Animations spec does not specify how to account for them.
@@ -273,7 +271,7 @@ WebAnimationTime StyleOriginatedAnimation::effectTimeAtIteration(double iteratio
 
 WebAnimationTime StyleOriginatedAnimation::effectTimeAtEnd() const
 {
-    if (RefPtr effect = this->effect())
+    if (auto* effect = this->effect())
         return effect->endTime();
     return 0_s;
 }
@@ -281,7 +279,7 @@ WebAnimationTime StyleOriginatedAnimation::effectTimeAtEnd() const
 WebAnimationTime StyleOriginatedAnimation::computeCancelationTime() const
 {
     if (m_owningElement) {
-        if (RefPtr animationEffect = effect()) {
+        if (auto* animationEffect = effect()) {
             if (auto activeTime = animationEffect->getBasicTiming().activeTime)
                 return *activeTime;
         }
@@ -303,7 +301,7 @@ void StyleOriginatedAnimation::invalidateDOMEvents(WebAnimationTime cancelationT
     WebAnimationTime intervalStart;
     WebAnimationTime intervalEnd;
 
-    RefPtr animationEffect = effect();
+    auto* animationEffect = effect();
     if (animationEffect) {
         auto timing = animationEffect->getComputedTiming();
         if (auto computedIteration = timing.currentIteration)
@@ -421,9 +419,9 @@ void StyleOriginatedAnimation::enqueueDOMEvent(const AtomString& eventType, WebA
             return secondsToWebAnimationsAPITime(*seconds) / 1000;
         return 0.0;
     };
-    auto event = createEvent(eventType, scheduledTimelineTime, time(), m_owningPseudoElementIdentifier);
-    event->setTarget(RefPtr { m_owningElement.get() });
-    enqueueAnimationEvent(WTF::move(event));
+    auto& event = createEvent(eventType, scheduledTimelineTime, time(), m_owningPseudoElementIdentifier);
+    event.setTarget(m_owningElement.get());
+    enqueueAnimationEvent(event);
 }
 
 } // namespace WebCore

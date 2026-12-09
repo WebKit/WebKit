@@ -131,7 +131,7 @@ void LegacyRenderSVGForeignObject::layout()
 
     bool updateCachedBoundariesInParents = false;
     if (m_needsTransformUpdate) {
-        m_localTransform = protect(foreignObjectElement())->animatedLocalTransform();
+        m_localTransform = foreignObjectElement().animatedLocalTransform();
         m_needsTransformUpdate = false;
         updateCachedBoundariesInParents = true;
     }
@@ -139,8 +139,8 @@ void LegacyRenderSVGForeignObject::layout()
     FloatRect oldViewport = m_viewport;
 
     // Cache viewport boundaries
-    Ref foreignObjectElement = this->foreignObjectElement();
-    SVGLengthContext lengthContext(foreignObjectElement.ptr());
+    auto& foreignObjectElement = this->foreignObjectElement();
+    SVGLengthContext lengthContext(&foreignObjectElement);
     CheckedRef usedStyle = style();
     auto usedZoom = usedStyle->usedZoomForLength();
     FloatPoint viewportLocation(lengthContext.valueForLength(usedStyle->x(), usedZoom, SVGLengthMode::Width), lengthContext.valueForLength(usedStyle->y(), usedZoom, SVGLengthMode::Height));

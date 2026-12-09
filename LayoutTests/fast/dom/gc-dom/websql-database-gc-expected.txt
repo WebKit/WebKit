@@ -1,0 +1,15 @@
+CONSOLE MESSAGE: Web SQL is deprecated. Please use IndexedDB instead.
+CONSOLE MESSAGE: Web SQL is deprecated. Please use IndexedDB instead.
+A WebSQL Database holds its document weakly: it keeps working while its document lives, and a removed frame's database fails quietly.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS holder.database.expando is "database expando"
+PASS selected is 42
+PASS statementError is SQLError.SYNTAX_ERR
+PASS frameDatabase.version is "1.0"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

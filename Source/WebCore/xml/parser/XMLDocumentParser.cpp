@@ -81,30 +81,31 @@ void XMLDocumentParser::pushCurrentNode(ContainerNode* n)
 
 void XMLDocumentParser::popCurrentNode()
 {
-    if (!m_currentNode)
+    auto* currentNode = m_currentNode.get();
+    if (!currentNode)
         return;
     ASSERT(m_currentNodeStack.size());
 
-    if (m_currentNode != document())
-        m_currentNode->deref();
+    if (currentNode != document())
+        currentNode->deref();
 
     m_currentNode = m_currentNodeStack.takeLast();
 }
 
 void XMLDocumentParser::clearCurrentNodeStack()
 {
-    if (m_currentNode && m_currentNode != document())
-        m_currentNode->deref();
+    if (auto* currentNode = m_currentNode.get(); currentNode && currentNode != document())
+        currentNode->deref();
     m_currentNode = nullptr;
     m_leafTextNode = nullptr;
 
     if (m_currentNodeStack.size()) { // Aborted parsing.
         for (size_t i = m_currentNodeStack.size() - 1; i != 0; --i) {
-            if (m_currentNodeStack[i])
-                m_currentNodeStack[i]->deref();
+            if (auto* node = m_currentNodeStack[i].get())
+                node->deref();
         }
-        if (m_currentNodeStack[0] && m_currentNodeStack[0] != document())
-            m_currentNodeStack[0]->deref();
+        if (auto* firstNode = m_currentNodeStack[0].get(); firstNode && firstNode != document())
+            firstNode->deref();
         m_currentNodeStack.clear();
     }
 }
@@ -135,7 +136,7 @@ void XMLDocumentParser::append(RefPtr<StringImpl>&& inputSource)
 void XMLDocumentParser::handleError(XMLErrors::Type type, const char* m, TextPosition position)
 {
     if (!m_xmlErrors)
-        lazyInitialize(m_xmlErrors, makeUnique<XMLErrors>(*protect(document())));
+        lazyInitialize(m_xmlErrors, makeUnique<XMLErrors>(*document()));
     m_xmlErrors->handleError(type, m, position);
     if (type != XMLErrors::Type::Warning)
         m_sawError = true;
@@ -150,9 +151,11 @@ void XMLDocumentParser::createLeafTextNode()
 
     ASSERT(m_bufferedText.size() == 0);
     ASSERT(!m_leafTextNode);
-    m_leafTextNode = Text::create(protect(m_currentNode->document()), String { emptyString() });
-    if (RefPtr currentNode = m_currentNode.get())
-        currentNode->parserAppendChild(*protect(m_leafTextNode));
+    auto* currentNode = m_currentNode.get();
+    if (!currentNode)
+        return;
+    m_leafTextNode = Text::create(currentNode->document(), String { emptyString() });
+    currentNode->parserAppendChild(*m_leafTextNode);
 }
 
 bool XMLDocumentParser::updateLeafTextNode()
@@ -166,10 +169,10 @@ bool XMLDocumentParser::updateLeafTextNode()
     auto text = String::fromUTF8(borrow(m_bufferedText)->span());
     if (isXHTMLDocument()) {
         StringBuilder buffer;
-        protect(m_leafTextNode)->parserAppendData(text, buffer);
+        m_leafTextNode->parserAppendData(text, buffer);
     } else {
         // This operation might fire mutation event, see below.
-        protect(m_leafTextNode)->appendData(text);
+        m_leafTextNode->appendData(text);
     }
     m_bufferedText = { };
 
@@ -220,15 +223,15 @@ void XMLDocumentParser::end()
     if (isParsing())
         prepareToStopParsing();
 
-    Ref document = *this->document();
-    document->setReadyState(Document::ReadyState::Interactive);
+    auto& document = *this->document();
+    document.setReadyState(Document::ReadyState::Interactive);
 
     // Setting the ready state above dispatches readystatechange, which can run arbitrary scripts.
     if (isDetached())
         return;
 
     clearCurrentNodeStack();
-    document->finishedParsing();
+    document.finishedParsing();
 }
 
 void XMLDocumentParser::finish()
@@ -276,7 +279,7 @@ void XMLDocumentParser::executeScriptsWaitingForStylesheets()
 {
     ASSERT(!isDetached());
 
-    RefPtr document = this->document();
+    auto* document = this->document();
     if (document->styleScope().hasPendingSheets())
         return;
 
@@ -316,10 +319,11 @@ static XMLParsingNamespaces findXMLParsingNamespaces(Element* contextElement)
 
     result.defaultNamespace = contextElement->lookupNamespaceURI(nullAtom());
 
-    for (Ref element : lineageOfType<Element>(*contextElement)) {
-        if (!element->hasAttributes())
+    for (auto& element : lineageOfType<Element>(*contextElement)) {
+        if (!element.hasAttributes())
             continue;
-        for (auto& attribute : element->attributes()) {
+        Ref elementData = *element.elementData();
+        for (auto& attribute : elementData->attributes()) {
             if (attribute.prefix() == xmlnsAtom())
                 result.prefixNamespaces.set(attribute.localName(), attribute.value());
         }
@@ -337,7 +341,7 @@ bool XMLDocumentParser::parseDocumentFragment(const String& chunk, DocumentFragm
     // http://www.whatwg.org/specs/web-apps/current-work/multipage/the-xhtml-syntax.html#xml-fragment-parsing-algorithm
     // For now we have a hack for script/style innerHTML support:
     if (contextElement && (contextElement->hasLocalName(HTMLNames::scriptTag->localName()) || contextElement->hasLocalName(HTMLNames::styleTag->localName()))) {
-        fragment.parserAppendChild(protect(fragment.document())->createTextNode(String { chunk }));
+        fragment.parserAppendChild(fragment.document().createTextNode(String { chunk }));
         return true;
     }
 

@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "DataTransfer.h"
 #include "StaticRange.h"
 #include "UIEvent.h"
 
@@ -36,40 +37,49 @@ class WindowProxy;
 enum class IsInputMethodComposing : bool { No, Yes };
 
 class InputEvent final : public UIEvent {
-    WTF_MAKE_TZONE_ALLOCATED(InputEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(InputEvent);
 public:
     struct Init : UIEventInit {
         String data;
         bool isComposing { false }; // input method
         String inputType;
-        Vector<Ref<StaticRange>> targetRanges;
+        Vector<GCPersistent<StaticRange>> targetRanges;
     };
 
     virtual ~InputEvent();
 
-    NODELETE static Ref<InputEvent> create(const AtomString& eventType, const String& inputType, IsCancelable, RefPtr<WindowProxy>&& view,
-        const String& data, RefPtr<DataTransfer>&&, const Vector<Ref<StaticRange>>& targetRanges, int detail, IsInputMethodComposing);
+    NODELETE static InputEvent& create(const AtomString& eventType, const String& inputType, IsCancelable, RefPtr<WindowProxy>&& view,
+        const String& data, DataTransfer*, std::span<StaticRange* const> targetRanges, int detail, IsInputMethodComposing);
 
-    static Ref<InputEvent> create(const AtomString& type, const Init& initializer)
+    static InputEvent& create(const AtomString& type, const Init& initializer)
     {
-        return adoptRef(*new InputEvent(type, initializer));
+        return *new InputEvent(type, initializer);
     }
 
     const String& inputType() const LIFETIME_BOUND { return m_inputType; }
     const String& data() const LIFETIME_BOUND { return m_data; }
     NODELETE DataTransfer* dataTransfer() const;
-    const Vector<Ref<StaticRange>>& getTargetRanges() LIFETIME_BOUND { return m_targetRanges; }
+    Vector<GCPersistent<StaticRange>> getTargetRanges() const { return m_targetRanges.toPersistentVector(); }
     bool isInputMethodComposing() const { return m_isInputMethodComposing; }
+
+    template<typename Visitor> void visitGCMembers(Visitor& visitor) const
+    {
+        static_assert(GCMemberTraits<StaticRange>::kind == GCMemberKind::GCAllocated);
+        static_assert(GCMemberTraits<DataTransfer>::kind == GCMemberKind::GCAllocated);
+        UIEvent::visitGCMembers(visitor);
+        m_dataTransfer.visit(visitor, *this);
+        m_targetRanges.visit(visitor, *this);
+    }
 
 private:
     InputEvent(const AtomString& eventType, const String& inputType, IsCancelable, RefPtr<WindowProxy>&&,
-        const String& data, RefPtr<DataTransfer>&&, const Vector<Ref<StaticRange>>& targetRanges, int detail, IsInputMethodComposing);
+        const String& data, DataTransfer*, std::span<StaticRange* const> targetRanges, int detail, IsInputMethodComposing);
     InputEvent(const AtomString& eventType, const Init&);
 
     String m_inputType;
     String m_data;
-    const RefPtr<DataTransfer> m_dataTransfer;
-    Vector<Ref<StaticRange>> m_targetRanges;
+    GCMember<DataTransfer> m_dataTransfer;
+    GCMemberVector<StaticRange> m_targetRanges;
     bool m_isInputMethodComposing;
 };
 

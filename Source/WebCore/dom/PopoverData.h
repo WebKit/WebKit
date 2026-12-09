@@ -69,22 +69,23 @@ public:
     void setCloseWatcher(RefPtr<CloseWatcher>&& closeWatcher) { m_closeWatcher = WTF::move(closeWatcher); }
 
     class ScopedStartShowingOrHiding {
+        WTF_FORBID_HEAP_ALLOCATION;
     public:
     explicit ScopedStartShowingOrHiding(Element& popover)
         : m_popover(popover)
         , m_wasSet(popover.popoverData()->m_isHidingOrShowingPopover)
     {
-        m_popover->popoverData()->m_isHidingOrShowingPopover = true;
+        m_popover.popoverData()->m_isHidingOrShowingPopover = true;
     }
     ~ScopedStartShowingOrHiding()
     {
-        if (!m_wasSet && m_popover->popoverData())
-            m_popover->popoverData()->m_isHidingOrShowingPopover = false;
+        if (!m_wasSet && m_popover.popoverData())
+            m_popover.popoverData()->m_isHidingOrShowingPopover = false;
     }
     bool wasShowingOrHiding() const { return m_wasSet; }
 
     private:
-        const Ref<Element> m_popover;
+        Element& m_popover;
         bool m_wasSet;
     };
 
@@ -98,16 +99,16 @@ public:
     private:
         explicit PopoverCloseWatcherEventListener(HTMLElement&);
 
-        WeakPtr<HTMLElement, WeakPtrImplWithEventTargetData> m_popover;
+        GCWeak<HTMLElement, WeakPtrImplWithEventTargetData> m_popover;
     };
 
 private:
     PopoverState m_popoverState { PopoverState::None };
     PopoverVisibilityState m_visibilityState { PopoverVisibilityState::Hidden };
-    WeakPtr<Element, WeakPtrImplWithEventTargetData> m_previouslyFocusedElement;
+    GCWeak<Element, WeakPtrImplWithEventTargetData> m_previouslyFocusedElement;
     const RefPtr<ToggleEventTask> m_toggleEventTask;
-    WeakPtr<HTMLElement, WeakPtrImplWithEventTargetData> m_invoker;
-    WeakPtr<HTMLElement, WeakPtrImplWithEventTargetData> m_hintStackParent;
+    GCWeak<HTMLElement, WeakPtrImplWithEventTargetData> m_invoker;
+    GCWeak<HTMLElement, WeakPtrImplWithEventTargetData> m_hintStackParent;
     bool m_isHidingOrShowingPopover = false;
     bool m_showingAsHint = false;
     RefPtr<CloseWatcher> m_closeWatcher;

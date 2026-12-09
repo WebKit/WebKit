@@ -23,6 +23,7 @@
 #include "SVGLineElement.h"
 
 #include "ContainerNodeInlines.h"
+#include "JSSVGLineElement.h"
 #include "LegacyRenderSVGResource.h"
 #include "LegacyRenderSVGShape.h"
 #include "NodeName.h"
@@ -35,7 +36,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGLineElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(SVGLineElement);
 
 inline SVGLineElement::SVGLineElement(const QualifiedName& tagName, Document& document)
     : SVGGeometryElement(tagName, document, PropertyRegistry::singleton())
@@ -52,9 +53,9 @@ inline SVGLineElement::SVGLineElement(const QualifiedName& tagName, Document& do
     }
 }
 
-Ref<SVGLineElement> SVGLineElement::create(const QualifiedName& tagName, Document& document)
+SVGLineElement& SVGLineElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new SVGLineElement(tagName, document));
+    return *new SVGLineElement(tagName, document);
 }
 
 void SVGLineElement::attributeChanged(const QualifiedName& name, const AtomString& oldValue, const AtomString& newValue, AttributeModificationReason attributeModificationReason)

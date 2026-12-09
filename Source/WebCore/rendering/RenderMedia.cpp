@@ -57,7 +57,7 @@ void RenderMedia::layout()
     LayoutSize oldSize = borderBoxSize();
     RenderImage::layout();
     if (oldSize != borderBoxSize())
-        protect(mediaElement())->layoutSizeChanged();
+        mediaElement().layoutSizeChanged();
 }
 
 } // namespace WebCore

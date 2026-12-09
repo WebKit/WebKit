@@ -51,10 +51,10 @@ void InsertNestedListCommand::doApply()
     if (endingSelection().isNoneOrOrphaned() || !endingSelection().isContentRichlyEditable())
         return;
 
-    if (RefPtr enclosingItem = enclosingElementWithTag(endingSelection().visibleStart().deepEquivalent(), HTMLNames::liTag)) {
-        auto newListItem = HTMLLIElement::create(document());
-        insertNodeAfter(newListItem.copyRef(), *enclosingItem);
-        setEndingSelection({ Position { newListItem.ptr(), Position::PositionIsBeforeChildren }, Affinity::Downstream });
+    if (auto* enclosingItem = enclosingElementWithTag(endingSelection().visibleStart().deepEquivalent(), HTMLNames::liTag)) {
+        auto& newListItem = HTMLLIElement::create(document());
+        insertNodeAfter(newListItem, *enclosingItem);
+        setEndingSelection({ Position { &newListItem, Position::PositionIsBeforeChildren }, Affinity::Downstream });
 
         auto commandType = m_type == Type::OrderedList ? IncreaseSelectionListLevelCommand::Type::OrderedList : IncreaseSelectionListLevelCommand::Type::UnorderedList;
         applyCommandToComposite(IncreaseSelectionListLevelCommand::create(document(), commandType));

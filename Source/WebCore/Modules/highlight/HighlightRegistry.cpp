@@ -28,6 +28,7 @@
 
 #include "Document.h"
 #include "FloatRect.h"
+#include "GCRootedContainers.h"
 #include "HighlightHitResult.h"
 #include "HighlightsFromPointOptions.h"
 #include "IDLTypes.h"
@@ -42,12 +43,17 @@
 #include <wtf/Borrow.h>
 
 namespace WebCore {
-    
+
+HighlightRegistry::HighlightRegistry(Document& document)
+    : m_document(document)
+{
+}
+
 void HighlightRegistry::initializeMapLike(DOMMapAdapter& map)
 {
     for (auto& [name, highlight] : m_map) {
-        Ref protectedHighlight = highlight;
-        map.set<IDLDOMString, IDLInterface<Highlight>>(name, protectedHighlight.get());
+        auto& protectedHighlight = highlightFromMapValue(highlight);
+        map.set<IDLDOMString, IDLGCInterface<Highlight>>(name, protectedHighlight);
     }
 }
 
@@ -57,11 +63,11 @@ Vector<HighlightHitResult> HighlightRegistry::highlightsFromPoint(Document& docu
 
     FloatPoint point { x, y };
 
-    auto reachableGivenShadowRoots = [&](const Ref<Node>& node) {
-        for (RefPtr shadowRoot = node->containingShadowRoot(); shadowRoot;) {
-            if (!options.shadowRoots.containsIf([&](auto& allowed) { return allowed.ptr() == shadowRoot.get(); }))
+    auto reachableGivenShadowRoots = [&](const Node& node) {
+        for (auto* shadowRoot = node.containingShadowRoot(); shadowRoot;) {
+            if (!options.shadowRoots.containsIf([&](auto& allowed) { return allowed.get() == shadowRoot; }))
                 return false;
-            RefPtr host = shadowRoot->host();
+            auto* host = shadowRoot->host();
             shadowRoot = host ? host->containingShadowRoot() : nullptr;
         }
         return true;
@@ -70,41 +76,41 @@ Vector<HighlightHitResult> HighlightRegistry::highlightsFromPoint(Document& docu
     struct HitCandidate {
         int priority { 0 };
         size_t registrationIndex { 0 };
-        Vector<Ref<AbstractRange>> ranges;
-        RefPtr<Highlight> highlight;
+        Vector<GCPersistent<AbstractRange>> ranges;
+        GCPersistent<Highlight> highlight;
     };
     Vector<HitCandidate> candidates;
 
     size_t index = 0;
     for (auto& entry : m_map) {
-        Ref highlight = entry.value;
-        Vector<Ref<AbstractRange>> matchingRanges;
-        auto highlightRanges = highlight->highlightRanges();
+        auto& highlight = highlightFromMapValue(entry.value);
+        Vector<GCPersistent<AbstractRange>> matchingRanges;
+        auto highlightRanges = highlight.highlightRanges();
         for (auto& highlightRange : borrow(highlightRanges)) {
-            Ref abstractRange = highlightRange->range();
-            if (abstractRange->collapsed())
+            auto* abstractRange = highlightRange->range();
+            if (!abstractRange || abstractRange->collapsed())
                 continue;
 
-            Ref startContainer = abstractRange->startContainer();
-            if (&startContainer->document() != &document)
+            auto& startContainer = abstractRange->startContainer();
+            if (&startContainer.document() != &document)
                 continue;
 
             if (!reachableGivenShadowRoots(startContainer))
                 continue;
 
-            if (RefPtr staticRange = dynamicDowncast<StaticRange>(abstractRange.get()); staticRange && !staticRange->computeValidity())
+            if (auto* staticRange = dynamicDowncast<StaticRange>(abstractRange); staticRange && !staticRange->computeValidity())
                 continue;
 
-            for (auto& rect : RenderObject::clientTextRects(makeSimpleRange(abstractRange))) {
+            for (auto& rect : RenderObject::clientTextRects(makeSimpleRange(*abstractRange))) {
                 if (rect.contains(point)) {
-                    matchingRanges.append(WTF::move(abstractRange));
+                    matchingRanges.append(abstractRange);
                     break;
                 }
             }
         }
 
         if (!matchingRanges.isEmpty())
-            candidates.append({ highlight->priority(), index, WTF::move(matchingRanges), WTF::move(highlight) });
+            candidates.append({ highlight.priority(), index, WTF::move(matchingRanges), highlight });
         ++index;
     }
 
@@ -119,27 +125,48 @@ Vector<HighlightHitResult> HighlightRegistry::highlightsFromPoint(Document& docu
     });
 }
 
-void HighlightRegistry::setFromMapLike(AtomString&& key, Ref<Highlight>&& value)
+void HighlightRegistry::setFromMapLike(AtomString&& key, Highlight& highlight)
 {
-    if (RefPtr previousHighlight = m_map.get(key))
+    if (auto* previousHighlight = m_map.get(key))
         previousHighlight->repaint();
 
-    auto addResult = m_map.set(WTF::move(key), WTF::move(value));
-    Ref<Highlight> highlight = addResult.iterator->value;
-    highlight->setAllRangesNeedPositionUpdate();
-    highlight->repaint();
+    {
+        Locker locker { m_mapLock };
+        m_map.set(WTF::move(key), &highlight);
+    }
+    if (auto* document = m_document.get())
+        nodeWriteBarrier(*document);
+    highlight.setAllRangesNeedPositionUpdate();
+    highlight.repaint();
 }
 
 void HighlightRegistry::clear()
 {
-    auto map = std::exchange(m_map, { });
-    for (auto& highlight : map.values())
+    GCRootedVector<Highlight*> highlights;
+    {
+        Locker locker { m_mapLock };
+        highlights.reserveInitialCapacity(m_map.size());
+        for (auto* highlight : m_map.values())
+            highlights.append(highlight);
+        m_map.clear();
+    }
+    for (auto* highlight : highlights)
         highlight->clearFromSetLike();
+}
+
+void HighlightRegistry::clearForDocumentDestruction()
+{
+    Locker locker { m_mapLock };
+    m_map.clear();
 }
 
 bool HighlightRegistry::remove(const AtomString& key)
 {
-    auto highlight = m_map.take(key);
+    Highlight* highlight = nullptr;
+    {
+        Locker locker { m_mapLock };
+        highlight = m_map.take(key);
+    }
     if (!highlight)
         return false;
 
@@ -156,7 +183,7 @@ void HighlightRegistry::setHighlightVisibility(HighlightVisibility highlightVisi
     m_highlightVisibility = highlightVisibility;
     
     for (auto& highlight : m_map)
-        protect(highlight.value)->repaint();
+        highlight.value->repaint();
 }
 #endif
 
@@ -166,15 +193,14 @@ static const AtomString& annotationHighlightKey()
     return key.get();
 }
 
-void HighlightRegistry::addAnnotationHighlightWithRange(Ref<StaticRange>&& valueMoveIn)
+void HighlightRegistry::addAnnotationHighlightWithRange(StaticRange& value)
 {
-    const Ref value = WTF::move(valueMoveIn);
     auto& key = annotationHighlightKey();
-    if (RefPtr highlight = m_map.get(key)) {
+    if (auto* highlight = m_map.get(key)) {
         highlight->addToSetLike(value);
         return;
     }
-    setFromMapLike(AtomString { key }, Highlight::create({ std::ref<AbstractRange>(value.get()) }));
+    setFromMapLike(AtomString { key }, Highlight::create(FixedVector<GCPersistent<AbstractRange>> { GCPersistent<AbstractRange> { value } }));
 }
 
 }

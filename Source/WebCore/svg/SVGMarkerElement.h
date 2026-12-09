@@ -29,8 +29,7 @@
 namespace WebCore {
 
 class SVGMarkerElement final : public SVGElement, public SVGFitToViewBox {
-    WTF_MAKE_TZONE_ALLOCATED(SVGMarkerElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGMarkerElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGMarkerElement);
 public:
     // Forward declare enumerations in the W3C naming scheme, for IDL generation.
     enum {
@@ -46,7 +45,7 @@ public:
         SVG_MARKER_ORIENT_AUTO_START_REVERSE = SVGMarkerOrientAutoStartReverse
     };
 
-    static Ref<SVGMarkerElement> create(const QualifiedName&, Document&);
+    static SVGMarkerElement& create(const QualifiedName&, Document&);
 
     AffineTransform viewBoxToViewTransform(float viewWidth, float viewHeight) const;
 

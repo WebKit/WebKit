@@ -26,11 +26,12 @@
 #include "config.h"
 #include "MediaQueryListEvent.h"
 
+#include "JSMediaQueryListEvent.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(MediaQueryListEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(MediaQueryListEvent);
 
 MediaQueryListEvent::MediaQueryListEvent(const AtomString& type, const String& media, bool matches)
     : Event(EventInterfaceType::MediaQueryListEvent, type, CanBubble::No, IsCancelable::No)
@@ -46,14 +47,14 @@ MediaQueryListEvent::MediaQueryListEvent(const AtomString& type, Init&& init, Is
 {
 }
 
-Ref<MediaQueryListEvent> MediaQueryListEvent::create(const AtomString& type, const String& media, bool matches)
+MediaQueryListEvent& MediaQueryListEvent::create(const AtomString& type, const String& media, bool matches)
 {
-    return adoptRef(*new MediaQueryListEvent(type, media, matches));
+    return *new MediaQueryListEvent(type, media, matches);
 }
 
-Ref<MediaQueryListEvent> MediaQueryListEvent::create(const AtomString& type, Init&& init, IsTrusted isTrusted)
+MediaQueryListEvent& MediaQueryListEvent::create(const AtomString& type, Init&& init, IsTrusted isTrusted)
 {
-    return adoptRef(*new MediaQueryListEvent(type, WTF::move(init), isTrusted));
+    return *new MediaQueryListEvent(type, WTF::move(init), isTrusted);
 }
 
 } // namespace WebCore

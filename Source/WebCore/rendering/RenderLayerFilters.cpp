@@ -90,14 +90,14 @@ void RenderLayerFilters::updateReferenceFilterClients(const Style::Filter& filte
                 CheckedPtr layer = m_layer.get();
                 if (!layer)
                     return;
-                RefPtr filterElement = protect(layer->renderer().document())->getElementById(filterReference.cachedFragment);
+                auto* filterElement = WTF::getPtr(layer->renderer().document().getElementById(filterReference.cachedFragment));
                 if (!filterElement)
                     return;
                 CheckedPtr renderer = dynamicDowncast<LegacyRenderSVGResourceFilter>(filterElement->renderer());
                 if (!renderer)
                     return;
                 renderer->addClientRenderLayer(*layer);
-                m_internalSVGReferences.append(filterElement.releaseNonNull());
+                m_internalSVGReferences.append(filterElement);
             },
             []<CSSValueID C, typename T>(const FunctionNotation<C, T>&) { }
         );

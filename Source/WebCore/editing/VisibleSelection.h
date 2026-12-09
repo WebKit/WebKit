@@ -100,7 +100,7 @@ public:
     bool isNoneOrOrphaned() const { return isNone() || start().isOrphan() || end().isOrphan(); }
     NODELETE bool isOrphan() const;
 
-    NODELETE RefPtr<Document> document() const;
+    NODELETE Document* document() const;
 
     bool isBaseFirst() const { return m_anchorIsFirst; }
 

@@ -244,7 +244,7 @@ void WebPage::getPlatformEditorState(LocalFrame& frame, EditorState& result) con
         clipAndMapSelectionClipRectsForSubframe(frame, result);
 
     result.canEnableAutomaticSpellingCorrection = result.isContentEditable && protect(frame.editor())->canEnableAutomaticSpellingCorrection();
-    RefPtr document = frame.document();
+    auto* document = frame.document();
     result.inputMethodUsesCorrectKeyEventOrder = frame.settings().inputMethodUsesCorrectKeyEventOrder() || (document && document->quirks().inputMethodUsesCorrectKeyEventOrder());
     result.inputMethodMustUseCompositionEvents = document && document->quirks().inputMethodMustUseCompositionEvents();
 
@@ -638,7 +638,7 @@ static RefPtr<LocalFrame> frameForFirstMouseHitTest(Page& page, std::optional<Fr
 
 static std::optional<RemoteUserInputEventData> remoteUserInputEventDataForHitInRemoteFrame(const HitTestResult& hitResult, const WebMouseEvent& event)
 {
-    RefPtr remoteFrame = dynamicDowncast<RemoteFrame>(EventHandler::subframeForTargetNode(protect(hitResult.targetNode()).get()));
+    RefPtr remoteFrame = dynamicDowncast<RemoteFrame>(EventHandler::subframeForTargetNode(hitResult.targetNode()));
     if (!remoteFrame)
         return std::nullopt;
     RefPtr remoteFrameView = remoteFrame->view();
@@ -876,7 +876,7 @@ void WebPage::performImmediateActionHitTestAtLocation(WebCore::FrameIdentifier f
     auto immediateActionResult = makeWebHitTestResultData(hitTestResult, false);
 
     // The UI process will hit-test again in the remote frame's process, so this one must not act on the hit test.
-    auto subframe = EventHandler::subframeForTargetNode(protect(hitTestResult.targetNode()).get());
+    auto subframe = EventHandler::subframeForTargetNode(hitTestResult.targetNode());
     if (RefPtr remoteFrame = dynamicDowncast<RemoteFrame>(subframe)) {
         if (RefPtr remoteFrameView = remoteFrame->view()) {
             return completionHandler(RemoteUserInputEventData {
@@ -888,7 +888,7 @@ void WebPage::performImmediateActionHitTestAtLocation(WebCore::FrameIdentifier f
 
     bool immediateActionHitTestPreventsDefault = false;
 
-    RefPtr element = hitTestResult.targetElement();
+    auto* element = hitTestResult.targetElement();
 
     localCurrentFrame->eventHandler().setImmediateActionStage(ImmediateActionStage::PerformedHitTest);
     if (element)
@@ -902,7 +902,7 @@ void WebPage::performImmediateActionHitTestAtLocation(WebCore::FrameIdentifier f
     };
 
     URL absoluteLinkURL = hitTestResult.absoluteLinkURL();
-    if (auto urlElement = RefPtr { hitTestResult.URLElement() }; !absoluteLinkURL.isEmpty() && urlElement) {
+    if (auto* urlElement = hitTestResult.URLElement(); !absoluteLinkURL.isEmpty() && urlElement) {
         auto elementRange = makeRangeSelectingNodeContents(*urlElement);
         immediateActionResult.linkTextIndicator = TextIndicator::createWithRange(elementRange, indicatorOptions(elementRange), TextIndicatorPresentationTransition::FadeIn);
     }
@@ -910,7 +910,7 @@ void WebPage::performImmediateActionHitTestAtLocation(WebCore::FrameIdentifier f
     if (auto lookupResult = lookupTextAtLocation(frameID, locationInViewCoordinates)) {
         auto lookupRange = WTF::move(*lookupResult);
         immediateActionResult.lookupText = plainText(lookupRange);
-        if (RefPtr node = hitTestResult.innerNode()) {
+        if (auto* node = hitTestResult.innerNode()) {
             if (RefPtr frame = node->document().frame())
                 immediateActionResult.dictionaryPopupInfo = dictionaryPopupInfoForRange(*frame, lookupRange, TextIndicatorPresentationTransition::FadeIn);
         }
@@ -950,11 +950,11 @@ void WebPage::performImmediateActionHitTestAtLocation(WebCore::FrameIdentifier f
     }
 
 #if ENABLE(PDF_PLUGIN)
-    if (RefPtr embedOrObject = dynamicDowncast<HTMLPlugInElement>(element)) {
+    if (auto* embedOrObject = dynamicDowncast<HTMLPlugInElement>(element)) {
         if (RefPtr pluginView = downcast<PluginView>(embedOrObject->pluginWidget())) {
             if (pluginView->performImmediateActionHitTestAtLocation(locationInViewCoordinates, immediateActionResult)) {
                 // FIXME (144030): Focus does not seem to get set to the PDF when invoking the menu.
-                RefPtr pluginDocument = dynamicDowncast<PluginDocument>(element->document());
+                auto* pluginDocument = dynamicDowncast<PluginDocument>(element->document());
                 auto shouldFocusPluginDocument = [&pluginDocument, &immediateActionResult] {
                     if (!pluginDocument)
                         return false;
@@ -962,7 +962,7 @@ void WebPage::performImmediateActionHitTestAtLocation(WebCore::FrameIdentifier f
                 }();
 
                 if (shouldFocusPluginDocument)
-                    pluginDocument->setFocusedElement(element.get());
+                    pluginDocument->setFocusedElement(element);
             }
         }
     }

@@ -30,6 +30,7 @@
 
 #include "AudioTrackList.h"
 #include "DOMWrapperWorld.h"
+#include "GCRootedMalloc.h"
 #include "HTMLMediaElement.h"
 #include "LocalizedStrings.h"
 #include "MediaSelectionOption.h"
@@ -269,30 +270,32 @@ MediaSelectionOption CaptionUserPreferences::mediaSelectionOptionForTrack(const 
     return { mediaType, displayNameForTrack(track), legibleType, track.validBCP47Language() };
 }
     
-Vector<Ref<TextTrack>> CaptionUserPreferences::sortedTrackListForMenu(TextTrackList* trackList, HashSet<TextTrack::Kind> kinds)
+Vector<GCPersistent<TextTrack>> CaptionUserPreferences::sortedTrackListForMenu(TextTrackList* trackList, HashSet<TextTrack::Kind> kinds)
 {
     ASSERT(trackList);
 
-    Vector<Ref<TextTrack>> tracksForMenu;
+    GCRootedVector<TextTrack*> tracksForMenu;
 
     for (unsigned i = 0, length = trackList->length(); i < length; ++i) {
-        Ref track = *trackList->item(i);
-        if (kinds.contains(track->kind()))
-            tracksForMenu.append(WTF::move(track));
+        auto& track = *trackList->item(i);
+        if (kinds.contains(track.kind()))
+            tracksForMenu.append(&track);
     }
 
     Collator collator;
 
-    std::ranges::sort(tracksForMenu, [&](auto& a, auto& b) {
-        return collator.collate(trackDisplayName(a.get()), trackDisplayName(b.get())) < 0;
+    std::ranges::sort(tracksForMenu, [&](auto* a, auto* b) {
+        return collator.collate(trackDisplayName(*a), trackDisplayName(*b)) < 0;
     });
 
     if (kinds.contains(TextTrack::Kind::Subtitles) || kinds.contains(TextTrack::Kind::Captions) || kinds.contains(TextTrack::Kind::Descriptions)) {
-        tracksForMenu.insert(0, TextTrack::captionMenuOffItemSingleton());
-        tracksForMenu.insert(1, TextTrack::captionMenuAutomaticItemSingleton());
+        tracksForMenu.insert(0, &TextTrack::captionMenuOffItemSingleton());
+        tracksForMenu.insert(1, &TextTrack::captionMenuAutomaticItemSingleton());
     }
 
-    return tracksForMenu;
+    return WTF::map(tracksForMenu, [](auto* track) {
+        return GCPersistent { *track };
+    });
 }
 
 static String trackDisplayName(const AudioTrack& track)
@@ -314,28 +317,30 @@ MediaSelectionOption CaptionUserPreferences::mediaSelectionOptionForTrack(const 
     return { MediaSelectionOption::MediaType::Audio, displayNameForTrack(track), MediaSelectionOption::LegibleType::Regular, track.validBCP47Language() };
 }
 
-Vector<Ref<AudioTrack>> CaptionUserPreferences::sortedTrackListForMenu(AudioTrackList* trackList)
+Vector<GCPersistent<AudioTrack>> CaptionUserPreferences::sortedTrackListForMenu(AudioTrackList* trackList)
 {
     ASSERT(trackList);
 
-    Vector<Ref<AudioTrack>> tracksForMenu;
+    GCRootedVector<AudioTrack*> tracksForMenu;
 
     for (unsigned i = 0, length = trackList->length(); i < length; ++i)
-        tracksForMenu.append(Ref { trackList->item(i) });
+        tracksForMenu.append(&trackList->item(i));
 
     Collator collator;
 
-    std::ranges::sort(tracksForMenu, [&](auto& a, auto& b) {
-        return collator.collate(trackDisplayName(a.get()), trackDisplayName(b.get())) < 0;
+    std::ranges::sort(tracksForMenu, [&](auto* a, auto* b) {
+        return collator.collate(trackDisplayName(*a), trackDisplayName(*b)) < 0;
     });
 
-    return tracksForMenu;
+    return WTF::map(tracksForMenu, [](auto* track) {
+        return GCPersistent { *track };
+    });
 }
 
 int CaptionUserPreferences::textTrackSelectionScore(TextTrack& track, HTMLMediaElement& mediaElement) const
 {
-    RefPtr firstEnabledAudioTrack = mediaElement.audioTracks() ? mediaElement.audioTracks()->firstEnabled() : nullptr;
-    return textTrackSelectionScore(track, captionDisplayMode(), firstEnabledAudioTrack.get());
+    auto* firstEnabledAudioTrack = mediaElement.audioTracks() ? mediaElement.audioTracks()->firstEnabled() : nullptr;
+    return textTrackSelectionScore(track, captionDisplayMode(), firstEnabledAudioTrack);
 }
 
 int CaptionUserPreferences::textTrackSelectionScore(TextTrack& track, CaptionDisplayMode displayMode, AudioTrack* enabledAudioTrack) const
@@ -445,16 +450,16 @@ int CaptionUserPreferences::textTrackLanguageSelectionScore(TextTrack& track, co
     return (preferredLanguages.size() + bonus - languageMatchIndex) * 10;
 }
 
-RefPtr<TextTrack> CaptionUserPreferences::bestTextTrackToEnable(const TextTrackList& trackList) const
+TextTrack* CaptionUserPreferences::bestTextTrackToEnable(const TextTrackList& trackList) const
 {
-    RefPtr<TextTrack> best;
+    TextTrack* best = nullptr;
     int bestScore = 0;
     for (unsigned i = 0, length = trackList.length(); i < length; ++i) {
-        Ref track = *trackList.item(i);
+        auto& track = *trackList.item(i);
         int score = textTrackSelectionScore(track, CaptionDisplayMode::AlwaysOn);
         if (score > bestScore) {
             bestScore = score;
-            best = track.ptr();
+            best = &track;
         }
     }
     return best;

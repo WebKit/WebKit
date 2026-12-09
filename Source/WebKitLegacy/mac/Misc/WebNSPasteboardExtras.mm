@@ -232,7 +232,7 @@ static NSArray *writableTypesForImageWithArchive()
             [self setData:[image TIFFRepresentation] forType:WebCore::legacyTIFFPasteboardTypeSingleton()];
         else if (source && element) {
             auto result = [&] -> std::optional<std::pair<Ref<WebCore::CachedImage>, WebCore::ImageDrawDescriptor>> {
-                RefPtr coreElement = core(element);
+                auto* coreElement = core(element);
                 if (!coreElement)
                     return std::nullopt;
                 CheckedPtr renderImage = dynamicDowncast<WebCore::RenderImage>(coreElement->renderer());
@@ -276,8 +276,8 @@ static NSArray *writableTypesForImageWithArchive()
 
     RetainPtr<NSString> extension = @"";
     RetainPtr<NSMutableArray> types = adoptNS([[NSMutableArray alloc] initWithObjects:WebCore::legacyFilesPromisePasteboardTypeSingleton(), nil]);
-    RefPtr coreElement = core(element);
-    RetainPtr originIdentifier = protect(coreElement->document())->originIdentifierForPasteboard().createNSString();
+    auto* coreElement = core(element);
+    RetainPtr originIdentifier = coreElement->document().originIdentifierForPasteboard().createNSString();
     RetainPtr<NSData> customDataBuffer;
     if (originIdentifier.get().length) {
         [types addObject:@(WebCore::PasteboardCustomData::cocoaType().characters())];

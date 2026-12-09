@@ -1,0 +1,11 @@
+A GC object that holds a refcounted node (an event's target, a querySelectorAll() result) must report the node's current opaque root in every collection, Eden ones included. The nodes below have no JS wrapper while the holders become old. Each one is then moved to a new tree whose root has an expando, and only Eden collections run: no store to the holder happens, so only the revisit of its refcounted members keeps the new tree's wrappers alive.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS lostEventTargetTrees is 0
+PASS lostNodeListTrees is 0
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

@@ -25,6 +25,7 @@
 #pragma once
 
 #include "EventTarget.h"
+#include "GCWeak.h"
 #include "SecurityOrigin.h"
 #include <wtf/RefCountedAndCanMakeWeakPtr.h>
 #include <wtf/Vector.h>
@@ -83,7 +84,7 @@ private:
     bool m_shouldFilterICECandidates { true };
 
     LogCallback m_callback;
-    WeakPtr<Document, WeakPtrImplWithEventTargetData> m_gatheringLogsDocument;
+    GCWeak<Document, WeakPtrImplWithEventTargetData> m_gatheringLogsDocument;
 #if USE(LIBWEBRTC)
     std::unique_ptr<LibWebRTCLogSink> m_logSink;
 #endif

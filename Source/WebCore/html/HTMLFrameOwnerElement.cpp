@@ -42,8 +42,6 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLFrameOwnerElement);
-
 HTMLFrameOwnerElement::HTMLFrameOwnerElement(const QualifiedName& tagName, Document& document, OptionSet<TypeFlag> constructionType)
     : HTMLElement(tagName, document, constructionType)
 {
@@ -82,8 +80,8 @@ void HTMLFrameOwnerElement::clearContentFrame()
 void HTMLFrameOwnerElement::disconnectContentFrame()
 {
     if (RefPtr frame = m_contentFrame.get()) {
-        if (RefPtr innerDocument = contentDocument())
-            innerDocument->willBeDisconnectedFromFrame(protect(document()));
+        if (auto* innerDocument = contentDocument())
+            innerDocument->willBeDisconnectedFromFrame(document());
         frame->frameDetached();
         if (frame == m_contentFrame.get())
             frame->disconnectOwnerElement();
@@ -93,8 +91,12 @@ void HTMLFrameOwnerElement::disconnectContentFrame()
 
 HTMLFrameOwnerElement::~HTMLFrameOwnerElement()
 {
-    if (RefPtr contentFrame = m_contentFrame.get())
-        contentFrame->disconnectOwnerElement();
+    if (m_contentFrame) {
+        deferUntilAfterSweep([contentFrame = m_contentFrame] {
+            if (RefPtr frame = contentFrame)
+                frame->disconnectOwnerElement();
+        });
+    }
 }
 
 Document* HTMLFrameOwnerElement::contentDocument() const
@@ -156,21 +158,21 @@ bool HTMLFrameOwnerElement::isProhibitedSelfReference(const URL& completeURL) co
         RefPtr localContentFrame = dynamicDowncast<LocalFrame>(*contentFrame);
         if (!localContentFrame)
             return false;
-        if (RefPtr contentDocument = localContentFrame->document())
+        if (auto* contentDocument = localContentFrame->document())
             currentFrameURL = contentDocument->url();
     }
 
     // Use creationURL() because url() can be changed via History.replaceState() so it's not reliable.
     return WebCore::isProhibitedSelfReference(completeURL, currentFrameURL, inclusiveAncestorFrames<LocalFrame>(document().frame()), [](const LocalFrame& ancestor) -> URL {
-        RefPtr ancestorDocument = ancestor.document();
+        auto* ancestorDocument = ancestor.document();
         return ancestorDocument ? ancestorDocument->creationURL() : URL { };
     });
 }
 
 bool SubframeLoadingDisabler::canLoadFrame(HTMLFrameOwnerElement& owner)
 {
-    for (RefPtr<ContainerNode> node = owner; node; node = node->parentOrShadowHostNode()) {
-        if (disabledSubtreeRoots().contains(node.get()))
+    for (ContainerNode* node = &owner; node; node = node->parentOrShadowHostNode()) {
+        if (disabledSubtreeRoots().contains(*node))
             return false;
     }
     return true;

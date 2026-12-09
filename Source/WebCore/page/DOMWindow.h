@@ -107,7 +107,7 @@ enum class ReplaceIfNotCompletelyLoaded : bool;
 
 using IntDegrees = int32_t;
 
-class DOMWindow : public RefCounted<DOMWindow>, public EventTarget {
+class DOMWindow : public RefCounted<DOMWindow>, public ScriptWrappableEventTarget {
     WTF_MAKE_TZONE_ALLOCATED(DOMWindow);
 public:
     virtual ~DOMWindow();
@@ -188,7 +188,7 @@ public:
     ExceptionOr<Performance&> performance() const;
     ExceptionOr<void> postMessage(JSC::JSGlobalObject&, LocalDOMWindow& incumbentWindow, JSC::JSValue message, WindowPostMessageOptions&&);
     ExceptionOr<void> postMessage(JSC::JSGlobalObject&, LocalDOMWindow& incumbentWindow, JSC::JSValue message, String&& targetOrigin, Vector<JSC::Strong<JSC::JSObject>>&& transfer);
-    ExceptionOr<Ref<CSSStyleDeclaration>> getComputedStyle(Element&, const String& pseudoElt) const;
+    ExceptionOr<CSSStyleDeclaration&> getComputedStyle(Element&, const String& pseudoElt) const;
     ExceptionOr<RefPtr<WebCore::MediaQueryList>> matchMedia(const String&);
     ExceptionOr<Crypto&> crypto() const;
     ExceptionOr<Scheduler&> scheduler() const;
@@ -209,8 +209,8 @@ public:
     ExceptionOr<RefPtr<CSSRuleList>> getMatchedCSSRules(Element*, const String& pseudoElt, bool authorOnly = true) const;
     ExceptionOr<RefPtr<WebKitPoint>> webkitConvertPointFromPageToNode(Node*, const WebKitPoint*) const;
     ExceptionOr<RefPtr<WebKitPoint>> webkitConvertPointFromNodeToPage(Node*, const WebKitPoint*) const;
-    ExceptionOr<Ref<NodeList>> collectMatchingElementsInFlatTree(Node&, const String& selectors);
-    ExceptionOr<RefPtr<Element>> matchingElementInFlatTree(Node&, const String& selectors);
+    ExceptionOr<NodeList&> collectMatchingElementsInFlatTree(Node&, const String& selectors);
+    ExceptionOr<Element*> matchingElementInFlatTree(Node&, const String& selectors);
     ExceptionOr<Ref<DOMRect>> convertRectToMainFrameCoordinates(const DOMRectInit&);
     ExceptionOr<void> scrollBy(const ScrollToOptions&) const;
     ExceptionOr<void> scrollBy(double x, double y) const;

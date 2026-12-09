@@ -79,8 +79,13 @@ static Ref<JSON::ArrayOf<JSON::Value>> process(const InspectorCanvasProcessedArg
 
 static Ref<JSON::ArrayOf<JSON::Value>> process(InspectorCanvas& inspectorCanvas, const auto& object)
 {
-    using ObjectType = std::remove_cvref_t<decltype(object.get())>;
-    auto processed = InspectorCanvasArgumentProcessor<IDLInterface<ObjectType>>{}(inspectorCanvas, object);
+    using ObjectType = std::remove_pointer_t<std::remove_cvref_t<decltype(object.get())>>;
+    auto processed = [&] {
+        if constexpr (WTF::IsTemplate<std::remove_cvref_t<decltype(object)>, GCPersistent>::value)
+            return InspectorCanvasArgumentProcessor<IDLGCInterface<ObjectType>> { }(inspectorCanvas, object);
+        else
+            return InspectorCanvasArgumentProcessor<IDLInterface<ObjectType>> { }(inspectorCanvas, object);
+    }();
     RELEASE_ASSERT(processed);
     return process(*processed);
 }
@@ -463,27 +468,27 @@ auto InspectorCanvasArgumentProcessor<IDLUint32Array>::operator()(InspectorCanva
 
 // MARK: - Interfaces
 
-auto InspectorCanvasArgumentProcessor<IDLInterface<Element>>::operator()(InspectorCanvas& context, const Ref<Element>&) -> std::optional<InspectorCanvasProcessedArgument>
+auto InspectorCanvasArgumentProcessor<IDLGCInterface<Element>>::operator()(InspectorCanvas& context, Element&) -> std::optional<InspectorCanvasProcessedArgument>
 {
     // Elements are not serializable, so add a string as a placeholder since the actual
     // element cannot be reconstructed in the frontend.
     return {{ context.valueIndexForData("Element"_s), RecordingSwizzleType::None }};
 }
 
-auto InspectorCanvasArgumentProcessor<IDLInterface<HTMLImageElement>>::operator()(InspectorCanvas& context, const Ref<HTMLImageElement>& argument) -> std::optional<InspectorCanvasProcessedArgument>
+auto InspectorCanvasArgumentProcessor<IDLGCInterface<HTMLImageElement>>::operator()(InspectorCanvas& context, HTMLImageElement& argument) -> std::optional<InspectorCanvasProcessedArgument>
 {
-    return {{ context.valueIndexForData(argument), RecordingSwizzleType::Image }};
+    return { { context.valueIndexForData(GCPersistent { argument }), RecordingSwizzleType::Image } };
 }
 
-auto InspectorCanvasArgumentProcessor<IDLInterface<SVGImageElement>>::operator()(InspectorCanvas& context, const Ref<SVGImageElement>&) -> std::optional<InspectorCanvasProcessedArgument>
+auto InspectorCanvasArgumentProcessor<IDLGCInterface<SVGImageElement>>::operator()(InspectorCanvas& context, SVGImageElement&) -> std::optional<InspectorCanvasProcessedArgument>
 {
     // FIXME: To maintain existing behavior for initial specialization adoption, we pretend SVGImageElement goes down the Element path.
     return {{ context.valueIndexForData("Element"_s), RecordingSwizzleType::None }};
 }
 
-auto InspectorCanvasArgumentProcessor<IDLInterface<HTMLCanvasElement>>::operator()(InspectorCanvas& context, const Ref<HTMLCanvasElement>& argument) -> std::optional<InspectorCanvasProcessedArgument>
+auto InspectorCanvasArgumentProcessor<IDLGCInterface<HTMLCanvasElement>>::operator()(InspectorCanvas& context, HTMLCanvasElement& argument) -> std::optional<InspectorCanvasProcessedArgument>
 {
-    return {{ context.valueIndexForData(argument), RecordingSwizzleType::Image }};
+    return { { context.valueIndexForData(GCPersistent { argument }), RecordingSwizzleType::Image } };
 }
 
 auto InspectorCanvasArgumentProcessor<IDLInterface<CSSStyleImageValue>>::operator()(InspectorCanvas& context, const Ref<CSSStyleImageValue>& argument) -> std::optional<InspectorCanvasProcessedArgument>
@@ -532,9 +537,9 @@ auto InspectorCanvasArgumentProcessor<IDLInterface<OffscreenCanvas>>::operator()
 
 #if ENABLE(VIDEO)
 
-auto InspectorCanvasArgumentProcessor<IDLInterface<HTMLVideoElement>>::operator()(InspectorCanvas& context, const Ref<HTMLVideoElement>& argument) -> std::optional<InspectorCanvasProcessedArgument>
+auto InspectorCanvasArgumentProcessor<IDLGCInterface<HTMLVideoElement>>::operator()(InspectorCanvas& context, HTMLVideoElement& argument) -> std::optional<InspectorCanvasProcessedArgument>
 {
-    return {{ context.valueIndexForData(argument), RecordingSwizzleType::Image }};
+    return { { context.valueIndexForData(GCPersistent { argument }), RecordingSwizzleType::Image } };
 }
 
 #endif // ENABLE(VIDEO)

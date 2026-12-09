@@ -93,7 +93,7 @@ public:
     SlotVisitor(Collector&, ASCIICString codeName);
     ~SlotVisitor();
 
-    void append(const ConservativeRoots&) final;
+    JS_EXPORT_PRIVATE void append(const ConservativeRoots&) final;
 
     template<typename T, typename Traits> void append(const WriteBarrierBase<T, Traits>&);
     template<typename T, typename Traits> void appendHidden(const WriteBarrierBase<T, Traits>&);

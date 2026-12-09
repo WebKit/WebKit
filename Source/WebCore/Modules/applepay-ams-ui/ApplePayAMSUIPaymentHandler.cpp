@@ -175,7 +175,7 @@ ExceptionOr<void> ApplePayAMSUIPaymentHandler::complete(Document&, std::optional
 
 ExceptionOr<void> ApplePayAMSUIPaymentHandler::retry(PaymentValidationErrors&&)
 {
-    return show(protect(document()).get());
+    return show(document());
 }
 
 } // namespace WebCore

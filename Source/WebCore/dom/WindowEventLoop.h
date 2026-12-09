@@ -26,7 +26,8 @@
 #pragma once
 
 #include <WebCore/EventLoop.h>
-#include <WebCore/GCReachableRef.h>
+#include <WebCore/GCPersistent.h>
+#include <WebCore/Node.h>
 #include <WebCore/Timer.h>
 #include <wtf/CheckedPtr.h>
 #include <wtf/HashSet.h>
@@ -53,13 +54,14 @@ public:
     virtual ~WindowEventLoop();
 
     void queueMutationObserverCompoundMicrotask();
-    Vector<GCReachableRef<HTMLSlotElement>>& signalSlotList() LIFETIME_BOUND { return m_signalSlotList; }
+    Vector<GCPersistent<HTMLSlotElement>>& signalSlotList() LIFETIME_BOUND { return m_signalSlotList; }
     HashSet<Ref<MutationObserver>>& activeMutationObservers() LIFETIME_BOUND { return m_activeObservers; }
     HashSet<Ref<MutationObserver>>& suspendedMutationObservers() LIFETIME_BOUND { return m_suspendedObservers; }
     void removeMutationObserversForContext(ScriptExecutionContext&);
 
     void addAssociatedContext(ScriptExecutionContext&) final;
     void removeAssociatedContext(ScriptExecutionContext&) final;
+    void removeClearedAssociatedContexts() final;
 
     CustomElementQueue& backupElementQueue();
 
@@ -99,7 +101,7 @@ private:
 
     bool m_mutationObserverCompoundMicrotaskQueuedFlag { false };
     bool m_deliveringMutationRecords { false }; // FIXME: This flag doesn't exist in the spec.
-    Vector<GCReachableRef<HTMLSlotElement>> m_signalSlotList; // https://dom.spec.whatwg.org/#signal-slot-list
+    Vector<GCPersistent<HTMLSlotElement>> m_signalSlotList; // https://dom.spec.whatwg.org/#signal-slot-list
     HashSet<Ref<MutationObserver>> m_activeObservers;
     HashSet<Ref<MutationObserver>> m_suspendedObservers;
 

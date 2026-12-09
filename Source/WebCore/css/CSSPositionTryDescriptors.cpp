@@ -28,12 +28,12 @@
 #include "CSSPositionTryRule.h"
 #include "CSSStyleSheet.h"
 #include "ExceptionOr.h"
+#include "JSCSSPositionTryDescriptors.h"
 #include "StyleDocumentScope.h"
-#include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(CSSPositionTryDescriptors);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(CSSPositionTryDescriptors);
 
 CSSPositionTryDescriptors::CSSPositionTryDescriptors(MutableStyleProperties& propertySet, CSSPositionTryRule& parentRule)
     : PropertySetCSSDescriptors(propertySet, parentRule)

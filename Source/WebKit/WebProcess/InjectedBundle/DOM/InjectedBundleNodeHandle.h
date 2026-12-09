@@ -29,6 +29,7 @@
 #include "ImageOptions.h"
 #include <JavaScriptCore/JSBase.h>
 #include <WebCore/ActiveDOMObject.h>
+#include <WebCore/GCPersistent.h>
 #include <wtf/Forward.h>
 #include <wtf/RefPtr.h>
 #include <wtf/WeakPtr.h>
@@ -97,7 +98,7 @@ private:
     // ActiveDOMObject.
     void stop() final;
 
-    RefPtr<WebCore::Node> m_node;
+    WebCore::GCPersistent<WebCore::Node> m_node;
 };
 
 } // namespace WebKit

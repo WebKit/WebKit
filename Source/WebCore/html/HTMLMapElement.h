@@ -30,21 +30,20 @@ class HTMLImageElement;
 class ImageMap;
 
 class HTMLMapElement final : public HTMLElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLMapElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLMapElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLMapElement);
 public:
-    static Ref<HTMLMapElement> create(Document&);
-    static Ref<HTMLMapElement> create(const QualifiedName&, Document&);
+    static HTMLMapElement& create(Document&);
+    static HTMLMapElement& create(const QualifiedName&, Document&);
     virtual ~HTMLMapElement();
 
     const AtomString& getName() const LIFETIME_BOUND { return m_name; }
 
-    RefPtr<HTMLImageElement> imageElement();
+    HTMLImageElement* imageElement();
     void areasChanged();
     // The images using this map share the instance.
     ImageMap& imageMap();
     Ref<ImageMap> createImageMap();
-    WEBCORE_EXPORT Ref<HTMLCollection> areas();
+    WEBCORE_EXPORT HTMLCollection& areas();
 
 private:
     HTMLMapElement(const QualifiedName&, Document&);

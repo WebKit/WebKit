@@ -31,6 +31,9 @@
 #include <WebCore/AXTreeStore.h>
 #include <WebCore/AccessibilityObject.h>
 #include <WebCore/AccessibilityRemoteToken.h>
+#include <WebCore/GCPersistent.h>
+#include <WebCore/GCRootedContainers.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/SimpleRange.h>
 #include <WebCore/StyleChange.h>
 #include <WebCore/Timer.h>
@@ -154,7 +157,7 @@ struct PossibleFormValidationErrorData {
     // so an assistive technology can offer that button alongside the fields.
     bool targetIsSubmitter { false };
     // The form whose submission failed, or the element standing in for one, so its fields can be sent with the notification.
-    WeakPtr<Element, WeakPtrImplWithEventTargetData> container;
+    GCWeak<Element, WeakPtrImplWithEventTargetData> container;
 
     String debugDescription() const
     {
@@ -220,7 +223,7 @@ enum class PostTarget { Element, ObservableParent };
 struct DeferredNotificationData {
     // The renderer or element to post a notification for.
     SingleThreadWeakPtr<RenderObject> renderer { nullptr };
-    WeakPtr<Element, WeakPtrImplWithEventTargetData> element { nullptr };
+    GCWeak<Element, WeakPtrImplWithEventTargetData> element { nullptr };
     // The notification to post.
     AXNotification notification;
 
@@ -423,12 +426,12 @@ public:
 
     // The fields a form-error detection pass may pair with a message the author never associated (i.e. via
     // aria-errormessage). That is a form's listed elements, or the fields inside an element standing in for a form.
-    Vector<Ref<Element>> fieldsForErrorPairing(Element& container);
+    GCRootedVector<Element*> fieldsForErrorPairing(Element& container);
     // The accessibility objects for those fields, in page order, leaving out the ones that are ignored, since the user can't reach them.
     Vector<Ref<AccessibilityObject>> formFieldObjects(Element& container);
     struct DetectedFormErrorPairing {
-        Ref<Element> field;
-        Ref<Element> message;
+        GCPersistent<Element> field;
+        GCPersistent<Element> message;
     };
     void addDetectedFormErrors(Vector<DetectedFormErrorPairing>&&);
     void clearDetectedErrorsForField(Element&);
@@ -489,21 +492,21 @@ public:
     void onLayoutComplete(RenderObject&);
 
     struct AttributeChange {
-        WeakPtr<Element, WeakPtrImplWithEventTargetData> element { nullptr };
+        GCWeak<Element, WeakPtrImplWithEventTargetData> element { nullptr };
         QualifiedName attrName;
         AtomString oldValue;
         AtomString newValue;
     };
     struct DeferredRemoteFrameFocus {
         WeakPtr<RemoteFrame> remoteFrame;
-        WeakPtr<Element, WeakPtrImplWithEventTargetData> oldFocusedElement;
+        GCWeak<Element, WeakPtrImplWithEventTargetData> oldFocusedElement;
     };
 
     struct CanvasFocusPathBoundsChange {
         // The canvas fallback element whose focus path bounds were set by
         // CanvasRenderingContext2D::drawFocusIfNeeded().
-        WeakPtr<Element, WeakPtrImplWithEventTargetData> fallbackElement;
-        WeakPtr<HTMLCanvasElement, WeakPtrImplWithEventTargetData> canvas;
+        GCWeak<Element, WeakPtrImplWithEventTargetData> fallbackElement;
+        GCWeak<HTMLCanvasElement, WeakPtrImplWithEventTargetData> canvas;
         FloatRect bounds;
     };
     using DeferredCollection = Variant<HashMap<Element*, String>
@@ -512,13 +515,13 @@ public:
         , Vector<AttributeChange>
         , Vector<CanvasFocusPathBoundsChange>
         , Vector<std::pair<Node*, Node*>>
-        , WeakHashSet<Element, WeakPtrImplWithEventTargetData>
-        , WeakHashSet<HTMLTableElement, WeakPtrImplWithEventTargetData>
+        , GCWeakHashSet<Element, WeakPtrImplWithEventTargetData>
+        , GCWeakHashSet<HTMLTableElement, WeakPtrImplWithEventTargetData>
         , WeakHashSet<AccessibilityObject>
         , WeakHashSet<AccessibilityNodeObject>
-        , WeakListHashSet<Node, WeakPtrImplWithEventTargetData>
-        , WeakListHashSet<Element, WeakPtrImplWithEventTargetData>
-        , WeakHashMap<Element, String, WeakPtrImplWithEventTargetData>>;
+        , GCWeakListHashSet<Node, WeakPtrImplWithEventTargetData>
+        , GCWeakListHashSet<Element, WeakPtrImplWithEventTargetData>
+        , GCWeakHashMap<Element, String, WeakPtrImplWithEventTargetData>>;
     void deferFocusedUIElementChangeIfNeeded(Node* oldFocusedNode, Node* newFocusedNode);
     void deferModalChange(Element&);
     void deferMenuListValueChange(Element*);
@@ -607,7 +610,7 @@ public:
     static bool shouldServeInitialCachedFrame();
 #endif
 
-    RefPtr<Element> rootAXEditableElement(const Node*);
+    Element* rootAXEditableElement(const Node*);
     bool elementIsTextControl(const Element&);
 
     AccessibilityObject* objectForID(const AXID id) const { return m_objects.get(id); }
@@ -723,7 +726,7 @@ public:
 
     // While non-std::nullopt, a focus change onto the given element will not be surfaced to assistive
     // technology. A null target suppresses a *clearing* of focus instead.
-    void beginSuppressingFocusChange(Element* target) { m_suppressedFocusChange = WeakPtr { target }; }
+    void beginSuppressingFocusChange(Element* target) { m_suppressedFocusChange = GCWeak { target }; }
     void endSuppressingFocusChange() { m_suppressedFocusChange = std::nullopt; }
 
     void postTextStateChangeNotification(Node*, AXTextEditType, const String&, const VisiblePosition&);
@@ -1080,7 +1083,7 @@ private:
     Ref<AccessibilityRenderObject> createObjectFromRenderer(RenderObject&);
     Ref<AccessibilityNodeObject> createFromNode(Node&);
 
-    const WeakPtr<Document, WeakPtrImplWithEventTargetData> m_document;
+    const GCWeak<Document, WeakPtrImplWithEventTargetData> m_document;
     const FrameIdentifier m_frameID; // constant for object's lifetime.
 #if ENABLE(ACCESSIBILITY_LOCAL_FRAME)
     std::optional<AXFrameGeometry> m_frameGeometry;
@@ -1100,11 +1103,11 @@ private:
     // clean it up from this map, since existingAXObjectCache fails due to the nullptr m_frame.
     // This scenario seems extremely rare, and may only happen when the webpage is about to be destroyed anyways,
     // so, go with WeakHashMap now until we find a completely safe solution based on document / frame lifecycles.
-    WeakHashMap<Node, AXID, WeakPtrImplWithEventTargetData> m_nodeIdMapping;
+    GCWeakHashMap<Node, AXID, WeakPtrImplWithEventTargetData> m_nodeIdMapping;
     // This map exists as an optimization, reducing the number of HashMap lookups that AXObjectCache::get
     // has to do to 1 (vs. a m_nodeIdMapping lookup, plus a m_objects lookup). Since this is one of
     // our hottest functions, the extra memory cost is worth it.
-    WeakHashMap<Node, Ref<AccessibilityObject>, WeakPtrImplWithEventTargetData> m_nodeObjectMapping;
+    GCWeakHashMap<Node, Ref<AccessibilityObject>, WeakPtrImplWithEventTargetData> m_nodeObjectMapping;
 
     WeakHashMap<RenderText, LineRange, SingleThreadWeakPtrImpl> m_mostRecentlyPaintedText;
 
@@ -1151,10 +1154,10 @@ private:
     Timer m_pendingAnnouncementTimeoutTimer;
     uint64_t m_nextAnnouncementTranslationRequestID { 0 };
     // Nodes whose pending children-changed is a re-rendering of content already announced.
-    WeakListHashSet<Node, WeakPtrImplWithEventTargetData> m_deferredReRenderedContent;
+    GCWeakListHashSet<Node, WeakPtrImplWithEventTargetData> m_deferredReRenderedContent;
     // The nodes above plus all their ancestors, so isReRenderedContent() is a lookup instead of a
     // walk. Built on first query and discarded whenever m_deferredReRenderedContent changes.
-    mutable std::optional<WeakHashSet<Node, WeakPtrImplWithEventTargetData>> m_reRenderedContentAndAncestors;
+    mutable std::optional<GCWeakHashSet<Node, WeakPtrImplWithEventTargetData>> m_reRenderedContentAndAncestors;
 
 #if PLATFORM(COCOA)
     Timer m_passwordNotificationTimer;
@@ -1175,9 +1178,9 @@ private:
     Vector<AXID> m_sortedNonRootWebAreaIDs;
 #endif // PLATFORM(MAC)
 
-    WeakPtr<Element, WeakPtrImplWithEventTargetData> m_currentModalElement;
+    GCWeak<Element, WeakPtrImplWithEventTargetData> m_currentModalElement;
     // Multiple aria-modals behavior is undefined by spec. We keep them sorted based on DOM order here.
-    Vector<WeakPtr<Element, WeakPtrImplWithEventTargetData>> m_modalElements;
+    Vector<GCWeak<Element, WeakPtrImplWithEventTargetData>> m_modalElements;
     bool m_modalNodesInitialized { false };
     bool m_isRetrievingCurrentModalNode { false };
     bool m_needsAriaHiddenModalOverrideCheck { false };
@@ -1197,22 +1200,22 @@ private:
     AXTextStateChangeIntent m_textSelectionIntent;
     WeakHashSet<AccessibilityObject> m_deferredRendererChangedList;
     WeakHashSet<AccessibilityObject> m_deferredRecomputeActiveSummaryList;
-    WeakHashSet<Element, WeakPtrImplWithEventTargetData> m_deferredRecomputeIsIgnoredList;
-    WeakHashSet<Element, WeakPtrImplWithEventTargetData> m_deferredRecomputeTableIsExposedList;
+    GCWeakHashSet<Element, WeakPtrImplWithEventTargetData> m_deferredRecomputeIsIgnoredList;
+    GCWeakHashSet<Element, WeakPtrImplWithEventTargetData> m_deferredRecomputeTableIsExposedList;
     WeakHashSet<AccessibilityNodeObject> m_deferredRecomputeTableCellSlotsList;
     WeakHashSet<AccessibilityNodeObject> m_deferredRowspanChanges;
-    WeakListHashSet<Node, WeakPtrImplWithEventTargetData> m_deferredTextChangedList;
-    WeakHashSet<Element, WeakPtrImplWithEventTargetData> m_deferredSelectedChildredChangedList;
+    GCWeakListHashSet<Node, WeakPtrImplWithEventTargetData> m_deferredTextChangedList;
+    GCWeakHashSet<Element, WeakPtrImplWithEventTargetData> m_deferredSelectedChildredChangedList;
     OrderedHashSet<Ref<AccessibilityObject>> m_deferredChildrenChangedList;
-    WeakListHashSet<Element, WeakPtrImplWithEventTargetData> m_deferredElementAddedOrRemovedList;
-    WeakHashSet<Element, WeakPtrImplWithEventTargetData> m_deferredModalChangedList;
-    WeakHashSet<Element, WeakPtrImplWithEventTargetData> m_deferredMenuListChange;
+    GCWeakListHashSet<Element, WeakPtrImplWithEventTargetData> m_deferredElementAddedOrRemovedList;
+    GCWeakHashSet<Element, WeakPtrImplWithEventTargetData> m_deferredModalChangedList;
+    GCWeakHashSet<Element, WeakPtrImplWithEventTargetData> m_deferredMenuListChange;
     SingleThreadWeakHashSet<ScrollView> m_deferredScrollbarUpdateChangeList;
-    WeakHashMap<Element, String, WeakPtrImplWithEventTargetData> m_deferredTextFormControlValue;
-    WeakHashMap<Element, String, WeakPtrImplWithEventTargetData> m_deferredEditableTextReplacements;
+    GCWeakHashMap<Element, String, WeakPtrImplWithEventTargetData> m_deferredTextFormControlValue;
+    GCWeakHashMap<Element, String, WeakPtrImplWithEventTargetData> m_deferredEditableTextReplacements;
     Vector<AttributeChange> m_deferredAttributeChange;
     Vector<CanvasFocusPathBoundsChange> m_deferredCanvasFocusPathBoundsChanges;
-    std::optional<std::pair<WeakPtr<Element, WeakPtrImplWithEventTargetData>, WeakPtr<Element, WeakPtrImplWithEventTargetData>>> m_deferredFocusedNodeChange;
+    std::optional<std::pair<GCWeak<Element, WeakPtrImplWithEventTargetData>, GCWeak<Element, WeakPtrImplWithEventTargetData>>> m_deferredFocusedNodeChange;
     std::optional<DeferredRemoteFrameFocus> m_deferredRemoteFrameFocus;
     // A std::nullopt means no focus change is set up for suppression.
     // A non-std::nullopt value of nullptr means to suppress the next focus clear.
@@ -1220,11 +1223,11 @@ private:
     //
     // In all three cases, the term "suppression" refers to the act of not surfacing a focus
     // change notification to assistive technologies.
-    std::optional<WeakPtr<Element, WeakPtrImplWithEventTargetData>> m_suppressedFocusChange;
+    std::optional<GCWeak<Element, WeakPtrImplWithEventTargetData>> m_suppressedFocusChange;
     WeakHashSet<AccessibilityObject> m_deferredUnconnectedObjects;
 #if PLATFORM(MAC)
     HashMap<PreSortedObjectType, Vector<Ref<AccessibilityObject>>, IntHash<PreSortedObjectType>> m_deferredUnsortedObjects;
-    Vector<WeakPtr<Document, WeakPtrImplWithEventTargetData>> m_deferredDocumentsWithNewRenderTrees;
+    Vector<GCWeak<Document, WeakPtrImplWithEventTargetData>> m_deferredDocumentsWithNewRenderTrees;
 #endif
     Vector<DeferredNotificationData> m_deferredNotifications;
     Vector<Ref<AccessibilityObject>> m_deferredToggledPopovers;
@@ -1253,7 +1256,7 @@ private:
     // Tracks focus landing inside an aria-hidden region. After one rendering update
     // (giving web developers a chance to move focus in a rAF callback), if focus is
     // still inside the aria-hidden region, the aria-hidden is permanently overridden.
-    WeakPtr<Element, WeakPtrImplWithEventTargetData> m_pendingAriaHiddenFocusTarget;
+    GCWeak<Element, WeakPtrImplWithEventTargetData> m_pendingAriaHiddenFocusTarget;
     bool m_needsAriaHiddenFocusCheck { false };
 
     unsigned m_cacheUpdateDeferredCount { 0 };
@@ -1270,18 +1273,18 @@ private:
     bool m_hasAriaOwnsRelations { false };
     bool m_doneInitialRelationsBuild { false };
     HashSet<AXID> m_relationTargets;
-    WeakHashSet<Element, WeakPtrImplWithEventTargetData> m_elementsWithRelationAttributes;
+    GCWeakHashSet<Element, WeakPtrImplWithEventTargetData> m_elementsWithRelationAttributes;
     // The message paired with each field, kept because relations are rebuilt from scratch and this pairing
     // is not written anywhere in the markup to rebuild it from.
     struct DetectedFormError {
-        WeakPtr<Element, WeakPtrImplWithEventTargetData> message;
+        GCWeak<Element, WeakPtrImplWithEventTargetData> message;
         // Lets us detect whether an error's message was empty or not last time we checked.
         // This matters because some pages implement the addition and removal of error messages
         // by emptying / re-adding text to some container, or by hiding / showing it (vs. outright
         // adding / deleting element(s)).
         bool messageWasEmpty { false };
     };
-    WeakHashMap<Element, DetectedFormError, WeakPtrImplWithEventTargetData> m_detectedFormErrors;
+    GCWeakHashMap<Element, DetectedFormError, WeakPtrImplWithEventTargetData> m_detectedFormErrors;
 #if ENABLE(ACCESSIBILITY_ISOLATED_TREE)
     // Forms whose field list, and controls whose owning form, the isolated tree needs told about.
 #endif

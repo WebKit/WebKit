@@ -40,7 +40,7 @@ class PlatformKeyboardEvent;
 struct FocusEventData;
 
 class KeyboardEvent final : public UIEventWithKeyState {
-    WTF_MAKE_TZONE_ALLOCATED(KeyboardEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(KeyboardEvent);
 public:
     enum KeyLocationCode {
         DOM_KEY_LOCATION_STANDARD = 0x00,
@@ -49,8 +49,8 @@ public:
         DOM_KEY_LOCATION_NUMPAD = 0x03
     };
 
-    WEBCORE_EXPORT static Ref<KeyboardEvent> create(const PlatformKeyboardEvent&, RefPtr<WindowProxy>&&);
-    static Ref<KeyboardEvent> createForBindings();
+    WEBCORE_EXPORT static KeyboardEvent& create(const PlatformKeyboardEvent&, RefPtr<WindowProxy>&&);
+    static KeyboardEvent& createForBindings();
 
     struct Init : public EventModifierInit {
         String key;
@@ -66,7 +66,7 @@ public:
         unsigned which;
     };
 
-    static Ref<KeyboardEvent> create(const AtomString& type, const Init&, IsTrusted = IsTrusted::No);
+    static KeyboardEvent& create(const AtomString& type, const Init&, IsTrusted = IsTrusted::No);
 
     virtual ~KeyboardEvent();
     

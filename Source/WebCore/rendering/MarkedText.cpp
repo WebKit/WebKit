@@ -123,18 +123,21 @@ Vector<MarkedText> MarkedText::collectForHighlights(const RenderText& renderer, 
                 continue;
             if (renderStyle->textDecorationLineInEffect().isNone() && phase == PaintPhase::Decoration)
                 continue;
-            Ref protectedHighlight = highlight;
-            for (Ref highlightRange : protectedHighlight->highlightRangesFor(renderer)) {
+            auto& protectedHighlight = highlightFromMapValue(highlight);
+            for (Ref highlightRange : protectedHighlight.highlightRangesFor(renderer)) {
                 if (!renderHighlight.setRenderRange(highlightRange))
                     continue;
-                if (auto* staticRange = dynamicDowncast<StaticRange>(highlightRange->range()); staticRange
+                auto* range = highlightRange->range();
+                if (!range)
+                    continue;
+                if (auto* staticRange = dynamicDowncast<StaticRange>(*range); staticRange
                     && (!staticRange->computeValidity() || staticRange->collapsed()))
                     continue;
                 // FIXME: Potentially move this check elsewhere, to where we collect this range information.
                 auto hasRenderer = [&] {
-                    IntersectingNodeRange nodes(makeSimpleRange(protect(highlightRange->range())));
-                    for (Ref iterator : nodes) {
-                        if (iterator->renderer())
+                    IntersectingNodeRange nodes(makeSimpleRange(*range));
+                    for (auto& iterator : nodes) {
+                        if (iterator.renderer())
                             return true;
                     }
                     return false;
@@ -163,8 +166,9 @@ Vector<MarkedText> MarkedText::collectForHighlights(const RenderText& renderer, 
     }
 
     auto appendMarkedTextHighlights = [&](const HighlightRegistry& registry, MarkedText::Type markedTextType) {
-        for (Ref highlight : registry.map().values()) {
-            for (Ref highlightRange : highlight->highlightRangesFor(renderer)) {
+        for (auto& entry : registry.map()) {
+            auto& highlight = highlightFromMapValue(entry.value);
+            for (Ref highlightRange : highlight.highlightRangesFor(renderer)) {
                 if (!renderHighlight.setRenderRange(highlightRange))
                     continue;
 
@@ -199,7 +203,7 @@ Vector<MarkedText> MarkedText::collectForDocumentMarkers(const RenderText& rende
     if (!markerController)
         return { };
 
-    auto markers = markerController->markersFor(*protect(renderer.textNode()));
+    auto markers = markerController->markersFor(*renderer.textNode());
 
     auto markedTextTypeForMarkerType = [] (DocumentMarkerType type) {
         switch (type) {
@@ -373,7 +377,7 @@ Vector<MarkedText> MarkedText::collectForDictationStreamingOpacity(const RenderT
     if (!markerController)
         return { };
 
-    auto markers = markerController->markersFor(*protect(renderer.textNode()), DocumentMarkerType::DictationStreamingOpacity);
+    auto markers = markerController->markersFor(*renderer.textNode(), DocumentMarkerType::DictationStreamingOpacity);
     if (markers.isEmpty())
         return { };
 

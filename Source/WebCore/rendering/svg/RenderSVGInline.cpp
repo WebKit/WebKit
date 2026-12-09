@@ -182,7 +182,7 @@ bool RenderSVGInline::needsHasSVGTransformFlags() const
 {
     if (isAnonymous())
         return false;
-    return protect(graphicsElement())->hasTransformRelatedAttributes();
+    return graphicsElement().hasTransformRelatedAttributes();
 }
 
 void RenderSVGInline::updateFromStyle()

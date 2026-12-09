@@ -34,6 +34,7 @@
 #include "EventNames.h"
 #include "HTMLElement.h"
 #include "HTMLNames.h"
+#include "JSMathMLElement.h"
 #include "MathMLNames.h"
 #include "MouseEvent.h"
 #include "RenderMathMLRow.h"
@@ -43,9 +44,12 @@
 #include "StyleComputedStyle.h"
 #include <wtf/TZoneMallocInlines.h>
 
+#include <JavaScriptCore/AbstractSlotVisitorInlines.h>
+#include <JavaScriptCore/SlotVisitorInlines.h>
+
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(MathMLSelectElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(MathMLSelectElement, MathMLElement);
 
 using namespace MathMLNames;
 
@@ -54,9 +58,9 @@ MathMLSelectElement::MathMLSelectElement(const QualifiedName& tagName, Document&
 {
 }
 
-Ref<MathMLSelectElement> MathMLSelectElement::create(const QualifiedName& tagName, Document& document)
+MathMLSelectElement& MathMLSelectElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new MathMLSelectElement(tagName, document));
+    return *new MathMLSelectElement(tagName, document);
 }
 
 RenderPtr<RenderElement> MathMLSelectElement::createElementRenderer(UniqueRef<Style::ComputedStyle>&& style, const RenderTreePosition&)
@@ -89,7 +93,7 @@ bool MathMLSelectElement::isHTMLEncoding(const AtomString& value)
 
 bool MathMLSelectElement::childShouldCreateRenderer(const Node& child) const
 {
-    return MathMLElement::childShouldCreateRenderer(child) && (document().settings().coreMathMLEnabled() || m_selectedChild == &child);
+    return MathMLElement::childShouldCreateRenderer(child) && (document().settings().coreMathMLEnabled() || m_selectedChild.get() == &child);
 }
 
 void MathMLSelectElement::finishParsingChildren()
@@ -112,7 +116,7 @@ void MathMLSelectElement::attributeChanged(const QualifiedName& name, const Atom
     MathMLRowElement::attributeChanged(name, oldValue, newValue, reason);
 }
 
-int MathMLSelectElement::getSelectedActionChildAndIndex(RefPtr<Element>& selectedChild)
+int MathMLSelectElement::getSelectedActionChildAndIndex(Element*& selectedChild)
 {
     ASSERT(hasTagName(mactionTag));
 
@@ -124,20 +128,20 @@ int MathMLSelectElement::getSelectedActionChildAndIndex(RefPtr<Element>& selecte
     int selection = integralAttribute(MathMLNames::selectionAttr);
     int i;
     for (i = 1; i < selection; i++) {
-        RefPtr nextChild = selectedChild->nextElementSibling();
+        auto* nextChild = selectedChild->nextElementSibling();
         if (!nextChild)
             break;
-        selectedChild = WTF::move(nextChild);
+        selectedChild = nextChild;
     }
 
     return i;
 }
 
-RefPtr<Element> MathMLSelectElement::getSelectedActionChild()
+Element* MathMLSelectElement::getSelectedActionChild()
 {
     ASSERT(hasTagName(mactionTag));
 
-    RefPtr child = firstElementChild();
+    auto* child = firstElementChild();
     if (!child)
         return nullptr;
 
@@ -157,15 +161,15 @@ RefPtr<Element> MathMLSelectElement::getSelectedActionChild()
     return child;
 }
 
-RefPtr<Element> MathMLSelectElement::getSelectedSemanticsChild()
+Element* MathMLSelectElement::getSelectedSemanticsChild()
 {
     ASSERT(hasTagName(semanticsTag));
 
-    RefPtr child = firstElementChild();
+    auto* child = firstElementChild();
     if (!child)
         return nullptr;
 
-    if (RefPtr childElement = dynamicDowncast<MathMLElement>(*child); !childElement || !childElement->isPresentationMathML()) {
+    if (auto* childElement = dynamicDowncast<MathMLElement>(*child); !childElement || !childElement->isPresentationMathML()) {
         // The first child is not a presentation MathML element. Hence we move to the second child and start searching an annotation child that could be displayed.
         child = child->nextElementSibling();
     } else if (!downcast<MathMLElement>(*child).isSemanticAnnotation()) {
@@ -206,15 +210,15 @@ void MathMLSelectElement::updateSelectedChild()
     if (document().settings().coreMathMLEnabled())
         return;
 
-    RefPtr newSelectedChild = hasTagName(mactionTag) ? getSelectedActionChild() : getSelectedSemanticsChild();
+    auto* newSelectedChild = hasTagName(mactionTag) ? getSelectedActionChild() : getSelectedSemanticsChild();
 
-    if (m_selectedChild == newSelectedChild)
+    if (m_selectedChild.get() == newSelectedChild)
         return;
 
     if (m_selectedChild && m_selectedChild->renderer())
-        RenderTreeUpdater::tearDownRenderers(protect(*m_selectedChild));
+        RenderTreeUpdater::tearDownRenderers(*m_selectedChild);
 
-    m_selectedChild = newSelectedChild;
+    m_selectedChild.set(*this, newSelectedChild);
     invalidateStyleForSubtree();
 }
 
@@ -240,7 +244,7 @@ void MathMLSelectElement::toggle()
 {
     // Select the successor of the currently selected child
     // or the first child if the currently selected child is the last.
-    RefPtr<Element> selectedChild;
+    Element* selectedChild = nullptr;
     int newSelectedChildIndex = getSelectedActionChildAndIndex(selectedChild) + 1;
     if (!selectedChild || !selectedChild->nextElementSibling())
         newSelectedChildIndex = 1;
@@ -249,6 +253,16 @@ void MathMLSelectElement::toggle()
     // This will also call MathMLSelectElement::attributeChanged to update the selected child.
     setAttributeWithoutSynchronization(MathMLNames::selectionAttr, AtomString::number(newSelectedChildIndex));
 }
+
+template<typename Visitor>
+void MathMLSelectElement::visitGCMembers(Visitor& visitor) const
+{
+    MathMLRowElement::visitGCMembers(visitor);
+    m_selectedChild.visit(visitor, *this);
+}
+
+template void MathMLSelectElement::visitGCMembers(JSC::AbstractSlotVisitor&) const;
+template void MathMLSelectElement::visitGCMembers(JSC::SlotVisitor&) const;
 
 }
 

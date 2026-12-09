@@ -44,7 +44,7 @@ WebXRHand::WebXRHand(const WebXRInputSource& inputSource)
     : m_inputSource(inputSource)
 {
     RefPtr session = this->session();
-    RefPtr document = session ? downcast<Document>(session->scriptExecutionContext()) : nullptr;
+    auto* document = session ? downcast<Document>(session->scriptExecutionContext()) : nullptr;
     if (!document)
         return;
 

@@ -26,44 +26,97 @@
 #pragma once
 
 #include <JavaScriptCore/AbstractSlotVisitorInlines.h>
-#include <WebCore/JSNodeCustomInlines.h>
+#include <WebCore/JSNodeCustom.h>
+#include <WebCore/Node.h>
+#include <WebCore/NodeInlines.h>
 #include <WebCore/WebCoreOpaqueRoot.h>
 
 namespace WebCore {
 
 template<typename Visitor>
+ALWAYS_INLINE void assertVisitorCollectsNodeHeap(Visitor& visitor)
+{
+#if ASSERT_ENABLED
+    ASSERT(nodeHeap);
+    ASSERT(&visitor.collector() == &nodeHeap->collector());
+#else
+    UNUSED_PARAM(visitor);
+#endif
+}
+
+template<typename Visitor>
+ALWAYS_INLINE void visitGCNode(Visitor& visitor, const Node* node)
+{
+    if (!node)
+        return;
+    assertVisitorCollectsNodeHeap(visitor);
+    visitor.appendUnbarriered(gcCellForNode(*node));
+}
+
+template<typename Visitor>
+ALWAYS_INLINE void visitGCNode(Visitor& visitor, const Node& node)
+{
+    visitGCNode(visitor, &node);
+}
+
+template<typename Visitor>
+ALWAYS_INLINE bool isGCNodeMarked(Visitor& visitor, const Node* node)
+{
+    if (!node)
+        return false;
+    assertVisitorCollectsNodeHeap(visitor);
+    return visitor.isMarked(gcCellForNode(*node));
+}
+
+template<typename Visitor>
+ALWAYS_INLINE bool isGCNodeMarked(Visitor& visitor, const Node& node)
+{
+    return isGCNodeMarked(visitor, &node);
+}
+
+template<typename Visitor>
 ALWAYS_INLINE void addWebCoreOpaqueRoot(Visitor& visitor, WebCoreOpaqueRoot root)
 {
+    if (root.isNode()) [[unlikely]] {
+        visitGCNode(visitor, root.node());
+        return;
+    }
     visitor.addOpaqueRoot(root.pointer());
 }
 
 template<typename Visitor, typename ImplType>
 ALWAYS_INLINE void addWebCoreOpaqueRoot(Visitor& visitor, ImplType* impl)
 {
+    static_assert(!std::is_base_of_v<Node, std::remove_cv_t<ImplType>>, "A node has no opaque root; use visitGCNode()");
     addWebCoreOpaqueRoot(visitor, root(impl));
 }
 
 template<typename Visitor, typename ImplType>
 ALWAYS_INLINE void addWebCoreOpaqueRoot(Visitor& visitor, ImplType& impl)
 {
-    addWebCoreOpaqueRoot(visitor, root(&impl));
+    static_assert(!std::is_base_of_v<Node, std::remove_cv_t<ImplType>>, "A node has no opaque root; use visitGCNode()");
+    addWebCoreOpaqueRoot(visitor, &impl);
 }
 
 template<typename Visitor>
 ALWAYS_INLINE bool containsWebCoreOpaqueRoot(Visitor& visitor, WebCoreOpaqueRoot root)
 {
+    if (root.isNode()) [[unlikely]]
+        return isGCNodeMarked(visitor, root.node());
     return visitor.containsOpaqueRoot(root.pointer());
 }
 
 template<typename Visitor, typename ImplType>
 ALWAYS_INLINE bool containsWebCoreOpaqueRoot(Visitor& visitor, ImplType& impl)
 {
+    static_assert(!std::is_base_of_v<Node, std::remove_cv_t<ImplType>>, "A node has no opaque root; use isGCNodeMarked()");
     return containsWebCoreOpaqueRoot(visitor, root(&impl));
 }
 
 template<typename Visitor, typename ImplType>
 ALWAYS_INLINE bool containsWebCoreOpaqueRoot(Visitor& visitor, ImplType* impl)
 {
+    static_assert(!std::is_base_of_v<Node, std::remove_cv_t<ImplType>>, "A node has no opaque root; use isGCNodeMarked()");
     return containsWebCoreOpaqueRoot(visitor, root(impl));
 }
 

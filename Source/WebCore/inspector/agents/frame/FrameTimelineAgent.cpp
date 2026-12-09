@@ -265,7 +265,7 @@ Inspector::Protocol::DOM::NodeId FrameTimelineAgent::nodeIdForNode(Node* node) c
         return 0;
 
     // Like the page's DOM agent, push a node only once the frontend has requested its document.
-    if (!domAgent->boundNodeId(protect(node->document()).ptr()))
+    if (!domAgent->boundNodeId(&node->document()))
         return 0;
 
     return domAgent->pushNodePathToFrontend(node);
@@ -283,12 +283,12 @@ Inspector::Protocol::DOM::NodeId FrameTimelineAgent::nodeIdForDocument(Document&
 Inspector::Protocol::DOM::NodeId FrameTimelineAgent::nodeIdForRenderer(const RenderObject& renderer) const
 {
     if (renderer.isRenderView())
-        return nodeIdForDocument(protect(renderer.document()).get());
+        return nodeIdForDocument(renderer.document());
 
     if (renderer.isAnonymous()) {
         for (CheckedPtr ancestor = renderer.parent(); ancestor; ancestor = ancestor->parent()) {
-            if (RefPtr element = ancestor->element())
-                return nodeIdForNode(element.get());
+            if (auto* element = ancestor->element())
+                return nodeIdForNode(element);
         }
         ASSERT_NOT_REACHED();
         return 0;
@@ -296,16 +296,16 @@ Inspector::Protocol::DOM::NodeId FrameTimelineAgent::nodeIdForRenderer(const Ren
 
     if (CheckedPtr renderElement = dynamicDowncast<RenderElement>(renderer)) {
         if (renderElement->isPseudoElement()) {
-            RefPtr generatingElement = renderElement->generatingElement();
-            return nodeIdForNode(generatingElement.get());
+            auto* generatingElement = renderElement->generatingElement();
+            return nodeIdForNode(generatingElement);
         }
 
-        RefPtr element = renderElement->element();
-        return nodeIdForNode(element.get());
+        auto* element = renderElement->element();
+        return nodeIdForNode(element);
     }
 
-    RefPtr node = renderer.node();
-    return nodeIdForNode(node.get());
+    auto* node = renderer.node();
+    return nodeIdForNode(node);
 }
 
 } // namespace WebCore

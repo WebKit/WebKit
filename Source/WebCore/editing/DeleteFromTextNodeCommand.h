@@ -33,13 +33,15 @@ class Text;
 
 class DeleteFromTextNodeCommand : public SimpleEditCommand {
 public:
-    static Ref<DeleteFromTextNodeCommand> create(Ref<Text>&& node, unsigned offset, unsigned count, EditAction editingAction = EditAction::Delete)
+    static Ref<DeleteFromTextNodeCommand> create(Text& node, unsigned offset, unsigned count, EditAction editingAction = EditAction::Delete)
     {
-        return adoptRef(*new DeleteFromTextNodeCommand(WTF::move(node), offset, count, editingAction));
+        return adoptRef(*new DeleteFromTextNodeCommand(node, offset, count, editingAction));
     }
 
+    ~DeleteFromTextNodeCommand() override;
+
 protected:
-    DeleteFromTextNodeCommand(Ref<Text>&&, unsigned offset, unsigned count, EditAction);
+    DeleteFromTextNodeCommand(Text&, unsigned offset, unsigned count, EditAction);
 
 private:
     void doApply() override;
@@ -49,7 +51,7 @@ private:
     void getNodesInCommand(NodeSet&) override;
 #endif
 
-    const Ref<Text> m_node;
+    const GCPersistent<Text> m_node;
     unsigned m_offset;
     unsigned m_count;
     String m_text;

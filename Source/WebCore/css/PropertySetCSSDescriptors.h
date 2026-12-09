@@ -28,7 +28,6 @@
 #include <WebCore/CSSPropertyNames.h>
 #include <WebCore/CSSStyleDeclaration.h>
 #include <wtf/HashMap.h>
-#include <wtf/RefCounted.h>
 #include <wtf/RefPtr.h>
 #include <wtf/WeakPtr.h>
 
@@ -37,18 +36,16 @@ namespace WebCore {
 struct CSSParserContext;
 enum class StyleRuleType : uint8_t;
 
-class PropertySetCSSDescriptors : public CSSStyleDeclaration, public RefCounted<PropertySetCSSDescriptors> {
-    WTF_MAKE_TZONE_ALLOCATED(PropertySetCSSDescriptors);
+class PropertySetCSSDescriptors : public CSSStyleDeclaration {
 public:
-    void ref() const final { RefCounted::ref(); }
-    void deref() const final { RefCounted::deref(); }
-
     virtual ~PropertySetCSSDescriptors();
 
-    void clearParentRule() { m_parentRule = nullptr; }
     void reattach(MutableStyleProperties&);
 
     virtual StyleRuleType ruleType() const = 0;
+
+    static bool gcIsReachableFromOpaqueRoots(void*, JSC::AbstractSlotVisitor&);
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
 
 protected:
     PropertySetCSSDescriptors(MutableStyleProperties&, CSSRule&);

@@ -44,9 +44,9 @@ String composedTreeAsText(ContainerNode& root, ComposedTreeAsTextMode mode)
             stream << "\n";
             continue;
         }
-        Ref element = downcast<Element>(*it);
-        stream << element->localName();
-        if (element->shadowRoot())
+        auto& element = downcast<Element>(*it);
+        stream << element.localName();
+        if (element.shadowRoot())
             stream << " (shadow root)";
         if (mode == ComposedTreeAsTextMode::WithPointers)
             stream << " " << &*it;
@@ -66,9 +66,9 @@ String composedTreeAsTextFromNode(ContainerNode& root, Node& startNode)
             stream << "#text\n";
             continue;
         }
-        Ref element = downcast<Element>(*it);
-        stream << element->localName();
-        if (element->shadowRoot())
+        auto& element = downcast<Element>(*it);
+        stream << element.localName();
+        if (element.shadowRoot())
             stream << " (shadow root)";
         stream << "\n";
     }

@@ -26,6 +26,7 @@
 #pragma once
 
 #include "AnchorPositionEvaluator.h"
+#include "GCRootedContainers.h"
 #include "PropertyCascade.h"
 #include "ResolvedStyle.h"
 #include "SelectorChecker.h"
@@ -37,6 +38,7 @@
 #include "StyleUpdate.h"
 #include "Styleable.h"
 #include "TreeResolutionState.h"
+#include <wtf/ForbidHeapAllocation.h>
 #include <wtf/Function.h>
 #include <wtf/Ref.h>
 #include <wtf/UniqueRef.h>
@@ -62,6 +64,7 @@ enum class IsInDisplayNoneTree : bool { No, Yes };
 
 DECLARE_ALLOCATOR_WITH_HEAP_IDENTIFIER(TreeResolverScope);
 class TreeResolver {
+    WTF_FORBID_HEAP_ALLOCATION;
 public:
     TreeResolver(Document&, std::unique_ptr<Update> = { });
     ~TreeResolver();
@@ -114,7 +117,7 @@ private:
         WTF_DEPRECATED_MAKE_STRUCT_FAST_ALLOCATED_WITH_HEAP_IDENTIFIER(Scope, TreeResolverScope);
         const Ref<Resolver> resolver;
         SelectorMatchingState selectorMatchingState;
-        RefPtr<ShadowRoot> shadowRoot;
+        GCPersistent<ShadowRoot> shadowRoot;
         RefPtr<Scope> enclosingScope;
 
         Scope(Document&, Update&);
@@ -123,7 +126,9 @@ private:
     };
 
     struct Parent {
-        RefPtr<Element> element;
+        WTF_FORBID_HEAP_ALLOCATION_ALLOWING_PLACEMENT_NEW;
+    public:
+        Element* element;
         CheckedRef<const Style::ComputedStyle> style;
         OptionSet<Change> changes;
         DescendantsToResolve descendantsToResolve { DescendantsToResolve::None };
@@ -201,12 +206,12 @@ private:
 
     void collectChangedAnchorNames(const Style::ComputedStyle&, const Style::ComputedStyle* currentStyle);
 
-    const CheckedRef<Document> m_document;
+    Document& m_document;
     const unsigned m_maximumNestedInlineFormattingContextCount;
     std::unique_ptr<Style::ComputedStyle> m_computedDocumentElementStyle;
 
     Vector<Ref<Scope>, 4> m_scopeStack;
-    Vector<Parent, 32> m_parentStack;
+    GCRootedVector<Parent, 32> m_parentStack;
     bool m_didSeePendingStylesheet { false };
     bool m_isFullDocumentStyleRebuild { false };
 
@@ -216,18 +221,18 @@ private:
         OptionSet<Change> changes;
         DescendantsToResolve descendantsToResolve { DescendantsToResolve::None };
     };
-    HashMap<Ref<Element>, DeferredDescendantResolutionState> m_deferredDescendantResolutionStates;
+    GCRootedHashMap<Element*, DeferredDescendantResolutionState> m_deferredDescendantResolutionStates;
     bool m_needsInterleavedLayout { false };
     bool m_didFirstInterleavedLayout { false };
 
     struct QueryContainerState {
         bool invalidated { false };
     };
-    HashMap<Ref<Element>, QueryContainerState> m_queryContainerStates;
+    GCRootedHashMap<Element*, QueryContainerState> m_queryContainerStates;
 
     // This state gets passes to the style builder and holds state for a single tree resolution, including over any interleaving.
     const UniqueRef<TreeResolutionState> m_treeResolutionState { makeUniqueRef<TreeResolutionState>() };
-    HashMap<Ref<const Element>, std::unique_ptr<Style::ComputedStyle>> m_savedBeforeResolutionStylesForInterleaving;
+    GCRootedHashMap<const Element*, std::unique_ptr<Style::ComputedStyle>> m_savedBeforeResolutionStylesForInterleaving;
 
     struct PositionOption {
         // New style after applying the option.

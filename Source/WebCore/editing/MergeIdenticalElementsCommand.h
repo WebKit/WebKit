@@ -31,13 +31,15 @@ namespace WebCore {
 
 class MergeIdenticalElementsCommand : public SimpleEditCommand {
 public:
-    static Ref<MergeIdenticalElementsCommand> create(Ref<Element>&& element1, Ref<Element>&& element2)
+    static Ref<MergeIdenticalElementsCommand> create(Element& element1, Element& element2)
     {
-        return adoptRef(*new MergeIdenticalElementsCommand(WTF::move(element1), WTF::move(element2)));
+        return adoptRef(*new MergeIdenticalElementsCommand(element1, element2));
     }
 
+    ~MergeIdenticalElementsCommand() override;
+
 private:
-    MergeIdenticalElementsCommand(Ref<Element>&&, Ref<Element>&&);
+    MergeIdenticalElementsCommand(Element&, Element&);
 
     void doApply() override;
     void doUnapply() override;
@@ -46,9 +48,9 @@ private:
     void getNodesInCommand(NodeSet&) override;
 #endif
 
-    const Ref<Element> m_element1;
-    const Ref<Element> m_element2;
-    RefPtr<Node> m_atChild;
+    const GCPersistent<Element> m_element1;
+    const GCPersistent<Element> m_element2;
+    GCPersistent<Node> m_atChild;
 };
 
 } // namespace WebCore

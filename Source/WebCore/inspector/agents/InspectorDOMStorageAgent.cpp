@@ -168,7 +168,7 @@ Inspector::Protocol::ErrorStringOr<void> InspectorDOMStorageAgent::clearDOMStora
 
 String InspectorDOMStorageAgent::storageId(Storage& storage)
 {
-    RefPtr document = storage.frame()->document();
+    auto* document = storage.frame()->document();
     ASSERT(document);
     RefPtr window = document->window();
     ASSERT(window);
@@ -220,7 +220,7 @@ RefPtr<StorageArea> InspectorDOMStorageAgent::findStorageArea(Inspector::Protoco
         return nullptr;
     }
 
-    Ref document = *targetFrame->document();
+    auto& document = *targetFrame->document();
     if (!*isLocalStorage)
         return protect(m_inspectedPage->storageNamespaceProvider())->sessionStorageArea(document);
     return protect(m_inspectedPage->storageNamespaceProvider())->localStorageArea(document);

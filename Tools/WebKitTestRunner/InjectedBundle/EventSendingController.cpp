@@ -30,6 +30,7 @@
 #include "InjectedBundle.h"
 #include "InjectedBundlePage.h"
 #include "JSEventSendingController.h"
+#include <JavaScriptCore/JSRetainPtr.h>
 #include <WebKit/WKBundle.h>
 #include <WebKit/WKBundleFrame.h>
 #include <WebKit/WKBundlePagePrivate.h>
@@ -38,6 +39,8 @@
 #include <WebKit/WKContextMenuItem.h>
 #include <WebKit/WKMutableDictionary.h>
 #include <WebKit/WKNumber.h>
+#include <wtf/HashMap.h>
+#include <wtf/NeverDestroyed.h>
 #include <wtf/StdLibExtras.h>
 
 namespace WTR {
@@ -554,26 +557,28 @@ void EventSendingController::monitorWheelEvents(MonitorWheelEventsOptions* optio
     WKBundlePageStartMonitoringScrollOperations(page, options ? options->resetLatching : true);
 }
 
-struct ScrollCompletionCallbackData {
-    WTF_DEPRECATED_MAKE_STRUCT_FAST_ALLOCATED(ScrollCompletionCallbackData);
-    JSContextRef m_context;
-    JSObjectRef m_function;
-
-    ScrollCompletionCallbackData(JSContextRef context, JSObjectRef function)
-        : m_context(context), m_function(function)
-    {
-    }
+struct ScrollCompletionCallback {
+    JSObjectRef function;
+    JSRetainPtr<JSGlobalContextRef> context;
 };
+
+using ScrollCompletionCallbackMap = HashMap<uint64_t, ScrollCompletionCallback>;
+static ScrollCompletionCallbackMap& scrollCompletionCallbacks()
+{
+    static NeverDestroyed<ScrollCompletionCallbackMap> map;
+    return map;
+}
 
 static void executeCallback(void* context)
 {
-    if (!context)
+    auto identifier = reinterpret_cast<uintptr_t>(context);
+    auto callback = scrollCompletionCallbacks().take(identifier);
+    if (!callback.function)
         return;
 
-    std::unique_ptr<ScrollCompletionCallbackData> callbackData(reinterpret_cast<ScrollCompletionCallbackData*>(context));
-
-    JSObjectCallAsFunction(callbackData->m_context, callbackData->m_function, nullptr, 0, nullptr, nullptr);
-    JSValueUnprotect(callbackData->m_context, callbackData->m_function);
+    JSContextRef jsContext = callback.context.get();
+    JSObjectCallAsFunction(jsContext, callback.function, nullptr, 0, nullptr, nullptr);
+    JSValueUnprotect(jsContext, callback.function);
 }
 
 void EventSendingController::callAfterScrollingCompletes(JSContextRef context, JSValueRef functionCallback)
@@ -586,16 +591,24 @@ void EventSendingController::callAfterScrollingCompletes(JSContextRef context, J
     JSObjectRef functionCallbackObject = JSValueToObject(context, functionCallback, nullptr);
     if (!functionCallbackObject)
         return;
-    
-    JSValueProtect(context, functionCallbackObject);
 
-    auto scrollCompletionCallbackData = makeUnique<ScrollCompletionCallbackData>(context, functionCallbackObject);
-    auto scrollCompletionCallbackDataPtr = scrollCompletionCallbackData.release();
-    bool callbackWillBeCalled = WKBundlePageRegisterScrollOperationCompletionCallback(page, executeCallback, m_sentWheelPhaseEndOrCancel, m_sentWheelMomentumPhaseEnd, scrollCompletionCallbackDataPtr);
+    static uintptr_t lastIdentifier;
+    auto identifier = ++lastIdentifier;
+    JSValueProtect(context, functionCallbackObject);
+    scrollCompletionCallbacks().add(identifier, ScrollCompletionCallback { functionCallbackObject, JSContextGetGlobalContext(context) });
+
+    bool callbackWillBeCalled = WKBundlePageRegisterScrollOperationCompletionCallback(page, executeCallback, m_sentWheelPhaseEndOrCancel, m_sentWheelMomentumPhaseEnd, reinterpret_cast<void*>(identifier));
     if (!callbackWillBeCalled) {
-        // Reassign raw pointer to std::unique_ptr<> so it will not be leaked.
-        scrollCompletionCallbackData.reset(scrollCompletionCallbackDataPtr);
+        auto callback = scrollCompletionCallbacks().take(identifier);
+        JSValueUnprotect(callback.context.get(), callback.function);
     }
+}
+
+void EventSendingController::clearScrollCompletionCallbacks()
+{
+    auto callbacks = std::exchange(scrollCompletionCallbacks(), { });
+    for (auto& callback : callbacks.values())
+        JSValueUnprotect(callback.context.get(), callback.function);
 }
 
 #if ENABLE(TOUCH_EVENTS)

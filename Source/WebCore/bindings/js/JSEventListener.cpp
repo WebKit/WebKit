@@ -169,15 +169,15 @@ void JSEventListener::handleEvent(ScriptExecutionContext& scriptExecutionContext
         if (!localDOMWindow || !localDOMWindow->isCurrentlyDisplayedInFrame())
             return;
         if (wasCreatedFromMarkup()) {
-            RefPtr element = dynamicDowncast<Element>(*event.target());
-            if (!protect(scriptExecutionContext.contentSecurityPolicy())->allowInlineEventHandlers(sourceURL().string(), sourcePosition().m_line, code(), element.get()))
+            auto* element = dynamicDowncast<Element>(*event.target());
+            if (!protect(scriptExecutionContext.contentSecurityPolicy())->allowInlineEventHandlers(sourceURL().string(), sourcePosition().m_line, code(), element))
                 return;
         }
         // Blink checks the incumbent realm; the realm the listener's function comes from stands in for it here.
         RefPtr targetFrame = localDOMWindow->frame();
         CheckedRef targetScript = targetFrame->script();
         RefPtr frameToRunIn = targetFrame;
-        if (RefPtr document = localDOMWindow->document(); document && document->isSandboxed(SandboxFlag::Scripts) && jsFunctionWindow && !wasCreatedFromMarkup()) {
+        if (auto* document = localDOMWindow->document(); document && document->isSandboxed(SandboxFlag::Scripts) && jsFunctionWindow && !wasCreatedFromMarkup()) {
             RefPtr functionWindow = dynamicDowncast<LocalDOMWindow>(jsFunctionWindow->wrapped());
             if (functionWindow && functionWindow->isCurrentlyDisplayedInFrame())
                 frameToRunIn = functionWindow->frame();
@@ -187,7 +187,7 @@ void JSEventListener::handleEvent(ScriptExecutionContext& scriptExecutionContext
             return;
     }
 
-    RefPtr<Event> savedEvent;
+    Event* savedEvent = nullptr;
     if (jsFunctionWindow) {
         savedEvent = jsFunctionWindow->currentEvent();
 
@@ -198,7 +198,7 @@ void JSEventListener::handleEvent(ScriptExecutionContext& scriptExecutionContext
 
     auto restoreCurrentEventOnExit = makeScopeExit([&] {
         if (jsFunctionWindow)
-            jsFunctionWindow->setCurrentEvent(savedEvent.get());
+            jsFunctionWindow->setCurrentEvent(savedEvent);
     });
 
     JSGlobalObject* lexicalGlobalObject = jsFunctionGlobalObject;

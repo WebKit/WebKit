@@ -94,19 +94,25 @@ DirectoryFileListCreator::DirectoryFileListCreator(CompletionHandler&& completio
 
 void DirectoryFileListCreator::start(Document* document, const Vector<FileChooserFileInfo>& paths)
 {
+    ASSERT(isMainThread());
+    m_document = document;
     // Resolve directories on a background thread to avoid blocking the main thread.
-    protect(m_workQueue)->dispatch([this, protectedThis = Ref { *this }, document = RefPtr { document }, paths] mutable {
+    protect(m_workQueue)->dispatch([this, protectedThis = Ref { *this }, paths] mutable {
         auto files = gatherFileInformation(paths);
-        callOnMainThread([this, protectedThis = WTF::move(protectedThis), document = WTF::move(document), files = WTF::move(files)] mutable {
+        callOnMainThread([this, protectedThis = WTF::move(protectedThis), files = WTF::move(files)] mutable {
+            auto* document = m_document.get();
+            m_document = nullptr;
             if (auto completionHandler = std::exchange(m_completionHandler, nullptr))
-                completionHandler(toFileList(document.get(), files));
+                completionHandler(toFileList(document, files));
         });
     });
 }
 
 void DirectoryFileListCreator::cancel()
 {
+    ASSERT(isMainThread());
     m_completionHandler = nullptr;
+    m_document = nullptr;
     m_workQueue = nullptr;
 }
 

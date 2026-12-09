@@ -33,10 +33,10 @@ namespace WebCore {
 class Storage;
 
 class StorageEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(StorageEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(StorageEvent);
 public:
-    NODELETE static Ref<StorageEvent> create(const AtomString& type, const String& key, const String& oldValue, const String& newValue, const String& url, Storage* storageArea);
-    NODELETE static Ref<StorageEvent> createForBindings();
+    NODELETE static StorageEvent& create(const AtomString& type, const String& key, const String& oldValue, const String& newValue, const String& url, Storage* storageArea);
+    NODELETE static StorageEvent& createForBindings();
 
     struct Init : EventInit {
         String key;
@@ -46,7 +46,7 @@ public:
         RefPtr<Storage> storageArea;
     };
 
-    NODELETE static Ref<StorageEvent> create(const AtomString&, Init&&, IsTrusted = IsTrusted::No);
+    NODELETE static StorageEvent& create(const AtomString&, Init&&, IsTrusted = IsTrusted::No);
     virtual ~StorageEvent();
 
     const String& key() const LIFETIME_BOUND { return m_key; }

@@ -36,16 +36,17 @@ class Image;
 }
 
 class SVGFEImageElement final : public SVGFilterPrimitiveStandardAttributes, public SVGURIReference, private CachedImageClient {
-    WTF_MAKE_TZONE_ALLOCATED(SVGFEImageElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGFEImageElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGFEImageElement);
 public:
-    static Ref<SVGFEImageElement> create(const QualifiedName&, Document&);
+    using GCWeakPtrBases = GCWeakPtrBaseList<CachedResourceClient>;
+    friend struct GCWeakPtrBaseAccess;
+    static SVGFEImageElement& create(const QualifiedName&, Document&);
 
     virtual ~SVGFEImageElement();
 
     // CachedResourceClient.
-    void ref() const final { SVGFilterPrimitiveStandardAttributes::ref(); }
-    void deref() const final { SVGFilterPrimitiveStandardAttributes::deref(); }
+    void ref() const final { }
+    void deref() const final { }
 
     bool renderingTaintsOrigin() const;
     bool isOriginClean(SecurityOrigin&) const;

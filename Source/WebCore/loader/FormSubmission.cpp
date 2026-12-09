@@ -159,6 +159,8 @@ inline FormSubmission::FormSubmission(Method method, const URL& action, const At
 {
 }
 
+FormSubmission::~FormSubmission() = default;
+
 static PAL::TextEncoding encodingFromAcceptCharset(const String& acceptCharset, Document& document)
 {
     String normalizedAcceptCharset = makeStringByReplacingAll(acceptCharset, ',', ' ');
@@ -176,7 +178,7 @@ RefPtr<FormSubmission> FormSubmission::create(HTMLFormElement& form, HTMLFormCon
 {
     auto copiedAttributes = attributes;
 
-    RefPtr submitter = overrideSubmitter ? overrideSubmitter : form.findSubmitter(event);
+    auto* submitter = overrideSubmitter ? overrideSubmitter : form.findSubmitter(event);
     if (submitter) {
         AtomString attributeValue;
         if (!(attributeValue = submitter->attributeWithoutSynchronization(formactionAttr)).isNull())
@@ -189,13 +191,13 @@ RefPtr<FormSubmission> FormSubmission::create(HTMLFormElement& form, HTMLFormCon
             copiedAttributes.setTarget(attributeValue);
     }
 
-    Ref document = form.document();
+    auto& document = form.document();
     auto encodingType = copiedAttributes.encodingType();
-    auto actionURL = document->encodingParseURL(copiedAttributes.action().isEmpty() ? document->url().string() : copiedAttributes.action());
+    auto actionURL = document.encodingParseURL(copiedAttributes.action().isEmpty() ? document.url().string() : copiedAttributes.action());
 
     if (copiedAttributes.method() == Method::Dialog) {
         String returnValue = submitter ? submitter->resultForDialogSubmit() : emptyString();
-        return adoptRef(*new FormSubmission(copiedAttributes.method(), returnValue, actionURL, form.effectiveTarget(event, submitter.get()), encodingType, lockHistory, event));
+        return adoptRef(*new FormSubmission(copiedAttributes.method(), returnValue, actionURL, form.effectiveTarget(event, submitter), encodingType, lockHistory, event));
     }
 
     ASSERT(copiedAttributes.method() == Method::Post || copiedAttributes.method() == Method::Get);
@@ -203,7 +205,7 @@ RefPtr<FormSubmission> FormSubmission::create(HTMLFormElement& form, HTMLFormCon
     bool isMailtoForm = actionURL.protocolIs("mailto"_s);
     bool isMultiPartForm = false;
 
-    protect(document->contentSecurityPolicy())->upgradeInsecureRequestIfNeeded(actionURL, ContentSecurityPolicy::InsecureRequestType::FormSubmission);
+    protect(document.contentSecurityPolicy())->upgradeInsecureRequestIfNeeded(actionURL, ContentSecurityPolicy::InsecureRequestType::FormSubmission);
 
     if (copiedAttributes.method() == Method::Post) {
         isMultiPartForm = copiedAttributes.isMultiPartForm();
@@ -214,13 +216,13 @@ RefPtr<FormSubmission> FormSubmission::create(HTMLFormElement& form, HTMLFormCon
     }
 
     auto dataEncoding = isMailtoForm ? PAL::UTF8Encoding() : encodingFromAcceptCharset(copiedAttributes.acceptCharset(), document);
-    auto domFormData = DOMFormData::create(document.ptr(), dataEncoding.encodingForFormSubmissionOrURLParsing());
+    auto domFormData = DOMFormData::create(&document, dataEncoding.encodingForFormSubmissionOrURLParsing());
     StringPairVector formValues;
 
-    auto result = form.constructEntryList(submitter.copyRef(), WTF::move(domFormData), &formValues);
+    auto result = form.constructEntryList(submitter, WTF::move(domFormData), &formValues);
     RELEASE_ASSERT(result);
     // Calling form.constructEntryList can run JavaScript and potentially detach the frame.
-    if (!document->frame())
+    if (!document.frame())
         return nullptr;
     domFormData = result.releaseNonNull();
 
@@ -241,9 +243,9 @@ RefPtr<FormSubmission> FormSubmission::create(HTMLFormElement& form, HTMLFormCon
 
     formData->setIdentifier(generateFormDataIdentifier());
 
-    auto formState = FormState::create(form, WTF::move(formValues), document, trigger, submitter.get());
+    auto formState = FormState::create(form, WTF::move(formValues), document, trigger, submitter);
 
-    return adoptRef(*new FormSubmission(copiedAttributes.method(), actionURL, form.effectiveTarget(event, submitter.get()), encodingType, WTF::move(formState), formData.releaseNonNull(), boundary, lockHistory, event));
+    return adoptRef(*new FormSubmission(copiedAttributes.method(), actionURL, form.effectiveTarget(event, submitter), encodingType, WTF::move(formState), formData.releaseNonNull(), boundary, lockHistory, event));
 }
 
 URL FormSubmission::requestURL() const

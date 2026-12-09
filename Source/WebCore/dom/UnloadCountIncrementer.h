@@ -35,20 +35,18 @@ public:
     explicit UnloadCountIncrementer(Document* document)
         : m_document(document)
     {
-        if (!m_document)
-            return;
-        ++(m_document->m_unloadCounter);
+        if (auto* doc = m_document.get())
+            ++(doc->m_unloadCounter);
     }
 
     ~UnloadCountIncrementer()
     {
-        if (!m_document)
-            return;
-        --(m_document->m_unloadCounter);
+        if (auto* doc = m_document.get())
+            --(doc->m_unloadCounter);
     }
 
 private:
-    WeakPtr<Document, WeakPtrImplWithEventTargetData> m_document;
+    GCWeak<Document, WeakPtrImplWithEventTargetData> m_document;
 };
 
 } // namespace WebCore

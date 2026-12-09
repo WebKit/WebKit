@@ -53,10 +53,10 @@ void RenderSVGResourcePattern::collectPatternAttributesIfNeeded()
     if (m_attributes.has_value())
         return;
 
-    Ref patternElement = this->patternElement();
+    auto& patternElement = this->patternElement();
 
     auto attributes = PatternAttributes { };
-    if (patternElement->collectPatternAttributes(attributes))
+    if (patternElement.collectPatternAttributes(attributes))
         m_attributes = WTF::move(attributes);
 }
 
@@ -99,7 +99,7 @@ RefPtr<const Pattern> RenderSVGResourcePattern::buildPattern(GraphicsContext& co
     // Compute all necessary transformations to build the tile image & the pattern.
     FloatRect tileBoundaries;
     AffineTransform tileImageTransform;
-    if (!buildTileImageTransform(renderer, *m_attributes, protect(patternElement()), tileBoundaries, tileImageTransform))
+    if (!buildTileImageTransform(renderer, *m_attributes, patternElement(), tileBoundaries, tileImageTransform))
         return nullptr;
 
     auto tileScale = absoluteScale;

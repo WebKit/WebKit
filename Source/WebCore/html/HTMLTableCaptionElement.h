@@ -30,10 +30,9 @@
 namespace WebCore {
 
 class HTMLTableCaptionElement final : public HTMLElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLTableCaptionElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLTableCaptionElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLTableCaptionElement);
 public:
-    static Ref<HTMLTableCaptionElement> create(const QualifiedName&, Document&);
+    static HTMLTableCaptionElement& create(const QualifiedName&, Document&);
 
 private:
     HTMLTableCaptionElement(const QualifiedName&, Document&);

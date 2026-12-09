@@ -26,6 +26,7 @@
 #pragma once
 
 #include "CSSRule.h"
+#include <WebCore/GCWeak.h>
 
 namespace WebCore {
 
@@ -50,7 +51,7 @@ private:
     StyleRuleType styleRuleType() const final { return StyleRuleType::FunctionDeclarations; }
 
     Ref<StyleRuleFunctionDeclarations> m_styleRule;
-    const RefPtr<CSSFunctionDescriptors> m_descriptorsCSSOMWrapper;
+    GCWeak<CSSFunctionDescriptors> m_descriptorsCSSOMWrapper;
 };
 
 } // namespace WebCore

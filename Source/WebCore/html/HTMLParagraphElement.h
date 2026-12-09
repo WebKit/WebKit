@@ -27,11 +27,10 @@
 namespace WebCore {
 
 class HTMLParagraphElement final : public HTMLElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLParagraphElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLParagraphElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLParagraphElement);
 public:
-    static Ref<HTMLParagraphElement> create(Document&);
-    static Ref<HTMLParagraphElement> create(const QualifiedName&, Document&);
+    static HTMLParagraphElement& create(Document&);
+    static HTMLParagraphElement& create(const QualifiedName&, Document&);
 
 private:
     HTMLParagraphElement(const QualifiedName&, Document&);

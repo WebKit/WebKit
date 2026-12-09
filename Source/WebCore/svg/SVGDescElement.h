@@ -26,10 +26,9 @@
 namespace WebCore {
 
 class SVGDescElement final : public SVGElement {
-    WTF_MAKE_TZONE_ALLOCATED(SVGDescElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGDescElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGDescElement);
 public:
-    static Ref<SVGDescElement> create(const QualifiedName&, Document&);
+    static SVGDescElement& create(const QualifiedName&, Document&);
 
     String description() const;
 

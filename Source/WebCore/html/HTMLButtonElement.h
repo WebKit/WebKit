@@ -28,16 +28,15 @@
 namespace WebCore {
 
 class HTMLButtonElement final : public HTMLFormControlElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLButtonElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLButtonElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLButtonElement);
 public:
-    static Ref<HTMLButtonElement> create(const QualifiedName&, Document&);
-    static Ref<HTMLButtonElement> create(Document&);
+    static HTMLButtonElement& create(const QualifiedName&, Document&);
+    static HTMLButtonElement& create(Document&);
     
     NODELETE const AtomString& value() const;
     const AtomString& command() const;
 
-    RefPtr<Element> commandForElement() const;
+    Element* commandForElement() const;
     CommandType commandType() const;
 
     bool willRespondToMouseClickEventsWithEditability(Editability) const final;

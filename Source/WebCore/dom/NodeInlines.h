@@ -24,7 +24,6 @@
 #include <WebCore/Document.h>
 #include <WebCore/Element.h>
 #include <WebCore/EventTargetInlines.h>
-#include <WebCore/GCReachableRef.h>
 #include <WebCore/InspectorInstrumentationPublic.h>
 #include <WebCore/LayoutRect.h>
 #include <WebCore/Node.h>
@@ -170,21 +169,13 @@ inline Node& Node::rootNode() const
 {
     if (isInTreeScope())
         return treeScope().rootNode();
-    return *m_shadowIncludingRoot;
+    return traverseToRootNode();
 }
 
 inline void Node::setParentNode(ContainerNode* parent)
 {
     ASSERT_WITH_SECURITY_IMPLICATION(isMainThread());
-    m_parentNode = parent;
-    m_refCountAndParentBit = (m_refCountAndParentBit & s_refCountMask) | !!parent;
-}
-
-ALWAYS_INLINE bool Node::hasOneRef() const
-{
-    ASSERT(!deletionHasBegun());
-    ASSERT(!m_inRemovedLastRefFunction);
-    return refCount() == 1;
+    m_parentNode.set(*this, parent);
 }
 
 ALWAYS_INLINE void Node::clearStyleFlags(OptionSet<NodeStyleFlag> flags)
@@ -213,9 +204,8 @@ inline void Node::setHasValidStyle()
 inline void Node::setTreeScopeRecursively(TreeScope& newTreeScope)
 {
     ASSERT(!isDocumentNode());
-    ASSERT_WITH_SECURITY_IMPLICATION(!deletionHasBegun());
     if (m_treeScope != &newTreeScope) {
-        Ref oldTreeScope = *m_treeScope;
+        auto& oldTreeScope = *m_treeScope;
         moveTreeToNewScope(*this, oldTreeScope, newTreeScope);
     }
 }
@@ -223,13 +213,13 @@ inline void Node::setTreeScopeRecursively(TreeScope& newTreeScope)
 inline void Node::setTreeScopeRecursivelyToMatch(const Node& node)
 {
     if (m_treeScope != &node.treeScope()) [[unlikely]]
-        setTreeScopeRecursively(protect(node.treeScope()));
+        setTreeScopeRecursively(node.treeScope());
 }
 
 inline void Node::setTreeScopeRecursivelyToDocument()
 {
     if (m_treeScope != &document()) [[unlikely]]
-        setTreeScopeRecursively(protect(document()));
+        setTreeScopeRecursively(document());
 }
 
 inline ContainerNode* Node::parentNodeGuaranteedHostFree() const
@@ -241,7 +231,7 @@ inline ContainerNode* Node::parentNodeGuaranteedHostFree() const
 inline void Node::setTreeScope(TreeScope& scope)
 {
     Locker locker { TreeScope::treeScopeMutationLock() };
-    m_treeScope = &scope;
+    m_treeScope.set(*this, &scope);
 }
 
 template<typename NodeClass>
@@ -268,6 +258,12 @@ inline void addSubresourceURL(OrderedHashSet<URL>& urls, const URL& url)
 inline void collectChildNodes(Node& node, NodeVector& children)
 {
     for (SUPPRESS_UNCOUNTED_LOCAL Node* child = node.firstChild(); child; child = child->nextSibling())
+        children.append(child);
+}
+
+inline void collectChildNodes(Node& node, Vector<GCPersistent<Node>>& children)
+{
+    for (SUPPRESS_UNCOUNTED_LOCAL Node* child = node.firstChild(); child; child = child->nextSibling())
         children.append(*child);
 }
 
@@ -275,9 +271,8 @@ template<typename T, typename Task>
 void Node::queueTaskKeepingNodeAlive(T& node, TaskSource source, Task&& task)
 {
     static_assert(!std::is_base_of_v<ActiveDOMObject, T>, "Use ActiveDOMObject::queueTaskKeepingObjectAlive instead");
-    protect(node.document())->queueTask(source, [protectedThis = GCReachableRef(node), task = std::forward<Task>(task)] mutable {
-        // Static analyzer does not know about GCReachableRef.
-        SUPPRESS_UNCOUNTED_ARG task(protectedThis.get());
+    node.document().queueTask(source, [protectedThis = GCPersistent<T> { node }, task = std::forward<Task>(task)] mutable {
+        task(*protectedThis);
     });
 }
 

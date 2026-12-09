@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "GCPersistent.h"
 #include "LoadableScript.h"
 #include "LoadableScriptClient.h"
 #include <wtf/CheckedPtr.h>
@@ -56,8 +57,8 @@ public:
 
     bool watchingForLoad() const { return needsLoading() && m_client; }
 
-    ScriptElement& element() LIFETIME_BOUND { return m_element.get(); }
-    const ScriptElement& element() const LIFETIME_BOUND { return m_element.get(); }
+    ScriptElement& element() LIFETIME_BOUND { return *m_element; }
+    const ScriptElement& element() const LIFETIME_BOUND { return *m_element; }
 
     LoadableScript* loadableScript() const;
     bool needsLoading() const { return loadableScript(); }
@@ -76,7 +77,7 @@ private:
 
     void notifyClientFinished();
 
-    const Ref<ScriptElement> m_element;
+    const GCPersistent<ScriptElement> m_element;
     TextPosition m_startingPosition; // Only used for inline script tags.
     const RefPtr<LoadableScript> m_loadableScript;
     CheckedPtr<PendingScriptClient> m_client;

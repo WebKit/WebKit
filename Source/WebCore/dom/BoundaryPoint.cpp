@@ -37,18 +37,18 @@ template std::partial_ordering treeOrder<ComposedTreeIncludingPseudoElements>(co
 
 std::optional<BoundaryPoint> makeBoundaryPointBeforeNode(Node& node)
 {
-    RefPtr parent = node.parentNode();
+    auto* parent = node.parentNode();
     if (!parent)
         return std::nullopt;
-    return BoundaryPoint { parent.releaseNonNull(), node.computeNodeIndex() };
+    return BoundaryPoint { *parent, node.computeNodeIndex() };
 }
 
 std::optional<BoundaryPoint> makeBoundaryPointAfterNode(Node& node)
 {
-    RefPtr parent = node.parentNode();
+    auto* parent = node.parentNode();
     if (!parent)
         return std::nullopt;
-    return BoundaryPoint { parent.releaseNonNull(), node.computeNodeIndex() + 1 };
+    return BoundaryPoint { *parent, node.computeNodeIndex() + 1 };
 }
 
 NODELETE static bool isOffsetBeforeChild(ContainerNode& container, unsigned offset, Node& child)
@@ -68,24 +68,24 @@ NODELETE static bool isOffsetBeforeChild(ContainerNode& container, unsigned offs
 
 template<TreeType treeType> std::partial_ordering treeOrderInternal(const BoundaryPoint& a, const BoundaryPoint& b)
 {
-    if (a.container.ptr() == b.container.ptr())
+    if (a.container.get() == b.container.get())
         return a.offset <=> b.offset;
 
-    for (auto* ancestor = b.container.ptr(); ancestor; ) {
+    for (auto* ancestor = b.container.get(); ancestor; ) {
         auto* nextAncestor = parent<treeType>(*ancestor);
-        if (nextAncestor == a.container.ptr())
+        if (nextAncestor == a.container.get())
             return isOffsetBeforeChild(*nextAncestor, a.offset, *ancestor) ? std::strong_ordering::less : std::strong_ordering::greater;
         ancestor = nextAncestor;
     }
 
-    for (auto* ancestor = a.container.ptr(); ancestor; ) {
+    for (auto* ancestor = a.container.get(); ancestor; ) {
         auto* nextAncestor = parent<treeType>(*ancestor);
-        if (nextAncestor == b.container.ptr())
+        if (nextAncestor == b.container.get())
             return isOffsetBeforeChild(*nextAncestor, b.offset, *ancestor) ? std::strong_ordering::greater : std::strong_ordering::less;
         ancestor = nextAncestor;
     }
 
-    return treeOrder<treeType>(a.container, b.container);
+    return treeOrder<treeType>(*a.container, *b.container);
 }
 
 template<TreeType treeType> std::partial_ordering treeOrder(const BoundaryPoint& a, const BoundaryPoint& b)
@@ -118,14 +118,14 @@ TextStream& operator<<(TextStream& stream, const BoundaryPoint& boundaryPoint)
 {
     TextStream::GroupScope scope(stream);
     stream << "BoundaryPoint ";
-    stream.dumpProperty("node"_s, protect(boundaryPoint.container)->debugDescription());
+    stream.dumpProperty("node"_s, boundaryPoint.container->debugDescription());
     stream.dumpProperty("offset"_s, boundaryPoint.offset);
     return stream;
 }
 
 String BoundaryPoint::debugDescription() const
 {
-    return makeString('{', makeUTF8CString(protect(container)->debugDescription()), ", offset: "_s, offset, '}');
+    return makeString('{', makeUTF8CString(container->debugDescription()), ", offset: "_s, offset, '}');
 }
 
 }

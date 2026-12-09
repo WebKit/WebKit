@@ -425,6 +425,19 @@ template<typename... T> struct JSConverter<IDLUnion<T...>> {
 
     static JSC::JSValue convert(JSC::JSGlobalObject& lexicalGlobalObject, JSDOMGlobalObject& globalObject, const ImplementationType& variant)
     {
+        return convertVariant(lexicalGlobalObject, globalObject, variant);
+    }
+
+    template<typename... Us> requires (sizeof...(Us) == sizeof...(T) && !std::same_as<Variant<Us...>, ImplementationType>)
+    static JSC::JSValue convert(JSC::JSGlobalObject& lexicalGlobalObject, JSDOMGlobalObject& globalObject, const Variant<Us...>& variant)
+    {
+        return convertVariant(lexicalGlobalObject, globalObject, variant);
+    }
+
+private:
+    template<typename VariantType>
+    static JSC::JSValue convertVariant(JSC::JSGlobalObject& lexicalGlobalObject, JSDOMGlobalObject& globalObject, const VariantType& variant)
+    {
         auto index = variant.index();
 
         std::optional<JSC::JSValue> returnValue;

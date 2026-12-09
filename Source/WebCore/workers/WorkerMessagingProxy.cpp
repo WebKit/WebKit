@@ -149,7 +149,7 @@ WorkerMessagingProxy::~WorkerMessagingProxy()
 
 void WorkerMessagingProxy::startWorkerGlobalScope(const URL& scriptURL, PAL::SessionID sessionID, const String& name, WorkerInitializationData&& initializationData, const ScriptBuffer& sourceCode, const ContentSecurityPolicyResponseHeaders& contentSecurityPolicyResponseHeaders, bool shouldBypassMainWorldContentSecurityPolicy, const CrossOriginEmbedderPolicy& crossOriginEmbedderPolicy, IPAddressSpace ipAddressSpace, MonotonicTime timeOrigin, ReferrerPolicy referrerPolicy, WorkerType workerType, FetchRequestCredentials credentials, JSC::RuntimeFlags runtimeFlags)
 {
-    RefPtr scriptExecutionContext = m_scriptExecutionContext;
+    RefPtr scriptExecutionContext = m_scriptExecutionContext.get();
     if (!scriptExecutionContext)
         return;
     
@@ -189,7 +189,7 @@ void WorkerMessagingProxy::startWorkerGlobalScope(const URL& scriptURL, PAL::Ses
         parentWorkerGlobalScope->thread()->addChildThread(thread);
         if (auto* parentWorkerClient = parentWorkerGlobalScope->workerClient())
             thread->setWorkerClient(parentWorkerClient->createNestedWorkerClient(thread.get()).moveToUniquePtr());
-    } else if (RefPtr document = dynamicDowncast<Document>(*scriptExecutionContext)) {
+    } else if (auto* document = dynamicDowncast<Document>(*scriptExecutionContext)) {
         if (RefPtr page = document->page()) {
             if (auto workerClient = page->chrome().createWorkerClient(thread.get()))
                 thread->setWorkerClient(WTF::move(workerClient));
@@ -239,7 +239,7 @@ void WorkerMessagingProxy::postMessageToWorkerObject(MessageWithMessagePorts&& m
                 RELEASE_ASSERT(vm.hasPendingTerminationException());
                 return;
             }
-            worker->dispatchEvent(Ref { event.event });
+            worker->dispatchEvent(*event.event);
         });
     });
 }
@@ -284,7 +284,7 @@ void WorkerMessagingProxy::postMessageToWorkerGlobalScope(MessageWithMessagePort
             RELEASE_ASSERT(vm.hasPendingTerminationException());
             return;
         }
-        context.dispatchEvent(event.event);
+        context.dispatchEvent(*event.event);
 
         // Because WorkerUserGestureForwarder is defined as DestructionThread::Main, releasing this Ref
         // on the Worker thread will cause the forwarder to be destroyed on the main thread.
@@ -336,7 +336,7 @@ RefPtr<CacheStorageConnection> WorkerMessagingProxy::createCacheStorageConnectio
     if (!m_scriptExecutionContext)
         return nullptr;
 
-    RefPtr document = dynamicDowncast<Document>(*m_scriptExecutionContext);
+    auto* document = dynamicDowncast<Document>(*m_scriptExecutionContext);
     if (!document)
         document = Document::allDocumentsMap().get(m_loaderContextIdentifier);
 
@@ -349,7 +349,7 @@ RefPtr<CacheStorageConnection> WorkerMessagingProxy::createCacheStorageConnectio
 RefPtr<RTCDataChannelRemoteHandlerConnection> WorkerMessagingProxy::createRTCDataChannelRemoteHandlerConnection()
 {
     RELEASE_ASSERT(isMainThread());
-    RefPtr document = dynamicDowncast<Document>(*m_scriptExecutionContext);
+    auto* document = dynamicDowncast<Document>(*m_scriptExecutionContext);
     if (!document)
         document = Document::allDocumentsMap().get(m_loaderContextIdentifier);
 
@@ -362,7 +362,7 @@ RefPtr<RTCDataChannelRemoteHandlerConnection> WorkerMessagingProxy::createRTCDat
 RefPtr<IDBClient::IDBConnectionProxy> WorkerMessagingProxy::createIDBConnectionProxy()
 {
     RELEASE_ASSERT(isMainThread());
-    RefPtr document = dynamicDowncast<Document>(*m_scriptExecutionContext);
+    auto* document = dynamicDowncast<Document>(*m_scriptExecutionContext);
     if (!document)
         document = Document::allDocumentsMap().get(m_loaderContextIdentifier);
 
@@ -573,7 +573,7 @@ RefPtr<FileSystemStorageConnection> WorkerMessagingProxy::createFileSystemStorag
     if (!m_scriptExecutionContext)
         return nullptr;
 
-    RefPtr document = dynamicDowncast<Document>(*m_scriptExecutionContext);
+    auto* document = dynamicDowncast<Document>(*m_scriptExecutionContext);
     if (!document)
         document = Document::allDocumentsMap().get(m_loaderContextIdentifier);
 

@@ -26,28 +26,29 @@
 #include "config.h"
 #include "StorageEvent.h"
 
+#include "JSStorageEvent.h"
 #include "Storage.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(StorageEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(StorageEvent);
 
-Ref<StorageEvent> StorageEvent::createForBindings()
+StorageEvent& StorageEvent::createForBindings()
 {
-    return adoptRef(*new StorageEvent);
+    return *new StorageEvent;
 }
 
 StorageEvent::~StorageEvent() = default;
 
-Ref<StorageEvent> StorageEvent::create(const AtomString& type, const String& key, const String& oldValue, const String& newValue, const String& url, Storage* storageArea)
+StorageEvent& StorageEvent::create(const AtomString& type, const String& key, const String& oldValue, const String& newValue, const String& url, Storage* storageArea)
 {
-    return adoptRef(*new StorageEvent(type, key, oldValue, newValue, url, storageArea));
+    return *new StorageEvent(type, key, oldValue, newValue, url, storageArea);
 }
 
-Ref<StorageEvent> StorageEvent::create(const AtomString& type, Init&& initializer, IsTrusted isTrusted)
+StorageEvent& StorageEvent::create(const AtomString& type, Init&& initializer, IsTrusted isTrusted)
 {
-    return adoptRef(*new StorageEvent(type, WTF::move(initializer), isTrusted));
+    return *new StorageEvent(type, WTF::move(initializer), isTrusted);
 }
 
 StorageEvent::StorageEvent()

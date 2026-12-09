@@ -38,7 +38,7 @@ public:
     virtual ~TextInsertionBaseCommand() { }
 
 protected:
-    explicit TextInsertionBaseCommand(Ref<Document>&&, EditAction = EditAction::Unspecified);
+    explicit TextInsertionBaseCommand(Document&, EditAction = EditAction::Unspecified);
     static void applyTextInsertionCommand(LocalFrame*, TextInsertionBaseCommand&, const VisibleSelection& selectionForInsertion, const VisibleSelection& endingSelection);
 };
 

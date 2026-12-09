@@ -34,7 +34,6 @@ namespace WebCore {
 class ValidityState : public FormListedElement {
 public:
     Element* element() { return &asHTMLElement(); }
-    Node* opaqueRootConcurrently() { return &asHTMLElement(); }
 };
 
 inline ValidityState& FormListedElement::validity()

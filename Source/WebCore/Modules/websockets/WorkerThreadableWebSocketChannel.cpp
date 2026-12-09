@@ -386,7 +386,7 @@ void WorkerThreadableWebSocketChannel::Bridge::initialize(WorkerGlobalScope& sco
 
     if (isMainThread()) {
         // A worker running on the main thread (an extension service worker) can't wait for a task posted to itself.
-        if (RefPtr document = Document::allDocumentsMap().get(m_loaderProxy->loaderContextIdentifier()))
+        if (auto* document = WTF::getPtr(Document::allDocumentsMap().get(m_loaderProxy->loaderContextIdentifier())))
             peer = mainThreadInitialize(*document, scope.thread(), scope.identifier(), m_workerClientWrapper.copyRef(), m_taskMode, m_socketProvider.copyRef(), IsInitiatedByWorker::Yes);
     } else {
         BinarySemaphore semaphore;

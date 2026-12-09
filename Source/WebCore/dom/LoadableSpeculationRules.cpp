@@ -34,6 +34,7 @@
 #include "DocumentInlines.h"
 #include "DocumentResourceLoader.h"
 #include "FrameDestructionObserverInlines.h"
+#include "GCAllocation.h"
 #include "LocalFrame.h"
 #include "ResourceRequest.h"
 #include "ScriptController.h"
@@ -58,6 +59,10 @@ LoadableSpeculationRules::LoadableSpeculationRules(Document& document, const URL
 
 LoadableSpeculationRules::~LoadableSpeculationRules()
 {
+    if (isInGCDestructor()) {
+        CachedResource::removeClientsDestroyedByGCAfterSweep(WTF::move(m_cachedScript));
+        return;
+    }
     if (RefPtr cachedScript = m_cachedScript)
         cachedScript->removeClient(*this);
 }
@@ -107,7 +112,7 @@ void LoadableSpeculationRules::notifyFinished(CachedResource& resource, const Ne
 {
     ASSERT(&resource == m_cachedScript.get());
 
-    RefPtr document = m_document;
+    auto* document = m_document.get();
     if (!document)
         return;
 

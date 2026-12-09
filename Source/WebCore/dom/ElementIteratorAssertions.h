@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include <WebCore/GCWeak.h>
 #include <WebCore/NodeDocument.h>
 #include <WebCore/ScriptDisallowedScope.h>
 
@@ -38,7 +39,7 @@ public:
     void clear();
 
 private:
-    WeakPtr<const Document, WeakPtrImplWithEventTargetData> m_document;
+    GCWeak<const Document, WeakPtrImplWithEventTargetData> m_document;
     uint64_t m_initialDOMTreeVersion;
     std::optional<ScriptDisallowedScope> m_eventDispatchAssertion;
 };
@@ -47,7 +48,7 @@ private:
 
 inline ElementIteratorAssertions::ElementIteratorAssertions(const Node* first)
     : m_document(first ? &first->document() : nullptr)
-    , m_initialDOMTreeVersion(first ? m_document->domTreeVersion() : 0)
+    , m_initialDOMTreeVersion(first ? first->document().domTreeVersion() : 0)
 {
     if (first)
         m_eventDispatchAssertion = ScriptDisallowedScope();
@@ -55,7 +56,8 @@ inline ElementIteratorAssertions::ElementIteratorAssertions(const Node* first)
 
 inline bool ElementIteratorAssertions::domTreeHasMutated() const
 {
-    return m_document && m_document->domTreeVersion() != m_initialDOMTreeVersion;
+    auto* document = m_document.get();
+    return document && document->domTreeVersion() != m_initialDOMTreeVersion;
 }
 
 inline void ElementIteratorAssertions::dropEventDispatchAssertion()

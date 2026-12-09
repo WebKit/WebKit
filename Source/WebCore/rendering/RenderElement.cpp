@@ -234,8 +234,8 @@ RenderElement::~RenderElement()
 RenderPtr<RenderElement> RenderElement::createFor(Element& element, UniqueRef<Style::ComputedStyle>&& style, OptionSet<ConstructBlockLevelRendererFor> rendererTypeOverride)
 {
     if (!rendererTypeOverride) {
-        if (RefPtr styleImage = style->contentReplacementImage(protect(element.document()))) {
-            Style::loadPendingResources(style, protect(element.document()), &element);
+        if (RefPtr styleImage = style->contentReplacementImage(element.document())) {
+            Style::loadPendingResources(style, element.document(), &element);
             auto image = createRenderer<RenderImage>(RenderObject::Type::Image, element, WTF::move(style), styleImage.get());
             image->setIsGeneratedContent();
             return image;
@@ -644,7 +644,7 @@ void RenderElement::initializeStyle()
 {
     ASSERT(settings().shouldAllowUserInstalledFonts() || style().fontDescription().shouldAllowUserInstalledFonts() == AllowUserInstalledFonts::No);
 
-    Style::loadPendingResources(protect(style()), protect(document()), protect(element()).get());
+    Style::loadPendingResources(protect(style()), document(), element());
 
     StyleChangeInvalidation styleChangeInvalidation { *this, Style::DifferenceResult::NewStyle };
     m_hasInitializedStyle = true;
@@ -699,7 +699,7 @@ UniqueRef<Style::ComputedStyle> RenderElement::setStyle(UniqueRef<Style::Compute
     diff.result = std::max(diff.result, minimalStyleDifference);
     diff = adjustStyleDifference(diff);
 
-    Style::loadPendingResources(style, protect(document()), protect(element()).get());
+    Style::loadPendingResources(style, document(), element());
 
     auto didRepaint = repaintBeforeStyleChange(diff, protect(this->style()), style);
     StyleChangeInvalidation styleChangeInvalidation { *this, diff };
@@ -1148,7 +1148,7 @@ void RenderElement::willBeDestroyed()
 {
 #if ENABLE(CONTENT_CHANGE_OBSERVER)
     if (!renderTreeBeingDestroyed() && element())
-        protect(protect(document())->contentChangeObserver())->rendererWillBeDestroyed(protect(*element()));
+        protect(document().contentChangeObserver())->rendererWillBeDestroyed(*element());
 #endif
     unregisterForVisibleInViewportCallback();
 
@@ -1180,7 +1180,7 @@ void RenderElement::willBeDestroyed()
         protect(view())->removeRendererWithPausedImageAnimations(*this);
 
     if (style().contentVisibility() == ContentVisibility::Auto && element())
-        ContentVisibilityDocumentState::rendererWillBeDestroyed(*protect(element()));
+        ContentVisibilityDocumentState::rendererWillBeDestroyed(*element());
 }
 
 void RenderElement::setNeedsOutOfFlowMovementLayout(const Style::ComputedStyle* oldStyle)
@@ -1660,7 +1660,7 @@ bool RenderElement::isVisibleInViewport() const
 
 void RenderElement::imageFrameAvailable(const Style::Image& image)
 {
-    if (RefPtr element = this->element()) {
+    if (auto* element = this->element()) {
         if (RefPtr cachedImage = image.cachedImage(); cachedImage && protect(cachedImage->image())->isBitmapImage())
             element->dispatchWebKitImageReadyEventForTesting();
     }
@@ -1683,14 +1683,14 @@ void RenderElement::imageFinishedLoading(const Style::Image& image)
 
 bool RenderElement::allowsAnimation() const
 {
-    if (RefPtr imageElement = dynamicDowncast<HTMLImageElement>(element()))
+    if (auto* imageElement = dynamicDowncast<HTMLImageElement>(element()))
         return imageElement->allowsAnimation();
     return page().imageAnimationEnabled();
 }
 
 Ref<ImageAnimationTimeline> RenderElement::imageAnimationTimeline() const
 {
-    if (RefPtr imageElement = dynamicDowncast<HTMLImageElement>(element()))
+    if (auto* imageElement = dynamicDowncast<HTMLImageElement>(element()))
         return imageElement->imageAnimationTimeline();
     return page().imageAnimationTimeline();
 }
@@ -1702,12 +1702,12 @@ void RenderElement::imageContentChanged(const Style::Image& image)
 
     if (!document().hasHDRContent()) {
         if (hasHDRContent)
-            protect(document())->setHasHDRContent();
+            document().setHasHDRContent();
     }
 
     if (document().hasHDRContent()) {
         if (hasHDRContent) {
-            RefPtr element = this->element();
+            auto* element = this->element();
             if (element)
                 element->invalidateStyleAndLayerComposition();
         }
@@ -1725,7 +1725,7 @@ void RenderElement::imageContentChanged(const Style::Image& image)
 void RenderElement::scheduleRenderingUpdateForImage(const Style::Image& image)
 {
     if (RefPtr cachedImage = image.cachedImage())
-        protect(protect(document())->cachedResourceLoader())->scheduleRenderingUpdateForImage(*cachedImage);
+        protect(document().cachedResourceLoader())->scheduleRenderingUpdateForImage(*cachedImage);
 }
 
 bool RenderElement::repaintForPausedImageAnimationsIfNeeded(const IntRect& visibleRect)
@@ -1786,14 +1786,14 @@ std::unique_ptr<Style::ComputedStyle> RenderElement::resolvePseudoElementStyle(c
     if (isAnonymous())
         return nullptr;
 
-    Ref element = *this->element();
-    Ref styleResolver = element->styleResolver();
+    auto& element = *this->element();
+    Ref styleResolver = element.styleResolver();
 
     auto resolvedStyle = styleResolver->styleForPseudoElement(element, pseudoElementRequest, { parentStyle });
     if (!resolvedStyle)
         return nullptr;
 
-    Style::loadPendingResources(protect(*resolvedStyle->style), protect(document()), element.ptr());
+    Style::loadPendingResources(protect(*resolvedStyle->style), document(), &element);
 
     return WTF::move(resolvedStyle->style);
 }
@@ -2385,9 +2385,9 @@ void RenderElement::clearReferencedSVGResources()
 
 void RenderElement::updateReferencedSVGResources()
 {
-    auto referencedElementIDs = ReferencedSVGResources::referencedSVGResourceIDs(protect(style()), protect(document()));
+    auto referencedElementIDs = ReferencedSVGResources::referencedSVGResourceIDs(protect(style()), document());
     if (!referencedElementIDs.isEmpty())
-        ensureReferencedSVGResources().updateReferencedResources(protect(treeScopeForSVGReferences()), referencedElementIDs);
+        ensureReferencedSVGResources().updateReferencedResources(treeScopeForSVGReferences(), referencedElementIDs);
     else
         clearReferencedSVGResources();
 }
@@ -2499,7 +2499,7 @@ static void forEachBlockForTextAutosizing(RenderElement& root, NOESCAPE const Fu
 
 void RenderElement::adjustFontSizesOnBlocks(float size, float visibleWidth)
 {
-    RefPtr document = view().frameView().frame().document();
+    auto* document = view().frameView().frame().document();
     if (!document)
         return;
 
@@ -2513,7 +2513,7 @@ void RenderElement::adjustFontSizesOnBlocks(float size, float visibleWidth)
 
 void RenderElement::resetTextAutosizing()
 {
-    RefPtr document = view().frameView().frame().document();
+    auto* document = view().frameView().frame().document();
     if (!document)
         return;
 
@@ -2611,7 +2611,7 @@ FloatRect RenderElement::referenceBoxRect(CSSBoxType boxType) const
     };
 
     auto determineSVGViewport = [&]() {
-        RefPtr viewportElement = downcast<SVGElement>(element());
+        auto* viewportElement = downcast<SVGElement>(element());
 
         // RenderSVGViewportContainer is the only possible anonymous renderer in the SVG tree.
         if (!viewportElement && pageSettings().layerBasedSVGEngineEnabled) {
@@ -2621,7 +2621,7 @@ FloatRect RenderElement::referenceBoxRect(CSSBoxType boxType) const
 
         // FIXME: [LBSE] Upstream: Cache the immutable SVGLengthContext per SVGElement, to avoid the repeated RenderSVGRoot size queries in determineViewport().
         ASSERT(viewportElement);
-        auto viewportSize = SVGLengthContext(viewportElement.get()).viewportSize().value_or(FloatSize { });
+        auto viewportSize = SVGLengthContext(viewportElement).viewportSize().value_or(FloatSize { });
         return FloatRect { { }, viewportSize };
     };
 

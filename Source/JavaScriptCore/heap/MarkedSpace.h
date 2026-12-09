@@ -27,8 +27,10 @@
 #include <JavaScriptCore/MarkedBlockSet.h>
 #include <JavaScriptCore/PreciseAllocation.h>
 #include <array>
+#include <optional>
 #include <wtf/HashSet.h>
 #include <wtf/IterationStatus.h>
+#include <wtf/MonotonicTime.h>
 #include <wtf/Noncopyable.h>
 #include <wtf/SentinelLinkedList.h>
 #include <wtf/SinglyLinkedListWithTail.h>
@@ -124,7 +126,7 @@ public:
     void resumeAllocating(); // If we just stopped allocation but we didn't do a collection, we need to resume allocation.
     
     
-    void prepareForConservativeScan() WTF_REQUIRES_SHARED_CAPABILITY(markerWithWorldStoppedRole);
+    JS_EXPORT_PRIVATE void prepareForConservativeScan() WTF_REQUIRES_SHARED_CAPABILITY(markerWithWorldStoppedRole);
 
     typedef HashSet<MarkedBlock*>::iterator BlockIterator;
 
@@ -150,6 +152,22 @@ public:
     void clearNewlyAllocated();
     void sweepBlocks();
     void sweepPreciseAllocations();
+    bool hasDeferredSweepPreciseAllocations() const { return !m_deferredSweepPreciseAllocations.isEmpty(); }
+    size_t deferredSweepPreciseAllocationCount() const { return m_deferredSweepPreciseAllocations.size(); }
+    JS_EXPORT_PRIVATE bool sweepOneDeferredPreciseAllocation();
+    JS_EXPORT_PRIVATE void sweepAllDeferredPreciseAllocations();
+    JS_EXPORT_PRIVATE bool sweepDeferredDestructorsUntil(MonotonicTime deadline);
+
+    JS_EXPORT_PRIVATE bool shouldAllowInlineDeferredDestructorSweep() const;
+    size_t deferredSweepBlockBytes() const { return m_deferredSweepBlockBytes; }
+    void setDeferredSweepBudgetForTesting(std::optional<size_t> budget) { m_deferredSweepBudgetOverrideForTesting = budget; }
+    NODELETE void addDeferredSweepBlockBytes(size_t bytes) { m_deferredSweepBlockBytes += bytes; }
+    void subtractDeferredSweepBlockBytes(size_t bytes)
+    {
+        ASSERT(m_deferredSweepBlockBytes >= bytes);
+        m_deferredSweepBlockBytes -= bytes;
+    }
+
     void assertNoUnswept();
     size_t objectCount();
     size_t size();
@@ -209,6 +227,9 @@ private:
 
     std::optional<HashSet<HeapCell*>> m_preciseAllocationSet;
     Vector<PreciseAllocation*> m_preciseAllocations;
+    Vector<PreciseAllocation*> m_deferredSweepPreciseAllocations;
+    size_t m_deferredSweepBlockBytes { 0 };
+    std::optional<size_t> m_deferredSweepBudgetOverrideForTesting;
     unsigned m_preciseAllocationsNurseryOffset { 0 };
     unsigned m_preciseAllocationsOffsetForThisCollection { 0 };
     unsigned m_preciseAllocationsNurseryOffsetForSweep { 0 };

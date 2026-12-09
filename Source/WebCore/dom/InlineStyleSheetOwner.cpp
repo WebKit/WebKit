@@ -24,6 +24,7 @@
 #include "CommonAtomStrings.h"
 #include "ContentSecurityPolicy.h"
 #include "ElementInlines.h"
+#include "GCAllocation.h"
 #include "Logging.h"
 #include "MediaList.h"
 #include "MediaQueryParser.h"
@@ -41,12 +42,12 @@ namespace WebCore {
 
 static CSSParserContext parserContextForElement(const Element& element)
 {
-    RefPtr shadowRoot = element.containingShadowRoot();
+    auto* shadowRoot = element.containingShadowRoot();
     // User agent shadow trees can't contain document-relative URLs. Use blank URL as base allowing cross-document sharing.
     auto& baseURL = shadowRoot && shadowRoot->mode() == ShadowRootMode::UserAgent ? aboutBlankURL() : element.document().baseURL();
 
-    Ref document = element.document();
-    CSSParserContext result = CSSParserContext { document, baseURL, document->characterSetWithUTF8Fallback() };
+    auto& document = element.document();
+    CSSParserContext result = CSSParserContext { document, baseURL, document.characterSetWithUTF8Fallback() };
     if (shadowRoot && shadowRoot->mode() == ShadowRootMode::UserAgent)
         result.setUASheetMode();
     return result;
@@ -65,8 +66,15 @@ InlineStyleSheetOwner::InlineStyleSheetOwner(Document& document, bool createdByP
 
 InlineStyleSheetOwner::~InlineStyleSheetOwner()
 {
-    if (m_sheet)
+    if (m_sheet) {
+        if (isInGCDestructor()) {
+            deferUntilAfterSweep([sheet = std::exchange(m_sheet, nullptr)] {
+                sheet->clearOwnerNode();
+            });
+            return;
+        }
         clearSheet();
+    }
 }
 
 void InlineStyleSheetOwner::insertedIntoDocument(Element& element)
@@ -88,15 +96,6 @@ void InlineStyleSheetOwner::removedFromDocument(Element& element)
     }
     if (m_sheet)
         clearSheet();
-}
-
-void InlineStyleSheetOwner::clearDocumentData(Element& element)
-{
-    if (RefPtr sheet = m_sheet)
-        sheet->clearOwnerNode();
-
-    if (CheckedPtr scope = m_styleScope.get())
-        scope->removeStyleSheetCandidateNode(element);
 }
 
 void InlineStyleSheetOwner::childrenChanged(Element& element)
@@ -138,7 +137,7 @@ inline bool isValidCSSContentType(const AtomString& type)
 void InlineStyleSheetOwner::createSheet(Element& element, const String& text)
 {
     ASSERT(element.isConnected());
-    Ref document = element.document();
+    auto& document = element.document();
     if (RefPtr sheet = m_sheet) {
         if (sheet->isLoading() && m_styleScope)
             CheckedRef { *m_styleScope }->removePendingSheet(element);
@@ -148,13 +147,13 @@ void InlineStyleSheetOwner::createSheet(Element& element, const String& text)
     if (!isValidCSSContentType(m_contentType))
         return;
 
-    ASSERT(document->contentSecurityPolicy());
-    if (!protect(document->contentSecurityPolicy())->allowInlineStyle(document->url().string(), m_startTextPosition.m_line, text, CheckUnsafeHashes::No, element, element.nonce(), element.isInUserAgentShadowTree() || is<PluginDocument>(document))) {
+    ASSERT(document.contentSecurityPolicy());
+    if (!protect(document.contentSecurityPolicy())->allowInlineStyle(document.url().string(), m_startTextPosition.m_line, text, CheckUnsafeHashes::No, element, element.nonce(), element.isInUserAgentShadowTree() || is<PluginDocument>(document))) {
         element.notifyLoadedSheetAndAllCriticalSubresources(true);
         return;
     }
 
-    auto mediaQueries = MQ::MediaQueryParser::parse(m_media, document->cssParserContext());
+    auto mediaQueries = MQ::MediaQueryParser::parse(m_media, document.cssParserContext());
 
     if (CheckedPtr scope = m_styleScope.get())
         scope->addPendingSheet(element);

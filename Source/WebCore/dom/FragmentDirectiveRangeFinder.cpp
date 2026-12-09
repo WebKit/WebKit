@@ -33,6 +33,7 @@
 #include "DocumentType.h"
 #include "Editor.h"
 #include "FragmentDirectiveUtilities.h"
+#include "GCRootedContainers.h"
 #include "HTMLAudioElement.h"
 #include "HTMLIFrameElement.h"
 #include "HTMLImageElement.h"
@@ -97,16 +98,16 @@ NODELETE static bool isNonSearchableSubtree(const Node& node)
 }
 
 // https://wicg.github.io/scroll-to-text-fragment/#get-boundary-point-at-index
-static std::optional<BoundaryPoint> boundaryPointAtIndexInNodes(unsigned index, const Vector<Ref<Text>>& textNodeList, BoundaryPointIsAtEnd isEnd)
+static std::optional<BoundaryPoint> boundaryPointAtIndexInNodes(unsigned index, const GCRootedVector<Text*>& textNodeList, BoundaryPointIsAtEnd isEnd)
 {
     unsigned currentLength = 0;
     
-    for (auto& currentNode : textNodeList) {
+    for (auto* currentNode : textNodeList) {
         unsigned nodeEnd = currentLength + currentNode->length();
         if (isEnd == BoundaryPointIsAtEnd::Yes)
             nodeEnd++;
         if (nodeEnd > index)
-            return BoundaryPoint(currentNode.get(), index - currentLength);
+            return BoundaryPoint(*currentNode, index - currentLength);
         currentLength += currentNode->length();
     }
     return std::nullopt;
@@ -133,7 +134,7 @@ NODELETE static bool isVisibleTextNode(const Text& node)
 }
 
 // https://wicg.github.io/scroll-to-text-fragment/#find-a-range-from-a-node-list
-static std::optional<SimpleRange> findRangeFromNodeList(const String& query, const SimpleRange& searchRange, Vector<Ref<Text>>& nodes, WordBounded wordStartBounded, WordBounded wordEndBounded)
+static std::optional<SimpleRange> findRangeFromNodeList(const String& query, const SimpleRange& searchRange, GCRootedVector<Text*>& nodes, WordBounded wordStartBounded, WordBounded wordEndBounded)
 {
     String searchBuffer;
     
@@ -141,7 +142,7 @@ static std::optional<SimpleRange> findRangeFromNodeList(const String& query, con
         return std::nullopt;
     
     StringBuilder searchBufferBuilder;
-    for (auto& node : nodes)
+    for (auto* node : nodes)
         searchBufferBuilder.append(node->data());
     searchBuffer = searchBufferBuilder.toString();
     
@@ -163,7 +164,7 @@ static std::optional<SimpleRange> findRangeFromNodeList(const String& query, con
 
     unsigned searchStart = 0;
     
-    if (nodes[0].ptr() == &searchRange.startContainer())
+    if (nodes[0] == &searchRange.startContainer())
         searchStart = searchRange.startOffset();
     
     std::optional<BoundaryPoint> start;
@@ -190,7 +191,7 @@ static std::optional<SimpleRange> findRangeFromNodeList(const String& query, con
     }
         
     unsigned endInset = 0;
-    if (nodes.last().ptr() == &searchRange.endContainer())
+    if (nodes.last() == &searchRange.endContainer())
         endInset = searchRange.endContainer().length() - searchRange.endOffset();
     
     if (*matchIndex + foldedQuery.length() > searchBuffer.length() - endInset)
@@ -212,10 +213,10 @@ static std::optional<SimpleRange> findRangeFromNodeList(const String& query, con
 static std::optional<SimpleRange> rangeOfStringInRange(const String& query, SimpleRange& searchRange, WordBounded wordStartBounded, WordBounded wordEndBounded)
 {
     while (!searchRange.collapsed()) {
-        RefPtr currentNode = searchRange.startContainer();
+        Node* currentNode = &searchRange.startContainer();
         
         if (isNonSearchableSubtree(*currentNode)) {
-            if (RefPtr newStart = NodeTraversal::nextSkippingChildren(*currentNode))
+            if (auto* newStart = NodeTraversal::nextSkippingChildren(*currentNode))
                 searchRange.start = { *newStart, 0 };
             else
                 return std::nullopt;
@@ -224,7 +225,7 @@ static std::optional<SimpleRange> rangeOfStringInRange(const String& query, Simp
         
         if (!isVisibleTextNode(*currentNode)) {
             do {
-                if (RefPtr newStart = NodeTraversal::next(*currentNode)) {
+                if (auto* newStart = NodeTraversal::next(*currentNode)) {
                     searchRange.start = { *newStart, 0 };
                     currentNode = newStart;
                 } else
@@ -233,8 +234,8 @@ static std::optional<SimpleRange> rangeOfStringInRange(const String& query, Simp
             continue;
         }
 
-        Ref blockAncestor = nearestBlockAncestor(*currentNode);
-        Vector<Ref<Text>> textNodeList;
+        auto& blockAncestor = nearestBlockAncestor(*currentNode);
+        GCRootedVector<Text*> textNodeList;
         // FIXME: this is O^2 since treeOrder will also do traversal, optimize.
         while (currentNode && currentNode->isDescendantOf(blockAncestor) && is_lteq(treeOrder(BoundaryPoint(*currentNode, 0), searchRange.end))) {
             if (auto* renderElement = dynamicDowncast<RenderElement>(currentNode->renderer()); renderElement && renderElement->style().display().isBlockType())
@@ -244,9 +245,9 @@ static std::optional<SimpleRange> rangeOfStringInRange(const String& query, Simp
                 currentNode = NodeTraversal::nextSkippingChildren(*currentNode);
                 continue;
             }
-            RefPtr textNode = dynamicDowncast<Text>(*currentNode);
+            auto* textNode = dynamicDowncast<Text>(*currentNode);
             if (textNode && isVisibleTextNode(*textNode))
-                textNodeList.append(*textNode);
+                textNodeList.append(textNode);
             currentNode = NodeTraversal::next(*currentNode);
         }
 
@@ -256,9 +257,9 @@ static std::optional<SimpleRange> rangeOfStringInRange(const String& query, Simp
         if (!currentNode)
             break;
         
-        ASSERT_WITH_MESSAGE(is_gt(treeOrder(*currentNode, searchRange.start.container)), "Scroll To Text Fragment: Current node must follow start.");
+        ASSERT_WITH_MESSAGE(is_gt(treeOrder(*currentNode, *searchRange.start.container)), "Scroll To Text Fragment: Current node must follow start.");
         
-        if (!is_gt(treeOrder(*currentNode, searchRange.start.container)))
+        if (!is_gt(treeOrder(*currentNode, *searchRange.start.container)))
             return std::nullopt;
         
         searchRange.start = { *currentNode, 0 };
@@ -271,14 +272,14 @@ static std::optional<SimpleRange> advanceRangeStartToNextNonWhitespace(SimpleRan
 {
     auto newRange = range;
     while (!newRange.collapsed()) {
-        Ref node = newRange.startContainer();
+        auto& node = newRange.startContainer();
         auto offset = newRange.startOffset();
         
         // This check is not in the spec.
         // I believe there is an error in the spec which I have filed an issue for
         // https://github.com/WICG/scroll-to-text-fragment/issues/189
-        if (offset == node->length()) {
-            if (RefPtr newStart = NodeTraversal::next(node)) {
+        if (offset == node.length()) {
+            if (auto* newStart = NodeTraversal::next(node)) {
                 newRange.start = { *newStart, 0 };
                 continue;
             }
@@ -286,7 +287,7 @@ static std::optional<SimpleRange> advanceRangeStartToNextNonWhitespace(SimpleRan
         }
         
         if (isNonSearchableSubtree(node)) {
-            if (RefPtr newStart = NodeTraversal::next(node))
+            if (auto* newStart = NodeTraversal::next(node))
                 newRange.start = { *newStart, 0 };
             else
                 return newRange;
@@ -294,26 +295,26 @@ static std::optional<SimpleRange> advanceRangeStartToNextNonWhitespace(SimpleRan
         }
 
         if (!isVisibleTextNode(node)) {
-            if (RefPtr newStart = NodeTraversal::next(node))
+            if (auto* newStart = NodeTraversal::next(node))
                 newRange.start = { *newStart, 0 };
             else
                 return newRange;
             continue;
         }
 
-        auto string = node->textContent();
+        auto string = node.textContent();
 
         if (!isUnicodeWhitespace(string[offset]))
             return newRange;
         offset++;
 
-        if (offset >= node->length()) {
-            if (RefPtr newStart = NodeTraversal::next(node))
+        if (offset >= node.length()) {
+            if (auto* newStart = NodeTraversal::next(node))
                 newRange.start = { *newStart, 0 };
             else
                 return newRange;
         } else
-            newRange.start = { node.get(), offset };
+            newRange.start = { node, offset };
     }
     return newRange;
 }

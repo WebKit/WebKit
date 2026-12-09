@@ -24,7 +24,7 @@
  */
 
 [
-    GenerateIsReachable=ImplElementRoot,
+    GCAllocated,
     LegacyOverrideBuiltIns,
     SkipVTableValidation,
     Exposed=Window

@@ -41,6 +41,89 @@ SVGElement* SVGAnimatedPropertyBase::contextElement() const
     return m_contextElement.get();
 }
 
+Lock& svgPropertyOwnerLock()
+{
+    static Lock lock;
+    return lock;
+}
+
+const SVGElement* SVGAnimatedPropertyBase::contextElementConcurrently() const
+{
+    return m_contextElement.unsafeGetForGCThread();
+}
+
+const SVGElement* SVGAnimatedPropertyBase::attributeContextElementConcurrently() const
+{
+    return m_contextElement.unsafeGetForGCThread();
+}
+
+SVGProperty::SVGProperty(SVGPropertyOwner* owner, SVGPropertyAccess access)
+    : m_access(access)
+{
+    if (auto* element = owner ? owner->asSVGElement() : nullptr)
+        m_ownerElement = element;
+    else
+        m_owner = owner;
+}
+
+SVGProperty::~SVGProperty() = default;
+
+bool SVGProperty::isAttached() const
+{
+    return m_owner || m_ownerElement;
+}
+
+SVGPropertyOwner* SVGProperty::propertyOwner() const
+{
+    return m_owner ? m_owner : m_ownerElement.get();
+}
+
+void SVGProperty::setOwner(SVGPropertyOwner* owner)
+{
+    GCWeak<SVGElement, WeakPtrImplWithEventTargetData> newOwnerElement;
+    SVGPropertyOwner* newOwner = nullptr;
+    if (auto* element = owner ? owner->asSVGElement() : nullptr)
+        newOwnerElement = element;
+    else
+        newOwner = owner;
+
+    {
+        Locker locker { svgPropertyOwnerLock() };
+        m_owner = newOwner;
+        std::swap(m_ownerElement, newOwnerElement);
+    }
+}
+
+const SVGElement* SVGProperty::contextElement() const
+{
+    if (m_owner)
+        return m_owner->attributeContextElement();
+    return m_ownerElement.get();
+}
+
+const SVGElement* SVGProperty::contextElementConcurrentlyLocked() const
+{
+    if (m_owner)
+        return m_owner->attributeContextElementConcurrently();
+    return m_ownerElement.unsafeGetForGCThread();
+}
+
+const SVGElement* SVGProperty::contextElementConcurrently() const
+{
+    Locker locker { svgPropertyOwnerLock() };
+    return contextElementConcurrentlyLocked();
+}
+
+void SVGProperty::commitChange()
+{
+    if (m_owner) {
+        m_owner->commitPropertyChange(this);
+        return;
+    }
+    if (auto* element = m_ownerElement.get())
+        element->commitPropertyChange(this);
+}
+
 SVGPropertyOwner* SVGAnimatedPropertyBase::owner() const
 {
     return m_contextElement.get();
@@ -50,7 +133,7 @@ void SVGAnimatedPropertyBase::resetBaseValToInitialValue()
 {
     if (!m_contextElement)
         return;
-    RefPtr protectedContextElement = m_contextElement.get();
+    auto* protectedContextElement = m_contextElement.get();
     protectedContextElement->propertyRegistry().resetAnimatedPropertyBaseVal(*protectedContextElement, *this);
 }
 
@@ -58,7 +141,7 @@ void SVGAnimatedPropertyBase::commitPropertyChange(SVGProperty*)
 {
     if (!m_contextElement)
         return;
-    RefPtr protectedContextElement = m_contextElement.get();
+    auto* protectedContextElement = m_contextElement.get();
     protectedContextElement->commitPropertyChange(*this);
 }
 

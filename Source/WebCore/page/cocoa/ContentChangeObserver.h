@@ -25,12 +25,16 @@
 
 #pragma once
 
+#include <WebCore/GCOwnedRef.h>
 #if ENABLE(CONTENT_CHANGE_OBSERVER)
 
 #include <WebCore/CSSPropertyNames.h>
 #include <WebCore/DOMTimer.h>
 #include <WebCore/Document.h>
 #include <WebCore/Element.h>
+#include <WebCore/GCObject.h>
+#include <WebCore/GCPersistent.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/PlatformEvent.h>
 #include <WebCore/RenderStyleConstants.h>
 #include <WebCore/Timer.h>
@@ -79,6 +83,8 @@ public:
     void ref() const { m_document->ref(); }
     void deref() const { m_document->deref(); }
 
+    void gcClearWeakPointersBecauseDocumentDied() const { gcClearWeakPtrFactories<CanMakeWeakPtr<ContentChangeObserver>>(*this); }
+
     void didAddTransition(const CSSTransition&);
     void didFinishTransition(const CSSTransition&);
     void didRemoveTransition(const CSSTransition&);
@@ -109,7 +115,7 @@ public:
 
     private:
         const Ref<ContentChangeObserver> m_contentChangeObserver;
-        const Ref<const Element> m_element;
+        const GCPersistent<const Element> m_element;
         std::optional<bool> m_wasHidden;
         bool m_hadRenderer { false };
         bool m_wasHiddenOnlyByVisibility { false };
@@ -247,16 +253,16 @@ private:
 
     enum class ElementVisibility : bool { Hidden, Visible };
 
-    const CheckedRef<Document> m_document;
+    SUPPRESS_UNTRACED_GC_MEMBER const GCOwnedRef<Document> m_document;
     Timer m_contentObservationTimer;
     WeakHashSet<const DOMTimer> m_DOMTimerList;
-    WeakHashSet<const CSSTransition, WeakPtrImplWithEventTargetData> m_observedTransitions;
-    WeakHashSet<const Element, WeakPtrImplWithEventTargetData> m_elementsWithDestroyedVisibleRenderer;
+    GCWeakHashSet<const CSSTransition, WeakPtrImplWithEventTargetData> m_observedTransitions;
+    GCWeakHashSet<const Element, WeakPtrImplWithEventTargetData> m_elementsWithDestroyedVisibleRenderer;
     ContentChange m_observedContentState { ContentChange::None };
-    WeakPtr<Element, WeakPtrImplWithEventTargetData> m_hiddenTouchTargetElement;
-    WeakPtr<Node, WeakPtrImplWithEventTargetData> m_clickTarget;
-    WeakHashSet<Element, WeakPtrImplWithEventTargetData> m_visibilityCandidateList;
-    WeakHashMap<Element, ElementVisibility, WeakPtrImplWithEventTargetData> m_initialElementVisibility;
+    GCWeak<Element, WeakPtrImplWithEventTargetData> m_hiddenTouchTargetElement;
+    GCWeak<Node, WeakPtrImplWithEventTargetData> m_clickTarget;
+    GCWeakHashSet<Element, WeakPtrImplWithEventTargetData> m_visibilityCandidateList;
+    GCWeakHashMap<Element, ElementVisibility, WeakPtrImplWithEventTargetData> m_initialElementVisibility;
     bool m_touchEventIsBeingDispatched { false };
     bool m_isWaitingForStyleRecalc { false };
     bool m_isInObservedStyleRecalc { false };

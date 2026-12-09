@@ -61,7 +61,7 @@ bool AccessibilityMenuList::press()
         return false;
 
 #if !PLATFORM(IOS_FAMILY)
-    RefPtr selectElement = dynamicDowncast<HTMLSelectElement>(element());
+    auto* selectElement = dynamicDowncast<HTMLSelectElement>(element());
     auto notification = AXNotification::PressDidFail;
     if (selectElement && !selectElement->isDisabledFormControl()) {
         // Note that hiding or showing the popup could trigger JS.
@@ -74,7 +74,7 @@ bool AccessibilityMenuList::press()
         notification = AXNotification::PressDidSucceed;
     }
     if (CheckedPtr cache = axObjectCache())
-        cache->postNotification(selectElement.get(), notification);
+        cache->postNotification(selectElement, notification);
     return true;
 #endif
     return false;
@@ -111,7 +111,7 @@ bool AccessibilityMenuList::isCollapsed() const
         return true;
 
 #if !PLATFORM(IOS_FAMILY)
-    RefPtr selectElement = dynamicDowncast<HTMLSelectElement>(element());
+    auto* selectElement = dynamicDowncast<HTMLSelectElement>(element());
     return !(selectElement && selectElement->isOpen());
 #else
     return true;
@@ -120,13 +120,13 @@ bool AccessibilityMenuList::isCollapsed() const
 
 bool AccessibilityMenuList::canSetFocusAttribute() const
 {
-    RefPtr element = this->element();
+    auto* element = this->element();
     return element && !element->isDisabledFormControl();
 }
 
 void AccessibilityMenuList::didUpdateActiveOption(int optionIndex)
 {
-    RefPtr document = m_renderer ? &m_renderer->document() : nullptr;
+    auto* document = m_renderer ? &m_renderer->document() : nullptr;
     if (!document)
         return;
 
@@ -149,7 +149,7 @@ void AccessibilityMenuList::didUpdateActiveOption(int optionIndex)
     }
 
     if (CheckedPtr cache = document->axObjectCache())
-        cache->deferMenuListValueChange(protect(element()));
+        cache->deferMenuListValueChange(element());
 }
 
 } // namespace WebCore

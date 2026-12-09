@@ -30,15 +30,15 @@
 namespace WebCore {
 
 class MediaQueryListEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(MediaQueryListEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(MediaQueryListEvent);
 public:
     struct Init : EventInit {
         String media;
         bool matches { false };
     };
 
-    static Ref<MediaQueryListEvent> create(const AtomString& type, const String& media, bool matches);
-    static Ref<MediaQueryListEvent> create(const AtomString& type, Init&&, IsTrusted = IsTrusted::No);
+    static MediaQueryListEvent& create(const AtomString& type, const String& media, bool matches);
+    static MediaQueryListEvent& create(const AtomString& type, Init&&, IsTrusted = IsTrusted::No);
 
     const String& media() const LIFETIME_BOUND { return m_media; }
     bool matches() const { return m_matches; }

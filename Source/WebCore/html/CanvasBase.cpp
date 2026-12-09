@@ -30,6 +30,7 @@
 #include "Chrome.h"
 #include "Document.h"
 #include "Element.h"
+#include "GCAllocation.h"
 #include "GraphicsClient.h"
 #include "GraphicsContext.h"
 #include "HTMLCanvasElement.h"
@@ -77,8 +78,8 @@ CanvasBase::CanvasBase(IntSize size, ScriptExecutionContext& context)
 
 CanvasBase::~CanvasBase()
 {
-    ASSERT(m_didNotifyObserversCanvasDestroyed);
-    ASSERT(m_observers.computeIsEmpty());
+    ASSERT(isInGCDestructor() || m_didNotifyObserversCanvasDestroyed);
+    ASSERT(isInGCDestructor() || m_observers.computeIsEmpty());
     m_canvasNoiseHashSalt = std::nullopt;
 }
 
@@ -156,6 +157,16 @@ void CanvasBase::removeObserver(CanvasObserver& observer)
     didChangeObservers();
 }
 
+void CanvasBase::observerDestroyedDuringGC(bool wasStyleCanvasImage)
+{
+    ASSERT(!isInGCDestructor());
+    clearPendingEntireContentsUpdate();
+
+    if (wasStyleCanvasImage)
+        InspectorInstrumentation::didChangeCSSCanvasClientNodes(*this);
+    didChangeObservers();
+}
+
 bool CanvasBase::hasObserver(CanvasObserver& observer) const
 {
     return m_observers.contains(observer);
@@ -202,6 +213,7 @@ void CanvasBase::notifyObserversCanvasResized()
 
 void CanvasBase::notifyObserversCanvasDestroyed()
 {
+    ASSERT(!isInGCDestructor());
     ASSERT(!m_didNotifyObserversCanvasDestroyed);
 
     for (CheckedRef observer : std::exchange(m_observers, WeakHashSet<CanvasObserver>()))
@@ -230,9 +242,9 @@ void CanvasBase::notifyObserversCanvasDisplayBufferPrepared()
         observer->canvasDisplayBufferPrepared(*this);
 }
 
-HashSet<Ref<Element>> CanvasBase::cssCanvasClients() const
+HashSet<GCPersistent<Element>> CanvasBase::cssCanvasClients() const
 {
-    HashSet<Ref<Element>> cssCanvasClients;
+    HashSet<GCPersistent<Element>> cssCanvasClients;
     for (CheckedRef observer : m_observers) {
         RefPtr image = dynamicDowncast<Style::CanvasImage>(observer.get());
         if (!image)
@@ -319,7 +331,7 @@ void CanvasBase::addCanvasNeedingPreparationForDisplayOrFlush()
         return;
     if (context->isInPreparationForDisplayOrFlush())
         return;
-    if (RefPtr document = dynamicDowncast<Document>(scriptExecutionContext()))
+    if (auto* document = dynamicDowncast<Document>(scriptExecutionContext()))
         document->addCanvasNeedingPreparationForDisplayOrFlush(*context);
     // FIXME: WorkerGlobalContext does not have prepare phase yet.
 }
@@ -331,7 +343,7 @@ void CanvasBase::removeCanvasNeedingPreparationForDisplayOrFlush()
         return;
     if (!context->isInPreparationForDisplayOrFlush())
         return;
-    if (RefPtr document = dynamicDowncast<Document>(scriptExecutionContext()))
+    if (auto* document = dynamicDowncast<Document>(scriptExecutionContext()))
         document->removeCanvasNeedingPreparationForDisplayOrFlush(*context);
     // FIXME: WorkerGlobalContext does not have prepare phase yet.
 }

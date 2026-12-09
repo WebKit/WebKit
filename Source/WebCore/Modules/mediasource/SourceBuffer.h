@@ -37,6 +37,7 @@
 #include "AudioTrackClient.h"
 #include "EventTarget.h"
 #include "EventTargetInterfaces.h"
+#include "GCPersistent.h"
 #include "SourceBufferPrivate.h"
 #include "SourceBufferPrivateClient.h"
 #include "TextTrackClient.h"
@@ -56,7 +57,6 @@ class PlatformTimeRanges;
 class SourceBufferPrivate;
 class TextTrackList;
 class TimeRanges;
-class TrackOpaqueRoot;
 class VideoTrackList;
 class WebCoreOpaqueRoot;
 template<typename> class ExceptionOr;
@@ -64,7 +64,7 @@ template<typename> class ExceptionOr;
 class SourceBuffer
     : public RefCounted<SourceBuffer>
     , public ActiveDOMObject
-    , public EventTarget
+    , public ScriptWrappableEventTarget
     , private AudioTrackClient
     , private VideoTrackClient
     , private TextTrackClient
@@ -142,7 +142,7 @@ public:
     NODELETE WTFLogChannel& logChannel() const final;
 #endif
 
-    NODELETE WebCoreOpaqueRoot opaqueRoot() const final;
+    NODELETE WebCoreOpaqueRoot opaqueRoot() const;
 
     virtual bool isManaged() const { return false; }
     void memoryPressure();
@@ -162,6 +162,7 @@ private:
 
     // ActiveDOMObject.
     NODELETE bool virtualHasPendingActivity() const final;
+    void stop() final;
 
     Ref<MediaPromise> sourceBufferPrivateDidReceiveInitializationSegment(SourceBufferPrivateClient::InitializationSegment&&);
     Ref<MediaPromise> sourceBufferPrivateBufferedChanged(Vector<PlatformTimeRanges>&&);
@@ -228,13 +229,11 @@ private:
     WeakPtr<MediaSource> m_source;
     AppendMode m_mode { AppendMode::Segments };
 
-    const Ref<TrackOpaqueRoot> m_trackOpaqueRoot;
-
     RefPtr<SharedBuffer> m_pendingAppendData;
 
-    const RefPtr<VideoTrackList> m_videoTracks;
-    const RefPtr<AudioTrackList> m_audioTracks;
-    const RefPtr<TextTrackList> m_textTracks;
+    GCPersistent<VideoTrackList> m_videoTracks;
+    GCPersistent<AudioTrackList> m_audioTracks;
+    GCPersistent<TextTrackList> m_textTracks;
 
     Vector<AtomString> m_videoCodecs;
     Vector<AtomString> m_audioCodecs;

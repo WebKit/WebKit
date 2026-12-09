@@ -35,18 +35,18 @@ class History;
 class SerializedScriptValue;
 
 class PopStateEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(PopStateEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(PopStateEvent);
 public:
     virtual ~PopStateEvent();
-    static Ref<PopStateEvent> create(RefPtr<SerializedScriptValue>&&, History*);
+    static PopStateEvent& create(RefPtr<SerializedScriptValue>&&, History*);
 
     struct Init : EventInit {
         JSC::JSValue state;
         bool hasUAVisualTransition { false };
     };
 
-    static Ref<PopStateEvent> create(JSC::JSGlobalObject&, const AtomString&, const Init&, IsTrusted = IsTrusted::No);
-    static Ref<PopStateEvent> createForBindings();
+    static PopStateEvent& create(JSC::JSGlobalObject&, const AtomString&, const Init&, IsTrusted = IsTrusted::No);
+    static PopStateEvent& createForBindings();
 
     const JSValueInWrappedObject& state() const LIFETIME_BOUND { return m_state; }
     JSValueInWrappedObject& cachedState() LIFETIME_BOUND { return m_cachedState; }

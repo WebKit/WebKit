@@ -48,7 +48,7 @@
 #import <wtf/GetPtr.h>
 #import <wtf/URL.h>
 
-#define IMPL protect(downcast<WebCore::HTMLSelectElement>(reinterpret_cast<WebCore::Node*>(_internal)))
+#define IMPL downcast<WebCore::HTMLSelectElement>(reinterpret_cast<WebCore::Node*>(_internal))
 
 @implementation DOMHTMLSelectElement
 
@@ -184,12 +184,12 @@
     if (!element)
         raiseTypeErrorException();
 
-    Ref coreElement = *core(element);
+    auto& coreElement = *core(element);
 
-    if (RefPtr optionElement = dynamicDowncast<WebCore::HTMLOptionElement>(coreElement))
-        raiseOnDOMError(IMPL->add(optionElement.releaseNonNull(), WebCore::HTMLSelectElement::HTMLElementOrInt(*core(before))));
-    else if (RefPtr optGroupElement = dynamicDowncast<WebCore::HTMLOptGroupElement>(coreElement))
-        raiseOnDOMError(IMPL->add(optGroupElement.releaseNonNull(), WebCore::HTMLSelectElement::HTMLElementOrInt(*core(before))));
+    if (auto* optionElement = dynamicDowncast<WebCore::HTMLOptionElement>(coreElement))
+        raiseOnDOMError(IMPL->add(WebCore::GCPersistent { *optionElement }, WebCore::HTMLSelectElement::HTMLElementOrInt(*core(before))));
+    else if (auto* optGroupElement = dynamicDowncast<WebCore::HTMLOptGroupElement>(coreElement))
+        raiseOnDOMError(IMPL->add(WebCore::GCPersistent { *optGroupElement }, WebCore::HTMLSelectElement::HTMLElementOrInt(*core(before))));
     else
         raiseTypeErrorException();
 }

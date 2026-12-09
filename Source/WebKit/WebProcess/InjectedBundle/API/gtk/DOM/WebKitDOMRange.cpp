@@ -25,6 +25,7 @@
 #include <WebCore/BoundaryPointInlines.h>
 #include <WebCore/DOMException.h>
 #include <WebCore/Document.h>
+#include <WebCore/GCPersistent.h>
 #include <WebCore/JSExecState.h>
 #include <WebCore/TextIterator.h>
 #include "WebKitDOMDocumentFragmentPrivate.h"
@@ -39,7 +40,7 @@
 #define WEBKIT_DOM_RANGE_GET_PRIVATE(obj) G_TYPE_INSTANCE_GET_PRIVATE(obj, WEBKIT_DOM_TYPE_RANGE, WebKitDOMRangePrivate)
 
 typedef struct _WebKitDOMRangePrivate {
-    RefPtr<WebCore::Range> coreObject;
+    WebCore::GCPersistent<WebCore::Range> coreObject;
 } WebKitDOMRangePrivate;
 
 G_GNUC_BEGIN_IGNORE_DEPRECATIONS;
@@ -393,7 +394,7 @@ WebKitDOMDocumentFragment* webkit_dom_range_extract_contents(WebKitDOMRange* sel
         g_set_error_literal(error, g_quark_from_string("WEBKIT_DOM"), description.legacyCode, description.name);
         return nullptr;
     }
-    return WebKit::kit(result.releaseReturnValue().ptr());
+    return WebKit::kit(&result.releaseReturnValue());
 }
 
 WebKitDOMDocumentFragment* webkit_dom_range_clone_contents(WebKitDOMRange* self, GError** error)
@@ -408,7 +409,7 @@ WebKitDOMDocumentFragment* webkit_dom_range_clone_contents(WebKitDOMRange* self,
         g_set_error_literal(error, g_quark_from_string("WEBKIT_DOM"), description.legacyCode, description.name);
         return nullptr;
     }
-    return WebKit::kit(result.releaseReturnValue().ptr());
+    return WebKit::kit(&result.releaseReturnValue());
 }
 
 void webkit_dom_range_insert_node(WebKitDOMRange* self, WebKitDOMNode* newNode, GError** error)
@@ -447,8 +448,8 @@ WebKitDOMRange* webkit_dom_range_clone_range(WebKitDOMRange* self, GError** erro
     g_return_val_if_fail(WEBKIT_DOM_IS_RANGE(self), 0);
     UNUSED_PARAM(error);
     WebCore::Range* item = WebKit::core(self);
-    RefPtr<WebCore::Range> gobjectResult = WTF::getPtr(item->cloneRange());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::Range* gobjectResult = WTF::getPtr(item->cloneRange());
+    return WebKit::kit(gobjectResult);
 }
 
 gchar* webkit_dom_range_to_string(WebKitDOMRange* self, GError** error)
@@ -484,7 +485,7 @@ WebKitDOMDocumentFragment* webkit_dom_range_create_contextual_fragment(WebKitDOM
         g_set_error_literal(error, g_quark_from_string("WEBKIT_DOM"), description.legacyCode, description.name);
         return nullptr;
     }
-    return WebKit::kit(result.releaseReturnValue().ptr());
+    return WebKit::kit(&result.releaseReturnValue());
 }
 
 gshort webkit_dom_range_compare_node(WebKitDOMRange* self, WebKitDOMNode* refNode, GError** error)
@@ -568,8 +569,8 @@ WebKitDOMNode* webkit_dom_range_get_start_container(WebKitDOMRange* self, GError
     g_return_val_if_fail(WEBKIT_DOM_IS_RANGE(self), 0);
     UNUSED_PARAM(error);
     WebCore::Range* item = WebKit::core(self);
-    RefPtr<WebCore::Node> gobjectResult = WTF::getPtr(item->startContainer());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::Node* gobjectResult = WTF::getPtr(item->startContainer());
+    return WebKit::kit(gobjectResult);
 }
 
 glong webkit_dom_range_get_start_offset(WebKitDOMRange* self, GError** error)
@@ -588,8 +589,8 @@ WebKitDOMNode* webkit_dom_range_get_end_container(WebKitDOMRange* self, GError**
     g_return_val_if_fail(WEBKIT_DOM_IS_RANGE(self), 0);
     UNUSED_PARAM(error);
     WebCore::Range* item = WebKit::core(self);
-    RefPtr<WebCore::Node> gobjectResult = WTF::getPtr(item->endContainer());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::Node* gobjectResult = WTF::getPtr(item->endContainer());
+    return WebKit::kit(gobjectResult);
 }
 
 glong webkit_dom_range_get_end_offset(WebKitDOMRange* self, GError** error)
@@ -618,8 +619,8 @@ WebKitDOMNode* webkit_dom_range_get_common_ancestor_container(WebKitDOMRange* se
     g_return_val_if_fail(WEBKIT_DOM_IS_RANGE(self), 0);
     UNUSED_PARAM(error);
     WebCore::Range* item = WebKit::core(self);
-    RefPtr<WebCore::Node> gobjectResult = WTF::getPtr(item->commonAncestorContainer());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::Node* gobjectResult = WTF::getPtr(item->commonAncestorContainer());
+    return WebKit::kit(gobjectResult);
 }
 
 gchar* webkit_dom_range_get_text(WebKitDOMRange* self)

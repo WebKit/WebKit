@@ -70,7 +70,7 @@ private:
 
 protected:
     CachedResourceHandle<CachedScript> m_cachedScript { };
-    WeakPtr<Document, WeakPtrImplWithEventTargetData> m_weakDocument;
+    GCWeak<Document, WeakPtrImplWithEventTargetData> m_weakDocument;
     std::optional<Error> m_error { std::nullopt };
     const AtomString m_integrity;
     bool m_isAsync { false };

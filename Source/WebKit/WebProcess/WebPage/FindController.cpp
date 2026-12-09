@@ -88,9 +88,9 @@ static Vector<FindMatch> mergeByDocumentOrder(Page& page, Vector<SimpleRange>&& 
         auto rangeBelongsToDocument = [&] {
             return rangeIndex < domRanges.size() && &domRanges[rangeIndex].start.document() == &document;
         };
-        auto nextCueElementInDocument = [&]() -> RefPtr<HTMLMediaElement> {
+        auto nextCueElementInDocument = [&] -> HTMLMediaElement* {
             while (cueIndex < cueMatches.size()) {
-                RefPtr mediaElement = cueMatches[cueIndex].mediaElement.get();
+                auto* mediaElement = cueMatches[cueIndex].mediaElement.get();
                 if (!mediaElement) {
                     ++cueIndex;
                     continue;
@@ -101,7 +101,7 @@ static Vector<FindMatch> mergeByDocumentOrder(Page& page, Vector<SimpleRange>&& 
         };
 
         bool haveRange = rangeBelongsToDocument();
-        RefPtr cueElement = nextCueElementInDocument();
+        auto* cueElement = nextCueElementInDocument();
         while (haveRange || cueElement) {
             bool takeRange = haveRange && (!cueElement || is_lt(treeOrder<ComposedTree>(domRanges[rangeIndex].start, makeBoundaryPointBeforeNodeContents(*cueElement))));
             if (takeRange)
@@ -132,13 +132,13 @@ static size_t cueIndexNearestPlayhead(const Vector<FindMatch>& merged, size_t ma
     auto* cue = std::get_if<CueMatch>(&merged[matchIndex]);
     if (!cue)
         return matchIndex;
-    RefPtr media = cue->mediaElement.get();
+    auto* media = cue->mediaElement.get();
     if (!media)
         return matchIndex;
 
     auto isSameMediaCue = [&](size_t index) {
         auto* candidate = std::get_if<CueMatch>(&merged[index]);
-        return candidate && candidate->mediaElement.get() == media.get();
+        return candidate && candidate->mediaElement.get() == media;
     };
 
     double currentTime = media->currentTime();
@@ -170,7 +170,7 @@ static std::optional<size_t> indexClosestToSelection(const Vector<FindMatch>& me
     auto positionOf = [](const FindMatch& match) -> std::optional<BoundaryPoint> {
         if (auto* range = std::get_if<SimpleRange>(&match))
             return range->start;
-        if (RefPtr mediaElement = std::get<CueMatch>(match).mediaElement.get())
+        if (auto* mediaElement = std::get<CueMatch>(match).mediaElement.get())
             return makeBoundaryPointBeforeNodeContents(*mediaElement);
         return std::nullopt;
     };
@@ -307,7 +307,7 @@ std::optional<FrameIdentifier> FindController::applyFindMatch(const FindMatch& m
 
 #if ENABLE(VIDEO)
     auto& cue = std::get<CueMatch>(match);
-    RefPtr media = cue.mediaElement.get();
+    auto* media = cue.mediaElement.get();
     if (!media)
         return std::nullopt;
     RefPtr frame = media->document().frame();
@@ -918,7 +918,7 @@ Vector<FloatRect> FindController::rectsForTextMatchesInRect(IntRect clipRect)
         auto* localFrame = dynamicDowncast<LocalFrame>(frame.get());
         if (!localFrame)
             continue;
-        RefPtr document = localFrame->document();
+        auto* document = localFrame->document();
         if (!document)
             continue;
 
@@ -1057,7 +1057,7 @@ void FindController::hideFindIndicatorIfStale()
 
     // FrameSelection::selectionBounds() would lay out the selected frame and its ancestors before their stylesheets load.
     for (RefPtr frame { selectedFrame }; frame; frame = dynamicDowncast<LocalFrame>(frame->tree().parent())) {
-        if (RefPtr document { frame->document() }; document && !document->haveStylesheetsLoaded())
+        if (auto* document = frame->document(); document && !document->haveStylesheetsLoaded())
             return;
     }
 

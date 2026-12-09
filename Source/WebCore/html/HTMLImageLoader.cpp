@@ -64,7 +64,7 @@ void HTMLImageLoader::dispatchLoadEvent()
     // doesn't normally fire load/error events when loading <object> as plugins. Therefore,
     // firing such events for PDF loads on iOS can cause confusion on some sites.
     // See rdar://107795151.
-    if (RefPtr objectElement = dynamicDowncast<HTMLObjectElement>(element())) {
+    if (auto* objectElement = dynamicDowncast<HTMLObjectElement>(element())) {
         if (MIMETypeRegistry::isPDFMIMEType(objectElement->serviceType()))
             return;
     }
@@ -74,7 +74,7 @@ void HTMLImageLoader::dispatchLoadEvent()
     bool errorOccurred = image->errorOccurred();
     if (!errorOccurred && image->response().httpStatusCode() >= httpStatus400BadRequest)
         errorOccurred = is<HTMLObjectElement>(element()); // An <object> considers a 404 to be an error and should fire onerror.
-    protect(element())->dispatchEvent(Event::create(errorOccurred ? eventNames().errorEvent : eventNames().loadEvent, Event::CanBubble::No, Event::IsCancelable::No));
+    element().dispatchEvent(Event::create(errorOccurred ? eventNames().errorEvent : eventNames().loadEvent, Event::CanBubble::No, Event::IsCancelable::No));
 }
 
 void HTMLImageLoader::notifyFinished(CachedResource&, const NetworkLoadMetrics& metrics, LoadWillContinueInAnotherProcess loadWillContinueInAnotherProcess)
@@ -82,7 +82,6 @@ void HTMLImageLoader::notifyFinished(CachedResource&, const NetworkLoadMetrics& 
     ASSERT(image());
     Ref cachedImage = *image();
 
-    Ref<Element> protect(element());
     ImageLoader::notifyFinished(cachedImage, metrics, loadWillContinueInAnotherProcess);
 
     bool loadError = cachedImage->errorOccurred() || cachedImage->response().httpStatusCode() >= httpStatus400BadRequest;
@@ -97,7 +96,7 @@ void HTMLImageLoader::notifyFinished(CachedResource&, const NetworkLoadMetrics& 
     }
 
     if (loadError) {
-        if (RefPtr objectElement = dynamicDowncast<HTMLObjectElement>(element()))
+        if (auto* objectElement = dynamicDowncast<HTMLObjectElement>(element()))
             objectElement->renderFallbackContent();
     }
 }

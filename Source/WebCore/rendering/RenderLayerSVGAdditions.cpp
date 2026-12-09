@@ -392,7 +392,7 @@ bool RenderLayer::hasFailedFilterForSVG() const
         return false;
     return WTF::switchOn(renderer().style().filter().first(),
         [&](const Style::FilterReference& reference) {
-            return ReferencedSVGResources::referencedFilterElement(protect(renderer().treeScopeForSVGReferences()), reference) != nullptr;
+            return ReferencedSVGResources::referencedFilterElement(renderer().treeScopeForSVGReferences(), reference) != nullptr;
         },
         [&](const auto&) { return false; }
     );

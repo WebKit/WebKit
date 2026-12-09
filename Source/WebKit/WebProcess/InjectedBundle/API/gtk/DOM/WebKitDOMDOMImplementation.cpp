@@ -22,6 +22,7 @@
 
 #include "ConvertToUTF8String.h"
 #include "DOMObjectCache.h"
+#include <WebCore/GCPersistent.h>
 #include "WebKitDOMCSSStyleSheetPrivate.h"
 #include "WebKitDOMDOMImplementationPrivate.h"
 #include "WebKitDOMDocumentPrivate.h"
@@ -38,7 +39,7 @@
 #define WEBKIT_DOM_DOM_IMPLEMENTATION_GET_PRIVATE(obj) G_TYPE_INSTANCE_GET_PRIVATE(obj, WEBKIT_DOM_TYPE_DOM_IMPLEMENTATION, WebKitDOMDOMImplementationPrivate)
 
 typedef struct _WebKitDOMDOMImplementationPrivate {
-    RefPtr<WebCore::DOMImplementation> coreObject;
+    WebCore::GCPersistent<WebCore::DOMImplementation> coreObject;
 } WebKitDOMDOMImplementationPrivate;
 
 G_GNUC_BEGIN_IGNORE_DEPRECATIONS;
@@ -134,7 +135,7 @@ WebKitDOMDocumentType* webkit_dom_dom_implementation_create_document_type(WebKit
         g_set_error_literal(error, g_quark_from_string("WEBKIT_DOM"), description.legacyCode, description.name);
         return nullptr;
     }
-    return WebKit::kit(result.releaseReturnValue().ptr());
+    return WebKit::kit(&result.releaseReturnValue());
 }
 
 WebKitDOMDocument* webkit_dom_dom_implementation_create_document(WebKitDOMDOMImplementation* self, const gchar* namespaceURI, const gchar* qualifiedName, WebKitDOMDocumentType* doctype, GError** error)
@@ -154,7 +155,7 @@ WebKitDOMDocument* webkit_dom_dom_implementation_create_document(WebKitDOMDOMImp
         g_set_error_literal(error, g_quark_from_string("WEBKIT_DOM"), description.legacyCode, description.name);
         return nullptr;
     }
-    return WebKit::kit(result.releaseReturnValue().ptr());
+    return WebKit::kit(&result.releaseReturnValue());
 }
 
 WebKitDOMCSSStyleSheet* webkit_dom_dom_implementation_create_css_style_sheet(WebKitDOMDOMImplementation*, const gchar*, const gchar*, GError**)
@@ -170,8 +171,8 @@ WebKitDOMHTMLDocument* webkit_dom_dom_implementation_create_html_document(WebKit
     g_return_val_if_fail(title, 0);
     WebCore::DOMImplementation* item = WebKit::core(self);
     WTF::String convertedTitle = WTF::String::fromUTF8(title);
-    RefPtr<WebCore::HTMLDocument> gobjectResult = WTF::getPtr(item->createHTMLDocument(WTF::move(convertedTitle)));
-    return WebKit::kit(gobjectResult.get());
+    WebCore::HTMLDocument* gobjectResult = WTF::getPtr(item->createHTMLDocument(WTF::move(convertedTitle)));
+    return WebKit::kit(gobjectResult);
 }
 
 G_GNUC_END_IGNORE_DEPRECATIONS;

@@ -30,20 +30,20 @@
 namespace WebCore {
 
 class PageTransitionEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(PageTransitionEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(PageTransitionEvent);
 public:
-    static Ref<PageTransitionEvent> create(const AtomString& type, bool persisted)
+    static PageTransitionEvent& create(const AtomString& type, bool persisted)
     {
-        return adoptRef(*new PageTransitionEvent(type, persisted));
+        return *new PageTransitionEvent(type, persisted);
     }
 
     struct Init : EventInit {
         bool persisted { false };
     };
 
-    static Ref<PageTransitionEvent> create(const AtomString& type, const Init& initializer, IsTrusted isTrusted = IsTrusted::No)
+    static PageTransitionEvent& create(const AtomString& type, const Init& initializer, IsTrusted isTrusted = IsTrusted::No)
     {
-        return adoptRef(*new PageTransitionEvent(type, initializer, isTrusted));
+        return *new PageTransitionEvent(type, initializer, isTrusted);
     }
 
     virtual ~PageTransitionEvent();

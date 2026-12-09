@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include "GCPersistent.h"
 #include "Pasteboard.h"
 
 namespace WebCore {
@@ -43,7 +44,7 @@ struct WebCorePasteboardFileReader final : PasteboardFileReader {
     void readFilename(const String&) final;
     void readBuffer(const String& filename, const String& type, Ref<SharedBuffer>&&) final;
 
-    const RefPtr<ScriptExecutionContext> context;
+    const GCPersistent<ScriptExecutionContext> context;
     Vector<Ref<File>> files;
 };
 

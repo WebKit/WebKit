@@ -26,6 +26,7 @@
 #pragma once
 
 #include "IdleRequestCallback.h"
+#include <WebCore/GCWeak.h>
 #include <wtf/CheckedRef.h>
 #include <wtf/Deque.h>
 #include <wtf/MonotonicTime.h>
@@ -68,7 +69,7 @@ private:
     // Stale requests were either cancelled or have already been serviced by invokeIdleCallbackTimeout():
     size_t m_staleRequestCount { 0 };
 
-    WeakPtr<Document, WeakPtrImplWithEventTargetData> m_document;
+    GCWeak<Document, WeakPtrImplWithEventTargetData> m_document;
 };
 
 } // namespace WebCore

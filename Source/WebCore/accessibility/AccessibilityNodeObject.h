@@ -32,6 +32,8 @@
 #include "AXTableHelpers.h"
 #include "AXUtilities.h"
 #include "AccessibilityObject.h"
+#include "GCRootedContainers.h"
+#include "GCWeak.h"
 #include "LayoutRect.h"
 #include "LocalNameWithNamespace.h"
 #include "RenderStyleConstants.h"
@@ -70,7 +72,7 @@ public:
 
     bool isChecked() const final;
     bool isEnabled() const override;
-    RefPtr<HTMLOptGroupElement> optGroupForLabel() const;
+    HTMLOptGroupElement* optGroupForLabel() const;
     bool isIndeterminate() const override;
     bool isPressed() const final;
     bool isRequired() const final;
@@ -209,10 +211,10 @@ public:
 
     void setIsExpanded(bool) final;
 
-    RefPtr<Element> actionElement() const override;
-    RefPtr<Element> anchorElement() const override;
-    RefPtr<Element> popoverTargetElement() const final;
-    RefPtr<Element> commandForElement() const final;
+    Element* actionElement() const override;
+    Element* anchorElement() const override;
+    Element* popoverTargetElement() const final;
+    Element* commandForElement() const final;
     CommandType commandType() const final;
     AccessibilityObject* internalLinkElement() const final;
     AccessibilityChildrenVector radioButtonGroup() const final;
@@ -307,11 +309,11 @@ protected:
     bool isLabelable() const;
     AccessibilityObject* controlForLabelElement() const final;
     String textAsLabelFor(const AccessibilityObject&) const;
-    String textForLabelElements(Vector<Ref<HTMLElement>>&&, DescendIntoContainers = DescendIntoContainers::No) const;
+    String textForLabelElements(GCRootedVector<HTMLElement*>&&, DescendIntoContainers = DescendIntoContainers::No) const;
     HTMLLabelElement* labelElementContainer() const;
 
-    Vector<Ref<Element>> ariaLabeledByElements() const;
-    String descriptionForElements(const Vector<Ref<Element>>&) const;
+    GCRootedVector<Element*> ariaLabeledByElements() const;
+    String descriptionForElements(std::span<Element* const>) const;
     LayoutRect boundingBoxRect() const override;
     LayoutRect nonEmptyAncestorBoundingBox() const;
     String ariaDescribedByAttribute() const final;
@@ -367,13 +369,13 @@ private:
     // End of private table-cell-related methods.
 
 protected:
-    WeakPtr<Node, WeakPtrImplWithEventTargetData> m_node;
+    GCWeak<Node, WeakPtrImplWithEventTargetData> m_node;
 };
 
 namespace Accessibility {
 
-RefPtr<HTMLElement> controlForLabelElement(const HTMLLabelElement&);
-Vector<Ref<HTMLElement>> labelsForElement(Element*);
+HTMLElement* controlForLabelElement(const HTMLLabelElement&);
+GCRootedVector<HTMLElement*> labelsForElement(Element*);
 
 } // namespace Accessibility
 

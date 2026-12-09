@@ -24,6 +24,7 @@
 #include "DOMObjectCache.h"
 #include <WebCore/Document.h>
 #include <WebCore/ExceptionCode.h>
+#include <WebCore/GCPersistent.h>
 #include <WebCore/JSExecState.h>
 #include "WebKitDOMNodeListPrivate.h"
 #include "WebKitDOMNodePrivate.h"
@@ -35,7 +36,7 @@
 #define WEBKIT_DOM_NODE_LIST_GET_PRIVATE(obj) G_TYPE_INSTANCE_GET_PRIVATE(obj, WEBKIT_DOM_TYPE_NODE_LIST, WebKitDOMNodeListPrivate)
 
 typedef struct _WebKitDOMNodeListPrivate {
-    RefPtr<WebCore::NodeList> coreObject;
+    WebCore::GCPersistent<WebCore::NodeList> coreObject;
 } WebKitDOMNodeListPrivate;
 
 G_GNUC_BEGIN_IGNORE_DEPRECATIONS;
@@ -141,8 +142,8 @@ WebKitDOMNode* webkit_dom_node_list_item(WebKitDOMNodeList* self, gulong index)
     WebCore::JSMainThreadNullState state;
     g_return_val_if_fail(WEBKIT_DOM_IS_NODE_LIST(self), 0);
     WebCore::NodeList* item = WebKit::core(self);
-    RefPtr<WebCore::Node> gobjectResult = WTF::getPtr(item->item(index));
-    return WebKit::kit(gobjectResult.get());
+    WebCore::Node* gobjectResult = WTF::getPtr(item->item(index));
+    return WebKit::kit(gobjectResult);
 }
 
 gulong webkit_dom_node_list_get_length(WebKitDOMNodeList* self)

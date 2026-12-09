@@ -32,17 +32,17 @@ namespace WebCore {
 
 class SVGFilterPrimitiveStandardAttributes;
 
-class SVGFilterPrimitiveGraph final : public SVGFilterGraph<SVGFilterPrimitiveStandardAttributes> {
+class SVGFilterPrimitiveGraph final : public SVGFilterGraph<SVGFilterPrimitiveStandardAttributes, SVGFilterGraphGCTraits<SVGFilterPrimitiveStandardAttributes>> {
 public:
     SVGFilterPrimitiveGraph() = default;
 
-    void addNamedNode(const AtomString& name, Ref<SVGFilterPrimitiveStandardAttributes>&& node) override;
+    void addNamedNode(const AtomString& name, SVGFilterPrimitiveStandardAttributes& node) override;
 
 private:
-    RefPtr<SVGFilterPrimitiveStandardAttributes> getNamedNode(const AtomString& name) const override
+    SVGFilterPrimitiveStandardAttributes* getNamedNode(const AtomString& name) const override
     {
         if (name.isEmpty())
-            return m_lastNode;
+            return m_lastNode.get();
 
         return m_namedNodes.get(name);
     }

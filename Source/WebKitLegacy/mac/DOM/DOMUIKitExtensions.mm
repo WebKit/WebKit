@@ -81,7 +81,7 @@ using WebCore::VisiblePosition;
 
 - (void)move:(UInt32)amount inDirection:(WebTextAdjustmentDirection)direction
 {
-    Ref range = *core(self);
+    auto& range = *core(self);
 
     auto frameSelection = makeUniqueRef<WebCore::FrameSelection>();
     frameSelection->setSelection(makeSimpleRange(range));
@@ -103,14 +103,14 @@ using WebCore::VisiblePosition;
     Position start = frameSelection->selection().start().parentAnchoredEquivalent();
     Position end = frameSelection->selection().end().parentAnchoredEquivalent();
     if (start.containerNode())
-        range->setStart(*start.containerNode(), start.offsetInContainerNode());
+        range.setStart(*start.containerNode(), start.offsetInContainerNode());
     if (end.containerNode())
-        range->setEnd(*end.containerNode(), end.offsetInContainerNode());
+        range.setEnd(*end.containerNode(), end.offsetInContainerNode());
 }
 
 - (void)extend:(UInt32)amount inDirection:(WebTextAdjustmentDirection)direction
 {
-    Ref range = *core(self);
+    auto& range = *core(self);
 
     auto frameSelection = makeUniqueRef<WebCore::FrameSelection>();
     frameSelection->setSelection(makeSimpleRange(range));
@@ -121,26 +121,26 @@ using WebCore::VisiblePosition;
     Position start = frameSelection->selection().start().parentAnchoredEquivalent();
     Position end = frameSelection->selection().end().parentAnchoredEquivalent();
     if (start.containerNode())
-        range->setStart(*start.containerNode(), start.offsetInContainerNode());
+        range.setStart(*start.containerNode(), start.offsetInContainerNode());
     if (end.containerNode())
-        range->setEnd(*end.containerNode(), end.offsetInContainerNode());
+        range.setEnd(*end.containerNode(), end.offsetInContainerNode());
 }
 
 // FIXME: Refactor to share code with intersectingNodesWithDeprecatedZeroOffsetStartQuirk.
 static WebCore::Node* firstNodeAfter(const WebCore::BoundaryPoint& point)
 {
     if (point.container->isCharacterDataNode())
-        return point.container.ptr();
+        return point.container.get();
     if (auto child = point.container->traverseToChildAt(point.offset))
         return child;
     if (!point.offset)
-        return point.container.ptr();
-    return WebCore::NodeTraversal::nextSkippingChildren(point.container);
+        return point.container.get();
+    return WebCore::NodeTraversal::nextSkippingChildren(*point.container);
 }
 
 - (DOMNode *)firstNode
 {
-    return kit(firstNodeAfter(makeSimpleRange(protect(*core(self))).start));
+    return kit(firstNodeAfter(makeSimpleRange(*core(self)).start));
 }
 
 @end
@@ -330,13 +330,13 @@ static WebCore::Node* firstNodeAfter(const WebCore::BoundaryPoint& point)
 - (CGRect)boundingBoxWithOwner:(DOMNode *)owner
 {
     // ignores transforms
-    return owner ? snappedIntRect(protect(core(self))->computeRect(protect(core(owner)->renderer()))) : CGRectZero;
+    return owner ? snappedIntRect(core(self)->computeRect(protect(core(owner)->renderer()))) : CGRectZero;
 }
 
 - (WKQuad)absoluteQuadWithOwner:(DOMNode *)owner
 {
     if (owner) {
-        WebCore::IntRect rect = snappedIntRect(protect(core(self))->computeRect(protect(core(owner)->renderer())));
+        WebCore::IntRect rect = snappedIntRect(core(self)->computeRect(protect(core(owner)->renderer())));
         WKQuad quad;
         quad.p1 = CGPointMake(rect.x(), rect.y());
         quad.p2 = CGPointMake(rect.maxX(), rect.y());
@@ -365,12 +365,12 @@ static WebCore::Node* firstNodeAfter(const WebCore::BoundaryPoint& point)
 
 - (unsigned)completeLength
 {
-    return protect(core(self))->listItems().size();
+    return core(self)->listItems().size();
 }
 
 - (DOMNode *)listItemAtIndex:(int)anIndex
 {
-    return kit(protect(core(self))->listItems()[anIndex].get());
+    return kit(core(self)->listItems()[anIndex].get());
 }
 
 @end

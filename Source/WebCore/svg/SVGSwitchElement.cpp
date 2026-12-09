@@ -23,6 +23,7 @@
 #include "SVGSwitchElement.h"
 
 #include "ElementChildIteratorInlines.h"
+#include "JSSVGSwitchElement.h"
 #include "LegacyRenderSVGTransformableContainer.h"
 #include "RenderSVGTransformableContainer.h"
 #include "SVGElementTypeHelpers.h"
@@ -32,7 +33,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGSwitchElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(SVGSwitchElement);
 
 inline SVGSwitchElement::SVGSwitchElement(const QualifiedName& tagName, Document& document)
     : SVGGraphicsElement(tagName, document, PropertyRegistry::singleton())
@@ -40,19 +41,19 @@ inline SVGSwitchElement::SVGSwitchElement(const QualifiedName& tagName, Document
     ASSERT(hasTagName(SVGNames::switchTag));
 }
 
-Ref<SVGSwitchElement> SVGSwitchElement::create(const QualifiedName& tagName, Document& document)
+SVGSwitchElement& SVGSwitchElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new SVGSwitchElement(tagName, document));
+    return *new SVGSwitchElement(tagName, document);
 }
 
 bool SVGSwitchElement::childShouldCreateRenderer(const Node& child) const
 {
     // We create a renderer for the first valid SVG element child.
     // FIXME: The renderer must be updated after dynamic change of the requiredFeatures, requiredExtensions and systemLanguage attributes (https://bugs.webkit.org/show_bug.cgi?id=74749).
-    for (Ref element : childrenOfType<SVGElement>(*this)) {
-        if (!element->isValid())
+    for (auto& element : childrenOfType<SVGElement>(*this)) {
+        if (!element.isValid())
             continue;
-        return element.ptr() == &child; // Only allow this child if it's the first valid child
+        return &element == &child; // Only allow this child if it's the first valid child
     }
 
     return false;

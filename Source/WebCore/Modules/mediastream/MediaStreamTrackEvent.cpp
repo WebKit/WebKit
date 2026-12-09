@@ -27,21 +27,22 @@
 
 #include "MediaStreamTrackEvent.h"
 
+#include "JSMediaStreamTrackEvent.h"
 #include "MediaStreamTrack.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(MediaStreamTrackEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(MediaStreamTrackEvent);
 
-Ref<MediaStreamTrackEvent> MediaStreamTrackEvent::create(const AtomString& type, CanBubble canBubble, IsCancelable cancelable, Ref<MediaStreamTrack>&& track)
+MediaStreamTrackEvent& MediaStreamTrackEvent::create(const AtomString& type, CanBubble canBubble, IsCancelable cancelable, Ref<MediaStreamTrack>&& track)
 {
-    return adoptRef(*new MediaStreamTrackEvent(type, canBubble, cancelable, WTF::move(track)));
+    return *new MediaStreamTrackEvent(type, canBubble, cancelable, WTF::move(track));
 }
 
-Ref<MediaStreamTrackEvent> MediaStreamTrackEvent::create(const AtomString& type, Init&& initializer, IsTrusted isTrusted)
+MediaStreamTrackEvent& MediaStreamTrackEvent::create(const AtomString& type, Init&& initializer, IsTrusted isTrusted)
 {
-    return adoptRef(*new MediaStreamTrackEvent(type, WTF::move(initializer), isTrusted));
+    return *new MediaStreamTrackEvent(type, WTF::move(initializer), isTrusted);
 }
 
 MediaStreamTrackEvent::MediaStreamTrackEvent(const AtomString& type, CanBubble canBubble, IsCancelable cancelable, Ref<MediaStreamTrack>&& track)

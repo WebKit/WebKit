@@ -339,8 +339,8 @@ WebKitDOMNode* webkit_dom_html_select_element_item(WebKitDOMHTMLSelectElement* s
     WebCore::JSMainThreadNullState state;
     g_return_val_if_fail(WEBKIT_DOM_IS_HTML_SELECT_ELEMENT(self), 0);
     WebCore::HTMLSelectElement* item = WebKit::core(self);
-    RefPtr<WebCore::Node> gobjectResult = WTF::getPtr(item->item(index));
-    return WebKit::kit(gobjectResult.get());
+    WebCore::Node* gobjectResult = WTF::getPtr(item->item(index));
+    return WebKit::kit(gobjectResult);
 }
 
 WebKitDOMNode* webkit_dom_html_select_element_named_item(WebKitDOMHTMLSelectElement* self, const gchar* name)
@@ -349,8 +349,8 @@ WebKitDOMNode* webkit_dom_html_select_element_named_item(WebKitDOMHTMLSelectElem
     g_return_val_if_fail(WEBKIT_DOM_IS_HTML_SELECT_ELEMENT(self), 0);
     g_return_val_if_fail(name, 0);
     WebCore::HTMLSelectElement* item = WebKit::core(self);
-    RefPtr<WebCore::Node> gobjectResult = WTF::getPtr(item->namedItem(WTF::AtomString::fromUTF8(name)));
-    return WebKit::kit(gobjectResult.get());
+    WebCore::Node* gobjectResult = WTF::getPtr(item->namedItem(WTF::AtomString::fromUTF8(name)));
+    return WebKit::kit(gobjectResult);
 }
 
 void webkit_dom_html_select_element_add(WebKitDOMHTMLSelectElement* self, WebKitDOMHTMLElement* element, WebKitDOMHTMLElement* before, GError** error)
@@ -361,8 +361,8 @@ void webkit_dom_html_select_element_add(WebKitDOMHTMLSelectElement* self, WebKit
     g_return_if_fail(WEBKIT_DOM_IS_HTML_ELEMENT(before));
     g_return_if_fail(!error || !*error);
     WebCore::HTMLSelectElement* item = WebKit::core(self);
-    Ref convertedElement = *WebKit::core(element);
-    Ref convertedBefore = *WebKit::core(before);
+    WebCore::HTMLElement& convertedElement = *WebKit::core(element);
+    WebCore::HTMLElement& convertedBefore = *WebKit::core(before);
 
     static auto raiseErrorOnDOMException = [](auto exception, auto** error) -> void
     {
@@ -372,10 +372,10 @@ void webkit_dom_html_select_element_add(WebKitDOMHTMLSelectElement* self, WebKit
         }
     };
 
-    if (RefPtr optionElement = dynamicDowncast<WebCore::HTMLOptionElement>(convertedElement))
-        raiseErrorOnDOMException(item->add(optionElement.releaseNonNull(), WebCore::HTMLSelectElement::HTMLElementOrInt(convertedBefore)), error);
-    else if (RefPtr optGroupElement = dynamicDowncast<WebCore::HTMLOptGroupElement>(convertedElement))
-        raiseErrorOnDOMException(item->add(optGroupElement.releaseNonNull(), WebCore::HTMLSelectElement::HTMLElementOrInt(convertedBefore)), error);
+    if (auto* optionElement = dynamicDowncast<WebCore::HTMLOptionElement>(convertedElement))
+        raiseErrorOnDOMException(item->add(WebCore::GCPersistent<WebCore::HTMLOptionElement> { *optionElement }, WebCore::HTMLSelectElement::HTMLElementOrInt(WebCore::GCPersistent<WebCore::HTMLElement> { convertedBefore })), error);
+    else if (auto* optGroupElement = dynamicDowncast<WebCore::HTMLOptGroupElement>(convertedElement))
+        raiseErrorOnDOMException(item->add(WebCore::GCPersistent<WebCore::HTMLOptGroupElement> { *optGroupElement }, WebCore::HTMLSelectElement::HTMLElementOrInt(WebCore::GCPersistent<WebCore::HTMLElement> { convertedBefore })), error);
     else {
         auto description = WebCore::DOMException::description(WebCore::ExceptionCode::TypeError);
         g_set_error_literal(error, g_quark_from_string("WEBKIT_DOM"), description.legacyCode, description.name);
@@ -430,8 +430,8 @@ WebKitDOMHTMLFormElement* webkit_dom_html_select_element_get_form(WebKitDOMHTMLS
     WebCore::JSMainThreadNullState state;
     g_return_val_if_fail(WEBKIT_DOM_IS_HTML_SELECT_ELEMENT(self), 0);
     WebCore::HTMLSelectElement* item = WebKit::core(self);
-    RefPtr<WebCore::HTMLFormElement> gobjectResult = WTF::getPtr(item->form());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::HTMLFormElement* gobjectResult = WTF::getPtr(item->form());
+    return WebKit::kit(gobjectResult);
 }
 
 gboolean webkit_dom_html_select_element_get_multiple(WebKitDOMHTMLSelectElement* self)
@@ -500,8 +500,8 @@ WebKitDOMHTMLOptionsCollection* webkit_dom_html_select_element_get_options(WebKi
     WebCore::JSMainThreadNullState state;
     g_return_val_if_fail(WEBKIT_DOM_IS_HTML_SELECT_ELEMENT(self), 0);
     WebCore::HTMLSelectElement* item = WebKit::core(self);
-    RefPtr<WebCore::HTMLOptionsCollection> gobjectResult = WTF::getPtr(item->options());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::HTMLOptionsCollection* gobjectResult = WTF::getPtr(item->options());
+    return WebKit::kit(gobjectResult);
 }
 
 gulong webkit_dom_html_select_element_get_length(WebKitDOMHTMLSelectElement* self)

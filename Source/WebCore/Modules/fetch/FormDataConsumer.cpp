@@ -142,7 +142,7 @@ void FormDataConsumer::consumeBlob(const URL& blobURL)
 
 void FormDataConsumer::consumePendingStream(PendingStreamState& state)
 {
-    RefPtr context = m_context;
+    RefPtr context = m_context.get();
     if (!context) {
         didFail(Exception { ExceptionCode::InvalidStateError, "Context is gone"_s });
         return;

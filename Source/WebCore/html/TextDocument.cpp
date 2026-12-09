@@ -26,12 +26,13 @@
 #include "TextDocument.h"
 
 #include "CSSTokenizerInputStream.h"
+#include "JSHTMLDocument.h"
 #include "TextDocumentParser.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(TextDocument);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(TextDocument, HTMLDocument);
 
 TextDocument::TextDocument(LocalFrame* frame, const Settings& settings, const URL& url, std::optional<ScriptExecutionContextIdentifier> identifier)
     : HTMLDocument(frame, settings, url, identifier, { DocumentClass::Text })

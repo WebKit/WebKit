@@ -149,7 +149,7 @@ static std::optional<SingleThreadWeakHashSet<const RenderElement>> computeTouchE
         if (++targetCount > maximumTouchEventTargetCountForSubtreePruning)
             return false;
 
-        RefPtr element = dynamicDowncast<Element>(target);
+        auto* element = dynamicDowncast<Element>(target);
         if (!element)
             return true;
 
@@ -166,13 +166,13 @@ static std::optional<SingleThreadWeakHashSet<const RenderElement>> computeTouchE
     };
 
     for (auto entry : document.touchEventTargetsIncludingSubframeDocuments()) {
-        Ref target = entry.key;
+        auto& target = entry.key;
         if (!addTarget(target))
             return std::nullopt;
     }
 #if ENABLE(IOS_TOUCH_EVENTS)
     for (auto entry : document.touchEventHandlers()) {
-        Ref target = entry.key;
+        auto& target = entry.key;
         if (!addTarget(target))
             return std::nullopt;
     }
@@ -195,7 +195,7 @@ static std::optional<SingleThreadWeakHashSet<const RenderElement>> computeTouchE
 
 bool EventRegionContext::mayHaveDescendantTouchEventTargets(const RenderElement& renderer)
 {
-    Ref<const Document> document = renderer.document();
+    const Document& document = renderer.document();
     auto& ancestors = m_knownTouchEventTargetAncestors.ensure(document, [&] {
         return computeTouchEventTargetAncestors(document);
     }).iterator->value;

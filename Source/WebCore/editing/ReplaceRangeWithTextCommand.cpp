@@ -48,9 +48,11 @@ ReplaceRangeWithTextCommand::ReplaceRangeWithTextCommand(const SimpleRange& rang
 {
 }
 
+ReplaceRangeWithTextCommand::~ReplaceRangeWithTextCommand() = default;
+
 bool ReplaceRangeWithTextCommand::willApplyCommand()
 {
-    lazyInitialize(m_textFragment, createFragmentFromText(m_rangeToBeReplaced, m_text));
+    m_textFragment = createFragmentFromText(m_rangeToBeReplaced, m_text);
     return CompositeEditCommand::willApplyCommand();
 }
 
@@ -65,7 +67,7 @@ void ReplaceRangeWithTextCommand::doApply()
         return;
 
     applyCommandToComposite(SetSelectionCommand::create(selection, FrameSelection::defaultSetSelectionOptions()));
-    applyCommandToComposite(ReplaceSelectionCommand::create(document(), m_textFragment.copyRef(), ReplaceSelectionCommand::MatchStyle, EditAction::Paste));
+    applyCommandToComposite(ReplaceSelectionCommand::create(document(), m_textFragment.get(), ReplaceSelectionCommand::MatchStyle, EditAction::Paste));
 }
 
 String ReplaceRangeWithTextCommand::inputEventData() const
@@ -76,17 +78,17 @@ String ReplaceRangeWithTextCommand::inputEventData() const
     return CompositeEditCommand::inputEventData();
 }
 
-RefPtr<DataTransfer> ReplaceRangeWithTextCommand::inputEventDataTransfer() const
+DataTransfer* ReplaceRangeWithTextCommand::inputEventDataTransfer() const
 {
     if (!isEditingTextAreaOrTextInput())
-        return DataTransfer::createForInputEvent(m_text, serializeFragment(*m_textFragment, SerializedNodes::SubtreeIncludingNode));
+        return &DataTransfer::createForInputEvent(m_text, serializeFragment(*m_textFragment, SerializedNodes::SubtreeIncludingNode));
 
     return CompositeEditCommand::inputEventDataTransfer();
 }
 
-Vector<Ref<StaticRange>> ReplaceRangeWithTextCommand::targetRanges() const
+GCRootedVector<StaticRange*> ReplaceRangeWithTextCommand::targetRanges() const
 {
-    return { FillWith { }, 1, StaticRange::create(m_rangeToBeReplaced) };
+    return { &StaticRange::create(m_rangeToBeReplaced) };
 }
 
 } // namespace WebCore

@@ -27,12 +27,14 @@
 
 #include "Document.h"
 #include "FloatRect.h"
-#include "GCReachableRef.h"
+#include "GCPersistent.h"
+#include "GCWeak.h"
 #include "IntersectionObserverCallback.h"
 #include "IntersectionObserverMarginBox.h"
 #include <wtf/Lock.h>
 #include <wtf/ReducedResolutionSeconds.h>
 #include <wtf/RefCountedAndCanMakeWeakPtr.h>
+#include <wtf/WeakHashSet.h>
 #include <wtf/WeakListHashSet.h>
 #include <wtf/WeakPtr.h>
 #include <wtf/text/WTFString.h>
@@ -74,7 +76,7 @@ class IntersectionObserver : public RefCountedAndCanMakeWeakPtr<IntersectionObse
     WTF_MAKE_TZONE_ALLOCATED(IntersectionObserver);
 public:
     struct Init {
-        std::optional<Variant<Ref<Element>, Ref<Document>>> root { };
+        std::optional<Variant<GCPersistent<Element>, GCPersistent<Document>>> root { };
         String rootMargin { };
         String scrollMargin;
         Variant<double, Vector<double>> threshold { };
@@ -92,6 +94,7 @@ public:
     Type type() const { return m_type; }
 
     NODELETE Document* trackingDocument() const;
+    Document* registeredDocument() const { return m_registeredDocument.get(); }
 
     ContainerNode* root() const { return m_root.get(); }
     String rootMargin() const;
@@ -99,7 +102,7 @@ public:
     const IntersectionObserverMarginBox& rootMarginBox() const LIFETIME_BOUND { return m_rootMargin; }
     const IntersectionObserverMarginBox& scrollMarginBox() const LIFETIME_BOUND { return m_scrollMargin; }
     const Vector<double>& thresholds() const LIFETIME_BOUND { return m_thresholds; }
-    Vector<Ref<Element>> observationTargets() const;
+    Vector<GCPersistent<Element>> observationTargets() const;
     bool hasObservationTargets() const
     {
         Locker locker { m_observationTargetsLock };
@@ -114,20 +117,20 @@ public:
     void disconnect();
 
     struct TakenRecords {
-        Vector<Ref<IntersectionObserverEntry>> records;
-        Vector<GCReachableRef<Element>> pendingTargets;
+        Vector<GCPersistent<IntersectionObserverEntry>> records;
+        Vector<GCPersistent<Element>> pendingTargets;
     };
     TakenRecords takeRecords();
 
-    void targetDestroyed(Element&);
     void rootDestroyed();
+    void rootDidMoveToNewDocument(Document&);
 
     enum class NeedNotify : bool { No, Yes };
     NeedNotify updateObservations(const Frame&);
 
     std::optional<ReducedResolutionSeconds> nowTimestamp() const;
 
-    void appendQueuedEntry(Ref<IntersectionObserverEntry>&&);
+    void appendQueuedEntry(IntersectionObserverEntry&);
     void notify();
 
     IntersectionObserverCallback& callbackConcurrently() LIFETIME_BOUND { return m_callback; }
@@ -138,9 +141,11 @@ private:
 
     bool removeTargetRegistration(Element&);
     void removeAllTargets();
+    void unregisterFromDocument();
+    bool canBeObserved(const Element& target) const;
 
-    Vector<GCReachableRef<Element>> takeTargetsWaitingForFirstObservation();
-    Vector<Ref<Element>> takeAllTargets();
+    Vector<GCPersistent<Element>> takeTargetsWaitingForFirstObservation();
+    Vector<GCPersistent<Element>> takeAllTargets();
 
     bool hasPendingTargets() const
     {
@@ -172,19 +177,25 @@ private:
 
     Type m_type { Type::Local };
 
-    WeakPtr<Document, WeakPtrImplWithEventTargetData> m_implicitRootDocument;
-    WeakPtr<ContainerNode, WeakPtrImplWithEventTargetData> m_root;
+    GCWeak<Document, WeakPtrImplWithEventTargetData> m_implicitRootDocument;
+    GCWeak<Document, WeakPtrImplWithEventTargetData> m_registeredDocument;
+    void targetDied();
+
+    GCWeak<ContainerNode, WeakPtrImplWithEventTargetData> m_root;
     IntersectionObserverMarginBox m_rootMargin;
     IntersectionObserverMarginBox m_scrollMargin;
     Vector<double> m_thresholds;
     const Ref<IntersectionObserverCallback> m_callback;
 
     mutable Lock m_observationTargetsLock;
-    WeakListHashSet<Element, WeakPtrImplWithEventTargetData> m_observationTargets WTF_GUARDED_BY_LOCK(m_observationTargetsLock);
-    Vector<GCReachableRef<Element>> m_pendingTargets WTF_GUARDED_BY_LOCK(m_observationTargetsLock);
-    Vector<GCReachableRef<Element>> m_targetsWaitingForFirstObservation WTF_GUARDED_BY_LOCK(m_observationTargetsLock);
+    GCWeakListHashSet<Element, WeakPtrImplWithEventTargetData> m_observationTargets WTF_GUARDED_BY_LOCK(m_observationTargetsLock);
+    Vector<GCPersistent<Element>> m_pendingTargets WTF_GUARDED_BY_LOCK(m_observationTargetsLock);
+    Vector<GCPersistent<Element>> m_targetsWaitingForFirstObservation WTF_GUARDED_BY_LOCK(m_observationTargetsLock);
+    unsigned m_observationTargetEntryCount { 0 };
+    unsigned m_targetDeathsSinceCleanup { 0 };
+    GCWeakHashSet<Element, WeakPtrImplWithEventTargetData> m_targetsWithDeathCallbacks;
 
-    Vector<Ref<IntersectionObserverEntry>> m_queuedEntries;
+    Vector<GCPersistent<IntersectionObserverEntry>> m_queuedEntries;
     IncludeObscuredInsets m_includeObscuredInsets { IncludeObscuredInsets::No };
 };
 

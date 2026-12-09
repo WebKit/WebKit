@@ -180,7 +180,7 @@ RenderImage::RenderImage(Type type, Element& element, UniqueRef<Style::ComputedS
         m_hasShadowControls = image->isImageMenuEnabled();
 #endif
 #if ENABLE(SPATIAL_IMAGE_CONTROLS)
-    if (RefPtr image = dynamicDowncast<HTMLElement>(element))
+    if (auto* image = dynamicDowncast<HTMLElement>(element))
         m_hasShadowControls = SpatialImageControls::hasSpatialImageControls(*image);
 #endif
 }
@@ -326,18 +326,18 @@ void RenderImage::imageChanged(const Style::Image& image, const IntRect* rect)
     if (imageErrorOccurred()) {
         if (element() && !altText().isEmpty() && document().hasPendingStyleRecalc()) {
             m_needsToSetSizeForAltText = true;
-            protect(element())->invalidateStyle();
+            element()->invalidateStyle();
             return;
         }
         imageSizeChange = setImageSizeForAltText(protect(cachedImage()));
     }
     repaintOrMarkForLayout(imageSizeChange, rect);
     if (CheckedPtr cache = document().existingAXObjectCache())
-        cache->deferRecomputeIsIgnoredIfNeeded(protect(element()));
+        cache->deferRecomputeIsIgnoredIfNeeded(element());
 
     if (RefPtr styleImage = m_styleImage; styleImage && styleImage->currentFrameIsComplete(this)) {
         if (auto styleable = Styleable::fromRenderer(*this))
-            protect(document())->didLoadImage(styleable->element, styleImage.get());
+            document().didLoadImage(styleable->element, styleImage.get());
     }
 }
 
@@ -657,7 +657,7 @@ void RenderImage::imageFinishedLoading(const Style::Image& image)
         contentChanged(ContentChangeType::Image);
     }
 
-    if (RefPtr imageElement = dynamicDowncast<HTMLImageElement>(element()))
+    if (auto* imageElement = dynamicDowncast<HTMLImageElement>(element()))
         protect(page())->didFinishLoadingImageForElement(*imageElement);
 
     RenderReplaced::imageFinishedLoading(image);
@@ -709,7 +709,7 @@ bool RenderImage::shouldDisplayBrokenImageIcon() const
 #if ENABLE(MULTI_REPRESENTATION_HEIC)
 bool RenderImage::isMultiRepresentationHEIC() const
 {
-    RefPtr imageElement = dynamicDowncast<HTMLImageElement>(element());
+    auto* imageElement = dynamicDowncast<HTMLImageElement>(element());
     if (!imageElement)
         return false;
 
@@ -794,7 +794,7 @@ void RenderImage::paintMissingImageState(PaintInfo& paintInfo, const LayoutPoint
     auto& fontCascade = style->fontCascade();
     auto& fontMetrics = fontCascade.metricsOfPrimaryFont();
     auto isHorizontal = writingMode().isHorizontal();
-    auto encodedDisplayString = protect(document())->displayStringModifiedByEncoding(altText);
+    auto encodedDisplayString = document().displayStringModifiedByEncoding(altText);
     auto textRun = RenderBlock::constructTextRun(encodedDisplayString, style, RespectDirection | RespectDirectionOverride);
     auto textWidth = LayoutUnit { fontCascade.width(textRun) };
 
@@ -923,7 +923,7 @@ void RenderImage::paintReplaced(PaintInfo& paintInfo, const LayoutPoint& paintOf
             if (auto styleable = Styleable::fromRenderer(*this)) {
                 auto localVisibleRect = visibleRect;
                 localVisibleRect.moveBy(-paintOffset);
-                protect(document())->didPaintImage(styleable->element, styleImage.get(), localVisibleRect);
+                document().didPaintImage(styleable->element, styleImage.get(), localVisibleRect);
             }
         }
     }
@@ -1020,7 +1020,7 @@ ImageDrawResult RenderImage::paintIntoRect(PaintInfo& paintInfo, const FloatRect
     if (!styleImage || !styleImage->canDrawAtSize(*this, rect.size()))
         return ImageDrawResult::DidNothing;
 
-    if (paintInfo.paintBehavior.contains(PaintBehavior::RecordCanvasDrawable) && !styleImage->isOriginClean(protect(protect(document())->securityOrigin())))
+    if (paintInfo.paintBehavior.contains(PaintBehavior::RecordCanvasDrawable) && !styleImage->isOriginClean(protect(document().securityOrigin())))
         return ImageDrawResult::DidNothing;
 
     RefPtr cachedImage = this->cachedImage();
@@ -1070,13 +1070,13 @@ ImageDrawResult RenderImage::paintIntoRect(PaintInfo& paintInfo, const FloatRect
         protect(m_styleImage.get())->addClientWaitingForAsyncDecoding(protect(styleImageClient()));
 
 #if USE(SYSTEM_PREVIEW)
-    RefPtr imageElement = dynamicDowncast<HTMLImageElement>(element());
+    auto* imageElement = dynamicDowncast<HTMLImageElement>(element());
     if (RefPtr cachedImage = this->cachedImage(); cachedImage && imageElement && imageElement->isSystemPreviewImage() && drawResult == ImageDrawResult::DidDraw && imageElement->document().settings().systemPreviewEnabled())
         theme().paintSystemPreviewBadge(protect(cachedImage->image())->nativeImage(ImageDrawDescriptor { concreteObjectSize, descriptor.rendition }), paintInfo, rect);
 #endif
 
     if (drawResult != ImageDrawResult::DidNothing && element() && !paintInfo.context().paintingDisabled())
-        protect(element())->setHasEverPaintedImages(true);
+        element()->setHasEverPaintedImages(true);
 
     return drawResult;
 }
@@ -1195,7 +1195,7 @@ void RenderImage::layout()
 
     // https://html.spec.whatwg.org/multipage/images.html#relevant-mutations
     // "If the element allows auto-sizes: ... its concrete object size width changes"
-    if (RefPtr imageElement = dynamicDowncast<HTMLImageElement>(element())) {
+    if (auto* imageElement = dynamicDowncast<HTMLImageElement>(element())) {
         if (imageElement->allowsAutoSizes())
             imageElement->scheduleAutoSizesResolution();
     }

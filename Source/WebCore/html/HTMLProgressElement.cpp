@@ -28,6 +28,7 @@
 #include "HTMLDivElement.h"
 #include "HTMLNames.h"
 #include "HTMLParserIdioms.h"
+#include "JSHTMLProgressElement.h"
 #include "NodeDocument.h"
 #include "PseudoClassChangeInvalidation.h"
 #include "RenderProgress.h"
@@ -41,7 +42,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLProgressElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLProgressElement);
 
 using namespace HTMLNames;
 
@@ -51,10 +52,10 @@ HTMLProgressElement::HTMLProgressElement(const QualifiedName& tagName, Document&
     ASSERT(hasTagName(progressTag));
 }
 
-Ref<HTMLProgressElement> HTMLProgressElement::create(const QualifiedName& tagName, Document& document)
+HTMLProgressElement& HTMLProgressElement::create(const QualifiedName& tagName, Document& document)
 {
-    Ref progress = adoptRef(*new HTMLProgressElement(tagName, document));
-    progress->ensureUserAgentShadowRoot();
+    auto& progress = *new HTMLProgressElement(tagName, document);
+    progress.ensureUserAgentShadowRoot();
     return progress;
 }
 
@@ -131,17 +132,17 @@ void HTMLProgressElement::didChangeElementValue()
 {
     double percentageValue = std::max(0.0, position() * 100);
 
-    if (RefPtr valueElement = m_valueElement)
+    if (auto* valueElement = m_valueElement.get())
         valueElement->setInlineStyleProperty(CSSPropertyID::InlineSize, percentageValue, CSSUnitType::Percentage);
 
-    if (RefPtr fillElement = m_fillElement) {
+    if (auto* fillElement = m_fillElement.get()) {
         fillElement->setInlineStyleProperty(CSSPropertyID::Transform, makeString("translate(-"_s, 100 - percentageValue, "%, 0)"_s));
         fillElement->invalidateStyle();
     }
 
     invalidateRendererState();
 
-    if (CheckedPtr cache = protect(document())->existingAXObjectCache())
+    if (CheckedPtr cache = document().existingAXObjectCache())
         cache->valueChanged(*this);
 }
 
@@ -149,47 +150,47 @@ void HTMLProgressElement::appendShadowTreeForAutoAppearance(ShadowRoot& root)
 {
     ASSERT(!m_valueElement);
 
-    Ref document = this->document();
+    auto& document = this->document();
 
-    Ref innerElement = HTMLDivElement::create(document);
+    auto& innerElement = HTMLDivElement::create(document);
     ScriptDisallowedScope::EventAllowedScope innerScope { innerElement };
-    innerElement->setUserAgentPart(UserAgentParts::webkitProgressInnerElement());
-    innerElement->setInlineStyleProperty(CSSPropertyID::Appearance, "inherit"_s);
-    innerElement->setInlineStyleProperty(CSSPropertyID::Display, "-internal-auto-base(inline-block, none)"_s, IsImportant::Yes);
+    innerElement.setUserAgentPart(UserAgentParts::webkitProgressInnerElement());
+    innerElement.setInlineStyleProperty(CSSPropertyID::Appearance, "inherit"_s);
+    innerElement.setInlineStyleProperty(CSSPropertyID::Display, "-internal-auto-base(inline-block, none)"_s, IsImportant::Yes);
     ScriptDisallowedScope::EventAllowedScope rootScope { root };
     root.appendChild(innerElement);
 
-    Ref barElement = HTMLDivElement::create(document);
+    auto& barElement = HTMLDivElement::create(document);
     ScriptDisallowedScope::EventAllowedScope barScope { barElement };
-    barElement->setUserAgentPart(UserAgentParts::webkitProgressBar());
-    innerElement->appendChild(barElement);
+    barElement.setUserAgentPart(UserAgentParts::webkitProgressBar());
+    innerElement.appendChild(barElement);
 
-    Ref valueElement = HTMLDivElement::create(document);
+    auto& valueElement = HTMLDivElement::create(document);
     ScriptDisallowedScope::EventAllowedScope valueElementScope { valueElement };
-    valueElement->setUserAgentPart(UserAgentParts::webkitProgressValue());
-    barElement->appendChild(valueElement);
-    m_valueElement = WTF::move(valueElement);
+    valueElement.setUserAgentPart(UserAgentParts::webkitProgressValue());
+    barElement.appendChild(valueElement);
+    m_valueElement = &valueElement;
 }
 
 void HTMLProgressElement::appendShadowTreeForBaseAppearance(ShadowRoot& root)
 {
     ASSERT(!m_fillElement);
 
-    Ref document = this->document();
+    auto& document = this->document();
 
-    Ref trackElement = HTMLDivElement::create(document);
+    auto& trackElement = HTMLDivElement::create(document);
     ScriptDisallowedScope::EventAllowedScope trackScope { trackElement };
-    trackElement->setUserAgentPart(UserAgentParts::sliderTrack());
-    trackElement->setInlineStyleProperty(CSSPropertyID::Appearance, "inherit"_s);
-    trackElement->setInlineStyleProperty(CSSPropertyID::Display, "-internal-auto-base(none, inline-block)"_s, IsImportant::Yes);
+    trackElement.setUserAgentPart(UserAgentParts::sliderTrack());
+    trackElement.setInlineStyleProperty(CSSPropertyID::Appearance, "inherit"_s);
+    trackElement.setInlineStyleProperty(CSSPropertyID::Display, "-internal-auto-base(none, inline-block)"_s, IsImportant::Yes);
     ScriptDisallowedScope::EventAllowedScope rootScope { root };
     root.appendChild(trackElement);
 
-    Ref fillElement = HTMLDivElement::create(document);
+    auto& fillElement = HTMLDivElement::create(document);
     ScriptDisallowedScope::EventAllowedScope fillScope { fillElement };
-    fillElement->setUserAgentPart(UserAgentParts::sliderFill());
-    trackElement->appendChild(fillElement);
-    m_fillElement = WTF::move(fillElement);
+    fillElement.setUserAgentPart(UserAgentParts::sliderFill());
+    trackElement.appendChild(fillElement);
+    m_fillElement = &fillElement;
 }
 
 void HTMLProgressElement::didAddUserAgentShadowRoot(ShadowRoot& root)

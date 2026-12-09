@@ -105,10 +105,10 @@ void IDBOpenDBRequest::fireSuccessAfterVersionChangeCommit()
     ASSERT(hasPendingActivity());
     protect(transaction())->addRequest(*this);
 
-    Ref event = IDBRequestCompletionEvent::create(eventNames().successEvent, Event::CanBubble::No, Event::IsCancelable::No, *this);
-    m_openDatabaseSuccessEvent = event.get();
+    auto& event = IDBRequestCompletionEvent::create(eventNames().successEvent, Event::CanBubble::No, Event::IsCancelable::No, *this);
+    m_openDatabaseSuccessEvent = &event;
 
-    enqueueEvent(WTF::move(event));
+    enqueueEvent(event);
 }
 
 void IDBOpenDBRequest::fireErrorAfterVersionChangeCompletion()

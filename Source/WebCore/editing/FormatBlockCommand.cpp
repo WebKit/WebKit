@@ -45,7 +45,7 @@ namespace WebCore {
 
 using namespace HTMLNames;
 
-static RefPtr<Node> enclosingBlockToSplitTreeTo(Node* startNode);
+static Node* enclosingBlockToSplitTreeTo(Node* startNode);
 static bool isElementForFormatBlock(const QualifiedName& tagName);
 
 NODELETE static inline bool isElementForFormatBlock(Node& node)
@@ -54,8 +54,8 @@ NODELETE static inline bool isElementForFormatBlock(Node& node)
     return element && isElementForFormatBlock(element->tagQName());
 }
 
-FormatBlockCommand::FormatBlockCommand(Ref<Document>&& document, const QualifiedName& tagName)
-    : ApplyBlockElementCommand(WTF::move(document), tagName)
+FormatBlockCommand::FormatBlockCommand(Document& document, const QualifiedName& tagName)
+    : ApplyBlockElementCommand(document, tagName)
     , m_didApply(false)
 {
 }
@@ -68,19 +68,19 @@ void FormatBlockCommand::formatSelection(const VisiblePosition& startOfSelection
     m_didApply = true;
 }
 
-void FormatBlockCommand::formatRange(const Position& start, const Position& end, const Position& endOfSelection, RefPtr<Element>& blockNode)
+void FormatBlockCommand::formatRange(const Position& start, const Position& end, const Position& endOfSelection, Element*& blockNode)
 {
-    RefPtr nodeToSplitTo = enclosingBlockToSplitTreeTo(protect(start.deprecatedNode()));
+    auto* nodeToSplitTo = enclosingBlockToSplitTreeTo(start.deprecatedNode());
     ASSERT(nodeToSplitTo);
-    RefPtr<Node> outerBlock = (start.deprecatedNode() == nodeToSplitTo) ? protect(start.deprecatedNode()) : splitTreeToNode(*protect(start.deprecatedNode()), *nodeToSplitTo);
+    Node* outerBlock = (start.deprecatedNode() == nodeToSplitTo) ? start.deprecatedNode() : splitTreeToNode(*start.deprecatedNode(), *nodeToSplitTo);
     if (!outerBlock)
         return;
 
-    RefPtr<Node> nodeAfterInsertionPosition = outerBlock;
+    Node* nodeAfterInsertionPosition = outerBlock;
 
     auto range = makeSimpleRange(start, endOfSelection);
-    RefPtr refNode = enclosingBlockFlowElement(end);
-    RefPtr root = editableRootForPosition(start);
+    auto* refNode = enclosingBlockFlowElement(end);
+    auto* root = editableRootForPosition(start);
     // Root is null for elements with contenteditable=false.
     if (!root || !refNode)
         return;
@@ -90,53 +90,53 @@ void FormatBlockCommand::formatRange(const Position& start, const Position& end,
         // Already in a block element that only contains the current paragraph
         if (refNode->hasTagName(tagName()))
             return;
-        nodeAfterInsertionPosition = WTF::move(refNode);
+        nodeAfterInsertionPosition = refNode;
     }
 
     if (!blockNode) {
         // Create a new blockquote and insert it as a child of the root editable element. We accomplish
         // this by splitting all parents of the current paragraph up to that point.
-        blockNode = createBlockElement();
+        blockNode = &createBlockElement();
         insertNodeBefore(*blockNode, *nodeAfterInsertionPosition);
         // Preserve the inline style of the element being replaced so that formatting
         // such as color and font properties are not lost when the block type changes.
         // See: https://bugs.webkit.org/show_bug.cgi?id=47054
-        if (RefPtr element = dynamicDowncast<HTMLElement>(nodeAfterInsertionPosition)) {
+        if (auto* element = dynamicDowncast<HTMLElement>(nodeAfterInsertionPosition)) {
             if (element->hasAttribute(styleAttr)) {
                 auto style = EditingStyle::create(protect(element->inlineStyle()));
-                if (RefPtr styledBlockNode = dynamicDowncast<StyledElement>(blockNode))
-                    style->removeStyleFromRulesAndContext(*styledBlockNode, protect(styledBlockNode->parentNode()));
+                if (auto* styledBlockNode = dynamicDowncast<StyledElement>(blockNode))
+                    style->removeStyleFromRulesAndContext(*styledBlockNode, styledBlockNode->parentNode());
                 if (!style->isEmpty())
                     blockNode->setAttribute(styleAttr, AtomString { protect(style->style())->asText(CSS::defaultSerializationContext()) });
             }
         }
     }
 
-    RefPtr lastChild = blockNode->lastChild();
+    auto* lastChild = blockNode->lastChild();
     Position lastParagraphInBlockNode = lastChild ? positionAfterNode(*lastChild) : Position();
     bool wasEndOfParagraph = isEndOfParagraph(lastParagraphInBlockNode);
 
-    moveParagraphWithClones(start, end, blockNode.get(), outerBlock.get());
+    moveParagraphWithClones(start, end, blockNode, outerBlock);
 
     if (wasEndOfParagraph && lastParagraphInBlockNode.anchorNode()->isConnected()
         && !isEndOfParagraph(lastParagraphInBlockNode) && !isStartOfParagraph(lastParagraphInBlockNode))
         insertBlockPlaceholder(lastParagraphInBlockNode);
 }
 
-RefPtr<Element> FormatBlockCommand::elementForFormatBlockCommand(const std::optional<SimpleRange>& range)
+Element* FormatBlockCommand::elementForFormatBlockCommand(const std::optional<SimpleRange>& range)
 {
     if (!range)
         return nullptr;
 
-    RefPtr commonAncestor = commonInclusiveAncestor<ComposedTree>(*range);
+    auto* commonAncestor = commonInclusiveAncestor<ComposedTree>(*range);
     while (commonAncestor && !isElementForFormatBlock(*commonAncestor))
         commonAncestor = commonAncestor->parentNode();
-    RefPtr commonAncestorElement = dynamicDowncast<Element>(commonAncestor);
+    auto* commonAncestorElement = dynamicDowncast<Element>(commonAncestor);
     if (!commonAncestorElement)
         return nullptr;
 
-    RefPtr rootEditableElement = protect(range->start.container)->rootEditableElement();
-    if (!rootEditableElement || commonAncestor->contains(rootEditableElement.get()))
+    auto* rootEditableElement = range->start.container->rootEditableElement();
+    if (!rootEditableElement || commonAncestor->contains(rootEditableElement))
         return nullptr;
 
     return commonAncestorElement;
@@ -176,18 +176,18 @@ NODELETE bool isElementForFormatBlock(const QualifiedName& tagName)
     return false;
 }
 
-RefPtr<Node> enclosingBlockToSplitTreeTo(Node* startNode)
+Node* enclosingBlockToSplitTreeTo(Node* startNode)
 {
-    RefPtr lastBlock = startNode;
-    for (RefPtr node = startNode; node; node = node->parentNode()) {
+    auto* lastBlock = startNode;
+    for (auto* node = startNode; node; node = node->parentNode()) {
         if (!node->hasEditableStyle())
             return lastBlock;
-        RefPtr parentNode = node->parentNode();
+        auto* parentNode = node->parentNode();
         if (isTableCell(*node) || node->hasTagName(bodyTag) || !parentNode || !parentNode->hasEditableStyle() || isElementForFormatBlock(*node))
             return node;
         if (isBlock(*node))
             lastBlock = node;
-        if (isListHTMLElement(node.get())) {
+        if (isListHTMLElement(node)) {
             if (parentNode->hasEditableStyle())
                 return parentNode;
             return node;

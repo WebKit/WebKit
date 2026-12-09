@@ -35,17 +35,18 @@ namespace WebCore {
 class VideoTrack;
 
 class VideoTrackList final : public TrackListBase {
+    WEBCORE_MAKE_GC_ALLOCATED(VideoTrackList);
 public:
-    static Ref<VideoTrackList> create(ScriptExecutionContext* context)
+    static VideoTrackList& create(ScriptExecutionContext* context)
     {
-        Ref list = adoptRef(*new VideoTrackList(context));
-        list->suspendIfNeeded();
+        auto& list = *new VideoTrackList(context);
+        list.suspendIfNeeded();
         return list;
     }
     virtual ~VideoTrackList();
 
-    RefPtr<VideoTrack> getTrackById(const AtomString&) const;
-    RefPtr<VideoTrack> getTrackById(TrackID) const;
+    VideoTrack* getTrackById(const AtomString&) const;
+    VideoTrack* getTrackById(TrackID) const;
     NODELETE int selectedIndex() const;
 
     bool isSupportedPropertyIndex(unsigned index) const { return index < m_inbandTracks.size(); }
@@ -53,7 +54,7 @@ public:
     NODELETE VideoTrack* itemForBindings(unsigned) const;
     VideoTrack& lastItem() const { return item(length() - 1); }
     NODELETE VideoTrack* selectedItem() const;
-    void append(Ref<VideoTrack>&&);
+    void append(VideoTrack&);
 
     // EventTarget
     enum EventTargetInterfaceType eventTargetInterface() const final;
@@ -62,6 +63,8 @@ private:
     explicit VideoTrackList(ScriptExecutionContext*);
 };
 static_assert(sizeof(VideoTrackList) == sizeof(TrackListBase));
+
+static_assert(std::is_base_of_v<TrackListBase, VideoTrackList> && std::is_same_v<VideoTrackList::GCRootType, TrackListBase>);
 
 } // namespace WebCore
 

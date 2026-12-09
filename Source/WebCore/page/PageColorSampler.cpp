@@ -34,6 +34,7 @@
 #include "Document.h"
 #include "DocumentView.h"
 #include "Element.h"
+#include "ElementAnimationRareData.h"
 #include "FixedContainerEdges.h"
 #include "FrameSnapshotting.h"
 #include "HTMLCanvasElement.h"
@@ -78,9 +79,9 @@ static bool isValidSampleLocation(Document& document, const IntPoint& location)
     document.hitTest(hitTestRequestTypes, hitTestResult);
 
     for (auto& hitTestNode : hitTestResult.listBasedTestResult()) {
-        Ref node = hitTestNode.get();
+        auto& node = *hitTestNode;
 
-        CheckedPtr renderer = node->renderer();
+        CheckedPtr renderer = node.renderer();
         if (!renderer)
             return false;
 
@@ -88,7 +89,7 @@ static bool isValidSampleLocation(Document& document, const IntPoint& location)
         if (is<RenderImage>(renderer) || Style::hasImageInAnyLayer(renderer->style().backgroundLayers()))
             return false;
 
-        RefPtr element = dynamicDowncast<Element>(node.get());
+        auto* element = dynamicDowncast<Element>(node);
         if (!element)
             continue;
 
@@ -98,7 +99,7 @@ static bool isValidSampleLocation(Document& document, const IntPoint& location)
         if (styleable.hasRunningTransitions())
             return false;
         if (auto* animations = styleable.animations()) {
-            for (Ref animation : *animations) {
+            for (auto& animation : *animations) {
                 if (animation->playState() == WebAnimation::PlayState::Running)
                     return false;
             }
@@ -106,7 +107,7 @@ static bool isValidSampleLocation(Document& document, const IntPoint& location)
 
         // Skip `<canvas>` but only if they've been drawn into. Guess this by seeing if there's already
         // a `CanvasRenderingContext`, which is only created by JavaScript.
-        if (RefPtr canvas = dynamicDowncast<HTMLCanvasElement>(*element); canvas && canvas->renderingContext())
+        if (auto* canvas = dynamicDowncast<HTMLCanvasElement>(*element); canvas && canvas->renderingContext())
             return false;
 
         // Skip 3rd-party `<iframe>` as the content likely won't match the rest of the page.
@@ -186,7 +187,7 @@ std::optional<Color> PageColorSampler::sampleTop(Page& page)
     if (!localMainFrame)
         return std::nullopt;
 
-    RefPtr mainDocument = localMainFrame->document();
+    auto* mainDocument = localMainFrame->document();
     if (!mainDocument)
         return std::nullopt;
 
@@ -335,7 +336,7 @@ Variant<PredominantColorType, Color> PageColorSampler::predominantColor(LocalFra
     if (!view)
         return PredominantColorType::None;
 
-    RefPtr document = frame.document();
+    auto* document = frame.document();
     if (!document)
         return PredominantColorType::None;
 

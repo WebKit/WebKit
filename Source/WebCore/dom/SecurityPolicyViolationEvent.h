@@ -46,14 +46,14 @@ struct SecurityPolicyViolationEventInit : EventInit {
 };
 
 class SecurityPolicyViolationEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(SecurityPolicyViolationEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(SecurityPolicyViolationEvent);
 public:
     using Disposition = SecurityPolicyViolationEventDisposition;
     using Init = SecurityPolicyViolationEventInit;
 
-    static Ref<SecurityPolicyViolationEvent> create(const AtomString& type, Init&& initializer = { }, IsTrusted isTrusted = IsTrusted::No)
+    static SecurityPolicyViolationEvent& create(const AtomString& type, Init&& initializer = { }, IsTrusted isTrusted = IsTrusted::No)
     {
-        return adoptRef(*new SecurityPolicyViolationEvent(type, WTF::move(initializer), isTrusted));
+        return *new SecurityPolicyViolationEvent(type, WTF::move(initializer), isTrusted);
     }
 
     const String& documentURI() const LIFETIME_BOUND { return m_documentURI; }

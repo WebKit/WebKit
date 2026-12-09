@@ -28,6 +28,7 @@
 #if ENABLE(MEDIA_STREAM)
 
 #include <WebCore/Exception.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/Page.h>
 #include <WebCore/UserMediaClient.h>
 #include <wtf/CompletionHandler.h>
@@ -71,7 +72,7 @@ private:
 
     const RefPtr<UserMediaClient> m_client;
 
-    WeakHashSet<Document, WeakPtrImplWithEventTargetData> m_voiceActivityDocuments;
+    GCWeakHashSet<Document, WeakPtrImplWithEventTargetData> m_voiceActivityDocuments;
     bool m_shouldListenToVoiceActivity { false };
 };
 

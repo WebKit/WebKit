@@ -124,7 +124,7 @@ void WebGeolocationClient::requestPermission(WebCore::Geolocation& geolocation)
         return;
     }
 
-    RetainPtr webOrigin = adoptNS([[WebSecurityOrigin alloc] _initWithWebCoreSecurityOrigin:protect(protect(frame->document())->securityOrigin()).ptr()]);
+    RetainPtr webOrigin = adoptNS([[WebSecurityOrigin alloc] _initWithWebCoreSecurityOrigin:protect(frame->document()->securityOrigin()).ptr()]);
     auto listener = adoptNS([[WebGeolocationPolicyListener alloc] initWithGeolocation:geolocation]);
 
     CallUIDelegate(webView, selector, webOrigin.get(), protect(kit(frame.get())), listener.get());
@@ -224,7 +224,7 @@ std::optional<WebCore::GeolocationPositionData> WebGeolocationClient::lastPositi
     RefPtr frame = m_geolocation->frame();
     if (!frame)
         return;
-    RetainPtr webOrigin = adoptNS([[WebSecurityOrigin alloc] _initWithWebCoreSecurityOrigin:protect(protect(frame->document())->securityOrigin()).ptr()]);
+    RetainPtr webOrigin = adoptNS([[WebSecurityOrigin alloc] _initWithWebCoreSecurityOrigin:protect(frame->document()->securityOrigin()).ptr()]);
     auto listener = adoptNS([[WebGeolocationPolicyListener alloc] initWithGeolocation:m_geolocation.get() forWebView:webView]);
     SEL selector = @selector(webView:decidePolicyForGeolocationRequestFromOrigin:frame:listener:);
     CallUIDelegate(webView, selector, webOrigin.get(), protect(kit(frame)), listener.get());

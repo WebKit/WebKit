@@ -37,6 +37,7 @@
 #include "HTMLTitleElement.h"
 #include "Image.h"
 #include "ImageDocument.h"
+#include "JSDOMImplementation.h"
 #include "LocalFrame.h"
 #include "LocalFrameLoaderClient.h"
 #include "MIMETypeRegistry.h"
@@ -49,7 +50,6 @@
 #include "PluginDocument.h"
 #include "SVGDocument.h"
 #include "SVGNames.h"
-#include "ScriptWrappableInlines.h"
 #include "SecurityOrigin.h"
 #include "SecurityOriginPolicy.h"
 #include "Settings.h"
@@ -57,7 +57,6 @@
 #include "TextDocument.h"
 #include "XMLDocument.h"
 #include <wtf/StdLibExtras.h>
-#include <wtf/TZoneMallocInlines.h>
 
 #if ENABLE(MODEL_ELEMENT)
 #include "ModelDocument.h"
@@ -67,81 +66,89 @@ namespace WebCore {
 
 using namespace HTMLNames;
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(DOMImplementation);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(DOMImplementation);
 
-DOMImplementation::DOMImplementation(Document& document)
-    : m_document(document)
+static_assert(GCMemberTraits<DOMImplementation>::kind == GCMemberKind::GCAllocated);
+
+DOMImplementation& DOMImplementation::create(Document& document)
 {
+    return *new DOMImplementation(document);
 }
 
-ExceptionOr<Ref<DocumentType>> DOMImplementation::createDocumentType(const AtomString& qualifiedName, const String& publicId, const String& systemId)
+DOMImplementation::DOMImplementation(Document& document)
+{
+    didConstructUnpinnedGCRoot(this);
+    m_document.set(*this, &document);
+}
+
+ExceptionOr<DocumentType&> DOMImplementation::createDocumentType(const AtomString& qualifiedName, const String& publicId, const String& systemId)
 {
     if (!NameValidation::isValidDoctypeName(qualifiedName))
         return Exception { ExceptionCode::InvalidCharacterError, makeString("Invalid doctype name: '"_s, qualifiedName, '\'') };
-    return DocumentType::create(protect(document()), qualifiedName, publicId, systemId);
+    return DocumentType::create(document(), qualifiedName, publicId, systemId);
 }
 
-static inline Ref<XMLDocument> createXMLDocument(const String& namespaceURI, Document& contextDocument, RefPtr<SecurityOriginPolicy>&& securityOriginPolicy)
+static inline XMLDocument& createXMLDocument(const String& namespaceURI, Document& contextDocument, RefPtr<SecurityOriginPolicy>&& securityOriginPolicy)
 {
-    RefPtr<XMLDocument> document;
+    XMLDocument* document = nullptr;
     if (namespaceURI == SVGNames::svgNamespaceURI)
-        document = SVGDocument::create(contextDocument, URL(), WTF::move(securityOriginPolicy));
+        document = &SVGDocument::create(contextDocument, URL(), WTF::move(securityOriginPolicy));
     else if (namespaceURI == HTMLNames::xhtmlNamespaceURI)
-        document = XMLDocument::createXHTML(contextDocument, URL(), WTF::move(securityOriginPolicy));
+        document = &XMLDocument::createXHTML(contextDocument, URL(), WTF::move(securityOriginPolicy));
     else
-        document = XMLDocument::create(contextDocument, URL(), WTF::move(securityOriginPolicy));
+        document = &XMLDocument::create(contextDocument, URL(), WTF::move(securityOriginPolicy));
     document->setParserContentPolicy({ ParserContentPolicy::AllowScriptingContent });
-    return document.releaseNonNull();
+    return *document;
 }
 
-ExceptionOr<Ref<XMLDocument>> DOMImplementation::createDocument(const AtomString& namespaceURI, const AtomString& qualifiedName, DocumentType* documentType)
+ExceptionOr<XMLDocument&> DOMImplementation::createDocument(const AtomString& namespaceURI, const AtomString& qualifiedName, DocumentType* documentType)
 {
-    Ref thisDocument = m_document.get();
-    Ref document = createXMLDocument(namespaceURI, protect(thisDocument->contextDocument()), thisDocument->securityOriginPolicy());
-    document->setParserContentPolicy({ ParserContentPolicy::AllowScriptingContent });
+    auto& thisDocument = *m_document;
+    auto& document = createXMLDocument(namespaceURI, thisDocument.contextDocument(), thisDocument.securityOriginPolicy());
+    document.setParserContentPolicy({ ParserContentPolicy::AllowScriptingContent });
 
-    RefPtr<Element> documentElement;
+    Element* documentElement = nullptr;
     if (!qualifiedName.isEmpty()) {
-        ASSERT(!document->window()); // If domWindow is not null, createElementNS could find CustomElementRegistry and arbitrary scripts.
-        auto result = document->createElementNS(namespaceURI, qualifiedName);
+        ASSERT(!document.window()); // If domWindow is not null, createElementNS could find CustomElementRegistry and arbitrary scripts.
+        auto result = document.createElementNS(namespaceURI, qualifiedName);
         if (result.hasException())
             return result.releaseException();
-        documentElement = result.releaseReturnValue();
+        documentElement = &result.releaseReturnValue();
     }
 
     if (documentType)
-        document->appendChild(*documentType);
+        document.appendChild(*documentType);
     if (documentElement)
-        document->appendChild(*documentElement);
+        document.appendChild(*documentElement);
 
     return document;
 }
 
-Ref<HTMLDocument> DOMImplementation::createHTMLDocument(String&& title)
+HTMLDocument& DOMImplementation::createHTMLDocument(String&& title)
 {
-    Ref thisDocument = m_document.get();
-    Ref document = HTMLDocument::create(protect(thisDocument->contextDocument()), URL(), thisDocument->securityOriginPolicy());
-    document->setParserContentPolicy({ ParserContentPolicy::AllowScriptingContent });
+    auto& thisDocument = *m_document;
+    auto& document = HTMLDocument::create(thisDocument.contextDocument(), URL(), thisDocument.securityOriginPolicy());
+    document.setParserContentPolicy({ ParserContentPolicy::AllowScriptingContent });
 
-    Ref htmlElement = HTMLHtmlElement::create(document);
-    Ref headElement = HTMLHeadElement::create(document);
-    htmlElement->appendChild(headElement);
+    auto& htmlElement = HTMLHtmlElement::create(document);
+    auto& headElement = HTMLHeadElement::create(document);
+    htmlElement.appendChild(headElement);
 
     if (!title.isNull()) {
-        Ref titleElement = HTMLTitleElement::create(titleTag, document);
-        titleElement->appendChild(document->createTextNode(WTF::move(title)));
-        headElement->appendChild(titleElement);
+        auto& titleElement = HTMLTitleElement::create(titleTag, document);
+        titleElement.appendChild(document.createTextNode(WTF::move(title)));
+        headElement.appendChild(titleElement);
     }
 
-    htmlElement->appendChild(HTMLBodyElement::create(document));
+    htmlElement.appendChild(HTMLBodyElement::create(document));
 
-    document->appendChild(DocumentType::create(document, "html"_s, emptyString(), emptyString()));
-    document->appendChild(htmlElement);
+    document.appendChild(DocumentType::create(document, "html"_s, emptyString(), emptyString()));
+    document.appendChild(htmlElement);
 
     return document;
 }
 
-Ref<Document> DOMImplementation::createDocument(const String& contentType, LocalFrame* frame, const Settings& settings, const URL& url, std::optional<ScriptExecutionContextIdentifier> documentIdentifier)
+Document& DOMImplementation::createDocument(const String& contentType, LocalFrame* frame, const Settings& settings, const URL& url, std::optional<ScriptExecutionContextIdentifier> documentIdentifier)
 {
     // FIXME: Inelegant to have this here just because this is the home of DOM APIs for creating documents.
     // This is internal, not a DOM API. Maybe we should put it in a new class called DocumentFactory,
@@ -193,8 +200,8 @@ Ref<Document> DOMImplementation::createDocument(const String& contentType, Local
     if (equalLettersIgnoringASCIICase(contentType, "image/svg+xml"_s))
         return SVGDocument::create(frame, settings, url);
     if (MIMETypeRegistry::isXMLMIMEType(contentType)) {
-        auto document = XMLDocument::create(frame, settings, url);
-        document->overrideMIMEType(contentType);
+        auto& document = XMLDocument::create(frame, settings, url);
+        document.overrideMIMEType(contentType);
         return document;
     }
 

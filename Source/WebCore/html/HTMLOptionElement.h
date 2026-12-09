@@ -24,6 +24,7 @@
 
 #pragma once
 
+#include <WebCore/GCWeak.h>
 #include <WebCore/HTMLElement.h>
 
 namespace WebCore {
@@ -35,12 +36,11 @@ class HTMLSpanElement;
 enum class AllowStyleInvalidation : bool { No, Yes };
 
 class HTMLOptionElement final : public HTMLElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLOptionElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLOptionElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLOptionElement);
 public:
-    static Ref<HTMLOptionElement> create(Document&);
-    static Ref<HTMLOptionElement> create(const QualifiedName&, Document&);
-    static ExceptionOr<Ref<HTMLOptionElement>> createForLegacyFactoryFunction(Document&, String&& text, const AtomString& value, bool defaultSelected, bool selected);
+    static HTMLOptionElement& create(Document&);
+    static HTMLOptionElement& create(const QualifiedName&, Document&);
+    static ExceptionOr<HTMLOptionElement&> createForLegacyFactoryFunction(Document&, String&& text, const AtomString& value, bool defaultSelected, bool selected);
 
     void finishParsingChildren() final;
 
@@ -48,7 +48,7 @@ public:
     void setText(String&&);
 
     NODELETE WEBCORE_EXPORT HTMLFormElement* form() const;
-    RefPtr<HTMLFormElement> formForBindings() const;
+    HTMLFormElement* formForBindings() const;
 
     WEBCORE_EXPORT int index() const;
 
@@ -80,7 +80,7 @@ public:
     void setDirty(bool dirty) { m_isDirty = dirty; }
 
     void cloneIntoSelectedContent(HTMLSelectedContentElement&);
-    Ref<HTMLOptionElement> cloneForSelectedContent();
+    HTMLOptionElement& cloneForSelectedContent();
     HTMLOptionElement* selectedContentSource() const { return m_selectedContentSource.get(); }
 
     void updateUserAgentShadowTree() final;
@@ -116,10 +116,10 @@ private:
     bool m_isDefault { false };
     bool m_isDirty { false };
     bool m_shadowTreeNeedsUpdate { false };
-    WeakPtr<HTMLSelectElement, WeakPtrImplWithEventTargetData> m_ownerSelect;
-    WeakPtr<HTMLOptionElement, WeakPtrImplWithEventTargetData> m_selectedContentSource;
-    WeakPtr<HTMLSpanElement, WeakPtrImplWithEventTargetData> m_labelContainer;
-    WeakPtr<HTMLSlotElement, WeakPtrImplWithEventTargetData> m_slot;
+    GCWeak<HTMLSelectElement, WeakPtrImplWithEventTargetData> m_ownerSelect;
+    GCWeak<HTMLOptionElement, WeakPtrImplWithEventTargetData> m_selectedContentSource;
+    GCWeak<HTMLSpanElement, WeakPtrImplWithEventTargetData> m_labelContainer;
+    GCWeak<HTMLSlotElement, WeakPtrImplWithEventTargetData> m_slot;
 };
 
 } // namespace

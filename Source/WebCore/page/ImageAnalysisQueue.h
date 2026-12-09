@@ -27,6 +27,7 @@
 
 #if ENABLE(IMAGE_ANALYSIS)
 
+#include <WebCore/GCWeak.h>
 #include <WebCore/Timer.h>
 #include <wtf/PriorityQueue.h>
 #include <wtf/RefCountedAndCanMakeWeakPtr.h>
@@ -79,7 +80,7 @@ private:
 
     enum class Priority : bool { Low, High };
     struct Task {
-        WeakPtr<HTMLImageElement, WeakPtrImplWithEventTargetData> element;
+        GCWeak<HTMLImageElement, WeakPtrImplWithEventTargetData> element;
         Priority priority { Priority::Low };
         unsigned taskNumber { 0 };
     };
@@ -101,7 +102,7 @@ private:
     ImageTranslationLanguageIdentifiers m_languageIdentifiers;
     WeakPtr<Page> m_page;
     Timer m_resumeProcessingTimer;
-    WeakHashMap<HTMLImageElement, URL, WeakPtrImplWithEventTargetData> m_queuedElements;
+    GCWeakHashMap<HTMLImageElement, URL, WeakPtrImplWithEventTargetData> m_queuedElements;
     PriorityQueue<Task, TaskIsLowerPriority> m_queue;
     unsigned m_pendingRequestCount { 0 };
     unsigned m_currentTaskNumber { 0 };

@@ -26,8 +26,8 @@
 #pragma once
 
 #include "InspectorDOMDebuggerAgent.h"
+#include <WebCore/GCWeak.h>
 #include <wtf/TZoneMalloc.h>
-#include <wtf/WeakHashMap.h>
 #include <wtf/WeakRef.h>
 
 namespace WebCore {
@@ -60,7 +60,7 @@ private:
     void disable() final;
 
     // Weak keys, since this agent is not told when a node is destroyed.
-    using DOMBreakpointMap = WeakHashMap<Node, Ref<JSC::Breakpoint>, WeakPtrImplWithEventTargetData>;
+    using DOMBreakpointMap = GCWeakHashMap<Node, Ref<JSC::Breakpoint>, WeakPtrImplWithEventTargetData>;
     DOMBreakpointMap& domBreakpoints(Inspector::Protocol::DOMDebugger::DOMBreakpointType) LIFETIME_BOUND;
     void clearDOMBreakpoints();
     bool canPauseRunningScript();

@@ -28,6 +28,7 @@
 #include <WebCore/FrameIdentifier.h>
 #include <WebCore/FrameTree.h>
 #include <WebCore/FrameTreeSyncData.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/PageIdentifier.h>
 #include <wtf/CheckedRef.h>
 #include <wtf/Function.h>
@@ -196,7 +197,7 @@ private:
     const FrameIdentifier m_frameID;
     mutable FrameTree m_treeNode;
     Ref<WindowProxy> m_windowProxy;
-    WeakPtr<HTMLFrameOwnerElement, WeakPtrImplWithEventTargetData> m_ownerElement;
+    GCWeak<HTMLFrameOwnerElement, WeakPtrImplWithEventTargetData> m_ownerElement;
     const WeakPtr<Frame> m_mainFrame;
     const Ref<Settings> m_settings;
     FrameType m_frameType;

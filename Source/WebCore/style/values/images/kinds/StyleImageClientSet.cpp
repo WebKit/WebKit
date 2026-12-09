@@ -126,7 +126,7 @@ bool ImageClientSet::allowsImageAnimation(const Image& image) const
     });
 }
 
-void ImageClientSet::collectElementsShowingImage(const Image& image, HashSet<Ref<Element>>& elements) const
+void ImageClientSet::collectElementsShowingImage(const Image& image, HashSet<GCPersistent<Element>>& elements) const
 {
     forEach([&](auto& client) {
         client.collectElementsShowingImage(image, elements);

@@ -19,6 +19,7 @@
 
 #pragma once
 
+#include <WebCore/GCWeak.h>
 #include <memory>
 #include <wtf/Forward.h>
 #include <wtf/RefCounted.h>
@@ -63,7 +64,7 @@ public:
 private:
     explicit MediaQueryMatcher(Document&);
 
-    WeakPtr<Document, WeakPtrImplWithEventTargetData> m_document;
+    GCWeak<Document, WeakPtrImplWithEventTargetData> m_document;
     Vector<WeakPtr<MediaQueryList, WeakPtrImplWithEventTargetData>> m_mediaQueryLists;
 
     // This value is incremented at style selector changes.

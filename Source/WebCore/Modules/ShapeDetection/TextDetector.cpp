@@ -45,7 +45,7 @@ namespace WebCore {
 
 ExceptionOr<Ref<TextDetector>> TextDetector::create(ScriptExecutionContext& scriptExecutionContext)
 {
-    if (RefPtr document = dynamicDowncast<Document>(scriptExecutionContext)) {
+    if (auto* document = dynamicDowncast<Document>(scriptExecutionContext)) {
         RefPtr page = document->page();
         if (!page)
             return Exception { ExceptionCode::AbortError };

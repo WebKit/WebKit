@@ -26,6 +26,7 @@
 #pragma once
 
 #include <WebCore/Element.h>
+#include <WebCore/GCPersistent.h>
 #include <wtf/Forward.h>
 
 namespace WTF {
@@ -41,7 +42,7 @@ enum class RelinquishedFocusToChrome : bool { No, Yes };
 enum class ShouldFocusElement : bool { No, Yes };
 
 struct FocusableElementSearchResult {
-    RefPtr<Element> element;
+    GCPersistent<Element> element;
     ContinuedSearchInRemoteFrame continuedSearchInRemoteFrame { ContinuedSearchInRemoteFrame::No };
     RelinquishedFocusToChrome relinquishedFocusToChrome { RelinquishedFocusToChrome::No };
 };

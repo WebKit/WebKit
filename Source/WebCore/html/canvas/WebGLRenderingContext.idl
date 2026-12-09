@@ -43,6 +43,7 @@ typedef (ImageBitmap or ImageData or HTMLImageElement or HTMLCanvasElement
     ActiveDOMObject,
     Conditional=WEBGL,
     EnabledBySetting=WebGLEnabled,
+    GCPartOf=canvasEventTarget,
     GenerateIsReachable=ImplCanvasBase,
     JSCustomMarkFunction,
     DoNotCheckConstants,

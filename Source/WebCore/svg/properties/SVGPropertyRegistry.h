@@ -39,7 +39,6 @@ public:
     SVGPropertyRegistry() = default;
     virtual ~SVGPropertyRegistry() = default;
 
-    virtual void detachAllProperties(const SVGElement&) const = 0;
     virtual QualifiedName propertyAttributeName(const SVGElement&, const SVGProperty&) const = 0;
     virtual QualifiedName animatedPropertyAttributeName(const SVGElement&, const SVGAnimatedPropertyBase&) const = 0;
     virtual void setAnimatedPropertyDirty(const SVGElement&, const QualifiedName&, SVGAnimatedPropertyBase&) const = 0;

@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<body>
+<canvas width="64" height="64"></canvas>
+<script>
+async function configureAndDraw() {
+    let adapter = await navigator.gpu.requestAdapter();
+    let device = await adapter.requestDevice();
+    let context = document.querySelector("canvas").getContext("webgpu");
+    context.configure({ device, format: navigator.gpu.getPreferredCanvasFormat() });
+    let encoder = device.createCommandEncoder();
+    let pass = encoder.beginRenderPass({ colorAttachments: [{ view: context.getCurrentTexture().createView(), loadOp: "clear", storeOp: "store", clearValue: [0, 0, 1, 1] }] });
+    pass.end();
+    device.queue.submit([encoder.finish()]);
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    parent.postMessage("configured", "*");
+}
+configureAndDraw();
+</script>
+</body>

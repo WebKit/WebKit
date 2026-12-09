@@ -47,17 +47,18 @@ template<typename T, typename Counter> class EventSender;
 using LinkEventSender = EventSender<HTMLLinkElement, WeakPtrImplWithEventTargetData>;
 
 class HTMLLinkElement final : public HTMLElement, public CachedStyleSheetClient, public LinkLoaderClient {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLLinkElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLLinkElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLLinkElement);
 public:
+    template<typename Visitor> void visitGCMembers(Visitor&) const;
+    using GCWeakPtrBases = GCWeakPtrBaseList<CachedResourceClient, LinkLoaderClient>;
     USING_CAN_MAKE_WEAKPTR(HTMLElement);
 
-    static Ref<HTMLLinkElement> create(const QualifiedName&, Document&, bool createdByParser);
+    static HTMLLinkElement& create(const QualifiedName&, Document&, bool createdByParser);
     virtual ~HTMLLinkElement();
 
     // CachedResourceClient.
-    void ref() const final { HTMLElement::ref(); }
-    void deref() const final { HTMLElement::deref(); }
+    void ref() const final { }
+    void deref() const final { }
 
     URL href() const;
     NODELETE WEBCORE_EXPORT const AtomString& rel() const;
@@ -150,7 +151,7 @@ private:
     void removePendingSheet();
 
     const Ref<LinkLoader> m_linkLoader;
-    CheckedPtr<Style::Scope> m_styleScope;
+    Style::Scope* m_styleScope { nullptr };
     CachedResourceHandle<CachedCSSStyleSheet> m_cachedSheet;
     RefPtr<CSSStyleSheet> m_sheet;
     enum DisabledState : uint8_t {
@@ -162,9 +163,9 @@ private:
     String m_type;
     String m_media;
     URL m_url;
-    const std::unique_ptr<DOMTokenList> m_sizes;
-    const std::unique_ptr<DOMTokenList> m_relList;
-    const std::unique_ptr<DOMTokenList> m_blockingList;
+    GCMember<DOMTokenList> m_sizes;
+    GCMember<DOMTokenList> m_relList;
+    GCMember<DOMTokenList> m_blockingList;
     std::unique_ptr<ExpectIdTargetObserver> m_expectIdTargetObserver;
     DisabledState m_disabledState;
     LinkRelAttribute m_relAttribute;

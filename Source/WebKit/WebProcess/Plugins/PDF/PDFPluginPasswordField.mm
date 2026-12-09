@@ -46,15 +46,15 @@ Ref<PDFPluginPasswordField> PDFPluginPasswordField::create(PDFPluginBase* plugin
 
 PDFPluginPasswordField::~PDFPluginPasswordField()
 {
-    protect(element())->removeEventListener(eventNames().keyupEvent, *eventListener(), { .capture = false });
+    element()->removeEventListener(eventNames().keyupEvent, *eventListener(), { .capture = false });
 }
 
-Ref<Element> PDFPluginPasswordField::createAnnotationElement()
+Element& PDFPluginPasswordField::createAnnotationElement()
 {
-    Ref element = PDFPluginTextAnnotation::createAnnotationElement();
-    element->setAttribute(typeAttr, "password"_s);
-    element->setAttribute(enterkeyhintAttr, AtomString { attributeValueForEnterKeyHint(EnterKeyHint::Go) });
-    element->addEventListener(eventNames().keyupEvent, *eventListener());
+    auto& element = PDFPluginTextAnnotation::createAnnotationElement();
+    element.setAttribute(typeAttr, "password"_s);
+    element.setAttribute(enterkeyhintAttr, AtomString { attributeValueForEnterKeyHint(EnterKeyHint::Go) });
+    element.addEventListener(eventNames().keyupEvent, *eventListener());
     return element;
 }
 

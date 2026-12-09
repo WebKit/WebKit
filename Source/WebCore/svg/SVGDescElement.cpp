@@ -21,13 +21,14 @@
 #include "config.h"
 #include "SVGDescElement.h"
 
+#include "JSSVGDescElement.h"
 #include "SVGNames.h"
 #include "SVGPropertyOwnerRegistry.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGDescElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(SVGDescElement);
 
 inline SVGDescElement::SVGDescElement(const QualifiedName& tagName, Document& document)
     : SVGElement(tagName, document, PropertyRegistry::singleton())
@@ -35,9 +36,9 @@ inline SVGDescElement::SVGDescElement(const QualifiedName& tagName, Document& do
     ASSERT(hasTagName(SVGNames::descTag));
 }
 
-Ref<SVGDescElement> SVGDescElement::create(const QualifiedName& tagName, Document& document)
+SVGDescElement& SVGDescElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new SVGDescElement(tagName, document));
+    return *new SVGDescElement(tagName, document);
 }
 
 String SVGDescElement::description() const

@@ -30,15 +30,15 @@
 namespace WebCore {
 
 class ContentVisibilityAutoStateChangeEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(ContentVisibilityAutoStateChangeEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(ContentVisibilityAutoStateChangeEvent);
 public:
     struct Init : EventInit {
         bool skipped = false;
     };
 
-    static Ref<ContentVisibilityAutoStateChangeEvent> create(const AtomString& type, Init&& initializer, IsTrusted isTrusted = IsTrusted::No)
+    static ContentVisibilityAutoStateChangeEvent& create(const AtomString& type, Init&& initializer, IsTrusted isTrusted = IsTrusted::No)
     {
-        return adoptRef(*new ContentVisibilityAutoStateChangeEvent(type, WTF::move(initializer), isTrusted));
+        return *new ContentVisibilityAutoStateChangeEvent(type, WTF::move(initializer), isTrusted);
     }
 
     virtual ~ContentVisibilityAutoStateChangeEvent();

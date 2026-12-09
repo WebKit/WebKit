@@ -34,6 +34,7 @@
 #include "ElementChildIteratorInlines.h"
 #include "Event.h"
 #include "EventNames.h"
+#include "JSSVGUseElement.h"
 #include "LegacyRenderSVGResource.h"
 #include "LegacyRenderSVGTransformableContainer.h"
 #include "NodeName.h"
@@ -57,7 +58,9 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGUseElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(SVGUseElement);
+
+static_assert(gcWeakPtrBasesAreValid<SVGUseElement>());
 
 inline SVGUseElement::SVGUseElement(const QualifiedName& tagName, Document& document)
     : SVGGraphicsElement(tagName, document, PropertyRegistry::singleton())
@@ -76,15 +79,14 @@ inline SVGUseElement::SVGUseElement(const QualifiedName& tagName, Document& docu
     }
 }
 
-Ref<SVGUseElement> SVGUseElement::create(const QualifiedName& tagName, Document& document)
+SVGUseElement& SVGUseElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new SVGUseElement(tagName, document));
+    return *new SVGUseElement(tagName, document);
 }
 
 SVGUseElement::~SVGUseElement()
 {
-    if (RefPtr externalDocument = m_externalDocument)
-        externalDocument->removeClient(*this);
+    CachedResource::removeClientsDestroyedByGCAfterSweep(WTF::move(m_externalDocument));
 }
 
 void SVGUseElement::attributeChanged(const QualifiedName& name, const AtomString& oldValue, const AtomString& newValue, AttributeModificationReason attributeModificationReason)
@@ -118,7 +120,7 @@ Node::NeedsPostConnectionSteps SVGUseElement::insertionSteps(InsertionType inser
     auto result = SVGGraphicsElement::insertionSteps(insertionType, parentOfInsertedTree);
     if (insertionType.connectedToDocument) {
         if (m_shadowTreeNeedsUpdate)
-            protect(document())->addElementWithPendingUserAgentShadowTreeUpdate(*this);
+            document().addElementWithPendingUserAgentShadowTreeUpdate(*this);
         invalidateShadowTree();
         // FIXME: Move back the call to updateExternalDocument() here once notifyFinished is made always async.
         return NeedsPostConnectionSteps::Yes;
@@ -138,8 +140,8 @@ void SVGUseElement::removingSteps(RemovalType removalType, ContainerNode& oldPar
     // and SVGUseElement::updateExternalDocument which calls invalidateShadowTree().
     if (removalType.disconnectedFromDocument) {
         if (m_shadowTreeNeedsUpdate) {
-            Ref<Document> document = this->document();
-            document->removeElementWithPendingUserAgentShadowTreeUpdate(*this);
+            Document& document = this->document();
+            document.removeElementWithPendingUserAgentShadowTreeUpdate(*this);
         }
     }
     SVGGraphicsElement::removingSteps(removalType, oldParentOfRemovedTree);
@@ -190,7 +192,7 @@ void SVGUseElement::transferSizeAttributesToTargetClone(SVGElement& shadowElemen
     // 'symbol' will be used as defaults."
     // https://svgwg.org/svg2-draft/struct.html#UseElement
 
-    RefPtr correspondingElement = shadowElement.correspondingElement();
+    auto* correspondingElement = shadowElement.correspondingElement();
     shadowElement.setAttribute(SVGNames::widthAttr, width().valueInSpecifiedUnits() ? width().valueAsAtomString() : (correspondingElement ? correspondingElement->getAttribute(SVGNames::widthAttr) : nullAtom()));
     shadowElement.setAttribute(SVGNames::heightAttr, height().valueInSpecifiedUnits() ? height().valueAsAtomString() : (correspondingElement ? correspondingElement->getAttribute(SVGNames::heightAttr) : nullAtom()));
 }
@@ -203,7 +205,7 @@ void SVGUseElement::svgAttributeChanged(const QualifiedName& attrName)
         updateRelativeLengthsInformation();
         if (attrName == SVGNames::widthAttr || attrName == SVGNames::heightAttr) {
             // FIXME: It's unnecessarily inefficient to update both width and height each time either is changed.
-            if (auto targetClone = this->targetClone())
+            if (auto* targetClone = this->targetClone())
                 transferSizeAttributesToTargetClone(*targetClone);
         }
         updateSVGRendererForElementChange();
@@ -266,7 +268,7 @@ NODELETE static inline bool isDisallowedElement(const Element& element)
 
 void SVGUseElement::clearShadowTree()
 {
-    if (RefPtr root = userAgentShadowRoot()) {
+    if (auto* root = userAgentShadowRoot()) {
         // Safe because SVG use element's shadow tree is never used to fire synchronous events during layout or DOM mutations.
         ScriptDisallowedScope::EventAllowedScope scope(*root);
         root->removeChildren();
@@ -287,18 +289,18 @@ void SVGUseElement::updateUserAgentShadowTree()
 
     if (!isConnected())
         return;
-    protect(document())->removeElementWithPendingUserAgentShadowTreeUpdate(*this);
+    document().removeElementWithPendingUserAgentShadowTreeUpdate(*this);
 
     AtomString targetID;
-    RefPtr target = findTarget(&targetID);
+    auto* target = findTarget(&targetID);
     if (!target) {
-        protect(treeScopeForSVGReferences())->addPendingSVGResource(targetID, *this);
+        treeScopeForSVGReferences().addPendingSVGResource(targetID, *this);
         return;
     }
 
-    RELEASE_ASSERT(!isDescendantOf(target.get()));
+    RELEASE_ASSERT(!isDescendantOf(target));
     {
-        Ref shadowRoot = ensureUserAgentShadowRoot();
+        auto& shadowRoot = ensureUserAgentShadowRoot();
         ScriptDisallowedScope::EventAllowedScope eventAllowedScope { shadowRoot };
         cloneTarget(shadowRoot, *target);
         expandUseElementsInShadowTree();
@@ -318,7 +320,7 @@ void SVGUseElement::updateUserAgentShadowTree()
     m_shadowTreeNeedsUpdate = false;
 }
 
-RefPtr<SVGElement> SVGUseElement::targetClone() const
+SVGElement* SVGUseElement::targetClone() const
 {
     auto* root = userAgentShadowRoot();
     return root ? downcast<SVGElement>(root->firstChild()) : nullptr;
@@ -345,10 +347,10 @@ NODELETE static bool isDirectReference(const SVGElement& element)
         || element.hasTagName(textTag);
 }
 
-RefPtr<SVGGraphicsElement> SVGUseElement::visibleTargetGraphicsElement() const
+SVGGraphicsElement* SVGUseElement::visibleTargetGraphicsElement() const
 {
-    RefPtr clone = this->targetClone();
-    RefPtr targetElement = dynamicDowncast<SVGGraphicsElement>(clone.get());
+    auto* clone = this->targetClone();
+    auto* targetElement = dynamicDowncast<SVGGraphicsElement>(clone);
     if (!targetElement)
         return nullptr;
 
@@ -373,7 +375,7 @@ Path SVGUseElement::toClipPath()
 {
     RELEASE_ASSERT(!document().settings().layerBasedSVGEngineEnabled());
 
-    RefPtr element = visibleTargetGraphicsElement();
+    auto* element = visibleTargetGraphicsElement();
     if (!element)
         return { };
 
@@ -385,9 +387,9 @@ Path SVGUseElement::toClipPath()
     return path;
 }
 
-RefPtr<SVGElement> SVGUseElement::clipChild() const
+SVGElement* SVGUseElement::clipChild() const
 {
-    RefPtr targetClone = this->targetClone();
+    auto* targetClone = this->targetClone();
     if (!targetClone || !isDirectReference(*targetClone))
         return nullptr;
     return targetClone;
@@ -395,7 +397,7 @@ RefPtr<SVGElement> SVGUseElement::clipChild() const
 
 RenderElement* SVGUseElement::rendererClipChild() const
 {
-    RefPtr targetClone = this->targetClone();
+    auto* targetClone = this->targetClone();
     if (!targetClone)
         return nullptr;
     if (!isDirectReference(*targetClone))
@@ -417,15 +419,15 @@ static void associateClonesWithOriginals(ContainerNode& clone, const ContainerNo
 {
     // The clone was made with the same shouldCloneChild filter, so skipping the original's filtered children
     // keeps the two child lists aligned.
-    RefPtr cloneChild = clone.firstChild();
-    for (RefPtr originalChild = original.firstChild(); originalChild && cloneChild; originalChild = originalChild->nextSibling()) {
+    auto* cloneChild = clone.firstChild();
+    for (auto* originalChild = original.firstChild(); originalChild && cloneChild; originalChild = originalChild->nextSibling()) {
         if (!shouldCloneChild(*originalChild))
             continue;
-        if (RefPtr svgClone = dynamicDowncast<SVGElement>(*cloneChild)) {
+        if (auto* svgClone = dynamicDowncast<SVGElement>(*cloneChild)) {
             svgClone->setCorrespondingElement(downcast<SVGElement>(originalChild));
             ASSERT(!svgClone->shadowRoot() || svgClone->shadowRoot()->mode() == ShadowRootMode::UserAgent);
         }
-        if (RefPtr cloneContainer = dynamicDowncast<ContainerNode>(*cloneChild))
+        if (auto* cloneContainer = dynamicDowncast<ContainerNode>(*cloneChild))
             associateClonesWithOriginals(*cloneContainer, downcast<ContainerNode>(*originalChild));
         cloneChild = cloneChild->nextSibling();
     }
@@ -443,10 +445,10 @@ static void associateClonesWithOriginals(SVGElement& clone, SVGElement& original
 
 static void associateReplacementCloneWithOriginal(SVGElement& replacementClone, SVGElement& originalClone)
 {
-    RefPtr correspondingElement = originalClone.correspondingElement();
+    auto* correspondingElement = originalClone.correspondingElement();
     ASSERT(correspondingElement);
     originalClone.setCorrespondingElement(nullptr);
-    replacementClone.setCorrespondingElement(correspondingElement.get());
+    replacementClone.setCorrespondingElement(correspondingElement);
 }
 
 static void associateReplacementClonesWithOriginals(SVGElement& replacementClone, SVGElement& originalClone)
@@ -459,25 +461,25 @@ static void associateReplacementClonesWithOriginals(SVGElement& replacementClone
     // doing transformations like removing disallowed elements or expanding elements.
     associateReplacementCloneWithOriginal(replacementClone, originalClone);
     for (auto pair : descendantsOfType<SVGElement>(replacementClone, originalClone))
-        associateReplacementCloneWithOriginal(Ref { pair.first }, Ref { pair.second });
+        associateReplacementCloneWithOriginal(pair.first, pair.second);
 }
 
-RefPtr<SVGElement> SVGUseElement::findTarget(AtomString* targetID) const
+SVGElement* SVGUseElement::findTarget(AtomString* targetID) const
 {
-    RefPtr correspondingElement = this->correspondingElement();
-    Ref original = correspondingElement ? downcast<SVGUseElement>(*correspondingElement) : *this;
+    auto* correspondingElement = this->correspondingElement();
+    auto& original = correspondingElement ? downcast<SVGUseElement>(*correspondingElement) : *this;
 
-    auto targetResult = targetElementFromIRIString(original->href(), protect(original->treeScope()), protect(original->externalDocument()).get());
+    auto targetResult = targetElementFromIRIString(original.href(), original.treeScope(), original.externalDocument());
     if (targetID) {
         *targetID = WTF::move(targetResult.identifier);
         // If the reference is external, don't return the target ID to the caller.
         // The caller would use the target ID to wait for a pending resource on the wrong document.
         // If we ever want the change that and let the caller to wait on the external document,
         // we should change this function so it returns the appropriate document to go with the ID.
-        if (!targetID->isNull() && isExternalURIReference(original->href(), protect(original->document())))
+        if (!targetID->isNull() && isExternalURIReference(original.href(), original.document()))
             *targetID = nullAtom();
     }
-    RefPtr target = dynamicDowncast<SVGElement>(targetResult.element.get());
+    auto* target = dynamicDowncast<SVGElement>(targetResult.element.get());
     if (!target)
         return nullptr;
 
@@ -485,15 +487,15 @@ RefPtr<SVGElement> SVGUseElement::findTarget(AtomString* targetID) const
         return nullptr;
 
     if (correspondingElement) {
-        for (Ref ancestor : lineageOfType<SVGElement>(*this)) {
-            if (ancestor->correspondingElement() == target)
+        for (auto& ancestor : lineageOfType<SVGElement>(*this)) {
+            if (ancestor.correspondingElement() == target)
                 return nullptr;
         }
     } else {
         if (target->contains(this))
             return nullptr;
         // Target should only refer to a node in the same tree or a node in another document.
-        ASSERT(!isShadowIncludingDescendantOf(target.get()));
+        ASSERT(!isShadowIncludingDescendantOf(target));
     }
 
     return target;
@@ -501,11 +503,11 @@ RefPtr<SVGElement> SVGUseElement::findTarget(AtomString* targetID) const
 
 void SVGUseElement::cloneTarget(ContainerNode& container, SVGElement& target) const
 {
-    Ref targetClone = downcast<SVGElement>(target.cloneElementWithoutChildren(protect(document()), nullptr));
+    auto& targetClone = downcast<SVGElement>(target.cloneElementWithoutChildren(document(), nullptr));
     ScriptDisallowedScope::EventAllowedScope eventAllowedScope { targetClone };
-    target.cloneChildNodes(protect(document()), targetClone, shouldCloneChild);
-    associateClonesWithOriginals(targetClone.get(), target);
-    transferSizeAttributesToTargetClone(targetClone.get());
+    target.cloneChildNodes(document(), targetClone, shouldCloneChild);
+    associateClonesWithOriginals(targetClone, target);
+    transferSizeAttributesToTargetClone(targetClone);
     container.appendChild(targetClone);
 }
 
@@ -516,7 +518,7 @@ static void cloneDataAndChildren(SVGElement& replacementClone, SVGElement& origi
     ASSERT(!replacementClone.parentNode());
 
     replacementClone.cloneDataFromElement(originalClone);
-    originalClone.cloneChildNodes(protect(replacementClone.document()), nullptr, replacementClone);
+    originalClone.cloneChildNodes(replacementClone.document(), nullptr, replacementClone);
     associateReplacementClonesWithOriginals(replacementClone, originalClone);
 }
 
@@ -524,33 +526,33 @@ void SVGUseElement::expandUseElementsInShadowTree() const
 {
     auto descendants = descendantsOfType<SVGUseElement>(*userAgentShadowRoot());
     for (auto it = descendants.begin(); it; ) {
-        Ref originalClone = *it;
+        auto& originalClone = *it;
         it.dropAssertions();
 
-        RefPtr target = originalClone->findTarget();
+        auto* target = originalClone.findTarget();
 
         // Spec: In the generated content, the 'use' will be replaced by 'g', where all attributes from the
         // 'use' element except for x, y, width, height and xlink:href are transferred to the generated 'g' element.
 
-        Ref replacementClone = SVGGElement::create(protect(document()));
+        auto& replacementClone = SVGGElement::create(document());
         ScriptDisallowedScope::EventAllowedScope eventAllowedScope { replacementClone };
 
-        cloneDataAndChildren(replacementClone.get(), originalClone);
+        cloneDataAndChildren(replacementClone, originalClone);
 
-        replacementClone->removeAttribute(SVGNames::xAttr);
-        replacementClone->removeAttribute(SVGNames::yAttr);
-        replacementClone->removeAttribute(SVGNames::widthAttr);
-        replacementClone->removeAttribute(SVGNames::heightAttr);
-        replacementClone->removeAttribute(SVGNames::hrefAttr);
-        replacementClone->removeAttribute(XLinkNames::hrefAttr);
+        replacementClone.removeAttribute(SVGNames::xAttr);
+        replacementClone.removeAttribute(SVGNames::yAttr);
+        replacementClone.removeAttribute(SVGNames::widthAttr);
+        replacementClone.removeAttribute(SVGNames::heightAttr);
+        replacementClone.removeAttribute(SVGNames::hrefAttr);
+        replacementClone.removeAttribute(XLinkNames::hrefAttr);
 
         if (target)
-            originalClone->cloneTarget(replacementClone.get(), *target);
+            originalClone.cloneTarget(replacementClone, *target);
 
-        protect(originalClone->parentNode())->replaceChild(replacementClone, originalClone);
+        originalClone.parentNode()->replaceChild(replacementClone, originalClone);
 
         // Resume iterating, starting just inside the replacement clone.
-        it = descendants.from(replacementClone.get());
+        it = descendants.from(replacementClone);
     }
 }
 
@@ -558,7 +560,7 @@ void SVGUseElement::expandSymbolElementsInShadowTree() const
 {
     auto descendants = descendantsOfType<SVGSymbolElement>(*userAgentShadowRoot());
     for (auto it = descendants.begin(); it; ) {
-        Ref originalClone = *it;
+        auto& originalClone = *it;
         it.dropAssertions();
 
         // Spec: The referenced 'symbol' and its contents are deep-cloned into the generated tree,
@@ -568,24 +570,24 @@ void SVGUseElement::expandSymbolElementsInShadowTree() const
         // the generated 'svg'. If attributes width and/or height are not specified, the generated
         // 'svg' element will use values of 100% for these attributes.
 
-        Ref replacementClone = SVGSVGElement::create(protect(document()));
+        auto& replacementClone = SVGSVGElement::create(document());
         ScriptDisallowedScope::EventAllowedScope eventAllowedScope { replacementClone };
 
-        cloneDataAndChildren(replacementClone.get(), originalClone);
+        cloneDataAndChildren(replacementClone, originalClone);
 
-        protect(originalClone->parentNode())->replaceChild(replacementClone, originalClone);
+        originalClone.parentNode()->replaceChild(replacementClone, originalClone);
 
         // Resume iterating, starting just inside the replacement clone.
-        it = descendants.from(replacementClone.get());
+        it = descendants.from(replacementClone);
     }
 }
 
 void SVGUseElement::transferEventListenersToShadowTree() const
 {
     // FIXME: Don't directly add event listeners on each descendant. Copy event listeners on the use element instead.
-    for (Ref descendant : descendantsOfType<SVGElement>(*userAgentShadowRoot())) {
-        if (EventTargetData* data = descendant->correspondingElement()->eventTargetData())
-            data->eventListenerMap.copyEventListenersNotCreatedFromMarkupToTarget(descendant.ptr());
+    for (auto& descendant : descendantsOfType<SVGElement>(*userAgentShadowRoot())) {
+        if (EventTargetData* data = descendant.correspondingElement()->eventTargetData())
+            data->eventListenerMap.copyEventListenersNotCreatedFromMarkupToTarget(&descendant);
     }
 }
 
@@ -597,15 +599,15 @@ void SVGUseElement::invalidateShadowTree()
     invalidateStyleAndRenderersForSubtree();
     invalidateDependentShadowTrees();
     if (isConnected()) {
-        Ref<Document> document = this->document();
-        document->addElementWithPendingUserAgentShadowTreeUpdate(*this);
+        Document& document = this->document();
+        document.addElementWithPendingUserAgentShadowTreeUpdate(*this);
     }
 }
 
 void SVGUseElement::invalidateDependentShadowTrees()
 {
-    for (auto& instance : copyToVectorOf<Ref<SVGElement>>(instances())) {
-        if (RefPtr element = instance->correspondingUseElement())
+    for (auto* instance : instances()) {
+        if (auto* element = instance->correspondingUseElement())
             element->invalidateShadowTree();
     }
 }
@@ -615,7 +617,7 @@ bool SVGUseElement::selfHasRelativeLengths() const
     if (x().isRelative() || y().isRelative() || width().isRelative() || height().isRelative())
         return true;
 
-    RefPtr targetClone = this->targetClone();
+    auto* targetClone = this->targetClone();
     return targetClone && targetClone->hasRelativeLengths();
 }
 
@@ -633,9 +635,9 @@ void SVGUseElement::notifyFinished(CachedResource& resource, const NetworkLoadMe
 void SVGUseElement::updateExternalDocument()
 {
     URL externalDocumentURL;
-    Ref<Document> document = this->document();
+    Document& document = this->document();
     if (isConnected()) {
-        auto url = document->encodingParseURL(href());
+        auto url = document.encodingParseURL(href());
         // FIXME: This data: check should be removed once the ASSERT(!url.protocolIsData()) is removed from isExternalURIReference().
         // A data: href never has an external document, so fall through to release any previously loaded one.
         if (!url.protocolIsData() && isExternalURIReference(href(), document))
@@ -658,7 +660,7 @@ void SVGUseElement::updateExternalDocument()
         options.sniffContent = ContentSniffingPolicy::DoNotSniffContent;
         CachedResourceRequest request { ResourceRequest { WTF::move(externalDocumentURL) }, options };
         request.setInitiator(*this);
-        if (auto result = protect(document->cachedResourceLoader())->requestSVGDocument(WTF::move(request)))
+        if (auto result = protect(document.cachedResourceLoader())->requestSVGDocument(WTF::move(request)))
             m_externalDocument = WTF::move(result.value());
         else
             m_externalDocument = nullptr;

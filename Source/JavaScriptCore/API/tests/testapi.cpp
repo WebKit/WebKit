@@ -28,10 +28,12 @@
 #include "APICast.h"
 #include "BuiltinNames.h"
 #include "Completion.h"
+#include "HeapInlines.h"
 #include "JSGlobalObjectInlines.h"
 #include "JSMarkingConstraintPrivate.h"
 #include "JSPromise.h"
 #include "MarkedVector.h"
+#include "ObjectConstructor.h"
 #include "SourceProfiler.h"
 #include <JavaScriptCore/JSContextRefPrivate.h>
 #include <JavaScriptCore/JSObjectRefPrivate.h>
@@ -147,6 +149,7 @@ public:
     void proxyReturnedWithJSSubclassing();
     void testJSObjectSetOnGlobalObjectSubclassDefinition();
     void heapMembershipChanges();
+    void allocateWithHeapAccessWithoutAPILock();
     void testBigInt();
     void sourceProfiler();
     void sourceProfilerInstallationPrecedence();
@@ -891,6 +894,53 @@ void TestAPI::noCopyStringPropertyNameLifetime()
     runCase(nonAsciiChars, std::size(nonAsciiChars), 99, "noCopyStringPropertyNameLifetime(non-ascii)");
 }
 
+void TestAPI::allocateWithHeapAccessWithoutAPILock()
+{
+    JSContextGroupRef group = JSContextGroupCreate();
+    JSGlobalContextRef context = JSGlobalContextCreateInGroup(group, nullptr);
+    JSC::JSGlobalObject* globalObject = toJS(context);
+    JSC::VM& vm = globalObject->vm();
+
+    check(!vm.currentThreadIsHoldingAPILock(), "the allocating thread does not hold the API lock");
+    vm.heap.machineThreads().addCurrentThread();
+    vm.heap.acquireAccess();
+#if ASSERT_ENABLED
+    check(vm.heap.currentThreadMayAllocate(), "the heap-access holder may allocate without the API lock");
+#endif
+
+    unsigned numberOfIterations = JSC::Options::slowPathAllocsBetweenGCs() ? 2000 : 20000;
+    constexpr unsigned numberOfLiveStrings = 16;
+    JSC::JSString* liveStrings[numberOfLiveStrings] { };
+    unsigned liveStringIndices[numberOfLiveStrings] { };
+    bool liveStringsKeptTheirValues = true;
+    auto hasValue = [](JSC::JSString* string, unsigned index) {
+        return String { string->tryGetValue()->get() } == makeString("string "_s, index);
+    };
+    for (unsigned i = 0; i < numberOfIterations; ++i) {
+        JSC::JSFinalObject* object = JSC::constructEmptyObject(globalObject);
+        RELEASE_ASSERT(object);
+        unsigned slot = i % numberOfLiveStrings;
+        if (JSC::JSString* previous = liveStrings[slot]) {
+            if (!hasValue(previous, liveStringIndices[slot]))
+                liveStringsKeptTheirValues = false;
+        }
+        liveStrings[slot] = JSC::jsNontrivialString(vm, makeString("string "_s, i).releaseImpl());
+        liveStringIndices[slot] = i;
+        if (!(i % 1000))
+            vm.heap.collectNow(JSC::Sync, JSC::CollectionScope::Full);
+    }
+    vm.heap.collectNow(JSC::Sync, JSC::CollectionScope::Full);
+    for (unsigned slot = 0; slot < numberOfLiveStrings; ++slot) {
+        if (!hasValue(liveStrings[slot], liveStringIndices[slot]))
+            liveStringsKeptTheirValues = false;
+    }
+    check(liveStringsKeptTheirValues, "cells allocated without the API lock and referenced from the stack survive collections");
+
+    vm.heap.releaseAccess();
+    JSGlobalContextRelease(context);
+    JSContextGroupRelease(group);
+}
+
 void TestAPI::checkThrownException(JSValueRef* exception, const ASCIILiteral& expectedMessage, const char* description)
 {
     check(exception, description, " throws an exception");
@@ -1596,6 +1646,7 @@ int testCAPIViaCpp(const char* filter)
     RUN(testJSObjectSetOnGlobalObjectSubclassDefinition());
     RUN(heapMembershipChanges());
     RUN(noCopyStringPropertyNameLifetime());
+    RUN(allocateWithHeapAccessWithoutAPILock());
 
     static Atomic<int> failed { 0 };
 

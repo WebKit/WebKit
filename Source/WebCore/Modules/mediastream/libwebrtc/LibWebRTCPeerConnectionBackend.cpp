@@ -61,9 +61,9 @@ static const std::unique_ptr<PeerConnectionBackend> createLibWebRTCPeerConnectio
         RELEASE_LOG_ERROR(WebRTC, "LibWebRTC is not available to create a backend");
         return nullptr;
     }
-    Ref document = downcast<Document>(*peerConnection.scriptExecutionContext());
-    ASSERT(document->settings().peerConnectionEnabled());
-    RefPtr page = document->page();
+    auto& document = downcast<Document>(*peerConnection.scriptExecutionContext());
+    ASSERT(document.settings().peerConnectionEnabled());
+    RefPtr page = document.page();
     if (!page)
         return nullptr;
 
@@ -284,14 +284,14 @@ void LibWebRTCPeerConnectionBackend::doAddIceCandidate(RTCIceCandidate& candidat
 
 Ref<RTCRtpReceiver> LibWebRTCPeerConnectionBackend::createReceiver(LibWebRTCRtpReceiverBackendAndSource&& backendAndSource)
 {
-    Ref document = downcast<Document>(*m_peerConnection->scriptExecutionContext());
+    auto& document = downcast<Document>(*m_peerConnection->scriptExecutionContext());
 
     auto sourceId = backendAndSource.source->persistentID();
     String trackId = createVersion4UUIDString();
     m_trackIds.add(WTF::move(sourceId), trackId);
 
-    Ref remoteTrackPrivate = MediaStreamTrackPrivate::create(document->logger(), WTF::move(backendAndSource.source), WTF::move(trackId));
-    Ref remoteTrack = MediaStreamTrack::create(document.get(), WTF::move(remoteTrackPrivate));
+    Ref remoteTrackPrivate = MediaStreamTrackPrivate::create(document.logger(), WTF::move(backendAndSource.source), WTF::move(trackId));
+    Ref remoteTrack = MediaStreamTrack::create(document, WTF::move(remoteTrackPrivate));
 
     return RTCRtpReceiver::create(*this, WTF::move(remoteTrack), WTF::move(backendAndSource.backend));
 }
@@ -333,8 +333,8 @@ ExceptionOr<Ref<RTCRtpSender>> LibWebRTCPeerConnectionBackend::addTrack(MediaStr
     Ref sender = RTCRtpSender::create(peerConnection, track, WTF::move(senderBackend));
     sender->setMediaStreamIds(mediaStreamIds);
 
-    Ref document = downcast<Document>(*m_peerConnection->scriptExecutionContext());
-    Ref receiver = createReceiver(transceiverBackend->createReceiverBackend(document.get()));
+    auto& document = downcast<Document>(*m_peerConnection->scriptExecutionContext());
+    Ref receiver = createReceiver(transceiverBackend->createReceiverBackend(document));
 
     Ref transceiver = RTCRtpTransceiver::create(sender.copyRef(), WTF::move(receiver), makeUniqueRefFromNonNullUniquePtr(WTF::move(transceiverBackend)));
     peerConnection->addInternalTransceiver(WTF::move(transceiver));
@@ -377,8 +377,8 @@ void LibWebRTCPeerConnectionBackend::addInternalTransceiver(UniqueRef<LibWebRTCR
     Ref peerConnection = m_peerConnection;
     Ref sender = RTCRtpSender::create(peerConnection, type == RealtimeMediaSource::Type::Audio ? "audio"_s : "video"_s, transceiverBackend->createSenderBackend(*this, nullptr));
 
-    Ref document = downcast<Document>(*m_peerConnection->scriptExecutionContext());
-    Ref receiver = createReceiver(transceiverBackend->createReceiverBackend(document.get()));
+    auto& document = downcast<Document>(*m_peerConnection->scriptExecutionContext());
+    Ref receiver = createReceiver(transceiverBackend->createReceiverBackend(document));
 
     Ref transceiver = RTCRtpTransceiver::create(WTF::move(sender), WTF::move(receiver), WTF::move(transceiverBackend));
     peerConnection->addInternalTransceiver(WTF::move(transceiver));

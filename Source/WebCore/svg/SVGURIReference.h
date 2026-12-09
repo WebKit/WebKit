@@ -24,6 +24,7 @@
 #include "Document.h"
 #include "QualifiedName.h"
 #include "SVGPropertyOwnerRegistry.h"
+#include <WebCore/GCPersistent.h>
 #include <wtf/TZoneMalloc.h>
 
 namespace WebCore {
@@ -48,11 +49,11 @@ public:
     static AtomString fragmentIdentifierFromIRIString(const Style::SVGMarkerResource&, const Document&);
 
     struct TargetElementResult {
-        RefPtr<Element> element;
+        GCPersistent<Element> element;
         AtomString identifier;
     };
-    static TargetElementResult targetElementFromIRIString(const String&, const TreeScope&, RefPtr<Document> externalDocument = nullptr);
-    static TargetElementResult targetElementFromIRIString(const Style::URL&, const TreeScope&, RefPtr<Document> externalDocument = nullptr);
+    static TargetElementResult targetElementFromIRIString(const String&, const TreeScope&, Document* externalDocument = nullptr);
+    static TargetElementResult targetElementFromIRIString(const Style::URL&, const TreeScope&, Document* externalDocument = nullptr);
 
     static bool isExternalURIReference(const String& uri, const Document& document)
     {

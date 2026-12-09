@@ -44,11 +44,6 @@ public:
     const Ref<SVGStringList>& property(OwnerType& owner) const { return owner.conditionalProcessingAttributes().*m_property; }
     const Ref<SVGStringList>& property(const OwnerType& owner) const { return const_cast<OwnerType&>(owner).conditionalProcessingAttributes().*m_property; }
 
-    void detach(const OwnerType& owner) const override
-    {
-        protect(property(owner))->detach();
-    }
-
     std::optional<String> synchronize(const OwnerType& owner) const override
     {
         return protect(property(owner))->synchronize();

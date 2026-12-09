@@ -81,7 +81,7 @@ bool BoxHitTester::hitTest(const DisplayIterator::UnfragmentedBox& box, const Hi
             return false;
 
         renderer->updateHitTestResult(result, locationInContainer.point() - toLayoutSize(origin));
-        if (result.addNodeToListBasedTestResult(protect(renderer->nodeForHitTest()).get(), request, locationInContainer, boundsRect) == HitTestProgress::Stop)
+        if (result.addNodeToListBasedTestResult(renderer->nodeForHitTest(), request, locationInContainer, boundsRect) == HitTestProgress::Stop)
             return true;
     }
 
@@ -115,7 +115,7 @@ bool BoxHitTester::hitTestClipPath(const DisplayIterator::UnfragmentedBox& box, 
             return Style::path(clipPath.shape(), renderer->referenceBoxRect(clipPath.referenceBox()), renderer->style().usedZoomForLength()).contains(hitTestLocationInLocalCoordinates, Style::windRule(clipPath.shape()));
         },
         [&](const Style::ReferencePath& clipPath) {
-            RefPtr element = protect(renderer->document())->getElementById(clipPath.fragment());
+            auto* element = WTF::getPtr(renderer->document().getElementById(clipPath.fragment()));
             return !is<SVGClipPathElement>(element) || !element->renderer() || hitsClipContent(*element);
         },
         [&](const Style::BoxPath&) {

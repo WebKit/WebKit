@@ -28,6 +28,7 @@
 
 #include "ContainerNodeInlines.h"
 #include "Document.h"
+#include "GCWeak.h"
 #include "HTMLElementStack.h"
 #include "HTMLFormattingElementList.h"
 #include "ParserContentPolicy.h"
@@ -76,9 +77,9 @@ struct HTMLConstructionSiteTask {
     }
 
     Operation operation;
-    RefPtr<ContainerNode> parent;
-    RefPtr<Node> nextChild;
-    RefPtr<Node> child;
+    GCPersistent<ContainerNode> parent;
+    GCPersistent<Node> nextChild;
+    GCPersistent<Node> child;
     bool selfClosing;
 };
 
@@ -121,7 +122,7 @@ public:
     void insertHTMLElement(AtomHTMLToken&&);
     void insertHTMLTemplateElement(AtomHTMLToken&&);
     std::unique_ptr<CustomElementConstructionData> insertHTMLElementOrFindCustomElementInterface(AtomHTMLToken&&);
-    void insertCustomElement(Ref<Element>&&, Vector<Attribute>&&);
+    void insertCustomElement(Element&, Vector<Attribute>&&);
     void insertSelfClosingHTMLElement(AtomHTMLToken&&);
     void insertFormattingElement(AtomHTMLToken&&);
     void insertHTMLHeadElement(AtomHTMLToken&&);
@@ -145,7 +146,7 @@ public:
     HTMLStackItem createElementFromSavedToken(const HTMLStackItem&);
 
     NODELETE bool shouldFosterParent() const;
-    void fosterParent(Ref<Node>&&);
+    void fosterParent(Node&);
 
     NODELETE std::optional<unsigned> indexOfFirstUnopenFormattingElement() const;
     void reconstructTheActiveFormattingElements();
@@ -175,12 +176,16 @@ public:
 
     void setForm(HTMLFormElement*);
     HTMLFormElement* form() const LIFETIME_BOUND { return m_form.get(); }
-    NODELETE RefPtr<HTMLFormElement> takeForm();
+    NODELETE HTMLFormElement* takeForm();
 
     OptionSet<ParserContentPolicy> parserContentPolicy() { return m_parserContentPolicy; }
 
 #if ENABLE(TELEPHONE_NUMBER_DETECTION)
-    bool isTelephoneNumberParsingEnabled() { return document().isTelephoneNumberParsingEnabled(); }
+    bool isTelephoneNumberParsingEnabled()
+    {
+        auto* doc = document();
+        return doc && doc->isTelephoneNumberParsingEnabled();
+    }
 #endif
 
     class RedirectToFosterParentGuard {
@@ -197,7 +202,7 @@ public:
     NODELETE static bool isFormattingTag(TagName);
 
 private:
-    Document& document() const { return m_document; }
+    Document* document() const { return m_document.get(); }
 
     // In the common case, this queue will have only one task because most
     // tokens produce only one DOM mutation.
@@ -206,13 +211,13 @@ private:
     void setCompatibilityMode(DocumentCompatibilityMode);
     void setCompatibilityModeFromDoctype(const AtomString& name, const String& publicId, const String& systemId);
 
-    void attachLater(Ref<ContainerNode>&& parent, Ref<Node>&& child, bool selfClosing = false);
+    void attachLater(ContainerNode& parent, Node& child, bool selfClosing = false);
 
     void recordFosterSite(HTMLConstructionSiteTask&);
 
-    std::tuple<RefPtr<HTMLElement>, RefPtr<JSCustomElementInterface>, RefPtr<CustomElementRegistry>> createHTMLElementOrFindCustomElementInterface(AtomHTMLToken&);
-    Ref<HTMLElement> createHTMLElement(AtomHTMLToken&);
-    Ref<Element> createElement(AtomHTMLToken&, const AtomString& namespaceURI);
+    std::tuple<HTMLElement*, RefPtr<JSCustomElementInterface>, RefPtr<CustomElementRegistry>> createHTMLElementOrFindCustomElementInterface(AtomHTMLToken&);
+    HTMLElement& createHTMLElement(AtomHTMLToken&);
+    Element& createElement(AtomHTMLToken&, const AtomString& namespaceURI);
     RefPtr<CustomElementRegistry> registryForCurrentNode(TreeScope&);
     void setCustomElementRegistry(Element&, CustomElementRegistry*, TreeScope&);
 
@@ -222,14 +227,14 @@ private:
     // m_head has to be destroyed after destroying CheckedRef of m_document and m_attachmentRoot
     HTMLStackItem m_head;
 
-    WeakRef<Document, WeakPtrImplWithEventTargetData> m_document;
+    GCWeak<Document, WeakPtrImplWithEventTargetData> m_document;
     
     // This is the root ContainerNode to which the parser attaches all newly
     // constructed nodes. It points to a DocumentFragment when parsing fragments
     // and a Document in all other cases.
-    WeakRef<ContainerNode, WeakPtrImplWithEventTargetData> m_attachmentRoot;
+    GCWeak<ContainerNode, WeakPtrImplWithEventTargetData> m_attachmentRoot;
     
-    RefPtr<HTMLFormElement> m_form;
+    GCPersistent<HTMLFormElement> m_form;
     mutable HTMLElementStack m_openElements;
     mutable HTMLFormattingElementList m_activeFormattingElements;
 
@@ -252,7 +257,7 @@ private:
     bool m_hasReachedMaxDOMTreeDepth { false };
 
     std::unique_ptr<StringBuilder> m_textNodeBuffer;
-    RefPtr<Text> m_currentTextNode;
+    GCPersistent<Text> m_currentTextNode;
 };
 
 } // namespace WebCore

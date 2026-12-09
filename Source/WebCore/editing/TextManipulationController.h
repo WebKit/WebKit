@@ -25,6 +25,8 @@
 
 #pragma once
 
+#include <WebCore/GCRootedContainers.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/Position.h>
 #include <WebCore/QualifiedName.h>
 #include <WebCore/TextManipulationControllerExclusionRule.h>
@@ -43,8 +45,6 @@ namespace WebCore {
 class Document;
 class Element;
 class VisiblePosition;
-
-using NodeSet = HashSet<Ref<Node>>;
 
 class TextManipulationController final : public CanMakeWeakPtr<TextManipulationController>, public CanMakeCheckedPtr<TextManipulationController> {
     WTF_MAKE_TZONE_ALLOCATED(TextManipulationController);
@@ -73,7 +73,7 @@ private:
         Position start;
         Position end;
 
-        WeakPtr<Element, WeakPtrImplWithEventTargetData> element;
+        GCWeak<Element, WeakPtrImplWithEventTargetData> element;
         QualifiedName attributeName { nullQName() };
 
         Vector<TextManipulationToken> tokens;
@@ -82,7 +82,9 @@ private:
     };
 
     struct ManipulationUnit {
-        Ref<Node> node;
+        WTF_FORBID_HEAP_ALLOCATION_ALLOWING_PLACEMENT_NEW;
+    public:
+        Node* node { nullptr };
         Vector<TextManipulationToken> tokens;
         bool areAllTokensExcluded { true };
         bool firstTokenContainsDelimiter { false };
@@ -94,24 +96,26 @@ private:
     bool shouldExcludeNodeBasedOnStyle(const Node&);
 
     void addItem(ManipulationItemData&&);
-    void addItemIfPossible(Vector<ManipulationUnit>&&);
+    void addItemIfPossible(GCRootedVector<ManipulationUnit>&&);
     void flushPendingItemsForCallback();
 
     enum class IsNodeManipulated : bool { No, Yes };
     struct NodeInsertion {
-        RefPtr<Node> parentIfDifferentFromCommonAncestor;
-        Ref<Node> child;
+        WTF_FORBID_HEAP_ALLOCATION_ALLOWING_PLACEMENT_NEW;
+    public:
+        Node* parentIfDifferentFromCommonAncestor { nullptr };
+        Node* child { nullptr };
         IsNodeManipulated isChildManipulated { IsNodeManipulated::Yes };
     };
-    using NodeEntry = std::pair<Ref<Node>, Ref<Node>>;
-    Vector<Ref<Node>> getPath(Node*, Node*);
-    void updateInsertions(Vector<NodeEntry>&, const Vector<Ref<Node>>&, Node*, NodeSet&, Vector<NodeInsertion>&);
-    std::optional<ManipulationFailure::Type> replace(const ManipulationItemData&, const Vector<TextManipulationToken>&, NodeSet& containersWithoutVisualOverflowBeforeReplacement);
+    using NodeEntry = std::pair<Node*, Node*>;
+    GCRootedVector<Node*> getPath(Node*, Node*);
+    void updateInsertions(GCRootedVector<NodeEntry>&, const GCRootedVector<Node*>&, Node*, GCRootedHashSet<Node*>&, GCRootedVector<NodeInsertion>&);
+    std::optional<ManipulationFailure::Type> replace(const ManipulationItemData&, const Vector<TextManipulationToken>&, GCRootedHashSet<Node*>& containersWithoutVisualOverflowBeforeReplacement);
 
-    WeakPtr<Document, WeakPtrImplWithEventTargetData> m_document;
-    WeakHashSet<Node, WeakPtrImplWithEventTargetData> m_manipulatedNodes;
-    WeakHashSet<Node, WeakPtrImplWithEventTargetData> m_manipulatedNodesWithNewContent;
-    WeakHashSet<Node, WeakPtrImplWithEventTargetData> m_addedOrNewlyRenderedNodes;
+    GCWeak<Document, WeakPtrImplWithEventTargetData> m_document;
+    GCWeakHashSet<Node, WeakPtrImplWithEventTargetData> m_manipulatedNodes;
+    GCWeakHashSet<Node, WeakPtrImplWithEventTargetData> m_manipulatedNodesWithNewContent;
+    GCWeakHashSet<Node, WeakPtrImplWithEventTargetData> m_addedOrNewlyRenderedNodes;
 
     HashMap<String, bool> m_cachedFontFamilyExclusionResults;
 

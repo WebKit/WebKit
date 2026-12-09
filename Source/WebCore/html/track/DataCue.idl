@@ -31,7 +31,7 @@
     Exposed=Window
 ] interface DataCue : TextTrackCue {
     // FIXME: Remove 'unrestricted' from 'startTime' to align with the specification: See: https://bugs.webkit.org/show_bug.cgi?id=260764
-    [CallWith=CurrentDocument] constructor(unrestricted double startTime, unrestricted double endTime, any value, optional DOMString type);
+    [CallWith=CurrentGlobalObject&CurrentDocument] constructor(unrestricted double startTime, unrestricted double endTime, any value, optional DOMString type);
     [CallWith=CurrentGlobalObject] attribute any value;
     readonly attribute DOMString type;
 

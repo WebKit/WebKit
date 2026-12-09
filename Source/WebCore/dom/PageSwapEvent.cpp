@@ -27,15 +27,16 @@
 #include "PageSwapEvent.h"
 
 #include "ContextDestructionObserverInlines.h"
+#include "JSPageSwapEvent.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(PageSwapEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(PageSwapEvent);
 
-Ref<PageSwapEvent> PageSwapEvent::create(const AtomString& type, Init&& eventInitDict, IsTrusted isTrusted)
+PageSwapEvent& PageSwapEvent::create(const AtomString& type, Init&& eventInitDict, IsTrusted isTrusted)
 {
-    return adoptRef(*new PageSwapEvent(type, WTF::move(eventInitDict), isTrusted));
+    return *new PageSwapEvent(type, WTF::move(eventInitDict), isTrusted);
 }
 
 PageSwapEvent::PageSwapEvent(const AtomString& type, Init&& eventInitDict, IsTrusted isTrusted)

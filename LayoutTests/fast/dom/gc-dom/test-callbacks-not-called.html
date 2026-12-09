@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script src="../../../resources/js-test.js"></script>
+<script>
+description("Registers WebKitTestRunner callbacks that never run: two scroll completion callbacks (the second replaces the first; no wheel event is sent) and a text field callback. WebKitTestRunner protects them, and must release them when the test is reset; otherwise this document is reported by --world-leaks.");
+
+if (window.eventSender && eventSender.callAfterScrollingCompletes) {
+    eventSender.monitorWheelEvents();
+    eventSender.callAfterScrollingCompletes(() => testFailed("the first scroll completion callback ran"));
+    eventSender.callAfterScrollingCompletes(() => testFailed("the second scroll completion callback ran"));
+}
+if (window.testRunner && testRunner.installTextDidChangeInTextFieldCallback)
+    testRunner.installTextDidChangeInTextFieldCallback(() => testFailed("the text field callback ran"));
+testPassed("registered the callbacks");
+</script>
+</body>
+</html>

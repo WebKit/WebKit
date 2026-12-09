@@ -238,13 +238,13 @@ std::optional<float> SizesAttributeParser::parseLength(CSSParserTokenRange token
 bool SizesAttributeParser::mediaConditionMatches(const MQ::MediaQuery& mediaCondition)
 {
     // A Media Condition cannot have a media type other than screen.
-    return MQ::MediaQueryEvaluator { screenAtom(), protect(m_document) }.evaluate(mediaCondition);
+    return MQ::MediaQueryEvaluator { screenAtom(), m_document }.evaluate(mediaCondition);
 }
 
 std::optional<CSSToLengthConversionData> SizesAttributeParser::conversionData() const
 {
-    Ref document = this->document();
-    CheckedPtr renderView = document->renderView();
+    auto& document = this->document();
+    CheckedPtr renderView = document.renderView();
     if (!renderView)
         return std::nullopt;
 
@@ -256,7 +256,7 @@ std::optional<CSSToLengthConversionData> SizesAttributeParser::conversionData() 
     // MediaQueries are defined to use the initial style, so that is passed
     // in as the "style", "parent style" and "root style". The `RenderView`
     // is passed in to resolve viewport relative units.
-    return CSSToLengthConversionData { document->initialStyle(), &document->initialStyle(), &document->initialStyle(), renderView.get(), nullptr };
+    return CSSToLengthConversionData { document.initialStyle(), &document.initialStyle(), &document.initialStyle(), renderView.get(), nullptr };
 }
 
 } // namespace WebCore

@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include <WebCore/GCWeak.h>
 #include <WebCore/TaskSource.h>
 #include <wtf/ApproximateTime.h>
 #include <wtf/CheckedRef.h>
@@ -134,6 +135,7 @@ public:
     bool findMatchingAssociatedContext(NOESCAPE const Function<bool(ScriptExecutionContext&)>&);
     virtual void addAssociatedContext(ScriptExecutionContext&);
     virtual void removeAssociatedContext(ScriptExecutionContext&);
+    virtual void removeClearedAssociatedContexts();
 
     void invalidateNextTimerFireTimeCache() { m_nextTimerFireTimeCache = std::nullopt; }
     Markable<MonotonicTime> nextTimerFireTime() const;
@@ -157,7 +159,7 @@ private:
     WeakHashSet<EventLoopTimer> m_repeatingTasks;
     WeakHashSet<EventLoopTaskGroup> m_associatedGroups;
     WeakHashSet<EventLoopTaskGroup> m_groupsWithSuspendedTasks;
-    WeakHashSet<ScriptExecutionContext> m_associatedContexts;
+    GCWeakHashSet<ScriptExecutionContext> m_associatedContexts;
     mutable Markable<MonotonicTime> m_nextTimerFireTimeCache;
 };
 
@@ -234,7 +236,7 @@ private:
 
     WeakPtr<EventLoop> m_eventLoop;
     WeakHashSet<EventLoopTimer> m_timers;
-    WeakPtr<ScriptExecutionContext> m_context;
+    GCWeak<ScriptExecutionContext> m_context;
     State m_state { State::Running };
 };
 

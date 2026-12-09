@@ -43,12 +43,12 @@ struct CollectionClassTraits<AllDescendantsCollection> {
 namespace WebCore {
 
 class AllDescendantsCollection : public CachedHTMLCollection<AllDescendantsCollection> {
-    WTF_MAKE_TZONE_ALLOCATED(AllDescendantsCollection);
+    WEBCORE_MAKE_GC_ALLOCATED(AllDescendantsCollection);
 public:
-    static Ref<AllDescendantsCollection> create(ContainerNode& rootNode, CollectionType type)
+    static AllDescendantsCollection& create(ContainerNode& rootNode, CollectionType type)
     {
         ASSERT_UNUSED(type, type == CollectionType::AllDescendants);
-        return adoptRef(*new AllDescendantsCollection(rootNode, type));
+        return *new AllDescendantsCollection(rootNode, type);
     }
 
     bool elementMatches(Element&) const { return true; }

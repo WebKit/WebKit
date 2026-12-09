@@ -33,6 +33,7 @@
 #include "DocumentPage.h"
 #include "DocumentQuirks.h"
 #include "EventNames.h"
+#include "GCWeak.h"
 #include "HTMLMediaElement.h"
 #include "JSDOMPromiseDeferred.h"
 #include "JSMediaPositionState.h"
@@ -186,12 +187,12 @@ MediaSession::MediaSession(Navigator& navigator)
     , m_coordinator(MediaSessionCoordinator::create(protect(navigator.scriptExecutionContext()).get()))
 #endif
 {
-    if (RefPtr document = this->document())
+    if (auto* document = this->document())
         m_needsYouTubeCaptionsQuirk = document->quirks().needsYouTubeCaptionsQuirk();
 
     m_logIdentifier = nextLogIdentifier();
 #if PLATFORM(COCOA)
-    if (RefPtr document = navigator.document())
+    if (auto* document = navigator.document())
         m_shouldSuppressMediaSessionPauseActionOnInterruption = document->quirks().shouldSuppressMediaSessionPauseActionOnInterruption();
 #endif
 
@@ -305,7 +306,7 @@ ExceptionOr<void> MediaSession::setActionHandler(MediaSessionAction action, RefP
 ExceptionOr<void> MediaSession::setActionHandler(MediaSessionAction action, RefPtr<MediaSessionActionHandler>&& handler)
 #endif
 {
-    RefPtr document = this->document();
+    auto* document = this->document();
 #if ENABLE(MEDIA_STREAM)
     if (document && !document->settings().mediaSessionCaptureToggleAPIEnabled() && (action == MediaSessionAction::Togglecamera || action == MediaSessionAction::Togglemicrophone || action == MediaSessionAction::Togglescreenshare || action == MediaSessionAction::Voiceactivity))
         return Exception { ExceptionCode::TypeError, makeString("Argument 1 ('action') to MediaSession.setActionHandler must be a value other than '"_s, convertEnumerationToString(action), "'"_s) };
@@ -383,7 +384,7 @@ void MediaSession::callActionHandler(const MediaSessionActionDetails& actionDeta
 {
     ALWAYS_LOG(LOGIDENTIFIER);
 
-    if (RefPtr document = this->document(); document && !document->settings().mediaSessionExtendedActionsEnabled() && (actionDetails.action == MediaSessionAction::Hangup || actionDetails.action == MediaSessionAction::Previousslide || actionDetails.action == MediaSessionAction::Nextslide || actionDetails.action == MediaSessionAction::Enterpictureinpicture)) {
+    if (auto* document = this->document(); document && !document->settings().mediaSessionExtendedActionsEnabled() && (actionDetails.action == MediaSessionAction::Hangup || actionDetails.action == MediaSessionAction::Previousslide || actionDetails.action == MediaSessionAction::Nextslide || actionDetails.action == MediaSessionAction::Enterpictureinpicture)) {
         promise.reject(ExceptionCode::TypeError);
         return;
     }
@@ -429,7 +430,7 @@ bool MediaSession::callActionHandler(const MediaSessionActionDetails& actionDeta
         handler->invoke(effectiveActionDetails);
         return true;
     }
-    auto element = activeMediaElement();
+    auto* element = WTF::getPtr(activeMediaElement());
     if (!element)
         return false;
 
@@ -489,7 +490,7 @@ Document* MediaSession::document() const
 
 RefPtr<MediaSessionManagerInterface> MediaSession::sessionManager() const
 {
-    RefPtr document = this->document();
+    auto* document = this->document();
     if (!document)
         return nullptr;
 
@@ -558,9 +559,9 @@ void MediaSession::notifyActionHandlerObservers()
     });
 }
 
-RefPtr<HTMLMediaElement> MediaSession::activeMediaElement() const
+HTMLMediaElement* MediaSession::activeMediaElement() const
 {
-    RefPtr document = this->document();
+    auto* document = this->document();
     if (!document)
         return nullptr;
 
@@ -577,10 +578,10 @@ RefPtr<HTMLMediaElement> MediaSession::activeMediaElement() const
 
     if (manager)
         manager->didSearchPageForActiveMediaElement();
-    RefPtr element = page->bestMediaElementForRemoteControls(MediaElementSession::PlaybackControlsPurpose::MediaSession, document.get());
+    auto* element = WTF::getPtr(page->bestMediaElementForRemoteControls(MediaElementSession::PlaybackControlsPurpose::MediaSession, document));
     if (selectionIdentifier) {
         m_activeMediaElementSelectionIdentifier = selectionIdentifier;
-        m_activeMediaElementForSelection = element.get();
+        m_activeMediaElementForSelection = element;
     }
     return element;
 }
@@ -663,7 +664,7 @@ void MediaSession::updateNowPlayingInfo(NowPlayingInfo& info)
 #if ENABLE(MEDIA_STREAM)
 void MediaSession::updateCaptureState(bool isActive, DOMPromiseDeferred<void>&& promise, MediaProducerMediaCaptureKind kind)
 {
-    RefPtr document = this->document();
+    auto* document = this->document();
     if (!document || !document->isFullyActive()) {
         promise.reject(Exception { ExceptionCode::InvalidStateError, "Document is not fully active or does not have focus"_s });
         return;
@@ -685,8 +686,8 @@ void MediaSession::updateCaptureState(bool isActive, DOMPromiseDeferred<void>&& 
         return;
     }
 
-    controller->updateCaptureState(*document, isActive, kind, [weakDocument = WeakPtr { document.get() }, promise = WTF::move(promise)] (auto&& exception) mutable {
-        RefPtr document = weakDocument;
+    controller->updateCaptureState(*document, isActive, kind, [weakDocument = GCWeak { document }, promise = WTF::move(promise)](auto&& exception) mutable {
+        auto* document = weakDocument.get();
         if (!document)
             return;
         document->queueTask(TaskSource::MediaElement, [promise = WTF::move(promise), exception = WTF::move(exception)] mutable {
@@ -766,7 +767,7 @@ std::optional<MediaSessionGroupIdentifier> MediaSession::mediaSessionGroupIdenti
 
 RefPtr<CaptionUserPreferences> MediaSession::captionPreferences()
 {
-    if (RefPtr document = this->document()) {
+    if (auto* document = this->document()) {
         if (RefPtr page = document->page())
             return &protect(page->group())->ensureCaptionPreferences();
     }
@@ -827,7 +828,7 @@ void MediaSession::setCaptionTracks(Vector<MediaSessionCaptionTrack>&& tracks)
 {
     ALWAYS_LOG(LOGIDENTIFIER, "count: ", tracks.size());
     m_captionTracks = WTF::move(tracks);
-    if (RefPtr mediaElement = activeMediaElement())
+    if (auto* mediaElement = WTF::getPtr(activeMediaElement()))
         mediaElement->mediaSessionCaptionTracksChanged();
 }
 
@@ -839,13 +840,13 @@ void MediaSession::setCaptionsEnabled(bool enabled)
 
     ALWAYS_LOG(LOGIDENTIFIER, enabled);
 
-    if (RefPtr mediaElement = activeMediaElement())
+    if (auto* mediaElement = WTF::getPtr(activeMediaElement()))
         mediaElement->mediaSessionCaptionsEnabledChanged();
 }
 
 void MediaSession::presentationModeChanged()
 {
-    RefPtr mediaElement = activeMediaElement();
+    auto* mediaElement = WTF::getPtr(activeMediaElement());
     if (!mediaElement)
         return;
 

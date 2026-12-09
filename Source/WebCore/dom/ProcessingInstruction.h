@@ -31,19 +31,19 @@ namespace WebCore {
 class StyleSheet;
 class CSSStyleSheet;
 
-class ProcessingInstruction final : public CharacterData, private CachedStyleSheetClient {
-    WTF_MAKE_TZONE_ALLOCATED(ProcessingInstruction);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(ProcessingInstruction);
+class ProcessingInstruction final : public CharacterData, public CachedStyleSheetClient {
+    WEBCORE_MAKE_NODE_ALLOCATED(ProcessingInstruction);
 public:
     USING_CAN_MAKE_WEAKPTR(CharacterData);
+    using GCWeakPtrBases = GCWeakPtrBaseList<CachedResourceClient>;
 
-    static ExceptionOr<Ref<ProcessingInstruction>> create(Document&, AtomString&& target, String&& data);
-    static Ref<ProcessingInstruction> createWithoutValidation(Document&, AtomString&& target, String&& data);
+    static ExceptionOr<ProcessingInstruction&> create(Document&, AtomString&& target, String&& data);
+    static ProcessingInstruction& createWithoutValidation(Document&, AtomString&& target, String&& data);
     virtual ~ProcessingInstruction();
 
     // CachedResourceClient.
-    void ref() const final { CharacterData::ref(); }
-    void deref() const final { CharacterData::deref(); }
+    void ref() const final { }
+    void deref() const final { }
 
     const String& target() const LIFETIME_BOUND { return m_target; }
 
@@ -72,7 +72,7 @@ private:
     ProcessingInstruction(Document&, AtomString&& target, String&& data);
 
     String nodeName() const override;
-    Ref<Node> cloneNodeInternal(Document&, CloningOperation, CustomElementRegistry*) const override;
+    Node& cloneNodeInternal(Document&, CloningOperation, CustomElementRegistry*) const override;
     SerializedNode serializeNode(CloningOperation) const override;
 
     NeedsPostConnectionSteps insertionSteps(InsertionType, ContainerNode&) override;

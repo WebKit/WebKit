@@ -36,12 +36,15 @@
 #include "EventNames.h"
 #include "FrameDestructionObserverInlines.h"
 #include "FrameLoader.h"
+#include "GCWeak.h"
 #include "HTMLBodyElement.h"
 #include "HTMLHeadElement.h"
 #include "HTMLHtmlElement.h"
 #include "HTMLImageElement.h"
 #include "HTMLNames.h"
 #include "Image.h"
+#include "JSHTMLDocument.h"
+#include "JSHTMLImageElement.h"
 #include "LayoutSize.h"
 #include "LocalDOMWindow.h"
 #include "LocalFrame.h"
@@ -63,7 +66,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(ImageDocument);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(ImageDocument, HTMLDocument);
 
 using namespace HTMLNames;
 
@@ -82,7 +85,7 @@ private:
     bool operator==(const EventListener&) const override;
     void handleEvent(ScriptExecutionContext&, Event&) override;
 
-    WeakPtr<ImageDocument, WeakPtrImplWithEventTargetData> m_document;
+    GCWeak<ImageDocument, WeakPtrImplWithEventTargetData> m_document;
 };
 #endif
 
@@ -106,10 +109,9 @@ private:
 };
 
 class ImageDocumentElement final : public HTMLImageElement {
-    WTF_MAKE_TZONE_ALLOCATED(ImageDocumentElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(ImageDocumentElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(ImageDocumentElement);
 public:
-    static Ref<ImageDocumentElement> create(ImageDocument&);
+    static ImageDocumentElement& create(ImageDocument&);
 
 private:
     explicit ImageDocumentElement(ImageDocument& document)
@@ -121,15 +123,15 @@ private:
     virtual ~ImageDocumentElement();
     void didMoveToNewDocument(Document& oldDocument, Document& newDocument) override;
 
-    WeakPtr<ImageDocument, WeakPtrImplWithEventTargetData> m_imageDocument;
+    GCWeak<ImageDocument, WeakPtrImplWithEventTargetData> m_imageDocument;
 };
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(ImageDocumentElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(ImageDocumentElement, HTMLImageElement);
 
-inline Ref<ImageDocumentElement> ImageDocumentElement::create(ImageDocument& document)
+inline ImageDocumentElement& ImageDocumentElement::create(ImageDocument& document)
 {
-    Ref image = adoptRef(*new ImageDocumentElement(document));
-    image->suspendIfNeeded();
+    auto& image = *new ImageDocumentElement(document);
+    image.suspendIfNeeded();
     return image;
 }
 
@@ -142,7 +144,7 @@ HTMLImageElement* ImageDocument::imageElement() const
 
 LayoutSize ImageDocument::imageSize()
 {
-    RefPtr imageElement = m_imageElement;
+    auto* imageElement = m_imageElement.get();
     ASSERT(imageElement);
     updateStyleIfNeeded();
     CheckedPtr renderer = imageElement->renderer();
@@ -166,8 +168,10 @@ void ImageDocument::updateDuringParsing()
         return;
 
     if (RefPtr buffer = protect(loader())->mainResourceData()) {
-        if (RefPtr cachedImage = m_imageElement->cachedImage())
-            cachedImage->updateBuffer(*buffer);
+        if (auto* imageElement = m_imageElement.get()) {
+            if (RefPtr cachedImage = imageElement->cachedImage())
+                cachedImage->updateBuffer(*buffer);
+        }
     }
 
     imageUpdated();
@@ -180,7 +184,7 @@ void ImageDocument::finishedParsing()
         return;
     }
 
-    if (RefPtr imageElement = m_imageElement; imageElement && imageElement->cachedImage()) {
+    if (auto* imageElement = m_imageElement.get(); imageElement && imageElement->cachedImage()) {
         RefPtr cachedImage = *imageElement->cachedImage();
         Ref loader = *this->loader();
         RefPtr data = loader->mainResourceData();
@@ -221,12 +225,12 @@ NODELETE inline ImageDocument& ImageDocumentParser::document() const
 
 void ImageDocumentParser::appendBytes(DocumentWriter&, std::span<const uint8_t>)
 {
-    protect(document())->updateDuringParsing();
+    document().updateDuringParsing();
 }
 
 void ImageDocumentParser::finish()
 {
-    protect(document())->finishedParsing();
+    document().finishedParsing();
 }
 
 ImageDocument::ImageDocument(LocalFrame& frame, const URL& url)
@@ -249,35 +253,35 @@ Ref<DocumentParser> ImageDocument::createParser()
 
 void ImageDocument::createDocumentStructure()
 {
-    Ref rootElement = HTMLHtmlElement::create(*this);
-    rootElement->setAttribute(styleAttr, "color-scheme: light dark; height: 100%"_s);
+    auto& rootElement = HTMLHtmlElement::create(*this);
+    rootElement.setAttribute(styleAttr, "color-scheme: light dark; height: 100%"_s);
     appendChild(rootElement);
 
     if (RefPtr localFrame = frame())
         localFrame->injectUserScripts(UserScriptInjectionTime::DocumentStart);
 
     // We need a <head> so that the call to setTitle() later on actually has an <head> to append to <title> to.
-    Ref head = HTMLHeadElement::create(*this);
-    rootElement->appendChild(head);
+    auto& head = HTMLHeadElement::create(*this);
+    rootElement.appendChild(head);
 
     RefPtr documentLoader = loader();
-    Ref body = HTMLBodyElement::create(*this);
-    body->setAttribute(styleAttr, "margin: 0px; height: 100%"_s);
+    auto& body = HTMLBodyElement::create(*this);
+    body.setAttribute(styleAttr, "margin: 0px; height: 100%"_s);
     if (documentLoader && MIMETypeRegistry::isPDFMIMEType(documentLoader->responseMIMEType()))
-        body->setInlineStyleProperty(CSSPropertyID::BackgroundColor, "white"_s);
-    rootElement->appendChild(body);
+        body.setInlineStyleProperty(CSSPropertyID::BackgroundColor, "white"_s);
+    rootElement.appendChild(body);
     
-    Ref imageElement = ImageDocumentElement::create(*this);
+    auto& imageElement = ImageDocumentElement::create(*this);
     if (m_shouldShrinkImage)
-        imageElement->setAttribute(styleAttr, "-webkit-user-select:none; display:block; margin:auto; padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);"_s);
+        imageElement.setAttribute(styleAttr, "-webkit-user-select:none; display:block; margin:auto; padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);"_s);
     else
-        imageElement->setAttribute(styleAttr, "-webkit-user-select:none; display:block; padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);"_s);
-    imageElement->setLoadManually(true);
-    imageElement->setAttributeWithoutSynchronization(srcAttr, AtomString { url().string() });
-    if (RefPtr cachedImage = imageElement->cachedImage(); documentLoader && cachedImage)
+        imageElement.setAttribute(styleAttr, "-webkit-user-select:none; display:block; padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);"_s);
+    imageElement.setLoadManually(true);
+    imageElement.setAttributeWithoutSynchronization(srcAttr, AtomString { url().string() });
+    if (RefPtr cachedImage = imageElement.cachedImage(); documentLoader && cachedImage)
         cachedImage->setResponse(ResourceResponse { documentLoader->response() });
-    body->appendChild(imageElement);
-    imageElement->setLoadManually(false);
+    body.appendChild(imageElement);
+    imageElement.setLoadManually(false);
     
     if (m_shouldShrinkImage) {
 #if PLATFORM(IOS_FAMILY)
@@ -285,11 +289,11 @@ void ImageDocument::createDocumentStructure()
         processViewport("width=device-width,viewport-fit=cover"_s, ViewportArguments::Type::ImageDocument);
 #else
         Ref listener = ImageEventListener::create(*this);
-        imageElement->addEventListener(eventNames().clickEvent, WTF::move(listener));
+        imageElement.addEventListener(eventNames().clickEvent, WTF::move(listener));
 #endif
     }
 
-    m_imageElement = imageElement.get();
+    m_imageElement = imageElement;
 }
 
 void ImageDocument::imageUpdated()
@@ -341,7 +345,7 @@ float ImageDocument::scale()
 
 void ImageDocument::resizeImageToFit()
 {
-    RefPtr imageElement = m_imageElement;
+    auto* imageElement = m_imageElement.get();
     if (!imageElement)
         return;
 
@@ -359,7 +363,7 @@ void ImageDocument::restoreImageSize()
     if (!m_imageSizeIsKnown)
         return;
 
-    RefPtr imageElement = m_imageElement;
+    auto* imageElement = m_imageElement.get();
     if (!imageElement)
         return;
 
@@ -394,7 +398,7 @@ void ImageDocument::didChangeViewSize()
     if (!m_imageSizeIsKnown)
         return;
 
-    RefPtr imageElement = m_imageElement;
+    auto* imageElement = m_imageElement.get();
     if (!imageElement)
         return;
 
@@ -457,7 +461,7 @@ void ImageDocument::imageClicked(int x, int y)
 
 void ImageEventListener::handleEvent(ScriptExecutionContext&, Event& event)
 {
-    RefPtr document = m_document;
+    auto* document = m_document.get();
     if (auto* mouseEvent = dynamicDowncast<MouseEvent>(event); mouseEvent && isAnyClick(event) && document)
         document->imageClicked(mouseEvent->offsetX(), mouseEvent->offsetY());
 }
@@ -471,15 +475,11 @@ bool ImageEventListener::operator==(const EventListener& other) const
 
 // --------
 
-ImageDocumentElement::~ImageDocumentElement()
-{
-    if (RefPtr imageDocument = m_imageDocument)
-        imageDocument->disconnectImageElement();
-}
+ImageDocumentElement::~ImageDocumentElement() = default;
 
 void ImageDocumentElement::didMoveToNewDocument(Document& oldDocument, Document& newDocument)
 {
-    if (RefPtr imageDocument = std::exchange(m_imageDocument, nullptr))
+    if (auto* imageDocument = std::exchange(m_imageDocument, nullptr).get())
         imageDocument->disconnectImageElement();
     HTMLImageElement::didMoveToNewDocument(oldDocument, newDocument);
 }

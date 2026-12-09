@@ -100,13 +100,13 @@ const AtomString& RangeInputType::formControlType() const
 double RangeInputType::valueAsDouble() const
 {
     ASSERT(element());
-    return parseToDoubleForNumberType(protect(element())->value().get());
+    return parseToDoubleForNumberType(element()->value().get());
 }
 
 ExceptionOr<void> RangeInputType::setValueAsDecimal(const Decimal& newValue, TextFieldEventBehavior eventBehavior) const
 {
     ASSERT(element());
-    protect(element())->setValue(serialize(newValue), eventBehavior);
+    element()->setValue(serialize(newValue), eventBehavior);
     return { };
 }
 
@@ -123,12 +123,12 @@ bool RangeInputType::supportsRequired() const
 StepRange RangeInputType::createStepRange(AnyStepHandling anyStepHandling) const
 {
     ASSERT(element());
-    Ref element = *this->element();
+    auto& element = *this->element();
     const Decimal stepBase = findStepBase(rangeDefaultStepBase);
-    const Decimal minimum = parseToNumber(element->attributeWithoutSynchronization(minAttr), rangeDefaultMinimum);
-    const Decimal maximum = ensureMaximum(parseToNumber(element->attributeWithoutSynchronization(maxAttr), rangeDefaultMaximum), minimum);
+    const Decimal minimum = parseToNumber(element.attributeWithoutSynchronization(minAttr), rangeDefaultMinimum);
+    const Decimal maximum = ensureMaximum(parseToNumber(element.attributeWithoutSynchronization(maxAttr), rangeDefaultMaximum), minimum);
 
-    const Decimal step = StepRange::parseStep(anyStepHandling, rangeStepDescription, element->attributeWithoutSynchronization(stepAttr));
+    const Decimal step = StepRange::parseStep(anyStepHandling, rangeStepDescription, element.attributeWithoutSynchronization(stepAttr));
     return StepRange(stepBase, RangeLimitations::Valid, minimum, maximum, step, rangeStepDescription);
 }
 
@@ -140,21 +140,21 @@ void RangeInputType::handleMouseDownEvent(MouseEvent& event)
     if (!hasCreatedShadowSubtree())
         return;
 
-    Ref element = *this->element();
-    if (element->isDisabledFormControl())
+    auto& element = *this->element();
+    if (element.isDisabledFormControl())
         return;
 
-    RefPtr targetNode = dynamicDowncast<Node>(event.target());
+    auto* targetNode = dynamicDowncast<Node>(event.target());
     if (!targetNode)
         return;
 
-    ASSERT(element->shadowRoot());
-    if (targetNode != element.ptr() && !targetNode->isDescendantOf(element->userAgentShadowRoot()))
+    ASSERT(element.shadowRoot());
+    if (targetNode != &element && !targetNode->isDescendantOf(element.userAgentShadowRoot()))
         return;
-    Ref thumb = typedSliderThumbElement();
-    if (targetNode == thumb.ptr())
+    auto& thumb = typedSliderThumbElement();
+    if (targetNode == &thumb)
         return;
-    thumb->dragFrom(LayoutPoint(event.absoluteLocation()));
+    thumb.dragFrom(LayoutPoint(event.absoluteLocation()));
 }
 
 #if ENABLE(TOUCH_EVENTS)
@@ -166,23 +166,23 @@ void RangeInputType::handleTouchEvent(TouchEvent& event)
         return;
 
 #if ENABLE(IOS_TOUCH_EVENTS)
-    protect(typedSliderThumbElement())->handleTouchEvent(event);
+    typedSliderThumbElement().handleTouchEvent(event);
 #else
 
     if (element()->isDisabledFormControl())
         return;
 
     if (event.type() == eventNames().touchendEvent || event.type() == eventNames().touchcancelEvent) {
-        if (RefPtr touches = event.targetTouches(); !touches || !touches->length())
-            protect(element())->dispatchFormControlChangeEvent();
+        if (auto* touches = event.targetTouches(); !touches || !touches->length())
+            element()->dispatchFormControlChangeEvent();
         event.setDefaultHandled();
         return;
     }
 
-    RefPtr<TouchList> touches = event.targetTouches();
+    auto* touches = event.targetTouches();
     if (touches->length() == 1) {
         auto touchPoint = touches->item(0)->absoluteLocation();
-        protect(typedSliderThumbElement())->setPositionFromPoint(LayoutPoint(touchPoint));
+        typedSliderThumbElement().setPositionFromPoint(LayoutPoint(touchPoint));
         event.setDefaultHandled();
     }
 #endif // ENABLE(IOS_TOUCH_EVENTS)
@@ -193,31 +193,31 @@ void RangeInputType::disabledStateChanged()
 {
     if (!hasCreatedShadowSubtree())
         return;
-    protect(typedSliderThumbElement())->hostDisabledStateChanged();
+    typedSliderThumbElement().hostDisabledStateChanged();
 }
 
 auto RangeInputType::handleKeydownEvent(KeyboardEvent& event) -> ShouldCallBaseEventHandler
 {
     ASSERT(element());
 
-    Ref element = *this->element();
-    if (element->isDisabledFormControl())
+    auto& element = *this->element();
+    if (element.isDisabledFormControl())
         return ShouldCallBaseEventHandler::Yes;
 
     const String& key = event.keyIdentifier();
 
-    const Decimal current = parseToNumberOrNaN(element->value());
+    const Decimal current = parseToNumberOrNaN(element.value());
     ASSERT(current.isFinite());
 
     auto stepRange = createStepRange(AnyStepHandling::Reject);
 
     // FIXME: We can't use stepUp() for the step value "any". So, we increase
     // or decrease the value by 1/100 of the value range. Is it reasonable?
-    const Decimal step = equalLettersIgnoringASCIICase(element->attributeWithoutSynchronization(stepAttr), "any"_s) ? (stepRange.maximum() - stepRange.minimum()) / 100 : stepRange.step();
+    const Decimal step = equalLettersIgnoringASCIICase(element.attributeWithoutSynchronization(stepAttr), "any"_s) ? (stepRange.maximum() - stepRange.minimum()) / 100 : stepRange.step();
     const Decimal bigStep = std::max((stepRange.maximum() - stepRange.minimum()) / 10, step);
 
     bool isVertical = false;
-    if (auto* renderer = element->renderer())
+    if (auto* renderer = element.renderer())
         isVertical = renderer->style().usedAppearance() == StyleAppearance::SliderVertical;
 
     Decimal newValue;
@@ -257,24 +257,24 @@ void RangeInputType::createShadowSubtree()
     ASSERT(element());
     ASSERT(element()->userAgentShadowRoot());
 
-    Ref element = *this->element();
-    Ref document = element->document();
+    auto& element = *this->element();
+    auto& document = element.document();
 
-    Ref shadowRoot = *element->userAgentShadowRoot();
+    auto& shadowRoot = *element.userAgentShadowRoot();
     ScriptDisallowedScope::EventAllowedScope eventAllowedScope { shadowRoot };
 
-    Ref track = HTMLDivElement::create(document);
-    Ref container = SliderContainerElement::create(document);
-    shadowRoot->appendChild(ContainerNode::ChildChange::Source::Parser, container);
-    container->appendChild(ContainerNode::ChildChange::Source::Parser, track);
+    auto& track = HTMLDivElement::create(document);
+    auto& container = SliderContainerElement::create(document);
+    shadowRoot.appendChild(ContainerNode::ChildChange::Source::Parser, container);
+    container.appendChild(ContainerNode::ChildChange::Source::Parser, track);
 
-    track->setUserAgentPart(UserAgentParts::webkitSliderRunnableTrack());
-    Ref thumb = SliderThumbElement::create(document);
-    track->appendChild(ContainerNode::ChildChange::Source::Parser, thumb);
+    track.setUserAgentPart(UserAgentParts::webkitSliderRunnableTrack());
+    auto& thumb = SliderThumbElement::create(document);
+    track.appendChild(ContainerNode::ChildChange::Source::Parser, thumb);
 
 #if ENABLE(IOS_TOUCH_EVENTS)
     // Set up the initial enablement state for the thumb now that it has a parent.
-    thumb->hostDisabledStateChanged();
+    thumb.hostDisabledStateChanged();
 #endif
 }
 
@@ -313,7 +313,7 @@ HTMLElement* RangeInputType::sliderThumbElement() const
 RenderPtr<RenderElement> RangeInputType::createInputRenderer(UniqueRef<Style::ComputedStyle>&& style)
 {
     ASSERT(element());
-    return createRenderer<RenderSlider>(*protect(element()), WTF::move(style));
+    return createRenderer<RenderSlider>(*element(), WTF::move(style));
 }
 
 Decimal RangeInputType::parseToNumber(StringView src, const Decimal& defaultValue) const
@@ -331,7 +331,7 @@ String RangeInputType::serialize(const Decimal& value) const
 // FIXME: Could share this with BaseClickableWithKeyInputType and BaseCheckableInputType if we had a common base class.
 bool RangeInputType::accessKeyAction(bool sendMouseEvents)
 {
-    RefPtr element = this->element();
+    auto* element = this->element();
     return InputType::accessKeyAction(sendMouseEvents) || (element && element->dispatchSimulatedClick(0, sendMouseEvents ? SendMouseUpDownEvents : SendNoEvents));
 }
 
@@ -343,12 +343,12 @@ void RangeInputType::attributeChanged(const QualifiedName& name)
     case AttributeNames::stepAttr:
     case AttributeNames::valueAttr:
         // Sanitize the value.
-        if (RefPtr element = this->element()) {
+        if (auto* element = this->element()) {
             if (element->hasDirtyValue())
                 element->setValue(element->value());
         }
         if (hasCreatedShadowSubtree())
-            protect(typedSliderThumbElement())->setPositionFromValue();
+            typedSliderThumbElement().setPositionFromValue();
         break;
     default:
         break;
@@ -364,10 +364,10 @@ void RangeInputType::setValue(const String& value, bool valueChanged, TextFieldE
         return;
 
     if (eventBehavior == DispatchNoEvent)
-        protect(element())->setTextAsOfLastFormControlChangeEvent(String(value));
+        element()->setTextAsOfLastFormControlChangeEvent(String(value));
 
     if (hasCreatedShadowSubtree())
-        protect(typedSliderThumbElement())->setPositionFromValue();
+        typedSliderThumbElement().setPositionFromValue();
 }
 
 ValueOrReference<String> RangeInputType::fallbackValue() const
@@ -399,16 +399,16 @@ void RangeInputType::updateTickMarkValues()
     m_tickMarkValues.clear();
     m_tickMarkValuesDirty = false;
     ASSERT(element());
-    Ref element = *this->element();
-    RefPtr dataList = element->dataList();
+    auto& element = *this->element();
+    auto* dataList = element.dataList();
     if (!dataList)
         return;
-    Ref options = dataList->options();
-    m_tickMarkValues.reserveCapacity(options->length());
-    for (unsigned i = 0; i < options->length(); ++i) {
-        Ref optionElement = downcast<HTMLOptionElement>(*options->item(i));
-        auto optionValue = optionElement->value();
-        if (!element->isValidValue(optionValue))
+    auto& options = dataList->options();
+    m_tickMarkValues.reserveCapacity(options.length());
+    for (unsigned i = 0; i < options.length(); ++i) {
+        auto& optionElement = downcast<HTMLOptionElement>(*options.item(i));
+        auto optionValue = optionElement.value();
+        if (!element.isValidValue(optionValue))
             continue;
         m_tickMarkValues.append(parseToNumber(optionValue, Decimal::nan()));
     }

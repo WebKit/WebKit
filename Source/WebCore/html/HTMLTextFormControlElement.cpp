@@ -77,8 +77,6 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLTextFormControlElement);
-
 using namespace HTMLNames;
 
 static Position positionForIndex(TextControlInnerTextElement*, unsigned);
@@ -95,7 +93,7 @@ static void stripTrailingNewline(StringBuilder& result)
 static String innerTextValueFrom(TextControlInnerTextElement& innerText)
 {
     StringBuilder result;
-    for (RefPtr<Node> node = innerText.firstChild(); node; node = NodeTraversal::next(*node, &innerText)) {
+    for (Node* node = innerText.firstChild(); node; node = NodeTraversal::next(*node, &innerText)) {
         if (is<HTMLBRElement>(*node))
             result.append(newlineCharacter);
         else if (auto* textNode = dynamicDowncast<Text>(*node))
@@ -110,7 +108,7 @@ static unsigned innerTextLengthFrom(TextControlInnerTextElement& innerText)
 {
     unsigned length = 0;
     bool endsWithNewline = false;
-    for (RefPtr node = innerText.firstChild(); node; node = NodeTraversal::next(*node, &innerText)) {
+    for (auto* node = innerText.firstChild(); node; node = NodeTraversal::next(*node, &innerText)) {
         if (is<HTMLBRElement>(*node)) {
             ++length;
             endsWithNewline = true;
@@ -179,29 +177,28 @@ void HTMLTextFormControlElement::setHovered(bool over, Style::InvalidationScope 
     updatePlaceholderVisibility();
 }
 
-void HTMLTextFormControlElement::dispatchFocusEvent(RefPtr<Element>&& oldFocusedElementMoveIn, const FocusOptions& options)
+void HTMLTextFormControlElement::dispatchFocusEvent(Element* oldFocusedElement, const FocusOptions& options)
 {
-    RefPtr oldFocusedElement = WTF::move(oldFocusedElementMoveIn);
     if (supportsPlaceholder())
         updatePlaceholderVisibility();
-    handleFocusEvent(oldFocusedElement.get(), options.direction);
-    HTMLFormControlElement::dispatchFocusEvent(WTF::move(oldFocusedElement), options);
+    handleFocusEvent(oldFocusedElement, options.direction);
+    HTMLFormControlElement::dispatchFocusEvent(oldFocusedElement, options);
 }
 
-void HTMLTextFormControlElement::dispatchBlurEvent(RefPtr<Element>&& newFocusedElement)
+void HTMLTextFormControlElement::dispatchBlurEvent(Element* newFocusedElement)
 {
     if (supportsPlaceholder())
         updatePlaceholderVisibility();
     // Match the order in Document::setFocusedElement.
     handleBlurEvent();
-    HTMLFormControlElement::dispatchBlurEvent(WTF::move(newFocusedElement));
+    HTMLFormControlElement::dispatchBlurEvent(newFocusedElement);
 }
 
 void HTMLTextFormControlElement::dispatchUserTextInputEvent()
 {
-    Ref event = Event::create(eventNames().webkitusertextinputEvent, Event::CanBubble::Yes, Event::IsCancelable::No, Event::IsComposed::Yes);
-    event->setIsAutofillEvent();
-    event->setTarget(this);
+    auto& event = Event::create(eventNames().webkitusertextinputEvent, Event::CanBubble::Yes, Event::IsCancelable::No, Event::IsComposed::Yes);
+    event.setIsAutofillEvent();
+    event.setTarget(this);
     dispatchEvent(event);
 }
 
@@ -223,7 +220,7 @@ void HTMLTextFormControlElement::forwardEvent(Event& event)
     if (event.type() == eventNames.blurEvent || event.type() == eventNames.focusEvent)
         return;
 
-    if (auto innerText = innerTextElement())
+    if (auto* innerText = innerTextElement())
         innerText->defaultEventHandler(event);
 }
 
@@ -243,7 +240,7 @@ void HTMLTextFormControlElement::updatePlaceholderVisibility()
     Style::PseudoClassChangeInvalidation styleInvalidation(*this, CSSSelector::PseudoClass::PlaceholderShown, newIsPlaceholderVisible);
     m_isPlaceholderVisible = newIsPlaceholderVisible;
 
-    if (RefPtr placeholder = placeholderElement())
+    if (auto* placeholder = placeholderElement())
         placeholder->invalidateStyle();
 }
 
@@ -365,7 +362,7 @@ bool HTMLTextFormControlElement::setSelectionRange(unsigned start, unsigned end,
     if (!isTextField())
         return false;
 
-    auto innerText = innerTextElementCreatingShadowSubtreeIfNeeded();
+    auto* innerText = innerTextElementCreatingShadowSubtreeIfNeeded();
 
     // Clamps to the current value length.
     unsigned innerTextValueLength = innerText ? innerTextLengthFrom(*innerText) : 0;
@@ -392,7 +389,7 @@ bool HTMLTextFormControlElement::setSelectionRange(unsigned start, unsigned end,
             return cacheSelection(start, end, direction);
 
         // FIXME: Removing this synchronous layout requires fixing setSelectionWithoutUpdatingAppearance not needing up-to-date style.
-        protect(document())->updateLayoutIgnorePendingStylesheets();
+        document().updateLayoutIgnorePendingStylesheets();
 
         // Cache selection if renderer is invisible.
         if (auto* renderer = this->renderer()) {
@@ -406,16 +403,16 @@ bool HTMLTextFormControlElement::setSelectionRange(unsigned start, unsigned end,
     auto previousSelectionDirection = m_cachedSelectionDirection;
 
     cacheSelection(start, end, direction);
-    Position startPosition = positionForIndex(innerText.get(), start);
+    Position startPosition = positionForIndex(innerText, start);
     Position endPosition;
     if (start == end)
         endPosition = startPosition;
     else {
         if (direction == SelectionHasBackwardDirection) {
             endPosition = startPosition;
-            startPosition = positionForIndex(innerText.get(), end);
+            startPosition = positionForIndex(innerText, end);
         } else
-            endPosition = positionForIndex(innerText.get(), end);
+            endPosition = positionForIndex(innerText, end);
     }
 
     if (RefPtr frame = document().frame()) {
@@ -456,18 +453,18 @@ bool HTMLTextFormControlElement::cacheSelection(unsigned start, unsigned end, Te
 
 int HTMLTextFormControlElement::indexForVisiblePosition(const VisiblePosition& position) const
 {
-    auto innerText = innerTextElement();
+    auto* innerText = innerTextElement();
     if (!innerText || !innerText->contains(position.deepEquivalent().anchorNode()))
         return 0;
     unsigned index = indexForPosition(position.deepEquivalent());
-    ASSERT(VisiblePosition(positionForIndex(innerTextElement().get(), index)) == position);
+    ASSERT(VisiblePosition(positionForIndex(innerTextElement(), index)) == position);
     return index;
 }
 
 VisiblePosition HTMLTextFormControlElement::visiblePositionForIndex(int index) const
 {
     ASSERT(innerTextElement());
-    VisiblePosition position = positionForIndex(innerTextElement().get(), index);
+    VisiblePosition position = positionForIndex(innerTextElement(), index);
     ASSERT(indexForVisiblePosition(position) == index);
     return position;
 }
@@ -560,10 +557,10 @@ TextFieldSelectionDirection HTMLTextFormControlElement::normalizeSelectionDirect
     return SelectionHasNoDirection;
 }
 
-static void setContainerAndOffsetForRange(Node& node, unsigned offset, RefPtr<Node>& containerNode, unsigned& offsetInContainer)
+static void setContainerAndOffsetForRange(Node& node, unsigned offset, Node*& containerNode, unsigned& offsetInContainer)
 {
     if (node.isTextNode()) {
-        containerNode = node;
+        containerNode = &node;
         offsetInContainer = offset;
     } else {
         containerNode = node.parentNode();
@@ -580,7 +577,7 @@ std::optional<SimpleRange> HTMLTextFormControlElement::selection() const
     unsigned end = m_cachedSelectionEnd;
 
     ASSERT(start <= end);
-    auto innerText = innerTextElement();
+    auto* innerText = innerTextElement();
     if (!innerText)
         return std::nullopt;
 
@@ -588,9 +585,9 @@ std::optional<SimpleRange> HTMLTextFormControlElement::selection() const
         return SimpleRange { { *innerText, 0 }, { *innerText, 0 } };
 
     unsigned offset = 0;
-    RefPtr<Node> startNode;
-    RefPtr<Node> endNode;
-    for (RefPtr<Node> node = innerText->firstChild(); node; node = NodeTraversal::next(*node, innerText.get())) {
+    Node* startNode = nullptr;
+    Node* endNode = nullptr;
+    for (Node* node = innerText->firstChild(); node; node = NodeTraversal::next(*node, innerText)) {
         ASSERT(!node->firstChild());
         ASSERT(node->isTextNode() || node->hasTagName(brTag));
 
@@ -613,7 +610,7 @@ std::optional<SimpleRange> HTMLTextFormControlElement::selection() const
     if (!startNode || !endNode)
         return std::nullopt;
 
-    return SimpleRange { { startNode.releaseNonNull(), start }, { endNode.releaseNonNull(), end } };
+    return SimpleRange { { *startNode, start }, { *endNode, end } };
 }
 
 void HTMLTextFormControlElement::restoreCachedSelection(SelectionRevealMode revealMode, const AXTextStateChangeIntent& intent)
@@ -672,15 +669,15 @@ void HTMLTextFormControlElement::effectiveSpellcheckAttributeChanged(bool isSpel
     if (!hasCachedSelection())
         return;
 
-    auto innerTextElement = this->innerTextElement();
+    auto* innerTextElement = this->innerTextElement();
     if (!innerTextElement)
         return;
 
-    auto selection = VisibleSelection::selectionFromContentsOfNode(innerTextElement.get());
+    auto selection = VisibleSelection::selectionFromContentsOfNode(innerTextElement);
     if (isSpellcheckEnabled)
-        protect(protect(document())->editor())->markMisspellingsAndBadGrammar(selection);
+        protect(document().editor())->markMisspellingsAndBadGrammar(selection);
     else
-        protect(protect(document())->editor())->clearMisspellingsAndBadGrammar(selection);
+        protect(document().editor())->clearMisspellingsAndBadGrammar(selection);
 }
 
 void HTMLTextFormControlElement::disabledStateChanged()
@@ -695,8 +692,8 @@ void HTMLTextFormControlElement::readOnlyStateChanged()
     updateInnerTextElementEditability();
 
 #if PLATFORM(GTK) || PLATFORM(WPE)
-    if (Ref document = this->document(); this == document->focusedElement()) {
-        if (RefPtr page = document->page())
+    if (auto& document = this->document(); this == document.focusedElement()) {
+        if (RefPtr page = document.page())
             page->chrome().client().focusedElementDidChangeReadOnly(*this);
     }
 #endif
@@ -709,7 +706,7 @@ bool HTMLTextFormControlElement::isInnerTextElementEditable() const
 
 void HTMLTextFormControlElement::updateInnerTextElementEditability()
 {
-    if (auto innerText = innerTextElement())
+    if (auto* innerText = innerTextElement())
         innerText->updateInnerTextElementEditability(isInnerTextElementEditable());
 }
 
@@ -730,7 +727,7 @@ bool HTMLTextFormControlElement::wasEverChangedByUserEdit() const
 void HTMLTextFormControlElement::setInnerTextValue(String&& value)
 {
     LayoutDisallowedScope layoutDisallowedScope(LayoutDisallowedScope::Reason::PerformanceOptimization);
-    auto innerText = innerTextElementCreatingShadowSubtreeIfNeeded();
+    auto* innerText = innerTextElementCreatingShadowSubtreeIfNeeded();
     if (!innerText)
         return;
 
@@ -757,18 +754,18 @@ void HTMLTextFormControlElement::setInnerTextValue(String&& value)
 
         {
             // Events dispatched on the inner text element cannot execute arbitrary author scripts.
-            ScriptDisallowedScope::EventAllowedScope allowedScope(*protect(userAgentShadowRoot()));
+            ScriptDisallowedScope::EventAllowedScope allowedScope(*userAgentShadowRoot());
 
             bool endsWithNewLine = value.endsWith('\n') || value.endsWith('\r');
             innerText->setInnerText(WTF::move(value));
 
             if (endsWithNewLine)
-                innerText->appendChild(HTMLBRElement::create(protect(document())));
+                innerText->appendChild(HTMLBRElement::create(document()));
         }
 
 #if PLATFORM(COCOA) || USE(ATSPI)
         if (textIsChanged && renderer()) {
-            if (CheckedPtr cache = protect(document())->existingAXObjectCache())
+            if (CheckedPtr cache = document().existingAXObjectCache())
                 cache->deferTextReplacementNotificationForTextControl(*this, previousValue);
         }
 #endif
@@ -779,33 +776,33 @@ void HTMLTextFormControlElement::setInnerTextValue(String&& value)
 
 String HTMLTextFormControlElement::innerTextValue() const
 {
-    auto innerText = innerTextElement();
+    auto* innerText = innerTextElement();
     return innerText ? innerTextValueFrom(*innerText) : emptyString();
 }
 
 static Position positionForIndex(TextControlInnerTextElement* innerText, unsigned index)
 {
     unsigned remainingCharactersToMoveForward = index;
-    RefPtr<Node> lastBrOrText = innerText;
-    for (RefPtr<Node> node = innerText; node; node = NodeTraversal::next(*node, innerText)) {
+    Node* lastBrOrText = innerText;
+    for (Node* node = innerText; node; node = NodeTraversal::next(*node, innerText)) {
         if (node->hasTagName(brTag)) {
             if (!remainingCharactersToMoveForward)
                 return positionBeforeNode(*node);
             remainingCharactersToMoveForward--;
             lastBrOrText = node;
-        } else if (RefPtr text = dynamicDowncast<Text>(*node)) {
+        } else if (auto* text = dynamicDowncast<Text>(*node)) {
             if (remainingCharactersToMoveForward < text->length())
-                return Position(WTF::move(text), remainingCharactersToMoveForward);
+                return Position(text, remainingCharactersToMoveForward);
             remainingCharactersToMoveForward -= text->length();
             lastBrOrText = node;
         }
     }
-    return lastPositionInOrAfterNode(lastBrOrText.get());
+    return lastPositionInOrAfterNode(lastBrOrText);
 }
 
 unsigned HTMLTextFormControlElement::indexForPosition(const Position& passedPosition) const
 {
-    auto innerText = innerTextElement();
+    auto* innerText = innerTextElement();
     if (!innerText || !innerText->contains(passedPosition.anchorNode()) || passedPosition.isNull())
         return 0;
 
@@ -813,13 +810,13 @@ unsigned HTMLTextFormControlElement::indexForPosition(const Position& passedPosi
         return 0;
 
     unsigned index = 0;
-    RefPtr<Node> startNode = passedPosition.computeNodeBeforePosition();
+    Node* startNode = passedPosition.computeNodeBeforePosition();
     if (!startNode)
         startNode = passedPosition.containerNode();
     ASSERT(startNode);
-    ASSERT(innerText->contains(startNode.get()));
+    ASSERT(innerText->contains(startNode));
 
-    for (RefPtr<Node> node = startNode; node; node = NodeTraversal::previous(*node, innerText.get())) {
+    for (Node* node = startNode; node; node = NodeTraversal::previous(*node, innerText)) {
         if (auto* text = dynamicDowncast<Text>(*node)) {
             unsigned length = text->length();
             if (node == passedPosition.containerNode())
@@ -853,7 +850,7 @@ String HTMLTextFormControlElement::valueWithHardLineBreaks() const
     if (!isTextField())
         return value();
 
-    auto innerText = innerTextElement();
+    auto* innerText = innerTextElement();
     if (!innerText || innerText->textContent().isEmpty())
         return value();
 
@@ -861,7 +858,7 @@ String HTMLTextFormControlElement::valueWithHardLineBreaks() const
     if (!renderer)
         return value();
 
-    RefPtr<Node> breakNode;
+    Node* breakNode = nullptr;
     unsigned breakOffset = 0;
     auto currentLineBox = InlineIterator::firstLineBoxFor(*renderer);
     if (!currentLineBox)
@@ -886,10 +883,10 @@ String HTMLTextFormControlElement::valueWithHardLineBreaks() const
     skipToNextSoftLineBreakPosition();
 
     StringBuilder result;
-    for (RefPtr<Node> node = innerText->firstChild(); node; node = NodeTraversal::next(*node, innerText.get())) {
+    for (Node* node = innerText->firstChild(); node; node = NodeTraversal::next(*node, innerText)) {
         if (is<HTMLBRElement>(*node))
             result.append(newlineCharacter);
-        else if (RefPtr textNode = dynamicDowncast<Text>(*node)) {
+        else if (auto* textNode = dynamicDowncast<Text>(*node)) {
             String data = textNode->data();
             unsigned length = data.length();
             unsigned position = 0;
@@ -926,8 +923,8 @@ HTMLTextFormControlElement* enclosingTextFormControl(const Position& position)
 String HTMLTextFormControlElement::directionForFormData() const
 {
     auto direction = [this] {
-        for (Ref element : lineageOfType<HTMLElement>(*this)) {
-            auto& value = element->attributeWithoutSynchronization(dirAttr);
+        for (auto& element : lineageOfType<HTMLElement>(*this)) {
+            auto& value = element.attributeWithoutSynchronization(dirAttr);
             if (equalLettersIgnoringASCIICase(value, "rtl"_s))
                 return TextDirection::RTL;
             if (equalLettersIgnoringASCIICase(value, "ltr"_s))
@@ -964,7 +961,7 @@ void HTMLTextFormControlElement::adjustInnerTextStyle(const Style::ComputedStyle
     textBlockStyle.setDirection(parentStyle.writingMode().computedTextDirection());
     textBlockStyle.setUnicodeBidi(parentStyle.unicodeBidi());
 
-    if (auto innerText = innerTextElement()) {
+    if (auto* innerText = innerTextElement()) {
         if (RefPtr properties = innerText->presentationalHintStyle()) {
             if (auto value = properties->propertyAsValueID(CSSPropertyID::WebkitUserModify))
                 textBlockStyle.setUserModify(fromCSSValueID<UserModify>(*value));
@@ -1009,7 +1006,7 @@ void HTMLTextFormControlElement::adjustInnerTextStyle(const Style::ComputedStyle
 void HTMLTextFormControlElement::didRecalcStyle(OptionSet<Style::Change> styleChange)
 {
     if (styleChange) {
-        if (RefPtr innerText = innerTextElement())
+        if (auto* innerText = innerTextElement())
             innerText->invalidateStyle();
     }
 }

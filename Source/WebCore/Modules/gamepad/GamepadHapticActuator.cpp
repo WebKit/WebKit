@@ -93,7 +93,7 @@ void GamepadHapticActuator::playEffect(EffectType effectType, GamepadEffectParam
         return;
     }
 
-    RefPtr document = this->document();
+    auto* document = this->document();
     if (!document || !document->isFullyActive() || document->hidden() || !m_gamepad) {
         promise->resolve<IDLEnumeration<Result>>(Result::Preempted);
         return;
@@ -125,7 +125,7 @@ void GamepadHapticActuator::playEffect(EffectType effectType, GamepadEffectParam
 void GamepadHapticActuator::reset(Ref<DeferredPromise>&& promiseMoveIn)
 {
     Ref promise = WTF::move(promiseMoveIn);
-    RefPtr document = this->document();
+    auto* document = this->document();
     if (!document || !document->isFullyActive() || document->hidden() || !m_gamepad) {
         promise->resolve<IDLEnumeration<Result>>(Result::Preempted);
         return;
@@ -175,7 +175,7 @@ void GamepadHapticActuator::stop()
 
 void GamepadHapticActuator::visibilityStateChanged()
 {
-    RefPtr document = this->document();
+    auto* document = this->document();
     if (!document || !document->hidden())
         return;
     stopEffects([] { });

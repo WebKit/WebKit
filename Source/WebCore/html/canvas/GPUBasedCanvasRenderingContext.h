@@ -36,12 +36,19 @@ class HTMLCanvasElement;
 class GPUBasedCanvasRenderingContext : public CanvasRenderingContext, public ActiveDOMObject {
     WTF_MAKE_TZONE_NON_HEAP_ALLOCATABLE(GPUBasedCanvasRenderingContext);
 public:
-    // ContextDestructionObserver.
+    // ContextDestructionObserver / ActiveDOMObject.
     void ref() const final { CanvasRenderingContext::ref(); }
     void deref() const final { CanvasRenderingContext::deref(); }
+    JSC::JSCell* gcCellForActiveDOMObject() const final;
     USING_CAN_MAKE_WEAKPTR(CanvasRenderingContext);
 
     bool delegatesDisplay() const final { return true; }
+
+    void gcClearWeakPointersBecauseCanvasDied() const final
+    {
+        CanvasRenderingContext::gcClearWeakPointersBecauseCanvasDied();
+        gcClearWeakPtrFactories<ContextDestructionObserver>(*this);
+    }
 
 protected:
     explicit GPUBasedCanvasRenderingContext(CanvasBase&, CanvasRenderingContext::Type);

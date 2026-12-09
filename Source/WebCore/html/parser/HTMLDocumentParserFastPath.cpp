@@ -146,13 +146,13 @@ NODELETE static bool isCachedPrefixMatch(const CachedSetInnerHTML& cache, std::s
 template<typename CharacterType>
 static FragmentReuseResult tryAvoidParsingByCloningExistingSubtree(std::span<const CharacterType> source, ContainerNode& destinationParent, Element& contextElement)
 {
-    Ref destinationParentDocument = destinationParent.document();
-    auto& cache = destinationParentDocument->cachedSetInnerHTML();
-    RefPtr cachedContainer = cache.cachedContainer.get();
+    auto& destinationParentDocument = destinationParent.document();
+    auto& cache = destinationParentDocument.cachedSetInnerHTML();
+    auto* cachedContainer = cache.cachedContainer.get();
     if (!cachedContainer)
         return FragmentReuseResult::CannotReuse;
     if (!isCachedSubtreeValid(*cachedContainer)) {
-        destinationParentDocument->invalidateCachedSetInnerHTML();
+        destinationParentDocument.invalidateCachedSetInnerHTML();
         return FragmentReuseResult::CannotReuse;
     }
 
@@ -168,7 +168,7 @@ static FragmentReuseResult tryAvoidParsingByCloningExistingSubtree(std::span<con
     }
 
     auto unparsedSuffix = source.subspan(cache.source.length());
-    return cloneCachedPrefixAndParseSuffix(unparsedSuffix, destinationParent, contextElement, cachedContainer.get());
+    return cloneCachedPrefixAndParseSuffix(unparsedSuffix, destinationParent, contextElement, cachedContainer);
 }
 
 template<typename CharacterType>
@@ -177,11 +177,11 @@ static FragmentReuseResult cloneCachedPrefixAndParseSuffix(std::span<const Chara
 
     ASSERT(cachedContainer->hasChildNodes());
 
-    for (RefPtr nodeToClone = cachedContainer->firstChild(); nodeToClone; nodeToClone = nodeToClone->nextSibling()) {
-        Ref<Node> clonedChild = nodeToClone->cloneNodeInternal(protect(destinationParent.document()), Node::CloningOperation::SelfWithShadowTree, nullptr);
-        if (RefPtr nodeToCloneAsContainer = dynamicDowncast<ContainerNode>(*nodeToClone))
-            nodeToCloneAsContainer->cloneSubtreeForFastParser(protect(destinationParent.document()), downcast<ContainerNode>(clonedChild), 0);
-        destinationParent.parserAppendChildIntoIsolatedTree(clonedChild.get());
+    for (auto* nodeToClone = cachedContainer->firstChild(); nodeToClone; nodeToClone = nodeToClone->nextSibling()) {
+        Node& clonedChild = nodeToClone->cloneNodeInternal(destinationParent.document(), Node::CloningOperation::SelfWithShadowTree, nullptr);
+        if (auto* nodeToCloneAsContainer = dynamicDowncast<ContainerNode>(*nodeToClone))
+            nodeToCloneAsContainer->cloneSubtreeForFastParser(destinationParent.document(), downcast<ContainerNode>(clonedChild), 0);
+        destinationParent.parserAppendChildIntoIsolatedTree(clonedChild);
     }
 
     if (unparsedSuffix.empty())
@@ -315,6 +315,7 @@ template<typename CharacterType> NODELETE static inline bool isCharAfterUnquoted
 //   may consume preloaded resources.
 template<typename CharacterType>
 class HTMLFastPathParser {
+    WTF_FORBID_HEAP_ALLOCATION;
     using CharacterSpan = std::span<const CharacterType>;
     static_assert(std::is_same_v<CharacterType, char16_t> || std::is_same_v<CharacterType, Latin1Character>);
 
@@ -354,8 +355,8 @@ public:
     NODELETE HTMLFastPathResult parseResult() const { return m_parseResult; }
 
 private:
-    const Ref<Document> m_document;
-    const Ref<ContainerNode> m_destinationParent;
+    Document& m_document;
+    ContainerNode& m_destinationParent;
 
     StringParsingBuffer<CharacterType> m_parsingBuffer;
 
@@ -400,7 +401,7 @@ private:
         struct Tag {
             using HTMLElementClass = T;
             static constexpr PermittedParents permittedParents = parents;
-            static Ref<HTMLElementClass> create(Document& document)
+            static HTMLElementClass& create(Document& document)
             {
                 return HTMLElementClass::create(document);
             }
@@ -423,7 +424,7 @@ private:
         struct ContainerTag : Tag<T, parents> {
             static constexpr bool isVoid = false;
 
-            static RefPtr<HTMLElement> parseChild(ContainerNode& parent, HTMLFastPathParser& self)
+            static HTMLElement* parseChild(ContainerNode& parent, HTMLFastPathParser& self)
             {
                 return self.parseElement<PhrasingContent::No>(parent);
             }
@@ -435,7 +436,7 @@ private:
         struct ContainsPhrasingContentTag : ContainerTag<T, parents> {
             static constexpr bool isVoid = false;
 
-            static RefPtr<HTMLElement> parseChild(ContainerNode& parent, HTMLFastPathParser& self)
+            static HTMLElement* parseChild(ContainerNode& parent, HTMLFastPathParser& self)
             {
                 return self.parseElement<PhrasingContent::Yes>(parent);
             }
@@ -445,7 +446,7 @@ private:
             static constexpr ElementName tagName = ElementNames::HTML::a;
             static constexpr std::array<CharacterType, 1> tagNameCharacters { 'a' };
 
-            static RefPtr<HTMLElement> parseChild(ContainerNode& parent, HTMLFastPathParser& self)
+            static HTMLElement* parseChild(ContainerNode& parent, HTMLFastPathParser& self)
             {
                 ASSERT(!self.m_insideOfTagA);
                 self.m_insideOfTagA = true;
@@ -459,7 +460,7 @@ private:
             static constexpr ElementName tagName = ElementNames::HTML::a;
             static constexpr std::array<CharacterType, 1> tagNameCharacters { 'a' };
 
-            static RefPtr<HTMLElement> parseChild(ContainerNode& parent, HTMLFastPathParser& self)
+            static HTMLElement* parseChild(ContainerNode& parent, HTMLFastPathParser& self)
             {
                 ASSERT(!self.m_insideOfTagA);
                 self.m_insideOfTagA = true;
@@ -473,7 +474,7 @@ private:
             static constexpr ElementName tagName = ElementNames::HTML::b;
             static constexpr std::array<CharacterType, 1> tagNameCharacters { 'b' };
 
-            NODELETE static Ref<HTMLElement> create(Document& document)
+            NODELETE static HTMLElement& create(Document& document)
             {
                 return HTMLElement::create(HTMLNames::bTag, document);
             }
@@ -503,7 +504,7 @@ private:
             static constexpr ElementName tagName = ElementNames::HTML::footer;
             static constexpr std::array<CharacterType, 6> tagNameCharacters { 'f', 'o', 'o', 't', 'e', 'r' };
 
-            NODELETE static Ref<HTMLElement> create(Document& document)
+            NODELETE static HTMLElement& create(Document& document)
             {
                 return HTMLElement::create(HTMLNames::footerTag, document);
             }
@@ -513,7 +514,7 @@ private:
             static constexpr ElementName tagName = ElementNames::HTML::i;
             static constexpr std::array<CharacterType, 1> tagNameCharacters { 'i' };
 
-            NODELETE static Ref<HTMLElement> create(Document& document)
+            NODELETE static HTMLElement& create(Document& document)
             {
                 return HTMLElement::create(HTMLNames::iTag, document);
             }
@@ -523,7 +524,7 @@ private:
             static constexpr ElementName tagName = ElementNames::HTML::input;
             static constexpr std::array<CharacterType, 5> tagNameCharacters { 'i', 'n', 'p', 'u', 't' };
 
-            static Ref<HTMLInputElement> create(Document& document)
+            static HTMLInputElement& create(Document& document)
             {
                 return HTMLInputElement::create(HTMLNames::inputTag, document, /* createdByParser */ true);
             }
@@ -533,7 +534,7 @@ private:
             static constexpr ElementName tagName = ElementNames::HTML::li;
             static constexpr std::array<CharacterType, 2> tagNameCharacters { 'l', 'i' };
 
-            static RefPtr<HTMLElement> parseChild(ContainerNode& parent, HTMLFastPathParser& self)
+            static HTMLElement* parseChild(ContainerNode& parent, HTMLFastPathParser& self)
             {
                 bool wasInsideOfTagLi = self.m_insideOfTagLi;
                 self.m_insideOfTagLi = true;
@@ -552,7 +553,7 @@ private:
             static constexpr ElementName tagName = ElementNames::HTML::option;
             static constexpr std::array<CharacterType, 6> tagNameCharacters { 'o', 'p', 't', 'i', 'o', 'n' };
 
-            NODELETE static RefPtr<HTMLElement> parseChild(ContainerNode&, HTMLFastPathParser& self)
+            NODELETE static HTMLElement* parseChild(ContainerNode&, HTMLFastPathParser& self)
             {
                 // <option> can only contain a text content.
                 return self.didFail(HTMLFastPathResult::FailedOptionWithChild, nullptr);
@@ -563,7 +564,7 @@ private:
             static constexpr ElementName tagName = ElementNames::HTML::ol;
             static constexpr std::array<CharacterType, 2> tagNameCharacters { 'o', 'l' };
 
-            static RefPtr<HTMLElement> parseChild(ContainerNode& parent, HTMLFastPathParser& self)
+            static HTMLElement* parseChild(ContainerNode& parent, HTMLFastPathParser& self)
             {
                 return self.parseSpecificElements<Li>(parent);
             }
@@ -578,7 +579,7 @@ private:
             static constexpr ElementName tagName = ElementNames::HTML::select;
             static constexpr std::array<CharacterType, 6> tagNameCharacters { 's', 'e', 'l', 'e', 'c', 't' };
 
-            static RefPtr<HTMLElement> parseChild(ContainerNode& parent, HTMLFastPathParser& self)
+            static HTMLElement* parseChild(ContainerNode& parent, HTMLFastPathParser& self)
             {
                 return self.parseSpecificElements<Option>(parent);
             }
@@ -593,7 +594,7 @@ private:
             static constexpr ElementName tagName = ElementNames::HTML::strong;
             static constexpr std::array<CharacterType, 6> tagNameCharacters { 's', 't', 'r', 'o', 'n', 'g' };
 
-            NODELETE static Ref<HTMLElement> create(Document& document)
+            NODELETE static HTMLElement& create(Document& document)
             {
                 return HTMLElement::create(HTMLNames::strongTag, document);
             }
@@ -603,7 +604,7 @@ private:
             static constexpr ElementName tagName = ElementNames::HTML::ul;
             static constexpr std::array<CharacterType, 2> tagNameCharacters { 'u', 'l' };
 
-            static RefPtr<HTMLElement> parseChild(ContainerNode& parent, HTMLFastPathParser& self)
+            static HTMLElement* parseChild(ContainerNode& parent, HTMLFastPathParser& self)
             {
                 return self.parseSpecificElements<Li>(parent);
             }
@@ -612,7 +613,7 @@ private:
 
     template<typename ParentTag> void parseCompleteInput()
     {
-        parseChildren<ParentTag>(m_destinationParent.get());
+        parseChildren<ParentTag>(m_destinationParent);
         if (m_parsingBuffer.hasCharactersRemaining()) [[unlikely]]
             didFail(HTMLFastPathResult::FailedDidntReachEndOfInput);
     }
@@ -929,7 +930,7 @@ private:
             }
             if (++m_elementDepth == Settings::defaultMaximumHTMLParserDOMTreeDepth) [[unlikely]]
                 return didFail(HTMLFastPathResult::FailedMaxDepth);
-            auto child = ParentTag::parseChild(parent, *this);
+            [[maybe_unused]] auto* child = ParentTag::parseChild(parent, *this);
             --m_elementDepth;
             if (parsingFailed())
                 return;
@@ -981,25 +982,25 @@ private:
             parent.setHasDuplicateAttribute(true);
     }
 
-    template<typename... Tags> RefPtr<HTMLElement> parseSpecificElements(ContainerNode& parent)
+    template<typename... Tags> HTMLElement* parseSpecificElements(ContainerNode& parent)
     {
         auto tagName = scanTagName();
         return parseSpecificElements<Tags...>(tagName, parent);
     }
 
-    template<void* = nullptr> NODELETE RefPtr<HTMLElement> parseSpecificElements(ElementName, ContainerNode&)
+    template<void* = nullptr> NODELETE HTMLElement* parseSpecificElements(ElementName, ContainerNode&)
     {
         return didFail(HTMLFastPathResult::FailedParsingSpecificElements, nullptr);
     }
 
-    template<typename Tag, typename... OtherTags> RefPtr<HTMLElement> parseSpecificElements(ElementName tagName, ContainerNode& parent)
+    template<typename Tag, typename... OtherTags> HTMLElement* parseSpecificElements(ElementName tagName, ContainerNode& parent)
     {
         if (tagName == Tag::tagName)
             return parseElementAfterTagName<Tag>(parent);
         return parseSpecificElements<OtherTags...>(tagName, parent);
     }
 
-    template<PhrasingContent phrasingContent> RefPtr<HTMLElement> parseElement(ContainerNode& parent)
+    template<PhrasingContent phrasingContent> HTMLElement* parseElement(ContainerNode& parent)
     {
         auto tagName = scanTagName();
 
@@ -1058,25 +1059,24 @@ private:
         return didFail(HTMLFastPathResult::FailedUnsupportedTag, nullptr);
     }
 
-    template<typename Tag> Ref<typename Tag::HTMLElementClass> parseElementAfterTagName(ContainerNode& parent)
+    template<typename Tag> typename Tag::HTMLElementClass* parseElementAfterTagName(ContainerNode& parent)
     {
         if constexpr (Tag::isVoid)
-            return parseVoidElement(Tag::create(m_document), parent);
+            return &parseVoidElement(Tag::create(m_document), parent);
         else
-            return parseContainerElement<Tag>(Tag::create(m_document), parent);
+            return &parseContainerElement<Tag>(Tag::create(m_document), parent);
     }
 
-    template<typename Tag> Ref<typename Tag::HTMLElementClass> parseContainerElement(Ref<typename Tag::HTMLElementClass>&& elementMoveIn, ContainerNode& parent)
+    template<typename Tag> typename Tag::HTMLElementClass& parseContainerElement(typename Tag::HTMLElementClass& element, ContainerNode& parent)
     {
-        Ref element = WTF::move(elementMoveIn);
         parseAttributes(element);
         if (parsingFailed())
-            return WTF::move(element);
+            return element;
         parent.parserAppendChildIntoIsolatedTree(element);
-        element->beginParsingChildren();
+        element.beginParsingChildren();
         parseChildren<Tag>(element);
         if (parsingFailed() || m_parsingBuffer.atEnd()) [[unlikely]]
-            return didFail(HTMLFastPathResult::FailedEndOfInputReachedForContainer, element);
+            return didFail<typename Tag::HTMLElementClass&>(HTMLFastPathResult::FailedEndOfInputReachedForContainer, element);
 
         // parseChildren<Tag>(element) stops after the (hopefully) closing tag's `<`
         // and fails if the the current char is not '/'.
@@ -1085,27 +1085,26 @@ private:
 
         if (!skipCharactersExactly(m_parsingBuffer, std::span { Tag::tagNameCharacters })) [[unlikely]] {
             if (!skipLettersExactlyIgnoringASCIICase(m_parsingBuffer, std::span { Tag::tagNameCharacters })) [[unlikely]]
-                return didFail(HTMLFastPathResult::FailedEndTagNameMismatch, element);
+                return didFail<typename Tag::HTMLElementClass&>(HTMLFastPathResult::FailedEndTagNameMismatch, element);
         }
         skipWhile<isASCIIWhitespace>(m_parsingBuffer);
 
         if (m_parsingBuffer.atEnd() || m_parsingBuffer.consume() != '>') [[unlikely]]
-            return didFail(HTMLFastPathResult::FailedUnexpectedTagNameCloseState, element);
+            return didFail<typename Tag::HTMLElementClass&>(HTMLFastPathResult::FailedUnexpectedTagNameCloseState, element);
 
-        element->finishParsingChildren();
-        return WTF::move(element);
+        element.finishParsingChildren();
+        return element;
     }
 
-    template<typename HTMLElementType> Ref<HTMLElementType> parseVoidElement(Ref<HTMLElementType>&& elementMoveIn, ContainerNode& parent)
+    template<typename HTMLElementType> HTMLElementType& parseVoidElement(HTMLElementType& element, ContainerNode& parent)
     {
-        Ref element = WTF::move(elementMoveIn);
         parseAttributes(element);
         if (parsingFailed())
-            return WTF::move(element);
+            return element;
         parent.parserAppendChildIntoIsolatedTree(element);
-        element->beginParsingChildren();
-        element->finishParsingChildren();
-        return WTF::move(element);
+        element.beginParsingChildren();
+        element.finishParsingChildren();
+        return element;
     }
 };
 

@@ -165,7 +165,7 @@ void SpeechSynthesis::startSpeakingImmediately(SpeechSynthesisUtterance& utteran
 
 void SpeechSynthesis::startSpeakingOrWaitUntilMediaCanStart(SpeechSynthesisUtterance& utterance)
 {
-    RefPtr document = dynamicDowncast<Document>(scriptExecutionContext());
+    auto* document = dynamicDowncast<Document>(scriptExecutionContext());
     RefPtr page = document ? document->page() : nullptr;
     if (!page || page->canStartMedia()) {
         startSpeakingImmediately(utterance);
@@ -183,7 +183,7 @@ void SpeechSynthesis::stopWaitingUntilMediaCanStart()
         return;
 
     m_isWaitingUntilMediaCanStart = false;
-    if (RefPtr document = dynamicDowncast<Document>(scriptExecutionContext()))
+    if (auto* document = dynamicDowncast<Document>(scriptExecutionContext()))
         document->removeMediaCanStartListener(*this);
 }
 

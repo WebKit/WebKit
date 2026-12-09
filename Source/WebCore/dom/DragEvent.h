@@ -25,33 +25,39 @@
 
 #pragma once
 
+#include "DataTransfer.h"
+#include "GCPersistent.h"
 #include "MouseEvent.h"
 #include "MouseEventInit.h"
 
 namespace WebCore {
 
-class DataTransfer;
-
 enum class SyntheticClickType : uint8_t;
 
 struct DragEventInit : public MouseEventInit {
-    RefPtr<DataTransfer> dataTransfer;
+    GCPersistent<DataTransfer> dataTransfer;
 };
 
 class DragEvent final : public MouseEvent {
-    WTF_MAKE_TZONE_ALLOCATED(DragEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(DragEvent);
 public:
     using Init = DragEventInit;
 
-    NODELETE static Ref<DragEvent> create(const AtomString& eventType, Init&&);
-    NODELETE static Ref<DragEvent> createForBindings();
-    NODELETE static Ref<DragEvent> create(const AtomString& type, CanBubble, IsCancelable, IsComposed, MonotonicTime timestamp, RefPtr<WindowProxy>&&, int detail,
+    NODELETE static DragEvent& create(const AtomString& eventType, Init&&);
+    NODELETE static DragEvent& createForBindings();
+    NODELETE static DragEvent& create(const AtomString& type, CanBubble, IsCancelable, IsComposed, MonotonicTime timestamp, RefPtr<WindowProxy>&&, int detail,
         const IntPoint& screenLocation, const IntPoint& windowLocation, double movementX, double movementY, OptionSet<Modifier>, MouseButton, unsigned short buttons,
         RefPtr<EventTarget>&& relatedTarget, double force, SyntheticClickType, DataTransfer* = nullptr, IsSimulated = IsSimulated::No, IsTrusted = IsTrusted::Yes);
 
     virtual ~DragEvent();
 
     DataTransfer* dataTransfer() const LIFETIME_BOUND { return m_dataTransfer.get(); }
+
+    template<typename Visitor> void visitGCMembers(Visitor& visitor) const
+    {
+        MouseEvent::visitGCMembers(visitor);
+        m_dataTransfer.visit(visitor, *this);
+    }
 
 private:
     DragEvent(const AtomString& eventType, Init&&);
@@ -60,7 +66,7 @@ private:
         RefPtr<EventTarget>&& relatedTarget, double force, SyntheticClickType, DataTransfer*, IsSimulated, IsTrusted);
     DragEvent();
 
-    const RefPtr<DataTransfer> m_dataTransfer;
+    GCMember<DataTransfer> m_dataTransfer;
 };
 
 } // namespace WebCore

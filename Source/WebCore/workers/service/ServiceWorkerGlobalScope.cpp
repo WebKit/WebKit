@@ -176,9 +176,20 @@ Ref<ServiceWorkerThread> ServiceWorkerGlobalScope::thread()
 
 void ServiceWorkerGlobalScope::prepareForDestruction()
 {
-    // Make sure we destroy fetch events objects before the VM goes away, since their
-    // destructor may access the VM.
+    // Make sure we release the events before the VM goes away: they are garbage collected, and the
+    for (auto& event : m_extendedEvents)
+        event->dropExtendLifetimeHandlerForTeardown();
     m_extendedEvents.clear();
+    if (auto* pushEvent = m_pushEvent.get()) {
+        m_pushEvent = nullptr;
+        pushEvent->dropExtendLifetimeHandlerForTeardown();
+    }
+#if ENABLE(DECLARATIVE_WEB_PUSH)
+    if (auto* declarativePushEvent = m_declarativePushEvent.get()) {
+        m_declarativePushEvent = nullptr;
+        declarativePushEvent->dropExtendLifetimeHandlerForTeardown();
+    }
+#endif
 
     auto ongoingFetchTasks = std::exchange(m_ongoingFetchTasks, { });
     for (auto& task : borrow(ongoingFetchTasks).values())
@@ -295,7 +306,7 @@ void ServiceWorkerGlobalScope::addFetchEvent(FetchKey key, FetchEvent& event)
 
     bool isHandled = WTF::switchOn(iterator->value.navigationPreload, [] (std::nullptr_t) {
         return false;
-    }, [] (Ref<FetchEvent>&) {
+    }, [](GCPersistent<FetchEvent>&) {
         ASSERT_NOT_REACHED();
         return false;
     }, [&event] (UniqueRef<ResourceResponse>& response) {
@@ -309,7 +320,7 @@ void ServiceWorkerGlobalScope::addFetchEvent(FetchKey key, FetchEvent& event)
     if (isHandled)
         iterator->value.navigationPreload = nullptr;
     else
-        iterator->value.navigationPreload = Ref { event };
+        iterator->value.navigationPreload = GCPersistent { event };
 }
 
 void ServiceWorkerGlobalScope::removeFetchTask(FetchKey key)
@@ -335,19 +346,19 @@ bool ServiceWorkerGlobalScope::hasFetchTask() const
 
 void ServiceWorkerGlobalScope::navigationPreloadFailed(FetchKey key, ResourceError&& error)
 {
-    RefPtr<FetchEvent> event;
+    FetchEvent* event = nullptr;
     {
         Borrow ongoingFetchTasks { m_ongoingFetchTasks };
         auto iterator = ongoingFetchTasks->find(key);
         if (iterator == ongoingFetchTasks->end())
             return;
 
-        if (!std::holds_alternative<Ref<FetchEvent>>(iterator->value.navigationPreload)) {
+        if (!std::holds_alternative<GCPersistent<FetchEvent>>(iterator->value.navigationPreload)) {
             iterator->value.navigationPreload = makeUniqueRef<ResourceError>(WTF::move(error));
             return;
         }
 
-        event = WTF::move(std::get<Ref<FetchEvent>>(iterator->value.navigationPreload));
+        event = std::get<GCPersistent<FetchEvent>>(iterator->value.navigationPreload).get();
         iterator->value.navigationPreload = nullptr;
     }
     event->navigationPreloadFailed(WTF::move(error));
@@ -355,19 +366,19 @@ void ServiceWorkerGlobalScope::navigationPreloadFailed(FetchKey key, ResourceErr
 
 void ServiceWorkerGlobalScope::navigationPreloadIsReady(FetchKey key, ResourceResponse&& response)
 {
-    RefPtr<FetchEvent> event;
+    FetchEvent* event = nullptr;
     {
         Borrow ongoingFetchTasks { m_ongoingFetchTasks };
         auto iterator = ongoingFetchTasks->find(key);
         if (iterator == ongoingFetchTasks->end())
             return;
 
-        if (!std::holds_alternative<Ref<FetchEvent>>(iterator->value.navigationPreload)) {
+        if (!std::holds_alternative<GCPersistent<FetchEvent>>(iterator->value.navigationPreload)) {
             iterator->value.navigationPreload = makeUniqueRef<ResourceResponse>(WTF::move(response));
             return;
         }
 
-        event = WTF::move(std::get<Ref<FetchEvent>>(iterator->value.navigationPreload));
+        event = std::get<GCPersistent<FetchEvent>>(iterator->value.navigationPreload).get();
         iterator->value.navigationPreload = nullptr;
     }
     event->navigationPreloadIsReady(WTF::move(response));

@@ -100,7 +100,7 @@ NODELETE static bool isSupportedLockType(ScreenOrientationLockType lockType)
 void ScreenOrientation::lock(LockType lockType, Ref<DeferredPromise>&& promiseMoveIn)
 {
     Ref promise = WTF::move(promiseMoveIn);
-    RefPtr document = this->document();
+    auto* document = this->document();
     if (!document || !document->isFullyActive()) {
         promise->reject(Exception { ExceptionCode::InvalidStateError, "Document is not fully active."_s });
         return;
@@ -160,7 +160,7 @@ void ScreenOrientation::lock(LockType lockType, Ref<DeferredPromise>&& promiseMo
 
 ExceptionOr<void> ScreenOrientation::unlock()
 {
-    RefPtr document = this->document();
+    auto* document = this->document();
     if (!document || !document->isFullyActive())
         return Exception { ExceptionCode::InvalidStateError, "Document is not fully active."_s };
 
@@ -218,7 +218,7 @@ uint16_t ScreenOrientation::angle() const
 
 void ScreenOrientation::visibilityStateChanged()
 {
-    RefPtr document = this->document();
+    auto* document = this->document();
     if (!document)
         return;
     RefPtr manager = this->manager();
@@ -233,7 +233,7 @@ void ScreenOrientation::visibilityStateChanged()
 
 bool ScreenOrientation::shouldListenForChangeNotification() const
 {
-    RefPtr document = this->document();
+    auto* document = this->document();
     if (!document || !document->frame())
         return false;
     return document->visibilityState() == VisibilityState::Visible;

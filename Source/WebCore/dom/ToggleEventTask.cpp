@@ -43,7 +43,7 @@ void ToggleEventTask::queue(ToggleState oldState, ToggleState newState, Element*
     if (m_data)
         oldState = m_data->oldState;
 
-    RefPtr element = m_element.get();
+    auto* element = m_element.get();
     if (!element)
         return;
 

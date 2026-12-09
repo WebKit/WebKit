@@ -32,15 +32,15 @@ namespace WebCore {
 class SpeechRecognitionResultList;
 
 class SpeechRecognitionEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(SpeechRecognitionEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(SpeechRecognitionEvent);
 public:
     struct Init : EventInit {
         uint32_t resultIndex;
         Ref<SpeechRecognitionResultList> results;
     };
 
-    NODELETE static Ref<SpeechRecognitionEvent> create(const AtomString&, Init&&, IsTrusted = IsTrusted::No);
-    NODELETE static Ref<SpeechRecognitionEvent> create(const AtomString&, uint32_t resultIndex, RefPtr<SpeechRecognitionResultList>&&);
+    NODELETE static SpeechRecognitionEvent& create(const AtomString&, Init&&, IsTrusted = IsTrusted::No);
+    NODELETE static SpeechRecognitionEvent& create(const AtomString&, uint32_t resultIndex, RefPtr<SpeechRecognitionResultList>&&);
 
     virtual ~SpeechRecognitionEvent();
 

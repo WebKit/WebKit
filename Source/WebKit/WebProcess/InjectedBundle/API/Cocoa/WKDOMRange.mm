@@ -52,7 +52,7 @@
 
 - (id)initWithDocument:(WKDOMDocument *)document
 {
-    return [self _initWithImpl:WebCore::Range::create(*protect(WebKit::toWebCoreDocument(document))).ptr()];
+    return [self _initWithImpl:&WebCore::Range::create(*WebKit::toWebCoreDocument(document))];
 }
 
 - (void)dealloc
@@ -67,79 +67,79 @@
 {
     if (!node)
         return;
-    protect(*_impl)->setStart(*WebKit::toWebCoreNode(node), offset);
+    _impl->setStart(*WebKit::toWebCoreNode(node), offset);
 }
 
 - (void)setEnd:(WKDOMNode *)node offset:(int)offset
 {
     if (!node)
         return;
-    protect(*_impl)->setEnd(*WebKit::toWebCoreNode(node), offset);
+    _impl->setEnd(*WebKit::toWebCoreNode(node), offset);
 }
 
 - (void)collapse:(BOOL)toStart
 {
-    protect(*_impl)->collapse(toStart);
+    _impl->collapse(toStart);
 }
 
 - (void)selectNode:(WKDOMNode *)node
 {
     if (!node)
         return;
-    protect(*_impl)->selectNode(*protect(WebKit::toWebCoreNode(node)));
+    _impl->selectNode(*WebKit::toWebCoreNode(node));
 }
 
 - (void)selectNodeContents:(WKDOMNode *)node
 {
     if (!node)
         return;
-    protect(*_impl)->selectNodeContents(*protect(WebKit::toWebCoreNode(node)));
+    _impl->selectNodeContents(*WebKit::toWebCoreNode(node));
 }
 
 - (WKDOMNode *)startContainer
 {
-    return WebKit::toWKDOMNode(protect(protect(*_impl)->startContainer()).ptr());
+    return WebKit::toWKDOMNode(&_impl->startContainer());
 }
 
 - (NSInteger)startOffset
 {
-    return protect(*_impl)->startOffset();
+    return _impl->startOffset();
 }
 
 - (WKDOMNode *)endContainer
 {
-    return WebKit::toWKDOMNode(protect(protect(*_impl)->endContainer()).ptr());
+    return WebKit::toWKDOMNode(&_impl->endContainer());
 }
 
 - (NSInteger)endOffset
 {
-    return protect(*_impl)->endOffset();
+    return _impl->endOffset();
 }
 
 - (NSString *)text
 {
-    auto range = makeSimpleRange(protect(*_impl));
-    protect(range.start.document())->updateLayout();
+    auto range = makeSimpleRange(*_impl);
+    range.start.document().updateLayout();
     return plainText(range).createNSString().autorelease();
 }
 
 - (BOOL)isCollapsed
 {
-    return protect(*_impl)->collapsed();
+    return _impl->collapsed();
 }
 
 - (NSArray *)textRects
 {
-    auto range = makeSimpleRange(protect(*_impl));
-    protect(range.start.document())->updateLayout(WebCore::LayoutOptions::IgnorePendingStylesheets);
+    auto range = makeSimpleRange(*_impl);
+    range.start.document().updateLayout(WebCore::LayoutOptions::IgnorePendingStylesheets);
     return createNSArray(WebCore::RenderObject::absoluteTextRects(range)).autorelease();
 }
 
 - (WKDOMRange *)rangeByExpandingToWordBoundaryByCharacters:(NSUInteger)characters inDirection:(WKDOMRangeDirection)direction
 {
-    auto range = makeSimpleRange(protect(*_impl));
+    auto range = makeSimpleRange(*_impl);
     auto newRange = rangeExpandedByCharactersInDirectionAtWordBoundary(makeDeprecatedLegacyPosition(direction == WKDOMRangeDirectionForward ? range.end : range.start), characters, direction == WKDOMRangeDirectionForward ? WebCore::SelectionDirection::Forward : WebCore::SelectionDirection::Backward);
-    return adoptNS([[WKDOMRange alloc] _initWithImpl:createLiveRange(newRange).get()]).autorelease();
+    return adoptNS([[WKDOMRange alloc] _initWithImpl:createLiveRange(newRange)]).autorelease();
 }
 
 @end
@@ -148,7 +148,7 @@
 
 - (WKBundleRangeHandleRef)_copyBundleRangeHandleRef
 {
-    auto rangeHandle = WebKit::InjectedBundleRangeHandle::getOrCreate(protect(*_impl).ptr());
+    auto rangeHandle = WebKit::InjectedBundleRangeHandle::getOrCreate(_impl.get());
     return toAPILeakingRef(WTF::move(rangeHandle));
 }
 

@@ -28,8 +28,7 @@
 [
     ActiveDOMObject,
     Conditional=VIDEO,
-    GenerateIsReachable,
-    GenerateAddOpaqueRoot,
+    GCAllocated,
     Exposed=Window
 ] interface VideoTrackList : EventTarget {
     readonly attribute unsigned long length;

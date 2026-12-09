@@ -69,7 +69,7 @@ ThreadableLoaderOptions::ThreadableLoaderOptions(const ResourceLoaderOptions& ba
 
 RefPtr<ThreadableLoader> ThreadableLoader::create(ScriptExecutionContext& context, ThreadableLoaderClient& client, ResourceRequest&& request, const ThreadableLoaderOptions& options, String&& referrer, String&& taskMode)
 {
-    RefPtr document = [&] {
+    auto* document = [&] {
         if (auto* globalScope = dynamicDowncast<WorkletGlobalScope>(context))
             return globalScope->responsibleDocument();
         return dynamicDowncast<Document>(context);

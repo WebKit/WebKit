@@ -41,30 +41,33 @@ Ref<DOMParser> DOMParser::create(Document& contextDocument)
     return adoptRef(*new DOMParser(contextDocument));
 }
 
-ExceptionOr<Ref<Document>> DOMParser::parseFromString(Variant<Ref<TrustedHTML>, String>&& string, const AtomString& contentType)
+ExceptionOr<Document&> DOMParser::parseFromString(Variant<Ref<TrustedHTML>, String>&& string, const AtomString& contentType)
 {
-    Ref contextDocument = *m_contextDocument;
-    auto stringValueHolder = trustedTypeCompliantString(protect(contextDocument->contextDocument()), WTF::move(string), "DOMParser parseFromString"_s);
+    auto* rawContextDocument = m_contextDocument.get();
+    if (!rawContextDocument)
+        return Exception { ExceptionCode::InvalidStateError };
+    auto& contextDocument = *rawContextDocument;
+    auto stringValueHolder = trustedTypeCompliantString(contextDocument.contextDocument(), WTF::move(string), "DOMParser parseFromString"_s);
 
     if (stringValueHolder.hasException())
         return stringValueHolder.releaseException();
 
-    RefPtr<Document> document;
+    Document* document = nullptr;
     if (contentType == textHTMLContentTypeAtom())
-        document = HTMLDocument::create(contextDocument, URL { }, contextDocument->securityOriginPolicy());
+        document = &HTMLDocument::create(contextDocument, URL { }, contextDocument.securityOriginPolicy());
     else if (contentType == applicationXHTMLContentTypeAtom())
-        document = XMLDocument::createXHTML(contextDocument, URL { }, contextDocument->securityOriginPolicy());
+        document = &XMLDocument::createXHTML(contextDocument, URL { }, contextDocument.securityOriginPolicy());
     else if (contentType == imageSVGContentTypeAtom())
-        document = SVGDocument::create(contextDocument, URL { }, contextDocument->securityOriginPolicy());
+        document = &SVGDocument::create(contextDocument, URL { }, contextDocument.securityOriginPolicy());
     else if (contentType == textXMLContentTypeAtom() || contentType == applicationXMLContentTypeAtom()) {
-        document = XMLDocument::create(contextDocument, URL { }, contextDocument->securityOriginPolicy());
+        document = &XMLDocument::create(contextDocument, URL { }, contextDocument.securityOriginPolicy());
         document->overrideMIMEType(contentType);
     } else
         return Exception { ExceptionCode::TypeError };
 
-    document->setURL(URL { contextDocument->url() });
+    document->setURL(URL { contextDocument.url() });
     document->setMarkupUnsafe(stringValueHolder.releaseReturnValue(), { });
-    return document.releaseNonNull();
+    return *document;
 }
 
 } // namespace WebCore

@@ -23,6 +23,7 @@
 #include <WebCore/BoxExtents.h>
 #include <WebCore/CSSUnits.h>
 #include <WebCore/FrameDestructionObserver.h>
+#include <WebCore/GCPersistent.h>
 #include <WebCore/IntSize.h>
 #include <wtf/Forward.h>
 #include <wtf/HashMap.h>
@@ -125,7 +126,7 @@ private:
 
     Vector<IntRect> m_pageRects;
     std::optional<PrintBox> m_cssPrintBox;
-    std::unique_ptr<HashMap<String, Ref<Element>>> m_linkedDestinations;
+    std::unique_ptr<HashMap<String, GCPersistent<Element>>> m_linkedDestinations;
     // Used to prevent misuses of begin() and end() (e.g., call end without begin).
     bool m_isPrinting { false };
 };

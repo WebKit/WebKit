@@ -94,7 +94,7 @@ void NavigatorBeacon::logError(const ResourceError& error)
     if (!frame)
         return;
 
-    RefPtr document = frame->document();
+    auto* document = frame->document();
     if (!document)
         return;
 

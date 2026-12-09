@@ -26,6 +26,7 @@
 #pragma once
 
 #include "Color.h"
+#include "GCWeak.h"
 #include "LayoutRect.h"
 #include "PageOverlay.h"
 #include <wtf/OptionSet.h>
@@ -92,7 +93,7 @@ private:
 
     NODELETE bool shouldUsePageOverlayToPaintSelection(const RenderElement&);
 
-    static RefPtr<LocalFrame> rootFrameForHost(const WeakPtr<HTMLElement, WeakPtrImplWithEventTargetData>&);
+    static RefPtr<LocalFrame> rootFrameForHost(const GCWeak<HTMLElement, WeakPtrImplWithEventTargetData>&);
     void updateOverlays();
     RefPtr<PageOverlay> overlayForRootFrame(const LocalFrame*) const;
     void clearSelectionState();
@@ -115,16 +116,16 @@ private:
     bool platformHandleMouseEvent(const PageOverlay&, const PlatformMouseEvent&);
 
     WeakRef<Page> m_page;
-    WeakPtr<HTMLElement, WeakPtrImplWithEventTargetData> m_hostElementForSelection;
+    GCWeak<HTMLElement, WeakPtrImplWithEventTargetData> m_hostElementForSelection;
     Vector<FloatQuad> m_selectionQuads;
     LayoutRect m_selectionClipRect;
     Color m_selectionBackgroundColor { Color::transparentBlack };
 
 #if PLATFORM(MAC)
-    using ContainerAndHighlight = std::pair<WeakPtr<HTMLElement, WeakPtrImplWithEventTargetData>, Ref<DataDetectorHighlight>>;
+    using ContainerAndHighlight = std::pair<GCWeak<HTMLElement, WeakPtrImplWithEventTargetData>, Ref<DataDetectorHighlight>>;
     Vector<ContainerAndHighlight> m_dataDetectorContainersAndHighlights;
     RefPtr<DataDetectorHighlight> m_activeDataDetectorHighlight;
-    WeakPtr<HTMLElement, WeakPtrImplWithEventTargetData> m_hostElementForDataDetectors;
+    GCWeak<HTMLElement, WeakPtrImplWithEventTargetData> m_hostElementForDataDetectors;
 #endif
 };
 

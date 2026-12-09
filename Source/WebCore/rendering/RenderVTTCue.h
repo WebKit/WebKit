@@ -30,6 +30,7 @@
 
 #include "FloatPoint.h"
 #include "FloatRect.h"
+#include "GCWeak.h"
 #include "InlineIteratorInlineBox.h"
 #include "RenderBlockFlow.h"
 
@@ -71,7 +72,7 @@ private:
     NODELETE RenderBoxModelObject* cueBox() const;
     static FloatRect unroundedAbsoluteBoundingBoxRect(const RenderBoxModelObject&);
 
-    WeakPtr<VTTCue, WeakPtrImplWithEventTargetData> m_cue;
+    GCWeak<VTTCue, WeakPtrImplWithEventTargetData> m_cue;
     FloatPoint m_fallbackPosition;
 };
 

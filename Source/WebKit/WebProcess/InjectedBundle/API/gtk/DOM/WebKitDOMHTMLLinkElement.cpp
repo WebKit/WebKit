@@ -449,8 +449,8 @@ WebKitDOMDOMTokenList* webkit_dom_html_link_element_get_sizes(WebKitDOMHTMLLinkE
     WebCore::JSMainThreadNullState state;
     g_return_val_if_fail(WEBKIT_DOM_IS_HTML_LINK_ELEMENT(self), 0);
     WebCore::HTMLLinkElement* item = WebKit::core(self);
-    RefPtr<WebCore::DOMTokenList> gobjectResult = WTF::getPtr(item->sizes());
-    return WebKit::kit(gobjectResult.get());
+    WebCore::DOMTokenList* gobjectResult = WTF::getPtr(item->sizes());
+    return WebKit::kit(gobjectResult);
 }
 
 gchar* webkit_dom_html_link_element_get_target(WebKitDOMHTMLLinkElement* self)

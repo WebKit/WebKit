@@ -151,7 +151,7 @@ private:
         explicit operator bool() const { return resource || legacyResource; }
     };
     ReferencedSVGResource referencedSVGResource(const RenderElement&) const;
-    RefPtr<SVGSVGElement> svgImageRootElement(const RenderElement&) const;
+    SVGSVGElement* svgImageRootElement(const RenderElement&) const;
     CheckedPtr<LegacyRenderSVGResourceContainer> uncheckedRenderSVGResource(TreeScope&, const AtomString& fragment) const;
     CheckedPtr<LegacyRenderSVGResourceContainer> uncheckedRenderSVGResource(const RenderElement*) const;
     CheckedPtr<LegacyRenderSVGResourceContainer> legacyRenderSVGResource(const RenderElement*) const;

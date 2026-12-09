@@ -144,7 +144,7 @@ void WebTransportSession::didUpdateMaxDatagramSize(uint32_t maxDatagramSize)
 Ref<WebCore::WebTransportSessionInitializationPromise> WebTransportSession::initialize(WebCore::ScriptExecutionContext& context, const URL& url, const WebCore::WebTransportOptions& options, const Vector<KeyValuePair<String, String>>& additionalHeaders, const WebCore::ClientOrigin& origin)
 {
     std::optional<TextPosition> sourcePosition;
-    if (RefPtr document = dynamicDowncast<WebCore::Document>(context))
+    if (auto* document = dynamicDowncast<WebCore::Document>(context))
         sourcePosition = document->currentParserSourcePosition();
     if (CheckedPtr csp = context.contentSecurityPolicy(); !csp || !csp->allowConnectToSource(url, WTF::move(sourcePosition)))
         return WebCore::WebTransportSessionInitializationPromise::createAndReject();

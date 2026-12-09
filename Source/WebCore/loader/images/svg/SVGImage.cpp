@@ -34,6 +34,7 @@
 #include "DOMParser.h"
 #include "DocumentInlines.h"
 #include "DocumentPage.h"
+#include "GCWeak.h"
 #include "ImageBuffer.h"
 #include "ImageObserver.h"
 #include "IntRect.h"
@@ -94,13 +95,13 @@ Page* SVGImage::defaultInstancePage() const
     return m_instances->defaultInstance() ? m_instances->defaultInstance()->page() : nullptr;
 }
 
-RefPtr<SVGSVGElement> SVGImage::defaultInstanceRootElement() const
+SVGSVGElement* SVGImage::defaultInstanceRootElement() const
 {
     RefPtr instance = m_instances->defaultInstance();
     return instance ? instance->rootElement() : nullptr;
 }
 
-RefPtr<SVGSVGElement> SVGImage::rootElement(const ImageDrawDescriptor& descriptor)
+SVGSVGElement* SVGImage::rootElement(const ImageDrawDescriptor& descriptor)
 {
     DrawScope drawScope(*this);
     RefPtr instance = instanceForDraw(descriptor);
@@ -131,20 +132,20 @@ void SVGImage::scheduleRenderingUpdateIfNeeded()
 
 bool SVGImage::renderingTaintsOrigin() const
 {
-    RefPtr rootElement = defaultInstanceRootElement();
+    auto* rootElement = defaultInstanceRootElement();
     if (!rootElement)
         return false;
 
     // FIXME: Once foreignObject elements within SVG images are updated to not leak cross-origin data
     // (e.g., visited links, spellcheck) we can remove the SVGForeignObjectElement check here and
     // research if we can remove the Image::renderingTaintsOrigin mechanism entirely.
-    for (Ref element : descendantsOfType<SVGElement>(*rootElement)) {
-        if (is<SVGForeignObjectElement>(element.get()))
+    for (auto& element : descendantsOfType<SVGElement>(*rootElement)) {
+        if (is<SVGForeignObjectElement>(element))
             return true;
-        if (RefPtr svgImage = dynamicDowncast<SVGImageElement>(element.get())) {
+        if (auto* svgImage = dynamicDowncast<SVGImageElement>(element)) {
             if (svgImage->renderingTaintsOrigin())
                 return true;
-        } else if (RefPtr svgFEImage = dynamicDowncast<SVGFEImageElement>(element.get())) {
+        } else if (auto* svgFEImage = dynamicDowncast<SVGFEImageElement>(element)) {
             if (svgFEImage->renderingTaintsOrigin())
                 return true;
         }
@@ -300,7 +301,7 @@ bool SVGImage::hasSomethingToDraw() const
 
 RenderReplaced* SVGImage::defaultInstanceEmbeddedSVGRoot() const
 {
-    RefPtr rootElement = defaultInstanceRootElement();
+    auto* rootElement = defaultInstanceRootElement();
     return rootElement ? downcast<RenderReplaced>(rootElement->renderer()) : nullptr;
 }
 
@@ -312,7 +313,7 @@ LocalFrameView* SVGImage::defaultInstanceFrameView() const
 
 NaturalDimensions SVGImage::unorientedNaturalDimensions(const ImageRenditionOptions& rendition) const
 {
-    RefPtr rootElement = defaultInstanceRootElement();
+    auto* rootElement = defaultInstanceRootElement();
     if (!rootElement)
         return NaturalDimensions::none();
 
@@ -327,7 +328,7 @@ void SVGImage::dump(TextStream& ts) const
 {
     Image::dump(ts);
 
-    RefPtr rootElement = defaultInstanceRootElement();
+    auto* rootElement = defaultInstanceRootElement();
     if (!rootElement)
         return;
 
@@ -407,8 +408,8 @@ void SVGImage::didCreateInstance(SVGImageInstance& instance)
 {
     // Animate the new instance together with the others.
     if (RefPtr defaultInstance = m_instances->defaultInstance()) {
-        if (RefPtr defaultRootElement = defaultInstance->rootElement(); defaultRootElement && defaultRootElement->animationsPaused()) {
-            if (RefPtr rootElement = instance.rootElement())
+        if (auto* defaultRootElement = defaultInstance->rootElement(); defaultRootElement && defaultRootElement->animationsPaused()) {
+            if (auto* rootElement = instance.rootElement())
                 rootElement->pauseAnimations();
         }
         instance.copyAnimationTimes(*defaultInstance);
@@ -476,8 +477,8 @@ void SVGImage::subresourcesAreFinished(Document* embedderDocument, CompletionHan
     ASSERT(defaultInstanceRootElement());
     if (embedderDocument)
         embedderDocument->incrementLoadEventDelayCount();
-    protect(protect(defaultInstancePage())->localTopDocument())->whenWindowLoadEventOrDestroyed([embedderDocument = WeakPtr { embedderDocument }, completionHandler = WTF::move(completionHandler)] mutable {
-        if (RefPtr document = embedderDocument.get())
+    protect(defaultInstancePage())->localTopDocument()->whenWindowLoadEventOrDestroyed([embedderDocument = GCWeak { embedderDocument }, completionHandler = WTF::move(completionHandler)] mutable {
+        if (auto* document = embedderDocument.get())
             document->decrementLoadEventDelayCount();
         completionHandler();
     });
@@ -499,14 +500,14 @@ void SVGImage::tryCreateFromData(std::span<const uint8_t> data, CompletionHandle
 
 bool SVGImage::isDataDecodable(const Settings& settings, std::span<const uint8_t> data)
 {
-    Ref document = Document::create(settings, aboutBlankURL());
-    Ref domParser = DOMParser::create(document.get());
+    auto& document = Document::create(settings, aboutBlankURL());
+    Ref domParser = DOMParser::create(document);
     auto parseResult = domParser->parseFromString(String::fromUTF8(data), imageSVGContentTypeAtom());
     if (parseResult.hasException())
         return false;
 
-    Ref result = parseResult.returnValue();
-    return result->hasSVGRootNode();
+    auto& result = parseResult.returnValue();
+    return result.hasSVGRootNode();
 }
 
 } // namespace WebCore

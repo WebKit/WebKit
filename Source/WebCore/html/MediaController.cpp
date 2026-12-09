@@ -68,37 +68,37 @@ MediaController::MediaController(ScriptExecutionContext& context)
 
 MediaController::~MediaController() = default;
 
-void MediaController::forEachElement(NOESCAPE const Function<void(Ref<HTMLMediaElement>&&)>& func) const
+void MediaController::forEachElement(NOESCAPE const Function<void(HTMLMediaElement*)>& func) const
 {
     for (auto& element : m_mediaElements) {
-        if (RefPtr protectedElement = element.get())
-            func(protectedElement.releaseNonNull());
+        if (auto* protectedElement = element.get())
+            func(protectedElement);
     }
 }
 
-bool MediaController::anyElement(NOESCAPE const Function<bool(Ref<HTMLMediaElement>&&)>& func) const
+bool MediaController::anyElement(NOESCAPE const Function<bool(HTMLMediaElement*)>& func) const
 {
     for (auto& element : m_mediaElements) {
-        RefPtr protectedElement = element.get();
+        auto* protectedElement = element.get();
         if (!protectedElement)
             continue;
 
-        if (func(protectedElement.releaseNonNull()))
+        if (func(protectedElement))
             return true;
     }
     return false;
 }
 
-bool MediaController::everyElement(NOESCAPE const Function<bool(Ref<HTMLMediaElement>&&)>& func) const
+bool MediaController::everyElement(NOESCAPE const Function<bool(HTMLMediaElement*)>& func) const
 {
     bool isNonEmpty = false;
     for (auto& element : m_mediaElements) {
-        RefPtr protectedElement = element.get();
+        auto* protectedElement = element.get();
         if (!protectedElement)
             continue;
 
         isNonEmpty = true;
-        if (!func(protectedElement.releaseNonNull()))
+        if (!func(protectedElement))
             return false;
     }
     return isNonEmpty;
@@ -123,6 +123,13 @@ void MediaController::removeMediaElement(HTMLMediaElement& element)
     m_mediaElements.removeFirst(&element);
 }
 
+void MediaController::removeMediaElementsClearedByGC()
+{
+    m_mediaElements.removeAllMatching([](auto& element) {
+        return !element;
+    });
+}
+
 Ref<TimeRanges> MediaController::buffered() const
 {
     if (m_mediaElements.isEmpty())
@@ -132,8 +139,8 @@ Ref<TimeRanges> MediaController::buffered() const
     // the intersection of the ranges of the media resources of the mediagroup elements that the
     // user agent has buffered, at the time the attribute is evaluated.
     Ref<TimeRanges> bufferedRanges = TimeRanges::create(-std::numeric_limits<double>::infinity(), std::numeric_limits<double>::infinity());
-    forEachElement([&] (Ref<HTMLMediaElement>&& element) {
-        bufferedRanges->intersectWith(Ref { WTF::move(element) }->buffered());
+    forEachElement([&](HTMLMediaElement* element) {
+        bufferedRanges->intersectWith(element->buffered());
     });
     return bufferedRanges;
 }
@@ -147,8 +154,8 @@ Ref<TimeRanges> MediaController::seekable() const
     // the intersection of the ranges of the media resources of the mediagroup elements that the
     // user agent is able to seek to, at the time the attribute is evaluated.
     Ref<TimeRanges> seekableRanges = TimeRanges::create(-std::numeric_limits<double>::infinity(), std::numeric_limits<double>::infinity());
-    forEachElement([&] (Ref<HTMLMediaElement>&& element) {
-        seekableRanges->intersectWith(Ref { WTF::move(element) }->seekable());
+    forEachElement([&](HTMLMediaElement* element) {
+        seekableRanges->intersectWith(element->seekable());
     });
     return seekableRanges;
 }
@@ -159,8 +166,8 @@ Ref<TimeRanges> MediaController::played()
     // the union of the ranges of the media resources of the mediagroup elements that the
     // user agent has so far rendered, at the time the attribute is evaluated.
     Ref<TimeRanges> playedRanges = TimeRanges::create();
-    forEachElement([&] (Ref<HTMLMediaElement>&& element) {
-        playedRanges->unionWith(Ref { WTF::move(element) }->played());
+    forEachElement([&](HTMLMediaElement* element) {
+        playedRanges->unionWith(element->played());
     });
     return playedRanges;
 }
@@ -393,7 +400,7 @@ static AtomString eventNameForReadyState(MediaControllerInterface::ReadyState st
 void MediaController::updateReadyState()
 {
     auto readyStates = m_mediaElements.map([] (auto& checkedElement) -> std::optional<ReadyState> {
-        if (RefPtr mediaElement = checkedElement.get())
+        if (auto* mediaElement = checkedElement.get())
             return mediaElement->readyState();
         return std::nullopt;
     });
@@ -576,11 +583,11 @@ void MediaController::scheduleEvent(const AtomString& eventName)
 
 void MediaController::asyncEventTimerFired()
 {
-    Vector<Ref<Event>> pendingEvents;
+    Vector<GCPersistent<Event>> pendingEvents;
 
     m_pendingEvents.swap(pendingEvents);
     for (auto& pendingEvent : pendingEvents)
-        dispatchEvent(pendingEvent);
+        dispatchEvent(*pendingEvent);
 }
 
 void MediaController::clearPositionTimerFired()

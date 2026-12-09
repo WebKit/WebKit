@@ -24,29 +24,33 @@
 #pragma once
 
 #include "CollectionIndexCache.h"
+#include "ContainerNode.h"
 #include "NodeList.h"
-#include <wtf/CheckedRef.h>
-#include <wtf/Ref.h>
-#include <wtf/TZoneMalloc.h>
-#include <wtf/WeakPtr.h>
 
 namespace WebCore {
 
-class ContainerNode;
-
-class EmptyNodeList final : public NodeList, public CanMakeSingleThreadWeakPtr<EmptyNodeList> {
-    WTF_MAKE_TZONE_ALLOCATED(EmptyNodeList);
+class EmptyNodeList final : public NodeList {
+    WEBCORE_MAKE_GC_ALLOCATED(EmptyNodeList);
 public:
-    static Ref<EmptyNodeList> create(Node& owner)
+    static EmptyNodeList& create(Node& owner)
     {
-        return adoptRef(*new EmptyNodeList(owner));
+        return *new EmptyNodeList(owner);
     }
     virtual ~EmptyNodeList();
 
-    Node& ownerNode() LIFETIME_BOUND { return m_owner; }
+    Node& ownerNode() const LIFETIME_BOUND { return *m_owner; }
+
+    template<typename Visitor> void visitGCMembers(Visitor& visitor) const
+    {
+        NodeList::visitGCMembers(visitor);
+        m_owner.visit(visitor, *this);
+    }
 
 private:
-    explicit EmptyNodeList(Node& owner) : m_owner(owner) { }
+    explicit EmptyNodeList(Node& owner)
+        : m_owner(*this, &owner)
+    {
+    }
 
     unsigned length() const override { return 0; }
     Node* item(unsigned) const override { return nullptr; }
@@ -54,20 +58,20 @@ private:
 
     bool isEmptyNodeList() const override { return true; }
 
-    const Ref<Node> m_owner;
+    GCMember<Node> m_owner;
 };
 
-class ChildNodeList final : public NodeList, public CanMakeSingleThreadWeakPtr<ChildNodeList> {
-    WTF_MAKE_TZONE_ALLOCATED(ChildNodeList);
+class ChildNodeList final : public NodeList {
+    WEBCORE_MAKE_GC_ALLOCATED(ChildNodeList);
 public:
-    static Ref<ChildNodeList> create(ContainerNode& parent)
+    static ChildNodeList& create(ContainerNode& parent)
     {
-        return adoptRef(*new ChildNodeList(parent));
+        return *new ChildNodeList(parent);
     }
 
     virtual ~ChildNodeList();
 
-    ContainerNode& ownerNode() LIFETIME_BOUND { return m_parent; }
+    ContainerNode& ownerNode() const LIFETIME_BOUND { return *m_parent; }
 
     void invalidateCache();
 
@@ -78,6 +82,13 @@ public:
     NODELETE void collectionTraverseBackward(Node*&, unsigned count) const;
     bool collectionCanTraverseBackward() const { return true; }
     void willValidateIndexCache() const { }
+
+    template<typename Visitor> void visitGCMembers(Visitor& visitor) const
+    {
+        NodeList::visitGCMembers(visitor);
+        m_parent.visit(visitor, *this);
+        visitor.reportExtraMemoryVisited(ChildNodeList::memoryCost());
+    }
 
 private:
     explicit ChildNodeList(ContainerNode& parent);
@@ -94,7 +105,7 @@ private:
 
     bool isChildNodeList() const override { return true; }
 
-    const Ref<ContainerNode> m_parent;
+    GCMember<ContainerNode> m_parent;
     mutable CollectionIndexCache<ChildNodeList, Node*> m_indexCache;
 };
 

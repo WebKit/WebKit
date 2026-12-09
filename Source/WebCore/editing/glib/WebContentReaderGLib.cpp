@@ -48,7 +48,7 @@ bool WebContentReader::readFilePath(const String& path, PresentationSize, const 
         return false;
 
     auto markup = urlToMarkup(URL({ }, path.impl()), path);
-    addFragment(createFragmentFromMarkup(*protect(frame().document()), markup, "file://"_s, { }));
+    addFragment(createFragmentFromMarkup(*frame().document(), markup, "file://"_s, { }));
 
     return true;
 }
@@ -58,7 +58,7 @@ bool WebContentReader::readHTML(const String& string)
     if (frame().settings().preferMIMETypeForImages() || !frame().document())
         return false;
 
-    addFragment(createFragmentFromMarkup(*protect(frame().document()), string, emptyString(), { }));
+    addFragment(createFragmentFromMarkup(*frame().document(), string, emptyString(), { }));
     return true;
 }
 
@@ -76,10 +76,10 @@ bool WebContentReader::readPlainText(const String& text)
 bool WebContentReader::readImage(Ref<FragmentedSharedBuffer>&& buffer, const String& type, PresentationSize preferredPresentationSize)
 {
     ASSERT(frame().document());
-    Ref document = *frame().document();
-    addFragment(createFragmentForImageAndURL(document, DOMURL::createObjectURL(document, Blob::create(document.ptr(), buffer->extractData(), type)), preferredPresentationSize));
+    auto& document = *frame().document();
+    addFragment(createFragmentForImageAndURL(document, DOMURL::createObjectURL(document, Blob::create(&document, buffer->extractData(), type)), preferredPresentationSize));
 
-    return m_fragment;
+    return static_cast<bool>(m_fragment);
 }
 
 bool WebContentReader::readURL(const URL&, const String&)

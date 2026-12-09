@@ -84,8 +84,8 @@ bool RTCController::shouldDisableICECandidateFiltering(Document& document)
 
 void RTCController::add(RTCPeerConnection& connection)
 {
-    Ref document = downcast<Document>(*connection.scriptExecutionContext());
-    if (RefPtr networkManager = document->rtcNetworkManager())
+    auto& document = downcast<Document>(*connection.scriptExecutionContext());
+    if (RefPtr networkManager = document.rtcNetworkManager())
         networkManager->setICECandidateFiltering(!shouldDisableICECandidateFiltering(document));
 
     m_peerConnections.add(connection);
@@ -103,7 +103,7 @@ void RTCController::disableICECandidateFilteringForAllOrigins()
 
     m_shouldFilterICECandidates = false;
     for (Ref connection : m_peerConnections) {
-        if (RefPtr document = downcast<Document>(connection->scriptExecutionContext())) {
+        if (auto* document = downcast<Document>(connection->scriptExecutionContext())) {
             if (RefPtr networkManager = document->rtcNetworkManager())
                 networkManager->setICECandidateFiltering(false);
         }
@@ -123,7 +123,7 @@ void RTCController::disableICECandidateFilteringForDocument(Document& document)
     Ref securityOrigin = document.securityOrigin();
     m_filteringDisabledOrigins.append(PeerConnectionOrigin { topOrigin.get(), securityOrigin.get() });
     for (Ref connection : m_peerConnections) {
-        if (RefPtr peerConnectionDocument = downcast<Document>(connection->scriptExecutionContext())) {
+        if (auto* peerConnectionDocument = downcast<Document>(connection->scriptExecutionContext())) {
             if (matchDocumentOrigin(*peerConnectionDocument, topOrigin.get(), securityOrigin.get())) {
                 if (RefPtr networkManager = peerConnectionDocument->rtcNetworkManager())
                     networkManager->setICECandidateFiltering(false);
@@ -142,7 +142,7 @@ void RTCController::enableICECandidateFiltering()
     m_shouldFilterICECandidates = true;
     for (Ref connection : m_peerConnections) {
         connection->enableICECandidateFiltering();
-        if (RefPtr document = downcast<Document>(connection->scriptExecutionContext())) {
+        if (auto* document = downcast<Document>(connection->scriptExecutionContext())) {
             if (RefPtr networkManager = document->rtcNetworkManager())
                 networkManager->setICECandidateFiltering(true);
         }

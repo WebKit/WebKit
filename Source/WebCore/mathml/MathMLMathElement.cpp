@@ -31,6 +31,7 @@
 #if ENABLE(MATHML)
 
 #include "ContainerNodeInlines.h"
+#include "JSMathMLMathElement.h"
 #include "RenderMathMLMath.h"
 #include "Settings.h"
 #include "StyleComputedStyle.h"
@@ -38,16 +39,16 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(MathMLMathElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(MathMLMathElement);
 
 inline MathMLMathElement::MathMLMathElement(const QualifiedName& tagName, Document& document)
     : MathMLRowElement(tagName, document, TypeFlag::HasCustomStyleResolveCallbacks)
 {
 }
 
-Ref<MathMLMathElement> MathMLMathElement::create(const QualifiedName& tagName, Document& document)
+MathMLMathElement& MathMLMathElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new MathMLMathElement(tagName, document));
+    return *new MathMLMathElement(tagName, document);
 }
 
 RenderPtr<RenderElement> MathMLMathElement::createElementRenderer(UniqueRef<Style::ComputedStyle>&& style, const RenderTreePosition&)

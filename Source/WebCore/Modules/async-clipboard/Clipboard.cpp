@@ -128,7 +128,7 @@ void Clipboard::readText(Ref<DeferredPromise>&& promiseMoveIn)
 {
     Ref promise = WTF::move(promiseMoveIn);
     RefPtr frame = this->frame();
-    RefPtr document = frame ? frame->document() : nullptr;
+    auto* document = frame ? frame->document() : nullptr;
     if (!document || !documentHasTransientActivation(*document)) {
         promise->reject(ExceptionCode::NotAllowedError);
         return;
@@ -179,7 +179,7 @@ void Clipboard::writeText(const String& data, Ref<DeferredPromise>&& promiseMove
 {
     const Ref promise = WTF::move(promiseMoveIn);
     RefPtr frame = this->frame();
-    RefPtr document = frame ? frame->document() : nullptr;
+    auto* document = frame ? frame->document() : nullptr;
     if (!document || !shouldProceedWithClipboardWrite(*frame)) {
         promise->reject(ExceptionCode::NotAllowedError);
         return;
@@ -196,7 +196,7 @@ void Clipboard::read(Ref<DeferredPromise>&& promiseMoveIn)
 {
     Ref promise = WTF::move(promiseMoveIn);
     RefPtr frame = this->frame();
-    RefPtr document = frame ? frame->document() : nullptr;
+    auto* document = frame ? frame->document() : nullptr;
     if (!document || !documentHasTransientActivation(*document)) {
         m_activeSession = std::nullopt;
         promise->reject(ExceptionCode::NotAllowedError);
@@ -306,7 +306,7 @@ void Clipboard::getType(ClipboardItem& item, const String& type, Ref<DeferredPro
     if (RefPtr page = frame->page())
         resultAsString = page->applyLinkDecorationFiltering(resultAsString, LinkDecorationFilteringTrigger::Paste);
 
-    promise->resolve<IDLInterface<Blob>>(ClipboardItem::blobFromString(protect(frame->document()).get(), resultAsString, type));
+    promise->resolve<IDLInterface<Blob>>(ClipboardItem::blobFromString(frame->document(), resultAsString, type));
 }
 
 Clipboard::SessionIsValid Clipboard::updateSessionValidity()

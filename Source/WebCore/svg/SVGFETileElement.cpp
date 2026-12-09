@@ -23,6 +23,7 @@
 #include "SVGFETileElement.h"
 
 #include "FETile.h"
+#include "JSSVGFETileElement.h"
 #include "SVGElementTypeHelpers.h"
 #include "SVGNames.h"
 #include "SVGPropertyOwnerRegistry.h"
@@ -30,7 +31,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGFETileElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(SVGFETileElement);
 
 inline SVGFETileElement::SVGFETileElement(const QualifiedName& tagName, Document& document)
     : SVGFilterPrimitiveStandardAttributes(tagName, document, PropertyRegistry::singleton())
@@ -44,9 +45,9 @@ inline SVGFETileElement::SVGFETileElement(const QualifiedName& tagName, Document
     }
 }
 
-Ref<SVGFETileElement> SVGFETileElement::create(const QualifiedName& tagName, Document& document)
+SVGFETileElement& SVGFETileElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new SVGFETileElement(tagName, document));
+    return *new SVGFETileElement(tagName, document);
 }
 
 void SVGFETileElement::attributeChanged(const QualifiedName& name, const AtomString& oldValue, const AtomString& newValue, AttributeModificationReason attributeModificationReason)

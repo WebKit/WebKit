@@ -27,14 +27,17 @@
 #include "ExtendableEvent.h"
 
 #include "ExceptionOr.h"
+#include "GCPersistent.h"
+#include "GCWeak.h"
 #include "JSDOMGlobalObject.h"
 #include "JSDOMPromise.h"
+#include "JSExtendableEvent.h"
 #include "ScriptExecutionContextInlines.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(ExtendableEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(ExtendableEvent);
 
 ExtendableEvent::ExtendableEvent(enum EventInterfaceType eventInterface, const AtomString& type, const ExtendableEventInit& initializer, IsTrusted isTrusted)
     : Event(eventInterface, type, initializer, isTrusted)
@@ -62,15 +65,27 @@ ExceptionOr<void> ExtendableEvent::waitUntil(Ref<DOMPromise>&& promise)
     return { };
 }
 
+JSC::JSObject* ExtendableEvent::wrapperForPromiseReaction(DOMPromise& promise)
+{
+    auto* globalObject = promise.globalObject();
+    if (!globalObject)
+        return nullptr;
+    JSC::JSLockHolder lock(globalObject->vm());
+    return toJS(globalObject, globalObject, *this).getObject();
+}
+
 void ExtendableEvent::addExtendLifetimePromise(Ref<DOMPromise>&& promiseMoveIn)
 {
     Ref promise = WTF::move(promiseMoveIn);
-    promise->whenSettledWithResult([this, protectedThis = Ref { *this }](auto* globalObject, auto, auto) mutable {
+    promise->whenSettledWithResult([weakThis = GCWeak { *this }](auto* globalObject, auto, auto) mutable {
+        auto* event = weakThis.get();
+        if (!event)
+            return;
         RefPtr context = globalObject ? globalObject->scriptExecutionContext() : nullptr;
         if (!context)
             return;
-        context->queueMicrotask([this, protectedThis = WTF::move(protectedThis), weakContext = WeakPtr { *context }] mutable {
-            --m_pendingPromiseCount;
+        context->queueMicrotask([protectedThis = GCPersistent { *event }, weakContext = WeakPtr { *context }] mutable {
+            --protectedThis->m_pendingPromiseCount;
 
             // FIXME: Let registration be the context object's relevant global object's associated service worker's containing service worker registration.
             // FIXME: If registration's uninstalling flag is set, invoke Try Clear Registration with registration.
@@ -79,17 +94,17 @@ void ExtendableEvent::addExtendLifetimePromise(Ref<DOMPromise>&& promiseMoveIn)
             RefPtr context = weakContext.get();
             if (!context)
                 return;
-            context->postTask([this, protectedThis = WTF::move(protectedThis)] (ScriptExecutionContext&) mutable {
-                if (m_pendingPromiseCount)
+            context->postTask([protectedThis = WTF::move(protectedThis)](ScriptExecutionContext&) mutable {
+                if (protectedThis->m_pendingPromiseCount)
                     return;
 
-                m_isWaiting = false;
-                auto settledPromises = WTF::move(m_extendLifetimePromises);
-                if (auto handler = WTF::move(m_whenAllExtendLifetimePromisesAreSettledHandler))
+                protectedThis->m_isWaiting = false;
+                auto settledPromises = WTF::move(protectedThis->m_extendLifetimePromises);
+                if (auto handler = WTF::move(protectedThis->m_whenAllExtendLifetimePromisesAreSettledHandler))
                     handler(WTF::move(settledPromises));
             });
         });
-    });
+    }, wrapperForPromiseReaction(promise));
 
     m_extendLifetimePromises.add(WTF::move(promise));
     ++m_pendingPromiseCount;

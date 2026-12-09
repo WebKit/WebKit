@@ -40,7 +40,7 @@ using namespace WebCore;
 void WebPopupMenu::setUpPlatformData(const IntRect&, PlatformPopupMenuData& data)
 {
 #if USE(APPKIT)
-    RefPtr popupClient = m_popupClient;
+    RefPtr popupClient = m_popupClient.get();
     std::optional<InstalledFont> font = protect(popupClient->menuStyle().font().primaryFont())->toSerializableInstalledFont();
     if (!font) {
         double pointSize = popupClient->menuStyle().font().primaryFont().platformData().size();

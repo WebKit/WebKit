@@ -70,8 +70,8 @@ static bool mayAffectLayout(const RenderElement& renderer)
     return affectsGeometry;
 }
 
-SimplifyMarkupCommand::SimplifyMarkupCommand(Ref<Document>&& document, Node* firstNode, Node* nodeAfterLast)
-    : CompositeEditCommand(WTF::move(document))
+SimplifyMarkupCommand::SimplifyMarkupCommand(Document& document, Node* firstNode, Node* nodeAfterLast)
+    : CompositeEditCommand(document)
     , m_firstNode(firstNode)
     , m_nodeAfterLast(nodeAfterLast)
 {
@@ -79,25 +79,25 @@ SimplifyMarkupCommand::SimplifyMarkupCommand(Ref<Document>&& document, Node* fir
     
 void SimplifyMarkupCommand::doApply()
 {
-    RefPtr rootNode = m_firstNode->parentNode();
-    Vector<Ref<Node>> nodesToRemove;
+    auto* rootNode = m_firstNode->parentNode();
+    GCRootedVector<Node*> nodesToRemove;
     
-    protect(document())->updateLayoutIgnorePendingStylesheets();
+    document().updateLayoutIgnorePendingStylesheets();
 
     // Walk through the inserted nodes, to see if there are elements that could be removed
     // without affecting the style. The goal is to produce leaner markup even when starting
     // from a verbose fragment.
     // We look at inline elements as well as non top level divs that don't have attributes. 
-    for (RefPtr node = m_firstNode.get(); node && node != m_nodeAfterLast; node = NodeTraversal::next(*node)) {
+    for (auto* node = m_firstNode.get(); node && node != m_nodeAfterLast; node = NodeTraversal::next(*node)) {
         if (node->firstChild() || (node->isTextNode() && node->nextSibling()) || !node->parentNode())
             continue;
         
-        RefPtr startingNode = node->parentNode();
+        auto* startingNode = node->parentNode();
         CheckedPtr startingStyle = startingNode->renderStyle();
         if (!startingStyle)
             continue;
-        RefPtr currentNode = startingNode;
-        RefPtr<Node> topNodeWithStartingStyle;
+        auto* currentNode = startingNode;
+        Node* topNodeWithStartingStyle = nullptr;
         while (currentNode != rootNode) {
             // FIXME: The simplification algorithm should be rewritten to eliminate redundant
             // parents in cases where the children affect rendered content, as observed with
@@ -105,8 +105,8 @@ void SimplifyMarkupCommand::doApply()
             if (currentNode->hasTagName(HTMLNames::pictureTag))
                 break;
 
-            if (currentNode->parentNode() != rootNode && isRemovableBlock(currentNode.get()))
-                nodesToRemove.append(*currentNode);
+            if (currentNode->parentNode() != rootNode && isRemovableBlock(currentNode))
+                nodesToRemove.append(currentNode);
             
             currentNode = currentNode->parentNode();
             if (!currentNode)
@@ -125,8 +125,8 @@ void SimplifyMarkupCommand::doApply()
                 topNodeWithStartingStyle = currentNode;
         }
         if (topNodeWithStartingStyle) {
-            for (RefPtr node = startingNode; node && node != topNodeWithStartingStyle; node = node->parentNode())
-                nodesToRemove.append(*node);
+            for (auto* node = startingNode; node && node != topNodeWithStartingStyle; node = node->parentNode())
+                nodesToRemove.append(node);
         }
     }
 
@@ -136,31 +136,31 @@ void SimplifyMarkupCommand::doApply()
         int numPrunedAncestors = pruneSubsequentAncestorsToRemove(nodesToRemove, i);
         if (numPrunedAncestors < 0)
             continue;
-        removeNodePreservingChildren(nodesToRemove[i], AssumeContentIsAlwaysEditable);
+        removeNodePreservingChildren(*nodesToRemove[i], AssumeContentIsAlwaysEditable);
         i += numPrunedAncestors;
     }
 }
 
-int SimplifyMarkupCommand::pruneSubsequentAncestorsToRemove(Vector<Ref<Node>>& nodesToRemove, size_t startNodeIndex)
+int SimplifyMarkupCommand::pruneSubsequentAncestorsToRemove(GCRootedVector<Node*>& nodesToRemove, size_t startNodeIndex)
 {
     size_t pastLastNodeToRemove = startNodeIndex + 1;
     for (; pastLastNodeToRemove < nodesToRemove.size(); ++pastLastNodeToRemove) {
-        if (nodesToRemove[pastLastNodeToRemove - 1]->parentNode() != nodesToRemove[pastLastNodeToRemove].ptr())
+        if (nodesToRemove[pastLastNodeToRemove - 1]->parentNode() != nodesToRemove[pastLastNodeToRemove])
             break;
         if (nodesToRemove[pastLastNodeToRemove]->firstChild() != nodesToRemove[pastLastNodeToRemove]->lastChild())
             break;
     }
 
-    Ref highestAncestorToRemove = nodesToRemove[pastLastNodeToRemove - 1].get();
-    RefPtr parent = highestAncestorToRemove->parentNode();
+    auto& highestAncestorToRemove = *nodesToRemove[pastLastNodeToRemove - 1];
+    auto* parent = highestAncestorToRemove.parentNode();
     if (!parent) // Parent has already been removed.
         return -1;
     
     if (pastLastNodeToRemove == startNodeIndex + 1)
         return 0;
 
-    removeNode(protect(nodesToRemove[startNodeIndex]), AssumeContentIsAlwaysEditable);
-    insertNodeBefore(nodesToRemove[startNodeIndex].copyRef(), highestAncestorToRemove, AssumeContentIsAlwaysEditable);
+    removeNode(*nodesToRemove[startNodeIndex], AssumeContentIsAlwaysEditable);
+    insertNodeBefore(*nodesToRemove[startNodeIndex], highestAncestorToRemove, AssumeContentIsAlwaysEditable);
     removeNode(highestAncestorToRemove, AssumeContentIsAlwaysEditable);
 
     return pastLastNodeToRemove - startNodeIndex - 1;

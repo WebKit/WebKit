@@ -54,9 +54,9 @@ namespace WebCore {
 
 static constexpr unsigned textPreviewLength = 500;
 
-static RefPtr<Node> findNodeByPathIndex(const Node& parent, unsigned pathIndex, const String& nodeName)
+static Node* findNodeByPathIndex(const Node& parent, unsigned pathIndex, const String& nodeName)
 {
-    for (RefPtr child = parent.firstChild(); child; child = child->nextSibling()) {
+    for (auto* child = parent.firstChild(); child; child = child->nextSibling()) {
         if (nodeName != child->nodeName())
             continue;
 
@@ -66,35 +66,35 @@ static RefPtr<Node> findNodeByPathIndex(const Node& parent, unsigned pathIndex, 
     return nullptr;
 }
 
-static std::pair<RefPtr<Node>, size_t> findNodeStartingAtPathComponentIndex(const AppHighlightRangeData::NodePath& path, Node& initialNode, size_t initialIndexToFollow)
+static std::pair<Node*, size_t> findNodeStartingAtPathComponentIndex(const AppHighlightRangeData::NodePath& path, Node& initialNode, size_t initialIndexToFollow)
 {
     if (initialIndexToFollow >= path.size())
         return { nullptr, initialIndexToFollow };
 
-    RefPtr currentNode = initialNode;
+    auto* currentNode = &initialNode;
     size_t currentPathIndex = initialIndexToFollow;
     Borrow borrowedPath = path;
     for (; currentPathIndex < path.size(); ++currentPathIndex) {
         auto& component = borrowedPath[currentPathIndex];
-        auto nextNode = findNodeByPathIndex(*currentNode, component.pathIndex, component.nodeName);
+        auto* nextNode = findNodeByPathIndex(*currentNode, component.pathIndex, component.nodeName);
         if (!nextNode)
             return { nullptr, currentPathIndex };
 
-        RefPtr chararacterData = dynamicDowncast<CharacterData>(*nextNode);
+        auto* chararacterData = dynamicDowncast<CharacterData>(*nextNode);
         if (chararacterData && chararacterData->data() != component.textData)
             return { nullptr, currentPathIndex };
 
-        currentNode = WTF::move(nextNode);
+        currentNode = nextNode;
     }
     return { currentNode, currentPathIndex };
 }
 
-static RefPtr<Node> findNode(const AppHighlightRangeData::NodePath& path, Document& document)
+static Node* findNode(const AppHighlightRangeData::NodePath& path, Document& document)
 {
     if (path.isEmpty())
         return nullptr;
 
-    RefPtr body = document.body();
+    auto* body = document.body();
     if (!body)
         return nullptr;
 
@@ -108,7 +108,7 @@ static RefPtr<Node> findNode(const AppHighlightRangeData::NodePath& path, Docume
         if (component.identifier.isEmpty())
             continue;
 
-        RefPtr elementWithIdentifier = document.getElementById(component.identifier);
+        auto* elementWithIdentifier = WTF::getPtr(document.getElementById(component.identifier));
         if (!elementWithIdentifier || elementWithIdentifier->nodeName() != component.nodeName)
             continue;
 
@@ -122,16 +122,16 @@ static RefPtr<Node> findNode(const AppHighlightRangeData::NodePath& path, Docume
 
 static std::optional<SimpleRange> findRangeByIdentifyingStartAndEndPositions(const AppHighlightRangeData& range, Document& document)
 {
-    auto startContainer = findNode(range.startContainer(), document);
+    auto* startContainer = findNode(range.startContainer(), document);
     if (!startContainer)
         return std::nullopt;
 
-    auto endContainer = findNode(range.endContainer(), document);
+    auto* endContainer = findNode(range.endContainer(), document);
     if (!endContainer)
         return std::nullopt;
 
-    auto start = makeContainerOffsetPosition(WTF::move(startContainer), range.startOffset());
-    auto end = makeContainerOffsetPosition(WTF::move(endContainer), range.endOffset());
+    auto start = makeContainerOffsetPosition(startContainer, range.startOffset());
+    auto end = makeContainerOffsetPosition(endContainer, range.endOffset());
     if (start.isOrphan() || end.isOrphan())
         return std::nullopt;
 
@@ -146,7 +146,7 @@ static std::optional<SimpleRange> findRangeBySearchingText(const AppHighlightRan
             identifiersInStartPath.add(component.identifier);
     }
 
-    RefPtr<Element> foundElement = document.body();
+    Element* foundElement = document.body();
     for (auto iterator = range.endContainer().rbegin(), end = range.endContainer().rend(); iterator != end; ++iterator) {
         auto elementIdentifier = iterator->identifier;
         if (elementIdentifier.isEmpty() || !identifiersInStartPath.contains(elementIdentifier))
@@ -180,7 +180,7 @@ static unsigned computePathIndex(const Node& node)
 {
     String nodeName = node.nodeName();
     unsigned index = 0;
-    for (RefPtr previousSibling = node.previousSibling(); previousSibling; previousSibling = previousSibling->previousSibling()) {
+    for (auto* previousSibling = node.previousSibling(); previousSibling; previousSibling = previousSibling->previousSibling()) {
         if (previousSibling->nodeName() == nodeName)
             index++;
     }
@@ -199,11 +199,11 @@ static AppHighlightRangeData::NodePathComponent createNodePathComponent(const No
     };
 }
 
-static AppHighlightRangeData::NodePath makeNodePath(RefPtr<Node>&& node)
+static AppHighlightRangeData::NodePath makeNodePath(Node* node)
 {
     AppHighlightRangeData::NodePath components;
-    RefPtr body = node->document().body();
-    for (RefPtr ancestor = node; ancestor && ancestor != body; ancestor = ancestor->parentNode())
+    auto* body = node->document().body();
+    for (auto* ancestor = node; ancestor && ancestor != body; ancestor = ancestor->parentNode())
         components.append(createNodePathComponent(*ancestor));
     components.reverse();
     return { components };
@@ -211,7 +211,7 @@ static AppHighlightRangeData::NodePath makeNodePath(RefPtr<Node>&& node)
 
 static AppHighlightRangeData createAppHighlightRangeData(const StaticRange& range)
 {
-    auto text = plainText(range).left(textPreviewLength);
+    auto text = plainText(makeSimpleRange(range)).left(textPreviewLength);
     String identifier = createVersion4UUIDString();
 
     return {
@@ -243,9 +243,8 @@ bool AppHighlightStorage::shouldRestoreHighlights(MonotonicTime timestamp)
     return true;
 }
 
-void AppHighlightStorage::storeAppHighlight(Ref<StaticRange>&& rangeMoveIn, CompletionHandler<void(AppHighlight&&)>&& completionHandler)
+void AppHighlightStorage::storeAppHighlight(StaticRange& range, CompletionHandler<void(AppHighlight&&)>&& completionHandler)
 {
-    const Ref range = WTF::move(rangeMoveIn);
     auto data = createAppHighlightRangeData(range);
     std::optional<String> text;
 
@@ -275,7 +274,7 @@ void AppHighlightStorage::restoreAndScrollToAppHighlight(Ref<SharedBuffer>&& buf
 
 bool AppHighlightStorage::attemptToRestoreHighlightAndScroll(AppHighlightRangeData& highlight, ScrollToHighlight scroll)
 {
-    RefPtr document = m_document.get();
+    auto* document = m_document.get();
     if (!document)
         return false;
     
@@ -288,7 +287,7 @@ bool AppHighlightStorage::attemptToRestoreHighlightAndScroll(AppHighlightRangeDa
     if (scroll == ScrollToHighlight::Yes) {
         auto textIndicator = TextIndicator::createWithRange(range.value(), { TextIndicatorOption::DoNotClipToVisibleRect }, WebCore::TextIndicatorPresentationTransition::Bounce);
         if (textIndicator)
-            m_document->page()->chrome().client().setTextIndicator(WTF::move(textIndicator));
+            document->page()->chrome().client().setTextIndicator(WTF::move(textIndicator));
 
         TemporarySelectionChange selectionChange(*document, { *range }, { TemporarySelectionOption::DelegateMainFrameScroll, TemporarySelectionOption::SmoothScroll, TemporarySelectionOption::RevealSelectionBounds, TemporarySelectionOption::UserTriggered });
     }

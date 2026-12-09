@@ -23,11 +23,12 @@
  * THE POSSIBILITY OF SUCH DAMAGE.
  */
 
+#import <WebCore/GCPersistent.h>
+#import <WebCore/GCWeak.h>
 #import <WebCore/Node.h>
 #import <WebCore/Range.h>
 #import <WebKit/WKDOMNode.h>
 #import <WebKit/WKDOMRange.h>
-#import <wtf/HashMap.h>
 
 namespace WebCore {
 class Element;
@@ -40,7 +41,7 @@ class Document;
 
 @interface WKDOMNode () {
 @package
-    RefPtr<WebCore::Node> _impl;
+    WebCore::GCPersistent<WebCore::Node> _impl;
 }
 
 - (id)_initWithImpl:(WebCore::Node*)impl;
@@ -48,7 +49,7 @@ class Document;
 
 @interface WKDOMRange () {
 @package
-    RefPtr<WebCore::Range> _impl;
+    WebCore::GCPersistent<WebCore::Range> _impl;
 }
 
 - (id)_initWithImpl:(WebCore::Range*)impl;
@@ -59,17 +60,17 @@ namespace WebKit {
 template<typename WebCoreType, typename WKDOMType>
 class DOMCache {
 public:
-    void add(WebCoreType core, WKDOMType kit)
+    void add(WebCoreType* core, WKDOMType kit)
     {
         m_map.add(core, kit);
     }
 
-    WKDOMType get(WebCoreType core)
+    WKDOMType get(WebCoreType* core)
     {
         return m_map.get(core);
     }
 
-    void remove(WebCoreType core)
+    void remove(WebCoreType* core)
     {
         m_map.remove(core);
     }
@@ -78,13 +79,13 @@ private:
     // This class should only ever be used as a singleton.
     ~DOMCache() = delete;
 
-    HashMap<WebCoreType, WKDOMType> m_map;
+    WebCore::GCWeakHashMap<WebCoreType, WKDOMType, typename WebCoreType::WeakPtrImplType> m_map;
 };
 
 // -- Caches --
 
-NODELETE DOMCache<WebCore::Node*, __unsafe_unretained WKDOMNode *>& WKDOMNodeCache();
-NODELETE DOMCache<WebCore::Range*, __unsafe_unretained WKDOMRange *>& WKDOMRangeCache();
+NODELETE DOMCache<WebCore::Node, __unsafe_unretained WKDOMNode *>& WKDOMNodeCache();
+NODELETE DOMCache<WebCore::Range, __unsafe_unretained WKDOMRange *>& WKDOMRangeCache();
 
 // -- Node and classes derived from Node. --
 

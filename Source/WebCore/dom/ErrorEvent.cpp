@@ -33,7 +33,9 @@
 #include "ErrorEvent.h"
 
 #include "EventNames.h"
+#include "JSErrorEvent.h"
 #include "JSValueInWrappedObjectInlines.h"
+#include "ScriptWrappableInlines.h"
 #include <JavaScriptCore/HeapInlines.h>
 #include <JavaScriptCore/StrongInlines.h>
 #include <wtf/TZoneMallocInlines.h>
@@ -41,7 +43,7 @@
 namespace WebCore {
 using namespace JSC;
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(ErrorEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(ErrorEvent);
 
 ErrorEvent::ErrorEvent(JSC::JSGlobalObject& globalObject, const AtomString& type, const Init& initializer, IsTrusted isTrusted)
     : Event(EventInterfaceType::ErrorEvent, type, initializer, isTrusted)
@@ -49,8 +51,8 @@ ErrorEvent::ErrorEvent(JSC::JSGlobalObject& globalObject, const AtomString& type
     , m_fileName(initializer.filename)
     , m_lineNumber(initializer.lineno)
     , m_columnNumber(initializer.colno)
-    , m_error(globalObject, initializer.error)
 {
+    m_error.set(globalObject, gcCell(*this), initializer.error);
 }
 
 ErrorEvent::ErrorEvent(JSC::JSGlobalObject& globalObject, const AtomString& type, const String& message, const String& fileName, unsigned lineNumber, unsigned columnNumber, JSC::Strong<JSC::Unknown> error)
@@ -59,8 +61,8 @@ ErrorEvent::ErrorEvent(JSC::JSGlobalObject& globalObject, const AtomString& type
     , m_fileName(fileName)
     , m_lineNumber(lineNumber)
     , m_columnNumber(columnNumber)
-    , m_error(globalObject, error.get())
 {
+    m_error.set(globalObject, gcCell(*this), error.get());
 }
 
 ErrorEvent::ErrorEvent(JSC::JSGlobalObject& globalObject, const String& message, const String& fileName, unsigned lineNumber, unsigned columnNumber, JSC::Strong<JSC::Unknown> error)

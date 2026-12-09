@@ -223,7 +223,7 @@ const Scope& Scope::forNode(const Node& node)
 Scope* Scope::forOrdinal(Element& element, ScopeOrdinal ordinal)
 {
     if (auto* pseudoElement = dynamicDowncast<PseudoElement>(element))
-        return forOrdinal(*protect(pseudoElement->hostElement()), ordinal);
+        return forOrdinal(*pseudoElement->hostElement(), ordinal);
 
     if (ordinal == ScopeOrdinal::Element)
         return &forNode(element);
@@ -232,10 +232,10 @@ Scope* Scope::forOrdinal(Element& element, ScopeOrdinal ordinal)
         return shadowRoot ? &shadowRoot->styleScope() : nullptr;
     }
     if (ordinal <= ScopeOrdinal::ContainingHost) {
-        RefPtr host = hostForScopeOrdinal(element, ordinal);
+        auto* host = hostForScopeOrdinal(element, ordinal);
         return host ? &forNode(*host) : nullptr;
     }
-    RefPtr slot = assignedSlotForScopeOrdinal(element, ordinal);
+    auto* slot = assignedSlotForScopeOrdinal(element, ordinal);
     return slot ? &forNode(*slot) : nullptr;
 }
 
@@ -344,10 +344,12 @@ void Scope::addStyleSheetCandidateNode(Node& node, bool createdByParser)
     auto begin = m_styleSheetCandidateNodes.begin();
     auto end = m_styleSheetCandidateNodes.end();
     auto it = end;
-    RefPtr<Node> followingNode;
+    Node* followingNode { nullptr };
     do {
         --it;
-        Ref<Node> n = *it;
+        auto* n = it.get();
+        if (!n)
+            continue;
         unsigned short position = n->compareDocumentPosition(node);
         if (position == Node::DOCUMENT_POSITION_FOLLOWING) {
             if (followingNode)
@@ -356,12 +358,15 @@ void Scope::addStyleSheetCandidateNode(Node& node, bool createdByParser)
                 m_styleSheetCandidateNodes.appendOrMoveToLast(node);
             return;
         }
-        followingNode = WTF::move(n);
+        followingNode = n;
     } while (it != begin);
 
     LOG_WITH_STREAM(StyleSheets, stream << "Scope " << this << " addStyleSheetCandidateNode() " << node);
 
-    m_styleSheetCandidateNodes.insertBefore(*followingNode, node);
+    if (followingNode)
+        m_styleSheetCandidateNodes.insertBefore(*followingNode, node);
+    else
+        m_styleSheetCandidateNodes.add(node);
 }
 
 void Scope::establishPreferredStylesheetSetName(const Element& element, const CSSStyleSheet& sheet)
@@ -397,12 +402,14 @@ void Scope::removeStyleSheetCandidateNode(Node& node)
 
 #if ENABLE(XSLT)
 // FIXME: <https://webkit.org/b/178830> Remove XSLT relaed code from Style::Scope.
-Vector<Ref<ProcessingInstruction>> Scope::collectXSLTransforms()
+GCRootedVector<ProcessingInstruction*> Scope::collectXSLTransforms()
 {
-    Vector<Ref<ProcessingInstruction>> processingInstructions;
-    for (Ref node : m_styleSheetCandidateNodes) {
-        if (RefPtr processingInstruction = dynamicDowncast<ProcessingInstruction>(node); processingInstruction && processingInstruction->isXSL())
-            processingInstructions.append(*processingInstruction);
+    GCRootedVector<ProcessingInstruction*> processingInstructions;
+    for (auto& weakNode : m_styleSheetCandidateNodes) {
+        if (auto* node = weakNode.get()) {
+            if (auto* processingInstruction = dynamicDowncast<ProcessingInstruction>(*node); processingInstruction && processingInstruction->isXSL())
+                processingInstructions.append(processingInstruction);
+        }
     }
     return processingInstructions;
 }
@@ -418,9 +425,13 @@ auto Scope::collectActiveStyleSheets() -> ActiveStyleSheetCollection
     Vector<Ref<StyleSheet>> sheets;
     Vector<Ref<StyleSheet>> styleSheetsForStyleSheetsList;
 
-    for (Ref node : m_styleSheetCandidateNodes) {
+    for (auto& weakNode : m_styleSheetCandidateNodes) {
+        auto* rawNode = weakNode.get();
+        if (!rawNode)
+            continue;
+        auto& node = *rawNode;
         RefPtr<StyleSheet> sheet;
-        if (RefPtr processingInstruction = dynamicDowncast<ProcessingInstruction>(node)) {
+        if (auto* processingInstruction = dynamicDowncast<ProcessingInstruction>(node)) {
             if (!processingInstruction->isCSS())
                 continue;
             // We don't support linking to embedded CSS stylesheets, see <https://bugs.webkit.org/show_bug.cgi?id=49281> for discussion.
@@ -429,10 +440,10 @@ auto Scope::collectActiveStyleSheets() -> ActiveStyleSheetCollection
                 styleSheetsForStyleSheetsList.append(*sheet);
             LOG_WITH_STREAM(StyleSheets, stream << " adding sheet " << sheet << " from ProcessingInstruction node " << node);
         } else if (isAnyOf<HTMLLinkElement, HTMLStyleElement, SVGStyleElement>(node)) {
-            Ref element = uncheckedDowncast<Element>(node);
-            AtomString title = element->isInShadowTree() ? nullAtom() : element->attributeWithoutSynchronization(titleAttr);
+            auto& element = uncheckedDowncast<Element>(node);
+            AtomString title = element.isInShadowTree() ? nullAtom() : element.attributeWithoutSynchronization(titleAttr);
             bool enabledViaScript = false;
-            if (RefPtr linkElement = dynamicDowncast<HTMLLinkElement>(element.get())) {
+            if (auto* linkElement = dynamicDowncast<HTMLLinkElement>(element)) {
                 // <LINK> element
                 if (linkElement->isDisabled())
                     continue;
@@ -450,12 +461,12 @@ auto Scope::collectActiveStyleSheets() -> ActiveStyleSheetCollection
             }
             // Get the current preferred styleset. This is the
             // set of sheets that will be enabled.
-            if (RefPtr svgStyleElement = dynamicDowncast<SVGStyleElement>(element.get()))
+            if (auto* svgStyleElement = dynamicDowncast<SVGStyleElement>(element))
                 sheet = svgStyleElement->sheet();
-            else if (RefPtr htmlLinkElement = dynamicDowncast<HTMLLinkElement>(element.get()))
+            else if (auto* htmlLinkElement = dynamicDowncast<HTMLLinkElement>(element))
                 sheet = htmlLinkElement->sheet();
             else
-                sheet = downcast<HTMLStyleElement>(element.get()).sheet();
+                sheet = downcast<HTMLStyleElement>(element).sheet();
 
             if (sheet)
                 styleSheetsForStyleSheetsList.append(*sheet);
@@ -463,7 +474,7 @@ auto Scope::collectActiveStyleSheets() -> ActiveStyleSheetCollection
             // Check to see if this sheet belongs to a styleset
             // (thus making it PREFERRED or ALTERNATE rather than
             // PERSISTENT).
-            auto& rel = element->attributeWithoutSynchronization(relAttr);
+            auto& rel = element.attributeWithoutSynchronization(relAttr);
             if (!enabledViaScript && sheet && !title.isEmpty()) {
                 // Yes, we have a title.
                 if (documentScope().m_preferredStylesheetSetName.isEmpty()) {
@@ -471,7 +482,7 @@ auto Scope::collectActiveStyleSheets() -> ActiveStyleSheetCollection
                     // we are NOT an alternate sheet, then establish
                     // us as the preferred set. Otherwise, just ignore
                     // this sheet.
-                    if (is<HTMLStyleElement>(element.get()) || !rel.contains("alternate"_s))
+                    if (is<HTMLStyleElement>(element) || !rel.contains("alternate"_s))
                         documentScope().m_preferredStylesheetSetName = title;
                 }
                 if (title != documentScope().m_preferredStylesheetSetName)
@@ -588,7 +599,7 @@ void Scope::updateActiveStyleSheets(UpdateType updateType)
 
     filterEnabledNonemptyCSSStyleSheets(activeCSSStyleSheets, collection.activeStyleSheets);
 
-    LOG_WITH_STREAM(StyleSheets, stream << "Scope::updateActiveStyleSheets for document " << m_document << " sheets " << activeCSSStyleSheets);
+    LOG_WITH_STREAM(StyleSheets, stream << "Scope::updateActiveStyleSheets for document " << m_document.get() << " sheets " << activeCSSStyleSheets);
 
     auto styleSheetChange = StyleSheetChange { ResolverUpdateType::Reconstruct };
     if (updateType == UpdateType::ActiveSet)
@@ -600,7 +611,7 @@ void Scope::updateActiveStyleSheets(UpdateType updateType)
     m_activeStyleSheets.swap(activeCSSStyleSheets);
     m_styleSheetsForStyleSheetList.swap(collection.styleSheetsForStyleSheetList);
 
-    InspectorInstrumentation::activeStyleSheetsUpdated(m_document);
+    InspectorInstrumentation::activeStyleSheetsUpdated(m_document.get());
 
     for (const auto& sheet : m_activeStyleSheets) {
         if (sheet->contents().usesStyleBasedEditability())
@@ -713,8 +724,9 @@ void Scope::flushPendingDescendantUpdates()
     ASSERT(m_hasDescendantWithPendingUpdate);
     ASSERT(!m_shadowRoot);
     ScriptDisallowedScope::InMainThread scriptDisallowedScope;
-    for (auto& descendantShadowRoot : m_document->inDocumentShadowRoots()) {
-        protect(const_cast<ShadowRoot&>(descendantShadowRoot).styleScope())->flushPendingUpdate();
+    for (auto& weakShadowRoot : m_document->inDocumentShadowRoots()) {
+        if (auto* descendantShadowRoot = weakShadowRoot.get())
+            protect(descendantShadowRoot->styleScope())->flushPendingUpdate();
     }
     m_hasDescendantWithPendingUpdate = false;
 }
@@ -729,7 +741,7 @@ TreeScope& Scope::treeScope()
 {
     if (m_shadowRoot)
         return *m_shadowRoot;
-    return m_document;
+    return m_document.get();
 }
 
 void Scope::scheduleUpdate(UpdateType update)
@@ -737,7 +749,7 @@ void Scope::scheduleUpdate(UpdateType update)
     if (update == UpdateType::ContentsOrInterpretation) {
         // :host and ::slotted rules might go away.
         if (m_shadowRoot) {
-            Invalidator::invalidateHostAndSlottedStyleIfNeeded(protect(*m_shadowRoot));
+            Invalidator::invalidateHostAndSlottedStyleIfNeeded(*m_shadowRoot);
             unshareShadowTreeResolverBeforeMutation();
         }
 
@@ -770,18 +782,19 @@ void Scope::didChangeStyleSheetContents()
 
 void Scope::didChangeViewportSize()
 {
-    Ref<ContainerNode> rootNode = m_document;
+    ContainerNode* rootNode = m_document.ptr();
     if (m_shadowRoot)
-        rootNode = *m_shadowRoot;
+        rootNode = m_shadowRoot.get();
     else {
         if (!m_document->hasStyleWithViewportUnits())
             return;
 
         ScriptDisallowedScope::InMainThread scriptDisallowedScope;
-        for (Ref descendantShadowRoot : m_document->inDocumentShadowRoots()) {
-            if (descendantShadowRoot->mode() == ShadowRootMode::UserAgent)
+        for (auto& weakShadowRoot : m_document->inDocumentShadowRoots()) {
+            auto* descendantShadowRoot = weakShadowRoot.get();
+            if (!descendantShadowRoot || descendantShadowRoot->mode() == ShadowRootMode::UserAgent)
                 continue;
-            protect(const_cast<ShadowRoot&>(descendantShadowRoot.get()).styleScope())->didChangeViewportSize();
+            protect(descendantShadowRoot->styleScope())->didChangeViewportSize();
         }
     }
 
@@ -792,14 +805,14 @@ void Scope::didChangeViewportSize()
 
     if (customPropertyRegistry().invalidatePropertiesWithViewportUnits(m_document)) {
         if (!m_shadowRoot) {
-            if (RefPtr element = m_document->documentElement())
+            if (auto* element = m_document->documentElement())
                 element->invalidateStyleForSubtree();
         }
         return;
     }
 
     // FIXME: Ideally, we should save the list of elements that have viewport units and only iterate over those.
-    for (RefPtr element = ElementTraversal::firstWithin(rootNode); element; element = ElementTraversal::nextIncludingPseudo(*element)) {
+    for (auto* element = ElementTraversal::firstWithin(*rootNode); element; element = ElementTraversal::nextIncludingPseudo(*element)) {
         bool styleableHasViewportUnitAnimation = Styleable::fromElement(*element).viewportSizeDidChange();
         CheckedPtr renderer = element->renderer();
         if (styleableHasViewportUnitAnimation || (renderer && element->styleUsesViewportUnits()))
@@ -811,8 +824,9 @@ void Scope::invalidateMatchedDeclarationsCache()
 {
     if (!m_shadowRoot) {
         ScriptDisallowedScope::InMainThread scriptDisallowedScope;
-        for (auto& descendantShadowRoot : m_document->inDocumentShadowRoots()) {
-            protect(const_cast<ShadowRoot&>(descendantShadowRoot).styleScope())->invalidateMatchedDeclarationsCache();
+        for (auto& weakShadowRoot : m_document->inDocumentShadowRoots()) {
+            if (auto* descendantShadowRoot = weakShadowRoot.get())
+                protect(descendantShadowRoot->styleScope())->invalidateMatchedDeclarationsCache();
         }
     }
 
@@ -849,7 +863,7 @@ bool Scope::isForUserAgentShadowTree() const
     return m_shadowRoot && m_shadowRoot->mode() == ShadowRootMode::UserAgent;
 }
 
-RefPtr<HTMLSlotElement> assignedSlotForScopeOrdinal(const Element& element, ScopeOrdinal scopeOrdinal)
+HTMLSlotElement* assignedSlotForScopeOrdinal(const Element& element, ScopeOrdinal scopeOrdinal)
 {
     ASSERT(scopeOrdinal >= ScopeOrdinal::FirstSlot);
     auto* slot = element.assignedSlot();
@@ -858,7 +872,7 @@ RefPtr<HTMLSlotElement> assignedSlotForScopeOrdinal(const Element& element, Scop
     return slot;
 }
 
-RefPtr<Element> hostForScopeOrdinal(const Element& element, ScopeOrdinal scopeOrdinal)
+Element* hostForScopeOrdinal(const Element& element, ScopeOrdinal scopeOrdinal)
 {
     ASSERT(scopeOrdinal <= ScopeOrdinal::ContainingHost);
     auto* host = element.shadowHost();

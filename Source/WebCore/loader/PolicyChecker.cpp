@@ -95,11 +95,11 @@ static bool isAllowedByContentSecurityPolicy(const URL& url, const Element* owne
 
     auto redirectResponseReceived = didReceiveRedirectResponse ? ContentSecurityPolicy::RedirectResponseReceived::Yes : ContentSecurityPolicy::RedirectResponseReceived::No;
 
-    Ref ownerElementDocument = ownerElement->document();
-    ASSERT(ownerElementDocument->contentSecurityPolicy());
+    auto& ownerElementDocument = ownerElement->document();
+    ASSERT(ownerElementDocument.contentSecurityPolicy());
     if (is<HTMLPlugInElement>(ownerElement))
-        return protect(ownerElementDocument->contentSecurityPolicy())->allowObjectFromSource(url, ownerElementDocument->currentParserSourcePosition(), redirectResponseReceived, originalRequestURL);
-    return protect(ownerElementDocument->contentSecurityPolicy())->allowChildFrameFromSource(url, ownerElementDocument->currentParserSourcePosition(), redirectResponseReceived);
+        return protect(ownerElementDocument.contentSecurityPolicy())->allowObjectFromSource(url, ownerElementDocument.currentParserSourcePosition(), redirectResponseReceived, originalRequestURL);
+    return protect(ownerElementDocument.contentSecurityPolicy())->allowChildFrameFromSource(url, ownerElementDocument.currentParserSourcePosition(), redirectResponseReceived);
 }
 
 static bool shouldExecuteJavaScriptURLSynchronously(const URL& url)
@@ -137,7 +137,7 @@ void PolicyChecker::checkNavigationPolicy(ResourceRequest&& request, const Resou
     NavigationAction action = loader->triggeringAction();
     Ref frame = m_frame.get();
     if (action.isEmpty()) {
-        action = NavigationAction { protect(frame->document()).releaseNonNull(), request, InitiatedByMainFrame::Unknown, loader->isRequestFromClientOrUserInput(), NavigationType::Other, loader->shouldOpenExternalURLsPolicyToPropagate() };
+        action = NavigationAction { *frame->document(), request, InitiatedByMainFrame::Unknown, loader->isRequestFromClientOrUserInput(), NavigationType::Other, loader->shouldOpenExternalURLsPolicyToPropagate() };
         action.setIsContentRuleListRedirect(loader->isContentRuleListRedirect());
         if (navigationAPIType)
             action.setNavigationAPIType(*navigationAPIType);
@@ -181,12 +181,12 @@ void PolicyChecker::checkNavigationPolicy(ResourceRequest&& request, const Resou
         return;
     }
 
-    RefPtr frameOwnerElement = frame->ownerElement();
+    auto* frameOwnerElement = frame->ownerElement();
     // The original request URL regardless of number of redirect hops.
     URL originalRequestURL = loader->originalRequest().url();
     // Only cross-document navigations are subject to the navigation CSP check; same-document (fragment) navigations aren't fetched.
     if (isSameDocumentNavigation == IsSameDocumentNavigation::No
-        && !isAllowedByContentSecurityPolicy(request.url(), frameOwnerElement.get(), !redirectResponse.isNull(), originalRequestURL)) {
+        && !isAllowedByContentSecurityPolicy(request.url(), frameOwnerElement, !redirectResponse.isNull(), originalRequestURL)) {
         if (frameOwnerElement) {
             // Fire a load event (even though we were blocked by CSP) as timing attacks would otherwise
             // reveal that the frame was blocked. This way, it looks like any other cross-origin page load.
@@ -241,17 +241,17 @@ void PolicyChecker::checkNavigationPolicy(ResourceRequest&& request, const Resou
     frameLoader->clearProvisionalLoadForPolicyCheck();
 
     RefPtr formState = formSubmission ? protect(formSubmission->state()): nullptr;
-    auto blobURLLifetimeExtension = extendBlobURLLifetimeIfNecessary(request, *protect(frame->document()), policyDecisionMode);
+    auto blobURLLifetimeExtension = extendBlobURLLifetimeIfNecessary(request, *frame->document(), policyDecisionMode);
     bool requestIsJavaScriptURL = request.url().protocolIsJavaScript();
     bool isInitialEmptyDocumentLoad = !frameLoader->stateMachine().committedFirstRealDocumentLoad() && SecurityPolicy::shouldInheritSecurityOriginFromOwner(request.url()) && !substituteData.isValid();
     m_delegateIsDecidingNavigationPolicy = true;
     String suggestedFilename = action.downloadAttribute().isEmpty() ? nullAtom() : action.downloadAttribute();
     FromDownloadAttribute fromDownloadAttribute = action.downloadAttribute().isNull() ? FromDownloadAttribute::No : FromDownloadAttribute::Yes;
     if (!action.downloadAttribute().isNull()) {
-        RefPtr document = frame->document();
+        auto* document = frame->document();
         if (document && document->settings().navigationAPIEnabled()) {
             if (RefPtr window = document->window()) {
-                if (!protect(window->navigation())->dispatchDownloadNavigateEvent(request.url(), action.downloadAttribute(), protect(action.sourceElement())))
+                if (!protect(window->navigation())->dispatchDownloadNavigateEvent(request.url(), action.downloadAttribute(), action.sourceElement()))
                     return function({ }, nullptr, NavigationPolicyDecision::IgnoreLoad);
             }
         }
@@ -280,7 +280,7 @@ void PolicyChecker::checkNavigationPolicy(ResourceRequest&& request, const Resou
             if (!frame->effectiveSandboxFlags().contains(SandboxFlag::Downloads)) {
                 frameLoader->setOriginalURLForDownloadRequest(request);
                 frameLoader->client().startDownload(request, suggestedFilename, fromDownloadAttribute);
-            } else if (RefPtr document = frame->document())
+            } else if (auto* document = frame->document())
                 document->addConsoleMessage(MessageSource::Security, MessageLevel::Error, "Not allowed to download due to sandboxing"_s);
             [[fallthrough]];
         case PolicyAction::Ignore:
@@ -311,7 +311,7 @@ void PolicyChecker::checkNavigationPolicy(ResourceRequest&& request, const Resou
 
     // Historically, we haven't asked the client for JS URL but we still want to execute them asynchronously.
     if (requestIsJavaScriptURL) {
-        RefPtr document = frame->document();
+        auto* document = frame->document();
         if (!document)
             return decisionHandler(PolicyAction::Ignore);
 
@@ -381,7 +381,7 @@ void PolicyChecker::checkNewWindowPolicy(NavigationAction&& navigationAction, Re
     if (!LocalDOMWindow::allowPopUp(protect(m_frame)))
         return function({ }, nullptr, { }, { }, ShouldContinuePolicyCheck::No);
 
-    auto blobURLLifetimeExtension = extendBlobURLLifetimeIfNecessary(request, protect(*m_frame->document()));
+    auto blobURLLifetimeExtension = extendBlobURLLifetimeIfNecessary(request, *m_frame->document());
 
     Ref frame = m_frame.get();
     RefPtr formState = formSubmission ? protect(formSubmission->state()): nullptr;
@@ -393,7 +393,7 @@ void PolicyChecker::checkNewWindowPolicy(NavigationAction&& navigationAction, Re
             if (!frame->effectiveSandboxFlags().contains(SandboxFlag::Downloads)) {
                 frame->loader().setOriginalURLForDownloadRequest(request);
                 frame->loader().client().startDownload(request);
-            } else if (RefPtr document = frame->document())
+            } else if (auto* document = frame->document())
                 document->addConsoleMessage(MessageSource::Security, MessageLevel::Error, "Not allowed to download due to sandboxing"_s);
             [[fallthrough]];
         case PolicyAction::Ignore:

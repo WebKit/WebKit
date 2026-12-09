@@ -37,10 +37,10 @@ enum class ImageRequestState : uint8_t;
 enum class ReferrerPolicy : uint8_t;
 
 class SVGImageElement final : public SVGGraphicsElement, public SVGURIReference {
-    WTF_MAKE_TZONE_ALLOCATED(SVGImageElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGImageElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(SVGImageElement);
 public:
-    static Ref<SVGImageElement> create(const QualifiedName&, Document&);
+    void gcClearWeakPointersOfOwnedObjects() const;
+    static SVGImageElement& create(const QualifiedName&, Document&);
 
     NODELETE WEBCORE_EXPORT CachedImage* cachedImage() const;
 

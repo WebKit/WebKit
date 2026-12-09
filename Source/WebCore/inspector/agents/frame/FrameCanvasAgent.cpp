@@ -87,11 +87,11 @@ Inspector::Protocol::ErrorStringOr<Ref<JSON::ArrayOf<Inspector::Protocol::DOM::N
         return makeUnexpected(errorString);
 
     auto nodeIds = JSON::ArrayOf<Inspector::Protocol::DOM::NodeId>::create();
-    for (Ref canvasElement : inspectorCanvas->canvasElements()) {
-        if (!domAgent->boundNodeId(protect(canvasElement->document()).ptr()))
+    for (auto* canvasElement : inspectorCanvas->canvasElements()) {
+        if (!domAgent->boundNodeId(&canvasElement->document()))
             return makeUnexpected("Document must have been requested"_s);
 
-        auto currentNodeId = domAgent->pushNodePathToFrontend(canvasElement.ptr());
+        auto currentNodeId = domAgent->pushNodePathToFrontend(canvasElement);
         if (!currentNodeId)
             return makeUnexpected("Unable to push node to frontend"_s);
 
@@ -116,11 +116,11 @@ Inspector::Protocol::ErrorStringOr<Ref<JSON::ArrayOf<Inspector::Protocol::DOM::N
         return makeUnexpected(errorString);
 
     auto nodeIds = JSON::ArrayOf<Inspector::Protocol::DOM::NodeId>::create();
-    for (Ref cssCanvasClientNode : inspectorCanvas->cssCanvasClientNodes()) {
-        if (!domAgent->boundNodeId(protect(cssCanvasClientNode->document()).ptr()))
+    for (auto* cssCanvasClientNode : inspectorCanvas->cssCanvasClientNodes()) {
+        if (!domAgent->boundNodeId(&cssCanvasClientNode->document()))
             continue;
 
-        if (auto nodeId = domAgent->pushNodePathToFrontend(cssCanvasClientNode.ptr()))
+        if (auto nodeId = domAgent->pushNodePathToFrontend(cssCanvasClientNode))
             nodeIds->addItem(nodeId);
     }
 

@@ -154,26 +154,26 @@ StitchAction stitchActionFor(const RenderObject& renderer, const AccessibilityOb
         return StitchAction::BreakAndSkip;
     }
 
-    RefPtr node = renderer.node();
+    auto* node = renderer.node();
     if (!node) {
         // |renderer| may be generated content. Let's get the element that generated it.
         if (renderer.parent())
             node = renderer.parent()->generatingElement();
     }
 
-    RefPtr<ContainerNode> stitchBreakingAncestor = nullptr;
+    ContainerNode* stitchBreakingAncestor = nullptr;
     while (node) {
-        RefPtr ancestor = composedParentIgnoringDocumentFragments(*node);
+        auto* ancestor = composedParentIgnoringDocumentFragments(*node);
         if (!ancestor)
             break;
 
-        if (RefPtr ancestorElement = dynamicDowncast<Element>(*ancestor)) {
+        if (auto* ancestorElement = dynamicDowncast<Element>(*ancestor)) {
             if (isStitchBreakingElement(*ancestorElement)) {
-                stitchBreakingAncestor = WTF::move(ancestor);
+                stitchBreakingAncestor = ancestor;
                 break;
             }
         }
-        node = WTF::move(ancestor);
+        node = ancestor;
     }
 
     RefPtr currentAncestor = object.parentObject();

@@ -70,16 +70,16 @@ static const AtomString& spatialImageControlsButtonIdentifier()
 
 bool hasSpatialImageControls(const HTMLElement& element)
 {
-    RefPtr shadowRoot = element.shadowRoot();
+    auto* shadowRoot = element.shadowRoot();
     if (!shadowRoot || shadowRoot->mode() != ShadowRootMode::UserAgent)
         return false;
 
     return shadowRoot->hasElementWithId(spatialImageControlsElementIdentifier());
 }
 
-static RefPtr<HTMLElement> spatialImageControlsHost(const Node& node)
+static HTMLElement* spatialImageControlsHost(const Node& node)
 {
-    RefPtr host = dynamicDowncast<HTMLElement>(node.shadowHost());
+    auto* host = dynamicDowncast<HTMLElement>(node.shadowHost());
     if (!host)
         return nullptr;
 
@@ -118,8 +118,8 @@ void ensureSpatialControls(HTMLImageElement& imageElement)
     if (!shouldHaveSpatialControls(imageElement) || hasSpatialImageControls(imageElement))
         return;
 
-    protect(imageElement.document())->queueTask(TaskSource::InternalAsyncTask, [weakElement = WeakPtr { imageElement }] {
-        RefPtr element = weakElement.get();
+    imageElement.document().queueTask(TaskSource::InternalAsyncTask, [weakElement = GCWeak { imageElement }] {
+        auto* element = weakElement.get();
         if (!element)
             return;
 
@@ -146,8 +146,8 @@ void ensureSpatialControls(HTMLImageElement& imageElement)
         RefPtr page = element->document().page();
         bool isRTL = page && page->userInterfaceLayoutDirection() == UserInterfaceLayoutDirection::RTL;
 
-        Ref shadowRoot = element->ensureUserAgentShadowRoot();
-        Ref document = element->document();
+        auto& shadowRoot = element->ensureUserAgentShadowRoot();
+        auto& document = element->document();
 
         double paddingValue = 20;
         unsigned imageHeight = element->height();
@@ -156,61 +156,61 @@ void ensureSpatialControls(HTMLImageElement& imageElement)
         else if (imageHeight >= 490)
             paddingValue = 28;
 
-        Ref controlLayer = HTMLDivElement::create(document.get());
-        controlLayer->setIdAttribute(spatialImageControlsElementIdentifier());
-        controlLayer->setAttributeWithoutSynchronization(HTMLNames::contenteditableAttr, falseAtom());
-        controlLayer->setAttributeWithoutSynchronization(HTMLNames::dirAttr, isRTL ? rtlAtom() : ltrAtom());
-        controlLayer->setInlineStyleProperty(CSSPropertyID::Display, "flex"_s);
-        controlLayer->setInlineStyleProperty(CSSPropertyID::FlexDirection, "column"_s);
-        controlLayer->setInlineStyleProperty(CSSPropertyID::JustifyContent, "space-between"_s);
-        controlLayer->setInlineStyleProperty(CSSPropertyID::Position, "relative"_s);
-        controlLayer->setInlineStyleProperty(CSSPropertyID::BoxSizing, "border-box"_s);
-        controlLayer->setInlineStyleProperty(CSSPropertyID::BorderRadius, "inherit"_s);
-        controlLayer->setInlineStyleProperty(CSSPropertyID::Padding, paddingValue, CSSUnitType::Px);
-        shadowRoot->appendChild(controlLayer);
+        auto& controlLayer = HTMLDivElement::create(document);
+        controlLayer.setIdAttribute(spatialImageControlsElementIdentifier());
+        controlLayer.setAttributeWithoutSynchronization(HTMLNames::contenteditableAttr, falseAtom());
+        controlLayer.setAttributeWithoutSynchronization(HTMLNames::dirAttr, isRTL ? rtlAtom() : ltrAtom());
+        controlLayer.setInlineStyleProperty(CSSPropertyID::Display, "flex"_s);
+        controlLayer.setInlineStyleProperty(CSSPropertyID::FlexDirection, "column"_s);
+        controlLayer.setInlineStyleProperty(CSSPropertyID::JustifyContent, "space-between"_s);
+        controlLayer.setInlineStyleProperty(CSSPropertyID::Position, "relative"_s);
+        controlLayer.setInlineStyleProperty(CSSPropertyID::BoxSizing, "border-box"_s);
+        controlLayer.setInlineStyleProperty(CSSPropertyID::BorderRadius, "inherit"_s);
+        controlLayer.setInlineStyleProperty(CSSPropertyID::Padding, paddingValue, CSSUnitType::Px);
+        shadowRoot.appendChild(controlLayer);
 
         static MainThreadNeverDestroyed<const String> shadowStyle(StringImpl::createWithoutCopying(spatialImageControlsUserAgentStyleSheet));
-        Ref style = HTMLStyleElement::create(HTMLNames::styleTag, document.get(), false);
-        style->setTextContent(String { shadowStyle });
-        controlLayer->appendChild(WTF::move(style));
+        auto& style = HTMLStyleElement::create(HTMLNames::styleTag, document, false);
+        style.setTextContent(String { shadowStyle });
+        controlLayer.appendChild(style);
 
-        Ref button = HTMLButtonElement::create(HTMLNames::buttonTag, document.get());
-        button->setIdAttribute(spatialImageControlsButtonIdentifier());
-        button->setAttributeWithoutSynchronization(HTMLNames::aria_labelAttr, AtomString(localizedMediaControlElementString("EnterFullscreenButton"_s)));
-        controlLayer->appendChild(button);
+        auto& button = HTMLButtonElement::create(HTMLNames::buttonTag, document);
+        button.setIdAttribute(spatialImageControlsButtonIdentifier());
+        button.setAttributeWithoutSynchronization(HTMLNames::aria_labelAttr, AtomString(localizedMediaControlElementString("EnterFullscreenButton"_s)));
+        controlLayer.appendChild(button);
 
-        Ref backgroundBlurLayer = HTMLDivElement::create(document.get());
-        backgroundBlurLayer->setIdAttribute("background-tint"_s);
-        controlLayer->appendChild(backgroundBlurLayer);
+        auto& backgroundBlurLayer = HTMLDivElement::create(document);
+        backgroundBlurLayer.setIdAttribute("background-tint"_s);
+        controlLayer.appendChild(backgroundBlurLayer);
 
-        Ref blur = HTMLDivElement::create(document.get());
-        blur->setIdAttribute("blur"_s);
-        backgroundBlurLayer->appendChild(blur);
+        auto& blur = HTMLDivElement::create(document);
+        blur.setIdAttribute("blur"_s);
+        backgroundBlurLayer.appendChild(blur);
 
-        Ref tint = HTMLDivElement::create(document.get());
-        tint->setIdAttribute("tint"_s);
-        backgroundBlurLayer->appendChild(tint);
+        auto& tint = HTMLDivElement::create(document);
+        tint.setIdAttribute("tint"_s);
+        backgroundBlurLayer.appendChild(tint);
 
-        Ref bottomGradient = HTMLDivElement::create(document.get());
-        bottomGradient->setIdAttribute("bottom-gradient"_s);
-        controlLayer->appendChild(bottomGradient);
+        auto& bottomGradient = HTMLDivElement::create(document);
+        bottomGradient.setIdAttribute("bottom-gradient"_s);
+        controlLayer.appendChild(bottomGradient);
 
-        Ref bottomLabelText = HTMLDivElement::create(document.get());
-        bottomLabelText->setIdAttribute("label"_s);
+        auto& bottomLabelText = HTMLDivElement::create(document);
+        bottomLabelText.setIdAttribute("label"_s);
 #if ENABLE(PANORAMA_IMAGE_CONTROLS)
-        bottomLabelText->setTextContent(isSpatialImage ? imageControlsLabelSpatial() : imageControlsLabelPanorama());
+        bottomLabelText.setTextContent(isSpatialImage ? imageControlsLabelSpatial() : imageControlsLabelPanorama());
 #else
-        bottomLabelText->setTextContent(imageControlsLabelSpatial());
+        bottomLabelText.setTextContent(imageControlsLabelSpatial());
 #endif
-        controlLayer->appendChild(bottomLabelText);
+        controlLayer.appendChild(bottomLabelText);
 
-        Ref glyphSpan = HTMLSpanElement::create(document.get());
+        auto& glyphSpan = HTMLSpanElement::create(document);
 #if ENABLE(PANORAMA_IMAGE_CONTROLS)
-        glyphSpan->setIdAttribute(isSpatialImage ? "spatial-glyph"_s : "pano-glyph"_s);
+        glyphSpan.setIdAttribute(isSpatialImage ? "spatial-glyph"_s : "pano-glyph"_s);
 #else
-        glyphSpan->setIdAttribute("spatial-glyph"_s);
+        glyphSpan.setIdAttribute("spatial-glyph"_s);
 #endif
-        bottomLabelText->insertBefore(glyphSpan, protect(bottomLabelText->firstChild()));
+        bottomLabelText.insertBefore(glyphSpan, bottomLabelText.firstChild());
 
         if (CheckedPtr renderImage = dynamicDowncast<RenderImage>(element->renderer()))
             renderImage->setHasShadowControls(true);
@@ -253,16 +253,16 @@ bool handleEvent(HTMLElement& element, Event& event)
     if (!page)
         return false;
 
-    RefPtr mouseEvent = dynamicDowncast<MouseEvent>(event);
+    auto* mouseEvent = dynamicDowncast<MouseEvent>(event);
     if (!mouseEvent)
         return false;
 
-    RefPtr target = dynamicDowncast<Element>(mouseEvent->target());
+    auto* target = dynamicDowncast<Element>(mouseEvent->target());
     if (!target)
         return false;
 
     if (SpatialImageControls::isSpatialImageControlsButtonElement(*target)) {
-        RefPtr img = dynamicDowncast<HTMLImageElement>(target->shadowHost());
+        auto* img = dynamicDowncast<HTMLImageElement>(target->shadowHost());
         img->webkitRequestFullscreen();
         logImageControlsInteraction(*img);
 
@@ -274,15 +274,15 @@ bool handleEvent(HTMLElement& element, Event& event)
 
 void destroySpatialImageControls(HTMLElement& element)
 {
-    protect(element.document())->queueTask(TaskSource::InternalAsyncTask, [weakElement = WeakPtr { element }] {
-        RefPtr protectedElement = weakElement.get();
+    element.document().queueTask(TaskSource::InternalAsyncTask, [weakElement = GCWeak { element }] {
+        auto* protectedElement = weakElement.get();
         if (!protectedElement)
             return;
-        RefPtr shadowRoot = protectedElement->userAgentShadowRoot();
+        auto* shadowRoot = protectedElement->userAgentShadowRoot();
         if (!shadowRoot)
             return;
 
-        if (RefPtr element = shadowRoot->getElementById(spatialImageControlsElementIdentifier()))
+        if (auto* element = shadowRoot->getElementById(spatialImageControlsElementIdentifier()))
             element->remove();
 
         auto* renderObject = protectedElement->renderer();

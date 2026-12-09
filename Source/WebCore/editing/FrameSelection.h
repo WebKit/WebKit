@@ -28,6 +28,8 @@
 #include <WebCore/AXTextStateChangeIntent.h>
 #include <WebCore/CaretAnimator.h>
 #include <WebCore/Color.h>
+#include <WebCore/GCPersistent.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/IntRect.h>
 #include <WebCore/LayoutRect.h>
 #include <WebCore/ScrollAlignment.h>
@@ -290,7 +292,7 @@ public:
     enum class TextRectangleHeight : bool { TextHeight, SelectionHeight };
     WEBCORE_EXPORT void getClippedVisibleTextRectangles(Vector<FloatRect>&, TextRectangleHeight = TextRectangleHeight::SelectionHeight) const;
 
-    WEBCORE_EXPORT RefPtr<HTMLFormElement> currentForm() const;
+    WEBCORE_EXPORT HTMLFormElement* currentForm() const;
 
     WEBCORE_EXPORT void revealSelection(const RevealSelectionOptions& = { });
     WEBCORE_EXPORT void setSelectionFromNone();
@@ -301,7 +303,7 @@ public:
     bool isInDocumentTree() const;
     bool isConnectedToDocument() const;
 
-    RefPtr<Range> associatedLiveRange();
+    Range* associatedLiveRange();
     void associateLiveRange(Range&);
     void disassociateLiveRange();
     void updateFromAssociatedLiveRange(OptionSet<SetSelectionOption> = { });
@@ -373,14 +375,14 @@ private:
 
     LayoutRect localCaretRect() const final { return localCaretRectWithoutUpdate(); }
 
-    WeakPtr<Document, WeakPtrImplWithEventTargetData> m_document;
-    RefPtr<Range> m_associatedLiveRange;
+    GCWeak<Document, WeakPtrImplWithEventTargetData> m_document;
+    GCPersistent<Range> m_associatedLiveRange;
     std::optional<LayoutUnit> m_xPosForVerticalArrowNavigation;
     VisibleSelection m_selection;
     VisiblePosition m_originalBase; // Used to store base before the adjustment at bidi boundary.
     TextGranularity m_granularity { TextGranularity::CharacterGranularity };
 
-    RefPtr<Node> m_previousCaretNode; // The last node which painted the caret. Retained for clearing the old caret when it moves.
+    GCWeak<Node, WeakPtrImplWithEventTargetData> m_previousCaretNode; // The last node which painted the caret. Retained for clearing the old caret when it moves.
 
     RefPtr<EditingStyle> m_typingStyle;
     // The painted bounds of the caret in absolute coordinates

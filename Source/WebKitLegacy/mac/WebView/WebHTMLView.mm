@@ -109,6 +109,7 @@
 #import <WebCore/FrameDestructionObserverInlines.h>
 #import <WebCore/FrameLoader.h>
 #import <WebCore/FrameSelection.h>
+#import <WebCore/GCPersistent.h>
 #import <WebCore/HTMLNames.h>
 #import <WebCore/HitTestResult.h>
 #import <WebCore/Image.h>
@@ -957,7 +958,7 @@ static void hardwareKeyboardAvailabilityChangedCallback(CFNotificationCenterRef,
 @end
 
 struct WebHTMLViewInterpretKeyEventsParameters {
-    RefPtr<WebCore::KeyboardEvent> event;
+    WebCore::GCPersistent<WebCore::KeyboardEvent> event;
     bool eventInterpretationHadSideEffects;
     bool shouldSaveCommands;
     bool consumedByIM;
@@ -2202,13 +2203,13 @@ ALLOW_DEPRECATED_IMPLEMENTATIONS_END
 - (DOMNode *)_insertOrderedList
 {
     RefPtr coreFrame = core([self _frame]);
-    return coreFrame ? kit(protect(coreFrame->editor())->insertOrderedList().get()) : nil;
+    return coreFrame ? kit(protect(coreFrame->editor())->insertOrderedList()) : nil;
 }
 
 - (DOMNode *)_insertUnorderedList
 {
     RefPtr coreFrame = core([self _frame]);
-    return coreFrame ? kit(protect(coreFrame->editor())->insertUnorderedList().get()) : nil;
+    return coreFrame ? kit(protect(coreFrame->editor())->insertUnorderedList()) : nil;
 }
 
 - (BOOL)_canIncreaseSelectionListLevel
@@ -2226,19 +2227,19 @@ ALLOW_DEPRECATED_IMPLEMENTATIONS_END
 - (DOMNode *)_increaseSelectionListLevel
 {
     RefPtr coreFrame = core([self _frame]);
-    return coreFrame ? kit(protect(coreFrame->editor())->increaseSelectionListLevel().get()) : nil;
+    return coreFrame ? kit(protect(coreFrame->editor())->increaseSelectionListLevel()) : nil;
 }
 
 - (DOMNode *)_increaseSelectionListLevelOrdered
 {
     RefPtr coreFrame = core([self _frame]);
-    return coreFrame ? kit(protect(coreFrame->editor())->increaseSelectionListLevelOrdered().get()) : nil;
+    return coreFrame ? kit(protect(coreFrame->editor())->increaseSelectionListLevelOrdered()) : nil;
 }
 
 - (DOMNode *)_increaseSelectionListLevelUnordered
 {
     RefPtr coreFrame = core([self _frame]);
-    return coreFrame ? kit(protect(coreFrame->editor())->increaseSelectionListLevelUnordered().get()) : nil;
+    return coreFrame ? kit(protect(coreFrame->editor())->increaseSelectionListLevelUnordered()) : nil;
 }
 
 - (void)_decreaseSelectionListLevel
@@ -2405,7 +2406,7 @@ ALLOW_DEPRECATED_IMPLEMENTATIONS_END
         if (!context)
             return nil;
         auto string = [[pasteboard stringForType:WebCore::legacyStringPasteboardTypeSingleton()] precomposedStringWithCanonicalMapping];
-        return kit(createFragmentFromText(makeSimpleRange(*protect(core(context))), string).ptr());
+        return kit(&createFragmentFromText(makeSimpleRange(*core(context)), string));
     }
 
     return nil;
@@ -2434,7 +2435,7 @@ ALLOW_DEPRECATED_IMPLEMENTATIONS_END
     if (!frame)
         return NO;
 
-    if (frame->document() && protect(frame->document())->isFrameSet()) {
+    if (frame->document() && frame->document()->isFrameSet()) {
         minimumPageWidth = 0;
         minimumPageHeight = 0;
     }
@@ -2453,7 +2454,7 @@ ALLOW_DEPRECATED_IMPLEMENTATIONS_END
     if (!frame)
         return NO;
 
-    RefPtr document = frame->document();
+    auto* document = frame->document();
     bool isHorizontal = !document || !document->renderView() || document->renderView()->writingMode().isHorizontal();
 
     float pageLogicalWidth = isHorizontal ? pageWidth : pageHeight;
@@ -2463,7 +2464,7 @@ ALLOW_DEPRECATED_IMPLEMENTATIONS_END
 
     // If we are a frameset just print with the layout we have onscreen, otherwise relayout
     // according to the page width.
-    if (shrinkToFit && (!frame->document() || !protect(frame->document())->isFrameSet())) {
+    if (shrinkToFit && (!frame->document() || !frame->document()->isFrameSet())) {
         minLayoutSize = frame->resizePageRectsKeepingRatio(WebCore::FloatSize(pageLogicalWidth, pageLogicalHeight), WebCore::FloatSize(pageLogicalWidth * _WebHTMLViewPrintingMinimumShrinkFactor, pageLogicalHeight * _WebHTMLViewPrintingMinimumShrinkFactor));
         maximumShrinkRatio = _WebHTMLViewPrintingMaximumShrinkFactor / _WebHTMLViewPrintingMinimumShrinkFactor;
     }
@@ -2489,7 +2490,7 @@ ALLOW_DEPRECATED_IMPLEMENTATIONS_END
     if (!frame)
         return NO;
 
-    RefPtr document = frame->document();
+    auto* document = frame->document();
     bool isHorizontal = !document || !document->renderView() || document->renderView()->writingMode().isHorizontal();
 
     float pageLogicalWidth = isHorizontal ? pageSize.width : pageSize.height;
@@ -2499,7 +2500,7 @@ ALLOW_DEPRECATED_IMPLEMENTATIONS_END
 
     // If we are a frameset just print with the layout we have onscreen, otherwise relayout
     // according to the page width.
-    if (shrinkToFit && (!frame->document() || !protect(frame->document())->isFrameSet())) {
+    if (shrinkToFit && (!frame->document() || !frame->document()->isFrameSet())) {
         minLayoutSize = frame->resizePageRectsKeepingRatio(WebCore::FloatSize(pageLogicalWidth, pageLogicalHeight), WebCore::FloatSize(pageLogicalWidth * screenPaginationMinimumShrinkFactor, pageLogicalHeight * screenPaginationMinimumShrinkFactor));
         maximumShrinkRatio = _WebHTMLViewPrintingMaximumShrinkFactor / screenPaginationMinimumShrinkFactor;
     }
@@ -2874,7 +2875,7 @@ WEBCORE_COMMAND(toggleUnderline)
     if (!frame)
         return NO;
 
-    if (RefPtr doc = frame->document()) {
+    if (auto* doc = frame->document()) {
         if (doc->isPluginDocument())
             return NO;
         if (doc->isImageDocument()) {            
@@ -3307,7 +3308,7 @@ IGNORE_WARNINGS_END
 
     if (RefPtr coreFrame = core([self _frame])) {
         protect(coreFrame->document()->styleScope())->didChangeStyleSheetEnvironment();
-        protect(coreFrame->document())->updateStyleIfNeeded();
+        coreFrame->document()->updateStyleIfNeeded();
     }
 
 #ifdef LOG_TIMES
@@ -3324,7 +3325,7 @@ IGNORE_WARNINGS_END
     if (coreFrame->document()) {
         if (coreFrame->document()->backForwardCacheState() != WebCore::Document::NotInBackForwardCache)
             return;
-        protect(coreFrame->document())->updateStyleIfNeeded();
+        coreFrame->document()->updateStyleIfNeeded();
     }
 
     if (![self _needsLayout])
@@ -3765,7 +3766,7 @@ static RetainPtr<NSArray> customMenuFromDefaultItems(WebView *webView, const Web
     RefPtr coreFrame = core([self _frame]);
     if (!coreFrame)
         return;
-    RefPtr document = coreFrame->document();
+    auto* document = coreFrame->document();
     if (!document)
         return;
     
@@ -3844,7 +3845,7 @@ static BOOL currentScrollIsBlit(NSView *clipView)
     if (RefPtr frame = core([self _frame])) {
         if (frame->document() && frame->document()->backForwardCacheState() != WebCore::Document::NotInBackForwardCache)
             return;
-        protect(frame->document())->scheduleFullStyleRebuild();
+        frame->document()->scheduleFullStyleRebuild();
     }
 }
 
@@ -4531,7 +4532,7 @@ static BOOL isInPasswordField(WebCore::LocalFrame* coreFrame)
 
 #endif
 
-static RefPtr<WebCore::KeyboardEvent> currentKeyboardEvent(WebCore::LocalFrame* coreFrame)
+static WebCore::KeyboardEvent* currentKeyboardEvent(WebCore::LocalFrame* coreFrame)
 {
 #if PLATFORM(MAC)
     NSEvent *event = [NSApp currentEvent];
@@ -4542,10 +4543,10 @@ static RefPtr<WebCore::KeyboardEvent> currentKeyboardEvent(WebCore::LocalFrame* 
     case NSEventTypeKeyDown: {
         WebCore::PlatformKeyboardEvent platformEvent = WebCore::PlatformEventFactory::createPlatformKeyboardEvent(event);
         platformEvent.disambiguateKeyDownEvent(WebCore::PlatformEvent::Type::RawKeyDown);
-        return WebCore::KeyboardEvent::create(platformEvent, &coreFrame->windowProxy());
+        return &WebCore::KeyboardEvent::create(platformEvent, &coreFrame->windowProxy());
     }
     case NSEventTypeKeyUp:
-        return WebCore::KeyboardEvent::create(WebCore::PlatformEventFactory::createPlatformKeyboardEvent(event), &coreFrame->windowProxy());
+        return &WebCore::KeyboardEvent::create(WebCore::PlatformEventFactory::createPlatformKeyboardEvent(event), &coreFrame->windowProxy());
     default:
         return nullptr;
     }
@@ -4555,8 +4556,8 @@ static RefPtr<WebCore::KeyboardEvent> currentKeyboardEvent(WebCore::LocalFrame* 
         return nullptr;
     WebEventType type = event.type;
     if (type == WebEventKeyDown || type == WebEventKeyUp) {
-        RefPtr document = coreFrame->document();
-        return WebCore::KeyboardEvent::create(WebCore::PlatformEventFactory::createPlatformKeyboardEvent(event), document ? document->windowProxy() : 0);
+        auto* document = coreFrame->document();
+        return &WebCore::KeyboardEvent::create(WebCore::PlatformEventFactory::createPlatformKeyboardEvent(event), document ? document->windowProxy() : 0);
     }
     return nullptr;
 #endif
@@ -4603,9 +4604,9 @@ static RefPtr<WebCore::KeyboardEvent> currentKeyboardEvent(WebCore::LocalFrame* 
     if (direction == NSDirectSelection)
         return YES;
 
-    if (RefPtr document = frame->document())
+    if (auto* document = frame->document())
         document->setFocusedElement(nullptr);
-    page->focusController().setInitialFocus(direction == NSSelectingNext ? WebCore::FocusDirection::Forward : WebCore::FocusDirection::Backward, currentKeyboardEvent(frame.get()).get());
+    page->focusController().setInitialFocus(direction == NSSelectingNext ? WebCore::FocusDirection::Forward : WebCore::FocusDirection::Backward, currentKeyboardEvent(frame.get()));
     return YES;
 }
 
@@ -4625,7 +4626,7 @@ static RefPtr<WebCore::KeyboardEvent> currentKeyboardEvent(WebCore::LocalFrame* 
             return resign;
 
 #if PLATFORM(IOS_FAMILY)
-        if (RefPtr document = coreFrame->document()) {
+        if (auto* document = coreFrame->document()) {
             CheckedRef markers = document->markers();
             markers->removeMarkers(WebCore::DocumentMarkerType::DictationPhraseWithAlternatives);
             markers->removeMarkers(WebCore::DocumentMarkerType::DictationResult);
@@ -5183,11 +5184,11 @@ ALLOW_DEPRECATED_IMPLEMENTATIONS_END
 
 - (void)_applyStyleToSelection:(DOMCSSStyleDeclaration *)style withUndoAction:(WebCore::EditAction)undoAction
 {
-    RefPtr styleProperties = dynamicDowncast<WebCore::CSSStyleProperties>(core(style));
+    auto* styleProperties = dynamicDowncast<WebCore::CSSStyleProperties>(core(style));
     if (!styleProperties)
         return;
 
-    [self _applyEditingStyleToSelection:WebCore::EditingStyle::create(styleProperties.get()) withUndoAction:undoAction];
+    [self _applyEditingStyleToSelection:WebCore::EditingStyle::create(styleProperties) withUndoAction:undoAction];
 }
 
 - (void)_applyEditingStyleToSelection:(Ref<WebCore::EditingStyle>&&)editingStyle withUndoAction:(WebCore::EditAction)undoAction
@@ -5328,7 +5329,7 @@ ALLOW_DEPRECATED_IMPLEMENTATIONS_END
     WebView *webView = [self _webView];
     if ([[webView _editingDelegateForwarder] webView:webView shouldApplyStyle:style toElementsInDOMRange:range]) {
         if (RefPtr coreFrame = core([self _frame])) {
-            if (RefPtr styleProperties = dynamicDowncast<WebCore::CSSStyleProperties>(core(style))) {
+            if (auto* styleProperties = dynamicDowncast<WebCore::CSSStyleProperties>(core(style))) {
                 // FIXME: We shouldn't have to make a copy here.
                 Ref<WebCore::MutableStyleProperties> properties(styleProperties->copyProperties());
                 protect(coreFrame->editor())->applyStyle(properties.ptr(), [self _undoActionFromColorPanelWithSelector:selector]);
@@ -6585,7 +6586,7 @@ ALLOW_DEPRECATED_IMPLEMENTATIONS_END
     if (parameters)
         parameters->consumedByIM = false;
 
-    RefPtr event = parameters ? parameters->event : nullptr;
+    auto* event = parameters ? parameters->event.get() : nullptr;
     bool shouldSaveCommand = parameters && parameters->shouldSaveCommands;
 
     // As in insertText:, we assume that the call comes from an input method if there is marked text.
@@ -6677,7 +6678,7 @@ ALLOW_DEPRECATED_IMPLEMENTATIONS_END
 #endif
         text = checked_objc_cast<NSString>(string);
 
-    RefPtr event = parameters ? parameters->event : nullptr;
+    auto* event = parameters ? parameters->event.get() : nullptr;
 
     // insertText can be called for several reasons:
     // - If it's from normal key event processing (including key bindings), we may need to save the action to perform it later.
@@ -6745,9 +6746,9 @@ ALLOW_DEPRECATED_IMPLEMENTATIONS_END
         // One example is space bar that results in scrolling down the page.
 
         if (!dictationAlternativeLocations.isEmpty())
-            eventHandled = editor->insertDictatedText(eventText, dictationAlternativeLocations, event.get());
+            eventHandled = editor->insertDictatedText(eventText, dictationAlternativeLocations, event);
         else
-            eventHandled = editor->insertText(eventText, event.get(), replacesText ? WebCore::TextEventInputAutocompletion : WebCore::TextEventInputKeyboard);
+            eventHandled = editor->insertText(eventText, event, replacesText ? WebCore::TextEventInputAutocompletion : WebCore::TextEventInputKeyboard);
         
 #if USE(INSERTION_UNDO_GROUPING)
         if (registerUndoGroup)
@@ -6941,7 +6942,7 @@ static CGImageRef selectionImage(WebCore::LocalFrame* frame, bool forceBlackText
 {
     ASSERT(!WebThreadIsEnabled() || WebThreadIsLocked());
     frame->view()->setPaintBehavior(WebCore::PaintBehavior::SelectionOnly | (forceBlackText ? OptionSet<WebCore::PaintBehavior>(WebCore::PaintBehavior::ForceBlackText) : OptionSet<WebCore::PaintBehavior>()));
-    protect(frame->document())->updateLayout();
+    frame->document()->updateLayout();
     RetainPtr result = imageFromRect(frame, protect(frame->selection())->selectionBounds());
     frame->view()->setPaintBehavior(WebCore::PaintBehavior::Normal);
     return result.autorelease();
@@ -7027,7 +7028,7 @@ static CGImageRef selectionImage(WebCore::LocalFrame* frame, bool forceBlackText
 
 - (NSAttributedString *)attributedString
 {
-    RefPtr document = core([[self _frame] DOMDocument]);
+    auto* document = core([[self _frame] DOMDocument]);
     if (!document)
         return adoptNS([[NSAttributedString alloc] init]).autorelease();
     auto range = makeRangeSelectingNodeContents(*document);
@@ -7094,7 +7095,7 @@ static CGImageRef selectionImage(WebCore::LocalFrame* frame, bool forceBlackText
     if (!coreFrame)
         return 0;
 
-    return protect(coreFrame->editor())->countMatchesForText(string, makeSimpleRange(protect(core(range))), coreOptions(options), limit, markMatches, 0);
+    return protect(coreFrame->editor())->countMatchesForText(string, makeSimpleRange(core(range)), coreOptions(options), limit, markMatches, 0);
 }
 
 - (void)setMarkedTextMatchesAreHighlighted:(BOOL)newValue
@@ -7116,7 +7117,7 @@ static CGImageRef selectionImage(WebCore::LocalFrame* frame, bool forceBlackText
     RefPtr coreFrame = core([self _frame]);
     if (!coreFrame)
         return;
-    RefPtr document = coreFrame->document();
+    auto* document = coreFrame->document();
     if (!document)
         return;
     protect(document->markers())->removeMarkers(WebCore::DocumentMarkerType::TextMatch);
@@ -7127,7 +7128,7 @@ static CGImageRef selectionImage(WebCore::LocalFrame* frame, bool forceBlackText
     RefPtr coreFrame = core([self _frame]);
     if (!coreFrame)
         return @[];
-    RefPtr document = coreFrame->document();
+    auto* document = coreFrame->document();
     if (!document)
         return @[];
 

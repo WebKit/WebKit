@@ -1,0 +1,28 @@
+Event dispatch through nodes without listeners: currentTarget, target and relatedTarget seen by each listener, a listener added during dispatch to a node that had none, the copied listeners of an SVG use instance, and the event's state after dispatch.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+outer, capturing: phase 1, currentTarget outer, target inner, relatedTarget related
+inner: phase 2, currentTarget inner, target inner, relatedTarget related
+middle, added during dispatch: phase 3, currentTarget middle, target inner, relatedTarget related
+outer: phase 3, currentTarget outer, target inner, relatedTarget related
+window: phase 3, currentTarget window, target inner, relatedTarget related
+PASS composedPathLengthAtWindow is 8
+PASS probeEvent.currentTarget is null
+PASS probeEvent.target is inner
+PASS probeEvent.relatedTarget is related
+PASS probeEvent.eventPhase is 0
+PASS probeEvent.composedPath().length is 0
+
+document, capturing: phase 1, currentTarget document, target host, relatedTarget null
+PASS shadowEvent.target is host
+PASS shadowEvent.currentTarget is null
+
+instance: phase 2, currentTarget useElement, target useElement, relatedTarget null
+PASS instanceEvent.target is useElement
+PASS instanceEvent.currentTarget is null
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

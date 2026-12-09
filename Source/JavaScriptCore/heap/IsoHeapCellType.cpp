@@ -35,9 +35,16 @@ namespace JSC {
 WTF_MAKE_TZONE_ALLOCATED_IMPL(IsoHeapCellType);
 
 IsoHeapCellType::IsoHeapCellType(DestructionMode destructionMode, DestroyFunctionPtr destroyFunction)
+    : IsoHeapCellType(destructionMode, destroyFunction, nullptr)
+{
+}
+
+IsoHeapCellType::IsoHeapCellType(DestructionMode destructionMode, DestroyFunctionPtr destroyFunction, const void* clientData)
     : HeapCellType(CellAttributes(destructionMode, HeapCell::JSCell))
     , m_destroy(destroyFunction)
+    , m_clientData(clientData)
 {
+    m_isIsoHeapCellType = true;
 }
 
 IsoHeapCellType::~IsoHeapCellType() = default;

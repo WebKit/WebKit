@@ -433,6 +433,7 @@ protected:
     bool hasPendingActivity() const;
     WEBCORE_EXPORT void addToContextsMap();
     void removeFromContextsMap();
+    static void removeClearedEntriesFromContextsMap();
     void removeRejectedPromiseTracker();
     void regenerateIdentifier();
     void markInDestructor() { m_inScriptExecutionContextDestructor = true; }

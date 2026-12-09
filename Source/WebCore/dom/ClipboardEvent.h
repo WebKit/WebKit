@@ -23,38 +23,44 @@
 
 #pragma once
 
+#include "DataTransfer.h"
 #include "Event.h"
+#include "GCPersistent.h"
 
 namespace WebCore {
 
-class DataTransfer;
-
 class ClipboardEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(ClipboardEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(ClipboardEvent);
 public:
     virtual ~ClipboardEvent();
 
     struct Init : EventInit {
-        RefPtr<DataTransfer> clipboardData;
+        GCPersistent<DataTransfer> clipboardData;
     };
 
-    static Ref<ClipboardEvent> create(const AtomString& type, Ref<DataTransfer>&& dataTransfer)
+    static ClipboardEvent& create(const AtomString& type, DataTransfer& dataTransfer)
     {
-        return adoptRef(*new ClipboardEvent(type, WTF::move(dataTransfer)));
+        return *new ClipboardEvent(type, dataTransfer);
     }
 
-    static Ref<ClipboardEvent> create(const AtomString& type, Init&& initializer)
+    static ClipboardEvent& create(const AtomString& type, Init&& initializer)
     {
-        return adoptRef(*new ClipboardEvent(type, WTF::move(initializer)));
+        return *new ClipboardEvent(type, WTF::move(initializer));
     }
 
     DataTransfer* clipboardData() const LIFETIME_BOUND { return m_clipboardData.get(); }
 
+    template<typename Visitor> void visitGCMembers(Visitor& visitor) const
+    {
+        Event::visitGCMembers(visitor);
+        m_clipboardData.visit(visitor, *this);
+    }
+
 private:
-    ClipboardEvent(const AtomString& type, Ref<DataTransfer>&&);
+    ClipboardEvent(const AtomString& type, DataTransfer&);
     ClipboardEvent(const AtomString& type, Init&&);
 
-    const RefPtr<DataTransfer> m_clipboardData;
+    GCMember<DataTransfer> m_clipboardData;
 };
 
 } // namespace WebCore

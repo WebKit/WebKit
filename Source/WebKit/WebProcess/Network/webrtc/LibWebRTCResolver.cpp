@@ -68,7 +68,7 @@ static bool canStart(WebCore::ScriptExecutionContextIdentifier contextIdentifier
         return isValidUUID;
     }
 
-    RefPtr document = WebCore::Document::allDocumentsMap().get(contextIdentifier);
+    auto* document = WebCore::Document::allDocumentsMap().get(contextIdentifier);
     if (!document) {
         RELEASE_LOG_ERROR(WebRTC, "DNS Resolution requested for a missing document");
         return false;

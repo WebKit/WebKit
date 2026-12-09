@@ -29,20 +29,21 @@
 #if ENABLE(MEDIA_RECORDER)
 
 #include "DOMException.h"
+#include "JSMediaRecorderErrorEvent.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(MediaRecorderErrorEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(MediaRecorderErrorEvent);
 
-Ref<MediaRecorderErrorEvent> MediaRecorderErrorEvent::create(const AtomString& type, Exception&& exception)
+MediaRecorderErrorEvent& MediaRecorderErrorEvent::create(const AtomString& type, Exception&& exception)
 {
-    return adoptRef(*new MediaRecorderErrorEvent(type, WTF::move(exception)));
+    return *new MediaRecorderErrorEvent(type, WTF::move(exception));
 }
 
-Ref<MediaRecorderErrorEvent> MediaRecorderErrorEvent::create(const AtomString& type, Init&& init, IsTrusted isTrusted)
+MediaRecorderErrorEvent& MediaRecorderErrorEvent::create(const AtomString& type, Init&& init, IsTrusted isTrusted)
 {
-    return adoptRef(*new MediaRecorderErrorEvent(type, WTF::move(init), isTrusted));
+    return *new MediaRecorderErrorEvent(type, WTF::move(init), isTrusted);
 }
 
 MediaRecorderErrorEvent::MediaRecorderErrorEvent(const AtomString& type, Init&& init, IsTrusted isTrusted)

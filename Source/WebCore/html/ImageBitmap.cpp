@@ -38,6 +38,7 @@
 #include "ExceptionOr.h"
 #include "FileReaderLoader.h"
 #include "FileReaderLoaderClient.h"
+#include "GCWeak.h"
 #include "GraphicsContext.h"
 #include "HTMLCanvasElement.h"
 #include "HTMLImageElement.h"
@@ -249,7 +250,8 @@ void ImageBitmap::createCompletionHandler(ScriptExecutionContext& scriptExecutio
 
 void ImageBitmap::createPromise(ScriptExecutionContext& scriptExecutionContext, ImageBitmap::Source&& source, ImageBitmapOptions&& options, ImageBitmap::Promise&& promise)
 {
-    createCompletionHandler(scriptExecutionContext, WTF::move(source), WTF::move(options), [scriptExecutionContext = WeakPtr { scriptExecutionContext }, promise = WTF::move(promise)](ExceptionOr<Ref<ImageBitmap>> result) mutable {
+    createCompletionHandler(scriptExecutionContext, WTF::move(source), WTF::move(options), [weakContext = GCWeak { scriptExecutionContext }, promise = WTF::move(promise)](ExceptionOr<Ref<ImageBitmap>> result) mutable {
+        RefPtr scriptExecutionContext = weakContext.lock();
         if (!scriptExecutionContext || scriptExecutionContext->activeDOMObjectsAreStopped())
             return;
         if (result.hasException())
@@ -593,12 +595,12 @@ Ref<ImageBitmap> ImageBitmap::createBlankImageBuffer(ScriptExecutionContext& scr
 
 // 13. Return output.
 
-void ImageBitmap::createCompletionHandler(ScriptExecutionContext& scriptExecutionContext, Ref<HTMLImageElement>&& imageElementMoveIn, ImageBitmapOptions&& options, std::optional<IntRect> rect, ImageBitmapCompletionHandler&& completionHandler)
+void ImageBitmap::createCompletionHandler(ScriptExecutionContext& scriptExecutionContext, GCPersistent<HTMLImageElement>&& imageElementMoveIn, ImageBitmapOptions&& options, std::optional<IntRect> rect, ImageBitmapCompletionHandler&& completionHandler)
 {
-    const Ref imageElement = WTF::move(imageElementMoveIn);
+    const auto imageElement = WTF::move(imageElementMoveIn);
     // Check the usability of the image argument. If this throws an exception or returns bad,
     // then return a promise rejected with an "InvalidStateError" DOMException.
-    if (!isUsable(imageElement.get())) {
+    if (!isUsable(*imageElement)) {
         completionHandler(Exception { ExceptionCode::InvalidStateError, "Cannot create ImageBitmap from an image that is not usable"_s });
         return;
     }
@@ -606,12 +608,12 @@ void ImageBitmap::createCompletionHandler(ScriptExecutionContext& scriptExecutio
     createCompletionHandler(scriptExecutionContext, protect(imageElement->cachedImage()).get(), imageElement->renditionOptionsForSourceImage(), WTF::move(options), rect, WTF::move(completionHandler));
 }
 
-void ImageBitmap::createCompletionHandler(ScriptExecutionContext& scriptExecutionContext, Ref<SVGImageElement>&& imageElementMoveIn, ImageBitmapOptions&& options, std::optional<IntRect> rect, ImageBitmapCompletionHandler&& completionHandler)
+void ImageBitmap::createCompletionHandler(ScriptExecutionContext& scriptExecutionContext, GCPersistent<SVGImageElement>&& imageElementMoveIn, ImageBitmapOptions&& options, std::optional<IntRect> rect, ImageBitmapCompletionHandler&& completionHandler)
 {
-    const Ref imageElement = WTF::move(imageElementMoveIn);
+    const auto imageElement = WTF::move(imageElementMoveIn);
     // Check the usability of the image argument. If this throws an exception or returns bad,
     // then return a promise rejected with an "InvalidStateError" DOMException.
-    if (!isUsable(imageElement.get())) {
+    if (!isUsable(*imageElement)) {
         completionHandler(Exception { ExceptionCode::InvalidStateError, "Cannot create ImageBitmap from an image that is not usable"_s });
         return;
     }
@@ -733,9 +735,9 @@ void ImageBitmap::createCompletionHandler(ScriptExecutionContext& scriptExecutio
     completionHandler(WTF::move(imageBitmap));
 }
 
-void ImageBitmap::createCompletionHandler(ScriptExecutionContext& scriptExecutionContext, Ref<HTMLCanvasElement>&& canvasElement, ImageBitmapOptions&& options, std::optional<IntRect> rect, ImageBitmapCompletionHandler&& completionHandler)
+void ImageBitmap::createCompletionHandler(ScriptExecutionContext& scriptExecutionContext, GCPersistent<HTMLCanvasElement>&& canvasElement, ImageBitmapOptions&& options, std::optional<IntRect> rect, ImageBitmapCompletionHandler&& completionHandler)
 {
-    createCompletionHandler(scriptExecutionContext, Ref { WTF::move(canvasElement) }.get(), WTF::move(options), WTF::move(rect), WTF::move(completionHandler));
+    createCompletionHandler(scriptExecutionContext, *canvasElement, WTF::move(options), WTF::move(rect), WTF::move(completionHandler));
 }
 
 #if ENABLE(OFFSCREEN_CANVAS)
@@ -848,9 +850,9 @@ void ImageBitmap::createCompletionHandler(ScriptExecutionContext& scriptExecutio
 }
 
 #if ENABLE(VIDEO)
-void ImageBitmap::createCompletionHandler(ScriptExecutionContext& scriptExecutionContext, Ref<HTMLVideoElement>&& videoMoveIn, ImageBitmapOptions&& options, std::optional<IntRect> rect, ImageBitmapCompletionHandler&& completionHandler)
+void ImageBitmap::createCompletionHandler(ScriptExecutionContext& scriptExecutionContext, GCPersistent<HTMLVideoElement>&& videoMoveIn, ImageBitmapOptions&& options, std::optional<IntRect> rect, ImageBitmapCompletionHandler&& completionHandler)
 {
-    const Ref video = WTF::move(videoMoveIn);
+    const auto video = WTF::move(videoMoveIn);
     // https://html.spec.whatwg.org/multipage/#dom-createimagebitmap
     // WHATWG HTML 2102913b313078cd8eeac7e81e6a8756cbd3e773
     // Steps 3-7.
@@ -859,7 +861,7 @@ void ImageBitmap::createCompletionHandler(ScriptExecutionContext& scriptExecutio
     // 4. Check the usability of the image argument. If this throws an exception
     //    or returns bad, then return p rejected with an "InvalidStateError"
     //    DOMException.
-    if (!isUsable(video.get())) {
+    if (!isUsable(*video)) {
         completionHandler(Exception { ExceptionCode::InvalidStateError, "Cannot create ImageBitmap before the HTMLVideoElement has data"_s });
         return;
     }
@@ -889,7 +891,7 @@ void ImageBitmap::createCompletionHandler(ScriptExecutionContext& scriptExecutio
     if (!colorSpace)
         colorSpace = ColorSpace::SRGB();
 
-    const bool originClean = isOriginClean(video, *protect(scriptExecutionContext.securityOrigin()));
+    const bool originClean = isOriginClean(*video, *protect(scriptExecutionContext.securityOrigin()));
 
     // FIXME: Add support for pixel formats to ImageBitmap.
     auto bitmapData = video->createBufferForPainting(outputSize, bufferRenderingMode(scriptExecutionContext), *colorSpace, { PixelFormat::BGRA8 });

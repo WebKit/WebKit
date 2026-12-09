@@ -27,6 +27,7 @@
 
 #include "AccessibilityMockObject.h"
 #include "AccessibilitySpinButtonPart.h"
+#include "GCWeak.h"
 #include "SpinButtonElement.h"
 
 namespace WebCore {
@@ -39,7 +40,7 @@ public:
 
     bool computeIsIgnored() const final;
 
-    RefPtr<SpinButtonElement> spinButtonElement() const { return m_spinButtonElement.get(); }
+    SpinButtonElement* spinButtonElement() const { return m_spinButtonElement.get(); }
 
     AccessibilitySpinButtonPart* incrementButton() LIFETIME_BOUND final { return m_incrementor.get(); }
     AccessibilitySpinButtonPart* decrementButton() LIFETIME_BOUND final { return m_decrementor.get(); }
@@ -55,7 +56,7 @@ private:
     void addChildren() final;
     LayoutRect elementRect() const final;
 
-    const WeakPtr<SpinButtonElement, WeakPtrImplWithEventTargetData> m_spinButtonElement;
+    const GCWeak<SpinButtonElement, WeakPtrImplWithEventTargetData> m_spinButtonElement;
     // FIXME: Nothing calls AXObjectCache::remove for m_incrementor and m_decrementor.
     const RefPtr<AccessibilitySpinButtonPart> m_incrementor;
     const RefPtr<AccessibilitySpinButtonPart> m_decrementor;

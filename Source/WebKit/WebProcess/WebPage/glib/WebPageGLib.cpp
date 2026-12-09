@@ -160,13 +160,13 @@ enum class SurrogatePairDirection : bool { Backward, Forward };
 // A boundary found by counting UTF-16 code units, as input methods do, can split a surrogate pair.
 static BoundaryPoint moveOutOfSurrogatePair(const BoundaryPoint& point, SurrogatePairDirection direction)
 {
-    RefPtr text = dynamicDowncast<Text>(point.container);
+    auto* text = dynamicDowncast<Text>(point.container.get());
     if (!text || !point.offset || point.offset >= text->length())
         return point;
     auto& data = text->data();
     if (!U16_IS_LEAD(data[point.offset - 1]) || !U16_IS_TRAIL(data[point.offset]))
         return point;
-    return { point.container.copyRef(), direction == SurrogatePairDirection::Backward ? point.offset - 1 : point.offset + 1 };
+    return { *point.container, direction == SurrogatePairDirection::Backward ? point.offset - 1 : point.offset + 1 };
 }
 
 void WebPage::deleteSurrounding(int64_t offset, unsigned characterCount)
@@ -368,7 +368,7 @@ void WebPage::sendInputMethodState(Element* element, InhibitOnScreenKeyboard inh
 
 void WebPage::resetInputMethodStateAfterBlur(Element& element)
 {
-    bool isPageBlur = !windowAndWebPageAreFocused() && protect(element.document())->focusedElement() == &element;
+    bool isPageBlur = !windowAndWebPageAreFocused() && element.document().focusedElement() == &element;
     m_focusedElementBeforePageBlur = isPageBlur && m_inputMethodState ? &element : nullptr;
     sendInputMethodState(nullptr, InhibitOnScreenKeyboard::No);
 }
@@ -378,11 +378,11 @@ void WebPage::restoreInputMethodStateAfterPageFocus()
     if (!m_focusedElementBeforePageBlur || !windowAndWebPageAreFocused())
         return;
 
-    RefPtr element = std::exchange(m_focusedElementBeforePageBlur, nullptr);
-    if (protect(element->document())->focusedElement() != element)
+    auto* element = std::exchange(m_focusedElementBeforePageBlur, nullptr).get();
+    if (!element || element->document().focusedElement() != element)
         return;
 
-    sendInputMethodState(element.get(), m_page->settings().showOnScreenKeyboardOnViewFocus() ? InhibitOnScreenKeyboard::No : InhibitOnScreenKeyboard::Yes);
+    sendInputMethodState(element, m_page->settings().showOnScreenKeyboardOnViewFocus() ? InhibitOnScreenKeyboard::No : InhibitOnScreenKeyboard::Yes);
 
     // The UI process forgot the cursor area and the surrounding text when the view lost the focus. The selection did not
     // change, so nothing else is sure to send an editor state.

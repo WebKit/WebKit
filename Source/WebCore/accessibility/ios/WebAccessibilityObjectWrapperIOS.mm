@@ -324,7 +324,7 @@ static AccessibilityObjectWrapper* AccessibilityUnignoredAncestor(AccessibilityO
     if (!backingObject || !backingObject->isImage())
         return NO;
 
-    RefPtr imageElement = dynamicDowncast<HTMLImageElement>(backingObject->node());
+    auto* imageElement = dynamicDowncast<HTMLImageElement>(backingObject->node());
     return imageElement && SpatialImageControls::hasSpatialImageControls(*imageElement);
 }
 #endif
@@ -499,8 +499,8 @@ static AccessibilityObjectWrapper* AccessibilityUnignoredAncestor(AccessibilityO
 
         // After adding a base-select to its parent's children, inject the popover as
         // a sibling based on the reasoning above.
-        if (RefPtr select = dynamicDowncast<HTMLSelectElement>(child->node()); select && select->usesBaseAppearancePicker()) {
-            if (RefPtr popover = select->pickerPopoverElement()) {
+        if (auto* select = dynamicDowncast<HTMLSelectElement>(child->node()); select && select->usesBaseAppearancePicker()) {
+            if (auto* popover = select->pickerPopoverElement()) {
                 CheckedPtr cache = downcast<AccessibilityObject>(child).axObjectCache();
                 if (RefPtr axPopover = cache ? cache->getOrCreate(*popover) : nullptr) {
                     if (RetainPtr popoverWrapper = axPopover->wrapper()) {
@@ -936,7 +936,7 @@ static AccessibilityObjectWrapper *ancestorWithRole(const AXCoreObject& descenda
         break;
     case AccessibilityRole::ComboBox: {
         auto* node = backingObject->node();
-        RefPtr inputElement = dynamicDowncast<HTMLInputElement>(node);
+        auto* inputElement = dynamicDowncast<HTMLInputElement>(node);
         if ((inputElement && inputElement->isTextField()) || is<HTMLTextAreaElement>(node))
             traits |= [self _accessibilityTextEntryTraits];
         break;
@@ -1445,9 +1445,9 @@ static void appendStringToResult(NSMutableString *result, NSString *string)
     return [result length] ? result : nil;
 }
 
-static RefPtr<Element> insertionOrDeletionAncestor(const Text& text, const Element& stayWithin)
+static Element* insertionOrDeletionAncestor(const Text& text, const Element& stayWithin)
 {
-    for (RefPtr ancestor = text.parentElement(); ancestor && ancestor != &stayWithin; ancestor = ancestor->parentElement()) {
+    for (auto* ancestor = text.parentElement(); ancestor && ancestor != &stayWithin; ancestor = ancestor->parentElement()) {
         if (ancestor->hasTagName(HTMLNames::insTag) || ancestor->hasTagName(HTMLNames::delTag))
             return ancestor;
     }
@@ -1465,12 +1465,12 @@ static RefPtr<Element> insertionOrDeletionAncestor(const Text& text, const Eleme
 
     RetainPtr attributedLabel = adoptNS([[NSMutableAttributedString alloc] initWithString:label]);
     RefPtr<AccessibilityObject> backingObject = self.axBackingObject;
-    RefPtr element = backingObject->element();
+    auto* element = backingObject->element();
     if (!element || (!backingObject->isButton() && !backingObject->isLink()) || !backingObject->accessibleNameDerivesFromContent())
         return attributedLabel.autorelease();
 
     NSUInteger searchStart = 0;
-    for (RefPtr text = TextNodeTraversal::firstWithin(*element); text; text = TextNodeTraversal::next(*text, element.get())) {
+    for (auto* text = TextNodeTraversal::firstWithin(*element); text; text = TextNodeTraversal::next(*text, element)) {
         RetainPtr run = text->data().trim(isASCIIWhitespace).simplifyWhiteSpace(isASCIIWhitespace).createNSString();
         if (![run length])
             continue;
@@ -1480,7 +1480,7 @@ static RefPtr<Element> insertionOrDeletionAncestor(const Text& text, const Eleme
             continue;
         searchStart = NSMaxRange(range);
 
-        if (RefPtr ancestor = insertionOrDeletionAncestor(*text, *element))
+        if (auto* ancestor = insertionOrDeletionAncestor(*text, *element))
             [attributedLabel addAttribute:ancestor->hasTagName(HTMLNames::insTag) ? PAL::UIAccessibilityTokenTextInsertion : PAL::UIAccessibilityTokenTextDeletion value:@YES range:range];
     }
 
@@ -2191,7 +2191,7 @@ static bool isNonInteractiveLinkContent(AXCoreObject& object)
 
     // Verify this is the top document. If not, we might need to go through the platform widget.
     RefPtr frameView = object->documentFrameView();
-    RefPtr document = object->document();
+    auto* document = object->document();
     if (document && frameView && !document->isTopDocument())
         return frameView->platformWidget();
 
@@ -2409,7 +2409,7 @@ static NSArray *accessibleElementsForObjects(const AXCoreObject::AccessibilityCh
 
     // AXCoreObject::linkedObject may return an object that is exposed in other platforms but not on iOS, i.e., grouping or structure elements like <div> or <p>.
     // Thus find the next accessible object that is exposed on iOS.
-    RefPtr linkedObject = firstAccessibleObjectFromNode(protect(linkedObjects[0]->node()), [] (const auto& accessible) {
+    RefPtr linkedObject = firstAccessibleObjectFromNode(linkedObjects[0]->node(), [] (const auto& accessible) {
         return [protect(accessible.wrapper()) isAccessibilityElement];
     });
     return linkedObject ? protect(linkedObject->wrapper()).autorelease() : nil;
@@ -2480,7 +2480,7 @@ static RenderObject* rendererForView(WAKView* view)
     if (!frame)
         return nil;
 
-    RefPtr node = frame->document()->ownerElement();
+    auto* node = frame->document()->ownerElement();
     if (!node)
         return nil;
 
@@ -2493,7 +2493,7 @@ static RenderObject* rendererForView(WAKView* view)
     if (!renderer)
         return nil;
 
-    CheckedPtr cache = protect(renderer->document())->axObjectCache();
+    CheckedPtr cache = renderer->document().axObjectCache();
     if (!cache)
         return nil;
 
@@ -2806,7 +2806,7 @@ static RenderObject* rendererForView(WAKView* view)
     if (![self _prepareAccessibilityCall])
         return nil;
 
-    auto range = makeDOMRange(protect(protect(self.axBackingObject)->document()), NSMakeRange(position, 0));
+    auto range = makeDOMRange(protect(self.axBackingObject)->document(), NSMakeRange(position, 0));
     if (!range)
         return nil;
 
@@ -2823,7 +2823,7 @@ static RenderObject* rendererForView(WAKView* view)
 {
     if (![self _prepareAccessibilityCall])
         return nil;
-    auto webRange = makeDOMRange(protect(protect(self.axBackingObject)->document()), range);
+    auto webRange = makeDOMRange(protect(self.axBackingObject)->document(), range);
     if (!webRange)
         return nil;
     return AXTextMarkerRange { webRange }.toString().createNSString().autorelease();
@@ -2977,7 +2977,7 @@ static RenderObject* rendererForView(WAKView* view)
 
     // if there's no selection, start at the top of the document
     if (position.isNull())
-        position = startOfDocument(protect(object->document()));
+        position = startOfDocument(object->document());
 
     return [WebAccessibilityTextMarker textMarkerWithVisiblePosition:position cache:protect(object->axObjectCache())];
 }
@@ -3139,7 +3139,7 @@ static RenderObject* rendererForView(WAKView* view)
     if (![self _prepareAccessibilityCall])
         return CGRectZero;
     RefPtr<AccessibilityObject> object = self.axBackingObject;
-    auto webRange = makeDOMRange(protect(object->document()), range);
+    auto webRange = makeDOMRange(object->document(), range);
     if (!webRange)
         return CGRectZero;
     auto rect = object->boundsForRange(*webRange);

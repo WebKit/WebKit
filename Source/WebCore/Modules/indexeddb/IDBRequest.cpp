@@ -288,13 +288,13 @@ void IDBRequest::cancelForStop()
     // The base IDBRequest class has nothing additional to do here.
 }
 
-void IDBRequest::enqueueEvent(Ref<Event>&& event)
+void IDBRequest::enqueueEvent(Event& event)
 {
     RELEASE_ASSERT(canCurrentThreadAccessThreadLocalData(originThread()));
     if (isContextStopped())
         return;
 
-    queueTaskToDispatchEvent(*this, TaskSource::DatabaseAccess, WTF::move(event));
+    queueTaskToDispatchEvent(*this, TaskSource::DatabaseAccess, event);
 }
 
 IDBTransaction* IDBRequest::eventParent(const Event& event) const

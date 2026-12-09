@@ -26,10 +26,11 @@
 #include "config.h"
 #include "XMLHttpRequestProgressEvent.h"
 
+#include "JSXMLHttpRequestProgressEvent.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(XMLHttpRequestProgressEvent);
+WEBCORE_MAKE_GC_ALLOCATED_IMPL(XMLHttpRequestProgressEvent);
 
 } // namespace WebCore

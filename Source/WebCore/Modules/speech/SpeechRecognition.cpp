@@ -78,18 +78,18 @@ ExceptionOr<void> SpeechRecognition::startRecognition()
     if (!m_connection)
         return Exception { ExceptionCode::UnknownError, "Recognition does not have a valid connection"_s };
 
-    Ref document = downcast<Document>(*scriptExecutionContext());
-    RefPtr frame = document->frame();
-    if (!frame || !document->frameID())
+    auto& document = downcast<Document>(*scriptExecutionContext());
+    RefPtr frame = document.frame();
+    if (!frame || !document.frameID())
         return Exception { ExceptionCode::UnknownError, "Recognition is not in a valid frame"_s };
 
-    auto frameIdentifier = *document->frameID();
-    if (!PermissionsPolicy::isFeatureEnabled(PermissionsPolicy::Feature::Microphone, document.get(), PermissionsPolicy::ShouldReportViolation::No)) {
+    auto frameIdentifier = *document.frameID();
+    if (!PermissionsPolicy::isFeatureEnabled(PermissionsPolicy::Feature::Microphone, document, PermissionsPolicy::ShouldReportViolation::No)) {
         didError({ SpeechRecognitionErrorType::NotAllowed, "Permission is denied"_s });
         return { };
     }
 
-    m_connection->start(identifier(), m_lang, m_continuous, m_interimResults, m_maxAlternatives, ClientOrigin { document->topOrigin().data(), document->securityOrigin().data() }, frameIdentifier);
+    m_connection->start(identifier(), m_lang, m_continuous, m_interimResults, m_maxAlternatives, ClientOrigin { document.topOrigin().data(), document.securityOrigin().data() }, frameIdentifier);
     m_state = State::Starting;
     return { };
 }
@@ -125,8 +125,8 @@ void SpeechRecognition::stop()
         return;
     m_connection->unregisterClient(*this);
 
-    Ref document = downcast<Document>(*scriptExecutionContext());
-    document->setActiveSpeechRecognition(nullptr);
+    auto& document = downcast<Document>(*scriptExecutionContext());
+    document.setActiveSpeechRecognition(nullptr);
 }
 
 void SpeechRecognition::didStart()
@@ -146,8 +146,8 @@ void SpeechRecognition::captureSourceCreated(RealtimeMediaSource& source)
 
 void SpeechRecognition::didStartCapturingAudio()
 {
-    Ref document = downcast<Document>(*scriptExecutionContext());
-    document->setActiveSpeechRecognition(this);
+    auto& document = downcast<Document>(*scriptExecutionContext());
+    document.setActiveSpeechRecognition(this);
 
     queueTaskToDispatchEvent(*this, TaskSource::Speech, Event::create(eventNames().audiostartEvent, Event::CanBubble::No, Event::IsCancelable::No));
 }
@@ -174,8 +174,8 @@ void SpeechRecognition::didStopCapturingSound()
 
 void SpeechRecognition::didStopCapturingAudio()
 {
-    Ref document = downcast<Document>(*scriptExecutionContext());
-    document->setActiveSpeechRecognition(nullptr);
+    auto& document = downcast<Document>(*scriptExecutionContext());
+    document.setActiveSpeechRecognition(nullptr);
 
     queueTaskToDispatchEvent(*this, TaskSource::Speech, Event::create(eventNames().audioendEvent, Event::CanBubble::No, Event::IsCancelable::No));
 }

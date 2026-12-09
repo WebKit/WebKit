@@ -34,22 +34,22 @@
 
 - (BOOL)hasAttribute:(NSString *)attribute
 {
-    return protect(downcast<WebCore::Element>(*_impl))->hasAttribute(attribute);
+    return downcast<WebCore::Element>(*_impl).hasAttribute(attribute);
 }
 
 - (NSString *)getAttribute:(NSString *)attribute
 {
-    return protect(downcast<WebCore::Element>(*_impl))->getAttribute(attribute).createNSString().autorelease();
+    return downcast<WebCore::Element>(*_impl).getAttribute(attribute).createNSString().autorelease();
 }
 
 - (void)setAttribute:(NSString *)name value:(NSString *)value
 {
-    protect(downcast<WebCore::Element>(*_impl))->setAttribute(name, AtomString { value });
+    downcast<WebCore::Element>(*_impl).setAttribute(name, AtomString { value });
 }
 
 - (NSString *)tagName
 {
-    return protect(downcast<WebCore::Element>(*_impl))->tagName().createNSString().autorelease();
+    return downcast<WebCore::Element>(*_impl).tagName().createNSString().autorelease();
 }
 
 @end

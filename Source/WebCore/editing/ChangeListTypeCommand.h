@@ -38,14 +38,14 @@ class ChangeListTypeCommand final : public CompositeEditCommand {
 public:
     enum class Type : uint8_t { ConvertToOrderedList, ConvertToUnorderedList };
     static std::optional<Type> listConversionType(Document&);
-    static Ref<ChangeListTypeCommand> create(Ref<Document>&& document, Type type)
+    static Ref<ChangeListTypeCommand> create(Document& document, Type type)
     {
-        return adoptRef(*new ChangeListTypeCommand(WTF::move(document), type));
+        return adoptRef(*new ChangeListTypeCommand(document, type));
     }
 
 private:
-    ChangeListTypeCommand(Ref<Document>&& document, Type type)
-        : CompositeEditCommand(WTF::move(document))
+    ChangeListTypeCommand(Document& document, Type type)
+        : CompositeEditCommand(document)
         , m_type(type)
     {
     }
@@ -61,7 +61,7 @@ private:
     bool preservesTypingStyle() const final { return true; }
     void doApply() final;
 
-    Ref<HTMLElement> createNewList(const HTMLElement& listToReplace);
+    HTMLElement& createNewList(const HTMLElement& listToReplace);
 
     Type m_type;
 };

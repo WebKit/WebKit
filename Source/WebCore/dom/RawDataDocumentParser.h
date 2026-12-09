@@ -40,7 +40,7 @@ protected:
     void finish() override
     {
         if (!isStopped())
-            protect(document())->finishedParsing();
+            document()->finishedParsing();
     }
 
 private:

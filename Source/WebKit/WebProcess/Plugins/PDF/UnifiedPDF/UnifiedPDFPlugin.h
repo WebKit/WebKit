@@ -33,6 +33,7 @@
 #include "PDFPageCoverage.h"
 #include "PDFPluginBase.h"
 #include <WebCore/ContextMenuItem.h>
+#include <WebCore/GCPersistent.h>
 #include <WebCore/GraphicsLayerClient.h>
 #include <WebCore/NodeIdentifier.h>
 #include <WebCore/Page.h>
@@ -752,7 +753,7 @@ private:
     RetainPtr<PDFSelection> m_initialSelection;
     PageAndPoint m_initialSelectionStart;
 
-    const RefPtr<WebCore::ShadowRoot> m_shadowRoot;
+    WebCore::GCPersistent<WebCore::ShadowRoot> m_shadowRoot;
 
     const std::unique_ptr<WebCore::ScrollView::ProhibitScrollingWhenChangingContentSizeForScope> m_prohibitScrollingDueToContentSizeChanges;
 

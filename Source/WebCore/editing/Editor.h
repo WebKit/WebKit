@@ -33,6 +33,11 @@
 #include <WebCore/EditorInternalCommand.h>
 #include <WebCore/FindOptions.h>
 #include <WebCore/FrameSelection.h>
+#include <WebCore/GCMember.h>
+#include <WebCore/GCOwnedRef.h>
+#include <WebCore/GCPersistent.h>
+#include <WebCore/GCRootedContainers.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/LocalFrame.h>
 #include <WebCore/PasteboardWriterData.h>
 #include <WebCore/ScrollView.h>
@@ -176,7 +181,7 @@ private:
 
     void setSelection(const VisibleSelection&, IsTemporarySelection);
 
-    RefPtr<Document> m_document;
+    GCPersistent<Document> m_document;
     OptionSet<TemporarySelectionOption> m_options;
     bool m_wasIgnoringSelectionChanges;
 #if PLATFORM(IOS_FAMILY)
@@ -219,6 +224,8 @@ public:
 
     SWIFT_UNSAFE NODELETE WEBCORE_EXPORT void ref() const;
     SWIFT_UNSAFE WEBCORE_EXPORT void deref() const;
+
+    void gcClearWeakPointersBecauseDocumentDied() const;
 
     void handleKeyboardEvent(KeyboardEvent&);
     void handleInputMethodKeydown(KeyboardEvent&);
@@ -279,13 +286,13 @@ public:
     
     TriState selectionUnorderedListState() const;
     TriState selectionOrderedListState() const;
-    WEBCORE_EXPORT RefPtr<Node> insertOrderedList();
-    WEBCORE_EXPORT RefPtr<Node> insertUnorderedList();
+    WEBCORE_EXPORT Node* insertOrderedList();
+    WEBCORE_EXPORT Node* insertUnorderedList();
     WEBCORE_EXPORT bool canIncreaseSelectionListLevel();
     WEBCORE_EXPORT bool canDecreaseSelectionListLevel();
-    WEBCORE_EXPORT RefPtr<Node> increaseSelectionListLevel();
-    WEBCORE_EXPORT RefPtr<Node> increaseSelectionListLevelOrdered();
-    WEBCORE_EXPORT RefPtr<Node> increaseSelectionListLevelUnordered();
+    WEBCORE_EXPORT Node* increaseSelectionListLevel();
+    WEBCORE_EXPORT Node* increaseSelectionListLevelOrdered();
+    WEBCORE_EXPORT Node* increaseSelectionListLevelUnordered();
     WEBCORE_EXPORT void decreaseSelectionListLevel();
     WEBCORE_EXPORT void changeSelectionListType();
     WEBCORE_EXPORT void applyBlockPresentationIntent(const BlockPresentationIntent&);
@@ -318,7 +325,7 @@ public:
 #endif
 
     // Returns whether or not we should proceed with editing.
-    bool willApplyEditing(CompositeEditCommand&, Vector<Ref<StaticRange>>&&);
+    bool willApplyEditing(CompositeEditCommand&, GCRootedVector<StaticRange*>&&);
     bool willUnapplyEditing(const EditCommandComposition&) const;
     bool willReapplyEditing(const EditCommandComposition&) const;
 
@@ -353,7 +360,7 @@ public:
 
         const EditorInternalCommand* m_command { nullptr };
         EditorCommandSource m_source;
-        RefPtr<Document> m_document;
+        GCPersistent<Document> m_document;
     };
     WEBCORE_EXPORT Command command(const String& commandName); // Command source is EditorCommandSource::MenuOrKeyBinding.
     Command command(const String& commandName, EditorCommandSource);
@@ -432,7 +439,7 @@ public:
     WEBCORE_EXPORT bool hasBidiSelection() const;
 
     // international text input composition
-    bool hasComposition() const { return m_compositionNode; }
+    bool hasComposition() const { return !!m_compositionNode; }
     WEBCORE_EXPORT void setComposition(const String&, const Vector<CompositionUnderline>&, const Vector<CompositionHighlight>&, const HashMap<String, Vector<CharacterRange>>&, unsigned selectionStart, unsigned selectionEnd);
 #if PLATFORM(COCOA)
     WEBCORE_EXPORT void setWritingSuggestion(const String&, const CharacterRange& selection);
@@ -449,6 +456,7 @@ public:
 
     // getting international text input composition state (for use by text painting)
     Text* compositionNode() const LIFETIME_BOUND { return m_compositionNode.get(); }
+    template<typename Visitor> void visitGCMembers(Visitor& visitor, const Document& owner) const { m_compositionNode.visit(visitor, owner); }
     unsigned compositionStart() const { return m_compositionStart; }
     unsigned compositionEnd() const { return m_compositionEnd; }
     bool compositionUsesCustomUnderlines() const { return !m_customCompositionUnderlines.isEmpty(); }
@@ -497,7 +505,7 @@ public:
     WEBCORE_EXPORT void handleAlternativeTextUIResult(const String& correction);
     void dismissCorrectionPanelAsIgnored();
 
-    WEBCORE_EXPORT void pasteAsFragment(Ref<DocumentFragment>&&, bool smartReplace, bool matchStyle, MailBlockquoteHandling = MailBlockquoteHandling::RespectBlockquote, EditAction = EditAction::Paste);
+    WEBCORE_EXPORT void pasteAsFragment(DocumentFragment&, bool smartReplace, bool matchStyle, MailBlockquoteHandling = MailBlockquoteHandling::RespectBlockquote, EditAction = EditAction::Paste);
     WEBCORE_EXPORT void pasteAsPlainText(const String&, bool smartReplace);
 
     // This is only called on the mac where paste is implemented primarily at the WebKit level.
@@ -506,7 +514,7 @@ public:
     void clearMisspellingsAndBadGrammar(const VisibleSelection&);
     void markMisspellingsAndBadGrammar(const VisibleSelection&);
 
-    RefPtr<Element> findEventTargetFrom(const VisibleSelection&) const;
+    Element* findEventTargetFrom(const VisibleSelection&) const;
 
     WEBCORE_EXPORT String selectedText() const;
     String selectedTextForDataTransfer() const;
@@ -593,10 +601,10 @@ public:
     WEBCORE_EXPORT bool isSmartListsEnabled();
 #endif
 
-    RefPtr<DocumentFragment> webContentFromPasteboard(Pasteboard&, const SimpleRange& context, bool allowPlainText, bool& chosePlainText);
+    DocumentFragment* webContentFromPasteboard(Pasteboard&, const SimpleRange& context, bool allowPlainText, bool& chosePlainText);
 
     WEBCORE_EXPORT RefPtr<Font> fontForSelection(bool& hasMultipleFonts);
-    WEBCORE_EXPORT const Style::ComputedStyle* styleForSelectionStart(RefPtr<Node>& nodeToRemove);
+    WEBCORE_EXPORT const Style::ComputedStyle* styleForSelectionStart(Node*& nodeToRemove);
     WEBCORE_EXPORT FontAttributes fontAttributesAtSelectionStart();
 
 #if PLATFORM(COCOA)
@@ -661,7 +669,7 @@ public:
 #endif
 #endif
 
-    WEBCORE_EXPORT RefPtr<TextPlaceholderElement> insertTextPlaceholder(const IntSize&);
+    WEBCORE_EXPORT TextPlaceholderElement* insertTextPlaceholder(const IntSize&);
     WEBCORE_EXPORT void removeTextPlaceholder(TextPlaceholderElement&);
 
     bool isPastingFromMenuOrKeyBinding() const { return m_pastingFromMenuOrKeyBinding; }
@@ -690,8 +698,8 @@ private:
     void pasteWithPasteboard(Pasteboard*, OptionSet<PasteOption>);
     String plainTextFromPasteboard(const PasteboardPlainText&);
 
-    bool dispatchClipboardEvent(RefPtr<Element>&&, ClipboardEventKind);
-    bool dispatchClipboardEvent(RefPtr<Element>&&, ClipboardEventKind, Ref<DataTransfer>&&);
+    bool dispatchClipboardEvent(Element*, ClipboardEventKind);
+    bool dispatchClipboardEvent(Element*, ClipboardEventKind, DataTransfer&);
 
     void platformCopyFont();
     void platformPasteFont();
@@ -716,7 +724,7 @@ private:
 
     void editorUIUpdateTimerFired();
 
-    RefPtr<Element> findEventTargetFromSelection() const;
+    Element* findEventTargetFromSelection() const;
 
     bool unifiedTextCheckerEnabled() const;
 
@@ -744,9 +752,9 @@ private:
     Vector<SimpleRange> findAllMatches(const String& searchText, const std::optional<SimpleRange>&, FindOptions searchOptions, std::optional<unsigned> limit);
 
     WeakPtr<EditorClient> m_client;
-    WeakRef<Document, WeakPtrImplWithEventTargetData> m_document;
+    SUPPRESS_UNTRACED_GC_MEMBER GCOwnedRef<Document> m_document;
     RefPtr<CompositeEditCommand> m_lastEditCommand;
-    RefPtr<Text> m_compositionNode;
+    GCMember<Text> m_compositionNode;
     unsigned m_compositionStart;
     unsigned m_compositionEnd;
     Vector<CompositionUnderline> m_customCompositionUnderlines;
@@ -796,7 +804,7 @@ private:
 
     bool m_isGettingDictionaryPopupInfo { false };
     bool m_hasHandledAnyEditing { false };
-    HashSet<Ref<HTMLImageElement>> m_imageElementsToLoadBeforeRevealingSelection;
+    GCWeakHashSet<HTMLImageElement, WeakPtrImplWithEventTargetData> m_imageElementsToLoadBeforeRevealingSelection;
 
     std::unique_ptr<CachedMatchFinder> m_matchFinder;
 } SWIFT_SHARED_REFERENCE(.ref, .deref) SWIFT_RETURNED_AS_UNRETAINED_BY_DEFAULT;

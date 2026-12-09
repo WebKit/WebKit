@@ -33,13 +33,15 @@ class Text;
 
 class SplitTextNodeCommand : public SimpleEditCommand {
 public:
-    static Ref<SplitTextNodeCommand> create(Ref<Text>&& node, int offset)
+    static Ref<SplitTextNodeCommand> create(Text& node, int offset)
     {
-        return adoptRef(*new SplitTextNodeCommand(WTF::move(node), offset));
+        return adoptRef(*new SplitTextNodeCommand(node, offset));
     }
 
+    ~SplitTextNodeCommand() override;
+
 private:
-    SplitTextNodeCommand(Ref<Text>&&, int offset);
+    SplitTextNodeCommand(Text&, int offset);
 
     void doApply() override;
     void doUnapply() override;
@@ -50,8 +52,8 @@ private:
     void getNodesInCommand(NodeSet&) override;
 #endif
 
-    const RefPtr<Text> m_text1;
-    const Ref<Text> m_text2;
+    GCPersistent<Text> m_text1;
+    const GCPersistent<Text> m_text2;
     unsigned m_offset;
 };
 

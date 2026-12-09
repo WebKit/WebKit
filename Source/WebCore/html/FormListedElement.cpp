@@ -66,8 +66,8 @@ FormListedElement::~FormListedElement() = default;
 
 void FormListedElement::didMoveToNewDocument()
 {
-    Ref element = asHTMLElement();
-    if (element->hasAttributeWithoutSynchronization(formAttr) && element->isConnected())
+    auto& element = asHTMLElement();
+    if (element.hasAttributeWithoutSynchronization(formAttr) && element.isConnected())
         resetFormAttributeTargetObserver();
 }
 
@@ -95,7 +95,7 @@ void FormListedElement::elementRemovedFromAncestor(Element& element, Node::Remov
     }
 }
 
-static RefPtr<HTMLFormElement> findAssociatedForm(const HTMLElement& element, HTMLFormElement* currentAssociatedForm)
+static HTMLFormElement* findAssociatedForm(const HTMLElement& element, HTMLFormElement* currentAssociatedForm)
 {
     if (element.isConnected()) {
         if (auto& formId = element.attributeWithoutSynchronization(formAttr); !formId.isNull()) {
@@ -103,12 +103,12 @@ static RefPtr<HTMLFormElement> findAssociatedForm(const HTMLElement& element, HT
             // the first element in the document to have an ID that equal to
             // the value of form attribute, so we put the result of
             // treeScope().getElementById() over the given element.
-            RefPtr newFormCandidate = dynamicDowncast<HTMLFormElement>(element.elementForAttributeInternal(formAttr));
+            auto* newFormCandidate = dynamicDowncast<HTMLFormElement>(element.elementForAttributeInternal(formAttr));
             if (!newFormCandidate)
                 return nullptr;
             if (&element.traverseToRootNode() == &element.treeScope().rootNode()) {
                 if (element.document().settings().shadowRootReferenceTargetEnabled())
-                    ASSERT(&element.traverseToRootNode() == &(element.treeScope().retargetToScope(*newFormCandidate))->treeScope().rootNode());
+                    ASSERT(&element.traverseToRootNode() == &element.treeScope().retargetToScope(*newFormCandidate).treeScope().rootNode());
                 else
                     ASSERT(&element.traverseToRootNode() == &newFormCandidate->traverseToRootNode());
                 return newFormCandidate;
@@ -145,13 +145,12 @@ void FormListedElement::formOwnerRemovedFromTree(const Node& formRoot)
         setForm(nullptr);
 }
 
-void FormListedElement::setFormInternal(RefPtr<HTMLFormElement>&& newFormMoveIn)
+void FormListedElement::setFormInternal(HTMLFormElement* newForm)
 {
-    const RefPtr newForm = WTF::move(newFormMoveIn);
     willChangeForm();
-    if (RefPtr oldForm = form())
+    if (auto* oldForm = form())
         oldForm->unregisterFormListedElement(*this);
-    FormAssociatedElement::setFormInternal(newForm.copyRef());
+    FormAssociatedElement::setFormInternal(newForm);
     if (newForm)
         newForm->registerFormListedElement(*this);
     didChangeForm();
@@ -177,12 +176,12 @@ void FormListedElement::formWillBeDestroyed()
 
 void FormListedElement::resetFormOwner(FallbackToCurrentForm fallbackToCurrentForm)
 {
-    RefPtr originalForm = form();
-    Ref element = asHTMLElement();
-    setForm(findAssociatedForm(element.get(), fallbackToCurrentForm == FallbackToCurrentForm::Yes ? originalForm.get() : nullptr));
-    RefPtr newForm = form();
+    auto* originalForm = form();
+    auto& element = asHTMLElement();
+    setForm(findAssociatedForm(element, fallbackToCurrentForm == FallbackToCurrentForm::Yes ? originalForm : nullptr));
+    auto* newForm = form();
     if (newForm && newForm != originalForm && newForm->isConnected())
-        protect(element->document())->didAssociateFormControl(element.get());
+        element.document().didAssociateFormControl(element);
 }
 
 void FormListedElement::formAttributeTreeScopeChanged()
@@ -199,21 +198,21 @@ void FormListedElement::parseAttribute(const QualifiedName& name, const AtomStri
 
 void FormListedElement::parseFormAttribute(const AtomString& value)
 {
-    Ref element = asHTMLElement();
+    auto& element = asHTMLElement();
     if (value.isNull()) {
         // The form attribute removed. We need to reset form owner here.
-        RefPtr originalForm = form();
+        auto* originalForm = form();
         // Instead of calling setForm(findAssociatedForm(&element, originalForm.get())) here,
         // we effectively perform setForm(findAssociatedForm(&element, nullptr)) because
         // it's known that originalForm is obsolete and can't be used as a fallback.
-        setForm(HTMLFormElement::findClosestFormAncestor(element.get()));
-        RefPtr newForm = form();
+        setForm(HTMLFormElement::findClosestFormAncestor(element));
+        auto* newForm = form();
         if (newForm && newForm != originalForm && newForm->isConnected())
-            protect(element->document())->didAssociateFormControl(element.get());
+            element.document().didAssociateFormControl(element);
         m_formAttributeTargetObserver = nullptr;
     } else {
         resetFormOwner(FallbackToCurrentForm::Yes);
-        if (element->isConnected())
+        if (element.isConnected())
             resetFormAttributeTargetObserver();
     }
 }
@@ -308,7 +307,7 @@ const AtomString& FormListedElement::name() const
 }
 
 FormAttributeTargetObserver::FormAttributeTargetObserver(const AtomString& id, FormListedElement& element)
-    : IdTargetObserver(protect(element.asHTMLElement().treeScope())->idTargetObserverRegistry(), id)
+    : IdTargetObserver(element.asHTMLElement().treeScope().idTargetObserverRegistry(), id)
     , m_element(element)
 {
 }

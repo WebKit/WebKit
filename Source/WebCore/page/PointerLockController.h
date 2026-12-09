@@ -27,6 +27,7 @@
 #if ENABLE(POINTER_LOCK)
 
 #include <WebCore/ExceptionCode.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/PointerLockOptions.h>
 
 #include <optional>
@@ -94,10 +95,10 @@ private:
     bool m_unlockPending { false };
     bool m_forceCursorVisibleUponUnlock { false };
     PointerLockOptions m_options;
-    RefPtr<Element> m_element;
+    GCWeak<Element, WeakPtrImplWithEventTargetData> m_element;
     Vector<Ref<DeferredPromise>> m_promises;
-    WeakPtr<Document, WeakPtrImplWithEventTargetData> m_documentOfRemovedElementWhileWaitingForUnlock;
-    WeakPtr<Document, WeakPtrImplWithEventTargetData> m_documentAllowedToRelockWithoutUserGesture;
+    GCWeak<Document, WeakPtrImplWithEventTargetData> m_documentOfRemovedElementWhileWaitingForUnlock;
+    GCWeak<Document, WeakPtrImplWithEventTargetData> m_documentAllowedToRelockWithoutUserGesture;
 };
 
 inline void PointerLockController::elementWasRemoved(Element& element)

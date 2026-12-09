@@ -27,6 +27,8 @@
 
 #include <WebCore/CharacterRange.h>
 #include <WebCore/FindOptions.h>
+#include <WebCore/GCPersistent.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/InlineIteratorTextBox.h>
 #include <WebCore/SimpleRange.h>
 #include <WebCore/TextIteratorBehavior.h>
@@ -100,8 +102,8 @@ private:
 };
 
 struct TextIteratorPosition {
-    Ref<Node> container;
-    RefPtr<Node> offsetBaseNode;
+    GCPersistent<Node> container;
+    GCPersistent<Node> offsetBaseNode;
     unsigned startOffset { 0 };
     unsigned endOffset { 0 };
 };
@@ -149,7 +151,7 @@ private:
     bool handleNonTextNode();
     void handleTextRun();
     void handleTextNodeFirstLetter(RenderTextFragment&);
-    void emitCharacter(char16_t, RefPtr<Node>&& characterNode, RefPtr<Node>&& offsetBaseNode, int textStartOffset, int textEndOffset);
+    void emitCharacter(char16_t, Node* characterNode, Node* offsetBaseNode, int textStartOffset, int textEndOffset);
     void emitText(Text& textNode, RenderText&, int textStartOffset, int textEndOffset);
     void revertToRemainingTextRun();
     void resolvePositionOffsets() const;
@@ -159,29 +161,29 @@ private:
     const TextIteratorBehaviors m_behaviors;
 
     // Current position, not necessarily of the text being returned, but position as we walk through the DOM tree.
-    RefPtr<Node> m_currentNode;
+    GCPersistent<Node> m_currentNode;
     int m_offset { 0 };
     bool m_handledNode { false };
     bool m_handledChildren { false };
     BitStack m_fullyClippedStack;
 
     // The range.
-    const RefPtr<Node> m_startContainer;
+    const GCPersistent<Node> m_startContainer;
     int m_startOffset { 0 };
-    const RefPtr<Node> m_endContainer;
+    const GCPersistent<Node> m_endContainer;
     int m_endOffset { 0 };
-    RefPtr<Node> m_pastEndNode;
+    GCPersistent<Node> m_pastEndNode;
 
     // The current text and its position, in the form to be returned from the iterator.
-    RefPtr<Node> m_positionNode;
-    mutable RefPtr<Node> m_positionOffsetBaseNode;
+    GCPersistent<Node> m_positionNode;
+    mutable GCPersistent<Node> m_positionOffsetBaseNode;
     mutable int m_positionStartOffset { 0 };
     mutable int m_positionEndOffset { 0 };
     TextIteratorCopyableText m_copyableText;
     StringView m_text;
 
     // Used when there is still some pending text from the current node; when these are false and null, we go back to normal iterating.
-    RefPtr<Node> m_nodeForAdditionalNewline;
+    GCPersistent<Node> m_nodeForAdditionalNewline;
     InlineIterator::TextBoxIterator m_textRun;
     InlineIterator::TextLogicalOrderCache m_textRunLogicalOrderCache;
 
@@ -193,7 +195,7 @@ private:
     SingleThreadWeakPtr<RenderText> m_firstLetterText;
 
     // Used to do the whitespace collapsing logic.
-    RefPtr<Text> m_lastTextNode;
+    GCPersistent<Text> m_lastTextNode;
     bool m_lastTextNodeEndedWithCollapsedSpace { false };
     char16_t m_lastCharacter { 0 };
     unsigned m_consecutiveNewlineCount { 0 };
@@ -205,7 +207,7 @@ private:
     // Tracks the last <tr> for which we emitted a row-exit '\n', so consecutive
     // empty/effectively-empty rows can each contribute their own line break per the
     // innerText spec, while preventing the same row from emitting twice.
-    WeakPtr<Node, WeakPtrImplWithEventTargetData> m_lastTableRowEmittedExitNewlineFor;
+    GCWeak<Node, WeakPtrImplWithEventTargetData> m_lastTableRowEmittedExitNewlineFor;
 
     // Used when deciding text fragment created by :first-letter should be looked into.
     bool m_handledFirstLetter { false };
@@ -231,33 +233,33 @@ private:
     CheckedPtr<RenderText> handleFirstLetter(int& startOffset, int& offsetInNode);
     bool handleReplacedElement();
     bool handleNonTextNode();
-    void emitCharacter(char16_t, RefPtr<Node>&&, int startOffset, int endOffset);
+    void emitCharacter(char16_t, Node*, int startOffset, int endOffset);
     bool advanceRespectingRange(Node*);
 
     const TextIteratorBehaviors m_behaviors;
 
     // Current position, not necessarily of the text being returned, but position as we walk through the DOM tree.
-    RefPtr<Node> m_node;
+    GCPersistent<Node> m_node;
     int m_offset { 0 };
     bool m_handledNode { false };
     bool m_handledChildren { false };
     BitStack m_fullyClippedStack;
 
     // The range.
-    const RefPtr<Node> m_startContainer;
+    GCPersistent<Node> m_startContainer;
     int m_startOffset { 0 };
-    const RefPtr<Node> m_endContainer;
+    GCPersistent<Node> m_endContainer;
     int m_endOffset { 0 };
     
     // The current text and its position, in the form to be returned from the iterator.
-    RefPtr<Node> m_positionNode;
+    GCPersistent<Node> m_positionNode;
     int m_positionStartOffset { 0 };
     int m_positionEndOffset { 0 };
     TextIteratorCopyableText m_copyableText;
     StringView m_text;
 
     // Used to do the whitespace logic.
-    RefPtr<Text> m_lastTextNode;
+    GCPersistent<Text> m_lastTextNode;
     char16_t m_lastCharacter { 0 };
 
     // Whether m_node has advanced beyond the iteration range (i.e. m_startContainer).

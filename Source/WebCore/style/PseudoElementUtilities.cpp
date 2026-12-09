@@ -34,7 +34,7 @@
 
 namespace WebCore::Style {
 
-NODELETE static RefPtr<Element> findElementForUserAgentPart(Element& host, const AtomString& userAgentPartName)
+NODELETE static Element* findElementForUserAgentPart(Element& host, const AtomString& userAgentPartName)
 {
     auto* shadowRoot = host.userAgentShadowRoot();
     if (!shadowRoot)
@@ -48,12 +48,12 @@ NODELETE static RefPtr<Element> findElementForUserAgentPart(Element& host, const
 
 ResolvedComputedPseudoElement resolveComputedPseudoElement(Element& element, const WTF::String& pseudoElement)
 {
-    auto identifier = CSSSelectorParser::parsePseudoElement(pseudoElement, CSSSelectorParserContext { protect(element.document()) });
+    auto identifier = CSSSelectorParser::parsePseudoElement(pseudoElement, CSSSelectorParserContext { element.document() });
     if (!identifier)
         return { nullptr, { } };
     if (identifier->type == PseudoElementType::UserAgentPartFallback) {
-        if (RefPtr backingElement = findElementForUserAgentPart(element, identifier->nameOrPart))
-            return { WTF::move(backingElement), { } };
+        if (auto* backingElement = findElementForUserAgentPart(element, identifier->nameOrPart))
+            return { backingElement, { } };
     }
     return { &element, *identifier };
 }

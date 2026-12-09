@@ -178,7 +178,7 @@ void DragController::updateSupportedTypeIdentifiersForDragHandlingMethod(DragHan
 
 void DragController::declareAndWriteDragImage(DataTransfer& dataTransfer, Element& element, const URL& url, const String& label)
 {
-    client().declareAndWriteDragImage(dataTransfer.pasteboard().name(), element, url, label, protect(protect(element.document())->frame()));
+    client().declareAndWriteDragImage(dataTransfer.pasteboard().name(), element, url, label, protect(element.document().frame()));
 }
 
 RefPtr<TextIndicator> DragController::textIndicatorForLink(Element& linkElement)
@@ -199,7 +199,7 @@ RefPtr<TextIndicator> DragController::textIndicatorForLink(Element& linkElement)
 static bool containsTextIllegibleAgainstColor(const SimpleRange& range, const Color& backgroundColor)
 {
     for (TextIterator iterator(range); !iterator.atEnd(); iterator.advance()) {
-        RefPtr node = iterator.node();
+        auto* node = iterator.node();
         CheckedPtr renderText = node ? dynamicDowncast<RenderText>(node->renderer()) : nullptr;
         if (renderText && !Paint::textColorIsLegibleAgainstBackgroundColor(protect(renderText->style())->color(), backgroundColor))
             return true;
@@ -209,7 +209,7 @@ static bool containsTextIllegibleAgainstColor(const SimpleRange& range, const Co
 
 RefPtr<TextIndicator> DragController::textIndicatorForLiftedSelection(LocalFrame& frame)
 {
-    if (RefPtr document = frame.document())
+    if (auto* document = frame.document())
         document->updateLayout();
 
     auto range = frame.selection().selection().toNormalizedRange();
@@ -351,7 +351,7 @@ std::pair<DragImage, RefPtr<TextIndicator>> DragController::dragImageAndTextIndi
 {
     LinkImageLayout layout(url, title);
 
-    LocalDefaultSystemAppearance localAppearance(protect(element.document())->useDarkAppearance(protect(element.computedStyle())));
+    LocalDefaultSystemAppearance localAppearance(element.document().useDarkAppearance(protect(element.computedStyle())));
 
     auto imageSize = layout.boundingRect.size();
     RetainPtr<NSImage> dragImage = adoptNS([[NSImage alloc] initWithSize:imageSize]);
@@ -408,7 +408,7 @@ constexpr OptionSet<TextIndicatorOption> defaultSelectionDragImageTextIndicatorO
 
 std::pair<DragImage, RefPtr<TextIndicator>> DragController::dragImageAndTextIndicatorForSelection(LocalFrame& frame, bool forceBlackText)
 {
-    if (RefPtr document = frame.document())
+    if (auto* document = frame.document())
         document->updateLayout();
 
     auto options = defaultSelectionDragImageTextIndicatorOptions;
@@ -424,7 +424,7 @@ std::pair<DragImage, RefPtr<TextIndicator>> DragController::dragImageAndTextIndi
 
 DragImage DragController::dragImageForRange(LocalFrame& frame, const SimpleRange& range, bool forceBlackText)
 {
-    if (RefPtr document = frame.document())
+    if (auto* document = frame.document())
         document->updateLayout();
 
     if (range.collapsed())

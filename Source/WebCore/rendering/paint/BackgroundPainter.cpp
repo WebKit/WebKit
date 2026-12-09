@@ -128,7 +128,7 @@ void BackgroundPainter::paintBackground(const LayoutRect& paintRect, BleedAvoida
 
     CheckedRef style = m_renderer->style();
     auto backgroundColor = style->visitedDependentUsedBackgroundColorApplyingColorFilter(m_paintInfo.paintBehavior);
-    auto compositeOp = protect(document())->compositeOperatorForBackgroundColor(backgroundColor, m_renderer);
+    auto compositeOp = document().compositeOperatorForBackgroundColor(backgroundColor, m_renderer);
 
     paintFillLayers(backgroundColor, style->backgroundLayers(), style->usedZoomForLength(), paintRect, bleedAvoidance, compositeOp);
 
@@ -150,7 +150,7 @@ void BackgroundPainter::paintRootBoxFillLayers() const
 
     CheckedRef style = rootBackgroundRenderer->style();
     auto backgroundColor = style->visitedDependentUsedBackgroundColorApplyingColorFilter(m_paintInfo.paintBehavior);
-    auto compositeOp = protect(document())->compositeOperatorForBackgroundColor(backgroundColor, m_renderer);
+    auto compositeOp = document().compositeOperatorForBackgroundColor(backgroundColor, m_renderer);
 
     paintFillLayers(backgroundColor, style->backgroundLayers(), style->usedZoomForLength(), view->backgroundRect(), BleedAvoidance::None, compositeOp, rootBackgroundRenderer);
 }
@@ -287,7 +287,7 @@ template<typename Layer> void BackgroundPainter::paintFillLayerImpl(const Color&
             return false;
         if (!m_paintInfo.paintBehavior.contains(PaintBehavior::RecordCanvasDrawable))
             return true;
-        return bgImage->isOriginClean(protect(protect(m_renderer->document())->securityOrigin()));
+        return bgImage->isOriginClean(protect(m_renderer->document().securityOrigin()));
     }();
 
     if (context.detectingContentfulPaint()) {
@@ -698,12 +698,12 @@ template<typename Layer> void BackgroundPainter::paintFillLayerImpl(const Color&
             }
 
             if (drawResult != ImageDrawResult::DidNothing && !context.paintingDisabled()) {
-                if (RefPtr element = m_renderer->element())
+                if (auto* element = m_renderer->element())
                     element->setHasEverPaintedImages(true);
 
                 if (bgImage->currentFrameIsComplete(clientForBackgroundImage.ptr())) {
                     if (auto styleable = Styleable::fromRenderer(m_renderer))
-                        protect(document())->didPaintImage(styleable->element, bgImage.get(), geometry.destinationRect);
+                        document().didPaintImage(styleable->element, bgImage.get(), geometry.destinationRect);
                 }
             }
         }

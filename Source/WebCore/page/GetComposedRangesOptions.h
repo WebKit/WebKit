@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include <WebCore/GCPersistent.h>
 #include <wtf/Vector.h>
 
 namespace WebCore {
@@ -32,7 +33,7 @@ namespace WebCore {
 class ShadowRoot;
 
 struct GetComposedRangesOptions {
-    Vector<Ref<ShadowRoot>> shadowRoots;
+    Vector<GCPersistent<ShadowRoot>> shadowRoots;
 };
 
 } // namespace WebCore

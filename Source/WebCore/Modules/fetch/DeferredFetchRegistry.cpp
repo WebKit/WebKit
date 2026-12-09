@@ -79,7 +79,7 @@ static uint64_t reservedQuota(const Frame& controlFrame)
     RefPtr controlLocalFrame = dynamicDowncast<LocalFrame>(controlFrame);
     if (!controlLocalFrame)
         return 0;
-    RefPtr controlDocument = controlLocalFrame->document();
+    auto* controlDocument = controlLocalFrame->document();
     if (!controlDocument)
         return 0;
 
@@ -192,8 +192,12 @@ RefPtr<FetchLaterResult> DeferredFetchRegistry::addDeferredFetch(ResourceRequest
 {
     ASSERT(RunLoop::isMain());
 
-    Ref document { m_document };
-    RefPtr frame = deferredFetchControlFrame(document);
+    auto* document = m_document.get();
+    if (!document) {
+        availableBytes = 0;
+        return nullptr;
+    }
+    RefPtr frame = deferredFetchControlFrame(*document);
     if (!frame) {
         availableBytes = 0;
         return nullptr;
@@ -217,9 +221,9 @@ RefPtr<FetchLaterResult> DeferredFetchRegistry::addDeferredFetch(ResourceRequest
         newRecord->setOwnedByNetworkProcess();
     if (signal && !signal->aborted()) {
         RefPtr protectedSignal = WTF::move(signal);
-        WeakPtr<Document, WeakPtrImplWithEventTargetData> weakDocument { m_document };
+        GCWeak weakDocument { *document };
         auto algorithmIdentifier = protectedSignal->addAlgorithm([weakDocument, identifier](JSC::JSValue) {
-            RefPtr document { weakDocument };
+            auto* document = weakDocument.get();
             if (!document)
                 return;
             if (RefPtr registry = document->deferredFetchRegistryIfExists())
@@ -230,9 +234,9 @@ RefPtr<FetchLaterResult> DeferredFetchRegistry::addDeferredFetch(ResourceRequest
 
     RELEASE_LOG(Loading, "[fetchLater] REGISTER id=%llu activateAfter=%d url=%" SENSITIVE_LOG_STRING, static_cast<unsigned long long>(identifier.toUInt64()), activateAfter ? static_cast<int>(activateAfter->milliseconds()) : -1, newRecord->request().url());
     if (activateAfter) {
-        WeakPtr<Document, WeakPtrImplWithEventTargetData> weakDocument { m_document };
-        auto handle = protect(m_document)->scheduleTask(*activateAfter, TaskSource::Networking, [weakDocument, identifier] {
-            RefPtr document { weakDocument };
+        GCWeak weakDocument { *document };
+        auto handle = document->scheduleTask(*activateAfter, TaskSource::Networking, [weakDocument, identifier] {
+            auto* document = weakDocument.get();
             if (!document)
                 return;
             if (RefPtr registry = document->deferredFetchRegistryIfExists())
@@ -297,8 +301,8 @@ void DeferredFetchRegistry::activateRecord(RecordIdentifier identifier)
         return;
     }
 
-    Ref document { m_document };
-    RefPtr frame = document->frame();
+    auto* document = m_document.get();
+    RefPtr frame = document ? document->frame() : nullptr;
     if (!frame) {
         releaseQuota(*record);
         return;

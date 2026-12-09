@@ -27,6 +27,7 @@
 
 #include <WebCore/AnimationMalloc.h>
 #include <WebCore/CSSPropertyNames.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/StyleAnimations.h>
 #include <WebCore/WebAnimationTypes.h>
 #include <wtf/Vector.h>
@@ -51,8 +52,9 @@ public:
 
     bool addEffect(KeyframeEffect&);
     void removeEffect(KeyframeEffect&);
+    void removeEffectsClearedByGC();
     bool hasEffects() const { return !m_effects.isEmpty(); }
-    const Vector<WeakPtr<KeyframeEffect>>& sortedEffects() LIFETIME_BOUND;
+    const Vector<GCWeak<KeyframeEffect>>& sortedEffects() LIFETIME_BOUND;
     const std::optional<Style::Animations>& cssAnimationList() const LIFETIME_BOUND { return m_cssAnimationList; }
     void setCSSAnimationList(std::optional<Style::Animations>&&);
     bool containsProperty(CSSPropertyID) const;
@@ -82,7 +84,7 @@ private:
     void startAcceleratedAnimationsIfPossible();
     void stopAcceleratedAnimations();
 
-    Vector<WeakPtr<KeyframeEffect>> m_effects;
+    Vector<GCWeak<KeyframeEffect>> m_effects;
     HashSet<String> m_invalidCSSAnimationNames;
     HashSet<AnimatableCSSProperty> m_acceleratedPropertiesOverriddenByCascade;
     std::optional<Style::Animations> m_cssAnimationList;

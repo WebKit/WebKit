@@ -98,7 +98,7 @@ bool MediaSourceInterfaceWorker::isStreamingContent() const
     return mediaSourcePrivate && m_handle->isManaged() && mediaSourcePrivate->streamingAllowed() && mediaSourcePrivate->streaming();
 }
 
-bool MediaSourceInterfaceWorker::attachToElement(WeakPtr<HTMLMediaElement>&& element)
+bool MediaSourceInterfaceWorker::attachToElement(GCWeak<HTMLMediaElement>&& element)
 {
     if (m_handle->hasEverBeenAssignedAsSrcObject())
         return false;

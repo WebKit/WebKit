@@ -45,7 +45,7 @@ void AttributeChangeInvalidation::invalidateStyle(const QualifiedName& attribute
     if (newValue == oldValue)
         return;
 
-    bool isHTML = m_element->isHTMLElement() && m_element->document().isHTMLDocument();
+    bool isHTML = m_element.isHTMLElement() && m_element.document().isHTMLDocument();
 
     bool shouldInvalidateCurrent = false;
     bool mayAffectStyleInShadowTree = false;
@@ -61,22 +61,22 @@ void AttributeChangeInvalidation::invalidateStyle(const QualifiedName& attribute
 
     // attr() only reads attributes of the element being styled, so the dependency is registered on
     // that element's scope and a single lookup covers it.
-    if (auto affectsShadowTree = Scope::forNode(m_element.get()).substitutionAttribute(attributeNameForLookups)) {
+    if (auto affectsShadowTree = Scope::forNode(m_element).substitutionAttribute(attributeNameForLookups)) {
         shouldInvalidateCurrent = true;
         // Only invalidate the host's shadow subtree if a shadow-piercing rule (::part(),
         // ::placeholder, etc.) actually uses attr() on this attribute and the element has
         // a shadow tree to invalidate.
-        if (m_element->shadowRoot() && *affectsShadowTree == AttributeAffectsShadowTree::Yes)
+        if (m_element.shadowRoot() && *affectsShadowTree == AttributeAffectsShadowTree::Yes)
             mayAffectStyleInShadowTree = true;
     }
 
     if (mayAffectStyleInShadowTree) {
         // FIXME: More fine-grained invalidation.
-        m_element->invalidateStyleForSubtree();
+        m_element.invalidateStyleForSubtree();
     }
 
     if (shouldInvalidateCurrent)
-        m_element->invalidateStyle();
+        m_element.invalidateStyle();
 
     auto collect = [&](auto& ruleSets, std::optional<MatchElement::Relation> onlyRelation = { }) {
         auto* invalidationRuleSets = ruleSets.attributeInvalidationRuleSets(attributeNameForLookups);
@@ -106,9 +106,9 @@ void AttributeChangeInvalidation::invalidateStyle(const QualifiedName& attribute
         }
     };
 
-    collect(m_element->styleResolver().ruleSets());
+    collect(m_element.styleResolver().ruleSets());
 
-    if (RefPtr shadowRoot = m_element->shadowRoot())
+    if (auto* shadowRoot = m_element.shadowRoot())
         collect(protect(shadowRoot->styleScope())->resolver().ruleSets(), MatchElement::Relation::Host);
 }
 

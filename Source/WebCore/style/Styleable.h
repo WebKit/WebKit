@@ -26,10 +26,12 @@
 #pragma once
 
 #include <WebCore/Element.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/PseudoElement.h>
 #include <WebCore/PseudoElementIdentifier.h>
 #include <WebCore/RenderStyleConstants.h>
 #include <WebCore/WebAnimationTypes.h>
+#include <wtf/ForbidHeapAllocation.h>
 #include <wtf/HashSet.h>
 #include <wtf/HashTraits.h>
 #include <wtf/text/AtomStringHash.h>
@@ -50,7 +52,28 @@ enum class IsInDisplayNoneTree : bool;
 }
 
 struct Styleable {
-    const CheckedRef<Element> element;
+    WTF_FORBID_HEAP_ALLOCATION;
+public:
+    class ElementRef {
+        WTF_FORBID_HEAP_ALLOCATION;
+    public:
+        ElementRef(Element& object)
+            : m_ptr(&object)
+        {
+        }
+        ElementRef& operator=(Element& object) { m_ptr = &object; return *this; }
+
+        Element& get() const { return *m_ptr; }
+        Element* ptr() const { return m_ptr; }
+        Element* operator->() const { return m_ptr; }
+        Element& operator*() const { return *m_ptr; }
+        operator Element&() const { return *m_ptr; }
+
+    private:
+        Element* m_ptr;
+    };
+
+    const ElementRef element;
     std::optional<Style::PseudoElementIdentifier> pseudoElementIdentifier;
 
     Styleable(Element& element, const std::optional<Style::PseudoElementIdentifier>& pseudoElementIdentifier)
@@ -144,7 +167,7 @@ struct Styleable {
         return element->ensureRunningTransitionsByProperty(pseudoElementIdentifier);
     }
 
-    CSSAnimationCollection& animationsCreatedByMarkup() const
+    ElementCSSAnimationCollection& animationsCreatedByMarkup() const
     {
         return element->animationsCreatedByMarkup(pseudoElementIdentifier);
     }
@@ -245,23 +268,24 @@ public:
 
     std::optional<Styleable> styleable() const
     {
-        if (!m_element)
+        auto* element = m_element.get();
+        if (!element)
             return std::nullopt;
-        return Styleable(*m_element, m_pseudoElementIdentifier);
+        return Styleable(*element, m_pseudoElementIdentifier);
     }
 
-    const WeakPtr<Element, WeakPtrImplWithEventTargetData>& element() const LIFETIME_BOUND { return m_element; }
+    const GCWeak<Element, WeakPtrImplWithEventTargetData>& element() const LIFETIME_BOUND { return m_element; }
     std::optional<Style::PseudoElementIdentifier> pseudoElementIdentifier() const { return m_pseudoElementIdentifier; }
 
 private:
-    WeakPtr<Element, WeakPtrImplWithEventTargetData> m_element;
+    GCWeak<Element, WeakPtrImplWithEventTargetData> m_element;
     std::optional<Style::PseudoElementIdentifier> m_pseudoElementIdentifier;
 };
 
 // This lets HasherBasedHash define a DefaultHash<WeakStyleable> for us.
 inline void add(Hasher& hasher, const WeakStyleable& weakStyleable)
 {
-    add(hasher, weakStyleable.element());
+    add(hasher, weakStyleable.element().get());
     add(hasher, weakStyleable.pseudoElementIdentifier());
 }
 
@@ -283,3 +307,5 @@ template<> struct HashTraits<WebCore::WeakStyleable> : SimpleClassHashTraits<Web
 };
 
 } // namespace WTF
+
+using WTF::protect;

@@ -58,7 +58,7 @@ private:
     bool commitToPlaceholder(PlaceholderRenderingContextSource&, const std::optional<IntRect>& dirtyRect) final;
     bool hasDisplayBuffersForPlaceholder() const final { return true; }
 #endif
-    RefPtr<Document> documentForFilter() const;
+    Document* documentForFilter() const;
     std::optional<Style::Filter> setFilterStringWithoutUpdatingStyle(const String&) final;
     IntOutsets calculateFilterOutsets(const FloatRect& bounds) const final;
     RefPtr<Filter> createFilter(const FloatRect& bounds) const final;

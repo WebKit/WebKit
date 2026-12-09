@@ -299,7 +299,7 @@ void RenderTreeBuilder::MultiColumn::createFragmentedFlow(RenderBlockFlow& flow)
         restoreColumnSpannersForContainer(*enclosingflow, flow);
 
     auto fragmentedFlowStyle = Style::ComputedStyle::createAnonymousStyleWithDisplay(protect(flow.style()), Style::DisplayType::BlockFlow);
-    auto newFragmentedFlow = WebCore::createRenderer<RenderMultiColumnFlow>(protect(flow.document()), WTF::move(fragmentedFlowStyle));
+    auto newFragmentedFlow = WebCore::createRenderer<RenderMultiColumnFlow>(flow.document(), WTF::move(fragmentedFlowStyle));
     newFragmentedFlow->initializeStyle();
     CheckedRef fragmentedFlow = *newFragmentedFlow;
     m_builder.blockBuilder().attach(flow, WTF::move(newFragmentedFlow), nullptr);

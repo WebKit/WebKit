@@ -1,0 +1,10 @@
+Tests that the abort event listeners of an active Subscriber's signal survive garbage collection when nothing else references the signal.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS results.join(',') is "inner abort handler,teardown signal expando"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

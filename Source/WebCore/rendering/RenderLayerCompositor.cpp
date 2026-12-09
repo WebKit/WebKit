@@ -1055,7 +1055,7 @@ static std::optional<ScrollingNodeID> frameHostingNodeForFrame(LocalFrame& frame
         return { };
 
     // Find the frame's enclosing layer in our render tree.
-    RefPtr ownerElement = frame.document()->ownerElement();
+    auto* ownerElement = frame.document()->ownerElement();
     if (!ownerElement)
         return { };
 
@@ -1748,7 +1748,7 @@ void RenderLayerCompositor::collectViewTransitionNewContentLayers(RenderLayer& l
         return;
 
     if (capturedRenderer->isDocumentElementRenderer()) {
-        ASSERT(protect(capturedRenderer->document())->activeViewTransitionCapturedDocumentElement());
+        ASSERT(capturedRenderer->document().activeViewTransitionCapturedDocumentElement());
         capturedRenderer = &capturedRenderer->view();
         ASSERT(capturedRenderer->hasLayer());
     }
@@ -1992,7 +1992,7 @@ void RenderLayerCompositor::updateBackingAndHierarchy(RenderLayer& layer, Vector
         // Layers that are captured in a view transition get manually parented to their pseudo in collectViewTransitionNewContentLayers.
         // The view transition root (when the document element is captured) gets parented in RenderLayerBacking::childForSuperlayers.
         bool skipAddToEnclosing = layer.renderer().capturedInViewTransition() && !layer.renderer().isDocumentElementRenderer();
-        if (layer.renderer().isViewTransitionContainingBlock() && protect(layer.renderer().document())->activeViewTransitionCapturedDocumentElement())
+        if (layer.renderer().isViewTransitionContainingBlock() && layer.renderer().document().activeViewTransitionCapturedDocumentElement())
             skipAddToEnclosing = true;
 
         if (!skipAddToEnclosing)
@@ -3476,11 +3476,11 @@ static bool isInsideMediaControlsInPromotedSpatialPortalChild(const RenderLayer&
     if (!layer.renderer().settings().spatialPortalEnabled())
         return false;
 
-    RefPtr element = layer.renderer().element();
+    auto* element = layer.renderer().element();
     if (!element || !element->isInUserAgentShadowTree())
         return false;
 
-    RefPtr shadowHost = element->shadowHost();
+    auto* shadowHost = element->shadowHost();
     if (!is<HTMLVideoElement>(shadowHost))
         return false;
 
@@ -3532,7 +3532,7 @@ static FullScreenDescendant isDescendantOfFullScreenLayer(const RenderLayer& lay
     if (!documentFullscreen)
         return FullScreenDescendant::NotApplicable;
 
-    RefPtr fullScreenElement = documentFullscreen->fullscreenElement();
+    auto* fullScreenElement = documentFullscreen->fullscreenElement();
     if (!fullScreenElement)
         return FullScreenDescendant::NotApplicable;
 
@@ -4204,7 +4204,7 @@ bool RenderLayerCompositor::requiresCompositingForCanvas(RenderLayerModelObject&
 
     bool isCanvasLargeEnoughOrHDRToForceCompositing = true;
 #if !USE(COMPOSITING_FOR_SMALL_CANVASES)
-    RefPtr canvas = downcast<HTMLCanvasElement>(renderer.element());
+    auto* canvas = downcast<HTMLCanvasElement>(renderer.element());
     auto canvasArea = canvas->size().area<RecordOverflow>();
     if (canvasArea.hasOverflowed() || canvasArea < canvasAreaThresholdRequiringCompositing) {
 #if ENABLE(PIXEL_FORMAT_RGBA16F)
@@ -4867,7 +4867,7 @@ bool RenderLayerCompositor::isLayerForIFrameWithScrollCoordinatedContents(const 
     if (frame && is<RemoteFrame>(frame))
         return renderWidget->hasLayer() && renderWidget->layer()->isComposited();
 
-    RefPtr contentDocument = renderWidget->frameOwnerElement().contentDocument();
+    auto* contentDocument = renderWidget->frameOwnerElement().contentDocument();
     if (!contentDocument)
         return false;
 
@@ -4928,7 +4928,7 @@ bool RenderLayerCompositor::needsContentsCompositingLayer(const RenderLayer& lay
     // foreground layer so the AR badge painted in RenderModel::paintReplaced is composited
     // above the hosted model contents layer.
     if (CheckedPtr renderModel = dynamicDowncast<RenderModel>(layer.renderer())) {
-        RefPtr anchor = dynamicDowncast<HTMLAnchorElement>(renderModel->modelElement().parentElement());
+        auto* anchor = dynamicDowncast<HTMLAnchorElement>(renderModel->modelElement().parentElement());
         if (anchor && anchor->isSystemPreviewLink())
             return true;
     }
@@ -5754,7 +5754,7 @@ void RenderLayerCompositor::attachRootLayer(RootLayerAttachment attachment)
         case RootLayerAttachedViaEnclosingFrame: {
             // The layer will get hooked up via RenderLayerBacking::updateConfiguration()
             // for the frame's renderer in the parent document.
-            if (RefPtr ownerElement = m_renderView->document().ownerElement()) {
+            if (auto* ownerElement = m_renderView->document().ownerElement()) {
                 ownerElement->contentFrameCompositingChanged();
                 if (CheckedPtr renderer = ownerElement->renderer())
                     renderer->repaint();
@@ -5789,7 +5789,7 @@ void RenderLayerCompositor::detachRootLayer()
         else
             RefPtr { m_rootContentsLayer }->removeFromParent();
 
-        if (RefPtr ownerElement = m_renderView->document().ownerElement())
+        if (auto* ownerElement = m_renderView->document().ownerElement())
             ownerElement->contentFrameCompositingChanged();
 
         if (auto frameRootScrollingNodeID = m_renderView->frameView().scrollingNodeID()) {
@@ -5848,7 +5848,7 @@ void RenderLayerCompositor::notifyIFramesOfCompositingChange()
 {
     // Compositing affects the answer to RenderIFrame::requiresAcceleratedCompositing(), so
     // we need to schedule a style recalc in our parent document.
-    if (RefPtr ownerElement = m_renderView->document().ownerElement())
+    if (auto* ownerElement = m_renderView->document().ownerElement())
         ownerElement->contentFrameCompositingChanged();
 }
 
@@ -6787,7 +6787,7 @@ void LegacyWebKitScrollingLayerCoordinator::updateScrollingLayer(RenderLayer& la
     bool allowHorizontalScrollbar = scrollableArea->horizontalNativeScrollbarVisibility() != NativeScrollbarVisibility::HiddenByStyle;
     bool allowVerticalScrollbar = scrollableArea->verticalNativeScrollbarVisibility() != NativeScrollbarVisibility::HiddenByStyle;
 
-    m_chromeClient.addOrUpdateScrollingLayer(protect(layer.renderer().element()).get(), protect(backing->scrollContainerLayer())->platformLayer(), protect(backing->scrolledContentsLayer())->platformLayer(),
+    m_chromeClient.addOrUpdateScrollingLayer(layer.renderer().element(), protect(backing->scrollContainerLayer())->platformLayer(), protect(backing->scrolledContentsLayer())->platformLayer(),
         scrollableArea->reachableTotalContentsSize(), allowHorizontalScrollbar, allowVerticalScrollbar);
 }
 
@@ -6802,7 +6802,7 @@ void LegacyWebKitScrollingLayerCoordinator::unregisterAllScrollingLayers()
     for (CheckedRef layer : m_scrollingLayers | dereferenceView) {
         auto* backing = layer->backing();
         ASSERT(backing);
-        m_chromeClient.removeScrollingLayer(protect(layer->renderer().element()).get(), protect(backing->scrollContainerLayer())->platformLayer(), protect(backing->scrolledContentsLayer())->platformLayer());
+        m_chromeClient.removeScrollingLayer(layer->renderer().element(), protect(backing->scrollContainerLayer())->platformLayer(), protect(backing->scrolledContentsLayer())->platformLayer());
     }
 }
 
@@ -6816,7 +6816,7 @@ void LegacyWebKitScrollingLayerCoordinator::removeScrollingLayer(RenderLayer& la
     if (m_scrollingLayers.remove(layer)) {
         auto* scrollContainerLayer = protect(backing.scrollContainerLayer())->platformLayer();
         auto* scrolledContentsLayer = protect(backing.scrolledContentsLayer())->platformLayer();
-        m_chromeClient.removeScrollingLayer(protect(layer.renderer().element()).get(), scrollContainerLayer, scrolledContentsLayer);
+        m_chromeClient.removeScrollingLayer(layer.renderer().element(), scrollContainerLayer, scrolledContentsLayer);
     }
 }
 

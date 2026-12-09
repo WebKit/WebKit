@@ -22,6 +22,7 @@
 #pragma once
 
 #include <WebCore/DocumentEnums.h>
+#include <WebCore/GCWeak.h>
 #include <WebCore/Region.h>
 #include <WebCore/RenderBlockFlow.h>
 #include <WebCore/RenderSelection.h>
@@ -296,7 +297,7 @@ private:
     TextAutosizingState m_textAutosizingState { TextAutosizingState::Normal };
 
     SingleThreadWeakHashSet<RenderElement> m_renderersWithPausedImageAnimation;
-    WeakHashSet<SVGSVGElement, WeakPtrImplWithEventTargetData> m_SVGSVGElementsWithPausedImageAnimation;
+    GCWeakHashSet<SVGSVGElement, WeakPtrImplWithEventTargetData> m_SVGSVGElementsWithPausedImageAnimation;
     SingleThreadWeakHashSet<RenderElement> m_visibleInViewportRenderers;
 
     SingleThreadWeakHashSet<const RenderBox> m_boxesWithScrollSnapPositions;

@@ -27,33 +27,40 @@
 #include <wtf/FixedVector.h>
 #include <wtf/RefPtr.h>
 #include <wtf/TZoneMalloc.h>
+#include <wtf/WeakPtr.h>
 #include <wtf/text/WTFString.h>
 
 namespace WebCore {
 
-class Element;
 class MutableStyleProperties;
 
-class CSSComputedStyleDeclaration final : public CSSStyleProperties, public RefCounted<CSSComputedStyleDeclaration> {
-    WTF_MAKE_TZONE_ALLOCATED_EXPORT(CSSComputedStyleDeclaration, WEBCORE_EXPORT);
+class CSSComputedStyleDeclaration final : public CSSStyleProperties {
+    WEBCORE_MAKE_GC_ALLOCATED(CSSComputedStyleDeclaration);
 public:
-    void ref() const final { RefCounted::ref(); }
-    void deref() const final { RefCounted::deref(); }
 
     enum class AllowVisited : bool { No, Yes };
-    NODELETE WEBCORE_EXPORT static Ref<CSSComputedStyleDeclaration> create(Element&, AllowVisited);
-    NODELETE static Ref<CSSComputedStyleDeclaration> create(Element&, const std::optional<Style::PseudoElementIdentifier>&);
-    NODELETE static Ref<CSSComputedStyleDeclaration> createEmpty(Element&);
+    NODELETE WEBCORE_EXPORT static CSSComputedStyleDeclaration& create(Element&, AllowVisited);
+    NODELETE static CSSComputedStyleDeclaration& create(Element&, const std::optional<Style::PseudoElementIdentifier>&);
+    NODELETE static CSSComputedStyleDeclaration& createForUserAgentPart(Element& backingElement, Element& host);
+    NODELETE static CSSComputedStyleDeclaration& createEmpty(Element&);
 
     WEBCORE_EXPORT virtual ~CSSComputedStyleDeclaration();
 
     String getPropertyValue(CSSPropertyID) const;
+
+    template<typename Visitor> void visitGCMembers(Visitor& visitor) const
+    {
+        CSSStyleProperties::visitGCMembers(visitor);
+        m_element.visit(visitor, *this);
+        m_host.visit(visitor, *this);
+    }
 
 private:
     enum class IsEmpty : bool { No, Yes };
     CSSComputedStyleDeclaration(Element&, AllowVisited);
     CSSComputedStyleDeclaration(Element&, IsEmpty);
     CSSComputedStyleDeclaration(Element&, const std::optional<Style::PseudoElementIdentifier>&);
+    CSSComputedStyleDeclaration(Element& backingElement, Element& host);
 
     // CSSOM functions. Don't make these public.
     NODELETE CSSRule* parentRule() const final;
@@ -73,14 +80,15 @@ private:
     ExceptionOr<void> setPropertyInternal(CSSPropertyID, const String& value, IsImportant) final;
     Ref<MutableStyleProperties> copyProperties() const final;
 
-    Element& element() const LIFETIME_BOUND { return m_element; }
+    Element* element() const { return m_element.get(); }
 
     NODELETE const Settings* settings() const final;
     const FixedVector<CSSPropertyID>& exposedComputedCSSPropertyIDs() const;
 
     Style::Extractor extractor() const;
 
-    const Ref<Element> m_element;
+    GCMember<Element> m_element;
+    GCMember<Element> m_host;
     std::optional<Style::PseudoElementIdentifier> m_pseudoElementIdentifier { std::nullopt };
     bool m_isEmpty { false };
     bool m_allowVisitedStyle { false };

@@ -28,12 +28,13 @@
 
 #if ENABLE(MATHML)
 
+#include "JSMathMLElement.h"
 #include "NodeInlines.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(MathMLUnknownElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL_WITH_WRAPPER(MathMLUnknownElement, MathMLElement);
 
 MathMLUnknownElement::~MathMLUnknownElement() = default;
 

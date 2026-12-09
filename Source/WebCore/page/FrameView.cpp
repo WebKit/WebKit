@@ -120,7 +120,7 @@ ScrollableArea* FrameView::enclosingScrollableArea() const
     if (frame->isMainFrame())
         return nullptr;
 
-    RefPtr ownerElement = frame->ownerElement();
+    auto* ownerElement = frame->ownerElement();
     if (!ownerElement)
         return nullptr;
 

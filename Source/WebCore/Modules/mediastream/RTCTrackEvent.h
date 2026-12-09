@@ -33,6 +33,7 @@
 #if ENABLE(WEB_RTC)
 
 #include "Event.h"
+#include "JSValueInWrappedObject.h"
 #include <wtf/text/AtomString.h>
 
 namespace WebCore {
@@ -45,9 +46,9 @@ class RTCRtpTransceiver;
 typedef Vector<Ref<MediaStream>> MediaStreamArray;
 
 class RTCTrackEvent final : public Event {
-    WTF_MAKE_TZONE_ALLOCATED(RTCTrackEvent);
+    WEBCORE_MAKE_GC_ALLOCATED(RTCTrackEvent);
 public:
-    NODELETE static Ref<RTCTrackEvent> create(const AtomString& type, CanBubble, IsCancelable, Ref<RTCRtpReceiver>&&, Ref<MediaStreamTrack>&&, MediaStreamArray&&, Ref<RTCRtpTransceiver>&&);
+    NODELETE static RTCTrackEvent& create(const AtomString& type, CanBubble, IsCancelable, Ref<RTCRtpReceiver>&&, Ref<MediaStreamTrack>&&, MediaStreamArray&&, Ref<RTCRtpTransceiver>&&);
 
     struct Init : EventInit {
         Ref<RTCRtpReceiver> receiver;
@@ -55,12 +56,14 @@ public:
         MediaStreamArray streams;
         Ref<RTCRtpTransceiver> transceiver;
     };
-    NODELETE static Ref<RTCTrackEvent> create(const AtomString& type, Init&&, IsTrusted = IsTrusted::No);
+    NODELETE static RTCTrackEvent& create(const AtomString& type, Init&&, IsTrusted = IsTrusted::No);
 
     RTCRtpReceiver& receiver() const LIFETIME_BOUND { return m_receiver; }
     MediaStreamTrack& track() const LIFETIME_BOUND  { return m_track; }
     const MediaStreamArray& streams() const LIFETIME_BOUND { return m_streams; }
     RTCRtpTransceiver& transceiver() const LIFETIME_BOUND  { return m_transceiver; }
+
+    JSValueInWrappedObject& cachedStreams() LIFETIME_BOUND { return m_cachedStreams; }
 
 private:
     RTCTrackEvent(const AtomString& type, CanBubble, IsCancelable, Ref<RTCRtpReceiver>&&, Ref<MediaStreamTrack>&&, MediaStreamArray&&, Ref<RTCRtpTransceiver>&&);
@@ -70,6 +73,8 @@ private:
     const Ref<MediaStreamTrack> m_track;
     MediaStreamArray m_streams;
     const Ref<RTCRtpTransceiver> m_transceiver;
+
+    JSValueInWrappedObject m_cachedStreams;
 };
 
 } // namespace WebCore

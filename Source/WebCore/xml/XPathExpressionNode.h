@@ -26,13 +26,14 @@
 
 #pragma once
 
+#include "GCPersistent.h"
 #include "XPathValue.h"
 #include <wtf/TZoneMalloc.h>
 
 namespace WebCore::XPath {
 
 struct EvaluationContext {
-    RefPtr<Node> node;
+    GCPersistent<Node> node;
     unsigned size;
     unsigned position;
     HashMap<String, String> variableBindings;

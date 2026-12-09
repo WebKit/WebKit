@@ -30,7 +30,8 @@ enum HighlightType {
 };
 
 [
-    Exposed=Window
+    Exposed=Window,
+    GCAllocated,
 ] interface Highlight {
     constructor(AbstractRange... initialRanges);
 

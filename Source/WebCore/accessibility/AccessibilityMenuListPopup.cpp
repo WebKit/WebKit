@@ -77,7 +77,7 @@ AccessibilityMenuListOption* AccessibilityMenuListPopup::menuListOptionAccessibi
     if (!element || !element->inRenderedDocument())
         return nullptr;
 
-    CheckedPtr cache = protect(document())->axObjectCache();
+    CheckedPtr cache = document()->axObjectCache();
     if (!cache)
         return nullptr;
 
@@ -98,14 +98,14 @@ void AccessibilityMenuListPopup::addChildren()
     if (!m_parent)
         return;
 
-    RefPtr select = dynamicDowncast<HTMLSelectElement>(m_parent->node());
+    auto* select = dynamicDowncast<HTMLSelectElement>(m_parent->node());
     if (!select)
         return;
 
     m_childrenInitialized = true;
 
     for (const auto& listItem : select->listItems()) {
-        if (RefPtr menuListOptionObject = menuListOptionAccessibilityObject(protect(listItem.get()))) {
+        if (RefPtr menuListOptionObject = menuListOptionAccessibilityObject(listItem.get())) {
             menuListOptionObject->setParent(this);
             addChild(*menuListOptionObject, DescendIfIgnored::No);
         }
@@ -125,7 +125,7 @@ void AccessibilityMenuListPopup::handleChildrenChanged()
     const auto& children = unignoredChildren(/* updateChildrenIfNeeded */ false);
     for (size_t i = children.size(); i > 0; --i) {
         Ref child = children[i - 1];
-        if (RefPtr actionElement = child->actionElement(); actionElement && !actionElement->inRenderedDocument()) {
+        if (auto* actionElement = child->actionElement(); actionElement && !actionElement->inRenderedDocument()) {
             child->detachFromParent();
             cache->remove(child->objectID());
         }
@@ -147,8 +147,8 @@ void AccessibilityMenuListPopup::didUpdateActiveOption(int optionIndex)
         return;
 
     Ref child = downcast<AccessibilityObject>(children[optionIndex].get());
-    cache->postNotification(child.ptr(), protect(document()), AXNotification::FocusedUIElementChanged);
-    cache->postNotification(child.ptr(), protect(document()), AXNotification::MenuListItemSelected);
+    cache->postNotification(child.ptr(), document(), AXNotification::FocusedUIElementChanged);
+    cache->postNotification(child.ptr(), document(), AXNotification::MenuListItemSelected);
 }
 
 } // namespace WebCore

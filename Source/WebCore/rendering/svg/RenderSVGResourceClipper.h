@@ -23,6 +23,7 @@
 #include "Path.h"
 #include "RenderSVGResourceContainer.h"
 #include "SVGUnitTypes.h"
+#include <WebCore/GCWeak.h>
 
 namespace WebCore {
 
@@ -38,7 +39,7 @@ public:
     RenderSVGResourceClipper(SVGClipPathElement&, UniqueRef<Style::ComputedStyle>&&);
     virtual ~RenderSVGResourceClipper();
 
-    RefPtr<SVGGraphicsElement> shouldApplyPathClipping() const;
+    SVGGraphicsElement* shouldApplyPathClipping() const;
     void applyPathClipping(GraphicsContext&, const RenderLayerModelObject& targetRenderer, const FloatRect& objectBoundingBox, SVGGraphicsElement&);
     void applyMaskClipping(PaintInfo&, const RenderLayerModelObject& targetRenderer, const FloatRect& objectBoundingBox);
 
@@ -72,7 +73,7 @@ private:
 
     // Cached shouldApplyPathClipping() result, flushed from repaintAllClients(). Held weakly so it
     // never keeps a replaced clip child alive. The std::optional records whether it has been computed.
-    mutable std::optional<WeakPtr<SVGGraphicsElement, WeakPtrImplWithEventTargetData>> m_cachedShouldApplyPathClippingResult;
+    mutable std::optional<GCWeak<SVGGraphicsElement, WeakPtrImplWithEventTargetData>> m_cachedShouldApplyPathClippingResult;
 };
 
 }

@@ -23,20 +23,20 @@
 
 #pragma once
 
+#include <WebCore/GCWeak.h>
 #include <WebCore/HTMLFormControlElement.h>
 #include <wtf/WeakHashSet.h>
 
 namespace WebCore {
 
 class HTMLFieldSetElement final : public HTMLFormControlElement {
-    WTF_MAKE_TZONE_ALLOCATED(HTMLFieldSetElement);
-    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLFieldSetElement);
+    WEBCORE_MAKE_NODE_ALLOCATED(HTMLFieldSetElement);
 public:
-    static Ref<HTMLFieldSetElement> create(const QualifiedName&, Document&);
+    static HTMLFieldSetElement& create(const QualifiedName&, Document&);
 
     NODELETE HTMLLegendElement* legend() const;
 
-    Ref<HTMLCollection> elements();
+    HTMLCollection& elements();
 
     void addInvalidDescendant(const HTMLElement&);
     void removeInvalidDescendant(const HTMLElement&);
@@ -62,7 +62,7 @@ private:
     bool matchesValidPseudoClass() const final;
     bool matchesInvalidPseudoClass() const final;
 
-    WeakHashSet<HTMLElement, WeakPtrImplWithEventTargetData> m_invalidDescendants;
+    GCWeakHashSet<HTMLElement, WeakPtrImplWithEventTargetData> m_invalidDescendants;
 };
 
 } // namespace

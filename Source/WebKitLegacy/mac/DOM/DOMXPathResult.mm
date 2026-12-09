@@ -37,7 +37,7 @@
 #import <wtf/GetPtr.h>
 #import <wtf/URL.h>
 
-#define IMPL protect(reinterpret_cast<WebCore::XPathResult*>(_internal))
+#define IMPL reinterpret_cast<WebCore::XPathResult*>(_internal)
 
 @implementation DOMXPathResult
 
@@ -47,7 +47,7 @@
         return;
 
     if (_internal)
-        IMPL->deref();
+        releaseDOMGCObject(_internal);
     [super dealloc];
 }
 
@@ -121,7 +121,7 @@ SUPPRESS_NODELETE DOMXPathResult *kit(WebCore::XPathResult* value)
         return wrapper.autorelease();
     auto wrapper = adoptNS([[DOMXPathResult alloc] _init]);
     wrapper->_internal = reinterpret_cast<DOMObjectInternal*>(value);
-    value->ref();
+    retainDOMGCObject(value, *value);
     addDOMWrapper(wrapper.get(), value);
     return wrapper.autorelease();
 }

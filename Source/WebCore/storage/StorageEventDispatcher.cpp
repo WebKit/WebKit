@@ -62,7 +62,7 @@ static void dispatchStorageEvents(const String& key, const String& oldValue, con
     });
 
     for (auto& window : borrow(windows)) {
-        RefPtr document = window->document();
+        auto* document = window->document();
         auto result = isLocalStorage(storageType) ? window->localStorage() : window->sessionStorage();
         if (!result.hasException())
             document->queueTaskToDispatchEventOnWindow(window, TaskSource::DOMManipulation, StorageEvent::create(eventNames().storageEvent, key, oldValue, newValue, url, protect(result.releaseReturnValue())));

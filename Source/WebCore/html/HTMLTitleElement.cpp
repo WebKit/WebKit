@@ -26,6 +26,7 @@
 #include "Document.h"
 #include "ElementInlines.h"
 #include "HTMLNames.h"
+#include "JSHTMLTitleElement.h"
 #include "NodeRenderStyle.h"
 #include "RenderElement.h"
 #include "ResolvedStyle.h"
@@ -40,7 +41,7 @@
 
 namespace WebCore {
 
-WTF_MAKE_TZONE_ALLOCATED_IMPL(HTMLTitleElement);
+WEBCORE_MAKE_NODE_ALLOCATED_IMPL(HTMLTitleElement);
 
 using namespace HTMLNames;
 
@@ -50,9 +51,9 @@ inline HTMLTitleElement::HTMLTitleElement(const QualifiedName& tagName, Document
     ASSERT(hasTagName(titleTag));
 }
 
-Ref<HTMLTitleElement> HTMLTitleElement::create(const QualifiedName& tagName, Document& document)
+HTMLTitleElement& HTMLTitleElement::create(const QualifiedName& tagName, Document& document)
 {
-    return adoptRef(*new HTMLTitleElement(tagName, document));
+    return *new HTMLTitleElement(tagName, document);
 }
 
 Node::NeedsPostConnectionSteps HTMLTitleElement::insertionSteps(InsertionType insertionType, ContainerNode& parentOfInsertedTree)
@@ -70,7 +71,7 @@ void HTMLTitleElement::postConnectionSteps()
     HTMLElement::postConnectionSteps();
 
     m_title = computedTextWithDirection();
-    protect(document())->titleElementAdded(*this);
+    document().titleElementAdded(*this);
 }
 
 void HTMLTitleElement::removingSteps(RemovalType removalType, ContainerNode& oldParentOfRemovedTree)
@@ -78,7 +79,7 @@ void HTMLTitleElement::removingSteps(RemovalType removalType, ContainerNode& old
     HTMLElement::removingSteps(removalType, oldParentOfRemovedTree);
 
     if (removalType.disconnectedFromDocument)
-        protect(document())->titleElementRemoved(*this);
+        document().titleElementRemoved(*this);
 }
 
 void HTMLTitleElement::childrenChanged(const ChildChange& change)
@@ -87,7 +88,7 @@ void HTMLTitleElement::childrenChanged(const ChildChange& change)
 
     if (isConnected()) {
         m_title = computedTextWithDirection();
-        protect(document())->titleElementTextChanged(*this);
+        document().titleElementTextChanged(*this);
     }
 }
 

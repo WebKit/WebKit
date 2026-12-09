@@ -37,31 +37,31 @@ enum class CSSPropertyID : uint16_t;
 
 class ApplyBlockPresentationIntentCommand final : public CompositeEditCommand {
 public:
-    static Ref<ApplyBlockPresentationIntentCommand> create(Ref<Document>&& document, const BlockPresentationIntent& intent)
+    static Ref<ApplyBlockPresentationIntentCommand> create(Document& document, const BlockPresentationIntent& intent)
     {
-        return adoptRef(*new ApplyBlockPresentationIntentCommand(WTF::move(document), intent));
+        return adoptRef(*new ApplyBlockPresentationIntentCommand(document, intent));
     }
 
 private:
-    ApplyBlockPresentationIntentCommand(Ref<Document>&&, const BlockPresentationIntent&);
+    ApplyBlockPresentationIntentCommand(Document&, const BlockPresentationIntent&);
 
     void doApply() final;
     EditAction editingAction() const final;
     bool preservesTypingStyle() const final { return true; }
 
-    Vector<Ref<HTMLElement>> blocksInSelectionWithTag(const QualifiedName&) const;
+    GCRootedVector<HTMLElement*> blocksInSelectionWithTag(const QualifiedName&) const;
     void removeElementPreservingChildren(HTMLElement&);
     void wrapContentsInCode(HTMLElement& preElement);
     bool removeCodeElementsPreservingChildren();
     void putSelectedParagraphsInList(InsertListCommand::Type);
     void removeListElementsPreservingChildren();
-    Vector<Ref<HTMLElement>> blockquotesToRemove() const;
+    GCRootedVector<HTMLElement*> blockquotesToRemove() const;
     void removeBlockquotesPreservingChildren();
     void wrapSelectedBlocksInBlockquote();
     void insertThematicBreakAfterSelectedParagraphs();
     void removeInlineStyleProperties(StyledElement&, std::span<const CSSPropertyID>);
     void removePresentationOverridingStyleSheet(HTMLElement& block);
-    void removePresentationOverridingStyleSheetFromChangedBlocks(const QualifiedName&, const Vector<Ref<HTMLElement>>& unchangedBlocks);
+    void removePresentationOverridingStyleSheetFromChangedBlocks(const QualifiedName&, const GCRootedVector<HTMLElement*>& unchangedBlocks);
 
     BlockPresentationIntent m_intent;
 };

@@ -37,6 +37,7 @@
 #include "Document.h"
 #include "DocumentPage.h"
 #include "ExceptionDetails.h"
+#include "GCWeak.h"
 #include "LinkIconCollector.h"
 #include "Logging.h"
 #include "Page.h"
@@ -91,7 +92,7 @@ bool PaymentCoordinator::canMakePayments()
 
 void PaymentCoordinator::canMakePaymentsWithActiveCard(Document& document, const String& merchantIdentifier, Function<void(bool)>&& completionHandler)
 {
-    m_client->canMakePaymentsWithActiveCard(merchantIdentifier, document.domain(), [weakThis = WeakPtr { *this }, document = WeakPtr<Document, WeakPtrImplWithEventTargetData> { document }, completionHandler = WTF::move(completionHandler)](bool canMakePayments) {
+    m_client->canMakePaymentsWithActiveCard(merchantIdentifier, document.domain(), [weakThis = WeakPtr { *this }, document = GCWeak<Document, WeakPtrImplWithEventTargetData> { document }, completionHandler = WTF::move(completionHandler)](bool canMakePayments) {
         if (!weakThis)
             return completionHandler(false);
 

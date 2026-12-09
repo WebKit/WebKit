@@ -26,8 +26,8 @@
 #pragma once
 
 #import "WebUIDelegatePrivate.h"
+#import <WebCore/GCPersistent.h>
 #import <wtf/CompletionHandler.h>
-#import <wtf/RefPtr.h>
 
 #if ENABLE(FULLSCREEN_API)
 
@@ -37,7 +37,7 @@ template<typename> class ExceptionOr;
 }
 
 @interface WebKitFullScreenListener : NSObject <WebKitFullScreenListener> {
-    RefPtr<WebCore::Element> _element;
+    WebCore::GCPersistent<WebCore::Element> _element;
     CompletionHandler<void(WebCore::ExceptionOr<void>)> _initialCompletionHandler;
     CompletionHandler<void(bool)> _finalCompletionHandler;
 }

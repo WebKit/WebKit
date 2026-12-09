@@ -131,17 +131,15 @@ CSSKeyframeRule::CSSKeyframeRule(StyleRuleKeyframe& keyframe, CSSKeyframesRule* 
     setParentRule(parent);
 }
 
-CSSKeyframeRule::~CSSKeyframeRule()
-{
-    if (m_propertiesCSSOMWrapper)
-        m_propertiesCSSOMWrapper->clearParentRule();
-}
+CSSKeyframeRule::~CSSKeyframeRule() = default;
 
 CSSStyleProperties& CSSKeyframeRule::style()
 {
-    if (!m_propertiesCSSOMWrapper)
-        lazyInitialize(m_propertiesCSSOMWrapper, StyleRuleCSSStyleProperties::create(protect(m_keyframe->mutableProperties()), *this));
-    return *m_propertiesCSSOMWrapper;
+    if (auto* wrapper = m_propertiesCSSOMWrapper.get())
+        return *wrapper;
+    auto& wrapper = StyleRuleCSSStyleProperties::create(protect(m_keyframe->mutableProperties()), *this);
+    m_propertiesCSSOMWrapper = &wrapper;
+    return wrapper;
 }
 
 void CSSKeyframeRule::reattach(StyleRuleBase&)

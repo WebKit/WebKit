@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include <WebCore/GCPersistent.h>
 #include <WebCore/LinkIcon.h>
 #include <wtf/OptionSet.h>
 
@@ -35,15 +36,15 @@ enum class LinkIconType : uint8_t;
 
 class LinkIconCollector {
 public:
-    explicit LinkIconCollector(Ref<Document>&& document)
-        : m_document(WTF::move(document))
+    explicit LinkIconCollector(Document& document)
+        : m_document(document)
     {
     }
 
     WEBCORE_EXPORT Vector<LinkIcon> iconsOfTypes(OptionSet<LinkIconType>);
 
 private:
-    const Ref<Document> m_document;
+    const GCPersistent<Document> m_document;
 };
 
 }

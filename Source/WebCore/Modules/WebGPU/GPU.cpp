@@ -28,6 +28,7 @@
 
 #if ENABLE(WEBGPU)
 
+#include "GCPersistent.h"
 #include "GPUAdapter.h"
 #include "GPUPresentationContext.h"
 #include "GPUPresentationContextDescriptor.h"
@@ -96,8 +97,9 @@ void GPU::requestAdapter(ScriptExecutionContext& context, WebGPU::RequestAdapter
 {
     Ref backing = this->backing();
     // RemoteGPUProxy calls back before requestAdapter() returns, and the promise still settles from a task.
-    backing->requestAdapter(options, [protectedThis = Ref { *this }, protectedContext = Ref { context }, options, promise = WTF::move(promise), backing, retryIfBackingIsLost](RefPtr<WebGPU::Adapter>&& adapter) mutable {
-        protectedContext->queueTask(TaskSource::WebGPU, [protectedThis = WTF::move(protectedThis), protectedContext, options = WTF::move(options), promise = WTF::move(promise), backing = WTF::move(backing), retryIfBackingIsLost, adapter = WTF::move(adapter)] mutable {
+    backing->requestAdapter(options, [protectedThis = Ref { *this }, protectedContext = GCPersistent { context }, options, promise = WTF::move(promise), backing, retryIfBackingIsLost](RefPtr<WebGPU::Adapter>&& adapter) mutable {
+        RefPtr context = protectedContext.get();
+        context->queueTask(TaskSource::WebGPU, [protectedThis = WTF::move(protectedThis), protectedContext = WTF::move(protectedContext), options = WTF::move(options), promise = WTF::move(promise), backing = WTF::move(backing), retryIfBackingIsLost, adapter = WTF::move(adapter)] mutable {
             if (adapter) {
                 promise.resolve(GPUAdapter::create(adapter.releaseNonNull(), WTF::move(backing)).ptr());
                 return;
@@ -105,7 +107,7 @@ void GPU::requestAdapter(ScriptExecutionContext& context, WebGPU::RequestAdapter
             // The GPU process can exit after backing() checked it, and then nothing else was wrong with
             // the request.
             if (retryIfBackingIsLost && backing->isLost()) {
-                protectedThis->requestAdapter(protectedContext, WTF::move(options), WTF::move(promise), false);
+                protectedThis->requestAdapter(*protectedContext, WTF::move(options), WTF::move(promise), false);
                 return;
             }
             promise.resolve(nullptr);
