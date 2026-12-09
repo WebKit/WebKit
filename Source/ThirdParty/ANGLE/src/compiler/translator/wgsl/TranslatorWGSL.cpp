@@ -1489,6 +1489,7 @@ bool OutputWGSLTraverser::visitSwitch(Visit, TIntermSwitch *switchNode)
 
     const size_t stmtCount = stmtList.getChildCount();
     bool inCaseList        = false;
+    bool hasDefault        = false;
     size_t currStmt        = 0;
     while (currStmt < stmtCount)
     {
@@ -1507,6 +1508,7 @@ bool OutputWGSLTraverser::visitSwitch(Visit, TIntermSwitch *switchNode)
                 inCaseList = true;
             }
             caseNode->traverse(this);
+            hasDefault = hasDefault || !caseNode->hasCondition();
 
             // Process the next statement.
             currStmt++;
@@ -1537,6 +1539,18 @@ bool OutputWGSLTraverser::visitSwitch(Visit, TIntermSwitch *switchNode)
             // Skip to the next case statement.
             currStmt = nextCaseStmt;
         }
+    }
+
+    // WGSL requires a switch to have exactly one default clause. A GLSL switch without one runs no
+    // statement when no case matches (GLSL ES 3.00 specification, section 6.2), as an empty default
+    // clause does.
+    if (!hasDefault)
+    {
+        emitIndentation();
+        mSink << "case default:\n";
+        emitOpenBrace();
+        emitCloseBrace();
+        mSink << "\n";
     }
 
     emitCloseBrace();

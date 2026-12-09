@@ -11068,6 +11068,50 @@ void main()
     EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::green);
 }
 
+// Test switch/case without default, both when a case matches and when none does.
+TEST_P(GLSLTest_ES3, SwitchWithoutDefault)
+{
+    constexpr char kFS[] = R"(#version 300 es
+
+precision highp float;
+out vec4 my_FragColor;
+
+uniform int u_value;
+
+void main()
+{
+    my_FragColor = vec4(0, 0, 1, 1);
+    switch (u_value)
+    {
+        case 0:
+            my_FragColor = vec4(1, 0, 0, 1);
+            break;
+        case 1:
+            my_FragColor = vec4(0, 1, 0, 1);
+            break;
+    }
+})";
+
+    ANGLE_GL_PROGRAM(program, essl3_shaders::vs::Simple(), kFS);
+    glUseProgram(program);
+    GLint valueLocation = glGetUniformLocation(program, "u_value");
+    ASSERT_NE(-1, valueLocation);
+
+    glUniform1i(valueLocation, 0);
+    drawQuad(program, essl3_shaders::PositionAttrib(), 0.5f);
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::red);
+
+    glUniform1i(valueLocation, 1);
+    drawQuad(program, essl3_shaders::PositionAttrib(), 0.5f);
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::green);
+
+    // No case matches, so the color written before the switch remains.
+    glUniform1i(valueLocation, 2);
+    drawQuad(program, essl3_shaders::PositionAttrib(), 0.5f);
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::blue);
+    ASSERT_GL_NO_ERROR();
+}
+
 // Test that a switch statement with an empty block inside as a final statement compiles.
 TEST_P(GLSLTest_ES3, SwitchFinalCaseHasEmptyBlock)
 {
@@ -30020,7 +30064,8 @@ ANGLE_INSTANTIATE_TEST_ES3_AND(
     ES3_VULKAN().disable(Feature::SupportsSPIRV14),
     ES3_VULKAN().enable(Feature::EmulatedPrerotation90),
     ES3_VULKAN().enable(Feature::EmulatedPrerotation180),
-    ES3_VULKAN().enable(Feature::EmulatedPrerotation270));
+    ES3_VULKAN().enable(Feature::EmulatedPrerotation270),
+    ES3_WEBGPU());
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(GLSLMaxVaryingDerivativesTest_ES3);
 ANGLE_INSTANTIATE_TEST_ES3_AND(

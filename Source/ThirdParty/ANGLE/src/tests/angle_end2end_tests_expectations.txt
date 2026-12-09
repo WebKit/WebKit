@@ -2789,6 +2789,154 @@
 42267100 WGPU : GLSLTest.ConstInSamplerParameter/* = SKIP
 42267100 WGPU : GLSLTest.ConstSamplerParameterAsArgument/* = SKIP
 42267100 AST WGPU : GLSLTestNoValidation.DepthRangeUniforms/* = SKIP
+// The WGSL translator asserts on gl_FragCoord in ESSL 3.00 shaders, which it doesn't translate.
+42267100 WGPU : GLSLTest_ES3.AmbiguousHLSLIntegerFunctionParameters/* = SKIP
+42267100 WGPU : GLSLTest_ES3.DerivativeInLoopWithUniformBranch/* = SKIP
+42267100 WGPU : GLSLTest_ES3.FragCoordZW/* = SKIP
+42267100 WGPU : GLSLTest_ES3.MultipleDeclarationWithCommaOperator/* = SKIP
+42267100 WGPU : GLSLTest_ES3.MultipleDeclarationWithCommaOperatorInForLoop/* = SKIP
+42267100 WGPU : GLSLTest_ES3.NestedFloorWithLargeMultiplierInside/* = SKIP
+42267100 WGPU : GLSLTest_ES3.NonStructMemberAsFunctionArgument/* = SKIP
+42267100 WGPU : GLSLTest_ES3.StructConstructorComplexExpressionWithArrayConstant/* = SKIP
+// The WGSL translator asserts on gl_PointSize in ESSL 3.00 shaders, which it doesn't translate.
+42267100 WGPU : GLSLTest_ES3.GLVertexIDIntegerTextureDrawArrays/* = SKIP
+42267100 WGPU : GLSLTest_ES3.GLVertexIDIntegerTextureDrawElements/* = SKIP
+42267100 WGPU : GLSLTest_ES3.GLVertexIDIntegerTextureDrawElementsU8/* = SKIP
+42267100 WGPU : GLSLTest_ES3.GLVertexIDOffsetFiveDrawArray/* = SKIP
+42267100 WGPU : GLSLTest_ES3.GLVertexIDOffsetZeroDrawArray/* = SKIP
+// The WGSL translator doesn't translate gl_PointCoord.
+42267100 WGPU : GLSLTest_ES3.PointCoordBeforeFragCoord/* = SKIP
+// The WGSL translator doesn't translate shader inputs and outputs of array type.
+42267100 WGPU : GLSLTest_ES3.AlphaBlendNoAlphaChannelInDst/* = SKIP
+42267100 WGPU : GLSLTest_ES3.CentroidVaryingMatrixArray/* = SKIP
+42267100 WGPU : GLSLTest_ES3.DynamicWriteStaticReadVaryingArray/* = SKIP
+42267100 WGPU : GLSLTest_ES3.FlatVaryingMatrixArray/* = SKIP
+42267100 WGPU : GLSLTest_ES3.FragmentShaderOutputArray/* = SKIP
+42267100 WGPU : GLSLTest_ES3.InactiveVaryingArrayUnusedInFragmentShader/* = SKIP
+42267100 WGPU : GLSLTest_ES3.InterfaceVsPrivateVariableNameCollision/* = SKIP
+42267100 WGPU : GLSLTest_ES3.UnderscoresWorkWithOutArrays/* = SKIP
+42267100 WGPU : GLSLTest_ES3.VaryingMatrixArrayNaming2/* = SKIP
+// The WGSL translator asserts on shader inputs and outputs of struct type, which it doesn't translate.
+42267100 WGPU : GLSLTest_ES3.ComplexVaryingStructsUsedInFragmentShader/* = SKIP
+42267100 WGPU : GLSLTest_ES3.ErrorMessageOfVaryingStructFieldMismatch/* = SKIP
+42267100 WGPU : GLSLTest_ES3.ErrorMessageOfVaryingStructFieldNameMismatch/* = SKIP
+42267100 WGPU : GLSLTest_ES3.InactiveVaryingStructUnusedInFragmentShader/* = SKIP
+42267100 WGPU : GLSLTest_ES3.NamelessStructsIdenticalVariableNames/* = SKIP
+42267100 WGPU : GLSLTest_ES3.VaryingAnonymousStructAssignment/* = SKIP
+42267100 WGPU : GLSLTest_ES3.VaryingAnonymousStructEquality/* = SKIP
+42267100 WGPU : GLSLTest_ES3.VaryingAnonymousStructTernary/* = SKIP
+42267100 WGPU : GLSLTest_ES3.VaryingAnonymousStructWithInlineDefinition/* = SKIP
+42267100 WGPU : GLSLTest_ES3.VaryingAnonymousStructWithInlineDefinition2/* = SKIP
+42267100 WGPU : GLSLTest_ES3.VaryingAnonymousStructWithInlineDefinition3/* = SKIP
+42267100 WGPU : GLSLTest_ES3.VaryingStructNotDeclaredInFragmentShader/* = SKIP
+42267100 WGPU : GLSLTest_ES3.VaryingStructNotStaticallyUsedInFragmentShader/* = SKIP
+42267100 WGPU : GLSLTest_ES3.VaryingStructUsedInFragmentShader/* = SKIP
+42267100 WGPU : GLSLTest_ES3.VaryingStructWithInlineDefinition/* = SKIP
+42267100 WGPU : GLSLTest_ES3.VaryingStructWithInlineDefinition2/* = SKIP
+// The WGSL translator doesn't add @interpolate(flat) to integer shader inputs and outputs.
+42267100 WGPU : GLSLTest_ES3.ArrayLengthInVectorConstructor/* = SKIP
+42267100 WGPU : GLSLTest_ES3.FlatVaryingUsedInFoldedTernary/* = SKIP
+42267100 WGPU : GLSLTest_ES3.GLVertexIDIntegerTextureDrawElementsU8Line/* = SKIP
+42267100 WGPU : GLSLTest_ES3.GLVertexIDIntegerTextureDrawElementsU8LineIds/* = SKIP
+// The WGSL translator doesn't declare uniform blocks, so the shaders that use them don't compile.
+42267100 WGPU : GLSLTest_ES3.LongIdentifiers/* = SKIP
+42267100 WGPU : GLSLTest_ES3.LongIdentifiersWithUnderscore/* = SKIP
+42267100 WGPU : GLSLTest_ES3.MixedRowAndColumnMajorMatrices_ArrayBufferDeclaration/* = SKIP
+42267100 WGPU : GLSLTest_ES3.MixedRowAndColumnMajorMatrices_ReadSideEffect/* = SKIP
+42267100 WGPU : GLSLTest_ES3.MixedRowAndColumnMajorMatrices_ReadSideEffectOrder/* = SKIP
+42267100 WGPU : GLSLTest_ES3.MixedRowAndColumnMajorMatrices_ReadSideEffectOrderInALoop/* = SKIP
+42267100 WGPU : GLSLTest_ES3.MixedRowAndColumnMajorMatrices_ReadSideEffectOrderSurroundedByLoop/* = SKIP
+42267100 WGPU : GLSLTest_ES3.MixedRowAndColumnMajorMatrices_ReadSideEffectShortCircuit/* = SKIP
+42267100 WGPU : GLSLTest_ES3.NamelessUniformBlockTernary/* = SKIP
+42267100 WGPU : GLSLTest_ES3.RowMajorMatrix_NestedExpression/* = SKIP
+42267100 WGPU : GLSLTest_ES3.RowMajorMatrix_ReadMat2x3Test/* = SKIP
+42267100 WGPU : GLSLTest_ES3.RowMajorMatrix_ReadMat3x2Test/* = SKIP
+42267100 WGPU : GLSLTest_ES3.RowMajorMatrix_ReadMat4Test/* = SKIP
+42267100 WGPU : GLSLTest_ES3.UniformBlockCommaExpressionResult/* = SKIP
+42267100 WGPU : GLSLTest_ES3.UniformBlockWithSupportedFieldsStructuredBuffer/* = SKIP
+42267100 WGPU : GLSLTest_ES3.UniformBlockWithUnsupportedFieldStructuredBufferFallback/* = SKIP
+// The WGSL compiler of WebKit rejects structures with more than 1023 members, the limit of the WGSL
+// specification, and the WGSL translator doesn't split them.
+42267100 WGPU : GLSLTest_ES3.LotsOfFieldsInStruct/* = SKIP
+// The WGSL translator passes pointers to vector components, which WGSL doesn't allow, to the
+// functions it generates for assignments, increments, modf() and out and inout arguments.
+42267100 WGPU : GLSLTest_ES3.AssignToSwizzled/* = SKIP
+42267100 WGPU : GLSLTest_ES3.AssignToSwizzled2/* = SKIP
+42267100 WGPU : GLSLTest_ES3.InoutWithArrayRefs/* = SKIP
+42267100 WGPU : GLSLTest_ES3.ModFIntegerToSwizzle/* = SKIP
+42267100 WGPU : GLSLTest_ES3.SamplerInStructRHSOfCommaWithSideEffect/* = SKIP
+42267100 WGPU : GLSLTest_ES3.SequenceOperatorEvaluationOrderDynamicVectorIndexingInLValue/* = SKIP
+42267100 WGPU : GLSLTest_ES3.SwitchWithShadowVariableDeclaration/* = SKIP
+42267100 WGPU : GLSLTest_ES3.SwitchWithShadowVariableDeclarationInDeadCode/* = SKIP
+42267100 WGPU : GLSLTest_ES3.VariableDeclaredInCaseDeadCode1/* = SKIP
+42267100 WGPU : GLSLTest_ES3.VariableDeclaredInCaseDeadCode3/* = SKIP
+42267100 WGPU : GLSLTest_ES3.VariableDeclaredInCaseDeadCode6/* = SKIP
+42267100 WGPU : GLSLTest_ES3.VariableDeclaredInCaseDeadCode7/* = SKIP
+// The WGSL translator doesn't translate the variables declared in a case of a switch statement and
+// used in a later case.
+42267100 WGPU : GLSLTest_ES3.NestedSwitchWithVariableDeclarationInside/* = SKIP
+42267100 WGPU : GLSLTest_ES3.SwitchWithVariableDeclarationInside/* = SKIP
+42267100 WGPU : GLSLTest_ES3.VariableDeclaredInCaseDeadCode2/* = SKIP
+// The WGSL translator doesn't translate the fall through from a case with statements to the next
+// case.
+42267100 WGPU : GLSLTest_ES3.CaseFallThroughAfterIf/* = SKIP
+42267100 WGPU : GLSLTest_ES3.SwitchFallThroughCodeDuplication/* = SKIP
+// The WGSL translator doesn't translate == and != of arrays.
+42267100 WGPU : GLSLTest_ES3.CompareEqualityOfArrayOfFloats/* = SKIP
+42267100 WGPU : GLSLTest_ES3.CompareEqualityOfArrayOfMatrices/* = SKIP
+42267100 WGPU : GLSLTest_ES3.CompareEqualityOfArrayOfVectors/* = SKIP
+42267100 WGPU : GLSLTest_ES3.CompareInequalityOfArrayOfFloats/* = SKIP
+42267100 WGPU : GLSLTest_ES3.CompareInequalityOfArrayOfMatrices/* = SKIP
+42267100 WGPU : GLSLTest_ES3.CompareInequalityOfArrayOfVectors/* = SKIP
+42267100 WGPU : GLSLTest_ES3.SequenceOperatorEvaluationOrderArray/* = SKIP
+// The WGSL translator translates != of vectors to all() of the component comparisons, not any().
+42267100 WGPU : GLSLTest_ES3.NonScalarEqualOperator/* = SKIP
+// The WGSL translator doesn't translate mix() with a boolean selector.
+42267100 WGPU : GLSLTest_ES3.MixFloatFloatBool/* = SKIP
+42267100 WGPU : GLSLTest_ES3.MixFloatFloatBoolInvalid/* = SKIP
+42267100 WGPU : GLSLTest_ES3.UintCastToBoolFromInterfaceBlocks/* = SKIP
+// The WGSL translator doesn't translate infinite float constants.
+42267100 WGPU : GLSLTest_ES3.LiteralInfinityOutput/* = SKIP
+42267100 WGPU : GLSLTest_ES3.LiteralNegativeInfinityOutput/* = SKIP
+// The WGSL translator translates the smallest int as -2147483648i, which WGSL rejects.
+42267100 WGPU : GLSLTest_ES3.IntVecOperatorOverloadingFtoi1/* = SKIP
+42267100 WGPU : GLSLTest_ES3.IntVecOperatorOverloadingFtoi2/* = SKIP
+42267100 WGPU : GLSLTest_ES3.IntVecOperatorOverloadingSub2/* = SKIP
+42267100 WGPU : GLSLTest_ES3.IntVecOperatorOverloadingSub3/* = SKIP
+// The WGSL translator translates unary minus of a uint to unary minus of a u32, which WGSL rejects.
+42267100 WGPU : GLSLTest_ES3.UnaryMinusOperatorUnsignedInt/* = SKIP
+// The WGSL translator translates array constructors used as statements to expression statements,
+// which WGSL doesn't allow.
+42267100 WGPU : GLSLTest_ES3.ArrayConstructorStatement/* = SKIP
+42267100 WGPU : GLSLTest_ES3.UniformReferencedOnlyInArrayConstructorStatement/* = SKIP
+// The WGSL translator copies the expression of a for loop before a continue, where a variable of the
+// loop body shadows a variable of the expression.
+42267100 WGPU : GLSLTest_ES3.ArrayVariableShadowVsMultiDeclarationsInLoop/* = SKIP
+42267100 WGPU : GLSLTest_ES3.ArrayVariableShadowVsMultiDeclarationsInLoop2/* = SKIP
+// The WGSL translator doesn't translate loop conditions that declare a variable.
+42267100 WGPU : GLSLTest_ES3.ConditionInitializerDeclaresVariable/* = SKIP
+// WGSL rejects functions that can reach their end without a return statement, which GLSL allows.
+42267100 WGPU : GLSLTest_ES3.EmptyBodyAfterPrunedIfWithReturn/* = SKIP
+42267100 WGPU : GLSLTest_ES3.StructConstructorDefaultReturnWithArrayMember/* = SKIP
+// The WGSL translator doesn't translate texture() and textureLod() of shadow samplers.
+42267100 WGPU : GLSLTest_ES3.SamplersInStructCrossStageBindingOverflow/* = SKIP
+42267100 WGPU : GLSLTest_ES3.TextureLODShadowSamplerInDiscontinuousLoop/* = SKIP
+// The samplers that the WGSL translator extracts from structs have the same names in the vertex and
+// the fragment shaders, so both stages sample the same texture.
+42267100 WGPU : GLSLTest_ES3.SamplersInStructNoNameCollisionAcrossStages/* = SKIP
+// The WGSL translator fails AST validation on a struct of only samplers on the right of a comma.
+42267100 WGPU : GLSLTest_ES3.StructWithOnlySamplersRHSOfCommaWithSideEffect/* = SKIP
+// Blending that reads the source alpha requires a fragment output with alpha in WebGPU, and the WGSL
+// translator keeps the float output of the test.
+42267100 WGPU : GLSLTest_ES3.AlphaBlendNoAlphaChannelInSrcAndDst/* = SKIP
+// The WebGPU backend doesn't draw with incomplete textures.
+42266907 WGPU : GLSLTest_ES3.NamelessStructWithSamplers/* = SKIP
+42266907 WGPU : GLSLTest_ES3.NestedStructWithOnlySamplers/* = SKIP
+42266907 WGPU : GLSLTest_ES3.NestedStructWithSamplers/* = SKIP
+// The WebGPU backend doesn't implement transform feedback.
+42266907 WGPU : GLSLTest_ES3.MaxVaryingWithFeedbackAndGLline/* = SKIP
+42266907 WGPU : GLSLTest_ES3.UnsuccessfulLinkFollowedByAnotherLink/* = SKIP
+42266907 WGPU : GLSLTest_ES3.UnsuccessfulRelinkWithBindAttribLocation/* = SKIP
 42266907 WGPU : IncompleteTextureTest.IncompleteTexture2D/* = SKIP
 42266907 WGPU : IncompleteTextureTest.UpdateTexture/* = SKIP
 42266907 WGPU : IndexBufferOffsetTest.DrawWithSameBufferButDifferentModes/* = SKIP
