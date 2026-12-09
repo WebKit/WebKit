@@ -26,6 +26,7 @@
 #pragma once
 
 #include <WebCore/AXObjectTypes.h>
+#include <WebCore/ContentExtensionEnablement.h>
 #include <WebCore/Frame.h>
 #include <WebCore/LayerHostingContextIdentifier.h>
 #include <WebCore/ProcessIdentifier.h>
@@ -106,6 +107,9 @@ public:
     void setColorSchemePreference(ColorSchemePreference colorSchemePreference) { m_colorSchemePreference = colorSchemePreference; }
     NODELETE ColorSchemePreference colorSchemePreference() const final;
 
+    void setContentExtensionEnablement(ContentExtensionEnablement&& enablement) { m_contentExtensionEnablement = WTF::move(enablement); }
+    const ContentExtensionEnablement& contentExtensionEnablement() const LIFETIME_BOUND { return m_contentExtensionEnablement; }
+
     bool hasFullscreenElement() const { return m_hasFullscreenElement; }
     void setHasFullscreenElement(bool hasFullscreenElement) { m_hasFullscreenElement = hasFullscreenElement; }
 
@@ -154,6 +158,7 @@ private:
     bool m_allowPrivacyProxy { true };
     AutoplayPolicy m_autoplayPolicy;
     ColorSchemePreference m_colorSchemePreference;
+    ContentExtensionEnablement m_contentExtensionEnablement { ContentExtensionDefaultEnablement::Enabled, { } };
     bool m_preventsParentFromBeingComplete { true };
     bool m_hasStartedDetaching { false };
     bool m_hasFullscreenElement { false };

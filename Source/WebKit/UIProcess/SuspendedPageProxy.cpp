@@ -45,6 +45,7 @@
 #include "WebPageProxyMessages.h"
 #include "WebProcessMessages.h"
 #include "WebProcessPool.h"
+#include "WebsitePoliciesData.h"
 #include <wtf/CallbackAggregator.h>
 #include <wtf/DebugUtilities.h>
 #include <wtf/HexNumber.h>
@@ -273,7 +274,7 @@ void SuspendedPageProxy::waitUntilReadyToUnsuspend(CompletionHandler<void(Suspen
     }
 }
 
-void SuspendedPageProxy::unsuspend(WebCore::BackForwardFrameItemIdentifier mainFrameItemID)
+void SuspendedPageProxy::unsuspend(WebCore::BackForwardFrameItemIdentifier mainFrameItemID, WebsitePoliciesData&& remotePageWebsitePolicies)
 {
     ASSERT(m_suspensionState == SuspensionState::Suspended);
 
@@ -304,10 +305,11 @@ void SuspendedPageProxy::unsuspend(WebCore::BackForwardFrameItemIdentifier mainF
     Ref mainFrameOrigin = m_mainFrame->securityOrigin();
     std::optional<std::pair<URL, WebCore::SecurityOriginData>> mainFrameURLAndOrigin { { m_mainFrame->url(), mainFrameOrigin->data() } };
 
-    m_browsingContextGroup->forEachRemotePage(*page, [suspendedPage = Ref { *this }, &aggregator, mainFrameItemID, mainFrameURLAndOrigin = WTF::move(mainFrameURLAndOrigin)](auto& remotePage) {
+    m_browsingContextGroup->forEachRemotePage(*page, [suspendedPage = Ref { *this }, &aggregator, mainFrameItemID, mainFrameURLAndOrigin = WTF::move(mainFrameURLAndOrigin), remotePageWebsitePolicies = WTF::move(remotePageWebsitePolicies)](auto& remotePage) {
         Ref process = remotePage.siteIsolatedProcess();
         if (!suspendedPage->hasSubframeInProcess(process->coreProcessIdentifier()))
             return;
+        process->send(Messages::WebPage::UpdateWebsitePolicies(remotePageWebsitePolicies), remotePage.identifierInSiteIsolatedProcess());
         RELEASE_LOG(ProcessSwapping, "%p - SuspendedPageProxy::unsuspend: Sending RestoreWithFrameItem to pid %i", &suspendedPage, process->processID());
         process->sendWithAsyncReply(Messages::WebPage::RestoreWithFrameItem(mainFrameItemID, mainFrameURLAndOrigin), aggregator->chain(), remotePage.identifierInSiteIsolatedProcess());
     });

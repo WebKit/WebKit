@@ -72,6 +72,7 @@ enum class WebCore::ReplaceIfNotCompletelyLoaded : bool;
     bool isHandledByAboutSchemeHandler;
     bool isHistoryItemNavigation;
     bool shouldConsiderEnhancedSecurityForInsecureResponse;
+    bool contentExtensionsDisabledByReload;
 
     std::optional<OptionSet<WebCore::AdvancedPrivacyProtections>> advancedPrivacyProtections;
     uint64_t requiredCookiesVersion;

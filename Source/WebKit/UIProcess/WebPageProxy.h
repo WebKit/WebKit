@@ -615,6 +615,7 @@ class VisitedLinkStore;
 class WebAuthenticatorCoordinatorProxy;
 class WebAutomationSession;
 class WebBackForwardCache;
+class WebBackForwardCacheEntry;
 #if ENABLE(BACK_FORWARD_LIST_SWIFT)
 class WebBackForwardListWrapper;
 #else
@@ -3214,6 +3215,7 @@ public:
 #endif
 
     API::WebsitePolicies* mainFrameWebsitePolicies() const LIFETIME_BOUND { return m_mainFrameWebsitePolicies.get(); }
+    static WebsitePoliciesData remotePageWebsitePoliciesForBackForwardCacheRestore(API::Navigation&);
 
 #if PLATFORM(COCOA)
     void sendScrollUpdateForNode(std::optional<WebCore::FrameIdentifier>, WebCore::ScrollUpdate, bool isLastUpdate);
@@ -3643,6 +3645,9 @@ private:
 #endif
 
     bool shouldClosePreviousPage(const ProvisionalPageProxy&);
+    void saveMainFrameWebsitePoliciesToBackForwardCacheEntry(WebBackForwardCacheEntry&) const;
+    void updateMainFrameWebsitePoliciesForCommit(API::Navigation*, API::WebsitePolicies* fallbackPolicies, WebCore::RestoredFromBackForwardCache);
+    void sendMainFrameWebsitePoliciesToRemotePages();
 
     enum class MuteCaptureInOtherPages : bool { No, Yes };
     void applyMutedState(WebCore::MediaProducerMutedStateFlags, MuteCaptureInOtherPages, CompletionHandler<void()>&&);

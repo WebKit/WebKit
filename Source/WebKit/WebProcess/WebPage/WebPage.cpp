@@ -2867,10 +2867,12 @@ void WebPage::loadRequest(LoadParameters&& loadParameters)
     m_pendingNavigationID = loadParameters.navigationID;
     m_pendingRedirectResponseForInspector = WTF::move(loadParameters.redirectResponseForInspector);
     m_internals->pendingWebsitePolicies = WTF::move(loadParameters.websitePolicies);
+    m_internals->pendingContentExtensionsDisabledByReload = loadParameters.contentExtensionsDisabledByReload;
     m_pendingUnpartitionedStorageSite = WTF::move(loadParameters.unpartitionedStorageSite);
     m_pendingAgentClusterAssignment = loadParameters.agentClusterAssignment;
     auto pendingAgentClusterAssignmentScope = makeScopeExit([this] {
         m_pendingAgentClusterAssignment = std::nullopt;
+        m_internals->pendingContentExtensionsDisabledByReload = false;
     });
 
     m_sandboxExtensionTracker.beginLoad(WTF::move(loadParameters.sandboxExtensionHandle));
@@ -9498,6 +9500,11 @@ Ref<DocumentLoader> WebPage::createDocumentLoader(LocalFrame& frame, ResourceReq
             documentLoader->setRedirectResponseFromPreviousProcessForInspector(std::exchange(m_pendingRedirectResponseForInspector, { }));
         }
 
+        if (frame.isMainFrame() && std::exchange(m_internals->pendingContentExtensionsDisabledByReload, false)) {
+            documentLoader->setContentExtensionEnablement({ ContentExtensionDefaultEnablement::Disabled, { } });
+            documentLoader->setContentExtensionsDisabledByReload(true);
+        }
+
         if (m_internals->pendingWebsitePolicies) {
             m_allowsContentJavaScriptFromMostRecentNavigation = m_internals->pendingWebsitePolicies->allowsContentJavaScript;
             WebsitePoliciesData::applyToDocumentLoader(*std::exchange(m_internals->pendingWebsitePolicies, std::nullopt), documentLoader);
@@ -9521,9 +9528,17 @@ Ref<DocumentLoader> WebPage::createDocumentLoader(LocalFrame& frame, ResourceReq
 
 void WebPage::updateCachedDocumentLoader(DocumentLoader& documentLoader, LocalFrame& frame)
 {
-    if (m_pendingNavigationID && frame.isMainFrame()) {
+    if (!frame.isMainFrame())
+        return;
+
+    if (m_pendingNavigationID) {
         documentLoader.setNavigationID(*m_pendingNavigationID);
         m_pendingNavigationID = std::nullopt;
+    }
+
+    if (auto websitePolicies = std::exchange(m_internals->pendingWebsitePolicies, std::nullopt)) {
+        m_allowsContentJavaScriptFromMostRecentNavigation = websitePolicies->allowsContentJavaScript;
+        WebsitePoliciesData::applyToDocumentLoader(WTF::move(*websitePolicies), documentLoader);
     }
 }
 

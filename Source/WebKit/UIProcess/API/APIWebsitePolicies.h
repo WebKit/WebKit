@@ -47,8 +47,10 @@ public:
     ~WebsitePolicies();
 
     Ref<WebsitePolicies> copy() const;
+    static Ref<WebsitePolicies> createByUpdatingPolicies(const WebsitePolicies* existingPolicies, const WebsitePolicies& updatedPolicies);
 
     WebKit::WebsitePoliciesData dataForProcess(WebKit::WebProcessProxy&) const;
+    WebKit::WebsitePoliciesData dataForRemotePage() const;
 
     const WebCore::ContentExtensionEnablement& contentExtensionEnablement() const LIFETIME_BOUND { return m_data.contentExtensionEnablement; }
     void setContentExtensionEnablement(WebCore::ContentExtensionEnablement&& enablement) { m_data.contentExtensionEnablement = WTF::move(enablement); }

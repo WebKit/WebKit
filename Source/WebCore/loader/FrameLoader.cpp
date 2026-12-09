@@ -2439,7 +2439,9 @@ void FrameLoader::reload(OptionSet<ReloadOption> options, bool isRequestFromClie
     loader->setIsRequestFromClientOrUserInput(documentLoader->isRequestFromClientOrUserInput() || isRequestFromClientOrUserInput);
     applyShouldOpenExternalURLsPolicyToNewDocumentLoader(protect(m_frame), loader, InitiatedByMainFrame::Unknown, documentLoader->shouldOpenExternalURLsPolicyToPropagate());
 
-    loader->setContentExtensionEnablement({ options.contains(ReloadOption::DisableContentBlockers) ? ContentExtensionDefaultEnablement::Disabled : ContentExtensionDefaultEnablement::Enabled, { } });
+    bool disableContentExtensions = options.contains(ReloadOption::DisableContentBlockers);
+    loader->setContentExtensionEnablement({ disableContentExtensions ? ContentExtensionDefaultEnablement::Disabled : ContentExtensionDefaultEnablement::Enabled, { } });
+    loader->setContentExtensionsDisabledByReload(disableContentExtensions);
     
     ResourceRequest& request = loader->request();
 

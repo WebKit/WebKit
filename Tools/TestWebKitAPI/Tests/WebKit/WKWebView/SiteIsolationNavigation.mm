@@ -29,6 +29,7 @@
 #import "Helpers/PlatformUtilities.h"
 #import "Helpers/TestNotificationProvider.h"
 #import "Helpers/Utilities.h"
+#import "Helpers/cocoa/ContentRuleListTestUtilities.h"
 #import "Helpers/cocoa/DragAndDropSimulator.h"
 #import "Helpers/cocoa/FindInPageUtilities.h"
 #import "Helpers/cocoa/HTTPServer.h"
@@ -5347,6 +5348,460 @@ TEST(SiteIsolation, ColorSchemePreferenceInheritedByCrossSiteIframe)
     NSString *check = @"String(matchMedia('(prefers-color-scheme: dark)').matches)";
     EXPECT_WK_STREQ([webView stringByEvaluatingJavaScript:check], "true");
     EXPECT_WK_STREQ([webView stringByEvaluatingJavaScript:check inFrame:childFrame.get()], "true");
+}
+
+static String pageshowAndLoadScriptMarkup()
+{
+    return makeString("<script>"
+        "window.pageshowCount = 0;"
+        "window.pageshowPersisted = null;"
+        "window.pageshowScriptPath = null;"
+        "window.pageshowScriptResult = null;"
+        "window.addEventListener('pageshow', event => {"
+        "    window.pageshowCount++;"
+        "    window.pageshowPersisted = event.persisted;"
+        "    if (event.persisted && window.pageshowScriptPath) {"
+        "        window.pageshowScriptResult = null;"
+        "        loadScript(window.pageshowScriptPath).then(result => {"
+        "            window.pageshowScriptResult = result;"
+        "        });"
+        "    }"
+        "});"_s, loadScriptFunction, "</script>"_s);
+}
+
+static HTTPServer::ResponseMap nestedCrossSiteIframeResponses()
+{
+    auto pageScript = pageshowAndLoadScriptMarkup();
+    auto mainframeHTML = makeString("<!DOCTYPE html>"_s, pageScript, "<iframe src='https://b.com/subframe'></iframe>"_s);
+    HTTPServer::ResponseMap responses;
+    responses.add("/mainframe"_s, HTTPResponse(mainframeHTML));
+    responses.add("/other-mainframe"_s, HTTPResponse(mainframeHTML));
+    responses.add("/redirect-to-mainframe"_s, HTTPResponse(302, { { "Location"_s, "https://a.com/mainframe"_s } }, "redirecting..."_s));
+    responses.add("/subframe"_s, HTTPResponse(makeString("<!DOCTYPE html>"_s, pageScript, "<iframe src='https://c.com/nested'></iframe>"_s)));
+    responses.add("/nested"_s, HTTPResponse(makeString("<!DOCTYPE html>"_s, pageScript)));
+    responses.add("/excepted-target.js"_s, HTTPResponse({ { "Content-Type"_s, "text/javascript"_s } }, ";"_s));
+    responses.add("/enforced-target.js"_s, HTTPResponse({ { "Content-Type"_s, "text/javascript"_s } }, ";"_s));
+    return responses;
+}
+
+struct NestedCrossSiteFrames {
+    RetainPtr<WKFrameInfo> childFrame;
+    RetainPtr<WKFrameInfo> grandchildFrame;
+};
+
+static NestedCrossSiteFrames waitForNestedCrossSiteFrames(TestWKWebView *webView)
+{
+    NestedCrossSiteFrames frames;
+    EXPECT_TRUE(Util::waitFor([&] {
+        _WKFrameTreeNode *childFrame = [webView mainFrame].childFrames.firstObject;
+        _WKFrameTreeNode *grandchildFrame = childFrame.childFrames.firstObject;
+        if (![childFrame.info.securityOrigin.host isEqualToString:@"b.com"] || ![grandchildFrame.info.securityOrigin.host isEqualToString:@"c.com"])
+            return false;
+        frames = { childFrame.info, grandchildFrame.info };
+        return true;
+    }));
+    return frames;
+}
+
+static NSString *loadScriptInFrame(TestWKWebView *webView, WKFrameInfo *frame, NSString *path)
+{
+    return [webView objectByCallingAsyncFunction:@"return await loadScript(path)" withArguments:@{ @"path" : path } inFrame:frame inContentWorld:WKContentWorld.pageWorld];
+}
+
+static void expectScriptLoadResultInNestedCrossSiteFrames(TestWKWebView *webView, NSString *path, const char* expectedResult)
+{
+    auto frames = waitForNestedCrossSiteFrames(webView);
+    EXPECT_WK_STREQ(loadScriptInFrame(webView, nil, path), expectedResult);
+    EXPECT_WK_STREQ(loadScriptInFrame(webView, frames.childFrame.get(), path), expectedResult);
+    EXPECT_WK_STREQ(loadScriptInFrame(webView, frames.grandchildFrame.get(), path), expectedResult);
+}
+
+static void markNestedCrossSiteFramesForBackForwardCache(TestWKWebView *webView, NSString *pageshowScriptPath = nil)
+{
+    auto frames = waitForNestedCrossSiteFrames(webView);
+    auto markFrame = [&](WKFrameInfo *frame) {
+        EXPECT_TRUE([[webView objectByEvaluatingJavaScript:@"window.bfcacheMarker = true; window.pageshowCount === 1" inFrame:frame] boolValue]);
+        if (pageshowScriptPath)
+            [webView objectByCallingAsyncFunction:@"window.pageshowScriptPath = path;" withArguments:@{ @"path" : pageshowScriptPath } inFrame:frame inContentWorld:WKContentWorld.pageWorld];
+    };
+    markFrame(nil);
+    markFrame(frames.childFrame.get());
+    markFrame(frames.grandchildFrame.get());
+}
+
+static void expectNestedCrossSiteFramesRestoredFromBackForwardCache(TestWKWebView *webView, const char* expectedPageshowScriptResult = nullptr)
+{
+    auto frames = waitForNestedCrossSiteFrames(webView);
+    auto expectRestored = [&](WKFrameInfo *frame) {
+        EXPECT_TRUE([[webView objectByEvaluatingJavaScript:@"window.bfcacheMarker === true" inFrame:frame] boolValue]);
+        EXPECT_TRUE(Util::waitFor([&] {
+            return [[webView objectByEvaluatingJavaScript:@"window.pageshowCount" inFrame:frame] intValue] == 2;
+        }));
+        EXPECT_TRUE([[webView objectByEvaluatingJavaScript:@"window.pageshowPersisted === true" inFrame:frame] boolValue]);
+        if (expectedPageshowScriptResult) {
+            RetainPtr<NSString> result;
+            EXPECT_TRUE(Util::waitFor([&] {
+                id value = [webView objectByEvaluatingJavaScript:@"window.pageshowScriptResult" inFrame:frame];
+                if (![value isKindOfClass:NSString.class])
+                    return false;
+                result = value;
+                return true;
+            }));
+            EXPECT_WK_STREQ(result.get(), expectedPageshowScriptResult);
+        }
+    };
+    expectRestored(nil);
+    expectRestored(frames.childFrame.get());
+    expectRestored(frames.grandchildFrame.get());
+}
+
+static RetainPtr<WKFrameInfo> appendLoadedCrossSiteChildFrame(TestWKWebView *webView, NSString *urlString, NSString *expectedHost, NSUInteger expectedIndex)
+{
+    EXPECT_TRUE([[webView objectByCallingAsyncFunction:
+        @"return await new Promise(resolve => {"
+        "    const frame = document.createElement('iframe');"
+        "    frame.onload = () => resolve(true);"
+        "    frame.src = url;"
+        "    document.body.appendChild(frame);"
+        "});"
+        withArguments:@{ @"url" : urlString } inFrame:nil inContentWorld:WKContentWorld.pageWorld] boolValue]);
+
+    RetainPtr<WKFrameInfo> appendedFrame;
+    EXPECT_TRUE(Util::waitFor([&] {
+        NSArray<_WKFrameTreeNode *> *childFrames = [webView mainFrame].childFrames;
+        if (childFrames.count <= expectedIndex || ![childFrames[expectedIndex].info.securityOrigin.host isEqualToString:expectedHost])
+            return false;
+        appendedFrame = childFrames[expectedIndex].info;
+        return true;
+    }));
+    return appendedFrame;
+}
+
+TEST(SiteIsolation, ContentRuleListExceptionsInheritedByNestedCrossSiteIframe)
+{
+    HTTPServer server(nestedCrossSiteIframeResponses(), HTTPServer::Protocol::HttpsProxy);
+    RetainPtr exceptedRuleList = compileBlockingContentRuleList(@"ExceptedRuleList", @"excepted-target");
+    RetainPtr enforcedRuleList = compileBlockingContentRuleList(@"EnforcedRuleList", @"enforced-target");
+
+    auto runTest = [&](bool sharedProcessEnabled, bool defaultEnabled, NSString *exceptionIdentifier, const char* expectedForExceptedTarget, const char* expectedForEnforcedTarget) {
+        RetainPtr configuration = server.httpsProxyConfiguration();
+        if (!sharedProcessEnabled)
+            disableSharedProcess(configuration.get());
+        [[configuration userContentController] addContentRuleList:exceptedRuleList.get()];
+        [[configuration userContentController] addContentRuleList:enforcedRuleList.get()];
+        auto [webView, navigationDelegate] = mainFrameOnlyPolicyViewAndDelegate(server, ^(WKWebpagePreferences *preferences) {
+            [preferences _setContentRuleListsEnabled:defaultEnabled exceptions:[NSSet setWithObject:exceptionIdentifier]];
+        }, configuration.get());
+
+        [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://a.com/mainframe"]]];
+        [navigationDelegate waitForDidFinishNavigation];
+
+        expectScriptLoadResultInNestedCrossSiteFrames(webView.get(), @"/excepted-target.js", expectedForExceptedTarget);
+        expectScriptLoadResultInNestedCrossSiteFrames(webView.get(), @"/enforced-target.js", expectedForEnforcedTarget);
+    };
+
+    for (bool sharedProcessEnabled : { true, false }) {
+        runTest(sharedProcessEnabled, true, @"ExceptedRuleList", "loaded", "blocked");
+        runTest(sharedProcessEnabled, false, @"EnforcedRuleList", "loaded", "blocked");
+        runTest(sharedProcessEnabled, false, @"ExceptedRuleList", "blocked", "loaded");
+    }
+}
+
+TEST(SiteIsolation, ReloadWithoutContentBlockersAppliesToNestedCrossSiteIframe)
+{
+    HTTPServer server(nestedCrossSiteIframeResponses(), HTTPServer::Protocol::HttpsProxy);
+    RetainPtr ruleList = compileBlockingContentRuleList(@"EnforcedRuleList", @"enforced-target");
+    RetainPtr configuration = server.httpsProxyConfiguration();
+    disableSharedProcess(configuration.get());
+    [[configuration userContentController] addContentRuleList:ruleList.get()];
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(configuration, CGRectMake(0, 0, 800, 600));
+
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://a.com/mainframe"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+    expectScriptLoadResultInNestedCrossSiteFrames(webView.get(), @"/enforced-target.js", "blocked");
+
+    [webView _reloadWithoutContentBlockers];
+    [navigationDelegate waitForDidFinishNavigation];
+    expectScriptLoadResultInNestedCrossSiteFrames(webView.get(), @"/enforced-target.js", "loaded");
+
+    RetainPtr preferences = adoptNS([WKWebpagePreferences new]);
+    [preferences _setContentBlockersEnabled:YES];
+    [webView _updateWebpagePreferences:preferences.get()];
+    expectScriptLoadResultInNestedCrossSiteFrames(webView.get(), @"/enforced-target.js", "loaded");
+
+    RetainPtr newFrame = appendLoadedCrossSiteChildFrame(webView.get(), @"https://d.com/nested", @"d.com", 1);
+    EXPECT_WK_STREQ(loadScriptInFrame(webView.get(), newFrame.get(), @"/enforced-target.js"), "loaded");
+
+    [webView reload];
+    [navigationDelegate waitForDidFinishNavigation];
+    expectScriptLoadResultInNestedCrossSiteFrames(webView.get(), @"/enforced-target.js", "blocked");
+}
+
+TEST(SiteIsolation, ContentBlockersEnablementUpdatedInReusedCrossSiteIframeProcess)
+{
+    HTTPServer server(nestedCrossSiteIframeResponses(), HTTPServer::Protocol::HttpsProxy);
+    RetainPtr ruleList = compileBlockingContentRuleList(@"EnforcedRuleList", @"enforced-target");
+    RetainPtr configuration = server.httpsProxyConfiguration();
+    disableSharedProcess(configuration.get());
+    setFeatureEnabled(configuration.get(), @"MultiProcessBackForwardCacheEnabled", true);
+    [[configuration userContentController] addContentRuleList:ruleList.get()];
+    __block bool contentBlockersEnabled = true;
+    auto [webView, navigationDelegate] = mainFrameOnlyPolicyViewAndDelegate(server, ^(WKWebpagePreferences *preferences) {
+        [preferences _setContentBlockersEnabled:contentBlockersEnabled];
+    }, configuration.get());
+
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://a.com/mainframe"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+    pid_t grandchildFrameProcessIdentifier = [waitForNestedCrossSiteFrames(webView.get()).grandchildFrame.get() _processIdentifier];
+    markNestedCrossSiteFramesForBackForwardCache(webView.get());
+    expectScriptLoadResultInNestedCrossSiteFrames(webView.get(), @"/enforced-target.js", "blocked");
+
+    contentBlockersEnabled = false;
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://a.com/other-mainframe"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+    EXPECT_EQ([waitForNestedCrossSiteFrames(webView.get()).grandchildFrame.get() _processIdentifier], grandchildFrameProcessIdentifier);
+    expectScriptLoadResultInNestedCrossSiteFrames(webView.get(), @"/enforced-target.js", "loaded");
+
+    contentBlockersEnabled = true;
+    [webView goBack];
+    [navigationDelegate waitForDidFinishNavigation];
+    EXPECT_WK_STREQ(@"https://a.com/mainframe", [webView URL].absoluteString);
+    expectNestedCrossSiteFramesRestoredFromBackForwardCache(webView.get());
+    expectScriptLoadResultInNestedCrossSiteFrames(webView.get(), @"/enforced-target.js", "blocked");
+}
+
+TEST(SiteIsolation, ContentBlockersEnablementSyncedOnBackForwardCacheRestore)
+{
+    HTTPServer server(nestedCrossSiteIframeResponses(), HTTPServer::Protocol::HttpsProxy);
+    RetainPtr ruleList = compileBlockingContentRuleList(@"EnforcedRuleList", @"enforced-target");
+
+    {
+        RetainPtr configuration = server.httpsProxyConfiguration();
+        setFeatureEnabled(configuration.get(), @"MultiProcessBackForwardCacheEnabled", true);
+        [[configuration userContentController] addContentRuleList:ruleList.get()];
+        __block bool contentBlockersEnabled = false;
+        auto [webView, navigationDelegate] = mainFrameOnlyPolicyViewAndDelegate(server, ^(WKWebpagePreferences *preferences) {
+            [preferences _setContentBlockersEnabled:contentBlockersEnabled];
+        }, configuration.get());
+
+        [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://a.com/mainframe"]]];
+        [navigationDelegate waitForDidFinishNavigation];
+        markNestedCrossSiteFramesForBackForwardCache(webView.get(), @"/enforced-target.js");
+        expectScriptLoadResultInNestedCrossSiteFrames(webView.get(), @"/enforced-target.js", "loaded");
+
+        contentBlockersEnabled = true;
+        [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://a.com/other-mainframe"]]];
+        [navigationDelegate waitForDidFinishNavigation];
+        expectScriptLoadResultInNestedCrossSiteFrames(webView.get(), @"/enforced-target.js", "blocked");
+
+        [webView goBack];
+        [navigationDelegate waitForDidFinishNavigation];
+        EXPECT_WK_STREQ(@"https://a.com/mainframe", [webView URL].absoluteString);
+        expectNestedCrossSiteFramesRestoredFromBackForwardCache(webView.get(), "blocked");
+        expectScriptLoadResultInNestedCrossSiteFrames(webView.get(), @"/enforced-target.js", "blocked");
+
+        [webView _reloadWithoutContentBlockers];
+        [navigationDelegate waitForDidFinishNavigation];
+        markNestedCrossSiteFramesForBackForwardCache(webView.get(), @"/enforced-target.js");
+        expectScriptLoadResultInNestedCrossSiteFrames(webView.get(), @"/enforced-target.js", "loaded");
+
+        [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://a.com/other-mainframe"]]];
+        [navigationDelegate waitForDidFinishNavigation];
+        expectScriptLoadResultInNestedCrossSiteFrames(webView.get(), @"/enforced-target.js", "blocked");
+
+        [webView goBack];
+        [navigationDelegate waitForDidFinishNavigation];
+        EXPECT_WK_STREQ(@"https://a.com/mainframe", [webView URL].absoluteString);
+        expectNestedCrossSiteFramesRestoredFromBackForwardCache(webView.get(), "loaded");
+        expectScriptLoadResultInNestedCrossSiteFrames(webView.get(), @"/enforced-target.js", "loaded");
+    }
+
+    {
+        RetainPtr configuration = server.httpsProxyConfiguration();
+        disableSharedProcess(configuration.get());
+        setFeatureEnabled(configuration.get(), @"MultiProcessBackForwardCacheEnabled", true);
+        [[configuration userContentController] addContentRuleList:ruleList.get()];
+        __block bool contentBlockersEnabled = false;
+        auto [webView, navigationDelegate] = mainFrameOnlyPolicyViewAndDelegate(server, ^(WKWebpagePreferences *preferences) {
+            [preferences _setContentBlockersEnabled:contentBlockersEnabled];
+        }, configuration.get());
+
+        [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://a.com/mainframe"]]];
+        [navigationDelegate waitForDidFinishNavigation];
+        markNestedCrossSiteFramesForBackForwardCache(webView.get(), @"/enforced-target.js");
+        expectScriptLoadResultInNestedCrossSiteFrames(webView.get(), @"/enforced-target.js", "loaded");
+
+        contentBlockersEnabled = true;
+        [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://d.com/other-mainframe"]]];
+        [navigationDelegate waitForDidFinishNavigation];
+        expectScriptLoadResultInNestedCrossSiteFrames(webView.get(), @"/enforced-target.js", "blocked");
+
+        [webView goBack];
+        [navigationDelegate waitForDidFinishNavigation];
+        EXPECT_WK_STREQ(@"https://a.com/mainframe", [webView URL].absoluteString);
+        expectNestedCrossSiteFramesRestoredFromBackForwardCache(webView.get(), "blocked");
+        expectScriptLoadResultInNestedCrossSiteFrames(webView.get(), @"/enforced-target.js", "blocked");
+
+        RetainPtr enabledNewFrame = appendLoadedCrossSiteChildFrame(webView.get(), @"https://e.com/nested", @"e.com", 1);
+        EXPECT_WK_STREQ(loadScriptInFrame(webView.get(), enabledNewFrame.get(), @"/enforced-target.js"), "blocked");
+
+        [webView _reloadWithoutContentBlockers];
+        [navigationDelegate waitForDidFinishNavigation];
+        markNestedCrossSiteFramesForBackForwardCache(webView.get(), @"/enforced-target.js");
+        expectScriptLoadResultInNestedCrossSiteFrames(webView.get(), @"/enforced-target.js", "loaded");
+
+        [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://d.com/other-mainframe"]]];
+        [navigationDelegate waitForDidFinishNavigation];
+        expectScriptLoadResultInNestedCrossSiteFrames(webView.get(), @"/enforced-target.js", "blocked");
+
+        [webView goBack];
+        [navigationDelegate waitForDidFinishNavigation];
+        EXPECT_WK_STREQ(@"https://a.com/mainframe", [webView URL].absoluteString);
+        expectNestedCrossSiteFramesRestoredFromBackForwardCache(webView.get(), "loaded");
+        expectScriptLoadResultInNestedCrossSiteFrames(webView.get(), @"/enforced-target.js", "loaded");
+
+        RetainPtr disabledNewFrame = appendLoadedCrossSiteChildFrame(webView.get(), @"https://f.com/nested", @"f.com", 1);
+        EXPECT_WK_STREQ(loadScriptInFrame(webView.get(), disabledNewFrame.get(), @"/enforced-target.js"), "loaded");
+    }
+}
+
+TEST(SiteIsolation, ContentBlockersEnablementUpdatedAfterSameProcessRedirect)
+{
+    HTTPServer server(nestedCrossSiteIframeResponses(), HTTPServer::Protocol::HttpsProxy);
+    RetainPtr ruleList = compileBlockingContentRuleList(@"EnforcedRuleList", @"enforced-target");
+    RetainPtr configuration = server.httpsProxyConfiguration();
+    [[configuration userContentController] addContentRuleList:ruleList.get()];
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(configuration, CGRectMake(0, 0, 800, 600));
+    navigationDelegate.get().decidePolicyForNavigationActionWithPreferences = ^(WKNavigationAction *action, WKWebpagePreferences *preferences, void (^completionHandler)(WKNavigationActionPolicy, WKWebpagePreferences *)) {
+        if (action.targetFrame.mainFrame) {
+            if ([action.request.URL.path isEqualToString:@"/redirect-to-mainframe"])
+                [preferences _setContentBlockersEnabled:NO];
+            else
+                [preferences _setContentRuleListsEnabled:NO exceptions:[NSSet setWithObject:@"EnforcedRuleList"]];
+        }
+        completionHandler(WKNavigationActionPolicyAllow, preferences);
+    };
+
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://a.com/redirect-to-mainframe"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+    EXPECT_WK_STREQ(@"https://a.com/mainframe", [webView URL].absoluteString);
+    expectScriptLoadResultInNestedCrossSiteFrames(webView.get(), @"/enforced-target.js", "blocked");
+}
+
+TEST(SiteIsolation, LoadAlternateHTMLContentBlockersEnablementInheritedByCrossSiteIframe)
+{
+    HTTPServer server(nestedCrossSiteIframeResponses(), HTTPServer::Protocol::HttpsProxy);
+    RetainPtr ruleList = compileBlockingContentRuleList(@"EnforcedRuleList", @"enforced-target");
+    RetainPtr configuration = server.httpsProxyConfiguration();
+    [[configuration userContentController] addContentRuleList:ruleList.get()];
+    struct NavigationState {
+        bool sawDidStart { false };
+        bool sawDidCommit { false };
+        bool finished { false };
+    };
+    NavigationState state;
+    auto* statePtr = &state;
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(configuration, CGRectMake(0, 0, 800, 600));
+
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://a.com/mainframe"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+    expectScriptLoadResultInNestedCrossSiteFrames(webView.get(), @"/enforced-target.js", "blocked");
+
+    navigationDelegate.get().didStartProvisionalNavigation = ^(WKWebView *, WKNavigation *navigation) {
+        EXPECT_NULL(navigation);
+        statePtr->sawDidStart = true;
+    };
+    navigationDelegate.get().didCommitNavigation = ^(WKWebView *, WKNavigation *navigation) {
+        EXPECT_NULL(navigation);
+        statePtr->sawDidCommit = true;
+    };
+    navigationDelegate.get().didFinishNavigation = ^(WKWebView *, WKNavigation *navigation) {
+        EXPECT_NULL(navigation);
+        statePtr->finished = true;
+    };
+    navigationDelegate.get().didFailProvisionalNavigation = ^(WKWebView *, WKNavigation *navigation, NSError *) {
+        EXPECT_NULL(navigation);
+    };
+    navigationDelegate.get().didFailNavigation = ^(WKWebView *, WKNavigation *navigation, NSError *) {
+        EXPECT_NULL(navigation);
+    };
+    auto makeAlternateHTML = [](ASCIILiteral tag) {
+        return makeString("<!DOCTYPE html><html data-load='"_s, tag, "'>"_s, pageshowAndLoadScriptMarkup(), "<iframe src='https://b.com/subframe'></iframe></html>"_s).createNSString();
+    };
+    auto waitForAlternateHTMLNavigation = [&](NSString *expectedTag) {
+        EXPECT_TRUE(Util::waitFor([&] {
+            if (!state.finished)
+                return false;
+            state.finished = false;
+            id loadTag = [webView objectByEvaluatingJavaScript:@"document.readyState === 'complete' ? (document.documentElement.dataset.load || '') : ''"];
+            return [loadTag isKindOfClass:NSString.class] && [loadTag isEqualToString:expectedTag];
+        }));
+        EXPECT_TRUE(state.sawDidStart);
+        EXPECT_TRUE(state.sawDidCommit);
+    };
+
+    RetainPtr preferences = adoptNS([WKWebpagePreferences new]);
+    [preferences _setContentBlockersEnabled:NO];
+    NSURL *sameSiteBaseURL = [NSURL URLWithString:@"https://a.com/mainframe"];
+    NSURL *sameSiteUnreachableURL = [NSURL URLWithString:@"https://a.com/unreachable"];
+    state = { };
+    [webView _loadAlternateHTMLString:makeAlternateHTML("first"_s).get() baseURL:sameSiteBaseURL forUnreachableURL:sameSiteUnreachableURL withWebpagePreferences:preferences.get()];
+    waitForAlternateHTMLNavigation(@"first");
+    expectScriptLoadResultInNestedCrossSiteFrames(webView.get(), @"/enforced-target.js", "loaded");
+
+    state = { };
+    [webView _loadAlternateHTMLString:makeAlternateHTML("cancelled"_s).get() baseURL:sameSiteBaseURL forUnreachableURL:sameSiteUnreachableURL withWebpagePreferences:preferences.get()];
+    [webView stopLoading];
+    [preferences _setContentBlockersEnabled:YES];
+    [webView _loadAlternateHTMLString:makeAlternateHTML("second"_s).get() baseURL:sameSiteBaseURL forUnreachableURL:sameSiteUnreachableURL withWebpagePreferences:preferences.get()];
+    waitForAlternateHTMLNavigation(@"second");
+    expectScriptLoadResultInNestedCrossSiteFrames(webView.get(), @"/enforced-target.js", "blocked");
+
+    state = { };
+    [preferences _setContentBlockersEnabled:NO];
+    [webView _loadAlternateHTMLString:makeAlternateHTML("cross-site"_s).get() baseURL:[NSURL URLWithString:@"https://d.com/mainframe"] forUnreachableURL:[NSURL URLWithString:@"https://d.com/unreachable"] withWebpagePreferences:preferences.get()];
+    waitForAlternateHTMLNavigation(@"cross-site");
+    expectScriptLoadResultInNestedCrossSiteFrames(webView.get(), @"/enforced-target.js", "loaded");
+}
+
+TEST(SiteIsolation, UpdatedContentBlockersEnablementInheritedByNewCrossSiteIframeProcess)
+{
+    HTTPServer server(nestedCrossSiteIframeResponses(), HTTPServer::Protocol::HttpsProxy);
+    RetainPtr ruleList = compileBlockingContentRuleList(@"EnforcedRuleList", @"enforced-target");
+    RetainPtr configuration = server.httpsProxyConfiguration();
+    disableSharedProcess(configuration.get());
+    [[configuration userContentController] addContentRuleList:ruleList.get()];
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(configuration, CGRectMake(0, 0, 800, 600));
+
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://a.com/mainframe"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+    expectScriptLoadResultInNestedCrossSiteFrames(webView.get(), @"/enforced-target.js", "blocked");
+
+    RetainPtr preferences = adoptNS([WKWebpagePreferences new]);
+    [preferences _setContentBlockersEnabled:NO];
+    [webView _updateWebpagePreferences:preferences.get()];
+    expectScriptLoadResultInNestedCrossSiteFrames(webView.get(), @"/enforced-target.js", "loaded");
+
+    RetainPtr secondChildFrame = appendLoadedCrossSiteChildFrame(webView.get(), @"https://d.com/nested", @"d.com", 1);
+    EXPECT_WK_STREQ(loadScriptInFrame(webView.get(), secondChildFrame.get(), @"/enforced-target.js"), "loaded");
+
+    [preferences _setContentRuleListsEnabled:NO exceptions:[NSSet setWithObject:@"EnforcedRuleList"]];
+    [webView _updateWebpagePreferences:preferences.get()];
+    expectScriptLoadResultInNestedCrossSiteFrames(webView.get(), @"/enforced-target.js", "blocked");
+    EXPECT_WK_STREQ(loadScriptInFrame(webView.get(), secondChildFrame.get(), @"/enforced-target.js"), "blocked");
+
+    [preferences _setContentBlockersEnabled:NO];
+    [webView _updateWebpagePreferences:preferences.get()];
+    expectScriptLoadResultInNestedCrossSiteFrames(webView.get(), @"/enforced-target.js", "loaded");
+    EXPECT_WK_STREQ(loadScriptInFrame(webView.get(), secondChildFrame.get(), @"/enforced-target.js"), "loaded");
+
+    [preferences _setContentBlockersEnabled:YES];
+    [webView _updateWebpagePreferences:preferences.get()];
+    expectScriptLoadResultInNestedCrossSiteFrames(webView.get(), @"/enforced-target.js", "blocked");
+    EXPECT_WK_STREQ(loadScriptInFrame(webView.get(), secondChildFrame.get(), @"/enforced-target.js"), "blocked");
+
+    RetainPtr thirdChildFrame = appendLoadedCrossSiteChildFrame(webView.get(), @"https://e.com/nested", @"e.com", 2);
+    EXPECT_WK_STREQ(loadScriptInFrame(webView.get(), thirdChildFrame.get(), @"/enforced-target.js"), "blocked");
 }
 
 TEST(SiteIsolation, StopLoadingStopsCrossSiteIframe)

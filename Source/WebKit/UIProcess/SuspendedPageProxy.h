@@ -51,6 +51,7 @@ class WebBackForwardCache;
 class WebPageProxy;
 class WebProcessPool;
 class WebsiteDataStore;
+struct WebsitePoliciesData;
 
 #if HAVE(VISIBILITY_PROPAGATION_VIEW)
 using LayerHostingContextID = uint32_t;
@@ -84,7 +85,7 @@ public:
 
     void startSuspension(std::optional<WebCore::BackForwardFrameItemIdentifier>);
     void waitUntilReadyToUnsuspend(CompletionHandler<void(SuspendedPageProxy*)>&&);
-    void unsuspend(WebCore::BackForwardFrameItemIdentifier);
+    void unsuspend(WebCore::BackForwardFrameItemIdentifier, WebsitePoliciesData&&);
 
     bool hasSubframeInProcess(WebCore::ProcessIdentifier) const;
 
