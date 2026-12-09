@@ -38,15 +38,15 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(SVGAngleValue);
 float SVGAngleValue::value() const
 {
     switch (m_unitType) {
-    case SVG_ANGLETYPE_GRAD:
+    case SVGAngleType::Grad:
         return grad2deg(m_valueInSpecifiedUnits);
-    case SVG_ANGLETYPE_RAD:
+    case SVGAngleType::Rad:
         return rad2deg(m_valueInSpecifiedUnits);
-    case SVG_ANGLETYPE_TURN:
+    case SVGAngleType::Turn:
         return turn2deg(m_valueInSpecifiedUnits);
-    case SVG_ANGLETYPE_UNSPECIFIED:
-    case SVG_ANGLETYPE_UNKNOWN:
-    case SVG_ANGLETYPE_DEG:
+    case SVGAngleType::Unspecified:
+    case SVGAngleType::Unknown:
+    case SVGAngleType::Deg:
         return m_valueInSpecifiedUnits;
     }
     ASSERT_NOT_REACHED();
@@ -56,33 +56,33 @@ float SVGAngleValue::value() const
 void SVGAngleValue::setValue(float value)
 {
     switch (m_unitType) {
-    case SVG_ANGLETYPE_GRAD:
+    case SVGAngleType::Grad:
         m_valueInSpecifiedUnits = deg2grad(value);
         return;
-    case SVG_ANGLETYPE_RAD:
+    case SVGAngleType::Rad:
         m_valueInSpecifiedUnits = deg2rad(value);
         return;
-    case SVG_ANGLETYPE_TURN:
+    case SVGAngleType::Turn:
         m_valueInSpecifiedUnits = deg2turn(value);
         return;
-    case SVG_ANGLETYPE_UNSPECIFIED:
-    case SVG_ANGLETYPE_UNKNOWN:
-    case SVG_ANGLETYPE_DEG:
+    case SVGAngleType::Unspecified:
+    case SVGAngleType::Unknown:
+    case SVGAngleType::Deg:
         m_valueInSpecifiedUnits = value;
         return;
     }
     ASSERT_NOT_REACHED();
 }
 
-static inline ASCIILiteral svgAngleTypeToUnitString(SVGAngleValue::Type type)
+static inline ASCIILiteral svgAngleTypeToUnitString(SVGAngleType type)
 {
     switch (type) {
-    case SVGAngleValue::SVG_ANGLETYPE_DEG:  return CSS::unitString(CSS::AngleUnit::Deg);
-    case SVGAngleValue::SVG_ANGLETYPE_RAD:  return CSS::unitString(CSS::AngleUnit::Rad);
-    case SVGAngleValue::SVG_ANGLETYPE_GRAD: return CSS::unitString(CSS::AngleUnit::Grad);
-    case SVGAngleValue::SVG_ANGLETYPE_TURN: return CSS::unitString(CSS::AngleUnit::Turn);
-    case SVGAngleValue::SVG_ANGLETYPE_UNSPECIFIED:
-    case SVGAngleValue::SVG_ANGLETYPE_UNKNOWN:
+    case SVGAngleType::Deg:  return CSS::unitString(CSS::AngleUnit::Deg);
+    case SVGAngleType::Rad:  return CSS::unitString(CSS::AngleUnit::Rad);
+    case SVGAngleType::Grad: return CSS::unitString(CSS::AngleUnit::Grad);
+    case SVGAngleType::Turn: return CSS::unitString(CSS::AngleUnit::Turn);
+    case SVGAngleType::Unspecified:
+    case SVGAngleType::Unknown:
         break;
     }
     return { };
@@ -93,22 +93,22 @@ String SVGAngleValue::valueAsString() const
     return CSS::formatCSSNumberValue(CSS::SerializableNumber { m_valueInSpecifiedUnits, svgAngleTypeToUnitString(m_unitType) });
 }
 
-NODELETE static inline SVGAngleValue::Type cssAngleUnitToSVGAngleType(CSS::AngleUnit unit)
+NODELETE static inline SVGAngleType cssAngleUnitToSVGAngleType(CSS::AngleUnit unit)
 {
     switch (unit) {
-    case CSS::AngleUnit::Deg:   return SVGAngleValue::SVG_ANGLETYPE_DEG;
-    case CSS::AngleUnit::Rad:   return SVGAngleValue::SVG_ANGLETYPE_RAD;
-    case CSS::AngleUnit::Grad:  return SVGAngleValue::SVG_ANGLETYPE_GRAD;
-    case CSS::AngleUnit::Turn:  return SVGAngleValue::SVG_ANGLETYPE_TURN;
+    case CSS::AngleUnit::Deg:   return SVGAngleType::Deg;
+    case CSS::AngleUnit::Rad:   return SVGAngleType::Rad;
+    case CSS::AngleUnit::Grad:  return SVGAngleType::Grad;
+    case CSS::AngleUnit::Turn:  return SVGAngleType::Turn;
     }
     ASSERT_NOT_REACHED();
-    return SVGAngleValue::SVG_ANGLETYPE_UNKNOWN;
+    return SVGAngleType::Unknown;
 }
 
 ExceptionOr<void> SVGAngleValue::setValueAsString(StringView value)
 {
     if (value.isEmpty()) {
-        m_unitType = SVG_ANGLETYPE_UNSPECIFIED;
+        m_unitType = SVGAngleType::Unspecified;
         return { };
     }
 
@@ -132,7 +132,7 @@ ExceptionOr<void> SVGAngleValue::setValueAsString(StringView value)
         [&](const CSS::NumberRaw<>& number) -> ExceptionOr<void> {
             if (isFloatOverflow(number.value))
                 return Exception { ExceptionCode::SyntaxError };
-            m_unitType = SVG_ANGLETYPE_UNSPECIFIED;
+            m_unitType = SVGAngleType::Unspecified;
             m_valueInSpecifiedUnits = number.value;
             return { };
         },
@@ -149,106 +149,113 @@ ExceptionOr<void> SVGAngleValue::setValueAsString(StringView value)
     return WTF::move(*result);
 }
 
+// Checked before the cast: SVGAngleType is one byte, so a cast of 260 would give Grad.
+static bool isValidUnitTypeForBindings(unsigned short unitType)
+{
+    return unitType != std::to_underlying(SVGAngleType::Unknown) && unitType <= std::to_underlying(SVGAngleType::Grad);
+}
+
 ExceptionOr<void> SVGAngleValue::newValueSpecifiedUnits(unsigned short unitType, float valueInSpecifiedUnits)
 {
-    if (unitType == SVG_ANGLETYPE_UNKNOWN || unitType > SVG_ANGLETYPE_GRAD)
+    if (!isValidUnitTypeForBindings(unitType))
         return Exception { ExceptionCode::NotSupportedError };
 
-    m_unitType = static_cast<Type>(unitType);
+    m_unitType = static_cast<SVGAngleType>(unitType);
     m_valueInSpecifiedUnits = valueInSpecifiedUnits;
     return { };
 }
 
 ExceptionOr<void> SVGAngleValue::convertToSpecifiedUnits(unsigned short unitType)
 {
-    if (unitType == SVG_ANGLETYPE_UNKNOWN || m_unitType == SVG_ANGLETYPE_UNKNOWN || unitType > SVG_ANGLETYPE_GRAD)
+    if (!isValidUnitTypeForBindings(unitType) || m_unitType == SVGAngleType::Unknown)
         return Exception { ExceptionCode::NotSupportedError };
 
-    if (unitType == m_unitType)
+    auto targetType = static_cast<SVGAngleType>(unitType);
+    if (targetType == m_unitType)
         return { };
 
     switch (m_unitType) {
-    case SVG_ANGLETYPE_TURN:
-        switch (unitType) {
-        case SVG_ANGLETYPE_GRAD:
+    case SVGAngleType::Turn:
+        switch (targetType) {
+        case SVGAngleType::Grad:
             m_valueInSpecifiedUnits = turn2grad(m_valueInSpecifiedUnits);
             break;
-        case SVG_ANGLETYPE_UNSPECIFIED:
-        case SVG_ANGLETYPE_DEG:
+        case SVGAngleType::Unspecified:
+        case SVGAngleType::Deg:
             m_valueInSpecifiedUnits = turn2deg(m_valueInSpecifiedUnits);
             break;
-        case SVG_ANGLETYPE_RAD:
+        case SVGAngleType::Rad:
             m_valueInSpecifiedUnits = deg2rad(turn2deg(m_valueInSpecifiedUnits));
             break;
-        case SVG_ANGLETYPE_TURN:
-        case SVG_ANGLETYPE_UNKNOWN:
+        case SVGAngleType::Turn:
+        case SVGAngleType::Unknown:
             ASSERT_NOT_REACHED();
             break;
         }
         break;
-    case SVG_ANGLETYPE_RAD:
-        switch (unitType) {
-        case SVG_ANGLETYPE_GRAD:
+    case SVGAngleType::Rad:
+        switch (targetType) {
+        case SVGAngleType::Grad:
             m_valueInSpecifiedUnits = rad2grad(m_valueInSpecifiedUnits);
             break;
-        case SVG_ANGLETYPE_UNSPECIFIED:
-        case SVG_ANGLETYPE_DEG:
+        case SVGAngleType::Unspecified:
+        case SVGAngleType::Deg:
             m_valueInSpecifiedUnits = rad2deg(m_valueInSpecifiedUnits);
             break;
-        case SVG_ANGLETYPE_TURN:
+        case SVGAngleType::Turn:
             m_valueInSpecifiedUnits = deg2turn(rad2deg(m_valueInSpecifiedUnits));
             break;
-        case SVG_ANGLETYPE_RAD:
-        case SVG_ANGLETYPE_UNKNOWN:
+        case SVGAngleType::Rad:
+        case SVGAngleType::Unknown:
             ASSERT_NOT_REACHED();
             break;
         }
         break;
-    case SVG_ANGLETYPE_GRAD:
-        switch (unitType) {
-        case SVG_ANGLETYPE_RAD:
+    case SVGAngleType::Grad:
+        switch (targetType) {
+        case SVGAngleType::Rad:
             m_valueInSpecifiedUnits = grad2rad(m_valueInSpecifiedUnits);
             break;
-        case SVG_ANGLETYPE_UNSPECIFIED:
-        case SVG_ANGLETYPE_DEG:
+        case SVGAngleType::Unspecified:
+        case SVGAngleType::Deg:
             m_valueInSpecifiedUnits = grad2deg(m_valueInSpecifiedUnits);
             break;
-        case SVG_ANGLETYPE_TURN:
+        case SVGAngleType::Turn:
             m_valueInSpecifiedUnits = grad2turn(m_valueInSpecifiedUnits);
             break;
-        case SVG_ANGLETYPE_GRAD:
-        case SVG_ANGLETYPE_UNKNOWN:
+        case SVGAngleType::Grad:
+        case SVGAngleType::Unknown:
             ASSERT_NOT_REACHED();
             break;
         }
         break;
-    case SVG_ANGLETYPE_UNSPECIFIED:
+    case SVGAngleType::Unspecified:
         // Spec: For angles, a unitless value is treated the same as if degrees were specified.
-    case SVG_ANGLETYPE_DEG:
-        switch (unitType) {
-        case SVG_ANGLETYPE_RAD:
+    case SVGAngleType::Deg:
+        switch (targetType) {
+        case SVGAngleType::Rad:
             m_valueInSpecifiedUnits = deg2rad(m_valueInSpecifiedUnits);
             break;
-        case SVG_ANGLETYPE_GRAD:
+        case SVGAngleType::Grad:
             m_valueInSpecifiedUnits = deg2grad(m_valueInSpecifiedUnits);
             break;
-        case SVG_ANGLETYPE_TURN:
+        case SVGAngleType::Turn:
             m_valueInSpecifiedUnits = deg2turn(m_valueInSpecifiedUnits);
             break;
-        case SVG_ANGLETYPE_UNSPECIFIED:
-        case SVG_ANGLETYPE_DEG:
+        case SVGAngleType::Unspecified:
+        case SVGAngleType::Deg:
             break;
-        case SVG_ANGLETYPE_UNKNOWN:
+        case SVGAngleType::Unknown:
             ASSERT_NOT_REACHED();
             break;
         }
         break;
-    case SVG_ANGLETYPE_UNKNOWN:
+    case SVGAngleType::Unknown:
         ASSERT_NOT_REACHED();
         break;
     }
 
-    m_unitType = static_cast<Type>(unitType);
+    m_unitType = targetType;
 
     return { };
 }

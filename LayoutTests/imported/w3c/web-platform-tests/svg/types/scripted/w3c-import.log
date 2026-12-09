@@ -12,6 +12,7 @@ Properties requiring vendor prefixes:
 None
 ------------------------------------------------------------------------
 List of files:
+/LayoutTests/imported/w3c/web-platform-tests/svg/types/scripted/SVGAngle-unit-type-out-of-range.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/types/scripted/SVGAngle-valueAsString.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/types/scripted/SVGAnimatedAngle-initial-values.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/types/scripted/SVGAnimatedAngle.html

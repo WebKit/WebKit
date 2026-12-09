@@ -1,0 +1,22 @@
+
+PASS newValueSpecifiedUnits(0, 50) throws and leaves the angle unchanged
+PASS convertToSpecifiedUnits(0) throws and leaves the angle unchanged
+PASS newValueSpecifiedUnits(5, 50) throws and leaves the angle unchanged
+PASS convertToSpecifiedUnits(5) throws and leaves the angle unchanged
+PASS newValueSpecifiedUnits(6, 50) throws and leaves the angle unchanged
+PASS convertToSpecifiedUnits(6) throws and leaves the angle unchanged
+PASS newValueSpecifiedUnits(255, 50) throws and leaves the angle unchanged
+PASS convertToSpecifiedUnits(255) throws and leaves the angle unchanged
+PASS newValueSpecifiedUnits(256, 50) throws and leaves the angle unchanged
+PASS convertToSpecifiedUnits(256) throws and leaves the angle unchanged
+PASS newValueSpecifiedUnits(258, 50) throws and leaves the angle unchanged
+PASS convertToSpecifiedUnits(258) throws and leaves the angle unchanged
+PASS newValueSpecifiedUnits(260, 50) throws and leaves the angle unchanged
+PASS convertToSpecifiedUnits(260) throws and leaves the angle unchanged
+PASS newValueSpecifiedUnits(65535, 50) throws and leaves the angle unchanged
+PASS convertToSpecifiedUnits(65535) throws and leaves the angle unchanged
+PASS newValueSpecifiedUnits(1, 50) is accepted
+PASS newValueSpecifiedUnits(2, 50) is accepted
+PASS newValueSpecifiedUnits(3, 50) is accepted
+PASS newValueSpecifiedUnits(4, 50) is accepted
+
