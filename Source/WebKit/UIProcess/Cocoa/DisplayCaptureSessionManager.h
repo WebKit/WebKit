@@ -33,7 +33,10 @@
 #include "WebPageProxy.h"
 #include <WebCore/SecurityOriginData.h>
 #include <wtf/CompletionHandler.h>
+#include <wtf/RetainPtr.h>
 #include <wtf/WeakPtr.h>
+
+OBJC_CLASS NSAlert;
 
 namespace WebCore {
 class SecurityOrigin;
@@ -77,6 +80,8 @@ private:
     enum class CaptureSessionType : uint8_t { None, Screen, Window, WindowOrScreen, Tab };
     void alertForGetDisplayMedia(WebPageProxy&, const WebCore::SecurityOriginData&, CompletionHandler<void(DisplayCaptureSessionManager::CaptureSessionType)>&&);
 #if HAVE(WINDOW_CAPTURE)
+    void dismissGetDisplayMediaAlert();
+    void clearAlertIfNeeded(NSAlert *);
     void showTabPicker(WebPageProxy&, UserMediaPermissionRequestProxy&, const WebCore::SecurityOriginData&, CompletionHandler<void(std::optional<WebCore::CaptureDevice>)>&&);
     Ref<TabCapturePicker> startTabPicker(WebPageProxy&, const WebCore::SecurityOriginData&, CompletionHandler<void(RefPtr<WebPageProxy>&&)>&&);
     void startTabCapture(UserMediaPermissionRequestProxy&, WebPageProxy& capturedPage, CompletionHandler<void(std::optional<WebCore::CaptureDevice>)>&&);
@@ -91,6 +96,8 @@ private:
 
 #if HAVE(WINDOW_CAPTURE)
     RefPtr<TabCapturePicker> m_tabCapturePicker;
+    RetainPtr<NSAlert> m_getDisplayMediaAlert;
+    std::optional<WebPageProxyIdentifier> m_getDisplayMediaAlertPageIdentifier;
 #endif
 };
 

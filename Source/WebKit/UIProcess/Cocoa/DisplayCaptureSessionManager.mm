@@ -50,6 +50,7 @@
 #import <wtf/MainThread.h>
 #import <wtf/NeverDestroyed.h>
 #import <wtf/URLHelpers.h>
+#import <wtf/WeakObjCPtr.h>
 #import <wtf/cocoa/TypeCastsCocoa.h>
 #import <wtf/text/StringToIntegerConversion.h>
 
@@ -59,8 +60,9 @@ namespace WebKit {
 void DisplayCaptureSessionManager::alertForGetDisplayMedia(WebPageProxy& page, const WebCore::SecurityOriginData& origin, CompletionHandler<void(DisplayCaptureSessionManager::CaptureSessionType)>&& completionHandler)
 {
 #if HAVE(WINDOW_CAPTURE)
-    auto webView = page.cocoaView();
-    if (!webView) {
+    RetainPtr webView = page.cocoaView();
+    RetainPtr window = [webView window];
+    if (!window) {
         completionHandler(DisplayCaptureSessionManager::CaptureSessionType::None);
         return;
     }
@@ -94,7 +96,13 @@ void DisplayCaptureSessionManager::alertForGetDisplayMedia(WebPageProxy& page, c
     button = [alert addButtonWithTitle:doNotAllowButtonString];
     button.get().keyEquivalent = @"\E";
 
-    [alert beginSheetModalForWindow:retainPtr([webView window]) completionHandler:[canShareTab, completionBlock = makeBlockPtr(WTF::move(completionHandler))](NSModalResponse returnCode) {
+    dismissGetDisplayMediaAlert();
+    m_getDisplayMediaAlert = alert;
+    m_getDisplayMediaAlertPageIdentifier = page.identifier();
+
+    [alert beginSheetModalForWindow:window completionHandler:[canShareTab, weakAlert = WeakObjCPtr<NSAlert> { alert }, completionBlock = makeBlockPtr(WTF::move(completionHandler))](NSModalResponse returnCode) {
+        DisplayCaptureSessionManager::singleton().clearAlertIfNeeded(weakAlert.get());
+
         DisplayCaptureSessionManager::CaptureSessionType result = DisplayCaptureSessionManager::CaptureSessionType::None;
         switch (returnCode) {
         case NSAlertFirstButtonReturn:
@@ -118,6 +126,26 @@ void DisplayCaptureSessionManager::alertForGetDisplayMedia(WebPageProxy& page, c
 }
 
 #if HAVE(WINDOW_CAPTURE)
+void DisplayCaptureSessionManager::clearAlertIfNeeded(NSAlert *alert)
+{
+    if (m_getDisplayMediaAlert != alert)
+        return;
+
+    m_getDisplayMediaAlert = nullptr;
+    m_getDisplayMediaAlertPageIdentifier = std::nullopt;
+}
+
+void DisplayCaptureSessionManager::dismissGetDisplayMediaAlert()
+{
+    m_getDisplayMediaAlertPageIdentifier = std::nullopt;
+    RetainPtr alert = std::exchange(m_getDisplayMediaAlert, nullptr);
+    if (!alert)
+        return;
+
+    RetainPtr alertWindow = [alert window];
+    [protect([alertWindow sheetParent]) endSheet:alertWindow returnCode:NSModalResponseCancel];
+}
+
 void DisplayCaptureSessionManager::showTabPicker(WebPageProxy& requestingPage, UserMediaPermissionRequestProxy& request, const WebCore::SecurityOriginData& origin, CompletionHandler<void(std::optional<WebCore::CaptureDevice>)>&& completionHandler)
 {
     startTabPicker(requestingPage, origin, [request = Ref { request }, completionHandler = WTF::move(completionHandler)](auto&& pickedPage) mutable {
@@ -422,11 +450,15 @@ void DisplayCaptureSessionManager::showScreenCapturePermissionPrompt(UserMediaPe
 
 void DisplayCaptureSessionManager::cancelGetDisplayMediaPrompt(WebPageProxy& page)
 {
-    // FIXME: Dismiss the alert shown by alertForGetDisplayMedia if running.
 #if HAVE(SCREEN_CAPTURE_KIT)
     ASSERT(isAvailable());
 
 #if HAVE(WINDOW_CAPTURE)
+    if (m_getDisplayMediaAlertPageIdentifier == page.identifier()) {
+        dismissGetDisplayMediaAlert();
+        return;
+    }
+
     if (RefPtr picker = m_tabCapturePicker; picker && picker->hasRequestingPage(page)) {
         picker->cancel();
         return;
