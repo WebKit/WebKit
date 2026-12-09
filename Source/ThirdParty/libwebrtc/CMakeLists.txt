@@ -362,6 +362,7 @@ list(APPEND webrtc_SOURCES
     Source/webrtc/api/video_codecs/vp9_profile.cc
     Source/webrtc/api/voip/voip_engine_factory.cc
     Source/webrtc/api/webrtc_sdp.cc
+    Source/webrtc/api/webrtc_sdp_planb.cc
     Source/webrtc/audio/audio_level.cc
     Source/webrtc/audio/audio_receive_stream.cc
     Source/webrtc/audio/audio_send_stream.cc
@@ -961,6 +962,7 @@ list(APPEND webrtc_SOURCES
     Source/webrtc/modules/rtp_rtcp/source/video_rtp_depacketizer_vp9.cc
     Source/webrtc/modules/sframe/sframe_context_factory.cc
     Source/webrtc/modules/sframe/sframe_decrypt_error_reporter.cc
+    Source/webrtc/modules/sframe/sframe_decryptor_handle.cc
     Source/webrtc/modules/sframe/sframe_decryptor.cc
     Source/webrtc/modules/sframe/sframe_encryptor.cc
     Source/webrtc/modules/sframe/synchronized_sframe_encryptor.cc
@@ -1000,7 +1002,6 @@ list(APPEND webrtc_SOURCES
     Source/webrtc/modules/video_coding/histogram.cc
     Source/webrtc/modules/video_coding/include/video_codec_interface.cc
     Source/webrtc/modules/video_coding/include/video_error_codes_utils.cc
-    Source/webrtc/modules/video_coding/loss_notification_controller.cc
     Source/webrtc/modules/video_coding/media_opt_util.cc
     Source/webrtc/modules/video_coding/nack_requester.cc
     Source/webrtc/modules/video_coding/packet_buffer.cc
@@ -1247,6 +1248,7 @@ list(APPEND webrtc_SOURCES
     Source/webrtc/rtc_base/experiments/quality_scaling_experiment.cc
     Source/webrtc/rtc_base/experiments/rate_control_settings.cc
     Source/webrtc/rtc_base/experiments/retransmit_flushed_packets_settings.cc
+    Source/webrtc/rtc_base/experiments/rfc8888_congestion_control_feedback_experiment.cc
     Source/webrtc/rtc_base/experiments/struct_parameters_parser.cc
     Source/webrtc/rtc_base/fake_clock.cc
     Source/webrtc/rtc_base/fake_ssl_identity.cc
@@ -4032,7 +4034,6 @@ if (ENABLE_AV1 AND APPLE)
         Source/third_party/libaom/source/libaom/common/av1_config.c
         Source/third_party/libaom/source/libaom/common/ivfdec.c
         Source/third_party/libaom/source/libaom/common/ivfenc.c
-        Source/third_party/libaom/source/libaom/third_party/vector/vector.c
     )
 
     set(aom_INCLUDE_DIRECTORIES

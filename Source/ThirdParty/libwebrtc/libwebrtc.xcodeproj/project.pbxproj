@@ -552,7 +552,6 @@
 		410B3847292B803D0003E515 /* av1_cx_iface.c in Sources */ = {isa = PBXBuildFile; fileRef = 410B3837292B803B0003E515 /* av1_cx_iface.c */; };
 		410B3848292B803D0003E515 /* av1_cx_iface.h in Headers */ = {isa = PBXBuildFile; fileRef = 410B3838292B803C0003E515 /* av1_cx_iface.h */; };
 		410B3850292B80C50003E515 /* vector.h in Headers */ = {isa = PBXBuildFile; fileRef = 410B384E292B80C40003E515 /* vector.h */; };
-		410B3851292B80C50003E515 /* vector.c in Sources */ = {isa = PBXBuildFile; fileRef = 410B384F292B80C40003E515 /* vector.c */; };
 		410B385D292B81270003E515 /* av1_config.c in Sources */ = {isa = PBXBuildFile; fileRef = 410B3853292B811F0003E515 /* av1_config.c */; };
 		410B385E292B81270003E515 /* ivfdec.c in Sources */ = {isa = PBXBuildFile; fileRef = 410B3854292B811F0003E515 /* ivfdec.c */; };
 		410B385F292B81270003E515 /* args.h in Headers */ = {isa = PBXBuildFile; fileRef = 410B3855292B811F0003E515 /* args.h */; };
@@ -1295,8 +1294,6 @@
 		4131C4B8234C83DD0028A615 /* remote_estimate.cc in Sources */ = {isa = PBXBuildFile; fileRef = 4131C4B4234C83DD0028A615 /* remote_estimate.cc */; };
 		4131C4B9234C83DD0028A615 /* loss_notification.h in Headers */ = {isa = PBXBuildFile; fileRef = 4131C4B5234C83DD0028A615 /* loss_notification.h */; settings = {ATTRIBUTES = (Public, ); }; };
 		4131C4BA234C83DD0028A615 /* loss_notification.cc in Sources */ = {isa = PBXBuildFile; fileRef = 4131C4B6234C83DD0028A615 /* loss_notification.cc */; };
-		4131C4BD234C84060028A615 /* loss_notification_controller.cc in Sources */ = {isa = PBXBuildFile; fileRef = 4131C4BB234C84050028A615 /* loss_notification_controller.cc */; };
-		4131C4BE234C84060028A615 /* loss_notification_controller.h in Headers */ = {isa = PBXBuildFile; fileRef = 4131C4BC234C84060028A615 /* loss_notification_controller.h */; settings = {ATTRIBUTES = (Public, ); }; };
 		4131C4C1234C84240028A615 /* pacing_controller.cc in Sources */ = {isa = PBXBuildFile; fileRef = 4131C4BF234C84230028A615 /* pacing_controller.cc */; };
 		4131C4C2234C84240028A615 /* pacing_controller.h in Headers */ = {isa = PBXBuildFile; fileRef = 4131C4C0234C84240028A615 /* pacing_controller.h */; settings = {ATTRIBUTES = (Public, ); }; };
 		4131C4C5234C84520028A615 /* link_capacity_estimator.cc in Sources */ = {isa = PBXBuildFile; fileRef = 4131C4C3234C84520028A615 /* link_capacity_estimator.cc */; };
@@ -1860,6 +1857,13 @@
 		41476F092E6F4221006B9A86 /* commandlineflag.cc in Sources */ = {isa = PBXBuildFile; fileRef = 41476EF02E6F4221006B9A86 /* commandlineflag.cc */; };
 		41476F0A2E6F4221006B9A86 /* program_name.cc in Sources */ = {isa = PBXBuildFile; fileRef = 41476EF82E6F4221006B9A86 /* program_name.cc */; };
 		41476F0C2E6F4300006B9A86 /* commandlineflag.cc in Sources */ = {isa = PBXBuildFile; fileRef = 41476F0B2E6F4300006B9A86 /* commandlineflag.cc */; };
+		414E606330CA9A4100FF9358 /* webrtc_sdp_planb.cc in Sources */ = {isa = PBXBuildFile; fileRef = 414E606230CA9A4100FF9358 /* webrtc_sdp_planb.cc */; };
+		414E606430CA9A4100FF9358 /* webrtc_sdp_planb.h in Headers */ = {isa = PBXBuildFile; fileRef = 414E606130CA9A4100FF9358 /* webrtc_sdp_planb.h */; };
+		414E606730CA9AD900FF9358 /* sframe_decryptor_handle.h in Headers */ = {isa = PBXBuildFile; fileRef = 414E606530CA9AD900FF9358 /* sframe_decryptor_handle.h */; };
+		414E606830CA9AD900FF9358 /* sframe_decryptor_handle.cc in Sources */ = {isa = PBXBuildFile; fileRef = 414E606630CA9AD900FF9358 /* sframe_decryptor_handle.cc */; };
+		414E606B30CA9B0E00FF9358 /* rfc8888_congestion_control_feedback_experiment.cc in Sources */ = {isa = PBXBuildFile; fileRef = 414E606A30CA9B0E00FF9358 /* rfc8888_congestion_control_feedback_experiment.cc */; };
+		414E606C30CA9B0E00FF9358 /* rfc8888_congestion_control_feedback_experiment.h in Headers */ = {isa = PBXBuildFile; fileRef = 414E606930CA9B0E00FF9358 /* rfc8888_congestion_control_feedback_experiment.h */; };
+		414E607630CAA77900FF9358 /* sframe_decryption_config.h in Headers */ = {isa = PBXBuildFile; fileRef = 414E607530CAA77900FF9358 /* sframe_decryption_config.h */; settings = {ATTRIBUTES = (Public, ); }; };
 		4153CD2721CC661000C3E188 /* LPC_fit.c in Sources */ = {isa = PBXBuildFile; fileRef = 4100CDE521CACFD000F9B87D /* LPC_fit.c */; };
 		4153CD2821CC664800C3E188 /* vq_sse2.c in Sources */ = {isa = PBXBuildFile; fileRef = 4100CDED21CAD1F500F9B87D /* vq_sse2.c */; };
 		415449A221CAC34D001C0A55 /* unicode.cc in Sources */ = {isa = PBXBuildFile; fileRef = 415449A121CAC34D001C0A55 /* unicode.cc */; };
@@ -6951,7 +6955,6 @@
 		410B3837292B803B0003E515 /* av1_cx_iface.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = av1_cx_iface.c; sourceTree = "<group>"; };
 		410B3838292B803C0003E515 /* av1_cx_iface.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = av1_cx_iface.h; sourceTree = "<group>"; };
 		410B384E292B80C40003E515 /* vector.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = vector.h; sourceTree = "<group>"; };
-		410B384F292B80C40003E515 /* vector.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = vector.c; sourceTree = "<group>"; };
 		410B3853292B811F0003E515 /* av1_config.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = av1_config.c; sourceTree = "<group>"; };
 		410B3854292B811F0003E515 /* ivfdec.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = ivfdec.c; sourceTree = "<group>"; };
 		410B3855292B811F0003E515 /* args.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = args.h; sourceTree = "<group>"; };
@@ -7799,8 +7802,6 @@
 		4131C4B4234C83DD0028A615 /* remote_estimate.cc */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = remote_estimate.cc; sourceTree = "<group>"; };
 		4131C4B5234C83DD0028A615 /* loss_notification.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = loss_notification.h; sourceTree = "<group>"; };
 		4131C4B6234C83DD0028A615 /* loss_notification.cc */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = loss_notification.cc; sourceTree = "<group>"; };
-		4131C4BB234C84050028A615 /* loss_notification_controller.cc */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = loss_notification_controller.cc; sourceTree = "<group>"; };
-		4131C4BC234C84060028A615 /* loss_notification_controller.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = loss_notification_controller.h; sourceTree = "<group>"; };
 		4131C4BF234C84230028A615 /* pacing_controller.cc */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = pacing_controller.cc; sourceTree = "<group>"; };
 		4131C4C0234C84240028A615 /* pacing_controller.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = pacing_controller.h; sourceTree = "<group>"; };
 		4131C4C3234C84520028A615 /* link_capacity_estimator.cc */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = link_capacity_estimator.cc; sourceTree = "<group>"; };
@@ -8380,6 +8381,13 @@
 		41476EFB2E6F4221006B9A86 /* usage.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = usage.h; sourceTree = "<group>"; };
 		41476EFC2E6F4221006B9A86 /* usage.cc */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = usage.cc; sourceTree = "<group>"; };
 		41476F0B2E6F4300006B9A86 /* commandlineflag.cc */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = commandlineflag.cc; sourceTree = "<group>"; };
+		414E606130CA9A4100FF9358 /* webrtc_sdp_planb.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = webrtc_sdp_planb.h; sourceTree = "<group>"; };
+		414E606230CA9A4100FF9358 /* webrtc_sdp_planb.cc */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = webrtc_sdp_planb.cc; sourceTree = "<group>"; };
+		414E606530CA9AD900FF9358 /* sframe_decryptor_handle.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = sframe_decryptor_handle.h; sourceTree = "<group>"; };
+		414E606630CA9AD900FF9358 /* sframe_decryptor_handle.cc */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = sframe_decryptor_handle.cc; sourceTree = "<group>"; };
+		414E606930CA9B0E00FF9358 /* rfc8888_congestion_control_feedback_experiment.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = rfc8888_congestion_control_feedback_experiment.h; sourceTree = "<group>"; };
+		414E606A30CA9B0E00FF9358 /* rfc8888_congestion_control_feedback_experiment.cc */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = rfc8888_congestion_control_feedback_experiment.cc; sourceTree = "<group>"; };
+		414E607530CAA77900FF9358 /* sframe_decryption_config.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = sframe_decryption_config.h; sourceTree = "<group>"; };
 		414FB869216BB767001F5492 /* RTCRtpEncodingParameters.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = RTCRtpEncodingParameters.h; sourceTree = "<group>"; };
 		414FB86A216BB768001F5492 /* RTCRtpEncodingParameters.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = RTCRtpEncodingParameters.mm; sourceTree = "<group>"; };
 		4154499F21CAC330001C0A55 /* ecdh.cc.inc */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.pascal; path = ecdh.cc.inc; sourceTree = "<group>"; };
@@ -13704,7 +13712,6 @@
 		410B384D292B80AB0003E515 /* vector */ = {
 			isa = PBXGroup;
 			children = (
-				410B384F292B80C40003E515 /* vector.c */,
 				410B384E292B80C40003E515 /* vector.h */,
 			);
 			path = vector;
@@ -15822,6 +15829,8 @@
 				4131C1F7234B8BA50028A615 /* rate_control_settings.h */,
 				41B2D843309B307A007C0611 /* retransmit_flushed_packets_settings.cc */,
 				41B2D842309B307A007C0611 /* retransmit_flushed_packets_settings.h */,
+				414E606A30CA9B0E00FF9358 /* rfc8888_congestion_control_feedback_experiment.cc */,
+				414E606930CA9B0E00FF9358 /* rfc8888_congestion_control_feedback_experiment.h */,
 				4131C201234B8BA70028A615 /* struct_parameters_parser.cc */,
 				4131C1F8234B8BA50028A615 /* struct_parameters_parser.h */,
 			);
@@ -16564,8 +16573,11 @@
 				41B2D84E309B31E1007C0611 /* sframe_context_factory.h */,
 				41B2D851309B31E1007C0611 /* sframe_decrypt_error_reporter.cc */,
 				41B2D850309B31E1007C0611 /* sframe_decrypt_error_reporter.h */,
+				414E607530CAA77900FF9358 /* sframe_decryption_config.h */,
 				41B2D853309B31E1007C0611 /* sframe_decryptor.cc */,
 				41B2D852309B31E1007C0611 /* sframe_decryptor.h */,
+				414E606630CA9AD900FF9358 /* sframe_decryptor_handle.cc */,
+				414E606530CA9AD900FF9358 /* sframe_decryptor_handle.h */,
 				41B2D854309B31E1007C0611 /* sframe_encryption_config.h */,
 				41B2D856309B31E1007C0611 /* sframe_encryptor.cc */,
 				41B2D855309B31E1007C0611 /* sframe_encryptor.h */,
@@ -19515,6 +19527,8 @@
 				DDF3099827C59450006A526F /* video_track_source_proxy_factory.h */,
 				41D14AE82EE07636005F25F0 /* webrtc_sdp.cc */,
 				41D14AE72EE07636005F25F0 /* webrtc_sdp.h */,
+				414E606230CA9A4100FF9358 /* webrtc_sdp_planb.cc */,
+				414E606130CA9A4100FF9358 /* webrtc_sdp_planb.h */,
 			);
 			path = api;
 			sourceTree = "<group>";
@@ -20216,8 +20230,6 @@
 				5CDD839C1E439A6F00621E92 /* histogram.cc */,
 				5CDD839D1E439A6F00621E92 /* histogram.h */,
 				5CDD83A01E439A6F00621E92 /* internal_defines.h */,
-				4131C4BB234C84050028A615 /* loss_notification_controller.cc */,
-				4131C4BC234C84060028A615 /* loss_notification_controller.h */,
 				5CDD83A61E439A6F00621E92 /* media_opt_util.cc */,
 				5CDD83A71E439A6F00621E92 /* media_opt_util.h */,
 				415F887A2739605A0047AD64 /* nack_requester.cc */,
@@ -24071,7 +24083,6 @@
 				415F88802739608C0047AD64 /* loss_based_bwe_v2.h in Headers */,
 				41FC86072FE57C42008EED6A /* loss_estimator.h in Headers */,
 				4131C4B9234C83DD0028A615 /* loss_notification.h in Headers */,
-				4131C4BE234C84060028A615 /* loss_notification_controller.h in Headers */,
 				5CDD87061E43BA7500621E92 /* loudness_histogram.h in Headers */,
 				419241402127372400634FCF /* lp_residual.h in Headers */,
 				41B8D83C28C896A800E5FA37 /* make_ref_counted.h in Headers */,
@@ -24375,6 +24386,7 @@
 				4131C37B234B957D0028A615 /* reverb_frequency_response.h in Headers */,
 				4131C388234B957D0028A615 /* reverb_model.h in Headers */,
 				4131C382234B957D0028A615 /* reverb_model_estimator.h in Headers */,
+				414E606C30CA9B0E00FF9358 /* rfc8888_congestion_control_feedback_experiment.h in Headers */,
 				4131BF92234B88A60028A615 /* rid_description.h in Headers */,
 				419241AE212758D300634FCF /* ring_buffer.h in Headers */,
 				5C4B4C7B1E431F9C002651C8 /* ring_buffer.h in Headers */,
@@ -24805,7 +24817,9 @@
 				5CDD87D71E43BC0600621E92 /* settings.h in Headers */,
 				41B2D85D309B31E1007C0611 /* sframe_context_factory.h in Headers */,
 				41B2D862309B31E1007C0611 /* sframe_decrypt_error_reporter.h in Headers */,
+				414E607630CAA77900FF9358 /* sframe_decryption_config.h in Headers */,
 				41B2D85F309B31E1007C0611 /* sframe_decryptor.h in Headers */,
+				414E606730CA9AD900FF9358 /* sframe_decryptor_handle.h in Headers */,
 				41E73CC13035A4AE00C3B147 /* sframe_decryptor_interface.h in Headers */,
 				41B2D860309B31E1007C0611 /* sframe_encryption_config.h in Headers */,
 				41B2D85C309B31E1007C0611 /* sframe_encryptor.h in Headers */,
@@ -25152,6 +25166,7 @@
 				4131C276234B8CC40028A615 /* webrtc_media_engine.h in Headers */,
 				41D14AEA2EE07636005F25F0 /* webrtc_sdp.h in Headers */,
 				4131BF1C234B88200028A615 /* webrtc_sdp.h in Headers */,
+				414E606430CA9A4100FF9358 /* webrtc_sdp_planb.h in Headers */,
 				4131BEF2234B88200028A615 /* webrtc_session_description_factory.h in Headers */,
 				41F9BFC72051DCE900ABF0B9 /* webrtc_vad.h in Headers */,
 				4131C28B234B8CC40028A615 /* webrtc_video_engine.h in Headers */,
@@ -27785,7 +27800,6 @@
 				410B3574292B6E400003E515 /* variance.c in Sources */,
 				410B38D8292BAA610003E515 /* variance_neon.c in Sources */,
 				41AB33162B1F8D7700CEC7AE /* variance_neon_dotprod.c in Sources */,
-				410B3851292B80C50003E515 /* vector.c in Sources */,
 				410B38B0292BAA140003E515 /* warp_plane_neon.c in Sources */,
 				410B3791292B706C0003E515 /* wedge_utils.c in Sources */,
 				41ABB18E2BFE2BFE0035D075 /* wedge_utils_neon.c in Sources */,
@@ -28368,7 +28382,6 @@
 				415F88812739608C0047AD64 /* loss_based_bwe_v2.cc in Sources */,
 				41FC86062FE57C42008EED6A /* loss_estimator.cc in Sources */,
 				4131C4BA234C83DD0028A615 /* loss_notification.cc in Sources */,
-				4131C4BD234C84060028A615 /* loss_notification_controller.cc in Sources */,
 				5CDD87051E43BA7500621E92 /* loudness_histogram.cc in Sources */,
 				41BDE42F2E0140E200142A13 /* low_level_alloc.cc in Sources */,
 				4192413E2127372400634FCF /* lp_residual.cc in Sources */,
@@ -28588,6 +28601,7 @@
 				4131C37E234B957D0028A615 /* reverb_frequency_response.cc in Sources */,
 				4131C390234B957D0028A615 /* reverb_model.cc in Sources */,
 				4131C38A234B957D0028A615 /* reverb_model_estimator.cc in Sources */,
+				414E606B30CA9B0E00FF9358 /* rfc8888_congestion_control_feedback_experiment.cc in Sources */,
 				4131BF9F234B88A60028A615 /* rid_description.cc in Sources */,
 				5C4B4C7A1E431F9C002651C8 /* ring_buffer.c in Sources */,
 				5CDD84BF1E43AF1300621E92 /* rms_level.cc in Sources */,
@@ -28803,6 +28817,7 @@
 				41B2D867309B31E1007C0611 /* sframe_context_factory.cc in Sources */,
 				41B2D868309B31E1007C0611 /* sframe_decrypt_error_reporter.cc in Sources */,
 				41B2D865309B31E1007C0611 /* sframe_decryptor.cc in Sources */,
+				414E606830CA9AD900FF9358 /* sframe_decryptor_handle.cc in Sources */,
 				41B2D866309B31E1007C0611 /* sframe_encryptor.cc in Sources */,
 				41B8D8B928CB859800E5FA37 /* shutdown_ack_chunk.cc in Sources */,
 				41B8D8BF28CB859800E5FA37 /* shutdown_chunk.cc in Sources */,
@@ -29074,6 +29089,7 @@
 				5CDD83671E4325D500621E92 /* webrtc_libyuv.cc in Sources */,
 				4131C27A234B8CC40028A615 /* webrtc_media_engine.cc in Sources */,
 				41D14AE92EE07636005F25F0 /* webrtc_sdp.cc in Sources */,
+				414E606330CA9A4100FF9358 /* webrtc_sdp_planb.cc in Sources */,
 				4131BEF4234B88200028A615 /* webrtc_session_description_factory.cc in Sources */,
 				5CDD86E41E43BA2800621E92 /* webrtc_vad.c in Sources */,
 				4131C298234B8CC40028A615 /* webrtc_video_engine.cc in Sources */,
