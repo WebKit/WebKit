@@ -31,7 +31,6 @@
 #import "MachPort.h"
 #import "WebPreferencesDefaultValues.h"
 #import "WebProcessPool.h"
-#import "XPCUtilities.h"
 #import <crt_externs.h>
 #import <mach-o/dyld.h>
 #import <mach/mach_error.h>
@@ -39,6 +38,7 @@
 #import <mach/mach_traps.h>
 #import <mach/machine.h>
 #import <pal/spi/cocoa/ServersSPI.h>
+#import <signal.h>
 #import <spawn.h>
 #import <sys/param.h>
 #import <sys/stat.h>
@@ -585,7 +585,9 @@ void ProcessLauncher::terminateXPCConnection()
 
     xpc_connection_cancel(m_xpcConnection.get());
 #if !USE(EXTENSIONKIT)
-    terminateWithReason(m_xpcConnection.get(), WebKitReasonCode::Invalidation, "ProcessLauncher::platformInvalidate");
+ALLOW_DEPRECATED_DECLARATIONS_BEGIN
+    xpc_connection_kill(m_xpcConnection.get(), SIGKILL);
+ALLOW_DEPRECATED_DECLARATIONS_END
 #endif
     m_xpcConnection = nullptr;
 }

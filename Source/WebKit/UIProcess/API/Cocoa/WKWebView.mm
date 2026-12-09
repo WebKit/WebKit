@@ -5735,7 +5735,7 @@ static void convertAndAddHighlight(Vector<Ref<WebCore::SharedMemory>>& buffers, 
     if (![self _isValid])
         return;
 
-    protect(_page->legacyMainFrameProcess())->terminate();
+    protect(_page->legacyMainFrameProcess())->terminate(WebKit::ProcessTerminationReason::RequestedByClient);
 }
 
 - (WKNavigation *)_reloadWithoutContentBlockers

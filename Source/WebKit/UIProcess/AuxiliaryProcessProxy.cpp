@@ -32,6 +32,7 @@
 #include "Logging.h"
 #include "MessageNames.h"
 #include "OverrideLanguages.h"
+#include "ProcessTerminationReason.h"
 #include "StreamClientConnection.h"
 #include "UIProcessLogInitialization.h"
 #include "WebPageProxy.h"
@@ -216,27 +217,69 @@ void AuxiliaryProcessProxy::connect()
     m_processLauncher = ProcessLauncher::create(this, WTF::move(launchOptions));
 }
 
-void AuxiliaryProcessProxy::terminate(std::optional<IPC::MessageName> invalidMessageName)
+#if PLATFORM(COCOA) && !USE(EXTENSIONKIT_PROCESS_TERMINATION)
+static std::optional<ConnectionKillReason> killReason(Variant<ProcessTerminationReason, IPC::MessageName> reasonOrInvalidMessageName)
 {
-    RELEASE_LOG(Process, "AuxiliaryProcessProxy::terminate: PID=%d", processID());
+    return WTF::switchOn(reasonOrInvalidMessageName,
+        [](ProcessTerminationReason reason) -> std::optional<ConnectionKillReason> {
+            switch (reason) {
+            case ProcessTerminationReason::Unresponsive:
+                return ConnectionKillReason { WebKitReasonCode::UnresponsiveKilled, processTerminationReasonToString(reason) };
+            case ProcessTerminationReason::Crash:
+                return ConnectionKillReason { WebKitReasonCode::ConnectionKilled, processTerminationReasonToString(reason) };
+            case ProcessTerminationReason::ExceededMemoryLimit:
+            case ProcessTerminationReason::ExceededCPULimit:
+            case ProcessTerminationReason::RequestedByClient:
+            case ProcessTerminationReason::IdleExit:
+            case ProcessTerminationReason::ExceededProcessCountLimit:
+            case ProcessTerminationReason::NavigationSwap:
+            case ProcessTerminationReason::RequestedByNetworkProcess:
+            case ProcessTerminationReason::RequestedByGPUProcess:
+            case ProcessTerminationReason::RequestedByModelProcess:
+            case ProcessTerminationReason::GPUProcessCrashedTooManyTimes:
+            case ProcessTerminationReason::ModelProcessCrashedTooManyTimes:
+            case ProcessTerminationReason::NonMainFrameWebContentProcessCrash:
+                return std::nullopt;
+            }
+            ASSERT_NOT_REACHED();
+            return std::nullopt;
+        },
+        [](IPC::MessageName invalidMessageName) -> std::optional<ConnectionKillReason> {
+            return ConnectionKillReason { invalidMessageName };
+        });
+}
+#endif
+
+void AuxiliaryProcessProxy::terminate(Variant<ProcessTerminationReason, IPC::MessageName> reasonOrInvalidMessageName)
+{
+    WTF::switchOn(reasonOrInvalidMessageName,
+        [&](ProcessTerminationReason reason) {
+            RELEASE_LOG(Process, "AuxiliaryProcessProxy::terminate: PID=%d, reason=%" PUBLIC_LOG_STRING, processID(), processTerminationReasonToString(reason).characters());
+        },
+        [&](IPC::MessageName invalidMessageName) {
+            RELEASE_LOG(Process, "AuxiliaryProcessProxy::terminate: PID=%d, invalidMessage=%" PUBLIC_LOG_STRING, processID(), IPC::description(invalidMessageName).characters());
+        });
 
     if (state() != State::Terminated)
         platformStartConnectionTerminationWatchdog();
 
+    bool killedConnection = false;
 #if PLATFORM(COCOA) && !USE(EXTENSIONKIT_PROCESS_TERMINATION)
-    if (RefPtr connection = m_connection) {
-        if (connection->kill(invalidMessageName))
-            return;
-    }
+    if (RefPtr connection = m_connection)
+        killedConnection = connection->kill(killReason(reasonOrInvalidMessageName));
 #endif
 
     // FIXME: We should really merge process launching into IPC connection creation and get rid of the process launcher.
-    if (RefPtr processLauncher = m_processLauncher) {
-        String terminationReason;
-        if (invalidMessageName)
-            terminationReason = makeString("Received invalid IPC message: "_s, IPC::description(*invalidMessageName));
-        processLauncher->terminateProcess(terminationReason);
+    if (!killedConnection) {
+        if (RefPtr processLauncher = m_processLauncher) {
+            String terminationReason;
+            if (auto* invalidMessageName = std::get_if<IPC::MessageName>(&reasonOrInvalidMessageName))
+                terminationReason = makeString("Received invalid IPC message: "_s, IPC::description(*invalidMessageName));
+            processLauncher->terminateProcess(terminationReason);
+        }
     }
+
+    didTerminate();
 }
 
 String AuxiliaryProcessProxy::stateString() const
@@ -695,7 +738,7 @@ void AuxiliaryProcessProxy::platformStartConnectionTerminationWatchdog()
 
 void AuxiliaryProcessProxy::requestRemoteProcessTermination()
 {
-    terminate();
+    terminate(ProcessTerminationReason::Crash);
 }
 
 #if PLATFORM(MAC) && USE(RUNNINGBOARD)

@@ -88,6 +88,10 @@
 #endif
 #endif // OS(DARWIN)
 
+#if PLATFORM(COCOA) && !USE(EXTENSIONKIT_PROCESS_TERMINATION)
+#include "XPCUtilities.h"
+#endif
+
 #if USE(GLIB)
 #include <wtf/glib/GSocketMonitor.h>
 #endif
@@ -586,7 +590,7 @@ public:
 #endif
 
 #if PLATFORM(COCOA) && !USE(EXTENSIONKIT_PROCESS_TERMINATION)
-    bool kill(std::optional<MessageName> invalidMessageName = std::nullopt);
+    bool kill(std::optional<WebKit::ConnectionKillReason>);
 #endif
 
     bool isValid() const { return m_isValid; }

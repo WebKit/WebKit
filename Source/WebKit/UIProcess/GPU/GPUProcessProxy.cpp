@@ -659,7 +659,7 @@ void GPUProcessProxy::gpuProcessExited(ProcessTerminationReason reason)
 void GPUProcessProxy::processIsReadyToExit()
 {
     RELEASE_LOG(Process, "%p - GPUProcessProxy::processIsReadyToExit:", this);
-    terminate();
+    terminate(ProcessTerminationReason::IdleExit);
     gpuProcessExited(ProcessTerminationReason::IdleExit); // May cause |this| to get deleted.
 }
 
@@ -962,7 +962,7 @@ void GPUProcessProxy::updateScreenPropertiesIfNeeded(WebProcessPool& processPool
 void GPUProcessProxy::didBecomeUnresponsive()
 {
     RELEASE_LOG_ERROR(Process, "%p - GPUProcessProxy::didBecomeUnresponsive: GPUProcess with PID %d became unresponsive, terminating it", this, processID());
-    terminate();
+    terminate(ProcessTerminationReason::Unresponsive);
     gpuProcessExited(ProcessTerminationReason::Unresponsive);
 }
 

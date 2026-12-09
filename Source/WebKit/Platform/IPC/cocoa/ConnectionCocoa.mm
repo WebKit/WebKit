@@ -41,6 +41,7 @@
 #import <mach/mach_init.h>
 #import <mach/mach_traps.h>
 #import <mach/vm_map.h>
+#import <signal.h>
 #import <sys/mman.h>
 #import <wtf/CheckedArithmetic.h>
 #import <wtf/HexNumber.h>
@@ -404,11 +405,16 @@ std::optional<audit_token_t> Connection::getAuditToken()
 }
 
 #if !USE(EXTENSIONKIT_PROCESS_TERMINATION)
-bool Connection::kill(std::optional<MessageName> invalidMessageName)
+bool Connection::kill(std::optional<WebKit::ConnectionKillReason> killReason)
 {
     if (OSObjectPtr xpcConnection = m_xpcConnection) {
-        auto reasonCode = invalidMessageName ? WebKitReasonCode::MessageCheckKilled : WebKitReasonCode::ConnectionKilled;
-        WebKit::terminateWithReason(xpcConnection, reasonCode, "Connection::kill", invalidMessageName);
+        if (killReason)
+            WebKit::terminateWithReason(xpcConnection, *killReason);
+        else {
+            ALLOW_DEPRECATED_DECLARATIONS_BEGIN
+            xpc_connection_kill(xpcConnection, SIGKILL);
+            ALLOW_DEPRECATED_DECLARATIONS_END
+        }
         m_didRequestProcessTermination = true;
         return true;
     }

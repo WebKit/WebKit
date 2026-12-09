@@ -40,6 +40,7 @@ enum class WebKitReasonCode : uint64_t {
     ConnectionKilled,
     MessageCheckKilled,
     ServiceWorkerFailedToTerminate,
+    UnresponsiveKilled,
 };
 
 } // namespace WTF

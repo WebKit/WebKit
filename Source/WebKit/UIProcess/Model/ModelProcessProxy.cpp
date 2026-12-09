@@ -220,7 +220,7 @@ void ModelProcessProxy::modelProcessExited(ProcessTerminationReason reason)
 void ModelProcessProxy::processIsReadyToExit()
 {
     RELEASE_LOG(Process, "%p - ModelProcessProxy::processIsReadyToExit:", this);
-    terminate();
+    terminate(ProcessTerminationReason::IdleExit);
     modelProcessExited(ProcessTerminationReason::IdleExit); // May cause |this| to get deleted.
 }
 
@@ -372,7 +372,7 @@ void ModelProcessProxy::didCreateContextForVisibilityPropagation(WebPageProxyIde
 void ModelProcessProxy::didBecomeUnresponsive()
 {
     RELEASE_LOG_ERROR(Process, "ModelProcessProxy::didBecomeUnresponsive: ModelProcess with PID %d became unresponsive, terminating it", processID());
-    terminate();
+    terminate(ProcessTerminationReason::Unresponsive);
     modelProcessExited(ProcessTerminationReason::Unresponsive);
 }
 

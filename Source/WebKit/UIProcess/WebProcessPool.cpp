@@ -1225,7 +1225,7 @@ void WebProcessPool::enableProcessTermination()
     Vector<Ref<WebProcessProxy>> processes = m_processes;
     for (Ref process : processes) {
         if (shouldTerminate(process))
-            process->terminate();
+            process->terminate(ProcessTerminationReason::RequestedByClient);
     }
 }
 
