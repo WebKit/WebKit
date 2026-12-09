@@ -5557,6 +5557,8 @@ TEST(SiteIsolation, ThirdPartyCookieBlockingSpoofedWebPageProxyID)
     EXPECT_EQ([cookieCount unsignedIntegerValue], 0u);
 }
 
+// FIXME: Linking TestWebKitAPI with this test in ASan builds trips a linker assertion (rdar://194655729).
+#if !ASAN_ENABLED
 TEST(SiteIsolation, CrossSiteIframeCookieAccessDuringPageDismissal)
 {
     HTTPServer server({
@@ -5608,6 +5610,7 @@ TEST(SiteIsolation, CrossSiteIframeCookieAccessDuringPageDismissal)
     EXPECT_TRUE(sawPageHide);
     EXPECT_TRUE(sawVisibilityChange);
 }
+#endif // !ASAN_ENABLED
 
 } // namespace TestWebKitAPI
 
