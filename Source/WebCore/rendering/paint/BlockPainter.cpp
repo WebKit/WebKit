@@ -29,6 +29,7 @@
 #include "AccessibilityRegionContext.h"
 #include "BorderShapePainter.h"
 #include "BoxDecorationPainter.h"
+#include "DisplayBox.h"
 #include "EventRegion.h"
 #include "FormControlPainter.h"
 #include "FrameSelection.h"
@@ -738,10 +739,9 @@ void BlockPainter::paintColumnRules(const RenderBlock& block, PaintInfo& paintIn
     if (!blockFlow || !blockFlow->multiColumnFlow() || paintInfo.context().paintingDisabled())
         return;
 
-    // Iterate over our children and paint the column rules as needed.
-    for (CheckedRef columnSet : childrenOfType<RenderMultiColumnSet>(*blockFlow)) {
-        LayoutPoint childPoint = columnSet->location() + blockFlow->blockStartRelativeToPhysicalForChild(columnSet, scrolledOffset);
-        columnSet->paintColumnRules(paintInfo, childPoint);
+    for (auto child = Display::firstChildFor(*blockFlow); child; child.traverseNextSibling()) {
+        if (CheckedPtr columnSet = dynamicDowncast<RenderMultiColumnSet>(child->renderer()))
+            columnSet->paintColumnRules(paintInfo, scrolledOffset + child->offsetInParent());
     }
 }
 
