@@ -95,7 +95,7 @@ import WebKit_Internal
 @_spi_available(watchOSAndOpenSourceTBA, *)
 @_spi_available(tvOSAndOpenSourceTBA, *)
 @_expose(!Cxx) // FIXME: rdar://190371687
-final public class WebPage {
+final public class WebPage: Sendable {
     /// A CSS media type as defined by the [CSS specification](https://www.w3.org/TR/mediaqueries-4/#media-types), or an arbitrary media type value.
     ///
     /// Media types are one of several media queries that influence the `@media` CSS at-rule; this rule is used
