@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html>
+<head>
+<style>
+    body {
+        margin: 0;
+    }
+    .box {
+        position: absolute;
+        background-color: black;
+    }
+</style>
+</head>
+<body>
+    <svg width="0" height="0" style="position: absolute">
+        <filter id="blur-x" x="-1" y="-1" width="3" height="3" color-interpolation-filters="sRGB">
+            <feGaussianBlur stdDeviation="10 5"/>
+        </filter>
+        <filter id="blur-y" x="-1" y="-1" width="3" height="3" color-interpolation-filters="sRGB">
+            <feGaussianBlur stdDeviation="5 10"/>
+        </filter>
+        <filter id="shadow-x" x="-1" y="-1" width="3" height="5" color-interpolation-filters="sRGB">
+            <feDropShadow dx="0" dy="100" stdDeviation="20 10" flood-color="black"/>
+        </filter>
+    </svg>
+    <div class="box" style="left: 50px; top: 50px; width: 100px; height: 50px; filter: url(#blur-x)"></div>
+    <div class="box" style="left: 250px; top: 50px; width: 50px; height: 100px; filter: url(#blur-y)"></div>
+    <div class="box" style="left: 400px; top: 50px; width: 100px; height: 50px; filter: url(#shadow-x)"></div>
+    <!-- Hide the drop-shadow's source box, whose stretched edges aren't what this test checks. -->
+    <div style="position: absolute; left: 396px; top: 46px; width: 108px; height: 58px; background-color: white"></div>
+</body>
+</html>

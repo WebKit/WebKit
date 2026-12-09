@@ -13,8 +13,8 @@ testRunner.waitUntilDone();
 requestAnimationFrame(() => requestAnimationFrame(async () => {
     await document.startViewTransition().ready;
     requestAnimationFrame(() => {
-        // The 100px box grows by the 84px outsets of blur(30px) on each side.
-        log.textContent = `Captures include the filter animation outsets: ${internals.layerTreeAsText(document).includes("(bounds 268.00 268.00)")}`;
+        // The 100px box grows by the 90px outsets of blur(30px) on each side.
+        log.textContent = `Captures include the filter animation outsets: ${internals.layerTreeAsText(document).includes("(bounds 280.00 280.00)")}`;
         testRunner.notifyDone();
     });
 }));

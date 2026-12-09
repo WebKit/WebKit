@@ -48,6 +48,12 @@ namespace WebCore {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(FEGaussianBlurSoftwareApplier);
 
+// Round to nearest, since truncating in each of the six passes loses up to six levels.
+static inline uint8_t boxAverage(int sum, unsigned kernelSize)
+{
+    return static_cast<uint8_t>((sum + static_cast<int>(kernelSize / 2)) / static_cast<int>(kernelSize));
+}
+
 inline void FEGaussianBlurSoftwareApplier::kernelPosition(int blurIteration, unsigned& radius, int& deltaLeft, int& deltaRight)
 {
     // Check http://www.w3.org/TR/SVG/filters.html#feGaussianBlurElement for details.
@@ -98,7 +104,7 @@ inline void FEGaussianBlurSoftwareApplier::boxBlurAlphaOnly(const PixelBuffer& s
         // Blurring.
         for (int x = 0; x < effectWidth; ++x) {
             unsigned pixelByteOffset = line + x * stride + channel;
-            dstData[pixelByteOffset] = static_cast<uint8_t>(sum / dx);
+            dstData[pixelByteOffset] = boxAverage(sum, dx);
 
             // Shift kernel.
             if (x >= dxLeft) {
@@ -145,10 +151,10 @@ inline void FEGaussianBlurSoftwareApplier::boxBlur(const PixelBuffer& srcPixelBu
                 unsigned pixelByteOffset = line + x * stride;
                 auto dstSpan = dstData.subspan(pixelByteOffset);
 
-                dstSpan[0] = static_cast<uint8_t>(sumR / dx);
-                dstSpan[1] = static_cast<uint8_t>(sumG / dx);
-                dstSpan[2] = static_cast<uint8_t>(sumB / dx);
-                dstSpan[3] = static_cast<uint8_t>(sumA / dx);
+                dstSpan[0] = boxAverage(sumR, dx);
+                dstSpan[1] = boxAverage(sumG, dx);
+                dstSpan[2] = boxAverage(sumB, dx);
+                dstSpan[3] = boxAverage(sumA, dx);
 
                 // Shift kernel.
                 if (x >= dxLeft) {
@@ -204,10 +210,10 @@ inline void FEGaussianBlurSoftwareApplier::boxBlur(const PixelBuffer& srcPixelBu
                 unsigned pixelByteOffset = line + x * stride;
                 auto dstSpan = dstData.subspan(pixelByteOffset);
 
-                dstSpan[0] = static_cast<uint8_t>(sumR / dx);
-                dstSpan[1] = static_cast<uint8_t>(sumG / dx);
-                dstSpan[2] = static_cast<uint8_t>(sumB / dx);
-                dstSpan[3] = static_cast<uint8_t>(sumA / dx);
+                dstSpan[0] = boxAverage(sumR, dx);
+                dstSpan[1] = boxAverage(sumG, dx);
+                dstSpan[2] = boxAverage(sumB, dx);
+                dstSpan[3] = boxAverage(sumA, dx);
 
                 // Shift kernel.
                 if (x < dxLeft) {
@@ -255,9 +261,10 @@ inline void FEGaussianBlurSoftwareApplier::boxBlurAccelerated(PixelBuffer& ioBuf
         return;
     }
 
-    // We must always use an odd radius.
-    if (kernelSize % 2 != 1)
-        kernelSize += 1;
+    // vImage only takes odd sizes, so blur an even size with odd ones of nearly the same variance.
+    std::array<unsigned, 3> passSizes { kernelSize, kernelSize, kernelSize };
+    if (!(kernelSize % 2))
+        passSizes = { kernelSize - 1, kernelSize + 1, kernelSize + 1 };
 
     vImage_Buffer effectInBuffer;
     effectInBuffer.data = ioBuffer.bytes().data();
@@ -273,14 +280,18 @@ inline void FEGaussianBlurSoftwareApplier::boxBlurAccelerated(PixelBuffer& ioBuf
 
     // Determine the size of a temporary buffer by calling the function first with a special flag. vImage will return
     // the size needed, or an error (which are all negative).
-    auto tmpBufferSize = vImageBoxConvolve_ARGB8888(&effectInBuffer, &effectOutBuffer, 0, 0, 0, kernelSize, kernelSize, 0, kvImageEdgeExtend | kvImageGetTempBufferSize);
-    if (tmpBufferSize <= 0)
-        return;
+    vImage_Error tmpBufferSize = 0;
+    for (auto passSize : passSizes) {
+        auto passBufferSize = vImageBoxConvolve_ARGB8888(&effectInBuffer, &effectOutBuffer, 0, 0, 0, passSize, passSize, 0, kvImageEdgeExtend | kvImageGetTempBufferSize);
+        if (passBufferSize <= 0)
+            return;
+        tmpBufferSize = std::max(tmpBufferSize, passBufferSize);
+    }
 
     void* tmpBuffer = fastMalloc(tmpBufferSize);
-    vImageBoxConvolve_ARGB8888(&effectInBuffer, &effectOutBuffer, tmpBuffer, 0, 0, kernelSize, kernelSize, 0, kvImageEdgeExtend);
-    vImageBoxConvolve_ARGB8888(&effectOutBuffer, &effectInBuffer, tmpBuffer, 0, 0, kernelSize, kernelSize, 0, kvImageEdgeExtend);
-    vImageBoxConvolve_ARGB8888(&effectInBuffer, &effectOutBuffer, tmpBuffer, 0, 0, kernelSize, kernelSize, 0, kvImageEdgeExtend);
+    vImageBoxConvolve_ARGB8888(&effectInBuffer, &effectOutBuffer, tmpBuffer, 0, 0, passSizes[0], passSizes[0], 0, kvImageEdgeExtend);
+    vImageBoxConvolve_ARGB8888(&effectOutBuffer, &effectInBuffer, tmpBuffer, 0, 0, passSizes[1], passSizes[1], 0, kvImageEdgeExtend);
+    vImageBoxConvolve_ARGB8888(&effectInBuffer, &effectOutBuffer, tmpBuffer, 0, 0, passSizes[2], passSizes[2], 0, kvImageEdgeExtend);
     fastFree(tmpBuffer);
 
     // The final result should be stored in ioBuffer.
@@ -451,13 +462,19 @@ bool FEGaussianBlurSoftwareApplier::apply(const Filter& filter, std::span<const 
         return true;
 
     auto kernelSize = m_effect->calculateKernelSize(filter, stdDeviation);
+    return blur(*destinationPixelBuffer, result.absoluteImageRect().size(), kernelSize, result.isAlphaImage(), m_effect->edgeMode());
+}
 
-    IntSize paintSize = result.absoluteImageRect().size();
-    auto tempBuffer = destinationPixelBuffer->createScratchPixelBuffer(paintSize);
+bool FEGaussianBlurSoftwareApplier::blur(PixelBuffer& ioBuffer, IntSize paintSize, IntSize kernelSize, bool isAlphaImage, EdgeModeType edgeMode)
+{
+    if (kernelSize.isZero())
+        return true;
+
+    auto tempBuffer = ioBuffer.createScratchPixelBuffer(paintSize);
     if (!tempBuffer)
         return false;
 
-    applyPlatform(*destinationPixelBuffer, *tempBuffer, kernelSize.width(), kernelSize.height(), paintSize, result.isAlphaImage(), m_effect->edgeMode());
+    applyPlatform(ioBuffer, *tempBuffer, kernelSize.width(), kernelSize.height(), paintSize, isAlphaImage, edgeMode);
     return true;
 }
 
