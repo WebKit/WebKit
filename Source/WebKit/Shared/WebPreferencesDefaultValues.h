@@ -98,6 +98,12 @@
 #define Modelelementstl_feature_status Preview
 #endif
 
+#if defined(ENABLE_UNIFIED_MODEL_RENDERING) && ENABLE_UNIFIED_MODEL_RENDERING
+#define Unifiedmodelrendering_feature_status Internal
+#else
+#define Unifiedmodelrendering_feature_status Unstable
+#endif
+
 namespace WebKit {
 
 #if HAVE(LIQUID_GLASS)
