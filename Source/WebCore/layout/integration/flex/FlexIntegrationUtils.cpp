@@ -284,6 +284,14 @@ void FlexIntegrationUtils::invalidateFlexItemContentLogicalWidthsIfNeeded(const 
         flexItem->invalidateContentLogicalWidths(MarkingBehavior::OnlyThis);
 }
 
+static std::pair<LayoutUnit, LayoutUnit> intrinsicLogicalWidthContributionsIgnoringMinMaxForFlexItem(RenderBox& flexItem)
+{
+    auto contributions = flexItem.intrinsicLogicalWidthContributionsIgnoringMinMax();
+    if (flexItem.overridingLogicalWidthForFlexBasisComputation())
+        flexItem.invalidateContentLogicalWidths(MarkingBehavior::OnlyThis);
+    return contributions;
+}
+
 LayoutUnit FlexIntegrationUtils::adjustBorderBoxLogicalWidthForBoxSizing(const FlexLayoutItem& flexLayoutItem, LayoutUnit computedLogicalWidth) const
 {
     CheckedRef flexItem = flexLayoutItem.renderer;
@@ -583,11 +591,11 @@ std::optional<LayoutUnit> FlexIntegrationUtils::computeMainAxisExtentForFlexItem
             // The item's own min-width and max-width are its min and max main sizes, which the flex algorithm applies itself.
             if (size.isMinContent()) {
                 invalidateFlexItemContentLogicalWidthsIfNeeded(flexLayoutItem);
-                return flexItem->intrinsicLogicalWidthContributionsIgnoringMinMax().first - flexItem->borderAndPaddingLogicalWidth();
+                return intrinsicLogicalWidthContributionsIgnoringMinMaxForFlexItem(flexItem).first - flexItem->borderAndPaddingLogicalWidth();
             }
             if (size.isMaxContent()) {
                 invalidateFlexItemContentLogicalWidthsIfNeeded(flexLayoutItem);
-                return flexItem->intrinsicLogicalWidthContributionsIgnoringMinMax().second - flexItem->borderAndPaddingLogicalWidth();
+                return intrinsicLogicalWidthContributionsIgnoringMinMaxForFlexItem(flexItem).second - flexItem->borderAndPaddingLogicalWidth();
             }
         }
         return flexItem->computeLogicalWidthUsing(size, mainAxisSizeForLengthResolution, flexBox()) - flexItem->borderAndPaddingLogicalWidth();
@@ -642,7 +650,7 @@ LayoutUnit FlexIntegrationUtils::maxContentMainAxisExtentForFlexItem(const FlexL
     auto intrinsicWidthComputationScope = FlexItemIntrinsicWidthComputationScope { flexItem };
     auto mainAxisBorderAndPadding = FlexFormattingUtils::isHorizontalFlow(flexBox()) ? flexItem->horizontalBorderAndPaddingExtent() : flexItem->verticalBorderAndPaddingExtent();
     // The flex base size ignores the item's own min and max main sizes; its hypothetical main size applies them.
-    return flexItem->intrinsicLogicalWidthContributionsIgnoringMinMax().second - mainAxisBorderAndPadding;
+    return intrinsicLogicalWidthContributionsIgnoringMinMaxForFlexItem(flexItem).second - mainAxisBorderAndPadding;
 }
 
 // The item's min-content main size (border and padding excluded, like the flex algorithm's other main sizes), measured
