@@ -234,7 +234,8 @@ static std::optional<ClassifyBlockResult> classifyBlock(CSSParserTokenRange rang
 
 // Validates a single comma-separated argument that is a <declaration-value> subject to the
 // comma-containing-production rules: a {}-wrapped block groups internal commas, but may not be
-// mixed with other values, and a bare {} is not a valid value.
+// mixed with other values, a bare {} is not a valid value, and a top-level comma would end the
+// argument.
 // https://drafts.csswg.org/css-values-5/#component-function-commas
 // `allowEmpty` distinguishes <declaration-value># (dashed functions) from <declaration-value>?
 // (random-item() items and the attr() and inherit() fallbacks, which may be empty).
@@ -242,6 +243,11 @@ static bool isValidDeclarationValueArgument(CSSParserTokenRange argumentRange, c
 {
     if (argumentRange.atEnd())
         return allowEmpty;
+
+    for (auto range = argumentRange; !range.atEnd(); range.consumeComponentValue()) {
+        if (range.peek().type() == CommaToken)
+            return false;
+    }
 
     auto result = classifyBlock(argumentRange, parserContext);
     return result && !result->hasTopLevelBraceBlockMixedWithOtherValues && !result->hasEmptyTopLevelBraceBlock;

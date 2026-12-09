@@ -1,0 +1,10 @@
+
+PASS e.style['font-family'] = "attr(data-missing, Arial, sans-serif)" should not set the property value
+PASS e.style['font-family'] = "attr(data-missing, Arial,)" should not set the property value
+PASS e.style['font-family'] = "inherit(--missing, Arial, sans-serif)" should not set the property value
+FAIL e.style['font-family'] = "if(else: Arial, sans-serif)" should not set the property value assert_equals: expected "" but got "if(else: Arial, sans-serif)"
+PASS e.style['font-family'] = "ident(Arial, sans-serif)" should not set the property value
+PASS Property font-family value 'attr(data-missing, {Arial, sans-serif})'
+PASS Property font-family value 'attr(data-missing, Arial)'
+PASS Property font-family value 'var(--missing, Arial, sans-serif)'
+
