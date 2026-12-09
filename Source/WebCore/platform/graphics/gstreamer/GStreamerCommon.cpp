@@ -153,6 +153,11 @@ bool getVideoSizeAndFormatFromCaps(const GstCaps* caps, WebCore::IntSize& size, 
         if (!GST_VIDEO_INFO_WIDTH(&info) && !gst_video_info_from_caps(&info, caps))
             return false;
 
+        if (!GST_VIDEO_INFO_WIDTH(&info) || !GST_VIDEO_INFO_HEIGHT(&info)) {
+            GST_WARNING("Missing width or height in %" GST_PTR_FORMAT, caps);
+            return false;
+        }
+
         if (GST_VIDEO_INFO_FPS_N(&info))
             gst_util_fraction_to_double(GST_VIDEO_INFO_FPS_N(&info), GST_VIDEO_INFO_FPS_D(&info), &frameRate);
 

@@ -650,6 +650,9 @@ media/video-with-alpha-10bit-encode-decode.html [ Failure ]
 media/video-with-alpha-422.html [ Timeout ]
 media/video-with-alpha-422-10bit.html [ Timeout ]
 
+# H.264 in an MPEG-TS file as a plain media source
+http/tests/media/video-load-mpegts-h264.html [ Pass ]
+
 # MSE text track support for formats other than WebVTT
 media/media-source/media-source-mp4ttsimple.html [ Pass ]
 media/media-source/media-source-inband-cea608-track.html [ Pass ]

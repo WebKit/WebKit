@@ -130,6 +130,8 @@ media/media-source/media-source-inband-cea608-track.html [ Skip ]
 media/modern-media-controls/ios-inline-media-controls/touch [ Skip ]
 media/modern-media-controls/overflow-support [ Skip ]
 media/modern-media-controls/visionos-inline-media-controls [ Skip ]
+# GStreamer only: H.264 in an MPEG-TS file as a plain media source, not through MSE or HLS.
+http/tests/media/video-load-mpegts-h264.html [ Skip ]
 media/wireless-route-monitoring.html [ Skip ]
 http/tests/media/modern-media-controls/overflow-support [ Skip ]
 # GStreamer only: an MPEG-TS file as a plain media source, not through MSE or HLS.
