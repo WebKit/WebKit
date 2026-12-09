@@ -20,8 +20,16 @@
 # OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
+from __future__ import annotations
+
 import json
+from typing import Any, Callable, Iterable, Sequence, TypeVar
+
 from flask import abort, request
+from werkzeug.wrappers import Response as WerkzeugResponse
+
+R = TypeVar('R')
+ResponseType = TypeVar('ResponseType', bound=WerkzeugResponse)
 
 
 class FlaskJSONEncoder(json.JSONEncoder):
@@ -29,7 +37,7 @@ class FlaskJSONEncoder(json.JSONEncoder):
     # encoder, encoder.default(...) will return a dictionary to be serialized. However, the default encoder will raise
     # an exception if default(...) is called on primative JSON types. Implement a version of the default encoder which
     # passes primative JSON types back to the caller.
-    def default(self, obj):
+    def default(self, obj: Any) -> Any:
         if isinstance(obj, dict):
             return {key: self.default(value) for key, value in obj.items()}
         if isinstance(obj, list):
@@ -39,7 +47,7 @@ class FlaskJSONEncoder(json.JSONEncoder):
 
 class AssertRequest(object):
     @classmethod
-    def is_type(cls, supported_requests=None):
+    def is_type(cls, supported_requests: Sequence[str] | None = None) -> None:
         if supported_requests is None:
             supported_requests = ['GET']
         if not supported_requests:
@@ -50,20 +58,20 @@ class AssertRequest(object):
             ))
 
     @classmethod
-    def no_query(cls):
+    def no_query(cls) -> None:
         if request.query_string:
             abort(400, description='Queries not supported on this endpoint')
 
     @classmethod
-    def query_kwargs_empty(cls, **kwargs):
+    def query_kwargs_empty(cls, **kwargs: object) -> None:
         for key, value in kwargs.items():
             if value:
                 abort(400, description="'{}' not supported in queries by this endpoint".format(key))
 
 
-def query_as_kwargs():
-    def decorator(method):
-        def real_method(val, method=method, **kwargs):
+def query_as_kwargs() -> Callable[[Callable[..., R]], Callable[..., R]]:
+    def decorator(method: Callable[..., R]) -> Callable[..., R]:
+        def real_method(val: Any, method: Callable[..., R] = method, **kwargs: Any) -> R:
             for key, value in request.args.to_dict(flat=False).items():
                 if key in kwargs:
                     abort(400, description='{} is not a valid query parameter on this endpoint'.format(key))
@@ -75,7 +83,7 @@ def query_as_kwargs():
     return decorator
 
 
-def query_as_string():
+def query_as_string() -> str:
     query = '?'
     for key, values in request.args.to_dict(flat=False).items():
         for value in values:
@@ -83,9 +91,9 @@ def query_as_string():
     return query[:-1]
 
 
-def boolean_query(*args):
+def boolean_query(*args: str) -> list[bool]:
 
-    def func(string):
+    def func(string: str) -> bool:
         if string.lower() in ['true', 'yes']:
             return True
         try:
@@ -96,9 +104,9 @@ def boolean_query(*args):
     return [func(arg) for arg in args]
 
 
-def limit_for_query(default_limit=100):
-    def decorator(method):
-        def real_method(self=None, method=method, limit=None, **kwargs):
+def limit_for_query(default_limit: int = 100) -> Callable[[Callable[..., R]], Callable[..., R]]:
+    def decorator(method: Callable[..., R]) -> Callable[..., R]:
+        def real_method(self: Any = None, method: Callable[..., R] = method, limit: Sequence[str] | None = None, **kwargs: Any) -> R:
             limit_to_use = default_limit
             if limit:
                 try:
@@ -116,9 +124,9 @@ def limit_for_query(default_limit=100):
     return decorator
 
 
-def cache_for(hours=12):
-    def decorator(method):
-        def real_method(self=None, method=method, **kwargs):
+def cache_for(hours: float = 12) -> Callable[[Callable[..., ResponseType]], Callable[..., ResponseType]]:
+    def decorator(method: Callable[..., ResponseType]) -> Callable[..., ResponseType]:
+        def real_method(self: Any = None, method: Callable[..., ResponseType] = method, **kwargs: Any) -> ResponseType:
             if self:
                 response = method(self=self, **kwargs)
             else:
@@ -131,7 +139,7 @@ def cache_for(hours=12):
     return decorator
 
 
-def unescape_argument(**need_unescape):
+def unescape_argument(**need_unescape: Iterable[str]) -> Callable[[Callable[..., R]], Callable[..., R]]:
     SUPPORTED_CHARS = {
         '#': '$23',
         '?': '$3F',
@@ -144,8 +152,8 @@ def unescape_argument(**need_unescape):
             if value not in SUPPORTED_CHARS.keys():
                 raise ValueError("No escape sequence defined for '{}'".format(value))
 
-    def decorator(method):
-        def real_method(self=None, method=method, **kwargs):
+    def decorator(method: Callable[..., R]) -> Callable[..., R]:
+        def real_method(self: Any = None, method: Callable[..., R] = method, **kwargs: Any) -> R:
             for key, values in need_unescape.items():
                 if key not in kwargs:
                     continue

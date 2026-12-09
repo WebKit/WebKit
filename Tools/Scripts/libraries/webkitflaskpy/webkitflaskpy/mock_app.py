@@ -20,13 +20,19 @@
 # OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
+from __future__ import annotations
+
+from typing import Any, Callable, TypeVar
+
 from flask import Flask
 
 from .response import Response
 
+R = TypeVar('R')
 
-def mock_app(method):
-    def real_method(val, method=method, **kwargs):
+
+def mock_app(method: Callable[..., R]) -> Callable[..., R]:
+    def real_method(val: Any, method: Callable[..., R] = method, **kwargs: Any) -> R:
         app = Flask('testing')
         app.response_class = Response
         app.config['TESTING'] = True

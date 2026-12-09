@@ -20,12 +20,17 @@
 # OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
+from __future__ import annotations
+
 import hashlib
 import json
 import sys
+from typing import Any, Callable, Iterator, Sequence
 
 from webkitcorepy import string_utils
-from webkitflaskpy import Database
+from webkitflaskpy.database import Database
+
+TaskFilter = Callable[[Any], object]
 
 
 class IPCManager(object):
@@ -34,22 +39,22 @@ class IPCManager(object):
     RETRY = 3
 
     @classmethod
-    def encode(cls, data):
+    def encode(cls, data: Any) -> tuple[str, str]:
         encoded = json.dumps(data, sort_keys=True)
         return hashlib.md5(string_utils.encode(encoded)).hexdigest(), encoded
 
-    def __init__(self, *databases):
-        self.databases = databases or [Database()]
-        self.callbacks = dict()
+    def __init__(self, *databases: Database) -> None:
+        self.databases: Sequence[Database] = databases or [Database()]
+        self.callbacks: dict[str, Callable[..., object]] = dict()
 
-    def register(self, name, callback):
+    def register(self, name: str, callback: Callable[..., object]) -> None:
         if not isinstance(name, str):
             raise ValueError('Name of registered callback must be a string')
         if not callable(callback):
             raise ValueError('Callback must be callable')
         self.callbacks[name] = callback
 
-    def enqueue(self, name, *args, **kwargs):
+    def enqueue(self, name: str, *args: Any, **kwargs: Any) -> bool:
         expiration = kwargs.pop('ex', self.DEFAULT_EXPIRATION)
         retry = kwargs.pop('retry', self.RETRY)
         if name not in self.callbacks:
@@ -60,7 +65,7 @@ class IPCManager(object):
             database.set(digest, encoded, ex=expiration)
         return True
 
-    def dequeue(self, key, filter=None, index=None, timeout=None):
+    def dequeue(self, key: str, filter: TaskFilter | None = None, index: int | None = None, timeout: float | None = None) -> bool:
         timeout = timeout or self.DEFAULT_TIMEOUT
         if index is None:
             for i in range(len(self.databases)):
@@ -99,41 +104,43 @@ class IPCManager(object):
             return True
         except json.JSONDecodeError:
             sys.stderr.write(f"Failed to decode task {key} with content:\n")
-            sys.stderr.buffer.write(raw) if isinstance(raw, bytes) else sys.stderr.write(raw)
+            if isinstance(raw, bytes):
+                sys.stderr.buffer.write(raw)
             sys.stderr.write('\n')
+            return False
         finally:
             if lock.local.token is not None:
                 lock.release()
 
-    def dequeue_all(self, filter=None, index=None):
+    def dequeue_all(self, filter: TaskFilter | None = None, index: int | None = None) -> bool:
         result = False
         indecies = range(len(self.databases)) if index is None else [index]
         for i in indecies:
             for key in self.databases[i].scan_iter():
-                key = key.decode()
-                if key.startswith('lock_'):
+                decoded = key.decode()
+                if decoded.startswith('lock_'):
                     continue
-                result |= bool(self.dequeue(key, filter=filter, index=i))
+                result |= bool(self.dequeue(decoded, filter=filter, index=i))
         return result
 
-    def tasks(self, filter=None, index=None):
+    def tasks(self, filter: TaskFilter | None = None, index: int | None = None) -> Iterator[tuple[str, list[Any]]]:
         if index is None:
             for i in range(len(self.databases)):
                 for task in self.tasks(filter=filter, index=i):
                     yield task
         else:
             for key in self.databases[index].scan_iter():
-                key = key.decode()
-                if key.startswith('lock_'):
+                decoded = key.decode()
+                if decoded.startswith('lock_'):
                     continue
-                raw = self.databases[index].get(key)
+                raw = self.databases[index].get(decoded)
                 if not raw:
                     continue
                 try:
                     data = json.loads(raw)[:3]
                     if not filter or filter(data):
-                        yield (key, data)
+                        yield (decoded, data)
                 except json.JSONDecodeError:
-                    sys.stderr.write(f"Failed to decode task {key} with content:\n")
-                    sys.stderr.buffer.write(raw) if isinstance(raw, bytes) else sys.stderr.write(raw)
+                    sys.stderr.write(f"Failed to decode task {decoded} with content:\n")
+                    sys.stderr.buffer.write(raw)
                     sys.stderr.write('\n')

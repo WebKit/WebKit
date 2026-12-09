@@ -20,19 +20,22 @@
 # OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
+from __future__ import annotations
+
 import json
+from typing import Any
 
 from flask.wrappers import Response as FlaskResponse
 
 
 class Response(FlaskResponse):
     @property
-    def text(self):
-        return self.data.decode('utf-8')
+    def text(self) -> str:
+        return self.get_data().decode('utf-8')
 
     @property
-    def content(self):
-        return self.data
+    def content(self) -> bytes:
+        return self.get_data()
 
-    def json(self):
+    def json(self) -> Any:
         return json.loads(self.text)

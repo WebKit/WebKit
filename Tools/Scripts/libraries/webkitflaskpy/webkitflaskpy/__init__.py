@@ -20,6 +20,8 @@
 # OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
+from __future__ import annotations
+
 import sys
 
 if sys.version_info < (3, 9):  # noqa: UP036
@@ -28,7 +30,7 @@ if sys.version_info < (3, 9):  # noqa: UP036
 import os
 
 
-def _maybe_add_webkitcorepy_path():
+def _maybe_add_webkitcorepy_path() -> None:
     # Hopefully we're beside webkitcorepy, otherwise webkitcorepy will need to be installed.
     libraries_path = os.path.dirname(os.path.dirname(os.path.abspath(os.path.dirname(__file__))))
     webkitcorepy_path = os.path.join(libraries_path, 'webkitcorepy')
@@ -47,7 +49,7 @@ except ImportError:
         "See https://github.com/WebKit/WebKit/tree/main/Tools/Scripts/libraries/webkitcorepy"
     )
 
-version = Version(0, 7, 3)
+version = Version(0, 7, 4)
 
 AutoInstall.register(Package('blinker', Version(1, 8, 2)))
 AutoInstall.register(Package('click', Version(8, 1, 7)))
@@ -71,3 +73,13 @@ from webkitflaskpy.database import Database
 from webkitflaskpy.ipc_manager import IPCManager
 
 name = 'webkitflaskpy'
+
+__all__ = [
+    'AuthedBlueprint',
+    'Database',
+    'IPCManager',
+    'Response',
+    'mock_app',
+    'name',
+    'version',
+]
