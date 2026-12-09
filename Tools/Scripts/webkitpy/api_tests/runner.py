@@ -96,6 +96,7 @@ def report_result(worker, test, status, output, elapsed=None):
             Runner.instance.results[test] = status, output, elapsed
     else:
         Runner.instance.results[test] = status, output, elapsed
+    Runner.instance.observed_statuses.setdefault(test, set()).add(status)
 
     failed = status in (Runner.STATUS_FAILED, Runner.STATUS_CRASHED, Runner.STATUS_TIMEOUT)
     if failed:
@@ -143,6 +144,7 @@ class Runner(object):
         self.log_limit = log_limit
         self._has_logged_for_test = True  # Suppress an empty line between "Running tests" and the first test's output.
         self.results = {}
+        self.observed_statuses = {}
         self.expectations = expectations
         self.exit_after_n_failures = None
         self._failure_count = 0

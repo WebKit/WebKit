@@ -22,18 +22,21 @@
 
 """Unit tests for manager.py."""
 
+import json
+import logging
 import unittest
 from unittest.mock import MagicMock, patch
 
 from webkitcorepy import OutputCapture
 
 from webkitpy.api_tests.manager import Manager
-from webkitpy.api_tests.runner import Runner
-from webkitpy.api_tests.test_expectations import PASS, FAIL, CRASH, TIMEOUT
+from webkitpy.api_tests.runner import Runner, report_result
+from webkitpy.api_tests.test_expectations import APITestExpectations, PASS, FAIL, CRASH, TIMEOUT
 from webkitpy.common.host_mock import MockHost
 from webkitpy.common.program_status import ProgramStatus
 from webkitpy.common.program_status_mock import TTYStringIO, encoded
 from webkitpy.tool.mocktool import MockOptions
+from webkitexpectationspy import FlakeBudget, ModifiersBase
 from webkitexpectationspy.expectations import Expectation
 
 
@@ -173,6 +176,13 @@ TestWebKitAPI.WKWebViewSwiftOverlayTests/evaluateJavaScriptYieldsExpectedRespons
         result = Manager._expected_results_for_upload(Expectation('TestWebKitAPI.WebKit.SomeTest', expected={PASS, FAIL}))
         self.assertEqual({'PASS', 'FAIL'}, set(result.split()))
 
+    @staticmethod
+    def _with_flake_budgets(test, *results):
+        return Expectation(test, modifiers=ModifiersBase(flake_budgets=tuple(FlakeBudget(result, 5.0) for result in results)))
+
+    def test_expected_results_for_upload_adds_the_results_with_a_flake_budget(self):
+        self.assertEqual('PASS FAIL TIMEOUT', Manager._expected_results_for_upload(self._with_flake_budgets('TestWebKitAPI.WebKit.SomeTest', FAIL, TIMEOUT)))
+
     def test_program_status_reports_how_the_run_finished(self):
         cases = [
             (Manager.SUCCESS, False, 'state=done:app=run-api-tests'),
@@ -287,9 +297,16 @@ TestWebKitAPI.WKWebViewSwiftOverlayTests/evaluateJavaScriptYieldsExpectedRespons
     @staticmethod
     def _manager_with_expectations(expectations=None):
         manager = Manager(MagicMock(), MagicMock(), MagicMock())
-        manager._expectations = MagicMock()
-        manager._expectations.get_expectation.side_effect = lambda test, config: (expectations or {}).get(test)
+        manager._expectations = APITestExpectations(MagicMock())
+        manager._expectations.get_expectation = lambda test, config=None: (expectations or {}).get(test)
         return manager
+
+    @staticmethod
+    def _runner_with_results(results):
+        runner = Runner(MagicMock(), MagicMock())
+        runner.results = results
+        runner.observed_statuses = {test: {result[0]} for test, result in results.items()}
+        return runner
 
     def test_classify_results_sorts_each_result_by_its_expectation(self):
         manager = self._manager_with_expectations({
@@ -320,14 +337,13 @@ TestWebKitAPI.WKWebViewSwiftOverlayTests/evaluateJavaScriptYieldsExpectedRespons
             'TestD': Expectation('TestD', expected={FAIL}),
             'TestE': Expectation('TestE', expected={FAIL}),
         })
-        runner = Runner(MagicMock(), MagicMock())
-        runner.results = {
+        runner = self._runner_with_results({
             'TestA': (Runner.STATUS_FAILED, 'fail output', 1.0),
             'TestB': (Runner.STATUS_PASSED, '', 0.5),
             'TestC': (Runner.STATUS_DISABLED, '', 0.0),
             'TestD': (Runner.STATUS_FAILED, 'expected failure output', 1.0),
             'TestE': (Runner.STATUS_CRASHED, 'crash output', 1.0),
-        }
+        })
 
         def pass_on_retry(retry_runner, tests, num_workers):
             retry_runner.results = {test: (Runner.STATUS_PASSED, '', 0.9) for test in tests}
@@ -347,11 +363,10 @@ TestWebKitAPI.WKWebViewSwiftOverlayTests/evaluateJavaScriptYieldsExpectedRespons
 
     def test_retry_failing_tests_skips_the_retry_when_nothing_failed_unexpectedly(self):
         manager = self._manager_with_expectations({'TestB': Expectation('TestB', expected={FAIL})})
-        runner = Runner(MagicMock(), MagicMock())
-        runner.results = {
+        runner = self._runner_with_results({
             'TestA': (Runner.STATUS_PASSED, '', 0.5),
             'TestB': (Runner.STATUS_FAILED, 'expected failure output', 1.0),
-        }
+        })
 
         with patch.object(Runner, 'run', autospec=True) as run:
             self.assertEqual({}, manager._retry_failing_tests(runner, current_config=None))
@@ -359,8 +374,7 @@ TestWebKitAPI.WKWebViewSwiftOverlayTests/evaluateJavaScriptYieldsExpectedRespons
 
     def _retry_and_upload(self, first_attempt, retry_results):
         manager = self._manager_with_expectations()
-        runner = Runner(MagicMock(), MagicMock())
-        runner.results = first_attempt
+        runner = self._runner_with_results(first_attempt)
 
         def retry(retry_runner, tests, num_workers):
             retry_runner.results = {test: retry_results[test] for test in tests}
@@ -407,3 +421,116 @@ TestWebKitAPI.WKWebViewSwiftOverlayTests/evaluateJavaScriptYieldsExpectedRespons
             'ExpectedFailure': {'expected': 'FAIL', 'actual': 'FAIL', 'time': 2000},
             'Pass': {'time': 500},
         }, manager._upload_results_from_first_attempt(results, {}, current_config=None))
+
+    def test_upload_has_flake_budgets_on_passing_and_failing_runs(self):
+        manager = self._manager_with_expectations({
+            'Passes': self._with_flake_budgets('Passes', FAIL, TIMEOUT),
+            'Fails': self._with_flake_budgets('Fails', FAIL, TIMEOUT),
+        })
+        self.assertEqual({
+            'Passes': {'expected': 'PASS FAIL TIMEOUT', 'time': 500, 'flake_budgets': {'FAIL': 5, 'TIMEOUT': 5}},
+            'Fails': {'expected': 'PASS FAIL TIMEOUT', 'actual': 'FAIL', 'time': 1000, 'flake_budgets': {'FAIL': 5, 'TIMEOUT': 5}},
+            'Undeclared': {'actual': 'FAIL', 'time': 1000},
+        }, manager._results_for_upload({
+            'Passes': (Runner.STATUS_PASSED, '', 0.5),
+            'Fails': (Runner.STATUS_FAILED, 'failure output', 1.0),
+            'Undeclared': (Runner.STATUS_FAILED, 'failure output', 1.0),
+        }, current_config=None))
+
+    def test_upload_without_retry_has_no_log_for_a_declared_failure(self):
+        manager = self._manager_with_expectations({'Declared': self._with_flake_budgets('Declared', FAIL)})
+        results = {
+            'Declared': (Runner.STATUS_FAILED, 'declared failure output', 1.0),
+            'Undeclared': (Runner.STATUS_FAILED, 'failure output', 1.0),
+        }
+        self.assertEqual({
+            'Declared': {'expected': 'PASS FAIL', 'actual': 'FAIL', 'time': 1000, 'flake_budgets': {'FAIL': 5}},
+            'Undeclared': {'actual': 'FAIL', 'time': 1000, 'log': 'failure output'},
+        }, manager._upload_results_from_first_attempt(results, {}, current_config=None, observed_statuses={test: {result[0]} for test, result in results.items()}))
+
+
+class FlakeBudgetRunTest(unittest.TestCase):
+    EXPECTATIONS = (
+        'webkit.org/b/1 TestWebKitAPI.Load.Failure [ Flaky:Failure:5% ]\n'
+        'webkit.org/b/1 TestWebKitAPI.Load.FailureOrTimeout [ Flaky:Failure:5% Flaky:Timeout:5% ]\n'
+        'webkit.org/b/1 TestWebKitAPI.Load.Timeout [ Flaky:Timeout:5% ]\n'
+        'webkit.org/b/1 TestWebKitAPI.Gardened.Flaky [ Pass Failure ]\n'
+    )
+
+    def _run(self, statuses, **options):
+        """Runs the tests in statuses, where each attempt at a test gets the next of its statuses."""
+        options = MockOptions(
+            additional_env_var=[], api_binary=['TestWebKitAPI'], test_list=None, additional_expectations=['/tmp/apitests'],
+            iterations=1, repeat_each=1, child_processes=1, retry_failures=False, skip_failing_tests=False, skip_flaky_tests=False,
+            skipped='default', exit_after_n_failures=None, check_pre_existing_failures=False, report_urls=[], suite=None,
+        ).update(**options)
+        port = MockHost().port_factory.get('test', options=options)
+        port.host.filesystem.write_text_file('/tmp/apitests', self.EXPECTATIONS)
+        port.check_api_test_build = lambda binaries: True
+        remaining = {test: list(test_statuses) for test, test_statuses in statuses.items()}
+
+        def run(runner, tests, num_workers):
+            Runner.instance = runner
+            try:
+                for test in tests:
+                    report_result('worker/0', test, remaining[test].pop(0), 'output', elapsed=1.0)
+            finally:
+                Runner.instance = None
+
+        with patch.object(Manager, '_set_up_run', return_value=True), patch.object(Manager, '_clean_up_run'), \
+                patch.object(Manager, '_collect_tests', return_value=sorted(statuses)), \
+                patch.object(Runner, 'run', autospec=True, side_effect=run) as runner_run, OutputCapture(level=logging.INFO) as captured:
+            result = Manager(port, options, MagicMock()).run([], json_output='/tmp/results.json')
+        output = json.loads(port.host.filesystem.read_text_file('/tmp/results.json'))
+        return result, output, [call.args[1] for call in runner_run.call_args_list], captured.root.log.getvalue()
+
+    def test_with_retry_a_declared_flake_that_passes_its_retry_is_flaky(self):
+        result, output, runs, log = self._run({
+            'TestWebKitAPI.Load.Failure': [Runner.STATUS_FAILED, Runner.STATUS_PASSED],
+            'TestWebKitAPI.Other.Failure': [Runner.STATUS_FAILED, Runner.STATUS_PASSED],
+        }, retry_failures=True)
+        self.assertEqual(Manager.SUCCESS, result)
+        self.assertEqual(['TestWebKitAPI.Load.Failure', 'TestWebKitAPI.Other.Failure'], runs[1])
+        self.assertEqual({
+            'TestWebKitAPI.Load.Failure': {'expected': 'PASS FAIL', 'actual': 'FAIL', 'time': 1000, 'flake_budgets': {'FAIL': 5}},
+            'TestWebKitAPI.Other.Failure': {'actual': 'FAIL', 'time': 1000},
+        }, output['flaky_results'])
+        self.assertIn('Flaky tests: TestWebKitAPI.Load.Failure (declared), TestWebKitAPI.Other.Failure\n', log)
+
+    def test_with_retry_a_declared_flake_that_fails_its_retry_is_a_failure(self):
+        result, output, runs, _ = self._run({'TestWebKitAPI.Load.Failure': [Runner.STATUS_FAILED, Runner.STATUS_FAILED]}, retry_failures=True)
+        self.assertEqual(Manager.FAILED_TESTS, result)
+        self.assertEqual(2, len(runs))
+        self.assertEqual(['TestWebKitAPI.Load.Failure'], [failure['name'] for failure in output['UnexpectedFailures']])
+
+    def test_without_retry_a_declared_failure_is_expected(self):
+        result, output, runs, _ = self._run({'TestWebKitAPI.Load.Failure': [Runner.STATUS_FAILED]})
+        self.assertEqual(Manager.SUCCESS, result)
+        self.assertEqual(1, len(runs))
+        self.assertEqual(['TestWebKitAPI.Load.Failure'], [failure['name'] for failure in output['ExpectedFailures']])
+
+    def test_without_retry_an_undeclared_failure_is_unexpected(self):
+        result, output, _, _ = self._run({
+            'TestWebKitAPI.Load.Timeout': [Runner.STATUS_FAILED],
+            'TestWebKitAPI.Other.Failure': [Runner.STATUS_FAILED],
+        })
+        self.assertEqual(Manager.FAILED_TESTS, result)
+        self.assertEqual(['TestWebKitAPI.Load.Timeout', 'TestWebKitAPI.Other.Failure'], [failure['name'] for failure in output['UnexpectedFailures']])
+
+    def test_results_across_iterations_are_declared_when_each_has_a_flake_budget(self):
+        result, _, _, _ = self._run({'TestWebKitAPI.Load.FailureOrTimeout': [Runner.STATUS_FAILED, Runner.STATUS_TIMEOUT]}, iterations=2)
+        self.assertEqual(Manager.SUCCESS, result)
+
+    def test_results_across_iterations_are_unexpected_when_one_has_no_flake_budget(self):
+        result, _, _, _ = self._run({'TestWebKitAPI.Load.Timeout': [Runner.STATUS_FAILED, Runner.STATUS_TIMEOUT]}, iterations=2)
+        self.assertEqual(Manager.FAILED_TESTS, result)
+
+    def test_skip_flags_run_a_test_with_only_flake_budgets(self):
+        for option in ['skip_failing_tests', 'skip_flaky_tests']:
+            with self.subTest(option=option):
+                _, output, runs, _ = self._run({
+                    'TestWebKitAPI.Gardened.Flaky': [Runner.STATUS_PASSED],
+                    'TestWebKitAPI.Load.Failure': [Runner.STATUS_PASSED],
+                }, **{option: True})
+                self.assertEqual([['TestWebKitAPI.Load.Failure']], runs)
+                self.assertEqual(['TestWebKitAPI.Gardened.Flaky'], [skipped['name'] for skipped in output['Skipped']])
