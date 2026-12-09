@@ -1,0 +1,7 @@
+
+PASS :nth-child(2 of [data-x]) after an earlier sibling gets the attribute
+PASS :nth-child(2 of [data-x]) after an earlier sibling loses the attribute
+PASS :nth-last-child(2 of [data-x]) after a later sibling gets the attribute
+PASS :nth-last-child(2 of [data-x]) after a later sibling loses the attribute
+PASS :has(> :not([data-x])) after the only child gets and loses the attribute
+

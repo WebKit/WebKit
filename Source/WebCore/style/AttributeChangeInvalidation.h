@@ -37,12 +37,14 @@ public:
 
 private:
     void invalidateStyle(const QualifiedName&, const AtomString& oldValue, const AtomString& newValue);
-    void invalidateStyleWithRuleSets();
+    void invalidateBeforeChange();
+    void invalidateAfterChange();
 
     const bool m_isEnabled;
     const Ref<Element> m_element;
 
-    Invalidator::MatchElementRuleSets m_matchElementRuleSets;
+    Invalidator::MatchElementRuleSets m_beforeChangeRuleSets;
+    Invalidator::MatchElementRuleSets m_afterChangeRuleSets;
 };
 
 inline AttributeChangeInvalidation::AttributeChangeInvalidation(Ref<Element>&& element, const QualifiedName& attributeName, const AtomString& oldValue, const AtomString& newValue)
@@ -52,14 +54,14 @@ inline AttributeChangeInvalidation::AttributeChangeInvalidation(Ref<Element>&& e
     if (!m_isEnabled)
         return;
     invalidateStyle(attributeName, oldValue, newValue);
-    invalidateStyleWithRuleSets();
+    invalidateBeforeChange();
 }
 
 inline AttributeChangeInvalidation::~AttributeChangeInvalidation()
 {
     if (!m_isEnabled)
         return;
-    invalidateStyleWithRuleSets();
+    invalidateAfterChange();
 }
 
 }

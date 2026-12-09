@@ -17,6 +17,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/invalidation/any-link-attribute-removal-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/invalidation/any-link-attribute-removal.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/invalidation/any-link-pseudo.html
+/LayoutTests/imported/w3c/web-platform-tests/css/selectors/invalidation/attribute-added-and-removed.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/invalidation/attribute-or-elemental-selectors-in-has.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/invalidation/attribute.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/invalidation/child-indexed-pseudo-classes-in-has.html

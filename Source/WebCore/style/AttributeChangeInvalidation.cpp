@@ -87,15 +87,27 @@ void AttributeChangeInvalidation::invalidateStyle(const QualifiedName& attribute
             if (onlyRelation && invalidationRuleSet.matchElement.relation != onlyRelation)
                 continue;
 
+            bool invalidatesBoth = needsInvalidationBeforeAndAfterChange(invalidationRuleSet.matchElement.relation);
+            bool isNegation = invalidationRuleSet.isNegation == IsNegation::Yes;
+            bool invalidatesBefore = false;
+            bool invalidatesAfter = false;
             for (auto& selector : invalidationRuleSet.invalidationSelectors) {
                 ASSERT(selector.isAttributeSelector());
                 bool oldMatches = !oldValue.isNull() && SelectorChecker::attributeSelectorMatches(m_element, attributeName, oldValue, selector);
                 bool newMatches = !newValue.isNull() && SelectorChecker::attributeSelectorMatches(m_element, attributeName, newValue, selector);
-                if (oldMatches != newMatches) {
-                    Invalidator::addToMatchElementRuleSets(m_matchElementRuleSets, invalidationRuleSet);
+                if (oldMatches == newMatches)
+                    continue;
+                if (invalidatesBoth || oldMatches != isNegation)
+                    invalidatesBefore = true;
+                if (invalidatesBoth || oldMatches == isNegation)
+                    invalidatesAfter = true;
+                if (invalidatesBefore && invalidatesAfter)
                     break;
-                }
             }
+            if (invalidatesBefore)
+                Invalidator::addToMatchElementRuleSets(m_beforeChangeRuleSets, invalidationRuleSet);
+            if (invalidatesAfter)
+                Invalidator::addToMatchElementRuleSets(m_afterChangeRuleSets, invalidationRuleSet);
         }
     };
 
@@ -105,9 +117,14 @@ void AttributeChangeInvalidation::invalidateStyle(const QualifiedName& attribute
         collect(protect(shadowRoot->styleScope())->resolver().ruleSets(), MatchElement::Relation::Host);
 }
 
-void AttributeChangeInvalidation::invalidateStyleWithRuleSets()
+void AttributeChangeInvalidation::invalidateBeforeChange()
 {
-    Invalidator::invalidateWithMatchElementRuleSets(m_element, m_matchElementRuleSets);
+    Invalidator::invalidateWithMatchElementRuleSets(m_element, m_beforeChangeRuleSets);
+}
+
+void AttributeChangeInvalidation::invalidateAfterChange()
+{
+    Invalidator::invalidateWithMatchElementRuleSets(m_element, m_afterChangeRuleSets);
 }
 
 }

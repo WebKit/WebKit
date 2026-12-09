@@ -53,7 +53,7 @@
 .c26:has(.trigger26) .target class toggle with .c26 ancestor - bounded invalidation
   Traversal count: 7
 .c28:has([data-trigger28]) .target attribute toggle with .c28 ancestor - bounded invalidation
-  Traversal count: 14
+  Traversal count: 7
 .c29:has(:checked) .target pseudo-class toggle with .c29 ancestor - bounded invalidation
   Traversal count: 8
 

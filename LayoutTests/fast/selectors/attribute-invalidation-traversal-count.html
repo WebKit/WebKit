@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<script src="../../resources/js-test.js"></script>
+<style>
+.container[data-on] span { color: green; }
+</style>
+<body>
+<script>
+description("An attribute change makes style invalidation visit what a selector with that attribute can affect only once, before the change if it stops matching and after it if it starts matching.");
+
+const container = document.createElement("div");
+container.className = "container";
+for (let i = 0; i < 10; i++)
+    container.append(document.createElement("span"));
+document.body.append(container);
+document.body.offsetHeight;
+
+function traversalCount(change) {
+    internals.resetStyleInvalidationTraversalCount();
+    change();
+    document.body.offsetHeight;
+    return internals.styleInvalidationTraversalCount;
+}
+
+if (!window.internals)
+    testFailed("This test needs internals.styleInvalidationTraversalCount, which WebKitTestRunner provides.");
+else {
+    shouldBe("traversalCount(() => container.setAttribute('data-on', ''))", "10");
+    shouldBeEqualToString("getComputedStyle(container.firstChild).color", "rgb(0, 128, 0)");
+    shouldBe("traversalCount(() => container.setAttribute('data-on', 'x'))", "0");
+    shouldBe("traversalCount(() => container.removeAttribute('data-on'))", "10");
+    shouldBeEqualToString("getComputedStyle(container.firstChild).color", "rgb(0, 0, 0)");
+}
+</script>

@@ -1,0 +1,14 @@
+An attribute change makes style invalidation visit what a selector with that attribute can affect only once, before the change if it stops matching and after it if it starts matching.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS traversalCount(() => container.setAttribute('data-on', '')) is 10
+PASS getComputedStyle(container.firstChild).color is "rgb(0, 128, 0)"
+PASS traversalCount(() => container.setAttribute('data-on', 'x')) is 0
+PASS traversalCount(() => container.removeAttribute('data-on')) is 10
+PASS getComputedStyle(container.firstChild).color is "rgb(0, 0, 0)"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
