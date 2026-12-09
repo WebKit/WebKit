@@ -132,12 +132,12 @@ TextStream& operator<<(TextStream& ts, const EditorState& editorState)
             ts.dumpProperty("caretRectAtEnd"_s, editorState.visualData->caretRectAtEnd);
         if (!editorState.visualData->selectionGeometries.isEmpty())
             ts.dumpProperty("selectionGeometries"_s, editorState.visualData->selectionGeometries);
-#endif
-#if PLATFORM(IOS_FAMILY)
         if (editorState.visualData->selectionClipRect != IntRect())
             ts.dumpProperty("selectionClipRect"_s, editorState.visualData->selectionClipRect);
         if (editorState.visualData->editableRootBounds != IntRect())
             ts.dumpProperty("editableRootBounds"_s, editorState.visualData->editableRootBounds);
+#endif
+#if PLATFORM(IOS_FAMILY)
         if (!editorState.visualData->markedTextRects.isEmpty())
             ts.dumpProperty("markedTextRects"_s, editorState.visualData->markedTextRects);
         if (editorState.visualData->markedTextCaretRectAtStart != IntRect())
@@ -164,10 +164,10 @@ void EditorState::clipOwnedRectExtentsToNumericLimits()
     auto sanitizeVisualData = [](auto& visualData) {
 #if PLATFORM(COCOA)
         visualData.caretRectAtEnd = visualData.caretRectAtEnd.toRectWithExtentsClippedToNumericLimits();
-#endif
-#if PLATFORM(IOS_FAMILY)
         visualData.selectionClipRect = visualData.selectionClipRect.toRectWithExtentsClippedToNumericLimits();
         visualData.editableRootBounds = visualData.editableRootBounds.toRectWithExtentsClippedToNumericLimits();
+#endif
+#if PLATFORM(IOS_FAMILY)
         visualData.markedTextCaretRectAtStart = visualData.markedTextCaretRectAtStart.toRectWithExtentsClippedToNumericLimits();
         visualData.markedTextCaretRectAtEnd = visualData.markedTextCaretRectAtEnd.toRectWithExtentsClippedToNumericLimits();
 #endif
@@ -200,11 +200,12 @@ void EditorState::move(float x, float y)
 
     for (auto& geometry : visualData->selectionGeometries)
         geometry.move(x, y);
+
+    visualData->selectionClipRect.move(roundedX, roundedY);
+    visualData->editableRootBounds.move(roundedX, roundedY);
 #endif
 
 #if PLATFORM(IOS_FAMILY)
-    visualData->selectionClipRect.move(roundedX, roundedY);
-    visualData->editableRootBounds.move(roundedX, roundedY);
     visualData->markedTextCaretRectAtStart.move(roundedX, roundedY);
     visualData->markedTextCaretRectAtEnd.move(roundedX, roundedY);
     for (auto& geometry : visualData->markedTextRects)

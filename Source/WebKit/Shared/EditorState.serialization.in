@@ -124,10 +124,10 @@ using WebCore::ScrollOffset = WebCore::IntPoint;
     Vector<WebCore::SelectionGeometry> selectionGeometries;
     Vector<WebCore::PlatformLayerIdentifier> intersectingLayerIDs;
         WebCore::IntRect caretRectAtEnd;
-#endif
-#if PLATFORM(IOS_FAMILY)
     WebCore::IntRect selectionClipRect;
     WebCore::IntRect editableRootBounds;
+#endif
+#if PLATFORM(IOS_FAMILY)
     Vector<WebCore::SelectionGeometry> markedTextRects;
     WebCore::IntRect markedTextCaretRectAtStart;
     WebCore::IntRect markedTextCaretRectAtEnd;

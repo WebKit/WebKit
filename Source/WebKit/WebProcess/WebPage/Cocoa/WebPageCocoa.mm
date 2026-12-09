@@ -86,6 +86,7 @@
 #import <WebCore/DocumentQuirks.h>
 #import <WebCore/DocumentView.h>
 #import <WebCore/DragImage.h>
+#import <WebCore/Editing.h>
 #import <WebCore/EditingHTMLConverter.h>
 #import <WebCore/EditingInlines.h>
 #import <WebCore/Editor.h>
@@ -101,6 +102,7 @@
 #import <WebCore/HTMLAnchorElement.h>
 #import <WebCore/HTMLAreaElement.h>
 #import <WebCore/HTMLBodyElement.h>
+#import <WebCore/HTMLElement.h>
 #import <WebCore/HTMLFrameOwnerElement.h>
 #import <WebCore/HTMLIFrameElement.h>
 #import <WebCore/HTMLImageElement.h>
@@ -143,10 +145,13 @@
 #import <WebCore/RemoteFrameGeometryTransformer.h>
 #import <WebCore/RemoteFrameView.h>
 #import <WebCore/RemoteUserInputEventData.h>
+#import <WebCore/RenderBlock.h>
 #import <WebCore/RenderBox.h>
 #import <WebCore/RenderBoxInlines.h>
 #import <WebCore/RenderElement.h>
 #import <WebCore/RenderLayer.h>
+#import <WebCore/RenderObjectInlines.h>
+#import <WebCore/RenderView.h>
 #import <WebCore/RenderedDocumentMarker.h>
 #import <WebCore/SVGImage.h>
 #import <WebCore/Settings.h>
@@ -976,6 +981,37 @@ static void convertContentToMainFrameView(const LocalFrameView& view, Vector<Sel
         geometry.setQuad(view.contentsToMainFrameView(geometry.quad()));
 }
 
+static std::optional<IntRect> overflowClipRectForSelection(const VisibleSelection& selection)
+{
+    auto range = selection.range();
+    if (!range)
+        return std::nullopt;
+
+    CheckedPtr enclosingLayer = computeEnclosingLayer(*range).enclosingLayer;
+    if (!enclosingLayer)
+        return std::nullopt;
+
+    CheckedRef renderer = enclosingLayer->renderer();
+    std::optional<IntRect> clipRect;
+    CheckedPtr<RenderBoxModelObject> containingBlock = dynamicDowncast<RenderBlock>(renderer);
+    if (!containingBlock)
+        containingBlock = renderer->containingBlock();
+    for (; containingBlock && !is<RenderView>(*containingBlock); containingBlock = containingBlock->containingBlock()) {
+        if (!containingBlock->hasNonVisibleOverflow())
+            continue;
+
+        // Inline boxes don't clip their overflow, so this is a block.
+        CheckedRef block = downcast<RenderBlock>(*containingBlock);
+
+        auto blockClipRect = enclosingIntRect(block->localToAbsoluteQuad(FloatQuad { block->overflowClipRect({ }) }).boundingBox());
+        if (clipRect)
+            clipRect->intersect(blockClipRect);
+        else
+            clipRect = blockClipRect;
+    }
+    return clipRect;
+}
+
 void WebPage::getPlatformEditorStateCommon(LocalFrame& frame, EditorState& result) const
 {
     if (!result.hasPostLayoutAndVisualData())
@@ -1060,15 +1096,28 @@ void WebPage::getPlatformEditorStateCommon(LocalFrame& frame, EditorState& resul
     RefPtr enclosingFormControl = enclosingTextFormControl(selection.start());
     if (RefPtr editableRootOrFormControl = enclosingFormControl.get() ?: selection.rootEditableElement()) {
         postLayoutData.selectionIsTransparentOrFullyClipped = result.isContentEditable && isTransparentOrFullyClipped(*editableRootOrFormControl);
-#if PLATFORM(IOS_FAMILY)
-        result.visualData->editableRootBounds = rootViewInteractionBounds(Ref { *editableRootOrFormControl });
-#endif
+        visualData.editableRootBounds = rootViewInteractionBounds(Ref { *editableRootOrFormControl });
     } else if (result.selectionType == WebCore::SelectionType::Range)
         postLayoutData.selectionIsTransparentOrFullyClipped = selectionIsTransparentOrFullyClipped(selection);
 
 #if PLATFORM(IOS_FAMILY)
-    if (enclosingFormControl || !m_page->settings().selectionHonorsOverflowScrolling())
-        result.visualData->selectionClipRect = result.visualData->editableRootBounds;
+    bool selectionHonorsOverflowScrolling = m_page->settings().selectionHonorsOverflowScrolling();
+#else
+    bool selectionHonorsOverflowScrolling = false;
+#endif
+    if (enclosingFormControl || !selectionHonorsOverflowScrolling)
+        visualData.selectionClipRect = visualData.editableRootBounds;
+
+#if PLATFORM(MAC)
+    // Nothing on macOS moves selection UI along with an overflow scroller, so clip it to the scrollers
+    // that enclose the selection.
+    if (auto overflowClipRect = overflowClipRectForSelection(selection)) {
+        auto overflowClipRectInRootView = view->contentsToRootView(*overflowClipRect);
+        if (visualData.selectionClipRect.isEmpty())
+            visualData.selectionClipRect = overflowClipRectInRootView;
+        else
+            visualData.selectionClipRect.intersect(overflowClipRectInRootView);
+    }
 #endif
 
     bool startNodeIsInsideFixedPosition = false;
@@ -1093,6 +1142,36 @@ void WebPage::getPlatformEditorStateCommon(LocalFrame& frame, EditorState& resul
     }
 
     postLayoutData.insideFixedPosition = startNodeIsInsideFixedPosition || endNodeIsInsideFixedPosition;
+}
+
+void WebPage::clipAndMapSelectionClipRectsForSubframe(LocalFrame& frame, EditorState& result) const
+{
+    if (!result.hasVisualData())
+        return;
+
+    RefPtr view = frame.view();
+    RefPtr localRootView = frame.rootFrame().view();
+    if (frame.rootFrame().isMainFrame() || !view || !localRootView)
+        return;
+
+    auto& visualData = *result.visualData;
+    auto frameClipRect = view->convertToRootView(IntRect { { }, view->size() });
+    for (RefPtr ancestor = dynamicDowncast<LocalFrameView>(view->parent()); ancestor; ancestor = dynamicDowncast<LocalFrameView>(ancestor->parent()))
+        frameClipRect.intersect(ancestor->convertToRootView(IntRect { { }, ancestor->size() }));
+#if !PLATFORM(MAC)
+    if (auto overflowClipRect = overflowClipRectForSelection(frame.selection().selection()))
+        frameClipRect.intersect(view->contentsToRootView(*overflowClipRect));
+#endif
+    if (visualData.selectionClipRect.isEmpty())
+        visualData.selectionClipRect = frameClipRect;
+    else
+        visualData.selectionClipRect.intersect(frameClipRect);
+
+    auto convertRect = [&](IntRect& rect) {
+        rect = roundedIntRect(localRootView->convertToRootViewAcrossIsolatedFrames(FloatRect { rect }));
+    };
+    convertRect(visualData.selectionClipRect);
+    convertRect(visualData.editableRootBounds);
 }
 
 void WebPage::getPDFFirstPageSize(WebCore::FrameIdentifier frameID, CompletionHandler<void(WebCore::FloatSize)>&& completionHandler)

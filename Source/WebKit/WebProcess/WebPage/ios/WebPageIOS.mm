@@ -347,37 +347,6 @@ static void convertContentToMainFrameView(const LocalFrameView& view, Vector<Sel
         geometry.setQuad(view.contentsToMainFrameView(geometry.quad()));
 }
 
-static std::optional<IntRect> overflowClipRectForSelection(const VisibleSelection& selection)
-{
-    auto range = selection.range();
-    if (!range)
-        return std::nullopt;
-
-    CheckedPtr enclosingLayer = computeEnclosingLayer(*range).enclosingLayer;
-    if (!enclosingLayer)
-        return std::nullopt;
-
-    CheckedRef renderer = enclosingLayer->renderer();
-    std::optional<IntRect> clipRect;
-    CheckedPtr<RenderBoxModelObject> containingBlock = dynamicDowncast<RenderBlock>(renderer);
-    if (!containingBlock)
-        containingBlock = renderer->containingBlock();
-    for (; containingBlock && !is<RenderView>(*containingBlock); containingBlock = containingBlock->containingBlock()) {
-        if (!containingBlock->hasNonVisibleOverflow())
-            continue;
-
-        // Inline boxes don't clip their overflow, so this is a block.
-        CheckedRef block = downcast<RenderBlock>(*containingBlock);
-
-        auto blockClipRect = enclosingIntRect(block->localToAbsoluteQuad(FloatQuad { block->overflowClipRect({ }) }).boundingBox());
-        if (clipRect)
-            clipRect->intersect(blockClipRect);
-        else
-            clipRect = blockClipRect;
-    }
-    return clipRect;
-}
-
 void WebPage::getPlatformEditorState(LocalFrame& frame, EditorState& result) const
 {
     getPlatformEditorStateCommon(frame, result);
@@ -496,23 +465,16 @@ void WebPage::getPlatformEditorState(LocalFrame& frame, EditorState& result) con
             computeEnclosingLayerID(result, selection);
     }
 
-    // When the selection is in a cross-origin subframe, the rects above are in this frame's local
-    // root-view coordinates. Map them to main-frame coordinates -- applying the frame's offset within
+    // When the selection is in a cross-origin subframe, the marked text rects above are in this frame's
+    // local root-view coordinates. Map them to main-frame coordinates -- applying the frame's offset within
     // the top-level page as well as any CSS transforms on the remote ancestor frames -- so UIKit reads
     // the correct location synchronously without a UI-process round-trip. A plain translation offset
     // could not represent a scale on an ancestor iframe. This also applies to a frame that is in the
     // main frame's process under a cross-origin iframe, whose local root isn't the main frame.
+    // clipAndMapSelectionClipRectsForSubframe() does the same for the selection clip rect and editable root bounds.
     RefPtr localRootView = frame.rootFrame().view();
     if (!frame.rootFrame().isMainFrame() && localRootView) {
-        auto frameClipRect = view->convertToRootView(IntRect { { }, view->size() });
-        for (RefPtr ancestor = dynamicDowncast<LocalFrameView>(view->parent()); ancestor; ancestor = dynamicDowncast<LocalFrameView>(ancestor->parent()))
-            frameClipRect.intersect(ancestor->convertToRootView(IntRect { { }, ancestor->size() }));
-        if (auto overflowClipRect = overflowClipRectForSelection(selection))
-            frameClipRect.intersect(view->contentsToRootView(*overflowClipRect));
-        if (visualData.selectionClipRect.isEmpty())
-            visualData.selectionClipRect = frameClipRect;
-        else
-            visualData.selectionClipRect.intersect(frameClipRect);
+        clipAndMapSelectionClipRectsForSubframe(frame, result);
 
         auto convertRect = [&](IntRect& rect) {
             rect = roundedIntRect(localRootView->convertToRootViewAcrossIsolatedFrames(FloatRect { rect }));
@@ -521,8 +483,6 @@ void WebPage::getPlatformEditorState(LocalFrame& frame, EditorState& result) con
             for (auto& geometry : borrow(geometries))
                 geometry.setQuad(localRootView->convertToRootViewAcrossIsolatedFrames(geometry.quad()));
         };
-        convertRect(visualData.selectionClipRect);
-        convertRect(visualData.editableRootBounds);
         convertRect(visualData.markedTextCaretRectAtStart);
         convertRect(visualData.markedTextCaretRectAtEnd);
         convertGeometries(visualData.markedTextRects);

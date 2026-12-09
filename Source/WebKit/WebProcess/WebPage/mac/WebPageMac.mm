@@ -238,6 +238,8 @@ void WebPage::platformDetach()
 void WebPage::getPlatformEditorState(LocalFrame& frame, EditorState& result) const
 {
     getPlatformEditorStateCommon(frame, result);
+    if (result.hasPostLayoutAndVisualData() && !frame.selection().selection().isNone())
+        clipAndMapSelectionClipRectsForSubframe(frame, result);
 
     result.canEnableAutomaticSpellingCorrection = result.isContentEditable && protect(frame.editor())->canEnableAutomaticSpellingCorrection();
     RefPtr document = frame.document();

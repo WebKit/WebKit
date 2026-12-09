@@ -2412,6 +2412,7 @@ private:
     void sendEditorStateUpdate();
 
     void getPlatformEditorStateCommon(WebCore::LocalFrame&, EditorState&) const;
+    void clipAndMapSelectionClipRectsForSubframe(WebCore::LocalFrame&, EditorState&) const;
 
     void updateSizeForCSSDefaultViewportUnits();
     void updateSizeForCSSSmallViewportUnits();
