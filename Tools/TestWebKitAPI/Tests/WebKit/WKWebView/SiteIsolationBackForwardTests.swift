@@ -182,8 +182,7 @@ struct SiteIsolationBackForwardTests {
             )
 
             try await opener.callJavaScript { "window.open('https://webkit.org/opened')" }
-            let (opened, openedNavigationDelegate) = try await openedWebViewRecorder.nextOpenedWebView()
-            try await openedNavigationDelegate.waitForDidFinishNavigation()
+            let (opened, _) = try await openedWebViewRecorder.nextOpenedWebView()
             let webKitProcess = try #require(
                 await opener.frameTreesInProcesses().processIdentifier(hosting: "https://webkit.org")
             )
