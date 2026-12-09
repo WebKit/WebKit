@@ -1503,6 +1503,7 @@ struct TextExtractionTests {
     func controlsPartiallyInsideTargetRectKeepLabelsOutsideIt() async throws {
         try await webView.load(
             html: """
+                <meta name='viewport' content='width=device-width, initial-scale=1'>
                 <style>
                     body { margin: 0; font: 16px/20px system-ui; }
                     .row { display: flex; align-items: flex-start; gap: 8px; }
