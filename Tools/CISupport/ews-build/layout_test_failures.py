@@ -22,13 +22,14 @@
 
 import json
 import logging
+import re
 
 _log = logging.getLogger(__name__)
 
 
 class LayoutTestFailures(object):
-    _JSON_PREFIX = "ADD_RESULTS("
-    _JSON_SUFFIX = ");"
+    # run-webkit-tests writes ADD_RESULTS({...}); and, for a driver's subdirectory, ADD_RESULTS('wk1',{...});
+    _JSONP_PATTERN = re.compile(r"^ADD_RESULTS\((?:'[^']*',)?(\{.*\})\);$", re.DOTALL)
 
     # run-webkit-tests reports these for all non-pass results.
     FAILURE_REPORTS = ('REGRESSION', 'MISSING')
@@ -42,8 +43,8 @@ class LayoutTestFailures(object):
 
     @classmethod
     def _strip_json_wrapper(cls, json_content):
-        if json_content.startswith(cls._JSON_PREFIX) and json_content.endswith(cls._JSON_SUFFIX):
-            return json_content[len(cls._JSON_PREFIX):-len(cls._JSON_SUFFIX)]
+        if match := cls._JSONP_PATTERN.match(json_content):
+            return match.group(1)
         return json_content
 
     @classmethod
