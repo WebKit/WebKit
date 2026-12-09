@@ -50,6 +50,7 @@
 #include "LocalFrame.h"
 #include "Logging.h"
 #include "LogicalSelectionOffsetCachesInlines.h"
+#include "NodeName.h"
 #include "PlacedFloats.h"
 #include "PositionedLayoutConstraints.h"
 #include "RenderAncestorIterator.h"
@@ -682,7 +683,7 @@ void RenderBlockFlow::layoutBlock(RelayoutChildren relayoutChildren, LayoutUnit 
         // Table cell alignment is handled in RenderTableCell::computeIntrinsicPadding.
         if (isRenderTableCell())
             return false;
-        return !is<HTMLInputElement>(element());
+        return elementName() != ElementName::HTML_input;
     };
     if (shouldApplyAlignContent()) {
         alignContentShift = shiftForAlignContent(oldHeight, repaintLogicalTop, repaintLogicalBottom);

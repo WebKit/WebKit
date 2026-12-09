@@ -52,6 +52,7 @@
 #include "LocalFrame.h"
 #include "LocalFrameView.h"
 #include "Editing.h"
+#include "NodeName.h"
 #include "OutlinePainter.h"
 #include "Page.h"
 #include "PaintDispatcher.h"
@@ -209,19 +210,51 @@ RenderElement* RenderObject::firstNonAnonymousAncestor() const
     return ancestor;
 }
 
+ElementName RenderObject::elementName() const
+{
+    if (auto* element = dynamicDowncast<RenderElement>(*this))
+        return element->elementName();
+    return ElementName::Unknown;
+}
+
+bool RenderObject::isBody() const
+{
+    return elementName() == ElementName::HTML_body;
+}
+
+bool RenderObject::isFormControlElementRenderer() const
+{
+    switch (elementName()) {
+    case ElementName::HTML_button:
+    case ElementName::HTML_fieldset:
+    case ElementName::HTML_input:
+    case ElementName::HTML_output:
+    case ElementName::HTML_select:
+    case ElementName::HTML_textarea:
+        return true;
+    default:
+        return false;
+    }
+}
+
+bool RenderObject::isHR() const
+{
+    return elementName() == ElementName::HTML_hr;
+}
+
 bool RenderObject::isLegend() const
 {
-    return node() && node()->hasTagName(legendTag);
+    return elementName() == ElementName::HTML_legend;
 }
 
 bool RenderObject::isFieldset() const
 {
-    return node() && node()->hasTagName(fieldsetTag);
+    return elementName() == ElementName::HTML_fieldset;
 }
 
 bool RenderObject::isHTMLMarquee() const
 {
-    return node() && node()->renderer() == this && node()->hasTagName(marqueeTag);
+    return elementName() == ElementName::HTML_marquee;
 }
 
 void RenderObject::setFragmentedFlowStateIncludingDescendants(FragmentedFlowState state, SkipDescendentFragmentedFlow skipDescendentFragmentedFlow)

@@ -1091,6 +1091,9 @@ sub printNodeNameHeaderFile
     print F "\n";
     print F "using ElementName = NodeName;\n";
     print F "\n";
+    print F "// The number of ElementName values, including Unknown. Element names come first in NodeName.\n";
+    print F "inline constexpr unsigned elementNameCount = " . (scalar(keys %allElements) + 1) . ";\n";
+    print F "\n";
     print F "namespace ElementNames {\n";
     for my $namespace (sort keys %allElementsPerNamespace) {
         print F "namespace $namespace {\n";

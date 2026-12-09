@@ -439,7 +439,7 @@ static std::optional<LayoutUnit> baselineForBox(const RenderBox& renderBox)
         return { };
     }
 
-    if (renderBox.element() && renderBox.element()->isFormControlElement()) {
+    if (renderBox.isFormControlElementRenderer()) {
         // For "leaf" theme objects like checkbox, let the theme decide what the baseline position is.
         if (renderBox.style().hasUsedAppearance() && !renderBox.theme().isControlContainer(renderBox.style().usedAppearance()))
             return renderBox.theme().baselinePosition(renderBox);

@@ -62,6 +62,7 @@
 #include "LegacyRenderSVGResourceClipper.h"
 #include "LocalFrame.h"
 #include "LocalFrameViewInlines.h"
+#include "NodeName.h"
 #include "Page.h"
 #include "PaintInfo.h"
 #include "PositionedLayoutConstraints.h"
@@ -2991,7 +2992,19 @@ bool RenderBox::sizesLogicalWidthToFitContent() const
     // stretching column flexbox.
     // FIXME: Think about block-flow here.
     // https://bugs.webkit.org/show_bug.cgi?id=46473
-    if (logicalWidth.isAuto() && !isStretchingColumnFlexItem() && isAnyOf<HTMLInputElement, HTMLSelectElement, HTMLButtonElement, HTMLTextAreaElement, HTMLLegendElement>(element()))
+    auto isIntrinsicWidthElement = [&] {
+        switch (elementName()) {
+        case ElementName::HTML_button:
+        case ElementName::HTML_input:
+        case ElementName::HTML_legend:
+        case ElementName::HTML_select:
+        case ElementName::HTML_textarea:
+            return true;
+        default:
+            return false;
+        }
+    };
+    if (logicalWidth.isAuto() && !isStretchingColumnFlexItem() && isIntrinsicWidthElement())
         return true;
 
     if (isHorizontalWritingMode() != containingBlock()->isHorizontalWritingMode())
@@ -3763,7 +3776,7 @@ NODELETE static bool tableCellShouldHaveZeroInitialSize(const RenderTableCell& t
         return false;
     if (child.isBlockLevelReplacedOrAtomicInline())
         return false;
-    if (is<HTMLFormControlElement>(child.element()) && !is<HTMLFieldSetElement>(child.element()))
+    if (child.isFormControlElementRenderer() && !child.isFieldset())
         return false;
     return true;
 }
@@ -4586,7 +4599,7 @@ bool RenderBox::avoidsFloats() const
 
 bool RenderBox::avoidsFloats(const RenderBox& box, const Style::ComputedStyle& style)
 {
-    if (is<RenderReplaced>(box) || box.isLegend() || (box.element() && box.element()->isFormControlElement()))
+    if (is<RenderReplaced>(box) || box.isLegend() || box.isFormControlElementRenderer())
         return true;
 
 #if ENABLE(MATHML)
@@ -4916,7 +4929,7 @@ bool RenderBox::hasUnsplittableScrollingOverflow() const
 bool RenderBox::isUnsplittableForPagination() const
 {
     return isBlockLevelReplacedOrAtomicInline()
-        || (is<HTMLFormControlElement>(element()) && !is<HTMLFieldSetElement>(element()))
+        || (isFormControlElementRenderer() && !isFieldset())
         || hasUnsplittableScrollingOverflow()
         || (parent() && isWritingModeRoot())
         || (isFloating() && style().pseudoElementType() == PseudoElementType::FirstLetter && style().initialLetter().drop() > 0)

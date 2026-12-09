@@ -57,6 +57,7 @@
 #include "LocalFrame.h"
 #include "LocalFrameViewLayoutContext.h"
 #include "Logging.h"
+#include "NodeName.h"
 #include "OutlinePainter.h"
 #include "Page.h"
 #include "PaintDispatcher.h"
@@ -136,7 +137,7 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(RenderElement);
 struct SameSizeAsRenderElement : public RenderObject, private Layout::ElementBox {
     SingleThreadPackedWeakPtr<RenderObject> firstChild;
     SingleThreadPackedWeakPtr<RenderObject> lastChild;
-    unsigned bitfields : 21;
+    unsigned bitfields : 32;
 };
 
 float opacity(const RenderElement& renderer)
@@ -145,24 +146,26 @@ float opacity(const RenderElement& renderer)
 }
 
 static_assert(sizeof(RenderElement) == sizeof(SameSizeAsRenderElement), "RenderElement should stay small");
+static_assert(elementNameCount <= (1 << 10), "Element names must fit in RenderElement::m_elementName");
 
-inline RenderElement::RenderElement(Type type, ContainerNode& elementOrDocument, UniqueRef<Style::ComputedStyle>&& style, OptionSet<TypeFlag> flags, TypeSpecificFlags typeSpecificFlags)
+inline RenderElement::RenderElement(Type type, ContainerNode& elementOrDocument, ElementName elementName, UniqueRef<Style::ComputedStyle>&& style, OptionSet<TypeFlag> flags, TypeSpecificFlags typeSpecificFlags)
     : RenderObject(type, elementOrDocument, flags, typeSpecificFlags)
     , Layout::ElementBox(WTF::move(style), LayoutIntegration::BoxTreeUpdater::elementAttributes(*this))
     , m_firstChild(nullptr)
     , m_lastChild(nullptr)
+    , m_elementName(std::to_underlying(elementName))
 {
     ASSERT(RenderObject::isRenderElement());
     ASSERT(&RenderObject::layoutBox() == &layoutBox());
 }
 
 RenderElement::RenderElement(Type type, Element& element, UniqueRef<Style::ComputedStyle>&& style, OptionSet<TypeFlag> baseTypeFlags, TypeSpecificFlags typeSpecificFlags)
-    : RenderElement(type, static_cast<ContainerNode&>(element), WTF::move(style), baseTypeFlags, typeSpecificFlags)
+    : RenderElement(type, static_cast<ContainerNode&>(element), element.elementName(), WTF::move(style), baseTypeFlags, typeSpecificFlags)
 {
 }
 
 RenderElement::RenderElement(Type type, Document& document, UniqueRef<Style::ComputedStyle>&& style, OptionSet<TypeFlag> baseTypeFlags, TypeSpecificFlags typeSpecificFlags)
-    : RenderElement(type, static_cast<ContainerNode&>(document), WTF::move(style), baseTypeFlags, typeSpecificFlags)
+    : RenderElement(type, static_cast<ContainerNode&>(document), ElementName::Unknown, WTF::move(style), baseTypeFlags, typeSpecificFlags)
 {
 }
 

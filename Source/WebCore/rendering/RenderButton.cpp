@@ -26,6 +26,7 @@
 #include "GraphicsContext.h"
 #include "HTMLInputElement.h"
 #include "HTMLNames.h"
+#include "NodeName.h"
 #include "PlatformRenderTheme.h"
 #include "RenderBlockFlowInlines.h"
 #include "RenderBoxInlines.h"
@@ -64,7 +65,7 @@ bool RenderButton::canBeSelectionLeaf() const
 
 bool RenderButton::hasLineIfEmpty() const
 {
-    return is<HTMLInputElement>(formControlElement());
+    return elementName() == ElementName::HTML_input;
 }
 
 void RenderButton::setInnerRenderer(RenderBlock& innerRenderer)
@@ -140,7 +141,7 @@ bool RenderButton::canHaveGeneratedChildren() const
     // Input elements can't have generated children, but button elements can. We'll
     // write the code assuming any other button types that might emerge in the future
     // can also have children.
-    return !is<HTMLInputElement>(formControlElement());
+    return elementName() != ElementName::HTML_input;
 }
 
 LayoutRect RenderButton::controlClipRect(const LayoutPoint& additionalOffset) const
@@ -152,7 +153,7 @@ LayoutRect RenderButton::controlClipRect(const LayoutPoint& additionalOffset) co
 // Only clip overflow on input elements, to match other browsers.
 bool RenderButton::hasControlClip() const
 {
-    return is<HTMLInputElement>(formControlElement());
+    return elementName() == ElementName::HTML_input;
 }
 
 } // namespace WebCore

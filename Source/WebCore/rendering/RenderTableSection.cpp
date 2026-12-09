@@ -540,7 +540,7 @@ NODELETE static bool shouldFlexCellChild(const RenderTableCell& cell, const Rend
         return true;
     if (cellDescendant.isBlockLevelReplacedOrAtomicInline())
         return true;
-    return is<HTMLFormControlElement>(cellDescendant.element()) && !is<HTMLFieldSetElement>(cellDescendant.element());
+    return cellDescendant.isFormControlElementRenderer() && !cellDescendant.isFieldset();
 }
 
 void RenderTableSection::relayoutCellIfFlexed(RenderTableCell& cell, int rowIndex, int rowHeight)

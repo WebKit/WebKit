@@ -104,6 +104,9 @@ public:
     };
     static RenderPtr<RenderElement> createFor(Element&, UniqueRef<Style::ComputedStyle>&&, OptionSet<ConstructBlockLevelRendererFor> = { });
 
+    // The tag of the element that generated the renderer. ElementName::Unknown for anonymous renderers.
+    ElementName elementName() const { return static_cast<ElementName>(m_elementName); }
+
     bool hasInitializedStyle() const { return m_hasInitializedStyle; }
 
     const Style::ComputedStyle& style() const LIFETIME_BOUND { return Layout::ElementBox::style(); }
@@ -452,7 +455,7 @@ protected:
     inline bool shouldApplySizeOrStyleContainment(bool) const;
 
 private:
-    RenderElement(Type, ContainerNode&, UniqueRef<Style::ComputedStyle>&&, OptionSet<TypeFlag>, TypeSpecificFlags);
+    RenderElement(Type, ContainerNode&, ElementName, UniqueRef<Style::ComputedStyle>&&, OptionSet<TypeFlag>, TypeSpecificFlags);
     void node() const = delete;
     void nonPseudoNode() const = delete;
     void isRenderText() const = delete;
@@ -516,7 +519,7 @@ private:
     unsigned m_renderBlockHasRareData : 1 { false };
     unsigned m_renderBoxHasShapeOutsideInfo : 1 { false };
     unsigned m_hasCachedSVGResource : 1 { false };
-    unsigned m_renderBlockFlowLineLayoutPath : 3 { 0 }; // RenderBlockFlow::UndeterminedPath
+    unsigned m_renderBlockFlowLineLayoutPath : 1 { 0 }; // RenderBlockFlow::UndeterminedPath
     unsigned m_mayHaveLayerInSubtree : 1 { false };
     unsigned m_isRegisteredForVisibleInViewportCallback : 1 { false };
     unsigned m_visibleInViewportState : 2 { static_cast<unsigned>(VisibleInViewportState::Unknown) };
@@ -525,6 +528,7 @@ private:
     unsigned m_isInPendingSVGTransformAttributeUpdates : 1 { false };
     unsigned m_mayHaveNonScalingStrokeInSubtree : 1 { false };
     unsigned m_lineClampState : 2 { static_cast<unsigned>(LineClampState::None) };
+    PREFERRED_TYPE(ElementName) unsigned m_elementName : 10 { 0 };
     // 8 bits free.
 };
 
