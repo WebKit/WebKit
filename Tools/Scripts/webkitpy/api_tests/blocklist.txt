@@ -489,11 +489,6 @@ TestWebKitAPI._WKDownload.DownloadMonitorReturnToForeground
 [ ios ] TestIPC.ConnectionTest/ConnectionRunLoopTest.SendAsyncAndInvalidate/ServerIsASendingOnConnectionQueue
 [ ios ] TestIPC.ConnectionTest/ConnectionRunLoopTest.SendAsyncAndInvalidateOnDispatcher/ClientIsASendingOnConnectionQueue
 [ ios ] TestIPC.ConnectionTest/ConnectionRunLoopTest.SendAsyncAndInvalidateOnDispatcher/ServerIsASendingOnConnectionQueue
-[ ios ] TestWGSL.WebGPUUncapturedErrorCallback.IsCalledInTheCallThatGeneratesTheError
-[ ios ] TestWGSL.WebGPUUncapturedErrorCallback.IsCalledOnTheThreadThatGeneratesTheError
-[ ios ] TestWGSL.WebGPUUncapturedErrorCallback.IsNotCalledAfterTheDeviceIsLost
-[ ios ] TestWGSL.WebGPUUncapturedErrorCallback.IsNotCalledForTheErrorsThatAnErrorScopeCatches
-[ ios ] TestWGSL.WebGPUUncapturedErrorCallback.IsOptional
 [ ios ] TestWebKitAPI.AutocorrectionTests.AvoidDeadlockWhenApplyingAutocorrectionDuringCreateNewPage
 [ ios ] TestWebKitAPI.CopyHTMLTests/emojiImgWithNonSVGSourcePreserved()
 [ ios ] TestWebKitAPI.PasteHTML.TransformColorsDependsOnUsedInlineStyle
