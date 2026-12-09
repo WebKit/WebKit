@@ -40,7 +40,6 @@
 #include "Logging.h"
 #include "MediaSession.h"
 #include "Navigator.h"
-#include "NavigatorAudioSession.h"
 #include "NavigatorMediaSession.h"
 #include "NowPlayingInfo.h"
 #include "PageInlines.h"
@@ -898,14 +897,8 @@ std::optional<MediaSessionGroupIdentifier> AudioContext::mediaSessionGroupIdenti
 static bool hasPlayBackAudioSession(Document* document)
 {
 #if ENABLE(DOM_AUDIO_SESSION)
-    RefPtr window = document ? document->window() : nullptr;
-
-    RefPtr navigator = window ? window->optionalNavigator() : nullptr;
-    if (!navigator)
-        return false;
-
-    Ref audioSession = NavigatorAudioSession::audioSession(*navigator);
-    return audioSession->type() == DOMAudioSessionType::Playback || audioSession->type() == DOMAudioSessionType::PlayAndRecord;
+    auto type = DOMAudioSession::typeForDocument(document);
+    return type == DOMAudioSessionType::Playback || type == DOMAudioSessionType::PlayAndRecord;
 #else
     UNUSED_PARAM(document);
     return false;

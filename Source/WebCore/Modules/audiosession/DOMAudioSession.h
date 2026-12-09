@@ -37,6 +37,7 @@
 
 namespace WebCore {
 
+class Document;
 template<typename> class ExceptionOr;
 
 enum class DOMAudioSessionType : uint8_t { Auto, Playback, Transient, TransientSolo, Ambient, PlayAndRecord };
@@ -58,6 +59,7 @@ public:
 
     ExceptionOr<void> setType(Type);
     Type type() const;
+    static Type typeForDocument(const Document*);
 
     // Applies the category override a type implies to this process's audio session. Called when the
     // type set by another process's document arrives through DocumentSyncData, so that every process

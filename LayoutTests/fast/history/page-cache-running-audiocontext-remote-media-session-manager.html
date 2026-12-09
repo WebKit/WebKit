@@ -1,0 +1,53 @@
+<!-- webkit-test-runner [ UsesBackForwardCache=true RemoteMediaSessionManagerEnabled=true ] -->
+<!DOCTYPE html>
+<html>
+<body>
+<script src="../../resources/js-test.js"></script>
+<script>
+description('Tests that a page with a running AudioContext that first uses navigator in its pagehide handler can enter the back/forward cache when the media session manager is remote.');
+window.jsTestIsAsync = true;
+
+window.addEventListener("pageshow", function(event) {
+    debug("pageshow - " + (event.persisted ? "" : "not ") + "from cache");
+
+    if (event.persisted) {
+        testPassed("Page did enter and was restored from the back/forward cache");
+        finishJSTest();
+    }
+}, false);
+
+window.addEventListener("pagehide", function(event) {
+    navigator.userAgent;
+
+    debug("pagehide - " + (event.persisted ? "" : "not ") + "entering cache");
+    if (!event.persisted) {
+        testFailed("Page failed to enter the back/forward cache.");
+        finishJSTest();
+    }
+}, false);
+
+function navigateAfterContextIsRunning() {
+    if (audioContext.state != "running")
+        return;
+    audioContext.onstatechange = null;
+
+    setTimeout(function() {
+        window.location.href = "resources/page-cache-helper.html";
+    }, 0);
+}
+
+window.addEventListener('load', function() {
+    audioContext = new AudioContext();
+
+    oscillator = audioContext.createOscillator();
+    oscillator.connect(audioContext.destination);
+    oscillator.start(0);
+
+    if (audioContext.state == "running")
+        navigateAfterContextIsRunning();
+    else
+        audioContext.onstatechange = navigateAfterContextIsRunning;
+}, false);
+</script>
+</body>
+</html>

@@ -118,6 +118,11 @@ void DOMAudioSession::applyTypeToAudioSessionCategoryOverride(Type type)
 DOMAudioSession::Type DOMAudioSession::type() const
 {
     RefPtr document = downcast<Document>(scriptExecutionContext());
+    return typeForDocument(document.get());
+}
+
+DOMAudioSession::Type DOMAudioSession::typeForDocument(const Document* document)
+{
     if (!document || !PermissionsPolicy::isFeatureEnabled(PermissionsPolicy::Feature::Microphone, *document, PermissionsPolicy::ShouldReportViolation::No))
         return DOMAudioSession::Type::Auto;
 
