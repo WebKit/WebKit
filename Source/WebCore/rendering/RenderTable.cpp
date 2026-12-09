@@ -620,11 +620,12 @@ void RenderTable::layout()
 
         auto& logicalHeightLength = style().logicalHeight();
         auto overridingLogicalHeight = this->overridingBorderBoxLogicalHeight();
-        bool overridingLogicalHeightReplacesSpecifiedHeight = overridingLogicalHeight && isFlexItem();
+        // While the flex container measures the table's content, the specified height is not content (like a percentage height isn't).
+        bool flexContainerSizesLogicalHeight = isFlexItem() && (overridingLogicalHeight || view().frameView().layoutContext().isPercentHeightResolveDisabledFor(*this));
         if (!isOutOfFlowPositioned() && shouldComputeLogicalHeightFromAspectRatio()) {
             auto borderBoxLogicalHeight = blockSizeFromAspectRatio(horizontalBorderAndPaddingExtent(), verticalBorderAndPaddingExtent(), style().logicalAspectRatio(), style().boxSizingForAspectRatio(), logicalWidth(), style().aspectRatio(), false);
             computedLogicalHeight = borderBoxLogicalHeight - (borderAndPaddingBefore + borderAndPaddingAfter);
-        } else if (!isOutOfFlowPositioned() && !overridingLogicalHeightReplacesSpecifiedHeight && (logicalHeightLength.isIntrinsicOrStretch() || (logicalHeightLength.isSpecified() && logicalHeightLength.isPossiblyPositive())))
+        } else if (!isOutOfFlowPositioned() && !flexContainerSizesLogicalHeight && (logicalHeightLength.isIntrinsicOrStretch() || (logicalHeightLength.isSpecified() && logicalHeightLength.isPossiblyPositive())))
             computedLogicalHeight = convertStyleLogicalHeightToComputedHeight(logicalHeightLength);
 
         if (overridingLogicalHeight)

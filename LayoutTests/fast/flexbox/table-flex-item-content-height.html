@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<style>
+.container { width: 300px; margin-bottom: 10px; }
+table { border-spacing: 0; }
+td { padding: 0; }
+</style>
+<!-- With an indefinite flex basis in an auto-height column container, the table sizes to its rows like a block would. -->
+<div class="container" style="display: flex; flex-direction: column;">
+    <div style="display: table; width: 100px; height: 300px; flex: 1;" data-expected-height=10>
+        <div style="display: table-cell;"><div style="height: 10px;"></div></div>
+    </div>
+    <div style="height: 300px; flex: 1;" data-expected-height=10><div style="height: 10px;"></div></div>
+</div>
+
+<!-- An explicit row group height is content: the flex line is as tall as the table. -->
+<div class="container" style="display: flex;" data-expected-height=200>
+    <table data-expected-height=200><tbody style="height: 200px;"><tr><td><div style="height: 20px; width: 50px;"></div></td></tr></tbody></table>
+    <div style="width: 50px;" data-expected-height=200></div>
+</div>
+
+<!-- An explicit row group height is content even when the table's specified height is larger: the table shrinks to it and no further. -->
+<div class="container" style="display: flex; flex-direction: column; height: 150px;">
+    <table style="height: 300px;" data-expected-height=200><tbody style="height: 200px;"><tr><td><div style="height: 20px; width: 50px;"></div></td></tr></tbody></table>
+    <div style="height: 100px;" data-expected-height=0></div>
+</div>
+
+<!-- The table applies min-height to its rows and adds the caption on top: the flex line includes the caption. -->
+<div class="container" style="display: flex;" data-expected-height=120>
+    <div style="display: table; min-height: 100px; width: 100px;" data-expected-height=120>
+        <div style="display: table-caption; height: 20px;"></div>
+        <div style="display: table-cell;"><div style="height: 10px;"></div></div>
+    </div>
+</div>
+
+<!-- An orthogonal table keeps its specified size in its container's intrinsic width. -->
+<div class="container" style="display: inline-flex; width: auto;" data-expected-width=300>
+    <div style="display: table; writing-mode: vertical-lr; width: 300px; height: 50px;" data-expected-width=300>
+        <div style="display: table-cell;"><div style="width: 10px;"></div></div>
+    </div>
+</div>
+
+<script src="../../resources/check-layout.js"></script>
+<script>
+checkLayout('.container');
+</script>
