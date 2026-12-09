@@ -423,7 +423,6 @@ protected:
 
     bool repaintBeforeStyleChange(Style::Difference, const Style::ComputedStyle& oldStyle, const Style::ComputedStyle& newStyle);
 
-    virtual void styleWillChange(Style::Difference, const Style::ComputedStyle& newStyle);
     virtual void styleDidChange(Style::Difference, const Style::ComputedStyle* oldStyle);
 
     void dirtyEnclosingLayerSVGChildrenIfNeeded();
