@@ -211,11 +211,14 @@ void ResourceRequest::updateFromDelegatePreservingOldProperties(const ResourceRe
         setInspectorInitiatorNodeIdentifier(*oldInspectorInitiatorNodeIdentifier);
 }
 
-ResourceRequest ResourceRequest::fromResourceRequestData(ResourceRequestData&& requestData)
+ResourceRequest ResourceRequest::fromResourceRequestData(ResourceRequestData&& requestData, bool shouldBlockThirdPartyStorage, bool hiddenFromInspector)
 {
-    if (std::holds_alternative<ResourceRequestBase::RequestData>(requestData))
-        return ResourceRequest(WTF::move(std::get<ResourceRequestBase::RequestData>(requestData)));
-    return ResourceRequest(WTF::move(std::get<ResourceRequestPlatformData>(requestData)));
+    ResourceRequest request = std::holds_alternative<ResourceRequestBase::RequestData>(requestData)
+        ? ResourceRequest(WTF::move(std::get<ResourceRequestBase::RequestData>(requestData)))
+        : ResourceRequest(WTF::move(std::get<ResourceRequestPlatformData>(requestData)));
+    request.setShouldBlockThirdPartyStorage(shouldBlockThirdPartyStorage);
+    request.setHiddenFromInspector(hiddenFromInspector);
+    return request;
 }
 
 ResourceRequestData ResourceRequest::getRequestDataToSerialize() const

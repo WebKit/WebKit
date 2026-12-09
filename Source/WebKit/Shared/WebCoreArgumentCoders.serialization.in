@@ -1257,6 +1257,8 @@ header: <WebCore/ResourceRequest.h>
 header: <WebCore/ResourceRequest.h>
 [CreateUsing=fromResourceRequestData] class WebCore::ResourceRequest {
     Variant<WebCore::ResourceRequest::RequestData, WebCore::ResourceRequestPlatformData> getRequestDataToSerialize();
+    bool shouldBlockThirdPartyStorage();
+    bool hiddenFromInspector();
 };
 #endif
 
