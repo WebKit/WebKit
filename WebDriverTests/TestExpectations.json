@@ -2252,6 +2252,13 @@
             }
         }
     },
+    "imported/w3c/webdriver/tests/bidi/browsing_context/context_created/back_forward_cache_tentative.py": {
+        "subtests": {
+            "test_traverse_back_to_document_with_iframes[cross_site]": {
+                "expected": {"glib": {"status": ["FAIL"], "bug": "webkit.org/b/233391", "note": "The cross-origin load fails on GTK"}}
+            }
+        }
+    },
     "imported/w3c/webdriver/tests/bidi/browsing_context/context_created/context_created.py": {
         "subtests": {
             "test_not_unsubscribed": {
@@ -2334,6 +2341,9 @@
             }
         }
     },
+    "imported/w3c/webdriver/tests/bidi/browsing_context/context_destroyed/cross_origin_nested.py": {
+        "expected": {"glib": {"status": ["FAIL"], "bug": "webkit.org/b/233391", "note": "The cross-origin load fails on GTK"}}
+    },
     "imported/w3c/webdriver/tests/bidi/browsing_context/context_destroyed/context_destroyed.py": {
         "subtests": {
             "test_unsubscribe": {
@@ -2366,14 +2376,11 @@
             "test_with_user_context_subscription": {
                 "expected": { "all": { "status": ["TIMEOUT"], "bug": "webkit.org/b/288336"}}
             },
-            "test_navigate_iframe[cross_origin]": {
-                "expected": {"mac": {"status": ["TIMEOUT"], "note": "Fails on Mac, not investigated yet"}}
-            },
             "test_subscribe_to_one_context": {
                 "expected": {"all": {"status": ["PASS"]}}
             }
         },
-        "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288336"}}
+        "expected": { "glib": { "status": ["FAIL"], "bug": "webkit.org/b/288336"}}
     },
     "imported/w3c/webdriver/tests/bidi/browsing_context/context_destroyed/original_opener.py": {
         "subtests": {

@@ -2250,6 +2250,20 @@ void WebAutomationSessionProxy::scriptDedicatedWorkerRealmDestroyed(const String
     protect(WebProcess::singleton().parentProcessConnection())->send(Messages::WebAutomationSession::ScriptDedicatedWorkerRealmDestroyed(workerIdentifier, ownerFrameIdentifier, realmInfo.realmIdentifier, realmInfo.ownerRealmIdentifier), 0);
 }
 
+void WebAutomationSessionProxy::frameWillDetachFromParent(WebCore::FrameIdentifier frameID, bool isRemoteFrame)
+{
+    // The UI process reports a main frame with its page, and the frames of a closing page with it.
+    RefPtr frame = WebProcess::singleton().webFrame(frameID);
+    if (!frame || frame->isMainFrame())
+        return;
+
+    RefPtr page = frame->page();
+    if (!page || page->isClosed() || !page->isControlledByAutomation())
+        return;
+
+    protect(WebProcess::singleton().parentProcessConnection())->send(Messages::WebAutomationSession::FrameWillDetachFromParent(frameID, isRemoteFrame), 0);
+}
+
 void WebAutomationSessionProxy::ensureRealmForInitialEmptyDocument(WebCore::PageIdentifier pageID)
 {
     RefPtr page = WebProcess::singleton().webPage(pageID);
