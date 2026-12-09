@@ -78,7 +78,6 @@ from typing import Optional
 from webkitscmpy.local.git import Git
 
 from webkitpy.common.host import Host
-from webkitpy.common.system.filesystem import FileSystem
 from webkitpy.common.webkit_finder import WebKitFinder
 from webkitpy.layout_tests.controllers.layout_test_finder import supported_test_extensions
 from webkitpy.layout_tests.controllers.layout_test_finder_legacy import LayoutTestFinder
@@ -136,8 +135,7 @@ To import a web-platform-tests suite from a local checkout in ~/dev/wpt:
     parser.add_argument('-a', '--all', action='store_true', default=False,
                         help='Import all tests. By default, only manual, reftests, JS and crash tests are imported.')
 
-    fs = FileSystem()
-    parser.add_argument('-d', '--dest-dir', dest='destination', default=fs.join('imported', 'w3c'),
+    parser.add_argument('-d', '--dest-dir', dest='destination', default=None,
                         help='Import into a specified directory relative to the LayoutTests root. By default, imports into imported/w3c')
 
     parser.add_argument('-s', '--src-dir', dest='source', default=None,
@@ -174,8 +172,8 @@ class TestImporter(object):
         webkit_finder = WebKitFinder(self.filesystem)
         self._webkit_root = webkit_finder.webkit_base()
 
-        self.destination_directory = self.port.path_from_webkit_base('LayoutTests', options.destination)
         self.tests_w3c_relative_path = self.filesystem.join('imported', 'w3c')
+        self.destination_directory = self.port.path_from_webkit_base('LayoutTests', options.destination or self.tests_w3c_relative_path)
         self.layout_tests_path = self.port.path_from_webkit_base('LayoutTests')
         self.layout_tests_w3c_path = self.filesystem.join(self.layout_tests_path, self.tests_w3c_relative_path)
         self.tests_download_path = WPTPaths.checkout_directory(webkit_finder)
