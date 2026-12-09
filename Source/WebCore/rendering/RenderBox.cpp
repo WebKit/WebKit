@@ -1706,6 +1706,12 @@ void RenderBox::clearGridAreaContentSize()
     m_overridingSizes->gridAreaContentLogicalHeight = std::nullopt;
 }
 
+void RenderBox::clearGridAreaContentLogicalWidth()
+{
+    if (m_overridingSizes)
+        m_overridingSizes->gridAreaContentLogicalWidth = std::nullopt;
+}
+
 void RenderBox::clearGridAreaContentLogicalHeight()
 {
     if (m_overridingSizes)

@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Grid Layout Test: orthogonal grid item with a calc() percentage min-block-size in auto columns</title>
+<link rel="help" href="https://drafts.csswg.org/css-grid-2/#algo-single-span-items">
+<link rel="help" href="https://drafts.csswg.org/css-sizing-3/#cyclic-percentage-contribution">
+<meta name="assert" content="A percentage in the calc() min-block-size of an orthogonal grid item is a cyclic percentage while the column sizes are being resolved, so it is resolved against zero when the minimum contribution of the item is computed and the length part of the calc() alone sizes the item's column.">
+<link rel="match" href="../../reference/ref-filled-green-100px-square-only.html">
+<style>
+#grid {
+  display: grid;
+  inline-size: 100px;
+  grid-template-columns: auto auto;
+  justify-content: start;
+  background: red;
+}
+.orthogonal {
+  writing-mode: vertical-lr;
+  min-block-size: calc(10% + 50px);
+  background: green;
+}
+.content {
+  inline-size: 50px;
+  block-size: 100px;
+  background: green;
+}
+</style>
+<p>Test passes if there is a filled green square.</p>
+<div id="grid">
+  <div class="orthogonal"></div>
+  <div class="content"></div>
+</div>
