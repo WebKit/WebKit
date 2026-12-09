@@ -621,6 +621,20 @@ void WebFrame::didAddHistoryItemToBackForwardItem(BackForwardFrameItemIdentifier
     setBackForwardItemIdentifier(*currentItem, itemID);
 }
 
+// Frames in this process refer to the main frame without keeping it alive, so they must not outlive it.
+static void detachDescendantsOfReplacedMainFrame(RemoteFrame& mainFrame)
+{
+    Vector<Ref<WebFrame>> descendants;
+    for (RefPtr descendant = mainFrame.tree().firstChild(); descendant; descendant = descendant->tree().traverseNext(&mainFrame)) {
+        if (RefPtr webFrame = WebFrame::fromCoreFrame(*descendant))
+            descendants.append(webFrame.releaseNonNull());
+    }
+    for (Ref descendant : descendants)
+        descendant->destroyProvisionalFrame();
+
+    mainFrame.detachLocalDescendants();
+}
+
 void WebFrame::commitProvisionalFrame()
 {
     RefPtr localFrame = std::exchange(m_provisionalFrame, nullptr);
@@ -640,6 +654,9 @@ void WebFrame::commitProvisionalFrame()
         ASSERT_NOT_REACHED();
         return;
     }
+
+    if (remoteFrame->isMainFrame())
+        detachDescendantsOfReplacedMainFrame(*remoteFrame);
 
     if (RefPtr frame = WebProcess::singleton().webFrame(std::exchange(m_frameIDBeforeProvisionalNavigation, { }))) {
         if (RefPtr coreFrame = frame->coreFrame())

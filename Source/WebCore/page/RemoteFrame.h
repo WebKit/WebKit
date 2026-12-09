@@ -115,6 +115,8 @@ public:
     WEBCORE_EXPORT const SecurityOrigin& frameDocumentSecurityOriginOrOpaque() const;
     NODELETE bool frameDocumentIsSandboxedOrigin() const;
 
+    WEBCORE_EXPORT void detachLocalDescendants();
+
 private:
     WEBCORE_EXPORT explicit RemoteFrame(Page&, ClientCreator&&, FrameIdentifier, HTMLFrameOwnerElement*, Frame* parent, Markable<LayerHostingContextIdentifier>, Frame* opener, Ref<FrameTreeSyncData>&&, AddToFrameTree = AddToFrameTree::Yes);
 
@@ -136,7 +138,6 @@ private:
     NODELETE DOMWindow* virtualWindow() const final;
     NODELETE FrameLoaderClient& loaderClient() LIFETIME_BOUND final;
     void reinitializeDocumentSecurityContext() final { }
-    void detachLocalDescendants();
 
     const Ref<RemoteDOMWindow> m_window;
     RefPtr<RemoteFrameView> m_view;
