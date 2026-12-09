@@ -50,6 +50,10 @@ USER_TOOLCHAINS_DIR = '/Users/buildbot/Library/Developer/Toolchains'
 # Records the Swift tag the installed toolchain was built from. The swift checkout can't be used for this
 # since it gets updated to the new tag before the toolchain is built, even if building it fails.
 SWIFT_TOOLCHAIN_TAG_FILE = 'webkit-swift-tag'
+SWIFT_ORG_TOOLCHAIN_SCRIPT = 'Tools/CISupport/install-swift-org-toolchain'
+SWIFT_ORG_TOOLCHAIN_SUMMARY_RE = re.compile(r'^(Installed Swift toolchain \S+|Using Swift toolchain \S+|Using Xcode default toolchain)$', re.MULTILINE)
+SWIFT_TOOLCHAIN_IDENTIFIER_RE = re.compile(r'^Swift toolchain identifier: ([\w.-]+)$', re.MULTILINE)
+XCODE_TOOLCHAIN_RE = re.compile(r'^Xcode toolchain: (/.+\.xctoolchain)$', re.MULTILINE)
 DEFAULT_PATH = '/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin'
 CMAKE_BIN_DIR = '/Applications/CMake.app/Contents/bin/'
 # Message printed by run-webkit-tests when uploading the results fails, please keep this in sync with run_webkit_tests.py.
@@ -470,6 +474,47 @@ fi
     def getResultSummary(self):
         if self.results == SKIPPED:
             return {'step': 'Metal toolchain installation skipped'}
+        return {'step': self.summary}
+
+
+class InstallSwiftOrgToolchain(shell.ShellCommand, ShellMixin):
+    name = 'install-swift-org-toolchain'
+    haltOnFailure = True
+
+    def __init__(self, **kwargs):
+        super().__init__(logEnviron=False, timeout=60 * 30, decodeRC={0: SUCCESS, 2: RETRY}, **kwargs)
+        self.summary = ''
+
+    @defer.inlineCallbacks
+    def run(self):
+        self.command = ['python3', SWIFT_ORG_TOOLCHAIN_SCRIPT]
+        self.log_observer = logobserver.BufferLogObserver()
+        self.addLogObserver('stdio', self.log_observer)
+
+        rc = yield super().run()
+        log_text = self.log_observer.getStdout()
+        summaries = SWIFT_ORG_TOOLCHAIN_SUMMARY_RE.findall(log_text)
+        if rc == RETRY:
+            self.summary = 'Failed to download Swift toolchain, retrying build'
+            self.build.buildFinished([self.summary], RETRY)
+            return defer.returnValue(RETRY)
+        if rc != SUCCESS or not summaries:
+            self.summary = 'Failed to install Swift toolchain'
+            return defer.returnValue(FAILURE)
+        self.summary = summaries[-1]
+        if self.summary == 'Using Xcode default toolchain':
+            return defer.returnValue(SUCCESS)
+
+        identifier = SWIFT_TOOLCHAIN_IDENTIFIER_RE.search(log_text)
+        xcode_toolchain = XCODE_TOOLCHAIN_RE.search(log_text)
+        if not identifier or not xcode_toolchain:
+            self.summary = 'Failed to find Swift and Xcode toolchains'
+            return defer.returnValue(FAILURE)
+        self.setProperty('swift_toolchain_identifier', identifier.group(1))
+        self.setProperty('xcode_toolchain', xcode_toolchain.group(1))
+        return defer.returnValue(SUCCESS)
+
+    def getResultSummary(self):
         return {'step': self.summary}
 
 

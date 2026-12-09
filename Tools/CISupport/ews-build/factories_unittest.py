@@ -1032,7 +1032,11 @@ class TestExpectedBuildSteps(unittest.TestCase):
         ],
     }
     # Swift experiments queues are copies of the mac-cmake-debug and mac-cmake-debug-wk2 queues
-    expected_steps['macOS-Golden-Gate-Debug-SwiftExperiments-Build-EWS'] = expected_steps['macOS-Golden-Gate-Debug-Build-EWS']
+    expected_steps['macOS-Golden-Gate-Debug-SwiftExperiments-Build-EWS'] = [
+        *expected_steps['macOS-Golden-Gate-Debug-Build-EWS'][:-1],
+        'install-swift-org-toolchain',
+        *expected_steps['macOS-Golden-Gate-Debug-Build-EWS'][-1:],
+    ]
     expected_steps['macOS-Golden-Gate-Debug-SwiftExperiments-WK2-Tests-EWS'] = expected_steps['macOS-Golden-Gate-Debug-WK2-Tests-EWS']
 
     def setUp(self):

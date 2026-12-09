@@ -25,7 +25,7 @@ import os
 import shutil
 import tempfile
 
-from buildbot.process.results import SUCCESS, FAILURE, WARNINGS, SKIPPED
+from buildbot.process.results import SUCCESS, FAILURE, WARNINGS, SKIPPED, RETRY
 from buildbot.test.fake.fakebuild import FakeBuild
 from buildbot.test.reactor import TestReactorMixin
 from buildbot.test.steps import ExpectShell
@@ -651,6 +651,69 @@ class TestInstallSwiftToolchain(BuildStepMixinAdditions, unittest.TestCase):
             .exit(1),
         )
         self.expect_outcome(result=FAILURE, state_string='Failed to install swift toolchain')
+        return self.run_step()
+
+
+class TestInstallSwiftOrgToolchain(BuildStepMixinAdditions, unittest.TestCase):
+    COMMAND = ['python3', 'Tools/CISupport/install-swift-org-toolchain']
+
+    def setUp(self):
+        self.longMessage = True
+        return self.setup_test_build_step()
+
+    def tearDown(self):
+        return self.tear_down_test_build_step()
+
+    def expect_command(self, stdout='', rc=0):
+        self.setup_step(InstallSwiftOrgToolchain())
+        self.expectRemoteCommands(
+            ExpectShell(workdir='wkdir', log_environ=False, timeout=1800, command=self.COMMAND)
+            .log('stdio', stdout=stdout)
+            .exit(rc),
+        )
+
+    def test_installed(self):
+        self.expect_command(stdout='Installed Swift toolchain swift-6.4.3-RELEASE\nSwift toolchain identifier: org.swift.643202611201a\nXcode toolchain: /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain\n')
+        self.expect_outcome(result=SUCCESS, state_string='Installed Swift toolchain swift-6.4.3-RELEASE')
+        rc = self.run_step()
+        self.expect_property('swift_toolchain_identifier', 'org.swift.643202611201a')
+        self.expect_property('xcode_toolchain', '/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain')
+        return rc
+
+    def test_already_installed(self):
+        self.expect_command(stdout='Using Swift toolchain swift-6.4.3-RELEASE\nSwift toolchain identifier: org.swift.643202611201a\nXcode toolchain: /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain\n')
+        self.expect_outcome(result=SUCCESS, state_string='Using Swift toolchain swift-6.4.3-RELEASE')
+        rc = self.run_step()
+        self.expect_property('swift_toolchain_identifier', 'org.swift.643202611201a')
+        return rc
+
+    def test_xcode_default(self):
+        self.expect_command(stdout='Using Xcode default toolchain\n')
+        self.expect_outcome(result=SUCCESS, state_string='Using Xcode default toolchain')
+        rc = self.run_step()
+        self.assertIsNone(self.getProperty('swift_toolchain_identifier'))
+        return rc
+
+    def test_missing_identifier(self):
+        self.expect_command(stdout='Using Swift toolchain swift-6.4.3-RELEASE\nXcode toolchain: /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain\n')
+        self.expect_outcome(result=FAILURE, state_string='Failed to find Swift and Xcode toolchains')
+        return self.run_step()
+
+    def test_missing_xcode_toolchain(self):
+        self.expect_command(stdout='Using Swift toolchain swift-6.4.3-RELEASE\nSwift toolchain identifier: org.swift.643202611201a\n')
+        self.expect_outcome(result=FAILURE, state_string='Failed to find Swift and Xcode toolchains')
+        rc = self.run_step()
+        self.assertIsNone(self.getProperty('swift_toolchain_identifier'))
+        return rc
+
+    def test_failure(self):
+        self.expect_command(stdout='Failed to install Swift toolchain swift-6.4.3-RELEASE: curl failed\n', rc=1)
+        self.expect_outcome(result=FAILURE, state_string='Failed to install Swift toolchain')
+        return self.run_step()
+
+    def test_download_failure_retries(self):
+        self.expect_command(stdout='Failed to download Swift toolchain swift-6.4.3-RELEASE: Could not download (HTTP status 503)\n', rc=2)
+        self.expect_outcome(result=RETRY, state_string='Failed to download Swift toolchain, retrying build')
         return self.run_step()
 
 

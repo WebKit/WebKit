@@ -1,0 +1,187 @@
+#!/usr/bin/env python3
+# Copyright (C) 2026 Apple Inc.  All rights reserved.
+#
+# Redistribution and use in source and binary forms, with or without
+# modification, are permitted provided that the following conditions
+# are met:
+#
+# 1.  Redistributions of source code must retain the above copyright
+#     notice, this list of conditions and the following disclaimer.
+# 2.  Redistributions in binary form must reproduce the above copyright
+#     notice, this list of conditions and the following disclaimer in the
+#     documentation and/or other materials provided with the distribution.
+#
+# THIS SOFTWARE IS PROVIDED BY APPLE AND ITS CONTRIBUTORS "AS IS" AND ANY
+# EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+# WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+# DISCLAIMED. IN NO EVENT SHALL APPLE OR ITS CONTRIBUTORS BE LIABLE FOR ANY
+# DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+# (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+# LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
+# ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+# (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
+# THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+import os
+import plistlib
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+CISUPPORT_DIRECTORY = os.path.dirname(os.path.abspath(__file__))
+TAG_FILE = os.path.join(CISUPPORT_DIRECTORY, 'swift-toolchain-version')
+WEBKIT_BUILD_DIRECTORY_SCRIPT = os.path.join(CISUPPORT_DIRECTORY, os.pardir, 'Scripts', 'webkit-build-directory')
+TOOLCHAINS_DIRECTORY = os.path.expanduser('~/Library/Developer/Toolchains')
+INSTALLED_TAG_FILENAME = '.webkit-swift-org-tag'
+PACKAGE_SIGNER = 'Developer ID Installer: Swift Open Source (V9AUD2URP3)'
+XCODE_TOOLCHAIN_IDENTIFIER = 'com.apple.dt.toolchain.XcodeDefault'
+TAG_RE = re.compile(r'swift-(?:(?P<version>\d+\.\d+(?:\.\d+|\.x)?)-)?(?P<kind>DEVELOPMENT-SNAPSHOT-\d{4}-\d{2}-\d{2}-[a-z]|RELEASE)')
+
+
+EXIT_FAILURE = 1
+EXIT_DOWNLOAD_FAILED = 2
+
+
+class InstallError(Exception):
+    pass
+
+
+class DownloadError(InstallError):
+    pass
+
+
+def toolchain_url(tag):
+    match = TAG_RE.fullmatch(tag or '')
+    if not match:
+        return None
+    version = match.group('version')
+    if match.group('kind') == 'RELEASE':
+        if not version or version.endswith('.x'):
+            return None
+        directory = f'swift-{version}-release'
+    elif version:
+        directory = f'swift-{version}-branch'
+    else:
+        directory = 'development'
+    return f'https://download.swift.org/{directory}/xcode/{tag}/{tag}-osx.pkg'
+
+
+def read_file(path):
+    try:
+        with open(path) as file:
+            return file.read().strip()
+    except FileNotFoundError:
+        return ''
+
+
+def run(command):
+    print(f"Running: {' '.join(command)}")
+    if subprocess.run(command).returncode:
+        raise InstallError(f'{command[0]} failed')
+
+
+def download(url, destination):
+    print(f'Running: curl -fsSL --retry 3 -o {destination} {url}')
+    if not subprocess.run(['curl', '-fsSL', '--retry', '3', '-o', destination, url]).returncode:
+        return
+    status = subprocess.run(['curl', '-sIL', '-o', '/dev/null', '-w', '%{http_code}', url], stdout=subprocess.PIPE, text=True).stdout.strip()
+    if status == '404':
+        raise InstallError(f'{url} does not exist')
+    raise DownloadError(f'Could not download {url} (HTTP status {status or "unknown"})')
+
+
+def check_signature(package):
+    print(f'Running: pkgutil --check-signature {package}')
+    result = subprocess.run(['pkgutil', '--check-signature', package], stdout=subprocess.PIPE, text=True)
+    print(result.stdout, end='')
+    if result.returncode:
+        raise InstallError('pkgutil failed')
+    leaf_signer = re.search(r'^\s*1\.\s+(.+?)\s*$', result.stdout, re.MULTILINE)
+    if not leaf_signer or leaf_signer.group(1) != PACKAGE_SIGNER:
+        raise InstallError(f'{package} is not signed by {PACKAGE_SIGNER}')
+
+
+def remove_webkit_build():
+    webkit_build = subprocess.run(['perl', WEBKIT_BUILD_DIRECTORY_SCRIPT, '--top-level'], stdout=subprocess.PIPE, text=True).stdout.strip()
+    if not webkit_build:
+        raise InstallError('Could not resolve the WebKitBuild directory')
+    if os.path.isdir(webkit_build):
+        shutil.rmtree(webkit_build)
+        print(f'Removed {webkit_build} since the Swift toolchain changed')
+
+
+def remove_toolchain(toolchains, tag):
+    if TAG_RE.fullmatch(tag):
+        shutil.rmtree(os.path.join(toolchains, f'{tag}.xctoolchain'), ignore_errors=True)
+    latest = os.path.join(toolchains, 'swift-latest.xctoolchain')
+    if os.path.islink(latest) and os.path.basename(os.readlink(latest)) == f'{tag}.xctoolchain':
+        os.unlink(latest)
+    os.remove(os.path.join(toolchains, INSTALLED_TAG_FILENAME))
+    print(f'Removed Swift toolchain {tag}')
+
+
+def install_toolchain(toolchains, tag, toolchain):
+    os.makedirs(toolchains, exist_ok=True)
+    with tempfile.TemporaryDirectory() as download_directory:
+        package = os.path.join(download_directory, f'{tag}-osx.pkg')
+        download(toolchain_url(tag), package)
+        check_signature(package)
+        run(['installer', '-pkg', package, '-target', 'CurrentUserHomeDirectory'])
+    if not os.path.isdir(toolchain):
+        raise InstallError(f'{toolchain} does not exist after installing {tag}')
+    with open(os.path.join(toolchains, INSTALLED_TAG_FILENAME), 'w') as file:
+        file.write(tag)
+    print(f'Installed Swift toolchain {tag}')
+
+
+def xcode_toolchain():
+    clang = subprocess.run(['xcrun', '--toolchain', XCODE_TOOLCHAIN_IDENTIFIER, '--find', 'clang'], stdout=subprocess.PIPE, text=True).stdout.strip()
+    if not clang:
+        raise InstallError("Could not find Xcode's clang")
+    return os.path.dirname(os.path.dirname(os.path.dirname(clang)))
+
+
+def toolchain_identifier(toolchain):
+    with open(os.path.join(toolchain, 'Info.plist'), 'rb') as file:
+        return plistlib.load(file)['CFBundleIdentifier']
+
+
+def main(tag_file=TAG_FILE, toolchains=TOOLCHAINS_DIRECTORY):
+    tag = read_file(tag_file)
+    if tag and not toolchain_url(tag):
+        print(f'Invalid Swift toolchain tag in {tag_file}')
+        return EXIT_FAILURE
+
+    try:
+        installed = read_file(os.path.join(toolchains, INSTALLED_TAG_FILENAME))
+        if installed != tag:
+            remove_webkit_build()
+            if installed:
+                remove_toolchain(toolchains, installed)
+
+        if not tag:
+            print('Using Xcode default toolchain')
+            return 0
+
+        toolchain = os.path.join(toolchains, f'{tag}.xctoolchain')
+        if installed != tag or not os.path.isdir(toolchain):
+            install_toolchain(toolchains, tag, toolchain)
+        else:
+            print(f'Using Swift toolchain {tag}')
+        run([os.path.join(toolchain, 'usr', 'bin', 'swift'), '--version'])
+        print(f'Swift toolchain identifier: {toolchain_identifier(toolchain)}')
+        print(f'Xcode toolchain: {xcode_toolchain()}')
+    except DownloadError as error:
+        print(f'Failed to download Swift toolchain {tag}: {error}')
+        return EXIT_DOWNLOAD_FAILED
+    except (InstallError, OSError, KeyError, plistlib.InvalidFileException) as error:
+        print(f'Failed to install Swift toolchain {tag}: {error}')
+        return EXIT_FAILURE
+    return 0
+
+
+if __name__ == '__main__':
+    sys.stdout.reconfigure(line_buffering=True)
+    sys.exit(main())

@@ -1463,6 +1463,113 @@ class TestCompileWebKit(BuildStepMixinAdditions, unittest.TestCase):
         self.expect_outcome(result=SUCCESS, state_string='Compiled WebKit')
         return self.run_step()
 
+    def test_success_cmake_mac_swift_org_toolchain(self):
+        self.setup_step(CompileWebKit())
+        self.setProperty('platform', 'mac')
+        self.setProperty('fullPlatform', 'mac-tahoe')
+        self.setProperty('configuration', 'debug')
+        self.setProperty('architecture', 'arm64')
+        self.setProperty('additionalArguments', ['--cmake'])
+        self.setProperty('builddir', 'BuildDir')
+        self.setProperty('swift_toolchain_identifier', 'org.swift.65202612071a')
+        self.setProperty('xcode_toolchain', '/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain')
+        self.expectRemoteCommands(
+            ExpectShell(workdir='wkdir',
+                        timeout=3600,
+                        log_environ=False,
+                        env={'PATH': '/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:/Applications/CMake.app/Contents/bin/:BuildDir', 'TOOLCHAINS': 'org.swift.65202612071a'},
+                        command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'perl Tools/Scripts/build-webkit --debug --cmake --architecture "arm64" --cmakeargs="-DCMAKE_C_COMPILER=/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -DCMAKE_ASM_COMPILER=/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -DCMAKE_CXX_COMPILER=/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang++ -DCMAKE_OBJC_COMPILER=/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -DCMAKE_OBJCXX_COMPILER=/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang++" 2>&1 | perl Tools/Scripts/filter-build-webkit -logfile build-log.txt'],
+                        )
+            .exit(0),
+        )
+        self.expect_outcome(result=SUCCESS, state_string='Compiled WebKit')
+        return self.run_step()
+
+    def test_swift_org_toolchain_ignored_without_cmake(self):
+        self.setup_step(CompileWebKit())
+        self.setProperty('platform', 'mac')
+        self.setProperty('fullPlatform', 'mac-tahoe')
+        self.setProperty('configuration', 'debug')
+        self.setProperty('swift_toolchain_identifier', 'org.swift.65202612071a')
+        self.setProperty('xcode_toolchain', '/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain')
+        self.expectRemoteCommands(
+            ExpectShell(workdir='wkdir',
+                        timeout=3600,
+                        log_environ=False,
+                        command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'perl Tools/Scripts/build-webkit --debug -hideShellScriptEnvironment WK_VALIDATE_DEPENDENCIES=YES WK_ENABLE_SLOW_BUILD_VERIFICATION=YES 2>&1 | perl Tools/Scripts/filter-build-webkit -logfile build-log.txt'],
+                        )
+            .exit(0),
+        )
+        self.expect_outcome(result=SUCCESS, state_string='Compiled WebKit')
+        return self.run_step()
+
+    def test_swift_org_toolchain_with_space_in_xcode_path(self):
+        self.setup_step(CompileWebKit())
+        self.setProperty('platform', 'mac')
+        self.setProperty('fullPlatform', 'mac-tahoe')
+        self.setProperty('configuration', 'debug')
+        self.setProperty('additionalArguments', ['--cmake'])
+        self.setProperty('builddir', 'BuildDir')
+        self.setProperty('swift_toolchain_identifier', 'org.swift.65202612071a')
+        self.setProperty('xcode_toolchain', '/Applications/Xcode 27.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain')
+        xcode = '/Applications/Xcode 27.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin'
+        cmake_args = ' '.join(f"'-DCMAKE_{language}_COMPILER={xcode}/{compiler}'" for language, compiler in CompileWebKit.CMAKE_C_FAMILY_COMPILERS)
+        self.expectRemoteCommands(
+            ExpectShell(workdir='wkdir',
+                        timeout=3600,
+                        log_environ=False,
+                        env={'PATH': '/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:/Applications/CMake.app/Contents/bin/:BuildDir', 'TOOLCHAINS': 'org.swift.65202612071a'},
+                        command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', f'perl Tools/Scripts/build-webkit --debug --cmake --cmakeargs="{cmake_args}" 2>&1 | perl Tools/Scripts/filter-build-webkit -logfile build-log.txt'],
+                        )
+            .exit(0),
+        )
+        self.expect_outcome(result=SUCCESS, state_string='Compiled WebKit')
+        return self.run_step()
+
+    def run_failing_swift_org_toolchain_build(self, changed_files):
+        self.setup_step(CompileWebKit())
+        self.setProperty('platform', 'mac')
+        self.setProperty('fullPlatform', 'mac-tahoe')
+        self.setProperty('configuration', 'debug')
+        self.setProperty('additionalArguments', ['--cmake'])
+        self.setProperty('builddir', 'BuildDir')
+        self.setProperty('github.number', 1234)
+        self.setProperty('swift_toolchain_identifier', 'org.swift.65202612071a')
+        self.setProperty('xcode_toolchain', '/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain')
+        self.build.sources[''] = Mock(changes=[Mock(files=changed_files)])
+        self.steps_added = []
+        self.patch(self.build, 'addStepsAfterCurrentStep', lambda steps: self.steps_added.extend(steps))
+        self.expectRemoteCommands(
+            ExpectShell(workdir='wkdir', timeout=3600, log_environ=False,
+                        env={'PATH': '/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:/Applications/CMake.app/Contents/bin/:BuildDir', 'TOOLCHAINS': 'org.swift.65202612071a'},
+                        command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', 'perl Tools/Scripts/build-webkit --debug --cmake --cmakeargs="' + ' '.join(f'-DCMAKE_{language}_COMPILER=/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/{compiler}' for language, compiler in CompileWebKit.CMAKE_C_FAMILY_COMPILERS) + '" 2>&1 | perl Tools/Scripts/filter-build-webkit -logfile build-log.txt'],
+                        )
+            .exit(2),
+        )
+        self.expect_outcome(result=FAILURE, state_string='Failed to compile WebKit')
+        return self.run_step()
+
+    @defer.inlineCallbacks
+    def test_toolchain_change_failure_is_not_rebuilt_without_change(self):
+        yield self.run_failing_swift_org_toolchain_build(['+++ Tools/CISupport/swift-toolchain-version', '+++ Source/WTF/wtf/Function.h'])
+        self.assertEqual([step.name for step in self.steps_added], [AnalyzeCompileWebKitResults.name])
+
+    @defer.inlineCallbacks
+    def test_toolchain_removal_failure_is_not_rebuilt_without_change(self):
+        yield self.run_failing_swift_org_toolchain_build(['--- Tools/CISupport/swift-toolchain-version'])
+        self.assertEqual([step.name for step in self.steps_added], [AnalyzeCompileWebKitResults.name])
+
+    @defer.inlineCallbacks
+    def test_install_script_change_failure_is_not_rebuilt_without_change(self):
+        yield self.run_failing_swift_org_toolchain_build(['+++ Tools/CISupport/install-swift-org-toolchain'])
+        self.assertEqual([step.name for step in self.steps_added], [AnalyzeCompileWebKitResults.name])
+
+    @defer.inlineCallbacks
+    def test_other_failure_is_rebuilt_without_change(self):
+        yield self.run_failing_swift_org_toolchain_build(['+++ Source/WTF/wtf/Function.h'])
+        self.assertIn(CompileWebKitWithoutChange.name, [step.name for step in self.steps_added])
+        self.assertEqual(self.steps_added[-1].name, AnalyzeCompileWebKitResults.name)
+
     def test_success_cmake_mac_build_only(self):
         self.setup_step(CompileWebKit())
         self.setProperty('platform', 'mac')

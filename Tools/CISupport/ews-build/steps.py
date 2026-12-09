@@ -3463,6 +3463,8 @@ class CompileWebKit(shell.Compile, AddToLogMixin, ShellMixin, ChangedFilesMixin)
     filter_command = ['perl', 'Tools/Scripts/filter-build-webkit', '-logfile', 'build-log.txt']
     VALID_ADDITIONAL_ARGUMENTS_LIST = ['--cmake']  # If additionalArguments is added to config.json for CompileWebKit step, it should be added here as well.
     APPLE_PLATFORMS = ('mac', 'ios', 'visionos', 'tvos', 'watchos')
+    CMAKE_C_FAMILY_COMPILERS = (('C', 'clang'), ('ASM', 'clang'), ('CXX', 'clang++'), ('OBJC', 'clang'), ('OBJCXX', 'clang++'))
+    SWIFT_ORG_TOOLCHAIN_FILES = ('Tools/CISupport/swift-toolchain-version', 'Tools/CISupport/install-swift-org-toolchain')
     MAX_ERROR_LINES = 1000
 
     def __init__(self, skipUpload=False, **kwargs):
@@ -3509,6 +3511,12 @@ class CompileWebKit(shell.Compile, AddToLogMixin, ShellMixin, ChangedFilesMixin)
                     cmake_args += [f'-DCMAKE_{lang}_FLAGS=-gline-tables-only' for lang in ('C', 'CXX', 'OBJC', 'OBJCXX')]
                 if deployment_target and platform == 'mac':
                     cmake_args += [f'-DCMAKE_OSX_DEPLOYMENT_TARGET={deployment_target}']
+                swift_toolchain_identifier = self.getProperty('swift_toolchain_identifier')
+                if swift_toolchain_identifier:
+                    self.env = {**self.env, 'TOOLCHAINS': swift_toolchain_identifier}
+                    # TOOLCHAINS also makes xcrun pick the swift.org toolchain's clang, but WebKit needs Apple's.
+                    xcode_toolchain = self.getProperty('xcode_toolchain')
+                    cmake_args += [quote(f'-DCMAKE_{language}_COMPILER={xcode_toolchain}/usr/bin/{compiler}') for language, compiler in self.CMAKE_C_FAMILY_COMPILERS]
                 if cmake_args:
                     build_command += [f'--cmakeargs="{" ".join(cmake_args)}"']
             else:
@@ -3575,7 +3583,10 @@ class CompileWebKit(shell.Compile, AddToLogMixin, ShellMixin, ChangedFilesMixin)
     def evaluateCommand(self, cmd):
         steps_to_add = self.follow_up_steps()
 
-        if cmd.didFail():
+        if cmd.didFail() and self.changes_swift_org_toolchain():
+            # Building without the change would use the toolchain it installed, so the failure is the change's.
+            steps_to_add.append(AnalyzeCompileWebKitResults())
+        elif cmd.didFail():
             steps_to_add += [RevertAppliedChanges(), CleanWorkingDirectory(), ValidateChange(verifyPRClosed=False, addURLs=False)]
             platform = self.getProperty('platform')
             if platform == 'wpe':
@@ -3620,6 +3631,10 @@ class CompileWebKit(shell.Compile, AddToLogMixin, ShellMixin, ChangedFilesMixin)
         self.build.addStepsAfterCurrentStep(steps_to_add)
 
         return super().evaluateCommand(cmd)
+
+    def changes_swift_org_toolchain(self):
+        changed_files = (self._get_changed_files() or b'').decode('utf-8').splitlines()
+        return any(line[len('+++ '):] in self.SWIFT_ORG_TOOLCHAIN_FILES for line in changed_files if line.startswith(('+++ ', '--- ')))
 
     def getResultSummary(self):
         if self.results == FAILURE:

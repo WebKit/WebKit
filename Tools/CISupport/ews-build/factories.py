@@ -165,6 +165,7 @@ class WebKitPyFactory(Factory):
 class BuildFactory(Factory):
     skipUpload = False
     changeRelevance = relevance.BUILD
+    installSwiftOrgToolchain = False
 
     def __init__(self, platform, configuration=None, architectures=None, triggers=None, additionalArguments=None, rebuild_without_change_on_builder=False, deployment_target=None, **kwargs):
         if not triggers and self.changeRelevance in (relevance.BUILD, relevance.API_TESTS_BUILD, relevance.GLIB_API_TESTS_BUILD):
@@ -180,6 +181,8 @@ class BuildFactory(Factory):
             self.addStep(InstallCMake())
             self.addStep(InstallNinja())
         self.addStep(ValidateChange(addURLs=False, excludeFeatureBranches=self.excludeFeatureBranches))
+        if self.installSwiftOrgToolchain and '--cmake' in (additionalArguments or []):
+            self.addStep(InstallSwiftOrgToolchain())
         if platform in ['gtk', 'wpe']:
             self.addStep(CleanDerivedSources())
         self.addStep(CompileWebKit(skipUpload=self.skipUpload))
@@ -375,6 +378,7 @@ class macOSWK2Factory(TestFactory):
 class macOSSwiftExperimentsBuildFactory(macOSBuildOnlyFactory):
     branches = [r'^swift-adoption-experiments$']
     excludeFeatureBranches = False
+    installSwiftOrgToolchain = True
 
 
 class macOSSwiftExperimentsWK2Factory(macOSWK2Factory):
