@@ -301,7 +301,7 @@ WTF_EXPORT_PRIVATE StringViewWithUnderlyingString normalizedNFC(StringView);
 
 WTF_EXPORT_PRIVATE String normalizedNFC(const String&);
 
-WTF_EXPORT_PRIVATE Vector<uint8_t> utf8Bytes(StringView);
+WTF_EXPORT_PRIVATE Vector<uint8_t> utf8Bytes(NOESCAPE_FOR_SWIFT StringView);
 // Fails with UTF8ConversionError::OutOfMemory if the UTF-8 is too long to fit in a Vector.
 WTF_EXPORT_PRIVATE std::expected<Vector<uint8_t>, UTF8ConversionError> tryUTF8Bytes(StringView);
 
@@ -1675,6 +1675,20 @@ inline std::expected<std::invoke_result_t<Func, std::span<const char8_t>>, UTF8C
 inline UTF8CString makeUTF8CString(const String& string, ConversionMode mode = ConversionMode::Lenient)
 {
     return makeUTF8CString(StringView { string }, mode);
+}
+
+// Swift can't call tryGetUTF8(), which takes a C++ callable. Returns std::nullopt if the string has an unpaired
+// surrogate.
+inline std::optional<Vector<uint8_t>> strictUTF8Bytes(NOESCAPE_FOR_SWIFT StringView string)
+{
+    auto bytes = tryGetUTF8([](std::span<const char8_t> utf8) {
+        return Vector<uint8_t> { byteCast<uint8_t>(utf8) };
+    }, string, ConversionMode::Strict);
+    if (!bytes) {
+        RELEASE_ASSERT(bytes.error() == UTF8ConversionError::Invalid);
+        return std::nullopt;
+    }
+    return WTF::move(*bytes);
 }
 #endif
 

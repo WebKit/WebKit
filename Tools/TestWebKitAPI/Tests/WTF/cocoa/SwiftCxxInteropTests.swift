@@ -811,4 +811,41 @@ struct SwiftCxxInteropTests {
     }
 }
 
+// MARK: - WTF::String conversions
+
+struct WTFStringConversionTests {
+    @Test(arguments: ["", "hello", "caf\u{E9}", "\u{1F389} party", "a\0b"])
+    func convertsToAndFromSwiftString(_ string: Swift.String) throws {
+        let converted = WTF.String(string)
+
+        #expect(!converted.isNull())
+        #expect(Int(converted.length()) == string.utf16.count)
+        #expect(Swift.String(converted) == string)
+        #expect(try Swift.String(strict: converted) == string)
+    }
+
+    @Test
+    func nullStringConvertsToNil() throws {
+        #expect(Swift.String(WTF.String()) == nil)
+        #expect(try Swift.String(strict: WTF.String()) == nil)
+    }
+
+    @Test
+    func unpairedSurrogateBecomesReplacementCharacter() {
+        // A Swift string can't hold an unpaired surrogate, so make the WTF string from an NSString.
+        let string = WTF.String(unsafe NSString(characters: [0xD800, 0x61], length: 2) as CFString)
+
+        #expect(Swift.String(string) == "\u{FFFD}a")
+    }
+
+    @Test
+    func strictConversionThrowsForUnpairedSurrogate() {
+        let string = WTF.String(unsafe NSString(characters: [0xD800], length: 1) as CFString)
+
+        #expect(throws: WTF.UTF8ConversionError.Invalid) {
+            try Swift.String(strict: string)
+        }
+    }
+}
+
 #endif // compiler(>=6.4)

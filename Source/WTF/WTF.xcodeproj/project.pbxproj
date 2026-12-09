@@ -13,6 +13,8 @@
 		07D49BE82F41B5DC00263E9A /* wtf.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07D49BE72F41B5DC00263E9A /* wtf.swift */; };
 		07E5C1A22F43000100A1B2C3 /* WTFCompletionHandler+Extras.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07E5C1A12F43000100A1B2C3 /* WTFCompletionHandler+Extras.swift */; };
 		07E5C1A42F43000100A1B2C3 /* WTFMainThread+Extras.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07E5C1A32F43000100A1B2C3 /* WTFMainThread+Extras.swift */; };
+		07E5C1B22F43000100A1B2C3 /* WTFString+Extras.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07E5C1B12F43000100A1B2C3 /* WTFString+Extras.swift */; };
+		07E5C1B42F43000100A1B2C3 /* rdar150228472.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07E5C1B32F43000100A1B2C3 /* rdar150228472.swift */; };
 		07F5EA6F2EE8A7630085B185 /* generate-tapi-filelist.py in Headers */ = {isa = PBXBuildFile; fileRef = DD28DF2329D368BD00BBB459 /* generate-tapi-filelist.py */; settings = {ATTRIBUTES = (Private, ); }; };
 		07F5EA702EE8A7660085B185 /* GenerateModuleVerifierInputsTask.py in Headers */ = {isa = PBXBuildFile; fileRef = 076382182EE550F300DB47BC /* GenerateModuleVerifierInputsTask.py */; settings = {ATTRIBUTES = (Private, ); }; };
 		07F5EA712EE8A76A0085B185 /* library-modules-verifier.py in Headers */ = {isa = PBXBuildFile; fileRef = 077FEABB2EE007FF0071F92D /* library-modules-verifier.py */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -1181,6 +1183,8 @@
 		07D49BE72F41B5DC00263E9A /* wtf.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = wtf.swift; sourceTree = "<group>"; };
 		07E5C1A12F43000100A1B2C3 /* WTFCompletionHandler+Extras.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WTFCompletionHandler+Extras.swift"; sourceTree = "<group>"; };
 		07E5C1A32F43000100A1B2C3 /* WTFMainThread+Extras.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WTFMainThread+Extras.swift"; sourceTree = "<group>"; };
+		07E5C1B12F43000100A1B2C3 /* WTFString+Extras.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WTFString+Extras.swift"; sourceTree = "<group>"; };
+		07E5C1B32F43000100A1B2C3 /* rdar150228472.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = rdar150228472.swift; sourceTree = "<group>"; };
 		0F0C03CF29981BEB0064230A /* EmbeddedFixedVector.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = EmbeddedFixedVector.cpp; sourceTree = "<group>"; };
 		0F0C03D7299820EB0064230A /* WeakPtr.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = WeakPtr.cpp; sourceTree = "<group>"; };
 		0F0C03E6299828E50064230A /* BloomFilter.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = BloomFilter.cpp; sourceTree = "<group>"; };
@@ -2229,6 +2233,15 @@
 			path = "modules-verifier";
 			sourceTree = "<group>";
 		};
+		07E5C1B52F43000100A1B2C3 /* Derived Sources */ = {
+			isa = PBXGroup;
+			children = (
+				07E5C1B32F43000100A1B2C3 /* rdar150228472.swift */,
+			);
+			name = "Derived Sources";
+			path = DerivedSources/WTF;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
 		1C181C881D307AB800F5FA16 /* icu */ = {
 			isa = PBXGroup;
 			children = (
@@ -2306,6 +2319,7 @@
 				DDE9931F278D0FAA00F60D26 /* Frameworks */,
 				5D247B6314689B8600E78B76 /* Products */,
 				5D247B7614689D7600E78B76 /* Source */,
+				07E5C1B52F43000100A1B2C3 /* Derived Sources */,
 				1447AEC518FCE57700B3D7FF /* Foundation.framework */,
 				1447AECA18FCE5B900B3D7FF /* libicucore.dylib */,
 				2B1B1C8D2E3A879A00D7D9ED /* SaferCPPExpectations */,
@@ -3096,6 +3110,7 @@
 				FEF295BF20B49DCB00CF283A /* UTF8ConversionError.h */,
 				CDD4AC772D9C309A00D11414 /* UTF8CStringView.cpp */,
 				CDD4AC782D9C309A00D11414 /* UTF8CStringView.h */,
+				07E5C1B12F43000100A1B2C3 /* WTFString+Extras.swift */,
 				A8A4732D151A825B004123FF /* WTFString.cpp */,
 				A8A4732E151A825B004123FF /* WTFString.h */,
 			);
@@ -4371,6 +4386,7 @@
 				DDBF3D842EE23BEE00F32872 /* Diagnose ccache used with compilation caching */,
 				DD07DF4C2A7DB6640091EACE /* Symlink public SDK headers */,
 				DD3DC85D27A4BF87007E5B61 /* Headers */,
+				07E5C1B62F43000100A1B2C3 /* Generate Swift platform args */,
 				DDA35E4929CA74D4006C1018 /* Generate TAPI filelist */,
 				F4D2D69E2EFE7A1500A0BB8E /* Copy Profiling Data */,
 				5D247B5E14689B8600E78B76 /* Sources */,
@@ -4467,6 +4483,32 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
 			shellScript = "set -e\n\ndepfile=\"${SCRIPT_OUTPUT_FILE_0/%.timestamp/.d}\"\n\nif [ \"${WK_ENABLE_SLOW_BUILD_VERIFICATION}\" != \"YES\" ] || [ \"${ACTION}\" = \"installhdrs\" ]; then\n    echo \"dependencies: \" > \"${depfile}\"\n    touch \"${SCRIPT_OUTPUT_FILE_0}\"\n    exit 0;\nfi\n\nif [ ${DEPLOYMENT_LOCATION} != YES ]; then\n    \"${SCRIPT_INPUT_FILE_0}\" --depfile \"${depfile}\" --relative-to=\"${BUILT_PRODUCTS_DIR}${WTF_INSTALL_PATH_PREFIX}${WK_LIBRARY_HEADERS_FOLDER_PATH}\" \"${SCRIPT_INPUT_FILE_1}\"\nelse\n    \"${SCRIPT_INPUT_FILE_0}\" --depfile \"${depfile}\" --relative-to=\"<SDKROOT>${WK_LIBRARY_HEADERS_FOLDER_PATH}\" \"${DSTROOT}/${PRIVATE_HEADERS_FOLDER_PATH}/WTF.json\"\nfi\n\ntouch \"${SCRIPT_OUTPUT_FILE_0}\"\n";
+		};
+		07E5C1B62F43000100A1B2C3 /* Generate Swift platform args */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			dependencyFile = "$(DERIVED_FILES_DIR)/generate-platform-args.d";
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/Scripts/generate-platform-args",
+			);
+			name = "Generate Swift platform args";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(BUILT_PRODUCTS_DIR)/DerivedSources/WTF/platform-enabled-swift-args.arm64.resp",
+				"$(BUILT_PRODUCTS_DIR)/DerivedSources/WTF/platform-enabled-swift-args.arm64_32.resp",
+				"$(BUILT_PRODUCTS_DIR)/DerivedSources/WTF/platform-enabled-swift-args.arm64e.resp",
+				"$(BUILT_PRODUCTS_DIR)/DerivedSources/WTF/platform-enabled-swift-args.armv7k.resp",
+				"$(BUILT_PRODUCTS_DIR)/DerivedSources/WTF/platform-enabled-swift-args.x86_64.resp",
+				"$(BUILT_PRODUCTS_DIR)/DerivedSources/WTF/rdar150228472.swift",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "if [ \"${ACTION}\" = installhdrs ]\nthen touch \"${DERIVED_FILES_DIR}/generate-platform-args.d\"\nelse \"${SCRIPT_INPUT_FILE_0}\"\nfi\n";
 		};
 		520CF9492BDA9B4800C27FD2 /* Generate clangd configuration file */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -4707,6 +4749,7 @@
 				FE1E2C3B2240C06600F6B729 /* PtrTag.cpp in Sources */,
 				143F611F1565F0F900DB514A /* RAMSize.cpp in Sources */,
 				A3B725EC987446AD93F1A440 /* RandomDevice.cpp in Sources */,
+				07E5C1B42F43000100A1B2C3 /* rdar150228472.swift in Sources */,
 				0FEC3C5E1F368A9700F59B6C /* ReadWriteLock.cpp in Sources */,
 				14DFC2892ED23C5A0072E4A6 /* RefCountDebugger.cpp in Sources */,
 				46BEB6EB22FFE24900269868 /* RefTrackerMixin.cpp in Sources */,
@@ -4800,6 +4843,7 @@
 				FE032AD22463E43B0012D7C7 /* WTFConfig.cpp in Sources */,
 				07E5C1A42F43000100A1B2C3 /* WTFMainThread+Extras.swift in Sources */,
 				E36BA9DE29E275DB00300057 /* WTFProcess.cpp in Sources */,
+				07E5C1B22F43000100A1B2C3 /* WTFString+Extras.swift in Sources */,
 				A8A47445151A825B004123FF /* WTFString.cpp in Sources */,
 				7A3E0A022E9F000100C0FFEE /* Zmij.cpp in Sources */,
 			);
