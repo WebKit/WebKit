@@ -17,6 +17,13 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/svg/painting/animated-dashoffset-odd-dasharray-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/painting/animated-dashoffset-odd-dasharray-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/painting/animated-dashoffset-odd-dasharray.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/painting/clip-path-dynamic-update-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/painting/clip-path-non-scaling-stroke-shrink-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/painting/clip-path-non-scaling-stroke-shrink.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/painting/clip-path-use-dynamic-update-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/painting/clip-path-use-dynamic-update-line-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/painting/clip-path-use-dynamic-update-line.html
+/LayoutTests/imported/w3c/web-platform-tests/svg/painting/clip-path-use-dynamic-update.html
 /LayoutTests/imported/w3c/web-platform-tests/svg/painting/color-interpolation-001-expected.svg
 /LayoutTests/imported/w3c/web-platform-tests/svg/painting/color-interpolation-001.svg
 /LayoutTests/imported/w3c/web-platform-tests/svg/painting/color-interpolation-animation.html

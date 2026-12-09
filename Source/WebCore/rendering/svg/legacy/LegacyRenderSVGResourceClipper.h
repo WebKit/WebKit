@@ -87,7 +87,7 @@ public:
     inline SVGUnitTypes::SVGUnitType clipPathUnits() const;
 
 private:
-    bool selfNeedsClientInvalidation() const override { return (everHadLayout() || !m_clipperMap.computeIsEmpty()) && selfNeedsLayout(); }
+    bool selfNeedsClientInvalidation() const override { return m_hasClientsWithProvisionalBounds || LegacyRenderSVGResourceContainer::selfNeedsClientInvalidation(); }
 
     void element() const = delete;
 
@@ -100,6 +100,7 @@ private:
 
     EnumeratedArray<RepaintRectCalculation, FloatRect, RepaintRectCalculation::Accurate> m_clipBoundaries;
     WeakHashMap<const RenderObject, std::unique_ptr<ClipperData>, SingleThreadWeakPtrImpl> m_clipperMap;
+    bool m_hasClientsWithProvisionalBounds { false };
 };
 
 }
