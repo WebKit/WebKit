@@ -29,6 +29,17 @@
 
 #define ENABLE_FROM_PLATFORM_H 1
 
+#define HAVE(WTF_FEATURE) (defined HAVE_##WTF_FEATURE && HAVE_##WTF_FEATURE)
+#define USE(WTF_FEATURE) (defined USE_##WTF_FEATURE && USE_##WTF_FEATURE)
+
+#if defined(TEST_INTERNAL_SDK)
+#define USE_APPLE_INTERNAL_SDK 1
+#endif
+
+#if __has_include(<AppleFeatures/SecurityReleaseVersion.h>)
+#define HAVE_SECURITY_RELEASE_VERSION_H 1
+#endif
+
 namespace WTF {
 enum class PlatformHeaderOutputTag { };
 }

@@ -2122,3 +2122,7 @@
 #if PLATFORM(MAC) && __MAC_OS_X_VERSION_MIN_REQUIRED >= 280000
 #define HAVE_NSKEYBOARDSHORTCUT_MODIFIER_FLAGS 1
 #endif
+
+#if !defined(HAVE_SECURITY_RELEASE_VERSION_H) && PLATFORM(COCOA) && __has_include(<AppleFeatures/SecurityReleaseVersion.h>)
+#define HAVE_SECURITY_RELEASE_VERSION_H 1
+#endif

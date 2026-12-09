@@ -76,6 +76,7 @@ sub applyPreprocessor
 #   #if X / #if !X
 #   #if defined(X) && X && defined(Y) && Y  (conjunctions)
 #   #if !(defined(X) && X)                  (negation)
+#   #if NAME(N) / #if !NAME(N)              (NAME_CURRENT >= N, for generate-platform-args MACRO_FUNCTION_PROBES)
 #   #elif <any of the #if conditions above>
 #   #else
 #   #endif
@@ -91,7 +92,7 @@ sub _evaluatePreprocessorDirectives
 
     for my $line (split(/^/m, $content)) {
         if ($line =~ /^\s*#\s*if(n?)def\s+(\w+)/) {
-            my $cond = $emitting && $macros->{$2} ? 1 : 0;
+            my $cond = $emitting ? _isDefined($2, $macros, $fileName) : 0;
             $cond = !$cond if $1 && $emitting;
             push @ifStack, [$emitting, $cond];
             $emitting = $emitting && $cond;
@@ -129,6 +130,53 @@ sub _stripTrailingComment
     return $expr;
 }
 
+# generate-platform-args marks each MACRO_FUNCTION_PROBES macro with NAME_IS_MACRO_FUNCTION, whose
+# value only NAME(N) can read.
+sub _rejectMacroFunctionName
+{
+    my ($name, $macros, $fileName) = @_;
+
+    for my $function (map { /^(\w+)_IS_MACRO_FUNCTION$/ ? $1 : () } keys %$macros) {
+        die "$fileName: '$name' does not tell whether $function(n) is true; use $function(n)\n"
+            if $name eq $function || index($name, "${function}_") == 0;
+    }
+}
+
+sub _isDefined
+{
+    my ($name, $macros, $fileName) = @_;
+
+    _rejectMacroFunctionName($name, $macros, $fileName);
+    return exists $macros->{$name} ? 1 : 0;
+}
+
+sub _defineValue
+{
+    my ($name, $macros, $fileName) = @_;
+
+    _rejectMacroFunctionName($name, $macros, $fileName);
+    return $macros->{$name} ? 1 : 0;
+}
+
+# Evaluate NAME(N) as NAME_CURRENT >= N, the way the SDK header defines it. generate-platform-args
+# passes NAME_CURRENT_<NAME_CURRENT>, or NAME_CURRENT_INVALID when the header gives NAME_CURRENT no
+# positive number.
+sub _macroFunctionValue
+{
+    my ($name, $argument, $macros, $fileName) = @_;
+
+    my @levels = map { /^\Q$name\E_CURRENT_([0-9]+)$/ ? $1 : () } keys %$macros;
+    die "$fileName: $name($argument) has more than one level (" . join(", ", sort @levels) . "); pass only the one generate-platform-args reports\n"
+        if @levels > 1;
+    my $current = $levels[0];
+    die "$fileName: $name($argument) was not probed by generate-platform-args for this build; add it to MACRO_FUNCTION_PROBES or build with the internal SDK\n"
+        unless $macros->{"${name}_IS_MACRO_FUNCTION"} && (defined $current || exists $macros->{"${name}_CURRENT_INVALID"});
+    die "$fileName: $name($argument) has no value because ${name}_CURRENT is not a positive number in this build; build with an SDK whose header defines it as one, or with SAR_RELEASE set when the header reads it\n"
+        unless defined $current && $current > 0;
+    die "$fileName: $name($argument) is not a valid argument; arguments start from 1\n" if $argument < 1;
+    return $current >= $argument ? 1 : 0;
+}
+
 sub _evaluateCondition
 {
     my ($expr, $macros, $fileName) = @_;
@@ -149,9 +197,14 @@ sub _evaluateCondition
     for my $part (@parts) {
         $part =~ s/^\s+|\s+$//g;
         if ($part =~ /^(!?)\s*\(?defined\s*\(\s*(\w+)\s*\)\)?$/) {
-            $result = 0 unless $1 ? !$macros->{$2} : $macros->{$2};
+            my $value = _isDefined($2, $macros, $fileName);
+            $result = 0 unless $1 ? !$value : $value;
         } elsif ($part =~ /^(!?)\s*(\w+)$/) {
-            $result = 0 unless $1 ? !$macros->{$2} : $macros->{$2};
+            my $value = _defineValue($2, $macros, $fileName);
+            $result = 0 unless $1 ? !$value : $value;
+        } elsif ($part =~ /^(!?)\s*(\w+)\s*\(\s*(\d+)\s*\)$/) {
+            my $value = _macroFunctionValue($2, $3, $macros, $fileName);
+            $result = 0 unless $1 ? !$value : $value;
         } else {
             die "$fileName: cannot evaluate '$part' in '$expr'; use only the forms listed above _evaluatePreprocessorDirectives in preprocessor.pm\n";
         }

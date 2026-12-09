@@ -1608,18 +1608,6 @@ macro(WEBKIT_CREATE_SYMLINK target src dest)
         COMMENT "Create symlink from ${src} to ${dest}")
 endmacro()
 
-# Empty translation unit for the wtf/Platform.h preprocess steps below. Not
-# /dev/null, whose mtime is always "now" and would keep consumers looking dirty.
-function(_webkit_platform_args_empty_input _outvar)
-    set(_empty_input "${CMAKE_BINARY_DIR}/DerivedSources/empty.cpp")
-    file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/DerivedSources")
-    # Rewriting it would bump its mtime on every reconfigure.
-    if (NOT EXISTS "${_empty_input}")
-        file(WRITE "${_empty_input}" "")
-    endif ()
-    set(${_outvar} "${_empty_input}" PARENT_SCOPE)
-endfunction()
-
 # Collect the global definitions used by C++ from COMPILE_DEFINITIONS and the
 # -D or /D flags in CMAKE_CXX_FLAGS / CMAKE_CXX_FLAGS_<CONFIG>. The Swift clang
 # importer must use the same definitions. Normalize MSVC-style /D flags to -D
@@ -1668,6 +1656,32 @@ function(_webkit_cxx_preprocessor_definitions _outvar)
     set(${_outvar} ${_defs} PARENT_SCOPE)
 endfunction()
 
+# Collect the -I and -isystem flags in CMAKE_CXX_FLAGS / CMAKE_CXX_FLAGS_<CONFIG>,
+# so the preprocess steps below find a header placed ahead of the SDK's, as C++ does.
+function(_webkit_cxx_include_flags _outvar)
+    set(_includes "")
+    string(TOUPPER "${CMAKE_BUILD_TYPE}" _build_type_upper)
+    foreach (_flags IN ITEMS "${CMAKE_CXX_FLAGS}" "${CMAKE_CXX_FLAGS_${_build_type_upper}}")
+        if (NOT _flags)
+            continue ()
+        endif ()
+        separate_arguments(_tokens NATIVE_COMMAND "${_flags}")
+        set(_want_path FALSE)
+        foreach (_t IN LISTS _tokens)
+            if (_want_path)
+                list(APPEND _includes "${_t}")
+                set(_want_path FALSE)
+            elseif (_t STREQUAL "-I" OR _t STREQUAL "-isystem")
+                list(APPEND _includes "${_t}")
+                set(_want_path TRUE)
+            elseif (_t MATCHES "^(-I|-isystem).")
+                list(APPEND _includes "${_t}")
+            endif ()
+        endforeach ()
+    endforeach ()
+    set(${_outvar} ${_includes} PARENT_SCOPE)
+endfunction()
+
 # Shared clang preprocess prefix for the two functions below, so the clang-cl
 # workaround lives in one place. Each caller adds its own flags after this.
 function(_webkit_platform_args_clang_prefix _outvar _depfile _mt_target _wtf_include_dir)
@@ -1711,12 +1725,13 @@ endfunction()
 function(webkit_generate_platform_feature_defines_file)
     set(_defines_file "${WEBKIT_PLATFORM_FEATURE_DEFINES_FILE}")
     set(_depfile "${CMAKE_BINARY_DIR}/DerivedSources/platform-feature-defines.d")
-    _webkit_platform_args_empty_input(_empty_input)
     _webkit_platform_args_clang_prefix(_clang_cmd
         "${_depfile}" "${_defines_file}" "${CMAKE_SOURCE_DIR}/Source/WTF")
     # Match what a real C-family compile sees (definitions, frameworks, arch, stubs).
     _webkit_cxx_preprocessor_definitions(_cxx_defs)
     list(APPEND _clang_cmd ${_cxx_defs})
+    _webkit_cxx_include_flags(_cxx_includes)
+    list(APPEND _clang_cmd ${_cxx_includes})
     if (CMAKE_OSX_SYSROOT)
         list(APPEND _clang_cmd "-isysroot" "${CMAKE_OSX_SYSROOT}"
             "-F" "${CMAKE_BINARY_DIR}"
@@ -1743,7 +1758,8 @@ function(webkit_generate_platform_feature_defines_file)
     # -fsanitize=* drives ASAN_ENABLED -> ENABLE_IPC_TESTING_API. (NDEBUG and
     # ASSERT_ENABLED come from _webkit_cxx_preprocessor_definitions() above.)
     list(APPEND _clang_cmd ${ENABLED_COMPILER_SANITIZERS})
-    list(APPEND _clang_cmd "${_empty_input}")
+    # generate-platform-args pipes in its function-like macro probes on stdin.
+    list(APPEND _clang_cmd "-")
 
     set(_script "${CMAKE_SOURCE_DIR}/Source/WTF/Scripts/generate-platform-args")
     add_custom_command(
@@ -1838,7 +1854,6 @@ endfunction()
 # Platform header changes.
 function(_webkit_generate_platform_swift_args _target _resp_path)
     set(_depfile "${_resp_path}.d")
-    _webkit_platform_args_empty_input(_empty_input)
     _webkit_platform_args_clang_prefix(_clang_cmd
         "${_depfile}" "${_resp_path}" "${WTF_FRAMEWORK_HEADERS_DIR}")
     if (CMAKE_OSX_SYSROOT)
@@ -1871,7 +1886,8 @@ function(_webkit_generate_platform_swift_args _target _resp_path)
         # See explanation in generate-platform-args
         list(APPEND _clang_cmd -include version)
     endif ()
-    list(APPEND _clang_cmd "${_empty_input}")
+    # generate-platform-args pipes in empty input on stdin.
+    list(APPEND _clang_cmd "-")
 
     set(_script "${CMAKE_SOURCE_DIR}/Source/WTF/Scripts/generate-platform-args")
     add_custom_command(
