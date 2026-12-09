@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<script>
+// Messages that flow between two workers must stay in order and complete when either port moves to another worker.
+function nextMessage(worker)
+{
+    return new Promise(resolve => worker.onmessage = event => resolve(event));
+}
+
+promise_test(async () => {
+    const channel = new MessageChannel;
+    const sender = new Worker("resources/message-port-sequence.js");
+    const firstReceiver = new Worker("resources/message-port-sequence.js");
+    const secondReceiver = new Worker("resources/message-port-sequence.js");
+    // The sender pauses at the transfer, since events already queued on a port that moves get lost.
+    sender.postMessage({ command: "send", from: 0, count: 100 }, [channel.port1]);
+    firstReceiver.postMessage({ command: "receive", expected: 0, until: 400, transferAt: 100 }, [channel.port2]);
+
+    const transfer = await nextMessage(firstReceiver);
+    assert_true(transfer.data.inOrder, "messages in order before the transfer");
+    secondReceiver.postMessage({ command: "receive", expected: transfer.data.next, until: 400 }, transfer.ports);
+    sender.postMessage({ command: "send", from: 100, count: 300 });
+
+    const result = await nextMessage(secondReceiver);
+    assert_true(result.data.inOrder, "messages in order after the transfer");
+    assert_equals(result.data.next, 400, "next expected message");
+    [sender, firstReceiver, secondReceiver].forEach(worker => worker.terminate());
+}, "The receiving port moves to another worker while messages flow");
+
+promise_test(async () => {
+    const channel = new MessageChannel;
+    const firstSender = new Worker("resources/message-port-sequence.js");
+    const secondSender = new Worker("resources/message-port-sequence.js");
+    const receiver = new Worker("resources/message-port-sequence.js");
+    receiver.postMessage({ command: "receive", expected: 0, until: 400 }, [channel.port2]);
+    firstSender.postMessage({ command: "send", from: 0, count: 200, transferAfter: true }, [channel.port1]);
+
+    const transfer = await nextMessage(firstSender);
+    secondSender.postMessage({ command: "send", from: 200, count: 200 }, transfer.ports);
+
+    const result = await nextMessage(receiver);
+    assert_true(result.data.inOrder, "messages in order");
+    assert_equals(result.data.next, 400, "next expected message");
+    [firstSender, secondSender, receiver].forEach(worker => worker.terminate());
+}, "The sending port moves to another worker while messages flow");
+
+async function testPortOverMessagePort(blockMainThread)
+{
+    const channel = new MessageChannel;
+    const sender = new Worker("resources/message-port-sequence.js");
+    const receiver = new Worker("resources/message-port-sequence.js");
+    const receiverReady = nextMessage(receiver);
+    receiver.postMessage({ command: "receive-port" }, [channel.port2]);
+    sender.postMessage({ command: "send-port" }, [channel.port1]);
+    await receiverReady;
+
+    const result = nextMessage(receiver);
+    sender.postMessage({ command: "start-send-port" });
+    if (blockMainThread) {
+        const blockStart = performance.now();
+        while (performance.now() - blockStart < 300) { }
+    }
+
+    const { data } = await result;
+    assert_true(data.inOrder, "messages in order");
+    assert_equals(data.next, 400, "next expected message");
+    [sender, receiver].forEach(worker => worker.terminate());
+}
+
+promise_test(() => testPortOverMessagePort(false), "A port that went from one worker to the other over a MessagePort carries messages");
+promise_test(() => testPortOverMessagePort(true), "A port that went from one worker to the other over a MessagePort carries messages while the main thread is blocked");
+</script>

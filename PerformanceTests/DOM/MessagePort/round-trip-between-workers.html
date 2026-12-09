@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script src="../../resources/runner.js"></script>
+<script>
+"use strict";
+
+const totalRoundTrips = 1000;
+
+const channel = new MessageChannel();
+const pinger = new Worker("resources/worker.js");
+const echo = new Worker("resources/worker.js");
+pinger.postMessage({ name: "port" }, [channel.port1]);
+echo.postMessage({ name: "echo" }, [channel.port2]);
+
+let iterationStart = 0;
+
+pinger.onmessage = () => {
+    const elapsed = PerfTestRunner.now() - iterationStart;
+    if (!PerfTestRunner.measureValueAsync(elapsed)) {
+        pinger.terminate();
+        echo.terminate();
+        return;
+    }
+
+    setTimeout(runIteration, 0);
+};
+
+function runIteration()
+{
+    iterationStart = PerfTestRunner.now();
+    pinger.postMessage({ name: "ping", count: totalRoundTrips });
+}
+
+PerfTestRunner.prepareToMeasureValuesAsync({
+    description: 'Time for ' + totalRoundTrips + ' round trips '
+    + 'between a MessagePort in one worker and the other port of its MessageChannel in another worker.',
+    unit: 'ms',
+});
+
+setTimeout(runIteration, 0);
+</script>
+</body>
+</html>

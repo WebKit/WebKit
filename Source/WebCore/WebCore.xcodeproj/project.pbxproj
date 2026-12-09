@@ -13018,6 +13018,8 @@
 		51ECC3F3200587B600483EAE /* MessagePortChannel.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = MessagePortChannel.cpp; sourceTree = "<group>"; };
 		51ECC3F4200587B700483EAE /* MessagePortChannel.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = MessagePortChannel.h; sourceTree = "<group>"; };
 		51ECC3F5200587B700483EAE /* MessagePortChannelRegistry.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = MessagePortChannelRegistry.cpp; sourceTree = "<group>"; };
+		F50C2AB26824E687492F7ACA /* MessagePortDirectDelivery.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = MessagePortDirectDelivery.cpp; sourceTree = "<group>"; };
+		65A5442749A95ADE66AD586B /* MessagePortDirectDelivery.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = MessagePortDirectDelivery.h; sourceTree = "<group>"; };
 		51ECC3FB2005930100483EAE /* MessagePortChannelProvider.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = MessagePortChannelProvider.h; sourceTree = "<group>"; };
 		51ECC3FC2005930200483EAE /* MessagePortChannelProvider.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = MessagePortChannelProvider.cpp; sourceTree = "<group>"; };
 		51ED8A2D2F8000000019F7C4 /* MediaTimeUpdateData.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = MediaTimeUpdateData.h; sourceTree = "<group>"; };
@@ -29617,6 +29619,8 @@
 				51A748E5200600210075BA68 /* MessagePortChannelProviderImpl.h */,
 				51ECC3F5200587B700483EAE /* MessagePortChannelRegistry.cpp */,
 				51ECC3F1200587B500483EAE /* MessagePortChannelRegistry.h */,
+				F50C2AB26824E687492F7ACA /* MessagePortDirectDelivery.cpp */,
+				65A5442749A95ADE66AD586B /* MessagePortDirectDelivery.h */,
 				51A748E02005D0E00075BA68 /* MessageWithMessagePorts.h */,
 				46DA4A0027AB038D00E375A8 /* TransferredMessagePort.h */,
 				41114A7C2317B39E00B56007 /* WorkerMessagePortChannelProvider.cpp */,

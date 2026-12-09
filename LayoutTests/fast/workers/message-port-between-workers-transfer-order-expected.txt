@@ -1,0 +1,6 @@
+
+PASS The receiving port moves to another worker while messages flow
+PASS The sending port moves to another worker while messages flow
+PASS A port that went from one worker to the other over a MessagePort carries messages
+PASS A port that went from one worker to the other over a MessagePort carries messages while the main thread is blocked
+

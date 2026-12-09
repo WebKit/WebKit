@@ -36,6 +36,7 @@
 #include "Logging.h"
 #include "MessageEvent.h"
 #include "MessagePortChannelProvider.h"
+#include "MessagePortDirectDelivery.h"
 #include "MessageWithMessagePorts.h"
 #include "StructuredSerializeOptions.h"
 #include "WebCoreOpaqueRoot.h"
@@ -80,7 +81,6 @@ bool MessagePort::isMessagePortAliveForTesting(const MessagePortIdentifier& iden
 
 void MessagePort::notifyMessageAvailable(const MessagePortIdentifier& identifier)
 {
-    ASSERT(isMainThread());
     std::optional<ScriptExecutionContextIdentifier> scriptExecutionContextIdentifier;
     ThreadSafeWeakPtr<MessagePort> weakPort;
     {
@@ -122,6 +122,7 @@ void MessagePort::notifyAllConnectionsClosed()
                 return;
             }
             port->m_state = State::Disentangled;
+            port->removeDirectEndpoint();
             port->removeAllEventListeners();
         });
     }
@@ -145,6 +146,11 @@ MessagePort::MessagePort(ScriptExecutionContext& scriptExecutionContext, const M
     // We disable threading assertions since the allMessagePorts() is used from multiple threads in a safe way, using a lock.
     allMessagePorts().set(m_identifier, ThreadSafeWeakPtr { *this });
     portToContextIdentifier().set(m_identifier, scriptExecutionContext.identifier());
+
+    if (is<WorkerOrWorkletGlobalScope>(scriptExecutionContext)) {
+        MessagePortDirectDelivery::singleton().addPort(m_identifier);
+        m_hasDirectEndpoint = true;
+    }
 
     // Make sure the WeakPtrFactory gets initialized eagerly on the thread the MessagePort gets constructed on for thread-safety reasons.
     EventTarget::initializeWeakPtrFactory();
@@ -235,8 +241,25 @@ ExceptionOr<void> MessagePort::postMessage(JSC::JSGlobalObject& globalObject, JS
         return { };
     }
 
-    protect(MessagePortChannelProvider::fromContext(*protect(scriptExecutionContext())))->postMessageToRemote(WTF::move(message), m_remoteIdentifier);
+    Ref provider = MessagePortChannelProvider::fromContext(*protect(scriptExecutionContext()));
+    if (!m_hasDirectEndpoint) {
+        provider->postMessageToRemote(WTF::move(message), m_remoteIdentifier);
+        return { };
+    }
+
+    // Once paired, both ports take their messages from MessagePortChannelProvider before their direct ones.
+    auto result = MessagePortDirectDelivery::singleton().post(WTF::move(message), m_identifier, m_remoteIdentifier, provider);
+    if (result != MessagePortDirectDelivery::PostResult::None)
+        notifyMessageAvailable(m_remoteIdentifier);
+    if (result == MessagePortDirectDelivery::PostResult::Paired)
+        messageAvailable();
     return { };
+}
+
+void MessagePort::removeDirectEndpoint()
+{
+    if (std::exchange(m_hasDirectEndpoint, false))
+        MessagePortDirectDelivery::singleton().removePort(m_identifier, m_remoteIdentifier);
 }
 
 ExceptionOr<void> MessagePort::postMessage(JSC::JSGlobalObject& globalObject, JSC::JSValue messageValue, Vector<JSC::Strong<JSC::JSObject>>&& transfer)
@@ -278,6 +301,7 @@ TransferredMessagePort MessagePort::lenientDisentangle()
     for (auto& message : localMessagesToQueue)
         protect(MessagePortChannelProvider::fromContext(context))->postMessageToRemote(WTF::move(message), m_identifier);
 
+    removeDirectEndpoint();
     protect(MessagePortChannelProvider::fromContext(context))->messagePortDisentangled(m_identifier);
 
     // We can't receive any messages or generate any events after this, so remove ourselves from the list of active ports.
@@ -329,6 +353,7 @@ void MessagePort::close()
         partner->m_localPartner = nullptr;
     m_localPartner = nullptr;
 
+    removeDirectEndpoint();
     ensureOnMainThread([identifier = m_identifier] {
         MessagePortChannelProvider::singleton().messagePortClosed(identifier);
     });
@@ -369,48 +394,69 @@ void MessagePort::dispatchMessages()
     if (m_localPartner.get())
         return;
 
-    auto messagesTakenHandler = [pendingActivity = makePendingActivity(*this)](Vector<MessageWithMessagePorts>&& messages, CompletionHandler<void()>&& completionCallback) mutable {
+    // Once paired and past its first take from MessagePortChannelProvider, a port gets all its messages directly.
+    uint64_t pairingOfTake = 0;
+    if (m_hasDirectEndpoint) {
+        auto directMessages = MessagePortDirectDelivery::singleton().takeMessages(m_identifier, 0);
+        if (directMessages) {
+            queueMessageEvents(WTF::move(*directMessages));
+            return;
+        }
+        pairingOfTake = directMessages.error();
+    }
+
+    auto messagesTakenHandler = [pendingActivity = makePendingActivity(*this), pairingOfTake](Vector<MessageWithMessagePorts>&& messages, CompletionHandler<void()>&& completionCallback) mutable {
         auto scopeExit = makeScopeExit(WTF::move(completionCallback));
 
         LOG_WITH_STREAM(MessagePorts, stream << "MessagePort "_s << pendingActivity->object().m_identifier.logString() << " ("_s << &pendingActivity->object() << ") dispatching "_s << messages.size() << " messages"_s);
 
-        RefPtr context = pendingActivity->object().scriptExecutionContext();
-        if (!context || !context->globalObject())
+        Ref port = pendingActivity->object();
+        port->queueMessageEvents(WTF::move(messages));
+        if (!pairingOfTake)
             return;
-
-        ASSERT_WITH_SECURITY_IMPLICATION(context->isContextThread());
-        auto* globalObject = context->globalObject();
-        Ref vm = globalObject->vm();
-        auto scope = DECLARE_TOP_EXCEPTION_SCOPE(vm);
-
-        RefPtr workerGlobalScope = dynamicDowncast<WorkerGlobalScope>(*context);
-        for (auto& message : messages) {
-            // close() in Worker onmessage handler should prevent next message from dispatching.
-            if (workerGlobalScope && workerGlobalScope->isClosing())
-                return;
-
-            if (pendingActivity->object().m_messageHandler) {
-                ASSERT(message.transferredPorts.isEmpty());
-                pendingActivity->object().m_messageHandler(*downcast<JSDOMGlobalObject>(globalObject), message.message.releaseNonNull());
-                continue;
-            }
-
-            auto ports = MessagePort::entanglePorts(*context, WTF::move(message.transferredPorts));
-            auto event = MessageEvent::create(*globalObject, message.message.releaseNonNull(), { }, { }, { }, WTF::move(ports));
-            if (scope.exception()) [[unlikely]] {
-                // Currently, we assume that the only way we can get here is if we have a termination.
-                RELEASE_ASSERT(vm->hasPendingTerminationException());
-                return;
-            }
-
-            // Per specification, each MessagePort object has a task source called the port message queue.
-            queueTaskKeepingObjectAlive(pendingActivity->object(), TaskSource::PostedMessageQueue, [event = WTF::move(event)](auto& port) {
-                port.dispatchEvent(event.event);
-            });
-        }
+        if (auto directMessages = MessagePortDirectDelivery::singleton().takeMessages(port->m_identifier, pairingOfTake))
+            port->queueMessageEvents(WTF::move(*directMessages));
     };
 
     protect(MessagePortChannelProvider::fromContext(*context))->takeAllMessagesForPort(m_identifier, WTF::move(messagesTakenHandler));
+}
+
+void MessagePort::queueMessageEvents(Vector<MessageWithMessagePorts>&& messages)
+{
+    RefPtr context = scriptExecutionContext();
+    if (!context || !context->globalObject())
+        return;
+
+    RELEASE_ASSERT_WITH_SECURITY_IMPLICATION(context->isContextThread());
+    auto* globalObject = context->globalObject();
+    Ref vm = globalObject->vm();
+    auto scope = DECLARE_TOP_EXCEPTION_SCOPE(vm);
+
+    RefPtr workerGlobalScope = dynamicDowncast<WorkerGlobalScope>(*context);
+    for (auto& message : messages) {
+        // close() in Worker onmessage handler should prevent next message from dispatching.
+        if (workerGlobalScope && workerGlobalScope->isClosing())
+            return;
+
+        if (m_messageHandler) {
+            ASSERT(message.transferredPorts.isEmpty());
+            m_messageHandler(*downcast<JSDOMGlobalObject>(globalObject), message.message.releaseNonNull());
+            continue;
+        }
+
+        auto ports = MessagePort::entanglePorts(*context, WTF::move(message.transferredPorts));
+        auto event = MessageEvent::create(*globalObject, message.message.releaseNonNull(), { }, { }, { }, WTF::move(ports));
+        if (scope.exception()) [[unlikely]] {
+            // Currently, we assume that the only way we can get here is if we have a termination.
+            RELEASE_ASSERT(vm->hasPendingTerminationException());
+            return;
+        }
+
+        // Per specification, each MessagePort object has a task source called the port message queue.
+        queueTaskKeepingObjectAlive(*this, TaskSource::PostedMessageQueue, [event = WTF::move(event)](auto& port) {
+            port.dispatchEvent(event.event);
+        });
+    }
 }
 
 void MessagePort::drainOneLocalMessage()
