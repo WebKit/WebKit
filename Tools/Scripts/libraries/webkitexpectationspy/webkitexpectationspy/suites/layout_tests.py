@@ -25,6 +25,7 @@
 from enum import Flag, auto
 from typing import Dict, FrozenSet, Set, Optional, List, Type, Tuple
 
+from webkitexpectationspy.expectations import Expectation
 from webkitexpectationspy.suites.base import TestSuiteFormat
 from webkitexpectationspy.modifiers import ModifiersBase, LayoutTestModifiers
 
@@ -74,6 +75,7 @@ class LayoutTestSuite(TestSuiteFormat):
         'wk1', 'wk2', 'siteisolation', 'gpuprocess', 'lbse', 'webgl',
         'isolatedtree', 'wayland', 'gtk3', 'legacyapi',
     })
+    RESULTS_COVERED_BY_FAILURE = frozenset({LayoutTestStatus.TEXT, LayoutTestStatus.IMAGE_PLUS_TEXT, LayoutTestStatus.AUDIO})
 
     def __init__(
         self,
@@ -177,7 +179,7 @@ class LayoutTestSuite(TestSuiteFormat):
     def result_was_expected(self, actual_result, expected, modifiers=None):
         if actual_result in expected:
             return True
-        if actual_result in (LayoutTestStatus.TEXT, LayoutTestStatus.IMAGE_PLUS_TEXT, LayoutTestStatus.AUDIO):
+        if actual_result in self.RESULTS_COVERED_BY_FAILURE:
             if LayoutTestStatus.FAIL in expected:
                 return True
         if actual_result == LayoutTestStatus.MISSING:
@@ -187,6 +189,19 @@ class LayoutTestSuite(TestSuiteFormat):
             if modifiers and modifiers.skip:
                 return True
         return False
+
+    @property
+    def flakeable_results(self) -> FrozenSet:
+        return frozenset({
+            LayoutTestStatus.FAIL, LayoutTestStatus.CRASH, LayoutTestStatus.TIMEOUT,
+            LayoutTestStatus.IMAGE, LayoutTestStatus.TEXT, LayoutTestStatus.AUDIO, LayoutTestStatus.LEAK,
+        })
+
+    def flake_budget_for(self, actual_result, expectation: Expectation) -> Optional[float]:
+        budget = expectation.flake_budget(actual_result)
+        if budget is None and actual_result in self.RESULTS_COVERED_BY_FAILURE:
+            return expectation.flake_budget(LayoutTestStatus.FAIL)
+        return budget
 
     def remove_pixel_failures(self, expected):
         members = set()

@@ -43,6 +43,8 @@ from webkitexpectationspy.configuration import (
     ConfigurationCategory, CATEGORY_TOKENS, CATEGORY_NAMES,
     PLATFORM_TOKENS, get_token_category, _CATEGORY_ORDER,
 )
+from webkitexpectationspy.parser import ExpectationParser
+from webkitexpectationspy.suites.base import TestSuiteFormat
 
 
 @dataclass
@@ -73,11 +75,12 @@ _BUG_PREFIXES = ('webkit.org/b/', 'rdar://')
 _BUG_RE = re.compile(r'Bug\(\w+\)', re.IGNORECASE)
 
 
+def _line_has_tracked_bug(line: str) -> bool:
+    return any(prefix in line for prefix in _BUG_PREFIXES)
+
+
 def _line_has_bug_id(line: str) -> bool:
-    for prefix in _BUG_PREFIXES:
-        if prefix in line:
-            return True
-    return bool(_BUG_RE.search(line))
+    return _line_has_tracked_bug(line) or bool(_BUG_RE.search(line))
 
 
 def _line_has_inline_comment(line: str) -> bool:
@@ -331,6 +334,42 @@ class ExplicitResultsRule(LintRule):
         return warnings, fixes
 
 
+class FlakeBudgetRule(LintRule):
+    """Flag flake budgets with no webkit.org or rdar bug, a matching plain result, or Skip."""
+
+    def __init__(self, suite=None):
+        self._expectation_map = (suite or TestSuiteFormat()).expectation_map
+
+    def check(self, entries, filepath, version_tokens):
+        warnings = []
+        for entry in entries:
+            for problem in self._problems(entry):
+                warnings.append(LintWarning(filepath, entry['line_number'], 'Test "{}" {}'.format(entry['test_pattern'], problem)))
+        return warnings, []
+
+    def _problems(self, entry):
+        flaky_results = []
+        plain_results = set()
+        for token in entry['expectations']:
+            match = ExpectationParser.FLAKY_PATTERN.match(token)
+            if match:
+                flaky_results.append((match.group(1), self._expectation_map.get(match.group(1).lower())))
+            elif token.lower() in self._expectation_map:
+                plain_results.add(self._expectation_map[token.lower()])
+        if not flaky_results:
+            return []
+
+        problems = []
+        if not _line_has_tracked_bug(entry['raw_line'].partition('#')[0]):
+            problems.append('declares a flake budget without a webkit.org/b/ or rdar:// bug')
+        for name, result in flaky_results:
+            if result in plain_results:
+                problems.append('expects {} and also declares a flake budget for it'.format(name))
+        if any(token.lower() == 'skip' for token in entry['expectations']):
+            problems.append('is skipped, so its flake budget never applies')
+        return problems
+
+
 def _make_reorder_fix(entry, version_tokens):
     config_tokens = entry['config_tokens']
     if not config_tokens:
@@ -420,7 +459,7 @@ class ExpectationsLinter:
         self._parsed_entries = []
         self._warnings = []
         self._fixes = []
-        self._rules = rules or (_DEFAULT_RULES + [ExplicitResultsRule()] if suite and suite.requires_results else _DEFAULT_RULES)
+        self._rules = rules or _DEFAULT_RULES + [FlakeBudgetRule(suite)] + ([ExplicitResultsRule()] if suite and suite.requires_results else [])
 
     def lint(self):
         self._parse_all_lines()

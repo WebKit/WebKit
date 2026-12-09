@@ -83,7 +83,7 @@ def _token_match(body: str, token: str) -> Optional[re.Match]:
 
 
 def _is_modifier(token: str, modifiers: set[str]) -> bool:
-    return token.lower() in modifiers or bool(ExpectationParser.SLOW_TIMEOUT_PATTERN.match(token))
+    return token.lower() in modifiers or bool(ExpectationParser.SLOW_TIMEOUT_PATTERN.match(token) or ExpectationParser.FLAKY_PATTERN.match(token))
 
 
 def _blank_lines_left_doubled(lines: list[str], removed: set[int]) -> set[int]:

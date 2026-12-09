@@ -27,13 +27,21 @@ rather than what outcomes to expect.
 """
 
 from dataclasses import dataclass
-from typing import Optional
+from enum import Flag
+from typing import Optional, Tuple
+
+
+@dataclass(frozen=True)
+class FlakeBudget:
+    result: Flag
+    percent: float
 
 
 @dataclass(frozen=True)
 class ModifiersBase:
     skip: bool = False
     slow: Optional[float] = None
+    flake_budgets: Tuple[FlakeBudget, ...] = ()
 
 
 @dataclass(frozen=True)
