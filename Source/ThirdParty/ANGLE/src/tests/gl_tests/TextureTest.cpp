@@ -29666,6 +29666,326 @@ ANGLE_INSTANTIATE_TEST(TextureSizeLimitTest,
                            .disable(Feature::RoundUp3dTextureSizeToPOTForLimit)
                            .enable(Feature::VirtualizeBaseLevelAndMipchain));
 
+// The upload functions that take data from a pixel unpack buffer.
+enum class PixelUnpackBufferUpload
+{
+    TexImage2D,
+    TexSubImage2D,
+    TexImage3D,
+    TexSubImage3D,
+};
+
+using PixelUnpackBufferOffsetTestParams =
+    std::tuple<angle::PlatformParameters, PixelUnpackBufferUpload, GLintptr>;
+
+std::string PixelUnpackBufferOffsetTestPrint(
+    const ::testing::TestParamInfo<PixelUnpackBufferOffsetTestParams> &info)
+{
+    std::ostringstream out;
+    out << std::get<0>(info.param) << "__";
+    switch (std::get<1>(info.param))
+    {
+        case PixelUnpackBufferUpload::TexImage2D:
+            out << "TexImage2D";
+            break;
+        case PixelUnpackBufferUpload::TexSubImage2D:
+            out << "TexSubImage2D";
+            break;
+        case PixelUnpackBufferUpload::TexImage3D:
+            out << "TexImage3D";
+            break;
+        case PixelUnpackBufferUpload::TexSubImage3D:
+            out << "TexSubImage3D";
+            break;
+    }
+    out << "_Offset" << std::get<2>(info.param);
+    return out.str();
+}
+
+class PixelUnpackBufferOffsetTest : public ANGLETest<PixelUnpackBufferOffsetTestParams>
+{
+  protected:
+    static constexpr GLsizei kWidth  = 3;
+    static constexpr GLsizei kHeight = 2;
+
+    // The value of a texel of a GL_DEPTH32F_STENCIL8 texture.
+    struct DepthStencil
+    {
+        float depth;
+        GLuint stencil;
+    };
+
+    // Returns count texels with distinct values: depths from firstDepth up in steps of 1/64, and
+    // stencils from firstStencil up in steps of 1.
+    static std::vector<DepthStencil> MakeTexels(size_t count, float firstDepth, GLuint firstStencil)
+    {
+        std::vector<DepthStencil> texels;
+        for (size_t i = 0; i < count; ++i)
+        {
+            texels.push_back({firstDepth + static_cast<float>(i) / 64.0f,
+                              firstStencil + static_cast<GLuint>(i)});
+        }
+        return texels;
+    }
+
+    // Appends the texels in the layout of type GL_FLOAT_32_UNSIGNED_INT_24_8_REV: a 32 bit float
+    // depth, and a 32 bit word with the stencil in its 8 least significant bits. The other 24 bits
+    // of the word are unused, and hold a pattern that isn't zero.
+    static void AppendTexels(const std::vector<DepthStencil> &texels, std::vector<uint8_t> *data)
+    {
+        for (const DepthStencil &texel : texels)
+        {
+            const uint32_t stencilWord = 0xC3A5E100u | texel.stencil;
+            const size_t end           = data->size();
+            data->resize(end + 8);
+            memcpy(data->data() + end, &texel.depth, 4);
+            memcpy(data->data() + end + 4, &stencilWord, 4);
+        }
+    }
+
+    // The color that a draw writes to the texels whose stencil is the stencil of the texel at
+    // index texelIndex of a layer.
+    static GLColor StencilColor(GLsizei texelIndex)
+    {
+        return GLColor(static_cast<GLubyte>(0x10 + 0x28 * texelIndex),
+                       static_cast<GLubyte>(0xF0 - 0x28 * texelIndex), 0x80, 0xFF);
+    }
+
+    // Expects the texels of the layers of the GL_DEPTH32F_STENCIL8 texture to have the depths and
+    // the stencils of expected, which holds the texels of each layer in turn, each layer row by row
+    // from the bottom.
+    void expectTexels(GLenum target,
+                      GLuint texture,
+                      GLsizei layers,
+                      const std::vector<DepthStencil> &expected)
+    {
+        const bool isArray = target == GL_TEXTURE_2D_ARRAY;
+        ASSERT_EQ(expected.size(), static_cast<size_t>(kWidth * kHeight * layers));
+
+        // OpenGL ES 3.0 section 3.8.12: sampling a texture of base internal format
+        // GL_DEPTH_STENCIL returns its depth. The shader writes the bits of the depth to an
+        // unsigned integer color buffer, from which glReadPixels returns them exactly.
+        constexpr char kDepthFS[]      = R"(#version 300 es
+precision highp float;
+uniform highp sampler2D tex;
+out highp uvec4 color;
+void main()
+{
+    color = uvec4(floatBitsToUint(texelFetch(tex, ivec2(gl_FragCoord.xy), 0).x), 0u, 0u, 1u);
+})";
+        constexpr char kDepthArrayFS[] = R"(#version 300 es
+precision highp float;
+uniform highp sampler2DArray tex;
+uniform int layer;
+out highp uvec4 color;
+void main()
+{
+    color = uvec4(floatBitsToUint(texelFetch(tex, ivec3(ivec2(gl_FragCoord.xy), layer), 0).x),
+                  0u, 0u, 1u);
+})";
+        ANGLE_GL_PROGRAM(depthProgram, essl3_shaders::vs::Simple(),
+                         isArray ? kDepthArrayFS : kDepthFS);
+        glUseProgram(depthProgram);
+        glUniform1i(glGetUniformLocation(depthProgram, "tex"), 0);
+        const GLint layerLocation = glGetUniformLocation(depthProgram, "layer");
+
+        GLTexture depthBits;
+        glBindTexture(GL_TEXTURE_2D, depthBits);
+        glTexStorage2D(GL_TEXTURE_2D, 1, GL_R32UI, kWidth, kHeight);
+        GLFramebuffer depthFramebuffer;
+        glBindFramebuffer(GL_FRAMEBUFFER, depthFramebuffer);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, depthBits, 0);
+        ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(target, texture);
+        glTexParameteri(target, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(target, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glViewport(0, 0, kWidth, kHeight);
+        for (GLsizei layer = 0; layer < layers; ++layer)
+        {
+            if (isArray)
+            {
+                glUniform1i(layerLocation, layer);
+            }
+            drawQuad(depthProgram, essl3_shaders::PositionAttrib(), 0.5f);
+            std::vector<GLuint> pixels(kWidth * kHeight * 4);
+            glReadPixels(0, 0, kWidth, kHeight, GL_RGBA_INTEGER, GL_UNSIGNED_INT, pixels.data());
+            ASSERT_GL_NO_ERROR();
+            for (GLsizei y = 0; y < kHeight; ++y)
+            {
+                for (GLsizei x = 0; x < kWidth; ++x)
+                {
+                    const float expectedDepth = expected[(layer * kHeight + y) * kWidth + x].depth;
+                    const GLuint depth        = pixels[(y * kWidth + x) * 4];
+                    EXPECT_EQ(gl::bitCast<GLuint>(expectedDepth), depth)
+                        << "depth " << expectedDepth << " expected, " << gl::bitCast<float>(depth)
+                        << " found at texel (" << x << ", " << y << ", " << layer << ")";
+                }
+            }
+        }
+
+        // Each draw passes the stencil test at the texels whose stencil is that of one texel of the
+        // layer, and writes a color of its own, so that each texel shows the stencil it matched.
+        ANGLE_GL_PROGRAM(colorProgram, essl1_shaders::vs::Simple(),
+                         essl1_shaders::fs::UniformColor());
+        const GLint colorLocation =
+            glGetUniformLocation(colorProgram, essl1_shaders::ColorUniform());
+
+        GLTexture color;
+        glBindTexture(GL_TEXTURE_2D, color);
+        glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, kWidth, kHeight);
+        GLFramebuffer stencilFramebuffer;
+        glBindFramebuffer(GL_FRAMEBUFFER, stencilFramebuffer);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, color, 0);
+
+        glEnable(GL_STENCIL_TEST);
+        glStencilOp(GL_KEEP, GL_KEEP, GL_KEEP);
+        glClearColor(0, 0, 0, 0);
+        for (GLsizei layer = 0; layer < layers; ++layer)
+        {
+            if (isArray)
+            {
+                glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, texture, 0,
+                                          layer);
+            }
+            else
+            {
+                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_TEXTURE_2D,
+                                       texture, 0);
+            }
+            ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+            glClear(GL_COLOR_BUFFER_BIT);
+            const DepthStencil *layerTexels = &expected[layer * kWidth * kHeight];
+            for (GLsizei i = 0; i < kWidth * kHeight; ++i)
+            {
+                glStencilFunc(GL_EQUAL, layerTexels[i].stencil, 0xFF);
+                glUseProgram(colorProgram);
+                glUniform4fv(colorLocation, 1, StencilColor(i).toNormalizedVector().data());
+                drawQuad(colorProgram, essl1_shaders::PositionAttrib(), 0.5f);
+            }
+            ASSERT_GL_NO_ERROR();
+            for (GLsizei y = 0; y < kHeight; ++y)
+            {
+                for (GLsizei x = 0; x < kWidth; ++x)
+                {
+                    EXPECT_PIXEL_COLOR_EQ(x, y, StencilColor(y * kWidth + x))
+                        << "stencil " << layerTexels[y * kWidth + x].stencil
+                        << " expected at texel (" << x << ", " << y << ", " << layer << ")";
+                }
+            }
+        }
+        glDisable(GL_STENCIL_TEST);
+    }
+};
+
+// Tests that uploads from a pixel unpack buffer with type GL_FLOAT_32_UNSIGNED_INT_24_8_REV take
+// the data at an offset that is a multiple of 4, and generate GL_INVALID_OPERATION for other
+// offsets. OpenGL ES 3.0 section 3.7.2.1 requires an offset that is evenly divisible by the size of
+// the GL data type of the type, or by 4 for this type, which has none, although a pixel of it
+// takes 8 bytes. The test checks the depth and the stencil of each texel after the upload: those of
+// the data at the offset after an upload that succeeds, and those from before the upload after one
+// that fails.
+TEST_P(PixelUnpackBufferOffsetTest, Float32UnsignedInt248Rev)
+{
+    const PixelUnpackBufferUpload upload = std::get<1>(GetParam());
+    const GLintptr offset                = std::get<2>(GetParam());
+    const bool is3D                      = upload == PixelUnpackBufferUpload::TexImage3D ||
+                                           upload == PixelUnpackBufferUpload::TexSubImage3D;
+    const GLenum target                  = is3D ? GL_TEXTURE_2D_ARRAY : GL_TEXTURE_2D;
+    const GLsizei layers                 = is3D ? 2 : 1;
+    const size_t texelCount              = kWidth * kHeight * layers;
+
+    // The texture before the upload, the data of the upload and the bytes around the data have
+    // values of their own, so that each texel shows where it was written from.
+    const std::vector<DepthStencil> initialTexels = MakeTexels(texelCount, 0.75f, 0x81);
+    const std::vector<DepthStencil> uploadTexels  = MakeTexels(texelCount, 0.25f, 0x41);
+    const std::vector<DepthStencil> decoyTexels   = MakeTexels(2, 0.5f, 0x21);
+
+    std::vector<uint8_t> initialData;
+    AppendTexels(initialTexels, &initialData);
+    GLTexture texture;
+    glBindTexture(target, texture);
+    switch (upload)
+    {
+        case PixelUnpackBufferUpload::TexImage2D:
+            glTexImage2D(target, 0, GL_DEPTH32F_STENCIL8, kWidth, kHeight, 0, GL_DEPTH_STENCIL,
+                         GL_FLOAT_32_UNSIGNED_INT_24_8_REV, initialData.data());
+            break;
+        case PixelUnpackBufferUpload::TexSubImage2D:
+            glTexStorage2D(target, 1, GL_DEPTH32F_STENCIL8, kWidth, kHeight);
+            glTexSubImage2D(target, 0, 0, 0, kWidth, kHeight, GL_DEPTH_STENCIL,
+                            GL_FLOAT_32_UNSIGNED_INT_24_8_REV, initialData.data());
+            break;
+        case PixelUnpackBufferUpload::TexImage3D:
+            glTexImage3D(target, 0, GL_DEPTH32F_STENCIL8, kWidth, kHeight, layers, 0,
+                         GL_DEPTH_STENCIL, GL_FLOAT_32_UNSIGNED_INT_24_8_REV, initialData.data());
+            break;
+        case PixelUnpackBufferUpload::TexSubImage3D:
+            glTexStorage3D(target, 1, GL_DEPTH32F_STENCIL8, kWidth, kHeight, layers);
+            glTexSubImage3D(target, 0, 0, 0, 0, kWidth, kHeight, layers, GL_DEPTH_STENCIL,
+                            GL_FLOAT_32_UNSIGNED_INT_24_8_REV, initialData.data());
+            break;
+    }
+    ASSERT_GL_NO_ERROR();
+
+    // The bytes before the offset hold the start of decoy texels, which an upload that ignores the
+    // offset, or that rounds it to a multiple of the size of a texel, reads first. The decoy texels
+    // after the data are what an upload that applies the offset twice reads last.
+    ASSERT_LE(static_cast<size_t>(offset), decoyTexels.size() * 8);
+    std::vector<uint8_t> unpackData;
+    AppendTexels(decoyTexels, &unpackData);
+    unpackData.resize(offset);
+    AppendTexels(uploadTexels, &unpackData);
+    AppendTexels(decoyTexels, &unpackData);
+
+    GLBuffer unpackBuffer;
+    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, unpackBuffer);
+    glBufferData(GL_PIXEL_UNPACK_BUFFER, unpackData.size(), unpackData.data(), GL_STATIC_DRAW);
+    const void *pixels = reinterpret_cast<const void *>(offset);
+    switch (upload)
+    {
+        case PixelUnpackBufferUpload::TexImage2D:
+            glTexImage2D(target, 0, GL_DEPTH32F_STENCIL8, kWidth, kHeight, 0, GL_DEPTH_STENCIL,
+                         GL_FLOAT_32_UNSIGNED_INT_24_8_REV, pixels);
+            break;
+        case PixelUnpackBufferUpload::TexSubImage2D:
+            glTexSubImage2D(target, 0, 0, 0, kWidth, kHeight, GL_DEPTH_STENCIL,
+                            GL_FLOAT_32_UNSIGNED_INT_24_8_REV, pixels);
+            break;
+        case PixelUnpackBufferUpload::TexImage3D:
+            glTexImage3D(target, 0, GL_DEPTH32F_STENCIL8, kWidth, kHeight, layers, 0,
+                         GL_DEPTH_STENCIL, GL_FLOAT_32_UNSIGNED_INT_24_8_REV, pixels);
+            break;
+        case PixelUnpackBufferUpload::TexSubImage3D:
+            glTexSubImage3D(target, 0, 0, 0, 0, kWidth, kHeight, layers, GL_DEPTH_STENCIL,
+                            GL_FLOAT_32_UNSIGNED_INT_24_8_REV, pixels);
+            break;
+    }
+    const bool uploads = offset % 4 == 0;
+    if (uploads)
+    {
+        EXPECT_GL_NO_ERROR();
+    }
+    else
+    {
+        EXPECT_GL_ERROR(GL_INVALID_OPERATION);
+    }
+    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+
+    expectTexels(target, texture, layers, uploads ? uploadTexels : initialTexels);
+}
+
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(PixelUnpackBufferOffsetTest);
+ANGLE_INSTANTIATE_TEST_COMBINE_2(PixelUnpackBufferOffsetTest,
+                                 PixelUnpackBufferOffsetTestPrint,
+                                 testing::Values(PixelUnpackBufferUpload::TexImage2D,
+                                                 PixelUnpackBufferUpload::TexSubImage2D,
+                                                 PixelUnpackBufferUpload::TexImage3D,
+                                                 PixelUnpackBufferUpload::TexSubImage3D),
+                                 testing::Values(GLintptr{2}, GLintptr{4}, GLintptr{12}),
+                                 ANGLE_ALL_TEST_PLATFORMS_ES3);
+
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(Texture3DSizeLimitPOTRoundUpTest);
 ANGLE_INSTANTIATE_TEST(Texture3DSizeLimitPOTRoundUpTest,
                        ES3_OPENGL()

@@ -1285,12 +1285,15 @@ bool ValidImageDataSize(const Context *context,
         }
 
         // ...data is not evenly divisible into the number of bytes needed to store in memory a
-        // datum indicated by type.
+        // datum indicated by type, or by 4 for GL_FLOAT_32_UNSIGNED_INT_24_8_REV, which has no
+        // corresponding GL data type (OpenGL ES 3.0 section 3.7.2.1).
         {
-            size_t offset            = reinterpret_cast<size_t>(pixels);
-            size_t dataBytesPerPixel = static_cast<size_t>(GetTypeInfo(type).bytes);
+            size_t offset        = reinterpret_cast<size_t>(pixels);
+            size_t dataTypeBytes = type == GL_FLOAT_32_UNSIGNED_INT_24_8_REV
+                                       ? 4
+                                       : static_cast<size_t>(GetTypeInfo(type).bytes);
 
-            if ((offset % dataBytesPerPixel) != 0)
+            if ((offset % dataTypeBytes) != 0)
             {
                 ANGLE_VALIDATION_ERROR(GL_INVALID_OPERATION, kDataTypeNotAligned);
                 return false;
