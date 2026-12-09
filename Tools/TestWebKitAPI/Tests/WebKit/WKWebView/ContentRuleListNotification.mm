@@ -333,6 +333,7 @@ TEST(ContentRuleList, ResourceTypes)
     auto configuration = [[WKWebViewConfiguration new] autorelease];
     [configuration setURLSchemeHandler:handler forURLScheme:@"test"];
     configuration.websiteDataStore = [WKWebsiteDataStore nonPersistentDataStore];
+    configuration.preferences.fraudulentWebsiteWarningEnabled = NO;
     auto webView = [[[WKWebView alloc] initWithFrame:CGRectZero configuration:configuration] autorelease];
 
     auto listWithResourceType = [] (const char* type) {
