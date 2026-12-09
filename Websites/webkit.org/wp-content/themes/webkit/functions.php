@@ -220,6 +220,20 @@ function before_the_title() {
         echo wp_make_content_images_responsive($post->post_title_img);
 }
 
+// Rest API access control protections
+add_action('rest_api_init', function () {
+    remove_filter('rest_pre_serve_request', 'rest_send_cors_headers');
+
+    add_filter('rest_pre_serve_request', function ($value) {
+        header('Access-Control-Allow-Origin: *');
+        header('Access-Control-Allow-Methods: GET, HEAD, OPTIONS');
+        header('Access-Control-Allow-Headers: Content-Type');
+        header('Access-Control-Expose-Headers: X-WP-Total, X-WP-TotalPages, Link');
+        // Deliberately no Access-Control-Allow-Credentials.
+        return $value;
+    });
+}, 15);
+
 // Hide category 41: Legacy from archives
 add_filter('pre_get_posts', function ($query) {
     if ( $query->is_home() )
