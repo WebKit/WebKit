@@ -464,6 +464,13 @@ typedef void(^PKCanMakePaymentsCompletion)(BOOL isValid, NSError *);
 #endif
 #endif // HAVE(PASSKIT_DELEGATED_WEB_CHECKOUT)
 
+#if ENABLE(APPLE_PAY_REFERENCE_SESSION)
+// FIXME: <rdar://194653614> (Remove PKPaymentRequest referenceMerchantSessionData staging code from WebKit)
+@interface PKPaymentRequest (ReferenceMerchantSessionData)
+@property (nonatomic, copy, nullable) NSString *referenceMerchantSessionData;
+@end
+#endif
+
 NS_ASSUME_NONNULL_END
 
 #define PAL_PASSKIT_SPI_GUARD_AGAINST_INDIRECT_INCLUSION

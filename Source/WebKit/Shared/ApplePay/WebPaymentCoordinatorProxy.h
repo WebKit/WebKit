@@ -194,6 +194,7 @@ private:
 #if ENABLE(APPLE_PAY_REFERENCE_SESSION)
     void prepareReferenceSession(const WebCore::ApplePayReferenceRequest&, bool shouldDiscloseCapability, CompletionHandler<void(std::optional<String>&&)>&&);
     void platformPrepareReferenceSession(const WebCore::ApplePayReferenceRequest&, bool shouldDiscloseCapability, CompletionHandler<void(std::optional<String>&&)>&&);
+    bool hostAppHasWebBrowserEntitlement() const;
 #endif
 
     NODELETE bool canBegin() const;

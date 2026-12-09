@@ -686,6 +686,14 @@ selectors = [
 ]
 requires = ["HAVE_PASSKIT_PAYMENT_SERVICES_MERCHANT_URL_IS_DELEGATED"]
 
+[[staging]]
+request = "rdar://194653802"
+cleanup = "rdar://194653614"
+selectors = [
+    { name = "setReferenceMerchantSessionData:", class = "PKPaymentRequest" },
+]
+requires = ["ENABLE_APPLE_PAY_REFERENCE_SESSION"]
+
 [[not-web-essential]]
 request = "rdar://193747999"
 selectors = [

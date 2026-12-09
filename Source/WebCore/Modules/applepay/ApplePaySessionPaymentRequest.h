@@ -194,6 +194,11 @@ public:
     void setUsesDelegateValidation(bool usesDelegateValidation) { m_usesDelegateValidation = usesDelegateValidation; }
 #endif
 
+#if ENABLE(APPLE_PAY_REFERENCE_SESSION)
+    const String& referenceMerchantSession() const LIFETIME_BOUND { return m_referenceMerchantSession; }
+    void setReferenceMerchantSession(String&& referenceMerchantSession) { m_referenceMerchantSession = WTF::move(referenceMerchantSession); }
+#endif
+
     ApplePaySessionPaymentRequest(String&& countryCode
         , String&& currencyCode
         , ContactFields&& requiredBillingContactFields
@@ -245,6 +250,9 @@ public:
 #endif
 #if ENABLE(APPLE_PAY_DELEGATED_WEB_CHECKOUT)
         , bool usesDelegateValidation
+#endif
+#if ENABLE(APPLE_PAY_REFERENCE_SESSION)
+        , String&& referenceMerchantSession
 #endif
         )
             : m_countryCode(WTF::move(countryCode))
@@ -298,6 +306,9 @@ public:
 #endif
 #if ENABLE(APPLE_PAY_DELEGATED_WEB_CHECKOUT)
             , m_usesDelegateValidation(usesDelegateValidation)
+#endif
+#if ENABLE(APPLE_PAY_REFERENCE_SESSION)
+            , m_referenceMerchantSession(WTF::move(referenceMerchantSession))
 #endif
             { }
 
@@ -374,6 +385,10 @@ private:
 
 #if ENABLE(APPLE_PAY_DELEGATED_WEB_CHECKOUT)
     bool m_usesDelegateValidation { false };
+#endif
+
+#if ENABLE(APPLE_PAY_REFERENCE_SESSION)
+    String m_referenceMerchantSession;
 #endif
 };
 
