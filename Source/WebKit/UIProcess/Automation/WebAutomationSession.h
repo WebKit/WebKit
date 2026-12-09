@@ -225,7 +225,7 @@ public:
     // Returns false for a same-document navigation that is not reported because another report follows it, which
     // should then be the one to complete pending navigation commands.
     bool sameDocumentNavigationOccurredForFrame(const WebFrameProxy&, SameDocumentNavigationType, std::optional<WebCore::NavigationIdentifier>, const URL& previousURL);
-    void emitContextCreatedEvent(const WebPageProxy&);
+    void contextCreatedForPage(WebPageProxy&);
     void didCreateFrame(const WebFrameProxy&);
     void willDestroyFrame(const WebFrameProxy&);
     void webProcessDidTerminate(WebCore::ProcessIdentifier);
@@ -482,7 +482,6 @@ private:
     void hideWindowForPage(WebPageProxy&, WTF::CompletionHandler<void()>&&);
 
 #if ENABLE(WEBDRIVER_BIDI)
-    void recursivelyEmitContextCreatedEvent(const FrameTreeNodeData&, std::optional<String>&& parentContext);
     WebPageProxy* getOpenerPage(const WebPageProxy&);
     std::pair<String, String> getClientWindowAndUserContext(const WebPageProxy&);
 #endif
@@ -639,6 +638,8 @@ private:
     HashMap<WebPageProxyIdentifier, String> m_webPageHandleMap;
     HashMap<String, WebPageProxyIdentifier> m_handleWebPageMap;
     HashMap<WebPageProxyIdentifier, String> m_webPageClientWindowHandleMap;
+    // The pages reported in browsingContext.contextCreated, with the context of each one's original opener, or a null String.
+    HashMap<WebPageProxyIdentifier, String> m_originalOpenerHandlesOfReportedPages;
     HashMap<String, WebPageProxyIdentifier> m_clientWindowHandleWebPageMap;
 
     HashMap<WebCore::FrameIdentifier, String> m_webFrameHandleMap;

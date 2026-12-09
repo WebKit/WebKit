@@ -548,6 +548,15 @@ static const URL& activeOrInitialURL(WebPageProxy& page)
     return activeURL.isEmpty() ? aboutBlankURL() : activeURL;
 }
 
+#if ENABLE(WEBDRIVER_BIDI)
+// A frame has no URL either until it commits its first load.
+static const URL& currentOrInitialURL(const WebFrameProxy& frame)
+{
+    auto& url = frame.url();
+    return url.isEmpty() ? aboutBlankURL() : url;
+}
+#endif
+
 String WebAutomationSession::clientWindowHandleForPage(const WebPageProxy& page)
 {
     auto addResult = m_webPageClientWindowHandleMap.ensure(page.identifier(), [] {
@@ -760,6 +769,7 @@ void WebAutomationSession::createBrowsingContext(std::optional<Inspector::Protoc
 #if ENABLE(WEBDRIVER_BIDI)
         Ref process = protectedPage->legacyMainFrameProcess();
         process->send(Messages::WebAutomationSessionProxy::EnsureRealmForInitialEmptyDocument(protectedPage->webPageIDInMainFrameProcess()), 0);
+        protectedThis->contextCreatedForPage(*protectedPage);
 #endif
         callback({ { protectedThis->handleForWebPageProxy(*protectedPage), toProtocol(protectedThis->m_client->currentPresentationOfPage(protectedThis.get(), *protectedPage)) } });
     });
@@ -1954,7 +1964,7 @@ void WebAutomationSession::didCreatePage(WebPageProxy& page)
     m_bidiProcessor->browserAgent().didCreatePage(page);
     m_bidiProcessor->emulationAgent().didCreatePage(page);
     m_bidiProcessor->networkAgent().didCreatePage(page);
-    emitContextCreatedEvent(page);
+    contextCreatedForPage(page);
 }
 
 void WebAutomationSession::navigationStartedForFrame(const WebFrameProxy& frame, std::optional<WebCore::NavigationIdentifier> navigationID)
@@ -2150,18 +2160,38 @@ bool WebAutomationSession::reportSameDocumentNavigationForFrame(const WebFramePr
     return true;
 }
 
-void WebAutomationSession::emitContextCreatedEvent(const WebPageProxy& page)
+static Inspector::Nullable<String> handleOrNull(const String& handle)
 {
-    if (RefPtr mutablePage = WebProcessProxy::webPage(page.identifier())) {
-        mutablePage->getAllFrames([this, protectedThis = Ref { *this }, pageID = page.identifier()](std::optional<FrameTreeNodeData>&& tree) {
-            RefPtr page = WebProcessProxy::webPage(pageID);
-            if (!page)
-                return;
+    if (handle.isNull())
+        return Inspector::NullTag { };
+    return handle;
+}
 
-            if (tree)
-                recursivelyEmitContextCreatedEvent(*tree, std::nullopt);
-        });
-    }
+void WebAutomationSession::contextCreatedForPage(WebPageProxy& page)
+{
+    // A page is reported when WebPageProxy is created under automation, or when browsingContext.create answers with
+    // a page that the embedder created earlier, such as MiniBrowser's initial view.
+    if (m_originalOpenerHandlesOfReportedPages.contains(page.identifier()))
+        return;
+
+    // BidiBrowserAgent::didCreatePage() asks the client to close a page created in a user context that is being
+    // removed. If the client already has, the page was reported destroyed.
+    if (page.isClosed())
+        return;
+
+    // The page has no main frame yet when it's created, so there is no frame tree to walk. A new top-level context has
+    // no parent and no children, so the event only needs the page's handle, opener and window, and it goes out before
+    // browsingContext.create answers, as the spec requires.
+    auto contextHandle = handleForWebPageProxy(page);
+    String originalOpenerHandle;
+    if (RefPtr openerPage = getOpenerPage(page))
+        originalOpenerHandle = handleForWebPageProxy(*openerPage);
+    m_originalOpenerHandlesOfReportedPages.add(page.identifier(), originalOpenerHandle);
+    auto [clientWindow, userContext] = getClientWindowAndUserContext(page);
+
+    m_bidiProcessor->emitEventIfEnabled(BidiEventNames::BrowsingContext::ContextCreated, { contextHandle }, [&] {
+        m_bidiProcessor->browsingContextDomainNotifier().contextCreated(contextHandle, activeOrInitialURL(page).string(), handleOrNull(originalOpenerHandle), Inspector::Nullable<String> { Inspector::NullTag { } }, Inspector::NullTag { }, clientWindow, userContext);
+    });
 }
 
 std::pair<String, String> WebAutomationSession::getClientWindowAndUserContext(const WebPageProxy& page)
@@ -2204,8 +2234,8 @@ void WebAutomationSession::webProcessDidTerminate(WebCore::ProcessIdentifier pro
 void WebAutomationSession::contextCreatedForFrame(const WebFrameProxy& frame)
 {
     auto frameHandle = effectiveHandleForWebFrameProxy(frame);
-    auto url = frame.url().string();
-    String parentHandle = "null"_s;
+    auto url = currentOrInitialURL(frame).string();
+    Inspector::Nullable<String> parentHandle = Inspector::NullTag { };
     if (RefPtr parentFrame = frame.parentFrame())
         parentHandle = effectiveHandleForWebFrameProxy(*parentFrame);
 
@@ -2220,59 +2250,18 @@ void WebAutomationSession::contextCreatedForFrame(const WebFrameProxy& frame)
     }
 
     m_bidiProcessor->emitEventIfEnabled(BidiEventNames::BrowsingContext::ContextCreated, bidiSubscriptionScopeForFrame(frame), [&] {
-        m_bidiProcessor->browsingContextDomainNotifier().contextCreated(frameHandle, url, "null"_s, parentHandle, JSON::ArrayOf<Inspector::Protocol::BidiBrowsingContext::Info>::create(), clientWindow, userContext);
+        m_bidiProcessor->browsingContextDomainNotifier().contextCreated(frameHandle, url, Inspector::NullTag { }, WTF::move(parentHandle), Inspector::NullTag { }, clientWindow, userContext);
     });
-}
-
-void WebAutomationSession::recursivelyEmitContextCreatedEvent(const FrameTreeNodeData& tree, std::optional<String>&& parentContext)
-{
-    RefPtr frame = WebFrameProxy::webFrame(tree.info.frameID);
-    if (!frame)
-        return;
-
-    RefPtr page = frame->page();
-    if (!page)
-        return;
-
-    String contextHandle;
-    String originalOpenerHandle = "null"_s;
-
-    if (frame->isMainFrame()) {
-        contextHandle = handleForWebPageProxy(*page);
-        if (RefPtr openerPage = this->getOpenerPage(*page))
-            originalOpenerHandle = handleForWebPageProxy(*openerPage);
-    } else
-        contextHandle = handleForWebFrameID(tree.info.frameID);
-
-    String url = frame->url().string();
-    auto [clientWindow, userContext] = getClientWindowAndUserContext(*page);
-    auto children = JSON::ArrayOf<Inspector::Protocol::BidiBrowsingContext::Info>::create();
-    // FIXME: Use JSON null instead of string "null" when Inspector::Protocol supports RefPtr<String> or std::optional<String>
-    String parentContextHandle = parentContext.value_or("null"_s);
-
-    m_bidiProcessor->emitEventIfEnabled(BidiEventNames::BrowsingContext::ContextCreated, bidiSubscriptionScopeForFrame(*frame), [&] {
-        m_bidiProcessor->browsingContextDomainNotifier().contextCreated(contextHandle, url, originalOpenerHandle, parentContextHandle, WTF::move(children), clientWindow, userContext);
-    });
-
-    for (const auto& child : borrow(tree.children))
-        recursivelyEmitContextCreatedEvent(child, contextHandle);
 }
 
 void WebAutomationSession::contextDestroyedForPage(const WebPageProxy& page)
 {
     auto contextHandle = handleForWebPageProxy(page);
     auto url = page.currentURL();
-
-    String parentContext = "null"_s;
-    if (RefPtr mainFrame = page.mainFrame()) {
-        if (RefPtr parentFrame = mainFrame->parentFrame())
-            parentContext = effectiveHandleForWebFrameProxy(*parentFrame);
-    }
-
-    String originalOpenerHandle = "null"_s;
-    if (RefPtr openerPage = this->getOpenerPage(page))
-        originalOpenerHandle = handleForWebPageProxy(*openerPage);
-
+    if (url.isEmpty())
+        url = aboutBlankURL().string();
+    // The original opener may have closed already.
+    auto originalOpener = handleOrNull(m_originalOpenerHandlesOfReportedPages.take(page.identifier()));
     auto [clientWindow, userContext] = getClientWindowAndUserContext(page);
 
     // Ensure the active realm is destroyed even if the WebProcess terminates first.
@@ -2281,7 +2270,7 @@ void WebAutomationSession::contextDestroyedForPage(const WebPageProxy& page)
         m_bidiProcessor->scriptAgent().notifyRealmDestroyedFromBrowsingContext(*realmID, contextHandle);
 
     m_bidiProcessor->emitEventIfEnabled(BidiEventNames::BrowsingContext::ContextDestroyed, { handleForWebPageProxy(page) }, [&] {
-        m_bidiProcessor->browsingContextDomainNotifier().contextDestroyed(contextHandle, url, originalOpenerHandle, parentContext, JSON::ArrayOf<Inspector::Protocol::BidiBrowsingContext::Info>::create(), clientWindow, userContext);
+        m_bidiProcessor->browsingContextDomainNotifier().contextDestroyed(contextHandle, url, WTF::move(originalOpener), Inspector::Nullable<String> { Inspector::NullTag { } }, JSON::ArrayOf<Inspector::Protocol::BidiBrowsingContext::Info>::create(), clientWindow, userContext);
     });
 
     m_handleWebPageMap.remove(contextHandle);
@@ -2292,8 +2281,8 @@ void WebAutomationSession::contextDestroyedForPage(const WebPageProxy& page)
 void WebAutomationSession::contextDestroyedForFrame(const WebFrameProxy& frame)
 {
     auto contextHandle = effectiveHandleForWebFrameProxy(frame);
-    auto url = frame.url().string();
-    String parentHandle = "null"_s;
+    auto url = currentOrInitialURL(frame).string();
+    Inspector::Nullable<String> parentHandle = Inspector::NullTag { };
     if (RefPtr parentFrame = frame.parentFrame())
         parentHandle = effectiveHandleForWebFrameProxy(*parentFrame);
 
@@ -2307,7 +2296,7 @@ void WebAutomationSession::contextDestroyedForFrame(const WebFrameProxy& frame)
     }
 
     m_bidiProcessor->emitEventIfEnabled(BidiEventNames::BrowsingContext::ContextDestroyed, bidiSubscriptionScopeForFrame(frame), [&] {
-        m_bidiProcessor->browsingContextDomainNotifier().contextDestroyed(contextHandle, url, "null"_s, parentHandle, JSON::ArrayOf<Inspector::Protocol::BidiBrowsingContext::Info>::create(), clientWindow, userContext);
+        m_bidiProcessor->browsingContextDomainNotifier().contextDestroyed(contextHandle, url, Inspector::NullTag { }, WTF::move(parentHandle), JSON::ArrayOf<Inspector::Protocol::BidiBrowsingContext::Info>::create(), clientWindow, userContext);
     });
 
     // Note: Frame handle cleanup is done by didDestroyFrame(), so we don't duplicate that here

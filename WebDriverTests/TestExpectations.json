@@ -2254,58 +2254,51 @@
     },
     "imported/w3c/webdriver/tests/bidi/browsing_context/context_created/context_created.py": {
         "subtests": {
-            "test_client_window[tab]": {
-                "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/288335"}}
-            },
-            "test_client_window[window]": {
-                "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/288335"}}
-            },
             "test_not_unsubscribed": {
                 "expected": { "all": { "status": ["PASS"]}}
             },
-            "test_new_context[tab]": {
-                "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/288335"}}
-            },
-            "test_new_context[window]": {
-                "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/288335"}}
-            },
-            "test_evaluate_window_open_without_url": {
-                "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/288335"}}
-            },
-            "test_evaluate_window_open_with_url": {
-                "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/288335"}}
-            },
-            "test_event_emitted_before_create_returns[tab]": {
-                "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/288335"}}
-            },
-            "test_event_emitted_before_create_returns[window]": {
-                "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/288335"}}
-            },
             "test_navigate_creates_iframes": {
-                "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/288335"}}
+                "expected": { "glib": { "status": ["SKIP"], "note": "Not run on GLib since contextCreated was fixed for top-level contexts"}}
             },
             "test_navigate_creates_nested_iframes": {
-                "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/288335"}}
-            },
-            "test_subscribe_to_one_context": {
-                "expected": { "glib": { "status": ["SKIP"], "bug": "webkit.org/b/288335"}}
+                "expected": { "glib": { "status": ["SKIP"], "note": "Not run on GLib since contextCreated was fixed for top-level contexts"}}
             },
             "test_new_user_context[tab]": {
-                "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/288335"}}
+                "expected": {"mac": {"status": ["FAIL"], "note": "User contexts aren't implemented on Mac"}, "glib": { "status": ["SKIP"], "note": "Not run on GLib since contextCreated was fixed for top-level contexts"}}
             },
             "test_new_user_context[window]": {
-                "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/288335"}}
-            },
-            "test_context_is_ready_after_event[tab]": {
-                "expected": {"mac": {"status": ["TIMEOUT"], "note": "Fails on Mac, not investigated yet"}, "glib": {"status": ["FAIL"], "bug": "webkit.org/b/331469"}}
-            },
-            "test_context_is_ready_after_event[window]": {
-                "expected": {"mac": {"status": ["TIMEOUT"], "note": "Fails on Mac, not investigated yet"}, "glib": {"status": ["FAIL"], "bug": "webkit.org/b/331469"}}
+                "expected": {"mac": {"status": ["FAIL"], "note": "User contexts aren't implemented on Mac"}, "glib": { "status": ["SKIP"], "note": "Not run on GLib since contextCreated was fixed for top-level contexts"}}
             }
         }
     },
     "imported/w3c/webdriver/tests/bidi/browsing_context/context_created/original_opener.py": {
-        "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/281943"}}
+        "subtests": {
+            "test_original_opener_window_open[noopener-False-same_origin-tab]": {
+                "expected": {"mac": {"status": ["FAIL"], "bug": "webkit.org/b/335015"}}
+            },
+            "test_original_opener_window_open[noopener-False-same_origin-window]": {
+                "expected": {"mac": {"status": ["FAIL"], "bug": "webkit.org/b/335015"}}
+            },
+            "test_original_opener_window_open[noopener-False-cross_origin-tab]": {
+                "expected": {"mac": {"status": ["FAIL"], "bug": "webkit.org/b/335015"}}
+            },
+            "test_original_opener_window_open[noopener-False-cross_origin-window]": {
+                "expected": {"mac": {"status": ["FAIL"], "bug": "webkit.org/b/335015"}}
+            },
+            "test_original_opener_window_open[noreferrer-False-same_origin-tab]": {
+                "expected": {"mac": {"status": ["FAIL"], "bug": "webkit.org/b/335015"}}
+            },
+            "test_original_opener_window_open[noreferrer-False-same_origin-window]": {
+                "expected": {"mac": {"status": ["FAIL"], "bug": "webkit.org/b/335015"}}
+            },
+            "test_original_opener_window_open[noreferrer-False-cross_origin-tab]": {
+                "expected": {"mac": {"status": ["FAIL"], "bug": "webkit.org/b/335015"}}
+            },
+            "test_original_opener_window_open[noreferrer-False-cross_origin-window]": {
+                "expected": {"mac": {"status": ["FAIL"], "bug": "webkit.org/b/335015"}}
+            }
+        },
+        "expected": { "glib": { "status": ["SKIP"], "bug": "webkit.org/b/281943"}}
     },
     "imported/w3c/webdriver/tests/bidi/browsing_context/context_created/subscribe_steps.py": {
         "subtests": {
@@ -2353,10 +2346,10 @@
                 "expected": {"mac": {"status": ["PASS"]}, "all": {"status": ["FAIL"], "bug": "webkit.org/b/233391", "note": "The cross-origin load fails on GTK; navigate now reports that instead of succeeding"}}
             },
             "test_new_context[tab]": {
-                "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/288336"}}
+                "expected": { "mac": { "status": ["PASS"]}, "glib": { "status": ["SKIP"], "bug": "webkit.org/b/288336"}}
             },
             "test_new_context[window]": {
-                "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/288336"}}
+                "expected": { "mac": { "status": ["PASS"]}, "glib": { "status": ["SKIP"], "bug": "webkit.org/b/288336"}}
             },
             "test_new_user_context[tab]": {
                 "expected": { "all": { "status": ["TIMEOUT"], "bug": "webkit.org/b/288336"}}
@@ -2365,10 +2358,10 @@
                 "expected": { "all": { "status": ["TIMEOUT"], "bug": "webkit.org/b/288336"}}
             },
             "test_client_window[tab]": {
-                "expected": { "all": { "status": ["TIMEOUT"], "bug": "webkit.org/b/288336"}}
+                "expected": { "mac": { "status": ["PASS"]}, "glib": { "status": ["TIMEOUT"], "bug": "webkit.org/b/288336"}}
             },
             "test_client_window[window]": {
-                "expected": { "all": { "status": ["TIMEOUT"], "bug": "webkit.org/b/288336"}}
+                "expected": { "mac": { "status": ["PASS"]}, "glib": { "status": ["TIMEOUT"], "bug": "webkit.org/b/288336"}}
             },
             "test_with_user_context_subscription": {
                 "expected": { "all": { "status": ["TIMEOUT"], "bug": "webkit.org/b/288336"}}
@@ -2385,28 +2378,28 @@
     "imported/w3c/webdriver/tests/bidi/browsing_context/context_destroyed/original_opener.py": {
         "subtests": {
             "test_window_open[None]": {
-                "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/288336"}}
+                "expected": { "glib": { "status": ["SKIP"], "bug": "webkit.org/b/288336"}}
             },
             "test_window_open[]": {
-                "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/288336"}}
+                "expected": { "glib": { "status": ["SKIP"], "bug": "webkit.org/b/288336"}}
             },
             "test_window_open[popup]": {
-                "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/288336"}}
+                "expected": { "glib": { "status": ["SKIP"], "bug": "webkit.org/b/288336"}}
             },
             "test_window_open[noopener]": {
-                "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/288336"}}
+                "expected": {"mac": {"status": ["FAIL"], "bug": "webkit.org/b/335015"}, "glib": { "status": ["SKIP"], "bug": "webkit.org/b/288336"}}
             },
             "test_window_open[noreferrer]": {
-                "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/288336"}}
+                "expected": {"mac": {"status": ["FAIL"], "bug": "webkit.org/b/335015"}, "glib": { "status": ["SKIP"], "bug": "webkit.org/b/288336"}}
             },
             "test_different_origins[same_origin]": {
-                "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/288336"}}
+                "expected": { "glib": { "status": ["SKIP"], "bug": "webkit.org/b/288336"}}
             },
             "test_different_origins[cross_origin]": {
-                "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/288336"}}
+                "expected": { "glib": { "status": ["SKIP"], "bug": "webkit.org/b/288336"}}
             },
             "test_with_closed_original_context": {
-                "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/288336"}}
+                "expected": { "glib": { "status": ["SKIP"], "bug": "webkit.org/b/288336"}}
             }
         }
     },
@@ -2638,13 +2631,13 @@
                 "expected": { "all": { "status": ["PASS"] }}
             },
             "test_user_context[same_origin-default]": {
-                "expected": { "all": { "status": ["TIMEOUT"], "bug": "webkit.org/b/283784"}}
+                "expected": { "glib": { "status": ["TIMEOUT"], "bug": "webkit.org/b/283784"}}
             },
             "test_user_context[same_origin-new]": {
                 "expected": { "all": { "status": ["TIMEOUT"], "bug": "webkit.org/b/283784"}}
             },
             "test_user_context[cross_origin-default]": {
-                "expected": { "all": { "status": ["TIMEOUT"], "bug": "webkit.org/b/283784"}}
+                "expected": { "glib": { "status": ["TIMEOUT"], "bug": "webkit.org/b/283784"}}
             },
             "test_user_context[cross_origin-new]": {
                 "expected": { "all": { "status": ["TIMEOUT"], "bug": "webkit.org/b/283784"}}
@@ -2714,7 +2707,7 @@
     "imported/w3c/webdriver/tests/bidi/browsing_context/history_updated/history_updated.py": {
         "subtests": {
             "test_history_document_open": {
-                "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/287936", "note": "The iframe's contextCreated has an empty url, and the second document.open() is reported for another frame id"}}
+                "expected": { "glib": { "status": ["FAIL"], "bug": "webkit.org/b/287936", "note": "The iframe's contextCreated has an empty url, and the second document.open() is reported for another frame id"}}
             }
         }
     },
@@ -4175,22 +4168,22 @@
                 "expected": { "all": { "status": ["PASS"]}}
             },
             "test_preload_script_properties_available_immediately[popup-current_context_with_url]": {
-                "expected": { "gtk": { "status": ["FAIL"], "note": "Popups opened by script miss preloads on their initial document"}, "all": { "status": ["TIMEOUT"], "note": "The popup preload test timed out"}}
+                "expected": { "mac": { "status": ["PASS"]}, "gtk": { "status": ["FAIL"], "note": "Popups opened by script miss preloads on their initial document"}, "all": { "status": ["TIMEOUT"], "note": "The popup preload test timed out"}}
             },
             "test_preload_script_properties_available_immediately[popup-current_context_without_url]": {
-                "expected": { "gtk": { "status": ["FAIL"], "note": "Popups opened by script miss preloads on their initial document"}, "all": { "status": ["TIMEOUT"], "note": "The popup preload test timed out"}}
+                "expected": { "mac": { "status": ["PASS"]}, "gtk": { "status": ["FAIL"], "note": "Popups opened by script miss preloads on their initial document"}, "all": { "status": ["TIMEOUT"], "note": "The popup preload test timed out"}}
             },
             "test_preload_script_properties_available_immediately[popup-opener_context_with_url]": {
-                "expected": { "gtk": { "status": ["FAIL"], "note": "Popups opened by script miss preloads on their initial document"}, "all": { "status": ["TIMEOUT"], "note": "The popup preload test timed out"}}
+                "expected": { "mac": { "status": ["PASS"]}, "gtk": { "status": ["FAIL"], "note": "Popups opened by script miss preloads on their initial document"}, "all": { "status": ["TIMEOUT"], "note": "The popup preload test timed out"}}
             },
             "test_preload_script_properties_available_immediately[popup-opener_context_without_url]": {
-                "expected": { "gtk": { "status": ["FAIL"], "note": "Popups opened by script miss preloads on their initial document"}, "all": { "status": ["TIMEOUT"], "note": "The popup preload test timed out"}}
+                "expected": { "mac": { "status": ["PASS"]}, "gtk": { "status": ["FAIL"], "note": "Popups opened by script miss preloads on their initial document"}, "all": { "status": ["TIMEOUT"], "note": "The popup preload test timed out"}}
             },
             "test_preload_script_properties_available_immediately[popup-current_context_with_non_blank_url]": {
-                "expected": {"mac": { "status": ["TIMEOUT"], "note": "The popup preload test timed out"}}
+                "expected": {"mac": { "status": ["PASS"]}}
             },
             "test_preload_script_properties_available_immediately[popup-inline_script]": {
-                "expected": {"mac": { "status": ["TIMEOUT"], "note": "The popup preload test timed out"}}
+                "expected": {"mac": { "status": ["PASS"]}}
             }
         }
     },
@@ -6024,13 +6017,13 @@
     "imported/w3c/webdriver/tests/bidi/script/realm_created/window_open.py": {
         "subtests": {
             "test_event_order[]": {
-                "expected": {"mac": {"status": ["FAIL"], "note": "Fails on Mac, not investigated yet"}, "glib": {"status": ["FAIL"], "bug": "webkit.org/b/331469"}}
+                "expected": {"glib": {"status": ["FAIL"], "bug": "webkit.org/b/331469"}}
             },
             "test_event_order[about:blank]": {
-                "expected": {"mac": {"status": ["FAIL"], "note": "Fails on Mac, not investigated yet"}, "glib": {"status": ["FAIL"], "bug": "webkit.org/b/331469"}}
+                "expected": {"glib": {"status": ["FAIL"], "bug": "webkit.org/b/331469"}}
             },
             "test_event_order[inline]": {
-                "expected": {"mac": {"status": ["FAIL"], "note": "Fails on Mac, not investigated yet"}, "glib": {"status": ["FAIL"], "bug": "webkit.org/b/331469"}}
+                "expected": {"glib": {"status": ["FAIL"], "bug": "webkit.org/b/331469"}}
             },
             "test_window_open[]": {
                 "expected": {"wpe": {"status": ["FAIL"], "bug": "webkit.org/b/331469"}}
