@@ -111,13 +111,24 @@ struct UnsizedTrack {
             // function, and infinity otherwise."
             return fitContentLimit.value_or(LayoutUnit::max());
         }
-        case SpaceDistributionStep::BeyondLimits: {
-            // 11.5.1.4 Distribute space Beyond limits
-            // "For this purpose, the max track sizing function of a fit-content() track is treated
-            // as max-content until the track reaches the limit specified as the fit-content()
-            // argument, after which its max track sizing function is treated as being a fixed
-            // sizing function of that argument"
-            return fitContentLimit.value_or(LayoutUnit::max());
+        case SpaceDistributionStep::BeyondLimitsToPrioritizedTracks: {
+            // 11.5.1.4 Distribute space beyond limits
+            if (fitContentLimit) {
+                // "For this purpose, the max track sizing function of a fit-content() track is
+                // treated as max-content until the track reaches the limit specified as the
+                // fit-content() argument, after which its max track sizing function is treated as
+                // being a fixed sizing function of that argument (which can change which tracks
+                // continue to receive space in this step)."
+                return *fitContentLimit;
+            }
+            // "If extra space remains at this point, unfreeze and continue to distribute space to
+            // the item-incurred increase of [prioritized tracks]"
+            return LayoutUnit::max();
+        }
+        case SpaceDistributionStep::BeyondLimitsToAllAffectedTracks: {
+            // 11.5.1.4 Distribute space beyond limits
+            // "...if there are no such tracks, then all affected tracks."
+            return LayoutUnit::max();
         }
         }
         ASSERT_NOT_REACHED();

@@ -59,9 +59,6 @@ static void distributeSpaceEquallyAmongTracks(LayoutUnit& space, const Vector<si
         // item-incurred increase for each affected track by: distributing the space equally among these
         // tracks, freezing a track's item-incurred increase as its affected size + item-incurred increase
         // reaches its limit (and continuing to grow the unfrozen tracks as needed)."
-        // Step 2.4, "Distribute space beyond limits" (SpaceDistributionStep::BeyondLimits): "If extra
-        // space remains at this point, unfreeze and continue to distribute space to the item-incurred
-        // increase of…"
         auto spaceDistributedToTrack = [&](size_t trackIndex) {
             auto spaceDistributed = space / tracksRemainingForDistributionCount;
             auto& track = unsizedTracks[trackIndex];
@@ -140,6 +137,8 @@ static void distributeSpaceAmongFlexibleTracks(LayoutUnit& spaceToDistribute, co
 NODELETE static bool isPrioritizedTrack(const UnsizedTrack& track, AffectedTrackSizingFunction affectedTrackSizingFunction)
 {
     auto& maxTrackSizingFunction = track.trackSizingFunction.max;
+    // FIXME: Treat a fit-content() track's max track sizing function as a fixed sizing function of its
+    // argument once the track reaches its argument.
     switch (affectedTrackSizingFunction) {
     // "...when accommodating minimum contributions or accommodating min-content contributions into base
     // sizes: any affected track that happens to also have an intrinsic max track sizing function..."
@@ -166,20 +165,41 @@ NODELETE static bool isPrioritizedTrack(const UnsizedTrack& track, AffectedTrack
 // https://drafts.csswg.org/css-grid-1/#extra-space
 // "This step prioritizes the distribution of space for accommodating size contributions beyond the
 // tracks' current growth limits based on the types of their max track sizing functions."
-static Vector<size_t> tracksToGrowBeyondGrowthLimits(const Vector<size_t>& spannedAffectedTracks,
-    const UnsizedTracks& unsizedTracks, AffectedTrackSizingFunction affectedTrackSizingFunction, ExtraSpaceDistributionTarget spaceDistributionTarget)
+static Vector<size_t> prioritizedTracks(const Vector<size_t>& spannedAffectedTracks,
+    const UnsizedTracks& unsizedTracks, AffectedTrackSizingFunction affectedTrackSizingFunction)
 {
     Vector<size_t> trackIndexes;
     for (auto trackIndex : spannedAffectedTracks) {
         if (isPrioritizedTrack(unsizedTracks[trackIndex], affectedTrackSizingFunction))
             trackIndexes.append(trackIndex);
     }
-
-    // "...if there are no such tracks, then all affected tracks." Only the base sizes bullets specify
-    // this fallback; the growth limits bullet does not.
-    if (trackIndexes.isEmpty() && spaceDistributionTarget == ExtraSpaceDistributionTarget::BaseSizes)
-        return spannedAffectedTracks;
     return trackIndexes;
+}
+
+// https://drafts.csswg.org/css-grid-1/#extra-space
+// 2.4: whether space beyond limits is distributed to all affected tracks when there are no such tracks.
+NODELETE static bool fallsBackToAllAffectedTracks(AffectedTrackSizingFunction affectedTrackSizingFunction)
+{
+    switch (affectedTrackSizingFunction) {
+    // "when accommodating minimum contributions or accommodating min-content contributions into base
+    // sizes: any affected track that happens to also have an intrinsic max track sizing function; if
+    // there are no such tracks, then all affected tracks."
+    // "when accommodating max-content contributions into base sizes: any affected track that happens
+    // to also have a max-content max track sizing function; if there are no such tracks, then all
+    // affected tracks."
+    case AffectedTrackSizingFunction::IntrinsicMinimum:
+    case AffectedTrackSizingFunction::ContentBasedMinimum:
+    case AffectedTrackSizingFunction::AutoOrMaxContentMinimum:
+    case AffectedTrackSizingFunction::MaxContentMinimum:
+        return true;
+    // "when accommodating any contribution into growth limits: any affected track that has an
+    // intrinsic max track sizing function."
+    case AffectedTrackSizingFunction::IntrinsicMaximum:
+    case AffectedTrackSizingFunction::MaxContentMaximum:
+        return false;
+    }
+    ASSERT_NOT_REACHED();
+    return false;
 }
 
 // https://drafts.csswg.org/css-grid-1/#extra-space
@@ -254,10 +274,19 @@ TrackIndexes ExtraSpaceDistributor::distributeExtraSpace(ExtraSpaceDistributionT
             }
         }
 
-        // 2.4. Distribute space beyond limits: if extra space still remains, unfreeze and continue
-        // distributing it to the item-incurred increases.
-        if (spaceToDistribute > 0)
-            distributeSpaceEquallyAmongTracks(spaceToDistribute, tracksToGrowBeyondGrowthLimits(spannedAffectedTracks, unsizedTracks, affectedTrackSizingFunction, spaceDistributionTarget), unsizedTracks, itemIncurredIncreases, spaceDistributionTarget, SpaceDistributionStep::BeyondLimits);
+        // https://drafts.csswg.org/css-grid-1/#extra-space
+        // 2.4. "Distribute space beyond limits: If extra space remains at this point, unfreeze and
+        // continue to distribute space to the item-incurred increase of…"
+        if (spaceToDistribute > 0) {
+            auto prioritizedTracks = Layout::prioritizedTracks(spannedAffectedTracks, unsizedTracks, affectedTrackSizingFunction);
+            distributeSpaceEquallyAmongTracks(spaceToDistribute, prioritizedTracks, unsizedTracks, itemIncurredIncreases, spaceDistributionTarget, SpaceDistributionStep::BeyondLimitsToPrioritizedTracks);
+
+            // "(which can change which tracks continue to receive space in this step)"
+            // FIXME: Stop prioritizing a fit-content() track that reaches its argument.
+            // "...if there are no such tracks, then all affected tracks."
+            if (fallsBackToAllAffectedTracks(affectedTrackSizingFunction) && prioritizedTracks.isEmpty())
+                distributeSpaceEquallyAmongTracks(spaceToDistribute, spannedAffectedTracks, unsizedTracks, itemIncurredIncreases, spaceDistributionTarget, SpaceDistributionStep::BeyondLimitsToAllAffectedTracks);
+        }
 
         // 2.5. For each affected track, if its item-incurred increase is larger than its planned
         // increase, set the planned increase to that value. This covers every spanned track, since
