@@ -155,6 +155,8 @@ public:
     const URL& url() const LIFETIME_BOUND { return m_committedState.url; }
     const WebCore::SecurityOriginData& origin() const LIFETIME_BOUND { return m_committedState.origin; }
     const URL& unreachableURL() const LIFETIME_BOUND { return m_committedState.unreachableURL; }
+    // unreachableURL() already belongs to a load once it's requested; this one is the committed document's.
+    const URL& committedUnreachableURL() const LIFETIME_BOUND { return m_committedState.committedUnreachableURL; }
     const URL& baseURL() const LIFETIME_BOUND { return m_committedState.baseURL; }
 
     const URL& activeURL() const LIFETIME_BOUND { return activeURL(m_committedState); }
@@ -247,6 +249,7 @@ private:
         WebCore::SecurityOriginData origin;
 
         URL unreachableURL;
+        URL committedUnreachableURL;
         URL baseURL;
 
         String title;
