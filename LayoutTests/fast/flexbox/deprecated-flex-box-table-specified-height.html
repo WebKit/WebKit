@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<style>
+.container { width: 300px; margin-bottom: 10px; }
+table { border-spacing: 0; }
+td { padding: 0; }
+</style>
+<!-- A legacy -webkit-box does not shrink a table below its specified height. -->
+<div class="container" style="display: -webkit-box; -webkit-box-orient: vertical; height: 100px;">
+    <table style="height: 300px; -webkit-box-flex: 1;" data-expected-height=300><tr><td><div style="height: 10px;"></div></td></tr></table>
+</div>
+
+<script src="../../resources/check-layout.js"></script>
+<script>
+checkLayout('.container');
+</script>

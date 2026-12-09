@@ -619,13 +619,15 @@ void RenderTable::layout()
         }
 
         auto& logicalHeightLength = style().logicalHeight();
+        auto overridingLogicalHeight = this->overridingBorderBoxLogicalHeight();
+        bool overridingLogicalHeightReplacesSpecifiedHeight = overridingLogicalHeight && isFlexItem();
         if (!isOutOfFlowPositioned() && shouldComputeLogicalHeightFromAspectRatio()) {
             auto borderBoxLogicalHeight = blockSizeFromAspectRatio(horizontalBorderAndPaddingExtent(), verticalBorderAndPaddingExtent(), style().logicalAspectRatio(), style().boxSizingForAspectRatio(), logicalWidth(), style().aspectRatio(), false);
             computedLogicalHeight = borderBoxLogicalHeight - (borderAndPaddingBefore + borderAndPaddingAfter);
-        } else if (!isOutOfFlowPositioned() && (logicalHeightLength.isIntrinsicOrStretch() || (logicalHeightLength.isSpecified() && logicalHeightLength.isPossiblyPositive())))
+        } else if (!isOutOfFlowPositioned() && !overridingLogicalHeightReplacesSpecifiedHeight && (logicalHeightLength.isIntrinsicOrStretch() || (logicalHeightLength.isSpecified() && logicalHeightLength.isPossiblyPositive())))
             computedLogicalHeight = convertStyleLogicalHeightToComputedHeight(logicalHeightLength);
 
-        if (auto overridingLogicalHeight = this->overridingBorderBoxLogicalHeight())
+        if (overridingLogicalHeight)
             computedLogicalHeight = std::max(computedLogicalHeight, *overridingLogicalHeight - (borderAndPaddingBefore + borderAndPaddingAfter) - sumCaptionsLogicalHeight());
 
         if (!shouldIgnoreLogicalMinMaxHeightSizes()) {
@@ -654,7 +656,7 @@ void RenderTable::layout()
             // overriding or specified height in strict mode, but this value will not be cached.
             shouldCacheContentLogicalHeightForFlexItem = false;
             auto tableLogicalHeight = [&] {
-                if (auto overridingLogicalHeight = this->overridingBorderBoxLogicalHeight())
+                if (overridingLogicalHeight)
                     return *overridingLogicalHeight - borderAndPaddingAfter;
                 return logicalHeight() + computedLogicalHeight;
             };
