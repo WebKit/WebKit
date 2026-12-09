@@ -963,6 +963,79 @@ void main()
     ASSERT_GL_NO_ERROR();
 }
 
+// Tests that GL_SAMPLES returns the sample counts of the required renderbuffer formats in
+// descending order and only positive ones, and that GL_NUM_SAMPLE_COUNTS is their number, as OpenGL
+// ES 3.0 section 6.1.15 requires: the largest sample count of the formats other than the integer
+// formats is at least GL_MAX_SAMPLES, and the integer formats have none, unless
+// GL_ANGLE_texture_multisample lets them be multisampled.
+TEST_P(DeviceCapabilitiesTestES3, InternalFormatSampleCounts)
+{
+    GLint maxSamples = 0;
+    glGetIntegerv(GL_MAX_SAMPLES, &maxSamples);
+    ASSERT_GL_NO_ERROR();
+
+    constexpr GLenum kFormats[] = {
+        GL_R8,
+        GL_RG8,
+        GL_RGB8,
+        GL_RGB565,
+        GL_RGBA4,
+        GL_RGB5_A1,
+        GL_RGBA8,
+        GL_RGB10_A2,
+        GL_SRGB8_ALPHA8,
+        GL_DEPTH_COMPONENT16,
+        GL_DEPTH_COMPONENT24,
+        GL_DEPTH_COMPONENT32F,
+        GL_DEPTH24_STENCIL8,
+        GL_DEPTH32F_STENCIL8,
+        GL_STENCIL_INDEX8,
+    };
+    for (GLenum format : kFormats)
+    {
+        SCOPED_TRACE(testing::Message() << "format=0x" << std::hex << format);
+        GLint sampleCountCount = 0;
+        glGetInternalformativ(GL_RENDERBUFFER, format, GL_NUM_SAMPLE_COUNTS, 1, &sampleCountCount);
+        ASSERT_GL_NO_ERROR();
+        ASSERT_GE(sampleCountCount, 1);
+
+        // One more element than the count, which must stay untouched.
+        std::vector<GLint> sampleCounts(sampleCountCount + 1, -1);
+        glGetInternalformativ(GL_RENDERBUFFER, format, GL_SAMPLES,
+                              static_cast<GLsizei>(sampleCounts.size()), sampleCounts.data());
+        ASSERT_GL_NO_ERROR();
+        EXPECT_EQ(-1, sampleCounts.back());
+        EXPECT_GE(sampleCounts[0], maxSamples);
+        for (GLint i = 0; i < sampleCountCount; ++i)
+        {
+            EXPECT_GT(sampleCounts[i], 0);
+            if (i > 0)
+            {
+                EXPECT_LT(sampleCounts[i], sampleCounts[i - 1]);
+            }
+        }
+    }
+
+    if (IsGLExtensionEnabled("GL_ANGLE_texture_multisample"))
+    {
+        return;
+    }
+
+    constexpr GLenum kIntegerFormats[] = {
+        GL_R8I,     GL_R8UI,     GL_R16I,    GL_R16UI,    GL_R32I,       GL_R32UI,  GL_RG8I,
+        GL_RG8UI,   GL_RG16I,    GL_RG16UI,  GL_RG32I,    GL_RG32UI,     GL_RGBA8I, GL_RGBA8UI,
+        GL_RGBA16I, GL_RGBA16UI, GL_RGBA32I, GL_RGBA32UI, GL_RGB10_A2UI,
+    };
+    for (GLenum format : kIntegerFormats)
+    {
+        SCOPED_TRACE(testing::Message() << "format=0x" << std::hex << format);
+        GLint sampleCountCount = -1;
+        glGetInternalformativ(GL_RENDERBUFFER, format, GL_NUM_SAMPLE_COUNTS, 1, &sampleCountCount);
+        ASSERT_GL_NO_ERROR();
+        EXPECT_EQ(0, sampleCountCount);
+    }
+}
+
 #if defined(ANGLE_ENABLE_WGPU)
 // Tests that the backend creates its WebGPU device with the limits of the adapter rather than
 // with the WebGPU default limits.

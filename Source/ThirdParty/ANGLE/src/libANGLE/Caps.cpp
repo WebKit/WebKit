@@ -51,7 +51,8 @@ TextureCaps GenerateMinimumTextureCaps(GLenum sizedInternalFormat,
     caps.renderbuffer      = internalFormatInfo.renderbufferSupport(clientVersion, extensions);
     caps.blendable         = internalFormatInfo.blendSupport(clientVersion, extensions);
 
-    caps.sampleCounts.insert(0);
+    // The sample counts are the ones that GL_SAMPLES returns, which are positive (OpenGL ES 3.0
+    // section 6.1.15). Every renderable format supports single-sampled storage.
     if (internalFormatInfo.isRequiredRenderbufferFormat(clientVersion))
     {
         if (clientVersion >= ES_3_1 || (clientVersion == ES_3_0 && !internalFormatInfo.isInt()))
