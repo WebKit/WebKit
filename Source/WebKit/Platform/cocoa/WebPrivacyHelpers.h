@@ -63,7 +63,6 @@ namespace WebKit {
 void configureForAdvancedPrivacyProtections(NSURLSession *);
 bool isKnownTrackerAddressOrDomain(StringView host);
 WebCore::IsKnownCrossSiteTracker isRequestToKnownCrossSiteTracker(const WebCore::ResourceRequest&);
-void requestLinkDecorationFilteringData(CompletionHandler<void(Vector<WebCore::LinkDecorationFilteringData>&&)>&&);
 Vector<WebCore::LinkComponentHidingData> parseLinkComponentHidingData(StringView json);
 
 class ListDataObserver : public RefCountedAndCanMakeWeakPtr<ListDataObserver> {
@@ -146,6 +145,15 @@ private:
 };
 
 class LinkComponentHidingController : public ListDataController<LinkComponentHidingController, Vector<WebCore::LinkComponentHidingData>> {
+public:
+    void updateList(CompletionHandler<void()>&&) final;
+
+private:
+    void didUpdateCachedListData() final { m_cachedListData.shrinkToFit(); }
+    unsigned resourceTypeValue() const final;
+};
+
+class AllowedLinkDecorationFilteringController : public ListDataController<AllowedLinkDecorationFilteringController, Vector<WebCore::LinkDecorationFilteringData>> {
 public:
     void updateList(CompletionHandler<void()>&&) final;
 

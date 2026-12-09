@@ -125,12 +125,23 @@ static IMP makeQueryParameterRequestHandler(NSArray<NSString *> *parameters, NSA
     });
 }
 
-static IMP makeAllowedLinkFilteringDataRequestHandler(NSArray<NSString *> *parameters)
+static IMP makeAllowedLinkFilteringDataRequestHandler(NSArray<NSString *> *parameters, NSArray<NSString *> *domains, bool& didHandleRequest)
 {
-    return imp_implementationWithBlock([parameters = RetainPtr { parameters }](WPResources *, WPResourceRequestOptions *, void(^completion)(WPLinkFilteringData *, NSError *)) mutable {
-        RunLoop::mainSingleton().dispatch([parameters = WTF::move(parameters), completion = makeBlockPtr(completion)]() mutable {
-            RetainPtr data = adoptNS([PAL::allocWPLinkFilteringDataInstance() initWithQueryParameters:parameters.get()]);
+    return imp_implementationWithBlock([&didHandleRequest, parameters = RetainPtr { parameters }, domains = RetainPtr { domains }](WPResources *, WPResourceRequestOptions *, void(^completion)(WPLinkFilteringData *, NSError *)) mutable {
+        RunLoop::mainSingleton().dispatch([&didHandleRequest, parameters = WTF::move(parameters), domains = WTF::move(domains), completion = makeBlockPtr(completion)] mutable {
+            RetainPtr<WPLinkFilteringData> data;
+#if defined(HAS_WEB_PRIVACY_LINK_FILTERING_RULE_PATH)
+            if (domains) {
+                RetainPtr paths = adoptNS([NSMutableArray<NSString *> new]);
+                for (NSUInteger i = 0; i < [parameters count]; ++i)
+                    [paths addObject:@""];
+                data = adoptNS([PAL::allocWPLinkFilteringDataInstance() initWithQueryParameters:parameters.get() domains:domains.get() paths:paths.get()]);
+            }
+#endif
+            if (!data)
+                data = adoptNS([PAL::allocWPLinkFilteringDataInstance() initWithQueryParameters:parameters.get()]);
             completion(data.get(), nil);
+            didHandleRequest = true;
         });
     });
 }
@@ -139,17 +150,38 @@ class AllowedLinkFilteringDataRequestSwizzler {
     WTF_MAKE_NONCOPYABLE(AllowedLinkFilteringDataRequestSwizzler);
     WTF_DEPRECATED_MAKE_FAST_ALLOCATED(AllowedLinkFilteringDataRequestSwizzler);
 public:
-    AllowedLinkFilteringDataRequestSwizzler(NSArray<NSString *> *parameters)
+    AllowedLinkFilteringDataRequestSwizzler(NSArray<NSString *> *parameters, NSArray<NSString *> *domains = nil)
     {
-        m_swizzler = makeUnique<InstanceMethodSwizzler>(
-            PAL::getWPResourcesClassSingleton(),
-            @selector(requestAllowedLinkFilteringData:completionHandler:),
-            makeAllowedLinkFilteringDataRequestHandler(parameters)
-        );
+        swizzle(parameters, domains);
+    }
+
+    // Replaces the allowed list and notifies WebKit, as WebPrivacy does after an out-of-band list update.
+    void update(NSArray<NSString *> *parameters, NSArray<NSString *> *domains = nil)
+    {
+        swizzle(parameters, domains);
+        [[NSNotificationCenter defaultCenter] postNotificationName:PAL::WPResourceDataChangedNotificationName object:nil userInfo:@{ PAL::WPNotificationUserInfoResourceTypeKey : @(WPResourceTypeAllowedLinkFilteringData) }];
+    }
+
+    void waitUntilDidHandleRequest()
+    {
+        Util::run(&m_didHandleRequest);
     }
 
 private:
+    void swizzle(NSArray<NSString *> *parameters, NSArray<NSString *> *domains)
+    {
+        m_didHandleRequest = false;
+        // Ensure that the previous swizzler is destroyed before creating the new one.
+        m_swizzler = nullptr;
+        m_swizzler = makeUnique<InstanceMethodSwizzler>(
+            PAL::getWPResourcesClassSingleton(),
+            @selector(requestAllowedLinkFilteringData:completionHandler:),
+            makeAllowedLinkFilteringDataRequestHandler(parameters, domains, m_didHandleRequest)
+        );
+    }
+
     std::unique_ptr<InstanceMethodSwizzler> m_swizzler;
+    bool m_didHandleRequest { false };
 };
 
 class QueryParameterRequestSwizzler {
@@ -895,6 +927,52 @@ TEST(AdvancedPrivacyProtections, DoNotHideQueryParametersAfterEffectiveSameSiteN
     EXPECT_EQ(1U, results.count);
     EXPECT_WK_STREQ("thirdparty: custom://firstparty.co.uk/index.html?hello=123", results[0]);
 }
+
+#if defined(HAS_WEB_PRIVACY_LINK_FILTERING_RULE_PATH)
+
+TEST(AdvancedPrivacyProtections, UpdateAllowedQueryParametersAfterInitialization)
+{
+    AllowedLinkFilteringDataRequestSwizzler allowListSwizzler { @[ @"preserveMe" ], @[ @"firstparty" ] };
+
+    // The allowed list is cached for the lifetime of the UI process, so earlier tests (or WebPrivacy's own
+    // background sync) may have left a different list behind. Force a refetch so this test starts from its own list.
+    // A web view must exist first, since WebKit only starts observing list updates once a page is created.
+    RetainPtr observerWebView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 100, 100)]);
+    allowListSwizzler.update(@[ @"preserveMe" ], @[ @"firstparty" ]);
+    allowListSwizzler.waitUntilDidHandleRequest();
+
+    NSString *pageSource = @"<!DOCTYPE html>"
+        "<html>"
+        "    <head>"
+        "        <script>"
+        "        window.results = [];"
+        "        </script>"
+        "        <script src='custom://thirdparty/script.js'></script>"
+        "    </head>"
+        "    <body>Hello world</body>"
+        "</html>";
+    NSString *urlString = @"custom://firstparty/index.html?preserveMe=1&hello=2";
+
+    auto webView = setUpWebViewForTestingQueryParameterHiding(pageSource, urlString);
+    NSArray<NSString *> *results = [webView objectByEvaluatingJavaScript:@"window.results"];
+    EXPECT_EQ(1U, results.count);
+    EXPECT_WK_STREQ("thirdparty: custom://firstparty/index.html?preserveMe=1", results.firstObject);
+
+    // An out-of-band update that removes one allowed parameter and adds another must reach the already-running web process.
+    allowListSwizzler.update(@[ @"hello" ], @[ @"firstparty" ]);
+    allowListSwizzler.waitUntilDidHandleRequest();
+
+    RetainPtr request = adoptNS([[NSMutableURLRequest alloc] initWithURL:[NSURL URLWithString:urlString]]);
+    [request setValue:@"https://webkit.org" forHTTPHeaderField:@"referer"];
+    [webView synchronouslyLoadRequest:request.get()];
+    [webView callAsyncJavaScriptAndWait:@"return new Promise(resolve => setTimeout(resolve, 0))"];
+
+    results = [webView objectByEvaluatingJavaScript:@"window.results"];
+    EXPECT_EQ(1U, results.count);
+    EXPECT_WK_STREQ("thirdparty: custom://firstparty/index.html?hello=2", results.firstObject);
+}
+
+#endif // defined(HAS_WEB_PRIVACY_LINK_FILTERING_RULE_PATH)
 
 static RetainPtr<TestWKWebView> setUpWebViewForTestingTrackerDomainBlocking(String nonTrackerFramePageSource, String subFramePageSource, NSString *requestURLString)
 {

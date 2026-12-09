@@ -339,10 +339,17 @@ void LinkComponentHidingController::updateList(CompletionHandler<void()>&& compl
 }
 
 using LinkFilteringRulesCallback = CompletionHandler<void(Vector<WebCore::LinkDecorationFilteringData>&&)>;
-void requestLinkDecorationFilteringData(LinkFilteringRulesCallback&& callback)
+
+unsigned AllowedLinkDecorationFilteringController::resourceTypeValue() const
 {
+    return WPResourceTypeAllowedLinkFilteringData;
+}
+
+void AllowedLinkDecorationFilteringController::updateList(CompletionHandler<void()>&& completionHandler)
+{
+    RELEASE_ASSERT(RunLoop::isMain());
     if (!PAL::isWebPrivacyFrameworkAvailable()) {
-        callback({ });
+        completionHandler();
         return;
     }
 
@@ -351,39 +358,33 @@ void requestLinkDecorationFilteringData(LinkFilteringRulesCallback&& callback)
     }();
 
     if (!canRequestAllowedQueryParameters) {
-        callback({ });
+        completionHandler();
         return;
     }
 
-    static NeverDestroyed<Vector<LinkFilteringRulesCallback, 1>> lookupCallbacks;
-    lookupCallbacks->append(WTF::move(callback));
-    if (lookupCallbacks->size() > 1)
+    static NeverDestroyed<Vector<CompletionHandler<void()>, 1>> lookupCompletionHandlers;
+    lookupCompletionHandlers->append(WTF::move(completionHandler));
+    if (lookupCompletionHandlers->size() > 1)
         return;
 
-    auto options = adoptNS([PAL::allocWPResourceRequestOptionsInstance() init]);
+    RetainPtr options = adoptNS([PAL::allocWPResourceRequestOptionsInstance() init]);
     [options setAfterUpdates:NO];
 
     [[PAL::getWPResourcesClassSingleton() sharedInstance] requestAllowedLinkFilteringData:options.get() completionHandler:^(WPLinkFilteringData *data, NSError *error) {
-        Vector<WebCore::LinkDecorationFilteringData> result;
         if (error)
             RELEASE_LOG_ERROR(ResourceLoadStatistics, "Failed to request allowed query parameters from WebPrivacy.");
         else {
+            Vector<WebCore::LinkDecorationFilteringData> result;
             RetainPtr rules = [data rules];
             for (WPLinkFilteringRule *rule : rules.get()) {
                 auto domain = WebCore::RegistrableDomain { URL { makeString("http://"_s, String { rule.domain }) } };
                 result.append(WebCore::LinkDecorationFilteringData { WTF::move(domain), { }, rule.queryParameter });
             }
+            setCachedListData(WTF::move(result));
         }
 
-        auto callbacks = std::exchange(lookupCallbacks.get(), { });
-        Borrow borrowedCallbacks = callbacks;
-        for (int i = borrowedCallbacks->size() - 1; i >= 0; --i) {
-            auto& callback = borrowedCallbacks[i];
-            if (i)
-                callback(Vector { result });
-            else
-                callback(WTF::move(result));
-        }
+        for (auto& completionHandler : std::exchange(lookupCompletionHandlers.get(), { }))
+            completionHandler();
     }];
 }
 

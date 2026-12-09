@@ -1091,6 +1091,10 @@ WebPageProxy::WebPageProxy(PageClient& pageClient, WebProcessProxy& process, Ref
         if (RefPtr protectedThis = weakThis.get())
             protectedThis->sendCachedLinkDecorationFilteringData();
     }));
+    lazyInitialize(m_allowedQueryParametersUpdateObserver, AllowedLinkDecorationFilteringController::sharedSingleton().observeUpdates([weakThis = WeakPtr { *this }] {
+        if (RefPtr protectedThis = weakThis)
+            protectedThis->sendCachedAllowedQueryParametersForAdvancedPrivacyProtections();
+    }));
 
     // The feature is off by default, so pages only observe and fetch the rules while the preference is on.
     setLinkComponentHidingEnabled(protect(preferences())->hideLinkComponentByDefaultEnabled());
@@ -2091,7 +2095,7 @@ void WebPageProxy::initializeWebPage(const Site& site, WebCore::SandboxFlags eff
 
 #if ENABLE(ADVANCED_PRIVACY_PROTECTIONS)
     m_needsInitialLinkDecorationFilteringData = LinkDecorationFilteringController::sharedSingleton().cachedListData().isEmpty();
-    m_shouldUpdateAllowedQueryParametersForAdvancedPrivacyProtections = cachedAllowedQueryParametersForAdvancedPrivacyProtections().isEmpty();
+    m_shouldUpdateAllowedQueryParametersForAdvancedPrivacyProtections = AllowedLinkDecorationFilteringController::sharedSingleton().cachedListData().isEmpty();
 #endif
 }
 
@@ -13824,7 +13828,7 @@ void WebPageProxy::createNewPage(IPC::Connection& connection, WindowFeatures&& w
 #endif
 #if ENABLE(ADVANCED_PRIVACY_PROTECTIONS)
         newPage->m_needsInitialLinkDecorationFilteringData = LinkDecorationFilteringController::sharedSingleton().cachedListData().isEmpty();
-        newPage->m_shouldUpdateAllowedQueryParametersForAdvancedPrivacyProtections = cachedAllowedQueryParametersForAdvancedPrivacyProtections().isEmpty();
+        newPage->m_shouldUpdateAllowedQueryParametersForAdvancedPrivacyProtections = AllowedLinkDecorationFilteringController::sharedSingleton().cachedListData().isEmpty();
 #endif
     };
 
@@ -18246,7 +18250,7 @@ WebPageCreationParameters WebPageProxy::creationParameters(WebProcessProxy& proc
 
 #if ENABLE(ADVANCED_PRIVACY_PROTECTIONS)
     parameters.linkDecorationFilteringData = LinkDecorationFilteringController::sharedSingleton().cachedListData();
-    parameters.allowedQueryParametersForAdvancedPrivacyProtections = cachedAllowedQueryParametersForAdvancedPrivacyProtections();
+    parameters.allowedQueryParametersForAdvancedPrivacyProtections = AllowedLinkDecorationFilteringController::sharedSingleton().cachedListData();
     parameters.linkComponentHidingData = linkComponentHidingData();
 #endif
 
@@ -22779,32 +22783,36 @@ RefPtr<WebProcessProxy> WebPageProxy::processForSite(const Site& site)
 
 #if ENABLE(ADVANCED_PRIVACY_PROTECTIONS)
 
-Vector<LinkDecorationFilteringData>& WebPageProxy::cachedAllowedQueryParametersForAdvancedPrivacyProtections()
-{
-    static NeverDestroyed cachedParameters = [] {
-        return Vector<LinkDecorationFilteringData> { };
-    }();
-    return cachedParameters.get();
-}
-
 void WebPageProxy::updateAllowedQueryParametersForAdvancedPrivacyProtectionsIfNeeded()
 {
-    if (!m_shouldUpdateAllowedQueryParametersForAdvancedPrivacyProtections)
+    if (!std::exchange(m_shouldUpdateAllowedQueryParametersForAdvancedPrivacyProtections, false))
+        return;
+
+    // Another page may have populated the list since this page's process was created.
+    auto& controller = AllowedLinkDecorationFilteringController::sharedSingleton();
+    if (!controller.cachedListData().isEmpty()) {
+        sendCachedAllowedQueryParametersForAdvancedPrivacyProtections();
+        return;
+    }
+
+    controller.updateList([weakPage = WeakPtr { *this }] {
+        if (RefPtr page = weakPage)
+            page->sendCachedAllowedQueryParametersForAdvancedPrivacyProtections();
+    });
+}
+
+void WebPageProxy::sendCachedAllowedQueryParametersForAdvancedPrivacyProtections()
+{
+    if (!hasRunningProcess())
+        return;
+
+    auto& data = AllowedLinkDecorationFilteringController::sharedSingleton().cachedListData();
+    if (data.isEmpty())
         return;
 
     m_shouldUpdateAllowedQueryParametersForAdvancedPrivacyProtections = false;
-
-    if (!cachedAllowedQueryParametersForAdvancedPrivacyProtections().isEmpty())
-        return;
-
-    requestLinkDecorationFilteringData([weakPage = WeakPtr { *this }](auto&& data) mutable {
-        if (cachedAllowedQueryParametersForAdvancedPrivacyProtections().isEmpty()) {
-            cachedAllowedQueryParametersForAdvancedPrivacyProtections() = WTF::move(data);
-            cachedAllowedQueryParametersForAdvancedPrivacyProtections().shrinkToFit();
-        }
-
-        if (RefPtr page = weakPage.get(); page && page->hasRunningProcess())
-            page->send(Messages::WebPage::SetAllowedQueryParametersForAdvancedPrivacyProtections(cachedAllowedQueryParametersForAdvancedPrivacyProtections()));
+    forEachWebContentProcess([&](auto& process, auto pageID) {
+        process.send(Messages::WebPage::SetAllowedQueryParametersForAdvancedPrivacyProtections(data), pageID);
     });
 }
 
