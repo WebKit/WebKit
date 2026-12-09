@@ -2842,10 +2842,11 @@ std::optional<WebCore::JSHandleIdentifier> WebKit::jsHandleIdentifierInFrame(con
         webSession->isForProofreadingReview = WebCore::WritingTools::IsForProofreadingReview::Yes;
 
     Vector<WebCore::JSHandleIdentifier> preservedNodeIdentifiers;
-    if (RefPtr mainFrame = _page->mainFrame()) {
+    RefPtr sessionFrame = _page->focusedOrMainFrame();
+    if (sessionFrame) {
         // FIXME: Remove the suppression once https://github.com/llvm/llvm-project/pull/230818 is deployed (rdar://189710680).
         for (SUPPRESS_UNRETAINED_LOCAL _WKJSHandle *handle in _writingToolsPreservedNodes.get()) {
-            if (auto identifier = WebKit::jsHandleIdentifierInFrame(*mainFrame, handle))
+            if (auto identifier = WebKit::jsHandleIdentifierInFrame(*sessionFrame, handle))
                 preservedNodeIdentifiers.append(WTF::move(*identifier));
         }
     }
@@ -2858,6 +2859,8 @@ std::optional<WebCore::JSHandleIdentifier> WebKit::jsHandleIdentifierInFrame(con
         }
         completion(contexts);
     });
+
+    ASSERT(!webSession || _page->writingToolsSessionFrame() == sessionFrame.get());
 }
 
 - (void)willBeginWritingToolsSession:(WTSession *)session requestContexts:(void (^)(NSArray<WTContext *> *))completion
