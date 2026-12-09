@@ -48,6 +48,9 @@ public:
 
 private:
     void updateRegistrations(const Style::ComputedStyle* oldStyle);
+    void invalidateQuotesAndCounters(const Style::ComputedStyle* oldStyle);
+    void invalidateScrollAnchoring(const Style::ComputedStyle* oldStyle);
+    void invalidateAncestorBackgroundObscuration();
     void notifyAccessibilityOfInertOrVisibilityChange(const Style::ComputedStyle* oldStyle);
     void notifyTextManipulationController();
     void invalidateRenderingDependentRegions(const Style::ComputedStyle* oldStyle);
