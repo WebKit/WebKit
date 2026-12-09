@@ -958,7 +958,7 @@ Vector<NodeIdentifier> ElementTargetingController::topologicallySortElements(con
     HashSet<NodeIdentifier> processingIDs;
     HashSet<NodeIdentifier> unprocessedIDs;
 
-    unprocessedIDs.addAll(nodeIDToOccludedElementIDs.keys());
+    unprocessedIDs.addAll(borrow(nodeIDToOccludedElementIDs).keys());
 
     while (!unprocessedIDs.isEmpty() || !processingIDs.isEmpty()) {
         if (unprocessedIDs.isEmpty()) {

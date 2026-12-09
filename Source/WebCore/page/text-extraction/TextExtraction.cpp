@@ -387,8 +387,9 @@ struct TraversalContext {
             }
         }
 
-        auto iterator = labelsByControl.find(control);
-        if (iterator == labelsByControl.end())
+        Borrow labels { labelsByControl };
+        auto iterator = labels->find(control);
+        if (iterator == labels->end())
             return { };
 
         return iterator->value.span();
@@ -452,7 +453,8 @@ static inline TextAndSelectedRangeMap collectText(Node& node, IncludeTextInAutoF
     bool isFirstSelectedNode = true;
     for (auto& [node, text] : borrow(textInRangedSelection)) {
         if (std::exchange(isFirstSelectedNode, false)) {
-            if (auto entry = result.find(node.ptr()); entry != result.end() && entry->key.ptr() == node.ptr()) {
+            Borrow borrowedResult { result };
+            if (auto entry = borrowedResult->find(node.ptr()); entry != borrowedResult->end() && entry->key.ptr() == node.ptr()) {
                 entry->value = std::make_pair(
                     makeString(entry->value.first, text),
                     CharacterRange { entry->value.first.length(), text.length() }
@@ -466,7 +468,8 @@ static inline TextAndSelectedRangeMap collectText(Node& node, IncludeTextInAutoF
     bool isFirstNodeAfterSelection = true;
     for (auto& [node, text] : borrow(textAfterRangedSelection)) {
         if (std::exchange(isFirstNodeAfterSelection, false)) {
-            if (auto entry = result.find(node.ptr()); entry != result.end() && entry->key.ptr() == node.ptr()) {
+            Borrow borrowedResult { result };
+            if (auto entry = borrowedResult->find(node.ptr()); entry != borrowedResult->end() && entry->key.ptr() == node.ptr()) {
                 entry->value.first = makeString(entry->value.first, text);
                 continue;
             }
@@ -2221,8 +2224,8 @@ Result extractItem(Request&& request, LocalFrame& frame)
     unsigned visibleTextLength = 0;
     {
         ClientNodeAttributesMap clientNodeAttributes;
-        for (auto& [attribute, values] : request.clientNodeAttributes) {
-            for (auto& [identifier, value] : values) {
+        for (auto& [attribute, values] : borrow(request.clientNodeAttributes)) {
+            for (auto& [identifier, value] : borrow(values)) {
                 RefPtr node = nodeFromJSHandle(identifier);
                 if (!node)
                     continue;

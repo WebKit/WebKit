@@ -34,6 +34,7 @@
 #include "WorkerGlobalScope.h"
 #include "WorkerLoaderProxy.h"
 #include "WorkerThread.h"
+#include <wtf/Borrow.h>
 #include <wtf/Scope.h>
 
 namespace WebCore {
@@ -51,15 +52,15 @@ WorkerStorageConnection::WorkerStorageConnection(WorkerGlobalScope& scope)
 void WorkerStorageConnection::scopeClosed()
 {
     auto getPersistedCallbacks = std::exchange(m_getPersistedCallbacks, { });
-    for (auto& callback : getPersistedCallbacks.values())
+    for (auto& callback : borrow(getPersistedCallbacks).values())
         callback(false);
 
     auto getDirectoryCallbacks = std::exchange(m_getDirectoryCallbacks, { });
-    for (auto& callback : getDirectoryCallbacks.values())
+    for (auto& callback : borrow(getDirectoryCallbacks).values())
         callback(Exception { ExceptionCode::InvalidStateError });
 
     auto getEstimateCallbacks = std::exchange(m_getEstimateCallbacks, { });
-    for (auto& callback : getEstimateCallbacks.values())
+    for (auto& callback : borrow(getEstimateCallbacks).values())
         callback(Exception { ExceptionCode::InvalidStateError });
 
     m_scope = nullptr;

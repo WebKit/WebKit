@@ -2124,7 +2124,7 @@ void ReplaceSelectionCommand::removeForegroundColorsInDarkModeIfNeeded(const Ins
     if (stylesToRemove.isEmpty())
         return;
 
-    for (auto& [element, properties] : stylesToRemove) {
+    for (auto& [element, properties] : borrow(stylesToRemove)) {
         RefPtr inlineStyle = element->inlineStyle();
         if (!inlineStyle)
             continue;

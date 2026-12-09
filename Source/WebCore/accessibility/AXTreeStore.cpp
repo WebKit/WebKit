@@ -29,6 +29,7 @@
 
 #include "AXIsolatedTree.h"
 #include "AXObjectCache.h"
+#include <wtf/Borrow.h>
 
 namespace WebCore {
 
@@ -46,7 +47,7 @@ WEBCORE_EXPORT void AXTreeStore<AXIsolatedTree>::applyPendingChangesForAllIsolat
     Vector<std::pair<AXTreeID, Ref<AXIsolatedTree>>> trees;
     {
         Locker locker { AXTreeStore<AXIsolatedTree>::s_storeLock };
-        for (auto& entry : AXTreeStore<AXIsolatedTree>::isolatedTreeMap()) {
+        for (auto& entry : borrow(AXTreeStore<AXIsolatedTree>::isolatedTreeMap())) {
             if (RefPtr tree = entry.value.get())
                 trees.append({ entry.key, tree.releaseNonNull() });
         }

@@ -55,6 +55,7 @@
 #include "WorkerThread.h"
 #include <JavaScriptCore/HeapCellInlines.h>
 #include <optional>
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/TypeCasts.h>
 #include <wtf/text/WTFString.h>
@@ -109,7 +110,7 @@ NavigatorBase* Permissions::navigator()
 Permissions::~Permissions()
 {
     auto queryPromises = std::exchange(m_queryPromises, { });
-    for (auto& promise : queryPromises.values())
+    for (auto& promise : borrow(queryPromises).values())
         promise->reject(ExceptionCode::AbortError, "Promise was rejected because the browsing context is going away"_s);
 }
 

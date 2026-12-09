@@ -122,11 +122,11 @@ void RemotePlayback::watchAvailability(Ref<RemotePlaybackAvailabilityCallback>&&
             queueTaskKeepingObjectAlive(protectedThis.get(), TaskSource::MediaElement, [callbackId, available = protectedThis->m_available](auto& playback) {
                 if (playback.isContextStopped())
                     return;
-                auto foundCallback = playback.m_callbackMap.find(callbackId);
-                if (foundCallback == playback.m_callbackMap.end())
+                RefPtr callback = playback.m_callbackMap.get(callbackId);
+                if (!callback)
                     return;
 
-                protect(foundCallback->value)->invoke(available);
+                callback->invoke(available);
             });
 
             // 8.2 Run the algorithm to monitor the list of available remote playback devices.

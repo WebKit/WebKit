@@ -56,9 +56,8 @@ const FontDatabase::InstalledFontFamily& FontDatabase::collectionForFamily(const
     auto folded = FontCascadeDescription::foldedFamilyName(familyName);
     {
         Locker locker { m_familyNameToFontDescriptorsLock };
-        auto it = m_familyNameToFontDescriptors.find(folded);
-        if (it != m_familyNameToFontDescriptors.end())
-            return *it->value;
+        if (auto* family = m_familyNameToFontDescriptors.get(folded))
+            return *family;
     }
 
     auto installedFontFamily = [&] {

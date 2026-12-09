@@ -1916,8 +1916,8 @@ static std::optional<BlockPresentationIntent> blockPresentationIntentForElement(
 // An element's intent is its own intent nested inside its parent's, or its parent's if the element has none.
 RetainPtr<NSPresentationIntent> HTMLConverter::_presentationIntentForElement(Element& element)
 {
-    if (auto iterator = m_presentationIntentsForElements.find(element); iterator != m_presentationIntentsForElements.end())
-        return iterator->value;
+    if (auto cachedIntent = m_presentationIntentsForElements.getOptional(element))
+        return *cachedIntent;
 
     RetainPtr<NSPresentationIntent> parentIntent;
     if (RefPtr parent = element.parentElementInComposedTree())
@@ -2749,7 +2749,7 @@ NSString *remoteFrameIdentifierAttributeName()
 RetainPtr<NSAttributedString> attributedStringByReplacingRemoteFrameMarkers(RetainPtr<NSAttributedString>&& string, const HashMap<FrameIdentifier, AttributedString>& remoteFrameContent)
 {
     HashMap<String, AttributedString> contentByFrameIdentifier;
-    for (auto& [frameIdentifier, content] : remoteFrameContent)
+    for (auto& [frameIdentifier, content] : borrow(remoteFrameContent))
         contentByFrameIdentifier.set(makeString(frameIdentifier.toUInt64()), content);
 
     RetainPtr result = adoptNS([[NSMutableAttributedString alloc] initWithAttributedString:string]);
@@ -2768,7 +2768,8 @@ RetainPtr<NSAttributedString> attributedStringByReplacingRemoteFrameMarkers(Reta
         for (auto& [range, frameIdentifier] : borrow(markers).get() | std::views::reverse) {
             RetainPtr<NSAttributedString> content;
             if (replacedFrameIdentifiers.add(frameIdentifier).isNewEntry) {
-                if (auto it = contentByFrameIdentifier.find(frameIdentifier); it != contentByFrameIdentifier.end())
+                Borrow borrowedContentByFrameIdentifier { contentByFrameIdentifier };
+                if (auto it = borrowedContentByFrameIdentifier->find(frameIdentifier); it != borrowedContentByFrameIdentifier->end())
                     content = it->value.nsAttributedString();
             }
 

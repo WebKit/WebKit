@@ -62,13 +62,10 @@ ChildListMutationAccumulator::~ChildListMutationAccumulator()
 Ref<ChildListMutationAccumulator> ChildListMutationAccumulator::getOrCreate(ContainerNode& target)
 {
     RefPtr<ChildListMutationAccumulator> newAccumulator;
-    auto addResult = accumulatorMap().ensure(target, [&]() -> SingleThreadWeakRef<ChildListMutationAccumulator> {
+    return accumulatorMap().ensure(target, [&] -> SingleThreadWeakRef<ChildListMutationAccumulator> {
         newAccumulator = adoptRef(new ChildListMutationAccumulator(target, MutationObserverInterestGroup::createForChildListMutation(target)));
         return *newAccumulator;
-    });
-    if (newAccumulator)
-        return newAccumulator.releaseNonNull();
-    return addResult.iterator->value.get();
+    }).iterator->value.get();
 }
 
 inline bool ChildListMutationAccumulator::isAddedNodeInOrder(Node& child)

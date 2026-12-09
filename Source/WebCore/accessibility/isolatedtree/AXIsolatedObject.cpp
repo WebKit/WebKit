@@ -330,7 +330,7 @@ const AXCoreObject::AccessibilityChildrenVector& AXIsolatedObject::children(bool
 AXIsolatedTree::CachedUnignoredChildren& AXIsolatedObject::ensureCachedUnignoredChildren()
 {
     auto& cache = tree().cachedUnignoredChildrenMap();
-    auto result = cache.ensure(objectID(), [&] {
+    return cache.ensure(objectID(), [&] {
         auto children = AXCoreObject::unignoredChildren();
         bool hasPotentialStitchable = false;
         bool hasCrossFrameChild = false;
@@ -348,8 +348,7 @@ AXIsolatedTree::CachedUnignoredChildren& AXIsolatedObject::ensureCachedUnignored
 #endif
         }
         return AXIsolatedTree::CachedUnignoredChildren { WTF::move(children), hasPotentialStitchable, hasCrossFrameChild };
-    });
-    return result.iterator->value;
+    }).iterator->value;
 }
 
 #if ENABLE(INCLUDE_IGNORED_IN_CORE_AX_TREE)

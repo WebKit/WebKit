@@ -50,7 +50,7 @@ class IndexValueStore final : public CanMakeThreadSafeCheckedPtr<IndexValueStore
 public:
     explicit IndexValueStore(bool unique);
 
-    const IDBKeyData* lowestValueForKey(const IDBKeyData&) const;
+    std::optional<IDBKeyData> lowestValueForKey(const IDBKeyData&) const;
     Vector<IDBKeyData> allValuesForKey(const IDBKeyData&, uint32_t limit) const;
     uint64_t countForKey(const IDBKeyData&) const;
     IDBKeyData lowestKeyWithRecordInRange(const IDBKeyRangeData&) const;

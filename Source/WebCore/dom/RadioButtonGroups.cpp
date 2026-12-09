@@ -26,6 +26,7 @@
 #include "NodeDocument.h"
 #include "Range.h"
 #include <ranges>
+#include <wtf/Borrow.h>
 #include <wtf/HashSet.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/WeakPtr.h>
@@ -220,7 +221,8 @@ Vector<Ref<HTMLInputElement>> RadioButtonGroups::groupMembers(const HTMLInputEle
     if (name.isNull())
         return { };
 
-    auto* group = m_nameToGroupMap.get(name);
+    Borrow nameToGroupMap { m_nameToGroupMap };
+    auto* group = nameToGroupMap->get(name);
     return group ? group->members() : Vector<Ref<HTMLInputElement>> { };
 }
 
@@ -229,7 +231,8 @@ void RadioButtonGroups::updateCheckedState(HTMLInputElement& element)
     ASSERT(element.isRadioButton());
     if (element.name().isEmpty())
         return;
-    if (auto* group = m_nameToGroupMap.get(element.name()))
+    Borrow nameToGroupMap { m_nameToGroupMap };
+    if (auto* group = nameToGroupMap->get(element.name()))
         group->updateCheckedState(element);
 }
 
@@ -238,14 +241,16 @@ void RadioButtonGroups::requiredStateChanged(HTMLInputElement& element)
     ASSERT(element.isRadioButton());
     if (element.name().isEmpty())
         return;
-    if (auto* group = m_nameToGroupMap.get(element.name()))
+    Borrow nameToGroupMap { m_nameToGroupMap };
+    if (auto* group = nameToGroupMap->get(element.name()))
         group->requiredStateChanged(element);
 }
 
 RefPtr<HTMLInputElement> RadioButtonGroups::checkedButtonForGroup(const AtomString& name) const
 {
     m_nameToGroupMap.checkConsistency();
-    auto* group = m_nameToGroupMap.get(name.impl());
+    Borrow nameToGroupMap { m_nameToGroupMap };
+    auto* group = nameToGroupMap->get(name.impl());
     return group ? group->checkedButton() : nullptr;
 }
 
@@ -255,7 +260,8 @@ bool RadioButtonGroups::hasCheckedButton(const HTMLInputElement& element) const
     auto& name = element.name();
     if (name.isEmpty())
         return element.checked();
-    auto* group = m_nameToGroupMap.get(name.impl());
+    Borrow nameToGroupMap { m_nameToGroupMap };
+    auto* group = nameToGroupMap->get(name.impl());
     // FIXME: Update the radio button group before author script had a chance to run in postConnectionSteps().
     return group && group->checkedButton();
 }
@@ -265,7 +271,8 @@ bool RadioButtonGroups::isInRequiredGroup(HTMLInputElement& element) const
     ASSERT(element.isRadioButton());
     if (element.name().isEmpty())
         return false;
-    auto* group = m_nameToGroupMap.get(element.name());
+    Borrow nameToGroupMap { m_nameToGroupMap };
+    auto* group = nameToGroupMap->get(element.name());
     return group && group->isRequired() && group->contains(element);
 }
 

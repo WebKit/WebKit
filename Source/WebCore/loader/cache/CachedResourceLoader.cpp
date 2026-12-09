@@ -1981,11 +1981,14 @@ bool CachedResourceLoader::shouldDeferImageLoad(const URL& url) const
 
 void CachedResourceLoader::reloadImagesIfNotDeferred()
 {
-    for (auto& resource : m_documentResources.values()) {
+    Vector<Ref<CachedImage>> imagesToLoad;
+    for (auto& resource : borrow(m_documentResources).values()) {
         RefPtr image = dynamicDowncast<CachedImage>(*resource);
         if (image && protect(resource)->stillNeedsLoad() && clientDefersImage(protect(resource)->url()) == ImageLoading::Immediate)
-            image->load(*this);
+            imagesToLoad.append(image.releaseNonNull());
     }
+    for (auto& image : borrow(imagesToLoad))
+        image->load(*this);
 }
 
 CachePolicy CachedResourceLoader::cachePolicy(CachedResource::Type type, const URL& url) const
@@ -2187,7 +2190,7 @@ Vector<CachedResourceHandle<CachedResource>> CachedResourceLoader::visibleResour
 
     Vector<CachedResourceHandle<CachedResource>> toPrioritize;
 
-    for (auto& resource : m_documentResources.values()) {
+    for (auto& resource : borrow(m_documentResources).values()) {
         RefPtr cachedImage = dynamicDowncast<CachedImage>(*resource);
         if (!cachedImage)
             continue;

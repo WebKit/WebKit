@@ -593,7 +593,7 @@ void AudioContext::rejectSinkChangePromise(SinkChangeIdentifier identifier, Exce
 void AudioContext::rejectPendingSinkChangePromises()
 {
     auto pending = std::exchange(m_pendingSinkChangePromises, { });
-    for (auto& promise : pending.values())
+    for (auto& promise : borrow(pending).values())
         promise->reject(Exception { ExceptionCode::InvalidStateError, "Context is closed"_s });
 }
 

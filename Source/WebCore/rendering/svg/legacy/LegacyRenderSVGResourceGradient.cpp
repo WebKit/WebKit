@@ -32,6 +32,7 @@
 #include "SVGRenderingContext.h"
 #include "StyleComputedStyle+GettersInlines.h"
 #include "StylePrimitiveNumericTypes+Evaluation.h"
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
@@ -343,9 +344,12 @@ void LegacyRenderSVGResourceGradient::postApplyResource(RenderElement& renderer,
     if (!m_gradientApplier)
         return;
 
-    auto gradientData = m_gradientMap.find(renderer);
-    if (gradientData != m_gradientMap.end())
-        m_gradientApplier->postApplyResource(renderer, context, *gradientData->value, gradientUnits(), gradientTransform(), resourceMode, path, shape);
+    {
+        Borrow gradientMap { m_gradientMap };
+        auto gradientData = gradientMap->find(renderer);
+        if (gradientData != gradientMap->end())
+            m_gradientApplier->postApplyResource(renderer, context, *gradientData->value, gradientUnits(), gradientTransform(), resourceMode, path, shape);
+    }
 
     m_gradientApplier = nullptr;
 }

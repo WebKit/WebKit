@@ -37,6 +37,7 @@
 #import <numeric>
 #import <pal/spi/cocoa/NSCalendarDateSPI.h>
 #import <ranges>
+#import <wtf/Borrow.h>
 #import <wtf/cocoa/TypeCastsCocoa.h>
 
 #if PLATFORM(IOS_FAMILY)
@@ -874,9 +875,8 @@ WebHistoryWriter::WebHistoryWriter(DateToEntriesMap* entriesByDate)
     : m_entriesByDate(entriesByDate)
 {
     m_dateKeys.reserveCapacity(m_entriesByDate->size());
-    DateToEntriesMap::const_iterator end = m_entriesByDate->end();
-    for (DateToEntriesMap::const_iterator it = m_entriesByDate->begin(); it != end; ++it)
-        m_dateKeys.append(it->key);
+    for (auto& key : borrow(*m_entriesByDate).keys())
+        m_dateKeys.append(key);
     std::ranges::sort(m_dateKeys);
 }
 

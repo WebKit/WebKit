@@ -28,6 +28,7 @@
 
 #include "BitmapImageSource.h"
 #include "ImageDecoder.h"
+#include <wtf/Borrow.h>
 #include <wtf/NeverDestroyed.h>
 
 namespace WebCore {
@@ -107,13 +108,16 @@ void ImageFrameWorkQueuePool::removeSourceWorkQueueIfNeeded(const BitmapImageSou
     // Remove the bi-directional mapping source <-> sourceWorkQueue.
     m_mapper.remove(&source);
 
-    auto iterator = m_reverseMapper.find(sourceWorkQueue);
-    RELEASE_ASSERT(iterator != m_reverseMapper.end());
-    auto& sources = iterator->value;
+    {
+        Borrow reverseMapper { m_reverseMapper };
+        auto iterator = reverseMapper->find(sourceWorkQueue);
+        RELEASE_ASSERT(iterator != reverseMapper->end());
+        auto& sources = iterator->value;
 
-    sources.removeFirst(&source);
-    if (!sources.isEmpty())
-        return;
+        sources.removeFirst(&source);
+        if (!sources.isEmpty())
+            return;
+    }
 
     m_reverseMapper.remove(sourceWorkQueue);
 

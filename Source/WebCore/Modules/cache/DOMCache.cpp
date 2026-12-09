@@ -200,8 +200,9 @@ public:
 
     bool hasMatchingRecord(const ResourceRequest& request) const
     {
-        auto iterator = m_recordPositionsByURL.find(request.url().stringWithoutFragmentIdentifier());
-        if (iterator == m_recordPositionsByURL.end())
+        Borrow recordPositionsByURL { m_recordPositionsByURL };
+        auto iterator = recordPositionsByURL->find(request.url().stringWithoutFragmentIdentifier());
+        if (iterator == recordPositionsByURL->end())
             return false;
 
         CacheQueryOptions options;

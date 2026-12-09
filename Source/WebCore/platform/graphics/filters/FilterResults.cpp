@@ -27,6 +27,7 @@
 #include "FilterResults.h"
 
 #include "ImageBuffer.h"
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
@@ -47,7 +48,7 @@ size_t FilterResults::memoryCost() const
 {
     CheckedSize memoryCost;
 
-    for (auto& result : m_results.values())
+    for (auto& result : borrow(m_results).values())
         memoryCost += result->memoryCost();
 
     return memoryCost;
@@ -78,12 +79,11 @@ void FilterResults::setEffectResult(FilterEffect& effect, std::span<const Ref<Fi
 
 void FilterResults::clearEffectResult(FilterEffect& effect)
 {
-    auto iterator = m_results.find(effect);
-    if (iterator == m_results.end())
+    RefPtr takenResult = m_results.take(effect);
+    if (!takenResult)
         return;
 
-    auto result = iterator->value;
-    m_results.remove(iterator);
+    Ref result = takenResult.releaseNonNull();
 
     for (auto& reference : m_resultReferences.get(result))
         clearEffectResult(reference);

@@ -45,6 +45,7 @@
 #include "WorkerScriptLoaderClient.h"
 #include "WorkerThreadableLoader.h"
 #include <WebCore/HTTPStatusCodes.h>
+#include <wtf/Borrow.h>
 #include <wtf/Ref.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/MakeString.h>
@@ -88,10 +89,10 @@ std::optional<Exception> WorkerScriptLoader::loadSynchronously(ScriptExecutionCo
 
     RefPtr serviceWorkerGlobalScope = dynamicDowncast<ServiceWorkerGlobalScope>(workerGlobalScope);
     if (serviceWorkerGlobalScope) {
-        if (auto* scriptResource = serviceWorkerGlobalScope->scriptResource(url)) {
-            m_script = scriptResource->script;
-            m_responseURL = scriptResource->responseURL;
-            m_responseMIMEType = scriptResource->mimeType;
+        if (auto scriptResource = serviceWorkerGlobalScope->scriptResource(url)) {
+            m_script = WTF::move(scriptResource->script);
+            m_responseURL = WTF::move(scriptResource->responseURL);
+            m_responseMIMEType = WTF::move(scriptResource->mimeType);
             return std::nullopt;
         }
         auto state = serviceWorkerGlobalScope->serviceWorker().state();
@@ -381,7 +382,7 @@ RefPtr<WorkerScriptLoader::ServiceWorkerDataManager> WorkerScriptLoader::service
 {
     RefPtr<ServiceWorkerDataManager> result;
     accessWorkerScriptLoaderMap([identifier, &result](auto& map) {
-        result = map.get(identifier);
+        result = borrow(map)->get(identifier);
     });
     return result;
 }

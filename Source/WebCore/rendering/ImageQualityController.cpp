@@ -36,6 +36,7 @@
 #include "RenderObjectInlines.h"
 #include "RenderView.h"
 #include "StyleComputedStyle+GettersInlines.h"
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
@@ -94,8 +95,8 @@ void ImageQualityController::highQualityRepaintTimerFired()
         return;
     }
 
-    for (auto it = m_objectLayerSizeMap.begin(), end = m_objectLayerSizeMap.end(); it != end; ++it)
-        protect(it->key)->repaint();
+    for (auto& object : borrow(m_objectLayerSizeMap).keys())
+        protect(object)->repaint();
 
     m_liveResizeOptimizationIsActive = false;
 }

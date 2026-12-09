@@ -31,6 +31,7 @@
 #import <pal/spi/cocoa/CoreServicesSPI.h>
 #import <pal/spi/cocoa/NSURLFileTypeMappingsSPI.h>
 #import <pal/spi/cocoa/UniformTypeIdentifiersSPI.h>
+#import <wtf/Borrow.h>
 #import <wtf/RobinHoodHashMap.h>
 #import <wtf/RobinHoodHashSet.h>
 #import <wtf/cocoa/TypeCastsCocoa.h>
@@ -115,7 +116,7 @@ static const HashMap<String, Vector<String>, ASCIICaseInsensitiveHash>& addition
 {
     static NeverDestroyed<HashMap<String, Vector<String>, ASCIICaseInsensitiveHash>> extensionsMap = [] {
         HashMap<String, Vector<String>, ASCIICaseInsensitiveHash> map;
-        for (auto& [extension, type] : additionalMimeTypesMap()) {
+        for (auto& [extension, type] : borrow(additionalMimeTypesMap())) {
             map.ensure(type, [] {
                 return Vector<String>();
             }).iterator->value.append(extension);
@@ -129,8 +130,9 @@ static Vector<String> extensionsForWildcardMIMEType(const String& type)
 {
     Vector<String> extensions;
 
-    auto iterator = extensionsForMIMETypeMap().find(type);
-    if (iterator != extensionsForMIMETypeMap().end())
+    Borrow map { extensionsForMIMETypeMap() };
+    auto iterator = map->find(type);
+    if (iterator != map->end())
         extensions.appendRange(iterator->value.begin(), iterator->value.end());
 
     return extensions;
@@ -144,8 +146,9 @@ String MIMETypeRegistry::mimeTypeForExtension(StringView extension)
     if (mimeType.get().length)
         return mimeType.get();
 
-    auto mapEntry = additionalMimeTypesMap().find<ASCIICaseInsensitiveStringViewHashTranslator>(extension);
-    if (mapEntry != additionalMimeTypesMap().end())
+    Borrow map { additionalMimeTypesMap() };
+    auto mapEntry = map->find<ASCIICaseInsensitiveStringViewHashTranslator>(extension);
+    if (mapEntry != map->end())
         return mapEntry->value;
 
     return nullString();
@@ -163,11 +166,7 @@ Vector<String> MIMETypeRegistry::extensionsForMIMEType(const String& type)
     if (extensions.get().count)
         return makeVector<String>(extensions.get());
 
-    auto mapEntry = additionalExtensionsMap().find(type);
-    if (mapEntry != additionalExtensionsMap().end())
-        return mapEntry->value;
-
-    return { };
+    return additionalExtensionsMap().get(type);
 }
 
 String MIMETypeRegistry::preferredExtensionForMIMEType(const String& type)
@@ -184,8 +183,9 @@ String MIMETypeRegistry::preferredExtensionForMIMEType(const String& type)
     if ([preferredExtension length])
         return preferredExtension.get();
 
-    auto mapEntry = additionalExtensionsMap().find(type);
-    if (mapEntry != additionalExtensionsMap().end())
+    Borrow map { additionalExtensionsMap() };
+    auto mapEntry = map->find(type);
+    if (mapEntry != map->end())
         return mapEntry->value.first();
 
     return nullString();

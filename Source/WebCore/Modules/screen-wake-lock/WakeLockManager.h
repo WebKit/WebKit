@@ -54,6 +54,8 @@ public:
     void releaseAllLocks(WakeLockType);
 
 private:
+    void didRemoveAllLocks(WakeLockType);
+
     void visibilityStateChanged() final;
 
     const CheckedRef<Document> m_document;

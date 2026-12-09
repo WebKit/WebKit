@@ -64,7 +64,7 @@ DocumentPrefetcher::~DocumentPrefetcher()
 
 void DocumentPrefetcher::clear()
 {
-    for (auto& [url, data] : m_prefetchedData) {
+    for (auto& [url, data] : borrow(m_prefetchedData)) {
         RefPtr resource = data.resource;
         if (!resource)
             continue;
@@ -223,9 +223,12 @@ void DocumentPrefetcher::responseReceived(const CachedResource& resource, const 
 void DocumentPrefetcher::notifyFinished(CachedResource& resource, const NetworkLoadMetrics& metrics, LoadWillContinueInAnotherProcess)
 {
     URL resourceURL = resource.url();
-    auto it = m_prefetchedData.find(resourceURL);
-    if (it != m_prefetchedData.end())
-        it->value.metrics = Box<NetworkLoadMetrics>::create(metrics);
+    {
+        Borrow prefetchedData { m_prefetchedData };
+        auto it = prefetchedData->find(resourceURL);
+        if (it != prefetchedData->end())
+            it->value.metrics = Box<NetworkLoadMetrics>::create(metrics);
+    }
 
     if (!canServeNavigations(resource.response())) {
         if (resource.hasClient(*this))
@@ -243,17 +246,16 @@ void DocumentPrefetcher::removePrefetch(const URL& url)
     if (url.isNull())
         return;
 
-    auto it = m_prefetchedData.find(url);
-    if (it == m_prefetchedData.end())
+    auto data = m_prefetchedData.takeOptional(url);
+    if (!data)
         return;
 
-    if (CachedResourceHandle<CachedRawResource>& resourceHandle = it->value.resource) {
+    if (CachedResourceHandle<CachedRawResource>& resourceHandle = data->resource) {
         RefPtr resource = resourceHandle;
         if (resource->hasClient(*this))
             resource->removeClient(*this);
         MemoryCache::singleton().remove(*resource);
     }
-    m_prefetchedData.remove(it);
 }
 
 bool DocumentPrefetcher::wasPrefetched(const URL& url) const

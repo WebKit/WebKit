@@ -200,27 +200,26 @@ WindowFeatures parseDialogFeatures(StringView dialogFeaturesString, const FloatR
 
 static std::optional<bool> boolFeature(const DialogFeaturesMap& features, ASCIILiteral key)
 {
-    auto it = features.find(key);
-    if (it == features.end())
+    auto value = features.getOptional(key);
+    if (!value)
         return std::nullopt;
 
-    auto& value = it->value;
-    return value.isNull()
-        || value == "1"_s
-        || equalLettersIgnoringASCIICase(value, "yes"_s)
-        || equalLettersIgnoringASCIICase(value, "on"_s);
+    return value->isNull()
+        || *value == "1"_s
+        || equalLettersIgnoringASCIICase(*value, "yes"_s)
+        || equalLettersIgnoringASCIICase(*value, "on"_s);
 }
 
 static std::optional<float> floatFeature(const DialogFeaturesMap& features, ASCIILiteral key, float min, float max)
 {
-    auto it = features.find(key);
-    if (it == features.end())
+    auto value = features.getOptional(key);
+    if (!value)
         return std::nullopt;
 
     // FIXME: The toDouble function does not offer a way to tell "0q" from string with no digits in it: Both
     // return the number 0 and false for ok. But "0q" should yield the minimum rather than the default.
     bool ok;
-    double parsedNumber = it->value.toDouble(&ok);
+    double parsedNumber = value->toDouble(&ok);
     if ((!parsedNumber && !ok) || std::isnan(parsedNumber))
         return std::nullopt;
     if (parsedNumber < min || max <= min)

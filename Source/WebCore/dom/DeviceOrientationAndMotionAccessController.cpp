@@ -54,9 +54,8 @@ DeviceOrientationAndMotionAccessController::DeviceOrientationAndMotionAccessCont
 
 DeviceOrientationOrMotionPermissionState DeviceOrientationAndMotionAccessController::accessState(const Document& document) const
 {
-    auto iterator = m_accessStatePerOrigin.find(document.securityOrigin().data());
-    if (iterator != m_accessStatePerOrigin.end())
-        return iterator->value;
+    if (auto accessState = m_accessStatePerOrigin.getOptional(document.securityOrigin().data()))
+        return *accessState;
 
     RefPtr page = m_page.get();
     if (!page)

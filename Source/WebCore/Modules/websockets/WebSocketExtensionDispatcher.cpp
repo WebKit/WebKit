@@ -71,7 +71,7 @@ void WebSocketExtensionDispatcher::appendAcceptedExtension(const String& extensi
 {
     m_acceptedExtensionsBuilder.append(m_acceptedExtensionsBuilder.isEmpty() ? ""_s : ", "_s, extensionToken);
     // FIXME: Should use ListHashSet to keep the order of the parameters.
-    for (auto& parameter : extensionParameters) {
+    for (auto& parameter : borrow(extensionParameters)) {
         m_acceptedExtensionsBuilder.append("; "_s, parameter.key);
         if (!parameter.value.isNull())
             m_acceptedExtensionsBuilder.append('=', parameter.value);

@@ -257,7 +257,7 @@ void WebResourceLoadScheduler::servePendingRequests(ResourceLoadPriority minimum
     
     servePendingRequests(m_nonHTTPProtocolHost.get(), minimumPriority);
 
-    auto hosts = WTF::map(m_hosts.values(), [](auto&& host) {
+    auto hosts = WTF::map(borrow(m_hosts).values(), [](auto&& host) {
         return WeakPtr { host.get() };
     });
     for (auto&& host : borrow(hosts)) {
@@ -436,11 +436,10 @@ std::pair<std::optional<DeferredFetchIdentifier>, uint64_t> WebResourceLoadSched
 
 void WebResourceLoadScheduler::releaseDeferredFetchQuota(DeferredFetchIdentifier identifier)
 {
-    auto reservationIterator = m_deferredFetchQuotaReservations.find(identifier);
-    if (reservationIterator == m_deferredFetchQuotaReservations.end())
+    auto takenReservation = m_deferredFetchQuotaReservations.takeOptional(identifier);
+    if (!takenReservation)
         return;
-    auto reservation = WTF::move(reservationIterator->value);
-    m_deferredFetchQuotaReservations.remove(reservationIterator);
+    auto reservation = WTF::move(*takenReservation);
 
     ASSERT(reservation.key);
     auto stateIterator = m_deferredFetchQuotas.find(*reservation.key);

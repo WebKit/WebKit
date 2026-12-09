@@ -285,12 +285,11 @@ URL ScriptModuleLoader::responseURLFromRequestURL(const String& requestURL)
 {
     ASSERT_WITH_MESSAGE(URL(requestURL).isValid(), "Invalid module referrer never starts importing dependent modules.");
 
-    auto iterator = m_requestURLToResponseURLMap.find(requestURL);
-    if (iterator == m_requestURLToResponseURLMap.end())
+    auto result = m_requestURLToResponseURLMap.getOptional(requestURL);
+    if (!result)
         return URL { requestURL }; // dynamic-import().
-    URL result = iterator->value;
-    ASSERT(result.isValid());
-    return result;
+    ASSERT(result->isValid());
+    return WTF::move(*result);
 }
 
 JSC::JSValue ScriptModuleLoader::evaluate(JSC::JSGlobalObject* jsGlobalObject, JSC::JSModuleLoader*, JSC::JSValue moduleKeyValue, JSC::JSValue moduleRecordValue, RefPtr<JSC::ScriptFetcher>, JSC::JSValue awaitedValue, JSC::JSValue resumeMode)

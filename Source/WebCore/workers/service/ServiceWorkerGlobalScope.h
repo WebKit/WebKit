@@ -79,7 +79,7 @@ public:
 
     void updateExtendedEventsSet(ExtendableEvent* newEvent = nullptr);
 
-    const ServiceWorkerContextData::ImportedScript* scriptResource(const URL&) const;
+    std::optional<ServiceWorkerContextData::ImportedScript> scriptResource(const URL&) const;
     void setScriptResource(const URL&, ServiceWorkerContextData::ImportedScript&&);
 
     void didSaveScriptsToDisk(ScriptBuffer&&, HashMap<URL, ScriptBuffer>&& importedScripts);

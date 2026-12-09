@@ -67,31 +67,31 @@ void WorkerFileSystemStorageConnection::connectionClosed()
 void WorkerFileSystemStorageConnection::scopeClosed()
 {
     auto sameEntryCallbacks = std::exchange(m_sameEntryCallbacks, { });
-    for (auto& callback : sameEntryCallbacks.values())
+    for (auto& callback : borrow(sameEntryCallbacks).values())
         callback(Exception { ExceptionCode::InvalidStateError });
 
     auto getHandleCallbacks = std::exchange(m_getHandleCallbacks, { });
-    for (auto& callback : getHandleCallbacks.values())
+    for (auto& callback : borrow(getHandleCallbacks).values())
         callback(Exception { ExceptionCode::InvalidStateError });
 
     auto removeEntryCallbacks = std::exchange(m_voidCallbacks, { });
-    for (auto& callback : removeEntryCallbacks.values())
+    for (auto& callback : borrow(removeEntryCallbacks).values())
         callback(Exception { ExceptionCode::InvalidStateError });
 
     auto resolveCallbacks = std::exchange(m_resolveCallbacks, { });
-    for (auto& callback : resolveCallbacks.values())
+    for (auto& callback : borrow(resolveCallbacks).values())
         callback(Exception { ExceptionCode::InvalidStateError });
 
     auto stringCallbacks = std::exchange(m_stringCallbacks, { });
-    for (auto& callback : stringCallbacks.values())
+    for (auto& callback : borrow(stringCallbacks).values())
         callback(Exception { ExceptionCode::InvalidStateError });
 
     auto resolveGlobalIdentifierCallbacks = std::exchange(m_resolveGlobalIdentifierCallbacks, { });
-    for (auto& callback : resolveGlobalIdentifierCallbacks.values())
+    for (auto& callback : borrow(resolveGlobalIdentifierCallbacks).values())
         callback(Exception { ExceptionCode::InvalidStateError });
 
     auto streamCallbacks = std::exchange(m_streamCallbacks, { });
-    for (auto& callback : streamCallbacks.values())
+    for (auto& callback : borrow(streamCallbacks).values())
         callback(Exception { ExceptionCode::InvalidStateError });
 
     m_scope = nullptr;

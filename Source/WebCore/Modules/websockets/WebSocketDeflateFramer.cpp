@@ -33,6 +33,7 @@
 
 #include "WebSocketExtensionProcessor.h"
 #include "WebSocketFrame.h"
+#include <wtf/Borrow.h>
 #include <wtf/HashMap.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/StringHash.h>
@@ -79,8 +80,9 @@ bool WebSocketExtensionDeflateFrame::processResponse(const HashMap<String, Strin
 
     unsigned expectedNumParameters = 0;
     int windowBits = 15;
-    auto parameter = serverParameters.find<HashTranslatorASCIILiteral>("max_window_bits"_s);
-    if (parameter != serverParameters.end()) {
+    Borrow parameters { serverParameters };
+    auto parameter = parameters->find<HashTranslatorASCIILiteral>("max_window_bits"_s);
+    if (parameter != parameters->end()) {
         windowBits = parseIntegerAllowingTrailingJunk<int>(parameter->value).value_or(0);
         if (windowBits < 8 || windowBits > 15) {
             m_failureReason = "Received invalid max_window_bits parameter"_s;
@@ -90,8 +92,8 @@ bool WebSocketExtensionDeflateFrame::processResponse(const HashMap<String, Strin
     }
 
     WebSocketDeflater::ContextTakeOverMode mode = WebSocketDeflater::TakeOverContext;
-    parameter = serverParameters.find<HashTranslatorASCIILiteral>("no_context_takeover"_s);
-    if (parameter != serverParameters.end()) {
+    parameter = parameters->find<HashTranslatorASCIILiteral>("no_context_takeover"_s);
+    if (parameter != parameters->end()) {
         if (!parameter->value.isNull()) {
             m_failureReason = "Received invalid no_context_takeover parameter"_s;
             return false;

@@ -26,6 +26,7 @@
 #include "config.h"
 #include "EventTrackingRegions.h"
 #include <ranges>
+#include <wtf/Borrow.h>
 #include <wtf/text/TextStream.h>
 
 #include "EventNames.h"
@@ -160,7 +161,7 @@ void EventTrackingRegions::uniteSynchronousRegion(EventType eventType, const Reg
 void EventTrackingRegions::unite(const EventTrackingRegions& eventTrackingRegions)
 {
     asynchronousDispatchRegion.unite(eventTrackingRegions.asynchronousDispatchRegion);
-    for (auto& slot : eventTrackingRegions.eventSpecificSynchronousDispatchRegions)
+    for (auto& slot : borrow(eventTrackingRegions.eventSpecificSynchronousDispatchRegions))
         uniteSynchronousRegion(slot.key, slot.value);
 }
 

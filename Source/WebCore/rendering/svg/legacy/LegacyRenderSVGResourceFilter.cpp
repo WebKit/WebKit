@@ -37,6 +37,7 @@
 #include "SVGElementTypeHelpers.h"
 #include "SVGRenderingContext.h"
 #include "Settings.h"
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/TextStream.h>
 
@@ -81,13 +82,18 @@ auto LegacyRenderSVGResourceFilter::applyResource(RenderElement& renderer, const
 
     LOG(Filters, "LegacyRenderSVGResourceFilter %p applyResource renderer %p", this, &renderer);
 
-    if (auto it = m_rendererFilterDataMap.find(renderer); it != m_rendererFilterDataMap.end()) {
-        FilterData* filterData = it->value.get();
+    bool isNewEntry = false;
+    auto* filterData = m_rendererFilterDataMap.ensure(renderer, [&] {
+        isNewEntry = true;
+        return makeUnique<FilterData>();
+    }).iterator->value.get();
+
+    if (!isNewEntry) {
         if (filterData->state == FilterData::PaintingSource || filterData->state == FilterData::Applying) {
             filterData->state = FilterData::CycleDetected;
             return { }; // Already built, or we're in a cycle, or we're marked for removal. Regardless, just do nothing more now.
         }
-        
+
         ASSERT(filterData->targetSwitcher);
         if (filterData->targetSwitcher->hasSourceImage())
             return { };
@@ -95,9 +101,6 @@ auto LegacyRenderSVGResourceFilter::applyResource(RenderElement& renderer, const
         filterData->targetSwitcher->beginDrawSourceImage(*context);
         return { ApplyResult::ResourceApplied };
     }
-
-    auto addResult = m_rendererFilterDataMap.set(renderer, makeUnique<FilterData>());
-    auto filterData = addResult.iterator->value.get();
 
     Ref filterElement = this->filterElement();
     RefPtr contextElement = dynamicDowncast<SVGElement>(renderer.element());
@@ -240,7 +243,7 @@ void LegacyRenderSVGResourceFilter::markFilterForRepaint(FilterEffect& effect)
 {
     LOG(Filters, "LegacyRenderSVGResourceFilter %p markFilterForRepaint effect %p", this, &effect);
 
-    for (const auto& objectFilterDataPair : m_rendererFilterDataMap) {
+    for (const auto& objectFilterDataPair : borrow(m_rendererFilterDataMap)) {
         const auto& filterData = objectFilterDataPair.value;
         if (filterData->state != FilterData::Built)
             continue;

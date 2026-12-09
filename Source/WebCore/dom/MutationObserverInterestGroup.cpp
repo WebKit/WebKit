@@ -34,6 +34,7 @@
 
 #include "MutationObserverRegistration.h"
 #include "MutationRecord.h"
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
@@ -69,7 +70,7 @@ bool MutationObserverInterestGroup::isOldValueRequested() const
 void MutationObserverInterestGroup::enqueueMutationRecord(Ref<MutationRecord>&& mutation)
 {
     RefPtr<MutationRecord> mutationWithNullOldValue;
-    for (auto& observerOptionsPair : m_observers) {
+    for (auto& observerOptionsPair : borrow(m_observers)) {
         Ref observer = observerOptionsPair.key.get();
         if (hasOldValue(observerOptionsPair.value)) {
             observer->enqueueMutationRecord(mutation.copyRef());

@@ -335,7 +335,8 @@ void TileGrid::removeTiles(const Vector<TileIndex>& toRemove)
 
 void TileGrid::removeAllTiles()
 {
-    removeTiles(copyToVector(m_tiles.keys()));
+    auto tilesToRemove = copyToVector(m_tiles.keys());
+    removeTiles(tilesToRemove);
 }
 
 void TileGrid::removeAllSecondaryTiles()

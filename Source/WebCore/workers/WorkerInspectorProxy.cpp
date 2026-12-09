@@ -34,6 +34,7 @@
 #include "WorkerRunLoop.h"
 #include "WorkerThread.h"
 #include <JavaScriptCore/InspectorAgentBase.h>
+#include <wtf/Borrow.h>
 #include <wtf/NeverDestroyed.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/WeakHashSet.h>
@@ -109,8 +110,9 @@ void WorkerInspectorProxy::removeFromProxyMap()
 
 Vector<Ref<WorkerInspectorProxy>> WorkerInspectorProxy::proxiesForPage(PageIdentifier identifier)
 {
-    auto iterator = proxiesPerPage().find(identifier);
-    if (iterator == proxiesPerPage().end())
+    Borrow proxies { proxiesPerPage() };
+    auto iterator = proxies->find(identifier);
+    if (iterator == proxies->end())
         return { };
 
     return copyToVectorOf<Ref<WorkerInspectorProxy>>(iterator->value);
@@ -119,8 +121,9 @@ Vector<Ref<WorkerInspectorProxy>> WorkerInspectorProxy::proxiesForPage(PageIdent
 Vector<Ref<WorkerInspectorProxy>> WorkerInspectorProxy::proxiesForWorkerGlobalScope(ScriptExecutionContextIdentifier identifier)
 {
     Locker lock { proxiesPerWorkerGlobalScopeLock };
-    auto iterator = proxiesPerWorkerGlobalScope().find(identifier);
-    if (iterator == proxiesPerWorkerGlobalScope().end())
+    Borrow proxies { proxiesPerWorkerGlobalScope() };
+    auto iterator = proxies->find(identifier);
+    if (iterator == proxies->end())
         return { };
     return copyToVectorOf<Ref<WorkerInspectorProxy>>(iterator->value);
 }

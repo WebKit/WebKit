@@ -609,9 +609,8 @@ Color RenderThemeMac::systemColor(CSSValueID cssValueID, OptionSet<StyleColorOpt
 
     ASSERT(!forVisitedLink);
 
-    auto it = cache.systemStyleColors.find(cssValueID);
-    if (it != cache.systemStyleColors.end())
-        return it->value;
+    if (auto cachedColor = cache.systemStyleColors.getOptional(cssValueID))
+        return *cachedColor;
 
     auto color = [this, cssValueID, options, useDarkAppearance]() -> Color {
         LocalDefaultSystemAppearance localAppearance(useDarkAppearance);

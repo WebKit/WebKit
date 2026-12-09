@@ -66,7 +66,7 @@ private:
     typedef HashMap<String, ProtectionSpace> PathToDefaultProtectionSpaceMap;
     PathToDefaultProtectionSpaceMap m_pathToDefaultProtectionSpaceMap;
 
-    PathToDefaultProtectionSpaceMap::iterator findDefaultProtectionSpaceForURL(const URL&);
+    std::optional<ProtectionSpace> findDefaultProtectionSpaceForURL(const URL&);
 };
 
 } // namespace WebCore

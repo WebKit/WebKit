@@ -212,13 +212,17 @@ void NodeSet::sortEachTree() const
     HashSet<Ref<Node>> shadowIncludingRoots;
 #endif
     for (auto& node : borrow(m_nodes)) {
-        auto result = treeIndices.add(treeRoot(node), trees.size());
-        if (result.isNewEntry) {
+        bool isNewEntry = false;
+        auto treeIndex = treeIndices.ensure(treeRoot(node), [&] {
+            isNewEntry = true;
+            return trees.size();
+        }).iterator->value;
+        if (isNewEntry) {
             // XPath doesn't cross shadow boundaries, so no two trees share a shadow-including root.
-            ASSERT(shadowIncludingRoots.add(result.iterator->key->shadowIncludingRoot()).isNewEntry);
+            ASSERT(shadowIncludingRoots.add(treeRoot(node).shadowIncludingRoot()).isNewEntry);
             trees.constructAndAppend();
         }
-        borrow(trees)[result.iterator->value].append(node.copyRef());
+        borrow(trees)[treeIndex].append(node.copyRef());
     }
 
     Vector<Ref<Node>> sortedNodes(ReserveCapacityTag { }, m_nodes.size());
