@@ -22,10 +22,12 @@
 
 import operator
 import os
+import re
 import shutil
 import tempfile
 
 from buildbot.process.results import SUCCESS, FAILURE, WARNINGS, SKIPPED
+from buildbot.steps import shell
 from buildbot.test.fake.fakebuild import FakeBuild
 from buildbot.test.reactor import TestReactorMixin
 from buildbot.test.steps import ExpectShell
@@ -769,6 +771,20 @@ class TestGenerateS3URL(unittest.TestCase):
         for revision in ['', 'None']:
             with self.assertRaises(ValueError):
                 generate_s3_url.generateS3URL('ews-archives.webkit.org', 'mac-sequoia-arm64-release', revision)
+
+
+class TestLogEnviron(unittest.TestCase):
+    def test_disabled_by_default(self):
+        self.assertFalse(shell.ShellCommand(command=['true']).logEnviron)
+
+    def test_not_enabled_in_any_step(self):
+        cisupport_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        for directory in ['Shared', 'ews-build', 'build-webkit-org']:
+            path = os.path.join(cisupport_dir, directory, 'steps.py')
+            with open(path) as file:
+                for number, line in enumerate(file, start=1):
+                    if re.search(r'logEnviron\s*=(?!\s*False\b)', line):
+                        self.fail(f'{path}:{number} enables logEnviron, which prints the worker environment: {line.strip()}')
 
 
 if __name__ == '__main__':
