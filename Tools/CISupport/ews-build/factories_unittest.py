@@ -1094,8 +1094,8 @@ class TestExpectedBuildSteps(unittest.TestCase):
         apple = mac | ios
         non_apple = {'GTK-Build-EWS', 'WPE-Build-EWS', 'Win-Build-EWS', 'PlayStation-Build-EWS'}
         self.assertEqual(queues_running('Source/WebKit/UIProcess/ios/WKContentView.mm'), apple | {'macOS-Safer-CPP-Checks-EWS'})
-        self.assertEqual(queues_running('Source/WebCore/platform/mac/ScrollbarThemeMac.mm'), apple | {'macOS-Safer-CPP-Checks-EWS', 'Bindings-Tests-EWS'})
-        self.assertEqual(queues_running('Source/WebCore/platform/graphics/gstreamer/GStreamerCommon.cpp'), non_apple | {'Bindings-Tests-EWS'})
+        self.assertEqual(queues_running('Source/WebCore/platform/mac/ScrollbarThemeMac.mm'), apple | {'macOS-Safer-CPP-Checks-EWS'})
+        self.assertEqual(queues_running('Source/WebCore/platform/graphics/gstreamer/GStreamerCommon.cpp'), non_apple)
         # PlayStation-Build-EWS triggers no tests, so it skips changes to LayoutTests.
         self.assertEqual(queues_running('LayoutTests/platform/glib/TestExpectations'), non_apple - {'PlayStation-Build-EWS'})
         # visionOS-27-Build-EWS triggers no tests, so it skips changes to LayoutTests.
@@ -1105,7 +1105,8 @@ class TestExpectedBuildSteps(unittest.TestCase):
         self.assertEqual(queues_running('Source/WebKit/UIProcess/win/WebView.cpp'), {'Win-Build-EWS'})
         self.assertEqual(queues_running('Source/WebKit/UIProcess/playstation/WebPageProxyPlayStation.cpp'), {'PlayStation-Build-EWS'})
         self.assertEqual(queues_running('Source/WebKit/UIProcess/gtk/WebPageProxyGtk.cpp', 'Source/WebKit/UIProcess/ios/WKContentView.mm'), apple | non_apple | {'macOS-Safer-CPP-Checks-EWS'})
-        self.assertEqual(queues_running('Source/WebCore/dom/Node.cpp'), apple | non_apple | {'macOS-Safer-CPP-Checks-EWS', 'Bindings-Tests-EWS'})
+        self.assertEqual(queues_running('Source/WebCore/dom/Node.cpp'), apple | non_apple | {'macOS-Safer-CPP-Checks-EWS'})
+        self.assertEqual(queues_running('Source/WebCore/dom/Node.idl'), apple | non_apple | {'macOS-Safer-CPP-Checks-EWS', 'Bindings-Tests-EWS'})
 
     def test_linux_queues_run_on_sdk_changes(self):
         sdk_change = b'+++ .wkdev-sdk-version'
@@ -1293,14 +1294,14 @@ class TestQueuesRunningForChanges(unittest.TestCase):
         self.assertEqual(self.queues_running(self.API_TEST_EXPECTATIONS, '+++ docs/porting-webkit.md'), expected)
 
     def test_glib_api_test_expectations(self):
-        # run-gtk-tests and run-wpe-tests read them. Bindings tests run for anything under Tools.
-        expected = ['api-gtk', 'api-wpe', 'bindings', 'gtk', 'style', 'wpe']
+        # run-gtk-tests and run-wpe-tests read them.
+        expected = ['api-gtk', 'api-wpe', 'gtk', 'style', 'wpe']
         self.assertEqual(self.queues_running(self.GLIB_API_TEST_EXPECTATIONS), expected)
         self.assertEqual(self.queues_running(self.GLIB_API_TEST_EXPECTATIONS, '+++ docs/porting-webkit.md'), expected)
 
     def test_both_api_test_expectations(self):
         self.assertEqual(self.queues_running(self.API_TEST_EXPECTATIONS, self.GLIB_API_TEST_EXPECTATIONS), [
-            'api-gtk', 'api-ios-cmake', 'api-mac', 'api-mac-cmake-debug', 'api-wpe', 'bindings', 'gtk', 'ios-sim-cmake',
+            'api-gtk', 'api-ios-cmake', 'api-mac', 'api-mac-cmake-debug', 'api-wpe', 'gtk', 'ios-sim-cmake',
             'mac', 'mac-cmake-debug', 'mac-swift', 'style', 'wpe',
         ])
 
