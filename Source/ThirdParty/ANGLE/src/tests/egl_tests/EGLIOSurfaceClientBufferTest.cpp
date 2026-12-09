@@ -2214,6 +2214,22 @@ enum class PbufferUse
     // A glTexSubImage2D to the left half of the texture, with GL_UNSIGNED_BYTE data of the format
     // of the pbuffer's internal format: GL_RGB, GL_RGBA or GL_BGRA_EXT.
     TexSubImage,
+    // A glClear of all of the texture.
+    Clear,
+    // A glClear of the left half of the texture, with the scissor test.
+    PartialClear,
+    // A glReadPixels of the texture.
+    ReadPixels,
+    // A draw to another texture that samples the texture.
+    Sample,
+    // glInvalidateFramebuffer or glDiscardFramebufferEXT with nothing written before. Only with
+    // robust resource initialization.
+    Invalidate,
+    // A glClear of all of the texture, then glInvalidateFramebuffer or glDiscardFramebufferEXT.
+    // Only with robust resource initialization.
+    ClearThenInvalidate,
+    // A glCopyTexSubImage2D to all of the texture.
+    CopyTexSubImage,
 };
 
 // The contents of the IOSurface before the pbuffer is bound.
@@ -2267,6 +2283,27 @@ std::string IOSurfaceClientBufferReleaseTestPrint(
             break;
         case PbufferUse::TexSubImage:
             ss << "__TexSubImage";
+            break;
+        case PbufferUse::Clear:
+            ss << "__Clear";
+            break;
+        case PbufferUse::PartialClear:
+            ss << "__PartialClear";
+            break;
+        case PbufferUse::ReadPixels:
+            ss << "__ReadPixels";
+            break;
+        case PbufferUse::Sample:
+            ss << "__Sample";
+            break;
+        case PbufferUse::Invalidate:
+            ss << "__Invalidate";
+            break;
+        case PbufferUse::ClearThenInvalidate:
+            ss << "__ClearThenInvalidate";
+            break;
+        case PbufferUse::CopyTexSubImage:
+            ss << "__CopyTexSubImage";
             break;
     }
     ss << "__" << PbufferFormatName(std::get<3>(info.param));
@@ -2417,10 +2454,23 @@ class IOSurfaceClientBufferReleaseTestBase
                 }
                 break;
             case PbufferUse::Draw:
+            case PbufferUse::Clear:
+            case PbufferUse::CopyTexSubImage:
                 color = drawColor();
                 break;
             case PbufferUse::DrawThenInvalidate:
+            case PbufferUse::Invalidate:
+            case PbufferUse::ClearThenInvalidate:
                 color = GLColor::transparentBlack;
+                break;
+            case PbufferUse::PartialClear:
+                if (x < kSize / 2)
+                {
+                    color = drawColor();
+                }
+                break;
+            case PbufferUse::ReadPixels:
+            case PbufferUse::Sample:
                 break;
         }
         return WithOpaqueAlphaIfRGB(byteOrder(), color);
@@ -2533,7 +2583,10 @@ class IOSurfaceClientBufferReleaseTestBase
         ANGLE_SKIP_TEST_IF(config == nullptr);
         const bool canInvalidate =
             getClientMajorVersion() >= 3 || IsGLExtensionEnabled("GL_EXT_discard_framebuffer");
-        ANGLE_SKIP_TEST_IF(use() == PbufferUse::DrawThenInvalidate && !canInvalidate);
+        const bool invalidates = use() == PbufferUse::DrawThenInvalidate ||
+                                 use() == PbufferUse::Invalidate ||
+                                 use() == PbufferUse::ClearThenInvalidate;
+        ANGLE_SKIP_TEST_IF(invalidates && !canInvalidate);
         const GLenum textureTarget = getTextureTarget(config) == EGL_TEXTURE_RECTANGLE_ANGLE
                                          ? GL_TEXTURE_RECTANGLE_ANGLE
                                          : GL_TEXTURE_2D;
@@ -2620,6 +2673,78 @@ class IOSurfaceClientBufferReleaseTestBase
                 glBindTexture(textureTarget, texture);
                 glTexSubImage2D(textureTarget, 0, 0, 0, width, kSize, dataFormat, GL_UNSIGNED_BYTE,
                                 data.data());
+                ASSERT_GL_NO_ERROR();
+                break;
+            }
+            case PbufferUse::Clear:
+            case PbufferUse::PartialClear:
+            case PbufferUse::ClearThenInvalidate:
+            {
+                const Vector4 color = drawColor().toNormalizedVector();
+                glClearColor(color[0], color[1], color[2], color[3]);
+                if (use() == PbufferUse::PartialClear)
+                {
+                    glEnable(GL_SCISSOR_TEST);
+                    glScissor(0, 0, kSize / 2, kSize);
+                }
+                glClear(GL_COLOR_BUFFER_BIT);
+                glDisable(GL_SCISSOR_TEST);
+                ASSERT_GL_NO_ERROR();
+                if (use() == PbufferUse::ClearThenInvalidate)
+                {
+                    ASSERT_TRUE(invalidateColorAttachment());
+                }
+                break;
+            }
+            case PbufferUse::Invalidate:
+                ASSERT_TRUE(invalidateColorAttachment());
+                break;
+            case PbufferUse::CopyTexSubImage:
+            {
+                GLTexture source;
+                glBindTexture(GL_TEXTURE_2D, source);
+                std::vector<GLColor> pixels(kSize * kSize, drawColor());
+                glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, kSize, kSize, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                             pixels.data());
+                GLFramebuffer sourceFramebuffer;
+                glBindFramebuffer(GL_FRAMEBUFFER, sourceFramebuffer);
+                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, source,
+                                       0);
+                ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+                glBindTexture(textureTarget, texture);
+                glCopyTexSubImage2D(textureTarget, 0, 0, 0, 0, 0, kSize, kSize);
+                glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+                ASSERT_GL_NO_ERROR();
+                break;
+            }
+            case PbufferUse::ReadPixels:
+                EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kSize, expectedColor(0));
+                break;
+            case PbufferUse::Sample:
+            {
+                ASSERT_EQ(static_cast<GLenum>(GL_TEXTURE_2D), textureTarget);
+                GLTexture destination;
+                glBindTexture(GL_TEXTURE_2D, destination);
+                glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, kSize, kSize, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                             nullptr);
+                GLFramebuffer destinationFramebuffer;
+                glBindFramebuffer(GL_FRAMEBUFFER, destinationFramebuffer);
+                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D,
+                                       destination, 0);
+                ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+                glBindTexture(GL_TEXTURE_2D, texture);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+                ANGLE_GL_PROGRAM(program, essl1_shaders::vs::Texture2D(),
+                                 essl1_shaders::fs::Texture2D());
+                glUseProgram(program);
+                glUniform1i(glGetUniformLocation(program, essl1_shaders::Texture2DUniform()), 0);
+                glViewport(0, 0, kSize, kSize);
+                drawQuad(program, essl1_shaders::PositionAttrib(), 0.5f);
+                glUseProgram(0);
+                EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kSize, expectedColor(0));
+                glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
                 ASSERT_GL_NO_ERROR();
                 break;
             }
@@ -2721,7 +2846,14 @@ ANGLE_INSTANTIATE_TEST_COMBINE_5(IOSurfaceClientBufferRobustInitTest,
                                                  PbufferUse::DrawPart,
                                                  PbufferUse::Draw,
                                                  PbufferUse::DrawThenInvalidate,
-                                                 PbufferUse::TexSubImage),
+                                                 PbufferUse::TexSubImage,
+                                                 PbufferUse::Clear,
+                                                 PbufferUse::PartialClear,
+                                                 PbufferUse::ReadPixels,
+                                                 PbufferUse::Sample,
+                                                 PbufferUse::Invalidate,
+                                                 PbufferUse::ClearThenInvalidate,
+                                                 PbufferUse::CopyTexSubImage),
                                  testing::Values(PbufferFormat::RGB,
                                                  PbufferFormat::RGBA,
                                                  PbufferFormat::BGRA),
@@ -2741,7 +2873,12 @@ ANGLE_INSTANTIATE_TEST_COMBINE_5(IOSurfaceClientBufferNoRobustInitTest,
                                  testing::Values(PbufferUse::None,
                                                  PbufferUse::DrawPart,
                                                  PbufferUse::Draw,
-                                                 PbufferUse::TexSubImage),
+                                                 PbufferUse::TexSubImage,
+                                                 PbufferUse::Clear,
+                                                 PbufferUse::PartialClear,
+                                                 PbufferUse::ReadPixels,
+                                                 PbufferUse::Sample,
+                                                 PbufferUse::CopyTexSubImage),
                                  testing::Values(PbufferFormat::RGB,
                                                  PbufferFormat::RGBA,
                                                  PbufferFormat::BGRA),
@@ -2750,3 +2887,490 @@ ANGLE_INSTANTIATE_TEST_COMBINE_5(IOSurfaceClientBufferNoRobustInitTest,
                                  ES2_METAL(),
                                  ES3_METAL());
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(IOSurfaceClientBufferNoRobustInitTest);
+
+// The tests below make an IOSurface pbuffer current, use it, and read the IOSurface on the CPU
+// after glFinish. The IOSurfaces are BGRA. A GL_RGB pbuffer has no alpha channel, and the extension
+// guarantees that the alpha channel of the IOSurface is 1.0 once the pbuffer is used, so all the
+// alpha bytes of the IOSurface are 0xFF after any use, whether or not it wrote the pixel.
+// Optionally, the pbuffer is then bound to a texture, which reads what the use left.
+namespace
+{
+// What is done with the pbuffer while it is current.
+enum class CurrentPbufferUse
+{
+    // A glClear of all of the pbuffer.
+    Clear,
+    // A glClear of the left half of the pbuffer, with the scissor test.
+    ScissoredClear,
+    // A draw that covers all of the pbuffer.
+    Draw,
+    // A draw that covers the left half of the pbuffer.
+    DrawPart,
+    // glReadPixels with nothing written before.
+    ReadPixels,
+    // glCopyTexImage2D with nothing written before.
+    CopyTexImage,
+    // eglSwapBuffers with nothing written before. It has no effect on a pbuffer (EGL 1.5 section
+    // 3.10.1).
+    SwapBuffers,
+    // glReadPixels of the pbuffer as the read surface, with another pbuffer as the draw surface.
+    ReadSurfaceReadPixels,
+    // glCopyTexImage2D from the pbuffer as the read surface, with another pbuffer as the draw
+    // surface.
+    ReadSurfaceCopyTexImage,
+};
+
+using IOSurfaceClientBufferCurrentTestParams =
+    std::tuple<PlatformParameters, CurrentPbufferUse, PbufferFormat, IOSurfaceContents, bool, bool>;
+
+std::string IOSurfaceClientBufferCurrentTestPrint(
+    const ::testing::TestParamInfo<IOSurfaceClientBufferCurrentTestParams> &info)
+{
+    std::stringstream ss;
+    ss << std::get<0>(info.param);
+    switch (std::get<1>(info.param))
+    {
+        case CurrentPbufferUse::Clear:
+            ss << "__Clear";
+            break;
+        case CurrentPbufferUse::ScissoredClear:
+            ss << "__ScissoredClear";
+            break;
+        case CurrentPbufferUse::Draw:
+            ss << "__Draw";
+            break;
+        case CurrentPbufferUse::DrawPart:
+            ss << "__DrawPart";
+            break;
+        case CurrentPbufferUse::ReadPixels:
+            ss << "__ReadPixels";
+            break;
+        case CurrentPbufferUse::CopyTexImage:
+            ss << "__CopyTexImage";
+            break;
+        case CurrentPbufferUse::SwapBuffers:
+            ss << "__SwapBuffers";
+            break;
+        case CurrentPbufferUse::ReadSurfaceReadPixels:
+            ss << "__ReadSurfaceReadPixels";
+            break;
+        case CurrentPbufferUse::ReadSurfaceCopyTexImage:
+            ss << "__ReadSurfaceCopyTexImage";
+            break;
+    }
+    ss << "__" << PbufferFormatName(std::get<2>(info.param));
+    switch (std::get<3>(info.param))
+    {
+        case IOSurfaceContents::Zero:
+            ss << "__ZeroIOSurface";
+            break;
+        case IOSurfaceContents::Green:
+            ss << "__GreenIOSurface";
+            break;
+    }
+    if (std::get<4>(info.param))
+    {
+        ss << "__ThenBindTexImage";
+    }
+    if (std::get<5>(info.param))
+    {
+        ss << "__Multisampled";
+    }
+    return ss.str();
+}
+
+class IOSurfaceClientBufferCurrentTestBase
+    : public ANGLETest<IOSurfaceClientBufferCurrentTestParams>
+{
+  protected:
+    static constexpr int kSize = 4;
+
+    explicit IOSurfaceClientBufferCurrentTestBase(bool robustResourceInit)
+    {
+        setRobustResourceInit(robustResourceInit);
+    }
+
+    void testSetUp() override { mDisplay = getEGLWindow()->getDisplay(); }
+
+    CurrentPbufferUse use() const { return std::get<1>(GetParam()); }
+    // EGL_TEXTURE_INTERNAL_FORMAT_ANGLE of the pbuffer.
+    PbufferFormat format() const { return std::get<2>(GetParam()); }
+    IOSurfaceContents contents() const { return std::get<3>(GetParam()); }
+    // Whether the pbuffer is bound to a texture after the use.
+    bool thenBindTexImage() const { return std::get<4>(GetParam()); }
+    EGLint samples() const { return std::get<5>(GetParam()) ? 4 : 0; }
+    IOSurfaceByteOrder byteOrder() const
+    {
+        return GetIOSurfaceByteOrder(IOSurfacePixelFormat::BGRA, format());
+    }
+    bool usesReadSurface() const
+    {
+        return use() == CurrentPbufferUse::ReadSurfaceReadPixels ||
+               use() == CurrentPbufferUse::ReadSurfaceCopyTexImage;
+    }
+
+    // Returns a config like the window's with samples(), or nullptr if there is none.
+    EGLConfig chooseConfig() const
+    {
+        if (samples() == 0)
+        {
+            return getEGLWindow()->getConfig();
+        }
+        // clang-format off
+        const EGLint attribs[] = {
+            EGL_RED_SIZE,             8,
+            EGL_GREEN_SIZE,           8,
+            EGL_BLUE_SIZE,            8,
+            EGL_ALPHA_SIZE,           8,
+            EGL_SAMPLES,              samples(),
+            EGL_SURFACE_TYPE,         EGL_PBUFFER_BIT,
+            EGL_BIND_TO_TEXTURE_RGBA, EGL_TRUE,
+            EGL_NONE,
+        };
+        // clang-format on
+        EGLConfig config  = nullptr;
+        EGLint numConfigs = 0;
+        if (!eglChooseConfig(mDisplay, attribs, &config, 1, &numConfigs) || numConfigs < 1)
+        {
+            return nullptr;
+        }
+        EGLint configSamples = 0;
+        eglGetConfigAttrib(mDisplay, config, EGL_SAMPLES, &configSamples);
+        return configSamples == samples() ? config : nullptr;
+    }
+
+    // The color of the IOSurface before the pbuffer is made current.
+    GLColor initialColor() const
+    {
+        return contents() == IOSurfaceContents::Green ? GLColor(0, 255, 0, 0)
+                                                      : GLColor::transparentBlack;
+    }
+
+    // Creates a BGRA IOSurface that holds initialColor().
+    ScopedIOSurfaceRef createIOSurface() const
+    {
+        const std::array<GLubyte, 4> bytes = IOSurfaceBytes(byteOrder(), initialColor());
+        ScopedIOSurfaceRef ioSurface       = CreateSinglePlaneIOSurface(kSize, kSize, 'BGRA', 4);
+        IOSurfaceLock(ioSurface.get(), 0, nullptr);
+        uint8_t *base            = static_cast<uint8_t *>(IOSurfaceGetBaseAddress(ioSurface.get()));
+        const size_t bytesPerRow = IOSurfaceGetBytesPerRow(ioSurface.get());
+        for (int y = 0; y < kSize; ++y)
+        {
+            for (int x = 0; x < kSize; ++x)
+            {
+                ANGLE_UNSAFE_TODO(
+                    memcpy(base + y * bytesPerRow + x * 4, bytes.data(), bytes.size()));
+            }
+        }
+        IOSurfaceUnlock(ioSurface.get(), 0, nullptr);
+        return ioSurface;
+    }
+
+    EGLint getTextureTarget(EGLConfig config) const
+    {
+        EGLint target = 0;
+        eglGetConfigAttrib(mDisplay, config, EGL_BIND_TO_TEXTURE_TARGET_ANGLE, &target);
+        return target;
+    }
+
+    EGLSurface createPbuffer(const ScopedIOSurfaceRef &ioSurface, EGLConfig config) const
+    {
+        const EGLint internalFormat = static_cast<EGLint>(PbufferInternalFormat(format()));
+        // clang-format off
+        const EGLint attribs[] = {
+            EGL_WIDTH,                         kSize,
+            EGL_HEIGHT,                        kSize,
+            EGL_IOSURFACE_PLANE_ANGLE,         0,
+            EGL_TEXTURE_TARGET,                getTextureTarget(config),
+            EGL_TEXTURE_INTERNAL_FORMAT_ANGLE, internalFormat,
+            EGL_TEXTURE_FORMAT,                EGL_TEXTURE_RGBA,
+            EGL_TEXTURE_TYPE_ANGLE,            GL_UNSIGNED_BYTE,
+            EGL_NONE,                          EGL_NONE,
+        };
+        // clang-format on
+        EGLSurface pbuffer = eglCreatePbufferFromClientBuffer(mDisplay, EGL_IOSURFACE_ANGLE,
+                                                              ioSurface.get(), config, attribs);
+        EXPECT_NE(EGL_NO_SURFACE, pbuffer);
+        return pbuffer;
+    }
+
+    // The color that the draws and clears write. The alpha is zero, so that a write to the alpha
+    // channel of a GL_RGB pbuffer shows.
+    static GLColor drawColor() { return GLColor(255, 0, 0, 0); }
+
+    // The color that the other surface is cleared to, so that a read from it instead of the
+    // pbuffer shows.
+    static GLColor otherSurfaceColor() { return GLColor::blue; }
+
+    // The color that the pbuffer is expected to have at x after the use, without the alpha that an
+    // RGB pbuffer adds.
+    GLColor writtenColor(int x) const
+    {
+        switch (use())
+        {
+            case CurrentPbufferUse::Clear:
+            case CurrentPbufferUse::Draw:
+                return drawColor();
+            case CurrentPbufferUse::ScissoredClear:
+            case CurrentPbufferUse::DrawPart:
+                return x < kSize / 2 ? drawColor() : initialColor();
+            case CurrentPbufferUse::ReadPixels:
+            case CurrentPbufferUse::CopyTexImage:
+            case CurrentPbufferUse::SwapBuffers:
+            case CurrentPbufferUse::ReadSurfaceReadPixels:
+            case CurrentPbufferUse::ReadSurfaceCopyTexImage:
+                return initialColor();
+        }
+    }
+
+    // The color that the IOSurface, and the texture image of the pbuffer, are expected to have at x
+    // after the use.
+    GLColor expectedColor(int x) const
+    {
+        return WithOpaqueAlphaIfRGB(byteOrder(), writtenColor(x));
+    }
+
+    // Expects pixels (x, y) of the bound read framebuffer to be expectedColor(x).
+    void expectReadFramebufferColors()
+    {
+        EXPECT_PIXEL_RECT_EQ(0, 0, kSize / 2, kSize, expectedColor(0));
+        EXPECT_PIXEL_RECT_EQ(kSize / 2, 0, kSize / 2, kSize, expectedColor(kSize - 1));
+    }
+
+    // Reads the IOSurface after glFinish, and expects every pixel to be expectedColor().
+    void expectIOSurfaceAfterFinish(const ScopedIOSurfaceRef &ioSurface)
+    {
+        glFinish();
+        IOSurfaceLock(ioSurface.get(), kIOSurfaceLockReadOnly, nullptr);
+        const uint8_t *base =
+            static_cast<const uint8_t *>(IOSurfaceGetBaseAddress(ioSurface.get()));
+        const size_t bytesPerRow = IOSurfaceGetBytesPerRow(ioSurface.get());
+        for (int y = 0; y < kSize; ++y)
+        {
+            for (int x = 0; x < kSize; ++x)
+            {
+                std::array<GLubyte, 4> actual;
+                ANGLE_UNSAFE_TODO(
+                    memcpy(actual.data(), base + y * bytesPerRow + x * 4, actual.size()));
+                EXPECT_EQ(IOSurfaceBytes(byteOrder(), expectedColor(x)), actual)
+                    << "at " << x << ", " << y;
+            }
+        }
+        IOSurfaceUnlock(ioSurface.get(), kIOSurfaceLockReadOnly, nullptr);
+    }
+
+    // Draws drawColor() to the left half of the draw framebuffer, or all of it.
+    void drawColorQuad(bool part)
+    {
+        ANGLE_GL_PROGRAM(program, essl1_shaders::vs::Simple(), essl1_shaders::fs::UniformColor());
+        glUseProgram(program);
+        const GLint colorLocation = glGetUniformLocation(program, essl1_shaders::ColorUniform());
+        ASSERT_NE(-1, colorLocation);
+        glUniform4fv(colorLocation, 1, drawColor().toNormalizedVector().data());
+        glViewport(0, 0, part ? kSize / 2 : kSize, kSize);
+        drawQuad(program, essl1_shaders::PositionAttrib(), 0.5f);
+        glUseProgram(0);
+        ASSERT_GL_NO_ERROR();
+    }
+
+    // Copies the read framebuffer to a new texture with glCopyTexImage2D, and expects the texture
+    // to hold expectedColor(). The internal format is GL_RGB for a GL_RGB pbuffer, which has no
+    // alpha to copy (OpenGL ES 3.0 section 3.8.5, table 3.15), and GL_RGBA otherwise.
+    void copyTexImageAndExpectColors()
+    {
+        const GLenum internalFormat = format() == PbufferFormat::RGB ? GL_RGB : GL_RGBA;
+        GLTexture copy;
+        glBindTexture(GL_TEXTURE_2D, copy);
+        glCopyTexImage2D(GL_TEXTURE_2D, 0, internalFormat, 0, 0, kSize, kSize, 0);
+        ASSERT_GL_NO_ERROR();
+
+        GLFramebuffer framebuffer;
+        glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, copy, 0);
+        ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+        expectReadFramebufferColors();
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    }
+
+    // Makes the window surface current again.
+    void makeWindowCurrent()
+    {
+        EXPECT_EGL_TRUE(eglMakeCurrent(mDisplay, getEGLWindow()->getSurface(),
+                                       getEGLWindow()->getSurface(), getEGLWindow()->getContext()));
+    }
+
+    void testCurrentPbuffer()
+    {
+        ANGLE_SKIP_TEST_IF(!IsEGLDisplayExtensionEnabled(mDisplay, kIOSurfaceExt));
+        EGLConfig config = chooseConfig();
+        ANGLE_SKIP_TEST_IF(config == nullptr);
+        // The Metal backend reads from the draw surface of eglMakeCurrent instead of the read
+        // surface.
+        ANGLE_SKIP_TEST_IF(IsMetal() && usesReadSurface());
+        // With a multisampled config, the Metal backend renders to a multisample texture that it
+        // doesn't load from the IOSurface, so a write of part of the pbuffer replaces the rest of
+        // the IOSurface with the contents of that texture.
+        ANGLE_SKIP_TEST_IF(
+            IsMetal() && samples() > 0 &&
+            (use() == CurrentPbufferUse::ScissoredClear || use() == CurrentPbufferUse::DrawPart));
+
+        ScopedIOSurfaceRef ioSurface = createIOSurface();
+        EGLSurface pbuffer           = createPbuffer(ioSurface, config);
+        ASSERT_NE(EGL_NO_SURFACE, pbuffer);
+
+        EGLSurface drawSurface = pbuffer;
+        if (usesReadSurface())
+        {
+            const EGLint attribs[] = {EGL_WIDTH, kSize, EGL_HEIGHT, kSize, EGL_NONE};
+            drawSurface            = eglCreatePbufferSurface(mDisplay, config, attribs);
+            ASSERT_NE(EGL_NO_SURFACE, drawSurface);
+            ASSERT_EGL_TRUE(
+                eglMakeCurrent(mDisplay, drawSurface, drawSurface, getEGLWindow()->getContext()));
+            const Vector4 color = otherSurfaceColor().toNormalizedVector();
+            glClearColor(color[0], color[1], color[2], color[3]);
+            glClear(GL_COLOR_BUFFER_BIT);
+            ASSERT_GL_NO_ERROR();
+        }
+        ASSERT_EGL_TRUE(
+            eglMakeCurrent(mDisplay, drawSurface, pbuffer, getEGLWindow()->getContext()));
+
+        switch (use())
+        {
+            case CurrentPbufferUse::Clear:
+            case CurrentPbufferUse::ScissoredClear:
+            {
+                const Vector4 color = drawColor().toNormalizedVector();
+                glClearColor(color[0], color[1], color[2], color[3]);
+                if (use() == CurrentPbufferUse::ScissoredClear)
+                {
+                    glEnable(GL_SCISSOR_TEST);
+                    glScissor(0, 0, kSize / 2, kSize);
+                }
+                glClear(GL_COLOR_BUFFER_BIT);
+                glDisable(GL_SCISSOR_TEST);
+                ASSERT_GL_NO_ERROR();
+                break;
+            }
+            case CurrentPbufferUse::Draw:
+            case CurrentPbufferUse::DrawPart:
+                drawColorQuad(use() == CurrentPbufferUse::DrawPart);
+                break;
+            case CurrentPbufferUse::ReadPixels:
+            case CurrentPbufferUse::ReadSurfaceReadPixels:
+                expectReadFramebufferColors();
+                break;
+            case CurrentPbufferUse::CopyTexImage:
+            case CurrentPbufferUse::ReadSurfaceCopyTexImage:
+                copyTexImageAndExpectColors();
+                break;
+            case CurrentPbufferUse::SwapBuffers:
+                EXPECT_EGL_TRUE(eglSwapBuffers(mDisplay, pbuffer));
+                break;
+        }
+        EXPECT_GL_NO_ERROR();
+        EXPECT_EGL_SUCCESS();
+
+        expectIOSurfaceAfterFinish(ioSurface);
+
+        // The pbuffer holds what the use left.
+        expectReadFramebufferColors();
+
+        makeWindowCurrent();
+        if (drawSurface != pbuffer)
+        {
+            EXPECT_EGL_TRUE(eglDestroySurface(mDisplay, drawSurface));
+        }
+
+        if (thenBindTexImage())
+        {
+            const GLenum textureTarget = getTextureTarget(config) == EGL_TEXTURE_RECTANGLE_ANGLE
+                                             ? GL_TEXTURE_RECTANGLE_ANGLE
+                                             : GL_TEXTURE_2D;
+            GLTexture texture;
+            glBindTexture(textureTarget, texture);
+            ASSERT_EGL_TRUE(eglBindTexImage(mDisplay, pbuffer, EGL_BACK_BUFFER));
+            GLFramebuffer framebuffer;
+            glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, textureTarget, texture, 0);
+            ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+            expectReadFramebufferColors();
+            glBindFramebuffer(GL_FRAMEBUFFER, 0);
+            EXPECT_EGL_TRUE(eglReleaseTexImage(mDisplay, pbuffer, EGL_BACK_BUFFER));
+            expectIOSurfaceAfterFinish(ioSurface);
+        }
+
+        EXPECT_EGL_TRUE(eglDestroySurface(mDisplay, pbuffer));
+    }
+
+    EGLDisplay mDisplay = EGL_NO_DISPLAY;
+};
+
+class IOSurfaceClientBufferCurrentRobustInitTest : public IOSurfaceClientBufferCurrentTestBase
+{
+  protected:
+    IOSurfaceClientBufferCurrentRobustInitTest() : IOSurfaceClientBufferCurrentTestBase(true) {}
+};
+
+class IOSurfaceClientBufferCurrentNoRobustInitTest : public IOSurfaceClientBufferCurrentTestBase
+{
+  protected:
+    IOSurfaceClientBufferCurrentNoRobustInitTest() : IOSurfaceClientBufferCurrentTestBase(false) {}
+};
+
+}  // anonymous namespace
+
+// Tests the contents of the IOSurface after a use of the pbuffer as the current surface, with
+// robust resource initialization.
+TEST_P(IOSurfaceClientBufferCurrentRobustInitTest, IOSurfaceContentsAfterUse)
+{
+    testCurrentPbuffer();
+}
+
+// Tests the contents of the IOSurface after a use of the pbuffer as the current surface, without
+// robust resource initialization.
+TEST_P(IOSurfaceClientBufferCurrentNoRobustInitTest, IOSurfaceContentsAfterUse)
+{
+    testCurrentPbuffer();
+}
+
+ANGLE_INSTANTIATE_TEST_COMBINE_5(IOSurfaceClientBufferCurrentRobustInitTest,
+                                 IOSurfaceClientBufferCurrentTestPrint,
+                                 testing::Values(CurrentPbufferUse::Clear,
+                                                 CurrentPbufferUse::ScissoredClear,
+                                                 CurrentPbufferUse::Draw,
+                                                 CurrentPbufferUse::DrawPart,
+                                                 CurrentPbufferUse::ReadPixels,
+                                                 CurrentPbufferUse::CopyTexImage,
+                                                 CurrentPbufferUse::SwapBuffers,
+                                                 CurrentPbufferUse::ReadSurfaceReadPixels,
+                                                 CurrentPbufferUse::ReadSurfaceCopyTexImage),
+                                 testing::Values(PbufferFormat::RGB,
+                                                 PbufferFormat::RGBA,
+                                                 PbufferFormat::BGRA),
+                                 testing::Values(IOSurfaceContents::Zero, IOSurfaceContents::Green),
+                                 testing::Bool(),
+                                 testing::Bool(),
+                                 ES2_METAL(),
+                                 ES3_METAL());
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(IOSurfaceClientBufferCurrentRobustInitTest);
+
+ANGLE_INSTANTIATE_TEST_COMBINE_5(IOSurfaceClientBufferCurrentNoRobustInitTest,
+                                 IOSurfaceClientBufferCurrentTestPrint,
+                                 testing::Values(CurrentPbufferUse::Clear,
+                                                 CurrentPbufferUse::ScissoredClear,
+                                                 CurrentPbufferUse::Draw,
+                                                 CurrentPbufferUse::DrawPart,
+                                                 CurrentPbufferUse::ReadPixels,
+                                                 CurrentPbufferUse::CopyTexImage,
+                                                 CurrentPbufferUse::SwapBuffers,
+                                                 CurrentPbufferUse::ReadSurfaceReadPixels,
+                                                 CurrentPbufferUse::ReadSurfaceCopyTexImage),
+                                 testing::Values(PbufferFormat::RGB,
+                                                 PbufferFormat::RGBA,
+                                                 PbufferFormat::BGRA),
+                                 testing::Values(IOSurfaceContents::Zero, IOSurfaceContents::Green),
+                                 testing::Bool(),
+                                 testing::Bool(),
+                                 ES2_METAL(),
+                                 ES3_METAL());
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(IOSurfaceClientBufferCurrentNoRobustInitTest);

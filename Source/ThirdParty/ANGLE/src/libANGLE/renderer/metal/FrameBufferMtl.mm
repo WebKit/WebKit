@@ -22,6 +22,7 @@
 #include "libANGLE/renderer/metal/DisplayMtl.h"
 #include "libANGLE/renderer/metal/FrameBufferMtl.h"
 #include "libANGLE/renderer/metal/SurfaceMtl.h"
+#include "libANGLE/renderer/metal/TextureMtl.h"
 #include "libANGLE/renderer/metal/mtl_utils.h"
 #include "libANGLE/renderer/renderer_utils.h"
 #include "libANGLE/trace.h"
@@ -926,6 +927,16 @@ RenderTargetMtl *FramebufferMtl::getColorReadRenderTarget(const gl::Context *con
         return nullptr;
     }
 
+    // A read before any render pass of the framebuffer has initialized an emulated alpha channel
+    // initializes it first.
+    if (SurfaceMtl *surface = getSurfaceWithEmulatedAlphaToInitialize())
+    {
+        if (IsError(surface->initializeEmulatedAlpha(context)))
+        {
+            return nullptr;
+        }
+    }
+
     return mColorRenderTargets[mState.getReadIndex()];
 }
 
@@ -1003,6 +1014,7 @@ angle::Result FramebufferMtl::ensureRenderPassStarted(const gl::Context *context
     mStartedRenderEncoderSerial = encoder->getSerial();
 
     ANGLE_TRY(unresolveIfNeeded(context, encoder));
+    ANGLE_TRY(initializeEmulatedAlphaInRenderPass(context, encoder));
 
     if (mRenderPassCleanStart)
     {
@@ -1805,6 +1817,13 @@ angle::Result FramebufferMtl::invalidateImpl(const gl::Context *context,
                 const angle::Format &actualFormat   = mtlFormat.actualAngleFormat();
                 if (intendedFormat.alphaBits == 0 && actualFormat.alphaBits)
                 {
+                    // The other channels are no longer to be kept by an initialization of the
+                    // emulated alpha of a pbuffer bound to a texture.
+                    const gl::FramebufferAttachment *attachment = mState.getColorAttachment(i);
+                    if (attachment && attachment->type() == GL_TEXTURE)
+                    {
+                        mtl::GetImpl(attachment->getTexture())->onColorAttachmentInvalidated();
+                    }
                     continue;
                 }
             }
@@ -2257,6 +2276,72 @@ angle::Result FramebufferMtl::unresolveIfNeeded(const gl::Context *context,
                                                                                 dsBlitParams));
     }
 
+    return angle::Result::Continue;
+}
+
+SurfaceMtl *FramebufferMtl::getSurfaceWithEmulatedAlphaToInitialize() const
+{
+    if (!mState.isDefault())
+    {
+        return nullptr;
+    }
+    const gl::FramebufferAttachment *attachment = mState.getColorAttachment(0);
+    if (attachment == nullptr || attachment->type() != GL_FRAMEBUFFER_DEFAULT)
+    {
+        return nullptr;
+    }
+    SurfaceMtl *surface = GetImplAs<SurfaceMtl>(attachment->getSurface());
+    return surface->emulatedAlphaNeedsInit() ? surface : nullptr;
+}
+
+angle::Result FramebufferMtl::initializeEmulatedAlphaInRenderPass(
+    const gl::Context *context,
+    mtl::RenderCommandEncoder *encoder)
+{
+    SurfaceMtl *surface = getSurfaceWithEmulatedAlphaToInitialize();
+    if (surface == nullptr)
+    {
+        return angle::Result::Continue;
+    }
+
+    // The color buffer of a default framebuffer is its only color attachment. It is not in the
+    // render pass if the draw buffer is GL_NONE.
+    const mtl::RenderPassDesc &renderPassDesc = encoder->renderPassDesc();
+    if (renderPassDesc.numColorAttachments == 0 || !renderPassDesc.colorAttachments[0].texture)
+    {
+        return angle::Result::Continue;
+    }
+    const mtl::RenderPassColorAttachmentDesc &colorAttachment = renderPassDesc.colorAttachments[0];
+
+    // A clear with the load action writes the alpha as 1, as rendering doesn't write it
+    // (EmulatedAlphaClearColor()).
+    if (colorAttachment.loadAction != MTLLoadActionClear)
+    {
+        // Draw only the alpha of all of the color buffer, to 1, before the draws of the pass. The
+        // texture is the multisample texture of a multisampled surface, whose resolve writes the
+        // alpha of the surface.
+        const mtl::TextureRef &texture = colorAttachment.texture;
+        const gl::Rectangle renderArea = getCompleteRenderArea();
+
+        mtl::ClearRectParams clearParams;
+        mtl::ClearColorValue clearColor;
+        clearColor.setAsFloat(0.0f, 0.0f, 0.0f, static_cast<float>(mtl::kEmulatedAlphaValue));
+        clearParams.clearColor             = clearColor;
+        clearParams.clearWriteMaskArray[0] = MTLColorWriteMaskAlpha;
+        clearParams.dstTextureSize         = gl::Extents(renderArea.width, renderArea.height, 1);
+        clearParams.clearArea              = renderArea;
+        clearParams.enabledBuffers.set(0);
+
+        // The color write mask of the texture excludes the alpha, and is combined with the mask
+        // of the draw.
+        const MTLColorWriteMask textureMask = texture->getColorWritableMask();
+        texture->setColorWritableMask(MTLColorWriteMaskAlpha);
+        const angle::Result result = mtl::GetImpl(context)->getDisplay()->getUtils().clearWithDraw(
+            context, encoder, clearParams);
+        texture->setColorWritableMask(textureMask);
+        ANGLE_TRY(result);
+    }
+    surface->onEmulatedAlphaInitialized();
     return angle::Result::Continue;
 }
 

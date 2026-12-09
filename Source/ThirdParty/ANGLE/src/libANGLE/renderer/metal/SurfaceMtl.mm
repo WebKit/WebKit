@@ -231,6 +231,25 @@ EGLint SurfaceMtl::getSwapBehavior() const
     return EGL_BUFFER_DESTROYED;
 }
 
+gl::InitState SurfaceMtl::getBindTexImageInitState() const
+{
+    return mEmulatedAlphaNeedsInit ? gl::InitState::MayNeedInit : gl::InitState::Initialized;
+}
+
+angle::Result SurfaceMtl::initializeEmulatedAlpha(const gl::Context *context)
+{
+    ASSERT(mEmulatedAlphaNeedsInit);
+    ContextMtl *contextMtl = mtl::GetImpl(context);
+    // Initialize only the alpha channel, with a draw that keeps the other channels.
+    const mtl::Format &rgbClearFormat = contextMtl->getPixelFormat(angle::FormatID::R8G8B8_UNORM);
+    ANGLE_TRY(mtl::InitializeTextureContentsGPU(
+        context, mColorTexture, rgbClearFormat,
+        mtl::ImageNativeIndex::FromBaseZeroGLIndex(gl::ImageIndex::Make2D(0)),
+        MTLColorWriteMaskAlpha));
+    mEmulatedAlphaNeedsInit = false;
+    return angle::Result::Continue;
+}
+
 angle::Result SurfaceMtl::initializeContents(const gl::Context *context,
                                              GLenum binding,
                                              const gl::ImageIndex &imageIndex)
@@ -258,6 +277,8 @@ angle::Result SurfaceMtl::initializeContents(const gl::Context *context,
             rpDesc.colorAttachments[0].clearColor =
                 mtl::EmulatedAlphaClearColor(black, mColorTexture->getColorWritableMask());
             mColorTextureInitialized = true;
+            // The clear writes an emulated alpha channel as 1.
+            mEmulatedAlphaNeedsInit = false;
             break;
         }
         case GL_DEPTH:
@@ -721,6 +742,13 @@ egl::Error OffscreenSurfaceMtl::swap(const gl::Context *context, SurfaceSwapFeed
 {
     // Check for surface resize.
     ANGLE_TO_EGL_TRY(ensureTexturesSizeCorrect(context));
+
+    // eglSwapBuffers has no effect on a pbuffer, but it uses the pbuffer, which initializes an
+    // emulated alpha channel that nothing has initialized yet.
+    if (mEmulatedAlphaNeedsInit)
+    {
+        ANGLE_TO_EGL_TRY(initializeEmulatedAlpha(context));
+    }
 
     return egl::NoError();
 }

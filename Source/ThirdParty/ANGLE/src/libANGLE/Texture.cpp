@@ -2196,9 +2196,13 @@ angle::Result Texture::bindTexImageFromSurface(Context *context, egl::Surface *s
 
     mBoundSurface = surface;
 
-    // Set the image info to the size and format of the surface
+    // Set the image info to the size and format of the surface. The backend may leave part of the
+    // color buffer to be initialized at the first use of the texture.
     ASSERT(mState.mType == TextureType::_2D || mState.mType == TextureType::Rectangle);
-    ImageDesc desc(surface->getSize(), surface->getBindTexImageFormat(), InitState::Initialized);
+    const InitState initState = context->isRobustResourceInitEnabled()
+                                    ? surface->getImplementation()->getBindTexImageInitState()
+                                    : InitState::Initialized;
+    ImageDesc desc(surface->getSize(), surface->getBindTexImageFormat(), initState);
 
     // Release all existing mips: "Note that any existing images associated with the different
     // mipmap levels of the texture object are freed "
@@ -2206,7 +2210,7 @@ angle::Result Texture::bindTexImageFromSurface(Context *context, egl::Surface *s
     mState.setImageDesc(NonCubeTextureTypeToTarget(mState.mType), 0, desc);
     mState.mHasProtectedContent = surface->hasProtectedContent();
 
-    signalDirtyStorage(InitState::Initialized);
+    signalDirtyStorage(initState);
     return angle::Result::Continue;
 }
 
@@ -2868,7 +2872,9 @@ bool Texture::doesSubImageNeedInit(const Context *context,
     }
 
     ASSERT(mState.mInitState == InitState::MayNeedInit);
-    return !area.coversSameExtent(desc.size);
+    // A write of all of a pbuffer's image may not write all of the pbuffer, such as the alpha of
+    // an RGB format on an RGBA buffer (see SurfaceImpl::getBindTexImageInitState()).
+    return mBoundSurface != nullptr || !area.coversSameExtent(desc.size);
 }
 
 angle::Result Texture::ensureSubImageInitialized(const Context *context,

@@ -199,6 +199,14 @@ egl::Error IOSurfaceSurfaceMtl::bindTexImage(const gl::Context *context,
     // Initialize offscreen texture if needed:
     ANGLE_TO_EGL_TRY(ensureColorTextureCreated(context));
 
+    // With robust resource initialization, the texture initializes the emulated alpha channel at
+    // its first use (see getBindTexImageInitState()), which may write all of it, such as a clear.
+    // Otherwise nothing initializes it later.
+    if (mEmulatedAlphaNeedsInit && !context->isRobustResourceInitEnabled())
+    {
+        ANGLE_TO_EGL_TRY(initializeEmulatedAlpha(context));
+    }
+
     if (mColorTexture)
     {
         // Mark the resource as written by command buffer so that we wait for command buffer finish
@@ -234,13 +242,18 @@ angle::Result IOSurfaceSurfaceMtl::getAttachmentRenderTarget(
 
 angle::Result IOSurfaceSurfaceMtl::ensureTexturesSizeCorrect(const gl::Context *context)
 {
+    // The color texture is the IOSurface. OffscreenSurfaceMtl::ensureTexturesSizeCorrect() would
+    // create a texture of its own if there were none yet, such as at an eglSwapBuffers before any
+    // other use of the pbuffer.
+    ANGLE_TRY(ensureColorTextureCreated(context));
+
     // The YUV plane textures have the size of the IOSurface planes, which differs from the pbuffer
     // size if the orientation swaps the axes.  They are never resized.  YUV pbuffers cannot be made
     // current, see ValidateMakeCurrent, and the plane textures are only sampled, so no depth or
     // stencil textures are needed.
     if (mIsYUV)
     {
-        return ensureColorTextureCreated(context);
+        return angle::Result::Continue;
     }
     return OffscreenSurfaceMtl::ensureTexturesSizeCorrect(context);
 }
@@ -315,15 +328,12 @@ angle::Result IOSurfaceSurfaceMtl::ensureColorTextureCreated(const gl::Context *
 
         if (kIOSurfaceFormats[mIOSurfaceFormatIdx].internalFormat == GL_RGB)
         {
-            // This format has emulated alpha channel. Initialize texture's alpha channel to 1.0.
-            const mtl::Format &rgbClearFormat =
-                contextMtl->getPixelFormat(angle::FormatID::R8G8B8_UNORM);
-            ANGLE_TRY(mtl::InitializeTextureContentsGPU(
-                context, mColorTexture, rgbClearFormat,
-                mtl::ImageNativeIndex::FromBaseZeroGLIndex(gl::ImageIndex::Make2D(0)),
-                MTLColorWriteMaskAlpha));
+            // This format has emulated alpha channel. The texture's alpha channel is initialized
+            // to 1.0 at bindTexImage() or at the first use of the texture, or as the current
+            // surface, at the first render pass or read, or at eglSwapBuffers.
+            mEmulatedAlphaNeedsInit = true;
 
-            // Disable subsequent rendering to alpha channel.
+            // Disable rendering to alpha channel.
             mColorTexture->setColorWritableMask(MTLColorWriteMaskAll & (~MTLColorWriteMaskAlpha));
         }
         // Robust resource init: currently we do not allow passing contents with IOSurfaces.

@@ -217,6 +217,14 @@ class FramebufferMtl : public FramebufferImpl
     // Perform unresolve step for loading into memoryless MS attachments.
     angle::Result unresolveIfNeeded(const gl::Context *context, mtl::RenderCommandEncoder *encoder);
 
+    // The surface of a default framebuffer whose color buffer has an emulated alpha channel that
+    // is not initialized yet (SurfaceMtl::emulatedAlphaNeedsInit()), or nullptr.
+    SurfaceMtl *getSurfaceWithEmulatedAlphaToInitialize() const;
+    // Initializes such an emulated alpha channel in a render pass that starts: a clear with the
+    // load action already writes it, otherwise a draw at the start of the pass does.
+    angle::Result initializeEmulatedAlphaInRenderPass(const gl::Context *context,
+                                                      mtl::RenderCommandEncoder *encoder);
+
     // NOTE: we cannot use RenderTargetCache here because it doesn't support separate
     // depth & stencil attachments as of now. Separate depth & stencil could be useful to
     // save spaces on iOS devices. See doc/PackedDepthStencilSupport.md.

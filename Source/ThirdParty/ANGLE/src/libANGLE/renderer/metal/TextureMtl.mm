@@ -1902,6 +1902,16 @@ angle::Result TextureMtl::bindTexImage(const gl::Context *context, egl::Surface 
 
 angle::Result TextureMtl::releaseTexImage(const gl::Context *context)
 {
+    // What makes the texture image initialized writes an emulated alpha channel of the pbuffer:
+    // its initialization, and a clear of all of it with the load action, whose clear color has an
+    // alpha of 1 (EmulatedAlphaClearColor()).
+    if (mBoundSurface &&
+        mState.getImageDesc(gl::NonCubeTextureTypeToTarget(mState.getType()), 0).initState ==
+            gl::InitState::Initialized)
+    {
+        GetImplAs<OffscreenSurfaceMtl>(mBoundSurface)->onEmulatedAlphaInitialized();
+    }
+
     deallocateNativeStorage(/*keepImages=*/false);
     mBoundSurface      = nullptr;
     mBoundToYUVSurface = false;
@@ -1909,6 +1919,16 @@ angle::Result TextureMtl::releaseTexImage(const gl::Context *context)
     mYUVColorMatrix    = {};
     mYUVOrientation    = 0;
     return angle::Result::Continue;
+}
+
+void TextureMtl::onColorAttachmentInvalidated()
+{
+    // The contents of a pbuffer whose emulated alpha channel is not initialized yet are no longer
+    // the client's, so the next initialization initializes all channels.
+    if (mBoundSurface)
+    {
+        GetImplAs<OffscreenSurfaceMtl>(mBoundSurface)->onColorContentsInvalidated();
+    }
 }
 
 angle::Result TextureMtl::getAttachmentRenderTarget(const gl::Context *context,
@@ -2708,6 +2728,16 @@ angle::Result TextureMtl::initializeContents(const gl::Context *context,
                                              GLenum binding,
                                              const gl::ImageIndex &index)
 {
+    if (mBoundSurface)
+    {
+        OffscreenSurfaceMtl *pbuffer = GetImplAs<OffscreenSurfaceMtl>(mBoundSurface);
+        if (pbuffer->emulatedAlphaNeedsInit())
+        {
+            // The other channels hold the contents of the pbuffer.
+            return pbuffer->initializeEmulatedAlpha(context);
+        }
+    }
+
     if (index.isLayered())
     {
         // InitializeTextureContents is only able to initialize one layer at a time.

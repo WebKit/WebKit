@@ -81,6 +81,24 @@ class SurfaceMtl : public SurfaceImpl
 
     bool hasRobustResourceInit() const { return mRobustResourceInit; }
 
+    // True while the color texture has an alpha channel that its format doesn't have, such as an
+    // RGB pbuffer on an RGBA IOSurface, and the alpha is not initialized to 1 yet. With robust
+    // resource initialization, bindTexImage() leaves it to the first use of the texture. As the
+    // draw surface, the first render pass initializes it (FramebufferMtl), and a read before it
+    // or eglSwapBuffers initializes it with initializeEmulatedAlpha().
+    bool emulatedAlphaNeedsInit() const { return mEmulatedAlphaNeedsInit; }
+    // Initializes the emulated alpha channel to 1 and keeps the other channels.
+    angle::Result initializeEmulatedAlpha(const gl::Context *context);
+    // Called when the emulated alpha channel is initialized by other means, such as a clear of
+    // all of the color buffer with the load action.
+    void onEmulatedAlphaInitialized() { mEmulatedAlphaNeedsInit = false; }
+    // Called when the contents of the color texture are invalidated through a texture that the
+    // pbuffer is bound to. The next initialization of the texture then initializes all channels,
+    // R, G and B to 0 and the alpha to 1, instead of only the alpha.
+    void onColorContentsInvalidated() { mEmulatedAlphaNeedsInit = false; }
+
+    gl::InitState getBindTexImageInitState() const override;
+
     angle::Result getAttachmentRenderTarget(const gl::Context *context,
                                             GLenum binding,
                                             const gl::ImageIndex &imageIndex,
@@ -106,6 +124,7 @@ class SurfaceMtl : public SurfaceImpl
     bool mAutoResolveMSColorTexture = false;
 
     bool mRobustResourceInit = false;
+    bool mEmulatedAlphaNeedsInit          = false;
     bool mColorTextureInitialized         = true;
     bool mDepthStencilTexturesInitialized = true;
 
