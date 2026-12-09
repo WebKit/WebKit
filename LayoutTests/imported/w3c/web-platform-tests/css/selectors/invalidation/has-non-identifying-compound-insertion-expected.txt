@@ -1,0 +1,8 @@
+
+PASS insert and remove a div matched by the type-only compound in :has(div + .a)
+PASS insert and remove a div matched by the type-only compound in :has(div ~ .a)
+PASS insert and remove a div matched by the :not() compound in :has(:not(.x) + .a)
+PASS insert and remove a div matched by the type-only compound in :has(> div + .a)
+PASS insert and remove a div matched by the type-only compound in :has(div + .a + .b)
+PASS remove a div matched by the type-only compound in :has(div + .a) from between two siblings
+

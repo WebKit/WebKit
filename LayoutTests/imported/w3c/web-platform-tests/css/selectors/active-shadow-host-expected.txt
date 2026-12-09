@@ -1,0 +1,3 @@
+
+PASS Pressing an element in a shadow tree makes its shadow host match :active
+

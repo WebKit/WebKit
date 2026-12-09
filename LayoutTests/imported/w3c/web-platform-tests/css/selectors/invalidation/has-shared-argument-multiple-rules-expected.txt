@@ -1,0 +1,4 @@
+
+PASS Class change invalidates all rules sharing the :has() argument
+PASS Insertion and removal invalidate all rules sharing the :has() argument
+

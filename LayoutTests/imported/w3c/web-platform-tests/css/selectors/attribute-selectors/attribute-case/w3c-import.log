@@ -16,3 +16,4 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/attribute-selectors/attribute-case/semantics.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/attribute-selectors/attribute-case/syntax.html
 /LayoutTests/imported/w3c/web-platform-tests/css/selectors/attribute-selectors/attribute-case/value-case-sensitivity-svg.html
+/LayoutTests/imported/w3c/web-platform-tests/css/selectors/attribute-selectors/attribute-case/xhtml-mixed-case-attribute-ancestor.xhtml
