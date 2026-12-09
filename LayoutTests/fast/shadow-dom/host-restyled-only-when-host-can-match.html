@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<script src="../../resources/js-test.js"></script>
+<body>
+<div id="container"></div>
+<script>
+description("A change on a shadow host restyles the host only when a rule in its shadow tree can match the host itself. imported/w3c/web-platform-tests/css/css-shadow/host-functional-subject-invalidation.html checks the resulting styles.");
+
+customElements.define("x-host", class extends HTMLElement {
+    constructor() {
+        super();
+        this.internals = this.attachInternals();
+    }
+});
+
+let host;
+function check(rule, change, expectHostRestyle) {
+    host = document.createElement("x-host");
+    host.attachShadow({ mode: "open" }).innerHTML = `<style>${rule} { color: green; }</style><div><span></span></div>`;
+    container.replaceChildren(host);
+    document.body.offsetHeight;
+    change();
+    debug(rule);
+    shouldBe("internals.nodeNeedsStyleRecalc(host)", String(expectHostRestyle));
+}
+
+if (!window.internals)
+    testFailed("This test needs internals.nodeNeedsStyleRecalc(), which WebKitTestRunner provides.");
+else {
+    check(":host(:state(x)) div", () => host.internals.states.add("x"), false);
+    check(":host(.x) div", () => host.classList.add("x"), false);
+    check(":host([data-x]) div", () => host.setAttribute("data-x", ""), false);
+    check(":has(:is(:host(:state(x)) span))", () => host.internals.states.add("x"), false);
+    check(":host(.x)", () => host.classList.add("x"), true);
+}
+</script>

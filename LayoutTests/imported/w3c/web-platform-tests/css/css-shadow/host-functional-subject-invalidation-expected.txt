@@ -1,0 +1,11 @@
+
+PASS :host(:state(x)) div: state change on the host restyles the div
+PASS :host(.x) div: class change on the host restyles the div
+PASS :host([data-x]) div: attribute change on the host restyles the div
+PASS div:has(:is(:host(:state(x)) span)): state change on the host restyles the div
+PASS :host(:state(x)): state change on the host restyles the host
+PASS :host(.x): class change on the host restyles the host
+PASS :host([data-x]): attribute change on the host restyles the host
+PASS :host:has(:is(:host(.x) span)): class change on the host restyles the host
+PASS ::slotted(.x): class change on the slotted restyles the slotted
+

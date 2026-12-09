@@ -127,6 +127,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-shadow/host-descendant-invalidation.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-shadow/host-dom-001.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-shadow/host-functional-descendant-invalidation.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-shadow/host-functional-subject-invalidation.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-shadow/host-has-001.tentative-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-shadow/host-has-001.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-shadow/host-has-002.tentative-expected.html
