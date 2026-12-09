@@ -704,10 +704,15 @@ then
 
     if [[ "${PRODUCT_NAME}" == com.apple.WebKit.WebContent.Development ]]; then mac_process_webcontent_entitlements
     elif [[ "${PRODUCT_NAME}" == com.apple.WebKit.WebContent ]]; then mac_process_webcontent_entitlements
+    elif [[ "${PRODUCT_NAME}" == WebContentExtension ]]; then mac_process_webcontent_entitlements
     elif [[ "${PRODUCT_NAME}" == com.apple.WebKit.WebContent.CaptivePortal ]]; then mac_process_webcontent_captiveportal_entitlements
+    elif [[ "${PRODUCT_NAME}" == WebContentCaptivePortalExtension ]]; then mac_process_webcontent_captiveportal_entitlements
     elif [[ "${PRODUCT_NAME}" == com.apple.WebKit.WebContent.EnhancedSecurity ]]; then mac_process_webcontent_enhancedsecurity_entitlements
+    elif [[ "${PRODUCT_NAME}" == WebContentEnhancedSecurityExtension ]]; then mac_process_webcontent_enhancedsecurity_entitlements
     elif [[ "${PRODUCT_NAME}" == com.apple.WebKit.Networking ]]; then mac_process_network_entitlements
+    elif [[ "${PRODUCT_NAME}" == NetworkingExtension ]]; then mac_process_network_entitlements
     elif [[ "${PRODUCT_NAME}" == com.apple.WebKit.GPU ]]; then mac_process_gpu_entitlements
+    elif [[ "${PRODUCT_NAME}" == GPUExtension ]]; then mac_process_gpu_entitlements
     elif [[ "${PRODUCT_NAME}" == webpushd* ]]; then mac_process_webpushd_entitlements
     elif [[ "${PRODUCT_NAME}" != adattributiond ]]; then echo "Unsupported/unknown product: ${PRODUCT_NAME}"
     fi
