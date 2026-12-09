@@ -1500,6 +1500,40 @@ struct TextExtractionTests {
     }
 
     @Test
+    func controlsPartiallyInsideTargetRectKeepLabelsOutsideIt() async throws {
+        try await webView.load(
+            html: """
+                <style>
+                    body { margin: 0; font: 16px/20px system-ui; }
+                    .row { display: flex; align-items: flex-start; gap: 8px; }
+                    .control { box-sizing: border-box; height: 48px; padding: 14px 16px; border: 1px solid; font: inherit; }
+                </style>
+                <div style='height: 590px'></div>
+                <div class='row'>
+                    <button class='control'>Save</button>
+                    <a class='control' href='https://webkit.org/'>Continue</a>
+                    <div class='control' role='button' tabindex='0'>Update</div>
+                </div>
+                <p>Paragraph below the target rect</p>
+                <button>Button below the target rect</button>
+                """
+        )
+
+        let configuration = extractionConfigurationWithFilteringDisabled()
+        configuration.outputFormat = .textTree
+        configuration.targetRect = CGRect(x: 0, y: 0, width: 800, height: 600)
+
+        let lines = try await webView.debugText(configuration).split(separator: "\n")
+        let identifiedLines = lines.filter { $0.contains("uid=") }
+
+        #expect(identifiedLines.contains { $0.contains("button") && $0.contains("'Save'") })
+        #expect(identifiedLines.contains { $0.contains("link") && $0.contains("'Continue'") })
+        #expect(identifiedLines.contains { $0.contains("role=button") && $0.contains("'Update'") })
+        #expect(lines.contains { $0.contains("Paragraph below the target rect") } == false)
+        #expect(lines.contains { $0.contains("Button below the target rect") } == false)
+    }
+
+    @Test
     func extractFromDocumentWithoutBody() async throws {
         let url = try #require(URL(string: "data:application/xml,<root><item>hello%20world</item></root>"))
         try await webView.loadAndWait(URLRequest(url: url))

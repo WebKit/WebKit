@@ -328,6 +328,7 @@ struct TraversalContext {
     HashSet<Ref<Node>> visualProxiesToSkip;
     Vector<Ref<HTMLInputElement>> transparentControlsToExtract;
     unsigned inAdditionalContainerToCollectCount { 0 };
+    unsigned inCollectedClickableControlCount { 0 };
     unsigned depth { 0 };
     Vector<bool, 1> hasOverflowItemsStack;
     Vector<unsigned, 2> visualBlockContainerStack { 0 };
@@ -345,6 +346,11 @@ struct TraversalContext {
     NODELETE inline bool shouldIncludeNodeWithRect(const FloatRect& rect) const
     {
         return !rectInRootView || rectInRootView->intersects(rect);
+    }
+
+    NODELETE inline bool isCollectingSubtreeOutsideRect() const
+    {
+        return inAdditionalContainerToCollectCount || inCollectedClickableControlCount;
     }
 
     NODELETE unsigned currentVisualBlockContainerNumber() const
@@ -868,6 +874,14 @@ static bool isDisabledControlItem(Node& node, const ItemData& data)
         });
 
     return isControl && isInDisabledFormControl(node);
+}
+
+static bool isClickableControlItem(const Item& item)
+{
+    if (item.hasData<LinkItemData>() || item.dataAs<ContainerType>() == ContainerType::Button)
+        return true;
+
+    return equalLettersIgnoringASCIICase(item.accessibilityRole, "button"_s) || equalLettersIgnoringASCIICase(item.accessibilityRole, "link"_s);
 }
 
 enum class IncludeAssociatedLabels : bool { No, Yes };
@@ -1474,7 +1488,7 @@ static void extractPseudoElementBackgroundImage(PseudoElement* pseudoElement, It
     if (!context.originalRequest.includeClippedContent && isClippedOutByAncestors(*pseudoElement, bounds))
         return;
 
-    if (!context.inAdditionalContainerToCollectCount && !context.shouldIncludeNodeWithRect(bounds)) {
+    if (!context.isCollectingSubtreeOutsideRect() && !context.shouldIncludeNodeWithRect(bounds)) {
         if (!context.hasOverflowItemsStack.isEmpty())
             context.hasOverflowItemsStack.last() = true;
         return;
@@ -1759,7 +1773,7 @@ static inline void extractRecursive(Node& node, Item& parentItem, TraversalConte
             if (!context.originalRequest.includeClippedContent && isClippedOutByAncestors(node, bounds))
                 return;
 
-            if (!context.inAdditionalContainerToCollectCount && !context.shouldIncludeNodeWithRect(bounds)) {
+            if (!context.isCollectingSubtreeOutsideRect() && !context.shouldIncludeNodeWithRect(bounds)) {
                 if (context.hasOverflowItemsStack.isEmpty()) {
                     ASSERT_NOT_REACHED();
                     return;
@@ -1839,6 +1853,10 @@ static inline void extractRecursive(Node& node, Item& parentItem, TraversalConte
     if (isScrollable)
         context.hasOverflowItemsStack.append(false);
 
+    bool isCollectedClickableControl = item && context.rectInRootView && (linkURL || isClickableControlItem(*item));
+    if (isCollectedClickableControl)
+        context.inCollectedClickableControlCount++;
+
     if (RefPtr container = dynamicDowncast<ContainerNode>(node)) {
         auto& itemForChildren = item ? *item : parentItem;
         RefPtr element = dynamicDowncast<Element>(*container);
@@ -1865,6 +1883,9 @@ static inline void extractRecursive(Node& node, Item& parentItem, TraversalConte
             }
         }
     }
+
+    if (isCollectedClickableControl)
+        context.inCollectedClickableControlCount--;
 
     if (isScrollable)
         std::get<ScrollableItemData>(item->data).hasOverflowItems = context.hasOverflowItemsStack.takeLast();
