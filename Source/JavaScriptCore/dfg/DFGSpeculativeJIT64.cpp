@@ -2935,9 +2935,9 @@ void SpeculativeJIT::compileRegExpTestInline(Node* node)
         loadPtr(Address(argumentGPR, JSString::offsetOfValue()), stringImplGPR);
         // If the string is a rope or 16 bit, we call the operation.
         slowCases.append(branchIfRopeStringImpl(stringImplGPR));
-        slowCases.append(branchTest32(
+        slowCases.append(branchTest64(
             Zero,
-            Address(stringImplGPR, StringImpl::flagsOffset()),
+            Address(stringImplGPR, StringImpl::stateOffset()),
             TrustedImm32(StringImpl::flagIs8Bit())));
 
         loadPtr(Address(stringImplGPR, StringImpl::dataOffset()), stringDataGPR);
@@ -5507,7 +5507,7 @@ void SpeculativeJIT::compile(Node* node)
 
             loadPtr(Address(inputGPR, JSString::offsetOfValue()), resultGPR);
             slowPath.append(branchIfRopeStringImpl(resultGPR));
-            load32(Address(resultGPR, StringImpl::flagsOffset()), resultGPR);
+            load64(Address(resultGPR, StringImpl::stateOffset()), resultGPR);
             urshift32(TrustedImm32(StringImpl::s_flagCount), resultGPR);
             slowPath.append(branchTest32(Zero, resultGPR));
             done.append(jump());
@@ -5545,7 +5545,7 @@ void SpeculativeJIT::compile(Node* node)
         straightHash.append(branchIfNotString(inputGPR));
         loadPtr(Address(inputGPR, JSString::offsetOfValue()), resultGPR);
         slowPath.append(branchIfRopeStringImpl(resultGPR));
-        load32(Address(resultGPR, StringImpl::flagsOffset()), resultGPR);
+        load64(Address(resultGPR, StringImpl::stateOffset()), resultGPR);
         urshift32(TrustedImm32(StringImpl::s_flagCount), resultGPR);
         slowPath.append(branchTest32(Zero, resultGPR));
         done.append(jump());
@@ -5895,22 +5895,14 @@ void SpeculativeJIT::compile(Node* node)
         case StringUse: {
             speculateString(node->child2(), keyGPR);
             loadPtr(Address(keyGPR, JSString::offsetOfValue()), implGPR);
-            if (canBeRope(node->child2()))
-                slowPath.append(branchIfRopeStringImpl(implGPR));
-            slowPath.append(branchTest32(
-                Zero, Address(implGPR, StringImpl::flagsOffset()),
-                TrustedImm32(StringImpl::flagIsAtom())));
+            slowPath.append(branchIfNotAtomStringImpl(keyGPR, implGPR, canBeRope(node->child2())));
             break;
         }
         case UntypedUse: {
             slowPath.append(branchIfNotCell(keyGPR));
             auto isNotString = branchIfNotString(keyGPR);
             loadPtr(Address(keyGPR, JSString::offsetOfValue()), implGPR);
-            if (canBeRope(node->child2()))
-                slowPath.append(branchIfRopeStringImpl(implGPR));
-            slowPath.append(branchTest32(
-                Zero, Address(implGPR, StringImpl::flagsOffset()),
-                TrustedImm32(StringImpl::flagIsAtom())));
+            slowPath.append(branchIfNotAtomStringImpl(keyGPR, implGPR, canBeRope(node->child2())));
             auto hasUniquedImpl = jump();
 
             isNotString.link(this);
@@ -5930,7 +5922,7 @@ void SpeculativeJIT::compile(Node* node)
         // So we either get super lucky and use zero for the hash and somehow collide with the entity
         // we're looking for, or we realize we're comparing against another entity, and go to the
         // slow path anyways.
-        load32(Address(implGPR, UniquedStringImpl::flagsOffset()), hashGPR);
+        load64(Address(implGPR, UniquedStringImpl::stateOffset()), hashGPR);
         load32(Address(objectGPR, JSCell::structureIDOffset()), structureIDGPR);
         addUnsignedRightShift32(structureIDGPR, hashGPR, TrustedImm32(StringImpl::s_flagCount), hashGPR);
         and32(TrustedImm32(HasOwnPropertyCache::mask), hashGPR);
@@ -8333,9 +8325,7 @@ void SpeculativeJIT::compileGetByValWithThisMegamorphic(Node* node)
     slowCases.append(branchIfNotCell(subscriptGPR));
     slowCases.append(branchIfNotString(subscriptGPR));
     loadPtr(Address(subscriptGPR, JSString::offsetOfValue()), scratch4GPR);
-    if (canBeRope(m_graph.child(node, 2)))
-        slowCases.append(branchIfRopeStringImpl(scratch4GPR));
-    slowCases.append(branchTest32(Zero, Address(scratch4GPR, StringImpl::flagsOffset()), TrustedImm32(StringImpl::flagIsAtom())));
+    slowCases.append(branchIfNotAtomStringImpl(subscriptGPR, scratch4GPR, canBeRope(m_graph.child(node, 2))));
 
     slowCases.append(loadMegamorphicProperty(vm(), baseGPR, scratch4GPR, nullptr, scratch3GPR, scratch1GPR, scratch2GPR, scratch3GPR));
     addSlowPathGenerator(slowPathCall(slowCases, this, operationGetByValWithThisMegamorphicGeneric, scratch3GPR, LinkableConstant::globalObject(*this, node), baseGPR, subscriptGPR, thisValueGPR));
@@ -8998,7 +8988,7 @@ void SpeculativeJIT::compileStringIteratorNext(Node* node)
     Jump isDone = branch32(AboveOrEqual, positionGPR, resultPositionGPR);
 
     loadPtr(Address(resultValueGPR, StringImpl::dataOffset()), resultPositionGPR);
-    Jump is16Bit = branchTest32(Zero, Address(resultValueGPR, StringImpl::flagsOffset()), TrustedImm32(StringImpl::flagIs8Bit()));
+    Jump is16Bit = branchTest64(Zero, Address(resultValueGPR, StringImpl::stateOffset()), TrustedImm32(StringImpl::flagIs8Bit()));
 
     load8(BaseIndex(resultPositionGPR, positionGPR, TimesOne), resultValueGPR);
     Label haveCharacter = label();
@@ -9867,7 +9857,7 @@ void SpeculativeJIT::emitRegExpAnchoredFirstCharacterFilterGuards(const uint8_t*
     // The string must be an 8-bit resolved string or a substring rope of an 8-bit base (which is always resolved).
     loadPtr(Address(argumentGPR, JSString::offsetOfValue()), scratch1GPR);
     Jump isRope = branchIfRopeStringImpl(scratch1GPR);
-    slowCases.append(branchTest32(Zero, Address(scratch1GPR, StringImpl::flagsOffset()), TrustedImm32(StringImpl::flagIs8Bit())));
+    slowCases.append(branchTest64(Zero, Address(scratch1GPR, StringImpl::stateOffset()), TrustedImm32(StringImpl::flagIs8Bit())));
 
     // An anchored pattern that reaches here cannot match empty, so delegate an empty string.
     slowCases.append(branchTest32(Zero, Address(scratch1GPR, StringImpl::lengthMemoryOffset())));
@@ -9884,7 +9874,7 @@ void SpeculativeJIT::emitRegExpAnchoredFirstCharacterFilterGuards(const uint8_t*
     loadPtr(Address(scratch1GPR, JSString::offsetOfValue()), scratch1GPR);
     // Take the width from the base's current impl, not the rope's cached is8BitInPointer: atomizing the base can
     // swap in an existing atom of the other width after the rope was created.
-    slowCases.append(branchTest32(Zero, Address(scratch1GPR, StringImpl::flagsOffset()), TrustedImm32(StringImpl::flagIs8Bit())));
+    slowCases.append(branchTest64(Zero, Address(scratch1GPR, StringImpl::stateOffset()), TrustedImm32(StringImpl::flagIs8Bit())));
     loadPtr(Address(scratch1GPR, StringImpl::dataOffset()), scratch1GPR);
     load32(Address(argumentGPR, JSRopeString::offsetOfFiber2Lower()), scratch2GPR);
     addPtr(scratch2GPR, scratch1GPR);
@@ -9902,7 +9892,7 @@ void SpeculativeJIT::emitRegExpStickyFirstCharacterFilterGuards(const uint8_t* b
     // The string must be a resolved 8-bit string.
     loadPtr(Address(argumentGPR, JSString::offsetOfValue()), scratch1GPR);
     slowCases.append(branchIfRopeStringImpl(scratch1GPR));
-    slowCases.append(branchTest32(Zero, Address(scratch1GPR, StringImpl::flagsOffset()), TrustedImm32(StringImpl::flagIs8Bit())));
+    slowCases.append(branchTest64(Zero, Address(scratch1GPR, StringImpl::stateOffset()), TrustedImm32(StringImpl::flagIs8Bit())));
 
     // lastIndex must be writable so the inline no-match path can reset it to 0.
     slowCases.append(branchTest32(NonZero, Address(baseGPR, RegExpObject::offsetOfRegExpAndFlags()), TrustedImm32(RegExpObject::lastIndexIsNotWritableFlag)));

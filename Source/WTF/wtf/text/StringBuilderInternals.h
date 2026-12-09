@@ -54,7 +54,8 @@ template<typename CharacterType> void StringBuilder::reallocateBuffer(unsigned r
     // through the atom string table. Copy an atom instead.
     if (m_buffer) {
         m_string = { }; // Clear the string to remove the reference to m_buffer if any before checking the reference count of m_buffer.
-        if (m_buffer->hasOneRef() && !m_buffer->isAtom()) {
+        auto state = m_buffer->state<MemoryOrder::Acquire>();
+        if (state.hasOneRef() && !state.isAtom()) {
             CharacterType* bufferCharacters;
             auto buffer = StringImpl::tryReallocate(m_buffer.releaseNonNull(), requiredCapacity, bufferCharacters);
             if (!buffer) [[unlikely]] {

@@ -114,7 +114,7 @@ constexpr MemoryOrder defaultCompareExchangeFailureOrder(MemoryOrder orderSucces
 // FIXME: 16 byte integers compile to a caspal loop on ARM64 with LSE, which is also a full fence, so they could skip
 // the fence too if anything needs it.
 template<MemoryOrder order, typename T>
-ALWAYS_INLINE void fenceAfterReadModifyWriteIfNecessary()
+NODELETE SUPPRESS_NODELETE ALWAYS_INLINE void fenceAfterReadModifyWriteIfNecessary()
 {
     if constexpr (order == MemoryOrder::FullyFenced) {
 #if CPU(X86) || CPU(X86_64) || (CPU(ARM64) && defined(__ARM_FEATURE_ATOMICS))

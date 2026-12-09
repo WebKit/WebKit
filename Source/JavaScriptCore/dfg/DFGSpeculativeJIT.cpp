@@ -1581,7 +1581,7 @@ void SpeculativeJIT::compileStringSliceOrSubstring(Node* node)
 
     // Load the character into scratchReg
     zeroExtend32ToWord(startIndexGPR, startIndexGPR);
-    auto is16Bit = branchTest32(Zero, Address(temp2GPR, StringImpl::flagsOffset()), TrustedImm32(StringImpl::flagIs8Bit()));
+    auto is16Bit = branchTest64(Zero, Address(temp2GPR, StringImpl::stateOffset()), TrustedImm32(StringImpl::flagIs8Bit()));
 
     load8(BaseIndex(tempGPR, startIndexGPR, TimesOne, 0), tempGPR);
     auto cont8Bit = jump();
@@ -1682,7 +1682,7 @@ void SpeculativeJIT::compileStringSubstr(Node* node)
     loadPtr(Address(temp2GPR, StringImpl::dataOffset()), tempGPR);
 
     zeroExtend32ToWord(startIndexGPR, startIndexGPR);
-    auto is16Bit = branchTest32(Zero, Address(temp2GPR, StringImpl::flagsOffset()), TrustedImm32(StringImpl::flagIs8Bit()));
+    auto is16Bit = branchTest64(Zero, Address(temp2GPR, StringImpl::stateOffset()), TrustedImm32(StringImpl::flagIs8Bit()));
 
     load8(BaseIndex(tempGPR, startIndexGPR, TimesOne, 0), tempGPR);
     auto cont8Bit = jump();
@@ -1741,8 +1741,8 @@ void SpeculativeJIT::compileToUpperCase(Node* node)
         slowPath.append(branchIfRopeStringImpl(tempGPR));
     load32(Address(tempGPR, StringImpl::lengthMemoryOffset()), lengthGPR);
     loadPtr(Address(tempGPR, StringImpl::dataOffset()), dataGPR);
-    auto is16Bit = branchTest32(
-        Zero, Address(tempGPR, StringImpl::flagsOffset()),
+    auto is16Bit = branchTest64(
+        Zero, Address(tempGPR, StringImpl::stateOffset()),
         TrustedImm32(StringImpl::flagIs8Bit()));
 
     // 16-bit strings need this scan as much as 8-bit ones: one non-Latin1 character anywhere in a
@@ -1808,8 +1808,8 @@ void SpeculativeJIT::compileToLowerCase(Node* node)
         slowPath.append(branchIfRopeStringImpl(tempGPR));
     load32(Address(tempGPR, StringImpl::lengthMemoryOffset()), lengthGPR);
     loadPtr(Address(tempGPR, StringImpl::dataOffset()), dataGPR);
-    auto is16Bit = branchTest32(
-        Zero, Address(tempGPR, StringImpl::flagsOffset()),
+    auto is16Bit = branchTest64(
+        Zero, Address(tempGPR, StringImpl::stateOffset()),
         TrustedImm32(StringImpl::flagIs8Bit()));
 
     // 16-bit strings need this scan as much as 8-bit ones: one non-Latin1 character anywhere in a
@@ -1903,7 +1903,7 @@ void SpeculativeJIT::compileStringCodePointAt(Node* node)
 
     // Load the character into scratch1GPR
     loadPtr(Address(scratch1GPR, StringImpl::dataOffset()), scratch4GPR);
-    auto is16Bit = branchTest32(Zero, Address(scratch1GPR, StringImpl::flagsOffset()), TrustedImm32(StringImpl::flagIs8Bit()));
+    auto is16Bit = branchTest64(Zero, Address(scratch1GPR, StringImpl::stateOffset()), TrustedImm32(StringImpl::flagIs8Bit()));
 
     JumpList done;
 
@@ -2563,7 +2563,7 @@ void SpeculativeJIT::compileGetCharCodeAt(Node* node)
         speculationCheck(Uncountable, JSValueSource(), nullptr, branch32(AboveOrEqual, indexReg, Address(scratchReg, StringImpl::lengthMemoryOffset())));
 
     // Load the character into scratchReg
-    Jump is16Bit = branchTest32(Zero, Address(scratchReg, StringImpl::flagsOffset()), TrustedImm32(StringImpl::flagIs8Bit()));
+    Jump is16Bit = branchTest64(Zero, Address(scratchReg, StringImpl::stateOffset()), TrustedImm32(StringImpl::flagIs8Bit()));
 
     loadPtr(Address(scratchReg, StringImpl::dataOffset()), scratchReg);
     load8(BaseIndex(scratchReg, indexReg, TimesOne, 0), scratchReg);
@@ -2629,7 +2629,7 @@ void SpeculativeJIT::compileGetByValOnString(Node* node, NOESCAPE const ScopedLa
         speculationCheck(OutOfBounds, JSValueSource(), nullptr, outOfBounds);
 
     // Load the character into scratchReg
-    Jump is16Bit = branchTest32(Zero, Address(scratchReg, StringImpl::flagsOffset()), TrustedImm32(StringImpl::flagIs8Bit()));
+    Jump is16Bit = branchTest64(Zero, Address(scratchReg, StringImpl::stateOffset()), TrustedImm32(StringImpl::flagIs8Bit()));
 
     loadPtr(Address(scratchReg, StringImpl::dataOffset()), scratchReg);
     load8(BaseIndex(scratchReg, propertyTempReg, TimesOne, 0), scratchReg);
@@ -3796,7 +3796,7 @@ void SpeculativeJIT::compileToNumberString(Node* node)
     load32(Address(dataGPR, StringImpl::lengthMemoryOffset()), lengthGPR);
     sub32(lengthGPR, TrustedImm32(1), characterGPR);
     slowCases.append(branch32(AboveOrEqual, characterGPR, TrustedImm32(numberOfDigitsForSafeInt32)));
-    slowCases.append(branchTest32(Zero, Address(dataGPR, StringImpl::flagsOffset()), TrustedImm32(StringImpl::flagIs8Bit())));
+    slowCases.append(branchTest64(Zero, Address(dataGPR, StringImpl::stateOffset()), TrustedImm32(StringImpl::flagIs8Bit())));
     loadPtr(Address(dataGPR, StringImpl::dataOffset()), dataGPR);
     move(TrustedImm32(0), indexGPR);
     move(TrustedImm32(0), resultGPR);
@@ -7274,9 +7274,9 @@ void SpeculativeJIT::compileStringEquality(
     };
 
     auto branchSlowIfWidthMismatch = [&](GPRReg dynImplGPR, bool constIs8Bit) {
-        slowCase.append(branchTest32(
+        slowCase.append(branchTest64(
             constIs8Bit ? Zero : NonZero,
-            Address(dynImplGPR, StringImpl::flagsOffset()),
+            Address(dynImplGPR, StringImpl::stateOffset()),
             TrustedImm32(StringImpl::flagIs8Bit())));
     };
 
@@ -7318,12 +7318,12 @@ void SpeculativeJIT::compileStringEquality(
 
         trueCase.append(branchTest32(Zero, lengthGPR));
 
-        Jump leftIs8Bit = branchTest32(NonZero, Address(leftTempGPR, StringImpl::flagsOffset()), TrustedImm32(StringImpl::flagIs8Bit()));
-        slowCase.append(branchTest32(NonZero, Address(rightTempGPR, StringImpl::flagsOffset()), TrustedImm32(StringImpl::flagIs8Bit())));
+        Jump leftIs8Bit = branchTest64(NonZero, Address(leftTempGPR, StringImpl::stateOffset()), TrustedImm32(StringImpl::flagIs8Bit()));
+        slowCase.append(branchTest64(NonZero, Address(rightTempGPR, StringImpl::stateOffset()), TrustedImm32(StringImpl::flagIs8Bit())));
         lshift32(TrustedImm32(1), lengthGPR);
         Jump widthDone = jump();
         leftIs8Bit.link(this);
-        slowCase.append(branchTest32(Zero, Address(rightTempGPR, StringImpl::flagsOffset()), TrustedImm32(StringImpl::flagIs8Bit())));
+        slowCase.append(branchTest64(Zero, Address(rightTempGPR, StringImpl::stateOffset()), TrustedImm32(StringImpl::flagIs8Bit())));
         widthDone.link(this);
     }
 
@@ -10060,7 +10060,7 @@ void SpeculativeJIT::compileArrayIndexOfOrArrayIncludes(Node* node)
             operation = operationCopyOnWriteArrayIndexOfString;
             auto notAtomStructure = branchWeakStructure(NotEqual, Address(storageGPR, -static_cast<ptrdiff_t>(JSCellButterfly::offsetOfData()) + JSCell::structureIDOffset()), m_graph.registerStructure(vm().cellButterflyOnlyAtomStringsStructure.get()));
 
-            slowCase.append(branchTest32(Zero, Address(rightStringGPR, StringImpl::flagsOffset()), TrustedImm32(StringImpl::flagIsAtom())));
+            slowCase.append(branchTest64(Zero, Address(rightStringGPR, StringImpl::stateOffset()), TrustedImm32(StringImpl::flagIsAtom())));
 
             JumpList atomFound;
             Label atomLoop = label();
@@ -10081,7 +10081,7 @@ void SpeculativeJIT::compileArrayIndexOfOrArrayIncludes(Node* node)
         // match, so its characters are never read. The first string without that bit goes to the generic loop.
         Jump skipGenericFromAtomLoop;
         {
-            Jump searchIsNotAtom = branchTest32(Zero, Address(rightStringGPR, StringImpl::flagsOffset()), TrustedImm32(StringImpl::flagIsAtom()));
+            Jump searchIsNotAtom = branchTest64(Zero, Address(rightStringGPR, StringImpl::stateOffset()), TrustedImm32(StringImpl::flagIsAtom()));
 
             Jump atomNotFound = branch32(Equal, indexGPR, lengthGPR);
             JumpList atomFound;
@@ -10105,7 +10105,7 @@ void SpeculativeJIT::compileArrayIndexOfOrArrayIncludes(Node* node)
             searchIsNotAtom.link(this);
         }
 
-        slowCase.append(branchTest32(Zero, Address(rightStringGPR, StringImpl::flagsOffset()), TrustedImm32(StringImpl::flagIs8Bit())));
+        slowCase.append(branchTest64(Zero, Address(rightStringGPR, StringImpl::stateOffset()), TrustedImm32(StringImpl::flagIs8Bit())));
 
         auto emitLoop = [&](auto emitCompare) {
 #if ENABLE(DFG_REGISTER_ALLOCATION_VALIDATION)
@@ -10148,9 +10148,9 @@ void SpeculativeJIT::compileArrayIndexOfOrArrayIncludes(Node* node)
 
             trueCase.append(branchTest32(Zero, compareLengthGPR));
 
-            slowCase.append(branchTest32(
+            slowCase.append(branchTest64(
                 Zero,
-                Address(leftStringGPR, StringImpl::flagsOffset()),
+                Address(leftStringGPR, StringImpl::stateOffset()),
                 TrustedImm32(StringImpl::flagIs8Bit())
             ));
 
@@ -12911,9 +12911,9 @@ void SpeculativeJIT::emitSwitchCharStringJump(Node* node, SwitchData* data, GPRR
     
     loadPtr(Address(scratch, StringImpl::dataOffset()), value);
     
-    Jump is8Bit = branchTest32(
+    Jump is8Bit = branchTest64(
         NonZero,
-        Address(scratch, StringImpl::flagsOffset()),
+        Address(scratch, StringImpl::stateOffset()),
         TrustedImm32(StringImpl::flagIs8Bit()));
     
     load16(Address(value), scratch);
@@ -13158,9 +13158,9 @@ void SpeculativeJIT::emitSwitchStringOnString(Node* node, SwitchData* data, GPRR
         isRopeCases.append(branchIfRopeStringImpl(tempGPR));
     load32(Address(tempGPR, StringImpl::lengthMemoryOffset()), lengthGPR);
 
-    slowCases.append(branchTest32(
+    slowCases.append(branchTest64(
         Zero,
-        Address(tempGPR, StringImpl::flagsOffset()),
+        Address(tempGPR, StringImpl::stateOffset()),
         TrustedImm32(StringImpl::flagIs8Bit())));
 
     loadPtr(Address(tempGPR, StringImpl::dataOffset()), stringGPR);
@@ -13176,7 +13176,7 @@ void SpeculativeJIT::emitSwitchStringOnString(Node* node, SwitchData* data, GPRR
         and64(TrustedImm64(JSRopeString::CompactFibers::addressMask), tempGPR);
         loadPtr(Address(tempGPR, JSString::offsetOfValue()), tempGPR);
         // The base's current impl decides the width; the rope's cached is8BitInPointer can be stale.
-        notReadableInPlace.append(branchTest32(Zero, Address(tempGPR, StringImpl::flagsOffset()), TrustedImm32(StringImpl::flagIs8Bit())));
+        notReadableInPlace.append(branchTest64(Zero, Address(tempGPR, StringImpl::stateOffset()), TrustedImm32(StringImpl::flagIs8Bit())));
 
         load32(Address(stringGPR, JSRopeString::offsetOfFiber2Lower()), lengthGPR);
         loadPtr(Address(tempGPR, StringImpl::dataOffset()), tempGPR);
@@ -17693,7 +17693,7 @@ void SpeculativeJIT::compileMakeRope(Node* node)
             if (needsRopeCase)
                 isRope = branchIfRopeStringImpl(scratch2GPR);
 
-            load32(Address(scratch2GPR, StringImpl::flagsOffset()), scratchGPR);
+            load64(Address(scratch2GPR, StringImpl::stateOffset()), scratchGPR);
             load32(Address(scratch2GPR, StringImpl::lengthMemoryOffset()), allocatorGPR);
 
             if (needsRopeCase) {
@@ -17731,8 +17731,9 @@ void SpeculativeJIT::compileMakeRope(Node* node)
                 if (needsRopeCase)
                     isRope = branchIfRopeStringImpl(scratch2GPR);
 
-                and32(Address(scratch2GPR, StringImpl::flagsOffset()), scratchGPR);
                 outOfMemory.append(branchAdd32(Overflow, Address(scratch2GPR, StringImpl::lengthMemoryOffset()), allocatorGPR));
+                load64(Address(scratch2GPR, StringImpl::stateOffset()), scratch2GPR);
+                and32(scratch2GPR, scratchGPR);
                 if (needsRopeCase) {
                     auto done = jump();
 
@@ -18282,7 +18283,7 @@ void SpeculativeJIT::compileStringStartsOrEndsWithConstant(Node* node, bool isSt
     falseCase.append(branch32(Below, lengthGPR, TrustedImm32(searchLength)));
 
     // 16-bit base strings (and any other rare width mismatch) fall to the runtime helper.
-    slowCase.append(branchTest32(Zero, Address(implGPR, StringImpl::flagsOffset()), TrustedImm32(StringImpl::flagIs8Bit())));
+    slowCase.append(branchTest64(Zero, Address(implGPR, StringImpl::stateOffset()), TrustedImm32(StringImpl::flagIs8Bit())));
 
     // Anchor implGPR at the start of the matched window: data[0] for startsWith, or
     // data[length - searchLength] for endsWith.
@@ -18336,7 +18337,7 @@ void SpeculativeJIT::compileStringStartsOrEndsWithConstant(Node* node, bool isSt
     load64(Address(baseGPR, JSRopeString::offsetOfFiber1Lower()), implGPR);
     and64(TrustedImm64(JSRopeString::CompactFibers::addressMask), implGPR);
     loadPtr(Address(implGPR, JSString::offsetOfValue()), implGPR);
-    slowCase.append(branchTest32(Zero, Address(implGPR, StringImpl::flagsOffset()), TrustedImm32(StringImpl::flagIs8Bit())));
+    slowCase.append(branchTest64(Zero, Address(implGPR, StringImpl::stateOffset()), TrustedImm32(StringImpl::flagIs8Bit())));
     loadPtr(Address(implGPR, StringImpl::dataOffset()), implGPR);
     load32(Address(baseGPR, JSRopeString::offsetOfFiber2Lower()), scratchGPR);
     addPtr(scratchGPR, implGPR);

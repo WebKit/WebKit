@@ -124,8 +124,7 @@ struct UTF16BufferTranslator {
     static void translate(AtomStringTable::StringEntry* location, const UTF16Buffer& buf, unsigned hash)
     {
         Ref stringImpl = StringImpl::create8BitIfPossible(buf.characters);
-        stringImpl->setHash(hash);
-        stringImpl->setIsAtom(true);
+        stringImpl->initializeHashAndIsAtom(hash);
         std::construct_at(location, &stringImpl.leakRef());
     }
 };
@@ -163,8 +162,7 @@ struct SubstringTranslator {
     static void translate(AtomStringTable::StringEntry* location, const SubstringLocation& buffer, unsigned hash)
     {
         SUPPRESS_UNCOUNTED_ARG Ref stringImpl = StringImpl::createSubstringSharingImpl(*buffer.baseString, buffer.start, buffer.length);
-        stringImpl->setHash(hash);
-        stringImpl->setIsAtom(true);
+        stringImpl->initializeHashAndIsAtom(hash);
         std::construct_at(location, &stringImpl.leakRef());
     }
 };
@@ -229,8 +227,7 @@ struct Latin1BufferTranslator {
     static void translate(AtomStringTable::StringEntry* location, const Latin1Buffer& buf, unsigned hash)
     {
         Ref stringImpl = StringImpl::create(buf.characters);
-        stringImpl->setHash(hash);
-        stringImpl->setIsAtom(true);
+        stringImpl->initializeHashAndIsAtom(hash);
         std::construct_at(location, &stringImpl.leakRef());
     }
 };
@@ -251,8 +248,7 @@ struct BufferFromStaticDataTranslator {
     static void translate(AtomStringTable::StringEntry* location, const Buffer& buf, unsigned hash)
     {
         Ref stringImpl = StringImpl::createWithoutCopying(buf.characters);
-        stringImpl->setHash(hash);
-        stringImpl->setIsAtom(true);
+        stringImpl->initializeHashAndIsAtom(hash);
         std::construct_at(location, &stringImpl.leakRef());
     }
 };

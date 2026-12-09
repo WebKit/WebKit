@@ -151,7 +151,7 @@ namespace JSC::B3 {
     macro(ScopedArgumentsTable_arguments, ScopedArgumentsTable::offsetOfArguments(), Mutability::Mutable) \
     macro(ScopedArgumentsTable_length, ScopedArgumentsTable::offsetOfLength(), Mutability::Mutable) \
     macro(StringImpl_data, StringImpl::dataOffset(), Mutability::Immutable) \
-    macro(StringImpl_hashAndFlags, StringImpl::flagsOffset(), Mutability::Mutable) \
+    macro(StringImpl_state, StringImpl::stateOffset(), Mutability::Mutable) \
     macro(StringImpl_length, StringImpl::lengthMemoryOffset(), Mutability::Immutable) \
     macro(Structure_bitField, Structure::bitFieldOffset(), Mutability::Mutable) \
     macro(Structure_classInfo, Structure::classInfoOffset(), Mutability::Immutable) \
