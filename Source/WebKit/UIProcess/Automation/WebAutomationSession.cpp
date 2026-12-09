@@ -4753,31 +4753,25 @@ void WebAutomationSession::networkRequestWillBeSent(IPC::Connection& connection,
     m_bidiProcessor->networkAgent().requestWillBeSent(*frame, scopedLoaderIdentifier(connection, loaderID), request, redirectResponse, bodySize, destination, initiatorType, timestamp);
 }
 
-void WebAutomationSession::networkResponseReceived(IPC::Connection& connection, WebCore::FrameIdentifier frameID, WebCore::ResourceLoaderIdentifier loaderID, WebCore::ResourceResponse&& response, WallTime timestamp)
+void WebAutomationSession::networkResponseReceived(IPC::Connection& connection, WebCore::FrameIdentifier, WebCore::ResourceLoaderIdentifier loaderID, WebCore::ResourceResponse&& response, WallTime timestamp)
 {
-    RefPtr frame = frameControlledBySession(*this, connection, frameID);
-    if (!frame)
-        return;
-
-    m_bidiProcessor->networkAgent().responseReceived(*frame, scopedLoaderIdentifier(connection, loaderID), response, timestamp);
+    // The load was already checked when its request was reported, and only the process that started it can name it.
+    // Its frame isn't looked up again: a navigation's provisional frame is gone once its load fails.
+    m_bidiProcessor->networkAgent().responseReceived(scopedLoaderIdentifier(connection, loaderID), response, timestamp);
 }
 
-void WebAutomationSession::networkLoadFinished(IPC::Connection& connection, WebCore::FrameIdentifier frameID, WebCore::ResourceLoaderIdentifier loaderID, WebCore::NetworkLoadMetrics&& metrics, WallTime timestamp)
+void WebAutomationSession::networkLoadFinished(IPC::Connection& connection, WebCore::FrameIdentifier, WebCore::ResourceLoaderIdentifier loaderID, WebCore::NetworkLoadMetrics&& metrics, WallTime timestamp)
 {
-    RefPtr frame = frameControlledBySession(*this, connection, frameID);
-    if (!frame)
-        return;
-
-    m_bidiProcessor->networkAgent().loadFinished(*frame, scopedLoaderIdentifier(connection, loaderID), metrics, timestamp);
+    // The load was already checked when its request was reported, and only the process that started it can name it.
+    // Its frame isn't looked up again: a navigation's provisional frame is gone once its load fails.
+    m_bidiProcessor->networkAgent().loadFinished(scopedLoaderIdentifier(connection, loaderID), metrics, timestamp);
 }
 
-void WebAutomationSession::networkLoadFailed(IPC::Connection& connection, WebCore::FrameIdentifier frameID, WebCore::ResourceLoaderIdentifier loaderID, WebCore::ResourceError&& error, WallTime timestamp)
+void WebAutomationSession::networkLoadFailed(IPC::Connection& connection, WebCore::FrameIdentifier, WebCore::ResourceLoaderIdentifier loaderID, WebCore::ResourceError&& error, WallTime timestamp)
 {
-    RefPtr frame = frameControlledBySession(*this, connection, frameID);
-    if (!frame)
-        return;
-
-    m_bidiProcessor->networkAgent().loadFailed(*frame, scopedLoaderIdentifier(connection, loaderID), error, timestamp);
+    // The load was already checked when its request was reported, and only the process that started it can name it.
+    // Its frame isn't looked up again: a navigation's provisional frame is gone once its load fails.
+    m_bidiProcessor->networkAgent().loadFailed(scopedLoaderIdentifier(connection, loaderID), error, timestamp);
 }
 
 void WebAutomationSession::scriptRealmCreated(IPC::Connection& connection, WebCore::FrameIdentifier frameID, RealmIdentifier realmIdentifier, IPC::Untrusted<WebCore::SecurityOriginData>&& untrustedOrigin)

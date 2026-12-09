@@ -39,6 +39,8 @@
 #include <WebCore/ResourceError.h>
 #include <WebCore/ResourceResponse.h>
 #include <wtf/TZoneMallocInlines.h>
+#include <wtf/TimeWithDynamicClockType.h>
+#include <wtf/text/StringBuilder.h>
 
 namespace WebKit {
 
@@ -336,30 +338,347 @@ void BidiNetworkAgent::requestWillBeSent(WebFrameProxy& frame, WebCore::ScopedRe
         initiatorType,
         frame.frameID(),
         page.get(),
+        std::nullopt,
     })).iterator->value.get();
     emitBeforeRequestSent(state);
 }
 
-void BidiNetworkAgent::didRedirect(RequestState&, const WebCore::ResourceResponse&, WallTime)
+static double millisecondsSinceEpoch(MonotonicTime time)
 {
-    // FIXME: Emit network.responseStarted and network.responseCompleted for the redirect response (webkit.org/b/288100).
+    if (time.secondsSinceEpoch() <= 0_s)
+        return 0;
+    return millisecondsSinceEpoch(TimeWithDynamicClockType(time).approximateWallTime());
 }
 
-void BidiNetworkAgent::responseReceived(WebFrameProxy&, WebCore::ScopedResourceLoaderIdentifier, const WebCore::ResourceResponse&, WallTime)
+static Ref<Inspector::Protocol::BidiNetwork::FetchTimingInfo> fetchTimingInfo(WallTime requestTime, const WebCore::NetworkLoadMetrics& metrics)
 {
-    // FIXME: Emit network.responseStarted (webkit.org/b/288100).
+    // https://w3c.github.io/webdriver-bidi/#type-network-FetchTimingInfo
+    // As for network.beforeRequestSent, the time origin is 0 and times are milliseconds since the epoch.
+    auto requestTimeInMilliseconds = millisecondsSinceEpoch(requestTime);
+    auto fetchStart = millisecondsSinceEpoch(metrics.fetchStart);
+    if (!fetchStart)
+        fetchStart = requestTimeInMilliseconds;
+    auto redirectStart = millisecondsSinceEpoch(metrics.redirectStart);
+    return Inspector::Protocol::BidiNetwork::FetchTimingInfo::create()
+        .setTimeOrigin(0)
+        .setRequestTime(requestTimeInMilliseconds)
+        .setRedirectStart(redirectStart)
+        .setRedirectEnd(redirectStart ? fetchStart : 0)
+        .setFetchStart(fetchStart)
+        .setDnsStart(millisecondsSinceEpoch(metrics.domainLookupStart))
+        .setDnsEnd(millisecondsSinceEpoch(metrics.domainLookupEnd))
+        .setConnectStart(millisecondsSinceEpoch(metrics.connectStart))
+        .setConnectEnd(millisecondsSinceEpoch(metrics.connectEnd))
+        .setTlsStart(millisecondsSinceEpoch(metrics.secureConnectionStart))
+        .setRequestStart(millisecondsSinceEpoch(metrics.requestStart))
+        .setResponseStart(millisecondsSinceEpoch(metrics.responseStart))
+        .setResponseEnd(millisecondsSinceEpoch(metrics.responseEnd))
+        .release();
 }
 
-void BidiNetworkAgent::loadFinished(WebFrameProxy&, WebCore::ScopedResourceLoaderIdentifier loaderIdentifier, const WebCore::NetworkLoadMetrics&, WallTime)
+static String protocolForResponse(const WebCore::ResourceResponse& response, const WebCore::NetworkLoadMetrics* metrics)
 {
-    // FIXME: Emit network.responseCompleted (webkit.org/b/288099).
-    m_requests.remove(loaderIdentifier);
+    // NetworkLoadMetrics has the ALPN id ("http/1.1", "h2") on Cocoa and "HTTP/1.1" with soup, and
+    // ResourceResponse::httpVersion() is "HTTP/1.1" or "HTTP/2". The WPT tests expect lowercase "http/1.1".
+    if (metrics && !metrics->protocol.isEmpty())
+        return metrics->protocol.convertToASCIILowercase();
+    if (!response.httpVersion().isEmpty())
+        return response.httpVersion().convertToASCIILowercase();
+    return response.url().protocol().convertToASCIILowercase();
 }
 
-void BidiNetworkAgent::loadFailed(WebFrameProxy&, WebCore::ScopedResourceLoaderIdentifier loaderIdentifier, const WebCore::ResourceError&, WallTime)
+static bool isFromCache(const WebCore::ResourceResponse& response, const WebCore::NetworkLoadMetrics* metrics)
 {
-    // FIXME: Emit network.fetchError (webkit.org/b/288098).
-    m_requests.remove(loaderIdentifier);
+    if (metrics && metrics->fromCache)
+        return true;
+
+    switch (response.source()) {
+    case WebCore::ResourceResponse::Source::DiskCache:
+    case WebCore::ResourceResponse::Source::DiskCacheAfterValidation:
+    case WebCore::ResourceResponse::Source::MemoryCache:
+    case WebCore::ResourceResponse::Source::MemoryCacheAfterValidation:
+    case WebCore::ResourceResponse::Source::DOMCache:
+        return true;
+    default:
+        return false;
+    }
+}
+
+static Ref<JSON::ArrayOf<Inspector::Protocol::BidiNetwork::Header>> responseHeaders(const WebCore::ResourceResponse& response)
+{
+    namespace NetworkProtocol = Inspector::Protocol::BidiNetwork;
+
+    auto headers = JSON::ArrayOf<NetworkProtocol::Header>::create();
+    for (auto& header : response.httpHeaderFields()) {
+        headers->addItem(NetworkProtocol::Header::create()
+            .setName(header.key)
+            .setValue(NetworkProtocol::BytesValue::create()
+                .setType(NetworkProtocol::BytesValueType::String)
+                .setValue(header.value)
+                .release())
+            .release());
+    }
+    return headers;
+}
+
+static String unquotedAuthParamValue(StringView value)
+{
+    auto trimmed = value.trim(isASCIIWhitespace<char16_t>);
+    if (trimmed.length() < 2 || trimmed[0] != '"' || trimmed[trimmed.length() - 1] != '"')
+        return trimmed.toString();
+
+    StringBuilder builder;
+    for (unsigned i = 1; i < trimmed.length() - 1; ++i) {
+        if (trimmed[i] == '\\' && i + 1 < trimmed.length() - 1)
+            ++i;
+        builder.append(trimmed[i]);
+    }
+    return builder.toString();
+}
+
+// Splits a header value at the commas that aren't inside a quoted string.
+static Vector<String> splitAtUnquotedCommas(const String& value)
+{
+    Vector<String> parts;
+    StringBuilder current;
+    bool inQuotedString = false;
+    for (unsigned i = 0; i < value.length(); ++i) {
+        auto character = value[i];
+        if (inQuotedString && character == '\\' && i + 1 < value.length()) {
+            current.append(character, value[++i]);
+            continue;
+        }
+        if (character == '"')
+            inQuotedString = !inQuotedString;
+        if (character == ',' && !inQuotedString) {
+            parts.append(current.toString());
+            current.clear();
+            continue;
+        }
+        current.append(character);
+    }
+    parts.append(current.toString());
+    return parts;
+}
+
+static Ref<JSON::ArrayOf<Inspector::Protocol::BidiNetwork::AuthChallenge>> authChallenges(const WebCore::ResourceResponse& response)
+{
+    // https://w3c.github.io/webdriver-bidi/#extract-challenges
+    // The header has one or more challenges, each an auth-scheme optionally followed by a space and a token68 or a
+    // comma-separated list of auth-params (RFC 9110, section 11.6.1). Challenges are also separated by commas.
+    namespace NetworkProtocol = Inspector::Protocol::BidiNetwork;
+
+    auto challenges = JSON::ArrayOf<NetworkProtocol::AuthChallenge>::create();
+    auto headerName = response.httpStatusCode() == 407 ? "Proxy-Authenticate"_s : "WWW-Authenticate"_s;
+    auto headerValue = response.httpHeaderFields().get(StringView { headerName });
+    if (headerValue.isEmpty())
+        return challenges;
+
+    String scheme;
+    String realm;
+    auto appendChallenge = [&] {
+        if (!scheme.isEmpty()) {
+            challenges->addItem(NetworkProtocol::AuthChallenge::create()
+                .setScheme(scheme)
+                .setRealm(realm.isNull() ? emptyString() : realm)
+                .release());
+        }
+        scheme = { };
+        realm = { };
+    };
+    auto handleAuthParam = [&](StringView authParam) {
+        auto equalsIndex = authParam.find('=');
+        if (equalsIndex == notFound)
+            return;
+        if (equalLettersIgnoringASCIICase(authParam.left(equalsIndex).trim(isASCIIWhitespace<char16_t>), "realm"_s))
+            realm = unquotedAuthParamValue(authParam.substring(equalsIndex + 1));
+    };
+
+    for (auto& part : splitAtUnquotedCommas(headerValue)) {
+        auto element = StringView(part).trim(isASCIIWhitespace<char16_t>);
+        if (element.isEmpty())
+            continue;
+
+        // An element that starts with a token that isn't an auth-param name starts a new challenge. Any other
+        // element is one more auth-param of the current challenge.
+        auto spaceIndex = element.find(isASCIIWhitespace<char16_t>);
+        auto firstToken = spaceIndex == notFound ? element : element.left(spaceIndex);
+        if (firstToken.find('=') != notFound) {
+            handleAuthParam(element);
+            continue;
+        }
+
+        appendChallenge();
+        scheme = firstToken.toString();
+        if (spaceIndex != notFound)
+            handleAuthParam(element.substring(spaceIndex + 1));
+    }
+    appendChallenge();
+
+    return challenges;
+}
+
+static int clampToInt(uint64_t value)
+{
+    return static_cast<int>(std::min<uint64_t>(value, std::numeric_limits<int>::max()));
+}
+
+Ref<Inspector::Protocol::BidiNetwork::ResponseData> BidiNetworkAgent::buildResponseData(const WebCore::ResourceResponse& response, const WebCore::NetworkLoadMetrics* metrics)
+{
+    // https://w3c.github.io/webdriver-bidi/#get-the-response-data
+    namespace NetworkProtocol = Inspector::Protocol::BidiNetwork;
+
+    constexpr auto unknownSize = std::numeric_limits<uint64_t>::max();
+    std::optional<uint64_t> headersSize;
+    std::optional<uint64_t> bodySize;
+    uint64_t decodedBodySize = 0;
+    if (metrics) {
+        if (RefPtr additionalMetrics = metrics->additionalNetworkLoadMetricsForWebInspector; additionalMetrics && additionalMetrics->responseHeaderBytesReceived != unknownSize)
+            headersSize = additionalMetrics->responseHeaderBytesReceived;
+        if (metrics->responseBodyBytesReceived != unknownSize)
+            bodySize = metrics->responseBodyBytesReceived;
+        if (metrics->responseBodyDecodedSize != unknownSize)
+            decodedBodySize = metrics->responseBodyDecodedSize;
+    }
+
+    // bytesReceived only counts what came over the network, so a response from a cache has none.
+    bool fromCache = isFromCache(response, metrics);
+    uint64_t bytesReceived = fromCache ? 0 : headersSize.value_or(0) + bodySize.value_or(0);
+
+    auto responseData = NetworkProtocol::ResponseData::create()
+        .setUrl(response.url().string())
+        .setProtocol(protocolForResponse(response, metrics))
+        .setStatus(response.httpStatusCode())
+        .setStatusText(response.httpStatusText())
+        .setFromCache(fromCache)
+        .setHeaders(responseHeaders(response))
+        .setMimeType(response.mimeType())
+        .setBytesReceived(clampToInt(bytesReceived))
+        .setHeadersSize(clampToInt(headersSize.value_or(0)))
+        .setBodySize(clampToInt(bodySize.value_or(0)))
+        .setContent(NetworkProtocol::ResponseContent::create()
+            .setSize(clampToInt(decodedBodySize))
+            .release())
+        .release();
+
+    if (!headersSize)
+        responseData->setValue("headersSize"_s, JSON::Value::null());
+    if (!bodySize)
+        responseData->setValue("bodySize"_s, JSON::Value::null());
+
+    // Only 401 and 407 responses have authChallenges, and the WPT tests check that other responses don't.
+    if (auto status = response.httpStatusCode(); status == 401 || status == 407)
+        responseData->setAuthChallenges(authChallenges(response));
+
+    return responseData;
+}
+
+void BidiNetworkAgent::emitResponseStarted(const RequestState& state, const WebCore::ResourceResponse& response, WallTime timestamp)
+{
+    // https://w3c.github.io/webdriver-bidi/#event-network-responseStarted
+    RefPtr session = m_session;
+    if (!session)
+        return;
+
+    auto target = eventTargetForRequest(state);
+    auto& processor = session->bidiProcessor();
+    processor.emitEventIfEnabled(BidiEventNames::Network::ResponseStarted, target.subscriptionScope, [&] {
+        // FIXME: Report the navigation that a navigation request belongs to (webkit.org/b/288097).
+        processor.networkDomainNotifier().responseStarted(WTF::move(target.context), false, Inspector::NullTag { }, state.redirectCount, buildRequestData(state), millisecondsSinceEpoch(timestamp), target.userContext, buildResponseData(response, nullptr));
+    });
+}
+
+void BidiNetworkAgent::emitResponseCompleted(const RequestState& state, const WebCore::ResourceResponse& response, const WebCore::NetworkLoadMetrics* metrics, WallTime timestamp)
+{
+    // https://w3c.github.io/webdriver-bidi/#event-network-responseCompleted
+    RefPtr session = m_session;
+    if (!session)
+        return;
+
+    auto target = eventTargetForRequest(state);
+    auto& processor = session->bidiProcessor();
+    processor.emitEventIfEnabled(BidiEventNames::Network::ResponseCompleted, target.subscriptionScope, [&] {
+        auto requestData = buildRequestData(state);
+        if (metrics)
+            requestData->setObject("timings"_s, fetchTimingInfo(state.requestTime, *metrics));
+        processor.networkDomainNotifier().responseCompleted(WTF::move(target.context), false, Inspector::NullTag { }, state.redirectCount, WTF::move(requestData), millisecondsSinceEpoch(timestamp), target.userContext, buildResponseData(response, metrics));
+    });
+}
+
+static String errorTextForError(const WebCore::ResourceError& error)
+{
+    if (!error.localizedDescription().isEmpty())
+        return error.localizedDescription();
+
+    switch (error.type()) {
+    case WebCore::ResourceError::Type::Cancellation:
+        return "The request was cancelled"_s;
+    case WebCore::ResourceError::Type::Timeout:
+        return "The request timed out"_s;
+    case WebCore::ResourceError::Type::AccessControl:
+        return "The request was blocked by access control checks"_s;
+    default:
+        return "The request failed"_s;
+    }
+}
+
+void BidiNetworkAgent::didRedirect(RequestState& state, const WebCore::ResourceResponse& redirectResponse, WallTime timestamp)
+{
+    // https://w3c.github.io/webdriver-bidi/#event-network-responseCompleted
+    // HTTP-redirect fetch runs the response started and response completed steps for the redirect response, then
+    // the new request is sent with the same request id and a redirect count one higher.
+    emitResponseStarted(state, redirectResponse, timestamp);
+    emitResponseCompleted(state, redirectResponse, nullptr, timestamp);
+    state.response = std::nullopt;
+}
+
+void BidiNetworkAgent::responseReceived(WebCore::ScopedResourceLoaderIdentifier loaderIdentifier, const WebCore::ResourceResponse& response, WallTime timestamp)
+{
+    auto iterator = m_requests.find(loaderIdentifier);
+    if (iterator == m_requests.end())
+        return;
+
+    auto& state = iterator->value.get();
+    state.response = response;
+    emitResponseStarted(state, response, timestamp);
+}
+
+void BidiNetworkAgent::loadFinished(WebCore::ScopedResourceLoaderIdentifier loaderIdentifier, const WebCore::NetworkLoadMetrics& metrics, WallTime timestamp)
+{
+    auto iterator = m_requests.find(loaderIdentifier);
+    if (iterator == m_requests.end())
+        return;
+    auto ownedState = m_requests.take(iterator);
+    auto& state = *ownedState;
+
+    // A load that finishes always had its response reported first.
+    if (!state.response)
+        return;
+
+    // The metrics are empty when the network process has none, such as for a load from the memory cache. Their
+    // unknown times and sizes are reported as 0 and null.
+    emitResponseCompleted(state, *state.response, &metrics, timestamp);
+}
+
+void BidiNetworkAgent::loadFailed(WebCore::ScopedResourceLoaderIdentifier loaderIdentifier, const WebCore::ResourceError& error, WallTime timestamp)
+{
+    auto iterator = m_requests.find(loaderIdentifier);
+    if (iterator == m_requests.end())
+        return;
+    auto ownedState = m_requests.take(iterator);
+    auto& state = *ownedState;
+
+    // https://w3c.github.io/webdriver-bidi/#event-network-fetchError
+    RefPtr session = m_session;
+    if (!session)
+        return;
+
+    auto target = eventTargetForRequest(state);
+    auto& processor = session->bidiProcessor();
+    processor.emitEventIfEnabled(BidiEventNames::Network::FetchError, target.subscriptionScope, [&] {
+        // FIXME: Report the navigation that a navigation request belongs to (webkit.org/b/288097).
+        processor.networkDomainNotifier().fetchError(WTF::move(target.context), false, Inspector::NullTag { }, state.redirectCount, buildRequestData(state), millisecondsSinceEpoch(timestamp), target.userContext, errorTextForError(error));
+    });
 }
 
 } // namespace WebKit

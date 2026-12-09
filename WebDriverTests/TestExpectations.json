@@ -3973,16 +3973,26 @@
         "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/288096"}}
     },
     "imported/w3c/webdriver/tests/bidi/network/before_request_sent/before_request_sent.py": {
-        "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/288099", "note": "The network test fixtures wait for network.responseCompleted"}}
-    },
-    "imported/w3c/webdriver/tests/bidi/network/before_request_sent/before_request_sent_cached.py": {
-        "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/288099", "note": "The network test fixtures wait for network.responseCompleted"}}
-    },
-    "imported/w3c/webdriver/tests/bidi/network/before_request_sent/unique_request_ids.py": {
-        "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/288099", "note": "The network test fixtures wait for network.responseCompleted"}}
+        "subtests": {
+            "test_destination_initiator": { "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288097", "note": "Destination is wrong for some loads."}}},
+            "test_navigate_data_url[html]": { "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288097", "note": "Data: URLs are not reported."}}},
+            "test_navigate_data_url[image]": { "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288097", "note": "Data: URLs are not reported."}}},
+            "test_navigation_id": { "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288097", "note": "Navigation is null for navigation requests."}}},
+            "test_redirect_http_equiv": { "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288097", "note": "Navigation is null for navigation requests."}}},
+            "test_redirect_navigation": { "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288097", "note": "Navigation is null for navigation requests."}}},
+            "test_request_cookie_same_name_different_host": { "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288097", "note": "Request cookies are not reported; https loads of the alternate domain fail on GLib (bug 334163)."}}},
+            "test_request_cookies": { "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288097", "note": "Request cookies are not reported."}}},
+            "test_request_cookies_intercepted": { "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288097", "note": "network.addIntercept is not implemented."}}}
+        }
     },
     "imported/w3c/webdriver/tests/bidi/network/combined/network_events.py": {
-        "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/281936"}}
+        "subtests": {
+            "test_cors_preflight_request": { "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/281936", "note": "CORS preflight requests are not reported."}}},
+            "test_dedicated_worker_subscribe_to_user_context": { "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/309502"}}},
+            "test_iframe_navigation_request": { "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/281936", "note": "Navigation is null for navigation requests."}}},
+            "test_same_navigation_id": { "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/281936", "note": "Navigation is null for navigation requests."}}},
+            "test_subscribe_to_one_user_context": { "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/309502"}}}
+        }
     },
     "imported/w3c/webdriver/tests/bidi/network/continue_request/body.py": {
         "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/288088"}}
@@ -4041,6 +4051,15 @@
     "imported/w3c/webdriver/tests/bidi/network/disown_data/invalid.py": {
         "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/303190"}}
     },
+    "imported/w3c/webdriver/tests/bidi/network/fetch_error/fetch_error.py": {
+        "subtests": {
+            "test_redirect_navigation": { "expected": { "mac": { "status": ["TIMEOUT"], "bug": "webkit.org/b/288098", "note": "With Site Isolation, a cross-site redirect of a navigation moves the load to another process, which is reported as a cancelled request and a new one."}}},
+            "test_request_method[DELETE-True]": { "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288098", "note": "CORS preflight requests are not reported."}}},
+            "test_request_method[OPTIONS-True]": { "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288098", "note": "CORS preflight requests are not reported."}}},
+            "test_request_method[PATCH-True]": { "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288098", "note": "CORS preflight requests are not reported."}}},
+            "test_request_method[PUT-True]": { "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288098", "note": "CORS preflight requests are not reported."}}}
+        }
+    },
     "imported/w3c/webdriver/tests/bidi/network/get_data/cached_tentative.py": {
         "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/303191"}}
     },
@@ -4067,9 +4086,6 @@
     },
     "imported/w3c/webdriver/tests/bidi/network/fail_request/request.py": {
         "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/288092"}}
-    },
-    "imported/w3c/webdriver/tests/bidi/network/fetch_error/fetch_error.py": {
-        "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/288098"}}
     },
     "imported/w3c/webdriver/tests/bidi/network/provide_response/body.py": {
         "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/288093"}}
@@ -4104,17 +4120,59 @@
     "imported/w3c/webdriver/tests/bidi/network/remove_intercept/remove_intercept.py": {
         "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/288094"}}
     },
-    "imported/w3c/webdriver/tests/bidi/network/response_completed/response_completed_cached.py": {
-        "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/288099"}}
-    },
     "imported/w3c/webdriver/tests/bidi/network/response_completed/response_completed.py": {
-        "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/288099"}}
+        "subtests": {
+            "test_destination_initiator": { "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288099", "note": "Destination is wrong for some loads."}}},
+            "test_load_page_twice": { "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288099", "note": "Navigation is null for navigation requests."}}},
+            "test_navigate_data_url[html]": { "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288099", "note": "Data: URLs are not reported."}}},
+            "test_navigate_data_url[image]": { "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288099", "note": "Data: URLs are not reported."}}},
+            "test_redirect_document[http]": { "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288099", "note": "Navigation is null for navigation requests."}}},
+            "test_redirect_document[https coop]": { "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/334163"}}},
+            "test_redirect_document[https]": { "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/334163"}}},
+            "test_response_headers_multiple_values[Proxy-Authenticate-header_values0]": { "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288099", "note": "Repeated headers are merged into one."}}},
+            "test_response_headers_multiple_values[Set-Cookie-header_values1]": { "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288099", "note": "Repeated headers are merged into one."}}},
+            "test_response_headers_multiple_values[WWW-Authenticate-header_values2]": { "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288099", "note": "Repeated headers are merged into one."}}}
+        }
     },
-    "imported/w3c/webdriver/tests/bidi/network/response_started/response_started_cached.py": {
-        "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/288100"}}
+    "imported/w3c/webdriver/tests/bidi/network/response_completed/response_completed_cached.py": {
+        "subtests": {
+            "test_cached": { "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288099", "note": "Loads that WebKit serves from a cache are not reported as fromCache, or not at all."}}},
+            "test_cached_redirect": { "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288099", "note": "Loads that WebKit serves from a cache are not reported as fromCache, or not at all."}}},
+            "test_page_with_cached_duplicated_stylesheets": { "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288099", "note": "Loads that WebKit serves from a cache are not reported as fromCache, or not at all."}}},
+            "test_page_with_cached_image": { "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288099", "note": "Loads that WebKit serves from a cache are not reported as fromCache, or not at all."}}},
+            "test_page_with_cached_import_stylesheet": { "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288099", "note": "Loads that WebKit serves from a cache are not reported as fromCache, or not at all."}}},
+            "test_page_with_cached_javascript_module[dynamically-imported-<script type=\"module\">const ns = await import(\"{url}\"); ns.default();</script>]": { "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288099", "note": "Loads that WebKit serves from a cache are not reported as fromCache, or not at all."}}},
+            "test_page_with_cached_javascript_module[statically-imported-<script type=\"module\">import foo from \"{url}\"; foo();</script>]": { "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288099", "note": "Loads that WebKit serves from a cache are not reported as fromCache, or not at all."}}},
+            "test_page_with_cached_javascript_module[top-level-<script type=\"module\" src=\"{url}\">]": { "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288099", "note": "Loads that WebKit serves from a cache are not reported as fromCache, or not at all."}}},
+            "test_page_with_cached_link_stylesheet": { "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288099", "note": "Loads that WebKit serves from a cache are not reported as fromCache, or not at all."}}},
+            "test_page_with_cached_script_javascript": { "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288099", "note": "Loads that WebKit serves from a cache are not reported as fromCache, or not at all."}}}
+        }
     },
     "imported/w3c/webdriver/tests/bidi/network/response_started/response_started.py": {
-        "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/288100"}}
+        "subtests": {
+            "test_destination_initiator": { "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288100", "note": "Destination is wrong for some loads."}}},
+            "test_load_page_twice": { "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288100", "note": "Navigation is null for navigation requests."}}},
+            "test_navigate_data_url[html]": { "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288100", "note": "Data: URLs are not reported."}}},
+            "test_navigate_data_url[image]": { "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288100", "note": "Data: URLs are not reported."}}},
+            "test_response_headers_multiple_values[Proxy-Authenticate-header_values0]": { "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288100", "note": "Repeated headers are merged into one."}}},
+            "test_response_headers_multiple_values[Set-Cookie-header_values1]": { "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288100", "note": "Repeated headers are merged into one."}}},
+            "test_response_headers_multiple_values[WWW-Authenticate-header_values2]": { "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288100", "note": "Repeated headers are merged into one."}}},
+            "test_www_authenticate": { "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288096", "note": "The response of an authentication challenge is only reported once the challenge is answered."}}}
+        }
+    },
+    "imported/w3c/webdriver/tests/bidi/network/response_started/response_started_cached.py": {
+        "subtests": {
+            "test_cached": { "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288100", "note": "Loads that WebKit serves from a cache are not reported as fromCache, or not at all."}}},
+            "test_cached_redirect": { "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288100", "note": "Loads that WebKit serves from a cache are not reported as fromCache, or not at all."}}},
+            "test_page_with_cached_duplicated_stylesheets": { "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288100", "note": "Loads that WebKit serves from a cache are not reported as fromCache, or not at all."}}},
+            "test_page_with_cached_image": { "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288100", "note": "Loads that WebKit serves from a cache are not reported as fromCache, or not at all."}}},
+            "test_page_with_cached_import_stylesheet": { "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288100", "note": "Loads that WebKit serves from a cache are not reported as fromCache, or not at all."}}},
+            "test_page_with_cached_javascript_module[dynamically-imported-<script type=\"module\">const ns = await import(\"{url}\"); ns.default();</script>]": { "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288100", "note": "Loads that WebKit serves from a cache are not reported as fromCache, or not at all."}}},
+            "test_page_with_cached_javascript_module[statically-imported-<script type=\"module\">import foo from \"{url}\"; foo();</script>]": { "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288100", "note": "Loads that WebKit serves from a cache are not reported as fromCache, or not at all."}}},
+            "test_page_with_cached_javascript_module[top-level-<script type=\"module\" src=\"{url}\">]": { "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288100", "note": "Loads that WebKit serves from a cache are not reported as fromCache, or not at all."}}},
+            "test_page_with_cached_link_stylesheet": { "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288100", "note": "Loads that WebKit serves from a cache are not reported as fromCache, or not at all."}}},
+            "test_page_with_cached_script_javascript": { "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288100", "note": "Loads that WebKit serves from a cache are not reported as fromCache, or not at all."}}}
+        }
     },
     "imported/w3c/webdriver/tests/bidi/network/set_cache_behavior/contexts.py": {
         "expected": { "all": { "status": ["SKIP"], "bug": "webkit.org/b/288099", "notes": "Also needs an HTTP cache, which a non-persistent data store doesn't have; MiniBrowser uses one under automation."}}
@@ -5949,9 +6007,6 @@
 
     "imported/w3c/webdriver/tests/bidi/network/before_request_sent/user_context_tentative.py": {
         "subtests": {
-            "test_user_context[default]": {
-                "expected": {"mac": {"status": ["TIMEOUT"], "note": "Fails on Mac, not investigated yet"}}
-            },
             "test_user_context[new]": {
                 "expected": {"mac": {"status": ["FAIL"], "note": "User contexts aren't implemented on Mac"}, "glib": {"status": ["FAIL"], "bug": "webkit.org/b/288097"}}
             }
