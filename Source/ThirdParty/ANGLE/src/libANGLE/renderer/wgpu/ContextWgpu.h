@@ -342,7 +342,7 @@ class ContextWgpu : public ContextImpl
 
     angle::Result onFramebufferChange(FramebufferWgpu *framebufferWgpu, gl::Command command);
     // Updates the state that depends on the flip of the draw framebuffer
-    // (FramebufferWgpu::flipY()), after GL_FRAMEBUFFER_FLIP_Y_MESA changes.
+    // (FramebufferWgpu::getFlipY()), after GL_FRAMEBUFFER_FLIP_Y_MESA changes.
     void onDrawFramebufferFlipYChange();
 
     angle::Result flush(webgpu::RenderPassClosureReason);

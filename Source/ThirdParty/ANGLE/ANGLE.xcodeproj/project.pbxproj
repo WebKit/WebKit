@@ -273,6 +273,8 @@
 		315C44818792DA072597432E /* rsgExecutionContext.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 386E4B20AC2D4BDB9A93F7A3 /* rsgExecutionContext.cpp */; };
 		31CD002D249184F400486F27 /* TransformFeedbackImpl.h in Headers */ = {isa = PBXBuildFile; fileRef = 5CB304D81DE4164800D2C405 /* TransformFeedbackImpl.h */; };
 		31CD002E249184F400486F27 /* renderer_utils.h in Headers */ = {isa = PBXBuildFile; fileRef = 5CB304CE1DE4164800D2C405 /* renderer_utils.h */; };
+		EB38843968E176F1FF06F384 /* BlitGeometry.h in Headers */ = {isa = PBXBuildFile; fileRef = 6AD2527C846A7B65E77C537D /* BlitGeometry.h */; };
+		D024F05E04D747FD605F31F3 /* BlitRanges.h in Headers */ = {isa = PBXBuildFile; fileRef = 24B85F96F739401F972A5140 /* BlitRanges.h */; };
 		31CD002F249184F400486F27 /* DisplayImpl.h in Headers */ = {isa = PBXBuildFile; fileRef = 5CB304B21DE4164800D2C405 /* DisplayImpl.h */; };
 		31CD0030249184F400486F27 /* SemaphoreImpl.h in Headers */ = {isa = PBXBuildFile; fileRef = A303072A2305F800002DA972 /* SemaphoreImpl.h */; };
 		31CD0031249184F400486F27 /* serial_utils.h in Headers */ = {isa = PBXBuildFile; fileRef = A3D3290223CFC5A300375657 /* serial_utils.h */; };
@@ -1123,6 +1125,8 @@
 		7BB973972DE4888800455D13 /* ProgramImpl.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 7B760839289832BD000012A1 /* ProgramImpl.cpp */; };
 		7BB973982DE4888800455D13 /* BufferMtl.mm in Sources */ = {isa = PBXBuildFile; fileRef = FF81FE9125818D6800894E24 /* BufferMtl.mm */; };
 		7BB973992DE4888800455D13 /* renderer_utils.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5CB304CD1DE4164800D2C405 /* renderer_utils.cpp */; };
+		D735BD230590B4714E4DDBBC /* BlitGeometry.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B62E195BC23B6A6793BA5706 /* BlitGeometry.cpp */; };
+		211C50F7956F67636325DBB4 /* BlitRanges.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 53754E24D22418264633D10C /* BlitRanges.cpp */; };
 		7BB9739A2DE4888800455D13 /* mtl_resources.mm in Sources */ = {isa = PBXBuildFile; fileRef = FF81FE9F25818D6800894E24 /* mtl_resources.mm */; };
 		7BB9739B2DE4888800455D13 /* TransformFeedbackImpl.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 7B76083A289832BD000012A1 /* TransformFeedbackImpl.cpp */; };
 		7BB9739C2DE4888800455D13 /* ContextImpl.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5CB304AC1DE4164800D2C405 /* ContextImpl.cpp */; };
@@ -1744,6 +1748,8 @@
 		7BFAF8BB2DE6ECA700327F7F /* VariablePacker_test.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 7BFAF87A2DE6ECA700327F7F /* VariablePacker_test.cpp */; };
 		7BFAF8C12DE6ECA700327F7F /* Type_test.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 7BFAF8762DE6ECA700327F7F /* Type_test.cpp */; };
 		7BFAF8DE2DE6EDE400327F7F /* mathutil_unittest.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 7BFAF8D32DE6EDE400327F7F /* mathutil_unittest.cpp */; };
+		B524651AD8083A7B87CECA75 /* BlitGeometry_unittest.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 11BB657F448CA7DD46D791BD /* BlitGeometry_unittest.cpp */; };
+		BF46A80DF2A5620348DBE798 /* BlitRanges_unittest.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4D62D658058CB24F28335084 /* BlitRanges_unittest.cpp */; };
 		7BFAF8DF2DE6EDE400327F7F /* CircularBuffer_unittest.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 7BFAF8CE2DE6EDE400327F7F /* CircularBuffer_unittest.cpp */; };
 		7BFAF8E02DE6EDE400327F7F /* FixedVector_unittest.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 7BFAF8D12DE6EDE400327F7F /* FixedVector_unittest.cpp */; };
 		7BFAF8E12DE6EDE400327F7F /* span_unittest.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 7BFAF8D92DE6EDE400327F7F /* span_unittest.cpp */; };
@@ -2328,6 +2334,8 @@
 		DF83E39A2639FED4000825EF /* ContextImpl.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5CB304AC1DE4164800D2C405 /* ContextImpl.cpp */; };
 		DF83E39B2639FED4000825EF /* QueryImpl.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5CCD597D2284FB8F0018F2D8 /* QueryImpl.cpp */; };
 		DF83E39C2639FED4000825EF /* renderer_utils.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5CB304CD1DE4164800D2C405 /* renderer_utils.cpp */; };
+		43243F369AA3564B4F4606EC /* BlitGeometry.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B62E195BC23B6A6793BA5706 /* BlitGeometry.cpp */; };
+		14B536311628582A7A3105AD /* BlitRanges.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 53754E24D22418264633D10C /* BlitRanges.cpp */; };
 		DF8A4B48B8CB1BC7099B1C57 /* gluPixelTransfer.cpp in Sources */ = {isa = PBXBuildFile; fileRef = DF2C4A72BE9296C257535BD9 /* gluPixelTransfer.cpp */; };
 		DFBA483BBA524C088E04DFEB /* es3fImplementationLimitTests.cpp in Sources */ = {isa = PBXBuildFile; fileRef = F5AD4F7BB82097632302B73B /* es3fImplementationLimitTests.cpp */; };
 		E0154A74A8835A730ED060A0 /* es2pDrawCallBatchingTests.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 808249448364AD8136EC891A /* es2pDrawCallBatchingTests.cpp */; };
@@ -3592,6 +3600,12 @@
 		5CB304CC1DE4164800D2C405 /* RenderbufferImpl.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = RenderbufferImpl.h; sourceTree = "<group>"; };
 		5CB304CD1DE4164800D2C405 /* renderer_utils.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = renderer_utils.cpp; sourceTree = "<group>"; };
 		5CB304CE1DE4164800D2C405 /* renderer_utils.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = renderer_utils.h; sourceTree = "<group>"; };
+		B62E195BC23B6A6793BA5706 /* BlitGeometry.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = BlitGeometry.cpp; sourceTree = "<group>"; };
+		6AD2527C846A7B65E77C537D /* BlitGeometry.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = BlitGeometry.h; sourceTree = "<group>"; };
+		11BB657F448CA7DD46D791BD /* BlitGeometry_unittest.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = BlitGeometry_unittest.cpp; sourceTree = "<group>"; };
+		53754E24D22418264633D10C /* BlitRanges.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = BlitRanges.cpp; sourceTree = "<group>"; };
+		24B85F96F739401F972A5140 /* BlitRanges.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = BlitRanges.h; sourceTree = "<group>"; };
+		4D62D658058CB24F28335084 /* BlitRanges_unittest.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = BlitRanges_unittest.cpp; sourceTree = "<group>"; };
 		5CB304CF1DE4164800D2C405 /* SamplerImpl.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = SamplerImpl.h; sourceTree = "<group>"; };
 		5CB304D01DE4164800D2C405 /* ShaderImpl.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ShaderImpl.h; sourceTree = "<group>"; };
 		5CB304D11DE4164800D2C405 /* StreamProducerImpl.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = StreamProducerImpl.h; sourceTree = "<group>"; };
@@ -5657,6 +5671,9 @@
 				A30307172305F7C3002DA972 /* angletypes.inc */,
 				5C1DBC4A1B0438D200235552 /* AttributeMap.cpp */,
 				5C1DBC4B1B0438D200235552 /* AttributeMap.h */,
+				53754E24D22418264633D10C /* BlitRanges.cpp */,
+				24B85F96F739401F972A5140 /* BlitRanges.h */,
+				4D62D658058CB24F28335084 /* BlitRanges_unittest.cpp */,
 				5CCD59532284F7950018F2D8 /* BlobCache.cpp */,
 				5CCD595A2284F7950018F2D8 /* BlobCache.h */,
 				5C1DBC4D1B0438D200235552 /* Buffer.cpp */,
@@ -5906,6 +5923,9 @@
 			isa = PBXGroup;
 			children = (
 				FF81FE7F25818D6800894E24 /* metal */,
+				B62E195BC23B6A6793BA5706 /* BlitGeometry.cpp */,
+				6AD2527C846A7B65E77C537D /* BlitGeometry.h */,
+				11BB657F448CA7DD46D791BD /* BlitGeometry_unittest.cpp */,
 				6E33E8E724D0D196002309AC /* BufferImpl.cpp */,
 				5CB304AA1DE4164800D2C405 /* BufferImpl.h */,
 				5CB304AB1DE4164800D2C405 /* CompilerImpl.h */,
@@ -8130,6 +8150,8 @@
 				31CDFFD5249184A700486F27 /* BaseTypes.h in Headers */,
 				3A0EBFB22980B671002C72BC /* BinaryStream.h in Headers */,
 				31CDFF602491848C00486F27 /* bitset_utils.h in Headers */,
+				EB38843968E176F1FF06F384 /* BlitGeometry.h in Headers */,
+				D024F05E04D747FD605F31F3 /* BlitRanges.h in Headers */,
 				31CD00A4249184FD00486F27 /* BlobCache.h in Headers */,
 				31CDFFBC249184A700486F27 /* blocklayout.h in Headers */,
 				3A5010902988C7CC007516AD /* blocklayoutMetal.h in Headers */,
@@ -9343,6 +9365,8 @@
 				DF83E2372639FCD5000825EF /* AstHelpers.cpp in Sources */,
 				DF83E3332639FE18000825EF /* AttributeMap.cpp in Sources */,
 				6E27925927EA43F500B1BA86 /* BaseTypes.cpp in Sources */,
+				43243F369AA3564B4F4606EC /* BlitGeometry.cpp in Sources */,
+				14B536311628582A7A3105AD /* BlitRanges.cpp in Sources */,
 				DF83E2EA2639FE17000825EF /* BlobCache.cpp in Sources */,
 				DF83E2BC2639FD83000825EF /* blocklayout.cpp in Sources */,
 				3A50108F2988C7CC007516AD /* blocklayoutMetal.cpp in Sources */,
@@ -10416,6 +10440,8 @@
 				7BB973252DE4873000455D13 /* angletypes.cpp in Sources */,
 				7BB973592DE4874100455D13 /* AstcDecompressorNoOp.cpp in Sources */,
 				7BB973122DE4873000455D13 /* AttributeMap.cpp in Sources */,
+				D735BD230590B4714E4DDBBC /* BlitGeometry.cpp in Sources */,
+				211C50F7956F67636325DBB4 /* BlitRanges.cpp in Sources */,
 				7BB973442DE4873000455D13 /* BlobCache.cpp in Sources */,
 				7BB9736C2DE4888800455D13 /* blocklayoutMetal.cpp in Sources */,
 				7BB973332DE4873000455D13 /* Buffer.cpp in Sources */,
@@ -11261,6 +11287,8 @@
 				7BFAF8F92DE6EE7A00327F7F /* AstcDecompressor_unittest.cpp in Sources */,
 				7BFAF8EF2DE6EDE400327F7F /* BinaryStream_unittest.cpp in Sources */,
 				7BFAF8EB2DE6EDE400327F7F /* bitset_utils_unittest.cpp in Sources */,
+				B524651AD8083A7B87CECA75 /* BlitGeometry_unittest.cpp in Sources */,
+				BF46A80DF2A5620348DBE798 /* BlitRanges_unittest.cpp in Sources */,
 				7BFAF8DF2DE6EDE400327F7F /* CircularBuffer_unittest.cpp in Sources */,
 				7BFAF8E92DE6EDE400327F7F /* FastVector_unittest.cpp in Sources */,
 				7BFAF8ED2DE6EDE400327F7F /* FixedQueue_unittest.cpp in Sources */,

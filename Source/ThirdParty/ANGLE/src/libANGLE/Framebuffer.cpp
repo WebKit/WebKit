@@ -13,6 +13,7 @@
 #include "common/Optional.h"
 #include "common/bitset_utils.h"
 #include "common/utilities.h"
+#include "libANGLE/BlitRanges.h"
 #include "libANGLE/Config.h"
 #include "libANGLE/Context.h"
 #include "libANGLE/Display.h"
@@ -2054,7 +2055,11 @@ angle::Result Framebuffer::blit(const Context *context,
 {
     ASSERT(mask != 0);
 
-    ANGLE_TRY(mImpl->blit(context, sourceArea, destArea, mask, filter));
+    const State &glState    = context->getState();
+    const BlitRanges ranges = ComputeBlitRanges(
+        sourceArea, destArea, glState.getReadFramebuffer()->getState().getExtents(),
+        mState.getExtents(), glState.isScissorTestEnabled(), glState.getScissor(), mask, filter);
+    ANGLE_TRY(mImpl->blitRanges(context, ranges));
 
     // Mark the contents of the attachments dirty
     if ((mask & GL_COLOR_BUFFER_BIT) != 0)

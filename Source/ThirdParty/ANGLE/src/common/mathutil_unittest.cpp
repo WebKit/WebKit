@@ -10,6 +10,7 @@
 #include "mathutil.h"
 
 #include <array>
+#include <limits>
 
 #include <gtest/gtest.h>
 
@@ -1180,6 +1181,67 @@ TEST(MathUtilTest, UnsignedCeilDivide64)
     uint64_t largeValue = 0xFFFFFFFF00000000ull;
     EXPECT_EQ(0xFFFFFFFFull, rx::UnsignedCeilDivide64(largeValue, 0x100000000ull));
     EXPECT_EQ(0x100000000ull, rx::UnsignedCeilDivide64(largeValue + 1, 0x100000000ull));
+}
+
+// Test FloorDivide with all the signs of the numerator and the limits of int64_t.
+TEST(MathUtilTest, FloorDivide)
+{
+    constexpr int64_t kMin = std::numeric_limits<int64_t>::min();
+    constexpr int64_t kMax = std::numeric_limits<int64_t>::max();
+    static_assert(rx::FloorDivide(-7, 2) == -4);
+
+    EXPECT_EQ(3, rx::FloorDivide(7, 2));
+    EXPECT_EQ(3, rx::FloorDivide(6, 2));
+    EXPECT_EQ(0, rx::FloorDivide(0, 5));
+    EXPECT_EQ(0, rx::FloorDivide(4, 5));
+    EXPECT_EQ(-1, rx::FloorDivide(-1, 5));
+    EXPECT_EQ(-3, rx::FloorDivide(-6, 2));
+    EXPECT_EQ(-4, rx::FloorDivide(-7, 2));
+
+    EXPECT_EQ(kMax, rx::FloorDivide(kMax, 1));
+    EXPECT_EQ(kMin, rx::FloorDivide(kMin, 1));
+    EXPECT_EQ(kMin / 2, rx::FloorDivide(kMin, 2));
+    EXPECT_EQ(3074457345618258602, rx::FloorDivide(kMax, 3));
+    EXPECT_EQ(-3074457345618258603, rx::FloorDivide(kMin, 3));
+    EXPECT_EQ(1, rx::FloorDivide(kMax, kMax));
+    EXPECT_EQ(-2, rx::FloorDivide(kMin, kMax));
+    EXPECT_EQ(0, rx::FloorDivide(kMax - 1, kMax));
+    EXPECT_EQ(-1, rx::FloorDivide(-1, kMax));
+}
+
+// Test CeilDivide with all the signs of the numerator and the limits of int64_t.
+TEST(MathUtilTest, CeilDivide)
+{
+    constexpr int64_t kMin = std::numeric_limits<int64_t>::min();
+    constexpr int64_t kMax = std::numeric_limits<int64_t>::max();
+    static_assert(rx::CeilDivide(7, 2) == 4);
+
+    EXPECT_EQ(4, rx::CeilDivide(7, 2));
+    EXPECT_EQ(3, rx::CeilDivide(6, 2));
+    EXPECT_EQ(0, rx::CeilDivide(0, 5));
+    EXPECT_EQ(1, rx::CeilDivide(1, 5));
+    EXPECT_EQ(0, rx::CeilDivide(-1, 5));
+    EXPECT_EQ(-3, rx::CeilDivide(-6, 2));
+    EXPECT_EQ(-3, rx::CeilDivide(-7, 2));
+
+    EXPECT_EQ(kMax, rx::CeilDivide(kMax, 1));
+    EXPECT_EQ(kMin, rx::CeilDivide(kMin, 1));
+    EXPECT_EQ(kMin / 2, rx::CeilDivide(kMin, 2));
+    EXPECT_EQ(3074457345618258603, rx::CeilDivide(kMax, 3));
+    EXPECT_EQ(-3074457345618258602, rx::CeilDivide(kMin, 3));
+    EXPECT_EQ(1, rx::CeilDivide(kMax, kMax));
+    EXPECT_EQ(-1, rx::CeilDivide(kMin, kMax));
+    EXPECT_EQ(1, rx::CeilDivide(1, kMax));
+    EXPECT_EQ(0, rx::CeilDivide(-1, kMax));
+
+    for (int64_t numerator = -20; numerator <= 20; ++numerator)
+    {
+        for (int64_t denominator = 1; denominator <= 7; ++denominator)
+        {
+            EXPECT_EQ(-rx::FloorDivide(-numerator, denominator),
+                      rx::CeilDivide(numerator, denominator));
+        }
+    }
 }
 
 }  // anonymous namespace

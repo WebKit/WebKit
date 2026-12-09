@@ -2744,7 +2744,6 @@
 42266907 WGPU : BlitFramebufferTest.NonZeroBaseDestination* = SKIP
 42266907 WGPU : BlitFramebufferTest.NonZeroBaseSourceStencil/* = SKIP
 42266907 WGPU : BlitFramebufferTest.NonZeroBaseSource/* = SKIP
-42266907 WGPU : BlitFramebufferTest.BlitSRGBToRGBOversizedSourceArea/* = SKIP
 42266907 WGPU : BlitFramebufferTest.drawBlitAndDrawAgain/* = SKIP
 42266907 WGPU : BlitFramebufferTest.scissorDrawBlitAndDrawAgain/* = SKIP
 42266907 WGPU : BlitFramebufferTest.FlippedBlits/* = SKIP
@@ -3099,8 +3098,6 @@
 // Sampling depth and stencil textures fails bind group validation (float sample type).
 42266907 WGPU : RobustResourceInitTestES3.DepthStencilTextureInitCombinations/* = SKIP
 42266907 WGPU : RobustResourceInitTestES3.StencilClearWithDepthInit/* = SKIP
-// Blits write destination pixels whose source is outside the read framebuffer (webkit.org/b/329941).
-42266907 WGPU : RobustResourceInitTestES3.BlitFramebufferOutOfBounds/* = SKIP
 // Depth and stencil blits draw nothing unless they can be a copy (webkit.org/b/329943).
 42266907 WGPU : RobustResourceInitTestES3.BlitDepthStencilAfterClearBuffer/* = SKIP
 // The WGSL translator asserts in TranslatorWGSL::visitSymbol on the test's shaders.
@@ -3208,6 +3205,7 @@
 42261786 METAL : MSRTTES3Test.MultipleLevelsMultisampleMRTDraw2DColor/* = SKIP
 404959030 METAL : BlitFramebufferTest.BlitWithDifferentSizesColorAttachments/* = SKIP
 404959030 METAL : BlitFramebufferTest.BlitLargeColorSmallDepthAttachments/* = SKIP
+404959030 METAL : BlitFramebufferTest.BlitsWithMesaYFlippedFramebuffersWithAttachmentsOfDifferentSizes/* = SKIP
 404959030 METAL : BlitFramebufferTest.BlitSmallColorLargeDepthAttachments/* = SKIP
 
 // D3D11 backend doesn't support differently sized attachments.
@@ -3419,6 +3417,11 @@
 
 // webkit.org/b/317381
 0 METAL : HardenedContextTest.RenderingFeedbackLoopWithStencilOnlyANGLE/* = SKIP
+
+// The Metal backend clips blits in floats and rounds the clipped edges away from zero, so that it
+// writes the wrong pixels when a clip edge falls on a pixel center or the call rectangles are very
+// large. https://bugs.webkit.org/show_bug.cgi?id=329559
+329559 METAL : BlitFramebufferTest.BlitsWithCoordinatesNearTheLimitsWriteTheRightPixels/* = SKIP
 
 // webkit.org/b/319849
 0 METAL : ClipDistanceAPPLETest.OneClipDistance/* = SKIP

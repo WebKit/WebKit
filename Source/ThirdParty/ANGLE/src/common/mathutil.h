@@ -1537,6 +1537,20 @@ inline constexpr uint64_t UnsignedCeilDivide64(uint64_t value, uint64_t divisor)
     return (divided + ((value % divisor == 0) ? 0 : 1));
 }
 
+// The floor of numerator / denominator, for a positive denominator. It doesn't overflow.
+inline constexpr int64_t FloorDivide(int64_t numerator, int64_t denominator)
+{
+    ASSERT(denominator > 0);
+    return numerator / denominator - (numerator % denominator < 0 ? 1 : 0);
+}
+
+// The ceiling of numerator / denominator, for a positive denominator. It doesn't overflow.
+inline constexpr int64_t CeilDivide(int64_t numerator, int64_t denominator)
+{
+    ASSERT(denominator > 0);
+    return numerator / denominator + (numerator % denominator > 0 ? 1 : 0);
+}
+
 #if defined(__has_builtin)
 #    define ANGLE_HAS_BUILTIN(x) __has_builtin(x)
 #else

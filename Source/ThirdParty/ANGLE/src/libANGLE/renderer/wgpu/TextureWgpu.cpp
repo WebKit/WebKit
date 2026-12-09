@@ -322,7 +322,7 @@ angle::Result TextureWgpu::copySubImageImpl(const gl::Context *context,
     angle::FormatID dstIntendedFormatID = dstFormat.getIntendedFormatID();
     angle::FormatID dstActualFormatID   = dstFormat.getActualImageFormatID();
 
-    bool isViewportFlipY = framebufferWgpu->flipY();
+    bool isViewportFlipY = framebufferWgpu->getFlipY();
 
     gl::Box clippedSourceBox(clippedSourceArea.x, clippedSourceArea.y, colorReadRT->getLayer(),
                              clippedSourceArea.width, clippedSourceArea.height, 1);
@@ -689,7 +689,6 @@ angle::Result TextureWgpu::generateMipmap(const gl::Context *context)
             sourceLevel, 0, srcView, WGPUTextureAspect_All, WGPUTextureFormat_Undefined));
         gl::Extents sourceSize =
             ComputeMipSize(baseLevelDesc.size, sourceLevel - baseLevel, mState.getType());
-        gl::Rectangle sourceRect(0, 0, sourceSize.width, sourceSize.height);
 
         gl::LevelIndex destLevel = sourceLevel + 1;
         webgpu::TextureViewHandle dstView;
@@ -697,12 +696,23 @@ angle::Result TextureWgpu::generateMipmap(const gl::Context *context)
                                                        WGPUTextureFormat_Undefined));
         gl::Extents destSize =
             ComputeMipSize(baseLevelDesc.size, destLevel - baseLevel, mState.getType());
-        gl::Rectangle destRect(0, 0, destSize.width, destSize.height);
 
-        ANGLE_TRY(contextWgpu->getUtils()->blit(
-            contextWgpu, srcView, dstView, sourceRect, destRect, gl_wgpu::GetExtent3D(sourceSize),
-            gl_wgpu::GetExtent3D(destSize), GL_LINEAR, false, false, 1, format.getIntendedFormat(),
-            format.getIntendedFormatID(), format.getActualImageFormatID(), nullptr));
+        // A GL_LINEAR blit of the whole level, whose source coordinates are computed in floats. The
+        // source coordinate of the center of destination texel m is (m + 0.5) * scale.
+        webgpu::UtilsWgpu::BlitParams params;
+        auto setAxis = [](BlitAxis *axis, int srcSize, int dstSize) {
+            axis->dstBegin  = 0;
+            axis->dstEnd    = dstSize;
+            axis->texScale  = static_cast<double>(srcSize) / dstSize;
+            axis->texOffset = 0.5 * axis->texScale;
+        };
+        setAxis(&params.geometry.x, sourceSize.width, destSize.width);
+        setAxis(&params.geometry.y, sourceSize.height, destSize.height);
+        params.dstSize = gl_wgpu::GetExtent3D(destSize);
+        params.filter  = GL_LINEAR;
+        ANGLE_TRY(contextWgpu->getUtils()->blitColor(
+            contextWgpu, params, srcView, 1, format.getIntendedFormat(), dstView,
+            format.getIntendedFormatID(), format.getActualImageFormatID()));
     }
 
     return angle::Result::Continue;

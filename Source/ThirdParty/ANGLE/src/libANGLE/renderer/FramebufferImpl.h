@@ -11,6 +11,7 @@
 
 #include "angle_gl.h"
 #include "common/angleutils.h"
+#include "libANGLE/BlitRanges.h"
 #include "libANGLE/Error.h"
 #include "libANGLE/Framebuffer.h"
 #include "libANGLE/State.h"
@@ -80,6 +81,24 @@ class FramebufferImpl : angle::NonCopyable
                                const gl::Rectangle &destArea,
                                GLbitfield mask,
                                GLenum filter) = 0;
+
+    // Blits with the destination pixels that the front end computes. The default calls blit()
+    // with the rectangles of the call, which computes the written pixels in the backend, also if
+    // ranges.dstScissor is empty. A backend that overrides it writes only the pixels in
+    // ranges.dstScissor, and nothing if it is empty.
+    virtual angle::Result blitRanges(const gl::Context *context, const gl::BlitRanges &ranges)
+    {
+        return blit(context, ranges.callSrcArea, ranges.callDstArea, ranges.mask, ranges.filter);
+    }
+
+    // The row order of the storage of the attachments: whether row 0 of the GL window coordinates
+    // is the last row of each attachment. It is the flip of the window surface of a default
+    // framebuffer inverted by FramebufferState::getFlipY() (GL_MESA_framebuffer_flip_y), and the
+    // default returns FramebufferState::getFlipY(). The backends that override blitRanges() use it
+    // to compute the geometry of a blit (GetBlitGeometry() in BlitGeometry.h). Other backends may
+    // store the default framebuffer differently, for example with the pre-rotation of Vulkan, and
+    // don't use it.
+    virtual bool getFlipY() const { return mState.getFlipY(); }
 
     virtual gl::FramebufferStatus checkStatus(const gl::Context *context) const = 0;
 

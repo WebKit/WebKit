@@ -101,7 +101,7 @@ class FramebufferMtl : public FramebufferImpl
     RenderTargetMtl *getDepthRenderTarget() const { return mDepthRenderTarget; }
     RenderTargetMtl *getStencilRenderTarget() const { return mStencilRenderTarget; }
 
-    bool getFlipY() const;
+    bool getFlipY() const override;
 
     gl::Rectangle getCompleteRenderArea() const;
     int getSamples() const;

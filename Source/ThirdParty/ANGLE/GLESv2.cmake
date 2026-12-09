@@ -273,6 +273,7 @@ set(libangle_includes
 
 set(libangle_headers
     "src/libANGLE/AttributeMap.h"
+    "src/libANGLE/BlitRanges.h"
     "src/libANGLE/BlobCache.h"
     "src/libANGLE/Buffer.h"
     "src/libANGLE/Caps.h"
@@ -356,6 +357,7 @@ set(libangle_headers
     "src/libANGLE/queryconversions.h"
     "src/libANGLE/queryutils.h"
     "src/libANGLE/trace.h"
+    "src/libANGLE/renderer/BlitGeometry.h"
     "src/libANGLE/renderer/BufferImpl.h"
     "src/libANGLE/renderer/CompilerImpl.h"
     "src/libANGLE/renderer/ContextImpl.h"
@@ -427,6 +429,7 @@ set(libangle_headers
 
 set(libangle_sources
     "src/libANGLE/AttributeMap.cpp"
+    "src/libANGLE/BlitRanges.cpp"
     "src/libANGLE/BlobCache.cpp"
     "src/libANGLE/Buffer.cpp"
     "src/libANGLE/Caps.cpp"
@@ -485,6 +488,7 @@ set(libangle_sources
     "src/libANGLE/gles_extensions_autogen.cpp"
     "src/libANGLE/queryconversions.cpp"
     "src/libANGLE/queryutils.cpp"
+    "src/libANGLE/renderer/BlitGeometry.cpp"
     "src/libANGLE/renderer/BufferImpl.cpp"
     "src/libANGLE/renderer/ContextImpl.cpp"
     "src/libANGLE/renderer/DeviceImpl.cpp"

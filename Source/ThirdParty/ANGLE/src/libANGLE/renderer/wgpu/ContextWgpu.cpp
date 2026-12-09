@@ -1110,7 +1110,7 @@ void ContextWgpu::updateFrontFace(const gl::State &glState)
     // Inverts when the vertex shader negates gl_Position.y, which reverses the triangle winding.
     FramebufferWgpu *framebufferWgpu = webgpu::GetImpl(glState.getDrawFramebuffer());
     const bool upperLeftOrigin       = glState.getClipOrigin() == gl::ClipOrigin::UpperLeft;
-    const bool invert                = framebufferWgpu->flipY() == upperLeftOrigin;
+    const bool invert                = framebufferWgpu->getFlipY() == upperLeftOrigin;
     GLenum frontFace                 = glState.getRasterizerState().frontFace;
     if (invert)
     {
@@ -1649,9 +1649,9 @@ angle::Result ContextWgpu::handleDirtyViewport(DirtyBits::Iterator *dirtyBitsIte
     const gl::Rectangle framebufferRect(0, 0, framebufferSize.width, framebufferSize.height);
 
     FramebufferWgpu *drawFramebufferWgpu = webgpu::GetImpl(framebuffer);
-    const gl::Rectangle viewport =
-        GetWgpuViewport(mState.getViewport(), framebufferSize.height, drawFramebufferWgpu->flipY(),
-                        LimitToInt(getDisplay()->getLimitsWgpu().maxTextureDimension2D));
+    const gl::Rectangle viewport         = GetWgpuViewport(
+        mState.getViewport(), framebufferSize.height, drawFramebufferWgpu->getFlipY(),
+        LimitToInt(getDisplay()->getLimitsWgpu().maxTextureDimension2D));
 
     float depthMin = mState.getNearPlane();
     float depthMax = mState.getFarPlane();
@@ -1699,7 +1699,7 @@ angle::Result ContextWgpu::handleDirtyScissor(DirtyBits::Iterator *dirtyBitsIter
     }
 
     FramebufferWgpu *framebufferWgpu = webgpu::GetImpl(framebuffer);
-    if (framebufferWgpu->flipY())
+    if (framebufferWgpu->getFlipY())
     {
         clampedScissor.y = framebufferWgpu->getState().getDimensions().height - clampedScissor.y -
                            clampedScissor.height;
@@ -1851,7 +1851,7 @@ angle::Result ContextWgpu::handleDirtyDriverUniforms(DirtyBits::Iterator *dirtyB
                                    drawFramebufferWgpu->getState().getDimensions().width;
 
     const float flipX        = 1.0f;
-    const float flipY        = drawFramebufferWgpu->flipY() ? -1.0f : 1.0f;
+    const float flipY        = drawFramebufferWgpu->getFlipY() ? -1.0f : 1.0f;
     newDriverUniforms.flipXY = gl::PackSnorm4x8(
         flipX, flipY, flipX, mState.getClipOrigin() == gl::ClipOrigin::LowerLeft ? -flipY : flipY);
 
