@@ -88,6 +88,31 @@ BoxIterator lastChildFor(const RenderBox& parent)
     return iterator;
 }
 
+BoxIterator boxFor(const RenderBox& box)
+{
+    CheckedPtr parent = dynamicDowncast<RenderBox>(box.parent());
+    if (!parent)
+        return { };
+    BoxIterator iterator { *parent };
+    iterator.m_box.m_renderer = &box;
+    if (!iterator.m_isGridOrFlexContainer)
+        return iterator;
+    // Out-of-flow and excluded children, like a fieldset's legend, aren't items. They have no siblings.
+    if (box.isOutOfFlowPositioned() || box.isExcludedFromNormalLayout()) {
+        iterator.m_gridOrFlexItemCount = 0;
+        return iterator;
+    }
+    for (size_t index = 0; index < iterator.m_gridOrFlexItemCount; ++index) {
+        if (gridOrFlexItemAt(*parent, index) == &box) {
+            iterator.m_gridOrFlexItemIndex = index;
+            return iterator;
+        }
+    }
+    ASSERT_NOT_REACHED();
+    iterator.m_gridOrFlexItemCount = 0;
+    return iterator;
+}
+
 BoxIterator& BoxIterator::traverseNextSibling()
 {
     ASSERT(!atEnd());

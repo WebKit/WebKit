@@ -48,6 +48,7 @@ private:
     friend class BoxIterator;
     friend BoxIterator firstChildFor(const RenderBox&);
     friend BoxIterator lastChildFor(const RenderBox&);
+    friend BoxIterator boxFor(const RenderBox&);
 
     Box() = default;
 
@@ -73,6 +74,7 @@ public:
 private:
     friend BoxIterator firstChildFor(const RenderBox&);
     friend BoxIterator lastChildFor(const RenderBox&);
+    friend BoxIterator boxFor(const RenderBox&);
 
     explicit BoxIterator(const RenderBox& parent);
 
@@ -89,6 +91,9 @@ private:
 
 BoxIterator firstChildFor(const RenderBox&);
 BoxIterator lastChildFor(const RenderBox&);
+// A box as a child of its parent. At end if the parent isn't a box. In a grid or flex container, a child that isn't an
+// item has no siblings.
+BoxIterator boxFor(const RenderBox&);
 
 } // namespace Display
 } // namespace WebCore

@@ -27,6 +27,7 @@
 #include "BlockHitTester.h"
 
 #include "BoxHitTester.h"
+#include "DisplayBox.h"
 #include "FormControlHitTester.h"
 #include "HitTestRequest.h"
 #include "HitTestResult.h"
@@ -254,7 +255,9 @@ bool BlockHitTester::hitTestExcludedChildrenInBorder(const RenderBlock& block, c
     if (!legend || !legend->isExcludedFromNormalLayout() || legend->hasSelfPaintingLayer())
         return false;
 
-    return Paint::hitTest(*legend, request, result, location, block.blockStartRelativeToPhysicalForChild(*legend, adjustedLocation), actionForChildren(action));
+    auto legendBox = Display::boxFor(*legend);
+    // The hit tester adds the legend's location.
+    return Paint::hitTest(*legend, request, result, location, adjustedLocation + legendBox->offsetInParent() - toLayoutSize(legend->location()), actionForChildren(action));
 }
 
 // A fieldset's legend is not a grid or flex item. It paints beneath them, so it is hit tested after them.
@@ -272,7 +275,9 @@ bool BlockHitTester::hitTestLegendAfterItems(const RenderBlock& container, HitTe
     if (!legend || !legend->isExcludedFromNormalLayout() || legend->hasSelfPaintingLayer())
         return false;
     auto scrolledOffset = container.hasNonVisibleOverflow() ? adjustedLocation - toLayoutSize(container.scrollPosition()) : adjustedLocation;
-    if (!hitTestAllActions(*legend, m_request, m_result, m_location, container.blockStartRelativeToPhysicalForChild(*legend, scrolledOffset)))
+    auto legendBox = Display::boxFor(*legend);
+    // The hit tester adds the legend's location.
+    if (!hitTestAllActions(*legend, m_request, m_result, m_location, scrolledOffset + legendBox->offsetInParent() - toLayoutSize(legend->location())))
         return false;
     container.updateHitTestResult(m_result, container.physicalToBlockStartRelative(toLayoutPoint(m_location.point() - adjustedLocation)));
     return true;
