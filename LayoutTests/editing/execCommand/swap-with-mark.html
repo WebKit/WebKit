@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html>
+<body>
+<div id="editor" contenteditable>abcdef</div>
+<script src="../../resources/js-test.js"></script>
+<script>
+description("Tests that SwapWithMark swaps the selection and the mark, so that a second SwapWithMark restores the original selection.");
+
+var editor = document.getElementById("editor");
+var text = editor.firstChild;
+var selection = window.getSelection();
+
+if (!window.testRunner)
+    testFailed("This test requires testRunner.execCommand.");
+else {
+    editor.focus();
+    selection.collapse(text, 1);
+    testRunner.execCommand("SetMark", "", "");
+
+    selection.collapse(text, 4);
+    testRunner.execCommand("SwapWithMark", "", "");
+    shouldBe("selection.anchorNode", "text");
+    shouldBe("selection.anchorOffset", "1");
+
+    testRunner.execCommand("SwapWithMark", "", "");
+    shouldBe("selection.anchorNode", "text");
+    shouldBe("selection.anchorOffset", "4");
+
+    testRunner.execCommand("SwapWithMark", "", "");
+    shouldBe("selection.anchorNode", "text");
+    shouldBe("selection.anchorOffset", "1");
+
+    editor.style.display = "none";
+}
+</script>
+</body>
+</html>
