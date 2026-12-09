@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../http/tests/inspector/resources/protocol-test.js"></script>
+<script>
+function runBlackboxedTimerThenCallback(blackboxedCode)
+{
+    window.deferredActionRan = false;
+
+    return new Promise((resolve) => {
+        setTimeout(blackboxedCode, 0);
+        setTimeout(function afterBlackboxedTimer() {
+            resolve(window.deferredActionRan);
+        }, 0);
+    });
+}
+
+function runBlackboxedTimer(blackboxedCode)
+{
+    window.deferredActionRan = false;
+
+    return new Promise((resolve) => {
+        window.resolveBlackboxedTimer = resolve;
+        setTimeout(blackboxedCode, 0);
+    });
+}
+
+function pauseThenRunBlackboxedTimers(blackboxedCode)
+{
+    return new Promise(function executor(resolve) {
+        debugger;
+
+        setTimeout(blackboxedCode, 0);
+        setTimeout(function afterBlackboxedTimer() {
+            resolve();
+        }, 0);
+    });
+}
+
+function test()
+{
+    let suite = ProtocolTest.createAsyncSuite("Debugger.DeferredBreakpoint.AfterBlackboxedTopLevelScript");
+
+    const blackboxedURL = "BlackboxedScript.js";
+    const blackboxedCode = `window.blackboxedScriptRan = true;\nwindow.blackboxedScriptEnded = true;\n//# sourceURL=${blackboxedURL}`;
+    const resolvingBlackboxedCode = `window.blackboxedScriptRan = true;\nwindow.blackboxedScriptEnded = true;\nwindow.resolveBlackboxedTimer();\n//# sourceURL=${blackboxedURL}`;
+
+    let pauses = [];
+    let pauseCommands = [];
+    let lastPauseData = null;
+    InspectorProtocol.eventHandler["Debugger.paused"] = (messageObject) => {
+        pauses.push(`${messageObject.params.reason} in ${messageObject.params.callFrames[0].functionName}`);
+        lastPauseData = messageObject.params.data;
+        InspectorProtocol.sendCommand(pauseCommands.shift() || "Debugger.resume", {});
+    };
+
+    async function setUpDebugger() {
+        await InspectorProtocol.awaitCommand({method: "Debugger.enable", params: {}});
+        await InspectorProtocol.awaitCommand({method: "Debugger.setBreakpointsActive", params: {active: true}});
+        await InspectorProtocol.awaitCommand({method: "Debugger.setPauseOnDebuggerStatements", params: {enabled: true}});
+        await InspectorProtocol.awaitCommand({method: "Debugger.setBlackboxBreakpointEvaluations", params: {blackboxBreakpointEvaluations: true}});
+        await InspectorProtocol.awaitCommand({method: "Debugger.setShouldBlackboxURL", params: {url: blackboxedURL, shouldBlackbox: true}});
+    }
+
+    async function tearDownDebugger() {
+        await InspectorProtocol.awaitCommand({method: "Debugger.setShouldBlackboxURL", params: {url: blackboxedURL, shouldBlackbox: false}});
+        await InspectorProtocol.awaitCommand({method: "Debugger.setBlackboxBreakpointEvaluations", params: {blackboxBreakpointEvaluations: false}});
+        await InspectorProtocol.awaitCommand({method: "Debugger.setPauseOnDebuggerStatements", params: {enabled: false}});
+        await InspectorProtocol.awaitCommand({method: "Debugger.disable", params: {}});
+    }
+
+    async function setBreakpointInBlackboxedScript(options) {
+        pauses = [];
+        lastPauseData = null;
+
+        let {breakpointId} = await InspectorProtocol.awaitCommand({method: "Debugger.setBreakpointByUrl", params: {url: blackboxedURL, lineNumber: 1, options}});
+        return breakpointId;
+    }
+
+    async function awaitPromiseResult(evaluation) {
+        let awaited = await InspectorProtocol.awaitCommand({method: "Runtime.awaitPromise", params: {promiseObjectId: evaluation.result.objectId, returnByValue: true}});
+        return awaited.result.value;
+    }
+
+    async function runBlackboxedScriptWithBreakpoint(options) {
+        let breakpointId = await setBreakpointInBlackboxedScript(options);
+        let evaluation = await ProtocolTest.evaluateInPage(`runBlackboxedTimerThenCallback(${JSON.stringify(blackboxedCode)})`);
+        let actionRan = await awaitPromiseResult(evaluation);
+        await InspectorProtocol.awaitCommand({method: "Debugger.removeBreakpoint", params: {breakpointId}});
+
+        return {breakpointId, actionRan};
+    }
+
+    suite.addTestCase({
+        name: "Debugger.DeferredBreakpoint.AfterBlackboxedTopLevelScript.ConditionFalse",
+        description: "A breakpoint with a false condition in a blackboxed script that ends at the top level should be evaluated by the code that follows, and not pause there.",
+        setup: setUpDebugger,
+        teardown: tearDownDebugger,
+        async test() {
+            await runBlackboxedScriptWithBreakpoint({condition: "false"});
+            ProtocolTest.expectEqual(pauses.join(), "", "Should not pause after the blackboxed script.");
+        },
+    });
+
+    suite.addTestCase({
+        name: "Debugger.DeferredBreakpoint.AfterBlackboxedTopLevelScript.ConditionTrue",
+        description: "A breakpoint in a blackboxed script that ends at the top level should pause in the code that follows, and be reported as the reason.",
+        setup: setUpDebugger,
+        teardown: tearDownDebugger,
+        async test() {
+            let {breakpointId} = await runBlackboxedScriptWithBreakpoint({});
+            ProtocolTest.expectEqual(pauses.join(), "BlackboxedScript in afterBlackboxedTimer", "Should pause once after the blackboxed script.");
+            ProtocolTest.expectEqual(lastPauseData?.originalReason, "Breakpoint", "Should report the breakpoint as the reason for the deferred pause.");
+            ProtocolTest.expectEqual(lastPauseData?.originalData?.breakpointId, breakpointId, "Should report the breakpoint that paused.");
+        },
+    });
+
+    suite.addTestCase({
+        name: "Debugger.DeferredBreakpoint.AfterBlackboxedTopLevelScript.ActionAutoContinue",
+        description: "The actions of a breakpoint in a blackboxed script that ends at the top level should run in the code that follows, and an auto-continue breakpoint should not pause there.",
+        setup: setUpDebugger,
+        teardown: tearDownDebugger,
+        async test() {
+            let {actionRan} = await runBlackboxedScriptWithBreakpoint({actions: [{type: "evaluate", data: "window.deferredActionRan = true"}], autoContinue: true});
+            ProtocolTest.expectTrue(actionRan, "Should run the breakpoint action before the callback after the blackboxed script.");
+            ProtocolTest.expectEqual(pauses.join(), "", "Should not pause after the blackboxed script.");
+        },
+    });
+
+    suite.addTestCase({
+        name: "Debugger.DeferredBreakpoint.AfterBlackboxedTopLevelScript.BreakpointRemoved",
+        description: "A breakpoint removed after a blackboxed script that ends at the top level should not run its actions in the code that follows.",
+        setup: setUpDebugger,
+        teardown: tearDownDebugger,
+        async test() {
+            let breakpointId = await setBreakpointInBlackboxedScript({actions: [{type: "evaluate", data: "window.deferredActionRan = true"}], autoContinue: true});
+            let evaluation = await ProtocolTest.evaluateInPage(`runBlackboxedTimer(${JSON.stringify(resolvingBlackboxedCode)})`);
+            await awaitPromiseResult(evaluation);
+            await InspectorProtocol.awaitCommand({method: "Debugger.removeBreakpoint", params: {breakpointId}});
+
+            let {result} = await ProtocolTest.evaluateInPage("window.deferredActionRan");
+            ProtocolTest.expectFalse(result.value, "Should not run the action of the removed breakpoint.");
+        },
+    });
+
+    suite.addTestCase({
+        name: "Debugger.DeferredBreakpoint.AfterBlackboxedTopLevelScript.PauseRequested",
+        description: "A pause requested before a blackboxed script that ends at the top level should pause in the code that follows, also when a breakpoint deferred past the script does not pause.",
+        setup: setUpDebugger,
+        teardown: tearDownDebugger,
+        async test() {
+            let breakpointId = await setBreakpointInBlackboxedScript({condition: "false"});
+
+            pauseCommands = ["Debugger.continueUntilNextRunLoop"];
+            let evaluation = await ProtocolTest.evaluateInPage(`pauseThenRunBlackboxedTimers(${JSON.stringify(blackboxedCode)})`);
+            await awaitPromiseResult(evaluation);
+            ProtocolTest.expectEqual(pauses.join(), "DebuggerStatement in executor,BlackboxedScript in afterBlackboxedTimer", "Should pause in the callback after the blackboxed script.");
+
+            await InspectorProtocol.awaitCommand({method: "Debugger.removeBreakpoint", params: {breakpointId}});
+        },
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+</head>
+<body onload="runTest()">
+<p>Tests that a breakpoint deferred past a blackboxed script that ends at the top level is evaluated by the code that follows.</p>
+</body>
+</html>

@@ -668,6 +668,8 @@ bool Debugger::removeBreakpoint(Breakpoint& breakpoint)
 {
     ASSERT(breakpoint.isResolved());
 
+    m_deferredBreakpoints.remove(breakpoint);
+
     auto breakpointsForLineIterator = m_breakpointsForSourceID.find(breakpoint.sourceID());
     if (breakpointsForLineIterator == m_breakpointsForSourceID.end())
         return false;
@@ -757,6 +759,7 @@ void Debugger::clearBreakpoints()
 
     m_breakpointsForSourceID.clear();
     m_breakpoints.clear();
+    m_deferredBreakpoints.clear();
     m_specialBreakpoint = nullptr;
     m_afterBlackboxedScriptBreakpoint = nullptr;
 
@@ -1477,6 +1480,7 @@ void Debugger::didExecuteProgram(CallFrame* callFrame)
     TextPosition position = DebuggerCallFrame::positionForCallFrame(m_vm, m_currentCallFrame);
     bool shouldKeepPause = m_pauseAtNextOpportunity && !blackboxFlagsAtPosition(sourceID, position).isEmpty();
     bool wasAfterBlackboxedScript = m_afterBlackboxedScript;
+    bool wasDeferredPauseRequested = m_isDeferredPauseRequested;
 
     EntryFrame* topEntryFrame = m_vm.topEntryFrame;
     CallFrame* callerFrame = m_currentCallFrame->callerFrame(topEntryFrame);
@@ -1499,16 +1503,20 @@ void Debugger::didExecuteProgram(CallFrame* callFrame)
 
         resetImmediatePauseState();
         resetEventualPauseState();
-        m_deferredBreakpoints.clear();
 
         if (shouldKeepPause) {
             schedulePauseAtNextOpportunity();
             m_afterBlackboxedScript = wasAfterBlackboxedScript;
             m_afterBlackboxedScriptBreakpoint = WTF::move(afterBlackboxedScriptBreakpoint);
-        } else if (hadPauseAtNextOpportunity) {
-            dispatchFunctionToObservers([&](Observer& observer) {
-                observer.didDropPauseAtNextOpportunity();
-            });
+            m_isDeferredPauseRequested = wasDeferredPauseRequested;
+        } else {
+            m_deferredBreakpoints.clear();
+
+            if (hadPauseAtNextOpportunity) {
+                dispatchFunctionToObservers([&](Observer& observer) {
+                    observer.didDropPauseAtNextOpportunity();
+                });
+            }
         }
     }
 }
