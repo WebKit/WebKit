@@ -59,14 +59,14 @@ class SwiftAssociationChecker(object):
         """
         # A file is considered changed if it appears in the dictionary at all,
         # whether it was modified (maps to a list of lines) or removed (maps to None).
-        changed_paths = set(os.path.relpath(abs_path, cwd) for abs_path in files)
+        changed_paths = {os.path.relpath(abs_path, cwd).replace(os.sep, '/'): abs_path for abs_path in files}
 
         for first, second in PAIRED_FILES:
             for changed_path, counterpart in ((first, second), (second, first)):
                 if changed_path not in changed_paths or counterpart in changed_paths:
                     continue
 
-                absolute_path = os.path.join(cwd, changed_path)
+                absolute_path = changed_paths[changed_path]
                 # Report at line 0 so the error is emitted regardless of which
                 # lines of the file the patch happened to touch.
                 style_error_handler = DefaultStyleErrorHandler(

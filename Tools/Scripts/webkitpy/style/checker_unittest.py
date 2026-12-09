@@ -943,8 +943,8 @@ class StyleProcessor_CodeCoverageTest(LoggingTestCase):
 
         self.assertFalse(self._processor.should_process(file_path))
 
-        self.assertLog(['foo/invalid_file.txt(-): error: [policy/language]  File type is unsupported by the WebKit '
-                        'project\n'.format(os.path.join('foo', 'skip_with_warning.txt'))])
+        self.assertLog(['{0}(-): error: [policy/language]  File type is unsupported by the WebKit '
+                        'project\n'.format(file_path)])
 
     def test_process__checker_dispatched(self):
         """Test the process() method for a path with a dispatched checker."""

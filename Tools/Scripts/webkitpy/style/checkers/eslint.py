@@ -83,13 +83,15 @@ class ESLintChecker(object):
             style_error_handler(0, 'js/eslint', 5, 'ESLint failed to produce valid JSON output.')
             return
 
+        # Look up the normalized paths, like result_path below.
+        modified_lines = {os.path.normpath(path): lines for path, lines in files.items()}
         for result in results:
             result_path = result.get('filePath', WEB_INSPECTOR_UI_ESLINT_CONFIGURATION)
             if not os.path.isabs(result_path):
                 result_path = os.path.join(web_inspector_ui_directory, result_path)
             result_path = os.path.normpath(result_path)
             relative_result_path = os.path.relpath(result_path, cwd)
-            line_numbers = None if eslint_configuration_changed else files.get(result_path, [])
+            line_numbers = None if eslint_configuration_changed else modified_lines.get(result_path, [])
             style_error_handler = DefaultStyleErrorHandler(
                 relative_result_path, configuration, increment_error_count, line_numbers)
 
