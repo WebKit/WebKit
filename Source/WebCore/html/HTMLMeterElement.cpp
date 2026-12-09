@@ -207,6 +207,8 @@ void HTMLMeterElement::didChangeElementValue()
         fillElement->setInlineStyleProperty(CSSPropertyID::Transform, makeString("translate(-"_s, (1 - valueRatio()) * 100, "%, 0)"_s));
         fillElement->invalidateStyle();
     }
+
+    invalidateRendererState();
 }
 
 RenderMeter* HTMLMeterElement::renderMeter() const

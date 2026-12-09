@@ -29,12 +29,14 @@
 #include "ElementInlines.h"
 #include "HTMLImageElement.h"
 #include "HTMLInputElement.h"
+#include "HTMLMeterElement.h"
 #include "HTMLNames.h"
 #include "HTMLProgressElement.h"
 #include "HTMLTableCellElement.h"
 #include "HTMLTableColElement.h"
 #include "HTMLTextAreaElement.h"
 #include "RenderImage.h"
+#include "RenderMeter.h"
 #include "RenderProgress.h"
 #include "RenderTableCell.h"
 #include "RenderTableCol.h"
@@ -71,6 +73,10 @@ void RenderTreeUpdater::ElementState::update(const Element& element, RenderEleme
     }
     if (CheckedPtr progress = dynamicDowncast<RenderProgress>(renderer)) {
         updateProgress(element, *progress);
+        return;
+    }
+    if (CheckedPtr meter = dynamicDowncast<RenderMeter>(renderer)) {
+        updateMeter(element, *meter);
         return;
     }
     if (CheckedPtr image = dynamicDowncast<RenderImage>(renderer)) {
@@ -121,6 +127,34 @@ void RenderTreeUpdater::ElementState::updateImage(const Element& element, Render
         return;
     }
     image.setAltText({ }, false);
+}
+
+static MeterPart::GaugeRegion gaugeRegion(HTMLMeterElement::GaugeRegion gaugeRegion)
+{
+    switch (gaugeRegion) {
+    case HTMLMeterElement::GaugeRegion::Optimum:
+        return MeterPart::GaugeRegion::Optimum;
+    case HTMLMeterElement::GaugeRegion::Suboptimal:
+        return MeterPart::GaugeRegion::Suboptimal;
+    case HTMLMeterElement::GaugeRegion::EvenLessGood:
+        return MeterPart::GaugeRegion::EvenLessGood;
+    }
+    ASSERT_NOT_REACHED();
+    return MeterPart::GaugeRegion::Optimum;
+}
+
+void RenderTreeUpdater::ElementState::updateMeter(const Element& element, RenderMeter& meter)
+{
+    RefPtr meterElement = dynamicDowncast<HTMLMeterElement>(element);
+    if (!meterElement)
+        return;
+    meter.setValues({
+        .value = meterElement->value(),
+        .minimum = meterElement->min(),
+        .maximum = meterElement->max(),
+        .valueRatio = meterElement->valueRatio(),
+        .gaugeRegion = gaugeRegion(meterElement->gaugeRegion()),
+    });
 }
 
 void RenderTreeUpdater::ElementState::updateProgress(const Element& element, RenderProgress& progress)

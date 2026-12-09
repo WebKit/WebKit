@@ -20,28 +20,43 @@
 
 #pragma once
 
+#include "MeterPart.h"
 #include "RenderBlockFlow.h"
 
 namespace WebCore {
 
 class HTMLElement;
-class HTMLMeterElement;
+class RenderTreeUpdater;
 
 class RenderMeter final : public RenderBlockFlow {
     WTF_MAKE_TZONE_ALLOCATED(RenderMeter);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RenderMeter);
+    friend class RenderTreeUpdater;
 public:
     RenderMeter(HTMLElement&, UniqueRef<Style::ComputedStyle>&&);
     virtual ~RenderMeter();
 
-    NODELETE HTMLMeterElement* meterElement() const;
-    void updateFromElement() override;
+    struct Values {
+        double value { 0 };
+        double minimum { 0 };
+        double maximum { 1 };
+        double valueRatio { 0 };
+        MeterPart::GaugeRegion gaugeRegion { MeterPart::GaugeRegion::Optimum };
+
+        bool operator==(const Values&) const = default;
+    };
+
+    const Values& values() const { return m_values; }
 
 private:
+    void setValues(const Values&);
+
     void updateLogicalWidth() override;
     LogicalExtentComputedValues computeLogicalHeight(LayoutUnit logicalHeight, LayoutUnit logicalTop) const override;
 
     ASCIILiteral renderName() const override { return "RenderMeter"_s; }
+
+    Values m_values;
 };
 
 } // namespace WebCore

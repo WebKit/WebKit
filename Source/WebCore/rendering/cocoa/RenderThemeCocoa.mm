@@ -3557,7 +3557,7 @@ bool RenderThemeCocoa::paintMeterForVectorBasedControls(const RenderElement& ren
     if (!renderMeter)
         return true;
 
-    RefPtr element = renderMeter->meterElement();
+    auto& meterValues = renderMeter->values();
 
     auto& context = paintInfo.context();
     GraphicsContextStateSaver stateSaver(context);
@@ -3585,7 +3585,7 @@ bool RenderThemeCocoa::paintMeterForVectorBasedControls(const RenderElement& ren
     FloatRect fillRect(roundedFillRect.rect());
 
     auto fillRectInlineSize = isHorizontalWritingMode ? fillRect.width() : fillRect.height();
-    FloatSize gaugeRegionPosition(fillRectInlineSize * (element->valueRatio() - 1), 0);
+    FloatSize gaugeRegionPosition(fillRectInlineSize * (meterValues.valueRatio - 1), 0);
 
     if (!isHorizontalWritingMode)
         gaugeRegionPosition = gaugeRegionPosition.transposedSize();
@@ -3597,14 +3597,14 @@ bool RenderThemeCocoa::paintMeterForVectorBasedControls(const RenderElement& ren
     roundedFillRect.setRect(fillRect);
 
     auto colorCSSValueID = CSSValueID::Invalid;
-    switch (element->gaugeRegion()) {
-    case HTMLMeterElement::GaugeRegion::Optimum:
+    switch (meterValues.gaugeRegion) {
+    case MeterPart::GaugeRegion::Optimum:
         colorCSSValueID = CSSValueID::AppleSystemGreen;
         break;
-    case HTMLMeterElement::GaugeRegion::Suboptimal:
+    case MeterPart::GaugeRegion::Suboptimal:
         colorCSSValueID = CSSValueID::AppleSystemYellow;
         break;
-    case HTMLMeterElement::GaugeRegion::EvenLessGood:
+    case MeterPart::GaugeRegion::EvenLessGood:
         colorCSSValueID = CSSValueID::AppleSystemRed;
         break;
     }

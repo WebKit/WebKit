@@ -547,25 +547,11 @@ static void updateApplePayButtonPartForRenderer(ApplePayButtonPart& applePayButt
 
 static void updateMeterPartForRenderer(MeterPart& meterPart, const RenderMeter& renderMeter)
 {
-    Ref element = *renderMeter.meterElement();
-    MeterPart::GaugeRegion gaugeRegion;
-
-    switch (element->gaugeRegion()) {
-    case HTMLMeterElement::GaugeRegion::Optimum:
-        gaugeRegion = MeterPart::GaugeRegion::Optimum;
-        break;
-    case HTMLMeterElement::GaugeRegion::Suboptimal:
-        gaugeRegion = MeterPart::GaugeRegion::Suboptimal;
-        break;
-    case HTMLMeterElement::GaugeRegion::EvenLessGood:
-        gaugeRegion = MeterPart::GaugeRegion::EvenLessGood;
-        break;
-    }
-
-    meterPart.setGaugeRegion(gaugeRegion);
-    meterPart.setValue(element->value());
-    meterPart.setMinimum(element->min());
-    meterPart.setMaximum(element->max());
+    auto& values = renderMeter.values();
+    meterPart.setGaugeRegion(values.gaugeRegion);
+    meterPart.setValue(values.value);
+    meterPart.setMinimum(values.minimum);
+    meterPart.setMaximum(values.maximum);
 }
 
 NODELETE static void updateProgressBarPartForRenderer(ProgressBarPart& progressBarPart, const RenderProgress& renderProgress)

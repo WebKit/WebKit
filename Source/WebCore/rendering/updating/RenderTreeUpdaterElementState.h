@@ -38,6 +38,7 @@ class RenderMathMLPadded;
 class RenderMathMLScripts;
 class RenderMathMLSpace;
 class RenderMathMLUnderOver;
+class RenderMeter;
 class RenderProgress;
 class RenderTableCell;
 class RenderTableCol;
@@ -59,6 +60,7 @@ private:
     static void updateMathMLMenclose(const Element&, RenderMathMLMenclose&);
 #endif
     static void updateImage(const Element&, RenderImage&);
+    static void updateMeter(const Element&, RenderMeter&);
     static void updateProgress(const Element&, RenderProgress&);
     static void updateTableCell(const Element&, RenderTableCell&);
     static void updateTableCol(const Element&, RenderTableCol&);
