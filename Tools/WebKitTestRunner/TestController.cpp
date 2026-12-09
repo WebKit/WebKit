@@ -1094,10 +1094,11 @@ WKWebsiteDataStoreRef TestController::websiteDataStore()
 WKRetainPtr<WKPageConfigurationRef> TestController::generatePageConfiguration(const TestOptions& options)
 {
     if (!m_context || !m_mainWebView || !m_mainWebView->viewSupportsOptions(options)) {
-        auto contextConfiguration = generateContextConfiguration(options);
-        if (options.siteIsolationEnabled())
-            WKContextConfigurationSetPrewarmsProcessesAutomatically(contextConfiguration.get(), false);
         m_preferences = adoptWK(WKPreferencesCreate());
+        resetPreferencesToConsistentValues(options);
+        auto contextConfiguration = generateContextConfiguration(options);
+        if (siteIsolationEnabled())
+            WKContextConfigurationSetPrewarmsProcessesAutomatically(contextConfiguration.get(), false);
         m_context = adoptWK(WKContextCreateWithConfiguration(contextConfiguration.get()));
 
         auto localhostAliases = adoptWK(WKMutableArrayCreate());
@@ -1499,6 +1500,11 @@ void TestController::ensureViewSupportsOptionsForTest(const TestInvocation& test
 
     if (!resetStateToConsistentValues(options, ResetStage::BeforeTest))
         TestInvocation::dumpWebProcessUnresponsiveness("<unknown> - TestController::run - Failed to reset state to consistent values\n"_s);
+}
+
+bool TestController::siteIsolationEnabled() const
+{
+    return WKPreferencesGetBoolValueForKeyForTesting(m_preferences.get(), toWK("SiteIsolationEnabled").get());
 }
 
 template<typename F> static void batchUpdatePreferences(WKPreferencesRef preferences, F&& functor)

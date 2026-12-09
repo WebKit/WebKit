@@ -478,6 +478,7 @@ public:
     WKRetainPtr<WKStringRef> takeViewPortSnapshot();
 
     WKPreferencesRef platformPreferences() { return m_preferences.get(); }
+    bool siteIsolationEnabled() const;
 
     bool grantNotificationPermission(WKStringRef origin);
     bool denyNotificationPermission(WKStringRef origin);

@@ -1608,7 +1608,7 @@ bool TestInvocation::resolveNotifyDone(bool canCompleteSynchronously)
     if (!m_waitUntilDone)
         return false;
     m_waitUntilDone = false;
-    if (m_options.siteIsolationEnabled()) {
+    if (TestController::singleton().siteIsolationEnabled()) {
         // If notifyDone() arrived mid-work-queue, defer it until the queue drains.
         bool deferForWorkQueue = TestController::singleton().useWorkQueue() && !TestController::singleton().workQueueManager().isWorkQueueEmpty();
         // Complete locally only from the main-frame process with no pending work queue; the bundle handles deferral.
@@ -1629,7 +1629,7 @@ bool TestInvocation::resolveForceImmediateCompletion(bool canCompleteSynchronous
     if (!m_waitUntilDone)
         return false;
     m_waitUntilDone = false;
-    if (m_options.siteIsolationEnabled()) {
+    if (TestController::singleton().siteIsolationEnabled()) {
         // Dump synchronously if the caller hosts the local main frame; otherwise route to the process that does.
         if (canCompleteSynchronously)
             return true;
