@@ -1,0 +1,26 @@
+<!DOCTYPE html><!-- webkit-test-runner [ CSSDisplayMathEnabled=false ] -->
+<meta charset="utf-8">
+<title>display: math is not supported when CSSDisplayMathEnabled is off</title>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<div id="target"></div>
+<math id="inlineMath"><mrow id="mrow"></mrow></math>
+<math id="blockMath" display="block"></math>
+<script>
+test(() => {
+    for (const value of ["math", "inline math", "math inline", "block math", "math block"])
+        assert_false(CSS.supports("display", value), value);
+}, "display: math values do not parse");
+
+test(() => {
+    const target = document.getElementById("target");
+    target.style.display = "block math";
+    assert_equals(target.style.display, "");
+}, "Setting display: block math is ignored");
+
+test(() => {
+    assert_equals(getComputedStyle(document.getElementById("inlineMath")).display, "inline");
+    assert_equals(getComputedStyle(document.getElementById("blockMath")).display, "block");
+    assert_equals(getComputedStyle(document.getElementById("mrow")).display, "block");
+}, "MathML elements keep flow display values from the user agent style sheet");
+</script>
