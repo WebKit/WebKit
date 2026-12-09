@@ -234,6 +234,8 @@ private:
     void gpuProcessConnectionDidClose();
     void disconnectGPUProcess();
     void ensureGPUProcessConnection();
+    bool isConnectedToGPUProcessHoldingBuffer(const RemoteSerializedImageBufferProxy&);
+    void sendCreateImageBuffer(RemoteImageBufferProxy&);
 
     bool dispatchMessage(IPC::Connection&, IPC::Decoder&);
     NODELETE bool dispatchSyncMessage(IPC::Connection&, IPC::Decoder&, UniqueRef<IPC::Encoder>&);
