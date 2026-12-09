@@ -25,7 +25,6 @@
 
 #import "config.h"
 
-#import "Helpers/DeprecatedGlobalValues.h"
 #import "Helpers/PlatformUtilities.h"
 #import "Helpers/Test.h"
 #import "Helpers/cocoa/TestNavigationDelegate.h"
@@ -82,27 +81,6 @@ static RetainPtr<NSURL> lastEchoedURL;
 }
 
 @end
-
-#if WK_HAVE_C_SPI
-
-@interface WKContextRegisterURLSchemeAsCanDisplayOnlyIfCanRequestLoadDelegate : NSObject <WKNavigationDelegate>
-@end
-
-@implementation WKContextRegisterURLSchemeAsCanDisplayOnlyIfCanRequestLoadDelegate
-
-- (void)webView:(WKWebView *)webView didFailProvisionalNavigation:(WKNavigation *)navigation withError:(NSError *)error
-{
-    didFinishLoad = true;
-}
-
-- (void)webView:(WKWebView *)webView didFinishNavigation:(WKNavigation *)navigation
-{
-    didFinishLoad = true;
-}
-
-@end
-
-#endif
 
 namespace TestWebKitAPI {
 
@@ -176,6 +154,19 @@ TEST(WebKit, LoadAlternateHTMLStringAllowsFirstPartyForCookies)
 
 #if WK_HAVE_C_SPI
 
+static RetainPtr<TestNavigationDelegate> installNavigationDelegate(WKWebView *webView, bool& navigationFinished)
+{
+    RetainPtr navigationDelegate = adoptNS([TestNavigationDelegate new]);
+    navigationDelegate.get().didFailProvisionalNavigation = ^(WKWebView *, WKNavigation *, NSError *) {
+        navigationFinished = true;
+    };
+    navigationDelegate.get().didFinishNavigation = ^(WKWebView *, WKNavigation *) {
+        navigationFinished = true;
+    };
+    webView.navigationDelegate = navigationDelegate.get();
+    return navigationDelegate;
+}
+
 TEST(WebKit, WKContextRegisterURLSchemeAsCanDisplayOnlyIfCanRequest_SameOriginLoad)
 {
     @autoreleasepool {
@@ -186,11 +177,10 @@ TEST(WebKit, WKContextRegisterURLSchemeAsCanDisplayOnlyIfCanRequest_SameOriginLo
         WKContextRegisterURLSchemeAsCanDisplayOnlyIfCanRequest(context.get(), Util::toWK(echoScheme.UTF8String).get());
 
         PlatformWebView webView { context.get() };
-        RetainPtr loadDelegate = adoptNS([[WKContextRegisterURLSchemeAsCanDisplayOnlyIfCanRequestLoadDelegate alloc] init]);
-        webView.platformView().navigationDelegate = loadDelegate.get();
+        bool navigationFinished = false;
+        RetainPtr navigationDelegate = installNavigationDelegate(webView.platformView(), navigationFinished);
         [webView.platformView() loadHTMLString:@"<!DOCTYPE html><body><script src='echo://A/A_1'></script>" baseURL:[NSURL URLWithString:@"echo://A"]];
-        Util::run(&didFinishLoad);
-        didFinishLoad = false;
+        Util::run(&navigationFinished);
 
         EXPECT_WK_STREQ(@"echo://A/A_1", [lastEchoedURL absoluteString]);
         lastEchoedURL = nullptr;
@@ -210,11 +200,10 @@ TEST(WebKit, WKContextRegisterURLSchemeAsCanDisplayOnlyIfCanRequest_CrossOriginL
         WKContextRegisterURLSchemeAsCanDisplayOnlyIfCanRequest(context.get(), Util::toWK(echoScheme.UTF8String).get());
 
         PlatformWebView webView { context.get() };
-        RetainPtr loadDelegate = adoptNS([[WKContextRegisterURLSchemeAsCanDisplayOnlyIfCanRequestLoadDelegate alloc] init]);
-        webView.platformView().navigationDelegate = loadDelegate.get();
+        bool navigationFinished = false;
+        RetainPtr navigationDelegate = installNavigationDelegate(webView.platformView(), navigationFinished);
         [webView.platformView() loadHTMLString:@"<!DOCTYPE html><body><script src='echo://A/A_1'></script>" baseURL:[NSURL URLWithString:@"echo://B"]];
-        Util::run(&didFinishLoad);
-        didFinishLoad = false;
+        Util::run(&navigationFinished);
 
         EXPECT_NULL(lastEchoedURL); // Script blocked
         lastEchoedURL = nullptr;
