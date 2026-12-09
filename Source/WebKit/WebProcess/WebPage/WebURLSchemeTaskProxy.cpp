@@ -139,6 +139,9 @@ void WebURLSchemeTaskProxy::didReceiveResponse(ResourceResponse&& response)
     if (!loader)
         return;
 
+    if (loader->options().mode == FetchOptions::Mode::Navigate && response.url().protocolIsFile())
+        response.setURL(URL { loader->request().url() });
+
     m_waitingForCompletionHandler = true;
     loader->didReceiveResponse(WTF::move(response), [this, protectedThis = Ref { *this }] {
         m_waitingForCompletionHandler = false;
