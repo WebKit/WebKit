@@ -65,7 +65,6 @@ imported/w3c/web-platform-tests/webrtc/RTCPeerConnection-getStats.https.html?res
 imported/w3c/web-platform-tests/webrtc/RTCPeerConnection-setRemoteDescription-tracks.https.html [ Pass Failure ]
 imported/w3c/web-platform-tests/webrtc/RTCRtpReceiver-audio-jitterBufferTarget-stats.https.html [ Pass Failure ]
 imported/w3c/web-platform-tests/webrtc/RTCRtpReceiver-getSynchronizationSources.https.html [ Pass Failure ]
-inspector/runtime/executionContextCreated-onEnable.html [ Failure ]
 inspector/worker/debugger-shared-breakpoint.html [ Pass ]
 webkit.org/b/334204 inspector/runtime/execution-context-in-frame-with-failed-load.html [ Skip ]
 webkit.org/b/316732 http/tests/inspector/dom/cross-domain-inspected-node-access.html [ Failure ]

@@ -1,0 +1,74 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../../inspector/resources/inspector-test.js"></script>
+<script src="../debugger/resources/site-isolation-debugger-test-utilities.js"></script>
+<script>
+function test()
+{
+    let suite = InspectorTest.createAsyncSuite("SiteIsolation.Runtime.ExecutionContextCreated.OnEnable");
+
+    suite.addTestCase({
+        name: "SiteIsolation.Runtime.ExecutionContextCreated.OnEnable.NoDuplicates",
+        description: "Test that Runtime.enable on each frame target sends executionContextCreated exactly once for the frame's existing main world context.",
+        async test() {
+            let frameTargets = WI.targets.filter((target) => target instanceof WI.FrameTarget);
+            await Promise.all(frameTargets.map((target) => target.ensureTargetExecutionContext()));
+
+            let mainFrameURL = new URL(WI.networkManager.mainFrame.url);
+            let labeledTargets = [];
+            for (let [url, target] of await fetchDocumentURLsForTargets(frameTargets)) {
+                let label;
+                if (url === mainFrameURL.href)
+                    label = "Main frame";
+                else if (new URL(url).origin === mainFrameURL.origin)
+                    label = "Same-origin iframe";
+                else
+                    label = "Cross-origin iframe";
+                labeledTargets.push({label, target});
+            }
+            labeledTargets.sort((a, b) => a.label.localeCompare(b.label));
+            InspectorTest.expectEqual(labeledTargets.length, 3,"Should have a frame target for the main frame and for each iframe.");
+
+            let payloadsForTarget = new Map;
+            let originalExecutionContextCreated = WI.networkManager.executionContextCreated;
+            WI.networkManager.executionContextCreated = function(target, payload) {
+                payloadsForTarget.get(target)?.push(payload);
+                return originalExecutionContextCreated.call(this, target, payload);
+            };
+
+            try {
+                for (let {label, target} of labeledTargets) {
+                    InspectorTest.log(`${label}:`);
+
+                    let existingContextId = target.executionContext.id;
+                    await target.RuntimeAgent.disable();
+
+                    let payloads = [];
+                    payloadsForTarget.set(target, payloads);
+                    // The backend sends the executionContextCreated events before it replies to Runtime.enable.
+                    await target.RuntimeAgent.enable();
+                    payloadsForTarget.delete(target);
+
+                    let pagePayloads = payloads.filter((payload) => payload.type !== InspectorBackend.Enum.Runtime.ExecutionContextType.Internal);
+                    InspectorTest.expectEqual(pagePayloads.length, 1, "Should receive 1 executionContextCreated event.");
+                    InspectorTest.expectEqual(pagePayloads[0]?.type, InspectorBackend.Enum.Runtime.ExecutionContextType.Normal, "Context should be the main world.");
+                    InspectorTest.expectEqual(pagePayloads[0]?.id, existingContextId, "Context should be the frame's existing context.");
+                }
+            } finally {
+                WI.networkManager.executionContextCreated = originalExecutionContextCreated;
+            }
+        }
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+</head>
+<body onload="runTest()">
+<p>Test that exactly one Runtime.executionContextCreated event is fired for each existing context when Runtime.enable is sent to a frame target.</p>
+<iframe src="resources/frame-with-passphrase.html"></iframe>
+<iframe src="http://localhost:8000/site-isolation/inspector/runtime/resources/frame-with-passphrase.html"></iframe>
+</body>
+</html>

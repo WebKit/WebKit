@@ -1,0 +1,20 @@
+Test that exactly one Runtime.executionContextCreated event is fired for each existing context when Runtime.enable is sent to a frame target.
+
+
+
+== Running test suite: SiteIsolation.Runtime.ExecutionContextCreated.OnEnable
+-- Running test case: SiteIsolation.Runtime.ExecutionContextCreated.OnEnable.NoDuplicates
+PASS: Should have a frame target for the main frame and for each iframe.
+Cross-origin iframe:
+PASS: Should receive 1 executionContextCreated event.
+PASS: Context should be the main world.
+PASS: Context should be the frame's existing context.
+Main frame:
+PASS: Should receive 1 executionContextCreated event.
+PASS: Context should be the main world.
+PASS: Context should be the frame's existing context.
+Same-origin iframe:
+PASS: Should receive 1 executionContextCreated event.
+PASS: Context should be the main world.
+PASS: Context should be the frame's existing context.
+
