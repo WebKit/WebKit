@@ -10,10 +10,10 @@ Do NOT modify or remove this file.
 ------------------------------------------------------------------------
 Properties requiring vendor prefixes:
 None
-Property values requiring vendor prefixes:
-None
 ------------------------------------------------------------------------
 List of files:
+/LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/crashtests/WEB_FEATURES.yml
+/LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/crashtests/fragmented-block-in-inline-with-perspective.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/crashtests/large-scale3d-001.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/crashtests/large-scaley-001.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/crashtests/locked-display-transform-crash.html
@@ -26,8 +26,12 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/crashtests/preserve3d-scene-002.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/crashtests/preserve3d-svg-foreign-object-hit-test.svg
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/crashtests/transform-marquee-resize-div-image-001.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/crashtests/transform-origin.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/crashtests/transformed-scroller-snapping.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/crashtests/uninvertible-transform-and-script-queries.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/crashtests/w-crossing-zero-001.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/crashtests/w-negative-001.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/crashtests/w-negative-002.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/crashtests/w-negative-003.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/crashtests/zero-perspective-001.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/crashtests/zero-perspective-002.html

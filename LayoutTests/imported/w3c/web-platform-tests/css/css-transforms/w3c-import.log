@@ -10,8 +10,6 @@ Do NOT modify or remove this file.
 ------------------------------------------------------------------------
 Properties requiring vendor prefixes:
 None
-Property values requiring vendor prefixes:
-None
 ------------------------------------------------------------------------
 List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/2d-rotate-001-expected.html
@@ -24,8 +22,12 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/2d-transform-inline-js.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/3d-point-mapping-2-transforminterop.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/3d-point-mapping-3.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/3d-point-mapping-4.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/3d-point-mapping-coplanar.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/3d-point-mapping-deep.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/3d-point-mapping-origins.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/3d-point-mapping-overlapping.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/3d-point-mapping-preserve-3d.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/3d-point-mapping.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/3d-rendering-context-and-abspos-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/3d-rendering-context-and-abspos.html
@@ -81,10 +83,14 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/backface-visibility-hidden-animated-002-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/backface-visibility-hidden-animated-002.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/backface-visibility-hidden-animated-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/backface-visibility-hidden-background-blend-mode-expected.xht
+/LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/backface-visibility-hidden-background-blend-mode.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/backface-visibility-hidden-child-translate-expected.xht
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/backface-visibility-hidden-child-translate.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/backface-visibility-hidden-child-will-change-transform-expected.xht
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/backface-visibility-hidden-child-will-change-transform.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/backface-visibility-hidden-filter-expected.xht
+/LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/backface-visibility-hidden-filter.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/backface-visibility-with-sibling-001-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/backface-visibility-with-sibling-001.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/change-perspective-property-expected.html
@@ -178,12 +184,26 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/fractional-scale-gradient-bg-obscure-red-bg-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/fractional-scale-gradient-bg-obscure-red-bg-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/fractional-scale-gradient-bg-obscure-red-bg.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/hittest-preserve-3d-2.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/hittest-preserve-3d.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/huge-length-tiny-scale-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/huge-length-tiny-scale-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/huge-length-tiny-scale.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/inheritance.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/inline-with-filter-and-hidden-backface.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/large-matrix-crash.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/offset-change-inline-backface-visibility-hidden-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/offset-change-inline-backface-visibility-hidden-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/offset-change-inline-backface-visibility-hidden.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/overflow-perspective-001-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/overflow-perspective-001.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/overflow-perspective-002-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/overflow-perspective-002.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/overflow-perspective-003-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/overflow-perspective-003.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/overflow-perspective-negative-rate-001.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/overflow-perspective-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/overflow-perspective-sticky-001.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/paint-order-with-transform-change-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/paint-order-with-transform-change-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/paint-order-with-transform-change.html
@@ -209,6 +229,8 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/perspective-origin-005.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/perspective-origin-006-expected.xht
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/perspective-origin-006.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/perspective-origin-scroll-expected.xht
+/LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/perspective-origin-scroll.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/perspective-origin-x-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/perspective-origin-x.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/perspective-origin-xy-expected.html
@@ -219,6 +241,11 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/perspective-svg-001-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/perspective-svg-001-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/perspective-svg-001.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/perspective-svg-child-001-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/perspective-svg-child-001.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/perspective-svg-child-002-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/perspective-svg-child-002.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/perspective-svg-child-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/perspective-transforms-equivalence-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/perspective-transforms-equivalence-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/perspective-transforms-equivalence.html
@@ -237,6 +264,8 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/perspective-zero-3-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/perspective-zero-3.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/perspective-zero-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/perspective-zero-point-five-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/perspective-zero-point-five.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/perspective-zero.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/preserve-3d-flat-grouping-properties-containing-block-inline-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/preserve-3d-flat-grouping-properties-containing-block-inline.tentative-expected.html
@@ -288,6 +317,8 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/preserve3d-pseudo-element.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/rotate-180-degrees-001.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/rotate-270-degrees-001.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/rotate-3d-parameters-noramlized-expected.xht
+/LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/rotate-3d-parameters-noramlized.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/rotate-90-degrees-001.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/rotateY-180deg-with-overflow-scroll-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/rotateY-180deg-with-overflow-scroll-ref.html
@@ -350,6 +381,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/subpixel-transform-changes-004-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/subpixel-transform-changes-004.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/text-perspective-001.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/transform-2d-clip-and-filter-crash.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/transform-2d-getComputedStyle-001.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/transform-3d-fixed-under-fixed-opacity-crash.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/transform-3d-rotateY-stair-above-001-expected.xht
@@ -678,6 +710,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/transform-percent-010.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/transform-percent-notref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/transform-percent-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/transform-preserve3d-grouping-property-root-crash.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/transform-propagate-inherit-boolean-001-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/transform-propagate-inherit-boolean-001.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/transform-propagate-inherit-boolean-ref.html
@@ -736,6 +769,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/transform-scaley-001-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/transform-scaley-001.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/transform-scaley-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/transform-scroll-child-tweak-crash.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/transform-singular-001-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/transform-singular-001.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/transform-singular-ref.html
@@ -750,6 +784,8 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/transform-stresstest-001-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/transform-stresstest-001.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/transform-stresstest-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/transform-style-stacking-context-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/transform-style-stacking-context.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/transform-table-001-expected-mismatch.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/transform-table-001-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/transform-table-001-notref.html
@@ -1065,6 +1101,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/transformed-rotateX-3.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/transformed-rotateY-1-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/transformed-rotateY-1.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/transformed-table-section-containing-block.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/transforms-rotate-degree-45-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/transforms-rotate-degree-45.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/transforms-rotate-degree-90-expected.html
@@ -1098,6 +1135,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/ttwf-transform-translatex-001.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/ttwf-transform-translatey-001-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/ttwf-transform-translatey-001.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/webkit-transform-origin-x-supports-crash.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/z-index-does-not-apply-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/z-index-does-not-apply-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/z-index-does-not-apply.html

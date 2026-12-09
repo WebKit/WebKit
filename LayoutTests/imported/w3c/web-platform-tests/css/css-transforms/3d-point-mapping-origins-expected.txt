@@ -1,0 +1,17 @@
+
+
+
+
+PASS Point mapping through 3D transforms with origins, hittesting top-left-light-gray)
+PASS Point mapping through 3D transforms with origins, hittesting top-left-medium-gray)
+PASS Point mapping through 3D transforms with origins, hittesting top-right-light-gray)
+PASS Point mapping through 3D transforms with origins, hittesting top-right-medium-gray)
+PASS Point mapping through 3D transforms with origins, hittesting top-right-blue)
+PASS Point mapping through 3D transforms with origins, hittesting bottom-left-light-gray)
+PASS Point mapping through 3D transforms with origins, hittesting bottom-left-medium-gray)
+PASS Point mapping through 3D transforms with origins, hittesting bottom-left-blue)
+PASS Point mapping through 3D transforms with origins, hittesting bottom-right-light-gray)
+PASS Point mapping through 3D transforms with origins, hittesting bottom-right-medium-gray)
+PASS Point mapping through 3D transforms with origins, hittesting bottom-right-green)
+PASS Point mapping through 3D transforms with origins, hittesting bottom-right-blue)
+

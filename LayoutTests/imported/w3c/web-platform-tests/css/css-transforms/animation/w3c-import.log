@@ -10,8 +10,6 @@ Do NOT modify or remove this file.
 ------------------------------------------------------------------------
 Properties requiring vendor prefixes:
 None
-Property values requiring vendor prefixes:
-None
 ------------------------------------------------------------------------
 List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/animation/WEB_FEATURES.yml
@@ -80,6 +78,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/animation/transform-interpolation-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/animation/transform-interpolation-rotate-slerp.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/animation/transform-interpolation-rotate.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/animation/transform-interpolation-rotate3d-180deg-near-x-axis.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/animation/transform-interpolation-scale.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/animation/transform-interpolation-skew.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/animation/transform-interpolation-translate-em.html

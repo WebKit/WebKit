@@ -10,10 +10,9 @@ Do NOT modify or remove this file.
 ------------------------------------------------------------------------
 Properties requiring vendor prefixes:
 None
-Property values requiring vendor prefixes:
-None
 ------------------------------------------------------------------------
 List of files:
+/LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/skewX/WEB_FEATURES.yml
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/skewX/svg-skewx-001-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/skewX/svg-skewx-001.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/skewX/svg-skewx-006-expected.html

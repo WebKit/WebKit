@@ -1,0 +1,22 @@
+
+PASS Point mapping through 3D transform hierarchies, hittesting top-left-light-gray
+PASS Point mapping through 3D transform hierarchies, hittesting top-left-light-green
+PASS Point mapping through 3D transform hierarchies, hittesting top-middle-light-gray
+PASS Point mapping through 3D transform hierarchies, hittesting top-middle-light-green
+PASS Point mapping through 3D transform hierarchies, hittesting top-middle-medium-blue
+PASS Point mapping through 3D transform hierarchies, hittesting top-right-light-gray
+PASS Point mapping through 3D transform hierarchies, hittesting top-right-light-green
+PASS Point mapping through 3D transform hierarchies, hittesting top-right-medium-blue
+PASS Point mapping through 3D transform hierarchies, hittesting bottom-left-light-gray
+PASS Point mapping through 3D transform hierarchies, hittesting bottom-left-light-green
+PASS Point mapping through 3D transform hierarchies, hittesting bottom-left-light-yellow
+PASS Point mapping through 3D transform hierarchies, hittesting bottom-middle-light-gray
+PASS Point mapping through 3D transform hierarchies, hittesting bottom-middle-light-green
+PASS Point mapping through 3D transform hierarchies, hittesting bottom-middle-light-yellow
+PASS Point mapping through 3D transform hierarchies, hittesting bottom-middle-medium-blue
+PASS Point mapping through 3D transform hierarchies, hittesting bottom-right-light-gray
+PASS Point mapping through 3D transform hierarchies, hittesting bottom-right-light-green
+PASS Point mapping through 3D transform hierarchies, hittesting bottom-right-light-yellow
+PASS Point mapping through 3D transform hierarchies, hittesting bottom-right-light-rose
+PASS Point mapping through 3D transform hierarchies, hittesting bottom-right-medium-blue
+

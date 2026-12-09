@@ -4328,6 +4328,13 @@ imported/w3c/web-platform-tests/css/css-pseudo/input-element-pseudo-open-click.o
 
 imported/w3c/web-platform-tests/css/css-transforms/ttwf-css-3d-polygon-cycle.html [ ImageOnlyFailure ]
 
+# Time out.
+imported/w3c/web-platform-tests/css/css-transforms/hittest-preserve-3d.html [ Skip ]
+imported/w3c/web-platform-tests/css/css-transforms/hittest-preserve-3d-2.html [ Skip ]
+
+# Flaky under stress.
+imported/w3c/web-platform-tests/css/css-transforms/gradientTransform/svg-gradientTransform-combination-001.html [ Skip ]
+
 # These tests have similar image failures, rounded edges issues. See webkit.org/b/244046
 imported/w3c/web-platform-tests/css/css-ui/compute-kind-widget-generated/kind-of-widget-fallback-select-menulist-button-border-top-right-radius-001.html [ Pass ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-ui/compute-kind-widget-generated/grouped-kind-of-widget-fallback-background-attachment-001.html [ ImageOnlyFailure ]

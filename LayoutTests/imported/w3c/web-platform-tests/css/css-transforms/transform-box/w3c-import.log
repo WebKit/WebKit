@@ -10,8 +10,6 @@ Do NOT modify or remove this file.
 ------------------------------------------------------------------------
 Properties requiring vendor prefixes:
 None
-Property values requiring vendor prefixes:
-None
 ------------------------------------------------------------------------
 List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/transform-box/WEB_FEATURES.yml
@@ -47,6 +45,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/transform-box/stroke-box-mutation-003.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/transform-box/stroke-box-mutation-004-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/transform-box/stroke-box-mutation-004.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/transform-box/stroke-box-non-scaling-stroke-text-crash.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/transform-box/svgbox-border-box-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/transform-box/svgbox-border-box.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-transforms/transform-box/svgbox-content-box-expected.html
