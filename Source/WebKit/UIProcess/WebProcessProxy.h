@@ -299,6 +299,7 @@ public:
     static RefPtr<WebProcessProxy> processForIdentifier(WebCore::ProcessIdentifier);
     static Ref<WebProcessProxy> fromConnection(const IPC::Connection&);
     static Vector<Ref<WebProcessProxy>> allProcesses();
+    static Vector<Ref<WebPageProxy>> globalPages();
     NODELETE static WebPageProxy* webPage(WebPageProxyIdentifier);
     NODELETE static WebPageProxy* webPage(WebCore::PageIdentifier);
     NODELETE static WebPageProxy* audioCapturingWebPage();
@@ -785,7 +786,6 @@ private:
     using WebProcessProxyMap = HashMap<WebCore::ProcessIdentifier, CheckedRef<WebProcessProxy>>;
     NODELETE static WebProcessProxyMap& allProcessMap();
     NODELETE static WebPageProxyMap& globalPageMap();
-    static Vector<Ref<WebPageProxy>> globalPages();
 
     void initializePreferencesForGPUAndNetworkProcesses(const WebPageProxy&);
 
