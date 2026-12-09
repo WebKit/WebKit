@@ -44,6 +44,7 @@ class PlacedGridItem;
 class UnplacedGridItem;
 
 struct AutoRepeatConstraint;
+struct AxisConstraint;
 struct GridAreaLines;
 struct GridLayoutConstraints;
 
@@ -113,6 +114,8 @@ public:
     GridFormattingContext(const ElementBox& gridBox, LayoutState&);
 
     GridLayoutResult layout(GridLayoutConstraints);
+
+    static LayoutUnit usedAutoBlockContentSize(LayoutUnit blockContentSize, const AxisConstraint& blockAxisConstraint);
 
     struct IntrinsicWidths {
         LayoutUnit minimum;

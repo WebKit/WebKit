@@ -412,6 +412,21 @@ static GridAreaSizes computeGridAreaSizes(const PlacedGridItems& gridItems, cons
     return gridAreaSizes;
 }
 
+// https://www.w3.org/TR/CSS2/visudet.html#min-max-heights
+// "The tentative used height is calculated (without 'min-height' and 'max-height') following the rules under
+// "Calculating heights and margins" above. If this tentative height is greater than 'max-height', the rules above
+// are applied again, but this time using the value of 'max-height' as the computed value for 'height'. If the
+// resulting height is smaller than 'min-height', the rules above are applied again, but this time using the value
+// of 'min-height' as the computed value for 'height'."
+LayoutUnit GridFormattingContext::usedAutoBlockContentSize(LayoutUnit blockContentSize, const AxisConstraint& blockAxisConstraint)
+{
+    if (auto containerMaximumSize = blockAxisConstraint.containerMaximumSize())
+        blockContentSize = std::min(blockContentSize, *containerMaximumSize);
+    if (auto containerMinimumSize = blockAxisConstraint.containerMinimumSize())
+        blockContentSize = std::max(blockContentSize, *containerMinimumSize);
+    return blockContentSize;
+}
+
 GridLayoutResult GridFormattingContext::layout(GridLayoutConstraints layoutConstraints)
 {
     auto logicalGridItems = constructLogicalGridItems(root());
@@ -479,11 +494,7 @@ GridLayoutResult GridFormattingContext::layout(GridLayoutConstraints layoutConst
 
         auto& rowSizes = usedTrackSizes.rowSizes;
         auto blockContentSize = std::reduce(rowSizes.begin(), rowSizes.end()) + GridLayoutUtils::totalGuttersSize(rowSizes.size(), layoutState.collapsedRowTracksList, layoutState.usedRowGap);
-        if (auto containerMaximumSize = blockAxisConstraint.containerMaximumSize())
-            blockContentSize = std::min(blockContentSize, *containerMaximumSize);
-        if (auto containerMinimumSize = blockAxisConstraint.containerMinimumSize())
-            blockContentSize = std::max(blockContentSize, *containerMinimumSize);
-        return blockContentSize;
+        return usedAutoBlockContentSize(blockContentSize, blockAxisConstraint);
     }();
 
     // 3. Given the resulting grid container size, run the Grid Sizing Algorithm to size the grid.
