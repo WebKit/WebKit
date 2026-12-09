@@ -21495,14 +21495,14 @@ void WebPageProxy::requestAttachmentIcon(IPC::Connection& connection, const Atta
             icon = iconForDirectory(fileWrapper, request.size);
         });
         if (icon)
-            return completionHandler({ WTF::move(icon), request.size });
+            return completionHandler({ .icon = WTF::move(icon), .size = request.size });
     }
 #endif // PLATFORM(MAC)
 
 #if PLATFORM(COCOA)
     iconForAttachment(request, WTF::move(completionHandler));
 #else
-    completionHandler({ nullptr, request.size });
+    completionHandler({ .size = request.size });
 #endif
 }
 

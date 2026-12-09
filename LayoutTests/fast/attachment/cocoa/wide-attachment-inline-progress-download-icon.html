@@ -1,0 +1,96 @@
+<!DOCTYPE html><!-- webkit-test-runner [ AttachmentElementEnabled=true AttachmentWideLayoutEnabled=true AttachmentInlineProgressEnabled=true ] -->
+<html>
+<head>
+<script src="../../../resources/js-test.js"></script>
+</head>
+<body>
+<div><attachment id="attachment" action="Tap to Download" title="Document.pdf" type="com.adobe.pdf" subtitle="701 KB" progress="0"></attachment></div>
+<script>
+description("Tests that a wide-layout attachment with inline progress shows its download icon while showing progress, its icon otherwise, and cross-fades between them.");
+jsTestIsAsync = true;
+
+var attachment = document.getElementById("attachment");
+var icon;
+var downloadIcon;
+var transitions;
+
+function opacity(element)
+{
+    return getComputedStyle(element).opacity;
+}
+
+function opacityTransition(element)
+{
+    return element.getAnimations().find(animation => animation.transitionProperty == "opacity");
+}
+
+if (!window.internals) {
+    testFailed("This test requires internals.");
+    finishJSTest();
+} else {
+    icon = internals.shadowRoot(attachment).getElementById("attachment-icon");
+    downloadIcon = internals.shadowRoot(attachment).getElementById("attachment-download-icon");
+
+    attachment.addEventListener("load", () => {
+        // The download icon is the download variant of the icon if IconServices can make one, and the icon itself otherwise.
+        shouldBeTrue("icon.src.startsWith('blob:')");
+        shouldBeTrue("downloadIcon.src.startsWith('blob:')");
+
+        // Adding the two images is what makes fading one out as the other fades in a cross-fade.
+        shouldBeEqualToString("getComputedStyle(icon).mixBlendMode", "plus-lighter");
+        shouldBeEqualToString("getComputedStyle(downloadIcon).mixBlendMode", "plus-lighter");
+
+        // Check where each state ends up first, then the transition between them.
+        icon.style.transition = "none";
+        downloadIcon.style.transition = "none";
+
+        debug("");
+        debug("progress=\"0\"");
+        shouldBeEqualToString("opacity(icon)", "0");
+        shouldBeEqualToString("opacity(downloadIcon)", "1");
+
+        debug("");
+        debug("progress=\"0.5\"");
+        attachment.setAttribute("progress", "0.5");
+        shouldBeEqualToString("opacity(icon)", "0");
+        shouldBeEqualToString("opacity(downloadIcon)", "1");
+
+        debug("");
+        debug("action and progress removed");
+        attachment.removeAttribute("action");
+        attachment.removeAttribute("progress");
+        shouldBeEqualToString("opacity(icon)", "1");
+        shouldBeEqualToString("opacity(downloadIcon)", "0");
+
+        debug("");
+        debug("progress=\"0\"");
+        attachment.setAttribute("progress", "0");
+        shouldBeEqualToString("opacity(icon)", "0");
+        shouldBeEqualToString("opacity(downloadIcon)", "1");
+
+        debug("");
+        debug("progress removed, with transitions");
+        icon.style.removeProperty("transition");
+        downloadIcon.style.removeProperty("transition");
+        attachment.removeAttribute("progress");
+        opacity(icon);
+        transitions = [opacityTransition(icon), opacityTransition(downloadIcon)];
+        shouldBeDefined("transitions[0]");
+        shouldBeDefined("transitions[1]");
+        for (let transition of transitions) {
+            transition.pause();
+            transition.currentTime = 175;
+        }
+        shouldBeTrue("opacity(icon) > 0 && opacity(icon) < 1");
+        shouldBeCloseTo("Number(opacity(icon)) + Number(opacity(downloadIcon))", 1, 0.0001);
+
+        finishJSTest();
+    }, { once: true });
+    attachment.addEventListener("loadingerror", () => {
+        testFailed("The attachment icon failed to load.");
+        finishJSTest();
+    }, { once: true });
+}
+</script>
+</body>
+</html>

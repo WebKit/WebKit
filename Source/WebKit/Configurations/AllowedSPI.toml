@@ -934,6 +934,7 @@ selectors = [
     { name = "initWithType:", class = "ISIcon" },
     { name = "getImageForImageDescriptor:completion:", class = "ISIcon" },
     { name = "initWithSize:scale:", class = "ISImageDescriptor" },
+    { name = "setDownloadVariant:", class = "ISImageDescriptor" },
 ]
 requires = ["ENABLE_ATTACHMENT_ELEMENT"]
 

@@ -47,6 +47,8 @@
 #import <WebCore/UTIUtilities.h>
 #import <wtf/BlockPtr.h>
 #import <wtf/Borrow.h>
+#import <wtf/Box.h>
+#import <wtf/CallbackAggregator.h>
 #import <wtf/CompletionHandler.h>
 #import <wtf/MathExtras.h>
 #import <wtf/RetainPtr.h>
@@ -261,7 +263,7 @@ static RetainPtr<ISIcon> iconForAttachmentAttributes(const String& fileExtension
     return iconForType(UTTypeData);
 }
 
-void iconForAttachment(const String& fileExtension, const String& attachmentType, const String& title, const WebCore::FloatSize& size, float scale, CompletionHandler<void(RetainPtr<CGImageRef>&&)>&& completionHandler)
+void iconForAttachment(const String& fileExtension, const String& attachmentType, const String& title, const WebCore::FloatSize& size, float scale, IncludeDownloadVariant includeDownloadVariant, CompletionHandler<void(RetainPtr<CGImageRef>&& icon, RetainPtr<CGImageRef>&& downloadIcon)>&& completionHandler)
 {
 #if PLATFORM(MAC)
     // Don't show a generic icon when we know nothing about the attachment.
@@ -269,18 +271,36 @@ void iconForAttachment(const String& fileExtension, const String& attachmentType
     // FIXME: Directory attachments now get their file wrapper's icon and don't get here, so this may
     // be stale, and if not stale, it should probably be platform-agnostic?
     if (fileExtension.isNull() && attachmentType.isNull() && title.isNull())
-        return completionHandler(nullptr);
+        return completionHandler(nullptr, nullptr);
 #endif
 
-    dispatch_async(globalDispatchQueueSingleton(QOS_CLASS_USER_INITIATED, 0), makeBlockPtr([fileExtension = fileExtension.isolatedCopy(), attachmentType = attachmentType.isolatedCopy(), title = title.isolatedCopy(), size, scale, completionHandler = WTF::move(completionHandler)] mutable {
-        RetainPtr icon = iconForAttachmentAttributes(fileExtension, attachmentType, title);
-        RetainPtr descriptor = adoptNS([allocISImageDescriptorInstance() initWithSize:size scale:scale]);
+    auto iconImage = Box<RetainPtr<CGImageRef>>::create();
+    auto downloadIconImage = Box<RetainPtr<CGImageRef>>::create();
 
-        [icon getImageForImageDescriptor:descriptor completion:makeBlockPtr([completionHandler = WTF::move(completionHandler)](ISImage *image) mutable {
-            RunLoop::mainSingleton().dispatch([completionHandler = WTF::move(completionHandler), cgImage = RetainPtr { [image CGImage] }] mutable {
-                completionHandler(WTF::move(cgImage));
-            });
-        }).get()];
+    Ref aggregator = MainRunLoopCallbackAggregator::create([iconImage, downloadIconImage, completionHandler = WTF::move(completionHandler)] mutable {
+        completionHandler(WTF::move(*iconImage), WTF::move(*downloadIconImage));
+    });
+
+    dispatch_async(globalDispatchQueueSingleton(QOS_CLASS_USER_INITIATED, 0), makeBlockPtr([fileExtension = fileExtension.isolatedCopy(), attachmentType = attachmentType.isolatedCopy(), title = title.isolatedCopy(), size, scale, includeDownloadVariant, iconImage, downloadIconImage, aggregator = WTF::move(aggregator)] {
+        RetainPtr icon = iconForAttachmentAttributes(fileExtension, attachmentType, title);
+
+        auto requestImage = [&](ISImageDescriptor *descriptor, Box<RetainPtr<CGImageRef>> result) {
+            [icon getImageForImageDescriptor:descriptor completion:makeBlockPtr([result = WTF::move(result), aggregator](ISImage *image) {
+                RunLoop::mainSingleton().dispatch([result, aggregator, cgImage = RetainPtr { [image CGImage] }] mutable {
+                    *result = WTF::move(cgImage);
+                });
+            }).get()];
+        };
+
+        RetainPtr descriptor = adoptNS([allocISImageDescriptorInstance() initWithSize:size scale:scale]);
+        requestImage(descriptor, iconImage);
+
+        if (includeDownloadVariant == IncludeDownloadVariant::No || ![descriptor respondsToSelector:@selector(setDownloadVariant:)])
+            return;
+
+        RetainPtr downloadDescriptor = adoptNS([allocISImageDescriptorInstance() initWithSize:size scale:scale]);
+        [downloadDescriptor setDownloadVariant:YES];
+        requestImage(downloadDescriptor, downloadIconImage);
     }).get());
 }
 

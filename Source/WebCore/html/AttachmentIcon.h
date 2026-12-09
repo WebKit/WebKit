@@ -40,10 +40,12 @@ struct AttachmentIconRequest {
     String fileExtension;
     String title;
     FloatSize size;
+    bool includeDownloadVariant { false };
 };
 
 struct AttachmentIcon {
     RefPtr<NativeImage> icon;
+    RefPtr<NativeImage> downloadIcon;
     FloatSize size;
 };
 

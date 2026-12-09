@@ -43,7 +43,8 @@ RetainPtr<CocoaImage> iconForVideoFile(NSURL *file);
 RetainPtr<CocoaImage> iconForFiles(const Vector<String>& filenames);
 
 #if ENABLE(ATTACHMENT_ELEMENT)
-void iconForAttachment(const String& fileExtension, const String& attachmentType, const String& title, const WebCore::FloatSize&, float scale, CompletionHandler<void(RetainPtr<CGImageRef>&&)>&&);
+enum class IncludeDownloadVariant : bool { No, Yes };
+void iconForAttachment(const String& fileExtension, const String& attachmentType, const String& title, const WebCore::FloatSize&, float scale, IncludeDownloadVariant, CompletionHandler<void(RetainPtr<CGImageRef>&& icon, RetainPtr<CGImageRef>&& downloadIcon)>&&);
 #endif
 
 }

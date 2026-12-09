@@ -62,3 +62,8 @@ NS_HEADER_AUDIT_BEGIN(nullability, sendability)
 NS_HEADER_AUDIT_END(nullability, sendability)
 
 #endif // USE(APPLE_INTERNAL_SDK)
+
+// FIXME: Remove this once every supported SDK declares downloadVariant (rdar://191330869).
+@interface ISImageDescriptor (Staging_191330869)
+- (void)setDownloadVariant:(BOOL)downloadVariant;
+@end

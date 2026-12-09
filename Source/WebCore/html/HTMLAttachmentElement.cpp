@@ -196,6 +196,7 @@ DEFINE_STATIC_ATOM_STRING(attachmentBackgroundIdentifier, "attachment-background
 DEFINE_STATIC_ATOM_STRING(attachmentPreviewAreaIdentifier, "attachment-preview-area"_s)
 DEFINE_STATIC_ATOM_STRING(attachmentPlaceholderIdentifier, "attachment-placeholder"_s)
 DEFINE_STATIC_ATOM_STRING(attachmentIconIdentifier, "attachment-icon"_s)
+DEFINE_STATIC_ATOM_STRING(attachmentDownloadIconIdentifier, "attachment-download-icon"_s)
 DEFINE_STATIC_ATOM_STRING(attachmentProgressIdentifier, "attachment-progress"_s)
 DEFINE_STATIC_ATOM_STRING(attachmentProgressCSSProperty, "--progress"_s)
 DEFINE_STATIC_ATOM_STRING(attachmentInformationAreaIdentifier, "attachment-information-area"_s)
@@ -299,6 +300,8 @@ void HTMLAttachmentElement::ensureWideLayoutShadowTree(ShadowRoot& root)
         // The icon is wrapped twice so that the completion "pop" can run two scale transitions with different timing.
         Ref iconScale = createContainedElement<HTMLDivElement>(previewArea, attachmentIconScaleIdentifier());
         Ref iconPop = createContainedElement<HTMLDivElement>(iconScale, attachmentIconPopIdentifier());
+        lazyInitialize(m_downloadImageElement, createContainedElement<HTMLImageElement>(iconPop, attachmentDownloadIconIdentifier()));
+        m_downloadImageElement->setAttributeWithoutSynchronization(HTMLNames::aria_hiddenAttr, trueAtom());
         lazyInitialize(m_imageElement, createContainedElement<HTMLImageElement>(iconPop, attachmentIconIdentifier()));
     } else
         lazyInitialize(m_imageElement, createContainedElement<HTMLImageElement>(previewArea, attachmentIconIdentifier()));
@@ -984,8 +987,12 @@ bool HTMLAttachmentElement::updateImage(const AttachmentIcon& icon)
     if (!m_imageElement)
         return true;
 
+    RefPtr downloadImage = m_downloadImageElement;
+
     if (!icon.icon) {
         m_imageElement->removeAttribute(srcAttr);
+        if (downloadImage)
+            downloadImage->removeAttribute(srcAttr);
         return true;
     }
 
@@ -993,9 +1000,21 @@ bool HTMLAttachmentElement::updateImage(const AttachmentIcon& icon)
     if (iconData.isEmpty())
         return false;
 
-    dispatchEvent(Event::create(eventNames().loadeddataEvent, Event::CanBubble::No, Event::IsCancelable::No));
     Ref document = this->document();
-    m_imageElement->setAttributeWithoutSynchronization(srcAttr, AtomString { DOMURL::createObjectURL(document, Blob::create(document.ptr(), WTF::move(iconData), "image/png"_s)) });
+    auto createImageURL = [&document](Vector<uint8_t>&& data) {
+        return AtomString { DOMURL::createObjectURL(document, Blob::create(document.ptr(), WTF::move(data), "image/png"_s)) };
+    };
+
+    auto iconURL = createImageURL(WTF::move(iconData));
+
+    // Without a download icon (for example, if IconServices can't make one), show the icon itself during downloads.
+    if (downloadImage) {
+        auto downloadIconData = encodeData(icon.downloadIcon, "image/png"_s);
+        downloadImage->setAttributeWithoutSynchronization(srcAttr, downloadIconData.isEmpty() ? iconURL : createImageURL(WTF::move(downloadIconData)));
+    }
+
+    dispatchEvent(Event::create(eventNames().loadeddataEvent, Event::CanBubble::No, Event::IsCancelable::No));
+    m_imageElement->setAttributeWithoutSynchronization(srcAttr, iconURL);
     return true;
 }
 
@@ -1085,6 +1104,7 @@ void HTMLAttachmentElement::requestIcon(AttachmentElementClient& client, const F
         .fileExtension = WTF::move(fileExtension),
         .title = attachmentTitle(),
         .size = size,
+        .includeDownloadVariant = usesInlineProgress(),
     };
 
     auto requestID = ++m_latestIconRequestID;

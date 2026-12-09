@@ -152,6 +152,7 @@ private:
     AttachmentIcon m_icon;
 
     const RefPtr<HTMLImageElement> m_imageElement;
+    const RefPtr<HTMLImageElement> m_downloadImageElement;
     const RefPtr<HTMLElement> m_containerElement;
     const RefPtr<HTMLElement> m_placeholderElement;
     const RefPtr<HTMLElement> m_progressElement;

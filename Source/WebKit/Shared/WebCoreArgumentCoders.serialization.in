@@ -1366,10 +1366,12 @@ header: <WebCore/AttachmentIcon.h>
     String fileExtension;
     String title;
     WebCore::FloatSize size;
+    bool includeDownloadVariant;
 };
 
 struct WebCore::AttachmentIcon {
     RefPtr<WebCore::NativeImage> icon;
+    RefPtr<WebCore::NativeImage> downloadIcon;
     WebCore::FloatSize size;
 };
 

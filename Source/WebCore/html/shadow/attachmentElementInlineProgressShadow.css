@@ -176,10 +176,22 @@ div#attachment-icon-pop {
     transition: scale var(--settle);
 }
 
-img#attachment-icon {
+div#attachment-icon-pop {
+    isolation: isolate;
+}
+
+img#attachment-icon,
+img#attachment-download-icon {
     width: 100%;
     height: 100%;
     object-fit: contain;
+    mix-blend-mode: plus-lighter;
+    transition: opacity var(--settle);
+}
+
+div#attachment-container:not(.attachment-complete) img#attachment-icon,
+div#attachment-container.attachment-complete img#attachment-download-icon {
+    opacity: 0;
 }
 
 /* MARK: Progress ring */
@@ -464,6 +476,11 @@ div#attachment-container.attachment-complete div#attachment-icon-pop {
 div#attachment-container.attachment-complete div#attachment-icon-scale {
     scale: 0.85;
     transition: scale 0.7s var(--spring-pop) 0.12s;
+}
+
+div#attachment-container.attachment-complete img#attachment-icon,
+div#attachment-container.attachment-complete img#attachment-download-icon {
+    transition: opacity 0.245s ease-in-out 0.055s;
 }
 
 /* MARK: Keyframes */

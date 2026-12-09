@@ -700,13 +700,18 @@ static RefPtr<WebCore::NativeImage> convertPlatformImageToNativeImage(CocoaImage
 
 void WebPageProxy::iconForAttachment(const AttachmentIconRequest& request, CompletionHandler<void(AttachmentIcon&&)>&& completionHandler)
 {
-    WebKit::iconForAttachment(request.fileExtension, request.contentType, request.title, request.size, deviceScaleFactor(), [fittingSize = request.size, completionHandler = WTF::move(completionHandler)](RetainPtr<CGImageRef>&& cgImage) mutable {
+    auto includeDownloadVariant = request.includeDownloadVariant ? IncludeDownloadVariant::Yes : IncludeDownloadVariant::No;
+    WebKit::iconForAttachment(request.fileExtension, request.contentType, request.title, request.size, deviceScaleFactor(), includeDownloadVariant, [fittingSize = request.size, completionHandler = WTF::move(completionHandler)](RetainPtr<CGImageRef>&& cgImage, RetainPtr<CGImageRef>&& downloadCGImage) mutable {
         RefPtr image = NativeImage::create(WTF::move(cgImage));
         if (!image || image->size().isEmpty())
-            return completionHandler({ nullptr, fittingSize });
+            return completionHandler({ .size = fittingSize });
+
+        RefPtr downloadImage = NativeImage::create(WTF::move(downloadCGImage));
+        if (downloadImage && downloadImage->size().isEmpty())
+            downloadImage = nullptr;
 
         auto size = largestRectWithAspectRatioInsideRect(FloatSize(image->size()).aspectRatio(), { { }, fittingSize }).size();
-        completionHandler({ WTF::move(image), size });
+        completionHandler({ .icon = WTF::move(image), .downloadIcon = WTF::move(downloadImage), .size = size });
     });
 }
 

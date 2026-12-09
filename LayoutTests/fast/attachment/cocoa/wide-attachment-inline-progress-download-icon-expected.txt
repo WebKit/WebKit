@@ -1,0 +1,35 @@
+Tests that a wide-layout attachment with inline progress shows its download icon while showing progress, its icon otherwise, and cross-fades between them.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS icon.src.startsWith('blob:') is true
+PASS downloadIcon.src.startsWith('blob:') is true
+PASS getComputedStyle(icon).mixBlendMode is "plus-lighter"
+PASS getComputedStyle(downloadIcon).mixBlendMode is "plus-lighter"
+
+progress="0"
+PASS opacity(icon) is "0"
+PASS opacity(downloadIcon) is "1"
+
+progress="0.5"
+PASS opacity(icon) is "0"
+PASS opacity(downloadIcon) is "1"
+
+action and progress removed
+PASS opacity(icon) is "1"
+PASS opacity(downloadIcon) is "0"
+
+progress="0"
+PASS opacity(icon) is "0"
+PASS opacity(downloadIcon) is "1"
+
+progress removed, with transitions
+PASS transitions[0] is defined.
+PASS transitions[1] is defined.
+PASS opacity(icon) > 0 && opacity(icon) < 1 is true
+PASS Number(opacity(icon)) + Number(opacity(downloadIcon)) is within 0.0001 of 1
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
