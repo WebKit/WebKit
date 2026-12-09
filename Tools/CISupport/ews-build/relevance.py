@@ -395,6 +395,16 @@ WEBKITPY_TESTS = Relevance(include=[
     re.compile(rb'^Tools/Scripts/hooks/', re.IGNORECASE),  # prepare_commit_msg_unittest.py renders prepare-commit-msg
 ])
 
+# test-webkitperl runs the tests under Tools/Scripts/webkitperl against the Perl modules (any .pl or .pm file), loads
+# prepare-ChangeLog, run-leaks and filter-build-webkit as modules, and runs generate-platform-args and cross-toolchain-helper.
+WEBKITPERL_TESTS = Relevance(include=[
+    re.compile(rb'\.(pl|pm)$', re.IGNORECASE),
+    re.compile(rb'^Tools/Scripts/test-webkitperl$', re.IGNORECASE),
+    re.compile(rb'^Tools/Scripts/webkitperl/', re.IGNORECASE),
+    re.compile(rb'^Tools/Scripts/(prepare-ChangeLog|run-leaks|filter-build-webkit|cross-toolchain-helper)$', re.IGNORECASE),
+    re.compile(rb'^Source/WTF/Scripts/generate-platform-args$', re.IGNORECASE),
+])
+
 # Safer CPP runs `make analyze` on WebKit.xcworkspace, which builds these projects, and compares what the
 # analyzer finds in them with their SaferCPPExpectations.
 SAFER_CPP_PROJECTS = rb'(?:bmalloc|JavaScriptCore|WebCore|WebGPU|WebKit|WebKitLegacy|WTF)'
