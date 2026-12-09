@@ -94,9 +94,9 @@ bool Process::attach()
     }
 
     if (kill(m_pid, 0) && errno == ESRCH)
-        Error::report("No process with PID %d", static_cast<int>(m_pid));
+        CORPSE_REPORT("No process with PID %d", static_cast<int>(m_pid));
     else {
-        Error::report("Could not attach to PID %u: %s (0x%x) -- may need to run as root "
+        CORPSE_REPORT("Could not attach to PID %u: %s (0x%x) -- may need to run as root "
             "or add the appropriate debugger entitlement",
             static_cast<unsigned>(m_pid), mach_error_string(kr), kr);
     }

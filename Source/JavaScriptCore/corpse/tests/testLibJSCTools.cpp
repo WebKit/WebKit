@@ -31,6 +31,7 @@
 
 #include "CorpseAddressTest.h"
 #include "CorpseByteParserTest.h"
+#include "CorpseDiagnosticsTest.h"
 #include "CorpseExportsTrieTest.h"
 #include "CorpseMemoryTest.h"
 #include "CorpseProcessTest.h"
@@ -59,6 +60,7 @@ void printUsage()
 {
     dataLogLn("Usage: testLibJSCTools [--verbose] [<suite filter>]");
     dataLogLn("       testLibJSCTools --fuzz-trie [<seed> [<iterations>]]");
+    dataLogLn("       testLibJSCTools --target <JSCToolsTest::Target value>");
     dataLogLn("");
     dataLogLn("  Runs the tests for libJavaScriptCoreTools. With a filter, only the");
     dataLogLn("  suites whose name contains it run.");
@@ -96,6 +98,20 @@ int main(int argc, char** argv)
             JSCToolsTest::verbose = true;
             continue;
         }
+        if (argument == "--target") {
+            if (index + 1 >= arguments.size()) {
+                dataLogLn("--target needs the value of a target");
+                printUsage();
+                return 1;
+            }
+            auto target = WTF::parseInteger<std::underlying_type_t<JSCToolsTest::Target>>(StringView::fromLatin1(arguments[index + 1]));
+            if (!target) {
+                dataLogLn("--target needs the value of a target");
+                printUsage();
+                return 1;
+            }
+            return JSCToolsTest::runTarget(static_cast<JSCToolsTest::Target>(*target));
+        }
         if (argument == "--fuzz-trie") {
             fuzzOnly = true;
             if (index + 1 < arguments.size() && parseUint64(arguments[index + 1], fuzzSeed)) {
@@ -128,6 +144,7 @@ int main(int argc, char** argv)
         JSCToolsTest::testMemory();
         JSCToolsTest::testThreads();
         JSCToolsTest::testSymbol();
+        JSCToolsTest::testDiagnostics();
     }
 
     dataLogLn("Ran ", JSCToolsTest::assertionsRun, " assertions, ",

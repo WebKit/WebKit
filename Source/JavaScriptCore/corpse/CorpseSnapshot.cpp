@@ -46,7 +46,7 @@ unsigned Snapshot::s_nextId = 1;
 static TaskHandle takeSnapshot(Process* process)
 {
     if (!process || !process->isAttached()) {
-        Error::report("Could not snapshot: No process attached");
+        CORPSE_REPORT("Could not snapshot: No process attached");
         return { };
     }
 
@@ -56,10 +56,10 @@ static TaskHandle takeSnapshot(Process* process)
         return TaskHandle::adopt(corpsePort);
 
     if (!process->holdsLiveTask()) {
-        Error::report("Could not snapshot PID %d: the process has terminated",
+        CORPSE_REPORT("Could not snapshot PID %d: the process has terminated",
             static_cast<int>(process->pid()));
     } else {
-        Error::report("Could not snapshot PID %d: %s (0x%x)",
+        CORPSE_REPORT("Could not snapshot PID %d: %s (0x%x)",
             static_cast<int>(process->pid()), mach_error_string(kr), kr);
     }
     return { };
