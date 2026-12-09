@@ -63,6 +63,8 @@ class ImageWgpu : public ImageImpl
     ~ImageWgpu() override;
     egl::Error initialize(const egl::Display *display) override;
 
+    // Called when `sibling` stops using the image. A source gives the image the ownership of its
+    // image. A target records the updates staged for the image.
     angle::Result orphan(const gl::Context *context, egl::ImageSibling *sibling) override;
 
     webgpu::ImageHelper *getImage() const { return mImage; }

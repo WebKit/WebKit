@@ -29,7 +29,6 @@ RenderbufferWgpu::~RenderbufferWgpu() {}
 
 void RenderbufferWgpu::onDestroy(const gl::Context *context)
 {
-    (void)recordSharedImageUpdates(context);
     setImageHelper(nullptr, true);
 }
 
@@ -54,7 +53,6 @@ angle::Result RenderbufferWgpu::setStorageMultisample(const gl::Context *context
     // An EGLImage target, or a source whose image the EGLImage kept, gets an image of its own.
     if (mImage == nullptr || !mOwnsImage)
     {
-        ANGLE_TRY(recordSharedImageUpdates(context));
         setImageHelper(new webgpu::ImageHelper(), true);
     }
 
@@ -94,7 +92,6 @@ angle::Result RenderbufferWgpu::setStorageEGLImageTarget(const gl::Context *cont
                                                          egl::Image *image)
 {
     ImageWgpu *imageWgpu = webgpu::GetImpl(image);
-    ANGLE_TRY(recordSharedImageUpdates(context));
     setImageHelper(imageWgpu->getImage(), false);
     ASSERT(mImage->isInitialized());
 
@@ -141,15 +138,6 @@ void RenderbufferWgpu::releaseOwnershipOfImage(const gl::Context *context)
     // respecification that orphaned the EGLImage defines.
     mOwnsImage = false;
     setImageHelper(new webgpu::ImageHelper(), true);
-}
-
-angle::Result RenderbufferWgpu::recordSharedImageUpdates(const gl::Context *context)
-{
-    if (mOwnsImage || mImage == nullptr || !mImage->isInitialized() || context == nullptr)
-    {
-        return angle::Result::Continue;
-    }
-    return mImage->flushStagedUpdates(webgpu::GetImpl(context));
 }
 
 void RenderbufferWgpu::onSubjectStateChange(angle::SubjectIndex index,

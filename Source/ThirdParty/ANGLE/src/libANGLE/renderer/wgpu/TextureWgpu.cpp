@@ -160,7 +160,6 @@ TextureWgpu::~TextureWgpu() {}
 
 void TextureWgpu::onDestroy(const gl::Context *context)
 {
-    (void)recordSharedImageUpdates(context);
     setImageHelper(nullptr, true);
 }
 
@@ -601,7 +600,6 @@ angle::Result TextureWgpu::setStorage(const gl::Context *context,
     // updates staged for it.
     if (mImage == nullptr || !mOwnsImage)
     {
-        ANGLE_TRY(recordSharedImageUpdates(context));
         setImageHelper(new webgpu::ImageHelper(), true);
     }
     else
@@ -652,7 +650,6 @@ angle::Result TextureWgpu::setEGLImageTarget(const gl::Context *context,
                                              egl::Image *image)
 {
     ImageWgpu *imageWgpu = webgpu::GetImpl(image);
-    ANGLE_TRY(recordSharedImageUpdates(context));
     setImageHelper(imageWgpu->getImage(), false);
     ASSERT(mImage->isInitialized());
 
@@ -838,15 +835,6 @@ void TextureWgpu::releaseOwnershipOfImage(const gl::Context *context)
     setImageHelper(new webgpu::ImageHelper(), true);
 }
 
-angle::Result TextureWgpu::recordSharedImageUpdates(const gl::Context *context)
-{
-    if (mOwnsImage || mImage == nullptr || !mImage->isInitialized() || context == nullptr)
-    {
-        return angle::Result::Continue;
-    }
-    return mImage->flushStagedUpdates(webgpu::GetImpl(context));
-}
-
 angle::Result TextureWgpu::setImageImpl(const gl::Context *context,
                                         GLenum internalFormat,
                                         GLenum type,
@@ -1002,7 +990,6 @@ angle::Result TextureWgpu::redefineLevel(const gl::Context *context,
     }
     else
     {
-        ANGLE_TRY(recordSharedImageUpdates(context));
         setImageHelper(new webgpu::ImageHelper, true);
     }
 

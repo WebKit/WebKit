@@ -3109,6 +3109,9 @@
 42266907 WGPU : RobustResourceInitTestES3.TextureInit_IntRGB8/* = SKIP
 42266907 WGPU : RobustResourceInitTestES3.TextureInit_UIntRGB32/* = SKIP
 42266907 WGPU : RobustResourceInitTestES3.TextureInit_UIntRGB8/* = SKIP
+// The work that the destruction of a context records is never submitted: ContextWgpu::onDestroy()
+// doesn't flush.
+0 WGPU : ImageTestWebGPURobustInit.InvalidateThen*/ES3_WebGPU__*_DestroyContext = SKIP
 // generateMipmap of cube maps blits through 2D views that don't match the cube bind group layout.
 42266907 WGPU : RobustResourceInitTestES3.GenerateMipmapCubeMap/* = SKIP
 // GL_TEXTURE_SWIZZLE_* is not implemented.

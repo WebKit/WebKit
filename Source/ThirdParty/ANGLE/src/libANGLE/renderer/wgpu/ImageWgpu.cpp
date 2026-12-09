@@ -203,9 +203,19 @@ angle::Result ImageWgpu::orphan(const gl::Context *context, egl::ImageSibling *s
         }
 
         mOwnsImage = true;
+        return angle::Result::Continue;
     }
 
-    return angle::Result::Continue;
+    // A target stops using the image: it is bound to another image, respecified or deleted. The
+    // image may have no sibling left that uses it in GL, and it is read outside of GL, such as an
+    // EGLImage of a WebGPU texture. Record the updates that the target staged for the image, such
+    // as robust resource initialization clears, so that they come before the work that is
+    // submitted next.
+    if (context == nullptr || mImage == nullptr || !mImage->isInitialized())
+    {
+        return angle::Result::Continue;
+    }
+    return mImage->flushStagedUpdates(webgpu::GetImpl(context));
 }
 
 }  // namespace rx
