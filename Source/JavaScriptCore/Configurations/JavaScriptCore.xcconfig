@@ -90,7 +90,7 @@ SWIFT_OBJC_INTEROP_MODE_YES = objcxx;
 
 // JavaScriptCore exports libWTF.a's Swift symbols, so its Swift TBD has to include them for InstallAPI.
 OTHER_SWIFT_FLAGS = $(inherited) $(WK_OTHER_SWIFT_FLAGS_WK_HAS_VALID_JSC_PRIVATE_MODULE_$(JSC_SUPPORTS_SWIFT)) $(WK_SWIFT_PGO_USE_FLAGS) $(WK_SWIFT_PGO_GEN_FLAGS);
-WK_OTHER_SWIFT_FLAGS_WK_HAS_VALID_JSC_PRIVATE_MODULE_YES = -Xcc -std=c++2b -Xfrontend -embed-tbd-for-module -Xfrontend wtf;
+WK_OTHER_SWIFT_FLAGS_WK_HAS_VALID_JSC_PRIVATE_MODULE_YES = -Xcc -std=c++2b -Xfrontend -embed-tbd-for-module -Xfrontend wtf @$(BUILT_PRODUCTS_DIR)/DerivedSources/JavaScriptCore/swift-tba-availability-macros.resp;
 
 // WTF's Swift module is in the build products' or SDK's library Swift folder (see WTF.xcconfig).
 SWIFT_INCLUDE_PATHS = $(inherited) $(BUILT_PRODUCTS_DIR)/swift $(WK_PRIVATE_SDK_DIR)$(WK_ALTERNATE_WEBKIT_SDK_PATH)$(WK_LIBRARY_INSTALL_PATH)/swift;

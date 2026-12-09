@@ -56,6 +56,7 @@
 			buildPhases = (
 				DDE99311278D088800F60D26 /* Product Dependencies */,
 				DD190BB72E1C480200BE3ECA /* Generate <wtf/Platform.h> args */,
+				4A5C7E432FE1A00100C0FFEE /* Generate Swift TBA availability macros */,
 				65FB3F6509D11E9100F49DEB /* Generate Derived Sources */,
 				DDFE17010000000000000001 /* Generate Header Postprocess Config */,
 			);
@@ -14117,6 +14118,26 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
 			shellScript = "\"${SCRIPT_INPUT_FILE_0}\"\n";
+		};
+		4A5C7E432FE1A00100C0FFEE /* Generate Swift TBA availability macros */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(WTF_BUILD_SCRIPTS_DIR)/generate-swift-availability-macros",
+			);
+			name = "Generate Swift TBA availability macros";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(BUILT_PRODUCTS_DIR)/DerivedSources/JavaScriptCore/swift-tba-availability-macros.resp",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "if [ \"${ACTION}\" != installhdrs ]\nthen \"${SCRIPT_INPUT_FILE_0}\"\nfi\n";
 		};
 		DD9C4CC52A05D4FB00D52E2E /* Fix up SDKROOT path in TAPI filelists (install only) */ = {
 			isa = PBXShellScriptBuildPhase;

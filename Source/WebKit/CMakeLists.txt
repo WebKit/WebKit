@@ -1638,7 +1638,7 @@ endif ()
 if (SWIFT_REQUIRED)
     if (WEBKIT_PLATFORM_MAC)
         WEBKIT_ADD_SWIFT_PREWARM(WebKit SwiftPrewarmMac.swift
-            RESPONSE_FILES "${CMAKE_CURRENT_BINARY_DIR}/WebKit.platform-swift-args.resp" "${_swift_tba_resp}")
+            RESPONSE_FILES "${CMAKE_CURRENT_BINARY_DIR}/WebKit.platform-swift-args.resp" "${CMAKE_CURRENT_BINARY_DIR}/WebKit.swift-tba-availability-macros.resp")
         # _WebKit_SwiftUI has no C++ interop either, so it shares WebKitSwift's modules.
         WEBKIT_ADD_SWIFT_PREWARM(WebKitSwift SwiftPrewarmObjCMac.swift
             RESPONSE_FILES "${CMAKE_CURRENT_BINARY_DIR}/WebKit.platform-swift-args.resp")
@@ -1649,9 +1649,9 @@ if (SWIFT_REQUIRED)
         WEBKIT_ORDER_SWIFT_COMPILE_AFTER(SwiftPrewarmObjCMac PAL)
     elseif (WEBKIT_SDK_IS_IOS_FAMILY AND NOT WEBKIT_SDK_IS_MACCATALYST)
         WEBKIT_ADD_SWIFT_PREWARM(WebKit SwiftPrewarmIOS.swift
-            RESPONSE_FILES "${CMAKE_CURRENT_BINARY_DIR}/WebKit.platform-swift-args.resp" "${_swift_tba_resp}")
+            RESPONSE_FILES "${CMAKE_CURRENT_BINARY_DIR}/WebKit.platform-swift-args.resp" "${CMAKE_CURRENT_BINARY_DIR}/WebKit.swift-tba-availability-macros.resp")
         WEBKIT_ADD_SWIFT_PREWARM(WebKitSwift SwiftPrewarmObjCIOS.swift
-            RESPONSE_FILES "${CMAKE_CURRENT_BINARY_DIR}/WebKit.platform-swift-args.resp" "${_swift_tba_resp}")
+            RESPONSE_FILES "${CMAKE_CURRENT_BINARY_DIR}/WebKit.platform-swift-args.resp" "${CMAKE_CURRENT_BINARY_DIR}/WebKitSwift.swift-tba-availability-macros.resp")
         add_dependencies(_WebKit_SwiftUI SwiftPrewarmObjCIOS)
         WEBKIT_ORDER_SWIFT_COMPILE_AFTER(SwiftPrewarmObjCIOS PAL)
     endif ()

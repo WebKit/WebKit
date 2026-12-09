@@ -1911,6 +1911,57 @@ function(_webkit_generate_platform_swift_args _target _resp_path)
     )
 endfunction()
 
+# Generates a swiftc @-response file defining WebKit's custom Swift @available
+# macros (TBA, anyAppleOSAndDownlevels, etc.) and adds it to ${_target}.
+function(webkit_target_add_swift_availability_macros _target)
+    set(_resp_path "${CMAKE_CURRENT_BINARY_DIR}/${_target}.swift-tba-availability-macros.resp")
+    # Only the deployment target of the platform being built for is known; the
+    # script treats 9999 as the placeholder for the others. Mac Catalyst deploys to
+    # an iOS version, like iOS does.
+    if (WEBKIT_PLATFORM_MAC)
+        set(_target_platform MACOSX)
+    elseif (WEBKIT_SDK_IS_TVOS)
+        set(_target_platform TVOS)
+    elseif (WEBKIT_SDK_IS_WATCHOS)
+        set(_target_platform WATCHOS)
+    elseif (WEBKIT_SDK_IS_XROS)
+        set(_target_platform XROS)
+    else ()
+        set(_target_platform IPHONEOS)
+    endif ()
+    set(_env
+        PLATFORM_NAME=${WEBKIT_SDK_NAME}
+        WK_PLATFORM_NAME=${WK_PLATFORM_NAME}
+        LLVM_TARGET_TRIPLE_OS_VERSION=${WEBKIT_SDK_MODULE_OS}${CMAKE_OSX_DEPLOYMENT_TARGET}
+    )
+    foreach (_platform IN ITEMS MACOSX IPHONEOS TVOS WATCHOS XROS)
+        if (_platform STREQUAL _target_platform)
+            list(APPEND _env ${_platform}_DEPLOYMENT_TARGET=${CMAKE_OSX_DEPLOYMENT_TARGET})
+        else ()
+            list(APPEND _env ${_platform}_DEPLOYMENT_TARGET=9999)
+        endif ()
+    endforeach ()
+
+    set(_script "${WTF_SCRIPTS_DIR}/generate-swift-availability-macros")
+    add_custom_command(
+        OUTPUT "${_resp_path}"
+        COMMAND ${CMAKE_COMMAND} -E env
+            ${_env}
+            BUILT_PRODUCTS_DIR=${CMAKE_BINARY_DIR}
+            SDKROOT=${CMAKE_OSX_SYSROOT}
+            SCRIPT_OUTPUT_FILE_0=${_resp_path}
+            WK_LIBRARY_HEADERS_FOLDER_PATH=/usr/local/include
+            WK_WEBKITADDITIONS_HEADERS_FOLDER_PATH=${CMAKE_OSX_SYSROOT}/usr/local/include/WebKitAdditions
+            bash "${_script}"
+        DEPENDS "${_script}" WTF_CopySwiftAvailabilityMacrosScript
+        COMMENT "Generating ${_target} Swift availability macros"
+        VERBATIM
+    )
+    add_custom_target(${_target}_SwiftAvailabilityMacros DEPENDS "${_resp_path}")
+    add_dependencies(${_target} ${_target}_SwiftAvailabilityMacros)
+    webkit_target_add_swift_options(${_target} "@${_resp_path}")
+endfunction()
+
 function(_webkit_setup_swift_header_deps _target _stamp _header _resp)
     # Discover _CopyHeaders/_CopyPrivateHeaders/_CopyModules targets for this target
     # and its direct framework dependencies. Called via cmake_language(DEFER CALL ...)

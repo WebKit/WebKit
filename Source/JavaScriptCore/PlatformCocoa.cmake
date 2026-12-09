@@ -359,6 +359,7 @@ if (SWIFT_REQUIRED)
         "-library-level api"
         -DJSC_SUPPORTS_SWIFT
     )
+    webkit_target_add_swift_availability_macros(JavaScriptCore)
 
     # Swift imports the underlying JavaScriptCore Clang module from the build directory.
     add_dependencies(JavaScriptCore JavaScriptCore_CopyHeaders)

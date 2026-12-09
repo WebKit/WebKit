@@ -637,6 +637,7 @@
 		DD4901EA27B4748A00D7E50D /* WindowsExtras.h in Headers */ = {isa = PBXBuildFile; fileRef = DD4901E327B4748A00D7E50D /* WindowsExtras.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DD4901EB27B4748A00D7E50D /* ParallelJobsOpenMP.h in Headers */ = {isa = PBXBuildFile; fileRef = DD4901E427B4748A00D7E50D /* ParallelJobsOpenMP.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DD5697C72DC0511900050321 /* generate-platform-args in Headers */ = {isa = PBXBuildFile; fileRef = DD9C67FB2D70243000D4BEC7 /* generate-platform-args */; settings = {ATTRIBUTES = (Private, ); }; };
+		4A5C7E422FE1A00100C0FFEE /* generate-swift-availability-macros in Headers */ = {isa = PBXBuildFile; fileRef = 4A5C7E412FE1A00100C0FFEE /* generate-swift-availability-macros */; settings = {ATTRIBUTES = (Private, ); }; };
 		DD725ECA2D8A443E00E72544 /* audit-spi-if-needed.sh in Headers */ = {isa = PBXBuildFile; fileRef = DD725EC92D8A442900E72544 /* audit-spi-if-needed.sh */; settings = {ATTRIBUTES = (Private, ); }; };
 		DDA35E4A29CA9B68006C1018 /* PlatformEnablePlayStation.h in Headers */ = {isa = PBXBuildFile; fileRef = DD4901E127B4748A00D7E50D /* PlatformEnablePlayStation.h */; };
 		DDE7455F2F731DBA008013AB /* generate-unified-source-bundles.py in Headers */ = {isa = PBXBuildFile; fileRef = DDE7455D2F731D80008013AB /* generate-unified-source-bundles.py */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -1846,6 +1847,7 @@
 		DD4901ED27B474D900D7E50D /* NullTextBreakIterator.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = NullTextBreakIterator.h; sourceTree = "<group>"; };
 		DD725EC92D8A442900E72544 /* audit-spi-if-needed.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = "audit-spi-if-needed.sh"; sourceTree = "<group>"; };
 		DD9C67FB2D70243000D4BEC7 /* generate-platform-args */ = {isa = PBXFileReference; explicitFileType = text.script.python; path = "generate-platform-args"; sourceTree = "<group>"; };
+		4A5C7E412FE1A00100C0FFEE /* generate-swift-availability-macros */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = "generate-swift-availability-macros"; sourceTree = "<group>"; };
 		DDBF3D852EE23C2400F32872 /* check-ccache-compilation-caching.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = "check-ccache-compilation-caching.sh"; sourceTree = "<group>"; };
 		DDD8BAC227B347C400C109E0 /* translit.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = translit.h; sourceTree = "<group>"; };
 		DDD8BAC327B347C400C109E0 /* ustdio.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ustdio.h; sourceTree = "<group>"; };
@@ -3145,6 +3147,7 @@
 			isa = PBXGroup;
 			children = (
 				DD9C67FB2D70243000D4BEC7 /* generate-platform-args */,
+				4A5C7E412FE1A00100C0FFEE /* generate-swift-availability-macros */,
 				0705994B2EE6497300BF2459 /* modules-verifier */,
 				DD3DCA0027A4E176007E5B61 /* Preferences */,
 				DD725EC92D8A442900E72544 /* audit-spi-if-needed.sh */,
@@ -3723,6 +3726,7 @@
 				FEC26BF3289DBBD300639A59 /* FunctionPtr.h in Headers */,
 				DD3DC94E27A4BF8E007E5B61 /* FunctionTraits.h in Headers */,
 				DD5697C72DC0511900050321 /* generate-platform-args in Headers */,
+				4A5C7E422FE1A00100C0FFEE /* generate-swift-availability-macros in Headers */,
 				07F5EA6F2EE8A7630085B185 /* generate-tapi-filelist.py in Headers */,
 				DDE7455F2F731DBA008013AB /* generate-unified-source-bundles.py in Headers */,
 				07F5EA702EE8A7660085B185 /* GenerateModuleVerifierInputsTask.py in Headers */,

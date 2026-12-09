@@ -989,65 +989,8 @@ webkit_target_add_swift_options(WebKitSwift
 )
 webkit_target_add_swift_objc_importer_options(WebKitSwift "${CMAKE_CURRENT_BINARY_DIR}/WebKit.platform-swift-args.resp")
 
-# WebKit's custom Swift @available macros, as a response file.
-set(_swift_tba_resp "${CMAKE_CURRENT_BINARY_DIR}/swift-tba-availability-macros.resp")
-# Only the deployment target of the platform being built for is known; the
-# script treats 9999 as the placeholder for the others. Mac Catalyst deploys to
-# an iOS version, like iOS does.
-if (WEBKIT_PLATFORM_MAC)
-    set(_swift_tba_target_platform MACOSX)
-elseif (WEBKIT_SDK_IS_TVOS)
-    set(_swift_tba_target_platform TVOS)
-elseif (WEBKIT_SDK_IS_WATCHOS)
-    set(_swift_tba_target_platform WATCHOS)
-elseif (WEBKIT_SDK_IS_XROS)
-    set(_swift_tba_target_platform XROS)
-else ()
-    set(_swift_tba_target_platform IPHONEOS)
-endif ()
-set(_swift_tba_env
-    PLATFORM_NAME=${WEBKIT_SDK_NAME}
-    WK_PLATFORM_NAME=${WK_PLATFORM_NAME}
-    LLVM_TARGET_TRIPLE_OS_VERSION=${WEBKIT_SDK_MODULE_OS}${CMAKE_OSX_DEPLOYMENT_TARGET}
-)
-foreach (_swift_tba_platform IN ITEMS MACOSX IPHONEOS TVOS WATCHOS XROS)
-    if (_swift_tba_platform STREQUAL _swift_tba_target_platform)
-        list(APPEND _swift_tba_env ${_swift_tba_platform}_DEPLOYMENT_TARGET=${CMAKE_OSX_DEPLOYMENT_TARGET})
-    else ()
-        list(APPEND _swift_tba_env ${_swift_tba_platform}_DEPLOYMENT_TARGET=9999)
-    endif ()
-endforeach ()
-unset(_swift_tba_platform)
-unset(_swift_tba_target_platform)
-execute_process(
-    COMMAND ${CMAKE_COMMAND} -E env
-        ${_swift_tba_env}
-        BUILT_PRODUCTS_DIR=${CMAKE_BINARY_DIR}
-        SDKROOT=${CMAKE_OSX_SYSROOT}
-        SCRIPT_OUTPUT_FILE_0=${_swift_tba_resp}.tmp
-        WK_LIBRARY_HEADERS_FOLDER_PATH=/usr/local/include
-        WK_WEBKITADDITIONS_HEADERS_FOLDER_PATH=${CMAKE_OSX_SYSROOT}/usr/local/include/WebKitAdditions
-        bash ${WEBKIT_DIR}/Scripts/generate-swift-availability-macros
-    RESULT_VARIABLE _swift_tba_resp_result
-    OUTPUT_VARIABLE _swift_tba_resp_stdout
-    ERROR_VARIABLE _swift_tba_resp_stderr)
-if (NOT _swift_tba_resp_result EQUAL 0 OR NOT EXISTS "${_swift_tba_resp}.tmp")
-    message(FATAL_ERROR "generate-swift-availability-macros failed (exit ${_swift_tba_resp_result}).\nstdout:\n${_swift_tba_resp_stdout}\nstderr:\n${_swift_tba_resp_stderr}")
-endif ()
-# Avoid bumping the timestamp on unchanged reconfigures.
-file(READ "${_swift_tba_resp}.tmp" _availability_flags)
-file(CONFIGURE OUTPUT "${_swift_tba_resp}" CONTENT "@_availability_flags@" @ONLY)
-file(REMOVE "${_swift_tba_resp}.tmp")
-unset(_availability_flags)
-unset(_swift_tba_env)
-unset(_swift_tba_resp_stdout)
-unset(_swift_tba_resp_stderr)
-unset(_swift_tba_resp_result)
-
 if (WEBKIT_SDK_IS_IOS_FAMILY)
-    webkit_target_add_swift_options(WebKitSwift
-        "@${_swift_tba_resp}"
-    )
+    webkit_target_add_swift_availability_macros(WebKitSwift)
 endif ()
 
 target_compile_options(WebKitSwift PRIVATE
@@ -1631,7 +1574,6 @@ webkit_target_add_swift_options(WebKit
     # -fmodule-name=WebKit (that contradicts the loaded modulemap and feeds
     # clang module-loader cycles in the Swift dep scan).
     "-Xcc -fmodule-map-file=${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/WebKit.framework/Modules/module.private.modulemap"
-    "@${_swift_tba_resp}"
     -I${WEBKIT_DIR}/Platform/spi/Cocoa
     -I${WEBKIT_DIR}/Platform/spi/Cocoa/Modules
     -I${WEBKIT_DIR}/Platform/spi/ios
@@ -1647,6 +1589,7 @@ webkit_target_add_swift_options(WebKit
     # WebKit_Private is loaded, and the declaration stays hidden.
     "-Xcc -I${WEBKIT_DIR}/UIProcess/API/Cocoa"
 )
+webkit_target_add_swift_availability_macros(WebKit)
 
 webkit_target_add_swift_options(WebKit
     -enable-library-evolution
@@ -2560,7 +2503,7 @@ target_compile_options(WebKit PRIVATE
         "$<$<COMPILE_LANGUAGE:Swift>:SHELL:-emit-private-module-interface-path ${CMAKE_BINARY_DIR}/Source/WebKit/WebKit.private.swiftinterface>"
 )
 
-webkit_target_add_swift_options(WebKit "@${_swift_tba_resp}")
+webkit_target_add_swift_availability_macros(WebKit)
 
 add_custom_command(
     OUTPUT ${_log_messages_generated}
