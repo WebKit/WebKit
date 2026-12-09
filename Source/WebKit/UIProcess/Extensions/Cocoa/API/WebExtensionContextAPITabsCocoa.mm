@@ -337,7 +337,8 @@ void WebExtensionContext::tabsQuery(WebPageProxyIdentifier webPageProxyIdentifie
         for (Ref tab : window->tabs()) {
             if (tab->matches(queryParameters, WebExtensionTab::AssumeWindowMatches::Yes, webPageProxyIdentifier)) {
                 matchedTabs.append(tab);
-                tabURLs.append(tab->url());
+                if (needsPermission(tab->url(), tab.ptr()))
+                    tabURLs.append(tab->url());
             }
         }
     }

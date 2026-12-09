@@ -1325,6 +1325,59 @@ struct WKWebExtensionAPITabsTests {
     }
 
     @Test
+    func queryWithActiveTabGrant() async throws {
+        var server = try HTTPServer(protocol: .http) {
+            Route("/", headerFields: ["Content-Type": "text/html"]) {
+                ""
+            }
+        }
+
+        let backgroundScript = """
+            browser.test.onMessage.addListener(async (message) => {
+              const tabs = await browser.tabs.query({ windowId: browser.windows.WINDOW_ID_CURRENT })
+
+              browser.test.assertEq(tabs.length, 1, 'There should be 1 tab in the current window')
+              browser.test.assertTrue(tabs[0].url.startsWith('http://localhost'), 'The tab with the activeTab grant should include its URL')
+
+              browser.test.notifyPass()
+            })
+
+            browser.test.sendMessage('Ready')
+            """
+
+        var manifest = tabsManifest
+        manifest["permissions"] = ["tabs", "activeTab"]
+
+        try await server.run { configuration in
+            let manager = try loadWebExtension(manifest: manifest, resources: ["background.js": backgroundScript])
+            try await manager.waitForTestMessage("Ready")
+
+            let context = try requireNonNil(manager.context)
+            context.setPermissionStatus(.grantedExplicitly, for: .tabs)
+
+            var requestedURLSets: [Set<URL>] = []
+            manager.internalDelegate.promptForPermissionToAccessURLs = { _, requestedURLs, completionHandler in
+                requestedURLSets.append(requestedURLs)
+                DispatchQueue.main.async {
+                    completionHandler([], nil)
+                }
+            }
+
+            let grantedTab = try requireNonNil(manager.defaultTab)
+
+            try await requireNonNil(grantedTab.webView).loadAndWait(URLRequest(url: configuration.localhostAddress))
+
+            context.userGesturePerformed(in: grantedTab)
+
+            manager.sendTestMessage("Query")
+            try await manager.run()
+
+            // The tab's activeTab grant already covers its URL, so no permission prompt should appear.
+            expectTrue(requestedURLSets.isEmpty)
+        }
+    }
+
+    @Test
     func queryWithCurrentWindow() async throws {
         let backgroundScript = """
             const tabs = await browser.tabs.query({ windowId: browser.windows.WINDOW_ID_CURRENT })
