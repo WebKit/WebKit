@@ -35,6 +35,7 @@
 #                                              (e.g. progressions in individual tests)
 
 # Filter issues
+imported/w3c/web-platform-tests/css/filter-effects/fecolormatrix-display-p3.html [ ImageOnlyFailure ]
 svg/batik/text/smallFonts.svg                                                    [ ImageOnlyFailure ]
 svg/batik/text/textFeatures.svg                                                  [ ImageOnlyFailure ]
 svg/crash-svg-filter-empty-viewport.svg                                          [ Failure ]
@@ -49,6 +50,14 @@ svg/filters/svg-gaussianblur-edgeMode-duplicate.svg                             
 # Pattern problems
 svg/custom/pattern-content-inheritance-cycle.svg             [ ImageOnlyFailure ]
 svg/transforms/transformed-text-decoration-fill-pattern.html [ ImageOnlyFailure ]
+
+# drawElementImage() draws no SVG pattern, mask or feImage content, not even same-origin content
+imported/w3c/web-platform-tests/html/canvas/element/manual/draw-element-image/privacy/svg/svg-mask-filter.tentative.https.sub.html                             [ Failure ]
+imported/w3c/web-platform-tests/html/canvas/element/manual/draw-element-image/privacy/svg/svg-mask-nested-filter.tentative.https.sub.html                      [ Failure ]
+imported/w3c/web-platform-tests/html/canvas/element/manual/draw-element-image/privacy/svg/svg-pattern-cross-origin-image.tentative.https.sub.html              [ Failure ]
+imported/w3c/web-platform-tests/html/canvas/element/manual/draw-element-image/privacy/svg/svg-pattern-filter-transformed-text.tentative.https.sub.html         [ Failure ]
+imported/w3c/web-platform-tests/html/canvas/element/manual/draw-element-image/privacy/svg/svg-pattern-with-feImage-cross-origin-image.tentative.https.sub.html [ Failure ]
+imported/w3c/web-platform-tests/html/canvas/element/manual/draw-element-image/privacy/svg/svg-pattern-with-feImage-transformed-text.tentative.https.sub.html   [ Failure ]
 
 # Failing WPT reftests
 imported/w3c/web-platform-tests/svg/painting/marker-009.svg                                            [ ImageOnlyFailure ]
@@ -75,6 +84,7 @@ fast/multicol/crash-when-spanner-candidate-is-out-of-flow.html                  
 fast/multicol/state-propagation-over-out-of-flow-boundary.html                                                                                                 [ Failure ]
 fast/scrolling/mac/scrollbars/scrollbars-controller-type.html                                                                                                  [ Failure ]
 fast/scrolling/mac/scrollbars/svg-foreign-object-overlay-scrollbar-hovered.html                                                                                [ Timeout ]
+fast/text-extraction/debug-text-extraction-click-image-under-overlay.html                                                                                      [ Failure ]
 http/tests/svg/use-custom-property-inheritance.html                                                                                                            [ ImageOnlyFailure ]
 imported/blink/css3/blending/svg-isolation-foreign-no-isolation.html                                                                                           [ ImageOnlyFailure ]
 imported/blink/fast/multicol/foreignObject.html                                                                                                                [ ImageOnlyFailure ]
@@ -157,6 +167,8 @@ imported/mozilla/svg/dynamic-marker-01.svg                                      
 imported/w3c/web-platform-tests/css/compositing/svg/mix-blend-mode-in-svg-image.html                              [ Pass ]
 imported/w3c/web-platform-tests/css/css-masking/clip-path/clip-path-descendant-text-mutated-001.html              [ Pass ]
 imported/w3c/web-platform-tests/css/css-masking/clip-path/clip-path-url-reference-change-from-empty.html          [ Pass ]
+imported/w3c/web-platform-tests/css/css-transforms/perspective-svg-child-001.html                                 [ Pass ]
+imported/w3c/web-platform-tests/css/css-transforms/perspective-svg-child-002.html                                 [ Pass ]
 imported/w3c/web-platform-tests/css/filter-effects/backdrop-filter-svg-foreignObject.html                         [ Pass ]
 imported/w3c/web-platform-tests/css/filter-effects/svg-empty-hidden-foreignobject-with-filter-001.html            [ Pass ]
 imported/w3c/web-platform-tests/css/filter-effects/svg-multiple-filter-functions.html                             [ Pass ]
