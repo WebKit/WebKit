@@ -127,6 +127,7 @@ public:
 #if PLATFORM(COCOA) && ENABLE(MEDIA_STREAM)
     void gpuProcessExited();
     void showMediaCapturePermissionPrompt(MediaPermissionPromptCustomization&&, UserMediaPermissionRequestProxy::PromptResultHandler&&);
+    void showScreenCapturePermissionPrompt(CompletionHandler<void(std::optional<UserMediaDisplayCapturePromptType>)>&&);
 #endif
 
     void captureStateChanged(WebCore::MediaProducerMediaStateFlags oldState, WebCore::MediaProducerMediaStateFlags newState);

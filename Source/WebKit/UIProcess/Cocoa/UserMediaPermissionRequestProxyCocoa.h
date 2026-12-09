@@ -40,6 +40,9 @@ private:
     void promptForGetDisplayMedia(UserMediaDisplayCapturePromptType) final;
     bool canRequestDisplayCapturePermission() final;
     void invalidate() final;
+#if ENABLE(MEDIA_STREAM)
+    void showScreenCapturePermissionPrompt(CompletionHandler<void(std::optional<UserMediaDisplayCapturePromptType>)>&&) final;
+#endif
 
 #if ENABLE(MEDIA_STREAM)
     bool m_hasPendingGetDisplayMediaPrompt { false };

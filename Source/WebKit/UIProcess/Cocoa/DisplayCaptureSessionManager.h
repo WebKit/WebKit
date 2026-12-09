@@ -52,6 +52,7 @@ public:
     ~DisplayCaptureSessionManager();
 
     void promptForGetDisplayMedia(UserMediaPermissionRequestProxy&, UserMediaPermissionRequestProxy::UserMediaDisplayCapturePromptType, WebPageProxy&, const WebCore::SecurityOriginData&, CompletionHandler<void(std::optional<WebCore::CaptureDevice>)>&&);
+    void showScreenCapturePermissionPrompt(UserMediaPermissionRequestProxy&, WebPageProxy&, CompletionHandler<void(std::optional<UserMediaPermissionRequestProxy::UserMediaDisplayCapturePromptType>)>&&);
     void cancelGetDisplayMediaPrompt(WebPageProxy&);
     void pageVisibilityDidChange();
     void pageObscuredContentRectDidChange();
@@ -80,10 +81,7 @@ private:
     Ref<TabCapturePicker> startTabPicker(WebPageProxy&, const WebCore::SecurityOriginData&, CompletionHandler<void(RefPtr<WebPageProxy>&&)>&&);
     void startTabCapture(UserMediaPermissionRequestProxy&, WebPageProxy& capturedPage, CompletionHandler<void(std::optional<WebCore::CaptureDevice>)>&&);
 #endif
-    void showWindowOrScreenPicker(WebPageProxy&, CompletionHandler<void(std::optional<WebCore::CaptureDevice>)>&&);
 #endif
-    void showWindowPicker(const WebCore::SecurityOriginData&, CompletionHandler<void(std::optional<WebCore::CaptureDevice>)>&&);
-    void showScreenPicker(const WebCore::SecurityOriginData&, CompletionHandler<void(std::optional<WebCore::CaptureDevice>)>&&);
     std::optional<WebCore::CaptureDevice> deviceSelectedForTesting(WebCore::CaptureDevice::DeviceType, unsigned);
 
     bool useMockCaptureDevices() const;

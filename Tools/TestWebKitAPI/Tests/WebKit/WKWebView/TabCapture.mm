@@ -35,9 +35,32 @@
 #import "InstanceMethodSwizzler.h"
 #import <WebKit/WKPreferencesPrivate.h>
 #import <WebKit/WKProcessPoolPrivate.h>
+#import <WebKit/WKUIDelegatePrivate.h>
 #import <WebKit/WKWebViewConfigurationPrivate.h>
 #import <WebKit/WKWebViewPrivate.h>
 #import <WebKit/WKWebViewPrivateForTesting.h>
+#import <WebKit/_WKFeature.h>
+
+using DisplayCaptureDecisionHandler = void (^)(WKDisplayCapturePermissionDecision);
+
+@interface TabCaptureUIDelegate : NSObject <WKUIDelegatePrivate>
+@property (nonatomic, copy) void (^displayCaptureRequestHandler)(WKWebView *, DisplayCaptureDecisionHandler);
+@end
+
+@implementation TabCaptureUIDelegate
+
+- (void)dealloc
+{
+    [_displayCaptureRequestHandler release];
+    [super dealloc];
+}
+
+- (void)_webView:(WKWebView *)webView requestDisplayCapturePermissionForOrigin:(WKSecurityOrigin *)origin initiatedByFrame:(WKFrameInfo *)frame withSystemAudio:(BOOL)withSystemAudio decisionHandler:(DisplayCaptureDecisionHandler)decisionHandler
+{
+    _displayCaptureRequestHandler(webView, decisionHandler);
+}
+
+@end
 
 namespace TestWebKitAPI {
 
@@ -50,6 +73,10 @@ public:
         [preferences _setMediaCaptureRequiresSecureConnection:NO];
         [preferences _setMockCaptureDevicesEnabled:YES];
         [preferences _setScreenCaptureEnabled:YES];
+        for (_WKFeature *feature in [WKPreferences _features]) {
+            if ([feature.key isEqualToString:@"ScreenCaptureForTabEnabled"])
+                [preferences _setEnabled:YES forFeature:feature];
+        }
         [m_configuration _setMediaCaptureEnabled:YES];
 
         m_capturedWebView = createWebView(@"<body style='background-color: green'>Captured tab</body>");
@@ -81,6 +108,19 @@ protected:
     {
         id readyState = [webView objectByCallingAsyncFunction:@"window.stream = await navigator.mediaDevices.getDisplayMedia({ video: true }); return window.stream.getVideoTracks()[0].readyState;" withArguments:nil];
         EXPECT_WK_STREQ(@"live", readyState);
+    }
+
+    static NSString *captureResult(TestWKWebView *webView)
+    {
+        return [webView objectByCallingAsyncFunction:@"try { window.stream = await navigator.mediaDevices.getDisplayMedia({ video: true }); return window.stream.getVideoTracks()[0].label; } catch (error) { return error.name; }" withArguments:nil];
+    }
+
+    RetainPtr<TabCaptureUIDelegate> setDisplayCaptureRequestHandler(TestWKWebView *webView, void (^handler)(WKWebView *, DisplayCaptureDecisionHandler))
+    {
+        RetainPtr delegate = adoptNS([[TabCaptureUIDelegate alloc] init]);
+        [delegate setDisplayCaptureRequestHandler:handler];
+        [webView setUIDelegate:delegate];
+        return delegate;
     }
 
     static void startSecondCapture(TestWKWebView *webView)
@@ -166,6 +206,67 @@ TEST_F(TabCaptureTest, PicksTab)
 
     EXPECT_WK_STREQ(@"Mock tab device 1", videoTrackProperty(webView, @"label"));
     EXPECT_WK_STREQ(@"browser", videoTrackProperty(webView, @"getSettings().displaySurface"));
+}
+
+TEST_F(TabCaptureTest, TabPromptDecisionPicksTab)
+{
+    RetainPtr webView = createCapturingWebView();
+    RetainPtr delegate = setDisplayCaptureRequestHandler(webView, ^(WKWebView *, DisplayCaptureDecisionHandler decisionHandler) {
+        decisionHandler(WKDisplayCapturePermissionDecisionTabPrompt);
+    });
+
+    EXPECT_WK_STREQ(@"Mock tab device 1", captureResult(webView));
+    EXPECT_WK_STREQ(@"browser", videoTrackProperty(webView, @"getSettings().displaySurface"));
+}
+
+TEST_F(TabCaptureTest, TabPromptDecisionWithoutPickedTabIsDenied)
+{
+    RetainPtr webView = createWebView(@"<body>Capturing page</body>");
+    RetainPtr delegate = setDisplayCaptureRequestHandler(webView, ^(WKWebView *, DisplayCaptureDecisionHandler decisionHandler) {
+        decisionHandler(WKDisplayCapturePermissionDecisionTabPrompt);
+    });
+
+    EXPECT_WK_STREQ(@"NotAllowedError", captureResult(webView));
+}
+
+TEST_F(TabCaptureTest, UserChoosePromptDecisionPicksTab)
+{
+    RetainPtr webView = createCapturingWebView();
+    RetainPtr delegate = setDisplayCaptureRequestHandler(webView, ^(WKWebView *, DisplayCaptureDecisionHandler decisionHandler) {
+        decisionHandler(WKDisplayCapturePermissionDecisionUserChoosePrompt);
+    });
+
+    EXPECT_WK_STREQ(@"Mock tab device 1", captureResult(webView));
+}
+
+TEST_F(TabCaptureTest, UserChoosePromptDecisionPicksScreen)
+{
+    RetainPtr webView = createWebView(@"<body>Capturing page</body>");
+    RetainPtr delegate = setDisplayCaptureRequestHandler(webView, ^(WKWebView *, DisplayCaptureDecisionHandler decisionHandler) {
+        decisionHandler(WKDisplayCapturePermissionDecisionUserChoosePrompt);
+    });
+
+    EXPECT_WK_STREQ(@"Mock screen device 1", captureResult(webView));
+}
+
+TEST_F(TabCaptureTest, WindowOrScreenPromptDecisionPicksScreen)
+{
+    RetainPtr webView = createWebView(@"<body>Capturing page</body>");
+    RetainPtr delegate = setDisplayCaptureRequestHandler(webView, ^(WKWebView *, DisplayCaptureDecisionHandler decisionHandler) {
+        decisionHandler(WKDisplayCapturePermissionDecisionWindowOrScreenPrompt);
+    });
+
+    EXPECT_WK_STREQ(@"Mock screen device 1", captureResult(webView));
+}
+
+TEST_F(TabCaptureTest, ScreenCapturePermissionPromptWithoutRequest)
+{
+    RetainPtr webView = createWebView(@"<body>No request</body>");
+    __block std::optional<WKDisplayCapturePermissionDecision> promptDecision;
+    [webView _showScreenCapturePermissionPrompt:^(WKDisplayCapturePermissionDecision decision) {
+        promptDecision = decision;
+    }];
+    EXPECT_EQ(promptDecision, WKDisplayCapturePermissionDecisionDeny);
 }
 
 TEST_F(TabCaptureTest, CapturedTabStaysVisibleInHiddenWindow)

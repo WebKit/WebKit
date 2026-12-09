@@ -47,6 +47,8 @@ class TabCaptureWindow;
 class UserMediaPermissionRequestManagerProxy;
 class WebPageProxy;
 
+enum class UserMediaDisplayCapturePromptType : uint8_t { Window, Screen, WindowOrScreen, UserChoose, Tab };
+
 class UserMediaPermissionRequestProxy : public API::ObjectImpl<API::Object::Type::UserMediaPermissionRequest>, public CanMakeWeakPtr<UserMediaPermissionRequestProxy> {
 public:
     enum class Kind : uint8_t { UserMedia, SpeechRecognition };
@@ -81,9 +83,12 @@ public:
     void showCapturePromptWithoutDeciding(MediaPermissionPromptCustomization&&, PromptResultHandler&&);
 #endif
 
-    enum class UserMediaDisplayCapturePromptType { Window, Screen, UserChoose };
+    using UserMediaDisplayCapturePromptType = WebKit::UserMediaDisplayCapturePromptType;
     virtual void promptForGetDisplayMedia(UserMediaDisplayCapturePromptType);
     virtual bool canRequestDisplayCapturePermission();
+#if PLATFORM(COCOA) && ENABLE(MEDIA_STREAM)
+    virtual void showScreenCapturePermissionPrompt(CompletionHandler<void(std::optional<UserMediaDisplayCapturePromptType>)>&&) = 0;
+#endif
 
     void doDefaultAction();
     enum class UserMediaAccessDenialReason { NoConstraints, UserMediaDisabled, NoCaptureDevices, InvalidConstraint, HardwareError, PermissionDenied, OtherFailure };

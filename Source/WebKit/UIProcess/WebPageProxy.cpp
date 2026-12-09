@@ -18758,6 +18758,11 @@ void WebPageProxy::showMediaCapturePermissionPrompt(MediaPermissionPromptCustomi
 {
     protect(userMediaPermissionRequestManager())->showMediaCapturePermissionPrompt(WTF::move(customization), WTF::move(completionHandler));
 }
+
+void WebPageProxy::showScreenCapturePermissionPrompt(CompletionHandler<void(std::optional<UserMediaDisplayCapturePromptType>)>&& completionHandler)
+{
+    protect(userMediaPermissionRequestManager())->showScreenCapturePermissionPrompt(WTF::move(completionHandler));
+}
 #endif
 
 void WebPageProxy::setMockCaptureDevicesEnabledOverride(std::optional<bool> enabled)

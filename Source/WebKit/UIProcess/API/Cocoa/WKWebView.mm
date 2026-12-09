@@ -72,6 +72,7 @@
 #import "TextExtractionURLCache.h"
 #import "UIDelegate.h"
 #import "UIKitUtilities.h"
+#import "UserMediaPermissionRequestProxy.h"
 #import "VideoPresentationManagerProxy.h"
 #import "ViewGestureController.h"
 #import "WKAPICast.h"
@@ -5993,6 +5994,36 @@ static void convertAndAddHighlight(Vector<Ref<WebCore::SharedMemory>>& buffers, 
 #else
     UNUSED_PARAM(configuration);
     completionHandler(adoptNS([[_WKMediaCapturePermissionPromptResult alloc] _initWithOutcome:_WKMediaCapturePermissionPromptOutcomeDismissed chosenAction:nil cameraDeviceID:nil microphoneDeviceID:nil]).get());
+#endif
+}
+
+- (void)_showScreenCapturePermissionPrompt:(void (^)(WKDisplayCapturePermissionDecision))completionHandler
+{
+    THROW_IF_SUSPENDED;
+#if ENABLE(MEDIA_STREAM)
+    protect(*_page)->showScreenCapturePermissionPrompt([completionHandler = makeBlockPtr(completionHandler)](std::optional<WebKit::UserMediaDisplayCapturePromptType> promptType) {
+        completionHandler([&promptType] {
+            if (!promptType)
+                return WKDisplayCapturePermissionDecisionDeny;
+
+            switch (*promptType) {
+            case WebKit::UserMediaDisplayCapturePromptType::Window:
+                return WKDisplayCapturePermissionDecisionWindowPrompt;
+            case WebKit::UserMediaDisplayCapturePromptType::Screen:
+                return WKDisplayCapturePermissionDecisionScreenPrompt;
+            case WebKit::UserMediaDisplayCapturePromptType::WindowOrScreen:
+                return WKDisplayCapturePermissionDecisionWindowOrScreenPrompt;
+            case WebKit::UserMediaDisplayCapturePromptType::UserChoose:
+                return WKDisplayCapturePermissionDecisionUserChoosePrompt;
+            case WebKit::UserMediaDisplayCapturePromptType::Tab:
+                return WKDisplayCapturePermissionDecisionTabPrompt;
+            }
+            ASSERT_NOT_REACHED();
+            return WKDisplayCapturePermissionDecisionDeny;
+        }());
+    });
+#else
+    completionHandler(WKDisplayCapturePermissionDecisionDeny);
 #endif
 }
 

@@ -118,6 +118,15 @@ typedef NS_ENUM(NSInteger, _WKContentInversion) {
 #import <WebKit/WKBase.h>
 #endif
 
+typedef NS_ENUM(NSInteger, WKDisplayCapturePermissionDecision) {
+    WKDisplayCapturePermissionDecisionDeny,
+    WKDisplayCapturePermissionDecisionScreenPrompt,
+    WKDisplayCapturePermissionDecisionWindowPrompt,
+    WKDisplayCapturePermissionDecisionTabPrompt WK_API_AVAILABLE(macos(WK_MAC_TBA), ios(WK_IOS_TBA)),
+    WKDisplayCapturePermissionDecisionUserChoosePrompt WK_API_AVAILABLE(macos(WK_MAC_TBA), ios(WK_IOS_TBA)),
+    WKDisplayCapturePermissionDecisionWindowOrScreenPrompt WK_API_AVAILABLE(macos(WK_MAC_TBA), ios(WK_IOS_TBA)),
+} WK_API_AVAILABLE(macos(13.0), ios(16.0));
+
 #if !TARGET_OS_IPHONE
 
 typedef NS_ENUM(NSInteger, _WKImmediateActionType) {
@@ -363,8 +372,25 @@ for this property.
  loads a new document, and ignores it for a request made in response to a user gesture, so an
  application offering a "never for this website" action must record that itself and answer
  WKPermissionDecisionDeny for later requests.
+
+ If no getUserMedia request is being decided, the completion handler is called synchronously with
+ _WKMediaCapturePermissionPromptOutcomeDenied outcome.
  */
 - (void)_showMediaCapturePermissionPromptWithConfiguration:(_WKMediaCapturePermissionPromptConfiguration *)configuration completionHandler:(void (^)(_WKMediaCapturePermissionPromptResult *result))completionHandler WK_API_AVAILABLE(macos(WK_MAC_TBA), ios(WK_IOS_TBA));
+
+/*! @abstract Shows WebKit's screen capture permission prompt for the current getDisplayMedia request and
+ reports what the user chose.
+ @discussion Call this only from within
+ -_webView:requestDisplayCapturePermissionForOrigin:initiatedByFrame:withSystemAudio:decisionHandler:, then
+ answer that decision handler. The completion handler is called with the decision matching the user's choice,
+ or WKDisplayCapturePermissionDecisionDeny if the user did not allow capture or the prompt could not be shown.
+ The outcome is advisory: the application has the final say through its own decision handler. Answering
+ with the reported decision shows the picker the user chose in the prompt, without prompting again.
+
+ If no getDisplayMedia request is being decided, the completion handler is called synchronously with
+ WKDisplayCapturePermissionDecisionDeny.
+ */
+- (void)_showScreenCapturePermissionPrompt:(void (^)(WKDisplayCapturePermissionDecision decision))completionHandler WK_API_AVAILABLE(macos(WK_MAC_TBA), ios(WK_IOS_TBA));
 
 - (void)_doAfterNextPresentationUpdate:(void (^)(void))updateBlock WK_API_AVAILABLE(macos(10.12), ios(10.0));
 - (void)_doAfterNextPresentationUpdateWithoutWaitingForPainting:(void (^)(void))updateBlock WK_API_AVAILABLE(macos(10.12.4), ios(10.3));

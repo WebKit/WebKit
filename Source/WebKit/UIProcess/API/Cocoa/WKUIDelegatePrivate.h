@@ -116,12 +116,6 @@ typedef NS_OPTIONS(NSUInteger, _WKXRSessionFeatureFlags) {
     _WKXRSessionFeatureFlagsLayers = 1 << 7,
 } WK_API_AVAILABLE(macos(13.0), ios(16.0));
 
-typedef NS_ENUM(NSInteger, WKDisplayCapturePermissionDecision) {
-    WKDisplayCapturePermissionDecisionDeny,
-    WKDisplayCapturePermissionDecisionScreenPrompt,
-    WKDisplayCapturePermissionDecisionWindowPrompt,
-} WK_API_AVAILABLE(macos(13.0), ios(16.0));
-
 typedef NS_ENUM(NSInteger, _WKXRSessionEndReason) {
     _WKXRSessionEndReasonNoError,
     _WKXRSessionEndReasonNoFrameUpdateScheduled,

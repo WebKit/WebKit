@@ -1316,6 +1316,25 @@ void UIDelegate::UIClient::didChangeFontAttributes(const WebCore::FontAttributes
     [privateUIDelegate _webView:uiDelegate->m_webView.get().get() didChangeFontAttributes:fontAttributes.createDictionary().get()];
 }
 
+NODELETE static std::optional<UserMediaPermissionRequestProxy::UserMediaDisplayCapturePromptType> toUserMediaDisplayCapturePromptType(WKDisplayCapturePermissionDecision decision)
+{
+    switch (decision) {
+    case WKDisplayCapturePermissionDecisionDeny:
+        return std::nullopt;
+    case WKDisplayCapturePermissionDecisionScreenPrompt:
+        return UserMediaPermissionRequestProxy::UserMediaDisplayCapturePromptType::Screen;
+    case WKDisplayCapturePermissionDecisionWindowPrompt:
+        return UserMediaPermissionRequestProxy::UserMediaDisplayCapturePromptType::Window;
+    case WKDisplayCapturePermissionDecisionWindowOrScreenPrompt:
+        return UserMediaPermissionRequestProxy::UserMediaDisplayCapturePromptType::WindowOrScreen;
+    case WKDisplayCapturePermissionDecisionTabPrompt:
+        return UserMediaPermissionRequestProxy::UserMediaDisplayCapturePromptType::Tab;
+    case WKDisplayCapturePermissionDecisionUserChoosePrompt:
+        return UserMediaPermissionRequestProxy::UserMediaDisplayCapturePromptType::UserChoose;
+    }
+    return std::nullopt;
+}
+
 void UIDelegate::UIClient::callDisplayCapturePermissionDelegate(WebPageProxy& page, WebFrameProxy& frame, FrameInfoData&& frameInfo, API::SecurityOrigin& userMediaOrigin, API::SecurityOrigin& topLevelOrigin, UserMediaPermissionRequestProxy& request)
 {
     RefPtr uiDelegate = m_uiDelegate.get();
@@ -1329,18 +1348,12 @@ void UIDelegate::UIClient::callDisplayCapturePermissionDelegate(WebPageProxy& pa
         checker->didCallCompletionHandler();
 
         ensureOnMainRunLoop([protectedRequest = WTF::move(protectedRequest), decision]() {
-            switch (decision) {
-            case WKDisplayCapturePermissionDecisionScreenPrompt:
-                protectedRequest->promptForGetDisplayMedia(UserMediaPermissionRequestProxy::UserMediaDisplayCapturePromptType::Screen);
-                break;
-            case WKDisplayCapturePermissionDecisionWindowPrompt: {
-                protectedRequest->promptForGetDisplayMedia(UserMediaPermissionRequestProxy::UserMediaDisplayCapturePromptType::Window);
-                break;
-            }
-            case WKDisplayCapturePermissionDecisionDeny:
+            auto promptType = toUserMediaDisplayCapturePromptType(decision);
+            if (!promptType) {
                 protectedRequest->deny(UserMediaPermissionRequestProxy::UserMediaAccessDenialReason::PermissionDenied);
-                break;
+                return;
             }
+            protectedRequest->promptForGetDisplayMedia(*promptType);
         });
     });
 

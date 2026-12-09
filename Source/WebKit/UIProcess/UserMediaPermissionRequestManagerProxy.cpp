@@ -67,8 +67,11 @@
 #include <WebCore/ScreenCaptureKitCaptureSource.h>
 #endif
 
-#if HAVE(WINDOW_CAPTURE)
+#if PLATFORM(COCOA)
 #include "DisplayCaptureSessionManager.h"
+#endif
+
+#if HAVE(WINDOW_CAPTURE)
 #include "TabCaptureWindow.h"
 #endif
 
@@ -895,6 +898,24 @@ void UserMediaPermissionRequestManagerProxy::showMediaCapturePermissionPrompt(Me
     }
 
     currentUserMediaRequest->showCapturePromptWithoutDeciding(WTF::move(customization), WTF::move(completionHandler));
+}
+
+void UserMediaPermissionRequestManagerProxy::showScreenCapturePermissionPrompt(CompletionHandler<void(std::optional<UserMediaDisplayCapturePromptType>)>&& completionHandler)
+{
+    // Only one delegate decision is outstanding at a time, so this is the request the application is answering.
+    RefPtr currentUserMediaRequest = m_requestAwaitingDelegateDecision;
+    RefPtr page = m_page;
+    if (!page || !currentUserMediaRequest || !currentUserMediaRequest->isPending()) {
+        RELEASE_LOG_ERROR(WebRTC, "UserMediaPermissionRequestManagerProxy::showScreenCapturePermissionPrompt: no request is being decided");
+        return completionHandler({ });
+    }
+
+    if (!currentUserMediaRequest->requiresDisplayCapture()) {
+        RELEASE_LOG_ERROR(WebRTC, "UserMediaPermissionRequestManagerProxy::showScreenCapturePermissionPrompt: the request being decided is not for display capture");
+        return completionHandler({ });
+    }
+
+    currentUserMediaRequest->showScreenCapturePermissionPrompt(WTF::move(completionHandler));
 }
 #endif
 
