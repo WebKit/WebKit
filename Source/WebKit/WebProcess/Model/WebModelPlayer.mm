@@ -615,11 +615,16 @@ void WebModelPlayer::enterFullscreen()
 {
 }
 
-void WebModelPlayer::handleMouseDown(const WebCore::LayoutPoint& startingPoint, MonotonicTime)
+void WebModelPlayer::handleMouseDown(const WebCore::LayoutPoint& startingPoint, MonotonicTime timestamp)
 {
     m_initialPoint = startingPoint;
     if (!m_orbitSimulator) {
         lazyInitialize(m_orbitSimulator, adoptNS([[WKStageModeOrbitSimulator alloc] init]));
+#if ENABLE(SPATIAL_PORTAL)
+        if (isSpatialPortal())
+            [m_orbitSimulator setSettlesPitch:NO];
+        else
+#endif
         // Seed from the current pose so a gesture after reload doesn't snap to default.
         if (RefPtr model = m_currentModel) {
             if (auto transform = model->entityTransform()) {
@@ -631,11 +636,11 @@ void WebModelPlayer::handleMouseDown(const WebCore::LayoutPoint& startingPoint, 
             }
         }
     }
-    [m_orbitSimulator gestureDidBegin];
+    [m_orbitSimulator gestureDidBeginWithTimestamp:timestamp.secondsSinceEpoch().value()];
     startUpdateLoopIfNeeded();
 }
 
-void WebModelPlayer::handleMouseMove(const WebCore::LayoutPoint& currentPoint, MonotonicTime)
+void WebModelPlayer::handleMouseMove(const WebCore::LayoutPoint& currentPoint, MonotonicTime timestamp)
 {
     if (!m_initialPoint)
         return;
@@ -653,7 +658,7 @@ void WebModelPlayer::handleMouseMove(const WebCore::LayoutPoint& currentPoint, M
     if (!orbitSimulator)
         return;
 
-    [orbitSimulator gestureDidUpdateWithDeltaX:totalDeltaX deltaY:totalDeltaY];
+    [orbitSimulator gestureDidUpdateWithDeltaX:totalDeltaX deltaY:totalDeltaY timestamp:timestamp.secondsSinceEpoch().value()];
     startUpdateLoopIfNeeded();
 }
 
@@ -662,11 +667,11 @@ bool WebModelPlayer::supportsMouseInteraction()
     return true;
 }
 
-void WebModelPlayer::handleMouseUp(const WebCore::LayoutPoint&, MonotonicTime)
+void WebModelPlayer::handleMouseUp(const WebCore::LayoutPoint&, MonotonicTime timestamp)
 {
     m_initialPoint = std::nullopt;
     if (RetainPtr orbitSimulator = m_orbitSimulator) {
-        [orbitSimulator gestureDidEnd];
+        [orbitSimulator gestureDidEndWithTimestamp:timestamp.secondsSinceEpoch().value()];
         startUpdateLoopIfNeeded();
     }
 }
@@ -810,13 +815,14 @@ bool WebModelPlayer::simulate(float elapsedTime)
         return false;
 
     bool isGestureActive = m_initialPoint.has_value();
+    bool wasActive = [orbitSimulator isActive];
     bool inertiaActive = [orbitSimulator stepWithElapsedTime:elapsedTime];
-    if (isGestureActive || inertiaActive) {
+    if (isGestureActive || inertiaActive || wasActive) {
         float yaw = [orbitSimulator currentYaw];
         float pitch = [orbitSimulator currentPitch];
         model->setRotation(yaw, pitch);
         m_needsEntityTransformNotification = true;
-        return true;
+        return isGestureActive || inertiaActive;
     }
     return false;
 }
