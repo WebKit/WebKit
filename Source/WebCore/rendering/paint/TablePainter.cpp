@@ -33,6 +33,7 @@
 #include "BorderPainter.h"
 #include "BoxDecorationPainter.h"
 #include "CollapsedBorderValue.h"
+#include "DisplayBox.h"
 #include "Document.h"
 #include "GraphicsContext.h"
 #include "MaskPainter.h"
@@ -43,7 +44,6 @@
 #include "PaintInfoInlines.h"
 #include "RenderBoxInlines.h"
 #include "RenderBoxModelObjectInlines.h"
-#include "RenderChildIterator.h"
 #include "RenderElementInlines.h"
 #include "RenderElementStyleInlines.h"
 #include "RenderObjectInlines.h"
@@ -138,10 +138,12 @@ void TablePainter::paintContentsAndDecorations(const RenderTable& table, PaintIn
     info.phase = paintPhase;
     info.updateSubtreePaintRootForChildren(&table);
 
-    for (CheckedRef box : childrenOfType<RenderBox>(table)) {
+    for (auto child = Display::firstChildFor(table); child; child.traverseNextSibling()) {
+        CheckedRef box = child->renderer();
         if (!box->hasSelfPaintingLayer() && (box->isRenderTableSection() || box->isRenderTableCaption())) {
-            LayoutPoint childPoint = table.blockStartRelativeToPhysicalForChild(box, paintOffset);
-            Paint::paint(box.get(), info, childPoint);
+            auto origin = paintOffset + child->offsetInParent();
+            // The painter adds the child's location.
+            Paint::paint(box.get(), info, origin - toLayoutSize(box->location()));
         }
     }
 
@@ -162,11 +164,13 @@ void TablePainter::paintContentsAndDecorations(const RenderTable& table, PaintIn
 void TablePainter::paintCollapsedBordersForRow(const RenderTable& table, PaintInfo& paintInfo, const RenderTableRow& row, const LayoutPoint& paintOffset)
 {
     paintCollapsedBorderPasses(table, paintInfo, [&](PaintInfo& borderPaintInfo, const CollapsedBorderValue& currentBorder) {
-        for (CheckedPtr cell = row.firstCell(); cell; cell = cell->nextCell()) {
-            if (!cell->hasSelfPaintingLayer()) {
-                auto cellPoint = row.blockStartRelativeToPhysicalForChild(*cell, paintOffset);
-                paintCollapsedBorders(*cell, borderPaintInfo, cellPoint, currentBorder);
-            }
+        for (auto child = Display::firstChildFor(row); child; child.traverseNextSibling()) {
+            CheckedPtr cell = dynamicDowncast<RenderTableCell>(child->renderer());
+            if (!cell || cell->hasSelfPaintingLayer())
+                continue;
+            auto origin = paintOffset + child->offsetInParent();
+            // The painter adds the child's location.
+            paintCollapsedBorders(*cell, borderPaintInfo, origin - toLayoutSize(cell->location()), currentBorder);
         }
     });
 }
