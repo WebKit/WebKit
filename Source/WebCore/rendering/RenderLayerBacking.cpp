@@ -5450,7 +5450,7 @@ void RenderLayerBacking::paintContents(const GraphicsLayer& graphicsLayer, Graph
         paintIntoLayer(&graphicsLayer, context, dirtyRect, behavior);
 
 #if ENABLE(SPATIAL_PORTAL)
-        if (&graphicsLayer == m_graphicsLayer.get()) {
+        if (&graphicsLayer == m_graphicsLayer.get() || &graphicsLayer == m_foregroundLayer.get()) {
             if (CheckedPtr controller = promotedChildPortalController())
                 controller->promotedChildDidPaint();
         }

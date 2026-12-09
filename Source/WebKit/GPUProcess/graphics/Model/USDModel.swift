@@ -895,6 +895,8 @@ extension WKBridgeReceiver {
 
     @nonobjc
     fileprivate var textureHashesAndResources: [WKBridgeTypedResourceId: (String, LowLevelTextureResource)] = [:]
+    @nonobjc
+    fileprivate var pendingPortalContentConversions: [WKBridgeTypedResourceId: (texture: any MTLTexture, forceOpaque: Bool)] = [:]
 
     @nonobjc
     fileprivate var dontCaptureAgain: Bool = false
@@ -1020,8 +1022,35 @@ extension WKBridgeReceiver {
         render(with: texture, selectionMaskTexture: nil, commandBuffer: commandBuffer)
     }
 
+    @nonobjc
+    private final func flushPendingPortalContentConversions(commandBuffer: any MTLCommandBuffer) {
+        guard !pendingPortalContentConversions.isEmpty else {
+            return
+        }
+        let conversions = pendingPortalContentConversions
+        pendingPortalContentConversions.removeAll(keepingCapacity: true)
+        for (identifier, conversion) in conversions {
+            guard let textureResource = textureHashesAndResources[identifier]?.1 else {
+                continue
+            }
+            let outTexture = textureResource.replace(commandBuffer: commandBuffer, memoryOwner: memoryOwner)
+            do {
+                try appRenderer.convertPortalContent(
+                    source: conversion.texture,
+                    destination: outTexture,
+                    isOpaque: conversion.forceOpaque,
+                    commandBuffer: commandBuffer
+                )
+            } catch {
+                logError("could not convert the portal content texture: \(error)")
+            }
+        }
+    }
+
     @objc(renderWithTexture:selectionMaskTexture:commandBuffer:)
     func render(with texture: any MTLTexture, selectionMaskTexture: (any MTLTexture)?, commandBuffer: any MTLCommandBuffer) {
+        flushPendingPortalContentConversions(commandBuffer: commandBuffer)
+
         // Apply the latest model transform and the mesh's node transform to every
         // mesh instance, composed with each instance's original USD-space transform.
         for (identifier, entries) in meshToMeshInstances {
@@ -1334,27 +1363,10 @@ extension WKBridgeReceiver {
             return false
         }
 
-        guard let commandBuffer = commandQueue.makeCommandBuffer() else {
-            logError("could not create the portal content command buffer")
-            return false
-        }
+        // Defer encoding convertPortalContent onto the render commandBuffer so compute writes
+        // and LowLevelRenderer fragment reads execute strictly ordered in the same command buffer.
+        pendingPortalContentConversions[identifier] = (texture: texture, forceOpaque: forceOpaque)
 
-        let outTexture = textureResource.replace(commandBuffer: commandBuffer, memoryOwner: memoryOwner)
-        var didConvert = true
-        do {
-            try appRenderer.convertPortalContent(
-                source: texture,
-                destination: outTexture,
-                isOpaque: forceOpaque,
-                commandBuffer: commandBuffer
-            )
-        } catch {
-            logError("could not convert the portal content texture: \(error)")
-            didConvert = false
-        }
-        commandBuffer.commit()
-
-        guard didConvert else { return false }
         guard needsNewTexture else { return true }
 
         textureHashesAndResources[identifier] = (WKBridgePortalChildQuadGraphName, textureResource)
@@ -1407,6 +1419,7 @@ extension WKBridgeReceiver {
             for textureId in textureRemovals {
                 logInfo("texture destroyed: \(textureId)")
                 textureHashesAndResources.removeValue(forKey: textureId)
+                pendingPortalContentConversions.removeValue(forKey: textureId)
             }
         } catch {
             logError("\(error)")

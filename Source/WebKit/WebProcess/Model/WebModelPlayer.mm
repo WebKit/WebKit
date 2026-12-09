@@ -955,12 +955,12 @@ bool WebModelPlayer::render()
         return false;
 
     RefPtr currentModel = m_currentModel;
-    if (!currentModel)
+    if (!currentModel || m_displayBuffers.isEmpty())
         return false;
 
-    uint32_t textureIndex = m_renderTextureIndex;
-    if (++m_renderTextureIndex >= m_displayBuffers.size())
-        m_renderTextureIndex = 0;
+    uint32_t textureIndex = m_renderTextureIndex % m_displayBuffers.size();
+    if (m_hasRenderedFrame && m_displayBuffers.size() > 1 && textureIndex == m_displayTextureIndex)
+        textureIndex = (textureIndex + 1) % m_displayBuffers.size();
 
 #if ENABLE(SPATIAL_PORTAL)
     m_inFlightPortalChildren.clear();
@@ -998,6 +998,8 @@ bool WebModelPlayer::render()
             bool isFirstFrame = !protectedThis->m_hasRenderedFrame;
 #endif
             protectedThis->m_displayTextureIndex = textureIndex;
+            if (!protectedThis->m_displayBuffers.isEmpty())
+                protectedThis->m_renderTextureIndex = (textureIndex + 1) % protectedThis->m_displayBuffers.size();
             protectedThis->m_hasRenderedFrame = true;
             if (auto* machSendRight = protectedThis->displayBuffer(); machSendRight && protectedThis->contentsDisplayDelegate()) {
                 Ref delegate = *protectedThis->m_contentsDisplayDelegate;
@@ -1375,6 +1377,7 @@ void WebModelPlayer::ensureSelectionOcclusionMaskBuffers()
 void WebModelPlayer::setPortalPromotedChildren(const Vector<WebCore::PortalPromotedChild>& children)
 {
     m_portalPromotedChildren = children;
+    m_portalRenderRetries = 0;
     resolvePortalPromotedChildren();
 }
 
@@ -1497,9 +1500,32 @@ void WebModelPlayer::resolvePortalPromotedChildren()
         });
     }
 
-    quads.removeAllMatching([&](auto& quad) {
-        return unresolvedRoots.contains(quad.rootNodeID);
-    });
+    // Keep already-displayed promoted children hosted using their last resolved quads in their
+    // original paint order while a newly composited descendant layer waits to paint.
+    if (!unresolvedRoots.isEmpty()) {
+        Vector<PortalChildQuad> orderedQuads;
+        orderedQuads.reserveInitialCapacity(m_portalPromotedChildren.size());
+        Vector<WebCore::NodeIdentifier> emittedRoots;
+        for (auto& child : m_portalPromotedChildren) {
+            if (emittedRoots.contains(child.rootNodeID))
+                continue;
+            emittedRoots.append(child.rootNodeID);
+            if (unresolvedRoots.contains(child.rootNodeID)) {
+                if (!m_displayedPortalChildren.contains(child.rootNodeID))
+                    continue;
+                for (auto& previousQuad : m_portalChildQuads) {
+                    if (previousQuad.rootNodeID == child.rootNodeID)
+                        orderedQuads.append(previousQuad);
+                }
+                continue;
+            }
+            for (auto& quad : quads) {
+                if (quad.rootNodeID == child.rootNodeID)
+                    orderedQuads.append(WTF::move(quad));
+            }
+        }
+        quads = WTF::move(orderedQuads);
+    }
 
     m_portalPromotedChildrenNeedResolution = !unresolvedRoots.isEmpty();
 
