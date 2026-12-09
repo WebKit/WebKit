@@ -105,7 +105,9 @@ private:
 
     void animate(SVGElement& targetElement, float progress, unsigned repeatCount) final
     {
-        EnumType animated { };
+        // Seed with the base value so a to-animation, whose "from" is the underlying
+        // value, keeps it through the first half instead of the unknown value (0).
+        EnumType animated = static_cast<EnumType>(m_animated->baseVal());
         m_function.animate(targetElement, progress, repeatCount, animated);
         m_animated->template setAnimVal<EnumType>(animated);
     }
