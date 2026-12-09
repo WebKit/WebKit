@@ -2278,6 +2278,17 @@
    },
    {
       "emails" : [
+         "david.burns@theautomatedtester.co.uk"
+      ],
+      "expertise" : "WebDriver",
+      "github" : "AutomatedTester",
+      "name" : "David Burns",
+      "nicks" : [
+         "AutomatedTester"
+      ]
+   },
+   {
+      "emails" : [
          "david_choi5@apple.com",
          "davidchoi1027@gmail.com",
          "djchoi@andrew.cmu.edu"
