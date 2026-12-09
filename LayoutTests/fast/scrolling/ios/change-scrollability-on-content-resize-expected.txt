@@ -23,9 +23,9 @@
       (in window 1)
       (children 1
         (GraphicsLayer
-          (bounds 800.00 600.00)
+          (bounds 800.00 465.00)
           (drawsContent 1)
-          (visible rect 0.00, 0.00 800.00 x 600.00)
+          (visible rect 0.00, 0.00 800.00 x 465.00)
           (coverage rect 0.00, 0.00 800.00 x 600.00)
           (intersects coverage rect 1)
           (contentsScale 2.00)
@@ -50,9 +50,9 @@
               (contentsScale 2.00)
             )
             (GraphicsLayer
-              (bounds 800.00 600.00)
+              (bounds 800.00 465.00)
               (drawsContent 1)
-              (visible rect 0.00, 0.00 800.00 x 600.00)
+              (visible rect 0.00, 0.00 800.00 x 465.00)
               (coverage rect 0.00, 0.00 800.00 x 600.00)
               (intersects coverage rect 1)
               (contentsScale 2.00)

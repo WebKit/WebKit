@@ -13,7 +13,7 @@
       )
       (children 1
         (GraphicsLayer
-          (bounds 800.00 600.00)
+          (bounds 800.00 41.00)
           (drawsContent 1)
           (event region
             (rect (0,0) width=800 height=41)
@@ -24,7 +24,7 @@
               (bounds 0.00 0.50)
             )
             (GraphicsLayer
-              (bounds 800.00 600.00)
+              (bounds 800.00 41.00)
               (drawsContent 1)
               (event region
                 (rect (8,8) width=784 height=20)

@@ -192,6 +192,10 @@ void ReplacedPainter::paintBox(const RenderReplaced& replaced, PaintInfo& paintI
         return;
     }
 
+    // If just painting the root background, then return.
+    if (paintInfo.paintRootBackgroundOnly())
+        return;
+
     LayoutRect paintRect = LayoutRect(adjustedPaintOffset, replaced.borderBoxSize());
     if (paintInfo.phase == PaintPhase::Outline || paintInfo.phase == PaintPhase::SelfOutline) {
         if (protect(replaced.style())->hasOutline())

@@ -1,0 +1,26 @@
+<!doctype HTML>
+<html class="reftest-wait">
+<title>Background image on a composited root element is not affected by the root element's transform after opacity is removed from the root element</title>
+<link rel="help" href="https://drafts.csswg.org/css-backgrounds-3/#root-background">
+<link rel="help" href="https://drafts.csswg.org/css-transforms-1/#transform-rendering">
+<link rel="match" href="background-margin-transformed-root-ref.html">
+<meta name=fuzzy content="0-1;0-19000">
+<style>
+  html {
+    background: linear-gradient(lightblue, yellow);
+    height: 300px;
+    margin: 50px;
+    opacity: 0.5;
+    transform: scale(0.5);
+    will-change: transform;
+  }
+</style>
+<script>
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    document.documentElement.style.opacity = 1;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      document.documentElement.classList.remove("reftest-wait");
+    }));
+  }));
+</script>
+</html>
