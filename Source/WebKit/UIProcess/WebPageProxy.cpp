@@ -9904,6 +9904,11 @@ void WebPageProxy::frameWasRemoved(FrameIdentifier frameID, WebFrameProxy* frame
     if (frame && frame == m_focusedFrame)
         m_focusedFrame = nullptr;
 
+#if ENABLE(WRITING_TOOLS)
+    if (frame && frame == m_writingToolsSessionFrame)
+        m_writingToolsSessionFrame = nullptr;
+#endif
+
     if (frame)
         frame->disconnect();
 
@@ -10901,6 +10906,10 @@ void WebPageProxy::didCommitLoadForFrame(IPC::Connection& connection, FrameIdent
     }
 
     if (frame->provisionalFrame()) {
+#if ENABLE(WRITING_TOOLS)
+        if (frame == m_writingToolsSessionFrame.get())
+            m_writingToolsSessionFrame = nullptr;
+#endif
         frame->commitProvisionalFrame(connection, frameID, WTF::move(frameInfo), WTF::move(untrustedReportedOrigin), WTF::move(request), navigationID, WTF::move(mimeType), frameHasCustomContentProvider, frameLoadType, hasCertificateInfo, usedLegacyTLS, wasPrivateRelayed, WTF::move(proxyName), source, containsPluginDocument, hasInsecureContent, mouseEventPolicy, WTF::move(documentSecurityPolicy), WTF::move(cspOriginsThatUpgradeInsecureNavigations), userData, restoredFromBackForwardCache, WTF::move(redirectReplaceFrameState));
         return;
     }
@@ -17330,6 +17339,12 @@ void WebPageProxy::clearStateForTerminatedProcess(WebProcessProxy& process)
 {
     revokeOutstandingForcedUserActivationsForProcess(process);
 
+#if ENABLE(WRITING_TOOLS)
+    RefPtr frame { m_writingToolsSessionFrame };
+    if (frame && &frame->process() == &process)
+        m_writingToolsSessionFrame = nullptr;
+#endif
+
     m_inspectorController->processDidTerminate(process);
 
 #if ENABLE(SPEECH_SYNTHESIS)
@@ -17596,6 +17611,9 @@ void WebPageProxy::resetState(ResetStateReason resetStateReason)
 {
     m_mainFrame = nullptr;
     m_focusedFrame = nullptr;
+#if ENABLE(WRITING_TOOLS)
+    m_writingToolsSessionFrame = nullptr;
+#endif
 
 #if ENABLE(WEB_AUTHN) && ENABLE(WEBDRIVER_BIDI)
     abortPendingDigitalCredentialWaitHandlers("The page was reset."_s);
@@ -23323,6 +23341,12 @@ INSTANTIATE_SEND_TO_PROCESS_CONTAINING_FRAME(WebPage::PerformActionOnElements);
 INSTANTIATE_SEND_TO_PROCESS_CONTAINING_FRAME(WebPage::DidConcludeDrop);
 #endif
 #endif
+#if ENABLE(WRITING_TOOLS)
+INSTANTIATE_SEND_TO_PROCESS_CONTAINING_FRAME(WebPage::DidBeginWritingToolsSession);
+INSTANTIATE_SEND_TO_PROCESS_CONTAINING_FRAME(WebPage::ProofreadingSessionDidUpdateStateForSuggestion);
+INSTANTIATE_SEND_TO_PROCESS_CONTAINING_FRAME(WebPage::DidEndWritingToolsSession);
+INSTANTIATE_SEND_TO_PROCESS_CONTAINING_FRAME(WebPage::WritingToolsSessionDidReceiveAction);
+#endif
 #undef INSTANTIATE_SEND_TO_PROCESS_CONTAINING_FRAME
 
 #define INSTANTIATE_SEND_WITH_ASYNC_REPLY_TO_PROCESS_CONTAINING_FRAME_WITHOUT_DESTINATION_ID(message) \
@@ -23359,6 +23383,17 @@ INSTANTIATE_SEND_WITH_ASYNC_REPLY_TO_PROCESS_CONTAINING_FRAME_WITHOUT_DESTINATIO
 #define INSTANTIATE_SEND_WITH_ASYNC_REPLY_WITH_CONNECTION_TO_PROCESS_CONTAINING_FRAME(message) \
     template std::optional<IPC::AsyncReplyID> WebPageProxy::sendWithAsyncReplyToProcessContainingFrame<Messages::message, ReplyWithConnection<Messages::message>>(std::optional<WebCore::FrameIdentifier>, Messages::message&&, ReplyWithConnection<Messages::message>&&, OptionSet<IPC::SendOption>)
 INSTANTIATE_SEND_WITH_ASYNC_REPLY_TO_PROCESS_CONTAINING_FRAME(WebPage::NavigateServiceWorkerClient);
+#if ENABLE(WRITING_TOOLS)
+INSTANTIATE_SEND_WITH_ASYNC_REPLY_TO_PROCESS_CONTAINING_FRAME(WebPage::WillBeginWritingToolsSession);
+INSTANTIATE_SEND_WITH_ASYNC_REPLY_TO_PROCESS_CONTAINING_FRAME(WebPage::ProofreadingSessionDidReceiveSuggestions);
+INSTANTIATE_SEND_WITH_ASYNC_REPLY_TO_PROCESS_CONTAINING_FRAME(WebPage::WillEndWritingToolsSession);
+INSTANTIATE_SEND_WITH_ASYNC_REPLY_TO_PROCESS_CONTAINING_FRAME(WebPage::CompositionSessionDidReceiveTextWithReplacementRange);
+INSTANTIATE_SEND_WITH_ASYNC_REPLY_TO_PROCESS_CONTAINING_FRAME(WebPage::ProofreadingSessionSuggestionTextRectsInRootViewCoordinates);
+INSTANTIATE_SEND_WITH_ASYNC_REPLY_TO_PROCESS_CONTAINING_FRAME(WebPage::UpdateTextVisibilityForActiveWritingToolsSession);
+INSTANTIATE_SEND_WITH_ASYNC_REPLY_TO_PROCESS_CONTAINING_FRAME(WebPage::TextPreviewDataForActiveWritingToolsSession);
+INSTANTIATE_SEND_WITH_ASYNC_REPLY_TO_PROCESS_CONTAINING_FRAME(WebPage::DecorateTextReplacementsForActiveWritingToolsSession);
+INSTANTIATE_SEND_WITH_ASYNC_REPLY_TO_PROCESS_CONTAINING_FRAME(WebPage::SetSelectionForActiveWritingToolsSession);
+#endif
 #if ENABLE(TWO_PHASE_CLICKS)
 INSTANTIATE_SEND_WITH_ASYNC_REPLY_WITH_CONNECTION_TO_PROCESS_CONTAINING_FRAME(WebPage::CommitPotentialTap);
 INSTANTIATE_SEND_WITH_ASYNC_REPLY_WITH_CONNECTION_TO_PROCESS_CONTAINING_FRAME(WebPage::PotentialTapAtPosition);

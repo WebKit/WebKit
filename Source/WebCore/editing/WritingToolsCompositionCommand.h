@@ -56,6 +56,8 @@ public:
     // This method is used to add each "piece" (aka Replace selection command) of the Writing Tools composition command.
     void replaceContentsOfRangeWithFragment(RefPtr<DocumentFragment>&&, const SimpleRange&, MatchStyle, State);
 
+    using CompositeEditCommand::document;
+
     SimpleRange endingContextRange() const { return m_endingContextRange; }
 
     // FIXME: Remove this when WritingToolsController no longer needs to support `contextRangeForSessionWithID`.

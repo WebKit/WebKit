@@ -28,6 +28,7 @@
 #import "config.h"
 #import "WritingToolsController.h"
 
+#import "BoundaryPointInlines.h"
 #import "Chrome.h"
 #import "ChromeClient.h"
 #import "ColorCocoa.h"
@@ -230,7 +231,7 @@ void WritingToolsController::willBeginWritingToolsSession(const std::optional<Wr
 
     m_clientPreservedNodes = WTF::move(preservedNodes);
 
-    RefPtr document = this->document();
+    RefPtr document = focusedDocument();
     if (!document) {
         ASSERT_NOT_REACHED();
         completionHandler({ });
@@ -359,7 +360,10 @@ void WritingToolsController::proofreadingSessionDidReceiveSuggestions(const Writ
         return;
     }
 
-    RefPtr frame = m_page->focusController().focusedOrMainFrame();
+    RefPtr frame = document->frame();
+    if (!frame)
+        return;
+
     IgnoreSelectionChangeForScope ignoreSelectionChanges { *frame };
 
     auto sessionRange = makeSimpleRange(state->contextRange);
@@ -1237,7 +1241,7 @@ const WritingToolsController::StateFromSessionType<Type>::Value* WritingToolsCon
     return dynamicDowncast<typename WritingToolsController::StateFromSessionType<Type>::Value>(m_state.get());
 }
 
-RefPtr<Document> WritingToolsController::document() const
+RefPtr<Document> WritingToolsController::focusedDocument() const
 {
     if (!m_page) {
         ASSERT_NOT_REACHED();
@@ -1251,6 +1255,16 @@ RefPtr<Document> WritingToolsController::document() const
     }
 
     return frame->document();
+}
+
+RefPtr<Document> WritingToolsController::document() const
+{
+    if (CheckedPtr state = dynamicDowncast<CompositionState>(m_state); state && !state->reappliedCommands.isEmpty())
+        return &state->reappliedCommands.last()->document();
+    if (CheckedPtr state = dynamicDowncast<ProofreadingState>(m_state))
+        return &state->contextRange->startContainer().document();
+
+    return nullptr;
 }
 
 void WritingToolsController::showOriginalCompositionForSession()

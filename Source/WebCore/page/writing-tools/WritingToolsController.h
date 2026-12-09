@@ -224,6 +224,7 @@ private:
 
     void commitComposition(CompositionState&, Document&);
 
+    NODELETE RefPtr<Document> focusedDocument() const;
     NODELETE RefPtr<Document> document() const;
 
     WeakPtr<Page> m_page;

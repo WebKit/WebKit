@@ -51,7 +51,7 @@ public:
     WEBCORE_EXPORT static Ref<Range> create(Document&);
     WEBCORE_EXPORT ~Range();
 
-    Node& startContainer() const final { assertIsOwnerThread(); return m_start.container(); }
+    NODELETE Node& startContainer() const final { assertIsOwnerThread(); return m_start.container(); }
     unsigned startOffset() const final { assertIsOwnerThread(); return m_start.offset(); }
     Node& endContainer() const final { assertIsOwnerThread(); return m_end.container(); }
     unsigned endOffset() const final { assertIsOwnerThread(); return m_end.offset(); }
