@@ -633,10 +633,7 @@ void ProcessThrottlerTimedActivity::setActivity(RefPtr<ProcessThrottlerTimedActi
 void ProcessThrottlerTimedActivity::activityTimedOut()
 {
     RELEASE_LOG(ProcessSuspension, "%p - ProcessThrottlerTimedActivity::activityTimedOut: %" PUBLIC_LOG_STRING " (timeout: %.f sec)", this, m_activity ? m_activity->name().characters() : "null", m_timeout.seconds());
-    // Use std::exchange to make sure that m_activity is in a good state when the underlying
-    // ProcessThrottlerActivity gets destroyed. This is important as destroying the activity runs code
-    // that may use / modify m_activity.
-    std::exchange(m_activity, nullptr);
+    m_activity = nullptr;
 }
 
 void ProcessThrottlerTimedActivity::updateTimer()
