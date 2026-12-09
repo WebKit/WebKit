@@ -365,6 +365,12 @@ void WebPageProxy::applyAutocorrection(const String& correction, const String& o
 
 bool WebPageProxy::applyAutocorrection(const String& correction, const String& originalText, bool isCandidate)
 {
+    if (m_isCallingCreateNewPage) {
+        // Force async IPC here to avoid a deadlock.
+        applyAutocorrection(correction, originalText, isCandidate, [](auto&&) { });
+        return true;
+    }
+
     auto targetFrameID = focusedOrMainFrame() ? std::optional(focusedOrMainFrame()->frameID()) : std::nullopt;
     auto sendSync = sendSyncToProcessContainingFrame(targetFrameID, Messages::WebPage::SyncApplyAutocorrection(correction, originalText, isCandidate), Seconds::infinity());
     auto [autocorrectionApplied] = sendSync.takeReplyOr(false);

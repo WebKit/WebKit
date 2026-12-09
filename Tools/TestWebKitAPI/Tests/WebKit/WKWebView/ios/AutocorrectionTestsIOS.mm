@@ -30,8 +30,9 @@
 
 #import "ClassMethodSwizzler.h"
 #import "Helpers/PlatformUtilities.h"
-#import "TestInputDelegate.h"
+#import "Helpers/cocoa/TestUIDelegate.h"
 #import "Helpers/cocoa/TestWKWebView.h"
+#import "TestInputDelegate.h"
 #import "UIKitSPIForTesting.h"
 #import "Helpers/cocoa/WKWebViewConfigurationExtras.h"
 #import <WebKit/WKWebViewPrivate.h>
@@ -351,6 +352,39 @@ TEST(AutocorrectionTests, AvoidDeadlockWithGPUProcessCreationInEmptyView)
     [webView _setInputDelegate:inputDelegate.get()];
     [webView synchronouslyLoadTestPageNamed:@"autofocused-text-input"];
     [webView autocorrectionContext];
+}
+
+TEST(AutocorrectionTests, AvoidDeadlockWhenApplyingAutocorrectionDuringCreateNewPage)
+{
+    RetainPtr configuration = adoptNS([WKWebViewConfiguration new]);
+    [[configuration preferences] setJavaScriptCanOpenWindowsAutomatically:YES];
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 320, 568) configuration:configuration.get()]);
+    RetainPtr inputDelegate = adoptNS([[TestInputDelegate alloc] init]);
+    [inputDelegate setFocusStartsInputSessionPolicyHandler:[](WKWebView *, id<_WKFocusedElementInfo>) -> _WKFocusStartsInputSessionPolicy {
+        return _WKFocusStartsInputSessionPolicyAllow;
+    }];
+
+    [webView _setInputDelegate:inputDelegate];
+    [webView synchronouslyLoadTestPageNamed:@"autofocused-text-input"];
+    [[webView textInputContentView] insertText:@"teh"];
+    [webView waitForNextPresentationUpdate];
+
+    __block bool didCreateWebView = false;
+    __block bool didReplaceText = false;
+    RetainPtr uiDelegate = adoptNS([TestUIDelegate new]);
+    [uiDelegate setCreateWebViewWithConfiguration:^WKWebView *(WKWebViewConfiguration *, WKNavigationAction *, WKWindowFeatures *) {
+        didCreateWebView = true;
+        [webView replaceText:@"teh" withText:@"the" shouldUnderline:NO completion:^{
+            didReplaceText = true;
+        }];
+        return nil;
+    }];
+    [webView setUIDelegate:uiDelegate];
+
+    [webView objectByEvaluatingJavaScript:@"window.open('about:blank'); 0"];
+    EXPECT_TRUE(didCreateWebView);
+    EXPECT_TRUE(didReplaceText);
+    EXPECT_WK_STREQ("the", [webView stringByEvaluatingJavaScript:@"document.getElementById('input').value"]);
 }
 
 #endif // PLATFORM(IOS_FAMILY)

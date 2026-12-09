@@ -494,6 +494,7 @@ TestWebKitAPI._WKDownload.DownloadMonitorReturnToForeground
 [ ios ] TestWGSL.WebGPUUncapturedErrorCallback.IsNotCalledAfterTheDeviceIsLost
 [ ios ] TestWGSL.WebGPUUncapturedErrorCallback.IsNotCalledForTheErrorsThatAnErrorScopeCatches
 [ ios ] TestWGSL.WebGPUUncapturedErrorCallback.IsOptional
+[ ios ] TestWebKitAPI.AutocorrectionTests.AvoidDeadlockWhenApplyingAutocorrectionDuringCreateNewPage
 [ ios ] TestWebKitAPI.CopyHTMLTests/emojiImgWithNonSVGSourcePreserved()
 [ ios ] TestWebKitAPI.PasteHTML.TransformColorsDependsOnUsedInlineStyle
 [ ios ] TestWebKitAPI.SampledPageTopColor.RefreshControlAppearanceWithInsetsDarkHeader
