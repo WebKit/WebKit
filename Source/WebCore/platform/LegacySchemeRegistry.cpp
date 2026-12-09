@@ -513,6 +513,16 @@ void LegacySchemeRegistry::removeURLSchemeRegisteredAsBypassingContentSecurityPo
     ContentSecurityPolicyBypassingSchemes().remove(scheme);
 }
 
+void LegacySchemeRegistry::resetURLSchemesRegisteredAsBypassingContentSecurityPolicyForTesting()
+{
+    Locker locker { schemeRegistryLock };
+    auto& schemes = ContentSecurityPolicyBypassingSchemes();
+    schemes.clear();
+#if ENABLE(PDFJS)
+    add(schemes, builtinCSPBypassingSchemes);
+#endif
+}
+
 bool LegacySchemeRegistry::schemeShouldBypassContentSecurityPolicy(StringView scheme)
 {
     if (scheme.isNull())
