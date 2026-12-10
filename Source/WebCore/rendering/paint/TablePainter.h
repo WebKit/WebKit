@@ -48,9 +48,10 @@ namespace Paint {
 // collapsed borders. The cells' own contents paint with BlockPainter.
 class TablePainter {
 public:
-    static void paint(const RenderTable&, PaintInfo&, const LayoutPoint& paintOffset);
+    // The table and section painters take the box's border box origin.
+    static void paint(const RenderTable&, PaintInfo&, const LayoutPoint& origin);
 
-    static void paint(const RenderTableSection&, PaintInfo&, const LayoutPoint& paintOffset);
+    static void paint(const RenderTableSection&, PaintInfo&, const LayoutPoint& origin);
 
     // Only called for rows with a self-painting layer. The section paints the other rows cell by cell.
     static void paint(const RenderTableRow&, PaintInfo&, const LayoutPoint& paintOffset);
@@ -59,17 +60,17 @@ public:
 
 private:
     // Paints the table's part of the current phase: its decorations, then the sections and captions.
-    static void paintContentsAndDecorations(const RenderTable&, PaintInfo&, const LayoutPoint& paintOffset);
+    static void paintContentsAndDecorations(const RenderTable&, PaintInfo&, const LayoutPoint& origin);
 
     // The collapsed borders are painted in one pass per border style, in precedence order.
     template<typename Function> static void paintCollapsedBorderPasses(const RenderTable&, const PaintInfo&, NOESCAPE const Function& paintPass);
-    static void paintCollapsedBordersForRow(const RenderTable&, PaintInfo&, const RenderTableRow&, const LayoutPoint& paintOffset);
+    static void paintCollapsedBordersForRow(const RenderTable&, PaintInfo&, const RenderTableRow&, const LayoutPoint& origin);
     static void paintCollapsedBorders(const RenderTableCell&, PaintInfo&, const LayoutPoint& origin, const CollapsedBorderValue& currentBorder);
 
     // If currentBorder is set, paints only the collapsed borders of that style.
-    static void paintSection(const RenderTableSection&, PaintInfo&, const LayoutPoint& paintOffset, const CollapsedBorderValue* currentBorder);
-    static void paintContents(const RenderTableSection&, PaintInfo&, const LayoutPoint& paintOffset, const CollapsedBorderValue* currentBorder);
-    static void paintCell(const RenderTableSection&, const RenderTableCell&, PaintInfo&, const LayoutPoint& paintOffset);
+    static void paintSection(const RenderTableSection&, PaintInfo&, const LayoutPoint& origin, const CollapsedBorderValue* currentBorder);
+    static void paintContents(const RenderTableSection&, PaintInfo&, const LayoutPoint& origin, const CollapsedBorderValue* currentBorder);
+    static void paintCell(const RenderTableSection&, const RenderTableCell&, PaintInfo&, const LayoutPoint& origin);
     static void paintRowGroupBorder(const RenderTableSection&, const PaintInfo&, bool antialias, LayoutRect, BoxSide, CSSPropertyID borderColor, BorderStyle, BorderStyle tableBorderStyle);
     static void paintRowGroupBorderIfRequired(const RenderTableSection&, const PaintInfo&, const LayoutPoint& paintOffset, unsigned row, unsigned column, BoxSide, const CollapsedBorderValue& currentBorder, const RenderTableCell* = nullptr);
 
