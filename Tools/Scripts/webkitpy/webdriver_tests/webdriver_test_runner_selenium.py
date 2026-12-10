@@ -77,9 +77,12 @@ class WebDriverTestRunnerSelenium(object):
                     selenium_tests.append(test_path)
         return selenium_tests
 
-    def run(self, tests=[]):
+    def run(self, tests=[], results=None):
         if self._driver.selenium_name() is None:
             return
+
+        # The results go to results(), unless another list is given.
+        results = self._results if results is None else results
 
         executor = WebDriverSeleniumExecutor(self._port, self._driver, self._env)
         timeout = self._port.get_option('timeout')
@@ -93,7 +96,7 @@ class WebDriverTestRunnerSelenium(object):
             else:
                 _log.error("Test %s failed:" % test_name)
                 _log.error(harness_result[1])
-            self._results.append(result)
+            results.append(result)
 
     def results(self):
         return self._results

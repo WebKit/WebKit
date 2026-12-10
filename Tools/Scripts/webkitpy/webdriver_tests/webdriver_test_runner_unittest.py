@@ -20,6 +20,7 @@
 # (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 # SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
+import logging
 import os
 import unittest
 from unittest import mock
@@ -47,8 +48,17 @@ def make_result(test, status, subtests=(), message=None):
 
 class FakeRunner(object):
 
-    def __init__(self, results):
+    def __init__(self, results, retry_results=()):
         self._results = results
+        self._retry_results = list(retry_results)
+        self.retried_tests = None
+
+    def run(self, tests, results=None):
+        # The first run already has its results.
+        if results is None:
+            return
+        self.retried_tests = tests
+        results.extend(self._retry_results)
 
     def results(self):
         return self._results
@@ -187,3 +197,176 @@ class WebDriverTestRunnerUploadTest(unittest.TestCase):
         self.assertFalse(succeeded)
         self.assertIn('Failed to upload test results to https://results.webkit.org\n', captured.root.log.getvalue())
         self.assertIn('Failed to upload test results to https://example.com\n', captured.root.log.getvalue())
+
+
+class WebDriverTestRunnerRetryTest(unittest.TestCase):
+
+    def runner(self, *fake_runners, port_name='gtk', **options):
+        runner = WebDriverTestRunner.__new__(WebDriverTestRunner)
+        runner._port = MockHost().port_factory.get(port_name, MockOptions(**options))
+        runner._runners = list(fake_runners)
+        runner._tests_dir = '/WebDriverTests'
+        runner._flaky_tests = set()
+        return runner
+
+    def retry(self, runner):
+        with OutputCapture(level=logging.INFO) as captured:
+            runner._retry_unexpected_failures()
+        return captured.root.log.getvalue()
+
+    def process_results(self, runner):
+        with OutputCapture(level=logging.INFO) as captured:
+            retval = runner.process_results()
+        return retval, captured.root.log.getvalue()
+
+    def test_unexpected_failures(self):
+        self.assertEqual(WebDriverTestRunner.unexpected_failures([
+            make_result(STATUS_TEST, 'OK', [
+                ('test_pass', 'PASS'),
+                ('test_fail', 'FAIL'),
+                ('test_error', 'ERROR'),
+                ('test_timeout', 'TIMEOUT'),
+                ('test_expected_failure', 'XFAIL'),
+                ('test_unexpected_pass', 'XPASS'),
+                ('test_skip', 'SKIP'),
+            ]),
+            make_result(NAVIGATE_TEST, 'ERROR'),
+        ]), [
+            (STATUS_TEST, 'status.py::test_fail'),
+            (STATUS_TEST, 'status.py::test_error'),
+            (STATUS_TEST, 'status.py::test_timeout'),
+            (NAVIGATE_TEST, None),
+        ])
+
+    def test_passed_on_retry(self):
+        retry_results = [
+            make_result(STATUS_TEST, 'OK', [('test_pass', 'PASS')]),
+            make_result(STATUS_TEST, 'OK', [('test_expected_failure', 'XFAIL')]),
+            make_result(STATUS_TEST, 'OK', [('test_fail', 'FAIL')]),
+            make_result(STATUS_TEST, 'ERROR'),
+            make_result(NAVIGATE_TEST, 'OK', [('test_a', 'PASS'), ('test_b', 'SKIP')]),
+            make_result(TABS_TEST, 'OK', [('test_a', 'PASS'), ('test_b', 'TIMEOUT')]),
+        ]
+        self.assertTrue(WebDriverTestRunner.passed_on_retry((STATUS_TEST, 'status.py::test_pass'), retry_results))
+        self.assertTrue(WebDriverTestRunner.passed_on_retry((STATUS_TEST, 'status.py::test_expected_failure'), retry_results))
+        self.assertFalse(WebDriverTestRunner.passed_on_retry((STATUS_TEST, 'status.py::test_fail'), retry_results))
+        self.assertFalse(WebDriverTestRunner.passed_on_retry((STATUS_TEST, 'status.py::test_not_retried'), retry_results))
+        self.assertTrue(WebDriverTestRunner.passed_on_retry((NAVIGATE_TEST, None), retry_results))
+        self.assertFalse(WebDriverTestRunner.passed_on_retry((TABS_TEST, None), retry_results))
+
+    def test_retry_runs_each_failure_by_node_id(self):
+        fake_runner = FakeRunner([
+            make_result(STATUS_TEST, 'OK', [('test_pass', 'PASS'), ('test_fail[param-1]', 'FAIL'), ('test_fail[param-1]', 'ERROR'), ('test_timeout', 'TIMEOUT')]),
+            make_result(NAVIGATE_TEST, 'ERROR'),
+        ])
+        log = self.retry(self.runner(FakeRunner([make_result(TABS_TEST, 'OK', [('test_pass', 'PASS')])]), fake_runner))
+        self.assertIn('Retrying 3 unexpected failures ...', log)
+        self.assertEqual(fake_runner.retried_tests, [
+            '/WebDriverTests/' + STATUS_TEST + '::test_fail[param-1]',
+            '/WebDriverTests/' + STATUS_TEST + '::test_timeout',
+            '/WebDriverTests/' + NAVIGATE_TEST,
+        ])
+
+    def test_no_retry_without_failures(self):
+        fake_runner = FakeRunner([make_result(STATUS_TEST, 'OK', [('test_pass', 'PASS'), ('test_expected_failure', 'XFAIL')])])
+        self.assertNotIn('Retrying', self.retry(self.runner(fake_runner)))
+        self.assertIsNone(fake_runner.retried_tests)
+
+    def retried_tests_of_run(self, port_name, **options):
+        fake_runner = FakeRunner([make_result(STATUS_TEST, 'OK', [('test_fail', 'FAIL')])])
+        fake_runner.collect_tests = lambda tests: [STATUS_TEST]
+        with OutputCapture():
+            self.runner(fake_runner, port_name=port_name, **options).run()
+        return fake_runner.retried_tests
+
+    def test_retry_failures_by_default_on_glib_ports(self):
+        for port_name in ('gtk', 'wpe'):
+            self.assertEqual(self.retried_tests_of_run(port_name), ['/WebDriverTests/' + STATUS_TEST + '::test_fail'])
+
+    def test_no_retry_failures_by_default_on_mac(self):
+        self.assertIsNone(self.retried_tests_of_run('mac'))
+
+    def test_retry_failures_options(self):
+        self.assertIsNone(self.retried_tests_of_run('gtk', retry_failures=False))
+        self.assertEqual(self.retried_tests_of_run('mac', retry_failures=True), ['/WebDriverTests/' + STATUS_TEST + '::test_fail'])
+
+    def test_retry_error_keeps_first_run_results(self):
+        def run(tests, results=None):
+            if results is not None:
+                raise RuntimeError('WPT server did not start')
+
+        fake_runner = FakeRunner([make_result(STATUS_TEST, 'OK', [('test_fail', 'FAIL')])])
+        fake_runner.collect_tests = lambda tests: [STATUS_TEST]
+        fake_runner.run = run
+        runner = self.runner(fake_runner)
+        with OutputCapture() as captured:
+            runner.run()
+        self.assertIn('Retrying the unexpected failures failed: WPT server did not start', captured.root.log.getvalue())
+
+        retval, log = self.process_results(runner)
+        self.assertEqual(retval, 1)
+        self.assertIn('Unexpected failures (1)', log)
+
+    def test_failures_passing_on_retry_are_flaky(self):
+        runner = self.runner(FakeRunner([
+            make_result(STATUS_TEST, 'OK', [('test_pass', 'PASS'), ('test_fail', 'FAIL'), ('test_flaky', 'FAIL'), ('test_flaky_timeout', 'TIMEOUT')]),
+            make_result(NAVIGATE_TEST, 'ERROR'),
+        ], retry_results=[
+            make_result(STATUS_TEST, 'OK', [('test_fail', 'FAIL')]),
+            make_result(STATUS_TEST, 'OK', [('test_flaky', 'PASS')]),
+            make_result(STATUS_TEST, 'OK', [('test_flaky_timeout', 'PASS')]),
+            make_result(NAVIGATE_TEST, 'OK', [('test_a', 'PASS')]),
+        ]))
+        self.retry(runner)
+        self.assertEqual(runner._flaky_tests, {(STATUS_TEST, 'status.py::test_flaky'), (STATUS_TEST, 'status.py::test_flaky_timeout'), (NAVIGATE_TEST, None)})
+
+        retval, log = self.process_results(runner)
+        self.assertEqual(retval, 1)
+        self.assertIn("1 tests ran as expected, 4 didn't", log)
+        self.assertIn('Unexpected flakiness (3)\n'
+                      '  imported/w3c/webdriver/tests/bidi/session/status/status.py::test_flaky\n'
+                      '  imported/w3c/webdriver/tests/bidi/session/status/status.py::test_flaky_timeout\n'
+                      '  ' + NAVIGATE_TEST + '\n', log)
+        self.assertIn('Unexpected failures (1)\n  imported/w3c/webdriver/tests/bidi/session/status/status.py::test_fail\n', log)
+        self.assertNotIn('Unexpected timeouts', log)
+
+    def test_only_flaky_failures(self):
+        runner = self.runner(FakeRunner(
+            [make_result(STATUS_TEST, 'OK', [('test_pass', 'PASS'), ('test_flaky', 'FAIL')])],
+            retry_results=[make_result(STATUS_TEST, 'OK', [('test_flaky', 'PASS')])],
+        ))
+        self.retry(runner)
+        retval, log = self.process_results(runner)
+        self.assertEqual(retval, 0)
+        self.assertIn("1 tests ran as expected, 1 didn't", log)
+        self.assertIn('Unexpected flakiness (1)', log)
+        self.assertNotIn('Unexpected failures', log)
+
+    def test_json_marks_flaky_results(self):
+        runner = self.runner(FakeRunner([
+            make_result(STATUS_TEST, 'OK', [('test_fail', 'FAIL'), ('test_flaky', 'FAIL')]),
+            make_result(NAVIGATE_TEST, 'ERROR'),
+        ], retry_results=[
+            make_result(STATUS_TEST, 'OK', [('test_fail', 'FAIL')]),
+            make_result(STATUS_TEST, 'OK', [('test_flaky', 'PASS')]),
+            make_result(NAVIGATE_TEST, 'OK', [('test_a', 'PASS')]),
+        ]))
+        self.retry(runner)
+        with mock.patch('builtins.open', mock.mock_open()) as mock_file, mock.patch('json.dump') as dump:
+            runner.dump_results_to_json_file('webdriver_tests.json')
+        mock_file.assert_called_once_with('webdriver_tests.json', 'w')
+        self.assertEqual(dump.call_args[0][0], {'results': [
+            {'test': STATUS_TEST, 'status': 'OK', 'message': None, 'subtests': [
+                {'name': 'test_fail', 'status': 'FAIL', 'message': None},
+                {'name': 'test_flaky', 'status': 'FAIL', 'message': None, 'flaky': True},
+            ]},
+            {'test': NAVIGATE_TEST, 'status': 'ERROR', 'message': None, 'flaky': True, 'subtests': []},
+        ]})
+
+    def test_first_run_results_are_uploaded(self):
+        runner = self.runner(FakeRunner(
+            [make_result(STATUS_TEST, 'OK', [('test_flaky', 'FAIL')])],
+            retry_results=[make_result(STATUS_TEST, 'OK', [('test_flaky', 'PASS')])],
+        ))
+        self.retry(runner)
+        self.assertEqual(WebDriverTestRunner.results_for_upload(runner._runners[0].results()), {STATUS_TEST + '/test_flaky': {'actual': 'FAIL'}})

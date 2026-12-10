@@ -1342,6 +1342,10 @@ class Port(object):
     def run_webdriver(self, args):
         raise NotImplementedError('Port.run_webdriver')
 
+    def should_retry_webdriver_failures(self):
+        """Whether run-webdriver-tests retries unexpected failures unless told otherwise."""
+        return False
+
     @decorators.Memoize()
     def _path_to_image_diff(self):
         """Returns the full path to the image_diff binary, or None if it is not available.

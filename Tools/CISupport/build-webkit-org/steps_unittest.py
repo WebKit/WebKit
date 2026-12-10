@@ -2332,6 +2332,50 @@ class TestRunWebDriverTests(BuildStepMixinAdditions, unittest.TestCase):
 
         return d
 
+    def expect_webdriver_tests(self, stdout, exit_code):
+        self.configureStep()
+        self.setProperty('fullPlatform', 'gtk')
+        self.setProperty('configuration', 'release')
+        self.expectRemoteCommands(
+            ExpectShell(
+                workdir='wkdir',
+                log_environ=False,
+                logfiles={'json': self.jsonFileName},
+                command=['/bin/bash', '--posix', '-o', 'pipefail', '-c', f'python3 Tools/Scripts/run-webdriver-tests --verbose --json-output=webdriver_tests.json --release --buildbot-master {CURRENT_HOSTNAME} --builder-name GTK-Linux-64-bit-Release-WebDriver-Tests --build-number 101 --buildbot-worker igalia-bot109 --report {RESULTS_WEBKIT_URL} 2>&1 | python3 Tools/Scripts/filter-test-logs webdriver'],
+                timeout=5400,
+                max_time=10800,
+                env={'RESULTS_SERVER_API_KEY': 'test-api-key'}
+            )
+            .log('stdio', stdout=stdout)
+            .exit(exit_code),
+        )
+
+    def test_flakes(self):
+        self.expect_webdriver_tests("10 tests ran as expected, 2 didn't\n\nUnexpected flakiness (2)\n", 0)
+        self.expect_outcome(result=WARNINGS, state_string='WebDriver Tests: 2 flakes')
+        d = self.run_step()
+
+        @d.addCallback
+        def verify_no_build_summary(_):
+            step = self.get_nth_step(0)
+            summary = step.getResultSummary()
+            self.assertNotIn('build', summary)
+
+        return d
+
+    def test_failures_and_flakes(self):
+        self.expect_webdriver_tests("10 tests ran as expected, 3 didn't\n\nUnexpected flakiness (1)\n\nUnexpected failures (2)\n", 2)
+        self.expect_outcome(result=FAILURE, state_string='WebDriver Tests: 2 failures and 1 flake')
+        d = self.run_step()
+
+        @d.addCallback
+        def verify_build_summary(_):
+            step = self.get_nth_step(0)
+            summary = step.getResultSummary()
+            self.assertIn('build', summary)
+
+        return d
+
     def test_new_passes(self):
         self.configureStep()
         self.setProperty('fullPlatform', 'gtk')
