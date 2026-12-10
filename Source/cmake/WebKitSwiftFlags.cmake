@@ -149,8 +149,10 @@ set(WEBKIT_SWIFT_FATAL_DIAGNOSTIC_FLAGS
     "-Werror InconsistentImportAccess"
     "-Werror NoUsage"
     "-Werror NoUseUnstructuredThrowingTask"
+    "-Werror SPIImportIgnored"
     "-Werror UnavailableOverride"
     "-Werror UnnecessaryEffectMarker"
+    "-Werror UnsupportedScopedImport"
     ${WEBKIT_SWIFT_MEMORY_SAFETY_ERROR_FLAGS}
 )
 
