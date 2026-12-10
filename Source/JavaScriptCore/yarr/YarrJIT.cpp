@@ -2187,6 +2187,11 @@ class YarrGenerator final : public YarrJITInfo {
         // Set on every repeated body alternative when they are dispatched on their first character.
         BodyAlternativeDispatchInfo* m_bodyAltDispatchInfo { nullptr };
 
+        // Used by YarrOpCode::BodyAlternativeBegin/Next to reject the alternative when its
+        // first character cannot begin a match.
+        const WTF::BitSet<256>* m_firstCharacterBitmap { nullptr };
+        MacroAssembler::JumpList m_firstCharacterFailures;
+
         // For quantified parentheses (FixedCount/Greedy/NonGreedy): label for the
         // content's backtrack entry. BEGIN.bt jumps here to re-drive an iteration's
         // content (within-iteration / inter-iteration backtracking).
@@ -4177,6 +4182,54 @@ class YarrGenerator final : public YarrJITInfo {
         m_backtrackingState.linkTo(target, &m_jit);
     }
 
+    const WTF::BitSet<256>* computeAlternativeFirstCharacterBitmap(PatternAlternative* alternative)
+    {
+        if (!alternative || alternative->m_terms.isEmpty() || !alternative->m_minimumSize)
+            return nullptr;
+        if (m_charSize != CharSize::Char8 && m_decodeSurrogatePairs)
+            return nullptr;
+
+        const PatternTerm& firstTerm = alternative->m_terms[0];
+        bool startsWithCharacterTest = (firstTerm.type == PatternTerm::Type::PatternCharacter || firstTerm.type == PatternTerm::Type::CharacterClass)
+            && firstTerm.quantityMinCount
+            && firstTerm.m_matchDirection == Forward;
+        if (startsWithCharacterTest)
+            return nullptr;
+
+        auto bitmap = computeFirstCharacterBitmap(alternative);
+        if (!bitmap || bitmap->isFull())
+            return nullptr;
+
+        return &m_firstCharacterBitmaps.alloc(*bitmap);
+    }
+
+    // When an alternative does not start by testing a single character, it can do a lot of work
+    // before failing on its first character, e.g. trying every alternative of a nested group. A
+    // table of the characters that can begin it lets us move on to the next alternative at once.
+    void generateAlternativeFirstCharacterFilter(YarrOp& op)
+    {
+        if (op.m_bodyAltDispatchInfo || !op.m_firstCharacterBitmap)
+            return;
+
+        CharacterClass::ByteTable table;
+        for (unsigned character = 0; character < CharacterClass::latin1TableSize; ++character)
+            table.data[character] = op.m_firstCharacterBitmap->get(character);
+        const uint8_t* tableAddress = m_boyerMooreData->addLatin1Table(table);
+
+        JIT_COMMENT(m_jit, "Alternative first-character filter");
+        MacroAssembler::BaseIndex address = negativeOffsetIndexedAddress(op.m_checkedOffset, m_regs.regT0);
+        MacroAssembler::Jump isAboveLatin1;
+        if (m_charSize == CharSize::Char8)
+            m_jit.load8(address, m_regs.regT0);
+        else {
+            m_jit.load16Unaligned(address, m_regs.regT0);
+            isAboveLatin1 = m_jit.branch32(MacroAssembler::AboveOrEqual, m_regs.regT0, MacroAssembler::TrustedImm32(CharacterClass::latin1TableSize));
+        }
+        op.m_firstCharacterFailures.append(m_jit.branchTest8(MacroAssembler::Zero, MacroAssembler::ExtendedAddress(m_regs.regT0, reinterpret_cast<intptr_t>(tableAddress))));
+        if (isAboveLatin1.isSet())
+            isAboveLatin1.link(&m_jit);
+    }
+
     void generate()
     {
         // Forwards generate the matching code.
@@ -4412,6 +4465,8 @@ class YarrGenerator final : public YarrJITInfo {
 #endif
                 if (op.m_bodyAltDispatchInfo)
                     generateBodyAlternativeDispatch(opIndex, checkedSharedLead);
+                else if (m_ops[op.m_nextOp].m_op != YarrOpCode::BodyAlternativeEnd)
+                    generateAlternativeFirstCharacterFilter(op);
                 break;
             }
             case YarrOpCode::BodyAlternativeNext:
@@ -4464,6 +4519,7 @@ class YarrGenerator final : public YarrJITInfo {
                         op.m_jumps.append(jumpIfNoAvailableInput());
                     } else if (priorAlternative->m_minimumSize > alternative->m_minimumSize)
                         m_jit.sub32(MacroAssembler::Imm32(priorAlternative->m_minimumSize - alternative->m_minimumSize), m_regs.index);
+                    generateAlternativeFirstCharacterFilter(op);
                 } else if (op.m_nextOp == notFound) {
                     // This is the reentry point for the End of 'once through' alternatives,
                     // jumped to when the last alternative fails to match.
@@ -5052,6 +5108,9 @@ class YarrGenerator final : public YarrJITInfo {
             case YarrOpCode::BodyAlternativeBegin:
             case YarrOpCode::BodyAlternativeNext: {
                 PatternAlternative* alternative = op.m_alternative;
+
+                // Rejecting the first character is the same as the first term failing to match.
+                m_backtrackingState.append(op.m_firstCharacterFailures);
 
                 // Is this the last alternative? If not, then if we backtrack to this point we just
                 // need to jump to try to match the next alternative.
@@ -6153,6 +6212,7 @@ class YarrGenerator final : public YarrJITInfo {
 
         // Emit the 'once through' alternatives.
         if (alternatives.size() && alternatives[0]->onceThrough()) {
+            bool hasMultipleOnceThrough = alternatives.size() > 1 && alternatives[1]->onceThrough();
             appendOp(YarrOp(YarrOpCode::BodyAlternativeBegin));
             m_ops.last().m_previousOp = notFound;
             m_ops.last().m_beginOp = m_ops.size() - 1;
@@ -6162,6 +6222,8 @@ class YarrGenerator final : public YarrJITInfo {
 
                 PatternAlternative* alternative = alternatives[currentAlternativeIndex].get();
                 m_ops[lastOpIndex].m_checkedOffset = alternative->m_minimumSize;
+                if (hasMultipleOnceThrough)
+                    m_ops[lastOpIndex].m_firstCharacterBitmap = computeAlternativeFirstCharacterBitmap(alternative);
                 opCompileAlternative(alternative->m_minimumSize, alternative);
 
                 size_t thisOpIndex = m_ops.size();
@@ -6257,6 +6319,7 @@ class YarrGenerator final : public YarrJITInfo {
         }
 
         size_t firstRepeatedAlternativeIndex = currentAlternativeIndex;
+        bool hasMultipleRepeated = currentAlternativeIndex + 1 < alternatives.size();
         Vector<size_t, 16> alternativeOpIndices;
         do {
             size_t lastOpIndex = m_ops.size() - 1;
@@ -6265,6 +6328,8 @@ class YarrGenerator final : public YarrJITInfo {
             PatternAlternative* alternative = alternatives[currentAlternativeIndex].get();
             ASSERT(!alternative->onceThrough());
             m_ops[lastOpIndex].m_checkedOffset = alternative->m_minimumSize;
+            if (hasMultipleRepeated)
+                m_ops[lastOpIndex].m_firstCharacterBitmap = computeAlternativeFirstCharacterBitmap(alternative);
             opCompileAlternative(alternative->m_minimumSize, alternative);
 
             size_t thisOpIndex = m_ops.size();
@@ -8109,6 +8174,7 @@ private:
     Vector<UniqueRef<MaskedAlternativeInfo>, 2> m_maskedAltInfos; // For multi-pattern SIMD search
     SegmentedVector<BodyAlternativeDispatchInfo, 16> m_bodyAltDispatchInfos;
     SegmentedVector<CharacterClass, 16> m_bodyAltDispatchCharacterClasses;
+    SegmentedVector<WTF::BitSet<256>, 8> m_firstCharacterBitmaps;
 
     // This class records state whilst generating the backtracking path of code.
     BacktrackingState m_backtrackingState;
