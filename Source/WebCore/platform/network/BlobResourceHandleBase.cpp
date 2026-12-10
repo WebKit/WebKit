@@ -204,7 +204,7 @@ void BlobResourceHandleBase::getSizeForNext()
     );
 }
 
-void BlobResourceHandleBase::didGetSize(long long size)
+void BlobResourceHandleBase::didGetSize(std::expected<long long, FileSizeError> size)
 {
     ASSERT(isMainThread());
 
@@ -213,9 +213,8 @@ void BlobResourceHandleBase::didGetSize(long long size)
         return;
     }
 
-    // If the size is -1, it means the file has been moved or changed. Fail now.
-    if (size == -1) {
-        didFail(Error::NotFoundError);
+    if (!size) {
+        didFail(size.error() == FileSizeError::Modified ? Error::NotReadableError : Error::NotFoundError);
         return;
     }
 

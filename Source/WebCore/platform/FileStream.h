@@ -30,11 +30,14 @@
 
 #pragma once
 
+#include <expected>
 #include <wtf/FileHandle.h>
 #include <wtf/FileSystem.h>
 #include <wtf/TZoneMalloc.h>
 
 namespace WebCore {
+
+enum class FileSizeError : bool { NotFound, Modified };
 
 // All methods are synchronous.
 class FileStream {
@@ -44,8 +47,7 @@ public:
     ~FileStream();
 
     // Gets the size of a file. Also validates if the file has been changed or not if the expected modification time is provided, i.e. non-zero.
-    // Returns total number of bytes if successful. -1 otherwise.
-    long long getSize(const String& path, std::optional<WallTime> expectedModificationTime);
+    std::expected<long long, FileSizeError> getSize(const String& path, std::optional<WallTime> expectedModificationTime);
 
     // Opens a file for reading. The reading starts at the specified offset and lasts till the specified length.
     // Returns true on success. False otherwise.

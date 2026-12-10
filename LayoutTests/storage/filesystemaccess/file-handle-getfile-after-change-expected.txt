@@ -1,0 +1,5 @@
+
+PASS Reading a File whose underlying file is unchanged succeeds
+PASS Reading a File whose underlying file changed fails with NotReadableError
+PASS Reading a File whose underlying file was removed fails with NotFoundError
+
