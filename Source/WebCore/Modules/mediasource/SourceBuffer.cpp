@@ -714,9 +714,11 @@ uint64_t SourceBuffer::maximumBufferSize() const
     if (platformMaximumBufferSize)
         return platformMaximumBufferSize;
 
-    // A good quality 1080p video uses 8,000 kbps and stereo audio uses 384 kbps, so assume 95% for video and 5% for audio.
-    const float bufferBudgetPercentageForVideo = .95;
-    const float bufferBudgetPercentageForAudio = .05;
+    // Modern video codecs such as AV1 and VP9 can deliver good quality
+    // 1080p video at 2,000 kbps, while high-quality stereo audio can use
+    // 192 kbps, so assume 90% for video and 10% for audio.
+    const float bufferBudgetPercentageForVideo = .9;
+    const float bufferBudgetPercentageForAudio = .1;
 
     size_t maximum = protect(scriptExecutionContext())->settingsValues().maximumSourceBufferSize;
 
