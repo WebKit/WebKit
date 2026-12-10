@@ -115,6 +115,7 @@ WebKeyboardEventInit WebEventFactory::createWebKeyboardEvent(struct wpe_input_ke
             .handledByInputMethod = handledByInputMethod,
             .preeditUnderlines = WTF::move(preeditUnderlines),
             .preeditSelectionRange = WTF::move(preeditSelectionRange),
+            .inputMethodEditID = std::nullopt,
             .isAutoRepeat = isAutoRepeat,
             .isKeypad = isWPEKeyCodeFromKeyPad(event->key_code),
         }

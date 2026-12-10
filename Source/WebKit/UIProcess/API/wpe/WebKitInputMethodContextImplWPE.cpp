@@ -25,6 +25,7 @@
 #include <wpe/wpe-platform.h>
 #include <wtf/MathExtras.h>
 #include <wtf/glib/GRefPtr.h>
+#include <wtf/glib/GUniquePtr.h>
 #include <wtf/glib/WTFGType.h>
 
 struct _WebKitInputMethodContextImplWPEPrivate {
@@ -143,6 +144,47 @@ static void wpeIMContextDeleteSurrounding(WebKitInputMethodContextImplWPE* conte
     g_signal_emit_by_name(context, "delete-surrounding", offset, characterCount, nullptr);
 }
 
+static void wpeIMContextSetSelection(WebKitInputMethodContextImplWPE* context, gint start, gint end)
+{
+    g_signal_emit_by_name(context, "set-selection", start, end, nullptr);
+}
+
+static void wpeIMContextDeleteSurroundingCodePoints(WebKitInputMethodContextImplWPE* context, gint offset, guint codePointCount)
+{
+    g_signal_emit_by_name(context, "delete-surrounding-code-points", offset, codePointCount, nullptr);
+}
+
+static void wpeIMContextDeleteSurroundingBytes(WebKitInputMethodContextImplWPE* context, gint offset, guint byteCount)
+{
+    g_signal_emit_by_name(context, "delete-surrounding-bytes", offset, byteCount, nullptr);
+}
+
+static void wpeIMContextSetSelectionCodePoints(WebKitInputMethodContextImplWPE* context, gint start, gint end)
+{
+    g_signal_emit_by_name(context, "set-selection-code-points", start, end, nullptr);
+}
+
+static void wpeIMContextSetSelectionBytes(WebKitInputMethodContextImplWPE* context, gint start, gint end)
+{
+    g_signal_emit_by_name(context, "set-selection-bytes", start, end, nullptr);
+}
+
+// The platform context asks through its own request; answer it with the result of this context's.
+static void wpeIMContextRequestSurrounding(WebKitInputMethodContextImplWPE* context, GTask* task)
+{
+    webkit_input_method_context_request_surrounding(WEBKIT_INPUT_METHOD_CONTEXT(context), g_task_get_cancellable(task), [](GObject* context, GAsyncResult* result, gpointer userData) {
+        GRefPtr<GTask> task = adoptGRef(G_TASK(userData));
+        GUniqueOutPtr<char> text;
+        GUniqueOutPtr<GError> error;
+        guint cursorIndex, selectionIndex;
+        if (!webkit_input_method_context_request_surrounding_finish(WEBKIT_INPUT_METHOD_CONTEXT(context), result, &text.outPtr(), &cursorIndex, &selectionIndex, &error.outPtr())) {
+            g_task_return_error(task.get(), error.release());
+            return;
+        }
+        g_task_return_pointer(task.get(), g_variant_ref_sink(g_variant_new("(suu)", text.get(), cursorIndex, selectionIndex)), reinterpret_cast<GDestroyNotify>(g_variant_unref));
+    }, g_object_ref(task));
+}
+
 static void webkitInputMethodContextImplWPEGetPreedit(WebKitInputMethodContext* context, char** text, GList** underlines, guint* cursorOffset)
 {
     auto* priv = WEBKIT_INPUT_METHOD_CONTEXT_IMPL_WPE(context)->priv;
@@ -241,6 +283,12 @@ WebKitInputMethodContext* webkitInputMethodContextImplWPENew(WPEView *view)
     g_signal_connect_object(priv->context.get(), "preedit-finished", G_CALLBACK(wpeIMContextPreeditEndCallback), context, G_CONNECT_SWAPPED);
     g_signal_connect_object(priv->context.get(), "committed", G_CALLBACK(wpeIMContextCommitCallback), context, G_CONNECT_SWAPPED);
     g_signal_connect_object(priv->context.get(), "delete-surrounding", G_CALLBACK(wpeIMContextDeleteSurrounding), context, G_CONNECT_SWAPPED);
+    g_signal_connect_object(priv->context.get(), "set-selection", G_CALLBACK(wpeIMContextSetSelection), context, G_CONNECT_SWAPPED);
+    g_signal_connect_object(priv->context.get(), "delete-surrounding-code-points", G_CALLBACK(wpeIMContextDeleteSurroundingCodePoints), context, G_CONNECT_SWAPPED);
+    g_signal_connect_object(priv->context.get(), "delete-surrounding-bytes", G_CALLBACK(wpeIMContextDeleteSurroundingBytes), context, G_CONNECT_SWAPPED);
+    g_signal_connect_object(priv->context.get(), "set-selection-code-points", G_CALLBACK(wpeIMContextSetSelectionCodePoints), context, G_CONNECT_SWAPPED);
+    g_signal_connect_object(priv->context.get(), "set-selection-bytes", G_CALLBACK(wpeIMContextSetSelectionBytes), context, G_CONNECT_SWAPPED);
+    g_signal_connect_object(priv->context.get(), "request-surrounding", G_CALLBACK(wpeIMContextRequestSurrounding), context, G_CONNECT_SWAPPED);
 
     return context;
 }

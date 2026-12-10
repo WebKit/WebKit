@@ -22,6 +22,7 @@
 #ifndef WebKitInputMethodContext_h
 #define WebKitInputMethodContext_h
 
+#include <gio/gio.h>
 #include <glib-object.h>
 #include <@API_INCLUDE_PREFIX@/WebKitDefines.h>
 
@@ -195,12 +196,24 @@ struct _WebKitInputMethodContextClass {
                                      guint                     selection_index);
     void     (* reset)              (WebKitInputMethodContext *context);
 
+    /* Signals */
+    void     (* set_selection)      (WebKitInputMethodContext *context,
+                                     int                       start,
+                                     int                       end);
+    void     (* delete_surrounding_code_points) (WebKitInputMethodContext *context,
+                                                 int                       offset,
+                                                 guint                     n_code_points);
+    void     (* delete_surrounding_bytes)       (WebKitInputMethodContext *context,
+                                                 int                       offset,
+                                                 guint                     n_bytes);
+    void     (* set_selection_code_points)      (WebKitInputMethodContext *context,
+                                                 int                       start,
+                                                 int                       end);
+    void     (* set_selection_bytes)            (WebKitInputMethodContext *context,
+                                                 int                       start,
+                                                 int                       end);
+
     /*< private >*/
-    void (*_webkit_reserved0)  (void);
-    void (*_webkit_reserved1)  (void);
-    void (*_webkit_reserved2)  (void);
-    void (*_webkit_reserved3)  (void);
-    void (*_webkit_reserved4)  (void);
     void (*_webkit_reserved5)  (void);
     void (*_webkit_reserved6)  (void);
     void (*_webkit_reserved7)  (void);
@@ -259,6 +272,21 @@ webkit_input_method_context_notify_surrounding (WebKitInputMethodContext   *cont
                                                 int                         length,
                                                 guint                       cursor_index,
                                                 guint                       selection_index);
+
+WEBKIT_API void
+webkit_input_method_context_request_surrounding (WebKitInputMethodContext  *context,
+                                                 GCancellable              *cancellable,
+                                                 GAsyncReadyCallback        callback,
+                                                 gpointer                   user_data);
+
+WEBKIT_API gboolean
+webkit_input_method_context_request_surrounding_finish
+                                               (WebKitInputMethodContext   *context,
+                                                GAsyncResult               *result,
+                                                gchar                     **text,
+                                                guint                      *cursor_index,
+                                                guint                      *selection_index,
+                                                GError                    **error);
 
 WEBKIT_API void
 webkit_input_method_context_reset              (WebKitInputMethodContext   *context);

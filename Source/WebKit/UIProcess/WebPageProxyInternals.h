@@ -292,6 +292,21 @@ public:
     GeolocationPermissionRequestManagerProxy geolocationPermissionRequestManager;
     HiddenPageThrottlingAutoIncreasesCounter::Token hiddenPageDOMTimerThrottlingAutoIncreasesCount;
     Deque<Ref<NativeWebKeyboardEvent>> keyEventQueue;
+#if PLATFORM(GTK) || PLATFORM(WPE)
+    // Input method edits that are not key events (deletions, the end of a composition), in the order the input method
+    // made them. Each waits until the key events queued before it, which include the input method's commits and preedit
+    // updates, have been sent.
+    struct QueuedInputMethodEdit {
+        size_t unsentKeyEventsAhead { 0 };
+        Function<void(WebPageProxy&)> send;
+    };
+    Deque<QueuedInputMethodEdit> queuedInputMethodEdits;
+    InputMethodEditIdentifier lastInputMethodEditID;
+    // The last input method edit sent to any web process, and to each of them. Edits are sent in the order they are
+    // numbered, so the edits still held are the ones after lastSentInputMethodEditID.
+    InputMethodEditIdentifier lastSentInputMethodEditID;
+    HashMap<WebCore::ProcessIdentifier, InputMethodEditIdentifier> lastInputMethodEditIDSentToProcess;
+#endif
     WebCore::RectEdges<bool> mainFramePinnedState { true, true, true, true };
     WebCore::LayoutPoint maxStableLayoutViewportOrigin;
     WebCore::FloatSize maximumUnobscuredSize;

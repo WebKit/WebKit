@@ -27,6 +27,7 @@
 #include "RemotePageDrawingAreaProxy.h"
 
 #include "DrawingAreaProxy.h"
+#include "DrawingAreaProxyMessages.h"
 #include "WebPageProxy.h"
 #include "WebProcessProxy.h"
 #include <wtf/TZoneMallocInlines.h>
@@ -62,6 +63,13 @@ RemotePageDrawingAreaProxy::~RemotePageDrawingAreaProxy()
 
 void RemotePageDrawingAreaProxy::didReceiveMessage(IPC::Connection& connection, IPC::Decoder& decoder)
 {
+#if USE(COORDINATED_GRAPHICS)
+    // The view presents one surface, the main frame process's. A frame in another process can't be shown
+    // in it yet, so it must not replace that surface with its own.
+    if (decoder.messageName() == Messages::DrawingAreaProxy::EnterAcceleratedCompositingMode::name()
+        || decoder.messageName() == Messages::DrawingAreaProxy::UpdateAcceleratedCompositingMode::name())
+        return;
+#endif
     if (RefPtr drawingArea = m_drawingArea.get())
         drawingArea->didReceiveMessage(connection, decoder);
 }

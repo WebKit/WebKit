@@ -2205,6 +2205,9 @@ void WebPageProxy::close()
     internals().keyEventQueue.clear();
     m_pendingCrossProcessFocusSearchCount = 0;
     m_isDeferringKeyEventsForCrossProcessFocusSearch = false;
+#if PLATFORM(GTK) || PLATFORM(WPE)
+    internals().queuedInputMethodEdits.clear();
+#endif
     flushPendingKeyEventCallbacks();
 #if ENABLE(TOUCH_EVENTS) && !ENABLE(IOS_TOUCH_EVENTS)
     if (m_wheelEventCoalescer)
@@ -5923,6 +5926,10 @@ void WebPageProxy::sendKeyEvent(Ref<NativeWebKeyboardEvent>&& event)
     RefPtr targetFrame = m_focusedFrame ? m_focusedFrame : m_mainFrame;
     auto targetFrameID = targetFrame->frameID();
     Ref targetProcess = targetFrame->process();
+#if PLATFORM(GTK) || PLATFORM(WPE)
+    if (auto inputMethodEditID = event->inputMethodEditID())
+        inputMethodEditWasSent(targetProcess, *inputMethodEditID);
+#endif
     targetProcess->startResponsivenessTimer(event->type() == WebEventType::KeyDown ? WebProcessProxy::UseLazyStop::Yes : WebProcessProxy::UseLazyStop::No);
     targetProcess->recordUserGestureAuthorizationToken(webPageIDInMainFrameProcess(), event->authorizationToken());
     if (event->isActivationTriggeringEvent())
@@ -5971,6 +5978,11 @@ bool WebPageProxy::handleKeyboardEvent(Ref<NativeWebKeyboardEvent>&& event)
     recordUIProcessUserActivation(event);
 
     LOG_WITH_STREAM(KeyHandling, stream << "WebPageProxy::handleKeyboardEvent: " << event->type());
+
+#if PLATFORM(GTK) || PLATFORM(WPE)
+    if (event->handledByInputMethod() || event->passedThroughInputMethod())
+        event->setInputMethodEditID(nextInputMethodEditID());
+#endif
 
     internals().keyEventQueue.append(event.copyRef());
 
@@ -16830,6 +16842,10 @@ void WebPageProxy::keyEventHandlingCompleted(bool handled)
             Ref nextEvent = internals().keyEventQueue.first();
             LOG(KeyHandling, " UI process: sent keyEvent from keyEventHandlingCompleted");
             sendKeyEvent(WTF::move(nextEvent));
+#if PLATFORM(GTK) || PLATFORM(WPE)
+            // The input method edits that waited for this key event follow it.
+            queuedKeyEventWasSent();
+#endif
         }
     }
 
@@ -17186,6 +17202,10 @@ void WebPageProxy::crossProcessFocusSearchDidFinish(WebFrameProxy* frameToFocus)
 
     Ref nextEvent = internals().keyEventQueue.first();
     sendKeyEvent(WTF::move(nextEvent));
+#if PLATFORM(GTK) || PLATFORM(WPE)
+    // The input method edits that waited for this key event follow it.
+    queuedKeyEventWasSent();
+#endif
 }
 
 void WebPageProxy::focusedFrameChanged(IPC::Connection& connection, std::optional<FrameIdentifier>&& frameID)
@@ -17897,6 +17917,9 @@ void WebPageProxy::resetStateAfterProcessExited(ProcessTerminationReason termina
     internals().keyEventQueue.clear();
     m_pendingCrossProcessFocusSearchCount = 0;
     m_isDeferringKeyEventsForCrossProcessFocusSearch = false;
+#if PLATFORM(GTK) || PLATFORM(WPE)
+    internals().queuedInputMethodEdits.clear();
+#endif
     flushPendingKeyEventCallbacks();
     if (m_wheelEventCoalescer)
         m_wheelEventCoalescer->clear();
@@ -20212,23 +20235,129 @@ void WebPageProxy::cancelComposition(const String& compositionString)
     if (!hasRunningProcess())
         return;
 
-    // Remove any pending composition key event.
-    if (internals().keyEventQueue.size() > 1) {
-        auto event = internals().keyEventQueue.takeFirst();
-        internals().keyEventQueue.removeAllMatching([](const auto& event) {
-            return event->handledByInputMethod();
-        });
-        internals().keyEventQueue.prepend(WTF::move(event));
-    }
-    send(Messages::WebPage::CancelComposition(compositionString));
+    // The end of the composition goes after the commits and preedit updates queued before it, so none of them is lost
+    // and the page sees the composition start before it ends.
+    sendOrQueueInputMethodEdit([compositionString, editID = nextInputMethodEditID()](WebPageProxy& page) {
+        page.inputMethodEditWasSent(page.focusedOrMainFrameProcess(), editID);
+        page.sendToFocusedOrMainFrameProcess(Messages::WebPage::CancelComposition(compositionString, editID));
+    });
 }
 
-void WebPageProxy::deleteSurrounding(int64_t offset, unsigned characterCount)
+// The offset and the count go to the web process in the input method's unit: only the text the page has when it applies
+// the edit tells how many UTF-16 code units they are.
+void WebPageProxy::deleteSurrounding(int64_t offset, unsigned count, InputMethodOffsetUnit unit)
 {
     if (!hasRunningProcess())
         return;
 
-    send(Messages::WebPage::DeleteSurrounding(offset, characterCount));
+    sendOrQueueInputMethodEdit([offset, count, unit, editID = nextInputMethodEditID()](WebPageProxy& page) {
+        page.inputMethodEditWasSent(page.focusedOrMainFrameProcess(), editID);
+        page.sendToFocusedOrMainFrameProcess(Messages::WebPage::DeleteSurrounding(offset, count, unit, editID));
+    });
+}
+
+// A selection set by the input method is an edit like the others: it goes behind the keys and edits queued before it,
+// and what the input method does next counts from where it leaves the caret.
+void WebPageProxy::setSelectionForInputMethod(int64_t start, int64_t end, InputMethodOffsetUnit unit)
+{
+    if (!hasRunningProcess())
+        return;
+
+    sendOrQueueInputMethodEdit([start, end, unit, editID = nextInputMethodEditID()](WebPageProxy& page) {
+        page.inputMethodEditWasSent(page.focusedOrMainFrameProcess(), editID);
+        page.sendToFocusedOrMainFrameProcess(Messages::WebPage::SetSelectionForInputMethod(start, end, unit, editID));
+    });
+}
+
+// Asks the web process for an editor state that comes after every input method edit and key event made so far. The
+// request is numbered and queued like an edit, so the first editor state that includes its number is that state. The
+// completion handler is called with false when no such state will come: there is no web process, it exited, or the
+// request was dropped with the key events it was waiting for.
+void WebPageProxy::requestEditorStateForInputMethod(CompletionHandler<void(bool)>&& completionHandler)
+{
+    if (!hasRunningProcess())
+        return completionHandler(false);
+
+    CompletionHandlerWithFinalizer<void(bool)> completionHandlerWithFinalizer(WTF::move(completionHandler), [](Function<void(bool)>& completionHandler) {
+        completionHandler(false);
+    });
+    sendOrQueueInputMethodEdit([editID = nextInputMethodEditID(), completionHandler = WTF::move(completionHandlerWithFinalizer)](WebPageProxy& page) mutable {
+        page.inputMethodEditWasSent(page.focusedOrMainFrameProcess(), editID);
+        page.sendWithAsyncReplyToFocusedOrMainFrameProcess(Messages::WebPage::RequestEditorStateForInputMethod(editID), WTF::move(completionHandler));
+    });
+}
+
+// Input method edits are numbered in the order the input method makes them, so that an EditorState can say which of
+// them it includes. The numbers come from this process, so they stay in one sequence when the edits go to different
+// web processes.
+InputMethodEditIdentifier WebPageProxy::nextInputMethodEditID()
+{
+    return internals().lastInputMethodEditID.increment();
+}
+
+InputMethodEditIdentifier WebPageProxy::lastInputMethodEditID() const
+{
+    return internals().lastInputMethodEditID;
+}
+
+void WebPageProxy::inputMethodEditWasSent(WebProcessProxy& process, InputMethodEditIdentifier editID)
+{
+    ASSERT(editID > internals().lastSentInputMethodEditID);
+    internals().lastSentInputMethodEditID = editID;
+    internals().lastInputMethodEditIDSentToProcess.set(process.coreProcessIdentifier(), editID);
+}
+
+// The editor state comes from the process of the focused frame. It includes every input method edit when none is held
+// and it includes the last one sent to that process. With site isolation, earlier edits may have gone to the process of
+// a frame that had the focus then.
+bool WebPageProxy::editorStateIncludesAllInputMethodEdits()
+{
+    auto inputMethodEditID = editorState().inputMethodEditID;
+    ASSERT(inputMethodEditID <= internals().lastInputMethodEditID);
+    if (internals().lastSentInputMethodEditID != internals().lastInputMethodEditID)
+        return false;
+
+    auto lastSentToProcess = internals().lastInputMethodEditIDSentToProcess.getOptional(focusedOrMainFrameProcess()->coreProcessIdentifier());
+    return !lastSentToProcess || inputMethodEditID >= *lastSentToProcess;
+}
+
+// The process that sendToFocusedOrMainFrameProcess() sends to.
+Ref<WebProcessProxy> WebPageProxy::focusedOrMainFrameProcess()
+{
+    RefPtr frame = focusedOrMainFrame();
+    return processContainingFrame(frame ? std::optional(frame->frameID()) : std::nullopt);
+}
+
+// Input method commits and preedit updates are key events. Other input method edits go to the same process as key
+// events, right after the key events queued before them are sent, so that the web process applies them all in the
+// order the input method made them. The first queued key event has already been sent, unless it is deferred for a
+// cross-process focus search.
+void WebPageProxy::sendOrQueueInputMethodEdit(Function<void(WebPageProxy&)>&& send)
+{
+    auto& queue = internals().keyEventQueue;
+    size_t unsentKeyEventsAhead = queue.size();
+    if (unsentKeyEventsAhead && !m_isDeferringKeyEventsForCrossProcessFocusSearch)
+        --unsentKeyEventsAhead;
+    if (!unsentKeyEventsAhead) {
+        ASSERT(internals().queuedInputMethodEdits.isEmpty());
+        send(*this);
+        return;
+    }
+    internals().queuedInputMethodEdits.append({ unsentKeyEventsAhead, WTF::move(send) });
+}
+
+void WebPageProxy::queuedKeyEventWasSent()
+{
+    for (auto& edit : internals().queuedInputMethodEdits) {
+        if (edit.unsentKeyEventsAhead)
+            --edit.unsentKeyEventsAhead;
+    }
+    auto& edits = internals().queuedInputMethodEdits;
+    while (!edits.isEmpty() && !edits.first().unsentKeyEventsAhead) {
+        auto edit = edits.takeFirst();
+        if (hasRunningProcess())
+            edit.send(*this);
+    }
 }
 
 #endif // PLATFORM(GTK) || PLATFORM(WPE)

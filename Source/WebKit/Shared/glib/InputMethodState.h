@@ -29,6 +29,7 @@
 #include <WebCore/EnterKeyHint.h>
 #include <WebCore/InputMode.h>
 #include <wtf/OptionSet.h>
+#include <wtf/text/StringView.h>
 
 namespace IPC {
 class Decoder;
@@ -74,5 +75,20 @@ struct InputMethodState {
     WebCore::EnterKeyHint enterKeyHint { WebCore::EnterKeyHint::Unspecified };
     OptionSet<Hint> hints;
 };
+
+// What an input method counts the offsets of a deletion or a selection in.
+enum class InputMethodOffsetUnit : uint8_t {
+    UTF16CodeUnits,
+    CodePoints,
+    UTF8Bytes,
+};
+
+// Where an offset that falls inside a character goes: to its start or to its end.
+enum class InputMethodOffsetRounding : bool { Backward, Forward };
+
+// Converts an offset from a position in a text to UTF-16 code units. The text is given as the part before the position
+// and the part after it. Returns nothing for an offset before the start of the text; an offset after its end is moved
+// to the end. Offsets in UTF-16 code units are returned as they are.
+std::optional<int64_t> inputMethodOffsetInUTF16CodeUnits(StringView textBefore, StringView textAfter, int64_t offset, InputMethodOffsetUnit, InputMethodOffsetRounding);
 
 } // namespace WebKit

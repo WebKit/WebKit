@@ -37,6 +37,8 @@
 #include "WebPageProxyMessages.h"
 #include "WebProcess.h"
 #include "WebProcessExtensionManager.h"
+#include <WebCore/CompositionHighlight.h>
+#include <WebCore/CompositionUnderline.h>
 #include <WebCore/DocumentView.h>
 #include <WebCore/Editor.h>
 #include <WebCore/FocusController.h>
@@ -56,6 +58,8 @@
 #include <WebCore/UserAgent.h>
 #include <WebCore/VisiblePosition.h>
 #include <WebCore/VisibleUnits.h>
+#include <wtf/Scope.h>
+#include <wtf/SetForScope.h>
 #include <wtf/text/MakeString.h>
 
 #if ENABLE(2022_GLIB_API)
@@ -149,10 +153,30 @@ static RefPtr<LocalFrame> targetFrameForEditing(WebPage& page)
     return targetFrame;
 }
 
-void WebPage::cancelComposition(const String& compositionString)
+void WebPage::cancelComposition(const String& compositionString, InputMethodEditIdentifier inputMethodEditID)
 {
-    if (RefPtr targetFrame = targetFrameForEditing(*this))
+    if (RefPtr targetFrame = targetFrameForEditing(*this)) {
+        SetForScope inputMethodEditBeingApplied(m_inputMethodEditBeingApplied, inputMethodEditID);
         protect(targetFrame->editor())->confirmComposition(compositionString);
+    }
+    inputMethodEditWasApplied(inputMethodEditID);
+}
+
+// The UI process learns which input method edits an EditorState includes from its inputMethodEditID, so send one after
+// every edit, also when the edit changed nothing (a commit into a full field, for example).
+void WebPage::inputMethodEditWasApplied(InputMethodEditIdentifier inputMethodEditID)
+{
+    ASSERT(inputMethodEditID > m_lastAppliedInputMethodEditID);
+    m_lastAppliedInputMethodEditID = inputMethodEditID;
+    scheduleFullEditorStateUpdate();
+}
+
+// The input method asks what the page has after the edits it made so far. The request is numbered like an edit and
+// arrives in order with them, so the editor state that includes its number was made after all of them.
+void WebPage::requestEditorStateForInputMethod(InputMethodEditIdentifier inputMethodEditID, CompletionHandler<void(bool)>&& completionHandler)
+{
+    inputMethodEditWasApplied(inputMethodEditID);
+    completionHandler(true);
 }
 
 enum class SurrogatePairDirection : bool { Backward, Forward };
@@ -169,11 +193,41 @@ static BoundaryPoint moveOutOfSurrogatePair(const BoundaryPoint& point, Surrogat
     return { point.container.copyRef(), direction == SurrogatePairDirection::Backward ? point.offset - 1 : point.offset + 1 };
 }
 
-void WebPage::deleteSurrounding(int64_t offset, unsigned characterCount)
+// The offsets of an input method's deletion or selection, converted from its unit to UTF-16 code units against the text
+// the page has now. They count from the start of the selection. An offset inside a character is moved out of it: a range
+// grows to whole characters and a caret moves forward. Returns nothing when the start is before the editable content.
+static std::optional<std::pair<int64_t, int64_t>> inputMethodOffsetsInUTF16CodeUnits(const SimpleRange& rangeBeforeSelectionStart, const SimpleRange& rangeAfterSelectionStart, int64_t start, int64_t end, InputMethodOffsetUnit unit)
 {
+    ASSERT(start <= end);
+    if (unit == InputMethodOffsetUnit::UTF16CodeUnits)
+        return std::pair { start, end };
+
+    auto textBefore = start < 0 ? plainText(rangeBeforeSelectionStart) : emptyString();
+    auto textAfter = end > 0 ? plainText(rangeAfterSelectionStart) : emptyString();
+    auto startInCodeUnits = inputMethodOffsetInUTF16CodeUnits(textBefore, textAfter, start, unit, start == end ? InputMethodOffsetRounding::Forward : InputMethodOffsetRounding::Backward);
+    auto endInCodeUnits = inputMethodOffsetInUTF16CodeUnits(textBefore, textAfter, end, unit, InputMethodOffsetRounding::Forward);
+    if (!startInCodeUnits || !endInCodeUnits)
+        return std::nullopt;
+    ASSERT(*startInCodeUnits <= *endInCodeUnits);
+    return std::pair { *startInCodeUnits, *endInCodeUnits };
+}
+
+void WebPage::deleteSurrounding(int64_t offset, unsigned count, InputMethodOffsetUnit unit, InputMethodEditIdentifier inputMethodEditID)
+{
+    // Reported however the deletion ends, including when it deletes nothing.
+    auto reportEdit = makeScopeExit([this, inputMethodEditID] {
+        inputMethodEditWasApplied(inputMethodEditID);
+    });
+    SetForScope inputMethodEditBeingApplied(m_inputMethodEditBeingApplied, inputMethodEditID);
+
     RefPtr targetFrame = targetFrameForEditing(*this);
     if (!targetFrame)
         return;
+
+    // Setting an empty composition deletes the composition text and leaves the caret where it started. The input
+    // method counts the offset from there, because text-input-v3 removes the preedit before deleting.
+    if (targetFrame->editor().hasComposition())
+        protect(targetFrame->editor())->setComposition(emptyString(), { }, { }, { }, 0, 0);
 
     auto& selection = targetFrame->selection().selection();
     if (selection.isNone())
@@ -186,12 +240,17 @@ void WebPage::deleteSurrounding(int64_t offset, unsigned characterCount)
     if (!surroundingRange || !cursorPositionRange)
         return;
 
-    auto cursorPosition = WebCore::characterCount(*cursorPositionRange);
-    if (offset < -static_cast<int64_t>(cursorPosition))
+    auto offsets = inputMethodOffsetsInUTF16CodeUnits(*cursorPositionRange, makeSimpleRange(cursorPositionRange->end, surroundingRange->end), offset, offset + count, unit);
+    if (!offsets)
         return;
 
-    auto characterRange = WebCore::CharacterRange(cursorPosition + offset, characterCount);
+    auto cursorPosition = WebCore::characterCount(*cursorPositionRange);
+    if (offsets->first < -static_cast<int64_t>(cursorPosition))
+        return;
+
+    auto characterRange = WebCore::CharacterRange(cursorPosition + offsets->first, offsets->second - offsets->first);
     auto deletionRange = resolveCharacterRange(*surroundingRange, characterRange);
+    ASSERT(contains(Tree, *surroundingRange, deletionRange));
 
     CheckedRef frameSelection = targetFrame->selection();
     targetFrame->editor().setIgnoreSelectionChanges(true);
@@ -209,6 +268,64 @@ void WebPage::deleteSurrounding(int64_t offset, unsigned characterCount)
         // Don't leave the range selected when nothing could be deleted.
         if (!frameSelection->selection().isCaret())
             frameSelection->setSelection(VisibleSelection(frameSelection->selection().visibleStart()));
+    }
+    targetFrame->editor().setIgnoreSelectionChanges(false);
+    sendEditorStateUpdate();
+}
+
+// The offsets count from the start of the selection, as a deletion's offset does, so the input method can name a
+// position outside the surrounding text it was given.
+void WebPage::setSelectionForInputMethod(int64_t start, int64_t end, InputMethodOffsetUnit unit, InputMethodEditIdentifier inputMethodEditID)
+{
+    // Reported however it ends, including when the selection stays where it was.
+    auto reportEdit = makeScopeExit([this, inputMethodEditID] {
+        inputMethodEditWasApplied(inputMethodEditID);
+    });
+    SetForScope inputMethodEditBeingApplied(m_inputMethodEditBeingApplied, inputMethodEditID);
+
+    RefPtr targetFrame = targetFrameForEditing(*this);
+    if (!targetFrame)
+        return;
+
+    // As for a deletion, the composition is removed first and the offsets count from where it started.
+    if (targetFrame->editor().hasComposition())
+        protect(targetFrame->editor())->setComposition(emptyString(), { }, { }, { }, 0, 0);
+
+    auto& selection = targetFrame->selection().selection();
+    if (selection.isNone())
+        return;
+
+    auto selectionStart = selection.visibleStart();
+    auto surroundingStart = startOfEditableContent(selectionStart);
+    auto surroundingRange = makeSimpleRange(surroundingStart, endOfEditableContent(selectionStart));
+    auto cursorPositionRange = makeSimpleRange(surroundingStart, selectionStart);
+    if (!surroundingRange || !cursorPositionRange)
+        return;
+
+    if (start > end)
+        std::swap(start, end);
+
+    // A position before the start of the editable content is refused, as a deletion there is. One after its end is
+    // moved to the end.
+    auto offsets = inputMethodOffsetsInUTF16CodeUnits(*cursorPositionRange, makeSimpleRange(cursorPositionRange->end, surroundingRange->end), start, end, unit);
+    if (!offsets)
+        return;
+
+    auto cursorPosition = WebCore::characterCount(*cursorPositionRange);
+    if (offsets->first < -static_cast<int64_t>(cursorPosition))
+        return;
+
+    auto newSelectionRange = resolveCharacterRange(*surroundingRange, WebCore::CharacterRange(cursorPosition + offsets->first, offsets->second - offsets->first));
+    ASSERT(contains(Tree, *surroundingRange, newSelectionRange));
+
+    CheckedRef frameSelection = targetFrame->selection();
+    targetFrame->editor().setIgnoreSelectionChanges(true);
+    if (newSelectionRange.collapsed()) {
+        auto caret = moveOutOfSurrogatePair(newSelectionRange.start, SurrogatePairDirection::Forward);
+        frameSelection->setSelection(VisibleSelection(VisiblePosition(makeDeprecatedLegacyPosition(caret))));
+    } else {
+        frameSelection->setSelection(VisibleSelection(makeDeprecatedLegacyPosition(moveOutOfSurrogatePair(newSelectionRange.start, SurrogatePairDirection::Backward)),
+            makeDeprecatedLegacyPosition(moveOutOfSurrogatePair(newSelectionRange.end, SurrogatePairDirection::Forward))));
     }
     targetFrame->editor().setIgnoreSelectionChanges(false);
     sendEditorStateUpdate();
@@ -233,6 +350,8 @@ static BoundaryPoint surroundingTextStart(const BoundaryPoint& editableStart, co
     return moveOutOfSurrogatePair(iterator.range().end, SurrogatePairDirection::Forward);
 }
 
+// A window that ends exactly at the limit can count as clipped: that only makes the comparison with the input method's
+// prediction looser on that side.
 static BoundaryPoint surroundingTextEnd(const BoundaryPoint& position, const BoundaryPoint& editableEnd)
 {
     return moveOutOfSurrogatePair(resolveCharacterLocation({ position, editableEnd }, maxSurroundingTextLength), SurrogatePairDirection::Backward);
@@ -240,6 +359,9 @@ static BoundaryPoint surroundingTextEnd(const BoundaryPoint& position, const Bou
 
 void WebPage::getPlatformEditorState(LocalFrame& frame, EditorState& result) const
 {
+    result.inputMethodEditID = m_lastAppliedInputMethodEditID;
+    result.inputMethodEditBeingApplied = m_inputMethodEditBeingApplied;
+
     if (!result.hasPostLayoutAndVisualData() || !frame.view() || frame.view()->needsLayout())
         return;
 
@@ -285,12 +407,16 @@ void WebPage::getPlatformEditorState(LocalFrame& frame, EditorState& result) con
             postLayoutData.surroundingContext = makeString(beforeText, plainText({ compositionRange->end, surroundingEnd }));
             postLayoutData.surroundingContextCursorPosition = beforeText.length();
             postLayoutData.surroundingContextSelectionPosition = postLayoutData.surroundingContextCursorPosition;
+            postLayoutData.surroundingContextIsClippedBefore = surroundingStart != editableRange->start;
+            postLayoutData.surroundingContextIsClippedAfter = surroundingEnd != editableRange->end;
         } else if (auto selectionRange = makeSimpleRange(selectionStart, selection.visibleEnd()); editableRange && selectionRange) {
             auto surroundingStart = surroundingTextStart(editableRange->start, selectionRange->start);
             auto surroundingEnd = surroundingTextEnd(selectionRange->end, editableRange->end);
             postLayoutData.surroundingContext = plainText({ surroundingStart, surroundingEnd });
             postLayoutData.surroundingContextCursorPosition = characterCount({ surroundingStart, selectionRange->start });
             postLayoutData.surroundingContextSelectionPosition = characterCount({ surroundingStart, selectionRange->end });
+            postLayoutData.surroundingContextIsClippedBefore = surroundingStart != editableRange->start;
+            postLayoutData.surroundingContextIsClippedAfter = surroundingEnd != editableRange->end;
         } else
             postLayoutData.surroundingContext = emptyString();
     }

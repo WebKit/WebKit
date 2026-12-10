@@ -22,6 +22,9 @@
 #include "WebKitInputMethodContext.h"
 #include "WebKitWebView.h"
 #include <WebCore/CompositionUnderline.h>
+#include <span>
+#include <wtf/Function.h>
+#include <wtf/glib/GRefPtr.h>
 
 struct _WebKitInputMethodUnderline {
     explicit _WebKitInputMethodUnderline(const WebCore::CompositionUnderline& underline)
@@ -41,3 +44,5 @@ struct _WebKitInputMethodUnderline {
 const WebCore::CompositionUnderline& webkitInputMethodUnderlineGetCompositionUnderline(WebKitInputMethodUnderline*);
 void webkitInputMethodContextSetWebView(WebKitInputMethodContext*, WebKitWebView*);
 WebKitWebView* webkitInputMethodContextGetWebView(WebKitInputMethodContext*);
+void webkitInputMethodContextSetSurroundingRequestHandler(WebKitInputMethodContext*, Function<void(GRefPtr<GTask>&&)>&&);
+void webkitInputMethodContextSurroundingRequestSucceeded(GTask*, std::span<const char> text, unsigned cursorIndex, unsigned selectionIndex);

@@ -22,10 +22,14 @@
 
 #include <gtk/gtk.h>
 #include <wtf/MathExtras.h>
+#include <wtf/MonotonicTime.h>
+#include <wtf/SetForScope.h>
 #include <wtf/StdLibExtras.h>
 #include <wtf/glib/GRefPtr.h>
+#include <wtf/glib/GUniquePtr.h>
 #include <wtf/glib/WTFGType.h>
 #include <wtf/text/CString.h>
+#include <wtf/text/StringCommon.h>
 
 #if USE(GTK4) && !GTK_CHECK_VERSION(4, 14, 0)
 #include <dlfcn.h>
@@ -35,6 +39,11 @@ struct _WebKitInputMethodContextImplGtkPrivate {
     GRefPtr<GtkIMContext> context;
     UTF8CString surroundingText;
     unsigned surroundingCursorIndex;
+    bool hasFocus;
+    bool isCyclingFocus;
+    // After a reset drops a preedit, the input method may commit it (GNOME Shell does when the text input is disabled),
+    // and that text belongs to the composition the reset ended.
+    MonotonicTime ignoreCommitsUntil;
 };
 
 WEBKIT_DEFINE_TYPE(WebKitInputMethodContextImplGtk, webkit_input_method_context_impl_gtk, WEBKIT_TYPE_INPUT_METHOD_CONTEXT)
@@ -98,21 +107,29 @@ static void inputHintsChangedCallback(WebKitInputMethodContextImplGtk* context)
 
 static void contextPreeditStartCallback(WebKitInputMethodContextImplGtk* context)
 {
+    if (context->priv->isCyclingFocus)
+        return;
     g_signal_emit_by_name(context, "preedit-started", nullptr);
 }
 
 static void contextPreeditChangedCallback(WebKitInputMethodContextImplGtk* context)
 {
+    if (context->priv->isCyclingFocus)
+        return;
     g_signal_emit_by_name(context, "preedit-changed", nullptr);
 }
 
 static void contextPreeditEndCallback(WebKitInputMethodContextImplGtk* context)
 {
+    if (context->priv->isCyclingFocus)
+        return;
     g_signal_emit_by_name(context, "preedit-finished", nullptr);
 }
 
 static void contextCommitCallback(WebKitInputMethodContextImplGtk* context, const char* text)
 {
+    if (context->priv->isCyclingFocus || MonotonicTime::now() < context->priv->ignoreCommitsUntil)
+        return;
     g_signal_emit_by_name(context, "committed", text, nullptr);
 }
 
@@ -121,6 +138,16 @@ static gboolean contextRetrieveSurrounding(WebKitInputMethodContextImplGtk* cont
     auto* priv = context->priv;
     auto surroundingTextCharacters = byteCast<char>(priv->surroundingText.span());
     gtk_im_context_set_surrounding(priv->context.get(), surroundingTextCharacters.data(), surroundingTextCharacters.size(), priv->surroundingCursorIndex);
+    return TRUE;
+}
+
+static gboolean contextDeleteSurrounding(WebKitInputMethodContextImplGtk* context, int offset, int characterCount)
+{
+    if (characterCount < 0)
+        return FALSE;
+
+    // GtkIMContext counts in characters (code points).
+    g_signal_emit_by_name(context, "delete-surrounding-code-points", offset, static_cast<unsigned>(characterCount), nullptr);
     return TRUE;
 }
 
@@ -138,6 +165,7 @@ static void webkitInputMethodContextImplGtkConstructed(GObject* object)
     g_signal_connect_object(priv->context.get(), "preedit-end", G_CALLBACK(contextPreeditEndCallback), object, G_CONNECT_SWAPPED);
     g_signal_connect_object(priv->context.get(), "commit", G_CALLBACK(contextCommitCallback), object, G_CONNECT_SWAPPED);
     g_signal_connect_object(priv->context.get(), "retrieve-surrounding", G_CALLBACK(contextRetrieveSurrounding), object, G_CONNECT_SWAPPED);
+    g_signal_connect_object(priv->context.get(), "delete-surrounding", G_CALLBACK(contextDeleteSurrounding), object, G_CONNECT_SWAPPED);
 
     // Push the current hints so that the platform context starts with spell checking off.
     inputHintsChangedCallback(WEBKIT_INPUT_METHOD_CONTEXT_IMPL_GTK(object));
@@ -149,16 +177,35 @@ static void webkitInputMethodContextImplGtkSetEnablePreedit(WebKitInputMethodCon
     gtk_im_context_set_use_preedit(priv->context.get(), enabled);
 }
 
+enum class PreeditOffsetRounding : bool { Back, Forward };
+
+// Converts a byte offset in the pre-edit to code points. An offset past the end is the end. An offset inside a
+// character follows the rule for edits: a range grows to whole characters, so its start moves back, and its end
+// moves forward.
+static unsigned preeditCharacterOffset(std::span<const char> text, int byteOffset, PreeditOffsetRounding rounding)
+{
+    auto clampedByteOffset = std::min<size_t>(clampTo<unsigned>(byteOffset), text.size());
+    // A character the offset is inside of is counted.
+    auto offset = g_utf8_pointer_to_offset(text.data(), text.subspan(clampedByteOffset).data());
+    bool insideCharacter = clampedByteOffset < text.size() && (static_cast<unsigned char>(text[clampedByteOffset]) & 0xC0) == 0x80;
+    if (rounding == PreeditOffsetRounding::Back && insideCharacter)
+        offset--;
+    return offset;
+}
+
 static void webkitInputMethodContextImplGtkGetPreedit(WebKitInputMethodContext* context, char** text, GList** underlines, guint* cursorOffset)
 {
     auto* priv = WEBKIT_INPUT_METHOD_CONTEXT_IMPL_GTK(context)->priv;
+    GUniqueOutPtr<char> preeditText;
     PangoAttrList* attrList = nullptr;
     int offset;
-    gtk_im_context_get_preedit_string(priv->context.get(), text, underlines ? &attrList : nullptr, &offset);
+    gtk_im_context_get_preedit_string(priv->context.get(), (text || underlines) ? &preeditText.outPtr() : nullptr, underlines ? &attrList : nullptr, &offset);
 
     if (underlines) {
         *underlines = nullptr;
         if (attrList) {
+            // Pango ranges are in bytes; WebKitInputMethodContext gives underlines in code points.
+            auto preeditSpan = unsafeSpan(preeditText.get() ? preeditText.get() : "");
             PangoAttrIterator* iter = pango_attr_list_get_iterator(attrList);
 
             do {
@@ -168,7 +215,8 @@ static void webkitInputMethodContextImplGtkGetPreedit(WebKitInputMethodContext* 
                 int start, end;
                 pango_attr_iterator_range(iter, &start, &end);
 
-                auto* underline = webkit_input_method_underline_new(clampTo<unsigned>(start), clampTo<unsigned>(end));
+                auto* underline = webkit_input_method_underline_new(preeditCharacterOffset(preeditSpan, start, PreeditOffsetRounding::Back),
+                    preeditCharacterOffset(preeditSpan, end, PreeditOffsetRounding::Forward));
                 if (auto* colorAttribute = pango_attr_iterator_get(iter, PANGO_ATTR_UNDERLINE_COLOR)) {
                     PangoColor* color = &(reinterpret_cast<PangoAttrColor*>(colorAttribute))->color;
                     GdkRGBA rgba = { color->red / 65535.f, color->green / 65535.f, color->blue / 65535.f, 1.f };
@@ -177,10 +225,14 @@ static void webkitInputMethodContextImplGtkGetPreedit(WebKitInputMethodContext* 
 
                 *underlines = g_list_prepend(*underlines, underline);
             } while (pango_attr_iterator_next(iter));
+            pango_attr_iterator_destroy(iter);
         }
     }
 
     g_clear_pointer(&attrList, pango_attr_list_unref);
+
+    if (text)
+        *text = preeditText.release();
 
     if (cursorOffset)
         *cursorOffset = clampTo<unsigned>(offset);
@@ -193,12 +245,14 @@ static gboolean webkitInputMethodContextImplGtkFilterKeyEvent(WebKitInputMethodC
 #endif
 {
     auto* priv = WEBKIT_INPUT_METHOD_CONTEXT_IMPL_GTK(context)->priv;
+    priv->ignoreCommitsUntil = { };
     return gtk_im_context_filter_keypress(priv->context.get(), keyEvent);
 }
 
 static void webkitInputMethodContextImplGtkNotifyFocusIn(WebKitInputMethodContext* context)
 {
     auto* priv = WEBKIT_INPUT_METHOD_CONTEXT_IMPL_GTK(context)->priv;
+    priv->hasFocus = true;
     gtk_im_context_focus_in(priv->context.get());
 
 #if USE(GTK4)
@@ -225,6 +279,7 @@ static void webkitInputMethodContextImplGtkNotifyFocusIn(WebKitInputMethodContex
 static void webkitInputMethodContextImplGtkNotifyFocusOut(WebKitInputMethodContext* context)
 {
     auto* priv = WEBKIT_INPUT_METHOD_CONTEXT_IMPL_GTK(context)->priv;
+    priv->hasFocus = false;
     gtk_im_context_focus_out(priv->context.get());
 }
 
@@ -246,6 +301,21 @@ static void webkitInputMethodContextImplGtkReset(WebKitInputMethodContext* conte
 {
     auto* priv = WEBKIT_INPUT_METHOD_CONTEXT_IMPL_GTK(context)->priv;
     gtk_im_context_reset(priv->context.get());
+    if (!priv->hasFocus)
+        return;
+
+    // With GTK 4 on Wayland a reset only sends the state again, and the input method keeps its preedit. Moving the
+    // focus out and back in makes it drop the preedit. The caller has already dropped its own, so what the input
+    // method context emits meanwhile is not forwarded. Don't ask for the onscreen keyboard again.
+    GUniqueOutPtr<char> preedit;
+    gtk_im_context_get_preedit_string(priv->context.get(), &preedit.outPtr(), nullptr, nullptr);
+    if (!preedit || !*preedit.get())
+        return;
+
+    SetForScope isCyclingFocus(priv->isCyclingFocus, true);
+    priv->ignoreCommitsUntil = MonotonicTime::now() + 100_ms;
+    gtk_im_context_focus_out(priv->context.get());
+    gtk_im_context_focus_in(priv->context.get());
 }
 
 static void webkit_input_method_context_impl_gtk_class_init(WebKitInputMethodContextImplGtkClass* klass)

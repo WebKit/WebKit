@@ -86,6 +86,14 @@ struct EditorState {
     bool hasComposition { false };
     bool triggeredByAccessibilitySelectionChange { false };
     bool isInPlugin { false };
+#if PLATFORM(GTK) || PLATFORM(WPE)
+    // The last input method edit applied by the process that sent this state. Input method edits are numbered by the UI
+    // process, in the order the input method makes them.
+    InputMethodEditIdentifier inputMethodEditID;
+    // The input method edit being applied when the state was made, if any. The state can include part of it or all of
+    // it, so it doesn't count as applied.
+    std::optional<InputMethodEditIdentifier> inputMethodEditBeingApplied;
+#endif
 #if PLATFORM(MAC)
     bool canEnableAutomaticSpellingCorrection { true };
     bool inputMethodUsesCorrectKeyEventOrder { false };
@@ -135,6 +143,9 @@ struct EditorState {
         String surroundingContext;
         uint64_t surroundingContextCursorPosition { 0 };
         uint64_t surroundingContextSelectionPosition { 0 };
+        // Whether the editable content goes on before or after surroundingContext, which is limited in length.
+        bool surroundingContextIsClippedBefore { false };
+        bool surroundingContextIsClippedAfter { false };
 #endif
 
         bool canCut { false };

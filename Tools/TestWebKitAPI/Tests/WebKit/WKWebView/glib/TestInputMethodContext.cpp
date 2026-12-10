@@ -54,9 +54,9 @@ typedef struct _WebKitInputMethodContextMock {
     GString* preedit;
     bool commitNextCharacter;
     // Offset of the input method caret inside the preedit, or -1 for the end of the preedit.
-    // Counted in bytes, like GString::len, which matches the ASCII preedits used here.
+    // Counted in code points, as input methods count it.
     int preeditCursorOffset;
-    // End of the underline under the preedit, or -1 for the end of the preedit. Counted in bytes too.
+    // End of the underline under the preedit, or -1 for the end of the preedit. Counted in code points too.
     int preeditUnderlineEnd;
     char* surroundingText;
     unsigned surroundingCursorIndex;
@@ -66,6 +66,7 @@ typedef struct _WebKitInputMethodContextMock {
     unsigned focusOutCount;
     unsigned cursorAreaCount;
     unsigned surroundingCount;
+    unsigned resetCount;
 #if ENABLE(WPE_PLATFORM)
     bool usingWPEPlatformAPI;
 #endif
@@ -104,15 +105,16 @@ static void webkitInputMethodContextMockGetPreedit(WebKitInputMethodContext* con
     auto* mock = reinterpret_cast<WebKitInputMethodContextMock*>(context);
     if (text)
         *text = mock->preedit ? g_strdup(mock->preedit->str) : g_strdup("");
+    unsigned length = mock->preedit ? g_utf8_strlen(mock->preedit->str, mock->preedit->len) : 0;
     if (underlines)
-        *underlines = mock->preedit ? g_list_prepend(*underlines, webkit_input_method_underline_new(0, mock->preeditUnderlineEnd < 0 ? mock->preedit->len : std::min<unsigned>(mock->preeditUnderlineEnd, mock->preedit->len))) : nullptr;
+        *underlines = mock->preedit ? g_list_prepend(*underlines, webkit_input_method_underline_new(0, mock->preeditUnderlineEnd < 0 ? length : std::min<unsigned>(mock->preeditUnderlineEnd, length))) : nullptr;
     if (cursorOffset) {
         if (!mock->preedit)
             *cursorOffset = 0;
         else if (mock->preeditCursorOffset < 0)
-            *cursorOffset = mock->preedit->len;
+            *cursorOffset = length;
         else
-            *cursorOffset = std::min<unsigned>(mock->preeditCursorOffset, mock->preedit->len);
+            *cursorOffset = std::min<unsigned>(mock->preeditCursorOffset, length);
     }
 }
 
@@ -277,6 +279,7 @@ static void webkitInputMethodContextMockNotifySurrounding(WebKitInputMethodConte
 static void webkitInputMethodContextMockReset(WebKitInputMethodContext* context)
 {
     auto* mock = reinterpret_cast<WebKitInputMethodContextMock*>(context);
+    mock->resetCount++;
     if (!mock->preedit)
         return;
 
@@ -485,6 +488,56 @@ public:
         }, this);
         g_main_loop_run(m_mainLoop);
         g_assert_true(m_context->enabled);
+    }
+
+    // A request for the surrounding text, and how it ended.
+    struct StateRequest {
+        unsigned callbackCount { 0 };
+        GUniquePtr<char> text;
+        unsigned cursorIndex { 0 };
+        unsigned selectionIndex { 0 };
+        GUniquePtr<GError> error;
+    };
+
+    void requestState(GCancellable* cancellable = nullptr)
+    {
+        m_stateRequests.append(makeUniqueWithoutFastMallocCheck<StateRequest>());
+        webkit_input_method_context_request_surrounding(WEBKIT_INPUT_METHOD_CONTEXT(m_context.get()), cancellable, [](GObject* context, GAsyncResult* result, gpointer userData) {
+            auto* request = static_cast<StateRequest*>(userData);
+            request->callbackCount++;
+            GUniqueOutPtr<char> text;
+            GUniqueOutPtr<GError> error;
+            if (webkit_input_method_context_request_surrounding_finish(WEBKIT_INPUT_METHOD_CONTEXT(context), result, &text.outPtr(), &request->cursorIndex, &request->selectionIndex, &error.outPtr()))
+                request->text.reset(text.release());
+            else
+                request->error.reset(error.release());
+        }, m_stateRequests.last().get());
+    }
+
+    // Waits until the oldest request not waited for yet has ended.
+    StateRequest& waitForStateRequest()
+    {
+        g_assert_cmpuint(m_nextStateRequest, <, m_stateRequests.size());
+        auto& request = *m_stateRequests[m_nextStateRequest++];
+        for (unsigned i = 0; i < 150 && !request.callbackCount; ++i)
+            runMainLoopWithTimeout(20);
+        g_assert_cmpuint(request.callbackCount, ==, 1);
+        return request;
+    }
+
+    void waitForStateRequestToFail(int code)
+    {
+        auto& request = waitForStateRequest();
+        g_assert_error(request.error.get(), G_IO_ERROR, code);
+    }
+
+    void assertStateRequestsEndedOnce()
+    {
+        g_assert_cmpuint(m_nextStateRequest, ==, m_stateRequests.size());
+        for (auto& request : m_stateRequests)
+            g_assert_cmpuint(request->callbackCount, ==, 1);
+        m_stateRequests.clear();
+        m_nextStateRequest = 0;
     }
 
     void focusEditableAndWaitUntilInputMethodEnabled()
@@ -809,6 +862,8 @@ public:
 #endif
 
     GRefPtr<WebKitInputMethodContextMock> m_context;
+    Vector<std::unique_ptr<StateRequest>> m_stateRequests;
+    size_t m_nextStateRequest { 0 };
     Vector<Event> m_events;
     unsigned m_eventsExpected { 0 };
     UTF8CString m_expectedSurroundingText;
@@ -1759,6 +1814,88 @@ static void testWebKitInputMethodContextPreeditCursorMove(InputMethodTest* test,
     test->keyStrokeAndWaitForEvents(KEY(Escape), 3);
 }
 
+static void testWebKitInputMethodContextPreeditCursorAstral(InputMethodTest* test, gconstpointer)
+{
+    test->loadHtml(testHTML, nullptr);
+    test->waitUntilLoadFinished();
+    test->focusEditableAndWaitUntilInputMethodEnabled();
+
+    // The input method puts its caret two code points in, after both emoji. Each emoji is two UTF-16 code units long.
+    test->setPreeditCursorOffset(2);
+    test->m_context->preedit = g_string_new("\xF0\x9F\x98\x80\xF0\x9F\x98\x80" "a");
+    g_signal_emit_by_name(test->m_context.get(), "preedit-started", nullptr);
+    g_signal_emit_by_name(test->m_context.get(), "preedit-changed", nullptr);
+    test->assertJavaScriptBecomesTrue("editable.value === '\\uD83D\\uDE00\\uD83D\\uDE00a'");
+
+    // Counted in UTF-16 code units this would be 2, between the two emoji.
+    g_assert_cmpuint(test->editableSelectionStart(), ==, 4);
+    g_assert_cmpuint(test->editableSelectionEnd(), ==, 4);
+}
+
+static void testWebKitInputMethodContextDeleteSurroundingAfterQueuedCommits(InputMethodTest* test, gconstpointer)
+{
+    test->loadHtml(testHTML, nullptr);
+    test->waitUntilLoadFinished();
+    test->focusEditableAndWaitUntilInputMethodEnabled();
+    test->runJavaScriptAndWaitUntilFinished("window.insertions = 0; input.addEventListener('input', event => { if (event.inputType === 'insertText') insertions++; });", nullptr);
+
+    // Telex: "a" typed twice becomes "â". The input method commits "a", then replaces it: it deletes it and commits "â".
+    // Commits are key events, so while the commit of "x" is being handled, the other commits wait in the key event
+    // queue. The deletion must wait behind them too, or it deletes "x" instead of "a".
+    g_signal_emit_by_name(test->m_context.get(), "committed", "x", nullptr);
+    g_signal_emit_by_name(test->m_context.get(), "committed", "a", nullptr);
+    test->deleteSurrounding(-1, 1);
+    g_signal_emit_by_name(test->m_context.get(), "committed", "\xc3\xa2", nullptr);
+    test->assertJavaScriptBecomesTrue("insertions === 3");
+    auto editableValue = test->editableValue();
+    g_assert_cmpstr(editableValue.get(), ==, "x\xc3\xa2");
+}
+
+static void testWebKitInputMethodContextCancelKeepsQueuedCommits(InputMethodTest* test, gconstpointer)
+{
+    test->loadHtml(testHTML, nullptr);
+    test->waitUntilLoadFinished();
+    test->focusEditableAndWaitUntilInputMethodEnabled();
+
+    // While the commit of "x" is being handled, the commit of "y" and the preedit "z" wait in the key event queue.
+    // A click ends the composition, after both of them.
+    g_signal_emit_by_name(test->m_context.get(), "committed", "x", nullptr);
+    g_signal_emit_by_name(test->m_context.get(), "committed", "y", nullptr);
+    test->m_context->preedit = g_string_new("z");
+    g_signal_emit_by_name(test->m_context.get(), "preedit-started", nullptr);
+    g_signal_emit_by_name(test->m_context.get(), "preedit-changed", nullptr);
+    // Click past the end of the text, so the caret stays at the end.
+    test->clickMouseButton(150, 30);
+    test->assertJavaScriptBecomesTrue("input.value.length >= 3");
+    auto editableValue = test->editableValue();
+    g_assert_cmpstr(editableValue.get(), ==, "xyz");
+}
+
+static void testWebKitInputMethodContextDeleteSurroundingDuringComposition(InputMethodTest* test, gconstpointer)
+{
+    test->loadHtml(testHTML, nullptr);
+    test->waitUntilLoadFinished();
+    test->focusEditableAndWaitUntilInputMethodEnabled();
+    // "Im " was already typed, and the input method composes "fine" after it (e.g. predictive text).
+    test->runJavaScriptAndWaitUntilFinished("editable.value = 'Im '; editable.setSelectionRange(3, 3);"
+        "window.compositionEvents = []; editable.addEventListener('compositionstart', () => compositionEvents.push('start'));"
+        "editable.addEventListener('compositionend', () => compositionEvents.push('end'));", nullptr);
+    test->m_context->preedit = g_string_new("fine");
+    g_signal_emit_by_name(test->m_context.get(), "preedit-started", nullptr);
+    g_signal_emit_by_name(test->m_context.get(), "preedit-changed", nullptr);
+    test->assertJavaScriptBecomesTrue("editable.value === 'Im fine' && compositionEvents.join() === 'start'");
+
+    // An autocorrection of the previous word: the surrounding text the input method sees is "Im ", so it deletes it.
+    // The preedit is removed first, as text-input-v3 orders it.
+    test->deleteSurrounding(-3, 3);
+    test->assertJavaScriptBecomesTrue("editable.value === '' && compositionEvents.join() === 'start,end'");
+
+    // Then it commits the corrected word and sends the preedit again.
+    g_signal_emit_by_name(test->m_context.get(), "committed", "I'm ", nullptr);
+    g_signal_emit_by_name(test->m_context.get(), "preedit-changed", nullptr);
+    test->assertJavaScriptBecomesTrue("editable.value === \"I'm fine\" && compositionEvents.join() === 'start,end,start'");
+}
+
 static void testWebKitInputMethodContextPreeditOverSelection(InputMethodTest* test, gconstpointer)
 {
     test->loadHtml(testHTML, nullptr);
@@ -2350,7 +2487,9 @@ static const char* navigationPageHTML = "<html><body>"
 
 static WebKitTestServer* kServer;
 
-static void serverCallback(SoupServer*, SoupServerMessage* message, const char*, GHashTable*, gpointer)
+static GUniquePtr<char> transcriptPageHTML(const char* field, unsigned slowKeyDownMilliseconds, bool inFrame);
+
+static void serverCallback(SoupServer*, SoupServerMessage* message, const char* path, GHashTable* query, gpointer)
 {
     if (soup_server_message_get_method(message) != SOUP_METHOD_GET) {
         soup_server_message_set_status(message, SOUP_STATUS_NOT_IMPLEMENTED, nullptr);
@@ -2359,6 +2498,28 @@ static void serverCallback(SoupServer*, SoupServerMessage* message, const char*,
 
     soup_server_message_set_status(message, SOUP_STATUS_OK, nullptr);
     auto* responseBody = soup_server_message_get_response_body(message);
+    if (!g_strcmp0(path, "/transcript-main") || !g_strcmp0(path, "/transcript-frame")) {
+        const char* field = query ? static_cast<const char*>(g_hash_table_lookup(query, "field")) : nullptr;
+        const char* slow = query ? static_cast<const char*>(g_hash_table_lookup(query, "slow")) : nullptr;
+        g_assert_nonnull(field);
+        g_assert_nonnull(slow);
+        GUniquePtr<char> html;
+        if (!g_strcmp0(path, "/transcript-frame"))
+            html = transcriptPageHTML(field, atoi(slow), true);
+        else {
+            // The frame comes from another site (localhost against 127.0.0.1), so with site isolation it runs in another
+            // web process. It covers the place where the field is in the other transcript runs.
+            html.reset(g_strdup_printf("<style>body{margin:0}#frame{position:absolute;left:0;top:0;width:300px;height:60px;margin:0;padding:0;border:0}</style>"
+                "<iframe id='frame' src='http://localhost:%u/transcript-frame?field=%s&slow=%s'></iframe>"
+                "<script>var replies = {}; var frameReady = false;"
+                "addEventListener('message', event => { if (event.data === 'ready') frameReady = true; else replies[event.data.id] = event.data.result; });"
+                "</script>", kServer->port(), field, slow));
+        }
+        auto length = unsafeSpan(html.get()).size();
+        soup_message_body_append_take(responseBody, reinterpret_cast<guchar*>(html.release()), length);
+        soup_message_body_complete(responseBody);
+        return;
+    }
     soup_message_body_append(responseBody, SOUP_MEMORY_STATIC, navigationPageHTML, strlen(navigationPageHTML));
     soup_message_body_complete(responseBody);
 }
@@ -2639,6 +2800,292 @@ static void testWebKitInputMethodContextPlatformHints(InputMethodTest* test, gco
     g_assert_cmpuint(wpe_input_method_context_get_input_hints(platformContext), ==, WPE_INPUT_HINT_SPELLCHECK);
     webkit_input_method_context_set_input_hints(context, WEBKIT_INPUT_HINT_LOWERCASE);
     g_assert_cmpuint(wpe_input_method_context_get_input_hints(platformContext), ==, WPE_INPUT_HINT_NO_SPELLCHECK | WPE_INPUT_HINT_LOWERCASE);
+}
+
+static void testWebKitInputMethodContextPlatformSetSelection(InputMethodTest* test, gconstpointer)
+{
+    if (!test->m_display) {
+        g_test_skip("The WPE legacy API has no platform input method context");
+        return;
+    }
+
+    GRefPtr<WebKitWebView> webView = adoptGRef(WEBKIT_WEB_VIEW(g_object_new(WEBKIT_TYPE_WEB_VIEW, nullptr)));
+    test->assertObjectIsDeletedWhenTestFinishes(G_OBJECT(webView.get()));
+    auto* context = webkit_web_view_get_input_method_context(webView.get());
+    auto* platformContext = WPE_INPUT_METHOD_CONTEXT(g_object_get_data(G_OBJECT(webkit_web_view_get_wpe_view(webView.get())), "wpe-mock-input-method-context"));
+    g_assert_nonnull(platformContext);
+
+    // A selection set by the platform input method context reaches the web view's context as it was given.
+    struct Selection {
+        int start { 0 };
+        int end { 0 };
+        unsigned count { 0 };
+    } selection;
+    auto handlerID = g_signal_connect(context, "set-selection", G_CALLBACK(+[](WebKitInputMethodContext*, int start, int end, Selection* selection) {
+        selection->start = start;
+        selection->end = end;
+        selection->count++;
+    }), &selection);
+    g_signal_emit_by_name(platformContext, "set-selection", -3, 2, nullptr);
+    g_signal_handler_disconnect(context, handlerID);
+    g_assert_cmpuint(selection.count, ==, 1);
+    g_assert_cmpint(selection.start, ==, -3);
+    g_assert_cmpint(selection.end, ==, 2);
+}
+
+static void testWebKitInputMethodContextPlatformEditsInOtherUnits(InputMethodTest* test, gconstpointer)
+{
+    if (!test->m_display) {
+        g_test_skip("The WPE legacy API has no platform input method context");
+        return;
+    }
+
+    GRefPtr<WebKitWebView> webView = adoptGRef(WEBKIT_WEB_VIEW(g_object_new(WEBKIT_TYPE_WEB_VIEW, nullptr)));
+    test->assertObjectIsDeletedWhenTestFinishes(G_OBJECT(webView.get()));
+    auto* context = webkit_web_view_get_input_method_context(webView.get());
+    auto* platformContext = WPE_INPUT_METHOD_CONTEXT(g_object_get_data(G_OBJECT(webkit_web_view_get_wpe_view(webView.get())), "wpe-mock-input-method-context"));
+    g_assert_nonnull(platformContext);
+
+    // An edit counted in code points or bytes by the platform input method context reaches the web view's context
+    // on the signal of the same unit, as it was given. The four signals take two integers.
+    struct Edit {
+        int first { 0 };
+        int second { 0 };
+        unsigned count { 0 };
+    };
+    static const std::array<const char*, 6> signalNames = { "delete-surrounding", "delete-surrounding-code-points", "delete-surrounding-bytes", "set-selection", "set-selection-code-points", "set-selection-bytes" };
+    std::array<Edit, 6> edits;
+    std::array<gulong, 6> handlerIDs;
+    for (unsigned i = 0; i < signalNames.size(); ++i) {
+        handlerIDs[i] = g_signal_connect(context, signalNames[i], G_CALLBACK(+[](WebKitInputMethodContext*, int first, int second, Edit* edit) {
+            edit->first = first;
+            edit->second = second;
+            edit->count++;
+        }), &edits[i]);
+    }
+    for (unsigned i = 0; i < signalNames.size(); ++i) {
+        if (!g_strcmp0(signalNames[i], "delete-surrounding") || !g_strcmp0(signalNames[i], "set-selection"))
+            continue;
+        g_signal_emit_by_name(platformContext, signalNames[i], -4 - static_cast<int>(i), 2 + static_cast<int>(i), nullptr);
+        for (unsigned j = 0; j < signalNames.size(); ++j) {
+            if (!g_strcmp0(signalNames[j], "delete-surrounding") || !g_strcmp0(signalNames[j], "set-selection")) {
+                g_assert_cmpuint(edits[j].count, ==, 0);
+                continue;
+            }
+            g_assert_cmpuint(edits[j].count, ==, j <= i ? 1 : 0);
+        }
+        g_assert_cmpint(edits[i].first, ==, -4 - static_cast<int>(i));
+        g_assert_cmpint(edits[i].second, ==, 2 + static_cast<int>(i));
+    }
+    for (auto handlerID : handlerIDs)
+        g_signal_handler_disconnect(context, handlerID);
+}
+#endif
+
+static void testWebKitInputMethodContextStateRequestWithoutField(InputMethodTest* test, gconstpointer)
+{
+    test->loadHtml(testHTML, nullptr);
+    test->waitUntilLoadFinished();
+
+    // With no editable element focused there is nothing to answer with, and the request fails at once.
+    test->requestState();
+    test->waitForStateRequestToFail(G_IO_ERROR_NOT_FOUND);
+
+    // A cancelled request ends as cancelled.
+    test->focusEditableAndWaitUntilInputMethodEnabled();
+    GRefPtr<GCancellable> cancellable = adoptGRef(g_cancellable_new());
+    test->requestState(cancellable.get());
+    g_cancellable_cancel(cancellable.get());
+    test->waitForStateRequestToFail(G_IO_ERROR_CANCELLED);
+    test->assertStateRequestsEndedOnce();
+}
+
+static void testWebKitInputMethodContextStateRequestContextReplaced(InputMethodTest* test, gconstpointer)
+{
+    test->loadHtml(testHTML, nullptr);
+    test->waitUntilLoadFinished();
+    test->focusEditableAndWaitUntilInputMethodEnabled();
+
+    // A request still open when the web view stops using the context fails.
+    test->requestState();
+    webkit_web_view_set_input_method_context(test->webView(), nullptr);
+    test->waitForStateRequestToFail(G_IO_ERROR_NOT_FOUND);
+
+    // And so does one made on a context that no web view uses.
+    test->requestState();
+    test->waitForStateRequestToFail(G_IO_ERROR_NOT_FOUND);
+    test->assertStateRequestsEndedOnce();
+
+    webkit_web_view_set_input_method_context(test->webView(), WEBKIT_INPUT_METHOD_CONTEXT(test->m_context.get()));
+}
+
+static void testWebKitInputMethodContextStateRequestFieldLosesFocus(InputMethodTest* test, gconstpointer)
+{
+    test->loadHtml(testHTML, nullptr);
+    test->waitUntilLoadFinished();
+    test->focusEditableAndWaitUntilInputMethodEnabled();
+
+    // The request waits behind a key, and the page's handler for that key moves the focus out of the field: the
+    // request fails instead of staying open or being answered for nothing.
+    test->runJavaScriptAndWaitUntilFinished("document.getElementById('editable').addEventListener('keydown', event => event.target.blur())", nullptr);
+    test->keyStroke(KEY(a));
+    test->requestState();
+    test->waitForStateRequestToFail(G_IO_ERROR_NOT_FOUND);
+    test->assertStateRequestsEndedOnce();
+    test->waitUntilInputMethodDisabled();
+}
+
+static void testWebKitInputMethodContextStateRequestWebProcessExits(InputMethodTest* test, gconstpointer)
+{
+    test->loadHtml(testHTML, nullptr);
+    test->waitUntilLoadFinished();
+    test->focusEditableAndWaitUntilInputMethodEnabled();
+
+    // A request the web process never answers fails when the process exits.
+    test->requestState();
+    test->m_expectedWebProcessCrash = true;
+    webkit_web_view_terminate_web_process(test->webView());
+    test->waitForStateRequestToFail(G_IO_ERROR_FAILED);
+
+    // And one made with no web process fails at once.
+    test->requestState();
+    test->waitForStateRequestToFail(G_IO_ERROR_FAILED);
+    test->assertStateRequestsEndedOnce();
+}
+
+static void testWebKitInputMethodContextStateRequestCancelledWhileWaiting(InputMethodTest* test, gconstpointer)
+{
+    test->loadHtml(testHTML, nullptr);
+    test->waitUntilLoadFinished();
+    test->focusEditableAndWaitUntilInputMethodEnabled();
+
+    // The request waits behind a key the page takes a second to handle. Cancelling it ends it at once.
+    test->runJavaScriptAndWaitUntilFinished("document.getElementById('editable').addEventListener('keydown', () => { for (let end = performance.now() + 1000; performance.now() < end;) { } }, { once: true })", nullptr);
+    test->keyStroke(KEY(a));
+    GRefPtr<GCancellable> cancellable = adoptGRef(g_cancellable_new());
+    // The cancelled request doesn't keep its cancellable alive once it is dropped.
+    test->assertObjectIsDeletedWhenTestFinishes(G_OBJECT(cancellable.get()));
+    test->requestState(cancellable.get());
+    test->runMainLoopWithTimeout(50);
+    g_cancellable_cancel(cancellable.get());
+    test->runMainLoopWithTimeout(100);
+    g_assert_cmpuint(test->m_stateRequests.last()->callbackCount, ==, 1);
+    test->waitForStateRequestToFail(G_IO_ERROR_CANCELLED);
+    test->assertStateRequestsEndedOnce();
+    // Let the page handle the key and answer the cancelled request.
+    test->runMainLoopWithTimeout(1000);
+
+    // A request made with a cancellable already cancelled ends at once too.
+    test->requestState(cancellable.get());
+    test->waitForStateRequestToFail(G_IO_ERROR_CANCELLED);
+    test->assertStateRequestsEndedOnce();
+}
+
+// A request that asks again from its callback, once.
+struct RetryingStateRequest {
+    unsigned callbackCount { 0 };
+    GUniquePtr<GError> firstError;
+    GUniquePtr<GError> secondError;
+};
+
+static void retryingStateRequestCallback(GObject* context, GAsyncResult* result, gpointer userData)
+{
+    auto* request = static_cast<RetryingStateRequest*>(userData);
+    GUniqueOutPtr<char> text;
+    GUniqueOutPtr<GError> error;
+    webkit_input_method_context_request_surrounding_finish(WEBKIT_INPUT_METHOD_CONTEXT(context), result, &text.outPtr(), nullptr, nullptr, &error.outPtr());
+    if (request->callbackCount++) {
+        request->secondError.reset(error.release());
+        return;
+    }
+    request->firstError.reset(error.release());
+    webkit_input_method_context_request_surrounding(WEBKIT_INPUT_METHOD_CONTEXT(context), nullptr, retryingStateRequestCallback, request);
+}
+
+static void waitForRetryingStateRequestToFail(InputMethodTest* test, RetryingStateRequest& request)
+{
+    for (unsigned i = 0; i < 150 && request.callbackCount < 2; ++i)
+        test->runMainLoopWithTimeout(20);
+    g_assert_cmpuint(request.callbackCount, ==, 2);
+    g_assert_error(request.firstError.get(), G_IO_ERROR, G_IO_ERROR_NOT_FOUND);
+    g_assert_error(request.secondError.get(), G_IO_ERROR, G_IO_ERROR_NOT_FOUND);
+}
+
+static void testWebKitInputMethodContextStateRequestRetriedAfterFocusLost(InputMethodTest* test, gconstpointer)
+{
+    test->loadHtml(testHTML, nullptr);
+    test->waitUntilLoadFinished();
+    test->focusEditableAndWaitUntilInputMethodEnabled();
+    auto* context = WEBKIT_INPUT_METHOD_CONTEXT(test->m_context.get());
+
+    // The field loses the focus while the request waits behind a key. A request made again from the callback of the
+    // failed one fails too, instead of waiting for the next field to be focused.
+    test->runJavaScriptAndWaitUntilFinished("document.getElementById('editable').addEventListener('keydown', event => event.target.blur(), { once: true })", nullptr);
+    test->keyStroke(KEY(a));
+    RetryingStateRequest afterFocusLost;
+    webkit_input_method_context_request_surrounding(context, nullptr, retryingStateRequestCallback, &afterFocusLost);
+    waitForRetryingStateRequestToFail(test, afterFocusLost);
+    test->waitUntilInputMethodDisabled();
+}
+
+static void testWebKitInputMethodContextStateRequestRetriedAfterContextRemoved(InputMethodTest* test, gconstpointer)
+{
+    test->loadHtml(testHTML, nullptr);
+    test->waitUntilLoadFinished();
+    test->focusEditableAndWaitUntilInputMethodEnabled();
+    auto* context = WEBKIT_INPUT_METHOD_CONTEXT(test->m_context.get());
+
+    // The web view stops using the context, from a main loop source as an embedder's code runs, while the request waits
+    // behind a slow key. The request made again from the callback of the failed one fails too.
+    test->runJavaScriptAndWaitUntilFinished("document.getElementById('editable').addEventListener('keydown', () => { for (let end = performance.now() + 300; performance.now() < end;) { } }, { once: true })", nullptr);
+    test->keyStroke(KEY(b));
+    RetryingStateRequest afterContextRemoved;
+    webkit_input_method_context_request_surrounding(context, nullptr, retryingStateRequestCallback, &afterContextRemoved);
+    g_idle_add([](gpointer webView) -> gboolean {
+        webkit_web_view_set_input_method_context(WEBKIT_WEB_VIEW(webView), nullptr);
+        return G_SOURCE_REMOVE;
+    }, test->webView());
+    waitForRetryingStateRequestToFail(test, afterContextRemoved);
+    test->runMainLoopWithTimeout(300);
+
+    webkit_web_view_set_input_method_context(test->webView(), context);
+}
+
+#if ENABLE(WPE_PLATFORM)
+static void testWebKitInputMethodContextPlatformStateRequest(InputMethodTest* test, gconstpointer)
+{
+    if (!test->m_display) {
+        g_test_skip("The WPE legacy API has no platform input method context");
+        return;
+    }
+
+    GRefPtr<WebKitWebView> webView = adoptGRef(WEBKIT_WEB_VIEW(g_object_new(WEBKIT_TYPE_WEB_VIEW, nullptr)));
+    test->assertObjectIsDeletedWhenTestFinishes(G_OBJECT(webView.get()));
+    auto* platformContext = WPE_INPUT_METHOD_CONTEXT(g_object_get_data(G_OBJECT(webkit_web_view_get_wpe_view(webView.get())), "wpe-mock-input-method-context"));
+    g_assert_nonnull(platformContext);
+
+    using Request = InputMethodTest::StateRequest;
+    auto requestAndWait = [&](Request& request) {
+        wpe_input_method_context_request_surrounding(platformContext, nullptr, [](GObject* context, GAsyncResult* result, gpointer userData) {
+            auto* request = static_cast<Request*>(userData);
+            request->callbackCount++;
+            GUniqueOutPtr<char> text;
+            GUniqueOutPtr<GError> error;
+            if (wpe_input_method_context_request_surrounding_finish(WPE_INPUT_METHOD_CONTEXT(context), result, &text.outPtr(), &request->cursorIndex, &request->selectionIndex, &error.outPtr()))
+                request->text.reset(text.release());
+            else
+                request->error.reset(error.release());
+        }, &request);
+        for (unsigned i = 0; i < 150 && !request.callbackCount; ++i)
+            test->runMainLoopWithTimeout(20);
+        g_assert_cmpuint(request.callbackCount, ==, 1);
+    };
+
+    // A request made on the platform input method context is answered by the web view: with its error, because no
+    // editable element has the focus in a view without a display.
+    Request withoutField;
+    requestAndWait(withoutField);
+    g_assert_error(withoutField.error.get(), G_IO_ERROR, G_IO_ERROR_NOT_FOUND);
 }
 #endif
 
@@ -2960,6 +3407,864 @@ static void testWebKitInputMethodContextTypeChange(InputMethodTest* test, gconst
     test->unfocusEditableAndWaitUntilInputMethodDisabled();
 }
 
+// Transcript replay: a recorded sequence of input method calls is played back against a field, as fast as an input
+// method sends them, and the text the field ends with is checked. Each transcript runs in a textarea, an input and a
+// contenteditable, and once more with a keydown handler slow enough that the key event queue fills up.
+//
+// One call per line, arguments parsed like a shell command line, so text can be quoted ("hello ").
+//   commit TEXT                committed
+//   preedit TEXT [CURSOR]      preedit-started (if none is showing) and preedit-changed; CURSOR in code points,
+//                              at the end by default
+//   preedit-end                preedit-changed with no preedit, then preedit-finished
+//   delete OFFSET COUNT        delete-surrounding, in WebKit's units (UTF-16 code units)
+//   select START END           set-selection, both counted from the selection start in UTF-16 code units
+//   delete-cp OFFSET COUNT     delete-surrounding-code-points
+//   delete-bytes OFFSET COUNT  delete-surrounding-bytes
+//   select-cp START END        set-selection-code-points
+//   select-bytes START END     set-selection-bytes
+//   key NAME                   a key press and release that goes through the input method: a single ASCII
+//                              character, BackSpace, Return, space, Left, Right or Shift
+//   click X Y                  a click at a point of the view (the field is at the top left, 300x60)
+//   wait MS                    let the main loop run, as an input method that waits for an answer would
+//   script JS                  run in the page after it loads, for example to make it rewrite the field; in the frame
+//                              when the field is in a cross-site frame
+//   main-script JS             run in the main frame (the same as script unless the field is in a cross-site frame)
+//   fields NAME...             the fields to run in (textarea, input, contenteditable); all of them by default
+//   expect TEXT                the text the field ends with
+//   expect-composition EVENTS  the compositionstart and compositionend events the field got, with their data, for
+//                              example "start: end:日本"; "" for none. compositionupdate is left out
+//   expect-resets N            the times WebKit reset the input method
+//   expect-preedit TEXT        the preedit the input method is left with, "" for none
+//   expect-surrounding TEXT N  the surrounding text the input method has right now, with the cursor at byte N, without
+//                              letting the main loop run
+//   wait-surrounding TEXT N    the same, once the input method gets it, waiting up to 2 seconds
+//
+// Android InputConnection calls map onto these: commitText → commit; setComposingText → preedit;
+// finishComposingText → commit of the composing text, then preedit-end; deleteSurroundingText(before, after) →
+// delete -before before+after; setSelection(start, end) → select start-cursor end-cursor; sendKeyEvent → key.
+struct InputMethodTranscript {
+    const char* name;
+    const char* steps;
+};
+
+static const InputMethodTranscript inputMethodTranscripts[] = {
+    // Vietnamese Telex, as IBus Unikey types it without a preedit: a key that changes the previous letter deletes it
+    // and commits the new one. "viet" with "ee" → "ê" and "j" → dot below.
+    { "telex-without-preedit", R"T(
+        commit v
+        commit i
+        commit e
+        delete -1 1
+        commit ê
+        delete -1 1
+        commit ệ
+        commit t
+        expect việt
+        expect-composition ""
+    )T" },
+    // A longer Telex phrase, "Tiếng Việt", with the same pattern.
+    { "telex-without-preedit-phrase", R"T(
+        commit T
+        commit i
+        commit e
+        delete -1 1
+        commit ê
+        delete -1 1
+        commit ế
+        commit n
+        commit g
+        commit " "
+        commit V
+        commit i
+        commit e
+        delete -1 1
+        commit ê
+        delete -1 1
+        commit ệ
+        commit t
+        expect "Tiếng Việt"
+        expect-composition ""
+    )T" },
+    // Telex as preedit-based engines type it: the word is a preedit until it is committed.
+    { "telex-with-preedit", R"T(
+        preedit v
+        preedit vi
+        preedit vie
+        preedit viê
+        preedit việ
+        preedit việt
+        commit việt
+        preedit-end
+        commit " "
+        expect "việt "
+        expect-composition "start: end:việt"
+    )T" },
+    // Japanese with Mozc: kana, then conversion, then commit.
+    { "mozc-convert-and-commit", R"T(
+        preedit に
+        preedit にほ
+        preedit にほん
+        preedit 日本 0
+        commit 日本
+        preedit-end
+        expect 日本
+        expect-composition "start: end:日本"
+    )T" },
+    // A click ends the composition, and its text stays. The click is past the end of the text, and inside the view on
+    // both ports (the GTK test view is narrower than the field).
+    { "preedit-ended-by-click", R"T(
+        commit a
+        preedit ni
+        click 150 50
+        expect ani
+        expect-composition "start: end:ni"
+    )T" },
+    // Android LatinIME autocorrection: the word is composed, then replaced by the correction and a space.
+    { "latinime-autocorrect", R"T(
+        preedit h
+        preedit he
+        preedit hel
+        preedit helo
+        commit "hello "
+        preedit-end
+        expect "hello "
+        expect-composition "start: end:hello "
+    )T" },
+    // A one-time-code form moves the focus to the next field from its input handler (bug 330896). The two fields have the
+    // same input method state, so the input method isn't told about the focus change, and keeps a preedit that no
+    // longer exists unless WebKit resets it.
+    { "page-ends-composition-by-moving-focus", R"T(
+        fields input
+        script "var second = document.createElement('input'); second.spellcheck = false; second.style.cssText = 'position:absolute;left:0;top:100px'; document.body.append(second); editable.addEventListener('input', () => second.focus());"
+        preedit 1
+        wait 300
+        expect 1
+        expect-resets 1
+        expect-preedit ""
+    )T" },
+    // A correction made after the word was committed: delete the word and the space, commit the corrected word.
+    { "correction-after-commit", R"T(
+        commit helo
+        commit " "
+        delete -5 5
+        commit "hello "
+        expect "hello "
+        expect-composition ""
+    )T" },
+    // Deleting an emoji outside the BMP takes two UTF-16 code units.
+    { "delete-emoji", R"T(
+        commit a😀
+        delete -2 2
+        commit b
+        expect ab
+        expect-composition ""
+    )T" },
+    // A deletion counted in bytes is converted against the text the field has when it is applied: the second one
+    // counts the emoji as 4 bytes after the first one removed the "b".
+    { "delete-bytes-emoji", R"T(
+        commit a😀b
+        delete-bytes -1 1
+        delete-bytes -4 4
+        commit c
+        expect ac
+        expect-composition ""
+        expect-resets 0
+    )T" },
+    // A deletion counted in code points: a family emoji is 5 of them, 8 UTF-16 code units.
+    { "delete-code-points-zwj", R"T(
+        commit a👨‍👩‍👧b
+        delete-cp -1 1
+        delete-cp -5 5
+        commit c
+        expect ac
+        expect-composition ""
+        expect-resets 0
+    )T" },
+    // Deletions after the cursor, in code points and in bytes.
+    { "delete-units-after-cursor", R"T(
+        commit a😀😀b
+        wait 100
+        select -6 -6
+        wait 100
+        delete-cp 2 1
+        delete-bytes 0 1
+        commit c
+        expect a😀c
+        expect-composition ""
+        expect-resets 0
+    )T" },
+    // A byte range that ends inside a character deletes the whole character, as a UTF-16 range that splits a
+    // surrogate pair does.
+    { "delete-bytes-inside-character", R"T(
+        commit aéb
+        delete-bytes -3 1
+        commit c
+        expect acb
+        expect-composition ""
+        expect-resets 0
+    )T" },
+    // A deletion that starts before the field is refused in every unit.
+    { "delete-units-before-start", R"T(
+        commit 😀
+        delete-cp -2 1
+        delete-bytes -5 1
+        commit b
+        expect 😀b
+        expect-composition ""
+        expect-resets 0
+    )T" },
+    // A selection counted in code points.
+    { "set-selection-code-points", R"T(
+        commit a😀b😀c
+        wait 100
+        select-cp -3 -1
+        wait 100
+        commit X
+        expect a😀Xc
+        expect-composition ""
+        expect-resets 0
+    )T" },
+    // A caret set in bytes, then two deletions of one byte each.
+    { "set-selection-bytes-emoji", R"T(
+        commit ab😀
+        wait 100
+        select-bytes -4 -4
+        wait 100
+        delete-bytes -1 1
+        delete-bytes -1 1
+        commit c
+        expect c😀
+        expect-composition ""
+        expect-resets 0
+    )T" },
+    // A byte selection whose ends are inside a character takes the whole character; a caret goes after it.
+    { "set-selection-bytes-inside-character", R"T(
+        commit a😀b😀
+        wait 100
+        select-bytes -8 -7
+        wait 100
+        commit X
+        wait 100
+        select-bytes 3 3
+        commit Y
+        expect aXb😀Y
+        expect-composition ""
+        expect-resets 0
+    )T" },
+    // Keys the input method lets through are applied in order with its commits.
+    { "keys-and-commits", R"T(
+        key a
+        commit b
+        key BackSpace
+        commit c
+        expect ac
+        expect-composition ""
+    )T" },
+    // A modifier key changes nothing in the field: the edits made after it are in the surrounding text at once too.
+    { "modifier-key-then-letter", R"T(
+        fields input textarea
+        script "editable.value = 'xy'"
+        wait-surrounding xy 2
+        key Shift
+        key H
+        expect-surrounding xyH 3
+        commit i
+        expect-surrounding xyHi 4
+        expect xyHi
+        expect-composition ""
+        expect-resets 1
+    )T" },
+    // In a long field the surrounding text is a window around the caret, which moves with the edits. That isn't the page
+    // changing the field. The first two scripts and the last one change the field, a reset each.
+    { "long-field-edits", R"T(
+        fields input textarea
+        script "editable.value = '0123456789'.repeat(150); editable.setSelectionRange(1500, 1500)"
+        wait 100
+        commit x
+        commit y
+        wait 100
+        script "editable.setSelectionRange(1, 1)"
+        wait 100
+        delete 0 1
+        commit z
+        wait 100
+        script "editable.value = editable.value.length + ':' + editable.value.slice(0, 3) + editable.value.slice(-3)"
+        expect 1502:0z29xy
+        expect-composition ""
+        expect-resets 3
+    )T" },
+    // The input method sees its own edits in the surrounding text at once, before the page reports them.
+    { "surrounding-follows-edits", R"T(
+        fields input textarea
+        script "editable.value = 'xy'"
+        wait-surrounding xy 2
+        commit ab
+        expect-surrounding xyab 4
+        delete -1 1
+        expect-surrounding xya 3
+        commit c
+        expect-surrounding xyac 4
+        expect xyac
+        expect-composition ""
+    )T" },
+    // Keys the input method lets through are in the surrounding text before its next edit.
+    { "surrounding-follows-keys", R"T(
+        fields input textarea
+        script "editable.value = 'xy'"
+        wait-surrounding xy 2
+        key a
+        commit b
+        expect-surrounding xyab 4
+        expect xyab
+        expect-composition ""
+    )T" },
+    // A commit the page rejects is in the surrounding text until the page reports it, then it's taken out again. The
+    // input method is reset twice: once when the script sets the value, once for the rejected commit.
+    { "rejected-commit-is-reported", R"T(
+        fields input textarea
+        script "editable.maxLength = 2; editable.value = 'xy'"
+        wait-surrounding xy 2
+        commit a
+        expect-surrounding xya 3
+        wait-surrounding xy 2
+        expect xy
+        expect-composition ""
+        expect-resets 2
+    )T" },
+    // A page that rewrites the field on every input, as an input mask does.
+    { "page-rewrites-field", R"T(
+        fields input textarea
+        script "editable.addEventListener('input', () => { editable.value = editable.value.toUpperCase(); })"
+        commit a
+        commit b
+        delete -1 1
+        commit c
+        expect AC
+        expect-composition ""
+    )T" },
+    // The page changes what the input method committed, so the input method's view of the field is wrong: WebKit
+    // resets it.
+    { "page-uppercases-commit", R"T(
+        fields input textarea
+        script "editable.addEventListener('input', () => { editable.value = editable.value.toUpperCase(); })"
+        commit a
+        expect A
+        expect-composition ""
+        expect-resets 1
+    )T" },
+    // Typing words, as keys and as commits, leaves the field as the input method expects it: no reset.
+    { "plain-keys-dont-reset", R"T(
+        key h
+        key i
+        key space
+        commit you
+        commit " "
+        wait 100
+        key t
+        key o
+        key o
+        key space
+        expect "hi you too "
+        expect-composition ""
+        expect-resets 0
+    )T" },
+    // The page changes the field during a composition, which ends it: the input method is reset and drops its preedit,
+    // and what it commits next goes after the text the page kept. The page changes that commit too.
+    { "page-changes-field-during-composition", R"T(
+        fields input textarea
+        script "editable.addEventListener('input', () => { editable.value = editable.value.toUpperCase(); })"
+        preedit ab
+        wait 200
+        commit c
+        expect ABC
+        expect-resets 2
+        expect-preedit ""
+    )T" },
+    // Android keyboards move the caret with a delete of nothing (wpe-android's setSelection), then edit there. The
+    // input method moved the caret itself, so it isn't reset.
+    { "caret-move-by-empty-delete", R"T(
+        commit abc
+        wait 100
+        delete -2 0
+        wait 100
+        delete 0 1
+        wait 100
+        commit X
+        expect aXc
+        expect-composition ""
+        expect-resets 0
+    )T" },
+    // The input method selects text it committed and replaces it, then moves the caret to the start of the field and
+    // types there, without waiting for the page in between. It made the selections itself, so it isn't reset.
+    { "set-selection-then-commit", R"T(
+        commit abcdef
+        wait 100
+        select -4 -2
+        wait 100
+        commit X
+        select -3 -3
+        commit Y
+        expect YabXef
+        expect-composition ""
+        expect-resets 0
+    )T" },
+    // A caret move alone, as an on-screen keyboard's cursor keys make it.
+    { "set-selection-moves-caret", R"T(
+        commit abc
+        wait 100
+        select -2 -2
+        wait 100
+        commit X
+        expect aXbc
+        expect-composition ""
+        expect-resets 0
+    )T" },
+    // A position before the start of the field is refused and one after its end is moved to the end; an end before
+    // the start selects the same text.
+    { "set-selection-out-of-range", R"T(
+        commit abc
+        wait 100
+        select -5 -5
+        commit d
+        wait 100
+        select -1 -3
+        commit X
+        wait 100
+        select 5 5
+        commit e
+        expect aXde
+        expect-composition ""
+        expect-resets 0
+    )T" },
+    // A selection set during a composition removes the composition first and counts from where it started.
+    { "set-selection-during-composition", R"T(
+        commit ab
+        wait 100
+        preedit xy
+        wait 100
+        select -1 -1
+        commit Z
+        expect aZb
+        expect-resets 0
+    )T" },
+    // The input method asks what the field has: the answer comes after the edits made before the request.
+    { "state-request-after-commit", R"T(
+        commit ab
+        request-state
+        expect-state ab 2 2
+        commit c
+        delete -1 1
+        commit d
+        request-state
+        expect-state abd 3 3
+        expect abd
+        expect-composition ""
+        expect-resets 0
+    )T" },
+    // The same after keys the input method lets through, which the request waits behind.
+    { "state-request-after-keys", R"T(
+        key a
+        key b
+        request-state
+        expect-state ab 2 2
+        key c
+        commit d
+        request-state
+        expect-state abcd 4 4
+        expect abcd
+        expect-composition ""
+        expect-resets 0
+    )T" },
+    // The answer is what the page has, not what the edits were predicted to leave: the surrounding text has the
+    // rejected commit until the page reports, the answer never has it.
+    { "state-request-after-rejected-commit", R"T(
+        fields input textarea
+        script "editable.maxLength = 2; editable.value = 'xy'"
+        wait-surrounding xy 2
+        commit a
+        expect-surrounding xya 3
+        request-state
+        expect-state xy 2 2
+        expect xy
+        expect-composition ""
+    )T" },
+    // A request with no edits before it is answered too, and so is each of two made together.
+    { "state-request-no-edits", R"T(
+        request-state
+        request-state
+        expect-state "" 0 0
+        expect-state "" 0 0
+        expect ""
+        expect-composition ""
+        expect-resets 0
+    )T" },
+    // The answer has the selection the input method set.
+    { "state-request-after-set-selection", R"T(
+        commit abcdef
+        wait 100
+        select -5 -3
+        request-state
+        expect-state abcdef 1 3
+        expect abcdef
+        expect-composition ""
+        expect-resets 0
+    )T" },
+};
+
+// Transcripts that only make sense with the field in a cross-site frame.
+static const InputMethodTranscript crossSiteFrameInputMethodTranscripts[] = {
+    // The page moves the focus from the frame's field to a field in the main frame during a composition (bug 330896
+    // across processes). The frame's process reports that its field lost the focus, and that resets the input method.
+    { "page-moves-focus-out-of-frame", R"T(
+        fields input
+        main-script "var second = document.createElement('input'); second.spellcheck = false; second.style.cssText = 'position:absolute;left:0;top:100px'; document.body.append(second); addEventListener('message', event => { if (event.data === 'focus-second') second.focus(); });"
+        script "editable.addEventListener('input', () => parent.postMessage('focus-second', '*'))"
+        preedit 1
+        wait 300
+        expect 1
+        expect-resets 1
+        expect-preedit ""
+    )T" },
+    { "page-removes-frame-during-composition", R"T(
+        fields input
+        main-script "var second = document.createElement('input'); second.spellcheck = false; second.style.cssText = 'position:absolute;left:0;top:100px'; document.body.append(second); addEventListener('message', event => { if (event.data === 'remove-frame') { frame.remove(); second.focus(); } });"
+        script "editable.addEventListener('input', () => parent.postMessage('remove-frame', '*'))"
+        preedit 1
+        wait 300
+        expect-resets 1
+        expect-preedit ""
+    )T" },
+};
+
+static unsigned transcriptKeyval(const char* name)
+{
+    if (!g_strcmp0(name, "BackSpace"))
+        return KEY(BackSpace);
+    if (!g_strcmp0(name, "Return"))
+        return KEY(Return);
+    if (!g_strcmp0(name, "space"))
+        return KEY(space);
+    if (!g_strcmp0(name, "Left"))
+        return KEY(Left);
+    if (!g_strcmp0(name, "Right"))
+        return KEY(Right);
+    if (!g_strcmp0(name, "Shift"))
+        return KEY(Shift_L);
+    auto nameSpan = unsafeSpan(name);
+    g_assert_cmpuint(nameSpan.size(), ==, 1);
+    g_assert_true(g_ascii_isprint(nameSpan[0]));
+    // Printable ASCII keysyms are the characters themselves.
+    return nameSpan[0];
+}
+
+// The page a transcript runs in: the field, with its events logged. In a frame, the page also runs the scripts its parent
+// posts to it, and posts the results back.
+static GUniquePtr<char> transcriptPageHTML(const char* field, unsigned slowKeyDownMilliseconds, bool inFrame)
+{
+    GUniquePtr<char> element;
+    if (!g_strcmp0(field, "contenteditable"))
+        element.reset(g_strdup("<div id='editable' contenteditable spellcheck='false'></div>"));
+    else
+        element.reset(g_strdup_printf("<%s id='editable' spellcheck='false'>%s", field, !g_strcmp0(field, "textarea") ? "</textarea>" : ""));
+    return GUniquePtr<char>(g_strdup_printf("<style>body{margin:0}#editable{position:absolute;left:0;top:0;width:300px;height:60px;margin:0;padding:0;border:0;font:16px monospace}</style>%s"
+        "<script>var editable = document.getElementById('editable'); var log = [];"
+        "editable.addEventListener('keydown', () => { for (let end = performance.now() + %u; performance.now() < end;) { } });"
+        "for (let type of ['beforeinput', 'input']) editable.addEventListener(type, event => log.push(event.type + ':' + event.inputType + ':' + (event.data ?? '')));"
+        "var compositionLog = [];"
+        "for (let type of ['compositionstart', 'compositionend']) editable.addEventListener(type, event => { log.push(event.type + ':' + event.data); compositionLog.push(event.type.substring(11) + ':' + event.data); });"
+        "%s</script>", element.get(), slowKeyDownMilliseconds,
+        inFrame ? "addEventListener('message', event => { let result; try { result = String((0, eval)(event.data.script)); } catch (exception) { result = 'exception: ' + exception; } parent.postMessage({ id: event.data.id, result }, '*'); });"
+            "parent.postMessage('ready', '*');" : ""));
+}
+
+// Runs a script in the page that has the field and returns its result as a string. A frame from another site can't be
+// reached from the main frame's scripts, so the script is posted to it, and this waits for the answer.
+static GUniquePtr<char> transcriptEvaluate(InputMethodTest* test, bool inFrame, const char* script)
+{
+    if (!inFrame)
+        return GUniquePtr<char>(WebViewTest::javascriptResultToCString(test->runJavaScriptAndWaitUntilFinished(script, nullptr)));
+
+    static unsigned lastRequestID;
+    unsigned requestID = ++lastRequestID;
+    GString* escapedScript = g_string_new(nullptr);
+    for (char character : unsafeSpan(script)) {
+        if (character == '\\' || character == '"')
+            g_string_append_c(escapedScript, '\\');
+        g_string_append_c(escapedScript, character);
+    }
+    GUniquePtr<char> post(g_strdup_printf("frame.contentWindow.postMessage({ id: %u, script: \"%s\" }, '*')", requestID, escapedScript->str));
+    g_string_free(escapedScript, TRUE);
+    test->runJavaScriptAndWaitUntilFinished(post.get(), nullptr);
+
+    GUniquePtr<char> reply(g_strdup_printf("replies[%u] ?? null", requestID));
+    for (unsigned i = 0; i < 200; ++i) {
+        auto* result = test->runJavaScriptAndWaitUntilFinished(reply.get(), nullptr);
+        if (!WebViewTest::javascriptResultIsNull(result))
+            return GUniquePtr<char>(WebViewTest::javascriptResultToCString(result));
+        test->runMainLoopWithTimeout(10);
+    }
+    g_error("The frame didn't answer \"%s\"", script);
+    return nullptr;
+}
+
+static GUniquePtr<char> transcriptFieldText(InputMethodTest* test, bool inFrame, const char* field)
+{
+    const char* script = !g_strcmp0(field, "contenteditable")
+        ? "editable.textContent.replace(/\\u00a0/g, ' ')" : "editable.value";
+    return transcriptEvaluate(test, inFrame, script);
+}
+
+// The web processes this process started.
+static unsigned webProcessCount()
+{
+    unsigned count = 0;
+    GUniquePtr<char> ownPID(g_strdup_printf("%d", getpid()));
+    GDir* proc = g_dir_open("/proc", 0, nullptr);
+    g_assert_nonnull(proc);
+    while (const char* name = g_dir_read_name(proc)) {
+        GUniquePtr<char> statPath(g_build_filename("/proc", name, "stat", nullptr));
+        GUniqueOutPtr<char> stat;
+        if (!g_file_get_contents(statPath.get(), &stat.outPtr(), nullptr, nullptr))
+            continue;
+        // "PID (NAME) STATE PPID ...": the name is cut to 15 characters, and has no spaces here.
+        GUniquePtr<char*> fields(g_strsplit(stat.get(), " ", 5));
+        if (g_strv_length(fields.get()) < 4)
+            continue;
+        bool isWebProcess = !g_strcmp0(fields.get()[1], "(WebKitWebProces)") || !g_strcmp0(fields.get()[1], "(WPEWebProcess)");
+        if (isWebProcess && !g_strcmp0(fields.get()[3], ownPID.get()))
+            count++;
+    }
+    g_dir_close(proc);
+    return count;
+}
+
+static void enableSiteIsolation(WebKitWebView* webView)
+{
+    auto* features = webkit_settings_get_all_features();
+    auto* siteIsolation = webkit_feature_list_find(features, "SiteIsolation");
+    g_assert_nonnull(siteIsolation);
+    webkit_settings_set_feature_enabled(webkit_web_view_get_settings(webView), siteIsolation, TRUE);
+    webkit_feature_list_unref(features);
+}
+
+static bool transcriptSurroundingIs(InputMethodTest* test, const char* text, unsigned cursorIndex)
+{
+    const char* surroundingText = test->m_context->surroundingText ? test->m_context->surroundingText : "";
+    return !g_strcmp0(surroundingText, text) && test->m_context->surroundingCursorIndex == cursorIndex;
+}
+
+static void replayInputMethodTranscript(InputMethodTest* test, const InputMethodTranscript& transcript, const char* field, unsigned slowKeyDownMilliseconds, bool inFrame)
+{
+    // The input method keeps the surrounding text it was last told; forget the previous replay's.
+    g_clear_pointer(&test->m_context->surroundingText, g_free);
+    test->m_context->surroundingCursorIndex = 0;
+    test->m_context->surroundingSelectionIndex = 0;
+
+    if (inFrame) {
+        enableSiteIsolation(test->webView());
+        GUniquePtr<char> path(g_strdup_printf("/transcript-main?field=%s&slow=%u", field, slowKeyDownMilliseconds));
+        test->loadURI(kServer->getURIForPath(path.get()));
+        test->waitUntilLoadFinished();
+        test->assertJavaScriptBecomesTrue("frameReady");
+        // Without site isolation the frame would share the main frame's process, and the run would test nothing new.
+        g_assert_cmpuint(webProcessCount(), >=, 2);
+        // A click, not a script focus: the field is in a frame from another site.
+        test->clickMouseButton(10, 10);
+        test->waitUntilInputMethodEnabled();
+    } else {
+        auto html = transcriptPageHTML(field, slowKeyDownMilliseconds, false);
+        test->loadHtml(html.get(), nullptr);
+        test->waitUntilLoadFinished();
+        test->focusEditableAndWaitUntilInputMethodEnabled();
+    }
+
+    GUniquePtr<char> expected;
+    GUniquePtr<char> expectedComposition;
+    std::optional<unsigned> expectedResets;
+    GUniquePtr<char> expectedPreedit;
+    auto resetCountAtStart = test->m_context->resetCount;
+    GUniquePtr<char*> lines(g_strsplit(transcript.steps, "\n", -1));
+    for (unsigned i = 0; lines.get()[i]; ++i) {
+        GUniquePtr<char> line(g_strstrip(g_strdup(lines.get()[i])));
+        if (!*line || line.get()[0] == '#')
+            continue;
+        int argc;
+        char** argvPointer;
+        GUniqueOutPtr<GError> error;
+        g_assert_true(g_shell_parse_argv(line.get(), &argc, &argvPointer, &error.outPtr()));
+        GUniquePtr<char*> argv(argvPointer);
+        const char* command = argv.get()[0];
+        if (!g_strcmp0(command, "fields")) {
+        } else if (!g_strcmp0(command, "expect")) {
+            expected.reset(g_strdup(argv.get()[1]));
+        } else if (!g_strcmp0(command, "expect-composition")) {
+            expectedComposition.reset(g_strdup(argc > 1 ? argv.get()[1] : ""));
+        } else if (!g_strcmp0(command, "expect-resets")) {
+            expectedResets = atoi(argv.get()[1]);
+        } else if (!g_strcmp0(command, "expect-preedit")) {
+            expectedPreedit.reset(g_strdup(argc > 1 ? argv.get()[1] : ""));
+        } else if (!g_strcmp0(command, "expect-surrounding") || !g_strcmp0(command, "wait-surrounding")) {
+            const char* text = argv.get()[1];
+            auto cursorIndex = static_cast<unsigned>(g_ascii_strtoull(argv.get()[2], nullptr, 10));
+            if (!g_strcmp0(command, "wait-surrounding")) {
+                for (unsigned j = 0; j < 100 && !transcriptSurroundingIs(test, text, cursorIndex); ++j)
+                    test->runMainLoopWithTimeout(20);
+            }
+            if (!transcriptSurroundingIs(test, text, cursorIndex)) {
+                g_message("Transcript %s in %s, keydown taking %u ms, line \"%s\": the input method has the surrounding text \"%s\" with the cursor at %u",
+                    transcript.name, field, slowKeyDownMilliseconds, line.get(), test->m_context->surroundingText, test->m_context->surroundingCursorIndex);
+            }
+            g_assert_true(transcriptSurroundingIs(test, text, cursorIndex));
+        } else if (!g_strcmp0(command, "script")) {
+            if (inFrame)
+                transcriptEvaluate(test, inFrame, argv.get()[1]);
+            else
+                test->runJavaScriptAndWaitUntilFinished(argv.get()[1], nullptr);
+        } else if (!g_strcmp0(command, "main-script")) {
+            test->runJavaScriptAndWaitUntilFinished(argv.get()[1], nullptr);
+        } else if (!g_strcmp0(command, "commit")) {
+            g_signal_emit_by_name(test->m_context.get(), "committed", argv.get()[1], nullptr);
+        } else if (!g_strcmp0(command, "preedit")) {
+            bool started = !test->m_context->preedit;
+            if (started)
+                test->m_context->preedit = g_string_new(argv.get()[1]);
+            else
+                g_string_assign(test->m_context->preedit, argv.get()[1]);
+            test->setPreeditCursorOffset(argc > 2 ? atoi(argv.get()[2]) : -1);
+            if (started)
+                g_signal_emit_by_name(test->m_context.get(), "preedit-started", nullptr);
+            g_signal_emit_by_name(test->m_context.get(), "preedit-changed", nullptr);
+        } else if (!g_strcmp0(command, "preedit-end")) {
+            if (test->m_context->preedit) {
+                g_string_free(test->m_context->preedit, TRUE);
+                test->m_context->preedit = nullptr;
+            }
+            test->setPreeditCursorOffset(-1);
+            g_signal_emit_by_name(test->m_context.get(), "preedit-changed", nullptr);
+            g_signal_emit_by_name(test->m_context.get(), "preedit-finished", nullptr);
+        } else if (!g_strcmp0(command, "delete")) {
+            test->deleteSurrounding(atoi(argv.get()[1]), atoi(argv.get()[2]));
+        } else if (!g_strcmp0(command, "select")) {
+            auto start = static_cast<int>(g_ascii_strtoll(argv.get()[1], nullptr, 10));
+            auto end = static_cast<int>(g_ascii_strtoll(argv.get()[2], nullptr, 10));
+            g_signal_emit_by_name(test->m_context.get(), "set-selection", start, end, nullptr);
+        } else if (!g_strcmp0(command, "delete-cp") || !g_strcmp0(command, "delete-bytes")) {
+            auto offset = static_cast<int>(g_ascii_strtoll(argv.get()[1], nullptr, 10));
+            auto count = static_cast<unsigned>(g_ascii_strtoull(argv.get()[2], nullptr, 10));
+            g_signal_emit_by_name(test->m_context.get(), !g_strcmp0(command, "delete-cp") ? "delete-surrounding-code-points" : "delete-surrounding-bytes", offset, count, nullptr);
+        } else if (!g_strcmp0(command, "select-cp") || !g_strcmp0(command, "select-bytes")) {
+            auto start = static_cast<int>(g_ascii_strtoll(argv.get()[1], nullptr, 10));
+            auto end = static_cast<int>(g_ascii_strtoll(argv.get()[2], nullptr, 10));
+            g_signal_emit_by_name(test->m_context.get(), !g_strcmp0(command, "select-cp") ? "set-selection-code-points" : "set-selection-bytes", start, end, nullptr);
+        } else if (!g_strcmp0(command, "request-state")) {
+            test->requestState();
+        } else if (!g_strcmp0(command, "expect-state")) {
+            // The answer to the oldest request not checked yet: the text, the cursor and the selection.
+            auto& request = test->waitForStateRequest();
+            auto cursorIndex = static_cast<unsigned>(g_ascii_strtoull(argv.get()[2], nullptr, 10));
+            auto selectionIndex = static_cast<unsigned>(g_ascii_strtoull(argv.get()[3], nullptr, 10));
+            g_assert_no_error(request.error.get());
+            if (g_strcmp0(request.text.get(), argv.get()[1]) || request.cursorIndex != cursorIndex || request.selectionIndex != selectionIndex) {
+                g_message("Transcript %s in %s, keydown taking %u ms, line \"%s\": the request was answered with \"%s\", cursor at %u, selection at %u",
+                    transcript.name, field, slowKeyDownMilliseconds, line.get(), request.text.get(), request.cursorIndex, request.selectionIndex);
+            }
+            g_assert_cmpstr(request.text.get(), ==, argv.get()[1]);
+            g_assert_cmpuint(request.cursorIndex, ==, cursorIndex);
+            g_assert_cmpuint(request.selectionIndex, ==, selectionIndex);
+        } else if (!g_strcmp0(command, "key")) {
+            test->keyStroke(transcriptKeyval(argv.get()[1]));
+        } else if (!g_strcmp0(command, "click")) {
+            test->clickMouseButton(atoi(argv.get()[1]), atoi(argv.get()[2]));
+        } else if (!g_strcmp0(command, "wait")) {
+            test->runMainLoopWithTimeout(atoi(argv.get()[1]));
+        } else
+            g_error("Unknown transcript command '%s' in %s", command, transcript.name);
+    }
+    // Without an expected text, the page removed the field.
+    if (expected) {
+        // Wait for the field to reach the expected text, then check that it stays there.
+        auto text = transcriptFieldText(test, inFrame, field);
+        for (unsigned i = 0; i < 100 && g_strcmp0(text.get(), expected.get()); ++i) {
+            test->runMainLoopWithTimeout(20);
+            text = transcriptFieldText(test, inFrame, field);
+        }
+        test->runMainLoopWithTimeout(200);
+        text = transcriptFieldText(test, inFrame, field);
+        if (g_strcmp0(text.get(), expected.get())) {
+            auto log = transcriptEvaluate(test, inFrame, "log.join(' | ')");
+            g_message("Transcript %s in %s%s, keydown taking %u ms: got \"%s\", expected \"%s\". Events: %s",
+                transcript.name, field, inFrame ? " in a cross-site frame" : "", slowKeyDownMilliseconds, text.get(), expected.get(), log.get());
+        }
+        g_assert_cmpstr(text.get(), ==, expected.get());
+
+        auto composition = transcriptEvaluate(test, inFrame, "compositionLog.join(' ')");
+        if (expectedComposition) {
+            if (g_strcmp0(composition.get(), expectedComposition.get())) {
+                g_message("Transcript %s in %s, keydown taking %u ms: composition events \"%s\", expected \"%s\"",
+                    transcript.name, field, slowKeyDownMilliseconds, composition.get(), expectedComposition.get());
+            }
+            g_assert_cmpstr(composition.get(), ==, expectedComposition.get());
+        }
+    }
+    test->assertStateRequestsEndedOnce();
+    if (expectedResets) {
+        auto resets = test->m_context->resetCount - resetCountAtStart;
+        if (resets != *expectedResets)
+            g_message("Transcript %s in %s, keydown taking %u ms: %u resets, expected %u", transcript.name, field, slowKeyDownMilliseconds, resets, *expectedResets);
+        g_assert_cmpuint(resets, ==, *expectedResets);
+    }
+    if (expectedPreedit) {
+        const char* preedit = test->m_context->preedit ? test->m_context->preedit->str : "";
+        if (g_strcmp0(preedit, expectedPreedit.get()))
+            g_message("Transcript %s in %s, keydown taking %u ms: the input method is left with the preedit \"%s\", expected \"%s\"", transcript.name, field, slowKeyDownMilliseconds, preedit, expectedPreedit.get());
+        g_assert_cmpstr(preedit, ==, expectedPreedit.get());
+    }
+
+    if (test->m_context->preedit) {
+        g_string_free(test->m_context->preedit, TRUE);
+        test->m_context->preedit = nullptr;
+    }
+    test->setPreeditCursorOffset(-1);
+    // The page may have moved the focus to another field, and a click can already have reset the input method context
+    // (GTK does on a button press).
+    if (inFrame && expected)
+        transcriptEvaluate(test, inFrame, "document.activeElement.blur()");
+    test->runJavaScriptAndWaitUntilFinished("document.activeElement.blur()", nullptr);
+    if (test->m_context->enabled)
+        test->waitUntilInputMethodDisabled();
+}
+
+static bool transcriptRunsInField(const InputMethodTranscript& transcript, const char* field)
+{
+    GUniquePtr<char*> lines(g_strsplit(transcript.steps, "\n", -1));
+    for (unsigned i = 0; lines.get()[i]; ++i) {
+        GUniquePtr<char> line(g_strstrip(g_strdup(lines.get()[i])));
+        GUniquePtr<char*> words(g_strsplit(line.get(), " ", -1));
+        if (g_strcmp0(words.get()[0], "fields"))
+            continue;
+        for (unsigned j = 1; words.get()[j]; ++j) {
+            if (!g_strcmp0(words.get()[j], field))
+                return true;
+        }
+        return false;
+    }
+    return true;
+}
+
+// One test per transcript and field, so that each stays within the time a test is given.
+struct InputMethodTranscriptRun {
+    const InputMethodTranscript& transcript;
+    const char* field;
+    bool inCrossSiteFrame;
+};
+
+static void testWebKitInputMethodContextTranscript(InputMethodTest* test, gconstpointer data)
+{
+    const auto& run = *static_cast<const InputMethodTranscriptRun*>(data);
+    for (unsigned slowKeyDownMilliseconds : { 0, 30 })
+        replayInputMethodTranscript(test, run.transcript, run.field, slowKeyDownMilliseconds, run.inCrossSiteFrame);
+}
+
 void beforeAll()
 {
     kServer = new WebKitTestServer();
@@ -2986,6 +4291,45 @@ void beforeAll()
     InputMethodTest::add("WebKitInputMethodContext", "cursor-area", testWebKitInputMethodContextCursorArea);
     InputMethodTest::add("WebKitInputMethodContext", "preedit-cursor", testWebKitInputMethodContextPreeditCursor);
     InputMethodTest::add("WebKitInputMethodContext", "preedit-cursor-move", testWebKitInputMethodContextPreeditCursorMove);
+    InputMethodTest::add("WebKitInputMethodContext", "preedit-cursor-astral", testWebKitInputMethodContextPreeditCursorAstral);
+    InputMethodTest::add("WebKitInputMethodContext", "delete-surrounding-during-composition", testWebKitInputMethodContextDeleteSurroundingDuringComposition);
+    InputMethodTest::add("WebKitInputMethodContext", "delete-surrounding-after-queued-commits", testWebKitInputMethodContextDeleteSurroundingAfterQueuedCommits);
+    InputMethodTest::add("WebKitInputMethodContext", "cancel-keeps-queued-commits", testWebKitInputMethodContextCancelKeepsQueuedCommits);
+    for (const auto& transcript : inputMethodTranscripts) {
+        for (const char* field : { "textarea", "input", "contenteditable" }) {
+            if (!transcriptRunsInField(transcript, field))
+                continue;
+            GUniquePtr<char> testPath(g_strdup_printf("/webkit/WebKitInputMethodContextTranscript/%s/%s", transcript.name, field));
+            // Lives as long as the test program.
+            auto* run = new InputMethodTranscriptRun { transcript, field, false };
+            g_test_add(testPath.get(), InputMethodTest, run, InputMethodTest::setUp, testWebKitInputMethodContextTranscript, InputMethodTest::tearDown);
+        }
+    }
+    // Some transcripts again, with the field in a frame from another site and site isolation on: the edits have to go to
+    // the frame's process. One transcript for each kind of edit.
+    for (const auto& transcript : inputMethodTranscripts) {
+        static constexpr std::array frameTranscripts { "telex-without-preedit", "correction-after-commit", "preedit-ended-by-click", "mozc-convert-and-commit", "keys-and-commits" };
+        if (std::ranges::none_of(frameTranscripts, [&](const char* name) { return !g_strcmp0(name, transcript.name); }))
+            continue;
+        for (const char* field : { "textarea", "input", "contenteditable" }) {
+            if (!transcriptRunsInField(transcript, field))
+                continue;
+            GUniquePtr<char> testPath(g_strdup_printf("/webkit/WebKitInputMethodContextTranscriptSiteIsolation/%s/%s", transcript.name, field));
+            // Lives as long as the test program.
+            auto* run = new InputMethodTranscriptRun { transcript, field, true };
+            g_test_add(testPath.get(), InputMethodTest, run, InputMethodTest::setUp, testWebKitInputMethodContextTranscript, InputMethodTest::tearDown);
+        }
+    }
+    for (const auto& transcript : crossSiteFrameInputMethodTranscripts) {
+        for (const char* field : { "textarea", "input", "contenteditable" }) {
+            if (!transcriptRunsInField(transcript, field))
+                continue;
+            GUniquePtr<char> testPath(g_strdup_printf("/webkit/WebKitInputMethodContextTranscriptSiteIsolation/%s/%s", transcript.name, field));
+            // Lives as long as the test program.
+            auto* run = new InputMethodTranscriptRun { transcript, field, true };
+            g_test_add(testPath.get(), InputMethodTest, run, InputMethodTest::setUp, testWebKitInputMethodContextTranscript, InputMethodTest::tearDown);
+        }
+    }
     InputMethodTest::add("WebKitInputMethodContext", "preedit-over-selection", testWebKitInputMethodContextPreeditOverSelection);
     InputMethodTest::add("WebKitInputMethodContext", "commit-without-preedit", testWebKitInputMethodContextCommitWithoutPreedit);
 #if ENABLE(WPE_PLATFORM)
@@ -3020,7 +4364,17 @@ void beforeAll()
     InputMethodTest::add("WebKitInputMethodContext", "content-type", testWebKitInputMethodContextContentType);
 #if ENABLE(WPE_PLATFORM)
     InputMethodTest::add("WebKitInputMethodContext", "platform-hints", testWebKitInputMethodContextPlatformHints);
+    InputMethodTest::add("WebKitInputMethodContext", "platform-set-selection", testWebKitInputMethodContextPlatformSetSelection);
+    InputMethodTest::add("WebKitInputMethodContext", "platform-edits-in-other-units", testWebKitInputMethodContextPlatformEditsInOtherUnits);
+    InputMethodTest::add("WebKitInputMethodContext", "platform-state-request", testWebKitInputMethodContextPlatformStateRequest);
 #endif
+    InputMethodTest::add("WebKitInputMethodContext", "state-request-without-field", testWebKitInputMethodContextStateRequestWithoutField);
+    InputMethodTest::add("WebKitInputMethodContext", "state-request-context-replaced", testWebKitInputMethodContextStateRequestContextReplaced);
+    InputMethodTest::add("WebKitInputMethodContext", "state-request-field-loses-focus", testWebKitInputMethodContextStateRequestFieldLosesFocus);
+    InputMethodTest::add("WebKitInputMethodContext", "state-request-web-process-exits", testWebKitInputMethodContextStateRequestWebProcessExits);
+    InputMethodTest::add("WebKitInputMethodContext", "state-request-cancelled-while-waiting", testWebKitInputMethodContextStateRequestCancelledWhileWaiting);
+    InputMethodTest::add("WebKitInputMethodContext", "state-request-retried-after-focus-lost", testWebKitInputMethodContextStateRequestRetriedAfterFocusLost);
+    InputMethodTest::add("WebKitInputMethodContext", "state-request-retried-after-context-removed", testWebKitInputMethodContextStateRequestRetriedAfterContextRemoved);
     InputMethodTest::add("WebKitInputMethodContext", "read-only", testWebKitInputMethodContextReadOnly);
     InputMethodTest::add("WebKitInputMethodContext", "read-only-change", testWebKitInputMethodContextReadOnlyChange);
     InputMethodTest::add("WebKitInputMethodContext", "input-mode", testWebKitInputMethodContextInputMode);

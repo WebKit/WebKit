@@ -28,6 +28,7 @@
 // Including more headers here slows down build times a lot.
 // Use forward declarations and WebPageProxyInternals.h instead.
 #include "APIObject.h"
+#include "IdentifierTypes.h"
 #include "MessageReceiver.h"
 #include "NavigationResponseProcessSwap.h"
 #include "RemoteSnapshotIdentifier.h"
@@ -1512,7 +1513,16 @@ public:
 
 #if PLATFORM(GTK) || PLATFORM(WPE)
     void cancelComposition(const String& compositionString);
-    void deleteSurrounding(int64_t offset, unsigned characterCount);
+    void deleteSurrounding(int64_t offset, unsigned count, InputMethodOffsetUnit);
+    void setSelectionForInputMethod(int64_t start, int64_t end, InputMethodOffsetUnit);
+    void sendOrQueueInputMethodEdit(Function<void(WebPageProxy&)>&&);
+    void requestEditorStateForInputMethod(CompletionHandler<void(bool)>&&);
+    void queuedKeyEventWasSent();
+    InputMethodEditIdentifier nextInputMethodEditID();
+    InputMethodEditIdentifier lastInputMethodEditID() const;
+    void inputMethodEditWasSent(WebProcessProxy&, InputMethodEditIdentifier);
+    bool editorStateIncludesAllInputMethodEdits();
+    Ref<WebProcessProxy> focusedOrMainFrameProcess();
 
     void setInputMethodState(std::optional<InputMethodState>&&);
 #endif

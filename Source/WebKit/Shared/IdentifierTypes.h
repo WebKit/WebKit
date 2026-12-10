@@ -51,6 +51,10 @@ using EditorStateIdentifier = MonotonicObjectIdentifier<EditorStateIdentifierTyp
 struct FocusedElementInformationIdentifierType;
 using FocusedElementInformationIdentifier = MonotonicObjectIdentifier<FocusedElementInformationIdentifierType>;
 
+// Numbers the input method edits of a page, in the order the input method makes them (GTK and WPE).
+struct InputMethodEditIdentifierType;
+using InputMethodEditIdentifier = MonotonicObjectIdentifier<InputMethodEditIdentifierType>;
+
 #if ENABLE(WEBDRIVER_BIDI)
 struct RealmIdentifierType;
 using NonProcessQualifiedRealmIdentifier = ObjectIdentifier<RealmIdentifierType>;

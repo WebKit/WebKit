@@ -27,6 +27,7 @@
 
 #include "APIObject.h"
 #include "BidiPreloadScripts.h"
+#include "IdentifierTypes.h"
 #include "MessageReceiver.h"
 #include "MessageSender.h"
 #include "RemoteSnapshotIdentifier.h"
@@ -1405,8 +1406,11 @@ public:
     SandboxExtensionTracker& sandboxExtensionTracker() LIFETIME_BOUND { return m_sandboxExtensionTracker; }
 
 #if PLATFORM(GTK) || PLATFORM(WPE)
-    void cancelComposition(const String& text);
-    void deleteSurrounding(int64_t offset, unsigned characterCount);
+    void cancelComposition(const String& text, InputMethodEditIdentifier);
+    void deleteSurrounding(int64_t offset, unsigned count, InputMethodOffsetUnit, InputMethodEditIdentifier);
+    void setSelectionForInputMethod(int64_t start, int64_t end, InputMethodOffsetUnit, InputMethodEditIdentifier);
+    void requestEditorStateForInputMethod(InputMethodEditIdentifier, CompletionHandler<void(bool)>&&);
+    void inputMethodEditWasApplied(InputMethodEditIdentifier);
 #endif
 
 #if PLATFORM(GTK)
@@ -3487,6 +3491,8 @@ private:
 
 #if PLATFORM(GTK) || PLATFORM(WPE)
     std::optional<InputMethodState> m_inputMethodState;
+    InputMethodEditIdentifier m_lastAppliedInputMethodEditID;
+    std::optional<InputMethodEditIdentifier> m_inputMethodEditBeingApplied;
     WeakPtr<WebCore::Element, WebCore::WeakPtrImplWithEventTargetData> m_focusedElementBeforePageBlur;
 #endif
 

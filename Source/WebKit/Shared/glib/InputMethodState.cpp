@@ -29,8 +29,67 @@
 #include "ArgumentCoders.h"
 #include <WebCore/ElementInlines.h>
 #include <WebCore/HTMLInputElement.h>
+#include <unicode/utf16.h>
+#include <unicode/utf8.h>
 
 namespace WebKit {
+
+std::optional<int64_t> inputMethodOffsetInUTF16CodeUnits(StringView textBefore, StringView textAfter, int64_t offset, InputMethodOffsetUnit unit, InputMethodOffsetRounding rounding)
+{
+    if (unit == InputMethodOffsetUnit::UTF16CodeUnits)
+        return offset;
+
+    // An unpaired surrogate becomes U+FFFD in UTF-8, which takes 3 bytes.
+    auto sizeInUnit = [unit](char32_t character) -> uint64_t {
+        if (unit == InputMethodOffsetUnit::CodePoints)
+            return 1;
+        return U_IS_SURROGATE(character) ? 3 : U8_LENGTH(character);
+    };
+
+    if (offset < 0) {
+        uint64_t remaining = -static_cast<uint64_t>(offset);
+        unsigned position = textBefore.length();
+        while (remaining) {
+            if (!position)
+                return std::nullopt;
+            char32_t character = textBefore[position - 1];
+            unsigned length = 1;
+            if (U16_IS_TRAIL(character) && position > 1 && U16_IS_LEAD(textBefore[position - 2])) {
+                character = U16_GET_SUPPLEMENTARY(textBefore[position - 2], character);
+                length = 2;
+            }
+            auto size = sizeInUnit(character);
+            if (size > remaining) {
+                if (rounding == InputMethodOffsetRounding::Backward)
+                    position -= length;
+                break;
+            }
+            remaining -= size;
+            position -= length;
+        }
+        return static_cast<int64_t>(position) - static_cast<int64_t>(textBefore.length());
+    }
+
+    uint64_t remaining = offset;
+    unsigned position = 0;
+    while (remaining && position < textAfter.length()) {
+        char32_t character = textAfter[position];
+        unsigned length = 1;
+        if (U16_IS_LEAD(character) && position + 1 < textAfter.length() && U16_IS_TRAIL(textAfter[position + 1])) {
+            character = U16_GET_SUPPLEMENTARY(character, textAfter[position + 1]);
+            length = 2;
+        }
+        auto size = sizeInUnit(character);
+        if (size > remaining) {
+            if (rounding == InputMethodOffsetRounding::Forward)
+                position += length;
+            break;
+        }
+        remaining -= size;
+        position += length;
+    }
+    return position;
+}
 
 void InputMethodState::setPurposeOrHintForInputMode(WebCore::InputMode inputMode)
 {
