@@ -349,6 +349,7 @@ class ContextMtl : public ContextImpl, public mtl::Context
     void endEncoding(bool forceSaveRenderPassContent);
 
     void flushCommandBuffer(mtl::CommandBufferFinishOperation operation);
+    mtl::CommandBuffer &cmdBuffer() { return mCmdBuffer; }
     void present(const gl::Context *context, id<CAMetalDrawable> presentationDrawable);
     angle::Result finishCommandBuffer();
     angle::Result checkCommandBufferError();

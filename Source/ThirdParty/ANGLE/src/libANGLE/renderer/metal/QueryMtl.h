@@ -41,12 +41,6 @@ class QueryMtl : public QueryImpl
 
     void onTransformFeedbackEnd(const gl::Context *context);
 
-    // If the timestamp query is still active upon context switch,
-    // must set/unset the active timestamp query entry on the command
-    // queue.
-    void onContextMakeCurrent(const gl::Context *context);
-    void onContextUnMakeCurrent(const gl::Context *context);
-
   private:
     template <typename T>
     angle::Result waitAndGetResult(const gl::Context *context, T *params);
