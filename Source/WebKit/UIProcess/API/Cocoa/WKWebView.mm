@@ -186,6 +186,7 @@
 #import <WebCore/LegacySchemeRegistry.h>
 #import <WebCore/MIMETypeRegistry.h>
 #import <WebCore/MarkupExclusionRule.h>
+#import <WebCore/NodeHTMLConverter.h>
 #import <WebCore/PageColorSampler.h>
 #import <WebCore/Pagination.h>
 #import <WebCore/Permissions.h>
@@ -4659,6 +4660,11 @@ FOR_EACH_PRIVATE_WKCONTENTVIEW_ACTION(FORWARD_ACTION_TO_WKCONTENTVIEW)
     THROW_IF_SUSPENDED;
     if (auto blockIntent = WebCore::BlockPresentationIntent::fromPresentationIntent(intent))
         _page->applyBlockPresentationIntent(*blockIntent);
+}
+
++ (BOOL)_presentationIntentHTMLInterchangeEnabled
+{
+    return WebCore::presentationIntentHTMLInterchangeEnabled();
 }
 
 - (id <_WKTextManipulationDelegate>)_textManipulationDelegate

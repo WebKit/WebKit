@@ -30,6 +30,7 @@
 #import <WebCore/FontCocoa.h>
 #import <WebKit/NSAttributedString.h>
 #import <WebKit/PreferenceObserver.h>
+#import <WebKit/WKWebViewPrivate.h>
 #import <wtf/RetainPtr.h>
 #import <wtf/Scope.h>
 
@@ -143,7 +144,9 @@ TEST(NSAttributedStringWebKitAdditions, PresentationIntentHTMLInterchangeDefault
 
     // Turn the default off and then on, so at least one of the changes has to reach the web content process whatever its value was.
     ASSERT_TRUE(setPresentationIntentHTMLInterchangeValue(kCFBooleanFalse));
+    EXPECT_FALSE(WKWebView._presentationIntentHTMLInterchangeEnabled);
     ASSERT_TRUE(setPresentationIntentHTMLInterchangeValue(kCFBooleanTrue));
+    EXPECT_TRUE(WKWebView._presentationIntentHTMLInterchangeEnabled);
 
     RetainPtr attributedString = attributedStringFromHTML(@"<h1>Title</h1><ul><li>item <em>soft</em></li></ul>");
 

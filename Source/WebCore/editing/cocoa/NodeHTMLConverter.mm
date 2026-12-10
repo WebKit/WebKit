@@ -190,7 +190,9 @@ bool WebCore::presentationIntentHTMLInterchangeEnabled()
 {
     if (presentationIntentHTMLInterchangeEnabledForTesting)
         return *presentationIntentHTMLInterchangeEnabledForTesting;
-    return [[NSUserDefaults standardUserDefaults] boolForKey:@"__NSPresentationIntentHTMLInterchange"];
+    // On unless the default is explicitly set to NO.
+    RetainPtr value = dynamic_objc_cast<NSNumber>([[NSUserDefaults standardUserDefaults] objectForKey:@"__NSPresentationIntentHTMLInterchange"]);
+    return !value || [value boolValue];
 }
 
 class HTMLConverter {

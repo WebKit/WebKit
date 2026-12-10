@@ -406,6 +406,10 @@ for this property.
 // the selected paragraphs. Table intents and list items outside a list are ignored.
 - (void)_applyBlockPresentationIntent:(NSPresentationIntent *)intent WK_API_AVAILABLE(macos(WK_MAC_TBA), ios(WK_IOS_TBA), visionos(WK_XROS_TBA));
 
+// Whether WebKit reads and writes presentation intents when converting between HTML and attributed strings, and reports
+// and applies block intents while editing. On unless the __NSPresentationIntentHTMLInterchange default is set to NO.
+@property (class, nonatomic, readonly) BOOL _presentationIntentHTMLInterchangeEnabled WK_API_AVAILABLE(macos(WK_MAC_TBA), ios(WK_IOS_TBA), visionos(WK_XROS_TBA));
+
 - (void)_isJITEnabled:(void(^)(BOOL))completionHandler WK_API_AVAILABLE(macos(10.14.4), ios(12.2));
 - (void)_isEnhancedSecurityEnabled:(void(^)(BOOL))completionHandler WK_API_AVAILABLE(macos(26.4), ios(26.4), visionos(26.4));
 - (void)_removeDataDetectedLinks:(dispatch_block_t)completion WK_API_AVAILABLE(macos(10.14.4), ios(12.2));
