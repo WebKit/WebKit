@@ -40,6 +40,7 @@
 #import <WebKit/WKWebViewPrivate.h>
 #import <WebKit/WKWebViewPrivateForTesting.h>
 #import <WebKit/_WKFeature.h>
+#import <wtf/BlockPtr.h>
 
 using DisplayCaptureDecisionHandler = void (^)(WKDisplayCapturePermissionDecision);
 
@@ -120,6 +121,24 @@ protected:
         RetainPtr delegate = adoptNS([[TabCaptureUIDelegate alloc] init]);
         [delegate setDisplayCaptureRequestHandler:handler];
         [webView setUIDelegate:delegate];
+        return delegate;
+    }
+
+    // Has the delegate show the screen capture permission prompt for a getDisplayMedia request, and waits for the prompt to be visible.
+    RetainPtr<TabCaptureUIDelegate> showScreenCapturePermissionPrompt(TestWKWebView *webView, std::optional<WKDisplayCapturePermissionDecision>& promptDecision)
+    {
+        auto* decision = &promptDecision;
+        RetainPtr delegate = setDisplayCaptureRequestHandler(webView, ^(WKWebView *webView, DisplayCaptureDecisionHandler decisionHandler) {
+            [webView _showScreenCapturePermissionPrompt:^(WKDisplayCapturePermissionDecision result) {
+                *decision = result;
+                decisionHandler(result);
+            }];
+        });
+
+        [webView evaluateJavaScript:@"navigator.mediaDevices.getDisplayMedia({ video: true })" completionHandler:nil];
+        EXPECT_TRUE(Util::waitFor([&] {
+            return !![[webView window] attachedSheet];
+        }));
         return delegate;
     }
 
@@ -267,6 +286,60 @@ TEST_F(TabCaptureTest, ScreenCapturePermissionPromptWithoutRequest)
         promptDecision = decision;
     }];
     EXPECT_EQ(promptDecision, WKDisplayCapturePermissionDecisionDeny);
+}
+
+TEST_F(TabCaptureTest, ScreenCapturePermissionPromptIsDismissedOnNavigation)
+{
+    RetainPtr webView = createWebView(@"<body>Capturing page</body>");
+    std::optional<WKDisplayCapturePermissionDecision> promptDecision;
+    RetainPtr delegate = showScreenCapturePermissionPrompt(webView, promptDecision);
+
+    [webView synchronouslyLoadHTMLString:@"<body>Another page</body>" baseURL:[NSURL URLWithString:@"https://webkit.org/"]];
+    EXPECT_TRUE(Util::waitFor([&] {
+        return ![[webView window] attachedSheet];
+    }));
+    EXPECT_EQ(promptDecision, WKDisplayCapturePermissionDecisionDeny);
+}
+
+TEST_F(TabCaptureTest, ScreenCapturePermissionPromptIsDismissedOnClose)
+{
+    RetainPtr webView = createWebView(@"<body>Capturing page</body>");
+    std::optional<WKDisplayCapturePermissionDecision> promptDecision;
+    RetainPtr delegate = showScreenCapturePermissionPrompt(webView, promptDecision);
+    RetainPtr window = [webView window];
+
+    [webView _close];
+    EXPECT_TRUE(Util::waitFor([&] {
+        return ![window attachedSheet];
+    }));
+    EXPECT_EQ(promptDecision, WKDisplayCapturePermissionDecisionDeny);
+}
+
+TEST_F(TabCaptureTest, ScreenCapturePermissionPromptIsDismissedByPromptFromAnotherPage)
+{
+    RetainPtr webView1 = createWebView(@"<body>First capturing page</body>");
+    std::optional<WKDisplayCapturePermissionDecision> promptDecision1;
+    RetainPtr delegate1 = showScreenCapturePermissionPrompt(webView1, promptDecision1);
+    RetainPtr window1 = [webView1 window];
+
+    RetainPtr webView2 = createWebView(@"<body>Second capturing page</body>");
+    std::optional<WKDisplayCapturePermissionDecision> promptDecision2;
+    RetainPtr delegate2 = showScreenCapturePermissionPrompt(webView2, promptDecision2);
+    RetainPtr window2 = [webView2 window];
+    EXPECT_NE(window1.get(), window2.get());
+
+    EXPECT_TRUE(Util::waitFor([&] {
+        return ![window1 attachedSheet];
+    }));
+    EXPECT_EQ(promptDecision1, WKDisplayCapturePermissionDecisionDeny);
+    EXPECT_FALSE(promptDecision2.has_value());
+    EXPECT_NOT_NULL([window2 attachedSheet]);
+
+    [webView2 _close];
+    EXPECT_TRUE(Util::waitFor([&] {
+        return ![window2 attachedSheet];
+    }));
+    EXPECT_EQ(promptDecision2, WKDisplayCapturePermissionDecisionDeny);
 }
 
 TEST_F(TabCaptureTest, CapturedTabStaysVisibleInHiddenWindow)

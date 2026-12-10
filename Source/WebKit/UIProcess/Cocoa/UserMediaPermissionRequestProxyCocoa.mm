@@ -48,15 +48,20 @@ UserMediaPermissionRequestProxyCocoa::~UserMediaPermissionRequestProxyCocoa() = 
 void UserMediaPermissionRequestProxyCocoa::invalidate()
 {
 #if ENABLE(MEDIA_STREAM)
-    if (m_hasPendingGetDisplayMediaPrompt) {
-        if (RefPtr page = manager()->page()) {
-            page->setIsPromptingForGetDisplayMedia({ });
-            DisplayCaptureSessionManager::singleton().cancelGetDisplayMediaPrompt(*page);
-        }
-        m_hasPendingGetDisplayMediaPrompt = false;
+    bool hadPendingGetDisplayMediaPrompt = std::exchange(m_hasPendingGetDisplayMediaPrompt, false);
+    RefPtr manager = this->manager();
+    RefPtr page = hadPendingGetDisplayMediaPrompt && manager ? manager->page() : nullptr;
+#endif
+
+    // Cancelling the prompt may synchronously answer this request, so make it no longer be pending now.
+    UserMediaPermissionRequestProxy::invalidate();
+
+#if ENABLE(MEDIA_STREAM)
+    if (page) {
+        page->setIsPromptingForGetDisplayMedia({ });
+        DisplayCaptureSessionManager::singleton().cancelGetDisplayMediaPrompt(*page);
     }
 #endif
-    UserMediaPermissionRequestProxy::invalidate();
 }
 
 #if ENABLE(MEDIA_STREAM)
