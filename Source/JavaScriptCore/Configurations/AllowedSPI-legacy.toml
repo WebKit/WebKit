@@ -20,7 +20,6 @@ symbols = [
     "_CFXPCCreateXPCMessageWithCFObject",
     "_dyld_get_image_uuid",
     "_dyld_get_shared_cache_uuid",
-    "cache_simulate_memory_warning_event",
     "dyld_image_header_containing_address",
     "dyld_shared_cache_file_path",
     "xpc_connection_copy_entitlement_value",

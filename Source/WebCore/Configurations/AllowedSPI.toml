@@ -1036,3 +1036,21 @@ requires = ["HAVE_SUPPORT_HDR_DISPLAY_APIS"]
 [[not-web-essential]]
 request = "rdar://194669591"
 symbols = ["CGColorSpaceCopyICCProfileDescription"]
+
+# Used to purge the system font cache on memory pressure. Memory optimization
+# with no web-visible effect.
+[[not-web-essential]]
+request = "rdar://194647326"
+symbols = [
+    "GSFontInitialize",
+    "GSFontPurgeFontCache",
+]
+
+# Used to tune CoreGraphics' image caching. Memory and performance optimization
+# with no web-visible effect; images render the same without it.
+[[not-web-essential]]
+request = "rdar://194647385"
+symbols = [
+    "CGImageGetCachingFlags",
+    "CGImageSetCachingFlags",
+]

@@ -34,3 +34,10 @@ symbols = [
     "CFBundleCopyLocalizationForLocalizationInfo",
     "CFBundleGetLocalizationInfoForLocalization",
 ]
+
+# Used to make libcache purge on process suspension or simulated memory
+# pressure. Memory optimization with no web-visible effect; libcache still
+# purges on OS memory pressure.
+[[not-web-essential]]
+request = "rdar://194647326"
+symbols = ["cache_simulate_memory_warning_event"]
