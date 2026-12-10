@@ -2914,6 +2914,7 @@
 		71A57DF2154BE25C0009D120 /* SVGPathUtilities.h in Headers */ = {isa = PBXBuildFile; fileRef = 71A57DF0154BE25C0009D120 /* SVGPathUtilities.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		71A58196236F467600D81A24 /* KeyframeEffectStack.h in Headers */ = {isa = PBXBuildFile; fileRef = 71A58193236F466400D81A24 /* KeyframeEffectStack.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		71B28427203CEC4C0036AA5D /* JSCSSAnimation.h in Headers */ = {isa = PBXBuildFile; fileRef = 71B28426203CEC0D0036AA5D /* JSCSSAnimation.h */; };
+		71B351F930BEB7DA00D2B2D6 /* AnimationTriggersController.h in Headers */ = {isa = PBXBuildFile; fileRef = 71B351F730BEB7CC00D2B2D6 /* AnimationTriggersController.h */; };
 		71B362FA30BEBBB000D2B2D6 /* AnimationTriggerOptions.h in Headers */ = {isa = PBXBuildFile; fileRef = 71B362F630BEBB9D00D2B2D6 /* AnimationTriggerOptions.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		71B362F930BEBBB000D2B2D6 /* AnimationTriggerBehavior.h in Headers */ = {isa = PBXBuildFile; fileRef = 71B362F430BEBB9D00D2B2D6 /* AnimationTriggerBehavior.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		71B362F830BEBBB000D2B2D6 /* AnimationTrigger.h in Headers */ = {isa = PBXBuildFile; fileRef = 71B362F130BEBB9D00D2B2D6 /* AnimationTrigger.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -14423,6 +14424,8 @@
 		71B362F330BEBB9D00D2B2D6 /* AnimationTrigger.idl */ = {isa = PBXFileReference; lastKnownFileType = text; path = AnimationTrigger.idl; sourceTree = "<group>"; };
 		71B362F230BEBB9D00D2B2D6 /* AnimationTrigger.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = AnimationTrigger.cpp; sourceTree = "<group>"; };
 		71B362F130BEBB9D00D2B2D6 /* AnimationTrigger.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = AnimationTrigger.h; sourceTree = "<group>"; };
+		71B351F830BEB7CC00D2B2D6 /* AnimationTriggersController.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = AnimationTriggersController.cpp; sourceTree = "<group>"; };
+		71B351F730BEB7CC00D2B2D6 /* AnimationTriggersController.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = AnimationTriggersController.h; sourceTree = "<group>"; };
 		71B5AB2421F1D9E200376E5C /* PointerCaptureController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = PointerCaptureController.h; sourceTree = "<group>"; };
 		71B5AB2521F1D9E300376E5C /* PointerCaptureController.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = PointerCaptureController.cpp; sourceTree = "<group>"; };
 		71BDCDEC2C98061200D7F253 /* EffectTiming.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = EffectTiming.cpp; sourceTree = "<group>"; };
@@ -32159,6 +32162,8 @@
 				71B362F530BEBB9D00D2B2D6 /* AnimationTriggerBehavior.idl */,
 				71B362F630BEBB9D00D2B2D6 /* AnimationTriggerOptions.h */,
 				71B362F730BEBB9D00D2B2D6 /* AnimationTriggerOptions.idl */,
+				71B351F830BEB7CC00D2B2D6 /* AnimationTriggersController.cpp */,
+				71B351F730BEB7CC00D2B2D6 /* AnimationTriggersController.h */,
 				7156BC9F21CA350600534397 /* BasicEffectTiming.h */,
 				BC5EBA0E0E823E4700B25965 /* BlendingKeyframes.cpp */,
 				BC5EBA0F0E823E4700B25965 /* BlendingKeyframes.h */,
@@ -44838,6 +44843,7 @@
 				71B362F830BEBBB000D2B2D6 /* AnimationTrigger.h in Headers */,
 				71B362F930BEBBB000D2B2D6 /* AnimationTriggerBehavior.h in Headers */,
 				71B362FA30BEBBB000D2B2D6 /* AnimationTriggerOptions.h in Headers */,
+				71B351F930BEB7DA00D2B2D6 /* AnimationTriggersController.h in Headers */,
 				0F580FAF149800D400FB5BD8 /* AnimationUtilities.h in Headers */,
 				A4C123B1612DD272D1371C17 /* AnnexBUtilities.h in Headers */,
 				57152B5A21CB3E88000C37CA /* ApduCommand.h in Headers */,

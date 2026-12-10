@@ -118,7 +118,7 @@ ScrollTimeline& ScopedTimelines::inactiveTimeline(const AtomString& name)
     return timelines.last();
 }
 
-RefPtr<ScrollTimeline> ScopedTimelines::scopedTimelineForElement(const Vector<Ref<ScrollTimeline>>& ancestorTimelines, const Styleable& styleable, const Element* timelineScopeElement)
+RefPtr<ScrollTimeline> ScopedTimelines::scopedTimelineForElement(const Vector<Ref<ScrollTimeline>>& ancestorTimelines, const Styleable& styleable, const Element* timelineScopeElement, CreatesInactiveTimeline createsInactiveTimeline)
 {
     RefPtr element = styleable.element.ptr();
     while (element) {
@@ -152,6 +152,8 @@ RefPtr<ScrollTimeline> ScopedTimelines::scopedTimelineForElement(const Vector<Re
         // Has blocking timeline scope element
         if (timelineScopeElement == element.get()) {
             ASSERT(!ancestorTimelines.isEmpty());
+            if (createsInactiveTimeline == CreatesInactiveTimeline::No)
+                return nullptr;
             return &inactiveTimeline(ancestorTimelines.first()->name().name);
         }
         element = element->parentElementInComposedTree();
@@ -182,7 +184,7 @@ RefPtr<ScrollTimeline> ScopedTimelines::scopedTimelineForElement(const Vector<Re
     return WTF::move(sortedTimelines.first());
 }
 
-RefPtr<ScrollTimeline> ScopedTimelines::timelineForElement(const Vector<Ref<ScrollTimeline>>& timelines, const Styleable& styleable, Style::ScopeOrdinal targetTimelineScopeOrdinal, const Element* timelineScopeElement)
+RefPtr<ScrollTimeline> ScopedTimelines::timelineForElement(const Vector<Ref<ScrollTimeline>>& timelines, const Styleable& styleable, Style::ScopeOrdinal targetTimelineScopeOrdinal, const Element* timelineScopeElement, CreatesInactiveTimeline createsInactiveTimeline)
 {
     // https://drafts.csswg.org/scroll-animations-1/#timeline-scoping
     // A named scroll progress timeline or view progress timeline is referenceable by:
@@ -224,11 +226,11 @@ RefPtr<ScrollTimeline> ScopedTimelines::timelineForElement(const Vector<Ref<Scro
 
     timelinesInTargetHierarchy.removeAllMatching(timelineIsNotInScopeForTarget);
     if (!timelinesInTargetHierarchy.isEmpty())
-        return scopedTimelineForElement(timelinesInTargetHierarchy, styleable, timelineScopeElement);
+        return scopedTimelineForElement(timelinesInTargetHierarchy, styleable, timelineScopeElement, createsInactiveTimeline);
 
     timelinesOutsideTargetHierarchy.removeAllMatching(timelineIsNotInScopeForTarget);
     if (!timelinesOutsideTargetHierarchy.isEmpty())
-        return scopedTimelineForElement(timelinesOutsideTargetHierarchy, styleable, timelineScopeElement);
+        return scopedTimelineForElement(timelinesOutsideTargetHierarchy, styleable, timelineScopeElement, createsInactiveTimeline);
 
     return nullptr;
 }
@@ -436,6 +438,22 @@ RefPtr<Element> ScopedTimelines::relevantTimelineScopeElement(const AtomString& 
         }
     }
     return nullptr;
+}
+
+RefPtr<ScrollTimeline> ScopedTimelines::activeNamedTimelineForElement(const Style::ScopedName& name, const Styleable& target)
+{
+    auto it = m_nameToTimelineMap.find(name.name);
+    if (it == m_nameToTimelineMap.end())
+        return nullptr;
+
+    RefPtr timelineScopeElement = relevantTimelineScopeElement(name.name, target);
+    if (!hasActiveNamedTimeline(it->value, target, timelineScopeElement.get()))
+        return nullptr;
+
+    RefPtr timeline = timelineForElement(it->value, target, name.scopeOrdinal, timelineScopeElement.get(), CreatesInactiveTimeline::No);
+    if (!timeline || timeline->isInactiveStyleOriginatedTimeline())
+        return nullptr;
+    return timeline;
 }
 
 void ScopedTimelines::updateTimelinesForScope(Vector<Ref<ScrollTimeline>> entries, const Styleable& styleable)

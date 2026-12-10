@@ -28,26 +28,53 @@
 #include <WebCore/AnimationTimeline.h>
 #include <WebCore/AnimationTriggerBehavior.h>
 #include <WebCore/AnimationTriggerOptions.h>
+#include <WebCore/ResolvableTimelineRange.h>
+#include <WebCore/StyleSingleAnimationTimeline.h>
+#include <WebCore/Styleable.h>
 #include <wtf/Ref.h>
+#include <wtf/WeakHashSet.h>
 
 namespace WebCore {
+
+class WebAnimation;
 
 class AnimationTrigger : public RefCounted<AnimationTrigger> {
 
 public:
+    // A trigger declared with `timeline-trigger` on the provided element.
+    static Ref<AnimationTrigger> create(const Styleable&);
     static Ref<AnimationTrigger> create(Document&, AnimationTriggerOptions&&);
 
-    void setTimeline(Ref<AnimationTimeline>&& timeline) { m_timeline = WTF::move(timeline); }
-    AnimationTimeline& timeline() const { return m_timeline.get(); }
+    void setTimeline(RefPtr<AnimationTimeline>&& timeline) { m_timeline = WTF::move(timeline); }
+    AnimationTimeline* timeline() const { return m_timeline.get(); }
 
     void setBehavior(AnimationTriggerBehavior behavior) { m_behavior = behavior; }
     AnimationTriggerBehavior behavior() const { return m_behavior; }
 
+    void setActivationRange(ResolvableTimelineRange&& activationRange) { m_activationRange = WTF::move(activationRange); }
+    const ResolvableTimelineRange& activationRange() const LIFETIME_BOUND { return m_activationRange; }
+
+    void setActiveRange(ResolvableTimelineRange&& activeRange) { m_activeRange = WTF::move(activeRange); }
+    const ResolvableTimelineRange& activeRange() const LIFETIME_BOUND { return m_activeRange; }
+
+    void setSource(const Style::SingleAnimationTimeline&);
+    void resolveNamedSource();
+
+    void addAnimation(WebAnimation&);
+    void removeAnimation(WebAnimation&);
+    Vector<Ref<WebAnimation>> animations() const;
+
 private:
+    explicit AnimationTrigger(const Styleable&);
     explicit AnimationTrigger(Ref<AnimationTimeline>&&, std::optional<AnimationTriggerBehavior>);
 
-    Ref<AnimationTimeline> m_timeline;
+    RefPtr<AnimationTimeline> m_timeline;
+    WeakStyleable m_declaringStyleable;
+    Style::SingleAnimationTimeline m_source { CSS::Keyword::None { } };
     AnimationTriggerBehavior m_behavior { AnimationTriggerBehavior::Once };
+    ResolvableTimelineRange m_activationRange;
+    ResolvableTimelineRange m_activeRange;
+    WeakHashSet<WebAnimation, WeakPtrImplWithEventTargetData> m_animations;
 };
 
 } // namespace WebCore

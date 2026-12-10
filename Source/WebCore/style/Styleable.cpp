@@ -28,6 +28,7 @@
 
 #include "AnimationEffect.h"
 #include "AnimationTimeline.h"
+#include "AnimationTriggersController.h"
 #include "CSSAnimation.h"
 #include "CSSCustomPropertyValue.h"
 #include "CSSTransition.h"
@@ -949,6 +950,54 @@ void Styleable::updateCSSViewTimelines(const Style::ComputedStyle* currentStyle,
             [&](const Style::ScopedName& scopedName) {
                 if (!registeredViewTimelineNames.contains(scopedName.name))
                     styleOriginatedTimelinesController->unregisterNamedTimeline(scopedName.name, *this);
+            }
+        );
+    }
+};
+
+void Styleable::updateCSSTimelineTriggers(const Style::ComputedStyle* currentStyle, const Style::ComputedStyle& afterChangeStyle) const
+{
+    if (currentStyle && currentStyle->timelineTriggers() == afterChangeStyle.timelineTriggers())
+        return;
+
+    CheckedRef animationTriggersController = protect(element->document())->ensureAnimationTriggersController();
+
+    HashSet<AtomString> registeredTimelineNames;
+
+    for (auto& timelineTrigger : afterChangeStyle.timelineTriggers().usedValues()) {
+        WTF::switchOn(timelineTrigger.name(),
+            [](CSS::Keyword::None) {
+                // Nothing to register.
+            },
+            [&](const Style::CustomIdent& identifier) {
+                auto zoom = afterChangeStyle.usedZoomForLength();
+                animationTriggersController->registerNamedTimeline(identifier.value, *this, timelineTrigger.source(), {
+                    .start = timelineTrigger.activationRangeStart(),
+                    .end = timelineTrigger.activationRangeEnd(),
+                    .startZoom = zoom,
+                    .endZoom = zoom,
+                }, {
+                    .start = timelineTrigger.activeRangeStart().resolve(timelineTrigger.activationRangeStart()),
+                    .end = timelineTrigger.activeRangeEnd().resolve(timelineTrigger.activationRangeEnd()),
+                    .startZoom = zoom,
+                    .endZoom = zoom,
+                });
+                registeredTimelineNames.add(identifier.value);
+            }
+        );
+    }
+
+    if (!currentStyle)
+        return;
+
+    for (auto& previousTimelineTrigger : currentStyle->timelineTriggers().usedValues()) {
+        WTF::switchOn(previousTimelineTrigger.name(),
+            [](CSS::Keyword::None) {
+                // Nothing to unregister.
+            },
+            [&](const Style::CustomIdent& identifier) {
+                if (!registeredTimelineNames.contains(identifier.value))
+                    animationTriggersController->unregisterNamedTimeline(identifier.value, *this);
             }
         );
     }

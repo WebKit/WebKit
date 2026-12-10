@@ -64,6 +64,9 @@ public:
     void setBackingStyleAnimation(const Style::Animation&, Style::ZoomFactor);
 
     void scopedTimelineWasResolved(RefPtr<ScrollTimeline>&&);
+    void scopedTriggerWasResolved(RefPtr<AnimationTrigger>&&);
+
+    void syncTrigger();
 
 private:
     CSSAnimation(const Styleable&, Style::ScopedName&&, Style::Animation&&, Style::ZoomFactor);

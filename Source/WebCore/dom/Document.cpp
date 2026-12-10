@@ -31,6 +31,7 @@
 #include "AXIsolatedTree.h"
 #include "AXObjectCacheInlines.h"
 #include "AnimationTimelinesController.h"
+#include "AnimationTriggersController.h"
 #include "ApplicationManifest.h"
 #include "AriaNotifyOptions.h"
 #include "AsyncNodeDeletionQueueInlines.h"
@@ -2881,6 +2882,9 @@ void Document::resolveStyle(ResolveStyleType type)
 
     if (CheckedPtr styleOriginatedTimelinesController = this->styleOriginatedTimelinesController())
         styleOriginatedTimelinesController->documentDidResolveStyle();
+
+    if (CheckedPtr animationTriggersController = this->animationTriggersController())
+        animationTriggersController->documentDidResolveStyle();
 
     // Re-evaluate speculation rules after DOM changes that trigger style recalculation.
     // That helps ensure CSS selector matching works correctly.
@@ -11562,6 +11566,13 @@ StyleOriginatedTimelinesController& Document::ensureStyleOriginatedTimelinesCont
     if (!m_styleOriginatedTimelinesController)
         lazyInitialize(m_styleOriginatedTimelinesController, makeUnique<StyleOriginatedTimelinesController>());
     return *m_styleOriginatedTimelinesController.get();
+}
+
+AnimationTriggersController& Document::ensureAnimationTriggersController()
+{
+    if (!m_animationTriggersController)
+        lazyInitialize(m_animationTriggersController, makeUnique<AnimationTriggersController>());
+    return *m_animationTriggersController.get();
 }
 
 void Document::updateAnimationsAndSendEvents()

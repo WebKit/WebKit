@@ -27,12 +27,15 @@
 #include "CSSAnimation.h"
 
 #include "AnimationEffect.h"
+#include "AnimationTrigger.h"
+#include "AnimationTriggersController.h"
 #include "CSSAnimationEvent.h"
 #include "DocumentTimeline.h"
 #include "InspectorInstrumentation.h"
 #include "KeyframeEffect.h"
 #include "StyleComputedStyle.h"
 #include "StyleOriginatedTimelinesController.h"
+#include "StyleSingleAnimationTrigger.h"
 #include "ViewTimeline.h"
 #include <wtf/TZoneMallocInlines.h>
 
@@ -90,6 +93,8 @@ void CSSAnimation::syncPropertiesWithBackingAnimation()
     // is updated first, so e.g. a change to animation-play-state applies to the
     // simultaneously-applied timeline specified in animation-timeline.
     syncStyleOriginatedTimeline();
+
+    syncTrigger();
 
     auto animation = m_backingStyleAnimation;
     RefPtr animationEffect = effect();
@@ -253,9 +258,29 @@ void CSSAnimation::syncStyleOriginatedTimeline()
     unsuspendEffectInvalidation();
 }
 
+void CSSAnimation::syncTrigger()
+{
+    auto& trigger = m_backingStyleAnimation.trigger();
+    if (trigger.isNone()) {
+        setTrigger(nullptr);
+        return;
+    }
+
+    ASSERT(owningElement());
+    Ref document = owningElement()->element->document();
+
+    CheckedRef animationTriggersController = document->ensureAnimationTriggersController();
+    animationTriggersController->resolveScopedTimelineForAnimation(*this);
+}
+
 void CSSAnimation::scopedTimelineWasResolved(RefPtr<ScrollTimeline>&& timeline)
 {
     setTimeline(WTF::move(timeline));
+}
+
+void CSSAnimation::scopedTriggerWasResolved(RefPtr<AnimationTrigger>&& trigger)
+{
+    setTrigger(WTF::move(trigger));
 }
 
 AnimationTimeline* CSSAnimation::bindingsTimeline() const

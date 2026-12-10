@@ -28,8 +28,28 @@
 
 #include "Document.h"
 #include "DocumentTimeline.h"
+#include "ScrollTimeline.h"
+#include "StyleOriginatedTimelinesController.h"
+#include "StyleSingleAnimationRange.h"
+#include "ViewTimeline.h"
+#include "WebAnimation.h"
 
 namespace WebCore {
+
+static ResolvableTimelineRange defaultRange()
+{
+    return {
+        .start = Style::SingleAnimationRangeStart { CSS::Keyword::Normal { } },
+        .end = Style::SingleAnimationRangeEnd { CSS::Keyword::Normal { } },
+        .startZoom = Style::ZoomFactor::none(),
+        .endZoom = Style::ZoomFactor::none(),
+    };
+}
+
+Ref<AnimationTrigger> AnimationTrigger::create(const Styleable& declaringStyleable)
+{
+    return adoptRef(*new AnimationTrigger(declaringStyleable));
+}
 
 Ref<AnimationTrigger> AnimationTrigger::create(Document& document, AnimationTriggerOptions&& options)
 {
@@ -42,11 +62,93 @@ Ref<AnimationTrigger> AnimationTrigger::create(Document& document, AnimationTrig
     return adoptRef(*new AnimationTrigger(WTF::move(timeline), options.behavior));
 }
 
+AnimationTrigger::AnimationTrigger(const Styleable& declaringStyleable)
+    : m_declaringStyleable(declaringStyleable)
+    , m_activationRange(defaultRange())
+    , m_activeRange(defaultRange())
+{
+}
+
 AnimationTrigger::AnimationTrigger(Ref<AnimationTimeline>&& timeline, std::optional<AnimationTriggerBehavior> behavior)
     : m_timeline(WTF::move(timeline))
+    , m_activationRange(defaultRange())
+    , m_activeRange(defaultRange())
 {
     if (behavior)
         m_behavior = *behavior;
+}
+
+void AnimationTrigger::setSource(const Style::SingleAnimationTimeline& source)
+{
+    auto declaringStyleable = m_declaringStyleable.styleable();
+
+    m_timeline = WTF::switchOn(source,
+        [](const CSS::Keyword::None&) -> RefPtr<AnimationTimeline> {
+            return nullptr;
+        },
+        [&](const CSS::Keyword::Auto&) -> RefPtr<AnimationTimeline> {
+            if (!declaringStyleable)
+                return nullptr;
+            return &protect(declaringStyleable->element->document())->timeline();
+        },
+        [&](const Style::ScopedName&) -> RefPtr<AnimationTimeline> {
+            return m_source.isScopedName() ? m_timeline : nullptr;
+        },
+        [&](const Style::ScrollFunction& scrollFunction) -> RefPtr<AnimationTimeline> {
+            if (!declaringStyleable)
+                return nullptr;
+            if (RefPtr existingScrollTimeline = m_source.isScrollFunction() ? dynamicDowncast<ScrollTimeline>(m_timeline) : nullptr) {
+                if (existingScrollTimeline->matchesAnonymousScrollFunctionForSource(scrollFunction, *declaringStyleable))
+                    return existingScrollTimeline;
+            }
+            Ref scrollTimeline = ScrollTimeline::create(scrollFunction->scroller, scrollFunction->axis);
+            scrollTimeline->setSource(*declaringStyleable);
+            return scrollTimeline;
+        },
+        [&](const Style::ViewFunction& viewFunction) -> RefPtr<AnimationTimeline> {
+            if (!declaringStyleable)
+                return nullptr;
+            if (RefPtr existingViewTimeline = m_source.isViewFunction() ? dynamicDowncast<ViewTimeline>(m_timeline) : nullptr) {
+                if (existingViewTimeline->matchesAnonymousViewFunctionForSubject(viewFunction, Style::ZoomFactor::none(), *declaringStyleable))
+                    return existingViewTimeline;
+            }
+            Ref viewTimeline = ViewTimeline::create({ nullAtom() }, viewFunction->axis, viewFunction->insets, Style::ZoomFactor::none());
+            viewTimeline->setSubject(*declaringStyleable);
+            return viewTimeline;
+        }
+    );
+
+    m_source = source;
+}
+
+void AnimationTrigger::resolveNamedSource()
+{
+    auto name = m_source.tryScopedName();
+    if (!name)
+        return;
+
+    RefPtr<ScrollTimeline> namedSourceTimeline;
+    if (auto declaringStyleable = m_declaringStyleable.styleable()) {
+        if (CheckedPtr styleOriginatedTimelinesController = protect(declaringStyleable->element->document())->styleOriginatedTimelinesController())
+            namedSourceTimeline = styleOriginatedTimelinesController->activeNamedTimelineForElement(*name, *declaringStyleable);
+    }
+
+    m_timeline = WTF::move(namedSourceTimeline);
+}
+
+void AnimationTrigger::addAnimation(WebAnimation& animation)
+{
+    m_animations.add(animation);
+}
+
+void AnimationTrigger::removeAnimation(WebAnimation& animation)
+{
+    m_animations.remove(animation);
+}
+
+Vector<Ref<WebAnimation>> AnimationTrigger::animations() const
+{
+    return copyToVectorOf<Ref<WebAnimation>>(m_animations);
 }
 
 } // namespace WebCore

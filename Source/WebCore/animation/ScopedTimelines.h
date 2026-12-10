@@ -54,6 +54,7 @@ public:
     void removePendingOperationsForCSSAnimation(const CSSAnimation&);
     bool isPendingTimelineAttachment(const WebAnimation&) const;
     virtual void documentDidResolveStyle();
+    RefPtr<ScrollTimeline> activeNamedTimelineForElement(const Style::ScopedName&, const Styleable&);
     void styleableWasRemoved(const Styleable&);
 
 protected:
@@ -74,8 +75,9 @@ private:
     enum class AllowsDeferral : bool { No, Yes };
     void resolveScopedTimelineForAnimation(CSSAnimation&, AllowsDeferral);
     RefPtr<Element> relevantTimelineScopeElement(const AtomString&, const Styleable&);
-    RefPtr<ScrollTimeline> timelineForElement(const Vector<Ref<ScrollTimeline>>&, const Styleable&, Style::ScopeOrdinal targetTimelineScopeOrdinal, const Element*);
-    RefPtr<ScrollTimeline> scopedTimelineForElement(const Vector<Ref<ScrollTimeline>>&, const Styleable&, const Element*);
+    enum class CreatesInactiveTimeline : bool { No, Yes };
+    RefPtr<ScrollTimeline> timelineForElement(const Vector<Ref<ScrollTimeline>>&, const Styleable&, Style::ScopeOrdinal targetTimelineScopeOrdinal, const Element*, CreatesInactiveTimeline = CreatesInactiveTimeline::Yes);
+    RefPtr<ScrollTimeline> scopedTimelineForElement(const Vector<Ref<ScrollTimeline>>&, const Styleable&, const Element*, CreatesInactiveTimeline);
     ScrollTimeline& inactiveTimeline(const AtomString&);
 
     using ScopeEntry = std::pair<Style::NameScope, WeakStyleable>;

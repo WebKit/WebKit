@@ -2083,7 +2083,16 @@ void WebAnimation::progressBasedTimelineSourceDidChangeMetrics()
 
 void WebAnimation::setTrigger(RefPtr<AnimationTrigger>&& trigger)
 {
-    m_trigger = WTF::move(trigger);
+    if (m_trigger == trigger)
+        return;
+
+    if (RefPtr previousTrigger = std::exchange(m_trigger, WTF::move(trigger)))
+        previousTrigger->removeAnimation(*this);
+
+    if (!m_trigger)
+        return;
+
+    protect(m_trigger)->addAnimation(*this);
 }
 
 } // namespace WebCore
