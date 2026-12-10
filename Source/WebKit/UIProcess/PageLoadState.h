@@ -274,7 +274,7 @@ private:
     static bool hasOnlySecureContent(const Data&);
     NODELETE static double estimatedProgress(const Data&);
 
-    WebPageProxy& page() const { return m_webPageProxy.get(); }
+    WebPageProxy& page() const;
 
     WeakRef<WebPageProxy> m_webPageProxy;
 

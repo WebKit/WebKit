@@ -30,6 +30,7 @@
 #import "ProcessActivityGroup.h"
 #import "WKErrorInternal.h"
 #import "WKWebViewInternal.h"
+#import "WebPageProxy.h"
 #import "WebProcessProxy.h"
 #import <WebKit/WKNavigationActionPrivate.h>
 #import <WebKit/WKNavigationDelegate.h>

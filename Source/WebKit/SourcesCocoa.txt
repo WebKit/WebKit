@@ -279,8 +279,6 @@ UIProcess/API/C/cocoa/WKContextPrivateMac.mm @nonARC
 UIProcess/API/C/cocoa/WKFrameMac.cpp
 UIProcess/API/C/cocoa/WKNotificationPrivateMac.mm @nonARC
 UIProcess/API/C/cocoa/WKPagePrivateMac.mm @nonARC
-UIProcess/API/C/cocoa/WKProtectionSpaceNS.mm @nonARC
-UIProcess/API/C/cocoa/WKWebsiteDataStoreRefPrivateMac.mm @nonARC
 
 UIProcess/API/Cocoa/_WKActivatedElementInfo.mm @nonARC
 UIProcess/API/Cocoa/_WKAppHighlight.mm @nonARC

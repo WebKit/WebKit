@@ -518,4 +518,9 @@ void PageLoadState::receivedQualifiedServerTrust(const Transaction::Token& token
     m_uncommittedState.qualifiedServerTrust = WTF::move(qualifiedServerTrust);
 }
 
+WebPageProxy& PageLoadState::page() const
+{
+    return m_webPageProxy.get();
+}
+
 } // namespace WebKit

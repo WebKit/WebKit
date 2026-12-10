@@ -280,8 +280,6 @@ list(APPEND WebKit_PRIVATE_FRAMEWORK_HEADERS
     UIProcess/API/C/cocoa/WKFrameMac.h
     UIProcess/API/C/cocoa/WKNotificationPrivateMac.h
     UIProcess/API/C/cocoa/WKPagePrivateMac.h
-    UIProcess/API/C/cocoa/WKProtectionSpaceNS.h
-    UIProcess/API/C/cocoa/WKWebsiteDataStoreRefPrivateMac.h
     UIProcess/API/C/mac/WKInspectorPrivateMac.h
 
     UIProcess/API/Cocoa/NSAttributedStringPrivate.h

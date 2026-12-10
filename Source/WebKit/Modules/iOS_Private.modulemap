@@ -1626,11 +1626,6 @@ framework module WebKit_Private [system] {
     export *
   }
 
-  explicit module WKProtectionSpaceNS {
-    header "WKProtectionSpaceNS.h"
-    export *
-  }
-
   explicit module WKProtectionSpaceTypes {
     header "WKProtectionSpaceTypes.h"
     export *
@@ -1933,11 +1928,6 @@ framework module WebKit_Private [system] {
 
   explicit module WKWebsiteDataStoreRef {
     header "WKWebsiteDataStoreRef.h"
-    export *
-  }
-
-  explicit module WKWebsiteDataStoreRefPrivateMac {
-    header "WKWebsiteDataStoreRefPrivateMac.h"
     export *
   }
 
