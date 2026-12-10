@@ -6357,6 +6357,17 @@ bool Page::requiresScriptTrackingPrivacyProtections(const URL& scriptURL) const
     return chrome().client().requiresScriptTrackingPrivacyProtections(scriptURL, protect(mainFrameOrigin()));
 }
 
+bool Page::requiresScriptTrackingPrivacyProtections(const Vector<String>& cnameChain) const
+{
+    if (cnameChain.isEmpty())
+        return false;
+
+    if (!advancedPrivacyProtections().contains(AdvancedPrivacyProtections::ScriptTrackingPrivacy))
+        return false;
+
+    return chrome().client().requiresScriptTrackingPrivacyProtections(cnameChain, protect(mainFrameOrigin()));
+}
+
 void Page::applyWindowFeatures(const WindowFeatures& features)
 {
     Ref frame = mainFrame();

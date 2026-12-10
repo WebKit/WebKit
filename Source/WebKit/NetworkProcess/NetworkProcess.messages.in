@@ -187,6 +187,7 @@ messages -> NetworkProcess : AuxiliaryProcess WantsAsyncDispatchMessage {
     SetToSameSiteStrictCookiesForTesting(PAL::SessionID sessionID, WebCore::RegistrableDomain domain) -> ()
     SetFirstPartyHostCNAMEDomainForTesting(PAL::SessionID sessionID, String firstPartyHost, WebCore::RegistrableDomain cnameDomain) -> ()
     SetThirdPartyCNAMEDomainForTesting(PAL::SessionID sessionID, WebCore::RegistrableDomain domain) -> ()
+    SetResolvedCNAMEChainForTesting(PAL::SessionID sessionID, String host, Vector<String> chain) -> ()
 
     SetPrivateClickMeasurementDebugMode(PAL::SessionID sessionID, bool debugMode)
     SetPrivateClickMeasurementPrivateRelayEnforcement(PAL::SessionID sessionID, bool enabled)

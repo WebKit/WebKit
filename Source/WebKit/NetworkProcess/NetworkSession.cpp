@@ -564,11 +564,35 @@ std::optional<WebCore::RegistrableDomain> NetworkSession::firstPartyHostCNAMEDom
     return iterator->value;
 }
 
+void NetworkSession::setResolvedCNAMEChainForTesting(String&& host, Vector<String>&& chain)
+{
+    if (host.isEmpty())
+        return;
+
+    if (chain.isEmpty()) {
+        m_resolvedCNAMEChainsForTesting.remove(host);
+        return;
+    }
+    m_resolvedCNAMEChainsForTesting.set(WTF::move(host), WTF::move(chain));
+}
+
+std::optional<Vector<String>> NetworkSession::resolvedCNAMEChainForTesting(const String& host) const
+{
+    if (host.isEmpty())
+        return std::nullopt;
+
+    auto iterator = m_resolvedCNAMEChainsForTesting.find(host);
+    if (iterator == m_resolvedCNAMEChainsForTesting.end())
+        return std::nullopt;
+    return iterator->value;
+}
+
 void NetworkSession::resetFirstPartyDNSData()
 {
     m_firstPartyHostCNAMEDomains.clear();
     m_firstPartyHostIPAddresses.clear();
     m_thirdPartyCNAMEDomainForTesting = std::nullopt;
+    m_resolvedCNAMEChainsForTesting.clear();
 }
 
 void NetworkSession::setFirstPartyHostIPAddress(const String& firstPartyHost, const String& addressString)

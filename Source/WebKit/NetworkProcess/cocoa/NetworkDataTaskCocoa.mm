@@ -815,6 +815,21 @@ String NetworkDataTaskCocoa::description() const
     return String([m_task description]);
 }
 
+Vector<String> NetworkDataTaskCocoa::resolvedCNAMEChain() const
+{
+    RetainPtr<NSArray<NSString *>> cnameChain = [m_task _resolvedCNAMEChain];
+    Vector<String> result;
+    result.reserveInitialCapacity([cnameChain count]);
+    for (NSString *cname in cnameChain.get()) {
+        String host { cname };
+        if (host.endsWith('.'))
+            host = host.left(host.length() - 1);
+        if (!host.isEmpty())
+            result.append(host.convertToASCIILowercase());
+    }
+    return result;
+}
+
 void NetworkDataTaskCocoa::setH2PingCallback(const URL& url, CompletionHandler<void(std::expected<WTF::Seconds, WebCore::ResourceError>&&)>&& completionHandler)
 {
     ASSERT(m_task.get()._preconnect);

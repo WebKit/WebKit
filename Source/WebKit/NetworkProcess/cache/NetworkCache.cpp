@@ -849,6 +849,8 @@ std::unique_ptr<Entry> Cache::update(const WebCore::ResourceRequest& originalReq
     WebCore::ResourceResponse response = existingEntry.response();
     WebCore::updateResponseHeadersAfterRevalidation(response, validatingResponse);
     response.setIPAddressSpace(validatingResponse.ipAddressSpace());
+    if (!validatingResponse.resolvedCNAMEChain().isEmpty())
+        response.setResolvedCNAMEChain(Vector<String> { validatingResponse.resolvedCNAMEChain() });
 
     auto updateEntry = makeUnique<Entry>(existingEntry.key(), response, privateRelayed, existingEntry.buffer(), collectVaryingRequestHeaders(protect(NetworkProcess::singleton().storageSession(m_sessionID)), originalRequest, response));
     auto updateRecord = updateEntry->encodeAsStorageRecord();

@@ -339,6 +339,7 @@ public:
     void setToSameSiteStrictCookiesForTesting(PAL::SessionID, const WebCore::RegistrableDomain&, CompletionHandler<void()>&&);
     void setFirstPartyHostCNAMEDomainForTesting(PAL::SessionID, String&& firstPartyHost, WebCore::RegistrableDomain&& cnameDomain, CompletionHandler<void()>&&);
     void setThirdPartyCNAMEDomainForTesting(PAL::SessionID, WebCore::RegistrableDomain&&, CompletionHandler<void()>&&);
+    void setResolvedCNAMEChainForTesting(PAL::SessionID, String&& host, Vector<String>&& chain, CompletionHandler<void()>&&);
 
     void notifyMediaStreamingActivity(bool);
 

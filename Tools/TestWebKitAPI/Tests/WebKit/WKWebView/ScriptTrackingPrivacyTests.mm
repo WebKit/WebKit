@@ -1115,6 +1115,204 @@ TEST(ScriptTrackingPrivacyTests, CrossSiteFetchNotBlockedWhenResourceLoadStatist
     EXPECT_TRUE([crossSiteFetchResultToTrackerDomain(NO) hasPrefix:@"success"]);
 }
 
+static NSString * const cnameCloakedScriptHost = @"metrics.site-test.com";
+
+static constexpr auto cnameCloakedIndexHTML = R"markup(
+    <!DOCTYPE html>
+    <html>
+        <body>
+            <script src="http://static.site-test.com/control.js"></script>
+            <script src="http://metrics.site-test.com/script.js"></script>
+        </body>
+    </html>
+)markup"_s;
+
+class CNAMECloakedScriptTest {
+    WTF_MAKE_NONCOPYABLE(CNAMECloakedScriptTest);
+    WTF_DEPRECATED_MAKE_FAST_ALLOCATED(CNAMECloakedScriptTest);
+public:
+    enum class DataStoreType : bool { Ephemeral, Persistent };
+
+    CNAMECloakedScriptTest(DataStoreType dataStoreType = DataStoreType::Ephemeral)
+        : m_server(HTTPServer::UseCoroutines::Yes, [this](Connection connection) -> ConnectionTask {
+            while (1) {
+                auto request = co_await connection.awaitableReceiveHTTPRequest();
+                auto path = HTTPServer::parsePath(request);
+
+                if (path.endsWith("/index.html"_s)) {
+                    co_await connection.awaitableSend(HTTPResponse({ { "Content-Type"_s, "text/html"_s }, { "Cache-Control"_s, "no-store"_s } }, String { cnameCloakedIndexHTML }).serialize());
+                    continue;
+                }
+                if (path.endsWith("/control.js"_s)) {
+                    co_await connection.awaitableSend(HTTPResponse({ { "Content-Type"_s, "text/javascript"_s }, { "Cache-Control"_s, "no-store"_s } }, "window.referrerForControlScript = document.referrer;"_s).serialize());
+                    continue;
+                }
+                if (path.endsWith("/script.js"_s)) {
+                    m_cloakedScriptRequestCount++;
+                    co_await connection.awaitableSend(HTTPResponse({ { "Content-Type"_s, "text/javascript"_s }, { "Cache-Control"_s, "max-age=3600"_s } }, "window.referrerForCloakedScript = document.referrer;"_s).serialize());
+                    continue;
+                }
+
+                co_await connection.awaitableSend(HTTPResponse({ { "Content-Type"_s, "text/plain"_s } }, ""_s).serialize());
+            }
+        }, HTTPServer::Protocol::Http)
+    {
+        RetainPtr storeConfiguration = [&] {
+            if (dataStoreType == DataStoreType::Ephemeral)
+                return adoptNS([[_WKWebsiteDataStoreConfiguration alloc] initNonPersistentConfiguration]);
+
+            RetainPtr identifier = [NSUUID UUID];
+            m_dataStoreIdentifier = identifier;
+            return adoptNS([[_WKWebsiteDataStoreConfiguration alloc] initWithIdentifier:identifier.get()]);
+        }();
+        [storeConfiguration setProxyConfiguration:@{
+            (NSString *)kCFStreamPropertyHTTPProxyHost: @"127.0.0.1",
+            (NSString *)kCFStreamPropertyHTTPProxyPort: @(m_server.port())
+        }];
+        m_dataStore = adoptNS([[WKWebsiteDataStore alloc] _initWithConfiguration:storeConfiguration.get()]);
+    }
+
+    ~CNAMECloakedScriptTest()
+    {
+        m_webView = nil;
+        m_dataStore = nil;
+        if (!m_dataStoreIdentifier)
+            return;
+
+        __block bool done = false;
+        [WKWebsiteDataStore _removeDataStoreWithIdentifier:m_dataStoreIdentifier.get() completionHandler:^(NSError *) {
+            done = true;
+        }];
+        Util::run(&done);
+    }
+
+    void setResolvedCNAMEChain(NSArray<NSString *> *chain)
+    {
+        __block bool done = false;
+        [m_dataStore _setResolvedCNAMEChainForTesting:chain forHost:cnameCloakedScriptHost completionHandler:^{
+            done = true;
+        }];
+        Util::run(&done);
+    }
+
+    void loadPage(BOOL enableTrackingPrevention = YES)
+    {
+        if (!m_webView)
+            m_webView = setUpWebViewForFingerprintingTests(@"http://site-test.com/index.html", nil, @{ }, @"http://webkit.org/", _WKWebsiteNetworkConnectionIntegrityPolicyNone, m_dataStore.get(), enableTrackingPrevention);
+        else {
+            RetainPtr request = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:@"http://site-test.com/index.html"]];
+            [request setValue:@"http://webkit.org/" forHTTPHeaderField:@"referer"];
+            [m_webView synchronouslyLoadRequest:request.get()];
+        }
+
+        Util::waitForConditionWithLogging([&] -> bool {
+            return [[m_webView objectByEvaluatingJavaScript:@"typeof window.referrerForCloakedScript === 'string' && typeof window.referrerForControlScript === 'string'"] boolValue];
+        }, 10, @"Timed out waiting for the scripts to run.");
+    }
+
+    void clearMemoryCache()
+    {
+        __block bool done = false;
+        [m_dataStore removeDataOfTypes:[NSSet setWithObject:WKWebsiteDataTypeMemoryCache] modifiedSince:NSDate.distantPast completionHandler:^{
+            done = true;
+        }];
+        Util::run(&done);
+    }
+
+    RetainPtr<NSString> referrerForControlScript() const { return [m_webView stringByEvaluatingJavaScript:@"window.referrerForControlScript"]; }
+    RetainPtr<NSString> referrerForCloakedScript() const { return [m_webView stringByEvaluatingJavaScript:@"window.referrerForCloakedScript"]; }
+    unsigned cloakedScriptRequestCount() const { return m_cloakedScriptRequestCount; }
+
+private:
+    unsigned m_cloakedScriptRequestCount { 0 };
+    HTTPServer m_server;
+    RetainPtr<NSUUID> m_dataStoreIdentifier;
+    RetainPtr<WKWebsiteDataStore> m_dataStore;
+    RetainPtr<TestWKWebView> m_webView;
+};
+
+TEST(ScriptTrackingPrivacyTests, CNAMECloakedScript)
+{
+    if (!supportsFingerprintingScriptRequests())
+        return;
+
+    FingerprintingScriptsRequestSwizzler swizzler { @[ @"x.tracker-test.com" ] };
+
+    CNAMECloakedScriptTest test;
+    test.setResolvedCNAMEChain(@[ @"x.tracker-test.com", @"edge.cdn-test.net" ]);
+    test.loadPage();
+
+    EXPECT_WK_STREQ("http://webkit.org/", test.referrerForControlScript().get());
+    EXPECT_WK_STREQ("", test.referrerForCloakedScript().get());
+}
+
+TEST(ScriptTrackingPrivacyTests, CNAMECloakedScriptTrackerInMiddleOfChain)
+{
+    if (!supportsFingerprintingScriptRequests())
+        return;
+
+    FingerprintingScriptsRequestSwizzler swizzler { @[ @"x.tracker-test.com" ] };
+
+    CNAMECloakedScriptTest test;
+    test.setResolvedCNAMEChain(@[ @"site.alias-test.org", @"x.tracker-test.com", @"edge.cdn-test.net" ]);
+    test.loadPage();
+
+    EXPECT_WK_STREQ("http://webkit.org/", test.referrerForControlScript().get());
+    EXPECT_WK_STREQ("", test.referrerForCloakedScript().get());
+}
+
+TEST(ScriptTrackingPrivacyTests, CNAMECloakedScriptUnlistedChain)
+{
+    if (!supportsFingerprintingScriptRequests())
+        return;
+
+    FingerprintingScriptsRequestSwizzler swizzler { @[ @"x.tracker-test.com" ] };
+
+    CNAMECloakedScriptTest test;
+    test.setResolvedCNAMEChain(@[ @"site.alias-test.org", @"edge.cdn-test.net" ]);
+    test.loadPage();
+
+    EXPECT_WK_STREQ("http://webkit.org/", test.referrerForControlScript().get());
+    EXPECT_WK_STREQ("http://webkit.org/", test.referrerForCloakedScript().get());
+}
+
+TEST(ScriptTrackingPrivacyTests, CNAMECloakedScriptWithoutScriptTrackingPrivacy)
+{
+    if (!supportsFingerprintingScriptRequests())
+        return;
+
+    FingerprintingScriptsRequestSwizzler swizzler { @[ @"x.tracker-test.com" ] };
+
+    CNAMECloakedScriptTest test;
+    test.setResolvedCNAMEChain(@[ @"x.tracker-test.com", @"edge.cdn-test.net" ]);
+    test.loadPage(NO);
+
+    EXPECT_WK_STREQ("http://webkit.org/", test.referrerForControlScript().get());
+    EXPECT_WK_STREQ("http://webkit.org/", test.referrerForCloakedScript().get());
+}
+
+TEST(ScriptTrackingPrivacyTests, CNAMECloakedScriptFromDiskCache)
+{
+    if (!supportsFingerprintingScriptRequests())
+        return;
+
+    FingerprintingScriptsRequestSwizzler swizzler { @[ @"x.tracker-test.com" ] };
+
+    CNAMECloakedScriptTest test { CNAMECloakedScriptTest::DataStoreType::Persistent };
+    test.setResolvedCNAMEChain(@[ @"x.tracker-test.com", @"edge.cdn-test.net" ]);
+    test.loadPage();
+    EXPECT_WK_STREQ("", test.referrerForCloakedScript().get());
+    EXPECT_EQ(1u, test.cloakedScriptRequestCount());
+
+    test.setResolvedCNAMEChain(@[ ]);
+    test.clearMemoryCache();
+    test.loadPage();
+
+    EXPECT_EQ(1u, test.cloakedScriptRequestCount());
+    EXPECT_WK_STREQ("http://webkit.org/", test.referrerForControlScript().get());
+    EXPECT_WK_STREQ("", test.referrerForCloakedScript().get());
+}
+
 } // namespace TestWebKitAPI
 
 #endif // ENABLE(SCRIPT_TRACKING_PRIVACY_PROTECTIONS)

@@ -1458,6 +1458,7 @@ public:
     bool reportScriptTrackingPrivacy(const URL&, ScriptTrackingPrivacyCategory);
     bool shouldAllowScriptAccess(const URL&, const SecurityOrigin& topOrigin, ScriptTrackingPrivacyCategory) const;
     bool requiresScriptTrackingPrivacyProtections(const URL&) const;
+    bool requiresScriptTrackingPrivacyProtections(const Vector<String>& cnameChain) const;
     bool requiresConsistentPrivacyQuirkForDomain(const URL&) const;
 
     NODELETE WEBCORE_EXPORT bool isAlwaysOnLoggingAllowed() const;

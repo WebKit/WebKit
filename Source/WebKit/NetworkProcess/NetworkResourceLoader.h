@@ -215,6 +215,8 @@ public:
     void sendDidReceiveResponseWithPotentialProcessSwap(const WebCore::ResourceResponse&, PrivateRelayed, bool needsContinueDidReceiveResponseMessage);
     bool shouldConsiderProcessSwapForDocumentIsolationPolicy(const WebCore::ResourceResponse&) const;
     void failWhileHandlingResponse(const WebCore::ResourceError&);
+    void setResolvedCNAMEChainIfNeeded(WebCore::ResourceResponse&) const;
+    void removeResolvedCNAMEChainIfNotNeeded(WebCore::ResourceResponse&) const;
 
     NODELETE bool isAppInitiated();
 
