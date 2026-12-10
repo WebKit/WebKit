@@ -3171,6 +3171,112 @@ SampleVariablesUsage FindSampleVariablesUsage(const TCompiler &compiler)
     return compiler->validateAST(root);
 }
 
+// Returns the fragment shader output that is linked to color number zero: the output with location
+// 0, or the only output if it has no location. Returns nullptr if there is none.
+const TVariable *FindColorZeroOutput(TIntermBlock *root)
+{
+    const TVariable *outputWithoutLocation = nullptr;
+    size_t outputCount                     = 0;
+    for (TIntermNode *node : *root->getSequence())
+    {
+        TIntermDeclaration *declaration = node->getAsDeclarationNode();
+        if (declaration == nullptr)
+        {
+            continue;
+        }
+        for (TIntermNode *declarator : *declaration->getSequence())
+        {
+            TIntermSymbol *symbol = declarator->getAsSymbolNode();
+            if (symbol == nullptr || symbol->getType().getQualifier() != EvqFragmentOut)
+            {
+                continue;
+            }
+            ++outputCount;
+            const int location = symbol->getType().getLayoutQualifier().location;
+            if (location == 0)
+            {
+                return &symbol->variable();
+            }
+            if (location == -1)
+            {
+                outputWithoutLocation = &symbol->variable();
+            }
+        }
+    }
+    return outputCount == 1 ? outputWithoutLocation : nullptr;
+}
+
+// WebGPU rejects the render pipelines that enable alpha to coverage if their fragment shader writes
+// sample_mask, so the backend doesn't enable it in the pipelines of the shaders that write
+// gl_SampleMask, and they emulate it. The OpenGL ES 3.0 specification, section 4.1.3, ANDs the
+// coverage with a coverage generated from the alpha of the output linked to color number zero, and
+// OES_sample_variables ANDs it with gl_SampleMask, so this operation ANDs gl_SampleMask with the
+// coverage of the alpha at the end of main():
+//
+//     if (alphaToCoverage)
+//     {
+//         gl_SampleMask[0] &= int((0xFB910u >> (uint(clamp(color.a, 0.0, 1.0) * 4.0 + 0.5) << 2u))
+//                                 & 0xFu);
+//     }
+//
+// where alphaToCoverage is set in the driver uniforms when alpha to coverage is enabled and the
+// framebuffer is multisampled, which in WebGPU means 4 samples. The alpha covers round(alpha * 4)
+// of the samples, which are the samples that the Metal backend chooses when it emulates alpha to
+// coverage: 0000, 0001, 1001, 1011 and 1111. Section 4.1.3 skips alpha to coverage when the draw
+// buffer of color number zero has an integer format, whose output is an integer, so the operation
+// does nothing when the output isn't a float vec4. The alpha is undefined when the shader doesn't
+// write the output.
+[[nodiscard]] bool InsertAlphaToCoverageEmulation(TCompiler *compiler,
+                                                  TIntermBlock *root,
+                                                  const DriverUniform *driverUniforms)
+{
+    const TVariable *color = FindColorZeroOutput(root);
+    if (color == nullptr || color->getType().getBasicType() != EbtFloat ||
+        color->getType().getNominalSize() != 4)
+    {
+        return true;
+    }
+    const TIntermSymbol *sampleMaskSymbol = FindSymbolNode(root, ImmutableString("gl_SampleMask"));
+    ASSERT(sampleMaskSymbol);
+
+    TSymbolTable *symbolTable = &compiler->getSymbolTable();
+    const int shaderVersion   = compiler->getShaderVersion();
+
+    TIntermTyped *colorZero = new TIntermSymbol(color);
+    if (color->getType().isArray())
+    {
+        colorZero = new TIntermBinary(EOpIndexDirect, colorZero, CreateIndexNode(0));
+    }
+    TIntermTyped *alpha        = new TIntermSwizzle(colorZero, {3});
+    TIntermTyped *clampedAlpha = CreateBuiltInFunctionCallNode(
+        "clamp", {alpha, CreateFloatNode(0.0f, EbpHigh), CreateFloatNode(1.0f, EbpHigh)},
+        *symbolTable, shaderVersion);
+    TIntermTyped *scaledAlpha = new TIntermBinary(
+        EOpAdd, new TIntermBinary(EOpMul, clampedAlpha, CreateFloatNode(4.0f, EbpHigh)),
+        CreateFloatNode(0.5f, EbpHigh));
+    TIntermSequence coveredSamplesArgs = {scaledAlpha};
+    TIntermTyped *coveredSamples       = TIntermAggregate::CreateConstructor(
+        *StaticType::GetBasic<EbtUInt, EbpHigh>(), &coveredSamplesArgs);
+    TIntermTyped *alphaMask =
+        new TIntermBinary(EOpBitShiftRight, CreateUIntNode(0xFB910u),
+                          new TIntermBinary(EOpBitShiftLeft, coveredSamples, CreateUIntNode(2)));
+    alphaMask = new TIntermBinary(EOpBitwiseAnd, alphaMask, CreateUIntNode(0xFu));
+    TIntermSequence alphaMaskArgs = {alphaMask};
+
+    TIntermBlock *alphaToCoverageBlock = new TIntermBlock;
+    alphaToCoverageBlock->appendStatement(new TIntermBinary(
+        EOpBitwiseAndAssign,
+        new TIntermBinary(EOpIndexDirect, new TIntermSymbol(&sampleMaskSymbol->variable()),
+                          CreateIndexNode(0)),
+        TIntermAggregate::CreateConstructor(*StaticType::GetBasic<EbtInt, EbpHigh>(),
+                                            &alphaMaskArgs)));
+
+    return RunAtTheEndOfShader(
+        compiler, root,
+        new TIntermIfElse(driverUniforms->getAlphaToCoverage(), alphaToCoverageBlock, nullptr),
+        symbolTable);
+}
+
 // Implements the built-ins of OES_sample_variables that WGSL has no direct equivalent of.
 // gl_SampleID is the sample_index input and gl_SampleMaskIn and gl_SampleMask are the sample_mask
 // input and output (see RewritePipelineVariables.cpp).
@@ -3212,6 +3318,11 @@ SampleVariablesUsage FindSampleVariablesUsage(const TCompiler &compiler)
     // sample_mask output has bit 0 unset, so write all of the bits of gl_SampleMask for them.
     if (usage.sampleMask && !RewriteSampleMask(compiler, root, &compiler->getSymbolTable(),
                                                driverUniforms->getNumSamples()))
+    {
+        return false;
+    }
+
+    if (usage.sampleMask && !InsertAlphaToCoverageEmulation(compiler, root, driverUniforms))
     {
         return false;
     }

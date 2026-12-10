@@ -310,7 +310,8 @@ void ContextWgpu::updatePipelineMultisampleCoverage()
     if (mRenderPipelineDesc.setMultisampleCoverage(alphaToCoverageEnabled, coverageMask))
     {
         invalidateCurrentRenderPipeline();
-        // Driver uniforms include the coverage mask, for gl_SampleMaskIn.
+        // Driver uniforms include the coverage mask, for gl_SampleMaskIn, and alpha to coverage,
+        // for gl_SampleMask.
         invalidateDriverUniforms();
     }
 }
@@ -1964,8 +1965,10 @@ angle::Result ContextWgpu::handleDirtyDriverUniforms(DirtyBits::Iterator *dirtyB
     const uint32_t transformDepth = !mState.isClipDepthModeZeroToOne();
     ASSERT((transformDepth & ~sh::vk::kDriverUniformsMiscTransformDepthMask) == 0);
 
-    // GL_SAMPLE_ALPHA_TO_COVERAGE
-    const uint32_t alphaToCoverage = mState.isSampleAlphaToCoverageEnabled();
+    // GL_SAMPLE_ALPHA_TO_COVERAGE, which changes the coverage only if the framebuffer is
+    // multisampled. The fragment shaders that write gl_SampleMask emulate it, as WebGPU doesn't let
+    // their pipelines enable it.
+    const uint32_t alphaToCoverage = mRenderPipelineDesc.getAlphaToCoverageEnabled();
     ASSERT((alphaToCoverage & ~sh::vk::kDriverUniformsMiscAlphaToCoverageMask) == 0);
 
     // gl_NumSamples, which is 1 for single-sampled framebuffers.

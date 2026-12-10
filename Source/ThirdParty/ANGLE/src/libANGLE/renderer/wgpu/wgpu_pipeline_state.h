@@ -176,13 +176,17 @@ class RenderPipelineDesc final
     // Alpha to coverage, and the mask of the samples that sample coverage leaves covered. Single
     // sampled pipelines have neither: alpha to coverage disabled and all the samples covered.
     bool setMultisampleCoverage(bool alphaToCoverageEnabled, uint8_t coverageMask);
+    bool getAlphaToCoverageEnabled() const { return mAlphaToCoverageEnabled; }
     uint8_t getCoverageMask() const { return mCoverageMask; }
 
     size_t hash() const;
 
+    // fragmentWritesSampleMask is whether the fragment shader writes gl_SampleMask, which makes it
+    // emulate alpha to coverage instead of the pipeline.
     angle::Result createPipeline(ContextWgpu *context,
                                  const PipelineLayoutHandle &pipelineLayout,
                                  const gl::ShaderMap<ShaderModuleHandle> &shaders,
+                                 bool fragmentWritesSampleMask,
                                  RenderPipelineHandle *pipelineOut) const;
 
   private:
@@ -231,6 +235,7 @@ class PipelineCache final
                                     const RenderPipelineDesc &desc,
                                     const PipelineLayoutHandle &pipelineLayout,
                                     const gl::ShaderMap<ShaderModuleHandle> &shaders,
+                                    bool fragmentWritesSampleMask,
                                     RenderPipelineHandle *pipelineOut);
 
   private:

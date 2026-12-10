@@ -9,6 +9,7 @@
 #include "libANGLE/renderer/wgpu/ProgramExecutableWgpu.h"
 #include "common/unsafe_buffers.h"
 
+#include <algorithm>
 #include <iterator>
 
 #include "angle_gl.h"
@@ -481,7 +482,16 @@ angle::Result ProgramExecutableWgpu::getRenderPipeline(ContextWgpu *context,
 
     genBindingLayoutIfNecessary(context);
 
-    return mPipelineCache.getRenderPipeline(context, desc, mPipelineLayout, shaders, pipelineOut);
+    // The pipeline cache is per program, so whether the fragment shader writes gl_SampleMask isn't
+    // part of the key.
+    const std::vector<gl::ProgramOutput> &outputs = mExecutable->getOutputVariables();
+    const bool fragmentWritesSampleMask =
+        std::any_of(outputs.begin(), outputs.end(), [](const gl::ProgramOutput &output) {
+            return output.isBuiltIn() && output.name == "gl_SampleMask";
+        });
+
+    return mPipelineCache.getRenderPipeline(context, desc, mPipelineLayout, shaders,
+                                            fragmentWritesSampleMask, pipelineOut);
 }
 
 void ProgramExecutableWgpu::genBindingLayoutIfNecessary(ContextWgpu *context)

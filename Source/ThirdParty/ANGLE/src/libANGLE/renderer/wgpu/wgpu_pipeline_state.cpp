@@ -373,6 +373,7 @@ size_t RenderPipelineDesc::hash() const
 angle::Result RenderPipelineDesc::createPipeline(ContextWgpu *context,
                                                  const PipelineLayoutHandle &pipelineLayout,
                                                  const gl::ShaderMap<ShaderModuleHandle> &shaders,
+                                                 bool fragmentWritesSampleMask,
                                                  RenderPipelineHandle *pipelineOut) const
 {
     const DawnProcTable *wgpu = webgpu::GetProcs(context);
@@ -490,10 +491,12 @@ angle::Result RenderPipelineDesc::createPipeline(ContextWgpu *context,
         pipelineDesc.fragment = &fragmentState;
 
         // WebGPU allows alpha to coverage only for multisampled pipelines whose first color target
-        // has a blendable format with alpha. The others can't apply it.
+        // has a blendable format with alpha, and whose fragment shader doesn't write sample_mask.
+        // The fragment shaders that write gl_SampleMask emulate it, and the other pipelines can't
+        // apply it.
         ASSERT(!mAlphaToCoverageEnabled || mSampleCount > 1);
         pipelineDesc.multisample.alphaToCoverageEnabled =
-            mAlphaToCoverageEnabled && colorTargetCount > 0 &&
+            mAlphaToCoverageEnabled && !fragmentWritesSampleMask && colorTargetCount > 0 &&
             IsBlendableWithAlpha(colorTargets[0].format);
     }
 
@@ -557,6 +560,7 @@ angle::Result PipelineCache::getRenderPipeline(ContextWgpu *context,
                                                const RenderPipelineDesc &desc,
                                                const PipelineLayoutHandle &pipelineLayout,
                                                const gl::ShaderMap<ShaderModuleHandle> &shaders,
+                                               bool fragmentWritesSampleMask,
                                                RenderPipelineHandle *pipelineOut)
 {
     auto iter = mRenderPipelines.find(desc);
@@ -566,7 +570,8 @@ angle::Result PipelineCache::getRenderPipeline(ContextWgpu *context,
         return angle::Result::Continue;
     }
 
-    ANGLE_TRY(desc.createPipeline(context, pipelineLayout, shaders, pipelineOut));
+    ANGLE_TRY(desc.createPipeline(context, pipelineLayout, shaders, fragmentWritesSampleMask,
+                                  pipelineOut));
     mRenderPipelines.insert(std::make_pair(desc, *pipelineOut));
 
     return angle::Result::Continue;

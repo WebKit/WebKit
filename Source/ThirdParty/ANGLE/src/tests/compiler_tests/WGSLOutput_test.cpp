@@ -3978,6 +3978,10 @@ fn _umain()
   {
     ((ANGLE_output_global.gl_SampleMask_)[0i]) = (-1i);
   }
+  if (bool((((ANGLEUniforms).misc) >> (21u)) & (1u)))
+  {
+    ((ANGLE_output_global.gl_SampleMask_)[0i]) &= (i32(((1030416u) >> ((u32(((clamp((ANGLE_output_global._ucolor).w, 0.0f, 1.0f)) * (4.0f)) + (0.5f))) << (2u))) & (15u)));
+  }
 }
 @fragment
 fn wgslMain() -> ANGLE_Output_Annotated
@@ -3991,6 +3995,74 @@ fn wgslMain() -> ANGLE_Output_Annotated
 )";
     compile(shaderString);
     EXPECT_TRUE(foundInCode(outputString.c_str()));
+}
+
+// Tests that a shader that writes gl_SampleMask ANDs it with the coverage of the alpha of the
+// output linked to color number zero when alpha to coverage is enabled, as WebGPU pipelines can't
+// enable alpha to coverage when the fragment shader writes sample_mask.
+TEST_F(WGSLSampleVariablesOutputTest, SampleMaskWithAlphaToCoverage)
+{
+    const std::string &shaderString =
+        R"(#version 300 es
+#extension GL_OES_sample_variables : require
+precision highp float;
+uniform highp int u_mask;
+layout(location = 1) out vec4 color1;
+layout(location = 0) out vec4 color0;
+void main()
+{
+    gl_SampleMask[0] = u_mask;
+    color0 = vec4(1.0, 0.0, 0.0, 0.5);
+    color1 = vec4(0.0, 1.0, 0.0, 1.0);
+})";
+    const std::string &outputString =
+        R"(fn _umain()
+{
+  ((ANGLE_output_global.gl_SampleMask_)[0i]) = ((ANGLE_defaultUniformBlock)._uu_mask);
+  (ANGLE_output_global._ucolor0) = (vec4<f32>(1.0f, 0.0f, 0.0f, 0.5f));
+  (ANGLE_output_global._ucolor1) = (vec4<f32>(0.0f, 1.0f, 0.0f, 1.0f));
+  if (((((ANGLEUniforms).misc) >> (6u)) & (63u)) == (1u))
+  {
+    ((ANGLE_output_global.gl_SampleMask_)[0i]) = (-1i);
+  }
+  if (bool((((ANGLEUniforms).misc) >> (21u)) & (1u)))
+  {
+    ((ANGLE_output_global.gl_SampleMask_)[0i]) &= (i32(((1030416u) >> ((u32(((clamp((ANGLE_output_global._ucolor0).w, 0.0f, 1.0f)) * (4.0f)) + (0.5f))) << (2u))) & (15u)));
+  }
+}
+)";
+    compile(shaderString);
+    EXPECT_TRUE(foundInCode(outputString.c_str())) << outputCode(SH_WGSL_OUTPUT);
+}
+
+// Tests that a shader that writes gl_SampleMask doesn't emulate alpha to coverage when the output
+// linked to color number zero is an integer, as alpha to coverage is skipped for integer formats.
+TEST_F(WGSLSampleVariablesOutputTest, SampleMaskWithIntegerColorZero)
+{
+    const std::string &shaderString =
+        R"(#version 300 es
+#extension GL_OES_sample_variables : require
+precision highp float;
+uniform highp int u_mask;
+out uvec4 color;
+void main()
+{
+    gl_SampleMask[0] = u_mask;
+    color = uvec4(1u);
+})";
+    const std::string &outputString =
+        R"(fn _umain()
+{
+  ((ANGLE_output_global.gl_SampleMask_)[0i]) = ((ANGLE_defaultUniformBlock)._uu_mask);
+  (ANGLE_output_global._ucolor) = (vec4<u32>(1u, 1u, 1u, 1u));
+  if (((((ANGLEUniforms).misc) >> (6u)) & (63u)) == (1u))
+  {
+    ((ANGLE_output_global.gl_SampleMask_)[0i]) = (-1i);
+  }
+}
+)";
+    compile(shaderString);
+    EXPECT_TRUE(foundInCode(outputString.c_str())) << outputCode(SH_WGSL_OUTPUT);
 }
 
 // Tests that gl_NumSamples is the sample count of the driver uniforms.
