@@ -3179,8 +3179,10 @@ RefPtr<API::Navigation> WebPageProxy::goToBackForwardItem(WebBackForwardListFram
 
     cancelPendingAlternateHTMLLoad();
 
+    bool relaunchedProcess = false;
     if (!hasRunningProcess()) {
         launchProcess(Site { URL { item->url() } }, ProcessLaunchReason::InitialProcess);
+        relaunchedProcess = true;
 
         if (item != backForwardList().currentItem())
 #if ENABLE(BACK_FORWARD_LIST_SWIFT)
@@ -3227,9 +3229,9 @@ RefPtr<API::Navigation> WebPageProxy::goToBackForwardItem(WebBackForwardListFram
     if (preferences->shouldUseUIProcessForBackForwardItemLoading()) {
         Ref framesDidHandleTraversalAggregator = CallbackAggregator::create(WTF::move(framesDidHandleTraversal));
         bool anySent = false;
-        if (fromItem)
+        if (fromItem && !relaunchedProcess)
             anySent = dispatchPerFrameTraversals(protect(fromItem->mainFrameItem()), protect(item->mainFrameItem()), navigation->navigationID(), frameLoadType, shouldRestoreFromBackForwardCache, publicSuffix, framesDidHandleTraversalAggregator);
-        if (!anySent && (!fromItem || isSessionRestore == IsSessionRestoreNavigation::Yes))
+        if (!anySent && (!fromItem || relaunchedProcess || isSessionRestore == IsSessionRestoreNavigation::Yes))
             anySent = sendGoToBackForwardItemForFrame(protect(item->mainFrameItem()), navigation->navigationID(), frameLoadType, shouldRestoreFromBackForwardCache, publicSuffix, framesDidHandleTraversalAggregator);
         if (!anySent)
             WEBPAGEPROXY_RELEASE_LOG_ERROR(ProcessSwapping, "goToBackForwardItem: walk dispatched no GoToBackForwardItem messages — back/forward action will be silently dropped");
