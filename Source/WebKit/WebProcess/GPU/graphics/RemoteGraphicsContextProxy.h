@@ -38,6 +38,7 @@
 #include <wtf/ThreadSafeWeakPtr.h>
 
 namespace IPC {
+class Connection;
 class Signal;
 class Semaphore;
 class StreamClientConnection;
@@ -94,6 +95,10 @@ protected:
     void setCTMToRemote(const WebCore::AffineTransform& ctmToRemote) { m_ctmToRemote = ctmToRemote; }
 
 private:
+    RefPtr<IPC::StreamClientConnection> connection();
+#if PLATFORM(COCOA) && ENABLE(VIDEO)
+    RefPtr<IPC::Connection> gpuProcessIPCConnection();
+#endif
     void didBecomeUnresponsive() const;
 
     bool knownToHaveFloatBasedBacking() const final;
@@ -168,9 +173,14 @@ private:
     void endPage() final;
     void setURLForRect(const URL&, const WebCore::FloatRect&) final;
 
-    [[nodiscard]] bool recordResourceUse(WebCore::ImageBuffer&);
+    enum class ResourceUseResult : uint8_t {
+        Recorded,
+        Fallback,
+        Abandoned,
+    };
+    [[nodiscard]] ResourceUseResult recordResourceUse(WebCore::ImageBuffer&);
     std::optional<RemotePathImplIdentifier> recordResourceUse(const WebCore::PathImpl&);
-    bool recordResourceUse(const WebCore::SourceImage&);
+    [[nodiscard]] ResourceUseResult recordResourceUse(const WebCore::SourceImage&);
     bool recordResourceUse(WebCore::FontBase&);
     std::optional<RemoteGradientIdentifier> recordResourceUse(const WebCore::Gradient&);
     std::optional<RemoteFreeformGradientIdentifier> recordResourceUse(WebCore::FreeformGradient&);

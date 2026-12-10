@@ -80,6 +80,33 @@ RemoteGraphicsContextProxy::RemoteGraphicsContextProxy(const GraphicsContextStat
 
 RemoteGraphicsContextProxy::~RemoteGraphicsContextProxy() = default;
 
+ALWAYS_INLINE RefPtr<IPC::StreamClientConnection> RemoteGraphicsContextProxy::connection()
+{
+    if (!m_connection) [[unlikely]] {
+        RefPtr backend = m_renderingBackend;
+        if (!backend)
+            return nullptr;
+        RefPtr connection = backend->connection();
+        if (!m_renderingBackend)
+            return nullptr;
+        m_connection = WTF::move(connection);
+    }
+    return m_connection;
+}
+
+#if PLATFORM(COCOA) && ENABLE(VIDEO)
+RefPtr<IPC::Connection> RemoteGraphicsContextProxy::gpuProcessIPCConnection()
+{
+    RefPtr backend = m_renderingBackend;
+    if (!backend)
+        return nullptr;
+    RefPtr connection = backend->gpuProcessIPCConnection();
+    if (!m_renderingBackend)
+        return nullptr;
+    return connection;
+}
+#endif
+
 template<typename T>
 ALWAYS_INLINE void RemoteGraphicsContextProxy::send(T&& message)
 {
@@ -89,14 +116,9 @@ ALWAYS_INLINE void RemoteGraphicsContextProxy::send(T&& message)
     // must be empty unless we are sending the batch message itself.
     ASSERT(m_pendingLineStrokes.isEmpty() || (std::is_same_v<std::decay_t<T>, Messages::RemoteGraphicsContext::StrokeLinesWithColorAndThickness>));
     ASSERT(m_pendingArcStrokes.isEmpty() || (std::is_same_v<std::decay_t<T>, Messages::RemoteGraphicsContext::StrokeArcsWithColorAndThickness>));
-    RefPtr connection = m_connection;
-    if (!connection) [[unlikely]] {
-        if (RefPtr backend = m_renderingBackend.get())
-            connection = backend->connection();
-        if (!connection)
-            return;
-        m_connection = connection;
-    }
+    RefPtr connection = this->connection();
+    if (!connection) [[unlikely]]
+        return;
 
     if (!m_hasDrawn) {
         if (RefPtr client = m_client.get())
@@ -315,23 +337,35 @@ void RemoteGraphicsContextProxy::drawFilteredImageBuffer(ImageBuffer* sourceImag
 
     for (auto& effect : filter.effectsOfType(FilterEffect::Type::FEImage)) {
         Ref feImage = downcast<FEImage>(effect.get());
-        if (!recordResourceUse(feImage->sourceImage())) {
+        switch (recordResourceUse(feImage->sourceImage())) {
+        case ResourceUseResult::Recorded:
+            break;
+        case ResourceUseResult::Fallback:
             GraphicsContext::drawFilteredImageBuffer(sourceImage, sourceImageRect, filter, results);
+            return;
+        case ResourceUseResult::Abandoned:
             return;
         }
     }
 
     RefPtr svgFilter = dynamicDowncast<SVGFilterRenderer>(filter);
-    if (svgFilter && svgFilter->hasValidRenderingResourceIdentifier())
-        recordResourceUse(filter);
+    if (svgFilter && svgFilter->hasValidRenderingResourceIdentifier()) {
+        if (!recordResourceUse(filter))
+            return;
+    }
 
     std::optional<RenderingResourceIdentifier> identifier;
     if (sourceImage) {
-        if (!recordResourceUse(*sourceImage)) {
+        switch (recordResourceUse(*sourceImage)) {
+        case ResourceUseResult::Recorded:
+            identifier = sourceImage->renderingResourceIdentifier();
+            break;
+        case ResourceUseResult::Fallback:
             GraphicsContext::drawFilteredImageBuffer(sourceImage, sourceImageRect, filter, results);
             return;
+        case ResourceUseResult::Abandoned:
+            return;
         }
-        identifier = sourceImage->renderingResourceIdentifier();
     }
 
     send(Messages::RemoteGraphicsContext::DrawFilteredImageBuffer(WTF::move(identifier), sourceImageRect, filter));
@@ -349,7 +383,8 @@ void RemoteGraphicsContextProxy::drawGlyphsImmediate(const FontBase& font, std::
     ASSERT_WITH_SECURITY_IMPLICATION(glyphs.size() == advances.size());
     sendPendingDrawsIfNecessary();
     appendStateChangeItemIfNecessary();
-    recordResourceUse(const_cast<FontBase&>(font));
+    if (!recordResourceUse(const_cast<FontBase&>(font)))
+        return;
     send(Messages::RemoteGraphicsContext::DrawGlyphs(font.renderingResourceIdentifier(), { glyphs.data(), Vector<FloatSize>(advances).span().data(), glyphs.size() }, localAnchor, smoothingMode));
 }
 
@@ -368,12 +403,16 @@ void RemoteGraphicsContextProxy::drawImageBuffer(ImageBuffer& imageBuffer, const
     sendPendingDrawsIfNecessary();
     appendStateChangeItemIfNecessary();
 
-    if (!recordResourceUse(imageBuffer)) {
+    switch (recordResourceUse(imageBuffer)) {
+    case ResourceUseResult::Recorded:
+        send(Messages::RemoteGraphicsContext::DrawImageBuffer(imageBuffer.renderingResourceIdentifier(), destRect, srcRect, options));
+        return;
+    case ResourceUseResult::Fallback:
         GraphicsContext::drawImageBuffer(imageBuffer, destRect, srcRect, options);
         return;
+    case ResourceUseResult::Abandoned:
+        return;
     }
-
-    send(Messages::RemoteGraphicsContext::DrawImageBuffer(imageBuffer.renderingResourceIdentifier(), destRect, srcRect, options));
 }
 
 void RemoteGraphicsContextProxy::drawNativeImage(const NativeImage& image, const FloatRect& destRect, const FloatRect& srcRect, RasterDrawingOptions options)
@@ -435,12 +474,16 @@ void RemoteGraphicsContextProxy::drawPattern(ImageBuffer& imageBuffer, const Flo
 {
     sendPendingDrawsIfNecessary();
     appendStateChangeItemIfNecessary();
-    if (!recordResourceUse(imageBuffer)) {
+    switch (recordResourceUse(imageBuffer)) {
+    case ResourceUseResult::Recorded:
+        send(Messages::RemoteGraphicsContext::DrawPatternImageBuffer(imageBuffer.renderingResourceIdentifier(), destRect, tileRect, patternTransform, phase, spacing, options));
+        return;
+    case ResourceUseResult::Fallback:
         GraphicsContext::drawPattern(imageBuffer, destRect, tileRect, patternTransform, phase, spacing, options);
         return;
+    case ResourceUseResult::Abandoned:
+        return;
     }
-
-    send(Messages::RemoteGraphicsContext::DrawPatternImageBuffer(imageBuffer.renderingResourceIdentifier(), destRect, tileRect, patternTransform, phase, spacing, options));
 }
 
 void RemoteGraphicsContextProxy::beginTransparencyLayer(float opacity)
@@ -642,8 +685,7 @@ void RemoteGraphicsContextProxy::drawVideoFrame(const VideoFrame& frame, const F
     sendPendingDrawsIfNecessary();
     appendStateChangeItemIfNecessary();
 #if PLATFORM(COCOA)
-    RefPtr backend = m_renderingBackend;
-    RefPtr gpuProcessIPCConnection = backend ? backend->gpuProcessIPCConnection() : nullptr;
+    RefPtr gpuProcessIPCConnection = this->gpuProcessIPCConnection();
     if (!gpuProcessIPCConnection)
         return;
 
@@ -818,11 +860,9 @@ void RemoteGraphicsContextProxy::setURLForRect(const URL& link, const FloatRect&
 
 bool RemoteGraphicsContextProxy::recordResourceUse(const NativeImage& image)
 {
-    RefPtr renderingBackend = m_renderingBackend.get();
-    if (!renderingBackend) [[unlikely]] {
-        ASSERT_NOT_REACHED();
+    RefPtr renderingBackend = m_renderingBackend;
+    if (!renderingBackend) [[unlikely]]
         return false;
-    }
 
     auto colorSpace = image.colorSpace();
 
@@ -846,40 +886,39 @@ bool RemoteGraphicsContextProxy::recordResourceUse(const NativeImage& image)
     return renderingBackend->remoteResourceCacheProxy().recordNativeImageUse(image, colorSpace);
 }
 
-bool RemoteGraphicsContextProxy::recordResourceUse(ImageBuffer& imageBuffer)
+auto RemoteGraphicsContextProxy::recordResourceUse(ImageBuffer& imageBuffer) -> ResourceUseResult
 {
-    RefPtr renderingBackend = m_renderingBackend.get();
-    if (!renderingBackend) [[unlikely]] {
-        ASSERT_NOT_REACHED();
-        return false;
-    }
+    RefPtr renderingBackend = m_renderingBackend;
+    if (!renderingBackend) [[unlikely]]
+        return ResourceUseResult::Abandoned;
     RefPtr cachedImageBuffer = renderingBackend->cachedImageBuffer(imageBuffer);
     if (!cachedImageBuffer)
-        return false;
+        return ResourceUseResult::Fallback;
     // This draw consumes the source buffer's contents, so its buffered line
     // strokes must reach the GPU process first.
     cachedImageBuffer->sendPendingDrawsIfNecessary();
-    return true;
+    return m_renderingBackend ? ResourceUseResult::Recorded : ResourceUseResult::Abandoned;
 }
 
-bool RemoteGraphicsContextProxy::recordResourceUse(const SourceImage& image)
+auto RemoteGraphicsContextProxy::recordResourceUse(const SourceImage& image) -> ResourceUseResult
 {
     if (RefPtr imageBuffer = image.imageBufferIfExists())
         return recordResourceUse(*imageBuffer);
 
-    if (RefPtr nativeImage = image.nativeImageIfExists())
-        return recordResourceUse(*nativeImage);
+    if (RefPtr nativeImage = image.nativeImageIfExists()) {
+        if (recordResourceUse(*nativeImage))
+            return ResourceUseResult::Recorded;
+        return m_renderingBackend ? ResourceUseResult::Fallback : ResourceUseResult::Abandoned;
+    }
 
-    return true;
+    return ResourceUseResult::Recorded;
 }
 
 bool RemoteGraphicsContextProxy::recordResourceUse(FontBase& font)
 {
-    RefPtr renderingBackend = m_renderingBackend.get();
-    if (!renderingBackend) [[unlikely]] {
-        ASSERT_NOT_REACHED();
+    RefPtr renderingBackend = m_renderingBackend;
+    if (!renderingBackend) [[unlikely]]
         return false;
-    }
 
     renderingBackend->remoteResourceCacheProxy().recordFontUse(font);
     return true;
@@ -889,11 +928,9 @@ std::optional<RemoteGradientIdentifier> RemoteGraphicsContextProxy::recordResour
 {
     if (gradient.isTransient())
         return std::nullopt;
-    RefPtr renderingBackend = m_renderingBackend.get();
-    if (!renderingBackend) [[unlikely]] {
-        ASSERT_NOT_REACHED();
+    RefPtr renderingBackend = m_renderingBackend;
+    if (!renderingBackend) [[unlikely]]
         return std::nullopt;
-    }
 
     return renderingBackend->remoteResourceCacheProxy().recordGradientUse(gradient);
 }
@@ -901,43 +938,35 @@ std::optional<RemoteGradientIdentifier> RemoteGraphicsContextProxy::recordResour
 std::optional<RemoteFreeformGradientIdentifier> RemoteGraphicsContextProxy::recordResourceUse(FreeformGradient& gradient)
 {
     RefPtr renderingBackend = m_renderingBackend;
-    if (!renderingBackend) [[unlikely]] {
-        ASSERT_NOT_REACHED();
+    if (!renderingBackend) [[unlikely]]
         return std::nullopt;
-    }
 
     return renderingBackend->remoteResourceCacheProxy().recordFreeformGradientUse(gradient);
 }
 
 std::optional<RemoteMeshGradientIdentifier> RemoteGraphicsContextProxy::recordResourceUse(MeshGradient& gradient)
 {
-    RefPtr renderingBackend = m_renderingBackend.get();
-    if (!renderingBackend) [[unlikely]] {
-        ASSERT_NOT_REACHED();
+    RefPtr renderingBackend = m_renderingBackend;
+    if (!renderingBackend) [[unlikely]]
         return std::nullopt;
-    }
 
     return renderingBackend->remoteResourceCacheProxy().recordMeshGradientUse(gradient);
 }
 
 std::optional<RemotePathImplIdentifier> RemoteGraphicsContextProxy::recordResourceUse(const WebCore::PathImpl& path)
 {
-    RefPtr renderingBackend = m_renderingBackend.get();
-    if (!renderingBackend) [[unlikely]] {
-        ASSERT_NOT_REACHED();
+    RefPtr renderingBackend = m_renderingBackend;
+    if (!renderingBackend) [[unlikely]]
         return std::nullopt;
-    }
 
     return renderingBackend->remoteResourceCacheProxy().recordPathImplUse(path);
 }
 
 bool RemoteGraphicsContextProxy::recordResourceUse(Filter& filter)
 {
-    RefPtr renderingBackend = m_renderingBackend.get();
-    if (!renderingBackend) [[unlikely]] {
-        ASSERT_NOT_REACHED();
+    RefPtr renderingBackend = m_renderingBackend;
+    if (!renderingBackend) [[unlikely]]
         return false;
-    }
 
     renderingBackend->remoteResourceCacheProxy().recordFilterUse(filter);
     return true;
@@ -945,21 +974,17 @@ bool RemoteGraphicsContextProxy::recordResourceUse(Filter& filter)
 
 std::optional<RemoteDisplayListIdentifier> RemoteGraphicsContextProxy::recordResourceUse(const DisplayList::DisplayList& displayList)
 {
-    RefPtr renderingBackend = m_renderingBackend.get();
-    if (!renderingBackend) [[unlikely]] {
-        ASSERT_NOT_REACHED();
+    RefPtr renderingBackend = m_renderingBackend;
+    if (!renderingBackend) [[unlikely]]
         return { };
-    }
     return renderingBackend->remoteResourceCacheProxy().recordDisplayListUse(displayList);
 }
 
 RefPtr<ImageBuffer> RemoteGraphicsContextProxy::createImageBuffer(const FloatSize& size, float resolutionScale, const ColorSpace& colorSpace, std::optional<RenderingMode> renderingMode, std::optional<RenderingMethod> renderingMethod, WebCore::ImageBufferFormat pixelFormat) const
 {
-    RefPtr renderingBackend = m_renderingBackend.get();
-    if (!renderingBackend) [[unlikely]] {
-        ASSERT_NOT_REACHED();
+    RefPtr renderingBackend = m_renderingBackend;
+    if (!renderingBackend) [[unlikely]]
         return nullptr;
-    }
 
     if (renderingMethod)
         return Recorder::createImageBuffer(size, resolutionScale, colorSpace, renderingMode, renderingMethod);
@@ -997,7 +1022,7 @@ void RemoteGraphicsContextProxy::appendStateChangeItemIfNecessary()
                 if (recordResourceUse(*image))
                     send(Messages::RemoteGraphicsContext::SetFillPatternNativeImage(image->renderingResourceIdentifier(), pattern->parameters()));
             } else if (RefPtr buffer = pattern->tileImageBuffer()) {
-                if (recordResourceUse(*buffer))
+                if (recordResourceUse(*buffer) == ResourceUseResult::Recorded)
                     send(Messages::RemoteGraphicsContext::SetFillPatternImageBuffer(buffer->renderingResourceIdentifier(), pattern->parameters()));
             }
         } else if (RefPtr gradient = fillBrush.gradient()) {
@@ -1021,7 +1046,7 @@ void RemoteGraphicsContextProxy::appendStateChangeItemIfNecessary()
                 if (recordResourceUse(*image))
                     send(Messages::RemoteGraphicsContext::SetStrokePatternNativeImage(image->renderingResourceIdentifier(), pattern->parameters()));
             } else if (RefPtr buffer = pattern->tileImageBuffer()) {
-                if (recordResourceUse(*buffer))
+                if (recordResourceUse(*buffer) == ResourceUseResult::Recorded)
                     send(Messages::RemoteGraphicsContext::SetStrokePatternImageBuffer(buffer->renderingResourceIdentifier(), pattern->parameters()));
             }
         } else if (RefPtr gradient = strokeBrush.gradient()) {

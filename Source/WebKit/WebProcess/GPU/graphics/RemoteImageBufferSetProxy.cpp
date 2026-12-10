@@ -30,6 +30,7 @@
 #include "Logging.h"
 #include "RemoteImageBufferSetMessages.h"
 #include "RemoteRenderingBackendProxy.h"
+#include <wtf/RunLoop.h>
 #include <wtf/SystemTracing.h>
 #include <wtf/TZoneMallocInlines.h>
 
@@ -293,7 +294,7 @@ void RemoteImageBufferSetProxy::willPrepareForDisplay()
         send(Messages::RemoteImageBufferSet::UpdateConfiguration(m_configuration));
         ImageBufferParameters parameters { m_configuration.logicalSize, m_configuration.resolutionScale, m_configuration.colorSpace, m_configuration.bufferFormat, m_configuration.renderingPurpose };
         auto transform = ImageBufferBackend::calculateBaseTransform(parameters);
-        m_context.emplace(FloatRect { { }, m_configuration.logicalSize }, transform, m_configuration.colorSpace, m_configuration.contentsFormat, m_configuration.renderingMode, m_contextIdentifier, *renderingBackend);
+        m_context = makeUnique<RemoteGraphicsContextProxy>(FloatRect { { }, m_configuration.logicalSize }, transform, m_configuration.colorSpace, m_configuration.contentsFormat, m_configuration.renderingMode, m_contextIdentifier, *renderingBackend);
     }
     m_remoteNeedsConfigurationUpdate = false;
 
@@ -317,15 +318,23 @@ bool RemoteImageBufferSetProxy::remoteFrontBufferIsMissing()
 
 void RemoteImageBufferSetProxy::disconnect()
 {
-    Locker locker { m_lock };
-    m_prepareForDisplayIsPending = false;
-    // The remote buffers went away with the connection. Mark the front buffer missing so that the first
-    // prepare on the new connection repaints the whole layer, even if the dirty region from
-    // gpuProcessConnectionWasDestroyed() was already consumed by a rendering update on the old connection.
-    m_remoteFrontBufferIsMissing = true;
+    {
+        Locker locker { m_lock };
+        m_prepareForDisplayIsPending = false;
+        // The remote buffers went away with the connection. Mark the front buffer missing so that the first
+        // prepare on the new connection repaints the whole layer, even if the dirty region from
+        // gpuProcessConnectionWasDestroyed() was already consumed by a rendering update on the old connection.
+        m_remoteFrontBufferIsMissing = true;
+    }
     m_generation++;
     m_remoteNeedsConfigurationUpdate = true;
-    m_context = std::nullopt;
+    // GPU process connection loss can be detected in the middle of painting into the context.
+    // Keep the context alive until the current run loop task finishes, and abandon it so any
+    // remaining drawing is dropped.
+    if (auto context = std::exchange(m_context, nullptr)) {
+        context->abandon();
+        RunLoop::mainSingleton().dispatch([context = WTF::move(context)] { });
+    }
 }
 
 GraphicsContext& RemoteImageBufferSetProxy::context() LIFETIME_BOUND
