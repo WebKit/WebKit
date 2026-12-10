@@ -311,6 +311,8 @@ bool hasCapacityToUseLargeGigacage();
     v(Bool, breakOnThrow, false, Normal, nullptr) \
     \
     v(Unsigned, maximumOptimizationCandidateBytecodeCost, 100000, Normal, nullptr) \
+    v(Unsigned, minimumInstructionsSizeToScaleBaselineThresholdForLoops, 1000000, Normal, "Code blocks with at least this much bytecode that reach the Baseline JIT threshold at a loop back edge first wait for a size-scaled execution count, as at calls and returns."_s) \
+    v(Double, estimatedBaselineJITCodeBytesPerBytecodeByte, 7.0, Normal, "Baseline JIT code size per byte of bytecode, used to account for a deferred baseline compile in GC heuristics."_s) \
     \
     v(Unsigned, maximumFunctionForCallInlineCandidateBytecodeCostForDFG, 80, Normal, nullptr) \
     v(Unsigned, maximumFunctionForClosureCallInlineCandidateBytecodeCostForDFG, 80, Normal, nullptr) \
