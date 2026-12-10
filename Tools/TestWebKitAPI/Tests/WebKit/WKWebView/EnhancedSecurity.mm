@@ -1216,8 +1216,8 @@ TEST(EnhancedSecurity, ForceDisabledOverridesPlatformDefault)
 TEST(EnhancedSecurity, SystemAppsDefaultEnablesEnhancedSecurity)
 {
     RetainPtr webViewConfiguration = adoptNS([WKWebViewConfiguration new]);
+    [[webViewConfiguration processPool] _setIsSystemApplicationForTesting:YES];
     setFeatureEnabled(webViewConfiguration.get(), @"EnhancedSecurityEnabledByDefault", false);
-    enableEnhancedSecurityTestFeature(webViewConfiguration.get(), @"EnhancedSecurityEnabledByDefaultForSystemApps");
     RetainPtr webView = loadSimplePageForPlatformDefaultTest(webViewConfiguration.get());
 
     EXPECT_EQ(true, isEnhancedSecurityEnabled(webView.get()));
@@ -1225,9 +1225,33 @@ TEST(EnhancedSecurity, SystemAppsDefaultEnablesEnhancedSecurity)
     EXPECT_STREQ("security", [webView _webContentProcessVariantForFrame:nil].UTF8String);
 }
 
+TEST(EnhancedSecurity, SystemAppsDefaultRequiresPreference)
+{
+    RetainPtr webViewConfiguration = adoptNS([WKWebViewConfiguration new]);
+    [[webViewConfiguration processPool] _setIsSystemApplicationForTesting:YES];
+    setFeatureEnabled(webViewConfiguration.get(), @"EnhancedSecurityEnabledByDefault", false);
+    setFeatureEnabled(webViewConfiguration.get(), @"EnhancedSecurityEnabledByDefaultForSystemApps", false);
+    RetainPtr webView = loadSimplePageForPlatformDefaultTest(webViewConfiguration.get());
+
+    EXPECT_EQ(false, isEnhancedSecurityEnabled(webView.get()));
+    EXPECT_STREQ("standard", [webView _webContentProcessVariantForFrame:nil].UTF8String);
+}
+
+TEST(EnhancedSecurity, SystemAppsDefaultDoesNotApplyToTestRunner)
+{
+    RetainPtr webViewConfiguration = adoptNS([WKWebViewConfiguration new]);
+    setFeatureEnabled(webViewConfiguration.get(), @"EnhancedSecurityEnabledByDefault", false);
+    enableEnhancedSecurityTestFeature(webViewConfiguration.get(), @"EnhancedSecurityEnabledByDefaultForSystemApps");
+    RetainPtr webView = loadSimplePageForPlatformDefaultTest(webViewConfiguration.get());
+
+    EXPECT_EQ(false, isEnhancedSecurityEnabled(webView.get()));
+    EXPECT_STREQ("standard", [webView _webContentProcessVariantForFrame:nil].UTF8String);
+}
+
 TEST(EnhancedSecurity, SystemAppsDefaultOverridesSecurityRestrictionModeNone)
 {
     RetainPtr webViewConfiguration = adoptNS([WKWebViewConfiguration new]);
+    [[webViewConfiguration processPool] _setIsSystemApplicationForTesting:YES];
     setFeatureEnabled(webViewConfiguration.get(), @"EnhancedSecurityEnabledByDefault", false);
     enableEnhancedSecurityTestFeature(webViewConfiguration.get(), @"EnhancedSecurityEnabledByDefaultForSystemApps");
     webViewConfiguration.get().defaultWebpagePreferences.securityRestrictionMode = WKSecurityRestrictionModeNone;
@@ -1240,6 +1264,7 @@ TEST(EnhancedSecurity, SystemAppsDefaultOverridesSecurityRestrictionModeNone)
 TEST(EnhancedSecurity, SystemAppsDefaultOverridesNavigationSecurityRestrictionModeNone)
 {
     RetainPtr webViewConfiguration = adoptNS([WKWebViewConfiguration new]);
+    [[webViewConfiguration processPool] _setIsSystemApplicationForTesting:YES];
     setFeatureEnabled(webViewConfiguration.get(), @"EnhancedSecurityEnabledByDefault", false);
     enableEnhancedSecurityTestFeature(webViewConfiguration.get(), @"EnhancedSecurityEnabledByDefaultForSystemApps");
 
@@ -1267,6 +1292,7 @@ TEST(EnhancedSecurity, SystemAppsDefaultOverridesNavigationSecurityRestrictionMo
 TEST(EnhancedSecurity, LockdownModeTakesPrecedenceOverSystemAppsDefault)
 {
     RetainPtr webViewConfiguration = adoptNS([WKWebViewConfiguration new]);
+    [[webViewConfiguration processPool] _setIsSystemApplicationForTesting:YES];
     enableEnhancedSecurityTestFeature(webViewConfiguration.get(), @"EnhancedSecurityEnabledByDefaultForSystemApps");
     webViewConfiguration.get().defaultWebpagePreferences.lockdownModeEnabled = YES;
     RetainPtr webView = loadSimplePageForPlatformDefaultTest(webViewConfiguration.get());
@@ -1279,6 +1305,7 @@ TEST(EnhancedSecurity, LockdownModeTakesPrecedenceOverSystemAppsDefault)
 TEST(EnhancedSecurity, NavigationLockdownModeTakesPrecedenceOverSystemAppsDefault)
 {
     RetainPtr webViewConfiguration = adoptNS([WKWebViewConfiguration new]);
+    [[webViewConfiguration processPool] _setIsSystemApplicationForTesting:YES];
     enableEnhancedSecurityTestFeature(webViewConfiguration.get(), @"EnhancedSecurityEnabledByDefaultForSystemApps");
 
     RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:webViewConfiguration.get()]);
@@ -1308,6 +1335,7 @@ TEST(EnhancedSecurity, SystemLockdownModeTakesPrecedenceOverSystemAppsDefault)
     [WKProcessPool _setCaptivePortalModeEnabledGloballyForTesting:YES];
 
     RetainPtr webViewConfiguration = adoptNS([WKWebViewConfiguration new]);
+    [[webViewConfiguration processPool] _setIsSystemApplicationForTesting:YES];
     enableEnhancedSecurityTestFeature(webViewConfiguration.get(), @"EnhancedSecurityEnabledByDefaultForSystemApps");
     RetainPtr webView = loadSimplePageForPlatformDefaultTest(webViewConfiguration.get());
 
@@ -1332,6 +1360,7 @@ TEST(EnhancedSecurityPrecedence, NoneReadsBackAsLockdownUnderSystemLockdownMode)
 TEST(EnhancedSecurity, ForceDisabledOverridesSystemAppsDefault)
 {
     RetainPtr webViewConfiguration = adoptNS([WKWebViewConfiguration new]);
+    [[webViewConfiguration processPool] _setIsSystemApplicationForTesting:YES];
     enableEnhancedSecurityTestFeature(webViewConfiguration.get(), @"EnhancedSecurityEnabledByDefaultForSystemApps");
     enableEnhancedSecurityTestFeature(webViewConfiguration.get(), @"EnhancedSecurityForceDisabled");
     RetainPtr webView = loadSimplePageForPlatformDefaultTest(webViewConfiguration.get());
@@ -1343,6 +1372,7 @@ TEST(EnhancedSecurity, ForceDisabledOverridesSystemAppsDefault)
 TEST(EnhancedSecurity, OptOutEntitlementDisablesSystemAppsDefault)
 {
     RetainPtr webViewConfiguration = adoptNS([WKWebViewConfiguration new]);
+    [[webViewConfiguration processPool] _setIsSystemApplicationForTesting:YES];
     [[webViewConfiguration processPool] _setHasEnhancedSecurityDefaultOptOutEntitlementForTesting:YES];
     enableEnhancedSecurityTestFeature(webViewConfiguration.get(), @"EnhancedSecurityEnabledByDefaultForSystemApps");
     RetainPtr webView = loadSimplePageForPlatformDefaultTest(webViewConfiguration.get());
@@ -1369,6 +1399,7 @@ TEST(EnhancedSecurity, OptOutEntitlementDisablesPlatformDefault)
 TEST(EnhancedSecurity, OptOutEntitlementDisablesBothDefaults)
 {
     RetainPtr webViewConfiguration = adoptNS([WKWebViewConfiguration new]);
+    [[webViewConfiguration processPool] _setIsSystemApplicationForTesting:YES];
     [[webViewConfiguration processPool] _setHasEnhancedSecurityDefaultOptOutEntitlementForTesting:YES];
     enableEnhancedSecurityTestFeature(webViewConfiguration.get(), @"EnhancedSecurityEnabledByDefault");
     enableEnhancedSecurityTestFeature(webViewConfiguration.get(), @"EnhancedSecurityEnabledByDefaultForSystemApps");

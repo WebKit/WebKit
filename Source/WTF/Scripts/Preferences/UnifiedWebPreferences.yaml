@@ -2312,7 +2312,7 @@ EnhancedSecurityEnabledByDefaultForSystemApps:
   humanReadableDescription: "Enables Enhanced Security by default for WebViews that do not explicitly set it in Apple apps that ship with the OS, excluding web browsers"
   webKitLegacyExposed: false
   excludeFrom: [ WebCore ]
-  defaultValue: false
+  defaultValue: true
 
 EnhancedSecurityForceDisabled:
   type: bool

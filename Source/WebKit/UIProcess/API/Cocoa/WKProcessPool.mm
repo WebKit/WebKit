@@ -781,6 +781,11 @@ static WebKit::WebProcessPool::AXAuthenticationTestingMode toAXAuthenticationTes
     protect(*_processPool)->setHasEnhancedSecurityDefaultOptOutEntitlementForTesting(std::nullopt);
 }
 
+- (void)_setIsSystemApplicationForTesting:(BOOL)isSystemApp
+{
+    protect(*_processPool)->setIsSystemApplicationForTesting(isSystemApp);
+}
+
 - (void)_terminateAllWebContentProcesses
 {
     protect(*_processPool)->terminateAllWebContentProcesses(WebKit::ProcessTerminationReason::RequestedByClient);

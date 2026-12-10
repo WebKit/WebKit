@@ -557,6 +557,7 @@ public:
     static bool useSeparateServiceWorkerProcess() { return s_useSeparateServiceWorkerProcess; }
 
     void setHasEnhancedSecurityDefaultOptOutEntitlementForTesting(std::optional<bool>);
+    void setIsSystemApplicationForTesting(bool);
     bool shouldEnableEnhancedSecurityByDefault(const WebPreferences&) const;
 
     void addRemoteWorkerProcess(WebProcessProxy&);
@@ -1049,6 +1050,7 @@ private:
 
     static bool s_useSeparateServiceWorkerProcess;
     std::optional<bool> m_hasEnhancedSecurityDefaultOptOutEntitlementForTesting;
+    std::optional<bool> m_isSystemApplicationForTesting;
 
     HashSet<WebCore::RegistrableDomain> m_domainsWithUserInteraction;
     HashMap<TopFrameDomain, Vector<SubResourceDomain>> m_domainsWithCrossPageStorageAccessQuirk;

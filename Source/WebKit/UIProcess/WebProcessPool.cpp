@@ -3222,6 +3222,9 @@ bool WebProcessPool::shouldEnableEnhancedSecurityByDefault(const WebPreferences&
 void WebProcessPool::setHasEnhancedSecurityDefaultOptOutEntitlementForTesting(std::optional<bool>)
 {
 }
+void WebProcessPool::setIsSystemApplicationForTesting(bool)
+{
+}
 #endif
 
 #if PLATFORM(WIN) // FIXME: remove this line when this feature is enabled for playstation port.

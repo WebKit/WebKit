@@ -1372,6 +1372,13 @@ void WebProcessPool::setHasEnhancedSecurityDefaultOptOutEntitlementForTesting(st
     m_hasEnhancedSecurityDefaultOptOutEntitlementForTesting = hasEntitlement;
 }
 
+void WebProcessPool::setIsSystemApplicationForTesting(bool isSystemApp)
+{
+    if (!isRunningTest(retainPtr([[NSBundle mainBundle] bundleIdentifier]).get()))
+        return;
+    m_isSystemApplicationForTesting = isSystemApp;
+}
+
 static bool hasEnhancedSecurityDefaultOptOutEntitlement()
 {
     static bool hasEntitlement = WTF::processHasEntitlement("com.apple.private.security.webkit.disable-enhanced-security-default"_s);
@@ -1386,7 +1393,7 @@ bool WebProcessPool::shouldEnableEnhancedSecurityByDefault(const WebPreferences&
         return false;
     if (m_hasEnhancedSecurityDefaultOptOutEntitlementForTesting ? *m_hasEnhancedSecurityDefaultOptOutEntitlementForTesting : hasEnhancedSecurityDefaultOptOutEntitlement())
         return false;
-    return platformDefault || (isSystemApplicationOrRunningTest() && !isSafariOrWebApp());
+    return platformDefault || (m_isSystemApplicationForTesting.value_or(isSystemApplication()) && !isSafariOrWebApp());
 }
 
 #if PLATFORM(IOS_FAMILY)

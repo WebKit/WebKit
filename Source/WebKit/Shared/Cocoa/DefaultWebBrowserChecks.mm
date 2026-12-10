@@ -317,13 +317,13 @@ bool isFullWebBrowserOrRunningTest()
     return isFullWebBrowserOrRunningTest(applicationBundleIdentifier());
 }
 
-bool isSystemApplicationOrRunningTest()
+bool isSystemApplication()
 {
     ASSERT(!isInWebKitChildProcess());
 
-    static bool staticIsSystemApplicationOrRunningTest = isRunningTest(retainPtr([[NSBundle mainBundle] bundleIdentifier]).get())
-        || (WTF::CocoaApplication::isAppleApplication() && currentProcessIsPlatformBinary());
-    return staticIsSystemApplicationOrRunningTest;
+    static bool staticIsSystemApplication = !isRunningTest(retainPtr([[NSBundle mainBundle] bundleIdentifier]).get())
+        && WTF::CocoaApplication::isAppleApplication() && currentProcessIsPlatformBinary();
+    return staticIsSystemApplication;
 }
 
 } // namespace WebKit
