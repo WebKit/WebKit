@@ -1,0 +1,52 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+<script src="../resources/accessibility-helper.js"></script>
+<script src="../resources/js-test.js"></script>
+</head>
+<body>
+
+<div id="owner1" role="list" aria-owns="item"></div>
+<div id="owner2" role="list"></div>
+<div id="dom-parent" role="list">
+    <div id="item" role="listitem">Item</div>
+</div>
+
+<script>
+var output = "This test ensures the accessibility parent of an aria-owned element is correct as its owner changes.\n\n";
+
+var owner1, owner2, domParent, item;
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+
+    owner1 = accessibilityController.accessibleElementById("owner1");
+    owner2 = accessibilityController.accessibleElementById("owner2");
+    domParent = accessibilityController.accessibleElementById("dom-parent");
+    item = accessibilityController.accessibleElementById("item");
+
+    output += expect("item.parentElement().isEqual(owner1)", "true");
+    output += expect("owner1.childrenCount", "1");
+    output += expect("domParent.childrenCount", "0");
+
+    setTimeout(async function() {
+        output += "\nMoving ownership from #owner1 to #owner2.\n";
+        document.getElementById("owner1").removeAttribute("aria-owns");
+        document.getElementById("owner2").setAttribute("aria-owns", "item");
+        output += await expectAsync("item.parentElement().isEqual(owner2)", "true");
+        output += await expectAsync("owner2.childrenCount", "1");
+        output += await expectAsync("owner1.childrenCount", "0");
+        output += expect("domParent.childrenCount", "0");
+
+        output += "\nRemoving aria-owns from #owner2.\n";
+        document.getElementById("owner2").removeAttribute("aria-owns");
+        output += await expectAsync("item.parentElement().isEqual(domParent)", "true");
+        output += await expectAsync("domParent.childrenCount", "1");
+        output += await expectAsync("owner2.childrenCount", "0");
+
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>

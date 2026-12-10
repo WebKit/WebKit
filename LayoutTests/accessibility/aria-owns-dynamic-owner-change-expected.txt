@@ -1,0 +1,21 @@
+This test ensures the accessibility parent of an aria-owned element is correct as its owner changes.
+
+PASS: item.parentElement().isEqual(owner1) === true
+PASS: owner1.childrenCount === 1
+PASS: domParent.childrenCount === 0
+
+Moving ownership from #owner1 to #owner2.
+PASS: item.parentElement().isEqual(owner2) === true
+PASS: owner2.childrenCount === 1
+PASS: owner1.childrenCount === 0
+PASS: domParent.childrenCount === 0
+
+Removing aria-owns from #owner2.
+PASS: item.parentElement().isEqual(domParent) === true
+PASS: domParent.childrenCount === 1
+PASS: owner2.childrenCount === 0
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Item

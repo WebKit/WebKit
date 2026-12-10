@@ -7806,7 +7806,9 @@ bool AXObjectCache::addRelation(AccessibilityObject* origin, AccessibilityObject
     if (!validRelation(origin, target, relation))
         return false;
 
-    if (relationCausesCycle(origin, target, relation))
+    // The symmetric relation (e.g. OwnedBy for OwnerFor) walks the same parent chain the original relation just verified,
+    // and adding the original relation can't change that chain without creating a cycle, so don't walk it twice.
+    if (addSymmetricRelation == AddSymmetricRelation::Yes && relationCausesCycle(origin, target, relation))
         return false;
 
     if (relation == AXRelation::OwnerFor) {
@@ -7840,12 +7842,14 @@ bool AXObjectCache::addRelation(AccessibilityObject* origin, AccessibilityObject
 
     if (relation == AXRelation::OwnerFor) {
         m_hasAriaOwnsRelations = true;
-        // First find and clear the old owner.
-        for (auto oldOwnerIterator = m_relations.begin(); oldOwnerIterator != m_relations.end(); ++oldOwnerIterator) {
-            if (oldOwnerIterator->key == originID)
-                continue;
-
-            removeRelationByID(oldOwnerIterator->key, targetID, AXRelation::OwnerFor);
+        // First find and clear the old owner. Every OwnerFor relation is paired with a symmetric OwnedBy relation on its
+        // target, and this new owner's OwnedBy relation hasn't been added yet, so the target's OwnedBy set names the old owner.
+        // Look it up directly rather than scanning every relation, which is quadratic when building long aria-owns chains.
+        if (std::optional oldOwnerIDs = relatedObjectIDsFor(*target, AXRelation::OwnedBy, UpdateRelations::No)) {
+            for (AXID oldOwnerID : *oldOwnerIDs) {
+                if (oldOwnerID != originID)
+                    removeRelationByID(oldOwnerID, targetID, AXRelation::OwnerFor);
+            }
         }
 
         childrenChanged(origin);
@@ -7918,13 +7922,22 @@ bool AXObjectCache::removeRelation(Element& origin, AXRelation relation)
     }
 
     if (removedRelation && relation == AXRelation::OwnerFor) {
+        auto notifyNaturalParent = [this](AccessibilityObject& object) {
+            RefPtr node = object.node();
+            if (RefPtr parentNode = node ? composedParentIgnoringDocumentFragments(*node) : nullptr)
+                childrenChanged(protect(get(*parentNode)));
+            else if (CheckedPtr renderer = object.renderer())
+                childrenChanged(protect(get(protect(renderer->parent()))));
+        };
+
         childrenChanged(object.get());
         // We also need to notify the object's natural parent it has changed children.
-        RefPtr node = object->node();
-        if (RefPtr parentNode = node ? composedParentIgnoringDocumentFragments(*node) : nullptr)
-            childrenChanged(protect(get(*parentNode)));
-        else if (CheckedPtr renderer = object->renderer())
-            childrenChanged(protect(get(protect(renderer->parent()))));
+        notifyNaturalParent(*object);
+        // The formerly owned objects return to their natural parents, so those need to update their children too.
+        for (AXID targetID : targetIDs) {
+            if (RefPtr target = objectForID(targetID))
+                notifyNaturalParent(*target);
+        }
     }
 
     return removedRelation;
@@ -8436,6 +8449,22 @@ std::optional<OrderedHashSet<AXID>> AXObjectCache::relatedObjectIDsFor(const AXC
     if (targetsIterator == relationsIterator->value.end())
         return std::nullopt;
     return targetsIterator->value;
+}
+
+AccessibilityObject* AXObjectCache::ownerForObject(const AXCoreObject& object)
+{
+    updateRelationsIfNeeded();
+
+    auto relationsIterator = m_relations.find(object.objectID());
+    if (relationsIterator == m_relations.end())
+        return nullptr;
+
+    auto ownersIterator = relationsIterator->value.find(std::to_underlying(AXRelation::OwnedBy));
+    if (ownersIterator == relationsIterator->value.end() || ownersIterator->value.isEmpty())
+        return nullptr;
+
+    AX_ASSERT(ownersIterator->value.size() == 1);
+    return objectForID(ownersIterator->value.first());
 }
 
 #if PLATFORM(COCOA)
