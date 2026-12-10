@@ -38,6 +38,7 @@
 #import "WebPageProxy.h"
 #import <Foundation/Foundation.h>
 #import <wtf/WeakObjCPtr.h>
+#import <wtf/cocoa/SpanCocoa.h>
 
 class DownloadClient final : public API::DownloadClient {
 public:
