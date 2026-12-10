@@ -426,6 +426,9 @@ private:
     template<typename, typename, typename, typename> friend class WeakHashMapIteratorBase;
 };
 
+template<typename KeyType, typename ValueType, typename WeakPtrImplType>
+size_t containerSize(const WeakHashMap<KeyType, ValueType, WeakPtrImplType>& container) { return container.computeSize(); }
+
 } // namespace WTF
 
 using WTF::WeakHashMap;

@@ -166,10 +166,9 @@ void AnimationTrigger::removeAnimation(WebAnimation& animation)
 
 Vector<Ref<WebAnimation>> AnimationTrigger::animations() const
 {
-    Vector<Ref<WebAnimation>> animations;
-    for (auto [animation, state] : m_animations)
-        animations.append(animation);
-    return animations;
+    return WTF::map(m_animations, [](auto&& entry) -> Ref<WebAnimation> {
+        return entry.key;
+    });
 }
 
 void AnimationTrigger::update()
