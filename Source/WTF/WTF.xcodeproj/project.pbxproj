@@ -348,6 +348,7 @@
 		DD3DC87227A4BF8E007E5B61 /* OSObjectPtr.h in Headers */ = {isa = PBXBuildFile; fileRef = 7CBBA07319BB7FDC00BBF025 /* OSObjectPtr.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DD3DC87327A4BF8E007E5B61 /* ThreadGroup.h in Headers */ = {isa = PBXBuildFile; fileRef = E311FB161F0A568B003C08DE /* ThreadGroup.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DD3DC87427A4BF8E007E5B61 /* TypeCasts.h in Headers */ = {isa = PBXBuildFile; fileRef = 83FBA93119DF459700F30ADB /* TypeCasts.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		5F55383A60DADFAA3FECCE10 /* TypeSwitch.h in Headers */ = {isa = PBXBuildFile; fileRef = 3A8A91C0CDC0068F0ACD17DC /* TypeSwitch.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DD3DC87527A4BF8E007E5B61 /* Scope.h in Headers */ = {isa = PBXBuildFile; fileRef = 1A3524AA1D63A2FF0031729B /* Scope.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DD3DC87627A4BF8E007E5B61 /* TriState.h in Headers */ = {isa = PBXBuildFile; fileRef = 149EF16216BBFE0D000A4331 /* TriState.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DD3DC87727A4BF8E007E5B61 /* Spectrum.h in Headers */ = {isa = PBXBuildFile; fileRef = A8A4730D151A825B004123FF /* Spectrum.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -1580,6 +1581,7 @@
 		83ABB3C020B3823200BA3306 /* WeakObjCPtr.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = WeakObjCPtr.h; sourceTree = "<group>"; };
 		83F2BADE1CF9524E003E99C3 /* Function.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = Function.h; sourceTree = "<group>"; };
 		83FBA93119DF459700F30ADB /* TypeCasts.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = TypeCasts.h; sourceTree = "<group>"; };
+		3A8A91C0CDC0068F0ACD17DC /* TypeSwitch.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TypeSwitch.h; sourceTree = "<group>"; };
 		84A379B17A085B661F9584D0 /* ListFormatterICU.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = ListFormatterICU.cpp; sourceTree = "<group>"; };
 		862A8D32278DE74A0014120C /* SignedPtr.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = SignedPtr.h; sourceTree = "<group>"; };
 		86F46F5F1A2840EE00CCBF22 /* RefCounter.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = RefCounter.h; sourceTree = "<group>"; };
@@ -2916,6 +2918,7 @@
 				2D1F2F462498F73300C63A83 /* TranslatedProcess.h */,
 				149EF16216BBFE0D000A4331 /* TriState.h */,
 				83FBA93119DF459700F30ADB /* TypeCasts.h */,
+				3A8A91C0CDC0068F0ACD17DC /* TypeSwitch.h */,
 				5164042E2AB1D4DD0042B1C3 /* TypeTraits.h */,
 				FE03831B2ABC04F700A576A2 /* TZoneMalloc.h */,
 				FE03831A2ABC04F700A576A2 /* TZoneMallocInlines.h */,
@@ -4096,6 +4099,7 @@
 				DDF3070C27C086CC006A526F /* TypeCastsCF.h in Headers */,
 				DDF306FD27C086CC006A526F /* TypeCastsCocoa.h in Headers */,
 				449EEC7E2D93788B008E7C80 /* TypeCastsOSObject.h in Headers */,
+				5F55383A60DADFAA3FECCE10 /* TypeSwitch.h in Headers */,
 				5164042F2AB1D4DD0042B1C3 /* TypeTraits.h in Headers */,
 				FE03831D2ABC04F700A576A2 /* TZoneMalloc.h in Headers */,
 				FE03831C2ABC04F700A576A2 /* TZoneMallocInlines.h in Headers */,

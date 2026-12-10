@@ -1545,6 +1545,7 @@
 				WTF/ThreadMessages.cpp,
 				WTF/Time.cpp,
 				WTF/TruncateFloat.cpp,
+				WTF/TypeSwitch.cpp,
 				WTF/UniqueArray.cpp,
 				WTF/UniqueRef.cpp,
 				WTF/UniqueRefVector.cpp,

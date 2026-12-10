@@ -241,7 +241,8 @@ public:
         LegacySVGResourceRadialGradient,
         LegacySVGRoot,
         LegacySVGTransformableContainer,
-        LegacySVGViewportContainer
+        LegacySVGViewportContainer,
+        HighestEnumValue = LegacySVGViewportContainer,
     };
 
     enum class TypeFlag : uint8_t {
@@ -1572,6 +1573,13 @@ SWIFT_UNSAFE inline void decrementCheckedPtrCountOnRenderObject(WebCore::RenderO
 {
     renderer->decrementCheckedPtrCount();
 }
+
+namespace WTF {
+
+// Defined in RenderObjectTypeSwitch.h
+template<std::derived_from<WebCore::RenderObject> T> struct TypeSwitchTagTraits<T>;
+
+} // namespace WTF
 
 #define SPECIALIZE_TYPE_TRAITS_RENDER_OBJECT(ToValueTypeName, predicate) \
 SPECIALIZE_TYPE_TRAITS_BEGIN(WebCore::ToValueTypeName) \
