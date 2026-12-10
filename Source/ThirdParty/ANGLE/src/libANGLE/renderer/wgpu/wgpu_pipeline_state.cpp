@@ -407,34 +407,38 @@ angle::Result RenderPipelineDesc::createPipeline(ContextWgpu *context,
     // The samples past the 8 that the mask keeps are covered, though the pipelines have at most 4.
     pipelineDesc.multisample.mask = 0xFFFFFF00u | mCoverageMask;
 
-    size_t attribCount = 0;
+    // The context binds the data of the attribute N to the vertex buffer slot N, so the layout N
+    // describes the attribute N. The layouts of the attributes that the pipeline does not have are
+    // empty: no attributes and step mode undefined.
+    size_t vertexBufferCount = 0;
     gl::AttribArray<WGPUVertexBufferLayout> vertexBuffers;
     gl::AttribArray<WGPUVertexAttribute> vertexAttribs;
 
-    for (PackedVertexAttribute packedAttrib : mVertexAttributes)
+    for (size_t attribIndex = 0; attribIndex < mVertexAttributes.size(); ++attribIndex)
     {
+        const PackedVertexAttribute &packedAttrib = mVertexAttributes[attribIndex];
+        WGPUVertexBufferLayout &newBufferLayout   = vertexBuffers[attribIndex];
+        newBufferLayout                           = WGPU_VERTEX_BUFFER_LAYOUT_INIT;
         if (!packedAttrib.enabled)
         {
             continue;
         }
 
-        WGPUVertexAttribute &newAttribute   = vertexAttribs[attribCount];
-        newAttribute                        = WGPU_VERTEX_ATTRIBUTE_INIT;
-        newAttribute.format                 = static_cast<WGPUVertexFormat>(packedAttrib.format);
-        newAttribute.offset                 = packedAttrib.offset;
-        newAttribute.shaderLocation         = packedAttrib.shaderLocation;
+        WGPUVertexAttribute &newAttribute = vertexAttribs[attribIndex];
+        newAttribute                      = WGPU_VERTEX_ATTRIBUTE_INIT;
+        newAttribute.format               = static_cast<WGPUVertexFormat>(packedAttrib.format);
+        newAttribute.offset               = packedAttrib.offset;
+        newAttribute.shaderLocation       = packedAttrib.shaderLocation;
 
-        WGPUVertexBufferLayout &newBufferLayout   = vertexBuffers[attribCount];
-        newBufferLayout                           = WGPU_VERTEX_BUFFER_LAYOUT_INIT;
-        newBufferLayout.arrayStride               = packedAttrib.stride;
-        newBufferLayout.stepMode                  = WGPUVertexStepMode_Undefined;
-        newBufferLayout.attributeCount            = 1;
-        newBufferLayout.attributes                = &newAttribute;
+        newBufferLayout.arrayStride    = packedAttrib.stride;
+        newBufferLayout.stepMode       = WGPUVertexStepMode_Vertex;
+        newBufferLayout.attributeCount = 1;
+        newBufferLayout.attributes     = &newAttribute;
 
-        attribCount++;
+        vertexBufferCount = attribIndex + 1;
     }
 
-    pipelineDesc.vertex.bufferCount = attribCount;
+    pipelineDesc.vertex.bufferCount = vertexBufferCount;
     pipelineDesc.vertex.buffers     = vertexBuffers.data();
 
     WGPUFragmentState fragmentState = WGPU_FRAGMENT_STATE_INIT;

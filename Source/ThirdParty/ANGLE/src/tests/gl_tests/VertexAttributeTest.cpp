@@ -4138,6 +4138,63 @@ void main()
     }
 }
 
+// Tests that each draw call reads the current value that a disabled attribute has when the draw
+// call is made, also when the draw calls are in the same render pass, and that the disabled
+// attribute can have a lower location than an enabled one.
+TEST_P(VertexAttributeTest, DisabledAttribCurrentValueChangesBetweenDraws)
+{
+    constexpr char kVS[] = R"(attribute vec2 position;
+attribute vec4 color;
+varying vec4 v_color;
+void main()
+{
+    v_color = color;
+    gl_Position = vec4(position, 0, 1);
+})";
+
+    constexpr char kFS[] = R"(varying mediump vec4 v_color;
+void main()
+{
+    gl_FragColor = v_color;
+})";
+
+    constexpr GLuint kColorLocation    = 0;
+    constexpr GLuint kPositionLocation = 1;
+    GLuint program                     = CompileProgram(kVS, kFS, [&](GLuint program) {
+        glBindAttribLocation(program, kColorLocation, "color");
+        glBindAttribLocation(program, kPositionLocation, "position");
+    });
+    ASSERT_NE(0u, program);
+    glUseProgram(program);
+
+    // The left half and the right half of the window.
+    constexpr std::array<GLfloat, 24> kPositions = {
+        -1, -1, 0, -1, -1, 1, -1, 1, 0, -1, 0, 1, 0, -1, 1, -1, 0, 1, 0, 1, 1, -1, 1, 1,
+    };
+    GLBuffer positionBuffer;
+    glBindBuffer(GL_ARRAY_BUFFER, positionBuffer);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(kPositions), kPositions.data(), GL_STATIC_DRAW);
+    glVertexAttribPointer(kPositionLocation, 2, GL_FLOAT, GL_FALSE, 0, nullptr);
+    glEnableVertexAttribArray(kPositionLocation);
+    glDisableVertexAttribArray(kColorLocation);
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+
+    glClearColor(0, 0, 0, 0);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glVertexAttrib4f(kColorLocation, 0, 1, 0, 1);
+    glDrawArrays(GL_TRIANGLES, 0, 6);
+    glVertexAttrib4f(kColorLocation, 0, 0, 1, 1);
+    glDrawArrays(GL_TRIANGLES, 6, 6);
+    ASSERT_GL_NO_ERROR();
+
+    const int halfWidth = getWindowWidth() / 2;
+    EXPECT_PIXEL_RECT_EQ(0, 0, halfWidth, getWindowHeight(), GLColor::green);
+    EXPECT_PIXEL_RECT_EQ(halfWidth, 0, getWindowWidth() - halfWidth, getWindowHeight(),
+                         GLColor::blue);
+
+    glDeleteProgram(program);
+}
+
 // Test that even inactive attributes are taken into account when checking for aliasing in case the
 // shader version is >= 3.00. GLSL ES 3.00.6 section 12.46.
 TEST_P(VertexAttributeTestES3, InactiveAttributeAliasing)
@@ -7163,6 +7220,68 @@ void main()
     glDrawArrays(GL_TRIANGLES, 0, 6);
     ASSERT_GL_NO_ERROR();
     EXPECT_PIXEL_RECT_EQ(0, 0, getWindowWidth(), getWindowHeight(), GLColor::green);
+}
+
+// Tests that disabled ivec4 and uvec4 attributes read the current values set with
+// glVertexAttribI4i and glVertexAttribI4ui when each draw call is made, also when the draw calls
+// are in the same render pass.
+TEST_P(IntegerVertexAttributeTest, DisabledAttribsReadCurrentValues)
+{
+    constexpr char kVS[] = R"(#version 300 es
+layout(location = 0) in ivec4 a_int4;
+layout(location = 1) in uvec4 a_uint4;
+layout(location = 2) in vec2 a_position;
+out vec4 v_color;
+void main()
+{
+    gl_Position = vec4(a_position, 0.0, 1.0);
+    if (a_int4 == ivec4(-1, 2, -3, 400000) && a_uint4 == uvec4(5u, 6u, 7u, 0x80000000u))
+        v_color = vec4(0.0, 1.0, 0.0, 1.0);
+    else if (a_int4 == ivec4(8, -9, 10, -11) && a_uint4 == uvec4(0xFFFFFFFFu, 0u, 1u, 2u))
+        v_color = vec4(0.0, 0.0, 1.0, 1.0);
+    else
+        v_color = vec4(1.0, 0.0, 0.0, 1.0);
+})";
+
+    constexpr char kFS[] = R"(#version 300 es
+precision mediump float;
+in vec4 v_color;
+out vec4 color;
+void main()
+{
+    color = v_color;
+})";
+
+    ANGLE_GL_PROGRAM(program, kVS, kFS);
+    glUseProgram(program);
+
+    // The left half and the right half of the window.
+    constexpr std::array<GLfloat, 24> kPositions = {
+        -1, -1, 0, -1, -1, 1, -1, 1, 0, -1, 0, 1, 0, -1, 1, -1, 0, 1, 0, 1, 1, -1, 1, 1,
+    };
+    constexpr GLuint kPositionLocation = 2;
+    GLBuffer positionBuffer;
+    glBindBuffer(GL_ARRAY_BUFFER, positionBuffer);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(kPositions), kPositions.data(), GL_STATIC_DRAW);
+    glVertexAttribPointer(kPositionLocation, 2, GL_FLOAT, GL_FALSE, 0, nullptr);
+    glEnableVertexAttribArray(kPositionLocation);
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+    ASSERT_GL_NO_ERROR();
+
+    glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glVertexAttribI4i(0, -1, 2, -3, 400000);
+    glVertexAttribI4ui(1, 5, 6, 7, 0x80000000u);
+    glDrawArrays(GL_TRIANGLES, 0, 6);
+    glVertexAttribI4i(0, 8, -9, 10, -11);
+    glVertexAttribI4ui(1, 0xFFFFFFFFu, 0, 1, 2);
+    glDrawArrays(GL_TRIANGLES, 6, 6);
+    ASSERT_GL_NO_ERROR();
+
+    const int halfWidth = getWindowWidth() / 2;
+    EXPECT_PIXEL_RECT_EQ(0, 0, halfWidth, getWindowHeight(), GLColor::green);
+    EXPECT_PIXEL_RECT_EQ(halfWidth, 0, getWindowWidth() - halfWidth, getWindowHeight(),
+                         GLColor::blue);
 }
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(IntegerVertexAttributeTest);

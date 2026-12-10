@@ -2715,11 +2715,6 @@
 389145696 WGPU : MipmapTestES3.ResizeBaseMipTo1x1ThenDelete/* = SKIP
 // The WebGPU backend does not support depth ranges with near > far yet.
 0 WGPU : ViewportTest.ReversedDepthRangeAfterViewportAndFramebufferChanges/* = SKIP
-// The WebGPU backend cannot draw when a vertex shader input has a disabled vertex attribute array:
-// "Vertex descriptor passed zero buffers for stage_in but shader requires buffers for stage_in".
-42266907 WGPU : OcclusionQueriesTest.ExcessiveNumberOfQueries/* = SKIP
-42266907 WGPU : OcclusionQueriesTestES3.OcclusionQueryDeleteAfterFailedBeginNoUAF/* = SKIP
-42266907 WGPU : OcclusionQueriesTestES3.QuerySpansRenderPassBreak/* = SKIP
 // The WebGPU backend does not implement uniform blocks.
 42266907 WGPU : BufferUpdateOrderTestES3.UniformBuffer*/* = SKIP
 // The WebGPU backend does not implement glCopyBufferSubData.
@@ -2730,15 +2725,8 @@
 42266907 WGPU : AttributeLayoutBufferIndexed.Test/* = SKIP
 42266907 WGPU : AttributeLayoutMemoryIndexed.Test/* = SKIP
 42266907 WGPU : AttributeLayoutNonIndexed.Test/* = SKIP
-42266907 WGPU : BindUniformLocationTest.Compositor/* = SKIP
 42266907 WGPU : BlitFramebufferANGLETest.BlitWithMissingAttachments/* = SKIP
-// The depth resolve tests read the depth with the current value of a disabled vertex attribute,
-// which the WebGPU backend doesn't implement: ContextWgpu ignores DIRTY_BIT_CURRENT_VALUES.
-42266907 WGPU : MultisampleResolveTest.ResolveD24S8Samples/* = SKIP
-42266907 WGPU : MultisampleResolveTest.ResolveD32FSamples/* = SKIP
-42266907 WGPU : MultisampleResolveTest.ResolveD24Samples/* = SKIP
-42266907 WGPU : MultisampleResolveTest.ResolveD16Samples/* = SKIP
-// The same, and GL_DEPTH32F_STENCIL8 has no WebGPU format in the backend.
+// GL_DEPTH32F_STENCIL8 has no WebGPU format in the backend.
 42266907 WGPU : MultisampleResolveTest.ResolveD32FS8F4Samples/* = SKIP
 // WebGPU draws points of one pixel, whatever gl_PointSize is.
 42266907 WGPU : MultisampleTest.Point/* = SKIP
@@ -2748,7 +2736,6 @@
 42266907 WGPU : BlitFramebufferTest.BlitSmallColorLargeDepthAttachments/* = SKIP
 42266907 WGPU : BlitFramebufferTest.Blit3DTo2DArray/* = SKIP
 42266907 WGPU : BlitFramebufferTest.Blit2DArrayTo3D/* = SKIP
-42266907 WGPU : DebugMarkerTest.Rendering/* = SKIP
 42266907 WGPU : DepthStencilFormatsTest.DepthBuffer16/* = SKIP
 42266907 WGPU : DepthStencilTest.StencilOnlyEmulatedWithPacked/* = SKIP
 42266907 WGPU : DeviceCapabilitiesTest.ExtensionsOfKnownDevice/* = SKIP
@@ -2955,9 +2942,6 @@
 42266907 WGPU : SixteenBppTextureTest.RGBA5551Validation/* = SKIP
 42266907 WGPU : StateChangeRenderTest.DepthRangeUpdates/* = SKIP
 42266907 WGPU : StateChangeRenderTest.RecreateTexture/* = SKIP
-42266907 WGPU : StateChangeTest.DisablingBufferedVertexAttribute/* = SKIP
-42266907 WGPU : StateChangeTest.MultiContextVertexAttribute/* = SKIP
-42266907 WGPU : StateChangeTest.SetCurrentAttribute/* = SKIP
 // The WGSL translator doesn't translate max() of a vector and a scalar.
 42267100 WGPU : StateChangeTestES3.VertexStride/* = SKIP
 // The WGSL translator doesn't translate unnamed uniform blocks.
@@ -2986,8 +2970,6 @@
 // The WebGPU backend draws nothing with GL_UNSIGNED_BYTE indices and primitive restart after the
 // indices change.
 42266907 WGPU : StateChangeTestES3.PrimitiveRestartWithUnsignedBytes*/* = SKIP
-// The WebGPU backend doesn't implement the current values of disabled vertex attributes.
-42266907 WGPU : StateChangeTestES3.VertexArrayObjectAndDisabledAttributes/* = SKIP
 42266907 WGPU : Texture2DTestWithDrawScale.MipmapsTwice/* = SKIP
 42266907 WGPU : TextureCubeTest.CubeMapFBOScissoredClear/* = SKIP
 42266907 WGPU : TextureLimitsTest.MaxCombinedTextures/* = SKIP
@@ -2997,24 +2979,15 @@
 42266907 WGPU : VertexAttributeCachingTest.BufferMulticachingWithOneUnchangedAttrib/* = SKIP
 42266907 WGPU : VertexAttributeTest.AliasingVectorAttribLocations/* = SKIP
 42266907 WGPU : VertexAttributeTest.AliasingVectorAttribLocationsDifferingPrecisions/* = SKIP
-42266907 WGPU : VertexAttributeTest.DisabledAttribArrays/* = SKIP
-42266907 WGPU : VertexAttributeTest.DisabledAttribUpdates/* = SKIP
 42266907 WGPU : VertexAttributeTest.DrawArraysWithAlignedAndUnalignedBufferOffset/* = SKIP
 42266907 WGPU : VertexAttributeTest.DrawArraysWithOverlapBufferSubData/* = SKIP
 42266907 WGPU : VertexAttributeTest.DrawArraysWithUnalignedBufferOffset/* = SKIP
-42266907 WGPU : VertexAttributeTest.MaxAttribs/* = SKIP
-42266907 WGPU : VertexAttributeTest.MixedMatrixSources/* = SKIP
 42266907 WGPU : VertexAttributeTest.MixedUsingBufferAndClientMemoryPointer/* = SKIP
 42266907 WGPU : VertexAttributeTest.NegativeUsingDifferentFormatAndSameBuffer/* = SKIP
 42266907 WGPU : VertexAttributeTest.NegativeUsingDifferentFormatAndSameClientMemoryPointer/* = SKIP
 42266907 WGPU : VertexAttributeTest.ShortNormalized/* = SKIP
-42266907 WGPU : VertexAttributeTest.SimpleBindAttribLocation/* = SKIP
-42266907 WGPU : VertexAttributeTest.UnusedVertexAttribWorks/* = SKIP
 42266907 WGPU : VertexAttributeTest.UsingDifferentFormatAndSameBuffer/* = SKIP
 42266907 WGPU : VertexAttributeTest.UsingDifferentFormatAndSameClientMemoryPointer/* = SKIP
-42266907 WGPU : VertexAttributeTest.VertexFormatConversionOfNonExistingAttribute/* = SKIP
-// Draws with a disabled vertex attribute array, whose current value is unimplemented.
-42266907 WGPU : ViewportTest.Overflow/* = SKIP
 42266907 AST WGPU : WebGLGLSLTest.MaxVaryingVec4PlusPointCoord/* = SKIP
 42266907 AST WGPU : WebGLGLSLTest.MaxPlusOneVaryingVec3Array/* = SKIP
 42266907 AST WGPU : WebGLGLSLTest.MaxVaryingVec3ArrayAndMaxPlusOneFloatArray/* = SKIP

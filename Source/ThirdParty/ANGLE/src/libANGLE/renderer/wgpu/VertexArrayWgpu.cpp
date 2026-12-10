@@ -232,9 +232,14 @@ angle::Result VertexArrayWgpu::syncState(const gl::Context *context,
         }
     }
 
+    if (syncedAttributes.any())
+    {
+        // The context combines the attributes with the active attributes of the program and the
+        // current values of the disabled ones.
+        contextWgpu->invalidateVertexInputs();
+    }
     for (size_t syncedAttribIndex : syncedAttributes)
     {
-        contextWgpu->setVertexAttribute(syncedAttribIndex, mCurrentAttribs[syncedAttribIndex]);
         contextWgpu->invalidateVertexBuffer(syncedAttribIndex);
     }
     return angle::Result::Continue;

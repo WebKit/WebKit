@@ -50,6 +50,12 @@ class VertexArrayWgpu : public VertexArrayImpl
                             gl::VertexArray::DirtyAttribBitsArray *attribBits,
                             gl::VertexArray::DirtyBindingBitsArray *bindingBits) override;
 
+    // The attribute and the buffer of an enabled vertex attribute array. A disabled array has an
+    // attribute with enabled == 0 and no buffer.
+    const webgpu::PackedVertexAttribute &getVertexAttribute(size_t attribIndex) const
+    {
+        return mCurrentAttribs[attribIndex];
+    }
     const VertexBufferWithOffset &getVertexBuffer(size_t slot) const
     {
         return mCurrentArrayBuffers[slot];

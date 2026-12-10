@@ -316,14 +316,6 @@ void ContextWgpu::updatePipelineMultisampleCoverage()
     }
 }
 
-void ContextWgpu::setVertexAttribute(size_t attribIndex, webgpu::PackedVertexAttribute newAttrib)
-{
-    if (mRenderPipelineDesc.setVertexAttribute(attribIndex, newAttrib))
-    {
-        invalidateCurrentRenderPipeline();
-    }
-}
-
 void ContextWgpu::invalidateVertexBuffer(size_t slot)
 {
     if (mCurrentRenderPipelineAllAttributes[slot])
@@ -1031,7 +1023,9 @@ angle::Result ContextWgpu::syncState(const gl::Context *context,
             case gl::state::DIRTY_BIT_RENDERBUFFER_BINDING:
                 break;
             case gl::state::DIRTY_BIT_VERTEX_ARRAY_BINDING:
-                invalidateCurrentRenderPipeline();
+                invalidateVertexInputs();
+                invalidateVertexBuffers();
+                invalidateIndexBuffer();
                 break;
             case gl::state::DIRTY_BIT_DRAW_INDIRECT_BUFFER_BINDING:
                 break;
@@ -1041,6 +1035,7 @@ angle::Result ContextWgpu::syncState(const gl::Context *context,
             case gl::state::DIRTY_BIT_PROGRAM_EXECUTABLE:
                 updatePipelineColorMasks();
                 invalidateCurrentRenderPipeline();
+                invalidateVertexInputs();
                 iter.setLaterBit(gl::state::DIRTY_BIT_TEXTURE_BINDINGS);
                 break;
             case gl::state::DIRTY_BIT_SAMPLER_BINDINGS:
@@ -1067,7 +1062,15 @@ angle::Result ContextWgpu::syncState(const gl::Context *context,
             case gl::state::DIRTY_BIT_FRAMEBUFFER_SRGB_WRITE_CONTROL_MODE:
                 break;
             case gl::state::DIRTY_BIT_CURRENT_VALUES:
+            {
+                const gl::AttributesMask changedValues = glState.getAndResetDirtyCurrentValues();
+                mDirtyDefaultAttribValues |= changedValues;
+                if ((changedValues & mDefaultAttribs).any())
+                {
+                    invalidateVertexInputs();
+                }
                 break;
+            }
             case gl::state::DIRTY_BIT_PROVOKING_VERTEX:
                 break;
             case gl::state::DIRTY_BIT_SAMPLE_SHADING:
@@ -1480,6 +1483,11 @@ angle::Result ContextWgpu::setupDraw(const gl::Context *context,
         mDirtyBits.set(DIRTY_BIT_BIND_GROUPS);
     }
 
+    if (mVertexInputsDirty)
+    {
+        ANGLE_TRY(updateVertexInputs());
+    }
+
     const void *adjustedIndicesPtr = indices;
     // Streaming is also needed when client arrays are disabled, for indices and attributes that
     // WebGPU cannot read from their buffers.
@@ -1686,6 +1694,101 @@ void ContextWgpu::resolveRenderPassOcclusionQueries()
     mRenderPassOcclusionQueryResults.reset();
 }
 
+angle::Result ContextWgpu::updateVertexInputs()
+{
+    mVertexInputsDirty = false;
+
+    const gl::ProgramExecutable *executable = mState.getProgramExecutable();
+    ASSERT(executable);
+    const gl::AttributesMask activeAttribs  = executable->getActiveAttribLocationsMask();
+    const gl::ComponentTypeMask attribTypes = executable->getAttributesTypeMask();
+    VertexArrayWgpu *vertexArrayWgpu        = GetImplAs<VertexArrayWgpu>(mState.getVertexArray());
+
+    // The attribute N of the pipeline reads the vertex buffer slot N. An active attribute reads its
+    // vertex attribute array if that is enabled, and else its current value. The pipeline has no
+    // attribute for an inactive one, even if its array is enabled, so that the draw calls do not
+    // need a vertex buffer for it.
+    gl::AttributesMask defaultAttribs;
+    for (size_t attribIndex = 0; attribIndex < gl::MAX_VERTEX_ATTRIBS; ++attribIndex)
+    {
+        webgpu::PackedVertexAttribute attrib;
+        if (activeAttribs[attribIndex])
+        {
+            const webgpu::PackedVertexAttribute &arrayAttrib =
+                vertexArrayWgpu->getVertexAttribute(attribIndex);
+            if (arrayAttrib.enabled)
+            {
+                attrib = arrayAttrib;
+            }
+            else
+            {
+                // The format only needs to have the component type of the shader input. Array
+                // stride 0 makes all the vertices read the same value.
+                WGPUVertexFormat format = WGPUVertexFormat_Float32x4;
+                switch (gl::GetComponentTypeMask(attribTypes, attribIndex))
+                {
+                    case gl::ComponentType::Int:
+                        format = WGPUVertexFormat_Sint32x4;
+                        break;
+                    case gl::ComponentType::UnsignedInt:
+                        format = WGPUVertexFormat_Uint32x4;
+                        break;
+                    default:
+                        break;
+                }
+                SetBitField(attrib.enabled, true);
+                SetBitField(attrib.format, format);
+                SetBitField(attrib.shaderLocation, attribIndex);
+                defaultAttribs.set(attribIndex);
+            }
+        }
+        if (mRenderPipelineDesc.setVertexAttribute(attribIndex, attrib))
+        {
+            invalidateCurrentRenderPipeline();
+        }
+    }
+
+    // A slot needs to be bound again if the pipeline did not read it before, or if it switches
+    // between the vertex array's buffer and the default attribute buffer, or if the current value
+    // changed.
+    gl::AttributesMask slotsToBind =
+        (activeAttribs & ~mCurrentRenderPipelineAllAttributes) | (defaultAttribs ^ mDefaultAttribs);
+    const gl::AttributesMask newDefaultValues = defaultAttribs & mDirtyDefaultAttribValues;
+    if (newDefaultValues.any())
+    {
+        const DawnProcTable *wgpu = getProcs();
+        const std::vector<gl::VertexAttribCurrentValueData> &currentValues =
+            mState.getVertexAttribCurrentValues();
+        for (size_t attribIndex : newDefaultValues)
+        {
+            const auto &values = currentValues[attribIndex].Values;
+            static_assert(sizeof(values) % webgpu::kBufferSizeAlignment == 0);
+            webgpu::BufferHelper buffer;
+            ANGLE_TRY(buffer.initBuffer(wgpu, getDevice(), sizeof(values), WGPUBufferUsage_Vertex,
+                                        webgpu::MapAtCreation::Yes));
+            buffer.getMapWritePointer(0, sizeof(values))
+                .copy_from(angle::byte_span_from_ref(values));
+            ANGLE_TRY(buffer.unmap());
+            mDefaultAttribBuffers[attribIndex] = buffer.slice();
+        }
+        mDirtyDefaultAttribValues &= ~newDefaultValues;
+        slotsToBind |= newDefaultValues;
+    }
+
+    mCurrentRenderPipelineAllAttributes = activeAttribs;
+    mDefaultAttribs                     = defaultAttribs;
+
+    // The slots that the pipeline no longer reads have no buffer to bind.
+    mDirtyVertexBuffers &= activeAttribs;
+    slotsToBind &= activeAttribs;
+    if (slotsToBind.any())
+    {
+        mDirtyBits.set(DIRTY_BIT_VERTEX_BUFFERS);
+        mDirtyVertexBuffers |= slotsToBind;
+    }
+    return angle::Result::Continue;
+}
+
 angle::Result ContextWgpu::handleDirtyRenderPipelineDesc(DirtyBits::Iterator *dirtyBitsIterator)
 {
     ASSERT(mState.getProgramExecutable() != nullptr);
@@ -1698,8 +1801,6 @@ angle::Result ContextWgpu::handleDirtyRenderPipelineDesc(DirtyBits::Iterator *di
     {
         dirtyBitsIterator->setLaterBit(DIRTY_BIT_RENDER_PIPELINE_BINDING);
     }
-    mCurrentRenderPipelineAllAttributes =
-        executable->getExecutable()->getActiveAttribLocationsMask();
 
     return angle::Result::Continue;
 }
@@ -1847,14 +1948,15 @@ angle::Result ContextWgpu::handleDirtyVertexBuffers(const gl::AttributesMask &sl
     VertexArrayWgpu *vertexArrayWgpu = GetImplAs<VertexArrayWgpu>(mState.getVertexArray());
     for (size_t slot : slots)
     {
-        const VertexBufferWithOffset &buffer = vertexArrayWgpu->getVertexBuffer(slot);
-        if (!buffer.buffer)
+        if (mDefaultAttribs[slot])
         {
-            // Missing default attribute support
-            ASSERT(!mState.getVertexArray()->getVertexAttribute(slot).enabled);
-            UNIMPLEMENTED();
+            ASSERT(!mDefaultAttribBuffers[slot].empty());
+            mCommandBuffer.setVertexBuffer(static_cast<uint32_t>(slot),
+                                           mDefaultAttribBuffers[slot]);
             continue;
         }
+        const VertexBufferWithOffset &buffer = vertexArrayWgpu->getVertexBuffer(slot);
+        ASSERT(buffer.buffer);
         if (buffer.buffer->getMappedState())
         {
             ANGLE_TRY(buffer.buffer->unmap());
