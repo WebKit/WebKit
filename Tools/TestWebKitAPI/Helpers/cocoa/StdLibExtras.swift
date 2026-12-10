@@ -25,26 +25,6 @@
 
 import wtf
 
-extension WTF.String: LosslessStringConvertible {
-    // Protocol requirement; no documentation needed.
-    // swift-format-ignore: AllPublicDeclarationsHaveDocumentation
-    public init(_ string: Swift.String) {
-        let ns = string as NSString
-        let cf: CFString = ns as CFString
-        self = WTF.String(cf)
-    }
-
-    // Protocol requirement; no documentation needed.
-    // swift-format-ignore: AllPublicDeclarationsHaveDocumentation
-    public var description: Swift.String {
-        #if compiler(>=6.4)
-        createNSString().get()
-        #else
-        unsafe createNSString().get()
-        #endif
-    }
-}
-
 extension WTF.String: ExpressibleByStringLiteral {
     // Protocol requirement; no documentation needed.
     // swift-format-ignore: AllPublicDeclarationsHaveDocumentation

@@ -882,6 +882,7 @@ if (SWIFT_REQUIRED)
         ${WTF_DIR}/wtf/Isolated.swift
         ${WTF_DIR}/wtf/WTFCompletionHandler+Extras.swift
         ${WTF_DIR}/wtf/wtf.swift
+        ${WTF_DIR}/wtf/text/WTFString+Extras.swift
     )
     if (APPLE)
         target_sources(WTF PRIVATE
