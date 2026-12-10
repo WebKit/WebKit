@@ -6264,35 +6264,6 @@ void Element::resetStyleResolutionFlags()
     clearStateFlag(StateFlag::StyleDisallowsFastPathInheritance);
 }
 
-void Element::resetChildStyleRelations()
-{
-    clearStyleFlags({
-        NodeStyleFlag::ChildrenAffectedByFirstChildRules,
-        NodeStyleFlag::ChildrenAffectedByLastChildRules,
-        NodeStyleFlag::ChildrenAffectedByForwardPositionalRules,
-        NodeStyleFlag::ChildrenAffectedByBackwardPositionalRules
-    });
-}
-
-void Element::resetAllDescendantStyleRelations()
-{
-    resetChildStyleRelations();
-
-    clearStyleFlags({
-        NodeStyleFlag::DescendantsAffectedByForwardPositionalRules,
-        NodeStyleFlag::DescendantsAffectedByBackwardPositionalRules
-    });
-}
-
-void Element::resetHasSiblingFlags()
-{
-    clearStyleFlags({
-        NodeStyleFlag::AffectedByHasWithBackwardSiblingRelationship,
-        NodeStyleFlag::AffectedByHasWithForwardSiblingRelationship,
-        NodeStyleFlag::AffectedByHasWithAdjacentSiblingRelationship,
-    });
-}
-
 void Element::clearHoverAndActiveStatusBeforeDetachingRenderer()
 {
     if (!isUserActionElement())

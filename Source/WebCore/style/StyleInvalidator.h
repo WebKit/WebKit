@@ -34,6 +34,7 @@ namespace WebCore {
 
 class Document;
 class Element;
+class HTMLSlotElement;
 class ShadowRoot;
 class StyleSheetContents;
 
@@ -71,6 +72,7 @@ public:
     static void invalidateWithMatchElementRuleSets(Element&, const MatchElementRuleSets&);
     static void invalidateAllStyle(Scope&);
     static void invalidateHostAndSlottedStyleIfNeeded(ShadowRoot&);
+    static void invalidateAssignedElements(HTMLSlotElement&);
 
 private:
     enum class CheckDescendants : bool { No, Yes };
