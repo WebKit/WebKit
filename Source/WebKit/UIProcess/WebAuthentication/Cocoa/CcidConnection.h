@@ -57,6 +57,7 @@ private:
     void detectContactless();
     void trySelectFidoApplet();
     void processPendingRequests();
+    void endSession();
 
     const RetainPtr<TKSmartCard> m_smartCard;
     const RetainPtr<TKSmartCardSlot> m_slot;
@@ -65,6 +66,7 @@ private:
     bool m_contactless { false };
     bool m_hasSession { false };
     bool m_sessionPending { false };
+    bool m_stopped { false };
     const RetainPtr<WKSmartCardObserver> m_observer;
 };
 

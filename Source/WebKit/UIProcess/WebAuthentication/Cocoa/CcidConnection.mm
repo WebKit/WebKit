@@ -108,10 +108,7 @@ CcidConnection::CcidConnection(RetainPtr<TKSmartCard>&& smartCard, RetainPtr<TKS
                 RELEASE_LOG(WebAuthn, "%p - CcidConnection::invalidationHandler fired, m_hasSession=%d, m_sessionPending=%d", protectedThis.get(), protectedThis->m_hasSession, protectedThis->m_sessionPending);
                 protectedThis->m_sessionPending = false;
                 protectedThis->m_pendingRequests.clear();
-                if (protectedThis->m_hasSession) {
-                    [protectedThis->m_smartCard endSession];
-                    protectedThis->m_hasSession = false;
-                }
+                protectedThis->endSession();
             }
         }]));
 
@@ -178,6 +175,12 @@ void CcidConnection::trySelectFidoApplet()
 void CcidConnection::transact(Vector<uint8_t>&& data, DataReceivedCallback&& callback)
 {
     CCID_RELEASE_LOG("transact, m_hasSession=%d, m_sessionPending=%d", m_hasSession, m_sessionPending);
+    if (m_stopped) {
+        callOnMainRunLoop([callback = WTF::move(callback)] mutable {
+            callback({ });
+        });
+        return;
+    }
     if (m_sessionPending) {
         CCID_RELEASE_LOG("session pending, queuing request");
         m_pendingRequests.append({ WTF::move(data), WTF::move(callback) });
@@ -189,10 +192,8 @@ void CcidConnection::transact(Vector<uint8_t>&& data, DataReceivedCallback&& cal
             RELEASE_LOG(WebAuthn, "%p - CcidConnection::transmitRequest reply, error=%p", protectedThis.ptr(), error);
             bool hasError = !!error;
             callOnMainRunLoop([protectedThis = WTF::move(protectedThis), response = makeVector(nsResponse), callback = WTF::move(callback), hasError] () mutable {
-                if (hasError) {
-                    [protectedThis->m_smartCard endSession];
-                    protectedThis->m_hasSession = false;
-                }
+                if (hasError)
+                    protectedThis->endSession();
                 callback(WTF::move(response));
             });
         }).get()];
@@ -215,16 +216,19 @@ void CcidConnection::transact(Vector<uint8_t>&& data, DataReceivedCallback&& cal
             }
             callOnMainRunLoop([protectedThis = WTF::move(protectedThis), data = WTF::move(data), callback = WTF::move(callback)] () mutable {
                 protectedThis->m_sessionPending = false;
+                if (protectedThis->m_stopped) {
+                    [protectedThis->m_smartCard endSession];
+                    callback({ });
+                    return;
+                }
                 protectedThis->m_hasSession = true;
                 RELEASE_LOG(WebAuthn, "%p - CcidConnection::session started", protectedThis.ptr());
                 [protectedThis->m_smartCard transmitRequest:toNSData(borrow(data)->span()).get() reply:makeBlockPtr([protectedThis = WTF::move(protectedThis), callback = WTF::move(callback)](NSData * _Nullable nsResponse, NSError * _Nullable error) mutable {
                     RELEASE_LOG(WebAuthn, "%p - CcidConnection::transmitRequest reply, error=%p", protectedThis.ptr(), error);
                     bool hasError = !!error;
                     callOnMainRunLoop([protectedThis = WTF::move(protectedThis), response = makeVector(nsResponse), callback = WTF::move(callback), hasError] () mutable {
-                        if (hasError) {
-                            [protectedThis->m_smartCard endSession];
-                            protectedThis->m_hasSession = false;
-                        }
+                        if (hasError)
+                            protectedThis->endSession();
                         callback(WTF::move(response));
                         protectedThis->processPendingRequests();
                     });
@@ -247,13 +251,19 @@ void CcidConnection::processPendingRequests()
 void CcidConnection::stop()
 {
     CCID_RELEASE_LOG("stop, m_hasSession=%d, m_sessionPending=%d", m_hasSession, m_sessionPending);
+    m_stopped = true;
     m_sessionPending = false;
     m_pendingRequests.clear();
-    if (m_hasSession) {
-        CCID_RELEASE_LOG("ending session");
-        [m_smartCard endSession];
-        m_hasSession = false;
-    }
+    endSession();
+}
+
+void CcidConnection::endSession()
+{
+    if (!m_hasSession)
+        return;
+    CCID_RELEASE_LOG("ending session");
+    [m_smartCard endSession];
+    m_hasSession = false;
 }
 
 void CcidConnection::startPolling()
