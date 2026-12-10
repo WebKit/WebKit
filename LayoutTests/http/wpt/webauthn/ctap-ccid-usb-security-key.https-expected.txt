@@ -1,0 +1,4 @@
+
+PASS PublicKeyCredential's [[create]] doesn't use the CCID interface of a security key that is reachable over USB HID.
+PASS PublicKeyCredential's [[get]] uses the CCID interface of a security key when only smart-card is allowed.
+

@@ -60,6 +60,7 @@ protected:
 private:
     void startDiscoveryInternal() final;
     void restartDiscoveryInternal() final;
+    bool shouldIgnoreAuthenticator(CtapDriver&, const fido::AuthenticatorGetInfoResponse&) final;
 
     void removeObservers();
 

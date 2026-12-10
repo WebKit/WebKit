@@ -303,6 +303,11 @@ void AuthenticatorManager::serviceStatusUpdated(WebAuthenticationStatus status)
     });
 }
 
+bool AuthenticatorManager::isDiscovering(AuthenticatorTransport transport) const
+{
+    return getTransports().contains(transport);
+}
+
 void AuthenticatorManager::respondReceived(Respond&& respond)
 {
     RELEASE_ASSERT(RunLoop::isMain());

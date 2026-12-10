@@ -83,6 +83,8 @@ void FidoService::continueAfterGetInfo(CtapDriver& inputDriver, Vector<uint8_t>&
 
     auto info = readCTAPGetInfoResponse(response);
     if (info && info->versions().find(ProtocolVersion::kCtap2) != info->versions().end()) {
+        if (shouldIgnoreAuthenticator(*driver, *info))
+            return;
         driver->setMaxMsgSize(info->maxMsgSize());
         observer->authenticatorAdded(CtapAuthenticator::create(driver.releaseNonNull(), WTF::move(*info)));
         return;

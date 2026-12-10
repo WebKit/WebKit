@@ -104,6 +104,7 @@ private:
     // AuthenticatorTransportServiceObserver
     void authenticatorAdded(Ref<Authenticator>&&) final;
     void serviceStatusUpdated(WebAuthenticationStatus) final;
+    bool isDiscovering(WebCore::AuthenticatorTransport) const final;
     bool isAuthenticatorManager() const final { return true; }
 
     // AuthenticatorObserver

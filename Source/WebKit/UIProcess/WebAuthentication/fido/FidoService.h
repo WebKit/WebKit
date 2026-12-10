@@ -33,6 +33,10 @@
 #include <wtf/RetainPtr.h>
 #include <wtf/UniqueRef.h>
 
+namespace fido {
+class AuthenticatorGetInfoResponse;
+}
+
 namespace WebKit {
 
 class FidoService : public AuthenticatorTransportService, public RefCounted<FidoService> {
@@ -44,6 +48,7 @@ public:
 protected:
     explicit FidoService(AuthenticatorTransportServiceObserver&);
     void getInfo(Ref<CtapDriver>&&);
+    virtual bool shouldIgnoreAuthenticator(CtapDriver&, const fido::AuthenticatorGetInfoResponse&) { return false; }
 
 private:
     void continueAfterGetInfo(CtapDriver&, Vector<uint8_t>&& info);

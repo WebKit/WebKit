@@ -32,6 +32,7 @@
 #import "CtapCcidDriver.h"
 #import "Logging.h"
 #import <CryptoTokenKit/TKSmartCard.h>
+#import <WebCore/AuthenticatorGetInfoResponse.h>
 #import <WebCore/AuthenticatorTransport.h>
 #import <wtf/BlockPtr.h>
 #import <wtf/RunLoop.h>
@@ -81,6 +82,21 @@ void CcidService::didConnectTag()
 {
     auto connection = m_connection;
     getInfo(CtapCcidDriver::create(connection.releaseNonNull(), m_connection->contactless() ? WebCore::AuthenticatorTransport::Nfc : WebCore::AuthenticatorTransport::SmartCard));
+}
+
+// A USB security key can also expose its FIDO applet over its own CCID interface. HidService finds the same key,
+// and commands sent over both interfaces at once collide.
+bool CcidService::shouldIgnoreAuthenticator(CtapDriver& driver, const fido::AuthenticatorGetInfoResponse& info)
+{
+    if (driver.transport() != WebCore::AuthenticatorTransport::SmartCard || !info.transports() || !info.transports()->contains(WebCore::AuthenticatorTransport::Usb))
+        return false;
+    RefPtr observer = this->observer();
+    if (!observer || !observer->isDiscovering(WebCore::AuthenticatorTransport::Usb))
+        return false;
+    CCID_SERVICE_RELEASE_LOG("shouldIgnoreAuthenticator: Using this security key over USB HID instead");
+    if (RefPtr connection = m_connection)
+        connection->stop();
+    return true;
 }
 
 void CcidService::startDiscoveryInternal()
