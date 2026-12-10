@@ -77,6 +77,13 @@ BlitGeometry GetBlitGeometry(const gl::BlitRanges &ranges,
 // blit writes.
 bool IsBlitUnscaledAndUnflipped(const BlitGeometry &geometry, gl::Offset *srcOriginOut);
 
+// Whether a blit that can be a copy, whose first destination texel reads source texel srcOrigin,
+// writes all of a destination subresource from all of a source subresource of the same size.
+bool IsBlitOfWholeSubresource(const BlitGeometry &geometry,
+                              const gl::Offset &srcOrigin,
+                              const gl::Extents &srcLevelSize,
+                              const gl::Extents &dstLevelSize);
+
 }  // namespace rx
 
 #endif  // LIBANGLE_RENDERER_BLITGEOMETRY_H_

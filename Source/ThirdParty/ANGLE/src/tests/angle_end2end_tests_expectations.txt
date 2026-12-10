@@ -2732,10 +2732,16 @@
 42266907 WGPU : AttributeLayoutNonIndexed.Test/* = SKIP
 42266907 WGPU : BindUniformLocationTest.Compositor/* = SKIP
 42266907 WGPU : BlitFramebufferANGLETest.BlitWithMissingAttachments/* = SKIP
-42266907 WGPU : BlitFramebufferTest.*Multisample* = SKIP
-42266907 WGPU : BlitFramebufferTest.*Multisampled* = SKIP
+42266907 WGPU : BlitFramebufferTest.BlitMultisampleStencilToDefault/* = SKIP
+42266907 WGPU : BlitFramebufferTest.BlitMultisampledFramebufferToMRT/* = SKIP
+42266907 WGPU : BlitFramebufferTest.MultisampleDepthClear/* = SKIP
+42266907 WGPU : BlitFramebufferTest.MultisampleDepthClearWithFenceSync/* = SKIP
+42266907 WGPU : BlitFramebufferTest.MultisampleStencil/* = SKIP
+42266907 WGPU : BlitFramebufferTest.ScissoredMultisampleStencil/* = SKIP
 42266907 WGPU : BlitFramebufferTest.NonZeroBaseSource/* = SKIP
-42266907 WGPU : BlitFramebufferTest.*Resolve* = SKIP
+42266907 WGPU : BlitFramebufferTest.ResolveIntoBiggerFramebuffer/* = SKIP
+42266907 WGPU : BlitFramebufferTest.ResolveIntoSmallerFramebuffer/* = SKIP
+42266907 WGPU : BlitFramebufferTest.ResolveWithRotation/* = SKIP
 42266907 WGPU : BlitFramebufferTest.Blit3D/* = SKIP
 42266907 WGPU : BlitFramebufferTest.BlitLargeColorSmallDepthAttachments/* = SKIP
 42266907 WGPU : BlitFramebufferTest.BlitSmallColorLargeDepthAttachments/* = SKIP
@@ -3060,9 +3066,6 @@
 42266907 WGPU : RobustResourceInitTestES3.RGBASwizzleUndefinedMipCachedThenPBOUnpackedCubeMap/* = SKIP
 // Multisampled rendering is not implemented (the pipeline sample count is always 1).
 42266907 WGPU : RobustResourceInitTestES3.CheckMultisampleDepthStencilRenderbufferIsCleared/* = SKIP
-// Depth blits from multisampled framebuffers (resolve) are not implemented.
-42266907 WGPU : RobustResourceInitTestES3.InitializeMultisampledDepthRenderbufferAfterCopyTextureCHROMIUM/* = SKIP
-42266907 WGPU : RobustResourceInitTestES3.MultisampledDepthInitializedCorrectly/* = SKIP
 // Sampling depth and stencil textures fails bind group validation (float sample type).
 42266907 WGPU : RobustResourceInitTestES3.DepthStencilTextureInitCombinations/* = SKIP
 42266907 WGPU : RobustResourceInitTestES3.StencilClearWithDepthInit/* = SKIP

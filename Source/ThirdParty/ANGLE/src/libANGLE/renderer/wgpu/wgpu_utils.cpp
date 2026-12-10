@@ -140,8 +140,8 @@ bool IsWgpuError(WGPUMapAsyncStatus mapAsyncStatus)
 
 bool operator==(const PackedRenderPassColorAttachment &a, const PackedRenderPassColorAttachment &b)
 {
-    return std::tie(a.view, a.depthSlice, a.loadOp, a.storeOp, a.clearValue) ==
-           std::tie(b.view, b.depthSlice, b.loadOp, b.storeOp, b.clearValue);
+    return std::tie(a.view, a.resolveTarget, a.depthSlice, a.loadOp, a.storeOp, a.clearValue) ==
+           std::tie(b.view, b.resolveTarget, b.depthSlice, b.loadOp, b.storeOp, b.clearValue);
 }
 
 bool operator==(const PackedRenderPassDepthStencilAttachment &a,
@@ -196,8 +196,9 @@ bool IsLoadStoreOnlyRenderPass(const PackedRenderPassDescriptor &desc)
 {
     for (const PackedRenderPassColorAttachment &colorAttachment : desc.colorAttachments)
     {
+        // A resolve target is written as the pass ends.
         if (colorAttachment.loadOp != WGPULoadOp_Load ||
-            colorAttachment.storeOp != WGPUStoreOp_Store)
+            colorAttachment.storeOp != WGPUStoreOp_Store || colorAttachment.resolveTarget)
         {
             return false;
         }
@@ -231,7 +232,7 @@ RenderPassEncoderHandle CreateRenderPass(const DawnProcTable *wgpu,
 
         colorAttachment.view          = packedColorAttachment.view.get();
         colorAttachment.depthSlice    = packedColorAttachment.depthSlice;
-        colorAttachment.resolveTarget = nullptr;
+        colorAttachment.resolveTarget = packedColorAttachment.resolveTarget.get();
         colorAttachment.loadOp        = packedColorAttachment.loadOp;
         colorAttachment.storeOp       = packedColorAttachment.storeOp;
         colorAttachment.clearValue    = {
@@ -535,6 +536,27 @@ void CopyBufferToBuffer(const DawnProcTable *wgpu,
     RELEASE_ASSERT(src.size() == dst.size());
     wgpu->commandEncoderCopyBufferToBuffer(encoder.get(), src.buffer().get(), src.offset(),
                                            dst.buffer().get(), dst.offset(), src.size());
+}
+
+bool IsResolveSupported(WGPUTextureFormat format)
+{
+    // https://gpuweb.github.io/gpuweb/#texture-format-caps
+    switch (format)
+    {
+        case WGPUTextureFormat_R8Unorm:
+        case WGPUTextureFormat_R16Float:
+        case WGPUTextureFormat_RG8Unorm:
+        case WGPUTextureFormat_RG16Float:
+        case WGPUTextureFormat_RGBA8Unorm:
+        case WGPUTextureFormat_RGBA8UnormSrgb:
+        case WGPUTextureFormat_BGRA8Unorm:
+        case WGPUTextureFormat_BGRA8UnormSrgb:
+        case WGPUTextureFormat_RGB10A2Unorm:
+        case WGPUTextureFormat_RGBA16Float:
+            return true;
+        default:
+            return false;
+    }
 }
 
 ErrorScope::ErrorScope(const DawnProcTable *procTable,

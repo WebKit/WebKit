@@ -95,4 +95,14 @@ bool IsBlitUnscaledAndUnflipped(const BlitGeometry &geometry, gl::Offset *srcOri
            getSourceOrigin(geometry.y, &srcOriginOut->y);
 }
 
+bool IsBlitOfWholeSubresource(const BlitGeometry &geometry,
+                              const gl::Offset &srcOrigin,
+                              const gl::Extents &srcLevelSize,
+                              const gl::Extents &dstLevelSize)
+{
+    return srcOrigin.x == 0 && srcOrigin.y == 0 && srcLevelSize.width == dstLevelSize.width &&
+           srcLevelSize.height == dstLevelSize.height &&
+           geometry.dstScissor() == gl::Rectangle(0, 0, dstLevelSize.width, dstLevelSize.height);
+}
+
 }  // namespace rx
