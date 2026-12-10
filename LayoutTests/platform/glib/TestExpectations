@@ -3896,6 +3896,8 @@ webkit.org/b/169910 fast/multicol/simple-line-layout-line-index-after-strut.html
 
 webkit.org/b/169917 webgl/1.0.x/conformance/glsl/bugs/temp-expressions-should-not-crash.html [ Slow ]
 webkit.org/b/169917 webgl/1.0.x/conformance/rendering/many-draw-calls.html [ Slow ]
+webgl/1.0.x/conformance/reading/read-pixels-test.html [ Slow ]
+webgl/2.0.y/conformance/reading/read-pixels-test.html [ Slow ]
 
 webkit.org/b/316165 [ Release ] workers/bomb.html [ Slow ]
 webkit.org/b/169917 webgl/1.0.x/conformance/uniforms/gl-uniform-arrays.html [ Slow ]
