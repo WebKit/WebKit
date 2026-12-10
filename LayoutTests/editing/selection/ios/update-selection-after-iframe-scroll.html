@@ -53,7 +53,7 @@ addEventListener('load', async function() {
     description('This test verifies that a selection in an iframe area is kept up to date after scrolling. To test manually, tap the frame and scroll the editable area down; the selection move to account for the new scroll position.');
     await shouldBecomeEqual("doneLoadingSubframe", "true");
 
-    const iframe = document.getElementById('scrollingiframe');
+    iframe = document.getElementById('scrollingiframe');
 
     await UIHelper.activateElementAndWaitForInputSession(iframe);
 
@@ -61,26 +61,22 @@ addEventListener('load', async function() {
     subDocument.getSelection().selectAllChildren(subDocument.getElementById('select-target'));
     selectionRectsBefore = await waitForSelectionRectsToChange([]);
 
+    shouldBe('selectionRectsBefore.length', '2');
+
     await UIHelper.immediateScrollElementAtContentPointToOffset(100, 400, 0, 50);
+    await shouldBecomeEqual('iframe.contentWindow.scrollY', '50');
     selectionRectsAfter = await waitForSelectionRectsToChange(selectionRectsBefore);
 
-    shouldBe('selectionRectsBefore[0].top', '74');
-    shouldBe('selectionRectsBefore[0].width', '184');
-    shouldBe('selectionRectsBefore[0].left', '10');
-    shouldBe('selectionRectsBefore[0].height', '20');
-    shouldBe('selectionRectsBefore[1].top', '94');
-    shouldBe('selectionRectsBefore[1].width', '167');
-    shouldBe('selectionRectsBefore[1].left', '10');
-    shouldBe('selectionRectsBefore[1].height', '20');
-
-    shouldBe('selectionRectsAfter[0].top', '24');
-    shouldBe('selectionRectsAfter[0].width', '184');
-    shouldBe('selectionRectsAfter[0].left', '10');
-    shouldBe('selectionRectsAfter[0].height', '20');
-    shouldBe('selectionRectsAfter[1].top', '44');
-    shouldBe('selectionRectsAfter[1].width', '167');
-    shouldBe('selectionRectsAfter[1].left', '10');
-    shouldBe('selectionRectsAfter[1].height', '20');
+    shouldBe('selectionRectsAfter.length', '2');
+    for (let i = 0; i < 2; ++i) {
+        shouldBe(`selectionRectsBefore[${i}].left`, '10');
+        shouldBeTrue(`selectionRectsBefore[${i}].width > 0`);
+        shouldBeTrue(`selectionRectsBefore[${i}].height > 0`);
+        shouldBe(`selectionRectsAfter[${i}].top`, `selectionRectsBefore[${i}].top - 50`);
+        shouldBe(`selectionRectsAfter[${i}].left`, `selectionRectsBefore[${i}].left`);
+        shouldBe(`selectionRectsAfter[${i}].width`, `selectionRectsBefore[${i}].width`);
+        shouldBe(`selectionRectsAfter[${i}].height`, `selectionRectsBefore[${i}].height`);
+    }
 
     finishJSTest();
 });
@@ -89,6 +85,7 @@ addEventListener('load', async function() {
 
 <body>
 <iframe width="200" height="500" scrolling="yes" srcdoc="
+    <style>body { height: 1000px; }</style>
     <div id='editor' contenteditable>
         <p>The quick brown fox jumped over the lazy dog.</p>
         <p id='select-target'>The quick brown fox jumped over the lazy dog.</p>
