@@ -500,6 +500,7 @@ public:
     using ArgumentList = FunctionParser<ConstExprGenerator>::ArgumentList;
 
     static constexpr bool shouldFuseBranchCompare = false;
+    static constexpr bool allowsInPlaceStackUpdate = false;
     NODELETE static constexpr bool tierSupportsSIMD() { return true; }
     static constexpr bool validateFunctionBodySize = false;
     NODELETE static ExpressionType emptyExpression() { return { }; };
@@ -886,6 +887,7 @@ public:
     [[nodiscard]] PartialResult addSIMDRelaxedFMA(SIMDLaneOperation, SIMDInfo, ExpressionType, ExpressionType, ExpressionType, ExpressionType&) CONST_EXPR_STUB
 
     NODELETE void dump(const ControlStack&, const Stack*) { }
+    NODELETE bool needsPerOpcodeHooks() const { return true; }
     ALWAYS_INLINE void willParseOpcode() { }
     ALWAYS_INLINE void willParseExtendedOpcode() { }
     ALWAYS_INLINE void didParseOpcode() {
@@ -911,8 +913,7 @@ std::expected<void, String> parseExtendedConstExpr(std::span<const uint8_t> sour
 {
     ConstExprGenerator generator(offsetInSource, info);
     FunctionParser<ConstExprGenerator> parser(generator, source, BlockSignature { expectedType }, info);
-    WASM_FAIL_IF_HELPER_FAILS(parser.parseConstantExpression());
-    offset = parser.offset();
+    WASM_FAIL_IF_HELPER_FAILS(parser.parseConstantExpression(offset));
     maxStackHeight = generator.maxStackHeight();
 
     for (const auto& declaredFunctionIndex : generator.declaredFunctions())

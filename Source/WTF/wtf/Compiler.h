@@ -363,6 +363,22 @@
 #endif
 #endif
 
+/* PRESERVE_NONE */
+
+// Makes every register caller-saved, so a chain of MUST_TAIL_CALL handlers can keep its state in
+// registers without spilling. Only worthwhile when the function is reached by tail calls.
+// Clang reports __has_attribute(preserve_none) on PlayStation (__SCE__) even though the target rejects it.
+// See: https://clang.llvm.org/docs/AttributeReference.html#preserve-none
+#if !defined(PRESERVE_NONE) && COMPILER_HAS_ATTRIBUTE(preserve_none) && (defined(__aarch64__) || defined(__x86_64__) || defined(_M_X64) || defined(_M_ARM64)) && !defined(__SCE__)
+#define PRESERVE_NONE __attribute__((preserve_none))
+#define HAVE_PRESERVE_NONE 1
+#endif
+
+#if !defined(PRESERVE_NONE)
+#define PRESERVE_NONE
+#define HAVE_PRESERVE_NONE 0
+#endif
+
 /* OBJC_CLASS */
 
 #if !defined(OBJC_CLASS) && defined(__OBJC__)

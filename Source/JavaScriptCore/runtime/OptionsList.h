@@ -670,6 +670,7 @@ bool hasCapacityToUseLargeGigacage();
     v(Bool, useWasmFaultSignalHandler, true, Normal, nullptr) \
     v(Bool, dumpUnlinkedDFGValidation, false, Normal, nullptr) \
     v(Bool, dumpWasmOpcodeStatistics, false, Normal, nullptr) \
+    v(Bool, useWasmParserReleaseDispatch, false, Normal, "In assertion-enabled builds, parse wasm functions with the release opcode dispatch, skipping the per-opcode hooks that exist only to run assertions."_s) \
     v(Bool, dumpWasmWarnings, false, Normal, nullptr) \
     v(Bool, useRecursiveJSONParse, true, Normal, nullptr) \
     v(Bool, useBackgroundPrefaultForLargeBuffers, true, Normal, "have a helper thread fault in large buffers that are written from start to end, such as JSON.stringify results, while they are written; off in mini mode"_s) \

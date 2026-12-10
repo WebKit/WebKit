@@ -1054,6 +1054,7 @@ private:
 public:
     // Enable fused branch compare for all platforms
     static constexpr bool shouldFuseBranchCompare = true;
+    static constexpr bool allowsInPlaceStackUpdate = false;
 
     static constexpr bool tierSupportsSIMD() { return true; }
     static constexpr bool validateFunctionBodySize = true;
@@ -2079,6 +2080,13 @@ public:
     [[nodiscard]] PartialResult addCallRef(unsigned, const RTT& expandedSignature, ArgumentList& args, ResultList& results, CallType = CallType::Call);
 
     [[nodiscard]] PartialResult addUnreachable();
+
+    NODELETE bool needsPerOpcodeHooks() const
+    {
+        if (m_pcToCodeOriginMapBuilder.didBuildMapping() || !!m_disassembler)
+            return true;
+        return shouldRunAssertionOnlyParserHooks();
+    }
 
     ALWAYS_INLINE void willParseOpcode();
 

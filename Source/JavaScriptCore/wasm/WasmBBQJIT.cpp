@@ -5432,7 +5432,9 @@ void BBQJIT::didPopValueFromStack(Value value, ASCIILiteral)
 {
     UNUSED_PARAM(value);
 #if ASSERT_ENABLED
-    m_justPoppedStack.append(value);
+    // Only willParseOpcode() drains this list, and the parser calls it only when per-opcode hooks are on.
+    if (needsPerOpcodeHooks())
+        m_justPoppedStack.append(value);
 #endif
 }
 

@@ -208,6 +208,9 @@ public:
 
     static constexpr bool shouldFuseBranchCompare = false;
     static constexpr bool tracksExecutionCost = true;
+    // Simple value operations never read m_parser->expressionStack(), so the parser may overwrite
+    // the top slot in place instead of popping and calling constructAndAppend().
+    static constexpr bool allowsInPlaceStackUpdate = true;
 
     using ControlType = IPIntControlType;
     using ExpressionType = IPIntValue;
@@ -549,6 +552,14 @@ public:
         m_metadata->m_bytecodeOffset = m_parser->offset();
     }
     NODELETE void didPopValueFromStack(ExpressionType, ASCIILiteral) { }
+    NODELETE bool needsPerOpcodeHooks() const
+    {
+#if ENABLE(WEBASSEMBLY_DEBUGGER)
+        if (m_debugInfo)
+            return true;
+#endif
+        return shouldRunAssertionOnlyParserHooks();
+    }
     NODELETE void willParseOpcode() { }
     NODELETE void willParseExtendedOpcode() { }
     void didParseOpcode()

@@ -103,7 +103,12 @@ public:
     void recordLocalRead(uint32_t index) { adjustLocalScore(index, 1); }
     void recordLocalWrite(uint32_t index) { adjustLocalScore(index, -1); }
 
-    void enterLoop() { ++m_loopDepth; }
+    void enterLoop()
+    {
+        if (!m_loopDepth && m_localScores.isEmpty() && m_numLocals)
+            m_localScores.fill(0, m_numLocals);
+        ++m_loopDepth;
+    }
     void exitLoop()
     {
         ASSERT(m_loopDepth);
@@ -115,8 +120,7 @@ public:
     {
         if (!m_loopDepth)
             return;
-        if (index >= m_localScores.size())
-            m_localScores.insertFill(m_localScores.size(), 0, index + 1 - m_localScores.size());
+        ASSERT(index < m_localScores.size());
         m_localScores[index] += delta;
     }
 

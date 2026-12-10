@@ -210,6 +210,7 @@ public:
     using WasmConstRefValue = Const64Value;
 
     static constexpr bool shouldFuseBranchCompare = false;
+    static constexpr bool allowsInPlaceStackUpdate = false;
     NODELETE static constexpr bool tierSupportsSIMD() { return true; }
     static constexpr bool validateFunctionBodySize = true;
 
@@ -889,6 +890,7 @@ public:
 
     void dump(const ControlStack&, const Stack* expressionStack);
     NODELETE void setParser(FunctionParser<OMGIRGenerator>* parser) { m_parser = parser; };
+    NODELETE bool needsPerOpcodeHooks() const { return false; }
     ALWAYS_INLINE void willParseOpcode() { }
     ALWAYS_INLINE void willParseExtendedOpcode() { }
     ALWAYS_INLINE void didParseOpcode() { }
