@@ -256,7 +256,7 @@ public:
         if (!process)
             return IPC::ValidationFailure::Ignore;
         if (!m_proxy->webProcessHasStartedUpdatingLocation(registrableDomain, *process))
-            return IPC::ValidationFailure::Terminate;
+            return IPC::ValidationFailure::Ignore;
         return std::nullopt;
     }
 

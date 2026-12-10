@@ -49,6 +49,7 @@
 #import <WebKit/WKRetainPtr.h>
 #import <WebKit/WKUIDelegatePrivate.h>
 #import <WebKit/WKWebViewConfiguration.h>
+#import <WebKit/WKWebViewConfigurationPrivate.h>
 #import <WebKit/WKWebViewPrivateForTesting.h>
 #import <WebKit/WKWebViewPrivateForTestingMac.h>
 #import <wtf/cocoa/TypeCastsCocoa.h>
@@ -254,6 +255,64 @@ TEST(WebKit, GeolocationPermission)
     }];
     [webView loadHTMLString:html baseURL:[NSURL URLWithString:@"custom://localhost/mainframe.html"]];
     TestWebKitAPI::Util::run(&delegate2->_done);
+}
+
+@interface GeolocationAllowThenCloseDelegate : NSObject <WKUIDelegatePrivate>
+@property (nonatomic, readonly) bool decided;
+@end
+
+@implementation GeolocationAllowThenCloseDelegate
+
+- (void)_webView:(WKWebView *)webView requestGeolocationPermissionForFrame:(WKFrameInfo *)frame decisionHandler:(void (^)(BOOL allowed))decisionHandler
+{
+    decisionHandler(YES);
+    [webView _close];
+    _decided = true;
+}
+
+@end
+
+TEST(WebKit, GeolocationPermissionGrantedThenPageClosed)
+{
+    RetainPtr pool = adoptNS([[WKProcessPool alloc] init]);
+
+    WKGeolocationProviderV1 providerCallback;
+    zeroBytes(providerCallback);
+    providerCallback.base.version = 1;
+    WKGeolocationManagerSetProvider(WKContextGetGeolocationManager((WKContextRef)pool.get()), &providerCallback.base);
+
+    RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
+    configuration.get().processPool = pool.get();
+
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 800, 600) configuration:configuration.get()]);
+    [webView synchronouslyLoadHTMLString:@"geolocation" baseURL:[NSURL URLWithString:@"https://example.com/"]];
+
+    RetainPtr relatedConfiguration = adoptNS([[WKWebViewConfiguration alloc] init]);
+    relatedConfiguration.get().processPool = pool.get();
+    ALLOW_DEPRECATED_DECLARATIONS_BEGIN
+    relatedConfiguration.get()._relatedWebView = webView.get();
+    ALLOW_DEPRECATED_DECLARATIONS_END
+    RetainPtr relatedWebView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 800, 600) configuration:relatedConfiguration.get()]);
+    [relatedWebView synchronouslyLoadHTMLString:@"bystander" baseURL:[NSURL URLWithString:@"https://example.com/"]];
+    EXPECT_EQ([webView _webProcessIdentifier], [relatedWebView _webProcessIdentifier]);
+
+    __block bool webProcessTerminated = false;
+    RetainPtr navigationDelegate = adoptNS([[TestNavigationDelegate alloc] init]);
+    navigationDelegate.get().webContentProcessDidTerminate = ^(WKWebView *, _WKProcessTerminationReason) {
+        webProcessTerminated = true;
+    };
+    [relatedWebView setNavigationDelegate:navigationDelegate.get()];
+
+    RetainPtr uiDelegate = adoptNS([[GeolocationAllowThenCloseDelegate alloc] init]);
+    [webView setUIDelegate:uiDelegate.get()];
+
+    [webView evaluateJavaScript:@"navigator.geolocation.watchPosition(() => { }, () => { })" completionHandler:nil];
+    TestWebKitAPI::Util::waitFor([&] {
+        return [uiDelegate decided];
+    });
+
+    EXPECT_WK_STREQ([relatedWebView stringByEvaluatingJavaScript:@"document.body.textContent"], "bystander");
+    EXPECT_FALSE(webProcessTerminated);
 }
 
 @interface GeolocationDelegateNew : NSObject <WKUIDelegatePrivate>

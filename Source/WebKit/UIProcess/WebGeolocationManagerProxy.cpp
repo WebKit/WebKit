@@ -147,7 +147,8 @@ void WebGeolocationManagerProxy::startUpdating(IPC::Connection& connection, IPC:
 void WebGeolocationManagerProxy::startUpdatingWithProxy(WebProcessProxy& proxy, const WebCore::RegistrableDomain& registrableDomain, WebPageProxyIdentifier pageProxyID, const String& authorizationToken, bool enableHighAccuracy)
 {
     RefPtr page = WebProcessProxy::webPage(pageProxyID);
-    MESSAGE_CHECK(proxy.connection(), !!page);
+    if (!page)
+        return;
 
     auto authorizedDomain = protect(page->geolocationPermissionRequestManager())->registrableDomainForAuthorizationToken(authorizationToken);
     MESSAGE_CHECK(proxy.connection(), !!authorizedDomain);
