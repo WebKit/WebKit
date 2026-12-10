@@ -1073,16 +1073,6 @@ LayoutUnit blockMinimumSize(const PlacedGridItem& gridItem, const TrackSizingFun
         });
 }
 
-LayoutUnit inlineMaximumSize(const PlacedGridItem& gridItem, LayoutUnit borderAndPadding)
-{
-    return maximumSize(gridItem, LogicalBoxAxis::Inline, borderAndPadding).value;
-}
-
-LayoutUnit blockMaximumSize(const PlacedGridItem& gridItem, LayoutUnit borderAndPadding)
-{
-    return maximumSize(gridItem, LogicalBoxAxis::Block, borderAndPadding).value;
-}
-
 // https://drafts.csswg.org/css-grid-1/#grid-item-sizing
 // https://drafts.csswg.org/css-grid-1/#layout-algorithm
 // Lay out the grid items into their respective containing blocks. Each grid area's width and height are considered definite for this purpose.
@@ -1090,7 +1080,7 @@ LayoutUnit inlineUsedSize(const PlacedGridItem& gridItem, const TrackSizingFunct
 {
     auto preferredSize = inlinePreferredSize(gridItem, borderAndPadding, gridAreaInlineSize, integrationUtils);
     auto minimumSize = inlineMinimumSize(gridItem, trackSizingFunctions, borderAndPadding, gridAreaInlineSize, integrationUtils, gridAreaBlockSize);
-    auto maximumSize = inlineMaximumSize(gridItem, borderAndPadding);
+    auto maximumSize = GridLayoutUtils::maximumSize(gridItem, LogicalBoxAxis::Inline, borderAndPadding).value;
     return std::max(minimumSize, std::min(maximumSize, preferredSize));
 }
 
@@ -1101,7 +1091,7 @@ LayoutUnit blockUsedSize(const PlacedGridItem& gridItem, const TrackSizingFuncti
 {
     auto preferredSize = blockPreferredSize(gridItem, borderAndPadding, gridAreaBlockSize, formattingContext, gridAreaInlineSize);
     auto minimumSize = blockMinimumSize(gridItem, trackSizingFunctions, borderAndPadding, gridAreaBlockSize, formattingContext, gridAreaInlineSize);
-    auto maximumSize = blockMaximumSize(gridItem, borderAndPadding);
+    auto maximumSize = GridLayoutUtils::maximumSize(gridItem, LogicalBoxAxis::Block, borderAndPadding).value;
     return std::max(minimumSize, std::min(maximumSize, preferredSize));
 }
 
@@ -1245,9 +1235,9 @@ std::pair<LayoutUnit, LayoutUnit> usedSizesForAspectRatioItem(const PlacedGridIt
         gridAreaInlineSize, gridAreaBlockSize, formattingContext);
 
     auto inlineMinimum = inlineMinimumSize(gridItem, columnTrackSizingFunctions, inlineBorderAndPadding, gridAreaInlineSize, formattingContext.integrationUtils(), gridAreaBlockSize);
-    auto inlineMaximum = inlineMaximumSize(gridItem, inlineBorderAndPadding);
+    auto inlineMaximum = maximumSize(gridItem, LogicalBoxAxis::Inline, inlineBorderAndPadding).value;
     auto blockMinimum = blockMinimumSize(gridItem, rowTrackSizingFunctions, blockBorderAndPadding, gridAreaBlockSize, formattingContext, gridAreaInlineSize);
-    auto blockMaximum = blockMaximumSize(gridItem, blockBorderAndPadding);
+    auto blockMaximum = maximumSize(gridItem, LogicalBoxAxis::Block, blockBorderAndPadding).value;
 
     auto usedInlineMinimum = inlineMinimumSizeForAspectRatio(gridItem, aspectRatio, inlineMinimum, inlineMaximum, blockMinimum, inlineBorderAndPadding, blockBorderAndPadding);
     auto usedInlineMaximum = inlineMaximumSizeForAspectRatio(gridItem, aspectRatio, inlineMaximum, blockMaximum, inlineBorderAndPadding, blockBorderAndPadding);
