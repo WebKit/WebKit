@@ -38,7 +38,6 @@
 #include "HTMLTextFormControlElement.h"
 #include "HTMLVideoElement.h"
 #include "InlineWalker.h"
-#include "LayoutIntegrationBoxTreeUpdater.h"
 #include "LayoutIntegrationLineLayout.h"
 #include "LegacyRenderSVGPath.h"
 #include "LegacyRenderSVGResourceFilterPrimitive.h"
@@ -173,8 +172,6 @@ void StyleChangeInvalidation::invalidateBeforeChange(const Style::ComputedStyle&
             if (CheckedPtr inlineLayout = blockFlow->inlineLayout())
                 inlineLayout->rootStyleWillChange(*blockFlow, newStyle);
         }
-        if (!LayoutIntegration::BoxTreeUpdater::isInLiveFormattingContext(renderer))
-            return;
         if (CheckedPtr lineLayout = LayoutIntegration::LineLayout::containing(renderer))
             lineLayout->styleWillChange(renderer, newStyle, m_diff);
     };
