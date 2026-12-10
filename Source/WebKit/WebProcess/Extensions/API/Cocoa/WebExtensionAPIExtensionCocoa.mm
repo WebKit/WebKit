@@ -181,8 +181,9 @@ bool WebExtensionAPIExtension::isInIncognitoContext(WebPage& page)
     return page.usesEphemeralSession();
 }
 
-void WebExtensionAPIExtension::isAllowedFileSchemeAccess(Ref<WebExtensionCallbackHandler>&& callback)
+void WebExtensionAPIExtension::isAllowedFileSchemeAccess(Ref<WebExtensionCallbackHandler>&& callbackMoveIn)
 {
+    const Ref callback = WTF::move(callbackMoveIn);
     // Documentation: https://developer.mozilla.org/docs/Mozilla/Add-ons/WebExtensions/API/extension/isAllowedFileSchemeAccess
     // FIXME: rdar://problem/58428135 Consider allowing file URL access if the user opted in explicitly in some way.
 

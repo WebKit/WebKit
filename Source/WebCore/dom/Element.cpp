@@ -5443,8 +5443,9 @@ void Element::webkitRequestFullscreen()
 }
 
 // FIXME: Only KeyboardLock option is currently considered.
-void Element::requestFullscreen(FullscreenOptions&& options, RefPtr<DeferredPromise>&& promise)
+void Element::requestFullscreen(FullscreenOptions&& options, RefPtr<DeferredPromise>&& promiseMoveIn)
 {
+    RefPtr promise = WTF::move(promiseMoveIn);
 #if PLATFORM(IOS_FAMILY)
     bool optionsEnabled = document().settings().fullScreenKeyboardLock() && PAL::currentUserInterfaceIdiomIsDesktop();
 #else
@@ -5527,8 +5528,9 @@ bool Element::hasPointerCapture(int32_t pointerId)
 
 #if ENABLE(POINTER_LOCK)
 
-void Element::requestPointerLock(PointerLockOptions&& options, Ref<DeferredPromise>&& promise)
+void Element::requestPointerLock(PointerLockOptions&& options, Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     RefPtr page = document().page();
     if (!page) {
         promise->resolve();

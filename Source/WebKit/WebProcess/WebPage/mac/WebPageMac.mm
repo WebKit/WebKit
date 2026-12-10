@@ -645,8 +645,9 @@ static std::optional<RemoteUserInputEventData> remoteUserInputEventDataForHitInR
     return RemoteUserInputEventData { remoteFrame->frameID(), remoteFrameView->convertFromRootView(flooredIntPoint(event.position())) };
 }
 
-void WebPage::shouldDelayWindowOrderingEvent(std::optional<FrameIdentifier> frameID, Ref<WebKit::WebMouseEvent>&& eventRef, CompletionHandler<void(Variant<bool, RemoteUserInputEventData>&&)>&& completionHandler)
+void WebPage::shouldDelayWindowOrderingEvent(std::optional<FrameIdentifier> frameID, Ref<WebKit::WebMouseEvent>&& eventRefMoveIn, CompletionHandler<void(Variant<bool, RemoteUserInputEventData>&&)>&& completionHandler)
 {
+    const Ref eventRef = WTF::move(eventRefMoveIn);
     const auto& event = eventRef.get();
     RefPtr frame = frameForFirstMouseHitTest(*protect(m_page), frameID);
     if (!frame)
@@ -664,8 +665,9 @@ void WebPage::shouldDelayWindowOrderingEvent(std::optional<FrameIdentifier> fram
     completionHandler(result);
 }
 
-void WebPage::requestAcceptsFirstMouse(std::optional<FrameIdentifier> frameID, int eventNumber, Ref<WebKit::WebMouseEvent>&& eventRef)
+void WebPage::requestAcceptsFirstMouse(std::optional<FrameIdentifier> frameID, int eventNumber, Ref<WebKit::WebMouseEvent>&& eventRefMoveIn)
 {
+    const Ref eventRef = WTF::move(eventRefMoveIn);
     const auto& event = eventRef.get();
     if (WebProcess::singleton().parentProcessConnection()->inSendSync()) {
         // In case we're already inside a sendSync message, it's possible that the page is in a

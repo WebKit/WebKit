@@ -75,8 +75,9 @@ void PhoneNumberPossessionCoordinator::deref() const
     m_page->deref();
 }
 
-void PhoneNumberPossessionCoordinator::discoverFromExternalSource(const Document& document, PhoneNumberPossessionRequest&& request, MediationRequirement mediation, RefPtr<AbortSignal>&& signal, CredentialPromise&& promise)
+void PhoneNumberPossessionCoordinator::discoverFromExternalSource(const Document& document, PhoneNumberPossessionRequest&& request, MediationRequirement mediation, RefPtr<AbortSignal>&& signalMoveIn, CredentialPromise&& promise)
 {
+    RefPtr signal = WTF::move(signalMoveIn);
     if (mediation == MediationRequirement::Conditional) {
         promise.reject(Exception { ExceptionCode::TypeError, "Conditional mediation is not supported for phone number possession credentials."_s });
         return;

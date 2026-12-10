@@ -402,8 +402,9 @@ void Performance::reportFirstContentfulPaint(DOMHighResTimeStamp timestamp)
     queueEntry(entry);
 }
 
-void Performance::enqueueLargestContentfulPaint(Ref<LargestContentfulPaint>&& paintEntry)
+void Performance::enqueueLargestContentfulPaint(Ref<LargestContentfulPaint>&& paintEntryMoveIn)
 {
+    const Ref paintEntry = WTF::move(paintEntryMoveIn);
     if (RefPtr context = scriptExecutionContext())
         InspectorInstrumentation::didEnqueueLargestContentfulPaint(*context, paintEntry.get());
 

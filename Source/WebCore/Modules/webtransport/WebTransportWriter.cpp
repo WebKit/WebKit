@@ -50,7 +50,7 @@ WebTransportWriter::WebTransportWriter(Ref<InternalWritableStreamWriter>&& inter
 void WebTransportWriter::atomicWrite(JSC::JSValue, Ref<DeferredPromise>&& promise)
 {
     // FIXME: Implement WebTransport atomic writes once the send-stream commit API exists (rdar://164169921).
-    promise->reject(ExceptionCode::NotSupportedError);
+    Ref { WTF::move(promise) }->reject(ExceptionCode::NotSupportedError);
 }
 
 void WebTransportWriter::commit()

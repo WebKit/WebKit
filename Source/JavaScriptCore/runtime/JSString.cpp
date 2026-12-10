@@ -161,7 +161,7 @@ GCOwnedDataScope<AtomStringImpl*> JSRopeString::resolveRopeToAtomString(JSGlobal
         scope.release();
         constexpr bool reportAllocation = true;
         return convertToAtomString(resolveRopeWithFunction<reportAllocation>(globalObject, [&] (Ref<StringImpl>&& newImpl) {
-            return AtomStringImpl::add(newImpl.ptr());
+            return AtomStringImpl::add(Ref { WTF::move(newImpl) }.ptr());
         }));
     }
 
@@ -195,7 +195,8 @@ GCOwnedDataScope<AtomStringImpl*> JSRopeString::resolveRopeToExistingAtomString(
     if (length() > maxLengthForOnStackResolve) {
         RefPtr<AtomStringImpl> existingAtomString;
         constexpr bool reportAllocation = true;
-        resolveRopeWithFunction<reportAllocation>(globalObject, [&] (Ref<StringImpl>&& newImpl) -> Ref<StringImpl> {
+        resolveRopeWithFunction<reportAllocation>(globalObject, [&](Ref<StringImpl>&& newImplMoveIn) -> Ref<StringImpl> {
+            Ref newImpl = WTF::move(newImplMoveIn);
             existingAtomString = AtomStringImpl::lookUp(newImpl.ptr());
             if (existingAtomString)
                 return Ref { *existingAtomString };

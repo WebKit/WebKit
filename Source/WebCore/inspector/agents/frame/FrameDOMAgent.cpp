@@ -1132,8 +1132,9 @@ Inspector::CommandResult<Ref<JSON::ArrayOf<String>>> FrameDOMAgent::getSupported
     return list;
 }
 
-Inspector::CommandResultOf<String, int> FrameDOMAgent::performSearch(const String& query, RefPtr<JSON::Array>&& nodeIds, std::optional<bool>&& caseSensitive)
+Inspector::CommandResultOf<String, int> FrameDOMAgent::performSearch(const String& query, RefPtr<JSON::Array>&& nodeIdsMoveIn, std::optional<bool>&& caseSensitive)
 {
+    const RefPtr nodeIds = WTF::move(nodeIdsMoveIn);
     Inspector::Protocol::ErrorString errorString;
 
     // FIXME: <https://webkit.org/b/316549> Search works with node granularity - number of matches within node is not calculated.
@@ -2010,8 +2011,9 @@ Inspector::CommandResult<void> FrameDOMAgent::highlightNodeList(Ref<JSON::Array>
     return innerHighlightNodeList(WTF::move(nodeIds), WTF::move(highlightInspectorObject), WTF::move(gridOverlayInspectorObject), WTF::move(flexOverlayInspectorObject), WTF::move(showRulers));
 }
 
-Inspector::CommandResult<void> FrameDOMAgent::innerHighlightNodeList(Ref<JSON::Array>&& nodeIds, Ref<JSON::Object>&& highlightInspectorObject, RefPtr<JSON::Object>&& gridOverlayInspectorObject, RefPtr<JSON::Object>&& flexOverlayInspectorObject, std::optional<bool>&& showRulers)
+Inspector::CommandResult<void> FrameDOMAgent::innerHighlightNodeList(Ref<JSON::Array>&& nodeIdsMoveIn, Ref<JSON::Object>&& highlightInspectorObject, RefPtr<JSON::Object>&& gridOverlayInspectorObject, RefPtr<JSON::Object>&& flexOverlayInspectorObject, std::optional<bool>&& showRulers)
 {
+    const Ref nodeIds = WTF::move(nodeIdsMoveIn);
     Inspector::Protocol::ErrorString errorString;
 
     Vector<Ref<Node>> nodes;

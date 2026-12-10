@@ -261,8 +261,9 @@ static bool supportsClientSideAttachmentData(const LocalFrame& frame)
 
 #endif
 
-static Ref<DocumentFragment> createFragmentForImageAttachment(LocalFrame& frame, Document& document, Ref<FragmentedSharedBuffer>&& buffer, const String& contentType, PresentationSize preferredSize)
+static Ref<DocumentFragment> createFragmentForImageAttachment(LocalFrame& frame, Document& document, Ref<FragmentedSharedBuffer>&& bufferMoveIn, const String& contentType, PresentationSize preferredSize)
 {
+    const Ref buffer = WTF::move(bufferMoveIn);
 #if ENABLE(ATTACHMENT_ELEMENT)
     auto attachment = HTMLAttachmentElement::create(HTMLNames::attachmentTag, document);
     // FIXME: This fallback image name needs to be a localized string.
@@ -791,8 +792,9 @@ bool WebContentReader::readPlainText(const String& text)
     return true;
 }
 
-bool WebContentReader::readImage(Ref<FragmentedSharedBuffer>&& buffer, const String& type, PresentationSize preferredPresentationSize)
+bool WebContentReader::readImage(Ref<FragmentedSharedBuffer>&& bufferMoveIn, const String& type, PresentationSize preferredPresentationSize)
 {
+    Ref buffer = WTF::move(bufferMoveIn);
     ASSERT(frame().document());
     Ref frame = this->frame();
     Ref document = *frame->document();

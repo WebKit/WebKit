@@ -494,8 +494,9 @@ static Inspector::Protocol::ErrorStringOr<WebCore::Cookie> cookieFromPartialCook
 }
 
 // https://w3c.github.io/webdriver-bidi/#command-storage-setCookie
-void BidiStorageAgent::setCookie(Ref<JSON::Object>&& protocolCookie, RefPtr<JSON::Object>&& optionalPartition, Inspector::CommandCallback<Ref<PartitionKey>>&& callback)
+void BidiStorageAgent::setCookie(Ref<JSON::Object>&& protocolCookieMoveIn, RefPtr<JSON::Object>&& optionalPartition, Inspector::CommandCallback<Ref<PartitionKey>>&& callback)
 {
+    const Ref protocolCookie = WTF::move(protocolCookieMoveIn);
     // Parse the cookie first, so that a malformed cookie is reported as invalid argument whatever the partition.
     auto cookie = cookieFromPartialCookie(protocolCookie.get());
     if (!cookie) {

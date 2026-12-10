@@ -104,8 +104,9 @@ auto SharedWorkerContextManager::connection() const -> Connection*
     return m_connection.get();
 }
 
-void SharedWorkerContextManager::registerSharedWorkerThread(Ref<SharedWorkerThreadProxy>&& proxy)
+void SharedWorkerContextManager::registerSharedWorkerThread(Ref<SharedWorkerThreadProxy>&& proxyMoveIn)
 {
+    const Ref proxy = WTF::move(proxyMoveIn);
     RELEASE_ASSERT(isMainThread());
     RELEASE_LOG(SharedWorker, "SharedWorkerContextManager::registerSharedWorkerThread: sharedWorkerIdentifier=%" PRIu64, proxy->identifier().toUInt64());
 

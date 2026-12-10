@@ -79,7 +79,8 @@ void NotificationResourcesLoader::start(CompletionHandler<void(RefPtr<Notificati
         Ref notification = m_notification.get();
         const URL& iconURL = notification->icon();
         if (!iconURL.isEmpty()) {
-            Ref loader = ResourceLoader::create(*protect(notification->scriptExecutionContext()), iconURL, [this](ResourceLoader* loader, RefPtr<NativeImage>&& image) {
+            Ref loader = ResourceLoader::create(*protect(notification->scriptExecutionContext()), iconURL, [this](ResourceLoader* loader, RefPtr<NativeImage>&& imageMoveIn) {
+                RefPtr image = WTF::move(imageMoveIn);
                 if (m_stopped)
                     return;
 

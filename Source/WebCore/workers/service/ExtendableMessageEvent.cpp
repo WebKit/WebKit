@@ -59,8 +59,9 @@ auto ExtendableMessageEvent::create(JSC::JSGlobalObject& globalObject, const Ato
     return { WTF::move(event), WTF::move(strongWrapper) };
 }
 
-auto ExtendableMessageEvent::create(JSC::JSGlobalObject& globalObject, Vector<Ref<MessagePort>>&& ports, Ref<SerializedScriptValue>&& data, Ref<SecurityOrigin>&& origin, const String& lastEventId, std::optional<ExtendableMessageEventSource>&& source) -> ExtendableMessageEventWithStrongData
+auto ExtendableMessageEvent::create(JSC::JSGlobalObject& globalObject, Vector<Ref<MessagePort>>&& ports, Ref<SerializedScriptValue>&& dataMoveIn, Ref<SecurityOrigin>&& origin, const String& lastEventId, std::optional<ExtendableMessageEventSource>&& source) -> ExtendableMessageEventWithStrongData
 {
+    const Ref data = WTF::move(dataMoveIn);
     auto& vm = globalObject.vm();
     JSC::JSLockHolder locker(vm);
 

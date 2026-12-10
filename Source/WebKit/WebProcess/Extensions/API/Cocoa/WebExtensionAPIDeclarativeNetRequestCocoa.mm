@@ -201,8 +201,9 @@ void WebExtensionAPIDeclarativeNetRequest::updateDynamicRules(NSDictionary *opti
     }, extensionContext().identifier());
 }
 
-void WebExtensionAPIDeclarativeNetRequest::getDynamicRules(NSDictionary *filter, Ref<WebExtensionCallbackHandler>&& callback)
+void WebExtensionAPIDeclarativeNetRequest::getDynamicRules(NSDictionary *filter, Ref<WebExtensionCallbackHandler>&& callbackMoveIn)
 {
+    Ref callback = WTF::move(callbackMoveIn);
     NSString *outExceptionString;
 
     static NSDictionary<NSString *, id> *keyTypes = @{
@@ -272,8 +273,9 @@ void WebExtensionAPIDeclarativeNetRequest::updateSessionRules(NSDictionary *opti
     }, extensionContext().identifier());
 }
 
-void WebExtensionAPIDeclarativeNetRequest::getSessionRules(NSDictionary *filter, Ref<WebExtensionCallbackHandler>&& callback)
+void WebExtensionAPIDeclarativeNetRequest::getSessionRules(NSDictionary *filter, Ref<WebExtensionCallbackHandler>&& callbackMoveIn)
 {
+    Ref callback = WTF::move(callbackMoveIn);
     NSString *outExceptionString;
 
     static NSDictionary<NSString *, id> *keyTypes = @{
@@ -360,8 +362,9 @@ void WebExtensionAPIDeclarativeNetRequest::getMatchedRules(NSDictionary *filter,
     }, extensionContext->identifier());
 }
 
-void WebExtensionAPIDeclarativeNetRequest::isRegexSupported(NSDictionary *options, Ref<WebExtensionCallbackHandler>&& callback, NSString **outExceptionString)
+void WebExtensionAPIDeclarativeNetRequest::isRegexSupported(NSDictionary *options, Ref<WebExtensionCallbackHandler>&& callbackMoveIn, NSString **outExceptionString)
 {
+    const Ref callback = WTF::move(callbackMoveIn);
     static NSDictionary<NSString *, Class> *types = @{
         regexKey: NSString.class,
         regexIsCaseSensitiveKey: @YES.class,
@@ -384,8 +387,9 @@ void WebExtensionAPIDeclarativeNetRequest::isRegexSupported(NSDictionary *option
     }
 }
 
-void WebExtensionAPIDeclarativeNetRequest::setExtensionActionOptions(NSDictionary *options, Ref<WebExtensionCallbackHandler>&& callback, NSString **outExceptionString)
+void WebExtensionAPIDeclarativeNetRequest::setExtensionActionOptions(NSDictionary *options, Ref<WebExtensionCallbackHandler>&& callbackMoveIn, NSString **outExceptionString)
 {
+    Ref callback = WTF::move(callbackMoveIn);
     static NSDictionary<NSString *, Class> *types = @{
         actionCountDisplayActionCountAsBadgeTextKey: @YES.class,
         actionCountTabUpdateKey: NSDictionary.class

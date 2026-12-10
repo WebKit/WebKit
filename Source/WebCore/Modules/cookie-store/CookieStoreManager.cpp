@@ -47,8 +47,9 @@ CookieStoreManager::CookieStoreManager(ServiceWorkerRegistration& serviceWorkerR
 
 CookieStoreManager::~CookieStoreManager() = default;
 
-void CookieStoreManager::subscribe(Vector<CookieStoreGetOptions>&& subscriptions, Ref<DeferredPromise>&& promise)
+void CookieStoreManager::subscribe(Vector<CookieStoreGetOptions>&& subscriptions, Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     if (RefPtr registration = m_serviceWorkerRegistration.get()) {
         registration->addCookieChangeSubscriptions(WTF::move(subscriptions), WTF::move(promise));
         return;
@@ -57,8 +58,9 @@ void CookieStoreManager::subscribe(Vector<CookieStoreGetOptions>&& subscriptions
     promise->reject(Exception { ExceptionCode::InvalidStateError, "There is no service worker registration"_s });
 }
 
-void CookieStoreManager::unsubscribe(Vector<CookieStoreGetOptions>&& subscriptions, Ref<DeferredPromise>&& promise)
+void CookieStoreManager::unsubscribe(Vector<CookieStoreGetOptions>&& subscriptions, Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     if (RefPtr registration = m_serviceWorkerRegistration.get()) {
         registration->removeCookieChangeSubscriptions(WTF::move(subscriptions), WTF::move(promise));
         return;
@@ -67,8 +69,9 @@ void CookieStoreManager::unsubscribe(Vector<CookieStoreGetOptions>&& subscriptio
     promise->reject(Exception { ExceptionCode::InvalidStateError, "There is no service worker registration"_s });
 }
 
-void CookieStoreManager::getSubscriptions(Ref<DeferredPromise>&& promise)
+void CookieStoreManager::getSubscriptions(Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     if (RefPtr registration = m_serviceWorkerRegistration.get()) {
         registration->cookieChangeSubscriptions(WTF::move(promise));
         return;

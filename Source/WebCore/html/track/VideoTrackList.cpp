@@ -42,8 +42,9 @@ VideoTrackList::VideoTrackList(ScriptExecutionContext* context)
 
 VideoTrackList::~VideoTrackList() = default;
 
-void VideoTrackList::append(Ref<VideoTrack>&& track)
+void VideoTrackList::append(Ref<VideoTrack>&& trackMoveIn)
 {
+    Ref track = WTF::move(trackMoveIn);
     // Insert tracks in the media file order.
     size_t index = track->inbandTrackIndex();
     size_t insertionIndex;

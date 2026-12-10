@@ -239,8 +239,9 @@ void CookieStore::getAll(CookieStoreGetOptions&& options, Ref<DeferredPromise>&&
     getShared(GetType::GetAll, WTF::move(options), WTF::move(promise));
 }
 
-void CookieStore::getShared(GetType getType, CookieStoreGetOptions&& options, Ref<DeferredPromise>&& promise)
+void CookieStore::getShared(GetType getType, CookieStoreGetOptions&& options, Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     RefPtr context = scriptExecutionContext();
     if (!context) {
         promise->reject(ExceptionCode::SecurityError);
@@ -317,8 +318,9 @@ void CookieStore::set(String&& name, String&& value, Ref<DeferredPromise>&& prom
     set(CookieInit { WTF::move(name), WTF::move(value) }, WTF::move(promise));
 }
 
-void CookieStore::set(CookieInit&& options, Ref<DeferredPromise>&& promise)
+void CookieStore::set(CookieInit&& options, Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     RefPtr context = scriptExecutionContext();
     if (!context) {
         promise->reject(ExceptionCode::SecurityError);
@@ -507,8 +509,9 @@ void CookieStore::remove(String&& name, Ref<DeferredPromise>&& promise)
     remove(CookieStoreDeleteOptions { WTF::move(name), { } }, WTF::move(promise));
 }
 
-void CookieStore::remove(CookieStoreDeleteOptions&& options, Ref<DeferredPromise>&& promise)
+void CookieStore::remove(CookieStoreDeleteOptions&& options, Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     RefPtr context = scriptExecutionContext();
     if (!context) {
         promise->reject(ExceptionCode::SecurityError);

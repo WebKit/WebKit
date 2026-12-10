@@ -1715,8 +1715,9 @@ void AXIsolatedTree::removeStaleAppends(const Vector<NodeAndParentID>& removals,
     }
 }
 
-void AXIsolatedTree::deleteSubtree(Ref<AXCoreObject>&& coreObjectToDelete, const HashSet<AXID>& protectedFromDeletionIDs)
+void AXIsolatedTree::deleteSubtree(Ref<AXCoreObject>&& coreObjectToDeleteMoveIn, const HashSet<AXID>& protectedFromDeletionIDs)
 {
+    const Ref coreObjectToDelete = WTF::move(coreObjectToDeleteMoveIn);
     auto& objectToDelete = downcast<AXIsolatedObject>(coreObjectToDelete.get());
     while (objectToDelete.m_children.size()) {
         Ref child = objectToDelete.m_children.takeLast();

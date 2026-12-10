@@ -497,8 +497,9 @@ void WebPasteboardProxy::setPasteboardTypes(IPC::Connection& connection, const S
 }
 
 #if PLATFORM(MAC)
-void WebPasteboardProxy::setPasteboardTypesForImageCopy(IPC::Connection& connection, const String& pasteboardName, const Vector<String>& pasteboardTypes, RefPtr<SharedBuffer>&& originalImageData, const String& originalImageType, std::optional<WebPageProxyIdentifier> pageID, CompletionHandler<void(int64_t)>&& completionHandler)
+void WebPasteboardProxy::setPasteboardTypesForImageCopy(IPC::Connection& connection, const String& pasteboardName, const Vector<String>& pasteboardTypes, RefPtr<SharedBuffer>&& originalImageDataMoveIn, const String& originalImageType, std::optional<WebPageProxyIdentifier> pageID, CompletionHandler<void(int64_t)>&& completionHandler)
 {
+    const RefPtr originalImageData = WTF::move(originalImageDataMoveIn);
     MESSAGE_CHECK_COMPLETION(!pasteboardName.isEmpty(), connection, completionHandler(0));
 
     for (auto& type : borrow(pasteboardTypes))
@@ -624,8 +625,9 @@ void WebPasteboardProxy::urlStringSuitableForLoading(IPC::Connection& connection
     });
 }
 
-void WebPasteboardProxy::setPasteboardBufferForType(IPC::Connection& connection, const String& pasteboardName, const String& pasteboardType, RefPtr<SharedBuffer>&& buffer, std::optional<WebPageProxyIdentifier> pageID, CompletionHandler<void(int64_t)>&& completionHandler)
+void WebPasteboardProxy::setPasteboardBufferForType(IPC::Connection& connection, const String& pasteboardName, const String& pasteboardType, RefPtr<SharedBuffer>&& bufferMoveIn, std::optional<WebPageProxyIdentifier> pageID, CompletionHandler<void(int64_t)>&& completionHandler)
 {
+    const RefPtr buffer = WTF::move(bufferMoveIn);
     MESSAGE_CHECK_COMPLETION(!pasteboardName.isEmpty(), connection, completionHandler(0));
     MESSAGE_CHECK_COMPLETION(!pasteboardType.isEmpty(), connection, completionHandler(0));
 

@@ -32,8 +32,9 @@ namespace WebCore {
 
 ImageFrame::ImageFrame() = default;
 
-ImageFrame::ImageFrame(Ref<NativeImage>&& nativeImage)
+ImageFrame::ImageFrame(Ref<NativeImage>&& nativeImageMoveIn)
 {
+    Ref nativeImage = WTF::move(nativeImageMoveIn);
     m_size = nativeImage->size();
     m_naturalSize = m_size;
     m_hasAlpha = nativeImage->hasAlpha();

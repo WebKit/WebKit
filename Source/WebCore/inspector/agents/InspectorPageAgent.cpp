@@ -450,8 +450,9 @@ Inspector::Protocol::ErrorStringOr<Ref<JSON::ArrayOf<Inspector::Protocol::Page::
     return buildArrayForCookies(allRawCookies);
 }
 
-static std::optional<Cookie> parseCookieObject(Inspector::Protocol::ErrorString& errorString, Ref<JSON::Object>&& cookieObject)
+static std::optional<Cookie> parseCookieObject(Inspector::Protocol::ErrorString& errorString, Ref<JSON::Object>&& cookieObjectMoveIn)
 {
+    const Ref cookieObject = WTF::move(cookieObjectMoveIn);
     Cookie cookie;
 
     cookie.name = cookieObject->getString("name"_s);
@@ -582,8 +583,9 @@ Inspector::Protocol::ErrorStringOr<void> InspectorPageAgent::deleteCookie(const 
     return { };
 }
 
-void InspectorPageAgent::getResourceTree(Ref<GetResourceTreeCallback>&& callback)
+void InspectorPageAgent::getResourceTree(Ref<GetResourceTreeCallback>&& callbackMoveIn)
 {
+    const Ref callback = WTF::move(callbackMoveIn);
     RefPtr localMainFrame = m_inspectedPage->localMainFrame();
     if (!localMainFrame) {
         callback->sendFailure("Main frame isn't local"_s);
@@ -593,8 +595,9 @@ void InspectorPageAgent::getResourceTree(Ref<GetResourceTreeCallback>&& callback
     callback->sendSuccess(buildObjectForFrameTree(localMainFrame.get()));
 }
 
-void InspectorPageAgent::getResourceContent(const Inspector::Protocol::Network::FrameId& frameId, const String& url, Ref<GetResourceContentCallback>&& callback)
+void InspectorPageAgent::getResourceContent(const Inspector::Protocol::Network::FrameId& frameId, const String& url, Ref<GetResourceContentCallback>&& callbackMoveIn)
 {
+    const Ref callback = WTF::move(callbackMoveIn);
     Inspector::Protocol::ErrorString errorString;
 
     RefPtr frame = assertFrame(errorString, frameId);
@@ -623,8 +626,9 @@ Inspector::Protocol::ErrorStringOr<void> InspectorPageAgent::setBootstrapScript(
     return { };
 }
 
-void InspectorPageAgent::searchInResource(const Inspector::Protocol::Network::FrameId& frameId, const String& url, const String& query, std::optional<bool>&& caseSensitive, std::optional<bool>&& isRegex, const Inspector::Protocol::Network::RequestId& requestId, Ref<SearchInResourceCallback>&& callback)
+void InspectorPageAgent::searchInResource(const Inspector::Protocol::Network::FrameId& frameId, const String& url, const String& query, std::optional<bool>&& caseSensitive, std::optional<bool>&& isRegex, const Inspector::Protocol::Network::RequestId& requestId, Ref<SearchInResourceCallback>&& callbackMoveIn)
 {
+    const Ref callback = WTF::move(callbackMoveIn);
     Inspector::Protocol::ErrorString errorString;
 
     if (!!requestId) {
@@ -685,8 +689,9 @@ static Ref<Inspector::Protocol::Page::SearchResult> buildObjectForSearchResult(c
         .release();
 }
 
-void InspectorPageAgent::searchInResources(const String& text, std::optional<bool>&& caseSensitive, std::optional<bool>&& isRegex, Ref<SearchInResourcesCallback>&& callback)
+void InspectorPageAgent::searchInResources(const String& text, std::optional<bool>&& caseSensitive, std::optional<bool>&& isRegex, Ref<SearchInResourcesCallback>&& callbackMoveIn)
 {
+    const Ref callback = WTF::move(callbackMoveIn);
     auto result = JSON::ArrayOf<Inspector::Protocol::Page::SearchResult>::create();
 
     auto searchType = (isRegex && *isRegex) ? ContentSearchUtilities::SearchType::Regex : ContentSearchUtilities::SearchType::ContainsString;
@@ -1051,8 +1056,9 @@ void InspectorPageAgent::applyEmulatedMedia(AtomString& media)
         media = m_emulatedMedia;
 }
 
-void InspectorPageAgent::snapshotNode(Inspector::Protocol::DOM::NodeId nodeId, const String& targetId, Ref<SnapshotNodeCallback>&& callback)
+void InspectorPageAgent::snapshotNode(Inspector::Protocol::DOM::NodeId nodeId, const String& targetId, Ref<SnapshotNodeCallback>&& callbackMoveIn)
 {
+    const Ref callback = WTF::move(callbackMoveIn);
     // Only the web-page target can reach the DOM agents of other targets.
     if (!targetId.isEmpty()) {
         callback->sendFailure("targetId is not supported by this target"_s);
@@ -1117,8 +1123,9 @@ auto InspectorPageAgent::snapshotParameters(std::optional<double>&& scale, std::
     return parameters;
 }
 
-void InspectorPageAgent::snapshotRect(int x, int y, int width, int height, Inspector::Protocol::Page::CoordinateSystem coordinateSystem, std::optional<double>&& scale, std::optional<Inspector::Protocol::GenericTypes::ImageFormat>&& format, std::optional<int>&& quality, Ref<SnapshotRectCallback>&& callback)
+void InspectorPageAgent::snapshotRect(int x, int y, int width, int height, Inspector::Protocol::Page::CoordinateSystem coordinateSystem, std::optional<double>&& scale, std::optional<Inspector::Protocol::GenericTypes::ImageFormat>&& format, std::optional<int>&& quality, Ref<SnapshotRectCallback>&& callbackMoveIn)
 {
+    const Ref callback = WTF::move(callbackMoveIn);
     auto parameters = snapshotParameters(WTF::move(scale), WTF::move(format), WTF::move(quality));
     if (!parameters) {
         callback->sendFailure(parameters.error());
@@ -1145,8 +1152,9 @@ void InspectorPageAgent::snapshotRect(int x, int y, int width, int height, Inspe
 }
 
 #if ENABLE(WEB_ARCHIVE) && USE(CF)
-void InspectorPageAgent::archive(Ref<ArchiveCallback>&& callback)
+void InspectorPageAgent::archive(Ref<ArchiveCallback>&& callbackMoveIn)
 {
+    const Ref callback = WTF::move(callbackMoveIn);
     RefPtr localMainFrame = m_inspectedPage->localMainFrame();
     if (!localMainFrame) {
         callback->sendFailure("Main frame isn't local"_s);

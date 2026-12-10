@@ -336,8 +336,9 @@ void DocumentTimeline::removeReplacedAnimations()
     }
 }
 
-void DocumentTimeline::transitionDidComplete(Ref<CSSTransition>&& transition)
+void DocumentTimeline::transitionDidComplete(Ref<CSSTransition>&& transitionMoveIn)
 {
+    Ref transition = WTF::move(transitionMoveIn);
     removeAnimation(transition.get());
     if (RefPtr keyframeEffect = transition->keyframeEffect()) {
         if (auto styleable = keyframeEffect->targetStyleable()) {

@@ -254,8 +254,9 @@ const AtomString& VTTRegion::textTrackCueContainerScrollingClass()
     return trackRegionCueContainerScrollingClass;
 }
 
-void VTTRegion::appendTextTrackCueBox(Ref<TextTrackCueBox>&& displayBox)
+void VTTRegion::appendTextTrackCueBox(Ref<TextTrackCueBox>&& displayBoxMoveIn)
 {
+    const Ref displayBox = WTF::move(displayBoxMoveIn);
     ASSERT(m_cueContainer);
 
     if (m_cueContainer->contains(displayBox.ptr()))

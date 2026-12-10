@@ -2649,7 +2649,8 @@ std::optional<AXCoreObject::AccessibilityChildrenVector> AccessibilityRenderObje
     if (!element)
         return std::nullopt;
 
-    page->chrome().client().requestTextRecognition(*element, { }, [](RefPtr<Element>&& imageOverlayHost) {
+    page->chrome().client().requestTextRecognition(*element, { }, [](RefPtr<Element>&& imageOverlayHostMoveIn) {
+        const RefPtr imageOverlayHost = WTF::move(imageOverlayHostMoveIn);
         if (!imageOverlayHost)
             return;
 

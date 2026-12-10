@@ -52,9 +52,10 @@ static std::optional<ViewTransitionNavigation> toViewTransitionNavigationEnum(Re
     return ViewTransitionNavigation::None;
 }
 
-StyleRuleViewTransition::StyleRuleViewTransition(Ref<StyleProperties>&& properties)
+StyleRuleViewTransition::StyleRuleViewTransition(Ref<StyleProperties>&& propertiesMoveIn)
     : StyleRuleBase(StyleRuleType::ViewTransition)
 {
+    const Ref properties = WTF::move(propertiesMoveIn);
     m_navigation = toViewTransitionNavigationEnum(properties->getPropertyCSSValue(CSSPropertyID::Navigation));
 
     if (auto value = properties->getPropertyCSSValue(CSSPropertyID::Types)) {

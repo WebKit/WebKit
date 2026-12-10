@@ -364,8 +364,9 @@ CommandResult<void> ProxyingNetworkAgent::disable()
     return { };
 }
 
-CommandResult<void> ProxyingNetworkAgent::setExtraHTTPHeaders(Ref<JSON::Object>&& headers)
+CommandResult<void> ProxyingNetworkAgent::setExtraHTTPHeaders(Ref<JSON::Object>&& headersMoveIn)
 {
+    const Ref headers = WTF::move(headersMoveIn);
     HTTPHeaderMap headerMap;
     for (auto& entry : headers.get()) {
         Ref value = entry.value;
@@ -419,8 +420,9 @@ static CommandResultOf<Ref<WebKit::WebProcessProxy>, PageIdentifier, ResourceLoa
     return { { targetProcess.releaseNonNull(), *targetPageID, resourceID } };
 }
 
-void ProxyingNetworkAgent::getResponseBody(const Protocol::Network::RequestId& requestId, Ref<GetResponseBodyCallback>&& callback)
+void ProxyingNetworkAgent::getResponseBody(const Protocol::Network::RequestId& requestId, Ref<GetResponseBodyCallback>&& callbackMoveIn)
 {
+    Ref callback = WTF::move(callbackMoveIn);
     auto resolved = resolveRequestProcess(protect(m_inspectedPage), requestId);
     if (!resolved) {
         callback->sendFailure(resolved.error());
@@ -440,8 +442,9 @@ void ProxyingNetworkAgent::getResponseBody(const Protocol::Network::RequestId& r
         targetPageID);
 }
 
-void ProxyingNetworkAgent::getSerializedCertificate(const Protocol::Network::RequestId& requestId, Ref<GetSerializedCertificateCallback>&& callback)
+void ProxyingNetworkAgent::getSerializedCertificate(const Protocol::Network::RequestId& requestId, Ref<GetSerializedCertificateCallback>&& callbackMoveIn)
 {
+    Ref callback = WTF::move(callbackMoveIn);
     auto resolved = resolveRequestProcess(protect(m_inspectedPage), requestId);
     if (!resolved) {
         callback->sendFailure(resolved.error());
@@ -477,8 +480,9 @@ CommandResult<void> ProxyingNetworkAgent::setClearResourceDataOnNavigate(bool)
     return { };
 }
 
-void ProxyingNetworkAgent::loadResource(const Protocol::Network::FrameId& frameId, const String& url, Ref<LoadResourceCallback>&& callback)
+void ProxyingNetworkAgent::loadResource(const Protocol::Network::FrameId& frameId, const String& url, Ref<LoadResourceCallback>&& callbackMoveIn)
 {
+    Ref callback = WTF::move(callbackMoveIn);
     // Routed by frame (frameId + URL), unlike getResponseBody which is routed by requestId: decode the
     // frame's hosting process from the frameId and forward the load to that process's WebInspectorBackend.
     auto parsed = IdentifierRegistry::parseProtocolFrameId(frameId);
@@ -521,8 +525,9 @@ void ProxyingNetworkAgent::loadResource(const Protocol::Network::FrameId& frameI
         *targetPageID);
 }
 
-void ProxyingNetworkAgent::resolveWebSocket(const Protocol::Network::RequestId& requestId, const String& objectGroup, Ref<ResolveWebSocketCallback>&& callback)
+void ProxyingNetworkAgent::resolveWebSocket(const Protocol::Network::RequestId& requestId, const String& objectGroup, Ref<ResolveWebSocketCallback>&& callbackMoveIn)
 {
+    Ref callback = WTF::move(callbackMoveIn);
     // Routed by the process encoded in the requestId. The owning process wraps the socket with its frame's
     // injected script, so the returned object id is only meaningful on that frame's target; the frontend
     // pairs it with the frame target, as it does for DOM node ids.
@@ -633,8 +638,9 @@ void ProxyingNetworkAgent::continuePendingInterceptions()
 // has succeeds (see setInterceptionEnabled). They reply only once every WebContent process hosting
 // a frame of the page has the new patterns, so a load that starts after the reply sees them.
 
-void ProxyingNetworkAgent::setInterceptionEnabled(bool enabled, Ref<SetInterceptionEnabledCallback>&& callback)
+void ProxyingNetworkAgent::setInterceptionEnabled(bool enabled, Ref<SetInterceptionEnabledCallback>&& callbackMoveIn)
 {
+    Ref callback = WTF::move(callbackMoveIn);
     // Unlike InspectorNetworkAgent, setting the current state again is not an error: under Site
     // Isolation the frontend enables interception on this target only once the first frame target
     // appears (NetworkManager.initializeTarget), possibly after a client already enabled it.
@@ -652,8 +658,9 @@ void ProxyingNetworkAgent::setInterceptionEnabled(bool enabled, Ref<SetIntercept
         continuePendingInterceptions();
 }
 
-void ProxyingNetworkAgent::addInterception(const String& url, Protocol::Network::NetworkStage stage, std::optional<bool>&& caseSensitive, std::optional<bool>&& isRegex, Ref<AddInterceptionCallback>&& callback)
+void ProxyingNetworkAgent::addInterception(const String& url, Protocol::Network::NetworkStage stage, std::optional<bool>&& caseSensitive, std::optional<bool>&& isRegex, Ref<AddInterceptionCallback>&& callbackMoveIn)
 {
+    Ref callback = WTF::move(callbackMoveIn);
     if (!m_interceptPatterns.appendIfNotContains(toInterceptPattern(url, stage, caseSensitive, isRegex))) {
         callback->sendFailure("Intercept for given url, given isRegex, and given stage already exists"_s);
         return;
@@ -664,8 +671,9 @@ void ProxyingNetworkAgent::addInterception(const String& url, Protocol::Network:
     });
 }
 
-void ProxyingNetworkAgent::removeInterception(const String& url, Protocol::Network::NetworkStage stage, std::optional<bool>&& caseSensitive, std::optional<bool>&& isRegex, Ref<RemoveInterceptionCallback>&& callback)
+void ProxyingNetworkAgent::removeInterception(const String& url, Protocol::Network::NetworkStage stage, std::optional<bool>&& caseSensitive, std::optional<bool>&& isRegex, Ref<RemoveInterceptionCallback>&& callbackMoveIn)
 {
+    Ref callback = WTF::move(callbackMoveIn);
     if (!m_interceptPatterns.removeAll(toInterceptPattern(url, stage, caseSensitive, isRegex))) {
         callback->sendFailure("Missing intercept for given url, given isRegex, and given stage"_s);
         return;
@@ -724,8 +732,9 @@ CommandResult<void> ProxyingNetworkAgent::interceptContinue(const Protocol::Netw
     return resolveInterception(requestId, toInterceptionPhase(networkStage), { });
 }
 
-CommandResult<void> ProxyingNetworkAgent::interceptWithRequest(const Protocol::Network::RequestId& requestId, const String& url, const String& method, RefPtr<JSON::Object>&& headers, const String& postData)
+CommandResult<void> ProxyingNetworkAgent::interceptWithRequest(const Protocol::Network::RequestId& requestId, const String& url, const String& method, RefPtr<JSON::Object>&& headersMoveIn, const String& postData)
 {
+    const RefPtr headers = WTF::move(headersMoveIn);
     if (!m_pendingInterceptRequests.contains(requestId))
         return makeUnexpected(missingPendingInterceptError(NetworkInterceptionPhase::BeforeRequestSent));
 
@@ -746,8 +755,9 @@ CommandResult<void> ProxyingNetworkAgent::interceptWithRequest(const Protocol::N
     return resolveInterception(requestId, NetworkInterceptionPhase::BeforeRequestSent, WTF::move(resolution));
 }
 
-CommandResult<void> ProxyingNetworkAgent::interceptWithResponse(const Protocol::Network::RequestId& requestId, const String& content, bool base64Encoded, const String& mimeType, std::optional<int>&& status, const String& statusText, RefPtr<JSON::Object>&& headers)
+CommandResult<void> ProxyingNetworkAgent::interceptWithResponse(const Protocol::Network::RequestId& requestId, const String& content, bool base64Encoded, const String& mimeType, std::optional<int>&& status, const String& statusText, RefPtr<JSON::Object>&& headersMoveIn)
 {
+    const RefPtr headers = WTF::move(headersMoveIn);
     if (!m_pendingInterceptResponses.contains(requestId))
         return makeUnexpected(missingPendingInterceptError(NetworkInterceptionPhase::ResponseStarted));
 
@@ -769,8 +779,9 @@ CommandResult<void> ProxyingNetworkAgent::interceptWithResponse(const Protocol::
     return resolveInterception(requestId, NetworkInterceptionPhase::ResponseStarted, WTF::move(resolution));
 }
 
-CommandResult<void> ProxyingNetworkAgent::interceptRequestWithResponse(const Protocol::Network::RequestId& requestId, const String& content, bool base64Encoded, const String& mimeType, int status, const String& statusText, Ref<JSON::Object>&& headers)
+CommandResult<void> ProxyingNetworkAgent::interceptRequestWithResponse(const Protocol::Network::RequestId& requestId, const String& content, bool base64Encoded, const String& mimeType, int status, const String& statusText, Ref<JSON::Object>&& headersMoveIn)
 {
+    const Ref headers = WTF::move(headersMoveIn);
     if (!m_pendingInterceptRequests.contains(requestId))
         return makeUnexpected(missingPendingInterceptError(NetworkInterceptionPhase::BeforeRequestSent));
 

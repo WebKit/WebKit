@@ -99,8 +99,9 @@ void Page::platformInitialize()
     });
 }
 
-void Page::addSchedulePair(Ref<SchedulePair>&& pair)
+void Page::addSchedulePair(Ref<SchedulePair>&& pairMoveIn)
 {
+    const Ref pair = WTF::move(pairMoveIn);
     if (!m_scheduledRunLoopPairs)
         lazyInitialize(m_scheduledRunLoopPairs, makeUnique<SchedulePairHashSet>());
     m_scheduledRunLoopPairs->add(pair.get());
@@ -118,8 +119,9 @@ void Page::addSchedulePair(Ref<SchedulePair>&& pair)
     // FIXME: make SharedTimerMac use these SchedulePairs.
 }
 
-void Page::removeSchedulePair(Ref<SchedulePair>&& pair)
+void Page::removeSchedulePair(Ref<SchedulePair>&& pairMoveIn)
 {
+    const Ref pair = WTF::move(pairMoveIn);
     ASSERT(m_scheduledRunLoopPairs);
     if (!m_scheduledRunLoopPairs)
         return;

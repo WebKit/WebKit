@@ -78,8 +78,9 @@ void PointerLockController::deref() const
 }
 
 
-void PointerLockController::requestPointerLock(Element* target, PointerLockOptions&& options, Ref<DeferredPromise>&& promise)
+void PointerLockController::requestPointerLock(Element* target, PointerLockOptions&& options, Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     if (!target || !target->isConnected() || m_documentOfRemovedElementWhileWaitingForUnlock) {
         enqueueEvent(eventNames().pointerlockerrorEvent, target);
         promise->reject(ExceptionCode::WrongDocumentError, "Pointer lock target must be in an active document."_s);

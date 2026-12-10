@@ -145,8 +145,9 @@ void MediaStreamTrackProcessor::trackEnded()
         m_readableStreamSource->trackEnded();
 }
 
-Ref<MediaStreamTrackProcessor::VideoFrameObserverWrapper> MediaStreamTrackProcessor::VideoFrameObserverWrapper::create(ScriptExecutionContextIdentifier identifier, MediaStreamTrackProcessor& processor, Ref<RealtimeMediaSource>&& source, unsigned short maxVideoFramesCount)
+Ref<MediaStreamTrackProcessor::VideoFrameObserverWrapper> MediaStreamTrackProcessor::VideoFrameObserverWrapper::create(ScriptExecutionContextIdentifier identifier, MediaStreamTrackProcessor& processor, Ref<RealtimeMediaSource>&& sourceMoveIn, unsigned short maxVideoFramesCount)
 {
+    Ref source = WTF::move(sourceMoveIn);
 #if PLATFORM(COCOA)
     if (source->deviceType() == CaptureDevice::DeviceType::Camera)
         maxVideoFramesCount = 1;

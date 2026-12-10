@@ -31,8 +31,9 @@
 
 namespace WebCore {
 
-ScriptBuffer::ScriptBuffer(RefPtr<const FragmentedSharedBuffer>&& buffer)
+ScriptBuffer::ScriptBuffer(RefPtr<const FragmentedSharedBuffer>&& bufferMoveIn)
 {
+    const RefPtr buffer = WTF::move(bufferMoveIn);
     if (buffer)
         append(*buffer);
 }

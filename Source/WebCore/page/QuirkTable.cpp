@@ -518,8 +518,9 @@ void QuirkTableParser::parseConstants(const JSON::Object& namespaceObject, const
     }
 }
 
-RefPtr<JSON::Value> QuirkTableParser::resolveConstant(Ref<JSON::Value>&& value, ASCIILiteral field, const ErrorLocation& location)
+RefPtr<JSON::Value> QuirkTableParser::resolveConstant(Ref<JSON::Value>&& valueMoveIn, ASCIILiteral field, const ErrorLocation& location)
 {
+    Ref value = WTF::move(valueMoveIn);
     RefPtr reference = value->asObject();
     if (!reference || reference->size() != 1)
         return WTF::move(value);

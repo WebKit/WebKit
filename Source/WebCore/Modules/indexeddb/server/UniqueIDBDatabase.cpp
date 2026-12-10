@@ -1523,8 +1523,9 @@ RefPtr<UniqueIDBDatabaseTransaction> UniqueIDBDatabase::takeNextRunnableTransact
     return currentTransaction;
 }
 
-void UniqueIDBDatabase::transactionCompleted(RefPtr<UniqueIDBDatabaseTransaction>&& transaction, ShouldStartRunnableWork shouldStartRunnableWork)
+void UniqueIDBDatabase::transactionCompleted(RefPtr<UniqueIDBDatabaseTransaction>&& transactionMoveIn, ShouldStartRunnableWork shouldStartRunnableWork)
 {
+    const RefPtr transaction = WTF::move(transactionMoveIn);
     ASSERT(transaction);
     ASSERT(!m_inProgressTransactions.contains(transaction->info().identifier()));
     releaseAssertIsCurrent(m_queue);

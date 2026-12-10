@@ -223,8 +223,9 @@ ExceptionOr<void> MediaRecorder::startRecording(std::optional<unsigned> timeSlic
     return { };
 }
 
-static inline Ref<BlobEvent> createDataAvailableEvent(ScriptExecutionContext* context, RefPtr<FragmentedSharedBuffer>&& buffer, const String& mimeType, double timeCode)
+static inline Ref<BlobEvent> createDataAvailableEvent(ScriptExecutionContext* context, RefPtr<FragmentedSharedBuffer>&& bufferMoveIn, const String& mimeType, double timeCode)
 {
+    const RefPtr buffer = WTF::move(bufferMoveIn);
     auto blob = buffer ? Blob::create(context, buffer->extractData(), mimeType) : Blob::create(context);
     return BlobEvent::create(eventNames().dataavailableEvent, BlobEvent::Init { { false, false, false }, WTF::move(blob), timeCode }, BlobEvent::IsTrusted::Yes);
 }

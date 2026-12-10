@@ -263,8 +263,9 @@ void AudioVideoRendererAVFObjC::removeTrack(TrackIdentifier trackId)
     m_trackTypes.remove(trackId);
 }
 
-void AudioVideoRendererAVFObjC::enqueueSample(TrackIdentifier trackId, Ref<MediaSample>&& sample, std::optional<MediaTime> minimumUpcomingTime)
+void AudioVideoRendererAVFObjC::enqueueSample(TrackIdentifier trackId, Ref<MediaSample>&& sampleMoveIn, std::optional<MediaTime> minimumUpcomingTime)
 {
+    const Ref sample = WTF::move(sampleMoveIn);
     if (m_isShutdown)
         return;
     auto type = typeOf(trackId);

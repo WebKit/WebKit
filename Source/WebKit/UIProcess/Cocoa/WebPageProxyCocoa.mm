@@ -643,8 +643,9 @@ void WebPageProxy::startDrag(IPC::Connection& connection, const DragItem& dragIt
 
 #if ENABLE(ATTACHMENT_ELEMENT)
 
-void WebPageProxy::platformRegisterAttachment(Ref<API::Attachment>&& attachment, const String& preferredFileName, const IPC::SharedBufferReference& bufferCopy)
+void WebPageProxy::platformRegisterAttachment(Ref<API::Attachment>&& attachmentMoveIn, const String& preferredFileName, const IPC::SharedBufferReference& bufferCopy)
 {
+    const Ref attachment = WTF::move(attachmentMoveIn);
     if (bufferCopy.isEmpty())
         return;
 
@@ -657,8 +658,9 @@ void WebPageProxy::platformRegisterAttachment(Ref<API::Attachment>&& attachment,
     attachment->setFileWrapper(fileWrapper.get());
 }
 
-void WebPageProxy::platformRegisterAttachment(Ref<API::Attachment>&& attachment, const String& filePath)
+void WebPageProxy::platformRegisterAttachment(Ref<API::Attachment>&& attachmentMoveIn, const String& filePath)
 {
+    const Ref attachment = WTF::move(attachmentMoveIn);
     if (!filePath)
         return;
 
@@ -672,7 +674,7 @@ void WebPageProxy::platformRegisterAttachment(Ref<API::Attachment>&& attachment,
 
 void WebPageProxy::platformCloneAttachment(Ref<API::Attachment>&& fromAttachment, Ref<API::Attachment>&& toAttachment)
 {
-    fromAttachment->cloneFileWrapperTo(toAttachment);
+    Ref { WTF::move(fromAttachment) }->cloneFileWrapperTo(Ref { WTF::move(toAttachment) });
 }
 
 #if PLATFORM(MAC)

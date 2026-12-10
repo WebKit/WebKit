@@ -523,8 +523,9 @@ void AudioBufferSourceNode::acquireBufferContent()
         buffer->markBuffersAsNonDetachable();
 }
 
-ExceptionOr<void> AudioBufferSourceNode::setBufferForBindings(RefPtr<AudioBuffer>&& buffer)
+ExceptionOr<void> AudioBufferSourceNode::setBufferForBindings(RefPtr<AudioBuffer>&& bufferMoveIn)
 {
+    RefPtr buffer = WTF::move(bufferMoveIn);
     ASSERT(isMainThread());
     DEBUG_LOG(LOGIDENTIFIER);
 

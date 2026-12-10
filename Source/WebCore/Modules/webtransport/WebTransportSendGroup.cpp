@@ -47,8 +47,9 @@ WebTransportSendGroup::WebTransportSendGroup(WebTransport& transport)
 
 WebTransportSendGroup::~WebTransportSendGroup() = default;
 
-void WebTransportSendGroup::getStats(ScriptExecutionContext& context, Ref<DeferredPromise>&& promise)
+void WebTransportSendGroup::getStats(ScriptExecutionContext& context, Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     RefPtr transport = m_transport.get();
     if (!transport)
         return promise->reject(ExceptionCode::InvalidStateError);

@@ -129,8 +129,10 @@ BidiSessionAgent::BidiSessionAgent(WebAutomationSession& session, BackendDispatc
 
 BidiSessionAgent::~BidiSessionAgent() = default;
 
-void BidiSessionAgent::subscribe(Ref<JSON::Array>&& events, RefPtr<JSON::Array>&& contexts, RefPtr<JSON::Array>&& userContexts, Inspector::CommandCallback<Inspector::Protocol::BidiSession::SubscriptionID>&& callback)
+void BidiSessionAgent::subscribe(Ref<JSON::Array>&& eventsMoveIn, RefPtr<JSON::Array>&& contextsMoveIn, RefPtr<JSON::Array>&& userContexts, Inspector::CommandCallback<Inspector::Protocol::BidiSession::SubscriptionID>&& callback)
 {
+    const Ref events = WTF::move(eventsMoveIn);
+    const RefPtr contexts = WTF::move(contextsMoveIn);
     ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!events->length(), InvalidParameter, "At least one event name must be provided."_s);
 
     String subscriptionID = WTF::createVersion4UUIDString();
@@ -194,8 +196,9 @@ void BidiSessionAgent::subscribe(Ref<JSON::Array>&& events, RefPtr<JSON::Array>&
     callback({ subscriptionID });
 }
 
-void BidiSessionAgent::unsubscribeByEventName(RefPtr<JSON::Array>&& events, Inspector::CommandCallback<void>&& callback)
+void BidiSessionAgent::unsubscribeByEventName(RefPtr<JSON::Array>&& eventsMoveIn, Inspector::CommandCallback<void>&& callback)
 {
+    const RefPtr events = WTF::move(eventsMoveIn);
 IGNORE_GCC_WARNINGS_BEGIN("format-overflow")
     LOG_WITH_STREAM(Automation, stream << "BidiSessionAgent::unsubscribeByEventName: events="_s << (events ? events->toJSONString() : "null"_s));
 IGNORE_GCC_WARNINGS_END
@@ -243,8 +246,9 @@ IGNORE_GCC_WARNINGS_END
     callback({ });
 }
 
-void BidiSessionAgent::unsubscribe(RefPtr<JSON::Array>&& subscriptions, RefPtr<JSON::Array>&& events, Inspector::CommandCallback<void>&& callback)
+void BidiSessionAgent::unsubscribe(RefPtr<JSON::Array>&& subscriptionsMoveIn, RefPtr<JSON::Array>&& events, Inspector::CommandCallback<void>&& callback)
 {
+    const RefPtr subscriptions = WTF::move(subscriptionsMoveIn);
 IGNORE_GCC_WARNINGS_BEGIN("format-overflow")
     LOG_WITH_STREAM(Automation, stream << "BidiSessionAgent::unsubscribe: subscriptions="_s << (subscriptions ? subscriptions->toJSONString() : "null"_s) << ", events="_s << (events ? events->toJSONString() : "null"_s));
 IGNORE_GCC_WARNINGS_END

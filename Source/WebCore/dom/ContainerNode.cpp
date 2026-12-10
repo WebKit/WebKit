@@ -697,8 +697,9 @@ static inline ExceptionOr<void> checkPreReplacementValidity(ContainerNode& newPa
     return checkAcceptChild(newParent, newChild, &oldChild, AcceptChildOperation::Replace, shouldValidateChildParent);
 }
 
-ExceptionOr<void> ContainerNode::insertBefore(Node& newChild, RefPtr<Node>&& refChild)
+ExceptionOr<void> ContainerNode::insertBefore(Node& newChild, RefPtr<Node>&& refChildMoveIn)
 {
+    RefPtr refChild = WTF::move(refChildMoveIn);
     // Check that this node is not "floating".
     // If it is, it can be deleted as a side effect of sending mutation events.
     ASSERT_WITH_SECURITY_IMPLICATION(refCount() || parentOrShadowHostNode());

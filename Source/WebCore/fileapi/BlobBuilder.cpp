@@ -48,7 +48,7 @@ BlobBuilder::BlobBuilder(EndingType endings)
 
 bool BlobBuilder::append(Ref<ArrayBuffer>&& arrayBuffer)
 {
-    return m_appendableData.tryAppend(arrayBuffer->span());
+    return m_appendableData.tryAppend(Ref { WTF::move(arrayBuffer) }->span());
 }
 
 bool BlobBuilder::append(Ref<ArrayBufferView>&& arrayBufferView)
@@ -86,7 +86,7 @@ void BlobBuilder::append(Ref<FragmentedSharedBuffer>&& buffer)
     if (!m_appendableData.isEmpty())
         m_items.append(std::exchange(m_appendableData, { }));
 
-    buffer->forEachSegmentAsSharedBuffer([&](Ref<SharedBuffer>&& sharedBuffer) {
+    Ref { WTF::move(buffer) }->forEachSegmentAsSharedBuffer([&](Ref<SharedBuffer>&& sharedBuffer) {
         m_items.append(WTF::move(sharedBuffer));
     });
 }

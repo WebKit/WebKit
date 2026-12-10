@@ -125,8 +125,9 @@ void IDBStorageConnectionToClient::didPutOrAdd(const WebCore::IDBResultData& res
 }
 
 template<typename RegisterFn>
-static WebIDBResult prepareResultImpl(const WebCore::IDBResultData& resultData, RefPtr<NetworkStorageManager>&& networkStorageManager, NOESCAPE const RegisterFn& registerRecords)
+static WebIDBResult prepareResultImpl(const WebCore::IDBResultData& resultData, RefPtr<NetworkStorageManager>&& networkStorageManagerMoveIn, NOESCAPE const RegisterFn& registerRecords)
 {
+    const RefPtr networkStorageManager = WTF::move(networkStorageManagerMoveIn);
     WebIDBResult result { resultData };
     if (!networkStorageManager)
         return result;

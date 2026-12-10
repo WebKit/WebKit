@@ -97,8 +97,9 @@ static void doFetch(ScriptExecutionContext& scope, FetchRequest::Info&& input, F
     }, cachedResourceRequestInitiatorTypes().fetch);
 }
 
-void WindowOrWorkerGlobalScopeFetch::fetch(DOMWindow& window, FetchRequest::Info&& input, FetchRequest::Init&& init, Ref<DeferredPromise>&& promise)
+void WindowOrWorkerGlobalScopeFetch::fetch(DOMWindow& window, FetchRequest::Info&& input, FetchRequest::Init&& init, Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     if (RefPtr document = window.documentIfLocal(); document && document->quirks().shouldBlockFetchWithNewlineAndLessThan()) {
         if (auto* string = std::get_if<String>(&input); string && string->contains('\n') && string->contains('<'))
             return promise->reject(ExceptionCode::InvalidStateError);

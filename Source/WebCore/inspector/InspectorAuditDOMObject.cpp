@@ -70,8 +70,9 @@ ExceptionOr<bool> InspectorAuditDOMObject::hasEventListeners(Node& node, const S
     return false;
 }
 
-ExceptionOr<void> InspectorAuditDOMObject::simulateUserInteraction(Document& document, Ref<VoidCallback>&& callback)
+ExceptionOr<void> InspectorAuditDOMObject::simulateUserInteraction(Document& document, Ref<VoidCallback>&& callbackMoveIn)
 {
+    const Ref callback = WTF::move(callbackMoveIn);
     ERROR_IF_NO_ACTIVE_AUDIT();
 
     UserGestureEmulationScope userGestureScope(protect(m_auditAgent->inspectedPage()), true, &document);

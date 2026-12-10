@@ -476,8 +476,9 @@ HmacSecretRequest::HmacSecretRequest(Ref<CryptoKeyAES>&& sharedKey, CBORValue::M
 {
 }
 
-std::optional<HmacSecretRequest> HmacSecretRequest::create(PINUVAuthProtocol protocol, const Vector<uint8_t>& salt1, const std::optional<Vector<uint8_t>>& salt2, RefPtr<CryptoKeyEC>&& peerKey)
+std::optional<HmacSecretRequest> HmacSecretRequest::create(PINUVAuthProtocol protocol, const Vector<uint8_t>& salt1, const std::optional<Vector<uint8_t>>& salt2, RefPtr<CryptoKeyEC>&& peerKeyMoveIn)
 {
+    const RefPtr peerKey = WTF::move(peerKeyMoveIn);
     if (salt1.size() != 32)
         return std::nullopt;
     if (salt2 && salt2->size() != 32)

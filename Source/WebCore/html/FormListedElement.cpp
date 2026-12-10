@@ -145,8 +145,9 @@ void FormListedElement::formOwnerRemovedFromTree(const Node& formRoot)
         setForm(nullptr);
 }
 
-void FormListedElement::setFormInternal(RefPtr<HTMLFormElement>&& newForm)
+void FormListedElement::setFormInternal(RefPtr<HTMLFormElement>&& newFormMoveIn)
 {
+    const RefPtr newForm = WTF::move(newFormMoveIn);
     willChangeForm();
     if (RefPtr oldForm = form())
         oldForm->unregisterFormListedElement(*this);

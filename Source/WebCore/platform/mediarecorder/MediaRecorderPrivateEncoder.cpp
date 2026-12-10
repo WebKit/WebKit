@@ -449,8 +449,9 @@ void MediaRecorderPrivateEncoder::appendVideoFrame(VideoFrame& frame)
     });
 }
 
-void MediaRecorderPrivateEncoder::appendVideoFrame(MediaTime sampleTime, Ref<VideoFrame>&& frame)
+void MediaRecorderPrivateEncoder::appendVideoFrame(MediaTime sampleTime, Ref<VideoFrame>&& frameMoveIn)
 {
+    Ref frame = WTF::move(frameMoveIn);
     assertIsCurrent(queueSingleton());
 
     if (!m_firstVideoFrameProcessed) {

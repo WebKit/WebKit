@@ -41,8 +41,9 @@
 
 namespace WebCore {
 
-ExceptionOr<Ref<WebTransportReceiveStream>> WebTransportReceiveStream::create(WebTransportStreamIdentifier identifier, WebTransportSession& session, JSDOMGlobalObject& globalObject, Ref<WebTransportReceiveStreamByteSource>&& source)
+ExceptionOr<Ref<WebTransportReceiveStream>> WebTransportReceiveStream::create(WebTransportStreamIdentifier identifier, WebTransportSession& session, JSDOMGlobalObject& globalObject, Ref<WebTransportReceiveStreamByteSource>&& sourceMoveIn)
 {
+    const Ref source = WTF::move(sourceMoveIn);
     Ref stream = adoptRef(*new WebTransportReceiveStream(protect(globalObject.scriptExecutionContext()).get(), identifier, session));
     stream->suspendIfNeeded();
 
@@ -70,8 +71,9 @@ WebTransportReceiveStream::WebTransportReceiveStream(ScriptExecutionContext* con
 
 WebTransportReceiveStream::~WebTransportReceiveStream() = default;
 
-void WebTransportReceiveStream::getStats(ScriptExecutionContext& context, Ref<DeferredPromise>&& promise)
+void WebTransportReceiveStream::getStats(ScriptExecutionContext& context, Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     RefPtr session = m_session.get();
     if (!session)
         return promise->reject(ExceptionCode::InvalidStateError);

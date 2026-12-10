@@ -81,8 +81,9 @@ bool NavigatorLoginStatus::hasSameOrigin() const
     return isSameSite;
 }
 
-void NavigatorLoginStatus::setStatus(IsLoggedIn isLoggedIn, Ref<DeferredPromise>&& promise)
+void NavigatorLoginStatus::setStatus(IsLoggedIn isLoggedIn, Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     RefPtr document = m_navigator->document();
     if (!document || !hasSameOrigin()) {
         promise->reject();
@@ -100,8 +101,9 @@ void NavigatorLoginStatus::setStatus(IsLoggedIn isLoggedIn, Ref<DeferredPromise>
     });
 }
 
-void NavigatorLoginStatus::isLoggedIn(Ref<DeferredPromise>&& promise)
+void NavigatorLoginStatus::isLoggedIn(Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     RefPtr document = m_navigator->document();
     if (!document) {
         promise->reject();

@@ -250,8 +250,9 @@ std::optional<Seconds> PacedMediaSamplesDecoder::videoWaitTime(const Entry& entr
     return { };
 }
 
-void PacedMediaSamplesDecoder::submit(Ref<DecodePromise>&& promise)
+void PacedMediaSamplesDecoder::submit(Ref<DecodePromise>&& promiseMoveIn)
 {
+    const Ref promise = WTF::move(promiseMoveIn);
     assertIsCurrent(m_dispatcher.get());
 
     m_isDecoding = true;

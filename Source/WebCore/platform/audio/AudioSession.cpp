@@ -113,8 +113,9 @@ AudioSession& AudioSession::singleton()
     return *sharedAudioSession();
 }
 
-void AudioSession::setSharedSession(Ref<AudioSession>&& session)
+void AudioSession::setSharedSession(Ref<AudioSession>&& sessionMoveIn)
 {
+    const Ref session = WTF::move(sessionMoveIn);
     sharedAudioSession() = session.copyRef();
 
     audioSessionChangedObservers().forEach([session] (auto& observer) {

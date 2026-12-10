@@ -138,8 +138,9 @@ Inspector::Protocol::ErrorStringOr<void> InspectorTimelineAgent::stop()
     return { };
 }
 
-Inspector::Protocol::ErrorStringOr<void> InspectorTimelineAgent::setInstruments(Ref<JSON::Array>&& instruments)
+Inspector::Protocol::ErrorStringOr<void> InspectorTimelineAgent::setInstruments(Ref<JSON::Array>&& instrumentsMoveIn)
 {
+    const Ref instruments = WTF::move(instrumentsMoveIn);
     Vector<Inspector::Protocol::Timeline::Instrument> newInstruments;
     newInstruments.reserveCapacity(instruments->length());
 
@@ -745,8 +746,9 @@ bool InspectorTimelineAgent::shouldNestUnder(TimelineRecordType type, TimelineRe
     return false;
 }
 
-void InspectorTimelineAgent::addRecordToTimeline(Ref<JSON::Object>&& record, TimelineRecordType type)
+void InspectorTimelineAgent::addRecordToTimeline(Ref<JSON::Object>&& recordMoveIn, TimelineRecordType type)
 {
+    Ref record = WTF::move(recordMoveIn);
     record->setString("type"_s, Inspector::Protocol::Helpers::getEnumConstantValue(toProtocol(type)));
 
     const TimelineRecordEntry* previousEntry = m_recordStack.isEmpty() ? nullptr : &m_recordStack.last();

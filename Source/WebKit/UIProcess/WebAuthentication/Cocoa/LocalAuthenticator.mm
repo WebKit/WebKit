@@ -773,8 +773,9 @@ void LocalAuthenticator::continueGetAssertionAfterResponseSelected(Ref<WebCore::
     m_connection->verifyUser(accessControlRef.get(), context.get(), WTF::move(callback));
 }
 
-void LocalAuthenticator::continueGetAssertionAfterUserVerification(Ref<WebCore::AuthenticatorAssertionResponse>&& response, LocalConnection::UserVerification verification, LAContext *context)
+void LocalAuthenticator::continueGetAssertionAfterUserVerification(Ref<WebCore::AuthenticatorAssertionResponse>&& responseMoveIn, LocalConnection::UserVerification verification, LAContext *context)
 {
+    Ref response = WTF::move(responseMoveIn);
     using namespace LocalAuthenticatorInternal;
     ASSERT(m_state == State::ResponseSelected);
     m_state = State::UserVerified;

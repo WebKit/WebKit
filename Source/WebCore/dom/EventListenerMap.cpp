@@ -175,8 +175,9 @@ void EventListenerMap::replacePreservingOptions(const AtomString& eventType, Eve
     registeredListener = RegisteredEventListener::create(WTF::move(newListener), existingOptions);
 }
 
-RefPtr<RegisteredEventListener> EventListenerMap::add(const AtomString& eventType, Ref<EventListener>&& listener, const RegisteredEventListener::Options& options)
+RefPtr<RegisteredEventListener> EventListenerMap::add(const AtomString& eventType, Ref<EventListener>&& listenerMoveIn, const RegisteredEventListener::Options& options)
 {
+    Ref listener = WTF::move(listenerMoveIn);
     releaseAssertOrSetThreadUID();
     Locker locker { m_lock };
 

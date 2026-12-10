@@ -403,8 +403,9 @@ void RemoteGraphicsContext::drawFilteredImageBufferInternal(std::optional<Render
     context().drawFilteredImageBuffer(sourceImageBuffer.get(), sourceImageRect, filter, results);
 }
 
-void RemoteGraphicsContext::drawFilteredImageBuffer(std::optional<RenderingResourceIdentifier> sourceImageIdentifier, const FloatRect& sourceImageRect, Ref<Filter>&& filter)
+void RemoteGraphicsContext::drawFilteredImageBuffer(std::optional<RenderingResourceIdentifier> sourceImageIdentifier, const FloatRect& sourceImageRect, Ref<Filter>&& filterMoveIn)
 {
+    const Ref filter = WTF::move(filterMoveIn);
     RefPtr svgFilter = dynamicDowncast<SVGFilterRenderer>(filter);
 
     if (!svgFilter || !svgFilter->hasValidRenderingResourceIdentifier()) {
@@ -483,7 +484,7 @@ void RemoteGraphicsContext::drawBadgeSystemImage(std::optional<RenderingResource
 
 void RemoteGraphicsContext::drawSystemImage(Ref<SystemImage>&& systemImage, const FloatRect& destinationRect)
 {
-    context().drawSystemImage(systemImage, destinationRect);
+    context().drawSystemImage(Ref { WTF::move(systemImage) }, destinationRect);
 }
 
 void RemoteGraphicsContext::drawPatternNativeImage(RenderingResourceIdentifier imageIdentifier, const FloatRect& destRect, const FloatRect& tileRect, const AffineTransform& transform, const FloatPoint& phase, const FloatSize& spacing, RasterDrawingOptions options)
@@ -588,12 +589,12 @@ void RemoteGraphicsContext::fillRectWithColor(const FloatRect& rect, const Color
 
 void RemoteGraphicsContext::fillRectWithGradient(const FloatRect& rect, Ref<const Gradient>&& gradient)
 {
-    context().fillRect(rect, gradient);
+    context().fillRect(rect, Ref { WTF::move(gradient) });
 }
 
 void RemoteGraphicsContext::fillRectWithGradientAndSpaceTransform(const FloatRect& rect, Ref<const Gradient>&& gradient, const AffineTransform& transform, GraphicsContext::RequiresClipToRect requiresClipToRect)
 {
-    context().fillRect(rect, gradient, transform, requiresClipToRect);
+    context().fillRect(rect, Ref { WTF::move(gradient) }, transform, requiresClipToRect);
 }
 
 void RemoteGraphicsContext::fillCompositedRect(const FloatRect& rect, const Color& color, CompositeOperator op, BlendMode blendMode)
@@ -774,8 +775,9 @@ void RemoteGraphicsContext::clearRect(const FloatRect& rect)
     context().clearRect(rect);
 }
 
-void RemoteGraphicsContext::drawControlPart(Ref<ControlPart>&& part, const FloatRoundedRect& borderRect, float deviceScaleFactor, const ControlStyle& style)
+void RemoteGraphicsContext::drawControlPart(Ref<ControlPart>&& partMoveIn, const FloatRoundedRect& borderRect, float deviceScaleFactor, const ControlStyle& style)
 {
+    const Ref part = WTF::move(partMoveIn);
     part->setOverrideControlFactory(controlFactory().ptr());
     context().drawControlPart(part, borderRect, deviceScaleFactor, style);
     part->setOverrideControlFactory(nullptr);

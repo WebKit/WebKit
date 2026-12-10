@@ -47,8 +47,9 @@ bool VideoPictureInPicture::pictureInPictureEnabled(Document&)
     return supportsPictureInPicture();
 }
 
-void VideoPictureInPicture::exitPictureInPicture(Document& document, Ref<DeferredPromise>&& promise)
+void VideoPictureInPicture::exitPictureInPicture(Document& document, Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     RefPtr element = document.pictureInPictureElement();
 
     if (!element) {

@@ -150,16 +150,18 @@ void ScrollingStateNode::cloneAndResetChildren(ScrollingStateNode& clone, Scroll
         clone.appendChild(child->cloneAndReset(adoptiveTree));
 }
 
-void ScrollingStateNode::appendChild(Ref<ScrollingStateNode>&& childNode)
+void ScrollingStateNode::appendChild(Ref<ScrollingStateNode>&& childNodeMoveIn)
 {
+    Ref childNode = WTF::move(childNodeMoveIn);
     childNode->setParent(this);
 
     m_children.append(WTF::move(childNode));
     setPropertyChanged(Property::ChildNodes);
 }
 
-void ScrollingStateNode::insertChild(Ref<ScrollingStateNode>&& childNode, size_t index)
+void ScrollingStateNode::insertChild(Ref<ScrollingStateNode>&& childNodeMoveIn, size_t index)
 {
+    Ref childNode = WTF::move(childNodeMoveIn);
     childNode->setParent(this);
 
     if (index > m_children.size()) {

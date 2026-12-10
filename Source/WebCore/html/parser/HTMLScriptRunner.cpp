@@ -136,8 +136,9 @@ void HTMLScriptRunner::stopWatchingForLoad(PendingScript& pendingScript)
 
 // This function should match 10.2.5.11 "An end tag whose tag name is 'script'"
 // Script handling lives outside the tree builder to keep the each class simple.
-void HTMLScriptRunner::execute(Ref<ScriptElement>&& element, const TextPosition& scriptStartPosition)
+void HTMLScriptRunner::execute(Ref<ScriptElement>&& elementMoveIn, const TextPosition& scriptStartPosition)
 {
+    const Ref element = WTF::move(elementMoveIn);
     // FIXME: If scripting is disabled, always just return.
 
     bool hadPreloadScanner = m_host.hasPreloadScanner();

@@ -725,8 +725,9 @@ Ref<FragmentedSharedBuffer> SharedBufferBuilder::createBuffer() const
     return adoptRef(*new FragmentedSharedBuffer(m_size, m_segments));
 }
 
-void SharedBufferBuilder::appendDataSegment(Ref<DataSegment>&& segment)
+void SharedBufferBuilder::appendDataSegment(Ref<DataSegment>&& segmentMoveIn)
 {
+    Ref segment = WTF::move(segmentMoveIn);
     m_state = State::Stale;
     size_t size = segment->size();
     m_segments.append(SharedBuffer::DataSegmentVectorEntry { m_size, WTF::move(segment) });

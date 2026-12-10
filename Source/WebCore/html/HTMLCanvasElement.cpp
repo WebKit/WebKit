@@ -916,8 +916,9 @@ ExceptionOr<UncachedString> HTMLCanvasElement::toDataURL(const String& mimeType)
     return toDataURL(mimeType, { });
 }
 
-ExceptionOr<void> HTMLCanvasElement::toBlob(Ref<BlobCallback>&& callback, const String& mimeType, JSC::JSValue qualityValue)
+ExceptionOr<void> HTMLCanvasElement::toBlob(Ref<BlobCallback>&& callbackMoveIn, const String& mimeType, JSC::JSValue qualityValue)
 {
+    const Ref callback = WTF::move(callbackMoveIn);
     if (!originClean())
         return Exception { ExceptionCode::SecurityError };
 

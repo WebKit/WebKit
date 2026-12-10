@@ -379,7 +379,8 @@ void IPCTester::sendSwiftTypesMessagesToReceiver(IPC::Connection& connection, Co
 
     Ref node = IPCTesterNode::create("root"_s, { IPCTesterNode::create("first"_s, { }), IPCTesterNode::create(String { utf16 }, { IPCTesterNode::create("grandchild"_s, { }) }) });
     RefPtr link = IPCTesterNode::create("link"_s, { IPCTesterNode::create("child"_s, { }) });
-    connection.sendWithAsyncReply(Messages::IPCTesterReceiver::TransformNodeSwift(node, link), [aggregator, check, node](RefPtr<IPCTesterNode>&& mirrored, uint32_t nodeCount) {
+    connection.sendWithAsyncReply(Messages::IPCTesterReceiver::TransformNodeSwift(node, link), [aggregator, check, node](RefPtr<IPCTesterNode>&& mirroredMoveIn, uint32_t nodeCount) {
+        const RefPtr mirrored = WTF::move(mirroredMoveIn);
         check(mirrored && nodesAreEqual(*mirrored, ipcTesterMirrored(node)), "TransformNodeSwift mirrored"_s);
         check(nodeCount == 6, "TransformNodeSwift nodeCount"_s);
     }, 0);

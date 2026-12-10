@@ -98,7 +98,8 @@ WebResourceLoadScheduler::~WebResourceLoadScheduler() = default;
 
 void WebResourceLoadScheduler::loadResource(LocalFrame& frame, CachedResource& resource, ResourceRequest&& request, const ResourceLoaderOptions& options, CompletionHandler<void(RefPtr<WebCore::SubresourceLoader>&&)>&& completionHandler)
 {
-    SubresourceLoader::create(frame, resource, WTF::move(request), options, [this, protectedThis = CheckedPtr { this }, completionHandler = WTF::move(completionHandler)] (RefPtr<WebCore::SubresourceLoader>&& loader) mutable {
+    SubresourceLoader::create(frame, resource, WTF::move(request), options, [this, protectedThis = CheckedPtr { this }, completionHandler = WTF::move(completionHandler)](RefPtr<WebCore::SubresourceLoader>&& loaderMoveIn) mutable {
+        RefPtr loader = WTF::move(loaderMoveIn);
         if (loader)
             scheduleLoad(loader.get());
 #if PLATFORM(IOS_FAMILY)
@@ -132,7 +133,8 @@ void WebResourceLoadScheduler::browsingContextRemoved(LocalFrame&)
 
 void WebResourceLoadScheduler::schedulePluginStreamLoad(LocalFrame& frame, NetscapePlugInStreamLoaderClient& client, ResourceRequest&& request, FetchOptions::Destination destination, CompletionHandler<void(RefPtr<WebCore::NetscapePlugInStreamLoader>&&)>&& completionHandler)
 {
-    NetscapePlugInStreamLoader::create(frame, client, WTF::move(request), destination, [this, protectedThis = CheckedPtr { this }, completionHandler = WTF::move(completionHandler)] (RefPtr<WebCore::NetscapePlugInStreamLoader>&& loader) mutable {
+    NetscapePlugInStreamLoader::create(frame, client, WTF::move(request), destination, [this, protectedThis = CheckedPtr { this }, completionHandler = WTF::move(completionHandler)](RefPtr<WebCore::NetscapePlugInStreamLoader>&& loaderMoveIn) mutable {
+        RefPtr loader = WTF::move(loaderMoveIn);
         if (loader)
             scheduleLoad(loader.get());
         completionHandler(WTF::move(loader));

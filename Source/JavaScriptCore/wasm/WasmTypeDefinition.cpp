@@ -769,8 +769,9 @@ Vector<Ref<const RTT>> TypeInformation::canonicalizeRecursionGroupImpl(TypeSecti
     return addResult.iterator->group->rtts();
 }
 
-Ref<const RTT> TypeInformation::canonicalizeSingletonImpl(TypeSectionState* state, const RecursionGroup* recursionGroup, Ref<const RTT>&& candidate)
+Ref<const RTT> TypeInformation::canonicalizeSingletonImpl(TypeSectionState* state, const RecursionGroup* recursionGroup, Ref<const RTT>&& candidateMoveIn)
 {
+    const Ref candidate = WTF::move(candidateMoveIn);
     // Rewrite self-ref placeholders to the candidate RTT so hash/equal can
     // detect self-refs by pointer identity.
     if (candidate->hasRecursiveReference()) {

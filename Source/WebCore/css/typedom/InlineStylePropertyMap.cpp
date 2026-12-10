@@ -113,8 +113,9 @@ bool InlineStylePropertyMap::setShorthandProperty(CSSPropertyID propertyID, cons
     return !didFailParsing;
 }
 
-bool InlineStylePropertyMap::setProperty(CSSPropertyID propertyID, Ref<CSSValue>&& value)
+bool InlineStylePropertyMap::setProperty(CSSPropertyID propertyID, Ref<CSSValue>&& valueMoveIn)
 {
+    Ref value = WTF::move(valueMoveIn);
     if (!m_element)
         return false;
     StyleAttributeMutationScope mutationScope { m_element.get() };

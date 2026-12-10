@@ -945,8 +945,9 @@ static void dispatchKeyFrames(WebAutomationSession& session, Automation::BidiInp
 }
 #endif
 
-void BidiInputAgent::performActions(const String& context, Ref<JSON::Array>&& actions, CommandCallback<void>&& callback)
+void BidiInputAgent::performActions(const String& context, Ref<JSON::Array>&& actionsMoveIn, CommandCallback<void>&& callback)
 {
+    const Ref actions = WTF::move(actionsMoveIn);
     RefPtr session = m_session.get();
     ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!session, InternalError);
 
@@ -1013,8 +1014,10 @@ void BidiInputAgent::releaseActions(const String& context, CommandCallback<void>
 #endif
 }
 
-void BidiInputAgent::setFiles(const String& context, Ref<JSON::Object>&& element, Ref<JSON::Array>&& files, CommandCallback<void>&& callback)
+void BidiInputAgent::setFiles(const String& context, Ref<JSON::Object>&& elementMoveIn, Ref<JSON::Array>&& filesMoveIn, CommandCallback<void>&& callback)
 {
+    const Ref element = WTF::move(elementMoveIn);
+    const Ref files = WTF::move(filesMoveIn);
     RefPtr session = m_session;
     ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!session, InternalError);
 

@@ -514,8 +514,9 @@ Ref<Protocol::Page::FrameResourceTree> ProxyingPageAgent::buildFrameTree(const W
     return result;
 }
 
-void ProxyingPageAgent::getResourceTree(Ref<GetResourceTreeCallback>&& callback)
+void ProxyingPageAgent::getResourceTree(Ref<GetResourceTreeCallback>&& callbackMoveIn)
 {
+    const Ref callback = WTF::move(callbackMoveIn);
     if (!m_enabled) {
         callback->sendFailure("Not supported without Site Isolation"_s);
         return;
@@ -633,8 +634,9 @@ CommandResult<void> ProxyingPageAgent::deleteCookie(const String&, const String&
     return makeUnexpected("Page.deleteCookie is not supported for this target; use Storage.deleteCookies"_s);
 }
 
-void ProxyingPageAgent::getResourceContent(const Protocol::Network::FrameId& frameId, const String& url, Ref<GetResourceContentCallback>&& callback)
+void ProxyingPageAgent::getResourceContent(const Protocol::Network::FrameId& frameId, const String& url, Ref<GetResourceContentCallback>&& callbackMoveIn)
 {
+    Ref callback = WTF::move(callbackMoveIn);
     if (!m_enabled) {
         callback->sendFailure("Not supported without Site Isolation"_s);
         return;
@@ -699,8 +701,9 @@ CommandResult<void> ProxyingPageAgent::setBootstrapScript(const String& source)
 // BackendResourceDataStore, so both commands fan out to the hosting processes over IPC and
 // aggregate here. searchInResources gathers from every process; searchInResource routes to the
 // single process that owns the target requestId or frame.
-void ProxyingPageAgent::searchInResource(const Protocol::Network::FrameId& frameId, const String& url, const String& query, std::optional<bool>&& caseSensitive, std::optional<bool>&& isRegex, const Protocol::Network::RequestId& requestId, Ref<SearchInResourceCallback>&& callback)
+void ProxyingPageAgent::searchInResource(const Protocol::Network::FrameId& frameId, const String& url, const String& query, std::optional<bool>&& caseSensitive, std::optional<bool>&& isRegex, const Protocol::Network::RequestId& requestId, Ref<SearchInResourceCallback>&& callbackMoveIn)
 {
+    const Ref callback = WTF::move(callbackMoveIn);
     if (!m_enabled) {
         callback->sendFailure("Not supported without Site Isolation"_s);
         return;
@@ -792,8 +795,9 @@ void ProxyingPageAgent::searchInResource(const Protocol::Network::FrameId& frame
         *targetPageID);
 }
 
-void ProxyingPageAgent::searchInResources(const String& text, std::optional<bool>&& caseSensitive, std::optional<bool>&& isRegex, Ref<SearchInResourcesCallback>&& callback)
+void ProxyingPageAgent::searchInResources(const String& text, std::optional<bool>&& caseSensitive, std::optional<bool>&& isRegex, Ref<SearchInResourcesCallback>&& callbackMoveIn)
 {
+    const Ref callback = WTF::move(callbackMoveIn);
     if (!m_enabled) {
         callback->sendFailure("Not supported without Site Isolation"_s);
         return;
@@ -960,8 +964,9 @@ static RefPtr<WebFrameProxy> frameForFrameTarget(WebFrameProxy& mainFrame, const
 // The process that hosts the DOM agent of the node's target paints the node. If frames of other processes are below
 // that target's frame, it records into a remote snapshot, which the GPU process completes and only the UI process
 // receives. See WebPageProxy::takeSnapshotForTargetedElement().
-void ProxyingPageAgent::snapshotNode(Protocol::DOM::NodeId nodeId, const String& targetId, Ref<SnapshotNodeCallback>&& callback)
+void ProxyingPageAgent::snapshotNode(Protocol::DOM::NodeId nodeId, const String& targetId, Ref<SnapshotNodeCallback>&& callbackMoveIn)
 {
+    Ref callback = WTF::move(callbackMoveIn);
 #if PLATFORM(COCOA)
     Ref inspectedPage = m_inspectedPage;
     RefPtr mainFrame = inspectedPage->mainFrame();

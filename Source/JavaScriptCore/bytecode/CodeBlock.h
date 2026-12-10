@@ -350,8 +350,9 @@ public:
     CodeBlock* newReplacement();
     NODELETE CodeBlock* replacement();
 
-    void setJITCode(Ref<JSC::JITCode>&& code)
+    void setJITCode(Ref<JSC::JITCode>&& codeMoveIn)
     {
+        Ref code = WTF::move(codeMoveIn);
         if (!code->isShared())
             heap()->reportExtraMemoryAllocated(this, code->size());
 

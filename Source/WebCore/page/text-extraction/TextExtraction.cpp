@@ -3078,8 +3078,9 @@ NODELETE static RefPtr<Node> resolveNodeWithBodyOrDocumentElementAsFallback(cons
     return bodyOrDocumentElement(frame);
 }
 
-static std::optional<SimpleRange> rangeForTextInContainer(const String& searchText, Ref<Node>&& node)
+static std::optional<SimpleRange> rangeForTextInContainer(const String& searchText, Ref<Node>&& nodeMoveIn)
 {
+    const Ref node = WTF::move(nodeMoveIn);
     if (searchText.isEmpty() && !is<HTMLBodyElement>(node))
         return makeRangeSelectingNodeContents(node);
 

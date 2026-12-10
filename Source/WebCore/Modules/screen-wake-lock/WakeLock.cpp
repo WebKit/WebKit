@@ -55,8 +55,9 @@ WakeLock::WakeLock(Document* document)
 }
 
 // https://www.w3.org/TR/screen-wake-lock/#the-request-method
-void WakeLock::request(WakeLockType lockType, Ref<DeferredPromise>&& promise)
+void WakeLock::request(WakeLockType lockType, Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     RefPtr document = this->document();
     if (!document || !document->isFullyActive() || !document->page()) {
         promise->reject(Exception { ExceptionCode::InvalidStateError, "Document is not fully active"_s });

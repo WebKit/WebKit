@@ -309,8 +309,9 @@ String ImportMap::integrityForURL(const URL& url) const
 }
 
 // https://html.spec.whatwg.org/C/#merge-existing-and-new-import-maps
-void ImportMap::mergeExistingAndNewImportMaps(Ref<ImportMap>&& newImportMap, const ImportMap::Reporter& reporter)
+void ImportMap::mergeExistingAndNewImportMaps(Ref<ImportMap>&& newImportMapMoveIn, const ImportMap::Reporter& reporter)
 {
+    const Ref newImportMap = WTF::move(newImportMapMoveIn);
     // 1. Let newImportMapScopes be a deep copy of newImportMap's scopes.
     // 2. Let newImportMapImports be a deep copy of newImportMap's imports.
     //

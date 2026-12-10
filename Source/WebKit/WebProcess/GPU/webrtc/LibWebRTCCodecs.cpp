@@ -541,8 +541,9 @@ void LibWebRTCCodecs::setDecoderFormatDescription(Decoder& decoder, std::span<co
     }
 }
 
-void LibWebRTCCodecs::updateDecoderVideoInfo(Decoder& decoder, Ref<WebCore::VideoInfo>&& videoInfo)
+void LibWebRTCCodecs::updateDecoderVideoInfo(Decoder& decoder, Ref<WebCore::VideoInfo>&& videoInfoMoveIn)
 {
+    Ref videoInfo = WTF::move(videoInfoMoveIn);
     if (RefPtr currentVideoInfo = decoder.videoInfo; currentVideoInfo && *currentVideoInfo == videoInfo)
         return;
 

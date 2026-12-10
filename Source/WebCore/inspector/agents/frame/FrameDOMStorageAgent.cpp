@@ -88,8 +88,9 @@ Inspector::CommandResult<void> FrameDOMStorageAgent::disable()
     return { };
 }
 
-Inspector::CommandResult<Ref<JSON::ArrayOf<Inspector::Protocol::DOMStorage::Item>>> FrameDOMStorageAgent::getDOMStorageItems(Ref<JSON::Object>&& storageId)
+Inspector::CommandResult<Ref<JSON::ArrayOf<Inspector::Protocol::DOMStorage::Item>>> FrameDOMStorageAgent::getDOMStorageItems(Ref<JSON::Object>&& storageIdMoveIn)
 {
+    const Ref storageId = WTF::move(storageIdMoveIn);
     Inspector::Protocol::ErrorString errorString;
 
     RefPtr<LocalFrame> frame;
@@ -110,8 +111,9 @@ Inspector::CommandResult<Ref<JSON::ArrayOf<Inspector::Protocol::DOMStorage::Item
     return storageItems;
 }
 
-Inspector::CommandResult<void> FrameDOMStorageAgent::setDOMStorageItem(Ref<JSON::Object>&& storageId, const String& key, const String& value)
+Inspector::CommandResult<void> FrameDOMStorageAgent::setDOMStorageItem(Ref<JSON::Object>&& storageIdMoveIn, const String& key, const String& value)
 {
+    const Ref storageId = WTF::move(storageIdMoveIn);
     Inspector::Protocol::ErrorString errorString;
 
     RefPtr<LocalFrame> frame;
@@ -127,8 +129,9 @@ Inspector::CommandResult<void> FrameDOMStorageAgent::setDOMStorageItem(Ref<JSON:
     return { };
 }
 
-Inspector::CommandResult<void> FrameDOMStorageAgent::removeDOMStorageItem(Ref<JSON::Object>&& storageId, const String& key)
+Inspector::CommandResult<void> FrameDOMStorageAgent::removeDOMStorageItem(Ref<JSON::Object>&& storageIdMoveIn, const String& key)
 {
+    const Ref storageId = WTF::move(storageIdMoveIn);
     Inspector::Protocol::ErrorString errorString;
 
     RefPtr<LocalFrame> frame;
@@ -141,8 +144,9 @@ Inspector::CommandResult<void> FrameDOMStorageAgent::removeDOMStorageItem(Ref<JS
     return { };
 }
 
-Inspector::CommandResult<void> FrameDOMStorageAgent::clearDOMStorageItems(Ref<JSON::Object>&& storageId)
+Inspector::CommandResult<void> FrameDOMStorageAgent::clearDOMStorageItems(Ref<JSON::Object>&& storageIdMoveIn)
 {
+    const Ref storageId = WTF::move(storageIdMoveIn);
     Inspector::Protocol::ErrorString errorString;
 
     RefPtr<LocalFrame> frame;

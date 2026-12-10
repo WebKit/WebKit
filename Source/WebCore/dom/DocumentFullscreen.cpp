@@ -152,8 +152,9 @@ static ASCIILiteral fullscreenElementReadyCheck(DocumentFullscreen::FullscreenCh
 // MARK: - requestFullscreen() steps.
 // https://fullscreen.spec.whatwg.org/#dom-element-requestfullscreen
 
-void DocumentFullscreen::requestFullscreen(Ref<Element>&& element, FullscreenCheckType checkType, CompletionHandler<void(ExceptionOr<void>)>&& completionHandler, HTMLMediaElementEnums::VideoFullscreenMode mode)
+void DocumentFullscreen::requestFullscreen(Ref<Element>&& elementMoveIn, FullscreenCheckType checkType, CompletionHandler<void(ExceptionOr<void>)>&& completionHandler, HTMLMediaElementEnums::VideoFullscreenMode mode)
 {
+    Ref element = WTF::move(elementMoveIn);
     auto identifier = LOGIDENTIFIER;
 
     if (document().quirks().shouldEnterNativeFullscreenWhenCallingElementRequestFullscreenQuirk()) {
@@ -494,8 +495,9 @@ static void clearFullscreenFlags(Element& element)
 // MARK: - Exit fullscreen.
 // https://fullscreen.spec.whatwg.org/#exit-fullscreen
 
-void DocumentFullscreen::exitFullscreen(Document& document, Ref<DeferredPromise>&& promise)
+void DocumentFullscreen::exitFullscreen(Document& document, Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     if (!document.isFullyActive() || !protect(document.fullscreen())->fullscreenElement()) {
         promise->reject(Exception { ExceptionCode::TypeError, "Not in fullscreen"_s });
         return;

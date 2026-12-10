@@ -95,8 +95,9 @@ std::optional<Exception> RTCEncodedStreamProducer::initialize(JSDOMGlobalObject&
     return { };
 }
 
-void RTCEncodedStreamProducer::start(Ref<RTCRtpTransformBackend>&& transformBackend, bool isVideo, RTCRtpScriptTransformer* transformer)
+void RTCEncodedStreamProducer::start(Ref<RTCRtpTransformBackend>&& transformBackendMoveIn, bool isVideo, RTCRtpScriptTransformer* transformer)
 {
+    Ref transformBackend = WTF::move(transformBackendMoveIn);
     transformBackend->setTransformableFrameCallback([weakThis = WeakPtr { *this }, contextIdentifer = m_contextIdentifier](Ref<RTCRtpTransformableFrame>&& frame) mutable {
         ScriptExecutionContext::postTaskTo(contextIdentifer, [weakThis, frame = WTF::move(frame)](auto&) mutable {
             if (RefPtr protectedThis = weakThis.get())
@@ -109,8 +110,9 @@ void RTCEncodedStreamProducer::start(Ref<RTCRtpTransformBackend>&& transformBack
     m_transformer = transformer;
 }
 
-void RTCEncodedStreamProducer::enqueueFrame(Ref<RTCRtpTransformableFrame>&& frame)
+void RTCEncodedStreamProducer::enqueueFrame(Ref<RTCRtpTransformableFrame>&& frameMoveIn)
 {
+    Ref frame = WTF::move(frameMoveIn);
     RefPtr context = m_context.get();
     if (!context)
         return;

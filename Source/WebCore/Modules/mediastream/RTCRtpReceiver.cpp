@@ -81,8 +81,9 @@ void RTCRtpReceiver::stop()
     m_track->stopTrack(MediaStreamTrack::StopMode::PostEvent);
 }
 
-void RTCRtpReceiver::getStats(Ref<DeferredPromise>&& promise)
+void RTCRtpReceiver::getStats(Ref<DeferredPromise>&& promiseMoveIn)
 {
+    Ref promise = WTF::move(promiseMoveIn);
     if (!m_connection) {
         promise->reject(ExceptionCode::InvalidStateError);
         return;

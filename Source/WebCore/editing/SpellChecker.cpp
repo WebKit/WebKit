@@ -177,8 +177,9 @@ bool SpellChecker::isCheckable(const SimpleRange& range) const
     return !element || element->isSpellCheckingEnabled();
 }
 
-void SpellChecker::requestCheckingFor(Ref<SpellCheckRequest>&& request)
+void SpellChecker::requestCheckingFor(Ref<SpellCheckRequest>&& requestMoveIn)
 {
+    Ref request = WTF::move(requestMoveIn);
     if (!canCheckAsynchronously(request->paragraphRange()))
         return;
 
@@ -196,8 +197,9 @@ void SpellChecker::requestCheckingFor(Ref<SpellCheckRequest>&& request)
     invokeRequest(WTF::move(request));
 }
 
-void SpellChecker::requestExtendedCheckingFor(Ref<SpellCheckRequest>&& request, const Vector<TextCheckingResult>& results)
+void SpellChecker::requestExtendedCheckingFor(Ref<SpellCheckRequest>&& requestMoveIn, const Vector<TextCheckingResult>& results)
 {
+    Ref request = WTF::move(requestMoveIn);
     if (m_inRecheck)
         return;
 
