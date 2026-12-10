@@ -269,9 +269,9 @@ bool RenderSVGResourceClipper::hitTestClipContent(const FloatRect& objectBoundin
     // in the user space of the child.
     constexpr OptionSet<HitTestRequest::Type> hitType { HitTestRequest::Type::SVGClipContent, HitTestRequest::Type::DisallowUserAgentShadowContent };
     for (CheckedPtr child = lastChild(); child; child = child->previousSibling()) {
-        CheckedPtr svgChild = dynamicDowncast<RenderSVGModelObject>(*child);
-        if (!svgChild)
+        if (!is<RenderSVGModelObject>(*child) && !is<RenderSVGText>(*child))
             continue;
+        CheckedRef svgChild = downcast<RenderLayerModelObject>(*child);
 
         auto testPoint = point;
         if (svgChild->isTransformed()) {
@@ -284,7 +284,7 @@ bool RenderSVGResourceClipper::hitTestClipContent(const FloatRect& objectBoundin
         HitTestLocation testHitTestLocation(testPoint, FloatRect { testPoint, FloatSize { 1, 1 } }, HitTestLocation::RectBased::No);
         HitTestResult result(testHitTestLocation);
         auto accumulatedOffset = toLayoutPoint(toLayoutSize(svgChild->nominalSVGLayoutLocation()) - toLayoutSize(svgChild->currentSVGLayoutLocation()));
-        if (Paint::hitTestSVG(*svgChild, hitType, result, testHitTestLocation, accumulatedOffset, HitTestAction::Foreground))
+        if (Paint::hitTestSVG(svgChild, hitType, result, testHitTestLocation, accumulatedOffset, HitTestAction::Foreground))
             return true;
     }
     return false;

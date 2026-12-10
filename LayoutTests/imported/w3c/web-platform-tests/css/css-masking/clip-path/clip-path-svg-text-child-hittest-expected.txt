@@ -1,0 +1,4 @@
+XX
+
+PASS A point is inside the clip only where the text child has glyphs
+
