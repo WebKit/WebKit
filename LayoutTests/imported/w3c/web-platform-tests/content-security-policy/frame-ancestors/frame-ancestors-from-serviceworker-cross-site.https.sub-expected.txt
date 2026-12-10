@@ -1,0 +1,9 @@
+
+PASS A 'frame-ancestors' CSP directive of 'none' on a cross-site service worker response blocks a new iframe.
+PASS A 'frame-ancestors' CSP directive matching the embedder on a cross-site service worker response allows a new iframe.
+PASS A 'frame-ancestors' CSP directive of 'none' on a service worker response blocks same-site navigation in an already-committed cross-site iframe.
+PASS A 'frame-ancestors' CSP directive matching the embedder on a service worker response allows same-site navigation in an already-committed cross-site iframe.
+PASS A 'frame-ancestors' CSP directive of 'self' on a service worker response blocks nested A -> B -> A framing across sites.
+PASS A 'frame-ancestors' CSP directive allowing only the cross-site parent on a service worker response blocks nested A -> B -> A framing due to the top-level ancestor.
+PASS A 'frame-ancestors' CSP directive allowing both 'self' and the cross-site parent on a service worker response allows nested A -> B -> A framing.
+
