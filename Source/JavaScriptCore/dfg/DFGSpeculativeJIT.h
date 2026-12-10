@@ -476,6 +476,7 @@ public:
 
     bool canBeRope(Edge);
     std::optional<unsigned> tryGetConstantStringLength(Edge);
+    void loadStringCharacters(Node*, GPRReg stringGPR, GPRReg implGPR, GPRReg offsetGPR, GPRReg lengthGPR);
 
     UniquedStringImpl* identifierUID(unsigned index)
     {

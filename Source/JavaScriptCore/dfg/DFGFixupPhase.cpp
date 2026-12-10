@@ -1038,7 +1038,11 @@ private:
                 ASSERT(node->arrayMode() == ArrayMode(Array::String, Array::Read, Array::OutOfBounds) || node->arrayMode() == ArrayMode(Array::String, Array::Read, Array::InBounds));
             else
                 ASSERT(node->arrayMode() == ArrayMode(Array::String, Array::Read));
-            blessArrayOperation(node->child1(), node->child2(), node->child1()); // Rewrite child1 with ResolveRope.
+            // These read a substring rope's characters from its base and resolve any other rope themselves.
+            if (op == StringCharCodeAt || op == StringCodePointAt)
+                blessArrayOperation(node->child1(), node->child2(), node->child1(), neverNeedsStorage);
+            else
+                blessArrayOperation(node->child1(), node->child2(), node->child1()); // Rewrite child1 with ResolveRope.
             fixEdge<KnownStringUse>(node->child1());
             fixEdge<Int32Use>(node->child2());
             break;

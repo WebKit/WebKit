@@ -12227,15 +12227,10 @@ IGNORE_CLANG_WARNINGS_END
         LValue base = lowString(m_node->child1());
         LValue index = lowInt32(m_node->child2());
 
-        LValue stringImpl = m_out.loadPtr(base, m_heaps.JSString_value);
+        auto [stringImpl, offset, length] = stringCharacters(base, m_node->child1());
         LValue data = m_out.loadPtr(stringImpl, m_heaps.StringImpl_data);
 
         if (!m_node->arrayMode().isInBounds()) {
-            LValue length;
-            if (auto stringLength = tryGetConstantStringLength(m_node->child1()))
-                length = m_out.constInt32(*stringLength);
-            else
-                length = m_out.load32NonNegative(stringImpl, m_heaps.StringImpl_length);
             speculate(
                 Uncountable, noValue(), nullptr,
                 m_out.aboveOrEqual(index, length));
@@ -12248,11 +12243,11 @@ IGNORE_CLANG_WARNINGS_END
             unsure(is16Bit), unsure(is8Bit));
 
         LBasicBlock lastNext = m_out.appendTo(is8Bit, is16Bit);
-        ValueFromBlock char8Bit = m_out.anchor(m_out.load8ZeroExt32(baseIndexWithProvenValue(m_heaps.characters8, data, index, m_node->child2())));
+        ValueFromBlock char8Bit = m_out.anchor(m_out.load8ZeroExt32(characterAddress(m_heaps.characters8, data, index, offset, m_node->child2())));
         m_out.jump(continuation);
 
         m_out.appendTo(is16Bit, continuation);
-        ValueFromBlock char16Bit = m_out.anchor(m_out.load16ZeroExt32(baseIndexWithProvenValue(m_heaps.characters16, data, index, m_node->child2())));
+        ValueFromBlock char16Bit = m_out.anchor(m_out.load16ZeroExt32(characterAddress(m_heaps.characters16, data, index, offset, m_node->child2())));
         m_out.jump(continuation);
 
         m_out.appendTo(continuation, lastNext);
@@ -12273,12 +12268,7 @@ IGNORE_CLANG_WARNINGS_END
         LValue base = lowString(m_node->child1());
         LValue index = lowInt32(m_node->child2());
 
-        LValue stringImpl = m_out.loadPtr(base, m_heaps.JSString_value);
-        LValue length;
-        if (auto stringLength = tryGetConstantStringLength(m_node->child1()))
-            length = m_out.constInt32(*stringLength);
-        else
-            length = m_out.load32NonNegative(stringImpl, m_heaps.StringImpl_length);
+        auto [stringImpl, offset, length] = stringCharacters(base, m_node->child1());
 
         if (!m_node->arrayMode().isInBounds())
             speculate(Uncountable, noValue(), nullptr, m_out.aboveOrEqual(index, length));
@@ -12293,13 +12283,13 @@ IGNORE_CLANG_WARNINGS_END
             unsure(is16Bit), unsure(is8Bit));
 
         LBasicBlock lastNext = m_out.appendTo(is8Bit, is16Bit);
-        ValueFromBlock char8Bit = m_out.anchor(m_out.load8ZeroExt32(baseIndexWithProvenValue(
-            m_heaps.characters8, characters, index, m_node->child2())));
+        ValueFromBlock char8Bit = m_out.anchor(m_out.load8ZeroExt32(characterAddress(
+            m_heaps.characters8, characters, index, offset, m_node->child2())));
         m_out.jump(continuation);
 
         m_out.appendTo(is16Bit, isLeadSurrogate);
-        LValue leadCharacter = m_out.load16ZeroExt32(baseIndexWithProvenValue(
-            m_heaps.characters16, characters, index, m_node->child2()));
+        LValue leadCharacter = m_out.load16ZeroExt32(characterAddress(
+            m_heaps.characters16, characters, index, offset, m_node->child2()));
         ValueFromBlock char16Bit = m_out.anchor(leadCharacter);
         m_out.branch(m_out.notEqual(m_out.bitAnd(leadCharacter, m_out.constInt32(0xfffffc00)), m_out.constInt32(0xd800)), unsure(continuation), unsure(isLeadSurrogate));
 
@@ -12312,7 +12302,10 @@ IGNORE_CLANG_WARNINGS_END
         JSValue nextIndexValue;
         if (indexValue && indexValue.isInt32() && indexValue.asInt32() != INT32_MAX)
             nextIndexValue = jsNumber(indexValue.asInt32() + 1);
-        LValue trailCharacter = m_out.load16ZeroExt32(m_out.baseIndex(m_heaps.characters16, characters, m_out.zeroExtPtr(nextIndex), nextIndexValue));
+        TypedPointer trailAddress = isZeroOffset(offset)
+            ? m_out.baseIndex(m_heaps.characters16, characters, m_out.zeroExtPtr(nextIndex), nextIndexValue)
+            : m_out.baseIndex(m_heaps.characters16, characters, m_out.zeroExtPtr(m_out.add(nextIndex, offset)));
+        LValue trailCharacter = m_out.load16ZeroExt32(trailAddress);
         m_out.branch(m_out.notEqual(m_out.bitAnd(trailCharacter, m_out.constInt32(0xfffffc00)), m_out.constInt32(0xdc00)), unsure(continuation), unsure(hasTrailSurrogate));
 
         m_out.appendTo(hasTrailSurrogate, continuation);
@@ -19955,6 +19948,80 @@ IGNORE_CLANG_WARNINGS_END
             m_out.shl(m_out.bitAnd(packedBaseUpperAndOffset, m_out.constInt64(0xffff)), m_out.constInt32(32)));
         LValue substringOffset = m_out.lShr(packedBaseUpperAndOffset, m_out.constInt32(16));
         return { m_out.loadPtr(substringBase, m_heaps.JSString_value), substringOffset };
+    }
+
+    static bool isZeroOffset(LValue offset)
+    {
+        return offset->hasInt32() && !offset->asInt32();
+    }
+
+    TypedPointer characterAddress(IndexedAbstractHeap& heap, LValue characters, LValue index, LValue offset, Edge indexEdge)
+    {
+        if (isZeroOffset(offset))
+            return baseIndexWithProvenValue(heap, characters, index, indexEdge);
+        return m_out.baseIndex(heap, characters, m_out.zeroExtPtr(m_out.add(index, offset)));
+    }
+
+    struct StringCharacters {
+        LValue impl;
+        LValue offset;
+        LValue length;
+    };
+
+    // The StringImpl whose characters starting at |offset| are the string's |length| characters. A
+    // substring rope is read in place from its base; any other rope is resolved.
+    StringCharacters stringCharacters(LValue string, Edge edge)
+    {
+        if (!canBeRope(edge)) {
+            LValue impl = m_out.loadPtr(string, m_heaps.JSString_value);
+            LValue length;
+            if (auto stringLength = tryGetConstantStringLength(edge))
+                length = m_out.constInt32(*stringLength);
+            else
+                length = m_out.load32NonNegative(impl, m_heaps.StringImpl_length);
+            return { impl, m_out.int32Zero, length };
+        }
+
+        JSGlobalObject* globalObject = m_graph.globalObjectFor(m_origin.semantic);
+        LBasicBlock resolvedCase = m_out.newBlock();
+        LBasicBlock ropeCase = m_out.newBlock();
+        LBasicBlock substringCase = m_out.newBlock();
+        LBasicBlock resolveCase = m_out.newBlock();
+        LBasicBlock continuation = m_out.newBlock();
+
+        LValue fiber = m_out.loadPtr(string, m_heaps.JSString_value);
+        m_out.branch(m_out.testNonZeroPtr(fiber, m_out.constIntPtr(JSString::isRopeInPointer)), unsure(ropeCase), unsure(resolvedCase));
+
+        LBasicBlock lastNext = m_out.appendTo(resolvedCase, ropeCase);
+        ValueFromBlock resolvedImpl = m_out.anchor(fiber);
+        ValueFromBlock resolvedOffset = m_out.anchor(m_out.int32Zero);
+        ValueFromBlock resolvedLength = m_out.anchor(m_out.load32NonNegative(fiber, m_heaps.StringImpl_length));
+        m_out.jump(continuation);
+
+        m_out.appendTo(ropeCase, substringCase);
+        m_out.branch(m_out.testIsZeroPtr(fiber, m_out.constIntPtr(JSRopeString::isSubstringInPointer)), rarely(resolveCase), usually(substringCase));
+
+        m_out.appendTo(substringCase, resolveCase);
+        auto [baseImpl, substringOffset] = substringRopeBaseImplAndOffset(string);
+        ValueFromBlock substringImpl = m_out.anchor(baseImpl);
+        ValueFromBlock substringImplOffset = m_out.anchor(m_out.castToInt32(substringOffset));
+        ValueFromBlock substringLength = m_out.anchor(m_out.load32NonNegative(string, m_heaps.JSRopeString_length));
+        m_out.jump(continuation);
+
+        m_out.appendTo(resolveCase, continuation);
+        LValue resolvedString = vmCall(pointerType(), operationResolveRopeString, weakPointer(globalObject), string);
+        LValue impl = m_out.loadPtr(resolvedString, m_heaps.JSString_value);
+        ValueFromBlock slowImpl = m_out.anchor(impl);
+        ValueFromBlock slowOffset = m_out.anchor(m_out.int32Zero);
+        ValueFromBlock slowLength = m_out.anchor(m_out.load32NonNegative(impl, m_heaps.StringImpl_length));
+        m_out.jump(continuation);
+
+        m_out.appendTo(continuation, lastNext);
+        return {
+            m_out.phi(pointerType(), resolvedImpl, substringImpl, slowImpl),
+            m_out.phi(Int32, resolvedOffset, substringImplOffset, slowOffset),
+            m_out.phi(Int32, resolvedLength, substringLength, slowLength),
+        };
     }
 
     LValue isNot8BitStringImpl(LValue stringImpl)

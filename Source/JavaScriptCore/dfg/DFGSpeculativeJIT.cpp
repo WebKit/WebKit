@@ -1877,7 +1877,6 @@ void SpeculativeJIT::compileStringTrim(Node* node)
 
 void SpeculativeJIT::compileStringCodePointAt(Node* node)
 {
-    // And CheckArray also ensures that this String is not a rope.
     SpeculateCellOperand string(this, node->child1());
     SpeculateStrictInt32Operand index(this, node->child2());
     GPRTemporary scratch1(this);
@@ -1892,32 +1891,42 @@ void SpeculativeJIT::compileStringCodePointAt(Node* node)
     GPRReg scratch3GPR = scratch3.gpr();
     GPRReg scratch4GPR = scratch4.gpr();
 
-    loadPtr(Address(stringGPR, JSString::offsetOfValue()), scratch1GPR);
-    if (auto stringLength = tryGetConstantStringLength(node->child1()))
-        move(TrustedImm32(*stringLength), scratch2GPR);
-    else
-        load32(Address(scratch1GPR, StringImpl::lengthMemoryOffset()), scratch2GPR);
+    GPRReg characterIndexGPR = indexGPR;
+    std::optional<GPRTemporary> offset;
+    if (canBeRope(node->child1())) {
+        offset.emplace(this);
+        loadStringCharacters(node, stringGPR, scratch1GPR, offset->gpr(), scratch2GPR);
+        characterIndexGPR = offset->gpr();
+    } else {
+        loadPtr(Address(stringGPR, JSString::offsetOfValue()), scratch1GPR);
+        if (auto stringLength = tryGetConstantStringLength(node->child1()))
+            move(TrustedImm32(*stringLength), scratch2GPR);
+        else
+            load32(Address(scratch1GPR, StringImpl::lengthMemoryOffset()), scratch2GPR);
+    }
 
     // unsigned comparison so we can filter out negative indices and indices that are too large
     speculationCheck(Uncountable, JSValueSource(), nullptr, branch32(AboveOrEqual, indexGPR, scratch2GPR));
 
-    // Load the character into scratch1GPR
+    if (characterIndexGPR != indexGPR)
+        add32(indexGPR, characterIndexGPR);
+
     loadPtr(Address(scratch1GPR, StringImpl::dataOffset()), scratch4GPR);
     auto is16Bit = branchTest64(Zero, Address(scratch1GPR, StringImpl::stateOffset()), TrustedImm32(StringImpl::flagIs8Bit()));
 
     JumpList done;
 
-    load8(BaseIndex(scratch4GPR, indexGPR, TimesOne, 0), scratch1GPR);
+    load8(BaseIndex(scratch4GPR, characterIndexGPR, TimesOne, 0), scratch1GPR);
     done.append(jump());
 
     is16Bit.link(this);
-    load16(BaseIndex(scratch4GPR, indexGPR, TimesTwo, 0), scratch1GPR);
+    load16(BaseIndex(scratch4GPR, characterIndexGPR, TimesTwo, 0), scratch1GPR);
     // This is ok. indexGPR must be positive int32_t here and adding 1 never causes overflow if we treat indexGPR as uint32_t.
     add32(TrustedImm32(1), indexGPR, scratch3GPR);
     done.append(branch32(AboveOrEqual, scratch3GPR, scratch2GPR));
     and32(TrustedImm32(0xfffffc00), scratch1GPR, scratch2GPR);
     done.append(branch32(NotEqual, scratch2GPR, TrustedImm32(0xd800)));
-    load16(BaseIndex(scratch4GPR, scratch3GPR, TimesTwo, 0), scratch3GPR);
+    load16(BaseIndex(scratch4GPR, characterIndexGPR, TimesTwo, sizeof(char16_t)), scratch3GPR);
     and32(TrustedImm32(0xfffffc00), scratch3GPR, scratch2GPR);
     done.append(branch32(NotEqual, scratch2GPR, TrustedImm32(0xdc00)));
     lshift32(TrustedImm32(10), scratch1GPR);
@@ -2554,25 +2563,36 @@ void SpeculativeJIT::compileGetCharCodeAt(Node* node)
     GPRTemporary scratch(this);
     GPRReg scratchReg = scratch.gpr();
 
-    loadPtr(Address(stringReg, JSString::offsetOfValue()), scratchReg);
+    GPRReg characterIndexReg = indexReg;
+    std::optional<GPRTemporary> offset;
+    std::optional<GPRTemporary> length;
+    if (canBeRope(node->child1())) {
+        offset.emplace(this);
+        length.emplace(this);
+        loadStringCharacters(node, stringReg, scratchReg, offset->gpr(), length->gpr());
+        // unsigned comparison so we can filter out negative indices and indices that are too large
+        speculationCheck(Uncountable, JSValueSource(), nullptr, branch32(AboveOrEqual, indexReg, length->gpr()));
+        add32(indexReg, offset->gpr());
+        characterIndexReg = offset->gpr();
+    } else {
+        loadPtr(Address(stringReg, JSString::offsetOfValue()), scratchReg);
+        // unsigned comparison so we can filter out negative indices and indices that are too large
+        if (auto stringLength = tryGetConstantStringLength(node->child1()))
+            speculationCheck(Uncountable, JSValueSource(), nullptr, branch32(AboveOrEqual, indexReg, TrustedImm32(*stringLength)));
+        else
+            speculationCheck(Uncountable, JSValueSource(), nullptr, branch32(AboveOrEqual, indexReg, Address(scratchReg, StringImpl::lengthMemoryOffset())));
+    }
 
-    // unsigned comparison so we can filter out negative indices and indices that are too large
-    if (auto stringLength = tryGetConstantStringLength(node->child1()))
-        speculationCheck(Uncountable, JSValueSource(), nullptr, branch32(AboveOrEqual, indexReg, TrustedImm32(*stringLength)));
-    else
-        speculationCheck(Uncountable, JSValueSource(), nullptr, branch32(AboveOrEqual, indexReg, Address(scratchReg, StringImpl::lengthMemoryOffset())));
-
-    // Load the character into scratchReg
     Jump is16Bit = branchTest64(Zero, Address(scratchReg, StringImpl::stateOffset()), TrustedImm32(StringImpl::flagIs8Bit()));
 
     loadPtr(Address(scratchReg, StringImpl::dataOffset()), scratchReg);
-    load8(BaseIndex(scratchReg, indexReg, TimesOne, 0), scratchReg);
+    load8(BaseIndex(scratchReg, characterIndexReg, TimesOne, 0), scratchReg);
     Jump cont8Bit = jump();
 
     is16Bit.link(this);
 
     loadPtr(Address(scratchReg, StringImpl::dataOffset()), scratchReg);
-    load16(BaseIndex(scratchReg, indexReg, TimesTwo, 0), scratchReg);
+    load16(BaseIndex(scratchReg, characterIndexReg, TimesTwo, 0), scratchReg);
 
     cont8Bit.link(this);
 
@@ -8051,6 +8071,30 @@ std::optional<unsigned> SpeculativeJIT::tryGetConstantStringLength(Edge edge)
             return asString(value)->length();
     }
     return std::nullopt;
+}
+
+// Loads the StringImpl holding the string's characters, which start at offsetGPR, and the string's length. A
+// substring rope is read in place from its base; any other rope is resolved. The caller must check the width
+// of implGPR, since atomizing a substring's base can swap in an impl of the other width.
+void SpeculativeJIT::loadStringCharacters(Node* node, GPRReg stringGPR, GPRReg implGPR, GPRReg offsetGPR, GPRReg lengthGPR)
+{
+    loadPtr(Address(stringGPR, JSString::offsetOfValue()), implGPR);
+    Jump isResolved = branchIfNotRopeStringImpl(implGPR);
+
+    Jump isNotSubstring = branchTestPtr(Zero, implGPR, TrustedImm32(JSRopeString::isSubstringInPointer));
+    load64(Address(stringGPR, JSRopeString::offsetOfFiber1Lower()), implGPR);
+    and64(TrustedImm64(JSRopeString::CompactFibers::addressMask), implGPR);
+    loadPtr(Address(implGPR, JSString::offsetOfValue()), implGPR);
+    load32(Address(stringGPR, JSRopeString::offsetOfFiber2Lower()), offsetGPR);
+    load32(Address(stringGPR, JSRopeString::offsetOfLength()), lengthGPR);
+    Jump done = jump();
+
+    isResolved.link(this);
+    addSlowPathGenerator(slowPathCall(isNotSubstring, this, operationResolveRope, implGPR, LinkableConstant::globalObject(*this, node), stringGPR));
+    move(TrustedImm32(0), offsetGPR);
+    load32(Address(implGPR, StringImpl::lengthMemoryOffset()), lengthGPR);
+
+    done.link(this);
 }
 
 void SpeculativeJIT::compileGetArrayLength(Node* node)
