@@ -26,6 +26,10 @@
 #include "config.h"
 #include "DisplayBox.h"
 
+#include "InlineDisplayBox.h"
+#include "LayoutIntegrationInlineContent.h"
+#include "LayoutIntegrationLineLayout.h"
+#include "RenderBlockFlow.h"
 #include "RenderBoxInlines.h"
 #include "RenderFlexibleBox.h"
 #include "RenderGrid.h"
@@ -52,25 +56,64 @@ static const RenderBox* gridOrFlexItemAt(const RenderBox& parent, size_t index)
     return downcast<RenderFlexibleBox>(parent).flexLayout().flexItems()[index].get();
 }
 
+Box::Box() = default;
+Box::Box(const Box&) = default;
+Box& Box::operator=(const Box&) = default;
+Box::~Box() = default;
+
 LayoutSize Box::offsetInParent() const
 {
+    CheckedRef parent = *m_parent;
+    CheckedRef renderer = *m_renderer;
+    if (CheckedPtr inlineContent = m_inlineContent) {
+        auto& inlineBox = inlineContent->displayContent().boxes[m_inlineBoxIndex];
+        auto rect = LayoutRect { Layout::toLayoutPoint(inlineBox.blockStartRelativePhysicalRect().location()), renderer->borderBoxSize() };
+        parent->blockStartRelativeToPhysical(rect);
+        return toLayoutSize(rect.location());
+    }
     // In the block axis, a box's location is measured from the parent's block-start edge.
-    return toLayoutSize(m_parent->blockStartRelativeToPhysicalForChild(*m_renderer, m_renderer->location()));
+    return toLayoutSize(parent->blockStartRelativeToPhysicalForChild(renderer, renderer->location()));
 }
 
 BoxIterator::BoxIterator(const RenderBox& parent)
 {
     m_box.m_parent = &parent;
     if (auto count = gridOrFlexItemCount(parent)) {
-        m_isGridOrFlexContainer = true;
+        m_siblingOrder = SiblingOrder::GridOrFlexItems;
         m_gridOrFlexItemCount = *count;
     }
 }
 
+BoxIterator BoxIterator::withoutSiblings(const RenderBox& parent, const RenderBox& box)
+{
+    BoxIterator iterator;
+    iterator.m_box.m_parent = &parent;
+    iterator.m_box.m_renderer = &box;
+    iterator.m_siblingOrder = SiblingOrder::None;
+    return iterator;
+}
+
+static bool isInlineFormattingContextRoot(const RenderBox& box)
+{
+    CheckedPtr blockFlow = dynamicDowncast<RenderBlockFlow>(box);
+    return blockFlow && blockFlow->childrenInline();
+}
+
+static bool isPlacedByInlineContent(const RenderBox& box)
+{
+    // Excluded children, like an outside list marker, are placed by their parent.
+    if (box.isExcludedFromNormalLayout())
+        return false;
+    CheckedPtr parent = box.parent();
+    return parent && (parent->isInlineBox() || (is<RenderBox>(parent) && isInlineFormattingContextRoot(downcast<RenderBox>(*parent))));
+}
+
 BoxIterator firstChildFor(const RenderBox& parent)
 {
+    // The children of an inline formatting context root come from its inline content, which isn't walked yet.
+    ASSERT(!isInlineFormattingContextRoot(parent));
     BoxIterator iterator { parent };
-    if (iterator.m_isGridOrFlexContainer)
+    if (iterator.m_siblingOrder == BoxIterator::SiblingOrder::GridOrFlexItems)
         iterator.findGridOrFlexItem(0, BoxIterator::Direction::Forward);
     else
         iterator.m_box.m_renderer = parent.firstChildBox();
@@ -79,8 +122,9 @@ BoxIterator firstChildFor(const RenderBox& parent)
 
 BoxIterator lastChildFor(const RenderBox& parent)
 {
+    ASSERT(!isInlineFormattingContextRoot(parent));
     BoxIterator iterator { parent };
-    if (iterator.m_isGridOrFlexContainer) {
+    if (iterator.m_siblingOrder == BoxIterator::SiblingOrder::GridOrFlexItems) {
         if (iterator.m_gridOrFlexItemCount)
             iterator.findGridOrFlexItem(iterator.m_gridOrFlexItemCount - 1, BoxIterator::Direction::Backward);
     } else
@@ -90,16 +134,23 @@ BoxIterator lastChildFor(const RenderBox& parent)
 
 BoxIterator boxFor(const RenderBox& box)
 {
+    // An out-of-flow box is placed by its containing block.
+    ASSERT(!box.isOutOfFlowPositioned());
+    if (isPlacedByInlineContent(box)) {
+        if (CheckedPtr lineLayout = LayoutIntegration::LineLayout::containing(box))
+            return lineLayout->displayBoxFor(box);
+    }
+
     CheckedPtr parent = dynamicDowncast<RenderBox>(box.parent());
     if (!parent)
         return { };
     BoxIterator iterator { *parent };
     iterator.m_box.m_renderer = &box;
-    if (!iterator.m_isGridOrFlexContainer)
+    if (iterator.m_siblingOrder != BoxIterator::SiblingOrder::GridOrFlexItems)
         return iterator;
-    // Out-of-flow and excluded children, like a fieldset's legend, aren't items. They have no siblings.
-    if (box.isOutOfFlowPositioned() || box.isExcludedFromNormalLayout()) {
-        iterator.m_gridOrFlexItemCount = 0;
+    // Excluded children, like a fieldset's legend, aren't items.
+    if (box.isExcludedFromNormalLayout()) {
+        iterator.m_siblingOrder = BoxIterator::SiblingOrder::None;
         return iterator;
     }
     for (size_t index = 0; index < iterator.m_gridOrFlexItemCount; ++index) {
@@ -109,29 +160,62 @@ BoxIterator boxFor(const RenderBox& box)
         }
     }
     ASSERT_NOT_REACHED();
-    iterator.m_gridOrFlexItemCount = 0;
+    iterator.m_siblingOrder = BoxIterator::SiblingOrder::None;
     return iterator;
+}
+
+BoxIterator boxFor(const LayoutIntegration::InlineContent& inlineContent, const InlineDisplay::Box& inlineBox)
+{
+    ASSERT(inlineBox.isAtomicInlineBox() || inlineBox.isBlockLevelBox());
+    CheckedRef renderer = downcast<RenderBox>(*inlineBox.layoutBox().rendererForIntegration());
+    auto iterator = BoxIterator::withoutSiblings(inlineContent.formattingContextRoot(), renderer);
+    // Pagination can move a block-level box away from its inline display box, so it's positioned by its renderer.
+    if (inlineBox.isAtomicInlineBox()) {
+        iterator.m_box.m_inlineContent = &inlineContent;
+        iterator.m_box.m_inlineBoxIndex = inlineContent.indexForBox(inlineBox);
+    }
+    return iterator;
+}
+
+BoxIterator boxInFormattingContextFor(const RenderBlockFlow& root, const RenderBox& box)
+{
+    return BoxIterator::withoutSiblings(root, box);
 }
 
 BoxIterator& BoxIterator::traverseNextSibling()
 {
     ASSERT(!atEnd());
-    if (m_isGridOrFlexContainer)
-        findGridOrFlexItem(m_gridOrFlexItemIndex + 1, Direction::Forward);
-    else
+    switch (m_siblingOrder) {
+    case SiblingOrder::Tree:
         m_box.m_renderer = m_box.m_renderer->nextSiblingBox();
+        break;
+    case SiblingOrder::GridOrFlexItems:
+        findGridOrFlexItem(m_gridOrFlexItemIndex + 1, Direction::Forward);
+        break;
+    case SiblingOrder::None:
+        m_box.m_renderer = nullptr;
+        break;
+    }
     return *this;
 }
 
 BoxIterator& BoxIterator::traversePreviousSibling()
 {
     ASSERT(!atEnd());
-    if (!m_isGridOrFlexContainer)
+    switch (m_siblingOrder) {
+    case SiblingOrder::Tree:
         m_box.m_renderer = m_box.m_renderer->previousSiblingBox();
-    else if (m_gridOrFlexItemIndex)
-        findGridOrFlexItem(m_gridOrFlexItemIndex - 1, Direction::Backward);
-    else
+        break;
+    case SiblingOrder::GridOrFlexItems:
+        if (m_gridOrFlexItemIndex)
+            findGridOrFlexItem(m_gridOrFlexItemIndex - 1, Direction::Backward);
+        else
+            m_box.m_renderer = nullptr;
+        break;
+    case SiblingOrder::None:
         m_box.m_renderer = nullptr;
+        break;
+    }
     return *this;
 }
 

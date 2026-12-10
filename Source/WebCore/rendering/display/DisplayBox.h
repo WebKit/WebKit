@@ -30,15 +30,29 @@
 
 namespace WebCore {
 
+class RenderBlockFlow;
 class RenderBox;
+
+namespace InlineDisplay {
+struct Box;
+}
+
+namespace LayoutIntegration {
+class InlineContent;
+}
 
 namespace Display {
 
 class BoxIterator;
 
-// Physical layout output of a box. Backed by the renderer for now.
+// Physical layout output of a box. Backed by the renderer, or for an atomic inline-level box by its inline display box.
+// The parent of a box in inline content is the formatting context root.
 class Box {
 public:
+    Box(const Box&);
+    Box& operator=(const Box&);
+    ~Box();
+
     const RenderBox& renderer() const { return *m_renderer; }
 
     // Offset from the parent's border box. Doesn't include scrolling or relative, sticky and transform offsets.
@@ -49,11 +63,15 @@ private:
     friend BoxIterator firstChildFor(const RenderBox&);
     friend BoxIterator lastChildFor(const RenderBox&);
     friend BoxIterator boxFor(const RenderBox&);
+    friend BoxIterator boxFor(const LayoutIntegration::InlineContent&, const InlineDisplay::Box&);
+    friend BoxIterator boxInFormattingContextFor(const RenderBlockFlow&, const RenderBox&);
 
-    Box() = default;
+    Box();
 
     CheckedPtr<const RenderBox> m_parent;
     CheckedPtr<const RenderBox> m_renderer;
+    CheckedPtr<const LayoutIntegration::InlineContent> m_inlineContent;
+    size_t m_inlineBoxIndex { 0 };
 };
 
 // Iterates sibling boxes in layout order. For grid and flex containers that's order-modified document order, and only
@@ -75,25 +93,34 @@ private:
     friend BoxIterator firstChildFor(const RenderBox&);
     friend BoxIterator lastChildFor(const RenderBox&);
     friend BoxIterator boxFor(const RenderBox&);
+    friend BoxIterator boxFor(const LayoutIntegration::InlineContent&, const InlineDisplay::Box&);
+    friend BoxIterator boxInFormattingContextFor(const RenderBlockFlow&, const RenderBox&);
 
     explicit BoxIterator(const RenderBox& parent);
+    static BoxIterator withoutSiblings(const RenderBox& parent, const RenderBox&);
 
     enum class Direction : bool { Forward, Backward };
     // Moves to the first item that is still there, starting from the index.
     void findGridOrFlexItem(size_t index, Direction);
 
+    enum class SiblingOrder : uint8_t { Tree, GridOrFlexItems, None };
+
     Box m_box;
+    SiblingOrder m_siblingOrder { SiblingOrder::Tree };
     // For grid and flex containers, the number of items and the position of the current one.
-    bool m_isGridOrFlexContainer { false };
     size_t m_gridOrFlexItemCount { 0 };
     size_t m_gridOrFlexItemIndex { 0 };
 };
 
 BoxIterator firstChildFor(const RenderBox&);
 BoxIterator lastChildFor(const RenderBox&);
-// A box as a child of its parent. At end if the parent isn't a box. In a grid or flex container, a child that isn't an
-// item has no siblings.
+// A box as a child of its parent. At end if the parent isn't a box. A child of a grid or flex container that isn't an
+// item, and a box in inline content, have no siblings. Not for out-of-flow boxes.
 BoxIterator boxFor(const RenderBox&);
+// The box an atomic inline-level or block-level inline display box is for.
+BoxIterator boxFor(const LayoutIntegration::InlineContent&, const InlineDisplay::Box&);
+// A box in the root's inline content that has no inline display box, like a float.
+BoxIterator boxInFormattingContextFor(const RenderBlockFlow& root, const RenderBox&);
 
 } // namespace Display
 } // namespace WebCore

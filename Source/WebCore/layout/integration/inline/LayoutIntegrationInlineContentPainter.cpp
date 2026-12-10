@@ -27,6 +27,7 @@
 #include "LayoutIntegrationInlineContentPainter.h"
 
 #include "BlockPainter.h"
+#include "DisplayBox.h"
 #include "EllipsisBoxPainter.h"
 #include "InlineBoxPainter.h"
 #include "InlineDisplayBoxInlines.h"
@@ -148,15 +149,14 @@ void InlineContentPainter::paintDisplayBox(const InlineDisplay::Box& box)
 
     if (CheckedPtr renderer = dynamicDowncast<RenderBox>(box.layoutBox().rendererForIntegration()); renderer) {
         if (m_paintInfo.shouldPaintWithinRoot(*renderer)) {
-            // FIXME: Painting should not require a non-const renderer.
-            CheckedRef paintRenderer = const_cast<RenderBox&>(*renderer);
-            auto childPaintOffset = paintOffsetForChild(*renderer);
+            auto displayBox = Display::boxFor(m_inlineContent, box);
+            auto origin = m_paintOffset + displayBox->offsetInParent();
             if (box.isBlockLevelBox()) {
                 // Blocks-in-inline.
                 auto paintInfoForChild = Paint::BlockPainter::paintInfoForBlockChildren(m_root, m_paintInfo);
-                Paint::paint(paintRenderer.get(), paintInfoForChild, childPaintOffset);
+                Paint::paint(*displayBox, paintInfoForChild, origin);
             } else
-                Paint::paintAsStackingContainer(paintRenderer.get(), m_paintInfo, childPaintOffset);
+                Paint::paintAsStackingContainer(*displayBox, m_paintInfo, origin);
         }
     }
 }
@@ -220,13 +220,6 @@ void InlineContentPainter::paint()
     Paint::OutlinePainter outlinePainter { m_paintInfo };
     for (CheckedRef inlineBox : m_outlineObjects)
         outlinePainter.paintOutline(inlineBox, m_paintOffset);
-}
-
-LayoutPoint InlineContentPainter::paintOffsetForChild(const RenderBox& childRenderer) const
-{
-    if (root().writingMode().isBlockFlipped())
-        return root().blockStartRelativeToPhysicalForChild(childRenderer, m_paintOffset);
-    return m_paintOffset;
 }
 
 const RenderBlock& InlineContentPainter::root() const
