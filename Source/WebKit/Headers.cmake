@@ -274,7 +274,6 @@ list(APPEND WebKit_PRIVATE_FRAMEWORK_HEADERS
 
     UIProcess/_WKWebViewPrintFormatter.h
 
-    UIProcess/API/C/WKContextMenuListener.h
     UIProcess/API/C/WKKeyValueStorageManager.h
 
     UIProcess/API/C/cg/WKIconDatabaseCG.h

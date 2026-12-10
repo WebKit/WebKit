@@ -1111,11 +1111,6 @@ framework module WebKit_Private [system] {
     export *
   }
 
-  explicit module WKContextMenuListener {
-    header "WKContextMenuListener.h"
-    export *
-  }
-
   explicit module WKContextPrivate {
     header "WKContextPrivate.h"
     export *
