@@ -5405,6 +5405,7 @@ TEST(SiteIsolation, PopupInLockdownModeDoesNotUseSharedProcessOfOpener)
     }, HTTPServer::Protocol::HttpsProxy);
 
     RetainPtr configuration = server.httpsProxyConfiguration();
+    [[configuration websiteDataStore] _setHighValueFraudTargetDomainsForTesting:@[]];
     enableSiteIsolation(configuration.get());
     setFeatureEnabled(configuration.get(), @"SiteIsolationSharedProcessEnabled", true);
     auto [opener, opened] = openerAndOpenedViewsWithMainFramePolicies(configuration.get(), nil, ^(WKWebpagePreferences *preferences) {

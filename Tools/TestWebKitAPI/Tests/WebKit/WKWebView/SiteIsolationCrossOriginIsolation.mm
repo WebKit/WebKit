@@ -835,6 +835,7 @@ TEST(SiteIsolation, SharedProcessExcludesSiteWithDocumentIsolationPolicyProcess)
     RetainPtr dataStoreConfiguration = adoptNS([[_WKWebsiteDataStoreConfiguration alloc] initNonPersistentConfiguration]);
     [dataStoreConfiguration setHTTPSProxy:[NSURL URLWithString:[NSString stringWithFormat:@"https://127.0.0.1:%d/", server.port()]]];
     RetainPtr dataStore = adoptNS([[WKWebsiteDataStore alloc] _initWithConfiguration:dataStoreConfiguration.get()]);
+    [dataStore _setHighValueFraudTargetDomainsForTesting:@[]];
     [dataStore _setResourceLoadStatisticsEnabled:YES];
     RetainPtr configuration = adoptNS([WKWebViewConfiguration new]);
     [configuration setWebsiteDataStore:dataStore.get()];

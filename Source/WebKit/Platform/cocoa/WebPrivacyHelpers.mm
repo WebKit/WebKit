@@ -41,6 +41,7 @@
 #import <pal/spi/cocoa/NetworkSPI.h>
 #import <pal/spi/cocoa/WebPrivacySPI.h>
 #import <time.h>
+#import <wtf/ASCIICType.h>
 #import <wtf/BlockPtr.h>
 #import <wtf/Borrow.h>
 #import <wtf/JSONValues.h>
@@ -496,6 +497,21 @@ void StorageAccessUserAgentStringQuirkController::updateList(CompletionHandler<v
     }];
 }
 
+#if USE(APPLE_INTERNAL_SDK) && __has_include(<WebKitAdditions/WebPrivacyHelpersAdditions.mm>)
+#import <WebKitAdditions/WebPrivacyHelpersAdditions.mm>
+#else
+static bool isEmbeddedHighValueFraudTargetDomain(const WebCore::RegistrableDomain&)
+{
+    return false;
+}
+#endif
+
+static bool canRequestHighValueFraudTargetDomainsFromWebPrivacy()
+{
+    static bool canRequest = PAL::isWebPrivacyFrameworkAvailable() && [PAL::getWPResourcesClassSingleton() instancesRespondToSelector:@selector(requestHighValueFraudTargetDomains:completionHandler:)];
+    return canRequest;
+}
+
 HighValueFraudTargetDomainsController& HighValueFraudTargetDomainsController::singleton()
 {
     static MainRunLoopNeverDestroyed<HighValueFraudTargetDomainsController> sharedInstance;
@@ -509,6 +525,9 @@ HighValueFraudTargetDomainsController::HighValueFraudTargetDomainsController()
     : m_retryTimer(RunLoop::mainSingleton(), "HighValueFraudTargetDomainsController::RetryTimer"_s, [this] { update(); })
     , m_nextRetryDelay(highValueFraudTargetDomainsInitialRetryDelay)
 {
+    if (!canRequestHighValueFraudTargetDomainsFromWebPrivacy())
+        return;
+
     scheduleNextUpdate(ContinuousApproximateTime::now());
     update();
 
@@ -541,7 +560,7 @@ void HighValueFraudTargetDomainsController::update()
     if (m_hasInjectedDomainsForTesting)
         return;
 
-    if (!PAL::isWebPrivacyFrameworkAvailable() || ![PAL::getWPResourcesClassSingleton() instancesRespondToSelector:@selector(requestHighValueFraudTargetDomains:completionHandler:)])
+    if (!canRequestHighValueFraudTargetDomainsFromWebPrivacy())
         return;
 
     RetainPtr options = adoptNS([PAL::allocWPResourceRequestOptionsInstance() init]);
@@ -588,14 +607,19 @@ void HighValueFraudTargetDomainsController::update()
 
 bool HighValueFraudTargetDomainsController::contains(const WebCore::RegistrableDomain& domain) const
 {
-    auto now = ContinuousApproximateTime::now();
-    if (now > m_nextScheduledUpdateTime) {
-        auto mutableThis = const_cast<HighValueFraudTargetDomainsController*>(this);
-        mutableThis->scheduleNextUpdate(now);
-        mutableThis->update();
+    if (canRequestHighValueFraudTargetDomainsFromWebPrivacy()) {
+        auto now = ContinuousApproximateTime::now();
+        if (now > m_nextScheduledUpdateTime) {
+            auto mutableThis = const_cast<HighValueFraudTargetDomainsController*>(this);
+            mutableThis->scheduleNextUpdate(now);
+            mutableThis->update();
+        }
     }
 
-    return m_domains.contains(domain);
+    if (m_didReceiveInitialData)
+        return m_domains.contains(domain);
+
+    return isEmbeddedHighValueFraudTargetDomain(domain);
 }
 
 void HighValueFraudTargetDomainsController::setDomainsForTesting(HashSet<WebCore::RegistrableDomain>&& domains)
