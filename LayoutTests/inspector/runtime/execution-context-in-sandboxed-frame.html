@@ -34,8 +34,9 @@ function test()
             let contextInfo;
 
             if (WI.isSiteIsolationEnabled()) {
-                let target = WI.targets.find((target) => target.type === WI.TargetType.Frame);
-                InspectorTest.assert(target, "Should have a frame target for the sandboxed subframe.");
+                let subframeTargets = WI.targets.filter((target) => target.type === WI.TargetType.Frame && target !== InspectorTest.mainFrameTarget);
+                InspectorTest.assert(subframeTargets.length === 1, "The test page should have one subframe target.");
+                let target = subframeTargets[0];
                 await target.ensureTargetExecutionContext();
                 contextInfo = {executionContext: target.executionContext, target};
             } else {
