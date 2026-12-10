@@ -1044,6 +1044,8 @@ WebPageProxy::WebPageProxy(PageClient& pageClient, WebProcessProxy& process, Ref
     if (hasRunningProcess())
         didAttachToRunningProcess();
 
+    m_appliedForceLockdownMode = protect(m_preferences)->forceLockdownMode();
+
     addAllMessageReceivers();
 
 #if PLATFORM(IOS_FAMILY)
@@ -1304,7 +1306,11 @@ bool WebPageProxy::hasRunningProcess() const
 
 void WebPageProxy::notifyProcessPoolToPrewarm()
 {
-    protect(m_configuration->processPool())->didReachGoodTimeToPrewarm(protect(websiteDataStore()).ptr());
+    // Prewarm based on the expected Lockdown Mode behaviour. This is either the system setting or, if set,
+    // the forced Lockdown Mode preference. Exempted site pages deliberately aren't reflected here as they
+    // are likely to be the rarer case.
+    bool shouldPrewarmLockdownModeProcess = protect(preferences())->forceLockdownMode() || lockdownModeEnabledBySystem();
+    protect(m_configuration->processPool())->didReachGoodTimeToPrewarm(protect(websiteDataStore()).ptr(), shouldPrewarmLockdownModeProcess ? WebProcessProxy::LockdownMode::Enabled : WebProcessProxy::LockdownMode::Disabled);
 }
 
 void WebPageProxy::setPreferences(WebPreferences& preferences)
@@ -7325,6 +7331,8 @@ Ref<WebsiteDataStore> WebPageProxy::websiteDataStoreForNavigation(const API::Web
 
 WebProcessProxy::LockdownMode WebPageProxy::lockdownModeForNavigation(const API::WebsitePolicies* websitePolicies) const
 {
+    if (protect(preferences())->forceLockdownMode())
+        return WebProcessProxy::LockdownMode::Enabled;
     return (websitePolicies ? websitePolicies->lockdownModeEnabled() : shouldEnableLockdownMode()) ? WebProcessProxy::LockdownMode::Enabled : WebProcessProxy::LockdownMode::Disabled;
 }
 
@@ -9818,6 +9826,8 @@ void WebPageProxy::preferencesDidChange()
     if (!hasRunningProcess())
         return;
 
+    applyForceLockdownModeChangeIfNeeded();
+
     updateThrottleState();
     updateHiddenPageThrottlingAutoIncreases();
 
@@ -10804,6 +10814,9 @@ void WebPageProxy::didFailProvisionalLoadForFrameShared(Ref<WebProcessProxy>&& p
     if (failedProvisionalPage && m_provisionalPage == failedProvisionalPage)
         m_provisionalPage = nullptr;
 
+    if (frame.isMainFrame())
+        applyForceLockdownModeChangeIfNeeded();
+
     if (RefPtr provisionalFrame = frame.provisionalFrame()) {
         if (navigationID && provisionalFrame->navigationID() != *navigationID)
             return;
@@ -11282,6 +11295,9 @@ void WebPageProxy::didCommitLoadForFrame(IPC::Connection& connection, FrameIdent
     // The client re-establishes this if it continues translating the newly committed document.
     if (frame->isMainFrame())
         m_internals->displayedTranslationLocaleIdentifier = { };
+
+    if (frame->isMainFrame())
+        applyForceLockdownModeChangeIfNeeded();
 }
 
 void WebPageProxy::didFinishDocumentLoadForFrame(IPC::Connection& connection, FrameIdentifier frameID, std::optional<WebCore::NavigationIdentifier> navigationID, const UserData& userData, WallTime timestamp)
@@ -22698,6 +22714,28 @@ bool WebPageProxy::shouldEnableLockdownMode() const
     return m_configuration->lockdownModeEnabled();
 }
 
+void WebPageProxy::applyForceLockdownModeChangeIfNeeded()
+{
+    bool forceLockdownMode = protect(preferences())->forceLockdownMode();
+    if (forceLockdownMode == m_appliedForceLockdownMode)
+        return;
+
+    Ref pageLoadState = internals().pageLoadState;
+    if (pageLoadState->isProvisional() || !pageLoadState->pendingAPIRequestURL().isEmpty() || m_provisionalPage)
+        return;
+
+    m_appliedForceLockdownMode = forceLockdownMode;
+
+    RefPtr mainFrame = m_mainFrame;
+    if (!mainFrame || pageLoadState->url().isEmpty())
+        return;
+
+    // Compare against what a navigation with the committed page's WKWebpagePreferences would now get, so that
+    // a per-navigation Lockdown Mode opt-in or opt-out is respected once the preference stops forcing it.
+    if (mainFrame->process().lockdownMode() != lockdownModeForNavigation(protect(m_mainFrameWebsitePolicies).get()))
+        reload({ });
+}
+
 EnhancedSecurity WebPageProxy::currentEnhancedSecurityState(const API::WebsitePolicies* websitePolicies) const
 {
     if (protect(preferences())->forceEnhancedSecurity())
@@ -22709,7 +22747,7 @@ EnhancedSecurity WebPageProxy::currentEnhancedSecurityState(const API::WebsitePo
     } else if (m_configuration->isEnhancedSecurityEnabled())
         return EnhancedSecurity::EnabledPolicy;
 
-    bool isLockdownModeActive = websitePolicies ? websitePolicies->lockdownModeEnabled() : m_configuration->lockdownModeEnabled();
+    bool isLockdownModeActive = lockdownModeForNavigation(websitePolicies) == WebProcessProxy::LockdownMode::Enabled;
     if (m_configuration->isEnhancedSecurityEnabledByDefault(isLockdownModeActive))
         return EnhancedSecurity::EnabledPolicy;
 

@@ -3418,6 +3418,7 @@ private:
     void removeAllMessageReceivers();
 
     void notifyProcessPoolToPrewarm();
+    void applyForceLockdownModeChangeIfNeeded();
 
     void recordFirstPartyVisit(const URL&);
     void didDetectPossibleLogin(IPC::Connection&, WebCore::FrameIdentifier, LoginDetectionMethod);
@@ -4781,6 +4782,7 @@ private:
     std::optional<WebCore::NavigationIdentifier> m_committedMainFrameNavigationID;
 #endif
     bool m_isLockdownModeExplicitlySet { false };
+    bool m_appliedForceLockdownMode { false };
 
     bool m_needsScrollGeometryUpdates { false };
 
