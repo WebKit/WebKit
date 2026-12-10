@@ -1,0 +1,5 @@
+
+FAIL Moving a control into a form calls connectedMoveCallback before formAssociatedCallback assert_array_equals: lengths differ, expected array ["face: connectedMove", "face: formAssociated(form)"] length 2, got ["face: connectedMove"] length 1
+FAIL Moving a control out of a form calls connectedMoveCallback before formAssociatedCallback assert_array_equals: lengths differ, expected array ["face: connectedMove", "face: formAssociated(null)"] length 2, got ["face: connectedMove"] length 1
+FAIL Moving a control from one form to another calls connectedMoveCallback, then formAssociatedCallback once assert_array_equals: lengths differ, expected array ["face: connectedMove", "face: formAssociated(form2)"] length 2, got ["face: connectedMove"] length 1
+

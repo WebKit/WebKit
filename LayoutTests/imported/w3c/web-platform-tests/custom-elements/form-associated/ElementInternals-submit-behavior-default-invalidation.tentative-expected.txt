@@ -1,0 +1,11 @@
+ Submit
+ Submit
+ Submit 1
+Submit 2
+
+Harness Error (FAIL), message = ReferenceError: Can't find variable: HTMLSubmitButtonBehavior
+
+FAIL Upgrading form-associated custom elements with HTMLSubmitButtonBehavior invalidates :default assert_equals: expected "rgb(0, 128, 0)" but got "rgb(0, 0, 0)"
+FAIL Attaching, moving, removing, and displacing HTMLSubmitButtonBehavior invalidates :default assert_equals: expected "rgb(0, 128, 0)" but got "rgb(0, 0, 0)"
+FAIL Removing an external form owner in a shadow root invalidates :default assert_equals: expected "rgb(0, 128, 0)" but got "rgb(0, 0, 0)"
+

@@ -1,0 +1,10 @@
+
+
+
+
+FAIL Upgrading connected elements invalidates :valid, :enabled, and :has(), while non-form custom elements stay unaffected assert_equals: control color after upgrade expected "rgb(0, 128, 0)" but got "rgb(0, 0, 0)"
+FAIL Style invalidation after upgrade works when constructor initializes validation cache and flushes style assert_equals: validEl color after upgrade expected "rgb(0, 128, 0)" but got "rgb(0, 0, 0)"
+FAIL Upgrading inside a disabled fieldset, datalist, or with readonly invalidates :disabled and :enabled without matching :invalid when barred assert_equals: legendControl color after upgrade expected "rgb(0, 128, 0)" but got "rgb(0, 0, 0)"
+FAIL Upgrading a connected form-associated custom element inside a shadow tree invalidates :valid and :enabled assert_equals: shadow control color after upgrade expected "rgb(0, 128, 0)" but got "rgb(0, 0, 0)"
+PASS Upgrading in a detached subtree or inactive document succeeds
+
