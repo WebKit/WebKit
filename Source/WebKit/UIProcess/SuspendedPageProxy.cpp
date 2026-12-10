@@ -213,21 +213,28 @@ SuspendedPageProxy::~SuspendedPageProxy()
             handler(nullptr);
         });
     }
-    teardown();
-}
 
-void SuspendedPageProxy::teardown()
-{
     allSuspendedPages().remove(*this);
 
-    if (RefPtr page = m_page.get()) {
+    m_suspensionTimeoutTimer.stop();
+#if USE(RUNNINGBOARD)
+    m_suspensionActivity = nullptr;
+#endif
+    m_messageReceiverRegistration.stopReceivingMessages();
+
+    // Hold shutdown-preventing scopes until WeakHashSet removals finish and weak pointers to `this`
+    // are revoked, so process shutdown cannot cancel a pending async reply and resurrect `this`.
+    Vector<WebProcessProxy::ShutdownPreventingScopeCounter::Token> shutdownScopes;
+    if (RefPtr page = m_page) {
         if (hasSuspensionStarted() && m_suspendedFrameItemID) {
-            m_browsingContextGroup->forEachRemotePage(*page, [suspendedPage = Ref { *this }](auto& remotePage) {
+            // Capture `this` by value without protection since we are in the destructor (forEachRemotePage is NOESCAPE).
+            m_browsingContextGroup->forEachRemotePage(*page, [this, &shutdownScopes](auto& remotePage) {
                 Ref process = remotePage.siteIsolatedProcess();
                 // Mirror the suspendSubframeProcesses() filter: only processes that received addSuspendedPageProxy() need the matching remove.
-                if (!suspendedPage->hasSubframeInProcess(process->coreProcessIdentifier()))
+                if (!hasSubframeInProcess(process->coreProcessIdentifier()))
                     return;
-                process->removeSuspendedPageProxy(suspendedPage);
+                shutdownScopes.append(process->shutdownPreventingScope());
+                process->removeSuspendedPageProxy(*this);
             });
         }
         if (m_suspensionState != SuspensionState::Resumed)
@@ -237,8 +244,12 @@ void SuspendedPageProxy::teardown()
     if (m_suspensionState != SuspensionState::Resumed)
         close();
 
-    if (hasSuspensionStarted())
+    if (hasSuspensionStarted()) {
+        shutdownScopes.append(m_process->shutdownPreventingScope());
         m_process->removeSuspendedPageProxy(*this);
+    }
+
+    weakPtrFactory().revokeAll();
 }
 
 void SuspendedPageProxy::didDestroyNavigation(WebCore::NavigationIdentifier navigationID)
@@ -361,7 +372,7 @@ void SuspendedPageProxy::suspensionTimedOut()
         return;
 
     RELEASE_LOG_ERROR(ProcessSwapping, "%p - SuspendedPageProxy::suspensionTimedOut() destroying the suspended page because it failed to suspend in time", this);
-    protect(backForwardCache())->removeEntry(*this); // Will destroy |this|.
+    protect(backForwardCache())->removeEntry(*this); // Will destroy `this`.
 }
 
 void SuspendedPageProxy::suspendSubframeProcesses(BackForwardFrameItemIdentifier mainFrameItemID)
@@ -380,7 +391,7 @@ void SuspendedPageProxy::suspendSubframeProcesses(BackForwardFrameItemIdentifier
     // Its destructor fires the callback when all chain() handlers have been
     // called (or destroyed). On failure, we remove the WebBackForwardCache
     // entry, which is the sole owner of this SuspendedPageProxy — dropping
-    // it triggers our destructor -> teardown() -> process cleanup.
+    // it triggers our destructor -> process cleanup.
     auto aggregator = MainRunLoopSuccessCallbackAggregator::create([weakThis = WeakPtr { *this }](bool success) {
         RefPtr protectedThis = weakThis.get();
         if (!protectedThis || protectedThis->m_suspensionState != SuspensionState::Suspending)
@@ -390,7 +401,7 @@ void SuspendedPageProxy::suspendSubframeProcesses(BackForwardFrameItemIdentifier
             RELEASE_LOG_ERROR(ProcessSwapping, "%p - SuspendedPageProxy::suspendSubframeProcesses: failed, invalidating cache entry", protectedThis.get());
             // removeEntry drops the WebBackForwardCache's Ref to this
             // SuspendedPageProxy. If no other Ref exists, this triggers
-            // destruction -> teardown() -> subframe process cleanup.
+            // destruction -> subframe process cleanup.
             protect(protectedThis->backForwardCache())->removeEntry(*protectedThis);
             return;
         }
