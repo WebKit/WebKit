@@ -39,6 +39,10 @@
 
 namespace WebCore {
 
+// CSS Counter Styles Level 3 requires supporting representations of at least 60 code points before
+// using the fallback representation. We allow up to 150 UTF-16 code units to match Firefox.
+static constexpr unsigned maxCounterRepresentationLength = 150;
+
 // https://www.w3.org/TR/css-counter-styles-3/#cyclic-system
 RefPtr<StringImpl> CSSRegisteredCounterStyle::counterForSystemCyclic(int value) const
 {
@@ -74,11 +78,17 @@ RefPtr<StringImpl> CSSRegisteredCounterStyle::counterForSystemSymbolic(unsigned 
         return { };
 
     unsigned symbolIndex = ((value - 1) % amountOfSymbols);
-    unsigned frequency = static_cast<unsigned>(std::ceil(static_cast<float>(value) / amountOfSymbols));
+    unsigned frequency = (value - 1) / amountOfSymbols + 1;
+    auto& symbol = symbols().at(symbolIndex).text;
+
+    auto totalLength = checkedProduct<unsigned>(frequency, symbol.length());
+    if (totalLength.hasOverflowed() || totalLength.value() > maxCounterRepresentationLength)
+        return { };
 
     StringBuilder result;
+    result.reserveCapacity(totalLength.value());
     for (unsigned i = 0; i < frequency; ++i)
-        result.append(symbols().at(symbolIndex).text);
+        result.append(symbol);
     return result.toString().impl();
 }
 
@@ -141,10 +151,14 @@ RefPtr<StringImpl> CSSRegisteredCounterStyle::counterForSystemAdditive(unsigned 
             result.append(symbol);
     };
 
+    Checked<unsigned, RecordOverflow> totalLength = 0;
     for (auto& [symbol, weight] : additiveSymbols) {
         if (!weight || weight > value)
             continue;
-        auto repetitions = static_cast<unsigned>(std::floor(value / weight));
+        auto repetitions = value / weight;
+        totalLength += checkedProduct<unsigned>(repetitions, symbol.text.length());
+        if (totalLength.hasOverflowed() || totalLength.value() > maxCounterRepresentationLength)
+            return { };
         appendToResult(symbol.text.impl(), repetitions);
         value -= weight * repetitions;
         if (!value)
@@ -563,11 +577,6 @@ void CSSRegisteredCounterStyle::applyNegativeSymbols(RefPtr<StringImpl>& text) c
 
 bool CSSRegisteredCounterStyle::applyPadSymbols(RefPtr<StringImpl>& text, int value) const
 {
-    // We limit the max UTF-16 padding length to 150 to match Firefox. This complies with CSS
-    // Counter Styles Level 3, which requires us to support counter representations of at least 60
-    // code points before using the fallback representation.
-    static constexpr unsigned maxPadLength = 150;
-
     if (pad().m_padMinimumLength <= 0)
         return true;
 
@@ -579,7 +588,7 @@ bool CSSRegisteredCounterStyle::applyPadSymbols(RefPtr<StringImpl>& text, int va
         return true;
 
     auto totalPadLength = checkedProduct<unsigned>(numberOfSymbolsToAdd, pad().m_padSymbol.text.length());
-    if (totalPadLength.hasOverflowed() || totalPadLength.value() > maxPadLength)
+    if (totalPadLength.hasOverflowed() || totalPadLength.value() > maxCounterRepresentationLength)
         return false;
 
     StringBuilder result;
