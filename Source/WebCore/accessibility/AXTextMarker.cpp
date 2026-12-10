@@ -570,19 +570,21 @@ void AXTextMarkerRange::forEachTextPiece(IncludeListMarkerText includeListMarker
         return;
     auto& [start, end] = *markers;
 
+    // A range with no text of its own, like a caret at the start of a list item, gets no list marker text either.
+    String pendingListMarkerText = includeListMarkerText == IncludeListMarkerText::Yes ? listMarkerTextOnSameLine(start) : String();
+
     // auxiliaryTextForObject needs the most recently emitted character to avoid doubling newlines.
     char16_t lastEmittedCharacter = 0;
     auto emit = [&] (StringView text) {
         if (text.isEmpty())
             return;
+        if (!pendingListMarkerText.isEmpty()) {
+            String listMarkerText = std::exchange(pendingListMarkerText, { });
+            append(listMarkerText);
+        }
         lastEmittedCharacter = text[text.length() - 1];
         append(text);
     };
-
-    if (includeListMarkerText == IncludeListMarkerText::Yes) {
-        String listMarkerText = listMarkerTextOnSameLine(start);
-        emit(listMarkerText);
-    }
 
     // An ignored replaced element (an <img alt=""> say) contributes no character, as TextIterator and
     // auxiliaryTextForObject both have it.

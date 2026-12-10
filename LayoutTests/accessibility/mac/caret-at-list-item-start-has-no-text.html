@@ -1,0 +1,66 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML//EN">
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<div id="content">
+<ol>
+    <li>First</li>
+    <li><a id="ordered-link" href="#">Ordered link</a></li>
+</ol>
+<ul>
+    <li><a id="unordered-link" href="#">Unordered link</a></li>
+</ul>
+</div>
+
+<script>
+var output = "This test ensures that a collapsed range at the start of a list item has no text, rather than the list marker's text.\n\n";
+
+var webArea, linkRange, caretRange, selectedRange;
+function verifyLink(id) {
+    const link = accessibilityController.accessibleElementById(id);
+    linkRange = webArea.textMarkerRangeForElement(link);
+    output += `${id}:\n`;
+    output += expect("webArea.stringForTextMarkerRange(linkRange).trim().endsWith('link')", "true");
+
+    const start = webArea.startTextMarkerForTextMarkerRange(linkRange);
+    caretRange = webArea.textMarkerRangeForMarkers(start, start);
+    output += expect("webArea.stringForTextMarkerRange(caretRange)", "''");
+    output += expect("webArea.textMarkerRangeLength(caretRange)", "0");
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+    webArea = accessibilityController.rootElement.childAtIndex(0);
+
+    verifyLink("ordered-link");
+    verifyLink("unordered-link");
+
+    setTimeout(async function() {
+        const linkText = document.getElementById("ordered-link").firstChild;
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        const domRange = document.createRange();
+        domRange.setStart(linkText, 0);
+        domRange.setEnd(linkText, 0);
+        selection.addRange(domRange);
+
+        await waitFor(() => {
+            selectedRange = webArea.selectedTextMarkerRange();
+            return webArea.isTextMarkerRangeValid(selectedRange);
+        });
+        output += "Caret at the start of ordered-link:\n";
+        output += expect("webArea.stringForTextMarkerRange(selectedRange)", "''");
+        output += expect("webArea.textMarkerRangeLength(selectedRange)", "0");
+
+        document.getElementById("content").style.visibility = "hidden";
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>

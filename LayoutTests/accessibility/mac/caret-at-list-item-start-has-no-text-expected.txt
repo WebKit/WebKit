@@ -1,0 +1,18 @@
+This test ensures that a collapsed range at the start of a list item has no text, rather than the list marker's text.
+
+ordered-link:
+PASS: webArea.stringForTextMarkerRange(linkRange).trim().endsWith('link') === true
+PASS: webArea.stringForTextMarkerRange(caretRange) === ''
+PASS: webArea.textMarkerRangeLength(caretRange) === 0
+unordered-link:
+PASS: webArea.stringForTextMarkerRange(linkRange).trim().endsWith('link') === true
+PASS: webArea.stringForTextMarkerRange(caretRange) === ''
+PASS: webArea.textMarkerRangeLength(caretRange) === 0
+Caret at the start of ordered-link:
+PASS: webArea.stringForTextMarkerRange(selectedRange) === ''
+PASS: webArea.textMarkerRangeLength(selectedRange) === 0
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
