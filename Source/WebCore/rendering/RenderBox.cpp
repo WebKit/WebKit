@@ -2033,9 +2033,11 @@ LayoutRect RenderBox::overflowClipRect(const LayoutPoint& location, OverlayScrol
     LayoutRect clipRect = borderBoxRect();
     clipRect.setLocation(location + clipRect.location() + LayoutSize(borderLeft(), borderTop()));
     clipRect.setSize(clipRect.size() - LayoutSize(borderLeft() + borderRight(), borderTop() + borderBottom()));
-    if (style().overflowX() == Overflow::Clip && style().overflowY() == Overflow::Visible)
+    auto overflowX = effectiveOverflowX();
+    auto overflowY = effectiveOverflowY();
+    if (overflowX == Overflow::Clip && overflowY == Overflow::Visible)
         clipRect.expandToInfiniteY();
-    else if (style().overflowY() == Overflow::Clip && style().overflowX() == Overflow::Visible)
+    else if (overflowY == Overflow::Clip && overflowX == Overflow::Visible)
         clipRect.expandToInfiniteX();
 
     // Subtract out scrollbars if we have them.
@@ -4856,12 +4858,14 @@ LayoutRect RenderBox::layoutOverflowRectForPropagation(const WritingMode parentW
 
     if (!shouldApplyLayoutContainment()) {
         if (hasNonVisibleOverflow()) {
-            if (style().overflowX() == Overflow::Clip && style().overflowY() == Overflow::Visible) {
+            auto overflowX = effectiveOverflowX();
+            auto overflowY = effectiveOverflowY();
+            if (overflowX == Overflow::Clip && overflowY == Overflow::Visible) {
                 LayoutRect clippedOverflowRect = layoutOverflowRect();
                 clippedOverflowRect.setX(rect.x());
                 clippedOverflowRect.setWidth(rect.width());
                 rect.unite(clippedOverflowRect);
-            } else if (style().overflowY() == Overflow::Clip && style().overflowX() == Overflow::Visible) {
+            } else if (overflowY == Overflow::Clip && overflowX == Overflow::Visible) {
                 LayoutRect clippedOverflowRect = layoutOverflowRect();
                 clippedOverflowRect.setY(rect.y());
                 clippedOverflowRect.setHeight(rect.height());

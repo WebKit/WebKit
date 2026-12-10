@@ -1,0 +1,6 @@
+
+PASS contain: paint with clip-x does not add scrollable overflow
+PASS contain: paint with clip-y does not add scrollable overflow
+PASS contain: paint with clip-x and an absolutely positioned child does not add scrollable overflow
+PASS contain: paint with clip-y and an absolutely positioned child does not add scrollable overflow
+
