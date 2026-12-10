@@ -47,6 +47,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/fullscreen/api/element-request-fullscreen-and-move-to-iframe.html
 /LayoutTests/imported/w3c/web-platform-tests/fullscreen/api/element-request-fullscreen-and-move.html
 /LayoutTests/imported/w3c/web-platform-tests/fullscreen/api/element-request-fullscreen-and-remove-iframe.html
+/LayoutTests/imported/w3c/web-platform-tests/fullscreen/api/element-request-fullscreen-and-remove-in-beforetoggle.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/fullscreen/api/element-request-fullscreen-and-remove.html
 /LayoutTests/imported/w3c/web-platform-tests/fullscreen/api/element-request-fullscreen-consume-user-activation.html
 /LayoutTests/imported/w3c/web-platform-tests/fullscreen/api/element-request-fullscreen-cross-origin.sub.html
