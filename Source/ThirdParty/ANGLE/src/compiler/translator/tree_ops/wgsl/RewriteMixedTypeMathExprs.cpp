@@ -31,6 +31,7 @@ class MixedTypeMathExprTraverser : public TIntermTraverser
     {}
 
     bool visitBinary(Visit visit, TIntermBinary *node) override;
+    bool visitAggregate(Visit visit, TIntermAggregate *node) override;
 
     bool update(TCompiler *compiler, TIntermBlock *root);
 
@@ -286,6 +287,47 @@ bool MixedTypeMathExprTraverser::visitBinary(Visit visit, TIntermBinary *binNode
             break;
         default:
             return true;
+    }
+
+    return true;
+}
+
+// GLSL ES 3.00 section 8.3 defines min(), max() and clamp() of vectors with scalar bounds, step()
+// with a scalar edge and smoothstep() with scalar edges, which apply the scalars to all of the
+// components. The WGSL built-ins take arguments of a single type, so convert the scalars into
+// vectors of the size of the result.
+bool MixedTypeMathExprTraverser::visitAggregate(Visit visit, TIntermAggregate *node)
+{
+    switch (node->getOp())
+    {
+        case EOpMin:
+        case EOpMax:
+        case EOpClamp:
+        case EOpStep:
+        case EOpSmoothstep:
+            break;
+        default:
+            return true;
+    }
+
+    const TType &resultType = node->getType();
+    if (!resultType.isVector())
+    {
+        return true;
+    }
+
+    for (TIntermNode *arg : *node->getSequence())
+    {
+        TIntermTyped *scalar = arg->getAsTyped();
+        if (!scalar->isScalar())
+        {
+            continue;
+        }
+        const TType vectorType(scalar->getBasicType(), scalar->getPrecision(), EvqTemporary,
+                               resultType.getNominalSize());
+        queueReplacementWithParent(node, scalar,
+                                   TIntermAggregate::CreateConstructor(vectorType, {scalar}),
+                                   OriginalNode::BECOMES_CHILD);
     }
 
     return true;

@@ -30268,6 +30268,45 @@ TEST_P(GLSLBuiltInTest, ModVectorByVector)
     ok = ok && near(mod(vec4(7.5, -7.5, 7.5, -7.5) * one, vec4(2.0, 2.0, -2.0, -2.0)),
                     vec4(1.5, 0.5, -0.5, -1.5));)");
 }
+// Test the built-ins of vectors whose other arguments are floats: min(), max() and clamp() with
+// float bounds, step() with a float edge and smoothstep() with float edges.
+TEST_P(GLSLBuiltInTest, VectorFunctionsWithFloatArguments)
+{
+    testStatements(R"(
+    float h = 0.5 * one;
+    vec2 v2 = vec2(-1.0, 2.0) * one;
+    vec3 v3 = vec3(-1.0, 0.25, 2.0) * one;
+    vec4 v4 = vec4(-1.0, 0.25, 0.75, 2.0) * one;
+    ok = ok && min(v2, h) == vec2(-1.0, 0.5) && max(v2, h) == vec2(0.5, 2.0);
+    ok = ok && min(v3, 0.5) == vec3(-1.0, 0.25, 0.5) && max(v3, h) == vec3(0.5, 0.5, 2.0);
+    ok = ok && min(v4, h) == vec4(-1.0, 0.25, 0.5, 0.5) && max(v4, 0.5) == vec4(0.5, 0.5, 0.75, 2.0);
+    ok = ok && clamp(v2, 0.0, h) == vec2(0.0, 0.5) && clamp(v3, h, 1.0) == vec3(0.5, 0.5, 1.0);
+    ok = ok && clamp(v4, 0.0, 1.0) == vec4(0.0, 0.25, 0.75, 1.0);
+    ok = ok && step(h, v2) == vec2(0.0, 1.0) && step(0.25, v3) == vec3(0.0, 1.0, 1.0);
+    ok = ok && step(h, v4) == vec4(0.0, 0.0, 1.0, 1.0);
+    ok = ok && near(smoothstep(0.0, 1.0, v2), vec2(0.0, 1.0));
+    ok = ok && near(smoothstep(0.0, h, v3), vec3(0.0, 0.5, 1.0));
+    ok = ok && near(smoothstep(0.0, 1.0, v4), vec4(0.0, 0.15625, 0.84375, 1.0));)");
+}
+
+// Test min(), max() and clamp() of ivecs and uvecs with int and uint bounds.
+TEST_P(GLSLBuiltInTest_ES3, IntegerVectorFunctionsWithScalarArguments)
+{
+    testESSL3Statements(R"(
+    int i = 2 * ione;
+    uint u = 2u * uone;
+    ivec2 i2 = ivec2(-1, 3) * ione;
+    ivec3 i3 = ivec3(-1, 2, 3) * ione;
+    ivec4 i4 = ivec4(-1, 1, 2, 3) * ione;
+    uvec2 u2 = uvec2(1u, 3u) * uone;
+    uvec3 u3 = uvec3(1u, 2u, 3u) * uone;
+    uvec4 u4 = uvec4(0u, 1u, 2u, 3u) * uone;
+    ok = ok && min(i2, i) == ivec2(-1, 2) && max(i3, i) == ivec3(2, 2, 3);
+    ok = ok && clamp(i4, 0, i) == ivec4(0, 1, 2, 2) && clamp(i2, -i, 1) == ivec2(-1, 1);
+    ok = ok && min(u2, u) == uvec2(1u, 2u) && max(u3, 2u) == uvec3(2u, 2u, 3u);
+    ok = ok && clamp(u4, 1u, u) == uvec4(1u, 1u, 2u, 2u) && clamp(u3, u, 2u) == uvec3(2u);)");
+}
+
 // Test that mix(x, y, a) with a bool or a bvec a selects the components of y where a is true and
 // those of x where it is false.
 TEST_P(GLSLBuiltInTest_ES3, MixWithBoolSelector)

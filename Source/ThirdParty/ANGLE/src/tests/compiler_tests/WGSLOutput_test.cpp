@@ -3375,3 +3375,31 @@ void main()
               std::string::npos)
         << infoLog;
 }
+// Test that the scalar arguments of min(), max(), clamp(), step() and smoothstep() of vectors are
+// converted into vectors, as the WGSL built-ins take arguments of a single type.
+TEST_F(WGSLOutputTest, VectorFunctionsWithScalarArguments)
+{
+    const std::string &shaderString =
+        R"(#version 300 es
+        precision highp float;
+
+        uniform float f;
+        uniform vec3 v;
+        uniform ivec2 iv;
+
+        out vec4 color;
+
+        void main()
+        {
+            vec3 a = min(v, f) + max(v, 1.0) + clamp(v, f, 1.0) + step(f, v) + smoothstep(0.0, f, v);
+            ivec2 b = clamp(iv, 0, 1);
+            color = vec4(a, b.x);
+        })";
+    const std::string &mainString =
+        R"(  var _ua : vec3<f32> = (((((min((ANGLE_defaultUniformBlock)._uv, vec3<f32>((ANGLE_defaultUniformBlock)._uf))) + (max((ANGLE_defaultUniformBlock)._uv, vec3<f32>(1.0f)))) + (clamp((ANGLE_defaultUniformBlock)._uv, vec3<f32>((ANGLE_defaultUniformBlock)._uf), vec3<f32>(1.0f)))) + (step(vec3<f32>((ANGLE_defaultUniformBlock)._uf), (ANGLE_defaultUniformBlock)._uv))) + (smoothstep(vec3<f32>(0.0f), vec3<f32>((ANGLE_defaultUniformBlock)._uf), (ANGLE_defaultUniformBlock)._uv)));
+  var _ub : vec2<i32> = (clamp((ANGLE_defaultUniformBlock)._uiv, vec2<i32>(0i), vec2<i32>(1i)));
+)";
+    compile(shaderString);
+    EXPECT_TRUE(foundInCode(mainString.c_str())) << outputCode(SH_WGSL_OUTPUT);
+}
+
