@@ -300,6 +300,7 @@ imported/mozilla/svg/blend-hard-light.svg [ Pass ]
 imported/mozilla/svg/dynamic-textPath-01.svg [ Pass ]
 imported/mozilla/svg/dynamic-textPath-02.svg [ Pass ]
 imported/mozilla/svg/text/multiple-x-holes-multiple-dx-rtl.svg [ Pass ]
+imported/mozilla/svg/text-layout-05.svg [ Pass ]
 
 inspector/page/setScreenSizeOverride.html [ Pass ]
 
@@ -457,6 +458,7 @@ imported/w3c/web-platform-tests/css/css-writing-modes/mongolian-orientation-002.
 
 imported/w3c/web-platform-tests/css/filter-effects/effect-reference-merge-no-inputs.tentative.html [ Pass ]
 imported/w3c/web-platform-tests/css/filter-effects/filters-sepia-001-test.html [ Pass ]
+imported/w3c/web-platform-tests/css/filter-effects/filter-region-html-content-viewport.tentative.html [ Pass ]
 
 imported/w3c/web-platform-tests/css/selectors/selection-image-001.html [ Pass ]
 imported/w3c/web-platform-tests/css/selectors/selection-image-002.html [ Pass ]
@@ -2141,7 +2143,6 @@ webkit.org/b/329575 storage/indexeddb/delete-database-with-stalled-abort-crash.h
 
 webkit.org/b/330949 http/tests/IndexedDB/transaction-commit-pending-requests-stop.html [ Failure Pass ]
 
-webkit.org/b/333280 [ Debug ] http/tests/IndexedDB/transaction-abort-pending-requests-stop.html [ Failure ]
 
 #////////////////////////////////////////////////////////////////////////////////////////
 # End of IndexedDB-related bugs
@@ -5251,12 +5252,12 @@ webkit.org/b/320214 [ Debug ] inspector/debugger/async-stack-trace-truncate.html
 webkit.org/b/329535 imported/w3c/web-platform-tests/html/canvas/element/manual/draw-element-image/moved-nested-content-drawable-canvas.tentative.html [ Skip ]
 webkit.org/b/329535 imported/w3c/web-platform-tests/html/canvas/element/manual/draw-element-image/moved-webgl-canvas.tentative.html [ Skip ]
 
-webkit.org/b/329532 imported/w3c/web-platform-tests/html/canvas/element/manual/draw-element-image/broken-image.tentative.html [ ImageOnlyFailure ]
 webkit.org/b/329532 imported/w3c/web-platform-tests/html/canvas/element/manual/draw-element-image/css-backdrop-filter-with-mix-blend-mode-and-opacity.tentative.html [ ImageOnlyFailure ]
 webkit.org/b/329532 imported/w3c/web-platform-tests/html/canvas/element/manual/draw-element-image/css-backdrop-filter-with-mix-blend-mode.tentative.html [ ImageOnlyFailure ]
-webkit.org/b/329532 imported/w3c/web-platform-tests/html/canvas/element/manual/draw-element-image/css-clip-path-on-div.tentative.html [ ImageOnlyFailure ]
 webkit.org/b/329532 imported/w3c/web-platform-tests/html/canvas/element/manual/draw-element-image/global-alpha-basic.tentative.html [ ImageOnlyFailure ]
 webkit.org/b/329532 imported/w3c/web-platform-tests/html/canvas/element/manual/draw-element-image/privacy/selection-colors-default.tentative.html [ ImageOnlyFailure ]
+
+imported/w3c/web-platform-tests/html/canvas/element/manual/draw-element-image/css-filter-image.tentative.html [ Pass ]
 
 # ASSERTION FAILED: threadLikeAssertion.isCurrent() in ~CoordinatedPlatformLayer() in the second test,
 # probably from a layer the offscreen test, which runs before it, leaves behind.
