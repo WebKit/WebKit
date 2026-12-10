@@ -300,6 +300,7 @@ void LocalFrameView::reset()
     m_needsDeferredScrollbarsUpdate = false;
     m_needsDeferredPositionScrollbarLayers = false;
     m_maintainScrollPositionAnchor = nullptr;
+    m_layoutSizeHeldForDelegatedScale = std::nullopt;
     resetLayoutMilestones();
     protect(layoutContext())->reset();
 }
@@ -5382,6 +5383,14 @@ void LocalFrameView::performFixedWidthAutoSize()
     setHorizontalScrollbarLock(false);
     setScrollbarModes(horizonalScrollbarMode, verticalScrollbarMode, true, true);
 
+    setLayoutSizeHeldForDelegatedScale(std::nullopt);
+
+    // A delegated page scale isn't in contentsSize(), so apply it here. Use the stable scale, so a layout mid-gesture doesn't resize the view.
+    float delegatedScale = 1;
+    if (RefPtr page = m_frame->page(); page && page->delegatesScaling() && m_frame->isMainFrame())
+        delegatedScale = page->pageScaleFactorViewsWereSizedFor();
+    bool sizesForDelegatedScale = delegatedScale != 1 && !useFixedLayout();
+
     ASSERT(is<RenderElement>(*firstChild));
     CheckedRef documentRenderer = downcast<RenderElement>(*firstChild);
     protect(documentRenderer->mutableStyle())->setMaxWidth(Style::MaximumSize::Fixed { static_cast<float>(m_autoSizeConstraint.width()) });
@@ -5396,8 +5405,36 @@ void LocalFrameView::performFixedWidthAutoSize()
 
     auto finalWidth = std::max(m_autoSizeConstraint.width(), m_autoSizeContentSize.width());
     auto finalHeight = m_autoSizeFixedMinimumHeight ? std::max(m_autoSizeFixedMinimumHeight, m_autoSizeContentSize.height()) : m_autoSizeContentSize.height();
-    resize(finalWidth, finalHeight);
+
+    if (sizesForDelegatedScale) {
+        auto scaledContentSize = expandedIntSize(FloatSize(finalWidth, m_autoSizeContentSize.height()).scaled(delegatedScale));
+        auto viewHeight = std::max(scaledContentSize.height(), m_autoSizeFixedMinimumHeight);
+
+        setLayoutSizeHeldForDelegatedScale(IntSize { finalWidth, static_cast<int>(std::floor(std::max<float>(m_autoSizeContentSize.height(), viewHeight / delegatedScale))) });
+
+        m_autoSizeContentSize = scaledContentSize;
+        resize(scaledContentSize.width(), viewHeight);
+    } else
+        resize(finalWidth, finalHeight);
+
     document->updateLayoutIgnorePendingStylesheets();
+}
+
+IntSize LocalFrameView::layoutSize() const
+{
+    if (m_layoutSizeHeldForDelegatedScale && !useFixedLayout())
+        return *m_layoutSizeHeldForDelegatedScale;
+    return ScrollView::layoutSize();
+}
+
+void LocalFrameView::setLayoutSizeHeldForDelegatedScale(std::optional<IntSize> layoutSize)
+{
+    if (m_layoutSizeHeldForDelegatedScale == layoutSize)
+        return;
+
+    m_layoutSizeHeldForDelegatedScale = layoutSize;
+    if (!useFixedLayout())
+        availableContentSizeChanged(AvailableSizeChangeReason::AreaSizeChanged);
 }
 
 void LocalFrameView::performSizeToContentAutoSize()
@@ -6558,6 +6595,7 @@ void LocalFrameView::enableAutoSizeMode(bool enable, const IntSize& viewSize, Au
     m_autoSizeContentSize = contentsSize();
     m_didRunAutosize = false;
 
+    setLayoutSizeHeldForDelegatedScale(std::nullopt);
     setNeedsLayoutAfterViewConfigurationChange();
     protect(layoutContext())->scheduleLayout();
     if (m_shouldAutoSize) {
@@ -7442,9 +7480,13 @@ FloatSize LocalFrameView::calculateSizeForCSSViewportUnitsOverride(std::optional
 
     // Viewport units must not shrink as the page is zoomed, and visibleContentRectIncludingScrollbars() is
     // the zoomed rect when scaling is delegated. The two are the same otherwise.
-    auto visibleContentSizeIncludingScrollbars = !hasDelegatedPageScale(*this)
-        ? visibleContentRectIncludingScrollbars().size()
-        : sizeForUnobscuredContent(VisibleContentRectIncludesScrollbars::Yes);
+    auto visibleContentSizeIncludingScrollbars = [&] {
+        if (m_layoutSizeHeldForDelegatedScale)
+            return *m_layoutSizeHeldForDelegatedScale;
+        return !hasDelegatedPageScale(*this)
+            ? visibleContentRectIncludingScrollbars().size()
+            : sizeForUnobscuredContent(VisibleContentRectIncludesScrollbars::Yes);
+    }();
     viewportSize.width = viewportSize.width.value_or(visibleContentSizeIncludingScrollbars.width());
     viewportSize.height = viewportSize.height.value_or(visibleContentSizeIncludingScrollbars.height());
     return { *viewportSize.width, *viewportSize.height };
@@ -7468,6 +7510,8 @@ FloatSize LocalFrameView::sizeForCSSDynamicViewportUnits() const
 
     if (m_frame->settings().visualViewportEnabled()) {
         // As in calculateSizeForCSSViewportUnitsOverride(), the unobscured rect is zoomed and viewport units are not.
+        if (m_layoutSizeHeldForDelegatedScale)
+            return *m_layoutSizeHeldForDelegatedScale;
         if (hasDelegatedPageScale(*this))
             return sizeForUnobscuredContent(VisibleContentRectIncludesScrollbars::Yes);
         return unobscuredContentRectIncludingScrollbars().size();

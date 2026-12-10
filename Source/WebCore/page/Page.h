@@ -672,6 +672,8 @@ public:
 
     WEBCORE_EXPORT void setPageScaleFactor(float scale, const IntPoint& origin, bool inStableState = true);
     float pageScaleFactor() const { return m_pageScaleFactor; }
+    // Follows pageScaleFactor() only in stable state.
+    float pageScaleFactorViewsWereSizedFor() const { return m_pageScaleFactorViewsWereSizedFor; }
 
     UserInterfaceLayoutDirection userInterfaceLayoutDirection() const { return m_userInterfaceLayoutDirection; }
     WEBCORE_EXPORT void setUserInterfaceLayoutDirection(UserInterfaceLayoutDirection);

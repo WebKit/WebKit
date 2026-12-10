@@ -297,6 +297,12 @@ void RemoteLayerTreeDrawingAreaProxyMac::didCommitLayerTree(IPC::Connection& con
         // scroll offsets get scaled with nothing compensating for it. Use scaleToApply, not the commit value.
         if (RefPtr scrollingCoordinatorProxy = page->scrollingCoordinatorProxy())
             scrollingCoordinatorProxy->setDelegatedPageScaleFactor(scaleToApply);
+
+        // Auto-sizing resizes the view without a visible content rect update, which would leave the web process's visual viewport stale.
+        bool viewSizesToContent = page->minimumSizeForAutoLayout().width() > 0 || !page->sizeToContentAutoSizeMaximumSize().isEmpty();
+        if (viewSizesToContent && m_viewportSizeForLastVisibleContentRectUpdate && !m_delegatedZoomCommittedScale && !m_visibleContentRectUpdateAfterSnapBack
+            && *m_viewportSizeForLastVisibleContentRectUpdate != unobscuredViewportSize())
+            sendVisibleContentRectUpdate(scaleToApply, IsStableState::Yes);
     } else if (m_transactionIDAfterEndingTransientZoom && transactionID.greaterThanOrEqualSameProcess(*m_transactionIDAfterEndingTransientZoom)) {
         removeTransientZoomFromLayer();
         m_transactionIDAfterEndingTransientZoom = { };
@@ -866,7 +872,8 @@ void RemoteLayerTreeDrawingAreaProxyMac::sendVisibleContentRectUpdate(double sca
     visibleContentRect.setLocation(anchoredScrollPosition);
 
     auto unobscuredContentRect = visibleContentRect;
-    unobscuredContentRect.setSize(unobscuredViewportSize() * inverseScale);
+    m_viewportSizeForLastVisibleContentRectUpdate = unobscuredViewportSize();
+    unobscuredContentRect.setSize(*m_viewportSizeForLastVisibleContentRectUpdate * inverseScale);
 
     // The exposed rect is the full view, including the obscured areas the unobscured rect leaves out.
     auto exposedContentRect = unobscuredContentRect;

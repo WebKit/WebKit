@@ -241,6 +241,8 @@ public:
 
     WEBCORE_EXPORT void adjustViewSize();
 
+    IntSize layoutSize() const final;
+
     struct OverrideViewportSize {
         std::optional<float> width;
         std::optional<float> height;
@@ -869,6 +871,7 @@ private:
     void enableAutoSizeMode(bool enable, const IntSize& minSize, AutoSizeMode);
     void autoSizeIfEnabled();
     void performFixedWidthAutoSize();
+    void setLayoutSizeHeldForDelegatedScale(std::optional<IntSize>);
     void performSizeToContentAutoSize();
 
     void updateScrollGeometryContentSize();
@@ -1161,6 +1164,7 @@ private:
     bool m_inAutoSize { false };
     // True if autosize has been run since m_shouldAutoSize was set.
     bool m_didRunAutosize { false };
+    std::optional<IntSize> m_layoutSizeHeldForDelegatedScale;
     bool m_inUpdateEmbeddedObjects { false };
     bool m_scheduledToScrollToAnchor { false };
 #if ASSERT_ENABLED

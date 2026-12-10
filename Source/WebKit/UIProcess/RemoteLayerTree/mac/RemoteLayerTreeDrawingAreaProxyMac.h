@@ -197,6 +197,8 @@ private:
     // updateLayoutViewportForScroll() from under the lock, where reading the tree again would deadlock.
     bool m_isSendingVisibleContentRectUpdate { false };
 
+    std::optional<WebCore::FloatSize> m_viewportSizeForLastVisibleContentRectUpdate;
+
     // The scale committed at the end of a gesture, held until the web process has drawn at it. Commits still in
     // flight carry the old pageScaleFactor, and applying those would step the scale backwards.
     std::optional<double> m_delegatedZoomCommittedScale;
