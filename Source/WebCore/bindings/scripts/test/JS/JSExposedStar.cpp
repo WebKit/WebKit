@@ -126,7 +126,7 @@ JSC::Structure* JSExposedStarPrototype::createStructure(JSC::VM& vm, JSC::JSGlob
 void JSExposedStarPrototype::finishCreation(VM& vm)
 {
     Base::finishCreation(vm);
-    reifyStaticProperties(vm, JSExposedStar::info(), JSExposedStarPrototypeTableValues, *this);
+    reifyStaticPropertiesWithoutTransition(vm, JSExposedStar::info(), JSExposedStarPrototypeTableValues, *this);
     bool hasDisabledRuntimeProperties = false;
     if (!(realm())->inherits<JSDOMWindowBase>()) {
         hasDisabledRuntimeProperties = true;

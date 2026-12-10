@@ -129,7 +129,7 @@ JSC::Structure* JSTestAsyncKeyValueIterablePrototype::createStructure(JSC::VM& v
 void JSTestAsyncKeyValueIterablePrototype::finishCreation(VM& vm)
 {
     Base::finishCreation(vm);
-    reifyStaticProperties(vm, JSTestAsyncKeyValueIterable::info(), JSTestAsyncKeyValueIterablePrototypeTableValues, *this);
+    reifyStaticPropertiesWithoutTransition(vm, JSTestAsyncKeyValueIterable::info(), JSTestAsyncKeyValueIterablePrototypeTableValues, *this);
     putDirect(vm, JSC::Identifiers::asyncIteratorSymbol(), WebCore::getDirect(this, vm, JSC::Identifiers::entriesAtom()), static_cast<unsigned>(JSC::PropertyAttribute::DontEnum));
     WebCore::putDirectWithoutTransition(this, vm, JSC::Identifiers::toStringTagSymbol(), jsNontrivialString(vm, info()->className), JSC::PropertyAttribute::DontEnum | JSC::PropertyAttribute::ReadOnly);
 }

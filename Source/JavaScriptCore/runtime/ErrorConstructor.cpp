@@ -28,12 +28,26 @@ namespace JSC {
 
 STATIC_ASSERT_IS_TRIVIALLY_DESTRUCTIBLE(ErrorConstructor);
 
-const ClassInfo ErrorConstructor::s_info = { "Function"_s, &Base::s_info, nullptr, nullptr, CREATE_METHOD_TABLE(ErrorConstructor) };
 
 static JSC_DECLARE_HOST_FUNCTION(callErrorConstructor);
 static JSC_DECLARE_HOST_FUNCTION(constructErrorConstructor);
 static JSC_DECLARE_HOST_FUNCTION(errorConstructorCaptureStackTrace);
 static JSC_DECLARE_HOST_FUNCTION(errorConstructorIsError);
+
+} // namespace JSC
+
+/* Source for ErrorConstructor.lut.h
+@begin errorConstructorTable
+  captureStackTrace   errorConstructorCaptureStackTrace   DontEnum|Function 0
+  isError             errorConstructorIsError             DontEnum|Function 1 ErrorIsErrorIntrinsic
+@end
+*/
+
+#include "ErrorConstructor.lut.h"
+
+namespace JSC {
+
+const ClassInfo ErrorConstructor::s_info = { "Function"_s, &Base::s_info, &errorConstructorTable, nullptr, CREATE_METHOD_TABLE(ErrorConstructor) };
 
 ErrorConstructor::ErrorConstructor(VM& vm, Structure* structure)
     : InternalFunction(vm, structure, callErrorConstructor, constructErrorConstructor)
@@ -42,15 +56,12 @@ ErrorConstructor::ErrorConstructor(VM& vm, Structure* structure)
 
 void ErrorConstructor::finishCreation(VM& vm, ErrorPrototype* errorPrototype)
 {
-    JSGlobalObject* globalObject = errorPrototype->realm();
-
     Base::finishCreation(vm, 1, Identifiers::ErrorAtom().string(), PropertyAdditionMode::WithoutStructureTransition);
     // ECMA 15.11.3.1 Error.prototype
     putDirectWithoutTransition(vm, Identifiers::prototypeAtom(), errorPrototype, PropertyAttribute::DontEnum | PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly);
     putDirectWithoutTransition(vm, Identifiers::stackTraceLimitAtom(), jsNumber(Options::defaultErrorStackTraceLimit()), static_cast<unsigned>(PropertyAttribute::None));
 
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::captureStackTraceAtom(), errorConstructorCaptureStackTrace, static_cast<unsigned>(PropertyAttribute::DontEnum), 0, ImplementationVisibility::Public);
-    JSC_NATIVE_INTRINSIC_FUNCTION_WITHOUT_TRANSITION(Identifiers::isErrorAtom(), errorConstructorIsError, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public, ErrorIsErrorIntrinsic);
+    JSC_REIFY_STATIC_PROPERTIES_EAGERLY();
 }
 
 // ECMA 15.9.3

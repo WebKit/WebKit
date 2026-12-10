@@ -145,8 +145,8 @@ private:
     void finishCreation(VM&, JSGlobalObject*, JSObject* prototype, const String& name);
 };
 
-JSC_DECLARE_HOST_FUNCTION(uint8ArrayConstructorFromBase64);
-JSC_DECLARE_HOST_FUNCTION(uint8ArrayConstructorFromHex);
+JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(uint8ArrayConstructorFromBase64);
+JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(uint8ArrayConstructorFromHex);
 
 [[nodiscard]] size_t decodeHex(std::span<const Latin1Character>, std::span<uint8_t> result);
 [[nodiscard]] size_t decodeHex(std::span<const char16_t>, std::span<uint8_t> result);

@@ -124,7 +124,7 @@ JSC::Structure* JSTestScheduledActionPrototype::createStructure(JSC::VM& vm, JSC
 void JSTestScheduledActionPrototype::finishCreation(VM& vm)
 {
     Base::finishCreation(vm);
-    reifyStaticProperties(vm, JSTestScheduledAction::info(), JSTestScheduledActionPrototypeTableValues, *this);
+    reifyStaticPropertiesWithoutTransition(vm, JSTestScheduledAction::info(), JSTestScheduledActionPrototypeTableValues, *this);
     WebCore::putDirectWithoutTransition(this, vm, JSC::Identifiers::toStringTagSymbol(), jsNontrivialString(vm, info()->className), JSC::PropertyAttribute::DontEnum | JSC::PropertyAttribute::ReadOnly);
 }
 

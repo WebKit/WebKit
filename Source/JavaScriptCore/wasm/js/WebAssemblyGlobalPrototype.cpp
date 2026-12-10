@@ -38,7 +38,7 @@ namespace JSC {
 static JSC_DECLARE_HOST_FUNCTION(webAssemblyGlobalProtoFuncValueOf);
 static JSC_DECLARE_HOST_FUNCTION(webAssemblyGlobalProtoGetterFuncValue);
 static JSC_DECLARE_HOST_FUNCTION(webAssemblyGlobalProtoSetterFuncValue);
-static JSC_DECLARE_HOST_FUNCTION(webAssemblyGlobalProtoFuncType);
+static JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(webAssemblyGlobalProtoFuncType);
 }
 
 #include "WebAssemblyGlobalPrototype.lut.h"
@@ -49,6 +49,7 @@ const ClassInfo WebAssemblyGlobalPrototype::s_info = { "WebAssembly.Global"_s, &
 
 /* Source for WebAssemblyGlobalPrototype.lut.h
  @begin prototypeGlobalWebAssemblyGlobal
+ value   webAssemblyGlobalProtoGetterFuncValue Accessor webAssemblyGlobalProtoSetterFuncValue
  valueOf webAssemblyGlobalProtoFuncValueOf Function 0
  @end
  */
@@ -77,7 +78,7 @@ JSC_DEFINE_HOST_FUNCTION(webAssemblyGlobalProtoFuncValueOf, (JSGlobalObject* glo
     RELEASE_AND_RETURN(throwScope, JSValue::encode(global->global()->get(globalObject)));
 }
 
-JSC_DEFINE_HOST_FUNCTION(webAssemblyGlobalProtoFuncType, (JSGlobalObject* globalObject, CallFrame* callFrame))
+JSC_DEFINE_COMPILE_TIME_HOST_FUNCTION(webAssemblyGlobalProtoFuncType, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
     VM& vm = globalObject->vm();
     auto throwScope = DECLARE_THROW_SCOPE(vm);
@@ -135,14 +136,10 @@ void WebAssemblyGlobalPrototype::finishCreation(VM& vm, JSGlobalObject* globalOb
     Base::finishCreation(vm);
     ASSERT(inherits(info()));
 
-    JSFunction* valueGetterFunction = JSFunction::create(vm, globalObject, 0, "get value"_s, webAssemblyGlobalProtoGetterFuncValue, ImplementationVisibility::Public);
-    JSFunction* valueSetterFunction = JSFunction::create(vm, globalObject, 1, "set value"_s, webAssemblyGlobalProtoSetterFuncValue, ImplementationVisibility::Public);
-    GetterSetter* valueAccessor = GetterSetter::create(vm, globalObject, valueGetterFunction, valueSetterFunction);
-    putDirectNonIndexAccessorWithoutTransition(vm, Identifiers::valueAtom(), valueAccessor, static_cast<unsigned>(PropertyAttribute::Accessor));
     JSC_TO_STRING_TAG_WITHOUT_TRANSITION();
 
     if (Options::useWasmJSTypes())
-        JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION("type"_s, webAssemblyGlobalProtoFuncType, static_cast<unsigned>(PropertyAttribute::None), 0, ImplementationVisibility::Public);
+        JSC_COMPILE_TIME_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::typeAtom(), webAssemblyGlobalProtoFuncType, static_cast<unsigned>(PropertyAttribute::None));
 }
 
 WebAssemblyGlobalPrototype::WebAssemblyGlobalPrototype(VM& vm, Structure* structure)

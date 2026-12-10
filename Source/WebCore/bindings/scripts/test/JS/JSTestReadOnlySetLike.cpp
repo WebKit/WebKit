@@ -135,7 +135,7 @@ JSC::Structure* JSTestReadOnlySetLikePrototype::createStructure(JSC::VM& vm, JSC
 void JSTestReadOnlySetLikePrototype::finishCreation(VM& vm)
 {
     Base::finishCreation(vm);
-    reifyStaticProperties(vm, JSTestReadOnlySetLike::info(), JSTestReadOnlySetLikePrototypeTableValues, *this);
+    reifyStaticPropertiesWithoutTransition(vm, JSTestReadOnlySetLike::info(), JSTestReadOnlySetLikePrototypeTableValues, *this);
     putDirect(vm, JSC::Identifiers::iteratorSymbol(), WebCore::getDirect(this, vm, JSC::Identifiers::valuesAtom()), static_cast<unsigned>(JSC::PropertyAttribute::DontEnum));
     WebCore::putDirectWithoutTransition(this, vm, JSC::Identifiers::toStringTagSymbol(), jsNontrivialString(vm, info()->className), JSC::PropertyAttribute::DontEnum | JSC::PropertyAttribute::ReadOnly);
 }

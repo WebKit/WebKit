@@ -45,9 +45,37 @@ static JSC_DECLARE_HOST_FUNCTION(objectProtoFuncLookupSetter);
 static JSC_DECLARE_HOST_FUNCTION(objectProtoFuncPropertyIsEnumerable);
 static JSC_DECLARE_HOST_FUNCTION(objectProtoFuncToLocaleString);
 
+// Object.prototype.toString is shared with other prototypes through the global object.
+static JSValue createObjectPrototypeToString(VM&, JSObject* object)
+{
+    return object->realm()->objectProtoToStringFunction();
+}
+
+} // namespace JSC
+
+/* Source for ObjectPrototype.lut.h
+@begin objectPrototypeTable
+  toString              createObjectPrototypeToString       DontEnum|PropertyCallback
+  toLocaleString        objectProtoFuncToLocaleString       DontEnum|Function 0
+  valueOf               objectProtoFuncValueOf              DontEnum|Function 0
+  hasOwnProperty        objectProtoFuncHasOwnProperty       DontEnum|Function 1 HasOwnPropertyIntrinsic
+  propertyIsEnumerable  objectProtoFuncPropertyIsEnumerable DontEnum|Function 1
+  isPrototypeOf         objectProtoFuncIsPrototypeOf        DontEnum|Function 1
+  __defineGetter__      objectProtoFuncDefineGetter         DontEnum|Function 2
+  __defineSetter__      objectProtoFuncDefineSetter         DontEnum|Function 2
+  __lookupGetter__      objectProtoFuncLookupGetter         DontEnum|Function 1
+  __lookupSetter__      objectProtoFuncLookupSetter         DontEnum|Function 1
+@end
+*/
+
+#include "ObjectPrototype.lut.h"
+
+namespace JSC {
+
+const ClassInfo ObjectPrototype::s_info = { "Object"_s, &JSNonFinalObject::s_info, &objectPrototypeTable, nullptr, CREATE_METHOD_TABLE(ObjectPrototype) };
+
 STATIC_ASSERT_IS_TRIVIALLY_DESTRUCTIBLE(ObjectPrototype);
 
-const ClassInfo ObjectPrototype::s_info = { "Object"_s, &JSNonFinalObject::s_info, nullptr, nullptr, CREATE_METHOD_TABLE(ObjectPrototype) };
 
 ObjectPrototype::ObjectPrototype(VM& vm, Structure* stucture)
     : JSNonFinalObject(vm, stucture)
@@ -59,16 +87,8 @@ void ObjectPrototype::finishCreation(VM& vm, JSGlobalObject* globalObject)
     Base::finishCreation(vm);
     ASSERT(inherits(info()));
     
-    putDirectWithoutTransition(vm, Identifiers::toStringAtom(), globalObject->objectProtoToStringFunction(), static_cast<unsigned>(PropertyAttribute::DontEnum));
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::toLocaleStringAtom(), objectProtoFuncToLocaleString, static_cast<unsigned>(PropertyAttribute::DontEnum), 0, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::valueOfAtom(), objectProtoFuncValueOf, static_cast<unsigned>(PropertyAttribute::DontEnum), 0, ImplementationVisibility::Public);
-    JSC_NATIVE_INTRINSIC_FUNCTION_WITHOUT_TRANSITION(Identifiers::hasOwnPropertyAtom(), objectProtoFuncHasOwnProperty, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public, HasOwnPropertyIntrinsic);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::propertyIsEnumerableAtom(), objectProtoFuncPropertyIsEnumerable, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::isPrototypeOfAtom(), objectProtoFuncIsPrototypeOf, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::__defineGetter__Atom(), objectProtoFuncDefineGetter, static_cast<unsigned>(PropertyAttribute::DontEnum), 2, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::__defineSetter__Atom(), objectProtoFuncDefineSetter, static_cast<unsigned>(PropertyAttribute::DontEnum), 2, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::__lookupGetter__Atom(), objectProtoFuncLookupGetter, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::__lookupSetter__Atom(), objectProtoFuncLookupSetter, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
+    UNUSED_PARAM(globalObject);
+    JSC_REIFY_STATIC_PROPERTIES_EAGERLY();
 }
 
 ObjectPrototype* ObjectPrototype::create(VM& vm, JSGlobalObject* globalObject, Structure* structure)
@@ -340,7 +360,7 @@ JSC_DEFINE_HOST_FUNCTION(objectProtoFuncToLocaleString, (JSGlobalObject* globalO
     RELEASE_AND_RETURN(scope, JSValue::encode(call(globalObject, toString, callData, thisValue, *vm.emptyList)));
 }
 
-JSC_DEFINE_HOST_FUNCTION(objectProtoFuncToString, (JSGlobalObject* globalObject, CallFrame* callFrame))
+JSC_DEFINE_COMPILE_TIME_HOST_FUNCTION(objectProtoFuncToString, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
     JSValue thisValue = callFrame->thisValue().toThis(globalObject, ECMAMode::strict());
     return JSValue::encode(objectPrototypeToString(globalObject, thisValue));

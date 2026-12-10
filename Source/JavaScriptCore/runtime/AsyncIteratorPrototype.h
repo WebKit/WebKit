@@ -30,7 +30,7 @@
 
 namespace JSC {
 
-JSC_DECLARE_HOST_FUNCTION(asyncIteratorProtoFuncAsyncIterator);
+JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(asyncIteratorProtoFuncAsyncIterator);
 
 class AsyncIteratorPrototype final : public JSNonFinalObject {
 public:

@@ -57,13 +57,13 @@ const ClassInfo BigIntConstructor::s_info = { "Function"_s, &Base::s_info, &bigI
 
 static JSC_DECLARE_HOST_FUNCTION(callBigIntConstructor);
 static JSC_DECLARE_HOST_FUNCTION(constructBigIntConstructor);
-static JSC_DECLARE_HOST_FUNCTION(bigIntConstructorAbs);
-static JSC_DECLARE_HOST_FUNCTION(bigIntConstructorCbrt);
-static JSC_DECLARE_HOST_FUNCTION(bigIntConstructorMax);
-static JSC_DECLARE_HOST_FUNCTION(bigIntConstructorMin);
-static JSC_DECLARE_HOST_FUNCTION(bigIntConstructorPow);
-static JSC_DECLARE_HOST_FUNCTION(bigIntConstructorSign);
-static JSC_DECLARE_HOST_FUNCTION(bigIntConstructorSqrt);
+static JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(bigIntConstructorAbs);
+static JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(bigIntConstructorCbrt);
+static JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(bigIntConstructorMax);
+static JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(bigIntConstructorMin);
+static JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(bigIntConstructorPow);
+static JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(bigIntConstructorSign);
+static JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(bigIntConstructorSqrt);
 
 BigIntConstructor::BigIntConstructor(VM& vm, Structure* structure)
     : InternalFunction(vm, structure, callBigIntConstructor, constructBigIntConstructor)
@@ -79,13 +79,13 @@ void BigIntConstructor::finishCreation(VM& vm, BigIntPrototype* bigIntPrototype)
 
     if (Options::useBigIntMathMethods()) {
         JSGlobalObject* globalObject = this->globalObject();
-        JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::absAtom(), bigIntConstructorAbs, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
-        JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::cbrtAtom(), bigIntConstructorCbrt, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
-        JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::maxAtom(), bigIntConstructorMax, static_cast<unsigned>(PropertyAttribute::DontEnum), 2, ImplementationVisibility::Public);
-        JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::minAtom(), bigIntConstructorMin, static_cast<unsigned>(PropertyAttribute::DontEnum), 2, ImplementationVisibility::Public);
-        JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::powAtom(), bigIntConstructorPow, static_cast<unsigned>(PropertyAttribute::DontEnum), 2, ImplementationVisibility::Public);
-        JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::signAtom(), bigIntConstructorSign, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
-        JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::sqrtAtom(), bigIntConstructorSqrt, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
+        JSC_COMPILE_TIME_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::absAtom(), bigIntConstructorAbs, static_cast<unsigned>(PropertyAttribute::DontEnum));
+        JSC_COMPILE_TIME_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::cbrtAtom(), bigIntConstructorCbrt, static_cast<unsigned>(PropertyAttribute::DontEnum));
+        JSC_COMPILE_TIME_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::maxAtom(), bigIntConstructorMax, static_cast<unsigned>(PropertyAttribute::DontEnum));
+        JSC_COMPILE_TIME_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::minAtom(), bigIntConstructorMin, static_cast<unsigned>(PropertyAttribute::DontEnum));
+        JSC_COMPILE_TIME_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::powAtom(), bigIntConstructorPow, static_cast<unsigned>(PropertyAttribute::DontEnum));
+        JSC_COMPILE_TIME_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::signAtom(), bigIntConstructorSign, static_cast<unsigned>(PropertyAttribute::DontEnum));
+        JSC_COMPILE_TIME_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::sqrtAtom(), bigIntConstructorSqrt, static_cast<unsigned>(PropertyAttribute::DontEnum));
     }
 }
 
@@ -151,7 +151,7 @@ JSC_DEFINE_HOST_FUNCTION(bigIntConstructorFuncAsIntN, (JSGlobalObject* globalObj
 }
 
 // https://tc39.es/proposal-bigint-math/#sec-bigint.abs
-JSC_DEFINE_HOST_FUNCTION(bigIntConstructorAbs, (JSGlobalObject* globalObject, CallFrame* callFrame))
+JSC_DEFINE_COMPILE_TIME_HOST_FUNCTION(bigIntConstructorAbs, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
@@ -169,7 +169,7 @@ JSC_DEFINE_HOST_FUNCTION(bigIntConstructorAbs, (JSGlobalObject* globalObject, Ca
 }
 
 // https://tc39.es/proposal-bigint-math/#sec-bigint.cbrt
-JSC_DEFINE_HOST_FUNCTION(bigIntConstructorCbrt, (JSGlobalObject* globalObject, CallFrame* callFrame))
+JSC_DEFINE_COMPILE_TIME_HOST_FUNCTION(bigIntConstructorCbrt, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
@@ -184,7 +184,7 @@ JSC_DEFINE_HOST_FUNCTION(bigIntConstructorCbrt, (JSGlobalObject* globalObject, C
 }
 
 // https://tc39.es/proposal-bigint-math/#sec-bigint.max
-JSC_DEFINE_HOST_FUNCTION(bigIntConstructorMax, (JSGlobalObject* globalObject, CallFrame* callFrame))
+JSC_DEFINE_COMPILE_TIME_HOST_FUNCTION(bigIntConstructorMax, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
@@ -210,7 +210,7 @@ JSC_DEFINE_HOST_FUNCTION(bigIntConstructorMax, (JSGlobalObject* globalObject, Ca
 }
 
 // https://tc39.es/proposal-bigint-math/#sec-bigint.min
-JSC_DEFINE_HOST_FUNCTION(bigIntConstructorMin, (JSGlobalObject* globalObject, CallFrame* callFrame))
+JSC_DEFINE_COMPILE_TIME_HOST_FUNCTION(bigIntConstructorMin, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
@@ -236,7 +236,7 @@ JSC_DEFINE_HOST_FUNCTION(bigIntConstructorMin, (JSGlobalObject* globalObject, Ca
 }
 
 // https://tc39.es/proposal-bigint-math/#sec-bigint.pow
-JSC_DEFINE_HOST_FUNCTION(bigIntConstructorPow, (JSGlobalObject* globalObject, CallFrame* callFrame))
+JSC_DEFINE_COMPILE_TIME_HOST_FUNCTION(bigIntConstructorPow, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
@@ -257,7 +257,7 @@ JSC_DEFINE_HOST_FUNCTION(bigIntConstructorPow, (JSGlobalObject* globalObject, Ca
 }
 
 // https://tc39.es/proposal-bigint-math/#sec-bigint.sign
-JSC_DEFINE_HOST_FUNCTION(bigIntConstructorSign, (JSGlobalObject* globalObject, CallFrame* callFrame))
+JSC_DEFINE_COMPILE_TIME_HOST_FUNCTION(bigIntConstructorSign, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
@@ -275,7 +275,7 @@ JSC_DEFINE_HOST_FUNCTION(bigIntConstructorSign, (JSGlobalObject* globalObject, C
 }
 
 // https://tc39.es/proposal-bigint-math/#sec-bigint.sqrt
-JSC_DEFINE_HOST_FUNCTION(bigIntConstructorSqrt, (JSGlobalObject* globalObject, CallFrame* callFrame))
+JSC_DEFINE_COMPILE_TIME_HOST_FUNCTION(bigIntConstructorSqrt, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);

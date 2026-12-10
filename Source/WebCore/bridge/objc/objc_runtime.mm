@@ -28,6 +28,7 @@
 
 #import "JSDOMBinding.h"
 #import "ObjCRuntimeObject.h"
+#import "WebCoreCompileTimeHostFunctions.h"
 #import "WebCoreJSClientData.h"
 #import "WebScriptObject.h"
 #import "WebScriptObjectProtocol.h"
@@ -44,7 +45,7 @@ using namespace WebCore;
 
 namespace JSC::Bindings {
 
-static JSC_DECLARE_HOST_FUNCTION(convertObjCFallbackObjectToPrimitive);
+static WEBCORE_DECLARE_COMPILE_TIME_HOST_FUNCTION(convertObjCFallbackObjectToPrimitive);
 
 ClassStructPtr webScriptObjectClassSingleton()
 {
@@ -232,8 +233,8 @@ void ObjcFallbackObjectImp::finishCreation(JSGlobalObject* globalObject)
     VM& vm = globalObject->vm();
     Base::finishCreation(vm);
     ASSERT(inherits(info()));
-    putDirect(vm, JSC::Identifiers::toPrimitiveSymbol(),
-        JSFunction::create(vm, globalObject, 0, "[Symbol.toPrimitive]"_s, convertObjCFallbackObjectToPrimitive, ImplementationVisibility::Public),
+    putDirect(vm, Identifiers::toPrimitiveSymbol(),
+        JSFunction::create(vm, globalObject, convertObjCFallbackObjectToPrimitive),
         static_cast<unsigned>(PropertyAttribute::DontEnum));
 }
 
@@ -307,7 +308,7 @@ bool ObjcFallbackObjectImp::deleteProperty(JSCell*, JSGlobalObject*, PropertyNam
     return false;
 }
 
-JSC_DEFINE_HOST_FUNCTION(convertObjCFallbackObjectToPrimitive, (JSGlobalObject* lexicalGlobalObject, CallFrame* callFrame))
+WEBCORE_DEFINE_COMPILE_TIME_HOST_FUNCTION(convertObjCFallbackObjectToPrimitive, (JSGlobalObject* lexicalGlobalObject, CallFrame* callFrame))
 {
     VM& vm = lexicalGlobalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);

@@ -92,7 +92,7 @@ JSValue asyncGeneratorNext(JSGlobalObject* globalObject, JSAsyncGenerator* gener
     return promise;
 }
 
-JSC_DEFINE_HOST_FUNCTION(asyncGeneratorPrototypeNext, (JSGlobalObject* globalObject, CallFrame* callFrame))
+JSC_DEFINE_COMPILE_TIME_HOST_FUNCTION(asyncGeneratorPrototypeNext, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
     VM& vm = globalObject->vm();
 

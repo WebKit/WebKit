@@ -138,6 +138,7 @@ class MegamorphicCache;
 class JSONCache;
 class MicrotaskCallCache;
 class MicrotaskQueue;
+struct HashTableValue;
 class NativeExecutable;
 class Debugger;
 class DeferredWorkTimer;
@@ -783,6 +784,14 @@ public:
 
     NativeExecutable* getHostFunction(NativeFunction, ImplementationVisibility, NativeFunction constructor, unsigned length, const String& name);
     NativeExecutable* getHostFunction(NativeFunction, ImplementationVisibility, Intrinsic, NativeFunction constructor, const DOMJIT::Signature*, unsigned length, const String& name);
+    // The NativeExecutables of CompileTimeHostFunctions and of static hash table entries are cached in BuiltinExecutables.
+    NativeExecutable* getHostFunction(CompileTimeHostFunction);
+    // For the function, getter, or setter of an entry without a DOMJIT::Signature in a static hash table, cached by its
+    // position in the table. The table is the whole table the entry is in.
+    JS_EXPORT_PRIVATE NativeExecutable* getHostFunction(std::span<const HashTableValue>, const HashTableValue&, StaticHostFunctionKind = StaticHostFunctionKind::Function);
+    // The atom of a static hash table entry's key, made once per VM.
+    JS_EXPORT_PRIVATE AtomStringImpl* staticHashTableKey(std::span<const HashTableValue>, const HashTableValue&);
+    NativeExecutable* createUncachedHostFunctionExecutable(TaggedNativeFunction, TaggedNativeFunction constructor, Intrinsic, ImplementationVisibility, unsigned length, const String& name);
 
     NativeExecutable* getBoundFunction(bool isJSFunction, SourceTaintedOrigin taintedness);
 

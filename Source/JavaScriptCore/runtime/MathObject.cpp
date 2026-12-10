@@ -69,7 +69,56 @@ static JSC_DECLARE_HOST_FUNCTION(mathProtoFuncIMul);
 static JSC_DECLARE_HOST_FUNCTION(mathProtoFuncF16Round);
 static JSC_DECLARE_HOST_FUNCTION(mathProtoFuncSumPrecise);
 
-const ClassInfo MathObject::s_info = { "Math"_s, &Base::s_info, nullptr, nullptr, CREATE_METHOD_TABLE(MathObject) };
+} // namespace JSC
+
+/* Source for MathObject.lut.h
+@begin mathTable
+  abs          mathProtoFuncAbs          DontEnum|Function 1 AbsIntrinsic
+  acos         mathProtoFuncACos         DontEnum|Function 1 ACosIntrinsic
+  asin         mathProtoFuncASin         DontEnum|Function 1 ASinIntrinsic
+  atan         mathProtoFuncATan         DontEnum|Function 1 ATanIntrinsic
+  acosh        mathProtoFuncACosh        DontEnum|Function 1 ACoshIntrinsic
+  asinh        mathProtoFuncASinh        DontEnum|Function 1 ASinhIntrinsic
+  atanh        mathProtoFuncATanh        DontEnum|Function 1 ATanhIntrinsic
+  atan2        mathProtoFuncATan2        DontEnum|Function 2 
+  cbrt         mathProtoFuncCbrt         DontEnum|Function 1 CbrtIntrinsic
+  ceil         mathProtoFuncCeil         DontEnum|Function 1 CeilIntrinsic
+  clz32        mathProtoFuncClz32        DontEnum|Function 1 Clz32Intrinsic
+  cos          mathProtoFuncCos          DontEnum|Function 1 CosIntrinsic
+  cosh         mathProtoFuncCosh         DontEnum|Function 1 CoshIntrinsic
+  exp          mathProtoFuncExp          DontEnum|Function 1 ExpIntrinsic
+  expm1        mathProtoFuncExpm1        DontEnum|Function 1 Expm1Intrinsic
+  floor        mathProtoFuncFloor        DontEnum|Function 1 FloorIntrinsic
+  fround       mathProtoFuncFround       DontEnum|Function 1 FRoundIntrinsic
+  hypot        mathProtoFuncHypot        DontEnum|Function 2 
+  log          mathProtoFuncLog          DontEnum|Function 1 LogIntrinsic
+  log10        mathProtoFuncLog10        DontEnum|Function 1 Log10Intrinsic
+  log1p        mathProtoFuncLog1p        DontEnum|Function 1 Log1pIntrinsic
+  log2         mathProtoFuncLog2         DontEnum|Function 1 Log2Intrinsic
+  max          mathProtoFuncMax          DontEnum|Function 2 MaxIntrinsic
+  min          mathProtoFuncMin          DontEnum|Function 2 MinIntrinsic
+  pow          mathProtoFuncPow          DontEnum|Function 2 PowIntrinsic
+  random       mathProtoFuncRandom       DontEnum|Function 0 RandomIntrinsic
+  round        mathProtoFuncRound        DontEnum|Function 1 RoundIntrinsic
+  sign         mathProtoFuncSign         DontEnum|Function 1 SignIntrinsic
+  sin          mathProtoFuncSin          DontEnum|Function 1 SinIntrinsic
+  sinh         mathProtoFuncSinh         DontEnum|Function 1 SinhIntrinsic
+  sqrt         mathProtoFuncSqrt         DontEnum|Function 1 SqrtIntrinsic
+  tan          mathProtoFuncTan          DontEnum|Function 1 TanIntrinsic
+  tanh         mathProtoFuncTanh         DontEnum|Function 1 TanhIntrinsic
+  trunc        mathProtoFuncTrunc        DontEnum|Function 1 TruncIntrinsic
+  imul         mathProtoFuncIMul         DontEnum|Function 2 IMulIntrinsic
+  f16round     mathProtoFuncF16Round     DontEnum|Function 1 F16RoundIntrinsic
+  sumPrecise   mathProtoFuncSumPrecise   DontEnum|Function 1 
+@end
+*/
+
+#include "MathObject.lut.h"
+
+namespace JSC {
+
+const ClassInfo MathObject::s_info = { "Math"_s, &Base::s_info, &mathTable, nullptr, CREATE_METHOD_TABLE(MathObject) };
+
 
 MathObject::MathObject(VM& vm, Structure* structure)
     : JSNonFinalObject(vm, structure)
@@ -91,43 +140,8 @@ void MathObject::finishCreation(VM& vm, JSGlobalObject* globalObject)
     putDirectWithoutTransition(vm, Identifiers::SQRT2Atom(), jsNumber(sqrt(2.0)), PropertyAttribute::DontDelete | PropertyAttribute::DontEnum | PropertyAttribute::ReadOnly);
     JSC_TO_STRING_TAG_WITHOUT_TRANSITION();
 
-    putDirectNativeFunctionWithoutTransition(vm, globalObject, Identifiers::absAtom(), 1, mathProtoFuncAbs, ImplementationVisibility::Public, AbsIntrinsic, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    putDirectNativeFunctionWithoutTransition(vm, globalObject, Identifiers::acosAtom(), 1, mathProtoFuncACos, ImplementationVisibility::Public, ACosIntrinsic, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    putDirectNativeFunctionWithoutTransition(vm, globalObject, Identifiers::asinAtom(), 1, mathProtoFuncASin, ImplementationVisibility::Public, ASinIntrinsic, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    putDirectNativeFunctionWithoutTransition(vm, globalObject, Identifiers::atanAtom(), 1, mathProtoFuncATan, ImplementationVisibility::Public, ATanIntrinsic, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    putDirectNativeFunctionWithoutTransition(vm, globalObject, Identifiers::acoshAtom(), 1, mathProtoFuncACosh, ImplementationVisibility::Public, ACoshIntrinsic, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    putDirectNativeFunctionWithoutTransition(vm, globalObject, Identifiers::asinhAtom(), 1, mathProtoFuncASinh, ImplementationVisibility::Public, ASinhIntrinsic, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    putDirectNativeFunctionWithoutTransition(vm, globalObject, Identifiers::atanhAtom(), 1, mathProtoFuncATanh, ImplementationVisibility::Public, ATanhIntrinsic, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    putDirectNativeFunctionWithoutTransition(vm, globalObject, Identifiers::atan2Atom(), 2, mathProtoFuncATan2, ImplementationVisibility::Public, NoIntrinsic, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    putDirectNativeFunctionWithoutTransition(vm, globalObject, Identifiers::cbrtAtom(), 1, mathProtoFuncCbrt, ImplementationVisibility::Public, CbrtIntrinsic, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    putDirectNativeFunctionWithoutTransition(vm, globalObject, Identifiers::ceilAtom(), 1, mathProtoFuncCeil, ImplementationVisibility::Public, CeilIntrinsic, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    putDirectNativeFunctionWithoutTransition(vm, globalObject, Identifiers::clz32Atom(), 1, mathProtoFuncClz32, ImplementationVisibility::Public, Clz32Intrinsic, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    putDirectNativeFunctionWithoutTransition(vm, globalObject, Identifiers::cosAtom(), 1, mathProtoFuncCos, ImplementationVisibility::Public, CosIntrinsic, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    putDirectNativeFunctionWithoutTransition(vm, globalObject, Identifiers::coshAtom(), 1, mathProtoFuncCosh, ImplementationVisibility::Public, CoshIntrinsic, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    putDirectNativeFunctionWithoutTransition(vm, globalObject, Identifiers::expAtom(), 1, mathProtoFuncExp, ImplementationVisibility::Public, ExpIntrinsic, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    putDirectNativeFunctionWithoutTransition(vm, globalObject, Identifiers::expm1Atom(), 1, mathProtoFuncExpm1, ImplementationVisibility::Public, Expm1Intrinsic, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    putDirectNativeFunctionWithoutTransition(vm, globalObject, Identifiers::floorAtom(), 1, mathProtoFuncFloor, ImplementationVisibility::Public, FloorIntrinsic, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    putDirectNativeFunctionWithoutTransition(vm, globalObject, Identifiers::froundAtom(), 1, mathProtoFuncFround, ImplementationVisibility::Public, FRoundIntrinsic, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    putDirectNativeFunctionWithoutTransition(vm, globalObject, Identifiers::hypotAtom(), 2, mathProtoFuncHypot, ImplementationVisibility::Public, NoIntrinsic, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    putDirectNativeFunctionWithoutTransition(vm, globalObject, Identifiers::logAtom(), 1, mathProtoFuncLog, ImplementationVisibility::Public, LogIntrinsic, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    putDirectNativeFunctionWithoutTransition(vm, globalObject, Identifiers::log10Atom(), 1, mathProtoFuncLog10, ImplementationVisibility::Public, Log10Intrinsic, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    putDirectNativeFunctionWithoutTransition(vm, globalObject, Identifiers::log1pAtom(), 1, mathProtoFuncLog1p, ImplementationVisibility::Public, Log1pIntrinsic, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    putDirectNativeFunctionWithoutTransition(vm, globalObject, Identifiers::log2Atom(), 1, mathProtoFuncLog2, ImplementationVisibility::Public, Log2Intrinsic, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    putDirectNativeFunctionWithoutTransition(vm, globalObject, Identifiers::maxAtom(), 2, mathProtoFuncMax, ImplementationVisibility::Public, MaxIntrinsic, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    putDirectNativeFunctionWithoutTransition(vm, globalObject, Identifiers::minAtom(), 2, mathProtoFuncMin, ImplementationVisibility::Public, MinIntrinsic, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    putDirectNativeFunctionWithoutTransition(vm, globalObject, Identifiers::powAtom(), 2, mathProtoFuncPow, ImplementationVisibility::Public, PowIntrinsic, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    putDirectNativeFunctionWithoutTransition(vm, globalObject, Identifiers::randomAtom(), 0, mathProtoFuncRandom, ImplementationVisibility::Public, RandomIntrinsic, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    putDirectNativeFunctionWithoutTransition(vm, globalObject, Identifiers::roundAtom(), 1, mathProtoFuncRound, ImplementationVisibility::Public, RoundIntrinsic, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    putDirectNativeFunctionWithoutTransition(vm, globalObject, Identifiers::signAtom(), 1, mathProtoFuncSign, ImplementationVisibility::Public, SignIntrinsic, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    putDirectNativeFunctionWithoutTransition(vm, globalObject, Identifiers::sinAtom(), 1, mathProtoFuncSin, ImplementationVisibility::Public, SinIntrinsic, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    putDirectNativeFunctionWithoutTransition(vm, globalObject, Identifiers::sinhAtom(), 1, mathProtoFuncSinh, ImplementationVisibility::Public, SinhIntrinsic, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    putDirectNativeFunctionWithoutTransition(vm, globalObject, Identifiers::sqrtAtom(), 1, mathProtoFuncSqrt, ImplementationVisibility::Public, SqrtIntrinsic, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    putDirectNativeFunctionWithoutTransition(vm, globalObject, Identifiers::tanAtom(), 1, mathProtoFuncTan, ImplementationVisibility::Public, TanIntrinsic, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    putDirectNativeFunctionWithoutTransition(vm, globalObject, Identifiers::tanhAtom(), 1, mathProtoFuncTanh, ImplementationVisibility::Public, TanhIntrinsic, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    putDirectNativeFunctionWithoutTransition(vm, globalObject, Identifiers::truncAtom(), 1, mathProtoFuncTrunc, ImplementationVisibility::Public, TruncIntrinsic, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    putDirectNativeFunctionWithoutTransition(vm, globalObject, Identifiers::imulAtom(), 2, mathProtoFuncIMul, ImplementationVisibility::Public, IMulIntrinsic, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    putDirectNativeFunctionWithoutTransition(vm, globalObject, Identifiers::f16roundAtom(), 1, mathProtoFuncF16Round, ImplementationVisibility::Public, F16RoundIntrinsic, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    putDirectNativeFunctionWithoutTransition(vm, globalObject, Identifiers::sumPreciseAtom(), 1, mathProtoFuncSumPrecise, ImplementationVisibility::Public, NoIntrinsic, static_cast<unsigned>(PropertyAttribute::DontEnum));
+    UNUSED_PARAM(globalObject);
+    JSC_REIFY_STATIC_PROPERTIES_EAGERLY();
 }
 
 // ------------------------------ Functions --------------------------------

@@ -37,7 +37,7 @@ namespace JSC {
 
 const ClassInfo AsyncDisposableStackPrototype::s_info = { "AsyncDisposableStack"_s, &Base::s_info, nullptr, nullptr, CREATE_METHOD_TABLE(AsyncDisposableStackPrototype) };
 
-static JSC_DECLARE_HOST_FUNCTION(asyncDisposableStackProtoDisposedGetter);
+static JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(asyncDisposableStackProtoDisposedGetter);
 
 void AsyncDisposableStackPrototype::finishCreation(VM& vm, JSGlobalObject* globalObject)
 {
@@ -47,14 +47,14 @@ void AsyncDisposableStackPrototype::finishCreation(VM& vm, JSGlobalObject* globa
     JSC_BUILTIN_FUNCTION_WITHOUT_TRANSITION(Identifiers::adoptAtom(), asyncDisposableStackPrototypeAdoptCodeGenerator, static_cast<unsigned>(PropertyAttribute::DontEnum));
     JSC_BUILTIN_FUNCTION_WITHOUT_TRANSITION(Identifiers::deferAtom(), asyncDisposableStackPrototypeDeferMethodCodeGenerator, static_cast<unsigned>(PropertyAttribute::DontEnum));
     JSFunction* disposeAsyncFunction = JSC_BUILTIN_FUNCTION_WITHOUT_TRANSITION(Identifiers::disposeAsyncAtom(), asyncDisposableStackPrototypeDisposeAsyncCodeGenerator, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    JSC_NATIVE_GETTER_WITHOUT_TRANSITION(Identifiers::disposedAtom(), asyncDisposableStackProtoDisposedGetter, PropertyAttribute::DontEnum | PropertyAttribute::Accessor);
+    JSC_COMPILE_TIME_NATIVE_GETTER_WITHOUT_TRANSITION(Identifiers::disposedAtom(), asyncDisposableStackProtoDisposedGetter, PropertyAttribute::DontEnum | PropertyAttribute::Accessor);
     putDirectWithoutTransition(vm, Identifiers::asyncDisposeSymbol(), disposeAsyncFunction, static_cast<unsigned>(PropertyAttribute::DontEnum));
     JSC_BUILTIN_FUNCTION_WITHOUT_TRANSITION(Identifiers::moveAtom(), asyncDisposableStackPrototypeMoveCodeGenerator, static_cast<unsigned>(PropertyAttribute::DontEnum));
     JSC_BUILTIN_FUNCTION_WITHOUT_TRANSITION(Identifiers::useAtom(), asyncDisposableStackPrototypeUseCodeGenerator, static_cast<unsigned>(PropertyAttribute::DontEnum));
     JSC_TO_STRING_TAG_WITHOUT_TRANSITION();
 }
 
-JSC_DEFINE_HOST_FUNCTION(asyncDisposableStackProtoDisposedGetter, (JSGlobalObject* globalObject, CallFrame* callFrame))
+JSC_DEFINE_COMPILE_TIME_HOST_FUNCTION(asyncDisposableStackProtoDisposedGetter, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);

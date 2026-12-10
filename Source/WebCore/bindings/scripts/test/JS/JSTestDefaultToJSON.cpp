@@ -200,7 +200,7 @@ JSC::Structure* JSTestDefaultToJSONPrototype::createStructure(JSC::VM& vm, JSC::
 void JSTestDefaultToJSONPrototype::finishCreation(VM& vm)
 {
     Base::finishCreation(vm);
-    reifyStaticProperties(vm, JSTestDefaultToJSON::info(), JSTestDefaultToJSONPrototypeTableValues, *this);
+    reifyStaticPropertiesWithoutTransition(vm, JSTestDefaultToJSON::info(), JSTestDefaultToJSONPrototypeTableValues, *this);
     bool hasDisabledRuntimeProperties = false;
     if (!DeprecatedGlobalSettings::testDeprecatedGlobalSettingEnabled()) {
         hasDisabledRuntimeProperties = true;

@@ -1803,7 +1803,7 @@ static void asyncFunctionGeneratorBodyCall(JSGlobalObject* generatorGlobalObject
     asyncFunctionArrangeAwaitResume(generatorGlobalObject, vm, generator, value);
 }
 
-JSC_DEFINE_HOST_FUNCTION(asyncFunctionDrive, (JSGlobalObject* globalObject, CallFrame* callFrame))
+JSC_DEFINE_COMPILE_TIME_HOST_FUNCTION(asyncFunctionDrive, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
     VM& vm = globalObject->vm();
     JSValue resolution = callFrame->uncheckedArgument(0);

@@ -171,7 +171,7 @@ JSObject* JSRegExpStringIterator::next(JSGlobalObject* globalObject)
     return createIteratorResultObject(globalObject, match, false);
 }
 
-JSC_DEFINE_HOST_FUNCTION(regExpStringIteratorPrivateFuncCreate, (JSGlobalObject* globalObject, CallFrame* callFrame))
+JSC_DEFINE_COMPILE_TIME_HOST_FUNCTION(regExpStringIteratorPrivateFuncCreate, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
     ASSERT(callFrame->argument(0).isCell());
     ASSERT(callFrame->argument(1).isString());

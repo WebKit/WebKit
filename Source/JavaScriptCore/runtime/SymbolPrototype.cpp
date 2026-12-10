@@ -36,6 +36,8 @@ namespace JSC {
 static JSC_DECLARE_CUSTOM_GETTER(symbolProtoGetterDescription);
 static JSC_DECLARE_HOST_FUNCTION(symbolProtoFuncToString);
 static JSC_DECLARE_HOST_FUNCTION(symbolProtoFuncValueOf);
+// Symbol.prototype[Symbol.toPrimitive] is valueOf under another name and length.
+JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION_FOR(symbolProtoFuncToPrimitive, symbolProtoFuncValueOf);
 
 }
 
@@ -63,7 +65,7 @@ void SymbolPrototype::finishCreation(VM& vm, JSGlobalObject* globalObject)
     Base::finishCreation(vm);
     ASSERT(inherits(info()));
 
-    JSFunction* toPrimitiveFunction = JSFunction::create(vm, globalObject, 1, "[Symbol.toPrimitive]"_s, symbolProtoFuncValueOf, ImplementationVisibility::Public);
+    JSFunction* toPrimitiveFunction = JSFunction::create(vm, globalObject, symbolProtoFuncToPrimitive);
     putDirectWithoutTransition(vm, Identifiers::toPrimitiveSymbol(), toPrimitiveFunction, PropertyAttribute::DontEnum | PropertyAttribute::ReadOnly);
     JSC_TO_STRING_TAG_WITHOUT_TRANSITION();
     structure()->setMayBePrototype(true);

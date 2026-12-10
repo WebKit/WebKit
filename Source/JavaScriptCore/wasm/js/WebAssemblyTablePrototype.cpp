@@ -44,7 +44,7 @@ static JSC_DECLARE_CUSTOM_GETTER(webAssemblyTableProtoGetterLength);
 static JSC_DECLARE_HOST_FUNCTION(webAssemblyTableProtoFuncGrow);
 static JSC_DECLARE_HOST_FUNCTION(webAssemblyTableProtoFuncGet);
 static JSC_DECLARE_HOST_FUNCTION(webAssemblyTableProtoFuncSet);
-static JSC_DECLARE_HOST_FUNCTION(webAssemblyTableProtoFuncType);
+static JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(webAssemblyTableProtoFuncType);
 }
 
 #include "WebAssemblyTablePrototype.lut.h"
@@ -155,7 +155,7 @@ JSC_DEFINE_HOST_FUNCTION(webAssemblyTableProtoFuncSet, (JSGlobalObject* globalOb
     return encodedJSUndefined();
 }
 
-JSC_DEFINE_HOST_FUNCTION(webAssemblyTableProtoFuncType, (JSGlobalObject* globalObject, CallFrame* callFrame))
+JSC_DEFINE_COMPILE_TIME_HOST_FUNCTION(webAssemblyTableProtoFuncType, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
     VM& vm = globalObject->vm();
     auto throwScope = DECLARE_THROW_SCOPE(vm);
@@ -188,7 +188,7 @@ void WebAssemblyTablePrototype::finishCreation(VM& vm, JSGlobalObject* globalObj
     JSC_TO_STRING_TAG_WITHOUT_TRANSITION();
 
     if (Options::useWasmJSTypes())
-        JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION("type"_s, webAssemblyTableProtoFuncType, static_cast<unsigned>(PropertyAttribute::None), 0, ImplementationVisibility::Public);
+        JSC_COMPILE_TIME_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::typeAtom(), webAssemblyTableProtoFuncType, static_cast<unsigned>(PropertyAttribute::None));
 }
 
 WebAssemblyTablePrototype::WebAssemblyTablePrototype(VM& vm, Structure* structure)

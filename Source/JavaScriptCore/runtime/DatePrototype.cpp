@@ -78,13 +78,13 @@ static JSC_DECLARE_HOST_FUNCTION(dateProtoFuncSetUTCMonth);
 static JSC_DECLARE_HOST_FUNCTION(dateProtoFuncSetUTCSeconds);
 static JSC_DECLARE_HOST_FUNCTION(dateProtoFuncSetYear);
 static JSC_DECLARE_HOST_FUNCTION(dateProtoFuncToDateString);
-static JSC_DECLARE_HOST_FUNCTION(dateProtoFuncToPrimitiveSymbol);
+static JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(dateProtoFuncToPrimitiveSymbol);
 static JSC_DECLARE_HOST_FUNCTION(dateProtoFuncToString);
 static JSC_DECLARE_HOST_FUNCTION(dateProtoFuncToTimeString);
 static JSC_DECLARE_HOST_FUNCTION(dateProtoFuncToUTCString);
 static JSC_DECLARE_HOST_FUNCTION(dateProtoFuncToISOString);
 static JSC_DECLARE_HOST_FUNCTION(dateProtoFuncToJSON);
-static JSC_DECLARE_HOST_FUNCTION(dateProtoFuncToTemporalInstant);
+static JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(dateProtoFuncToTemporalInstant);
 static JSC_DECLARE_HOST_FUNCTION(dateProtoFuncToLocaleString);
 static JSC_DECLARE_HOST_FUNCTION(dateProtoFuncToLocaleDateString);
 static JSC_DECLARE_HOST_FUNCTION(dateProtoFuncToLocaleTimeString);
@@ -251,6 +251,7 @@ const ClassInfo DatePrototype::s_info = { "Object"_s, &Base::s_info, &dateProtot
 @begin datePrototypeTable
   toString              dateProtoFuncToString                DontEnum|Function       0
   toISOString           dateProtoFuncToISOString             DontEnum|Function       0
+  toUTCString           dateProtoFuncToUTCString             DontEnum|Function       0
   toDateString          dateProtoFuncToDateString            DontEnum|Function       0
   toTimeString          dateProtoFuncToTimeString            DontEnum|Function       0
   toLocaleString        dateProtoFuncToLocaleString          DontEnum|Function       0
@@ -308,16 +309,13 @@ void DatePrototype::finishCreation(VM& vm, JSGlobalObject* globalObject)
     Base::finishCreation(vm);
     ASSERT(inherits(info()));
 
-    JSFunction* toUTCStringFunction = JSFunction::create(vm, globalObject, 0, Identifiers::toUTCStringAtom().string(), dateProtoFuncToUTCString, ImplementationVisibility::Public);
-    putDirectWithoutTransition(vm, Identifiers::toUTCStringAtom(), toUTCStringFunction, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    putDirectWithoutTransition(vm, Identifiers::toGMTStringAtom(), toUTCStringFunction, static_cast<unsigned>(PropertyAttribute::DontEnum));
+    // toGMTString is toUTCString.
+    putDirectStaticPropertyAliasWithoutTransition(vm, *this, Identifiers::toUTCStringAtom(), Identifiers::toGMTStringAtom(), static_cast<unsigned>(PropertyAttribute::DontEnum));
 
-    JSFunction* toPrimitiveFunction = JSFunction::create(vm, globalObject, 1, "[Symbol.toPrimitive]"_s, dateProtoFuncToPrimitiveSymbol, ImplementationVisibility::Public);
-    putDirectWithoutTransition(vm, Identifiers::toPrimitiveSymbol(), toPrimitiveFunction, PropertyAttribute::DontEnum | PropertyAttribute::ReadOnly);
+    JSC_COMPILE_TIME_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::toPrimitiveSymbol(), dateProtoFuncToPrimitiveSymbol, PropertyAttribute::DontEnum | PropertyAttribute::ReadOnly);
 
     if (Options::useTemporal()) {
-        JSFunction* toTemporalInstantFunction = JSFunction::create(vm, globalObject, 0, Identifiers::toTemporalInstantAtom().string(), dateProtoFuncToTemporalInstant, ImplementationVisibility::Public);
-        putDirectWithoutTransition(vm, Identifiers::toTemporalInstantAtom(), toTemporalInstantFunction, static_cast<unsigned>(PropertyAttribute::DontEnum));
+        JSC_COMPILE_TIME_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::toTemporalInstantAtom(), dateProtoFuncToTemporalInstant, static_cast<unsigned>(PropertyAttribute::DontEnum));
     }
     // The constructor will be added later, after DateConstructor has been built.
 }
@@ -405,7 +403,7 @@ JSC_DEFINE_HOST_FUNCTION(dateProtoFuncToTimeString, (JSGlobalObject* globalObjec
     return formateDateInstance(globalObject, callFrame, DateTimeFormat::Time, asUTCVariant);
 }
 
-JSC_DEFINE_HOST_FUNCTION(dateProtoFuncToPrimitiveSymbol, (JSGlobalObject* globalObject, CallFrame* callFrame))
+JSC_DEFINE_COMPILE_TIME_HOST_FUNCTION(dateProtoFuncToPrimitiveSymbol, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
@@ -973,7 +971,7 @@ JSC_DEFINE_HOST_FUNCTION(dateProtoFuncToJSON, (JSGlobalObject* globalObject, Cal
     return JSValue::encode(result);
 }
 
-JSC_DEFINE_HOST_FUNCTION(dateProtoFuncToTemporalInstant, (JSGlobalObject* globalObject, CallFrame* callFrame))
+JSC_DEFINE_COMPILE_TIME_HOST_FUNCTION(dateProtoFuncToTemporalInstant, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);

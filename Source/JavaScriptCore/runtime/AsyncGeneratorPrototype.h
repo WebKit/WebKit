@@ -30,7 +30,7 @@
 
 namespace JSC {
 
-JSC_DECLARE_HOST_FUNCTION(asyncGeneratorPrototypeNext);
+JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(asyncGeneratorPrototypeNext);
 
 // %AsyncGeneratorPrototype% intrinsic.
 // https://tc39.github.io/ecma262/#sec-properties-of-generator-prototype

@@ -58,10 +58,35 @@ STATIC_ASSERT_IS_TRIVIALLY_DESTRUCTIBLE(AtomicsObject);
 FOR_EACH_ATOMICS_FUNC(DECLARE_FUNC_PROTO)
 #undef DECLARE_FUNC_PROTO
 
-static JSC_DECLARE_HOST_FUNCTION(atomicsFuncWaitAsync);
+static JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(atomicsFuncWaitAsync);
 static JSC_DECLARE_HOST_FUNCTION(atomicsFuncPause);
 
-const ClassInfo AtomicsObject::s_info = { "Atomics"_s, &Base::s_info, nullptr, nullptr, CREATE_METHOD_TABLE(AtomicsObject) };
+} // namespace JSC
+
+/* Source for AtomicsObject.lut.h
+@begin atomicsTable
+  add              atomicsFuncAdd              DontEnum|Function 3 AtomicsAddIntrinsic
+  and              atomicsFuncAnd              DontEnum|Function 3 AtomicsAndIntrinsic
+  compareExchange  atomicsFuncCompareExchange  DontEnum|Function 4 AtomicsCompareExchangeIntrinsic
+  exchange         atomicsFuncExchange         DontEnum|Function 3 AtomicsExchangeIntrinsic
+  isLockFree       atomicsFuncIsLockFree       DontEnum|Function 1 AtomicsIsLockFreeIntrinsic
+  load             atomicsFuncLoad             DontEnum|Function 2 AtomicsLoadIntrinsic
+  notify           atomicsFuncNotify           DontEnum|Function 3 AtomicsNotifyIntrinsic
+  or               atomicsFuncOr               DontEnum|Function 3 AtomicsOrIntrinsic
+  store            atomicsFuncStore            DontEnum|Function 3 AtomicsStoreIntrinsic
+  sub              atomicsFuncSub              DontEnum|Function 3 AtomicsSubIntrinsic
+  wait             atomicsFuncWait             DontEnum|Function 4 AtomicsWaitIntrinsic
+  xor              atomicsFuncXor              DontEnum|Function 3 AtomicsXorIntrinsic
+  pause            atomicsFuncPause            DontEnum|Function 0 AtomicsPauseIntrinsic
+@end
+*/
+
+#include "AtomicsObject.lut.h"
+
+namespace JSC {
+
+const ClassInfo AtomicsObject::s_info = { "Atomics"_s, &Base::s_info, &atomicsTable, nullptr, CREATE_METHOD_TABLE(AtomicsObject) };
+
 
 AtomicsObject::AtomicsObject(VM& vm, Structure* structure)
     : JSNonFinalObject(vm, structure)
@@ -85,15 +110,10 @@ void AtomicsObject::finishCreation(VM& vm, JSGlobalObject* globalObject)
     Base::finishCreation(vm);
     ASSERT(inherits(info()));
     
-#define PUT_DIRECT_NATIVE_FUNC(identName, upperName, count) \
-    putDirectNativeFunctionWithoutTransition(vm, globalObject, Identifiers::identName(), count, atomicsFunc ## upperName, ImplementationVisibility::Public, Atomics ## upperName ## Intrinsic, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    FOR_EACH_ATOMICS_FUNC(PUT_DIRECT_NATIVE_FUNC)
-#undef PUT_DIRECT_NATIVE_FUNC
-
-    JSC_NATIVE_INTRINSIC_FUNCTION_WITHOUT_TRANSITION(Identifiers::pauseAtom(), atomicsFuncPause, static_cast<unsigned>(PropertyAttribute::DontEnum), 0, ImplementationVisibility::Public, AtomicsPauseIntrinsic);
+    JSC_REIFY_STATIC_PROPERTIES_EAGERLY();
 
     if (vm.vmType == VM::VMType::Default)
-        JSC_NATIVE_INTRINSIC_FUNCTION_WITHOUT_TRANSITION(Identifiers::waitAsyncAtom(), atomicsFuncWaitAsync, static_cast<unsigned>(PropertyAttribute::DontEnum), 4, ImplementationVisibility::Public, AtomicsWaitAsyncIntrinsic);
+        JSC_COMPILE_TIME_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::waitAsyncAtom(), atomicsFuncWaitAsync, static_cast<unsigned>(PropertyAttribute::DontEnum));
     JSC_TO_STRING_TAG_WITHOUT_TRANSITION();
 }
 
@@ -504,7 +524,7 @@ JSC_DEFINE_HOST_FUNCTION(atomicsFuncWait, (JSGlobalObject* globalObject, CallFra
     return { };
 }
 
-JSC_DEFINE_HOST_FUNCTION(atomicsFuncWaitAsync, (JSGlobalObject* globalObject, CallFrame* callFrame))
+JSC_DEFINE_COMPILE_TIME_HOST_FUNCTION(atomicsFuncWaitAsync, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);

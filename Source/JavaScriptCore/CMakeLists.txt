@@ -61,14 +61,20 @@ endif ()
 
 set(JavaScriptCore_OBJECT_LUT_SOURCES
     runtime/ArrayConstructor.cpp
+    runtime/ArrayPrototype.cpp
     runtime/AsyncFromSyncIteratorPrototype.cpp
     runtime/AsyncGeneratorPrototype.cpp
+    runtime/AtomicsObject.cpp
     runtime/BigIntConstructor.cpp
     runtime/BigIntPrototype.cpp
     runtime/BooleanPrototype.cpp
+    runtime/ConsoleObject.cpp
     runtime/DateConstructor.cpp
     runtime/DatePrototype.cpp
+    runtime/ErrorConstructor.cpp
     runtime/ErrorPrototype.cpp
+    runtime/FinalizationRegistryPrototype.cpp
+    runtime/FunctionPrototype.cpp
     runtime/GeneratorPrototype.cpp
     runtime/IntlCollatorConstructor.cpp
     runtime/IntlCollatorPrototype.cpp
@@ -97,20 +103,29 @@ set(JavaScriptCore_OBJECT_LUT_SOURCES
     runtime/JSIterator.cpp
     runtime/JSIteratorConstructor.cpp
     runtime/JSIteratorHelperPrototype.cpp
+    runtime/JSIteratorPrototype.cpp
     runtime/JSONObject.cpp
     runtime/JSPromiseConstructor.cpp
     runtime/JSPromisePrototype.cpp
+    runtime/JSTypedArrayViewConstructor.cpp
+    runtime/JSTypedArrayViewPrototype.cpp
     runtime/MapConstructor.cpp
+    runtime/MapIteratorPrototype.cpp
     runtime/MapPrototype.cpp
+    runtime/MathObject.cpp
     runtime/NumberConstructor.cpp
     runtime/NumberPrototype.cpp
     runtime/ObjectConstructor.cpp
+    runtime/ObjectPrototype.cpp
+    runtime/ProxyConstructor.cpp
     runtime/ReflectObject.cpp
     runtime/RegExpConstructor.cpp
     runtime/RegExpPrototype.cpp
     runtime/RegExpStringIteratorPrototype.cpp
+    runtime/SetIteratorPrototype.cpp
     runtime/SetPrototype.cpp
     runtime/StringConstructor.cpp
+    runtime/StringIteratorPrototype.cpp
     runtime/StringPrototype.cpp
     runtime/SymbolConstructor.cpp
     runtime/SymbolPrototype.cpp
@@ -132,7 +147,9 @@ set(JavaScriptCore_OBJECT_LUT_SOURCES
     runtime/TemporalPlainYearMonthPrototype.cpp
     runtime/TemporalZonedDateTimeConstructor.cpp
     runtime/TemporalZonedDateTimePrototype.cpp
-
+    runtime/WeakMapPrototype.cpp
+    runtime/WeakObjectRefPrototype.cpp
+    runtime/WeakSetPrototype.cpp
     wasm/js/JSWebAssembly.cpp
     wasm/js/WebAssemblyArrayConstructor.cpp
     wasm/js/WebAssemblyArrayPrototype.cpp
@@ -152,10 +169,10 @@ set(JavaScriptCore_OBJECT_LUT_SOURCES
     wasm/js/WebAssemblyModulePrototype.cpp
     wasm/js/WebAssemblyRuntimeErrorConstructor.cpp
     wasm/js/WebAssemblyRuntimeErrorPrototype.cpp
-    wasm/js/WebAssemblySuspendErrorConstructor.cpp
-    wasm/js/WebAssemblySuspendErrorPrototype.cpp
     wasm/js/WebAssemblyStructConstructor.cpp
     wasm/js/WebAssemblyStructPrototype.cpp
+    wasm/js/WebAssemblySuspendErrorConstructor.cpp
+    wasm/js/WebAssemblySuspendErrorPrototype.cpp
     wasm/js/WebAssemblyTableConstructor.cpp
     wasm/js/WebAssemblyTablePrototype.cpp
     wasm/js/WebAssemblyTagConstructor.cpp
@@ -1142,6 +1159,7 @@ set(JavaScriptCore_PRIVATE_FRAMEWORK_HEADERS
     runtime/ClonedArguments.h
     runtime/CodeSpecializationKind.h
     runtime/CompilationResult.h
+    runtime/CompileTimeHostFunctionList.h
     runtime/Completion.h
     runtime/Concurrency.h
     runtime/ConcurrentJSLock.h

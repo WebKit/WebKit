@@ -41,19 +41,19 @@ WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 
 namespace JSC {
 
-static JSC_DECLARE_HOST_FUNCTION(arrayBufferProtoFuncSlice);
-static JSC_DECLARE_HOST_FUNCTION(arrayBufferProtoFuncResize);
-static JSC_DECLARE_HOST_FUNCTION(arrayBufferProtoFuncTransfer);
-static JSC_DECLARE_HOST_FUNCTION(arrayBufferProtoFuncTransferToFixedLength);
-static JSC_DECLARE_HOST_FUNCTION(arrayBufferProtoGetterFuncByteLength);
-static JSC_DECLARE_HOST_FUNCTION(arrayBufferProtoGetterFuncResizable);
-static JSC_DECLARE_HOST_FUNCTION(arrayBufferProtoGetterFuncMaxByteLength);
-static JSC_DECLARE_HOST_FUNCTION(arrayBufferProtoGetterFuncDetached);
-static JSC_DECLARE_HOST_FUNCTION(sharedArrayBufferProtoFuncSlice);
-static JSC_DECLARE_HOST_FUNCTION(sharedArrayBufferProtoFuncGrow);
-static JSC_DECLARE_HOST_FUNCTION(sharedArrayBufferProtoGetterFuncByteLength);
-static JSC_DECLARE_HOST_FUNCTION(sharedArrayBufferProtoGetterFuncGrowable);
-static JSC_DECLARE_HOST_FUNCTION(sharedArrayBufferProtoGetterFuncMaxByteLength);
+static JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(arrayBufferProtoFuncSlice);
+static JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(arrayBufferProtoFuncResize);
+static JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(arrayBufferProtoFuncTransfer);
+static JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(arrayBufferProtoFuncTransferToFixedLength);
+static JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(arrayBufferProtoGetterFuncByteLength);
+static JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(arrayBufferProtoGetterFuncResizable);
+static JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(arrayBufferProtoGetterFuncMaxByteLength);
+static JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(arrayBufferProtoGetterFuncDetached);
+static JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(sharedArrayBufferProtoFuncSlice);
+static JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(sharedArrayBufferProtoFuncGrow);
+static JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(sharedArrayBufferProtoGetterFuncByteLength);
+static JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(sharedArrayBufferProtoGetterFuncGrowable);
+static JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(sharedArrayBufferProtoGetterFuncMaxByteLength);
 
 std::optional<JSValue> arrayBufferSpeciesConstructorSlow(JSGlobalObject* globalObject, JSArrayBuffer* thisObject, ArrayBufferSharingMode mode)
 {
@@ -274,12 +274,12 @@ static EncodedJSValue arrayBufferByteLength(JSGlobalObject* globalObject, JSValu
     return JSValue::encode(jsNumber(thisObject->impl()->byteLength()));
 }
 
-JSC_DEFINE_HOST_FUNCTION(arrayBufferProtoFuncSlice, (JSGlobalObject* globalObject, CallFrame* callFrame))
+JSC_DEFINE_COMPILE_TIME_HOST_FUNCTION(arrayBufferProtoFuncSlice, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
     return arrayBufferSlice(globalObject, callFrame->thisValue(), callFrame->argument(0), callFrame->argument(1), ArrayBufferSharingMode::Default);
 }
 
-JSC_DEFINE_HOST_FUNCTION(arrayBufferProtoFuncResize, (JSGlobalObject* globalObject, CallFrame* callFrame))
+JSC_DEFINE_COMPILE_TIME_HOST_FUNCTION(arrayBufferProtoFuncResize, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
     // https://tc39.es/proposal-resizablearraybuffer/#sec-arraybuffer.prototype.resize
 
@@ -425,25 +425,25 @@ static JSArrayBuffer* arrayBufferProtoFuncTransferImpl(JSGlobalObject* globalObj
 }
 
 // https://tc39.es/proposal-arraybuffer-transfer/#sec-arraybuffer.prototype.transfer
-JSC_DEFINE_HOST_FUNCTION(arrayBufferProtoFuncTransfer, (JSGlobalObject* globalObject, CallFrame* callFrame))
+JSC_DEFINE_COMPILE_TIME_HOST_FUNCTION(arrayBufferProtoFuncTransfer, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
     return JSValue::encode(arrayBufferProtoFuncTransferImpl(globalObject, callFrame->thisValue(), callFrame->argument(0), CopyAndDetachMode::PreserveResizability));
 }
 
 // https://tc39.es/proposal-arraybuffer-transfer/#sec-arraybuffer.prototype.transfertofixedlength
-JSC_DEFINE_HOST_FUNCTION(arrayBufferProtoFuncTransferToFixedLength, (JSGlobalObject* globalObject, CallFrame* callFrame))
+JSC_DEFINE_COMPILE_TIME_HOST_FUNCTION(arrayBufferProtoFuncTransferToFixedLength, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
     return JSValue::encode(arrayBufferProtoFuncTransferImpl(globalObject, callFrame->thisValue(), callFrame->argument(0), CopyAndDetachMode::FixedLength));
 }
 
 // http://tc39.github.io/ecmascript_sharedmem/shmem.html#sec-get-arraybuffer.prototype.bytelength
-JSC_DEFINE_HOST_FUNCTION(arrayBufferProtoGetterFuncByteLength, (JSGlobalObject* globalObject, CallFrame* callFrame))
+JSC_DEFINE_COMPILE_TIME_HOST_FUNCTION(arrayBufferProtoGetterFuncByteLength, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
     return arrayBufferByteLength(globalObject, callFrame->thisValue(), ArrayBufferSharingMode::Default);
 }
 
 // https://tc39.es/proposal-resizablearraybuffer/#sec-get-arraybuffer.prototype.resizable
-JSC_DEFINE_HOST_FUNCTION(arrayBufferProtoGetterFuncResizable, (JSGlobalObject* globalObject, CallFrame* callFrame))
+JSC_DEFINE_COMPILE_TIME_HOST_FUNCTION(arrayBufferProtoGetterFuncResizable, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
@@ -456,7 +456,7 @@ JSC_DEFINE_HOST_FUNCTION(arrayBufferProtoGetterFuncResizable, (JSGlobalObject* g
 }
 
 // https://tc39.es/proposal-resizablearraybuffer/#sec-get-arraybuffer.prototype.maxbytelength
-JSC_DEFINE_HOST_FUNCTION(arrayBufferProtoGetterFuncMaxByteLength, (JSGlobalObject* globalObject, CallFrame* callFrame))
+JSC_DEFINE_COMPILE_TIME_HOST_FUNCTION(arrayBufferProtoGetterFuncMaxByteLength, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
@@ -473,7 +473,7 @@ JSC_DEFINE_HOST_FUNCTION(arrayBufferProtoGetterFuncMaxByteLength, (JSGlobalObjec
 }
 
 // https://tc39.es/proposal-arraybuffer-transfer/#sec-get-arraybuffer.prototype.detached
-JSC_DEFINE_HOST_FUNCTION(arrayBufferProtoGetterFuncDetached, (JSGlobalObject* globalObject, CallFrame* callFrame))
+JSC_DEFINE_COMPILE_TIME_HOST_FUNCTION(arrayBufferProtoGetterFuncDetached, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
@@ -485,12 +485,12 @@ JSC_DEFINE_HOST_FUNCTION(arrayBufferProtoGetterFuncDetached, (JSGlobalObject* gl
     return JSValue::encode(jsBoolean(thisObject->impl()->isDetached()));
 }
 
-JSC_DEFINE_HOST_FUNCTION(sharedArrayBufferProtoFuncSlice, (JSGlobalObject* globalObject, CallFrame* callFrame))
+JSC_DEFINE_COMPILE_TIME_HOST_FUNCTION(sharedArrayBufferProtoFuncSlice, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
     return arrayBufferSlice(globalObject, callFrame->thisValue(), callFrame->argument(0), callFrame->argument(1), ArrayBufferSharingMode::Shared);
 }
 
-JSC_DEFINE_HOST_FUNCTION(sharedArrayBufferProtoFuncGrow, (JSGlobalObject* globalObject, CallFrame* callFrame))
+JSC_DEFINE_COMPILE_TIME_HOST_FUNCTION(sharedArrayBufferProtoFuncGrow, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
     // https://tc39.es/proposal-resizablearraybuffer/#sec-sharedarraybuffer.prototype.grow
 
@@ -516,13 +516,13 @@ JSC_DEFINE_HOST_FUNCTION(sharedArrayBufferProtoFuncGrow, (JSGlobalObject* global
 }
 
 // http://tc39.github.io/ecmascript_sharedmem/shmem.html#StructuredData.SharedArrayBuffer.prototype.get_byteLength
-JSC_DEFINE_HOST_FUNCTION(sharedArrayBufferProtoGetterFuncByteLength, (JSGlobalObject* globalObject, CallFrame* callFrame))
+JSC_DEFINE_COMPILE_TIME_HOST_FUNCTION(sharedArrayBufferProtoGetterFuncByteLength, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
     return arrayBufferByteLength(globalObject, callFrame->thisValue(), ArrayBufferSharingMode::Shared);
 }
 
 // https://tc39.es/proposal-resizablearraybuffer/#sec-get-sharedarraybuffer.prototype.growable
-JSC_DEFINE_HOST_FUNCTION(sharedArrayBufferProtoGetterFuncGrowable, (JSGlobalObject* globalObject, CallFrame* callFrame))
+JSC_DEFINE_COMPILE_TIME_HOST_FUNCTION(sharedArrayBufferProtoGetterFuncGrowable, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
@@ -535,7 +535,7 @@ JSC_DEFINE_HOST_FUNCTION(sharedArrayBufferProtoGetterFuncGrowable, (JSGlobalObje
 }
 
 // https://tc39.es/proposal-resizablearraybuffer/#sec-get-sharedarraybuffer.prototype.maxbytelength
-JSC_DEFINE_HOST_FUNCTION(sharedArrayBufferProtoGetterFuncMaxByteLength, (JSGlobalObject* globalObject, CallFrame* callFrame))
+JSC_DEFINE_COMPILE_TIME_HOST_FUNCTION(sharedArrayBufferProtoGetterFuncMaxByteLength, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
@@ -566,20 +566,20 @@ void JSArrayBufferPrototype::finishCreation(VM& vm, JSGlobalObject* globalObject
     
     putDirectWithoutTransition(vm, Identifiers::toStringTagSymbol(), jsNontrivialString(vm, arrayBufferSharingModeName(sharingMode)), PropertyAttribute::DontEnum | PropertyAttribute::ReadOnly);
     if (sharingMode == ArrayBufferSharingMode::Default) {
-        JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::sliceAtom(), arrayBufferProtoFuncSlice, static_cast<unsigned>(PropertyAttribute::DontEnum), 2, ImplementationVisibility::Public);
-        JSC_NATIVE_GETTER_WITHOUT_TRANSITION(Identifiers::byteLengthAtom(), arrayBufferProtoGetterFuncByteLength, PropertyAttribute::DontEnum | PropertyAttribute::ReadOnly);
-        JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::resizeAtom(), arrayBufferProtoFuncResize, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
-        JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::transferAtom(), arrayBufferProtoFuncTransfer, static_cast<unsigned>(PropertyAttribute::DontEnum), 0, ImplementationVisibility::Public);
-        JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::transferToFixedLengthAtom(), arrayBufferProtoFuncTransferToFixedLength, static_cast<unsigned>(PropertyAttribute::DontEnum), 0, ImplementationVisibility::Public);
-        JSC_NATIVE_GETTER_WITHOUT_TRANSITION(Identifiers::resizableAtom(), arrayBufferProtoGetterFuncResizable, PropertyAttribute::DontEnum | PropertyAttribute::ReadOnly);
-        JSC_NATIVE_GETTER_WITHOUT_TRANSITION(Identifiers::maxByteLengthAtom(), arrayBufferProtoGetterFuncMaxByteLength, PropertyAttribute::DontEnum | PropertyAttribute::ReadOnly);
-        JSC_NATIVE_GETTER_WITHOUT_TRANSITION(Identifiers::detachedAtom(), arrayBufferProtoGetterFuncDetached, PropertyAttribute::DontEnum | PropertyAttribute::ReadOnly);
+        JSC_COMPILE_TIME_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::sliceAtom(), arrayBufferProtoFuncSlice, static_cast<unsigned>(PropertyAttribute::DontEnum));
+        JSC_COMPILE_TIME_NATIVE_GETTER_WITHOUT_TRANSITION(Identifiers::byteLengthAtom(), arrayBufferProtoGetterFuncByteLength, PropertyAttribute::DontEnum | PropertyAttribute::ReadOnly);
+        JSC_COMPILE_TIME_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::resizeAtom(), arrayBufferProtoFuncResize, static_cast<unsigned>(PropertyAttribute::DontEnum));
+        JSC_COMPILE_TIME_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::transferAtom(), arrayBufferProtoFuncTransfer, static_cast<unsigned>(PropertyAttribute::DontEnum));
+        JSC_COMPILE_TIME_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::transferToFixedLengthAtom(), arrayBufferProtoFuncTransferToFixedLength, static_cast<unsigned>(PropertyAttribute::DontEnum));
+        JSC_COMPILE_TIME_NATIVE_GETTER_WITHOUT_TRANSITION(Identifiers::resizableAtom(), arrayBufferProtoGetterFuncResizable, PropertyAttribute::DontEnum | PropertyAttribute::ReadOnly);
+        JSC_COMPILE_TIME_NATIVE_GETTER_WITHOUT_TRANSITION(Identifiers::maxByteLengthAtom(), arrayBufferProtoGetterFuncMaxByteLength, PropertyAttribute::DontEnum | PropertyAttribute::ReadOnly);
+        JSC_COMPILE_TIME_NATIVE_GETTER_WITHOUT_TRANSITION(Identifiers::detachedAtom(), arrayBufferProtoGetterFuncDetached, PropertyAttribute::DontEnum | PropertyAttribute::ReadOnly);
     } else {
-        JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::sliceAtom(), sharedArrayBufferProtoFuncSlice, static_cast<unsigned>(PropertyAttribute::DontEnum), 2, ImplementationVisibility::Public);
-        JSC_NATIVE_GETTER_WITHOUT_TRANSITION(Identifiers::byteLengthAtom(), sharedArrayBufferProtoGetterFuncByteLength, PropertyAttribute::DontEnum | PropertyAttribute::ReadOnly);
-        JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::growAtom(), sharedArrayBufferProtoFuncGrow, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
-        JSC_NATIVE_GETTER_WITHOUT_TRANSITION(Identifiers::growableAtom(), sharedArrayBufferProtoGetterFuncGrowable, PropertyAttribute::DontEnum | PropertyAttribute::ReadOnly);
-        JSC_NATIVE_GETTER_WITHOUT_TRANSITION(Identifiers::maxByteLengthAtom(), sharedArrayBufferProtoGetterFuncMaxByteLength, PropertyAttribute::DontEnum | PropertyAttribute::ReadOnly);
+        JSC_COMPILE_TIME_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::sliceAtom(), sharedArrayBufferProtoFuncSlice, static_cast<unsigned>(PropertyAttribute::DontEnum));
+        JSC_COMPILE_TIME_NATIVE_GETTER_WITHOUT_TRANSITION(Identifiers::byteLengthAtom(), sharedArrayBufferProtoGetterFuncByteLength, PropertyAttribute::DontEnum | PropertyAttribute::ReadOnly);
+        JSC_COMPILE_TIME_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::growAtom(), sharedArrayBufferProtoFuncGrow, static_cast<unsigned>(PropertyAttribute::DontEnum));
+        JSC_COMPILE_TIME_NATIVE_GETTER_WITHOUT_TRANSITION(Identifiers::growableAtom(), sharedArrayBufferProtoGetterFuncGrowable, PropertyAttribute::DontEnum | PropertyAttribute::ReadOnly);
+        JSC_COMPILE_TIME_NATIVE_GETTER_WITHOUT_TRANSITION(Identifiers::maxByteLengthAtom(), sharedArrayBufferProtoGetterFuncMaxByteLength, PropertyAttribute::DontEnum | PropertyAttribute::ReadOnly);
     }
 }
 

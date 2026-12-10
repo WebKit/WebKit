@@ -5091,7 +5091,7 @@ sub GenerateImplementation
     }
 
     if (PrototypeHasStaticPropertyTable($interface) && !IsGlobalInterface($interface) && !ShouldUseOrdinaryObjectPrototype($interface)) {
-        push(@implContent, "    reifyStaticProperties(vm, ${className}::info(), ${className}PrototypeTableValues, *this);\n");
+        push(@implContent, "    reifyStaticPropertiesWithoutTransition(vm, ${className}::info(), ${className}PrototypeTableValues, *this);\n");
 
         my @runtimeEnabledProperties = @runtimeEnabledOperations;
         push(@runtimeEnabledProperties, @runtimeEnabledAttributes);
@@ -9215,7 +9215,7 @@ sub GenerateConstructorHelperMethods
     if ($interface->isCallback) {
         $classForThis = "nullptr";
     }
-    push(@$outputArray, "    reifyStaticProperties(vm, ${classForThis}, ${className}ConstructorTableValues, *this);\n") if ConstructorHasProperties($interface);
+    push(@$outputArray, "    reifyStaticPropertiesWithoutTransition(vm, ${classForThis}, ${className}ConstructorTableValues, *this);\n") if ConstructorHasProperties($interface);
 
     my @runtimeEnabledProperties = GetRuntimeEnabledStaticProperties($interface);
 

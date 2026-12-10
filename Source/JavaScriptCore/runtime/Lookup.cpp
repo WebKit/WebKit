@@ -26,25 +26,35 @@
 
 namespace JSC {
 
-void reifyStaticAccessor(VM& vm, const HashTableValue& value, JSObject& thisObject, PropertyName propertyName)
+static GetterSetter* staticAccessor(VM& vm, std::span<const HashTableValue> table, const HashTableValue& value, JSObject& thisObject)
 {
     JSGlobalObject* globalObject = thisObject.realm();
     JSObject* getter = nullptr;
-    if (value.hasGetter()) {
-        if (value.attributes() & PropertyAttribute::Builtin)
+    JSObject* setter = nullptr;
+    if (value.attributes() & PropertyAttribute::Builtin) {
+        if (value.hasGetter())
             getter = JSFunction::create(vm, globalObject, value.builtinAccessorGetterGenerator()(vm), globalObject);
-        else {
-            String getterName = tryMakeString("get "_s, String(*propertyName.publicName()));
-            if (!getterName)
-                return;
-            getter = JSFunction::create(vm, globalObject, 0, getterName, value.accessorGetter(), ImplementationVisibility::Public);
-        }
+    } else {
+        // The functions are named "get x" and "set x" after the entry's key, which is also the property name.
+        if (value.hasGetter())
+            getter = JSFunction::create(vm, globalObject, vm.getHostFunction(table, value, StaticHostFunctionKind::Getter));
+        if (value.hasSetter())
+            setter = JSFunction::create(vm, globalObject, vm.getHostFunction(table, value, StaticHostFunctionKind::Setter));
     }
-    GetterSetter* accessor = GetterSetter::create(vm, globalObject, getter, nullptr);
-    thisObject.putDirectNonIndexAccessor(vm, propertyName, accessor, attributesForStructure(value.attributes()));
+    return GetterSetter::create(vm, globalObject, getter, setter);
 }
 
-bool setUpStaticFunctionSlot(VM& vm, const ClassInfo* classInfo, const HashTableValue* entry, JSObject* thisObject, PropertyName propertyName, PropertySlot& slot)
+void reifyStaticAccessor(VM& vm, std::span<const HashTableValue> table, const HashTableValue& value, JSObject& thisObject, PropertyName propertyName)
+{
+    thisObject.putDirectNonIndexAccessor(vm, propertyName, staticAccessor(vm, table, value, thisObject), attributesForStructure(value.attributes()));
+}
+
+void reifyStaticAccessorWithoutTransition(VM& vm, std::span<const HashTableValue> table, const HashTableValue& value, JSObject& thisObject, PropertyName propertyName)
+{
+    thisObject.putDirectNonIndexAccessorWithoutTransition(vm, propertyName, staticAccessor(vm, table, value, thisObject), attributesForStructure(value.attributes()));
+}
+
+bool setUpStaticFunctionSlot(VM& vm, const ClassInfo* classInfo, std::span<const HashTableValue> table, const HashTableValue* entry, JSObject* thisObject, PropertyName propertyName, PropertySlot& slot)
 {
     ASSERT(thisObject->realm());
     ASSERT(entry->attributes() & PropertyAttribute::BuiltinOrFunctionOrAccessorOrLazyProperty);
@@ -58,7 +68,7 @@ bool setUpStaticFunctionSlot(VM& vm, const ClassInfo* classInfo, const HashTable
         if (thisObject->staticPropertiesReified())
             return false;
 
-        reifyStaticProperty(vm, classInfo, propertyName, *entry, *thisObject);
+        reifyStaticProperty(vm, classInfo, table, propertyName, *entry, *thisObject);
 
         offset = thisObject->getDirectOffset(vm, propertyName, attributes);
         if (!isValidOffset(offset)) {

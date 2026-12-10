@@ -48,7 +48,7 @@ static JSC_DECLARE_HOST_FUNCTION(intlDateTimeFormatPrototypeFuncFormatRange);
 static JSC_DECLARE_HOST_FUNCTION(intlDateTimeFormatPrototypeFuncFormatRangeToParts);
 static JSC_DECLARE_HOST_FUNCTION(intlDateTimeFormatPrototypeFuncFormatToParts);
 static JSC_DECLARE_HOST_FUNCTION(intlDateTimeFormatPrototypeFuncResolvedOptions);
-static JSC_DECLARE_HOST_FUNCTION(intlDateTimeFormatFuncFormatDateTime);
+static JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(intlDateTimeFormatFuncFormatDateTime);
 
 }
 
@@ -240,7 +240,7 @@ IntlDateTimeFormat::DateTimeValueRecord IntlDateTimeFormat::handleDateTimeValue(
 }
 
 // https://tc39.es/proposal-temporal/#sec-datetime-format-functions
-JSC_DEFINE_HOST_FUNCTION(intlDateTimeFormatFuncFormatDateTime, (JSGlobalObject* globalObject, CallFrame* callFrame))
+JSC_DEFINE_COMPILE_TIME_HOST_FUNCTION(intlDateTimeFormatFuncFormatDateTime, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
@@ -273,7 +273,7 @@ JSC_DEFINE_CUSTOM_GETTER(intlDateTimeFormatPrototypeGetterFormat, (JSGlobalObjec
         JSGlobalObject* globalObject = dtf->realm();
         // a. Let F be a new built-in function object as defined in 12.3.4.
         // b. The value of F's length property is 1. (Note: F's length property was 0 in ECMA-402 1.0)
-        JSFunction* targetObject = JSFunction::create(vm, globalObject, 1, "format"_s, intlDateTimeFormatFuncFormatDateTime, ImplementationVisibility::Public);
+        JSFunction* targetObject = JSFunction::create(vm, globalObject, intlDateTimeFormatFuncFormatDateTime);
         // c. Let bf be BoundFunctionCreate(F, «this value»).
         boundFormat = JSBoundFunction::create(vm, globalObject, targetObject, dtf, { }, 1, jsEmptyString(vm), SourceTaintedOrigin::Untainted);
         RETURN_IF_EXCEPTION(scope, { });

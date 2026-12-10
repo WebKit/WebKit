@@ -53,8 +53,8 @@ const ClassInfo StringConstructor::s_info = { "Function"_s, &Base::s_info, &stri
 STATIC_ASSERT_IS_TRIVIALLY_DESTRUCTIBLE(StringConstructor);
 
 
-static JSC_DECLARE_HOST_FUNCTION(callStringConstructor);
 static JSC_DECLARE_HOST_FUNCTION(constructWithStringConstructor);
+static JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION_WITH_CONSTRUCTOR(callStringConstructor, constructWithStringConstructor);
 
 StringConstructor::StringConstructor(VM& vm, NativeExecutable* executable, JSGlobalObject* globalObject, Structure* structure)
     : Base(vm, executable, globalObject, structure)
@@ -70,7 +70,7 @@ void StringConstructor::finishCreation(VM& vm, StringPrototype* stringPrototype)
 StringConstructor* StringConstructor::create(VM& vm, Structure* structure, StringPrototype* stringPrototype)
 {
     JSGlobalObject* globalObject = structure->realm();
-    NativeExecutable* executable = vm.getHostFunction(callStringConstructor, ImplementationVisibility::Public, StringConstructorIntrinsic, constructWithStringConstructor, nullptr, 1, Identifiers::StringAtom().string());
+    NativeExecutable* executable = vm.getHostFunction(callStringConstructor);
     StringConstructor* constructor = new (NotNull, allocateCell<StringConstructor>(vm)) StringConstructor(vm, executable, globalObject, structure);
     constructor->finishCreation(vm, stringPrototype);
     return constructor;
@@ -348,7 +348,7 @@ JSString* stringConstructor(JSGlobalObject* globalObject, JSValue argument)
     return argument.toString(globalObject);
 }
 
-JSC_DEFINE_HOST_FUNCTION(callStringConstructor, (JSGlobalObject* globalObject, CallFrame* callFrame))
+JSC_DEFINE_COMPILE_TIME_HOST_FUNCTION(callStringConstructor, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
     VM& vm = globalObject->vm();
     if (!callFrame->argumentCount())

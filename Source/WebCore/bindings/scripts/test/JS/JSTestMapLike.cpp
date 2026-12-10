@@ -143,7 +143,7 @@ JSC::Structure* JSTestMapLikePrototype::createStructure(JSC::VM& vm, JSC::JSGlob
 void JSTestMapLikePrototype::finishCreation(VM& vm)
 {
     Base::finishCreation(vm);
-    reifyStaticProperties(vm, JSTestMapLike::info(), JSTestMapLikePrototypeTableValues, *this);
+    reifyStaticPropertiesWithoutTransition(vm, JSTestMapLike::info(), JSTestMapLikePrototypeTableValues, *this);
     putDirect(vm, JSC::Identifiers::iteratorSymbol(), WebCore::getDirect(this, vm, JSC::Identifiers::entriesAtom()), static_cast<unsigned>(JSC::PropertyAttribute::DontEnum));
     WebCore::putDirectWithoutTransition(this, vm, JSC::Identifiers::toStringTagSymbol(), jsNontrivialString(vm, info()->className), JSC::PropertyAttribute::DontEnum | JSC::PropertyAttribute::ReadOnly);
 }

@@ -75,9 +75,70 @@ static JSC_DECLARE_HOST_FUNCTION(arrayProtoFuncCopyWithin);
 static JSC_DECLARE_HOST_FUNCTION(arrayProtoFuncToSpliced);
 static JSC_DECLARE_HOST_FUNCTION(arrayProtoFuncFlat);
 
+// Array.prototype.toString and Array.prototype.values are shared with other prototypes through the global object.
+static JSValue createArrayPrototypeToString(VM&, JSObject* object)
+{
+    return object->realm()->arrayProtoToStringFunction();
+}
+
+static JSValue createArrayPrototypeValues(VM&, JSObject* object)
+{
+    return object->realm()->arrayProtoValuesFunction();
+}
+
+} // namespace JSC
+
+/* Source for ArrayPrototype.lut.h
+@begin arrayPrototypeTable
+  toString        createArrayPrototypeToString   DontEnum|PropertyCallback
+  values          createArrayPrototypeValues     DontEnum|PropertyCallback
+  toLocaleString  arrayProtoFuncToLocaleString   DontEnum|Function 0
+  concat          arrayProtoFuncConcat           DontEnum|Function 1 ArrayConcatIntrinsic
+  fill            arrayProtoFuncFill             DontEnum|Function 1
+  join            arrayProtoFuncJoin             DontEnum|Function 1 ArrayJoinIntrinsic
+  pop             arrayProtoFuncPop              DontEnum|Function 0 ArrayPopIntrinsic
+  push            arrayProtoFuncPush             DontEnum|Function 1 ArrayPushIntrinsic
+  reverse         arrayProtoFuncReverse          DontEnum|Function 0
+  shift           arrayProtoFuncShift            DontEnum|Function 0 ArrayShiftIntrinsic
+  slice           arrayProtoFuncSlice            DontEnum|Function 2 ArraySliceIntrinsic
+  sort            arrayProtoFuncSort             DontEnum|Function 1 ArraySortIntrinsic
+  splice          arrayProtoFuncSplice           DontEnum|Function 2 ArraySpliceIntrinsic
+  unshift         arrayProtoFuncUnShift          DontEnum|Function 1 ArrayUnshiftIntrinsic
+  every           JSBuiltin                      DontEnum|Function 1
+  forEach         JSBuiltin                      DontEnum|Function 1
+  some            JSBuiltin                      DontEnum|Function 1
+  indexOf         arrayProtoFuncIndexOf          DontEnum|Function 1 ArrayIndexOfIntrinsic
+  lastIndexOf     arrayProtoFuncLastIndexOf      DontEnum|Function 1
+  filter          JSBuiltin                      DontEnum|Function 1
+  flat            arrayProtoFuncFlat             DontEnum|Function 0
+  flatMap         JSBuiltin                      DontEnum|Function 1
+  reduce          JSBuiltin                      DontEnum|Function 1
+  reduceRight     JSBuiltin                      DontEnum|Function 1
+  map             JSBuiltin                      DontEnum|Function 1
+  keys            arrayProtoFuncKeys             DontEnum|Function 0 ArrayKeysIntrinsic
+  entries         arrayProtoFuncEntries          DontEnum|Function 0 ArrayEntriesIntrinsic
+  find            JSBuiltin                      DontEnum|Function 1
+  findLast        JSBuiltin                      DontEnum|Function 1
+  findIndex       JSBuiltin                      DontEnum|Function 1
+  findLastIndex   JSBuiltin                      DontEnum|Function 1
+  includes        arrayProtoFuncIncludes         DontEnum|Function 1 ArrayIncludesIntrinsic
+  copyWithin      arrayProtoFuncCopyWithin       DontEnum|Function 2
+  at              JSBuiltin                      DontEnum|Function 1
+  toReversed      arrayProtoFuncToReversed       DontEnum|Function 0
+  toSorted        arrayProtoFuncToSorted         DontEnum|Function 1
+  toSpliced       arrayProtoFuncToSpliced        DontEnum|Function 2
+  with            arrayProtoFuncWith             DontEnum|Function 2
+@end
+*/
+
+#include "ArrayPrototype.lut.h"
+
+namespace JSC {
+
+const ClassInfo ArrayPrototype::s_info = { "Array"_s, &JSArray::s_info, &arrayPrototypeTable, nullptr, CREATE_METHOD_TABLE(ArrayPrototype) };
+
 // ------------------------------ ArrayPrototype ----------------------------
 
-const ClassInfo ArrayPrototype::s_info = { "Array"_s, &JSArray::s_info, nullptr, nullptr, CREATE_METHOD_TABLE(ArrayPrototype) };
 
 ArrayPrototype* ArrayPrototype::create(VM& vm, JSGlobalObject* globalObject, Structure* structure)
 {
@@ -97,55 +158,19 @@ void ArrayPrototype::finishCreation(VM& vm, JSGlobalObject* globalObject)
     Base::finishCreation(vm);
     ASSERT(inherits(info()));
 
-    putDirectWithoutTransition(vm, Identifiers::toStringAtom(), globalObject->arrayProtoToStringFunction(), static_cast<unsigned>(PropertyAttribute::DontEnum));
-    putDirectWithoutTransition(vm, Identifiers::valuesAtom(), globalObject->arrayProtoValuesFunction(), static_cast<unsigned>(PropertyAttribute::DontEnum));
-    putDirectWithoutTransition(vm, Identifiers::iteratorSymbol(), globalObject->arrayProtoValuesFunction(), static_cast<unsigned>(PropertyAttribute::DontEnum));
+    JSC_REIFY_STATIC_PROPERTIES_EAGERLY();
+    putDirectWithoutTransition(vm, Identifiers::iteratorSymbol(), ensureStaticPropertyWithoutTransition(vm, *this, Identifiers::valuesAtom()), static_cast<unsigned>(PropertyAttribute::DontEnum));
 
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::toLocaleStringAtom(), arrayProtoFuncToLocaleString, static_cast<unsigned>(PropertyAttribute::DontEnum), 0, ImplementationVisibility::Public);
-    JSC_NATIVE_INTRINSIC_FUNCTION_WITHOUT_TRANSITION(Identifiers::concatAtom(), arrayProtoFuncConcat, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public, ArrayConcatIntrinsic);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::fillAtom(), arrayProtoFuncFill, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
-    JSC_NATIVE_INTRINSIC_FUNCTION_WITHOUT_TRANSITION(Identifiers::joinAtom(), arrayProtoFuncJoin, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public, ArrayJoinIntrinsic);
-    JSC_NATIVE_INTRINSIC_FUNCTION_WITHOUT_TRANSITION(Identifiers::popAtom(), arrayProtoFuncPop, static_cast<unsigned>(PropertyAttribute::DontEnum), 0, ImplementationVisibility::Public, ArrayPopIntrinsic);
-    JSC_NATIVE_INTRINSIC_FUNCTION_WITHOUT_TRANSITION(Identifiers::pushAtom(), arrayProtoFuncPush, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public, ArrayPushIntrinsic);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::reverseAtom(), arrayProtoFuncReverse, static_cast<unsigned>(PropertyAttribute::DontEnum), 0, ImplementationVisibility::Public);
-    JSC_NATIVE_INTRINSIC_FUNCTION_WITHOUT_TRANSITION(Identifiers::shiftAtom(), arrayProtoFuncShift, static_cast<unsigned>(PropertyAttribute::DontEnum), 0, ImplementationVisibility::Public, ArrayShiftIntrinsic);
-    JSC_NATIVE_INTRINSIC_FUNCTION_WITHOUT_TRANSITION(Identifiers::shiftPrivateName(), arrayProtoFuncShift, PropertyAttribute::DontEnum | PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly, 0, ImplementationVisibility::Public, ArrayShiftIntrinsic);
-    JSC_NATIVE_INTRINSIC_FUNCTION_WITHOUT_TRANSITION(Identifiers::sliceAtom(), arrayProtoFuncSlice, static_cast<unsigned>(PropertyAttribute::DontEnum), 2, ImplementationVisibility::Public, ArraySliceIntrinsic);
-    JSC_NATIVE_INTRINSIC_FUNCTION_WITHOUT_TRANSITION(Identifiers::sortAtom(), arrayProtoFuncSort, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public, ArraySortIntrinsic);
-    JSC_NATIVE_INTRINSIC_FUNCTION_WITHOUT_TRANSITION(Identifiers::spliceAtom(), arrayProtoFuncSplice, static_cast<unsigned>(PropertyAttribute::DontEnum), 2, ImplementationVisibility::Public, ArraySpliceIntrinsic);
-    JSC_NATIVE_INTRINSIC_FUNCTION_WITHOUT_TRANSITION(Identifiers::unshiftAtom(), arrayProtoFuncUnShift, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public, ArrayUnshiftIntrinsic);
-    JSC_BUILTIN_FUNCTION_WITHOUT_TRANSITION(Identifiers::everyAtom(), arrayPrototypeEveryCodeGenerator, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    JSC_BUILTIN_FUNCTION_WITHOUT_TRANSITION(Identifiers::forEachAtom(), arrayPrototypeForEachCodeGenerator, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    JSC_BUILTIN_FUNCTION_WITHOUT_TRANSITION(Identifiers::someAtom(), arrayPrototypeSomeCodeGenerator, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    JSC_NATIVE_INTRINSIC_FUNCTION_WITHOUT_TRANSITION(Identifiers::indexOfAtom(), arrayProtoFuncIndexOf, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public, ArrayIndexOfIntrinsic);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::lastIndexOfAtom(), arrayProtoFuncLastIndexOf, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
-    JSC_BUILTIN_FUNCTION_WITHOUT_TRANSITION(Identifiers::filterAtom(), arrayPrototypeFilterCodeGenerator, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::flatAtom(), arrayProtoFuncFlat, static_cast<unsigned>(PropertyAttribute::DontEnum), 0, ImplementationVisibility::Public);
-    JSC_BUILTIN_FUNCTION_WITHOUT_TRANSITION(Identifiers::flatMapAtom(), arrayPrototypeFlatMapCodeGenerator, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    JSC_BUILTIN_FUNCTION_WITHOUT_TRANSITION(Identifiers::reduceAtom(), arrayPrototypeReduceCodeGenerator, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    JSC_BUILTIN_FUNCTION_WITHOUT_TRANSITION(Identifiers::reduceRightAtom(), arrayPrototypeReduceRightCodeGenerator, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    JSC_BUILTIN_FUNCTION_WITHOUT_TRANSITION(Identifiers::mapAtom(), arrayPrototypeMapCodeGenerator, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    JSC_NATIVE_INTRINSIC_FUNCTION_WITHOUT_TRANSITION(Identifiers::keysAtom(), arrayProtoFuncKeys, static_cast<unsigned>(PropertyAttribute::DontEnum), 0, ImplementationVisibility::Public, ArrayKeysIntrinsic);
-    JSC_NATIVE_INTRINSIC_FUNCTION_WITHOUT_TRANSITION(Identifiers::entriesAtom(), arrayProtoFuncEntries, static_cast<unsigned>(PropertyAttribute::DontEnum), 0, ImplementationVisibility::Public, ArrayEntriesIntrinsic);
-    JSC_BUILTIN_FUNCTION_WITHOUT_TRANSITION(Identifiers::findAtom(), arrayPrototypeFindCodeGenerator, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    JSC_BUILTIN_FUNCTION_WITHOUT_TRANSITION(Identifiers::findLastAtom(), arrayPrototypeFindLastCodeGenerator, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    JSC_BUILTIN_FUNCTION_WITHOUT_TRANSITION(Identifiers::findIndexAtom(), arrayPrototypeFindIndexCodeGenerator, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    JSC_BUILTIN_FUNCTION_WITHOUT_TRANSITION(Identifiers::findLastIndexAtom(), arrayPrototypeFindLastIndexCodeGenerator, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    JSC_NATIVE_INTRINSIC_FUNCTION_WITHOUT_TRANSITION(Identifiers::includesAtom(), arrayProtoFuncIncludes, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public, ArrayIncludesIntrinsic);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::copyWithinAtom(), arrayProtoFuncCopyWithin, static_cast<unsigned>(PropertyAttribute::DontEnum), 2, ImplementationVisibility::Public);
-    JSC_BUILTIN_FUNCTION_WITHOUT_TRANSITION(Identifiers::atAtom(), arrayPrototypeAtCodeGenerator, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::toReversedAtom(), arrayProtoFuncToReversed, static_cast<unsigned>(PropertyAttribute::DontEnum), 0, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::toSortedAtom(), arrayProtoFuncToSorted, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::toSplicedAtom(), arrayProtoFuncToSpliced, static_cast<unsigned>(PropertyAttribute::DontEnum), 2, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::withAtom(), arrayProtoFuncWith, static_cast<unsigned>(PropertyAttribute::DontEnum), 2, ImplementationVisibility::Public);
-    putDirectWithoutTransition(vm, Identifiers::entriesPrivateName(), getDirect(vm, Identifiers::entriesAtom()), static_cast<unsigned>(PropertyAttribute::ReadOnly));
-    putDirectWithoutTransition(vm, Identifiers::forEachPrivateName(), getDirect(vm, Identifiers::forEachAtom()), static_cast<unsigned>(PropertyAttribute::ReadOnly));
-    putDirectWithoutTransition(vm, Identifiers::includesPrivateName(), getDirect(vm, Identifiers::includesAtom()), static_cast<unsigned>(PropertyAttribute::ReadOnly));
-    putDirectWithoutTransition(vm, Identifiers::indexOfPrivateName(), getDirect(vm, Identifiers::indexOfAtom()), static_cast<unsigned>(PropertyAttribute::ReadOnly));
-    putDirectWithoutTransition(vm, Identifiers::keysPrivateName(), getDirect(vm, Identifiers::keysAtom()), static_cast<unsigned>(PropertyAttribute::ReadOnly));
-    putDirectWithoutTransition(vm, Identifiers::mapPrivateName(), getDirect(vm, Identifiers::mapAtom()), static_cast<unsigned>(PropertyAttribute::ReadOnly));
-    putDirectWithoutTransition(vm, Identifiers::popPrivateName(), getDirect(vm, Identifiers::popAtom()), static_cast<unsigned>(PropertyAttribute::ReadOnly));
-    putDirectWithoutTransition(vm, Identifiers::valuesPrivateName(), globalObject->arrayProtoValuesFunction(), static_cast<unsigned>(PropertyAttribute::ReadOnly));
+    // Builtins use the same functions through private names.
+    putDirectStaticPropertyAliasWithoutTransition(vm, *this, Identifiers::shiftAtom(), Identifiers::shiftPrivateName(), PropertyAttribute::DontEnum | PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly);
+    putDirectStaticPropertyAliasWithoutTransition(vm, *this, Identifiers::entriesAtom(), Identifiers::entriesPrivateName(), static_cast<unsigned>(PropertyAttribute::ReadOnly));
+    putDirectStaticPropertyAliasWithoutTransition(vm, *this, Identifiers::forEachAtom(), Identifiers::forEachPrivateName(), static_cast<unsigned>(PropertyAttribute::ReadOnly));
+    putDirectStaticPropertyAliasWithoutTransition(vm, *this, Identifiers::includesAtom(), Identifiers::includesPrivateName(), static_cast<unsigned>(PropertyAttribute::ReadOnly));
+    putDirectStaticPropertyAliasWithoutTransition(vm, *this, Identifiers::indexOfAtom(), Identifiers::indexOfPrivateName(), static_cast<unsigned>(PropertyAttribute::ReadOnly));
+    putDirectStaticPropertyAliasWithoutTransition(vm, *this, Identifiers::keysAtom(), Identifiers::keysPrivateName(), static_cast<unsigned>(PropertyAttribute::ReadOnly));
+    putDirectStaticPropertyAliasWithoutTransition(vm, *this, Identifiers::mapAtom(), Identifiers::mapPrivateName(), static_cast<unsigned>(PropertyAttribute::ReadOnly));
+    putDirectStaticPropertyAliasWithoutTransition(vm, *this, Identifiers::popAtom(), Identifiers::popPrivateName(), static_cast<unsigned>(PropertyAttribute::ReadOnly));
+    putDirectStaticPropertyAliasWithoutTransition(vm, *this, Identifiers::valuesAtom(), Identifiers::valuesPrivateName(), static_cast<unsigned>(PropertyAttribute::ReadOnly));
 
     JSObject* unscopables = constructEmptyObject(vm, globalObject->nullPrototypeObjectStructure());
     unscopables->convertToDictionary(vm);
@@ -255,7 +280,7 @@ NODELETE inline bool canUseDefaultArrayJoinForToString(JSObject* thisObject)
     return globalObject->isOriginalArrayStructure(structure);
 }
 
-JSC_DEFINE_HOST_FUNCTION(arrayProtoFuncToString, (JSGlobalObject* globalObject, CallFrame* callFrame))
+JSC_DEFINE_COMPILE_TIME_HOST_FUNCTION(arrayProtoFuncToString, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
@@ -508,7 +533,7 @@ inline EncodedJSValue createArrayIteratorObject(JSGlobalObject* globalObject, Ca
     return JSValue::encode(JSArrayIterator::create(vm, globalObject->arrayIteratorStructure(), thisObject, jsNumber(static_cast<unsigned>(kind))));
 }
 
-JSC_DEFINE_HOST_FUNCTION(arrayProtoFuncValues, (JSGlobalObject* globalObject, CallFrame* callFrame))
+JSC_DEFINE_COMPILE_TIME_HOST_FUNCTION(arrayProtoFuncValues, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
     return createArrayIteratorObject(globalObject, callFrame, IterationKind::Values);
 }

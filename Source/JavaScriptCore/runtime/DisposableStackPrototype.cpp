@@ -37,7 +37,7 @@ namespace JSC {
 
 const ClassInfo DisposableStackPrototype::s_info = { "DisposableStack"_s, &Base::s_info, nullptr, nullptr, CREATE_METHOD_TABLE(DisposableStackPrototype) };
 
-static JSC_DECLARE_HOST_FUNCTION(disposableStackProtoDisposedGetter);
+static JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(disposableStackProtoDisposedGetter);
 
 void DisposableStackPrototype::finishCreation(VM& vm, JSGlobalObject* globalObject)
 {
@@ -46,14 +46,14 @@ void DisposableStackPrototype::finishCreation(VM& vm, JSGlobalObject* globalObje
     JSC_BUILTIN_FUNCTION_WITHOUT_TRANSITION(Identifiers::adoptAtom(), disposableStackPrototypeAdoptCodeGenerator, static_cast<unsigned>(PropertyAttribute::DontEnum));
     JSC_BUILTIN_FUNCTION_WITHOUT_TRANSITION(Identifiers::deferAtom(), disposableStackPrototypeDeferMethodCodeGenerator, static_cast<unsigned>(PropertyAttribute::DontEnum));
     JSFunction* disposeFunction = JSC_BUILTIN_FUNCTION_WITHOUT_TRANSITION(Identifiers::disposeAtom(), disposableStackPrototypeDisposeCodeGenerator, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    JSC_NATIVE_GETTER_WITHOUT_TRANSITION(Identifiers::disposedAtom(), disposableStackProtoDisposedGetter, PropertyAttribute::DontEnum | PropertyAttribute::Accessor);
+    JSC_COMPILE_TIME_NATIVE_GETTER_WITHOUT_TRANSITION(Identifiers::disposedAtom(), disposableStackProtoDisposedGetter, PropertyAttribute::DontEnum | PropertyAttribute::Accessor);
     putDirectWithoutTransition(vm, Identifiers::disposeSymbol(), disposeFunction, static_cast<unsigned>(PropertyAttribute::DontEnum));
     JSC_BUILTIN_FUNCTION_WITHOUT_TRANSITION(Identifiers::useAtom(), disposableStackPrototypeUseCodeGenerator, static_cast<unsigned>(PropertyAttribute::DontEnum));
     JSC_BUILTIN_FUNCTION_WITHOUT_TRANSITION(Identifiers::moveAtom(), disposableStackPrototypeMoveCodeGenerator, static_cast<unsigned>(PropertyAttribute::DontEnum));
     JSC_TO_STRING_TAG_WITHOUT_TRANSITION();
 }
 
-JSC_DEFINE_HOST_FUNCTION(disposableStackProtoDisposedGetter, (JSGlobalObject* globalObject, CallFrame* callFrame))
+JSC_DEFINE_COMPILE_TIME_HOST_FUNCTION(disposableStackProtoDisposedGetter, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);

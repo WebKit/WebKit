@@ -33,12 +33,28 @@ namespace JSC {
 
 STATIC_ASSERT_IS_TRIVIALLY_DESTRUCTIBLE(FunctionPrototype);
 
-const ClassInfo FunctionPrototype::s_info = { "Function"_s, &Base::s_info, nullptr, nullptr, CREATE_METHOD_TABLE(FunctionPrototype) };
 
 static JSC_DECLARE_HOST_FUNCTION(functionProtoFuncToString);
 static JSC_DECLARE_HOST_FUNCTION(functionProtoFuncBind);
-static JSC_DECLARE_HOST_FUNCTION(functionProtoFuncSymbolHasInstance);
+static JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(functionProtoFuncSymbolHasInstance);
 static JSC_DECLARE_HOST_FUNCTION(callFunctionPrototype);
+
+} // namespace JSC
+
+/* Source for FunctionPrototype.lut.h
+@begin functionPrototypeTable
+  toString   functionProtoFuncToString   DontEnum|Function 0 FunctionToStringIntrinsic
+  apply      JSBuiltin                   DontEnum|Function 2
+  call       JSBuiltin                   DontEnum|Function 1
+  bind       functionProtoFuncBind       DontEnum|Function 1 FunctionBindIntrinsic
+@end
+*/
+
+#include "FunctionPrototype.lut.h"
+
+namespace JSC {
+
+const ClassInfo FunctionPrototype::s_info = { "Function"_s, &Base::s_info, &functionPrototypeTable, nullptr, CREATE_METHOD_TABLE(FunctionPrototype) };
 
 static JSC_DECLARE_CUSTOM_GETTER(argumentsGetter);
 static JSC_DECLARE_CUSTOM_GETTER(callerGetter);
@@ -63,17 +79,14 @@ void FunctionPrototype::finishCreation(VM& vm, const String& name)
 
 void FunctionPrototype::addFunctionProperties(VM& vm, JSGlobalObject* globalObject, JSFunction** callFunction, JSFunction** applyFunction, JSFunction** hasInstanceSymbolFunction)
 {
-    JSC_NATIVE_INTRINSIC_FUNCTION_WITHOUT_TRANSITION(Identifiers::toStringAtom(), functionProtoFuncToString, static_cast<unsigned>(PropertyAttribute::DontEnum), 0, ImplementationVisibility::Public, FunctionToStringIntrinsic);
-
-    *applyFunction = putDirectBuiltinFunctionWithoutTransition(vm, globalObject, Identifiers::applyAtom(), functionPrototypeApplyCodeGenerator(vm), static_cast<unsigned>(PropertyAttribute::DontEnum));
-    *callFunction = putDirectBuiltinFunctionWithoutTransition(vm, globalObject, Identifiers::callAtom(), functionPrototypeCallCodeGenerator(vm), static_cast<unsigned>(PropertyAttribute::DontEnum));
-    JSC_NATIVE_INTRINSIC_FUNCTION_WITHOUT_TRANSITION(Identifiers::bindAtom(), functionProtoFuncBind, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public, FunctionBindIntrinsic);
+    JSC_REIFY_STATIC_PROPERTIES_EAGERLY();
+    *applyFunction = uncheckedDowncast<JSFunction>(ensureStaticPropertyWithoutTransition(vm, *this, Identifiers::applyAtom()));
+    *callFunction = uncheckedDowncast<JSFunction>(ensureStaticPropertyWithoutTransition(vm, *this, Identifiers::callAtom()));
 
     putDirectCustomGetterSetterWithoutTransition(vm, Identifiers::argumentsAtom(), CustomGetterSetter::create(vm, argumentsGetter, callerAndArgumentsSetter), PropertyAttribute::DontEnum | PropertyAttribute::CustomAccessor);
     putDirectCustomGetterSetterWithoutTransition(vm, Identifiers::callerAtom(), CustomGetterSetter::create(vm, callerGetter, callerAndArgumentsSetter), PropertyAttribute::DontEnum | PropertyAttribute::CustomAccessor);
 
-    *hasInstanceSymbolFunction = JSFunction::create(vm, globalObject, 1, "[Symbol.hasInstance]"_s, functionProtoFuncSymbolHasInstance, ImplementationVisibility::Public);
-    putDirectWithoutTransition(vm, Identifiers::hasInstanceSymbol(), *hasInstanceSymbolFunction, PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly | PropertyAttribute::DontEnum);
+    *hasInstanceSymbolFunction = putDirectNativeFunctionWithoutTransition(vm, globalObject, Identifiers::hasInstanceSymbol(), functionProtoFuncSymbolHasInstance, PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly | PropertyAttribute::DontEnum);
 }
 
 JSC_DEFINE_HOST_FUNCTION(functionProtoFuncToString, (JSGlobalObject* globalObject, CallFrame* callFrame))
@@ -105,7 +118,7 @@ JSC_DEFINE_HOST_FUNCTION(functionProtoFuncToString, (JSGlobalObject* globalObjec
 }
 
 // https://tc39.es/ecma262/#sec-function.prototype-@@hasinstance
-JSC_DEFINE_HOST_FUNCTION(functionProtoFuncSymbolHasInstance, (JSGlobalObject* globalObject, CallFrame* callFrame))
+JSC_DEFINE_COMPILE_TIME_HOST_FUNCTION(functionProtoFuncSymbolHasInstance, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);

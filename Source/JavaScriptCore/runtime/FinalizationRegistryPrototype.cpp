@@ -33,19 +33,31 @@
 
 namespace JSC {
 
-const ClassInfo FinalizationRegistryPrototype::s_info = { "FinalizationRegistry"_s, &Base::s_info, nullptr, nullptr, CREATE_METHOD_TABLE(FinalizationRegistryPrototype) };
-
 static JSC_DECLARE_HOST_FUNCTION(protoFuncFinalizationRegistryRegister);
 static JSC_DECLARE_HOST_FUNCTION(protoFuncFinalizationRegistryUnregister);
+
+} // namespace JSC
+
+/* Source for FinalizationRegistryPrototype.lut.h
+@begin finalizationRegistryPrototypeTable
+  register    protoFuncFinalizationRegistryRegister     DontEnum|Function 2
+  unregister  protoFuncFinalizationRegistryUnregister   DontEnum|Function 1
+@end
+*/
+
+#include "FinalizationRegistryPrototype.lut.h"
+
+namespace JSC {
+
+const ClassInfo FinalizationRegistryPrototype::s_info = { "FinalizationRegistry"_s, &Base::s_info, &finalizationRegistryPrototypeTable, nullptr, CREATE_METHOD_TABLE(FinalizationRegistryPrototype) };
 
 void FinalizationRegistryPrototype::finishCreation(VM& vm, JSGlobalObject* globalObject)
 {
     Base::finishCreation(vm);
     ASSERT(inherits(info()));
 
-    // We can't make this a property name because it's a resevered word in C++...
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::registerAtom(), protoFuncFinalizationRegistryRegister, static_cast<unsigned>(PropertyAttribute::DontEnum), 2, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::unregisterAtom(), protoFuncFinalizationRegistryUnregister, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
+    UNUSED_PARAM(globalObject);
+    JSC_REIFY_STATIC_PROPERTIES_EAGERLY();
     JSC_TO_STRING_TAG_WITHOUT_TRANSITION();
 }
 

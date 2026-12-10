@@ -34,14 +34,28 @@ namespace JSC {
 
 static JSC_DECLARE_HOST_FUNCTION(setIteratorProtoFuncNext);
 
-const ClassInfo SetIteratorPrototype::s_info = { "Set Iterator"_s, &Base::s_info, nullptr, nullptr, CREATE_METHOD_TABLE(SetIteratorPrototype) };
+} // namespace JSC
+
+/* Source for SetIteratorPrototype.lut.h
+@begin setIteratorPrototypeTable
+  next   setIteratorProtoFuncNext   DontEnum|Function 0 JSSetIteratorNextIntrinsic
+@end
+*/
+
+#include "SetIteratorPrototype.lut.h"
+
+namespace JSC {
+
+const ClassInfo SetIteratorPrototype::s_info = { "Set Iterator"_s, &Base::s_info, &setIteratorPrototypeTable, nullptr, CREATE_METHOD_TABLE(SetIteratorPrototype) };
+
 
 void SetIteratorPrototype::finishCreation(VM& vm, JSGlobalObject* globalObject)
 {
     Base::finishCreation(vm);
     ASSERT(inherits(info()));
 
-    JSC_NATIVE_INTRINSIC_FUNCTION_WITHOUT_TRANSITION(Identifiers::nextAtom(), setIteratorProtoFuncNext, static_cast<unsigned>(PropertyAttribute::DontEnum), 0, ImplementationVisibility::Public, JSSetIteratorNextIntrinsic);
+    UNUSED_PARAM(globalObject);
+    JSC_REIFY_STATIC_PROPERTIES_EAGERLY();
     JSC_TO_STRING_TAG_WITHOUT_TRANSITION();
 }
 

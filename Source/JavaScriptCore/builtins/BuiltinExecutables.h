@@ -27,16 +27,22 @@
 
 #include <JavaScriptCore/ExecutableInfo.h>
 #include <JavaScriptCore/JSCBuiltins.h>
+#include <JavaScriptCore/NativeFunction.h>
 #include <JavaScriptCore/ParserModes.h>
 #include <JavaScriptCore/SourceCode.h>
 #include <JavaScriptCore/Weak.h>
 #include <JavaScriptCore/WeakHandleOwner.h>
+#include <wtf/HashMap.h>
 #include <wtf/TZoneMalloc.h>
+#include <wtf/UniqueArray.h>
+#include <wtf/text/AtomStringImpl.h>
 
 namespace JSC {
 
 class UnlinkedFunctionExecutable;
+struct HashTableValue;
 class Identifier;
+class NativeExecutable;
 class VM;
 
 #define BUILTIN_NAME_ONLY(name, functionName, overriddenName, length) name,
@@ -83,6 +89,22 @@ SourceCode name##Source();
     DECLARE_VISIT_AGGREGATE;
 
     NODELETE void clear();
+
+    // What this VM has made so far for host functions, kept here rather than in VM to leave sizeof(VM) alone. See
+    // VM::getHostFunction.
+    // For each CompileTimeHostFunctionRegistry, indexed by ID and allocated when the registry's first function is created.
+    std::array<UniqueArray<Weak<NativeExecutable>>, numberOfCompileTimeHostFunctionRegistries> m_compileTimeHostFunctionExecutables;
+    // What this VM has made from a static hash table, indexed like the table. Reifying a whole table looks it up once.
+    struct StaticHashTableCache {
+        WTF_MAKE_TZONE_ALLOCATED(StaticHashTableCache);
+    public:
+        UniqueArray<RefPtr<AtomStringImpl>> keys;
+        // The function or getter of each entry, followed by the setter of each entry if the table has any.
+        UniqueArray<Weak<NativeExecutable>> executables;
+    };
+    HashMap<const HashTableValue*, std::unique_ptr<StaticHashTableCache>> m_staticHashTableCaches;
+    const HashTableValue* m_lastStaticHashTable { nullptr };
+    StaticHashTableCache* m_lastStaticHashTableCache { nullptr };
 
 private:
     VM& m_vm;

@@ -37,7 +37,6 @@ my @values = ();
 my @table = ();
 my @links = ();
 
-my $hasSetter = "false";
 
 my $includeBuiltin = 0;
 my $inside = 0;
@@ -91,6 +90,9 @@ while (<IN>) {
         if ($att =~ m/Function/) {
             push(@values, { "type" => "PropertyAttribute::Function", "function" => $val, "params" => (length($param) ? $param : ""), "intrinsic" => (length($intrinsic) ? $intrinsic : "NoIntrinsic") });
             #printf STDERR "WARNING: Number of arguments missing for $key/$val\n" if (length($param) == 0);
+        } elsif ($att =~ m/Accessor/ && !($att =~ m/CustomAccessor/)) {
+            # A native getter, an optional native setter (0 for none), and an optional intrinsic for the getter.
+            push(@values, { "type" => "PropertyAttribute::Accessor", "getter" => $val, "setter" => (length($param) && $param ne "0" ? $param : "nullptr"), "intrinsic" => (length($intrinsic) ? $intrinsic : "NoIntrinsic") });
         } elsif ($att =~ m/CellProperty/) {
             my $property = $val;
             push(@values, { "type" => "PropertyAttribute::CellProperty", "property" => $property });
@@ -106,7 +108,6 @@ while (<IN>) {
             if (!($att =~ m/ReadOnly/)) {
                 $put = "set" . jsc_ucfirst($val);
             }
-            $hasSetter = "true";
             push(@values, { "type" => "PropertyAttribute::Property", "get" => $get, "put" => $put });
         } else {
             push(@values, { "type" => "Lexer", "value" => $val });
@@ -393,6 +394,11 @@ sub output() {
                 $firstValue = $values[$i]{"function"};
                 $secondValue = $values[$i]{"params"};
                 $intrinsic = $values[$i]{"intrinsic"};
+            } elsif ($values[$i]{"type"} eq "PropertyAttribute::Accessor") {
+                $typeTag = "Accessor";
+                $firstValue = $values[$i]{"getter"};
+                $secondValue = $values[$i]{"setter"};
+                $intrinsic = $values[$i]{"intrinsic"};
             } elsif ($values[$i]{"type"} eq "PropertyAttribute::Property") {
                 $typeTag = "GetterSetter";
                 $firstValue = $values[$i]{"get"};
@@ -428,8 +434,14 @@ sub output() {
         }
         $hashTableString .= "};\n";
         $hashTableString .= "\n";
+        my %seenPropertyAttributes;
+        foreach my $attr (@attrs) {
+            $seenPropertyAttributes{$_} = 1 foreach split(/\|/, $attr);
+        }
+        my $seenPropertyAttributesString = join(" | ", map { "PropertyAttribute::$_" } sort keys %seenPropertyAttributes);
+        $seenPropertyAttributesString = "static_cast<uint8_t>(static_cast<unsigned>($seenPropertyAttributesString))";
         $hashTableString .= "static constinit const struct HashTable $name =\n";
-        $hashTableString .= "    \{ $packedSize, $compactHashSizeMask, $hasSetter, nullptr, $nameEntries, $nameIndex \};\n";
+        $hashTableString .= "    \{ $packedSize, $compactHashSizeMask, $seenPropertyAttributesString, nullptr, $nameEntries, $nameIndex \};\n";
         $hashTableString .= "\n";
 
         @table = ();

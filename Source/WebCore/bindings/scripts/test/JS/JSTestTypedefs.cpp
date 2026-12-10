@@ -203,7 +203,7 @@ template<> void JSTestTypedefsDOMConstructor::initializeProperties(VM& vm, JSDOM
     m_originalName.set(vm, this, nameString);
     putDirect(vm, JSC::Identifiers::nameAtom(), nameString, JSC::PropertyAttribute::ReadOnly | JSC::PropertyAttribute::DontEnum);
     putDirect(vm, JSC::Identifiers::prototypeAtom(), JSTestTypedefs::prototype(vm, globalObject), JSC::PropertyAttribute::ReadOnly | JSC::PropertyAttribute::DontEnum | JSC::PropertyAttribute::DontDelete);
-    reifyStaticProperties(vm, JSTestTypedefs::info(), JSTestTypedefsConstructorTableValues, *this);
+    reifyStaticPropertiesWithoutTransition(vm, JSTestTypedefs::info(), JSTestTypedefsConstructorTableValues, *this);
 }
 
 /* Hash table for prototype */
@@ -242,7 +242,7 @@ JSC::Structure* JSTestTypedefsPrototype::createStructure(JSC::VM& vm, JSC::JSGlo
 void JSTestTypedefsPrototype::finishCreation(VM& vm)
 {
     Base::finishCreation(vm);
-    reifyStaticProperties(vm, JSTestTypedefs::info(), JSTestTypedefsPrototypeTableValues, *this);
+    reifyStaticPropertiesWithoutTransition(vm, JSTestTypedefs::info(), JSTestTypedefsPrototypeTableValues, *this);
     WebCore::putDirectWithoutTransition(this, vm, JSC::Identifiers::toStringTagSymbol(), jsNontrivialString(vm, info()->className), JSC::PropertyAttribute::DontEnum | JSC::PropertyAttribute::ReadOnly);
 }
 

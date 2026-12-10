@@ -35,7 +35,7 @@ namespace JSC {
 
 static JSC_DECLARE_CUSTOM_GETTER(intlCollatorPrototypeGetterCompare);
 static JSC_DECLARE_HOST_FUNCTION(intlCollatorPrototypeFuncResolvedOptions);
-static JSC_DECLARE_HOST_FUNCTION(intlCollatorFuncCompare);
+static JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(intlCollatorFuncCompare);
 
 }
 
@@ -76,7 +76,7 @@ void IntlCollatorPrototype::finishCreation(VM& vm)
     JSC_TO_STRING_TAG_WITHOUT_TRANSITION();
 }
 
-JSC_DEFINE_HOST_FUNCTION(intlCollatorFuncCompare, (JSGlobalObject* globalObject, CallFrame* callFrame))
+JSC_DEFINE_COMPILE_TIME_HOST_FUNCTION(intlCollatorFuncCompare, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
@@ -124,7 +124,7 @@ JSC_DEFINE_CUSTOM_GETTER(intlCollatorPrototypeGetterCompare, (JSGlobalObject* gl
         JSGlobalObject* globalObject = collator->realm();
         // a. Let F be a new built-in function object as defined in 11.3.4.
         // b. The value of F’s length property is 2.
-        JSFunction* targetObject = JSFunction::create(vm, globalObject, 2, "compare"_s, intlCollatorFuncCompare, ImplementationVisibility::Public);
+        JSFunction* targetObject = JSFunction::create(vm, globalObject, intlCollatorFuncCompare);
 
         // c. Let bc be BoundFunctionCreate(F, «this value»).
         boundCompare = JSBoundFunction::create(vm, globalObject, targetObject, collator, { }, 2, jsEmptyString(vm), SourceTaintedOrigin::Untainted);

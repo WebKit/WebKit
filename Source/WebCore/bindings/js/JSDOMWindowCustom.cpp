@@ -46,6 +46,7 @@
 #include "Location.h"
 #include "ScheduledAction.h"
 #include "Settings.h"
+#include "WebCoreCompileTimeHostFunctions.h"
 #include "WebCoreJSClientData.h"
 #include "WebCoreOpaqueRootInlines.h"
 #include <JavaScriptCore/BuiltinNames.h>
@@ -527,7 +528,7 @@ inline JSValue DialogHandler::returnValue() const
     return slot.getValue(&m_globalObject, identifier);
 }
 
-static JSC_DECLARE_HOST_FUNCTION(showModalDialog);
+static WEBCORE_DECLARE_COMPILE_TIME_HOST_FUNCTION(showModalDialog);
 
 JSC_DEFINE_CUSTOM_GETTER(showModalDialogGetter, (JSGlobalObject* lexicalGlobalObject, EncodedJSValue thisValue, PropertyName propertyName))
 {
@@ -545,7 +546,7 @@ JSC_DEFINE_CUSTOM_GETTER(showModalDialogGetter, (JSGlobalObject* lexicalGlobalOb
     if (RefPtr frame = thisObject->wrapped().frame()) {
         RefPtr localFrame = dynamicDowncast<LocalFrame>(frame.get());
         if (frame->settings().showModalDialogEnabled() && localFrame && LocalDOMWindow::canShowModalDialog(*localFrame)) {
-            auto* jsFunction = JSFunction::create(vm, lexicalGlobalObject, 1, "showModalDialog"_s, showModalDialog, ImplementationVisibility::Public);
+            auto* jsFunction = JSFunction::create(vm, lexicalGlobalObject, showModalDialog);
             thisObject->putDirect(vm, propertyName, jsFunction);
             return JSValue::encode(jsFunction);
         }
@@ -554,7 +555,7 @@ JSC_DEFINE_CUSTOM_GETTER(showModalDialogGetter, (JSGlobalObject* lexicalGlobalOb
     return JSValue::encode(jsUndefined());
 }
 
-JSC_DEFINE_HOST_FUNCTION(showModalDialog, (JSGlobalObject* lexicalGlobalObjectPtr, CallFrame* callFramePtr))
+WEBCORE_DEFINE_COMPILE_TIME_HOST_FUNCTION(showModalDialog, (JSGlobalObject* lexicalGlobalObjectPtr, CallFrame* callFramePtr))
 {
     auto& lexicalGlobalObject = *lexicalGlobalObjectPtr;
     auto& callFrame = *callFramePtr;

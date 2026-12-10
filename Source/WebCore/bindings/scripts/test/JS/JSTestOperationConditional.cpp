@@ -142,7 +142,7 @@ JSC::Structure* JSTestOperationConditionalPrototype::createStructure(JSC::VM& vm
 void JSTestOperationConditionalPrototype::finishCreation(VM& vm)
 {
     Base::finishCreation(vm);
-    reifyStaticProperties(vm, JSTestOperationConditional::info(), JSTestOperationConditionalPrototypeTableValues, *this);
+    reifyStaticPropertiesWithoutTransition(vm, JSTestOperationConditional::info(), JSTestOperationConditionalPrototypeTableValues, *this);
     WebCore::putDirectWithoutTransition(this, vm, JSC::Identifiers::toStringTagSymbol(), jsNontrivialString(vm, info()->className), JSC::PropertyAttribute::DontEnum | JSC::PropertyAttribute::ReadOnly);
 }
 

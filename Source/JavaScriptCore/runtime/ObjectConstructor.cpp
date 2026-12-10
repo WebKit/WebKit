@@ -104,15 +104,15 @@ void ObjectConstructor::finishCreation(VM& vm, JSGlobalObject* globalObject, Obj
 
     putDirectWithoutTransition(vm, Identifiers::prototypeAtom(), objectPrototype, PropertyAttribute::DontEnum | PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly);
 
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::getPrototypeOfPrivateName(), objectConstructorGetPrototypeOf, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::getOwnPropertyDescriptorPrivateName(), objectConstructorGetOwnPropertyDescriptor, static_cast<unsigned>(PropertyAttribute::DontEnum), 2, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::getOwnPropertyNamesPrivateName(), objectConstructorGetOwnPropertyNames, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::getOwnPropertySymbolsPrivateName(), objectConstructorGetOwnPropertySymbols, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::keysPrivateName(), objectConstructorKeys, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::definePropertyPrivateName(), objectConstructorDefineProperty, static_cast<unsigned>(PropertyAttribute::DontEnum), 3, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::createPrivateName(), objectConstructorCreate, static_cast<unsigned>(PropertyAttribute::DontEnum), 2, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::valuesPrivateName(), objectConstructorValues, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
-    JSC_NATIVE_INTRINSIC_FUNCTION_WITHOUT_TRANSITION(Identifiers::hasOwnPrivateName(), objectConstructorHasOwn, static_cast<unsigned>(PropertyAttribute::DontEnum), 2, ImplementationVisibility::Public, ObjectHasOwnIntrinsic);
+    putDirectStaticPropertyAliasWithoutTransition(vm, *this, Identifiers::getPrototypeOfAtom(), Identifiers::getPrototypeOfPrivateName(), static_cast<unsigned>(PropertyAttribute::DontEnum));
+    putDirectStaticPropertyAliasWithoutTransition(vm, *this, Identifiers::getOwnPropertyDescriptorAtom(), Identifiers::getOwnPropertyDescriptorPrivateName(), static_cast<unsigned>(PropertyAttribute::DontEnum));
+    putDirectStaticPropertyAliasWithoutTransition(vm, *this, Identifiers::getOwnPropertyNamesAtom(), Identifiers::getOwnPropertyNamesPrivateName(), static_cast<unsigned>(PropertyAttribute::DontEnum));
+    putDirectStaticPropertyAliasWithoutTransition(vm, *this, Identifiers::getOwnPropertySymbolsAtom(), Identifiers::getOwnPropertySymbolsPrivateName(), static_cast<unsigned>(PropertyAttribute::DontEnum));
+    putDirectStaticPropertyAliasWithoutTransition(vm, *this, Identifiers::keysAtom(), Identifiers::keysPrivateName(), static_cast<unsigned>(PropertyAttribute::DontEnum));
+    putDirectStaticPropertyAliasWithoutTransition(vm, *this, Identifiers::definePropertyAtom(), Identifiers::definePropertyPrivateName(), static_cast<unsigned>(PropertyAttribute::DontEnum));
+    putDirectStaticPropertyAliasWithoutTransition(vm, *this, Identifiers::createAtom(), Identifiers::createPrivateName(), static_cast<unsigned>(PropertyAttribute::DontEnum));
+    putDirectStaticPropertyAliasWithoutTransition(vm, *this, Identifiers::valuesAtom(), Identifiers::valuesPrivateName(), static_cast<unsigned>(PropertyAttribute::DontEnum));
+    putDirectStaticPropertyAliasWithoutTransition(vm, *this, Identifiers::hasOwnAtom(), Identifiers::hasOwnPrivateName(), static_cast<unsigned>(PropertyAttribute::DontEnum));
 }
 
 // ES 19.1.1.1 Object([value])

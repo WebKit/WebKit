@@ -53,8 +53,8 @@ const ClassInfo NumberConstructor::s_info = { "Function"_s, &Base::s_info, &numb
 @end
 */
 
-static JSC_DECLARE_HOST_FUNCTION(callNumberConstructor);
 static JSC_DECLARE_HOST_FUNCTION(constructNumberConstructor);
+static JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION_WITH_CONSTRUCTOR(callNumberConstructor, constructNumberConstructor);
 
 NumberConstructor::NumberConstructor(VM& vm, NativeExecutable* executable, JSGlobalObject* globalObject, Structure* structure)
     : Base(vm, executable, globalObject, structure)
@@ -64,7 +64,7 @@ NumberConstructor::NumberConstructor(VM& vm, NativeExecutable* executable, JSGlo
 NumberConstructor* NumberConstructor::create(VM& vm, Structure* structure, NumberPrototype* numberPrototype)
 {
     JSGlobalObject* globalObject = structure->realm();
-    NativeExecutable* executable = vm.getHostFunction(callNumberConstructor, ImplementationVisibility::Public, NumberConstructorIntrinsic, constructNumberConstructor, nullptr, 1, Identifiers::NumberAtom().string());
+    NativeExecutable* executable = vm.getHostFunction(callNumberConstructor);
     NumberConstructor* constructor = new (NotNull, allocateCell<NumberConstructor>(vm)) NumberConstructor(vm, executable, globalObject, structure);
     constructor->finishCreation(vm, numberPrototype);
     return constructor;
@@ -119,7 +119,7 @@ JSC_DEFINE_HOST_FUNCTION(constructNumberConstructor, (JSGlobalObject* globalObje
 }
 
 // ECMA 15.7.2
-JSC_DEFINE_HOST_FUNCTION(callNumberConstructor, (JSGlobalObject* globalObject, CallFrame* callFrame))
+JSC_DEFINE_COMPILE_TIME_HOST_FUNCTION(callNumberConstructor, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);

@@ -107,6 +107,6 @@ JSC_DECLARE_HOST_FUNCTION(typedArrayViewProtoFuncReduceRight);
 JSC_DECLARE_HOST_FUNCTION(typedArrayViewProtoFuncValues);
 JSC_DECLARE_HOST_FUNCTION(typedArrayProtoViewFuncEntries);
 JSC_DECLARE_HOST_FUNCTION(typedArrayViewProtoFuncKeys);
-JSC_DECLARE_HOST_FUNCTION(typedArrayViewProtoGetterFuncToStringTag);
+JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(typedArrayViewProtoGetterFuncToStringTag);
 
 } // namespace JSC

@@ -436,7 +436,7 @@ IterationRecord getAsyncIteratorExported(JSGlobalObject& globalObject, JSValue i
     return getAsyncIteratorImpl(globalObject, iterable);
 }
 
-JSC_DEFINE_HOST_FUNCTION(asyncFromSyncIteratorCreatePrivate, (JSGlobalObject* globalObject, CallFrame* callFrame))
+JSC_DEFINE_COMPILE_TIME_HOST_FUNCTION(asyncFromSyncIteratorCreatePrivate, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);

@@ -140,7 +140,7 @@ template<> void JSTestCallTracerDOMConstructor::initializeProperties(VM& vm, JSD
     m_originalName.set(vm, this, nameString);
     putDirect(vm, JSC::Identifiers::nameAtom(), nameString, JSC::PropertyAttribute::ReadOnly | JSC::PropertyAttribute::DontEnum);
     putDirect(vm, JSC::Identifiers::prototypeAtom(), JSTestCallTracer::prototype(vm, globalObject), JSC::PropertyAttribute::ReadOnly | JSC::PropertyAttribute::DontEnum | JSC::PropertyAttribute::DontDelete);
-    reifyStaticProperties(vm, JSTestCallTracer::info(), JSTestCallTracerConstructorTableValues, *this);
+    reifyStaticPropertiesWithoutTransition(vm, JSTestCallTracer::info(), JSTestCallTracerConstructorTableValues, *this);
 }
 
 /* Hash table for prototype */
@@ -172,7 +172,7 @@ JSC::Structure* JSTestCallTracerPrototype::createStructure(JSC::VM& vm, JSC::JSG
 void JSTestCallTracerPrototype::finishCreation(VM& vm)
 {
     Base::finishCreation(vm);
-    reifyStaticProperties(vm, JSTestCallTracer::info(), JSTestCallTracerPrototypeTableValues, *this);
+    reifyStaticPropertiesWithoutTransition(vm, JSTestCallTracer::info(), JSTestCallTracerPrototypeTableValues, *this);
     WebCore::putDirectWithoutTransition(this, vm, JSC::Identifiers::toStringTagSymbol(), jsNontrivialString(vm, info()->className), JSC::PropertyAttribute::DontEnum | JSC::PropertyAttribute::ReadOnly);
 }
 

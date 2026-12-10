@@ -39,10 +39,10 @@
 
 namespace JSC {
 static JSC_DECLARE_HOST_FUNCTION(webAssemblyMemoryProtoFuncGrow);
-static JSC_DECLARE_HOST_FUNCTION(webAssemblyMemoryProtoFuncToFixedLengthBuffer);
-static JSC_DECLARE_HOST_FUNCTION(webAssemblyMemoryProtoFuncToResizableBuffer);
+static JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(webAssemblyMemoryProtoFuncToFixedLengthBuffer);
+static JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(webAssemblyMemoryProtoFuncToResizableBuffer);
 static JSC_DECLARE_CUSTOM_GETTER(webAssemblyMemoryProtoGetterBuffer);
-static JSC_DECLARE_HOST_FUNCTION(webAssemblyMemoryProtoFuncType);
+static JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(webAssemblyMemoryProtoFuncType);
 }
 
 #include "WebAssemblyMemoryPrototype.lut.h"
@@ -95,7 +95,7 @@ JSC_DEFINE_HOST_FUNCTION(webAssemblyMemoryProtoFuncGrow, (JSGlobalObject* global
     return JSValue::encode(jsNumber(result.pageCount()));
 }
 
-JSC_DEFINE_HOST_FUNCTION(webAssemblyMemoryProtoFuncToFixedLengthBuffer, (JSGlobalObject* globalObject, CallFrame* callFrame))
+JSC_DEFINE_COMPILE_TIME_HOST_FUNCTION(webAssemblyMemoryProtoFuncToFixedLengthBuffer, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
     VM& vm = globalObject->vm();
     auto throwScope = DECLARE_THROW_SCOPE(vm);
@@ -105,7 +105,7 @@ JSC_DEFINE_HOST_FUNCTION(webAssemblyMemoryProtoFuncToFixedLengthBuffer, (JSGloba
     RELEASE_AND_RETURN(throwScope, JSValue::encode(memory->toFixedLengthBuffer(globalObject)));
 }
 
-JSC_DEFINE_HOST_FUNCTION(webAssemblyMemoryProtoFuncToResizableBuffer, (JSGlobalObject* globalObject, CallFrame* callFrame))
+JSC_DEFINE_COMPILE_TIME_HOST_FUNCTION(webAssemblyMemoryProtoFuncToResizableBuffer, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
     VM& vm = globalObject->vm();
     auto throwScope = DECLARE_THROW_SCOPE(vm);
@@ -125,7 +125,7 @@ JSC_DEFINE_CUSTOM_GETTER(webAssemblyMemoryProtoGetterBuffer, (JSGlobalObject* gl
     RELEASE_AND_RETURN(throwScope, JSValue::encode(memory->buffer(globalObject)));
 }
 
-JSC_DEFINE_HOST_FUNCTION(webAssemblyMemoryProtoFuncType, (JSGlobalObject* globalObject, CallFrame* callFrame))
+JSC_DEFINE_COMPILE_TIME_HOST_FUNCTION(webAssemblyMemoryProtoFuncType, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
     VM& vm = globalObject->vm();
     auto throwScope = DECLARE_THROW_SCOPE(vm);
@@ -155,11 +155,11 @@ void WebAssemblyMemoryPrototype::finishCreation(VM& vm, JSGlobalObject* globalOb
     JSC_TO_STRING_TAG_WITHOUT_TRANSITION();
 
     if (Options::useWasmJSTypes())
-        JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION("type"_s, webAssemblyMemoryProtoFuncType, static_cast<unsigned>(PropertyAttribute::None), 0, ImplementationVisibility::Public);
+        JSC_COMPILE_TIME_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::typeAtom(), webAssemblyMemoryProtoFuncType, static_cast<unsigned>(PropertyAttribute::None));
 
     if (Options::useWasmMemoryToBufferAPIs()) {
-        JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION("toFixedLengthBuffer"_s, webAssemblyMemoryProtoFuncToFixedLengthBuffer, static_cast<unsigned>(PropertyAttribute::None), 0, ImplementationVisibility::Public);
-        JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION("toResizableBuffer"_s, webAssemblyMemoryProtoFuncToResizableBuffer, static_cast<unsigned>(PropertyAttribute::None), 0, ImplementationVisibility::Public);
+        JSC_COMPILE_TIME_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifier::fromString(vm, "toFixedLengthBuffer"_s), webAssemblyMemoryProtoFuncToFixedLengthBuffer, static_cast<unsigned>(PropertyAttribute::None));
+        JSC_COMPILE_TIME_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifier::fromString(vm, "toResizableBuffer"_s), webAssemblyMemoryProtoFuncToResizableBuffer, static_cast<unsigned>(PropertyAttribute::None));
     }
 }
 

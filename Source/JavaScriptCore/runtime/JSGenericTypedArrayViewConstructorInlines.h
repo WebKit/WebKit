@@ -59,8 +59,8 @@ void JSGenericTypedArrayViewConstructor<ViewClass>::finishCreation(VM& vm, JSGlo
     putDirectWithoutTransition(vm, Identifiers::BYTES_PER_ELEMENTAtom(), jsNumber(ViewClass::elementSize), PropertyAttribute::DontEnum | PropertyAttribute::ReadOnly | PropertyAttribute::DontDelete);
 
     if constexpr (std::is_same_v<ViewClass, JSUint8Array>) {
-        JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::fromBase64Atom(), uint8ArrayConstructorFromBase64, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
-        JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::fromHexAtom(), uint8ArrayConstructorFromHex, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
+        JSC_COMPILE_TIME_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::fromBase64Atom(), uint8ArrayConstructorFromBase64, static_cast<unsigned>(PropertyAttribute::DontEnum));
+        JSC_COMPILE_TIME_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::fromHexAtom(), uint8ArrayConstructorFromHex, static_cast<unsigned>(PropertyAttribute::DontEnum));
     }
 }
 

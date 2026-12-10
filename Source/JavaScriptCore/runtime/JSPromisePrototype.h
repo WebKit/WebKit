@@ -57,6 +57,6 @@ private:
 };
 
 bool promiseSpeciesWatchpointIsValid(VM&, JSPromise*);
-JSC_DECLARE_HOST_FUNCTION(promiseProtoFuncThen);
+JSC_DECLARE_COMPILE_TIME_HOST_FUNCTION(promiseProtoFuncThen);
 
 } // namespace JSC

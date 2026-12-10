@@ -267,7 +267,7 @@ JSC::Structure* JSTestEventConstructorPrototype::createStructure(JSC::VM& vm, JS
 void JSTestEventConstructorPrototype::finishCreation(VM& vm)
 {
     Base::finishCreation(vm);
-    reifyStaticProperties(vm, JSTestEventConstructor::info(), JSTestEventConstructorPrototypeTableValues, *this);
+    reifyStaticPropertiesWithoutTransition(vm, JSTestEventConstructor::info(), JSTestEventConstructorPrototypeTableValues, *this);
     WebCore::putDirectWithoutTransition(this, vm, JSC::Identifiers::toStringTagSymbol(), jsNontrivialString(vm, info()->className), JSC::PropertyAttribute::DontEnum | JSC::PropertyAttribute::ReadOnly);
 }
 

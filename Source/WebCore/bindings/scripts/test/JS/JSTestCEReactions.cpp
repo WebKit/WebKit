@@ -150,7 +150,7 @@ JSC::Structure* JSTestCEReactionsPrototype::createStructure(JSC::VM& vm, JSC::JS
 void JSTestCEReactionsPrototype::finishCreation(VM& vm)
 {
     Base::finishCreation(vm);
-    reifyStaticProperties(vm, JSTestCEReactions::info(), JSTestCEReactionsPrototypeTableValues, *this);
+    reifyStaticPropertiesWithoutTransition(vm, JSTestCEReactions::info(), JSTestCEReactionsPrototypeTableValues, *this);
     WebCore::putDirectWithoutTransition(this, vm, JSC::Identifiers::toStringTagSymbol(), jsNontrivialString(vm, info()->className), JSC::PropertyAttribute::DontEnum | JSC::PropertyAttribute::ReadOnly);
 }
 

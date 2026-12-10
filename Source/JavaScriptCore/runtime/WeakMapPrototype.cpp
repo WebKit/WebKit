@@ -34,25 +34,38 @@
 
 namespace JSC {
 
-const ClassInfo WeakMapPrototype::s_info = { "WeakMap"_s, &Base::s_info, nullptr, nullptr, CREATE_METHOD_TABLE(WeakMapPrototype) };
-
 static JSC_DECLARE_HOST_FUNCTION(protoFuncWeakMapDelete);
 static JSC_DECLARE_HOST_FUNCTION(protoFuncWeakMapGet);
 static JSC_DECLARE_HOST_FUNCTION(protoFuncWeakMapHas);
 static JSC_DECLARE_HOST_FUNCTION(protoFuncWeakMapGetOrInsert);
 static JSC_DECLARE_HOST_FUNCTION(protoFuncWeakMapGetOrInsertComputed);
 
+} // namespace JSC
+
+/* Source for WeakMapPrototype.lut.h
+@begin weakMapPrototypeTable
+  delete                protoFuncWeakMapDelete               DontEnum|Function 1
+  get                   protoFuncWeakMapGet                  DontEnum|Function 1 JSWeakMapGetIntrinsic
+  has                   protoFuncWeakMapHas                  DontEnum|Function 1 JSWeakMapHasIntrinsic
+  set                   protoFuncWeakMapSet                  DontEnum|Function 2 JSWeakMapSetIntrinsic
+  getOrInsert           protoFuncWeakMapGetOrInsert          DontEnum|Function 2
+  getOrInsertComputed   protoFuncWeakMapGetOrInsertComputed  DontEnum|Function 2
+@end
+*/
+
+#include "WeakMapPrototype.lut.h"
+
+namespace JSC {
+
+const ClassInfo WeakMapPrototype::s_info = { "WeakMap"_s, &Base::s_info, &weakMapPrototypeTable, nullptr, CREATE_METHOD_TABLE(WeakMapPrototype) };
+
 void WeakMapPrototype::finishCreation(VM& vm, JSGlobalObject* globalObject)
 {
     Base::finishCreation(vm);
     ASSERT(inherits(info()));
 
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::deleteAtom(), protoFuncWeakMapDelete, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public);
-    JSC_NATIVE_INTRINSIC_FUNCTION_WITHOUT_TRANSITION(Identifiers::getAtom(), protoFuncWeakMapGet, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public, JSWeakMapGetIntrinsic);
-    JSC_NATIVE_INTRINSIC_FUNCTION_WITHOUT_TRANSITION(Identifiers::hasAtom(), protoFuncWeakMapHas, static_cast<unsigned>(PropertyAttribute::DontEnum), 1, ImplementationVisibility::Public, JSWeakMapHasIntrinsic);
-    JSC_NATIVE_INTRINSIC_FUNCTION_WITHOUT_TRANSITION(Identifiers::setAtom(), protoFuncWeakMapSet, static_cast<unsigned>(PropertyAttribute::DontEnum), 2, ImplementationVisibility::Public, JSWeakMapSetIntrinsic);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::getOrInsertAtom(), protoFuncWeakMapGetOrInsert, static_cast<unsigned>(PropertyAttribute::DontEnum), 2, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::getOrInsertComputedAtom(), protoFuncWeakMapGetOrInsertComputed, static_cast<unsigned>(PropertyAttribute::DontEnum), 2, ImplementationVisibility::Public);
+    UNUSED_PARAM(globalObject);
+    JSC_REIFY_STATIC_PROPERTIES_EAGERLY();
     JSC_TO_STRING_TAG_WITHOUT_TRANSITION();
 }
 

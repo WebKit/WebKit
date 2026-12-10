@@ -27,6 +27,7 @@ namespace JSC {
 class FunctionPrototype final : public InternalFunction {
 public:
     typedef InternalFunction Base;
+    static constexpr unsigned StructureFlags = Base::StructureFlags | HasStaticPropertyTable;
 
     static FunctionPrototype* create(VM& vm, Structure* structure)
     {

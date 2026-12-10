@@ -136,7 +136,7 @@ bool addRuntimeEnabledProperty(JSC::VM& vm, JSC::JSObject& target, const JSC::Cl
     for (auto& value : tableValues) {
         if (value.m_key != name)
             continue;
-        JSC::reifyStaticProperty(vm, classInfo, propertyName, value, target);
+        JSC::reifyStaticProperty(vm, classInfo, tableValues, propertyName, value, target);
         return true;
     }
 

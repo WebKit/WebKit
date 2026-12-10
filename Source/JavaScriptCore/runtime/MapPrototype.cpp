@@ -37,8 +37,6 @@
 
 namespace JSC {
 
-const ClassInfo MapPrototype::s_info = { "Map"_s, &Base::s_info, nullptr, nullptr, CREATE_METHOD_TABLE(MapPrototype) };
-
 static JSC_DECLARE_HOST_FUNCTION(mapProtoFuncClear);
 static JSC_DECLARE_HOST_FUNCTION(mapProtoFuncDelete);
 static JSC_DECLARE_HOST_FUNCTION(mapProtoFuncGet);
@@ -48,60 +46,60 @@ static JSC_DECLARE_HOST_FUNCTION(mapProtoFuncGetOrInsert);
 static JSC_DECLARE_HOST_FUNCTION(mapProtoFuncGetOrInsertComputed);
 static JSC_DECLARE_HOST_FUNCTION(mapProtoFuncValues);
 static JSC_DECLARE_HOST_FUNCTION(mapProtoFuncKeys);
-JSC_DECLARE_HOST_FUNCTION(mapProtoFuncEntries);
 
 static JSC_DECLARE_HOST_FUNCTION(mapProtoFuncSize);
+
+// Map.prototype.entries is also Map.prototype[Symbol.iterator], and the global object keeps it for for-of.
+static JSValue createMapPrototypeEntries(VM&, JSObject* object)
+{
+    return object->realm()->mapProtoEntriesFunction();
+}
+
+} // namespace JSC
+
+/* Source for MapPrototype.lut.h
+@begin mapPrototypeTable
+  clear                 mapProtoFuncClear                DontEnum|Function 0
+  delete                mapProtoFuncDelete               DontEnum|Function 1 JSMapDeleteIntrinsic
+  entries               createMapPrototypeEntries        DontEnum|PropertyCallback
+  forEach               JSBuiltin                        DontEnum|Function 1
+  get                   mapProtoFuncGet                  DontEnum|Function 1 JSMapGetIntrinsic
+  has                   mapProtoFuncHas                  DontEnum|Function 1 JSMapHasIntrinsic
+  keys                  mapProtoFuncKeys                 DontEnum|Function 0 JSMapKeysIntrinsic
+  set                   mapProtoFuncSet                  DontEnum|Function 2 JSMapSetIntrinsic
+  getOrInsert           mapProtoFuncGetOrInsert          DontEnum|Function 2
+  getOrInsertComputed   mapProtoFuncGetOrInsertComputed  DontEnum|Function 2
+  size                  mapProtoFuncSize                 DontEnum|Accessor 0 JSMapSizeIntrinsic
+  values                mapProtoFuncValues               DontEnum|Function 0 JSMapValuesIntrinsic
+@end
+*/
+
+#include "MapPrototype.lut.h"
+
+namespace JSC {
+
+const ClassInfo MapPrototype::s_info = { "Map"_s, &Base::s_info, &mapPrototypeTable, nullptr, CREATE_METHOD_TABLE(MapPrototype) };
     
 void MapPrototype::finishCreation(VM& vm, JSGlobalObject* globalObject)
 {
     Base::finishCreation(vm);
     ASSERT(inherits(info()));
 
-    JSFunction* clearFunc = JSFunction::create(vm, globalObject, 0, Identifiers::clearAtom().string(), mapProtoFuncClear, ImplementationVisibility::Public);
-    putDirectWithoutTransition(vm, Identifiers::clearAtom(), clearFunc, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    putDirectWithoutTransition(vm, Identifiers::clearPrivateName(), clearFunc, static_cast<unsigned>(PropertyAttribute::DontEnum));
+    JSC_REIFY_STATIC_PROPERTIES_EAGERLY();
 
-    JSFunction* deleteFunc = JSFunction::create(vm, globalObject, 1, Identifiers::deleteAtom().string(), mapProtoFuncDelete, ImplementationVisibility::Public, JSMapDeleteIntrinsic);
-    putDirectWithoutTransition(vm, Identifiers::deleteAtom(), deleteFunc, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    putDirectWithoutTransition(vm, Identifiers::deletePrivateName(), deleteFunc, static_cast<unsigned>(PropertyAttribute::DontEnum));
+    // Builtins use the same functions through private names.
+    putDirectStaticPropertyAliasWithoutTransition(vm, *this, Identifiers::clearAtom(), Identifiers::clearPrivateName(), static_cast<unsigned>(PropertyAttribute::DontEnum));
+    putDirectStaticPropertyAliasWithoutTransition(vm, *this, Identifiers::deleteAtom(), Identifiers::deletePrivateName(), static_cast<unsigned>(PropertyAttribute::DontEnum));
+    putDirectStaticPropertyAliasWithoutTransition(vm, *this, Identifiers::entriesAtom(), Identifiers::entriesPrivateName(), static_cast<unsigned>(PropertyAttribute::DontEnum));
+    putDirectStaticPropertyAliasWithoutTransition(vm, *this, Identifiers::forEachAtom(), Identifiers::forEachPrivateName(), static_cast<unsigned>(PropertyAttribute::DontEnum));
+    putDirectStaticPropertyAliasWithoutTransition(vm, *this, Identifiers::getAtom(), Identifiers::getPrivateName(), static_cast<unsigned>(PropertyAttribute::DontEnum));
+    putDirectStaticPropertyAliasWithoutTransition(vm, *this, Identifiers::hasAtom(), Identifiers::hasPrivateName(), static_cast<unsigned>(PropertyAttribute::DontEnum));
+    putDirectStaticPropertyAliasWithoutTransition(vm, *this, Identifiers::keysAtom(), Identifiers::keysPrivateName(), static_cast<unsigned>(PropertyAttribute::DontEnum));
+    putDirectStaticPropertyAliasWithoutTransition(vm, *this, Identifiers::setAtom(), Identifiers::setPrivateName(), static_cast<unsigned>(PropertyAttribute::DontEnum));
+    putDirectStaticPropertyAliasWithoutTransition(vm, *this, Identifiers::sizeAtom(), Identifiers::sizePrivateName(), static_cast<unsigned>(PropertyAttribute::DontEnum));
+    putDirectStaticPropertyAliasWithoutTransition(vm, *this, Identifiers::valuesAtom(), Identifiers::valuesPrivateName(), static_cast<unsigned>(PropertyAttribute::DontEnum));
 
-    JSFunction* entries = globalObject->mapProtoEntriesFunction();
-    putDirectWithoutTransition(vm, Identifiers::entriesAtom(), entries, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    putDirectWithoutTransition(vm, Identifiers::entriesPrivateName(), entries, static_cast<unsigned>(PropertyAttribute::DontEnum));
-
-    JSFunction* forEachFunc = JSFunction::create(vm, globalObject, mapPrototypeForEachCodeGenerator(vm), globalObject);
-    putDirectWithoutTransition(vm, Identifiers::forEachAtom(), forEachFunc, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    putDirectWithoutTransition(vm, Identifiers::forEachPrivateName(), forEachFunc, static_cast<unsigned>(PropertyAttribute::DontEnum));
-
-    JSFunction* getFunc = JSFunction::create(vm, globalObject, 1, Identifiers::getAtom().string(), mapProtoFuncGet, ImplementationVisibility::Public, JSMapGetIntrinsic);
-    putDirectWithoutTransition(vm, Identifiers::getAtom(), getFunc, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    putDirectWithoutTransition(vm, Identifiers::getPrivateName(), getFunc, static_cast<unsigned>(PropertyAttribute::DontEnum));
-
-    JSFunction* hasFunc = JSFunction::create(vm, globalObject, 1, Identifiers::hasAtom().string(), mapProtoFuncHas, ImplementationVisibility::Public, JSMapHasIntrinsic);
-    putDirectWithoutTransition(vm, Identifiers::hasAtom(), hasFunc, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    putDirectWithoutTransition(vm, Identifiers::hasPrivateName(), hasFunc, static_cast<unsigned>(PropertyAttribute::DontEnum));
-
-    JSFunction* keysFunc = JSFunction::create(vm, globalObject, 0, Identifiers::keysAtom().string(), mapProtoFuncKeys, ImplementationVisibility::Public, JSMapKeysIntrinsic);
-    putDirectWithoutTransition(vm, Identifiers::keysAtom(), keysFunc, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    putDirectWithoutTransition(vm, Identifiers::keysPrivateName(), keysFunc, static_cast<unsigned>(PropertyAttribute::DontEnum));
-
-    JSFunction* setFunc = JSFunction::create(vm, globalObject, 2, Identifiers::setAtom().string(), mapProtoFuncSet, ImplementationVisibility::Public, JSMapSetIntrinsic);
-    putDirectWithoutTransition(vm, Identifiers::setAtom(), setFunc, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    putDirectWithoutTransition(vm, Identifiers::setPrivateName(), setFunc, static_cast<unsigned>(PropertyAttribute::DontEnum));
-
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::getOrInsertAtom(), mapProtoFuncGetOrInsert, static_cast<unsigned>(PropertyAttribute::DontEnum), 2, ImplementationVisibility::Public);
-    JSC_NATIVE_FUNCTION_WITHOUT_TRANSITION(Identifiers::getOrInsertComputedAtom(), mapProtoFuncGetOrInsertComputed, static_cast<unsigned>(PropertyAttribute::DontEnum), 2, ImplementationVisibility::Public);
-
-    JSFunction* sizeGetter = JSFunction::create(vm, globalObject, 0, "get size"_s, mapProtoFuncSize, ImplementationVisibility::Public, JSMapSizeIntrinsic);
-    GetterSetter* sizeAccessor = GetterSetter::create(vm, globalObject, sizeGetter, nullptr);
-    putDirectNonIndexAccessorWithoutTransition(vm, Identifiers::sizeAtom(), sizeAccessor, PropertyAttribute::DontEnum | PropertyAttribute::Accessor);
-    putDirectNonIndexAccessorWithoutTransition(vm, Identifiers::sizePrivateName(), sizeAccessor, PropertyAttribute::DontEnum | PropertyAttribute::Accessor);
-
-    JSFunction* valuesFunc = JSFunction::create(vm, globalObject, 0, Identifiers::valuesAtom().string(), mapProtoFuncValues, ImplementationVisibility::Public, JSMapValuesIntrinsic);
-    putDirectWithoutTransition(vm, Identifiers::valuesAtom(), valuesFunc, static_cast<unsigned>(PropertyAttribute::DontEnum));
-    putDirectWithoutTransition(vm, Identifiers::valuesPrivateName(), valuesFunc, static_cast<unsigned>(PropertyAttribute::DontEnum));
-
-    putDirectWithoutTransition(vm, Identifiers::iteratorSymbol(), entries, static_cast<unsigned>(PropertyAttribute::DontEnum));
+    putDirectWithoutTransition(vm, Identifiers::iteratorSymbol(), ensureStaticPropertyWithoutTransition(vm, *this, Identifiers::entriesAtom()), static_cast<unsigned>(PropertyAttribute::DontEnum));
     JSC_TO_STRING_TAG_WITHOUT_TRANSITION();
 
     globalObject->installMapPrototypeWatchpoint(this);
@@ -257,7 +255,7 @@ JSC_DEFINE_HOST_FUNCTION(mapProtoFuncKeys, (JSGlobalObject* globalObject, CallFr
     return JSValue::encode(createMapIteratorObject(globalObject, callFrame, IterationKind::Keys));
 }
 
-JSC_DEFINE_HOST_FUNCTION(mapProtoFuncEntries, (JSGlobalObject* globalObject, CallFrame* callFrame))
+JSC_DEFINE_COMPILE_TIME_HOST_FUNCTION(mapProtoFuncEntries, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
     return JSValue::encode(createMapIteratorObject(globalObject, callFrame, IterationKind::Entries));
 }
