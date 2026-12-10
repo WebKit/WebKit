@@ -83,6 +83,7 @@ class FramebufferMtl : public FramebufferImpl
                        const gl::Rectangle &destArea,
                        GLbitfield mask,
                        GLenum filter) override;
+    angle::Result blitRanges(const gl::Context *context, const gl::BlitRanges &ranges) override;
 
     gl::FramebufferStatus checkStatus(const gl::Context *context) const override;
 
