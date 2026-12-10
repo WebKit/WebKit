@@ -65,7 +65,7 @@ struct GPUExternalTextureDescriptor : public GPUObjectDescriptorBase {
                 return result;
             },
             [&](const Ref<WebCodecsVideoFrame>& videoFrame) -> WebGPUVideoSourceIdentifier {
-                return videoFrame->internalFrame();
+                return videoFrame->internalFrameForVisibleRect();
             }
         );
 #else

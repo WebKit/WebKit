@@ -1,0 +1,13 @@
+
+PASS texImage2D() takes a whole frame
+PASS texImage2D() takes the visible rectangle
+PASS texImage2D() takes a visible rectangle away from the origin
+PASS texImage2D() takes a whole frame at its display size
+PASS texImage2D() takes the visible rectangle at the display size
+PASS texImage2D() takes the visible rectangle of a rotated frame
+PASS texSubImage2D() takes the visible rectangle
+PASS texImage2D() takes nothing from outside the visible rectangle when scaling
+PASS texImage2D() flips the visible rectangle with UNPACK_FLIP_Y_WEBGL
+PASS texImage2D() takes the source sub-rectangle within the visible rectangle
+PASS texImage3D() takes the visible rectangle
+

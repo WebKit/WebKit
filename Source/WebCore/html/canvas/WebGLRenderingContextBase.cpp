@@ -3758,6 +3758,16 @@ ExceptionOr<void> WebGLRenderingContextBase::texImageSource(TexImageFunctionID f
         return { };
     }
 
+    // A frame cropped by its visible rectangle or scaled to its display size is uploaded as its canvas image, the
+    // visible rectangle at the display size that validateTexFunc() checked.
+    if (!source.isWholeCanvasImage()) {
+        RefPtr image = source.createCanvasImage(*protect(scriptExecutionContext()));
+        if (!image)
+            return { };
+        texImageImpl(functionID, target, level, internalformat, xoffset, yoffset, zoffset, format, type, *image, AlphaPremultiplication::Premultiplied, m_unpackFlipY, m_unpackPremultiplyAlpha, inputSourceImageRect, depth, unpackImageHeight);
+        return { };
+    }
+
     RefPtr internalFrame = source.internalFrameForRendering(*protect(scriptExecutionContext()));
 
     // The texture has the size of the frame once rotated.

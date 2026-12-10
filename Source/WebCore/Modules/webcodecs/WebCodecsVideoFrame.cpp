@@ -35,6 +35,7 @@
 #include "DOMRectReadOnly.h"
 #include "DrawableImage.h"
 #include "ExceptionOr.h"
+#include "GraphicsContext.h"
 #include "HTMLCanvasElement.h"
 #include "HTMLImageElement.h"
 #include "HTMLVideoElement.h"
@@ -641,6 +642,87 @@ RefPtr<VideoFrame> WebCodecsVideoFrame::internalFrameForRendering(ScriptExecutio
     if (!frame || context.settingsValues().webCodecsVideoFrameRotationEnabled)
         return frame;
     return frame->updateOrientation(VideoFrameRotation::None, false, VideoFrame::ShouldClone::Yes);
+}
+
+FloatRect WebCodecsVideoFrame::renderingRect(const VideoFrame& renderedFrame) const
+{
+    return renderingRect(renderedFrame, FloatSize(static_cast<float>(m_data.displayWidth), static_cast<float>(m_data.displayHeight)));
+}
+
+FloatRect WebCodecsVideoFrame::renderingRect(const VideoFrame& renderedFrame, FloatSize imageSize) const
+{
+    auto orientation = renderedFrame.orientation();
+    FloatSize codedSize = renderedFrame.presentationSize();
+    auto orientedSize = orientation.usesWidthAsHeight() ? codedSize.transposedSize() : codedSize;
+    // Where the visible rectangle lands when the frame is drawn at its own size, oriented as drawNativeImage() does.
+    FloatRect visibleRect { static_cast<float>(m_data.visibleLeft), static_cast<float>(m_data.visibleTop), static_cast<float>(m_data.visibleWidth), static_cast<float>(m_data.visibleHeight) };
+    auto orientedVisibleRect = orientation.transformFromDefault(orientedSize).mapRect(visibleRect);
+    if (orientedVisibleRect.isEmpty() || imageSize.isEmpty())
+        return { { }, orientedSize };
+
+    float scaleX = imageSize.width() / orientedVisibleRect.width();
+    float scaleY = imageSize.height() / orientedVisibleRect.height();
+    return { -orientedVisibleRect.x() * scaleX, -orientedVisibleRect.y() * scaleY, orientedSize.width() * scaleX, orientedSize.height() * scaleY };
+}
+
+bool WebCodecsVideoFrame::isVisibleRectWholeFrame() const
+{
+    return !m_data.visibleLeft && !m_data.visibleTop && m_data.visibleWidth == m_data.codedWidth && m_data.visibleHeight == m_data.codedHeight;
+}
+
+bool WebCodecsVideoFrame::isWholeCanvasImage() const
+{
+    RefPtr frame = m_data.internalFrame;
+    if (!frame)
+        return true;
+    if (!isVisibleRectWholeFrame())
+        return false;
+    bool transposed = frame->has90DegreeRotation();
+    return m_data.displayWidth == (transposed ? m_data.visibleHeight : m_data.visibleWidth)
+        && m_data.displayHeight == (transposed ? m_data.visibleWidth : m_data.visibleHeight);
+}
+
+RefPtr<NativeImage> WebCodecsVideoFrame::createCanvasImage(ScriptExecutionContext& context) const
+{
+    RefPtr frame = internalFrameForRendering(context);
+    if (!frame || !m_data.visibleWidth || !m_data.visibleHeight || !m_data.displayWidth || !m_data.displayHeight)
+        return nullptr;
+
+    // The visible rectangle is cut out at its own size first, so that scaling it to the display size cannot blend in
+    // pixels from outside it.
+    FloatSize visibleSize(static_cast<float>(m_data.visibleWidth), static_cast<float>(m_data.visibleHeight));
+    if (frame->orientation().usesWidthAsHeight())
+        visibleSize = visibleSize.transposedSize();
+    RefPtr visibleImage = ImageBitmap::createImageBuffer(context, visibleSize, ColorSpace::SRGB());
+    if (!visibleImage)
+        return nullptr;
+    visibleImage->context().drawVideoFrame(*frame, renderingRect(*frame, visibleSize), ShouldDiscardAlpha::No, { frame->orientation() });
+
+    FloatSize displaySize(static_cast<float>(m_data.displayWidth), static_cast<float>(m_data.displayHeight));
+    if (displaySize == visibleSize)
+        return ImageBuffer::sinkIntoNativeImage(WTF::move(visibleImage));
+
+    RefPtr displayImage = ImageBitmap::createImageBuffer(context, displaySize, ColorSpace::SRGB());
+    if (!displayImage)
+        return nullptr;
+    displayImage->context().drawImageBuffer(*visibleImage, FloatRect { { }, displaySize });
+    return ImageBuffer::sinkIntoNativeImage(WTF::move(displayImage));
+}
+
+RefPtr<VideoFrame> WebCodecsVideoFrame::internalFrameForVisibleRect() const
+{
+    if (!m_data.internalFrame || isVisibleRectWholeFrame())
+        return m_data.internalFrame;
+
+    RefPtr context = scriptExecutionContext();
+    if (!context)
+        return nullptr;
+
+    RefPtr image = createCanvasImage(*context);
+    if (!image)
+        return nullptr;
+
+    return VideoFrame::fromNativeImage(*image);
 }
 
 double WebCodecsVideoFrame::rotation() const

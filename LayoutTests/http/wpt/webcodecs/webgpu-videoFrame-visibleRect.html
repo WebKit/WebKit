@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script>
+// GPUQueue.copyExternalImageToTexture() and GPUDevice.importExternalTexture() take a VideoFrame's visible rectangle at
+// its display size. The source picture is 64x64 in four opaque colors: red top left, green top right, blue bottom
+// left, yellow bottom right.
+const size = 64;
+const red = [255, 0, 0], green = [0, 255, 0], blue = [0, 0, 255], yellow = [255, 255, 0];
+
+const shader = `
+struct VertexOut {
+    @builtin(position) position: vec4f,
+    @location(0) uv: vec2f,
+}
+
+@vertex fn vertexMain(@builtin(vertex_index) index: u32) -> VertexOut {
+    // One oversized triangle covering the viewport, with uv (0,0) at its top left corner.
+    var positions = array<vec2f, 3>(vec2f(-1, -1), vec2f(3, -1), vec2f(-1, 3));
+    var uvs = array<vec2f, 3>(vec2f(0, 1), vec2f(2, 1), vec2f(0, -1));
+    return VertexOut(vec4f(positions[index], 0, 1), uvs[index]);
+}
+
+@group(0) @binding(0) var videoSampler: sampler;
+@group(0) @binding(1) var videoTexture: texture_external;
+
+@fragment fn fragmentMain(@location(0) uv: vec2f) -> @location(0) vec4f {
+    return textureSampleBaseClampToEdge(videoTexture, videoSampler, uv);
+}
+`;
+
+let device, pipeline, sampler, whole;
+
+promise_setup(async () => {
+    const adapter = await navigator.gpu.requestAdapter();
+    device = await adapter.requestDevice();
+    const module = device.createShaderModule({ code: shader });
+    pipeline = device.createRenderPipeline({
+        layout: "auto",
+        vertex: { module },
+        fragment: { module, targets: [{ format: "rgba8unorm" }] },
+    });
+    sampler = device.createSampler({ magFilter: "nearest", minFilter: "nearest" });
+
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = size;
+    const context = canvas.getContext("2d");
+    for (const [x, y, color] of [[0, 0, red], [1, 0, green], [0, 1, blue], [1, 1, yellow]]) {
+        context.fillStyle = `rgb(${color.join(",")})`;
+        context.fillRect(x * size / 2, y * size / 2, size / 2, size / 2);
+    }
+    whole = new VideoFrame(await createImageBitmap(canvas), { timestamp: 0 });
+});
+
+// The texels of `texture`, `width` x `height`, as a function of x and y returning [r, g, b, a].
+async function readTexture(texture, width, height, encoder = device.createCommandEncoder())
+{
+    const bytesPerRow = Math.ceil(width * 4 / 256) * 256;
+    const buffer = device.createBuffer({ size: bytesPerRow * height, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+    encoder.copyTextureToBuffer({ texture }, { buffer, bytesPerRow }, [width, height]);
+    device.queue.submit([encoder.finish()]);
+    await buffer.mapAsync(GPUMapMode.READ);
+    const data = new Uint8Array(buffer.getMappedRange()).slice();
+    buffer.unmap();
+    buffer.destroy();
+    texture.destroy();
+    return (x, y) => Array.from(data.slice(y * bytesPerRow + x * 4, y * bytesPerRow + x * 4 + 4));
+}
+
+function createTexture(width, height)
+{
+    return device.createTexture({
+        size: [width, height],
+        format: "rgba8unorm",
+        usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.COPY_SRC | GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+    });
+}
+
+function copied(frame, width, height)
+{
+    const texture = createTexture(width, height);
+    device.queue.copyExternalImageToTexture({ source: frame }, { texture }, [width, height]);
+    return readTexture(texture, width, height);
+}
+
+function imported(frame, width, height)
+{
+    const texture = createTexture(width, height);
+    // A GPUExternalTexture expires at the end of the task it was imported in, so import, encode and submit without
+    // yielding.
+    const externalTexture = device.importExternalTexture({ source: frame });
+    const bindGroup = device.createBindGroup({
+        layout: pipeline.getBindGroupLayout(0),
+        entries: [
+            { binding: 0, resource: sampler },
+            { binding: 1, resource: externalTexture },
+        ],
+    });
+    const encoder = device.createCommandEncoder();
+    const pass = encoder.beginRenderPass({
+        colorAttachments: [{ view: texture.createView(), clearValue: [0, 0, 0, 0], loadOp: "clear", storeOp: "store" }],
+    });
+    pass.setPipeline(pipeline);
+    pass.setBindGroup(0, bindGroup);
+    pass.draw(3);
+    pass.end();
+    return readTexture(texture, width, height, encoder);
+}
+
+// Checks the texel at the middle of each quadrant of a `width` x `height` texture against `colors`, in the order top
+// left, top right, bottom left, bottom right.
+function assertQuadrants(texel, width, height, colors)
+{
+    const points = [[width / 4, height / 4], [width * 3 / 4, height / 4], [width / 4, height * 3 / 4], [width * 3 / 4, height * 3 / 4]];
+    points.forEach(([x, y], i) => {
+        // A frame may be stored as YCbCr, so allow the couple of units that converting back to RGB costs.
+        assert_array_approx_equals(texel(x, y), [...colors[i], 255], 3, `texel at ${x},${y}`);
+    });
+}
+
+for (const [name, read] of [["copyExternalImageToTexture()", copied], ["importExternalTexture()", imported]]) {
+    promise_test(async () => {
+        assertQuadrants(await read(whole, size, size), size, size, [red, green, blue, yellow]);
+    }, `${name} takes a whole frame`);
+
+    promise_test(async () => {
+        const topRight = new VideoFrame(whole, { visibleRect: { x: size / 2, y: 0, width: size / 2, height: size / 2 } });
+        const texel = await read(topRight, size / 2, size / 2);
+        topRight.close();
+        assertQuadrants(texel, size / 2, size / 2, [green, green, green, green]);
+    }, `${name} takes the visible rectangle`);
+
+    promise_test(async () => {
+        const bottomHalf = new VideoFrame(whole, { visibleRect: { x: 0, y: size / 2, width: size, height: size / 2 }, displayWidth: size, displayHeight: size });
+        const texel = await read(bottomHalf, size, size);
+        bottomHalf.close();
+        assertQuadrants(texel, size, size, [blue, yellow, blue, yellow]);
+    }, `${name} takes the visible rectangle at the display size`);
+}
+</script>

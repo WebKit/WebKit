@@ -30,6 +30,7 @@
 #include <WebCore/CanvasImageSource.h>
 #include <WebCore/ContextDestructionObserver.h>
 #include <WebCore/DOMRectReadOnly.h>
+#include <WebCore/FloatRect.h>
 #include <WebCore/JSDOMPromiseDeferredForward.h>
 #include <WebCore/PlaneLayout.h>
 #include <WebCore/PredefinedColorSpace.h>
@@ -142,6 +143,19 @@ public:
     RefPtr<VideoFrame> internalFrame() const { return m_data.internalFrame; }
     // Returns the frame to render, without its rotation if WebCodecsVideoFrameRotationEnabled is off.
     RefPtr<VideoFrame> internalFrameForRendering(ScriptExecutionContext&) const;
+    // Where to draw a frame of internalFrameForRendering() whole, in its orientation, for the visible rectangle to fill
+    // the display size from the origin, which is this frame's canvas image.
+    FloatRect renderingRect(const VideoFrame& renderedFrame) const;
+    // Whether the visible rectangle is the whole frame.
+    bool isVisibleRectWholeFrame() const;
+    // Whether internalFrame() as it is makes this frame's canvas image: its visible rectangle is the whole frame and
+    // its display size is that rectangle's size in the frame's orientation.
+    bool isWholeCanvasImage() const;
+    // This frame's canvas image drawn into a new image, for uses that take an image whole.
+    RefPtr<NativeImage> createCanvasImage(ScriptExecutionContext&) const;
+    // internalFrame() if its visible rectangle is the whole frame, otherwise a new frame holding this frame's canvas
+    // image, for uses that apply the display size themselves.
+    RefPtr<VideoFrame> internalFrameForVisibleRect() const;
 
     NODELETE void setDisplaySize(size_t, size_t);
     NODELETE void setVisibleRect(const DOMRectInit&);
@@ -153,6 +167,9 @@ public:
 private:
     explicit WebCodecsVideoFrame(ScriptExecutionContext&);
     WebCodecsVideoFrame(ScriptExecutionContext&, WebCodecsVideoFrameData&&);
+
+    // renderingRect() for the visible rectangle to fill imageSize.
+    FloatRect renderingRect(const VideoFrame& renderedFrame, FloatSize imageSize) const;
 
     static ExceptionOr<Ref<WebCodecsVideoFrame>> create(ScriptExecutionContext&, Ref<HTMLImageElement>&&, Init&&);
     static ExceptionOr<Ref<WebCodecsVideoFrame>> create(ScriptExecutionContext&, Ref<SVGImageElement>&&, Init&&);
