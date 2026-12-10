@@ -808,6 +808,15 @@ static RetainPtr<TestWKWebView> setUpWebViewForTestingQueryParameterHiding(NSStr
         } else if ([path containsString:@"script-noop.js"]) {
             result = @"while (false);";
             type = @"text/javascript";
+        } else if ([path containsString:@"script-origin.js"]) {
+            result = [NSString stringWithFormat:@"results.push(`%@: ${document.domain} ${window.origin}`)", host];
+            type = @"text/javascript";
+        } else if ([path containsString:@"script-set-domain.js"]) {
+            result = [NSString stringWithFormat:@"try { document.domain = 'zero.firstparty.com'; results.push(`%@: ${document.domain}`); } catch (e) { results.push(`%@: ${e.name}`); }", host, host];
+            type = @"text/javascript";
+        } else if ([path containsString:@"frame.html"]) {
+            result = @"<script>parent.postMessage(document.referrer, '*')</script>";
+            type = @"text/html";
         } else if ([path containsString:@"script.js"]) {
             result = [NSString stringWithFormat:@"results.push(`%@: ${document.URL}`)", host];
             type = @"text/javascript";
@@ -1157,6 +1166,314 @@ TEST(AdvancedPrivacyProtections, IgnoreInvalidLinkComponentRules)
 
     EXPECT_EQ(2U, [results count]);
     EXPECT_WK_STREQ("thirdparty: custom://firstparty.com/status/index.html/AbCdEfGhIjKlMnOpQrS/20", [results objectAtIndex:1]);
+}
+
+// Returns what a first-party inline script and a third-party script see for document.domain and window.origin, in that order.
+static RetainPtr<NSArray<NSString *>> domainsAndOriginsSeenByScripts(NSString *requestURLString, bool enableLinkComponentHiding = true)
+{
+    auto webView = setUpWebViewForTestingQueryParameterHiding(@"<!DOCTYPE html>"
+        "<html>"
+        "    <head>"
+        "        <script src='custom://thirdparty/script-noop.js'></script>"
+        "        <script>"
+        "        window.results = [`firstparty: ${document.domain} ${window.origin}`]"
+        "        </script>"
+        "        <script src='custom://thirdparty/script-origin.js'></script>"
+        "    </head>"
+        "    <body>Hello world</body>"
+        "</html>", requestURLString, @"https://webkit.org", enableLinkComponentHiding);
+
+    return [webView objectByEvaluatingJavaScript:@"window.results"];
+}
+
+TEST(AdvancedPrivacyProtections, HideSubdomainsFromDocumentDomainAndWindowOrigin)
+{
+    AllowedLinkFilteringDataRequestSwizzler allowListSwizzler { @[ @"preserveMe" ] };
+    QueryParameterRequestSwizzler blockListSwizzler { @[ @"blockMe" ], @[ @"" ], @[ @"" ] };
+    LinkComponentHidingDataScope dataScope { @"[{ \"component\": \"subdomain\", \"key\": \"subdomain[2]\", \"subdomain\": \"login\", \"domain\": \"firstparty.com\", \"pattern\": \"[A-Za-z0-9]{19}\" }]" };
+
+    auto results = domainsAndOriginsSeenByScripts(@"custom://login.AbCdEfGhIjKlMnOpQrS.zero.firstparty.com/index.html");
+
+    EXPECT_EQ(2U, [results count]);
+    EXPECT_WK_STREQ("firstparty: login.abcdefghijklmnopqrs.zero.firstparty.com custom://login.abcdefghijklmnopqrs.zero.firstparty.com", [results objectAtIndex:0]);
+    EXPECT_WK_STREQ("thirdparty: firstparty.com custom://firstparty.com", [results objectAtIndex:1]);
+}
+
+TEST(AdvancedPrivacyProtections, DoNotHideSubdomainsFromDocumentDomainAndWindowOriginWhenFeatureIsDisabled)
+{
+    AllowedLinkFilteringDataRequestSwizzler allowListSwizzler { @[ @"preserveMe" ] };
+    QueryParameterRequestSwizzler blockListSwizzler { @[ @"blockMe" ], @[ @"" ], @[ @"" ] };
+    LinkComponentHidingDataScope dataScope { @"[{ \"component\": \"subdomain\", \"key\": \"subdomain[2]\", \"subdomain\": \"login\", \"domain\": \"firstparty.com\", \"pattern\": \"[A-Za-z0-9]{19}\" }]" };
+
+    auto results = domainsAndOriginsSeenByScripts(@"custom://login.AbCdEfGhIjKlMnOpQrS.zero.firstparty.com/index.html", false);
+
+    EXPECT_EQ(2U, [results count]);
+    EXPECT_WK_STREQ("firstparty: login.abcdefghijklmnopqrs.zero.firstparty.com custom://login.abcdefghijklmnopqrs.zero.firstparty.com", [results objectAtIndex:0]);
+    EXPECT_WK_STREQ("thirdparty: login.abcdefghijklmnopqrs.zero.firstparty.com custom://login.abcdefghijklmnopqrs.zero.firstparty.com", [results objectAtIndex:1]);
+}
+
+TEST(AdvancedPrivacyProtections, DocumentDomainSetterUsesRealHost)
+{
+    AllowedLinkFilteringDataRequestSwizzler allowListSwizzler { @[ @"preserveMe" ] };
+    QueryParameterRequestSwizzler blockListSwizzler { @[ @"blockMe" ], @[ @"" ], @[ @"" ] };
+    LinkComponentHidingDataScope dataScope { @"[{ \"component\": \"subdomain\", \"key\": \"subdomain[2]\", \"subdomain\": \"login\", \"domain\": \"firstparty.com\", \"pattern\": \"[A-Za-z0-9]{19}\" }]" };
+
+    auto webView = setUpWebViewForTestingQueryParameterHiding(@"<!DOCTYPE html>"
+        "<html>"
+        "    <head>"
+        "        <script src='custom://thirdparty/script-noop.js'></script>"
+        "        <script>window.results = []</script>"
+        "        <script src='custom://thirdparty/script-set-domain.js'></script>"
+        "    </head>"
+        "    <body>Hello world</body>"
+        "</html>", @"custom://login.AbCdEfGhIjKlMnOpQrS.zero.firstparty.com/index.html");
+
+    NSArray<NSString *> *results = [webView objectByEvaluatingJavaScript:@"window.results"];
+
+    // Setting a suffix of the real host succeeds, and the getter still hides the subdomains.
+    EXPECT_EQ(1U, results.count);
+    EXPECT_WK_STREQ("thirdparty: firstparty.com", results[0]);
+}
+
+static constexpr auto linkComponentHidingTrackerHost = "consistentqueryparameterfiltering-tracker.internal"_s;
+static NSString * const linkComponentHidingHidingPageHost = @"login.AbCdEfGhIjKlMnOpQrS.zero.site.example";
+
+// In a frame, each reader script posts its document.referrer to the parent. In a top document, it records its own
+// document.referrer, and on every message from the hiding page's iframe, reads that iframe's document.referrer through
+// contentWindow.eval. The read runs in a listener dispatched by the event loop, so the reader is the bottom-most script
+// on the call stack, as it would be in a script that reads the referrer from its own onload handler.
+static String linkComponentHidingReaderScript(ASCIILiteral who)
+{
+    return makeString(
+        "if (window.parent !== window)"
+        "    parent.postMessage({ who: '"_s, who, "', referrer: document.referrer }, '*');"
+        "else {"
+        "    (window.ownReports = window.ownReports || {})."_s, who, " = document.referrer;"
+        "    addEventListener('message', () => {"
+        "        try { (window.evalReports = window.evalReports || {})."_s, who, " = window.frame.contentWindow.eval('document.referrer'); } catch { }"
+        "    });"
+        "}"_s);
+}
+
+static String linkComponentHidingReadersMarkup()
+{
+    return makeString(
+        "<script src='https://"_s, linkComponentHidingTrackerHost, "/tracker-reader.js'></script>"
+        "<script src='https://widget.example/widget-reader.js'></script>"
+        "<script>"_s, linkComponentHidingReaderScript("firstParty"_s), "</script>"_s);
+}
+
+struct LinkComponentHidingReferrers {
+    RetainPtr<NSDictionary<NSString *, NSString *>> reportedByFrame; // firstParty, crossSite, tracker
+    RetainPtr<NSDictionary<NSString *, NSString *>> readFromHidingPage; // same keys; empty unless the iframe is same-origin
+};
+
+// Loads setupURLString, follows a no-referrer link to the hiding page at https://<linkComponentHidingHidingPageHost><hidingPagePathAndQuery>,
+// which creates an iframe whose src is the JavaScript expression iframeSourceExpression, and collects what each reader sees as document.referrer.
+// When iframeSourceExpression is nil, the hiding page instead navigates the tab to https://widget.example/next.html.
+// When it's empty, the iframe has no src.
+static LinkComponentHidingReferrers referrersForLinkComponentHiding(NSString *setupURLString, NSString *hidingPagePathAndQuery, NSString *iframeSourceExpression, NSString *iframeReferrerPolicy = nil, BOOL enableLinkComponentHiding = YES)
+{
+    static constexpr auto javaScriptContentType = "text/javascript"_s;
+    bool frameRunsReaders = iframeSourceExpression.length && ![iframeSourceExpression hasPrefix:@"'about:"];
+    String hidingPageURL = makeString("https://"_s, String { linkComponentHidingHidingPageHost }, String { hidingPagePathAndQuery });
+
+    String hidingPageBody = iframeSourceExpression
+        ? makeString(
+            "<script>window.frameReports = {}; addEventListener('message', event => { if (event.data.who) window.frameReports[event.data.who] = event.data.referrer; });</script>"_s,
+            linkComponentHidingReadersMarkup(),
+            "<script>window.frame = document.createElement('iframe');"_s,
+            iframeReferrerPolicy ? makeString("frame.referrerPolicy = '"_s, String { iframeReferrerPolicy }, "';"_s) : emptyString(),
+            iframeSourceExpression.length ? makeString("frame.src = "_s, String { iframeSourceExpression }, ";"_s) : emptyString(),
+            "document.documentElement.appendChild(frame);"_s,
+            // Readers in the hiding page read the iframe's referrer on every message. For iframes that run no readers, post one here.
+            // Iframes that do run readers navigate away from their initial about:blank document, so don't read that one too early.
+            frameRunsReaders ? emptyString() : "postMessage({ }, '*');"_s,
+            "</script>"_s)
+        : makeString(linkComponentHidingReadersMarkup(), "<a id='next' href='https://widget.example/next.html'>Next</a>"_s);
+
+    HTTPServer server({
+        { "/source.html"_s, { makeString("<a referrerpolicy='no-referrer' href='"_s, hidingPageURL, "'>Link</a>"_s) } },
+        { String { hidingPagePathAndQuery }, { hidingPageBody } },
+        { "/?x"_s, { linkComponentHidingReadersMarkup() } },
+        { "/next.html"_s, { linkComponentHidingReadersMarkup() } },
+        { "/tracker-reader.js"_s, { { { "Content-Type"_s, javaScriptContentType } }, linkComponentHidingReaderScript("tracker"_s) } },
+        { "/widget-reader.js"_s, { { { "Content-Type"_s, javaScriptContentType } }, linkComponentHidingReaderScript("crossSite"_s) } },
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    RetainPtr storeConfiguration = adoptNS([[_WKWebsiteDataStoreConfiguration alloc] initNonPersistentConfiguration]);
+    [storeConfiguration setProxyConfiguration:@{
+        (NSString *)kCFStreamPropertyHTTPSProxyHost: @"127.0.0.1",
+        (NSString *)kCFStreamPropertyHTTPSProxyPort: @(server.port())
+    }];
+    RetainPtr dataStore = adoptNS([[WKWebsiteDataStore alloc] _initWithConfiguration:storeConfiguration.get()]);
+    dataStore.get()._resourceLoadStatisticsEnabled = YES;
+
+    RetainPtr configuration = adoptNS([WKWebViewConfiguration new]);
+    [configuration setWebsiteDataStore:dataStore.get()];
+    for (_WKFeature *feature in [WKPreferences _features]) {
+        if ([feature.key isEqualToString:@"ConsistentQueryParameterFilteringQuirkEnabled"])
+            [[configuration preferences] _setEnabled:YES forFeature:feature];
+        else if ([feature.key isEqualToString:@"HideLinkComponentByDefaultEnabled"])
+            [[configuration preferences] _setEnabled:enableLinkComponentHiding forFeature:feature];
+    }
+
+    RetainPtr navigationDelegate = adoptNS([TestNavigationDelegate new]);
+    [navigationDelegate allowAnyTLSCertificate];
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 800, 600) configuration:configuration.get()]);
+    [webView setNavigationDelegate:navigationDelegate.get()];
+
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:setupURLString]]];
+    [navigationDelegate waitForDidFinishNavigation];
+    [webView evaluateJavaScript:@"document.querySelector('a').click()" completionHandler:nil];
+    [navigationDelegate waitForDidFinishNavigation];
+
+    if (!iframeSourceExpression) {
+        [webView evaluateJavaScript:@"document.getElementById('next').click()" completionHandler:nil];
+        [navigationDelegate waitForDidFinishNavigation];
+        EXPECT_WK_STREQ("widget.example", [webView URL].host);
+        return { [webView objectByEvaluatingJavaScript:@"window.ownReports"], @{ } };
+    }
+
+    // about:blank and src-less iframes run no readers, so wait for the hiding page's readers instead.
+    NSDictionary *reports = [webView objectByCallingAsyncFunction:frameRunsReaders
+        ? @"await new Promise(resolve => { const check = () => Object.keys(window.frameReports).length == 3 ? resolve() : setTimeout(check, 10); check(); }); return window.frameReports;"
+        : @"await new Promise(resolve => { const check = () => Object.keys(window.evalReports || { }).length == 3 ? resolve() : setTimeout(check, 10); check(); }); return { };"
+        withArguments:nil];
+
+    // contentWindow.eval only works when the iframe is same-origin with the hiding page; otherwise this is empty.
+    NSDictionary *readFromHidingPage = [webView objectByEvaluatingJavaScript:@"window.evalReports || { }"];
+    return { reports, readFromHidingPage };
+}
+
+static NSString * const subdomainRuleRestrictedToStatusPath = @"[{ \"component\": \"subdomain\", \"key\": \"subdomain[2]\", \"subdomain\": \"login\", \"domain\": \"site.example\", \"path\": \"/status/\", \"pattern\": \"[A-Za-z0-9]{19}\" }]";
+static NSString * const pathRuleForStatusPage = @"[{ \"component\": \"path\", \"key\": \"path[2]\", \"domain\": \"site.example\", \"path\": \"/status/\", \"pattern\": \"page\\\\.html\" }]";
+
+TEST(AdvancedPrivacyProtections, HideSubdomainsFromReferrerOfSameSiteIframe)
+{
+    AllowedLinkFilteringDataRequestSwizzler allowListSwizzler { @[ @"preserveMe" ] };
+    LinkComponentHidingDataScope dataScope { subdomainRuleRestrictedToStatusPath };
+
+    // A hidden script sees location.origin as https://site.example, so `location.origin + '/?x'` gives it a same-site, cross-origin iframe.
+    // The iframe is created by the hiding page's first-party script here, which sees the real origin, so spell out that URL.
+    auto referrers = referrersForLinkComponentHiding(@"https://consistentqueryparameterfiltering-medium.internal/source.html", @"/status/page.html", @"'https://site.example/?x'");
+
+    EXPECT_WK_STREQ("https://login.abcdefghijklmnopqrs.zero.site.example/", referrers.reportedByFrame.get()[@"firstParty"]);
+    EXPECT_WK_STREQ("https://site.example/", referrers.reportedByFrame.get()[@"crossSite"]);
+    EXPECT_WK_STREQ("https://site.example/", referrers.reportedByFrame.get()[@"tracker"]);
+    EXPECT_EQ(0U, [referrers.readFromHidingPage count]);
+}
+
+TEST(AdvancedPrivacyProtections, HidePathFromReferrerOfSameOriginIframe)
+{
+    AllowedLinkFilteringDataRequestSwizzler allowListSwizzler { @[ @"preserveMe" ] };
+    LinkComponentHidingDataScope dataScope { pathRuleForStatusPage };
+
+    auto referrers = referrersForLinkComponentHiding(@"https://consistentqueryparameterfiltering-medium.internal/source.html", @"/status/page.html", @"'/?x'");
+
+    for (NSDictionary *seen in @[ referrers.reportedByFrame.get(), referrers.readFromHidingPage.get() ]) {
+        EXPECT_WK_STREQ("https://login.abcdefghijklmnopqrs.zero.site.example/status/page.html", seen[@"firstParty"]);
+        EXPECT_WK_STREQ("https://login.abcdefghijklmnopqrs.zero.site.example/", seen[@"crossSite"]);
+        EXPECT_WK_STREQ("https://login.abcdefghijklmnopqrs.zero.site.example/", seen[@"tracker"]);
+    }
+}
+
+TEST(AdvancedPrivacyProtections, HideSubdomainsFromReferrerWithUnsafeURLPolicy)
+{
+    AllowedLinkFilteringDataRequestSwizzler allowListSwizzler { @[ @"preserveMe" ] };
+    LinkComponentHidingDataScope dataScope { subdomainRuleRestrictedToStatusPath };
+
+    auto referrers = referrersForLinkComponentHiding(@"https://consistentqueryparameterfiltering-medium.internal/source.html", @"/status/page.html", @"'/?x'", @"unsafe-url");
+
+    EXPECT_WK_STREQ("https://login.abcdefghijklmnopqrs.zero.site.example/status/page.html", referrers.reportedByFrame.get()[@"firstParty"]);
+    EXPECT_WK_STREQ("https://site.example/status/page.html", referrers.reportedByFrame.get()[@"crossSite"]);
+    EXPECT_WK_STREQ("https://site.example/status/page.html", referrers.readFromHidingPage.get()[@"crossSite"]);
+}
+
+TEST(AdvancedPrivacyProtections, HideReferrerFromAllScriptsWithHighLevel)
+{
+    AllowedLinkFilteringDataRequestSwizzler allowListSwizzler { @[ @"preserveMe" ] };
+    LinkComponentHidingDataScope dataScope { pathRuleForStatusPage };
+
+    auto referrers = referrersForLinkComponentHiding(@"https://consistentqueryparameterfiltering.internal/source.html", @"/status/page.html", @"'/?x'");
+
+    for (NSString *who in @[ @"firstParty", @"crossSite", @"tracker" ])
+        EXPECT_WK_STREQ("https://login.abcdefghijklmnopqrs.zero.site.example/", referrers.reportedByFrame.get()[who]);
+}
+
+TEST(AdvancedPrivacyProtections, HideReferrerFromTrackingScriptsOnlyWithLowLevel)
+{
+    AllowedLinkFilteringDataRequestSwizzler allowListSwizzler { @[ @"preserveMe" ] };
+    LinkComponentHidingDataScope dataScope { pathRuleForStatusPage };
+
+    auto referrers = referrersForLinkComponentHiding(@"https://consistentqueryparameterfiltering-low.internal/source.html", @"/status/page.html", @"'/?x'");
+
+    EXPECT_WK_STREQ("https://login.abcdefghijklmnopqrs.zero.site.example/status/page.html", referrers.reportedByFrame.get()[@"firstParty"]);
+    EXPECT_WK_STREQ("https://login.abcdefghijklmnopqrs.zero.site.example/status/page.html", referrers.reportedByFrame.get()[@"crossSite"]);
+    EXPECT_WK_STREQ("https://login.abcdefghijklmnopqrs.zero.site.example/", referrers.reportedByFrame.get()[@"tracker"]);
+}
+
+TEST(AdvancedPrivacyProtections, ReferrerMirrorsAllowedQueryParameters)
+{
+    AllowedLinkFilteringDataRequestSwizzler allowListSwizzler { @[ @"preserveMe" ] };
+    LinkComponentHidingDataScope dataScope { @"[]" };
+
+    auto referrers = referrersForLinkComponentHiding(@"https://consistentqueryparameterfiltering-medium.internal/source.html", @"/page.html?hello=123", @"'/?x'");
+
+    EXPECT_WK_STREQ("https://login.abcdefghijklmnopqrs.zero.site.example/page.html?hello=123", referrers.reportedByFrame.get()[@"firstParty"]);
+    EXPECT_WK_STREQ("https://login.abcdefghijklmnopqrs.zero.site.example/page.html", referrers.reportedByFrame.get()[@"crossSite"]);
+}
+
+TEST(AdvancedPrivacyProtections, DoNotHideLinkComponentsFromReferrerWhenFeatureIsDisabled)
+{
+    AllowedLinkFilteringDataRequestSwizzler allowListSwizzler { @[ @"preserveMe" ] };
+    LinkComponentHidingDataScope dataScope { pathRuleForStatusPage };
+
+    auto referrers = referrersForLinkComponentHiding(@"https://consistentqueryparameterfiltering-medium.internal/source.html", @"/status/page.html", @"'/?x'", nil, NO);
+
+    for (NSString *who in @[ @"firstParty", @"crossSite", @"tracker" ])
+        EXPECT_WK_STREQ("https://login.abcdefghijklmnopqrs.zero.site.example/status/page.html", referrers.reportedByFrame.get()[who]);
+}
+
+TEST(AdvancedPrivacyProtections, HideSubdomainsFromCrossSiteNavigationReferrer)
+{
+    AllowedLinkFilteringDataRequestSwizzler allowListSwizzler { @[ @"preserveMe" ] };
+    LinkComponentHidingDataScope dataScope { subdomainRuleRestrictedToStatusPath };
+
+    auto referrers = referrersForLinkComponentHiding(@"https://consistentqueryparameterfiltering-medium.internal/source.html", @"/status/page.html", nil);
+
+    EXPECT_EQ(3U, [referrers.reportedByFrame count]);
+    EXPECT_WK_STREQ("https://site.example/", referrers.reportedByFrame.get()[@"firstParty"]);
+    EXPECT_WK_STREQ("https://site.example/", referrers.reportedByFrame.get()[@"crossSite"]);
+
+    // With tracking prevention on, every navigation gets script tracking privacy protections, which already hide
+    // a cross-site referrer from known tracking scripts entirely.
+    EXPECT_WK_STREQ("", referrers.reportedByFrame.get()[@"tracker"]);
+}
+
+// about:blank iframes, with or without a src, get the creator's full URL as their referrer.
+TEST(AdvancedPrivacyProtections, HidePathFromReferrerOfAboutBlankIframe)
+{
+    AllowedLinkFilteringDataRequestSwizzler allowListSwizzler { @[ @"preserveMe" ] };
+    LinkComponentHidingDataScope dataScope { pathRuleForStatusPage };
+
+    auto referrers = referrersForLinkComponentHiding(@"https://consistentqueryparameterfiltering-medium.internal/source.html", @"/status/page.html", @"'about:blank'");
+
+    EXPECT_WK_STREQ("https://login.abcdefghijklmnopqrs.zero.site.example/status/page.html", referrers.readFromHidingPage.get()[@"firstParty"]);
+    EXPECT_WK_STREQ("https://login.abcdefghijklmnopqrs.zero.site.example/", referrers.readFromHidingPage.get()[@"crossSite"]);
+    EXPECT_WK_STREQ("https://login.abcdefghijklmnopqrs.zero.site.example/", referrers.readFromHidingPage.get()[@"tracker"]);
+}
+
+TEST(AdvancedPrivacyProtections, HidePathFromReferrerOfIframeWithoutSrc)
+{
+    AllowedLinkFilteringDataRequestSwizzler allowListSwizzler { @[ @"preserveMe" ] };
+    LinkComponentHidingDataScope dataScope { pathRuleForStatusPage };
+
+    auto referrers = referrersForLinkComponentHiding(@"https://consistentqueryparameterfiltering-medium.internal/source.html", @"/status/page.html", @"");
+
+    EXPECT_WK_STREQ("https://login.abcdefghijklmnopqrs.zero.site.example/status/page.html", referrers.readFromHidingPage.get()[@"firstParty"]);
+    EXPECT_WK_STREQ("https://login.abcdefghijklmnopqrs.zero.site.example/", referrers.readFromHidingPage.get()[@"crossSite"]);
+    EXPECT_WK_STREQ("https://login.abcdefghijklmnopqrs.zero.site.example/", referrers.readFromHidingPage.get()[@"tracker"]);
 }
 
 TEST(AdvancedPrivacyProtections, DoNotBlockFirstPartyPartitionedCookiesFromTrackerDomain)

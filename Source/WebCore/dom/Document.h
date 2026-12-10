@@ -321,6 +321,7 @@ struct ElementCreationOptions;
 struct FocusOptions;
 struct ImportNodeOptions;
 struct IntersectionObserverData;
+struct NavigationRequester;
 struct OwnerPermissionsPolicyData;
 struct SecurityPolicyViolationEventInit;
 struct StartViewTransitionOptions;
@@ -339,6 +340,7 @@ class RTCPeerConnection;
 #endif
 
 enum class CollectionType : uint8_t;
+enum class LinkComponentHidingAudience : uint8_t;
 enum class CSSPropertyID : uint16_t;
 enum class DidUpdateAnyContentRelevancy : bool;
 
@@ -961,6 +963,8 @@ public:
     WEBCORE_EXPORT const URL& urlForBindings();
 
     URL adjustedURL() const;
+    OptionSet<LinkComponentHidingAudience> linkComponentHidingAudience();
+    const URL& adjustedURLForBindings() const LIFETIME_BOUND { return m_adjustedURL; }
     ConsistentQueryParameterFilteringLevel consistentQueryParameterFilteringLevelForBindings();
 
     const URL& creationURL() const LIFETIME_BOUND { return m_creationURL; }
@@ -1287,6 +1291,9 @@ public:
 
     WEBCORE_EXPORT String domain() const;
     ExceptionOr<void> setDomain(const String& newDomain);
+    String domainForBindings();
+    ExceptionOr<void> setDomainForBindings(const String& newDomain);
+    String originForBindings();
 
     NODELETE void overrideLastModified(const std::optional<WallTime>&);
     WEBCORE_EXPORT String lastModified() const;
@@ -2356,6 +2363,11 @@ private:
     void updateTitleFromTitleElement();
     void updateTitle(const StringWithDirection&);
     void updateBaseURL();
+    bool isCrossSiteScript();
+    bool isKnownTrackingScript();
+    bool shouldAdjustURLForBindings();
+    bool shouldAdjustReferrerForBindings(const NavigationRequester&);
+    bool shouldAdjustOriginForBindings();
 
     RefPtr<HTMLMetaElement> determineActiveThemeColorMetaElement();
     void themeColorChanged();

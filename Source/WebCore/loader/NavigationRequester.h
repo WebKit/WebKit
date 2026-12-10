@@ -32,10 +32,18 @@
 #include <WebCore/ScriptExecutionContextIdentifier.h>
 #include <WebCore/SecurityContext.h>
 #include <WebCore/SecurityOrigin.h>
+#include <wtf/OptionSet.h>
 
 namespace WebCore {
 
 class Document;
+
+// Which scripts a page hides link components from, independent of the calling script.
+enum class LinkComponentHidingAudience : uint8_t {
+    AllScripts           = 1 << 0,
+    CrossSiteScripts     = 1 << 1,
+    KnownTrackingScripts = 1 << 2,
+};
 
 struct NavigationRequester {
     WEBCORE_EXPORT static NavigationRequester from(Document&);
@@ -59,6 +67,11 @@ struct NavigationRequester {
     bool localNetworkAllowedByPermissionsPolicy { false };
     bool loopbackNetworkAllowedByPermissionsPolicy { false };
     std::optional<AgentClusterIdentifier> agentClusterIdentifier;
+
+    // What scripts hidden from in the requesting document saw as document.URL, and which scripts those are.
+    // Both are empty unless the requesting document hides link components.
+    URL adjustedURL { };
+    OptionSet<LinkComponentHidingAudience> linkComponentHidingAudience { };
 };
 
 WEBCORE_EXPORT bool shouldNavigationLoseFrameSpecificStorageAccess(const NavigationRequester&, FrameIdentifier navigatedFrame, const URL& fromURL, const URL& toURL);
