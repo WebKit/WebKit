@@ -30281,6 +30281,63 @@ TEST_P(GLSLBuiltInTest, ModVectorByVector)
                     vec4(1.5, 0.5, -0.5, -1.5));)");
 }
 
+// Test that gl_FragDepthEXT of EXT_frag_depth is the depth of the fragment, which the depth test
+// compares instead of the depth of the primitive.
+TEST_P(GLSLBuiltInTest, FragDepthEXT)
+{
+    ANGLE_SKIP_TEST_IF(!IsGLExtensionEnabled("GL_EXT_frag_depth"));
+
+    constexpr char kFS[] = R"(#extension GL_EXT_frag_depth : require
+precision highp float;
+uniform float depth;
+void main()
+{
+    gl_FragDepthEXT = depth;
+    gl_FragColor = vec4(1.0, 0.0, 0.0, 1.0);
+})";
+    ANGLE_GL_PROGRAM(depthProgram, essl1_shaders::vs::Simple(), kFS);
+    ANGLE_GL_PROGRAM(greenProgram, essl1_shaders::vs::Simple(), essl1_shaders::fs::Green());
+
+    GLTexture texture;
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, getWindowWidth(), getWindowHeight(), 0, GL_RGBA,
+                 GL_UNSIGNED_BYTE, nullptr);
+    GLRenderbuffer depthbuffer;
+    glBindRenderbuffer(GL_RENDERBUFFER, depthbuffer);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT16, getWindowWidth(),
+                          getWindowHeight());
+    GLFramebuffer framebuffer;
+    glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, depthbuffer);
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    glClearDepthf(1.0f);
+    glClearColor(0.0f, 0.0f, 1.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    glEnable(GL_DEPTH_TEST);
+    glDepthFunc(GL_LESS);
+
+    // The quad is at the depth 0.5, but its fragments are at the depth 0.75.
+    glUseProgram(depthProgram);
+    glUniform1f(glGetUniformLocation(depthProgram, "depth"), 0.75f);
+    drawQuad(depthProgram, essl1_shaders::PositionAttrib(), 0.0f);
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::red);
+
+    // The depth 0.8 fails the depth test against 0.75, and 0.7 passes it.
+    drawQuad(greenProgram, essl1_shaders::PositionAttrib(), 0.6f);
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::red);
+    drawQuad(greenProgram, essl1_shaders::PositionAttrib(), 0.4f);
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::green);
+
+    // A fragment depth of 0.9 fails the depth test against 0.7, whatever the depth of the quad.
+    glUseProgram(depthProgram);
+    glUniform1f(glGetUniformLocation(depthProgram, "depth"), 0.9f);
+    drawQuad(depthProgram, essl1_shaders::PositionAttrib(), -0.9f);
+    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::green);
+    ASSERT_GL_NO_ERROR();
+}
+
 // Test that dFdx(), dFdy() and fwidth() are the derivatives in the window coordinates of GL, whose
 // origin is at the lower left corner, in the default framebuffer and in a framebuffer object.
 TEST_P(GLSLBuiltInTest, Derivatives)

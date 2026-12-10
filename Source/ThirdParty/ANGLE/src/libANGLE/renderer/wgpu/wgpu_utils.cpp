@@ -329,6 +329,9 @@ void GenerateCaps(const WGPULimits &limitsWgpu,
     // gl_FragCoord.
     glExtensions->standardDerivativesOES = true;
 
+    // gl_FragDepthEXT is the frag_depth output of WGSL.
+    glExtensions->fragDepthEXT = true;
+
     // Explicit context entry points are supported.
     glExtensions->explicitContextANGLE = true;
 

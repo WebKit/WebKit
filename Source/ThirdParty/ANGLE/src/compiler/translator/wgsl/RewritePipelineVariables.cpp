@@ -160,6 +160,13 @@ bool GetWgslBuiltinName(std::string glslBuiltinName,
                  ImmutableString("gl_FragDepth"), BuiltinAnnotation{ImmutableString("frag_depth")},
                  IOType::Output, BuiltInVariable::gl_FragDepth(), ImmutableString("f32"),
                  ImmutableString(nullptr), ImmutableString(nullptr)}},
+            // gl_FragDepthEXT of EXT_frag_depth is the gl_FragDepth of ESSL 1.00.
+            {"gl_FragDepthEXT",
+             GlslToWgslBuiltinMapping{ImmutableString("gl_FragDepthEXT"),
+                                      BuiltinAnnotation{ImmutableString("frag_depth")},
+                                      IOType::Output, BuiltInVariable::gl_FragDepthEXT(),
+                                      ImmutableString("f32"), ImmutableString(nullptr),
+                                      ImmutableString(nullptr)}},
         });
     // TODO(anglebug.com/42267100): gl_FragData needs to be emulated. Need something
     // like spir-v's

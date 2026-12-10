@@ -3343,6 +3343,29 @@ fn wgslMain() -> ANGLE_Output_Annotated
     EXPECT_TRUE(foundInCode(outputString.c_str()));
 }
 
+// Test that gl_FragDepthEXT of EXT_frag_depth is the frag_depth output.
+TEST_F(WGSLOutputTest, FragDepthEXT)
+{
+    const std::string &shaderString =
+        R"(#extension GL_EXT_frag_depth : require
+        precision highp float;
+
+        uniform float f;
+
+        void main()
+        {
+            gl_FragDepthEXT = f;
+            gl_FragColor = vec4(1.0);
+        })";
+    getResources()->EXT_frag_depth = 1;
+    compile(shaderString);
+    EXPECT_TRUE(foundInCode("@builtin(frag_depth) gl_FragDepthEXT_ : f32,"))
+        << outputCode(SH_WGSL_OUTPUT);
+    EXPECT_TRUE(
+        foundInCode("(ANGLE_output_global.gl_FragDepthEXT_) = ((ANGLE_defaultUniformBlock)._uf);"))
+        << outputCode(SH_WGSL_OUTPUT);
+}
+
 // Test that dFdx() and dFdy() are multiplied by the fragment flip of the driver uniforms, as the
 // backend flips the framebuffer coordinates of WebGPU like gl_FragCoord, and that fwidth() is not.
 TEST_F(WGSLOutputTest, Derivatives)
