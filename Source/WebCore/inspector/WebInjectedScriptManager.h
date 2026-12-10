@@ -40,11 +40,13 @@ class WebInjectedScriptManager final : public Inspector::InjectedScriptManager, 
     WTF_MAKE_TZONE_ALLOCATED(WebInjectedScriptManager);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(WebInjectedScriptManager);
 public:
-    NODELETE static Ref<WebInjectedScriptManager> create(Inspector::InspectorEnvironment&, Ref<Inspector::InjectedScriptHost>&&);
+    // A manager created without a shared slot owns its $0 and resets it when it discards its injected scripts.
+    NODELETE static Ref<WebInjectedScriptManager> create(Inspector::InspectorEnvironment&, Ref<Inspector::InjectedScriptHost>&&, RefPtr<CommandLineAPIHost::InspectedObjectSlot>&& sharedInspectedObjectSlot = nullptr);
 
     ~WebInjectedScriptManager() final;
 
     CommandLineAPIHost* commandLineAPIHost() const LIFETIME_BOUND { return m_commandLineAPIHost.get(); }
+    CommandLineAPIHost::InspectedObjectSlot& inspectedObjectSlot() const LIFETIME_BOUND { return m_inspectedObjectSlot.get(); }
 
     void addClient();
     void removeClient();
@@ -59,11 +61,13 @@ public:
 private:
     bool isWebInjectedScriptManager() const final { return true; }
 
-    WebInjectedScriptManager(Inspector::InspectorEnvironment&, Ref<Inspector::InjectedScriptHost>&&);
+    WebInjectedScriptManager(Inspector::InspectorEnvironment&, Ref<Inspector::InjectedScriptHost>&&, RefPtr<CommandLineAPIHost::InspectedObjectSlot>&&);
 
     void didCreateInjectedScript(const Inspector::InjectedScript&) final;
 
     RefPtr<CommandLineAPIHost> m_commandLineAPIHost;
+    const Ref<CommandLineAPIHost::InspectedObjectSlot> m_inspectedObjectSlot;
+    const bool m_ownsInspectedObjectSlot;
     int m_clientCount { 0 };
 };
 

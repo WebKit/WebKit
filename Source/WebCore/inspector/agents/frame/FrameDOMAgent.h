@@ -137,6 +137,7 @@ public:
     Inspector::CommandResult<void> markUndoableState() override;
     Inspector::CommandResult<void> focus(int nodeId) override;
     Inspector::CommandResult<void> setInspectedNode(int nodeId) override;
+    Inspector::CommandResult<void> clearInspectedNode() override;
     Inspector::CommandResult<void> setAllowEditingUserAgentShadowTrees(bool) override;
     Inspector::CommandResult<Ref<Inspector::Protocol::DOM::MediaStats>> getMediaStats(int nodeId) override;
 

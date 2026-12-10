@@ -1,98 +1,190 @@
+<!-- webkit-test-runner [ dumpJSConsoleLogInStdErr=true ] -->
 <!doctype html>
 <html>
 <head>
 <script type="text/javascript" src="../resources/inspector-test.js"></script>
 <script>
+let loadedFrameCount = 0;
+function handleFrameLoaded()
+{
+    if (++loadedFrameCount === 2)
+        runTest();
+}
+
+function addSubframe(name, url)
+{
+    let iframe = document.createElement("iframe");
+    iframe.name = name;
+    iframe.onload = () => { TestPage.dispatchEventToFrontend("SubframeLoaded"); };
+    iframe.src = url;
+    document.body.appendChild(iframe);
+}
+
 function test()
 {
     let suite = InspectorTest.createAsyncSuite("CommandLineAPI.$0.cross-frame");
 
     let mainFrame = WI.networkManager.mainFrame;
     let childFrames = Array.from(mainFrame.childFrameCollection);
-    InspectorTest.expectEqual(childFrames.length, 1, "Page should have a subframe.");
+    InspectorTest.expectEqual(childFrames.length, 2, "Page should have two subframes.");
 
-    let nodeInMainFrameId;
-    let nodeInSubFrameId;
+    let frames = {
+        "main frame": mainFrame,
+        "cross-origin subframe": childFrames.find((frame) => frame.name === "crossOriginFrame"),
+        "same-origin subframe": childFrames.find((frame) => frame.name === "sameOriginFrame"),
+    };
+
+    // Under Site Isolation, a subframe added during the test starts with an about:blank document in the parent's
+    // process, so evaluate in the frame target that its document commits into.
+    let committedFrameTargets = {};
+
+    let nodes = {};
+
+    async function setInspectedNode(nodeDescription) {
+        let node = nodes[nodeDescription];
+        InspectorTest.log(`Setting $0 to node within the ${nodeDescription}.`);
+        if (WI.domManager.inspectedNode === node)
+            return;
+
+        let inspectedNodeChangedPromise = WI.domManager.awaitEvent(WI.DOMManager.Event.InspectedNodeChanged);
+        WI.domManager.setInspectedNode(node);
+        await inspectedNodeChangedPromise;
+    }
+
+    async function evaluateInspectedNode(frameDescription) {
+        let context;
+        if (committedFrameTargets[frameDescription])
+            context = committedFrameTargets[frameDescription].executionContext;
+        else {
+            await frames[frameDescription].ensurePageExecutionContext();
+            context = frames[frameDescription].pageExecutionContext;
+        }
+        let {result, wasThrown} = await context.target.RuntimeAgent.evaluate.invoke({expression: "$0", objectGroup: "test", includeCommandLineAPI: true, contextId: context.id});
+        InspectorTest.assert(!wasThrown, "Should not be an exception.");
+        return WI.RemoteObject.fromPayload(result, context.target);
+    }
+
+    async function expectNull(frameDescription, nodeDescription) {
+        let remoteObject = await evaluateInspectedNode(frameDescription);
+        InspectorTest.expectThat(remoteObject.value === null, `Access from the ${frameDescription} to $0 node in the ${nodeDescription} should be null.`);
+    }
+
+    async function expectNode(frameDescription, nodeDescription) {
+        let remoteObject = await evaluateInspectedNode(frameDescription);
+        InspectorTest.expectThat(remoteObject.isNode(), `Access from the ${frameDescription} to $0 node in the ${nodeDescription} should be a node.`);
+    }
+
+    async function expectUndefined(frameDescription) {
+        let remoteObject = await evaluateInspectedNode(frameDescription);
+        InspectorTest.expectEqual(remoteObject.type === "object" ? remoteObject.subtype || "object" : remoteObject.type, "undefined", `Access from the ${frameDescription} to $0 should be undefined.`);
+    }
+
+    async function addSubframe(frameDescription, name, url) {
+        let committedPromise = InspectorTest.siteIsolationEnabled ? WI.targetManager.awaitEvent(WI.TargetManager.Event.DidCommitProvisionalTarget) : null;
+        let loadedPromise = InspectorTest.awaitEvent("SubframeLoaded");
+        InspectorTest.evaluateInPage(`addSubframe(${JSON.stringify(name)}, ${JSON.stringify(url)})`);
+        let [committedEvent] = await Promise.all([committedPromise, loadedPromise]);
+        if (committedEvent)
+            committedFrameTargets[frameDescription] = committedEvent.data.target;
+        else
+            frames[frameDescription] = Array.from(mainFrame.childFrameCollection).find((frame) => frame.name === name);
+    }
 
     suite.addTestCase({
-        name: "AttemptCrossFrame$0AccessFromMainFrame",
-        description: "Should not be able to access $0 node in different domain subframe from the main frame.",
-        test(resolve, reject) {
-            InspectorTest.log("Setting $0 to node within subframe.");
-            DOMAgent.setInspectedNode(nodeInSubFrameId);
-            RuntimeAgent.evaluate.invoke({expression: "$0", includeCommandLineAPI: true}, (error, remoteObjectPayload, wasThrown) => {    
-                InspectorTest.assert(!error, "Should not be a protocol error.");
-                InspectorTest.assert(!wasThrown, "Should not be an exception.");
-                let remoteObject = WI.RemoteObject.fromPayload(remoteObjectPayload);
-                InspectorTest.expectThat(remoteObject.value === null, "MainFrame access to $0 node in subframe should be null.");
-                resolve();
-            });
-        }
+        name: "InspectedNodeInCrossOriginSubframe",
+        description: "Only the cross-origin subframe should be able to access $0 that is a node within it.",
+        async test() {
+            await setInspectedNode("cross-origin subframe");
+            await expectNull("main frame", "cross-origin subframe");
+            await expectNode("cross-origin subframe", "cross-origin subframe");
+            await expectNull("same-origin subframe", "cross-origin subframe");
+        },
     });
 
     suite.addTestCase({
-        name: "AttemptSameFrame$0AccessFromMainFrame",
-        description: "Should be able to access $0 node in the same frame.",
-        test(resolve, reject) {
-            InspectorTest.log("Setting $0 to node within the main frame.");
-            DOMAgent.setInspectedNode(nodeInMainFrameId);
-            RuntimeAgent.evaluate.invoke({expression: "$0", includeCommandLineAPI: true}, (error, remoteObjectPayload, wasThrown) => {
-                InspectorTest.assert(!error, "Should not be a protocol error.");
-                InspectorTest.assert(!wasThrown, "Should not be an exception.");
-                let remoteObject = WI.RemoteObject.fromPayload(remoteObjectPayload);
-                InspectorTest.expectThat(remoteObject.isNode(), "MainFrame access to $0 node in main frame should be a node.");
-                resolve();
-            });
-        }
+        name: "InspectedNodeInMainFrame",
+        description: "All but the cross-origin subframe should be able to access $0 that is a node within the main frame.",
+        async test() {
+            await setInspectedNode("main frame");
+            await expectNode("main frame", "main frame");
+            await expectNull("cross-origin subframe", "main frame");
+            await expectNode("same-origin subframe", "main frame");
+        },
     });
 
     suite.addTestCase({
-        name: "AttemptCrossFrame$0AccessFromSubFrame",
-        description: "Should not be able to access $0 node in different domain main frame from the subframe.",
-        test(resolve, reject) {
-            InspectorTest.log("Setting $0 to node within the main frame.");
-            DOMAgent.setInspectedNode(nodeInMainFrameId);
-            RuntimeAgent.evaluate.invoke({expression: "$0", includeCommandLineAPI: true, contextId: childFrames[0].pageExecutionContext.id}, (error, remoteObjectPayload, wasThrown) => {
-                InspectorTest.assert(!error, "Should not be a protocol error.");
-                InspectorTest.assert(!wasThrown, "Should not be an exception.");
-                let remoteObject = WI.RemoteObject.fromPayload(remoteObjectPayload);
-                InspectorTest.expectThat(remoteObject.value === null, "SubFrame access to $0 node in main frame should be null.");
-                resolve();
-            });
-        }
+        name: "InspectedNodeInSameOriginSubframe",
+        description: "All but the cross-origin subframe should be able to access $0 that is a node within the same-origin subframe.",
+        async test() {
+            await setInspectedNode("same-origin subframe");
+            await expectNode("main frame", "same-origin subframe");
+            await expectNull("cross-origin subframe", "same-origin subframe");
+            await expectNode("same-origin subframe", "same-origin subframe");
+        },
     });
 
     suite.addTestCase({
-        name: "AttemptSameFrame$0AccessFromSubFrame",
-        description: "Should be able to access $0 node in the same frame.",
-        test(resolve, reject) {
-            InspectorTest.log("Setting $0 to node within the subframe.");
-            DOMAgent.setInspectedNode(nodeInSubFrameId);
-            RuntimeAgent.evaluate.invoke({expression: "$0", includeCommandLineAPI: true, contextId: childFrames[0].pageExecutionContext.id}, (error, remoteObjectPayload, wasThrown) => {
-                InspectorTest.assert(!error, "Should not be a protocol error.");
-                InspectorTest.assert(!wasThrown, "Should not be an exception.");
-                let remoteObject = WI.RemoteObject.fromPayload(remoteObjectPayload);
-                InspectorTest.expectThat(remoteObject.isNode(), "SubFrame access to $0 node in sub frame should be a node.");
-                resolve();
-            });
-        }
+        name: "InspectedNodeBackInCrossOriginSubframe",
+        description: "Selecting a node in the cross-origin subframe again should replace $0 in every frame.",
+        async test() {
+            await setInspectedNode("cross-origin subframe");
+            await expectNull("main frame", "cross-origin subframe");
+            await expectNode("cross-origin subframe", "cross-origin subframe");
+            await expectNull("same-origin subframe", "cross-origin subframe");
+        },
     });
 
-    WI.domManager.requestDocument((documentNode) => {
-        documentNode.querySelector("iframe#myframe", (nodeId) => {
-            let iframeNode = WI.domManager.nodeForId(nodeId);
-            iframeNode.children[0].querySelector("div#rootDiv", (nodeId) => {
-                nodeInMainFrameId = iframeNode.id;
-                nodeInSubFrameId = nodeId;
-                suite.runTestCasesAndFinish();
-            });
-        });
+    suite.addTestCase({
+        name: "SubframeAddedAfterInspectedNodeInCrossOriginSubframe",
+        description: "A subframe of a third origin, added after $0 was set, should not be able to access $0 that is a node within the cross-origin subframe.",
+        async test() {
+            await addSubframe("new cross-origin subframe", "newCrossOriginFrame", "https://localhost:8443/inspector/page/resources/test-page.html");
+            await expectNull("new cross-origin subframe", "cross-origin subframe");
+        },
+    });
+
+    suite.addTestCase({
+        name: "InspectedNodeInMainFrameAfterReload",
+        description: "Reloading the page should reset $0 to undefined, even in a subframe created by the reload.",
+        async test() {
+            await setInspectedNode("main frame");
+            await expectNode("main frame", "main frame");
+
+            InspectorTest.log("Reloading...");
+            await Promise.all([
+                InspectorTest.reloadPage(),
+                InspectorTest.awaitEvent(FrontendTestHarness.Event.TestPageDidLoad),
+            ]);
+
+            mainFrame = WI.networkManager.mainFrame;
+            frames["main frame"] = mainFrame;
+            frames["same-origin subframe"] = Array.from(mainFrame.childFrameCollection).find((frame) => frame.name === "sameOriginFrame");
+
+            await expectUndefined("main frame");
+            await expectUndefined("same-origin subframe");
+        },
+    });
+
+    async function nodeInFrame(documentNode, iframeSelector) {
+        let iframeNode = WI.domManager.nodeForId(await documentNode.querySelector(iframeSelector));
+        // Under Site Isolation, the subframe's document comes from its frame target, and arrives asynchronously.
+        while (!iframeNode.contentDocument)
+            await WI.domManager.awaitEvent(WI.DOMManager.Event.FrameDocumentAvailable);
+        return WI.domManager.nodeForId(await iframeNode.contentDocument.querySelector("div#rootDiv"));
+    }
+
+    WI.domManager.requestDocument(async (documentNode) => {
+        nodes["main frame"] = WI.domManager.nodeForId(await documentNode.querySelector("p#description"));
+        nodes["cross-origin subframe"] = await nodeInFrame(documentNode, "iframe#crossOriginFrame");
+        nodes["same-origin subframe"] = await nodeInFrame(documentNode, "iframe#sameOriginFrame");
+        suite.runTestCasesAndFinish();
     });
 }
 </script>
 </head>
 <body>
-<p>Test that code evaluated in the main frame cannot access $0 that resolves to a node in a frame from a different domain. <a href="https://bugs.webkit.org/show_bug.cgi?id=105423">Bug 105423.</a></p>
-<iframe id="myframe" src="http://localhost:8000/inspector/page/resources/test-page.html" onload="runTest()"></iframe>
+<p id="description">Test that code evaluated in one frame can access $0 only if it resolves to a node in a frame of the same origin. <a href="https://bugs.webkit.org/show_bug.cgi?id=105423">Bug 105423.</a></p>
+<iframe id="crossOriginFrame" name="crossOriginFrame" src="http://localhost:8000/inspector/page/resources/test-page.html" onload="handleFrameLoaded()"></iframe>
+<iframe id="sameOriginFrame" name="sameOriginFrame" src="/inspector/page/resources/test-page.html" onload="handleFrameLoaded()"></iframe>
 </body>
 </html>

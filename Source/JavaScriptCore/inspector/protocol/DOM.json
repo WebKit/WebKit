@@ -772,6 +772,11 @@
             ]
         },
         {
+            "name": "clearInspectedNode",
+            "description": "Makes $0 (see Command Line API for more details) evaluate to null, as it does for a node that the evaluating context cannot access, unless $0 was last set through another target that shares it.",
+            "targetTypes": ["frame", "page"]
+        },
+        {
             "name": "setAllowEditingUserAgentShadowTrees",
             "description": "Controls whether any DOM commands work for nodes inside a UserAgent shadow tree.",
             "targetTypes": ["frame", "page"],

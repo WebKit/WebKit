@@ -1,24 +1,40 @@
-CONSOLE MESSAGE: Blocked a frame with origin "http://127.0.0.1:8000" from accessing a frame with origin "http://localhost:8000". Protocols, domains, and ports must match.
-CONSOLE MESSAGE: Blocked a frame with origin "http://localhost:8000" from accessing a frame with origin "http://127.0.0.1:8000". Protocols, domains, and ports must match.
-Test that code evaluated in the main frame cannot access $0 that resolves to a node in a frame from a different domain. Bug 105423.
+Test that code evaluated in one frame can access $0 only if it resolves to a node in a frame of the same origin. Bug 105423.
 
 
-PASS: Page should have a subframe.
+PASS: Page should have two subframes.
 
 == Running test suite: CommandLineAPI.$0.cross-frame
--- Running test case: AttemptCrossFrame$0AccessFromMainFrame
-Setting $0 to node within subframe.
-PASS: MainFrame access to $0 node in subframe should be null.
+-- Running test case: InspectedNodeInCrossOriginSubframe
+Setting $0 to node within the cross-origin subframe.
+PASS: Access from the main frame to $0 node in the cross-origin subframe should be null.
+PASS: Access from the cross-origin subframe to $0 node in the cross-origin subframe should be a node.
+PASS: Access from the same-origin subframe to $0 node in the cross-origin subframe should be null.
 
--- Running test case: AttemptSameFrame$0AccessFromMainFrame
+-- Running test case: InspectedNodeInMainFrame
 Setting $0 to node within the main frame.
-PASS: MainFrame access to $0 node in main frame should be a node.
+PASS: Access from the main frame to $0 node in the main frame should be a node.
+PASS: Access from the cross-origin subframe to $0 node in the main frame should be null.
+PASS: Access from the same-origin subframe to $0 node in the main frame should be a node.
 
--- Running test case: AttemptCrossFrame$0AccessFromSubFrame
+-- Running test case: InspectedNodeInSameOriginSubframe
+Setting $0 to node within the same-origin subframe.
+PASS: Access from the main frame to $0 node in the same-origin subframe should be a node.
+PASS: Access from the cross-origin subframe to $0 node in the same-origin subframe should be null.
+PASS: Access from the same-origin subframe to $0 node in the same-origin subframe should be a node.
+
+-- Running test case: InspectedNodeBackInCrossOriginSubframe
+Setting $0 to node within the cross-origin subframe.
+PASS: Access from the main frame to $0 node in the cross-origin subframe should be null.
+PASS: Access from the cross-origin subframe to $0 node in the cross-origin subframe should be a node.
+PASS: Access from the same-origin subframe to $0 node in the cross-origin subframe should be null.
+
+-- Running test case: SubframeAddedAfterInspectedNodeInCrossOriginSubframe
+PASS: Access from the new cross-origin subframe to $0 node in the cross-origin subframe should be null.
+
+-- Running test case: InspectedNodeInMainFrameAfterReload
 Setting $0 to node within the main frame.
-PASS: SubFrame access to $0 node in main frame should be null.
-
--- Running test case: AttemptSameFrame$0AccessFromSubFrame
-Setting $0 to node within the subframe.
-PASS: SubFrame access to $0 node in sub frame should be a node.
+PASS: Access from the main frame to $0 node in the main frame should be a node.
+Reloading...
+PASS: Access from the main frame to $0 should be undefined.
+PASS: Access from the same-origin subframe to $0 should be undefined.
 

@@ -71,14 +71,72 @@ using namespace JSC;
 using namespace Inspector;
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(CommandLineAPIHost::InspectableObject);
+WTF_MAKE_TZONE_ALLOCATED_IMPL(CommandLineAPIHost::InspectedObjectSlot);
 
-Ref<CommandLineAPIHost> CommandLineAPIHost::create()
+namespace {
+
+class InaccessibleInspectableObject final : public CommandLineAPIHost::InspectableObject {
+public:
+    JSC::JSValue get(JSC::JSGlobalObject&) final { return JSC::jsNull(); }
+};
+
+} // namespace
+
+Ref<CommandLineAPIHost::InspectedObjectSlot> CommandLineAPIHost::InspectedObjectSlot::create()
 {
-    return adoptRef(*new CommandLineAPIHost);
+    return adoptRef(*new InspectedObjectSlot);
 }
 
-CommandLineAPIHost::CommandLineAPIHost()
-    : m_inspectedObject(makeUnique<InspectableObject>())
+CommandLineAPIHost::InspectedObjectSlot::InspectedObjectSlot()
+    : m_object(makeUnique<InspectableObject>())
+{
+}
+
+void CommandLineAPIHost::InspectedObjectSlot::setObject(std::unique_ptr<InspectableObject>&& object, CommandLineAPIHost& setter)
+{
+    ASSERT(object);
+    m_object = WTF::move(object);
+    m_setter = setter;
+}
+
+void CommandLineAPIHost::InspectedObjectSlot::clearObject(CommandLineAPIHost& clearer)
+{
+    if (RefPtr setter = m_setter; setter && setter != &clearer)
+        return;
+
+    m_object = makeUnique<InaccessibleInspectableObject>();
+    m_setter = nullptr;
+}
+
+void CommandLineAPIHost::InspectedObjectSlot::reset()
+{
+    m_object = makeUnique<InspectableObject>();
+    m_setter = nullptr;
+}
+
+void CommandLineAPIHost::InspectedObjectSlot::addClient()
+{
+    ++m_clientCount;
+}
+
+void CommandLineAPIHost::InspectedObjectSlot::removeClient(CommandLineAPIHost* host)
+{
+    ASSERT(m_clientCount);
+
+    if (host && m_setter.get() == host)
+        m_setter = nullptr;
+
+    if (!--m_clientCount)
+        reset();
+}
+
+Ref<CommandLineAPIHost> CommandLineAPIHost::create(Ref<InspectedObjectSlot>&& inspectedObjectSlot)
+{
+    return adoptRef(*new CommandLineAPIHost(WTF::move(inspectedObjectSlot)));
+}
+
+CommandLineAPIHost::CommandLineAPIHost(Ref<InspectedObjectSlot>&& inspectedObjectSlot)
+    : m_inspectedObjectSlot(WTF::move(inspectedObjectSlot))
 {
 }
 
@@ -210,16 +268,18 @@ JSC::JSValue CommandLineAPIHost::InspectableObject::get(JSC::JSGlobalObject&)
 
 void CommandLineAPIHost::addInspectedObject(std::unique_ptr<CommandLineAPIHost::InspectableObject> object)
 {
-    m_inspectedObject = WTF::move(object);
+    m_inspectedObjectSlot->setObject(WTF::move(object), *this);
+}
+
+void CommandLineAPIHost::clearInspectedObject()
+{
+    m_inspectedObjectSlot->clearObject(*this);
 }
 
 JSC::JSValue CommandLineAPIHost::inspectedObject(JSC::JSGlobalObject& lexicalGlobalObject)
 {
-    if (!m_inspectedObject)
-        return jsUndefined();
-
     JSC::JSLockHolder lock(&lexicalGlobalObject);
-    auto scriptValue = m_inspectedObject->get(lexicalGlobalObject);
+    auto scriptValue = m_inspectedObjectSlot->object().get(lexicalGlobalObject);
     return scriptValue ? scriptValue : jsUndefined();
 }
 
@@ -250,7 +310,6 @@ void CommandLineAPIHost::removeWrapper(JSGlobalObject* globalObject)
 void CommandLineAPIHost::clearAllWrappers()
 {
     m_wrappers.clearAllWrappers();
-    m_inspectedObject = makeUnique<InspectableObject>();
 }
 
 } // namespace WebCore

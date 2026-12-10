@@ -1934,6 +1934,16 @@ Inspector::CommandResult<void> FrameDOMAgent::setInspectedNode(int nodeId)
     return { };
 }
 
+Inspector::CommandResult<void> FrameDOMAgent::clearInspectedNode()
+{
+    m_inspectedNode = nullptr;
+
+    if (RefPtr commandLineAPIHost = downcast<WebInjectedScriptManager>(m_injectedScriptManager).commandLineAPIHost())
+        commandLineAPIHost->clearInspectedObject();
+
+    return { };
+}
+
 // MARK: - Highlighting
 
 void FrameDOMAgent::innerHighlightQuad(std::unique_ptr<FloatQuad> quad, RefPtr<JSON::Object>&& color, RefPtr<JSON::Object>&& outlineColor, std::optional<bool>&& usePageCoordinates)

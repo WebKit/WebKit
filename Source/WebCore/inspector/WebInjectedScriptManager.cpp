@@ -39,13 +39,15 @@ using namespace Inspector;
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(WebInjectedScriptManager);
 
-Ref<WebInjectedScriptManager> WebInjectedScriptManager::create(InspectorEnvironment& environment, Ref<InjectedScriptHost>&& host)
+Ref<WebInjectedScriptManager> WebInjectedScriptManager::create(InspectorEnvironment& environment, Ref<InjectedScriptHost>&& host, RefPtr<CommandLineAPIHost::InspectedObjectSlot>&& sharedInspectedObjectSlot)
 {
-    return adoptRef(*new WebInjectedScriptManager(environment, WTF::move(host)));
+    return adoptRef(*new WebInjectedScriptManager(environment, WTF::move(host), WTF::move(sharedInspectedObjectSlot)));
 }
 
-WebInjectedScriptManager::WebInjectedScriptManager(InspectorEnvironment& environment, Ref<InjectedScriptHost>&& host)
+WebInjectedScriptManager::WebInjectedScriptManager(InspectorEnvironment& environment, Ref<InjectedScriptHost>&& host, RefPtr<CommandLineAPIHost::InspectedObjectSlot>&& sharedInspectedObjectSlot)
     : InjectedScriptManager(environment, WTF::move(host))
+    , m_inspectedObjectSlot(sharedInspectedObjectSlot ? Ref { *sharedInspectedObjectSlot } : CommandLineAPIHost::InspectedObjectSlot::create())
+    , m_ownsInspectedObjectSlot(!sharedInspectedObjectSlot)
 {
 }
 
@@ -54,6 +56,7 @@ WebInjectedScriptManager::~WebInjectedScriptManager()
     ASSERT(!m_clientCount);
     if (m_clientCount > 0) {
         m_clientCount = 0;
+        m_inspectedObjectSlot->removeClient(m_commandLineAPIHost.get());
         disconnect();
     }
 }
@@ -61,8 +64,10 @@ WebInjectedScriptManager::~WebInjectedScriptManager()
 void WebInjectedScriptManager::addClient()
 {
     ++m_clientCount;
-    if (m_clientCount == 1)
+    if (m_clientCount == 1) {
         connect();
+        m_inspectedObjectSlot->addClient();
+    }
 }
 
 void WebInjectedScriptManager::removeClient()
@@ -72,6 +77,7 @@ void WebInjectedScriptManager::removeClient()
     if (!m_clientCount) {
         // FIXME <https://webkit.org/b/305415>: Figure out why the commandLineAPIHost may still be used after the last client disconnects, and call disconnect here instead.
         discardInjectedScripts();
+        m_inspectedObjectSlot->removeClient(m_commandLineAPIHost.get());
     }
 }
 
@@ -79,7 +85,7 @@ void WebInjectedScriptManager::connect()
 {
     InjectedScriptManager::connect();
 
-    m_commandLineAPIHost = CommandLineAPIHost::create();
+    m_commandLineAPIHost = CommandLineAPIHost::create(m_inspectedObjectSlot.copyRef());
 }
 
 void WebInjectedScriptManager::disconnect()
@@ -95,6 +101,9 @@ void WebInjectedScriptManager::discardInjectedScripts()
 
     if (m_commandLineAPIHost)
         protect(m_commandLineAPIHost)->clearAllWrappers();
+
+    if (m_ownsInspectedObjectSlot)
+        m_inspectedObjectSlot->reset();
 }
 
 std::optional<Inspector::Protocol::Runtime::ExecutionContextId> WebInjectedScriptManager::discardInjectedScriptFor(JSC::JSGlobalObject& globalObject)

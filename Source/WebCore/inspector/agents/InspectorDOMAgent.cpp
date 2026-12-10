@@ -1764,6 +1764,16 @@ Inspector::Protocol::ErrorStringOr<void> InspectorDOMAgent::setInspectedNode(Ins
     return { };
 }
 
+Inspector::Protocol::ErrorStringOr<void> InspectorDOMAgent::clearInspectedNode()
+{
+    m_inspectedNode = nullptr;
+
+    if (RefPtr commandLineAPIHost = downcast<WebInjectedScriptManager>(m_injectedScriptManager).commandLineAPIHost())
+        commandLineAPIHost->clearInspectedObject();
+
+    return { };
+}
+
 Inspector::Protocol::ErrorStringOr<Ref<Inspector::Protocol::Runtime::RemoteObject>> InspectorDOMAgent::resolveNode(Inspector::Protocol::DOM::NodeId nodeId, const String& objectGroup)
 {
     Inspector::Protocol::ErrorString errorString;

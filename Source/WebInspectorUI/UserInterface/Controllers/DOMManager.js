@@ -43,6 +43,7 @@ WI.DOMManager = class DOMManager extends WI.Object
         this._restoreSelectedNodeIsAllowed = true;
         this._loadNodeAttributesTimeout = 0;
         this._inspectedNode = null;
+        this._pendingInspectedNode = null;
 
         this._breakpointsForEventListeners = new Map;
 
@@ -75,6 +76,13 @@ WI.DOMManager = class DOMManager extends WI.Object
             return;
 
         if (target instanceof WI.FrameTarget) {
+            // A new target starts with $0 unset, so clear it like setInspectedNode() does for the other targets. Skip
+            // a destroyed node, as a navigation destroys the old nodes and resets $0 to undefined. This isn't done on
+            // a document update, which can arrive after that reset but before the old nodes are destroyed.
+            let inspectedNode = this._inspectedNode;
+            if (inspectedNode && !inspectedNode.destroyed && (inspectedNode.owningTarget || WI.assumingMainTarget()) !== target && target.hasCommand("DOM.clearInspectedNode"))
+                target.DOMAgent.clearInspectedNode();
+
             this._initializeFrameTarget(target);
             return;
         }
@@ -1829,20 +1837,31 @@ WI.DOMManager = class DOMManager extends WI.Object
     setInspectedNode(node)
     {
         console.assert(node instanceof WI.DOMNode);
-        if (node === this._inspectedNode)
+        if (node === (this._pendingInspectedNode || this._inspectedNode))
             return;
 
         console.assert(!node.destroyed, node);
         if (node.destroyed)
             return;
 
+        // Targets in different processes can reply out of order, so only the latest request may update the inspected
+        // node and clear $0 in the other targets.
+        this._pendingInspectedNode = node;
+
         let callback = (error) => {
+            if (this._pendingInspectedNode !== node)
+                return;
+
+            this._pendingInspectedNode = null;
+
             console.assert(!error, error);
             if (error)
                 return;
 
             let lastInspectedNode = this._inspectedNode;
             this._inspectedNode = node;
+
+            this._clearInspectedNodeInOtherTargets(target);
 
             this.dispatchEventToListeners(WI.DOMManager.Event.InspectedNodeChanged, {lastInspectedNode});
         };
@@ -1928,6 +1947,17 @@ WI.DOMManager = class DOMManager extends WI.Object
     static _keyForEventListener(eventListenerId, target)
     {
         return DOMManager.keyForNodeId(eventListenerId, target);
+    }
+
+    _clearInspectedNodeInOtherTargets(owningTarget)
+    {
+        // Under Site Isolation, only the targets in one process share $0. In the others, $0 should be null, as for
+        // a node of another origin without Site Isolation. The backend ignores the clear in targets that share $0
+        // with the owning target.
+        for (let target of WI.targets) {
+            if (target !== owningTarget && target.hasCommand("DOM.clearInspectedNode"))
+                target.DOMAgent.clearInspectedNode();
+        }
     }
 
     _targetsForEventListener(eventListener)
