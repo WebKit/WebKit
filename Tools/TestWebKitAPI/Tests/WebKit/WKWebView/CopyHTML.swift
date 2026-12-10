@@ -333,15 +333,51 @@ struct CopyHTMLTests {
         return NSPasteboard.general.types ?? []
     }
 
-    @Test
-    func userInitiatedImageCopyWritesOriginalImageData() async throws {
-        let imageURL = try #require(Bundle.testResources.url(forResource: "icon", withExtension: "png"))
+    private func expectUserInitiatedCopyWritesOriginalImageData(
+        resourceName: String,
+        extensionName: String,
+        expectedType: UTType,
+        sourceLocation: SourceLocation = #_sourceLocation
+    ) async throws {
+        let imageURL = try #require(Bundle.testResources.url(forResource: resourceName, withExtension: extensionName), sourceLocation: sourceLocation)
         let types = try await copyImageDocument(imageURL, source: .user)
 
-        #expect((types.first?.rawValue ?? "") == UTType.png.identifier)
-        #expect(types.contains(.tiff))
+        #expect((types.first?.rawValue ?? "") == expectedType.identifier, sourceLocation: sourceLocation)
+        #expect(types.contains(.tiff), sourceLocation: sourceLocation)
         let imageData = try Data(contentsOf: imageURL)
-        #expect(NSPasteboard.general.data(forType: .png) == imageData)
+        #expect(NSPasteboard.general.data(forType: NSPasteboard.PasteboardType(expectedType.identifier)) == imageData, sourceLocation: sourceLocation)
+    }
+
+    @Test("User initiated image copy writes original image data", arguments: [("icon", "png"), ("sunset-in-cupertino-400px", "gif"), ("sunset-in-cupertino-600px", "jpg"), ("green-400x400", "webp"), ("spatial", "heic"),])
+    func userInitiatedImageCopyWritesOriginalImageData(resourceName: String, extensionName: String) async throws {
+        let expectedType: UTType = try {
+            switch extensionName {
+            case "png": return .png
+            case "gif": return .gif
+            case "jpg": return .jpeg
+            case "webp": return try #require(UTType(filenameExtension: "webp"))
+            case "heic": return .heic
+            default: fatalError()
+            }
+        }()
+        try await expectUserInitiatedCopyWritesOriginalImageData(resourceName: resourceName, extensionName: extensionName, expectedType: expectedType)
+    }
+
+    @Test
+    func userInitiatedImageCopyUsesDecodedTypeRatherThanExtension() async throws {
+        let imageData = try Data(contentsOf: #require(Bundle.testResources.url(forResource: "icon", withExtension: "png")))
+        var server = try HTTPServer(protocol: .http) {
+            Route("/image.qwerty", headerFields: ["Content-Type": "image/png"]) {
+                imageData
+            }
+        }
+
+        try await server.run { configuration in
+            let types = try await copyImageDocument(configuration.address.appending(path: "image.qwerty"), source: .user)
+            #expect((types.first?.rawValue ?? "") == UTType.png.identifier)
+            #expect(types.contains(.tiff))
+            #expect(NSPasteboard.general.data(forType: .png) == imageData)
+        }
     }
 
     @Test
