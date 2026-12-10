@@ -2877,6 +2877,14 @@ GeolocationAPIEnabled:
   sharedPreferenceForWebProcess: true
   richJavaScript: true
 
+GeolocationApproximateEnabled:
+  type: bool
+  status: unstable
+  category: dom
+  humanReadableName: "Approximate Geolocation"
+  humanReadableDescription: "Enable approximate (coarse) geolocation via PositionOptions.accuracyMode"
+  defaultValue: false
+
 GetBoundingClientRectZoomedEnabled:
   type: bool
   status: stable

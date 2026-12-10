@@ -1,0 +1,41 @@
+<!DOCTYPE html><!-- webkit-test-runner [ GeolocationApproximateEnabled=true ] -->
+<html>
+<body>
+<script src="../../../resources/js-test.js"></script>
+<script>
+description("PositionOptions.accuracyMode with GeolocationApproximateEnabled on: the valid values are accepted and an invalid value throws a TypeError. w3c/geolocation PR #233.");
+
+if (window.testRunner) {
+    testRunner.setMockGeolocationPosition(51.478, -0.166, 100);
+    testRunner.setGeolocationPermission(true);
+}
+
+var resolved = { };
+function record(mode) {
+    resolved[mode] = true;
+    if (!resolved.precise || !resolved.approximate)
+        return;
+    testPassed('accuracyMode: "precise" accepted');
+    testPassed('accuracyMode: "approximate" accepted');
+    shouldThrowErrorName('navigator.geolocation.getCurrentPosition(() => { }, () => { }, { accuracyMode: "bogus" })', 'TypeError');
+    finishJSTest();
+}
+
+navigator.geolocation.getCurrentPosition(function(position) {
+    record("precise");
+}, function(error) {
+    testFailed('accuracyMode: "precise" rejected with ' + error.message);
+    finishJSTest();
+}, { accuracyMode: "precise" });
+
+navigator.geolocation.getCurrentPosition(function(position) {
+    record("approximate");
+}, function(error) {
+    testFailed('accuracyMode: "approximate" rejected with ' + error.message);
+    finishJSTest();
+}, { accuracyMode: "approximate" });
+
+jsTestIsAsync = true;
+</script>
+</body>
+</html>

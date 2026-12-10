@@ -25,9 +25,12 @@
 
 #pragma once
 
+#include <WebCore/AccuracyMode.h>
+
 namespace WebCore {
     
 struct PositionOptions {
+    AccuracyMode accuracyMode { AccuracyMode::Precise };
     bool enableHighAccuracy { false };
     unsigned timeout { 0xFFFFFFFF };
     unsigned maximumAge { 0 };

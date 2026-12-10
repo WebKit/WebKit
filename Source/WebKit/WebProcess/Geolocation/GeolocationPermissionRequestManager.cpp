@@ -72,7 +72,7 @@ void GeolocationPermissionRequestManager::startRequestForGeolocation(Geolocation
     RefPtr webFrame = WebFrame::fromCoreFrame(*frame);
     ASSERT(webFrame);
 
-    protect(m_page)->send(Messages::WebPageProxy::RequestGeolocationPermissionForFrame(geolocationID, webFrame->info()));
+    protect(m_page)->send(Messages::WebPageProxy::RequestGeolocationPermissionForFrame(geolocationID, webFrame->info(), geolocation.pendingRequestedAccuracyMode()));
 }
 
 void GeolocationPermissionRequestManager::revokeAuthorizationToken(const String& authorizationToken)

@@ -160,8 +160,9 @@ static void setEnableHighAccuracy(WKGeolocationManagerRef geolocationManager, bo
     return self;
 }
 
-- (void)decidePolicyForGeolocationRequestFromOrigin:(WebKit::FrameInfoData&&)frameInfo frameOrigin:(const WebCore::SecurityOriginData&)frameOrigin topOrigin:(const WebCore::SecurityOriginData&)topOrigin completionHandler:(Function<void(bool)>&&)completionHandler view:(WKWebView *)contentView
+- (void)decidePolicyForGeolocationRequestFromOrigin:(WebKit::FrameInfoData&&)frameInfo requestedAccuracy:(WebCore::AccuracyMode)requestedAccuracy frameOrigin:(const WebCore::SecurityOriginData&)frameOrigin topOrigin:(const WebCore::SecurityOriginData&)topOrigin completionHandler:(Function<void(bool)>&&)completionHandler view:(WKWebView *)contentView
 {
+    // FIXME: honor requestedAccuracy in the authorization flow (webkit.org/b/312748).
     WebCore::RegistrableDomain registrableDomain(frameOrigin);
     RefPtr requestingFrame = WebKit::WebFrameProxy::webFrame(frameInfo.frameID);
     URL requestingURL = requestingFrame ? requestingFrame->url() : URL { };

@@ -519,6 +519,7 @@ $(PROJECT_DIR)/Modules/gamepad/GamepadHapticActuator.idl
 $(PROJECT_DIR)/Modules/gamepad/GamepadHapticEffectType.idl
 $(PROJECT_DIR)/Modules/gamepad/Navigator+Gamepad.idl
 $(PROJECT_DIR)/Modules/gamepad/WindowEventHandlers+Gamepad.idl
+$(PROJECT_DIR)/Modules/geolocation/AccuracyMode.idl
 $(PROJECT_DIR)/Modules/geolocation/Coordinates.idl
 $(PROJECT_DIR)/Modules/geolocation/Geolocation.idl
 $(PROJECT_DIR)/Modules/geolocation/GeolocationCoordinates.idl

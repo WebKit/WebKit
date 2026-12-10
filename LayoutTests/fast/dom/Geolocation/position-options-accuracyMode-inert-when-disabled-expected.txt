@@ -1,0 +1,10 @@
+With GeolocationApproximateEnabled off, PositionOptions.accuracyMode is not part of the dictionary, so even an invalid value is ignored and the call proceeds as if it were absent. w3c/geolocation PR #233.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS call with an accuracyMode member proceeded (member ignored)
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

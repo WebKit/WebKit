@@ -379,7 +379,7 @@ void Geolocation::startRequest(GeoNotifier& notifier)
     else if (!isAllowed()) {
         // if we don't yet have permission, request for permission before calling startUpdating()
         m_pendingForPermissionNotifiers.add(notifier);
-        requestPermission();
+        requestPermission(notifier.options().accuracyMode);
     } else
         startUpdatingOrSetFatalError(notifier);
 }
@@ -420,7 +420,7 @@ void Geolocation::requestUsesCachedPosition(GeoNotifier& notifier)
     }
 
     // Request permissions, which may be synchronous or asynchronous.
-    requestPermission();
+    requestPermission(notifier.options().accuracyMode);
 }
 
 void Geolocation::makeCachedPositionCallbacks()
@@ -627,7 +627,7 @@ void Geolocation::handleError(GeolocationPositionError& error)
     copyToSet(oneShotsWithCachedPosition, m_oneShots);
 }
 
-void Geolocation::requestPermission()
+void Geolocation::requestPermission(AccuracyMode requestedAccuracyMode)
 {
     if (m_permissionState != PermissionState::Unknown || m_promptState == PromptState::InProgress)
         return;
@@ -638,6 +638,7 @@ void Geolocation::requestPermission()
 
     m_promptState = PromptState::InProgress;
     m_hasBeenRequested = true;
+    m_pendingRequestedAccuracyMode = requestedAccuracyMode;
 
     // Ask the embedder: it maintains the geolocation challenge policy itself.
     protect(GeolocationController::from(page))->requestPermission(*this);

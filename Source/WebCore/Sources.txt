@@ -3974,6 +3974,7 @@ JSAbortController.cpp
 JSAbortSignal.cpp
 JSAbstractRange.cpp
 JSAbstractWorker.cpp
+JSAccuracyMode.cpp
 JSAddEventListenerOptions.cpp
 JSAddressErrors.cpp
 JSAesCbcCfbParams.cpp

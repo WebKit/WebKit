@@ -75,6 +75,7 @@ public:
     const String& authorizationToken() const LIFETIME_BOUND { return m_authorizationToken; }
     WEBCORE_EXPORT void resetIsAllowed();
     bool isAllowed() const { return m_permissionState == PermissionState::Granted; }
+    AccuracyMode pendingRequestedAccuracyMode() const { return m_pendingRequestedAccuracyMode; }
 
     bool hasBeenRequested() const { return m_hasBeenRequested; }
 
@@ -137,7 +138,7 @@ private:
     void makeSuccessCallbacks(GeolocationPosition&);
     void handleError(GeolocationPositionError&);
 
-    void requestPermission();
+    void requestPermission(AccuracyMode);
     void revokeAuthorizationTokenIfNecessary();
 
     bool startUpdating(GeoNotifier&);
@@ -157,7 +158,7 @@ private:
     void resumeTimerFired();
 
     enum class PermissionState : uint8_t { Unknown, Granted, Denied };
-    enum class PromptState : uint8_t { None, InProgress };
+    enum class PromptState : bool { None, InProgress };
 
     WeakPtr<Navigator> m_navigator;
     GeoNotifierSet m_oneShots;
@@ -171,6 +172,7 @@ private:
 
     PermissionState m_permissionState { PermissionState::Unknown };
     PromptState m_promptState { PromptState::None };
+    AccuracyMode m_pendingRequestedAccuracyMode { AccuracyMode::Precise };
     bool m_hasBeenRequested { false };
     bool m_isSuspended { false };
     bool m_resetOnResume { false };

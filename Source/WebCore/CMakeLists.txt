@@ -459,6 +459,7 @@ set(WebCore_NON_SVG_IDL_FILES
     Modules/filesystem/FileSystemSyncAccessHandle.idl
     Modules/filesystem/FileSystemWritableFileStream.idl
 
+    Modules/geolocation/AccuracyMode.idl
     Modules/geolocation/Geolocation.idl
     Modules/geolocation/GeolocationCoordinates.idl
     Modules/geolocation/GeolocationPosition.idl
