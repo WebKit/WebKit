@@ -108,7 +108,10 @@ public:
     Ref<SetActivePromise> tryToSetActive(bool);
 
     virtual size_t preferredBufferSize() const;
+    // A size of 0 clears the preference, going back to the size the session had before it was first changed.
     virtual void setPreferredBufferSize(size_t);
+    // The size the session had before it was first changed.
+    virtual size_t defaultBufferSize() const;
 
     virtual size_t outputLatency() const { return 0; }
 

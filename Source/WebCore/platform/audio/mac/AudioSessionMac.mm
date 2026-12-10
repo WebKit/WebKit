@@ -115,6 +115,7 @@ void AudioSessionMac::handleDefaultDeviceChange()
 
     removePropertyListenersForDefaultDevice();
     m_defaultDevice = defaultDeviceWithoutCaching();
+    m_defaultBufferSize = std::nullopt;
 
     if (hadBufferSizeObserver)
         addBufferSizeObserverIfNeeded();
@@ -407,8 +408,18 @@ size_t AudioSessionMac::preferredBufferSize() const
     return bufferSize();
 }
 
+size_t AudioSessionMac::defaultBufferSize() const
+{
+    if (!m_defaultBufferSize)
+        m_defaultBufferSize = bufferSize();
+    return *m_defaultBufferSize;
+}
+
 void AudioSessionMac::setPreferredBufferSize(size_t bufferSize)
 {
+    if (!bufferSize)
+        bufferSize = defaultBufferSize();
+
     if (m_bufferSize == bufferSize)
         return;
 

@@ -116,6 +116,8 @@ void MediaSessionManagerCocoa::updateSessionState()
     bool hasAudibleAudioOrVideoMediaType = false;
     bool hasAudibleVideoMediaType = false;
     bool isPlayingAudio = false;
+    bool isPlayingMedia = false;
+    bool isPlayingAudibleMedia = false;
     forEachSession([&] (auto& session) mutable {
         auto type = session.mediaType();
         switch (type) {
@@ -126,14 +128,19 @@ void MediaSessionManagerCocoa::updateSessionState()
             break;
         case PlatformMediaSession::MediaType::Video:
             ++videoCount;
+            isPlayingMedia |= session.isPlaying();
             break;
         case PlatformMediaSession::MediaType::VideoAudio:
             ++videoAudioCount;
+            isPlayingMedia |= session.isPlaying();
+            isPlayingAudibleMedia |= session.isPlaying() && session.canProduceAudio();
             if (session.canProduceAudio() && session.hasMediaStreamSource())
                 ++audioMediaStreamTrackCount;
             break;
         case PlatformMediaSession::MediaType::Audio:
             ++audioCount;
+            isPlayingMedia |= session.isPlaying();
+            isPlayingAudibleMedia |= session.isPlaying() && session.canProduceAudio();
             if (session.canProduceAudio() && session.hasMediaStreamSource())
                 ++audioMediaStreamTrackCount;
             break;
@@ -161,9 +168,7 @@ void MediaSessionManagerCocoa::updateSessionState()
     MEDIASESSIONMANAGER_RELEASE_LOG(UpdateSessionState, captureCount, audioMediaStreamTrackCount, videoCount, audioCount, videoAudioCount, webAudioCount, domMediaSessionCount);
 
     Ref sharedSession = AudioSession::singleton();
-    if (!m_defaultBufferSize)
-        m_defaultBufferSize = sharedSession->preferredBufferSize();
-    size_t bufferSize = m_defaultBufferSize.value();
+    size_t bufferSize = 0;
 
     if (webAudioCount)
         bufferSize = AudioUtilities::renderQuantumSize;
@@ -171,7 +176,12 @@ void MediaSessionManagerCocoa::updateSessionState()
         // In case of audio capture or audio MediaStreamTrack playing, we want to grab 20 ms chunks to limit the latency so that it is not noticeable by users
         // while having a large enough buffer so that the audio rendering remains stable, hence a computation based on sample rate.
         bufferSize = roundUpToPowerOfTwo<size_t>(sharedSession->sampleRate() / 50);
-    } else if (m_supportedAudioHardwareBufferSizes && DeprecatedGlobalSettings::lowPowerVideoAudioBufferSizeEnabled())
+    } else if (isPlayingAudibleMedia) {
+        // Audible playback that starts at the low power buffer size takes several buffers to be heard (about 480 ms at 4096 frames
+        // and 48 kHz), and changing the size under running output puts a short burst into it. Asking for the default, rather than
+        // stating no preference, keeps silent video in another process from moving the shared size under this playback.
+        bufferSize = sharedSession->defaultBufferSize();
+    } else if (isPlayingMedia && m_supportedAudioHardwareBufferSizes && DeprecatedGlobalSettings::lowPowerVideoAudioBufferSizeEnabled())
         bufferSize = m_supportedAudioHardwareBufferSizes.nearest(kLowPowerVideoBufferSize);
 
     sharedSession->setPreferredBufferSize(bufferSize);
@@ -772,7 +782,6 @@ void MediaSessionManagerCocoa::audioOutputDeviceChanged()
     if (!audioHardwareListener)
         return;
     m_supportedAudioHardwareBufferSizes = audioHardwareListener->supportedBufferSizes();
-    m_defaultBufferSize = AudioSession::singleton().preferredBufferSize();
     AudioSession::singleton().audioOutputDeviceChanged();
     updateSessionState();
 }

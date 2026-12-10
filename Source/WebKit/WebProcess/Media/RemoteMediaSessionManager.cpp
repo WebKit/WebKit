@@ -68,6 +68,7 @@ RemoteMediaSessionManager::RemoteMediaSessionManager(WebPage& webPage)
         sharedSession->numberOfOutputChannels(),
         sharedSession->maximumNumberOfOutputChannels(),
         sharedSession->preferredBufferSize(),
+        sharedSession->defaultBufferSize(),
         sharedSession->outputLatency(),
         sharedSession->isMuted(),
         sharedSession->sceneIdentifier(),

@@ -87,6 +87,7 @@ private:
     Ref<SetActivePromise> tryToSetActiveInternal(bool) final;
 
     size_t preferredBufferSize() const final { return configuration().preferredBufferSize; }
+    size_t defaultBufferSize() const final { return configuration().defaultBufferSize; }
     void setPreferredBufferSize(size_t) final;
         
     void addConfigurationChangeObserver(WebCore::AudioSessionConfigurationChangeObserver&) final;

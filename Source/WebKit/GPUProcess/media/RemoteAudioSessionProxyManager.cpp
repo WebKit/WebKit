@@ -149,8 +149,9 @@ void RemoteAudioSessionProxyManager::updatePreferredBufferSizeForProcess()
             preferredBufferSize = proxy.preferredBufferSize();
     }
 
-    if (preferredBufferSize != std::numeric_limits<size_t>::max())
-        AudioSession::singleton().setPreferredBufferSize(preferredBufferSize);
+    if (preferredBufferSize == std::numeric_limits<size_t>::max())
+        preferredBufferSize = 0;
+    AudioSession::singleton().setPreferredBufferSize(preferredBufferSize);
 }
 
 void RemoteAudioSessionProxyManager::updateSpatialExperience()

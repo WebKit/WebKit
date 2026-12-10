@@ -32,6 +32,8 @@
 
 #if PLATFORM(MAC)
 #include <WebCore/AudioHardwareListener.h>
+#include <WebCore/AudioSession.h>
+#include <WebCore/DeprecatedGlobalSettings.h>
 #include <WebCore/MediaSessionManagerCocoa.h>
 #include <wtf/RefCounted.h>
 #endif
@@ -56,15 +58,17 @@ class TestMediaSessionClient final : public PlatformMediaSessionClient {
     WTF_MAKE_TZONE_ALLOCATED_INLINE(TestMediaSessionClient);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(TestMediaSessionClient);
 public:
-    explicit TestMediaSessionClient(MediaSessionManagerInterface& manager)
+    explicit TestMediaSessionClient(MediaSessionManagerInterface& manager, PlatformMediaSessionMediaType mediaType = PlatformMediaSessionMediaType::Video)
         : m_manager(manager)
+        , m_mediaType(mediaType)
     {
     }
 
     RefPtr<MediaSessionManagerInterface> sessionManager() const final { return m_manager.ptr(); }
 
-    PlatformMediaSessionMediaType mediaType() const final { return PlatformMediaSessionMediaType::Video; }
-    PlatformMediaSessionMediaType presentationType() const final { return PlatformMediaSessionMediaType::Video; }
+    PlatformMediaSessionMediaType mediaType() const final { return m_mediaType; }
+    PlatformMediaSessionMediaType presentationType() const final { return m_mediaType; }
+    bool canProduceAudio() const final { return m_mediaType != PlatformMediaSessionMediaType::Video; }
 
     void mayResumePlayback(bool) final { }
     void suspendPlayback() final { }
@@ -77,6 +81,9 @@ public:
 
     std::optional<MediaSessionGroupIdentifier> mediaSessionGroupIdentifier() const final { return std::nullopt; }
 
+    bool isPlaying() const final { return m_isPlaying; }
+    void setIsPlaying(bool isPlaying) { m_isPlaying = isPlaying; }
+
 #if !RELEASE_LOG_DISABLED
     const Logger& logger() const final { return m_logger.get(); }
     uint64_t logIdentifier() const final { return 0; }
@@ -84,6 +91,8 @@ public:
 
 private:
     Ref<MediaSessionManagerInterface> m_manager;
+    PlatformMediaSessionMediaType m_mediaType;
+    bool m_isPlaying { false };
 #if !RELEASE_LOG_DISABLED
     const Ref<Logger> m_logger { Logger::create(this) };
 #endif
@@ -127,6 +136,8 @@ public:
     void ref() const final { RefCounted::ref(); }
     void deref() const final { RefCounted::deref(); }
 
+    using AudioHardwareListener::setSupportedBufferSizes;
+
     void fireOutputDeviceChanged()
     {
         if (RefPtr client = this->client())
@@ -143,6 +154,8 @@ private:
 class TestMediaSessionManagerCocoa final : public MediaSessionManagerCocoa {
 public:
     static Ref<TestMediaSessionManagerCocoa> create() { return adoptRef(*new TestMediaSessionManagerCocoa()); }
+
+    using MediaSessionManagerCocoa::updateSessionState;
 
 private:
     TestMediaSessionManagerCocoa()
@@ -175,6 +188,75 @@ TEST(PlatformMediaSessionManager, AudioOutputDeviceChangeAfterLastSessionRemoved
     // Before the fix this dereferenced the now-null m_audioHardwareListener and crashed.
     listener->fireOutputDeviceChanged();
 
+    AudioHardwareListener::resetCreationFunction();
+}
+
+// Records the preferred buffer size instead of changing the audio hardware's.
+class TestAudioSession final : public AudioSession, public ThreadSafeRefCountedAndCanMakeThreadSafeWeakPtr<TestAudioSession> {
+    WTF_MAKE_TZONE_ALLOCATED_INLINE(TestAudioSession);
+public:
+    static Ref<TestAudioSession> create() { return adoptRef(*new TestAudioSession()); }
+
+    WTF_ABSTRACT_THREAD_SAFE_REF_COUNTED_AND_CAN_MAKE_WEAK_PTR_IMPL;
+
+    size_t preferredBufferSize() const final { return m_preferredBufferSize; }
+    void setPreferredBufferSize(size_t size) final { m_preferredBufferSize = size; }
+    size_t defaultBufferSize() const final { return 512; }
+
+private:
+    TestAudioSession() = default;
+
+    size_t m_preferredBufferSize { 0 };
+};
+
+TEST(PlatformMediaSessionManager, AudiblePlaybackAsksForDefaultBufferSize)
+{
+    AudioHardwareListener::setCreationFunction([](AudioHardwareListener::Client& client) -> Ref<AudioHardwareListener> {
+        Ref listener = TestFiringAudioHardwareListener::create(client);
+        listener->setSupportedBufferSizes({ 32, 4096 });
+        return listener;
+    });
+    AudioSession::enableMediaPlayback();
+    Ref audioSession = TestAudioSession::create();
+    AudioSession::setSharedSession(audioSession.copyRef());
+    DeprecatedGlobalSettings::setLowPowerVideoAudioBufferSizeEnabled(true);
+
+    auto manager = TestMediaSessionManagerCocoa::create();
+    auto videoClient = makeUnique<TestMediaSessionClient>(manager.get());
+    auto videoSession = PlatformMediaSession::create(*videoClient);
+    videoSession->setActive(true);
+    auto audioClient = makeUnique<TestMediaSessionClient>(manager.get(), PlatformMediaSessionMediaType::Audio);
+    auto audioElementSession = PlatformMediaSession::create(*audioClient);
+    audioElementSession->setActive(true);
+
+    // Nothing playing leaves the size to the audio session's default (0, no preference).
+    manager->updateSessionState();
+    EXPECT_EQ(0u, audioSession->preferredBufferSize());
+
+    // Silent video asks for the low power size as soon as it plays.
+    videoClient->setIsPlaying(true);
+    manager->updateSessionState();
+    EXPECT_EQ(4096u, audioSession->preferredBufferSize());
+
+    // Audible playback asks for the default, even next to silent video, and the video gets the low power size back when the
+    // audio stops.
+    audioClient->setIsPlaying(true);
+    manager->updateSessionState();
+    EXPECT_EQ(512u, audioSession->preferredBufferSize());
+    audioClient->setIsPlaying(false);
+    manager->updateSessionState();
+    EXPECT_EQ(4096u, audioSession->preferredBufferSize());
+
+    // Audible playback on its own asks for the default too.
+    videoClient->setIsPlaying(false);
+    audioClient->setIsPlaying(true);
+    manager->updateSessionState();
+    EXPECT_EQ(512u, audioSession->preferredBufferSize());
+
+    audioElementSession->setActive(false);
+    videoSession->setActive(false);
+    DeprecatedGlobalSettings::setLowPowerVideoAudioBufferSizeEnabled(false);
+    AudioSession::setSharedSession(AudioSession::create());
     AudioHardwareListener::resetCreationFunction();
 }
 

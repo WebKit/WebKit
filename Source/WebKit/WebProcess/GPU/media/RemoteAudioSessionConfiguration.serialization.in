@@ -29,6 +29,7 @@ struct WebKit::RemoteAudioSessionConfiguration {
     uint64_t numberOfOutputChannels;
     uint64_t maximumNumberOfOutputChannels;
     uint64_t preferredBufferSize;
+    uint64_t defaultBufferSize;
     uint64_t outputLatency;
     bool isMuted;
     String sceneIdentifier;
