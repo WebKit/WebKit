@@ -722,7 +722,7 @@ void Adjuster::adjust(Style::ComputedStyle& style) const
             return true;
 
         if (element && element->document().settings().layerBasedSVGEngineEnabled()) {
-            if (auto* graphicsElement = dynamicDowncast<SVGGraphicsElement>(element); graphicsElement && graphicsElement->hasTransformRelatedAttributes())
+            if (auto* graphicsElement = dynamicDowncast<SVGGraphicsElement>(element); graphicsElement && !graphicsElement->isOutermostSVGSVGElement() && graphicsElement->hasTransformRelatedAttributes())
                 return true;
         }
 
@@ -1123,13 +1123,14 @@ void Adjuster::adjustSVGElementStyle(Style::ComputedStyle& style, const SVGEleme
     // - a property defined in another specification is applied and that property is defined to establish a stacking context in SVG
     //
     // Some of the rules above were already enforced in StyleResolver::adjust() - for those cases assertions were added.
+    // The outermost svg element gets no z-index here. Its layer contains the layers of its descendants but paints in
+    // normal flow, see RenderLayer::shouldBeNormalFlowOnly().
     if (svgElement.document().settings().layerBasedSVGEngineEnabled() && style.usedZIndex().isAuto()) {
         // adjust() has already assigned a z-index of 0 if clip / filter is present or the element is the root element.
         ASSERT(style.clipPath().isNone());
         ASSERT(style.filter().isNone());
 
-        if (svgElement.isOutermostSVGSVGElement()
-            || svgElement.hasTagName(SVGNames::foreignObjectTag)
+        if (svgElement.hasTagName(SVGNames::foreignObjectTag)
             || svgElement.hasTagName(SVGNames::imageTag)
             || svgElement.hasTagName(SVGNames::markerTag)
             || svgElement.hasTagName(SVGNames::maskTag)

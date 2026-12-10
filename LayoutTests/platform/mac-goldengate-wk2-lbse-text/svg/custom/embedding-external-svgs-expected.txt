@@ -160,8 +160,6 @@ layer at (0,0) size 800x328
         RenderText {#text} at (0,16) size 42x18
           text run at (0,16) width 42: "Inline "
         RenderText {#text} at (0,0) size 0x0
-layer at (250,112) size 42x42
-  RenderBlock (relative positioned) {div} at (0,144) size 42x42 [border: (1px solid #AAAAAA)]
 layer at (91,278) size 30x30
   RenderSVGRoot {svg:svg} at (41.31,0) size 30x30
 layer at (91.31,278) size 30x30
@@ -179,3 +177,5 @@ layer at (91.31,278) size 30x30
       RenderSVGPath {svg:polygon} at (0,0) size 6x12 [fill={[type=SOLID] [color=#000000] [opacity=0.41]}] [points="22 0 28 0 27 12 23 12"]
       RenderSVGPath {svg:polygon} at (0,0) size 6x12 [fill={[type=SOLID] [color=#000000] [opacity=0.45]}] [points="22 0 28 0 27 12 23 12"]
       RenderSVGPath {svg:polygon} at (0,0) size 6x12 [fill={[type=SOLID] [color=#000000] [opacity=0.50]}] [points="22 0 28 0 27 12 23 12"]
+layer at (250,112) size 42x42
+  RenderBlock (relative positioned) {div} at (0,144) size 42x42 [border: (1px solid #AAAAAA)]

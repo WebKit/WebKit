@@ -2743,6 +2743,7 @@ imported/w3c/web-platform-tests/svg/render/reftests/blending-001.svg [ ImageOnly
 imported/w3c/web-platform-tests/svg/render/reftests/blending-svg-root-contain-paint.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/svg/render/reftests/blending-svg-root-flex-item-z-index.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/svg/render/reftests/blending-svg-will-change-opacity.html [ ImageOnlyFailure ]
+imported/w3c/web-platform-tests/svg/render/reftests/svg-stacking-context-contains-descendant-z-index.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/svg/layout/svg-foreign-relayout-001.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/svg/layout/svg-foreign-relayout-002.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/svg/text/reftests/text-clipped-offscreen-move-onscreen.html [ Skip ]

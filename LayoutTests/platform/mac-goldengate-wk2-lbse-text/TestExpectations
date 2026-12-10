@@ -82,7 +82,6 @@ fast/multicol/crash-when-spanner-candidate-is-out-of-flow.html                  
 fast/multicol/state-propagation-over-out-of-flow-boundary.html                                                                                                 [ Failure ]
 fast/scrolling/mac/scrollbars/scrollbars-controller-type.html                                                                                                  [ Failure ]
 fast/scrolling/mac/scrollbars/svg-foreign-object-overlay-scrollbar-hovered.html                                                                                [ Timeout ]
-fast/text-extraction/debug-text-extraction-click-image-under-overlay.html                                                                                      [ Failure ]
 http/tests/svg/use-custom-property-inheritance.html                                                                                                            [ ImageOnlyFailure ]
 imported/blink/css3/blending/svg-isolation-foreign-no-isolation.html                                                                                           [ ImageOnlyFailure ]
 imported/blink/fast/multicol/foreignObject.html                                                                                                                [ ImageOnlyFailure ]
@@ -137,13 +136,6 @@ transforms/2d/translate-and-transform-css-property-in-svg.svg                   
 svg/foreignObject/filter.html [ ImageOnlyFailure ]
 
 ###############
-# Buggy tests #
-###############
-
-# Parses render tree output, therefore not adapted to LBSE.
-svg/outermost-svg-root.html [ Failure ]
-
-###############
 # Flaky tests #
 ###############
 
@@ -190,6 +182,7 @@ imported/w3c/web-platform-tests/svg/render/reftests/blending-001.svg            
 imported/w3c/web-platform-tests/svg/render/reftests/blending-svg-root-contain-paint.html                          [ Pass ]
 imported/w3c/web-platform-tests/svg/render/reftests/blending-svg-root-flex-item-z-index.html                      [ Pass ]
 imported/w3c/web-platform-tests/svg/render/reftests/blending-svg-will-change-opacity.html                         [ Pass ]
+imported/w3c/web-platform-tests/svg/render/reftests/svg-stacking-context-contains-descendant-z-index.html         [ Pass ]
 imported/w3c/web-platform-tests/svg/shapes/rect-03.svg                                                            [ Pass ]
 imported/w3c/web-platform-tests/svg/shapes/reftests/pathlength-003.svg                                            [ Pass ]
 imported/w3c/web-platform-tests/svg/struct/reftests/inner-svg-css-transform.svg                                   [ Pass ]

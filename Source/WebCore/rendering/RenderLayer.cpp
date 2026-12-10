@@ -617,10 +617,19 @@ void RenderLayer::removeOnlyThisLayer()
     renderer().destroyLayer();
 }
 
+static bool hasTransformRelatedPropertyForStackingContext(const RenderLayerModelObject& renderer)
+{
+    // RenderSVGRoot::needsHasSVGTransformFlags() also sets the flag for a viewBox, x/y, etc.
+    // None of these creates a stacking context.
+    if (renderer.isRenderSVGRoot())
+        return renderer.style().hasTransformRelatedProperty();
+    return renderer.hasTransformRelatedProperty();
+}
+
 static bool canCreateStackingContext(const RenderLayer& layer)
 {
     auto& renderer = layer.renderer();
-    return renderer.hasTransformRelatedProperty()
+    return hasTransformRelatedPropertyForStackingContext(renderer)
         || renderer.hasClipPath()
         || renderer.hasFilter()
         || renderer.hasMask()
@@ -639,7 +648,7 @@ static bool canCreateStackingContext(const RenderLayer& layer)
         || !renderer.style().usedZIndex().isAuto()
         || renderer.style().willChange().canCreateStackingContext()
         || layer.establishesTopLayer()
-        || (renderer.isSVGLayerAwareRenderer() && renderer.pageSettings().layerBasedSVGEngineEnabled);
+        || (renderer.isSVGLayerAwareDescendantRenderer() && renderer.pageSettings().layerBasedSVGEngineEnabled);
 }
 
 bool RenderLayer::shouldBeNormalFlowOnly() const
@@ -652,6 +661,7 @@ bool RenderLayer::shouldBeNormalFlowOnly() const
         || renderer().isRenderVideo()
         || renderer().isRenderEmbeddedObject()
         || renderer().isRenderIFrame()
+        || renderer().isRenderSVGRoot()
         || (renderer().style().specifiesColumns() && !isRenderViewLayer())
         || renderer().isRenderFragmentedFlow();
 }
@@ -6548,6 +6558,7 @@ bool RenderLayer::shouldBeSelfPaintingLayer() const
         || renderer().isRenderVideo()
         || renderer().isRenderEmbeddedObject()
         || renderer().isRenderIFrame()
+        || renderer().isRenderSVGRoot()
         || renderer().isRenderFragmentedFlow()
         || isScreenCaptureProtectionLayer();
 }
