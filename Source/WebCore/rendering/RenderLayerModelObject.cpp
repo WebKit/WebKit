@@ -296,7 +296,7 @@ TransformationMatrix* RenderLayerModelObject::layerTransform() const
 
 void RenderLayerModelObject::updateTransform()
 {
-    ASSERT(documentState().layerBasedSVGEngineEnabled);
+    ASSERT(pageSettings().layerBasedSVGEngineEnabled);
     updateSupplementalTransform();
     if (hasLayer())
         updateLayerTransform();
@@ -511,7 +511,7 @@ void RenderLayerModelObject::applySVGTransform(TransformationMatrix& transform, 
 
 void RenderLayerModelObject::updateHasSVGTransformFlags()
 {
-    ASSERT(documentState().layerBasedSVGEngineEnabled);
+    ASSERT(pageSettings().layerBasedSVGEngineEnabled);
 
     bool wasTransformed = isTransformed();
     bool hasSVGTransform = needsHasSVGTransformFlags();
@@ -534,7 +534,7 @@ void RenderLayerModelObject::updateHasSVGTransformFlags()
 
 RenderSVGResourceClipper* RenderLayerModelObject::svgClipperResourceFromStyle() const
 {
-    if (!documentState().layerBasedSVGEngineEnabled)
+    if (!pageSettings().layerBasedSVGEngineEnabled)
         return nullptr;
 
     return WTF::switchOn(style().clipPath(),
@@ -558,7 +558,7 @@ RenderSVGResourceClipper* RenderLayerModelObject::svgClipperResourceFromStyle() 
 
 RenderSVGResourceFilter* RenderLayerModelObject::svgFilterResourceFromStyle() const
 {
-    if (!documentState().layerBasedSVGEngineEnabled)
+    if (!pageSettings().layerBasedSVGEngineEnabled)
         return nullptr;
 
     if (style().filter().size() != 1)
@@ -584,7 +584,7 @@ RenderSVGResourceFilter* RenderLayerModelObject::svgFilterResourceFromStyle() co
 
 RenderSVGResourceMasker* RenderLayerModelObject::svgMaskerResourceFromStyle() const
 {
-    if (!documentState().layerBasedSVGEngineEnabled)
+    if (!pageSettings().layerBasedSVGEngineEnabled)
         return nullptr;
 
     RefPtr maskImage = style().maskLayers().usedFirst().image().tryStyleImage();
@@ -621,7 +621,7 @@ RenderSVGResourceMarker* RenderLayerModelObject::svgMarkerEndResourceFromStyle()
 
 RenderSVGResourceMarker* RenderLayerModelObject::svgMarkerResourceFromStyle(const Style::SVGMarkerResource& markerResource) const
 {
-    if (!documentState().layerBasedSVGEngineEnabled)
+    if (!pageSettings().layerBasedSVGEngineEnabled)
         return nullptr;
 
     auto markerResourceURL = markerResource.tryURL();
@@ -644,7 +644,7 @@ RenderSVGResourceMarker* RenderLayerModelObject::svgMarkerResourceFromStyle(cons
 
 RenderSVGResourcePaintServer* RenderLayerModelObject::svgPaintServerResourceFromStyle(const Style::SVGPaint& paint, const Style::ComputedStyle& style, SVGPaintType paintType) const
 {
-    if (!documentState().layerBasedSVGEngineEnabled)
+    if (!pageSettings().layerBasedSVGEngineEnabled)
         return nullptr;
 
     // Only the renderer's own style is cached. A foreign style from the text selection or
@@ -778,7 +778,7 @@ bool RenderLayerModelObject::svgTransformAttributeChangeInducesLayerComposition(
 
 void RenderLayerModelObject::updateTransformAndRepaintForSVGAfterAttributeChange(SVGAttributeChangeRepaintMode repaintMode)
 {
-    ASSERT(documentState().layerBasedSVGEngineEnabled);
+    ASSERT(pageSettings().layerBasedSVGEngineEnabled);
 
     updateHasSVGTransformFlags();
 
@@ -879,7 +879,7 @@ bool RenderLayerModelObject::markSVGTextForRelayoutIfScaleChanged(const AffineTr
 
 std::optional<AffineTransform> RenderLayerModelObject::nominalTransformBeforeStyleChange(const Style::ComputedStyle& oldStyle) const
 {
-    if (!documentState().layerBasedSVGEngineEnabled || (!isRenderSVGContainer() && !isRenderSVGRoot()))
+    if (!pageSettings().layerBasedSVGEngineEnabled || (!isRenderSVGContainer() && !isRenderSVGRoot()))
         return std::nullopt;
 
     if (oldStyle.transform() == style().transform() && oldStyle.translate() == style().translate()
@@ -953,7 +953,7 @@ void RenderLayerModelObject::paintSVGClippingMask(PaintInfo& paintInfo, const Fl
     if (!paintInfo.shouldPaintWithinRoot(*this) || context.paintingDisabled())
         return;
 
-    ASSERT(documentState().layerBasedSVGEngineEnabled);
+    ASSERT(pageSettings().layerBasedSVGEngineEnabled);
     if (CheckedPtr referencedClipperRenderer = svgClipperResourceFromStyle())
         referencedClipperRenderer->applyMaskClipping(paintInfo, *this, objectBoundingBox);
 }
@@ -985,7 +985,7 @@ void RenderLayerModelObject::paintSVGEventRegion(PaintInfo& paintInfo, const Lay
 
 AffineTransform RenderLayerModelObject::computeNominalTransform() const
 {
-    ASSERT(documentState().layerBasedSVGEngineEnabled);
+    ASSERT(pageSettings().layerBasedSVGEngineEnabled);
     TransformationMatrix transform;
     CheckedRef style = this->style();
     applyTransform(transform, style, transformReferenceBoxRect(style), Style::TransformResolver::allTransformOperations);
@@ -1041,7 +1041,7 @@ bool RenderLayerModelObject::layerAccessPreventedSlow() const
 
 bool rendererNeedsPixelSnapping(const RenderLayerModelObject& renderer)
 {
-    if (renderer.documentState().layerBasedSVGEngineEnabled && renderer.isSVGLayerAwareRenderer() && !renderer.isRenderSVGRoot())
+    if (renderer.pageSettings().layerBasedSVGEngineEnabled && renderer.isSVGLayerAwareRenderer() && !renderer.isRenderSVGRoot())
         return false;
     return true;
 }

@@ -36,6 +36,7 @@ namespace WebCore {
 enum class DocumentCompatibilityMode : uint8_t;
 
 class Document;
+struct RenderTreePageSettings;
 
 namespace LayoutIntegration {
 enum class LogicalWidthType : uint8_t;
@@ -82,6 +83,7 @@ public:
     const SecurityOrigin& securityOrigin() const LIFETIME_BOUND { return m_securityOrigin.get(); }
     bool isTextShapingAcrossInlineBoxesEnabled() const { return m_isTextShapingAcrossInlineBoxesEnabled; }
     bool isAlignmentBaselineOnInlineBoxesEnabled() const { return m_isAlignmentBaselineOnInlineBoxesEnabled; }
+    void setPageSettings(const RenderTreePageSettings&);
 
     const ElementBox& root() const { return m_rootContainer; }
 

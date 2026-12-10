@@ -594,7 +594,7 @@ void RenderThemeIOS::adjustMenuListButtonStyle(Style::ComputedStyle& style, cons
 void RenderThemeIOS::paintMenuListButtonDecorations(const RenderBox& box, const PaintInfo& paintInfo, const FloatRect& rect)
 {
 #if ENABLE(FORM_CONTROL_REFRESH)
-    if (box.settings().formControlRefreshEnabled())
+    if (box.pageSettings().formControlRefreshEnabled)
         return RenderThemeCocoa::paintMenuListButtonDecorations(box, paintInfo, rect);
 #endif
 
@@ -716,7 +716,7 @@ constexpr auto nativeControlBorderInlineSize = 1.0f;
 bool RenderThemeIOS::paintSliderTrack(const RenderElement& box, const PaintInfo& paintInfo, const FloatRect& rect)
 {
 #if ENABLE(FORM_CONTROL_REFRESH)
-    if (box.settings().formControlRefreshEnabled())
+    if (box.pageSettings().formControlRefreshEnabled)
         return RenderThemeCocoa::paintSliderTrack(box, paintInfo, rect);
 #endif
 
@@ -822,7 +822,7 @@ constexpr auto reducedMotionProgressAnimationMaxOpacity = 0.6f;
 bool RenderThemeIOS::paintProgressBar(const RenderElement& renderer, const PaintInfo& paintInfo, const FloatRect& rect)
 {
 #if ENABLE(FORM_CONTROL_REFRESH)
-    if (renderer.settings().formControlRefreshEnabled())
+    if (renderer.pageSettings().formControlRefreshEnabled)
         return RenderThemeCocoa::paintProgressBar(renderer, paintInfo, rect);
 #endif
 
@@ -1103,7 +1103,7 @@ bool RenderThemeIOS::shouldHaveSpinButton(const HTMLInputElement&) const
 bool RenderThemeIOS::supportsFocusRing(const RenderElement& renderer, const Style::ComputedStyle& style) const
 {
 #if ENABLE(FORM_CONTROL_REFRESH)
-    if (renderer.settings().formControlRefreshEnabled())
+    if (renderer.pageSettings().formControlRefreshEnabled)
         return RenderThemeCocoa::supportsFocusRing(renderer, style);
 #else
     UNUSED_PARAM(renderer);
@@ -1522,7 +1522,7 @@ void RenderThemeIOS::paintCheckboxRadioInnerShadow(const PaintInfo& paintInfo, c
 bool RenderThemeIOS::paintCheckbox(const RenderElement& box, const PaintInfo& paintInfo, const FloatRect& rect)
 {
 #if ENABLE(FORM_CONTROL_REFRESH)
-    if (box.settings().formControlRefreshEnabled())
+    if (box.pageSettings().formControlRefreshEnabled)
         return RenderThemeCocoa::paintCheckbox(box, paintInfo, rect);
 #endif
 
@@ -1612,7 +1612,7 @@ bool RenderThemeIOS::paintCheckbox(const RenderElement& box, const PaintInfo& pa
 bool RenderThemeIOS::paintRadio(const RenderElement& box, const PaintInfo& paintInfo, const FloatRect& rect)
 {
 #if ENABLE(FORM_CONTROL_REFRESH)
-    if (box.settings().formControlRefreshEnabled())
+    if (box.pageSettings().formControlRefreshEnabled)
         return RenderThemeCocoa::paintRadio(box, paintInfo, rect);
 #endif
 
@@ -1674,7 +1674,7 @@ bool RenderThemeIOS::supportsMeter(StyleAppearance appearance) const
 bool RenderThemeIOS::paintMeter(const RenderElement& renderer, const PaintInfo& paintInfo, const FloatRect& rect)
 {
 #if ENABLE(FORM_CONTROL_REFRESH)
-    if (renderer.settings().formControlRefreshEnabled())
+    if (renderer.pageSettings().formControlRefreshEnabled)
         return RenderThemeCocoa::paintMeter(renderer, paintInfo, rect);
 #endif
 
@@ -1731,7 +1731,7 @@ bool RenderThemeIOS::paintMeter(const RenderElement& renderer, const PaintInfo& 
 bool RenderThemeIOS::paintListButton(const RenderElement& box, const PaintInfo& paintInfo, const FloatRect& rect)
 {
 #if ENABLE(FORM_CONTROL_REFRESH)
-    if (box.settings().formControlRefreshEnabled())
+    if (box.pageSettings().formControlRefreshEnabled)
         return RenderThemeCocoa::paintListButton(box, paintInfo, rect);
 #endif
 
@@ -1840,7 +1840,7 @@ void RenderThemeIOS::paintSliderTicks(const RenderElement& box, const PaintInfo&
 void RenderThemeIOS::paintColorWellDecorations(const RenderElement& renderer, const PaintInfo& paintInfo, const FloatRect& rect)
 {
 #if ENABLE(FORM_CONTROL_REFRESH)
-    if (renderer.settings().formControlRefreshEnabled()) {
+    if (renderer.pageSettings().formControlRefreshEnabled) {
         RenderThemeCocoa::paintColorWellDecorations(renderer, paintInfo, rect);
         return;
     }
@@ -1901,7 +1901,7 @@ void RenderThemeIOS::adjustSearchFieldDecorationPartStyle(Style::ComputedStyle& 
 bool RenderThemeIOS::paintSearchFieldDecorationPart(const RenderElement& box, const PaintInfo& paintInfo, const FloatRect& rect)
 {
 #if ENABLE(FORM_CONTROL_REFRESH)
-    if (box.settings().formControlRefreshEnabled())
+    if (box.pageSettings().formControlRefreshEnabled)
         return RenderThemeCocoa::paintSearchFieldDecorationPart(box, paintInfo, rect);
 #endif
 

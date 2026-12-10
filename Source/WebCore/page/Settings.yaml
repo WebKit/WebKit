@@ -88,6 +88,7 @@ EditingBehaviorType:
 
 FixedBackgroundsPaintRelativeToDocument:
   type: bool
+  webcoreOnChange: renderTreeSettingChanged
   inspectorOverride: true
   defaultValue:
     PLATFORM(IOS_FAMILY): true
@@ -152,6 +153,7 @@ IdempotentModeAutosizingOnlyHonorsPercentages:
 
 ImageSubsamplingEnabled:
   type: bool
+  webcoreOnChange: renderTreeSettingChanged
   defaultValue:
     PLATFORM(COCOA): true
     default: false

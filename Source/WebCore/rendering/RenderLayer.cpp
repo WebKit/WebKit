@@ -380,7 +380,7 @@ RenderLayer::RenderLayer(RenderLayerModelObject& renderer)
     , m_hasNotIsolatedBlendingDescendantsStatusDirty(false)
     , m_renderer(renderer)
 {
-    if (renderer.isSVGLayerAwareRenderer() && renderer.documentState().layerBasedSVGEngineEnabled)
+    if (renderer.isSVGLayerAwareRenderer() && renderer.pageSettings().layerBasedSVGEngineEnabled)
         lazyInitialize(m_svgData, makeUnique<SVGData>());
 
     setIsNormalFlowOnly(shouldBeNormalFlowOnly());
@@ -639,7 +639,7 @@ static bool canCreateStackingContext(const RenderLayer& layer)
         || !renderer.style().usedZIndex().isAuto()
         || renderer.style().willChange().canCreateStackingContext()
         || layer.establishesTopLayer()
-        || (renderer.isSVGLayerAwareRenderer() && renderer.documentState().layerBasedSVGEngineEnabled);
+        || (renderer.isSVGLayerAwareRenderer() && renderer.pageSettings().layerBasedSVGEngineEnabled);
 }
 
 bool RenderLayer::shouldBeNormalFlowOnly() const

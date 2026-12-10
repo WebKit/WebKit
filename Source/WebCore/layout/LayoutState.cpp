@@ -35,6 +35,7 @@
 #include "LayoutInitialContainingBlock.h"
 #include "RenderBlockFlow.h"
 #include "RenderBox.h"
+#include "RenderTreePageSettings.h"
 #include "Settings.h"
 #include <wtf/TZoneMallocInlines.h>
 
@@ -44,8 +45,6 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(LayoutState);
 
 LayoutState::LayoutState(const Document& document, const ElementBox& rootContainer, Type type, FormattingContextLayoutFunction&& formattingContextLayoutFunction, FormattingContextLogicalWidthFunction&& formattingContextLogicalWidthFunction , FormattingContextLogicalHeightFunction&& formattingContextLogicalHeightFunction, FormattingContextLayoutForBlockInInlineFunction&& formattingContextLayoutForBlockInInlineFunction)
     : m_type(type)
-    , m_isTextShapingAcrossInlineBoxesEnabled(document.settings().textShapingAcrossInlineBoxes())
-    , m_isAlignmentBaselineOnInlineBoxesEnabled(document.settings().cssAlignmentBaselineOnInlineBoxesEnabled())
     , m_rootContainer(rootContainer)
     , m_securityOrigin(document.securityOrigin())
     , m_formattingContextLayoutFunction(WTF::move(formattingContextLayoutFunction))
@@ -58,6 +57,12 @@ LayoutState::LayoutState(const Document& document, const ElementBox& rootContain
 }
 
 LayoutState::~LayoutState() = default;
+
+void LayoutState::setPageSettings(const RenderTreePageSettings& settings)
+{
+    m_isTextShapingAcrossInlineBoxesEnabled = settings.textShapingAcrossInlineBoxes;
+    m_isAlignmentBaselineOnInlineBoxesEnabled = settings.cssAlignmentBaselineOnInlineBoxesEnabled;
+}
 
 void LayoutState::setCompatibilityMode(DocumentCompatibilityMode compatibilityMode)
 {

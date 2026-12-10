@@ -354,7 +354,7 @@ void BoxDecorationPainter::paintViewBackground(const RenderView& view)
         frameView->setCannotBlitToWindow(); // The parent must show behind the child.
     else {
         const Color& documentBackgroundColor = frameView->documentBackgroundColor();
-        const Color& backgroundColor = (shouldPropagateBackgroundPaintingToInitialContainingBlock && view.settings().backgroundShouldExtendBeyondPage() && documentBackgroundColor.isValid()) ? documentBackgroundColor : frameView->baseBackgroundColor();
+        const Color& backgroundColor = (shouldPropagateBackgroundPaintingToInitialContainingBlock && view.pageSettings().backgroundShouldExtendBeyondPage && documentBackgroundColor.isValid()) ? documentBackgroundColor : frameView->baseBackgroundColor();
         if (backgroundColor.isVisible()) {
             CompositeOperator previousOperator = m_paintInfo.context().compositeOperation();
             m_paintInfo.context().setCompositeOperation(CompositeOperator::Copy);

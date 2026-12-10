@@ -885,7 +885,7 @@ void RenderImage::paintReplaced(PaintInfo& paintInfo, const LayoutPoint& paintOf
     if (contentBoxRect.isEmpty())
         return;
 
-    bool showBorderForIncompleteImage = settings().incompleteImageBorderEnabled();
+    bool showBorderForIncompleteImage = pageSettings().incompleteImageBorderEnabled;
 
     RefPtr styleImage = m_styleImage;
     if (!styleImage || !styleImage->canDrawAtSize(*this, FloatSize { contentBoxRect.size() })) {
@@ -1053,7 +1053,7 @@ ImageDrawResult RenderImage::paintIntoRect(PaintInfo& paintInfo, const FloatRect
         styleImage->decodingModeForImageDraw(*this, paintInfo),
         imageOrientation(),
         styleImage->interpolationQualityForImageDraw(paintInfo.context(), *this, concreteObjectSize, styleImage.get(), LayoutSize(rect.size())),
-        settings().imageSubsamplingEnabled() ? AllowImageSubsampling::Yes : AllowImageSubsampling::No,
+        pageSettings().imageSubsamplingEnabled ? AllowImageSubsampling::Yes : AllowImageSubsampling::No,
         settings().showDebugBorders() ? ShowDebugBackground::Yes : ShowDebugBackground::No,
 #if ENABLE(ADAPTIVE_DARK_MODE)
         invertContent(),

@@ -110,8 +110,8 @@ void RenderTreeBuilder::List::updateItemMarker(RenderListItem& listItemRenderer)
     }
 
     auto newStyle = listItemRenderer.computeMarkerStyle();
-    auto markerContentEnabled = listItemRenderer.document().settings().cssMarkerContentEnabled();
-    auto markerUsesContentProperty = listMarkerUsesContentProperty(newStyle, listItemRenderer.document());
+    auto markerContentEnabled = listItemRenderer.pageSettings().cssMarkerContentEnabled;
+    auto markerUsesContentProperty = listMarkerUsesContentProperty(newStyle, listItemRenderer.pageSettings());
 
     // css-content-3: `content: none` on the ::marker suppresses the marker box entirely, regardless
     // of list-style-type/image. Otherwise (css-lists-3 §3.3) a non-normal `content` generates the
@@ -240,7 +240,7 @@ void RenderTreeBuilder::List::buildMarkerContentRenderers(RenderBlockFlow& marke
     CheckedRef markerStyle = marker.style();
     Ref document = marker.document();
 
-    if (!listMarkerUsesContentProperty(marker.style(), marker.document())) {
+    if (!listMarkerUsesContentProperty(marker.style(), marker.pageSettings())) {
         // css-lists-3 §3.3: a list-style-image draws in place of the counter style's text, as an image of its own.
         if (RefPtr styleImage = markerStyle->listStyleImage().tryStyleImage(); styleImage && !styleImage->errorOccurred()) {
             auto imageStyle = Style::ComputedStyle::createStyleInheritingFromPseudoStyle(markerStyle);

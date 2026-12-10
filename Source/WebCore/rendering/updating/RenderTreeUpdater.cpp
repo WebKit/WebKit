@@ -430,7 +430,7 @@ void RenderTreeUpdater::updateRendererState(Element& element)
         return;
     }
 
-    if (element.document().settings().layerBasedSVGEngineEnabled()) {
+    if (renderer->pageSettings().layerBasedSVGEngineEnabled) {
         renderer->setNeedsLayout();
         return;
     }
@@ -734,7 +734,37 @@ RenderTreeDocumentState RenderTreeUpdater::documentState(const Document& documen
         .pixelSnappingScaleFactor = document.pixelSnappingScaleFactor(),
         .printing = document.printing(),
         .paginated = document.paginated(),
-        .layerBasedSVGEngineEnabled = document.settings().layerBasedSVGEngineEnabled(),
+    };
+}
+
+RenderTreePageSettings RenderTreeUpdater::pageSettings(const Document& document)
+{
+    auto& settings = document.settings();
+    return {
+        .anonymousBlockGenerationDisabled = settings.anonymousBlockGenerationDisabled(),
+        .animatedImageAsyncDecodingEnabled = settings.animatedImageAsyncDecodingEnabled(),
+        .appleMailPaginationQuirkEnabled = settings.appleMailPaginationQuirkEnabled(),
+        .backgroundShouldExtendBeyondPage = settings.backgroundShouldExtendBeyondPage(),
+        .caretBrowsingEnabled = settings.caretBrowsingEnabled(),
+        .coreMathMLDeprecateLegacyMathvariant = settings.coreMathMLDeprecateLegacyMathvariant(),
+        .coreMathMLEnabled = settings.coreMathMLEnabled(),
+        .cssAlignmentBaselineOnInlineBoxesEnabled = settings.cssAlignmentBaselineOnInlineBoxesEnabled(),
+        .cssMarkerContentEnabled = settings.cssMarkerContentEnabled(),
+        .cssScrollAnchoringEnabled = settings.cssScrollAnchoringEnabled(),
+        .fixedBackgroundsPaintRelativeToDocument = settings.fixedBackgroundsPaintRelativeToDocument(),
+#if ENABLE(FORM_CONTROL_REFRESH)
+        .formControlRefreshEnabled = settings.formControlRefreshEnabled(),
+#endif
+        .gridFormattingContextIntegrationEnabled = settings.gridFormattingContextIntegrationEnabled(),
+        .imageSubsamplingEnabled = settings.imageSubsamplingEnabled(),
+        .incompleteImageBorderEnabled = settings.incompleteImageBorderEnabled(),
+        .largeImageAsyncDecodingEnabled = settings.largeImageAsyncDecodingEnabled(),
+        .layerBasedSVGEngineEnabled = settings.layerBasedSVGEngineEnabled(),
+        .layerBasedSVGEngineForceLayerCreationEnabled = settings.layerBasedSVGEngineForceLayerCreationEnabled(),
+        .legacyLineLayoutVisualCoverageEnabled = settings.legacyLineLayoutVisualCoverageEnabled(),
+        .punchOutWhiteBackgroundsInDarkMode = settings.punchOutWhiteBackgroundsInDarkMode(),
+        .shouldPrintBackgrounds = settings.shouldPrintBackgrounds(),
+        .textShapingAcrossInlineBoxes = settings.textShapingAcrossInlineBoxes(),
     };
 }
 
@@ -742,6 +772,7 @@ void RenderTreeUpdater::updateRenderViewStyle()
 {
     CheckedRef renderView = *m_document->renderView();
     renderView->setDocumentState(documentState(m_document));
+    renderView->setPageSettings(pageSettings(m_document));
 
     if (m_styleUpdate->initialContainingBlockUpdate()) {
         auto style = Style::ComputedStyle::clone(protect(*m_styleUpdate->initialContainingBlockUpdate()));

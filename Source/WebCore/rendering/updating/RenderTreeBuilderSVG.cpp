@@ -72,7 +72,7 @@ void RenderTreeBuilder::SVG::attach(RenderSVGInline& parent, RenderPtr<RenderObj
     CheckedRef childToAdd = *child;
     m_builder.inlineBuilder().attach(parent, WTF::move(child), beforeChild);
 
-    if (!childToAdd->documentState().layerBasedSVGEngineEnabled)
+    if (!childToAdd->pageSettings().layerBasedSVGEngineEnabled)
         SVGResourcesCache::clientWasAddedToTree(childToAdd);
 }
 
@@ -86,7 +86,7 @@ void RenderTreeBuilder::SVG::attach(RenderSVGText& parent, RenderPtr<RenderObjec
     CheckedRef childToAdd = *child;
     m_builder.blockFlowBuilder().attach(parent, WTF::move(child), beforeChild);
 
-    if (!childToAdd->documentState().layerBasedSVGEngineEnabled)
+    if (!childToAdd->pageSettings().layerBasedSVGEngineEnabled)
         SVGResourcesCache::clientWasAddedToTree(childToAdd);
 }
 
@@ -98,7 +98,7 @@ RenderPtr<RenderObject> RenderTreeBuilder::SVG::detach(LegacyRenderSVGRoot& pare
 
 RenderPtr<RenderObject> RenderTreeBuilder::SVG::detach(RenderSVGText& parent, RenderObject& child, RenderTreeBuilder::WillBeDestroyed willBeDestroyed)
 {
-    if (!child.documentState().layerBasedSVGEngineEnabled)
+    if (!child.pageSettings().layerBasedSVGEngineEnabled)
         SVGResourcesCache::clientWillBeRemovedFromTree(child);
 
     return m_builder.blockBuilder().detach(parent, child, willBeDestroyed);
@@ -106,7 +106,7 @@ RenderPtr<RenderObject> RenderTreeBuilder::SVG::detach(RenderSVGText& parent, Re
 
 RenderPtr<RenderObject> RenderTreeBuilder::SVG::detach(RenderSVGInline& parent, RenderObject& child, RenderTreeBuilder::WillBeDestroyed willBeDestroyed)
 {
-    if (!child.documentState().layerBasedSVGEngineEnabled)
+    if (!child.pageSettings().layerBasedSVGEngineEnabled)
         SVGResourcesCache::clientWillBeRemovedFromTree(child);
 
     return m_builder.detachFromRenderElement(parent, child, willBeDestroyed);

@@ -474,7 +474,7 @@ Ref<GraphicsLayer> RenderLayerBacking::createGraphicsLayer(const String& name, G
     graphicsLayer->setAcceleratesDrawing(compositor().acceleratedDrawingEnabled());
 #endif
 
-    if (renderer().isSVGLayerAwareRenderer() && renderer().documentState().layerBasedSVGEngineEnabled)
+    if (renderer().isSVGLayerAwareRenderer() && renderer().pageSettings().layerBasedSVGEngineEnabled)
         graphicsLayer->setShouldUpdateRootRelativeScaleFactor(true);
     
     return graphicsLayer;

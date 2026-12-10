@@ -57,6 +57,11 @@ inline const RenderTreeDocumentState& RenderObject::documentState() const LIFETI
     return m_view->documentState();
 }
 
+inline const RenderTreePageSettings& RenderObject::pageSettings() const LIFETIME_BOUND
+{
+    return m_view->pageSettings();
+}
+
 inline LocalFrame& RenderObject::frame() const
 {
     return *document().frame();

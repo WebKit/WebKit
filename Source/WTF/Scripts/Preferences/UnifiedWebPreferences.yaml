@@ -457,6 +457,7 @@ AlwaysZoomOnDoubleTap:
 
 AnimatedImageAsyncDecodingEnabled:
   type: bool
+  webcoreOnChange: renderTreeSettingChanged
   status: embedder
   defaultValue: true
 
@@ -470,6 +471,7 @@ AnimationTriggersEnabled:
 
 AnonymousBlockGenerationDisabled:
   type: bool
+  webcoreOnChange: renderTreeSettingChanged
   status: unstable
   category: css
   humanReadableName: "Disable anonymous block generation"
@@ -497,6 +499,7 @@ AppHighlightsEnabled:
 
 AppleMailPaginationQuirkEnabled:
   type: bool
+  webcoreOnChange: renderTreeSettingChanged
   status: embedder
   defaultValue:
     default: false
@@ -862,6 +865,7 @@ CSS3DTransformBackfaceVisibilityInteroperabilityEnabled:
 
 CSSAlignmentBaselineOnInlineBoxesEnabled:
   type: bool
+  webcoreOnChange: renderTreeSettingChanged
   status: testable
   category: css
   humanReadableName: "CSS alignment-baseline on inline boxes"
@@ -1138,6 +1142,7 @@ CSSLinkParametersEnabled:
 
 CSSMarkerContentEnabled:
   type: bool
+  webcoreOnChange: renderTreeSettingChanged
   status: stable
   category: css
   humanReadableName: "CSS content on ::marker"
@@ -1258,6 +1263,7 @@ CSSRubyDisplayTypesInAuthorStylesEnabled:
 
 CSSScrollAnchoringEnabled:
   type: bool
+  webcoreOnChange: renderTreeSettingChanged
   status: stable
   category: css
   humanReadableName: "CSS Scroll Anchoring"
@@ -1638,6 +1644,7 @@ CaptureVideoInGPUProcessEnabled:
 
 CaretBrowsingEnabled:
   type: bool
+  webcoreOnChange: renderTreeSettingChanged
   status: embedder
   defaultValue: false
 
@@ -1842,6 +1849,7 @@ CookieStoreManagerEnabled:
 
 CoreMathMLDeprecateLegacyMathvariant:
   type: bool
+  webcoreOnChange: renderTreeSettingChanged
   status: testable
   category: dom
   humanReadableName: "Deprecate legacy mathvariant"
@@ -2724,6 +2732,7 @@ ForceWebGLUsesLowPower:
 
 FormControlRefreshEnabled:
   type: bool
+  webcoreOnChange: renderTreeSettingChanged
   status: internal
   humanReadableName: "Form control refresh for Cocoa platforms"
   humanReadableDescription: "Enable form control refresh for Cocoa platforms"
@@ -2896,6 +2905,7 @@ GraphicsContextFiltersEnabled:
 
 GridFormattingContextIntegrationEnabled:
   type: bool
+  webcoreOnChange: renderTreeSettingChanged
   status: stable
   category: dom
   humanReadableName: "Next-generation grid layout integration (GFC)"
@@ -3282,6 +3292,7 @@ IncludeIgnoredInCoreAXTree:
 
 IncompleteImageBorderEnabled:
   type: bool
+  webcoreOnChange: renderTreeSettingChanged
   status: embedder
   defaultValue: false
 
@@ -3755,6 +3766,7 @@ KeyboardDismissalGestureEnabled:
 
 LargeImageAsyncDecodingEnabled:
   type: bool
+  webcoreOnChange: renderTreeSettingChanged
   status: embedder
   defaultValue: true
 
@@ -3778,6 +3790,7 @@ LayerBasedSVGEngineEnabled:
 
 LayerBasedSVGEngineForceLayerCreationEnabled:
   type: bool
+  webcoreOnChange: renderTreeSettingChanged
   status: internal
   humanReadableName: "LBSE: Force layer creation for all SVG renderers"
   humanReadableDescription: "Force the layer-based SVG Engine (LBSE) to create a RenderLayer for every SVG renderer (debugging only)"
@@ -6075,6 +6088,7 @@ ShouldIgnoreMetaViewport:
 
 ShouldPrintBackgrounds:
   type: bool
+  webcoreOnChange: renderTreeSettingChanged
   status: embedder
   webKitLegacyPreferenceKey: WebKitShouldPrintBackgroundsPreferenceKey
   defaultValue:
@@ -6670,6 +6684,7 @@ TextRecognitionInVideosEnabled:
 
 TextShapingAcrossInlineBoxes:
   type: bool
+  webcoreOnChange: renderTreeSettingChanged
   status: stable
   category: css
   humanReadableName: "Text Shaping Across Inline Boxes"

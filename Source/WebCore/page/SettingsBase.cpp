@@ -474,6 +474,13 @@ void SettingsBase::layerBasedSVGEngineEnabledChanged()
     }
 }
 
+void SettingsBase::renderTreeSettingChanged()
+{
+    // RenderTreeUpdater transfers the RenderTreePageSettings to RenderView.
+    if (RefPtr page = m_page)
+        page->updateRenderViewStateInAllFrames();
+}
+
 void SettingsBase::userStyleSheetLocationChanged()
 {
     if (m_page)
@@ -507,6 +514,8 @@ void SettingsBase::backgroundShouldExtendBeyondPageChanged()
 
     if (RefPtr view = localMainFrame->view())
         view->updateExtendBackgroundIfNecessary();
+
+    renderTreeSettingChanged();
 }
 
 void SettingsBase::scrollingPerformanceTestingEnabledChanged()

@@ -74,7 +74,7 @@ RenderSVGModelObject::~RenderSVGModelObject() = default;
 
 bool RenderSVGModelObject::requiresLayer() const
 {
-    if (document().settings().layerBasedSVGEngineForceLayerCreationEnabled())
+    if (pageSettings().layerBasedSVGEngineForceLayerCreationEnabled)
         return true;
     if (requiresLayerForSVGIntrinsicReasons())
         return true;

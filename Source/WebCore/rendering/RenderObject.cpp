@@ -581,7 +581,7 @@ static inline bool isLayoutBoundary(const RenderElement& renderer)
     if (style.width().isSizingKeywordOrAuto() || style.height().isSizingKeywordOrAuto() || style.height().isPercentOrCalculated())
         return false;
 
-    if (renderer.documentState().layerBasedSVGEngineEnabled && renderer.isSVGLayerAwareRenderer())
+    if (renderer.pageSettings().layerBasedSVGEngineEnabled && renderer.isSVGLayerAwareRenderer())
         return false;
 
     // Table parts can't be relayout roots since the table is responsible for layouting all the parts.
@@ -1765,7 +1765,7 @@ void RenderObject::getTransformFromContainer(const LayoutSize& offsetInContainer
     CheckedPtr<RenderLayer> layer;
     if (hasLayer() && (layer = downcast<RenderLayerModelObject>(*this).layer()) && layer->transform())
         transform.multiply(layer->currentTransform());
-    else if (documentState().layerBasedSVGEngineEnabled && isSVGLayerAwareRenderer()) {
+    else if (pageSettings().layerBasedSVGEngineEnabled && isSVGLayerAwareRenderer()) {
         if (auto svgTransform = downcast<RenderLayerModelObject>(*this).nominalTransform(); !svgTransform.isIdentity())
             transform.multiply(TransformationMatrix(svgTransform));
     }

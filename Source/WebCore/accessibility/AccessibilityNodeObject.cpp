@@ -930,7 +930,7 @@ bool AccessibilityNodeObject::canHaveChildren() const
         return false;
 
     if (CheckedPtr renderer = this->renderer(); renderer && renderer->isOutsideListMarker())
-        return listMarkerUsesContentProperty(renderer->style(), protect(renderer->document()));
+        return listMarkerUsesContentProperty(renderer->style(), renderer->pageSettings());
 
     // Markers are exposed as markerText(), so ignore any children.
     if (CheckedPtr renderer = this->renderer(); renderer && renderer->isListMarkerBox())

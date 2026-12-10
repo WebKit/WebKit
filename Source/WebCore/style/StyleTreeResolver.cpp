@@ -1629,7 +1629,12 @@ std::unique_ptr<Update> TreeResolver::resolve()
     RefPtr documentElement = m_document->documentElement();
     if (!documentElement) {
         m_document->styleScope().resolver();
-        return nullptr;
+        if (!m_update)
+            return nullptr;
+        // Keep the document root so the render tree update still transfers the document-level state to RenderView.
+        auto update = makeUnique<Update>(m_document);
+        update->addRenderViewStateUpdate();
+        return update;
     }
 
     if (didInterleavedLayout)

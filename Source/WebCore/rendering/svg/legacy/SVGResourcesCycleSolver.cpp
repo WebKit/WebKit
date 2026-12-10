@@ -74,7 +74,7 @@ bool SVGResourcesCycleSolver::resourceContainsCycles(LegacyRenderSVGResourceCont
 void SVGResourcesCycleSolver::resolveCycles(RenderElement& renderer, SVGResources& resources)
 {
     // Verify that LBSE does not make use of SVGResourcesCache.
-    if (renderer.documentState().layerBasedSVGEngineEnabled)
+    if (renderer.pageSettings().layerBasedSVGEngineEnabled)
         RELEASE_ASSERT_NOT_REACHED();
 
     SingleThreadWeakHashSet<LegacyRenderSVGResourceContainer> localResources;

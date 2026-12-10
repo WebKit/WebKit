@@ -449,7 +449,7 @@ void StyleChangeInvalidation::updateRegistrations(const Style::ComputedStyle* ol
 
     auto updateSlowRepaintObjectRegistration = [&] {
         bool newStyleSlowScroll = false;
-        if (Style::hasImageWithAttachment(newStyle->backgroundLayers(), FillAttachment::FixedBackground) && !renderer->settings().fixedBackgroundsPaintRelativeToDocument()) {
+        if (Style::hasImageWithAttachment(newStyle->backgroundLayers(), FillAttachment::FixedBackground) && !renderer->pageSettings().fixedBackgroundsPaintRelativeToDocument) {
             newStyleSlowScroll = true;
             auto rootElementRendererHasBackground = [&] {
                 CheckedPtr rootElementRenderer = renderer->document().documentElement()->renderer();
@@ -818,7 +818,7 @@ void StyleChangeInvalidation::invalidateQuotesAndCounters(const Style::ComputedS
 void StyleChangeInvalidation::invalidateScrollAnchoring(const Style::ComputedStyle* oldStyle)
 {
     CheckedRef renderer = m_renderer;
-    if (!renderer->parent() || !renderer->settings().cssScrollAnchoringEnabled())
+    if (!renderer->parent() || !renderer->pageSettings().cssScrollAnchoringEnabled)
         return;
 
     auto isLayoutDiff = [](Style::Difference diff) {

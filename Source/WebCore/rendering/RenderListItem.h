@@ -136,8 +136,8 @@ NODELETE bool isHTMLListElement(const Node&);
 // The room an image marker keeps between itself and the content it labels.
 constexpr int listMarkerImagePadding = 7;
 ListMarkerTextContent listMarkerTextContent(const Style::ComputedStyle& markerStyle, RenderListItem&);
-NODELETE bool listMarkerUsesContentProperty(const Style::ComputedStyle& markerStyle, Document&);
-bool listMarkerSynthesizesGlyph(const Style::ComputedStyle& markerStyle, Document&);
+NODELETE bool listMarkerUsesContentProperty(const Style::ComputedStyle& markerStyle, const RenderTreePageSettings&);
+bool listMarkerSynthesizesGlyph(const Style::ComputedStyle& markerStyle, const RenderTreePageSettings&);
 RefPtr<Style::Image> listMarkerImage(const Style::ComputedStyle& markerStyle);
 bool listMarkerIsDisclosure(const Style::ComputedStyle& markerStyle, Document&);
 bool listMarkerIsDisclosure(const RenderElement*);

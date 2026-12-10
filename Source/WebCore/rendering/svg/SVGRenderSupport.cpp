@@ -512,7 +512,7 @@ void SVGRenderSupport::clipContextToCSSClippingArea(GraphicsContext& context, co
 
 bool SVGRenderSupport::pointInClippingArea(const RenderElement& renderer, const FloatPoint& point)
 {
-    RELEASE_ASSERT(!renderer.documentState().layerBasedSVGEngineEnabled);
+    RELEASE_ASSERT(!renderer.pageSettings().layerBasedSVGEngineEnabled);
 
     if (WTF::holdsAlternative<Style::BasicShapePath>(renderer.style().clipPath()) || WTF::holdsAlternative<Style::BoxPath>(renderer.style().clipPath()))
         return isPointInCSSClippingArea(renderer, point);

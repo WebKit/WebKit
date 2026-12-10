@@ -50,7 +50,7 @@ class RenderView final : public RenderBlockFlow {
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(RenderView);
     friend class RenderTreeUpdater;
 public:
-    RenderView(Document&, UniqueRef<Style::ComputedStyle>&&, const RenderTreeDocumentState&);
+    RenderView(Document&, UniqueRef<Style::ComputedStyle>&&, const RenderTreeDocumentState&, const RenderTreePageSettings&);
     virtual ~RenderView();
 
     ASCIILiteral renderName() const override { return "RenderView"_s; }
@@ -82,6 +82,7 @@ public:
     Layout::LayoutState& layoutState() LIFETIME_BOUND { return m_layoutState; }
 
     const RenderTreeDocumentState& documentState() const LIFETIME_BOUND { return m_documentState; }
+    const RenderTreePageSettings& pageSettings() const LIFETIME_BOUND { return m_pageSettings; }
 
     bool needsRepaintHackAfterCompositingLayerUpdateForDebugOverlaysOnly() const { return m_needsRepaintHackAfterCompositingLayerUpdateForDebugOverlaysOnly; };
     void setNeedsRepaintHackAfterCompositingLayerUpdateForDebugOverlaysOnly(bool value = true) { m_needsRepaintHackAfterCompositingLayerUpdateForDebugOverlaysOnly = value; }
@@ -244,6 +245,7 @@ protected:
 
 private:
     void setDocumentState(const RenderTreeDocumentState&);
+    void setPageSettings(const RenderTreePageSettings&);
 
     void styleDidChange(Style::Difference, const Style::ComputedStyle* oldStyle) override;
 
@@ -297,6 +299,7 @@ private:
     unsigned m_renderersWithCounterNodesCount { 0 };
     bool m_needsRepaintHackAfterCompositingLayerUpdateForDebugOverlaysOnly { false };
     RenderTreeDocumentState m_documentState;
+    RenderTreePageSettings m_pageSettings;
     bool m_needsEventRegionUpdateForNonCompositedFrame { false };
 
     TextAutosizingState m_textAutosizingState { TextAutosizingState::Normal };

@@ -102,7 +102,7 @@ RenderLayerScrollableArea::RenderLayerScrollableArea(RenderLayer& layer)
     : m_layer(layer)
 {
     auto& renderer = m_layer.renderer();
-    if (renderer.settings().cssScrollAnchoringEnabled() && !is<HTMLHtmlElement>(renderer.element()) && !is<HTMLBodyElement>(renderer.element()))
+    if (renderer.pageSettings().cssScrollAnchoringEnabled && !is<HTMLHtmlElement>(renderer.element()) && !is<HTMLBodyElement>(renderer.element()))
         lazyInitialize(m_scrollAnchoringController, WTF::makeUnique<ScrollAnchoringController>(*this));
 }
 
@@ -2089,7 +2089,7 @@ void RenderLayerScrollableArea::scrollbarWidthChanged(ScrollbarWidth width)
 #if ENABLE(FORM_CONTROL_REFRESH)
 bool RenderLayerScrollableArea::formControlRefreshEnabled() const
 {
-    return m_layer.page().settings().formControlRefreshEnabled();
+    return m_layer.renderer().pageSettings().formControlRefreshEnabled;
 }
 #endif
 

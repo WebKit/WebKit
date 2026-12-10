@@ -3039,6 +3039,18 @@ static CheckedPtr<RenderElement> rootForSkippedLayout(RenderElement& rootCandida
     return skippedSubtreeRoot(rootCandidate);
 }
 
+#if ASSERT_ENABLED
+static bool renderViewStateIsCurrent(const Document& document)
+{
+    // Code that changes the state the render tree copies must schedule a render tree update with updateRenderViewState().
+    CheckedPtr renderView = document.renderView();
+    if (!renderView || document.needsStyleRecalc() || document.renderTreeState() != Document::RenderTreeState::Built || document.backForwardCacheState() != Document::NotInBackForwardCache)
+        return true;
+    return renderView->documentState() == RenderTreeUpdater::documentState(document)
+        && renderView->pageSettings() == RenderTreeUpdater::pageSettings(document);
+}
+#endif
+
 auto Document::updateLayout(OptionSet<LayoutOptions> layoutOptions, const Element* context) -> UpdateLayoutResult
 {
     bool oldIgnore = m_ignorePendingStylesheets;
@@ -3080,6 +3092,7 @@ auto Document::updateLayout(OptionSet<LayoutOptions> layoutOptions, const Elemen
 
         if (updateStyleIfNeeded())
             result = UpdateLayoutResult::ChangesDone;
+        ASSERT(isInStyleInterleavedLayoutForSelfOrAncestor() || renderViewStateIsCurrent(*this));
 
         // LBSE: drain queued transform-attribute updates after style recalc so updateLayerTransform
         // sees post-style geometry and re-enqueues from style callbacks land in this pass.
@@ -3471,7 +3484,7 @@ void Document::createRenderTree()
 
     // FIXME: It would be better if we could pass the resolved document style directly here.
     auto style = Style::ComputedStyle::create();
-    m_renderView = createRenderer<RenderView>(*this, WTF::move(style), RenderTreeUpdater::documentState(*this));
+    m_renderView = createRenderer<RenderView>(*this, WTF::move(style), RenderTreeUpdater::documentState(*this), RenderTreeUpdater::pageSettings(*this));
     m_renderTreeState = RenderTreeState::Built;
     CheckedPtr renderView = m_renderView;
     Node::setRenderer(renderView);

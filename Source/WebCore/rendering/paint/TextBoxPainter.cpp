@@ -832,7 +832,7 @@ void TextBoxPainter::paintForeground(const StyledMarkedText& markedText)
 
 bool TextBoxPainter::paintForegroundForShapeRange(TextPainter& textPainter)
 {
-    ASSERT(m_document->settings().textShapingAcrossInlineBoxes());
+    ASSERT(m_renderer->pageSettings().textShapingAcrossInlineBoxes);
     ASSERT(m_textBox.direction() == TextDirection::RTL);
 
     auto& context = m_paintInfo.context();

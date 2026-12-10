@@ -312,7 +312,7 @@ void RenderSVGResourceClipper::updateFromStyle()
 
 void RenderSVGResourceClipper::applyTransform(TransformationMatrix& transform, const Style::ComputedStyle& style, const FloatRect& boundingBox, OptionSet<Style::TransformResolverOption> options) const
 {
-    ASSERT(documentState().layerBasedSVGEngineEnabled);
+    ASSERT(pageSettings().layerBasedSVGEngineEnabled);
     applySVGTransform(transform, protect(clipPathElement()), style, boundingBox, std::nullopt, std::nullopt, options);
 }
 

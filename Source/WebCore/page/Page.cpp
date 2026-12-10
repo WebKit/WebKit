@@ -1227,6 +1227,15 @@ void Page::setNeedsRecalcStyleInAllFrames()
     // FIXME: Figure out what this function is actually trying to add in different call sites.
     forEachDocument([] (Document& document) {
         document.styleScope().didChangeStyleSheetEnvironment();
+        // Settings use this to invalidate, so make sure the render tree gets their new values.
+        document.updateRenderViewState();
+    });
+}
+
+void Page::updateRenderViewStateInAllFrames()
+{
+    forEachDocument([](Document& document) {
+        document.updateRenderViewState();
     });
 }
 

@@ -151,7 +151,7 @@ private:
 bool RenderLayer::hasVisibleContentForPaintingForSVG() const
 {
     ASSERT(m_svgData);
-    ASSERT(renderer().documentState().layerBasedSVGEngineEnabled);
+    ASSERT(renderer().pageSettings().layerBasedSVGEngineEnabled);
 
     // paintResourceLayerForSVG() sets isPaintingResourceLayer on the paint root, a resource
     // container for mask/clipPath/marker/pattern or the referenced content itself for feImage. Any
@@ -173,7 +173,7 @@ bool RenderLayer::hasVisibleContentForPaintingForSVG() const
 void RenderLayer::paintResourceLayerForSVG(GraphicsContext& context, const AffineTransform& layerContentTransform)
 {
     ASSERT(m_svgData);
-    ASSERT(renderer().documentState().layerBasedSVGEngineEnabled);
+    ASSERT(renderer().pageSettings().layerBasedSVGEngineEnabled);
 
     bool wasPaintingSVGResourceLayer = m_svgData->isPaintingResourceLayer;
     m_svgData->isPaintingResourceLayer = true;
@@ -195,7 +195,7 @@ void RenderLayer::paintResourceLayerForSVG(GraphicsContext& context, const Affin
 bool RenderLayer::setupClipPathIfNeededForSVG(OptionSet<PaintLayerFlag>& paintFlags)
 {
     ASSERT(m_svgData);
-    ASSERT(renderer().documentState().layerBasedSVGEngineEnabled);
+    ASSERT(renderer().pageSettings().layerBasedSVGEngineEnabled);
 
     // Applying clip-path on <clipPath> enforces us to use mask based clipping, so disable path based clipping.
     // If isPaintingResourceLayerForSVG() is true, this function was invoked via paintResourceLayerForSVG() -- clipping on <clipPath> is already
@@ -210,7 +210,7 @@ bool RenderLayer::setupClipPathIfNeededForSVG(OptionSet<PaintLayerFlag>& paintFl
 bool RenderLayer::paintForegroundForFragmentsForSVG(const LayerFragments& layerFragments, GraphicsContext& context, const LayerPaintingInfo& localPaintingInfo, OptionSet<PaintBehavior> localPaintBehavior, RenderObject* subtreePaintRootForRenderer)
 {
     ASSERT(m_svgData);
-    ASSERT(renderer().documentState().layerBasedSVGEngineEnabled);
+    ASSERT(renderer().pageSettings().layerBasedSVGEngineEnabled);
 
     if (!is<RenderSVGModelObject>(renderer()) || is<RenderSVGContainer>(renderer()))
         return false;
@@ -309,7 +309,7 @@ RenderLayer::HitLayer RenderLayer::hitTestChildrenForSVG(RenderLayer* rootLayer,
 bool RenderLayer::shouldSkipRepaintAfterLayoutForSVG() const
 {
     ASSERT(m_svgData);
-    ASSERT(renderer().documentState().layerBasedSVGEngineEnabled);
+    ASSERT(renderer().pageSettings().layerBasedSVGEngineEnabled);
 
     // SVG containers leave repaints to their contents, unless they changed themselves.
     if (!is<RenderSVGContainer>(renderer()) || shouldPaintWithFilters())
@@ -368,7 +368,7 @@ bool RenderLayer::isFlattenedByEnclosingSVGReferenceFilter() const
 bool RenderLayer::shouldSkipHitTestForSVG() const
 {
     ASSERT(m_svgData);
-    ASSERT(renderer().documentState().layerBasedSVGEngineEnabled);
+    ASSERT(renderer().pageSettings().layerBasedSVGEngineEnabled);
 
     // SVG resource layers and their children are never hit tested.
     if (is<RenderSVGResourceContainer>(m_svgData->enclosingHiddenOrResourceContainer.get()))
@@ -384,7 +384,7 @@ bool RenderLayer::shouldSkipHitTestForSVG() const
 bool RenderLayer::hasFailedFilterForSVG() const
 {
     ASSERT(m_svgData);
-    ASSERT(renderer().documentState().layerBasedSVGEngineEnabled);
+    ASSERT(renderer().pageSettings().layerBasedSVGEngineEnabled);
 
     // Per the SVG spec, a referenced filter that cannot be applied (missing reference,
     // empty filter) means the element must not be rendered.
@@ -401,7 +401,7 @@ bool RenderLayer::hasFailedFilterForSVG() const
 void RenderLayer::updateAncestorDependentStateForSVG()
 {
     ASSERT(m_svgData);
-    ASSERT(renderer().documentState().layerBasedSVGEngineEnabled);
+    ASSERT(renderer().pageSettings().layerBasedSVGEngineEnabled);
     m_svgData->enclosingHiddenOrResourceContainer = ancestorsOfType<RenderSVGHiddenContainer>(renderer()).first();
     if (renderer().isRenderSVGRoot())
         updateEstablishesBlendingIsolationGroup();

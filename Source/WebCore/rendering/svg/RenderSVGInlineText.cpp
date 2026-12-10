@@ -191,7 +191,7 @@ PositionWithAffinity RenderSVGInlineText::positionForPoint(const LayoutPoint& po
     // Map local point to absolute point, as the character origins stored in the text fragments use absolute coordinates.
     FloatPoint absolutePoint(point);
     CheckedRef textRoot = firstTextBox->formattingContextRoot();
-    absolutePoint.moveBy(documentState().layerBasedSVGEngineEnabled ? textRoot->nominalSVGLayoutLocation() : textRoot->location());
+    absolutePoint.moveBy(pageSettings().layerBasedSVGEngineEnabled ? textRoot->nominalSVGLayoutLocation() : textRoot->location());
 
     float closestDistance = std::numeric_limits<float>::max();
     float closestDistancePosition = 0;
@@ -242,7 +242,7 @@ void RenderSVGInlineText::updateScaledFont()
 
 static float computeScalingFactorForRenderer(const RenderObject& renderer)
 {
-    if (renderer.documentState().layerBasedSVGEngineEnabled) {
+    if (renderer.pageSettings().layerBasedSVGEngineEnabled) {
         if (CheckedPtr layerRenderer = lineageOfType<RenderLayerModelObject>(renderer).first())
             return SVGTransformComputation(*layerRenderer).calculateScreenFontSizeScalingFactor();
     }
@@ -252,7 +252,7 @@ static float computeScalingFactorForRenderer(const RenderObject& renderer)
 float RenderSVGInlineText::computeNonScalingStrokeScaleForRenderer(const RenderObject& renderer)
 {
     auto transform = [&] -> AffineTransform {
-        if (renderer.documentState().layerBasedSVGEngineEnabled) {
+        if (renderer.pageSettings().layerBasedSVGEngineEnabled) {
             if (CheckedPtr layerRenderer = lineageOfType<RenderLayerModelObject>(renderer).first())
                 return SVGTransformComputation(*layerRenderer).computeTransformToSVGRoot();
             return { };

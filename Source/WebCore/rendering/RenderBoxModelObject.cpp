@@ -388,13 +388,13 @@ DecodingMode RenderBoxModelObject::decodingModeForImageDraw(const Image& image, 
 
     // Animated image case.
     if (bitmapImage->isAnimated()) {
-        if (bitmapImage->isLargeForDecoding() && settings().animatedImageAsyncDecodingEnabled())
+        if (bitmapImage->isLargeForDecoding() && pageSettings().animatedImageAsyncDecodingEnabled)
             return DecodingMode::Asynchronous;
         return DecodingMode::Synchronous;
     }
 
     // Large image case.
-    if (!(bitmapImage->isLargeForDecoding() && settings().largeImageAsyncDecodingEnabled()))
+    if (!(bitmapImage->isLargeForDecoding() && pageSettings().largeImageAsyncDecodingEnabled))
         return DecodingMode::Synchronous;
 
     // Choose a decodingMode such that the image does not flicker.

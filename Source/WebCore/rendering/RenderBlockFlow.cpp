@@ -2356,7 +2356,7 @@ static inline LayoutUnit calculateMinimumPageHeight(const Style::ComputedStyle& 
 
 static inline bool needsAppleMailPaginationQuirk(const RenderBlockFlow& renderer)
 {
-    if (!renderer.settings().appleMailPaginationQuirkEnabled())
+    if (!renderer.pageSettings().appleMailPaginationQuirkEnabled)
         return false;
 
     RefPtr element = renderer.element();

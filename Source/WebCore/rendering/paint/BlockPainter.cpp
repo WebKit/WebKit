@@ -486,7 +486,7 @@ void BlockPainter::paintCaret(const RenderBlock& block, PaintInfo& paintInfo, co
         if (caretPainter != &block)
             return false;
 
-        return isContentEditable || block.settings().caretBrowsingEnabled();
+        return isContentEditable || block.pageSettings().caretBrowsingEnabled;
     };
 
     Ref frame = block.frame();
@@ -522,7 +522,7 @@ void BlockPainter::paintCaret(const RenderBlock& block, PaintInfo& paintInfo, co
 static void paintDebugBoxShadowIfApplicable(const RenderBlock& block, GraphicsContext& context, const LayoutRect& paintRect)
 {
     // FIXME: Use a more generic, modern-layout wide setting instead.
-    if (!block.settings().legacyLineLayoutVisualCoverageEnabled())
+    if (!block.pageSettings().legacyLineLayoutVisualCoverageEnabled)
         return;
 
     if (!is<RenderFlexibleBox>(block))

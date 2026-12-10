@@ -89,7 +89,7 @@ static bool synthesizesGlyph(const RenderText& textRenderer)
     // The marker is this text's parent: the inline box of an inside marker, or the block of an outside one.
     for (CheckedPtr marker = textRenderer.parent(); marker; marker = marker->parent()) {
         if (marker->style().isListMarkerStyle())
-            return listMarkerSynthesizesGlyph(protect(marker->style()), protect(marker->document()));
+            return listMarkerSynthesizesGlyph(protect(marker->style()), marker->pageSettings());
         if (!marker->isAnonymous())
             return false;
     }

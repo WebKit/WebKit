@@ -81,7 +81,7 @@ std::pair<LayoutUnit, LayoutUnit> RenderMathMLToken::computeIntrinsicLogicalWidt
 {
     ASSERT(hasInvalidContentLogicalWidths());
 
-    if (document().settings().coreMathMLDeprecateLegacyMathvariant())
+    if (pageSettings().coreMathMLDeprecateLegacyMathvariant)
         return RenderMathMLBlock::computeIntrinsicLogicalWidthContributions();
 
     if (m_mathVariantGlyphDirty)

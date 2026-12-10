@@ -79,7 +79,7 @@ NODELETE static bool canMergeContiguousAnonymousBlocks(const RenderObject& rende
 
 RenderTreeBuilder::Block::Block(RenderTreeBuilder& builder)
     : m_builder(builder)
-    , m_buildsSimpleAnonymousBlocks(!builder.view().settings().anonymousBlockGenerationDisabled())
+    , m_buildsSimpleAnonymousBlocks(!builder.view().pageSettings().anonymousBlockGenerationDisabled)
 {
 }
 

@@ -326,7 +326,7 @@ LineLayout* LineLayout::containing(RenderObject& renderer)
                 return dynamicDowncast<RenderBlockFlow>(parent->containingBlock());
             if (auto* parentBlock = dynamicDowncast<RenderBlockFlow>(renderer.parent())) {
                 if (parentBlock->childrenInline()) {
-                    ASSERT(parentBlock->settings().anonymousBlockGenerationDisabled());
+                    ASSERT(parentBlock->pageSettings().anonymousBlockGenerationDisabled);
                     return parentBlock;
                 }
             }
@@ -962,7 +962,7 @@ FloatRect LineLayout::applySVGTextFragments()
     // Move the boxes into the local coordinate system of the RenderSVGText. In LBSE its origin is
     // RenderSVGText::nominalSVGLayoutLocation(), the floored top-left of the text boundaries.
     auto origin = fullBoundaries.location();
-    if (flow().documentState().layerBasedSVGEngineEnabled)
+    if (flow().pageSettings().layerBasedSVGEngineEnabled)
         origin = flooredLayoutPoint(origin);
     for (auto& box : boxes) {
         box.moveHorizontally(-origin.x());

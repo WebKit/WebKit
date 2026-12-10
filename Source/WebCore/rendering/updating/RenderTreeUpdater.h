@@ -27,6 +27,7 @@
 
 #include "RenderTreeBuilder.h"
 #include "RenderTreeDocumentState.h"
+#include "RenderTreePageSettings.h"
 #include "RenderTreePosition.h"
 #include "StyleChange.h"
 #include "StyleTreeResolver.h"
@@ -56,6 +57,7 @@ public:
     void commit(std::unique_ptr<Style::Update>);
 
     static RenderTreeDocumentState documentState(const Document&);
+    static RenderTreePageSettings pageSettings(const Document&);
 
     static void tearDownRenderers(Element&);
     static void tearDownRenderersForShadowRootInsertion(Element&);

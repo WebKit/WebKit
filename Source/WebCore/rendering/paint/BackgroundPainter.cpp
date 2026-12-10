@@ -302,7 +302,7 @@ template<typename Layer> void BackgroundPainter::paintFillLayerImpl(const Color&
         if (style.printColorAdjust() == PrintColorAdjust::Economy)
             forceBackgroundToWhite = true;
 
-        if (document().settings().shouldPrintBackgrounds())
+        if (m_renderer.pageSettings().shouldPrintBackgrounds)
             forceBackgroundToWhite = false;
     }
 
@@ -633,7 +633,7 @@ template<typename Layer> void BackgroundPainter::paintFillLayerImpl(const Color&
                 orientation,
                 bgImage->interpolationQualityForImageDraw(context, m_renderer, concreteObjectSize, &layer.layer, geometry.tileSize),
                 layer.layer.maskMode() == Style::MaskMode::Luminance ? DrawLuminanceMask::Yes : DrawLuminanceMask::No,
-                document().settings().imageSubsamplingEnabled() ? AllowImageSubsampling::Yes : AllowImageSubsampling::No,
+                m_renderer.pageSettings().imageSubsamplingEnabled ? AllowImageSubsampling::Yes : AllowImageSubsampling::No,
 #if ENABLE(ADAPTIVE_DARK_MODE)
                 invertContent(),
 #endif
@@ -763,7 +763,7 @@ template<typename Layer> BackgroundImageGeometry BackgroundPainter::calculateFil
     } else {
         LayoutRect viewportRect;
         FloatBoxExtent obscuredContentInsets;
-        if (renderer.settings().fixedBackgroundsPaintRelativeToDocument())
+        if (renderer.pageSettings().fixedBackgroundsPaintRelativeToDocument)
             viewportRect = view.unscaledDocumentRect();
         else {
             CheckedRef frameView = view.frameView();

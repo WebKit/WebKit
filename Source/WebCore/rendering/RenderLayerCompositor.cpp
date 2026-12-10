@@ -2453,7 +2453,7 @@ NODELETE static RenderLayerModelObject& rendererForCompositingTests(const Render
 
 void RenderLayerCompositor::updateRootContentLayerClipping()
 {
-    RefPtr { m_rootContentsLayer }->setMasksToBounds(!m_renderView->settings().backgroundShouldExtendBeyondPage());
+    RefPtr { m_rootContentsLayer }->setMasksToBounds(!m_renderView->pageSettings().backgroundShouldExtendBeyondPage);
 }
 
 void RenderLayerCompositor::updateRootContentsLayerAppliesPageScale()
@@ -4891,7 +4891,7 @@ bool RenderLayerCompositor::needsFixedRootBackgroundLayer(const RenderLayer& lay
     if (!layer.isRenderViewLayer())
         return false;
 
-    if (m_renderView->settings().fixedBackgroundsPaintRelativeToDocument())
+    if (m_renderView->pageSettings().fixedBackgroundsPaintRelativeToDocument)
         return false;
 
     return supportsFixedRootBackgroundCompositing() && m_renderView->rootBackgroundIsEntirelyFixed();
@@ -5051,7 +5051,7 @@ bool RenderLayerCompositor::requiresContentShadowLayer() const
         return false;
 
     // If the background is going to extend, then it doesn't make sense to have a shadow layer.
-    if (m_renderView->settings().backgroundShouldExtendBeyondPage())
+    if (m_renderView->pageSettings().backgroundShouldExtendBeyondPage)
         return false;
 
     // On Mac, we want a content shadow layer if we're using tiled drawing and can scroll.
@@ -5214,7 +5214,7 @@ void RenderLayerCompositor::updateLayerForOverhangAreasBackgroundColor()
 
     Color backgroundColor;
 
-    if (m_renderView->settings().backgroundShouldExtendBeyondPage()) {
+    if (m_renderView->pageSettings().backgroundShouldExtendBeyondPage) {
         backgroundColor = ([&] {
             if (auto underPageBackgroundColorOverride = page().underPageBackgroundColorOverride(); underPageBackgroundColorOverride.isValid())
                 return underPageBackgroundColorOverride;
@@ -5318,7 +5318,7 @@ void RenderLayerCompositor::rootBackgroundColorOrTransparencyChanged()
     Color backgroundColor;
     bool isTransparent = viewHasTransparentBackground(&backgroundColor);
     
-    Color extendedBackgroundColor = m_renderView->settings().backgroundShouldExtendBeyondPage() ? backgroundColor : Color();
+    Color extendedBackgroundColor = m_renderView->pageSettings().backgroundShouldExtendBeyondPage ? backgroundColor : Color();
     
     bool transparencyChanged = m_viewBackgroundIsTransparent != isTransparent;
     bool backgroundColorChanged = m_viewBackgroundColor != backgroundColor;
@@ -6420,7 +6420,7 @@ void RenderLayerCompositor::updateSynchronousScrollingNodes()
     if (!hasCoordinatedScrolling())
         return;
 
-    if (m_renderView->settings().fixedBackgroundsPaintRelativeToDocument())
+    if (m_renderView->pageSettings().fixedBackgroundsPaintRelativeToDocument)
         return;
 
     RefPtr scrollingCoordinator = this->scrollingCoordinator();

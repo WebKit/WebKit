@@ -115,7 +115,7 @@ static constexpr auto switchCornerRadiusFraction = 0.f;
 
 NODELETE static bool formControlRefreshEnabled(const RenderObject& renderer)
 {
-    return renderer.settings().formControlRefreshEnabled();
+    return renderer.pageSettings().formControlRefreshEnabled;
 }
 
 NODELETE static bool formControlRefreshEnabled(const Element* element)
@@ -1551,7 +1551,7 @@ bool RenderThemeCocoa::canCreateControlPartForRendererForVectorBasedControls(con
         || type == StyleAppearance::TextArea
         || type == StyleAppearance::TextField
         || type == StyleAppearance::ListButton) {
-        return !renderer.settings().formControlRefreshEnabled();
+        return !renderer.pageSettings().formControlRefreshEnabled;
     }
 
 #if ENABLE(APPLE_PAY)
@@ -1573,7 +1573,7 @@ bool RenderThemeCocoa::canCreateControlPartForBorderOnlyForVectorBasedControls(c
 
     if (appearance == StyleAppearance::TextArea
         || appearance == StyleAppearance::TextField) {
-        return !renderer.settings().formControlRefreshEnabled();
+        return !renderer.pageSettings().formControlRefreshEnabled;
     }
 
     return appearance == StyleAppearance::Listbox;
@@ -5346,7 +5346,7 @@ bool RenderThemeCocoa::paintSwitch(const RenderElement& renderer, const PaintInf
 #if PLATFORM(MAC)
     bool useDefaultImplementation = true;
 #if ENABLE(FORM_CONTROL_REFRESH)
-    if (renderer.settings().formControlRefreshEnabled())
+    if (renderer.pageSettings().formControlRefreshEnabled)
         useDefaultImplementation = false;
 #endif
     if (useDefaultImplementation)
@@ -5377,7 +5377,7 @@ void RenderThemeCocoa::paintPlatformResizerFrame(const RenderLayerModelObject& r
 bool RenderThemeCocoa::supportsFocusRing(const RenderElement& renderer, const Style::ComputedStyle& style) const
 {
 #if ENABLE(FORM_CONTROL_REFRESH)
-    auto tryFocusRingForVectorBasedControls = renderer.settings().formControlRefreshEnabled();
+    auto tryFocusRingForVectorBasedControls = renderer.pageSettings().formControlRefreshEnabled;
     if (tryFocusRingForVectorBasedControls)
         return supportsFocusRingForVectorBasedControls(renderer, style);
 #endif

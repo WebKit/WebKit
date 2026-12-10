@@ -51,7 +51,7 @@ FloatRect SVGTextBox::calculateBoundariesIncludingSVGTransform() const
 LayoutSize SVGTextBox::localToUserSpaceOffset() const
 {
     CheckedRef textRoot = formattingContextRoot();
-    if (!textRoot->documentState().layerBasedSVGEngineEnabled)
+    if (!textRoot->pageSettings().layerBasedSVGEngineEnabled)
         return { };
     return toLayoutSize(textRoot->nominalSVGLayoutLocation());
 }

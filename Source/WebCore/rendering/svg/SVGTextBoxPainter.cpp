@@ -245,7 +245,7 @@ bool SVGTextBoxPainter::acquirePaintingResource(SVGPaintServerHandling& paintSer
 {
     ASSERT(scalingFactor);
     ASSERT(!paintingResourceMode().isEmpty());
-    ASSERT(renderer.documentState().layerBasedSVGEngineEnabled);
+    ASSERT(renderer.pageSettings().layerBasedSVGEngineEnabled);
 
     auto& context = paintServerHandling.context();
     if (paintingResourceMode().contains(RenderSVGResourceMode::ApplyToFill)) {
@@ -483,7 +483,7 @@ void SVGTextBoxPainter::paintDecorationWithStyle(Style::TextDecorationLine decor
     Path path;
     path.addRect(FloatRect(decorationOrigin, FloatSize(width, thickness)));
 
-    if (decorationRenderer.documentState().layerBasedSVGEngineEnabled) {
+    if (decorationRenderer.pageSettings().layerBasedSVGEngineEnabled) {
         SVGPaintServerHandling paintServerHandling { context };
         if (acquirePaintingResource(paintServerHandling, scalingFactor, decorationRenderer, decorationStyle)) {
             adjustPaintServerForTextScale(context, scalingFactor);
@@ -529,13 +529,13 @@ void SVGTextBoxPainter::paintTextWithShadows(const Style::ComputedStyle& style, 
     SVGPaintServerHandling paintServerHandling { context };
 
     auto prepareGraphicsContext = [&]() -> bool {
-        if (renderer().documentState().layerBasedSVGEngineEnabled)
+        if (renderer().pageSettings().layerBasedSVGEngineEnabled)
             return acquirePaintingResource(paintServerHandling, scalingFactor, parentRenderer(), style);
         return acquireLegacyPaintingResource(usedContext, scalingFactor, const_cast<RenderBoxModelObject&>(parentRenderer()), style);
     };
 
     auto restoreGraphicsContext = [&]() {
-        if (renderer().documentState().layerBasedSVGEngineEnabled) {
+        if (renderer().pageSettings().layerBasedSVGEngineEnabled) {
             releasePaintingResource(paintServerHandling);
             return;
         }
@@ -550,7 +550,7 @@ void SVGTextBoxPainter::paintTextWithShadows(const Style::ComputedStyle& style, 
             // Optimized code path to support gradient/pattern fill/stroke on text without using temporary ImageBuffers / masking.
             RefPtr<const Gradient> gradient;
             RefPtr<const Pattern> pattern;
-            if (renderer().documentState().layerBasedSVGEngineEnabled) {
+            if (renderer().pageSettings().layerBasedSVGEngineEnabled) {
                 CheckedPtr textRootBlock = RenderSVGText::locateRenderSVGTextAncestor(renderer());
                 ASSERT(textRootBlock);
 

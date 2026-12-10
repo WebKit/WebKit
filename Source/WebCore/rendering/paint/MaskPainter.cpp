@@ -79,7 +79,7 @@ void MaskPainter::paintClippingMask()
 
     LayoutRect paintRect = LayoutRect(m_paintOffset, m_renderer->borderBoxSize());
 
-    if (m_renderer->documentState().layerBasedSVGEngineEnabled && WTF::holdsAlternative<Style::ReferencePath>(m_renderer->style().clipPath())) {
+    if (m_renderer->pageSettings().layerBasedSVGEngineEnabled && WTF::holdsAlternative<Style::ReferencePath>(m_renderer->style().clipPath())) {
         m_renderer->paintSVGClippingMask(m_paintInfo, paintRect);
         return;
     }

@@ -83,15 +83,17 @@ namespace WebCore {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(RenderView);
 
-RenderView::RenderView(Document& document, UniqueRef<Style::ComputedStyle>&& style, const RenderTreeDocumentState& documentState)
+RenderView::RenderView(Document& document, UniqueRef<Style::ComputedStyle>&& style, const RenderTreeDocumentState& documentState, const RenderTreePageSettings& pageSettings)
     : RenderBlockFlow(Type::View, document, WTF::move(style))
     , m_frameView(*document.view())
     , m_initialContainingBlock(makeUniqueRef<Layout::InitialContainingBlock>(*this, Style::ComputedStyle::clone(this->style())))
     , m_layoutState(makeUniqueRef<Layout::LayoutState>(document, m_initialContainingBlock, Layout::LayoutState::Type::Primary, LayoutIntegration::layoutWithFormattingContextForBox, LayoutIntegration::formattingContextRootLogicalWidthForType, LayoutIntegration::formattingContextRootLogicalHeightForType, LayoutIntegration::layoutWithFormattingContextForBlockInInline))
     , m_selection(*this)
     , m_documentState(documentState)
+    , m_pageSettings(pageSettings)
 {
     m_layoutState->setCompatibilityMode(documentState.compatibilityMode);
+    m_layoutState->setPageSettings(pageSettings);
 
     // FIXME: We should find a way to enforce this at compile time.
     ASSERT(document.view());
@@ -230,6 +232,16 @@ void RenderView::setDocumentState(const RenderTreeDocumentState& documentState)
     if (m_documentState.compatibilityMode != documentState.compatibilityMode)
         m_layoutState->setCompatibilityMode(documentState.compatibilityMode);
     m_documentState = documentState;
+}
+
+void RenderView::setPageSettings(const RenderTreePageSettings& pageSettings)
+{
+    // A settings change is applied to the render tree by the code that schedules the update, for example with a
+    // full style rebuild. This only keeps the copy current.
+    if (m_pageSettings == pageSettings)
+        return;
+    m_pageSettings = pageSettings;
+    m_layoutState->setPageSettings(pageSettings);
 }
 
 void RenderView::updateInitialContainingBlockSize()

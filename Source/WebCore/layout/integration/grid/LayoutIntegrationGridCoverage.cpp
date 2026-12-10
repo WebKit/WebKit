@@ -304,7 +304,7 @@ static EnumSet<GridAvoidanceReason> gridLayoutAvoidanceReason(const RenderGrid& 
 {
     auto reasons = EnumSet<GridAvoidanceReason> { };
 
-    if (!renderGrid.document().settings().gridFormattingContextIntegrationEnabled())
+    if (!renderGrid.pageSettings().gridFormattingContextIntegrationEnabled)
         ADD_REASON_AND_RETURN_IF_NEEDED(GridAvoidanceReason::GridFormattingContextIntegrationDisabled, reasons, reasonCollectionMode);
 
     CheckedRef renderGridStyle = renderGrid.style();
