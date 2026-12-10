@@ -37,6 +37,9 @@ TextStream& operator<<(TextStream& ts, PositionType position)
     case PositionType::Absolute: ts << "absolute"_s; break;
     case PositionType::Sticky: ts << "sticky"_s; break;
     case PositionType::Fixed: ts << "fixed"_s; break;
+#if ENABLE(SPATIAL_PORTAL)
+    case PositionType::SpatialAbsolute: ts << "spatial-absolute"_s; break;
+#endif
     }
     return ts;
 }

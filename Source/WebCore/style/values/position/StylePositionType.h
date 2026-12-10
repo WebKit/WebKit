@@ -34,11 +34,23 @@ enum class PositionType : uint8_t {
     Absolute,
     Sticky,
     Fixed,
+#if ENABLE(SPATIAL_PORTAL)
+    SpatialAbsolute,
+#endif
 };
+
+constexpr bool isAbsoluteOrSpatialAbsolute(PositionType position)
+{
+#if ENABLE(SPATIAL_PORTAL)
+    if (position == PositionType::SpatialAbsolute)
+        return true;
+#endif
+    return position == PositionType::Absolute;
+}
 
 constexpr bool isOutOfFlowPosition(PositionType position)
 {
-    return position == PositionType::Absolute || position == PositionType::Fixed;
+    return isAbsoluteOrSpatialAbsolute(position) || position == PositionType::Fixed;
 }
 
 WTF::TextStream& operator<<(WTF::TextStream&, PositionType);

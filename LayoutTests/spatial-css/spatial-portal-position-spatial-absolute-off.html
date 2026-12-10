@@ -1,0 +1,26 @@
+<!DOCTYPE html><!-- webkit-test-runner [ SpatialPortalEnabled=false ] -->
+<html>
+<style>
+    #positioned { position: absolute; position: spatial-absolute; }
+</style>
+<body>
+<div id="positioned">Hello!</div>
+<pre id="results"></pre>
+<script>
+    window.testRunner?.dumpAsText();
+
+    const positioned = document.getElementById("positioned");
+    const lines = [];
+
+    lines.push(`spatial-absolute is supported: ${CSS.supports("position", "spatial-absolute")}`);
+    lines.push(`computed position falls back to: ${getComputedStyle(positioned).position}`);
+
+    positioned.style.position = "spatial-absolute";
+    lines.push(`spatial-absolute survives in cssText: ${positioned.style.cssText.includes("spatial-absolute")}`);
+
+    results.textContent = lines.join("\n");
+
+    positioned.remove();
+</script>
+</body>
+</html>

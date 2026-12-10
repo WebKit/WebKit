@@ -58,7 +58,7 @@ inline bool RenderElement::isFixedPositioned() const
 
 inline bool RenderElement::isAbsolutelyPositioned() const
 {
-    return isOutOfFlowPositioned() && style().position() == Style::PositionType::Absolute;
+    return isOutOfFlowPositioned() && isAbsoluteOrSpatialAbsolute(style().position());
 }
 
 inline bool RenderElement::isBlockLevelBox() const

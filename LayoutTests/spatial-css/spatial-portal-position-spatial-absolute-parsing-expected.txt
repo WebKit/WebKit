@@ -1,0 +1,4 @@
+
+PASS e.style['position'] = "spatial-absolute" should set the property value
+PASS Property position value 'spatial-absolute'
+

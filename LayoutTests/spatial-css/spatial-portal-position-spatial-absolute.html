@@ -1,0 +1,32 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ SpatialPortalEnabled=true ] -->
+<html>
+<script src="../resources/testharness.js"></script>
+<script src="../resources/testharnessreport.js"></script>
+<body>
+<script>
+test(t => {
+    const container = document.createElement("div");
+    container.style.position = "relative";
+    container.innerHTML = `<div style="position: spatial-absolute; display: inline; top: 10px; left: 20px; height: 100px"></div>`;
+    document.body.append(container);
+    t.add_cleanup(() => container.remove());
+    const target = container.firstElementChild;
+    assert_equals(getComputedStyle(target).display, "block", "blockified like an out-of-flow box");
+    assert_equals(container.offsetHeight, 0, "takes no space in the flow");
+    assert_equals(target.offsetParent, container, "positioned against the nearest positioned ancestor");
+    assert_equals(target.offsetTop, 10);
+    assert_equals(target.offsetLeft, 20);
+}, "position: spatial-absolute is out of flow and positioned from its insets like absolute");
+
+test(t => {
+    const dialog = document.createElement("dialog");
+    dialog.style.position = "spatial-absolute";
+    document.body.append(dialog);
+    t.add_cleanup(() => dialog.remove());
+    dialog.showModal();
+    assert_equals(getComputedStyle(dialog).position, "absolute");
+    dialog.close();
+}, "A spatial-absolute element in the top layer is positioned as absolute");
+</script>
+</body>
+</html>
