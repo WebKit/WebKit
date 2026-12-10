@@ -44,6 +44,7 @@ JITStubRoutineSet::~JITStubRoutineSet()
 {
     auto destroyRoutine = [&](GCAwareJITStubRoutine* routine) {
         routine->m_mayBeExecuting = false;
+        routine->m_ownerIsDead = true;
 
         if (!routine->m_isJettisoned) {
             // Inform the deref() routine that it should delete this stub as soon as the ref count reaches zero.

@@ -248,6 +248,7 @@ GCAwareJITStubRoutineWithExceptionHandler::GCAwareJITStubRoutineWithExceptionHan
     , m_exceptionHandlerCallSiteIndex(exceptionHandlerCallSiteIndex)
 {
     RELEASE_ASSERT(m_codeBlockWithExceptionHandler);
+    ASSERT(m_codeBlockWithExceptionHandler == owner);
     ASSERT(!!m_codeBlockWithExceptionHandler->handlerForIndex(exceptionHandlerCallSiteIndex.bits()));
 }
 
@@ -258,23 +259,13 @@ GCAwareJITStubRoutineWithExceptionHandler::~GCAwareJITStubRoutineWithExceptionHa
     // This means that CallSiteIndex can be reserved correctly so long as the code owned by GCAwareJITStubRoutineWithExceptionHandler is on the stack.
     // This is important since CallSite can be queried so long as this code is on the stack: StackVisitor can retreive CallSiteIndex from the stack.
     vm().heap.assertIsExclusiveAccessHolderOrConductorWithWorldStopped();
+    // aboutToDie() does not reach a stub that the IC has dropped, so a non-null CodeBlock may already be destroyed.
+    if (m_codeBlockWithExceptionHandler && !ownerIsDead())
+        m_codeBlockWithExceptionHandler->removeExceptionHandlerForCallSite(m_exceptionHandlerCallSiteIndex);
     if (m_codeOriginPool)
         m_codeOriginPool->removeDisposableCallSiteIndex(m_exceptionHandlerCallSiteIndex);
 #endif
 }
-
-void GCAwareJITStubRoutineWithExceptionHandler::observeZeroRefCountImpl()
-{
-#if ENABLE(DFG_JIT)
-    if (m_codeBlockWithExceptionHandler) {
-        m_codeBlockWithExceptionHandler->removeExceptionHandlerForCallSite(m_exceptionHandlerCallSiteIndex);
-        m_codeBlockWithExceptionHandler = nullptr;
-    }
-#endif
-
-    Base::observeZeroRefCountImpl();
-}
-
 
 Ref<PolymorphicAccessJITStubRoutine> createICJITStubRoutine(
     const MacroAssemblerCodeRef<JITStubRoutinePtrTag>& code,

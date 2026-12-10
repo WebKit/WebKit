@@ -210,8 +210,6 @@ private:
 #endif
     }
 
-    void observeZeroRefCountImpl();
-
     CodeBlock* m_codeBlockWithExceptionHandler;
 #if ENABLE(DFG_JIT)
     RefPtr<DFG::CodeOriginPool> m_codeOriginPool;
