@@ -284,11 +284,10 @@ template<typename JumpType, typename FunctionType, typename ResultType, typename
 class CallResultAndArgumentsSlowPathICGenerator final : public CallSlowPathGenerator<JumpType, FunctionType, ResultType> {
 public:
     CallResultAndArgumentsSlowPathICGenerator(
-        JumpType from, SpeculativeJIT* jit, PropertyInlineCacheIndex propertyCacheConstant, GPRReg propertyCacheGPR, CCallHelpers::Address slowPathOperationAddress, FunctionType function,
+        JumpType from, SpeculativeJIT* jit, PropertyInlineCacheIndex propertyCacheConstant, GPRReg propertyCacheGPR, FunctionType function,
         SpillRegistersMode spillMode, ExceptionCheckRequirement requirement, ResultType result, Arguments... arguments)
         : CallSlowPathGenerator<JumpType, FunctionType, ResultType>(from, jit, spillMode, requirement, result)
         , m_propertyCacheGPR(propertyCacheGPR)
-        , m_slowPathOperationAddress(slowPathOperationAddress)
         , m_function(function)
         , m_arguments(std::forward<Arguments>(arguments)...)
         , m_propertyCacheConstant(propertyCacheConstant)
@@ -302,7 +301,7 @@ private:
         this->setUp(jit);
         jit->loadPropertyInlineCache(m_propertyCacheConstant, m_propertyCacheGPR);
         jit->setupArguments<FunctionType>(std::get<ArgumentsIndex>(m_arguments)...);
-        jit->appendCall(m_slowPathOperationAddress);
+        jit->appendCall(m_function);
         this->tearDown(jit);
     }
 
@@ -312,7 +311,6 @@ private:
     }
 
     GPRReg m_propertyCacheGPR;
-    CCallHelpers::Address m_slowPathOperationAddress;
     FunctionType m_function;
     std::tuple<Arguments...> m_arguments;
     PropertyInlineCacheIndex m_propertyCacheConstant;
@@ -320,19 +318,19 @@ private:
 
 template<typename JumpType, typename FunctionType, typename ResultType, typename... Arguments>
 inline std::unique_ptr<SlowPathGenerator> slowPathICCall(
-    JumpType from, SpeculativeJIT* jit, PropertyInlineCacheIndex propertyCacheConstant, GPRReg propertyCacheGPR, CCallHelpers::Address slowPathOperationAddress, FunctionType function,
+    JumpType from, SpeculativeJIT* jit, PropertyInlineCacheIndex propertyCacheConstant, GPRReg propertyCacheGPR, FunctionType function,
     SpillRegistersMode spillMode, ExceptionCheckRequirement requirement,
     ResultType result, Arguments... arguments)
 {
-    return makeUniqueWithoutFastMallocCheck<CallResultAndArgumentsSlowPathICGenerator<JumpType, FunctionType, ResultType, Arguments...>>(from, jit, propertyCacheConstant, propertyCacheGPR, slowPathOperationAddress, function, spillMode, requirement, result, arguments...);
+    return makeUniqueWithoutFastMallocCheck<CallResultAndArgumentsSlowPathICGenerator<JumpType, FunctionType, ResultType, Arguments...>>(from, jit, propertyCacheConstant, propertyCacheGPR, function, spillMode, requirement, result, arguments...);
 }
 
 template<typename JumpType, typename FunctionType, typename ResultType, typename... Arguments>
 inline std::unique_ptr<SlowPathGenerator> slowPathICCall(
-    JumpType from, SpeculativeJIT* jit, PropertyInlineCacheIndex propertyCacheConstant, GPRReg propertyCacheGPR, CCallHelpers::Address slowPathOperationAddress, FunctionType function,
+    JumpType from, SpeculativeJIT* jit, PropertyInlineCacheIndex propertyCacheConstant, GPRReg propertyCacheGPR, FunctionType function,
     ResultType result, Arguments... arguments)
 {
-    return slowPathICCall(from, jit, propertyCacheConstant, propertyCacheGPR, slowPathOperationAddress, function, NeedToSpill, ExceptionCheckRequirement::CheckNeeded, result, arguments...);
+    return slowPathICCall(from, jit, propertyCacheConstant, propertyCacheGPR, function, NeedToSpill, ExceptionCheckRequirement::CheckNeeded, result, arguments...);
 }
 
 } // namespace JSC::DFG

@@ -54,7 +54,6 @@ class JITCompiler;
 
 struct UnlinkedPropertyInlineCache : JSC::UnlinkedPropertyInlineCache {
     CallSiteIndex callSiteIndex;
-    CodeOrigin codeOrigin;
 };
 
 struct UnlinkedCallLinkInfo : JSC::UnlinkedCallLinkInfo {

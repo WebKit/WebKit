@@ -321,15 +321,32 @@ void ftlThunkAwareRepatchCall(CodeBlock* codeBlock, CodeLocationCall<JSInternalP
     MacroAssembler::repatchCall(call, newCalleeFunction.retagged<OperationPtrTag>());
 }
 
-static void repatchSlowPathCall(CodeBlock* codeBlock, PropertyInlineCache& propertyCache, CodePtr<CFunctionPtrTag> newCalleeFunction)
+static bool supportsMegamorphicSlowPath(AccessType accessType)
 {
-    if (auto* handlerIC = dynamicDowncast<HandlerPropertyInlineCache>(propertyCache)) {
-        handlerIC->m_slowOperation = newCalleeFunction.retagged<OperationPtrTag>();
-        return;
+    switch (accessType) {
+    case AccessType::GetById:
+    case AccessType::GetByIdWithThis:
+    case AccessType::GetByVal:
+    case AccessType::GetByValWithThis:
+    case AccessType::GetPrivateName:
+    case AccessType::GetPrivateNameById:
+    case AccessType::PutByIdStrict:
+    case AccessType::PutByIdSloppy:
+    case AccessType::PutByValStrict:
+    case AccessType::PutByValSloppy:
+    case AccessType::InById:
+    case AccessType::InByVal:
+    case AccessType::HasPrivateName:
+        return true;
+    default:
+        return false;
     }
-    auto& repatchingIC = downcast<RepatchingPropertyInlineCache>(propertyCache);
-    repatchingIC.m_slowOperation = newCalleeFunction.retagged<OperationPtrTag>();
-    ftlThunkAwareRepatchCall(codeBlock, repatchingIC.m_slowPathCallLocation, newCalleeFunction);
+}
+
+static void repatchSlowPathCall(PropertyInlineCache& propertyCache, PropertyInlineCache::SlowPathMode mode)
+{
+    RELEASE_ASSERT(mode != PropertyInlineCache::SlowPathMode::Megamorphic || supportsMegamorphicSlowPath(propertyCache.accessType));
+    propertyCache.setSlowPathMode(mode);
 }
 
 enum InlineCacheAction {
@@ -428,48 +445,6 @@ static std::optional<NonStringPrimitiveKeyInfo> nonStringPrimitiveKeyInfoForUID(
     return std::nullopt;
 }
 
-NODELETE inline CodePtr<CFunctionPtrTag> appropriateGetByOptimizeFunction(GetByKind kind)
-{
-    switch (kind) {
-    case GetByKind::ById:
-        return operationGetByIdOptimize;
-    case GetByKind::ByIdWithThis:
-        return operationGetByIdWithThisOptimize;
-    case GetByKind::ByIdDirect:
-        return operationGetByIdDirectOptimize;
-    case GetByKind::ByVal:
-        return operationGetByValOptimize;
-    case GetByKind::ByValWithThis:
-        return operationGetByValWithThisOptimize;
-    case GetByKind::PrivateName:
-        return operationGetPrivateNameOptimize;
-    case GetByKind::PrivateNameById:
-        return operationGetPrivateNameByIdOptimize;
-    }
-    RELEASE_ASSERT_NOT_REACHED();
-}
-
-NODELETE inline CodePtr<CFunctionPtrTag> appropriateGetByGaveUpFunction(GetByKind kind)
-{
-    switch (kind) {
-    case GetByKind::ById:
-        return operationGetByIdGaveUp;
-    case GetByKind::ByIdWithThis:
-        return operationGetByIdWithThisGaveUp;
-    case GetByKind::ByIdDirect:
-        return operationGetByIdDirectGaveUp;
-    case GetByKind::ByVal:
-        return operationGetByValGaveUp;
-    case GetByKind::ByValWithThis:
-        return operationGetByValWithThisGaveUp;
-    case GetByKind::PrivateName:
-        return operationGetPrivateNameGaveUp;
-    case GetByKind::PrivateNameById:
-        return operationGetPrivateNameByIdGaveUp;
-    }
-    RELEASE_ASSERT_NOT_REACHED();
-}
-
 static InlineCacheAction tryCacheGetBy(JSGlobalObject* globalObject, CodeBlock* codeBlock, JSValue baseValue, CacheableIdentifier propertyName, const PropertySlot& slot, PropertyInlineCache& propertyCache, GetByKind kind, bool isNonStringPrimitiveKey)
 {
     VM& vm = globalObject->vm();
@@ -497,7 +472,7 @@ static InlineCacheAction tryCacheGetBy(JSGlobalObject* globalObject, CodeBlock* 
                     && InlineAccess::isCacheableArrayLength(propertyCache, uncheckedDowncast<JSArray>(baseCell))) {
                     bool generatedCodeInline = InlineAccess::generateArrayLength(propertyCache, uncheckedDowncast<JSArray>(baseCell));
                     if (generatedCodeInline) {
-                        repatchSlowPathCall(codeBlock, propertyCache, appropriateGetByOptimizeFunction(kind));
+                        repatchSlowPathCall(propertyCache, PropertyInlineCache::SlowPathMode::Optimize);
                         propertyCache.initArrayLength(locker);
                         return RetryCacheLater;
                     }
@@ -509,7 +484,7 @@ static InlineCacheAction tryCacheGetBy(JSGlobalObject* globalObject, CodeBlock* 
                     && InlineAccess::isCacheableStringLength(propertyCache)) {
                     bool generatedCodeInline = InlineAccess::generateStringLength(propertyCache);
                     if (generatedCodeInline) {
-                        repatchSlowPathCall(codeBlock, propertyCache, appropriateGetByOptimizeFunction(kind));
+                        repatchSlowPathCall(propertyCache, PropertyInlineCache::SlowPathMode::Optimize);
                         propertyCache.initStringLength(locker);
                         return RetryCacheLater;
                     }
@@ -591,7 +566,7 @@ static InlineCacheAction tryCacheGetBy(JSGlobalObject* globalObject, CodeBlock* 
                 if (generatedCodeInline) {
                     LOG_IC((ICEvent::GetBySelfPatch, structure->classInfoForCells(), slot.slotBase() == baseValue));
                     structure->startWatchingPropertyForReplacements(vm, slot.cachedOffset());
-                    repatchSlowPathCall(codeBlock, propertyCache, appropriateGetByOptimizeFunction(kind));
+                    repatchSlowPathCall(propertyCache, PropertyInlineCache::SlowPathMode::Optimize);
                     propertyCache.initGetByIdSelf(locker, codeBlock, structure, slot.cachedOffset());
                     return RetryCacheLater;
                 }
@@ -758,34 +733,11 @@ void repatchGetBy(JSGlobalObject* globalObject, CodeBlock* codeBlock, JSValue ba
     SuperSamplerScope superSamplerScope(false);
 
     switch (tryCacheGetBy(globalObject, codeBlock, baseValue, propertyName, slot, propertyCache, kind, isNonStringPrimitiveKey)) {
-    case PromoteToMegamorphic: {
-        switch (kind) {
-        case GetByKind::ById:
-            repatchSlowPathCall(codeBlock, propertyCache, operationGetByIdMegamorphic);
-            break;
-        case GetByKind::ByIdWithThis:
-            repatchSlowPathCall(codeBlock, propertyCache, operationGetByIdWithThisMegamorphic);
-            break;
-        case GetByKind::ByVal:
-            repatchSlowPathCall(codeBlock, propertyCache, operationGetByValMegamorphic);
-            break;
-        case GetByKind::ByValWithThis:
-            repatchSlowPathCall(codeBlock, propertyCache, operationGetByValWithThisMegamorphic);
-            break;
-        case GetByKind::PrivateName:
-            repatchSlowPathCall(codeBlock, propertyCache, operationGetPrivateNameMegamorphic);
-            break;
-        case GetByKind::PrivateNameById:
-            repatchSlowPathCall(codeBlock, propertyCache, operationGetPrivateNameByIdMegamorphic);
-            break;
-        default:
-            RELEASE_ASSERT_NOT_REACHED();
-            break;
-        }
+    case PromoteToMegamorphic:
+        repatchSlowPathCall(propertyCache, PropertyInlineCache::SlowPathMode::Megamorphic);
         break;
-    }
     case GiveUpOnCache:
-        repatchSlowPathCall(codeBlock, propertyCache, appropriateGetByGaveUpFunction(kind));
+        repatchSlowPathCall(propertyCache, PropertyInlineCache::SlowPathMode::GaveUp);
         break;
     case RetryCacheLater:
     case AttemptToCache:
@@ -798,7 +750,7 @@ void repatchGetBySlowPathCall(CodeBlock* codeBlock, PropertyInlineCache& propert
 {
     ConcurrentJSLocker locker(codeBlock->m_lock);
     resetGetBy(codeBlock, propertyCache, kind);
-    repatchSlowPathCall(codeBlock, propertyCache, appropriateGetByGaveUpFunction(kind));
+    repatchSlowPathCall(propertyCache, PropertyInlineCache::SlowPathMode::GaveUp);
 }
 
 static InlineCacheAction tryCacheArrayGetByVal(JSGlobalObject* globalObject, CodeBlock* codeBlock, JSValue baseValue, JSValue index, PropertyInlineCache& propertyCache)
@@ -929,31 +881,14 @@ static InlineCacheAction tryCacheArrayGetByVal(JSGlobalObject* globalObject, Cod
     return result.shouldGiveUpNow() ? GiveUpOnCache : RetryCacheLater;
 }
 
-void repatchArrayGetByVal(JSGlobalObject* globalObject, CodeBlock* codeBlock, JSValue base, JSValue index, PropertyInlineCache& propertyCache, GetByKind kind)
+void repatchArrayGetByVal(JSGlobalObject* globalObject, CodeBlock* codeBlock, JSValue base, JSValue index, PropertyInlineCache& propertyCache, GetByKind)
 {
     switch (tryCacheArrayGetByVal(globalObject, codeBlock, base, index, propertyCache)) {
-    case PromoteToMegamorphic: {
-        switch (kind) {
-        case GetByKind::ById:
-            repatchSlowPathCall(codeBlock, propertyCache, operationGetByIdMegamorphic);
-            break;
-        case GetByKind::ByIdWithThis:
-            repatchSlowPathCall(codeBlock, propertyCache, operationGetByIdWithThisMegamorphic);
-            break;
-        case GetByKind::ByVal:
-            repatchSlowPathCall(codeBlock, propertyCache, operationGetByValMegamorphic);
-            break;
-        case GetByKind::ByValWithThis:
-            repatchSlowPathCall(codeBlock, propertyCache, operationGetByValWithThisMegamorphic);
-            break;
-        default:
-            RELEASE_ASSERT_NOT_REACHED();
-            break;
-        }
+    case PromoteToMegamorphic:
+        repatchSlowPathCall(propertyCache, PropertyInlineCache::SlowPathMode::Megamorphic);
         break;
-    }
     case GiveUpOnCache:
-        repatchSlowPathCall(codeBlock, propertyCache, appropriateGetByGaveUpFunction(kind));
+        repatchSlowPathCall(propertyCache, PropertyInlineCache::SlowPathMode::GaveUp);
         break;
     case RetryCacheLater:
     case AttemptToCache:
@@ -961,78 +896,12 @@ void repatchArrayGetByVal(JSGlobalObject* globalObject, CodeBlock* codeBlock, JS
     }
 }
 
-NODELETE static CodePtr<CFunctionPtrTag> appropriatePutByGaveUpFunction(PutByKind putByKind)
-{
-    switch (putByKind) {
-    case PutByKind::ByIdStrict:
-        return operationPutByIdStrictGaveUp;
-    case PutByKind::ByIdSloppy:
-        return operationPutByIdSloppyGaveUp;
-    case PutByKind::ByIdDirectStrict:
-        return operationPutByIdDirectStrictGaveUp;
-    case PutByKind::ByIdDirectSloppy:
-        return operationPutByIdDirectSloppyGaveUp;
-    case PutByKind::DefinePrivateNameById:
-        return operationPutByIdDefinePrivateFieldStrictGaveUp;
-    case PutByKind::SetPrivateNameById:
-        return operationPutByIdSetPrivateFieldStrictGaveUp;
-    case PutByKind::ByValStrict:
-        return operationPutByValStrictGaveUp;
-    case PutByKind::ByValSloppy:
-        return operationPutByValSloppyGaveUp;
-    case PutByKind::ByValDirectStrict:
-        return operationDirectPutByValStrictGaveUp;
-    case PutByKind::ByValDirectSloppy:
-        return operationDirectPutByValSloppyGaveUp;
-    case PutByKind::DefinePrivateNameByVal:
-        return operationPutByValDefinePrivateFieldGaveUp;
-    case PutByKind::SetPrivateNameByVal:
-        return operationPutByValSetPrivateFieldGaveUp;
-    }
-    // Make win port compiler happy
-    RELEASE_ASSERT_NOT_REACHED();
-    return nullptr;
-}
-
 // Mainly used to transition from megamorphic case to generic case.
 void repatchPutBySlowPathCall(CodeBlock* codeBlock, PropertyInlineCache& propertyCache, PutByKind kind)
 {
     ConcurrentJSLocker locker(codeBlock->m_lock);
     resetPutBy(codeBlock, propertyCache, kind);
-    repatchSlowPathCall(codeBlock, propertyCache, appropriatePutByGaveUpFunction(kind));
-}
-
-NODELETE static CodePtr<CFunctionPtrTag> appropriatePutByOptimizeFunction(PutByKind putByKind)
-{
-    switch (putByKind) {
-    case PutByKind::ByIdStrict:
-        return operationPutByIdStrictOptimize;
-    case PutByKind::ByIdSloppy:
-        return operationPutByIdSloppyOptimize;
-    case PutByKind::ByIdDirectStrict:
-        return operationPutByIdDirectStrictOptimize;
-    case PutByKind::ByIdDirectSloppy:
-        return operationPutByIdDirectSloppyOptimize;
-    case PutByKind::DefinePrivateNameById:
-        return operationPutByIdDefinePrivateFieldStrictOptimize;
-    case PutByKind::SetPrivateNameById:
-        return operationPutByIdSetPrivateFieldStrictOptimize;
-    case PutByKind::ByValStrict:
-        return operationPutByValStrictOptimize;
-    case PutByKind::ByValSloppy:
-        return operationPutByValSloppyOptimize;
-    case PutByKind::ByValDirectStrict:
-        return operationDirectPutByValStrictOptimize;
-    case PutByKind::ByValDirectSloppy:
-        return operationDirectPutByValSloppyOptimize;
-    case PutByKind::DefinePrivateNameByVal:
-        return operationPutByValDefinePrivateFieldOptimize;
-    case PutByKind::SetPrivateNameByVal:
-        return operationPutByValSetPrivateFieldOptimize;
-    }
-    // Make win port compiler happy
-    RELEASE_ASSERT_NOT_REACHED();
-    return nullptr;
+    repatchSlowPathCall(propertyCache, PropertyInlineCache::SlowPathMode::GaveUp);
 }
 
 static InlineCacheAction tryCachePutBy(JSGlobalObject* globalObject, CodeBlock* codeBlock, JSValue baseValue, Structure* oldStructure, CacheableIdentifier propertyName, const PutPropertySlot& slot, PropertyInlineCache& propertyCache, PutByKind putByKind, bool isNonStringPrimitiveKey)
@@ -1131,7 +1000,7 @@ static InlineCacheAction tryCachePutBy(JSGlobalObject* globalObject, CodeBlock* 
                     bool generatedCodeInline = InlineAccess::generateSelfPropertyReplace(propertyCache, oldStructure, slot.cachedOffset());
                     if (generatedCodeInline) {
                         LOG_IC((ICEvent::PutBySelfPatch, oldStructure->classInfoForCells(), slot.base() == baseValue));
-                        repatchSlowPathCall(codeBlock, propertyCache, appropriatePutByOptimizeFunction(putByKind));
+                        repatchSlowPathCall(propertyCache, PropertyInlineCache::SlowPathMode::Optimize);
                         propertyCache.initPutByIdReplace(locker, codeBlock, oldStructure, slot.cachedOffset());
                         return RetryCacheLater;
                     }
@@ -1348,28 +1217,11 @@ void repatchPutBy(JSGlobalObject* globalObject, CodeBlock* codeBlock, JSValue ba
     SuperSamplerScope superSamplerScope(false);
 
     switch (tryCachePutBy(globalObject, codeBlock, baseValue, oldStructure, propertyName, slot, propertyCache, putByKind, isNonStringPrimitiveKey)) {
-    case PromoteToMegamorphic: {
-        switch (putByKind) {
-        case PutByKind::ByIdStrict:
-            repatchSlowPathCall(codeBlock, propertyCache, operationPutByIdStrictMegamorphic);
-            break;
-        case PutByKind::ByIdSloppy:
-            repatchSlowPathCall(codeBlock, propertyCache, operationPutByIdSloppyMegamorphic);
-            break;
-        case PutByKind::ByValStrict:
-            repatchSlowPathCall(codeBlock, propertyCache, operationPutByValStrictMegamorphic);
-            break;
-        case PutByKind::ByValSloppy:
-            repatchSlowPathCall(codeBlock, propertyCache, operationPutByValSloppyMegamorphic);
-            break;
-        default:
-            RELEASE_ASSERT_NOT_REACHED();
-            break;
-        }
+    case PromoteToMegamorphic:
+        repatchSlowPathCall(propertyCache, PropertyInlineCache::SlowPathMode::Megamorphic);
         break;
-    }
     case GiveUpOnCache:
-        repatchSlowPathCall(codeBlock, propertyCache, appropriatePutByGaveUpFunction(putByKind));
+        repatchSlowPathCall(propertyCache, PropertyInlineCache::SlowPathMode::GaveUp);
         break;
     case RetryCacheLater:
     case AttemptToCache:
@@ -1486,48 +1338,16 @@ static InlineCacheAction tryCacheArrayPutByVal(JSGlobalObject* globalObject, Cod
 void repatchArrayPutByVal(JSGlobalObject* globalObject, CodeBlock* codeBlock, JSValue base, JSValue index, PropertyInlineCache& propertyCache, PutByKind putByKind)
 {
     switch (tryCacheArrayPutByVal(globalObject, codeBlock, base, index, propertyCache, putByKind)) {
-    case PromoteToMegamorphic: {
-        switch (putByKind) {
-        case PutByKind::ByIdStrict:
-            repatchSlowPathCall(codeBlock, propertyCache, operationPutByIdStrictMegamorphic);
-            break;
-        case PutByKind::ByIdSloppy:
-            repatchSlowPathCall(codeBlock, propertyCache, operationPutByIdSloppyMegamorphic);
-            break;
-        case PutByKind::ByValStrict:
-            repatchSlowPathCall(codeBlock, propertyCache, operationPutByValStrictMegamorphic);
-            break;
-        case PutByKind::ByValSloppy:
-            repatchSlowPathCall(codeBlock, propertyCache, operationPutByValSloppyMegamorphic);
-            break;
-        default:
-            RELEASE_ASSERT_NOT_REACHED();
-            break;
-        }
+    case PromoteToMegamorphic:
+        repatchSlowPathCall(propertyCache, PropertyInlineCache::SlowPathMode::Megamorphic);
         break;
-    }
     case GiveUpOnCache:
-        repatchSlowPathCall(codeBlock, propertyCache, appropriatePutByGaveUpFunction(putByKind));
+        repatchSlowPathCall(propertyCache, PropertyInlineCache::SlowPathMode::GaveUp);
         break;
     case RetryCacheLater:
     case AttemptToCache:
         break;
     }
-}
-
-NODELETE inline CodePtr<CFunctionPtrTag> appropriateDeleteByGaveUpFunction(DelByKind kind)
-{
-    switch (kind) {
-    case DelByKind::ByIdStrict:
-        return operationDeleteByIdStrictGaveUp;
-    case DelByKind::ByIdSloppy:
-        return operationDeleteByIdSloppyGaveUp;
-    case DelByKind::ByValStrict:
-        return operationDeleteByValStrictGaveUp;
-    case DelByKind::ByValSloppy:
-        return operationDeleteByValSloppyGaveUp;
-    }
-    RELEASE_ASSERT_NOT_REACHED();
 }
 
 static InlineCacheAction tryCacheDeleteBy(JSGlobalObject* globalObject, CodeBlock* codeBlock, DeletePropertySlot& slot, JSValue baseValue, Structure* oldStructure, CacheableIdentifier propertyName, PropertyInlineCache& propertyCache, DelByKind, ECMAMode ecmaMode)
@@ -1603,7 +1423,7 @@ void repatchDeleteBy(JSGlobalObject* globalObject, CodeBlock* codeBlock, DeleteP
 
     if (tryCacheDeleteBy(globalObject, codeBlock, slot, baseValue, oldStructure, propertyName, propertyCache, kind, ecmaMode) == GiveUpOnCache) {
         LOG_IC((ICEvent::DelByReplaceWithGeneric, baseValue.classInfoOrNull()));
-        repatchSlowPathCall(codeBlock, propertyCache, appropriateDeleteByGaveUpFunction(kind));
+        repatchSlowPathCall(propertyCache, PropertyInlineCache::SlowPathMode::GaveUp);
     }
 }
 
@@ -1651,36 +1471,10 @@ static InlineCacheAction tryCacheArrayDeleteByVal(JSGlobalObject* globalObject, 
     return result.shouldGiveUpNow() ? GiveUpOnCache : RetryCacheLater;
 }
 
-void repatchArrayDeleteByVal(JSGlobalObject* globalObject, CodeBlock* codeBlock, JSValue base, JSValue index, PropertyInlineCache& propertyCache, DelByKind kind, ECMAMode ecmaMode)
+void repatchArrayDeleteByVal(JSGlobalObject* globalObject, CodeBlock* codeBlock, JSValue base, JSValue index, PropertyInlineCache& propertyCache, DelByKind, ECMAMode ecmaMode)
 {
     if (tryCacheArrayDeleteByVal(globalObject, codeBlock, base, index, propertyCache, ecmaMode) == GiveUpOnCache)
-        repatchSlowPathCall(codeBlock, propertyCache, appropriateDeleteByGaveUpFunction(kind));
-}
-
-NODELETE inline CodePtr<CFunctionPtrTag> appropriateInByOptimizeFunction(InByKind kind)
-{
-    switch (kind) {
-    case InByKind::ById:
-        return operationInByIdOptimize;
-    case InByKind::ByVal:
-        return operationInByValOptimize;
-    case InByKind::PrivateName:
-        return operationHasPrivateNameOptimize;
-    }
-    RELEASE_ASSERT_NOT_REACHED();
-}
-
-NODELETE inline CodePtr<CFunctionPtrTag> appropriateInByGaveUpFunction(InByKind kind)
-{
-    switch (kind) {
-    case InByKind::ById:
-        return operationInByIdGaveUp;
-    case InByKind::ByVal:
-        return operationInByValGaveUp;
-    case InByKind::PrivateName:
-        return operationHasPrivateNameGaveUp;
-    }
-    RELEASE_ASSERT_NOT_REACHED();
+        repatchSlowPathCall(propertyCache, PropertyInlineCache::SlowPathMode::GaveUp);
 }
 
 // Mainly used to transition from megamorphic case to generic case.
@@ -1688,7 +1482,7 @@ void repatchInBySlowPathCall(CodeBlock* codeBlock, PropertyInlineCache& property
 {
     ConcurrentJSLocker locker(codeBlock->m_lock);
     resetInBy(codeBlock, propertyCache, kind);
-    repatchSlowPathCall(codeBlock, propertyCache, appropriateInByGaveUpFunction(kind));
+    repatchSlowPathCall(propertyCache, PropertyInlineCache::SlowPathMode::GaveUp);
 }
 
 static InlineCacheAction tryCacheInBy(
@@ -1744,7 +1538,7 @@ static InlineCacheAction tryCacheInBy(
                 if (generatedCodeInline) {
                     LOG_IC((ICEvent::InBySelfPatch, structure->classInfoForCells(), slot.slotBase() == base));
                     structure->startWatchingPropertyForReplacements(vm, slot.cachedOffset());
-                    repatchSlowPathCall(codeBlock, propertyCache, operationInByIdOptimize);
+                    repatchSlowPathCall(propertyCache, PropertyInlineCache::SlowPathMode::Optimize);
                     propertyCache.initInByIdSelf(locker, codeBlock, structure, slot.cachedOffset());
                     return RetryCacheLater;
                 }
@@ -1814,23 +1608,12 @@ void repatchInBy(JSGlobalObject* globalObject, CodeBlock* codeBlock, JSObject* b
     SuperSamplerScope superSamplerScope(false);
 
     switch (tryCacheInBy(globalObject, codeBlock, baseObject, propertyName, wasFound, slot, propertyCache, kind)) {
-    case PromoteToMegamorphic: {
-        switch (kind) {
-        case InByKind::ById:
-            repatchSlowPathCall(codeBlock, propertyCache, operationInByIdMegamorphic);
-            break;
-        case InByKind::ByVal:
-            repatchSlowPathCall(codeBlock, propertyCache, operationInByValMegamorphic);
-            break;
-        case InByKind::PrivateName:
-            repatchSlowPathCall(codeBlock, propertyCache, operationHasPrivateNameMegamorphic);
-            break;
-        }
+    case PromoteToMegamorphic:
+        repatchSlowPathCall(propertyCache, PropertyInlineCache::SlowPathMode::Megamorphic);
         break;
-    }
     case GiveUpOnCache:
         LOG_IC((ICEvent::InReplaceWithGeneric, baseObject->classInfo()));
-        repatchSlowPathCall(codeBlock, propertyCache, appropriateInByGaveUpFunction(kind));
+        repatchSlowPathCall(propertyCache, PropertyInlineCache::SlowPathMode::GaveUp);
         break;
     case RetryCacheLater:
     case AttemptToCache:
@@ -1875,7 +1658,7 @@ void repatchHasPrivateBrand(JSGlobalObject* globalObject, CodeBlock* codeBlock, 
     SuperSamplerScope superSamplerScope(false);
 
     if (tryCacheHasPrivateBrand(globalObject, codeBlock, baseObject, brandID, wasFound, propertyCache) == GiveUpOnCache)
-        repatchSlowPathCall(codeBlock, propertyCache, operationHasPrivateBrandGaveUp);
+        repatchSlowPathCall(propertyCache, PropertyInlineCache::SlowPathMode::GaveUp);
 }
 
 static InlineCacheAction tryCacheCheckPrivateBrand(
@@ -1917,7 +1700,7 @@ void repatchCheckPrivateBrand(JSGlobalObject* globalObject, CodeBlock* codeBlock
     SuperSamplerScope superSamplerScope(false);
 
     if (tryCacheCheckPrivateBrand(globalObject, codeBlock, baseObject, brandID, propertyCache) == GiveUpOnCache)
-        repatchSlowPathCall(codeBlock, propertyCache, operationCheckPrivateBrandGaveUp);
+        repatchSlowPathCall(propertyCache, PropertyInlineCache::SlowPathMode::GaveUp);
 }
 
 static InlineCacheAction tryCacheSetPrivateBrand(
@@ -1976,7 +1759,7 @@ void repatchSetPrivateBrand(JSGlobalObject* globalObject, CodeBlock* codeBlock, 
     SuperSamplerScope superSamplerScope(false);
 
     if (tryCacheSetPrivateBrand(globalObject, codeBlock, baseObject, oldStructure,  brandID, propertyCache) == GiveUpOnCache)
-        repatchSlowPathCall(codeBlock, propertyCache, operationSetPrivateBrandGaveUp);
+        repatchSlowPathCall(propertyCache, PropertyInlineCache::SlowPathMode::GaveUp);
 }
 
 static InlineCacheAction tryCacheInstanceOf(JSGlobalObject* globalObject, CodeBlock* codeBlock, JSValue valueValue, JSValue prototypeValue, PropertyInlineCache& propertyCache, bool wasFound)
@@ -2161,25 +1944,14 @@ static InlineCacheAction tryCacheArrayInByVal(JSGlobalObject* globalObject, Code
     return result.shouldGiveUpNow() ? GiveUpOnCache : RetryCacheLater;
 }
 
-void repatchArrayInByVal(JSGlobalObject* globalObject, CodeBlock* codeBlock, JSValue base, JSValue index, PropertyInlineCache& propertyCache, InByKind kind)
+void repatchArrayInByVal(JSGlobalObject* globalObject, CodeBlock* codeBlock, JSValue base, JSValue index, PropertyInlineCache& propertyCache, InByKind)
 {
     switch (tryCacheArrayInByVal(globalObject, codeBlock, base, index, propertyCache)) {
-    case PromoteToMegamorphic: {
-        switch (kind) {
-        case InByKind::ById:
-            repatchSlowPathCall(codeBlock, propertyCache, operationInByIdMegamorphic);
-            break;
-        case InByKind::ByVal:
-            repatchSlowPathCall(codeBlock, propertyCache, operationInByValMegamorphic);
-            break;
-        default:
-            RELEASE_ASSERT_NOT_REACHED();
-            break;
-        }
+    case PromoteToMegamorphic:
+        repatchSlowPathCall(propertyCache, PropertyInlineCache::SlowPathMode::Megamorphic);
         break;
-    }
     case GiveUpOnCache:
-        repatchSlowPathCall(codeBlock, propertyCache, appropriateInByGaveUpFunction(kind));
+        repatchSlowPathCall(propertyCache, PropertyInlineCache::SlowPathMode::GaveUp);
         break;
     case RetryCacheLater:
     case AttemptToCache:
@@ -2193,7 +1965,7 @@ void repatchInstanceOf(
 {
     SuperSamplerScope superSamplerScope(false);
     if (tryCacheInstanceOf(globalObject, codeBlock, valueValue, prototypeValue, propertyCache, wasFound) == GiveUpOnCache)
-        repatchSlowPathCall(codeBlock, propertyCache, operationInstanceOfGaveUp);
+        repatchSlowPathCall(propertyCache, PropertyInlineCache::SlowPathMode::GaveUp);
 }
 
 void linkDirectCall(DirectCallLinkInfo& callLinkInfo, CodeBlock* calleeCodeBlock, CodePtr<JSEntryPtrTag> codePtr)
@@ -2204,104 +1976,51 @@ void linkDirectCall(DirectCallLinkInfo& callLinkInfo, CodeBlock* calleeCodeBlock
         calleeCodeBlock->linkIncomingCall(callLinkInfo.owner(), &callLinkInfo);
 }
 
-void resetGetBy(CodeBlock* codeBlock, PropertyInlineCache& propertyCache, GetByKind kind)
+void resetGetBy(CodeBlock* codeBlock, PropertyInlineCache& propertyCache, GetByKind)
 {
-    repatchSlowPathCall(codeBlock, propertyCache, appropriateGetByOptimizeFunction(kind));
+    repatchSlowPathCall(propertyCache, PropertyInlineCache::SlowPathMode::Optimize);
     propertyCache.resetStubAsJumpInAccess(codeBlock);
 }
 
-void resetPutBy(CodeBlock* codeBlock, PropertyInlineCache& propertyCache, PutByKind kind)
+void resetPutBy(CodeBlock* codeBlock, PropertyInlineCache& propertyCache, PutByKind)
 {
-    CodePtr<CFunctionPtrTag> optimizedFunction;
-    switch (kind) {
-    case PutByKind::ByIdStrict:
-        optimizedFunction = operationPutByIdStrictOptimize;
-        break;
-    case PutByKind::ByIdSloppy:
-        optimizedFunction = operationPutByIdSloppyOptimize;
-        break;
-    case PutByKind::ByIdDirectStrict:
-        optimizedFunction = operationPutByIdDirectStrictOptimize;
-        break;
-    case PutByKind::ByIdDirectSloppy:
-        optimizedFunction = operationPutByIdDirectSloppyOptimize;
-        break;
-    case PutByKind::DefinePrivateNameById:
-        optimizedFunction = operationPutByIdDefinePrivateFieldStrictOptimize;
-        break;
-    case PutByKind::SetPrivateNameById:
-        optimizedFunction = operationPutByIdSetPrivateFieldStrictOptimize;
-        break;
-    case PutByKind::ByValStrict:
-        optimizedFunction = operationPutByValStrictOptimize;
-        break;
-    case PutByKind::ByValSloppy:
-        optimizedFunction = operationPutByValSloppyOptimize;
-        break;
-    case PutByKind::ByValDirectStrict:
-        optimizedFunction = operationDirectPutByValStrictOptimize;
-        break;
-    case PutByKind::ByValDirectSloppy:
-        optimizedFunction = operationDirectPutByValSloppyOptimize;
-        break;
-    case PutByKind::DefinePrivateNameByVal:
-        optimizedFunction = operationPutByValDefinePrivateFieldOptimize;
-        break;
-    case PutByKind::SetPrivateNameByVal:
-        optimizedFunction = operationPutByValSetPrivateFieldOptimize;
-        break;
-    }
-
-    repatchSlowPathCall(codeBlock, propertyCache, optimizedFunction);
+    repatchSlowPathCall(propertyCache, PropertyInlineCache::SlowPathMode::Optimize);
     propertyCache.resetStubAsJumpInAccess(codeBlock);
 }
 
-void resetDelBy(CodeBlock* codeBlock, PropertyInlineCache& propertyCache, DelByKind kind)
+void resetDelBy(CodeBlock* codeBlock, PropertyInlineCache& propertyCache, DelByKind)
 {
-    switch (kind) {
-    case DelByKind::ByIdStrict:
-        repatchSlowPathCall(codeBlock, propertyCache, operationDeleteByIdStrictOptimize);
-        break;
-    case DelByKind::ByIdSloppy:
-        repatchSlowPathCall(codeBlock, propertyCache, operationDeleteByIdSloppyOptimize);
-        break;
-    case DelByKind::ByValStrict:
-        repatchSlowPathCall(codeBlock, propertyCache, operationDeleteByValStrictOptimize);
-        break;
-    case DelByKind::ByValSloppy:
-        repatchSlowPathCall(codeBlock, propertyCache, operationDeleteByValSloppyOptimize);
-        break;
-    }
+    repatchSlowPathCall(propertyCache, PropertyInlineCache::SlowPathMode::Optimize);
     propertyCache.resetStubAsJumpInAccess(codeBlock);
 }
 
-void resetInBy(CodeBlock* codeBlock, PropertyInlineCache& propertyCache, InByKind kind)
+void resetInBy(CodeBlock* codeBlock, PropertyInlineCache& propertyCache, InByKind)
 {
-    repatchSlowPathCall(codeBlock, propertyCache, appropriateInByOptimizeFunction(kind));
+    repatchSlowPathCall(propertyCache, PropertyInlineCache::SlowPathMode::Optimize);
     propertyCache.resetStubAsJumpInAccess(codeBlock);
 }
 
 void resetHasPrivateBrand(CodeBlock* codeBlock, PropertyInlineCache& propertyCache)
 {
-    repatchSlowPathCall(codeBlock, propertyCache, operationHasPrivateBrandOptimize);
+    repatchSlowPathCall(propertyCache, PropertyInlineCache::SlowPathMode::Optimize);
     propertyCache.resetStubAsJumpInAccess(codeBlock);
 }
 
 void resetInstanceOf(CodeBlock* codeBlock, PropertyInlineCache& propertyCache)
 {
-    repatchSlowPathCall(codeBlock, propertyCache, operationInstanceOfOptimize);
+    repatchSlowPathCall(propertyCache, PropertyInlineCache::SlowPathMode::Optimize);
     propertyCache.resetStubAsJumpInAccess(codeBlock);
 }
 
 void resetCheckPrivateBrand(CodeBlock* codeBlock, PropertyInlineCache& propertyCache)
 {
-    repatchSlowPathCall(codeBlock, propertyCache, operationCheckPrivateBrandOptimize);
+    repatchSlowPathCall(propertyCache, PropertyInlineCache::SlowPathMode::Optimize);
     propertyCache.resetStubAsJumpInAccess(codeBlock);
 }
 
 void resetSetPrivateBrand(CodeBlock* codeBlock, PropertyInlineCache& propertyCache)
 {
-    repatchSlowPathCall(codeBlock, propertyCache, operationSetPrivateBrandOptimize);
+    repatchSlowPathCall(propertyCache, PropertyInlineCache::SlowPathMode::Optimize);
     propertyCache.resetStubAsJumpInAccess(codeBlock);
 }
 
