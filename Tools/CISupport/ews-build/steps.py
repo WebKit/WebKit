@@ -4826,7 +4826,6 @@ class RunWebKitTestsInStressMode(RunWebKitTests):
     ENABLE_ADDITIONAL_ARGUMENTS = False
     STRESS_MODE = True
     FAILURE_MSG_IN_STRESS_MODE = 'Found test failures in stress mode'
-    BLOCK_PULL_REQUEST_ON_FAILURE = True
 
     def __init__(self, num_iterations=100, layout_test_class=RunWebKitTests):
         self.num_iterations = num_iterations
@@ -4887,16 +4886,14 @@ class RunWebKitTestsInStressMode(RunWebKitTests):
             self.descriptionDone = message
             self.build.results = SUCCESS
             self.setProperty('build_summary', message)
-            self.setProperty('stress_mode_passed', True)
         else:
             self.setProperty('build_summary', self.FAILURE_MSG_IN_STRESS_MODE)
             steps_to_add += [
                 ArchiveTestResults(),
                 UploadTestResults(identifier=self.suffix),
                 ExtractTestResults(identifier=self.suffix),
+                BlockPullRequest(),
             ]
-            if self.BLOCK_PULL_REQUEST_ON_FAILURE:
-                steps_to_add.append(BlockPullRequest())
         self.build.addStepsAfterCurrentStep(steps_to_add)
         return rc
 
@@ -4908,32 +4905,6 @@ class RunWebKitTestsInStressGuardmallocMode(RunWebKitTestsInStressMode):
     name = 'run-layout-tests-in-guard-malloc-stress-mode'
     suffix = 'guard-malloc'
     ENABLE_GUARD_MALLOC = True
-
-
-class RunWebKitTestsInSiteIsolationMode(RunWebKitTestsInStressMode):
-    name = 'run-layout-tests-in-site-isolation'
-    suffix = 'site-isolation'
-    FAILURE_MSG_IN_STRESS_MODE = 'Found test failures in site isolation mode'
-    BLOCK_PULL_REQUEST_ON_FAILURE = False
-
-    def __init__(self, layout_test_class=RunWebKitTests):
-        self.layout_test_class = layout_test_class
-        RunWebKitTests.__init__(self)
-
-    def setLayoutTestCommand(self):
-        if self.layout_test_class == RunWebKit1Tests:
-            self.layout_test_driver = 'DumpRenderTree'
-        else:
-            self.layout_test_driver = 'WebKitTestRunner'
-        RunWebKitTests.setLayoutTestCommand(self)
-
-        self.command += ['--site-isolation']
-        modified_tests = self.getProperty('modified_tests')
-        if modified_tests:
-            self.command += modified_tests
-
-    def doStepIf(self, step):
-        return self.getProperty('modified_tests', False) and self.getProperty('stress_mode_passed', False)
 
 
 class ReRunWebKitTests(RunWebKitTests):
