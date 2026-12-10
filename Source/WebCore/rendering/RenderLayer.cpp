@@ -3644,8 +3644,12 @@ void RenderLayer::paintLayer(GraphicsContext& context, const LayerPaintingInfo& 
         auto localPaintingInfo = paintingInfo;
         // FIXME: Using an infinite dirty rect works around the DisplayList partial-repaint problem for now.
         localPaintingInfo.paintDirtyRect = LayoutRect::infiniteRect();
-        localPaintingInfo.paintBehavior.add(PaintBehavior::RecordCanvasDrawable);
+        localPaintingInfo.paintBehavior.add({ PaintBehavior::RecordCanvasDrawable, PaintBehavior::DontShowVisitedLinks });
+        Ref frameView = renderer().view().frameView();
+        auto oldBehavior = frameView->paintBehavior();
+        frameView->setPaintBehavior(oldBehavior | PaintBehavior::DontShowVisitedLinks);
         paintLayerWithEffects(*recorder, localPaintingInfo, paintFlags);
+        frameView->setPaintBehavior(oldBehavior);
         return;
     }
 
