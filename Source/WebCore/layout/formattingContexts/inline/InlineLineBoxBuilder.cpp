@@ -157,44 +157,6 @@ NODELETE static bool isLineFitEdgeLeading(const InlineLevelBox& inlineBox)
     return inlineBox.lineFitEdge().isLeading();
 }
 
-static InlineLayoutUnit alignmentBaselineOffset(const InlineLevelBox& inlineLevelBox, const InlineLevelBox& parentInlineBox, FontBaseline lineBaselineType)
-{
-    // https://drafts.csswg.org/css-inline-3/#alignment-baseline-property
-    // The box's alignment baseline lines up with the same baseline of its parent, instead of the line's baseline.
-    auto alignmentBaseline = inlineLevelBox.alignmentBaseline();
-    if (alignmentBaseline == AlignmentBaseline::Baseline)
-        return { };
-    // The 'vertical-align' values that pick a baseline of their own (e.g. middle) or align with the line box (top and bottom) win.
-    auto& verticalAlign = inlineLevelBox.verticalAlign();
-    auto isBaselineRelative = WTF::holdsAlternative<CSS::Keyword::Baseline>(verticalAlign)
-        || WTF::holdsAlternative<CSS::Keyword::Sub>(verticalAlign)
-        || WTF::holdsAlternative<CSS::Keyword::Super>(verticalAlign)
-        || WTF::holdsAlternative<InlineLayoutUnit>(verticalAlign);
-    if (!isBaselineRelative)
-        return { };
-
-    if (alignmentBaseline == AlignmentBaseline::Middle) {
-        // Center the box on its parent's x-middle baseline the way 'vertical-align: middle' does, instead of lining up the two
-        // x-middle baselines as the spec now says, which would move text once 'vertical-align' becomes the shorthand.
-        // https://github.com/w3c/csswg-drafts/issues/13951
-        auto parentXHeight = parentInlineBox.primarymetricsOfPrimaryFont().xHeight().value_or(0.f);
-        return parentXHeight / 2 - (inlineLevelBox.ascent() - inlineLevelBox.descent()) / 2;
-    }
-
-    auto offsetFromLineBaseline = [&](const InlineLevelBox& box) -> InlineLayoutUnit {
-        if (box.isAtomicInlineBox())
-            return box.ascent() - BaselineAlignment::synthesizedBaselineOffsetFromLineOverEdge(alignmentBaseline, box.ascent() + box.descent());
-        auto& fontMetrics = box.primarymetricsOfPrimaryFont();
-        auto offset = BaselineAlignment::baselineOffsetFromAlphabeticBaseline(alignmentBaseline, fontMetrics);
-        if (lineBaselineType == FontBaseline::Ideographic) {
-            // Vertical lines are aligned on the central baseline, which sits this much above the alphabetic one.
-            offset -= fontMetrics.ascent(FontBaseline::Alphabetic) - fontMetrics.ascent(FontBaseline::Ideographic);
-        }
-        return offset;
-    };
-    return offsetFromLineBaseline(parentInlineBox) - offsetFromLineBaseline(inlineLevelBox);
-}
-
 static InlineLevelBox::AscentAndDescent layoutBoundsWithEdgeAdjustmentForInlineBox(const InlineLevelBox& inlineBox, const FontMetrics& fontMetrics, FontBaseline fontBaseline)
 {
     ASSERT(inlineBox.isInlineBox());
@@ -420,7 +382,6 @@ void LineBoxBuilder::setVerticalPropertiesForInlineLevelBox(const LineBox& lineB
         // With text-box-trim, the inline box top is not always where the content starts.
         auto fontMetricBasedAscent = primaryFontMetricsForInlineBox(inlineLevelBox, lineBox.baselineType()).ascent;
         inlineLevelBox.setInlineBoxContentOffsetForTextBoxTrim(fontMetricBasedAscent - ascentAndDescent.ascent);
-        setAlignmentBaselineOffsetIfApplicable(lineBox, inlineLevelBox);
         return;
     }
     if (inlineLevelBox.isLineBreakBox()) {
@@ -455,22 +416,9 @@ void LineBoxBuilder::setVerticalPropertiesForInlineLevelBox(const LineBox& lineB
             return synthesizedBaseline;
         }();
         setVerticalProperties({ ascent, marginBoxHeight - ascent });
-        setAlignmentBaselineOffsetIfApplicable(lineBox, inlineLevelBox);
         return;
     }
     ASSERT_NOT_REACHED();
-}
-
-void LineBoxBuilder::setAlignmentBaselineOffsetIfApplicable(const LineBox& lineBox, InlineLevelBox& inlineLevelBox) const
-{
-    if (!layoutState().shouldUseAlignmentBaseline() || inlineLevelBox.isRootInlineBox() || inlineLevelBox.alignmentBaseline() == AlignmentBaseline::Baseline)
-        return;
-    if (inlineLevelBox.isAtomicInlineBox()) {
-        // FIXME: Atomic inline boxes with baselines of their own (e.g. inline-blocks with text) should align them too.
-        if (!formattingContext().geometryForBox(inlineLevelBox.layoutBox()).hasSynthesizedBaseline())
-            return;
-    }
-    inlineLevelBox.setAlignmentBaselineOffset(alignmentBaselineOffset(inlineLevelBox, lineBox.parentInlineBox(inlineLevelBox), lineBox.baselineType()));
 }
 
 void LineBoxBuilder::constructInlineLevelBoxes(LineBox& lineBox)
@@ -786,8 +734,6 @@ void LineBoxBuilder::adjustIdeographicBaselineIfApplicable(LineBox& lineBox)
         }
         if (!keepsIntegrationBaseline(inlineLevelBox))
             adjustLayoutBoundsWithIdeographicBaseline(inlineLevelBox);
-        // The line now sits on the central baseline, and the box's ascent may have moved too.
-        setAlignmentBaselineOffsetIfApplicable(lineBox, inlineLevelBox);
     }
 }
 
@@ -883,7 +829,7 @@ InlineLayoutUnit LineBoxBuilder::applyTextBoxTrimOnLineBoxIfNeeded(InlineLayoutU
             // When trimming makes the line box move up, bottom aligned boxes has to follow the root inline box.
             // All other boxes can keep their vertical positions relative to the line box top.
             for (auto& inlineLevelBox : lineBox.nonRootInlineLevelBoxes()) {
-                if (!WTF::holdsAlternative<CSS::Keyword::Bottom>(inlineLevelBox.verticalAlign()))
+                if (!inlineLevelBox.baselineShift().isBottom())
                     continue;
                 inlineLevelBox.setLogicalTop(inlineLevelBox.logicalTop() - needToTrimThisMuch);
             }

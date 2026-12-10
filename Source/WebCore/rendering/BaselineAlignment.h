@@ -123,6 +123,7 @@ template<typename SizeType> SizeType BaselineAlignment::synthesizedBaselineOffse
         return { };
     case AlignmentBaseline::Middle:
     case AlignmentBaseline::Central:
+    case AlignmentBaseline::WebkitBaselineMiddle:
     case AlignmentBaseline::Mathematical:
         return boxSize / 2;
     case AlignmentBaseline::Baseline:
