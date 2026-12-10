@@ -23,43 +23,68 @@ function test() {
 
     suite.addTestCase({
         name: "SiteIsolation.Animation.TrackingCanceled.EffectRemoved",
-        description: "Replacing the effect of a tracked CSS animation should report it as canceled although a frame target's agent, not the page target's, is the one that has the Animation domain enabled.",
+        description: "Replacing the effect of a tracked CSS animation should report it as canceled once, from the main frame's target, and the page target's tracking should report nothing.",
         async test() {
             // WI.timelineManager drops these events unless a timeline recording is active, so take them at that seam as tracking.html does.
             let updates = [];
             let updateWaiters = [];
+            let startedTargets = new Set;
+            let startWaiters = [];
 
-            let didTrackingStart = new Promise((resolve) => {
-                WI.timelineManager.animationTrackingStarted = resolve;
-            });
+            WI.timelineManager.animationTrackingStarted = (target) => {
+                startedTargets.add(target);
+                for (let waiter of startWaiters)
+                    waiter();
+            };
             WI.timelineManager.animationTrackingUpdated = (target, timestamp, event) => {
-                updates.push(event);
+                updates.push({target, event});
                 for (let waiter of updateWaiters)
                     waiter();
             };
             WI.timelineManager.animationTrackingCompleted = () => { };
 
-            async function awaitUpdateWithState(animationState) {
-                while (!updates.some((event) => event.animationState === animationState))
+            async function awaitTrackingStarted(target) {
+                while (!startedTargets.has(target))
+                    await new Promise((resolve) => startWaiters.push(resolve));
+            }
+
+            function updatesFrom(target, animationState) {
+                return updates.filter((update) => update.target === target && (!animationState || update.event.animationState === animationState));
+            }
+
+            async function awaitUpdateWithState(target, animationState) {
+                while (!updatesFrom(target, animationState).length)
                     await new Promise((resolve) => updateWaiters.push(resolve));
-                return updates.find((event) => event.animationState === animationState);
+                return updatesFrom(target, animationState)[0].event;
+            }
+
+            async function roundTrip(target) {
+                await target.RuntimeAgent.evaluate("0");
+                await target.RuntimeAgent.evaluate("0");
             }
 
             try {
-                InspectorTest.expectThat(InspectorTest.mainFrameTarget.hasDomain("Animation"), "The main frame's target should have the Animation domain.");
-                InspectorTest.expectEqual(InspectorTest.mainFrameTarget.type, WI.TargetType.Frame, "The main frame's target should have Frame type.");
+                let mainFrameTarget = InspectorTest.mainFrameTarget;
+                InspectorTest.expectEqual(mainFrameTarget.type, WI.TargetType.Frame, "The main frame's target should have Frame type.");
 
+                // Also track on the page target, so that an update from it would show up.
+                mainFrameTarget.AnimationAgent.startTracking();
                 WI.pageTarget.AnimationAgent.startTracking();
-                await didTrackingStart;
+                await Promise.all([awaitTrackingStarted(mainFrameTarget), awaitTrackingStarted(WI.pageTarget)]);
 
                 await InspectorTest.evaluateInPage("startCSSAnimation()");
-                let activeEvent = await awaitUpdateWithState("active");
+                let activeEvent = await awaitUpdateWithState(mainFrameTarget, "active");
                 InspectorTest.expectEqual(activeEvent.animationName, "test", "The first update should name the CSS animation.");
 
                 await InspectorTest.evaluateInPage("removeEffectOfCSSAnimation()");
-                let canceledEvent = await awaitUpdateWithState("canceled");
+                let canceledEvent = await awaitUpdateWithState(mainFrameTarget, "canceled");
                 InspectorTest.expectEqual(canceledEvent.trackingAnimationId, activeEvent.trackingAnimationId, "The canceled update should be for the animation that was active.");
 
+                await Promise.all([roundTrip(mainFrameTarget), roundTrip(WI.pageTarget)]);
+                InspectorTest.expectEqual(updatesFrom(mainFrameTarget, "canceled").length, 1, "The main frame's target should report \"canceled\" once.");
+                InspectorTest.expectEqual(updatesFrom(WI.pageTarget).length, 0, "The page target should report no updates.");
+
+                mainFrameTarget.AnimationAgent.stopTracking();
                 WI.pageTarget.AnimationAgent.stopTracking();
             } finally {
                 delete WI.timelineManager.animationTrackingStarted;
@@ -74,5 +99,5 @@ function test() {
 </script>
 
 <body onload="runTest()">
-    <p>Test that the page target's tracking agent still learns that a CSS animation's effect was replaced when the Animation domain is enabled on frame targets.</p>
+    <p>Test that, under Site Isolation, the main frame's target reports once that a CSS animation's effect was replaced, and the page target's tracking reports nothing.</p>
 </body>

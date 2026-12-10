@@ -136,6 +136,18 @@ function test()
 {
     let suite = InspectorTest.createAsyncSuite("Animation.Tracking.Done");
 
+    // Under Site Isolation, the main frame's frame target tracks the main frame's animations, and its node IDs are
+    // only sent once the frontend has that target's document, which the frontend requests when the target is added.
+    async function requestDocument(target) {
+        if (!(target instanceof WI.FrameTarget))
+            return WI.domManager.requestDocument();
+
+        while (!WI.domManager.frameTargetDocumentForTarget(target))
+            await WI.domManager.awaitEvent(WI.DOMManager.Event.FrameDocumentAvailable);
+        return WI.domManager.frameTargetDocumentForTarget(target);
+    }
+
+    let target = null;
     let records = [];
     let recordForTrackingAnimationId = new Map;
 
@@ -151,9 +163,10 @@ function test()
         InspectorTest.expectEqual(states.at(-1), state, `#${elementId} should report "${state}" last.`);
     }
 
+    // Updates are sent by the tracking target, so wait on that same target.
     async function roundTrip() {
-        await InspectorTest.evaluateInPage(`0`);
-        await InspectorTest.evaluateInPage(`0`);
+        await target.RuntimeAgent.evaluate("0");
+        await target.RuntimeAgent.evaluate("0");
     }
 
     async function runUntilEnded(expression) {
@@ -168,15 +181,18 @@ function test()
         name: "Animation.Tracking.Done.Start",
         description: "Start tracking animations.",
         async test() {
-            await WI.domManager.requestDocument();
+            target = InspectorTest.mainFrameTarget;
+            await requestDocument(target);
 
             WI.timelineManager.animationTrackingStarted = () => {};
             WI.timelineManager.animationTrackingCompleted = () => {};
-            WI.timelineManager.animationTrackingUpdated = (target, timestamp, event) => {
+            WI.timelineManager.animationTrackingUpdated = (updateTarget, timestamp, event) => {
+                InspectorTest.assert(updateTarget === target, "Updates should come from the target that is tracking.");
+
                 let record = recordForTrackingAnimationId.get(event.trackingAnimationId);
                 if (!record) {
                     record = {
-                        elementId: WI.domManager.nodeForId(event.nodeId)?.getAttribute("id") ?? null,
+                        elementId: WI.domManager.nodeForIdInTarget(event.nodeId, updateTarget)?.getAttribute("id") ?? null,
                         name: event.animationName ?? event.transitionProperty ?? null,
                         states: [],
                     };
@@ -186,7 +202,7 @@ function test()
                 record.states.push(event.animationState);
             };
 
-            await WI.assumingMainTarget().AnimationAgent.startTracking();
+            await target.AnimationAgent.startTracking();
         },
     });
 
@@ -280,12 +296,12 @@ function test()
         description: "A CSS animation that is canceled before it is applied while tracking should report \"canceled\".",
         async test() {
             // A paused animation is not applied again, so start tracking after it was applied.
-            await WI.assumingMainTarget().AnimationAgent.stopTracking();
+            await target.AnimationAgent.stopTracking();
             await Promise.all([
                 InspectorTest.awaitEvent("PausedAnimationReady"),
                 InspectorTest.evaluateInPage(`startPausedAnimation()`),
             ]);
-            await WI.assumingMainTarget().AnimationAgent.startTracking();
+            await target.AnimationAgent.startTracking();
 
             await Promise.all([
                 InspectorTest.awaitEvent("AnimationFrame"),
@@ -305,7 +321,7 @@ function test()
         name: "Animation.Tracking.Done.Stop",
         description: "Stop tracking animations.",
         async test() {
-            await WI.assumingMainTarget().AnimationAgent.stopTracking();
+            await target.AnimationAgent.stopTracking();
 
             delete WI.timelineManager.animationTrackingStarted;
             delete WI.timelineManager.animationTrackingCompleted;

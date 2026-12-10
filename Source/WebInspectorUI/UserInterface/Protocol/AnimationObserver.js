@@ -53,9 +53,6 @@ WI.AnimationObserver = class AnimationObserver extends InspectorBackend.Dispatch
         WI.animationManager.animationDestroyed(this._target, animationId);
     }
 
-    // FIXME: <https://webkit.org/b/330057> `TimelineManager.animationTrackingUpdated` resolves nodes with
-    // `WI.domManager.nodeForId()`, because tracking is page-only and needs the frame-target work before it can be per-target.
-
     trackingStart(timestamp)
     {
         WI.timelineManager.animationTrackingStarted(this._target, timestamp);

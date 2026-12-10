@@ -1,0 +1,18 @@
+Test that under Site Isolation, an auto-capture started by a reload records the CSS animations of the main frame and a cross-origin iframe once each, from their frame targets.
+
+
+
+== Running test suite: SiteIsolation.Timeline.AutoCaptureWithCSSAnimations
+-- Running test case: SiteIsolation.Timeline.AutoCaptureWithCSSAnimations.Reload
+PASS: The reload started an auto-capture.
+PASS: Should find the cross-origin iframe target.
+PASS: The main frame target started Animation.
+PASS: Recorded a CSS animation from the main frame target.
+PASS: The cross-origin iframe target started Animation.
+PASS: Recorded a CSS animation from the cross-origin iframe target.
+PASS: Capturing stopped.
+PASS: The main frame target should send one record.
+PASS: The cross-origin iframe target should send one record.
+PASS: The page target should send no record.
+PASS: The page target should send no tracking updates.
+

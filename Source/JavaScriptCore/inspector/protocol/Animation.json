@@ -113,7 +113,7 @@
         },
         {
             "name": "startTracking",
-            "description": "Start tracking animations. This will produce a `trackingStart` event."
+            "description": "Start tracking animations. This will produce a `trackingStart` event. When Site Isolation is enabled, a page target's tracking produces no `trackingUpdate` events, and each frame target tracks the animations in its own frame."
         },
         {
             "name": "stopTracking",
@@ -166,7 +166,7 @@
         },
         {
             "name": "trackingUpdate",
-            "description": "Fired for each phase of Web Animation.",
+            "description": "Fired for each phase of Web Animation. When Site Isolation is enabled, only frame targets fire this event, each for the animations in its own frame.",
             "parameters": [
                 { "name": "timestamp", "type": "number" },
                 { "name": "event", "$ref": "TrackingUpdate" }

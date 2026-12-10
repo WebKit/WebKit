@@ -977,8 +977,10 @@ WI.TimelineManager = class TimelineManager extends WI.Object
                 return;
             }
 
-            let domNode = WI.domManager.nodeForId(event.nodeId);
-            console.assert(domNode);
+            details.target = target;
+
+            // A frame target sends no node until the frontend has requested the frame's document.
+            let domNode = event.nodeId ? WI.domManager.nodeForIdInTarget(event.nodeId, target) : null;
 
             record = new WI.MediaTimelineRecord(eventType, domNode, details);
             this._addRecord(record);

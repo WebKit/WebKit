@@ -21,16 +21,24 @@ window.waitForExpressionInTarget = async function waitForExpressionInTarget(targ
 
 // Evaluate document.location.href in each frame target and return a Map of {url => target}.
 // Useful for identifying which frame target corresponds to a particular nested frame.
+// Targets destroyed before they answer are left out: a frame that is being added can replace its first target,
+// for example when a cross-origin iframe moves to another process.
 window.fetchDocumentURLsForTargets = async function fetchDocumentURLsForTargets(targets) {
     let entries = await Promise.all(targets.map(async function (target) {
-        let { result } = await target.RuntimeAgent.evaluate.invoke({
-            expression: "document.location.href",
-            objectGroup: "test",
-            returnByValue: true,
-        });
-        return [result.value, target];
+        try {
+            let { result } = await target.RuntimeAgent.evaluate.invoke({
+                expression: "document.location.href",
+                objectGroup: "test",
+                returnByValue: true,
+            });
+            return [result.value, target];
+        } catch (e) {
+            if (!target.isDestroyed)
+                throw e;
+            return null;
+        }
     }));
-    return new Map(entries);
+    return new Map(entries.filter(Boolean));
 };
 
 // Find the frame target whose document URL contains `substring`. Useful for

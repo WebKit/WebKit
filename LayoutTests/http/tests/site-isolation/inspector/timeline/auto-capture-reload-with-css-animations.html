@@ -1,0 +1,85 @@
+<!DOCTYPE html><!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<meta charset="utf-8">
+<script src="../../../inspector/resources/inspector-test.js"></script>
+<script src="../debugger/resources/site-isolation-debugger-test-utilities.js"></script>
+<script src="resources/frame-timeline-test-utilities.js"></script>
+<script src="resources/media-events.js"></script>
+<script>
+function test() {
+    let suite = InspectorTest.createAsyncSuite("SiteIsolation.Timeline.AutoCaptureWithCSSAnimations");
+
+    suite.addTestCase({
+        name: "SiteIsolation.Timeline.AutoCaptureWithCSSAnimations.Reload",
+        description: "An auto-capture started by a reload should record the CSS animations that start while the main frame and a cross-origin iframe load once each, from their frame targets, and nothing from the page target.",
+        async test() {
+            FrameTimelineTest.enableTimelineTypes([WI.TimelineRecord.Type.Media]);
+            WI.timelineManager.autoCaptureOnPageLoad = true;
+
+            // Otherwise the auto-capture can stop on its own while the test waits for records.
+            WI.settings.timelinesAutoStop.value = false;
+
+            let updateCountForTarget = new Map;
+            let originalAnimationTrackingUpdated = WI.timelineManager.animationTrackingUpdated;
+            WI.timelineManager.animationTrackingUpdated = function(target, ...rest) {
+                updateCountForTarget.set(target, (updateCountForTarget.get(target) || 0) + 1);
+                return originalAnimationTrackingUpdated.call(this, target, ...rest);
+            };
+
+            FrameTimelineTest.clearTrackingEvents();
+
+            let activePromise = FrameTimelineTest.awaitCapturingState(WI.TimelineManager.CapturingState.Active);
+            await Promise.all([
+                InspectorTest.awaitEvent(FrontendTestHarness.Event.TestPageDidLoad),
+                activePromise,
+                InspectorTest.reloadPage(),
+            ]);
+            InspectorTest.pass("The reload started an auto-capture.");
+
+            let recording = WI.timelineManager.activeRecording;
+            let mainFrameTarget = await InspectorTest.awaitMainFrameTarget();
+            let iframeTarget = await waitForFrameTargetForURLContaining("media-frame.html");
+            InspectorTest.expectNotNull(iframeTarget, "Should find the cross-origin iframe target.");
+
+            for (let [target, description] of [[mainFrameTarget, "main frame target"], [iframeTarget, "cross-origin iframe target"]]) {
+                await FrameTimelineTest.awaitTrackingEvent("capturingStarted", target, "Animation");
+                InspectorTest.pass(`The ${description} started Animation.`);
+
+                await FrameTimelineTest.awaitMediaRecord(target);
+                InspectorTest.pass(`Recorded a CSS animation from the ${description}.`);
+            }
+
+            // The page target's tracking is started by the backend in an auto-capture, so wait for its updates too.
+            await Promise.all([mainFrameTarget, iframeTarget, WI.pageTarget].map(async (target) => {
+                await target.RuntimeAgent.evaluate("0");
+                await target.RuntimeAgent.evaluate("0");
+            }));
+
+            await FrameTimelineTest.stopCapturing();
+            InspectorTest.pass("Capturing stopped.");
+
+            // The records may have no node, because the updates can arrive before the frontend has the new documents.
+            let records = recording.timelines.get(WI.TimelineRecord.Type.Media).records;
+            InspectorTest.expectEqual(records.filter((record) => record.target === mainFrameTarget).length, 1, "The main frame target should send one record.");
+            InspectorTest.expectEqual(records.filter((record) => record.target === iframeTarget).length, 1, "The cross-origin iframe target should send one record.");
+            InspectorTest.expectEqual(records.filter((record) => record.target === WI.pageTarget).length, 0, "The page target should send no record.");
+            InspectorTest.expectEqual(updateCountForTarget.get(WI.pageTarget) || 0, 0, "The page target should send no tracking updates.");
+
+            WI.timelineManager.animationTrackingUpdated = originalAnimationTrackingUpdated;
+            WI.timelineManager.autoCaptureOnPageLoad = false;
+            WI.settings.timelinesAutoStop.reset();
+        }
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+
+<body onload="runTest()">
+<p>Test that under Site Isolation, an auto-capture started by a reload records the CSS animations of the main frame and a cross-origin iframe once each, from their frame targets.</p>
+<script>
+// Only animate after the reload, so that the document being replaced has no animation that the capture could record.
+if (performance.getEntriesByType("navigation")[0]?.type === "reload")
+    startCSSAnimation("main-frame-animation");
+</script>
+<iframe src="http://localhost:8000/site-isolation/inspector/timeline/resources/media-frame.html?animate-at-load"></iframe>
+</body>

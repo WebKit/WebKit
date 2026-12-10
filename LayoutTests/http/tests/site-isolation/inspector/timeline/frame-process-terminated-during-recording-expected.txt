@@ -16,6 +16,7 @@ PASS: Both frame targets started tracking.
 PASS: Capturing stopped.
 PASS: The frame target of the terminated process was removed.
 PASS: The frame target of the terminated process should not have reported that it stopped.
+PASS: The frame target of the terminated process should not have reported that Animation stopped.
 
 -- Running test case: SiteIsolation.Timeline.FrameProcessTerminatedDuringRecording.PausedProvisionalTarget
 PASS: Should find the cross-origin iframe target.

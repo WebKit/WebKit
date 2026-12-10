@@ -25,10 +25,11 @@
 
 WI.MediaTimelineRecord = class MediaTimelineRecord extends WI.TimelineRecord
 {
-    constructor(eventType, domNodeOrInfo, {trackingAnimationId, animationName, transitionProperty} = {})
+    constructor(eventType, domNodeOrInfo, {trackingAnimationId, animationName, transitionProperty, target} = {})
     {
         console.assert(Object.values(MediaTimelineRecord.EventType).includes(eventType));
-        console.assert(domNodeOrInfo instanceof WI.DOMNode || (!isEmptyObject(domNodeOrInfo) && domNodeOrInfo.displayName && domNodeOrInfo.cssPath));
+        console.assert(!domNodeOrInfo || domNodeOrInfo instanceof WI.DOMNode || (!isEmptyObject(domNodeOrInfo) && domNodeOrInfo.displayName && domNodeOrInfo.cssPath), domNodeOrInfo);
+        console.assert(!target || target instanceof WI.Target, target);
 
         super(WI.TimelineRecord.Type.Media);
 
@@ -46,6 +47,9 @@ WI.MediaTimelineRecord = class MediaTimelineRecord extends WI.TimelineRecord
         console.assert(transitionProperty === undefined || typeof transitionProperty === "string");
         this._animationName = animationName || null;
         this._transitionProperty = transitionProperty || null;
+
+        // The target that sent the record. Imported records have no target.
+        this._target = target || null;
 
         this._timestamps = [];
         this._activeStartTime = NaN;
@@ -69,7 +73,7 @@ WI.MediaTimelineRecord = class MediaTimelineRecord extends WI.TimelineRecord
                     domNode = WI.domManager.nodeForId(nodeId);
             } catch { }
         }
-        if (!domNode) {
+        if (!domNode && domNodeCSSPath) {
             domNode = {
                 displayName: domNodeDisplayName,
                 cssPath: domNodeCSSPath,
@@ -139,6 +143,7 @@ WI.MediaTimelineRecord = class MediaTimelineRecord extends WI.TimelineRecord
     get trackingAnimationId() { return this._trackingAnimationId; }
     get timestamps() { return this._timestamps; }
     get activeStartTime() { return this._activeStartTime; }
+    get target() { return this._target; }
 
     get updatesDynamically()
     {
