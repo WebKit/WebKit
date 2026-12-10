@@ -33,7 +33,7 @@ WI.RecordBarTimelineOverviewGraph = class RecordBarTimelineOverviewGraph extends
         this._recordBarGeometries = [];
         this._lastSelectedRecordInLayout = null;
 
-        this.element.addEventListener("click", this._handleRecordBarClick.bind(this));
+        this.element.addEventListener("click", this._handleRecordBarClick.bindWeak(this));
     }
 
     // Public

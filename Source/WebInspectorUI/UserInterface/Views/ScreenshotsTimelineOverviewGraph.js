@@ -33,7 +33,7 @@ WI.ScreenshotsTimelineOverviewGraph = class ScreenshotsTimelineOverviewGraph ext
         super(timelineOverview);
 
         this.element.classList.add("screenshots");
-        this.element.addEventListener("click", this._handleClick.bind(this));
+        this.element.addEventListener("click", this._handleClick.bindWeak(this));
 
         this._screenshotsTimeline = timeline;
 
@@ -73,9 +73,9 @@ WI.ScreenshotsTimelineOverviewGraph = class ScreenshotsTimelineOverviewGraph ext
         for (let record of this._visibleRecords()) {
             let image = this._imageForRecord.getOrInsertComputed(record, () => {
                 let image = new Image;
-                image.addEventListener("load", () => {
+                image.addEventListener("load", bindWeak(function(event) {
                     this.needsLayout();
-                }, {once: true});
+                }, this), {once: true});
                 image.src = record.imageData;
                 return image;
             });
