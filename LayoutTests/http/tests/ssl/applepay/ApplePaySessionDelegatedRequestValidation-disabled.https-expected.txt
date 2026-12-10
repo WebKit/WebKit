@@ -1,0 +1,11 @@
+Test that a delegated request can set onvalidatemerchant after begin() when ApplePayDelegatedWebCheckoutEnabled is off.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS session.begin() did not throw exception.
+PASS validatemerchant event received
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

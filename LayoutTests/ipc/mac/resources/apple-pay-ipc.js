@@ -41,6 +41,7 @@ const paymentRequest = {
     applePayLaterAvailability: {},
     merchantCategoryCode: "",
     isDelegatedRequest: {},
+    usesDelegateValidation: false,
 };
 
 export function sendShowPaymentUI()

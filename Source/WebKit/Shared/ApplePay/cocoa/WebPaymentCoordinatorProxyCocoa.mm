@@ -421,6 +421,24 @@ void WebPaymentCoordinatorProxy::platformSetPaymentRequestUserAgent(PKPaymentReq
 #endif // HAVE(PKPAYMENTREQUEST_USERAGENT)
 }
 
+#if ENABLE(APPLE_PAY_DELEGATED_WEB_CHECKOUT)
+// Used for both regular and disbursement payment requests. Returns false when the request uses
+// delegate validation but PassKit can't use a delegate session. The caller then fails the request,
+// so the page gets a cancel event instead of a payment sheet that waits for merchant validation.
+bool WebPaymentCoordinatorProxy::platformSetUsesDelegateSession(PKPaymentRequest *paymentRequest, const WebCore::ApplePaySessionPaymentRequest& request)
+{
+    if (!request.usesDelegateValidation())
+        return true;
+
+    // FIXME: <rdar://193748128> (Remove delegated web checkout staging code from WebKit)
+    if (![paymentRequest respondsToSelector:@selector(setUsesDelegateSession:)])
+        return false;
+
+    [paymentRequest setUsesDelegateSession:YES];
+    return true;
+}
+#endif
+
 void WebPaymentCoordinatorProxy::platformCompletePaymentSession(WebCore::ApplePayPaymentAuthorizationResult&& result)
 {
     protect(m_authorizationPresenter)->completePaymentSession(WTF::move(result));
@@ -430,6 +448,13 @@ void WebPaymentCoordinatorProxy::platformCompleteMerchantValidation(const WebCor
 {
     protect(m_authorizationPresenter)->completeMerchantValidation(paymentMerchantSession);
 }
+
+#if ENABLE(APPLE_PAY_DELEGATED_WEB_CHECKOUT)
+void WebPaymentCoordinatorProxy::platformCompleteDelegateValidation(const std::optional<String>& delegateSession)
+{
+    protect(m_authorizationPresenter)->completeDelegateValidation(delegateSession);
+}
+#endif
 
 void WebPaymentCoordinatorProxy::platformCompleteShippingMethodSelection(std::optional<WebCore::ApplePayShippingMethodUpdate>&& update)
 {
