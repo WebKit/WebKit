@@ -316,10 +316,10 @@ void WebFrameProxy::bindAccessibilityFrameWithData(std::span<const uint8_t> data
         page->sendToProcessContainingFrame(m_frameID, Messages::WebProcess::BindAccessibilityFrameWithData(m_frameID, data));
 }
 
-void WebFrameProxy::loadURL(const URL& url, const String& referrer)
+void WebFrameProxy::loadURL(const URL& url, const String& referrer, WebCore::AllowFragmentNavigationToCurrentURL allowFragmentNavigationToCurrentURL)
 {
     if (RefPtr page = m_page.get())
-        page->sendToProcessContainingFrame(m_frameID, Messages::WebPage::LoadURLInFrame(url, referrer, m_frameID));
+        page->sendToProcessContainingFrame(m_frameID, Messages::WebPage::LoadURLInFrame(url, referrer, m_frameID, allowFragmentNavigationToCurrentURL));
 }
 
 void WebFrameProxy::loadData(std::span<const uint8_t> data, const String& type, const String& encodingName, const URL& baseURL)

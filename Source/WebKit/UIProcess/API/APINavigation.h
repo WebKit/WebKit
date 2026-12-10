@@ -211,6 +211,9 @@ public:
     const WebCore::PrivateClickMeasurement* privateClickMeasurement() const LIFETIME_BOUND { return m_lastNavigationAction && m_lastNavigationAction->privateClickMeasurement ? &*m_lastNavigationAction->privateClickMeasurement : nullptr; }
     void setClientNavigationActivity(Variant<std::monostate, Ref<WebKit::ProcessThrottler::TimedActivity>, Ref<WebKit::ProcessActivityGroup>>&& activity) { m_clientNavigationActivity = WTF::move(activity); }
     void setIsLoadedWithNavigationShared(bool value) { m_isLoadedWithNavigationShared = value; }
+
+    void setAllowsFragmentNavigationToCurrentURL(bool value) { m_allowsFragmentNavigationToCurrentURL = value; }
+    bool allowsFragmentNavigationToCurrentURL() const { return m_allowsFragmentNavigationToCurrentURL; }
     bool isLoadedWithNavigationShared() const { return m_isLoadedWithNavigationShared; }
 
     // True when goToBackForwardItem actually sent a traversal message to a web process; a per-frame
@@ -306,6 +309,7 @@ private:
     Variant<std::monostate, Ref<WebKit::ProcessThrottler::TimedActivity>, Ref<WebKit::ProcessActivityGroup>> m_clientNavigationActivity;
     bool m_userContentExtensionsEnabled : 1 { true };
     bool m_isLoadedWithNavigationShared : 1 { false };
+    bool m_allowsFragmentNavigationToCurrentURL : 1 { false };
     bool m_backForwardTraversalWasDispatched : 1 { false };
     bool m_backForwardCursorMoveDidArrive : 1 { false };
     bool m_backForwardTraversalDidCommitInAnyFrame : 1 { false };

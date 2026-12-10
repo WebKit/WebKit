@@ -2735,14 +2735,16 @@ bool WebPage::suspendForProcessSwap()
     return true;
 }
 
-void WebPage::loadURLInFrame(URL&& url, const String& referrer, FrameIdentifier frameID)
+void WebPage::loadURLInFrame(URL&& url, const String& referrer, FrameIdentifier frameID, AllowFragmentNavigationToCurrentURL allowFragmentNavigationToCurrentURL)
 {
     RefPtr frame = WebProcess::singleton().webFrame(frameID);
     if (!frame)
         return;
 
     RefPtr coreLocalFrame = frame->coreLocalFrame();
-    coreLocalFrame->loader().load(FrameLoadRequest(*coreLocalFrame, ResourceRequest(URL { url }, referrer)));
+    FrameLoadRequest frameLoadRequest { *coreLocalFrame, ResourceRequest(URL { url }, referrer) };
+    frameLoadRequest.setAllowFragmentNavigationToCurrentURL(allowFragmentNavigationToCurrentURL);
+    coreLocalFrame->loader().load(WTF::move(frameLoadRequest));
 }
 
 void WebPage::loadDataInFrame(std::span<const uint8_t> data, String&& type, String&& encodingName, URL&& baseURL, FrameIdentifier frameID, const AgentClusterAssignment& agentClusterAssignment)
@@ -2892,6 +2894,7 @@ void WebPage::loadRequest(LoadParameters&& loadParameters)
     if (loadParameters.isRequestFromClientOrUserInput)
         frameLoadRequest.setIsRequestFromClientOrUserInput();
     frameLoadRequest.setHasCrossOriginRedirect(loadParameters.hasCrossOriginRedirect);
+    frameLoadRequest.setAllowFragmentNavigationToCurrentURL(loadParameters.allowFragmentNavigationToCurrentURL);
     if (loadParameters.advancedPrivacyProtections)
         frameLoadRequest.setAdvancedPrivacyProtections(*loadParameters.advancedPrivacyProtections);
     if (loadParameters.originalRequest)

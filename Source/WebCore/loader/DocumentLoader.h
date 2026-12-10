@@ -521,6 +521,9 @@ public:
     NODELETE bool hasCrossOriginRedirect() const;
     void setHasCrossOriginRedirect(bool hasCrossOriginRedirect) { m_hasCrossOriginRedirect = hasCrossOriginRedirect; }
 
+    AllowFragmentNavigationToCurrentURL allowFragmentNavigationToCurrentURL() const { return m_allowFragmentNavigationToCurrentURL; }
+    void setAllowFragmentNavigationToCurrentURL(AllowFragmentNavigationToCurrentURL allow) { m_allowFragmentNavigationToCurrentURL = allow; }
+
     bool loadStartedDuringSwipeAnimation() const { return m_loadStartedDuringSwipeAnimation; }
     void setLoadStartedDuringSwipeAnimation() { m_loadStartedDuringSwipeAnimation = true; }
 
@@ -812,6 +815,7 @@ private:
     bool m_isCacheOnlyLoadRetry { false };
     bool m_isRequestFromClientOrUserInput { false };
     bool m_hasCrossOriginRedirect { false };
+    AllowFragmentNavigationToCurrentURL m_allowFragmentNavigationToCurrentURL { AllowFragmentNavigationToCurrentURL::No };
     bool m_loadStartedDuringSwipeAnimation { false };
     bool m_lastNavigationWasAppInitiated { true };
     bool m_allowPrivacyProxy { true };

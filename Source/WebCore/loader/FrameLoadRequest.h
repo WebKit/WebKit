@@ -84,6 +84,9 @@ public:
     bool hasCrossOriginRedirect() const { return m_hasCrossOriginRedirect; }
     void setHasCrossOriginRedirect(bool hasCrossOriginRedirect) { m_hasCrossOriginRedirect = hasCrossOriginRedirect; }
 
+    AllowFragmentNavigationToCurrentURL allowFragmentNavigationToCurrentURL() const { return m_allowFragmentNavigationToCurrentURL; }
+    void setAllowFragmentNavigationToCurrentURL(AllowFragmentNavigationToCurrentURL allow) { m_allowFragmentNavigationToCurrentURL = allow; }
+
     bool isInitialFrameSrcLoad() const { return m_isInitialFrameSrcLoad; }
     void setIsInitialFrameSrcLoad(bool isInitialFrameSrcLoad) { m_isInitialFrameSrcLoad = isInitialFrameSrcLoad; }
 
@@ -121,6 +124,7 @@ private:
     std::optional<BackForwardItemIdentifier> m_targetBackForwardItemIdentifier;
     bool m_isRequestFromClientOrUserInput { false };
     bool m_hasCrossOriginRedirect { false };
+    AllowFragmentNavigationToCurrentURL m_allowFragmentNavigationToCurrentURL { AllowFragmentNavigationToCurrentURL::No };
     bool m_isInitialFrameSrcLoad { false };
     bool m_isContentRuleListRedirect { false };
     bool m_isFromNavigationAPI { false };

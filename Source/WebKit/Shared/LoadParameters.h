@@ -101,6 +101,7 @@ struct LoadParameters {
 #endif
     bool isRequestFromClientOrUserInput { false };
     bool hasCrossOriginRedirect { false };
+    WebCore::AllowFragmentNavigationToCurrentURL allowFragmentNavigationToCurrentURL { WebCore::AllowFragmentNavigationToCurrentURL::No };
     bool hadUserGesture { false };
     WebCore::NavigationUpgradeToHTTPSBehavior navigationUpgradeToHTTPSBehavior { WebCore::NavigationUpgradeToHTTPSBehavior::BasedOnPolicy };
     bool isHandledByAboutSchemeHandler { false };

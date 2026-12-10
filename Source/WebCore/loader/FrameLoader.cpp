@@ -1958,6 +1958,7 @@ void FrameLoader::load(FrameLoadRequest&& request, std::optional<NavigationReque
     loader->setIsContentRuleListRedirect(request.isContentRuleListRedirect());
     loader->setIsRequestFromClientOrUserInput(request.isRequestFromClientOrUserInput());
     loader->setHasCrossOriginRedirect(request.hasCrossOriginRedirect());
+    loader->setAllowFragmentNavigationToCurrentURL(request.allowFragmentNavigationToCurrentURL());
     loader->setIsContinuingLoad(request.shouldTreatAsContinuingLoad());
     loader->setNavigationHistoryBehavior(request.navigationHistoryBehavior());
     RefPtr<const SecurityOrigin> initiatorOrigin;
@@ -2161,7 +2162,19 @@ void FrameLoader::loadWithDocumentLoader(DocumentLoader* loader, FrameLoadType t
 
     const String& httpMethod = loader->request().httpMethod();
 
-    if (!loader->isContinuingLoadAfterProvisionalLoadStarted() && shouldPerformFragmentNavigation(isFormSubmission, httpMethod, policyChecker().loadType(), newURL) && !loader->substituteData().isValid()) {
+    // A load of the URL the document is already at reloads the document, unless whoever requested it asked for a
+    // navigation to its fragment (https://html.spec.whatwg.org/multipage/browsing-the-web.html#navigate-fragid).
+    auto loadTypeForFragmentNavigationCheck = policyChecker().loadType();
+    bool isFragmentNavigationToCurrentURL = loadTypeForFragmentNavigationCheck == FrameLoadType::Same && loader->allowFragmentNavigationToCurrentURL() == AllowFragmentNavigationToCurrentURL::Yes;
+    if (isFragmentNavigationToCurrentURL)
+        loadTypeForFragmentNavigationCheck = FrameLoadType::Standard;
+
+    if (!loader->isContinuingLoadAfterProvisionalLoadStarted() && shouldPerformFragmentNavigation(isFormSubmission, httpMethod, loadTypeForFragmentNavigationCheck, newURL) && !loader->substituteData().isValid()) {
+        // A navigation to the URL of the current entry replaces it, like in loadURL(). Otherwise the Navigation API
+        // would get a new entry that the session history does not have.
+        if (isFragmentNavigationToCurrentURL && historyHandling == NavigationHistoryBehavior::Auto)
+            historyHandling = NavigationHistoryBehavior::Replace;
+
         RefPtr policyDocumentLoader = m_policyDocumentLoader;
         // A navigation that a listener starts replaces this one.
         if (dispatchNavigateEventForFragmentNavigationFromAnotherProcess(*loader, type, historyHandling).isNotCompleted() || m_policyDocumentLoader != policyDocumentLoader || !frame->page())

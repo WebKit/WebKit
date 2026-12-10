@@ -2497,7 +2497,7 @@ WebProcessProxy& WebPageProxy::ensureRunningProcess() LIFETIME_BOUND
     return m_legacyMainFrameProcess;
 }
 
-RefPtr<API::Navigation> WebPageProxy::loadRequest(WebCore::ResourceRequest&& request, ShouldOpenExternalURLsPolicy shouldOpenExternalURLsPolicy, NavigationUpgradeToHTTPSBehavior navigationUpgradeToHTTPSBehavior, std::unique_ptr<NavigationActionData>&& lastNavigationAction, API::Object* userData, bool isRequestFromClientOrUserInput)
+RefPtr<API::Navigation> WebPageProxy::loadRequest(WebCore::ResourceRequest&& request, ShouldOpenExternalURLsPolicy shouldOpenExternalURLsPolicy, NavigationUpgradeToHTTPSBehavior navigationUpgradeToHTTPSBehavior, std::unique_ptr<NavigationActionData>&& lastNavigationAction, API::Object* userData, bool isRequestFromClientOrUserInput, AllowFragmentNavigationToCurrentURL allowFragmentNavigationToCurrentURL)
 {
     if (m_isClosed)
         return nullptr;
@@ -2525,6 +2525,8 @@ RefPtr<API::Navigation> WebPageProxy::loadRequest(WebCore::ResourceRequest&& req
 
     if (isRequestFromClientOrUserInput)
         navigation->markRequestAsFromClientInput();
+
+    navigation->setAllowsFragmentNavigationToCurrentURL(allowFragmentNavigationToCurrentURL == AllowFragmentNavigationToCurrentURL::Yes);
 
     if (shouldForceForegroundPriorityForClientNavigation())
         setClientNavigationActivity(navigation);
@@ -2604,6 +2606,7 @@ void WebPageProxy::loadRequestWithNavigationShared(Ref<WebProcessProxy>&& proces
     loadParameters.advancedPrivacyProtections = navigation.originatorAdvancedPrivacyProtections();
     loadParameters.isRequestFromClientOrUserInput = navigation.isRequestFromClientOrUserInput();
     loadParameters.hasCrossOriginRedirect = navigation.hasCrossOriginRedirect();
+    loadParameters.allowFragmentNavigationToCurrentURL = navigation.allowsFragmentNavigationToCurrentURL() ? AllowFragmentNavigationToCurrentURL::Yes : AllowFragmentNavigationToCurrentURL::No;
     loadParameters.navigationUpgradeToHTTPSBehavior = navigationUpgradeToHTTPSBehavior;
     loadParameters.isHandledByAboutSchemeHandler = m_aboutSchemeHandler->canHandleURL(url);
     if (RefPtr dataStore = process->websiteDataStore())
