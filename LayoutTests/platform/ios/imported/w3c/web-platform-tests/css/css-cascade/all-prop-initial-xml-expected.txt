@@ -368,6 +368,7 @@ PASS view-timeline-axis
 PASS view-timeline-inset
 PASS view-timeline-name
 PASS view-transition-name
+PASS view-transition-scope
 PASS visibility
 PASS white-space-collapse
 PASS widows
