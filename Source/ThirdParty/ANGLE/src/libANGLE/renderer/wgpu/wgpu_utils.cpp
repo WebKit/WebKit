@@ -315,6 +315,9 @@ void GenerateCaps(const WGPULimits &limitsWgpu,
     glExtensions->framebufferBlitANGLE = true;
     glExtensions->framebufferBlitNV    = true;
 
+    // Multisampled renderbuffers, which blits resolve.
+    glExtensions->framebufferMultisampleANGLE = true;
+
     // Framebuffers are flipped with the viewport, the scissor and the driver uniforms, as window
     // surfaces are (FramebufferWgpu::getFlipY()).
     glExtensions->framebufferFlipYMESA = true;
