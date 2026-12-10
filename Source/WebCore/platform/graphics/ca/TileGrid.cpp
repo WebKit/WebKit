@@ -252,6 +252,18 @@ void TileGrid::updateTileLayerProperties()
     }
 }
 
+void TileGrid::defaultTileColorDidChange()
+{
+    // A tile painted on the main thread has painted contents from the commit that creates it.
+    if (!m_controller->paintsTilesOffMainThread())
+        return;
+
+    for (auto& tileInfo : m_tiles.values()) {
+        if (!tileInfo.contents)
+            updateTileContents(tileInfo);
+    }
+}
+
 bool TileGrid::tilesWouldChangeForCoverageRect(const FloatRect& coverageRect) const
 {
     if (coverageRect.isEmpty())
@@ -652,6 +664,8 @@ IntRect TileGrid::ensureTilesForRect(const FloatRect& rect, HashSet<TileIndex>& 
             if (!tileInfo.layer) {
                 tileInfo.layer = m_controller->createTileLayer(tileRect, *this);
                 ASSERT(!m_tileRepaintCounts.contains(tileInfo.layer.get()));
+                if (m_controller->paintsTilesOffMainThread())
+                    updateTileContents(tileInfo);
             } else {
                 // We already have a layer for this tile. Ensure that its size is correct.
                 RefPtr layer = tileInfo.layer;
@@ -710,9 +724,11 @@ void TileGrid::updateTileContents(TileInfo& tileInfo)
     Ref layer { *tileInfo.layer };
     if (!tileInfo.contents) {
         layer->clearContents();
+        layer->setBackgroundColor(m_controller->defaultTileColor());
         return;
     }
     layer->setContents(protect(tileInfo.contents->surface()));
+    layer->setBackgroundColor({ });
 }
 
 void TileGrid::releaseTileContents(TileInfo& tileInfo)

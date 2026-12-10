@@ -124,6 +124,7 @@ public:
     float deviceScaleFactor() const { return m_deviceScaleFactor; }
 
     bool paintsTilesOffMainThread() const { return !!m_tilePaintQueue; }
+    const Color& defaultTileColor() const LIFETIME_BOUND { return m_defaultTileColor; }
     bool hasVisibleTilesWaitingForPaint() const;
 
     const Color& tileDebugBorderColor() const LIFETIME_BOUND { return m_tileDebugBorderColor; }
@@ -202,6 +203,7 @@ private:
     bool isInWindow() const final { return m_isInWindow; }
     void setPaintsTilesOffMainThread(bool) final;
     TilePaintingStatistics tilePaintingStatisticsForTesting() const final;
+    void setDefaultTileColor(const Color&) final;
     void setTileCoverage(TileCoverage) final;
     void revalidateTiles() final;
     IntRect tileGridExtent() const final;
@@ -281,6 +283,8 @@ private:
     TileCoverage m_tileCoverage { CoverageForVisibleArea };
 
     VelocityData m_velocity;
+
+    Color m_defaultTileColor;
 
     int m_marginSize { kDefaultTileSize };
 
