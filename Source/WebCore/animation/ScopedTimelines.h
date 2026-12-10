@@ -53,12 +53,15 @@ public:
     void unregisterNamedTimelinesAssociatedWithElement(const Styleable&);
     void removePendingOperationsForCSSAnimation(const CSSAnimation&);
     bool isPendingTimelineAttachment(const WebAnimation&) const;
-    void documentDidResolveStyle();
+    virtual void documentDidResolveStyle();
     void styleableWasRemoved(const Styleable&);
 
 protected:
     virtual std::optional<Style::ScopedName> resolutionScopedNameForAnimation(const CSSAnimation&) const = 0;
     virtual void syncAnimationWithScopedTimelines(CSSAnimation&) const = 0;
+    virtual void scopedTimelineWasResolvedForAnimation(CSSAnimation&, RefPtr<ScrollTimeline>&&) const = 0;
+    virtual Vector<Ref<WebAnimation>> animationsAssociatedWithTimeline(ScrollTimeline&) const;
+    virtual bool isAwaitingScopedTimelineResolution(const CSSAnimation&) const;
 
     Vector<Ref<ScrollTimeline>>& timelines(const AtomString&) LIFETIME_BOUND;
     void registerTimeline(Vector<Ref<ScrollTimeline>>&, Ref<ScrollTimeline>&&);
@@ -70,6 +73,7 @@ private:
 
     enum class AllowsDeferral : bool { No, Yes };
     void resolveScopedTimelineForAnimation(CSSAnimation&, AllowsDeferral);
+    RefPtr<Element> relevantTimelineScopeElement(const AtomString&, const Styleable&);
     RefPtr<ScrollTimeline> timelineForElement(const Vector<Ref<ScrollTimeline>>&, const Styleable&, Style::ScopeOrdinal targetTimelineScopeOrdinal, const Element*);
     RefPtr<ScrollTimeline> scopedTimelineForElement(const Vector<Ref<ScrollTimeline>>&, const Styleable&, const Element*);
     ScrollTimeline& inactiveTimeline(const AtomString&);

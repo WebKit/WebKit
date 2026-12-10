@@ -111,4 +111,9 @@ void StyleOriginatedTimelinesController::syncAnimationWithScopedTimelines(CSSAni
     protect(animation)->syncStyleOriginatedTimeline();
 }
 
+void StyleOriginatedTimelinesController::scopedTimelineWasResolvedForAnimation(CSSAnimation& animation, RefPtr<ScrollTimeline>&& timeline) const
+{
+    protect(animation)->scopedTimelineWasResolved(WTF::move(timeline));
+}
+
 } // namespace WebCore

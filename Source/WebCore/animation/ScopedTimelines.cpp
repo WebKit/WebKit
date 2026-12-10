@@ -80,6 +80,19 @@ NODELETE static Element* originatingElementExcludingTimelineScope(const Ref<Scro
     return timeline->scopeElement() ? nullptr : originatingElement(timeline);
 }
 
+static bool hasActiveNamedTimeline(const Vector<Ref<ScrollTimeline>>& timelines, const Styleable& target, const Element* timelineScopeElement)
+{
+    return timelines.containsIf([&](auto& timeline) {
+        RefPtr timelineScope = timeline->scopeElement();
+        if (timelineScope && timelineScope != timelineScopeElement) {
+            RefPtr timelineElement = originatingElement(timeline);
+            if (!timelineElement || !target.element->isComposedTreeInclusiveDescendantOf(*timelineElement))
+                return false;
+        }
+        return !timeline->isInactiveStyleOriginatedTimeline();
+    });
+}
+
 void ScopedTimelines::registerTimeline(Vector<Ref<ScrollTimeline>>& timelines, Ref<ScrollTimeline>&& timeline)
 {
     auto name = timeline->name().name;
@@ -262,7 +275,7 @@ void ScopedTimelines::updateCSSAnimationsAssociatedWithNamedTimeline(const AtomS
     // relationship because this could mutate the timeline's animations list.
     HashSet<Ref<CSSAnimation>> cssAnimationsWithMatchingTimelineName;
     for (auto& timeline : timelines(name)) {
-        for (auto& animation : timeline->relevantAnimations()) {
+        for (auto& animation : animationsAssociatedWithTimeline(timeline)) {
             if (RefPtr cssAnimation = dynamicDowncast<CSSAnimation>(animation)) {
                 if (!cssAnimation->owningElement())
                     continue;
@@ -296,10 +309,10 @@ void ScopedTimelines::documentDidResolveStyle()
     }
 
     // Purge any inactive named timeline no longer attached to an animation.
-    m_nameToTimelineMap.removeIf([](auto& keyValuePair) {
+    m_nameToTimelineMap.removeIf([&](auto& keyValuePair) {
         auto& timelines = keyValuePair.value;
-        timelines.removeAllMatching([](auto& timeline) {
-            return timeline->isInactiveStyleOriginatedTimeline() && timeline->relevantAnimations().isEmpty();
+        timelines.removeAllMatching([&](auto& timeline) {
+            return timeline->isInactiveStyleOriginatedTimeline() && animationsAssociatedWithTimeline(timeline).isEmpty();
         });
         return timelines.isEmpty();
     });
@@ -333,7 +346,7 @@ void ScopedTimelines::unregisterNamedTimeline(const AtomString& name, const Styl
 
     // Ensure we iterate on a copy of this timeline's registered animations as calling
     // syncAnimationWithScopedTimelines() may mutate it.
-    for (Ref animation : copyToVector(timeline->relevantAnimations())) {
+    for (Ref animation : animationsAssociatedWithTimeline(timeline)) {
         if (RefPtr cssAnimation = dynamicDowncast<CSSAnimation>(animation)) {
             if (cssAnimation->owningElement())
                 syncAnimationWithScopedTimelines(*cssAnimation);
@@ -365,29 +378,9 @@ void ScopedTimelines::resolveScopedTimelineForAnimation(CSSAnimation& animation,
 
     LOG_WITH_STREAM(Animations, stream << "ScopedTimelines::resolveScopedTimeline: " << timelineName->name << " target: " << *target);
 
-    auto relevantTimelineScopeElement = [&] -> RefPtr<Element> {
-        auto timelineScopeElements = scopeElements(Style::CustomIdent { timelineName->name });
-        if (timelineScopeElements.isEmpty())
-            return nullptr;
-        for (RefPtr currentElement = target->element.ptr(); currentElement; currentElement = currentElement->parentElementInComposedTree()) {
-            for (auto& timelineScopeElement : timelineScopeElements) {
-                if (currentElement == timelineScopeElement.element())
-                    return currentElement;
-            }
-        }
-        return nullptr;
-    }();
-
+    RefPtr relevantTimelineScopeElement = this->relevantTimelineScopeElement(timelineName->name, *target);
     auto it = m_nameToTimelineMap.find(timelineName->name);
-    auto hasNamedTimeline = it != m_nameToTimelineMap.end() && it->value.containsIf([&](auto& timeline) {
-        RefPtr timelineScope = timeline->scopeElement();
-        if (timelineScope && timelineScope != relevantTimelineScopeElement) {
-            RefPtr timelineElement = originatingElement(timeline);
-            if (!timelineElement || !target->element->isComposedTreeInclusiveDescendantOf(*timelineElement))
-                return false;
-        }
-        return !timeline->isInactiveStyleOriginatedTimeline();
-    });
+    auto hasNamedTimeline = it != m_nameToTimelineMap.end() && hasActiveNamedTimeline(it->value, *target, relevantTimelineScopeElement.get());
 
     // If we don't have an active named timeline yet and deferral is allowed,
     // just register a pending timeline attachment operation so we can try again
@@ -400,7 +393,7 @@ void ScopedTimelines::resolveScopedTimelineForAnimation(CSSAnimation& animation,
     if (!hasNamedTimeline) {
         ASSERT(allowsDeferral == AllowsDeferral::No);
         RefPtr resolvedInactiveTimeline = &inactiveTimeline(timelineName->name);
-        protectedAnimation->scopedTimelineWasResolved(WTF::move(resolvedInactiveTimeline));
+        scopedTimelineWasResolvedForAnimation(protectedAnimation, WTF::move(resolvedInactiveTimeline));
     } else {
         auto& timelines = it->value;
         RefPtr timeline = timelineForElement(timelines, *target, timelineName->scopeOrdinal, relevantTimelineScopeElement.get());
@@ -411,15 +404,38 @@ void ScopedTimelines::resolveScopedTimelineForAnimation(CSSAnimation& animation,
         // and possibly also mark that animation's target as dirty to update the animated style.
         if (allowsDeferral == AllowsDeferral::Yes && timeline && timeline->isInactiveStyleOriginatedTimeline())
             m_cssAnimationsPendingAttachment.add(animation);
-        protectedAnimation->scopedTimelineWasResolved(WTF::move(timeline));
+        scopedTimelineWasResolvedForAnimation(protectedAnimation, WTF::move(timeline));
     }
 
     // Since we have no timeline defined for this name yet, we need
     // to mark this animation as pending attachment in case this name
     // resolves in the future.
-    // FIXME: make this work with TriggerTimelineController.
-    if (!protectedAnimation->timeline())
+    if (isAwaitingScopedTimelineResolution(protectedAnimation))
         m_cssAnimationsPendingAttachment.add(animation);
+}
+
+Vector<Ref<WebAnimation>> ScopedTimelines::animationsAssociatedWithTimeline(ScrollTimeline& timeline) const
+{
+    return copyToVectorOf<Ref<WebAnimation>>(timeline.relevantAnimations());
+}
+
+bool ScopedTimelines::isAwaitingScopedTimelineResolution(const CSSAnimation& animation) const
+{
+    return !animation.timeline();
+}
+
+RefPtr<Element> ScopedTimelines::relevantTimelineScopeElement(const AtomString& name, const Styleable& target)
+{
+    auto timelineScopeElements = scopeElements(Style::CustomIdent { name });
+    if (timelineScopeElements.isEmpty())
+        return nullptr;
+    for (RefPtr currentElement = target.element.ptr(); currentElement; currentElement = currentElement->parentElementInComposedTree()) {
+        for (auto& timelineScopeElement : timelineScopeElements) {
+            if (currentElement == timelineScopeElement.element())
+                return currentElement;
+        }
+    }
+    return nullptr;
 }
 
 void ScopedTimelines::updateTimelinesForScope(Vector<Ref<ScrollTimeline>> entries, const Styleable& styleable)
@@ -433,7 +449,7 @@ void ScopedTimelines::updateTimelinesForScope(Vector<Ref<ScrollTimeline>> entrie
         if (currentScopeElement == element.ptr() || (currentScopeElement && !element->isComposedTreeDescendantOf(*currentScopeElement)))
             continue;
         entry->setScopeElement(element);
-        for (Ref animation : copyToVector(entry->relevantAnimations())) {
+        for (Ref animation : animationsAssociatedWithTimeline(entry)) {
             if (RefPtr cssAnimation = dynamicDowncast<CSSAnimation>(animation))
                 resolveScopedTimelineForAnimation(*cssAnimation, AllowsDeferral::Yes);
         }
@@ -470,7 +486,7 @@ void ScopedTimelines::updateNamedTimelineMapForTimelineScope(const Style::NameSc
             return entry.second == styleable;
         });
         for (auto& timeline : namedTimelinesToUpdate) {
-            for (Ref animation : copyToVector(timeline->relevantAnimations())) {
+            for (Ref animation : animationsAssociatedWithTimeline(timeline)) {
                 if (RefPtr cssAnimation = dynamicDowncast<CSSAnimation>(animation)) {
                     if (cssAnimation->owningElement())
                         syncAnimationWithScopedTimelines(*cssAnimation);
@@ -528,7 +544,7 @@ void ScopedTimelines::styleableWasRemoved(const Styleable& styleable)
     for (Ref timeline : m_removedTimelines) {
         if (originatingStyleable(timeline) != styleable)
             continue;
-        for (Ref animation : copyToVector(timeline->relevantAnimations())) {
+        for (Ref animation : animationsAssociatedWithTimeline(timeline)) {
             if (RefPtr cssAnimation = dynamicDowncast<CSSAnimation>(animation)) {
                 if (auto owningElement = cssAnimation->owningElement()) {
                     resolveScopedTimelineForAnimation(*cssAnimation, AllowsDeferral::Yes);

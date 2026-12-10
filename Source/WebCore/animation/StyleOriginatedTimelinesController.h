@@ -64,6 +64,7 @@ public:
 private:
     std::optional<Style::ScopedName> resolutionScopedNameForAnimation(const CSSAnimation&) const override;
     void syncAnimationWithScopedTimelines(CSSAnimation&) const override;
+    void scopedTimelineWasResolvedForAnimation(CSSAnimation&, RefPtr<ScrollTimeline>&&) const override;
 };
 
 } // namespace WebCore
