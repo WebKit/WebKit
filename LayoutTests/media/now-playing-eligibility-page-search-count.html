@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../resources/js-test.js"></script>
+<script src="media-file.js"></script>
+</head>
+<body>
+<div id="container"></div>
+<script>
+description("Tests that choosing the Now Playing session among many eligible media elements searches the page for its active media element once, not once per element.");
+jsTestIsAsync = true;
+
+const elementCount = 8;
+const minimumPlayedCount = 6;
+let played;
+let searches;
+let updates;
+
+function settle()
+{
+    return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve, 100))));
+}
+
+// Resolves to false if the promise has not settled in time, so one stuck element cannot hang the test.
+function withTimeout(promise, milliseconds)
+{
+    return Promise.race([promise.then(() => true, () => false), new Promise(resolve => setTimeout(() => resolve(false), milliseconds))]);
+}
+
+window.addEventListener("load", async () => {
+    if (!window.internals) {
+        testFailed("This test requires window.internals.");
+        finishJSTest();
+        return;
+    }
+
+    const container = document.getElementById("container");
+    const source = findMediaFile("video", "content/test");
+    const videos = [];
+    for (let i = 0; i < elementCount; ++i) {
+        const video = document.createElement("video");
+        video.width = 32;
+        video.height = 18;
+        video.src = source + "?" + i;
+        container.appendChild(video);
+        videos.push(video);
+    }
+    await Promise.all(videos.map(video => withTimeout(new Promise(resolve => video.addEventListener("canplay", resolve, { once: true })), 10000)));
+
+    // A video that has played and is paused stays eligible for Now Playing.
+    const results = await Promise.all(videos.map(video => withTimeout(video.play(), 10000)));
+    for (const video of videos)
+        video.pause();
+    played = results.filter(result => result).length;
+    shouldBeGreaterThanOrEqual("played", "minimumPlayedCount");
+    await settle();
+
+    // Changing every title schedules a coalesced status update, which chooses the Now Playing session. Choosing checks
+    // every element's eligibility, and each check needs the page's active media element. That must be searched for once,
+    // not once per element.
+    const searchesBefore = internals.activeMediaElementPageSearchCount;
+    const updatesBefore = internals.mediaSessionStatusUpdateCount;
+    for (const video of videos)
+        video.title = "title";
+    for (let i = 0; i < 50 && internals.mediaSessionStatusUpdateCount == updatesBefore; ++i)
+        await settle();
+    await settle();
+    searches = internals.activeMediaElementPageSearchCount - searchesBefore;
+    updates = internals.mediaSessionStatusUpdateCount - updatesBefore;
+    shouldBeGreaterThanOrEqual("updates", "1");
+    shouldBeGreaterThanOrEqual("searches", "1");
+    // The update count varies by port, so compare per update: with the cache one search covers a whole selection, without
+    // it every eligible element searches.
+    shouldBeTrue("searches <= 2 * updates");
+
+    // Release the decoders now so the next run of this test does not start while they are still held.
+    for (const video of videos) {
+        video.removeAttribute("src");
+        video.load();
+        video.remove();
+    }
+    finishJSTest();
+});
+</script>
+</body>
+</html>

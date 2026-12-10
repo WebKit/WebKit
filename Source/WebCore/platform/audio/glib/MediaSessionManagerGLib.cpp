@@ -301,7 +301,15 @@ WeakPtr<PlatformMediaSession> MediaSessionManagerGLib::nowPlayingEligibleSession
 
 void MediaSessionManagerGLib::updateNowPlayingInfo()
 {
-    auto platformSession = nowPlayingEligibleSession();
+    std::optional<NowPlayingInfo> nowPlayingInfo;
+    WeakPtr<PlatformMediaSession> platformSession;
+    {
+        // One scope covers both calls so the page is searched for its active media element once.
+        auto selectionScope = beginRemoteControlsSelection();
+        platformSession = nowPlayingEligibleSession();
+        if (platformSession)
+            nowPlayingInfo = platformSession->nowPlayingInfo();
+    }
     if (!platformSession) {
         if (m_registeredAsNowPlayingApplication) {
             ALWAYS_LOG(LOGIDENTIFIER, "clearing now playing info");
@@ -321,7 +329,6 @@ void MediaSessionManagerGLib::updateNowPlayingInfo()
     if (!session)
         return;
 
-    auto nowPlayingInfo = platformSession->nowPlayingInfo();
     if (!nowPlayingInfo)
         return;
 

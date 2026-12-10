@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html>
+<head>
+<style>
+    video { width: 32px; height: 18px; }
+</style>
+<script src="../resources/runner.js"></script>
+<script>
+    window.addEventListener('load', async event => {
+        const parameters = new URLSearchParams(location.search);
+        const numberOfIterations = parseInt(parameters.get('iterations')) || 20;
+        const numberOfItems = parseInt(parameters.get('count')) || 400;
+
+        function afterTwoFrames()
+        {
+            return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        }
+
+        // Videos that have played and are paused are all eligible for Now Playing, so every media
+        // session status update checks each of them.
+        const videos = [];
+        for (let i = 0; i < numberOfItems; ++i) {
+            const video = document.createElement('video');
+            video.src = 'test-with-audio.mp4?' + i;
+            document.body.appendChild(video);
+            videos.push(video);
+        }
+        await Promise.all(videos.map(video => new Promise(resolve => video.addEventListener('canplay', resolve, { once: true }))));
+        await Promise.all(videos.map(video => video.play())).catch(error => {
+            throw new Error('play() failed, so no video is eligible for Now Playing: ' + error);
+        });
+        for (const video of videos)
+            video.pause();
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        await afterTwoFrames();
+
+        PerfTestRunner.prepareToMeasureValuesAsync({
+            customIterationCount: numberOfIterations,
+            unit: 'ms',
+        });
+
+        let iteration = 0;
+        while (true) {
+            // Changing every title schedules one coalesced media session status update.
+            const startTime = PerfTestRunner.now();
+            for (const video of videos)
+                video.title = 'title ' + iteration;
+            await afterTwoFrames();
+            ++iteration;
+            if (!PerfTestRunner.measureValueAsync(PerfTestRunner.now() - startTime))
+                break;
+            await new Promise(resolve => setTimeout(resolve, 100));
+        }
+    });
+</script>
+</head>
+<body>
+</body>
+</html>

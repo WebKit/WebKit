@@ -568,7 +568,21 @@ RefPtr<HTMLMediaElement> MediaSession::activeMediaElement() const
     if (!page)
         return nullptr;
 
-    return page->bestMediaElementForRemoteControls(MediaElementSession::PlaybackControlsPurpose::MediaSession, document.get());
+    // Each Now Playing eligibility check during one remote controls selection asks for this, and the answer cannot change
+    // until the selection ends, so search the page once per selection instead of once per media element.
+    RefPtr manager = page->mediaSessionManagerIfExists();
+    auto selectionIdentifier = manager ? manager->remoteControlsSelectionIdentifier() : 0;
+    if (selectionIdentifier && selectionIdentifier == m_activeMediaElementSelectionIdentifier)
+        return m_activeMediaElementForSelection.get();
+
+    if (manager)
+        manager->didSearchPageForActiveMediaElement();
+    RefPtr element = page->bestMediaElementForRemoteControls(MediaElementSession::PlaybackControlsPurpose::MediaSession, document.get());
+    if (selectionIdentifier) {
+        m_activeMediaElementSelectionIdentifier = selectionIdentifier;
+        m_activeMediaElementForSelection = element.get();
+    }
+    return element;
 }
 
 void MediaSession::updateReportedPosition()

@@ -37,6 +37,7 @@
 #include <wtf/LoggerHelper.h>
 #include <wtf/NativePromise.h>
 #include <wtf/ProcessID.h>
+#include <wtf/SetForScope.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/ThreadSafeWeakPtr.h>
 #include <wtf/Vector.h>
@@ -180,6 +181,12 @@ public:
 
     void scheduleSessionStatusUpdate();
     unsigned sessionStatusUpdateCountForTesting() const;
+
+    // Nonzero only while bestEligibleSessionForRemoteControls() runs, so a client can compute a page-level result once per selection.
+    uint64_t remoteControlsSelectionIdentifier() const;
+    void didSearchPageForActiveMediaElement();
+    unsigned pageSearchCountForTesting() const;
+
     virtual void resetSessionState() { };
 
     virtual bool isMediaSessionManagerGLib() const;
@@ -218,6 +225,8 @@ protected:
 
     std::optional<PageIdentifier> pageIdentifier() const { return m_pageIdentifier; }
 
+    SetForScope<uint64_t> beginRemoteControlsSelection();
+
 #if !RELEASE_LOG_DISABLED
     void scheduleStateLog();
     void dumpSessionStates();
@@ -249,6 +258,9 @@ private:
     TaskCancellationGroup m_taskGroup;
 
     Markable<PageIdentifier> m_pageIdentifier;
+    uint64_t m_remoteControlsSelectionIdentifier { 0 };
+    uint64_t m_lastRemoteControlsSelectionIdentifier { 0 };
+    unsigned m_pageSearchCountForTesting { 0 };
 #if !RELEASE_LOG_DISABLED
     const UniqueRef<Timer> m_stateLogTimer;
     const Ref<AggregateLogger> m_logger;
@@ -269,6 +281,9 @@ private:
 };
 
 inline unsigned MediaSessionManagerInterface::sessionStatusUpdateCountForTesting() const { return m_sessionStatusUpdateCountForTesting; }
+inline uint64_t MediaSessionManagerInterface::remoteControlsSelectionIdentifier() const { return m_remoteControlsSelectionIdentifier; }
+inline void MediaSessionManagerInterface::didSearchPageForActiveMediaElement() { ++m_pageSearchCountForTesting; }
+inline unsigned MediaSessionManagerInterface::pageSearchCountForTesting() const { return m_pageSearchCountForTesting; }
 
 #if !RELEASE_LOG_DISABLED
 inline const Logger& MediaSessionManagerInterface::logger() const { return m_logger; }

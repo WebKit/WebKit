@@ -6378,6 +6378,15 @@ ExceptionOr<unsigned> Internals::mediaSessionStatusUpdateCount() const
     return manager->sessionStatusUpdateCountForTesting();
 }
 
+ExceptionOr<unsigned> Internals::activeMediaElementPageSearchCount() const
+{
+    RefPtr manager = sessionManager();
+    if (!manager)
+        return Exception { ExceptionCode::InvalidAccessError };
+
+    return manager->pageSearchCountForTesting();
+}
+
 
 #if ENABLE(VIDEO)
 RefPtr<HTMLMediaElement> Internals::bestMediaElementForRemoteControls(Internals::PlaybackControlsPurpose purpose)

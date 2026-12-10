@@ -238,6 +238,12 @@ void MediaSessionManagerInterface::performSessionStatusUpdate()
 {
 }
 
+SetForScope<uint64_t> MediaSessionManagerInterface::beginRemoteControlsSelection()
+{
+    // MediaSession::activeMediaElement() starts a nested selection from inside the outer one's filter; it keeps the outer identifier.
+    return { m_remoteControlsSelectionIdentifier, m_remoteControlsSelectionIdentifier ? m_remoteControlsSelectionIdentifier : ++m_lastRemoteControlsSelectionIdentifier };
+}
+
 void MediaSessionManagerInterface::updateNowPlayingInfo()
 {
     updateNowPlayingInfoIfNecessary();

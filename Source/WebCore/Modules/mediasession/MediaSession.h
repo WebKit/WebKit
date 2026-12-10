@@ -223,6 +223,8 @@ private:
 #endif
     const RefPtr<const Logger> m_logger;
     uint64_t m_logIdentifier { 0 };
+    mutable WeakPtr<HTMLMediaElement> m_activeMediaElementForSelection;
+    mutable uint64_t m_activeMediaElementSelectionIdentifier { 0 };
 
     WeakHashSet<MediaSessionObserver> m_observers;
 

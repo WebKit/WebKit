@@ -1361,6 +1361,7 @@ public:
     ExceptionOr<double> nowPlayingUpdateInterval() const;
     void setNowPlayingUpdateInterval(double);
     ExceptionOr<unsigned> mediaSessionStatusUpdateCount() const;
+    ExceptionOr<unsigned> activeMediaElementPageSearchCount() const;
 
     struct MediaUsageState {
         String mediaURL;
