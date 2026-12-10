@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html>
+<body>
+<p>This test passes if tearing down a deeply nested shadow tree finishes without timing out.</p>
+<script>
+if (window.testRunner)
+    testRunner.dumpAsText();
+
+function buildDeeplyNestedShadowTree(depth) {
+    const root = document.createElement("div");
+    let container = root;
+    for (let i = 0; i < depth; i++) {
+        const host = document.createElement("div");
+        container.appendChild(host);
+        container = host.attachShadow({ mode: "open" });
+    }
+    container.appendChild(document.createTextNode("Hello"));
+    document.body.appendChild(root);
+    root.remove();
+}
+
+buildDeeplyNestedShadowTree(999);
+
+if (window.GCController)
+    GCController.collect();
+
+document.body.appendChild(document.createTextNode("PASS"));
+</script>
+</body>
+</html>

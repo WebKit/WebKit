@@ -1493,19 +1493,24 @@ void Node::queueTaskToDispatchEvent(TaskSource source, Ref<Event>&& event)
 }
 
 #if ASSERT_ENABLED
-static Node* traverseToShadowIncludingRoot(Node* current)
-{
-    while (auto* parent = current->parentOrShadowHostNode())
-        current = parent;
-    return current;
-}
-
 static Node* realRootFromShadowIncludingRoot(Node* shadowIncludingRoot)
 {
     auto* root = shadowIncludingRoot;
     if (auto* parent = root->parentNode(); parent && parent->isDocumentFragmentForInnerOuterHTML())
         return parent;
     return root;
+}
+
+static bool hasValidShadowIncludingRoot(Node* node, Node* shadowIncludingRoot, unsigned maximumNumberOfAncestorsToTraverse = 32)
+{
+    auto* realRoot = realRootFromShadowIncludingRoot(shadowIncludingRoot);
+    auto* current = node;
+    for (unsigned depth = 0; auto* parent = current->parentOrShadowHostNode(); ++depth) {
+        if (depth >= maximumNumberOfAncestorsToTraverse)
+            return !realRoot->parentOrShadowHostNode();
+        current = parent;
+    }
+    return current == realRoot;
 }
 #endif
 
@@ -1518,7 +1523,7 @@ ALWAYS_INLINE void Node::updateShadowIncludingRoot()
         m_shadowIncludingRoot = host ? host->m_shadowIncludingRoot : shadowRoot;
     } else
         m_shadowIncludingRoot = this;
-    ASSERT(traverseToShadowIncludingRoot(this) == realRootFromShadowIncludingRoot(m_shadowIncludingRoot));
+    ASSERT(hasValidShadowIncludingRoot(this, m_shadowIncludingRoot.get()));
 }
 
 Node::NeedsPostConnectionSteps Node::insertionSteps(InsertionType insertionType, ContainerNode& parentOfInsertedTree)
@@ -1530,6 +1535,7 @@ Node::NeedsPostConnectionSteps Node::insertionSteps(InsertionType insertionType,
         setEventTargetFlag(EventTargetFlag::IsInShadowTree);
 
     updateShadowIncludingRoot();
+    ASSERT(parentNode() != &parentOfInsertedTree || hasValidShadowIncludingRoot(this, m_shadowIncludingRoot.get(), std::numeric_limits<unsigned>::max()));
 
     invalidateStyle(Style::Validity::SubtreeInvalid, Style::InvalidationMode::InsertedIntoAncestor);
 
