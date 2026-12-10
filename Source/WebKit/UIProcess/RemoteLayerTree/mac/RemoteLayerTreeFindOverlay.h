@@ -32,6 +32,7 @@
 #include <WebCore/GraphicsLayerClient.h>
 #include <WebCore/IntPoint.h>
 #include <WebCore/PlatformLayerIdentifier.h>
+#include <WebCore/ProcessIdentifier.h>
 #include <wtf/CheckedPtr.h>
 #include <wtf/CompletionHandler.h>
 #include <wtf/HashSet.h>
@@ -70,6 +71,7 @@ public:
 
     void show();
     void hide();
+    void clearMatchRectsInProcess(WebCore::ProcessIdentifier);
 
     void setNeedsUpdate();
     void visibilityDidChange();
