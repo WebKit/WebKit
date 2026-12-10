@@ -223,6 +223,11 @@ RefPtr<ImageBuffer> FilterImage::resolvedImage(const RenderElement& renderElemen
     return filteredImage;
 }
 
+bool FilterImage::isOriginClean(SecurityOrigin& origin) const
+{
+    return !m_image || protect(m_image)->isOriginClean(origin);
+}
+
 ImageDrawResult FilterImage::draw(GraphicsContext& context, const RenderElement& renderer, const ImageDrawDescriptor& descriptor, const FloatRect& destination, const FloatRect& source, bool isForFirstLine) const
 {
     if (isPending())

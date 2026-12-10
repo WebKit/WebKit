@@ -1018,11 +1018,10 @@ ImageDrawResult RenderImage::paintIntoRect(PaintInfo& paintInfo, const FloatRect
     if (!styleImage || !styleImage->canDrawAtSize(*this, rect.size()))
         return ImageDrawResult::DidNothing;
 
-    RefPtr cachedImage = this->cachedImage();
-    Ref documentOrigin = protect(document())->securityOrigin();
-
-    if (paintInfo.paintBehavior.contains(PaintBehavior::RecordCanvasDrawable) && !cachedImage->isOriginClean(documentOrigin.ptr()))
+    if (paintInfo.paintBehavior.contains(PaintBehavior::RecordCanvasDrawable) && !styleImage->isOriginClean(protect(document())->securityOrigin()))
         return ImageDrawResult::DidNothing;
+
+    RefPtr cachedImage = this->cachedImage();
 
 #if ENABLE(ADAPTIVE_DARK_MODE)
     auto invertContent = [&] {

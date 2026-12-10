@@ -65,6 +65,7 @@ protected:
 
     virtual ImageWithResolution selectBestFitImage(const Document&) = 0;
     NODELETE WebCore::CachedImage* cachedImage() const final;
+    bool isOriginClean(SecurityOrigin&) const final;
 
 private:
 

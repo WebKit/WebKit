@@ -47,6 +47,7 @@ class CSSStyleDeclaration;
 class CSSValue;
 class CSSValuePool;
 class Document;
+class SecurityOrigin;
 class ImageBuffer;
 class ImageSizingContext;
 class LayoutSize;
@@ -105,6 +106,7 @@ public:
 
     // Platform Image.
     NODELETE virtual WebCore::CachedImage* cachedImage() const { return nullptr; }
+    virtual bool isOriginClean(SecurityOrigin&) const { return true; }
     virtual bool currentFrameIsComplete(const RenderElement*) const { return true; }
     virtual std::optional<IntPoint> hotSpot() const { return std::nullopt; }
     virtual ColorSpace colorSpace(const ColorSpace& defaultColorSpace = ColorSpace::SRGB()) const { return defaultColorSpace; }

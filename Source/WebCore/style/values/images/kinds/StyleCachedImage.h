@@ -66,6 +66,7 @@ public:
     bool equals(const CachedImage&) const;
 
     NODELETE WebCore::CachedImage* cachedImage() const final;
+    bool isOriginClean(SecurityOrigin&) const final;
 
     Ref<CSSValue> computedStyleValue(const Style::ComputedStyle&) const final;
     Ref<DeprecatedCSSOMValue> computedStyleDeprecatedCSSOMValue(CSSValuePool&, const Style::ComputedStyle&, CSSStyleDeclaration&) const final;

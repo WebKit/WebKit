@@ -217,6 +217,12 @@ WebCore::CachedImage* CachedImage::cachedImage() const
     return m_cachedImage.get();
 }
 
+bool CachedImage::isOriginClean(SecurityOrigin& origin) const
+{
+    RefPtr cachedImage = m_cachedImage;
+    return !cachedImage || cachedImage->isOriginClean(&origin);
+}
+
 Ref<CSSValue> CachedImage::computedStyleValue(const Style::ComputedStyle& style) const
 {
     return m_cssValue->copyForComputedStyle(toCSS(m_url, style));

@@ -142,6 +142,15 @@ bool CrossfadeImage::equalInputImages(const CrossfadeImage& other) const
     });
 }
 
+bool CrossfadeImage::isOriginClean(SecurityOrigin& origin) const
+{
+    return withInputs([&](const auto& inputs) {
+        return std::ranges::all_of(inputs, [&](const auto& input) {
+            return !input.image || protect(input.image)->isOriginClean(origin);
+        });
+    });
+}
+
 RefPtr<CrossfadeImage> CrossfadeImage::blend(const CrossfadeImage& from, const BlendingContext& context) const
 {
     ASSERT(equalInputImages(from));

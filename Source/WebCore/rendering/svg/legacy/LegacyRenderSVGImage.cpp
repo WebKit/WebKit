@@ -181,6 +181,9 @@ void LegacyRenderSVGImage::paintForeground(PaintInfo& paintInfo)
     if (!styleImage || !styleImage->canDraw(*this))
         return;
 
+    if (paintInfo.paintBehavior.contains(PaintBehavior::RecordCanvasDrawable) && !styleImage->isOriginClean(protect(document())->securityOrigin()))
+        return;
+
     auto placement = calculateSVGImagePlacement(*styleImage, *this, imageElement().preserveAspectRatio(), m_objectBoundingBox);
     auto destRect = placement.destination;
     auto srcRect = placement.source;

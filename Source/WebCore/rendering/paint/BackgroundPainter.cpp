@@ -281,7 +281,14 @@ template<typename Layer> void BackgroundPainter::paintFillLayerImpl(const Color&
 
     Color bgColor = color;
     RefPtr bgImage = layer.layer.image().tryStyleImage();
-    bool shouldPaintBackgroundImage = bgImage && bgImage->canRender(&m_renderer);
+
+    bool shouldPaintBackgroundImage = [&] {
+        if (!bgImage || !bgImage->canRender(&m_renderer))
+            return false;
+        if (!m_paintInfo.paintBehavior.contains(PaintBehavior::RecordCanvasDrawable))
+            return true;
+        return bgImage->isOriginClean(protect(m_renderer.document())->securityOrigin());
+    }();
 
     if (context.detectingContentfulPaint()) {
         if (!context.contentfulPaintDetected() && shouldPaintBackgroundImage && bgImage->cachedImage()) {

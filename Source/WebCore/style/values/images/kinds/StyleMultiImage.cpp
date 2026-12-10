@@ -100,6 +100,11 @@ WebCore::CachedImage* MultiImage::cachedImage() const
     return m_selectedImage->cachedImage();
 }
 
+bool MultiImage::isOriginClean(SecurityOrigin& origin) const
+{
+    return !m_selectedImage || protect(m_selectedImage)->isOriginClean(origin);
+}
+
 bool MultiImage::canRender(const RenderElement* renderer) const
 {
     return m_selectedImage && protect(m_selectedImage)->canRender(renderer);
