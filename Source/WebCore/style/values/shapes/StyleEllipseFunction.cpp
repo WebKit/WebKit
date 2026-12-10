@@ -100,16 +100,25 @@ FloatSize resolveRadii(const Ellipse& value, FloatSize boxSize, FloatPoint cente
     };
 }
 
-WebCore::Path pathForCenterCoordinate(const Ellipse& value, const FloatRect& boundingBox, FloatPoint center, ZoomFactor zoom)
+FloatRect boundingRectForCenterCoordinate(const Ellipse& value, const FloatRect& boundingBox, FloatPoint center, ZoomFactor zoom)
 {
     auto radii = resolveRadii(value, boundingBox.size(), center, zoom);
-    auto bounding = FloatRect {
+    return {
         center.x() - radii.width() + boundingBox.x(),
         center.y() - radii.height() + boundingBox.y(),
         radii.width() * 2,
         radii.height() * 2
     };
-    return cachedEllipsePath(bounding);
+}
+
+FloatRect boundingRect(const Ellipse& value, const FloatRect& boundingBox, ZoomFactor zoom)
+{
+    return boundingRectForCenterCoordinate(value, boundingBox, resolvePosition(value, boundingBox.size(), zoom), zoom);
+}
+
+WebCore::Path pathForCenterCoordinate(const Ellipse& value, const FloatRect& boundingBox, FloatPoint center, ZoomFactor zoom)
+{
+    return cachedEllipsePath(boundingRectForCenterCoordinate(value, boundingBox, center, zoom));
 }
 
 WebCore::Path PathComputation<Ellipse>::operator()(const Ellipse& value, const FloatRect& boundingBox, ZoomFactor zoom)

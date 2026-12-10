@@ -92,16 +92,25 @@ float resolveRadius(const Circle& value, FloatSize boxSize, FloatPoint center, Z
     );
 }
 
-WebCore::Path pathForCenterCoordinate(const Circle& value, const FloatRect& boundingBox, FloatPoint center, ZoomFactor zoom)
+FloatRect boundingRectForCenterCoordinate(const Circle& value, const FloatRect& boundingBox, FloatPoint center, ZoomFactor zoom)
 {
     auto radius = resolveRadius(value, boundingBox.size(), center, zoom);
-    auto bounding = FloatRect {
+    return {
         center.x() - radius + boundingBox.x(),
         center.y() - radius + boundingBox.y(),
         radius * 2,
         radius * 2
     };
-    return cachedCirclePath(bounding);
+}
+
+FloatRect boundingRect(const Circle& value, const FloatRect& boundingBox, ZoomFactor zoom)
+{
+    return boundingRectForCenterCoordinate(value, boundingBox, resolvePosition(value, boundingBox.size(), zoom), zoom);
+}
+
+WebCore::Path pathForCenterCoordinate(const Circle& value, const FloatRect& boundingBox, FloatPoint center, ZoomFactor zoom)
+{
+    return cachedCirclePath(boundingRectForCenterCoordinate(value, boundingBox, center, zoom));
 }
 
 WebCore::Path PathComputation<Circle>::operator()(const Circle& value, const FloatRect& boundingBox, ZoomFactor zoom)
