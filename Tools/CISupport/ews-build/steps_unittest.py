@@ -9029,7 +9029,7 @@ class TestFindModifiedLayoutTests(BuildStepMixinAdditions, unittest.TestCase):
         if expected_tests:
             self.expect_outcome(result=SUCCESS, state_string='Pull request contains relevant changes')
         else:
-            self.expect_outcome(result=SKIPPED, state_string="Pull request doesn't have relevant changes")
+            self.expect_outcome(result=SUCCESS, state_string='Pull request does not modify any layout tests')
         yield self.run_step()
 
         self.assertEqual(sorted(self.getProperty('modified_tests') or []), sorted(expected_tests))
@@ -9171,6 +9171,15 @@ class TestFindModifiedLayoutTests(BuildStepMixinAdditions, unittest.TestCase):
         rc = self.run_step()
         self.expect_property('modified_tests', None)
         return rc
+
+    def test_non_relevant_change_without_skipping_build(self):
+        self.setup_step(FindModifiedLayoutTests(skipBuildIfNoResult=False))
+        FindModifiedLayoutTests._get_changed_files = lambda x: b'Sample change which does not modify any layout test'
+        self.expect_outcome(result=SUCCESS, state_string='Pull request does not modify any layout tests')
+        self.expectRemoteCommands(
+            ExpectShell(workdir='wkdir', log_environ=False, command=['bash', '-c', 'diff -u -w base-expectations.txt new-expectations.txt | grep "^+[^+]" | grep -v "\\[.SKIP.\\]" | head -n 1000 || true']).exit(0)
+        )
+        return self.run_step()
 
     @expectedFailure
     def test_non_accessible_change(self):

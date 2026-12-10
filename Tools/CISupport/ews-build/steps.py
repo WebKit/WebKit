@@ -1848,6 +1848,7 @@ class FindModifiedLayoutTests(shell.ShellCommand, AnalyzeChange):
 
     def __init__(self, skipBuildIfNoResult=True):
         self.skipBuildIfNoResult = skipBuildIfNoResult
+        self.no_modified_tests = False
         self.command = ['bash', '-c', f'diff -u -w base-expectations.txt new-expectations.txt | grep "^+[^+]" | grep -v "\\[.SKIP.\\]" | head -n {self.MAX_MODIFIED_TESTS * 10} || true']
         super().__init__(logEnviron=False)
 
@@ -1944,10 +1945,13 @@ class FindModifiedLayoutTests(shell.ShellCommand, AnalyzeChange):
             self.results = SUCCESS
         else:
             yield self._addToLog('stdio', 'This change does not modify any layout tests\n')
+            if not self.skipBuildIfNoResult:
+                self.results = SUCCESS
+                self.no_modified_tests = True
+                return defer.returnValue(self.results)
             self.results = SKIPPED
-            if self.skipBuildIfNoResult:
-                self.build.results = SKIPPED
-                self.build.buildFinished([f"Pull request {self.getProperty('github.number', '')} doesn't have relevant changes"], SKIPPED)
+            self.build.results = SKIPPED
+            self.build.buildFinished([f"Pull request {self.getProperty('github.number', '')} doesn't have relevant changes"], SKIPPED)
         return defer.returnValue(self.results)
 
     def find_test_names_from_changed_files(self, changed_files):
@@ -1966,6 +1970,8 @@ class FindModifiedLayoutTests(shell.ShellCommand, AnalyzeChange):
     def getResultSummary(self):
         if self.results == WARNINGS:
             return {'step': 'Pull request could not be accessed'}
+        if self.no_modified_tests:
+            return {'step': 'Pull request does not modify any layout tests'}
         return super().getResultSummary()
 
 
