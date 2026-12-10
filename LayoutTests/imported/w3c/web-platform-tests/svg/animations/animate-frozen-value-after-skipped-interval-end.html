@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>A frozen animation holds its end value when an update skips past the end of its interval</title>
+<link rel="help" href="https://www.w3.org/TR/SMIL3/smil-timing.html#adef-fill">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+
+<svg width="200" height="200">
+    <rect id="target" width="0" height="100" fill="green">
+        <animate attributeName="width" begin="0s; 1000s" to="200" dur="25ms" fill="freeze"/>
+        <animate id="second" attributeName="width" begin="50ms" to="100" dur="500s"/>
+    </rect>
+</svg>
+
+<script>
+async_test(t => {
+    window.onload = t.step_func(() => {
+        t.step_timeout(() => {
+            const start = performance.now();
+            while (performance.now() - start < 60) { }
+        }, 0);
+    });
+    document.getElementById("second").addEventListener("beginEvent", t.step_func_done(() => {
+        const width = document.getElementById("target").width.animVal.value;
+        assert_greater_than(width, 100);
+        assert_less_than_equal(width, 200);
+    }));
+}, "A frozen lower-priority animation contributes its end value after the timeline jumps past its interval end");
+</script>

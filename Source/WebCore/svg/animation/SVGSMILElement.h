@@ -211,6 +211,8 @@ private:
     ActiveState m_activeState { Inactive };
     float m_lastPercent { 0 };
     unsigned m_lastRepeat { 0 };
+    // Set by checkRestart() when an update skips past the end of the interval to a later one.
+    std::optional<std::pair<float, unsigned>> m_percentAndRepeatAtSkippedIntervalEnd;
     unsigned m_documentOrderIndex { 0 };
 
     // How updateIntervalForProgress() resolved the current interval for this frame, and the active

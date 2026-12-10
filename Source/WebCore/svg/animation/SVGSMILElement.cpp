@@ -1047,8 +1047,12 @@ void SVGSMILElement::checkRestart(SMILTime elapsed)
         }
     }
 
-    if (elapsed >= m_intervalEnd)
-        resolveNextInterval();
+    if (elapsed >= m_intervalEnd) {
+        unsigned repeatAtIntervalEnd = 0;
+        float percentAtIntervalEnd = calculateAnimationPercentAndRepeat(m_intervalEnd, repeatAtIntervalEnd);
+        if (resolveNextInterval() && elapsed < m_intervalBegin)
+            m_percentAndRepeatAtSkippedIntervalEnd = { percentAtIntervalEnd, repeatAtIntervalEnd };
+    }
 }
 
 void SVGSMILElement::seekToIntervalCorrespondingToTime(SMILTime elapsed)
@@ -1178,6 +1182,7 @@ void SVGSMILElement::updateIntervalForProgress(SMILTime elapsed, bool seekToTime
     // Remember the state at the start of the frame so progress() can fire begin/end events for
     // whatever transition happens now.
     m_previousActiveState = m_activeState;
+    m_percentAndRepeatAtSkippedIntervalEnd = std::nullopt;
 
     if (!m_intervalBegin.isFinite()) {
         m_progressDisposition = ProgressDisposition::NotContributing;
@@ -1252,9 +1257,8 @@ bool SVGSMILElement::progress(SMILTime elapsed, SVGSMILElement& firstAnimation, 
     float percent = 0;
     if (elapsed < m_intervalBegin) {
         // checkRestart() advanced us to an interval that begins in the future (a gap between
-        // intervals); a frozen element holds its last value until that interval begins.
-        percent = m_lastPercent;
-        repeat = m_lastRepeat;
+        // intervals); a frozen element holds the end value of the previous interval until then.
+        std::tie(percent, repeat) = m_percentAndRepeatAtSkippedIntervalEnd.value_or(std::pair { m_lastPercent, m_lastRepeat });
     } else
         percent = calculateAnimationPercentAndRepeat(elapsed, repeat);
 
