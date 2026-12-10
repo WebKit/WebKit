@@ -794,6 +794,13 @@ selectors = [
     { name = "requestLinkComponentHidingRules:completionHandler:", class = "?" },
 ]
 
+# WebPrivacy SPI for the quirk table (WPResources).
+[[staging]]
+request = "rdar://194821326"
+selectors = [
+    { name = "requestQuirkTable:completionHandler:", class = "?" },
+]
+
 # CFNetwork SPI used by WebKit's network stack implementation. Other browser engines
 # can, and often do, provide their own network stack implementation, and would
 # not need this SPI.

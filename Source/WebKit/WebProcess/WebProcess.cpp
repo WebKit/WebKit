@@ -2662,6 +2662,11 @@ void WebProcess::updateConsistentPrivacyQuirkFilter(ScriptTrackingPrivacyRules&&
     m_consistentPrivacyQuirkFilter = WTF::makeUnique<ScriptTrackingPrivacyFilter>(WTF::move(rules));
 }
 
+void WebProcess::updateQuirkTable(QuirkTable&& table)
+{
+    setQuirkTable(WTF::move(table));
+}
+
 void WebProcess::setChildProcessDebuggabilityEnabled(bool childProcessDebuggabilityEnabled)
 {
     m_childProcessDebuggabilityEnabled = childProcessDebuggabilityEnabled;

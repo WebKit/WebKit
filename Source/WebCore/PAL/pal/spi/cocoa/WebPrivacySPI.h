@@ -192,6 +192,18 @@ typedef void (^WKWPResourcesRuleListCompletionHandler)(WKContentRuleList *, NSEr
 - (void)loadDefaultContentRuleListForStore:(WKContentRuleListStore *)store completionHandler:(WKWPResourcesRuleListCompletionHandler)completionHandler;
 @end
 
+#if !defined(HAS_WEB_PRIVACY_QUIRK_TABLE_API)
+
+#define WPResourceTypeQuirkTable ((WPResourceType)15)
+
+typedef void (^WKWPResourcesQuirkTableCompletionHandler)(NSData *, NSError *);
+
+@interface WPResources (Staging_QuirkTable)
+- (void)requestQuirkTable:(WPResourceRequestOptions *)options completionHandler:(WKWPResourcesQuirkTableCompletionHandler)completion;
+@end
+
+#endif
+
 #if !__has_include(<WebPrivacy/WPFingerprintingScript.h>) || __has_feature(modules)
 
 #define WPResourceTypeFingerprintingScripts ((WPResourceType)9)

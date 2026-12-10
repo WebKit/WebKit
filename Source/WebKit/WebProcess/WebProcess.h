@@ -134,6 +134,7 @@ struct MessageWithMessagePorts;
 struct MockMediaDevice;
 struct PrewarmInformation;
 struct PlatformMediaSessionRemoteCommandArgument;
+struct QuirkTable;
 struct ScreenProperties;
 struct ServiceWorkerContextData;
 struct JSHandleIdentifierType;
@@ -754,6 +755,7 @@ private:
 
     void updateScriptTrackingPrivacyFilter(ScriptTrackingPrivacyRules&&);
     void updateConsistentPrivacyQuirkFilter(ScriptTrackingPrivacyRules&&);
+    void updateQuirkTable(WebCore::QuirkTable&&);
 
 #if HAVE(DISPLAY_LINK)
     void displayDidRefresh(uint32_t displayID, const WebCore::DisplayUpdate&);
