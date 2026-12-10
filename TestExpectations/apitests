@@ -433,7 +433,6 @@ webkit.org/b/245241 [ mac ] TestWebKitAPI.WKWebViewCloseAllMediaPresentationsInt
 rdar://137236225 [ mac ] TestWebKitAPI.WKWebViewSuspendAllMediaPlayback.AfterLoading [ Skip ]
 rdar://169658576 [ mac ] TestWebKitAPI.WKWebViewSuspendAllMediaPlayback.PauseWhenResume [ Skip ]
 webkit.org/b/307003 [ ios ipad ] TestWebKitAPI.WKWebViewSuspendAllMediaPlayback.PauseWhenResume [ Pass Failure ]
-webkit.org/b/330974 [ iOS27 ] TestWebKitAPI.WritingTools.CompositionWithAttemptedEditing [ Pass Failure ]
 webkit.org/b/316706 [ ios ] TestWebKitAPI.WritingTools.CompositionWithMultipleChunks [ Pass Timeout ]
 webkit.org/b/292940 [ ios ] TestWebKitAPI.WritingTools.PanelHidesInputAccessoryView [ Skip ]
 webkit.org/b/315673 [ mac ] TestWebKitAPI.WritingTools.ProofreadingWithUntitledImageAttachment [ Pass Failure ]
