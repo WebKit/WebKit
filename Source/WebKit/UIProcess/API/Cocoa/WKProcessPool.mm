@@ -908,6 +908,7 @@ NODELETE static _WKProcessState processStateFromThrottleState(WebKit::ProcessThr
     NSTimeInterval _totalForegroundTime;
     NSTimeInterval _totalBackgroundTime;
     NSTimeInterval _totalSuspendedTime;
+    BOOL _enhancedSecurity;
 }
 
 @synthesize webContentState = _webContentState;
@@ -916,6 +917,7 @@ NODELETE static _WKProcessState processStateFromThrottleState(WebKit::ProcessThr
 @synthesize totalForegroundTime = _totalForegroundTime;
 @synthesize totalBackgroundTime = _totalBackgroundTime;
 @synthesize totalSuspendedTime = _totalSuspendedTime;
+@synthesize enhancedSecurity = _enhancedSecurity;
 
 - (instancetype)initWithTaskInfo:(const WebKit::AuxiliaryProcessProxy::TaskInfo&)info process:(const WebKit::WebProcessProxy&)process
 {
@@ -944,6 +946,8 @@ NODELETE static _WKProcessState processStateFromThrottleState(WebKit::ProcessThr
     _totalForegroundTime = process.totalForegroundTime().seconds();
     _totalBackgroundTime = process.totalBackgroundTime().seconds();
     _totalSuspendedTime = process.totalSuspendedTime().seconds();
+
+    _enhancedSecurity = WebKit::isEnhancedSecurityEnabledForState(process.enhancedSecurity());
 
     return self;
 }
