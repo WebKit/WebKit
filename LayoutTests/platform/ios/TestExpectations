@@ -9351,8 +9351,6 @@ imported/w3c/web-platform-tests/html/canvas/element/path-objects/2d.path.isPoint
 
 imported/w3c/web-platform-tests/html/rendering/replaced-elements/attributes-for-embedded-content-and-images/video-aspect-ratio.html [ Failure ] # rdar://178007924
 
-imported/w3c/web-platform-tests/html/semantics/embedded-content/the-video-element/video_size_preserved_after_ended.html [ Failure ] # rdar://178007984
-
 imported/w3c/web-platform-tests/html/semantics/embedded-content/the-audio-element/audio-loading-lazy-autoplay-when-visible.html [ Failure ] # rdar://178007985
 
 imported/w3c/web-platform-tests/html/semantics/embedded-content/image-maps/image-map-processing-model/hash-name-reference-dynamic.html [ Failure ] # rdar://178008050
@@ -9642,10 +9640,6 @@ webgl/2.0.y/conformance/uniforms/out-of-bounds-uniform-array-access.html [ Pass 
 
 webgl/2.0.y/conformance2/sync/sync-webgl-specific.html [ Pass Timeout ] # rdar://178168806
 
-fast/css/content/content-none.html [ Pass Timeout ] # rdar://178168875
-
-dom/xhtml/level2/html/object01.xhtml [ Pass Timeout ] # rdar://178168900
-
 http/tests/security/contentSecurityPolicy/multipart-three-part.py [ Pass Timeout ] # rdar://178168974
 
 http/wpt/background-fetch/background-fetch-pause-resume.window.html [ Pass Failure ] # rdar://178169024
@@ -9774,8 +9768,6 @@ webgl/1.0.x/deqp/data/gles2/shaders/swizzles_vec3.html [ Pass Timeout ] # rdar:/
 webgl/1.0.x/deqp/data/gles2/shaders/swizzles_vec4.html [ Pass Timeout ] # rdar://178168863
 webgl/1.0.x/deqp/data/gles2/shaders/swizzles_ivec3.html [ Pass Timeout ] # rdar://178168863
 webgl/1.0.x/deqp/data/gles2/shaders/conversions_vector_to_scalar.html [ Pass Timeout ] # rdar://178168863
-
-dom/xhtml/level2/html/HTMLObjectElement01.xhtml [ Pass Timeout ] # rdar://178168900
 
 imported/w3c/web-platform-tests/FileAPI/blob/Blob-newobject.any.serviceworker.html [ Pass Failure ] # rdar://178172757
 
