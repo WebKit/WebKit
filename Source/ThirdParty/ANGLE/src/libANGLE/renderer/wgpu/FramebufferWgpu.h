@@ -108,6 +108,13 @@ class FramebufferWgpu : public FramebufferImpl
         return mCurrentDepthStencilFormat;
     }
 
+    // The color attachments whose format has no alpha, but which are stored in a format with alpha.
+    // Their alpha is 1 (OpenGL ES 3.0 section 4.1), so draws must not write it.
+    gl::DrawBufferMask getEmulatedAlphaAttachmentMask() const
+    {
+        return mEmulatedAlphaAttachmentMask;
+    }
+
     // Whether the framebuffer is rendered to with a negated y coordinate, so that the bottom row
     // in GL window coordinates is the last row of its images in the y-down WebGPU coordinates. A
     // window surface is flipped, and GL_FRAMEBUFFER_FLIP_Y_MESA (GL_MESA_framebuffer_flip_y)
@@ -175,6 +182,7 @@ class FramebufferWgpu : public FramebufferImpl
     RenderTargetCache<RenderTargetWgpu> mRenderTargetCache;
 
     gl::DrawBuffersArray<WGPUTextureFormat> mCurrentColorAttachmentFormats;
+    gl::DrawBufferMask mEmulatedAlphaAttachmentMask;
     WGPUTextureFormat mCurrentDepthStencilFormat = WGPUTextureFormat_Undefined;
 
     // Whether this framebuffer is a window surface, which is rendered to with a negated y

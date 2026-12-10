@@ -1087,6 +1087,12 @@ void ContextWgpu::updatePipelineColorMasks()
         enabledDrawBuffers &= executable->getActiveOutputVariablesMask();
     }
 
+    // Draws don't write the alpha of the color buffers without alpha that are stored in formats
+    // with alpha, which is 1 (OpenGL ES 3.0 section 4.1), as clears and robust resource
+    // initialization set it. So blends read a destination alpha of 1.
+    const gl::DrawBufferMask emulatedAlphaAttachments =
+        framebufferWgpu->getEmulatedAlphaAttachmentMask();
+
     bool changed = false;
 
     const gl::BlendStateExt &blendStateExt = mState.getBlendStateExt();
@@ -1097,6 +1103,7 @@ void ContextWgpu::updatePipelineColorMasks()
         if (enabledDrawBuffers.test(i))
         {
             blendStateExt.getColorMaskIndexed(i, &r, &g, &b, &a);
+            a = a && !emulatedAlphaAttachments.test(i);
         }
         changed = mRenderPipelineDesc.setColorWriteMask(i, r, g, b, a) || changed;
     }

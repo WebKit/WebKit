@@ -2694,7 +2694,6 @@
 // Can't use a uniform struct outside of uniform address space.
 376553328 AST WGPU : SimpleUniformTestES3.UseUniformStructOutsideOfUniformAddressSpace/* = SKIP
 42267100 AST WGPU : SimpleUniformTest.BoolStructAndArraysPassedToFunctions/* = SKIP
-42267012 WGPU : ClearTest.ChangeFramebufferAttachmentFromRGBAtoRGB* = SKIP
 42267012 WGPU : ClearTestES3.ClearAndReadPixels3DTexture/* = SKIP
 42267012 WGPU : ClearTestES3.DrawAfterClearWithGaps/* = SKIP
 42267012 WGPU : ClearTestES3.*WithBlit*/* = SKIP

@@ -568,6 +568,286 @@ TEST_P(FramebufferFormatsTest, RGB8Renderbuffer)
     EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::red);
 }
 
+// Tests of color buffers whose format has no alpha, which backends may store in formats with alpha.
+class FramebufferFormatsWithoutAlphaTest : public ANGLETest<>
+{
+  protected:
+    FramebufferFormatsWithoutAlphaTest()
+    {
+        setWindowWidth(16);
+        setWindowHeight(16);
+        setConfigRedBits(8);
+        setConfigGreenBits(8);
+        setConfigBlueBits(8);
+        setConfigAlphaBits(8);
+    }
+};
+
+// Test that draws into color buffers whose format has no alpha don't change the alpha that they
+// read, which is 1 (OpenGL ES 3.0 section 4.1), also with blends that read the destination alpha.
+TEST_P(FramebufferFormatsWithoutAlphaTest, DrawsDontWriteAlpha)
+{
+    const bool isES3           = getClientMajorVersion() >= 3;
+    const bool hasRG           = isES3 || IsGLExtensionEnabled("GL_EXT_texture_rg");
+    const bool hasHalfFloatTex = isES3 || IsGLExtensionEnabled("GL_OES_texture_half_float");
+    const bool hasHalfFloatRT  = IsGLExtensionEnabled("GL_EXT_color_buffer_half_float");
+    const bool hasFloatRT      = IsGLExtensionEnabled("GL_EXT_color_buffer_float");
+    const GLenum halfFloatType = isES3 ? GL_HALF_FLOAT : GL_HALF_FLOAT_OES;
+    const GLenum rg8Format     = isES3 ? GL_RG8 : GL_RG;
+    const GLenum r8Format      = isES3 ? GL_R8 : GL_RED;
+    const GLenum rgb16fFormat  = isES3 ? GL_RGB16F : GL_RGB;
+
+    ANGLE_GL_PROGRAM(program, essl1_shaders::vs::Simple(), essl1_shaders::fs::UniformColor());
+    glUseProgram(program);
+    const GLint colorLocation = glGetUniformLocation(program, essl1_shaders::ColorUniform());
+    ASSERT_NE(colorLocation, -1);
+
+    struct ColorBuffer
+    {
+        const char *name;
+        // Whether the color buffer is a renderbuffer, else a texture.
+        bool isRenderbuffer;
+        GLenum internalFormat;
+        // The format and the type of glTexImage2D() for a texture.
+        GLenum format;
+        GLenum type;
+        // Whether the context supports the format.
+        bool supported;
+        // Whether the format is color-renderable in all contexts that support it. If not, the
+        // format is tested only if the framebuffer is complete.
+        bool alwaysRenderable;
+        bool isFloat;
+    };
+    const ColorBuffer colorBuffers[] = {
+        {"RGB, UNSIGNED_BYTE texture", false, GL_RGB, GL_RGB, GL_UNSIGNED_BYTE, true, true, false},
+        {"RGB, UNSIGNED_SHORT_5_6_5 texture", false, GL_RGB, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, true,
+         true, false},
+        {"RGB8 texture", false, GL_RGB8, GL_RGB, GL_UNSIGNED_BYTE, isES3, true, false},
+        {"RGB565 texture", false, GL_RGB565, GL_RGB, GL_UNSIGNED_BYTE, isES3, true, false},
+        {"RG8 texture", false, rg8Format, GL_RG, GL_UNSIGNED_BYTE, hasRG, true, false},
+        {"R8 texture", false, r8Format, GL_RED, GL_UNSIGNED_BYTE, hasRG, true, false},
+        {"RGB half-float texture", false, rgb16fFormat, GL_RGB, halfFloatType,
+         hasHalfFloatTex && hasHalfFloatRT, false, true},
+        {"RG16F texture", false, GL_RG16F, GL_RG, GL_HALF_FLOAT,
+         isES3 && (hasHalfFloatRT || hasFloatRT), false, true},
+        {"R11F_G11F_B10F texture", false, GL_R11F_G11F_B10F, GL_RGB, GL_HALF_FLOAT,
+         isES3 && hasFloatRT, true, true},
+        {"RGB565 renderbuffer", true, GL_RGB565, GL_NONE, GL_NONE, true, true, false},
+        {"RGB8 renderbuffer", true, GL_RGB8, GL_NONE, GL_NONE,
+         isES3 || IsGLExtensionEnabled("GL_OES_rgb8_rgba8"), true, false},
+        {"RG8 renderbuffer", true, GL_RG8, GL_NONE, GL_NONE, hasRG, true, false},
+        {"R8 renderbuffer", true, GL_R8, GL_NONE, GL_NONE, hasRG, true, false},
+        {"RGB16F renderbuffer", true, GL_RGB16F, GL_NONE, GL_NONE, hasHalfFloatRT, false, true},
+        {"R11F_G11F_B10F renderbuffer", true, GL_R11F_G11F_B10F, GL_NONE, GL_NONE,
+         isES3 && hasFloatRT, true, true},
+    };
+
+    for (const ColorBuffer &colorBuffer : colorBuffers)
+    {
+        if (!colorBuffer.supported)
+        {
+            continue;
+        }
+        SCOPED_TRACE(colorBuffer.name);
+
+        GLTexture texture;
+        GLRenderbuffer renderbuffer;
+        GLFramebuffer framebuffer;
+        glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+        if (colorBuffer.isRenderbuffer)
+        {
+            glBindRenderbuffer(GL_RENDERBUFFER, renderbuffer);
+            glRenderbufferStorage(GL_RENDERBUFFER, colorBuffer.internalFormat, 1, 1);
+            glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER,
+                                      renderbuffer);
+        }
+        else
+        {
+            glBindTexture(GL_TEXTURE_2D, texture);
+            glTexImage2D(GL_TEXTURE_2D, 0, colorBuffer.internalFormat, 1, 1, 0, colorBuffer.format,
+                         colorBuffer.type, nullptr);
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
+        }
+        if (!colorBuffer.alwaysRenderable &&
+            (glGetError() != GL_NO_ERROR ||
+             glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE))
+        {
+            continue;
+        }
+        ASSERT_GL_NO_ERROR();
+        ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+        // The components that the format doesn't have read 0, except alpha, which reads 1.
+        GLint redBits = 0, greenBits = 0, blueBits = 0;
+        glGetIntegerv(GL_RED_BITS, &redBits);
+        glGetIntegerv(GL_GREEN_BITS, &greenBits);
+        glGetIntegerv(GL_BLUE_BITS, &blueBits);
+        auto expectPixel = [&](float r, float g, float b) {
+            const float expectedR = redBits > 0 ? r : 0.0f;
+            const float expectedG = greenBits > 0 ? g : 0.0f;
+            const float expectedB = blueBits > 0 ? b : 0.0f;
+            if (colorBuffer.isFloat)
+            {
+                EXPECT_PIXEL_COLOR32F_NEAR(0, 0, GLColor32F(expectedR, expectedG, expectedB, 1.0f),
+                                           0.01f);
+            }
+            else
+            {
+                EXPECT_PIXEL_COLOR_NEAR(
+                    0, 0, GLColor(angle::Vector4(expectedR, expectedG, expectedB, 1.0f)), 1);
+            }
+        };
+
+        glDisable(GL_BLEND);
+        glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
+        glClear(GL_COLOR_BUFFER_BIT);
+        expectPixel(0.0f, 0.0f, 0.0f);
+
+        // A draw of alpha 0.25.
+        glUniform4f(colorLocation, 1.0f, 0.0f, 1.0f, 0.25f);
+        drawQuad(program, essl1_shaders::PositionAttrib(), 0.5f);
+        expectPixel(1.0f, 0.0f, 1.0f);
+
+        // The destination alpha is 1, so the blend replaces the color with the source color.
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_DST_ALPHA, GL_ONE_MINUS_DST_ALPHA);
+        glUniform4f(colorLocation, 0.0f, 1.0f, 0.0f, 0.5f);
+        drawQuad(program, essl1_shaders::PositionAttrib(), 0.5f);
+        expectPixel(0.0f, 1.0f, 0.0f);
+
+        // The factor min(As, 1 - Ad) of GL_SRC_ALPHA_SATURATE is 0, so the blend keeps the color.
+        glBlendFunc(GL_SRC_ALPHA_SATURATE, GL_ONE);
+        glUniform4f(colorLocation, 1.0f, 0.0f, 1.0f, 0.5f);
+        drawQuad(program, essl1_shaders::PositionAttrib(), 0.5f);
+        expectPixel(0.0f, 1.0f, 0.0f);
+        glDisable(GL_BLEND);
+        ASSERT_GL_NO_ERROR();
+    }
+}
+
+// Test that draws into multiple color buffers write the alpha of those whose format has alpha,
+// but not of those whose format has no alpha, which reads 1 (OpenGL ES 3.0 section 4.1).
+TEST_P(FramebufferFormatsWithoutAlphaTest, DrawsDontWriteAlphaMultipleDrawBuffers)
+{
+    const bool isES3 = getClientMajorVersion() >= 3;
+    ANGLE_SKIP_TEST_IF(!isES3 && !EnsureGLExtensionEnabled("GL_EXT_draw_buffers"));
+    GLint maxDrawBuffers = 0;
+    glGetIntegerv(GL_MAX_DRAW_BUFFERS, &maxDrawBuffers);
+    ANGLE_SKIP_TEST_IF(maxDrawBuffers < 3);
+
+    constexpr char kES2FS[] = R"(#extension GL_EXT_draw_buffers : require
+precision mediump float;
+uniform vec4 color;
+void main()
+{
+    gl_FragData[0] = color;
+    gl_FragData[1] = color;
+    gl_FragData[2] = color;
+})";
+    constexpr char kES3FS[] = R"(#version 300 es
+precision mediump float;
+uniform vec4 color;
+layout(location = 0) out vec4 color0;
+layout(location = 1) out vec4 color1;
+layout(location = 2) out vec4 color2;
+void main()
+{
+    color0 = color;
+    color1 = color;
+    color2 = color;
+})";
+    ANGLE_GL_PROGRAM(program, isES3 ? essl3_shaders::vs::Simple() : essl1_shaders::vs::Simple(),
+                     isES3 ? kES3FS : kES2FS);
+    glUseProgram(program);
+    const GLint colorLocation = glGetUniformLocation(program, "color");
+    ASSERT_NE(colorLocation, -1);
+
+    // Color buffers of RGB, RGBA and RGB 565. In OpenGL ES 2.0, the color attachments must have
+    // the same number of bitplanes (OpenGL ES 2.0 section 4.4.5), so they are RGB 565, RGBA 4444
+    // and RGB 565.
+    struct ColorBuffer
+    {
+        GLenum internalFormat;
+        GLenum format;
+        GLenum type;
+        bool hasAlpha;
+    };
+    const ColorBuffer kES3ColorBuffers[3] = {
+        {GL_RGB8, GL_RGB, GL_UNSIGNED_BYTE, false},
+        {GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE, true},
+        {GL_RGB565, GL_RGB, GL_UNSIGNED_BYTE, false},
+    };
+    const ColorBuffer kES2ColorBuffers[3] = {
+        {GL_RGB, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, false},
+        {GL_RGBA, GL_RGBA, GL_UNSIGNED_SHORT_4_4_4_4, true},
+        {GL_RGB, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, false},
+    };
+    const ColorBuffer *colorBuffers = isES3 ? kES3ColorBuffers : kES2ColorBuffers;
+    GLTexture textures[3];
+    GLFramebuffer readFramebuffers[3];
+    GLFramebuffer framebuffer;
+    glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+    for (GLuint i = 0; i < 3; ++i)
+    {
+        glBindTexture(GL_TEXTURE_2D, textures[i]);
+        glTexImage2D(GL_TEXTURE_2D, 0, colorBuffers[i].internalFormat, 1, 1, 0,
+                     colorBuffers[i].format, colorBuffers[i].type, nullptr);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0 + i, GL_TEXTURE_2D, textures[i],
+                               0);
+    }
+    constexpr GLenum kDrawBuffers[] = {GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1,
+                                       GL_COLOR_ATTACHMENT2};
+    if (isES3)
+    {
+        glDrawBuffers(3, kDrawBuffers);
+    }
+    else
+    {
+        glDrawBuffersEXT(3, kDrawBuffers);
+    }
+    ASSERT_GL_NO_ERROR();
+    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+
+    // Each color buffer is read through a framebuffer of its own.
+    for (GLuint i = 0; i < 3; ++i)
+    {
+        glBindFramebuffer(GL_FRAMEBUFFER, readFramebuffers[i]);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, textures[i], 0);
+        ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
+    }
+    auto expectPixels = [&](const GLColor &withAlpha, const GLColor &withoutAlpha) {
+        for (GLuint i = 0; i < 3; ++i)
+        {
+            SCOPED_TRACE(testing::Message() << "color attachment " << i);
+            glBindFramebuffer(GL_FRAMEBUFFER, readFramebuffers[i]);
+            const GLColor &expected = colorBuffers[i].hasAlpha ? withAlpha : withoutAlpha;
+            EXPECT_PIXEL_COLOR_NEAR(0, 0, expected, 1);
+        }
+        glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+    };
+
+    glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    expectPixels(GLColor::transparentBlack, GLColor::black);
+
+    // A draw of alpha 0.2, which 4 bits represent exactly.
+    glUniform4f(colorLocation, 1.0f, 0.0f, 1.0f, 0.2f);
+    drawQuad(program, isES3 ? essl3_shaders::PositionAttrib() : essl1_shaders::PositionAttrib(),
+             0.5f);
+    expectPixels(GLColor(255, 0, 255, 51), GLColor::magenta);
+
+    // The blend multiplies the source color by the destination alpha, which is 1 in the color
+    // buffers without alpha.
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_DST_ALPHA, GL_ZERO);
+    glUniform4f(colorLocation, 0.0f, 1.0f, 0.0f, 1.0f);
+    drawQuad(program, isES3 ? essl3_shaders::PositionAttrib() : essl1_shaders::PositionAttrib(),
+             0.5f);
+    glDisable(GL_BLEND);
+    expectPixels(GLColor(0, 51, 0, 51), GLColor::green);
+    ASSERT_GL_NO_ERROR();
+}
+
 class FramebufferTest_ES3 : public ANGLETest<>
 {
   protected:
@@ -11332,6 +11612,7 @@ ANGLE_INSTANTIATE_TEST_ES2_AND(FramebufferExtensionsTest,
                                ES2_VULKAN().disable(Feature::PreferDynamicRendering));
 ANGLE_INSTANTIATE_TEST_ES2_AND_ES3_AND(FramebufferFormatsTest,
                                        ES2_VULKAN().disable(Feature::PreferDynamicRendering));
+ANGLE_INSTANTIATE_TEST_ES2_AND_ES3_AND(FramebufferFormatsWithoutAlphaTest, ES3_WEBGPU());
 
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(FramebufferTest_ES3);
 ANGLE_INSTANTIATE_TEST_ES3_AND(FramebufferTest_ES3,

@@ -644,6 +644,16 @@ angle::Result FramebufferWgpu::syncState(const gl::Context *context,
                 ANGLE_TRY(mRenderTargetCache.updateColorRenderTarget(context, mState, colorIndexGL,
                                                                      &readColorTargetUpdated));
 
+                // A color buffer without alpha may be stored in a format with alpha. Its alpha is
+                // 1, and the context masks it in the render pipelines, so that draws keep it.
+                RenderTargetWgpu *colorRT = mRenderTargetCache.getColors()[colorIndexGL];
+                mEmulatedAlphaAttachmentMask.set(
+                    colorIndexGL,
+                    colorRT && colorRT->getImage() &&
+                        angle::Format::Get(colorRT->getImage()->getIntendedFormatID()).alphaBits ==
+                            0 &&
+                        angle::Format::Get(colorRT->getImage()->getActualFormatID()).alphaBits > 0);
+
                 // Window system framebuffer only have one color attachment and its property should
                 // never change unless via DIRTY_BIT_DRAW_BUFFERS bit.
                 if (!mState.isDefault())
