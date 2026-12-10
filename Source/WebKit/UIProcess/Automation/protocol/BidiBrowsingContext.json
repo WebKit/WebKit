@@ -13,6 +13,19 @@
             "type": "string"
         },
         {
+            "id": "Download",
+            "description": "A unique identifier for a download.",
+            "spec": "https://w3c.github.io/webdriver-bidi/#type-browsingContext-Download",
+            "type": "string"
+        },
+        {
+            "id": "DownloadEndStatus",
+            "description": "How a download ended.",
+            "spec": "https://w3c.github.io/webdriver-bidi/#event-browsingContext-downloadEnd",
+            "type": "string",
+            "enum": [ "canceled", "complete" ]
+        },
+        {
             "id": "CreateType",
             "description": "The type of browsing context to be created.",
             "spec": "https://w3c.github.io/webdriver-bidi/#command-browsingContext-create",
@@ -375,6 +388,37 @@
                 { "name": "navigation", "$ref": "BidiBrowsingContext.NavigationID", "nullable": true },
                 { "name": "timestamp", "type": "number", "description": "Time value in milliseconds representing the current date and time in UTC." },
                 { "name": "url", "type": "string" }
+            ]
+        },
+        {
+            "name": "downloadWillBegin",
+            "description": "Event fired when a download is about to begin in a navigable.",
+            "spec": "https://w3c.github.io/webdriver-bidi/#event-browsingContext-downloadWillBegin",
+            "wpt": "https://github.com/web-platform-tests/wpt/tree/master/webdriver/tests/bidi/browsing_context/download_will_begin",
+            "parameters": [
+                { "name": "context", "$ref": "BidiBrowsingContext.BrowsingContext" },
+                { "name": "navigation", "$ref": "BidiBrowsingContext.NavigationID", "nullable": true, "description": "The navigation ID, or null when the download did not start as a navigation, e.g. a link with a download attribute." },
+                { "name": "timestamp", "type": "number", "description": "Time value in milliseconds representing the current date and time in UTC." },
+                { "name": "url", "type": "string", "description": "The URL of the response being downloaded." },
+                { "name": "userContext", "$ref": "BidiBrowser.UserContext" },
+                { "name": "download", "$ref": "BidiBrowsingContext.Download" },
+                { "name": "suggestedFilename", "type": "string" }
+            ]
+        },
+        {
+            "name": "downloadEnd",
+            "description": "Event fired when a download finishes or is canceled.",
+            "spec": "https://w3c.github.io/webdriver-bidi/#event-browsingContext-downloadEnd",
+            "wpt": "https://github.com/web-platform-tests/wpt/tree/master/webdriver/tests/bidi/browsing_context/download_end",
+            "parameters": [
+                { "name": "context", "$ref": "BidiBrowsingContext.BrowsingContext" },
+                { "name": "navigation", "$ref": "BidiBrowsingContext.NavigationID", "nullable": true },
+                { "name": "timestamp", "type": "number", "description": "Time value in milliseconds representing the current date and time in UTC." },
+                { "name": "url", "type": "string", "description": "The URL of the response that was downloaded." },
+                { "name": "userContext", "$ref": "BidiBrowser.UserContext" },
+                { "name": "download", "$ref": "BidiBrowsingContext.Download" },
+                { "name": "status", "$ref": "BidiBrowsingContext.DownloadEndStatus" },
+                { "name": "filepath", "type": "string", "optional": true, "nullable": true, "description": "The absolute path of the downloaded file, or null when it is not available. Only present when the status is 'complete'." }
             ]
         },
         {

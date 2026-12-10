@@ -7594,6 +7594,9 @@ void WebPageProxy::receivedNavigationResponsePolicyDecision(WebProcessProxy& pro
         if (navigation) {
             download->setWasUserInitiated(navigation->wasUserInitiated());
             download->setRedirectChain(navigation->takeRedirectChain());
+#if ENABLE(WEBDRIVER_BIDI)
+            download->setNavigationForAutomation(navigation->navigationID(), navigationResponse->frame().frameInfoData().frameID);
+#endif
         }
 
         auto downloadID = download->downloadID();

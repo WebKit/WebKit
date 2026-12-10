@@ -32,6 +32,8 @@
 #include "SandboxExtension.h"
 #include "UseDownloadPlaceholder.h"
 #include "WebsiteDataStore.h"
+#include <WebCore/FrameIdentifier.h>
+#include <WebCore/NavigationIdentifier.h>
 #include <WebCore/ResourceRequest.h>
 #include <wtf/Forward.h>
 #include <wtf/Ref.h>
@@ -57,9 +59,11 @@ namespace WebKit {
 
 class DownloadProxyMap;
 class ProcessAssertion;
+class WebAutomationSession;
 class WebPageProxy;
 
 enum class AllowOverwrite : bool;
+enum class WebAutomationSessionDownloadEndStatus : bool;
 
 struct FrameInfoData;
 
@@ -115,6 +119,18 @@ public:
     void setDidStartCallback(CompletionHandler<void(DownloadProxy*)>&& callback) { m_didStartCallback = WTF::move(callback); }
     void setSuggestedFilename(const String& suggestedFilename) { m_suggestedFilename = suggestedFilename; }
 
+#if ENABLE(WEBDRIVER_BIDI)
+    // The navigation whose response became this download and the frame that was navigating, for WebDriver BiDi's
+    // download events. A download that did not start as a navigation, e.g. for a link with a download attribute, has neither.
+    void setNavigationForAutomation(WebCore::NavigationIdentifier navigationID, WebCore::FrameIdentifier navigatedFrameID)
+    {
+        m_navigationID = navigationID;
+        m_navigatedFrameID = navigatedFrameID;
+    }
+    std::optional<WebCore::NavigationIdentifier> navigationID() const { return m_navigationID; }
+    std::optional<WebCore::FrameIdentifier> navigatedFrameID() const { return m_navigatedFrameID; }
+#endif
+
     // Message handlers.
     void didStart(const WebCore::ResourceRequest&, const String& suggestedFilename);
     void didReceiveAuthenticationChallenge(WebCore::AuthenticationChallenge&&, AuthenticationChallengeIdentifier);
@@ -142,6 +158,11 @@ private:
     // IPC::MessageReceiver
     void didReceiveMessage(IPC::Connection&, IPC::Decoder&) override;
 
+#if ENABLE(WEBDRIVER_BIDI)
+    void attachAutomationSession();
+    void notifyAutomationSessionOfDownloadEnd(WebAutomationSessionDownloadEndStatus);
+#endif
+
 #if HAVE(MODERN_DOWNLOADPROGRESS)
     static Vector<uint8_t> bookmarkDataForURL(const URL&);
 #endif
@@ -167,6 +188,12 @@ private:
 #endif
 #if HAVE(MODERN_DOWNLOADPROGRESS)
     RefPtr<ProcessAssertion> m_assertion;
+#endif
+#if ENABLE(WEBDRIVER_BIDI)
+    std::optional<WebCore::NavigationIdentifier> m_navigationID;
+    std::optional<WebCore::FrameIdentifier> m_navigatedFrameID;
+    // Set from when the download starts until its end is reported.
+    WeakPtr<WebAutomationSession> m_automationSession;
 #endif
 };
 

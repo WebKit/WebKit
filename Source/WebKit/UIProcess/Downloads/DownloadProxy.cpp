@@ -35,6 +35,7 @@
 #include "NetworkProcessMessages.h"
 #include "NetworkProcessProxy.h"
 #include "ProcessAssertion.h"
+#include "WebAutomationSession.h"
 #include "WebPageProxy.h"
 #include "WebProcessMessages.h"
 #include "WebProtectionSpace.h"
@@ -86,6 +87,9 @@ static RefPtr<API::Data> createData(std::span<const uint8_t> data)
 void DownloadProxy::cancel(CompletionHandler<void(API::Data*)>&& completionHandler)
 {
     m_downloadIsCancelled = true;
+#if ENABLE(WEBDRIVER_BIDI)
+    notifyAutomationSessionOfDownloadEnd(WebAutomationSessionDownloadEndStatus::Canceled);
+#endif
     if (m_dataStore) {
         protect(protect(m_dataStore)->networkProcess())->sendWithAsyncReply(Messages::NetworkProcess::CancelDownload(m_downloadID), [weakThis = WeakPtr { *this }, completionHandler = WTF::move(completionHandler)] (std::span<const uint8_t> resumeData) mutable {
             RefPtr protectedThis = weakThis;
@@ -109,6 +113,9 @@ void DownloadProxy::invalidate()
 
 void DownloadProxy::processDidClose()
 {
+#if ENABLE(WEBDRIVER_BIDI)
+    notifyAutomationSessionOfDownloadEnd(WebAutomationSessionDownloadEndStatus::Canceled);
+#endif
     protect(client())->processDidCrash(*this);
 }
 
@@ -124,6 +131,10 @@ void DownloadProxy::didStart(const ResourceRequest& request, const String& sugge
 
     if (m_redirectChain.isEmpty() || m_redirectChain.last() != request.url())
         m_redirectChain.append(request.url());
+
+#if ENABLE(WEBDRIVER_BIDI)
+    attachAutomationSession();
+#endif
 
     if (m_didStartCallback)
         m_didStartCallback(this);
@@ -184,7 +195,20 @@ void DownloadProxy::decideDestinationWithSuggestedFilename(const WebCore::Resour
     else
         suggestedFilename = MIMETypeRegistry::appendFileExtensionIfNecessary(suggestedFilename, response.mimeType());
 
-    protect(client())->decideDestinationWithSuggestedFilename(*this, response, ResourceResponseBase::sanitizeSuggestedFilename(suggestedFilename), [this, protectedThis = Ref { *this }, completionHandler = WTF::move(completionHandler)](AllowOverwrite allowOverwrite, String&& destination) mutable {
+    suggestedFilename = ResourceResponseBase::sanitizeSuggestedFilename(suggestedFilename);
+
+#if ENABLE(WEBDRIVER_BIDI)
+    if (RefPtr automationSession = m_automationSession)
+        automationSession->downloadWillBegin(*this, response.url(), suggestedFilename);
+#endif
+
+    protect(client())->decideDestinationWithSuggestedFilename(*this, response, suggestedFilename, [this, protectedThis = Ref { *this }, completionHandler = WTF::move(completionHandler)](AllowOverwrite allowOverwrite, String&& destination) mutable {
+#if ENABLE(WEBDRIVER_BIDI)
+        // The network process drops a download that is given no destination, without reporting anything more about it.
+        if (destination.isEmpty())
+            notifyAutomationSessionOfDownloadEnd(WebAutomationSessionDownloadEndStatus::Canceled);
+#endif
+
         SandboxExtension::Handle sandboxExtensionHandle;
         if (!destination.isNull()) {
             if (auto handle = SandboxExtension::createHandle(destination, SandboxExtension::Type::ReadWrite))
@@ -245,6 +269,9 @@ void DownloadProxy::didFinish()
 #if PLATFORM(MAC)
     updateQuarantinePropertiesIfPossible();
 #endif
+#if ENABLE(WEBDRIVER_BIDI)
+    notifyAutomationSessionOfDownloadEnd(WebAutomationSessionDownloadEndStatus::Complete);
+#endif
     protect(client())->didFinish(*this);
     if (m_downloadIsCancelled)
         return;
@@ -262,12 +289,40 @@ void DownloadProxy::didFail(const ResourceError& error, std::span<const uint8_t>
     RefPtr legacyResumeData = createData(resumeData);
     m_legacyResumeData = legacyResumeData;
 
+#if ENABLE(WEBDRIVER_BIDI)
+    notifyAutomationSessionOfDownloadEnd(WebAutomationSessionDownloadEndStatus::Canceled);
+#endif
     protect(client())->didFail(*this, error, legacyResumeData);
 
     // This can cause the DownloadProxy object to be deleted.
     if (RefPtr downloadProxyMap = m_downloadProxyMap)
         downloadProxyMap->downloadFinished(*this);
 }
+
+#if ENABLE(WEBDRIVER_BIDI)
+void DownloadProxy::attachAutomationSession()
+{
+    // The network process sends DidStart before the load starts, so a download that fails before it has a response, or
+    // that is canceled before its destination is decided, still has its end reported. A download that was canceled
+    // before it started is never reported.
+    if (m_downloadIsCancelled)
+        return;
+    RefPtr page = m_originatingPage;
+    if (!page)
+        return;
+    if (RefPtr automationSession = page->activeAutomationSession())
+        m_automationSession = *automationSession;
+}
+
+void DownloadProxy::notifyAutomationSessionOfDownloadEnd(WebAutomationSessionDownloadEndStatus status)
+{
+    // Detaching the session means that the end is reported once, and that nothing is reported after it.
+    RefPtr automationSession = m_automationSession;
+    m_automationSession = nullptr;
+    if (automationSession)
+        automationSession->downloadDidEnd(*this, status);
+}
+#endif
 
 void DownloadProxy::setClient(Ref<API::DownloadClient>&& client)
 {

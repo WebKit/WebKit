@@ -28,12 +28,14 @@
 
 #include "APIArray.h"
 #include "APIAutomationSessionClient.h"
+#include "APIFrameInfo.h"
 #include "APIHTTPCookieStore.h"
 #include "APINavigation.h"
 #include "APIOpenPanelParameters.h"
 #include "APIString.h"
 #include "AutomationProtocolObjects.h"
 #include "CoordinateSystem.h"
+#include "DownloadProxy.h"
 #include "ImageOptions.h"
 #include "InspectorPassthroughChannel.h"
 #include "Logging.h"
@@ -2200,6 +2202,77 @@ std::pair<String, String> WebAutomationSession::getClientWindowAndUserContext(co
     String userContext = "default"_s;
     // FIXME: https://bugs.webkit.org/show_bug.cgi?id=281941 - Add support for reporting user context
     return { clientWindow, userContext };
+}
+
+static Inspector::Nullable<String> nullableProtocolString(const String& string)
+{
+    if (string.isNull())
+        return Inspector::NullTag { };
+    return string;
+}
+
+std::optional<WebAutomationSession::BidiDownload> WebAutomationSession::bidiDownloadForProxy(DownloadProxy& downloadProxy, const URL& url)
+{
+    RefPtr<WebFrameProxy> frame;
+    if (auto navigatedFrameID = downloadProxy.navigatedFrameID())
+        frame = WebFrameProxy::webFrame(*navigatedFrameID);
+    else
+        frame = WebFrameProxy::webFrame(downloadProxy.frameInfo().frameInfoData().frameID);
+    // Both frame identifiers come from the web process, so a frame is only used when its page is controlled by this session.
+    auto isControlledByThisSession = [&](const RefPtr<WebPageProxy>& page) {
+        return page && page->activeAutomationSession().get() == this;
+    };
+    RefPtr page = frame ? frame->page() : nullptr;
+    if (!isControlledByThisSession(page)) {
+        page = downloadProxy.originatingPage();
+        frame = page ? page->mainFrame() : nullptr;
+        if (!frame || !isControlledByThisSession(page))
+            return std::nullopt;
+    }
+
+    return BidiDownload {
+        createVersion4UUIDString(),
+        effectiveHandleForWebFrameProxy(*frame),
+        bidiSubscriptionScopeForFrame(*frame),
+        navigationIDToProtocolString(downloadProxy.navigationID()),
+        url.string(),
+        getClientWindowAndUserContext(*page).second
+    };
+}
+
+void WebAutomationSession::downloadWillBegin(DownloadProxy& downloadProxy, const URL& responseURL, const String& suggestedFilename)
+{
+    auto download = bidiDownloadForProxy(downloadProxy, responseURL);
+    if (!download)
+        return;
+
+    // The download is recorded even when nobody is subscribed to downloadWillBegin: a downloadEnd subscriber, who may
+    // subscribe while the download is running, is told the same download id, context and URL.
+    m_bidiProcessor->emitEventIfEnabled(BidiEventNames::BrowsingContext::DownloadWillBegin, download->subscriptionScope, [&] {
+        m_bidiProcessor->browsingContextDomainNotifier().downloadWillBegin(download->context, nullableProtocolString(download->navigation), bidiTimestampNow(), download->url, download->userContext, download->download, suggestedFilename);
+    });
+
+    m_bidiDownloads.set(downloadProxy.downloadID(), WTF::move(*download));
+}
+
+void WebAutomationSession::downloadDidEnd(DownloadProxy& downloadProxy, WebAutomationSessionDownloadEndStatus status)
+{
+    // A download that ended before it had a response was not reported by downloadWillBegin. Its end is still reported,
+    // with a new download id and the URL that was requested, so that a client waiting for downloadEnd is not left waiting.
+    auto download = m_bidiDownloads.takeOptional(downloadProxy.downloadID());
+    if (!download)
+        download = bidiDownloadForProxy(downloadProxy, downloadProxy.request().url());
+    if (!download)
+        return;
+
+    m_bidiProcessor->emitEventIfEnabled(BidiEventNames::BrowsingContext::DownloadEnd, download->subscriptionScope, [&] {
+        // Only a finished download has a `filepath`, which is null when the file's path is not known.
+        if (status == WebAutomationSessionDownloadEndStatus::Complete) {
+            m_bidiProcessor->browsingContextDomainNotifier().downloadEnd(download->context, nullableProtocolString(download->navigation), bidiTimestampNow(), download->url, download->userContext, download->download, Inspector::Protocol::BidiBrowsingContext::DownloadEndStatus::Complete, nullableProtocolString(downloadProxy.destinationFilename()));
+            return;
+        }
+        m_bidiProcessor->browsingContextDomainNotifier().downloadEnd(download->context, nullableProtocolString(download->navigation), bidiTimestampNow(), download->url, download->userContext, download->download, Inspector::Protocol::BidiBrowsingContext::DownloadEndStatus::Canceled, std::nullopt);
+    });
 }
 
 WebPageProxy* WebAutomationSession::getOpenerPage(const WebPageProxy& page)
