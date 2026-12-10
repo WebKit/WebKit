@@ -525,24 +525,6 @@ RefPtr<Frame> FrameTree::nextRenderedSibling() const
     return nullptr;
 }
 
-LocalFrame* FrameTree::firstLocalDescendant() const
-{
-    for (auto* child = firstChild(); child; child = child->tree().traverseNext()) {
-        if (auto* localChild = dynamicDowncast<LocalFrame>(child))
-            return localChild;
-    }
-    return nullptr;
-}
-
-LocalFrame* FrameTree::nextLocalSibling() const
-{
-    for (auto* sibling = nextSibling(); sibling; sibling = sibling->tree().nextSibling()) {
-        if (auto* localSibling = dynamicDowncast<LocalFrame>(sibling))
-            return localSibling;
-    }
-    return nullptr;
-}
-
 RefPtr<Frame> FrameTree::traverseNextRendered(const Frame* stayWithin) const
 {
     RefPtr child = firstRenderedChild();

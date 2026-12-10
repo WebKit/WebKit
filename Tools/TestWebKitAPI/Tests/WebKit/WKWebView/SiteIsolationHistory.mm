@@ -3559,4 +3559,126 @@ TEST(SiteIsolation, MultiProcessBFCacheIframeRendersAfterBackNavigation)
     expectAnimationFrameCountToIncrease(webView.get(), [webView firstChildFrame]);
 }
 
+TEST(SiteIsolation, SameDocumentNavigationKeepsFrameAfterCrossSiteSiblingWithNestedSameSiteFrame)
+{
+    HTTPServer server({
+        { "/main"_s, { "<iframe src='https://b.com/r'></iframe><iframe src='https://a.com/l2a'></iframe>"_s } },
+        { "/r"_s, { "<iframe src='https://a.com/l1'></iframe>"_s } },
+        { "/l1"_s, { "<body><script>alert('l1')</script></body>"_s } },
+        { "/l2a"_s, { "<body><script>alert('l2a')</script></body>"_s } },
+        { "/l2b"_s, { "<body><script>alert('l2b')</script></body>"_s } },
+    }, HTTPServer::Protocol::HttpsProxy);
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(server);
+
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://a.com/main"]]];
+    RetainPtr first = [webView _test_waitForAlert];
+    RetainPtr second = [webView _test_waitForAlert];
+    EXPECT_TRUE(([first isEqualToString:@"l1"] && [second isEqualToString:@"l2a"]) || ([first isEqualToString:@"l2a"] && [second isEqualToString:@"l1"]));
+
+    [webView objectByEvaluatingJavaScript:@"history.pushState(null, '', '#x')"];
+
+    [webView evaluateJavaScript:@"location.href = 'https://a.com/l2b'" inFrame:[webView secondChildFrame] completionHandler:nil];
+    EXPECT_WK_STREQ([webView _test_waitForAlert], "l2b");
+
+    [webView goBack];
+
+    RetainPtr<NSString> path;
+    Util::waitFor([&] {
+        path = dynamic_objc_cast<NSString>([webView objectByEvaluatingJavaScript:@"location.pathname" inFrame:[webView secondChildFrame]]);
+        return [path isEqualToString:@"/l2a"];
+    }, 20);
+    EXPECT_WK_STREQ(path.get(), "/l2a");
+}
+
+TEST(SiteIsolation, SameDocumentNavigationKeepsCrossSiteIframe)
+{
+    HTTPServer server({
+        { "/main"_s, { "<iframe src='https://b.com/r1'></iframe>"_s } },
+        { "/r1"_s, { "<body><script>alert('r1')</script></body>"_s } },
+        { "/r2"_s, { "<body><script>alert('r2')</script></body>"_s } },
+    }, HTTPServer::Protocol::HttpsProxy);
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(server);
+
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://a.com/main"]]];
+    EXPECT_WK_STREQ([webView _test_waitForAlert], "r1");
+
+    [webView objectByEvaluatingJavaScript:@"history.pushState(null, '', '#x')"];
+
+    [webView evaluateJavaScript:@"location.href = 'https://b.com/r2'" inFrame:[webView firstChildFrame] completionHandler:nil];
+    EXPECT_WK_STREQ([webView _test_waitForAlert], "r2");
+
+    [webView goBack];
+
+    RetainPtr<NSString> path;
+    Util::waitFor([&] {
+        path = dynamic_objc_cast<NSString>([webView objectByEvaluatingJavaScript:@"location.pathname" inFrame:[webView firstChildFrame]]);
+        return [path isEqualToString:@"/r1"];
+    }, 20);
+    EXPECT_WK_STREQ(path.get(), "/r1");
+}
+
+TEST(SiteIsolation, SameDocumentNavigationInSubframeKeepsCrossSiteChildFrame)
+{
+    HTTPServer server({
+        { "/main"_s, { "<iframe src='https://b.com/r'></iframe>"_s } },
+        { "/r"_s, { "<iframe src='https://c.com/c1'></iframe>"_s } },
+        { "/c1"_s, { "<body><script>alert('c1')</script></body>"_s } },
+        { "/c2"_s, { "<body><script>alert('c2')</script></body>"_s } },
+    }, HTTPServer::Protocol::HttpsProxy);
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(server);
+
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://a.com/main"]]];
+    EXPECT_WK_STREQ([webView _test_waitForAlert], "c1");
+
+    [webView objectByEvaluatingJavaScript:@"history.pushState(null, '', '#sub')" inFrame:[webView firstChildFrame]];
+
+    auto grandChildFrame = [&] {
+        return [webView mainFrame].childFrames.firstObject.childFrames.firstObject.info;
+    };
+    [webView evaluateJavaScript:@"location.href = 'https://c.com/c2'" inFrame:grandChildFrame() completionHandler:nil];
+    EXPECT_WK_STREQ([webView _test_waitForAlert], "c2");
+
+    [webView goBack];
+
+    RetainPtr<NSString> path;
+    Util::waitFor([&] {
+        path = dynamic_objc_cast<NSString>([webView objectByEvaluatingJavaScript:@"location.pathname" inFrame:grandChildFrame()]);
+        return [path isEqualToString:@"/c1"];
+    }, 20);
+    EXPECT_WK_STREQ(path.get(), "/c1");
+}
+
+TEST(SiteIsolation, SameDocumentNavigationUpdatesChildHistoryItemAfterCrossSiteSibling)
+{
+    HTTPServer server({
+        { "/main"_s, { "<iframe src='https://b.com/r'></iframe><iframe src='https://a.com/l2a'></iframe>"_s } },
+        { "/r"_s, { "<iframe src='https://a.com/l1'></iframe>"_s } },
+        { "/l1"_s, { "<body><script>alert('l1')</script></body>"_s } },
+        { "/l2a"_s, { "<body><script>alert('l2a')</script></body>"_s } },
+        { "/l2a-replaced"_s, { "<body><script>alert('l2a-replaced')</script></body>"_s } },
+        { "/l2b"_s, { "<body><script>alert('l2b')</script></body>"_s } },
+    }, HTTPServer::Protocol::HttpsProxy);
+    auto [webView, navigationDelegate] = siteIsolatedViewAndDelegate(server);
+
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://a.com/main"]]];
+    RetainPtr first = [webView _test_waitForAlert];
+    RetainPtr second = [webView _test_waitForAlert];
+    EXPECT_TRUE(([first isEqualToString:@"l1"] && [second isEqualToString:@"l2a"]) || ([first isEqualToString:@"l2a"] && [second isEqualToString:@"l1"]));
+
+    [webView objectByEvaluatingJavaScript:@"history.pushState(null, '', '#x')"];
+    [webView objectByEvaluatingJavaScript:@"history.replaceState(null, '', '/l2a-replaced')" inFrame:[webView secondChildFrame]];
+
+    [webView evaluateJavaScript:@"location.href = 'https://a.com/l2b'" inFrame:[webView secondChildFrame] completionHandler:nil];
+    EXPECT_WK_STREQ([webView _test_waitForAlert], "l2b");
+
+    [webView goBack];
+
+    RetainPtr<NSString> path;
+    Util::waitFor([&] {
+        path = dynamic_objc_cast<NSString>([webView objectByEvaluatingJavaScript:@"location.pathname" inFrame:[webView secondChildFrame]]);
+        return [path isEqualToString:@"/l2a-replaced"];
+    }, 20);
+    EXPECT_WK_STREQ(path.get(), "/l2a-replaced");
+}
+
 } // namespace TestWebKitAPI

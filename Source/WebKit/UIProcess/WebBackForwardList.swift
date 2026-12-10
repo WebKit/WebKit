@@ -1043,27 +1043,49 @@ final class WebBackForwardList {
         setFrameStateBackForwardItemIdentifier(frameState, itemID)
     }
 
-    private func completeFrameStateForNavigation(navigatedFrameState: WebKit.FrameState) -> WebKit.FrameState {
+    private func completeFrameStateForNavigation(
+        navigatedFrameState: WebKit.FrameState,
+        process: WebKit.WebProcessProxy,
+        page: WebKit.WebPageProxy
+    ) -> WebKit.FrameState {
         guard let currentItem = currentEntry() else {
             return navigatedFrameState
         }
         guard let navigatedFrameID = Optional(fromCxx: navigatedFrameState.frameID) else {
             return navigatedFrameState
         }
-        let mainFrameItem = currentItem.mainFrameItem()
-        if let mainFrameID = Optional(fromCxx: mainFrameItem.frameID()) {
-            if contentsMatch(mainFrameID, navigatedFrameID) {
-                return navigatedFrameState
-            }
-        }
-
-        if mainFrameItem.childItemForFrameID(navigatedFrameID) == nil {
+        #if compiler(>=6.4)
+        let hasItemID = Bool(fromCxx: navigatedFrameState.itemID)
+        #else
+        let hasItemID = navigatedFrameState.itemID.__convertToBool()
+        #endif
+        guard hasItemID else {
             return navigatedFrameState
         }
+        let mainFrameItem = currentItem.mainFrameItem()
+        guard let existingFrameItem = mainFrameItem.childItemForFrameID(navigatedFrameID),
+            let existingFrameState = getFrameState(existingFrameItem)
+        else {
+            return navigatedFrameState
+        }
+
+        let isSameDocumentNavigation =
+            navigatedFrameState.documentSequenceNumber != 0
+            && existingFrameState.documentSequenceNumber == navigatedFrameState.documentSequenceNumber
+        if !isSameDocumentNavigation, let mainFrameID = Optional(fromCxx: mainFrameItem.frameID()),
+            contentsMatch(mainFrameID, navigatedFrameID)
+        {
+            return navigatedFrameState
+        }
+
         let frameStateRef = currentItem.copyMainFrameStateWithChildren()
         let frameState = frameStateRef.ptr()
         setBackForwardItemIdentifier(frameState: frameState, itemID: navigatedFrameState.itemID.pointee)
-        frameState.replaceChildFrameState(consuming: WebKit.RefFrameState(navigatedFrameState))
+        if isSameDocumentNavigation {
+            mergeFrameStateForSameDocumentNavigation(frameState, navigatedFrameState, process, page)
+        } else {
+            frameState.replaceChildFrameState(consuming: WebKit.RefFrameState(navigatedFrameState))
+        }
         return frameState
     }
 
@@ -1191,7 +1213,13 @@ final class WebBackForwardList {
 
         let item = WebKit.WebBackForwardListItem
             .create(
-                consuming: WebKit.RefFrameState(completeFrameStateForNavigation(navigatedFrameState: navigatedFrameState.ptr())),
+                consuming: WebKit.RefFrameState(
+                    completeFrameStateForNavigation(
+                        navigatedFrameState: navigatedFrameState.ptr(),
+                        process: process.ptr(),
+                        page: webPageProxy
+                    )
+                ),
                 webPageProxy.identifier(),
                 navigatedFrameID,
                 browsingContextGroup
