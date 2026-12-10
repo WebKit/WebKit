@@ -171,6 +171,11 @@ class RenderPipelineDesc final
 
     // The sample count of the attachments, 1 or 4.
     bool setSampleCount(uint32_t sampleCount);
+    uint32_t getSampleCount() const { return mSampleCount; }
+
+    // Alpha to coverage, and the mask of the samples that sample coverage leaves covered. Single
+    // sampled pipelines have neither: alpha to coverage disabled and all the samples covered.
+    bool setMultisampleCoverage(bool alphaToCoverageEnabled, uint8_t coverageMask);
 
     size_t hash() const;
 
@@ -185,7 +190,8 @@ class RenderPipelineDesc final
     PackedDepthStencilState mDepthStencilState;
     PackedPrimitiveState mPrimitiveState;
     uint8_t mSampleCount;
-    uint8_t mPad0[2];
+    uint8_t mAlphaToCoverageEnabled;
+    uint8_t mCoverageMask;
 };
 
 constexpr size_t kRenderPipelineDescSize = sizeof(RenderPipelineDesc);

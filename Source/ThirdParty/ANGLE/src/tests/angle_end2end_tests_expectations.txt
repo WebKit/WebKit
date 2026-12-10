@@ -2958,6 +2958,36 @@
 42266907 WGPU : StateChangeTest.DisablingBufferedVertexAttribute/* = SKIP
 42266907 WGPU : StateChangeTest.MultiContextVertexAttribute/* = SKIP
 42266907 WGPU : StateChangeTest.SetCurrentAttribute/* = SKIP
+// The WGSL translator doesn't translate max() of a vector and a scalar.
+42267100 WGPU : StateChangeTestES3.VertexStride/* = SKIP
+// The WGSL translator doesn't translate unnamed uniform blocks.
+42267100 WGPU : StateChangeTestES3.UniformBlockBinding/* = SKIP
+// The WGSL translator doesn't translate gl_PointSize.
+42267100 WGPU : StateChangeTestES3.PrimitiveMode/* = SKIP
+// The WebGPU backend doesn't draw into framebuffers whose draw buffers have gaps.
+42267012 WGPU : StateChangeTestES3.BlendEnable/* = SKIP
+42267012 WGPU : StateChangeTestES3.BlendFuncBlendEquation/* = SKIP
+42267012 WGPU : StateChangeTestES3.ColorMask/* = SKIP
+// The WebGPU backend doesn't draw into 3D textures.
+42267012 WGPU : StateChangeTestES3.CopyTexSubImage3DSync/* = SKIP
+// The WebGPU backend doesn't implement transform feedback.
+42266907 WGPU : StateChangeTestES3.DrawPausedXfbThenNonXfbLines/* = SKIP
+42266907 WGPU : StateChangeTestES3.RedefineTransformFeedbackBuffer/* = SKIP
+// The WebGPU backend doesn't implement glPolygonOffset.
+42266907 WGPU : StateChangeTestES3.PolygonOffset/* = SKIP
+42266907 WGPU : StateChangeTestES3.PolygonOffsetFill/* = SKIP
+// The WebGPU backend doesn't implement GL_RASTERIZER_DISCARD, or culling of GL_FRONT_AND_BACK.
+42266907 WGPU : StateChangeTestES3.RasterizerDiscard/* = SKIP
+42266907 WGPU : StateChangeTestES3.CullFaceAndFrontFace/* = SKIP
+// The WebGPU backend doesn't implement different front and back stencil references.
+42266907 WGPU : StateChangeTestES3.StencilReferenceAndCompareMask/* = SKIP
+42266907 WGPU : StateChangeTestES3.StencilTestAndFunc/* = SKIP
+42266907 WGPU : StateChangeTestES3.StencilWriteMask/* = SKIP
+// The WebGPU backend draws nothing with GL_UNSIGNED_BYTE indices and primitive restart after the
+// indices change.
+42266907 WGPU : StateChangeTestES3.PrimitiveRestartWithUnsignedBytes*/* = SKIP
+// The WebGPU backend doesn't implement the current values of disabled vertex attributes.
+42266907 WGPU : StateChangeTestES3.VertexArrayObjectAndDisabledAttributes/* = SKIP
 42266907 WGPU : Texture2DTestWithDrawScale.MipmapsTwice/* = SKIP
 42266907 WGPU : TextureCubeTest.CubeMapFBOScissoredClear/* = SKIP
 42266907 WGPU : TextureLimitsTest.MaxCombinedTextures/* = SKIP
