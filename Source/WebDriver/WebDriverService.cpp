@@ -81,6 +81,7 @@ WebDriverService::~WebDriverService()
 {
 #if ENABLE(WEBDRIVER_BIDI)
     SessionHost::removeBrowserTerminatedObserver(m_browserTerminatedObserver);
+    m_bidiServer->disconnect();
 #endif
 
     // As the runloop is already gone, just explicitly cancel the pending
@@ -370,6 +371,10 @@ const WebDriverService::Command WebDriverService::s_commands[] = {
 
 #if ENABLE(WEBDRIVER_BIDI)
 const WebDriverService::BidiCommand WebDriverService::s_staticBidiCommands[] = {
+#if USE(SOUP)
+    // Minidriver needs equivalent Host and Origin validation before enabling session.new.
+    { "session.new"_s, &WebDriverService::bidiSessionNew },
+#endif
     { "session.status"_s, &WebDriverService::bidiSessionStatus },
 };
 
@@ -446,6 +451,13 @@ void WebDriverService::handleRequest(HTTPRequestHandler::Request&& request, Func
     HashMap<String, String> parameters;
     if (!findCommand(method.value(), request.path, &handler, parameters)) {
         sendResponse(WTF::move(actualReplyHandler), CommandResult::fail(CommandResult::ErrorCode::UnknownCommand, makeString("Unknown command: "_s, request.path)));
+        return;
+    }
+
+    auto sessionID = parameters.get("sessionId"_s);
+    // A BiDi-only session is not addressable through classic HTTP commands.
+    if (!sessionID.isNull() && m_session && m_session->id() == sessionID && !m_session->hasHTTPFlag()) {
+        sendResponse(WTF::move(actualReplyHandler), CommandResult::fail(CommandResult::ErrorCode::InvalidSessionID));
         return;
     }
 
@@ -580,16 +592,8 @@ bool WebDriverService::acceptHandshake(HTTPRequestHandler::Request&& request)
         return false;
     }
 
-    if (*foundResource == "/session"_s) {
-        // The BiDi spec provides this resource for implementations with BiDi-only sessions.
-        // WebKit accepts it early so clients can call session.status without a session.
-        // FIXME: Add support for session.new and BiDi-only sessions.
-        // https://bugs.webkit.org/show_bug.cgi?id=281722
-        // Soup validates Host and Origin through validateHandshakeHeaders(). Minidriver
-        // checks any supplied Origin for loopback and needs equivalent Host and Origin
-        // allow-list validation before it enables session.new.
+    if (*foundResource == "/session"_s)
         return true;
-    }
 
     auto sessionID = m_bidiServer->getSessionID(resourceName);
     if (sessionID.isNull()) {
@@ -603,16 +607,21 @@ bool WebDriverService::acceptHandshake(HTTPRequestHandler::Request&& request)
         return false;
     }
 
+    if (!m_session->hasHTTPFlag() && m_bidiServer->connection(sessionID)) {
+        RELEASE_LOG(WebDriverBiDi, "Session %s already has an active WebSocket connection. Rejecting handshake.", makeUTF8CString(sessionID));
+        return false;
+    }
+
     return true;
 }
 
-void WebDriverService::handleMessage(WebSocketMessageHandler::Message&& message, Function<void(WebSocketMessageHandler::Message&&)>&& completionHandler)
+void WebDriverService::handleMessage(WebSocketMessageHandler::Message&& message, Function<void(WebSocketMessageHandler::Message&&)>&& replyHandler)
 {
     // https://w3c.github.io/webdriver-bidi/#handle-an-incoming-message
 
     if (!message.connection) {
         RELEASE_LOG(WebDriverBiDi, "Incoming message without attached connection. Ignoring message.");
-        completionHandler(WebSocketMessageHandler::Message::fail(CommandResult::ErrorCode::UnknownError, std::nullopt));
+        replyHandler(WebSocketMessageHandler::Message::fail(CommandResult::ErrorCode::UnknownError, std::nullopt));
         return;
     }
 
@@ -621,7 +630,7 @@ void WebDriverService::handleMessage(WebSocketMessageHandler::Message&& message,
     auto parsedMessageValue = JSON::Value::parseJSON(String { message.payload });
     if (!parsedMessageValue) {
         RELEASE_LOG(WebDriverBiDi, "WebDriverService::handleMessage() Failed to parse incoming message");
-        completionHandler(WebSocketMessageHandler::Message::fail(CommandResult::ErrorCode::InvalidArgument, message.connection));
+        replyHandler(WebSocketMessageHandler::Message::fail(CommandResult::ErrorCode::InvalidArgument, message.connection));
         return;
     }
 
@@ -633,21 +642,21 @@ void WebDriverService::handleMessage(WebSocketMessageHandler::Message&& message,
     const auto& messageObject = parsedMessageValue->asObject();
     if (!messageObject) {
         RELEASE_LOG_ERROR(WebDriverBiDi, "WebDriver handle BiDi message: Expected object.");
-        completionHandler(WebSocketMessageHandler::Message::fail(CommandResult::ErrorCode::InvalidArgument, connection));
+        replyHandler(WebSocketMessageHandler::Message::fail(CommandResult::ErrorCode::InvalidArgument, connection));
         return;
     }
 
     std::optional<int> commandId = messageObject->getInteger("id"_s);
     if (!commandId) {
         RELEASE_LOG_ERROR(WebDriverBiDi, "Missing command ID.");
-        completionHandler(WebSocketMessageHandler::Message::fail(CommandResult::ErrorCode::InvalidArgument, connection, "Missing command id"_s));
+        replyHandler(WebSocketMessageHandler::Message::fail(CommandResult::ErrorCode::InvalidArgument, connection, "Missing command id"_s));
         return;
     }
 
     auto method = messageObject->getString("method"_s);
     if (!method) {
         RELEASE_LOG_ERROR(WebDriverBiDi, "Missing command method.");
-        completionHandler(WebSocketMessageHandler::Message::fail(CommandResult::ErrorCode::InvalidArgument, connection, "Missing command method"_s, commandId));
+        replyHandler(WebSocketMessageHandler::Message::fail(CommandResult::ErrorCode::InvalidArgument, connection, "Missing command method"_s, commandId));
         return;
     }
 
@@ -656,46 +665,44 @@ void WebDriverService::handleMessage(WebSocketMessageHandler::Message&& message,
     bool isRemoteSessionBoundCommand = bidiSessionBoundCommandNames.contains(method);
     if (!staticCommand && !localSessionBoundCommand && !isRemoteSessionBoundCommand) {
         RELEASE_LOG_ERROR(WebDriverBiDi, "Unknown BiDi command: %s", makeUTF8CString(method));
-        completionHandler(WebSocketMessageHandler::Message::fail(CommandResult::ErrorCode::UnknownCommand, connection, makeString("Unknown command: "_s, method), commandId));
+        replyHandler(WebSocketMessageHandler::Message::fail(CommandResult::ErrorCode::UnknownCommand, connection, makeString("Unknown command: "_s, method), commandId));
         return;
     }
 
     auto parameters = messageObject->getObject("params"_s);
     if (!parameters) {
         RELEASE_LOG_ERROR(WebDriverBiDi, "Missing command parameters.");
-        completionHandler(WebSocketMessageHandler::Message::fail(CommandResult::ErrorCode::InvalidArgument, connection, "Missing command parameters"_s, commandId));
+        replyHandler(WebSocketMessageHandler::Message::fail(CommandResult::ErrorCode::InvalidArgument, connection, "Missing command parameters"_s, commandId));
         return;
     }
 
     if (staticCommand) {
-        ((*this).*staticCommand->handler)(*commandId, WTF::move(parameters), [completionHandler = WTF::move(completionHandler), connection](WebSocketMessageHandler::Message&& resultMessage) mutable {
-            // 6.7.5 If method is "session.new", let session be the entry in the list of active sessions whose session ID is equal to the "sessionId" property of value, append connection to session’s session WebSocket connections, and remove connection from the WebSocket connections not associated with a session.
-            // FIXME https://bugs.webkit.org/show_bug.cgi?id=281722
+        ((*this).*staticCommand->handler)(*commandId, WTF::move(parameters), connection, [replyHandler = WTF::move(replyHandler), connection](WebSocketMessageHandler::Message&& resultMessage) mutable {
             resultMessage.connection = connection;
-            completionHandler(WTF::move(resultMessage));
+            replyHandler(WTF::move(resultMessage));
         });
         return;
     }
 
     ASSERT(localSessionBoundCommand || isRemoteSessionBoundCommand);
     if (sessionID.isNull()) {
-        completionHandler(WebSocketMessageHandler::Message::fail(CommandResult::ErrorCode::InvalidSessionID, connection, "No active session associated with this connection"_s, commandId));
+        replyHandler(WebSocketMessageHandler::Message::fail(CommandResult::ErrorCode::InvalidSessionID, connection, "No active session associated with this connection"_s, commandId));
         return;
     }
 
     if (localSessionBoundCommand) {
-        ((*this).*localSessionBoundCommand->handler)(*commandId, WTF::move(parameters), [completionHandler = WTF::move(completionHandler), connection](WebSocketMessageHandler::Message&& resultMessage) mutable {
+        ((*this).*localSessionBoundCommand->handler)(*commandId, WTF::move(parameters), connection, [replyHandler = WTF::move(replyHandler), connection](WebSocketMessageHandler::Message&& resultMessage) mutable {
             resultMessage.connection = connection;
-            completionHandler(WTF::move(resultMessage));
+            replyHandler(WTF::move(resultMessage));
         });
         return;
     }
 
     ASSERT(isRemoteSessionBoundCommand);
     RELEASE_LOG(WebDriverBiDi, "Relaying BiDi command to the browser: %s", makeUTF8CString(method));
-    m_session->relayBidiCommand(makeString(message.payload), *commandId, [completionHandler = WTF::move(completionHandler), connection](WebSocketMessageHandler::Message&& resultMessage) mutable {
+    m_session->relayBidiCommand(makeString(message.payload), *commandId, [replyHandler = WTF::move(replyHandler), connection](WebSocketMessageHandler::Message&& resultMessage) mutable {
         resultMessage.connection = connection;
-        completionHandler(WTF::move(resultMessage));
+        replyHandler(WTF::move(resultMessage));
     });
 }
 
@@ -1057,13 +1064,13 @@ bool WebDriverService::findSessionOrCompleteWithError(JSON::Object& parameters, 
 
 RefPtr<Session> WebDriverService::takeSession()
 {
+    auto session = std::exchange(m_session, nullptr);
 #if ENABLE(WEBDRIVER_BIDI)
-    // Close the session's BiDi connections first. Ending a session can take several round trips
-    // to the browser, and the connections mustn't outlive it.
-    if (m_session)
-        m_bidiServer->disconnectSession(m_session->id());
+    // Close the BiDi connections before browser cleanup, which can take several round trips.
+    if (session)
+        m_bidiServer->disconnectSession(session->id());
 #endif
-    return std::exchange(m_session, nullptr);
+    return session;
 }
 
 void WebDriverService::discardSessionIfDisconnected()
@@ -1307,88 +1314,128 @@ Vector<Capabilities> WebDriverService::processCapabilities(const JSON::Object& p
     return matchedCapabilitiesList;
 }
 
-void WebDriverService::newSession(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
+void WebDriverService::newSession(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& replyHandler)
 {
     // §8.1 New Session.
     // https://www.w3.org/TR/webdriver/#new-session
-    auto matchedCapabilitiesList = processCapabilities(*parameters, completionHandler);
+    auto matchedCapabilitiesList = processCapabilities(*parameters, replyHandler);
     if (matchedCapabilitiesList.isEmpty())
         return;
 
     discardSessionIfDisconnected();
+    if (m_sessionCreationInProgress || (m_session && !m_replaceOnNewSession)) {
+        RELEASE_LOG(WebDriverClassic, "WebDriverService::newSession: Maximum number of active sessions reached. Returning error.");
+        replyHandler(CommandResult::fail(CommandResult::ErrorCode::SessionNotCreated, String("Maximum number of active sessions"_s)));
+        return;
+    }
+
+    m_sessionCreationInProgress = true;
+    SessionCreationCompletionHandler finalizeHTTPSessionCreation = [this, replyHandler = WTF::move(replyHandler)](RefPtr<Session>&& createdSession, CommandResult&& creationResult) mutable {
+        ASSERT(m_sessionCreationInProgress);
+        if (createdSession) {
+            ASSERT(!creationResult.isError());
+            m_session = WTF::move(createdSession);
+        } else
+            ASSERT(creationResult.isError());
+        m_sessionHostBeingCreated = nullptr;
+        m_sessionCreationInProgress = false;
+        replyHandler(WTF::move(creationResult));
+    };
+
     if (!m_session) {
         // Reverse the vector to always take last item.
         matchedCapabilitiesList.reverse();
-        connectToBrowser(WTF::move(matchedCapabilitiesList), WTF::move(completionHandler));
+        connectToBrowser(SessionCreationMode::Classic, WTF::move(matchedCapabilitiesList), WTF::move(finalizeHTTPSessionCreation));
         return;
     }
 
-    if (m_replaceOnNewSession) {
-        RELEASE_LOG(WebDriverClassic, "WebDriverService::newSession: Replacing existing session.");
-        auto session = takeSession();
-        session->close([this, session, matchedCapabilitiesList, completionHandler = WTF::move(completionHandler)](CommandResult&& result) mutable {
-            // Ignore unknown errors when closing the session if the session has abeen actually closed.
-            if ((!result.isError()) || (result.errorCode() == CommandResult::ErrorCode::UnknownError && !session->isConnected())) {
-                matchedCapabilitiesList.reverse();
-                connectToBrowser(WTF::move(matchedCapabilitiesList), WTF::move(completionHandler));
-            } else
-                completionHandler(WTF::move(result));
-        });
-        return;
-    }
-    RELEASE_LOG(WebDriverClassic, "WebDriverService::newSession: Maximum number of active sessions reached. Returning error.");
-    completionHandler(CommandResult::fail(CommandResult::ErrorCode::SessionNotCreated, String("Maximum number of active sessions"_s)));
+    ASSERT(m_replaceOnNewSession);
+    RELEASE_LOG(WebDriverClassic, "WebDriverService::newSession: Replacing existing session.");
+    auto replacedSession = takeSession();
+    ASSERT(replacedSession);
+    Function<void(CommandResult&&)> replacedSessionCloseCompletionHandler = [this, replacedSession, matchedCapabilitiesList, resumeSessionCreation = WTF::move(finalizeHTTPSessionCreation)](CommandResult&& closeResult) mutable {
+        // Ignore unknown errors when closing the session if the session has actually been closed.
+        if ((!closeResult.isError()) || (closeResult.errorCode() == CommandResult::ErrorCode::UnknownError && !replacedSession->isConnected())) {
+            matchedCapabilitiesList.reverse();
+            connectToBrowser(SessionCreationMode::Classic, WTF::move(matchedCapabilitiesList), WTF::move(resumeSessionCreation));
+        } else
+            resumeSessionCreation(nullptr, WTF::move(closeResult));
+    };
+    replacedSession->close(WTF::move(replacedSessionCloseCompletionHandler));
 }
 
-void WebDriverService::connectToBrowser(Vector<Capabilities>&& capabilitiesList, Function<void (CommandResult&&)>&& completionHandler)
+void WebDriverService::connectToBrowser(SessionCreationMode mode, Vector<Capabilities>&& capabilitiesList, SessionCreationCompletionHandler&& sessionCreationCompletionHandler)
 {
     if (capabilitiesList.isEmpty()) {
-        completionHandler(CommandResult::fail(CommandResult::ErrorCode::SessionNotCreated, String("Failed to match capabilities"_s)));
+        sessionCreationCompletionHandler(nullptr, CommandResult::fail(CommandResult::ErrorCode::SessionNotCreated, String("Failed to match capabilities"_s)));
         return;
     }
 
     auto sessionHost = SessionHost::create(capabilitiesList.takeLast());
     sessionHost->setHostAddress(m_targetAddress, m_targetPort);
+    m_sessionHostBeingCreated = sessionHost.ptr();
     auto protectedSessionHost = Ref<SessionHost>(sessionHost);
-    protectedSessionHost->connectToBrowser([this, capabilitiesList = WTF::move(capabilitiesList), sessionHost = WTF::move(sessionHost), completionHandler = WTF::move(completionHandler)](std::optional<String> error) mutable {
-        if (error) {
-            completionHandler(CommandResult::fail(CommandResult::ErrorCode::SessionNotCreated, makeString("Failed to connect to browser: "_s, error.value())));
+    Function<void(std::optional<String>)> browserConnectionCompletionHandler = [this, mode, capabilitiesList = WTF::move(capabilitiesList), sessionHost = WTF::move(sessionHost), completeSessionCreation = WTF::move(sessionCreationCompletionHandler)](std::optional<String> connectionError) mutable {
+        if (connectionError) {
+            completeSessionCreation(nullptr, CommandResult::fail(CommandResult::ErrorCode::SessionNotCreated, makeString("Failed to connect to browser: "_s, connectionError.value())));
             return;
         }
 
-        createSession(WTF::move(capabilitiesList), WTF::move(sessionHost), WTF::move(completionHandler));
-    });
+        createSession(mode, WTF::move(capabilitiesList), WTF::move(sessionHost), WTF::move(completeSessionCreation));
+    };
+    protectedSessionHost->connectToBrowser(WTF::move(browserConnectionCompletionHandler));
 }
 
-void WebDriverService::createSession(Vector<Capabilities>&& capabilitiesList, Ref<SessionHost>&& sessionHost, Function<void (CommandResult&&)>&& completionHandler)
+void WebDriverService::createSession(SessionCreationMode mode, Vector<Capabilities>&& capabilitiesList, Ref<SessionHost>&& sessionHost, SessionCreationCompletionHandler&& sessionCreationCompletionHandler)
 {
     auto protectedSessionHost = Ref<SessionHost>(sessionHost);
-    protectedSessionHost->startAutomationSession([this, capabilitiesList = WTF::move(capabilitiesList), sessionHost = WTF::move(sessionHost), completionHandler = WTF::move(completionHandler)](bool capabilitiesDidMatch, std::optional<String> errorMessage) mutable {
-        if (errorMessage) {
-            completionHandler(CommandResult::fail(CommandResult::ErrorCode::UnknownError, errorMessage.value()));
+    SessionHost::StartAutomationSessionCompletionHandler automationSessionCompletionHandler = [this, mode, capabilitiesList = WTF::move(capabilitiesList), sessionHost = WTF::move(sessionHost), completeSessionCreation = WTF::move(sessionCreationCompletionHandler)](bool capabilitiesDidMatch, std::optional<String> sessionStartError) mutable {
+        if (sessionStartError) {
+            completeSessionCreation(nullptr, CommandResult::fail(CommandResult::ErrorCode::SessionNotCreated, sessionStartError.value()));
             return;
         }
         if (!capabilitiesDidMatch) {
-            connectToBrowser(WTF::move(capabilitiesList), WTF::move(completionHandler));
+            connectToBrowser(mode, WTF::move(capabilitiesList), WTF::move(completeSessionCreation));
             return;
         }
+        auto hasHTTPFlag = mode == SessionCreationMode::Classic ? Session::HasHTTPFlag::Yes : Session::HasHTTPFlag::No;
 #if ENABLE(WEBDRIVER_BIDI)
-        RefPtr<Session> session = Session::create(WTF::move(sessionHost), m_bidiServer);
+        RefPtr<Session> session = Session::create(WTF::move(sessionHost), m_bidiServer, hasHTTPFlag);
+        if (mode == SessionCreationMode::BiDi)
+            session->setHasBiDiEnabled(true);
 #else
-        RefPtr<Session> session = Session::create(WTF::move(sessionHost));
+        ASSERT(mode == SessionCreationMode::Classic);
+        RefPtr<Session> session = Session::create(WTF::move(sessionHost), hasHTTPFlag);
 #endif
-        session->createTopLevelBrowsingContext([this, session, completionHandler = WTF::move(completionHandler)](CommandResult&& result) mutable {
-            if (result.isError()) {
-                completionHandler(CommandResult::fail(CommandResult::ErrorCode::SessionNotCreated, result.errorMessage().value_or("Unknown error creating top level browsing context."_s)));
+        Function<void(CommandResult&&)> browsingContextCreationCompletionHandler = [this, mode, session, finishSessionCreation = WTF::move(completeSessionCreation)](CommandResult&& contextCreationResult) mutable {
+            if (contextCreationResult.isError()) {
+                auto creationFailure = CommandResult::fail(CommandResult::ErrorCode::SessionNotCreated, contextCreationResult.errorMessage().value_or("Unknown error creating top level browsing context."_s));
+                Function<void(CommandResult&&)> provisionalSessionCloseCompletionHandler = [mode, session, creationFailure = WTF::move(creationFailure), finishSessionCreation = WTF::move(finishSessionCreation)](CommandResult&& closeResult) mutable {
+                    if (closeResult.isError()) {
+                        auto errorMessage = closeResult.errorMessage().value_or(closeResult.errorString());
+                        if (mode == SessionCreationMode::BiDi)
+                            RELEASE_LOG_ERROR(WebDriverBiDi, "Failed to close provisional session %s after top-level browsing context creation failed: %s", makeUTF8CString(session->id()), makeUTF8CString(errorMessage));
+                        else
+                            RELEASE_LOG_ERROR(WebDriverClassic, "Failed to close provisional session %s after top-level browsing context creation failed: %s", makeUTF8CString(session->id()), makeUTF8CString(errorMessage));
+                    }
+                    finishSessionCreation(nullptr, WTF::move(creationFailure));
+                };
+                session->close(WTF::move(provisionalSessionCloseCompletionHandler));
                 return;
             }
 
-            m_session = WTF::move(session);
+#if ENABLE(WEBDRIVER_BIDI)
+            if (mode == SessionCreationMode::BiDi) {
+                buildBidiSessionResult(WTF::move(session), WTF::move(finishSessionCreation));
+                return;
+            }
+#endif
 
+            ASSERT(mode == SessionCreationMode::Classic);
             auto resultObject = JSON::Object::create();
-            resultObject->setString("sessionId"_s, m_session->id());
+            resultObject->setString("sessionId"_s, session->id());
             auto capabilitiesObject = JSON::Object::create();
-            const auto& capabilities = m_session->capabilities();
+            const auto& capabilities = session->capabilities();
             capabilitiesObject->setString("browserName"_s, capabilities.browserName.value_or(emptyString()));
             capabilitiesObject->setString("browserVersion"_s, capabilities.browserVersion.value_or(emptyString()));
             capabilitiesObject->setString("platformName"_s, capabilities.platformName.value_or(emptyString()));
@@ -1410,32 +1457,57 @@ void WebDriverService::createSession(Vector<Capabilities>&& capabilitiesList, Re
             }
             if (!capabilities.proxy)
                 capabilitiesObject->setObject("proxy"_s, JSON::Object::create());
-            capabilitiesObject->setObject("timeouts"_s, m_session->timeoutsObject());
+            capabilitiesObject->setObject("timeouts"_s, session->timeoutsObject());
 
 #if ENABLE(WEBDRIVER_BIDI)
             // Extension steps defined by BiDi spec: https://w3c.github.io/webdriver-bidi/#establishing
-            if (!m_session->hasBiDiEnabled() && capabilities.webSocketURL && *capabilities.webSocketURL) {
-                auto listener = m_bidiServer->startListening(m_session->id());
-                // We need to update the listener host to a visible one so remote clients can connect to it.
-                listener->host = m_server.visibleHost();
+            if (mode == SessionCreationMode::Classic) {
+                if (!session->hasBiDiEnabled() && capabilities.webSocketURL && *capabilities.webSocketURL) {
+                    auto listener = m_bidiServer->startListening(session->id());
+                    // We need to update the listener host to a visible one so remote clients can connect to it.
+                    listener->host = m_server.visibleHost();
 
-                auto webSocketURL = m_bidiServer->getWebSocketURL(listener, m_session->id());
-                capabilitiesObject->setString("webSocketUrl"_s, webSocketURL);
-                m_session->setHasBiDiEnabled(true);
-            } else {
-                RELEASE_LOG(WebDriverBiDi, "BiDi support not enabled for session %s", makeUTF8CString(m_session->id()));
-                if (!m_session->hasBiDiEnabled())
-                    RELEASE_LOG(WebDriverBiDi, "BiDi flag not set for session %s", makeUTF8CString(m_session->id()));
-                if (!capabilities.webSocketURL || !*capabilities.webSocketURL)
-                    RELEASE_LOG(WebDriverBiDi, "webSocketURL not set for session %s", makeUTF8CString(m_session->id()));
+                    auto webSocketURL = m_bidiServer->getWebSocketURL(listener, session->id());
+                    capabilitiesObject->setString("webSocketUrl"_s, webSocketURL);
+                    session->setHasBiDiEnabled(true);
+                } else {
+                    RELEASE_LOG(WebDriverBiDi, "BiDi support not enabled for session %s", makeUTF8CString(session->id()));
+                    if (!session->hasBiDiEnabled())
+                        RELEASE_LOG(WebDriverBiDi, "BiDi flag not set for session %s", makeUTF8CString(session->id()));
+                    if (!capabilities.webSocketURL || !*capabilities.webSocketURL)
+                        RELEASE_LOG(WebDriverBiDi, "webSocketURL not set for session %s", makeUTF8CString(session->id()));
+                }
             }
 #endif
 
             resultObject->setObject("capabilities"_s, WTF::move(capabilitiesObject));
-            completionHandler(CommandResult::success(WTF::move(resultObject)));
-        });
-    });
+            finishSessionCreation(WTF::move(session), CommandResult::success(WTF::move(resultObject)));
+        };
+        session->createTopLevelBrowsingContext(WTF::move(browsingContextCreationCompletionHandler));
+    };
+    protectedSessionHost->startAutomationSession(WTF::move(automationSessionCompletionHandler));
 }
+
+#if ENABLE(WEBDRIVER_BIDI)
+void WebDriverService::buildBidiSessionResult(RefPtr<Session>&& session, SessionCreationCompletionHandler&& sessionCreationCompletionHandler)
+{
+    ASSERT(session);
+    const auto& capabilities = session->capabilities();
+    ASSERT(capabilities.userAgent);
+
+    auto resultObject = JSON::Object::create();
+    resultObject->setString("sessionId"_s, session->id());
+    auto capabilitiesObject = JSON::Object::create();
+    capabilitiesObject->setBoolean("acceptInsecureCerts"_s, capabilities.acceptInsecureCerts.value_or(false));
+    capabilitiesObject->setString("browserName"_s, capabilities.browserName.value_or(emptyString()));
+    capabilitiesObject->setString("browserVersion"_s, capabilities.browserVersion.value_or(emptyString()));
+    capabilitiesObject->setString("platformName"_s, capabilities.platformName.value_or(emptyString()));
+    capabilitiesObject->setBoolean("setWindowRect"_s, capabilities.setWindowRect.value_or(true));
+    capabilitiesObject->setString("userAgent"_s, capabilities.userAgent.value());
+    resultObject->setObject("capabilities"_s, WTF::move(capabilitiesObject));
+    sessionCreationCompletionHandler(WTF::move(session), CommandResult::success(WTF::move(resultObject)));
+}
+#endif
 
 void WebDriverService::deleteSession(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)
 {
@@ -1468,8 +1540,13 @@ void WebDriverService::status(RefPtr<JSON::Object>&&, Function<void (CommandResu
     // https://w3c.github.io/webdriver/webdriver-spec.html#status
     discardSessionIfDisconnected();
     auto body = JSON::Object::create();
-    body->setBoolean("ready"_s, !m_session);
-    body->setString("message"_s, m_session ? "A session already exists"_s : "No sessions"_s);
+    body->setBoolean("ready"_s, !m_session && !m_sessionCreationInProgress);
+    if (m_session)
+        body->setString("message"_s, "A session already exists"_s);
+    else if (m_sessionCreationInProgress)
+        body->setString("message"_s, "A session is being created"_s);
+    else
+        body->setString("message"_s, "No sessions"_s);
     completionHandler(CommandResult::success(WTF::move(body)));
 }
 
@@ -3062,21 +3139,92 @@ void WebDriverService::takeElementScreenshot(RefPtr<JSON::Object>&& parameters, 
 }
 
 #if ENABLE(WEBDRIVER_BIDI)
-void WebDriverService::bidiSessionStatus(unsigned id, RefPtr<JSON::Object>&&, Function<void(WebSocketMessageHandler::Message&&)>&& completionHandler)
+void WebDriverService::bidiSessionNew(unsigned id, RefPtr<JSON::Object>&& parameters, WebSocketMessageHandler::Connection connection, Function<void(WebSocketMessageHandler::Message&&)>&& replyHandler)
+{
+    Function<void(CommandResult&&)> sendBidiReply = [id, replyHandler = WTF::move(replyHandler)](CommandResult&& commandResult) mutable {
+        if (commandResult.isError()) {
+            replyHandler(WebSocketMessageHandler::Message::fail(commandResult.errorCode(), std::nullopt, commandResult.errorMessage(), id));
+            return;
+        }
+
+        auto resultValue = commandResult.result();
+        ASSERT(resultValue);
+        replyHandler(WebSocketMessageHandler::Message::reply("success"_s, id, resultValue.releaseNonNull()));
+    };
+
+    auto matchedCapabilitiesList = processCapabilities(*parameters, sendBidiReply);
+    if (matchedCapabilitiesList.isEmpty())
+        return;
+
+    discardSessionIfDisconnected();
+    if (m_session || m_sessionCreationInProgress) {
+        sendBidiReply(CommandResult::fail(CommandResult::ErrorCode::SessionNotCreated, "Maximum number of active sessions"_s));
+        return;
+    }
+
+    matchedCapabilitiesList.reverse();
+    m_sessionCreationInProgress = true;
+    m_sessionCreationConnection = connection;
+    SessionCreationCompletionHandler finalizeBidiSessionCreation = [this, connection, sendBidiReply = WTF::move(sendBidiReply)](RefPtr<Session>&& createdSession, CommandResult&& creationResult) mutable {
+        ASSERT(m_sessionCreationInProgress);
+        if (!createdSession) {
+            ASSERT(creationResult.isError());
+            bool canReply = m_bidiServer->isStaticConnection(connection);
+            m_sessionHostBeingCreated = nullptr;
+            m_sessionCreationConnection = nullptr;
+            m_sessionCreationInProgress = false;
+            if (canReply)
+                sendBidiReply(WTF::move(creationResult));
+            return;
+        }
+
+        ASSERT(!creationResult.isError());
+        ASSERT(!m_session);
+        if (!m_bidiServer->associateConnectionWithSession(connection, createdSession->id())) {
+            auto associationFailure = CommandResult::fail(CommandResult::ErrorCode::SessionNotCreated, "WebSocket connection is no longer available for session association"_s);
+            Function<void(CommandResult&&)> provisionalSessionCloseCompletionHandler = [this, connection, createdSession, associationFailure = WTF::move(associationFailure), sendBidiReply = WTF::move(sendBidiReply)](CommandResult&& closeResult) mutable {
+                ASSERT(m_sessionCreationInProgress);
+                if (closeResult.isError()) {
+                    auto errorMessage = closeResult.errorMessage().value_or(closeResult.errorString());
+                    RELEASE_LOG_ERROR(WebDriverBiDi, "Failed to close provisional session %s after WebSocket association failed: %s", makeUTF8CString(createdSession->id()), makeUTF8CString(errorMessage));
+                }
+                m_sessionHostBeingCreated = nullptr;
+                m_sessionCreationConnection = nullptr;
+                m_sessionCreationInProgress = false;
+                if (m_bidiServer->isStaticConnection(connection))
+                    sendBidiReply(WTF::move(associationFailure));
+            };
+            createdSession->close(WTF::move(provisionalSessionCloseCompletionHandler));
+            return;
+        }
+
+        m_session = WTF::move(createdSession);
+        m_bidiServer->startListening(m_session->id());
+        m_sessionHostBeingCreated = nullptr;
+        m_sessionCreationConnection = nullptr;
+        m_sessionCreationInProgress = false;
+        sendBidiReply(WTF::move(creationResult));
+    };
+    connectToBrowser(SessionCreationMode::BiDi, WTF::move(matchedCapabilitiesList), WTF::move(finalizeBidiSessionCreation));
+}
+
+void WebDriverService::bidiSessionStatus(unsigned id, RefPtr<JSON::Object>&&, WebSocketMessageHandler::Connection, Function<void(WebSocketMessageHandler::Message&&)>&& replyHandler)
 {
     discardSessionIfDisconnected();
     auto result = JSON::Object::create();
-    bool ready = !m_session;
+    bool ready = !m_session && !m_sessionCreationInProgress;
     result->setBoolean("ready"_s, ready);
     if (ready)
         result->setString("message"_s, "Ready for new sessions"_s);
+    else if (m_sessionCreationInProgress)
+        result->setString("message"_s, "A session is being created"_s);
     else
         result->setString("message"_s, "Maximum number of sessions created"_s);
 
-    completionHandler(WebSocketMessageHandler::Message::reply("success"_s, id, WTF::move(result)));
+    replyHandler(WebSocketMessageHandler::Message::reply("success"_s, id, WTF::move(result)));
 }
 
-void WebDriverService::bidiSessionEnd(unsigned id, RefPtr<JSON::Object>&&, Function<void(WebSocketMessageHandler::Message&&)>&& completionHandler)
+void WebDriverService::bidiSessionEnd(unsigned id, RefPtr<JSON::Object>&&, WebSocketMessageHandler::Connection, Function<void(WebSocketMessageHandler::Message&&)>&& completionHandler)
 {
     if (!m_session) {
         completionHandler(WebSocketMessageHandler::Message::fail(CommandResult::ErrorCode::InvalidSessionID, std::nullopt, "No active session associated with this connection"_s, id));
@@ -3097,17 +3245,26 @@ void WebDriverService::bidiSessionEnd(unsigned id, RefPtr<JSON::Object>&&, Funct
 
 void WebDriverService::clientDisconnected(const WebSocketMessageHandler::Connection& connection)
 {
+    bool ownsPendingSessionCreation = m_sessionCreationInProgress && m_sessionCreationConnection == connection;
     // https://w3c.github.io/webdriver-bidi/#handle-a-connection-closing
     if (m_bidiServer->isStaticConnection(connection))
         m_bidiServer->removeStaticConnection(connection);
     else
         m_bidiServer->removeConnection(connection);
     // Note from spec: This does not end any session.
+
+    if (ownsPendingSessionCreation && m_sessionHostBeingCreated) {
+        Ref protectedSessionHost { *m_sessionHostBeingCreated };
+        protectedSessionHost->cancelSessionCreation();
+    }
 }
 
 void WebDriverService::onBrowserTerminated(const String& sessionID)
 {
-    m_bidiServer->disconnectSession(sessionID);
+    if (!m_session || m_session->id() != sessionID)
+        return;
+
+    takeSession();
 }
 
 #endif // ENABLE(WEBDRIVER_BIDI)
