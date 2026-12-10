@@ -154,6 +154,20 @@ WI.Timeline = class Timeline extends WI.Object
         return this._records.slice(lowerIndex, upperIndex);
     }
 
+    mainThreadRecordsInTimeRange(startTime, endTime, options, recording)
+    {
+        let records = this.recordsInTimeRange(startTime, endTime, options);
+        let processRecords = recording?.timelineForRecordType(WI.TimelineRecord.Type.CPU)?.processRecords;
+        if (!processRecords?.size)
+            return records;
+
+        return records.filter((record) => {
+            if (!record.target || !record.target.processIdentifier)
+                return true;
+            return processRecords.has(WI.TargetManager.processKeyForTarget(record.target));
+        });
+    }
+
     // Private
 
     _updateTimesIfNeeded(record)
