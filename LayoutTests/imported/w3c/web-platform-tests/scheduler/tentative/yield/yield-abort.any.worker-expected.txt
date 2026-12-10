@@ -1,5 +1,5 @@
 
 FAIL yield() with an aborted signal Can't find variable: TaskController
 FAIL yield() aborted by TaskController in a separate task Can't find variable: TaskController
-FAIL yield() aborted by AbortController in a separate task Can't find variable: scheduler
+FAIL yield() aborted by AbortController in a separate task promise_rejects_dom: function "function() { throw e; }" threw object "NotSupportedError: scheduler.yield() is not implemented yet" that is not a DOMException AbortError: property "code" is equal to 9, expected 20
 

@@ -32,6 +32,7 @@
 #include <JavaScriptCore/JSMicrotaskDispatcher.h>
 #include <JavaScriptCore/MicrotaskQueueInlines.h>
 #include <wtf/RefCountedAndCanMakeWeakPtr.h>
+#include <wtf/SetForScope.h>
 #include <wtf/TZoneMallocInlines.h>
 
 #if PLATFORM(WPE)
@@ -197,13 +198,13 @@ EventLoopTimerHandle& EventLoopTimerHandle::operator=(std::nullptr_t)
 EventLoop::EventLoop() = default;
 EventLoop::~EventLoop() = default;
 
-void EventLoop::queueTask(std::unique_ptr<EventLoopTask>&& task)
+void EventLoop::queueTask(std::unique_ptr<EventLoopTask>&& task, TaskPriority priority)
 {
     ASSERT(task->taskSource() != TaskSource::Microtask);
     ASSERT(task->group());
     ASSERT_WITH_SECURITY_IMPLICATION(isContextThread());
     scheduleToRunIfNeeded();
-    m_tasks.append(WTF::move(task));
+    m_tasks[priority].append(WTF::move(task));
 }
 
 EventLoopTimerHandle EventLoop::scheduleTask(Seconds timeout, TimerAlignment* alignment, HasReachedMaxNestingLevel hasReachedMaxNestingLevel, std::unique_ptr<EventLoopTask>&& action)
@@ -307,9 +308,12 @@ void EventLoop::stopAssociatedGroupsIfNecessary()
 void EventLoop::stopGroup(EventLoopTaskGroup& group)
 {
     ASSERT_WITH_SECURITY_IMPLICATION(isContextThread());
-    m_tasks.removeAllMatching([&group] (auto& task) {
-        return group.matchesTask(*task);
-    });
+    ASSERT_UNUSED(group, group.isStoppedPermanently());
+    // If currently running, we should not discard tasks in m_tasks, as
+    // that would invalidate the current run's indexes:
+    if (m_isRunningTasks)
+        return;
+    removeStaleTasks();
 }
 
 void EventLoop::scheduleToRunIfNeeded()
@@ -323,42 +327,89 @@ void EventLoop::scheduleToRunIfNeeded()
 void EventLoop::run(JSC::VM& vm, std::optional<ApproximateTime> deadline)
 {
 #if PLATFORM(WPE)
-    WTFBeginSignpost(this, EventLoopRun, "tasks: %zu", m_tasks.size());
+    WTFBeginSignpost(this, EventLoopRun, "tasks: %zu", taskCount());
 #endif
 
     microtaskQueue().setIsScheduledToRun(false);
-    bool didPerformMicrotaskCheckpoint = false;
 
-    if (!m_tasks.isEmpty()) {
-        auto tasks = std::exchange(m_tasks, { });
+    // Tasks queued inside a run are left to the next run, except for user-blocking ones.
+    auto endIndexFor = [this, userVisibleEnd = m_tasks[TaskPriority::UserVisible].size(), backgroundEnd = m_tasks[TaskPriority::Background].size()](TaskPriority priority) {
+        switch (priority) {
+        case TaskPriority::UserBlocking:
+            return m_tasks[TaskPriority::UserBlocking].size();
+        case TaskPriority::UserVisible:
+            return userVisibleEnd;
+        case TaskPriority::Background:
+            return backgroundEnd;
+        }
+        RELEASE_ASSERT_NOT_REACHED();
+    };
+    // Iterates over m_tasks in order of priority. Stores indexes instead of
+    // pointers, so that newly appended tasks don't cause invalidation:
+    auto getNextHighestPriorityTask = [&, indexes = EnumeratedArray<TaskPriority, size_t, TaskPriority::Background> { }] mutable -> std::optional<std::pair<TaskPriority, size_t>> {
+        auto getFirstNonEmpty = [](const TaskVector& tasks, size_t start, size_t end) {
+            for (; start < end; ++start) {
+                if (tasks[start])
+                    return start;
+            }
+            return end;
+        };
+
+        for (size_t i = 0; i < m_tasks.size(); ++i) {
+            auto priority = static_cast<TaskPriority>(i);
+            auto& index = indexes[priority];
+            auto& queue = m_tasks[priority];
+            size_t end = endIndexFor(priority);
+            index = getFirstNonEmpty(queue, index, end);
+            if (index < end)
+                return std::pair { priority, index++ };
+        }
+        return std::nullopt;
+    };
+
+    // Nested runs do not remove elements to avoid invalidating indexes:
+    bool isOutermostRun = !m_isRunningTasks;
+    if (isOutermostRun)
         m_groupsWithSuspendedTasks.clear();
-        TaskVector remainingTasks;
-        bool hasReachedDeadline = false;
-        for (auto& task : tasks) {
+    bool didPerformMicrotaskCheckpoint = false;
+    bool didStopEarly = false;
+    {
+        SetForScope isRunningTasks { m_isRunningTasks, true };
+        while (auto nextTask = getNextHighestPriorityTask()) {
+            auto [priority, index] = *nextTask;
+            auto* task = m_tasks[priority][index].get();
             {
                 CheckedPtr group = task->group();
                 if (!group || group->isStoppedPermanently())
                     continue;
 
-                hasReachedDeadline = hasReachedDeadline || (deadline && ApproximateTime::now() > *deadline);
-                if (group->isSuspended() || hasReachedDeadline) {
+                if (group->isSuspended()) {
                     m_groupsWithSuspendedTasks.add(*group);
-                    remainingTasks.append(WTF::move(task));
                     continue;
                 }
             }
 
-            task->execute();
+            // Background tasks wait for all user-visible tasks, including ones queued during this run, which are left
+            // for the next run.
+            bool hasNewUserVisibleTask = priority == TaskPriority::Background
+                && m_tasks[TaskPriority::UserVisible].size() > endIndexFor(TaskPriority::UserVisible);
+            if (hasNewUserVisibleTask || (deadline && ApproximateTime::now() > *deadline)) {
+                didStopEarly = true;
+                break;
+            }
+
+            auto taskToRun = std::exchange(m_tasks[priority][index], nullptr);
+            taskToRun->execute();
             didPerformMicrotaskCheckpoint = true;
             performMicrotaskCheckpoint(vm);
         }
-        for (auto& task : m_tasks)
-            remainingTasks.append(WTF::move(task));
-        m_tasks = WTF::move(remainingTasks);
-
-        if (!m_tasks.isEmpty() && hasReachedDeadline)
-            scheduleToRunIfNeeded();
     }
+
+    if (isOutermostRun)
+        removeStaleTasks();
+
+    if (didStopEarly)
+        scheduleToRunIfNeeded();
 
     // FIXME: Remove this once everything is integrated with the event loop.
     if (!didPerformMicrotaskCheckpoint)
@@ -369,18 +420,43 @@ void EventLoop::run(JSC::VM& vm, std::optional<ApproximateTime> deadline)
 #endif
 }
 
-void EventLoop::clearAllTasks()
+void EventLoop::removeStaleTasks()
 {
-    m_tasks.clear();
-    m_groupsWithSuspendedTasks.clear();
+    ASSERT(!m_isRunningTasks);
+    // Stopped tasks should not be destroyed while we hold iterators:
+    TaskVector stoppedTasks;
+    for (auto& tasks : m_tasks) {
+        for (auto& task : tasks) {
+            if (!task)
+                continue;
+            auto* group = task->group();
+            if (!group || group->isStoppedPermanently())
+                stoppedTasks.append(WTF::move(task));
+        }
+        tasks.removeAllMatching([](auto& task) {
+            return !task;
+        });
+    }
 }
 
 bool EventLoop::hasTasksForFullyActiveDocument() const
 {
-    return m_tasks.containsIf([](auto& task) {
-        auto group = task->group();
-        return group && !group->isStoppedPermanently() && !group->isSuspended();
+    return std::ranges::any_of(m_tasks, [](auto& tasks) {
+        return tasks.containsIf([](auto& task) {
+            if (!task)
+                return false;
+            auto group = task->group();
+            return group && !group->isStoppedPermanently() && !group->isSuspended();
+        });
     });
+}
+
+size_t EventLoop::taskCount() const
+{
+    size_t count = 0;
+    for (auto& tasks : m_tasks)
+        count += tasks.size();
+    return count;
 }
 
 void EventLoop::forEachAssociatedContext(NOESCAPE const Function<void(ScriptExecutionContext&)>& apply)
@@ -505,12 +581,12 @@ void EventLoopTaskGroup::resume()
         timer->resume();
 }
 
-void EventLoopTaskGroup::queueTask(std::unique_ptr<EventLoopTask>&& task)
+void EventLoopTaskGroup::queueTask(std::unique_ptr<EventLoopTask>&& task, TaskPriority priority)
 {
     if (m_state == State::Stopped || !m_eventLoop)
         return;
     ASSERT(task->group() == this);
-    protect(m_eventLoop)->queueTask(WTF::move(task));
+    protect(m_eventLoop)->queueTask(WTF::move(task), priority);
 }
 
 class EventLoopFunctionDispatchTask : public EventLoopTask {
@@ -530,9 +606,9 @@ private:
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(EventLoopFunctionDispatchTask);
 
-void EventLoopTaskGroup::queueTask(TaskSource source, EventLoop::TaskFunction&& function)
+void EventLoopTaskGroup::queueTask(TaskSource source, EventLoop::TaskFunction&& function, TaskPriority priority)
 {
-    return queueTask(makeUnique<EventLoopFunctionDispatchTask>(source, *this, WTF::move(function)));
+    return queueTask(makeUnique<EventLoopFunctionDispatchTask>(source, *this, WTF::move(function)), priority);
 }
 
 class EventLoopFunctionMicrotaskDispatcher final : public WebCoreMicrotaskDispatcher {

@@ -5241,7 +5241,7 @@ PreferSpatialAudioExperience:
 
 PrioritizedTaskSchedulingEnabled:
   type: bool
-  status: unstable
+  status: testable
   category: dom
   humanReadableName: "Prioritized Task Scheduling API"
   humanReadableDescription: "Enable the Prioritized Task Scheduling API (scheduler.postTask() and scheduler.yield())"

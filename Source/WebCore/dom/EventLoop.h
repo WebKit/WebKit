@@ -25,9 +25,11 @@
 
 #pragma once
 
+#include <WebCore/TaskPriority.h>
 #include <WebCore/TaskSource.h>
 #include <wtf/ApproximateTime.h>
 #include <wtf/CheckedRef.h>
+#include <wtf/EnumeratedArray.h>
 #include <wtf/Function.h>
 #include <wtf/Markable.h>
 #include <wtf/MonotonicTime.h>
@@ -108,7 +110,7 @@ public:
     virtual ~EventLoop();
 
     typedef Function<void ()> TaskFunction;
-    void queueTask(std::unique_ptr<EventLoopTask>&&);
+    void queueTask(std::unique_ptr<EventLoopTask>&&, TaskPriority = TaskPriority::UserVisible);
 
     EventLoopTimerHandle scheduleTask(Seconds timeout, TimerAlignment*, HasReachedMaxNestingLevel, std::unique_ptr<EventLoopTask>&&);
     void removeScheduledTimer(EventLoopTimer&);
@@ -143,7 +145,6 @@ public:
 protected:
     EventLoop();
     void run(JSC::VM&, std::optional<ApproximateTime> deadline = std::nullopt);
-    void clearAllTasks();
 
     bool hasTasksForFullyActiveDocument() const;
 
@@ -151,14 +152,20 @@ private:
     virtual void scheduleToRun() = 0;
     virtual bool isContextThread() const = 0;
 
-    // Use a global queue instead of multiple task queues since HTML5 spec allows UA to pick arbitrary queue.
-    TaskVector m_tasks;
+    size_t taskCount() const;
+    void removeStaleTasks();
+
+    // One queue per TaskPriority. Task sources share a queue since the HTML5 spec allows
+    // the UA to pick any arbitrary queue to run next, as long as priority is respected.
+    using TaskQueues = EnumeratedArray<TaskPriority, TaskVector, TaskPriority::Background>;
+    TaskQueues m_tasks;
     WeakHashSet<EventLoopTimer> m_scheduledTasks;
     WeakHashSet<EventLoopTimer> m_repeatingTasks;
     WeakHashSet<EventLoopTaskGroup> m_associatedGroups;
     WeakHashSet<EventLoopTaskGroup> m_groupsWithSuspendedTasks;
     WeakHashSet<ScriptExecutionContext> m_associatedContexts;
     mutable Markable<MonotonicTime> m_nextTimerFireTimeCache;
+    bool m_isRunningTasks { false };
 };
 
 class EventLoopTaskGroup final : public CanMakeWeakPtr<EventLoopTaskGroup>, public CanMakeCheckedPtr<EventLoopTaskGroup> {
@@ -195,8 +202,8 @@ public:
     bool isSuspended() const { return m_state == State::Suspended; }
     bool isReadyToStop() const { return m_state == State::ReadyToStop; }
 
-    void queueTask(std::unique_ptr<EventLoopTask>&&);
-    WEBCORE_EXPORT void queueTask(TaskSource, EventLoop::TaskFunction&&);
+    void queueTask(std::unique_ptr<EventLoopTask>&&, TaskPriority = TaskPriority::UserVisible);
+    WEBCORE_EXPORT void queueTask(TaskSource, EventLoop::TaskFunction&&, TaskPriority = TaskPriority::UserVisible);
 
     // https://html.spec.whatwg.org/multipage/webappapis.html#queue-a-microtask
     WEBCORE_EXPORT void queueMicrotask(JSC::VM&, EventLoop::TaskFunction&&);

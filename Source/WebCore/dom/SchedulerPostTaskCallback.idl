@@ -24,4 +24,4 @@
  */
 
 // https://wicg.github.io/scheduling-apis/#callbackdef-schedulerposttaskcallback
-callback SchedulerPostTaskCallback = any ();
+[ GenerateIsReachable=ImplScriptExecutionContext ] callback SchedulerPostTaskCallback = any ();
