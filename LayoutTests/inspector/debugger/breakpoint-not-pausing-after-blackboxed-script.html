@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../http/tests/inspector/resources/protocol-test.js"></script>
+<script>
+function createFunctions(id)
+{
+    eval(`window.${id}_Callee = function ${id}_Callee() {\n    return 1;\n};\n//# sourceURL=${id}_Callee.js`);
+    eval(`window.${id}_BlackboxedCaller = function ${id}_BlackboxedCaller() {\n    return ${id}_Callee();\n};\n//# sourceURL=${id}_BlackboxedCaller.js`);
+}
+
+function test()
+{
+    let suite = ProtocolTest.createAsyncSuite("Debugger.BreakpointNotPausingAfterBlackboxedScript");
+
+    InspectorProtocol.sendCommand("Debugger.enable", {});
+    InspectorProtocol.sendCommand("Debugger.setBreakpointsActive", {active: true});
+
+    let pauses = [];
+    InspectorProtocol.eventHandler["Debugger.paused"] = (messageObject) => {
+        pauses.push(messageObject.params);
+        InspectorProtocol.sendCommand("Debugger.resume", {});
+    };
+
+    function addTestCase({name, description, options})
+    {
+        suite.addTestCase({
+            name: suite.name + "." + name,
+            description,
+            async test() {
+                await InspectorProtocol.awaitCommand({method: "Debugger.setShouldBlackboxURL", params: {url: `${name}_BlackboxedCaller.js`, shouldBlackbox: true}});
+                await InspectorProtocol.awaitCommand({method: "Debugger.setBreakpointByUrl", params: {url: `${name}_BlackboxedCaller.js`, lineNumber: 1}});
+                await InspectorProtocol.awaitCommand({method: "Debugger.setBreakpointByUrl", params: {url: `${name}_Callee.js`, lineNumber: 1, options}});
+                await ProtocolTest.evaluateInPage(`createFunctions("${name}")`);
+
+                pauses = [];
+                await ProtocolTest.evaluateInPage(`${name}_BlackboxedCaller()`);
+
+                ProtocolTest.expectEqual(pauses.length, 1, "Should pause once.");
+                ProtocolTest.expectEqual(pauses[0]?.callFrames[0].functionName, `${name}_Callee`, "Should pause in the callee.");
+                ProtocolTest.expectEqual(pauses[0]?.reason, "BlackboxedScript", "Pause reason should be 'BlackboxedScript'.");
+                ProtocolTest.expectEqual(pauses[0]?.data?.originalReason, "Breakpoint", "Original pause reason should be 'Breakpoint'.");
+            },
+        });
+    }
+
+    addTestCase({
+        name: "Condition",
+        description: "Check that a breakpoint with a false condition does not drop a pause deferred past a blackboxed script.",
+        options: {condition: "false"},
+    });
+
+    addTestCase({
+        name: "IgnoreCount",
+        description: "Check that a breakpoint within its ignore count does not drop a pause deferred past a blackboxed script.",
+        options: {ignoreCount: 1},
+    });
+
+    addTestCase({
+        name: "AutoContinue",
+        description: "Check that an auto-continuing breakpoint does not drop a pause deferred past a blackboxed script.",
+        options: {autoContinue: true},
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+</head>
+<body onload="runTest()">
+<p>Tests that a breakpoint that does not pause does not drop a pause deferred past a blackboxed script.</p>
+</body>
+</html>

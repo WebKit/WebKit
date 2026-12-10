@@ -120,7 +120,7 @@ public:
         PausedAfterAwait,
     };
     ReasonForPause reasonForPause() const { return m_reasonForPause; }
-    BreakpointID pausingBreakpointID() const { return m_pausingBreakpointID; }
+    const Breakpoint* pausingBreakpoint() const { return m_pausingBreakpoint.get(); }
 
     void schedulePauseAtNextOpportunity();
     NODELETE void cancelPauseAtNextOpportunity();
@@ -239,7 +239,6 @@ public:
         virtual void breakpointActionLog(JSGlobalObject*, const String& /* data */) { }
         virtual void breakpointActionSound(BreakpointActionID) { }
         virtual void breakpointActionProbe(JSGlobalObject*, BreakpointActionID, unsigned /* batchId */, unsigned /* sampleId */, JSValue /* result */) { }
-        virtual void didDeferBreakpointPause(BreakpointID) { }
         virtual void didDropPauseAtNextOpportunity() { }
     };
 
@@ -388,7 +387,8 @@ private:
     HashSet<Ref<Breakpoint>> m_breakpoints;
     RefPtr<Breakpoint> m_specialBreakpoint;
     ListHashSet<Ref<Breakpoint>> m_deferredBreakpoints;
-    BreakpointID m_pausingBreakpointID;
+    RefPtr<Breakpoint> m_pausingBreakpoint;
+    RefPtr<Breakpoint> m_afterBlackboxedScriptBreakpoint;
 
     RefPtr<Breakpoint> m_pauseOnAllExceptionsBreakpoint;
     RefPtr<Breakpoint> m_pauseOnUncaughtExceptionsBreakpoint;

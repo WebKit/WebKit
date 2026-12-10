@@ -157,7 +157,6 @@ Debugger::Debugger(VM& vm)
     , m_reasonForPause(NotPaused)
     , m_lastExecutedLine(UINT_MAX)
     , m_lastExecutedSourceID(noSourceID)
-    , m_pausingBreakpointID(noBreakpointID)
 {
     m_vm.addDebugger(*this);
 }
@@ -759,6 +758,7 @@ void Debugger::clearBreakpoints()
     m_breakpointsForSourceID.clear();
     m_breakpoints.clear();
     m_specialBreakpoint = nullptr;
+    m_afterBlackboxedScriptBreakpoint = nullptr;
 
     ClearCodeBlockDebuggerRequestsFunctor functor(this);
     m_vm.heap.forEachCodeBlock(functor);
@@ -939,6 +939,8 @@ void Debugger::breakProgram(RefPtr<Breakpoint>&& specialBreakpoint)
 
     setSteppingMode(SteppingModeEnabled);
     m_currentCallFrame = m_vm.topCallFrame;
+
+    PauseReasonDeclaration reason(*this, PausedAtExpression);
     pauseIfNeeded(m_currentCallFrame->lexicalGlobalObject(m_vm));
 }
 
@@ -1108,6 +1110,8 @@ void Debugger::pauseIfNeeded(JSGlobalObject* globalObject)
     DebuggerPausedScope debuggerPausedScope(*this);
 
     bool didPauseInAwait = m_didPauseInAwait;
+    RefPtr afterBlackboxedScriptBreakpoint = std::exchange(m_afterBlackboxedScriptBreakpoint, nullptr);
+    bool hasDeferredBreakpointPause = hadPauseAtNextOpportunity && afterBlackboxedScriptBreakpoint;
 
     resetImmediatePauseState();
     resetAsyncPauseState();
@@ -1127,13 +1131,10 @@ void Debugger::pauseIfNeeded(JSGlobalObject* globalObject)
 
         m_afterBlackboxedScript = true;
 
-        if (m_pausingBreakpointID != noBreakpointID) {
-            dispatchFunctionToObservers([&] (Observer& observer) {
-                observer.didDeferBreakpointPause(m_pausingBreakpointID);
-            });
-
-            m_pausingBreakpointID = noBreakpointID;
-        }
+        if (m_pausingBreakpoint)
+            m_afterBlackboxedScriptBreakpoint = std::exchange(m_pausingBreakpoint, nullptr);
+        else
+            m_afterBlackboxedScriptBreakpoint = WTF::move(afterBlackboxedScriptBreakpoint);
 
         schedulePauseAtNextOpportunity();
         return true;
@@ -1143,8 +1144,7 @@ void Debugger::pauseIfNeeded(JSGlobalObject* globalObject)
         return;
 
     if (!m_deferredBreakpoints.isEmpty()) {
-        std::optional<BreakpointID> pausingBreakpointID;
-        bool hasEvaluatedSpecialBreakpoint = false;
+        RefPtr<Breakpoint> pausingBreakpoint;
         bool shouldContinue = true;
 
         for (auto&& deferredBreakpoint : std::exchange(m_deferredBreakpoints, { })) {
@@ -1166,19 +1166,13 @@ void Debugger::pauseIfNeeded(JSGlobalObject* globalObject)
 
             shouldContinue = false;
 
-            // Only propagate `PausedForBreakpoint` to the `InspectorDebuggerAgent` if the first
-            // line:column breakpoint hit was before the first special breakpoint, as the latter
-            // would already have set a unique reason before attempting to pause.
-            if (!deferredBreakpoint->isLinked())
-                hasEvaluatedSpecialBreakpoint = true;
-            else if (!hasEvaluatedSpecialBreakpoint && !pausingBreakpointID)
-                pausingBreakpointID = deferredBreakpoint->id();
+            if (!pausingBreakpoint || (pausingBreakpoint->isLinked() && !deferredBreakpoint->isLinked()))
+                pausingBreakpoint = deferredBreakpoint.copyRef();
         }
 
         if (shouldContinue) {
-            if (!didPauseForStep) {
-                // FIXME: <https://webkit.org/b/332051> A pause deferred past a blackboxed script is dropped here too,
-                // even when a step or Debugger.pause asked for it.
+            if (!didPauseForStep && !hasDeferredBreakpointPause) {
+                // FIXME: <https://webkit.org/b/332051> A pause deferred past a blackboxed script for a step or Debugger.pause is dropped here too.
                 if (hadPauseAtNextOpportunity) {
                     dispatchFunctionToObservers([&](Observer& observer) {
                         observer.didDropPauseAtNextOpportunity();
@@ -1186,8 +1180,8 @@ void Debugger::pauseIfNeeded(JSGlobalObject* globalObject)
                 }
                 return;
             }
-        } else if (pausingBreakpointID)
-            m_pausingBreakpointID = *pausingBreakpointID;
+        } else
+            m_pausingBreakpoint = WTF::move(pausingBreakpoint);
     }
 
     if (!m_blackboxBreakpointEvaluations && shouldDeferPause())
@@ -1197,13 +1191,16 @@ void Debugger::pauseIfNeeded(JSGlobalObject* globalObject)
     if (!atDesiredCallFrame)
         resetEventualPauseState();
 
+    if (afterBlackboxedScript && !m_pausingBreakpoint)
+        m_pausingBreakpoint = WTF::move(afterBlackboxedScriptBreakpoint);
+
     {
         auto reason = m_reasonForPause;
         if (afterBlackboxedScript)
             reason = PausedAfterBlackboxedScript;
         else if (didPauseInAwait)
             reason = PausedAfterAwait;
-        else if (m_pausingBreakpointID)
+        else if (m_pausingBreakpoint && m_pausingBreakpoint->isLinked())
             reason = PausedForBreakpoint;
         PauseReasonDeclaration rauseReasonDeclaration(*this, reason);
 
@@ -1211,7 +1208,7 @@ void Debugger::pauseIfNeeded(JSGlobalObject* globalObject)
         scope.releaseAssertNoException();
     }
 
-    m_pausingBreakpointID = noBreakpointID;
+    m_pausingBreakpoint = nullptr;
 
     if (!m_pauseAtNextOpportunity && !m_pauseOnCallFrame && !m_specialBreakpoint) {
         setSteppingMode(SteppingModeDisabled);
@@ -1496,6 +1493,7 @@ void Debugger::didExecuteProgram(CallFrame* callFrame)
     // Do not continue stepping into an unknown future program.
     if (!m_currentCallFrame) {
         bool hadPauseAtNextOpportunity = m_pauseAtNextOpportunity;
+        RefPtr afterBlackboxedScriptBreakpoint = m_afterBlackboxedScriptBreakpoint;
 
         resetImmediatePauseState();
         resetEventualPauseState();
@@ -1504,6 +1502,7 @@ void Debugger::didExecuteProgram(CallFrame* callFrame)
         if (shouldKeepPause) {
             schedulePauseAtNextOpportunity();
             m_afterBlackboxedScript = wasAfterBlackboxedScript;
+            m_afterBlackboxedScriptBreakpoint = WTF::move(afterBlackboxedScriptBreakpoint);
         } else if (hadPauseAtNextOpportunity) {
             dispatchFunctionToObservers([&](Observer& observer) {
                 observer.didDropPauseAtNextOpportunity();
@@ -1516,6 +1515,7 @@ void Debugger::resetImmediatePauseState()
 {
     m_pauseAtNextOpportunity = false;
     m_afterBlackboxedScript = false;
+    m_afterBlackboxedScriptBreakpoint = nullptr;
     m_specialBreakpoint = nullptr;
 }
 

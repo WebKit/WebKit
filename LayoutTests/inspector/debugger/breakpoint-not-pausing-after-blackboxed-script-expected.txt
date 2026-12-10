@@ -1,0 +1,22 @@
+Tests that a breakpoint that does not pause does not drop a pause deferred past a blackboxed script.
+
+
+== Running test suite: Debugger.BreakpointNotPausingAfterBlackboxedScript
+-- Running test case: Debugger.BreakpointNotPausingAfterBlackboxedScript.Condition
+PASS: Should pause once.
+PASS: Should pause in the callee.
+PASS: Pause reason should be 'BlackboxedScript'.
+PASS: Original pause reason should be 'Breakpoint'.
+
+-- Running test case: Debugger.BreakpointNotPausingAfterBlackboxedScript.IgnoreCount
+PASS: Should pause once.
+PASS: Should pause in the callee.
+PASS: Pause reason should be 'BlackboxedScript'.
+PASS: Original pause reason should be 'Breakpoint'.
+
+-- Running test case: Debugger.BreakpointNotPausingAfterBlackboxedScript.AutoContinue
+PASS: Should pause once.
+PASS: Should pause in the callee.
+PASS: Pause reason should be 'BlackboxedScript'.
+PASS: Original pause reason should be 'Breakpoint'.
+
