@@ -184,10 +184,11 @@ void RenderLayerModelObject::styleDidChange(Style::Difference diff, const Style:
     auto hadLayer = hasLayer();
     auto layerWasSelfPainting = hadLayer && layer()->isSelfPaintingLayer();
 
-    // Read before updateFromStyle() and RenderLayer::styleChanged() refresh the transform.
+    // Read before updateCachedNominalTransform() and RenderLayer::styleChanged() refresh the transform.
     auto previousSVGTransform = oldStyle ? nominalTransformBeforeStyleChange(*oldStyle) : std::nullopt;
 
-    updateFromStyle();
+    if (CheckedPtr svgModelObject = dynamicDowncast<RenderSVGModelObject>(*this))
+        svgModelObject->updateCachedNominalTransform();
     RenderElement::styleDidChange(diff, oldStyle);
 
     bool gainedOrLostLayer = false;
@@ -201,7 +202,7 @@ void RenderLayerModelObject::styleDidChange(Style::Difference diff, const Style:
         // For CSS renderers every transform-related property forces a layer, so reaching the
         // layer-removal branch means there is no transform and these flags can be cleared. Under
         // LBSE a plain 2D SVG transform needs no layer, so an SVG renderer can lose its layer while
-        // still being transformed. updateFromStyle() above already set the correct flags for it, so
+        // still being transformed. updateFromStyle() already set the correct flags for it, so
         // leave them untouched here.
         if (!isSVGLayerAwareRenderer()) {
             setHasTransformRelatedProperty(false);
