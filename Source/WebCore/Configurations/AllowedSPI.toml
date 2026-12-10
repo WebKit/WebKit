@@ -1104,3 +1104,33 @@ symbols = [
 [[not-web-essential]]
 request = "rdar://194668393"
 classes = ["QLItem"]
+
+# Used for iPhone-only apps running in compatibility mode on iPad. A browser app
+# can ship as a universal app.
+[[not-web-essential]]
+request = "rdar://194670721"
+selectors = [
+    { name = "_classicMode", class = "?" },
+    { name = "_isClassic", class = "?" },
+]
+
+# Used to match the native look of focus rings and of the non-standard
+# -apple-system-* CSS colors. Other browsers can draw their own focus rings.
+[[not-web-essential]]
+request = "rdar://194670854"
+classes = [
+    "UIFocusRingStyle",
+]
+selectors = [
+    { name = "alphaThreshold", class = "?" },
+    { name = "maxAlpha", class = "?" },
+    { name = "tableCellDefaultSelectionTintColor", class = "?" },
+]
+
+# Used by WebKit's accessibility architecture to unregister detached wrappers.
+# Other browsers can use BrowserEngineKit's remote accessibility elements.
+[[not-web-essential]]
+request = "rdar://194670988"
+selectors = [
+    { name = "_accessibilityUnregister", class = "?" },
+]

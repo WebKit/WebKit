@@ -1315,3 +1315,145 @@ selectors = [
     { name = "setImpressionId:", class = "?" },
     { name = "setSourceWebRegistrableDomain:", class = "?" },
 ]
+
+# Only used to install click interaction drivers provided by tests.
+[[not-web-essential]]
+request = "rdar://194670933"
+selectors = [
+    { name = "presentationInteraction", class = "?" },
+    { name = "setOverrideDrivers:", class = "?" },
+]
+
+# Used for the legacy link preview path, only used for WKWebView clients linked
+# before context menus. Other browsers can use public UIContextMenuInteraction.
+[[not-web-essential]]
+request = "rdar://194670706"
+selectors = [
+    { name = "_setRequiresQuietImpulse:", class = "?" },
+    { name = "presentationGestureRecognizer", class = "?" },
+]
+
+# Used to track the host application of WKWebViews hosted in app extensions and
+# view services. A browser app is its own host application.
+[[not-web-essential]]
+request = "rdar://194671062"
+selectors = [
+    { name = "_hostApplicationBundleIdentifier", class = "?" },
+    { name = "_hostProcessIdentifier", class = "?" },
+]
+
+# Used for the headline font of JavaScript alert titles. Other browsers can use
+# the public UIAlertController title.
+[[not-web-essential]]
+request = "rdar://194670854"
+selectors = [
+    { name = "_setAttributedTitle:", class = "?" },
+]
+
+# Used to fine-tune scrolling and animated resizes. No web-visible effect.
+[[not-web-essential]]
+request = "rdar://194670775"
+selectors = [
+    { name = "_holdLiveResizeSnapshotForReason:", class = "?" },
+    { name = "_setAvoidsJumpOnInterruptedBounce:", class = "?" },
+    { name = "setTracksImmediatelyWhileDecelerating:", class = "?" },
+]
+
+# Used to load the spell checker without blocking. Performance optimization;
+# public -[UITextChecker init] gives the same results.
+[[not-web-essential]]
+request = "rdar://194670741"
+selectors = [
+    { name = "_doneLoading", class = "?" },
+    { name = "_initWithAsynchronousLoading:", class = "?" },
+]
+
+# Used by WebKit's Web Extensions to tell sheets from popovers. Public
+# -[UIViewController presentationController] can be used instead.
+[[not-web-essential]]
+request = "rdar://194670756"
+selectors = [
+    { name = "_existingPresentationControllerImmediate:effective:", class = "?" },
+]
+
+# Used for Safari's per-web-domain MDM integration (Managed Safari Web Domains).
+# The system applies managed open-in restrictions to managed browser apps.
+[[not-web-essential]]
+request = "rdar://194670805"
+selectors = [
+    { name = "_setIsContentManaged:", class = "?" },
+]
+
+# Used to bridge web content accessibility between processes. Other browsers can
+# use public UIAccessibility API and BrowserEngineKit's remote accessibility
+# elements and text marker API.
+[[equivalent-api]]
+request = "rdar://194670761"
+selectors = [
+    { name = "_accessibilityDidGetSelectionRects:withGranularity:atOffset:", class = "?" },
+    { name = "accessibilityConvertPointFromSceneReferenceCoordinates:", class = "?" },
+    { name = "accessibilityConvertRectToSceneReferenceCoordinates:", class = "?" },
+    { name = "accessibilityRelayNotification:notificationData:", class = "?" },
+    { name = "accessibilitySpeakSelectionSetContent:", class = "?" },
+]
+
+# Used to pick spell checking languages. Other browsers can use public
+# UITextInputMode.primaryLanguage and activeInputModes; there is no public list
+# of a multilingual keyboard's languages, but checking against all active
+# keyboards' languages gives the same result.
+[[equivalent-api]]
+request = "rdar://194671112"
+classes = [
+    "UIKeyboardInputModeController",
+]
+selectors = [
+    { name = "languageWithRegion", class = "?" },
+    { name = "multilingualLanguages", class = "?" },
+    { name = "sharedInputModeController", class = "?" },
+]
+
+# Used to detect and run code after animations. Other browsers can use public
+# +[UIView inheritedAnimationDuration] and +[CATransaction setCompletionBlock:].
+[[equivalent-api]]
+request = "rdar://194670815"
+selectors = [
+    { name = "_addCompletion:", class = "?" },
+    { name = "_isInAnimationBlock", class = "?" },
+]
+
+# Used to identify the window scene for system UI. Other browsers can use public
+# UISceneSession.persistentIdentifier and presentation anchor API.
+[[equivalent-api]]
+request = "rdar://194671127"
+selectors = [
+    { name = "_sceneIdentifier", class = "?" },
+]
+
+# Used to tell whether the device was locked (e.g. for media playback). Other
+# browsers can use public UIApplicationProtectedDataWillBecomeUnavailable, which
+# only changes on devices with a passcode.
+[[equivalent-api]]
+request = "rdar://194670825"
+selectors = [
+    { name = "isSuspendedUnderLock", class = "?" },
+]
+
+# DataDetectors: used to read the action provider of DataDetectors context menu
+# configurations. See the DataDetectors entry above.
+[[not-web-essential]]
+request = "rdar://194452876"
+selectors = [
+    { name = "actionProvider", class = "?" },
+]
+
+# Used to synthesize touch events (WebDriver automation, tests and a touch
+# compatibility quirk). Other browsers can inject input into their own event
+# handling instead.
+[[not-web-essential]]
+request = "rdar://194457590"
+selectors = [
+    { name = "_enqueueHIDEvent:", class = "?" },
+]
+symbols = [
+    "BKSHIDEventSetDigitizerInfo",
+]
