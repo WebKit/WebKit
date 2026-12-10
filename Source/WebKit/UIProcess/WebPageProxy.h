@@ -3132,7 +3132,7 @@ public:
 
     void willEndWritingToolsSession(const WebCore::WritingTools::Session&, bool accepted, CompletionHandler<void()>&&);
 
-    void didEndWritingToolsSession(const WebCore::WritingTools::Session&, bool accepted);
+    void didEndWritingToolsSession(const WebCore::WritingTools::Session&, bool accepted, bool hasPendingTextAnimations = false);
 
     void compositionSessionDidReceiveTextWithReplacementRange(const WebCore::WritingTools::Session&, const WebCore::AttributedString&, const WebCore::CharacterRange&, const WebCore::WritingTools::Context&, bool finished, CompletionHandler<void()>&&);
 
@@ -3912,6 +3912,9 @@ private:
 #endif
 
     void clearStateForTerminatedProcess(WebProcessProxy&);
+#if ENABLE(WRITING_TOOLS)
+    void removeTextAnimationsForProcess(const WebProcessProxy&);
+#endif
     void coalesceSubframeProcessTerminationEvent(ProcessTerminationReason);
     void notifyClientOfCoalescedSubframeTerminationEvent(unsigned terminationEventIdentifier);
     void notifyClientOfMainFrameProcessTerminationEvent(ProcessTerminationReason);

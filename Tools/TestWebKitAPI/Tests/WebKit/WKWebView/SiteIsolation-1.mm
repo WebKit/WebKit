@@ -4431,6 +4431,114 @@ TEST(SiteIsolation, WritingToolsTextEffectsInCrossOriginIframe)
     [writingToolsDelegate didEndWritingToolsSession:session.get() accepted:YES];
 }
 
+TEST(SiteIsolation, TextAnimationTransparencyMarkersInCrossOriginIframe)
+{
+    HTTPServer server({
+        { "/mainframe"_s, { "<iframe id='iframe' src='https://webkit.org/iframe'></iframe>"_s } },
+        { "/iframe"_s, { "<body contenteditable>AAAA BBBB CCCC</body>"_s } }
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    auto [webView, navigationDelegate, childFrame] = writingToolsWebViewWithEditableCrossOriginIframe(server);
+    auto writingToolsDelegate = writingToolsDelegateForWebView(webView.get());
+
+    auto transparentMarkerCount = [&] {
+        return [[webView objectByEvaluatingJavaScript:@"internals.markerCountForNode(document.body.childNodes[0], 'transparentcontent')" inFrame:childFrame.get()] unsignedIntegerValue];
+    };
+
+    RetainPtr session = adoptNS([[WTSession alloc] initWithType:WTSessionTypeComposition textViewDelegate:nil]);
+
+    __block RetainPtr<WTContext> context;
+    __block bool didReceiveContexts = false;
+    [writingToolsDelegate willBeginWritingToolsSession:session.get() requestContexts:^(NSArray<WTContext *> *contexts) {
+        context = contexts.firstObject;
+        didReceiveContexts = true;
+    }];
+    ASSERT_TRUE(Util::runFor(&didReceiveContexts, 5_s));
+
+    ASSERT_NOT_NULL(context.get());
+    EXPECT_WK_STREQ(@"AAAA BBBB CCCC", [context attributedText].string);
+
+    [writingToolsDelegate didBeginWritingToolsSession:session.get() contexts:@[ context.get() ]];
+
+    [writingToolsDelegate writingToolsSession:session.get() didReceiveAction:WTActionCompositionRestart];
+    EXPECT_TRUE(Util::waitFor([&] {
+        return transparentMarkerCount() == 1U;
+    }));
+
+    RetainPtr rewrittenText = adoptNS([[NSAttributedString alloc] initWithString:@"ZZZZ BBBB YYYY"]);
+    [writingToolsDelegate compositionSession:session.get() didReceiveText:rewrittenText.get() replacementRange:NSMakeRange(0, 14) inContext:context.get() finished:NO];
+    [writingToolsDelegate compositionSession:session.get() didReceiveText:rewrittenText.get() replacementRange:NSMakeRange(0, 14) inContext:context.get() finished:YES];
+
+    [writingToolsDelegate didEndWritingToolsSession:session.get() accepted:YES];
+    EXPECT_TRUE(Util::waitFor([&] {
+        return transparentMarkerCount() == 0U;
+    }));
+}
+
+TEST(SiteIsolation, TextAnimationPartialReplacementInCrossOriginIframeAfterFocusMovesToMainFrame)
+{
+    HTTPServer server({
+        { "/mainframe"_s, { "<body><input id='input'><iframe id='iframe' src='https://webkit.org/iframe'></iframe></body>"_s } },
+        { "/iframe"_s, { "<body contenteditable>AAAA BBBB CCCC</body>"_s } }
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    auto [webView, navigationDelegate, childFrame] = writingToolsWebViewWithEditableCrossOriginIframe(server);
+    auto writingToolsDelegate = writingToolsDelegateForWebView(webView.get());
+
+    // FIXME: Partial replacements can leave a non-breaking space at the boundary of the replaced range. This is a
+    // pre-existing bug that also happens without site isolation enabled (the WritingTools tests work around it with
+    // contentsAsStringWithoutNBSP, which only reads the main frame); remove this normalization once it's fixed.
+    auto bodyText = [&] {
+        return [webView stringByEvaluatingJavaScript:@"document.body.textContent.replaceAll('\\u00A0', ' ')" inFrame:childFrame.get()];
+    };
+    auto transparentMarkerCount = [&] {
+        return [[webView objectByEvaluatingJavaScript:@"(() => { let count = 0; for (const node of document.body.childNodes) count += internals.markerCountForNode(node, 'transparentcontent'); return count; })()" inFrame:childFrame.get()] unsignedIntegerValue];
+    };
+
+    RetainPtr session = adoptNS([[WTSession alloc] initWithType:WTSessionTypeComposition textViewDelegate:nil]);
+
+    __block RetainPtr<WTContext> context;
+    __block bool didReceiveContexts = false;
+    [writingToolsDelegate willBeginWritingToolsSession:session.get() requestContexts:^(NSArray<WTContext *> *contexts) {
+        context = contexts.firstObject;
+        didReceiveContexts = true;
+    }];
+    ASSERT_TRUE(Util::runFor(&didReceiveContexts, 5_s));
+
+    ASSERT_NOT_NULL(context.get());
+    EXPECT_WK_STREQ(@"AAAA BBBB CCCC", [context attributedText].string);
+
+    [writingToolsDelegate didBeginWritingToolsSession:session.get() contexts:@[ context.get() ]];
+
+    [writingToolsDelegate writingToolsSession:session.get() didReceiveAction:WTActionCompositionRestart];
+    EXPECT_TRUE(Util::waitFor([&] {
+        return transparentMarkerCount() > 0U;
+    }));
+
+    RetainPtr partialText = adoptNS([[NSAttributedString alloc] initWithString:@"ZZZZ BBBB"]);
+    [writingToolsDelegate compositionSession:session.get() didReceiveText:partialText.get() replacementRange:NSMakeRange(0, 9) inContext:context.get() finished:NO];
+    EXPECT_TRUE(Util::waitFor([&] {
+        return [bodyText() isEqualToString:@"ZZZZ BBBB CCCC"];
+    }));
+
+    [webView objectByEvaluatingJavaScript:@"document.getElementById('input').focus()"];
+    EXPECT_TRUE(Util::waitFor([&] {
+        return ![[webView firstChildFrame] _isFocused];
+    }));
+
+    RetainPtr finalText = adoptNS([[NSAttributedString alloc] initWithString:@"ZZZZ BBBB YYYY"]);
+    [writingToolsDelegate compositionSession:session.get() didReceiveText:finalText.get() replacementRange:NSMakeRange(0, 14) inContext:context.get() finished:NO];
+    [writingToolsDelegate compositionSession:session.get() didReceiveText:finalText.get() replacementRange:NSMakeRange(0, 14) inContext:context.get() finished:YES];
+
+    [writingToolsDelegate didEndWritingToolsSession:session.get() accepted:YES];
+
+    EXPECT_TRUE(Util::waitFor([&] {
+        return transparentMarkerCount() == 0U;
+    }));
+    EXPECT_WK_STREQ(@"ZZZZ BBBB YYYY", bodyText());
+    EXPECT_FALSE([[webView firstChildFrame] _isFocused]);
+}
+
 #endif // ENABLE(WRITING_TOOLS)
 
 TEST(SiteIsolation, HitTestResultAPI)

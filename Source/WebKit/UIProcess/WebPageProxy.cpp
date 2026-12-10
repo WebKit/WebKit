@@ -9908,8 +9908,10 @@ void WebPageProxy::frameWasRemoved(FrameIdentifier frameID, WebFrameProxy* frame
         m_focusedFrame = nullptr;
 
 #if ENABLE(WRITING_TOOLS)
-    if (frame && frame == m_writingToolsSessionFrame)
+    if (frame && frame == m_writingToolsSessionFrame) {
         m_writingToolsSessionFrame = nullptr;
+        removeTextAnimationsForProcess(protect(frame->process()));
+    }
 #endif
 
     if (frame)
@@ -10910,8 +10912,10 @@ void WebPageProxy::didCommitLoadForFrame(IPC::Connection& connection, FrameIdent
 
     if (frame->provisionalFrame()) {
 #if ENABLE(WRITING_TOOLS)
-        if (frame == m_writingToolsSessionFrame.get())
+        if (frame == m_writingToolsSessionFrame.get()) {
             m_writingToolsSessionFrame = nullptr;
+            removeTextAnimationsForProcess(protect(frame->process()));
+        }
 #endif
         frame->commitProvisionalFrame(connection, frameID, WTF::move(frameInfo), WTF::move(untrustedReportedOrigin), WTF::move(request), navigationID, WTF::move(mimeType), frameHasCustomContentProvider, frameLoadType, hasCertificateInfo, usedLegacyTLS, wasPrivateRelayed, WTF::move(proxyName), source, containsPluginDocument, hasInsecureContent, mouseEventPolicy, WTF::move(documentSecurityPolicy), WTF::move(cspOriginsThatUpgradeInsecureNavigations), userData, restoredFromBackForwardCache, WTF::move(redirectReplaceFrameState));
         return;
@@ -17346,6 +17350,8 @@ void WebPageProxy::clearStateForTerminatedProcess(WebProcessProxy& process)
     RefPtr frame { m_writingToolsSessionFrame };
     if (frame && &frame->process() == &process)
         m_writingToolsSessionFrame = nullptr;
+
+    removeTextAnimationsForProcess(process);
 #endif
 
     m_inspectorController->processDidTerminate(process);
@@ -17358,6 +17364,19 @@ void WebPageProxy::clearStateForTerminatedProcess(WebProcessProxy& process)
     if (protect(preferences())->siteIsolationEnabled())
         processDidBecomeResponsive(process); // Check if all other processes are responsive.
 }
+
+#if ENABLE(WRITING_TOOLS)
+void WebPageProxy::removeTextAnimationsForProcess(const WebProcessProxy& process)
+{
+    auto& processForTextAnimationID = internals().processForTextAnimationID;
+    processForTextAnimationID.removeIf([&](auto& entry) {
+        return !entry.value || entry.value.get() == &process;
+    });
+    internals().unanimatedRangeIDForTextAnimationID.removeIf([&](auto& entry) {
+        return !processForTextAnimationID.contains(entry.key);
+    });
+}
+#endif
 
 void WebPageProxy::markProcessesIneligibleForWebProcessCache()
 {
@@ -17801,6 +17820,8 @@ void WebPageProxy::resetState(ResetStateReason resetStateReason)
     for (auto& completionHandler : completionHandlers.values())
         completionHandler(WebCore::TextAnimationRunMode::DoNotRun);
     completionHandlers.clear();
+    internals().processForTextAnimationID.clear();
+    internals().unanimatedRangeIDForTextAnimationID.clear();
 #endif
 
     m_nowPlayingMetadataObservers.clear();
@@ -23349,6 +23370,7 @@ INSTANTIATE_SEND_TO_PROCESS_CONTAINING_FRAME(WebPage::DidBeginWritingToolsSessio
 INSTANTIATE_SEND_TO_PROCESS_CONTAINING_FRAME(WebPage::ProofreadingSessionDidUpdateStateForSuggestion);
 INSTANTIATE_SEND_TO_PROCESS_CONTAINING_FRAME(WebPage::DidEndWritingToolsSession);
 INSTANTIATE_SEND_TO_PROCESS_CONTAINING_FRAME(WebPage::WritingToolsSessionDidReceiveAction);
+INSTANTIATE_SEND_TO_PROCESS_CONTAINING_FRAME(WebPage::IntelligenceTextAnimationsDidComplete);
 #endif
 #undef INSTANTIATE_SEND_TO_PROCESS_CONTAINING_FRAME
 

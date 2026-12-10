@@ -6258,6 +6258,11 @@ std::optional<SimpleRange> Page::contextRangeForActiveWritingToolsSession() cons
     return m_writingToolsController->activeSessionRange();
 }
 
+RefPtr<Document> Page::documentForActiveWritingToolsSession() const
+{
+    return m_writingToolsController->document();
+}
+
 void Page::intelligenceTextAnimationsDidComplete()
 {
     m_writingToolsController->intelligenceTextAnimationsDidComplete();

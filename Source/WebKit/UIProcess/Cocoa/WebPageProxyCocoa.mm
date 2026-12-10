@@ -1731,13 +1731,16 @@ void WebPageProxy::willEndWritingToolsSession(const WebCore::WritingTools::Sessi
     sendWithAsyncReplyToProcessContainingFrame(frame->frameID(), Messages::WebPage::WillEndWritingToolsSession(session, accepted), WTF::move(completionHandler));
 }
 
-void WebPageProxy::didEndWritingToolsSession(const WebCore::WritingTools::Session& session, bool accepted)
+void WebPageProxy::didEndWritingToolsSession(const WebCore::WritingTools::Session& session, bool accepted, bool hasPendingTextAnimations)
 {
     RefPtr frame { m_writingToolsSessionFrame };
     if (!frame)
         return;
     sendToProcessContainingFrame(frame->frameID(), Messages::WebPage::DidEndWritingToolsSession(session, accepted));
-    m_writingToolsSessionFrame = nullptr;
+
+    // Keep m_writingToolsSessionFrame alive if composition animations are still running
+    if (!hasPendingTextAnimations)
+        m_writingToolsSessionFrame = nullptr;
 }
 
 void WebPageProxy::compositionSessionDidReceiveTextWithReplacementRange(const WebCore::WritingTools::Session& session, const WebCore::AttributedString& attributedText, const WebCore::CharacterRange& range, const WebCore::WritingTools::Context& context, bool finished, CompletionHandler<void()>&& completionHandler)
@@ -1820,6 +1823,9 @@ void WebPageProxy::removeTextEffectForID(IPC::Connection& connection, const WTF:
 
 static bool isValidTextAnimationData(const WebCore::TextAnimationData& styleData)
 {
+    if (styleData.unanimatedRangeUUID && !styleData.unanimatedRangeUUID->isValid())
+        return false;
+
     if (styleData.style != WebCore::TextAnimationType::Source)
         return true;
 
@@ -1842,6 +1848,13 @@ void WebPageProxy::addTextAnimationForAnimationIDWithCompletionHandler(IPC::Conn
     }
 
     internals().textIndicatorForAnimationID.add(uuid, textIndicator);
+    WeakPtr process = WebProcessProxy::fromConnection(connection);
+    internals().processForTextAnimationID.add(uuid, process);
+
+    if (auto unanimatedRangeUUID = styleData.unanimatedRangeUUID) {
+        internals().processForTextAnimationID.set(*unanimatedRangeUUID, process);
+        internals().unanimatedRangeIDForTextAnimationID.set(uuid, *unanimatedRangeUUID);
+    }
 
     if (completionHandler)
         internals().completionHandlerForAnimationID.add(uuid, WTF::move(completionHandler));
@@ -1911,7 +1924,19 @@ void WebPageProxy::updateUnderlyingTextVisibilityForTextAnimationID(const WTF::U
         return;
     }
 
-    protect(legacyMainFrameProcess())->sendWithAsyncReply(Messages::WebPage::UpdateUnderlyingTextVisibilityForTextAnimationID(uuid, visible), WTF::move(completionHandler), webPageIDInMainFrameProcess());
+    RefPtr process = internals().processForTextAnimationID.get(uuid);
+    if (!process) {
+        completionHandler();
+        return;
+    }
+
+    auto pageID = webPageIDInProcess(*process);
+    if (!hasWebPageInProcess(*process, pageID)) {
+        completionHandler();
+        return;
+    }
+
+    process->sendWithAsyncReply(Messages::WebPage::UpdateUnderlyingTextVisibilityForTextAnimationID(uuid, visible), WTF::move(completionHandler), pageID);
 }
 
 void WebPageProxy::didEndPartialIntelligenceTextAnimationImpl()
@@ -1983,12 +2008,28 @@ void WebPageProxy::intelligenceTextAnimationsDidComplete()
     if (!hasRunningProcess())
         return;
 
-    protect(legacyMainFrameProcess())->send(Messages::WebPage::IntelligenceTextAnimationsDidComplete(), webPageIDInMainFrameProcess());
+    RefPtr frame = m_writingToolsSessionFrame;
+    if (!frame)
+        return;
+
+    sendToProcessContainingFrame(frame->frameID(), Messages::WebPage::IntelligenceTextAnimationsDidComplete());
+
+    if (!m_isWritingToolsActive)
+        m_writingToolsSessionFrame = nullptr;
 }
 
 void WebPageProxy::removeTextAnimationForAnimationID(IPC::Connection& connection, const WTF::UUID& uuid)
 {
     MESSAGE_CHECK(uuid.isValid(), connection);
+
+    auto& processForTextAnimationID = internals().processForTextAnimationID;
+    if (processForTextAnimationID.get(uuid) != WebProcessProxy::fromConnection(connection).ptr())
+        return;
+
+    processForTextAnimationID.remove(uuid);
+
+    if (auto unanimatedRangeUUID = internals().unanimatedRangeIDForTextAnimationID.takeOptional(uuid))
+        processForTextAnimationID.remove(*unanimatedRangeUUID);
 
     if (RefPtr pageClient = this->pageClient())
         pageClient->removeTextAnimationForAnimationID(uuid);
