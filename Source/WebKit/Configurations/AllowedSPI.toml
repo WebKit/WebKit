@@ -1457,3 +1457,26 @@ selectors = [
 symbols = [
     "BKSHIDEventSetDigitizerInfo",
 ]
+
+# Used by WebKit's PDF viewer to load linearized PDFs incrementally. Other
+# browsers can implement the same optimization with public CoreGraphics PDF API
+# and a direct-access data provider (CGPDFDocumentCreateWithProvider with
+# CGDataProviderCreateDirect), though not with public PDFKit API, or with their
+# own PDF viewer.
+[[equivalent-api]]
+request = "rdar://194663222"
+selectors = [
+    { name = "initWithProvider:", class = "PDFDocument" },
+    { name = "preloadDataOfPagesInRange:onQueue:completion:", class = "?" },
+    { name = "setHasHighLatencyDataProvider:", class = "?" },
+]
+
+# Used to expose PDF pages drawn by WebKit's PDF viewer to accessibility. Only
+# needed because WebKit draws PDF pages itself; PDFView and other browsers' PDF
+# viewers provide their own accessibility.
+[[not-web-essential]]
+request = "rdar://194663004"
+selectors = [
+    { name = "accessibilityElementsWithPlugin:", class = "?" },
+    { name = "accessibilityHitTest:withPlugin:", class = "?" },
+]
