@@ -450,9 +450,16 @@ void ScrollingTree::removeFromActiveNodes(ScrollingTreeNode& node)
     });
 }
 
-void ScrollingTree::removeFrameHostingNode(LayerHostingContextIdentifier hostingIdentifier)
+void ScrollingTree::removeFrameHostingNode(const ScrollingTreeFrameHostingNode& node)
 {
-    m_hostedSubtrees.remove(hostingIdentifier);
+    auto hostingIdentifier = node.layerHostingContextIdentifier();
+    if (!hostingIdentifier)
+        return;
+
+    // A replacement hosting node for the same frame may have registered already.
+    auto it = m_hostedSubtrees.find(*hostingIdentifier);
+    if (it != m_hostedSubtrees.end() && it->value.ptr() == &node)
+        m_hostedSubtrees.remove(it);
 }
 
 bool ScrollingTree::commitTreeStateInternal(std::unique_ptr<ScrollingStateTree>&& scrollingStateTree, std::optional<LayerHostingContextIdentifier> hostingContextIdentifier)

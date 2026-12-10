@@ -327,7 +327,7 @@ public:
 
     void addScrollingNodeToHostedSubtreeMap(WebCore::LayerHostingContextIdentifier, Ref<ScrollingTreeFrameHostingNode>);
     void removeNode(ScrollingNodeID, ScrollingTreeFrameHostingNode* = nullptr);
-    void removeFrameHostingNode(LayerHostingContextIdentifier);
+    void removeFrameHostingNode(const ScrollingTreeFrameHostingNode&);
 
     virtual void hostedSubtreeNeedsFullCommit(FrameIdentifier) { }
 

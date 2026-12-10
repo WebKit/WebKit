@@ -1,0 +1,11 @@
+Tests that touch drags scroll a cross-site iframe that becomes positioned after it loaded.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS position: absolute: iframe scrolled
+PASS position: fixed: iframe scrolled
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

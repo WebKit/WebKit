@@ -91,8 +91,7 @@ void ScrollingTreeFrameHostingNode::removeHostedChildren()
 
 void ScrollingTreeFrameHostingNode::willBeDestroyed()
 {
-    if (m_hostingContext)
-        scrollingTree()->removeFrameHostingNode(*m_hostingContext);
+    scrollingTree()->removeFrameHostingNode(*this);
     removeHostedChildren();
 }
 

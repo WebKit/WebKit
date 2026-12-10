@@ -1,0 +1,80 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true AsyncOverflowScrollingEnabled=true AsyncFrameScrollingEnabled=true ] -->
+<!DOCTYPE html>
+<script src="/js-test-resources/js-test.js"></script>
+<script src="/js-test-resources/ui-helper.js"></script>
+<body style="margin: 0">
+<script>
+description("Tests that wheel events scroll a cross-site iframe that becomes positioned after it loaded.");
+jsTestIsAsync = true;
+
+let iframe;
+
+function loadIframe()
+{
+    return new Promise((resolve) => {
+        addEventListener('message', function listener(event) {
+            if (!event.data.loaded)
+                return;
+            removeEventListener('message', listener);
+            resolve();
+        });
+        iframe?.remove();
+        iframe = document.createElement('iframe');
+        iframe.style.cssText = 'width: 100%; height: 400px; border: 0';
+        iframe.src = 'http://localhost:8000/site-isolation/scrolling/resources/grow-content-iframe.html?scroller=document&initial=tall';
+        document.body.prepend(iframe);
+    });
+}
+
+function queryScrollPosition()
+{
+    return new Promise((resolve) => {
+        addEventListener('message', function listener(event) {
+            if (event.data.scrollPosition === undefined)
+                return;
+            removeEventListener('message', listener);
+            resolve(event.data.scrollPosition);
+        });
+        iframe.contentWindow.postMessage('query', '*');
+    });
+}
+
+async function runCase(position)
+{
+    await loadIframe();
+    await UIHelper.renderingUpdate();
+    await UIHelper.ensurePresentationUpdate();
+
+    Object.assign(iframe.style, { position, top: '0', left: '0', height: '100%' });
+    await UIHelper.renderingUpdate();
+    await UIHelper.ensurePresentationUpdate();
+
+    // Don't rely on UIHelper.waitForScrollCompletion() since the scrolling happens in another process.
+    eventSender.mouseMoveTo(100, 100);
+    eventSender.mouseScrollByWithWheelAndMomentumPhases(0, -1, 'began', 'none');
+    eventSender.mouseScrollByWithWheelAndMomentumPhases(0, -200, 'changed', 'none');
+    eventSender.mouseScrollByWithWheelAndMomentumPhases(0, 0, 'ended', 'none');
+
+    let scrollPosition = 0;
+    for (let i = 0; i < 20 && !scrollPosition; ++i) {
+        await UIHelper.renderingUpdate();
+        scrollPosition = await queryScrollPosition();
+    }
+    if (scrollPosition > 0)
+        testPassed(`position: ${position}: iframe scrolled`);
+    else
+        testFailed(`position: ${position}: iframe did not scroll`);
+}
+
+onload = async () => {
+    if (!window.eventSender) {
+        finishJSTest();
+        return;
+    }
+    for (const position of ['absolute', 'fixed'])
+        await runCase(position);
+    iframe.remove();
+    finishJSTest();
+};
+</script>
+</body>
