@@ -56,7 +56,7 @@ public:
     // PlaybackSessionInterfaceCocoa
     WebAVPlayerController *playerController() const final { return nullptr; }
     WKSLinearMediaPlayer *linearMediaPlayer() const final { return nullptr; }
-    bool isPlaybackSessionInterfaceMac() const final { return true; }
+    Type type() const final { return Type::Mac; }
     void invalidate() final;
 
     // PlaybackSessionModelClient
@@ -107,7 +107,7 @@ private:
 }
 
 SPECIALIZE_TYPE_TRAITS_BEGIN(WebCore::PlaybackSessionInterfaceMac)
-    static bool isType(const WebCore::PlaybackSessionInterfaceCocoa& interface) { return interface.isPlaybackSessionInterfaceMac(); }
+    static bool isType(const WebCore::PlaybackSessionInterfaceCocoa& interface) { return interface.type() == WebCore::PlaybackSessionInterfaceCocoa::Type::Mac; }
 SPECIALIZE_TYPE_TRAITS_END()
 
 #endif // PLATFORM(MAC) && ENABLE(VIDEO_PRESENTATION_MODE)

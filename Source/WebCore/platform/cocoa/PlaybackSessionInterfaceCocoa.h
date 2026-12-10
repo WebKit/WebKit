@@ -99,7 +99,14 @@ public:
 
     virtual void swapFullscreenModesWith(PlaybackSessionInterfaceCocoa&) { }
 
-    virtual bool isPlaybackSessionInterfaceMac() const { return false; }
+    enum class Type : uint8_t {
+        AVKit,
+        AVKitLegacy,
+        LinearMediaKit,
+        Mac,
+        TVOS,
+    };
+    virtual Type type() const = 0;
 
 #if !RELEASE_LOG_DISABLED
     uint64_t logIdentifier() const;

@@ -461,7 +461,7 @@ void PlaybackSessionInterfaceLMK::nowPlayingMetadataChanged(const WebCore::NowPl
 
 void PlaybackSessionInterfaceLMK::swapFullscreenModesWith(PlaybackSessionInterfaceCocoa& otherInterfaceIOS)
 {
-    auto& otherInterface = static_cast<PlaybackSessionInterfaceLMK&>(otherInterfaceIOS);
+    auto& otherInterface = downcast<PlaybackSessionInterfaceLMK>(otherInterfaceIOS);
     std::swap(m_player, otherInterface.m_player);
     [m_player setDelegate:m_playerDelegate.get()];
     [otherInterface.m_player setDelegate:otherInterface.m_playerDelegate.get()];

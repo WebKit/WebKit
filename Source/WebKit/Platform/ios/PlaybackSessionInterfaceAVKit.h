@@ -29,6 +29,7 @@
 
 #include <WebCore/PlaybackSessionInterfaceCocoa.h>
 #include <wtf/TZoneMalloc.h>
+#include <wtf/TypeCasts.h>
 
 namespace WebKit {
 
@@ -44,6 +45,7 @@ public:
     // PlaybackSessionInterfaceCocoa overrides
     WebAVPlayerController *playerController() const final { return nullptr; }
     WKSLinearMediaPlayer *linearMediaPlayer() const final { return nullptr; }
+    Type type() const final { return Type::AVKit; }
     WKAVContentSource *contentSource() const LIFETIME_BOUND { return m_contentSource.get(); }
     void durationChanged(double) final;
     void currentTimeChanged(double, double) final;
@@ -73,5 +75,9 @@ private:
 };
 
 } // namespace WebKit
+
+SPECIALIZE_TYPE_TRAITS_BEGIN(WebKit::PlaybackSessionInterfaceAVKit)
+    static bool isType(const WebCore::PlaybackSessionInterfaceCocoa& interface) { return interface.type() == WebCore::PlaybackSessionInterfaceCocoa::Type::AVKit; }
+SPECIALIZE_TYPE_TRAITS_END()
 
 #endif // HAVE(AVEXPERIENCECONTROLLER)
