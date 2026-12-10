@@ -3342,3 +3342,36 @@ fn wgslMain() -> ANGLE_Output_Annotated
     compile(shaderString);
     EXPECT_TRUE(foundInCode(outputString.c_str()));
 }
+
+// Test that the shaders that use a construct that the WGSL translator doesn't support fail to
+// compile, with an error that names the construct, instead of producing invalid WGSL.
+TEST_F(WGSLOutputTest, UnsupportedConstructsFailCompilation)
+{
+    const char *kDepthRange = R"(precision highp float;
+void main()
+{
+    gl_FragColor = vec4(gl_DepthRange.near, gl_DepthRange.far, 0.0, 1.0);
+})";
+    std::string code;
+    std::string infoLog;
+    EXPECT_FALSE(compileTestShader(GL_FRAGMENT_SHADER, SH_GLES2_SPEC, SH_WGSL_OUTPUT, kDepthRange,
+                                   getResources(), {}, &code, &infoLog));
+    EXPECT_NE(infoLog.find("ERROR: 'gl_DepthRange' : not supported by the WGSL translator"),
+              std::string::npos)
+        << infoLog;
+
+    const char *kIsNaN = R"(#version 300 es
+precision highp float;
+uniform float f;
+out vec4 color;
+void main()
+{
+    color = vec4(isnan(f), 0.0, 0.0, 1.0);
+})";
+    infoLog.clear();
+    EXPECT_FALSE(compileTestShader(GL_FRAGMENT_SHADER, SH_GLES3_SPEC, SH_WGSL_OUTPUT, kIsNaN,
+                                   getResources(), {}, &code, &infoLog));
+    EXPECT_NE(infoLog.find("ERROR: 'isnan' : not supported by the WGSL translator"),
+              std::string::npos)
+        << infoLog;
+}

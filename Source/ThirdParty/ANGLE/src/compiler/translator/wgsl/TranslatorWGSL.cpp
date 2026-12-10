@@ -168,6 +168,10 @@ class OutputWGSLTraverser : public TIntermTraverser
                         GLenum shaderType);
     ~OutputWGSLTraverser() override;
 
+    // Returns the description of the first construct of the shader that the translator doesn't
+    // support, if any, in which case the output is incomplete.
+    const TString &unhandledConstruct() const { return mUnhandledConstruct; }
+
   protected:
     void visitSymbol(TIntermSymbol *node) override;
     void visitConstantUnion(TIntermConstantUnion *node) override;
@@ -198,6 +202,11 @@ class OutputWGSLTraverser : public TIntermTraverser
         bool isDeclaration                                   = false;
         bool isGlobalScope                                   = false;
     };
+
+    // Records that the shader has a construct that the translator doesn't support, so that the
+    // compilation fails instead of producing an invalid or incorrect shader.
+    void markUnhandled(const char *construct);
+    OperatorInfo unhandledOperator(TIntermNode *current, TOperator op);
 
     void groupedTraverse(TIntermNode &node);
     void emitNameOf(const VarDecl &decl);
@@ -230,7 +239,9 @@ class OutputWGSLTraverser : public TIntermTraverser
     void emitArrayIndex(TIntermTyped &leftNode, TIntermTyped &rightNode);
     void emitStructIndex(TIntermBinary *binaryNode);
     void emitStructIndexNoUnwrapping(TIntermBinary *binaryNode);
-    void emitTextureBuiltin(const TOperator op, const TIntermSequence &args);
+    void emitTextureBuiltin(const TOperator op,
+                            const TIntermSequence &args,
+                            const TFunction &function);
 
     bool emitForLoop(TIntermLoop *);
     bool emitWhileLoop(TIntermLoop *);
@@ -248,6 +259,8 @@ class OutputWGSLTraverser : public TIntermTraverser
     int mLastIndentationPos = -1;
 
     TUnorderedSet<TSymbolUniqueId> mIsActuallyOfPointerType;
+
+    TString mUnhandledConstruct;
 };
 
 OutputWGSLTraverser::OutputWGSLTraverser(
@@ -269,6 +282,30 @@ OutputWGSLTraverser::OutputWGSLTraverser(
 {}
 
 OutputWGSLTraverser::~OutputWGSLTraverser() = default;
+
+void OutputWGSLTraverser::markUnhandled(const char *construct)
+{
+    if (mUnhandledConstruct.empty())
+    {
+        mUnhandledConstruct = construct;
+    }
+}
+
+OperatorInfo OutputWGSLTraverser::unhandledOperator(TIntermNode *current, TOperator op)
+{
+    // The built-in functions are named by their function, and the operators by their symbol.
+    const TFunction *function = nullptr;
+    if (TIntermAggregate *aggregate = current->getAsAggregate())
+    {
+        function = aggregate->getFunction();
+    }
+    else if (TIntermUnary *unary = current->getAsUnaryNode())
+    {
+        function = unary->getFunction();
+    }
+    markUnhandled(function ? function->name().data() : GetOperatorString(op));
+    return {"TODO_Operator"};
+}
 
 void OutputWGSLTraverser::groupedTraverse(TIntermNode &node)
 {
@@ -331,63 +368,62 @@ void OutputWGSLTraverser::emitCloseBrace()
 
 void OutputWGSLTraverser::visitSymbol(TIntermSymbol *symbolNode)
 {
-
     const TVariable &var = symbolNode->variable();
     const TType &type    = var.getType();
     ASSERT(var.symbolType() != SymbolType::Empty);
 
+    const bool isInputVar  = mRewritePipelineVarOutput->IsInputVar(var.uniqueId());
+    const bool isOutputVar = mRewritePipelineVarOutput->IsOutputVar(var.uniqueId());
+
     // Default uniforms should no longer be referenced--they should all be in an interface block by
-    // now.
+    // now. The built-in variables are the variables of the pipeline, or have been replaced, except
+    // the ones that the translator doesn't support.
     // TODO(anglebug.com/376553328): gl_DepthRange should be handled by referencing driver
-    // uniforms--then the check for builtin default uniforms can be removed here.
+    // uniforms.
     if (type.getBasicType() == TBasicType::EbtVoid ||
-        (IsDefaultUniform(type) && var.symbolType() != SymbolType::BuiltIn))
+        (IsDefaultUniform(type) && var.symbolType() != SymbolType::BuiltIn) ||
+        (var.symbolType() == SymbolType::BuiltIn && !isInputVar && !isOutputVar))
     {
-        UNREACHABLE();
+        markUnhandled(var.name().data());
+        return;
+    }
+
+    // Accesses of pipeline variables should be rewritten as struct accesses.
+    if (isInputVar)
+    {
+        mSink << kBuiltinInputStructName << ".";
+        WriteNameOf(mSink, var, kUserVariableNamePrefix);
+    }
+    else if (isOutputVar)
+    {
+        mSink << kBuiltinOutputStructName << ".";
+        WriteNameOf(mSink, var, kUserVariableNamePrefix);
     }
     else
     {
-        // Accesses of pipeline variables should be rewritten as struct accesses.
-        if (mRewritePipelineVarOutput->IsInputVar(var.uniqueId()))
+        // If this symbol refers to an outparam, that param was translated as a pointer and must
+        // be dereferenced to be accessed.
+        // Similarly, some symbol are actually pointers, even though in the GLSL AST they are
+        // regular types (as GLSL does not have pointers, just out variables).
+        const bool isOutParam = IsParamOut(var.getType().getQualifier());
+        const bool isActuallyOfPointerType =
+            mIsActuallyOfPointerType.contains(symbolNode->uniqueId());
+        const bool needsDereference = isOutParam || isActuallyOfPointerType;
+        if (needsDereference)
         {
-            mSink << kBuiltinInputStructName << ".";
-            WriteNameOf(mSink, var, kUserVariableNamePrefix);
+            mSink << "(*";
         }
-        else if (mRewritePipelineVarOutput->IsOutputVar(var.uniqueId()))
+        WriteNameOf(mSink, var, kUserVariableNamePrefix);
+        if (needsDereference)
         {
-            mSink << kBuiltinOutputStructName << ".";
-            WriteNameOf(mSink, var, kUserVariableNamePrefix);
+            mSink << ")";
         }
-        else
-        {
-            // If this symbol refers to an outparam, that param was translated as a pointer and must
-            // be dereferenced to be accessed.
-            // Similarly, some symbol are actually pointers, even though in the GLSL AST they are
-            // regular types (as GLSL does not have pointers, just out variables).
-            const bool isOutParam = IsParamOut(var.getType().getQualifier());
-            const bool isActuallyOfPointerType =
-                mIsActuallyOfPointerType.contains(symbolNode->uniqueId());
-            const bool needsDereference = isOutParam || isActuallyOfPointerType;
-            if (needsDereference)
-            {
-                mSink << "(*";
-            }
-            WriteNameOf(mSink, var, kUserVariableNamePrefix);
-            if (needsDereference)
-            {
-                mSink << ")";
-            }
-        }
+    }
 
-        if (var.symbolType() == SymbolType::BuiltIn)
-        {
-            ASSERT(mRewritePipelineVarOutput->IsInputVar(var.uniqueId()) ||
-                   mRewritePipelineVarOutput->IsOutputVar(var.uniqueId()) ||
-                   type.getQualifier() == EvqDepthRange);
-            // TODO(anglebug.com/376553328): support gl_DepthRange.
-            // Match the name of the struct field in `mRewritePipelineVarOutput`.
-            mSink << "_";
-        }
+    if (var.symbolType() == SymbolType::BuiltIn)
+    {
+        // Match the name of the struct field in `mRewritePipelineVarOutput`.
+        mSink << "_";
     }
 }
 
@@ -442,7 +478,7 @@ void OutputWGSLTraverser::emitSingleConstant(const TConstantUnion *const constUn
 
         default:
         {
-            UNIMPLEMENTED();
+            markUnhandled("constant");
         }
     }
 }
@@ -544,7 +580,7 @@ OperatorInfo OutputWGSLTraverser::useOperatorAndGetInfo(TIntermNode *current,
             // an expression", so nested expressions will have to be pulled out into statements.
             // This should have been done by a preprocessing.
             UNREACHABLE();
-            return {"TODO_operator"};
+            return unhandledOperator(current, op);
         case TOperator::EOpInitialize:
             return {"="};
         // Assignments are always statements in WGSL and do not yield a value, so they are
@@ -749,7 +785,7 @@ OperatorInfo OutputWGSLTraverser::useOperatorAndGetInfo(TIntermNode *current,
         case TOperator::EOpContinue:
             // These should all be emitted in visitBranch().
             UNREACHABLE();
-            return {"UNREACHABLE_operator"};
+            return unhandledOperator(current, op);
         case TOperator::EOpRadians:
             return {"radians"};
         case TOperator::EOpDegrees:
@@ -879,16 +915,16 @@ OperatorInfo OutputWGSLTraverser::useOperatorAndGetInfo(TIntermNode *current,
         case TOperator::EOpSmoothstep:
             return {"smoothstep"};
         case TOperator::EOpModf:
-            UNIMPLEMENTED();  // TODO(anglebug.com/42267100): in WGSL this returns a struct, GLSL it
-                              // uses a return value and an outparam
-            return {"modf"};
+            // RewriteModf() replaces the calls of modf().
+            UNREACHABLE();
+            return unhandledOperator(current, op);
         case TOperator::EOpIsnan:
         case TOperator::EOpIsinf:
-            UNIMPLEMENTED();  // TODO(anglebug.com/42267100): WGSL does not allow NaNs or infinity.
-                              // What to do about shaders that require this?
+            // TODO(anglebug.com/42267100): WGSL does not allow NaNs or infinity.
+            // What to do about shaders that require this?
             // Implementations are allowed to assume overflow, infinities, and NaNs are not present
             // at runtime, however. https://www.w3.org/TR/WGSL/#floating-point-evaluation
-            return {"TODO_Operator"};
+            return unhandledOperator(current, op);
         case TOperator::EOpLdexp:
             // TODO(anglebug.com/42267100): won't accept first arg vector, second arg scalar
             return {"ldexp"};
@@ -917,33 +953,32 @@ OperatorInfo OutputWGSLTraverser::useOperatorAndGetInfo(TIntermNode *current,
 
         // TODO(anglebug.com/42267100): these interpolateAt*() are not builtin
         case TOperator::EOpInterpolateAtCentroid:
-            return {"TODO_Operator"};
+            return unhandledOperator(current, op);
         case TOperator::EOpInterpolateAtSample:
-            return {"TODO_Operator"};
+            return unhandledOperator(current, op);
         case TOperator::EOpInterpolateAtOffset:
-            return {"TODO_Operator"};
+            return unhandledOperator(current, op);
         case TOperator::EOpInterpolateAtCenter:
-            return {"TODO_Operator"};
+            return unhandledOperator(current, op);
 
         case TOperator::EOpFloatBitsToInt:
         case TOperator::EOpFloatBitsToUint:
         case TOperator::EOpIntBitsToFloat:
         case TOperator::EOpUintBitsToFloat:
         {
-#define BITCAST_SCALAR()                   \
-    do                                     \
-        switch (resultType.getBasicType()) \
-        {                                  \
-            case TBasicType::EbtInt:       \
-                return {"bitcast<i32>"};   \
-            case TBasicType::EbtUInt:      \
-                return {"bitcast<u32>"};   \
-            case TBasicType::EbtFloat:     \
-                return {"bitcast<f32>"};   \
-            default:                       \
-                UNIMPLEMENTED();           \
-                return {"TOperator_TODO"}; \
-        }                                  \
+#define BITCAST_SCALAR()                               \
+    do                                                 \
+        switch (resultType.getBasicType())             \
+        {                                              \
+            case TBasicType::EbtInt:                   \
+                return {"bitcast<i32>"};               \
+            case TBasicType::EbtUInt:                  \
+                return {"bitcast<u32>"};               \
+            case TBasicType::EbtFloat:                 \
+                return {"bitcast<f32>"};               \
+            default:                                   \
+                return unhandledOperator(current, op); \
+        }                                              \
     while (false)
 
 #define BITCAST_VECTOR(vecSize)                          \
@@ -957,8 +992,7 @@ OperatorInfo OutputWGSLTraverser::useOperatorAndGetInfo(TIntermNode *current,
             case TBasicType::EbtFloat:                   \
                 return {"bitcast<vec" vecSize "<f32>>"}; \
             default:                                     \
-                UNIMPLEMENTED();                         \
-                return {"TOperator_TODO"};               \
+                return unhandledOperator(current, op);   \
         }                                                \
     while (false)
 
@@ -983,8 +1017,7 @@ OperatorInfo OutputWGSLTraverser::useOperatorAndGetInfo(TIntermNode *current,
             }
             else
             {
-                UNIMPLEMENTED();
-                return {"TOperator_TODO"};
+                return unhandledOperator(current, op);
             }
 
 #undef BITCAST_SCALAR
@@ -1018,19 +1051,19 @@ OperatorInfo OutputWGSLTraverser::useOperatorAndGetInfo(TIntermNode *current,
 
         case TOperator::EOpBarrier:
             UNREACHABLE();
-            return {"TOperator_TODO"};
+            return unhandledOperator(current, op);
         case TOperator::EOpMemoryBarrier:
             // TODO(anglebug.com/42267100): does this exist in WGPU? Device-scoped memory barrier?
             // Maybe storageBarrier()?
             UNREACHABLE();
-            return {"TOperator_TODO"};
+            return unhandledOperator(current, op);
         case TOperator::EOpGroupMemoryBarrier:
             return {"workgroupBarrier"};
         case TOperator::EOpMemoryBarrierAtomicCounter:
         case TOperator::EOpMemoryBarrierBuffer:
         case TOperator::EOpMemoryBarrierShared:
             UNREACHABLE();
-            return {"TOperator_TODO"};
+            return unhandledOperator(current, op);
         case TOperator::EOpAtomicAdd:
             return {"atomicAdd"};
         case TOperator::EOpAtomicMin:
@@ -1060,8 +1093,7 @@ OperatorInfo OutputWGSLTraverser::useOperatorAndGetInfo(TIntermNode *current,
         case TOperator::EOpEmitVertex:
         case TOperator::EOpEndPrimitive:
         case TOperator::EOpArrayLength:
-            UNIMPLEMENTED();
-            return {"TOperator_TODO"};
+            return unhandledOperator(current, op);
 
         case TOperator::EOpNull:
         case TOperator::EOpConstruct:
@@ -1659,7 +1691,9 @@ bool OutputWGSLTraverser::visitFunctionDefinition(Visit, TIntermFunctionDefiniti
     return false;
 }
 
-void OutputWGSLTraverser::emitTextureBuiltin(const TOperator op, const TIntermSequence &args)
+void OutputWGSLTraverser::emitTextureBuiltin(const TOperator op,
+                                             const TIntermSequence &args,
+                                             const TFunction &function)
 {
 
     ASSERT(BuiltInGroup::IsTexture(op));
@@ -1914,7 +1948,7 @@ void OutputWGSLTraverser::emitTextureBuiltin(const TOperator op, const TIntermSe
         break;
 
         default:
-            UNIMPLEMENTED();
+            markUnhandled(function.name().data());
             mSink << "TODO_UNHANDLED_TEXTURE_FUNCTION()";
             return;
     }
@@ -2196,12 +2230,16 @@ bool OutputWGSLTraverser::visitAggregate(Visit, TIntermAggregate *aggregateNode)
                     // Rewrite the calls to sampler functions.
                     if (BuiltInGroup::IsTexture(op))
                     {
-                        emitTextureBuiltin(op, args);
+                        emitTextureBuiltin(op, args, *callee);
                         ASSERT(!opInfo.wgslWrapperFn.has_value());
                         return false;
                     }
                     // If the operator is not symbolic then it is a builtin that uses function call
                     // syntax: builtin(arg1, arg2, ..);
+                    if (opInfo.opName == nullptr)
+                    {
+                        unhandledOperator(aggregateNode, op);
+                    }
                     mSink << (opInfo.opName == nullptr ? "TODO_Operator" : opInfo.opName);
                     emitArgList();
                 }
@@ -3065,6 +3103,15 @@ bool TranslatorWGSL::translate(TIntermBlock *root,
                                   &uniformBlockMetadata, &wgslGenerationMetadataForUniforms,
                                   &overloadedFunctions, &prelude, getShaderType());
     root->traverse(&traverser);
+
+    if (!traverser.unhandledConstruct().empty())
+    {
+        TInfoSinkBase &infoLog = getInfoSink().info;
+        infoLog.prefix(SH_ERROR);
+        infoLog << "'" << traverser.unhandledConstruct()
+                << "' : not supported by the WGSL translator\n";
+        return false;
+    }
 
     // The makeup of the prelude is determined by the traverser, and then must be outputted near the
     // top of the program.
