@@ -52,7 +52,6 @@
 #include "PaintOrderIterator.h"
 #include "RenderBlockFlowInlines.h"
 #include "RenderBoxInlines.h"
-#include "RenderChildIterator.h"
 #include "RenderElementInlines.h"
 #include "RenderElementStyleInlines.h"
 #include "RenderFlexibleBox.h"
@@ -314,7 +313,7 @@ void BlockPainter::paintSubtree()
         case Event::Child: {
             auto paintInfoForChild = paintInfoForBlockChildren(block, paintInfo);
             auto paintType = is<RenderBlockFlow>(block) ? PaintBlockType::Block : PaintBlockType::StackingContainer;
-            paintChild(block, paintInfo, iterator.scrolledOffset(), protect(iterator.child()), paintInfoForChild, paintType);
+            paintChild(block, paintInfo, iterator.childBox(), iterator.childOrigin(), paintInfoForChild, paintType);
             break;
         }
         case Event::AfterContents:
@@ -419,12 +418,9 @@ void BlockPainter::paintChildren(const RenderBlock& block, PaintInfo& paintInfo,
     // Grids paint with PaintOrderIterator.
     ASSERT(!is<RenderGrid>(block));
 
-    if (CheckedPtr flexBox = dynamicDowncast<RenderFlexibleBox>(block)) {
-        for (auto& renderer : flexBox->flexLayout().flexItems()) {
-            CheckedPtr flexItem = renderer;
-            if (flexItem)
-                paintChild(block, paintInfo, scrolledOffset, *flexItem, paintInfoForChild, PaintBlockType::StackingContainer);
-        }
+    if (is<RenderFlexibleBox>(block)) {
+        for (auto child = Display::firstChildFor(block); child; child.traverseNextSibling())
+            paintChild(block, paintInfo, *child, scrolledOffset + child->offsetInParent(), paintInfoForChild, PaintBlockType::StackingContainer);
         return;
     }
 
@@ -439,37 +435,34 @@ void BlockPainter::paintChildren(const RenderBlock& block, PaintInfo& paintInfo,
     // Painting reaches the floats in the Float phase, after the block backgrounds. The non-painting traversal phases walk the tree
     // once, so they take the floats after the other children.
     auto takesFloatsLast = isNonPaintingTraversalPhase(paintInfo.phase);
-    for (CheckedRef child : childrenOfType<RenderBox>(block)) {
-        if (takesFloatsLast && child->isFloating())
+    for (auto child = Display::firstChildFor(block); child; child.traverseNextSibling()) {
+        if (takesFloatsLast && child->renderer().isFloating())
             continue;
-        paintChild(block, paintInfo, scrolledOffset, child, paintInfoForChild);
+        paintChild(block, paintInfo, *child, scrolledOffset + child->offsetInParent(), paintInfoForChild);
     }
     if (!takesFloatsLast)
         return;
-    for (CheckedRef child : childrenOfType<RenderBox>(block)) {
-        if (child->isFloating())
-            paintChild(block, paintInfo, scrolledOffset, child, paintInfoForChild);
+    for (auto child = Display::firstChildFor(block); child; child.traverseNextSibling()) {
+        if (child->renderer().isFloating())
+            paintChild(block, paintInfo, *child, scrolledOffset + child->offsetInParent(), paintInfoForChild);
     }
 }
 
-void BlockPainter::paintChild(const RenderBlock& block, PaintInfo& paintInfo, const LayoutPoint& scrolledOffset, const RenderBox& child, PaintInfo& paintInfoForChild, PaintBlockType paintType)
+void BlockPainter::paintChild(const RenderBlock& block, PaintInfo& paintInfo, const Display::Box& child, const LayoutPoint& origin, PaintInfo& paintInfoForChild, PaintBlockType paintType)
 {
     ASSERT(!isSkippedContentRoot(block));
 
-    if (isExcludedFromNormalFlowPainting(child))
+    CheckedRef renderer = child.renderer();
+    if (isExcludedFromNormalFlowPainting(renderer) || renderer->hasSelfPaintingLayer())
         return;
-
-    LayoutPoint childPoint = block.blockStartRelativeToPhysicalForChild(child, scrolledOffset);
-    if (!child.hasSelfPaintingLayer()) {
-        if (child.isFloating()) {
-            // Only a RenderBlockFlow places floats.
-            if (is<RenderBlockFlow>(block))
-                paintFloat(paintInfo, child, childPoint);
-        } else if (paintType == PaintBlockType::StackingContainer)
-            Paint::paintAsStackingContainer(child, paintInfoForChild, childPoint);
-        else
-            Paint::paint(child, paintInfoForChild, childPoint);
-    }
+    if (renderer->isFloating()) {
+        // Only a RenderBlockFlow places floats.
+        if (is<RenderBlockFlow>(block))
+            paintFloat(paintInfo, child, origin);
+    } else if (paintType == PaintBlockType::StackingContainer)
+        Paint::paintAsStackingContainer(child, paintInfoForChild, origin);
+    else
+        Paint::paint(child, paintInfoForChild, origin);
 }
 
 void BlockPainter::paintCarets(const RenderBlock& block, PaintInfo& paintInfo, const LayoutPoint& paintOffset)
@@ -745,15 +738,16 @@ void BlockPainter::paintColumnRules(const RenderBlock& block, PaintInfo& paintIn
     }
 }
 
-void BlockPainter::paintFloat(PaintInfo& paintInfo, const RenderBox& floatBox, const LayoutPoint& floatBoxLocation)
+void BlockPainter::paintFloat(PaintInfo& paintInfo, const Display::Box& floatDisplayBox, const LayoutPoint& origin)
 {
-    ASSERT(floatBox.isFloating() && !floatBox.hasSelfPaintingLayer());
+    CheckedRef floatBox = floatDisplayBox.renderer();
+    ASSERT(floatBox->isFloating() && !floatBox->hasSelfPaintingLayer());
 
     auto preservePhase = isNonPaintingTraversalPhase(paintInfo.phase);
     if (paintInfo.phase != PaintPhase::Float && !preservePhase)
         return;
     // Layout skips the floats that line-clamp hides after the clamp point.
-    if (floatBox.isForceHiddenByLineClamp())
+    if (floatBox->isForceHiddenByLineClamp())
         return;
 
     GraphicsContextStateSaver stateSaver(paintInfo.context(), false);
@@ -763,7 +757,7 @@ void BlockPainter::paintFloat(PaintInfo& paintInfo, const RenderBox& floatBox, c
         auto clipRect = LineClampUpdater::blockEndClipRect(floatBox, floatBox);
         if (!clipRect)
             return;
-        clipRect->moveBy(floatBoxLocation + floatBox.locationOffset());
+        clipRect->moveBy(origin);
         // Like the layer clip rects, this is within the area being painted (and so it is finite, which the conversion to float needs).
         clipRect->intersect(paintInfo.rect);
         stateSaver.save();
@@ -772,26 +766,26 @@ void BlockPainter::paintFloat(PaintInfo& paintInfo, const RenderBox& floatBox, c
     clipBlockEndIfNeeded();
 
     if (preservePhase) {
-        Paint::paint(floatBox, paintInfo, floatBoxLocation);
+        Paint::paint(floatDisplayBox, paintInfo, origin);
         return;
     }
     // "Paint a stacking context given |root| and |canvas|, treating |root| as if it created a new stacking context" (css-position-4, paint a stacking container).
     auto paintInfoForFloat = PaintInfo { paintInfo };
 
     paintInfoForFloat.phase = PaintPhase::BlockBackground;
-    Paint::paint(floatBox, paintInfoForFloat, floatBoxLocation);
+    Paint::paint(floatDisplayBox, paintInfoForFloat, origin);
 
     paintInfoForFloat.phase = PaintPhase::ChildBlockBackgrounds;
-    Paint::paint(floatBox, paintInfoForFloat, floatBoxLocation);
+    Paint::paint(floatDisplayBox, paintInfoForFloat, origin);
 
     paintInfoForFloat.phase = PaintPhase::Float;
-    Paint::paint(floatBox, paintInfoForFloat, floatBoxLocation);
+    Paint::paint(floatDisplayBox, paintInfoForFloat, origin);
 
     paintInfoForFloat.phase = PaintPhase::Foreground;
-    Paint::paint(floatBox, paintInfoForFloat, floatBoxLocation);
+    Paint::paint(floatDisplayBox, paintInfoForFloat, origin);
 
     paintInfoForFloat.phase = PaintPhase::Outline;
-    Paint::paint(floatBox, paintInfoForFloat, floatBoxLocation);
+    Paint::paint(floatDisplayBox, paintInfoForFloat, origin);
 }
 
 void BlockPainter::paintInlineChildren(const RenderBlock& block, PaintInfo& paintInfo, const LayoutPoint& scrolledOffset)
@@ -820,8 +814,10 @@ void BlockPainter::paintInlineChildren(const RenderBlock& block, PaintInfo& pain
 
     if (isNonPaintingTraversalPhase(paintInfo.phase) && inlineLayout->hasFloats()) {
         for (auto& child : inlineLayout->floatsAndBlockLevelBoxesInTreeOrder()) {
-            if (child->isFloating() && !child->hasSelfPaintingLayer())
-                paintFloat(paintInfo, child, blockFlow->blockStartRelativeToPhysicalForChild(child, scrolledOffset));
+            if (child->isFloating() && !child->hasSelfPaintingLayer()) {
+                auto floatBox = Display::boxInFormattingContextFor(*blockFlow, child);
+                paintFloat(paintInfo, *floatBox, scrolledOffset + floatBox->offsetInParent());
+            }
         }
     }
 }
@@ -837,7 +833,8 @@ void BlockPainter::paintBlockLevelContentInInline(const RenderBlock& block, Pain
         // paintInlineChildren() paints the floats.
         if (!child || child->isFloating())
             continue;
-        paintChild(block, paintInfo, paintOffset, *child, paintInfoForChildren);
+        auto childBox = Display::boxInFormattingContextFor(downcast<RenderBlockFlow>(block), *child);
+        paintChild(block, paintInfo, *childBox, paintOffset + childBox->offsetInParent(), paintInfoForChildren);
     }
 }
 
@@ -851,7 +848,8 @@ void BlockPainter::paintFloatsAndBlockLevelContentInInline(const RenderBlock& bl
         // Like InlineContentPainter.
         if (!child->isFloating() && !paintInfo.shouldPaintWithinRoot(child))
             continue;
-        paintChild(block, paintInfo, scrolledOffset, child, paintInfoForChildren);
+        auto childBox = Display::boxInFormattingContextFor(downcast<RenderBlockFlow>(block), child);
+        paintChild(block, paintInfo, *childBox, scrolledOffset + childBox->offsetInParent(), paintInfoForChildren);
     }
 }
 

@@ -179,8 +179,8 @@ bool BlockHitTester::hitTestContents(const RenderBlock& block, const HitTestRequ
         return hitTestInlineChildren(block, request, result, location, scrolledOffset, action);
     }
 
-    for (CheckedPtr child = block.lastChildBox(); child; child = child->previousSiblingBox()) {
-        if (hitTestChild(block, *child, request, result, location, block.blockStartRelativeToPhysicalForChild(*child, scrolledOffset), action, HitTestBlockType::Block))
+    for (auto child = Display::lastChildFor(block); child; child.traversePreviousSibling()) {
+        if (hitTestChild(block, *child, request, result, location, scrolledOffset + child->offsetInParent(), action, HitTestBlockType::Block))
             return true;
     }
     return false;
@@ -203,8 +203,9 @@ bool BlockHitTester::hitTestInlineChildren(const RenderBlock& block, const HitTe
         for (auto& child : inlineLayout->floatsAndBlockLevelBoxesInTreeOrder() | std::views::reverse) {
             if (child->hasSelfPaintingLayer())
                 continue;
-            auto childPoint = block.blockStartRelativeToPhysicalForChild(child, scrolledOffset);
-            if (child->isFloating() ? hitTestFloat(block, child, request, result, location, childPoint) : Paint::hitTest(child.get(), request, result, location, childPoint, action))
+            auto childBox = Display::boxInFormattingContextFor(*blockFlow, child);
+            auto origin = scrolledOffset + childBox->offsetInParent();
+            if (child->isFloating() ? hitTestFloat(block, *childBox, request, result, location, origin) : Paint::hitTest(*childBox, request, result, location, origin, action))
                 return true;
         }
         return false;
@@ -213,36 +214,38 @@ bool BlockHitTester::hitTestInlineChildren(const RenderBlock& block, const HitTe
     return inlineLayout->hitTest(request, result, location, scrolledOffset, action);
 }
 
-bool BlockHitTester::hitTestChild(const RenderBlock& block, const RenderBox& child, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& location, const LayoutPoint& childPoint, HitTestAction action, HitTestBlockType hitTestType)
+bool BlockHitTester::hitTestChild(const RenderBlock& block, const Display::Box& child, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& location, const LayoutPoint& origin, HitTestAction action, HitTestBlockType hitTestType)
 {
-    if (child.hasSelfPaintingLayer())
+    CheckedRef renderer = child.renderer();
+    if (renderer->hasSelfPaintingLayer())
         return false;
     // A stacking container is hit tested all actions at once, in the foreground action of its container.
     if (hitTestType == HitTestBlockType::StackingContainer)
-        return action == HitTestAction::Foreground && hitTestAllActions(child, request, result, location, childPoint);
-    if (child.isFloating()) {
+        return action == HitTestAction::Foreground && hitTestAllActions(child, request, result, location, origin);
+    if (renderer->isFloating()) {
         // Only a RenderBlockFlow places floats.
-        return action == HitTestAction::Float && is<RenderBlockFlow>(block) && hitTestFloat(block, child, request, result, location, childPoint);
+        return action == HitTestAction::Float && is<RenderBlockFlow>(block) && hitTestFloat(block, child, request, result, location, origin);
     }
-    return Paint::hitTest(child, request, result, location, childPoint, actionForChildren(action));
+    return Paint::hitTest(child, request, result, location, origin, actionForChildren(action));
 }
 
-bool BlockHitTester::hitTestFloat(const RenderBlock& block, const RenderBox& floatBox, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& location, const LayoutPoint& floatBoxLocation)
+bool BlockHitTester::hitTestFloat(const RenderBlock& block, const Display::Box& floatDisplayBox, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& location, const LayoutPoint& origin)
 {
-    ASSERT(floatBox.isFloating() && !floatBox.hasSelfPaintingLayer());
+    CheckedRef floatBox = floatDisplayBox.renderer();
+    ASSERT(floatBox->isFloating() && !floatBox->hasSelfPaintingLayer());
 
     // Layout skips the floats that line-clamp hides after the clamp point.
-    if (floatBox.isForceHiddenByLineClamp())
+    if (floatBox->isForceHiddenByLineClamp())
         return false;
 
-    auto adjustedFloatBoxLocation = floatBoxLocation;
+    auto adjustedOrigin = origin;
     if (CheckedPtr renderView = dynamicDowncast<RenderView>(block))
-        adjustedFloatBoxLocation += toLayoutSize(protect(renderView->frameView())->scrollPosition());
+        adjustedOrigin += toLayoutSize(protect(renderView->frameView())->scrollPosition());
 
     // A float is hit tested all actions at once.
-    if (!hitTestAllActions(floatBox, request, result, location, adjustedFloatBoxLocation))
+    if (!hitTestAllActions(floatDisplayBox, request, result, location, adjustedOrigin))
         return false;
-    block.updateHitTestResult(result, location.point() - toLayoutSize(adjustedFloatBoxLocation));
+    block.updateHitTestResult(result, location.point() - toLayoutSize(adjustedOrigin) + toLayoutSize(floatBox->location()));
     return true;
 }
 
@@ -403,7 +406,7 @@ bool BlockHitTester::hitTestSubtree()
             break;
         case Event::Child: {
             auto hitTestType = is<RenderBlockFlow>(block) ? HitTestBlockType::Block : HitTestBlockType::StackingContainer;
-            if (hitTestChild(block, protect(iterator.child()), m_request, m_result, m_location, iterator.childPaintOffset(), parent().action, hitTestType)) {
+            if (hitTestChild(block, iterator.childBox(), m_request, m_result, m_location, iterator.childOrigin(), parent().action, hitTestType)) {
                 updateEnclosingBlocks(depth);
                 return true;
             }

@@ -98,9 +98,9 @@ public:
     LayoutPoint paintOffsetAt(size_t index) const { return m_parentStack[index].paintOffset; }
     bool isStackingContainerAt(size_t index) const { return m_parentStack[index].isStackingContainer; }
 
-    // For Event::Child, the child to paint and the offset to paint it at (before adding its location).
-    const RenderBox& child() const;
-    LayoutPoint childPaintOffset() const;
+    // For Event::Child, the child to paint and its origin.
+    const Display::Box& childBox() const;
+    LayoutPoint childOrigin() const;
 
     PaintOrderIterator& traverseNext();
 

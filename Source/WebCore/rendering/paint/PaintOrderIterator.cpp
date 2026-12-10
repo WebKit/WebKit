@@ -77,18 +77,16 @@ const RenderBlock* PaintOrderIterator::enclosingBlock() const
     return m_parentStack[m_parentStack.size() - 2].block.ptr();
 }
 
-const RenderBox& PaintOrderIterator::child() const
+const Display::Box& PaintOrderIterator::childBox() const
 {
     ASSERT(event() == Event::Child);
-    return parent().child->renderer();
+    return *parent().child;
 }
 
-LayoutPoint PaintOrderIterator::childPaintOffset() const
+LayoutPoint PaintOrderIterator::childOrigin() const
 {
     ASSERT(event() == Event::Child);
-    auto& child = parent().child;
-    // The child's painter adds its location.
-    return scrolledOffset() + child->offsetInParent() - toLayoutSize(child->renderer().location());
+    return scrolledOffset() + parent().child->offsetInParent();
 }
 
 void PaintOrderIterator::skipBlock()

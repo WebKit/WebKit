@@ -38,6 +38,10 @@ class HitTestResult;
 class RenderBlock;
 class RenderBox;
 
+namespace Display {
+class Box;
+}
+
 namespace Paint {
 
 // The static functions hit test one block. hitTest() walks the block's subtree in reverse paint order with
@@ -62,8 +66,8 @@ private:
     static bool hitTestInlineChildren(const RenderBlock&, const HitTestRequest&, HitTestResult&, const HitTestLocation&, const LayoutPoint& scrolledOffset, HitTestAction);
 
     enum class HitTestBlockType : bool { Block, StackingContainer };
-    static bool hitTestChild(const RenderBlock&, const RenderBox& child, const HitTestRequest&, HitTestResult&, const HitTestLocation&, const LayoutPoint& childPoint, HitTestAction, HitTestBlockType);
-    static bool hitTestFloat(const RenderBlock&, const RenderBox& floatBox, const HitTestRequest&, HitTestResult&, const HitTestLocation&, const LayoutPoint& floatBoxLocation);
+    static bool hitTestChild(const RenderBlock&, const Display::Box& child, const HitTestRequest&, HitTestResult&, const HitTestLocation&, const LayoutPoint& origin, HitTestAction, HitTestBlockType);
+    static bool hitTestFloat(const RenderBlock&, const Display::Box& floatBox, const HitTestRequest&, HitTestResult&, const HitTestLocation&, const LayoutPoint& origin);
     static bool hitTestExcludedChildrenInBorder(const RenderBlock&, const HitTestRequest&, HitTestResult&, const HitTestLocation&, const LayoutPoint& adjustedLocation, HitTestAction);
 
     struct Parent {

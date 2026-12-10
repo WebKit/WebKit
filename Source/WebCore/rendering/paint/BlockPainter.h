@@ -43,6 +43,10 @@ namespace LayoutIntegration {
 class LineLayout;
 }
 
+namespace Display {
+class Box;
+}
+
 namespace Paint {
 
 // The static functions paint one block. paint() walks the block's subtree with PaintOrderIterator
@@ -60,8 +64,8 @@ public:
     static void paintChildren(const RenderBlock&, PaintInfo&, const LayoutPoint& scrolledOffset, PaintInfo& paintInfoForChildren);
 
     enum class PaintBlockType : bool { Block, StackingContainer };
-    static void paintChild(const RenderBlock&, PaintInfo&, const LayoutPoint& scrolledOffset, const RenderBox&, PaintInfo& paintInfoForChild, PaintBlockType = PaintBlockType::Block);
-    static void paintFloat(PaintInfo&, const RenderBox&, const LayoutPoint& floatBoxLocation);
+    static void paintChild(const RenderBlock&, PaintInfo&, const Display::Box& child, const LayoutPoint& origin, PaintInfo& paintInfoForChild, PaintBlockType = PaintBlockType::Block);
+    static void paintFloat(PaintInfo&, const Display::Box& floatBox, const LayoutPoint& origin);
 
     static void paintBlockLevelContentInInline(const RenderBlock&, PaintInfo&, const LayoutPoint& paintOffset);
 
