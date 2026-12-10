@@ -107,7 +107,7 @@ JsonWebKey CryptoKeyAES::exportJwk() const
     JsonWebKey result;
     result.kty = "oct"_s;
     result.k = base64URLEncodeToString(borrow(m_key)->span());
-    result.key_ops = usages();
+    result.key_ops = keyOps();
     result.usages = usagesBitmap();
     result.ext = extractable();
     return result;

@@ -415,9 +415,13 @@ enum class CryptoKeyUsageTag : uint8_t {
     DeriveKey = 4,
     DeriveBits = 5,
     WrapKey = 6,
-    UnwrapKey = 7
+    UnwrapKey = 7,
+    EncapsulateKey = 8,
+    EncapsulateBits = 9,
+    DecapsulateKey = 10,
+    DecapsulateBits = 11
 };
-const uint8_t cryptoKeyUsageTagMaximumValue = 7;
+const uint8_t cryptoKeyUsageTagMaximumValue = 11;
 
 enum class CryptoAlgorithmIdentifierTag {
     RSAES_PKCS1_v1_5 = 0,
@@ -1721,6 +1725,14 @@ private:
             write(CryptoKeyUsageTag::WrapKey);
         if (usages & CryptoKeyUsageUnwrapKey)
             write(CryptoKeyUsageTag::UnwrapKey);
+        if (usages & CryptoKeyUsageEncapsulateKey)
+            write(CryptoKeyUsageTag::EncapsulateKey);
+        if (usages & CryptoKeyUsageEncapsulateBits)
+            write(CryptoKeyUsageTag::EncapsulateBits);
+        if (usages & CryptoKeyUsageDecapsulateKey)
+            write(CryptoKeyUsageTag::DecapsulateKey);
+        if (usages & CryptoKeyUsageDecapsulateBits)
+            write(CryptoKeyUsageTag::DecapsulateBits);
 
         switch (key->keyClass()) {
         case CryptoKeyClass::HMAC:
@@ -2682,6 +2694,18 @@ private:
                 break;
             case CryptoKeyUsageTag::UnwrapKey:
                 usages |= CryptoKeyUsageUnwrapKey;
+                break;
+            case CryptoKeyUsageTag::EncapsulateKey:
+                usages |= CryptoKeyUsageEncapsulateKey;
+                break;
+            case CryptoKeyUsageTag::EncapsulateBits:
+                usages |= CryptoKeyUsageEncapsulateBits;
+                break;
+            case CryptoKeyUsageTag::DecapsulateKey:
+                usages |= CryptoKeyUsageDecapsulateKey;
+                break;
+            case CryptoKeyUsageTag::DecapsulateBits:
+                usages |= CryptoKeyUsageDecapsulateBits;
                 break;
             }
         }

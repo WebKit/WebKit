@@ -37,7 +37,7 @@ struct JsonWebKey {
         return {
             crossThreadCopy(WTF::move(kty)),
             crossThreadCopy(WTF::move(use)),
-            key_ops,
+            crossThreadCopy(WTF::move(key_ops)),
             crossThreadCopy(WTF::move(alg)),
             ext,
             crossThreadCopy(WTF::move(crv)),
@@ -59,7 +59,7 @@ struct JsonWebKey {
 
     String kty;
     String use;
-    std::optional<Vector<CryptoKeyUsage>> key_ops;
+    std::optional<Vector<String>> key_ops;
     String alg;
 
     std::optional<bool> ext;

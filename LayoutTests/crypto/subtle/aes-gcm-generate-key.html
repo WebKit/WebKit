@@ -21,7 +21,7 @@ crypto.subtle.generateKey({name: "aes-gcm", length: 128}, true, ["encrypt", "dec
     shouldBe("key.extractable", "true");
     shouldBe("key.algorithm.name", "'AES-GCM'");
     shouldBe("key.algorithm.length", "128");
-    shouldBe("key.usages", "['decrypt', 'encrypt', 'unwrapKey', 'wrapKey']");
+    shouldBe("key.usages", "['encrypt', 'decrypt', 'wrapKey', 'unwrapKey']");
 
     finishJSTest();
 });

@@ -9,7 +9,7 @@ PASS privateKey.type is 'private'
 PASS privateKey.extractable is false
 PASS privateKey.algorithm.name is 'ECDH'
 PASS privateKey.algorithm.namedCurve is 'P-521'
-PASS privateKey.usages is ['deriveBits', 'deriveKey']
+PASS privateKey.usages is ['deriveKey', 'deriveBits']
 PASS successfullyParsed is true
 
 TEST COMPLETE

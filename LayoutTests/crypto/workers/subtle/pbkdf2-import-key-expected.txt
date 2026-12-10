@@ -8,7 +8,7 @@ PASS [Worker] publicKey.toString() is '[object CryptoKey]'
 PASS [Worker] publicKey.type is 'secret'
 PASS [Worker] publicKey.extractable is false
 PASS [Worker] publicKey.algorithm.name is 'PBKDF2'
-PASS [Worker] publicKey.usages is ['deriveBits', 'deriveKey']
+PASS [Worker] publicKey.usages is ['deriveKey', 'deriveBits']
 PASS successfullyParsed is true
 
 TEST COMPLETE

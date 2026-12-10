@@ -10,7 +10,7 @@ PASS [Worker] privateKey.type is 'private'
 PASS [Worker] privateKey.extractable is false
 PASS [Worker] privateKey.algorithm.name is 'ECDH'
 PASS [Worker] privateKey.algorithm.namedCurve is 'P-256'
-PASS [Worker] privateKey.usages is ['deriveBits', 'deriveKey']
+PASS [Worker] privateKey.usages is ['deriveKey', 'deriveBits']
 PASS successfullyParsed is true
 
 TEST COMPLETE

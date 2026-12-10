@@ -49,7 +49,7 @@ static constexpr std::array<uint8_t, 7> validTagLengths { 32, 64, 96, 104, 112, 
 
 NODELETE static inline bool usagesAreInvalidForCryptoAlgorithmAESGCM(CryptoKeyUsageBitmap usages)
 {
-    return usages & (CryptoKeyUsageSign | CryptoKeyUsageVerify | CryptoKeyUsageDeriveKey | CryptoKeyUsageDeriveBits);
+    return usages & ~(CryptoKeyUsageEncrypt | CryptoKeyUsageDecrypt | CryptoKeyUsageWrapKey | CryptoKeyUsageUnwrapKey);
 }
 
 NODELETE static inline bool tagLengthIsValid(uint8_t tagLength)

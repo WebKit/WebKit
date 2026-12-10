@@ -24,7 +24,7 @@ crypto.subtle.importKey("raw", rawKey, "aes-gcm", extractable, ["encrypt", "decr
     shouldBe("key.extractable", "true");
     shouldBe("key.algorithm.name", "'AES-GCM'");
     shouldBe("key.algorithm.length", "128");
-    shouldBe("key.usages", "['decrypt', 'encrypt', 'unwrapKey', 'wrapKey']");
+    shouldBe("key.usages", "['encrypt', 'decrypt', 'wrapKey', 'unwrapKey']");
 
     finishJSTest();
 });

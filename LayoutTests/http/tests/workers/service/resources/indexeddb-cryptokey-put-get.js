@@ -77,7 +77,7 @@ async function checkKey(key, algorithm, length, usages) {
 }
 
 const asymmetricUsage = ['sign', 'verify'];
-const symmetricUsage = ['decrypt', 'encrypt'];
+const symmetricUsage = ['encrypt', 'decrypt'];
 
 
 async function createKeys() {

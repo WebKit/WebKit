@@ -28,7 +28,7 @@ crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256"}, extractable, ["d
     shouldBe("keyPair.privateKey.extractable", "true");
     shouldBe("keyPair.privateKey.algorithm.name", "'ECDH'");
     shouldBe("keyPair.privateKey.algorithm.namedCurve", "'P-256'");
-    shouldBe("keyPair.privateKey.usages", "['deriveBits', 'deriveKey']");
+    shouldBe("keyPair.privateKey.usages", "['deriveKey', 'deriveBits']");
 
     finishJSTest();
 });

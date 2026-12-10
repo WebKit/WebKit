@@ -15,7 +15,7 @@ crypto.subtle.importKey("raw", rawKey, { name: "PBKDF2" }, nonExtractable, ["der
     shouldBe("publicKey.type", "'secret'");
     shouldBe("publicKey.extractable", "false");
     shouldBe("publicKey.algorithm.name", "'PBKDF2'");
-    shouldBe("publicKey.usages", "['deriveBits', 'deriveKey']");
+    shouldBe("publicKey.usages", "['deriveKey', 'deriveBits']");
 
     finishJSTest();
 })

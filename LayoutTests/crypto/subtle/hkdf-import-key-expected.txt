@@ -7,7 +7,7 @@ PASS publicKey.toString() is '[object CryptoKey]'
 PASS publicKey.type is 'secret'
 PASS publicKey.extractable is false
 PASS publicKey.algorithm.name is 'HKDF'
-PASS publicKey.usages is ['deriveBits', 'deriveKey']
+PASS publicKey.usages is ['deriveKey', 'deriveBits']
 PASS successfullyParsed is true
 
 TEST COMPLETE

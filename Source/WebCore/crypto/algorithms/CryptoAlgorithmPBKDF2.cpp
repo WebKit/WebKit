@@ -63,7 +63,7 @@ void CryptoAlgorithmPBKDF2::importKey(CryptoKeyFormat format, KeyData&& data, co
         exceptionCallback(ExceptionCode::NotSupportedError);
         return;
     }
-    if (usages & (CryptoKeyUsageEncrypt | CryptoKeyUsageDecrypt | CryptoKeyUsageSign | CryptoKeyUsageVerify | CryptoKeyUsageWrapKey | CryptoKeyUsageUnwrapKey)) {
+    if (usages & ~(CryptoKeyUsageDeriveKey | CryptoKeyUsageDeriveBits)) {
         exceptionCallback(ExceptionCode::SyntaxError);
         return;
     }

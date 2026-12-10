@@ -11,8 +11,8 @@ onmessage = function(evt)
         postMessage({ result:false, message:'key.algorithm.name should be "AES-CBC"' });
     else if (key.algorithm.length != 128)
         postMessage({ result:false, message:'key.algorithm.length should be 128' });
-    else if (key.usages.toString() != "decrypt,encrypt")
-        postMessage({ result:false, message:'key.usages should be ["decrypt", "encrypt"]' });
+    else if (key.usages.toString() != "encrypt,decrypt")
+        postMessage({ result:false, message:'key.usages should be ["encrypt", "decrypt"]' });
     else
         postMessage({ result:true, key:key });
 }

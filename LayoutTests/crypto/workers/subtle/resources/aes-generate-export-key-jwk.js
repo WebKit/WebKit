@@ -14,7 +14,7 @@ crypto.subtle.generateKey({name: "aes-cbc", length: 128}, extractable, ["decrypt
     key = result;
 
     shouldBe("key.kty", "'oct'");
-    shouldBe("key.key_ops", "['decrypt', 'encrypt', 'unwrapKey', 'wrapKey']");
+    shouldBe("key.key_ops", "['encrypt', 'decrypt', 'wrapKey', 'unwrapKey']");
     shouldBe("key.alg", "'A128CBC'");
     shouldBe("key.ext", "true");
     shouldBe("Base64URL.parse(key.k).byteLength", "16");

@@ -34,7 +34,7 @@ crypto.subtle.importKey("jwk", jwkKey, { name: "ECDH", namedCurve: "P-256" }, no
     shouldBe("privateKey.extractable", "false");
     shouldBe("privateKey.algorithm.name", "'ECDH'");
     shouldBe("privateKey.algorithm.namedCurve", "'P-256'");
-    shouldBe("privateKey.usages", "['deriveBits', 'deriveKey']");
+    shouldBe("privateKey.usages", "['deriveKey', 'deriveBits']");
 
     finishJSTest();
 });

@@ -16,7 +16,7 @@ crypto.subtle.generateKey({name: "aes-cbc", length: 128}, extractable, ["decrypt
     shouldBe("key.extractable", "true");
     shouldBe("key.algorithm.name", "'AES-CBC'");
     shouldBe("key.algorithm.length", "128");
-    shouldBe("key.usages", "['decrypt', 'encrypt', 'unwrapKey', 'wrapKey']");
+    shouldBe("key.usages", "['encrypt', 'decrypt', 'wrapKey', 'unwrapKey']");
 
     finishJSTest();
 });

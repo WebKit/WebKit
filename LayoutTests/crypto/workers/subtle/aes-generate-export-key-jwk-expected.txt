@@ -7,7 +7,7 @@ Starting worker: resources/aes-generate-export-key-jwk.js
 [Worker] Generating a key...
 [Worker] Exporting a key...
 PASS [Worker] key.kty is 'oct'
-PASS [Worker] key.key_ops is ['decrypt', 'encrypt', 'unwrapKey', 'wrapKey']
+PASS [Worker] key.key_ops is ['encrypt', 'decrypt', 'wrapKey', 'unwrapKey']
 PASS [Worker] key.alg is 'A128CBC'
 PASS [Worker] key.ext is true
 PASS [Worker] Base64URL.parse(key.k).byteLength is 16

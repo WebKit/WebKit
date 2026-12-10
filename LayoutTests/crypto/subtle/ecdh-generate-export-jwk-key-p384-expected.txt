@@ -18,7 +18,7 @@ PASS privateKey.crv is 'P-384'
 PASS Base64URL.parse(privateKey.x).byteLength is 48
 PASS Base64URL.parse(privateKey.y).byteLength is 48
 PASS Base64URL.parse(privateKey.d).byteLength is 48
-PASS privateKey.key_ops is ['deriveBits', 'deriveKey']
+PASS privateKey.key_ops is ['deriveKey', 'deriveBits']
 PASS privateKey.ext is true
 PASS successfullyParsed is true
 

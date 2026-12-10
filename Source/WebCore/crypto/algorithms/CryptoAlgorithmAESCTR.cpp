@@ -47,7 +47,7 @@ static constexpr uint64_t allBitsSet = ~(uint64_t)0;
 
 NODELETE static inline bool usagesAreInvalidForCryptoAlgorithmAESCTR(CryptoKeyUsageBitmap usages)
 {
-    return usages & (CryptoKeyUsageSign | CryptoKeyUsageVerify | CryptoKeyUsageDeriveKey | CryptoKeyUsageDeriveBits);
+    return usages & ~(CryptoKeyUsageEncrypt | CryptoKeyUsageDecrypt | CryptoKeyUsageWrapKey | CryptoKeyUsageUnwrapKey);
 }
 
 static bool parametersAreValid(const CryptoAlgorithmAesCtrParams& parameters)

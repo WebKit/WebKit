@@ -42,7 +42,7 @@ static constexpr auto ALG512 = "HS512"_s;
 
 NODELETE static inline bool usagesAreInvalidForCryptoAlgorithmHMAC(CryptoKeyUsageBitmap usages)
 {
-    return usages & (CryptoKeyUsageEncrypt | CryptoKeyUsageDecrypt | CryptoKeyUsageDeriveKey | CryptoKeyUsageDeriveBits | CryptoKeyUsageWrapKey | CryptoKeyUsageUnwrapKey);
+    return usages & ~(CryptoKeyUsageSign | CryptoKeyUsageVerify);
 }
 
 Ref<CryptoAlgorithm> CryptoAlgorithmHMAC::create()

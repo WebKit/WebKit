@@ -162,7 +162,7 @@ ExceptionOr<JsonWebKey> CryptoKeyOKP::exportJwk() const
         break;
     }
 
-    result.key_ops = usages();
+    result.key_ops = keyOps();
     result.usages = usagesBitmap();
     result.ext = extractable();
 

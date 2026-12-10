@@ -23,7 +23,7 @@ crypto.subtle.importKey("raw", asciiToUint8Array("16 bytes of key!"), "PBKDF2", 
             shouldBe("key.type", "'secret'");
             shouldBe("key.extractable", "false");
             shouldBe("key.algorithm.name", "'PBKDF2'");
-            shouldBe("key.usages", "['deriveBits', 'deriveKey']");
+            shouldBe("key.usages", "['deriveKey', 'deriveBits']");
         }
         finishJSTest();
     }

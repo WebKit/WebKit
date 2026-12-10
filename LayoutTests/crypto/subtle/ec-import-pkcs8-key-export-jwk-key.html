@@ -17,7 +17,7 @@ var pkcs8Key = hexStringToUint8Array("3081b6020100301006072a8648ce3d020106052b81
 var expectedJwkKey = {
     kty: "EC",
     ext: true,
-    key_ops: ["deriveBits", "deriveKey"],
+    key_ops: ["deriveKey", "deriveBits"],
     crv: "P-384",
     x: "E9zQ6DUhWMoe5YB8P5HTtzMZQrr3pIsOOtKPtrZlsdgYjcAUFQWNvbFB-B58v1lY",
     y: "YbFhez3rU2C3490OSLks35VxF83vp3vI95e1tzphQCioP8EjpIx07snKPD6JMi1X",

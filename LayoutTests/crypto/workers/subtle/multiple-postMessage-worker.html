@@ -25,7 +25,7 @@ worker.onmessage = function(evt) {
         shouldBe("key.extractable", "true");
         shouldBe("key.algorithm.name", "'AES-CBC'");
         shouldBe("key.algorithm.length", "128");
-        shouldBe("key.usages", "['decrypt', 'encrypt']");
+        shouldBe("key.usages", "['encrypt', 'decrypt']");
         count = count + 1;
     }
 

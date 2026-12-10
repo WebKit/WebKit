@@ -7169,13 +7169,17 @@ enum class WebCore::CryptoKeyUsage : uint8_t {
     DeriveKey,
     DeriveBits,
     WrapKey,
-    UnwrapKey
+    UnwrapKey,
+    EncapsulateKey,
+    EncapsulateBits,
+    DecapsulateKey,
+    DecapsulateBits
 };
 
 struct WebCore::JsonWebKey {
     String kty;
     String use
-    std::optional<Vector<WebCore::CryptoKeyUsage>> key_ops;
+    std::optional<Vector<String>> key_ops;
     String alg;
     std::optional<bool> ext;
     String crv;

@@ -8,7 +8,7 @@ PASS key.type is 'secret'
 PASS key.extractable is true
 PASS key.algorithm.name is 'AES-CTR'
 PASS key.algorithm.length is 128
-PASS key.usages is ['decrypt', 'encrypt', 'unwrapKey', 'wrapKey']
+PASS key.usages is ['encrypt', 'decrypt', 'wrapKey', 'unwrapKey']
 PASS successfullyParsed is true
 
 TEST COMPLETE

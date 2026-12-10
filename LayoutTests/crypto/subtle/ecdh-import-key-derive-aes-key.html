@@ -41,7 +41,7 @@ crypto.subtle.importKey("jwk", jwkPrivateKey, { name: "ECDH", namedCurve: "P-256
     shouldBe("derivedKey.extractable", "true");
     shouldBe("derivedKey.algorithm.name", "'AES-CBC'");
     shouldBe("derivedKey.algorithm.length", "128");
-    shouldBe("derivedKey.usages", "['decrypt', 'encrypt', 'unwrapKey', 'wrapKey']");
+    shouldBe("derivedKey.usages", "['encrypt', 'decrypt', 'wrapKey', 'unwrapKey']");
 
     finishJSTest();
 });

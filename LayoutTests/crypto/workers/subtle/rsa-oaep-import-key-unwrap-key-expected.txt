@@ -7,7 +7,7 @@ Starting worker: resources/rsa-oaep-import-key-unwrap-key.js
 PASS [Worker] unwrappedKey.kty is 'oct'
 PASS [Worker] Base64URL.parse(unwrappedKey.k) is rawKey
 PASS [Worker] unwrappedKey.alg is 'A128CBC'
-PASS [Worker] unwrappedKey.key_ops is ['decrypt', 'encrypt']
+PASS [Worker] unwrappedKey.key_ops is ['encrypt', 'decrypt']
 PASS [Worker] unwrappedKey.ext is true
 PASS successfullyParsed is true
 

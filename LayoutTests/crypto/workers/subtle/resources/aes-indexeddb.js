@@ -43,7 +43,7 @@ crypto.subtle.importKey("jwk", jwkKey, "aes-cbc", true, ["encrypt", "decrypt", "
             shouldBe("retrievedKey.extractable", "true");
             shouldBe("retrievedKey.algorithm.name", "'AES-CBC'");
             shouldBe("retrievedKey.algorithm.length", "128");
-            shouldBe("retrievedKey.usages", "['decrypt', 'encrypt', 'unwrapKey', 'wrapKey']");
+            shouldBe("retrievedKey.usages", "['encrypt', 'decrypt', 'wrapKey', 'unwrapKey']");
 
             finishJSTest();
         }

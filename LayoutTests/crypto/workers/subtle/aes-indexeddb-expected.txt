@@ -9,7 +9,7 @@ PASS [Worker] retrievedKey.type is 'secret'
 PASS [Worker] retrievedKey.extractable is true
 PASS [Worker] retrievedKey.algorithm.name is 'AES-CBC'
 PASS [Worker] retrievedKey.algorithm.length is 128
-PASS [Worker] retrievedKey.usages is ['decrypt', 'encrypt', 'unwrapKey', 'wrapKey']
+PASS [Worker] retrievedKey.usages is ['encrypt', 'decrypt', 'wrapKey', 'unwrapKey']
 PASS successfullyParsed is true
 
 TEST COMPLETE

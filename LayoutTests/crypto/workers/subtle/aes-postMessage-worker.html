@@ -26,7 +26,7 @@ crypto.subtle.importKey("raw", rawKey, {name: "aes-cbc", length: 128}, true, ["e
             shouldBe("key.extractable", "true");
             shouldBe("key.algorithm.name", "'AES-CBC'");
             shouldBe("key.algorithm.length", "128");
-            shouldBe("key.usages", "['decrypt', 'encrypt']");
+            shouldBe("key.usages", "['encrypt', 'decrypt']");
 
             crypto.subtle.exportKey("raw", key).then(function(result) {
                 exportedKey = result;

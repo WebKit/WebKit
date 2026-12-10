@@ -21,7 +21,7 @@ crypto.subtle.generateKey({name: "aes-kw", length: 128}, true, ["unwrapKey", "wr
     shouldBe("key.extractable", "true");
     shouldBe("key.algorithm.name", "'AES-KW'");
     shouldBe("key.algorithm.length", "128");
-    shouldBe("key.usages", "['unwrapKey', 'wrapKey']");
+    shouldBe("key.usages", "['wrapKey', 'unwrapKey']");
 
     finishJSTest();
 });

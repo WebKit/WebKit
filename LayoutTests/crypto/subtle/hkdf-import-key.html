@@ -23,7 +23,7 @@ crypto.subtle.importKey("raw", rawKey, { name: "HKDF" }, nonExtractable, ["deriv
     shouldBe("publicKey.type", "'secret'");
     shouldBe("publicKey.extractable", "false");
     shouldBe("publicKey.algorithm.name", "'HKDF'");
-    shouldBe("publicKey.usages", "['deriveBits', 'deriveKey']");
+    shouldBe("publicKey.usages", "['deriveKey', 'deriveBits']");
 
     finishJSTest();
 })

@@ -52,6 +52,7 @@
 #include "JSCryptoAlgorithmParameters.h"
 #include "JSCryptoKey.h"
 #include "JSCryptoKeyPair.h"
+#include "JSCryptoKeyUsage.h"
 #include "JSDOMConvertBoolean.h"
 #include "JSDOMConvertDictionary.h"
 #include "JSDOMConvertInterface.h"
@@ -438,6 +439,14 @@ NODELETE static CryptoKeyUsageBitmap toCryptoKeyUsageBitmap(CryptoKeyUsage usage
         return CryptoKeyUsageWrapKey;
     case CryptoKeyUsage::UnwrapKey:
         return CryptoKeyUsageUnwrapKey;
+    case CryptoKeyUsage::EncapsulateKey:
+        return CryptoKeyUsageEncapsulateKey;
+    case CryptoKeyUsage::EncapsulateBits:
+        return CryptoKeyUsageEncapsulateBits;
+    case CryptoKeyUsage::DecapsulateKey:
+        return CryptoKeyUsageDecapsulateKey;
+    case CryptoKeyUsage::DecapsulateBits:
+        return CryptoKeyUsageDecapsulateBits;
     }
 
     RELEASE_ASSERT_NOT_REACHED();
@@ -484,10 +493,17 @@ static void rejectWithException(Ref<DeferredPromise>&& passedPromise, ExceptionC
     ASSERT_NOT_REACHED();
 }
 
-NODELETE static void normalizeJsonWebKey(JsonWebKey& webKey)
+static void normalizeJsonWebKey(JsonWebKey& webKey)
 {
     // Maybe we shouldn't silently bypass duplicated usages?
-    webKey.usages = webKey.key_ops ? toCryptoKeyUsageBitmap(webKey.key_ops.value()) : 0;
+    webKey.usages = 0;
+    if (!webKey.key_ops)
+        return;
+    // key_ops is a sequence of arbitrary strings; only the recognized ones contribute.
+    for (const auto& operation : borrow(*webKey.key_ops)) {
+        if (auto usage = parseEnumerationFromString<CryptoKeyUsage>(operation))
+            webKey.usages |= toCryptoKeyUsageBitmap(*usage);
+    }
 }
 
 // FIXME: This returns an std::optional<KeyData> and takes a promise, rather than returning an

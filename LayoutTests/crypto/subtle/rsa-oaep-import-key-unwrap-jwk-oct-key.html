@@ -42,7 +42,7 @@ crypto.subtle.importKey("jwk", jwkKey, {name: "rsa-oaep", hash: "sha-1"}, extrac
     shouldBe("unwrappedKey.kty", "'oct'");
     shouldBe("Base64URL.parse(unwrappedKey.k)", "rawKey");
     shouldBe("unwrappedKey.alg", "'A128CBC'");
-    shouldBe("unwrappedKey.key_ops", "['decrypt', 'encrypt']");
+    shouldBe("unwrappedKey.key_ops", "['encrypt', 'decrypt']");
     shouldBe("unwrappedKey.ext", "true");
 
     finishJSTest();

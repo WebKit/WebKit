@@ -24,7 +24,7 @@ crypto.subtle.importKey("raw", rawKey, "aes-kw", extractable, ["wrapKey", "unwra
     shouldBe("key.extractable", "true");
     shouldBe("key.algorithm.name", "'AES-KW'");
     shouldBe("key.algorithm.length", "128");
-    shouldBe("key.usages", "['unwrapKey', 'wrapKey']");
+    shouldBe("key.usages", "['wrapKey', 'unwrapKey']");
 
     finishJSTest();
 });

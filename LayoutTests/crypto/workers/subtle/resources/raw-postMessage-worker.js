@@ -9,8 +9,8 @@ onmessage = function(evt)
         postMessage({ result:false, message:'key.extractable should be false' });
     else if (key.algorithm.name != "PBKDF2")
         postMessage({ result:false, message:'key.algorithm.name should be "PBKDF2"' });
-    else if (key.usages.toString() != "deriveBits,deriveKey")
-        postMessage({ result:false, message:'key.usages should be ["deriveBits", "deriveKey"]' });
+    else if (key.usages.toString() != "deriveKey,deriveBits")
+        postMessage({ result:false, message:'key.usages should be ["deriveKey", "deriveBits"]' });
     else
         postMessage({ result:true, key:key });
 }

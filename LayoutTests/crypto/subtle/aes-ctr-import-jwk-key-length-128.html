@@ -28,7 +28,7 @@ crypto.subtle.importKey("jwk", jwkKey, "aes-ctr", extractable, ["encrypt", "decr
     shouldBe("key.extractable", "true");
     shouldBe("key.algorithm.name", "'AES-CTR'");
     shouldBe("key.algorithm.length", "128");
-    shouldBe("key.usages", "['decrypt', 'encrypt', 'unwrapKey', 'wrapKey']");
+    shouldBe("key.usages", "['encrypt', 'decrypt', 'wrapKey', 'unwrapKey']");
 
     finishJSTest();
 });

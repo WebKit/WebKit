@@ -18,7 +18,7 @@ PASS privateKey.crv is 'P-521'
 PASS Base64URL.parse(privateKey.x).byteLength is 66
 PASS Base64URL.parse(privateKey.y).byteLength is 66
 PASS Base64URL.parse(privateKey.d).byteLength is 66
-PASS privateKey.key_ops is ['deriveBits', 'deriveKey']
+PASS privateKey.key_ops is ['deriveKey', 'deriveBits']
 PASS privateKey.ext is true
 PASS successfullyParsed is true
 

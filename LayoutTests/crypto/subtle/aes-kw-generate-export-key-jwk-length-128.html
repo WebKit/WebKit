@@ -23,7 +23,7 @@ crypto.subtle.generateKey({name: "aes-kw", length: 128}, extractable, ["unwrapKe
     key = result;
 
     shouldBe("key.kty", "'oct'");
-    shouldBe("key.key_ops", "['unwrapKey', 'wrapKey']");
+    shouldBe("key.key_ops", "['wrapKey', 'unwrapKey']");
     shouldBe("key.alg", "'A128KW'");
     shouldBe("key.ext", "true");
     shouldBe("Base64URL.parse(key.k).byteLength", "16");

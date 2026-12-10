@@ -46,7 +46,7 @@ crypto.subtle.generateKey(algorithmKeyGen, extractable, ["deriveKey", "deriveBit
     shouldBe("Base64URL.parse(privateKey.x).byteLength", "32");
     shouldBe("Base64URL.parse(privateKey.y).byteLength", "32");
     shouldBe("Base64URL.parse(privateKey.d).byteLength", "32");
-    shouldBe("privateKey.key_ops", "['deriveBits', 'deriveKey']");
+    shouldBe("privateKey.key_ops", "['deriveKey', 'deriveBits']");
     shouldBe("privateKey.ext", "true");
 
     finishJSTest();

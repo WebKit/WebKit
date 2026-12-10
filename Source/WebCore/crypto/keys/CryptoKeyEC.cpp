@@ -166,7 +166,7 @@ ExceptionOr<JsonWebKey> CryptoKeyEC::exportJwk() const
         result.crv = P521;
         break;
     }
-    result.key_ops = usages();
+    result.key_ops = keyOps();
     result.usages = usagesBitmap();
     result.ext = extractable();
     if (!platformAddFieldElements(result))

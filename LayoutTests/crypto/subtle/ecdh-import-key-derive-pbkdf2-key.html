@@ -40,7 +40,7 @@ crypto.subtle.importKey("jwk", jwkPrivateKey, { name: "ECDH", namedCurve: "P-256
     shouldBe("derivedKey.type", "'secret'");
     shouldBe("derivedKey.extractable", "false");
     shouldBe("derivedKey.algorithm.name", "'PBKDF2'");
-    shouldBe("derivedKey.usages", "['deriveBits', 'deriveKey']");
+    shouldBe("derivedKey.usages", "['deriveKey', 'deriveBits']");
 
     finishJSTest();
 });
