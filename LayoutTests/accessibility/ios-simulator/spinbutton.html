@@ -12,6 +12,9 @@ if (window.testRunner)
 
 <div id="fakeButton" tabindex=0 role="spinbutton" aria-label="spinner">button</div>
 <input id="spinner" name="spinner" value="5" aria-valuenow="5" autocomplete="off" role="spinbutton">
+<input id="bounded-text-spinner" type="text" role="spinbutton" value="14" aria-valuenow="14" aria-valuemin="3" aria-valuemax="57">
+<input id="unbounded-text-spinner" type="text" role="spinbutton" value="1234" aria-valuenow="1234">
+<div id="slider" tabindex=0 role="slider" aria-valuenow="14" aria-valuemin="3" aria-valuemax="57"></div>
 
 <p id="description"></p>
 <div id="console"></div>
@@ -29,6 +32,23 @@ if (window.testRunner)
         // Test the aria-valuenow attribute on the spinbutton.
         var button2 = accessibilityController.accessibleElementById("spinner");
         shouldBe("button2.stringValue", "'AXValue: 5.00'");
+        shouldBe("button2.minValue", "0");
+        shouldBe("button2.maxValue", "0");
+
+        // Spinbuttons don't expose a range, so VoiceOver doesn't speak their value as a percentage.
+        var boundedTextSpinner = accessibilityController.accessibleElementById("bounded-text-spinner");
+        shouldBe("boundedTextSpinner.stringValue", "'AXValue: 14.00'");
+        shouldBe("boundedTextSpinner.minValue", "0");
+        shouldBe("boundedTextSpinner.maxValue", "0");
+
+        var unboundedTextSpinner = accessibilityController.accessibleElementById("unbounded-text-spinner");
+        shouldBe("unboundedTextSpinner.stringValue", "'AXValue: 1234.00'");
+        shouldBe("unboundedTextSpinner.minValue", "0");
+        shouldBe("unboundedTextSpinner.maxValue", "0");
+
+        var slider = accessibilityController.accessibleElementById("slider");
+        shouldBe("slider.minValue", "3");
+        shouldBe("slider.maxValue", "57");
     }
 
     successfullyParsed = true;

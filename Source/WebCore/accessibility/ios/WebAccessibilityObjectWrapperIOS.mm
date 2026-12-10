@@ -1266,7 +1266,11 @@ static void appendStringToResult(NSMutableString *result, NSString *string)
     if (![self _prepareAccessibilityCall])
         return 0;
 
-    return protect(self.axBackingObject)->minValueForRange();
+    // Like UIStepper, spin buttons don't expose their range, since VoiceOver would speak the value as a percentage of it.
+    RefPtr<AXCoreObject> backingObject = self.axBackingObject;
+    if (backingObject->isSpinButton())
+        return 0;
+    return backingObject->minValueForRange();
 }
 
 - (CGFloat)_accessibilityMaxValue
@@ -1274,7 +1278,10 @@ static void appendStringToResult(NSMutableString *result, NSString *string)
     if (![self _prepareAccessibilityCall])
         return 0;
 
-    return protect(self.axBackingObject)->maxValueForRange();
+    RefPtr<AXCoreObject> backingObject = self.axBackingObject;
+    if (backingObject->isSpinButton())
+        return 0;
+    return backingObject->maxValueForRange();
 }
 
 - (NSString *)accessibilityRoleDescription

@@ -8,6 +8,16 @@ On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE
 PASS button.description is 'AXLabel: spinner'
 PASS button.isIgnored is false
 PASS button2.stringValue is 'AXValue: 5.00'
+PASS button2.minValue is 0
+PASS button2.maxValue is 0
+PASS boundedTextSpinner.stringValue is 'AXValue: 14.00'
+PASS boundedTextSpinner.minValue is 0
+PASS boundedTextSpinner.maxValue is 0
+PASS unboundedTextSpinner.stringValue is 'AXValue: 1234.00'
+PASS unboundedTextSpinner.minValue is 0
+PASS unboundedTextSpinner.maxValue is 0
+PASS slider.minValue is 3
+PASS slider.maxValue is 57
 PASS successfullyParsed is true
 
 TEST COMPLETE
