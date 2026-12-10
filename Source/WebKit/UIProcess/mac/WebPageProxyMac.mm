@@ -70,6 +70,7 @@
 #import <WebCore/LegacyNSPasteboardTypes.h>
 #import <WebCore/LocalizedStrings.h>
 #import <WebCore/Pasteboard.h>
+#import <WebCore/PlatformEventFactoryMac.h>
 #import <WebCore/Quirks.h>
 #import <WebCore/RemoteUserInputEventData.h>
 #import <WebCore/SharedBuffer.h>
@@ -954,6 +955,58 @@ void WebPageProxy::platformDidSelectItemFromActiveContextMenu(const WebContextMe
     else
         completionHandler();
 }
+
+#if HAVE(APPKIT_GESTURES_SUPPORT)
+
+void WebPageProxy::requestContextMenuForDrag(const IntPoint& locationInRootView, CompletionHandler<void(RetainPtr<NSMenu>)>&& completionHandler)
+{
+    auto frameID = m_dragSourceFrameID;
+    Ref process = processContainingFrame(frameID);
+
+    RefPtr pageClient = this->pageClient();
+    bool hasDragSource = frameID || m_dragSourceProcess;
+    if (!hasRunningProcess() || !pageClient || (hasDragSource && process.ptr() != m_dragSourceProcess.get()))
+        return completionHandler(nullptr);
+
+    // AppKit only asks again once it's done with the earlier menu.
+    internals().contextMenuProxyForDrag = nullptr;
+
+    // A newer request answers one that no menu has taken yet with nil.
+    auto previousRequest = std::exchange(internals().contextMenuForDragRequest, std::nullopt);
+
+    auto requestID = ContextMenuForDragRequestIdentifier::generate();
+    auto locationInWindow = pageClient->rootViewToWindow(IntRect { locationInRootView, { } }).location();
+    RetainPtr window = pageClient->platformWindow();
+    IntPoint locationInScreen { globalPoint(locationInWindow, window.get()) };
+    internals().contextMenuForDragRequest.emplace(requestID, WeakPtr { process }, WTF::move(completionHandler));
+    sendWithAsyncReplyToProcessContainingFrame(frameID, Messages::WebPage::RequestContextMenuForDrag(frameID, locationInRootView, locationInScreen, requestID), Messages::WebPage::RequestContextMenuForDrag::Reply { [weakThis = WeakPtr { *this }, requestID] {
+        RefPtr protectedThis = weakThis;
+        if (!protectedThis)
+            return;
+
+        // A menu for this request arrives before the reply and takes the handler, so a handler still here got no menu.
+        auto& request = protectedThis->internals().contextMenuForDragRequest;
+        if (request && request->identifier == requestID)
+            std::exchange(request, std::nullopt)->completionHandler(nullptr);
+    } });
+
+    if (previousRequest)
+        previousRequest->completionHandler(nullptr);
+}
+
+CompletionHandler<void(RetainPtr<NSMenu>)> WebPageProxy::takeContextMenuForDragCompletionHandler(WebContextMenuProxy& proxy)
+{
+    // showContextMenuFromFrame has checked that the menu is for this request.
+    auto& request = internals().contextMenuForDragRequest;
+    if (!request)
+        return { };
+
+    internals().contextMenuProxyForDrag = proxy;
+    auto takenRequest = std::exchange(request, std::nullopt);
+    return WTF::move(takenRequest->completionHandler);
+}
+
+#endif // HAVE(APPKIT_GESTURES_SUPPORT)
 
 #endif
 

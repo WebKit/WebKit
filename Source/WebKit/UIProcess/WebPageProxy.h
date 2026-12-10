@@ -674,6 +674,7 @@ class PortalPresentationManagerProxy;
 
 struct AppPrivacyReportTestingData;
 struct BackForwardItemIdentifiers;
+struct ContextMenuForDragRequestIdentifierType;
 struct DataDetectionResult;
 struct DocumentEditingContext;
 struct DocumentEditingContextRequest;
@@ -807,6 +808,7 @@ enum class WebMouseEventSyntheticClickType : uint8_t;
 enum class WindowKind : uint8_t;
 
 using ActivityStateChangeID = uint64_t;
+using ContextMenuForDragRequestIdentifier = ObjectIdentifier<ContextMenuForDragRequestIdentifierType>;
 using DownloadID = ObjectIdentifier<DownloadIDType>;
 using GeolocationIdentifier = ObjectIdentifier<GeolocationIdentifierType>;
 using ImageBufferBackendHandle = Variant<
@@ -2788,6 +2790,11 @@ public:
 #if PLATFORM(MAC)
     NSMenu *activeContextMenu() const;
     RetainPtr<NSEvent> createSyntheticEventForContextMenu(WebCore::FloatPoint) const;
+#if ENABLE(CONTEXT_MENUS) && HAVE(APPKIT_GESTURES_SUPPORT)
+    // Gets the page's context menu for a touch drag, without presenting it.
+    void requestContextMenuForDrag(const WebCore::IntPoint& locationInRootView, CompletionHandler<void(RetainPtr<NSMenu>)>&&);
+    CompletionHandler<void(RetainPtr<NSMenu>)> takeContextMenuForDragCompletionHandler(WebContextMenuProxy&);
+#endif
 #endif
 
 #if ENABLE(CONTEXT_MENUS)
@@ -4557,6 +4564,8 @@ private:
     bool m_currentDragIsOverFileInput { false };
     unsigned m_currentDragNumberOfFilesToBeAccepted { 0 };
     std::optional<WebCore::FrameIdentifier> m_dragSourceFrameID;
+    // The process that named m_dragSourceFrameID.
+    WeakPtr<WebProcessProxy> m_dragSourceProcess;
     OptionSet<WebCore::DragOperation> m_dragSourceOperationMask;
 #endif
 

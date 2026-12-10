@@ -634,6 +634,7 @@ void WebPageProxy::startDrag(IPC::Connection& connection, const DragItem& dragIt
     }
 
     m_dragSourceFrameID = frameID;
+    m_dragSourceProcess = WebProcessProxy::fromConnection(connection).ptr();
     m_dragSourceOperationMask = dragSourceOperationMask;
     if (RefPtr pageClient = this->pageClient())
         pageClient->startDrag(dragItem, WTF::move(dragImageHandle), nodeID, frameID);

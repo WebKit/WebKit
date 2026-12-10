@@ -117,6 +117,10 @@ private:
     RetainPtr<NSMenu> m_menu;
     const RetainPtr<WKMenuDelegate> m_menuDelegate;
     WeakObjCPtr<NSView> m_webView;
+#if HAVE(APPKIT_GESTURES_SUPPORT)
+    // Set when this menu goes to a touch drag instead of being popped up.
+    CompletionHandler<void(RetainPtr<NSMenu>)> m_menuForDragCompletionHandler;
+#endif
 #if ENABLE(IMAGE_ANALYSIS)
     RetainPtr<CGImageRef> m_copySubjectResult;
 #endif

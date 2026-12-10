@@ -35,6 +35,7 @@
 #include "EnhancedSecurityTracking.h"
 #include "GeolocationPermissionRequestManagerProxy.h"
 #include "HiddenPageThrottlingAutoIncreasesCounter.h"
+#include "IdentifierTypes.h"
 #include "LayerTreeContext.h"
 #include "OAuthFlowDetector.h"
 #include "PDFDisplayMode.h"
@@ -417,6 +418,16 @@ public:
 #if ENABLE(CONTEXT_MENUS)
     ContextMenuContextData activeContextMenuContextData;
     WeakPtr<WebProcessProxy> activeContextMenuProcess;
+#if HAVE(APPKIT_GESTURES_SUPPORT)
+    struct ContextMenuForDragRequest {
+        ContextMenuForDragRequestIdentifier identifier;
+        WeakPtr<WebProcessProxy> process;
+        CompletionHandler<void(RetainPtr<NSMenu>)> completionHandler;
+    };
+    std::optional<ContextMenuForDragRequest> contextMenuForDragRequest;
+    // The menu's delegate and item target, kept while the drag may still present it.
+    RefPtr<WebContextMenuProxy> contextMenuProxyForDrag;
+#endif
 #endif
 
 #if ENABLE(GAMEPAD)

@@ -49,6 +49,9 @@ class WebKit::ContextMenuContextData {
     std::optional<WebCore::MediaPlayerClientIdentifier> mediaElementIdentifier();
 #endif
     std::optional<WebKit::WebEventInputSource> inputSource();
+#if HAVE(APPKIT_GESTURES_SUPPORT)
+    std::optional<WebKit::ContextMenuForDragRequestIdentifier> dragRequestID();
+#endif
 };
 
 #endif // ENABLE(CONTEXT_MENUS)

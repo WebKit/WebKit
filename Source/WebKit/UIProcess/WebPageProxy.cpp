@@ -2158,6 +2158,12 @@ void WebPageProxy::close()
         activeContextMenu->cancelTracking();
 #endif
 
+#if ENABLE(CONTEXT_MENUS) && HAVE(APPKIT_GESTURES_SUPPORT)
+    if (auto request = std::exchange(internals().contextMenuForDragRequest, std::nullopt))
+        request->completionHandler(nullptr);
+    internals().contextMenuProxyForDrag = nullptr;
+#endif
+
     m_provisionalPage = nullptr;
 
     m_pageForTesting = nullptr;
@@ -5121,6 +5127,7 @@ void WebPageProxy::dragEnded(const IntPoint& clientPosition, const IntPoint& glo
         return;
 
     auto dragSourceFrameID = std::exchange(m_dragSourceFrameID, std::nullopt);
+    m_dragSourceProcess = nullptr;
     m_dragSourceOperationMask = { };
     dragEndedInFrame(std::nullopt, clientPosition, globalPosition, dragOperationMask, [this, protectedThis = Ref { *this }, dragSourceFrameID, clientPosition, globalPosition, dragOperationMask](std::optional<FrameIdentifier> frameUnderDragEnd) {
         if (!dragSourceFrameID || !hasRunningProcess())
@@ -16010,19 +16017,35 @@ void WebPageProxy::showContextMenuFromFrame(IPC::Connection& connection, FrameIn
             return;
     }
 
-#if ENABLE(CONTEXT_MENUS)
-    m_waitingForContextMenuToShow = true;
+    bool isMenuForDrag = false;
+#if HAVE(APPKIT_GESTURES_SUPPORT)
+    // The web process can stamp any ID, so drop a menu that isn't for the pending request, from the process it went to.
+    if (auto requestID = contextMenuContextData.dragRequestID()) {
+        auto& request = internals().contextMenuForDragRequest;
+        if (!request || request->identifier != *requestID || request->process.get() != process.ptr())
+            return;
+        isMenuForDrag = true;
+    }
 #endif
 
-    // Discard any enqueued mouse events that have been delivered to the UIProcess whilst the WebProcess is still processing the
-    // MouseDown event that triggered this ShowContextMenu message. This can happen if we take too long to enter the nested runloop.
-    discardQueuedMouseEvents();
+    // A drag's menu isn't modal, so mouse events go on reaching the page while it's built.
+    if (!isMenuForDrag) {
+#if ENABLE(CONTEXT_MENUS)
+        m_waitingForContextMenuToShow = true;
+#endif
+
+        // Discard any enqueued mouse events that have been delivered to the UIProcess whilst the WebProcess is still processing the
+        // MouseDown event that triggered this ShowContextMenu message. This can happen if we take too long to enter the nested runloop.
+        discardQueuedMouseEvents();
+    }
 
     internals().activeContextMenuContextData = contextMenuContextData;
     internals().activeContextMenuProcess = process.get();
 
     Ref activeContextMenu = pageClient->createContextMenuProxy(*this, WTF::move(frameInfo), WTF::move(contextMenuContextData), userData);
-    m_activeContextMenu = activeContextMenu.copyRef();
+    // A drag's menu proxy is kept by the drag request instead, so an ordinary menu still being built isn't destroyed.
+    if (!isMenuForDrag)
+        m_activeContextMenu = activeContextMenu.copyRef();
 
     activeContextMenu->show();
 }
@@ -23460,6 +23483,9 @@ INSTANTIATE_SEND_WITH_ASYNC_REPLY_TO_PROCESS_CONTAINING_FRAME(WebPage::InsertDro
 INSTANTIATE_SEND_WITH_ASYNC_REPLY_TO_PROCESS_CONTAINING_FRAME(WebPage::SavePDF);
 INSTANTIATE_SEND_WITH_ASYNC_REPLY_TO_PROCESS_CONTAINING_FRAME(WebPage::OpenPDFWithPreview);
 INSTANTIATE_SEND_WITH_ASYNC_REPLY_TO_PROCESS_CONTAINING_FRAME(WebPage::DispatchTrackedPointerEvent);
+#if ENABLE(CONTEXT_MENUS) && HAVE(APPKIT_GESTURES_SUPPORT)
+INSTANTIATE_SEND_WITH_ASYNC_REPLY_TO_PROCESS_CONTAINING_FRAME(WebPage::RequestContextMenuForDrag);
+#endif
 #endif
 #if ENABLE(MEDIA_STREAM)
 INSTANTIATE_SEND_WITH_ASYNC_REPLY_TO_PROCESS_CONTAINING_FRAME(WebPage::UserMediaAccessWasGranted);

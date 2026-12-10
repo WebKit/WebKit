@@ -91,6 +91,8 @@
 // Calls back with the page's answer to the last drag update.
 - (void)_doAfterProcessingAllPendingDragUpdates:(void (^)(NSDragOperation currentDragOperation))completionHandler;
 
+- (void)_requestContextMenuForTouchDragAtPointForTesting:(NSPoint)point completionHandler:(NS_SWIFT_UI_ACTOR void (^)(NSMenu *))completionHandler;
+
 @end
 
 #endif // !TARGET_OS_IPHONE

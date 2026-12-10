@@ -653,6 +653,7 @@ Vector<ASCIILiteral> serializedIdentifiers()
         "WebCore::XRHitTestSourceIdentifier"_s,
         "WebKit::AudioMediaStreamTrackRendererInternalUnitIdentifier"_s,
         "WebKit::AuthenticationChallengeIdentifier"_s,
+        "WebKit::ContextMenuForDragRequestIdentifier"_s,
         "WebKit::WebModelIdentifier"_s,
         "WebKit::DataTaskIdentifier"_s,
         "WebKit::DisplayLinkObserverID"_s,

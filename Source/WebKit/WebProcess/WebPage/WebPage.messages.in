@@ -477,6 +477,9 @@ messages -> WebPage WantsAsyncDispatchMessage {
     DidDismissContextMenu()
     DidSelectItemFromActiveContextMenu(WebKit::WebContextMenuItemData menuItem) -> ()
     ContextMenuForKeyEvent()
+#if HAVE(APPKIT_GESTURES_SUPPORT)
+    RequestContextMenuForDrag(std::optional<WebCore::FrameIdentifier> frameID, WebCore::IntPoint locationInRootView, WebCore::IntPoint locationInScreen, WebKit::ContextMenuForDragRequestIdentifier requestID) -> ()
+#endif
 #endif
 
     # Open panel.

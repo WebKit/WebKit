@@ -36,6 +36,9 @@ namespace WebKit {
 struct AuthenticationChallengeIdentifierType;
 using AuthenticationChallengeIdentifier = ObjectIdentifier<AuthenticationChallengeIdentifierType>;
 
+struct ContextMenuForDragRequestIdentifierType;
+using ContextMenuForDragRequestIdentifier = ObjectIdentifier<ContextMenuForDragRequestIdentifierType>;
+
 struct PageGroupIdentifierType;
 using PageGroupIdentifier = ObjectIdentifier<PageGroupIdentifierType>;
 

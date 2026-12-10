@@ -559,6 +559,7 @@ enum class WebMouseEventSyntheticClickType : uint8_t;
 struct BackForwardItemIdentifiers;
 struct ContentWorldData;
 struct ContentWorldIdentifierType;
+struct ContextMenuForDragRequestIdentifierType;
 struct CoreIPCAuditToken;
 #if (PLATFORM(GTK) || PLATFORM(WPE)) && (USE(GBM) || OS(ANDROID))
 struct RendererBufferFormat;
@@ -623,6 +624,7 @@ struct WebsitePoliciesData;
 
 using ActivityStateChangeID = uint64_t;
 using ContentWorldIdentifier = WebCore::ProcessQualified<ObjectIdentifier<ContentWorldIdentifierType>>;
+using ContextMenuForDragRequestIdentifier = ObjectIdentifier<ContextMenuForDragRequestIdentifierType>;
 using GeolocationIdentifier = ObjectIdentifier<GeolocationIdentifierType>;
 using DragOperationResult = Variant<bool, DragEventForwardingData>;
 using ImageBufferBackendHandle = Variant<
@@ -1375,6 +1377,9 @@ public:
 
 #if ENABLE(CONTEXT_MENUS)
     WebContextMenu& contextMenu() LIFETIME_BOUND;
+#if HAVE(APPKIT_GESTURES_SUPPORT)
+    std::optional<ContextMenuForDragRequestIdentifier> contextMenuForDragRequestID() const { return m_contextMenuForDragRequestID; }
+#endif
     RefPtr<WebContextMenu> contextMenuAtPointInWindow(WebCore::FrameIdentifier, const WebCore::DoublePoint&);
 #endif
 
@@ -2580,6 +2585,10 @@ private:
     void contextMenuForKeyEvent();
 #endif
 
+#if ENABLE(CONTEXT_MENUS) && HAVE(APPKIT_GESTURES_SUPPORT)
+    void requestContextMenuForDrag(std::optional<WebCore::FrameIdentifier>, WebCore::IntPoint locationInRootView, WebCore::IntPoint locationInScreen, ContextMenuForDragRequestIdentifier, CompletionHandler<void()>&&);
+#endif
+
     static bool scroll(WebCore::Page*, WebCore::ScrollDirection, WebCore::ScrollGranularity);
     static bool logicalScroll(WebCore::Page*, WebCore::ScrollLogicalDirection, WebCore::ScrollGranularity);
 
@@ -3184,6 +3193,10 @@ private:
 
 #if ENABLE(CONTEXT_MENUS)
     RefPtr<WebContextMenu> m_contextMenu;
+#endif
+
+#if ENABLE(CONTEXT_MENUS) && HAVE(APPKIT_GESTURES_SUPPORT)
+    std::optional<ContextMenuForDragRequestIdentifier> m_contextMenuForDragRequestID;
 #endif
 
     WeakPtr<WebColorChooser> m_activeColorChooser;

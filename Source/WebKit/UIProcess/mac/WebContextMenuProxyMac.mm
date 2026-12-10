@@ -253,6 +253,10 @@ WebContextMenuProxyMac::WebContextMenuProxyMac(NSView *webView, WebPageProxy& pa
 
 WebContextMenuProxyMac::~WebContextMenuProxyMac()
 {
+#if HAVE(APPKIT_GESTURES_SUPPORT)
+    if (auto completionHandler = std::exchange(m_menuForDragCompletionHandler, { }))
+        completionHandler(nullptr);
+#endif
     [m_menu cancelTracking];
 }
 
@@ -555,6 +559,15 @@ void WebContextMenuProxyMac::cancelTracking()
 
 void WebContextMenuProxyMac::show()
 {
+#if HAVE(APPKIT_GESTURES_SUPPORT)
+    if (m_context.dragRequestID()) {
+        if (RefPtr page = this->page())
+            m_menuForDragCompletionHandler = page->takeContextMenuForDragCompletionHandler(*this);
+        if (!m_menuForDragCompletionHandler)
+            return;
+    }
+#endif
+
 #if ENABLE(SERVICE_CONTROLS)
     if (m_context.isServicesMenu()) {
         WebContextMenuProxy::useContextMenuItems({ });
@@ -1018,6 +1031,25 @@ void WebContextMenuProxyMac::getContextMenuItem(const WebContextMenuItemData& it
 
 void WebContextMenuProxyMac::showContextMenuWithItems(Vector<Ref<WebContextMenuItem>>&& items)
 {
+    RefPtr page = this->page();
+
+#if HAVE(APPKIT_GESTURES_SUPPORT)
+    if (m_context.dragRequestID()) {
+        auto completionHandler = std::exchange(m_menuForDragCompletionHandler, { });
+        if (!completionHandler)
+            return;
+
+        // The drag presents the menu. This proxy is its delegate and item target, so the page keeps it until the next request.
+        // FIXME: A menu that is never presented isn't reported as dismissed, and a later menu, in any web view, retargets its items.
+        bool canHandOffMenu = !page->contextMenuClient().canShowContextMenu();
+#if ENABLE(SERVICE_CONTROLS)
+        canHandOffMenu = canHandOffMenu && !m_context.isServicesMenu();
+#endif
+        completionHandler(canHandOffMenu && [m_menu numberOfItems] ? m_menu.get() : nil);
+        return;
+    }
+#endif
+
 #if ENABLE(SERVICE_CONTROLS)
     if (m_context.isServicesMenu()) {
         ASSERT(items.isEmpty());
@@ -1026,7 +1058,6 @@ void WebContextMenuProxyMac::showContextMenuWithItems(Vector<Ref<WebContextMenuI
     }
 #endif
 
-    RefPtr page = this->page();
     if (page->contextMenuClient().canShowContextMenu()) {
         page->contextMenuClient().showContextMenu(*page, m_context.menuLocation(), items);
         return;

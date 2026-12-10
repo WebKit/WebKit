@@ -154,6 +154,7 @@ template: struct WebCore::UserMediaRequestIdentifierType
 template: struct WebCore::WebTransportStreamIdentifierType
 template: struct WebCore::WebTransportSendGroupIdentifierType
 template: struct WebKit::AuthenticationChallengeIdentifierType
+template: struct WebKit::ContextMenuForDragRequestIdentifierType
 template: struct WebKit::DataTaskIdentifierType
 template: struct WebKit::DisplayLinkObserverIDType
 template: struct WebKit::DrawingAreaIdentifierType

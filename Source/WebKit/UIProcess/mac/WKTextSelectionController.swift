@@ -415,6 +415,28 @@ extension WKTextSelectionController {
         gesture.addTarget(self, action: #selector(textSelectionDragGestureUpdated(_:)))
     }
 
+    // FIXME: https://bugs.webkit.org/show_bug.cgi?id=335106 Adopt AppKit's selector, which also opts into its touch drag of the selection.
+    @objc(contextMenuForTouchDragAtPoint:completionHandler:)
+    func contextMenuForTouchDrag(at point: NSPoint) async -> NSMenu? {
+        // The selection manager presents the menu itself, once the drag dwells in place.
+        guard let view, let page = view._protectedPage().get() else {
+            return nil
+        }
+
+        Logger.viewGestures.log("[pageProxyID=\(page.logIdentifier())] \(#function) point: \(String(reflecting: point))")
+
+        let isolatedMenu = await withCheckedContinuation { (continuation: CheckedContinuation<Isolated<MainActor, NSMenu?>, Never>) in
+            page.requestContextMenuForDrag(
+                WebCore.IntPoint(point),
+                consuming: .init { pageMenu in
+                    continuation.resume(returning: Isolated(pageMenu.get()))
+                }
+            )
+        }
+
+        return isolatedMenu.value()
+    }
+
     @objc
     private func textSelectionDragGestureUpdated(_ gesture: NSGestureRecognizer) {
         guard let view, let impl = view._impl() else {

@@ -75,6 +75,15 @@ void WebContextMenuProxy::useContextMenuItems(Vector<Ref<WebContextMenuItem>>&& 
     if (!page)
         return;
 
+#if HAVE(APPKIT_GESTURES_SUPPORT)
+    // A drag's menu is handed to the drag, so there's no nested run loop, and the page isn't waiting for it.
+    if (m_context.dragRequestID()) {
+        Ref protectedThis { *this };
+        showContextMenuWithItems(WTF::move(items));
+        return;
+    }
+#endif
+
     // Since showContextMenuWithItems can spin a nested run loop we need to turn off the responsiveness timer.
     protect(page->legacyMainFrameProcess())->stopResponsivenessTimer();
 

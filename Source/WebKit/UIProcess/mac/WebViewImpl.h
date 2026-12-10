@@ -622,6 +622,7 @@ public:
     ViewGestureController& ensureGestureController() LIFETIME_BOUND_EXCEPT_FOR_SWIFT;
 #if HAVE(APPKIT_GESTURES_SUPPORT)
     WKAppKitGestureController *appKitGestureController() const LIFETIME_BOUND { return m_appKitGestureController.get(); }
+    WKTextSelectionController *textSelectionController() const LIFETIME_BOUND { return m_textSelectionController.get(); }
     void setTextSelectionDragGesture(NSGestureRecognizer *, void (^completionHandler)(NSDraggingSession *));
     void invalidateCachedPositionInformation();
     void positionInformationDidChange(const InteractionInformationAtPosition&);

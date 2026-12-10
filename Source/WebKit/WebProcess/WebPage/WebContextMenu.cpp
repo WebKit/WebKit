@@ -72,6 +72,10 @@ bool WebContextMenu::show()
     auto menuLocation = view->contentsToMainFrameView(controller.hitTestResult().roundedPointInInnerNodeFrame());
 
     ContextMenuContextData contextMenuContextData(menuLocation, menuItems, controller.context());
+#if HAVE(APPKIT_GESTURES_SUPPORT)
+    if (auto requestID = page->contextMenuForDragRequestID())
+        contextMenuContextData.setDragRequestID(*requestID);
+#endif
 
     page->showContextMenuFromFrame(webFrame->info(), contextMenuContextData, UserData(WebProcess::singleton().transformObjectsToHandles(userData.get()).get()));
     return true;

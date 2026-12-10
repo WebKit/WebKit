@@ -161,6 +161,9 @@ ContextMenuContextData::ContextMenuContextData(WebCore::ContextMenuContext::Type
     , std::optional<WebCore::HTMLMediaElementIdentifier> mediaElementIdentifier
 #endif
     , std::optional<WebEventInputSource> inputSource
+#if HAVE(APPKIT_GESTURES_SUPPORT)
+    , std::optional<ContextMenuForDragRequestIdentifier> dragRequestID
+#endif
 )
     : m_type(type)
     , m_menuLocation(WTF::move(menuLocation))
@@ -183,6 +186,9 @@ ContextMenuContextData::ContextMenuContextData(WebCore::ContextMenuContext::Type
     , m_mediaElementIdentifier(WTF::move(mediaElementIdentifier))
 #endif
     , m_inputSource(inputSource)
+#if HAVE(APPKIT_GESTURES_SUPPORT)
+    , m_dragRequestID(dragRequestID)
+#endif
 {
 #if ENABLE(SERVICE_CONTROLS)
     if (controlledImageHandle)

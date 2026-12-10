@@ -33,6 +33,7 @@
 #import "WKAppKitGestureController.h"
 #import "WKClickHighlightController.h"
 #import "WKNSData.h"
+#import "WKTextSelectionController.h"
 #import "WKWebViewMac.h"
 #import "WebColorPicker.h"
 #import "WebPageProxy.h"
@@ -267,6 +268,16 @@
     _page->doAfterProcessingAllPendingDragUpdates([strongSelf = retainPtr(self), completionHandler = makeBlockPtr(completionHandler)] {
         completionHandler(strongSelf->_impl->currentDragOperation());
     });
+}
+
+- (void)_requestContextMenuForTouchDragAtPointForTesting:(NSPoint)point completionHandler:(NS_SWIFT_UI_ACTOR void (^)(NSMenu *))completionHandler
+{
+#if HAVE(APPKIT_GESTURES_SUPPORT)
+    RetainPtr textSelectionController = _impl->textSelectionController();
+    [textSelectionController contextMenuForTouchDragAtPoint:point completionHandler:completionHandler];
+#else
+    completionHandler(nil);
+#endif
 }
 
 @end

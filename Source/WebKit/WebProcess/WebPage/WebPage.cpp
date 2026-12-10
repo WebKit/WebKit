@@ -4448,6 +4448,30 @@ void WebPage::contextMenuForKeyEvent()
 }
 #endif
 
+#if ENABLE(CONTEXT_MENUS) && HAVE(APPKIT_GESTURES_SUPPORT)
+void WebPage::requestContextMenuForDrag(std::optional<FrameIdentifier> frameID, IntPoint locationInRootView, IntPoint locationInScreen, ContextMenuForDragRequestIdentifier requestID, CompletionHandler<void()>&& completionHandler)
+{
+    RefPtr frame = frameID ? WebProcess::singleton().webFrame(*frameID) : &mainWebFrame();
+    RefPtr localFrame = frame && frame->page() == this ? frame->coreLocalFrame() : nullptr;
+    RefPtr localRoot = localFrame ? WebFrame::fromCoreFrame(localFrame->rootFrame()) : nullptr;
+    RefPtr localRootView = localFrame ? localFrame->rootFrame().view() : nullptr;
+    if (!localRoot || !localRootView)
+        return completionHandler();
+
+    // No mouse press is sent, since it would reset the drag in progress.
+    corePage()->contextMenuController().clearContextMenu();
+
+    // WebContextMenu::show() stamps this into the menu.
+    SetForScope requestIDForScope { m_contextMenuForDragRequestID, requestID };
+
+    auto location = roundedIntPoint(localRootView->convertFromRootViewAcrossIsolatedFrames(FloatPoint { locationInRootView }));
+    PlatformMouseEvent contextMenuEvent(location, locationInScreen, MouseButton::Right, PlatformEvent::Type::MousePressed, 1, { }, MonotonicTime::now(), WebCore::ForceAtClick, WebCore::SyntheticClickType::NoTap, MouseEventInputSource::Touch);
+    // Dispatched through the local root, as mouse events are, since the page can detach a subframe while it handles the event.
+    localRoot->handleContextMenuEvent(contextMenuEvent);
+    completionHandler();
+}
+#endif
+
 void WebPage::mouseEvent(FrameIdentifier frameID, Ref<WebMouseEvent>&& mouseEventRef, std::optional<Vector<SandboxExtension::Handle>>&& sandboxExtensions, CompletionHandler<void(bool, std::optional<RemoteUserInputEventData>)>&& completionHandler)
 {
     const auto& mouseEvent = mouseEventRef.get();

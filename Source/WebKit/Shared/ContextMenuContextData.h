@@ -28,6 +28,7 @@
 
 #if ENABLE(CONTEXT_MENUS)
 
+#include "IdentifierTypes.h"
 #include "WebContextMenuItemData.h"
 #include "WebHitTestResultData.h"
 #include <WebCore/ContextMenuContext.h>
@@ -79,6 +80,9 @@ public:
         , std::optional<WebCore::HTMLMediaElementIdentifier> mediaElementIdentifier
 #endif
         , std::optional<WebEventInputSource> inputSource
+#if HAVE(APPKIT_GESTURES_SUPPORT)
+        , std::optional<ContextMenuForDragRequestIdentifier> dragRequestID
+#endif
     );
 
     Type type() const { return m_type; }
@@ -146,6 +150,11 @@ public:
 #endif
 
     std::optional<WebEventInputSource> inputSource() const { return m_inputSource; }
+#if HAVE(APPKIT_GESTURES_SUPPORT)
+    // The touch drag this menu was requested for, if any.
+    void setDragRequestID(ContextMenuForDragRequestIdentifier requestID) { m_dragRequestID = requestID; }
+    std::optional<ContextMenuForDragRequestIdentifier> dragRequestID() const { return m_dragRequestID; }
+#endif
 
 private:
     Type m_type;
@@ -189,6 +198,9 @@ private:
 #endif
 
     std::optional<WebEventInputSource> m_inputSource;
+#if HAVE(APPKIT_GESTURES_SUPPORT)
+    std::optional<ContextMenuForDragRequestIdentifier> m_dragRequestID;
+#endif
 };
 
 } // namespace WebKit
