@@ -182,6 +182,13 @@ static RetainPtr<cp_layer_renderer_configuration_t> makeLayerRendererConfigurati
     cp_layer_renderer_configuration_set_foveation_enabled(configuration.get(), enableFoveation);
     cp_layer_renderer_configuration_set_use_shared_events(configuration.get(), true);
 
+    // WebXR pages are free to draw out to the far plane (skyboxes, or a cleared depth buffer
+    // under the scene), which in reverse-Z is a depth of 0. By default the compositor skips
+    // those tiles as empty space and composites them as transparent, punching a hole through
+    // the session; an immersive-vr layer covers the whole view, so treat them as content.
+    if (PAL::canLoad_CompositorServices_cp_layer_renderer_configuration_set_far_plane_discarded())
+        cp_layer_renderer_configuration_set_far_plane_discarded(configuration.get(), false);
+
     // Nothing plumbs an XRCanvasConfiguration through yet, so on the WebGL path these have to
     // stand on their own; they are what the immersive space host asks for.
     auto colorFormat = init ? toMTLPixelFormat(init->colorFormat) : MTLPixelFormatInvalid;
@@ -242,6 +249,11 @@ static void configureBuiltInImmersiveSpaceLayer(cp_layer_renderer_configuration_
     // CompositorCoordinator reads the layer's completion event as an MTLSharedEvent so it
     // can hand a port to the web process. Without this the event is process-local.
     cp_layer_renderer_configuration_set_use_shared_events(configuration, true);
+
+    // Keep pixels at the reverse-Z far plane (depth 0) as content rather than empty space.
+    // See makeLayerRendererConfiguration().
+    if (PAL::canLoad_CompositorServices_cp_layer_renderer_configuration_set_far_plane_discarded())
+        cp_layer_renderer_configuration_set_far_plane_discarded(configuration, false);
 }
 #endif
 
@@ -1459,6 +1471,11 @@ void CompositorCoordinator::setUpDepthTextures()
     id<MTLCommandBuffer> commandBuffer = [mtlCommandQueue commandBuffer];
     ASSERT(commandBuffer);
 
+    // The compositor renders reverse-Z, so the far plane is 0, not 1. When the layer is
+    // configured to keep the far plane as content, clearing to 0 does not punch a hole through
+    // the session; fall back to FLT_MIN on OS versions without that API.
+    double clearDepth = PAL::canLoad_CompositorServices_cp_layer_renderer_configuration_set_far_plane_discarded() ? 0.0 : FLT_MIN;
+
     for (cp_swapchain_link_t swapchainLink in swapchain.get().swapchainLinks) {
         for (id<MTLTexture> depthTexture in swapchainLink.depthTextures) {
             for (NSUInteger slice = 0; slice < depthTexture.arrayLength; slice++) {
@@ -1467,7 +1484,7 @@ void CompositorCoordinator::setUpDepthTextures()
                 passDescriptor.depthAttachment.slice = slice;
                 passDescriptor.depthAttachment.loadAction = MTLLoadActionClear;
                 passDescriptor.depthAttachment.storeAction = MTLStoreActionStore;
-                passDescriptor.depthAttachment.clearDepth = FLT_MIN;
+                passDescriptor.depthAttachment.clearDepth = clearDepth;
 
                 id<MTLRenderCommandEncoder> commandEncoder = [commandBuffer renderCommandEncoderWithDescriptor:passDescriptor];
                 [commandEncoder endEncoding];

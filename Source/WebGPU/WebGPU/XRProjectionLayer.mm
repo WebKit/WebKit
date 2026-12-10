@@ -71,6 +71,9 @@ SOFT_LINK_FUNCTION_FOR_SOURCE(WebCore, CompositorServices, cp_proxy_process_rast
 
 SOFT_LINK_FUNCTION_FOR_SOURCE(WebCore, CompositorServices, cp_rasterization_rate_map_update_from_descriptor, void, (cp_proxy_process_rasterization_rate_map_t proxy_map, __unsafe_unretained MTLRasterizationRateMapDescriptor* descriptors[2]), (proxy_map, descriptors))
 
+SOFT_LINK_FUNCTION_MAY_FAIL_FOR_HEADER(WebCore, CompositorServices, cp_layer_renderer_configuration_set_far_plane_discarded, void, (cp_layer_renderer_configuration_t configuration, bool far_plane_discarded), (configuration, far_plane_discarded))
+SOFT_LINK_FUNCTION_MAY_FAIL_FOR_SOURCE(WebCore, CompositorServices, cp_layer_renderer_configuration_set_far_plane_discarded, void, (cp_layer_renderer_configuration_t configuration, bool far_plane_discarded), (configuration, far_plane_discarded))
+
 #define cp_proxy_process_rasterization_rate_map_get_metal_descriptors WebCore::softLink_CompositorServices_cp_proxy_process_rasterization_rate_map_get_metal_descriptors
 #define cp_proxy_process_rasterization_rate_map_get_metal_descriptors WebCore::softLink_CompositorServices_cp_proxy_process_rasterization_rate_map_get_metal_descriptors
 #define cp_rasterization_rate_map_update_from_descriptor WebCore::softLink_CompositorServices_cp_rasterization_rate_map_update_from_descriptor
@@ -113,6 +116,16 @@ void XRProjectionLayer::clearDepthTexture()
     if (!commandBuffer)
         return;
 
+    // The compositor renders reverse-Z, so the far plane is 0, not 1. When the layer is configured
+    // to keep the far plane as content, clearing to 0 does not punch a hole through the layer. On
+    // OS versions without cp_layer_renderer_configuration_set_far_plane_discarded(), fall back to
+    // FLT_MIN so CompositorServices does not treat depth 0.0 pixels as transparent.
+#if USE(APPLE_INTERNAL_SDK) && HAVE(COMPOSITOR_SERVICES)
+    double clearDepth = WebCore::canLoad_CompositorServices_cp_layer_renderer_configuration_set_far_plane_discarded() ? 0.0 : FLT_MIN;
+#else
+    double clearDepth = FLT_MIN;
+#endif
+
     bool hasStencilAspect = depthTexture.pixelFormat == MTLPixelFormatDepth32Float_Stencil8;
     for (NSUInteger slice = 0; slice < depthTexture.arrayLength; ++slice) {
         MTLRenderPassDescriptor *descriptor = [MTLRenderPassDescriptor renderPassDescriptor];
@@ -120,12 +133,7 @@ void XRProjectionLayer::clearDepthTexture()
         descriptor.depthAttachment.slice = slice;
         descriptor.depthAttachment.loadAction = MTLLoadActionClear;
         descriptor.depthAttachment.storeAction = MTLStoreActionStore;
-        // The compositor renders reverse-Z, so the far plane is 0, not 1. Do not use 0.0 here:
-        // CompositorServices skips pixels at depth 0.0 and composites them as transparent, which
-        // would punch a hole through the layer. FLT_MIN is the nearest usable far value, and is
-        // what CompositorCoordinator::setUpDepthTextures() clears these same textures to at
-        // session start.
-        descriptor.depthAttachment.clearDepth = FLT_MIN;
+        descriptor.depthAttachment.clearDepth = clearDepth;
         if (hasStencilAspect) {
             descriptor.stencilAttachment.texture = depthTexture;
             descriptor.stencilAttachment.slice = slice;
