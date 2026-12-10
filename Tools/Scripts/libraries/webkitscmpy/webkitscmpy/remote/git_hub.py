@@ -661,7 +661,7 @@ class GitHub(Scm):
             return self.request(path=path, params=params, headers=headers, authenticated=True, paginate=paginate, json=json, method=method, endpoint_url=endpoint_url, files=files, data=data, stream=stream)
         if response.status_code not in [200, 201, 204]:
             sys.stderr.write("Request to '{}' returned status code '{}'\n".format(url, response.status_code))
-            message = response.json().get('message') if is_json_response else ''
+            message = (Tracker.decode_json(response).get('message') or '') if is_json_response else ''
             message_header = message.split(':')[0]
             if message_header in self.KNOWN_400_MESSAGES:
                 return None
