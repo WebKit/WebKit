@@ -159,8 +159,11 @@ def main(args):
         xcodebuild_args['SWIFT_ACTIVE_COMPILATION_CONDITIONS'] = '$$(inherited) {}'.format(args.swift_conditions)
     xcodebuild_args['COMPILATION_CACHE_ENABLE_CACHING'] = 'YES' if args.enable_compile_cache else 'NO'
     xcodebuild_args['CLANG_ENABLE_COMPILE_CACHE'] = 'YES' if args.enable_compile_cache else 'NO'
-    if len(xcodebuild_args):
-        make_command.extend(['ARGS={}'.format(' '.join(["{}='{}'".format(key, xcodebuild_args[key]) for key in xcodebuild_args]))])
+    xcodebuild_options = ["{}='{}'".format(key, xcodebuild_args[key]) for key in xcodebuild_args]
+    if args.continue_building_after_errors:
+        xcodebuild_options.append('-IDEBuildingContinueBuildingAfterErrors=YES')
+    if len(xcodebuild_options):
+        make_command.extend(['ARGS={}'.format(' '.join(xcodebuild_options))])
 
     # FIXME (rdar://168692628): With Xcode compilation caching (CAS) disabled,
     # clang's `-fbounds-safety` silently turns on
@@ -249,6 +252,9 @@ def parse_args():
     parser.add_argument('--keep-partial-results', dest='keep_partial_results',
                         action='store_true', default=False,
                         help='If `make analyze` fails, still index and count the reports it produced (passes KEEP_PARTIAL_RESULTS=YES to make), then exit with its failure status.')
+    parser.add_argument('--continue-building-after-errors', dest='continue_building_after_errors',
+                        action='store_true', default=False,
+                        help='Pass -IDEBuildingContinueBuildingAfterErrors=YES to xcodebuild so a target that fails to compile does not stop analysis of the others.')
     parser.add_argument('--configuration', default='debug', choices=['debug', 'release'], dest='configuration', help='Set the build configuration (default: debug).')
     compile_cache_group = parser.add_mutually_exclusive_group()
     compile_cache_group.add_argument('--enable-compile-cache', dest='enable_compile_cache',

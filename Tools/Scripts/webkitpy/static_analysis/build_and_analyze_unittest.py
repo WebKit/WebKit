@@ -94,3 +94,13 @@ class BuildAndAnalyzeTest(unittest.TestCase):
         returncode, make_command, archive_commands = self.run_main(['--keep-partial-results'], make_returncode=0)
         self.assertEqual(returncode, 0)
         self.assertEqual(len(archive_commands), 1)
+
+    def test_continue_building_after_errors_passes_xcode_default(self):
+        returncode, make_command, archive_commands = self.run_main(['--continue-building-after-errors'], make_returncode=0)
+        args = [argument for argument in make_command if argument.startswith('ARGS=')]
+        self.assertEqual(len(args), 1)
+        self.assertIn('-IDEBuildingContinueBuildingAfterErrors=YES', args[0].split())
+
+    def test_default_does_not_pass_continue_building_after_errors(self):
+        returncode, make_command, archive_commands = self.run_main([], make_returncode=0)
+        self.assertNotIn('IDEBuildingContinueBuildingAfterErrors', ' '.join(make_command))
