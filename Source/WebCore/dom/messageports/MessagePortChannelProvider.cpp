@@ -30,29 +30,46 @@
 #include "MessagePortChannelProviderImpl.h"
 #include "WorkerGlobalScope.h"
 #include "WorkletGlobalScope.h"
+#include <wtf/Lock.h>
 #include <wtf/MainThread.h>
 #include <wtf/NeverDestroyed.h>
 
 namespace WebCore {
 
-NODELETE static RefPtr<MessagePortChannelProvider>& globalProvider()
+static Lock globalProviderLock;
+
+NODELETE static RefPtr<MessagePortChannelProvider>& globalProvider() WTF_REQUIRES_LOCK(globalProviderLock)
 {
-    static MainThreadNeverDestroyed<RefPtr<MessagePortChannelProvider>> globalProvider;
+    static NeverDestroyed<RefPtr<MessagePortChannelProvider>, AnyThreadsAccessTraits> globalProvider;
     return globalProvider;
 }
 
 MessagePortChannelProvider& MessagePortChannelProvider::singleton()
 {
-    RELEASE_ASSERT(isMainThread());
-    auto& globalProvider = WebCore::globalProvider();
-    if (!globalProvider)
-        globalProvider = MessagePortChannelProviderImpl::create();
-    return *globalProvider;
+    Locker locker { globalProviderLock };
+    if (auto& provider = globalProvider(); provider)
+        return *provider;
+
+    if (!isMainThread()) {
+        locker.unlockEarly();
+        callOnMainThreadAndWait([] {
+            singleton();
+        });
+        Locker providerLocker { globalProviderLock };
+        auto& provider = globalProvider();
+        RELEASE_ASSERT(provider);
+        return *provider;
+    }
+
+    auto& provider = globalProvider();
+    provider = MessagePortChannelProviderImpl::create();
+    return *provider;
 }
 
 void MessagePortChannelProvider::setSharedProvider(MessagePortChannelProvider& provider)
 {
     RELEASE_ASSERT(isMainThread());
+    Locker locker { globalProviderLock };
     auto& globalProvider = WebCore::globalProvider();
     RELEASE_ASSERT(!globalProvider);
     globalProvider = provider;
