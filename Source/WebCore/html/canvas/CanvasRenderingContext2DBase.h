@@ -546,6 +546,7 @@ private:
 #endif
 
     ExceptionOr<void> drawElementImage(CanvasElementImageSource&&, const FloatRect& srcRect, const FloatRect& dstRect, std::optional<CanvasDrawElementImageOptions>);
+    ExceptionOr<void> drawElementSnapshot(Ref<HTMLCanvasElement>&&, Ref<Element>&&, const CanvasElementSnapshot&, const FloatRect& srcRect, const FloatRect& dstRect, std::optional<CanvasDrawElementImageOptions>);
     ExceptionOr<AffineTransform> drawElementSnapshot(const CanvasElementSnapshot&, const FloatRect& srcRect, const FloatRect& dstRect);
 
     void beginCompositeLayer();

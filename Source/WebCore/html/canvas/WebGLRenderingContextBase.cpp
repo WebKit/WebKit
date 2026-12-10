@@ -4191,21 +4191,27 @@ ExceptionOr<void> WebGLRenderingContextBase::texElementSubImage2D(GCGLenum targe
         return { };
 
     if (!source) {
-        synthesizeGLError(GraphicsContextGL::INVALID_VALUE, "texElementSubImage2D"_s, "source is null"_s);
+        synthesizeGLError(GraphicsContextGL::INVALID_VALUE, "texElementSubImage2D"_s, "source is null."_s);
         return { };
     }
 
     return WTF::switchOn(*source,
         [&](Ref<Element>& element) -> ExceptionOr<void> {
-            if (RefPtr canvasElement = dynamicDowncast<HTMLCanvasElement>(canvasBase())) {
-                if (auto snapshot = canvasElement->canvasDrawableSnapshot(element))
-                    return texElementSnapshot2D(target, level, xoffset, yoffset, *snapshot, config);
+            RefPtr canvasElement = dynamicDowncast<HTMLCanvasElement>(canvasBase());
+            if (!canvasElement) {
+                synthesizeGLError(GraphicsContextGL::INVALID_OPERATION, "texElementSubImage2D"_s, "canvas is disconnected."_s);
+                return { };
             }
-            synthesizeGLError(GraphicsContextGL::INVALID_OPERATION, "texElementSubImage2D"_s, "element is not a direct child of the drawable canvas"_s);
+            if (auto snapshot = canvasElement->canvasDrawableSnapshot(element))
+                return texElementSnapshot2D(target, level, xoffset, yoffset, *snapshot, config);
+            synthesizeGLError(GraphicsContextGL::INVALID_OPERATION, "texElementSubImage2D"_s, "element is not canvas drawable."_s);
             return { };
         },
         [&](Ref<CanvasElementImage>& elementImage) -> ExceptionOr<void> {
-            return texElementSnapshot2D(target, level, xoffset, yoffset, elementImage->snapshot(), config);
+            if (auto snapshot = elementImage->snapshot())
+                return texElementSnapshot2D(target, level, xoffset, yoffset, *snapshot, config);
+            synthesizeGLError(GraphicsContextGL::INVALID_OPERATION, "texElementSubImage2D"_s, "elementImage is closed."_s);
+            return { };
         }
     );
 }

@@ -64,6 +64,7 @@ class ElementRareData;
 class FormAssociatedCustomElement;
 class FormListedElement;
 class HTMLButtonElement;
+class HTMLCanvasElement;
 class HTMLDocument;
 class HTMLElement;
 class IntSize;
@@ -232,6 +233,7 @@ public:
     inline bool isDrawable() const;
     bool isInsideDrawableCanvas() const;
     bool isCanvasDrawable() const;
+    bool isCanvasDrawableIntoCanvas(const HTMLCanvasElement&) const;
 
     enum class TopLayerElementType : bool { Other, Popover };
     RefPtr<HTMLElement> topmostPopoverAncestor(TopLayerElementType topLayerType);

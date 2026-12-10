@@ -1649,14 +1649,17 @@ ExceptionOr<void> GPUQueue::drawElementImageToTexture(const GPUDrawElementImageS
 {
     return WTF::switchOn(source.source,
         [&](const Ref<Element>& element) -> ExceptionOr<void> {
-            if (RefPtr canvasElement = ancestorsOfType<HTMLCanvasElement>(element.get()).first()) {
-                if (auto snapshot = canvasElement->canvasDrawableSnapshot(element))
-                    return drawSnapshotToTexture(*snapshot, source, destination);
-            }
-            return Exception { ExceptionCode::InvalidStateError, "GPUQueue.drawElementImageToTexture: Failed to get a snapshot for a drawableElement"_s };
+            RefPtr canvasElement = ancestorsOfType<HTMLCanvasElement>(element.get()).first();
+            if (!canvasElement)
+                return Exception { ExceptionCode::InvalidStateError, "GPUQueue.drawElementImageToTexture: canvas is disconnected."_s };
+            if (auto snapshot = canvasElement->canvasDrawableSnapshot(element))
+                return drawSnapshotToTexture(*snapshot, source, destination);
+            return Exception { ExceptionCode::InvalidStateError, "GPUQueue.drawElementImageToTexture: element is not canvas drawable."_s };
         },
         [&](const Ref<CanvasElementImage>& elementImage) -> ExceptionOr<void> {
-            return drawSnapshotToTexture(elementImage->snapshot(), source, destination);
+            if (auto snapshot = elementImage->snapshot())
+                return drawSnapshotToTexture(*snapshot, source, destination);
+            return Exception { ExceptionCode::InvalidStateError, "GPUQueue.drawElementImageToTexture: elementImage is closed."_s };
         }
     );
 }

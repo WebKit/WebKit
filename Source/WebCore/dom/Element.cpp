@@ -1043,16 +1043,23 @@ bool Element::isFocusable() const
 
 bool Element::isInsideDrawableCanvas() const
 {
-    RefPtr canvasElement = ancestorsOfType<HTMLCanvasElement>(*this).first();
-    if (!canvasElement)
-        return false;
-
-    return canvasElement->hasDrawableContent();
+    if (RefPtr canvasAncestor = ancestorsOfType<HTMLCanvasElement>(*this).first())
+        return canvasAncestor->hasDrawableContent();
+    return false;
 }
 
 bool Element::isCanvasDrawable() const
 {
     return isDrawable() && isInsideDrawableCanvas();
+}
+
+bool Element::isCanvasDrawableIntoCanvas(const HTMLCanvasElement& canvasElement) const
+{
+    if (!isDrawable())
+        return false;
+    if (RefPtr canvasAncestor = ancestorsOfType<HTMLCanvasElement>(*this).first())
+        return canvasAncestor == &canvasElement && canvasAncestor->hasDrawableContent();
+    return false;
 }
 
 bool Element::isUserActionElementInActiveChain() const

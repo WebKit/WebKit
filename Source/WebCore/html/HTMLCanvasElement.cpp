@@ -278,26 +278,30 @@ std::optional<CanvasElementSnapshot> HTMLCanvasElement::canvasDrawableSnapshot(E
 ExceptionOr<Ref<CanvasElementImage>> HTMLCanvasElement::captureElementImage(Element& element) const
 {
     if (auto snapshot = canvasDrawableSnapshot(element))
-        return CanvasElementImage::create(WTF::move(*snapshot), Ref { element });
+        return CanvasElementImage::create(WTF::move(*snapshot), element);
 
     return Exception { ExceptionCode::InvalidStateError };
 }
 
 ExceptionOr<Ref<Element>> HTMLCanvasElement::canvasDrawableElement(const CanvasElementImageSource& source) const
 {
-    Ref element = WTF::switchOn(source,
-        [](const Ref<Element>& element) -> Ref<Element> {
-            return element;
+    return WTF::switchOn(source,
+        [&](const Ref<Element>& element) -> ExceptionOr<Ref<Element>> {
+            if (!element->isCanvasDrawableIntoCanvas(*this))
+                return Exception { ExceptionCode::InvalidStateError, "canvasDrawableElement: element is not canvas drawable."_s };
+            return Ref { element };
         },
-        [](const Ref<CanvasElementImage>& elementImage) -> Ref<Element> {
-            return elementImage->element();
+        [&](const Ref<CanvasElementImage>& elementImage) -> ExceptionOr<Ref<Element>> {
+            if (!elementImage->snapshot())
+                return Exception { ExceptionCode::InvalidStateError, "canvasDrawableElement: elementImage is closed."_s };
+            RefPtr element = elementImage->element();
+            if (!element)
+                return Exception { ExceptionCode::InvalidStateError, "canvasDrawableElement: element of elementImage was deleted."_s };
+            if (!element->isCanvasDrawableIntoCanvas(*this))
+                return Exception { ExceptionCode::InvalidStateError, "canvasDrawableElement: element is not canvas drawable."_s };
+            return element.releaseNonNull();
         }
     );
-
-    if (!element->isCanvasDrawable() || ancestorsOfType<HTMLCanvasElement>(element).first() != this)
-        return Exception { ExceptionCode::InvalidStateError, "The element is not a drawable child of the canvas."_s };
-
-    return WTF::move(element);
 }
 
 FloatSize HTMLCanvasElement::paintScaleFactor() const

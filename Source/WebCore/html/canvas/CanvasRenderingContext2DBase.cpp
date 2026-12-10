@@ -2517,26 +2517,30 @@ ExceptionOr<void> CanvasRenderingContext2DBase::drawElementImage(CanvasElementIm
 {
     RefPtr canvasElement = dynamicDowncast<HTMLCanvasElement>(canvasBase());
     if (!canvasElement)
-        return Exception { ExceptionCode::InvalidStateError, "drawElementImage: Canvas is disconnected."_s };
+        return Exception { ExceptionCode::InvalidStateError, "drawElementImage: canvas is disconnected."_s };
 
-    auto element = canvasElement->canvasDrawableElement(source);
-    if (element.hasException())
-        return element.releaseException();
-
-    Ref protectedElement = element.releaseReturnValue();
-
-    auto snapshot = WTF::switchOn(source,
-        [&](Ref<Element>& element) -> std::optional<CanvasElementSnapshot> {
-            return canvasElement->canvasDrawableSnapshot(element);
+    return WTF::switchOn(source,
+        [&](Ref<Element>& element) -> ExceptionOr<void> {
+            if (auto snapshot = canvasElement->canvasDrawableSnapshot(element))
+                return drawElementSnapshot(canvasElement.releaseNonNull(), Ref { element }, *snapshot, srcRect, dstRect, options);
+            return Exception { ExceptionCode::InvalidStateError, "drawElementImage: element is not canvas drawable."_s };
         },
-        [&](Ref<CanvasElementImage>& elementImage) -> std::optional<CanvasElementSnapshot> {
-            return elementImage->snapshot();
+        [&](Ref<CanvasElementImage>& elementImage) -> ExceptionOr<void> {
+            const auto& snapshot = elementImage->snapshot();
+            if (!snapshot)
+                return Exception { ExceptionCode::InvalidStateError, "drawElementImage: elementImage is closed."_s };
+            RefPtr element = elementImage->element();
+            if (!element)
+                return Exception { ExceptionCode::InvalidStateError, "drawElementImage: element of elementImage was deleted."_s };
+            if (!element->isCanvasDrawableIntoCanvas(*canvasElement))
+                return Exception { ExceptionCode::InvalidStateError, "drawElementImage: element of elementImage is not canvas drawable."_s };
+            return drawElementSnapshot(canvasElement.releaseNonNull(), element.releaseNonNull(), *snapshot, srcRect, dstRect, options);
         }
     );
+}
 
-    if (!snapshot)
-        return Exception { ExceptionCode::InvalidStateError, "drawElementImage: The element did not record a snapshot."_s };
-
+ExceptionOr<void> CanvasRenderingContext2DBase::drawElementSnapshot(Ref<HTMLCanvasElement>&& canvasElement, Ref<Element>&& element, const CanvasElementSnapshot& snapshot, const FloatRect& srcRect, const FloatRect& dstRect, std::optional<CanvasDrawElementImageOptions> options)
+{
     auto isValidRect = [](const FloatRect& rect) {
         return std::isfinite(rect.x())
             && std::isfinite(rect.y())
@@ -2556,12 +2560,12 @@ ExceptionOr<void> CanvasRenderingContext2DBase::drawElementImage(CanvasElementIm
     if (normalizedDstRect.isEmpty())
         return { };
 
-    auto snapshotRect = FloatRect { { }, snapshot->size };
+    auto snapshotRect = FloatRect { { }, snapshot.size };
     auto normalizedSrcRect = intersection(normalizeRect(srcRect), snapshotRect);
     if (normalizedSrcRect.isEmpty())
         return { };
 
-    auto localCanvasTransform = drawElementSnapshot(*snapshot, normalizedSrcRect, normalizedDstRect);
+    auto localCanvasTransform = drawElementSnapshot(snapshot, normalizedSrcRect, normalizedDstRect);
     if (localCanvasTransform.hasException())
         return localCanvasTransform.releaseException();
 
@@ -2579,14 +2583,14 @@ ExceptionOr<void> CanvasRenderingContext2DBase::drawElementImage(CanvasElementIm
     }();
 
     // FIXME: Pass the canvasClip also to updateElementGeometry().
-    return canvasElement->updateElementGeometry(protectedElement, canvasTransform);
+    return canvasElement->updateElementGeometry(element, canvasTransform);
 }
 
 ExceptionOr<AffineTransform> CanvasRenderingContext2DBase::drawElementSnapshot(const CanvasElementSnapshot& snapshot, const FloatRect& srcRect, const FloatRect& dstRect)
 {
     auto* c = effectiveDrawingContext();
     if (!c)
-        return Exception { ExceptionCode::InvalidStateError, "drawElementImage failed to create a drawing context."_s };
+        return Exception { ExceptionCode::InvalidStateError, "drawElementImage: failed to create a drawing context."_s };
 
     auto scale = dstRect.size() / srcRect.size();
 

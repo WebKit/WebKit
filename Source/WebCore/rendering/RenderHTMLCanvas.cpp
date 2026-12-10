@@ -182,7 +182,7 @@ DisplayList::RecorderImpl* RenderHTMLCanvas::canvasDrawableRecorder(RenderBox& r
 
 std::optional<CanvasElementSnapshot> RenderHTMLCanvas::canvasDrawableSnapshot(RenderBox& renderBox) const
 {
-    if (!renderBox.isCanvasDrawable())
+    if (!renderBox.isCanvasDrawableIntoCanvas(*this))
         return std::nullopt;
 
     RefPtr snapshotRecorder = m_canvasDrawableRecorderMap.get(renderBox);
