@@ -32,7 +32,7 @@
 
 namespace WebCore::Style {
 
-void IdChangeInvalidation::invalidateStyle(const AtomString& changedId, ChangeType changeType)
+void IdChangeInvalidation::invalidateStyle(const AtomString& changedId, Invalidator::MatchChange matchChange)
 {
     if (changedId.isEmpty())
         return;
@@ -73,12 +73,7 @@ void IdChangeInvalidation::invalidateStyle(const AtomString& changedId, ChangeTy
                 if (onlyRelation && invalidationRuleSet.matchElement.relation != onlyRelation)
                     continue;
 
-                bool invalidatesBoth = needsInvalidationBeforeAndAfterChange(invalidationRuleSet.matchElement.relation);
-                bool isNegation = invalidationRuleSet.isNegation == IsNegation::Yes;
-                if (invalidatesBoth || (changeType == ChangeType::Remove) != isNegation)
-                    Invalidator::addToMatchElementRuleSets(m_beforeChangeRuleSets, invalidationRuleSet);
-                if (invalidatesBoth || (changeType == ChangeType::Add) != isNegation)
-                    Invalidator::addToMatchElementRuleSets(m_afterChangeRuleSets, invalidationRuleSet);
+                Invalidator::addToMatchElementRuleSets(m_beforeChangeRuleSets, m_afterChangeRuleSets, invalidationRuleSet, matchChange);
             }
         }
     };

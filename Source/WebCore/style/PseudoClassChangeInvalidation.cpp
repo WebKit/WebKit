@@ -59,7 +59,7 @@ Vector<PseudoClassInvalidationKey, 4> makePseudoClassInvalidationKeys(CSSSelecto
     return keys;
 };
 
-void PseudoClassChangeInvalidation::computeInvalidation(CSSSelector::PseudoClass pseudoClass, Value value, InvalidationScope invalidationScope, std::span<const AtomString> customStates)
+void PseudoClassChangeInvalidation::computeInvalidation(CSSSelector::PseudoClass pseudoClass, Invalidator::MatchChange matchChange, InvalidationScope invalidationScope, std::span<const AtomString> customStates)
 {
     bool shouldInvalidateCurrent = false;
     bool mayAffectStyleInShadowTree = false;
@@ -81,15 +81,15 @@ void PseudoClassChangeInvalidation::computeInvalidation(CSSSelector::PseudoClass
 
     if (pseudoClass == CSSSelector::PseudoClass::State) {
         for (auto& customState : customStates)
-            collectRuleSets(makePseudoClassInvalidationKey(pseudoClass, InvalidationKeyType::Argument, customState), value, invalidationScope);
+            collectRuleSets(makePseudoClassInvalidationKey(pseudoClass, InvalidationKeyType::Argument, customState), matchChange, invalidationScope);
         return;
     }
 
     for (auto& key : makePseudoClassInvalidationKeys(pseudoClass, *m_element))
-        collectRuleSets(key, value, invalidationScope);
+        collectRuleSets(key, matchChange, invalidationScope);
 }
 
-void PseudoClassChangeInvalidation::collectRuleSets(const PseudoClassInvalidationKey& key, Value value, InvalidationScope invalidationScope)
+void PseudoClassChangeInvalidation::collectRuleSets(const PseudoClassInvalidationKey& key, Invalidator::MatchChange matchChange, InvalidationScope invalidationScope)
 {
     auto collect = [&](auto& ruleSets, std::optional<MatchElement::Relation> onlyRelation = { }) {
         auto* invalidationRuleSets = ruleSets.pseudoClassInvalidationRuleSets(key);
@@ -117,17 +117,7 @@ void PseudoClassChangeInvalidation::collectRuleSets(const PseudoClassInvalidatio
             if (!shouldInvalidate)
                 continue;
 
-            if (value == Value::Any || needsInvalidationBeforeAndAfterChange(invalidationRuleSet.matchElement.relation)) {
-                Invalidator::addToMatchElementRuleSets(m_beforeChangeRuleSets, invalidationRuleSet);
-                Invalidator::addToMatchElementRuleSets(m_afterChangeRuleSets, invalidationRuleSet);
-                continue;
-            }
-
-            bool invalidateBeforeChange = invalidationRuleSet.isNegation == IsNegation::Yes ? value == Value::True : value == Value::False;
-            if (invalidateBeforeChange)
-                Invalidator::addToMatchElementRuleSets(m_beforeChangeRuleSets, invalidationRuleSet);
-            else
-                Invalidator::addToMatchElementRuleSets(m_afterChangeRuleSets, invalidationRuleSet);
+            Invalidator::addToMatchElementRuleSets(m_beforeChangeRuleSets, m_afterChangeRuleSets, invalidationRuleSet, matchChange);
         }
     };
 

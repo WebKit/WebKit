@@ -632,6 +632,16 @@ void Invalidator::addToMatchElementRuleSets(Invalidator::MatchElementRuleSets& m
     }).iterator->value.append({ invalidationRuleSet.ruleSet.copyRef(), IsNegation::No, invalidationRuleSet.scopeSelector });
 }
 
+void Invalidator::addToMatchElementRuleSets(Invalidator::MatchElementRuleSets& beforeChange, Invalidator::MatchElementRuleSets& afterChange, const InvalidationRuleSet& invalidationRuleSet, MatchChange matchChange)
+{
+    bool invalidatesBoth = matchChange == MatchChange::StartsOrStops || needsInvalidationBeforeAndAfterChange(invalidationRuleSet.matchElement.relation);
+    bool stopsMatching = (matchChange == MatchChange::Stops) != (invalidationRuleSet.isNegation == IsNegation::Yes);
+    if (invalidatesBoth || stopsMatching)
+        addToMatchElementRuleSets(beforeChange, invalidationRuleSet);
+    if (invalidatesBoth || !stopsMatching)
+        addToMatchElementRuleSets(afterChange, invalidationRuleSet);
+}
+
 void Invalidator::addToMatchElementRuleSetsRespectingNegation(Invalidator::MatchElementRuleSets& matchElementRuleSets, const InvalidationRuleSet& invalidationRuleSet)
 {
     matchElementRuleSets.ensure(invalidationRuleSet.matchElement, [] {

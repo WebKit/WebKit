@@ -44,9 +44,8 @@ public:
     ~PseudoClassChangeInvalidation();
 
 private:
-    enum class Value : uint8_t { False, True, Any };
-    void computeInvalidation(CSSSelector::PseudoClass, Value, Style::InvalidationScope, std::span<const AtomString> customStates = { });
-    void collectRuleSets(const PseudoClassInvalidationKey&, Value, InvalidationScope);
+    void computeInvalidation(CSSSelector::PseudoClass, Invalidator::MatchChange, Style::InvalidationScope, std::span<const AtomString> customStates = { });
+    void collectRuleSets(const PseudoClassInvalidationKey&, Invalidator::MatchChange, InvalidationScope);
     void invalidateBeforeChange();
     void invalidateAfterChange();
 
@@ -72,7 +71,7 @@ inline PseudoClassChangeInvalidation::PseudoClassChangeInvalidation(Element& ele
     ASSERT(pseudoClass != CSSSelector::PseudoClass::State);
     if (!m_isEnabled)
         return;
-    computeInvalidation(pseudoClass, value ? Value::True : Value::False, invalidationScope);
+    computeInvalidation(pseudoClass, value ? Invalidator::MatchChange::Starts : Invalidator::MatchChange::Stops, invalidationScope);
     invalidateBeforeChange();
 }
 
@@ -84,7 +83,7 @@ inline PseudoClassChangeInvalidation::PseudoClassChangeInvalidation(Element& ele
     ASSERT(pseudoClass != CSSSelector::PseudoClass::State);
     if (!m_isEnabled)
         return;
-    computeInvalidation(pseudoClass, Value::Any, InvalidationScope::All);
+    computeInvalidation(pseudoClass, Invalidator::MatchChange::StartsOrStops, InvalidationScope::All);
     invalidateBeforeChange();
 }
 
@@ -96,7 +95,7 @@ inline PseudoClassChangeInvalidation::PseudoClassChangeInvalidation(Element& ele
         return;
     for (auto pseudoClass : pseudoClasses) {
         ASSERT(pseudoClass.first != CSSSelector::PseudoClass::State);
-        computeInvalidation(pseudoClass.first, pseudoClass.second ? Value::True : Value::False, Style::InvalidationScope::All);
+        computeInvalidation(pseudoClass.first, pseudoClass.second ? Invalidator::MatchChange::Starts : Invalidator::MatchChange::Stops, Style::InvalidationScope::All);
     }
     invalidateBeforeChange();
 }
@@ -109,7 +108,7 @@ inline PseudoClassChangeInvalidation::PseudoClassChangeInvalidation(Element& ele
         return;
     for (auto pseudoClass : pseudoClasses) {
         ASSERT(pseudoClass != CSSSelector::PseudoClass::State);
-        computeInvalidation(pseudoClass, Value::Any, Style::InvalidationScope::All);
+        computeInvalidation(pseudoClass, Invalidator::MatchChange::StartsOrStops, Style::InvalidationScope::All);
     }
     invalidateBeforeChange();
 }
@@ -120,7 +119,7 @@ inline PseudoClassChangeInvalidation::PseudoClassChangeInvalidation(Element& ele
 {
     if (!m_isEnabled)
         return;
-    computeInvalidation(CSSSelector::PseudoClass::State, value ? Value::True : Value::False, Style::InvalidationScope::All, customStates);
+    computeInvalidation(CSSSelector::PseudoClass::State, value ? Invalidator::MatchChange::Starts : Invalidator::MatchChange::Stops, Style::InvalidationScope::All, customStates);
     invalidateBeforeChange();
 }
 

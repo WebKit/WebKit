@@ -111,18 +111,6 @@ void ClassChangeInvalidation::computeInvalidation(const SpaceSplitString& oldCla
     if (shouldInvalidateCurrent)
         m_element->invalidateStyle();
 
-    auto invalidateBeforeChange = [&](ClassChangeType type, IsNegation isNegation, const InvalidationRuleSet& ruleSet) {
-        if (needsInvalidationBeforeAndAfterChange(ruleSet.matchElement.relation))
-            return true;
-        return type == ClassChangeType::Remove ? isNegation == IsNegation::No : isNegation == IsNegation::Yes;
-    };
-
-    auto invalidateAfterChange = [&](ClassChangeType type, IsNegation isNegation, const InvalidationRuleSet& ruleSet) {
-        if (needsInvalidationBeforeAndAfterChange(ruleSet.matchElement.relation))
-            return true;
-        return type == ClassChangeType::Add ? isNegation == IsNegation::No : isNegation == IsNegation::Yes;
-    };
-
     auto collect = [&](auto& ruleSets, std::optional<MatchElement::Relation> onlyRelation = { }) {
         for (auto& classChange : classChanges) {
             if (auto* invalidationRuleSets = ruleSets.classInvalidationRuleSets(classChange.className)) {
@@ -130,10 +118,8 @@ void ClassChangeInvalidation::computeInvalidation(const SpaceSplitString& oldCla
                     if (onlyRelation && invalidationRuleSet.matchElement.relation != onlyRelation)
                         continue;
 
-                    if (invalidateBeforeChange(classChange.type, invalidationRuleSet.isNegation, invalidationRuleSet))
-                        Invalidator::addToMatchElementRuleSets(m_beforeChangeRuleSets, invalidationRuleSet);
-                    if (invalidateAfterChange(classChange.type, invalidationRuleSet.isNegation, invalidationRuleSet))
-                        Invalidator::addToMatchElementRuleSets(m_afterChangeRuleSets, invalidationRuleSet);
+                    auto matchChange = classChange.type == ClassChangeType::Add ? Invalidator::MatchChange::Starts : Invalidator::MatchChange::Stops;
+                    Invalidator::addToMatchElementRuleSets(m_beforeChangeRuleSets, m_afterChangeRuleSets, invalidationRuleSet, matchChange);
                 }
             }
         }

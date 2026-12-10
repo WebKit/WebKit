@@ -1,0 +1,10 @@
+
+PASS :nth-child(2 of #x) after an earlier sibling gets id x
+PASS :nth-child(2 of #x) after an earlier sibling loses id x
+PASS :nth-last-child(2 of #x) after a later sibling gets id x
+PASS :nth-last-child(2 of #x) after a later sibling loses id x
+PASS :has(> :not(#x)) after the only child gets id x
+PASS :has(> :not(#x)) after the only child loses id x
+PASS :has(> #x) after the only child gets id x
+PASS :has(> #x) after the only child's id changes from x to y
+

@@ -87,27 +87,22 @@ void AttributeChangeInvalidation::invalidateStyle(const QualifiedName& attribute
             if (onlyRelation && invalidationRuleSet.matchElement.relation != onlyRelation)
                 continue;
 
-            bool invalidatesBoth = needsInvalidationBeforeAndAfterChange(invalidationRuleSet.matchElement.relation);
-            bool isNegation = invalidationRuleSet.isNegation == IsNegation::Yes;
-            bool invalidatesBefore = false;
-            bool invalidatesAfter = false;
+            std::optional<Invalidator::MatchChange> matchChange;
             for (auto& selector : invalidationRuleSet.invalidationSelectors) {
                 ASSERT(selector.isAttributeSelector());
                 bool oldMatches = !oldValue.isNull() && SelectorChecker::attributeSelectorMatches(m_element, attributeName, oldValue, selector);
                 bool newMatches = !newValue.isNull() && SelectorChecker::attributeSelectorMatches(m_element, attributeName, newValue, selector);
                 if (oldMatches == newMatches)
                     continue;
-                if (invalidatesBoth || oldMatches != isNegation)
-                    invalidatesBefore = true;
-                if (invalidatesBoth || oldMatches == isNegation)
-                    invalidatesAfter = true;
-                if (invalidatesBefore && invalidatesAfter)
+                auto selectorMatchChange = newMatches ? Invalidator::MatchChange::Starts : Invalidator::MatchChange::Stops;
+                if ((matchChange && *matchChange != selectorMatchChange) || needsInvalidationBeforeAndAfterChange(invalidationRuleSet.matchElement.relation)) {
+                    matchChange = Invalidator::MatchChange::StartsOrStops;
                     break;
+                }
+                matchChange = selectorMatchChange;
             }
-            if (invalidatesBefore)
-                Invalidator::addToMatchElementRuleSets(m_beforeChangeRuleSets, invalidationRuleSet);
-            if (invalidatesAfter)
-                Invalidator::addToMatchElementRuleSets(m_afterChangeRuleSets, invalidationRuleSet);
+            if (matchChange)
+                Invalidator::addToMatchElementRuleSets(m_beforeChangeRuleSets, m_afterChangeRuleSets, invalidationRuleSet, *matchChange);
         }
     };
 

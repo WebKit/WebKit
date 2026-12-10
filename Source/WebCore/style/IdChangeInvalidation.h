@@ -36,8 +36,7 @@ public:
     ~IdChangeInvalidation();
 
 private:
-    enum class ChangeType : bool { Remove, Add };
-    void invalidateStyle(const AtomString&, ChangeType);
+    void invalidateStyle(const AtomString&, Invalidator::MatchChange);
     void invalidateBeforeChange();
     void invalidateAfterChange();
 
@@ -57,8 +56,8 @@ inline IdChangeInvalidation::IdChangeInvalidation(Ref<Element>&& element, const 
     if (oldId == newId)
         return;
 
-    invalidateStyle(oldId, ChangeType::Remove);
-    invalidateStyle(newId, ChangeType::Add);
+    invalidateStyle(oldId, Invalidator::MatchChange::Stops);
+    invalidateStyle(newId, Invalidator::MatchChange::Starts);
     invalidateBeforeChange();
 }
 
