@@ -1748,9 +1748,14 @@ static constexpr auto consistentQueryParameterFilteringTrackingScriptURL = "http
 
 // When filterNavigations is NO, neither link decoration filtering nor its by-default setting is enabled, so navigations
 // are not filtered and the consistent filtering level only affects what scripts can read through document.URL.
-static RetainPtr<WKWebView> createWebViewForConsistentQueryParameterFiltering(HTTPServer& server, RetainPtr<TestNavigationDelegate>& navigationDelegate, BOOL filterNavigations = YES)
+enum class BrowsingMode : bool { Regular, Private };
+
+static RetainPtr<WKWebView> createWebViewForConsistentQueryParameterFiltering(HTTPServer& server, RetainPtr<TestNavigationDelegate>& navigationDelegate, BOOL filterNavigations = YES, BrowsingMode browsingMode = BrowsingMode::Private)
 {
-    RetainPtr storeConfiguration = adoptNS([[_WKWebsiteDataStoreConfiguration alloc] initNonPersistentConfiguration]);
+    // WebCore treats a non-persistent (ephemeral) session as Private Browsing.
+    RetainPtr storeConfiguration = browsingMode == BrowsingMode::Private
+        ? adoptNS([[_WKWebsiteDataStoreConfiguration alloc] initNonPersistentConfiguration])
+        : adoptNS([[_WKWebsiteDataStoreConfiguration alloc] init]);
     [storeConfiguration setProxyConfiguration:@{
         (NSString *)kCFStreamPropertyHTTPSProxyHost: @"127.0.0.1",
         (NSString *)kCFStreamPropertyHTTPSProxyPort: @(server.port())
@@ -1771,7 +1776,7 @@ static RetainPtr<WKWebView> createWebViewForConsistentQueryParameterFiltering(HT
 
 // Loads sourceURLString, clicks a no-referrer link to linkURLString, and reports the committed URL and the URL exposed to
 // a first-party script, a cross-site script, and a known tracking script on the destination page.
-static ConsistentQueryParameterFilteringNavigationResult navigateWithConsistentQueryParameterFiltering(NSString *sourceURLString, NSString *linkURLString, BOOL filterNavigations = YES)
+static ConsistentQueryParameterFilteringNavigationResult navigateWithConsistentQueryParameterFiltering(NSString *sourceURLString, NSString *linkURLString, BOOL filterNavigations = YES, BrowsingMode browsingMode = BrowsingMode::Private)
 {
     static constexpr auto javaScriptContentType = "text/javascript"_s;
     static constexpr auto destinationPath = "/destination.html"_s;
@@ -1809,7 +1814,7 @@ static ConsistentQueryParameterFilteringNavigationResult navigateWithConsistentQ
     }
 
     RetainPtr<TestNavigationDelegate> navigationDelegate;
-    RetainPtr webView = createWebViewForConsistentQueryParameterFiltering(server, navigationDelegate, filterNavigations);
+    RetainPtr webView = createWebViewForConsistentQueryParameterFiltering(server, navigationDelegate, filterNavigations, browsingMode);
 
     [webView loadRequest:adoptNS([[NSURLRequest alloc] initWithURL:adoptNS([[NSURL alloc] initWithString:sourceURLString]).get()]).get()];
     [navigationDelegate waitForDidFinishNavigation];
@@ -1859,6 +1864,55 @@ TEST(AdvancedPrivacyProtections, ConsistentlyHideQueryParametersFromCrossSiteScr
     EXPECT_WK_STREQ(@"https://site.example/destination.html?hello=123", result.webViewURL.get());
     EXPECT_WK_STREQ(@"https://site.example/destination.html?hello=123", result.firstPartyScriptURL.get());
     EXPECT_WK_STREQ(@"https://site.example/destination.html", result.crossSiteScriptURL.get());
+    EXPECT_WK_STREQ(@"https://site.example/destination.html", result.trackingScriptURL.get());
+}
+
+TEST(AdvancedPrivacyProtections, ConsistentlyRemoveAllQueryParametersWithPrivateOnlyLevelInPrivateBrowsing)
+{
+    QueryParameterRequestSwizzler swizzler { @[ @"foo" ], @[ @"" ], @[ @"" ] };
+
+    auto result = navigateWithConsistentQueryParameterFiltering(@"https://consistentqueryparameterfiltering-private.internal/source.html", @"https://site.example/destination.html?hello=456", YES, BrowsingMode::Private);
+
+    EXPECT_WK_STREQ(@"https://site.example/destination.html", result.webViewURL.get());
+}
+
+TEST(AdvancedPrivacyProtections, DoNotRemoveAllQueryParametersWithPrivateOnlyLevelInRegularBrowsing)
+{
+    QueryParameterRequestSwizzler swizzler { @[ @"foo" ], @[ @"" ], @[ @"" ] };
+
+    auto result = navigateWithConsistentQueryParameterFiltering(@"https://consistentqueryparameterfiltering-private.internal/source.html", @"https://site.example/destination.html?hello=456", YES, BrowsingMode::Regular);
+
+    EXPECT_WK_STREQ(@"https://site.example/destination.html?hello=456", result.webViewURL.get());
+}
+
+TEST(AdvancedPrivacyProtections, ConsistentlyRemoveAllQueryParametersWithAllModesLevelInRegularBrowsing)
+{
+    QueryParameterRequestSwizzler swizzler { @[ @"foo" ], @[ @"" ], @[ @"" ] };
+
+    auto result = navigateWithConsistentQueryParameterFiltering(@"https://consistentqueryparameterfiltering.internal/source.html", @"https://site.example/destination.html?hello=456", YES, BrowsingMode::Regular);
+
+    EXPECT_WK_STREQ(@"https://site.example/destination.html", result.webViewURL.get());
+}
+
+TEST(AdvancedPrivacyProtections, ConsistentlyRemoveAllQueryParametersWithMixedLevelsInPrivateBrowsing)
+{
+    QueryParameterRequestSwizzler swizzler { @[ @"foo" ], @[ @"" ], @[ @"" ] };
+
+    auto result = navigateWithConsistentQueryParameterFiltering(@"https://consistentqueryparameterfiltering-mixed.internal/source.html", @"https://site.example/destination.html?hello=123", YES, BrowsingMode::Private);
+
+    EXPECT_WK_STREQ(@"https://site.example/destination.html", result.webViewURL.get());
+}
+
+TEST(AdvancedPrivacyProtections, ConsistentlyHideQueryParametersFromTrackingScriptsWithMixedLevelsInRegularBrowsing)
+{
+    AllowedLinkFilteringDataRequestSwizzler allowListSwizzler { @[ @"preserveMe" ] };
+    QueryParameterRequestSwizzler blockListSwizzler { @[ @"blockMe" ], @[ @"" ], @[ @"" ] };
+
+    auto result = navigateWithConsistentQueryParameterFiltering(@"https://consistentqueryparameterfiltering-mixed.internal/source.html", @"https://site.example/destination.html?hello=123", YES, BrowsingMode::Regular);
+
+    EXPECT_WK_STREQ(@"https://site.example/destination.html?hello=123", result.webViewURL.get());
+    EXPECT_WK_STREQ(@"https://site.example/destination.html?hello=123", result.firstPartyScriptURL.get());
+    EXPECT_WK_STREQ(@"https://site.example/destination.html?hello=123", result.crossSiteScriptURL.get());
     EXPECT_WK_STREQ(@"https://site.example/destination.html", result.trackingScriptURL.get());
 }
 
